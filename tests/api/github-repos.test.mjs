@@ -9,6 +9,8 @@
 // 7. Không gửi token sang máy chủ khác; bộ nhớ tạm, "Tải lại" liên tục không đọc lại GitHub mỗi lần.
 // 8. Kết nối GitHub xin thêm quyền read:org.
 // 9. Trang sau đứt kết nối / hết giờ: giữ phần đã đọc, đánh dấu chưa đủ.
+// 10. Tổ chức chặn OAuth App mà /user/orgs giấu hẳn (như github.com với ứng dụng chưa được duyệt): nhận ra qua
+//     GraphQL viewer (lỗi FORBIDDEN có tên tổ chức) hay tư cách thành viên công khai, vẫn có nút Cấp quyền.
 // Tự chạy được: thư mục dữ liệu riêng, không gọi ra ngoài.
 import fs from "node:fs";
 import http from "node:http";
@@ -23,8 +25,16 @@ const ok = (c, n, x = "") => {
 };
 
 const ME = "owner-dev";
-const RESTRICT_MSG = "Although you appear to have the correct authorization credentials, the `locked` organization"
-  + " has enabled OAuth App access restrictions, meaning that data access to third-parties is limited.";
+const restrictMsg = (o) => `Although you appear to have the correct authorization credentials, the \`${o}\``
+  + " organization has enabled OAuth App access restrictions, meaning that data access to third-parties is limited.";
+const RESTRICT_MSG = restrictMsg("locked");
+// Tổ chức chặn OAuth App mà GitHub giấu khỏi /user/orgs và /user/memberships/orgs:
+// hiddenco chỉ lộ ra qua lỗi của GraphQL viewer.organizations, contribco qua lỗi của repo đã đóng góp,
+// pubco qua tư cách thành viên công khai (/users/{login}/orgs, có một repo công khai).
+// opensrc: dự án mã nguồn mở người dùng từng góp (repo công khai), không phải thành viên.
+const HIDDEN = ["hiddenco", "contribco", "pubco"];
+const VISIBLE_ORGS = ["acme", "teamonly", "locked", "ssoorg", "emptyorg"];
+let hideViewer = false;
 const repo = (full, o = {}) => ({
   full_name: full, private: !!o.private, default_branch: "main", description: o.desc ?? null,
   pushed_at: o.pushed ?? "2026-01-01T00:00:00Z", html_url: `https://github.com/${full}`, permissions: { push: true },
@@ -67,9 +77,14 @@ const srv = http.createServer(async (req, res) => {
     const link = `<${nextUrl}>; rel="next", <${BASE}/user/repos?page=${last}>; rel="last"`;
     return send(200, all.slice((page - 1) * per, page * per), page < last ? { link } : {});
   }
-  if (p === "/user/orgs") {
-    return send(200, ["acme", "teamonly", "locked", "ssoorg", "emptyorg"].map((login) => ({ login })));
+  if (p === "/user/orgs") return send(200, VISIBLE_ORGS.map((login) => ({ login })));
+  // GitHub App: token không đọc được tư cách thành viên khi chưa cài app (bài thử ở mục 6 kiểm tra không gọi).
+  if (p === "/user/memberships/orgs") {
+    return send(200, VISIBLE_ORGS.map((login) => ({ state: "active", role: "member", organization: { login } })));
   }
+  if (p === `/users/${ME}/orgs`) return send(200, [{ login: "acme" }, { login: "pubco" }]);
+  if (p === "/orgs/pubco/repos") return send(200, [repo("pubco/site", { org: true })]);
+  if (p === "/orgs/hiddenco/repos" || p === "/orgs/contribco/repos") return send(200, []);
   if (p === "/orgs/teamonly/repos") {
     return send(200, [repo("teamonly/api", { org: true, private: true }), repo("teamonly/cli", { org: true })]);
   }
@@ -80,7 +95,22 @@ const srv = http.createServer(async (req, res) => {
       { "x-github-sso": "required; url=https://github.com/orgs/ssoorg/sso?authorization_request=abc" });
   }
   if (p === "/graphql") {
-    const v = JSON.parse(body || "{}").variables ?? {};
+    const q = JSON.parse(body || "{}");
+    if (/viewer/.test(q.query ?? "")) {
+      if (hideViewer) return send(502, { message: "Server Error" });
+      const orgs = [...VISIBLE_ORGS, "hiddenco"].map((login) => (login === "hiddenco" ? null : { login }));
+      const viewer = { organizations: { nodes: orgs },
+        repositoriesContributedTo: { nodes: [{ owner: { login: "opensrc" } }, null] } };
+      const forbid = (where, i, o) =>
+        ({ type: "FORBIDDEN", path: ["viewer", where, "nodes", i], message: restrictMsg(o) });
+      return send(200, { data: { viewer }, errors: [forbid("organizations", orgs.length - 1, "hiddenco"),
+        forbid("repositoriesContributedTo", 1, "contribco"),
+        { type: "FORBIDDEN", message: restrictMsg("bad/../name") }] });
+    }
+    const v = q.variables ?? {};
+    if (HIDDEN.includes(v.o)) {
+      return send(200, { data: null, errors: [{ type: "FORBIDDEN", message: restrictMsg(v.o) }] });
+    }
     if (v.o === "locked") return send(200, { data: null, errors: [{ type: "FORBIDDEN", message: RESTRICT_MSG }] });
     if (v.o === "emptyorg") return send(200, { data: { organization: { repositories: { totalCount: 0 } } } });
     if (v.o === ME) return send(200, { data: null, errors: [{ type: "NOT_FOUND", message: "Could not resolve" }] });
@@ -100,7 +130,7 @@ const srv = http.createServer(async (req, res) => {
   }
   const usr = /^\/users\/([^/]+)$/.exec(p)?.[1];
   if (usr) {
-    const orgs = ["acme", "teamonly", "locked", "ssoorg", "emptyorg"];
+    const orgs = [...VISIBLE_ORGS, ...HIDDEN, "opensrc"];
     if (orgs.includes(usr)) return send(200, { login: usr, type: "Organization" });
     if (usr === ME || usr === "friend") return send(200, { login: usr, type: "User" });
     return send(404, { message: "Not Found" });
@@ -201,6 +231,7 @@ try {
     "danh sách với token hết hạn: lỗi 401 kèm kết nối lại", threw?.message);
 
   console.log("6. GitHub App");
+  seen.length = 0;
   const la = await G.listAll("ghu_apptoken", ME);
   const ga = Object.fromEntries(la.groups.map((x) => [x.owner, x]));
   ok(!ga.acme?.block && ga.acme?.count === 2, "tổ chức đã cài app: thấy repo, không báo chặn", ga.acme);
@@ -258,6 +289,33 @@ try {
   ok(G.pageOf(lp, "", 1).truncated === true, "trang trả về cho giao diện mang cờ chưa đủ");
   dropPage2 = false;
   ok(!(await G.listAll("gho_full", ME)).truncated, "đọc đủ thì không đánh dấu");
+
+  console.log("10. Tổ chức bị GitHub giấu khỏi /user/orgs");
+  seen.length = 0;
+  const lh = await G.listAll("gho_full", ME);
+  const gh = Object.fromEntries(lh.groups.map((x) => [x.owner, x]));
+  const app = "https://github.com/settings/connections/applications/Iv1.testclient";
+  ok(gh.hiddenco?.block === "oauth" && gh.hiddenco.count === 0 && gh.hiddenco.type === "org"
+    && gh.hiddenco.fixUrl === app,
+  "chỉ GraphQL viewer báo (lỗi FORBIDDEN có tên): nhóm bị chặn có nút Cấp quyền", gh.hiddenco);
+  ok(gh.contribco?.block === "oauth" && gh.contribco.fixUrl === app,
+    "repo riêng tư đã đóng góp của tổ chức chặn: cũng nhận ra", gh.contribco);
+  ok(gh.pubco?.block === "oauth" && gh.pubco.count === 1 && lh.repos.some((r) => r.full === "pubco/site"),
+    "thành viên công khai: repo công khai vẫn hiện, kèm nút Cấp quyền", gh.pubco);
+  ok(!gh.opensrc && !seen.some((s) => s.includes("opensrc")),
+    "dự án mã nguồn mở từng góp (repo công khai) không bị coi là tổ chức của mình", lh.groups.map((x) => x.owner));
+  ok(!seen.some((s) => /bad|%2F/.test(s)), "tên lạ trong lời báo lỗi không ghép vào đường dẫn API",
+    seen.filter((s) => /bad|%2F/.test(s)));
+  ok(seen.filter((s) => s.startsWith("GET /orgs/locked/repos")).length === 1,
+    "tổ chức có ở nhiều nguồn chỉ đọc một lần", seen.filter((s) => s.includes("/orgs/locked/")));
+  ok(G.pageOf(lh, "", 1).groups.some((x) => x.owner === "hiddenco" && x.block),
+    "trang trả về giao diện có nhóm bị chặn");
+  hideViewer = true;
+  const lv = await G.listAll("gho_fresh", ME);
+  const gv = Object.fromEntries(lv.groups.map((x) => [x.owner, x]));
+  ok(!gv.hiddenco && gv.pubco?.block === "oauth" && gv.locked?.block === "oauth",
+    "GraphQL viewer lỗi: vẫn dùng các nguồn còn lại, danh sách không hỏng", lv.groups.map((x) => x.owner));
+  hideViewer = false;
 } finally {
   srv.close();
   fs.rmSync(tmp, { recursive: true, force: true });

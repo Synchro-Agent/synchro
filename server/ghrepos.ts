@@ -143,6 +143,51 @@ async function probeOrg(token: string, kind: GhKind, org: string, name?: string)
   return { block: blockOf(kind, { status: r.status, message: msg, sso: r.sso }), sso: r.sso };
 }
 
+// Tên tài khoản / tổ chức GitHub: chữ, số, gạch nối, tối đa 39 ký tự. Tên lấy từ lời báo lỗi của GitHub phải qua
+// đây trước khi ghép vào đường dẫn API.
+const LOGIN = /^[A-Za-z\d](?:[A-Za-z\d-]{0,38})$/;
+// Lời báo chặn OAuth App của GitHub nêu tên tổ chức trong dấu `…`.
+const restrictedOrg = (m: string) => (RESTRICTED.test(m) ? /`([^`]+)`/.exec(m)?.[1] ?? null : null);
+const VIEWER_ORGS = "query{viewer{organizations(first:100){nodes{login}}"
+  + " repositoriesContributedTo(first:100,includeUserRepositories:false){nodes{owner{login}}}}}";
+
+// Tổ chức người dùng tham gia mà /user/orgs không liệt kê. Với token OAuth App, /user/orgs chỉ gồm tổ chức mà
+// quyền đã cấp cho phép thao tác, còn tổ chức bật OAuth App access restrictions mà chưa duyệt Synchro thì GitHub
+// "coi như người dùng không phải thành viên" nên tổ chức đó vắng mặt hẳn và không bao giờ tới bước kiểm tra chặn.
+// Gom thêm từ các nguồn còn để lộ tư cách thành viên, nguồn nào lỗi thì bỏ qua nguồn đó:
+// - /users/{login}/orgs: tư cách thành viên công khai, GitHub trả như nhau bất kể token (dữ liệu công khai).
+// - /user/memberships/orgs: mọi tư cách thành viên đang hiệu lực mà GitHub cho token này thấy.
+// - GraphQL viewer: tổ chức của người dùng và repo vừa đóng góp; nút thuộc tổ chức đang chặn trả lỗi FORBIDDEN có
+//   tên tổ chức. Từ repo đóng góp chỉ lấy tên trong lỗi chặn (repo riêng tư của tổ chức mà người dùng có quyền vào),
+//   không lấy chủ của repo công khai: góp một issue cho dự án mã nguồn mở không làm người dùng thành viên.
+// GitHub App: bỏ qua hai nguồn sau (token chỉ đọc được tổ chức qua bản cài app, chưa cài thì 403).
+async function moreOrgs(token: string, kind: GhKind, login: string) {
+  const found: string[] = [];
+  const add = (o: unknown) => { if (typeof o === "string" && LOGIN.test(o)) found.push(o); };
+  const list = async (p: string, pick: (x: Record<string, unknown>) => unknown) => {
+    try {
+      const r = await pages<Record<string, unknown>>(token, p, 2);
+      if (!r.head.ok) console.warn("[github]", p.split("?")[0], r.head.status, r.head.message);
+      for (const x of r.items) add(pick(x));
+    } catch (e) { console.warn("[github]", p.split("?")[0], (e as Error).message); }
+  };
+  const jobs = [list(`/users/${encodeURIComponent(login)}/orgs?per_page=100`, (x) => x.login)];
+  if (kind === "oauth") {
+    jobs.push(list("/user/memberships/orgs?state=active&per_page=100",
+      (x) => (x.organization as { login?: unknown } | undefined)?.login));
+    type V = { data?: { viewer?: { organizations?: { nodes?: ({ login?: string } | null)[] } } } | null;
+      errors?: { message?: string }[] };
+    jobs.push(call<V>(token, "/graphql", { method: "POST", body: JSON.stringify({ query: VIEWER_ORGS }) }).then((r) => {
+      // GraphQL trả 200 kèm cả dữ liệu lẫn lỗi từng nút; call() chỉ giữ dữ liệu khi ok.
+      if (!r.ok) return void console.warn("[github] GraphQL viewer", r.status, r.message);
+      for (const n of r.data?.data?.viewer?.organizations?.nodes ?? []) add(n?.login);
+      for (const e of r.data?.errors ?? []) add(restrictedOrg(e.message ?? ""));
+    }).catch((e) => console.warn("[github] GraphQL viewer", (e as Error).message)));
+  }
+  await Promise.all(jobs);
+  return found;
+}
+
 /** Mọi repo người dùng truy cập được, nhóm theo chủ (cá nhân trước, rồi từng tổ chức),
  *  kèm các tổ chức đang bị chặn. */
 export async function listAll(token: string, login: string): Promise<Listing> {
@@ -161,13 +206,22 @@ export async function listAll(token: string, login: string): Promise<Listing> {
     byFull.set(r.full_name.toLowerCase(), o);
     types.set(o.owner, r.owner?.type === "Organization" ? "org" : "user");
   }
+  // Chạy song song với /user/orgs: không thêm thời gian chờ cho người không có tổ chức bị ẩn.
+  const extra = moreOrgs(token, kind, login);
   // Token GitHub App có thể không có quyền đọc tổ chức (403): khi đó chỉ dựa vào danh sách repo ở trên.
   const orgsRes = await pages<{ login: string }>(token, "/user/orgs?per_page=100", 3).catch((e) => {
     console.warn("[github] /user/orgs", (e as Error).message);
     return null;
   });
   if (orgsRes && !orgsRes.head.ok) console.warn("[github] /user/orgs", orgsRes.head.status, orgsRes.head.message);
-  const orgs = (orgsRes?.items ?? []).map((o) => o.login).slice(0, MAX_ORGS);
+  const orgs: string[] = [];
+  const seenOrg = new Set<string>();
+  for (const o of [...(orgsRes?.items ?? []).map((x) => x.login), ...(await extra)]) {
+    const k = String(o).toLowerCase();
+    if (k === login.toLowerCase() || seenOrg.has(k) || orgs.length >= MAX_ORGS) continue;
+    seenOrg.add(k);
+    orgs.push(o);
+  }
   // GitHub App: tổ chức chưa cài app thì không có repo nào hiện ra; danh sách cài đặt cho biết tổ chức nào đã cài.
   let installed: Set<string> | null = null;
   if (kind === "app") {

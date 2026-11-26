@@ -34,5 +34,12 @@
 .gh-more{margin:6px 4px 2px;padding:8px;border-radius:var(--r-plate);font-size:var(--fs-label);color:var(--text-2);
   text-align:center}
 .gh-more:hover:not(:disabled){background:var(--hover)}
+/* lối cấp quyền tổ chức cuối danh sách: luôn có nhưng lặng, không tranh chỗ với repo */
+.gh-hint{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 6px;margin:6px 4px 2px;
+  padding:8px 10px;font-size:var(--fs-1);color:var(--text-3);text-align:center;line-height:1.4}
+.gh-hint a{display:inline-flex;align-items:center;gap:3px;color:var(--text-2);text-decoration:underline;
+  text-decoration-color:var(--border);text-underline-offset:3px}
+.gh-hint a:hover{color:var(--text);text-decoration-color:currentColor}
+.gh-hint svg{flex:none}
 @media (max-width:640px){.gh-scope,.gh-err,.gh-grp-b{flex-wrap:wrap}.gh-modal{padding:16px}}
 }

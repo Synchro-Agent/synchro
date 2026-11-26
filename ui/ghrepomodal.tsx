@@ -26,6 +26,12 @@ const BLOCK_NOTE: Record<Block, string> = {
   sso: "Tổ chức bật SAML SSO. Cho phép Synchro dùng kết nối với tổ chức này.",
   app: "Ứng dụng Synchro chưa được cài vào tổ chức này.",
 };
+// Lối dự phòng cuối danh sách: GitHub có thể giấu hẳn tổ chức chưa duyệt Synchro (không nhận ra được để báo chặn),
+// nên luôn có đường tới trang cấp quyền, kèm một câu ai làm được gì ở đó.
+const HINT_TIP: Record<"oauth" | "app", string> = {
+  oauth: "Chủ tổ chức bấm Grant cạnh tên tổ chức; thành viên bấm Request để xin chủ tổ chức duyệt.",
+  app: "Chủ tổ chức cài Synchro vào tổ chức; thành viên gửi yêu cầu cài để chủ tổ chức duyệt.",
+};
 // Nhãn ngắn dịch theo ngữ cảnh: khóa trần "Cấp quyền" sẽ đổi mọi nút cùng chữ ở chỗ khác của trang.
 const blockBtn = (b: Block) =>
   b === "oauth" ? trc("Cấp quyền", "repo GitHub") : b === "sso" ? tr("Cho phép") : tr("Cài vào tổ chức");
@@ -195,6 +201,15 @@ export function RepoList({ pick, login, busy = "", connect, reloadKey = 0, onBac
         <p className="gh-note gh-trunc">
           Danh sách chưa đủ mọi repo (tài khoản rất nhiều repo hoặc GitHub ngắt giữa chừng). Tìm theo tên hoặc dán
           owner/repo vào ô ở trên.
+        </p>
+      )}
+      {list?.fixUrl && !err && (
+        <p className="gh-hint">
+          <span>Không thấy repo của tổ chức?</span>
+          <a href={list.fixUrl} target="_blank" rel="noreferrer" onClick={opened}
+            data-tip={tr(HINT_TIP[list.kind ?? "oauth"])}>
+            Cấp quyền cho Synchro trên GitHub<I.External size={12} />
+          </a>
         </p>
       )}
     </div>

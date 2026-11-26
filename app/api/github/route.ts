@@ -41,6 +41,8 @@ export const GET = handle(async (req) => {
     return Response.json({
       ...pageOf(listing, url.searchParams.get("q") ?? "", Number(url.searchParams.get("page") ?? 1)),
       missing: missingScopes(kind, listing.scopes ?? l.scopes),
+      // GitHub có thể giấu hẳn tổ chức chưa duyệt Synchro: cuối danh sách luôn có lối tới trang cấp quyền.
+      kind, fixUrl: fixUrlFor(kind),
     });
   }
   const kind = l ? tokenKind(l.token) : null;
