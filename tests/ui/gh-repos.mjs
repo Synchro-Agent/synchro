@@ -220,8 +220,8 @@ try {
     ${HINT}.querySelector("a").addEventListener("click", (e) => e.preventDefault(), { once: true }); return 1; })()`);
   await click(`${HINT}.querySelector("a")`, "hint link");
   await ev(`(window.dispatchEvent(new Event("focus")), 1)`);
-  await until(`window.__ghHits.some((u) => /repos=1.*refresh=1/.test(u))`, 10000, "re-read after return");
-  ok(true, "quay lại từ trang GitHub: danh sách tự đọc lại");
+  await until(`window.__ghHits.some((u) => /repos=1.*refresh=back/.test(u))`, 10000, "re-read after return");
+  ok(true, "quay lại từ trang GitHub: danh sách đọc lại, không dùng bản đọc trước khi bấm Grant");
   await ev(`(window.fetch = window.__ghF, 1)`);
   await until(`!!${HINT} && !!document.querySelector(".gh-grp")`, 30000, "list after re-read");
 

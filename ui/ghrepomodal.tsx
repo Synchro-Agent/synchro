@@ -89,7 +89,7 @@ export function RepoList({ pick, login, busy = "", connect, reloadKey = 0, onBac
   const [q, setQ] = useState("");
   const [more, setMore] = useState(false);
   const [nonce, setNonce] = useState(0);
-  const fresh = useRef(false);
+  const fresh = useRef<boolean | "back">(false);
   // Mỗi lượt hỏi danh sách (gõ tìm, tải lại) mang một số; trả lời của lượt cũ về sau (danh sách đầu tiên chậm vài
   // giây, các lượt cùng chờ một bản đọc GitHub) bị bỏ qua để không đè kết quả của từ khóa đang gõ.
   const seq = useRef(0);
@@ -109,7 +109,9 @@ export function RepoList({ pick, login, busy = "", connect, reloadKey = 0, onBac
     }, q ? 250 : 0);
     return () => clearTimeout(t);
   }, [q, nonce]);
-  const reload = () => { fresh.current = true; setList(null); setErr(null); setNonce((n) => n + 1); };
+  const reload = (how: true | "back" = true) => {
+    fresh.current = how; setList(null); setErr(null); setNonce((n) => n + 1);
+  };
   // So với lần trước thay vì cờ "lần đầu": chế độ Strict của React chạy effect hai lần khi gắn, cờ sẽ tải lại thừa.
   const lastKey = useRef(reloadKey);
   useEffect(() => {
@@ -117,7 +119,7 @@ export function RepoList({ pick, login, busy = "", connect, reloadKey = 0, onBac
     lastKey.current = reloadKey;
     reload();
   }, [reloadKey]);
-  const opened = useBack(() => { onBack?.(); reload(); });
+  const opened = useBack(() => { onBack?.(); reload("back"); });
   const loadMore = async () => {
     if (!list || more) return;
     const my = seq.current;
@@ -182,7 +184,7 @@ export function RepoList({ pick, login, busy = "", connect, reloadKey = 0, onBac
     <div className="gh-search"><I.Search size={15} />
       <input value={q} onChange={(e) => setQ(e.target.value)} autoFocus={autoFocus}
         placeholder="Tìm trong mọi repo bạn truy cập được" />
-      <button className="icon-btn" onClick={reload} disabled={!list} aria-label={tr("Tải lại danh sách repo")}
+      <button className="icon-btn" onClick={() => reload()} disabled={!list} aria-label={tr("Tải lại danh sách repo")}
         title={tr("Tải lại danh sách repo")}><I.Retry size={15} /></button>
     </div>
     <div className="gh-list">

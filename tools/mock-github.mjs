@@ -221,7 +221,7 @@ export async function startMockGithub(port, dir) {
           const errors = all.map((o, i) => [o, i]).filter(([o]) => locked(o)).map(([o, i]) =>
             ({ type: "FORBIDDEN", path: ["viewer", "organizations", "nodes", i], message: RESTRICTED(o) }));
           const nodes = all.map((o) => (locked(o) ? null : { login: o }));
-          const viewer = { organizations: { nodes }, repositoriesContributedTo: { nodes: [] } };
+          const viewer = { organizations: { nodes } };
           return json(res, 200, { data: { viewer }, ...(errors.length ? { errors } : {}) }, sh);
         }
         if (locked(v.o ?? "")) return err("FORBIDDEN", RESTRICTED(v.o));

@@ -4,9 +4,12 @@
 import { json, type GhRepoPage, type GhStatus } from "./wsclient";
 
 export const ghStatus = () => fetch("/api/github", { cache: "no-store" }).then((r) => json<GhStatus>(r));
-export const ghRepos = (q = "", page = 1, refresh = false) =>
-  fetch(`/api/github?repos=1&q=${encodeURIComponent(q)}&page=${page}${refresh ? "&refresh=1" : ""}`,
-    { cache: "no-store" }).then((r) => json<GhRepoPage>(r));
+// refresh "back": vừa quay lại từ trang GitHub (cấp quyền, cài app), máy chủ không dùng bản đọc trước đó.
+export const ghRepos = (q = "", page = 1, refresh: boolean | "back" = false) => {
+  const rf = refresh ? `&refresh=${refresh === true ? 1 : refresh}` : "";
+  return fetch(`/api/github?repos=1&q=${encodeURIComponent(q)}&page=${page}${rf}`, { cache: "no-store" })
+    .then((r) => json<GhRepoPage>(r));
+};
 export const ghUnlink = () => fetch("/api/github", { method: "DELETE" }).then((r) => json(r));
 
 /** Đang chạy trong ứng dụng máy tính: trang cấp quyền GitHub mở ở trình duyệt của máy, không ở cửa sổ con. */

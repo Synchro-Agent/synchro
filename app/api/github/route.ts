@@ -13,7 +13,8 @@ const SKIP_RE = /(^|\/)(node_modules|vendor|dist|build|out|\.next|\.git|coverage
 const repoOk = (s: string) => /^[\w.-]+\/[\w.-]+$/.test(s);
 
 // Trạng thái kết nối GitHub; ?repos=1&q=…&page=… liệt kê mọi repo người dùng truy cập được (cá nhân, cộng tác,
-// tổ chức), nhóm theo chủ, 50 repo mỗi trang; &refresh=1 đọc lại từ GitHub thay vì bản giữ vài phút;
+// tổ chức), nhóm theo chủ, 50 repo mỗi trang; &refresh=1 đọc lại từ GitHub thay vì bản giữ vài phút
+// (&refresh=back: vừa quay lại từ trang cấp quyền, coi bản đọc trước đó là cũ);
 // ?tree=owner/repo&ref=nhánh liệt kê tệp văn bản trong repo (để thêm vào ngữ cảnh dự án);
 // ?handoff=id: kết quả lượt kết nối mà ứng dụng máy tính mở ở trình duyệt của máy (server/ghlink.ts).
 export const GET = handle(async (req) => {
@@ -33,7 +34,8 @@ export const GET = handle(async (req) => {
   }
   if (url.searchParams.get("repos")) {
     if (!l) return Response.json({ repos: [], groups: [], total: 0, page: 1, more: false });
-    const listing = await cachedListing(user.id, l.token, l.login, url.searchParams.get("refresh") === "1");
+    const rf = url.searchParams.get("refresh");
+    const listing = await cachedListing(user.id, l.token, l.login, rf === "back" ? "back" : rf === "1");
     // Quyền thật của token (người dùng có thể đã thu hồi bớt trên GitHub): lưu lại để trạng thái
     // báo đúng quyền còn thiếu.
     if (listing.scopes !== null && listing.scopes !== l.scopes) updateScopes(user.id, listing.scopes);

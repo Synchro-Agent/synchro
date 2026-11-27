@@ -10,7 +10,9 @@
 // 8. Kết nối GitHub xin thêm quyền read:org.
 // 9. Trang sau đứt kết nối / hết giờ: giữ phần đã đọc, đánh dấu chưa đủ.
 // 10. Tổ chức chặn OAuth App mà /user/orgs giấu hẳn (như github.com với ứng dụng chưa được duyệt): nhận ra qua
-//     GraphQL viewer (lỗi FORBIDDEN có tên tổ chức) hay tư cách thành viên công khai, vẫn có nút Cấp quyền.
+//     GraphQL viewer (lỗi FORBIDDEN có tên tổ chức) hay tư cách thành viên công khai, vẫn có nút Cấp quyền;
+//     lỗi chặn ở repo chỉ từng góp không biến tổ chức đó thành của mình; rất nhiều tổ chức vẫn không che tổ chức
+//     bị giấu; quay lại từ trang cấp quyền thì đọc lại dù vừa đọc.
 // Tự chạy được: thư mục dữ liệu riêng, không gọi ra ngoài.
 import fs from "node:fs";
 import http from "node:http";
@@ -29,13 +31,18 @@ const restrictMsg = (o) => `Although you appear to have the correct authorizatio
   + " organization has enabled OAuth App access restrictions, meaning that data access to third-parties is limited.";
 const RESTRICT_MSG = restrictMsg("locked");
 // Tổ chức chặn OAuth App mà GitHub giấu khỏi /user/orgs (các nguồn khác cũng có thể giấu):
-// hiddenco chỉ lộ ra qua lỗi của GraphQL viewer.organizations, contribco qua lỗi của repo đã đóng góp,
+// hiddenco chỉ lộ ra qua lỗi của GraphQL viewer.organizations,
 // pubco qua tư cách thành viên công khai (/users/{login}/orgs, có một repo công khai),
 // memco chỉ qua /user/memberships/orgs.
-// opensrc: dự án mã nguồn mở người dùng từng góp (repo công khai), không phải thành viên.
+// opensrc, contribco: dự án mã nguồn mở người dùng từng góp (repo công khai), không phải thành viên; GitHub có thể
+// trả nút chủ repo thành công (opensrc) hoặc lỗi chặn OAuth App tại nút đó (contribco).
 const HIDDEN = ["hiddenco", "contribco", "pubco", "memco"];
 const VISIBLE_ORGS = ["acme", "teamonly", "locked", "ssoorg", "emptyorg"];
 let hideViewer = false;
+// Tài khoản có hơn 40 tổ chức đã duyệt Synchro trong /user/orgs.
+let manyOrgs = false;
+const BULK = Array.from({ length: 45 }, (_, i) => `bulk${i}`);
+const viewerQueries = [];
 const repo = (full, o = {}) => ({
   full_name: full, private: !!o.private, default_branch: "main", description: o.desc ?? null,
   pushed_at: o.pushed ?? "2026-01-01T00:00:00Z", html_url: `https://github.com/${full}`, permissions: { push: true },
@@ -78,7 +85,8 @@ const srv = http.createServer(async (req, res) => {
     const link = `<${nextUrl}>; rel="next", <${BASE}/user/repos?page=${last}>; rel="last"`;
     return send(200, all.slice((page - 1) * per, page * per), page < last ? { link } : {});
   }
-  if (p === "/user/orgs") return send(200, VISIBLE_ORGS.map((login) => ({ login })));
+  if (p === "/user/orgs") return send(200, [...VISIBLE_ORGS, ...(manyOrgs ? BULK : [])].map((login) => ({ login })));
+  if (/^\/orgs\/bulk\d+\/repos$/.test(p)) return send(200, []);
   // GitHub App: token không đọc được tư cách thành viên khi chưa cài app (bài thử ở mục 6 kiểm tra không gọi).
   if (p === "/user/memberships/orgs") {
     const mem = [...VISIBLE_ORGS, "memco"];
@@ -99,6 +107,7 @@ const srv = http.createServer(async (req, res) => {
   if (p === "/graphql") {
     const q = JSON.parse(body || "{}");
     if (/viewer/.test(q.query ?? "")) {
+      viewerQueries.push(q.query);
       if (hideViewer) return send(502, { message: "Server Error" });
       const orgs = [...VISIBLE_ORGS, "hiddenco"].map((login) => (login === "hiddenco" ? null : { login }));
       const viewer = { organizations: { nodes: orgs },
@@ -132,7 +141,7 @@ const srv = http.createServer(async (req, res) => {
   }
   const usr = /^\/users\/([^/]+)$/.exec(p)?.[1];
   if (usr) {
-    const orgs = [...VISIBLE_ORGS, ...HIDDEN, "opensrc"];
+    const orgs = [...VISIBLE_ORGS, ...HIDDEN, "opensrc", ...BULK];
     if (orgs.includes(usr)) return send(200, { login: usr, type: "Organization" });
     if (usr === ME || usr === "friend") return send(200, { login: usr, type: "User" });
     return send(404, { message: "Not Found" });
@@ -300,8 +309,10 @@ try {
   ok(gh.hiddenco?.block === "oauth" && gh.hiddenco.count === 0 && gh.hiddenco.type === "org"
     && gh.hiddenco.fixUrl === app,
   "chỉ GraphQL viewer báo (lỗi FORBIDDEN có tên): nhóm bị chặn có nút Cấp quyền", gh.hiddenco);
-  ok(gh.contribco?.block === "oauth" && gh.contribco.fixUrl === app,
-    "repo riêng tư đã đóng góp của tổ chức chặn: cũng nhận ra", gh.contribco);
+  ok(!gh.contribco && !seen.some((s) => s.includes("contribco")),
+    "lỗi chặn ở repo công khai chỉ từng góp: không thành nhóm bị chặn của mình", lh.groups.map((x) => x.owner));
+  ok(viewerQueries.length > 0 && viewerQueries.every((x) => !/repositoriesContributedTo/.test(x)),
+    "không hỏi repo đã góp (không chứng tỏ là thành viên)", viewerQueries);
   ok(gh.memco?.block === "oauth" && gh.memco.fixUrl === app,
     "chỉ /user/memberships/orgs liệt kê: cũng có nhóm bị chặn kèm nút Cấp quyền", gh.memco);
   ok(gh.pubco?.block === "oauth" && gh.pubco.count === 1 && lh.repos.some((r) => r.full === "pubco/site"),
@@ -320,6 +331,28 @@ try {
   ok(!gv.hiddenco && gv.pubco?.block === "oauth" && gv.locked?.block === "oauth",
     "GraphQL viewer lỗi: vẫn dùng các nguồn còn lại, danh sách không hỏng", lv.groups.map((x) => x.owner));
   hideViewer = false;
+  manyOrgs = true;
+  seen.length = 0;
+  const lm = await G.listAll("gho_many", ME);
+  const gm = Object.fromEntries(lm.groups.map((x) => [x.owner, x]));
+  ok(gm.hiddenco?.block === "oauth" && gm.memco?.block === "oauth" && gm.pubco?.block === "oauth",
+    "hơn 40 tổ chức đã duyệt: tổ chức bị giấu vẫn được kiểm tra trước khi cắt", Object.keys(gm));
+  ok(seen.filter((s) => /^GET \/orgs\/[^/]+\/repos/.test(s)).length <= 40, "vẫn giữ trần số tổ chức đọc",
+    seen.filter((s) => s.startsWith("GET /orgs/")).length);
+  manyOrgs = false;
+
+  console.log("11. Quay lại từ trang cấp quyền");
+  seen.length = 0;
+  const b1 = await G.cachedListing("u2", "gho_full", ME), nb = seen.length;
+  globalThis.__synchroGhRepos.get("u2").at -= 6_000;
+  ok(await G.cachedListing("u2", "gho_full", ME, true) === b1 && seen.length === nb,
+    "Tải lại sau 6 giây: vẫn dùng bản vừa đọc");
+  const b2 = G.cachedListing("u2", "gho_full", ME, "back"), b3 = G.cachedListing("u2", "gho_full", ME, "back");
+  ok(await b2 !== b1 && seen.length > nb && b2 === b3,
+    "quay lại sau khi bấm Grant (6 giây): đọc lại từ GitHub, một lượt cho nhiều lần chuyển cửa sổ");
+  const nb2 = seen.length;
+  ok(await G.cachedListing("u2", "gho_full", ME, "back") === await b2 && seen.length === nb2,
+    "chuyển cửa sổ liên tục trong vài giây: không đọc lại GitHub mỗi lần");
 } finally {
   srv.close();
   fs.rmSync(tmp, { recursive: true, force: true });
