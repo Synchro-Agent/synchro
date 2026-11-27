@@ -28,11 +28,12 @@ const ME = "owner-dev";
 const restrictMsg = (o) => `Although you appear to have the correct authorization credentials, the \`${o}\``
   + " organization has enabled OAuth App access restrictions, meaning that data access to third-parties is limited.";
 const RESTRICT_MSG = restrictMsg("locked");
-// Tổ chức chặn OAuth App mà GitHub giấu khỏi /user/orgs và /user/memberships/orgs:
+// Tổ chức chặn OAuth App mà GitHub giấu khỏi /user/orgs (các nguồn khác cũng có thể giấu):
 // hiddenco chỉ lộ ra qua lỗi của GraphQL viewer.organizations, contribco qua lỗi của repo đã đóng góp,
-// pubco qua tư cách thành viên công khai (/users/{login}/orgs, có một repo công khai).
+// pubco qua tư cách thành viên công khai (/users/{login}/orgs, có một repo công khai),
+// memco chỉ qua /user/memberships/orgs.
 // opensrc: dự án mã nguồn mở người dùng từng góp (repo công khai), không phải thành viên.
-const HIDDEN = ["hiddenco", "contribco", "pubco"];
+const HIDDEN = ["hiddenco", "contribco", "pubco", "memco"];
 const VISIBLE_ORGS = ["acme", "teamonly", "locked", "ssoorg", "emptyorg"];
 let hideViewer = false;
 const repo = (full, o = {}) => ({
@@ -80,11 +81,12 @@ const srv = http.createServer(async (req, res) => {
   if (p === "/user/orgs") return send(200, VISIBLE_ORGS.map((login) => ({ login })));
   // GitHub App: token không đọc được tư cách thành viên khi chưa cài app (bài thử ở mục 6 kiểm tra không gọi).
   if (p === "/user/memberships/orgs") {
-    return send(200, VISIBLE_ORGS.map((login) => ({ state: "active", role: "member", organization: { login } })));
+    const mem = [...VISIBLE_ORGS, "memco"];
+    return send(200, mem.map((login) => ({ state: "active", role: "member", organization: { login } })));
   }
   if (p === `/users/${ME}/orgs`) return send(200, [{ login: "acme" }, { login: "pubco" }]);
   if (p === "/orgs/pubco/repos") return send(200, [repo("pubco/site", { org: true })]);
-  if (p === "/orgs/hiddenco/repos" || p === "/orgs/contribco/repos") return send(200, []);
+  if (["hiddenco", "contribco", "memco"].some((o) => p === `/orgs/${o}/repos`)) return send(200, []);
   if (p === "/orgs/teamonly/repos") {
     return send(200, [repo("teamonly/api", { org: true, private: true }), repo("teamonly/cli", { org: true })]);
   }
@@ -300,6 +302,8 @@ try {
   "chỉ GraphQL viewer báo (lỗi FORBIDDEN có tên): nhóm bị chặn có nút Cấp quyền", gh.hiddenco);
   ok(gh.contribco?.block === "oauth" && gh.contribco.fixUrl === app,
     "repo riêng tư đã đóng góp của tổ chức chặn: cũng nhận ra", gh.contribco);
+  ok(gh.memco?.block === "oauth" && gh.memco.fixUrl === app,
+    "chỉ /user/memberships/orgs liệt kê: cũng có nhóm bị chặn kèm nút Cấp quyền", gh.memco);
   ok(gh.pubco?.block === "oauth" && gh.pubco.count === 1 && lh.repos.some((r) => r.full === "pubco/site"),
     "thành viên công khai: repo công khai vẫn hiện, kèm nút Cấp quyền", gh.pubco);
   ok(!gh.opensrc && !seen.some((s) => s.includes("opensrc")),

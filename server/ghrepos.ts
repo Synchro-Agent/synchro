@@ -151,12 +151,13 @@ const restrictedOrg = (m: string) => (RESTRICTED.test(m) ? /`([^`]+)`/.exec(m)?.
 const VIEWER_ORGS = "query{viewer{organizations(first:100){nodes{login}}"
   + " repositoriesContributedTo(first:100,includeUserRepositories:false){nodes{owner{login}}}}}";
 
-// Tổ chức người dùng tham gia mà /user/orgs không liệt kê. Với token OAuth App, /user/orgs chỉ gồm tổ chức mà
-// quyền đã cấp cho phép thao tác, còn tổ chức bật OAuth App access restrictions mà chưa duyệt Synchro thì GitHub
-// "coi như người dùng không phải thành viên" nên tổ chức đó vắng mặt hẳn và không bao giờ tới bước kiểm tra chặn.
-// Gom thêm từ các nguồn còn để lộ tư cách thành viên, nguồn nào lỗi thì bỏ qua nguồn đó:
-// - /users/{login}/orgs: tư cách thành viên công khai, GitHub trả như nhau bất kể token (dữ liệu công khai).
-// - /user/memberships/orgs: mọi tư cách thành viên đang hiệu lực mà GitHub cho token này thấy.
+// Tổ chức người dùng tham gia mà /user/orgs không liệt kê. Tài liệu GitHub: với token OAuth App, /user/orgs "only
+// lists organizations that your authorization allows you to operate on", nên tổ chức bật OAuth App access
+// restrictions mà chưa duyệt Synchro vắng mặt hẳn và không bao giờ tới bước kiểm tra chặn (sự cố thật: chỉ thấy repo
+// cá nhân, không có nhóm bị chặn nào). Gom thêm từ các nguồn còn để lộ tư cách thành viên, nguồn nào lỗi thì bỏ qua:
+// - /users/{login}/orgs: tư cách thành viên công khai, "regardless of authentication" theo tài liệu.
+// - /user/memberships/orgs: tài liệu ghi "all of the authenticated user's organization memberships", không nói lọc
+//   theo ứng dụng như /user/orgs.
 // - GraphQL viewer: tổ chức của người dùng và repo vừa đóng góp; nút thuộc tổ chức đang chặn trả lỗi FORBIDDEN có
 //   tên tổ chức. Từ repo đóng góp chỉ lấy tên trong lỗi chặn (repo riêng tư của tổ chức mà người dùng có quyền vào),
 //   không lấy chủ của repo công khai: góp một issue cho dự án mã nguồn mở không làm người dùng thành viên.

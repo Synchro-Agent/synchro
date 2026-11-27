@@ -8,8 +8,8 @@
 // GET /_mock/state, /_mock/file.
 // Tổ chức: mọi chủ repo khác mock-dev là một tổ chức mock-dev tham gia. Tổ chức tên "locked-…" giả lập tổ chức bật
 // OAuth App access restrictions như github.com: repo riêng tư biến khỏi danh sách, API và git báo "not found",
-// tổ chức cũng vắng mặt trong /user/orgs và /user/memberships/orgs (GitHub coi như người dùng không là thành viên),
-// chỉ GraphQL nói rõ lý do (kể cả nút tổ chức trong viewer.organizations).
+// tổ chức cũng vắng mặt trong /user/orgs và /user/memberships/orgs (chỉ liệt kê tổ chức ứng dụng được phép thao
+// tác), chỉ GraphQL nói rõ lý do (kể cả nút tổ chức trong viewer.organizations).
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
