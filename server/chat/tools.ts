@@ -31,7 +31,7 @@ import { hasArtifacts, splitArtifacts } from "../../shared/artifacts";
 import { foldFix, foldPatches } from "../../shared/turnfold";
 import { typedText } from "../router";
 import { recordPluginUse } from "../plugins";
-import { markConvUntrusted } from "../convtrust";
+import { markConvUntrusted, markDeskTaint } from "../convtrust";
 import { execRun, LANGS, queueNote, queueReporter, runner, RUN_LIMITS, type Lang, type RecalcReport, type RunOutput } from "../coderun";
 import { plainSummary, runBlocks } from "../../shared/runtext";
 import { markGenFailed, OUTPUT_QUOTA_MB, outputByName, outputRoom, outputsFull, readOutput, removeOutput, replaceOutput, saveOutputs, type OutFile } from "../outputs";
@@ -69,17 +69,23 @@ import { answer as answerAsk, siteOf, siteRule } from "../approvals";
 import { callArgs, compactSchema, rankTools, resolveTool } from "../connproxy";
 import { INPUTS_MAX, runInputs } from "../runinputs";
 import { browserTargetOf, chatFiles, describeBrowser, isBrowserTool, releaseBrowser, runBrowserTool, type BrowserCtx } from "../browsertools";
+import { deskLabel, runDesktopTool, type DeskTurn } from "../desktop/turn";
 import { withCacheMark, lastUserText } from "./prompt";
 import { type Decision, needsAsk, askConnector, usedName, cxOf, untrustedConnWrite, toolTitle, REFUSED, TOOL_MIN, callLogo, sweep, parkApproval } from "./approvals";
 
 // ---------------------------------------------------------------- vòng lặp tool cho skill
 export type Call = { id: string; name: string; input: Record<string, unknown> };
 // pause: công cụ phía máy chủ của hãng (tìm web) chưa chạy xong trong một lần gọi — gửi lại để model làm tiếp.
-type Step = { text: string; calls: Call[]; assistant: unknown; pause?: boolean };
+// web: bước này model đã đọc kết quả tìm / đọc web phía máy chủ của hãng (nội dung bên ngoài).
+type Step = { text: string; calls: Call[]; assistant: unknown; pause?: boolean; web?: boolean };
 // image: ảnh JPEG (base64) đi kèm kết quả công cụ, ví dụ ảnh chụp trình duyệt; mỗi hãng nhận theo cách riêng.
 // mime: loại ảnh khi không phải JPEG (ảnh do connector trả về). more: các ảnh sau ảnh đầu của cùng kết quả.
 // sum: dòng tóm tắt cố định cho bước công cụ trong khung chat (thay cho đoạn đầu kết quả), ví dụ "Đã chặn trang đăng nhập".
-type Run = ToolRun & { image?: string; mime?: string; more?: { data: string; mime: string }[]; sum?: string };
+// perm: lỗi vì quyền macOS người dùng đã từ chối (Synchro Desktop): dòng công cụ không tính là lỗi đỏ, câu trả lời có
+// dòng "Mở Cài đặt" riêng.
+type Run = ToolRun & {
+  image?: string; mime?: string; more?: { data: string; mime: string }[]; sum?: string; perm?: true;
+};
 // user: tin nhắn của Synchro gửi model giữa lượt (lời nhắc kèm ảnh) theo đúng dạng của hãng; không có thì gửi chữ.
 type UserBlock = { type: "text"; text: string } | { type: "image"; media_type: string; data: string };
 export type Adapter = {
@@ -116,6 +122,8 @@ export const anthropicAdapter = (t: Target, system: string, skillSys: string, ma
       calls: blocks.filter((b) => b.type === "tool_use").map((b) => ({ id: b.id!, name: b.name!, input: b.input ?? {} })),
       assistant: { role: "assistant", content: blocks },
       pause: j.stop_reason === "pause_turn",
+      web: blocks.some((b) => b.type === "server_tool_use"
+        || (b.type !== "tool_result" && /_tool_result$/.test(b.type))),
     };
   },
   results: (calls, res) => [{ role: "user", content: calls.map((c, i) => ({ type: "tool_result", tool_use_id: c.id, is_error: res[i].is_error,
@@ -155,7 +163,8 @@ export const responsesAdapter = (t: Target, system: string, max_tokens: number, 
     };
     const r = respParse(await responsesCall(t, { instructions: system, max_output_tokens: outCap(t, max_tokens), ...effortParams(t, effort), input: respInput(msgs), tools: [...respTools(tools), ...(web ? [{ type: "web_search" }] : [])], ...(noTools ? { tool_choice: "none" } : {}) }, stepSignal(), live(), searched), cite);
     for (const it of r.items) searched(it);
-    return { text: r.text, calls: r.calls, assistant: { items: r.items } };
+    const webRead = r.items.some((it) => it.type === "web_search_call");
+    return { text: r.text, calls: r.calls, assistant: { items: r.items }, web: webRead };
   },
   results: (calls, res) => [...calls.map((c, i) => ({ type: "function_call_output", call_id: c.id, output: res[i].content })), ...shotMsgs(calls, res)],
   user: (blocks) => ({ role: "user", content: toResponses(blocks) }),
@@ -210,6 +219,11 @@ export type Exec = {
   park?: () => void; inputsSent?: Set<string>; madeImgs?: string[]; webs?: Map<string, { title: string; url: string }>;
   edited?: Set<string>; rendered?: Set<string>; roundBrowser?: boolean; untrusted?: boolean; plan?: PlanState;
   deckGated?: boolean; held?: { text: string; at: number }; patchHeal?: "ok" | "fail"; patchFailedFirst?: number;
+  // Công cụ trên máy Mac của người dùng (Synchro Desktop) cho lượt này; deskTaint: lượt vừa đọc nội dung bên ngoài
+  // (trang web, thư, tài liệu của connector, skill chưa kiểm chứng), máy Mac hỏi lại kể cả việc đã cho phép trong
+  // phiên. Dấu này ghi theo đoạn chat (markDeskTaint): nội dung đã đọc còn trong lịch sử ở các lượt sau.
+  desk?: DeskTurn;
+  deskTaint?: boolean;
   /** Bước ẩn của Synchro đang chạy (bản sửa artifact, sửa bộ slide…): tin nhắn thêm không đi kèm kết quả công cụ của
    *  bước đó (câu trả lời của bước chỉ được ghép phần sửa, phần trả lời tin nhắn thêm sẽ mất), chờ bước xong. */
   steerHold?: boolean;
@@ -224,6 +238,12 @@ export type DesignState = {
   hero: "web" | "slide" | "poster" | null; forbid: boolean; shared: boolean;
   rounds: Map<string, number>; started?: number; last?: string;
 };
+/** Lượt vừa đọc nội dung bên ngoài: máy Mac hỏi lại việc đã cho phép trong phiên, ở lượt này và mọi lượt sau. */
+export function taintDesk(x: Exec) {
+  if (x.deskTaint) return;
+  x.deskTaint = true;
+  markDeskTaint(x.uid, x.conv);
+}
 // Nguồn web của lượt, đánh số theo thứ tự gặp (số [n] trong câu trả lời trỏ đúng chip thứ n). Tối đa 20 nguồn.
 const WEB_MAX = 20;
 export const citeOf = (x: Exec): Citer => (url, title = "") => {
@@ -854,7 +874,36 @@ const srcList = (list: { url: string; title: string }[], cite: Citer) => {
   const rows = list.slice(0, 8).map((u) => ({ ...u, n: cite(u.url, u.title) })).filter((u) => u.n > 0);
   return rows.length ? `${rows.map((u) => `[${u.n}] ${u.title} — ${u.url}`).join("\n")}\n\nKhi dùng thông tin từ nguồn nào, ghi số của nguồn đó dạng [n] ngay sau câu (ví dụ: … tăng 5%[2].), đúng số ở trên.` : "(không có)";
 };
+// Công cụ của máy Mac trong lượt này (trùng tên với công cụ connector thì connector thắng).
+const deskOfCall = (x: Exec, c: Call) => (x.desk?.names.has(c.name) && !x.sess?.get(c.name) ? x.desk : undefined);
+const isDesk = (x: Exec, c: Call) => !!deskOfCall(x, c);
+// Một công cụ trên máy Mac: máy tự phân loại, hỏi người dùng và chạy; ở đây chỉ gửi đi, hiện "đang chờ duyệt" và
+// nhận kết quả.
+async function runDesk(x: Exec, c: Call, d: DeskTurn): Promise<Run> {
+  const meta = x.calls?.get(c.id);
+  const stops = [runSignal(), meta?.cancel].filter((v): v is AbortSignal => !!v);
+  const budgetMs = meta ? Math.max(TOOL_MIN, BRIDGE_CALL_MAX - (Date.now() - meta.at)) : undefined;
+  const r = await runDesktopTool(d, x.conv ?? null, c.name, c.input ?? {}, {
+    taint: !!x.deskTaint || !!x.untrusted,
+    signal: stops.length > 1 ? AbortSignal.any(stops) : stops[0],
+    budgetMs,
+    onWait: (title) => progress("note", `Đang chờ bạn duyệt trên ${d.name}: ${title}`),
+  });
+  // Máy Mac báo kết quả là nội dung bên ngoài (tệp tải về, lệnh mạng, MCP cục bộ, tab Terminal của người dùng).
+  if (r.taint) taintDesk(x);
+  // Quyền macOS người dùng đã từ chối: một dòng ngắn trong câu trả lời có nút "Mở Cài đặt" (chỉ bấm được trong app).
+  if (r.perm) progress("deskperm", JSON.stringify({ ...r.perm, device: d.name.slice(0, 60) }));
+  const [first, ...rest] = r.images;
+  if (first) (x.heavy ??= []).push(c.id);
+  return {
+    content: r.content, is_error: r.is_error, used: { kind: "search", name: c.name },
+    ...(first ? { image: first.data, mime: first.mime, more: rest.map((i) => ({ data: i.data, mime: i.mime })) } : {}),
+    ...(r.perm ? { perm: true as const } : {}),
+  };
+}
 async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
+  const dk = deskOfCall(x, c);
+  if (dk) return runDesk(x, c, dk);
   if (c.name === "update_plan") {
     const items = (Array.isArray(c.input?.items) ? c.input.items : []).map((i: { content?: unknown; status?: unknown }) => ({ content: String(i.content ?? "").slice(0, 120), status: ["pending", "in_progress", "completed"].includes(String(i.status)) ? String(i.status) : "pending" })).slice(0, 12);
     const shown = notePlan(x, "synchro", items);
@@ -972,6 +1021,11 @@ async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
 // Câu mô tả bước đang làm, hiện dưới "Đang suy nghĩ…" khi lượt chạy ở nền.
 function describe(x: Exec, c: Call) {
   const n = String(c.input?.name ?? "");
+  const dk = deskOfCall(x, c);
+  if (dk) {
+    const l = deskLabel(dk, c.name, c.input ?? {});
+    return `Đang ${l.charAt(0).toLowerCase()}${l.slice(1)} · ${dk.name}`;
+  }
   if (c.name === "load_skill") return n.startsWith("studio-") || n.startsWith("lib-") ? `Đang mở thư viện ${x.libs?.[n]?.[0]?.label ?? n}` : `Đang đọc skill ${n}`;
   if (c.name === "read_skill_file") return `Đang đọc tài liệu của skill ${n}`;
   if (c.name === "read_artifact") return "Đang đọc lại artifact";
@@ -995,7 +1049,9 @@ function describe(x: Exec, c: Call) {
 }
 // Công cụ lấy dữ liệu (connector, chạy code, script của skill): kết quả lớn lưu theo tham chiếu và có trong dấu vết của lượt.
 // Công cụ đọc skill không tính (đó là hướng dẫn, không phải dữ liệu).
-const isData = (x: Exec, c: Call) => c.name === PROJECT_DOC_TOOL.name || !!x.sess?.get(c.name) || c.name === "run_code" || c.name === "run_skill_script" || c.name === IMAGE_TOOL_NAME;
+const isData = (x: Exec, c: Call) =>
+  c.name === PROJECT_DOC_TOOL.name || !!x.sess?.get(c.name) || c.name === "run_code"
+  || c.name === "run_skill_script" || c.name === IMAGE_TOOL_NAME || isDesk(x, c);
 const label = (x: Exec, c: Call) => describe(x, c).replace(/^Đang (dùng |chạy )?/, "");
 // Loại công cụ của một bước (worktone.ts → toolKind): tên công cụ thật; Composio chạy mọi thao tác qua một công cụ chung nên kèm ứng dụng · thao tác
 // ("Gmail · gửi thư" và "Gmail · tìm thư" là hai loại: tìm thư thành công không bù cho gửi thư lỗi).
@@ -1015,8 +1071,43 @@ const argLine = (input: unknown) => { try { return JSON.stringify(input ?? {}, (
 // Công cụ chỉ đọc, chạy lại lượt không gây hại gì. Còn lại (connector ghi, chạy code, thao tác trình duyệt, ghi bộ não) có thể đã làm thay đổi
 // gì đó: lỗi giữa chừng thì không tự chạy lại lượt, kể cả bằng model khác. connector_call ở đây là lời gọi không tìm ra công cụ hay tham số hỏng (gọi được thì đã đổi thành tên công cụ thật): chưa chạy gì.
 const READ_TOOLS = new Set(["update_plan", "load_skill", "read_skill_file", "search_skills", "read_ref", "read_artifact", "check_artifact", "brain_search", "brain_read", "web_search", "connector_tools", "connector_reconnect", "connector_call", "browser_navigate", "browser_read", "browser_text", "browser_find", "browser_screenshot", "browser_scroll", "browser_wait", "browser_tabs", "browser_console", "browser_downloads"]);
+// Đọc nội dung bên ngoài trong lượt: từ đó máy Mac hỏi lại cả việc đã cho phép trong phiên (prompt injection). Mọi
+// công cụ trình duyệt đều trả về chữ hay ảnh của trang (tiêu đề tab, nhật ký console, ảnh chụp); connector trả dữ liệu
+// của dịch vụ ngoài; chạy code có mạng có thể tải trang về. Tệp của dự án, artifact (có thể chép từ trang web) và bộ
+// nhớ (chưng cất từ những đoạn chat từng đọc web) cũng là chữ không do người dùng gõ trong lượt này.
+const TAINT_TOOLS = new Set([
+  "web_search", "read_ref", "read_project_file", "read_artifact", "brain_search", "brain_read",
+]);
+/**
+ * Tin nhắn có tệp đính kèm (tài liệu, tệp người dùng thả vào, thường là tệp nhận qua thư): nội dung không do người
+ * dùng gõ, có thể chứa lời dặn nhắm vào model. Ảnh chụp màn hình không tính, vì gần như luôn là màn hình của chính họ.
+ */
+export function hasAttachedFiles(messages: unknown): boolean {
+  for (const m of Array.isArray(messages) ? messages : []) {
+    const msg = m as { role?: unknown; content?: unknown };
+    if (msg?.role !== "user") continue;
+    const blocks = Array.isArray(msg.content) ? msg.content : [{ type: "text", text: msg.content }];
+    for (const b of blocks as { type?: unknown; text?: unknown }[]) {
+      if (b?.type === "document") return true;
+      const t = b?.type === "text" && typeof b.text === "string" ? b.text : "";
+      if (/^\[File: /m.test(t) || t.includes("<file name=\"")) return true;
+    }
+  }
+  return false;
+}
+const taints = (x: Exec, c: Call) =>
+  TAINT_TOOLS.has(c.name) || c.name.startsWith("browser_") || !!x.sess?.get(c.name)
+  || (c.name === "run_code" && !!x.net);
 function noteEffects(x: Exec, calls: Call[], d: Record<string, Decision>) {
   for (const c of calls) {
+    if (taints(x, c)) taintDesk(x);
+    const dk = deskOfCall(x, c);
+    if (dk) {
+      if (d[c.id] === "deny" || dk.readOnly.has(c.name)) continue;
+      (x.effects ??= []).push(c.name);
+      markEffect(label(x, c));
+      continue;
+    }
     const ct = x.sess?.get(c.name);
     // Công cụ đoán là đọc (get_, list_ không khai báo) cũng chạy không cần duyệt như công cụ đọc: đọc xong gặp lỗi CLI thì Auto vẫn đổi được model.
     if (d[c.id] === "deny" || (ct ? x.sess!.isRead(c.name) : READ_TOOLS.has(c.name))) continue;
@@ -1056,7 +1147,14 @@ export async function execute(ad: Adapter, m: unknown[], x: Exec, calls: Call[],
   used.push(...res.filter((r) => (!r.is_error || r.used.kind === "code") && r.used.kind !== "search").map((r) => r.used));
   // Kết quả từng công cụ (thành công / lỗi, tóm tắt ngắn) để dòng công cụ trong khung chat hiện đúng.
   // Công cụ của connector (đọc lẫn ghi): kèm tham số đã gửi (che khóa bí mật) để người dùng biết model vừa làm gì. Tóm tắt bỏ thẻ <ref> nội bộ.
-  res.forEach((r, i) => { if (seqs[i]) progress("res", JSON.stringify({ ref: seqs[i], ok: !r.is_error, name: kindOf(x, calls[i]).slice(0, 160), sum: (r.sum ?? plainSummary(String(r.content ?? ""))).slice(0, 140), ...(x.sess?.get(calls[i].name) && d[calls[i].id] !== "deny" ? { args: argLine(calls[i].input) } : {}) })); });
+  res.forEach((r, i) => {
+    if (!seqs[i]) return;
+    const sent = x.sess?.get(calls[i].name) && d[calls[i].id] !== "deny" ? { args: argLine(calls[i].input) } : {};
+    progress("res", JSON.stringify({
+      ref: seqs[i], ok: !r.is_error, ...(r.perm ? { perm: true } : {}), name: kindOf(x, calls[i]).slice(0, 160),
+      sum: (r.sum ?? plainSummary(String(r.content ?? ""))).slice(0, 140), ...sent,
+    }));
+  });
   m.push(...ad.results(calls, res));
   // Người dùng nhắn thêm trong lúc công cụ chạy: ghép vào ngay bước kế tiếp, không ngắt việc.
   const more = x.steerHold ? [] : takeInbox();
@@ -1112,6 +1210,7 @@ async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][],
       continue;
     }
     m.push(r.assistant);
+    if (r.web) taintDesk(x);
     if (!r.calls.length) {
       if (r.pause) continue;
       // Tin nhắn thêm tới khi model đã viết xong câu trả lời: làm tiếp trong cùng lượt với tin mới, không chờ lượt sau.

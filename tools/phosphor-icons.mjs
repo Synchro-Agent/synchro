@@ -37,6 +37,8 @@ export const NAMES = {
   ListChecks: "list-checks", Power: "power", Restore: "arrow-counter-clockwise", FolderPlus: "folder-simple-plus",
   // Thẻ (tag) của đoạn chat; nút Sửa tham số trên thẻ duyệt công cụ.
   Tag: "tag", BracesCode: "brackets-curly",
+  // Khung của máy Mac trên thanh công cụ (ui/workbar.tsx): hình khác Terminal / Tệp của workspace trên đám mây (Code).
+  MacTerminal: "terminal", MacFolder: "folder-user",
 };
 
 // Icon chỉ dùng theo tên Phosphor (bộ công cụ Speech: ui/speech/toolicons.tsx, cặp icon biến hình khi rê chuột).

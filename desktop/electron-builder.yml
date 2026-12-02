@@ -1,0 +1,66 @@
+# Đóng gói Synchro Desktop cho macOS: hai bản dmg (+ zip cho cập nhật tự động) arm64 và x64, hardened runtime.
+# Ký và công chứng do scripts/build-dmg.sh quyết theo biến môi trường; không có chứng chỉ thì ký ad-hoc
+# (scripts/after-sign.cjs).
+appId: nz.net.synchro.desktop
+productName: Synchro
+copyright: © 2026 Synchro
+directories:
+  output: out
+  buildResources: build
+files:
+  - dist/**
+  - "!dist/**/*.map"
+  - package.json
+asarUnpack:
+  - "**/node_modules/node-pty/**"
+npmRebuild: true
+electronLanguages:
+  - vi
+  - en
+protocols:
+  - name: Synchro
+    schemes:
+      - synchro
+mac:
+  category: public.app-category.productivity
+  minimumSystemVersion: "12.3"
+  icon: build/icon.icns
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  notarize: false
+  # Kiến trúc do build-dmg.sh chọn (--arm64 / --x64); mặc định cả hai.
+  target:
+    - dmg
+    - zip
+  artifactName: Synchro-${version}-${arch}-mac.${ext}
+  extraResources:
+    - from: build/lproj/vi.lproj
+      to: vi.lproj
+    - from: build/lproj/en.lproj
+      to: en.lproj
+  # Trình trợ giúp Swift (computer use) (desktop/native/helper), dựng theo từng kiến trúc bằng native/helper/build.sh.
+  extraFiles:
+    - from: native/helper/build/${arch}
+      to: MacOS
+      filter:
+        - synchro-helper
+  extendInfo:
+    NSAppleEventsUsageDescription: Synchro controls the apps you ask it to, after you approve.
+    NSMicrophoneUsageDescription: Synchro uses the microphone for voice mode when you turn it on.
+    NSDesktopFolderUsageDescription: Synchro works on files in the Desktop folder only when you add it to a chat.
+    NSDocumentsFolderUsageDescription: Synchro works on files in the Documents folder only when you add it to a chat.
+    NSDownloadsFolderUsageDescription: Synchro works on files in the Downloads folder only when you add it to a chat.
+    NSRemovableVolumesUsageDescription: Synchro works on files on external drives only when you add them to a chat.
+    CFBundleDevelopmentRegion: vi
+    CFBundleAllowMixedLocalizations: true
+dmg:
+  artifactName: Synchro-${version}-${arch}.${ext}
+  title: Synchro ${version}
+# Fuse của Electron (tắt RunAsNode, NODE_OPTIONS, --inspect; mã hóa cookie; kiểm toàn vẹn asar) lật trước khi ký.
+afterPack: scripts/fuses.cjs
+afterSign: scripts/after-sign.cjs
+publish:
+  - provider: generic
+    url: https://synchro.net.nz/desktop/releases/stable/

@@ -144,6 +144,30 @@ export function testMail(o: { base: string; lang: MailLang; when: string }): Mai
   return { subject: title, html: frame(o.base, o.lang, { pre: title, title, lead, note }), text: `${title}\n\n${vi ? "Gửi thử lúc" : "Sent at"} ${o.when}.\n\nSynchro` };
 }
 
+/** Báo một máy Mac vừa ghép nối Synchro Desktop: máy đó chạy được lệnh trên máy thật, nên chủ tài khoản phải biết
+ *  ngay. */
+export function desktopPairMail(o: { base: string; name?: string | null; device: string; lang: MailLang }): Mail {
+  const vi = o.lang === "vi";
+  const name = o.name?.trim() ? esc(o.name.trim()) : "";
+  const device = esc(o.device);
+  const url = `${o.base}/?settings=Capabilities`;
+  const title = vi ? "Một máy Mac vừa được kết nối" : "A Mac was just connected";
+  const mac = `<b style="color:${INK};font-weight:600">${device}</b>`;
+  const lead = vi
+    ? `Chào${name ? ` ${name}` : " bạn"}, máy ${mac} vừa được kết nối với tài khoản Synchro của bạn qua Synchro`
+      + " Desktop."
+    : `Hi${name ? ` ${name}` : ""}, the Mac ${mac} was just connected to your Synchro account through Synchro Desktop.`;
+  const note = vi
+    ? "Không phải bạn? Vào Cài đặt → Khả năng → Synchro Desktop để gỡ máy này, rồi đổi mật khẩu."
+    : "Wasn't you? Remove this Mac in Settings → Capabilities → Synchro Desktop, then change your password.";
+  const label = vi ? "Mở Cài đặt" : "Open Settings";
+  return {
+    subject: vi ? "Synchro: một máy Mac mới vừa được kết nối" : "Synchro: a new Mac was connected",
+    html: frame(o.base, o.lang, { pre: title, title, lead, note, cta: { label, url } }),
+    text: `${title}\n\n${vi ? `Máy: ${o.device}` : `Mac: ${o.device}`}\n\n${note}\n${url}\n\nSynchro`,
+  };
+}
+
 /** Cảnh báo vận hành gửi cho quản trị viên. */
 export function opsAlertMail(o: { base: string; title: string; text: string; titleEn: string; textEn: string }): Mail {
   const url = `${o.base}/`;

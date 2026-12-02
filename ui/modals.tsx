@@ -5,6 +5,7 @@ import { searchSettings } from "./settingsindex";
 import * as I from "./icons";
 import { UsageIcon } from "./usagering";
 import { lazyView } from "./lazy";
+import { desk } from "./desktop/bridge";
 import { SettingsSkeleton } from "./skeleton";
 const SettingsBody = lazyView(() => import("./settings").then((m) => m.SettingsBody), <SettingsSkeleton />);
 import { usePref, useApp } from "./store";
@@ -263,6 +264,9 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
   useEffect(() => { setTabState(initial); }, [initial]);
   const [q, setQ] = useState("");
   const me = useApp().me;
+  // Đọc thẳng (không qua hook có effect): hộp Cài đặt chỉ dựng ở trình duyệt, và mục "This Mac" phải có ngay ở lần vẽ
+  // đầu, nếu không #s=This%20Mac bị coi là mục lạ và đổi về General.
+  const onDesk = !!desk();
   const admin = me?.isAdmin;
   const feat = me?.perms.features;
   const items: [string, React.ReactNode][] = [
@@ -270,6 +274,8 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
     ["Capabilities", <I.SetCapabilities key="c" />], ["Usage", <UsageIcon key="u" size={18} />], ["Brain", <I.Brain key="m" size={18} />],
     ...(feat?.code !== false ? [["Synchro Code", <I.Code key="cc" />] as [string, React.ReactNode]] : []),
     ["Providers", <I.SetChip key="pv" />],
+    // Chỉ khi trang chạy trong Synchro Desktop: trạng thái máy, Hỏi trước khi thao tác, thư mục, hoạt động, cập nhật.
+    ...(onDesk ? [["This Mac", <I.Monitor key="mac" size={18} />] as [string, React.ReactNode]] : []),
   ];
   const custom: [string, React.ReactNode][] = [
     ...(feat?.skills !== false ? [["Skill Hub", <I.Plugins key="pl" />] as [string, React.ReactNode]] : []),

@@ -607,7 +607,7 @@ console.log("18. Connector: ứng dụng đã nối, chữ connector / Composio 
   const pasted = R.inputOfChat([{ role: "user", content: "Tạo trang Kho hàng mới" }], { apps: ["Kho hàng"] });
   ok(pasted.apps?.[0] === "Kho hàng" && R.taskOf(pasted) === "act", "inputOfChat chuyển ứng dụng cho bộ phân loại");
   // Hỏi về connector, báo sự cố, nhờ viết code: không phải nhờ thao tác.
-  for (const [t, not] of [["connector là gì", "act"], ["Cách cài MCP server cho Claude Desktop", "act"],
+  for (const [t, not] of [["connector là gì", "act"], ["Cách cài MCP server cho ứng dụng trên máy tính", "act"],
     ["Composio bị lỗi 401, sửa sao?", "act"], ["Viết code Python kết nối MCP server", "act"]]) {
     ok(R.taskOf(q(t)) !== not, `“${t}” không phải thao tác`, R.taskOf(q(t)));
   }

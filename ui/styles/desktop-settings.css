@@ -1,0 +1,79 @@
+/* Cài đặt → This Mac và Connectors → Nâng cao → Trên máy này: chỉ có trong Synchro Desktop, nên tải cùng thành phần
+   (desksettings.tsx, localmcp.tsx); trình duyệt thường không tải. Màu, bán kính, cỡ chữ là token chung của web. */
+.dk-dev{display:flex;align-items:center;gap:12px;padding:14px 16px;margin:4px 0 8px;border:1px solid var(--border);
+  border-radius:var(--r-card);background:var(--ds-plate)}
+.dk-dev-ic{flex:none;width:36px;height:36px;border-radius:25%;display:grid;place-items:center;background:var(--hover);
+  color:var(--text-2)}
+.dk-dev-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.dk-dev-t b{font-weight:560}
+.dk-dev-s{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:var(--fs-1);color:var(--text-3)}
+.dk-dev-u{overflow-wrap:anywhere}
+.dk-dot{width:7px;height:7px;border-radius:50%;background:var(--border-strong);flex:none}
+.dk-dot.ok{background:var(--ds-ok)}.dk-dot.warn{background:var(--ds-warn)}.dk-dot.busy{background:var(--accent)}
+.dk-issue{display:block;font-size:var(--fs-1);color:var(--ds-warn);margin-top:2px}
+/* Máy chủ thử nghiệm: chỉ hiện khi app nối tới máy chủ khác máy chủ chính thức (bản dựng thử, dev-mock). */
+.dk-test-t{display:inline-flex;align-items:center;gap:7px}
+.dk-test-t::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ds-bad);flex:none}
+.dk-lead{margin:0 0 8px}
+.dk-note{display:block;margin-top:6px;font-size:var(--fs-1);color:var(--text-3)}
+.dk-note.warn{color:var(--ds-warn)}
+.dk-empty{font-size:var(--fs-2);color:var(--text-3);padding:6px 0;margin:0}
+.dk-list,.dk-log{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:var(--r-card);
+  overflow:hidden}
+.dk-item{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 10px 8px 14px;font-size:var(--fs-2);
+  min-width:0}
+.dk-item+.dk-item,.dk-log-r+.dk-log-r{border-top:1px solid var(--border)}
+.dk-item>svg{flex:none;color:var(--text-3)}
+.dk-item-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.dk-item-t b{font-weight:520;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dk-path{font-size:var(--fs-1);color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dk-tag{flex:none;font-size:var(--fs-1);line-height:18px;padding:0 7px;border-radius:var(--r-pill);
+  background:var(--hover);color:var(--text-2);white-space:nowrap}
+.dk-tag.ok{color:var(--ds-ok)}.dk-tag.bad{color:var(--ds-bad)}.dk-tag.warn{color:var(--ds-warn)}
+.dk-more{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-2);color:var(--text-2);padding:4px 0}
+.dk-more:hover{color:var(--text)}
+.dk-chev{display:inline-flex;transition:transform .15s}
+.dk-chev.on{transform:rotate(90deg)}
+.dk-act-bar{display:flex;align-items:center;gap:8px;margin:8px 0}
+.dk-log{max-height:340px;overflow:auto}
+/* Mỗi dòng là một lưới riêng: cột giờ, công cụ, quyết định có độ rộng cố định để các cột thẳng hàng giữa các dòng. */
+.dk-log-r{display:grid;grid-template-columns:4.8em 11em minmax(0,1fr) 9.5em;align-items:center;gap:10px;
+  padding:7px 12px;font-size:var(--fs-1);min-width:0}
+.dk-log-r code{font-family:var(--font-mono);color:var(--text-2);overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap}
+.dk-log-r .dk-tag{justify-self:end;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dk-log-r.bad .dk-tag{color:var(--ds-bad)}
+.dk-log-t{color:var(--text-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dk-log-x{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-2)}
+.dk-key{gap:6px;min-width:96px;justify-content:center}
+.dk-key-t{font-family:var(--font-mono);font-size:var(--fs-1);letter-spacing:.04em;color:var(--text)}
+.dk-key.on{border-color:var(--text-2)}
+.dk-warn{display:inline-flex;color:var(--ds-warn)}
+/* Connectors → Nâng cao → Trên máy này */
+.lm-adv{margin-top:28px;border-top:1px solid var(--border);padding-top:14px}
+.lm-adv>.dk-more{font-weight:520}
+.lm-body{margin-top:10px}
+.lm-bar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 12px}
+.lm-srv{padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.lm-srv+.lm-srv{border-top:1px solid var(--border)}
+.lm-head{display:flex;align-items:center;gap:10px;min-width:0}
+.lm-sub{font-size:var(--fs-1);color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lm-err{font-size:var(--fs-1);color:var(--ds-bad);overflow-wrap:anywhere}
+.lm-sw{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;font-size:var(--fs-2);color:var(--text-2)}
+.lm-sw label{display:inline-flex;align-items:center;gap:8px}
+.lm-acts{display:flex;flex-wrap:wrap;gap:6px}
+.lm-log{max-height:200px;overflow:auto;margin:0;padding:10px;border-radius:10px;background:var(--hover);
+  font:var(--fs-1)/1.45 var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.lm-offer{border:1px solid var(--border);border-radius:var(--r-card);padding:14px 16px;margin-bottom:12px;
+  display:flex;flex-direction:column;gap:10px}
+.lm-field{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-2)}
+.lm-field .field{margin:0}
+.lm-pick{display:flex;align-items:center;gap:8px;min-width:0}
+.lm-pick .field{margin:0;flex:1;min-width:0}
+.lm-pick code{font-family:var(--font-mono);font-size:var(--fs-1);color:var(--text-2)}
+@media (max-width:640px){
+  .dk-dev{flex-wrap:wrap}
+  .dk-log-r{grid-template-columns:4.8em minmax(0,1fr) 9.5em}
+  .dk-log-r code{display:none}
+  .dk-item .dk-tag+.dk-tag{display:none}
+}

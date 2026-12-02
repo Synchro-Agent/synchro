@@ -61,6 +61,10 @@ const ACTIONS: Record<string, [string, "ok" | "bad" | "adm" | ""]> = {
 };
 Object.assign(ACTIONS, {
   tool_args_edited: ["Edited tool inputs before approving", ""],
+  desktop_signin: ["Signed in to Synchro Desktop", ""],
+  desktop_signin_approve: ["Approved a Synchro Desktop sign-in", ""],
+  desktop_pair: ["Paired a Mac (Synchro Desktop)", ""],
+  desktop_adopt: ["Signed in inside Synchro Desktop", ""],
   oauth_unlink: ["Removed sign-in method", ""], email_change_request: ["Requested email change", ""], email_changed: ["Changed email", ""], admin_set_email: ["Changed user email", "adm"],
   mfa_on: ["Turned on two-step verification", ""], mfa_off: ["Turned off two-step verification", ""], speech_voice_owner: ["Assigned voice owner", "adm"],
   speech_budget_alert: ["AI voice credit is close to today's limit", "bad"], admin_speech_budget: ["Changed AI voice credit limits", "adm"], admin_replicate_budget: ["Changed Replicate image limits", "adm"],

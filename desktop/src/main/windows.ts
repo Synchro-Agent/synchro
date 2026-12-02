@@ -1,0 +1,348 @@
+// Cửa sổ chính: BaseWindow tràn viền với các WebContentsView: web, khay khung (cục bộ) cùng nội dung từng khung,
+// tấm duyệt (cục bộ, nổi trên web) và lớp phủ (ngoại tuyến, màn hình chào). Không có thanh tiêu đề: đèn giao thông
+// của macOS nổi trên trang, trang Synchro tự chừa chỗ cho chúng và tự khai vùng kéo cửa sổ. Đóng cửa sổ chỉ ẩn: app
+// vẫn chạy nền như chuẩn macOS.
+import { BaseWindow, nativeTheme, screen, type WebContentsView } from "electron";
+import { LIGHTS } from "../../../shared/desktop/toprow";
+import type { PanelId } from "../../../shared/desktop/webapi";
+import type { Ipc } from "./ipc";
+import { computeLayout, type Rect } from "./layout";
+import type { PanelRegistry } from "./panels";
+import type { PrefStore } from "./prefs";
+import { makeLocalView, makeWebView } from "./views";
+
+export type Step = "welcome" | null;
+export type Overlay = "offline" | Exclude<Step, null> | null;
+const BG = { light: "#EEECE5", dark: "#111210" };
+
+export class MainWindow {
+  win: BaseWindow | null = null;
+  web: WebContentsView | null = null;
+  private dock: WebContentsView | null = null;
+  private approval: WebContentsView | null = null;
+  private overlayView: WebContentsView | null = null;
+  private overlayKind: Overlay = null;
+  // Lớp phủ: ngoại tuyến luôn đè lên bước chào; có mạng lại thì bước chào (nếu còn) hiện lại.
+  private offline = false;
+  private step: Step = null;
+  private panelViews = new Map<PanelId, WebContentsView>();
+  private openPanel: PanelId | null = null;
+  private approvalOpen = false;
+  private approvalH = 300;
+  private webLoaded = false;
+  private full = false;
+  quitting = false;
+  private saveT: NodeJS.Timeout | null = null;
+  private subs = new Set<() => void>();
+
+  constructor(
+    private ipc: Ipc,
+    private prefs: PrefStore,
+    private panels: PanelRegistry,
+    private origin: string,
+    private webHooks: { onAway(url: string): void; onLink(url: string): void },
+  ) {}
+
+  /** Báo cho shell khi khung mở hay đóng, khi vào hay ra toàn màn hình (khay khung, trang web, menu). */
+  onChange(f: () => void): () => void {
+    this.subs.add(f);
+    return () => this.subs.delete(f);
+  }
+
+  private changed(): void {
+    for (const f of this.subs) f();
+  }
+
+  private initialBounds(): Electron.Rectangle {
+    const saved = this.prefs.get().window;
+    const area = screen.getPrimaryDisplay().workArea;
+    const width = Math.min(saved?.width ?? 1280, area.width);
+    const height = Math.min(saved?.height ?? 820, area.height);
+    const onScreen = saved?.x !== undefined && saved.y !== undefined
+      && screen.getAllDisplays().some((d) => {
+        const b = d.workArea;
+        const x = saved.x!;
+        const y = saved.y!;
+        return x >= b.x - 40 && y >= b.y - 10 && x < b.x + b.width - 80 && y < b.y + b.height - 60;
+      });
+    return onScreen
+      ? { x: saved!.x!, y: saved!.y!, width, height }
+      : { x: area.x + Math.round((area.width - width) / 2), y: area.y + Math.round((area.height - height) / 2), width,
+        height };
+  }
+
+  create(): BaseWindow {
+    if (this.win && !this.win.isDestroyed()) return this.win;
+    const win = new BaseWindow({
+      ...this.initialBounds(),
+      minWidth: 760,
+      minHeight: 520,
+      show: false,
+      title: "Synchro",
+      titleBarStyle: "hidden",
+      // Đèn giao thông nằm giữa hàng trên cùng của trang (shared/desktop/toprow.ts), thẳng trên cột thanh điều hướng.
+      trafficLightPosition: LIGHTS,
+      backgroundColor: nativeTheme.shouldUseDarkColors ? BG.dark : BG.light,
+    });
+    this.win = win;
+    this.web = makeWebView(this.ipc, this.origin, this.webHooks);
+    this.dock = makeLocalView(this.ipc, "dock", "dock/index.html");
+    win.contentView.addChildView(this.web);
+    win.contentView.addChildView(this.dock);
+    this.dock.setVisible(false);
+    this.wireWeb(this.web);
+    win.on("resize", () => {
+      this.relayout();
+      this.saveBounds();
+    });
+    win.on("move", () => this.saveBounds());
+    // Toàn màn hình: macOS ẩn đèn giao thông, trang bỏ khoảng chừa cho chúng.
+    const fs = (on: boolean) => () => {
+      this.full = on;
+      this.changed();
+    };
+    win.on("enter-full-screen", fs(true));
+    win.on("leave-full-screen", fs(false));
+    win.on("close", (e) => {
+      // Đóng cửa sổ chỉ ẩn (app chạy nền ở khay); thoát thật bằng ⌘Q hay mục Thoát.
+      if (!this.quitting) {
+        e.preventDefault();
+        win.hide();
+      }
+    });
+    win.on("closed", () => {
+      this.win = null;
+      this.web = this.dock = this.approval = this.overlayView = null;
+      this.full = false;
+      this.panelViews.clear();
+    });
+    nativeTheme.on("updated", () => {
+      if (!win.isDestroyed()) win.setBackgroundColor(nativeTheme.shouldUseDarkColors ? BG.dark : BG.light);
+    });
+    this.relayout();
+    this.web.webContents.loadURL(this.origin + "/").catch((e: unknown) => console.warn("[window] tải trang web lỗi:",
+      e));
+    return win;
+  }
+
+  private wireWeb(v: WebContentsView): void {
+    const wc = v.webContents;
+    // Lần tải hỏng gần nhất của khung chính. Trang lỗi của Chromium cũng phát did-finish-load (và getURL() vẫn là địa
+    // chỉ gốc), nên chỉ coi là có mạng lại khi một lần tải mới bắt đầu và xong mà không hỏng.
+    let failed = false;
+    wc.on("did-start-navigation", (d) => {
+      if (d.isMainFrame && !d.isSameDocument && !d.url.startsWith("chrome-error:")) failed = false;
+    });
+    wc.on("did-fail-load", (_e, code, desc, url, isMain) => {
+      // -3 (ABORTED): điều hướng bị chính app hủy (liên kết ngoài, chuyển trang), không phải mất mạng.
+      if (!isMain || code === -3) return;
+      console.warn(`[window] không tải được ${url}: ${code} ${desc}`);
+      failed = true;
+      this.webLoaded = false;
+      this.setOffline(true);
+    });
+    wc.on("did-finish-load", () => {
+      if (failed) return;
+      this.webLoaded = true;
+      this.setOffline(false);
+    });
+    wc.on("render-process-gone", (_e, d) => {
+      console.error("[window] trang web dừng:", d.reason);
+      if (d.reason !== "clean-exit") this.setOffline(true);
+    });
+  }
+
+  show(): void {
+    const win = this.create();
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  }
+
+  isShowingChat(): boolean {
+    return !!this.win && !this.win.isDestroyed() && this.win.isVisible() && !this.win.isMinimized();
+  }
+
+  reloadWeb(): void {
+    if (!this.web) return;
+    this.web.webContents.loadURL(this.origin + "/").catch((e: unknown) => console.warn("[window] tải lại lỗi:", e));
+  }
+
+  /** Mở một đoạn chat trong view web (liên kết sâu, bấm thông báo). id đã được kiểm ở nơi gọi. */
+  openChat(id: string): void {
+    this.show();
+    const url = `${this.origin}/#c=${encodeURIComponent(id)}`;
+    this.web?.webContents.loadURL(url).catch((e: unknown) => console.warn("[window] mở đoạn chat lỗi:", e));
+  }
+
+  /**
+   * Mở Cài đặt của trang Synchro ở mục cần (hash #s=…). Cùng trang thì chỉ đổi phần sau dấu #, không tải lại trang;
+   * lớp phủ chào mừng (nếu có) được gỡ để thấy trang.
+   */
+  openSettings(hash: string): void {
+    this.show();
+    if (this.step) this.setStep(null);
+    const wc = this.web?.webContents;
+    if (!wc) return;
+    let base = `${this.origin}/`;
+    try {
+      const cur = new URL(wc.getURL());
+      if (cur.origin === this.origin) base = cur.origin + cur.pathname + cur.search;
+    } catch (e) {
+      console.warn("[window] địa chỉ view web chưa đọc được, mở trang chủ:", (e as Error).message);
+    }
+    wc.loadURL(base + hash).catch((e: unknown) => console.warn("[window] mở Cài đặt lỗi:", e));
+  }
+
+  setOffline(on: boolean): void {
+    this.offline = on;
+    this.syncOverlay();
+  }
+
+  setStep(step: Step): void {
+    this.step = step;
+    this.syncOverlay();
+  }
+
+  private syncOverlay(): void {
+    const kind: Overlay = this.offline ? "offline" : this.step;
+    if (kind === this.overlayKind) return;
+    const win = this.win;
+    if (this.overlayView) {
+      win?.contentView.removeChildView(this.overlayView);
+      this.overlayView.webContents.close();
+      this.overlayView = null;
+    }
+    this.overlayKind = kind;
+    if (kind && win) {
+      this.overlayView = makeLocalView(this.ipc, kind, `${kind}/index.html`);
+      win.contentView.addChildView(this.overlayView);
+      // Tấm duyệt luôn ở trên lớp phủ (việc chờ duyệt vẫn trả lời được khi mất mạng).
+      this.raiseFloating();
+    }
+    this.relayout();
+    this.changed();
+  }
+
+  overlay(): Overlay {
+    return this.overlayKind;
+  }
+
+  loaded(): boolean {
+    return this.webLoaded;
+  }
+
+  panelOpen(): PanelId | null {
+    return this.openPanel;
+  }
+
+  /** Cửa sổ đang toàn màn hình (không có đèn giao thông): trang không cần chừa chỗ ở góc trái trên. */
+  fullscreen(): boolean {
+    return this.full;
+  }
+
+  showPanel(id: PanelId, arg?: unknown): boolean {
+    const spec = this.panels.get(id);
+    const win = this.create();
+    if (!spec) return false;
+    let v = this.panelViews.get(id);
+    if (!v) {
+      // Nội dung khung sống suốt phiên (terminal, phiên đang chạy không mất khi đóng khay).
+      const page = spec.url.replace(/^app:\/\/local\//, "");
+      v = makeLocalView(this.ipc, page.replace(/\/[^/]*\.html$/, "").replace(/\/$/, ""), page);
+      this.panelViews.set(id, v);
+      win.contentView.addChildView(v);
+    }
+    for (const [k, pv] of this.panelViews) pv.setVisible(k === id);
+    this.openPanel = id;
+    this.dock?.setVisible(true);
+    if (arg !== undefined) v.webContents.send("panel:arg", arg);
+    this.raiseFloating();
+    this.relayout();
+    this.changed();
+    return true;
+  }
+
+  hidePanel(id?: PanelId): void {
+    if (id && this.openPanel !== id) return;
+    for (const pv of this.panelViews.values()) pv.setVisible(false);
+    this.openPanel = null;
+    this.dock?.setVisible(false);
+    this.relayout();
+    this.changed();
+  }
+
+  resizePanel(width: number): void {
+    this.prefs.set({ panelWidth: width });
+    this.relayout();
+  }
+
+  panelWidth(): number {
+    return this.prefs.get().panelWidth;
+  }
+
+  /** Tấm duyệt trong cửa sổ chính; trang của cầu nối (desktop/ui/approval), nền trong suốt để thẻ nổi trên web. */
+  showApprovalSheet(): void {
+    const win = this.create();
+    if (!this.approval) {
+      this.approval = makeLocalView(this.ipc, "approval", "approval/index.html", true);
+      win.contentView.addChildView(this.approval);
+    }
+    this.approvalOpen = true;
+    this.approval.setVisible(true);
+    this.raiseFloating();
+    this.relayout();
+  }
+
+  hideApprovalSheet(): void {
+    this.approvalOpen = false;
+    this.approval?.setVisible(false);
+    this.relayout();
+  }
+
+  setApprovalHeight(h: number): void {
+    this.approvalH = Math.max(80, Math.min(640, Math.round(h)));
+    this.relayout();
+  }
+
+  approvalVisible(): boolean {
+    return this.approvalOpen;
+  }
+
+  /** Thứ tự chồng: tấm duyệt luôn trên cùng. */
+  private raiseFloating(): void {
+    const win = this.win;
+    if (!win) return;
+    if (this.approval && this.approvalOpen) win.contentView.addChildView(this.approval);
+  }
+
+  relayout(): void {
+    const win = this.win;
+    if (!win || win.isDestroyed()) return;
+    const [width, height] = win.getContentSize();
+    const L = computeLayout({
+      width,
+      height,
+      panel: { open: !!this.openPanel, width: this.prefs.get().panelWidth },
+      approval: { open: this.approvalOpen, height: this.approvalH },
+    });
+    const put = (v: WebContentsView | null, r: Rect | null) => {
+      if (v && r) v.setBounds(r);
+    };
+    put(this.web, L.web);
+    put(this.overlayView, L.overlay);
+    put(this.dock, L.dock);
+    if (this.openPanel) put(this.panelViews.get(this.openPanel) ?? null, L.panel);
+    put(this.approval, L.approval);
+  }
+
+  private saveBounds(): void {
+    if (this.saveT) clearTimeout(this.saveT);
+    this.saveT = setTimeout(() => {
+      const win = this.win;
+      if (!win || win.isDestroyed() || win.isFullScreen() || win.isMinimized()) return;
+      const b = win.getNormalBounds();
+      this.prefs.set({ window: { width: b.width, height: b.height, x: b.x, y: b.y } });
+    }, 600);
+  }
+}

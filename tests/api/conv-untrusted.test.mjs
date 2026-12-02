@@ -33,6 +33,15 @@ console.log("4. Dựng bảng lại (khởi động lại máy chủ) không l�
 const { convtrust: CT2 } = await loadTs(["convtrust"]);
 ok(CT2.convUntrusted(a.id, "conv-1"), "bản mô-đun mới (CREATE TABLE IF NOT EXISTS lần nữa) vẫn thấy dấu");
 
+console.log("4b. Dấu Synchro Desktop (đã đọc nội dung bên ngoài) riêng với dấu skill");
+ok(!CT.deskTainted(b.id, "conv-d"), "đoạn chat mới chưa có dấu desktop");
+CT.markDeskTaint(b.id, "conv-d");
+CT.markDeskTaint(b.id, "conv-d");
+ok(CT.deskTainted(b.id, "conv-d") && !CT.deskTainted(b.id, "conv-e"), "lượt sau của cùng đoạn chat thấy dấu");
+ok(!CT.convUntrusted(b.id, "conv-d"), "dấu desktop không hạ quyền connector");
+CT.markDeskTaint(b.id, undefined);
+ok(!CT.deskTainted(b.id, undefined), "không có mã đoạn chat: không ghi, không đọc");
+
 console.log("5. Xóa tài khoản: dấu mất theo");
 AU.db().prepare("DELETE FROM users WHERE id = ?").run(a.id);
 ok(!AU.db().prepare("SELECT 1 FROM conv_untrusted WHERE user_id = ?").get(a.id), "ON DELETE CASCADE dọn dấu của tài khoản");

@@ -5,6 +5,8 @@ import { OPS_EN2VI, OPS_RULES_VI } from "./i18n-ops";
 import { MODELS_EN2VI } from "./i18n-models";
 import { AUTH_EN2VI } from "./i18n-auth";
 import { FX_EN2VI } from "./i18n-features";
+import { DESKB_EN2VI } from "./i18n-desktop-bridge";
+import { DESK_EN2VI } from "./i18n-desktop";
 
 
 // Chuỗi gốc tiếng Anh (Cài đặt, Skills…) → tiếng Việt
@@ -879,13 +881,17 @@ Object.assign(EN2VI, {
   "Your administrator has not enabled Synchro Code and Cloud sandbox for your account, so Synchro's own browser is off. Your own Chrome still works through the extension.":
     "Quản trị viên chưa bật Synchro Code và Cloud sandbox cho tài khoản của bạn nên trình duyệt của Synchro đang tắt. Chrome của bạn vẫn dùng được qua tiện ích.",
   "Your browser": "Trình duyệt của bạn",
-  "Like Claude in Chrome: install the Synchro extension in Chrome, Edge or Brave and pair it with your account. Synchro then works right in your browser, with the sites you are already signed in to. It has full control of every tab by default; you can limit it to the Synchro tab group in the extension. Each Synchro account pairs its own browsers, on any computer.":
-    "Giống Claude trong Chrome: cài tiện ích Synchro vào Chrome, Edge hoặc Brave rồi ghép nối với tài khoản của bạn. Từ đó Synchro làm việc ngay trên trình duyệt của bạn, với các trang bạn đã đăng nhập sẵn. Mặc định Synchro có toàn quyền trên mọi tab; bạn có thể giới hạn chỉ nhóm tab Synchro trong cửa sổ tiện ích. Mỗi tài khoản Synchro ghép nối trình duyệt của mình, trên bất kỳ máy nào.",
+  "Install the Synchro extension in Chrome, Edge or Brave and pair it with your account. Synchro then works right in your browser, with the sites you are already signed in to. It has full control of every tab by default; you can limit it to the Synchro tab group in the extension. Each Synchro account pairs its own browsers, on any computer.":
+    "Cài tiện ích Synchro vào Chrome, Edge hoặc Brave rồi ghép nối với tài khoản của bạn. Từ đó Synchro làm việc ngay trên trình duyệt của bạn, với các trang bạn đã đăng nhập sẵn. Mặc định Synchro có toàn quyền trên mọi tab; bạn có thể giới hạn chỉ nhóm tab Synchro trong cửa sổ tiện ích. Mỗi tài khoản Synchro ghép nối trình duyệt của mình, trên bất kỳ máy nào.",
   "When this is on, Synchro works in your browser unless you ask for its own browser. You can also just say “on my Chrome” in a message.":
     "Khi bật, Synchro làm trên trình duyệt của bạn trừ khi bạn nhờ dùng trình duyệt của Synchro. Bạn cũng có thể chỉ cần nói “trên Chrome của tôi” trong tin nhắn.",
 });
 // Nhật ký quản trị: ghép nối trình duyệt qua tiện ích Synchro.
 EN2VI["Paired a browser (Synchro extension)"] = "Ghép nối trình duyệt (tiện ích Synchro)";
+EN2VI["Signed in to Synchro Desktop"] = "Đăng nhập Synchro Desktop";
+EN2VI["Approved a Synchro Desktop sign-in"] = "Duyệt lượt đăng nhập Synchro Desktop";
+EN2VI["Paired a Mac (Synchro Desktop)"] = "Ghép nối máy Mac (Synchro Desktop)";
+EN2VI["Signed in inside Synchro Desktop"] = "Đăng nhập ngay trong Synchro Desktop";
 // Synchro Code: chế độ quyền, thẻ duyệt, kiểu xem / kiểu trả lời, trạng thái phiên, đồng bộ, trang được phép, cookie, tự sửa / tự lưu trữ PR.
 // Chỉ thêm mục chưa có (không ghi đè bản dịch sẵn có của cùng chữ ở chỗ khác).
 const addNew = (d: Record<string, string>, o: Record<string, string>) => { for (const [k, v] of Object.entries(o)) if (!Object.prototype.hasOwnProperty.call(d, k)) d[k] = v; };
@@ -895,6 +901,8 @@ addNew(EN2VI, OPS_EN2VI);
 RULES_VI.push(...OPS_RULES_VI);
 addNew(EN2VI, MODELS_EN2VI);
 addNew(EN2VI, FX_EN2VI);
+addNew(EN2VI, DESKB_EN2VI);
+addNew(EN2VI, DESK_EN2VI);
 addNew(EN2VI, AUTH_EN2VI);
 addNew(EN2VI, {
   "Narrow": "Hẹp", "Wide": "Rộng",

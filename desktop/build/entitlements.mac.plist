@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Hardened runtime của Synchro Desktop. Không bật App Sandbox: shell thật và computer use cần chạy ngoài sandbox
+     (phát hành bằng Developer ID, không qua Mac App Store). -->
+<plist version="1.0">
+<dict>
+  <!-- V8 cần JIT và vùng nhớ thực thi không ký. -->
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+  <true/>
+  <!-- node-pty và Node của tiện ích MCP nạp thư viện không do Apple / chính app ký. -->
+  <key>com.apple.security.cs.disable-library-validation</key>
+  <true/>
+  <!-- Điều khiển app bằng Apple Events (AppleScript) khi người dùng cho phép. -->
+  <key>com.apple.security.automation.apple-events</key>
+  <true/>
+  <!-- Chế độ giọng nói của web. -->
+  <key>com.apple.security.device.audio-input</key>
+  <true/>
+</dict>
+</plist>

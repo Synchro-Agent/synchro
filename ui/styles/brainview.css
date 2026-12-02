@@ -129,7 +129,9 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 }
 .bw-only-m,.bw-scrim {display:none
 }
-.bw-top {grid-area:top;container:bwtop/inline-size;display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:"l v r";align-items:center;column-gap:14px;padding:0 12px 0 12px;border-bottom:.5px solid var(--border);min-width:0;position:relative;z-index:var(--z-sticky)
+.bw-top {grid-area:top;container:bwtop/inline-size;display:grid;grid-template-columns:auto auto minmax(0,1fr);
+  grid-template-areas:"l v r";align-items:center;column-gap:14px;padding:0 16px 0 12px;
+  border-bottom:.5px solid var(--border);min-width:0;position:relative;z-index:var(--z-sticky)
 }
 .bw-top-l {grid-area:l;display:flex;align-items:center;gap:2px;min-width:0
 }

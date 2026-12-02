@@ -1,0 +1,102 @@
+/* Synchro Desktop trong trang web: html[data-desktop] do preload của app đặt. Ẩn những chỗ của web không cần khi đã ở
+   trong app (lời mời tải app). Menu lệnh gạch chéo: slash.css; chip thư mục, menu Plugins: desktop-compose.css; cả hai
+   tải cùng thành phần của chúng. Tệp này chỉ app tải (cùng hàng trên cùng ui/desktop/deskrow.tsx và nhóm nút của máy
+   Mac ui/desktop/workmac.ts); số đo của hàng mà màn chờ cần ngay từ lần vẽ đầu nằm ở toprow.css. */
+html[data-desktop] .get-apps{display:none}
+
+/* Cửa sổ app tràn viền, không có thanh tiêu đề. Trên cùng là một hàng cao --top-row trải hết bề ngang: đèn giao thông
+   của macOS (desktop/src/main/windows.ts, số đo ở shared/desktop/toprow.ts), Lùi / Tới (ui/desktop/deskrow.tsx), thanh
+   trên của trang và thanh công cụ khung, tất cả cùng đường tâm 26px. Thanh điều hướng và bảng đoạn chat bắt đầu ngay
+   dưới hàng; cột thanh điều hướng rộng 92px để tâm của nó trùng tâm nhóm đèn (x = 46). Lùi bắt đầu đúng mép trái bảng
+   đoạn chat. Toàn màn hình (html[data-fullscreen]) không có đèn: mọi số trở lại như web, dải ẩn đi. Số đo của hàng
+   (--top-row, --rail-w…): toprow.css. */
+.deskrow{display:none}
+html[data-desktop]:not([data-fullscreen]) .deskrow{display:block;position:fixed;top:0;left:0;right:0;
+  height:var(--top-row);z-index:calc(var(--z-drawer) + 6);pointer-events:none;-webkit-app-region:drag}
+.deskrow .dr-nav{position:absolute;top:calc((var(--top-row) - var(--ds-h)) / 2);left:var(--nav-x);display:flex;
+  align-items:center;gap:6px;pointer-events:auto}
+.deskrow .dr-btn.icon-btn{width:var(--ds-h);height:var(--ds-h);border-radius:var(--r-pill);color:var(--ds-muted)}
+.deskrow .dr-btn.icon-btn:hover{background:var(--ds-hover);color:var(--ds-ink)}
+.deskrow .dr-btn.icon-btn:disabled{opacity:.38;cursor:default;background:transparent;color:var(--ds-muted)}
+
+/* Thanh trên của trang (cả thanh trên của Code, Speech, Bộ não) ở ngay cạnh đèn (bảng đoạn chat thu gọn; cửa sổ
+   761–860px bảng nổi đè lên chat nên luôn vậy): chừa chỗ cho đèn và Lùi / Tới, nút đầu tiên của trang cách nút Tới
+   đúng 6px như giữa các nút khác. */
+@media (min-width:861px){
+  html[data-desktop]:not([data-fullscreen]) .app:has(>.shell-side.closed) :is(.main>.topbar,.cv-bar,.sp-bar,.bw-top){
+    padding-left:calc(var(--nav-end) + 6px - var(--rail-w))}
+}
+@media (min-width:761px) and (max-width:860px){
+  html[data-desktop]:not([data-fullscreen]) :is(.main>.topbar,.cv-bar,.sp-bar,.bw-top){
+    padding-left:calc(var(--nav-end) + 6px - var(--rail-w))}
+}
+/* Cửa sổ hẹp (≤ 760px): thanh điều hướng nằm trong ngăn kéo, thanh trên của trang bắt đầu từ mép trái cửa sổ. */
+@media (max-width:760px){
+  html[data-desktop]:not([data-fullscreen]) :is(.main>.topbar,.cv-bar,.sp-bar,.bw-top){
+    padding-left:calc(var(--nav-end) + 6px)}
+}
+/* Khung viên thuốc sau thanh điều hướng ở màn Code bắt đầu đúng mép trên của bảng đoạn chat (ngay dưới hàng, không lấn
+   lên cạnh Lùi / Tới); logo lùi vào trong khung 10px như trên web. */
+html[data-desktop]:not([data-fullscreen]) .app.code-view .rail{padding-top:calc(var(--side-y) + 10px)}
+html[data-desktop]:not([data-fullscreen]) .app.code-view .rail::before,
+html[data-desktop]:not([data-fullscreen]) .app.code-view .rail::after{top:var(--side-y)}
+
+/* Khung artifact, tệp, trình duyệt bắt đầu ở mép trái cửa sổ (≤ 760px) hay ngay sau thanh điều hướng (phóng to khi bảng
+   đoạn chat thu gọn, hay cửa sổ 761–860px): đầu khung chừa chỗ cho đèn và Lùi / Tới như thanh trên của trang. */
+@media (min-width:861px){
+  html[data-desktop]:not([data-fullscreen]) .app:has(>.shell-side.closed) .main.art-full
+    :is(.art-head,.sk-art-head,.brw-panel .bh-h){padding-left:calc(var(--nav-end) + 6px - var(--rail-w))}
+}
+@media (min-width:761px) and (max-width:860px){
+  html[data-desktop]:not([data-fullscreen]) .main.art-full :is(.art-head,.sk-art-head,.brw-panel .bh-h){
+    padding-left:calc(var(--nav-end) + 6px - var(--rail-w))}
+}
+@media (max-width:760px){
+  html[data-desktop]:not([data-fullscreen]) :is(.art-head,.sk-art-head,.brw-panel .bh-h){
+    padding-left:calc(var(--nav-end) + 6px)}
+}
+
+/* Hộp thoại (Cài đặt, artifact phóng to, mọi lớp phủ giữa màn hình) không lên tới hàng trên cùng: cửa sổ thấp hay hẹp
+   thì hộp co lại chứ không nằm dưới đèn. */
+html[data-desktop]:not([data-fullscreen]) .overlay:not(.top){padding-block:var(--top-row)}
+html[data-desktop]:not([data-fullscreen]) .overlay.top{padding-top:max(14vh,var(--top-row))}
+html[data-desktop]:not([data-fullscreen]) body .overlay>.modal{max-height:calc(100vh - 2 * var(--top-row))}
+@media (min-width:761px){
+  html[data-desktop]:not([data-fullscreen]) .art-modal .art-panel{max-height:calc(100vh - 2 * var(--top-row))}
+}
+/* Màn đăng nhập lại trong trang (phiên hết hạn, hoàn tất hồ sơ): logo nằm trong hàng, sau đèn và Lùi / Tới. */
+html[data-desktop]:not([data-fullscreen]) .auth-root .auth-head{top:calc((var(--top-row) - 32px) / 2)}
+@media (max-width:767px){
+  html[data-desktop]:not([data-fullscreen]) .auth-root .auth-head{left:calc(var(--nav-end) + 6px)}
+}
+
+/* Bộ não có cặp mũi tên lịch sử ghi chú riêng; trong app, Lùi / Tới của app làm việc đó (ui/navstep.ts), nên chỉ còn
+   một cặp mũi tên trên hàng. */
+html[data-desktop] .bw-nav{display:none}
+/* Toàn màn hình: không có hàng của app, Lùi / Tới vào đầu thanh trên của màn (ui/desktop/deskrow.tsx DeskNavInline). */
+.dr-inline{display:none}
+html[data-desktop][data-fullscreen] .dr-inline{display:flex;align-items:center;gap:6px;flex:none}
+html[data-desktop][data-fullscreen] .dr-inline .dr-btn.icon-btn{width:var(--ds-h);height:var(--ds-h);
+  border-radius:var(--r-pill);color:var(--ds-muted)}
+html[data-desktop][data-fullscreen] .dr-inline .dr-btn.icon-btn:disabled{opacity:.38;cursor:default;
+  background:transparent}
+
+/* Vùng kéo cửa sổ: cả hàng trên cùng (dải .deskrow phủ hết bề ngang), thanh trên của trang và đầu khung artifact /
+   trình duyệt. Bấm đúp vào chỗ trống làm theo Cài đặt hệ thống của macOS (phóng to hay thu nhỏ). Vùng kéo được tính
+   theo thứ tự trong trang, không theo lớp chồng, và cú bấm trong vùng kéo không tới trang: mọi thứ bấm được, ở đâu
+   cũng vậy, tự khai không kéo. Lớp nền mờ (hộp thoại, ngăn kéo) và thân khung artifact không khai gì: khai không kéo
+   cho cả lớp phủ toàn cửa sổ sẽ xóa luôn dải kéo của hàng trên cùng. Hộp thoại không lên tới hàng (ở trên), menu và
+   thông báo nhỏ thì tự khai không kéo. */
+html[data-desktop] :is(.main>.topbar,.cv-bar,.sp-bar,.bw-top,.art-head,.sk-art-head,.brw-panel .bh-h){
+  -webkit-app-region:drag}
+html[data-desktop] :is(button,a[href],input,textarea,select,summary,label,[role=button],[role=tab],[role=menuitem],
+  [role=switch],[role=checkbox],[contenteditable=true],[tabindex]:not([tabindex="-1"]),.menu,.title-wrap,.workbar,
+  .art-tabs,.art-acts,.art-ver){-webkit-app-region:no-drag}
+html[data-desktop] :is(.modal,.toast){-webkit-app-region:no-drag}
+
+/* Nhóm nút của máy Mac trên thanh công cụ (ui/desktop/workmac.ts): vạch mảnh ngăn với nút của trang; số việc chờ duyệt
+   là chấm số như số chưa đọc của Autopilot trên thanh điều hướng. */
+.wb-sep{flex:none;width:1px;height:18px;margin:0 1px;background:var(--ds-line)}
+.wb-n{position:absolute;top:-1px;right:-2px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;display:grid;
+  place-items:center;font-size:var(--fs-1);font-weight:600;line-height:1;background:var(--ds-ink);
+  color:var(--ds-inv-fg);box-shadow:0 0 0 2px var(--bg)}

@@ -114,7 +114,7 @@ function ChromePanel({ ext, say, busy, onStop }: { ext: ReturnType<typeof useExt
   if (!st.allowed) return <div className="brw-off"><I.Globe size={28} /><b>Chrome của bạn</b><span>Máy chủ chưa bật dịch vụ workspace nên chưa nối được trình duyệt của bạn.</span></div>;
   if (!st.devices.length) return (
     <div className="ext-panel">
-      <div className="ext-hero"><b>Cho Synchro làm việc trên Chrome của bạn</b><span>Giống Claude trong Chrome: cài tiện ích Synchro một lần, rồi cứ nhờ trong khung chat. Synchro tự mở trang, bấm, gõ, điền biểu mẫu ngay trên trình duyệt của bạn, với các tài khoản bạn đã đăng nhập sẵn, với mọi model.</span></div>
+      <div className="ext-hero"><b>Cho Synchro làm việc trên Chrome của bạn</b><span>Cài tiện ích Synchro một lần, rồi cứ nhờ trong khung chat. Synchro tự mở trang, bấm, gõ, điền biểu mẫu ngay trên trình duyệt của bạn, với các tài khoản bạn đã đăng nhập sẵn, với mọi model.</span></div>
       <ExtSetup st={st} reload={reload} say={say} />
     </div>
   );

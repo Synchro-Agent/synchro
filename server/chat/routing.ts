@@ -27,7 +27,7 @@ import { ruleStudios } from "../studiorules";
 import { PLUGIN_CATS, STUDIO_LABEL } from "../../shared/plugindir";
 import { dirCats } from "../claudedir";
 import { embeddingsConfigured, nearestSkills } from "../vecstore";
-import { convUntrusted } from "../convtrust";
+import { convUntrusted, deskTainted, markDeskTaint } from "../convtrust";
 import { CODE_RULES, runCodeTool, runner } from "../coderun";
 import type { OutFile } from "../outputs";
 import { anthropicWebSearch } from "../../shared/modelrules";
@@ -60,12 +60,14 @@ import {
 } from "./prompt";
 import { sweep, pending, unparkApproval, type Decision, needsAsk, applyEdit } from "./approvals";
 import { notePlan } from "./planmerge";
+import { desktopTurn, type DeskTurn } from "../desktop/turn";
+import type { CallOrigin } from "../../shared/desktop/protocol";
 import { cliSteer, followupBlock } from "./clisteer";
 import {
   type Lib, execute, reply, toolLoop, type Exec, connTools, PLAN_TOOL, announceOffline, bridgeCall, connProxy,
   CONN_CALL, live, keepImages, sayOut, deckGate, holdAnswer, settleGate, withTurnArts, usedLibs, GEMINI_WEB_TOOL,
   WEB_DESC, mockAdapter, anthropicAdapter, citeOf, responsesAdapter, openaiAdapter, healPatch, isAbort, patchHealAsk,
-  patchHealMerge, priorArts, designGate, designState,
+  patchHealMerge, priorArts, taintDesk, hasAttachedFiles, designGate, designState,
 } from "./tools";
 
 // Gợi ý định tuyến cho lượt này: skill hợp nhất với yêu cầu (tìm trong toàn bộ kho, cả skill bên trong thư viện)
@@ -309,6 +311,8 @@ const recallOf = async (body: Record<string, any>, u: UserRow, conv?: string) =>
 /** Lượt này đi đường nhanh được không: chat thường, không tệp, không skill tự chọn, không dự án hay hướng dẫn riêng, phiên của CLI chưa từng gọi công cụ, và câu hỏi rõ ràng không cần công cụ. */
 async function fastTurn(body: Record<string, any>, user: UserRow, cli: NonNullable<ReturnType<typeof subCli>>, conv?: string): Promise<boolean> { // eslint-disable-line @typescript-eslint/no-explicit-any
   if (process.env.SYNCHRO_FAST_CHAT === "0" || body.noFast || !body.skills || body.feature === "code" || body.feature === "artifact" || body.project || body.studio || taskOf(body)) return false;
+  // Gửi từ Synchro Desktop: đường nhanh không có công cụ nên model không làm được gì trên máy Mac.
+  if (body.desktop) return false;
   if ((body.system && body.system !== DEFAULT_SYSTEM) || (Array.isArray(body.pinned) && body.pinned.length) || (Array.isArray(body.pickedSkills) && body.pickedSkills.length)) return false;
   return needsNoTools(routeInput(body, user)) && !/\bref_[\w-]{6,}/.test(JSON.stringify(body.messages ?? ""))
     && sessionPlain(user.id, conv, cli) && !(await hasOwnSkill(user, body.messages));
@@ -541,6 +545,22 @@ function routeInput(body: Record<string, any>, user: UserRow): RouteInput {
   return q;
 }
 
+// Công cụ trên máy Mac (Synchro Desktop) cho lượt này. Nguồn của lượt do /api/llm ghi theo phiên đăng nhập
+// (deskOrigin): phiên tạo qua Synchro Desktop là "desktop", còn lại là "remote"; việc tự động là "task".
+// Máy Mac tự kiểm lại mọi thứ.
+async function deskOf(
+  user: UserRow,
+  body: Record<string, any>, // eslint-disable-line @typescript-eslint/no-explicit-any
+  conv: string | undefined,
+): Promise<DeskTurn | null> {
+  const origin: CallOrigin = taskOf(body) ? "task" : body.deskOrigin === "desktop" ? "desktop" : "remote";
+  try {
+    return await desktopTurn(user, body, conv, origin);
+  } catch (e) {
+    console.error("[desktop] công cụ của lượt:", e);
+    return null;
+  }
+}
 /**
  * o.auto: chế độ Tự động còn model khác để chuyển: không chờ lâu khi tài khoản đang bận lượt khác. o.untrusted: lượt
  * mang nội dung không đáng tin (kết quả Orchestra có chữ trang web) nên bắt đầu ở trạng thái hạ quyền ghi.
@@ -635,8 +655,16 @@ async function chatTurn(
         // Tạo ảnh: lượt chat thường của mọi model, gói nào đăng nhập thì công cụ tự chọn (Synchro Code có cách làm việc riêng).
         const image = feature !== "code";
         const pdocs = feature !== "code" && !!project && projectDocsLong(c.user.id, project);
+        const desk = await deskOf(c.user, body, convId);
         const tools = [...(pdocs ? [PROJECT_DOC_TOOL] : []), ...(task ? [TASK_TOOL] : []), ...(code ? [runCodeTool(pc.net, !!pc.web)] : []), ...(arts ? [READ_ARTIFACT_TOOL] : []), ...(check ? [CHECK_ARTIFACT_TOOL] : []), ...(ss.visible.length ? skillTools(ss.visible.length, code) : []), ...(sess ? connTools(sess, cli === "agy") : []), ...(refs ? [READ_REF_TOOL] : []), ...(brainOn(body, c.user) ? BRAIN_TOOLS : []), ...(browse ? BROWSER_TOOLS : []), ...(image ? [imageTool()] : []), PLAN_TOOL];
         const xx: Exec = { project: pdocs ? project : undefined, image, msgs: messages, toolSync: subCli(model) === "claude", list: [...ss.visible, ...ss.list.filter((k) => !ss.visible.includes(k))], scripts: code, sess, uid: c.user.id, code, net: pc.net, web: !!pc.web, art: arts ? { messages, base: body.artBase } : undefined, outs: [], libs: ss.libs, studio: studio ? ss.libs[`studio-${studio}`][0] : undefined, prefer: ss.prefer, trace: [], conv: convId, untrusted: !!o.untrusted || convUntrusted(c.user.id, convId), browse, task, bctx: browse ? { def: task ? taskBrowser(task) : browserDefault(bst), synchro: !bst.locks.browse, user: bst.locks.mine !== "admin", scope: convId ? `chat:${convId}` : undefined, cookies: codePrefs(c.user.id).cookies, files: chatFiles(messages, c.user.id, () => xx.outs) } : undefined };
+        if (desk) {
+          tools.unshift(...desk.tools);
+          xx.desk = desk;
+          // Đoạn chat đã đọc nội dung bên ngoài ở lượt trước: nội dung đó còn trong lịch sử. Tệp đính kèm cũng vậy.
+          xx.deskTaint = deskTainted(c.user.id, convId);
+          if (hasAttachedFiles(messages)) taintDesk(xx);
+        }
         x = xx;
         announceOffline(xx, messages);
         const trc = currentTrace();
@@ -644,6 +672,7 @@ async function chatTurn(
         bridge = openBridge({ uid: c.user.id, conv: body.incognito === true ? undefined : convId, tools: tools as { name: string; description: string; input_schema: unknown }[], ...(cli === "agy" ? { hold: BRIDGE_HOLD.agy } : {}), call: (name, input, cancel) => { bridged++; return spanOn(trc, `tool ${name}`, "tool", () => bridgeCall(xx, name, input, usedAll, cancel), { "tool.name": name }); }, route: sess && connProxy(sess) ? (name, input) => { const ct = resolveTool(sess!.tools, name); return ct ? { name: CONN_CALL, input: { tool: ct.fq, input } } : null; } : undefined });
         xx.park = bridge.park;
         toolSys = [studio ? STUDIO_RULES(studio, st!.plugins, st!.skills.length) : "", code ? CODE_RULES(pc.net, !!pc.web) : "", image ? IMAGE_RULES : "", pdocs ? PROJECT_DOC_RULES : "", arts ? ARTCHECK_RULES(check) : "", skillsPrompt(ss.visible, code, ss.ownSuggested), sess ? connectorsPrompt(sess, connProxy(sess)) : "", CLI_TOOLS_NOTE(cli, body.web === true, image), NARRATE_RULES, brainOn(body, c.user) ? BRAIN_RULES : "", browse ? BROWSER_RULES : "", task ? taskRules(task, browse) : ""].filter(Boolean).join("\n\n");
+        if (desk) toolSys = `${desk.rules}\n\n${toolSys}`;
       }
       // Gợi ý định tuyến skill đổi theo từng tin nhắn: đặt cạnh tin nhắn mới nhất, không trong hướng dẫn hệ thống. Hướng dẫn hệ thống giữ
       // nguyên từng chữ giữa các lượt và các đoạn chat thì model đọc lại từ bộ nhớ đệm (~15.000 token): câu đầu của đoạn chat mới từng
@@ -677,7 +706,14 @@ async function chatTurn(
         onStatus: am ? undefined : (t) => { progress("step", t); },
         onNativeImages: am ? undefined : (files) => { keepImages(c.user.id, files, x?.outs ?? natOuts); },
         // Tìm web bằng công cụ dựng sẵn của CLI: hiện trong nhật ký làm việc như công cụ khác, nguồn gửi kèm kết quả.
-        onSearch: am ? undefined : (q) => { const seq = progress("tool", q.url ? `Đang đọc trang ${q.url.slice(0, 120)}` : q.query ? `Đang tìm trên web: ${q.query.slice(0, 120)}` : "Đang tìm trên web"); if (seq) progress("res", JSON.stringify({ ref: seq, ok: true })); },
+        // Trang web CLI vừa đọc là nội dung bên ngoài: máy Mac hỏi lại việc đã cho phép trong phiên (taint).
+        onSearch: am ? undefined : (q) => {
+          if (x) taintDesk(x);
+          else markDeskTaint(c.user.id, convId);
+          const seq = progress("tool", q.url ? `Đang đọc trang ${q.url.slice(0, 120)}`
+            : q.query ? `Đang tìm trên web: ${q.query.slice(0, 120)}` : "Đang tìm trên web");
+          if (seq) progress("res", JSON.stringify({ ref: seq, ok: true }));
+        },
         // Connect Link của Composio không phải nguồn: không vào hàng chip "Nguồn" dù CLI báo nó là link trong câu trả lời.
         onSources: am ? undefined : (items) => { for (const s of items) if (webs.size < 12 && !webs.has(s.url) && notConnectLink(s.url)) webs.set(s.url, s); },
         // Codex có update_plan dựng sẵn bên cạnh update_plan của Synchro: model dùng cái nào thì danh sách việc trong khung chat cũng cập nhật (lỗi 8 của ma trận H1:
@@ -901,15 +937,26 @@ async function chatTurn(
     const task = skills && t.kind !== "mock" ? taskOf(body) : null;
     // Đọc lại / tự kiểm tra artifact (Artifacts bật): kiểm tra hiển thị cần Chromium của workspace.
     const arts = !!skills && t.kind !== "mock" && !!cs?.caps.art, check = arts && runner() === "workspace";
-    if (visible.length || sess || code || refs || web || brain || browse || task || arts || image) {
+    const desk = skills && t.kind !== "mock" ? await deskOf(c.user, body, convId) : null;
+    if (visible.length || sess || code || refs || web || brain || browse || task || arts || image || desk) {
       // Chạy script của skill chỉ khi máy chủ có nơi chạy code và người dùng bật "Chạy code và tạo tệp".
       const scripts = code;
-      const sk = [capSys, arts ? ARTCHECK_RULES(check) : "", skillsPrompt(visible, scripts, ownSuggested), sess ? connectorsPrompt(sess, connProxy(sess)) : "", skills ? NARRATE_RULES : "", brain ? BRAIN_RULES : "", browse ? BROWSER_RULES : "", task ? taskRules(task, browse) : "", pinned].filter(Boolean).join("\n\n");
+      const sk = [
+        capSys, desk ? desk.rules : "", arts ? ARTCHECK_RULES(check) : "", skillsPrompt(visible, scripts, ownSuggested),
+        sess ? connectorsPrompt(sess, connProxy(sess)) : "", skills ? NARRATE_RULES : "", brain ? BRAIN_RULES : "",
+        browse ? BROWSER_RULES : "", task ? taskRules(task, browse) : "", pinned,
+      ].filter(Boolean).join("\n\n");
       const tools = [...(pdocs ? [PROJECT_DOC_TOOL] : []), ...(code ? [runCodeTool(!!cs?.caps.net, !!cs?.caps.web)] : []), ...(arts ? [READ_ARTIFACT_TOOL] : []), ...(check ? [CHECK_ARTIFACT_TOOL] : []), ...(visible.length ? skillTools(visible.length, scripts) : []), ...(sess ? connTools(sess, t.kind === "google") : []), ...(refs ? [READ_REF_TOOL] : []), ...(brain ? BRAIN_TOOLS : []), ...(browse ? BROWSER_TOOLS : []), ...(task ? [TASK_TOOL] : []), ...(image ? [imageTool()] : []), ...(skills ? [PLAN_TOOL] : []), ...(web && synWeb ? [{ ...GEMINI_WEB_TOOL, description: t.kind === "google" ? GEMINI_WEB_TOOL.description : WEB_DESC }] : [])];
+      if (desk) tools.unshift(...desk.tools);
       // Phiên bản công cụ tìm web theo model (bản có lọc động cho dòng mới; model cũ dùng bản cơ bản).
       const webTool = { type: anthropicWebSearch(t.model), name: "web_search", max_uses: 5 };
       if (body.estimate === true) { sess?.close(); return estimate([system, capSys], [skillsPrompt(visible, scripts, ownSuggested), sess ? connectorsPrompt(sess, connProxy(sess)) : "", JSON.stringify(tools)], pinned, prep); }
       const x: Exec = { project: pdocs ? project : undefined, image, msgs: messages, list: [...visible, ...list.filter((k) => !visible.includes(k))], scripts, sess, uid: c.user.id, code, net: !!cs?.caps.net, web: !!cs?.caps.web, art: arts ? { messages, base: body.artBase } : undefined, outs: [], libs, studio: studio ? libs[`studio-${studio}`][0] : undefined, prefer, trace: [], conv: convId, untrusted: !!o.untrusted || convUntrusted(c.user.id, convId), heal: scripts ? t : undefined, search: web && synWeb ? t : undefined, browse, task, bctx: browse && cs ? { def: task ? taskBrowser(task) : browserDefault(cs), synchro: !cs.locks.browse, user: cs.locks.mine !== "admin", scope: convId ? `chat:${convId}` : undefined, cookies: codePrefs(c.user.id).cookies, files: chatFiles(messages, c.user.id, () => x.outs) } : undefined };
+      if (desk) {
+        x.desk = desk;
+        x.deskTaint = deskTainted(c.user.id, convId);
+        if (hasAttachedFiles(messages)) taintDesk(x);
+      }
       if (sess) announceOffline(x, messages);
       if (dz?.gate && model) x.design = designState(c.user, model, dz, convId);
       const msgs = prep.messages;

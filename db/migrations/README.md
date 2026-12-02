@@ -21,3 +21,7 @@ Một tệp mà mọi thứ nó khai đã có sẵn thì bộ chạy chỉ ghi `
 
 - `001_baseline.sql`: lược đồ của mã trước khi có bộ chạy, gồm `db/schema.sql` cũ cộng phần mỗi mô-đun tự tạo lúc dùng lần đầu. Có 80 bảng, 42 chỉ mục, 1 trigger. Cột xếp đúng thứ tự như cơ sở dữ liệu đang chạy. `tests/fixtures/schema-v0.sql` là bản dump lược đồ đó, dùng để so sánh.
 - `002_reconcile.columns.json`: 54 cột mà bản cũ thêm sau bằng `ALTER TABLE`. Bảng tạo từ bản rất cũ còn thiếu cột nào thì nhận cột đó.
+- `003_design.sql`: thư viện mẫu thiết kế: bản trộn của từng sản phẩm thiết kế (`design_history`) và phong cách người
+  dùng đưa vào (`design_styles`).
+- `004_desktop.sql`: máy Mac đã ghép nối với tài khoản (Synchro Desktop) và lượt đăng nhập qua trình duyệt hệ thống.
+- `005_desk_taint.sql`: đoạn chat đã đọc nội dung bên ngoài; máy Mac hỏi lại cả việc đã cho phép trong phiên.

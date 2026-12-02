@@ -165,6 +165,28 @@ try {
     d.close();
   }
 
+  console.log("4b. Cơ sở dữ liệu của bản trước (đã chạy tới 003): chỉ chạy các tệp sau đó");
+  {
+    // Bản đang chạy chỉ có các tệp tới 003_design.sql: dựng đúng cơ sở dữ liệu đó bằng thư mục migration của nó.
+    const prevDir = fs.mkdtempSync(path.join(tmp, "prev-"));
+    for (const m of list.filter((x) => x.n <= 3)) fs.copyFileSync(m.file, path.join(prevDir, path.basename(m.file)));
+    const d = new Database(path.join(tmp, "prev.db"));
+    const r0 = migrate(d, { dir: prevDir, log: () => {} });
+    ok(r0.to === 3 && version(d) === 3, "bản trước dựng cơ sở dữ liệu ở phiên bản 3", r0);
+    fill(d);
+    const before = snapshot(d);
+    const r = migrate(d, quiet);
+    const names = r.applied.map((a) => a.name);
+    const later = list.filter((x) => x.n > 3).map((x) => path.basename(x.file));
+    ok(r.from === 3 && r.to === LATEST && JSON.stringify(names) === JSON.stringify(later),
+      `3 → ${LATEST}: chỉ ${later.join(", ")}`, r);
+    const dd = diff(shape(d), want);
+    ok(!dd.length, "lược đồ giống hệt cơ sở dữ liệu tạo mới", dd.join("\n"));
+    const after = snapshot(d);
+    ok(Object.keys(before).every((k) => after[k] === before[k]), "dữ liệu có sẵn y nguyên");
+    d.close();
+  }
+
   console.log("5. Phiên bản mới hơn mã (đã quay lại bản trước)");
   {
     const d = new Database(path.join(tmp, "newer.db"));

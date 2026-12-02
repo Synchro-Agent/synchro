@@ -1,0 +1,57 @@
+/* Khung Terminal: hàng tab (tab của từng đoạn chat "Synchro · …" và tab người dùng tự mở) và vùng xterm. */
+body {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100vh;
+}
+.tm-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 6px 8px 0;
+  overflow-x: auto;
+  border-bottom: 0.5px solid var(--border);
+}
+.tm-tab {
+  border: 0;
+  background: transparent;
+  padding: 6px 10px;
+  border-radius: var(--r-2) var(--r-2) 0 0;
+  color: var(--text-2);
+  max-width: 220px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tm-tab.on {
+  background: var(--card);
+  color: var(--text);
+}
+.tm-tab .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+.tm-tab .dot.busy {
+  background: var(--ok);
+}
+.tm-new {
+  border: 0;
+  background: transparent;
+  padding: 6px 10px;
+  color: var(--text-3);
+}
+.tm-term {
+  padding: 6px 8px;
+  background: var(--card);
+  min-height: 0;
+}
+.tm-err {
+  color: var(--danger);
+  font-size: var(--fs-2);
+  padding: 0 8px;
+}
+.tm-empty {
+  color: var(--text-3);
+  padding: 24px;
+}

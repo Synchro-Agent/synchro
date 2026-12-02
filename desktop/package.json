@@ -1,0 +1,50 @@
+{
+  "name": "synchro-desktop",
+  "productName": "Synchro",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Synchro Desktop: Synchro trên máy Mac, làm việc trên tệp, shell và ứng dụng thật của máy",
+  "author": "Synchro",
+  "license": "UNLICENSED",
+  "main": "dist/main/main.js",
+  "engines": {
+    "node": ">=22.11"
+  },
+  "scripts": {
+    "build": "node scripts/bundle.mjs",
+    "dev": "node scripts/bundle.mjs && electron .",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "node scripts/test.mjs",
+    "test:app": "node scripts/bundle.mjs && node --test test/shell/app.e2e.mjs",
+    "test:web": "node scripts/bundle.mjs && node --test test/shell/web.e2e.mjs",
+    "test:e2e": "node scripts/bundle.mjs && node --test --test-concurrency=1 'test/e2e/*.e2e.mjs'",
+    "icons": "node scripts/make-icons.mjs",
+    "dist:mac": "bash scripts/build-dmg.sh"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@xterm/addon-fit": "0.10.0",
+    "@xterm/xterm": "5.5.0",
+    "electron-updater": "6.8.12",
+    "mammoth": "1.13.0",
+    "node-pty": "1.1.0",
+    "pdfjs-dist": "5.6.205",
+    "shell-quote": "1.12.0",
+    "ws": "8.22.1",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "yauzl": "3.4.0"
+  },
+  "devDependencies": {
+    "@electron/fuses": "1.8.0",
+    "@electron/rebuild": "4.2.1",
+    "@types/node": "20.19.43",
+    "@types/shell-quote": "1.7.5",
+    "@types/ws": "8.18.2",
+    "@types/yauzl": "3.4.0",
+    "electron": "45.2.3",
+    "electron-builder": "26.18.1",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.65.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,7 @@
+/* Chip thư mục và menu Plugins trong ô soạn tin của Synchro Desktop. Tải cùng thành phần (folderchips.tsx,
+   pluginmenu.tsx), nên trình duyệt thường không tải. Màu, bán kính là token chung. */
+.desk-folders{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.desk-folder{background:color-mix(in srgb,var(--ds-ok) 10%,var(--ds-sunken))}
+.desk-folder>svg{color:var(--ds-ok)}
+.desk-ro{font-size:11px;color:var(--ds-muted);white-space:nowrap}
+.desk-plugin .cm-cnt{margin-left:auto}

@@ -24,6 +24,9 @@ export const POST = route({ auth: "user", json: true }, async ({ req, user, sess
   const body = await req.json();
   // Thông tin việc tự động chỉ do bộ hẹn giờ của máy chủ đặt (tasks.ts), không nhận từ trình duyệt.
   if (body && typeof body === "object") delete body.task;
+  // Nguồn của lượt cho Synchro Desktop theo phiên đăng nhập, không theo trình duyệt khai: chỉ phiên tạo qua app
+  // là "desktop".
+  if (body && typeof body === "object") body.deskOrigin = session?.method === "desktop" ? "desktop" : "remote";
   // Mọi lời gọi model trong yêu cầu này được tính vào mức dùng của tài khoản; hết hạn mức thì dừng trước khi gọi.
   // Model của gói subscription (chạy bằng gói của chính người dùng) không tính vào hạn mức chi phí API.
   // Hết hạn mức chi phí API mà đang để Tự động: không khóa, chỉ chọn trong gói subscription đã kết nối (không tốn hạn mức API);

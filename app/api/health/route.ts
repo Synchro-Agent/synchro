@@ -7,6 +7,7 @@ import { DATA_DIR, setSetting } from "../../../server/authstore";
 import { agentAlive, wsConfigured } from "../../../server/workspace";
 import { timed } from "../../../server/servertiming";
 import { mediaCapsNow } from "../../../server/fileproc/mediacaps";
+import { desktopConfigured } from "../../../server/desktop/devices";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +16,9 @@ const MIN_FREE_MB = 1000;
 const build = (() => { try { return fs.readFileSync(path.join(process.cwd(), process.env.NEXT_DIST_DIR || ".next", "BUILD_ID"), "utf8").trim(); } catch { return "dev"; } })();
 // Ai cũng gọi được: giữ kết quả vài giây để không biến thành đường ghi đĩa không giới hạn.
 type Media = { heic: boolean; office: boolean; ocr: boolean } | null;
-type Body = { ok: boolean; build: string; db: boolean; disk: boolean; agent: boolean | null; media: Media };
+type Body = {
+  ok: boolean; build: string; db: boolean; disk: boolean; agent: boolean | null; media: Media; desktop: boolean;
+};
 let last: { at: number; body: Body } | null = null;
 
 async function check() {
@@ -28,7 +31,10 @@ async function check() {
   const m = mediaCapsNow();
   const up = (c: { state: string }) => c.state === "ok";
   const media = m ? { heic: up(m.heic), office: up(m.office), ocr: up(m.ocr) } : null;
-  return { ok: db && disk && agent !== false, build, db, disk, agent, media };
+  // Synchro Desktop bật được (có DESKTOP_SECRET đủ dài và workspace): thiếu thì chỉ tính năng desktop báo chưa bật,
+  // không tính vào ok.
+  const desktop = desktopConfigured();
+  return { ok: db && disk && agent !== false, build, db, disk, agent, media, desktop };
 }
 
 export const GET = timed(async () => {

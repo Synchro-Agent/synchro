@@ -20,6 +20,8 @@ import { ColorField } from "./colorpick";
 import { type Chat, useApp, usePref } from "./store";
 import { locale, tf, tr, trc } from "./i18n";
 import { maxW } from "./breakpoints";
+import { useDesk } from "./desktop/bridge";
+import { setNavStep } from "./navstep";
 import { Spinner } from "./spinner";
 
 type Kind = "hub" | "about" | "model" | "chat" | "code" | "topic" | "entity" | "map" | "index" | "log" | "skill" | "connector" | "note" | "daily" | "rule" | "ghost" | "tag";
@@ -861,7 +863,15 @@ const ENTRY_NAME: Record<string, () => string> = {
 };
 const ENTRY = Object.keys(ENTRY_NAME);
 const entryName = (t: string) => ENTRY_NAME[t]?.() ?? t;
-export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide }: { initial?: string | null; onInitial?: () => void; sideOpen?: boolean; onSide?: () => void }) {
+/**
+ * workbar: thanh công cụ của trang (ui/workbar.tsx), đặt cuối thanh trên của Bộ não như ở thanh trên chung. lead: nút
+ * đứng đầu thanh trên (Lùi / Tới của app khi toàn màn hình). notice: dải nhắc (xác minh email, cảnh báo đồng bộ), ngay
+ * dưới thanh trên và đẩy nội dung xuống, không che nội dung.
+ */
+export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, workbar, lead, notice }: {
+  initial?: string | null; onInitial?: () => void; sideOpen?: boolean; onSide?: () => void; workbar?: React.ReactNode;
+  lead?: React.ReactNode; notice?: React.ReactNode;
+}) {
   const app = useApp();
   const [g, setG] = useState<Graph | null>(null);
   const [ver, setVer] = useState(0);
@@ -913,6 +923,19 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide }: 
   // Bộ não tự học ở nền: đọc lại định kỳ (dày hơn khi còn đoạn chat chờ học) để thấy nó lớn dần.
   useEffect(() => { const t = setInterval(load, g?.stats.pending ? 15_000 : 60_000); return () => clearInterval(t); }, [g?.stats.pending, load]);
   const at = hist.i >= 0 ? hist.list[hist.i] : null;
+  // Trong Synchro Desktop, Lùi / Tới của app đi theo lịch sử ghi chú trước (cặp mũi tên riêng của Bộ não ẩn đi, CSS:
+  // ui/styles/desktop.css), để hàng trên cùng chỉ có một cặp.
+  const inDesk = !!useDesk();
+  useEffect(() => {
+    if (!inDesk) return;
+    setNavStep({
+      canBack: hist.i > 0,
+      canFwd: hist.i < hist.list.length - 1,
+      back: () => { setHist((h) => ({ ...h, i: Math.max(0, h.i - 1) })); setTab("note"); },
+      fwd: () => { setHist((h) => ({ ...h, i: Math.min(h.list.length - 1, h.i + 1) })); setTab("note"); },
+    });
+    return () => setNavStep(null);
+  }, [inDesk, hist]);
   const open: Open = useCallback((title, sub) => {
     peek(null);
     if (!title) { setTab("graph"); setCur(null); return; }
@@ -990,6 +1013,7 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide }: 
       <Peek onOpen={open} />
       <header className="bw-top">
         <div className="bw-top-l">
+          {lead}
           {!sideOpen && onSide && <SideToggle onClick={onSide} />}
           <button className="icon-btn bw-only-m" aria-label={tr("Danh sách ghi chú")} onClick={() => setSide(side === "left" ? "" : "left")}><I.List size={16} /></button>
           <span className="bw-brand"><I.Brain size={17} /><b>{tr("Bộ não")}</b></span>
@@ -1026,8 +1050,10 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide }: 
           {failed > 0 && <span className="bw-failed" data-tip={s?.learnError ? tf("Lỗi gần nhất: {learnError}", { learnError: s.learnError }) : undefined}><I.Alert size={13} /><span>{tf("Chưa học được {n} đoạn chat", { n: failed })}</span><button className="lnk" disabled={relearning} onClick={relearn}>{relearning ? trc("Đang học…", "bộ não") : trc("Học lại", "bộ não")}</button></span>}
           {tab === "note" && <button className={`icon-btn bw-rt ${narrow() ? (side === "right" ? "on" : "") : rightOff ? "" : "on"}`} aria-label={tr("Liên kết của ghi chú")} data-tip={narrow() ? undefined : rightOff ? tr("Hiện liên kết của ghi chú") : tr("Ẩn liên kết của ghi chú")}
             aria-pressed={narrow() ? side === "right" : !rightOff} onClick={() => narrow() ? setSide(side === "right" ? "" : "right") : setRight(!rightOff)}><I.PanelR size={16} /></button>}
+          {workbar}
         </div>
       </header>
+      {notice && <div className="bw-note">{notice}</div>}
       <aside className="bw-left" aria-label={tr("Khám phá bộ não")}>
         {!g ? (loadErr
           ? <div className="us-empty" role="alert"><span>{tr("Không tải được Bộ não.")}</span>

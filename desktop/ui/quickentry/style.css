@@ -1,0 +1,34 @@
+/* Nền trong suốt: vibrancy của macOS (popover) là nền thật; tấm bán trong suốt phủ lên để chữ đọc rõ ở cả hai giao
+   diện. */
+html,body{background:transparent}
+/* Khung soạn phủ kín cửa sổ: góc bo là góc gốc của cửa sổ macOS, không vẽ thêm viền để khỏi lệch hai lớp góc. */
+.qe{margin:0;padding:12px 14px 10px;background:var(--ds-plate-a);-webkit-app-region:drag}
+.qe-row{display:flex;align-items:flex-start;gap:10px}
+.qe-mark{width:22px;height:22px;margin-top:5px;flex:none}
+.qe-input{flex:1;min-height:32px;max-height:220px;resize:none;border:0;outline:0;background:transparent;
+  font-size:var(--fs-5);line-height:1.35;
+  padding:2px 0;color:var(--ds-ink);user-select:text;-webkit-app-region:no-drag}
+.qe-input::placeholder{color:var(--ds-faint)}
+.qe-send{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--ds-inv);
+  color:var(--ds-inv-fg);
+  -webkit-app-region:no-drag}
+.qe-chips{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px;padding-left:32px}
+.qe-chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:var(--r-pill);
+  font-size:var(--fs-1);
+  font-weight:500;color:var(--ds-ink-2);border:1px solid var(--ds-line-2);background:var(--ds-plate);max-width:220px;
+    -webkit-app-region:no-drag}
+.qe-chip:hover{background:var(--ds-hover)}
+.qe-chip.ghost{border-style:dashed;color:var(--ds-muted)}
+.qe-chip.on{padding-right:2px;background:var(--ds-sunken)}
+.qe-chip img{width:18px;height:18px;border-radius:4px;object-fit:cover}
+.qe-chip .k-icon-btn{width:22px;height:22px}
+.qe-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qe-hint{margin-left:auto;font-size:var(--fs-1);color:var(--ds-faint)}
+/* Dải báo chữ điền sẵn đến từ liên kết bên ngoài: màu cảnh báo của bộ token, nằm trên ô nhập để mắt thấy trước khi
+   gửi. */
+.qe-link{display:flex;align-items:center;gap:6px;margin:0 0 8px 32px;padding:5px 10px;border-radius:var(--r-2);
+  font-size:var(--fs-1);line-height:1.35;color:var(--ds-warn);
+  background:color-mix(in srgb, var(--ds-warn) 12%, transparent);
+  border:1px solid color-mix(in srgb, var(--ds-warn) 30%, transparent);-webkit-app-region:no-drag}
+.qe-link[hidden]{display:none}
+.qe-link svg{flex:none}

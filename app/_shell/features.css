@@ -37,6 +37,9 @@ html:has(.sh-page),html:has(.sh-page) body{height:auto;overflow:auto}
 .sh-row-t a{color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sh-row-t em{font-style:normal;font-size:var(--fs-1);color:var(--text-2)}
 /* Dải cảnh báo khi trình duyệt hết chỗ và máy chủ chưa nhận được bản mới nhất (chatsync.ts) */
+/* Dải nhắc xác minh email (ui/verifybanner.tsx); vị trí dưới thanh trên: synchro-ds.css. */
+.verify-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 14px;font-size:var(--fs-2);
+  line-height:1.45;background:var(--hover);border-bottom:.5px solid var(--border);color:var(--text-2)}
 .sync-warn{display:flex;align-items:center;gap:10px;margin:8px 12px 0;padding:8px 12px;border-radius:10px;border:1px solid var(--danger,#c4453c);color:var(--text);font-size:var(--fs-2);line-height:1.45;background:var(--bg)}
 .sync-warn span{flex:1;min-width:0}
 .sync-warn svg{flex:none;color:var(--danger,#c4453c)}
