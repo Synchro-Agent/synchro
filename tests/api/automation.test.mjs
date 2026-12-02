@@ -215,7 +215,13 @@ else {
     proc.kill();
     await Promise.race([exited, sleep(5000)]);
     for (const d of (await a("GET", "/api/browser/ext")).j?.devices ?? []) await a("POST", "/api/browser/ext", { op: "remove", id: d.id });
-    fs.rmSync(PROFILE, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    // mock-extension thoát 300 ms sau khi gửi SIGTERM cho Chrome, còn Chrome có thể ghi hồ sơ thêm vài giây nữa: thử xóa
+    // trong 10 giây. Hồ sơ sót lại không ảnh hưởng kết quả (lần chạy sau xóa ở đầu bài), nên chỉ ghi cảnh báo.
+    let left = null;
+    for (let i = 0; i < 20; i++) {
+      try { fs.rmSync(PROFILE, { recursive: true, force: true }); left = null; break; } catch (e) { left = e; await sleep(500); }
+    }
+    if (left) console.warn(`  (không xóa được hồ sơ Chrome thử nghiệm ${PROFILE}: ${left.message})`);
   }
 }
 
