@@ -27,9 +27,10 @@ export type GhGroup = {
   owner: string; type: "user" | "org"; count: number; block?: "oauth" | "sso" | "app"; fixUrl?: string;
 };
 // truncated: danh sách chưa đủ (tài khoản quá nhiều repo, hay GitHub ngắt giữa chừng khi đọc các trang sau).
+// kind / fixUrl: loại ứng dụng GitHub và trang cấp quyền cho tổ chức (lối dự phòng cuối danh sách).
 export type GhRepoPage = {
   repos: GhRepo[]; groups: GhGroup[]; total: number; page: number; more: boolean; missing?: string[];
-  truncated?: boolean;
+  truncated?: boolean; kind?: "oauth" | "app"; fixUrl?: string;
 };
 // Lỗi kèm cách sửa từ máy chủ: fix = nút mở trang GitHub (cấp quyền tổ chức…), reconnect = kết nối lại GitHub.
 export type GhFix = { url: string; org: string; block: "oauth" | "sso" | "app" };

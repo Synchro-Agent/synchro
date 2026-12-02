@@ -8,7 +8,8 @@
 // GET /_mock/state, /_mock/file.
 // Tổ chức: mọi chủ repo khác mock-dev là một tổ chức mock-dev tham gia. Tổ chức tên "locked-…" giả lập tổ chức bật
 // OAuth App access restrictions như github.com: repo riêng tư biến khỏi danh sách, API và git báo "not found",
-// chỉ GraphQL nói rõ lý do.
+// tổ chức cũng vắng mặt trong /user/orgs và /user/memberships/orgs (chỉ liệt kê tổ chức ứng dụng được phép thao
+// tác), chỉ GraphQL nói rõ lý do (kể cả nút tổ chức trong viewer.organizations).
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
@@ -197,7 +198,13 @@ export async function startMockGithub(port, dir) {
         return json(res, 200, all.slice((page - 1) * per, page * per), h);
       };
       if (ap === "/user/repos") return paged(owners().filter((o) => !locked(o)).flatMap(reposOf).map(repoInfo));
-      if (ap === "/user/orgs") return paged(owners().filter((o) => o !== MOCK_GH_LOGIN).map((login) => ({ login })));
+      const orgsOk = () => owners().filter((o) => o !== MOCK_GH_LOGIN && !locked(o));
+      if (ap === "/user/orgs") return paged(orgsOk().map((login) => ({ login })));
+      if (ap === "/user/memberships/orgs") {
+        return paged(orgsOk().map((login) => ({ state: "active", role: "admin", organization: { login } })));
+      }
+      // Tư cách thành viên của mock-dev để riêng tư (mặc định của GitHub): không có tổ chức công khai nào.
+      if (ap === `/users/${MOCK_GH_LOGIN}/orgs`) return paged([]);
       let om;
       if ((om = /^\/orgs\/([^/]+)\/repos$/.exec(ap))) return paged(locked(om[1]) ? [] : reposOf(om[1]).map(repoInfo));
       if ((om = /^\/user\/memberships\/orgs\/([^/]+)$/.exec(ap))) {
@@ -206,8 +213,17 @@ export async function startMockGithub(port, dir) {
         return json(res, 200, { state: "active", role: "admin" }, sh);
       }
       if (ap === "/graphql") {
-        const v = (await body(req)).variables ?? {};
+        const q = await body(req);
+        const v = q.variables ?? {};
         const err = (type, message) => json(res, 200, { data: null, errors: [{ type, message }] }, sh);
+        if (/\bviewer\b/.test(q.query ?? "")) {
+          const all = owners().filter((o) => o !== MOCK_GH_LOGIN);
+          const errors = all.map((o, i) => [o, i]).filter(([o]) => locked(o)).map(([o, i]) =>
+            ({ type: "FORBIDDEN", path: ["viewer", "organizations", "nodes", i], message: RESTRICTED(o) }));
+          const nodes = all.map((o) => (locked(o) ? null : { login: o }));
+          const viewer = { organizations: { nodes } };
+          return json(res, 200, { data: { viewer }, ...(errors.length ? { errors } : {}) }, sh);
+        }
         if (locked(v.o ?? "")) return err("FORBIDDEN", RESTRICTED(v.o));
         if (!owners().includes(v.o ?? "")) return err("NOT_FOUND", "Could not resolve to a node");
         const found = v.n ? exists(`${v.o}/${v.n}`) : true;

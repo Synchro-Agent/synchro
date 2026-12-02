@@ -436,6 +436,13 @@ Object.assign(FX_VI2EN, {
   "Tổ chức {org} bật SAML SSO, cần cho phép Synchro dùng kết nối GitHub.":
     "The {org} organization uses SAML SSO, so Synchro needs to be allowed to use your GitHub connection.",
   "Ứng dụng Synchro chưa được cài vào tổ chức {org}.": "The Synchro app isn't installed on the {org} organization.",
+  "Không thấy repo của tổ chức?": "Missing an organization's repos?",
+  "Cấp quyền cho Synchro trên GitHub": "Give Synchro access on GitHub",
+  "Chủ tổ chức bấm Grant cạnh tên tổ chức; thành viên bấm Request để xin chủ tổ chức duyệt.":
+    "An organization owner clicks Grant next to the organization; members click Request to ask an owner to approve.",
+  "Chủ tổ chức cài Synchro vào tổ chức; thành viên gửi yêu cầu cài để chủ tổ chức duyệt.":
+    "An organization owner installs Synchro on the organization; members send an install request for an owner to"
+    + " approve.",
   ["Danh sách chưa đủ mọi repo (tài khoản rất nhiều repo hoặc GitHub ngắt giữa chừng). Tìm theo tên hoặc dán"
     + " owner/repo vào ô ở trên."]:
     "This list may be missing some repos (the account has a great many, or GitHub cut the connection)."

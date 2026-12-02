@@ -3,6 +3,8 @@
 // clone repo của tổ chức bị chặn báo một câu kèm nút, kết nối cũ thiếu quyền được mời kết nối lại, token bị thu hồi
 // thì danh sách báo lỗi kèm nút Kết nối lại, trả lời tìm kiếm về muộn không đè kết quả, ứng dụng máy tính kết nối qua
 // trình duyệt của máy (chưa đăng nhập) vẫn vào đúng tài khoản, hộp chọn repo của Dự án dùng cùng danh sách.
+// Tổ chức chặn trong GitHub giả lập vắng mặt ở /user/orgs như github.com, chỉ lộ qua GraphQL viewer; cuối danh sách
+// luôn có lối "Không thấy repo của tổ chức?" tới trang cấp quyền, quay lại thì danh sách tự đọc lại.
 // Ảnh chụp sáng / tối, máy tính / điện thoại trong thư mục tạm synchro-ui/. Chạy tay: node tests/ui/gh-repos.mjs
 import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -126,6 +128,18 @@ const shot = async (n) => {
   writeFileSync(`${SCR}gh-repos-${n}.png`, Buffer.from(data, "base64"));
 };
 const M = `document.querySelector(".gh-modal")`;
+const HINT = `document.querySelector(".gh-list > .gh-hint")`;
+// Dòng gợi ý cấp quyền: chữ, liên kết, câu giải thích, có phải phần tử cuối của danh sách, chữ có nhỏ hơn tên repo.
+const hintInfo = `(() => { const h = ${HINT}; if (!h) return null; const a = h.querySelector("a");
+  const fs = (e) => parseFloat(getComputedStyle(e).fontSize);
+  return { t: h.innerText, href: a?.getAttribute("href") ?? "", tgt: a?.target, tip: a?.dataset.tip ?? "",
+    last: h === h.parentElement.lastElementChild,
+    quiet: fs(h) <= fs(document.querySelector(".gh-repo b") ?? h) }; })()`;
+const hintShot = async (n) => {
+  await ev(`(${HINT}.scrollIntoView({ block: "end" }), 1)`);
+  await sleep(150);
+  await shot(n);
+};
 // Dòng tên nhóm, kèm dòng giải thích tổ chức bị chặn ngay sau (nếu có) và nút gỡ chặn trong một trong hai.
 const groups = `[...document.querySelectorAll(".gh-grp")].map((g) => {
   const b = g.nextElementSibling?.classList.contains("gh-grp-b") ? g.nextElementSibling : null;
@@ -186,6 +200,31 @@ try {
   await shot("dark-desktop");
   await theme("light");
 
+  console.log("1b. Lối cấp quyền cho tổ chức ở cuối danh sách");
+  const hi = await ev(hintInfo);
+  ok(hi?.last && /Không thấy repo của tổ chức\?/.test(hi.t) && /Cấp quyền cho Synchro trên GitHub/.test(hi.t),
+    "cuối danh sách luôn có dòng gợi ý cấp quyền", hi);
+  ok(/\/settings\/connections\/applications\/mock-github-client$/.test(hi?.href ?? "") && hi.tgt === "_blank",
+    "liên kết mở trang ứng dụng đã cấp quyền (nút Grant / Request) ở thẻ mới", hi);
+  ok(/Grant/.test(hi?.tip ?? "") && /Request/.test(hi?.tip ?? ""), "một câu: chủ tổ chức bấm Grant, thành viên Request",
+    hi?.tip);
+  ok(hi?.quiet, "dòng gợi ý chữ nhỏ, không lấn tên repo", hi);
+  await hintShot("hint-light");
+  await theme("dark");
+  await sleep(200);
+  await hintShot("hint-dark");
+  await theme("light");
+  // Bấm liên kết (chặn mở thẻ mới) rồi quay lại cửa sổ: danh sách đọc lại từ GitHub.
+  await ev(`(() => { window.__ghHits = []; const f = window.fetch; window.__ghF = f;
+    window.fetch = (u, o) => { window.__ghHits.push(String(u)); return f(u, o); };
+    ${HINT}.querySelector("a").addEventListener("click", (e) => e.preventDefault(), { once: true }); return 1; })()`);
+  await click(`${HINT}.querySelector("a")`, "hint link");
+  await ev(`(window.dispatchEvent(new Event("focus")), 1)`);
+  await until(`window.__ghHits.some((u) => /repos=1.*refresh=back/.test(u))`, 10000, "re-read after return");
+  ok(true, "quay lại từ trang GitHub: danh sách đọc lại, không dùng bản đọc trước khi bấm Grant");
+  await ev(`(window.fetch = window.__ghF, 1)`);
+  await until(`!!${HINT} && !!document.querySelector(".gh-grp")`, 30000, "list after re-read");
+
   console.log("2. Xem thêm và tìm kiếm");
   // Dữ liệu GitHub giả lập còn repo của các lần chạy trước: bấm Xem thêm tới hết danh sách (có giới hạn).
   for (let i = 0; i < 20 && (await ev(`!!${M}.querySelector(".gh-more")`)); i++) {
@@ -203,6 +242,7 @@ try {
   await until(`document.querySelectorAll(".gh-repo").length === 1`, 10000, "search result");
   const one = await ev(`[...document.querySelectorAll(".gh-grp b, .gh-repo b")].map((e) => e.textContent)`);
   ok(one.join(" ") === "acme-labs site", "tìm 'site': chỉ còn acme-labs/site dưới nhóm của nó", one);
+  ok((await ev(hintInfo))?.last, "đang tìm vẫn có dòng gợi ý cấp quyền ở cuối");
   await type(`${M}.querySelector(".gh-search input")`, "");
   await until(`document.querySelectorAll(".gh-repo").length === 50`, 10000, "search cleared");
   // Lần đọc danh sách đầu tiên có thể lâu: trả lời cho ô tìm rỗng về sau trả lời cho "site" không được đè kết quả.
@@ -259,6 +299,14 @@ try {
   await sleep(200);
   await shot("dark-phone");
   await theme("light");
+  const hp = await ev(`(() => { const h = ${HINT}.getBoundingClientRect(), m = ${M}.getBoundingClientRect();
+    return { l: h.left >= m.left, r: h.right <= m.right + 1, w: Math.round(h.width) }; })()`);
+  ok(hp.l && hp.r, "điện thoại: dòng gợi ý nằm gọn trong hộp thoại", hp);
+  await hintShot("hint-phone");
+  await theme("dark");
+  await sleep(200);
+  await hintShot("hint-phone-dark");
+  await theme("light");
   await closeDialog();
   await size(1440, 900);
 
@@ -288,6 +336,11 @@ try {
     && await ev(`${M}.querySelector(".gh-search input").placeholder`) === "Search every repo you can access",
     "giao diện tiếng Anh dịch đủ", en.slice(0, 400));
   await shot("english");
+  const he = await ev(hintInfo);
+  ok(/Missing an organization's repos\?/.test(he?.t ?? "") && /Give Synchro access on GitHub/.test(he?.t ?? "")
+    && /Grant/.test(he.tip) && /members click Request/.test(he.tip) && !/Không thấy|Chủ tổ chức/.test(he.t + he.tip),
+  "dòng gợi ý và câu giải thích bằng tiếng Anh", he);
+  await hintShot("hint-en");
   await closeDialog();
   await ev(`localStorage.setItem("p:uilang", '"vi"'), 1`);
 
@@ -367,6 +420,8 @@ try {
   ok(pby["locked-co"]?.banner && pby["mock-dev"]?.kind === "Cá nhân"
     && await ev(`!!document.querySelector(".gh-imp .gh-more")`),
   "nhóm theo chủ, tổ chức bị chặn có nút gỡ, có Xem thêm như hộp thoại Repo GitHub", pg);
+  ok(await ev(`!!document.querySelector(".gh-imp .gh-list > .gh-hint a[href$='/mock-github-client']")`),
+    "hộp chọn của Dự án cũng có dòng gợi ý cấp quyền");
   await sleep(500);
   f = await ev(fits.replaceAll(".gh-modal", ".gh-imp"));
   ok(!f.bad.length && !f.over, "hộp chọn của Dự án: không có gì tràn", f);

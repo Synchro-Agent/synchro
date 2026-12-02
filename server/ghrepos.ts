@@ -143,6 +143,56 @@ async function probeOrg(token: string, kind: GhKind, org: string, name?: string)
   return { block: blockOf(kind, { status: r.status, message: msg, sso: r.sso }), sso: r.sso };
 }
 
+// Tên tài khoản / tổ chức GitHub: chữ, số, gạch nối, tối đa 39 ký tự. Tên lấy từ lời báo lỗi của GitHub phải qua
+// đây trước khi ghép vào đường dẫn API.
+const LOGIN = /^[A-Za-z\d](?:[A-Za-z\d-]{0,38})$/;
+// Lời báo chặn OAuth App của GitHub nêu tên tổ chức trong dấu `…`.
+const restrictedOrg = (m: string) => (RESTRICTED.test(m) ? /`([^`]+)`/.exec(m)?.[1] ?? null : null);
+const VIEWER_ORGS = "query{viewer{organizations(first:100){nodes{login}}}}";
+// Lỗi GraphQL chỉ được tính khi nằm đúng ở một nút của viewer.organizations: lỗi ở chỗ khác (hay không có path)
+// không nói gì về tư cách thành viên.
+const orgNodeError = (path: unknown) => Array.isArray(path) && path.length === 4 && path[0] === "viewer"
+  && path[1] === "organizations" && path[2] === "nodes" && Number.isInteger(path[3]);
+
+// Tổ chức người dùng tham gia mà /user/orgs không liệt kê. Sự cố thật: tổ chức bật OAuth App access restrictions
+// chưa duyệt Synchro vắng mặt hẳn khỏi /user/orgs nên không bao giờ tới bước kiểm tra chặn (chỉ thấy repo cá nhân,
+// không có nhóm bị chặn nào). Tài liệu GitHub chỉ ghi /user/orgs với token OAuth App "only lists organizations that
+// your authorization allows you to operate on in some way" và nói ứng dụng chưa duyệt mất quyền vào tài nguyên riêng
+// tư của tổ chức; tài liệu không nói các nguồn dưới đây có để lộ tổ chức đó hay không, nên gom cả ba, nguồn nào lỗi
+// thì bỏ qua, và giao diện luôn có lối tới trang cấp quyền cho trường hợp không nguồn nào lộ ra:
+// - /users/{login}/orgs: tư cách thành viên công khai, "regardless of authentication" theo tài liệu.
+// - /user/memberships/orgs: "all of the authenticated user's organization memberships".
+// - GraphQL viewer.organizations: nút tổ chức trả về, hoặc lỗi FORBIDDEN có tên tổ chức ngay tại nút đó.
+//   Không hỏi repositoriesContributedTo: repo đã góp gồm cả dự án mã nguồn mở công khai và repo chỉ được mời cộng
+//   tác, lỗi chặn ở đó không chứng tỏ người dùng là thành viên (nút Cấp quyền sẽ không có Grant / Request nào).
+// GitHub App: bỏ qua hai nguồn sau (token chỉ đọc được tổ chức qua bản cài app, chưa cài thì 403).
+async function moreOrgs(token: string, kind: GhKind, login: string) {
+  const found: string[] = [];
+  const add = (o: unknown) => { if (typeof o === "string" && LOGIN.test(o)) found.push(o); };
+  const list = async (p: string, pick: (x: Record<string, unknown>) => unknown) => {
+    try {
+      const r = await pages<Record<string, unknown>>(token, p, 2);
+      if (!r.head.ok) console.warn("[github]", p.split("?")[0], r.head.status, r.head.message);
+      for (const x of r.items) add(pick(x));
+    } catch (e) { console.warn("[github]", p.split("?")[0], (e as Error).message); }
+  };
+  const jobs = [list(`/users/${encodeURIComponent(login)}/orgs?per_page=100`, (x) => x.login)];
+  if (kind === "oauth") {
+    jobs.push(list("/user/memberships/orgs?state=active&per_page=100",
+      (x) => (x.organization as { login?: unknown } | undefined)?.login));
+    type V = { data?: { viewer?: { organizations?: { nodes?: ({ login?: string } | null)[] } } } | null;
+      errors?: { message?: string; path?: unknown }[] };
+    jobs.push(call<V>(token, "/graphql", { method: "POST", body: JSON.stringify({ query: VIEWER_ORGS }) }).then((r) => {
+      // GraphQL trả 200 kèm cả dữ liệu lẫn lỗi từng nút; call() chỉ giữ dữ liệu khi ok.
+      if (!r.ok) return void console.warn("[github] GraphQL viewer", r.status, r.message);
+      for (const n of r.data?.data?.viewer?.organizations?.nodes ?? []) add(n?.login);
+      for (const e of r.data?.errors ?? []) if (orgNodeError(e.path)) add(restrictedOrg(e.message ?? ""));
+    }).catch((e) => console.warn("[github] GraphQL viewer", (e as Error).message)));
+  }
+  await Promise.all(jobs);
+  return found;
+}
+
 /** Mọi repo người dùng truy cập được, nhóm theo chủ (cá nhân trước, rồi từng tổ chức),
  *  kèm các tổ chức đang bị chặn. */
 export async function listAll(token: string, login: string): Promise<Listing> {
@@ -161,13 +211,27 @@ export async function listAll(token: string, login: string): Promise<Listing> {
     byFull.set(r.full_name.toLowerCase(), o);
     types.set(o.owner, r.owner?.type === "Organization" ? "org" : "user");
   }
+  // Chạy song song với /user/orgs: không thêm thời gian chờ cho người không có tổ chức bị ẩn.
+  const extra = moreOrgs(token, kind, login);
   // Token GitHub App có thể không có quyền đọc tổ chức (403): khi đó chỉ dựa vào danh sách repo ở trên.
   const orgsRes = await pages<{ login: string }>(token, "/user/orgs?per_page=100", 3).catch((e) => {
     console.warn("[github] /user/orgs", (e as Error).message);
     return null;
   });
   if (orgsRes && !orgsRes.head.ok) console.warn("[github] /user/orgs", orgsRes.head.status, orgsRes.head.message);
-  const orgs = (orgsRes?.items ?? []).map((o) => o.login).slice(0, MAX_ORGS);
+  const orgs: string[] = [];
+  const seenOrg = new Set<string>();
+  const listed = (orgsRes?.items ?? []).map((x) => x.login);
+  const known = new Set(listed.map((o) => String(o).toLowerCase()));
+  // Tổ chức /user/orgs giấu đi xếp trước rồi mới cắt theo MAX_ORGS: người có rất nhiều tổ chức đã duyệt vẫn thấy
+  // tổ chức đang chặn, đúng trường hợp cần nút Cấp quyền nhất.
+  const hidden = (await extra).filter((o) => !known.has(o.toLowerCase()));
+  for (const o of [...hidden, ...listed]) {
+    const k = String(o).toLowerCase();
+    if (k === login.toLowerCase() || seenOrg.has(k) || orgs.length >= MAX_ORGS) continue;
+    seenOrg.add(k);
+    orgs.push(o);
+  }
   // GitHub App: tổ chức chưa cài app thì không có repo nào hiện ra; danh sách cài đặt cho biết tổ chức nào đã cài.
   let installed: Set<string> | null = null;
   if (kind === "app") {
@@ -240,10 +304,17 @@ const TTL = 3 * 60_000;
 // bản vừa đọc (hay đang đọc) chưa quá chừng này thì dùng luôn, để bấm liên tục không chạm giới hạn phụ của GitHub
 // trên token của người dùng và không chồng nhiều lượt đọc trên máy chủ.
 const REFRESH_GAP = 20_000;
-export function cachedListing(uid: string, token: string, login: string, fresh = false): Promise<Listing> {
+// Quay lại cửa sổ sau khi mở trang cấp quyền: người dùng vừa bấm Grant trên GitHub nên bản đọc trước đó (dù mới vài
+// giây) đã cũ; vẫn giữ một lượt đọc mỗi vài giây cho mỗi người để chuyển cửa sổ qua lại không dồn yêu cầu.
+const BACK_GAP = 5_000;
+/** fresh: true = nút Tải lại, "back" = quay lại từ trang GitHub vừa mở. */
+export function cachedListing(
+  uid: string, token: string, login: string, fresh: boolean | "back" = false,
+): Promise<Listing> {
   const key = crypto.createHash("sha256").update(token).digest("hex");
   const c = cache.get(uid);
-  if (c && c.key === key && Date.now() - c.at < (fresh ? REFRESH_GAP : TTL)) return c.v;
+  const gap = fresh === "back" ? BACK_GAP : fresh ? REFRESH_GAP : TTL;
+  if (c && c.key === key && Date.now() - c.at < gap) return c.v;
   const v = listAll(token, login);
   cache.set(uid, { key, at: Date.now(), v });
   // Lỗi không được giữ lại: lần mở sau thử lại ngay.
