@@ -13,6 +13,7 @@ import { spawn } from "node:child_process";
 import { WebSocketServer, WebSocket } from "ws";
 import { BrowserError, createBrowser, devJson } from "./browser-core.mjs";
 import { createRelay } from "./ext-relay.mjs";
+import { createDeskRelay } from "./desktop-relay.mjs";
 import { clipSink, collectOutputs, createRunQueue, isMediaRun, QueueFull, safeReadIn, safeWrite } from "./safefs.mjs";
 import { createWarmPool, memAvailableMB } from "./warmpool.mjs";
 import { createWaitLine, mediaSlots, memBytes, memMB, ramSlots as slotsFor, readSwapMB, readTotalMB } from "./capacity.mjs";
@@ -770,6 +771,8 @@ const B = createBrowser({
 const browserTool = (u, a) => { if (a.cookies) cookieMode.set(u, a.cookies); return B.tool(u, a); };
 // Chrome / Edge / Brave của chính người dùng: tiện ích Synchro nối WebSocket /ws-agent/ext, lệnh browser_* chuyển qua đây (workspace/ext-relay.mjs).
 const X = createRelay({ log });
+// Synchro Desktop trên máy Mac của người dùng: app nối WebSocket /ws-agent/desk, lời gọi công cụ chuyển qua đây.
+const XD = createDeskRelay({ log });
 
 // ------------------------------------------------------------------ vé truy cập WebSocket (do Next ký)
 const b64 = (b) => Buffer.from(b).toString("base64url");
@@ -874,6 +877,7 @@ const server = http.createServer(async (req, res) => {
       }
       case "/browser": return reply(res, 200, await browserTool(b.u, b));
       case "/ext": return reply(res, 200, await X.http(b));
+      case "/desktop": return void (await XD.http(b, res));
       case "/stop": await stop(b.u); return reply(res, 200, { ok: true });
       case "/destroy": await destroy(b.u); return reply(res, 200, { ok: true });
       default: return reply(res, 404, { error: "not found" });
@@ -888,11 +892,17 @@ const server = http.createServer(async (req, res) => {
 const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 * 1024 });
 // Tiện ích gửi về ảnh chụp màn hình, nội dung trang dài: cho phép tin lớn hơn.
 const wssExt = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 * 1024 });
+// Synchro Desktop: kết quả mỗi lời gọi ≤ 6 MB, khung ≤ 8 MB (shared/desktop/protocol.ts → DESK_LIMITS.frame).
+const wssDesk = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024 });
 server.on("upgrade", (req, sock, head) => {
   const url = new URL(req.url, "http://x");
   const path = url.pathname.replace(/^\/ws-agent/, "");
   const t = ticket(url.searchParams.get("t"));
   const kind = path === "/term" ? (t?.k === "term" || t?.k === "log" ? t.k : null) : path === "/screen" && t?.k === "screen" ? "screen" : path === "/ext" && t?.k === "ext" ? "ext" : null;
+  // Synchro Desktop: vé k = "desk" chỉ mở đúng đường /desk.
+  if (t && path === "/desk" && t.k === "desk") {
+    return wssDesk.handleUpgrade(req, sock, head, (ws) => XD.attach(ws, t.u, t.d));
+  }
   if (!t || !kind) { sock.write("HTTP/1.1 401 Unauthorized\r\n\r\n"); return sock.destroy(); }
   if (kind === "ext") return wssExt.handleUpgrade(req, sock, head, (ws) => X.attach(ws, t.u, t.d));
   wss.handleUpgrade(req, sock, head, (ws) => {

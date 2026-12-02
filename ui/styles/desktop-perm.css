@@ -1,0 +1,11 @@
+@layer properties, theme, base, components, utilities, syn, syn-over;
+@layer syn {
+/* Dòng "Mở Cài đặt" khi macOS chưa cho Synchro Desktop một quyền: một dòng ngắn trong câu trả lời, không phải thẻ.
+   Tải cùng permline.tsx nên không nằm trong CSS của trang đầu; vẫn ở lớp syn như lúc còn ở globals.css, để bên thắng
+   không đổi. */
+.wl-perm{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 8px;font-size:var(--fs-1);
+  color:var(--text-2)}
+.wl-perm>svg{flex:none;color:var(--ds-warn)}
+/* Nút duy nhất của dòng: nhỏ, viền mảnh theo token để thấy rõ là bấm được ở cả hai giao diện sáng / tối. */
+.wl-perm .wl-perm-btn{height:24px;padding:0 10px;font-size:var(--fs-1);border-radius:var(--r-pill)}
+}

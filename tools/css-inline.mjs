@@ -59,7 +59,6 @@ export const ALLOW = [
   ["ui/usageui.tsx", "h3", ".sy-settings .sy-sbody-h+*>h3:first-child", "như trên: tiêu đề đầu trang .us-page bị ẩn trong Cài đặt"],
   ["ui/healthui.tsx", "div.d", ".sy-settings .s-body .row .d", "dòng sự cố nằm trong .adm-card > .adm-perm-row, không trong .row"],
   ["ui/healthui.tsx", "p.d", ".sy-settings .s-body .row .d", "kết quả thư thử nằm trong .adm-card, không trong .row"],
-  ["ui/home.tsx", "label", ".sy-fieldrow label", "nhãn ô đánh dấu trong hộp Confirm (.modal.sm), không có .sy-fieldrow (chỉ ở hộp Dự án của modals.tsx)"],
   ["ui/settings.tsx", "input.field", ".sy-settings .s-body .row>.field", "≤860px cỡ ô do flex:1 1 100% (luật syn cùng chỗ) quyết định, width không dùng tới: width: 280 nội dòng thắng cũng không đổi bề rộng (tests/ui/inline-over.mjs đo)"],
   ["ui/filemenu.tsx", "div.fm-menu.menu", ".pj-compose :is(.model-menu,.mic-wrap .menu)", "menu tệp mở theo tọa độ chuột, không nằm trong .mic-wrap"],
 ];

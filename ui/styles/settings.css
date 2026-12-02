@@ -353,6 +353,13 @@ html body .adm-perm-row .field.adm-num{width:112px;min-width:112px;flex:none;mar
    chuyển động (globals.css, prefers-reduced-motion / data-motion) tắt được mà không cần !important (B5). */
 .s-twirl{animation:twirl 1s linear infinite}
 .adm-chev{transition:transform .2s}
+/* Cài đặt → Khả năng → Synchro Desktop: danh sách máy Mac đã nối, cùng nhịp với danh sách trình duyệt của tiện ích
+   Chrome. */
+.cap-dk-list{display:flex;flex-direction:column;gap:2px;padding-top:6px}
+.cap-dk-row{display:flex;align-items:center;gap:8px;min-height:34px;font-size:var(--fs-2);min-width:0}
+.cap-dk-dot{width:7px;height:7px;border-radius:50%;background:var(--border-strong);flex:none}
+.cap-dk-dot.on{background:#16a34a}
+.cap-dk-s{margin-left:auto;font-size:var(--fs-1);color:var(--text-3);white-space:nowrap}
 }
 @layer syn-over{
 /* Chuyển từ globals.css (B5 bước 10, tools/css-move.mjs): luật chỉ trúng phần tử của màn này, giữ thứ tự cũ (đứng trước luật riêng của tệp). */

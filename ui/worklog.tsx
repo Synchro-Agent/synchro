@@ -18,12 +18,18 @@ import { parseOrch } from "../shared/orchparse";
 import type { OrchState } from "../shared/orchestra";
 // Thẻ kết nối lại chỉ cần khi connector mất đăng nhập: không kéo cả màn hình Connectors vào phần tải đầu của trang chat.
 const ReconnectCard = lazyView(() => import("./connectorsui").then((m) => m.ReconnectCard), null);
+// Dòng "Mở Cài đặt" khi macOS chưa cho quyền: chỉ lượt có công cụ của máy Mac mới có, nên tải chậm như thẻ trên.
+const PermLine = lazyView(() => import("./desktop/permline").then((m) => m.PermLine), null);
 
 // args: tham số đã gửi cho công cụ ghi của connector (đã che khóa bí mật).
 // at / end: lúc bắt đầu, lúc có kết quả (giờ máy chủ) — đồng hồ giây của công cụ đang chạy và thời gian đã chạy khi xong.
 // c: connector của công cụ (logo cạnh tên công cụ), từ sự kiện "tconn" ngay sau sự kiện "tool".
 export type ToolConn = { name: string; logo?: string; color?: string; icon?: string; site?: string };
-export type ToolItem = { seq: number; label: string; name?: string; ok?: boolean; sum?: string; args?: string; at?: number; end?: number; c?: ToolConn };
+// perm: công cụ của máy Mac không chạy được vì macOS chưa cho quyền (có dòng "Mở Cài đặt"): không tính là lỗi đỏ.
+export type ToolItem = {
+  seq: number; label: string; name?: string; ok?: boolean; perm?: boolean; sum?: string; args?: string; at?: number;
+  end?: number; c?: ToolConn;
+};
 // ask: lượt đang chờ bạn duyệt (dùng trình duyệt trên trang chưa được phép, công cụ connector). conn: connector cần kết nối lại (nút ngay trong khung chat).
 // link: Composio chưa liên kết (thẻ có nút "Liên kết Composio").
 export type ConnPart = { k: "conn"; id: string; name: string; logo?: string; color?: string; site?: string; auth?: string; refused?: boolean; link?: boolean };
@@ -36,7 +42,11 @@ const okIcon = (u: string) => /^\/api\/favicon\?[\w=&%.-]{1,200}$/.test(u) || /^
 export type LinkPart = { k: "link"; app: string; name: string; url: string; logo?: string; icon?: string };
 // rate: connector đang giới hạn tốc độ (429): đồng hồ đếm ngược tới lúc thử lại được (until: giờ máy chủ, ms).
 export type RatePart = { k: "rate"; name: string; until: number };
-export type Part = { k: "say"; text: string } | { k: "tools"; items: ToolItem[] } | AskStep | ConnPart | PlansPart | LinkPart | RatePart;
+// perm: quyền macOS người dùng đã từ chối trên máy Mac (Synchro Desktop); app: ứng dụng cần quyền Tự động
+// hóa.
+export type PermPart = { k: "deskperm"; perm: "screen" | "ax" | "automation"; app?: string; device?: string };
+export type Part = { k: "say"; text: string } | { k: "tools"; items: ToolItem[] } | AskStep | ConnPart | PlansPart
+  | LinkPart | RatePart | PermPart;
 export type PlanItem = { content: string; status: "pending" | "in_progress" | "completed" };
 // orch: sơ đồ tổ chức của Orchestra khi lượt này chia việc cho nhiều model (bản chụp mới nhất).
 export type Work = { parts?: Part[]; plan?: PlanItem[]; orch?: OrchState; seq?: number };
@@ -58,12 +68,20 @@ export function applyEvent(w: Work, ev: RunEv): Work {
     else parts.push({ k: "tools", items: [item] });
   } else if (ev.kind === "res") {
     try {
-      const r = JSON.parse(ev.text) as { ref: number; ok: boolean; sum?: string; args?: string; name?: string };
+      type Res = { ref: number; ok: boolean; perm?: boolean; sum?: string; args?: string; name?: string };
+      const r = JSON.parse(ev.text) as Res;
       // name: loại công cụ thật (chatengine.ts → kindOf) để xét "đã thử lại" đúng loại; bản ghi cũ không có thì đoán từ nhãn.
       const name = typeof r.name === "string" && r.name ? r.name.slice(0, 160) : undefined;
       for (let i = parts.length - 1; i >= 0; i--) {
         const p = parts[i];
-        if (p.k === "tools" && p.items.some((x) => x.seq === r.ref)) { parts[i] = { k: "tools", items: p.items.map((x) => (x.seq === r.ref ? { ...x, ok: r.ok, sum: r.sum, args: r.args, ...(name ? { name } : {}), ...(ev.at ? { end: ev.at } : {}) } : x)) }; break; }
+        if (p.k === "tools" && p.items.some((x) => x.seq === r.ref)) {
+          const done = (x: ToolItem): ToolItem => ({
+            ...x, ok: r.ok, sum: r.sum, args: r.args, ...(r.perm === true ? { perm: true } : {}),
+            ...(name ? { name } : {}), ...(ev.at ? { end: ev.at } : {}),
+          });
+          parts[i] = { k: "tools", items: p.items.map((x) => (x.seq === r.ref ? done(x) : x)) };
+          break;
+        }
       }
     } catch {}
   } else if (ev.kind === "tconn") {
@@ -92,6 +110,15 @@ export function applyEvent(w: Work, ev: RunEv): Work {
     try { const a = JSON.parse(ev.text) as { why?: string; tried?: string[] }; if (!parts.some((p) => p.k === "plans")) parts.push({ k: "plans", why: String(a.why ?? "noplan"), tried: a.tried ?? [] }); } catch {}
   } else if (ev.kind === "link") {
     try { const l = JSON.parse(ev.text) as Omit<LinkPart, "k">; if (typeof l.url === "string" && /^https?:\/\//.test(l.url) && !parts.some((p) => p.k === "link" && p.url === l.url)) parts.push({ k: "link", app: String(l.app ?? ""), name: String(l.name ?? "Composio"), url: l.url, ...(typeof l.logo === "string" && /^[a-z0-9]{2,40}$/.test(l.logo) ? { logo: l.logo } : {}), ...(typeof l.icon === "string" && okIcon(l.icon) ? { icon: l.icon } : {}) }); } catch {}
+  } else if (ev.kind === "deskperm") {
+    try {
+      const a = JSON.parse(ev.text) as { kind?: unknown; app?: unknown; device?: unknown };
+      const perm = a.kind === "screen" || a.kind === "ax" || a.kind === "automation" ? a.kind : null;
+      const str = (v: unknown) => (typeof v === "string" && v ? v.slice(0, 80) : undefined);
+      const p: PermPart | null = perm ? { k: "deskperm", perm, app: str(a.app), device: str(a.device) } : null;
+      // Một dòng cho mỗi quyền (mỗi app): gọi lại nhiều lần không lặp dòng.
+      if (p && !parts.some((x) => x.k === "deskperm" && x.perm === p.perm && x.app === p.app)) parts.push(p);
+    } catch {}
   } else if (ev.kind === "rate") {
     try { const a = JSON.parse(ev.text) as { name?: string; until?: number }; if (typeof a.until === "number") { const name = String(a.name ?? ""), k = parts.findIndex((p) => p.k === "rate" && p.name === name); const r: RatePart = { k: "rate", name, until: a.until }; if (k >= 0) parts[k] = r; else parts.push(r); } } catch {}
   } else if (ev.kind === "conn") {
@@ -126,7 +153,7 @@ function ToolGroup({ items, all, live, failed, stopped }: { items: ToolItem[]; a
   // Công cụ chạy lâu nhất trong nhóm đang chạy: đồng hồ giây ở dòng tiêu đề, kèm lời nhắn khi quá 8 giây.
   const cur = running ? items.filter((x) => x.ok === undefined && x.at).sort((a, b) => a.at! - b.at!)[0] : undefined;
   const runMs = cur?.at ? now - cur.at : 0;
-  const bad = items.filter((x) => x.ok === false).length;
+  const bad = items.filter((x) => x.ok === false && !x.perm).length;
   // Lỗi "còn lại" vs "đã thử lại" xét trên cả lượt (all): lần gọi lại thành công có thể nằm ở dòng công cụ sau.
   const note = toolErrNote(items, all, { live, failed, stopped });
   const label = items.length === 1 ? toolLabel(items[0].label) : `${tr("Đã dùng")} ${items.length} ${tr("công cụ")}`;
@@ -148,9 +175,9 @@ function ToolGroup({ items, all, live, failed, stopped }: { items: ToolItem[]; a
       {open && (
         <div className="wl-tools-b">
           {items.map((x) => (
-            <div key={x.seq} className={`wl-tool ${x.ok === false ? "bad" : ""}`}>
-              <span className="wl-ic">{x.ok === undefined ? <Spinner className="wl-spin" /> : x.ok
-                ? <I.Check size={12} /> : <I.X size={12} />}</span>
+            <div key={x.seq} className={`wl-tool ${x.ok === false && !x.perm ? "bad" : ""}`}>
+              <span className="wl-ic">{x.ok === undefined ? <Spinner className="wl-spin" />
+                : x.ok ? <I.Check size={12} /> : x.perm ? <I.Lock size={12} /> : <I.X size={12} />}</span>
               <div><b data-notr>{x.c && <ConnLogo logo={x.c.logo} color={x.c.color} icon={x.c.icon} site={x.c.site} name={x.c.name} size={14} />}{toolLabel(x.label)}</b>{x.at && ((x.end && x.end - x.at >= 1000) || (live && x.ok === undefined)) ? <span className="wl-tsec" data-notr>{secs((x.end ?? now) - x.at)}</span> : null}{x.args && <small data-notr>{tr("Đã gửi")}: {x.args}</small>}{x.sum && <small data-notr>{tr(x.sum)}</small>}</div>
             </div>
           ))}
@@ -224,6 +251,7 @@ export function WorkParts({ parts, live, render, onAnswer, failed, stopped }: { 
     : p.k === "plans" ? (live ? <PlansCard key={i} why={p.why} tried={p.tried} /> : null)
     : p.k === "link" ? (live ? <LinkCard key={p.url} l={p} /> : null)
     : p.k === "rate" ? (live ? <RateCard key={`rate-${p.name}`} r={p} /> : null)
+    : p.k === "deskperm" ? (live ? <PermLine key={`perm-${p.perm}-${p.app ?? ""}`} p={p} /> : null)
     : <ToolGroup key={i} items={p.items} all={allTools} live={live} failed={failed} stopped={stopped} />))}</>;
 }
 /** Câu trả lời đã xong: nút kết nối lại vẫn hiện ngoài phần tổng kết thu gọn (người dùng vừa được bảo bấm nó). */
@@ -234,6 +262,7 @@ export function ConnCards({ parts, text }: { parts?: Part[]; text?: string }) {
   const links = (parts ?? []).filter((p): p is LinkPart => p.k === "link" && !(text ?? "").includes(p.url));
   // Đồng hồ thử lại của connector bị giới hạn tốc độ: chỉ hiện khi câu trả lời xong chưa quá 1 giờ kể từ lúc thử lại được.
   const rates = (parts ?? []).filter((p): p is RatePart => p.k === "rate" && p.until > Date.now() - 3_600_000);
+  const perms = (parts ?? []).filter((p): p is PermPart => p.k === "deskperm");
   // Mở lại đoạn chat khi connector đã nối xong từ trước (bằng thẻ này hay trong Cài đặt) thì không nhắc nữa. Hỏi máy chủ không được thì vẫn hiện thẻ.
   // Chỉ hỏi một lần lúc thẻ gắn: vừa kết nối lại xong ngay trên thẻ thì thẻ vẫn ở đó để báo "Đã kết nối lại".
   const [fine, setFine] = useState<string[]>([]);
@@ -248,7 +277,17 @@ export function ConnCards({ parts, text }: { parts?: Part[]; text?: string }) {
     return () => { on = false; };
   }, [sig]);
   const show = list.filter((c) => !fine.includes(c.id));
-  return show.length || plans || links.length || rates.length ? <>{show.map((c) => <ReconnectCard key={c.id} c={c} done />)}{links.map((l) => <LinkCard key={l.url} l={l} />)}{rates.map((r) => <RateCard key={`rate-${r.name}`} r={r} />)}{plans && <PlansCard why={plans.why} tried={plans.tried} />}</> : null;
+  const permLines = perms.map((p) => <PermLine key={`perm-${p.perm}-${p.app ?? ""}`} p={p} />);
+  if (!(show.length || plans || links.length || rates.length || perms.length)) return null;
+  return (
+    <>
+      {permLines}
+      {show.map((c) => <ReconnectCard key={c.id} c={c} done />)}
+      {links.map((l) => <LinkCard key={l.url} l={l} />)}
+      {rates.map((r) => <RateCard key={`rate-${r.name}`} r={r} />)}
+      {plans && <PlansCard why={plans.why} tried={plans.tried} />}
+    </>
+  );
 }
 
 /**

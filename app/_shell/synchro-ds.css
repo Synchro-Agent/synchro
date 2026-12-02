@@ -30,6 +30,10 @@
   --ds-thumb:#FBFAF6; --ds-thumb-ring:rgba(17,18,16,.5);
   --ds-ok:#2A7048; --ds-warn:#8F5208; --ds-bad:#B8412F; /* tối thiểu 4,5:1 trên nền Ivory */
   --ds-h:34px; --ds-h-sm:28px; --ds-h-lg:44px;
+  /* Khung đầu trang: cột thanh điều hướng rộng --rail-w; logo đầu cột và bảng đoạn chat cùng bắt đầu ở --side-y;
+     mọi nút của thanh trên nằm trên đường tâm --hdr-c (trùng tâm logo). Synchro Desktop đổi cả ba để chừa hàng đèn
+     giao thông (ui/styles/desktop.css). */
+  --rail-w:68px; --side-y:16px; --hdr-c:34px;
   /* Hình khối — một thang duy nhất, tròn ra tròn, vuông ra vuông (không góc "lưng chừng"):
      pill: mọi thứ một dòng (nút, ô nhập, bộ chọn, nhãn, mục menu / danh sách, thông báo, chú thích) · ô biểu tượng vuông: 25% cạnh · phím tắt: 5px
      hộp: 12 tấm nhóm / ô nhiều dòng / khối code · 16 thẻ / danh sách · 20 menu / popover · 24 ô soạn / hộp thoại / bảng bên.
@@ -209,8 +213,10 @@ html[data-theme="dark"] body .overlay:not(.auth-root *){background:rgba(0,0,0,.5
    khỏi trang) nên khung phủ toàn màn hình mở từ trong trang vẫn nằm trên thanh bên như cũ. Độ ưu tiên bằng đúng .shell-side
    (:where): không bao giờ hạ ngăn kéo thanh bên trên điện thoại (z 65, trên lớp nền mờ z 64) xuống dưới lớp nền mờ. */
 .shell-side:where(:has(.menu,[data-tip]:hover)){z-index:var(--z-pop)}
-/* Đệm trên = đệm dưới (16px): logo và ảnh đại diện cách đều hai mép; ở màn Code, khung viên thuốc phía sau cách mép 6px nên cả hai cách khung 10px. */
-.rail{position:relative;z-index:7;width:68px;flex:none;display:flex;flex-direction:column;align-items:center;padding:16px 0;gap:4px;height:100%;min-height:0}
+/* Đệm trên = đệm dưới (16px): logo và ảnh đại diện cách đều hai mép; ở màn Code, khung viên thuốc phía sau cách mép 6px
+   nên cả hai cách khung 10px. Đệm trên là --side-y: logo bắt đầu cùng mép trên với bảng đoạn chat. */
+.rail{position:relative;z-index:7;width:var(--rail-w);flex:none;display:flex;flex-direction:column;align-items:center;
+  padding:var(--side-y) 0 16px;gap:4px;height:100%;min-height:0}
 .rail-mark{position:relative;display:grid;place-items:center;width:36px;height:36px;border-radius:var(--r-pill);margin:0 0 6px;color:var(--logo-ink);
   background:color-mix(in srgb,var(--ds-plate) 70%,transparent);box-shadow:inset 0 0 0 1px var(--ds-line);transition:background-color .2s ease,box-shadow .2s ease}
 .rail-mark:hover,.rail-mark:focus-visible{background:var(--ds-plate);box-shadow:inset 0 0 0 1px var(--ds-line-2)}
@@ -259,11 +265,14 @@ html body .rail [data-tip]:hover::after{left:calc(100% + 10px);top:50%;bottom:au
 .um-head em{font-style:normal;font-size:var(--fs-1);color:var(--ds-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html body .usermenu{bottom:0}
 
-/* Bảng đoạn chat (kính): thu gọn được, thanh điều hướng vẫn ở lại. */
-html body .shell-side .sidebar{z-index:5;width:256px;margin:10px 10px 10px 0;height:calc(100% - 20px);border-radius:var(--r-panel);padding:0;display:flex;flex-direction:column;
+/* Bảng đoạn chat (kính): thu gọn được, thanh điều hướng vẫn ở lại. Mép trên trùng mép trên của logo (--side-y); đầu
+   bảng cao 36px như logo nên chữ synchro và logo cùng một đường tâm với thanh trên của trang. */
+html body .shell-side .sidebar{z-index:5;width:256px;margin:var(--side-y) 10px 10px 0;
+  height:calc(100% - var(--side-y) - 10px);border-radius:var(--r-panel);padding:0;display:flex;flex-direction:column;
   transition:width var(--ds-slow) var(--ds-ease),margin var(--ds-slow) var(--ds-ease),opacity var(--ds-mid) var(--ds-ease)}
 html body .shell-side.closed .sidebar{width:0;margin-right:0;opacity:0;pointer-events:none;overflow:hidden}
-html body .shell-side .side-top{height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 16px;gap:8px}
+html body .shell-side .side-top{height:36px;flex:none;display:flex;align-items:center;justify-content:space-between;
+  padding:0 8px 0 16px;gap:8px}
 html body .shell-side .side-brand{height:32px;padding:0;color:var(--logo-ink)}
 .side-search{display:flex;align-items:center;gap:8px;height:32px;margin:0 10px 6px;padding:0 6px 0 11px;border-radius:var(--r-pill);flex:none;
   background:color-mix(in srgb,var(--ds-plate) 70%,transparent);box-shadow:inset 0 0 0 1px var(--ds-line);color:var(--ds-faint);font-size:var(--fs-label);text-align:left;
@@ -302,8 +311,10 @@ html body .side-toggle:focus-visible{outline:0;box-shadow:var(--ds-ring)}
     box-shadow:0 20px 60px rgba(0,0,0,.25);transition:transform var(--ds-slow) var(--ds-ease),box-shadow var(--ds-slow)}
   html body .app>.shell-side .sidebar{border-radius:var(--r-card)}
   html body .app>.shell-side.closed{transform:translateX(calc(-100% - 12px));box-shadow:none}
-  html body .shell-side .sidebar,html body .shell-side.closed .sidebar{flex:1;width:auto;margin:10px 10px 10px 0;opacity:1;pointer-events:auto;--gl-fill:var(--ds-plate);--gl-blur:0px}
-  .rail{padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+  html body .shell-side .sidebar,html body .shell-side.closed .sidebar{flex:1;width:auto;
+    margin:var(--side-y) 10px 10px 0;opacity:1;pointer-events:auto;--gl-fill:var(--ds-plate);--gl-blur:0px}
+  .rail{padding-top:calc(var(--side-y) + env(safe-area-inset-top));
+    padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 }
 
 /* ---------------------------------------------------------------- máy tính bảng dọc, cửa sổ hẹp (761–860px, NARROW của home.tsx): thanh điều hướng
@@ -316,10 +327,12 @@ html body .side-toggle:focus-visible{outline:0;box-shadow:var(--ds-ring)}
   .app>.shell-side:not(.closed){z-index:calc(var(--z-drawer) + 5)}
   /* Bảng đang mở: thanh điều hướng vẫn bấm được (nằm trên lớp phủ) nên giữ nền đặc, không để lớp phủ xám xuyên qua làm nó trông như bị tắt. */
   html body .app>.shell-side:not(.closed) .rail{background:var(--bg)}
-  html body .app>.shell-side .sidebar{position:fixed;top:0;left:68px;width:min(300px,calc(100vw - 96px));height:calc(100% - 20px);margin:10px 0;
+  html body .app>.shell-side .sidebar{position:fixed;top:0;left:var(--rail-w);width:min(300px,calc(100vw - 96px));
+    height:calc(100% - var(--side-y) - 10px);margin:var(--side-y) 0 10px;
     --gl-fill:var(--ds-plate);--gl-blur:0px;box-shadow:0 20px 60px rgba(0,0,0,.25);
     transition:opacity var(--ds-mid) var(--ds-ease),transform var(--ds-slow) var(--ds-ease),visibility 0s}
-  html body .app>.shell-side.closed .sidebar{width:min(300px,calc(100vw - 96px));margin:10px 0;opacity:0;transform:translateX(-16px);visibility:hidden;box-shadow:none;
+  html body .app>.shell-side.closed .sidebar{width:min(300px,calc(100vw - 96px));margin:var(--side-y) 0 10px;opacity:0;
+    transform:translateX(-16px);visibility:hidden;box-shadow:none;
     transition:opacity var(--ds-mid) var(--ds-ease),transform var(--ds-slow) var(--ds-ease),visibility 0s var(--ds-slow)}
 }
 
@@ -367,6 +380,22 @@ html body .user-msg a{color:inherit}
 .app:not(.code-view) .cv .user-msg{background:var(--ds-inv);color:var(--ds-inv-fg)}
 /* Thanh trên: tên đoạn chat là nút viên thuốc, các nút bên phải cùng chiều cao 36px. */
 html body .topbar{height:52px}
+/* Máy tính: thanh trên của trang (cả thanh trên của Code, Speech, Bộ não) hạ xuống để nút của nó cùng đường tâm với
+   logo đầu thanh điều hướng (--hdr-c). Điện thoại: thanh điều hướng nằm trong ngăn kéo, chính logo ở đầu thanh trên nên
+   không cần. */
+@media (min-width:761px){:is(.main>.topbar,.cv-bar,.sp-bar,.bw-top){margin-top:calc(var(--hdr-c) - 26px)}}
+/* Khung artifact, tệp, trình duyệt cạnh đoạn chat: đầu khung hạ xuống cùng mức, nút của nó cùng đường tâm với thanh
+   trên (hộp thoại artifact giữa màn hình thì không). */
+@media (min-width:761px){
+  .main :is(.art-panel,.sk-art,.brw-panel):not(.art-modal *){padding-top:calc(var(--hdr-c) - 26px)}
+}
+/* Dải nhắc (xác minh email, cảnh báo đồng bộ) nằm ngay dưới thanh trên của màn và đẩy nội dung xuống, không đẩy thanh
+   trên khỏi hàng đầu (đường tâm của logo; trong app là hàng của đèn giao thông) và không che nội dung: thanh trên chung
+   (ui/home.tsx) và Code, Speech, Bộ não đều đặt dải ngay sau thanh trên của mình. Bộ não là lưới: dải có hàng riêng. */
+.bw:has(>.bw-note){grid-template-rows:var(--bw-top) auto minmax(0,1fr);
+  grid-template-areas:"top top top" "note note note" "left main right"}
+.bw-note{grid-area:note;min-width:0}
+@media (max-width:860px){.bw:has(>.bw-note){grid-template-areas:"top" "note" "main"}}
 html body .topbar .left{gap:6px}
 html body .topbar .right{gap:6px}
 html body .topbar .title-wrap .sel{padding:0 10px 0 13px;border-radius:var(--r-pill);font-size:var(--fs-chat);font-weight:500;color:var(--ds-ink);gap:6px}

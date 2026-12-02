@@ -1,0 +1,10 @@
+/* Thanh công cụ (ui/workbar.tsx): nút icon cùng cỡ 34px, cùng khoảng cách 6px với nút của thanh trên; nút đang bật
+   (khung đang mở) là ô mực như mục đang mở của thanh điều hướng. Vạch ngăn và số việc chờ duyệt của nhóm máy Mac chỉ
+   có trong app: desktop.css. */
+.workbar{display:flex;align-items:center;gap:6px;position:relative}
+/* Bốn lớp: hơn quy tắc chung của nút icon ở thanh trên (html body .topbar .icon-btn) mà không cần tiền tố html body. */
+:is(.topbar,.cv-bar,.sp-bar,.bw-top) .workbar .wb-btn.icon-btn{position:relative;width:var(--ds-h);height:var(--ds-h);
+  border-radius:var(--r-pill);color:var(--ds-muted)}
+:is(.topbar,.cv-bar,.sp-bar,.bw-top) .workbar .wb-btn.icon-btn:hover{color:var(--ds-ink)}
+:is(.topbar,.cv-bar,.sp-bar,.bw-top) .workbar .wb-btn.icon-btn.on{background:var(--ds-inv);color:var(--ds-inv-fg)}
+.wb-btn .brw-dot{top:7px;right:7px}

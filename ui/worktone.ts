@@ -9,7 +9,8 @@
 export type ToolErrNote = { text: string; tone: "bad" | "soft" };
 // Một mục công cụ cần để xét lỗi: thứ tự (seq), nhãn/tên công cụ (label) và kết quả (ok === false là lỗi, true là xong, undefined là đang chạy).
 // name: loại công cụ do máy chủ gửi kèm kết quả (chatengine.ts → kindOf: tên công cụ thật, Composio kèm ứng dụng · thao tác); ưu tiên hơn đoán từ nhãn.
-export type ToolLike = { seq?: number; label: string; ok?: boolean; name?: string };
+// perm: không chạy được vì macOS chưa cho quyền (câu trả lời có dòng "Mở Cài đặt"): không phải lỗi của công cụ.
+export type ToolLike = { seq?: number; label: string; ok?: boolean; name?: string; perm?: boolean };
 
 // Nhãn "<loại>: <tham số>" mà phần trước dấu ":" là loại công cụ cố định (chatengine.ts → describe, taskagent.ts).
 // "gửi đề xuất vào hộp thư" là nhãn cũ của autopilot_propose: các bước đã lưu từ trước khi đổi tên vẫn gộp đúng loại.
@@ -46,7 +47,7 @@ export function toolKind(t: ToolLike): string {
 export function splitToolErrs(group: ToolLike[], turn: ToolLike[] = group): { remaining: number; recovered: number } {
   let remaining = 0, recovered = 0;
   for (const x of group) {
-    if (x.ok !== false) continue;
+    if (x.ok !== false || x.perm) continue;
     const kind = toolKind(x);
     const retried = turn.some((y) => y !== x && (y.seq ?? 0) > (x.seq ?? 0) && y.ok === true && toolKind(y) === kind);
     if (retried) recovered++; else remaining++;

@@ -1,0 +1,182 @@
+/* Nền chung cho view cục bộ của cầu nối (thẻ duyệt, Terminal, Tệp, trang cài đặt). Cùng tên biến và giá trị màu với
+   web (app/_shell/globals.css); bán kính, khoảng cách, cỡ chữ lấy từ tokens.css do bundle chép vào, ở đây chỉ có
+   giá trị dự phòng. Hai giao diện theo prefers-color-scheme, hoặc data-theme do app đặt theo lựa chọn của web. */
+:root {
+  --bg: #eeece5;
+  --card: #f7f6f2;
+  --text: #111210;
+  --text-2: #4a4a45;
+  --text-3: #7a7a72;
+  --border: rgba(17, 18, 16, 0.12);
+  --border-strong: rgba(17, 18, 16, 0.24);
+  --hover: rgba(17, 18, 16, 0.06);
+  --accent: #111210;
+  --on-accent: #eeece5;
+  --danger: #b4321e;
+  --warn: #9a6a00;
+  --ok: #2f7d4f;
+  --r-2: 8px;
+  --r-3: 12px;
+  --r-pill: 999px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --fs-1: 11px;
+  --fs-2: 12px;
+  --fs-3: 13px;
+  --fs-4: 15px;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111210;
+    --card: #1b1c1a;
+    --text: #eeece5;
+    --text-2: #c4c2ba;
+    --text-3: #8c8a82;
+    --border: rgba(238, 236, 229, 0.12);
+    --border-strong: rgba(238, 236, 229, 0.24);
+    --hover: rgba(238, 236, 229, 0.07);
+    --accent: #eeece5;
+    --on-accent: #111210;
+    --danger: #ef7a62;
+    --warn: #e2b34a;
+    --ok: #7cc79a;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111210;
+  --card: #1b1c1a;
+  --text: #eeece5;
+  --text-2: #c4c2ba;
+  --text-3: #8c8a82;
+  --border: rgba(238, 236, 229, 0.12);
+  --border-strong: rgba(238, 236, 229, 0.24);
+  --hover: rgba(238, 236, 229, 0.07);
+  --accent: #eeece5;
+  --on-accent: #111210;
+  --danger: #ef7a62;
+  --warn: #e2b34a;
+  --ok: #7cc79a;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+body {
+  font: var(--fs-3) / 1.45 var(--font-sans);
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.btn {
+  border: 0.5px solid var(--border-strong);
+  background: transparent;
+  border-radius: var(--r-pill);
+  padding: 6px 14px;
+}
+.btn:hover {
+  background: var(--hover);
+}
+.btn.dark {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+.btn.danger {
+  color: var(--danger);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.muted {
+  color: var(--text-3);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 8px 0;
+  border-bottom: 0.5px solid var(--border);
+}
+.row:last-child {
+  border-bottom: 0;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.ell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.badge {
+  font-size: var(--fs-1);
+  border: 0.5px solid var(--border-strong);
+  border-radius: var(--r-pill);
+  padding: 1px 8px;
+  color: var(--text-2);
+}
+.badge.warn {
+  color: var(--warn);
+  border-color: currentColor;
+}
+.badge.danger {
+  color: var(--danger);
+  border-color: currentColor;
+}
+.page {
+  padding: var(--space-4) 20px;
+  max-width: 760px;
+}
+.page h1 {
+  font-size: var(--fs-4);
+  margin: 0 0 4px;
+}
+.page h2 {
+  font-size: var(--fs-3);
+  margin: 20px 0 6px;
+}
+.page p {
+  margin: 0 0 10px;
+  color: var(--text-2);
+}
+.seg {
+  display: inline-flex;
+  border: 0.5px solid var(--border-strong);
+  border-radius: var(--r-pill);
+  overflow: hidden;
+}
+.seg button {
+  border: 0;
+  background: transparent;
+  padding: 6px 12px;
+}
+.seg button.on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.empty {
+  color: var(--text-3);
+  padding: 24px 0;
+  text-align: center;
+}

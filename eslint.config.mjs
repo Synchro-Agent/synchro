@@ -18,6 +18,8 @@ export default [
     ignores: [
       "node_modules/**", ".next/**", ".next-*/**", "out/**", "data/**", "data-mock/**", "workspace/**", "public/**", "catalog/**",
       "**/.*/**","tools/vendor-3d/**", "extension/dist/**", "next-env.d.ts",
+      // Synchro Desktop có node_modules và bản dựng riêng; mã nguồn desktop/src, desktop/ui vẫn được lint.
+      "desktop/node_modules/**", "desktop/dist/**", "desktop/dist-test/**", "desktop/out/**",
     ],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),

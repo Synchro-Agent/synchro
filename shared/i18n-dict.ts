@@ -8,6 +8,8 @@ import { AUTH_VI2EN } from "./i18n-auth";
 import { FX_VI2EN } from "./i18n-features";
 import { ORCH_RULES_EN, ORCH_VI2EN } from "./i18n-orchestra";
 import { CX_VI2EN, cxActEn } from "./cxactions";
+import { DESK_VI2EN } from "./i18n-desktop";
+import { DESKB_RULES_EN, DESKB_VI2EN } from "./i18n-desktop-bridge";
 /** Thời gian chờ "2 giờ 5 phút" / "45 phút" / "3 ngày" (limitmsg.ts waitVi) sang tiếng Anh. */
 const limitDurEn = (s: string) => s.replace(/(\d+) ngày/, (_, n: string) => `${n} ${n === "1" ? "day" : "days"}`).replace(/(\d+) giờ/, "$1 h").replace(/(\d+) phút/, "$1 min");
 // Từ điển tiếng Anh: chuỗi gốc tiếng Việt → tiếng Anh. Chiều ngược lại (chuỗi gốc tiếng Anh → tiếng Việt) nằm ở i18n-vi.ts: trình duyệt chỉ tải từ điển của ngôn ngữ đang dùng (i18n.tsx).
@@ -554,6 +556,7 @@ export const RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
 // Mục Speech: chỉ thêm chuỗi chưa có, không ghi đè bản dịch sẵn có.
 for (const [k, v] of Object.entries(SPEECH_VI2EN)) if (!Object.prototype.hasOwnProperty.call(VI2EN, k)) VI2EN[k] = v;
 RULES_EN.push(...SPEECH_RULES_EN);
+RULES_EN.push(...DESKB_RULES_EN);
 
 // Bổ sung sau lượt quét toàn web (giao diện tiếng Anh).
 Object.assign(VI2EN, {
@@ -655,7 +658,6 @@ Object.assign(VI2EN, {
   "Tải ứng dụng": "Get apps", "Máy tính": "Desktop", "Điện thoại": "Mobile", "Mở Synchro": "Open Synchro", "Bản xem trước": "Preview",
   "Synchro trên máy tính của bạn": "Synchro on your desktop",
   "Luôn sẵn sàng khi bạn cần: mở Synchro bằng một phím tắt từ bất kỳ đâu, kéo tệp trên máy vào cuộc trò chuyện, không phải chuyển qua lại giữa các tab.": "Always there when you need it: open Synchro with a shortcut from anywhere and drag files from your computer into the chat. No tab-hopping required.",
-  "macOS 13 trở lên (Apple Silicon và Intel) · Windows 10 trở lên (x64 và ARM64)": "macOS 13 or later (Apple Silicon and Intel) · Windows 10 or later (x64 and ARM64)",
   "Synchro trong túi bạn": "Synchro in your pocket",
   "Cuộc trò chuyện đi theo bạn. Bắt đầu trên máy tính, hỏi tiếp trên điện thoại, mọi thứ đều được đồng bộ.": "Conversations follow you. Start on your computer, continue on your phone, and everything stays in sync.",
   "Tải về trên": "Download on the", "iOS 17 trở lên · Android 10 trở lên": "iOS 17 or later · Android 10 or later",
@@ -1146,6 +1148,8 @@ export const SAME_WORDS = new Set([
   "Artifacts", "Artifact", "Speech", "Code", "Skill", "Skills", "Plugin", "Plugins", "Connector", "Connectors", "Terminal", "Workspace", "Sandbox", "Commit", "Logo",
   "Video", "Email", "Chat", "Web", "Online", "Studio", "Voice", "Agent", "Dubbing", "Debug", "Git", "Repo", "Token", "Tokens", "Prompt", "Slides", "Design",
   "Shift", "Ctrl", "Alt", "Enter", "Tab", "Esc", "Space", "Cmd", "Option", "Backspace", "Delete", "Return", "Home", "End",
+  // Tên phím bổ trợ theo cách Electron viết phím tắt (Cài đặt → This Mac của Synchro Desktop).
+  "Control", "Command",
   "Lan", "Minh", "Hà", "Nội", "Sài", "Gòn", "Đà", "Nẵng", "Huế", "Cas",
 ]);
 export const SAME = new Set<string>([
@@ -1404,8 +1408,8 @@ Object.assign(VI2EN, {
   "Bấm biểu tượng mảnh ghép trên thanh công cụ và ghim Synchro để dễ mở.": "Click the puzzle-piece icon in the toolbar and pin Synchro so it's easy to open.",
   "Máy chủ chưa bật dịch vụ workspace nên chưa nối được trình duyệt của bạn.": "This server has no workspace service yet, so it can't connect to your browser.",
   "Cho Synchro làm việc trên Chrome của bạn": "Let Synchro work in your Chrome",
-  "Giống Claude trong Chrome: cài tiện ích Synchro một lần, rồi cứ nhờ trong khung chat. Synchro tự mở trang, bấm, gõ, điền biểu mẫu ngay trên trình duyệt của bạn, với các tài khoản bạn đã đăng nhập sẵn, với mọi model.":
-    "Like Claude in Chrome: install the Synchro extension once, then just ask in the chat. Synchro opens pages, clicks, types and fills in forms right in your browser, with the accounts you're already signed in to, with any model.",
+  "Cài tiện ích Synchro một lần, rồi cứ nhờ trong khung chat. Synchro tự mở trang, bấm, gõ, điền biểu mẫu ngay trên trình duyệt của bạn, với các tài khoản bạn đã đăng nhập sẵn, với mọi model.":
+    "Install the Synchro extension once, then just ask in the chat. Synchro opens pages, clicks, types and fills in forms right in your browser, with the accounts you're already signed in to, with any model.",
   "Synchro đang điều khiển": "Synchro is in control", "Chưa kết nối: mở trình duyệt có cài tiện ích Synchro, tiện ích tự kết nối.": "Not connected: open the browser that has the Synchro extension, and it connects by itself.",
   "Đổi trong cửa sổ tiện ích Synchro trên Chrome": "Change it in the Synchro extension window in Chrome", "Nhóm tab Synchro": "Synchro tab group", "Toàn quyền · mọi tab": "Full control · all tabs",
   "Thao tác gần nhất": "Last action",
@@ -1436,6 +1440,8 @@ addNew(VI2EN, UX_VI2EN);
 addNew(VI2EN, DESIGN_VI2EN);
 addNew(VI2EN, FX_VI2EN);
 addNew(VI2EN, AUTH_VI2EN);
+addNew(VI2EN, DESK_VI2EN);
+addNew(VI2EN, DESKB_VI2EN);
 addNew(VI2EN, ORCH_VI2EN);
 // Số token của Orchestra: chữ "token" giống nhau ở hai ngôn ngữ; mục VI2EN chỉ để tiếng Anh có số nhiều.
 SAME.add("≈{k} token");

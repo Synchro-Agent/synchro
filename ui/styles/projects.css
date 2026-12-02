@@ -15,6 +15,23 @@ html body .sy-proj .pj-in{max-width:1080px;width:calc(100% - 64px);padding:0}
 html body .sy-proj .ds-bar>.ds-seg{flex:none}
 html body .ds-sort{padding:0 12px 0 13px;gap:7px;color:var(--ds-ink-2)}
 html body .ds-sort span{font-weight:460}
+/* Hàng thẻ và công cụ trên một dòng (> 760px) mà trang hẹp hơn bề rộng tự nhiên của hàng: số dự án hai, ba chữ số
+   trên thẻ, cửa sổ 761–900px, hay bảng đoạn chat đang mở. Đo theo bề rộng trang chứ không theo cửa sổ: nút sắp xếp
+   chỉ còn biểu tượng như trên điện thoại (vẫn có tên "Sắp xếp" cho trình đọc màn hình), hẹp nữa thì công cụ xuống
+   dòng dưới thẻ như ≤ 760px, không thò ra khỏi trang. */
+.sy-proj .pj-in{container:pjin/inline-size}
+@media (min-width:761px){
+  @container pjin (max-width:720px){
+    html body .sy-proj .ds-sort span{display:none}
+    html body .sy-proj .ds-sort{padding:0 12px}
+  }
+  @container pjin (max-width:600px){
+    html body .sy-proj .ds-bar{flex-direction:column;align-items:stretch}
+    .sy-proj .ds-bar .ds-acts{width:100%}
+    .sy-proj .ds-acts .ds-search{flex:1;width:auto}
+    .sy-proj .ds-bar .ds-seg{align-self:flex-start}
+  }
+}
 
 @media (max-width:760px){
   html body .sy-proj .pj-in{width:calc(100% - 32px)}

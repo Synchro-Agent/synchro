@@ -51,6 +51,11 @@ ok(/đang tắt/.test(E.termDown({ available: true, running: false }, true)) && 
   const fail = T({ seq: 1, label: "a", ok: false }, { seq: 2, label: "b", ok: false });
   const bad = W.toolErrNote(fail, fail, { failed: true });
   ok(bad?.text === "2 lỗi" && bad.tone === "bad", "lượt lỗi, còn 2 lỗi: 2 lỗi, màu đỏ", JSON.stringify(bad));
+  // macOS chưa cho quyền (Synchro Desktop): câu trả lời đã có dòng "Mở Cài đặt", không tính là lỗi đỏ của công cụ.
+  const denied = T({ seq: 1, label: "computer", ok: false, perm: true });
+  ok(W.toolErrNote(denied, denied, {}) === null, "quyền macOS bị từ chối: không hiện '1 lỗi' đỏ");
+  const mixed = T({ seq: 1, label: "computer", ok: false, perm: true }, { seq: 2, label: "fetch", ok: false });
+  ok(W.toolErrNote(mixed, mixed, {})?.text === "1 lỗi", "lỗi thật bên cạnh vẫn được đếm");
   // Đang chạy / bị dừng giữa chừng: lỗi chưa gọi lại chưa tô đỏ (model còn có thể gọi lại).
   const one = T({ seq: 1, label: "a", ok: false });
   ok(W.toolErrNote(one, one, { live: true })?.tone === "soft" && W.toolErrNote(one, one, { stopped: true })?.text === "1 lỗi", "đang chạy / bị dừng: chưa tô đỏ, chưa gọi là đã thử lại");

@@ -1,0 +1,11 @@
+body{display:grid;place-items:center}
+.off{max-width:420px;padding:32px;text-align:center}
+.off-ic{width:56px;height:56px;margin:0 auto 18px;display:grid;place-items:center;border-radius:var(--r-card);
+  background:var(--ds-plate);
+  border:1px solid var(--ds-line);color:var(--ds-ink-2)}
+.off h1{font-size:var(--fs-5);margin:0 0 8px}
+.off p{margin:0 0 10px;font-size:var(--fs-3)}
+.off-srv{font-size:var(--fs-1)!important;color:var(--ds-faint);display:flex;gap:6px;align-items:center;
+  justify-content:center;overflow-wrap:anywhere}
+.off-dot{width:7px;height:7px;border-radius:50%;background:var(--ds-bad);flex:none}
+.off-act{margin-top:20px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}

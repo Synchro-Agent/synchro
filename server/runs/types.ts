@@ -7,11 +7,12 @@ import type { UserRow } from "../authstore";
 // ui: yêu cầu giao diện mở một khung (vd. "browser" khi model bắt đầu dùng trình duyệt).
 // ask / asked: lượt đang chờ người dùng duyệt (JSON câu hỏi), và câu trả lời (JSON { id, ok, always }).
 // orch: bản chụp sơ đồ tổ chức của Orchestra (JSON OrchState ở shared/orchestra.ts), mỗi lần một thành viên đổi
-// trạng thái.
+// trạng thái. deskperm: quyền macOS người dùng đã từ chối trên máy Mac (Synchro Desktop): câu trả lời có dòng
+// "Mở Cài đặt".
 export type RunEvent = {
   seq: number; at: number; text: string;
   kind: "step" | "tool" | "note" | "say" | "res" | "plan" | "steer" | "ui" | "ask" | "asked" | "conn" | "link" | "plans"
-    | "rate" | "tconn" | "orch";
+    | "rate" | "tconn" | "orch" | "deskperm";
 };
 export type RunStatus = "running" | "done" | "error";
 export type PublicRun = { id: string; status: RunStatus; conv: string | null; kind: string; events: RunEvent[]; result: unknown; http: number | null; createdAt: number; updatedAt: number };

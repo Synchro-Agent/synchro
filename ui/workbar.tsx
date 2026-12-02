@@ -1,0 +1,145 @@
+"use client";
+// Thanh công cụ ở góc phải trên của trang: một danh mục nút dùng chung cho mọi môi trường. Mỗi nút tự nói nó dùng được
+// ở đâu (available), nên web và Synchro Desktop dùng cùng một thanh, mỗi nơi chỉ hiện nút làm được ở đó:
+// - nút của trang (ẩn danh, sản phẩm của đoạn chat, trình duyệt của Synchro, chia sẻ): như nhau trên web và trong app;
+// - khung của máy Mac (Terminal, Tệp, Màn hình…) và việc chờ duyệt: chỉ trong app. Nút chỉ xin app mở hay đóng một
+//   khung theo id (app kiểm id và chỉ mở khung đã có), không có quyền gì thêm trên máy.
+// Hai nhóm cách nhau một vạch mảnh. Nút của khung máy Mac mang tên và hình riêng ("Terminal trên máy Mac"), khác nút
+// Terminal / Tệp của workspace trên đám mây ở thanh trên của Code.
+// Nhóm của máy Mac nằm ở ui/desktop/workmac.ts, chỉ tải trong app: trang đầu của web không mang mã và CSS của nó.
+import "./styles/workbar.css";
+import { Fragment, useEffect, useState } from "react";
+import { useLangVer, tr } from "./i18n";
+import * as I from "./icons";
+import type { IconName } from "./phosphor-data";
+import type { DeskStatus, SynchroDesktopWebApi } from "../shared/desktop/webapi";
+import { useDesk } from "./desktop/bridge";
+
+/** Việc của trang mà thanh công cụ bày ra; màn nào không có việc đó thì bỏ trống. */
+export type PageTools = {
+  /** Đoạn chat ẩn danh (trang chat mới). */
+  incognito?: { on: boolean; toggle(): void };
+  /** Sản phẩm của đoạn chat (artifact, tệp…): mở cái gần nhất. */
+  products?: { n: number; open(): void };
+  /** Trình duyệt của Synchro cạnh đoạn chat; used: Synchro đã dùng trình duyệt trong đoạn chat này. */
+  browser?: { open: boolean; used: boolean; toggle(): void };
+  share?: () => void;
+};
+
+/** Những gì một nút cần biết để quyết định có hiện không, đang bật không, bấm thì làm gì. */
+export type WorkEnv = { desk: SynchroDesktopWebApi | null; status: DeskStatus | null; page: PageTools };
+
+export type WorkItem = {
+  id: string;
+  group: "page" | "mac";
+  icon?: IconName;
+  /** Tên nút đã dịch: nhãn cho trình đọc màn hình và gợi ý khi rê chuột. */
+  name: (env: WorkEnv) => string;
+  /** Nút có chữ (viên thuốc) thay cho nút icon. */
+  text?: boolean;
+  /** Gợi ý khi rê chuột cho nút có chữ. */
+  hint?: () => string;
+  /** Phím tắt: [hiện trong gợi ý (đúng phím của menu gốc trong app), giá trị cho aria-keyshortcuts]. */
+  keys?: [glyph: string, aria: string];
+  available: (env: WorkEnv) => boolean;
+  active?: (env: WorkEnv) => boolean;
+  /** Số nhỏ ở góc nút (việc chờ duyệt) hay số trong viên thuốc (sản phẩm). */
+  count?: (env: WorkEnv) => number;
+  /** Chấm nhỏ ở góc nút (Synchro đã dùng trình duyệt). */
+  dot?: (env: WorkEnv) => boolean;
+  cls?: string;
+  run: (env: WorkEnv) => void;
+};
+
+export const PAGE_ITEMS: WorkItem[] = [
+  {
+    id: "incognito", group: "page", icon: "Ghost", cls: "ghost-btn",
+    name: () => tr("Ẩn danh"),
+    available: (e) => !!e.page.incognito,
+    active: (e) => !!e.page.incognito?.on,
+    run: (e) => e.page.incognito?.toggle(),
+  },
+  {
+    id: "products", group: "page", icon: "Eye", text: true, cls: "prod-btn",
+    name: () => tr("Sản phẩm"),
+    hint: () => tr("Xem trước sản phẩm của đoạn chat"),
+    available: (e) => (e.page.products?.n ?? 0) > 0,
+    count: (e) => e.page.products?.n ?? 0,
+    run: (e) => e.page.products?.open(),
+  },
+  // Trình duyệt của Synchro. Khung Xem trước của máy Mac (khi app có) dùng chung nút này, không thêm nút thứ hai.
+  {
+    id: "browser", group: "page", icon: "Globe", cls: "brw-btn",
+    name: (e) => (e.page.browser?.open ? tr("Đóng trình duyệt") : tr("Trình duyệt")),
+    available: (e) => !!e.page.browser || (!!e.desk && !!e.status?.shell?.panels.includes("preview")),
+    active: (e) => (e.page.browser ? e.page.browser.open : e.status?.shell?.panel === "preview"),
+    dot: (e) => !!e.page.browser?.used,
+    run: (e) => (e.page.browser ? e.page.browser.toggle() : e.desk?.togglePanel("preview")),
+  },
+  {
+    id: "share", group: "page", text: true,
+    name: () => tr("Chia sẻ"),
+    available: (e) => !!e.page.share,
+    run: (e) => e.page.share?.(),
+  },
+];
+
+type MacKit = { items: WorkItem[]; status: DeskStatus | null };
+
+/** Trong app: nút của máy Mac (tải chậm) và trạng thái cửa sổ (khung nào có, khung nào mở, việc chờ duyệt). */
+function useMacKit(d: SynchroDesktopWebApi | null): MacKit | null {
+  const [kit, setKit] = useState<MacKit | null>(null);
+  useEffect(() => {
+    if (!d) return;
+    let live = true;
+    let off: (() => void) | null = null;
+    import("./desktop/workmac").then((m) => {
+      if (!live) return;
+      const items = [...PAGE_ITEMS, ...m.MAC_ITEMS];
+      setKit({ items, status: null });
+      off = m.watchStatus(d, (status) => { if (live) setKit({ items, status }); });
+    }, (e: unknown) => console.warn("[workbar] tải nút của máy Mac:", e));
+    return () => { live = false; off?.(); };
+  }, [d]);
+  return kit;
+}
+
+/**
+ * page: việc của màn đang mở (thanh trên chung có; Code, Speech, Bộ não không có). after: thanh đứng sau các nút riêng
+ * của màn (Code, Speech, Bộ não), nên mở đầu bằng vạch ngăn.
+ */
+export function WorkBar({ page = {}, after = false }: { page?: PageTools; after?: boolean }) {
+  // Gợi ý ghép tên đã dịch với phím tắt nên vẽ lại khi đổi ngôn ngữ.
+  useLangVer();
+  const d = useDesk();
+  const mac = useMacKit(d);
+  const env: WorkEnv = { desk: d, status: mac?.status ?? null, page };
+  const list = (mac?.items ?? PAGE_ITEMS).filter((x) => x.available(env));
+  if (!list.length) return null;
+  return (
+    <div className="workbar" role="toolbar" aria-label={tr("Công cụ làm việc")} data-notr>
+      {list.map((x, i) => {
+        const on = !!x.active?.(env);
+        const n = x.count?.(env) ?? 0;
+        const name = x.name(env);
+        const sep = i > 0 ? list[i - 1].group !== x.group : after;
+        const base = x.text ? "btn wb-text" : "icon-btn wb-btn";
+        return (
+          <Fragment key={x.id}>
+            {sep && <span className="wb-sep" aria-hidden />}
+            <button type="button" className={`${base}${x.cls ? ` ${x.cls}` : ""}${on ? " on" : ""}`}
+              aria-label={x.text ? undefined : name} aria-pressed={x.active ? on : undefined}
+              aria-keyshortcuts={x.keys?.[1]} data-tip={x.text ? undefined : x.keys ? `${name}  ${x.keys[0]}` : name}
+              title={x.hint?.()} data-wb={x.id} onClick={() => x.run(env)}>
+              {x.icon && <I.Icon name={x.icon} size={x.text ? 15 : 17} />}
+              {x.text && name}
+              {x.text && n > 0 && <span className="prod-n">{n}</span>}
+              {!x.text && n > 0 && <span className="wb-n">{n > 99 ? "99+" : n}</span>}
+              {x.dot?.(env) && <span className="brw-dot" aria-hidden />}
+            </button>
+          </Fragment>
+        );
+      })}
+    </div>
+  );
+}

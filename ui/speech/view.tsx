@@ -23,7 +23,15 @@ import { NativeTool } from "./native";
 export { TOOL_ICON };
 export type ToolProps = { say: (m: string) => void; sub: string; setSub: (s: string) => void; go: (t: SpeechTool, sub?: string) => void; draft: string; auto: number; voice: Voice | null; setVoice: (v: Voice) => void; admin: boolean };
 
-export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide }: { say: (m: string) => void; tool: SpeechTool; setTool: (t: SpeechTool) => void; sideOpen: boolean; onSide: () => void }) {
+/**
+ * workbar: thanh công cụ của trang (ui/workbar.tsx), đặt cuối thanh trên của Speech như ở thanh trên chung. lead: nút
+ * đứng đầu thanh trên (Lùi / Tới của app khi toàn màn hình). notice: dải nhắc (xác minh email, cảnh báo đồng bộ), ngay
+ * dưới thanh trên và đẩy dải công cụ xuống, không che dải đó.
+ */
+export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar, lead, notice }: {
+  say: (m: string) => void; tool: SpeechTool; setTool: (t: SpeechTool) => void; sideOpen: boolean; onSide: () => void;
+  workbar?: React.ReactNode; lead?: React.ReactNode; notice?: React.ReactNode;
+}) {
   const admin = !!useApp().me?.isAdmin;
   const plan = usePlan();
   // Gói ElevenLabs còn đang đọc (lần gọi đầu có thể mất vài giây): khung trang, thẻ, danh sách gần đây hiện ngay; chỉ phần credit và
@@ -51,6 +59,7 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide }: { say:
     <div className="sp">
       <div className="sp-bar">
         <div className="sp-bar-l">
+          {lead}
           {!sideOpen && <SideToggle onClick={onSide} />}
           <button className="sp-crumb" onClick={() => setTool("home")}>Speech</button>
           {tool !== "home" && <><span className="sp-crumb-sep">/</span><span className="sp-crumb-cur">{cur.label}</span></>}
@@ -71,8 +80,10 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide }: { say:
           )}
           {plan?.connected && !plan.readPlan && <span className="sp-demo" title={plan.note ?? ""}><i />Chưa đọc được gói</span>}
           {waiting && <span className="sk-blk sp-credit-wait" aria-hidden />}
+          {workbar}
         </div>
       </div>
+      {notice}
       <nav ref={tabsRef} className="sp-tabs" aria-label="Công cụ Speech">
         {tools.map((t) => { const Ic = TOOL_ICON[t.k]; return <button key={t.k} className={tool === t.k ? "on" : ""} onClick={() => setTool(t.k)}><Ic size={15} />{t.label}</button>; })}
         {waiting && [64, 88, 72, 96, 60, 80].map((w, i) => <span key={i} className="sk-blk sp-tab-wait" style={{ width: w }} aria-hidden />)}

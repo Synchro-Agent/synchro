@@ -20,6 +20,10 @@ import { PageBar, usePage } from "./pager";
 import { tr } from "./i18n";
 import { CONN_CHANGED, loginClaims } from "./connwatch";
 import { SettingsSkeleton } from "./skeleton";
+import { desk, useDesk } from "./desktop/bridge";
+import { lazyView } from "./lazy";
+// Máy chủ MCP trên máy Mac: chỉ có trong Synchro Desktop, nên web thường không tải phần này.
+const LocalMcp = lazyView(() => import("./desktop/localmcp").then((m) => m.LocalMcp), null);
 import { Spinner } from "./spinner";
 
 type Perm = "allow" | "chat" | "ask" | "block";
@@ -64,7 +68,9 @@ const STALE_AFTER = 10_000;
 type LoginResult = { ok: boolean; id: string | null; message: string };
 // Địa chỉ đăng nhập do máy chủ của connector khai báo: chỉ https. Nó được mở trong cửa sổ cùng nguồn với Synchro, địa chỉ javascript: sẽ chạy mã bằng phiên của người dùng.
 const safeLogin = (raw: string) => { try { const u = new URL(raw); return u.protocol === "https:" || (u.protocol === "http:" && location.protocol === "http:"); } catch { return false; } };
-const openLogin = (url: string) => window.open(url, "synchro-connector", "popup,width=560,height=720");
+// Trong Synchro Desktop window.open luôn trả null: app mở trang đăng nhập bằng trình duyệt của máy (desktop/src/main/
+// webguard.ts). Coi như đã mở, nên không báo "bị chặn" và không rơi sang đăng nhập ngay trong view của app.
+const openLogin = (url: string) => !!window.open(url, "synchro-connector", "popup,width=560,height=720") || !!desk();
 const tag = (c: Conn) => ({ id: c.id, checked: c.checkedAt, lastErr: c.lastError ?? null, at: Date.now() });
 
 /** any: nhận cả kết quả của luồng do thẻ khác mở (trang Connectors); mặc định chỉ nhận luồng của chính nó. */
@@ -567,6 +573,7 @@ function ComposioSection({ info, onInfo, login }: { info: ComposioInfo; onInfo: 
 
 export function ConnectorsPanel() {
   const app = useApp();
+  const onDesk = !!useDesk();
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState("");
   const [open, setOpen] = useState<string | null>(null);
@@ -670,6 +677,7 @@ export function ConnectorsPanel() {
         </div>
       )}
       <p className="cn-note"><I.Lock size={12} />Sign-ins are encrypted on the server. Tools that change data ask before running unless you allow them.</p>
+      {onDesk && <LocalMcp say={app.say} />}
       {custom && <Custom init={custom} onClose={() => setCustom(null)} onAdd={(v, done) => addCustom(custom, v, done)} />}
     </>
   );

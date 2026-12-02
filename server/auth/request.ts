@@ -71,6 +71,17 @@ export function sameOrigin(req: Request) {
   throw new AuthError("Yêu cầu không hợp lệ.", 403);
 }
 
+/**
+ * Như sameOrigin, thêm một đường cho Synchro Desktop: tiến trình chính của app gọi bằng cookie của phân vùng web
+ * nhưng không gửi Origin. Chỉ nhận khi KHÔNG có Origin và có header X-Synchro-Desktop: trình duyệt luôn gửi Origin
+ * cho POST khác nguồn, và header tùy biến buộc preflight (máy chủ không cho), nên trang lạ không giả được đường này
+ * để làm CSRF.
+ */
+export function sameOriginOrDesktop(req: Request) {
+  if (!req.headers.get("origin") && req.headers.get("x-synchro-desktop") === "1") return;
+  sameOrigin(req);
+}
+
 export function readCookie(req: Request, name: string) {
   for (const part of (req.headers.get("cookie") ?? "").split(";")) {
     const i = part.indexOf("=");

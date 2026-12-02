@@ -28,7 +28,8 @@ const tab = [...strip(ds).matchAll(/@media \(min-width:(\d+)px\) and \(max-width
 ok(tab && Number(tab[1]) === PHONE + 1 && Number(tab[2]) === narrow, "761–NARROW: bảng đoạn chat nổi, cùng ngưỡng với JS", tab && `${tab[1]}–${tab[2]}`);
 ok(tab && new RegExp(String.raw`\.app>\.shell-side:not\(\.closed\)\{z-index:${Z65}\}`).test(tab[3]), "bảng mở: thanh điều hướng + bảng nổi nằm trên lớp phủ (z 65)");
 ok(tab && !/\.app>\.shell-side\{z-index/.test(tab[3]), "bảng đóng: thanh điều hướng ở z thường (menu của ô soạn tin mở sang trái nằm trên nó)");
-ok(tab && /\.sidebar\{position:fixed;[^}]*left:68px/.test(tab[3]), "bảng nổi đứng cạnh thanh điều hướng 68px, không đẩy nội dung");
+ok(tab && /\.sidebar\{position:fixed;[^}]*left:var\(--rail-w\)/.test(tab[3]),
+  "bảng nổi đứng cạnh thanh điều hướng (rộng --rail-w), không đẩy nội dung");
 ok(tab && /\.shell-side\.closed \.sidebar\{[^}]*visibility:hidden/.test(tab[3]), "đóng thì ẩn hẳn (không bấm / Tab được vào bảng đã đóng)");
 ok(tab && !/\.app>\.shell-side\{[^}]*position:fixed/.test(tab[3]), "máy tính bảng: thanh điều hướng không thành ngăn kéo");
 // Luật ẩn nằm ở lớp syn-over (B5: thắng mọi luật thường của lớp syn mà không cần !important), hoặc còn mang !important.

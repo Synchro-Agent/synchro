@@ -26,9 +26,14 @@ import { OCCUPATIONS, shortName } from "../shared/names";
 import { ls } from "./userscope";
 import { setCaps, useCaps } from "./capsclient";
 import { UsageSettings } from "./usageui";
+// Nhỏ và dùng lớp của settings.css: nạp cùng màn Cài đặt (tách riêng thì mất kiểu vì CSS đi theo màn).
+import { DesktopDevices } from "./desktopdevices";
 // Tab nặng trong Cài đặt: mở tab nào tải tab đó.
 const HealthPanel = lazyView(() => import("./healthui").then((m) => m.HealthPanel), <SettingsSkeleton />);
 const ConnectorsPanel = lazyView(() => import("./connectorsui").then((m) => m.ConnectorsPanel), <SettingsSkeleton />);
+// Mục "This Mac" chỉ có trong Synchro Desktop: web thường không tải.
+const DeskSettingsPanel = lazyView(() => import("./desktop/desksettings").then((m) => m.DeskSettingsPanel),
+  <SettingsSkeleton />);
 const ExtSettings = lazyView(() => import("./browserhub").then((m) => m.ExtSettings), null);
 const BrainSettings = lazyView(() => import("./brainui").then((m) => m.BrainSettings), <SettingsSkeleton />);
 const SkillHub = lazyView(() => import("./pluginsui").then((m) => m.SkillHub), <SettingsSkeleton />);
@@ -443,12 +448,19 @@ function Capabilities({ go }: { go: (t: string) => void }) {
           : locks.browse === "admin" ? <span className="cap-note warn">Your administrator has not enabled Synchro Code and Cloud sandbox for your account, so Synchro&apos;s own browser is off. Your own Chrome still works through the extension.</span> : locks.browse === "server" ? <span className="cap-note warn">This server has no workspace service yet, so there is no browser.</span> : null}</>} top>
         <Toggle on={v.browse} set={(x) => set("browse", x)} disabled={locks.browse === "server" || (!!locks.browse && !v.browse && !v.mine)} /></Row>
       {locks.mine !== "server" && <>
-        <Row t="Your browser" d={<>Like Claude in Chrome: install the Synchro extension in Chrome, Edge or Brave and pair it with your account. Synchro then works right in your browser, with the sites you are already signed in to. It has full control of every tab by default; you can limit it to the Synchro tab group in the extension. Each Synchro account pairs its own browsers, on any computer.
+        <Row t="Your browser" d={<>Install the Synchro extension in Chrome, Edge or Brave and pair it with your account. Synchro then works right in your browser, with the sites you are already signed in to. It has full control of every tab by default; you can limit it to the Synchro tab group in the extension. Each Synchro account pairs its own browsers, on any computer.
           {locks.mine === "admin" ? <span className="cap-note warn">Your administrator has not allowed your account to use your own Chrome with Synchro.</span>
             : <span className="cap-note">When this is on, Synchro works in your browser unless you ask for its own browser. You can also just say “on my Chrome” in a message.</span>}</>}>
           <Toggle on={v.mine} set={(x) => set("mine", x)} disabled={locks.mine === "admin" || !v.browse || (!v.mine && !st.paired)} /></Row>
         {locks.mine !== "admin" && <ExtSettings say={app.say} />}
       </>}
+      <H>Synchro Desktop</H>
+      <Row
+        t="Your Mac"
+        d="With Synchro Desktop, Synchro works on your Mac: folders you add, your Terminal, apps you allow."
+        top
+      />
+      <DesktopDevices say={app.say} />
       <H>Code execution and file creation</H>
       <Row t="Code execution and file creation" d={<>Synchro can execute code and create and edit docs, spreadsheets, presentations, PDFs, and data reports. Required for skills.
         {lockNote("code") ? <span className="cap-note warn">{lockNote("code")}</span> : st.runner && v.code ? <span className="cap-note">{RUNNER[st.runner]}</span> : null}</>} top>{t("code")}</Row>
@@ -714,6 +726,11 @@ function CodeTab() {
   );
 }
 
+function DeskTab() {
+  const app = useApp();
+  return <DeskSettingsPanel kit={{ Row, H, Toggle }} say={app.say} />;
+}
+
 export function SettingsBody({ tab, theme, setTheme, go }: { tab: string; theme: string; setTheme: (t: string) => void; go: (t: string) => void }) {
   switch (tab) {
     case "General": return <General theme={theme} setTheme={setTheme} />;
@@ -731,6 +748,7 @@ export function SettingsBody({ tab, theme, setTheme, go }: { tab: string; theme:
     case "Reflect": return <Reflect />;
     case "Time and focus": return <Focus />;
     case "Synchro Code": return <CodeTab />;
+    case "This Mac": return <DeskTab />;
     default: return null;
   }
 }

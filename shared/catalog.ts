@@ -68,6 +68,11 @@ export const FEATURES = [
   { key: "connectors", label: "Connectors", desc: "Connect apps and services through MCP so the model can use their tools." },
   { key: "sandbox", label: "Cloud sandbox", desc: "Run code on the server sandbox." },
   { key: "chrome", label: "Your Chrome", desc: "Let Synchro work in the person's own Chrome, Edge or Brave through the Synchro extension, with the sites they are signed in to." },
+  {
+    key: "desktop",
+    label: "Synchro Desktop",
+    desc: "Let Synchro work on the person's own Mac through the Synchro Desktop app.",
+  },
 ] as const;
 export type Feature = (typeof FEATURES)[number]["key"];
 

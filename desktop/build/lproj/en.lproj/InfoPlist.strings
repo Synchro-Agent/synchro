@@ -1,0 +1,7 @@
+/* Permission prompts macOS shows for Synchro (English). */
+"NSAppleEventsUsageDescription" = "Synchro controls the apps you ask it to, after you approve.";
+"NSMicrophoneUsageDescription" = "Synchro uses the microphone for voice mode when you turn it on.";
+"NSDesktopFolderUsageDescription" = "Synchro works on files in the Desktop folder only when you add it to a chat.";
+"NSDocumentsFolderUsageDescription" = "Synchro works on files in the Documents folder only when you add it to a chat.";
+"NSDownloadsFolderUsageDescription" = "Synchro works on files in the Downloads folder only when you add it to a chat.";
+"NSRemovableVolumesUsageDescription" = "Synchro works on files on external drives only when you add them to a chat.";

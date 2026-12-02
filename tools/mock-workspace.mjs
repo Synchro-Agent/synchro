@@ -14,6 +14,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { WebSocketServer } from "ws";
 import { BrowserError, CDP, createBrowser, devJson, verifyTicket } from "../workspace/browser-core.mjs";
 import { createRelay } from "../workspace/ext-relay.mjs";
+import { createDeskRelay } from "../workspace/desktop-relay.mjs";
 
 // Chrome thật: CHROME_PATH, bản cài trên macOS, hoặc lệnh trong PATH (máy Linux / CI).
 export function findChrome() {
@@ -69,6 +70,8 @@ export function startMockWs(port, root, secret) {
   // pageVideo: máy không có ffmpeg (thường gặp khi chạy dev:mock) thì nén video ngay trong Chrome (WebCodecs, VP9) như trên VPS dùng x264.
   const core = createBrowser({ up, downloads: (u) => path.join(dirOf(u), "Downloads"), readDownload: (u, name) => fs.promises.readFile(path.join(dirOf(u), "Downloads", path.basename(String(name)))), allowFile: true, pageVideo: true });
   const relay = createRelay();
+  // Synchro Desktop: cùng dịch vụ chuyển tiếp như trên VPS (máy Mac giả lập: tools/mock-desktop.mjs).
+  const desk = createDeskRelay();
   const killAll = () => { for (const { proc } of procs.values()) proc.kill("SIGKILL"); };
   process.on("exit", killAll);
   const exec = (u, b) => new Promise((ok) => {
@@ -156,6 +159,7 @@ export function startMockWs(port, root, secret) {
         case "/run": return json(res, 200, await run(b.u, b));
         case "/browser": if (b.cookies) cookieMode.set(String(b.u), b.cookies); return json(res, 200, CHROME ? await core.tool(String(b.u), b) : fake(b.u, b));
         case "/ext": dirOf(b.u); return json(res, 200, await relay.http(b));
+        case "/desktop": dirOf(b.u); return void (await desk.http(b, res));
         // Dừng workspace như container bị tắt: trình duyệt của người dùng tắt theo.
         case "/stop": case "/destroy": {
           const p = procs.get(String(b.u));
@@ -175,10 +179,14 @@ export function startMockWs(port, root, secret) {
   // Màn hình trình duyệt trực tiếp và tiện ích Chrome (vé ký HMAC như dịch vụ workspace thật); terminal chưa có ở bản giả lập.
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 * 1024 });
   const wssExt = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 * 1024 });
+  const wssDesk = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024 });
   server.on("upgrade", (req, sock, head) => {
     const url = new URL(req.url ?? "/", "http://x");
     const t = verifyTicket(secret, url.searchParams.get("t"), (u) => /^[\w-]{1,80}$/.test(String(u)), (d) => /^[\w-]{1,64}$/.test(String(d)));
     if (t?.k === "ext" && url.pathname.replace(/^\/ws-agent/, "") === "/ext") return wssExt.handleUpgrade(req, sock, head, (ws) => relay.attach(ws, String(t.u), String(t.d)));
+    if (t?.k === "desk" && url.pathname.replace(/^\/ws-agent/, "") === "/desk") {
+      return wssDesk.handleUpgrade(req, sock, head, (ws) => desk.attach(ws, String(t.u), String(t.d)));
+    }
     if (!CHROME || !t || t.k !== "screen" || url.pathname.replace(/^\/ws-agent/, "") !== "/screen") { sock.write("HTTP/1.1 401 Unauthorized\r\n\r\n"); return sock.destroy(); }
     wss.handleUpgrade(req, sock, head, (ws) => core.screen(ws, String(t.u)).catch((e) => { try { ws.send(JSON.stringify({ t: "error", error: e.message })); } catch {} ws.close(1011, "error"); }));
   });

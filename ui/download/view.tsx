@@ -111,7 +111,9 @@ export function DownloadView() {
             <button className="dl-main" onClick={() => get(main)}><Main size={19} />{URL[main] ? `Tải cho ${NAME[main]}` : `${NAME[main]}: sắp có`}</button>
             <button className="dl-alt" onClick={() => get(alt)}><Alt size={16} />{URL[alt] ? NAME[alt] : `${NAME[alt]}: sắp có`}</button>
           </div>
-          <p className="dl-req">macOS 13 trở lên (Apple Silicon và Intel) · Windows 10 trở lên (x64 và ARM64)</p>
+          <p className="dl-req">
+            macOS 12.3 trở lên (Apple Silicon và Intel) · Windows: sau bản macOS
+          </p>
         </div>
         <DesktopArt />
       </section>
@@ -132,7 +134,10 @@ export function DownloadView() {
 
       <section className="dl-feats">
         <div><span><I.Keyboard size={18} /></span><b>Gọi nhanh ở mọi nơi</b><p>Nhấn <kbd>⌥</kbd> <kbd>Space</kbd> để hỏi Synchro mà không rời ứng dụng đang dùng.</p></div>
-        <div><span><I.Folder size={18} /></span><b>Làm việc với tệp trên máy</b><p>Kéo tài liệu, ảnh và mã nguồn vào cuộc trò chuyện, Synchro đọc ngay tại chỗ.</p></div>
+        <div>
+          <span><I.Folder size={18} /></span><b>Thư mục, Terminal và ứng dụng trên máy</b>
+          <p>Synchro sửa tệp, chạy lệnh trong Terminal thật và dùng Ghi chú, Lịch, Mail cùng mọi ứng dụng trên máy.</p>
+        </div>
         <div><span><I.Mic size={18} /></span><b>Nói chuyện bằng giọng nói</b><p>Hỏi bằng giọng nói khi đang bận tay, nghe câu trả lời ngay trên máy tính hay điện thoại.</p></div>
       </section>
 

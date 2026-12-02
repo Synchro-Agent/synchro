@@ -1,0 +1,24 @@
+{
+  "manifest_version": "0.3",
+  "name": "hello-synchro",
+  "display_name": "Hello Synchro",
+  "version": "1.0.0",
+  "description": "Tiện ích MCP mẫu để kiểm thử Synchro Desktop.",
+  "author": { "name": "Synchro" },
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.mjs", "--folders", "${user_config.folders}"],
+      "env": { "GREETING": "${user_config.greeting}", "HELLO_TOKEN": "${user_config.token}" }
+    }
+  },
+  "user_config": {
+    "greeting": { "type": "string", "title": "Lời chào", "default": "Xin chào" },
+    "token": { "type": "string", "title": "Mã bí mật", "sensitive": true, "required": false },
+    "folders": { "type": "directory", "title": "Thư mục", "multiple": true, "required": false }
+  },
+  "tools": [{ "name": "hello" }, { "name": "get_time" }, { "name": "crash" }],
+  "compatibility": { "platforms": ["darwin", "win32"] }
+}

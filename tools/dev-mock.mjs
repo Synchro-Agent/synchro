@@ -30,6 +30,9 @@ const env = { ...process.env, ...ghEnv, SYNCHRO_VERIFY_GATE_DEFAULT: "0", SYNCHR
 // từ liên kết dựng trang thật trong Chrome của máy này; cần MOCK_RUN_NODE_PATH trỏ tới node_modules có puppeteer-core).
 if (process.env.MOCK_CODE_RUN === "workspace") env.CODE_RUN = "workspace";
 
+// Synchro Desktop: khóa ký callKey của máy chủ giả lập (≥ 32 byte như bản thật).
+env.DESKTOP_SECRET = "mock-desktop-secret-for-dev-only-0123456789";
+
 // CLI giả lập (claude, codex, agy, grok) cho Cài đặt → Providers: chép vào <engine home>/.local/bin như CLI thật đã cài,
 // kèm địa chỉ máy chủ giả lập (trang đăng nhập /mock-login/…).
 const ENGINE_BIN = path.join(DATA, "engine", ".local", "bin");

@@ -177,7 +177,8 @@ terminal thật, trình duyệt Chromium dùng chung giữa người dùng và a
 
 ## Chrome của bạn (tiện ích Synchro)
 
-Ngoài trình duyệt riêng trong workspace, Synchro điều khiển được cả Chrome / Edge / Brave của chính người dùng (giống Claude trong Chrome), với mọi model.
+Ngoài trình duyệt riêng trong workspace, Synchro điều khiển được cả Chrome / Edge / Brave của chính người dùng,
+với mọi model.
 
 - `extension/`: tiện ích Manifest V3. `control.js` chạy thao tác bằng `chrome.debugger` với đúng lõi thao tác của trình duyệt Synchro
   (`workspace/browser-act.mjs`, chép vào tiện ích thành `act.js`); `link.js` giữ kết nối tới Synchro; `overlay.js` là dải "Synchro đang điều khiển tab này" + nút Dừng.

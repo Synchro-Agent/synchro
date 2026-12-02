@@ -1,0 +1,7 @@
+/* Lời giải thích macOS hiện khi Synchro xin quyền (tiếng Việt). */
+"NSAppleEventsUsageDescription" = "Synchro điều khiển các ứng dụng bạn yêu cầu, sau khi bạn duyệt.";
+"NSMicrophoneUsageDescription" = "Synchro dùng micro cho chế độ giọng nói khi bạn bật.";
+"NSDesktopFolderUsageDescription" = "Synchro chỉ dùng tệp ở Màn hình nền khi bạn thêm thư mục đó vào đoạn chat.";
+"NSDocumentsFolderUsageDescription" = "Synchro chỉ làm việc trên tệp ở Tài liệu khi bạn thêm thư mục đó vào đoạn chat.";
+"NSDownloadsFolderUsageDescription" = "Synchro chỉ làm việc trên tệp ở Tải về khi bạn thêm thư mục đó vào đoạn chat.";
+"NSRemovableVolumesUsageDescription" = "Synchro chỉ làm việc trên tệp ở ổ ngoài khi bạn thêm chúng vào đoạn chat.";

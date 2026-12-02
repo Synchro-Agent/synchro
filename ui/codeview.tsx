@@ -161,7 +161,19 @@ function workLog(steps?: AStep[]) {
   return `\n\n<tool_activity>\nỞ lượt này đã dùng công cụ trong workspace (tóm tắt, không cần làm lại):\n${rows.join("\n")}\n</tool_activity>`;
 }
 
-export function CodeView({ say, sid, title, model, modelPicker, sideOpen, onSide, onCreate, onNew, onEmpty, onMeta }: { say: Say; onEmpty: (e: boolean) => void; sid: number | null; title: string; model: string; modelPicker: React.ReactNode; sideOpen: boolean; onSide: () => void; onCreate: (id: number, title: string) => void; onNew: () => void; onMeta?: (id: number, m: CodeMeta) => void }) {
+/**
+ * workbar: thanh công cụ của trang (ui/workbar.tsx), đặt cuối thanh trên của Code như ở thanh trên chung. lead: nút
+ * đứng đầu thanh trên (Lùi / Tới của app khi toàn màn hình). notice: dải nhắc (xác minh email, cảnh báo đồng bộ), ngay
+ * dưới thanh trên và đẩy cột chat xuống, không che nội dung.
+ */
+export function CodeView(
+  { say, sid, title, model, modelPicker, sideOpen, onSide, onCreate, onNew, onEmpty, onMeta, workbar, lead, notice }: {
+  say: Say; onEmpty: (e: boolean) => void; sid: number | null; title: string; model: string;
+  modelPicker: React.ReactNode;
+  sideOpen: boolean; onSide: () => void; onCreate: (id: number, title: string) => void; onNew: () => void;
+  onMeta?: (id: number, m: CodeMeta) => void; workbar?: React.ReactNode; lead?: React.ReactNode;
+  notice?: React.ReactNode;
+}) {
   const app = useApp();
   const [nodes, setNodes] = useState<Node[]>([]);
   const [sel, setSel] = useState<Record<number, number>>({});
@@ -1128,6 +1140,7 @@ export function CodeView({ say, sid, title, model, modelPicker, sideOpen, onSide
       <h1 className="sr-only" data-notr>{shownTitle}</h1>
       <div className="cv-bar">
         <div className="cv-bar-l">
+          {lead}
           {!sideOpen && <SideToggle onClick={onSide} />}
           <div className="cv-title" title={shownTitle}><I.Code size={16} /><span className="cv-ell" data-notr>{shownTitle}</span></div>
         </div>
@@ -1172,8 +1185,10 @@ export function CodeView({ say, sid, title, model, modelPicker, sideOpen, onSide
               </div>
             </Menu>
           </div>
+          {workbar}
         </div>
       </div>
+      {notice}
       <div className="cv-cols">
       <div className="cv-main">
         <div className="thread cv-thread" ref={threadRef} onScroll={onScroll} onMouseUp={onThreadUp}>

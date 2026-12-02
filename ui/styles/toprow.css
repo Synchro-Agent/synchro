@@ -1,0 +1,8 @@
+/* Số đo của hàng trên cùng trong Synchro Desktop (cửa sổ tràn viền, đèn giao thông của macOS ở đầu trái; chi tiết ở
+   desktop.css): cột thanh điều hướng rộng hơn, thanh điều hướng và bảng đoạn chat bắt đầu dưới hàng. Màn chờ và khung
+   đầu trang dùng các số này ngay từ lần vẽ đầu, nên chúng nạp cùng trang đầu; phần còn lại của CSS trong app tải cùng
+   phần riêng của app. Toàn màn hình (html[data-fullscreen]) không có đèn: mọi số trở lại như web. */
+html[data-desktop]:not([data-fullscreen]){--top-row:52px;--rail-w:92px;--side-y:var(--top-row);--hdr-c:26px;
+  --nav-x:var(--rail-w);--nav-end:calc(var(--nav-x) + 2 * var(--ds-h) + 6px)}
+/* Đầu khung trình duyệt cạnh đoạn chat cao bằng thanh trên (web và app như nhau) để nút của nó cùng đường tâm. */
+.brw-panel .bh-h{height:52px}
