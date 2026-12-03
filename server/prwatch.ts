@@ -16,6 +16,7 @@ import { exec, sdir, wsAllowed } from "./workspace";
 import { withUsage } from "./usage";
 import { STYLE_SYS, isStyle } from "../shared/codestyle";
 import type { AgentEvent } from "./agentcore";
+import { swapNote } from "../shared/codemodels";
 
 // Lời trả lời của Synchro trên PR mang dấu này để lần sau không coi là góp ý mới.
 export const MARK = "<!-- synchro-code -->";
@@ -139,7 +140,8 @@ Bạn đang ở nhánh ${branch} của pull request ${info.html_url}. Hãy:
 4. Kết thúc bằng tóm tắt ngắn cho người review: đã sửa gì, vì sao; trả lời từng góp ý nếu có.`;
   // Model của phiên (model bạn đang dùng ở phiên đó), không có thì để Synchro tự chọn.
   const sm = (sess?.data as { model?: unknown } | null)?.model;
-  const pick = await pickAgentModel(user, typeof sm === "string" && sm ? sm : AUTO, [{ role: "user", content: prompt }], "auto");
+  const ask = [{ role: "user", content: prompt }];
+  const pick = await pickAgentModel(user, typeof sm === "string" && sm ? sm : AUTO, ask, "auto", 0, { code: true });
   if ("error" in pick) throw new Error(pick.error);
   const nid = appendNode(user.id, pr.sid, { user: `Tự sửa PR #${pr.number}: ${label}`, hid: prompt, atts: [], ai: "", done: false, mode: "auto", time: Date.now(), auto: true, steps: [] });
   patchSession(user.id, pr.sid, { state: null, reason: `Đang tự sửa PR #${pr.number}` });
@@ -153,6 +155,8 @@ Bạn đang ở nhánh ${branch} của pull request ${info.html_url}. Hãy:
   const emit = (e: AgentEvent) => {
     if (e.t === "text") steps.push({ k: "text", text: e.text });
     else if (e.t === "think") steps.push({ k: "think", text: e.text });
+    // Gói chưa có agent viết code: lượt tự sửa chạy bằng khóa API, ghi vào phiên vì người dùng đang vắng.
+    else if (e.t === "swap") steps.push({ k: "text", text: `_${swapNote(e)}_` });
     else if (e.t === "tool") steps.push({ k: "tool", id: e.id, name: e.name, input: e.input });
     else if (e.t === "result") { const s = steps.find((x) => x.k === "tool" && x.id === e.id) as Extract<Step, { k: "tool" }> | undefined; if (s) Object.assign(s, { done: true, ok: e.ok, summary: e.summary, output: e.output?.slice(0, 4000), diff: e.diff }); }
     else return;

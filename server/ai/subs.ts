@@ -25,6 +25,8 @@ import { stallOf, waitText, watchLimits, type WatchState } from "./watchdog";
 import { helperVerdict, JOB_VIA, THROTTLED_JOBS } from "./helperquota";
 import { codexServerRpc, prestartCodexServer } from "./codex_server";
 import { dropLiveBridge } from "../mcpbridge";
+import { CODE_AGENT, refusedScope } from "../../shared/codemodels";
+import { parseId } from "../../shared/modelrules";
 
 export const SUB_PREFIX = "sub-";
 export const subCli = (key: unknown): Cli | null => {
@@ -93,7 +95,9 @@ type G = {
   /** Đang đọc bảng /usage của agy (mỗi tài khoản một lượt một lúc). */
   agyBusy: Map<string, Promise<AgyUsage>>;
 };
-const g: G = ((globalThis as { __synchroSubs?: G }).__synchroSubs ??= { models: new Map(), limits: new Map(), quota: new Map(), resolved: new Map(), agyBusy: new Map() });
+const g: G = ((globalThis as { __synchroSubs?: G }).__synchroSubs ??= {
+  models: new Map(), limits: new Map(), quota: new Map(), resolved: new Map(), agyBusy: new Map(),
+});
 g.resolved ??= new Map();
 g.quota ??= new Map();
 g.agyBusy ??= new Map();
@@ -232,6 +236,60 @@ export async function mergedProviders(u: UserRow, api: ProviderInfo[]): Promise<
   }
   for (const p of api) if (!used.has(p.id)) out.push({ ...p, source: "api" });
   return out;
+}
+
+// ---------------------------------------------------------------- agent viết code của gói (Synchro Code)
+/** Tên gói của tài khoản khi đã biết (Claude: claude auth status; Codex: account/read lúc đọc hạn mức). */
+async function planName(cli: Cli, uid: string): Promise<string | null> {
+  const s = await status(cli, uid, { stale: true }).catch((e) => {
+    console.warn("[subs] trạng thái gói", cli, (e as Error).message);
+    return null;
+  });
+  return s?.plan ?? g.limits.get(`${cli}:${uid}`)?.plan ?? null;
+}
+// Lời từ chối được nhớ một ngày: gói vừa nâng mà Synchro chưa thấy tên gói đổi (Codex chỉ biết tên gói khi đọc hạn mức)
+// thì hôm sau vẫn tự thử lại agent.
+const NO_AGENT_MS = 24 * 3600_000;
+/** Một lời từ chối đã ghi, kèm dấu để xét lại: lúc ghi, lần đăng nhập gói, tên gói lúc đó. */
+type NoAgent = { at: number; login: number; plan: string | null };
+// Lưu trong cơ sở dữ liệu (bảng settings, một dòng mỗi tài khoản mỗi gói; khóa "" là cả agent, khóa khác là mã model)
+// để khởi động lại hay deploy không làm mọi tài khoản bị gói từ chối thêm một lượt và thấy lại lời báo đổi model.
+const noAgentKey = (cli: Cli, uid: string) => `code_noagent:${cli}:${uid}`;
+function readNoAgent(cli: Cli, uid: string): Record<string, NoAgent> {
+  const row = db().prepare("SELECT value FROM settings WHERE key = ?").get(noAgentKey(cli, uid)) as
+    { value: string } | undefined;
+  if (!row) return {};
+  try { return JSON.parse(row.value) as Record<string, NoAgent>; } catch (e) {
+    console.warn("[subs] bản ghi gói từ chối agent hỏng, bỏ", cli, (e as Error).message);
+    return {};
+  }
+}
+function writeNoAgent(cli: Cli, uid: string, v: Record<string, NoAgent>) {
+  const d = db(), k = noAgentKey(cli, uid);
+  if (!Object.keys(v).length) { d.prepare("DELETE FROM settings WHERE key = ?").run(k); return; }
+  d.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+    .run(k, JSON.stringify(v));
+}
+/**
+ * Gói của tài khoản không dùng được agent viết code của hãng: "all" cả agent, hoặc mã các model gói hãng đã từ chối
+ * riêng. Biết trước không cần gọi hãng: Claude Free không có Claude Code (tên gói ở claude auth status). Còn lại là
+ * lời từ chối đã ghi (noteNoAgent), hết hiệu lực khi đăng nhập lại, gói đổi tên hoặc sau một ngày.
+ */
+export async function agentBlock(cli: Cli, uid: string): Promise<"all" | string[]> {
+  const plan = await planName(cli, uid);
+  if (cli === "claude" && plan && /free/i.test(plan)) return "all";
+  const login = loginTime(cli, uid), now = Date.now(), all = readNoAgent(cli, uid), live: Record<string, NoAgent> = {};
+  for (const [id, r] of Object.entries(all)) {
+    if (now - r.at <= NO_AGENT_MS && r.login === login && r.plan === plan) live[id] = r;
+  }
+  if (Object.keys(live).length !== Object.keys(all).length) writeNoAgent(cli, uid, live);
+  return "" in live ? "all" : Object.keys(live);
+}
+/** Ghi lời từ chối vì gói không gồm agent (id null) hay không gồm model này: lượt sau đi thẳng tới model thường. */
+export async function noteNoAgent(cli: Cli, uid: string, id: string | null) {
+  const plan = await planName(cli, uid);
+  const rec: NoAgent = { at: Date.now(), login: loginTime(cli, uid), plan };
+  writeNoAgent(cli, uid, { ...readNoAgent(cli, uid), [id ?? ""]: rec });
 }
 
 /** Model API tương đương để đề nghị khi gói hết hạn mức (model quản trị viên cho hiện và người dùng được dùng). */
@@ -620,6 +678,8 @@ export function removeUserSubs(uid: string) {
   d.prepare("DELETE FROM engine_sessions WHERE user_id = ?").run(uid);
   d.prepare("DELETE FROM engine_turns WHERE user_id = ?").run(uid);
   d.prepare("DELETE FROM engine_api_optin WHERE user_id = ?").run(uid);
+  const del = d.prepare("DELETE FROM settings WHERE key = ?");
+  for (const cli of Object.keys(SUB) as Cli[]) del.run(noAgentKey(cli, uid));
 }
 
 type Msg = { role?: string; content?: unknown };
@@ -987,6 +1047,16 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
     }
     const apiModel = await apiEquivalent(o.user, o.model), apiName = await apiModelName(apiModel);
     const id = splitKey(o.model).id;
+    // Gói không gồm agent / model này: hãng từ chối trước khi chạy nên không tốn hạn mức. Ghi nhớ để lượt sau không
+    // thử lại; Synchro Code chạy lại ngay lượt này bằng model thường (agentturn.ts).
+    if (err.code === "plan") {
+      const scope = refusedScope(err.message, parseId(id).family.split("-"));
+      await noteNoAgent(cli, o.user.id, scope === "model" ? id : null);
+      const shown = scope === "model" ? planModelName(o.user.id, o.model) ?? id : CODE_AGENT[cli];
+      const error = `Gói ${SUB[cli].name} của bạn chưa có ${shown}.`;
+      const detail = redact(err.message).slice(0, 300);
+      return { status: 403, json: { error, notInPlan: cli, scope, noRetry: true, detail, ...partial } };
+    }
     if (err.code === "auth") {
       markRelogin(cli, o.user.id);
       return { status: 409, json: { error: `Phiên đăng nhập gói ${SUB[cli].name} không còn hợp lệ. Đăng nhập lại ở Cài đặt → Providers.`, relogin: cli, apiModel, apiModelName: apiName, detail: redact(err.message).slice(0, 300), ...partial } };

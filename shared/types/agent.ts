@@ -28,4 +28,7 @@ export type AgentEvent =
   | { t: "asked"; id: string; ok: boolean; always?: boolean }
   | { t: "perm"; allow: string[] }
   | { t: "meta"; state: string | null; reason: string | null; suggest: string | null }
+  // swap: gói của tài khoản chưa có agent viết code (hay model) đã chọn, lượt chạy bằng model thường của hãng.
+  // plan: tên gói; missing: thứ gói còn thiếu (Claude Code, hay tên model).
+  | { t: "swap"; model: string; name: string; plan: string; missing: string }
   | { t: "error"; error: string };

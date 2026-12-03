@@ -1,13 +1,41 @@
 // Phân loại lỗi của engine: quota (hết hạn mức thật của gói), rate (giới hạn tốc độ / quá tải ngắn hạn, chờ chút là hết),
-// auth (chưa đăng nhập, phiên hết hạn, 401/403), other. Engine chuyển sang khóa API dự phòng khi gặp quota; gặp auth thì báo người dùng đăng nhập lại.
+// auth (chưa đăng nhập, phiên hết hạn, 401/403), plan (gói không gồm agent / model này: hãng từ chối trước khi chạy,
+// không tốn hạn mức), other. Engine chuyển sang khóa API dự phòng khi gặp quota; gặp auth thì báo người dùng đăng
+// nhập lại.
 // Giới hạn tốc độ không được coi là hết gói: "rate limit" thoáng qua từng khóa cả gói 30 phút và báo sai "Gói của bạn đã hết hạn mức".
 
 import "server-only";
-export type ErrKind = "quota" | "rate" | "auth" | "other";
+export type ErrKind = "quota" | "rate" | "auth" | "plan" | "other";
 
 const QUOTA = /usage[ _-]?limit|quota|resource[ _-]?exhausted|(hit|reached) your ([\w-]+ ){0,3}limit|weekly limit|subscription_sharing_usage_limit|credit balance (is )?too low|insufficient[ _-]?(quota|balance)|out of credits?/i;
 // Giới hạn chi tiêu của gói (Grok trả HTTP 403 với chữ này): là hết hạn mức, không phải mất đăng nhập. Xét trước mã 401 / 403: từng khiến Grok biến khỏi Tự động và người dùng bị bảo đăng nhập lại.
 export const PLAN_SPENT = /spending[- ]limit|personal-team-blocked|out of extra usage/i;
+// Gói không gồm agent viết code hay model này ("Claude Code is not available on the Free plan", "Upgrade to ChatGPT
+// Plus to use Codex"). Hãng thường trả 403 cho lỗi này: xét trước mã 401 / 403, không thì người dùng bị bảo đăng nhập
+// lại vô ích. Câu báo hết hạn mức cũng hay có chữ "upgrade" ("/upgrade to increase your usage limit"): chỉ tính khi
+// không phải hạn mức.
+export const NOT_IN_PLAN = new RegExp([
+  String.raw`not (?:included|available|supported|enabled) (?:in|on|with|for) (?:your|the|this) (?:current )?`
+    + String.raw`(?:[\w+-]+ )?(?:plan|subscription|tier|account|organization|workspace)`,
+  String.raw`(?:does ?n[o']t|do ?n[o']t|not) (?:have|include) access to `
+    + String.raw`(?:claude code|codex|antigravity|grok build|this model)`,
+  String.raw`(?:requires?|needs?) (?:a |an )?(?:paid|pro|plus|max|premium|supergrok|higher|upgraded) `
+    + String.raw`(?:plan|subscription|tier)`,
+  String.raw`upgrade (?:your (?:plan|subscription|account)|to [\w +-]{2,30}?) to (?:use|access|unlock|start using)`,
+  // Codex với tài khoản ChatGPT: "The 'gpt-…' model is not supported when using Codex with a ChatGPT account."
+  String.raw`not supported when using codex with an? [\w ]{0,20}account`,
+].join("|"), "i");
+// Lời từ chối chỉ là "gói không gồm agent / model" khi câu nêu đúng agent viết code hay model. Câu từ chối một tính
+// năng ("Web search is not available on your current plan", "Extended thinking is not enabled for this account") mà
+// coi là gói không có agent thì cả Claude Code / Codex bị chặn một ngày và lượt Code chuyển sang khóa API dùng chung.
+const PLAN_SUBJECT = new RegExp(String.raw`\b(?:claude code|codex|antigravity|grok build|(?:this|the|that) model\b`
+  + String.raw`|model [\`'"]|[\`'"][\w.:-]+[\`'"] model\b|opus|sonnet|haiku|fable|mythos|gpt-[\w.-]+|gemini-[\w.-]+`
+  + String.raw`|grok-[\w.-]+)`, "i");
+const AGENT_NAMED = /\b(?:claude code|codex|antigravity|grok build)\b/i;
+const FEATURE = /\b(?:search|thinking|reasoning|tools?|feature|image|vision|voice|browsing|file|upload)s?\b/i;
+/** Hãng từ chối vì gói không gồm agent viết code hay model này (không phải một tính năng riêng của gói). */
+const notInPlan = (m: string) =>
+  NOT_IN_PLAN.test(m) && PLAN_SUBJECT.test(m) && (AGENT_NAMED.test(m) || !FEATURE.test(m));
 const RATE = /rate[ _-]?limit|too many requests|overloaded|\b429\b|\b529\b|at capacity|temporarily unavailable due to (load|capacity)/i;
 const LIMIT_HIT = /limit (reached|exceeded)|try again (at|after)/i;
 // Chờ ngắn hơn mốc này là giới hạn tốc độ; dài hơn là hạn mức của gói ("try again in 2 hours").
@@ -32,6 +60,8 @@ export function retryAfterMs(message: string): number | null {
 
 export function classify(message: string, status?: number | null): ErrKind {
   if (PLAN_SPENT.test(message)) return "quota";
+  const limit = QUOTA.test(message) || RATE.test(message) || LIMIT_HIT.test(message);
+  if (notInPlan(message) && !limit) return "plan";
   if (status === 401 || status === 403) return "auth";
   const wait = retryAfterMs(message);
   if (wait !== null && wait <= SHORT_WAIT && (QUOTA.test(message) || RATE.test(message) || LIMIT_HIT.test(message) || status === 429 || status === 529)) return "rate";

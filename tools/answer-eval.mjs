@@ -50,18 +50,23 @@ fs.chmodSync(tmpData, 0o700);
   if (fs.existsSync(key)) fs.copyFileSync(key, path.join(tmpData, "secret.key"));
 }
 process.env.DATA_DIR = tmpData;
-const cacheDir = path.join(ROOT, "node_modules", ".cache");
-const cacheBefore = new Set((() => { try { return fs.readdirSync(cacheDir); } catch { return []; } })());
+// Chỉ xóa bản dịch tạm của chính tiến trình này (madeDirs): bài thử khác chạy song song vẫn đang dùng bản của nó.
+let madeDirs = [];
 const cleanup = () => {
   try { fs.rmSync(tmpData, { recursive: true, force: true }); } catch {}
-  try { for (const d of fs.readdirSync(cacheDir)) if (d.startsWith("synchro-ts-") && !cacheBefore.has(d)) fs.rmSync(path.join(cacheDir, d), { recursive: true, force: true }); } catch {}
+  for (const d of madeDirs) {
+    try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {
+      process.stderr.write(`không xóa được ${d}: ${e.message}\n`);
+    }
+  }
 };
 const out = (s) => { if (OUT) fs.appendFileSync(String(OUT), s + "\n"); else process.stdout.write(s + "\n"); };
 const log = (s) => process.stderr.write(s + "\n");
 for (const k of ["log", "warn", "info"]) console[k] = () => {};
 if (OUT) fs.writeFileSync(String(OUT), "");
 
-const { loadTs } = await import("../tests/lib/ts.mjs");
+const TS = await import("../tests/lib/ts.mjs"), { loadTs } = TS;
+madeDirs = TS.madeDirs;
 const { "ai/cli_auth": A, "ai/cli_runtime": R, "ai/selector": S, "ai/errors": X, router: RT, chatengine: CE } = await loadTs(["ai/cli_auth", "ai/cli_runtime", "ai/selector", "ai/errors", "router", "chatengine"]);
 const NAME = { claude: "Claude", codex: "ChatGPT", agy: "Gemini", grok: "Grok" };
 const master = new AbortController();

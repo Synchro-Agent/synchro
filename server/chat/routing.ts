@@ -463,17 +463,26 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
   let switchedWhy = "";
   // Model đầu hết hạn mức gói: hạn mức nào và bao giờ hồi (H1.2), nối sau câu "đã trả lời bằng …".
   let resetNote = "";
-  while ([409, 429, 500, 502, 503, 504, 529].includes(res.status) && !turnSignal()?.aborted && tried.length < 5) {
-    const j0 = (await res.clone().json().catch(() => ({}))) as { usageLimit?: boolean; partialWork?: boolean; quota?: string; planLimit?: string; rate?: boolean; stalled?: boolean; busy?: boolean; resetsAt?: number | null };
+  // Gói không gồm agent / model này (403 kèm notInPlan, ai/subs.ts): như lỗi của gói, chuyển sang model dự phòng.
+  const notInPlan = async (x: Response) =>
+    x.status === 403 && !!((await x.clone().json().catch(() => ({}))) as { notInPlan?: string }).notInPlan;
+  while (([409, 429, 500, 502, 503, 504, 529].includes(res.status) || await notInPlan(res)) && !turnSignal()?.aborted
+    && tried.length < 5) {
+    const j0 = (await res.clone().json().catch(() => ({}))) as {
+      usageLimit?: boolean; partialWork?: boolean; quota?: string; planLimit?: string; rate?: boolean;
+      stalled?: boolean; busy?: boolean; resetsAt?: number | null; notInPlan?: string; scope?: string;
+    };
     // Treo, lỗi phía hãng: nhớ vài phút. Mỗi tin nhắn tiếp theo từng chọn lại đúng model đang treo, chờ thêm 60-90 giây rồi mới chuyển.
     if ((j0.stalled || res.status === 504 || res.status >= 500) && !j0.busy && !j0.usageLimit && subCli(used)) noteStall(c.user.id, subCli(used)!);
     if (j0.usageLimit || j0.partialWork) break;
     // Hết hạn mức riêng của một model thì các model khác cùng gói vẫn thử được; lỗi khác (đăng nhập, treo, hết cả gói) thì bỏ cả CLI đó trong lượt này.
-    if (j0.quota !== "model" && subCli(used)) out.add(subCli(used)!);
+    if (j0.quota !== "model" && j0.scope !== "model" && subCli(used)) out.add(subCli(used)!);
     const fresh = new Set((await usableModels(c.user).catch(() => ({ usable: [] as string[] }))).usable);
     const next = r.alt.find((k) => !tried.includes(k) && fresh.has(k) && (!fromSub || !!subCli(k)) && (!plansOnly || !!subCli(k)) && !out.has(subCli(k) ?? ""));
     if (!next) break;
-    const why = j0.quota || j0.planLimit ? "đã hết hạn mức" : j0.rate ? "đang giới hạn tốc độ" : res.status === 409 ? "cần đăng nhập lại" : j0.busy ? "đang chạy lượt khác" : j0.stalled || res.status === 504 ? "không phản hồi" : "đang gặp lỗi";
+    const why = j0.notInPlan ? "không có trong gói của bạn" : j0.quota || j0.planLimit ? "đã hết hạn mức"
+      : j0.rate ? "đang giới hạn tốc độ" : res.status === 409 ? "cần đăng nhập lại" : j0.busy ? "đang chạy lượt khác"
+      : j0.stalled || res.status === 504 ? "không phản hồi" : "đang gặp lỗi";
     progress("note", `${shown(used)} ${why}, chuyển sang ${shown(next)}`);
     if (!switchedWhy) {
       switchedWhy = `${shown(used)} ${why}`;

@@ -105,7 +105,9 @@ export const isFrontier = (key: string) => tierOf(key) === "strong" && words(key
 // Model chỉ dùng để viết code (không hợp cho việc chung): tên dòng chứa build / codex / coder / code-. Xét phần tên model
 // sau dấu "/" (như words / tierOf), nên tiền tố gói "sub-codex/" KHÔNG bị tính — đó là gói ChatGPT bao model chung (gpt-6.1-sol…).
 // Thay cho regex CODE_ONLY cũ trong router chỉ bắt grok-build; giờ bắt thêm codex / coder và các dòng "…-code-…".
-const CODE_ONLY_RE = /(?:^|[-_])(?:build|codex|coder)(?:[-_]|$)|(?:^|[-_])code-/;
+// Codestral, Devstral (Mistral) là model riêng cho code dù tên không có chữ "code" tách rời: không nhận ra thì bộ chọn
+// của Code ghi sai "hãng chưa có model riêng cho code".
+const CODE_ONLY_RE = /(?:^|[-_])(?:build|codex|coder|codestral|devstral)(?:[-_]|$)|(?:^|[-_])code-/;
 export const codeOnly = (key: string): boolean => CODE_ONLY_RE.test(key.toLowerCase().split("/").pop() ?? "");
 
 /**

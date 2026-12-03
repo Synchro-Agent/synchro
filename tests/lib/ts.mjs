@@ -35,13 +35,22 @@ export function resolveTsEntry(entry) {
   return hits[0];
 }
 
+/**
+ * Thư mục tạm mà tiến trình này đã tạo. Script tự dọn bản dịch của mình khi thoát (tools/cli-contract.mjs) chỉ xóa các
+ * thư mục này: xóa mọi thư mục mới trong .cache từng xóa mất bản dịch của bài thử khác đang chạy song song
+ * (ERR_MODULE_NOT_FOUND ngay giây đầu). SYNCHRO_TS_TAG: thêm vào tên thư mục để bên gọi nhận ra thư mục của tiến trình
+ * con của mình.
+ */
+export const madeDirs = [];
 export async function loadTs(entries) {
   // Thư mục tạm nằm trong node_modules/.cache để import gói (better-sqlite3…) vẫn tìm được node_modules của dự án.
   // Cây tạm theo đường dẫn tính từ gốc repo, nên import "../server/x" từ app/ vẫn nằm trong thư mục tạm.
   const root = process.cwd();
   const cache = path.join(root, "node_modules", ".cache");
   mkdirSync(cache, { recursive: true });
-  const dir = mkdtempSync(path.join(cache, "synchro-ts-"));
+  const tag = (process.env.SYNCHRO_TS_TAG ?? "").replace(/[^\w-]/g, "");
+  const dir = mkdtempSync(path.join(cache, `synchro-ts-${tag ? `${tag}-` : ""}`));
+  madeDirs.push(dir);
   const done = new Set();
   const conv = (rel) => {
     if (done.has(rel)) return;

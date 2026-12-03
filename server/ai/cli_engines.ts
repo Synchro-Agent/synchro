@@ -319,6 +319,8 @@ export class ClaudeCodeEngine implements Engine {
         // Claude Code tự thử lại khi API lỗi; 401/403 thì thử lại vô ích (token hết hạn, bị thu hồi): dừng ngay, báo đăng nhập lại.
         const st = num(o.error_status) ?? num(o.status) ?? num(o.error?.status);
         const m = String(o.error?.message ?? o.error ?? o.message ?? "");
+        // Gói không gồm Claude Code / model này: thử lại cũng bị từ chối, và không phải mất đăng nhập.
+        if (classify(m, st) === "plan") { kill(); done = true; failed = true; yield err(m, "plan"); break; }
         if (st === 401 || st === 403 || (!st && classify(m) === "auth")) {
           kill(); done = true; failed = true;
           yield err(`Claude từ chối đăng nhập (${st ?? "auth"}): ${m || "phiên đăng nhập không còn hợp lệ"}. Đăng nhập lại trong Cài đặt → Providers.`, "auth");
@@ -542,7 +544,11 @@ export class CodexEngine implements Engine {
       } else if (o.type === "error" && typeof o.message === "string") {
         // Thường chỉ là "Reconnecting…" (chỉ dùng nếu lượt thất bại); riêng 401/403 thì thử lại vô ích: dừng ngay, báo đăng nhập lại.
         lastErr = o.message;
-        if (/\b40[13]\b/.test(o.message) && classify(o.message) === "auth") { p.kill(); done = true; yield err(o.message, "auth"); break; }
+        const kind = classify(o.message);
+        if (kind === "plan") { p.kill(); done = true; yield err(o.message, "plan"); break; }
+        if (/\b40[13]\b/.test(o.message) && kind === "auth") {
+          p.kill(); done = true; yield err(o.message, "auth"); break;
+        }
         if (/reconnecting|retrying/i.test(o.message)) yield { kind: "status", text: "ChatGPT đang kết nối lại" };
       }
     }

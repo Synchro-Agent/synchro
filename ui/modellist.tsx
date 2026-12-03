@@ -4,9 +4,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ModelInfo, ProviderInfo } from "../shared/catalog";
 import { lineup, realVendor, type Lineup, type LineupOpts } from "../shared/modellineup";
+import { codeOnly } from "../shared/modelrules";
 import { ModelLogo } from "./brands";
 import * as I from "./icons";
-import { getLang, tr, trc } from "./i18n";
+import { getLang, tf, tr, trc } from "./i18n";
 import { resetClock } from "./resetfmt";
 
 type Props = {
@@ -107,16 +108,35 @@ function MsubBody({ on, count, tall = false, place, children }: MsubProps) {
 export function ProviderSub({ pv, on, place, opts, all, onAll, ...rest }: Omit<Props, "lu"> & {
   on: boolean; place: MsubProps["place"]; opts: LineupOpts; onAll: () => void;
 }) {
-  const { selected, code, ownPlans, kind, ok } = opts;
-  const lu = useMemo(() => lineup(pv.models, { selected, code, ownPlans, kind, ok }),
-    [pv.models, selected, code, ownPlans, kind, ok]);
+  const { selected, code, agent, ownPlans, kind, ok } = opts;
+  const lu = useMemo(() => lineup(pv.models, { selected, code, agent, ownPlans, kind, ok }),
+    [pv.models, selected, code, agent, ownPlans, kind, ok]);
   const count = lu.main.length + lu.via.length + (all ? lu.rest.length : 0);
+  const note = code ? codeNote(pv, lu.main.some((m) => codeOnly(m.key))) : null;
   return (
     <>
+      {/* msub-code: tách khỏi dòng "Từ gói của bạn" của nhóm gói, dòng đó vẫn hiện ở Code như ở chat. */}
+      {note && <div className="msub-note msub-plan msub-code">{note}</div>}
       <MsubBody on={on} count={count} tall={all} place={place}>
         <ProviderModels pv={pv} lu={lu} all={all} {...rest} />
       </MsubBody>
       <AllToggle lu={lu} all={all} onAll={onAll} />
     </>
   );
+}
+
+/**
+ * Ghi chú ở Synchro Code khi nhóm của hãng không chạy trong agent viết code của hãng: vì sao, và đây là model thường.
+ * hasCode: đội hình có model riêng cho code của khóa API (khi đó không gọi là model thường).
+ */
+function codeNote(pv: ProviderInfo, hasCode: boolean): string | null {
+  // plan: tên gói như hãng gọi (Claude, ChatGPT…), không phải tên nhóm khóa API quản trị viên đặt.
+  const c = pv.code, vars = { plan: c?.plan ?? pv.name, agent: c?.agent ?? "" };
+  if (c?.why === "upgrade") return tf("Gói {plan} của bạn chưa có {agent} nên Code dùng model thường.", vars);
+  // Không phải gói nào của hãng cũng có agent (Grok Build chỉ có ở một số gói Grok): nói "gói có agent".
+  if (c?.why === "login") {
+    return hasCode ? tf("Đăng nhập gói {plan} có {agent} để dùng agent này.", vars)
+      : tf("Chưa đăng nhập gói {plan} có {agent} nên Code dùng model thường.", vars);
+  }
+  return c?.why === "none" && !hasCode ? tr("Hãng chưa có model riêng cho code, đây là model thường.") : null;
 }

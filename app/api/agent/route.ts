@@ -36,7 +36,7 @@ export const POST = timed(async (req: Request) => {
     .map((f) => ({ id: f.id, name: String(f.name).slice(0, 200), folder: f.folder === true }));
   try { sdir(sid); } catch { return Response.json({ error: "Phiên không hợp lệ." }, { status: 400 }); }
   const msgs = (Array.isArray(messages) ? messages : []).slice(-30).map((m: { role: string; content: unknown }) => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content ?? "").slice(0, 100_000) }));
-  const pick = await pickAgentModel(c.user, picked, msgs, wanted, ups.length);
+  const pick = await pickAgentModel(c.user, picked, msgs, wanted, ups.length, { code: true });
   if ("error" in pick) return Response.json({ error: pick.error, ...(pick.usageLimit ? { usageLimit: true } : {}) }, { status: pick.status });
   const p = effectivePerm(c.user.id, perm);
 

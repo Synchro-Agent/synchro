@@ -40,6 +40,8 @@ const DEFAULT_PRICES: [RegExp, Omit<Price, "src">, Price["src"], string?][] = [
   [/^xai\/grok-4\.[67]\b/, { in: 2, out: 6, cache: 0.5 }, "official", "xai/grok-4.7"],
   [/^xai\/grok-4\.5\b/, { in: 2, out: 6, cache: 0.3 }, "official", "xai/grok-4.5"],
   [/^xai\/grok-4\.(3|20)\b/, { in: 1.25, out: 2.5, cache: 0.2 }, "official"],
+  // Đời cũ: danh sách model hiện tại của xAI (docs.x.ai/docs/models, 2026-11-27) không còn grok-build-0.1. Giữ giá
+  // cho khóa API nào còn liệt kê nó và cho lượt đã ghi trước đây; mã mẫu ở đây và trong bài thử là mã đời cũ đó.
   [/^xai\/grok-build/, { in: 1, out: 2, cache: 0.2 }, "official", "xai/grok-build-0.1"],
   [/^xai\//, { in: 2, out: 6, cache: 0.5 }, "estimate"],
   // DeepSeek (api-docs.deepseek.com): giá giờ cao điểm; ngoài giờ cao điểm và cuối tuần hãng tính một nửa, nên đây là mức trần.

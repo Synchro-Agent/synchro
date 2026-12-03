@@ -57,8 +57,14 @@ export const LINEUPS: Record<string, VendorLineup> = {
     { id: "hard", words: ["pro", "reasoner"], tier: "strong" },
   ] },
 };
-/** Ô của model chỉ viết code (grok-build, codex…): chỉ có ở Synchro Code, đứng cuối. */
+/**
+ * Ô của model chỉ viết code (grok-build, codex…) ở nhóm chạy trong agent viết code của hãng: chỉ có ở Synchro Code,
+ * đứng đầu vì Code ưu tiên nó. Nhóm khóa API thì model code vào đúng ô bậc của hãng (codex-mini → nhẹ, codex-max →
+ * khó) để đội hình ở Code vẫn có đủ bậc như ở chat.
+ */
 const CODE_SLOT = "code";
+// Chữ chỉ "model viết code" trong tên dòng: bỏ khi xếp model code vào ô bậc ("gpt-codex-mini" xếp theo "mini").
+const CODE_WORDS = new Set(["build", "codex", "coder", "code", "codestral", "devstral"]);
 // Tên hãng đứng đầu mã và chữ chỉ cách chạy (không phải bậc) bị bỏ khi xếp ô:
 // "grok-4.20-reasoning" là dòng chính của Grok, "claude-opus-4-6-thinking" vẫn là Opus.
 const PREFIX = new Set(["claude", "gpt", "gemini", "grok", "deepseek"]);
@@ -86,50 +92,61 @@ export function realVendor(id: string): string | null {
   return null;
 }
 
-type Place = { slot: string; via: number; word: number };
-/** Ô của một model trong đội hình hãng và cách nó vào ô; null khi chỉ hiện ở "Xem tất cả model". */
-function placeOf(m: { key: string; id: string; name?: string }, vendor: string, code: boolean): Place | null {
+/** cd: 1 khi là model riêng cho code xếp vào ô bậc (nhóm khóa API ở Code): thắng model thường cùng ô. */
+type Place = { slot: string; via: number; word: number; cd: number };
+/**
+ * Ô của một model trong đội hình hãng và cách nó vào ô; null khi chỉ hiện ở "Xem tất cả model".
+ * code: ở Synchro Code; agent: nhóm chạy trong agent viết code của hãng.
+ */
+function placeOf(m: { key: string; id: string; name?: string }, vendor: string, code: boolean,
+  agent = false): Place | null {
   const t = LINEUPS[vendor];
   if (!t) return null;
   const p = parseId(m.id);
   if (p.alias || NOT_LINEUP.test(m.id) || NOT_LINEUP.test(m.name ?? "")) return null;
-  if (codeOnly(m.key)) return code ? { slot: CODE_SLOT, via: MAIN, word: 0 } : null;
+  const cd = codeOnly(m.key) ? 1 : 0;
+  if (cd && (!code || agent)) return code ? { slot: CODE_SLOT, via: MAIN, word: 0, cd: 0 } : null;
   const fam = `-${p.family}-`;
   if ([...SIDE, ...(t.hide ?? [])].some((h) => fam.includes(`-${h}-`))) return null;
-  const words = p.family.split("-").filter((w) => w && !PREFIX.has(w) && !QUALIFIERS.has(w));
+  const words = p.family.split("-")
+    .filter((w) => w && !PREFIX.has(w) && !QUALIFIERS.has(w) && !(cd && CODE_WORDS.has(w)));
   for (const [via, of] of [[MAIN, (s: Slot) => s.words], [ALT, (s: Slot) => s.alt ?? []]] as const) {
     for (const s of t.slots) {
       const word = of(s).findIndex((w) => words.includes(w));
-      if (word >= 0) return { slot: s.id, via, word };
+      if (word >= 0) return { slot: s.id, via, word, cd };
     }
   }
   const base = words.length ? null : t.slots.find((s) => s.base);
-  if (base) return { slot: base.id, via: MAIN, word: 0 };
+  if (base) return { slot: base.id, via: MAIN, word: 0, cd };
   const tier = tierOf(m.key);
   const s = t.slots.find((x) => x.tier === tier);
-  return s ? { slot: s.id, via: BY_TIER, word: 0 } : null;
+  // Model code không có chữ chỉ bậc ("gpt-7-codex") là bậc chuẩn của hãng, như dòng chính không chữ bậc.
+  const at = s ?? (cd ? t.slots.find((x) => x.tier === "balanced") : undefined);
+  return at ? { slot: at.id, via: s ? BY_TIER : MAIN, word: 0, cd } : null;
 }
 /** Ô của một model trong đội hình hãng, hoặc null khi chỉ hiện ở "Xem tất cả model". code: ở Synchro Code. */
-export const slotOf = (m: { key: string; id: string; name?: string }, vendor: string, code = false) =>
-  placeOf(m, vendor, code)?.slot ?? null;
+export const slotOf = (m: { key: string; id: string; name?: string }, vendor: string, code = false, agent = false) =>
+  placeOf(m, vendor, code, agent)?.slot ?? null;
 
 const order = (vendor: string, slot: string) =>
-  (slot === CODE_SLOT ? 99 : LINEUPS[vendor]?.slots.findIndex((s) => s.id === slot) ?? 0);
+  (slot === CODE_SLOT ? -1 : LINEUPS[vendor]?.slots.findIndex((s) => s.id === slot) ?? 0);
 
 type At<T> = { m: T; i: number };
 type Cand<T> = At<T> & { p: Place; use: number };
 /** Bản giữ ô của mỗi ô (thứ tự xét ở đầu tệp), xếp theo thứ tự ô; phần còn lại trả về riêng. */
-function pick<T extends LineupModel>(list: At<T>[], vendor: string, code: boolean, ok: (k: string) => boolean) {
+function pick<T extends LineupModel>(list: At<T>[], vendor: string, code: boolean, agent: boolean,
+  ok: (k: string) => boolean) {
   const since = new Map(list.map(({ m }) => [m.key, m.since ?? null]));
   // 0: dùng được ngay; 1: hết hạn mức (tạm thời); 2: quản trị viên chưa cho phép.
   const access = (m: T) => (!ok(m.key) ? 2 : m.blockedUntil ? 1 : 0);
   const better = (a: Cand<T>, b: Cand<T>) =>
-    (b.use - a.use) || (b.p.via - a.p.via) || versionCmp(parseId(a.m.id).version, parseId(b.m.id).version)
+    (b.use - a.use) || (a.p.cd - b.p.cd) || (b.p.via - a.p.via)
+    || versionCmp(parseId(a.m.id).version, parseId(b.m.id).version)
     || (b.p.word - a.p.word) || compareModels(a.m.key, b.m.key, (k) => since.get(k) ?? null) || (b.i - a.i);
   const best = new Map<string, Cand<T>>();
   const rest: At<T>[] = [];
   for (const x of list) {
-    const p = placeOf(x.m, vendor, code);
+    const p = placeOf(x.m, vendor, code, agent);
     if (!p) { rest.push(x); continue; }
     const c = { ...x, p, use: access(x.m) };
     const cur = best.get(p.slot);
@@ -143,13 +160,17 @@ function pick<T extends LineupModel>(list: At<T>[], vendor: string, code: boolea
 export type Lineup<T> = { main: T[]; via: T[]; rest: T[] };
 /**
  * selected: model đang chọn (chat cũ ghim vào model đời trước) luôn ở danh sách chính.
- * code: đang ở Synchro Code (thêm ô model chỉ viết code).
+ * code: đang ở Synchro Code (thêm ô model chỉ viết code, đứng đầu).
+ * agent: nhóm chạy trong agent viết code của hãng (gói): mọi bậc đều là model của agent nên vẫn hiện đủ. Nhóm khóa API
+ *   có model riêng cho code thì mỗi bậc ở Code là model code của bậc đó; bậc không có model code bị bỏ, model thường
+ *   sang "Xem tất cả model" (Tự động của Code cũng chỉ chọn model code, shared/codemodels.ts codePool).
  * ownPlans: các hãng người dùng có gói riêng.
  * kind: loại nhà cung cấp của nhóm (khóa API thứ hai của cùng hãng có mã nhóm khác tên hãng).
  * ok: người dùng được phép dùng model này không (quản trị viên giới hạn model); không có thì coi như được.
  */
 export type LineupOpts = {
-  selected?: string; code?: boolean; ownPlans?: Set<string>; kind?: string; ok?: (key: string) => boolean;
+  selected?: string; code?: boolean; agent?: boolean; ownPlans?: Set<string>; kind?: string;
+  ok?: (key: string) => boolean;
 };
 /**
  * Đội hình một nhóm model của bộ chọn (một hãng): main (đội hình), via (model hãng khác đi kèm gói),
@@ -169,11 +190,15 @@ export function lineup<T extends LineupModel>(models: T[], o: LineupOpts = {}): 
     else foreign.set(rv, [...(foreign.get(rv) ?? []), { m, i }]);
   });
   const ok = o.ok ?? (() => true);
-  const mine = pick(own, vendor, !!o.code, ok);
+  const mine = pick(own, vendor, !!o.code, !!o.agent, ok);
+  if (o.code && !o.agent && mine.main.some((x) => x.p.cd)) {
+    rest.push(...mine.main.filter((x) => !x.p.cd));
+    mine.main = mine.main.filter((x) => x.p.cd);
+  }
   rest.push(...mine.rest);
   const via: At<T>[] = [];
   for (const [rv, list] of foreign) {
-    const r = pick(list, rv, !!o.code, ok);
+    const r = pick(list, rv, !!o.code, !!o.agent, ok);
     via.push(...r.main);
     rest.push(...r.rest);
   }

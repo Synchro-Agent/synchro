@@ -7,6 +7,7 @@ import { ALL, type ModelInfo } from "../shared/catalog";
 import { catalog, defaultModel, mainModels } from "./providers";
 import { mergedProviders } from "./ai/subs";
 import { isNewModel, replacementOf, replacements, sinceOf, withReplacements } from "./modelreg";
+import { withCode } from "./codemodels";
 
 export async function modelsFor(user: UserRow) {
   const cat = await catalog();
@@ -23,8 +24,15 @@ export async function modelsFor(user: UserRow) {
     const since = sinceOf(m.key);
     return { ...m, ...(isNewModel(m.key) ? { isNew: true } : {}), ...(since ? { since } : {}) };
   };
-  const merged = (await mergedProviders(user, providers).catch(() => providers))
-    .map((p) => (p.source === "plan" ? { ...p, models: p.models.map(planInfo) } : p));
+  const grouped = (await mergedProviders(user, providers).catch((e) => {
+    console.warn("[models] gộp nhóm gói", (e as Error).message);
+    return providers;
+  })).map((p) => (p.source === "plan" ? { ...p, models: p.models.map(planInfo) } : p));
+  // Cách mỗi nhóm chạy ở Synchro Code theo tài khoản: agent viết code của hãng, hay model thường kèm lý do.
+  const merged = await withCode(user, grouped, providers).catch((e) => {
+    console.warn("[models] model của Code", (e as Error).message);
+    return grouped;
+  });
   const subKeys = merged.flatMap((p) => p.plan?.models.map((m) => m.key) ?? []);
   // default: chỉ model quản trị viên đặt; không đặt thì người dùng mới bắt đầu ở Tự động (models.ts), không phải model đầu danh sách.
   // Model mặc định đã cũ hoặc bị hãng gỡ: bản thay thế của nó.

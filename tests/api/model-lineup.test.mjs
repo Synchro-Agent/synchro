@@ -124,8 +124,9 @@ const OA = byIds("openai", ["gpt-6-astra", "gpt-6.1-sol", "gpt-6-sol", "gpt-6-lu
 r = L.lineup(OA, { kind: "openai" });
 eq(r.main, "gpt-6-luna,gpt-6.1-sol,gpt-6-astra", "đội hình của khóa API");
 ok(r.main.length + r.rest.length === OA.length, "không mất model nào");
-eq(L.lineup(OA, { kind: "openai", code: true }).main, "gpt-6-luna,gpt-6.1-sol,gpt-6-astra,gpt-5.3-codex",
-  "Synchro Code: thêm model chỉ viết code ở cuối");
+eq(L.lineup(OA, { kind: "openai", code: true }).main, "gpt-5.3-codex",
+  "Synchro Code, khóa API có model riêng cho code: đội hình chỉ còn model đó");
+ok(has(L.lineup(OA, { kind: "openai", code: true }).rest, "gpt-6.1-sol"), "model thường vẫn ở Xem tất cả model");
 
 console.log("5. Claude (gói và khóa API)");
 const CLAUDE_PLAN = group("sub-claude", [["fable", "Claude Fable 5.1"], ["opus", "Claude Opus 5.5"],
@@ -143,7 +144,8 @@ console.log("6. Grok và DeepSeek");
 const GROK = group("sub-grok", [["grok-4.7", "Grok 4.7"], ["grok-4.6", "Grok 4.6"],
   ["grok-build-0.1", "Grok Build 0.1"]]);
 eq(L.lineup(GROK).main, "grok-4.7", "gói Grok: bản mới nhất của dòng chính");
-eq(L.lineup(GROK, { code: true }).main, "grok-4.7,grok-build-0.1", "Synchro Code: thêm Grok Build");
+eq(L.lineup(GROK, { code: true, agent: true }).main, "grok-build-0.1,grok-4.7",
+  "Synchro Code, gói chạy trong agent: model riêng cho code đứng đầu, các bậc vẫn hiện");
 const XAI = byIds("xai", ["grok-4.7", "grok-4.6", "grok-4.5", "grok-4.20-0309-reasoning",
   "grok-4.20-0309-non-reasoning", "grok-build-0.1", "grok-4-fast-reasoning", "grok-3", "grok-3-mini",
   "grok-code-fast-1"]);

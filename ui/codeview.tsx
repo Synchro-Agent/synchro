@@ -11,7 +11,7 @@ import { SideToggle } from "./brand";
 import { Markdown, fileNameFor, type DevBlock } from "./md";
 import { callLLM, getActiveEffort, hasLLM, LLMError, takeSkillsUsed, type LLMMsg } from "./llm";
 import { ls } from "./userscope";
-import { tr } from "./i18n";
+import { tf, tr } from "./i18n";
 import { useFitPlaceholder } from "./phfit";
 import { usePref, useApp } from "./store";
 import { redact, unredact, analyzePaste, SLASH, balanceBraces, type Pill } from "./devtools";
@@ -30,6 +30,7 @@ import { answerAsk, codePrefsNow, getServerSession, mergeSession, pushSession, s
 import { STYLE_DESC, STYLE_LABEL, STYLE_SYS, isStyle, type CodeStyle } from "../shared/codestyle";
 import type { PermMode } from "../shared/types/code";
 import { refreshUsage, UsageRing } from "./usagering";
+import { refreshModels } from "./models";
 import { BrowserPane, FilesPane, SessionRail, TerminalPane } from "./codepanes";
 import { foldAgentEvent, closeFolded, interruptFolded, localizeNote } from "../shared/agentfold";
 import { agentRunInfo, alreadyRunning, attachAgent, GONE, gitOp, stopAgent, streamAgent, useCodeUi, watchAgentEnd, wsStatus, type AgentLine, type PaneKind, type PlanItem } from "./wsclient";
@@ -183,6 +184,8 @@ export function CodeView(
   // Chế độ quyền, kiểu trả lời, kiểu xem của phiên (null: theo mặc định ở Cài đặt → Synchro Code); gợi ý câu nhắn tiếp sau mỗi lượt.
   const cp = useCodePrefs();
   const cpRef = useRef(cp); cpRef.current = cp;
+  // Lời báo đổi model đã hiện ở phiên nào (máy chủ gửi lại mỗi lượt khi gói vẫn chưa có agent; chỉ báo một lần).
+  const swapTold = useRef(new Set<string>());
   const [perm, setPerm] = useState<{ mode: PermMode; allow: string[] } | null>(null);
   const [style, setStyle] = useState<CodeStyle | null>(null);
   const [viewDef] = usePref<TView>("codeView", "normal");
@@ -492,6 +495,16 @@ export function CodeView(
       openPane(e.open);
       if (e.open === "terminal") showTerm(e.tab ?? "log");
       if (e.open === "files" && e.path) showFile(e.path);
+    } else if (e.t === "swap") {
+      // Gói của tài khoản chưa có agent viết code / model đã chọn: lượt đã chạy bằng model thường, chỉ báo ngắn. Lựa
+      // chọn của người dùng (Tự động hay model gói) giữ nguyên, cũng là lựa chọn của chat: máy chủ tự đưa từng lượt
+      // sang model thường cho tới khi gói có agent, rồi tự quay lại agent (ai/subs.ts agentBlock).
+      const told = `${s}:${e.plan}:${e.missing}:${e.model}`;
+      if (old || swapTold.current.has(told)) return;
+      swapTold.current.add(told);
+      const vars = { plan: e.plan, missing: e.missing, model: e.name };
+      say(tf("Gói {plan} của bạn chưa có {missing} nên lượt này dùng {model}.", vars));
+      void refreshModels();
     } else if (e.t === "steer") setCq((q) => { const k = q.findIndex((x) => x.mode === "steer" && x.text === e.text); return k < 0 ? q : q.filter((_, j) => j !== k); });
     else if (e.t === "done") {
       refreshUsage();

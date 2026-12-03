@@ -3,7 +3,7 @@
 // (tóm tắt để đọc to, nén ngữ cảnh, rút bộ nhớ, hội đồng phản biện) chạy qua gói (CLI chính chủ) hoặc qua API tùy model được chọn.
 import "server-only";
 import { canModel, type UserRow } from "../authstore";
-import { ALL } from "../../shared/catalog";
+import { ALL, codeViewOnly } from "../../shared/catalog";
 import { catalog, mainModels, resolveModel } from "../providers";
 import { billsCredit, hasCheapSide, inputOfChat, routeModel, sideModel, tierOf, type RouteInput } from "../router";
 import { chatOnce, HttpErr } from "../llmcall";
@@ -14,7 +14,9 @@ import { THROTTLED_JOBS } from "./helperquota";
 /** allowed: mọi model bộ chọn model hiện cho người này; usable: bỏ gói đang hết hạn mức hoặc cần đăng nhập lại. */
 export async function usableModels(user: UserRow) {
   const cat = await catalog(), main = mainModels();
-  const shownApi = cat.map((p) => ({ ...p, models: p.models.filter((m) => main.includes(ALL) || main.includes(m.key)) })).filter((p) => p.models.length);
+  // Model chỉ Synchro Code thấy (codeViewOnly) không vào danh sách của chat và việc phụ.
+  const shownApi = cat.map((p) => ({ ...p, models: p.models.filter((m) => (main.includes(ALL) || main.includes(m.key))
+    && !codeViewOnly(p.kind, m)) })).filter((p) => p.models.length);
   const merged = await mergedProviders(user, shownApi).catch(() => shownApi);
   const allowed = merged.flatMap((p) => p.models.map((m) => m.key)).filter((k) => !!subCli(k) || canModel(user, k));
   // plansOut: số gói đang hết hạn mức và lúc sớm nhất có gói hồi lại (để báo khi hết cả, không chỉ nêu gói thử sau cùng).

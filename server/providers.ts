@@ -6,7 +6,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { DATA_DIR, db, getSetting, setSetting } from "./authstore";
-import { ALL, modelKey, splitKey, type ModelInfo, type ProviderInfo, type ProviderKind } from "../shared/catalog";
+import { ALL, codeViewOnly, modelKey, splitKey, type ModelInfo, type ProviderInfo, type ProviderKind }
+  from "../shared/catalog";
 import { datedDuplicate, nonChat, providerPrice } from "../shared/modelrules";
 import { isNewModel, regPinned, regShows, sinceOf, syncListed, untested } from "./modelreg";
 import type { Listed, ModelCaps } from "./modelreg";
@@ -71,8 +72,12 @@ export const openSecret = open;
 const hint = (k: string) => (k.length > 12 ? `${k.slice(0, 6)}…${k.slice(-4)}` : "••••");
 
 // ---- danh sách model của từng hãng ----
-// Chỉ giữ model nhắn tin: bỏ model ảnh, giọng nói, realtime, embedding, kiểm duyệt, code chuyên dụng, model cần duyệt riêng và bản chụp có ngày.
-const OPENAI_SKIP = /(embedding|tts|whisper|transcribe|audio|realtime|live|translate|image|dall-e|sora|moderation|search|computer-use|codex|deep-research|cyber|rosalind|daybreak|oss|instruct|davinci|babbage|-\d{4}-\d{2}-\d{2}$|-\d{4}$)/i;
+// Chỉ giữ model nhắn tin: bỏ model ảnh, giọng nói, realtime, embedding, kiểm duyệt, model cần duyệt riêng và bản chụp
+// có ngày. Model riêng cho code (gpt-…-codex) được giữ vì Synchro Code ưu tiên nó, nhưng chỉ Code thấy
+// (shared/catalog.ts codeViewOnly): bộ chọn và Tự động của chat giữ như trước. Đời -codex cũ (gpt-5.x) ở LEGACY.
+const OPENAI_SKIP = new RegExp("(embedding|tts|whisper|transcribe|audio|realtime|live|translate|image|dall-e|sora"
+  + "|moderation|search|computer-use|deep-research|cyber|rosalind|daybreak|oss|instruct|davinci|babbage"
+  + String.raw`|-\d{4}-\d{2}-\d{2}$|-\d{4}$)`, "i");
 const GOOGLE_SKIP = /(embedding|aqa|imagen|veo|tts|image|live|native-audio|transcribe|translate|omni|robotics|computer-use|learnlm)/i;
 const COMPAT_SKIP = /(embed|tts|whisper|moderation|dall-e|image|rerank|guard)/i;
 // xAI: bỏ model tạo ảnh / video (grok-imagine…), giọng nói và bản chụp có ngày (đã có tên chung trỏ tới bản mới nhất).
@@ -433,7 +438,8 @@ export const setDefaultModel = (k: string) => setSetting("default_model", k);
 
 // Model mặc định thật sự dùng: cài đặt của quản trị viên nếu còn tồn tại, không thì model đầu tiên đang hiện.
 export function pickDefault(cat: ProviderInfo[], main: string[]): string | null {
-  const all = cat.flatMap((p) => p.models.map((m) => m.key));
+  // Model mặc định dùng cho cả chat: không rơi vào model chỉ Synchro Code thấy dù nó mới nhất trong danh sách.
+  const all = cat.flatMap((p) => p.models.filter((m) => !codeViewOnly(p.kind, m)).map((m) => m.key));
   const shown = main.includes(ALL) ? all : all.filter((k) => main.includes(k));
   const d = defaultModel();
   if (d && all.includes(d)) return d;

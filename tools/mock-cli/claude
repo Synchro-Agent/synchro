@@ -3,6 +3,7 @@
 // Trong prompt: [mock:quota] → hết hạn mức gói, [mock:auth401] → API trả 401 (token bị thu hồi), [mock:ratelimit] → giới hạn tốc độ ngắn,
 // [mock:weekopus] → chỉ hết hạn mức tuần của Opus, [mock:midquota] → viết được một đoạn rồi hết hạn mức, [mock:hang] → khởi động xong rồi treo,
 // [mock:retrying] → CLI báo đang thử lại rồi trả lời, [mock:quotaonce] → hết hạn mức ở lượt có công cụ sau khi đã chạy công cụ.
+// [mock:notinplan] → gói không gồm Claude Code.
 // Lúc tiến trình bắt đầu chạy: đo riêng thời gian khởi động CLI với thời gian Synchro cần để chạy lại CLI.
 const BORN = Date.now();
 const C = require(require("path").join(__dirname, "mock-cli-common.cjs"));
@@ -84,6 +85,13 @@ const loginFile = path.join(dir, ".mock-login");
     inited = true;
     const result = (o) => C.out({ type: "result", session_id: sid, usage: { input_tokens: 0, output_tokens: 0 }, total_cost_usd: 0, ...o });
     if (!ok) { result({ subtype: "success", is_error: true, result: "Not logged in · Please run /login" }); process.exit(1); }
+    // [mock:notinplan]: gói không gồm Claude Code (như tài khoản Free): API trả 403 trước khi chạy, không tốn hạn mức.
+    if (prompt.includes("[mock:notinplan]")) {
+      C.out({ type: "system", subtype: "api_retry", attempt: 1, max_retries: 10, retry_delay_ms: 600, error_status: 403,
+        error: { message: "Claude Code is not available on the Free plan. Upgrade to Pro to use Claude Code." } });
+      await C.sleep(60_000);
+      return;
+    }
     if (prompt.includes("[mock:auth401]")) { C.out({ type: "system", subtype: "api_retry", attempt: 1, max_retries: 10, retry_delay_ms: 600, error_status: 401, error: "authentication_failed" }); await C.sleep(60_000); return; }
     const turn = C.bumpSession(dir, sid), lim = C.bumpUsage(dir);
     // Đúng định dạng của Claude Code: unifiedWindows (utilization 0–1, resetsAt tính bằng giây) và cửa sổ đang gần chạm nhất ở cấp ngoài.
