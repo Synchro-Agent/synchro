@@ -328,7 +328,6 @@ Object.assign(FX_VI2EN, {
 Object.assign(FX_VI2EN, {
   "Synchro tự ghi nhớ thông tin bền vững từ các đoạn chat trong dự án này. Bạn có thể xóa bất kỳ mục nào; đoạn chat ẩn danh không được ghi nhớ.":
     "Synchro remembers lasting details from chats in this project. You can delete any item; incognito chats are never remembered.",
-  "Bộ nhớ dự án sẽ hiển thị ở đây sau vài đoạn chat.": "Project memory appears here after a few chats.",
 });
 Object.assign(FX_VI2EN, {
   "Phiên Code": "Code sessions", "Đã lưu trữ": "Archived", "Sắp ra mắt": "Coming soon", "Sắp có trên": "Coming to",

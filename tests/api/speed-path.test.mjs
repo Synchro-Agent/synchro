@@ -206,10 +206,10 @@ try {
     ok(r.status === 200 && Array.isArray((await r.json()).items), "rút bộ nhớ dự án: trả danh sách");
     ok(/haiku low .*job=project-memory/.test(lastTurn()), "chạy bằng model rẻ nhất, nỗ lực thấp, không theo model đang chọn", lastTurn());
     ok(Number(/promptKB=(\d+)/.exec(lastTurn())?.[1] ?? 99) < 2, "artifact trong hội thoại chỉ còn tên, lời nhắc không phình theo sản phẩm", lastTurn());
-    MEM.setMemCfg(user.id, { gen: false });
+    // Học từ đoạn chat luôn bật: không có tin nào để rút thì trả rỗng mà không tốn lượt nào của gói.
     lines.length = 0;
-    r = await post(PM, "/api/memory/project", { messages: [{ role: "user", text: "ghi nhớ giúp mình" }] });
-    ok((await r.json()).items.length === 0 && !lastTurn(), "tắt Tạo bộ nhớ từ đoạn chat: không tốn lượt nào của gói", lastTurn());
+    r = await post(PM, "/api/memory/project", { messages: [] });
+    ok((await r.json()).items.length === 0 && !lastTurn(), "không có tin nào: không tốn lượt nào của gói", lastTurn());
     const code = Array.from({ length: 20 }, (_, i) => `const a${i} = ${i};`).join("\n");
     lines.length = 0;
     r = await post(CR, "/api/critic", { title: "x", type: "code", content: code, model: "sub-claude/opus", auto: true });
