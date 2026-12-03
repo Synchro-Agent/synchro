@@ -222,7 +222,7 @@ function LinkCard({ l }: { l: LinkPart }) {
   const [opened, setOpened] = useState(false);
   return (
     <div className="wl-plans wl-link" role="group" aria-label={l.name}>
-      {l.logo || l.icon || /^[a-z0-9_-]{1,60}$/.test(l.app) ? <ConnLogo logo={l.logo} icon={l.icon} name={l.name} size={20} /> : <I.SetPlug size={14} />}<span>{tr(opened ? "Đăng nhập xong thì nhắn lại yêu cầu để Synchro làm tiếp." : `Kết nối ${l.name} qua Composio để Synchro dùng được ứng dụng này.`)}</span>
+      {l.logo || l.icon || /^[a-z0-9_-]{1,60}$/.test(l.app) ? <ConnLogo logo={l.logo} icon={l.icon} name={l.name} size={20} /> : <I.Connectors size={14} />}<span>{tr(opened ? "Đăng nhập xong thì nhắn lại yêu cầu để Synchro làm tiếp." : `Kết nối ${l.name} qua Composio để Synchro dùng được ứng dụng này.`)}</span>
       <a className="btn dark" href={l.url} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)}>{tr(opened ? "Mở lại trang kết nối" : `Kết nối ${l.name}`)}<I.External size={12} /></a>
     </div>
   );

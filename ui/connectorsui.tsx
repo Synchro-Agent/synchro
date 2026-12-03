@@ -637,7 +637,7 @@ export function ConnectorsPanel() {
   ];
   const head = (
     <div className="adm-head">
-      <div className="adm-badge"><I.SetPlug size={22} /></div>
+      <div className="adm-badge"><I.Connectors size={22} /></div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="s-title">Connectors</div>
         <div className="d">Let Synchro use your other apps and services for more context, and take actions in them for you.</div>

@@ -125,7 +125,7 @@ export function ProductSwitcher({ items, active }: { items: Product[]; active: s
   return (
     <div className="prod-sw" ref={ref}>
       <button className="icon-btn prod-sw-b" onClick={() => setOpen(!open)} aria-label="Sản phẩm của đoạn chat" data-tip="Sản phẩm của đoạn chat" aria-expanded={open}>
-        <I.SquaresFour size={15} />
+        <I.Grid size={15} />
         <span>{items.length}</span>
       </button>
       <Menu open={open} className="prod-menu">

@@ -246,7 +246,7 @@ function VendorItem({ v, admin, api, apiState, setApi }: { v: Vendor; admin: boo
             )}
             {admin && (
               <button role="radio" aria-checked={mode === "api"} className={`pv-opt ${mode === "api" ? "on" : ""}`} onClick={() => setMode("api")}>
-                <I.SetKey size={18} />
+                <I.Key size={18} />
                 <span><b>Link an API key</b><em>Shared with everyone on this Synchro, billed to the key.</em></span>
               </button>
             )}
@@ -272,7 +272,7 @@ export function ProvidersPanel() {
   return (
     <>
       <div className="adm-head">
-        <div className="adm-badge"><I.SetChip size={22} /></div>
+        <div className="adm-badge"><I.Sparkle size={22} /></div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="s-title">Providers</div>
           <div className="d">{admin && shared ? "Connect Claude, ChatGPT, Gemini, Grok and DeepSeek with your own plan or with an API key shared by everyone." : admin ? "Connect Claude, ChatGPT, Gemini and Grok with your own plan. No shared API key is linked right now, so each person signs in with their own plan." : "Use your own AI accounts. ChatGPT, Gemini and Grok work on a free account; Claude needs a Pro or Max plan. Sign in once and every model your account allows shows up in the model picker, only for you."}</div>

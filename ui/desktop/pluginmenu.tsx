@@ -48,7 +48,7 @@ export function PluginMenu({ chat, onBack, onClose,
             : !list.length ? <div className="cm-empty">{tr("Chưa cài máy chủ MCP hay tiện ích nào trên máy này")}</div>
               : list.map((p) => (
                 <div key={p.id} className="menu-item cm-conn desk-plugin">
-                  <I.Plug size={18} />
+                  <I.Package size={18} />
                   <span className="cv-ell" data-notr>{p.name}</span>
                   {p.error ? <span className="cm-cnt cm-dup" title={p.error}>{tr("Lỗi")}</span>
                     : <span className="cm-cnt">{tf("{n} công cụ", { n: p.tools })}</span>}

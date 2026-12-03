@@ -138,7 +138,7 @@ export function ClaudeDirectory({ q, onOpen, onChanged }: { q: string; onOpen: (
         </div>
       )}
       <div className="cd-cats" role="listbox" aria-label="Categories">
-        <button role="option" aria-selected={!cat} className={`cd-cat${!cat ? " on" : ""}`} onClick={() => setCat(null)}><I.SquaresFour size={15} /><span>All</span><em data-notr>{n(d.totals.plugins)}</em></button>
+        <button role="option" aria-selected={!cat} className={`cd-cat${!cat ? " on" : ""}`} onClick={() => setCat(null)}><I.Grid size={15} /><span>All</span><em data-notr>{n(d.totals.plugins)}</em></button>
         {cats.map((c) => { const v = d.cats[c.key]; return (
           <button key={c.key} role="option" aria-selected={cat === c.key} className={`cd-cat${cat === c.key ? " on" : ""}`} onClick={() => setCat(cat === c.key ? null : c.key)} title={`${n(v.skills)} skill`}>
             <Icon name={c.icon} /><span>{c.label}</span><em data-notr>{v.installed ? `${n(v.installed)}/` : ""}{n(v.plugins)}</em>

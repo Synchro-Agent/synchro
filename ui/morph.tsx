@@ -30,8 +30,8 @@ const reduced = () => typeof document !== "undefined" && (document.documentEleme
 // Cặp biến hình sạch (tên Phosphor, hai chiều) — giữ nét viền suốt quá trình.
 const CLEAN = new Set([
   "tray|tray-arrow-down", "play|pause", "sun|moon", "push-pin|push-pin-slash", "arrows-out-simple|arrows-in-simple", "caret-right|caret-down",
-  "arrow-clockwise|check", "file|folder-simple", "terminal-window|pencil-simple", "rocket-launch|pencil-simple", "arrow-up|arrow-elbow-down-left",
-  "text-aa|speaker-high", "user-sound|users", "users-three|user-sound", "squares-four|house-simple", "speaker-simple-high|sparkle",
+  "arrow-clockwise|check", "file|folder-simple", "terminal-window|pencil-simple", "arrow-up|arrow-elbow-down-left",
+  "text-aa|speaker-high", "user-sound|users", "squares-four|house-simple", "speaker-simple-high|sparkle",
 ]);
 const clean = (a: string, b: string) => CLEAN.has(`${a}|${b}`) || CLEAN.has(`${b}|${a}`);
 const SPRING = { stiffness: 240, damping: 31 }; // ζ ≈ 1: tắt dần, không vọt quá; lặng sau ~0,55 giây

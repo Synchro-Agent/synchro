@@ -62,7 +62,7 @@ export function ExtSetup({ st, reload, say, pairOnly }: { st: ExtState | null; r
   const copy = (t: string, m: string) => { navigator.clipboard?.writeText(t).then(() => say(m), () => {}); };
   const pairStep = (
     <div className="ext-step">
-      <span className="ext-n">{pairOnly ? <I.Plug size={13} /> : "3"}</span>
+      <span className="ext-n">{pairOnly ? <I.Connect size={13} /> : "3"}</span>
       <div>
         <b>Ghép nối với tài khoản của bạn</b>
         {fresh ? <p className="ext-ok"><I.Check size={14} /><span>Đã kết nối <b data-notr>{fresh.name}</b><br />Từ giờ cứ nhờ Synchro trong khung chat, ví dụ “mở Gmail trên Chrome của tôi”.</span></p>

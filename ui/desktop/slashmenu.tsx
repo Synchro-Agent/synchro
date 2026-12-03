@@ -19,7 +19,7 @@ export const SLASH: SlashCmd[] = [
   { id: "man-hinh", label: "Mở khung Màn hình", desc: "Xem Synchro thao tác trên máy", icon: "Monitor", desk: true },
   { id: "tam-dung", label: "Tạm dừng Synchro trên máy này", desc: "Dừng ngay mọi việc trên máy", icon: "Pause",
     desk: true },
-  { id: "plugins", label: "Plugin trên máy", desc: "Máy chủ MCP và tiện ích trên máy", icon: "Plug", desk: true },
+  { id: "plugins", label: "Plugin trên máy", desc: "Máy chủ MCP và tiện ích trên máy", icon: "Package", desk: true },
 ];
 
 /** Bỏ dấu, chữ thường: "/thu" khớp "Thêm thư mục" lẫn "thu-muc". */

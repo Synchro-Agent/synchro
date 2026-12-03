@@ -433,7 +433,7 @@ export function SkillHub() {
           {org.length > 0 && <><div className="pl-sec">Libraries for everyone <i>{org.length}</i><span className="pl-sec-r"><BulkButton b={bk} compact /></span></div><div className="pl-rows2">{pgOrg.items.map(row)}</div><PageBar pg={pgOrg} /></>}
           {!!d.catalogInstalled?.libraries && !qlib && (
             <button className="pl-row2 cd-sum" onClick={() => setTab("discover")}>
-              <span className="pl-mark" style={{ width: 36, height: 36 }}><I.SquaresFour size={17} /></span>
+              <span className="pl-mark" style={{ width: 36, height: 36 }}><I.Grid size={17} /></span>
               <div className="pl-row2-t"><div className="pl-row2-h"><b>Claude skill directory</b></div>
                 <span><span data-notr>{d.catalogInstalled.libraries.toLocaleString(locale())}</span> {tr("libraries")} · <span data-notr>{d.catalogInstalled.skills.toLocaleString(locale())}</span> skill · {tr("installed for everyone, sorted by category in Discover")}</span></div>
               <I.ChevronR size={16} />
