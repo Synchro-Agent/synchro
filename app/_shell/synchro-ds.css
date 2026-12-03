@@ -1260,7 +1260,7 @@ html body textarea.field:not(.auth-root *),html body .sy-settings textarea.field
 html body .btn.dark:not(:where(.auth-root *)):not(:disabled):hover{
   background:color-mix(in srgb,var(--ds-inv) 86%,var(--bg))}
 html body .btn.dark:not(:where(.auth-root *)):not(:disabled):active{
-  background:color-mix(in srgb,var(--ds-inv) 78%,var(--bg));opacity:1}
+  background:color-mix(in srgb,var(--ds-inv) 78%,var(--bg))}
 :is(.btn,.chip,.icon-btn,.seg button,.hero-chip,.send,.scroll-down,.cv-card,
   .art-tile):not(:where(.auth-root *)):focus-visible{
   outline:0;box-shadow:var(--ds-ring)}
