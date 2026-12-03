@@ -972,7 +972,7 @@ html body .menu.cm-fly{position:absolute;left:calc(100% + 6px);bottom:0;top:auto
 .cm-err{color:var(--ds-bad)}
 .cm-dot{color:var(--ds-muted)}
 /* Ô tìm skill / thư viện ở đầu menu con Kho kỹ năng (kho có thể có hàng nghìn thư viện). */
-/* Menu + → Kỹ năng & kết nối: hai tab ở đầu menu con, chia đôi bề ngang, cùng lề với ô tìm bên dưới. */
+/* Menu + → Skill & Connectors: hai tab ở đầu menu con, chia đôi bề ngang, cùng lề với ô tìm bên dưới. */
 html body .menu .cm-tabs{display:grid;grid-template-columns:1fr 1fr;margin:2px 4px 6px}
 html body .menu .cm-tabs button{height:28px;font-size:var(--fs-2)}
 .cm-find{display:flex;align-items:center;gap:8px;margin:2px 4px 6px;padding:0 10px;height:34px;border-radius:10px;background:var(--ds-sunken);color:var(--ds-muted)}
@@ -1250,7 +1250,7 @@ html body textarea.field:not(.auth-root *),html body .sy-settings textarea.field
   .vm-btn):is(:hover,:active,[data-press]){scale:none}
 .seg button:not(.on):not(:disabled):hover{background:var(--ds-hover);color:var(--ds-ink)}
 .seg button:not(.on):not(:disabled):active{background:var(--ds-press)}
-/* Tab đang chọn của menu + (Kỹ năng | Kết nối): thẻ đặc trên rãnh nhạt, như nút chọn đoạn của khung trình duyệt. */
+/* Tab đang chọn của menu + (Skill | Connectors): thẻ đặc trên rãnh nhạt, như nút chọn đoạn của khung trình duyệt. */
 .menu .cm-tabs button.on{color:var(--ds-ink);font-weight:520;background:var(--ds-thumb);
   box-shadow:0 1px 3px rgba(17,18,16,.14),inset 0 0 0 .5px rgba(17,18,16,.08)}
 [data-theme="dark"] .menu .cm-tabs button.on{background:color-mix(in srgb,var(--ds-ink) 16%,var(--ds-plate));

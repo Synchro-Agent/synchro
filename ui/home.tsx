@@ -520,7 +520,7 @@ const Composer = memo(function Composer(p: {
   const [menu, setMenu] = useState(false);
   const app = useApp(), mdl = useModels();
   const perms = app.me?.perms;
-  // Menu + → "Kỹ năng & kết nối": nhớ tab mở gần nhất của người xem.
+  // Menu + → "Skill & Connectors": nhớ tab mở gần nhất của người xem.
   const [plusTab, setPlusTab] = usePref<"skills" | "conn">("plusTab", "skills");
   const [rec, setRec] = useState(false);
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -601,7 +601,7 @@ const Composer = memo(function Composer(p: {
   const hubTab = !canConn ? "skills" : !canSkills ? "conn" : plusTab;
   const pickTab = (k: "skills" | "conn") => { setPlusTab(k); showSub(k); };
   const hubOpen = sub === "skills" || sub === "conn" || sub === "access";
-  const hubName = canSkills && canConn ? "Kỹ năng & kết nối" : canSkills ? "Kho kỹ năng" : "Connectors";
+  const hubName = canSkills && canConn ? "Skill & Connectors" : canSkills ? "Kho kỹ năng" : "Connectors";
   // Composio của bạn đã liên kết và đang chạy (có trong lượt chat): thêm vào các thao tác chung như quyền dùng công cụ.
   const cxMain = cx?.composio?.state === "linked" && cx.composio.connector?.status === "ok" ? cx.composio.connector : null;
   const cxPatch = async (id: string, body: Record<string, unknown>) => {
@@ -854,11 +854,11 @@ const Composer = memo(function Composer(p: {
               <button className="menu-item cm-back" onClick={() => setSub(sub === "access" ? "conn" : null)}>
                 <I.ChevronL size={16} />{sub === "access" ? "Quyền dùng công cụ" : hubName}</button>
               {sub !== "access" && canSkills && canConn && (
-                <div className="seg cm-tabs" role="tablist" aria-label="Kỹ năng & kết nối">
+                <div className="seg cm-tabs" role="tablist" aria-label="Skill & Connectors">
                   {(["skills", "conn"] as const).map((k) => (
                     <button key={k} role="tab" aria-selected={sub === k} className={sub === k ? "on" : ""}
                       onClick={() => pickTab(k)}>
-                      {trc(k === "skills" ? "Kỹ năng" : "Kết nối", "tab menu +")}</button>))}
+                      {k === "skills" ? trc("Skill", "tên mục") : "Connectors"}</button>))}
                 </div>)}
               {sub === "skills" && (<>
                 {/* Như Claude: ô tìm ở đầu danh sách. Chưa gõ: skill và thư viện bạn tự cài; gõ: tìm cả thư viện của danh mục skill (vài nghìn). */}

@@ -234,12 +234,12 @@ const runSize = async (size, theme) => {
     await tryOpen(`${tag} tên đoạn chat`, () => click(`document.querySelector(".topbar .title-wrap .sel")`, "title"));
     await tryOpen(`${tag} menu +`, () => click(`document.querySelector(".dock .composer [aria-label='Thêm']")`, "plus"));
     const item = (t) => `[...document.querySelectorAll(".plus-menu .menu-item")].find((e) => e.textContent.includes(${JSON.stringify(t)}))`;
-    // Menu + → "Kỹ năng & kết nối" (một mục, hai tab): mở từng tab.
+    // Menu + → "Skill & Connectors" (một mục, hai tab): mở từng tab.
     const tab = (t) => `[...document.querySelectorAll(".cm-tabs [role=tab]")].find((e) => e.textContent.includes(${JSON.stringify(t)}))`;
-    for (const [name, k] of [["Kỹ năng", "skills"], ["Kết nối", "conn"]]) {
-      await tryOpen(`${tag} menu + › Kỹ năng & kết nối › ${name}`, async () => {
+    for (const [name, k] of [["Skill", "skills"], ["Connectors", "conn"]]) {
+      await tryOpen(`${tag} menu + › Skill & Connectors › ${name}`, async () => {
         await click(`document.querySelector(".dock .composer [aria-label='Thêm']")`, "plus"); await sleep(400);
-        await click(item("Kỹ năng & kết nối"), "hub"); await sleep(400); await click(tab(name), k);
+        await click(item("Skill & Connectors"), "hub"); await sleep(400); await click(tab(name), k);
       });
     }
     await tryOpen(`${tag} chọn micro`, () => click(`document.querySelector(".dock [aria-label='Chọn micro']")`, "mic"));
@@ -337,10 +337,10 @@ const runSize = async (size, theme) => {
       await tryOpen("Dự án · chọn model", () => click(`document.querySelector(".pj-compose .model-btn")`, "pj model"));
       await tryOpen("Dự án · menu +", () => click(plus, "pj plus"));
       const tab = (t) => `[...document.querySelectorAll(".cm-tabs [role=tab]")].find((e) => e.textContent.includes(${JSON.stringify(t)}))`;
-      for (const [name, k] of [["Kỹ năng", "skills"], ["Kết nối", "conn"]]) {
-        await tryOpen(`Dự án · menu + › Kỹ năng & kết nối › ${name}`, async () => {
+      for (const [name, k] of [["Skill", "skills"], ["Connectors", "conn"]]) {
+        await tryOpen(`Dự án · menu + › Skill & Connectors › ${name}`, async () => {
           await click(plus, "pj plus"); await sleep(400);
-          await click(item("Kỹ năng & kết nối"), "hub"); await sleep(400); await click(tab(name), k);
+          await click(item("Skill & Connectors"), "hub"); await sleep(400); await click(tab(name), k);
         });
       }
       // Gõ @ trong ô soạn của dự án: menu chọn connector mở ngay dưới ô (trước đây neo vào .main, nằm ngoài màn hình mà Enter vẫn bị chặn).
