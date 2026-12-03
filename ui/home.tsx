@@ -518,11 +518,10 @@ const Composer = memo(function Composer(p: {
   const [v, setV] = useState("");
   const [foc, setFoc] = useState(false);
   const [menu, setMenu] = useState(false);
-  // Tìm web và bộ nhớ: lưu theo người dùng, gửi kèm mỗi lượt chat.
-  const [web, setWeb] = usePref("webSearch", true);
   const app = useApp(), mdl = useModels();
   const perms = app.me?.perms;
-  const [mem, setMem] = usePref("chatMemory", true);
+  // Menu + → "Kỹ năng & kết nối": nhớ tab mở gần nhất của người xem.
+  const [plusTab, setPlusTab] = usePref<"skills" | "conn">("plusTab", "skills");
   const [rec, setRec] = useState(false);
   const ta = useRef<HTMLTextAreaElement>(null);
   const steerPh = useFitPlaceholder(ta, ["Nhắn thêm: ↵ ghép vào việc đang làm, ⌘↵ gửi sau khi xong", "Nhắn thêm vào việc đang làm…"]);
@@ -590,7 +589,12 @@ const Composer = memo(function Composer(p: {
   ]).then(([s, l]) => { setSkq(""); setSkl([...l.filter((x) => x.enabled && x.mine?.enabled !== false).map((x) => ({ id: `lib-${x.slug}`, label: x.name, lib: true, cat: !!x.catalogId?.startsWith("cd:") })), ...s.filter((x) => x.enabled).map((x) => ({ id: x.name, label: x.name }))]); });
   // Danh sách hỏng (mạng, máy chủ lỗi): báo "Không tải được · Thử lại" thay vì để như "chưa có connector nào".
   const loadCx = () => fetch("/api/connectors").then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((j) => setCx(j)).catch(() => setCx({ connectors: [], err: true }));
-  const openSub = (k: NonNullable<typeof sub>) => { setSub(sub === k ? null : k); if (k === "skills") void loadSkl(); if (k === "conn" || k === "access") void loadCx(); };
+  const showSub = (k: NonNullable<typeof sub>) => { setSub(k); if (k === "skills") void loadSkl(); if (k === "conn" || k === "access") void loadCx(); };
+  const openSub = (k: NonNullable<typeof sub>) => (sub === k ? setSub(null) : showSub(k));
+  // Kỹ năng và Connectors chung một mục (một menu con có hai tab); tài khoản chỉ được dùng một trong hai thì chỉ có tab đó.
+  const canSkills = perms?.features.skills !== false, canConn = perms?.features.connectors !== false;
+  const hubTab = !canConn ? "skills" : !canSkills ? "conn" : plusTab;
+  const pickTab = (k: "skills" | "conn") => { setPlusTab(k); showSub(k); };
   // Composio của bạn đã liên kết và đang chạy (có trong lượt chat): thêm vào các thao tác chung như quyền dùng công cụ.
   const cxMain = cx?.composio?.state === "linked" && cx.composio.connector?.status === "ok" ? cx.composio.connector : null;
   const cxPatch = async (id: string, body: Record<string, unknown>) => {
@@ -828,17 +832,27 @@ const Composer = memo(function Composer(p: {
               {projOpen && p.projects.map((pr) => <button key={pr.id} className="menu-item sub" onClick={() => { setMenu(false); setProjOpen(false); p.onProject!(p.project === pr.id ? undefined : pr.id); }}><span data-notr>{pr.name}</span>{p.project === pr.id && <span className="ck"><I.Check /></span>}</button>)}
             </>
           ) : <button className="menu-item" onClick={() => { setMenu(false); p.onProject!(undefined); }}><I.Layers />Tạo dự án để thêm vào</button>)}
-          <hr />
-          {perms?.features.skills !== false && <button className={`menu-item${sub === "skills" ? " on" : ""}`} aria-haspopup="menu" aria-expanded={sub === "skills"} onClick={() => openSub("skills")}><I.Plugins />Kho kỹ năng<span className="sc"><I.ChevronR size={16} /></span></button>}
-          {perms?.features.connectors !== false && <button className={`menu-item${sub === "conn" || sub === "access" ? " on" : ""}`} aria-haspopup="menu" aria-expanded={sub === "conn"} onClick={() => openSub("conn")}><I.Connectors />Connectors<span className="sc"><I.ChevronR size={16} /></span></button>}
-          <hr />
-          {perms?.features.web !== false && <button className="menu-item" onClick={() => { setWeb(!web); say(web ? "Đã tắt tìm kiếm web" : "Đã bật tìm kiếm web"); }}><I.Globe />Tìm kiếm trên web{web && <span className="ck"><I.Check /></span>}</button>}
-          <button className="menu-item" onClick={() => { setMem(!mem); say(mem ? "Đã tắt bộ nhớ" : "Đã bật bộ nhớ"); }}><I.History />Bộ nhớ{mem && <span className="ck"><I.Check /></span>}</button>
+          {(canSkills || canConn) && <>
+            <hr />
+            <button className={`menu-item${sub === "skills" || sub === "conn" || sub === "access" ? " on" : ""}`} aria-haspopup="menu"
+              aria-expanded={sub === "skills" || sub === "conn" || sub === "access"}
+              onClick={() => (sub === "skills" || sub === "conn" || sub === "access" ? setSub(null) : showSub(hubTab))}>
+              <I.Plugins />{canSkills && canConn ? "Kỹ năng & kết nối" : canSkills ? "Kho kỹ năng" : "Connectors"}
+              <span className="sc"><I.ChevronR size={16} /></span>
+            </button>
+          </>}
           {sub === "plugins" && deskChat
             && <PluginMenu chat={deskChat} say={say} onBack={() => setSub(null)} onClose={() => setMenu(false)} />}
           {sub && sub !== "plugins" && (
             <div className="menu cm-fly" role="menu">
-              <button className="menu-item cm-back" onClick={() => setSub(sub === "access" ? "conn" : null)}><I.ChevronL size={16} />{sub === "skills" ? "Kho kỹ năng" : sub === "access" ? "Quyền dùng công cụ" : "Connectors"}</button>
+              <button className="menu-item cm-back" onClick={() => setSub(sub === "access" ? "conn" : null)}><I.ChevronL size={16} />
+                {sub === "access" ? "Quyền dùng công cụ" : canSkills && canConn ? "Kỹ năng & kết nối" : sub === "skills" ? "Kho kỹ năng" : "Connectors"}</button>
+              {sub !== "access" && canSkills && canConn && (
+                <div className="seg cm-tabs" role="tablist" aria-label="Kỹ năng & kết nối">
+                  {(["skills", "conn"] as const).map((k) => (
+                    <button key={k} role="tab" aria-selected={sub === k} className={sub === k ? "on" : ""} onClick={() => pickTab(k)}>
+                      {trc(k === "skills" ? "Kỹ năng" : "Kết nối", "tab menu +")}</button>))}
+                </div>)}
               {sub === "skills" && (<>
                 {/* Như Claude: ô tìm ở đầu danh sách. Chưa gõ: skill và thư viện bạn tự cài; gõ: tìm cả thư viện của danh mục skill (vài nghìn). */}
                 {skl && skl.length > 8 && <div className="cm-find"><I.Search size={14} /><input autoFocus value={skq} onChange={(e) => setSkq(e.target.value)} placeholder="Tìm skill hoặc thư viện" aria-label="Tìm skill hoặc thư viện" /></div>}
@@ -1748,7 +1762,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       reply = await callLLM(system, history, 1500, undefined, true, { project: pid, conv: id, studio: studio ?? chatsRef.current.find((c) => c.id === id)?.studio, recentSkills, pickedSkills: picked,
         onRun: (run) => { if (mine()) runs.current.set(id, run); lastMsg((m) => ({ ...m, run })); }, onProgress: (prog) => { if (mine()) lastMsg((m) => ({ ...m, prog })); }, onDelta, onEvent, meta,
         // Model của câu trả lời trước: người dùng chê ("làm lại", "sai rồi") thì chế độ Tự động đổi sang model khác.
-        extra: { ...mixExtra(chatsRef.current.find((c) => c.id === id)), web: readPref("webSearch", true), memory: readPref("chatMemory", true), incognito: !!chatsRef.current.find((c) => c.id === id)?.inc, prevModel: [...(chatsRef.current.find((c) => c.id === id)?.msgs ?? [])].reverse().find((m) => m.role === "ai" && m.done && m.via)?.via,
+        extra: { ...mixExtra(chatsRef.current.find((c) => c.id === id)), incognito: !!chatsRef.current.find((c) => c.id === id)?.inc, prevModel: [...(chatsRef.current.find((c) => c.id === id)?.msgs ?? [])].reverse().find((m) => m.role === "ai" && m.done && m.via)?.via,
           // histTotal: số tin thật trước khi cắt còn HISTORY_LIMIT (để nối tiếp phiên CLI); tz: múi giờ của người dùng cho dòng giờ hiện tại.
           histTotal: hist?.length ?? 1, ...(hist && hist.length > HISTORY_LIMIT ? { olderDigest: olderDigest(hist.slice(0, -HISTORY_LIMIT)) } : {}), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(avoid ? { avoidModel: avoid } : {}), ...(rejected?.length ? { rejected } : {}),
           // Chip "Kiểu: …" của đoạn chat: máy chủ dùng phong cách đó làm mẫu cho sản phẩm thiết kế.
@@ -2238,7 +2252,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     { id: "projects", label: "Dự án", icon: <I.Folder size={16} />, hay: "projects", run: () => { setCurProj(null); setView("projects"); } },
     { id: "brain", label: "Bộ não", icon: <I.Brain size={16} />, hay: "brain bo nao ghi chu notes graph do thi",
       run: () => setView("brain") },
-    { id: "settings", label: "Cài đặt", icon: <I.Cog size={16} />, keys: "⇧⌘,", hay: "settings", run: () => { setSettingsTab("General"); setModal("settings"); } },
+    { id: "settings", label: "Cài đặt", icon: <I.Gear size={16} />, keys: "⇧⌘,", hay: "settings", run: () => { setSettingsTab("General"); setModal("settings"); } },
     { id: "theme", label: theme === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối", icon: theme === "dark" ? <I.M icon="Sun" size={16} /> : <I.M icon="Moon" size={16} />, hay: "theme dark light toi sang", run: () => setTheme(theme === "dark" ? "light" : "dark") },
     { id: "sidebar", label: "Ẩn / hiện thanh bên", icon: <I.Panel size={16} />, keys: "⌘.", hay: "sidebar", run: () => setOpen((o) => !o) },
     { id: "keys", label: "Phím tắt", icon: <I.Keyboard size={16} />, keys: "⌘/", hay: "shortcuts", run: () => setModal("keys") },
@@ -2517,7 +2531,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
             <Menu open={!!(userMenu)} style={{ bottom: 0, left: "calc(100% + 10px)", width: 300 }} className="usermenu">
               <div className="um-head"><Avatar name={name} /><span><b data-notr>{shortName(name)}</b><em data-notr>{me.email}</em></span></div>
               <hr />
-              <button className="menu-item" onClick={() => { setSettingsTab("General"); setModal("settings"); setUserMenu(false); }}><I.Cog />Cài đặt<span className="sc">⇧⌘,</span></button>
+              <button className="menu-item" onClick={() => { setSettingsTab("General"); setModal("settings"); setUserMenu(false); }}><I.Gear />Cài đặt<span className="sc">⇧⌘,</span></button>
               <button className="menu-item" onClick={() => { setModal("lang"); setUserMenu(false); }}><I.Globe />Ngôn ngữ</button>
               {/* Bộ não không nằm trên thanh điều hướng của trang chủ: mở từ đây, ⌘K, Cài đặt → Bộ não hoặc
                   địa chỉ #v=brain. Điện thoại: đóng ngăn kéo như khi chọn một mục điều hướng, không thì
@@ -2530,7 +2544,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
               <hr />
               <button className="menu-item get-apps"
                 onClick={() => { window.open("/download", "_blank", "noopener"); setUserMenu(false); }}>
-                <I.GetApps />Tải ứng dụng
+                <I.Download />Tải ứng dụng
               </button>
               <button className="menu-item" onClick={() => { setModal("keys"); setUserMenu(false); }}><I.Keyboard />Phím tắt<span className="sc">⌘/</span></button>
               <hr />

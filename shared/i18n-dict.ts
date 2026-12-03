@@ -1829,6 +1829,8 @@ Object.assign(VI2EN, { "Đóng bảng đoạn chat": "Close chats panel", "Mở 
     "Đã đăng xuất các người dùng đã chọn": "Selected users signed out", "Đã xóa các tài khoản đã chọn": "Selected accounts deleted",
     "Các bản đã chọn và tệp của chúng sẽ bị xóa, không hoàn tác được.": "The selected items and their files will be deleted. This can't be undone.",
     "Không hoàn tác được.": "This can't be undone.", "Không làm được": "Couldn't do that",
+    // Menu + → một mục cho kỹ năng và connector, hai tab ở đầu menu con.
+    "Kỹ năng & kết nối": "Skills & connectors", "Kỹ năng ‹tab menu +›": "Skills", "Kết nối ‹tab menu +›": "Connectors",
     "Connectors": "Connectors", "Chưa có skill nào đang bật": "No skills are turned on", "Quản lý skill": "Manage skills", "Duyệt skill": "Browse skills",
     "Thêm connector": "Add connector", "Quản lý connectors": "Manage connectors", "Chưa kết nối connector nào": "No connectors yet", "Quyền dùng công cụ": "Tool access",
     "Duyệt mọi connector": "Browse all connectors", "Công cụ chỉ đọc": "Read-only tools", "Công cụ thay đổi dữ liệu": "Tools that change data", "Tự dùng": "Use automatically",

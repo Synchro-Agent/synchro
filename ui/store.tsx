@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import type { AuthUser } from "./auth";
 import type { TraceItem } from "../shared/types/trace";
-import { ls } from "./userscope";
+import { ls, userScope } from "./userscope";
 
 // trace: dấu vết công cụ (chuẩn Synchro) gửi lại ở lượt sau; stopped: người dùng đã bấm Dừng giữa chừng.
 import type { CriticEntry } from "../shared/critic";
@@ -46,7 +46,19 @@ const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 
+// Cài đặt đã bỏ: "Tìm kiếm trên web" và "Bộ nhớ" ở menu + giờ luôn bật, nên giá trị "tắt" cũ không được sống sót ở đâu.
+// Xóa một lần cho mỗi tài khoản đang dùng trình duyệt này (khóa nằm trong vùng của từng tài khoản).
+const RETIRED = ["webSearch", "chatMemory"];
+let swept = "";
+function sweepRetired() {
+  const sc = userScope();
+  if (swept === sc) return;
+  swept = sc;
+  for (const k of RETIRED) ls.remove("p:" + k);
+}
+
 function read(k: string): unknown {
+  sweepRetired();
   if (cache.has(k)) return cache.get(k);
   let v = defs.get(k);
   try {

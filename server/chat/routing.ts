@@ -303,11 +303,12 @@ async function skillSet(user: UserRow, body: Record<string, any>, messages: unkn
 }
 
 type Who = { user: UserRow };
-// Bộ não tổng hợp: kéo vài ghi chú liên quan nhất tới câu hỏi vào tầng động (chat lẫn Synchro Code; không trong đoạn chat ẩn danh / khi tắt Bộ nhớ).
+// Bộ não tổng hợp: kéo vài ghi chú liên quan nhất tới câu hỏi vào tầng động (chat lẫn Synchro Code; không trong đoạn chat ẩn danh).
+// Bộ nhớ luôn bật: cờ memory cũ của trình duyệt (body.memory) không còn được đọc.
 // Câu chào, cảm ơn không có gì để nhớ lại. Đo riêng để biết phần chuẩn bị của lượt nằm ở đâu.
 // Kết hợp từ khóa và nghĩa (embedding bằng khóa OpenAI / Gemini sẵn có), có ngân sách thời gian; không có khóa thì như trước, chỉ từ khóa.
 const recallOf = async (body: Record<string, any>, u: UserRow, conv?: string) => { // eslint-disable-line @typescript-eslint/no-explicit-any
-  if (!useProfile(body) || body.memory === false || body.incognito) return "";
+  if (!useProfile(body) || body.incognito) return "";
   if (routeTask(routeInput(body, u)) === "chat") return "";
   const t0 = Date.now();
   const out = await span("brain recall", "retrieval", () => brainRecallHybrid(u, lastUserText(body.messages), conv, { trace: (tr) => { if (tr.ms > 20 || tr.mode === "hybrid") console.log(`[timing] chat recall=${tr.ms}ms mode=${tr.mode}${tr.vecMs !== undefined ? ` vec=${tr.vecMs}ms` : ""}${tr.reranked ? ` rerank=${tr.reranked}` : ""} hits=${tr.ids.length}`); } })).catch(() => "");
@@ -330,7 +331,7 @@ async function hasOwnSkill(user: UserRow, messages: unknown) {
   return !!text && ownSkillFits(text, own);
 }
 // Lựa chọn của người dùng ở bộ chọn: model, nỗ lực, nút Bộ nhớ. Từng chỉ khởi động sẵn theo Tự động và bộ nhớ bật, nên ai chọn tay Sonnet, đổi nỗ lực hay tắt Bộ nhớ thì tiến trình đợi sẵn không bao giờ khớp (khóa của hồ gồm cả model, nỗ lực, hướng dẫn).
-export type WarmPick = { model?: unknown; effort?: unknown; memory?: unknown };
+export type WarmPick = { model?: unknown; effort?: unknown };
 const prewarmed = new Map<string, { at: number; sig: string; pick: WarmPick }>();
 // Khởi động thật cách nhau ít nhất chừng này, dù lựa chọn có đổi: không có nó, đổi vòng 4 tổ hợp model, nỗ lực là mỗi lần một CLI mới, tiến trình cũ bị bỏ mà vẫn đang thoát nên không được tính vào mức của máy.
 const WARM_GAP_MS = Number(process.env.SYNCHRO_WARM_GAP_MS) || 15_000;
@@ -341,8 +342,8 @@ export async function prewarmChat(user: UserRow, o: WarmPick & { force?: boolean
   if (process.env.SYNCHRO_FAST_CHAT === "0") return;
   const now = Date.now(), had = prewarmed.get(user.id);
   // Lời gọi không nói gì (mở bộ chọn model, /api/models): giữ lựa chọn đã biết thay vì quay về Tự động.
-  const pick: WarmPick = o.model === undefined && o.effort === undefined && o.memory === undefined ? had?.pick ?? {} : { model: o.model, effort: o.effort, memory: o.memory };
-  const sig = JSON.stringify([pick.model, pick.effort, pick.memory]);
+  const pick: WarmPick = o.model === undefined && o.effort === undefined ? had?.pick ?? {} : { model: o.model, effort: o.effort };
+  const sig = JSON.stringify([pick.model, pick.effort]);
   if (!o.force && had?.sig === sig && now - had.at < 60_000) return;
   if (!o.force && had && now - had.at < WARM_GAP_MS) {
     // Vừa khởi động xong: ghi nhớ lựa chọn mới nhất, tới hẹn mới khởi động một lần cho nó, các lựa chọn ở giữa thì bỏ.
@@ -354,7 +355,7 @@ export async function prewarmChat(user: UserRow, o: WarmPick & { force?: boolean
   prewarmed.set(user.id, { at: now, sig, pick });
   try { warmRecall(user.id); } catch {}
   const { usable } = await usableModels(user);
-  const body = { skills: true, feature: "chat", memory: pick.memory === false ? false : undefined };
+  const body = { skills: true, feature: "chat" };
   const pc = capsState(user).caps;
   if (!pc) return;
   const system = [`${topRule(user.id)}\n\n${DEFAULT_SYSTEM}`, FAST_RULES, contextOf(body, user)].filter(Boolean).join("\n\n");
@@ -1043,11 +1044,12 @@ async function chatTurn(
     const code = !!cs?.caps.code && t.kind !== "mock";
     // read_ref: đọc dữ liệu lớn đã lưu theo tham chiếu (ở lượt này hoặc các lượt trước, kể cả khi đổi model).
     const refs = !!skills && t.kind !== "mock" && (!!sess || code || /\bref_[\w-]{6,}/.test(JSON.stringify(prep.messages)));
-    // "Tìm kiếm trên web" ở khung soạn: công cụ tìm web phía máy chủ của Anthropic / OpenAI; Gemini dùng web_search của Synchro
+    // Tìm kiếm trên web luôn bật (không còn nút tắt ở khung soạn; quản trị viên vẫn chặn được bằng quyền web): công cụ tìm web
+    // phía máy chủ của Anthropic / OpenAI; Gemini dùng web_search của Synchro
     // (Google Search qua API gốc của Gemini).
     // Grok / DeepSeek dùng web_search của Synchro (API Responses của chính hãng có công cụ tìm web).
     const synWeb = t.kind === "google" || t.kind === "xai" || t.kind === "deepseek";
-    const web = !!skills && body.web === true && (t.kind === "anthropic" || t.kind === "openai" || synWeb);
+    const web = !!skills && can(c.user, "web") && (t.kind === "anthropic" || t.kind === "openai" || synWeb);
     const brain = t.kind !== "mock" && brainOn(body, c.user);
     // Trình duyệt của Synchro (Cài đặt → Khả năng → Điều khiển trình duyệt): model nào cũng thao tác được trên web khi người dùng nhờ.
     // Luôn kèm khi bật, không đoán theo từng câu hỏi: công cụ nằm ở phần đầu prompt, đổi qua lại sẽ làm hỏng bộ đệm prompt.

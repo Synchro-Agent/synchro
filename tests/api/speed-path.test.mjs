@@ -137,12 +137,9 @@ try {
     MEM.addMemory(user.id, ["Thích câu trả lời ngắn gọn, đi thẳng vào ý chính."], "manual");
     await CH.rewarmAfterMemory(user);
     await sleep(400);
+    // Bộ nhớ luôn bật: cờ memory:false cũ của trình duyệt không đổi hướng dẫn, nên vẫn dùng tiến trình đã khởi động sẵn.
     r = await turn("Xin chào", { memory: false });
-    ok(/pool=cold/.test(r.line), "tắt Bộ nhớ mà hệ thống khởi động sẵn có bộ nhớ: không dùng nhầm tiến trình đó", r.line);
-    await warmUp({ memory: false });
-    MEM.addMemory(user.id, ["Thích câu trả lời ngắn gọn, đi thẳng vào ý chính."], "manual");
-    r = await turn("Xin chào", { memory: false });
-    ok(/pool=hit/.test(r.line), "báo trước đang tắt Bộ nhớ: khởi động sẵn đúng hướng dẫn", r.line);
+    ok(/pool=hit/.test(r.line), "cờ memory:false cũ: vẫn dùng tiến trình khởi động sẵn có bộ nhớ", r.line);
     // Bộ nhớ đổi sau một lượt thì hướng dẫn hệ thống đổi: tiến trình cũ không còn khớp, phải có tiến trình mới cho đoạn chat sau.
     await warmUp({});
     MEM.addMemory(user.id, ["Đang làm dự án thử nghiệm tốc độ."], "manual");
