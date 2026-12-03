@@ -13,10 +13,8 @@ fi
 if ! grep -q '^WS_AGENT_SECRET=' "$APPENV"; then
   { echo "WS_AGENT_URL=http://127.0.0.1:3555"; grep '^WS_AGENT_SECRET=' "$ENVF"; } >> "$APPENV"
 fi
-# Khóa ký callKey của Synchro Desktop (chỉ máy chủ Next dùng). Tạo một lần: đổi khóa là mọi máy Mac phải kết nối lại.
-if ! grep -q '^DESKTOP_SECRET=' "$APPENV"; then
-  (umask 077; echo "DESKTOP_SECRET=$(openssl rand -hex 32)" >> "$APPENV")
-fi
+# Khóa ký callKey của Synchro Desktop: server-build.sh đã tạo trước khi bản mới khởi động; gọi lại ở đây cho lần cài bằng tay.
+bash "$APP/ops/app-secrets.sh" "$APPENV"
 mkdir -p /srv/synchro-ws && chmod 711 /srv/synchro-ws
 
 # 2. Build lại image khi Dockerfile hoặc file đi kèm thay đổi.

@@ -8,6 +8,7 @@ import { DESK_LIMITS } from "../../shared/desktop/protocol";
 import { AuthError, can, clientIp, db, getUser, limit, onAccountGone, type UserRow } from "../authstore";
 import { ticket, wsConfigured } from "../workspace";
 import { relayKick } from "./relay";
+import { desktopSecret } from "./secret";
 
 // Bảng desktop_devices: db/migrations/004_desktop.sql.
 export type DeviceRow = {
@@ -33,7 +34,7 @@ export type Device = {
   lastSeen: number | null;
 };
 
-const SECRET = () => process.env.DESKTOP_SECRET ?? "";
+const SECRET = desktopSecret;
 const MAX_DEVICES = 10;
 export const DESKTOP_LOCKED = "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Desktop.";
 export const desktopConfigured = () => SECRET().length >= 32 && wsConfigured();
