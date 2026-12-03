@@ -35,12 +35,6 @@ html[data-desktop]:not([data-fullscreen]) .deskrow{display:block;position:fixed;
   html[data-desktop]:not([data-fullscreen]) :is(.main>.topbar,.cv-bar,.sp-bar,.bw-top){
     padding-left:calc(var(--nav-end) + 6px)}
 }
-/* Khung viên thuốc sau thanh điều hướng ở màn Code bắt đầu đúng mép trên của bảng đoạn chat (ngay dưới hàng, không lấn
-   lên cạnh Lùi / Tới); logo lùi vào trong khung 10px như trên web. */
-html[data-desktop]:not([data-fullscreen]) .app.code-view .rail{padding-top:calc(var(--side-y) + 10px)}
-html[data-desktop]:not([data-fullscreen]) .app.code-view .rail::before,
-html[data-desktop]:not([data-fullscreen]) .app.code-view .rail::after{top:var(--side-y)}
-
 /* Khung artifact, tệp, trình duyệt bắt đầu ở mép trái cửa sổ (≤ 760px) hay ngay sau thanh điều hướng (phóng to khi bảng
    đoạn chat thu gọn, hay cửa sổ 761–860px): đầu khung chừa chỗ cho đèn và Lùi / Tới như thanh trên của trang. */
 @media (min-width:861px){

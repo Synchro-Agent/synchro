@@ -161,7 +161,7 @@ html body .pj-desk .pj-gname span:not(.pj-pin){font-size:var(--fs-1);line-height
 .pj-slot{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;color:var(--ds-muted)}
 .pj-slot-f{position:relative;display:grid;place-items:center;width:132px;height:106px;margin-top:21px;border-radius:var(--r-card);border:1.5px dashed var(--ds-line-2);color:var(--ds-muted);
   transition:border-color var(--ds-fast),color var(--ds-fast),background-color var(--ds-fast),transform var(--ds-mid) var(--ds-ease)}
-.pj-slot:hover .pj-slot-f{border-color:var(--ds-ink);color:var(--ds-ink);background:color-mix(in srgb,var(--ds-plate) 80%,transparent);transform:translateY(-2px)}
+.pj-slot:hover .pj-slot-f{border-color:var(--ds-ink);color:var(--ds-ink);background:color-mix(in srgb,var(--ds-plate) 80%,transparent)}
 .pj-slot:hover .pj-slot-f i{border-color:var(--ds-ink)}
 .pj-slot:focus-visible{outline:0}
 .pj-slot:focus-visible .pj-slot-f{border-color:var(--ds-ink);box-shadow:var(--ds-ring)}

@@ -54,7 +54,7 @@ html body .scan-modal>.d{margin:0 0 14px;color:var(--ds-muted);line-height:1.55}
 .st-shelf-row:first-child{border-top:0}
 .st-shelf-empty{padding:24px 2px;font-size:var(--fs-2);color:var(--ds-muted);text-align:center}
 html body .st .st-go{height:var(--ds-h);padding:0 13px 0 15px;gap:8px}
-html body .st .st-go:hover svg{transform:translateX(2px)}
+
 .st-paper{fill:var(--ds-plate);stroke:var(--ds-line-2);stroke-width:1}
 .st-paper2{fill:var(--ds-plate)}
 .st-shadow{fill:rgba(17,18,16,.05)}

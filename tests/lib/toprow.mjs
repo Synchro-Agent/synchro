@@ -6,6 +6,9 @@ export const ROW = 52;
 export const LIGHTS = { x: 16, y: 19, w: 14 + 2 * 23, h: 14 };
 export const RAIL_W = 92;
 export const INSET = 16;
+// Khung kính của thanh điều hướng (synchro-ds.css): viên thuốc rộng 72px; logo 36px nằm đúng tâm đầu tròn, cách mép
+// trên khung 72 / 2 − 18 = 18px. Web: cột rộng 84px, khung cách mép cửa sổ 6px.
+export const FRAME = 72, LOGO_IN = FRAME / 2 - 18, WEB_RAIL_W = FRAME + 12;
 export const near = (a, b, tol = 1) => Math.abs(a - b) <= tol;
 
 // Biểu thức chạy trong trang: khung của logo, bảng đoạn chat, các nút của hàng đầu (Lùi / Tới, thanh trên, thanh
@@ -107,7 +110,8 @@ export function rowCheck(m, tag, mode, ok, { narrow = false } = {}) {
     if (!narrow) {
       ok(m.rail && m.rail.w === RAIL_W && near(m.rail.cx, LIGHTS.x + LIGHTS.w / 2), `${tag}: tâm cột = tâm nhóm đèn`,
         m.rail);
-      ok(m.logo && near(m.logo.y, ROW), `${tag}: logo bắt đầu ngay dưới hàng (${m.logo?.y})`);
+      ok(m.logo && near(m.logo.y, ROW + LOGO_IN),
+        `${tag}: khung bắt đầu ngay dưới hàng, logo giữa đầu tròn (${m.logo?.y})`);
     }
     // Nút đầu của thanh trên không đè lên Lùi / Tới khi nó ở ngay cạnh đèn.
     const fwd = m.row.find((b) => /Tiến tới|Forward/.test(b.name));
@@ -117,12 +121,14 @@ export function rowCheck(m, tag, mode, ok, { narrow = false } = {}) {
   } else {
     ok(!m.strip, `${tag}: không có dải hàng của app`);
     if (!narrow) {
-      ok(m.logo && near(m.logo.x, INSET), `${tag}: lề trái của logo = lề phải của nút cuối (${m.logo?.x})`);
-      ok(m.rail && m.rail.w === 68, `${tag}: cột thanh điều hướng 68px như web`, m.rail);
+      ok(m.logo && near(m.logo.x, (WEB_RAIL_W - FRAME) / 2 + LOGO_IN),
+        `${tag}: logo giữa đầu tròn của khung (${m.logo?.x})`);
+      ok(m.rail && m.rail.w === WEB_RAIL_W, `${tag}: cột thanh điều hướng ${WEB_RAIL_W}px như web`, m.rail);
     }
   }
-  if (m.side && m.logo && !narrow) ok(near(m.side.y, m.logo.y), `${tag}: bảng đoạn chat và logo cùng mép trên`,
-    [m.side.y, m.logo.y]);
+  if (m.side && m.logo && !narrow) {
+    ok(near(m.side.y, m.logo.y - LOGO_IN), `${tag}: bảng đoạn chat và khung cùng mép trên`, [m.side.y, m.logo.y]);
+  }
 }
 
 

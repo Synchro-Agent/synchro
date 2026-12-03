@@ -23,7 +23,7 @@
 .cp-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
 .cp-sw{aspect-ratio:1;display:grid;place-items:center;border-radius:25%;border:0;background:var(--c);cursor:pointer;color:#fff;mix-blend-mode:normal;
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ds-ink) 16%,transparent);transition:transform var(--ds-fast) var(--ds-ease),box-shadow var(--ds-fast)}
-.cp-sw:hover{transform:scale(1.08)}
+.cp-sw:hover{box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--ds-line-2)}
 .cp-sw:focus-visible,.cp-sw[aria-pressed=true]{outline:0;box-shadow:0 0 0 2px var(--ds-plate),0 0 0 3.5px var(--ds-ink)}
 .cp-sw svg{filter:drop-shadow(0 0 1.5px rgba(0,0,0,.6))}
 .cp-row{display:flex;align-items:center;gap:8px}

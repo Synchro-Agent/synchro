@@ -37,9 +37,7 @@
 }
 .dl-store {height:56px;padding:0 22px 0 16px;background:var(--btn-dark);color:var(--btn-dark-text);text-align:left
 }
-.dl-main:hover,.dl-store:hover {transform:translateY(-1px);box-shadow:0 10px 26px -8px rgba(20,20,19,.35)
-}
-.dl-main:active,.dl-alt:active,.dl-store:active {transform:scale(.98)
+.dl-main:hover,.dl-store:hover {box-shadow:0 10px 26px -8px rgba(20,20,19,.35)
 }
 .dl-req {margin:14px 0 0;font-size:var(--fs-label);color:var(--text-3)
 }

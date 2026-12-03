@@ -234,8 +234,14 @@ const runSize = async (size, theme) => {
     await tryOpen(`${tag} tên đoạn chat`, () => click(`document.querySelector(".topbar .title-wrap .sel")`, "title"));
     await tryOpen(`${tag} menu +`, () => click(`document.querySelector(".dock .composer [aria-label='Thêm']")`, "plus"));
     const item = (t) => `[...document.querySelectorAll(".plus-menu .menu-item")].find((e) => e.textContent.includes(${JSON.stringify(t)}))`;
-    await tryOpen(`${tag} menu + › Kho kỹ năng`, async () => { await click(`document.querySelector(".dock .composer [aria-label='Thêm']")`, "plus"); await sleep(400); await click(item("Kho kỹ năng"), "skills"); });
-    await tryOpen(`${tag} menu + › Connectors`, async () => { await click(`document.querySelector(".dock .composer [aria-label='Thêm']")`, "plus"); await sleep(400); await click(item("Connectors"), "conn"); });
+    // Menu + → "Kỹ năng & kết nối" (một mục, hai tab): mở từng tab.
+    const tab = (t) => `[...document.querySelectorAll(".cm-tabs [role=tab]")].find((e) => e.textContent.includes(${JSON.stringify(t)}))`;
+    for (const [name, k] of [["Kỹ năng", "skills"], ["Kết nối", "conn"]]) {
+      await tryOpen(`${tag} menu + › Kỹ năng & kết nối › ${name}`, async () => {
+        await click(`document.querySelector(".dock .composer [aria-label='Thêm']")`, "plus"); await sleep(400);
+        await click(item("Kỹ năng & kết nối"), "hub"); await sleep(400); await click(tab(name), k);
+      });
+    }
     await tryOpen(`${tag} chọn micro`, () => click(`document.querySelector(".dock [aria-label='Chọn micro']")`, "mic"));
     await tryOpen(`${tag} chọn model`, () => click(`document.querySelector(".dock .model-btn")`, "model"));
     await tryOpen(`${tag} mức nỗ lực`, async () => { await click(`document.querySelector(".dock .model-btn")`, "model"); await sleep(400); await hover(`[...document.querySelectorAll(".model-menu .menu-item")].find((e) => /nỗ lực|Effort/i.test(e.textContent))`); await sleep(300); if (!(await ev(`!!document.querySelector(".model-sub")`))) throw new Error("menu con không mở"); });
@@ -330,8 +336,13 @@ const runSize = async (size, theme) => {
       const item = (t) => `[...document.querySelectorAll(".plus-menu .menu-item")].find((e) => e.textContent.includes(${JSON.stringify(t)}))`;
       await tryOpen("Dự án · chọn model", () => click(`document.querySelector(".pj-compose .model-btn")`, "pj model"));
       await tryOpen("Dự án · menu +", () => click(plus, "pj plus"));
-      await tryOpen("Dự án · menu + › Kho kỹ năng", async () => { await click(plus, "pj plus"); await sleep(400); await click(item("Kho kỹ năng"), "skills"); });
-      await tryOpen("Dự án · menu + › Connectors", async () => { await click(plus, "pj plus"); await sleep(400); await click(item("Connectors"), "conn"); });
+      const tab = (t) => `[...document.querySelectorAll(".cm-tabs [role=tab]")].find((e) => e.textContent.includes(${JSON.stringify(t)}))`;
+      for (const [name, k] of [["Kỹ năng", "skills"], ["Kết nối", "conn"]]) {
+        await tryOpen(`Dự án · menu + › Kỹ năng & kết nối › ${name}`, async () => {
+          await click(plus, "pj plus"); await sleep(400);
+          await click(item("Kỹ năng & kết nối"), "hub"); await sleep(400); await click(tab(name), k);
+        });
+      }
       // Gõ @ trong ô soạn của dự án: menu chọn connector mở ngay dưới ô (trước đây neo vào .main, nằm ngoài màn hình mà Enter vẫn bị chặn).
       await tryOpen("Dự án · menu @ connector", async () => {
         await click(`document.querySelector(".pj-compose textarea")`, "pj textarea"); await P("Input.insertText", { text: "@" }); await sleep(600);

@@ -42,7 +42,7 @@ html body .btn.dark.ext-stop{align-self:flex-start;display:inline-flex;align-ite
 }
 .cv-hello {text-align:center;text-wrap:balance
 }
-.cv-card:hover {transform:translateY(-2px);box-shadow:0 0 0 .5px var(--gl-hair),var(--gl-shadow),inset 1px 1.5px 2px -1px rgba(255,255,255,.8)
+.cv-card:hover {box-shadow:0 0 0 .5px var(--gl-hair),var(--gl-shadow),inset 1px 1.5px 2px -1px rgba(255,255,255,.8)
 }
 [data-theme="dark"] .cv-card {box-shadow:0 0 0 .5px var(--gl-hair),var(--gl-shadow-small),inset 1px 1.5px 2px -1px rgba(255,255,255,.14)
 }

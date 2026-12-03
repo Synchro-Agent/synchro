@@ -251,7 +251,7 @@ input,textarea{font:inherit;color:inherit;outline:0}
 .send:disabled{opacity:.4;cursor:default}
 .chips{display:flex;gap:8px;margin-top:20px;animation:rise .6s .16s var(--ease) backwards}
 .chip{display:flex;align-items:center;gap:8px;padding:0 12px;border:.5px solid var(--border-strong);font-size:var(--fs-2);color:var(--text-2)}
-.chip:hover{background:var(--hover);color:var(--text);transform:translateY(-1px)}
+.chip:hover{background:var(--hover);color:var(--text)}
 
 .menu{position:absolute;min-width:224px;background:var(--card);border-radius:var(--r-menu);box-shadow:var(--shadow);padding:6px;z-index:var(--z-pop);animation:pop .16s var(--ease) backwards;transform-origin:bottom left}
 .menu.down{transform-origin:top right}
@@ -405,7 +405,7 @@ input,textarea{font:inherit;color:inherit;outline:0}
 .rd{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--text-3);margin-top:2px;flex:none;position:relative}
 .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
 .plan{border:.5px solid var(--border-strong);border-radius:var(--r-card);padding:16px;display:flex;flex-direction:column;gap:10px;transition:transform .2s var(--ease),box-shadow .2s}
-.plan:hover{transform:translateY(-2px);box-shadow:var(--shadow)}.plan.hl{border:1.5px solid var(--accent)}
+.plan:hover{box-shadow:var(--shadow)}.plan.hl{border:1.5px solid var(--accent)}
 .kbd{font-family:var(--font-sans)}
 .codeblock{border:.5px solid var(--border-strong);border-radius:var(--r-plate);margin:12px 0;overflow:hidden;font-family:var(--font-sans)}
 .cb-head{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;font-size:var(--fs-1);color:var(--text-3);background:var(--hover)}
@@ -448,8 +448,6 @@ input,textarea{font:inherit;color:inherit;outline:0}
 .menu.out{pointer-events:none}
 .lw{display:contents}.closing .overlay{pointer-events:none}
 .icon-btn,.btn,.nav-item,.chat-item,.menu-item,.chip,.send,.sk-chat{transition:background-color .15s,color .15s,transform .12s var(--ease),opacity .15s}
-.icon-btn:active,.btn:active,.send:active{transform:scale(.93)}
-.nav-item:active,.chip:active{transform:scale(.98)}
 :focus-visible{outline:2px solid var(--toggle-on);outline-offset:2px;}
 input:focus-visible,textarea:focus-visible{outline:none}
 @keyframes shim{from{background-position:200% 0}to{background-position:-200% 0}}
@@ -567,7 +565,7 @@ html[data-chat-font="System"] .ai-msg,html[data-chat-font="System"] .sk-ai{font-
 .starter b{font-size:var(--fs-3);font-weight:500;color:var(--text)}
 .starter span{font-size:var(--fs-label);color:var(--text-3);line-height:1.4}
 .starter:hover{background:color-mix(in srgb,var(--mc) 8%,var(--card));border-color:color-mix(in srgb,var(--mc) 40%,transparent)}
-.starter:active{transform:scale(.98)}
+
 .dock-mode{display:flex;width:min(var(--thread-w,768px),calc(100% - 48px));margin-bottom:6px}
 /* Chip thư viện dưới câu trả lời. */
 .lib-chip{cursor:pointer;font:inherit;font-size:var(--fs-1)}
@@ -615,7 +613,7 @@ html[data-chat-font="System"] .ai-msg,html[data-chat-font="System"] .sk-ai{font-
 .av-edit:hover .avatar{background:#1f1f1e;color:transparent}
 .av-edit:hover .avatar img{filter:brightness(.45)}
 .av-edit:hover .av-pen{opacity:1;transform:none}
-.av-edit:active{transform:scale(.96)}
+
 .upl-err{font-style:normal;font-size:var(--fs-label);color:#e5484d;margin:-4px 0 10px}
 .modal.crop{width:min(400px,94vw)}
 .crop-stage{position:relative;margin:16px auto 0;overflow:hidden;border-radius:var(--r-card);background:#000;cursor:grab;touch-action:none;user-select:none}
@@ -755,9 +753,6 @@ html[data-chat-font="System"] .ai-msg,html[data-chat-font="System"] .sk-ai{font-
 .code-view .dock::before{display:none}
 .code-view .dock{padding:0 24px 20px}
 .code-view .dock .composer{width:min(1040px,100%);margin:0 auto}
-html[data-theme="light"] .code-view .sidebar{--gl-fill:rgba(255,255,255,.72)}
-/* Thanh bên ở Code cùng tông với các trang khác: nền chấm không được làm xám mặt kính, chữ nhãn mục mới đủ tương phản. */
-html[data-theme="dark"] .code-view .sidebar{--gl-fill:rgba(20,21,18,.9)}
 
 /* ===== Synchro Code view ===== */
 .cv{flex:1;min-height:0;display:flex;position:relative;z-index:1}
@@ -1244,8 +1239,7 @@ table{font-variant-numeric:tabular-nums}h1,h2,h3{text-wrap:balance}
   background:linear-gradient(-75deg,oklch(from var(--background) l c h / 10%),oklch(from var(--background) l c h / 35%),oklch(from var(--background) l c h / 10%));
   box-shadow:inset 0 1px 1px oklch(from var(--background) l c h / 70%),inset 0 -1px 1px oklch(from var(--foreground) l c h / 6%),0 0 0 .5px oklch(from var(--foreground) l c h / 16%),0 2px 4px -2px oklch(from var(--foreground) l c h / 18%);
   transition:transform .25s cubic-bezier(.22,1,.36,1),box-shadow .25s,background .25s,color .25s}
-.auth-chip:hover{transform:translateY(-1px)}
-.auth-chip:active{transform:scale(.96)}
+
 .auth-chip.on{color:var(--background);background:var(--foreground);box-shadow:0 0 0 .5px var(--foreground),0 6px 14px -6px oklch(from var(--foreground) l c h / 55%)}
 .auth-field-err{margin:0 0 10px 4px;font-size:var(--fs-label);color:#e5484d}
 @keyframes auth-rim{to{--orb-a:360deg}}
@@ -1965,7 +1959,7 @@ b,strong{font-weight:560}
 .vm-state.work i{background:#8fe3b0;box-shadow:0 0 10px #8fe3b0;animation:pjpulse 1s ease-in-out infinite}
 /* Icon công cụ ở trang chính: chỉ giữ icon, không nền màu */
 .sp-tcard .sp-tic svg{transition:transform .35s var(--ease)}
-.sp-tcard:hover .sp-tic svg{transform:translateY(-1px)}
+
 
 /* Tab Code trống (nền động phía sau): các nút dưới khung chat có lớp kính mờ riêng để luôn đọc rõ */
 
@@ -2434,7 +2428,7 @@ b,strong{font-weight:560}
 /* ---------------------------------------------------------------- Artifact: thẻ trong tin nhắn */
 .art-card{display:flex;align-items:center;gap:12px;width:100%;max-width:440px;margin:12px 0;padding:10px 14px 10px 10px;border-radius:var(--r-card);border:.5px solid var(--border-strong);background:var(--card);text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .1s}
 .art-card:hover{border-color:var(--text-3);box-shadow:var(--shadow-input)}
-.art-card:active{transform:scale(.995)}
+
 .art-card.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
 /* Bản sửa artifact (SEARCH/REPLACE) không áp được: viền và chữ đỏ, kèm nút nhờ viết lại toàn bộ. */
 .art-card-wrap{display:block}
@@ -2522,7 +2516,7 @@ html body .scroll-down.gen{left:50%;translate:-50% 0;width:auto;padding:0 14px 0
 /* ---------------------------------------------------------------- Artifact: trang Artifacts */
 .art-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
 .art-tile{border-radius:var(--r-card);border:.5px solid var(--border-strong);background:var(--card);overflow:hidden;cursor:pointer;transition:box-shadow .15s,transform .15s;text-align:left}
-.art-tile:hover{box-shadow:var(--shadow);transform:translateY(-1px)}
+.art-tile:hover{box-shadow:var(--shadow)}
 .art-tile.sk{height:206px;background:linear-gradient(90deg,var(--hover),var(--active),var(--hover));background-size:200% 100%;animation:skel 1.2s linear infinite;cursor:default}
 @keyframes skel{to{background-position:-200% 0}}
 .art-thumb{position:relative;height:140px;overflow:hidden;background:#fff;border-bottom:.5px solid var(--border)}
@@ -2861,7 +2855,7 @@ html body .menu.art-style-menu{--gl-fill:var(--card);background:var(--card);min-
 .deck-thumbs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;flex:none;scrollbar-width:thin}
 .deck-th{flex:none;display:flex;flex-direction:column;gap:4px;border:0;background:none;padding:0;cursor:pointer;text-align:left}
 .deck-th-in{display:block;width:132px;height:74.25px;border-radius:6px;overflow:hidden;position:relative;background:#fff;box-shadow:0 0 0 .5px var(--border-strong);transition:box-shadow .15s,transform .15s var(--ease)}
-.deck-th:hover .deck-th-in{transform:translateY(-1px)}
+
 .deck-th.on .deck-th-in{box-shadow:0 0 0 2px var(--text)}
 .deck-th-frame{position:absolute;left:0;top:0;width:1280px;height:720px;border:0;transform:scale(.103125);transform-origin:0 0;pointer-events:none}
 .deck-th em{font-style:normal;font-size:var(--fs-1);color:var(--text-3);padding-left:2px}
@@ -4118,6 +4112,18 @@ html[data-sess] .boot>*{visibility:visible}
 .boot-nav>:last-child{width:34px;height:8px;border-radius:4px;opacity:.7}
 .boot-me{width:36px;height:36px;border-radius:50%;margin-top:auto}
 .boot-side{width:266px;flex:none;display:flex;padding:var(--side-y,16px) 10px 10px 0}
+/* Từ 761px: khung viên thuốc và bảng bên đúng số đo của app thật (synchro-ds.css, phần kính lỏng): đặc, không làm
+   mờ. */
+@media (min-width:761px){
+  .boot-rail{position:relative;padding:calc(var(--side-y) + var(--rail-frame) / 2 - 18px) 0
+    calc(var(--rail-g) + var(--rail-frame) / 2 - 18px)}
+  .boot-rail::before{content:"";position:absolute;z-index:0;top:var(--side-y);bottom:var(--rail-g);left:var(--rail-g);
+    width:var(--rail-frame);border-radius:calc(var(--rail-frame) / 2);background:var(--lg-solid);
+    box-shadow:var(--lg-shadow)}
+  .boot-rail>*{position:relative}
+  .boot-side{padding-bottom:var(--rail-g)}
+  .boot-side .boot-panel{padding-top:calc(var(--rail-frame) / 2 - 18px)}
+}
 .boot-panel{flex:1;min-width:0;display:flex;flex-direction:column;padding:0 10px;border-radius:var(--r-panel,24px);background:var(--ds-plate,var(--card));box-shadow:inset 0 0 0 1px var(--ds-line,var(--border))}
 .boot-logo{width:84px;height:20px;margin:8px 0 8px 6px;border-radius:6px}
 .boot-search{height:32px;border-radius:var(--r-pill);flex:none}
