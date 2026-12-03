@@ -3594,7 +3594,6 @@ button.bn-box{display:grid;place-items:center;padding:0;cursor:pointer;color:#ff
 /* vùng chính */
 .bw-count span{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap}
 .bw-count b{font-weight:600;color:var(--text-2);font-variant-numeric:tabular-nums}
-.bw-graph .bn-off{position:absolute;left:12px;top:12px;margin:0;max-width:min(440px,calc(100% - 160px));font-size:var(--fs-label);line-height:1.5}
 
 /* ghi chú: đường dẫn, thao tác, tiêu đề, thuộc tính, nội dung */
 .bw-reader .bn-note{display:block;max-width:720px;margin:0 auto;padding:0;max-height:none;overflow:visible;background:none;border-radius:0;box-shadow:none}

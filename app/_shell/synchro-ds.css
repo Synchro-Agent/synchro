@@ -116,9 +116,11 @@ html[data-theme=dark] body .toggle:not(.on):not(.auth-root *)::after{background:
 :where(input[type=range]):not(:where(.auth-root *)){-webkit-appearance:none;appearance:none;height:4px;margin:8px 0;border-radius:var(--r-pill);cursor:pointer;
   background:linear-gradient(90deg,var(--ds-ink) var(--p,0%),var(--ds-line-2) var(--p,0%));accent-color:var(--ds-ink)}
 :where(input[type=range]):not(:where(.auth-root *))::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--ds-thumb);
-  box-shadow:0 0 0 1px var(--ds-thumb-ring),0 1px 3px rgba(0,0,0,.3);transition:transform var(--ds-fast) var(--ds-ease)}
+  box-shadow:0 0 0 1px var(--ds-thumb-ring),0 1px 3px rgba(0,0,0,.3);transition:box-shadow var(--ds-fast) var(--ds-ease)}
 :where(input[type=range]):not(:where(.auth-root *))::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--ds-thumb);box-shadow:0 0 0 1px var(--ds-thumb-ring),0 1px 3px rgba(0,0,0,.3)}
-:where(input[type=range]):not(:where(.auth-root *)):active::-webkit-slider-thumb{transform:scale(1.12)}
+/* Kéo: núm không phóng to (một ngôn ngữ rê / bấm cho cả app), chỉ hiện quầng mực mờ quanh núm. */
+:where(input[type=range]):not(:where(.auth-root *)):active::-webkit-slider-thumb{
+  box-shadow:0 0 0 1px var(--ds-thumb-ring),0 0 0 4px color-mix(in srgb,var(--ds-ink) 16%,transparent),0 1px 3px rgba(0,0,0,.3)}
 :where(input[type=range]):not(:where(.auth-root *)):focus-visible{outline:0}
 :where(input[type=range]):not(:where(.auth-root *)):focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 1px var(--ds-thumb-ring),0 0 0 4px color-mix(in srgb,var(--ds-ink) 28%,transparent),0 1px 3px rgba(0,0,0,.3)}
 /* Bộ chọn đoạn (Cài đặt, Kho kỹ năng…): rãnh trũng, mục chọn là tấm mực. */

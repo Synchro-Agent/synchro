@@ -15,7 +15,16 @@ export type MemCfg = { gen: boolean; sens: boolean; autoIns: boolean };
 // Bảng user_memory: db/migrations/001_baseline.sql (bộ chạy migration tạo khi mở cơ sở dữ liệu).
 const t = () => db();
 const MAX = 200;
-export const memCfg = (uid: string): MemCfg => { try { return { gen: true, sens: false, autoIns: true, ...(JSON.parse(getSetting(`mem:${uid}`, "{}")) as Partial<MemCfg>) }; } catch { return { gen: true, sens: false, autoIns: true }; } };
+// Học từ đoạn chat luôn bật (chủ sở hữu: bộ nhớ không có nút tắt ở đâu cả; muốn không lưu thì dùng đoạn chat ẩn danh,
+// hoặc xóa từng mục): giá trị gen:false cũ còn lưu trong cài đặt bị bỏ qua.
+export const memCfg = (uid: string): MemCfg => {
+  try {
+    return { sens: false, autoIns: true, ...(JSON.parse(getSetting(`mem:${uid}`, "{}")) as Partial<MemCfg>), gen: true };
+  } catch (e) {
+    console.warn("[memory] cài đặt bộ nhớ hỏng, dùng mặc định:", (e as Error).message);
+    return { gen: true, sens: false, autoIns: true };
+  }
+};
 export const setMemCfg = (uid: string, p: Partial<MemCfg>) => setSetting(`mem:${uid}`, JSON.stringify({ ...memCfg(uid), ...p }));
 export const listMemory = (uid: string): Mem[] =>
   (t().prepare("SELECT * FROM user_memory WHERE user_id = ? ORDER BY created_at").all(uid) as { id: string; content: string; created_at: number; source: string }[]).map((r) => ({ id: r.id, content: r.content, createdAt: r.created_at, source: r.source }));

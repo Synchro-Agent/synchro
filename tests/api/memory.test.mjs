@@ -61,12 +61,9 @@ const n = items.length;
 await run("Tên mình là Người Ẩn, mình thích bí mật", { incognito: true });
 await sleep(1500);
 ok((await me("GET", "/api/memory")).j.items.length === n, "chế độ ẩn danh → không học, không lưu");
-await me("POST", "/api/memory", { cfg: { gen: false } });
-await run("Tên mình là Người Khác, mình thích đi bộ");
-await sleep(1500);
-r = await me("GET", "/api/memory");
-ok(r.j.cfg.gen === false && r.j.items.length === n, "tắt \"Tự rút bộ nhớ\" → không thêm mục mới", JSON.stringify(r.j.items.map((x) => x.content)));
-await me("POST", "/api/memory", { cfg: { gen: true } });
+// Không còn nút tắt học từ đoạn chat: lời gọi cũ gửi gen:false không đổi gì.
+r = await me("POST", "/api/memory", { cfg: { gen: false } });
+ok(r.j.cfg.gen === true, "gửi gen:false cũ → học từ đoạn chat vẫn bật", JSON.stringify(r.j.cfg));
 
 console.log("4. Tìm kiếm trên web (khóa API)");
 const wr = await run("Tin mới hôm nay về AI #web");

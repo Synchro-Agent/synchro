@@ -266,7 +266,7 @@ export function MemModal({ mem, onClose, onDelete }: { mem: { id: number; conten
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal pj-modal">
         <h2>Bộ nhớ dự án</h2>
-        <p className="pj-hint">Synchro tự ghi nhớ thông tin bền vững từ các đoạn chat trong dự án này. Bạn có thể xóa bất kỳ mục nào. Tắt bằng mục Tạo bộ nhớ từ đoạn chat trong Cài đặt.</p>
+        <p className="pj-hint">Synchro tự ghi nhớ thông tin bền vững từ các đoạn chat trong dự án này. Bạn có thể xóa bất kỳ mục nào; đoạn chat ẩn danh không được ghi nhớ.</p>
         {mem.length === 0 ? <p className="muted" style={{ margin: "18px 0" }}>Bộ nhớ dự án sẽ hiển thị ở đây sau vài đoạn chat.</p> : (
           <div className="pj-memlist">{mem.map((m) => <div key={m.id} className="pj-memitem"><span>{m.content}</span><button className="icon-btn" aria-label="Xóa" onClick={() => onDelete(m.id)}><I.Trash size={15} /></button></div>)}</div>
         )}
@@ -404,7 +404,7 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
           <BulkBar b={bkC} acts={chatActs} noun="đoạn chat" /></>
         ))}
         {tab === "ins" && <div className="pj-note"><p className={`pj-ins ${proj.ins ? "" : "muted"}`}>{proj.ins || "Thêm hướng dẫn để điều chỉnh câu trả lời của Synchro"}</p></div>}
-        {tab === "mem" && (mem.length === 0 ? <div className="pj-note"><p className="muted">Bộ nhớ dự án sẽ hiển thị ở đây sau vài đoạn chat. Tắt bằng mục Tạo bộ nhớ từ đoạn chat trong Cài đặt.</p></div> : <><div className="bk-head"><span className="bk-head-n">{mem.length} mục</span><BulkButton b={bkM} compact /></div><ul className="pj-mem pj-list">{pgMem.items.map((m) => <li key={m.id} {...bulkRow(bkM, m)}>{bkM.on && <BulkCheck on={bkM.has(m)} />}{m.content}</li>)}</ul><PageBar pg={pgMem} /><BulkBar b={bkM} acts={memActs} noun="mục" /></>)}
+        {tab === "mem" && (mem.length === 0 ? <div className="pj-note"><p className="muted">Bộ nhớ dự án sẽ hiển thị ở đây sau vài đoạn chat.</p></div> : <><div className="bk-head"><span className="bk-head-n">{mem.length} mục</span><BulkButton b={bkM} compact /></div><ul className="pj-mem pj-list">{pgMem.items.map((m) => <li key={m.id} {...bulkRow(bkM, m)}>{bkM.on && <BulkCheck on={bkM.has(m)} />}{m.content}</li>)}</ul><PageBar pg={pgMem} /><BulkBar b={bkM} acts={memActs} noun="mục" /></>)}
         {tab === "skills" && canSkills && <ProjectSkills pid={proj.id} say={say} />}
         {tab === "ctx" && (
           <section className="pj-ctx">

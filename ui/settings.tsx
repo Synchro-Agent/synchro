@@ -503,7 +503,7 @@ function Capabilities({ go }: { go: (t: string) => void }) {
 type MemItem = { id: string; content: string; createdAt: number; source: string };
 function Memory() {
   const app = useApp();
-  const [st, setSt] = useState<{ items: MemItem[]; cfg: { gen: boolean; sens: boolean } } | null>(null);
+  const [st, setSt] = useState<{ items: MemItem[]; cfg: { sens: boolean } } | null>(null);
   const [imp, setImp] = useState(false);
   const [txt, setTxt] = useState("");
   const call = async (method: string, body?: unknown, q = "") => {
@@ -521,15 +521,14 @@ function Memory() {
     if (old.length) setOld([]);
     void call("GET");
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const cfg = st?.cfg ?? { gen: true, sens: false };
+  const cfg = st?.cfg ?? { sens: false };
   const mems = st?.items ?? [];
   const PROMPT = "Export all of my stored memories and any context you've learned about me from past conversations. Preserve my words verbatim, especially for instructions and preferences.";
   return (
     <>
       <H first>Long-term memory</H>
       <p className="d" style={{ margin: "-4px 0 10px" }}>Lasting facts Synchro remembers about you (name, work, preferences). They feed the brain’s “About you” note and every chat.</p>
-      <Row t="Generate memory from chats" d={<>Allow Synchro to remember lasting details from your chats (name, work, preferences) and use them in later chats.</>} top><Toggle on={cfg.gen} set={(v) => void call("POST", { cfg: { gen: v } })} /></Row>
-      <Row t="Include sensitive topics in memory" d={<>Allow Synchro to save details about sensitive topics like health conditions or religious beliefs to memory.</>}><Toggle on={cfg.sens} set={(v) => void call("POST", { cfg: { sens: v } })} /></Row>
+      <Row t="Include sensitive topics in memory" d={<>Allow Synchro to save details about sensitive topics like health conditions or religious beliefs to memory.</>} top><Toggle on={cfg.sens} set={(v) => void call("POST", { cfg: { sens: v } })} /></Row>
       <Row t="Import memory from other AI providers" d={<>Bring relevant context and data from another AI provider to Synchro. We&apos;ll provide a prompt you can use to fetch the memory from your other account.</>}><button className="btn" onClick={() => setImp(true)}>Start import</button></Row>
       {st === null ? <SettingsSkeleton groups={1} rows={5} /> : mems.length === 0 ? <div className="empty" style={{ marginTop: 100 }}>No memories yet</div> : (
         <>

@@ -198,7 +198,6 @@ export const FX_VI2EN: Record<string, string> = {
   "Khám phá bộ não": "Explore the brain",
   "Ghi chú mới": "New note",
   "Bộ não tự lớn lên sau mỗi đoạn chat: chủ đề, tên riêng và chân dung của bạn sẽ hiện ở đây.": "The brain grows after every chat: your topics, entities and portrait show up here.",
-  "Đang tắt học từ đoạn chat (Cài đặt → Bộ não), nên bộ não không lớn thêm.": "Learning from chats is off (Settings → Brain), so the brain isn't growing.",
   "Synchro sẽ tự cập nhật hướng dẫn từ các đoạn chat": "Synchro will update your instructions from your chats",
   "Đã tắt tự cập nhật hướng dẫn": "Automatic instruction updates are off",
   "Xóa toàn bộ bộ não?": "Delete the whole brain?",
@@ -327,8 +326,9 @@ Object.assign(FX_VI2EN, {
   "Mỗi tài khoản giữ tối đa 3 giọng riêng. Hãy xóa bớt một giọng rồi tạo lại.": "Each account can keep up to 3 private voices. Delete one, then try again.",
 });
 Object.assign(FX_VI2EN, {
-  "Synchro tự ghi nhớ thông tin bền vững từ các đoạn chat trong dự án này. Bạn có thể xóa bất kỳ mục nào. Tắt bằng mục Tạo bộ nhớ từ đoạn chat trong Cài đặt.": "Synchro remembers lasting details from chats in this project. You can delete any item. Turn it off with Generate memory from chats in Settings.",
-  "Bộ nhớ dự án sẽ hiển thị ở đây sau vài đoạn chat. Tắt bằng mục Tạo bộ nhớ từ đoạn chat trong Cài đặt.": "Project memory appears here after a few chats. Turn it off with Generate memory from chats in Settings.",
+  "Synchro tự ghi nhớ thông tin bền vững từ các đoạn chat trong dự án này. Bạn có thể xóa bất kỳ mục nào; đoạn chat ẩn danh không được ghi nhớ.":
+    "Synchro remembers lasting details from chats in this project. You can delete any item; incognito chats are never remembered.",
+  "Bộ nhớ dự án sẽ hiển thị ở đây sau vài đoạn chat.": "Project memory appears here after a few chats.",
 });
 Object.assign(FX_VI2EN, {
   "Phiên Code": "Code sessions", "Đã lưu trữ": "Archived", "Sắp ra mắt": "Coming soon", "Sắp có trên": "Coming to",
