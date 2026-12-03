@@ -303,10 +303,10 @@ async function skillSet(user: UserRow, body: Record<string, any>, messages: unkn
 }
 
 type Who = { user: UserRow };
-// Bộ não tổng hợp: kéo vài ghi chú liên quan nhất tới câu hỏi vào tầng động (chat lẫn Synchro Code; không trong đoạn chat ẩn danh).
-// Bộ nhớ luôn bật: cờ memory cũ của trình duyệt (body.memory) không còn được đọc.
-// Câu chào, cảm ơn không có gì để nhớ lại. Đo riêng để biết phần chuẩn bị của lượt nằm ở đâu.
-// Kết hợp từ khóa và nghĩa (embedding bằng khóa OpenAI / Gemini sẵn có), có ngân sách thời gian; không có khóa thì như trước, chỉ từ khóa.
+// Bộ não tổng hợp: kéo vài ghi chú liên quan nhất tới câu hỏi vào tầng động (chat lẫn Synchro Code; không trong
+// đoạn chat ẩn danh). Bộ nhớ luôn bật: cờ memory cũ của trình duyệt (body.memory) không còn được đọc. Câu chào, cảm
+// ơn không có gì để nhớ lại. Đo riêng để biết phần chuẩn bị của lượt nằm ở đâu. Kết hợp từ khóa và nghĩa (embedding
+// bằng khóa OpenAI / Gemini sẵn có), có ngân sách thời gian; không có khóa thì như trước, chỉ từ khóa.
 const recallOf = async (body: Record<string, any>, u: UserRow, conv?: string) => { // eslint-disable-line @typescript-eslint/no-explicit-any
   if (!useProfile(body) || body.incognito) return "";
   if (routeTask(routeInput(body, u)) === "chat") return "";
@@ -1044,10 +1044,9 @@ async function chatTurn(
     const code = !!cs?.caps.code && t.kind !== "mock";
     // read_ref: đọc dữ liệu lớn đã lưu theo tham chiếu (ở lượt này hoặc các lượt trước, kể cả khi đổi model).
     const refs = !!skills && t.kind !== "mock" && (!!sess || code || /\bref_[\w-]{6,}/.test(JSON.stringify(prep.messages)));
-    // Tìm kiếm trên web luôn bật (không còn nút tắt ở khung soạn; quản trị viên vẫn chặn được bằng quyền web): công cụ tìm web
-    // phía máy chủ của Anthropic / OpenAI; Gemini dùng web_search của Synchro
-    // (Google Search qua API gốc của Gemini).
-    // Grok / DeepSeek dùng web_search của Synchro (API Responses của chính hãng có công cụ tìm web).
+    // Tìm kiếm trên web luôn bật (không còn nút tắt ở khung soạn; quản trị viên vẫn chặn được bằng quyền web): công
+    // cụ tìm web phía máy chủ của Anthropic / OpenAI; Gemini dùng web_search của Synchro (Google Search qua API gốc
+    // của Gemini). Grok / DeepSeek dùng web_search của Synchro (API Responses của chính hãng có công cụ tìm web).
     const synWeb = t.kind === "google" || t.kind === "xai" || t.kind === "deepseek";
     const web = !!skills && can(c.user, "web") && (t.kind === "anthropic" || t.kind === "openai" || synWeb);
     const brain = t.kind !== "mock" && brainOn(body, c.user);

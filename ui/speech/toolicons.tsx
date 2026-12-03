@@ -1,6 +1,6 @@
-// Icon các công cụ Speech: Phosphor Regular như phần còn lại của app (ui/phosphor-data.ts). Rê chuột vào thẻ / mục chứa icon thì icon biến
-// sang một icon cùng nghĩa (morphicons, ui/morph.tsx) — vd. chữ Aa thành loa (đọc văn bản), ký hiệu dịch thành loa (lồng tiếng). Dùng chung cho
-// trang chính, tab trên điện thoại và mục con ở thanh bên.
+// Icon các công cụ Speech: Phosphor Regular như phần còn lại của app (ui/phosphor-data.ts). Rê chuột vào thẻ / mục
+// chứa icon thì icon biến sang một icon cùng nghĩa (morphicons, ui/morph.tsx) — vd. chữ Aa thành loa (đọc văn bản),
+// ký hiệu dịch thành loa (lồng tiếng). Dùng chung cho trang chính, tab trên điện thoại và mục con ở thanh bên.
 import React from "react";
 import { HoverMorph } from "../morph";
 import type { SpeechTool } from "../../shared/speech/data";

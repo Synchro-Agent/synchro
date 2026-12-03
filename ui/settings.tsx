@@ -498,7 +498,8 @@ function Capabilities({ go }: { go: (t: string) => void }) {
   );
 }
 
-// Bộ nhớ lưu ở máy chủ (server/memory.ts): Synchro tự rút từ các cuộc trò chuyện và đưa vào mỗi lượt chat (luôn bật, trừ đoạn chat ẩn danh).
+// Bộ nhớ lưu ở máy chủ (server/memory.ts): Synchro tự rút từ các cuộc trò chuyện và đưa vào mỗi lượt chat (luôn
+// bật, trừ đoạn chat ẩn danh).
 type MemItem = { id: string; content: string; createdAt: number; source: string };
 function Memory() {
   const app = useApp();

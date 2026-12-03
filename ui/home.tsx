@@ -589,12 +589,19 @@ const Composer = memo(function Composer(p: {
   ]).then(([s, l]) => { setSkq(""); setSkl([...l.filter((x) => x.enabled && x.mine?.enabled !== false).map((x) => ({ id: `lib-${x.slug}`, label: x.name, lib: true, cat: !!x.catalogId?.startsWith("cd:") })), ...s.filter((x) => x.enabled).map((x) => ({ id: x.name, label: x.name }))]); });
   // Danh sách hỏng (mạng, máy chủ lỗi): báo "Không tải được · Thử lại" thay vì để như "chưa có connector nào".
   const loadCx = () => fetch("/api/connectors").then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((j) => setCx(j)).catch(() => setCx({ connectors: [], err: true }));
-  const showSub = (k: NonNullable<typeof sub>) => { setSub(k); if (k === "skills") void loadSkl(); if (k === "conn" || k === "access") void loadCx(); };
+  const showSub = (k: NonNullable<typeof sub>) => {
+    setSub(k);
+    if (k === "skills") void loadSkl();
+    if (k === "conn" || k === "access") void loadCx();
+  };
   const openSub = (k: NonNullable<typeof sub>) => (sub === k ? setSub(null) : showSub(k));
-  // Kỹ năng và Connectors chung một mục (một menu con có hai tab); tài khoản chỉ được dùng một trong hai thì chỉ có tab đó.
+  // Kỹ năng và Connectors chung một mục (một menu con có hai tab); tài khoản chỉ được dùng một trong hai thì chỉ
+  // có tab đó.
   const canSkills = perms?.features.skills !== false, canConn = perms?.features.connectors !== false;
   const hubTab = !canConn ? "skills" : !canSkills ? "conn" : plusTab;
   const pickTab = (k: "skills" | "conn") => { setPlusTab(k); showSub(k); };
+  const hubOpen = sub === "skills" || sub === "conn" || sub === "access";
+  const hubName = canSkills && canConn ? "Kỹ năng & kết nối" : canSkills ? "Kho kỹ năng" : "Connectors";
   // Composio của bạn đã liên kết và đang chạy (có trong lượt chat): thêm vào các thao tác chung như quyền dùng công cụ.
   const cxMain = cx?.composio?.state === "linked" && cx.composio.connector?.status === "ok" ? cx.composio.connector : null;
   const cxPatch = async (id: string, body: Record<string, unknown>) => {
@@ -834,10 +841,9 @@ const Composer = memo(function Composer(p: {
           ) : <button className="menu-item" onClick={() => { setMenu(false); p.onProject!(undefined); }}><I.Layers />Tạo dự án để thêm vào</button>)}
           {(canSkills || canConn) && <>
             <hr />
-            <button className={`menu-item${sub === "skills" || sub === "conn" || sub === "access" ? " on" : ""}`} aria-haspopup="menu"
-              aria-expanded={sub === "skills" || sub === "conn" || sub === "access"}
-              onClick={() => (sub === "skills" || sub === "conn" || sub === "access" ? setSub(null) : showSub(hubTab))}>
-              <I.Plugins />{canSkills && canConn ? "Kỹ năng & kết nối" : canSkills ? "Kho kỹ năng" : "Connectors"}
+            <button className={`menu-item${hubOpen ? " on" : ""}`} aria-haspopup="menu" aria-expanded={hubOpen}
+              onClick={() => (hubOpen ? setSub(null) : showSub(hubTab))}>
+              <I.Plugins />{hubName}
               <span className="sc"><I.ChevronR size={16} /></span>
             </button>
           </>}
@@ -845,12 +851,13 @@ const Composer = memo(function Composer(p: {
             && <PluginMenu chat={deskChat} say={say} onBack={() => setSub(null)} onClose={() => setMenu(false)} />}
           {sub && sub !== "plugins" && (
             <div className="menu cm-fly" role="menu">
-              <button className="menu-item cm-back" onClick={() => setSub(sub === "access" ? "conn" : null)}><I.ChevronL size={16} />
-                {sub === "access" ? "Quyền dùng công cụ" : canSkills && canConn ? "Kỹ năng & kết nối" : sub === "skills" ? "Kho kỹ năng" : "Connectors"}</button>
+              <button className="menu-item cm-back" onClick={() => setSub(sub === "access" ? "conn" : null)}>
+                <I.ChevronL size={16} />{sub === "access" ? "Quyền dùng công cụ" : hubName}</button>
               {sub !== "access" && canSkills && canConn && (
                 <div className="seg cm-tabs" role="tablist" aria-label="Kỹ năng & kết nối">
                   {(["skills", "conn"] as const).map((k) => (
-                    <button key={k} role="tab" aria-selected={sub === k} className={sub === k ? "on" : ""} onClick={() => pickTab(k)}>
+                    <button key={k} role="tab" aria-selected={sub === k} className={sub === k ? "on" : ""}
+                      onClick={() => pickTab(k)}>
                       {trc(k === "skills" ? "Kỹ năng" : "Kết nối", "tab menu +")}</button>))}
                 </div>)}
               {sub === "skills" && (<>

@@ -1,5 +1,6 @@
-// Bộ nhớ thật và tìm web (npm run dev:mock): bộ nhớ lưu ở máy chủ theo từng người, tự rút từ cuộc trò chuyện, luôn đưa vào lượt
-// chat (không còn nút tắt), không dùng / không học khi ẩn danh; tìm web luôn bật công cụ tìm web phía máy chủ của hãng.
+// Bộ nhớ thật và tìm web (npm run dev:mock): bộ nhớ lưu ở máy chủ theo từng người, tự rút từ cuộc trò chuyện, luôn
+// đưa vào lượt chat (không còn nút tắt), không dùng / không học khi ẩn danh; tìm web luôn bật công cụ tìm web phía
+// máy chủ của hãng.
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 500)); };
@@ -41,7 +42,8 @@ console.log("2. Dùng bộ nhớ trong lượt chat");
 await run("Viết một câu chào");
 let L = await last();
 let sys = JSON.stringify(L?.system ?? "");
-ok(sys.includes("<user_memory>") && sys.includes("Thích câu trả lời ngắn gọn"), "lượt chat có khối user_memory", sys.slice(0, 300));
+ok(sys.includes("<user_memory>") && sys.includes("Thích câu trả lời ngắn gọn"), "lượt chat có khối user_memory",
+  sys.slice(0, 300));
 // Trình duyệt cũ còn lưu "tắt": cờ cũ không còn tác dụng, bộ nhớ vẫn dùng.
 await run("Viết một câu chào nữa", { memory: false, web: false });
 L = await last();
@@ -78,7 +80,8 @@ ok((oreq?.tools ?? []).some((t) => t.type === "web_search") && ow?.events?.some(
 ok(/\n\nTheo kết quả/.test(wr?.result?.text ?? ""), "chữ trước và sau khi tìm web tách thành hai đoạn", JSON.stringify(wr?.result?.text));
 await run("Chào bạn", { web: false, memory: false });
 L = await last();
-ok((L?.tools ?? []).some((t) => /^web_search_/.test(t.type ?? "")), "cờ web:false cũ → vẫn gửi công cụ tìm web (luôn bật)",
+ok((L?.tools ?? []).some((t) => /^web_search_/.test(t.type ?? "")),
+  "cờ web:false cũ → vẫn gửi công cụ tìm web (luôn bật)",
   JSON.stringify(L?.tools?.map((t) => t.type ?? t.name)));
 
 console.log("N. Hướng dẫn cho Synchro (Cài đặt → Tài khoản) tới được model");

@@ -3,8 +3,8 @@
 // cùng dữ liệu (ui/morph.tsx). Thêm / đổi icon: sửa NAMES rồi chạy lại: node tools/phosphor-icons.mjs
 import fs from "node:fs";
 
-// Tên trong app (I.Search…) → tên Phosphor. Thêm cả icon đích của các chuyển động biến hình (thanh bên…).
-// Một hình cho một nghĩa, một tên cho một hình: nét ngoài, đầu nét tròn; ở cỡ 18 tránh hình nhiều chi tiết (tia, lỗ, nhiều
+// Tên trong app (I.Search…) → tên Phosphor. Thêm cả icon đích của các chuyển động biến hình (thanh bên…). Một hình
+// cho một nghĩa, một tên cho một hình: nét ngoài, đầu nét tròn; ở cỡ 18 tránh hình nhiều chi tiết (tia, lỗ, nhiều
 // đầu người, ghim, bản đồ). Cỡ: 18 ở thanh điều hướng và thanh công cụ, 16 trong menu và danh sách, 14 trên chip.
 export const NAMES = {
   Plus: "plus", Minus: "minus", Merge: "git-merge", Calendar: "calendar-blank", Panel: "sidebar-simple",
@@ -48,7 +48,8 @@ export const NAMES = {
 export const EXTRA = [
   "text-aa", "speaker-high", "chats-circle", "chat-circle-dots", "headset", "robot", "waveform", "text-align-left", "magic-wand", "sparkle",
   "user-sound", "users", "speaker-simple-high", "funnel-simple", "user-switch", "arrows-clockwise", "translate",
-  "book-open", "headphones", "broadcast", "squares-four", "house-simple", "music-notes", "vinyl-record", "book-bookmark",
+  "book-open", "headphones", "broadcast", "squares-four", "house-simple", "music-notes", "vinyl-record",
+  "book-bookmark",
   "browser", "play-circle",
 ];
 
