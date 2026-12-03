@@ -27,6 +27,8 @@ export const NAMES = {
   Chat2: "chat-circle", Key: "key", Gauge: "gauge", Sparkle: "sparkle", Pulse: "pulse", Swap: "arrows-left-right",
   Subtitle: "subtitles", Book: "book-open", VoicePlus: "user-plus", Film: "video-camera", ShieldCheck: "shield-check",
   SetAccount: "user-circle", SetPrivacy: "lock-key", SetCapabilities: "toolbox", Keyboard: "keyboard",
+  // Hộp duyệt thao tác và ô nhập nhanh của Synchro Desktop (desktop/ui): ghi tệp, thông báo, gửi đi.
+  NotePencil: "note-pencil", Bell: "bell", ArrowUpRight: "arrow-up-right",
   // Đích của chuyển động biến hình khi rê chuột ở thanh bên.
   FolderOpen: "folder-open", Cube: "cube",
   // Thêm cho tiện ích Chrome / chỗ khác.

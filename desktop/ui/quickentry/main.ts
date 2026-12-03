@@ -46,7 +46,7 @@ function drawLink(): void {
   if (!fromLink) return;
   const msg = armed ? "Nhấn ↵ lần nữa để gửi nội dung này"
     : "Nội dung từ một liên kết. Đọc kỹ trước khi gửi: Synchro sẽ làm theo trên máy này.";
-  linkNote.replaceChildren(icon("WarningCircle", 14), h("span", { text: tr(msg) }));
+  linkNote.replaceChildren(icon("Alert", 14), h("span", { text: tr(msg) }));
 }
 
 function clearLink(): void {
