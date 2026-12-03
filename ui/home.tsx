@@ -79,7 +79,8 @@ const VIEW_OF_HASH: Record<string, View> = {
   code: "code", speech: "speech", skills: "customize",
 };
 import { AppCtx, useApp, VOICE_LANG, VOICE_RATE, initials, readPref, reloadPrefs, resetPrefs, usePref, type Chat, type Msg, type Project } from "./store";
-import { IMAGE_PLANS, allowsModel, clampEffort, effortCap, effortsFor, isEffort, legacyModel, type Effort } from "../shared/catalog";
+import { IMAGE_PLANS, allowsModel, clampEffort, codeGroups, codeViewOnly, effortCap, effortsFor, isEffort,
+  legacyModel, type Effort } from "../shared/catalog";
 import { AUTO, fitModel, modelName, modelsSettled, refreshModels, seedModels, useModels } from "./models";
 import type { BootData } from "../server/bootdata";
 import { INBOX_CHANGED, seedInboxCount, useInboxCount, type Fresh } from "./inboxcount";
@@ -267,6 +268,16 @@ const STARTERS: Record<TplKey, { t: string; d: string; p: string }[]> = {
 };
 
 const MODEL_MENU = "synchro:model-menu";
+// Câu giải thích Tự động ở bộ chọn model. code: ở Synchro Code — "agent" khi tài khoản có agent / model viết code (chỉ
+// kể các nhóm đó, đúng phần Tự động chọn trong đó), "plain" khi chưa có cái nào (Tự động dùng model thường của hãng).
+// n: các nhóm hãng trong ngoặc. Mỗi câu là một chuỗi liền để bản dịch tiếng Anh nhận ra cả câu.
+const autoCode = (n: string) =>
+  `Ưu tiên agent và model viết code${n}: việc dễ dùng model nhanh, việc khó dùng model mạnh nhất hợp với việc đó`;
+const autoPlain = (n: string) =>
+  `Dùng model thường của từng hãng${n}: việc dễ dùng model nhanh, việc khó dùng model mạnh nhất hợp với việc đó`;
+const autoDesc = (code: "agent" | "plain" | null, n: string) => (code === "agent" ? autoCode(n)
+  : code === "plain" ? autoPlain(n)
+    : `Chọn qua mọi hãng đã kết nối${n}: việc dễ dùng model nhanh, việc khó dùng model mạnh nhất hợp với việc đó`);
 // Cỡ logo model trên nút chọn model (cùng cỡ ô logo hãng trong menu).
 const LOGO16 = { width: 16, height: 16 };
 function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m: string) => void; prefix?: string }) {
@@ -284,7 +295,18 @@ function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m:
   const [effort, setEffort] = usePref("effort", "auto");
   const [allFor, setAllFor] = useState<Set<string>>(() => new Set());
   const { say, me, openSettings } = useApp();
-  const { providers, allowed, loaded, effort: caps } = useModels();
+  const { providers: groups, allowed, loaded, effort: caps } = useModels();
+  // Synchro Code (có tiền tố): mỗi hãng là agent viết code của hãng (Claude Code, Codex…) khi tài khoản dùng được,
+  // không thì model thường của hãng (shared/codemodels.ts); máy chủ đã tính theo tài khoản. Chat không thấy model chỉ
+  // dành cho Code (codeViewOnly) để bộ chọn của chat giữ như trước.
+  const providers = useMemo(() => (prefix ? codeGroups(groups) : groups
+    .map((p) => ({ ...p, models: p.models.filter((m) => !codeViewOnly(p.kind, m)) })).filter((p) => p.models.length)),
+  [groups, prefix]);
+  const gname = (p: ProviderInfo) => (prefix && p.code?.on ? p.code.agent ?? p.name : p.name);
+  const coding = prefix ? providers.filter((p) => p.code?.coding) : [];
+  const told = coding.length ? coding : providers;
+  const names = told.length ? ` (${told.map(gname).join(", ")})` : "";
+  const autoKind = !prefix ? null : coding.length ? "agent" as const : "plain" as const;
   // Mức nỗ lực thật sự dùng: mức người dùng chọn, hạ theo giới hạn quản trị viên đặt cho model và các mức model hỗ trợ.
   const kind = providers.find((p) => p.models.some((m) => m.key === model))?.kind;
   const cap = effortCap(caps, model);
@@ -384,7 +406,10 @@ function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m:
         )}
         {!none && (
           <button className="menu-item mline mauto" onClick={() => pick(AUTO)} onMouseEnter={() => setSub(null)}>
-            <span className="vlogo mauto-ic" style={{ width: 16, height: 16 }} aria-hidden><I.Sparkle size={15} /></span><span className="mauto-t"><b>Tự động</b><em>{`Chọn qua mọi hãng đã kết nối${providers.length ? ` (${providers.map((p) => p.name).join(", ")})` : ""}: việc dễ dùng model nhanh, việc khó dùng model mạnh nhất hợp với việc đó`}</em></span>{model === AUTO && <span className="ck"><I.Check /></span>}
+            <span className="vlogo mauto-ic" style={{ width: 16, height: 16 }} aria-hidden>
+              <I.Sparkle size={15} /></span>
+            <span className="mauto-t"><b>Tự động</b><em>{autoDesc(autoKind, names)}</em></span>
+            {model === AUTO && <span className="ck"><I.Check /></span>}
           </button>
         )}
         {!none && <hr />}
@@ -394,7 +419,9 @@ function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m:
           <span>Đang tải danh sách model…</span></div>}
         {providers.map((pv) => (
           <button key={pv.id} aria-haspopup="menu" aria-expanded={sub === pv.id} className={`menu-item mline mprov ${sub === pv.id ? "is-sel" : ""}`} onClick={(e) => hoverProv(pv.id, e.currentTarget)} onMouseEnter={(e) => hoverProv(pv.id, e.currentTarget)}>
-            <ProviderLogo p={pv} /><span className="mname-t" data-notr>{pv.name}</span><span className="sc">{pv.models.some((m) => m.key === model) && <i className="dot" />}<I.ChevronR size={16} /></span>
+            <ProviderLogo p={pv} /><span className="mname-t" data-notr>{gname(pv)}</span>
+            <span className="sc">
+              {pv.models.some((m) => m.key === model) && <i className="dot" />}<I.ChevronR size={16} /></span>
           </button>
         ))}
         {!none && <hr />}
@@ -420,7 +447,7 @@ function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m:
           <Menu key={pv.id} open={sub === pv.id} className="model-sub msub-models" style={{ ...subX, ...subPos, width: 260 }}>
             {pv.plan && <PlanNote pv={pv} />}
             <ProviderSub pv={pv} on={sub === pv.id} place={placeSub} model={model} ok={ok} pick={pick}
-              opts={{ selected: model, code: !!prefix, ownPlans, kind: pv.kind, ok: can }}
+              opts={{ selected: model, code: !!prefix, agent: !!pv.code?.on, ownPlans, kind: pv.kind, ok: can }}
               all={allFor.has(pv.id)} onAll={() => toggleAll(pv.id)} />
           </Menu>
         ))}

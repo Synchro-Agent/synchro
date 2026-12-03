@@ -27,6 +27,16 @@ export const MODELS_VI2EN: Record<string, string> = {
   "Model chỉ đọc chữ, ảnh sẽ được thay bằng ghi chú.": "The model reads text only; images will be replaced with a note.", "Không đạt.": "Didn't pass.",
   "Thao tác không hợp lệ.": "Invalid action.", "Chỉ xóa được model hãng đã gỡ.": "Only models the provider removed can be deleted.",
   "Model này mới ra và Synchro chưa thử xong nên chưa dùng được. Hãy chọn model khác.": "This model was just released and Synchro hasn't finished testing it, so it can't be used yet. Choose another model.",
+  // Bộ chọn model của Synchro Code (shared/codemodels.ts): agent viết code của hãng trước, model thường khi chưa có.
+  "Gói {plan} của bạn chưa có {agent} nên Code dùng model thường.":
+    "Your {plan} plan doesn't include {agent}, so Code uses the regular models.",
+  "Chưa đăng nhập gói {plan} có {agent} nên Code dùng model thường.":
+    "You're not signed in to a {plan} plan that includes {agent}, so Code uses the regular models.",
+  "Đăng nhập gói {plan} có {agent} để dùng agent này.": "Sign in to a {plan} plan that includes {agent} to use it.",
+  "Hãng chưa có model riêng cho code, đây là model thường.":
+    "This provider has no dedicated coding model; these are its regular models.",
+  "Gói {plan} của bạn chưa có {missing} nên lượt này dùng {model}.":
+    "Your {plan} plan doesn't include {missing}, so this turn uses {model}.",
 };
 const STEP_EN: Record<string, string> = { "chữ": "text", "công cụ": "tools", "ảnh": "images" };
 const stepsEn = (s: string) => s.replace(/(chữ|công cụ|ảnh) (✓|✗)/g, (_, w, k) => `${STEP_EN[w]} ${k}`).replace(/model của gói, CLI chính chủ chạy/g, "plan model, run by the provider's own CLI");
@@ -37,4 +47,22 @@ export const MODELS_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^([\s\S]+)\nSynchro sẽ tự thử lại sau; chat không dùng các model này cho tới khi đạt\.$/, (m) => `${stepsEn(m[1])}\nSynchro will try again later; chats won't use these models until they pass.`],
   [/^(.+) không còn dùng được nên Synchro đã chuyển sang (.+)$/, (m) => `${m[1]} is no longer available, so Synchro switched to ${m[2]}`],
   [/^(.+) đã có bản mới hơn nên Synchro đã chuyển sang (.+)$/, (m) => `${m[1]} has a newer version, so Synchro switched to ${m[2]}`],
+  // Tự động ở Synchro Code và lời báo khi gói chưa có agent viết code (máy chủ, ai/subs.ts, agentturn.ts).
+  [new RegExp("^Ưu tiên agent và model viết code(?: \\((.*)\\))?: việc dễ dùng model nhanh, "
+    + "việc khó dùng model mạnh nhất hợp với việc đó$"),
+    (m) => `Prefers coding agents and coding models${m[1] ? ` (${m[1]})` : ""}: quick models for easy `
+      + "tasks, the strongest model suited to the job for hard ones"],
+  [new RegExp("^Dùng model thường của từng hãng(?: \\((.*)\\))?: "
+    + "việc dễ dùng model nhanh, việc khó dùng model mạnh nhất hợp với việc đó$"),
+    (m) => `Uses each provider's regular models${m[1] ? ` (${m[1]})` : ""}: quick models for easy tasks, `
+      + "the strongest model suited to the job for hard ones"],
+  // Lời báo đổi model ở nhật ký Autopilot / tự sửa PR (shared/codemodels.ts swapNote), xét trước câu "chưa có …" dưới.
+  [/^_?Gói (.+?) của bạn chưa có (.+?) nên lượt này dùng (.+)\.(_?)$/,
+    (m) => `${m[4]}Your ${m[1]} plan doesn't include ${m[2]}, so this turn uses ${m[3]}.${m[4]}`],
+  [/^(.+) không có trong gói của bạn, nên Synchro đã trả lời bằng (.+)\.$/,
+    (m) => `${m[1]} isn't included in your plan, so Synchro answered with ${m[2]}.`],
+  [/^(.+) không có trong gói của bạn, chuyển sang (.+)$/,
+    (m) => `${m[1]} isn't included in your plan, switching to ${m[2]}`],
+  [/^Gói (.+?) của bạn chưa có (.+?)\.( Hãy nâng gói hoặc chọn model khác\.)?$/,
+    (m) => `Your ${m[1]} plan doesn't include ${m[2]}.${m[3] ? " Upgrade the plan or choose another model." : ""}`],
 ];

@@ -12,6 +12,7 @@ import { can } from "./authstore";
 import { getPrefs, type PermMode } from "./codestore";
 import { progress, registerExec, runSignal, takeInbox } from "./runs";
 import { queueAsk, runPropose, TASK_TOOL, taskOf } from "./tasktools";
+import { swapNote } from "../shared/codemodels";
 
 // Bước đang làm, hiện ở Autopilot khi việc đang chạy và trong nhật ký.
 const describe = (name: string, a: Record<string, unknown>) => {
@@ -28,7 +29,8 @@ registerExec("agent", async (body, user) => {
   if (!task || typeof body.sid !== "string") return { http: 400, json: { error: "Thiếu thông tin việc tự động." } };
   if (!can(user, "code")) return { http: 403, json: { error: "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Code." } };
   const messages = (Array.isArray(body.messages) ? body.messages : []) as { role: string; content: unknown }[];
-  const pick = await pickAgentModel(user, body.model ?? "auto", messages, "auto");
+  // Việc tự động chạy một lượt Synchro Code: Tự động chỉ chọn trong agent / model viết code như ở Code.
+  const pick = await pickAgentModel(user, body.model ?? "auto", messages, "auto", 0, { code: true });
   if ("error" in pick) return { http: pick.status, json: { error: pick.error, ...(pick.usageLimit ? { usageLimit: true } : {}) } };
   // Chế độ quyền: Tự động khi người dùng cho phép (Cài đặt → Synchro Code); không thì tự sửa tệp, lệnh cần duyệt thành đề xuất.
   const prefs = getPrefs(user.id);
@@ -48,6 +50,8 @@ registerExec("agent", async (body, user) => {
         else if (e.t === "tool") { if (said.trim()) progress("say", said.trim()); said = ""; progress("tool", describe(e.name, e.input)); }
         else if (e.t === "plan") progress("plan", JSON.stringify(e.items));
         else if (e.t === "result" && !e.ok) progress("note", `Không được: ${e.summary}`);
+        // Gói chưa có agent viết code: lượt chạy bằng khóa API, ghi vào nhật ký vì không ai ngồi xem.
+        else if (e.t === "swap") progress("note", swapNote(e));
       },
     });
     return { http: 200, json: { text: r.text, model: pick.model, skills: r.skills } };

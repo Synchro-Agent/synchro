@@ -424,6 +424,10 @@ const PLAN_NOTE = (cli: string) => `<synchro_tools>
 Các công cụ nói ở trên (bash, read_file, write_file, edit_file, list_files, grep, browser_*, open_pane, update_plan và công cụ skill) nằm trong máy chủ MCP "synchro"${cli === "claude" ? " (tên đầy đủ có tiền tố mcp__synchro__, ví dụ mcp__synchro__bash)" : cli === "agy" ? " (tên đầy đủ có tiền tố mcp_synchro_, ví dụ mcp_synchro_bash)" : cli === "grok" ? " (tên đầy đủ là synchro__<tên>, ví dụ synchro__bash: tìm bằng search_tool nếu cần, gọi bằng use_tool với đúng tên đó)" : ""}. Đó là workspace thật của người dùng: mọi việc đọc, sửa tệp, chạy lệnh, mở trình duyệt đều làm qua các công cụ này.
 Máy bạn đang chạy chỉ là chỗ trung gian (không có mã nguồn, không ghi được): không dùng công cụ sẵn có của bạn để đọc hay sửa tệp.${cli === "agy" ? "\nCông cụ dựng sẵn của Antigravity (run_command, write_to_file, view_file, list_dir, read_url_content, read_browser_page, browser_subagent, search_web) bị chặn ở đây: gọi chúng thì lượt dừng ngay. Chỉ dùng công cụ mcp_synchro_… (lệnh: mcp_synchro_bash; trang web: mcp_synchro_browser_navigate rồi mcp_synchro_browser_read)." + AGY_WAIT_NOTE : ""}
 </synchro_tools>`;
+/** Gói từ chối vì không gồm agent viết code / model này, trước khi làm gì: bên gọi chạy lại lượt bằng model thường. */
+export class PlanRefused extends Error {
+  constructor(message: string, public scope: "model" | "agent") { super(message); }
+}
 export async function runPlanAgent(o: {
   user: UserRow; model: string; effort?: string; conv: string; system: string; messages: { role: string; content: unknown }[];
   u: string; d: string; skills: Skill[]; scripts: boolean; tools: { name: string; description: string; input_schema: unknown }[];
@@ -494,6 +498,13 @@ export async function runPlanAgent(o: {
     const j = r.json as J;
     if (r.status === 200 && j.denied?.length && !n && (!String(j.text ?? "").trim() || stalled(String(j.text))))
       throw new Error(`Antigravity tự chặn công cụ (${j.denied.join(", ")}) nên lượt này chưa làm được gì. Hãy gửi lại yêu cầu hoặc chọn model khác.`);
+    const refused = (r.json as { notInPlan?: string; scope?: "model" | "agent" });
+    // Chỉ chạy lại bằng model thường khi gói chưa làm gì: chưa gọi công cụ nào (n), chưa viết chữ nào. Đã chạy công cụ
+    // thì chạy lại sẽ lặp việc đó (ghi tệp, chạy lệnh) nên báo lỗi như thường.
+    const said = pending.trim() || String(j.text ?? "").trim();
+    if (r.status !== 200 && refused.notInPlan && !n && !said) {
+      throw new PlanRefused(j.error ?? "", refused.scope ?? "agent");
+    }
     if (r.status !== 200) throw new Error(j.error ?? "Gói subscription báo lỗi.");
     if (!pending.trim() && j.text) pending = j.text;
     flush();

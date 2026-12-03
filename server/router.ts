@@ -835,7 +835,10 @@ function routeLog(task: Task, score: number, rerun: boolean, model: string) {
 }
 // sees: model nhìn được ảnh không (server/visioncaps.ts, truyền vào để tệp này không đọc sổ model). Việc thiết kế cộng
 // một bậc cho model có mắt: model đó xem được ảnh mẫu tham chiếu và tự xem ảnh chụp sản phẩm của mình.
-export type RouteOpts = { avoid?: string[]; log?: { rerun?: boolean }; sees?: (key: string) => boolean };
+// code: lượt của Synchro Code — mọi việc ở đó là việc code, nên model chỉ viết code được xét cho cả câu hỏi.
+export type RouteOpts = {
+  avoid?: string[]; log?: { rerun?: boolean }; sees?: (key: string) => boolean; code?: boolean;
+};
 export function routeModel(q: RouteInput, allowed: string[], o: RouteOpts = {}): Route | null {
   if (!allowed.length) return null;
   const r = readOf(q), { task, score, retry, think, follow, long, design } = r;
@@ -848,7 +851,7 @@ export function routeModel(q: RouteInput, allowed: string[], o: RouteOpts = {}):
   // Model mới nhất của mỗi dòng giữ chỗ của dòng đó (cùng chi phí, cùng chất lượng thì bản mới thắng); bản cũ hơn vẫn là dự phòng trong alt.
   const older = supersededSet(allowed);
   const scored = allowed.map((k, i) => ({ p: profileOf(k), i: i + (older.has(k) ? allowed.length : 0) })).map((x) => ({ ...x, q: quality(x.p, task) }));
-  const fits = scored.filter((x) => !CREDIT.test(x.p.key) && (!codeOnly(x.p.key) || CODE_TASKS.has(task)));
+  const fits = scored.filter((x) => !CREDIT.test(x.p.key) && (!codeOnly(x.p.key) || CODE_TASKS.has(task) || o.code));
   const all = fits.length ? fits : scored;
   const clean = all.filter((x) => !avoid.has(x.p.key));
   // Lời chê mà không model nào khác đạt mức cần: làm lại bằng chính model đó (nỗ lực đã nâng) hơn là tụt xuống model yếu hơn.

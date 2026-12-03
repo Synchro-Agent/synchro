@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Codex CLI giả lập (dev:mock): login status|--device-auth, logout, exec [resume <id>] --json -, app-server (JSON-RPC: model/list, account/*, thread/start|resume, turn/start|interrupt).
 // Trong prompt: [mock:quota] → hết hạn mức gói ChatGPT ([mock:quota:codex]: chỉ ChatGPT hết, model dự phòng của hãng khác vẫn trả lời).
+// [mock:notinplan] → tài khoản ChatGPT không dùng được model đã chọn trong Codex (Codex báo lỗi, tự kết nối lại mãi).
 const C = require(require("path").join(__dirname, "mock-cli-common.cjs"));
 const { fs, path } = C;
 const a = process.argv.slice(2);
@@ -40,6 +41,12 @@ async function chatTurn(o, E) {
     if (o.nativeOn) C.saveImage(f, "png");
     await E.message("item_1", o.nativeOn ? `Saved ${f}` : "NATIVE_OFF");
     return E.done({ input_tokens: 1, cached_input_tokens: 0, output_tokens: 1 });
+  }
+  // Như Codex thật: lời từ chối đến như lỗi "sẽ thử lại", Codex kết nối lại tới hết lượt; Synchro phải tự dừng.
+  if (prompt.includes("[mock:notinplan]")) {
+    E.retry(`The '${o.model ?? "gpt-6.1-sol"}' model is not supported when using Codex with a ChatGPT account.`);
+    await C.sleep(60_000);
+    return E.failed("stream disconnected before completion");
   }
   if (prompt.includes("[mock:quota]") || prompt.includes("[mock:quota:codex]")) return E.failed("You've hit your usage limit. Upgrade to Pro or try again in 2 hours 14 minutes.");
   const turn = C.bumpSession(dir, o.tid);
@@ -206,6 +213,7 @@ const appLog = (method, extra = {}) => { try { fs.appendFileSync(path.join(dir, 
           },
           done: (u) => { if (stopped()) return finish({ status: "interrupted" }); note("thread/tokenUsage/updated", { ...at, tokenUsage: { last: { inputTokens: u.input_tokens, cachedInputTokens: u.cached_input_tokens, outputTokens: u.output_tokens } } }); finish({ status: "completed" }); },
           failed: (message) => { note("error", { ...at, error: { message }, willRetry: false }); finish({ status: "failed", error: { message } }); },
+          retry: (message) => note("error", { ...at, error: { message }, willRetry: true }),
           plan: (items) => { const k = items.findIndex((x) => !x[1]); note("turn/plan/updated", { ...at, explanation: null, plan: items.map(([step, done], j) => ({ step, status: done ? "completed" : j === k ? "inProgress" : "pending" })) }); },
         };
         note("turn/started", { ...at, turn: { id: turnId, status: "inProgress" } });
@@ -214,7 +222,9 @@ const appLog = (method, extra = {}) => { try { fs.appendFileSync(path.join(dir, 
           if (!li()) return E.failed("unexpected status 401 Unauthorized: Missing bearer or basic authentication in header");
           const text = (p.input ?? []).filter((x) => x.type === "text").map((x) => x.text).join("\n");
           const images = (p.input ?? []).filter((x) => x.type === "localImage").map((x) => x.path);
-          await chatTurn({ prompt: text, tid, effort: p.effort ?? c.model_reasoning_effort, web: c["tools.web_search"] === true, nativeOn: c["features.image_generation"] !== false,
+          await chatTurn({ prompt: text, tid,
+            model: p.model ?? t.model, effort: p.effort ?? c.model_reasoning_effort,
+            web: c["tools.web_search"] === true, nativeOn: c["features.image_generation"] !== false,
             mcp: typeof c["mcp_servers.synchro.url"] === "string" ? { url: c["mcp_servers.synchro.url"], approved: c["mcp_servers.synchro.default_tools_approval_mode"] === "approve" } : null,
             images,
             argvNote: ` [app-server ${JSON.stringify({ approval: t.approval, sandbox: t.sandbox,
@@ -297,6 +307,7 @@ const appLog = (method, extra = {}) => { try { fs.appendFileSync(path.join(dir, 
       message: async (id, text) => C.out({ type: "item.completed", item: { id, type: "agent_message", text } }),
       done: (usage) => C.out({ type: "turn.completed", usage }),
       failed: (message) => { C.out({ type: "turn.failed", error: { message } }); process.exit(1); },
+      retry: (message) => C.out({ type: "error", message }),
       plan: (items, phase) => C.out({ type: `item.${phase}`, item: { id: "item_p", type: "todo_list", items: items.map(([text, completed]) => ({ text, completed })) } }),
     };
     // Nhật ký chung với app-server (kiểm thử: không có lượt nào chạy trên bản thread cũ trong bộ nhớ của app-server sau khi exec đã ghi thêm vào phiên).

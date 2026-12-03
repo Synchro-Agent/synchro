@@ -3,10 +3,13 @@
 import "server-only";
 import { askedBack, AUTO, autoEffort, routeModel } from "./router";
 import { can, canModel, modelDeniedMsg, permsOf, type UserRow } from "./authstore";
-import { agentSystem, agentTools, anthropicAgent, mockAgent, openaiAgent, responsesAgent, runAgent, runPlanAgent, type AgentEvent, type ExtraTool } from "./agentcore";
-import { clampEffort, effortCap, isEffort, legacyModel } from "../shared/catalog";
+import { agentSystem, agentTools, anthropicAgent, mockAgent, openaiAgent, PlanRefused, responsesAgent, runAgent,
+  runPlanAgent, type AgentEvent, type ExtraTool } from "./agentcore";
+import { clampEffort, effortCap, isEffort, legacyModel, splitKey } from "../shared/catalog";
 import { catalog, mainModels, pickDefault, resolveModel } from "./providers";
-import { subCli } from "./ai/subs";
+import { agentBlock, apiModelName, planModelName, SUB, subCli } from "./ai/subs";
+import { CODE_AGENT } from "../shared/codemodels";
+import { codeFallback, codeModels } from "./codemodels";
 import { usableModels } from "./ai/anymodel";
 import { quickCall } from "./ai/anymodel";
 import { enabledSkills, recordUse } from "./skillstore";
@@ -25,27 +28,57 @@ import { topRule } from "./brain";
 import { gitOp } from "./codegit";
 
 type Msg = { role: string; content: unknown };
-export type Picked = { model: string; plan: boolean; target: Awaited<ReturnType<typeof resolveModel>>; effort?: string };
+/** swapped: gói của tài khoản chưa có agent / model đã chọn nên lượt chạy bằng model thường (sự kiện "swap" báo). */
+export type Picked = {
+  model: string; plan: boolean; target: Awaited<ReturnType<typeof resolveModel>>; effort?: string;
+  swapped?: Extract<AgentEvent, { t: "swap" }>;
+};
+type PickErr = { error: string; status: number; usageLimit?: boolean };
 
-/** Model của lượt (chế độ Tự động chọn theo việc đang nhờ) và mức nỗ lực; lỗi trả về để route báo ngay cho người dùng. */
-export async function pickAgentModel(user: UserRow, picked: unknown, messages: Msg[], wanted: unknown, attachments = 0): Promise<Picked | { error: string; status: number; usageLimit?: boolean }> {
+/**
+ * Model của lượt (chế độ Tự động chọn theo việc đang nhờ) và mức nỗ lực; lỗi trả về để route báo ngay cho người dùng.
+ * code: lượt của Synchro Code — Tự động chỉ chọn trong agent / model viết code của hãng (server/codemodels.ts).
+ */
+export async function pickAgentModel(user: UserRow, picked: unknown, messages: Msg[], wanted: unknown, attachments = 0,
+  o: { code?: boolean } = {}): Promise<Picked | PickErr> {
   let chosen = typeof picked === "string" && picked ? legacyModel(picked) : null;
   const asks = messages.filter((m) => m?.role !== "assistant").map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content ?? "")).slice(0, 8000));
   // Lời nhờ mới nhất (kèm lời nhờ trước để câu nối tiếp như "làm lại", "tiếp đi" giữ loại việc) cho bộ chọn model và mức nỗ lực.
   const lastAi = [...messages].reverse().find((m) => m?.role === "assistant")?.content;
   const ask = { text: asks[asks.length - 1] ?? "", attachments, turns: messages.length, studio: false, prevAsk: asks[asks.length - 2], asked: typeof lastAi === "string" && askedBack(lastAi) };
   if (chosen === AUTO) {
-    const { allowed, usable } = await usableModels(user);
-    chosen = routeModel(ask, usable.length ? usable : allowed)?.model ?? null;
+    const { allowed, usable } = o.code ? await codeModels(user) : await usableModels(user);
+    chosen = routeModel(ask, usable.length ? usable : allowed, { code: o.code })?.model ?? null;
   }
-  const model = chosen || pickDefault(await catalog(), mainModels());
+  let model = chosen || pickDefault(await catalog(), mainModels());
   if (!model) return { error: "Synchro chưa được kết nối với model nào. Đăng nhập gói ở Cài đặt → Providers, hoặc quản trị viên nhập khóa API.", status: 503 };
+  // Gói của tài khoản đã bị hãng từ chối vì chưa gồm agent viết code / model này (hay Claude Free): đi thẳng tới model
+  // thường của hãng, không thử lại gói cho tới khi gói đổi, đăng nhập lại hoặc sau một ngày (ai/subs.ts agentBlock).
+  const cli = subCli(model);
+  let swapped: Picked["swapped"];
+  if (cli) {
+    const b = await agentBlock(cli, user.id), id = splitKey(model).id;
+    if (b === "all" || b.includes(id)) {
+      const alt = await codeFallback(user, model);
+      const missing = b === "all" ? CODE_AGENT[cli] : planModelName(user.id, model) ?? id;
+      const error = `Gói ${SUB[cli].name} của bạn chưa có ${missing}. Hãy nâng gói hoặc chọn model khác.`;
+      if (!alt) return { error, status: 403 };
+      swapped = { t: "swap", model: alt, name: (await apiModelName(alt)) ?? alt, plan: SUB[cli].name, missing };
+      model = alt;
+    }
+  }
+  // Nỗ lực "Tự động": theo độ khó của việc (code luôn ít nhất mức vừa).
+  const want = wanted === "auto" ? (() => { const e = autoEffort(ask); return e === "low" ? "medium" : e; })() : wanted;
+  const out = await finishPick(user, model, want);
+  return "error" in out || !swapped ? out : { ...out, swapped };
+}
+
+/** Kiểm tra quyền, khóa API và hạn mức chi phí của model đã chọn rồi dựng Picked. */
+async function finishPick(user: UserRow, model: string, want: unknown): Promise<Picked | PickErr> {
   const plan = !!subCli(model);
   if (!plan && !canModel(user, model)) return { error: modelDeniedMsg(user, model), status: 403 };
   const target = plan ? null : await resolveModel(model);
   if (!plan && !target) return { error: "Model này không còn dùng được (khóa API của nhà cung cấp đã bị gỡ). Hãy chọn model khác.", status: 400 };
-  // Nỗ lực "Tự động": theo độ khó của việc (code luôn ít nhất mức vừa).
-  const want = wanted === "auto" ? (() => { const e = autoEffort(ask); return e === "low" ? "medium" : e; })() : wanted;
   const effort = isEffort(want) ? clampEffort(want, effortCap(permsOf(user).effort, model), target ? target.kind : "anthropic") : undefined;
   // Hạn mức chi phí chỉ áp cho khóa API (gói tính vào hạn mức của chính gói).
   const over = plan ? null : overLimit(user, "code");
@@ -129,20 +162,48 @@ export async function runAgentTurn(o: {
       last.content = [{ type: "text", text: lastText + note }, ...blocks];
     }
     let out: { text: string; skills: string[] };
-    if (pick.plan) {
-      out = await runPlanAgent({ user, model: pick.model, effort: pick.effort, conv: `code-${String(o.sid)}`.slice(0, 64), system: sys, messages: msgs,
-        u: user.id, d, skills: list, scripts, tools, emit: o.emit, signal: o.signal, inbox: o.inbox, gate, bctx, extra });
-    } else {
-      const t = pick.target!;
+    const viaApi = (p: Picked) => {
+      const t = p.target!;
       // Máy chủ chạy chế độ thử nghiệm (LLM_PROVIDER=mock): dùng kịch bản mô phỏng.
       const adapter = t.kind === "mock" ? mockAgent()
-        : t.kind === "anthropic" ? anthropicAgent({ provider: t.provider, key: t.key, workspace: t.workspace, base: t.base, model: t.model, system: sys, maxTokens: 8000, tools, signal: o.signal, effort: pick.effort as never })
-        : (t.kind === "openai" ? responsesAgent : openaiAgent)({ provider: t.provider, key: t.key, base: t.base, model: t.model, system: sys, maxTokens: 8000, tools, signal: o.signal, kind: t.kind, effort: pick.effort as never });
+        : t.kind === "anthropic" ? anthropicAgent({ provider: t.provider, key: t.key, workspace: t.workspace,
+          base: t.base, model: t.model, system: sys, maxTokens: 8000, tools, signal: o.signal,
+          effort: p.effort as never })
+        : (t.kind === "openai" ? responsesAgent : openaiAgent)({ provider: t.provider, key: t.key, base: t.base,
+          model: t.model, system: sys, maxTokens: 8000, tools, signal: o.signal, kind: t.kind,
+          effort: p.effort as never });
       // Khối ảnh / PDF theo đúng định dạng của từng hãng (như khung chat).
-      const conv = t.kind === "mock" ? msgs : t.kind === "anthropic" ? msgs.map((m) => ({ ...m, content: toAnthropic(m.content) }))
-        : t.kind === "openai" ? msgs.map((m) => ({ ...m, content: toResponses(m.content) })) : msgs.map((m) => ({ ...m, content: toOpenAI(withPages(m.content)) }));
-      out = await runAgent({ adapter, messages: conv, u: user.id, d, skills: list, scripts, emit: o.emit, signal: o.signal, inbox: o.inbox, gate, bctx, extra, maxSteps: o.maxSteps });
-    }
+      const conv = t.kind === "mock" ? msgs
+        : t.kind === "anthropic" ? msgs.map((m) => ({ ...m, content: toAnthropic(m.content) }))
+        : t.kind === "openai" ? msgs.map((m) => ({ ...m, content: toResponses(m.content) }))
+        : msgs.map((m) => ({ ...m, content: toOpenAI(withPages(m.content)) }));
+      return runAgent({ adapter, messages: conv, u: user.id, d, skills: list, scripts, emit: o.emit, signal: o.signal,
+        inbox: o.inbox, gate, bctx, extra, maxSteps: o.maxSteps });
+    };
+    if (pick.swapped) o.emit(pick.swapped);
+    if (pick.plan) {
+      try {
+        out = await runPlanAgent({ user, model: pick.model, effort: pick.effort,
+          conv: `code-${String(o.sid)}`.slice(0, 64), system: sys, messages: msgs, u: user.id, d, skills: list,
+          scripts, tools, emit: o.emit, signal: o.signal, inbox: o.inbox, gate, bctx, extra });
+      } catch (e) {
+        // Gói chưa gồm agent viết code / model này (hãng từ chối trước khi làm gì, không tốn hạn mức): chạy lại
+        // ngay lượt này bằng model thường của hãng, chỉ kèm một dòng báo ngắn. Lời từ chối đã được ghi nhớ
+        // (ai/subs.ts noteNoAgent).
+        if (!(e instanceof PlanRefused) || o.signal.aborted) throw e;
+        const alt = await codeFallback(user, pick.model);
+        const p2 = alt ? await finishPick(user, alt, pick.effort) : null;
+        if (!p2 || "error" in p2) {
+          throw new Error(`${e.message} ${p2 ? p2.error : "Hãy nâng gói hoặc chọn model khác."}`);
+        }
+        const cli = subCli(pick.model)!;
+        const missing = e.scope === "agent" ? CODE_AGENT[cli]
+          : planModelName(user.id, pick.model) ?? splitKey(pick.model).id;
+        const name = (await apiModelName(p2.model)) ?? p2.model;
+        o.emit({ t: "swap", model: p2.model, name, plan: SUB[cli].name, missing });
+        out = await viaApi(p2);
+      }
+    } else out = await viaApi(pick);
     if (out.skills.length) recordUse(user.id, out.skills);
     return { ...out, d };
   } finally {

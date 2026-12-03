@@ -16,14 +16,19 @@ const login = (cli, rel) => { const f = path.join(HOME, "logins", cli, SCOPE, re
 login("claude", ".mock-login"); login("grok", ".grok/auth.json"); login("codex", "auth.json");
 // agy không đăng nhập: phải là skip.
 
-const run = (...args) => spawnSync(process.execPath, ["tools/cli-contract.mjs", ...args], { encoding: "utf8", timeout: 240_000, env: { ...process.env, CONTRACT_MOCK: "1", DATA_DIR: path.join(tmp, "data"), SYNCHRO_ENGINE_HOME: HOME, DATA_KEY: "contract-test", SYNCHRO_ENGINE_USER: "" } });
+// SYNCHRO_TS_TAG: bản dịch tạm của script mang dấu riêng, để kiểm "không để lại" đúng thư mục của script, không lẫn
+// thư mục của bài thử khác đang chạy song song.
+const TAG = `contract${process.pid}`;
+const run = (...args) => spawnSync(process.execPath, ["tools/cli-contract.mjs", ...args], { encoding: "utf8",
+  timeout: 240_000, env: { ...process.env, CONTRACT_MOCK: "1", DATA_DIR: path.join(tmp, "data"),
+    SYNCHRO_ENGINE_HOME: HOME, DATA_KEY: "contract-test", SYNCHRO_ENGINE_USER: "", SYNCHRO_TS_TAG: TAG } });
+const mine = () => fs.readdirSync("node_modules/.cache").filter((d) => d.startsWith(`synchro-ts-${TAG}-`));
 try {
   console.log("1. Cách dùng");
   const u = run();
   ok(u.status === 2 && /Usage/.test(u.stderr), "thiếu tài khoản: báo cách dùng, mã 2", u.stderr);
 
   console.log("2. Chạy trọn trên CLI giả lập");
-  const cacheBefore = fs.readdirSync("node_modules/.cache").filter((d) => d.startsWith("synchro-ts-")).length;
   const r = run(SCOPE, "--slow-min=0.02", "--hold-min=0.02");
   const all = r.stdout + r.stderr;
   ok(!r.signal, "không treo", r.signal);
@@ -37,7 +42,7 @@ try {
   ok(/^warm process\s+pass/.test(r.stdout.split("\n").find((l) => l.startsWith("warm process")) ?? ""), "Claude dùng trúng tiến trình khởi động sẵn", r.stdout);
   ok(r.status === 0, "không có fail: mã thoát 0", `${r.status}\n${r.stdout}\n${r.stderr}`);
   ok(!/\/api\/mcp\/bridge\/[\w-]{10,}/.test(all) && !/sk-ant/.test(all) && !all.includes("contract-test"), "không lộ mã cầu nối, token, khóa dữ liệu", all);
-  ok(fs.readdirSync("node_modules/.cache").filter((d) => d.startsWith("synchro-ts-")).length === cacheBefore, "không để lại bản dịch tạm");
+  ok(!mine().length, "không để lại bản dịch tạm", mine());
   ok(!fs.existsSync(path.join(tmp, "data", "synchro.db")), "không mở cơ sở dữ liệu thật");
 
   ok(/^real image\s+skip\s+skip\s+skip\s+skip/m.test(r.stdout), "mặc định không tạo ảnh thật (tốn hạn mức)", r.stdout);

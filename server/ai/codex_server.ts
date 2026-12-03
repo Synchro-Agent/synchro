@@ -329,6 +329,11 @@ export async function* codexServerTurn(req: TurnRequest, prompt: string, cwd: st
         } else if (method === "error") {
           const e = obj(p.error), m = str(e.message) || str(p.message);
           if (m) lastErr = m;
+          // Gói không gồm Codex / model này: Codex vẫn tự kết nối lại tới hết lượt dù lần nào cũng bị từ chối, nên dừng
+          // ngay để Code chạy lại lượt bằng model thường (ai/subs.ts runTurn).
+          if (m && classify(m) === "plan") {
+            done = true; interrupt(); yield { kind: "error", message: redact(m), code: "plan" }; return;
+          }
           if (p.willRetry === true) yield { kind: "status", text: "ChatGPT đang kết nối lại" };
           else if (/\b40[13]\b/.test(m) && classify(m) === "auth") { done = true; interrupt(); yield { kind: "error", message: redact(m), code: "auth" }; return; }
         } else if (method === "turn/completed") {

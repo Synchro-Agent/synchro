@@ -19,7 +19,40 @@ export type PlanInfo = { cli: "claude" | "codex" | "agy" | "grok"; models: Model
 /** source: nhóm đang hiện model của gói ("plan") hay của khóa API dùng chung ("api"). */
 /** logo: gợi ý logo của nhà cung cấp tương thích OpenAI do máy chủ tính từ địa chỉ API (shared/vendorlogo.ts): id logo của hãng đã biết, hoặc "site"
  *  (dùng biểu tượng trang qua /api/favicon?p=<id>; địa chỉ API không gửi về trình duyệt). */
-export type ProviderInfo = { id: string; name: string; kind: ProviderKind; models: ModelInfo[]; source?: "plan" | "api"; plan?: PlanInfo; logo?: string };
+/** code: cách nhóm chạy ở Synchro Code theo tài khoản (shared/codemodels.ts). */
+export type ProviderInfo = {
+  id: string; name: string; kind: ProviderKind; models: ModelInfo[]; source?: "plan" | "api"; plan?: PlanInfo;
+  logo?: string; code?: CodeInfo;
+};
+/**
+ * agent: tên agent viết code của hãng (Claude Code, Codex…); plan: tên gói có agent đó (Claude, ChatGPT…);
+ * on: nhóm đang chạy trong agent đó; coding: nhóm thuộc phần model viết code mà Tự động của Code chọn trong đó;
+ * why: vì sao Code dùng model thường của hãng — "upgrade" gói chưa có agent, "login" chưa đăng nhập gói, "none" hãng
+ * không có agent hay model riêng cho code; models: danh sách thay cho danh sách của nhóm ở bộ chọn của Code.
+ */
+export type CodeInfo = {
+  agent?: string; plan?: string; on?: boolean; coding?: boolean; why?: "upgrade" | "login" | "none";
+  models?: ModelInfo[];
+};
+/**
+ * Model chỉ Synchro Code thấy: model -codex của khóa API OpenAI. Danh mục từng bỏ hẳn chúng; giờ Code cần chúng, còn
+ * bộ chọn và Tự động của chat giữ đúng như trước (model -codex của gói ChatGPT và của nhà cung cấp tương thích vẫn ở
+ * chat như cũ).
+ */
+export const codeViewOnly = (kind: string, m: { key: string; id: string }) =>
+  kind === "openai" && !m.key.startsWith("sub-") && /(?:^|[-_])codex(?:[-_]|$)/i.test(m.id);
+// Nằm ở tệp này (không ở shared/codemodels.ts) để bộ chọn model của trang chat không kéo luật model vào phần tải đầu.
+/**
+ * Nhóm model ở bộ chọn của Synchro Code: nhóm có danh sách riêng cho Code dùng danh sách đó (gói không có agent → model
+ * khóa API cùng hãng, không còn là nhóm gói); nhóm không còn model nào thì ẩn.
+ */
+export function codeGroups(ps: ProviderInfo[]): ProviderInfo[] {
+  return ps.map((p) => {
+    const c = p.code;
+    if (!c?.models) return p;
+    return c.on ? { ...p, models: c.models } : { ...p, models: c.models, source: "api" as const, plan: undefined };
+  }).filter((p) => p.models.length);
+}
 export type ProviderKind = "anthropic" | "openai" | "google" | "xai" | "deepseek" | "compatible" | "elevenlabs" | "composio" | "replicate" | "mock";
 
 // Quyền "*" = mọi model, kể cả model hãng mới ra sau này.

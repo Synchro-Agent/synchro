@@ -56,9 +56,8 @@ fs.chmodSync(tmpData, 0o700);
   if (fs.existsSync(key)) fs.copyFileSync(key, path.join(tmpData, "secret.key"));
 }
 process.env.DATA_DIR = tmpData;
-// Bản dịch TypeScript tạm của loadTs nằm trong node_modules/.cache: xóa khi thoát.
-const cacheDir = path.join(ROOT, "node_modules", ".cache");
-const cacheBefore = new Set((() => { try { return fs.readdirSync(cacheDir); } catch { return []; } })());
+// Bản dịch TypeScript tạm của loadTs nằm trong node_modules/.cache: khi thoát chỉ xóa thư mục của chính tiến trình
+// này (madeDirs), không đụng bản dịch của bài thử khác đang chạy song song.
 
 const out = (s) => process.stdout.write(s + "\n"), log = (s) => process.stderr.write(s + "\n");
 // [timing] của engine chỉ hiện khi --verbose (qua clean, phòng khi có gì lọt).
@@ -66,7 +65,7 @@ const origLog = console.log;
 let clean = (s) => String(s);
 for (const k of ["log", "warn", "error", "info"]) console[k] = (...a) => { if (VERBOSE) origLog(clean(a.join(" "))); };
 
-const { loadTs } = await import("../tests/lib/ts.mjs");
+const { loadTs, madeDirs } = await import("../tests/lib/ts.mjs");
 const mods = await loadTs(["ai/cli_auth", "ai/cli_runtime", "ai/selector", "ai/cli_pool", "ai/errors", "mcpbridge"]);
 const { "ai/cli_auth": A, "ai/cli_runtime": R, "ai/selector": S, "ai/cli_pool": P, "ai/errors": X, mcpbridge: B } = mods;
 clean = (s) => X.redact(String(s ?? "")).replace(/\/api\/mcp\/bridge\/[\w-]+/g, "/api/mcp/bridge/[token]").replace(/sk-ant[\w-]+/g, "[token]").replace(/\s+/g, " ").trim().slice(0, 220);
@@ -289,7 +288,9 @@ function cleanup() {
   try { P.dropAll(); } catch {}
   try { srv.close(); srv.closeAllConnections?.(); } catch {}
   try { fs.rmSync(tmpData, { recursive: true, force: true }); } catch {}
-  try { for (const d of fs.readdirSync(cacheDir)) if (d.startsWith("synchro-ts-") && !cacheBefore.has(d)) fs.rmSync(path.join(cacheDir, d), { recursive: true, force: true }); } catch {}
+  for (const d of madeDirs) {
+    try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { log(`không xóa được ${d}: ${e.message}`); }
+  }
 }
 function report() {
   const w = Math.max(...CHECKS.map((c) => c.length)) + 2, pad = (s, n) => String(s).padEnd(n);

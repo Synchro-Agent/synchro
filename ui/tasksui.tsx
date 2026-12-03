@@ -18,7 +18,7 @@ import { Markdown } from "./md";
 import { artifactsAsCode, hasArtifacts, splitArtifacts } from "../shared/artifacts";
 import { isDeck } from "../shared/artdoc";
 import { AUTO, modelName, useModels } from "./models";
-import { allowsModel } from "../shared/catalog";
+import { allowsModel, codeViewOnly } from "../shared/catalog";
 import { useApp, usePref } from "./store";
 import { ScopeChoice, useIsAdmin, type Scope } from "./skillsui";
 import { TimePick } from "./timepick";
@@ -142,7 +142,10 @@ const changed = () => window.dispatchEvent(new Event(INBOX_CHANGED));
 // ---------------------------------------------------------------- tạo / sửa việc tự động
 function ModelPick({ value, onChange }: { value: string; onChange: (k: string) => void }) {
   const m = useModels();
-  const groups = m.providers.map((p) => ({ name: p.name, models: p.models.filter((x) => allowsModel(m.allowed, x.key)) })).filter((g) => g.models.length);
+  // Model chỉ Synchro Code thấy (codeViewOnly) không ở đây: việc tự động bằng chat giữ danh sách như bộ chọn của chat,
+  // việc chạy bằng Code để Tự động chọn được cả model đó.
+  const groups = m.providers.map((p) => ({ name: p.name, models: p.models
+    .filter((x) => allowsModel(m.allowed, x.key) && !codeViewOnly(p.kind, x)) })).filter((g) => g.models.length);
   return (
     <Dropdown block label="Model" value={value} onChange={onChange} options={[
       { value: AUTO, label: "Tự động: chọn model hợp với việc, lỗi thì chuyển model khác" },
