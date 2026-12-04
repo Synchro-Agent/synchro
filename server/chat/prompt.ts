@@ -288,7 +288,9 @@ export function withDesignImages(messages: unknown, images: DesignImage[]): unkn
 export const useProfile = (body: Record<string, any>) => !!body.skills && body.feature !== "artifact"; // eslint-disable-line @typescript-eslint/no-explicit-any
 export const contextOf = (body: Record<string, any>, u: UserRow) => (useProfile(body) ? userContext(u, { memory: useMemory(body, u) }) : ""); // eslint-disable-line @typescript-eslint/no-explicit-any
 /** Model tự tra, đọc theo liên kết và ghi vào bộ não (công cụ brain_*), cùng điều kiện với phần ghi chú liên quan. */
-export const brainOn = (body: Record<string, any>, u: UserRow) => useProfile(body) && !body.incognito && brainReady(u.id); // eslint-disable-line @typescript-eslint/no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const brainOn = (body: Record<string, any>, u: UserRow) =>
+  useProfile(body) && !body.incognito && brainReady(u.id);
 /** Gói subscription: ghi chú liên quan ghép vào cuối tin nhắn mới nhất (CLI chỉ nhận lời nhắc hệ thống ở lượt đầu của phiên). */
 export function withRecall(messages: unknown, recall: string): unknown {
   if (!recall || !Array.isArray(messages) || !messages.length) return messages;
@@ -300,7 +302,9 @@ export function withRecall(messages: unknown, recall: string): unknown {
   return out;
 }
 export const DEFAULT_SYSTEM = "Bạn là một trợ lý AI hữu ích.";
-export const useMemory = (body: Record<string, any>, _u: UserRow) => !!body.skills && body.feature !== "code" && body.feature !== "artifact" && !body.incognito; // eslint-disable-line @typescript-eslint/no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const useMemory = (body: Record<string, any>, _u: UserRow) =>
+  !!body.skills && body.feature !== "code" && body.feature !== "artifact" && !body.incognito;
 // Giờ hiện tại đặt cạnh tin nhắn mới nhất (như gợi ý định tuyến skill): hướng dẫn hệ thống giữ nguyên để đọc từ bộ đệm, phiên nối tiếp vẫn biết đúng giờ.
 export function nowBlock(body: Record<string, any>): string { // eslint-disable-line @typescript-eslint/no-explicit-any
   if (!useProfile(body)) return "";

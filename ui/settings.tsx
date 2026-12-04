@@ -528,7 +528,10 @@ function Memory() {
     <>
       <H first>Long-term memory</H>
       <p className="d" style={{ margin: "-4px 0 10px" }}>Lasting facts Synchro remembers about you (name, work, preferences). They feed the brain’s “About you” note and every chat.</p>
-      <Row t="Include sensitive topics in memory" d={<>Allow Synchro to save details about sensitive topics like health conditions or religious beliefs to memory.</>} top><Toggle on={cfg.sens} set={(v) => void call("POST", { cfg: { sens: v } })} /></Row>
+      <Row t="Include sensitive topics in memory"
+        d={<>Allow Synchro to save details about sensitive topics like health conditions or religious beliefs to
+          memory.</>} top>
+        <Toggle on={cfg.sens} set={(v) => void call("POST", { cfg: { sens: v } })} /></Row>
       <Row t="Import memory from other AI providers" d={<>Bring relevant context and data from another AI provider to Synchro. We&apos;ll provide a prompt you can use to fetch the memory from your other account.</>}><button className="btn" onClick={() => setImp(true)}>Start import</button></Row>
       {st === null ? <SettingsSkeleton groups={1} rows={5} /> : mems.length === 0 ? <div className="empty" style={{ marginTop: 100 }}>No memories yet</div> : (
         <>

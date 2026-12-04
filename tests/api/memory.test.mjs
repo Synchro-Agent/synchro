@@ -69,7 +69,8 @@ console.log("4. Tìm kiếm trên web (khóa API)");
 const wr = await run("Tin mới hôm nay về AI #web");
 L = await last();
 const wt = (L?.tools ?? []).find((t) => /^web_search_/.test(t.type ?? ""));
-ok(!!wt && wt.name === "web_search" && wt.max_uses === 5, `tìm web luôn bật → gửi công cụ ${wt?.type} của Anthropic`, JSON.stringify(L?.tools?.map((t) => t.type ?? t.name)));
+ok(!!wt && wt.name === "web_search" && wt.max_uses === 5, `tìm web luôn bật → gửi công cụ ${wt?.type} của Anthropic`,
+  JSON.stringify(L?.tools?.map((t) => t.type ?? t.name)));
 ok(wr?.events?.some((e) => e.kind === "tool" && /Đang tìm trên web: Tin mới/.test(e.text)) && /kết quả tìm web/.test(wr?.result?.text ?? ""), "lượt tìm web hiện trong nhật ký và có câu trả lời", JSON.stringify({ ev: wr?.events, t: wr?.result?.text }));
 const ow = await run("Tin mới hôm nay về AI #web", { model: "openai/gpt-6-luna" });
 const oreq = [...((await (await fetch(`${M}/_debug/hist`)).json()).openai ?? [])].reverse().find((b) => !/trích xuất bộ nhớ|<brain_(distill|core|compile|merge|maps|profile|instructions)>/.test(JSON.stringify(b.instructions ?? b.messages ?? "")));

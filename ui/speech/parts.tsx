@@ -413,7 +413,8 @@ export function NotReady({ admin }: { admin: boolean }) {
         <b>{plan.connected ? "Gói ElevenLabs hiện tại chưa có tính năng này" : "Chưa kết nối ElevenLabs"}</b>
         <p>{plan.note ?? (plan.connected ? "Tính năng sẽ tự hiện khi gói được nâng." : admin ? "Thêm khóa API ElevenLabs ở Cài đặt → Providers để dùng giọng nói thật." : "Nhờ quản trị viên thêm khóa API ElevenLabs ở Cài đặt → Providers.")}</p>
         {!plan.connected && <p>Không có khóa vẫn dùng được: đọc to câu trả lời, nhập và trò chuyện bằng giọng nói trong khung chat đều chạy bằng giọng của trình duyệt. Tạo giọng, nhạc, lồng tiếng thì cần khóa.</p>}
-        {!plan.connected && admin && <button className="btn" onClick={() => app.openSettings?.("Providers")}><I.Gear size={14} />Mở Cài đặt → Providers</button>}
+        {!plan.connected && admin && <button className="btn" onClick={() => app.openSettings?.("Providers")}>
+          <I.Gear size={14} />Mở Cài đặt → Providers</button>}
       </div>
       {!plan.connected && <BrowserVoice />}
     </>

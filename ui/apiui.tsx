@@ -212,7 +212,10 @@ export function TestBox({ catalog }: { catalog: ProviderInfo[] }) {
     try { setOut(await call<{ text: string; ms: number }>("POST", "/api/admin/apikeys/test", { model, prompt: q })); }
     catch (e) { setOut({ error: (e as Error).message }); } finally { setBusy(false); }
   };
-  if (!all.length) return <div className="api-empty"><I.Key size={18} /><span>Add a key above, then send a test message to any model here.</span></div>;
+  if (!all.length) {
+    return <div className="api-empty"><I.Key size={18} />
+      <span>Add a key above, then send a test message to any model here.</span></div>;
+  }
   return (
     <div className="api-test">
       <div className="api-test-row">

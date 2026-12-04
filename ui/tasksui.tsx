@@ -136,7 +136,10 @@ const ENGINES: { id: Engine; label: string; hint: string }[] = [
 ];
 // Khả năng việc tự động hay cần (tên như ở Cài đặt → Khả năng).
 const CAPS: [string, string][] = [["browse", "Browser control"], ["code", "Code execution and file creation"], ["net", "Allow network egress"]];
-const KIND_ICON = { skill: <I.Sparkle size={16} />, action: <I.Rocket size={16} />, site: <I.Globe size={16} />, tool: <I.Wrench size={16} /> };
+const KIND_ICON = {
+  skill: <I.Sparkle size={16} />, action: <I.Rocket size={16} />, site: <I.Globe size={16} />,
+  tool: <I.Wrench size={16} />,
+};
 const KIND_LABEL = { skill: "Tạo skill", action: "Việc cần làm", site: "Cho phép trang web", tool: "Dùng công cụ" };
 const APPROVE = { skill: "Tạo skill", action: "Cho phép làm", site: "Cho phép trang này", tool: "Cho phép chạy" };
 
@@ -467,7 +470,9 @@ function ResultBody({ x, task, say, onOpenChat, onRetry, reload }: BodyProps) {
         {steps.length > 0 && <button className="btn ghost" onClick={() => setLog(!log)}><I.List size={14} />{log ? tr("Ẩn nhật ký") : `${tr("Nhật ký")} (${steps.length})`}</button>}
         {x.model && <span className="tk-model" data-notr>{modelName(x.model)}</span>}
       </div>}
-      {x.kind === "notice" && x.link?.startsWith("settings:") && <div className="tk-acts"><button className="btn" onClick={() => openSettings?.(x.link!.slice(9))}><I.Gear size={14} />{tr("Mở Cài đặt")}</button></div>}
+      {x.kind === "notice" && x.link?.startsWith("settings:") && <div className="tk-acts">
+        <button className="btn" onClick={() => openSettings?.(x.link!.slice(9))}>
+          <I.Gear size={14} />{tr("Mở Cài đặt")}</button></div>}
       {x.kind === "notice" && x.link?.startsWith("app:") && <div className="tk-acts"><a className="btn" href={`/apps/${encodeURIComponent(x.link.slice(4))}#comments`} target="_blank" rel="noopener"><I.Chat2 size={14} />{tr("Mở bình luận")}</a></div>}
     </div>
   );

@@ -260,7 +260,15 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
       </div>
     ) : (
       <div style={est}>
-        <CiteCtx.Provider value={cites}><OutsCtx.Provider value={m.outs ?? null}><div className={`ai-msg${m.done ? "" : " ai-streaming"}`}>{m.tools?.length ? <div className="skill-used">{m.tools.map((n) => <span key={n} className="skill-chip tool-chip"><I.Connectors size={13} /><span>{tr("Đã dùng")}</span><span data-notr>{toolChip(n)}</span></span>)}</div> : null}{m.libs?.length ? <LibChips libs={m.libs} onOpen={() => cx.current!.openPlugins()} /> : null}{m.skills?.length ? <div className="skill-used">{m.skills.map((n) => <span key={n} className="skill-chip"><I.Scroll size={13} />{tr("Đang dùng skill")}: {n}</span>)}</div> : null}
+        <CiteCtx.Provider value={cites}><OutsCtx.Provider value={m.outs ?? null}>
+        <div className={`ai-msg${m.done ? "" : " ai-streaming"}`}>
+        {m.tools?.length ? <div className="skill-used">{m.tools.map((n) => (
+          <span key={n} className="skill-chip tool-chip">
+            <I.Connectors size={13} /><span>{tr("Đã dùng")}</span><span data-notr>{toolChip(n)}</span></span>))}
+        </div> : null}
+        {m.libs?.length ? <LibChips libs={m.libs} onOpen={() => cx.current!.openPlugins()} /> : null}
+        {m.skills?.length ? <div className="skill-used">{m.skills.map((n) => <span key={n} className="skill-chip">
+          <I.Scroll size={13} />{tr("Đang dùng skill")}: {n}</span>)}</div> : null}
           {m.orch ? <OrchestraCard s={m.orch} live={!m.done} /> : null}
           {m.done ? <WorkSummary parts={m.parts} plan={m.plan} ms={m.dur} stopped={m.stopped} failed={m.failed || !!m.notice?.partial} render={(t) => <Markdown text={t} say={say} />} /> : m.parts?.length ? <WorkParts parts={m.parts} live onAnswer={answerAsk} render={(t) => <Markdown text={t} say={say} />} /> : null}{m.text ? (art && hasArtifacts(m.text) ? artSegsOf(m).map((sg, k, segs) => sg.kind === "text" ? <Markdown key={k} text={sg.text} say={say} viz={inl} live={m.done && last && !busy} streaming={!m.done} /> : (() => {
           // Một thẻ cho mỗi artifact trong một tin: bản đầy đủ rồi bản sửa (mode="patch") cùng identifier trong cùng câu trả lời là hai phiên bản

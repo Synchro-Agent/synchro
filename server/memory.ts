@@ -19,7 +19,8 @@ const MAX = 200;
 // hoặc xóa từng mục): giá trị gen:false cũ còn lưu trong cài đặt bị bỏ qua.
 export const memCfg = (uid: string): MemCfg => {
   try {
-    return { sens: false, autoIns: true, ...(JSON.parse(getSetting(`mem:${uid}`, "{}")) as Partial<MemCfg>), gen: true };
+    const saved = JSON.parse(getSetting(`mem:${uid}`, "{}")) as Partial<MemCfg>;
+    return { sens: false, autoIns: true, ...saved, gen: true };
   } catch (e) {
     console.warn("[memory] cài đặt bộ nhớ hỏng, dùng mặc định:", (e as Error).message);
     return { gen: true, sens: false, autoIns: true };

@@ -59,7 +59,14 @@ function inl(ns: Inl[], w?: boolean): React.ReactNode[] {
       case "img": return <MdImage key={i} src={n.src} alt={n.alt} />;
       case "fn": return <sup key={i} className="md-fnref">{n.id}</sup>;
       // Connect Link của Composio model lỡ chép vào câu trả lời: hiện thành nút "Kết nối <Ứng dụng>" như thẻ trong khung chat, không phải link trần.
-      case "a": if (isConnectUrl(n.href, cxLocal())) { const name = connectName(inlineText(n.c)); return <a key={i} className="btn dark md-cxlink" href={n.href} target="_blank" rel="noopener noreferrer" data-notr>{cxSlug(name) ? <ConnLogo icon={`/api/favicon?app=${cxSlug(name)}`} name={name} size={18} /> : <I.Connectors size={13} />}{name ? tr(`Kết nối ${name}`) : tr("Mở trang kết nối")}<I.External size={12} /></a>; }
+      case "a": if (isConnectUrl(n.href, cxLocal())) {
+        const name = connectName(inlineText(n.c));
+        return <a key={i} className="btn dark md-cxlink" href={n.href} target="_blank" rel="noopener noreferrer"
+          data-notr>
+          {cxSlug(name) ? <ConnLogo icon={`/api/favicon?app=${cxSlug(name)}`} name={name} size={18} />
+            : <I.Connectors size={13} />}
+          {name ? tr(`Kết nối ${name}`) : tr("Mở trang kết nối")}<I.External size={12} /></a>;
+      }
         return <a key={i} href={n.href} {...(/^mailto:/i.test(n.href) ? {} : { target: "_blank", rel: "noopener noreferrer" })}>{inl(n.c, w)}</a>;
       case "span": return <Fragment key={i}>{inl(n.c, w)}</Fragment>;
       case "file": return <OutLink key={i} name={n.name}>{inl(n.c, w)}</OutLink>;

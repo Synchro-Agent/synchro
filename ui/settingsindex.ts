@@ -19,7 +19,10 @@ export const SETTINGS_INDEX: Record<string, { rows: string[]; also?: string[] }>
     also: ["Synchro Desktop", "máy Mac", "thư mục", "hoạt động", "cập nhật", "hỏi trước", "phím tắt"],
   },
   Usage: { rows: [], also: ["mức dùng", "hạn mức", "giới hạn", "limits", "token"] },
-  Brain: { rows: ["Include sensitive topics in memory", "Import memory from other AI providers"], also: ["bộ nhớ", "bộ não", "memory", "ký ức"] },
+  Brain: {
+    rows: ["Include sensitive topics in memory", "Import memory from other AI providers"],
+    also: ["bộ nhớ", "bộ não", "memory", "ký ức"],
+  },
   "Synchro Code": { rows: ["Default mode", "Tech stack rules", "Classify session states", "Sync sessions across devices", "Allow auto mode", "Default permission mode", "Prompt suggestions", "Archive inactive sessions", "Output style", "Default transcript view", "Keep cookies", "Clear browsing data", "Ask before using new sites", "Allowed and blocked sites", "Branch prefix", "Create pull requests automatically", "Auto-fix pull requests", "Archive after merge or close", "Secret redaction", "Context window", "Editor theme", "Code font", "Code font size", "HTML and JavaScript", "Python", "Node.js", "Server runtime", "Code sessions"], also: ["terminal", "pull request", "đồng bộ phiên"] },
   Providers: { rows: [], also: ["Claude", "ChatGPT", "Gemini", "Grok", "gói", "plan", "đăng nhập gói", "khóa API", "API key", "model"] },
   "Skill Hub": { rows: [], also: ["skill", "kỹ năng", "thư viện", "plugin", "library"] },

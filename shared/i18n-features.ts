@@ -325,6 +325,8 @@ Object.assign(FX_VI2EN, {
   "Bạn chỉ xóa được giọng do chính mình tạo.": "You can only delete voices you created.",
   "Mỗi tài khoản giữ tối đa 3 giọng riêng. Hãy xóa bớt một giọng rồi tạo lại.": "Each account can keep up to 3 private voices. Delete one, then try again.",
 });
+// Khóa và bản dịch phải là chuỗi nguyên (tests/api/i18n-keys.test.mjs đọc từ điển bằng cây cú pháp, bỏ qua chuỗi
+// ghép bằng +), nên câu dài nằm trên một dòng.
 Object.assign(FX_VI2EN, {
   "Synchro tự ghi nhớ thông tin bền vững từ các đoạn chat trong dự án này. Bạn có thể xóa bất kỳ mục nào; đoạn chat ẩn danh không được ghi nhớ.":
     "Synchro remembers lasting details from chats in this project. You can delete any item; incognito chats are never remembered.",
