@@ -6,9 +6,9 @@ export const ROW = 52;
 export const LIGHTS = { x: 16, y: 19, w: 14 + 2 * 23, h: 14 };
 export const RAIL_W = 92;
 export const INSET = 16;
-// Khung kính của thanh điều hướng (synchro-ds.css): viên thuốc rộng 72px; logo 36px nằm đúng tâm đầu tròn, cách mép
-// trên khung 72 / 2 − 18 = 18px. Web: cột rộng 84px, khung cách mép cửa sổ 6px.
-export const FRAME = 72, LOGO_IN = FRAME / 2 - 18, WEB_RAIL_W = FRAME + 12;
+// Khung kính của thanh điều hướng (synchro-ds.css): viên thuốc rộng 74px; logo 36px nằm đúng tâm đầu tròn, cách mép
+// trên khung 74 / 2 − 18 = 19px. Web: cột rộng 86px, khung cách mép cửa sổ 6px.
+export const FRAME = 74, LOGO_IN = FRAME / 2 - 18, WEB_RAIL_W = FRAME + 12;
 export const near = (a, b, tol = 1) => Math.abs(a - b) <= tol;
 
 // Biểu thức chạy trong trang: khung của logo, bảng đoạn chat, các nút của hàng đầu (Lùi / Tới, thanh trên, thanh

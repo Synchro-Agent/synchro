@@ -1054,7 +1054,10 @@ canvas.gf-art[data-ready] { opacity: 1; filter: none; }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 0 0 .5px rgba(0, 0, 0, .1), 0 22px 40px -12px rgba(10, 12, 20, .42);
   transition-delay: 0s;
 }
-.gf-sheet:focus-visible { outline: 2px solid #4c8dff; outline-offset: 2px; }
+.gf-sheet:focus-visible {
+  outline: 1.5px solid color-mix(in srgb, var(--ds-ink, #18181b) 60%, transparent);
+  outline-offset: 2px;
+}
 .gf-sheet-art {
   position: absolute;
   left: 0;
@@ -1236,11 +1239,18 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: transform .35s var(--gf-spring), box-shadow .35s var(--gf-ease), background .35s var(--gf-ease);
+  transition: filter .16s var(--gf-ease), box-shadow .35s var(--gf-ease), background .35s var(--gf-ease);
 }
-.gf-key:hover { transform: translateY(-2px); }
-.gf-key:active { transform: translateY(0) scale(.93); transition-duration: .12s; }
-.gf-key:focus-visible { outline: 2px solid #4c8dff; outline-offset: 3px; }
+/* Cùng ngôn ngữ rê chuột với cả app: nút không nhích lên, không thu nhỏ; chỉ sáng / tối đi một chút (nút tối sáng lên,
+   nút sáng tối xuống) và đậm hơn khi bấm. Vòng tiêu điểm cùng màu mực với các nút khác. */
+.gf-key:hover { filter: brightness(1.1); }
+.gf-key--more:hover, .gf-root[data-tone="dark"] .gf-key--add:hover { filter: brightness(.96); }
+.gf-root[data-tone="dark"] .gf-key--more:hover { filter: brightness(1.25); }
+.gf-key:active, .gf-key--more[aria-expanded="true"] { filter: brightness(.92); }
+.gf-key:focus-visible {
+  outline: 1.5px solid color-mix(in srgb, var(--ds-ink, #18181b) 60%, transparent);
+  outline-offset: 2px;
+}
 .gf-key--add {
   color: #fff;
   background: radial-gradient(120% 90% at 50% 0%, #3a3a3f 0%, #121214 55%, #050506 100%);
@@ -1272,7 +1282,6 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
   background: linear-gradient(180deg, rgba(255, 255, 255, .16) 0%, rgba(255, 255, 255, .06) 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 0 0 1px rgba(255, 255, 255, .1), 0 10px 18px -8px rgba(0, 0, 0, .6);
 }
-.gf-key--more[aria-expanded="true"] { transform: scale(.96); }
 .gf-glyph { display: block; max-width: none; fill: none; stroke: currentColor; stroke-linecap: round; }
 .gf-glyph--plus { width: 26px; height: 26px; stroke-width: 1.6; animation: gf-turn .6s var(--gf-spring); }
 .gf-glyph--more { width: 30px; height: 12px; stroke-width: 1.7; }
@@ -1343,7 +1352,10 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
 .gf-back, .gf-back-rim { transition: translate 1s var(--gf-ease), opacity .9s var(--gf-ease); }
 .gf-root[data-entered] .gf-sheet { transition-delay: calc(var(--gf-depth) * 40ms), 0s, calc(.18s + var(--gf-depth) * 90ms), calc(.18s + var(--gf-depth) * 90ms); }
 .gf-root[data-entered] .gf-front { transition-delay: 0s, .42s, .42s; }
-.gf-key { transition: transform .35s var(--gf-spring), box-shadow .35s var(--gf-ease), opacity .6s var(--gf-ease) .7s, scale .7s var(--gf-spring) .7s; }
+.gf-key {
+  transition: filter .16s var(--gf-ease), box-shadow .35s var(--gf-ease), opacity .6s var(--gf-ease) .7s,
+    scale .7s var(--gf-spring) .7s;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .gf-root *, .gf-root *::before, .gf-root *::after {

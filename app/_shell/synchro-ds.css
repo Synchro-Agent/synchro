@@ -116,11 +116,13 @@ html[data-theme=dark] body .toggle:not(.on):not(.auth-root *)::after{background:
 :where(input[type=range]):not(:where(.auth-root *)){-webkit-appearance:none;appearance:none;height:4px;margin:8px 0;border-radius:var(--r-pill);cursor:pointer;
   background:linear-gradient(90deg,var(--ds-ink) var(--p,0%),var(--ds-line-2) var(--p,0%));accent-color:var(--ds-ink)}
 :where(input[type=range]):not(:where(.auth-root *))::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--ds-thumb);
-  box-shadow:0 0 0 1px var(--ds-thumb-ring),0 1px 3px rgba(0,0,0,.3);transition:box-shadow var(--ds-fast) var(--ds-ease)}
+  box-shadow:0 0 0 1px var(--ds-thumb-ring),0 1px 3px rgba(0,0,0,.3);
+  transition:box-shadow var(--ds-fast) var(--ds-ease)}
 :where(input[type=range]):not(:where(.auth-root *))::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--ds-thumb);box-shadow:0 0 0 1px var(--ds-thumb-ring),0 1px 3px rgba(0,0,0,.3)}
 /* Kéo: núm không phóng to (một ngôn ngữ rê / bấm cho cả app), chỉ hiện quầng mực mờ quanh núm. */
 :where(input[type=range]):not(:where(.auth-root *)):active::-webkit-slider-thumb{
-  box-shadow:0 0 0 1px var(--ds-thumb-ring),0 0 0 4px color-mix(in srgb,var(--ds-ink) 16%,transparent),0 1px 3px rgba(0,0,0,.3)}
+  box-shadow:0 0 0 1px var(--ds-thumb-ring),0 0 0 4px color-mix(in srgb,var(--ds-ink) 16%,transparent),
+    0 1px 3px rgba(0,0,0,.3)}
 :where(input[type=range]):not(:where(.auth-root *)):focus-visible{outline:0}
 :where(input[type=range]):not(:where(.auth-root *)):focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 1px var(--ds-thumb-ring),0 0 0 4px color-mix(in srgb,var(--ds-ink) 28%,transparent),0 1px 3px rgba(0,0,0,.3)}
 /* Bộ chọn đoạn (Cài đặt, Kho kỹ năng…): rãnh trũng, mục chọn là tấm mực. */
@@ -237,7 +239,8 @@ html body .rail .nav-item:not(.auth-root *):hover{color:var(--ds-ink)}
 .rail-ic>svg,.rail-ic>.ph-hover,.rail-ic .ph-hover svg{width:18px;height:18px}
 .rail .nav-item:not(.active):hover .rail-ic{background:var(--ds-hover)}
 .rail .nav-item:not(.active):active .rail-ic{background:var(--ds-press)}
-.rail-l{position:relative;z-index:1;font-size:var(--fs-1);line-height:15px;letter-spacing:.005em;white-space:nowrap;max-width:62px;overflow:hidden;text-overflow:ellipsis;transition:color .18s ease}
+.rail-l{position:relative;z-index:1;font-size:var(--fs-1);line-height:15px;letter-spacing:.005em;white-space:nowrap;
+  max-width:calc(var(--rail-frame) - 16px);overflow:hidden;text-overflow:ellipsis;transition:color .18s ease}
 html body .rail .nav-item.active:not(.auth-root *){color:var(--ds-ink);font-weight:560}
 .rail-nav{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:2px 0;scrollbar-width:none}
 .rail-nav::-webkit-scrollbar{display:none}
@@ -338,10 +341,16 @@ html body .side-toggle:focus-visible{outline:0;box-shadow:var(--ds-ring)}
   html body .app>.shell-side .sidebar{position:fixed;top:0;left:var(--rail-w);width:min(300px,calc(100vw - 96px));
     height:calc(100% - var(--side-y) - var(--rail-g));margin:var(--side-y) 0 var(--rail-g);
     --gl-fill:var(--ds-plate);--gl-blur:0px;box-shadow:0 20px 60px rgba(0,0,0,.25);
-    transition:opacity var(--ds-mid) var(--ds-ease),transform var(--ds-slow) var(--ds-ease),visibility 0s}
-  html body .app>.shell-side.closed .sidebar{width:min(300px,calc(100vw - 96px));margin:var(--side-y) 0 var(--rail-g);opacity:0;
+    transition:transform var(--ds-slow) var(--ds-ease),box-shadow var(--ds-mid) var(--ds-ease),visibility 0s}
+  /* Mờ dần hai lớp kính và nội dung, không mờ dần chính bảng: độ mờ trên tổ tiên của lớp backdrop-filter làm lớp
+     làm mờ tắt trong lúc chuyển (bảng nháy trong suốt). */
+  html body .app>.shell-side .sidebar::before,html body .app>.shell-side .sidebar::after{
+    transition:opacity var(--ds-mid) var(--ds-ease)}
+  html body .app>.shell-side.closed .sidebar::before,html body .app>.shell-side.closed .sidebar::after{opacity:0}
+  html body .app>.shell-side.closed .sidebar{width:min(300px,calc(100vw - 96px));margin:var(--side-y) 0 var(--rail-g);
     transform:translateX(-16px);visibility:hidden;box-shadow:none;
-    transition:opacity var(--ds-mid) var(--ds-ease),transform var(--ds-slow) var(--ds-ease),visibility 0s var(--ds-slow)}
+    transition:transform var(--ds-slow) var(--ds-ease),box-shadow var(--ds-mid) var(--ds-ease),
+      visibility 0s var(--ds-slow)}
 }
 
 /* ---------------------------------------------------------------- trang chủ: ngày, lời chào canh trái, ô soạn tin, lối tắt */
@@ -355,11 +364,12 @@ html body .hero .composer{width:100%}
 .hero-quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;animation:rise .55s .12s var(--ease) backwards}
 .hero-chip{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 14px 0 11px;border-radius:var(--r-pill);font-size:var(--fs-2);font-weight:460;color:var(--ds-ink-2);
   box-shadow:inset 0 0 0 1px var(--ds-line-2);background:color-mix(in srgb,var(--ds-plate) 55%,transparent);
-  transition:background-color var(--ds-fast),color var(--ds-fast),box-shadow var(--ds-fast),transform var(--ds-mid) var(--ds-ease)}
+  transition:background-color var(--ds-fast),color var(--ds-fast),box-shadow var(--ds-fast)}
 .hero-chip svg{color:var(--ds-muted);transition:color var(--ds-fast)}
-.hero-chip:hover{color:var(--ds-ink);background:var(--ds-plate);box-shadow:inset 0 0 0 1px var(--ds-ink)}
+/* Rê chuột như .chip: tấm đặc, viền đậm lên một bậc (--ds-line-2), icon từ nhạt sang mực; bấm: nền --ds-press. */
+.hero-chip:hover{color:var(--ds-ink);background:var(--ds-plate);box-shadow:inset 0 0 0 1px var(--ds-line-2)}
 .hero-chip:hover svg{color:var(--ds-ink)}
-.hero-chip:active{transform:none}
+.hero-chip:active{background:var(--ds-press)}
 .hero-note{font-size:var(--fs-2);margin-top:16px}
 .hero :is(.modewrap,.modebar,.starters){width:100%}
 .hero .modebar{align-self:stretch;padding-left:2px}
@@ -796,7 +806,7 @@ html body .cv-tools .icon-btn{width:32px;height:32px;border-radius:var(--r-pill)
    trên và viền phản quang (--lg-rim, sáng ở đỉnh, tắt dần xuống giữa); viền trong 1px đọc được ở cả hai chế độ;
    bóng đổ nhẹ. Làm mờ không bao giờ chuyển động (chỉ hai lớp tĩnh; danh sách chat cuộn bên trong tấm nên nền sau
    không phải làm mờ lại). Chữ --ds-muted trên kính sáng (~#F4F3EF) ~6:1, trên kính tối (~#1B1C19) ~6,5:1. */
-:root{--rail-frame:72px;--rail-g:calc((var(--rail-w) - var(--rail-frame)) / 2);--lg-blur:18px;--lg-sat:1.6;
+:root{--rail-frame:74px;--rail-g:calc((var(--rail-w) - var(--rail-frame)) / 2);--lg-blur:18px;--lg-sat:1.6;
   --lg-fill:rgba(250,249,245,.62);--lg-solid:var(--ds-plate);--lg-hi:rgba(255,255,255,.8);--lg-line:rgba(17,18,16,.07);
   --lg-rim:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.28) 14%,rgba(255,255,255,0) 46%,
     rgba(255,255,255,.22));
@@ -805,12 +815,13 @@ html body .cv-tools .icon-btn{width:32px;height:32px;border-radius:var(--r-pill)
   --lg-rim:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.07) 14%,rgba(255,255,255,0) 46%,
     rgba(255,255,255,.05));
   --lg-shadow:0 0 0 .5px rgba(0,0,0,.5),0 1px 2px rgba(0,0,0,.3),0 14px 34px -12px rgba(0,0,0,.6)}
-/* Từ 761px thanh điều hướng là một khung viên thuốc rộng 72px (nhãn dài nhất "Autopilot" ~55px còn ≥ 8px mỗi bên),
-   cách mép cửa sổ --rail-g (web 6px; Synchro Desktop 10px vì cột rộng 92px để tâm trùng nhóm đèn). Bán kính đúng
-   nửa bề rộng nên hai đầu là nửa hình tròn; logo và ảnh đại diện (36px) nằm đúng tâm nửa hình tròn đó (cách khung
-   18px): đồng tâm, không góc nào lệch. Bảng bên bắt đầu cùng mép trên với khung; đầu bảng hạ 18px để chữ synchro
-   cùng đường tâm với logo, và thanh trên của trang cũng nằm trên đường tâm đó (--hdr-c). Điện thoại: thanh điều
-   hướng nằm trong ngăn kéo, không có khung. */
+/* Từ 761px thanh điều hướng là một khung viên thuốc rộng 74px: nhãn dài nhất "Autopilot" rộng 56px khi đang chọn
+   (chữ đậm hơn) vẫn còn ~9px mỗi bên, và nhãn không bao giờ rộng quá khung trừ 8px mỗi bên (.rail-l). Khung cách
+   mép cửa sổ --rail-g (web 6px; Synchro Desktop 9px vì cột rộng 92px để tâm trùng nhóm đèn). Bán kính đúng nửa
+   bề rộng nên hai đầu là nửa hình tròn; logo và ảnh đại diện (36px) nằm đúng tâm nửa hình tròn đó (cách khung
+   19px): đồng tâm, không góc nào lệch. Bảng bên bắt đầu cùng mép trên với khung; đầu bảng hạ nửa khung trừ 18px để
+   chữ synchro cùng đường tâm với logo, và thanh trên của trang cũng nằm trên đường tâm đó (--hdr-c). Điện thoại:
+   thanh điều hướng nằm trong ngăn kéo, không có khung. */
 @media (min-width:761px){
   :root{--rail-w:calc(var(--rail-frame) + 12px);--side-y:6px;--hdr-c:calc(var(--side-y) + var(--rail-frame) / 2)}
   .rail{padding:calc(var(--side-y) + var(--rail-frame) / 2 - 18px) 0 calc(var(--rail-g) + var(--rail-frame) / 2 - 18px)}
@@ -1159,7 +1170,6 @@ html body .scan-modal .scan-tabs>button{display:inline-flex;align-items:center;g
 @layer syn-over{
 /* B5: khai báo trước đây mang !important chỉ để thắng thứ tự. Lớp syn-over đứng sau syn nên các luật này thắng mọi luật thường của syn bất kể specificity; giữa chúng với nhau vẫn theo specificity rồi thứ tự. Sửa một luật ở trên thì tìm cùng selector ở đây. */
 .btn:not(.dark):not(.danger):not(.auth-root *){box-shadow:inset 0 0 0 1px var(--ds-line-2)}
-html body .btn:not(.auth-root *):focus-visible,html body .icon-btn:focus-visible{box-shadow:var(--ds-ring)}
 html body :is(.group,.pl-seg):not(.auth-root *){background:var(--ds-sunken);border:0}
 html body :is(.group,.pl-seg):not(.auth-root *)>button{border-radius:var(--r-pill);color:var(--ds-muted);background:transparent;box-shadow:none;transition:background-color var(--ds-mid) var(--ds-ease),color var(--ds-mid) var(--ds-ease)}
 html body :is(.group,.pl-seg):not(.auth-root *)>button:hover{color:var(--ds-ink)}
@@ -1244,7 +1254,8 @@ html body textarea.field:not(.auth-root *),html body .sy-settings textarea.field
    - Chip, nút phụ có viền: viền đậm lên một bậc (--ds-line → --ds-line-2).
    - Nút chính màu mực: mực 86% khi rê chuột, 78% khi bấm. Thẻ, ô: viền --ds-line-2 và bóng --ds-lift (chỉ nổi lên,
      không dịch).
-   - Thời gian 0,16 giây; không chuyển động khi người dùng giảm chuyển động. Bàn phím: vòng --ds-ring ở mọi nút.
+   - Thời gian 0,16 giây; không chuyển động khi người dùng giảm chuyển động. Bàn phím: vòng mực 60% cách nút 2px ở
+     mọi nút (mục menu, mục danh sách: vòng nằm bên trong mục để không chạm viền của menu).
    Biến hình icon (logo thanh điều hướng, icon công cụ Speech) vẫn giữ: đổi hình, không đổi cỡ.
    tests/ui/railglass.mjs canh luật này. */
 :is(.btn,.chip,.seg,.seg button,.icon-btn,.send,.scroll-down,.menu-item,.nav-item,.chat-item,.hero-chip,.cv-card,
@@ -1263,9 +1274,14 @@ html body .btn.dark:not(:where(.auth-root *)):not(:disabled):hover{
   background:color-mix(in srgb,var(--ds-inv) 86%,var(--bg))}
 html body .btn.dark:not(:where(.auth-root *)):not(:disabled):active{
   background:color-mix(in srgb,var(--ds-inv) 78%,var(--bg))}
-:is(.btn,.chip,.icon-btn,.seg button,.hero-chip,.send,.scroll-down,.cv-card,
-  .art-tile):not(:where(.auth-root *)):focus-visible{
-  outline:0;box-shadow:var(--ds-ring)}
+/* Vòng tiêu điểm vẽ bằng outline, không bằng box-shadow: glass.css đặt box-shadow riêng cho chip, nút gửi… với
+   specificity cao hơn nên vòng bằng box-shadow bị đè mất, bàn phím không còn thấy đang ở nút nào. Cùng dáng với
+   --ds-ring (cách 2px, nét 1.5px mực 60%) của các nút còn dùng box-shadow (logo thanh điều hướng, nút thu bảng). */
+html body :is(.btn,.chip,.icon-btn,.seg button,.hero-chip,.send,.scroll-down,.cv-card,.art-tile,
+  .art-card):not(.auth-root *):focus-visible{
+  outline:1.5px solid color-mix(in srgb,var(--ds-ink) 60%,transparent);outline-offset:2px}
+html body :is(.menu-item,.chat-item,.sidebar .nav-item):not(.auth-root *):focus-visible{
+  outline:1.5px solid color-mix(in srgb,var(--ds-ink) 60%,transparent);outline-offset:-2px}
 @media (prefers-reduced-motion:reduce){
   :is(.btn,.chip,.seg button,.icon-btn,.menu-item,.nav-item,.chat-item,.hero-chip,.cv-card,.art-tile,.rail-ic){
     transition:none}

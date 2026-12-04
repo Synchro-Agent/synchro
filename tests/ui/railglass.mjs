@@ -1,5 +1,5 @@
 // Khung kính của thanh điều hướng và bảng bên, menu +, cách rê chuột: đo trên trang thật (npm run dev:mock).
-// 1. Web và Synchro Desktop (preload giả) dùng đúng một khung: viên thuốc rộng 72px, bán kính bằng nửa bề rộng,
+// 1. Web và Synchro Desktop (preload giả) dùng đúng một khung: viên thuốc rộng 74px, bán kính bằng nửa bề rộng,
 //    logo và ảnh đại diện đồng tâm với hai đầu tròn; mọi nhãn, icon, số chưa đọc cách mép khung ≥ 8px, hai bên
 //    bằng nhau; khung và bảng bên cùng mép trên, cùng chất kính (làm mờ 18px); chữ synchro của bảng cùng đường tâm
 //    với logo. Ở trang chủ, Speech, Code; sáng / tối; tiếng Việt / tiếng Anh. Desktop: tâm khung trùng tâm nhóm
@@ -7,7 +7,10 @@
 // 2. Menu +: không còn Tìm kiếm trên web / Bộ nhớ; Kho kỹ năng và Connectors là một mục có hai tab, tab gần nhất
 //    được nhớ; giá trị "tắt" cũ trong trình duyệt bị xóa.
 // 3. Rê chuột / bấm không phóng to, không dịch: nút, chip, nút chọn đoạn, nút thanh trên, nút gửi, thẻ Code, ô
-//    artifact. OLD=1 dựng lại luật phóng to cũ để thấy bài thử bắt được lỗi.
+//    artifact, nút của thư mục kính (dự án); và không luật :hover / :active nào trong CSS đã nạp làm chính phần tử
+//    được rê chuột đổi cỡ hay dịch đi. OLD=1 dựng lại luật phóng to cũ để thấy bài thử bắt được lỗi.
+// 4. Bàn phím: nút, chip, nút chọn đoạn, nút gửi, mục menu có vòng tiêu điểm thấy được (vòng của mục menu nằm bên
+//    trong mục, không chạm viền menu).
 // Ảnh: SHOTS (mặc định <tmp>/synchro-ui/railglass). Chạy: node tests/ui/railglass.mjs
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,7 +29,7 @@ const ok = (c, n, x = "") => {
   return c;
 };
 const near = (a, b, d = 1) => Math.abs(a - b) <= d;
-const FRAME = 72;
+const FRAME = 74;
 // Tâm nhóm đèn giao thông của macOS trong app (shared/desktop/toprow.ts): cột thanh điều hướng canh theo đó.
 const LIGHTS_CX = 46, ROW = 52;
 
@@ -71,7 +74,8 @@ function frameCheck(m, tag, desk) {
     `${tag}: ảnh đại diện đồng tâm với đầu tròn dưới`, [m.user, f]);
   const tight = m.items.filter((i) => i.gapL < 8 || i.gapR < 8 || Math.abs(i.gapL - i.gapR) > 1 || i.clipped);
   ok(!tight.length, `${tag}: nhãn, icon, số chưa đọc cách mép khung ≥ 8px, hai bên đều, không bị cắt`, tight);
-  const gutter = desk ? 10 : 6;
+  // Desktop: cột 92px để tâm khung trùng tâm nhóm đèn, nên khung cách mép (92 − 74) / 2 = 9px.
+  const gutter = desk ? 9 : 6;
   ok(near(f.l, gutter) && near(m.vh - f.b, gutter), `${tag}: khung cách mép trái, mép dưới ${gutter}px`,
     [f.l, m.vh - f.b]);
   if (desk) {
@@ -150,7 +154,12 @@ try {
         await go("code"); await setSide(false); await rest(); await sleep(500);
         frameCheck(await t.ev(MEASURE), `${tag} Code (bảng thu gọn)`, isDesk);
         await t.shot(`${mode}-${lang}-${theme}-code`);
-        await go("autopilot");
+        // Autopilot đang chọn: nhãn dài nhất, chữ đậm hơn nên rộng hơn lúc thường.
+        await go("autopilot"); await rest();
+        ok(await t.ev(`!!document.querySelector('.rail .nav-item.active[data-nav="autopilot"]')`),
+          `${tag}: Autopilot đang chọn`);
+        frameCheck(await t.ev(MEASURE), `${tag} Autopilot (đang chọn)`, isDesk);
+        await t.shot(`${mode}-${lang}-${theme}-autopilot`);
       }
     }
   }
@@ -181,14 +190,14 @@ try {
     "đúng thứ tự mục, không còn Tìm kiếm trên web / Bộ nhớ", items);
   const hub = `[...document.querySelectorAll(".plus-menu > .menu-item")].pop().click()`;
   await t.ev(hub); await sleep(900);
-  const tabs = () => t.ev(`[...document.querySelectorAll(".cm-tabs [role=tab]")]
-    .map((b) => b.textContent + (b.getAttribute("aria-selected") === "true" ? "*" : ""))`);
+  const tabs = () => t.ev(`[...document.querySelectorAll(".cm-tabs [role=menuitemradio]")]
+    .map((b) => b.textContent + (b.getAttribute("aria-checked") === "true" ? "*" : ""))`);
   ok(JSON.stringify(await tabs()) === JSON.stringify(["Skill*", "Connectors"]), "menu con có hai tab, mặc định Skill",
     await tabs());
   const fly = (re) => t.ev(`${re}.test(document.querySelector(".cm-fly")?.textContent ?? "")`);
   ok(await t.ev(`!!document.querySelector(".cm-fly .cm-list")`) && await fly("/Quản lý skill/"),
     "tab Skill: danh sách skill và Quản lý skill");
-  await t.ev(`document.querySelectorAll(".cm-tabs [role=tab]")[1].click()`); await sleep(900);
+  await t.ev(`document.querySelectorAll(".cm-tabs [role=menuitemradio]")[1].click()`); await sleep(900);
   ok(await fly("/Quản lý connectors/"), "tab Connectors: connector và Quản lý connectors");
   await t.shot("plus-menu-conn");
   await closeMenus();
@@ -243,6 +252,88 @@ try {
   await go("artifacts"); await sleep(1200);
   if (await t.ev(`!!document.querySelector(".art-tile")`)) await probe(".art-tile", "Artifacts");
   else console.log("  · Artifacts chưa có ô nào trong dữ liệu mock: bỏ qua .art-tile");
+  await go("speech"); await sleep(800);
+  await go("projects"); await sleep(1200);
+  if (await t.ev(`!!document.querySelector(".pj-gcard")`)) {
+    await t.ev(`document.querySelector(".pj-gcard .gf-hit, .pj-gcard button, .pj-gcard")?.click()`); await sleep(1500);
+  }
+  if (await t.ev(`!!document.querySelector(".gf-key")`)) await probe(".gf-key", "Dự án (thư mục kính)");
+  // Thư mục kính trong app (danh sách dự án, đầu trang dự án) đang dùng action="none": không có nút + / ···.
+  else console.log("  · Thư mục kính đang hiện không có nút + / ···: bỏ qua .gf-key (luật :hover vẫn được quét ở dưới)");
+  // Mọi luật :hover / :active đã nạp (CSS của app, tấm CSS tải chậm của các mục vừa mở, <style> của thành phần đang
+  // hiện): phần tử bị đổi cỡ / dịch phải là chính phần tử được rê chuột (phần cuối của bộ chọn) mới tính; icon biến
+  // hình bên trong nút (.rm-logo…) và phần tử giả (::after của chú thích, chỉ canh giữa) không tính. Ngoại lệ có
+  // chủ đích: tờ giấy trong thư mục kính đang mở nhô lên khi rê chuột (rút một tệp ra khỏi thư mục), không phải nút.
+  const MOTION_OK = [".gf-sheet"];
+  const moved = await t.ev(`(() => {
+    const split = (s, seps) => { const out = []; let d = 0, cur = "";
+      for (const ch of s) { if (ch === "(") d++; if (ch === ")") d--;
+        if (!d && seps.includes(ch)) { out.push(cur); cur = ""; } else cur += ch; }
+      out.push(cur); return out; };
+    const subject = (sel) => split(sel.replace(/\s*([>+~])\s*/g, " "), [" "]).filter(Boolean).pop() ?? "";
+    const still = (p, v) => !v || ["none", "1", "0", "0px", "0px 0px", "0 0"].includes(v.trim())
+      || /^(translate[XY]?\(0(px)?\)|scale\(1\)|translateY\(0(px)?\) scale\(1\))$/.test(v.trim());
+    const bad = [], skipped = [];
+    const walk = (rules) => { for (const r of rules) {
+      if (r.selectorText && r.style) for (const sel of split(r.selectorText, [","])) {
+        const sub = subject(sel);
+        if (sub.includes("::") || ${JSON.stringify(MOTION_OK)}.some((k) => sub.includes(k))) continue;
+        if (!/:(hover|active)/.test(sub.replace(/:not\([^)]*\)/g, ""))) continue;
+        for (const p of ["transform", "scale", "translate"]) {
+          const v = r.style.getPropertyValue(p);
+          if (!still(p, v)) bad.push(sel.trim().slice(0, 140) + " { " + p + ": " + v + " }");
+        }
+      }
+      if (r.cssRules) walk(r.cssRules);
+    } };
+    // Tấm CSS của nguồn khác (phông chữ) không đọc được quy tắc: ghi lại tên, không bỏ qua im lặng.
+    for (const s of document.styleSheets) {
+      try { walk(s.cssRules); } catch (e) { skipped.push(s.href + ": " + e.name); }
+    }
+    return { bad, skipped };
+  })()`);
+  if (moved.skipped.length) console.log("  · Không đọc được:", moved.skipped.join(", "));
+  ok(!moved.bad.length, "không luật :hover / :active nào làm chính phần tử đổi cỡ hay dịch đi", moved.bad);
+
+  console.log("━━ 4. Bàn phím: vòng tiêu điểm thấy được");
+  await t.ev(`document.querySelector(".rail-new").click()`); await sleep(800);
+  await t.ev(`(() => { const d = document.createElement("div");
+    d.id = "focus-kit"; d.style.cssText = "position:fixed;left:420px;top:620px;display:flex;gap:12px;z-index:3";
+    d.innerHTML = '<button class="btn">Nút phụ</button><button class="btn dark">Nút chính</button>'
+      + '<button class="chip">Chip</button><div class="seg"><button class="on">Trình duyệt của Synchro</button>'
+      + '<button>Chrome của bạn</button></div>';
+    document.querySelector(".main").appendChild(d); })()`);
+  await t.ev(`document.querySelector(".hero .composer textarea").focus()`);
+  await t.type("Xin chào"); await sleep(400);
+  // Đọc kiểu đã tính lúc chưa có tiêu điểm và lúc có tiêu điểm từ bàn phím (phím Tab rồi focus()): phải có outline
+  // hoặc box-shadow khác đi.
+  const look = (sel) => `(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})]
+    .find((x) => x.offsetWidth); if (!e) return null; const c = getComputedStyle(e);
+    return { fv: e.matches(":focus-visible"), o: c.outlineStyle === "none" ? "" : c.outlineStyle + " " + c.outlineWidth,
+      off: parseFloat(c.outlineOffset), s: c.boxShadow }; })()`;
+  const ring = async (sel, where, inside = false) => {
+    await t.ev(`document.activeElement?.blur()`); await sleep(250);
+    const a = await t.ev(look(sel));
+    if (!a) return ok(false, `${where}: có ${sel}`);
+    await t.key("Tab", "Tab", 9);
+    await t.ev(`[...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.offsetWidth).focus()`);
+    await sleep(300);
+    const b = await t.ev(look(sel));
+    const shown = !!b && b.fv && (!!b.o && parseFloat(b.o.split(" ")[1]) > 0 || b.s !== a.s);
+    ok(shown && (!inside || (!!b.o && b.off < 0)),
+      `${where}: ${sel} có vòng tiêu điểm${inside ? " nằm bên trong mục" : ""}`, { a, b });
+  };
+  for (const sel of ["#focus-kit .btn:not(.dark)", "#focus-kit .btn.dark", "#focus-kit .chip",
+    "#focus-kit .seg button:not(.on)", ".hero-chip", ".topbar .icon-btn", ".composer .send"]) {
+    await ring(sel, "trang chủ");
+  }
+  await t.ev(`document.getElementById("focus-kit")?.remove()`);
+  await t.ev(`document.querySelector('.composer button[aria-label="Thêm"]').click()`); await sleep(600);
+  await ring(".plus-menu > .menu-item", "menu +", true);
+  await t.shot("focus-plus-menu");
+  await closeMenus();
+  await go("code"); await sleep(800);
+  await ring(".cv-card", "Code");
 } catch (e) {
   ok(false, "chạy hết bài thử", e.stack ?? String(e));
 } finally {
