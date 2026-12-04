@@ -150,9 +150,11 @@ function Server({ d, s, say, reload }: { d: SynchroDesktopWebApi; s: DeskMcpServ
 /** Mục thu gọn "Nâng cao" cuối trang Connectors, chỉ hiện khi trang chạy trong Synchro Desktop. */
 export function LocalMcp({ say }: { say: Say }) {
   const d = useDesk();
-  // Mở từ menu Plugin trên máy (askLocalMcp): trải sẵn và cuộn tới mục này.
-  const [open, setOpen] = useState(takeLocalMcp);
-  const [jump, setJump] = useState(open);
+  // Mở từ menu Plugin trên máy (askLocalMcp): trải sẵn và cuộn tới mục này. Cờ dùng một lần được lấy trong effect,
+  // không trong hàm khởi tạo của useState: lần dựng bị bỏ đi (Suspense khi tải trang Cài đặt, StrictMode) sẽ lấy
+  // mất cờ mà trạng thái "mở" không còn, nên mục Nâng cao không trải ra.
+  const [open, setOpen] = useState(false);
+  const [jump, setJump] = useState(false);
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const on = () => {
@@ -160,6 +162,7 @@ export function LocalMcp({ say }: { say: Say }) {
       setOpen(true);
       setJump(true);
     };
+    on();
     window.addEventListener(LOCAL_MCP_EVENT, on);
     return () => window.removeEventListener(LOCAL_MCP_EVENT, on);
   }, []);
