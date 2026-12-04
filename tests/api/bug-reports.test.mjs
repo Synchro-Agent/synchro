@@ -195,7 +195,9 @@ try {
   const rw = await body(await send(C, { body: "ảnh webp" }, [{ data: webp, name: "a.webp", type: "image/webp" }]));
   ok(rw.report?.images?.[0]?.mime === "image/webp", "WebP: nhận, giữ WebP", rw);
   const sips = "/usr/bin/sips";
-  if (fs.existsSync(sips)) {
+  // Máy CI Linux không có sips nên không gửi báo cáo HEIC: các phép đếm phía dưới trừ đi báo cáo đó.
+  const heicSent = fs.existsSync(sips);
+  if (heicSent) {
     const src = path.join(tmp, "h.png"), out = path.join(tmp, "h.heic");
     fs.writeFileSync(src, await png(80, 60, "#3d6bc8"));
     execFileSync(sips, ["-s", "format", "heic", src, "--out", out], { stdio: "ignore" });
@@ -239,7 +241,7 @@ try {
     "lời thông báo cố định: không có tên, email, tiêu đề hay liên kết người gửi gõ", ntext);
   const cnt = await body(await LIST.GET(get(owner, "/api/bug-reports?count=1")));
   const all = await body(await LIST.GET(get(owner, "/api/bug-reports")));
-  ok(all.role === "owner" && all.total === all.reports.length && all.total >= 5 && cnt.unread === all.total,
+  ok(all.role === "owner" && all.total === all.reports.length && all.total >= (heicSent ? 5 : 4) && cnt.unread === all.total,
     "chủ sở hữu thấy mọi báo lỗi, tất cả chưa đọc", [cnt, all.total]);
   const row = all.reports.find((x) => x.id === rep.id);
   ok(row.reporter.email === "a@bugs.test" && row.imageCount === 2 && row.unread && row.images.length === 0,
@@ -270,7 +272,7 @@ try {
   ok(st.report.status === "reviewing", "đổi trạng thái");
   ok((await q("status=reviewing")).join() === rep.id && !(await q("status=new")).includes(rep.id),
       "lọc theo trạng thái");
-  ok(all.counts.new >= 5 && (await body(await LIST.GET(get(owner, "/api/bug-reports")))).counts.reviewing === 1,
+  ok(all.counts.new >= (heicSent ? 5 : 4) && (await body(await LIST.GET(get(owner, "/api/bug-reports")))).counts.reviewing === 1,
     "đếm theo trạng thái");
 
   console.log("6. Trả lời người gửi");
