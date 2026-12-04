@@ -342,7 +342,8 @@ export async function prewarmChat(user: UserRow, o: WarmPick & { force?: boolean
   if (process.env.SYNCHRO_FAST_CHAT === "0") return;
   const now = Date.now(), had = prewarmed.get(user.id);
   // Lời gọi không nói gì (mở bộ chọn model, /api/models): giữ lựa chọn đã biết thay vì quay về Tự động.
-  const pick: WarmPick = o.model === undefined && o.effort === undefined ? had?.pick ?? {} : { model: o.model, effort: o.effort };
+  const pick: WarmPick = o.model === undefined && o.effort === undefined
+    ? had?.pick ?? {} : { model: o.model, effort: o.effort };
   const sig = JSON.stringify([pick.model, pick.effort]);
   if (!o.force && had?.sig === sig && now - had.at < 60_000) return;
   if (!o.force && had && now - had.at < WARM_GAP_MS) {
@@ -790,7 +791,14 @@ async function chatTurn(
         // conv: địa chỉ sống theo cuộc trò chuyện (G2.2) cho tiến trình dựng sẵn / thread đã nạp; đoạn chat ẩn danh không giữ gì qua lượt.
         bridge = openBridge({ uid: c.user.id, conv: body.incognito === true ? undefined : convId, tools: tools as { name: string; description: string; input_schema: unknown }[], ...(cli === "agy" ? { hold: BRIDGE_HOLD.agy } : {}), call: (name, input, cancel) => { bridged++; return spanOn(trc, `tool ${name}`, "tool", () => bridgeCall(xx, name, input, usedAll, cancel), { "tool.name": name }); }, route: sess && connProxy(sess) ? (name, input) => { const ct = resolveTool(sess!.tools, name); return ct ? { name: CONN_CALL, input: { tool: ct.fq, input } } : null; } : undefined });
         xx.park = bridge.park;
-        toolSys = [studio ? STUDIO_RULES(studio, st!.plugins, st!.skills.length) : "", code ? CODE_RULES(pc.net, !!pc.web) : "", image ? IMAGE_RULES : "", pdocs ? PROJECT_DOC_RULES : "", arts ? ARTCHECK_RULES(check) : "", skillsPrompt(ss.visible, code, ss.ownSuggested), sess ? connectorsPrompt(sess, connProxy(sess)) : "", CLI_TOOLS_NOTE(cli, body.web === true, image), NARRATE_RULES, brainOn(body, c.user) ? BRAIN_RULES : "", browse ? BROWSER_RULES : "", task ? taskRules(task, browse) : ""].filter(Boolean).join("\n\n");
+        // Tìm web luôn bật như đường API (không còn nút tắt ở khung soạn); quản trị viên vẫn chặn được bằng quyền web.
+        toolSys = [
+          studio ? STUDIO_RULES(studio, st!.plugins, st!.skills.length) : "", code ? CODE_RULES(pc.net, !!pc.web) : "",
+          image ? IMAGE_RULES : "", pdocs ? PROJECT_DOC_RULES : "", arts ? ARTCHECK_RULES(check) : "",
+          skillsPrompt(ss.visible, code, ss.ownSuggested), sess ? connectorsPrompt(sess, connProxy(sess)) : "",
+          CLI_TOOLS_NOTE(cli, can(c.user, "web"), image), NARRATE_RULES, brainOn(body, c.user) ? BRAIN_RULES : "",
+          browse ? BROWSER_RULES : "", task ? taskRules(task, browse) : "",
+        ].filter(Boolean).join("\n\n");
         if (desk) toolSys = `${desk.rules}\n\n${toolSys}`;
       }
       // Gợi ý định tuyến skill đổi theo từng tin nhắn: đặt cạnh tin nhắn mới nhất, không trong hướng dẫn hệ thống. Hướng dẫn hệ thống giữ
@@ -820,7 +828,11 @@ async function chatTurn(
         effort: isEffort(wanted) ? wanted : wanted === "auto" ? autoEffort(routeInput(body, c.user)) : undefined,
         signal: steer ? steer.arm() : turnSignal(), onInject: steer?.onInject, cut: steer?.cut, onPhase: steer?.onPhase,
         onDelta: say, onToolUse: am ? undefined : toolUseSeen,
-        older: typeof body.olderDigest === "string" ? body.olderDigest.slice(0, 8000) : undefined, fast, awaitingUser: () => !!x?.awaiting, mcp: bridge ? { url: bridge.url, alive: bridge.alive, onPark: bridge.onPark, live: bridge.live } : undefined, web: !fast && body.web === true, fresh,
+        older: typeof body.olderDigest === "string" ? body.olderDigest.slice(0, 8000) : undefined, fast,
+        awaitingUser: () => !!x?.awaiting,
+        mcp: bridge ? { url: bridge.url, alive: bridge.alive, onPark: bridge.onPark, live: bridge.live } : undefined,
+        // Đường nhanh không có công cụ nào (kể cả tìm web) để dùng tiến trình khởi động sẵn.
+        web: !fast && can(c.user, "web"), fresh,
         total: Array.isArray(msgs) ? msgs.length + cut : undefined, lockMs: o.auto ? 10_000 : undefined,
         onStatus: am ? undefined : (t) => { progress("step", t); },
         onNativeImages: am ? undefined : (files) => { keepImages(c.user.id, files, x?.outs ?? natOuts); },

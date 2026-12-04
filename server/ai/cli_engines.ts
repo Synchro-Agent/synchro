@@ -353,7 +353,7 @@ export class ClaudeCodeEngine implements Engine {
     if (req.pool && (!req.mcp || req.mcp.live) && !req.web && !req.fork && (yield* this.pooled(req))) return;
     // Lượt này nối tiếp một phiên bằng tiến trình riêng: tiến trình đang đợi sẵn với phiên đó không còn biết hết hội thoại.
     if (req.sessionId) forgetSession(req.env?.CLAUDE_CONFIG_DIR ?? "", req.sessionId);
-    // Công cụ dựng sẵn: chỉ tìm / đọc web khi người dùng bật "Tìm kiếm trên web"; công cụ của Synchro đi qua cầu nối MCP.
+    // Công cụ dựng sẵn: chỉ tìm / đọc web khi lượt được phép (req.web); công cụ của Synchro đi qua cầu nối MCP.
     const builtin = req.web ? "WebSearch,WebFetch" : this.o.tools ?? "";
     const args = ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--tools", builtin];
     const allow = [...(req.mcp ? ["mcp__synchro"] : []), ...(req.web ? ["WebSearch", "WebFetch"] : [])];

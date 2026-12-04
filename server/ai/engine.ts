@@ -41,7 +41,7 @@ export type TurnRequest = {
    * lần lúc xong (Antigravity) thì dòng "vẫn đang viết" kèm thêm phần này thay vì chỉ đếm giây. Rỗng khi chưa biết gì.
    */
   pulse?: () => string;
-  /** Người dùng bật "Tìm kiếm trên web": bật công cụ tìm web dựng sẵn của CLI. */
+  /** Bật công cụ tìm web dựng sẵn của CLI: luôn bật trừ đường nhanh hoặc khi quản trị viên tắt quyền web. */
   web?: boolean;
   /** Chờ lượt khác của cùng tài khoản (Antigravity, Grok chạy lần lượt) tối đa bao lâu; chế độ Tự động chờ ngắn rồi chuyển model. */
   lockMs?: number;

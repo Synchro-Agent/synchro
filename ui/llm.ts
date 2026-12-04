@@ -428,7 +428,8 @@ export async function extractMemory(p: Project, recent: LLMMsg[]): Promise<strin
   const existing = (p.mem ?? []).map((m) => m.content);
   try {
     if (!hasLLM) return heuristicMemory(recent, existing);
-    // Máy chủ chạy bằng model rẻ nhất (không phải model đang chọn) và tự kiểm tra "Tạo bộ nhớ từ đoạn chat". Không hỏi được thì cũng thôi, lần sau làm tiếp.
+    // Máy chủ chạy bằng model rẻ nhất (không phải model đang chọn); học từ đoạn chat luôn bật nên không có cờ nào để
+    // kiểm. Không hỏi được thì cũng thôi, lần sau làm tiếp.
     const r = await fetch("/api/memory/project", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ existing, messages: recent.slice(-8).map((m) => ({ role: m.role, text: textOf(m.content) })) }) });
     const arr = r.ok ? (await r.json()).items : [];
     return (Array.isArray(arr) ? arr : []).filter((x): x is string => typeof x === "string" && !!x.trim() && !existing.includes(x));

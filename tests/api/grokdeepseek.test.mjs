@@ -93,7 +93,9 @@ console.log("2. Grok qua khóa API");
   ok(w.s === 200 && /Kết quả tìm web của xAI/.test(w.j?.text ?? "") && /example\.com\/tin-moi/.test(w.j?.text ?? "") && ws?.model === "grok-4.7", "bật Tìm kiếm trên web → web_search của xAI (API Responses), có nguồn", w.j?.text?.slice(0, 300));
   const nw = await api("POST", "/api/llm", { model: "xai/grok-4.7", web: false, messages: [{ role: "user", content: "không tìm web" }], skills: true });
   const nb = await lastBody("xai", (b) => JSON.stringify(b.messages ?? "").includes("không tìm web"));
-  ok(nw.s === 200 && !(nb?.tools ?? []).some((x) => x.function?.name === "web_search"), "tắt tìm web → không có công cụ web_search");
+  // Tìm web luôn bật: cờ web:false của trình duyệt cũ không tắt được công cụ tìm web.
+  ok(nw.s === 200 && (nb?.tools ?? []).some((x) => x.type === "web_search" || x.function?.name === "web_search"),
+    "cờ web:false cũ → vẫn có công cụ tìm web", (nb?.tools ?? []).map((x) => x.type ?? x.function?.name));
   const im = await api("POST", "/api/llm", { model: "xai/grok-4.7", messages: media("#media xem đề bài"), skills: true });
   ok(im.j?.text === "MEDIA: image/png 2x3 (image_url)", "Grok đọc ảnh gửi kèm (PDF kèm chữ trích ra)", im.j);
   const gif = "R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==";
@@ -164,9 +166,15 @@ console.log("6. Chat bằng gói Grok");
   const r2 = await api("POST", "/api/llm", { model: "sub-grok/grok-4.7", messages: [...m1, { role: "assistant", content: r1.j.text }, { role: "user", content: "tiếp" }], conv, skills: true });
   ok(r2.s === 200 && /lượt 2/.test(r2.j?.text ?? ""), "câu tiếp theo nối đúng phiên của Grok CLI (--resume)", r2.j);
   const ar = await api("POST", "/api/llm", { model: "sub-grok/grok-4.7", effort: "high", messages: [{ role: "user", content: "#grokargs" }], skills: true });
-  ok(/tools=search_tool\|use_tool deny=Bash\|Read\|Edit\|Write\|Grep\|Glob\|WebFetch\|WebSearch web=off model=grok-4\.7 effort=high rules=yes memory=off approve=yes resume=no disallowed=- autoupdate=off/.test(ar.j?.text ?? ""), "công cụ dựng sẵn (shell, đọc / sửa tệp, đọc URL, tìm web) tắt; chỉ còn công cụ MCP; có hướng dẫn hệ thống", ar.j?.text);
-  const aw = await api("POST", "/api/llm", { model: "sub-grok/grok-4.7", web: true, messages: [{ role: "user", content: "#grokargs" }], skills: true });
-  ok(/tools=search_tool\|use_tool\|web_search deny=Bash\|Read\|Edit\|Write\|Grep\|Glob\|WebFetch web=on/.test(aw.j?.text ?? ""), "bật tìm web → Grok được dùng web_search của nó (đọc URL bất kỳ vẫn tắt)", aw.j?.text);
+  // Tìm web luôn bật (không còn nút tắt): không gửi cờ web, Grok vẫn có web_search của nó.
+  const GROK_WEB = /tools=search_tool\|use_tool\|web_search deny=Bash\|Read\|Edit\|Write\|Grep\|Glob\|WebFetch web=on /;
+  const GROK_REST = /model=grok-4\.7 effort=high rules=yes memory=off approve=yes resume=no disallowed=- autoupdate=o/;
+  ok(GROK_WEB.test(ar.j?.text ?? "") && GROK_REST.test(ar.j?.text ?? ""),
+    "công cụ dựng sẵn (shell, đọc / sửa tệp, đọc URL) tắt; tìm web luôn bật; có hướng dẫn hệ thống", ar.j?.text);
+  const aw = await api("POST", "/api/llm",
+    { model: "sub-grok/grok-4.7", web: false, messages: [{ role: "user", content: "#grokargs" }], skills: true });
+  ok(GROK_WEB.test(aw.j?.text ?? ""),
+    "cờ web:false cũ → Grok vẫn dùng web_search (đọc URL bất kỳ vẫn tắt)", aw.j?.text);
   const ex = await api("POST", "/api/llm", { model: "sub-grok/grok-4.7", effort: "extra", messages: [{ role: "user", content: "rất cao" }], skills: true });
   ok(/\[effort xhigh\]/.test(ex.j?.text ?? ""), "mức Rất cao → --effort xhigh", ex.j?.text);
   const ne = await api("POST", "/api/llm", { model: "sub-grok/grok-build-0.1", effort: "high", messages: [{ role: "user", content: "chào [mock:noeffort]" }], skills: true });
