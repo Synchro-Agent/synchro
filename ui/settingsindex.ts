@@ -24,6 +24,16 @@ export const SETTINGS_INDEX: Record<string, { rows: string[]; also?: string[] }>
   Providers: { rows: [], also: ["Claude", "ChatGPT", "Gemini", "Grok", "gói", "plan", "đăng nhập gói", "khóa API", "API key", "model"] },
   "Skill Hub": { rows: [], also: ["skill", "kỹ năng", "thư viện", "plugin", "library"] },
   Connectors: { rows: [], also: ["connector", "kết nối", "MCP"] },
+  // Hai mục Báo lỗi viết chữ gốc tiếng Việt (bugreportui.tsx, buginbox.tsx): dòng ở đây là chữ đúng như trên trang.
+  "Report a bug": {
+    rows: ["Đính kèm thông tin kỹ thuật", "Báo cáo đã gửi"],
+    also: ["báo lỗi", "lỗi", "bug", "góp ý", "phản hồi", "feedback", "ảnh chụp màn hình", "screenshot", "ảnh lỗi",
+      "sự cố", "problem"],
+  },
+  "Bug reports": {
+    rows: [],
+    also: ["báo lỗi", "lỗi", "bug", "góp ý", "phản hồi", "feedback", "hộp thư", "inbox", "ảnh lỗi", "screenshot"],
+  },
   Administrator: { rows: ["Sign-in", "New sign-ups", "Model picker", "Default model", "Usage limits", "AI voice credit per day", "Access", "Users", "Audit log"], also: ["quản trị", "người dùng", "users", "admin"] },
 };
 

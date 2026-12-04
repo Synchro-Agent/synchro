@@ -25,3 +25,5 @@ Một tệp mà mọi thứ nó khai đã có sẵn thì bộ chạy chỉ ghi `
   dùng đưa vào (`design_styles`).
 - `004_desktop.sql`: máy Mac đã ghép nối với tài khoản (Synchro Desktop) và lượt đăng nhập qua trình duyệt hệ thống.
 - `005_desk_taint.sql`: đoạn chat đã đọc nội dung bên ngoài; máy Mac hỏi lại cả việc đã cho phép trong phiên.
+- `006_bug_reports.sql`: báo lỗi người dùng gửi cho chủ sở hữu (`bug_reports`) và ảnh đính kèm đã bỏ EXIF
+  (`bug_report_images`).

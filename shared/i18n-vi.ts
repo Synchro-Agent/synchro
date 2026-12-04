@@ -5,6 +5,7 @@ import { OPS_EN2VI, OPS_RULES_VI } from "./i18n-ops";
 import { MODELS_EN2VI } from "./i18n-models";
 import { AUTH_EN2VI } from "./i18n-auth";
 import { FX_EN2VI } from "./i18n-features";
+import { BUG_EN2VI } from "./i18n-bugreport";
 import { DESKB_EN2VI } from "./i18n-desktop-bridge";
 import { DESK_EN2VI } from "./i18n-desktop";
 
@@ -901,6 +902,7 @@ addNew(EN2VI, OPS_EN2VI);
 RULES_VI.push(...OPS_RULES_VI);
 addNew(EN2VI, MODELS_EN2VI);
 addNew(EN2VI, FX_EN2VI);
+addNew(EN2VI, BUG_EN2VI);
 addNew(EN2VI, DESKB_EN2VI);
 addNew(EN2VI, DESK_EN2VI);
 addNew(EN2VI, AUTH_EN2VI);
