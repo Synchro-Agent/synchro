@@ -889,7 +889,8 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 * 1024 });
+// perMessageDeflate tắt (mặc định của ws, ghi rõ): khung video đã nén, nén thêm chỉ tốn CPU và thêm trễ.
+const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 * 1024, perMessageDeflate: false });
 // Tiện ích gửi về ảnh chụp màn hình, nội dung trang dài: cho phép tin lớn hơn.
 const wssExt = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 * 1024 });
 // Synchro Desktop: kết quả mỗi lời gọi ≤ 6 MB, khung ≤ 8 MB (shared/desktop/protocol.ts → DESK_LIMITS.frame).

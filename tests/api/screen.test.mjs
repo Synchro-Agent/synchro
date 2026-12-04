@@ -144,7 +144,9 @@ console.log("5. Video: khung chỉ mang phần thay đổi (gõ phím vài KB th
   };
   v.send({ t: "size", w: 900, h: 700, dpr: 2, bin: true, fa: true, vid: true });
   v.send({ t: "html", html: `<!doctype html><meta charset=utf-8><body style="margin:20px;font:16px sans-serif"><input id=x autofocus style="font-size:22px;width:600px;caret-color:transparent">${Array.from({ length: 200 }, (_, i) => `<p>Dòng ${i}: trình duyệt của Synchro truyền hình bằng video, chữ nét ở mật độ 2x.</p>`).join("")}</body>` });
-  const cfg = await until(() => msgs.find((m) => m.t === "video" && m.codec), 30_000);
+  // Cấu hình của đúng cỡ đã xin: cấu hình đầu có thể là của cỡ mặc định 1280×800 nếu khung đầu tới trước khi cỡ mới kịp
+  // áp dụng.
+  const cfg = await until(() => msgs.find((m) => m.t === "video" && m.codec && m.w === 900), 30_000);
   ok(cfg && /^(vp09|avc1|av01)\./.test(cfg.codec) && cfg.w === 900 && cfg.h === 700, "máy chủ chọn video, gửi cấu hình giải mã (codec, kích thước trang)", cfg ?? msgs.filter((m) => m.t !== "tabs").slice(-3));
   await until(() => bins.length >= 1, 15_000);
   const first = bins[cfg?.at ?? 0];

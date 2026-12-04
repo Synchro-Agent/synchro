@@ -6,7 +6,8 @@
 // Người xem giải mã bằng WebCodecs (VideoDecoder); trình duyệt không giải mã được thì máy chủ quay về JPEG như cũ.
 //
 // Bộ nén (enc): enc.push(jpeg Buffer) — mỗi khung vào ra đúng một khung; enc.close(). w, h: cỡ khung video cố định (điểm ảnh, ở mật độ
-// đầy đủ); ảnh nhỏ hơn (Chrome chụp 1,5x khi đang cuộn cho nhanh) được phóng lên đúng cỡ đó, không phải mở lại bộ nén.
+// đầy đủ); ảnh nhỏ hơn cùng tỉ lệ (Chrome chụp 1,5x khi đang cuộn cho nhanh) được phóng lên đúng cỡ đó, không phải mở
+// lại bộ nén.
 // Gọi lại: onConfig({ codec, desc? }) trước khung đầu, onFrame({ key, data }), onError(lỗi) — sau lỗi bộ nén không dùng tiếp.
 import { execFile, spawn } from "node:child_process";
 
@@ -40,13 +41,25 @@ const hex2 = (n) => n.toString(16).padStart(2, "0");
 // ---------------------------------------------------------------- ffmpeg (x264)
 // Vào: từng ảnh JPEG trong luồng multipart (mpjpeg, có Content-Length nên ffmpeg trả khung ngay, không chờ khung sau).
 // Ra: FLV — mỗi khung một thẻ có độ dài, đọc được ngay khi đủ byte; thẻ đầu là cấu hình AVC (avcC) dùng làm description cho VideoDecoder.
-// x264 superfast + zerolatency: không khung B, không nhìn trước; CRF giữ chất lượng đều. Màu: ma trận BT.601 của JPEG, dải TV.
+// x264 superfast + zerolatency: không khung B, không nhìn trước.
+// Chất lượng: CRF 24, qcomp mặc định — khung đổi nhiều (cuộn) được nén mạnh hơn khung đứng yên, nên khung cuộn nhỏ
+// (đo trên chuỗi cuộn 2x: trang chữ trung bình 48 KB, lớn nhất 128 KB; trang ảnh 39 KB) và đi kịp trên mạng 10–20
+// Mbit/s. Đứng yên thì nén lại ảnh gần nhất vài lần, x264 tự hạ QP cho khung không đổi: 4 lần ~37 dB, 6 lần ~38,6 dB
+// (browser-core.mjs vrefine). qcomp=1 nét ngay từ khung đầu nhưng khung cuộn lớn hơn 25–40% trên chuỗi đều và gấp
+// 2,2–3,5 lần khi cuộn thật (10 Mbit/s còn 2 khung / giây).
+// Màu: dải TV (yuv420p), ma trận BT.601 của JPEG — mọi bộ giải mã (Safari, giải mã phần cứng) đều hiểu đúng.
+// maxrate / bufsize (kbit/s, kbit), qpmax: trần cỡ khung khi mạng của người xem chậm (workspace/browser-rate.mjs).
 // Không thêm -probesize nhỏ / -fflags nobuffer: với mpjpeg hai cờ này làm ffmpeg giữ lại một khung (đo trên VPS: trễ đúng một nhịp).
-export function ffmpegEncoder(bin, { crf = 24, w, h } = {}) {
+export function ffmpegEncoder(bin, { crf = 24, w, h, maxrate = 0, bufsize = 0, qpmax = 0 } = {}) {
   const even = (n) => Math.max(2, Math.floor(n / 2) * 2);
+  const fit = w && h ? `scale=${even(w)}:${even(h)}:flags=bicubic` : "crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0";
   const args = ["-hide_banner", "-loglevel", "error", "-f", "mpjpeg", "-i", "pipe:0", "-an",
-    "-vf", w && h ? `scale=${even(w)}:${even(h)}:flags=bicubic,format=yuv420p` : "crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0,format=yuv420p",
-    "-c:v", "libx264", "-preset", "superfast", "-tune", "zerolatency", "-crf", String(crf), "-g", "100000", "-bf", "0",
+    "-vf", `${fit},format=yuv420p`,
+    "-c:v", "libx264", "-preset", "superfast", "-tune", "zerolatency", "-crf", String(crf),
+    ...(qpmax > 0 ? ["-x264-params", `qpmax=${qpmax}`] : []),
+    ...(maxrate > 0 ? ["-maxrate", `${Math.round(maxrate)}k`, "-bufsize", `${Math.round(bufsize || maxrate / 5)}k`]
+      : []),
+    "-g", "100000", "-bf", "0",
     "-color_primaries", "bt709", "-color_trc", "iec61966-2-1", "-colorspace", "smpte170m", "-color_range", "tv",
     "-fps_mode", "passthrough", "-flush_packets", "1", "-f", "flv", "-flvflags", "no_duration_filesize", "pipe:1"];
   // Dịch vụ workspace chạy bằng root: ffmpeg chỉ đọc / ghi qua ống, chạy bằng người dùng không có quyền (nobody).
