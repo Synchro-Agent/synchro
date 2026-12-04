@@ -48,7 +48,7 @@ export function DeskPlusItems(p: {
         <I.Camera />{tr("Chụp ảnh màn hình")}
       </button>
       <button className="menu-item" onClick={() => { p.close(); p.onSlash(); }}>
-        <I.Icon name="TextIn" />{tr("Lệnh gạch chéo")}<span className="sc">/</span>
+        <I.Slash />{tr("Lệnh gạch chéo")}<span className="sc">/</span>
       </button>
       {p.hasPlugins && (
         <button className={`menu-item${p.plugins ? " on" : ""}`} aria-haspopup="menu" aria-expanded={p.plugins}

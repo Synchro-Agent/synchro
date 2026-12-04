@@ -44,12 +44,22 @@ export const NAMES = {
   Tag: "tag", BracesCode: "brackets-curly",
   // Khung của máy Mac trên thanh công cụ (ui/workbar.tsx): hình khác Terminal / Tệp của workspace trên đám mây (Code).
   MacTerminal: "terminal", MacFolder: "folder-user",
+  // Trang chủ Speech ở bảng bên (đích biến hình của Grid, như thẻ Trang chủ trong trang Speech); lệnh gạch chéo.
+  Home: "house-simple", Slash: "slash-key",
+};
+
+// Hình Phosphor không có: vẽ cùng kiểu (đường viền dày 16 đơn vị trên lưới 256, đầu tròn) để đứng cạnh các icon khác.
+// slash-key: phím có dấu "/" (lệnh gạch chéo); khung lấy đúng hình "square" của Phosphor.
+const CUSTOM = {
+  "slash-key": [["path", { d: "M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48"
+    + "A16,16,0,0,0,208,32Zm0,176H48V48H208V208ZM157.37,79.12l-44,104a8,8,0,0,1-14.74-6.24l44-104"
+    + "a8,8,0,0,1,14.74,6.24Z" }]],
 };
 
 // Icon chỉ dùng theo tên Phosphor (bộ công cụ Speech: ui/speech/toolicons.tsx, cặp icon biến hình khi rê chuột).
 export const EXTRA = [
   "text-aa", "speaker-high", "chats-circle", "chat-circle-dots", "headset", "robot", "waveform", "text-align-left", "magic-wand", "sparkle",
-  "user-sound", "users", "speaker-simple-high", "funnel-simple", "user-switch", "arrows-clockwise", "translate",
+  "user-sound", "users", "speaker-simple-high", "funnel-simple", "translate",
   "book-open", "headphones", "broadcast", "squares-four", "house-simple", "music-notes", "vinyl-record",
   "book-bookmark",
   "browser", "play-circle",
@@ -60,6 +70,7 @@ const TAGS = new Set(["path", "circle", "rect", "line", "polyline", "polygon", "
 const data = {};
 // Các phần tử SVG của một icon Phosphor Regular (bỏ khung bao trong suốt, bỏ fill để tô bằng currentColor).
 function read(ph) {
+  if (CUSTOM[ph]) return CUSTOM[ph];
   const svg = fs.readFileSync(`${DIR}/${ph}.svg`, "utf8");
   const els = [];
   for (const m of svg.matchAll(/<(path|circle|rect|line|polyline|polygon|ellipse)\b([^>]*?)\/?>/g)) {

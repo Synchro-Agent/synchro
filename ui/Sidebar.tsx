@@ -279,7 +279,9 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, codeCur, code
         <div className="side-tools">
           <div className="section-label">Công cụ Speech</div>
           <div className="nav-sub" aria-label="Công cụ Speech">
-            <button data-nav="sp-home" className={`nav-item ${spTool === "home" ? "active" : ""}`} onClick={() => setSpTool("home")}><I.Speech />Trang chủ Speech</button>
+            <button data-nav="sp-home" className={`nav-item ${spTool === "home" ? "active" : ""}`}
+              onClick={() => setSpTool("home")}>
+              <I.Hover icon={["Grid", "Home"]} size={16} />Trang chủ Speech</button>
             <SpeechSideTools plan={spPlan} tool={spTool} pick={(k) => { pickView("speech"); setSpTool(k); }} />
           </div>
         </div>

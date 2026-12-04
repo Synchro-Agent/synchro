@@ -854,9 +854,11 @@ const Composer = memo(function Composer(p: {
               <button className="menu-item cm-back" onClick={() => setSub(sub === "access" ? "conn" : null)}>
                 <I.ChevronL size={16} />{sub === "access" ? "Quyền dùng công cụ" : hubName}</button>
               {sub !== "access" && canSkills && canConn && (
-                <div className="seg cm-tabs" role="tablist" aria-label="Skill & Connectors">
+                // Hai lựa chọn trong menu (role=menu không chứa được tablist): mục chọn một trong hai, phím mũi tên của
+                // menu đi qua chúng như mọi mục khác.
+                <div className="seg cm-tabs" role="group" aria-label="Skill & Connectors">
                   {(["skills", "conn"] as const).map((k) => (
-                    <button key={k} role="tab" aria-selected={sub === k} className={sub === k ? "on" : ""}
+                    <button key={k} role="menuitemradio" aria-checked={sub === k} className={sub === k ? "on" : ""}
                       onClick={() => pickTab(k)}>
                       {k === "skills" ? trc("Skill", "tên mục") : "Connectors"}</button>))}
                 </div>)}
@@ -872,8 +874,14 @@ const Composer = memo(function Composer(p: {
                       </button>); })}
                 </div>
                 <hr />
-                <button className="menu-item" onClick={() => { setMenu(false); setSub(null); p.goCustom(); }}><I.Brief />Quản lý skill</button>
-                <button className="menu-item" onClick={() => { setMenu(false); setSub(null); try { sessionStorage.setItem("hub-tab", "discover"); } catch {} p.goCustom(); window.dispatchEvent(new Event(HUB_DISCOVER)); }}><I.Plus />Duyệt skill</button>
+                <button className="menu-item" onClick={() => { setMenu(false); setSub(null); p.goCustom(); }}>
+                  <I.Sliders />Quản lý skill</button>
+                <button className="menu-item" onClick={() => {
+                  setMenu(false); setSub(null);
+                  // Bộ nhớ phiên bị chặn (chế độ riêng tư nghiêm): vẫn mở Kho kỹ năng, chỉ không nhớ tab Khám phá.
+                  try { sessionStorage.setItem("hub-tab", "discover"); } catch {}
+                  p.goCustom(); window.dispatchEvent(new Event(HUB_DISCOVER));
+                }}><I.AppsPlus />Duyệt skill</button>
               </>)}
               {sub === "conn" && (<>
                 <div className="cm-list">
@@ -903,8 +911,12 @@ const Composer = memo(function Composer(p: {
                   </>}
                 </div>
                 <hr />
-                <button className="menu-item" onClick={() => { setMenu(false); setSub(null); (p.goConnectors ?? p.goCustom)(); }}><I.Brief />Quản lý connectors</button>
-                <button className="menu-item" aria-haspopup="menu" onClick={() => openSub("access")} disabled={!cx?.connectors.length && !cxMain}><I.Search />Quyền dùng công cụ<span className="sc"><I.ChevronR size={16} /></span></button>
+                <button className="menu-item"
+                  onClick={() => { setMenu(false); setSub(null); (p.goConnectors ?? p.goCustom)(); }}>
+                  <I.Sliders />Quản lý connectors</button>
+                <button className="menu-item" aria-haspopup="menu" onClick={() => openSub("access")}
+                  disabled={!cx?.connectors.length && !cxMain}>
+                  <I.ShieldCheck />Quyền dùng công cụ<span className="sc"><I.ChevronR size={16} /></span></button>
               </>)}
               {sub === "access" && cx && (() => {
                 const live = [...(cxMain ? [cxMain] : []), ...cx.connectors].filter((c) => c.status === "ok" && !c.adminBlocked);
@@ -1769,7 +1781,10 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       reply = await callLLM(system, history, 1500, undefined, true, { project: pid, conv: id, studio: studio ?? chatsRef.current.find((c) => c.id === id)?.studio, recentSkills, pickedSkills: picked,
         onRun: (run) => { if (mine()) runs.current.set(id, run); lastMsg((m) => ({ ...m, run })); }, onProgress: (prog) => { if (mine()) lastMsg((m) => ({ ...m, prog })); }, onDelta, onEvent, meta,
         // Model của câu trả lời trước: người dùng chê ("làm lại", "sai rồi") thì chế độ Tự động đổi sang model khác.
-        extra: { ...mixExtra(chatsRef.current.find((c) => c.id === id)), incognito: !!chatsRef.current.find((c) => c.id === id)?.inc, prevModel: [...(chatsRef.current.find((c) => c.id === id)?.msgs ?? [])].reverse().find((m) => m.role === "ai" && m.done && m.via)?.via,
+        extra: { ...mixExtra(chatsRef.current.find((c) => c.id === id)),
+          incognito: !!chatsRef.current.find((c) => c.id === id)?.inc,
+          prevModel: [...(chatsRef.current.find((c) => c.id === id)?.msgs ?? [])].reverse()
+            .find((m) => m.role === "ai" && m.done && m.via)?.via,
           // histTotal: số tin thật trước khi cắt còn HISTORY_LIMIT (để nối tiếp phiên CLI); tz: múi giờ của người dùng cho dòng giờ hiện tại.
           histTotal: hist?.length ?? 1, ...(hist && hist.length > HISTORY_LIMIT ? { olderDigest: olderDigest(hist.slice(0, -HISTORY_LIMIT)) } : {}), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(avoid ? { avoidModel: avoid } : {}), ...(rejected?.length ? { rejected } : {}),
           // Chip "Kiểu: …" của đoạn chat: máy chủ dùng phong cách đó làm mẫu cho sản phẩm thiết kế.
@@ -2259,7 +2274,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     { id: "projects", label: "Dự án", icon: <I.Folder size={16} />, hay: "projects", run: () => { setCurProj(null); setView("projects"); } },
     { id: "brain", label: "Bộ não", icon: <I.Brain size={16} />, hay: "brain bo nao ghi chu notes graph do thi",
       run: () => setView("brain") },
-    { id: "settings", label: "Cài đặt", icon: <I.Gear size={16} />, keys: "⇧⌘,", hay: "settings", run: () => { setSettingsTab("General"); setModal("settings"); } },
+    { id: "settings", label: "Cài đặt", icon: <I.Gear size={16} />, keys: "⇧⌘,", hay: "settings",
+      run: () => { setSettingsTab("General"); setModal("settings"); } },
     { id: "theme", label: theme === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối", icon: theme === "dark" ? <I.M icon="Sun" size={16} /> : <I.M icon="Moon" size={16} />, hay: "theme dark light toi sang", run: () => setTheme(theme === "dark" ? "light" : "dark") },
     { id: "sidebar", label: "Ẩn / hiện thanh bên", icon: <I.Panel size={16} />, keys: "⌘.", hay: "sidebar", run: () => setOpen((o) => !o) },
     { id: "keys", label: "Phím tắt", icon: <I.Keyboard size={16} />, keys: "⌘/", hay: "shortcuts", run: () => setModal("keys") },
@@ -2538,7 +2554,9 @@ export default function Home({ boot }: { boot?: BootData | null }) {
             <Menu open={!!(userMenu)} style={{ bottom: 0, left: "calc(100% + 10px)", width: 300 }} className="usermenu">
               <div className="um-head"><Avatar name={name} /><span><b data-notr>{shortName(name)}</b><em data-notr>{me.email}</em></span></div>
               <hr />
-              <button className="menu-item" onClick={() => { setSettingsTab("General"); setModal("settings"); setUserMenu(false); }}><I.Gear />Cài đặt<span className="sc">⇧⌘,</span></button>
+              <button className="menu-item"
+                onClick={() => { setSettingsTab("General"); setModal("settings"); setUserMenu(false); }}>
+                <I.Gear />Cài đặt<span className="sc">⇧⌘,</span></button>
               <button className="menu-item" onClick={() => { setModal("lang"); setUserMenu(false); }}><I.Globe />Ngôn ngữ</button>
               {/* Bộ não không nằm trên thanh điều hướng của trang chủ: mở từ đây, ⌘K, Cài đặt → Bộ não hoặc
                   địa chỉ #v=brain. Điện thoại: đóng ngăn kéo như khi chọn một mục điều hướng, không thì

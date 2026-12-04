@@ -235,7 +235,8 @@ const runSize = async (size, theme) => {
     await tryOpen(`${tag} menu +`, () => click(`document.querySelector(".dock .composer [aria-label='Thêm']")`, "plus"));
     const item = (t) => `[...document.querySelectorAll(".plus-menu .menu-item")].find((e) => e.textContent.includes(${JSON.stringify(t)}))`;
     // Menu + → "Skill & Connectors" (một mục, hai tab): mở từng tab.
-    const tab = (t) => `[...document.querySelectorAll(".cm-tabs [role=tab]")].find((e) => e.textContent.includes(${JSON.stringify(t)}))`;
+    const tab = (t) => `[...document.querySelectorAll(".cm-tabs [role=menuitemradio]")]
+      .find((e) => e.textContent.includes(${JSON.stringify(t)}))`;
     for (const [name, k] of [["Skill", "skills"], ["Connectors", "conn"]]) {
       await tryOpen(`${tag} menu + › Skill & Connectors › ${name}`, async () => {
         await click(`document.querySelector(".dock .composer [aria-label='Thêm']")`, "plus"); await sleep(400);
@@ -336,7 +337,8 @@ const runSize = async (size, theme) => {
       const item = (t) => `[...document.querySelectorAll(".plus-menu .menu-item")].find((e) => e.textContent.includes(${JSON.stringify(t)}))`;
       await tryOpen("Dự án · chọn model", () => click(`document.querySelector(".pj-compose .model-btn")`, "pj model"));
       await tryOpen("Dự án · menu +", () => click(plus, "pj plus"));
-      const tab = (t) => `[...document.querySelectorAll(".cm-tabs [role=tab]")].find((e) => e.textContent.includes(${JSON.stringify(t)}))`;
+      const tab = (t) => `[...document.querySelectorAll(".cm-tabs [role=menuitemradio]")]
+        .find((e) => e.textContent.includes(${JSON.stringify(t)}))`;
       for (const [name, k] of [["Skill", "skills"], ["Connectors", "conn"]]) {
         await tryOpen(`Dự án · menu + › Skill & Connectors › ${name}`, async () => {
           await click(plus, "pj plus"); await sleep(400);
