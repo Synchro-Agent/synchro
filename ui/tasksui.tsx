@@ -9,7 +9,7 @@ import "./styles/skills.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, statusText } from "./apierr";
 import * as I from "./icons";
-import { getLang, tr, trc } from "./i18n";
+import { getLang, tr, trc, trKey } from "./i18n";
 import { isForeign } from "../shared/chaterror";
 import { canRerun, failInfo, failLine, isExpired, TOO_OLD } from "../shared/taskerr";
 import { INBOX_CHANGED, useInboxCount } from "./inboxcount";
@@ -88,6 +88,8 @@ const ZONES = [
   "Europe/London", "Europe/Paris", "America/New_York", "America/Los_Angeles", "UTC",
 ];
 // Kết quả có artifact: tài liệu Markdown hiện thẳng như văn bản, loại khác hiện thành khối mã.
+// Thông báo của máy chủ lưu chữ tiếng Việt cố định: hiện theo ngôn ngữ giao diện khi chữ đó có trong từ điển.
+const noticeText = (x: { kind?: string }, s: string) => (x.kind === "notice" ? trKey(s) : s);
 const readable = (text: string) => (hasArtifacts(text) ? splitArtifacts(text).map((sg) => (sg.kind === "text" ? sg.text : sg.art.type === "markdown" ? `\n${sg.art.content}\n` : artifactsAsCode(`<artifact identifier="${sg.art.ident}" type="${sg.art.type}" title="${sg.art.title}">\n${sg.art.content}\n</artifact>`))).join("") : text);
 const z = (n: number) => String(n).padStart(2, "0");
 // "14:05" trong hôm nay, "14:05 · 26/10" các ngày khác.
@@ -438,7 +440,7 @@ function ResultBody({ x, task, say, onOpenChat, onRetry, reload }: BodyProps) {
           : <span>{tr("Synchro đang chạy việc này trên máy chủ")}</span>}</div>
         : isExpired(x) ? <p className="tk-note"><I.Clock size={13} /><span>{tr(TOO_OLD)}</span></p>
         : x.error ? ((e) => <div className="sk-err tk-err"><span data-notr>{tr(e.text)}</span>{e.detail && <details><summary>{tr("Chi tiết kỹ thuật")}</summary><code data-notr>{e.detail}</code></details>}</div>)(failInfo(x.error, foreign))
-        : <div className="mdx"><Markdown text={readable(x.text)} say={say} /></div>}
+        : <div className="mdx"><Markdown text={readable(noticeText(x, x.text))} say={say} /></div>}
       {props.length > 0 && <div className="tk-props-in"><b>{tr("Đề xuất của lần chạy này")}</b>{props.map((p) => (
         <ProposalCard key={p.id} p={p} say={say} onDone={() => {
           reload();
@@ -674,7 +676,7 @@ export function AutopilotPage({ say, onOpenChat }: { say: (m: string) => void; m
                 <div className="tk-line">
                 <button className="tk-row" onClick={() => toggle(x)} aria-expanded={open === x.run}>
                   {bkR.on ? <BulkCheck on={bkR.has(x)} /> : <span className={`tk-dot ${x.status}`} />}
-                  <span className="tk-t"><b data-notr>{x.title}</b><em>{x.status === "running" ? tr("Đang chạy trên máy chủ…") : x.status === "waiting" ? tr("Đang chờ Chrome của bạn kết nối") : isExpired(x) ? tr("Kết quả đã quá cũ, không còn lưu") : x.status === "error" ? <span className="tk-why" data-notr>{tr("Lỗi")}: {failReason(x.error)}</span> : ((t) => (t ? <span data-notr>{t}</span> : tr("Xong")))(excerpt(x.text))}</em></span>
+                  <span className="tk-t"><b data-notr>{noticeText(x, x.title)}</b><em>{x.status === "running" ? tr("Đang chạy trên máy chủ…") : x.status === "waiting" ? tr("Đang chờ Chrome của bạn kết nối") : isExpired(x) ? tr("Kết quả đã quá cũ, không còn lưu") : x.status === "error" ? <span className="tk-why" data-notr>{tr("Lỗi")}: {failReason(x.error)}</span> : ((t) => (t ? <span data-notr>{t}</span> : tr("Xong")))(excerpt(noticeText(x, x.text)))}</em></span>
                   {(x.proposals ?? 0) > 0 && <span className="tk-chip warn">{x.proposals} {tr("đề xuất")}</span>}
                   {x.kind === "action" && <span className="tk-chip">{tr("Đã duyệt")}</span>}
                   <span className="tk-when">{when(x.at).split(" ·")[0]}</span>

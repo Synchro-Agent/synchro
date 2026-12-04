@@ -7,6 +7,7 @@ import { MODELS_RULES_EN, MODELS_VI2EN } from "./i18n-models";
 import { AUTH_VI2EN } from "./i18n-auth";
 import { FX_VI2EN } from "./i18n-features";
 import { ORCH_RULES_EN, ORCH_VI2EN } from "./i18n-orchestra";
+import { BUG_RULES_EN, BUG_VI2EN } from "./i18n-bugreport";
 import { CX_VI2EN, cxActEn } from "./cxactions";
 import { DESK_VI2EN } from "./i18n-desktop";
 import { DESKB_RULES_EN, DESKB_VI2EN } from "./i18n-desktop-bridge";
@@ -1446,6 +1447,9 @@ addNew(VI2EN, ORCH_VI2EN);
 // Số token của Orchestra: chữ "token" giống nhau ở hai ngôn ngữ; mục VI2EN chỉ để tiếng Anh có số nhiều.
 SAME.add("≈{k} token");
 RULES_EN.push(...ORCH_RULES_EN);
+// Báo lỗi (Cài đặt → Báo lỗi / Hộp thư báo lỗi).
+addNew(VI2EN, BUG_VI2EN);
+RULES_EN.push(...BUG_RULES_EN);
 // Tên tính năng nhiều model cùng làm một việc: giữ nguyên ở cả hai ngôn ngữ.
 SAME_WORDS.add("Orchestra");
 // Artifact, chia sẻ, xuất tệp.

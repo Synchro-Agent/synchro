@@ -57,6 +57,8 @@ export const ALLOW = [
   ["ui/brainui.tsx", "h3", ".sy-settings .sy-sbody-h+*>h3:first-child", "như trên: tiêu đề đầu trang .bn bị ẩn trong Cài đặt"],
   ["ui/usageui.tsx", "h3", "html body .sy-settings .s-body h3", "tiêu đề đầu trang .us-page: trong Cài đặt bị ẩn (.sy-settings .us-page>h3:first-child { display:none })"],
   ["ui/usageui.tsx", "h3", ".sy-settings .sy-sbody-h+*>h3:first-child", "như trên: tiêu đề đầu trang .us-page bị ẩn trong Cài đặt"],
+  ["ui/usageui.tsx", "h3", ".sy-settings .s-body .bi-head h3",
+    "h3 của trang Mức dùng không nằm trong .bi-head (tiêu đề trang chi tiết của hộp thư báo lỗi)"],
   ["ui/healthui.tsx", "div.d", ".sy-settings .s-body .row .d", "dòng sự cố nằm trong .adm-card > .adm-perm-row, không trong .row"],
   ["ui/healthui.tsx", "p.d", ".sy-settings .s-body .row .d", "kết quả thư thử nằm trong .adm-card, không trong .row"],
   ["ui/settings.tsx", "input.field", ".sy-settings .s-body .row>.field", "≤860px cỡ ô do flex:1 1 100% (luật syn cùng chỗ) quyết định, width không dùng tới: width: 280 nội dòng thắng cũng không đổi bề rộng (tests/ui/inline-over.mjs đo)"],

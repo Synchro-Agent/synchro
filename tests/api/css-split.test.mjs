@@ -34,6 +34,9 @@ const SHEETS = [
   // Danh sách kho GitHub theo chủ (ui/ghrepomodal.tsx): Code và Dự án đều mở nó qua lối nạp lười.
   { css: "ui/styles/ghrepos.css", entries: ["ui/ghrepomodal.tsx"], prefix: /^gh-(grp|fix|trunc|wait|scope|more)(-|$)/,
     min: 10 },
+  // Báo lỗi (người dùng gửi, hộp thư của chủ sở hữu, icon kèm chấm số ở thanh mục): chỉ nạp khi mở Cài đặt.
+  { css: "ui/styles/bugreport.css",
+    entries: ["ui/bugnav.tsx", "ui/bugview.tsx", "ui/bugreportui.tsx", "ui/buginbox.tsx"], prefix: /^(br|bi)-/ },
 ];
 const classes = (css) => new Set([...css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{[^{}]*\}/g, "{}").matchAll(/\.(-?[A-Za-z_][\w-]*)/g)].map((m) => m[1]));
 // Lớp xuất hiện như một chữ riêng trong chuỗi của tệp (kể cả chuỗi ghép `sp-${x}`).

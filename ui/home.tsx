@@ -4,7 +4,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { createPortal } from "react-dom";
 import * as I from "./icons";
 import { Avatar } from "./avatar";
-import { getLang, locale, tf, tr, trc, useLangReady, useLangVer } from "./i18n";
+import { getLang, locale, tf, tr, trc, trKey, useLangReady, useLangVer } from "./i18n";
 import { resetClock } from "./resetfmt";
 import { FileCard } from "./fileicon";
 import { useFileMenu, saveDoc, fileContext } from "./filemenu";
@@ -84,6 +84,7 @@ import { IMAGE_PLANS, allowsModel, clampEffort, codeGroups, codeViewOnly, effort
 import { AUTO, fitModel, modelName, modelsSettled, refreshModels, seedModels, useModels } from "./models";
 import type { BootData } from "../server/bootdata";
 import { INBOX_CHANGED, seedInboxCount, useInboxCount, type Fresh } from "./inboxcount";
+import { pageBehind } from "./errorreport";
 import { useFitPlaceholder } from "./phfit";
 import type { ProviderInfo } from "../shared/catalog";
 import { adoptLegacyData, clearAccountData, ls, setUserScope, userScope } from "./userscope";
@@ -1534,6 +1535,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     if (!want.startsWith("#s=")) settingsFrom.current = null;
     if (step === "back") { history.back(); return; } // popstate về đúng địa chỉ want, trạng thái đã khớp
     const url = location.pathname + location.search + want;
+    if (want.startsWith("#s=") && !cur.startsWith("#s=")) pageBehind.hash = cur;
     if (step === "push") { if (want.startsWith("#s=")) settingsFrom.current = cur; history.pushState(null, "", url); }
     else history.replaceState(null, "", url);
   }, [view, cur, meta?.inc, modal, settingsTab, loaded, bootDone, me, speechReady, caps.art]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2197,7 +2199,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // Autopilot đang mở thì đã thấy ngay trên danh sách). Tab đang ẩn: thông báo của hệ thống, bấm vào cũng mở như vậy.
   const inboxN = useInboxCount(!!me, (x) => {
     if (viewRef.current === "autopilot") return;
-    const v = { title: x.title };
+    const v = { title: x.kind === "notice" ? trKey(x.title) : x.title };
     const msg = x.kind === "notice" ? tf("Thông báo mới: “{title}”", v)
       : x.proposals ? tf("Autopilot: “{title}” có đề xuất chờ bạn duyệt", v)
       : x.status === "error" ? tf("Autopilot gặp lỗi khi chạy “{title}”", v)

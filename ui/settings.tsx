@@ -37,6 +37,8 @@ const DeskSettingsPanel = lazyView(() => import("./desktop/desksettings").then((
 const ExtSettings = lazyView(() => import("./browserhub").then((m) => m.ExtSettings), null);
 const BrainSettings = lazyView(() => import("./brainui").then((m) => m.BrainSettings), <SettingsSkeleton />);
 const SkillHub = lazyView(() => import("./pluginsui").then((m) => m.SkillHub), <SettingsSkeleton />);
+const ReportBug = lazyView(() => import("./bugreportui").then((m) => m.ReportBug), <SettingsSkeleton />);
+const BugInbox = lazyView(() => import("./buginbox").then((m) => m.BugInbox), <SettingsSkeleton />);
 import { PKG_DOMAINS, type Caps } from "../shared/catalog";
 import { usePlan as useSpeechPlan, useMyVoices, type Voice } from "./speech/client";
 import { getLang, locale, tr } from "./i18n";
@@ -748,6 +750,8 @@ export function SettingsBody({ tab, theme, setTheme, go }: { tab: string; theme:
     case "Reflect": return <Reflect />;
     case "Time and focus": return <Focus />;
     case "Synchro Code": return <CodeTab />;
+    case "Report a bug": return <ReportBug Toggle={Toggle} />;
+    case "Bug reports": return <BugInbox />;
     case "This Mac": return <DeskTab />;
     default: return null;
   }

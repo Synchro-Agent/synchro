@@ -46,6 +46,9 @@ export const LANG_NAMES: Record<Lang, string> = { vi: "Tiếng Việt", en: "Eng
 export function tr(s: string, lang: Lang = cur): string {
   return trWith(dicts[lang], s, lang);
 }
+/** Chữ máy chủ lưu sẵn (tiêu đề / lời thông báo trong Autopilot): dịch khi đúng là một khóa của từ điển, còn lại giữ
+ *  nguyên — chữ có tên người, tiêu đề người dùng đặt không bị luật dịch viết lại một phần. */
+export const trKey = (s: string) => (Object.hasOwn(dicts[cur]?.map ?? {}, s.trim()) ? tr(s) : s);
 /** Chữ ngắn dễ trùng ("Lọc", "Chủ đề"…) dịch theo ngữ cảnh: trc("Lọc", "đồ thị") tra khóa "Lọc ‹đồ thị›" (i18n-core ctxKey).
  *  Bộ dịch trang không thấy khóa này nên nút chữ "Lọc" ở chỗ khác (hay tiêu đề người dùng đặt trùng chữ) không bị đổi theo.
  *  Cả hai đối số phải là chuỗi viết thẳng để bộ quét (tests/lib/i18n-scan.mjs) kiểm được khóa. */

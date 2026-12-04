@@ -3,7 +3,7 @@
 // mở Autopilot) vì thanh điều hướng luôn cần số này.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useEvent } from "./useevent";
-import { tr } from "./i18n";
+import { tr, trKey } from "./i18n";
 
 export const INBOX_CHANGED = "synchro:inbox";
 
@@ -41,7 +41,8 @@ export function useInboxCount(on: boolean, onFresh?: (x: Fresh) => void, onOpen?
         if (seen.current.has(x.run)) continue;
         if (!document.hidden) fresh(x);
         else if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-          const note = new Notification(`Synchro · ${x.title}`, { body: freshBody(x) });
+          const title = x.kind === "notice" ? trKey(x.title) : x.title;
+          const note = new Notification(`Synchro · ${title}`, { body: freshBody(x) });
           note.onclick = () => { window.focus(); open(x); note.close(); };
         }
       }
