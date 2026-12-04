@@ -241,7 +241,8 @@ try {
     "lời thông báo cố định: không có tên, email, tiêu đề hay liên kết người gửi gõ", ntext);
   const cnt = await body(await LIST.GET(get(owner, "/api/bug-reports?count=1")));
   const all = await body(await LIST.GET(get(owner, "/api/bug-reports")));
-  ok(all.role === "owner" && all.total === all.reports.length && all.total >= (heicSent ? 5 : 4) && cnt.unread === all.total,
+  const want = heicSent ? 5 : 4;
+  ok(all.role === "owner" && all.total === all.reports.length && all.total >= want && cnt.unread === all.total,
     "chủ sở hữu thấy mọi báo lỗi, tất cả chưa đọc", [cnt, all.total]);
   const row = all.reports.find((x) => x.id === rep.id);
   ok(row.reporter.email === "a@bugs.test" && row.imageCount === 2 && row.unread && row.images.length === 0,
@@ -272,7 +273,7 @@ try {
   ok(st.report.status === "reviewing", "đổi trạng thái");
   ok((await q("status=reviewing")).join() === rep.id && !(await q("status=new")).includes(rep.id),
       "lọc theo trạng thái");
-  ok(all.counts.new >= (heicSent ? 5 : 4) && (await body(await LIST.GET(get(owner, "/api/bug-reports")))).counts.reviewing === 1,
+  ok(all.counts.new >= want && (await body(await LIST.GET(get(owner, "/api/bug-reports")))).counts.reviewing === 1,
     "đếm theo trạng thái");
 
   console.log("6. Trả lời người gửi");
