@@ -6,15 +6,9 @@ ENVF=/etc/synchro-ws.env
 APPENV=$APP/.env.production
 IMAGE=synchro-ws:1
 
-# 1. Khóa bí mật dùng chung giữa máy chủ Next và dịch vụ workspace (không in ra màn hình).
-if [ ! -f "$ENVF" ]; then
-  (umask 077; echo "WS_AGENT_SECRET=$(openssl rand -hex 32)" > "$ENVF")
-fi
-if ! grep -q '^WS_AGENT_SECRET=' "$APPENV"; then
-  { echo "WS_AGENT_URL=http://127.0.0.1:3555"; grep '^WS_AGENT_SECRET=' "$ENVF"; } >> "$APPENV"
-fi
-# Khóa ký callKey của Synchro Desktop: server-build.sh đã tạo trước khi bản mới khởi động; gọi lại ở đây cho lần cài bằng tay.
-bash "$APP/ops/app-secrets.sh" "$APPENV"
+# 1. Khóa bí mật: dùng chung giữa máy chủ Next và dịch vụ workspace, khóa ký của Synchro Desktop (không in ra màn
+# hình). server-build.sh đã tạo trước khi bản mới khởi động; gọi lại ở đây cho lần cài bằng tay.
+bash "$APP/ops/app-secrets.sh" "$APPENV" "$ENVF"
 mkdir -p /srv/synchro-ws && chmod 711 /srv/synchro-ws
 
 # 2. Build lại image khi Dockerfile hoặc file đi kèm thay đổi.
