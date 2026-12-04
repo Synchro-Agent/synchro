@@ -143,8 +143,16 @@ export function startAgentRun(o: { uid: string; sid: string; node?: TurnNode | n
     let kept: AgentEvent = e.t === "result" && e.image ? { ...e, image: undefined } : e;
     let size = JSON.stringify(kept).length;
     if (run.bytes + size > MAX_BUF && kept.t === "result" && kept.output) { kept = { ...kept, output: undefined }; size = JSON.stringify(kept).length; }
+    // Bản chụp nhóm Orchestra (tới 12 KB) tới lại mỗi lần một nhánh đổi trạng thái, bản sau chứa đủ bản trước: bộ đệm
+    // chỉ giữ bản mới nhất, không thì vài chục bản chụp chiếm hết chỗ của đầu ra công cụ. Số thứ tự lấy trước khi bỏ
+    // bản cũ: bản cũ thường là dòng cuối, lấy sau thì bản mới trùng số của nó và luồng đang nghe (chỉ nhận số lớn hơn
+    // số đã gửi) bỏ mất mọi bản chụp giữa chừng.
+    const s = (run.lines[run.lines.length - 1]?.s ?? 0) + 1;
+    if (kept.t === "orch") {
+      const i = run.lines.findIndex((l) => l.e.t === "orch");
+      if (i >= 0) { run.bytes -= JSON.stringify(run.lines[i].e).length; run.lines.splice(i, 1); }
+    }
     run.bytes += size;
-    const s = run.lines.length + 1;
     run.lines.push({ s, e: kept });
     for (const l of run.listeners) l.line({ s, e });
     if (e.t === "ask") {
@@ -180,14 +188,19 @@ export function startAgentRun(o: { uid: string; sid: string; node?: TurnNode | n
 /** Lượt nhìn từ luồng (stream.ts): sự kiện đã giữ (đánh số s từ 1), sự kiện mới, kết thúc. Người đang xem nhận cả ảnh chụp màn hình
  *  (không giữ trong bộ đệm), người nối lại sau thì không. */
 export function codeSource(run: AgentRun): RunSource {
-  const end = (): End => ({ status: "done", stopped: run.ac.signal.aborted, s: run.lines.length });
+  // Số thứ tự cuối, không phải số dòng: bộ đệm bỏ các bản chụp Orchestra cũ nên số dòng nhỏ hơn số thứ tự đã phát.
+  const last = () => run.lines[run.lines.length - 1]?.s ?? 0;
+  const end = (): End => ({ status: "done", stopped: run.ac.signal.aborted, s: last() });
   return {
     subscribe: (k) => {
       const me: Listener = { line: ({ s, e }) => k.step({ seq: s, data: e }), end: () => k.done(end()) };
       run.listeners.add(me);
       return () => { run.listeners.delete(me); };
     },
-    head: () => ({ id: run.sid, kind: "code", status: run.ended ? "done" : "running", running: !run.ended, count: run.lines.length, node: run.node ? { ...run.node, steps: undefined, ai: "" } : null }),
+    head: () => ({
+      id: run.sid, kind: "code", status: run.ended ? "done" : "running", running: !run.ended, count: last(),
+      node: run.node ? { ...run.node, steps: undefined, ai: "" } : null,
+    }),
     replay: () => run.lines.map((l) => ({ seq: l.s, data: l.e })),
     ended: () => (run.ended ? end() : null),
   };

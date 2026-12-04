@@ -1,9 +1,13 @@
 // Gộp sự kiện agent vào một lượt của phiên Code. Dùng chung ở trình duyệt (vẽ dần) và máy chủ (lưu lượt khi trình duyệt đã đi chỗ khác),
 // để hai bên ra cùng một kết quả. Không có tác dụng phụ nào ở đây.
 import type { AgentEvent } from "./types/agent";
+import type { OrchState } from "./orchestra";
 
 type Step = Record<string, unknown> & { k: string };
-export type FoldNode = { ai?: string; steps?: unknown[]; plan?: unknown; usage?: { input: number; output: number }; skills?: string[] };
+export type FoldNode = {
+  ai?: string; steps?: unknown[]; plan?: unknown; usage?: { input: number; output: number }; skills?: string[];
+  orch?: OrchState;
+};
 
 const WARN = "⚠️ ";
 // Lời báo của hệ thống nằm chung với chữ của model trong .ai-msg nên bộ dịch trang bỏ qua, phải tự dịch lúc hiện. Lưu bằng chữ gốc: tin cũ đổi ngôn ngữ vẫn đúng.
@@ -21,6 +25,7 @@ export function foldAgentEvent<T extends FoldNode>(n: T, e: AgentEvent): T {
     case "tool": return { ...n, steps: [...steps, { k: "tool", id: e.id, name: e.name, input: e.input }] };
     case "result": return { ...n, steps: steps.map((x) => (x.k === "tool" && x.id === e.id ? { ...x, done: true, ok: e.ok, summary: e.summary, output: e.output, diff: e.diff, image: e.image } : x)) };
     case "plan": return { ...n, plan: e.items };
+    case "orch": return { ...n, orch: e.state };
     case "usage": return { ...n, usage: { input: e.input, output: (n.usage?.output ?? 0) + e.output } };
     case "steer": return { ...n, steps: [...steps, { k: "steer", text: e.text }] };
     case "done": return e.skills.length ? { ...n, skills: e.skills } : n;

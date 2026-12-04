@@ -29,7 +29,12 @@ export const POST = timed(async (req: Request) => {
   if (!wsAllowed(c.user)) return Response.json({ error: "Quản trị viên chưa cho phép tài khoản của bạn dùng workspace (Cloud sandbox)." }, { status: 403 });
   try { limit("agent:" + c.user.id, 30, 10 * 60_000); } catch { return Response.json({ error: "Bạn gửi quá nhiều yêu cầu. Hãy thử lại sau ít phút." }, { status: 429 }); }
 
-  const { sid: rawSid, system = "", messages = [], model: picked, project, skills: wantSkills, effort: wanted, perm, files, node: rawNode } = await req.json();
+  const {
+    sid: rawSid, system = "", messages = [], model: picked, project, skills: wantSkills, effort: wanted, perm, files,
+    node: rawNode, mode: rawMode,
+  } = await req.json();
+  // Chế độ làm việc khung Code chọn (auto / plan / code / debug): nhóm Orchestra theo đúng chế độ đó.
+  const mode = typeof rawMode === "string" && /^(auto|plan|code|debug)$/.test(rawMode) ? rawMode : undefined;
   const sid = String(rawSid ?? "");
   // Tệp / thư mục / .zip gửi kèm tin nhắn mới nhất (đã tải lên /api/files?raw=1): chép nguyên vào workspace, ảnh / PDF / chữ gửi thẳng cho model.
   const ups: Upload[] = (Array.isArray(files) ? files : []).filter((f) => f && typeof f.id === "string" && typeof f.name === "string").slice(0, MAX_FILES_PER_MESSAGE)
@@ -62,7 +67,7 @@ export const POST = timed(async (req: Request) => {
       if (typeof slot === "string") { agentInbox.delete(ibox); return; }
       try {
         const out = await withSlot(slot, () => runAgentTurn({ user: c.user, sid, pick, system: String(system), messages: msgs, project, skills: !!wantSkills, emit, signal,
-          inbox: () => box.splice(0), perm: p, files: ups }));
+          inbox: () => box.splice(0), perm: p, files: ups, mode }));
         text = out.text; d = out.d;
         const left = box.splice(0);
         emit({ t: "done", text: out.text, skills: out.skills, ...(left.length ? { steer: left } : {}) });

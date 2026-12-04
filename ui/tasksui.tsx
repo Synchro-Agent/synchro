@@ -28,6 +28,7 @@ import { PageBar, usePage } from "./pager";
 import { Spinner } from "./spinner";
 import { lazyView } from "./lazy";
 import { parseOrch, type OrchState } from "../shared/orchestra";
+import { noteFlow } from "./orchflows";
 // Sơ đồ tổ chức của Orchestra: chỉ lần chạy chia việc cho nhiều model mới cần.
 const OrchestraCard = lazyView(() => import("./orchestra").then((m) => m.OrchestraCard), null);
 
@@ -428,10 +429,14 @@ function ResultBody({ x, task, say, onOpenChat, onRetry, reload }: BodyProps) {
   // Orchestra: lúc đang chạy lấy bản chụp mới nhất từ sự kiện của lần chạy, xong thì bản đã lưu cùng kết quả.
   const lastOrch = [...(events ?? [])].reverse().find((e) => e.kind === "orch");
   const orch = x.orch ?? (lastOrch ? parseOrch(lastOrch.text) : null);
+  const live = x.status === "running";
+  useEffect(() => {
+    if (orch) noteFlow(`run-${x.run}`, { chat: `autopilot:${x.run}`, state: orch, live });
+  }, [orch, x.run, live]);
   return (
     <div className="tk-body">
       {x.note && <p className="tk-note"><I.InfoCircle size={13} /><span data-notr>{tr(x.note)}</span></p>}
-      {orch && <OrchestraCard s={orch} live={x.status === "running"} showDur />}
+      {orch && <OrchestraCard s={orch} live={x.status === "running"} />}
       {x.status === "waiting" ? <div className="tk-run"><I.Clock size={14} />{tr("Đến giờ chạy nhưng Chrome của bạn đang tắt. Synchro chạy ngay khi Chrome kết nối lại, hoặc sau 12 giờ thì chạy bằng trình duyệt của Synchro.")}</div>
         : x.status === "running" ? <div className="tk-run"><Spinner className="art-spin sm" />{lastStep
           ? <span data-notr>{tr(lastStep.text)}</span>

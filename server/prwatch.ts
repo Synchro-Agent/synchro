@@ -17,6 +17,7 @@ import { withUsage } from "./usage";
 import { STYLE_SYS, isStyle } from "../shared/codestyle";
 import type { AgentEvent } from "./agentcore";
 import { swapNote } from "../shared/codemodels";
+import type { OrchState } from "../shared/orchestra";
 
 // Lời trả lời của Synchro trên PR mang dấu này để lần sau không coi là góp ý mới.
 export const MARK = "<!-- synchro-code -->";
@@ -147,10 +148,13 @@ Bạn đang ở nhánh ${branch} của pull request ${info.html_url}. Hãy:
   patchSession(user.id, pr.sid, { state: null, reason: `Đang tự sửa PR #${pr.number}` });
   const steps: Step[] = [];
   let last = 0;
+  // Bản chụp nhóm Orchestra mới nhất: lượt của phiên vẽ thẻ Workflow từ đây như lượt người dùng gửi.
+  let orch: OrchState | null = null;
   const flush = (force = false) => {
     if (!force && Date.now() - last < 1500) return;
     last = Date.now();
-    updateNode(user.id, pr.sid, nid, (n) => ({ ...n, steps: [...steps], ai: steps.filter((x) => x.k === "text").map((x) => (x as { text: string }).text).join("\n\n") }));
+    const ai = steps.filter((x) => x.k === "text").map((x) => (x as { text: string }).text).join("\n\n");
+    updateNode(user.id, pr.sid, nid, (n) => ({ ...n, steps: [...steps], ai, ...(orch ? { orch } : {}) }));
   };
   const emit = (e: AgentEvent) => {
     if (e.t === "text") steps.push({ k: "text", text: e.text });
@@ -158,6 +162,7 @@ Bạn đang ở nhánh ${branch} của pull request ${info.html_url}. Hãy:
     // Gói chưa có agent viết code: lượt tự sửa chạy bằng khóa API, ghi vào phiên vì người dùng đang vắng.
     else if (e.t === "swap") steps.push({ k: "text", text: `_${swapNote(e)}_` });
     else if (e.t === "tool") steps.push({ k: "tool", id: e.id, name: e.name, input: e.input });
+    else if (e.t === "orch") { orch = e.state; flush(true); return; }
     else if (e.t === "result") { const s = steps.find((x) => x.k === "tool" && x.id === e.id) as Extract<Step, { k: "tool" }> | undefined; if (s) Object.assign(s, { done: true, ok: e.ok, summary: e.summary, output: e.output?.slice(0, 4000), diff: e.diff }); }
     else return;
     flush();
@@ -167,7 +172,11 @@ Bạn đang ở nhánh ${branch} của pull request ${info.html_url}. Hãy:
   const slot = await acquire({ uid: user.id, lane: "code", limit: MAX_LIVE_RUNS, total: turnsTotal(user), signal: ac.signal, maxWaitMs: 10 * 60_000 });
   if (typeof slot === "string") throw new Error("máy chủ đang bận");
   const out = await withSlot(slot, () => withUsage(user.id, "code", () => runAgentTurn({ user, sid: pr.sid, pick, system: `Bạn đang tự sửa pull request khi người dùng vắng mặt: không hỏi lại người dùng, tự quyết theo hướng an toàn nhất.${style ? `\n\n${style}` : ""}`,
-    messages: [...historyOf(sess?.data ?? null), { role: "user", content: prompt }], skills: true, emit, signal: ac.signal, perm: { mode: "auto", allow: [] } })));
+    messages: [...historyOf(sess?.data ?? null), { role: "user", content: prompt }], skills: true, emit,
+    signal: ac.signal, perm: { mode: "auto", allow: [] },
+    // Chữ góp ý và log CI do người khác viết, không ai ngồi chờ: nhóm Orchestra (nếu chia) tính chung trần số lần chia
+    // mỗi ngày của PR này, thành viên vào hàng việc nền, không tìm web, chỉ dùng gói (không khóa API chung).
+    task: `pr:${pr.repo}#${pr.number}`, unattended: true })));
   flush(true);
   // Có commit mới: đẩy lên nhánh của PR và trả lời trên PR.
   const ahead = Number((await exec(user.id, d, { cmd: "git rev-list --count @{u}..HEAD 2>/dev/null || echo 0", timeout: 20 })).out.trim()) || 0;

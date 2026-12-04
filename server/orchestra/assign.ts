@@ -7,7 +7,7 @@
 import "server-only";
 import { fitOf, type Caps, type Skill } from "./profile";
 import type { PlanTask, Size } from "./plan";
-import type { OrchRole } from "../../shared/orchestra";
+import type { OrchRole, OrchSurface } from "../../shared/orchestra";
 
 /**
  * Một model dùng được trong lượt này. cli: gói nào (null là khóa API); usdPer1k: tiền ước tính mỗi 1.000 token (gói thì
@@ -17,7 +17,16 @@ import type { OrchRole } from "../../shared/orchestra";
 export type Member = {
   key: string; vendor: string; cli: string | null; level: number; caps: Caps; usdPer1k: number; low: boolean;
   credit: boolean; codeOnly: boolean; steady: boolean;
+  /** Model đọc được ảnh người dùng gửi (visioncaps); không ghi thì đoán theo hồ sơ năng lực. */
+  sees?: boolean;
 };
+/**
+ * surface: nơi nhóm chạy. Synchro Code lấy thành viên trong đội hình code (model chỉ viết code là thành viên chính, làm
+ * được cả trưởng nhóm, quản lý, mọi nhánh); khung chat thì model chỉ viết code chỉ nhận nhánh code. images: lượt có ảnh
+ * người dùng gửi, trưởng nhóm phải đọc được ảnh (chỉ nó thấy ảnh, lúc viết câu trả lời cuối).
+ */
+export type TeamOpts = { surface?: OrchSurface; images?: boolean };
+const sees = (m: Member) => m.sees ?? m.caps.vision >= 6.5;
 export type Team = { boss: string; manager: string };
 export type Assignment = { model: string; alt: string[] };
 
@@ -44,12 +53,22 @@ const usable = (m: Member) => !m.credit;
  * Quản lý: model hạng cân bằng / mạnh khác trưởng nhóm, ưu tiên hãng khác để bước duyệt nhìn bằng con mắt khác; gói
  * trước khóa API theo cùng luật đó; không có ai thì trưởng nhóm tự duyệt.
  */
-export function pickTeam(pool: Member[], prefer?: string): Team | null {
-  const all = pool.filter((m) => usable(m) && !m.codeOnly);
+export function pickTeam(pool: Member[], prefer?: string, lock = false, o: TeamOpts = {}): Team | null {
+  const code = o.surface === "code";
+  const all = pool.filter((m) => usable(m) && (code || !m.codeOnly));
   if (!all.length) return null;
+  // Người dùng chọn tay model: model đó là trưởng nhóm và viết câu trả lời cuối, kể cả khi có model mạnh hơn, vì họ
+  // đã chọn ai trả lời. Nhóm chỉ làm các nhánh phụ cho nó. Model chọn tay không có trong danh sách (chỉ viết code,
+  // tính tiền ngoài gói) thì vẫn giữ: lượt không chia đã chạy đúng model đó.
+  const locked = lock && prefer ? pool.find((m) => m.key === prefer) : undefined;
+  // Lượt có ảnh: trưởng nhóm phải đọc được ảnh. Model chọn tay không đọc được thì không chia (lượt chạy đúng model đó
+  // như khi không có Orchestra), vì không ai khác trong nhóm thấy ảnh.
+  if (o.images && locked && !sees(locked)) return null;
+  const leads = o.images ? all.filter(sees) : all;
+  if (!leads.length) return null;
   const head = (m: Member) => (m.caps.reason + m.caps.code + m.caps.write_vi) / 3;
-  const steady = all.some((m) => m.steady) ? all.filter((m) => m.steady) : all;
-  const routedM = all.find((m) => m.key === prefer);
+  const steady = leads.some((m) => m.steady) ? leads.filter((m) => m.steady) : leads;
+  const routedM = leads.find((m) => m.key === prefer);
   const strong = (m: Member) => m.level >= 1 && !m.low;
   // Gói: mạnh nhất (không tốn thêm tiền). Khóa API: rẻ nhất trong các model đủ hạng (từ cân bằng trở lên, đúng ngưỡng
   // model định tuyến được giữ làm trưởng nhóm), vì câu trả lời cuối chạy nỗ lực "cao" trên khóa chung.
@@ -57,7 +76,7 @@ export function pickTeam(pool: Member[], prefer?: string): Team | null {
     ? b.level - a.level || head(b) - head(a)
     : a.usdPer1k - b.usdPer1k || b.level - a.level || head(b) - head(a)))[0];
   const apiOk = !routedM?.cli;
-  const boss = (routedM && strong(routedM) ? routedM : undefined)
+  const boss = locked ?? (routedM && strong(routedM) ? routedM : undefined)
     ?? best(steady.filter((m) => strong(m) && !!m.cli))
     ?? (apiOk ? best(steady.filter((m) => strong(m) && !m.cli)) : undefined)
     ?? routedM
@@ -77,12 +96,14 @@ export function pickTeam(pool: Member[], prefer?: string): Team | null {
 }
 
 /**
- * Điểm của một model cho một nhánh việc; load: số nhánh model này đã nhận trong cùng tầng (chia đều để chạy song song).
+ * Điểm của một model cho một nhánh việc: chỉ theo thế mạnh, chi phí, tốc độ, hạn mức. Số việc model đã nhận không
+ * nằm ở đây: một model giỏi hẳn một loại việc thì nhận hết các nhánh loại đó (assign chỉ chia khi các model gần bằng
+ * điểm nhau).
  */
-export function scoreFor(m: Member, t: TaskShape, team: Team, load: number): number {
+export function scoreFor(m: Member, t: TaskShape, team: Team): number {
   const fit = fitOf(m.caps, t.needs);
   const need = NEED[t.role][t.size];
-  let s = fit + COST_W[t.role] * m.caps.cost + 0.1 * m.caps.speed + (m.cli ? 0.6 : 0) - load;
+  let s = fit + COST_W[t.role] * m.caps.cost + 0.1 * m.caps.speed + (m.cli ? 0.6 : 0);
   if (fit < need) s -= (need - fit) * 2;
   if (m.low) s -= 1.5;
   // Trưởng nhóm giữ sức cho câu trả lời cuối: chỉ nhận việc nặng của quản lý hoặc nhánh lớn khi không ai đủ sức.
@@ -103,13 +124,25 @@ const planCan = (m: Member, t: TaskShape) => !!m.cli && !m.low && fitOf(m.caps, 
   && t.needs.every((k) => !RARE.has(k) || m.caps[k] >= 5.5);
 
 /**
- * Giao từng nhánh: theo tầng (nhánh cùng tầng chạy song song nên chia cho nhiều model hơn), mỗi nhánh một model chính
- * và tối đa hai model dự phòng (ưu tiên gói / hãng khác model chính, để lỗi của một gói không kéo cả ba lần thử cùng
- * hỏng). Gói đã trả tiền trước: có gói làm được nhánh này thì model khóa API (thường là khóa chung của máy chủ) không
- * vào danh sách, kể cả dự phòng; khóa API chỉ nhận nhánh không gói nào làm được.
+ * Khoảng điểm coi là ngang nhau. Trong khoảng này mới tính số việc đã nhận để chia cho nhiều model chạy song song;
+ * cách xa hơn thì model mạnh hơn nhận luôn, dù nó đã nhận nhánh khác: kết quả tốt hơn đáng hơn vài giây chạy song song,
+ * và đẩy việc sang model yếu hơn chỉ để chia đều làm câu trả lời kém đi. 0,3 điểm nhỏ hơn khoảng cách giữa hai hạng
+ * model hay giữa gói và khóa API (0,6), nên chỉ các model thật sự ngang sức mới chia nhau.
  */
-export function assign(tasks: PlanTask[], order: string[][], pool: Member[], team: Team): Record<string, Assignment> {
-  const fits = (t: PlanTask) => pool.filter((m) => usable(m) && (!m.codeOnly || t.needs.includes("code")));
+export const NEAR = 0.3;
+
+/**
+ * Giao từng nhánh: theo tầng, mỗi nhánh một model chính và tối đa hai model dự phòng (ưu tiên gói / hãng khác model
+ * chính, để lỗi của một gói không kéo cả ba lần thử cùng hỏng). Model mạnh nhất cho nhánh đó nhận việc; chỉ khi vài
+ * model gần bằng điểm (trong NEAR) thì model đang nhận ít việc hơn trong tầng được chọn. Gói đã trả tiền trước: có gói
+ * làm được nhánh này thì model khóa API (thường là khóa chung của máy chủ) không vào danh sách, kể cả dự phòng; khóa
+ * API chỉ nhận nhánh không gói nào làm được.
+ */
+export function assign(
+  tasks: PlanTask[], order: string[][], pool: Member[], team: Team, surface?: OrchSurface,
+): Record<string, Assignment> {
+  const code = surface === "code";
+  const fits = (t: PlanTask) => pool.filter((m) => usable(m) && (code || !m.codeOnly || t.needs.includes("code")));
   const out: Record<string, Assignment> = {};
   const byId = new Map(tasks.map((t) => [t.id, t]));
   for (const layer of order) {
@@ -118,11 +151,14 @@ export function assign(tasks: PlanTask[], order: string[][], pool: Member[], tea
       const t = byId.get(id)!;
       const all = fits(t).length ? fits(t) : pool.filter(usable);
       const cands = all.some((m) => planCan(m, t)) ? all.filter((m) => m.cli) : all;
-      const ranked = cands.map((m) => ({ m, s: scoreFor(m, t, team, load.get(m.key) ?? 0) })).sort((a, b) => b.s - a.s);
+      const ranked = cands.map((m) => ({ m, s: scoreFor(m, t, team) })).sort((a, b) => b.s - a.s);
       if (!ranked.length) continue;
-      const pick = ranked[0].m;
+      const best = ranked[0].s;
+      // Trong nhóm ngang sức: ít việc hơn trước, cùng số việc thì điểm cao hơn (thứ tự đã xếp).
+      const near = ranked.filter((x) => x.s >= best - NEAR);
+      const pick = near.reduce((a, x) => ((load.get(x.m.key) ?? 0) < (load.get(a.m.key) ?? 0) ? x : a)).m;
       load.set(pick.key, (load.get(pick.key) ?? 0) + 1);
-      const rest = ranked.slice(1).map((x) => x.m);
+      const rest = ranked.filter((x) => x.m !== pick).map((x) => x.m);
       const other = (m: Member) => (m.cli ?? `api:${m.vendor}`) !== (pick.cli ?? `api:${pick.vendor}`);
       const alt = [...rest.filter(other), ...rest.filter((m) => !other(m))].slice(0, 2).map((m) => m.key);
       out[id] = { model: pick.key, alt };

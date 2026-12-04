@@ -10,6 +10,10 @@ import { Menu, Thinking } from "./ui";
 import { SideToggle } from "./brand";
 import { Markdown, fileNameFor, type DevBlock } from "./md";
 import { callLLM, getActiveEffort, hasLLM, LLMError, takeSkillsUsed, type LLMMsg } from "./llm";
+import { orchTag, watchOrch } from "./orchwatch";
+import { lazyView } from "./lazy";
+import type { OrchState } from "../shared/orchestra";
+import { noteFlow } from "./orchflows";
 import { ls } from "./userscope";
 import { tf, tr } from "./i18n";
 import { useFitPlaceholder } from "./phfit";
@@ -35,6 +39,14 @@ import { BrowserPane, FilesPane, SessionRail, TerminalPane } from "./codepanes";
 import { foldAgentEvent, closeFolded, interruptFolded, localizeNote } from "../shared/agentfold";
 import { agentRunInfo, alreadyRunning, attachAgent, GONE, gitOp, stopAgent, streamAgent, useCodeUi, watchAgentEnd, wsStatus, type AgentLine, type PaneKind, type PlanItem } from "./wsclient";
 import { QueueChips, type Queued } from "./worklog";
+// Thẻ nhóm Orchestra: chỉ tải khi một lượt thật sự chia việc.
+const OrchestraCard = lazyView(() => import("./orchestra").then((m) => m.OrchestraCard), null);
+// Dòng trạng thái của lượt Code khi nhóm Orchestra đang làm (trước khi trưởng nhóm bắt đầu dùng công cụ). Chữ giống
+// nhãn giai đoạn của thẻ (shared/orchestra.ts PHASE_LABEL), viết lại ở đây để khung Code không kéo nhãn của thẻ.
+const TEAM_STATUS: Partial<Record<string, string>> = {
+  plan: "Trưởng nhóm đang chia việc", work: "Cả nhóm đang làm", review: "Quản lý đang duyệt",
+};
+const teamStatus = (s?: OrchState) => (s && !s.off ? TEAM_STATUS[s.phase] : undefined);
 const Monaco = dynamic(() => import("@monaco-editor/react"), { ssr: false, loading: () => <div className="cv-ed-load">Đang tải Monaco…</div> });
 
 type Att = { k: "paste" | "error" | "quote"; name: string; text: string; pills?: Pill[] };
@@ -43,7 +55,11 @@ type Att = { k: "paste" | "error" | "quote"; name: string; text: string; pills?:
 type Sent = { name: string; folder?: boolean; count?: number; id?: string };
 // Tin chờ gửi: tin bị từ chối vì phiên đang có lượt giữ cả phần đính kèm để gửi lại nguyên vẹn.
 type CodeQueued = Queued & { hid?: string; atts?: Att[]; files?: Sent[]; strict?: boolean };
-type Node = { id: number; parent: number; user: string; hid?: string; atts: Att[]; files?: Sent[]; ai: string; done: boolean; stopped?: boolean; mode: string; time: number; skills?: string[]; steps?: AStep[]; plan?: PlanItem[]; usage?: { input: number; output: number }; auto?: boolean; wsWait?: string; noWs?: boolean };
+type Node = {
+  id: number; parent: number; user: string; hid?: string; atts: Att[]; files?: Sent[]; ai: string; done: boolean;
+  stopped?: boolean; mode: string; time: number; skills?: string[]; steps?: AStep[]; plan?: PlanItem[];
+  usage?: { input: number; output: number }; auto?: boolean; wsWait?: string; noWs?: boolean; orch?: OrchState;
+};
 // Chế độ quyền của phiên: hỏi trước mọi thay đổi / tự sửa tệp (hỏi trước khi chạy lệnh) / tự động (không hỏi).
 const PERMS: { k: PermMode; label: string; short: string; desc: string }[] = [
   { k: "ask", label: "Hỏi trước", short: "Hỏi trước", desc: "Hỏi bạn trước mỗi lần sửa tệp hay chạy lệnh (lệnh chỉ đọc như xem, tìm, git status thì không hỏi)." },
@@ -275,6 +291,8 @@ export function CodeView(
   const stick = useRef(true);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const genRef = useRef(0);
+  // Lời gọi của lượt không có workspace (nút Dừng hủy nó, máy chủ dừng theo kết nối).
+  const noWsAbort = useRef<AbortController | null>(null);
   const activeRef = useRef<number | null>(null);
   const nodesRef = useRef<Node[]>([]); nodesRef.current = nodes;
   const ctxRef = useRef<Ctx[]>([]); ctxRef.current = ctx;
@@ -476,7 +494,13 @@ export function CodeView(
   };
   useEffect(() => () => { if (liveAgent.current) leaveAgent(); }, []);
   // Nút Dừng: lượt agent phải được dừng ở máy chủ, không chỉ ngừng nghe.
-  const stopTurn = () => { const live = liveAgent.current; if (live) { void stopAgent(live); liveAgent.current = null; onMeta?.(live, { running: false }); } stopGen(); };
+  const stopTurn = () => {
+    const live = liveAgent.current;
+    if (live) { void stopAgent(live); liveAgent.current = null; onMeta?.(live, { running: false }); }
+    // Lượt không có workspace: hủy lời gọi để máy chủ dừng cả nhóm, không chỉ ngừng hiển thị.
+    noWsAbort.current?.abort(); noWsAbort.current = null;
+    stopGen();
+  };
 
   // Sự kiện của lượt agent. replay: số sự kiện đã xảy ra trước khi nối lại, không lặp lại các tác dụng phụ (mở pane, báo).
   const onAgentLine = (id: number, s: number, gen: number, replay: () => number) => (e: AgentLine) => {
@@ -489,6 +513,7 @@ export function CodeView(
     }
     else if (e.t === "asked") onMeta?.(s, { running: true, state: null, reason: null });
     else if (e.t === "perm") setPerm({ mode: permRef.current.mode, allow: e.allow });
+    else if (e.t === "orch") noteFlow(`code-${s}-${id}`, { chat: `code:${s}`, state: e.state, live: true });
     else if (e.t === "meta") { if (e.suggest) setSuggest(e.suggest); onMeta?.(s, { state: e.state as SessionState, reason: e.reason, running: false }); }
     else if (e.t === "ui") {
       if (old || (e.open === "browser" && !autoBrowserRef.current)) return;
@@ -626,7 +651,12 @@ export function CodeView(
         if (gen !== genRef.current) return;
         // Gửi kèm lượt để máy chủ tự lưu kết quả khi trình duyệt không còn ở đây.
         const node = cur?.id === id ? { ...cur, ai: "", steps: undefined, done: false } : undefined;
-        await streamAgent({ sid: String(s), system, messages, model, skills: true, effort: getActiveEffort(), files: up.ok, perm: permRef.current, node }, onAgentLine(id, s, gen, () => 0), ac.signal);
+        // mode: chế độ làm việc của lượt, để nhóm Orchestra theo đúng chế độ (Architect/Plan, Debug: thành viên chỉ
+        // phân tích, không viết bản vá).
+        await streamAgent({
+          sid: String(s), system, messages, model, skills: true, effort: getActiveEffort(), files: up.ok,
+          perm: permRef.current, node, mode: md,
+        }, onAgentLine(id, s, gen, () => 0), ac.signal);
         joinTried.current = false;
       } catch (e) {
         if (alreadyRunning(e) && !joinTried.current && gen === genRef.current) { const cur = hist[hist.length - 1]; void joinRun(s, cur?.id === id ? cur : undefined, id, userText); return; }
@@ -702,7 +732,28 @@ export function CodeView(
       let usedSk: string[] = [];
       if (hasLLM) {
         try {
-          reply = await callLLM(system, messages, 2500, { task: /^\s*\/commit\b/.test(userText) ? "commit" : undefined, tokens: tok(system) + messages.reduce((a, m) => a + tok(typeof m.content === "string" ? m.content : ""), 0) }, true, { feature: "code" });
+          // Lời gọi chờ kết quả ở làn việc ngắn như trước (câu đơn giản không chậm thêm). Nhóm Orchestra (nếu luật
+          // chia) ghi bản chụp theo mã riêng của lượt; thẻ hỏi bản chụp đó trong lúc chờ (ui/orchwatch.ts). Dừng thì
+          // hủy lời gọi, máy chủ dừng cả nhóm theo kết nối.
+          const task = /^\s*\/commit\b/.test(userText) ? "commit" : undefined;
+          const tokens = tok(system)
+            + messages.reduce((a, m) => a + tok(typeof m.content === "string" ? m.content : ""), 0);
+          const tag = orchTag("code");
+          const ac = new AbortController();
+          noWsAbort.current = ac;
+          // Không bỏ qua khi lượt đã bị Dừng (gen đổi): bản chụp "đã dừng" cuối cùng vẫn thuộc đúng tin này.
+          const end = watchOrch(tag, (orch) => {
+            noteFlow(`code-${id}`, { chat: `code:${loadedSid.current ?? ""}`, state: orch, live: true });
+            patchNode(id, (n) => ({ ...n, orch }));
+          });
+          try {
+            reply = await callLLM(system, messages, 2500, { task, tokens }, true, {
+              feature: "code", extra: { orchTag: tag }, signal: ac.signal,
+            });
+          } finally {
+            await end(true);
+            if (noWsAbort.current === ac) noWsAbort.current = null;
+          }
           usedSk = [...new Set(takeSkillsUsed().filter((u) => u.kind === "skill").map((u) => u.name))];
         } catch (e) { reply = e instanceof LLMError && e.message && !/^(LLM|Run|Lỗi) \d+$/.test(e.message) ? e.message : "Không thể kết nối tới model. Vui lòng thử lại."; }
       }
@@ -1247,7 +1298,34 @@ export function CodeView(
                     </div>
                     <div className="cv-ai">
                       <div className="cv-ai-h">{n.mode === "auto" ? (() => { const ph = phasesOf(n.ai); const list = ph.length ? ph : [guessMode(n.user, n.atts)]; return <span className="cv-mode m-auto" title="Synchro tự chọn và chuyển giai đoạn">{modeIcon("auto", 13)}{MODES.find((x) => x.k === "auto")?.short}{list.map((k, i) => <span key={i} className={`cv-phase m-${k}`}>{i ? <I.ChevronR size={10} /> : null}{modeIcon(k, 11)}{MODES.find((x) => x.k === k)?.short}</span>)}</span>; })() : <span className={`cv-mode m-${n.mode}`}>{modeIcon(n.mode, 13)}{MODES.find((x) => x.k === n.mode)?.short}</span>}</div>
-                      <div className={`ai-msg${n.done ? "" : " ai-streaming"}`}>{n.skills?.length ? <div className="skill-used">{n.skills.map((k) => <span key={k} className="skill-chip"><I.Scroll size={13} />{tr("Đang dùng skill")}: {k}</span>)}</div> : null}{n.steps ? <>{n.steps.length > 0 && <AgentSteps steps={n.steps} live={!n.done} say={say} view={viewNow} onAnswer={onAnswer} />}{!n.done && n.plan?.length ? <TaskCard plan={n.plan} /> : null}{!n.done && <StatusLine steps={n.steps} start={n.time} tokens={n.usage ? n.usage.input + n.usage.output : total} />}</> : n.ai ? <Markdown text={localizeNote(stripPhases(n.ai), tr)} say={say} streaming={!n.done} dev={{ prev: prev.length ? prev : prevAny, onPanel: openPanel, files: ctx, onAccept: acceptFile, onExpand: expandHidden }} /> : !n.done ? <Thinking label="Đang suy nghĩ…" /> : null}</div>
+                      {n.orch ? <OrchestraCard s={n.orch} live={!n.done} /> : null}
+                      <div className={`ai-msg${n.done ? "" : " ai-streaming"}`}>
+                        {n.skills?.length ? (
+                          <div className="skill-used">{n.skills.map((k) => (
+                            <span key={k} className="skill-chip">
+                              <I.Scroll size={13} />{tr("Đang dùng skill")}: {k}
+                            </span>
+                          ))}</div>
+                        ) : null}
+                        {n.steps ? (
+                          <>
+                            {n.steps.length > 0 && (
+                              <AgentSteps steps={n.steps} live={!n.done} say={say} view={viewNow} onAnswer={onAnswer} />
+                            )}
+                            {!n.done && n.plan?.length ? <TaskCard plan={n.plan} /> : null}
+                            {!n.done && (
+                              <StatusLine steps={n.steps} start={n.time}
+                                tokens={n.usage ? n.usage.input + n.usage.output : total} idle={teamStatus(n.orch)} />
+                            )}
+                          </>
+                        ) : n.ai ? (
+                          <Markdown text={localizeNote(stripPhases(n.ai), tr)} say={say} streaming={!n.done}
+                            dev={{
+                              prev: prev.length ? prev : prevAny, onPanel: openPanel, files: ctx,
+                              onAccept: acceptFile, onExpand: expandHidden,
+                            }} />
+                        ) : !n.done ? <Thinking label="Đang suy nghĩ…" /> : null}
+                      </div>
                       {n.noWs && <div className="cv-nows"><I.M icon="Alert" size={13} />Trả lời không có workspace: chưa sửa tệp nào của bạn.</div>}
                       {n.wsWait && (
                         <div className="cv-wswait" role="alert">

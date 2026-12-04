@@ -123,7 +123,16 @@ function mockOrchestra(prompt) {
     if (prompt.includes("#orchnosplit")) return JSON.stringify({ split: false });
     const task = (id, title, role, needs, size, deps) => ({ id, title, role, needs, size, do: `${title} cho yêu cầu.`,
       out: "Các ý chính, có nguồn", deps });
-    return "```json\n" + JSON.stringify({ split: true, tasks: [
+    // Synchro Code: nhánh đọc mã, sửa, viết kiểm thử (thành viên nộp bản vá, engine.ts CODE_PLAN).
+    if (prompt.includes("Đây là Synchro Code")) {
+      return "```json\n" + JSON.stringify({ split: true, title: "Thêm kiểm tra đầu vào", tasks: [
+        task("t1", "Đọc cấu trúc mã", "intern", ["code"], "s", []),
+        task("t2", "Viết hàm kiểm tra", "staff", ["code"], "m", []),
+        task("t3", "Viết kiểm thử", "staff", ["code"], "m", []),
+        task("t4", "Rà soát thay đổi", "intern", ["reason"], "s", ["t2", "t3"]),
+      ] }) + "\n```";
+    }
+    return "```json\n" + JSON.stringify({ split: true, title: "Báo cáo thị trường xe điện", tasks: [
       task("t1", "Tra cứu số liệu thị trường", "intern", ["search"], "s", []),
       task("t2", "Tìm chính sách và đối thủ", "intern", ["search"], "s", []),
       task("t3", "Phân tích và khuyến nghị", "staff", ["reason", "write_vi"], "m", ["t1", "t2"]),
