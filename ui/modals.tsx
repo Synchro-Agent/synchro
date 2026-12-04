@@ -8,6 +8,8 @@ import { lazyView } from "./lazy";
 import { desk } from "./desktop/bridge";
 import { SettingsSkeleton } from "./skeleton";
 const SettingsBody = lazyView(() => import("./settings").then((m) => m.SettingsBody), <SettingsSkeleton />);
+// Icon của mục Báo lỗi kèm chấm số (bugnav.tsx): tải cùng lúc mở Cài đặt, chỗ trống cùng cỡ để chữ không nhảy.
+const BugNav = lazyView(() => import("./bugnav").then((m) => m.BugNavIcon), <svg width={18} height={18} aria-hidden />);
 import { usePref, useApp } from "./store";
 import { UPLOAD_ACCEPT } from "../shared/fileproc/types";
 import { tr, type Lang } from "./i18n";
@@ -268,12 +270,20 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
   // đầu, nếu không #s=This%20Mac bị coi là mục lạ và đổi về General.
   const onDesk = !!desk();
   const admin = me?.isAdmin;
+  const owner = me?.role === "owner";
   const feat = me?.perms.features;
-  const items: [string, React.ReactNode][] = [
-    ["General", <I.SetGeneral key="g" />], ...(admin ? [["Administrator", <I.SetAdmin key="ad" />] as [string, React.ReactNode], ["Health", <I.Alert key="hl" size={18} />] as [string, React.ReactNode]] : []), ["Account", <I.SetAccount key="a" />], ["Privacy", <I.SetPrivacy key="p" />],
+  type It = [string, React.ReactNode];
+  const items: It[] = [
+    ["General", <I.SetGeneral key="g" />],
+    ...(admin ? [["Administrator", <I.SetAdmin key="ad" />] as It,
+      ["Health", <I.Alert key="hl" size={18} />] as It] : []),
+    ...(owner ? [["Bug reports", <BugNav key="br" owner />] as It] : []),
+    ["Account", <I.SetAccount key="a" />], ["Privacy", <I.SetPrivacy key="p" />],
     ["Capabilities", <I.SetCapabilities key="c" />], ["Usage", <UsageIcon key="u" size={18} />], ["Brain", <I.Brain key="m" size={18} />],
     ...(feat?.code !== false ? [["Synchro Code", <I.Code key="cc" />] as [string, React.ReactNode]] : []),
     ["Providers", <I.SetChip key="pv" />],
+    // Báo lỗi: người dùng gửi ở đây; chủ sở hữu không thấy mẫu gửi mà nhận ở Hộp thư báo lỗi (sau Sức khỏe).
+    ...(me && !owner ? [["Report a bug", <BugNav key="br" owner={false} />] as It] : []),
     // Chỉ khi trang chạy trong Synchro Desktop: trạng thái máy, Hỏi trước khi thao tác, thư mục, hoạt động, cập nhật.
     ...(onDesk ? [["This Mac", <I.Monitor key="mac" size={18} />] as [string, React.ReactNode]] : []),
   ];

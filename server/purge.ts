@@ -9,6 +9,7 @@ import { removeUserSkillFiles } from "./skillstore";
 import { removeUserDevices } from "./browserext";
 import { removeUserOutputs } from "./outputs";
 import { removeUserStyles } from "./designstyles";
+import { removeUserBugReports } from "./bugreports";
 import { removeUserApps } from "./appstore";
 import { removeUserPlugins } from "./plugins";
 import { dropTag, userKey } from "./skillstudio";
@@ -76,6 +77,8 @@ export async function purgeUser(uid: string) {
   await step("outputs", () => removeUserOutputs(uid));
   // Ảnh "Làm theo kiểu này" và "Phong cách của tôi" nằm trên đĩa; các dòng của chúng bị xóa ở purgeRows theo user_id.
   await step("design styles", () => removeUserStyles(uid));
+  // Ảnh báo lỗi người này gửi; dòng báo lỗi và dòng ảnh bị xóa ở purgeRows theo user_id.
+  await step("bug reports", () => removeUserBugReports(uid));
   await step("apps", () => removeUserApps(uid));
   await step("plugins", () => removeUserPlugins(uid));
   await step("speech", () => removeUserSpeech(uid));

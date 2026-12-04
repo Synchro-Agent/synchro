@@ -12,6 +12,7 @@ import { Mark } from "./brand";
 import { AskText } from "./modals";
 import { gitOp, isLocalUrl, useCodeUi, wsOp, type GitState, type PrInfo, type WsStatus } from "./wsclient";
 import { Spinner } from "./spinner";
+import { createScreenView, type ScreenState, type ScreenView } from "./screenview";
 
 const Monaco = dynamic(() => import("@monaco-editor/react"), { ssr: false, loading: () => <div className="cv-ed-load">Đang tải Monaco…</div> });
 type Say = (m: string) => void;
@@ -154,7 +155,7 @@ export function BrowserPane({ sid, ticket, visible, say, onClose, onExpand, expa
   const [focus, setFocus] = useState(false);
   const [tabs, setTabs] = useState<BTab[]>([]);
   const [active, setActive] = useState("");
-  const [st, setSt] = useState<"connecting" | "open" | "closed">("connecting");
+  const [st, setSt] = useState<ScreenState>("connecting");
   // Trình duyệt ngắt kết nối: hỏi máy chủ lý do thật (workspace tắt, chưa được bật, mất mạng); workspace vẫn chạy thì không có gì thêm để nói.
   const [downWhy, setDownWhy] = useState("");
   useEffect(() => {
@@ -174,266 +175,97 @@ export function BrowserPane({ sid, ticket, visible, say, onClose, onExpand, expa
   const [dialog, setDialog] = useState<PageDialog | null>(null);
   const [promptText, setPromptText] = useState("");
   const idleT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const ws = useRef<WebSocket | null>(null);
   const view = useRef<HTMLDivElement>(null);
-  // Màn hình trang: khung JPEG nhị phân giải mã ngoài luồng chính (createImageBitmap), mỗi lần màn hình làm tươi chỉ vẽ khung mới
-  // nhất lên canvas. size: kích thước trang theo điểm ảnh CSS (tọa độ chuột gửi lại theo đơn vị này; ảnh có thể lớn hơn theo dpr).
+  // Màn hình trang: ui/screenview.ts (kết nối, giải mã video / JPEG, vẽ đúng cỡ khung, tự nối lại, chuột, bánh xe).
   const cv = useRef<HTMLCanvasElement>(null);
-  const size = useRef({ w: 0, h: 0 });
-  const nextFrame = useRef<Blob | null>(null);
-  const decoding = useRef(false);
-  const shown = useRef(false);
-  // Video (máy chủ có bộ nén, trình duyệt có WebCodecs): khung chỉ mang phần thay đổi, giải mã bằng VideoDecoder (phần cứng nếu có),
-  // khung giải mã xong mới nhất vẽ ở nhịp làm tươi kế tiếp. Không giải mã được loại video máy chủ gửi thì xin quay về JPEG.
-  const vdec = useRef<VideoDecoder | null>(null);
-  const vmode = useRef(false);
-  const vok = useRef(false);
-  const vneedKey = useRef(true);
-  const vts = useRef(0);
-  const vframe = useRef<VideoFrame | null>(null);
-  const vraf = useRef(0);
-  // Dự đoán cuộn (video): khung gần nhất giữ trong canvas ẩn (base); bạn cuộn trang thì khung xem dịch phần nội dung ngay ở nhịp làm tươi
-  // kế tiếp (trừ thanh cố định trên / dưới), hình thật từ máy chủ tới sau đè lên đúng chỗ — cuộn có cảm giác tức thì như trình duyệt thường.
-  // sinfo: vùng cuộn dưới con trỏ (máy chủ dò: có cuộn cả trang không, thanh cố định, màu nền); ys: vị trí cuộn lúc Chrome chụp từng khung
-  // (theo timestamp của khung); pr: vị trí bạn muốn tới (target) và vị trí của khung đang hiện (server).
-  const vframeY = useRef(0);
-  const base = useRef<HTMLCanvasElement | null>(null);
-  const sinfo = useRef<{ root: boolean; top: number; bottom: number; max: number; bg: string } | null>(null);
-  const posY = useRef(0);
-  const ys = useRef(new Map<number, number>());
-  const pr = useRef({ target: 0, server: 0, wheelAt: 0, same: 0 });
-  const praf = useRef(0);
+  const sv = useRef<ScreenView | null>(null);
   // Ô nhập ẩn nhận bàn phím: bộ gõ tiếng Việt (Telex, VNI…), dán chữ.
   const kb = useRef<HTMLTextAreaElement>(null);
   const composing = useRef(false);
-  const moveEv = useRef<Record<string, unknown> | null>(null);
-  const moveRaf = useRef(0);
-  const wheelAcc = useRef<{ x: number; y: number; dx: number; dy: number } | null>(null);
   const addrIn = useRef<HTMLInputElement>(null);
   const htmlIn = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const editing = useRef(false);
   const vpRef = useRef(vp); vpRef.current = vp;
-  const send = (o: Record<string, unknown>) => { if (ws.current?.readyState === 1) ws.current.send(JSON.stringify(o)); };
-  // dpr: mật độ điểm ảnh của màn hình (Retina = 2) để trang vẽ đúng độ nét; bin: nhận khung hình dạng nhị phân.
-  const sendSize = (to?: WebSocket) => {
-    const out = (o: Record<string, unknown>) => (to ? to.readyState === 1 && to.send(JSON.stringify(o)) : send(o));
-    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
-    const v = VIEWPORTS.find((x) => x.k === vpRef.current);
-    // fa: báo máy chủ đã nhận từng khung (máy chủ chỉ để tối đa 2 khung trên đường đi và tự cân chất lượng theo tốc độ mạng thật).
-    // vid: nhận được video (WebCodecs).
-    // sp: dự đoán cuộn (máy chủ gửi vị trí cuộn của từng khung và vùng cuộn dưới con trỏ).
-    const vid = typeof VideoDecoder === "function";
-    if (v?.w) return out({ t: "size", w: v.w, h: v.h, mobile: v.mobile, dpr, bin: true, fa: true, vid, sp: vid });
-    const r = view.current?.getBoundingClientRect();
-    if (r && r.width > 50) out({ t: "size", w: Math.round(r.width), h: Math.round(r.height), dpr, bin: true, fa: true, vid, sp: vid });
-  };
-  const draw = () => {
-    if (decoding.current || !nextFrame.current) return;
-    const blob = nextFrame.current;
-    nextFrame.current = null;
-    decoding.current = true;
-    createImageBitmap(blob).then((bmp) => requestAnimationFrame(() => {
-      const c = cv.current;
-      if (c) {
-        if (c.width !== bmp.width) c.width = bmp.width;
-        if (c.height !== bmp.height) c.height = bmp.height;
-        c.getContext("2d", { alpha: false })?.drawImage(bmp, 0, 0);
-        if (!shown.current) { shown.current = true; setBlank(false); }
+  const send = (o: Record<string, unknown>) => sv.current?.send(o);
+  // Tin của máy chủ (ngoài khung hình): tab, địa chỉ, con trỏ, hộp thoại… Hàm mới mỗi lần vẽ, khung xem gọi qua ref.
+  const onMsg = (j: { t: string; [k: string]: unknown }) => {
+    if (j.t === "nav") {
+      const u = j.url as string | undefined;
+      if (u !== undefined) { setUrl(u); setNavd(true); if (!editing.current) setAddr(blankUrl(u) ? "" : u); }
+    }
+    else if (j.t === "tabs") {
+      // Giữ thứ tự tab đã thấy; tab mới thêm vào bên phải (Chromium trả tab mới nhất lên đầu).
+      const list = j.list as BTab[];
+      setTabs((old) => [
+        ...old.filter((o) => list.some((x) => x.id === o.id)).map((o) => list.find((x) => x.id === o.id)!),
+        ...list.filter((x) => !old.some((o) => o.id === x.id)).reverse(),
+      ]);
+      setActive(String(j.active ?? ""));
+    }
+    else if (j.t === "ports") setPorts(j.list as number[]);
+    // Con trỏ của trang (bàn tay trên liên kết, dấu gõ chữ…): đổi thẳng trên khung xem, không vẽ lại React.
+    else if (j.t === "cursor" && view.current) {
+      view.current.style.cursor = /^[\w-]+$/.test(String(j.c)) ? String(j.c) : "default";
+    }
+    else if (j.t === "loading") setLoading(!!j.on);
+    else if (j.t === "cleared") say("Đã xóa dữ liệu duyệt web");
+    else if (j.t === "error" && j.error) say(String(j.error));
+    else if (j.t === "agent") {
+      const a = j as unknown as AgentAct & { kind: string };
+      if (a.kind === "start") { clearTimeout(idleT.current); setAgentOn(true); }
+      else if (a.kind === "idle") {
+        clearTimeout(idleT.current);
+        idleT.current = setTimeout(() => setAgentOn(false), 1500);
       }
-      bmp.close();
-      decoding.current = false;
-      draw();
-    })).catch(() => { decoding.current = false; draw(); });
+      else { setAgentOn(true); setAct({ kind: a.kind, label: a.label, x: a.x, y: a.y, at: Date.now() }); }
+    }
+    else if (j.t === "dialog") {
+      const d = j as unknown as PageDialog & { closed?: boolean };
+      if (d.closed) setDialog(null);
+      else { setDialog({ type: d.type, message: d.message, def: d.def }); setPromptText(d.def ?? ""); }
+    }
+    else if (j.t === "download") {
+      const d = j as unknown as { name: string; state: string };
+      say(d.state === "inProgress" ? `Đang tải về: ${d.name}`
+        : d.state === "completed" ? `Đã tải về ${d.name} (thư mục Downloads của workspace)`
+          : `Không tải được ${d.name}`);
+    }
   };
-  const frame = (b: Blob) => { nextFrame.current = b; draw(); };
-  // Vẽ khung đang giữ lên màn hình, dịch phần nội dung theo vị trí cuộn bạn muốn so với vị trí của khung (đơn vị điểm ảnh của khung).
-  const paint = () => {
-    praf.current = 0;
-    const c = cv.current, b = base.current;
-    if (!c || !b || !b.width) return;
-    if (c.width !== b.width) c.width = b.width;
-    if (c.height !== b.height) c.height = b.height;
-    const ctx = c.getContext("2d", { alpha: false });
-    if (!ctx) return;
-    const si = sinfo.current, k = size.current.h ? c.height / size.current.h : 1;
-    const top = Math.round((si?.top ?? 0) * k), band = c.height - top - Math.round((si?.bottom ?? 0) * k);
-    let off = si?.root ? Math.round((pr.current.target - pr.current.server) * k) : 0;
-    ctx.drawImage(b, 0, 0);
-    if (!off || band <= 2) return;
-    off = Math.max(1 - band, Math.min(band - 1, off));
-    ctx.fillStyle = si!.bg;
-    ctx.fillRect(0, top, c.width, band);
-    if (off > 0) ctx.drawImage(b, 0, top + off, c.width, band - off, 0, top, c.width, band - off);
-    else ctx.drawImage(b, 0, top, c.width, band + off, 0, top - off, c.width, band + off);
-  };
-  const vdraw = () => {
-    vraf.current = 0;
-    const f = vframe.current;
-    vframe.current = null;
-    if (!f) return;
-    const b = (base.current ??= document.createElement("canvas"));
-    if (b.width !== f.displayWidth) b.width = f.displayWidth;
-    if (b.height !== f.displayHeight) b.height = f.displayHeight;
-    b.getContext("2d", { alpha: false })?.drawImage(f, 0, 0);
-    f.close();
-    // Khung mới: vị trí của khung. Hết cuộn (0,45 giây) thì theo đúng máy chủ; trang không chạy theo dự đoán (vùng cuộn riêng, cuộn bị
-    // chặn, chạm đáy) trong 3 khung liền thì cũng thôi đoán.
-    const p = pr.current, y = vframeY.current;
-    p.same = y === p.server && p.target !== y ? p.same + 1 : 0;
-    p.server = y;
-    if (performance.now() - p.wheelAt > 450 || p.same >= 3) p.target = y;
-    paint();
-    if (!shown.current) { shown.current = true; setBlank(false); }
-  };
-  const vclose = () => {
-    const d = vdec.current;
-    vdec.current = null; vmode.current = false; vneedKey.current = true;
-    try { if (d && d.state !== "closed") d.close(); } catch {}
-    vframe.current?.close(); vframe.current = null;
-    cancelAnimationFrame(vraf.current); vraf.current = 0;
-    cancelAnimationFrame(praf.current); praf.current = 0;
-    ys.current.clear();
-  };
-  const vopen = (s: WebSocket, codec: string, desc?: string) => {
-    vclose();
-    vmode.current = true; vok.current = false;
-    const d: VideoDecoder = new VideoDecoder({
-      output: (f) => {
-        vok.current = true; vframe.current?.close(); vframe.current = f;
-        const m = ys.current; vframeY.current = m.get(f.timestamp) ?? posY.current;
-        for (const t of m.keys()) { if (t > f.timestamp) break; m.delete(t); }
-        if (!vraf.current) vraf.current = requestAnimationFrame(vdraw);
+  const live = useRef({ onMsg, ticket, sid });
+  live.current = { onMsg, ticket, sid };
+  useEffect(() => {
+    if (!view.current || !cv.current) return;
+    const v = createScreenView({
+      view: view.current, canvas: cv.current,
+      ticket: async () => {
+        const l = live.current;
+        return l.ticket ? l.ticket() : (await wsOp<{ url: string }>("ticket", l.sid!, { kind: "screen" })).url;
       },
-      // Lỗi giải mã: đã chạy được thì xin khung khóa mới (máy chủ gửi lại cấu hình), chưa lần nào được thì quay về JPEG.
-      error: () => {
-        if (vdec.current !== d || ws.current !== s) return;
-        const ok = vok.current;
-        vclose();
-        if (s.readyState === 1) s.send(JSON.stringify(ok ? { t: "vkey" } : { t: "novideo" }));
-        vmode.current = ok;
+      viewport: () => {
+        const x = VIEWPORTS.find((y) => y.k === vpRef.current);
+        return x?.w && x.h ? { w: x.w, h: x.h, mobile: x.mobile } : null;
       },
+      onState: (s) => { setSt(s); if (s === "connecting") setNavd(false); },
+      onMsg: (j) => live.current.onMsg(j),
+      onShown: () => setBlank(false),
+      // Lỗi giải mã đã được khung xem tự xử lý (xin khung khóa / giải mã phần mềm / JPEG): ghi lại để biết máy nào
+      // hay lỗi.
+      observe: (e) => { if (e.k === "decerr") console.warn("[trình duyệt] giải mã:", e.e); },
     });
-    vdec.current = d;
-    try { d.configure({ codec, optimizeForLatency: true, ...(desc ? { description: Uint8Array.from(atob(desc), (ch) => ch.charCodeAt(0)) } : {}) }); }
-    catch { vclose(); if (s.readyState === 1) s.send('{"t":"novideo"}'); }
-  };
-  const vchunk = (b: ArrayBuffer) => {
-    const d = vdec.current, u8 = new Uint8Array(b);
-    if (!d || d.state !== "configured" || u8.length < 2) return;
-    const key = (u8[0] & 1) === 1;
-    if (vneedKey.current && !key) return;
-    vneedKey.current = false;
-    const ts = (vts.current += 33_333);
-    ys.current.set(ts, posY.current);
-    d.decode(new EncodedVideoChunk({ type: key ? "key" : "delta", timestamp: ts, data: u8.subarray(1) }));
-  };
-  // Mỗi lần kết nối có một số thứ tự: lần kết nối cũ (vé về muộn, hiệu ứng chạy hai lần) tự hủy, không để lại kết nối
-  // "mồ côi" vẫn đẩy hình khổ mặc định vào khung.
-  const gen = useRef(0);
-
-  const connect = useCallback(async () => {
-    const my = ++gen.current;
-    ws.current?.close();
-    ws.current = null;
-    vclose();
-    setSt("connecting");
-    setNavd(false);
-    try {
-      const u = ticket ? await ticket() : (await wsOp<{ url: string }>("ticket", sid!, { kind: "screen" })).url;
-      if (my !== gen.current) return;
-      const s = new WebSocket(u);
-      s.binaryType = "arraybuffer";
-      ws.current = s;
-      s.onopen = () => { if (ws.current !== s) return s.close(); setSt("open"); sendSize(s); };
-      s.onmessage = (e) => {
-        if (ws.current !== s) return;
-        if (typeof e.data !== "string") {
-          s.send('{"t":"fa"}');
-          if (vmode.current) vchunk(e.data as ArrayBuffer); else frame(new Blob([e.data as ArrayBuffer], { type: "image/jpeg" }));
-          return;
-        }
-        let j: { t: string; data?: string; url?: string; title?: string; on?: boolean; error?: string; list?: unknown; active?: string; w?: number; h?: number; codec?: string; desc?: string; off?: boolean; y?: number; root?: boolean; top?: number; bottom?: number; max?: number; bg?: string };
-        try { j = JSON.parse(String(e.data)); } catch { return; }
-        if (j.t === "meta") size.current = { w: j.w ?? 0, h: j.h ?? 0 };
-        else if (j.t === "pos") posY.current = Number(j.y) || 0;
-        else if (j.t === "sinfo") sinfo.current = { root: !!j.root, top: Number(j.top) || 0, bottom: Number(j.bottom) || 0, max: Number(j.max) || 0, bg: /^(rgb|#)[\w(), .%]*$/.test(String(j.bg)) ? String(j.bg) : "#fff" };
-        else if (j.t === "video") {
-          if (j.off || !j.codec || typeof VideoDecoder !== "function") vclose();
-          else { size.current = { w: j.w ?? 0, h: j.h ?? 0 }; vopen(s, j.codec, j.desc); }
-        }
-        // Máy chủ bản cũ: khung hình dạng base64 trong JSON.
-        else if (j.t === "frame" && j.data) { size.current = { w: j.w ?? 0, h: j.h ?? 0 }; frame(new Blob([Uint8Array.from(atob(j.data), (ch) => ch.charCodeAt(0))], { type: "image/jpeg" })); }
-        else if (j.t === "nav") { sinfo.current = null; if (j.url !== undefined) { setUrl(j.url); setNavd(true); if (!editing.current) setAddr(blankUrl(j.url) ? "" : j.url); } }
-        else if (j.t === "tabs") {
-          // Giữ thứ tự tab đã thấy; tab mới thêm vào bên phải (Chromium trả tab mới nhất lên đầu).
-          const list = j.list as BTab[];
-          setTabs((old) => [...old.filter((o) => list.some((x) => x.id === o.id)).map((o) => list.find((x) => x.id === o.id)!), ...list.filter((x) => !old.some((o) => o.id === x.id)).reverse()]);
-          setActive(j.active ?? "");
-        }
-        else if (j.t === "ports") setPorts(j.list as number[]);
-        // Con trỏ của trang (bàn tay trên liên kết, dấu gõ chữ…): đổi thẳng trên khung xem, không vẽ lại React.
-        else if (j.t === "cursor" && view.current) view.current.style.cursor = /^[\w-]+$/.test(String((j as { c?: string }).c)) ? String((j as { c?: string }).c) : "default";
-        else if (j.t === "loading") setLoading(!!j.on);
-        else if (j.t === "cleared") say("Đã xóa dữ liệu duyệt web");
-        else if (j.t === "error" && j.error) say(j.error);
-        else if (j.t === "agent") {
-          const a = j as unknown as AgentAct & { kind: string };
-          if (a.kind === "start") { clearTimeout(idleT.current); setAgentOn(true); }
-          else if (a.kind === "idle") { clearTimeout(idleT.current); idleT.current = setTimeout(() => setAgentOn(false), 1500); }
-          else { setAgentOn(true); setAct({ kind: a.kind, label: a.label, x: a.x, y: a.y, at: Date.now() }); }
-        }
-        else if (j.t === "dialog") {
-          const d = j as unknown as PageDialog & { closed?: boolean };
-          if (d.closed) setDialog(null); else { setDialog({ type: d.type, message: d.message, def: d.def }); setPromptText(d.def ?? ""); }
-        }
-        else if (j.t === "download") {
-          const d = j as unknown as { name: string; state: string };
-          say(d.state === "inProgress" ? `Đang tải về: ${d.name}` : d.state === "completed" ? `Đã tải về ${d.name} (thư mục Downloads của workspace)` : `Không tải được ${d.name}`);
-        }
-      };
-      s.onclose = () => { if (ws.current === s) { setSt("closed"); vclose(); } };
-    } catch (e) { if (my === gen.current) { say((e as Error).message); setSt("closed"); } }
-  }, [sid, ticket, say]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Chỉ nhận hình khi khung đang hiện (tiết kiệm băng thông); ẩn thì ngắt.
+    sv.current = v;
+    return () => { v.dispose(); sv.current = null; };
+  }, []);
+  // Chỉ nhận hình khi khung đang hiện (tiết kiệm băng thông và CPU của máy chủ); ẩn thì ngắt.
+  useEffect(() => { sv.current?.setVisible(visible); }, [visible]);
+  // Đổi phiên / nguồn vé: nối lại với vé mới.
+  const first = useRef(true);
   useEffect(() => {
-    if (!visible) { gen.current++; const s = ws.current; ws.current = null; s?.close(); vclose(); return; }
-    connect();
-    return () => { gen.current++; const s = ws.current; ws.current = null; s?.close(); vclose(); };
-  }, [visible, connect]);
-
-  useEffect(() => {
-    const el = view.current;
-    if (!el) return;
-    let t: ReturnType<typeof setTimeout> | undefined;
-    const ro = new ResizeObserver(() => { clearTimeout(t); t = setTimeout(() => { if (vpRef.current === "responsive") sendSize(); }, 150); });
-    ro.observe(el);
-    // Cuộn: gộp các lần cuộn trong một nhịp làm tươi màn hình thành một lần gửi (cuộn mượt, không dồn hàng).
-    let wr = 0;
-    const wheel = (e: WheelEvent) => {
-      if (vpRef.current !== "responsive" && e.shiftKey) return;
-      e.preventDefault();
-      const k = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1;
-      const p = pt(e.clientX, e.clientY), a = wheelAcc.current;
-      wheelAcc.current = { ...p, dx: (a?.dx ?? 0) + e.deltaX * k, dy: (a?.dy ?? 0) + e.deltaY * k };
-      // Dự đoán cuộn: bánh xe trên vùng cuộn cả trang thì dịch nội dung ngay (vẽ lại ở nhịp làm tươi kế tiếp), không chờ hình từ máy chủ.
-      const si = sinfo.current;
-      if (vmode.current && si?.root && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) {
-        const q = pr.current;
-        q.target = Math.max(0, Math.min(si.max, q.target + e.deltaY * k)); q.wheelAt = performance.now(); q.same = 0;
-        if (!praf.current) praf.current = requestAnimationFrame(paint);
-      }
-      if (!wr) wr = requestAnimationFrame(() => { wr = 0; const w = wheelAcc.current; wheelAcc.current = null; if (w) send({ t: "wheel", ...w }); });
-    };
-    el.addEventListener("wheel", wheel, { passive: false });
-    // Kéo cửa sổ sang màn hình có mật độ điểm ảnh khác: vẽ lại trang theo độ nét mới.
-    const mq = window.matchMedia("(resolution: " + (window.devicePixelRatio || 1) + "dppx)");
-    const dprChange = () => sendSize();
-    mq.addEventListener?.("change", dprChange);
-    return () => { ro.disconnect(); el.removeEventListener("wheel", wheel); mq.removeEventListener?.("change", dprChange); clearTimeout(t); cancelAnimationFrame(wr); };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { sendSize(); }, [vp]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (first.current) { first.current = false; return; }
+    if (visible) sv.current?.connect();
+  }, [sid, ticket]); // eslint-disable-line react-hooks/exhaustive-deps
+  const connect = () => sv.current?.connect();
+  useEffect(() => { sv.current?.sendSize(); }, [vp]);
 
   // Trang tab mới: gợi ý các server đang chạy trong workspace, cập nhật vài giây một lần.
   const isNew = st === "open" && navd && blankUrl(url);
@@ -451,25 +283,18 @@ export function BrowserPane({ sid, ticket, visible, say, onClose, onExpand, expa
     return () => document.removeEventListener("mousedown", h);
   }, [menu]);
 
-  const pt = (cx: number, cy: number) => {
-    const c = cv.current, z = size.current;
-    if (!c || !z.w) return { x: 0, y: 0 };
-    const r = c.getBoundingClientRect();
-    return { x: Math.round(((cx - r.left) / r.width) * z.w), y: Math.round(((cy - r.top) / r.height) * z.h) };
-  };
   const focusKb = () => kb.current?.focus({ preventScroll: true });
-  // Di chuột: gửi tối đa một lần mỗi nhịp làm tươi màn hình (rê chuột, kéo thả mượt); bấm / nhả gửi ngay, sau vị trí chuột mới nhất.
-  const flushMove = () => { cancelAnimationFrame(moveRaf.current); moveRaf.current = 0; if (moveEv.current) send(moveEv.current); moveEv.current = null; };
+  // Di chuột: tối đa một lần mỗi nhịp làm tươi (rê chuột, kéo thả mượt); bấm / nhả gửi ngay, sau vị trí chuột mới nhất.
   const mouse = (type: string) => (e: React.MouseEvent) => {
-    const ev = { t: "mouse", type, ...pt(e.clientX, e.clientY), button: type === "mouseMoved" ? (e.buttons & 1 ? "left" : e.buttons & 2 ? "right" : "none") : BTN[e.button] ?? "left", buttons: e.buttons, clickCount: type === "mouseMoved" ? 0 : e.detail || 1, mod: MOD(e) };
-    if (type === "mouseMoved") {
-      moveEv.current = ev;
-      if (!moveRaf.current) moveRaf.current = requestAnimationFrame(() => { moveRaf.current = 0; if (moveEv.current) send(moveEv.current); moveEv.current = null; });
-      return;
-    }
-    flushMove();
+    const v = sv.current;
+    if (!v) return;
+    const moved = type === "mouseMoved";
+    const button = moved ? (e.buttons & 1 ? "left" : e.buttons & 2 ? "right" : "none") : BTN[e.button] ?? "left";
+    const ev = { t: "mouse", type, ...v.pt(e.clientX, e.clientY), button, buttons: e.buttons,
+      clickCount: moved ? 0 : e.detail || 1, mod: MOD(e) };
+    if (type === "mouseMoved") return v.move(ev);
     if (type === "mousePressed") { e.preventDefault(); focusKb(); }
-    send(ev);
+    v.input(ev);
   };
   const key = (type: "down" | "up") => (e: React.KeyboardEvent) => {
     // Bộ gõ (Telex, VNI, tiếng Nhật…) đang ghép chữ: để ô nhập ẩn nhận, ghép xong mới gửi cả chữ.
@@ -551,16 +376,20 @@ export function BrowserPane({ sid, ticket, visible, say, onClose, onExpand, expa
       </form>
       <div ref={view} className={`bp-view ${fixed ? "fixed" : ""}`} onMouseDown={mouse("mousePressed")} onMouseUp={mouse("mouseReleased")} onMouseMove={mouse("mouseMoved")} onContextMenu={(e) => e.preventDefault()}>
         {loading && <div className="bp-load" aria-hidden />}
-        <canvas ref={cv} aria-label="Trang đang mở" style={{ visibility: blank || isNew ? "hidden" : "visible", width: fixed ? `min(100%, ${fixed}px)` : undefined }} />
+        <canvas ref={cv} aria-label="Trang đang mở" className={st === "retrying" || st === "closed" ? "dim" : undefined}
+          style={{ visibility: blank || isNew ? "hidden" : "visible" }} />
         <textarea ref={kb} className="bp-kb" aria-label="Gõ vào trang" autoCapitalize="off" autoComplete="off" autoCorrect="off" spellCheck={false} data-notr
           onKeyDown={key("down")} onKeyUp={key("up")}
           onCompositionStart={() => { composing.current = true; }}
           onCompositionEnd={(e) => { composing.current = false; const t = e.data || e.currentTarget.value; if (t) send({ t: "text", text: t }); e.currentTarget.value = ""; }}
           onInput={(e) => { if (composing.current) return; const t = e.currentTarget.value; if (t) send({ t: "text", text: t }); e.currentTarget.value = ""; }}
           onPaste={(e) => { e.preventDefault(); send({ t: "text", text: e.clipboardData.getData("text") }); }} />
-        {act && Date.now() - act.at < 900 && act.x != null && cv.current && size.current.w ? (() => {
+        {act && Date.now() - act.at < 900 && act.x != null && cv.current && sv.current?.frame().w ? (() => {
           const im = cv.current!.getBoundingClientRect(), vr = view.current!.getBoundingClientRect();
-          return <span key={act.at} className="bp-ripple" style={{ left: im.left - vr.left + (act.x! / size.current.w) * im.width, top: im.top - vr.top + (act.y! / size.current.h) * im.height }} />;
+          const z = sv.current!.frame();
+          const left = im.left - vr.left + (act.x! / z.w) * im.width;
+          const top = im.top - vr.top + (act.y! / z.h) * im.height;
+          return <span key={act.at} className="bp-ripple" style={{ left, top }} />;
         })() : null}
         {/* Chỉ hiện khi Synchro thật sự đang thao tác trên trình duyệt (không phải khi đoạn chat đang chạy việc khác hay bạn tự mở trang). */}
         {agentOn && (
@@ -609,7 +438,17 @@ export function BrowserPane({ sid, ticket, visible, say, onClose, onExpand, expa
         )}
         {blank && !isNew && st !== "closed" && <div className="bp-empty"><Spinner className="ag-spin" />{sid == null
           ? "Đang bật trình duyệt…" : "Đang bật trình duyệt của workspace…"}</div>}
-        {st === "closed" && <div className="bp-empty"><span>Đã ngắt kết nối trình duyệt.</span>{downWhy && <span>{tr(downWhy)}</span>}<button className="btn" onClick={connect}><I.Retry size={14} />Kết nối lại</button></div>}
+        {/* Mất kết nối: giữ hình cũ (mờ nhẹ) và tự nối lại; chỉ báo ngắt kết nối khi workspace thật sự không chạy
+            hoặc chưa từng có hình. */}
+        {(st === "retrying" || (st === "closed" && !downWhy && !blank)) && (
+          <div className="bp-chip" role="status"><Spinner size={12} />Đang nối lại…</div>
+        )}
+        {st === "closed" && (downWhy || blank) && (
+          <div className="bp-empty">
+            <span>Đã ngắt kết nối trình duyệt.</span>{downWhy && <span>{tr(downWhy)}</span>}
+            <button className="btn" onClick={connect}><I.Retry size={14} />Kết nối lại</button>
+          </div>
+        )}
       </div>
     </div>
   );

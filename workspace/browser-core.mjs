@@ -15,6 +15,7 @@ import http from "node:http";
 import { WebSocket } from "ws";
 import { BrowserError, createActor } from "./browser-act.mjs";
 import { ffmpegBin, ffmpegEncoder, isEncoderTab, jpegSize, openEncoderPage, videoOff } from "./browser-video.mjs";
+import { TIERS, createRate, vbvFor } from "./browser-rate.mjs";
 
 export { BrowserError };
 
@@ -24,9 +25,19 @@ const MAX_READ = 15 * 1024 * 1024;
 // Chất lượng JPEG Chrome chụp khi truyền bằng video (ảnh chỉ đi tới bộ nén trên máy chủ, không qua mạng của người xem). 70: Chrome
 // chụp / ffmpeg đọc nhẹ hơn, sau khi nén x264 nhìn không khác 85.
 const VIDEO_Q = 70;
-// Đang cuộn / kéo (bánh xe, kéo thanh cuộn, phím cuộn): Chrome chụp ở mật độ này cho nhanh (đo trên VPS 2 CPU: 2x 20 → 1,5x 25 khung / giây),
-// bộ nén phóng lên cỡ khung 2x; dừng MOTION_MS thì chụp lại 2x (chữ đứng yên luôn sắc nét). Gõ chữ luôn ở 2x.
-const MOTION_DPR = 1.5, MOTION_MS = 350;
+// Cuộn / kéo liên tục quá MOTION_ENTER_MS (bánh xe, kéo thanh cuộn, phím cuộn): Chrome chụp ở mật độ MOTION_DPR, chất
+// lượng MOTION_Q
+// cho nhanh (đo trên VPS 2 CPU: 2x 20 → 1,5x 25 khung / giây; q50 nhẹ hơn q70 ~15%), bộ nén phóng lên cỡ khung 2x; dừng
+// MOTION_MS thì
+// chụp lại 2x (chữ đứng yên luôn sắc nét). Cú vuốt ngắn và gõ chữ luôn ở 2x.
+const MOTION_DPR = 1.5, MOTION_MS = 200, MOTION_ENTER_MS = 250, MOTION_Q = 50, MOTION_SLOW_G = 3_000_000;
+// Bộ nén VP9 trong Chromium (dev:mock, không có ffmpeg): mức lượng tử theo bậc mạng (workspace/browser-rate.mjs), không
+// có trần VBV.
+const PAGE_Q = [30, 36, 40, 44];
+// Làm nét khi đứng yên chỉ sau chừng này ms không thao tác; bộ nén lỗi tạm thì thử lại video sau VIDEO_RETRY_MS; kéo
+// đổi cỡ: các lần xin cỡ cách nhau dưới RESIZE_QUIET_MS là một lần kéo, chỉ đặt cỡ cuối.
+const REFINE_IDLE_MS = 1000, VIDEO_RETRY_MS = 60_000, RESIZE_QUIET_MS = 400, SIZE_FRAME_MS = 350;
+const even = (n) => Math.max(2, Math.floor(Math.round(n) / 2) * 2);
 
 export class CDP {
   constructor(ws) {
@@ -226,20 +237,92 @@ export function createBrowser(host) {
     return async (o) => (await pageVideo(u).catch(() => null))?.encoder(o) ?? null;
   }
 
+  // ---------------------------------------------------------------- không ai xem, agent không làm gì: Chrome thôi vẽ
+  // Chrome headless vẫn vẽ trang có hoạt ảnh dù không ai xem (đo: 62–79% một nhân Mac ≈ 1,6–2 CPU của VPS cho một trang
+  // có vòng xoay). Thu nhỏ cửa sổ thì trang "ẩn" như cửa sổ thu nhỏ của trình duyệt thường: requestAnimationFrame
+  // dừng, gần 0% CPU (đo). Người xem cuối cùng rời đi (hay tạm dừng) 5 giây thì thu nhỏ; có người xem hoặc agent bắt
+  // đầu thao tác thì mở lại trước khi làm gì khác (phát hình không đánh thức cửa sổ thu nhỏ — đo được chỉ 1 khung).
+  // Agent: thu nhỏ làm trang mất focus và chuyển sang ẩn (danh sách gợi ý, menu tự đóng, trang tự tải lại dữ liệu),
+  // nên không thu nhỏ khi agent còn đang làm việc — chỉ sau PARK_AGENT_MS không có thao tác nào (giữa hai lần gọi
+  // công cụ, model nghĩ vài chục giây là thường).
+  const PARK_VIEWER_MS = 5000, PARK_AGENT_MS = 120_000;
+  // Người xem đang nhận hình (không tính khung xem đã tạm dừng vì trang của nó bị ẩn).
+  const watching = (s) => [...s.viewers].some((v) => !v.paused);
+  async function setWindows(u, state) {
+    const bc = await browserLevel(u);
+    const ids = new Set();
+    for (const t of await pages(u)) {
+      // Tab vừa đóng: không còn cửa sổ, bỏ qua.
+      const r = await bc.send("Browser.getWindowForTarget", { targetId: t.id }).catch(() => null);
+      if (r?.windowId) ids.add(r.windowId);
+    }
+    for (const id of ids) await bc.send("Browser.setWindowBounds", { windowId: id, bounds: { windowState: state } });
+  }
+  // Thu nhỏ / mở lại đi nối đuôi nhau (s.parkP): lệnh thu nhỏ gồm nhiều lệnh CDP chờ nhau, mở lại chen giữa thì lệnh
+  // thu nhỏ tới sau và cửa sổ nằm thu nhỏ mãi. s.minimized: có thể còn cửa sổ thu nhỏ (kể cả khi thu nhỏ hỏng giữa
+  // chừng) — mở lại theo cờ này, không theo s.parked.
+  const chain = (s, f) => (s.parkP = (s.parkP ?? Promise.resolve()).then(f));
+  function schedulePark(u, ms) {
+    const s = st(u);
+    clearTimeout(s.parkT);
+    s.parkT = setTimeout(() => {
+      const wait = (s.lastTool ?? 0) + PARK_AGENT_MS - Date.now();
+      if (wait > 0 && !s.acting) return schedulePark(u, wait);
+      if (watching(s) || s.acting || !s.base || s.parked) return;
+      const gen = s.parkGen = (s.parkGen ?? 0) + 1;
+      s.parked = true;
+      chain(s, async () => {
+        if (gen !== s.parkGen) return; // đã có người xem / agent trước khi tới lượt
+        s.minimized = true;
+        // Phiên của agent bật giả lập "đang được chọn" (ô nhập vẫn nhận focus khi cửa sổ ở nền): giả lập này giữ trang
+        // "đang hiện" cả khi cửa sổ thu nhỏ (đo: 146% CPU thay vì 1%) nên tắt trong lúc thu nhỏ, mở lại cùng cửa sổ.
+        // Phiên đã đóng thì cũng không còn giả lập: bỏ qua lỗi.
+        await s.cdp?.send("Emulation.setFocusEmulationEnabled", { enabled: false }).catch(() => {});
+        await setWindows(u, "minimized");
+      }).catch((e) => { if (DEBUG) console.log(`[browser] park: ${e.message}`); });
+    }, ms);
+    s.parkT.unref?.();
+  }
+  async function unpark(u) {
+    const s = st(u);
+    clearTimeout(s.parkT);
+    s.parkGen = (s.parkGen ?? 0) + 1;
+    s.parked = false;
+    if (!s.parkP && !s.minimized) return;
+    await chain(s, async () => {
+      if (!s.minimized) return;
+      // Phiên đã đóng: phiên mới của agent tự bật lại giả lập (prepare).
+      await s.cdp?.send("Emulation.setFocusEmulationEnabled", { enabled: true }).catch(() => {});
+      // Không mở lại được (trình duyệt vừa khởi động lại, cửa sổ đã khác): trang vẫn dùng được, chỉ là chưa vẽ cho tới
+      // khi Chrome tự vẽ.
+      await setWindows(u, "normal").then(() => { s.minimized = false; },
+        (e) => { if (DEBUG) console.log(`[browser] unpark: ${e.message}`); });
+    }).catch((e) => { if (DEBUG) console.log(`[browser] unpark: ${e.message}`); });
+  }
+
   // ---------------------------------------------------------------- màn hình trực tiếp cho người dùng
   async function screen(ws, u) {
     const queue = [];
     let handle = null, gone = false;
-    ws.on("message", (m) => (handle ? handle(m) : queue.push(m)));
+    // Chưa sẵn sàng (container / Chromium đang khởi động, có khi quá 5 giây): vẫn trả lời ping ngay, không thì khung
+    // xem tưởng kết nối chết rồi nối lại mãi.
+    ws.on("message", (m) => {
+      if (handle) return handle(m);
+      if (String(m) === '{"t":"ping"}' && ws.readyState === WebSocket.OPEN) return ws.send('{"t":"pong"}');
+      queue.push(m);
+    });
     ws.on("close", () => { gone = true; });
     const s = st(u);
     await activeTab(u);
     if (gone) return;
     host.sock?.(u, 1);
+    await unpark(u);
     // dpr: mật độ điểm ảnh của màn hình người xem (Retina = 2) để chữ nét; bin: khung hình gửi dạng nhị phân (không base64).
     // Chromium chạy với --force-device-scale-factor=2 (workspace/browser.sh): khung phát hình vẽ ở 2x, maxWidth thu về đúng màn hình người xem.
-    let size = { w: 1280, h: 800, mobile: false, dpr: 1, bin: false, vq: VIDEO_Q };
-    let c = null, lastTabs = "";
+    // v: 2 — khung video mang đầu khung 14 byte (cờ, số bộ nén, số thứ tự, cỡ trang, vị trí cuộn); người xem bản cũ: 1
+    // byte cờ.
+    let size = { w: 1280, h: 800, mobile: false, dpr: 1, bin: false, vq: VIDEO_Q, v: 1, vid: false };
+    let c = null, lastTabs = "", sized = false;
     const send = (o) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(o)); };
     // Khung hình theo nhịp mạng: chỉ báo Chrome đã nhận (ack, Chrome mới vẽ và nén khung kế tiếp) khi khung đã gửi đi; mạng chậm thì
     // Chrome tự giãn nhịp thay vì nén những khung sẽ bỏ, màn hình không trễ dồn; luôn gửi khung mới nhất.
@@ -254,16 +337,44 @@ export function createBrowser(host) {
     let latest = null, flushT = null, meta = "", qi = 0, waited = 0, sent = 0, calm = 0, tuned = Date.now(), lastBytes = 0;
     let inflight = 0, ackSum = 0, ackN = 0, ackMin = Infinity, base = 0, refineT = null, refined = true, lastRefine = 0, dropUntil = 0, lastInput = 0;
     const sentAt = [];
-    // Video (người xem xin "vid: true" và máy chủ có bộ nén, workspace/browser-video.mjs): khung JPEG 2x chất lượng cao vào bộ nén,
-    // người xem nhận khung video (1 byte cờ khung khóa + dữ liệu). Tối đa một khung trong bộ nén và 2 khung trên đường đi; bận thì
-    // giữ khung mới nhất (Chrome chờ báo nhận) — mạng chậm thì ít khung hơn nhưng khung nào cũng nét. Không cần hạ chất lượng hay refine.
-    // mk: hàm tạo bộ nén; vid: { enc, w, h (điểm ảnh của ảnh), css: { w, h }, cfg, sent }; vbusy: lúc đưa khung vào bộ nén (0 = rảnh).
-    let mk = null, vid = null, vbusy = 0, lastPushed = null, motion = false, motionT = null, posY = NaN;
+    // Video (người xem xin "vid: true" và máy chủ có bộ nén, workspace/browser-video.mjs): khung JPEG chất lượng cao
+    // vào bộ nén, người
+    // xem nhận khung video. Tối đa một khung trong bộ nén; khung lên đường khi mạng còn chỗ
+    // (workspace/browser-rate.mjs): mạng chậm
+    // thì ít khung hơn và khung nhỏ hơn (bậc T1–T3), không xếp hàng. Bận thì giữ khung mới nhất (khung cũ hơn bỏ ngay ở
+    // đây, trước
+    // bộ nén — sau bộ nén thì không bỏ được vì khung sau dựa vào khung trước).
+    // mk: hàm tạo bộ nén; vid: { enc, w, h (điểm ảnh của khung video), tier, e (số bộ nén), cfg, sent, cur (khung đang
+    // nén) };
+    // vbusy: lúc đưa khung vào bộ nén (0 = rảnh); epoch: số bộ nén gần nhất (người xem bỏ khung của bộ nén cũ); seq: số
+    // thứ tự khung.
+    let mk = null, vid = null, vbusy = 0, lastPushed = null, posY = NaN, epoch = 0, seq = 0, pushAt = 0, pumpT = null;
+    // Băng thông của lần xem trước chỉ dùng trong 30 giây (mạng đã khác thì bậc cũ chỉ làm hình mờ / chậm vô cớ).
+    const lastG = () => (s.lastG && Date.now() - s.lastG.at < 30_000 ? s.lastG.g : 0);
+    let rate = createRate({ initialG: lastG() });
+    // Làm nét khi đứng yên (vref): nén lại ảnh gần nhất (không chụp thêm), x264 nâng chất lượng phần còn mờ; dừng khi
+    // khung ra < 2 KB.
+    let vrefT = null, vrefN = 0, lastOutBytes = 0, vkeys = [];
+    // Cuộn dài (> MOTION_ENTER_MS liên tục, chỉ ở bậc T0): Chrome chụp 1,5x cho nhanh; cú vuốt ngắn giữ 2x, không phát
+    // lại.
+    let motion = false, motionT = null, motionFrom = 0, lastScroll = 0, motionEndAt = 0;
+    // Cỡ trang của khung Chrome khác cỡ đã đặt (Chrome bỏ cỡ giả lập, vd. sau khi đóng tab): đặt lại cỡ, bỏ khung trong
+    // 1 giây.
+    // applied: cỡ đã đặt cho Chrome (khung khác cỡ này mới là lạ); size là cỡ người xem xin mới nhất. Kéo đổi cỡ
+    // (sizeT): chỉ đặt cỡ mới một lần khi tay dừng — hình vẫn chạy ở cỡ cũ trong lúc kéo, không phải đặt lại / mở lại
+    // bộ nén ở mỗi bước (trước đây hình đứng tới 1 giây trong lúc kéo).
+    let offSince = 0, metricsAt = 0, applied = { w: 0, h: 0 }, sizeT = null, sizeAt = 0, castBox = { w: 0, h: 0 };
+    let sizeFrameT = null;
+    // Khung xem tạm dừng (trang của nó bị ẩn): giữ lại báo nhận của khung Chrome cuối, Chrome thôi gửi khung cho phiên
+    // này tới khi báo nhận (tiếp tục xem).
+    let pausedAck = null, noVideo = false, vretryT = null;
     // Số đo từng khâu (người xem xin "stats: true", vd. công cụ đo độ trễ): mỗi 2 giây gửi { t: "stats" } — số khung Chrome gửi, khung bỏ
     // vì đang bận, khung vào / ra bộ nén, thời gian nén, cỡ ảnh JPEG, thời gian từ thao tác của người dùng tới khung Chrome kế tiếp.
-    const stat = { cast: 0, drop: 0, push: 0, out: 0, encMs: 0, encMax: 0, jpg: 0, bytes: 0, inLat: [], inAt: 0 };
+    const stat = { cast: 0, drop: 0, push: 0, out: 0, encMs: 0, encMax: 0, jpg: 0, bytes: 0, inLat: [], inAt: 0,
+      off: 0 };
     const e2e = () => size.bin && size.fa;
     const castDpr = () => Math.min(size.dpr, STEPS[qi].d);
+    const tierNow = () => TIERS[rate.tier];
     const tune = () => {
       const now = Date.now(), span = now - tuned;
       if (span < 1500 || (e2e() ? ackN < 3 : sent < 3)) return;
@@ -277,11 +388,13 @@ export function createBrowser(host) {
       waited = 0; sent = 0; ackSum = 0; ackN = 0; ackMin = Infinity; tuned = now;
       if (qi === prev) return;
       send({ t: "quality", step: qi, q: STEPS[qi].q, d: castDpr() });
-      c?.send("Page.stopScreencast").catch(() => {}).finally(() => startCast());
+      recast();
     };
     const flush = () => {
       flushT = null;
-      if (!latest || ws.readyState !== WebSocket.OPEN) return;
+      // Chưa nhận cỡ của khung xem: phát hình đã bật lúc gắn tab nên khung đầu ở cỡ mặc định, gửi đi thì khung xem
+      // vẽ một ảnh sai cỡ (và dạng JSON cũ) rồi mới tới khung đúng. Giữ lại; nhận cỡ thì phát lại ở cỡ mới.
+      if (!latest || !sized || ws.readyState !== WebSocket.OPEN) return;
       if (e2e() ? inflight >= 2 : ws.bufferedAmount > Math.max(48_000, lastBytes * 0.5)) { latest.waitFrom ??= Date.now(); if (!e2e()) flushT = setTimeout(flush, 8); return; }
       const f = latest; latest = null;
       if (f.waitFrom) waited += Date.now() - f.waitFrom;
@@ -316,78 +429,189 @@ export function createBrowser(host) {
         lastRefine = Date.now(); dropUntil = lastRefine + 300;
         latest = { data: r.data, w: size.w, h: size.h, ack: () => {}, refine: true };
         flush();
-      } catch {}
+      } catch (e) { if (DEBUG) console.log(`[browser] refine: ${e.message}`); }
     };
-    // Video: đưa khung mới nhất vào bộ nén khi bộ nén rảnh và đường đi còn chỗ.
+    // Video: đưa khung mới nhất vào bộ nén khi bộ nén rảnh và đường đi còn chỗ (không thì chờ báo nhận — fa gọi lại
+    // next()).
     const pump = async () => {
-      if (!mk || !latest || vbusy || ws.readyState !== WebSocket.OPEN || inflight >= 2) return;
+      if (!mk || !latest || vbusy || ws.readyState !== WebSocket.OPEN || !rate.open()) return;
+      const T = tierNow();
+      if (T.fps && !latest.prio) {
+        const wait = pushAt + 1000 / T.fps - Date.now();
+        if (wait > 0) { if (!pumpT) pumpT = setTimeout(() => { pumpT = null; next(); }, wait); return; }
+      }
       const f = latest; latest = null;
       const buf = Buffer.from(f.data, "base64"), d = jpegSize(buf);
       if (!d) { f.ack(); return; }
+      // Cỡ khung video theo cỡ trang của chính ảnh chụp (không theo cỡ người xem xin), nên ảnh không bao giờ bị kéo méo
+      // vào khung
+      // khác tỉ lệ; ảnh khác tỉ lệ bộ nén quá 0,5% (ảnh chụp lỡ nhịp đổi cỡ) thì bỏ.
+      const edpr = Math.min(size.dpr, T.dpr), tw = even(f.w * edpr), th = even(f.h * edpr);
+      if (Math.abs(d.w / d.h - tw / th) > 0.005 * (tw / th)) { stat.off++; f.ack(); remetrics(); return; }
       vbusy = Date.now();
-      // Cỡ khung video cố định theo mật độ đầy đủ của người xem; ảnh chụp nhỏ hơn lúc đang cuộn được bộ nén phóng lên.
-      const tw = Math.round(size.w * size.dpr), th = Math.round(size.h * size.dpr);
-      if (!vid || vid.w !== tw || vid.h !== th) {
+      if (!vid || vid.w !== tw || vid.h !== th || vid.tier !== rate.tier) {
         vid?.enc.close();
         vid = null;
-        const enc = await mk({ w: tw, h: th }).catch(() => null);
+        const vb = vbvFor(rate.tier, rate.g);
+        const enc = await mk({ w: tw, h: th, ...(vb ?? {}), q: PAGE_Q[rate.tier] }).catch(() => null);
         if (gone || !mk) { enc?.close(); vbusy = 0; f.ack(); return; }
         if (!enc) { f.ack(); return videoFail("không mở được bộ nén"); }
-        vid = { enc, w: tw, h: th, css: null, cfg: null, sent: false };
-        enc.onConfig = (cfg) => { if (vid?.enc === enc) { vid.cfg = cfg; vid.sent = false; } };
-        enc.onFrame = (o) => { if (vid?.enc === enc) out(o); };
-        enc.onError = (e) => { if (vid?.enc === enc) videoFail(e); };
+        epoch = (epoch + 1) & 255;
+        const v = vid = { enc, w: tw, h: th, tier: rate.tier, e: epoch, cfg: null, sent: false, cur: null, at: 0 };
+        enc.onConfig = (cfg) => { if (vid === v) { v.cfg = cfg; v.sent = false; } };
+        enc.onFrame = (o) => { if (vid === v) out(o); };
+        enc.onError = (e) => { if (vid === v) videoFail(e); };
       }
-      vid.css = { w: f.w, h: f.h }; vid.y = f.y;
-      lastPushed = { data: f.data, w: f.w, h: f.h, y: f.y };
-      vid.at = Date.now(); stat.push++;
+      vid.cur = { w: f.w, h: f.h, y: f.y ?? 0, refine: !!f.refine };
+      if (!f.refine) { lastPushed = { data: f.data, w: f.w, h: f.h, y: f.y ?? 0 }; vrefN = 0; }
+      vid.at = pushAt = Date.now(); stat.push++;
       vid.enc.push(buf);
       f.ack();
     };
     const out = ({ key, data }) => {
       vbusy = 0;
-      if (vid?.at) { const d = Date.now() - vid.at; stat.encMs += d; stat.encMax = Math.max(stat.encMax, d); }
+      const v = vid;
+      if (v?.at) { const d = Date.now() - v.at; stat.encMs += d; stat.encMax = Math.max(stat.encMax, d); }
       stat.out++; stat.bytes += data.length;
-      if (ws.readyState === WebSocket.OPEN) {
-        // Cấu hình giải mã đi trước khung khóa đầu tiên của mỗi bộ nén (mở lại khi đổi kích thước / người xem xin khung khóa).
-        if (!vid.sent) {
-          if (!key || !vid.cfg) return next();
-          send({ t: "video", codec: vid.cfg.codec, ...(vid.cfg.desc ? { desc: vid.cfg.desc.toString("base64") } : {}), w: vid.css.w, h: vid.css.h });
-          vid.sent = true; meta = `${vid.css.w}x${vid.css.h}`; posY = NaN;
+      if (ws.readyState === WebSocket.OPEN && v?.cur) {
+        // Cấu hình giải mã đi trước khung khóa đầu tiên của mỗi bộ nén (mở lại khi đổi kích thước / bậc / người xem xin
+        // khung khóa).
+        if (!v.sent) {
+          if (!key || !v.cfg) return next();
+          const desc = v.cfg.desc ? { desc: v.cfg.desc.toString("base64") } : {};
+          send({ t: "video", codec: v.cfg.codec, ...desc, w: v.cur.w, h: v.cur.h, e: v.e });
+          v.sent = true; meta = `${v.cur.w}x${v.cur.h}`; posY = NaN;
         }
-        // Vị trí cuộn của trang lúc Chrome chụp khung này (dự đoán cuộn ở khung xem): chỉ gửi khi đổi, ngay trước khung.
-        if (size.sp && Number.isFinite(vid.y) && vid.y !== posY) { posY = vid.y; send({ t: "pos", y: Math.round(vid.y * 10) / 10 }); }
-        const m = `${vid.css.w}x${vid.css.h}`;
-        if (m !== meta) { meta = m; send({ t: "meta", w: vid.css.w, h: vid.css.h }); }
-        ws.send(Buffer.concat([Buffer.from([key ? 1 : 0]), data]));
-        inflight++; sentAt.push(Date.now());
+        seq = (seq + 1) >>> 0;
+        if (size.v >= 2) {
+          // Đầu khung: cỡ trang và vị trí cuộn đi cùng khung nên không thể áp nhầm sang khung khác (trước đây là tin
+          // JSON riêng).
+          const h = Buffer.alloc(14);
+          h[0] = key ? 1 : 0; h[1] = v.e; h.writeUInt32LE(seq, 2);
+          h.writeUInt16LE(v.cur.w, 6); h.writeUInt16LE(v.cur.h, 8);
+          h.writeInt32LE(Math.round(v.cur.y * 10), 10);
+          ws.send(Buffer.concat([h, data]));
+          rate.sent(seq, data.length + 14);
+        } else {
+          // Người xem bản cũ (trang chưa tải lại sau khi cập nhật): vị trí cuộn và cỡ trang là tin JSON ngay trước
+          // khung.
+          if (size.sp && Number.isFinite(v.cur.y) && v.cur.y !== posY) {
+            posY = v.cur.y;
+            send({ t: "pos", y: Math.round(v.cur.y * 10) / 10 });
+          }
+          const m = `${v.cur.w}x${v.cur.h}`;
+          if (m !== meta) { meta = m; send({ t: "meta", w: v.cur.w, h: v.cur.h }); }
+          ws.send(Buffer.concat([Buffer.from([key ? 1 : 0]), data]));
+          rate.sent(seq, data.length + 1);
+        }
+        lastOutBytes = data.length;
+        if (v.cur.refine) vrefN++;
+        clearTimeout(vrefT); vrefT = setTimeout(vrefine, 300);
       }
       next();
     };
+    // Đứng yên (không thao tác REFINE_IDLE_MS), không còn khung trên đường đi: nén lại ảnh gần nhất cho tới khi khung
+    // ra < 2 KB (chữ đã nét hết). Bậc T0 tối đa 6 lần (đo: ~38,6 dB), bậc có trần VBV tối đa 8 lần. Chờ 1 giây chứ
+    // không 300 ms: gõ chữ ngắt quãng thì lần nén lại (cả khung 2x) chiếm bộ nén đúng lúc phím kế tiếp tới (đo: một
+    // phím hiện chậm 523 ms). Có thao tác thì khung làm nét đang chờ bị bỏ.
+    const vrefine = () => {
+      vrefT = null;
+      if (!mk || gone || !lastPushed || lastOutBytes <= 2048 || vrefN >= (rate.tier ? 8 : 6)) return;
+      const wait = Math.max(lastInput + REFINE_IDLE_MS - Date.now(), latest || vbusy || rate.inflight ? 100 : 0);
+      if (wait > 0) { vrefT = setTimeout(vrefine, wait); return; }
+      latest = { ...lastPushed, ack: () => {}, refine: true };
+      next();
+    };
+    const dropRefine = () => { if (latest?.refine) latest = null; };
     // Bộ nén lỗi: quay về JPEG cho kết nối này (người xem chuyển theo khi nhận video off).
-    const videoFail = (why) => {
+    // retryMs: lỗi tạm (bộ nén chết, người xem xin khung khóa dồn dập) thì sau chừng đó thử lại video; người xem không
+    // giải mã được (novideo) thì JPEG tới hết kết nối.
+    const videoFail = (why, retryMs = VIDEO_RETRY_MS) => {
       if (DEBUG) console.log(`[browser] video → jpeg: ${why}`);
       const was = !!mk;
       mk = null; vid?.enc.close(); vid = null; vbusy = 0; meta = ""; inflight = 0; sentAt.length = 0;
+      rate = createRate({ initialG: rate.g });
       if (was) send({ t: "video", off: true });
-      if (c && !gone) c.send("Page.stopScreencast").catch(() => {}).finally(() => startCast());
+      if (c && !gone) recast();
+      clearTimeout(vretryT);
+      if (retryMs > 0 && !noVideo) vretryT = setTimeout(retryVideo, retryMs);
+    };
+    const retryVideo = async () => {
+      vretryT = null;
+      if (gone || mk || noVideo || !(size.vid && size.bin && size.fa)) return;
+      const m = await videoMaker(u).catch(() => null);
+      if (!m || gone || mk || noVideo) return;
+      mk = m; vkeys = []; meta = ""; inflight = 0; sentAt.length = 0;
+      if (c) recast();
     };
     const vwatch = setInterval(() => { if (vbusy && Date.now() - vbusy > 4000) videoFail("bộ nén không trả khung"); }, 1000);
+    // Bậc theo mạng: đổi bậc thì mở lại bộ nén (khung khóa đầu đã nằm trong trần mới) và đổi mật độ chụp nếu bậc mới
+    // khác.
+    // Xét lại ngay khi có báo nhận (khung lớn kế tiếp không đi theo bậc cũ) và định kỳ (bậc nâng lên khi mạng thông
+    // lâu).
+    const retier = () => {
+      if (!mk) return;
+      const prev = tierNow(), n = rate.tick();
+      if (n == null) return;
+      if (DEBUG) console.log(`[browser] bậc video ${n} (${Math.round(rate.g / 1000)} KB/s)`);
+      if (motion && !TIERS[n].motion) motion = false;
+      if (TIERS[n].dpr !== prev.dpr || !TIERS[n].motion) recast();
+    };
+    const tierT = setInterval(() => {
+      rate.forget(10_000);
+      if (rate.g) s.lastG = { g: rate.g, at: Date.now() };
+      retier();
+      next();
+    }, 500);
     const next = () => (mk ? pump().catch((e) => videoFail(e?.message)) : !flushT && flush());
-    // Bắt đầu / hết cuộn (chỉ khi truyền bằng video): đổi mật độ chụp rồi phát lại (vài ms, không mở lại bộ nén).
-    const moving = () => {
-      if (!mk || size.dpr <= MOTION_DPR) return;
+    // Cuộn (bánh xe, kéo thanh cuộn, phím cuộn). Bắt đầu cuộn không phát lại gì: cú vuốt ngắn ở nguyên 2x (trước đây
+    // mỗi lần bắt đầu và
+    // hết cuộn đều tắt / bật phát hình, khung chuyển 1,5x → 2x nặng 111–213 KB). Cuộn liên tục quá MOTION_ENTER_MS ở
+    // bậc T0 mới chụp 1,5x.
+    const scrolled = () => {
+      const now = Date.now();
+      if (now - lastScroll > MOTION_MS) motionFrom = now;
+      lastScroll = now;
+      if (!mk) return;
       clearTimeout(motionT);
-      motionT = setTimeout(() => { motion = false; if (c && !gone) c.send("Page.stopScreencast").catch(() => {}).finally(() => startCast()); }, MOTION_MS);
-      if (motion) return;
+      motionT = setTimeout(motionEnd, MOTION_MS);
+      // Mạng dưới ~24 Mbit/s: khung cuộn 2x (~100 KB) mất 40 ms trở lên mỗi khung cộng khứ hồi, nên chụp 1,5x (nhẹ hơn
+      // ~45%) ngay từ đầu cú cuộn (đo ở 10 Mbit/s: chờ 250 ms ở 2x còn 3,7 khung / giây, bản trước 5,9).
+      const enter = rate.g && rate.g < MOTION_SLOW_G ? 0 : MOTION_ENTER_MS;
+      if (motion || !tierNow().motion || size.dpr <= MOTION_DPR || now - motionFrom < enter) return;
       motion = true;
-      if (c && !gone) c.send("Page.stopScreencast").catch(() => {}).finally(() => startCast());
+      recast();
+    };
+    // Hết cuộn dài: phát lại ở 2x, và ngay lúc đó chụp một ảnh 2x đưa thẳng vào bộ nén — trước đây màn hình đứng ~300
+    // ms chờ phát hình
+    // bật lại rồi mới nét dần.
+    const motionEnd = () => {
+      motionT = null;
+      if (!motion) return;
+      motion = false; motionEndAt = Date.now();
+      recast();
+      still(c, motionEndAt);
+    };
+    // Một ảnh chụp thay cho khung phát hình chưa tới (hết cuộn, vừa đổi tab): chỉ dùng nếu Chrome chưa gửi khung nào
+    // mới hơn.
+    let lastFrame = 0, watch = null;
+    const still = async (cc, since) => {
+      if (!cc || gone || !mk) return;
+      // Chụp hỏng (tab vừa đóng, Chrome bận): chờ khung phát hình như thường.
+      const r = await cc.send("Page.captureScreenshot", { format: "jpeg", quality: size.vq }, 3000).catch(() => null);
+      if (!r?.data || c !== cc || gone || !mk || motion || lastFrame > since) return;
+      latest?.ack();
+      latest = { data: r.data, w: size.w, h: size.h, y: lastPushed?.y ?? 0, ack: () => {}, prio: true };
+      next();
     };
     const statT = setInterval(() => {
       if (size.stats) send({ t: "stats", cast: stat.cast, drop: stat.drop, push: stat.push, out: stat.out, encMs: stat.out ? Math.round(stat.encMs / stat.out) : 0, encMax: stat.encMax,
         jpgKB: stat.cast ? Math.round(stat.jpg / stat.cast / 1024) : 0, outKB: stat.out ? Math.round((stat.bytes / stat.out / 1024) * 10) / 10 : 0,
-        inLat: stat.inLat.length ? Math.round(stat.inLat.reduce((a, b) => a + b, 0) / stat.inLat.length) : null, inflight, video: !!mk });
-      Object.assign(stat, { cast: 0, drop: 0, push: 0, out: 0, encMs: 0, encMax: 0, jpg: 0, bytes: 0, inLat: [] });
+        inLat: stat.inLat.length ? Math.round(stat.inLat.reduce((a, b) => a + b, 0) / stat.inLat.length) : null,
+        inflight: mk ? rate.inflight : inflight, video: !!mk,
+        tier: rate.tier, gKB: Math.round(rate.g / 1024), off: stat.off });
+      Object.assign(stat, { cast: 0, drop: 0, push: 0, out: 0, encMs: 0, encMax: 0, jpg: 0, bytes: 0, inLat: [],
+        off: 0 });
     }, 2000);
     const sendInfo = async () => { if (c) sendNav(await info(c)); };
     const pushTabs = async () => {
@@ -395,18 +619,64 @@ export function createBrowser(host) {
         const list = (await pages(u)).map(tabOf);
         const j = JSON.stringify([list, s.tab]);
         if (j !== lastTabs) { lastTabs = j; send({ t: "tabs", list, active: s.tab }); }
-      } catch {}
+      } catch (e) { if (DEBUG) console.log(`[browser] tabs: ${e.message}`); }
     };
-    const metrics = () => c.send("Emulation.setDeviceMetricsOverride", { width: size.w, height: size.h, deviceScaleFactor: size.dpr, mobile: size.mobile }).catch(() => {});
+    // Cỡ trang là của cả tab, mọi khung xem cùng thấy: chỉ khung xem "chủ cỡ" (khung xin cỡ hoặc thao tác gần nhất) đặt
+    // cỡ; khung xem khác nhận hình ở cỡ đó (đầu khung mang cỡ trang). Trước đây hai khung xem khác cỡ (web và Synchro
+    // Desktop cùng mở) thay nhau đặt cỡ mãi, trang dàn lại liên tục.
+    const owner = () => !s.sizeOwner || s.sizeOwner === viewer || !s.viewers.has(s.sizeOwner);
+    const metrics = async () => {
+      if (!c || !owner()) return;
+      applied = { w: size.w, h: size.h };
+      await c.send("Emulation.setDeviceMetricsOverride", { width: size.w, height: size.h, deviceScaleFactor: size.dpr,
+        mobile: size.mobile }).catch(() => {});
+    };
+    const remetrics = () => { if (!c || Date.now() - metricsAt < 500) return; metricsAt = Date.now(); metrics(); };
+    // Đổi cỡ khi đang xem: đổi một lần (mở / đóng bảng bên) thì đặt ngay; kéo đổi cỡ thì đặt một lần khi tay dừng.
+    // Trang lớn hơn khung phát hình đang dùng thì phát lại để khung đủ nét.
+    const applySize = async () => {
+      sizeT = null;
+      if (gone || !c) return;
+      const cc = c, at = Date.now();
+      await metrics();
+      const d = Math.min(size.dpr, mk && motion ? MOTION_DPR : mk ? tierNow().dpr : castDpr());
+      if (size.w * d > castBox.w + 1 || size.h * d > castBox.h + 1) return recast();
+      // Thu nhỏ trang tĩnh: Chrome headless có lúc không vẽ khung nào sau khi đổi cỡ giả lập (đo: 4/10 lần chạy bài
+      // thử, khung xem giữ hình cỡ cũ mãi). Chưa có khung cỡ mới sau SIZE_FRAME_MS thì tự chụp một ảnh (JPEG thì phát
+      // lại).
+      clearTimeout(sizeFrameT);
+      sizeFrameT = setTimeout(() => {
+        if (gone || c !== cc || viewer.paused || !owner() || lastFrame > at) return;
+        if (mk) still(cc, at); else recast();
+      }, SIZE_FRAME_MS);
+    };
+    const resizeTo = () => {
+      const now = Date.now(), quiet = now - sizeAt > RESIZE_QUIET_MS;
+      sizeAt = now;
+      clearTimeout(sizeT);
+      if (quiet) return applySize();
+      const later = () => applySize().catch((e) => { if (DEBUG) console.log(`[browser] size: ${e.message}`); });
+      sizeT = setTimeout(later, RESIZE_QUIET_MS);
+    };
+    const takeOwner = () => { if (s.sizeOwner !== viewer) { s.sizeOwner = viewer; metrics(); } };
+    // Tạm dừng: không phát lại (mỗi lần phát lại Chrome vẽ thêm một khung cho người không xem); xem lại thì phát.
+    const recast = () => {
+      const cc = c;
+      if (!cc || gone || viewer.paused) return;
+      cc.send("Page.stopScreencast").catch(() => {}).finally(() => { if (c === cc) startCast(); });
+    };
     // Chưa có khung nào sau 1,5 giây (trang tĩnh chưa vẽ lại, phát hình bị kết nối khác tắt): bật lại để màn hình không đứng.
-    let lastFrame = 0, watch = null;
     const startCast = async () => {
       const cc = c, at = Date.now();
-      // Video: khung vào bộ nén luôn ở đúng mật độ điểm ảnh của người xem, chất lượng cao (bộ nén lo phần dung lượng).
-      const d = mk ? (motion ? Math.min(size.dpr, MOTION_DPR) : size.dpr) : castDpr();
-      await cc.send("Page.startScreencast", { format: "jpeg", quality: mk ? size.vq : STEPS[qi].q + (d > 1 ? 0 : 8), maxWidth: Math.round(size.w * d), maxHeight: Math.round(size.h * d), everyNthFrame: 1 }).catch(() => {});
+      // Video: khung vào bộ nén ở mật độ của bậc hiện tại (2x; bậc mạng chậm 1,5x / 1x), cuộn dài thì 1,5x chất lượng
+      // thấp hơn (Chrome chụp nhanh hơn ~15%).
+      const d = mk ? Math.min(size.dpr, motion ? MOTION_DPR : tierNow().dpr) : castDpr();
+      const quality = mk ? (motion ? Math.min(size.vq, MOTION_Q) : size.vq) : STEPS[qi].q + (d > 1 ? 0 : 8);
+      const box = { maxWidth: Math.round(size.w * d), maxHeight: Math.round(size.h * d) };
+      castBox = { w: box.maxWidth, h: box.maxHeight };
+      await cc.send("Page.startScreencast", { format: "jpeg", quality, ...box, everyNthFrame: 1 }).catch(() => {});
       clearTimeout(watch);
-      watch = setTimeout(() => { if (!gone && c === cc && lastFrame < at) cc.send("Page.stopScreencast").catch(() => {}).finally(() => startCast()); }, 1500);
+      watch = setTimeout(() => { if (!gone && c === cc && lastFrame < at) recast(); }, 1500);
     };
     // Gắn màn hình vào một tab (đổi tab = đóng kết nối cũ, mở kết nối tới tab mới). Agent làm việc trên cùng tab này.
     const attach = async (id) => {
@@ -415,13 +685,21 @@ export function createBrowser(host) {
       if (!target) target = await devtools(u, "/json/new?about:blank", "PUT");
       const old = c;
       if (old) { old.switching = true; old.close(); }
+      // Khung của tab cũ đang chờ không được gửi sau khi đã đổi tab (màn hình hiện lại tab cũ một nhịp).
+      latest?.ack(); latest = null;
       const n = await CDP.open(pageWs(u, target.id));
       c = n;
       if (s.tab !== target.id) { s.tab = target.id; s.cdp?.close(); s.cdp = null; }
+      // Chrome headless không vẽ tab nền: đổi sang tab đã mở thì trước đây không có khung nào (6/6 lần), màn hình giữ
+      // hình tab cũ.
+      await devtools(u, `/json/activate/${target.id}`).catch((e) => {
+        if (DEBUG) console.log(`[browser] activate: ${e.message}`);
+      });
       // w, h: kích thước trang theo điểm ảnh CSS (tọa độ chuột / phím gửi lại theo đơn vị này), ảnh có thể lớn hơn theo dpr.
       n.on("Page.screencastFrame", (p) => {
         const ack = () => n.send("Page.screencastFrameAck", { sessionId: p.sessionId }).catch(() => {});
         if (n !== c) return ack();
+        if (viewer.paused) { pausedAck = ack; return; }
         lastFrame = Date.now();
         if (lastFrame < dropUntil) { dropUntil = 0; return ack(); }
         // Chrome thỉnh thoảng giao khung cũ hơn sau khung mới (nhất là khi máy bận, lúc phát lại sau đổi mật độ chụp): khung chụp lúc 25,718 s
@@ -429,10 +707,17 @@ export function createBrowser(host) {
         // Bỏ khung có thời điểm chụp sớm hơn khung mới nhất đã nhận của kết nối này.
         const ts = p.metadata?.timestamp;
         if (Number.isFinite(ts)) { if (ts < (n.lastTs ?? 0)) { stat.drop++; return ack(); } n.lastTs = ts; }
+        const w = p.metadata.deviceWidth, h = p.metadata.deviceHeight;
+        // Cỡ trang khác cỡ đã đặt (Chrome bỏ cỡ giả lập, vd. sau khi đóng tab): đặt lại, bỏ khung; quá 1 giây vẫn khác
+        // (trang tự đặt cỡ) thì dùng khung đó với đúng cỡ của nó. Khung xem không phải chủ cỡ nhận khung ở cỡ của chủ.
+        if (mk && owner() && (Math.abs(w - applied.w) > 1 || Math.abs(h - applied.h) > 1)) {
+          offSince ||= lastFrame;
+          if (lastFrame - offSince < 1000) { stat.off++; remetrics(); return ack(); }
+        } else offSince = 0;
         stat.cast++; stat.jpg += p.data.length * 0.75; if (latest) stat.drop++;
         if (stat.inAt) { stat.inLat.push(lastFrame - stat.inAt); stat.inAt = 0; }
         latest?.ack();
-        latest = { data: p.data, w: p.metadata.deviceWidth, h: p.metadata.deviceHeight, y: p.metadata.scrollOffsetY ?? 0, ack };
+        latest = { data: p.data, w, h, y: p.metadata.scrollOffsetY ?? 0, ack };
         next();
       });
       n.on("Page.frameNavigated", (p) => { if (!p.frame.parentId) { sendNav({ url: p.frame.url }); pushTabs(); } });
@@ -442,9 +727,15 @@ export function createBrowser(host) {
       A.watchDialogs(u, n);
       n.on("close", () => { if (!n.switching && !gone) attach().catch(() => ws.close(1011, "browser closed")); });
       await n.send("Page.enable");
+      await n.send("Page.bringToFront").catch((e) => {
+        if (DEBUG) console.log(`[browser] bringToFront: ${e.message}`);
+      });
       await A.humanize(u, n);
       await metrics();
+      const at = Date.now();
       await startCast();
+      // Trang tĩnh có khi không gửi khung nào khi vừa bật phát hình: 300 ms chưa có khung thì chụp một ảnh.
+      setTimeout(() => { if (c === n && lastFrame < at) still(n, at); }, 300);
       await sendInfo();
       await pushTabs();
       if (s.dialog) send({ t: "dialog", type: s.dialog.type, message: s.dialog.message, def: s.dialog.def });
@@ -463,7 +754,9 @@ export function createBrowser(host) {
         const v = String((size.sp ? val?.c : val) ?? "default").slice(0, 40);
         if (v !== cursor) { cursor = v; send({ t: "cursor", c: v }); }
         if (size.sp && val?.s) { const j = JSON.stringify(val.s); if (j !== sinfo) { sinfo = j; send({ t: "sinfo", ...val.s }); } }
-      } catch {} finally { cursorBusy = false; if (cursorAt) setTimeout(probeCursor, 80); }
+      } catch (e) {
+        if (DEBUG) console.log(`[browser] cursor: ${e.message}`);
+      } finally { cursorBusy = false; if (cursorAt) setTimeout(probeCursor, 80); }
     };
     // Đang cuộn: dò lại vùng cuộn (thanh dính có thể vừa bám mép, trang dài thêm), tối đa ~4 lần / giây.
     let scrollProbeAt = 0;
@@ -478,30 +771,76 @@ export function createBrowser(host) {
       sinfo = "";
       if (size.sp && lastPt) { const first = !cursorAt; cursorAt = lastPt; if (first) setTimeout(probeCursor, 150); }
     };
-    const viewer = { send, follow: (id) => { attach(id).catch(() => {}); } };
+    // Bánh xe và rê chuột (không giữ nút) tới dồn dập khi Chrome còn đang xử lý lần trước (máy bận, sau khi mạng thông
+    // lại): gộp
+    // thành một lần (cộng dồn độ cuộn / lấy vị trí chuột mới nhất) thay vì xếp hàng từng cái. Bấm, kéo, phím không bao
+    // giờ gộp.
+    let wheelBusy = false, wheelPend = null, moveBusy = false, movePend = null;
+    const wheelIn = async (w) => {
+      if (wheelBusy) { wheelPend = wheelPend ? { ...w, dx: wheelPend.dx + w.dx, dy: wheelPend.dy + w.dy } : w; return; }
+      wheelBusy = true;
+      const ev = { type: "mouseWheel", x: w.x, y: w.y, deltaX: w.dx, deltaY: w.dy };
+      try { await c.send("Input.dispatchMouseEvent", ev); } finally {
+        wheelBusy = false;
+        const p = wheelPend; wheelPend = null;
+        if (p && !gone) wheelIn(p).catch((e) => { if (DEBUG) console.log(`[browser] wheel: ${e.message}`); });
+      }
+    };
+    const moveIn = async (m) => {
+      if (moveBusy) { movePend = m; return; }
+      moveBusy = true;
+      try { await c.send("Input.dispatchMouseEvent", m); }
+      finally {
+        moveBusy = false;
+        const p = movePend; movePend = null;
+        if (p && !gone) moveIn(p).catch((e) => { if (DEBUG) console.log(`[browser] move: ${e.message}`); });
+      }
+    };
+    // cid: một khung xem có một mã; kết nối mới cùng mã (khung xem tự nối lại sau khi mạng đứt mà kết nối cũ chưa kịp
+    // đóng) thay
+    // kết nối cũ ngay, không để hai luồng hình cho cùng một khung.
+    const follow = (id) => { attach(id).catch((e) => { if (DEBUG) console.log(`[browser] follow: ${e.message}`); }); };
+    // own(): khung xem này thành chủ cỡ (chủ cũ rời đi) — đặt lại cỡ của nó.
+    const viewer = { send, cid: "", kill: () => ws.terminate(), follow, paused: false, own: () => { metrics(); } };
     s.viewers.add(viewer);
     await attach(s.tab);
     if (s.acting > 0) send({ t: "agent", kind: "start" });
     // Tab mới do trang mở (window.open, target=_blank) hoặc do agent: cập nhật danh sách định kỳ.
     const poll = setInterval(pushTabs, 2000);
+    // Người xem đi mất mà không đóng kết nối (máy ngủ, đổi mạng): trình duyệt luôn tự trả lời ping; 2 lần không trả lời
+    // thì đóng để
+    // không phát hình cho ai cả (nginx giữ kết nối tới 1 giờ).
+    let alive = true;
+    ws.on("pong", () => { alive = true; });
+    const pingT = setInterval(() => {
+      if (!alive) return ws.terminate();
+      alive = false;
+      if (ws.readyState === WebSocket.OPEN) ws.ping();
+    }, 15_000);
     let lastTouch = 0;
     handle = async (m) => {
       const now = Date.now(); if (now - lastTouch > 10_000) { lastTouch = now; host.touch?.(u); }
-      let j; try { j = JSON.parse(m.toString()); } catch { return; }
+      let j; try { j = JSON.parse(m.toString()); } catch { return; } // không phải JSON: không phải tin của khung xem
       try {
         if (j.t === "fa") {
           // Người xem đã nhận một khung: mở chỗ cho khung kế tiếp, ghi thời gian khung đó đi tới nơi.
+          if (mk) { rate.ack(Number.isFinite(j.s) ? j.s >>> 0 : undefined, j.d); retier(); return next(); }
           inflight = Math.max(0, inflight - 1);
           const t0 = sentAt.shift();
           if (t0) { const d = Date.now() - t0; ackSum += d; ackN++; ackMin = Math.min(ackMin, d); }
           if (latest) next();
           return;
         }
+        if (j.t === "ping") return send({ t: "pong" });
         if (j.t === "vkey" || j.t === "novideo") {
           // Người xem cần khung khóa (bộ giải mã vừa lỗi / mở lại): bộ nén mới, nén lại khung gần nhất nếu màn hình đang đứng yên.
           // novideo: trình duyệt của người xem không giải mã được loại video này → JPEG.
-          if (j.t === "novideo") return videoFail("người xem không giải mã được");
+          if (j.t === "novideo") { noVideo = true; return videoFail("người xem không giải mã được", 0); }
           if (!mk) return;
+          // Xin cho bộ nén đã thay rồi: khung khóa của bộ nén mới đang trên đường tới.
+          if (Number.isFinite(j.e) && vid && j.e !== vid.e) return;
+          vkeys = vkeys.filter((t) => now - t < 10_000); vkeys.push(now);
+          if (vkeys.length > 4) return videoFail("người xem xin khung khóa liên tục");
           vid?.enc.close(); vid = null; vbusy = 0;
           if (!latest && lastPushed) latest = { ...lastPushed, ack: () => {} };
           return next();
@@ -512,30 +851,51 @@ export function createBrowser(host) {
           let dpr = Math.max(1, Math.min(Number(j.dpr) || 1, 2));
           while (dpr > 1 && w * h * dpr * dpr > 4_200_000) dpr = Math.max(1, dpr - 0.25);
           // vq: chất lượng JPEG Chrome chụp để đưa vào bộ nén video (thử nghiệm / công cụ đo; mặc định VIDEO_Q).
-          size = { w, h, mobile: !!j.mobile, dpr, bin: j.bin === true, fa: j.fa === true, stats: j.stats === true, sp: j.sp === true, vq: Number.isFinite(j.vq) ? Math.max(30, Math.min(95, j.vq | 0)) : VIDEO_Q };
-          inflight = 0; sentAt.length = 0;
+          const vq = Number.isFinite(j.vq) ? Math.max(30, Math.min(95, j.vq | 0)) : VIDEO_Q;
+          const next = { w, h, mobile: !!j.mobile, dpr, bin: j.bin === true, fa: j.fa === true, stats: j.stats === true,
+            sp: j.sp === true, vq, v: j.v === 2 ? 2 : 1, vid: j.vid === true };
+          const cid = typeof j.cid === "string" ? j.cid.slice(0, 64) : "";
+          if (cid) for (const o of s.viewers) if (o !== viewer && o.cid === cid) o.kill();
+          viewer.cid = cid;
+          // Khung xem gửi cỡ ở đầu và cuối một lần kéo đổi cỡ: lần sau giống hệt thì không phát lại / mở lại bộ nén.
+          const same = JSON.stringify(next) === JSON.stringify(size);
+          const onlySize = sized && Object.keys(next).every((k) => k === "w" || k === "h" || next[k] === size[k]);
+          size = next; sized = true;
+          s.sizeOwner = viewer;
+          if (same) return;
+          // Chỉ đổi cỡ (kéo cạnh khung, mở bảng bên): giữ phát hình và bộ nén, bộ nén tự mở lại một lần khi khung cỡ
+          // mới tới.
+          if (onlySize) return resizeTo();
+          inflight = 0; sentAt.length = 0; offSince = 0;
+          // Khung giữ lại từ trước (cỡ / mật độ cũ) không đưa vào bộ nén mới: phát hình bật lại ngay dưới đây.
+          latest?.ack(); latest = null;
           meta = "";
           const had = !!mk;
-          mk = j.vid === true && size.bin && size.fa ? await videoMaker(u).catch(() => null) : null;
+          clearTimeout(vretryT); vretryT = null;
+          mk = j.vid === true && size.bin && size.fa && !noVideo ? await videoMaker(u).catch(() => null) : null;
           vid?.enc.close(); vid = null; vbusy = 0; lastPushed = null;
           if (had && !mk) send({ t: "video", off: true });
           await metrics();
           await c.send("Page.stopScreencast").catch(() => {});
           await startCast();
         } else if (j.t === "mouse") {
-          if (j.type !== "mouseMoved") { lastInput = now; stat.inAt ||= now; }
-          else if (j.buttons) moving(); // kéo thanh cuộn / kéo chọn: trang chạy theo chuột
-          await c.send("Input.dispatchMouseEvent", { type: j.type, x: +j.x, y: +j.y, button: j.button ?? "left", buttons: j.buttons ?? 0, clickCount: j.clickCount ?? 0, modifiers: j.mod ?? 0 });
+          if (j.type !== "mouseMoved") { lastInput = now; stat.inAt ||= now; dropRefine(); takeOwner(); }
+          else if (j.buttons) scrolled(); // kéo thanh cuộn / kéo chọn: trang chạy theo chuột
+          const ev = { type: j.type, x: +j.x, y: +j.y, button: j.button ?? "left", buttons: j.buttons ?? 0,
+            clickCount: j.clickCount ?? 0, modifiers: j.mod ?? 0 };
+          if (j.type === "mouseMoved" && !ev.buttons) await moveIn(ev);
+          else { movePend = null; await c.send("Input.dispatchMouseEvent", ev); }
           if (j.type === "mouseMoved") { const first = !cursorAt; cursorAt = lastPt = { x: +j.x, y: +j.y }; if (first) setTimeout(probeCursor, 80); }
         } else if (j.t === "wheel") {
-          lastInput = now; stat.inAt ||= now; moving(); probeScroll(+j.x, +j.y);
-          await c.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: +j.x, y: +j.y, deltaX: +j.dx || 0, deltaY: +j.dy || 0 });
+          lastInput = now; stat.inAt ||= now; dropRefine(); takeOwner(); scrolled(); probeScroll(+j.x, +j.y);
+          await wheelIn({ x: +j.x, y: +j.y, dx: +j.dx || 0, dy: +j.dy || 0 });
         } else if (j.t === "key") {
-          lastInput = now; stat.inAt ||= now;
-          if (/^(PageUp|PageDown|ArrowUp|ArrowDown|Home|End)$/.test(String(j.key)) || (j.key === " " && j.type === "keyDown")) moving();
+          lastInput = now; stat.inAt ||= now; dropRefine(); takeOwner();
+          const scrollKey = /^(PageUp|PageDown|ArrowUp|ArrowDown|Home|End)$/.test(String(j.key));
+          if (scrollKey || (j.key === " " && j.type === "keyDown")) scrolled();
           await c.send("Input.dispatchKeyEvent", { type: j.type, key: j.key, code: j.code, text: j.text, unmodifiedText: j.text, windowsVirtualKeyCode: j.kc ?? 0, modifiers: j.mod ?? 0 });
         } else if (j.t === "text") {
-          lastInput = now; stat.inAt ||= now;
+          lastInput = now; stat.inAt ||= now; dropRefine(); takeOwner();
           await c.send("Input.insertText", { text: String(j.text ?? "") });
         } else if (j.t === "go") {
           await act(u, { action: "navigate", url: j.url, user: true }).catch((e) => send({ t: "error", error: e.message }));
@@ -553,10 +913,28 @@ export function createBrowser(host) {
           const id = String(j.id);
           const list = await pages(u);
           if (list.length <= 1) await devtools(u, "/json/new?about:blank", "PUT");
-          const next = (await pages(u)).find((x) => x.id !== id);
-          if (id === s.tab && next) await attach(next.id);
-          await devtools(u, `/json/close/${id}`).catch(() => {});
+          const rest = (await pages(u)).find((x) => x.id !== id);
+          if (id === s.tab && rest) await attach(rest.id);
+          await devtools(u, `/json/close/${id}`).catch(() => {}); // tab đã tự đóng
+          // Đóng tab làm Chrome bỏ cỡ giả lập của tab còn lại (đo: khung 1280×657 thay vì cỡ khung xem): đặt lại.
+          await metrics();
           lastTabs = ""; await pushTabs();
+        } else if (j.t === "pause") {
+          // Trang của khung xem bị ẩn (tab nền, cửa sổ thu nhỏ): giữ kết nối, thôi nhận hình; không còn ai xem thì
+          // Chrome thôi vẽ như khi người xem rời đi. Xem lại: hình mới ngay (chụp một ảnh, không chờ Chrome vẽ lại).
+          const on = j.on === true;
+          if (on === viewer.paused) return;
+          viewer.paused = on;
+          if (on) {
+            latest?.ack(); latest = null;
+            if (!watching(s)) schedulePark(u, PARK_VIEWER_MS);
+            return;
+          }
+          await unpark(u);
+          const at = Date.now(), a = pausedAck;
+          pausedAck = null;
+          a?.();
+          if (mk) still(c, at); else recast();
         } else if (j.t === "dialog") {
           await handleDialog(u, !!j.accept, j.text);
         } else if (j.t === "clear") {
@@ -572,12 +950,30 @@ export function createBrowser(host) {
     for (const m of queue.splice(0)) handle(m);
     // Người xem rời đi: chỉ đóng kết nối (phát hình của kết nối đó tự dừng). Không gửi stopScreencast: lệnh này tới muộn sẽ tắt luôn
     // phát hình của người xem mới trên cùng tab (đóng rồi mở lại khung trình duyệt thì màn hình đứng).
-    const bye = () => { clearTimeout(flushT); clearTimeout(watch); clearTimeout(refineT); clearTimeout(motionT); clearInterval(vwatch); clearInterval(statT); vid?.enc.close(); vid = null; mk = null; latest?.ack(); latest = null; s.viewers.delete(viewer); host.sock?.(u, -1); clearInterval(poll); if (c) { c.switching = true; c.close(); } };
+    const bye = () => {
+      for (const t of [flushT, watch, refineT, motionT, vrefT, pumpT, sizeT, sizeFrameT, vretryT]) clearTimeout(t);
+      for (const t of [vwatch, statT, tierT, poll, pingT]) clearInterval(t);
+      vid?.enc.close(); vid = null; mk = null; latest?.ack(); latest = null;
+      if (rate.g) s.lastG = { g: rate.g, at: Date.now() };
+      s.viewers.delete(viewer); host.sock?.(u, -1);
+      if (c) { c.switching = true; c.close(); }
+      if (s.sizeOwner === viewer) {
+        const next = [...s.viewers].find((v) => !v.paused) ?? [...s.viewers][0] ?? null;
+        s.sizeOwner = next;
+        next?.own();
+      }
+      if (!watching(s)) schedulePark(u, PARK_VIEWER_MS);
+    };
     if (gone) bye(); else ws.on("close", bye);
   }
 
   /** Trình duyệt / container vừa khởi động lại: bỏ các kết nối cũ. */
-  const reset = (u) => { const s = st(u); s.cdp?.close(); s.cdp = null; s.bc?.close(); s.bc = null; s.dialog = null; };
+  const reset = (u) => {
+    const s = st(u);
+    s.cdp?.close(); s.cdp = null; s.bc?.close(); s.bc = null; s.dialog = null; s.parked = false;
+    // Cửa sổ của trình duyệt cũ không còn: không có gì để mở lại.
+    s.minimized = false; s.parkP = null;
+  };
 
   // ---------------------------------------------------------------- cookie và đăng nhập
   // Xóa sạch dữ liệu duyệt web: mọi cookie, bộ nhớ của các trang đã mở (localStorage, IndexedDB, service worker…), đóng mọi tab.
@@ -603,6 +999,13 @@ export function createBrowser(host) {
   async function tool(u, b) {
     if (b.action === "wipe") return wipe(u);
     const s = st(u);
+    await unpark(u);
+    try { return await toolIn(u, b, s); } finally {
+      s.lastTool = Date.now();
+      if (!watching(s)) schedulePark(u, PARK_AGENT_MS);
+    }
+  }
+  async function toolIn(u, b, s) {
     if (b.cookies === "session" && b.scope && s.scope !== b.scope) await wipe(u);
     if (b.scope) s.scope = b.scope;
     const r = await A.tool(u, b);
