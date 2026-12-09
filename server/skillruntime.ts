@@ -7,7 +7,9 @@ import { clipOut, runBlocks } from "../shared/runtext";
 import { activePatch, hashText, isMutating, looksLikeBug, markUsed, MAX_RETRIES, savePatch } from "./skillheal";
 import { rank } from "./skillroute";
 
-export const MAX_STEPS = 10;
+// Một lượt chat có công cụ: việc nặng (tra nhiều nguồn web, dựng báo cáo / PDF qua nhiều lần chạy code) cần vài chục
+// bước; 10 bước từng buộc model trả lời dở dang khi còn đang thu thập dữ liệu.
+export const MAX_STEPS = 60;
 // Bật quá nhiều skill thì không liệt kê hết mô tả trong prompt mà cho model tool tìm kiếm.
 export const SEARCH_THRESHOLD = 50;
 // D4: một ngân sách DUY NHẤT 6.000 ký tự cho cả phần liệt kê (thư viện, skill lẻ VÀ mục ngành nghề cat-…), hạ từ 17.500 (8.000 + 9.500).

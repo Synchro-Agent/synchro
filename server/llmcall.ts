@@ -42,6 +42,14 @@ export const outCap = (t: Target, n: number) => {
   const max = paramsOf(t)?.maxOut;
   return max && max > 0 ? Math.min(v, max) : v;
 };
+/** Trần đầu ra cho một bước của vòng công cụ: tham số công cụ (cả nội dung tệp, mã dựng PDF) cùng phần suy nghĩ thích
+ *  ứng nằm chung trần này; 16000 từng làm lời gọi run_code dài bị cắt giữa chừng. Chỉ nâng khi hãng báo trần của model
+ *  (model cũ trần thấp trả 400 nếu gửi quá). */
+export const TOOL_OUT = 64000;
+export const toolOutCap = (t: Target, n: number) => {
+  const max = paramsOf(t)?.maxOut;
+  return max && max > 0 ? Math.min(Math.max(n, TOOL_OUT), max) : outCap(t, n);
+};
 
 // Đọc lỗi của nhà cung cấp thành một câu ngắn dễ hiểu.
 async function fail(r: Response): Promise<never> {
@@ -156,12 +164,38 @@ function cleanMessages(body: Record<string, unknown>) {
   return dirty ? { ...body, messages: next } : body;
 }
 
-export async function anthropicCall(t: Target, body: Record<string, unknown>, signal?: AbortSignal, onDelta?: OnDelta, onBlock?: (b: ABlock) => void) {
-  const r = await timed("anthropic", () => fetch(`${t.base}/v1/messages`, {
+// Chữ ký khối suy nghĩ (Opus 5.5, Fable 5.2…) gắn với đúng phần lịch sử trước nó; lịch sử bị sửa (dữ liệu cũ, lượt
+// trước của Synchro từng lược kết quả trình duyệt) thì hãng trả 400 cho cả lượt. Lưới an toàn: gửi lại một lần, bỏ các
+// khối suy nghĩ không còn khớp thay vì hỏng lượt.
+const BOUND_ERR = /bound to a different conversation/i;
+export const BINDING_BETA = "thinking-binding-controls-2026-08-01";
+export const CONTEXT_BETA = "context-management-2025-06-27";
+const dropBlocks = (body: Record<string, unknown>) => {
+  const th = (body.thinking ?? { type: "adaptive" }) as Record<string, unknown>;
+  if (th.type !== "adaptive") return null;
+  return { ...body, thinking: { ...th, block_binding: { prefix_mismatch_behavior: "drop_block" } } };
+};
+export async function anthropicCall(
+  t: Target, body: Record<string, unknown>, signal?: AbortSignal, onDelta?: OnDelta, onBlock?: (b: ABlock) => void,
+  betas: string[] = [],
+) {
+  const send = (b: Record<string, unknown>, bs: string[]) => timed("anthropic", () => fetch(`${t.base}/v1/messages`, {
     method: "POST", signal,
-    headers: { "x-api-key": t.key, "anthropic-version": "2023-06-01", "content-type": "application/json", ...(t.workspace ? { "anthropic-workspace-id": t.workspace } : {}) },
-    body: JSON.stringify({ model: t.model, ...cleanMessages(body), ...(onDelta ? { stream: true } : {}) }),
+    headers: {
+      "x-api-key": t.key, "anthropic-version": "2023-06-01", "content-type": "application/json",
+      ...(t.workspace ? { "anthropic-workspace-id": t.workspace } : {}),
+      ...(bs.length ? { "anthropic-beta": bs.join(",") } : {}),
+    },
+    body: JSON.stringify({ model: t.model, ...cleanMessages(b), ...(onDelta ? { stream: true } : {}) }),
   }));
+  let r = await send(body, betas);
+  if (r.status === 400 && BOUND_ERR.test(await r.clone().text().catch(() => ""))) {
+    const again = dropBlocks(body);
+    if (again) {
+      console.warn(`[anthropic] ${t.model}: khối suy nghĩ không khớp lịch sử, gửi lại và bỏ các khối đó`);
+      r = await send(again, [...new Set([...betas, BINDING_BETA])]);
+    }
+  }
   if (!r.ok) await fail(r);
   const j = onDelta ? await anthropicStream(r, onDelta, signal, onBlock) : await r.json();
   noteResponse(t.provider ?? "unknown", t.model, j, r.headers);

@@ -990,7 +990,9 @@ async function chatTurn(
       if (dz?.gate && model) x.design = designState(c.user, model, dz, convId);
       const msgs = prep.messages;
       const ad = t.kind === "mock" ? mockAdapter(list)
-        : t.kind === "anthropic" ? anthropicAdapter(t, system, sk, max_tokens, web ? [...tools, webTool] : tools, effort, prep.historyEnd, web ? citeOf(x) : undefined)
+        : t.kind === "anthropic"
+          ? anthropicAdapter(t, system, sk, max_tokens, web ? [...tools, webTool] : tools, effort, prep.historyEnd,
+            web ? citeOf(x) : undefined, { browse })
         : t.kind === "openai" ? responsesAdapter(t, `${system}\n\n${sk}`, max_tokens, tools, effort, web, web ? citeOf(x) : undefined)
         : openaiAdapter(t, `${system}\n\n${sk}`, max_tokens, tools, effort);
       const m0: unknown[] = t.kind === "mock" ? [...msgs] : t.kind === "anthropic" ? msgs.map((m) => ({ ...m, content: toAnthropic(m.content) }))
