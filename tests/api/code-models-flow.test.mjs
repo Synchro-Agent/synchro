@@ -3,7 +3,7 @@
 // chính lượt đó chạy lại bằng model thường của Claude, người dùng chỉ thấy một dòng báo, lượt sau đi thẳng tới model
 // thường, bộ chọn của Code đổi nhóm Claude sang model thường kèm lý do; đăng nhập lại thì thử lại Claude Code. Codex
 // (app-server) từ chối riêng một model với tài khoản ChatGPT: chỉ model đó chạy bằng khóa API.
-const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = "http://127.0.0.1:4010";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => {
   c ? pass++ : fail++;

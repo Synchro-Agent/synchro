@@ -1,7 +1,7 @@
 // Một lượt của agent Synchro Code (lượt người dùng gửi qua /api/agent, hay lượt chạy nền như tự sửa pull request):
 // chọn model, dựng lời nhắc hệ thống, chạy vòng lặp công cụ qua chốt chặn (chế độ quyền, trang web được phép), rồi đánh giá phiên.
 import "server-only";
-import { askedBack, AUTO, autoEffort, routeModel } from "./router";
+import { askedBack, AUTO, autoEffort, routeModel, type RouteInput } from "./router";
 import { can, canModel, modelDeniedMsg, permsOf, type UserRow } from "./authstore";
 import { agentSystem, agentTools, anthropicAgent, mockAgent, openaiAgent, PlanRefused, responsesAgent, runAgent,
   runPlanAgent, type AgentEvent, type ExtraTool } from "./agentcore";
@@ -26,8 +26,36 @@ import { runBrowserTool } from "./browsertools";
 import { getPrefs, patchSession, type PermMode } from "./codestore";
 import { topRule } from "./brain";
 import { gitOp } from "./codegit";
+import { codeTeam, missingPatches, readOnlyMode } from "./agentteam";
+import { finishState, projectRules, stopState } from "./orchestra";
+import { answer } from "./approvals";
+import { ORCH_LOG_MAX, type OrchState } from "../shared/orchestra";
+export { projectRules };
 
 type Msg = { role: string; content: unknown };
+/**
+ * Lời nhờ mới nhất (kèm lời nhờ trước để câu nối tiếp như "làm lại", "tiếp đi" giữ loại việc) cho bộ chọn model, mức
+ * nỗ lực và luật chia việc của Orchestra.
+ */
+export function agentAsk(
+  messages: Msg[], attachments = 0, media: { images?: number; files?: number } = {},
+): RouteInput {
+  const asks = messages.filter((m) => m?.role !== "assistant")
+    .map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content ?? "")).slice(0, 8000));
+  const lastAi = [...messages].reverse().find((m) => m?.role === "assistant")?.content;
+  return {
+    text: asks[asks.length - 1] ?? "", attachments, turns: messages.length, studio: false,
+    prevAsk: asks[asks.length - 2], asked: typeof lastAi === "string" && askedBack(lastAi),
+    ...(media.images ? { images: media.images } : {}), ...(media.files ? { files: media.files } : {}),
+  };
+}
+// Ảnh gửi kèm (theo đuôi tệp): lượt có ảnh chỉ chia khi trưởng nhóm đọc được ảnh, vì thành viên chỉ nhận chữ.
+const IMAGE_FILE = /\.(?:png|jpe?g|gif|webp|bmp|heic|heif|avif)$/i;
+/** Số ảnh và số tệp khác người dùng gửi kèm tin nhắn mới nhất (thư mục tính là tệp). */
+export const mediaOf = (files: Upload[] = []) => {
+  const images = files.filter((f) => !f.folder && IMAGE_FILE.test(f.name)).length;
+  return { images, files: files.length - images };
+};
 /** swapped: gói của tài khoản chưa có agent / model đã chọn nên lượt chạy bằng model thường (sự kiện "swap" báo). */
 export type Picked = {
   model: string; plan: boolean; target: Awaited<ReturnType<typeof resolveModel>>; effort?: string;
@@ -42,10 +70,7 @@ type PickErr = { error: string; status: number; usageLimit?: boolean };
 export async function pickAgentModel(user: UserRow, picked: unknown, messages: Msg[], wanted: unknown, attachments = 0,
   o: { code?: boolean } = {}): Promise<Picked | PickErr> {
   let chosen = typeof picked === "string" && picked ? legacyModel(picked) : null;
-  const asks = messages.filter((m) => m?.role !== "assistant").map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content ?? "")).slice(0, 8000));
-  // Lời nhờ mới nhất (kèm lời nhờ trước để câu nối tiếp như "làm lại", "tiếp đi" giữ loại việc) cho bộ chọn model và mức nỗ lực.
-  const lastAi = [...messages].reverse().find((m) => m?.role === "assistant")?.content;
-  const ask = { text: asks[asks.length - 1] ?? "", attachments, turns: messages.length, studio: false, prevAsk: asks[asks.length - 2], asked: typeof lastAi === "string" && askedBack(lastAi) };
+  const ask = agentAsk(messages, attachments);
   if (chosen === AUTO) {
     const { allowed, usable } = o.code ? await codeModels(user) : await usableModels(user);
     chosen = routeModel(ask, usable.length ? usable : allowed, { code: o.code })?.model ?? null;
@@ -123,6 +148,18 @@ export async function runAgentTurn(o: {
   maxSteps?: number;
   onAsk?: (a: Ask) => void;
   quiet?: boolean;
+  /**
+   * Mã việc chạy nền (Autopilot, tự sửa pull request "pr:<repo>#<số>"): giới hạn số lần chia cho nhóm mỗi ngày của
+   * việc đó, thành viên vào hàng việc nền.
+   */
+  task?: string;
+  /** Chế độ làm việc của khung Code (auto / plan / code / debug): plan và debug thì thành viên chỉ phân tích. */
+  mode?: string;
+  /**
+   * Lượt không ai theo dõi và không có ai duyệt (tự sửa pull request): thành viên không tìm web và chỉ là model của
+   * gói; câu hỏi duyệt (nếu có) bị từ chối ngay kèm lý do thay vì chờ mãi.
+   */
+  unattended?: boolean;
 }) {
   const { user, pick } = o;
   const d = sdir(o.sid), sidNum = Number(o.sid);
@@ -130,6 +167,7 @@ export async function runAgentTurn(o: {
   // Trạng thái phiên chỉ lưu ở máy chủ khi bật đồng bộ (tắt đồng bộ thì mọi thứ của phiên ở lại thiết bị).
   const mark = (p: Parameters<typeof patchSession>[2]) => { if (prefs.sync && !o.quiet) patchSession(user.id, sidNum, p); };
   mark({ running: true });
+  let teamEnd: ((ok: boolean) => Promise<void>) | null = null, leadOk = false;
   try {
     const info = await exec(user.id, d, { cmd: "git rev-parse --abbrev-ref HEAD 2>/dev/null; git remote get-url origin 2>/dev/null | sed -E 's#https://[^@/]*@#https://#'", timeout: 20 });
     const [branch, remote] = info.out.split("\n");
@@ -143,13 +181,23 @@ export async function runAgentTurn(o: {
     const tools = [...agentTools(list.length, scripts), ...more.map((x) => x.def)];
     const extra: ExtraTool[] = more.map((x) => ({ name: x.def.name, run: x.run }));
     const bctx = { target: "synchro" as const, def: "synchro" as const, scope: `code:${o.sid}`, cookies: prefs.cookies };
+    // Bản riêng của lượt: kết quả nhóm mang chữ trang web thì lượt này hạ chế độ quyền (dưới) mà không đổi lựa chọn
+    // của phiên; danh sách "luôn cho phép" vẫn dùng chung để khóa mới được lưu như cũ.
+    const perm = { ...o.perm, allow: o.perm.allow };
     const gate = makeGate({
-      uid: user.id, perm: o.perm, signal: o.signal, probe: async () => (await runBrowserTool(user.id, "browser_tabs", { op: "list" }, bctx)).url,
-      ask: (a) => { if (o.onAsk) return o.onAsk(a); mark({ state: "blocked", reason: `Chờ bạn duyệt: ${a.title}`.slice(0, 120) }); o.emit({ t: "ask", ...a }); },
+      uid: user.id, perm, signal: o.signal,
+      probe: async () => (await runBrowserTool(user.id, "browser_tabs", { op: "list" }, bctx)).url,
+      ask: (a) => {
+        if (o.onAsk) return o.onAsk(a);
+        // Không ai duyệt: từ chối ngay, model đọc lý do và làm tiếp phần còn lại thay vì treo giữ chỗ chạy Code.
+        if (o.unattended) { answer(user.id, a.id, { ok: false, note: UNATTENDED }); return; }
+        mark({ state: "blocked", reason: `Chờ bạn duyệt: ${a.title}`.slice(0, 120) }); o.emit({ t: "ask", ...a });
+      },
       asked: (id, a) => o.emit({ t: "asked", id, ok: a.ok, always: a.always }),
       allowed: () => o.emit({ t: "perm", allow: [...o.perm.allow] }),
     });
-    const msgs = o.messages.slice(-30);
+    let msgs = o.messages.slice(-30);
+    const ask = agentAsk(msgs, (o.files ?? []).length, mediaOf(o.files));
     // Tệp / thư mục / .zip gửi kèm: chép nguyên vào workspace; ảnh, PDF, nội dung tệp chữ gửi thẳng cho model.
     const last = msgs[msgs.length - 1], ups = o.files ?? [];
     if (ups.length && last?.role === "user") {
@@ -161,7 +209,44 @@ export async function runAgentTurn(o: {
       const note = placed.lines.length ? `\n\n<attachments>\nNgười dùng gửi kèm, đã chép nguyên vẹn vào workspace (dùng được bằng mọi công cụ: đọc, giải nén, chạy):\n${placed.lines.join("\n")}${blocks.length ? "\nẢnh, PDF và nội dung tệp chữ gửi kèm ngay bên dưới." : ""}\n</attachments>` : "";
       last.content = [{ type: "text", text: lastText + note }, ...blocks];
     }
-    let out: { text: string; skills: string[] };
+    // Gói chưa có agent / model đã chọn (biết trước lúc chọn model): báo trước khi nhóm chạy, vì trưởng nhóm của nhóm
+    // cũng là model thường đó.
+    if (pick.swapped) o.emit(pick.swapped);
+    // Orchestra: việc có nhiều nhánh độc lập thì các model khác làm từng nhánh (chỉ đọc, nộp bản vá), model của lượt
+    // là trưởng nhóm và là người duy nhất sửa workspace. Câu đơn giản không chia, không thêm lời gọi nào.
+    // Thành viên tìm web chỉ khi có người theo dõi lượt (không phải việc nền) và phiên không đặt "hỏi trước khi mở
+    // trang mới": kết quả mang chữ trang web làm lượt hạ quyền (dưới), việc nền không ai duyệt thì lệnh bị chặn hết.
+    const attended = !o.task && !o.unattended && !o.onAsk;
+    const team = await codeTeam({
+      user, d, model: pick.model, q: ask, messages: msgs, rules: projectRules(String(o.system)), task: o.task,
+      emit: o.emit, signal: o.signal, mode: o.mode, web: attended && !prefs.siteAsk, plansOnly: !!o.unattended,
+      sid: o.sid,
+    });
+    if (team === "cancelled") return { text: "", skills: [], d };
+    if (team) {
+      msgs = team.messages;
+      // Thành viên đã tìm web: chữ trang web nằm trong khối kết quả, nên lượt không chạy lệnh mà không hỏi (như
+      // chế độ Tự sửa tệp), dù phiên đang để Tự động.
+      if (team.team.untrusted && perm.mode === "auto") perm.mode = "edits";
+    }
+    let out: { text: string; skills: string[] } = { text: "", skills: [] };
+    // Model thật sự viết câu trả lời cuối: đổi khi gói từ chối agent giữa lượt (dưới) để thẻ của nhóm ghi đúng người
+    // viết thay trưởng nhóm.
+    let writer = { key: pick.model, name: "" };
+    // Bản chụp cuối của nhóm khi lượt kết thúc (ở finally, cả khi model của lượt lỗi): trưởng nhóm viết xong, lỗi, hay
+    // người dùng bấm Dừng (giống khung chat: thẻ ghi "Đã dừng", không ghi lỗi).
+    if (team) {
+      const t = team.team;
+      writer.name = t.state.members.find((m) => m.role === "boss")?.name ?? pick.model;
+      const check = !readOnlyMode(o.mode) && t.patches.length > 0;
+      teamEnd = async (ok) => {
+        if (o.signal.aborted) { t.report(stopState(t.state)); return; }
+        let s: OrchState = finishState(t.state, ok, out.text, writer);
+        // Trưởng nhóm tự áp bản vá bằng công cụ sửa tệp: kiểm lại workspace, bản nào chưa vào thì ghi rõ trên thẻ.
+        if (ok && check) s = withMissing(s, await missingPatches(user.id, d, t.patches));
+        t.report(s);
+      };
+    }
     const viaApi = (p: Picked) => {
       const t = p.target!;
       // Máy chủ chạy chế độ thử nghiệm (LLM_PROVIDER=mock): dùng kịch bản mô phỏng.
@@ -180,35 +265,55 @@ export async function runAgentTurn(o: {
       return runAgent({ adapter, messages: conv, u: user.id, d, skills: list, scripts, emit: o.emit, signal: o.signal,
         inbox: o.inbox, gate, bctx, extra, maxSteps: o.maxSteps });
     };
-    if (pick.swapped) o.emit(pick.swapped);
-    if (pick.plan) {
+    // Gói từ chối agent viết code / model của trưởng nhóm: chạy lượt này bằng model thường của hãng, chỉ kèm một dòng
+    // báo ngắn. msgs đã gồm khối kết quả của nhóm, nên model thay vẫn dùng việc nhóm đã làm.
+    const swapLead = async (whole: boolean, why?: string) => {
+      const cli = subCli(pick.model)!;
+      const missing = whole ? CODE_AGENT[cli] : planModelName(user.id, pick.model) ?? splitKey(pick.model).id;
+      const alt = await codeFallback(user, pick.model);
+      const p2 = alt ? await finishPick(user, alt, pick.effort) : null;
+      if (!p2 || "error" in p2) {
+        const head = why ?? `Gói ${SUB[cli].name} của bạn chưa có ${missing}.`;
+        throw new Error(`${head} ${p2 ? p2.error : "Hãy nâng gói hoặc chọn model khác."}`);
+      }
+      const name = (await apiModelName(p2.model)) ?? p2.model;
+      o.emit({ t: "swap", model: p2.model, name, plan: SUB[cli].name, missing });
+      writer = { key: p2.model, name };
+      return viaApi(p2);
+    };
+    // Thành viên của nhóm vừa chạy trên cùng gói có thể đã bị từ chối (lời từ chối đã ghi): không mở CLI cho trưởng
+    // nhóm chỉ để chờ gói từ chối lần nữa.
+    const leadCli = team && pick.plan ? subCli(pick.model) : null;
+    const block = leadCli ? await agentBlock(leadCli, user.id) : [];
+    if (block === "all" || block.includes(splitKey(pick.model).id)) out = await swapLead(block === "all");
+    else if (pick.plan) {
       try {
         out = await runPlanAgent({ user, model: pick.model, effort: pick.effort,
           conv: `code-${String(o.sid)}`.slice(0, 64), system: sys, messages: msgs, u: user.id, d, skills: list,
           scripts, tools, emit: o.emit, signal: o.signal, inbox: o.inbox, gate, bctx, extra });
       } catch (e) {
-        // Gói chưa gồm agent viết code / model này (hãng từ chối trước khi làm gì, không tốn hạn mức): chạy lại
-        // ngay lượt này bằng model thường của hãng, chỉ kèm một dòng báo ngắn. Lời từ chối đã được ghi nhớ
-        // (ai/subs.ts noteNoAgent).
+        // Hãng từ chối trước khi làm gì, không tốn hạn mức; lời từ chối đã được ghi nhớ (ai/subs.ts noteNoAgent).
         if (!(e instanceof PlanRefused) || o.signal.aborted) throw e;
-        const alt = await codeFallback(user, pick.model);
-        const p2 = alt ? await finishPick(user, alt, pick.effort) : null;
-        if (!p2 || "error" in p2) {
-          throw new Error(`${e.message} ${p2 ? p2.error : "Hãy nâng gói hoặc chọn model khác."}`);
-        }
-        const cli = subCli(pick.model)!;
-        const missing = e.scope === "agent" ? CODE_AGENT[cli]
-          : planModelName(user.id, pick.model) ?? splitKey(pick.model).id;
-        const name = (await apiModelName(p2.model)) ?? p2.model;
-        o.emit({ t: "swap", model: p2.model, name, plan: SUB[cli].name, missing });
-        out = await viaApi(p2);
+        out = await swapLead(e.scope === "agent", e.message);
       }
     } else out = await viaApi(pick);
+    leadOk = !o.signal.aborted;
     if (out.skills.length) recordUse(user.id, out.skills);
     return { ...out, d };
   } finally {
+    await teamEnd?.(leadOk).catch((e: Error) => console.warn("[orchestra] bản chụp cuối của nhóm lỗi:", e.message));
     mark({ running: false });
   }
+}
+
+const UNATTENDED = "Lượt này chạy nền khi người dùng vắng mặt, không có ai duyệt: việc cần duyệt bị bỏ qua.";
+/** Đánh dấu các nhánh có bản vá chưa vào workspace (null: chưa kiểm lại được, giữ nguyên). */
+function withMissing(s: OrchState, miss: string[] | null): OrchState {
+  if (!miss?.length) return s;
+  const note = "Bản vá chưa có trong workspace";
+  const tasks = s.tasks.map((t) => (miss.includes(t.id) ? { ...t, unapplied: true, note } : t));
+  const log = [...(s.log ?? []), ...miss.map((t) => ({ at: Date.now(), k: "unapplied" as const, t, note }))];
+  return { ...s, tasks, log: log.slice(-ORCH_LOG_MAX) };
 }
 
 // ------------------------------------------------------------------ đánh giá phiên sau mỗi lượt

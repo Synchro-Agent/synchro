@@ -15,6 +15,23 @@ export const ORCH_VI2EN: Record<string, string> = {
   "Model trả về câu trả lời trống.": "The model returned an empty answer.",
   "Sơ đồ nhóm": "Team chart", "Phân công việc": "Assignments",
   "{done}/{total} việc": "{done}/{total} tasks", "{n} model cùng làm": "{n} model at work|{n} models at work",
+  "{n} agent": "{n} agent|{n} agents", "Việc của nhóm": "Team task", "Nhật ký của nhóm": "Team log",
+  [C("Xung đột")]: "Conflict",
+  "{t} đã giao cho {m}": "{t} assigned to {m}", "{m} bắt đầu {t}": "{m} started {t}",
+  "{m} đã xong {t}": "{m} finished {t}",
+  "{t} chuyển sang {m}": "{t} moved to {m}",
+  "{t} chuyển sang {m}: gói chưa có agent / model này": "{t} moved to {m}: the plan lacks this agent / model",
+  "Quản lý trả lại {t}: {why}": "Manager sent back {t}: {why}",
+  "{t} lỗi: {why}": "{t} failed: {why}", "{t} bỏ qua: {why}": "{t} skipped: {why}",
+  "{m} duyệt kết quả": "{m} reviewing the results", "{m} viết câu trả lời": "{m} writing the answer",
+  "Việc này có nhiều phần, chờ mình một chút nhé.": "This one has several parts, give me a moment.",
+  "Chờ bạn duyệt": "Waiting for your approval", "Nhóm đã dừng": "The team stopped",
+  "Chưa kiểm được bản vá: {why}": "Couldn't check the patches: {why}",
+  "{t}: bản vá chưa có trong workspace": "{t}: patch isn't in the workspace",
+  "Trưởng nhóm chờ bạn duyệt công cụ": "The lead is waiting for you to approve a tool",
+  [C("Chưa áp")]: "Not applied", "Bản vá chưa kiểm được": "Patch not checked",
+  "Bản vá chưa có trong workspace": "Patch isn't in the workspace",
+  "Gói chưa có agent / model này": "Your plan doesn't include this agent / model",
 };
 export const ORCH_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
   [
@@ -23,4 +40,6 @@ export const ORCH_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
   ],
   [/^Quá (\d+) giây chưa xong\.$/, (m) => `Not done after ${m[1]} seconds.`],
   [/^Gói trả lỗi (\d+)\.$/, (m) => `The plan returned error ${m[1]}.`],
+  [/^Xung đột với nhánh (.+): (.+)$/, (m) => `Conflicts with branch ${m[1]}: ${m[2]}`],
+  [/^Bản vá không khớp: (.+)$/, (m) => `Patch doesn't apply: ${m[1]}`],
 ];

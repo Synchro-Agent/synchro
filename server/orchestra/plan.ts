@@ -7,11 +7,27 @@ import { isSkill, type Skill } from "./profile";
 import type { OrchRole } from "../../shared/orchestra";
 
 export type Size = "s" | "m" | "l";
+/**
+ * files: Synchro Code, các tệp trong repo nhánh cần đọc / sửa (trưởng nhóm ghi lúc chia việc); thành viên thấy đúng
+ * các tệp đó.
+ */
 export type PlanTask = {
   id: string; title: string; role: Exclude<OrchRole, "boss">; needs: Skill[]; size: Size; do: string; out: string;
-  deps: string[];
+  deps: string[]; files?: string[];
 };
-export type Plan = { split: boolean; tasks: PlanTask[] };
+/** Số tệp tối đa một nhánh được xem (mỗi tệp tới vài nghìn ký tự đi vào lời nhắc của thành viên). */
+export const MAX_FILES = 6;
+// Đường dẫn tương đối trong repo: không tuyệt đối, không "..", không ký tự điều khiển. Đường dẫn chỉ dùng để đọc (chỉ
+// đọc, qua workspace của người dùng) nhưng vẫn giữ trong repo để thành viên không thấy tệp ngoài dự án.
+const filePath = (x: unknown) => {
+  if (typeof x !== "string") return "";
+  const p = x.trim().replace(/^\.\//, "");
+  const ok = p.length < 200 && !p.startsWith("/") && !/(^|\/)\.\.(\/|$)/.test(p)
+    && ![...p].some((c) => c.charCodeAt(0) < 32);
+  return ok ? p : "";
+};
+/** title: tên ngắn của cả việc cho thẻ Workflow (tối đa 60 ký tự); trống thì nơi gọi tự đặt từ yêu cầu. */
+export type Plan = { split: boolean; tasks: PlanTask[]; title?: string };
 export type PlanRead = { ok: true; plan: Plan } | { ok: false; why: string };
 
 /** Số nhánh tối đa một lượt: nhiều hơn thì phần điều phối tốn hơn phần làm. */
@@ -62,7 +78,7 @@ const cleanId = (x: unknown, i: number) => {
  * thường.
  */
 export function parsePlan(text: string): PlanRead {
-  const j = jsonOf(text) as { split?: unknown; tasks?: unknown } | null;
+  const j = jsonOf(text) as { split?: unknown; tasks?: unknown; title?: unknown } | null;
   if (!j || typeof j !== "object") return { ok: false, why: "Không đọc được JSON của kế hoạch." };
   if (j.split === false) return { ok: true, plan: { split: false, tasks: [] } };
   if (!Array.isArray(j.tasks)) return { ok: false, why: "Kế hoạch thiếu mảng \"tasks\"." };
@@ -84,9 +100,11 @@ export function parsePlan(text: string): PlanRead {
     const needs = [...new Set((Array.isArray(t.needs) ? t.needs : []).filter(isSkill))].slice(0, 3);
     const role = typeof t.role === "string" && ROLES.has(t.role) ? t.role as PlanTask["role"] : "staff";
     const size: Size = t.size === "s" || t.size === "l" ? t.size : "m";
+    const named = (Array.isArray(t.files) ? t.files : []).map(filePath).filter(Boolean);
+    const files = [...new Set(named)].slice(0, MAX_FILES);
     tasks.push({
       id, title: str(t.title, 80) || str(doText, 80), role, needs: needs.length ? needs : ["reason"], size, do: doText,
-      out: longStr(t.out ?? t.output, 600), deps: [],
+      out: longStr(t.out ?? t.output, 600), deps: [], ...(files.length ? { files } : {}),
     });
     rawDeps.push(Array.isArray(t.deps) ? t.deps : []);
   }
@@ -104,7 +122,8 @@ export function parsePlan(text: string): PlanRead {
   }
   if (layers(tasks) === null) return { ok: false, why: "Các nhánh phụ thuộc nhau thành vòng tròn." };
   if (tasks.length < 2) return { ok: true, plan: { split: false, tasks } };
-  return { ok: true, plan: { split: true, tasks } };
+  const title = str(j.title, 60);
+  return { ok: true, plan: { split: true, tasks, ...(title ? { title } : {}) } };
 }
 
 /**
