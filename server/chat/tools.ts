@@ -13,7 +13,10 @@ import { connectLinks, cxCard } from "../composio";
 import { appLogo } from "../connlogos";
 import { randomToken } from "../mcpauth";
 import { currentTrace, span } from "../tracing";
-import { awaitToolUse, currentRun, delta, deltaStep, inboxWaiting, liveNow, liveText, markEffect, progress, runSignal, steered, stepSignal, takeInbox } from "../runs";
+import {
+  awaitToolUse, currentRun, delta, deltaStep, inboxWaiting, inRun, liveNow, liveText, markEffect, onInbox, progress,
+  runSignal, steered, stepSignal, takeInbox,
+} from "../runs";
 import type { TraceItem } from "../transpile";
 import { maybeRef, readRef } from "../refs";
 import { normalizeSchema, resolveRefs } from "../../shared/connschema";
@@ -1180,6 +1183,7 @@ function noteEffects(x: Exec, calls: Call[], d: Record<string, Decision>) {
     if (ct || isBrowserTool(c.name)) markEffect(label(x, c));
   }
 }
+export const STEER_WAIT_NOTE = "Đã nhận tin nhắn thêm, model đọc ngay khi công cụ đang chạy xong";
 export async function execute(ad: Adapter, m: unknown[], x: Exec, calls: Call[], used: ToolRun["used"][], d: Record<string, Decision>) {
   noteEffects(x, calls, d);
   const seqs = calls.map((c) => (c.name === "update_plan" ? 0 : progress("tool", describe(x, c))));
@@ -1193,13 +1197,23 @@ export async function execute(ad: Adapter, m: unknown[], x: Exec, calls: Call[],
     progress("tconn", JSON.stringify({ ref: seqs[i], name: cxOf(ct, c.input, x.sess?.uid)?.app ?? ct.cname, ...lg, ...(lg.icon && lg.icon.length >= 200 ? { icon: undefined } : {}) }));
   });
   let res: Run[];
+  // Tin nhắn thêm tới khi công cụ đang chạy (chạy code, dựng tệp có thể mất vài phút): công cụ không bị ngắt, nên báo
+  // ngay trong nhật ký là tin đã tới và model sẽ đọc khi công cụ xong, để người dùng không tưởng tin bị bỏ qua.
+  // Tin tới từ yêu cầu HTTP khác: ghi nhật ký trong ngữ cảnh của lượt này (inRun).
+  let told = false;
+  const run = currentRun();
+  const offMsg = x.steerHold ? null : onInbox(() => inRun(run, () => {
+    if (told) return;
+    told = true;
+    progress("note", STEER_WAIT_NOTE);
+  }));
   try {
     res = await abortable(Promise.all(calls.map((c) => span(`tool ${c.name}`, "tool", () => runCall(x, c, d[c.id]), { "tool.name": c.name }))), runSignal());
   } catch (e) {
     // Người dùng dừng khi công cụ đang chạy: ghi rõ trong dấu vết để lượt sau model biết việc này chưa xong.
     if (isAbort(e)) for (const c of calls) if (isData(x, c)) x.trace.push({ id: c.id, name: c.name, label: label(x, c), input: JSON.stringify(c.input ?? {}).slice(0, 300), status: "cancelled_by_user", summary: "Người dùng đã dừng khi công cụ đang chạy; chưa có kết quả." });
     throw e;
-  }
+  } finally { offMsg?.(); }
   res.forEach((r, i) => {
     const c = calls[i];
     if (!isData(x, c)) return;
@@ -1259,6 +1273,8 @@ function pruneBrowser(m: unknown[], x: Exec) {
     for (const b of o.content as { type?: string; tool_use_id?: string; content?: unknown }[]) if (b.type === "tool_result" && b.tool_use_id && old.has(b.tool_use_id)) b.content = PRUNED;
   }
 }
+const refusedMsg = (why: string) =>
+  `Model này từ chối làm tiếp yêu cầu (bộ lọc an toàn của hãng: ${why}). Hãy chọn model khác hoặc diễn đạt lại.`;
 async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][], uid: string, model: string, start = 0): Promise<Out> {
   // Việc tự động chạy nền: không ai ngồi chờ nên cho nhiều bước hơn (tra nhiều nguồn, nhiều connector, nhiều trang).
   const steps = x.task ? (x.browse ? 300 : 150) : x.browse ? BROWSE_STEPS : MAX_STEPS;
@@ -1282,8 +1298,7 @@ async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][],
     // Bộ lọc an toàn của hãng từ chối: báo lỗi thật (Tự động chuyển model khác), không trả một câu "Xong" rỗng.
     if (r.refusal) {
       console.log(`[timing] ${model} refusal ${r.refusal.slice(0, 200)}`);
-      throw new HttpErr(502, `Model này từ chối làm tiếp yêu cầu (bộ lọc an toàn của hãng: ${r.refusal.slice(0, 160)}).`
-        + " Hãy chọn model khác hoặc diễn đạt lại.");
+      throw new HttpErr(502, refusedMsg(r.refusal.slice(0, 160)));
     }
     if (r.cut) {
       (x.cut ??= new Set()).add(r.cut);

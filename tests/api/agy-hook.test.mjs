@@ -167,6 +167,31 @@ try {
     ok(/chọn model khác/.test(e) && /của Synchro/.test(e), "báo rõ công cụ của Synchro bị chặn", e);
   }
 
+  console.log("6b. Tin nhắn thêm giữa lượt: cắt sau công cụ khi đã có mã phiên, nối tiếp đúng hội thoại");
+  {
+    const ctl = new AbortController(), ev = [];
+    let conv = "", acts = 0;
+    const req = { prompt: "#tool=run_code [mock:slowafter=4000] làm báo cáo", env, workdir: work, mcp: mcpOf };
+    for await (const e of new E.AntigravityEngine().runTurn({ ...req, signal: ctl.signal })) {
+      ev.push(e);
+      if (e.kind === "session") conv = e.id;
+      if (e.kind === "activity") acts++;
+      // Như clisteer: model đang làm (nhật ký lớn lên) và đã biết mã phiên thì cắt.
+      if (conv && acts >= 2 && !ctl.signal.aborted) ctl.abort();
+    }
+    ok(conv && ctl.signal.aborted && !ev.some((e) => e.kind === "final"), "cắt giữa lượt sau khi biết mã phiên",
+      ev.map((e) => e.kind));
+    const next = [];
+    const more = "<user_followup>\nThêm phần so sánh giá\n</user_followup>";
+    for await (const e of new E.AntigravityEngine().runTurn({ ...req, prompt: more, sessionId: conv })) next.push(e);
+    const fin = next.find((e) => e.kind === "final");
+    const ids = next.filter((e) => e.kind === "session").map((e) => e.id);
+    const turns = JSON.parse(fs.readFileSync(path.join(dir, ".gemini", "mock-sessions.json"), "utf8"));
+    ok(fin && ids.length && ids.every((x) => x === conv) && turns[conv] === 2,
+      "lượt làm tiếp chạy --conversation đúng hội thoại đã cắt (lượt thứ hai của hội thoại)",
+      { fin, ids, turns, conv });
+  }
+
   console.log("7. Thời gian thử bản CLI mới");
   {
     const turn200 = (json, o) => CU.classifyTurn({ status: 200, json }, o);

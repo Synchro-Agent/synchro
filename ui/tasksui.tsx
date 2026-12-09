@@ -382,7 +382,34 @@ function ProposalCard({ p, say, onDone }: { p: Proposal; say: (m: string) => voi
 }
 
 // ---------------------------------------------------------------- một kết quả (mở ra xem chi tiết, tiến độ, nhật ký, đề xuất của lần chạy)
-const LOG_KINDS = new Set(["tool", "note", "step", "say", "ui"]);
+const LOG_KINDS = new Set(["tool", "note", "step", "say", "ui", "steer"]);
+/** Nhắn thêm cho việc đang chạy nền: tin được thêm vào việc đang làm (model đọc ở bước kế tiếp), không dừng việc. */
+function RunSteer({ run, say, onSent }: { run: string; say: (m: string) => void; onSent: () => void }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    const t = text.trim();
+    if (!t || busy) return;
+    setBusy(true);
+    try {
+      const j = await api<{ queued: boolean }>("POST", `/api/runs/${run}`, { text: t });
+      if (j.queued) { setText(""); say(tr("Đã thêm vào việc đang làm")); onSent(); }
+      else say(tr("Việc này vừa chạy xong nên tin chưa được thêm. Hãy mở đoạn chat để hỏi tiếp."));
+    } catch (e) {
+      say(tr((e as Error).message));
+    } finally { setBusy(false); }
+  };
+  return (
+    <form className="tk-steer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+      <input className="field" value={text} maxLength={20_000} onChange={(e) => setText(e.target.value)}
+        placeholder={tr("Thêm thông tin cho việc đang làm…")} aria-label={tr("Thêm thông tin cho việc đang làm")}
+        data-notr />
+      <button className="btn" type="submit" disabled={!text.trim() || busy} aria-busy={busy}>
+        {busy ? <Spinner className="art-spin sm" /> : <I.Plus size={14} />}{tr("Thêm vào việc")}
+      </button>
+    </form>
+  );
+}
 // Lỗi nguyên văn tiếng Anh của hãng trên giao diện tiếng Việt (hay ngược lại): câu chung, nguyên văn để ở phần chi tiết (như thẻ lỗi của chat).
 const foreign = (s: string) => isForeign(s, tr(s), getLang());
 /** Lý do lỗi một dòng cho dòng kết quả (đã dịch). */
@@ -441,6 +468,7 @@ function ResultBody({ x, task, say, onOpenChat, onRetry, reload }: BodyProps) {
         : isExpired(x) ? <p className="tk-note"><I.Clock size={13} /><span>{tr(TOO_OLD)}</span></p>
         : x.error ? ((e) => <div className="sk-err tk-err"><span data-notr>{tr(e.text)}</span>{e.detail && <details><summary>{tr("Chi tiết kỹ thuật")}</summary><code data-notr>{e.detail}</code></details>}</div>)(failInfo(x.error, foreign))
         : <div className="mdx"><Markdown text={readable(noticeText(x, x.text))} say={say} /></div>}
+      {real && x.status === "running" && <RunSteer run={x.run} say={say} onSent={() => setLog(true)} />}
       {props.length > 0 && <div className="tk-props-in"><b>{tr("Đề xuất của lần chạy này")}</b>{props.map((p) => (
         <ProposalCard key={p.id} p={p} say={say} onDone={() => {
           reload();

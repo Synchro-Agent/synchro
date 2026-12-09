@@ -722,6 +722,7 @@ async function chatTurn(
         ephemeral: body.incognito === true, messages: msgs, conv: am ? undefined : convId,
         effort: isEffort(wanted) ? wanted : wanted === "auto" ? autoEffort(routeInput(body, c.user)) : undefined,
         signal: steer ? steer.arm() : turnSignal(), onInject: steer?.onInject, cut: steer?.cut, onPhase: steer?.onPhase,
+        onSession: steer?.onSession,
         onDelta: say, onToolUse: am ? undefined : toolUseSeen,
         older: typeof body.olderDigest === "string" ? body.olderDigest.slice(0, 8000) : undefined, fast, awaitingUser: () => !!x?.awaiting, mcp: bridge ? { url: bridge.url, alive: bridge.alive, onPark: bridge.onPark, live: bridge.live } : undefined, web: !fast && body.web === true, fresh,
         total: Array.isArray(msgs) ? msgs.length + cut : undefined, lockMs: o.auto ? 10_000 : undefined,

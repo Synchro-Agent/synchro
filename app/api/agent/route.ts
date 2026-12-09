@@ -1,5 +1,5 @@
 import { current, getUser, limit, sameOrigin } from "../../../server/authstore";
-import { agentInbox, ModelError, type AgentEvent } from "../../../server/agentcore";
+import { agentInbox, inboxWake, ModelError, type AgentEvent } from "../../../server/agentcore";
 import { effectivePerm, pickAgentModel, runAgentTurn, sessionMeta } from "../../../server/agentturn";
 import { getPrefs, patchSession, type TurnNode } from "../../../server/codestore";
 import { liveCount, MAX_LIVE_RUNS } from "../../../server/runs/store-memory";
@@ -62,7 +62,7 @@ export const POST = timed(async (req: Request) => {
       if (typeof slot === "string") { agentInbox.delete(ibox); return; }
       try {
         const out = await withSlot(slot, () => runAgentTurn({ user: c.user, sid, pick, system: String(system), messages: msgs, project, skills: !!wantSkills, emit, signal,
-          inbox: () => box.splice(0), perm: p, files: ups }));
+          inbox: () => box.splice(0), wake: inboxWake(box), perm: p, files: ups }));
         text = out.text; d = out.d;
         const left = box.splice(0);
         emit({ t: "done", text: out.text, skills: out.skills, ...(left.length ? { steer: left } : {}) });

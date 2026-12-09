@@ -14,12 +14,14 @@ const ok = (c, n, x = "") => {
   console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(typeof x === "string" ? x : JSON.stringify(x)).slice(0, 900));
 };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-longout-"));
-Object.assign(process.env, { DATA_DIR: path.join(tmp, "data"), DATA_KEY: "long-output-test" });
+// CODE_RUN=local: run_code chạy ngay trên máy kiểm thử (bài 6 cần một công cụ chạy lâu thật).
+Object.assign(process.env, { DATA_DIR: path.join(tmp, "data"), DATA_KEY: "long-output-test", CODE_RUN: "local" });
 fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
-const { "chat/tools": T } = await loadTs(["chat/tools"]);
+const { "chat/tools": T, runs: RN, authstore: AS } = await loadTs(["chat/tools", "runs", "authstore"]);
 
 // ---- Hãng giả lập: mỗi bài đặt kịch bản (hàm nhận thân yêu cầu, trả thông điệp), ghi lại yêu cầu đã nhận. Trả SSE như
 // API thật; tool_use.raw là chuỗi JSON đúng như model đã viết (có thể dở dang khi chạm trần).
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let script = () => ({ content: [{ type: "text", text: "?" }], stop_reason: "end_turn" });
 const seen = [];
 const sse = (a, msg) => {
@@ -176,6 +178,33 @@ try {
     ok(seen[1].body.thinking?.block_binding?.prefix_mismatch_behavior === "drop_block"
       && seen[1].beta.includes("thinking-binding-controls-2026-08-01"), "lần gửi lại có drop_block và beta",
     { thinking: seen[1].body.thinking, beta: seen[1].beta });
+  }
+  console.log("6. Nhắn thêm khi công cụ đang chạy lâu: báo ngay là đã nhận, model đọc tin ngay sau công cụ");
+  {
+    seen.length = 0;
+    script = (b) => {
+      if (!resultsOf(b).length) {
+        const code = "import time\ntime.sleep(2)\nprint('xong')";
+        const use = { type: "tool_use", id: "toolu_slow", name: "run_code", input: { language: "python", code } };
+        return { content: [use], stop_reason: "tool_use" };
+      }
+      return { content: [{ type: "text", text: "Đã thêm phần so sánh." }], stop_reason: "end_turn" };
+    };
+    const u = AS.createUser({ email: `lo${Date.now()}@synchro.test`, name: "LO", verified: true });
+    RN.registerExec("longtool", async () => {
+      const out = await run(T.anthropicAdapter(target(), "sys", "skills", 1500, [RUN]), "Làm báo cáo");
+      return { http: 200, json: { text: out.text } };
+    });
+    const id = RN.startRun(u, "longtool", {}, "c-long");
+    await sleep(700);
+    const pushed = RN.pushInbox(id, u.id, "Thêm phần so sánh giá");
+    for (let i = 0; i < 100 && RN.getRun(id, u.id).status === "running"; i++) await sleep(100);
+    const r = RN.getRun(id, u.id);
+    const evs = JSON.stringify(r.events ?? r);
+    ok(pushed && evs.includes(T.STEER_WAIT_NOTE), "nhật ký báo ngay: tin đã tới, model đọc khi công cụ xong", evs);
+    const sent = JSON.stringify(seen[1]?.body.messages.at(-1) ?? {});
+    ok(sent.includes("<user_followup>") && sent.includes("Thêm phần so sánh giá") && /xong/.test(sent),
+      "bước kế tiếp gửi model kết quả công cụ kèm tin nhắn thêm (công cụ không bị ngắt)", sent);
   }
 } catch (e) {
   fail++;

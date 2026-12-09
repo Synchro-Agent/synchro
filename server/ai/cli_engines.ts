@@ -954,6 +954,9 @@ export class GrokEngine implements Engine {
     if (ce) args.push("--effort", ce);
     if (req.sessionId) args.push("--resume", req.sessionId);
     const p = await start("grok", args, req, "");
+    // Phiên nối tiếp đã biết mã từ đầu (Grok chỉ in mã phiên khi xong lượt): báo ngay để tin nhắn thêm cắt được lượt
+    // này và làm tiếp đúng phiên.
+    if (p && req.sessionId) yield { kind: "session", id: req.sessionId };
     if (!p) { await rmEngineFile(req, file).catch(() => {}); yield notInstalled("grok"); return; }
     // Có dùng công cụ: phần chữ trước công cụ là lời dẫn (đã hiện trong nhật ký làm việc), câu trả lời là đoạn sau công cụ cuối cùng.
     let all = "", seg = "", tools = false, done = false, lastErr = "";

@@ -4,7 +4,7 @@ import "server-only";
 import { askedBack, AUTO, autoEffort, routeModel } from "./router";
 import { can, canModel, modelDeniedMsg, permsOf, type UserRow } from "./authstore";
 import { agentSystem, agentTools, anthropicAgent, mockAgent, openaiAgent, PlanRefused, responsesAgent, runAgent,
-  runPlanAgent, type AgentEvent, type ExtraTool } from "./agentcore";
+  runPlanAgent, type AgentEvent, type ExtraTool, type InboxWake } from "./agentcore";
 import { clampEffort, effortCap, isEffort, legacyModel, splitKey } from "../shared/catalog";
 import { catalog, mainModels, pickDefault, resolveModel } from "./providers";
 import { agentBlock, apiModelName, planModelName, SUB, subCli } from "./ai/subs";
@@ -115,6 +115,8 @@ const gitTools = (user: UserRow, d: string, sid: string | number) => [
 export async function runAgentTurn(o: {
   user: UserRow; sid: string | number; pick: Picked; system: string; messages: Msg[]; project?: unknown; skills?: boolean;
   emit: (e: AgentEvent) => void; signal: AbortSignal; inbox?: () => string[]; perm: { mode: PermMode; allow: string[] };
+  /** Báo khi có tin nhắn thêm: lượt CLI cắt bước đang chạy để đọc ngay (agentcore.ts inboxWake). */
+  wake?: InboxWake;
   /** Tệp gửi kèm tin nhắn mới nhất (đã tải lên /api/files?raw=1). */
   files?: Upload[];
   /** Việc tự động chạy nền (taskagent.ts): công cụ thêm (autopilot_propose), số bước tối đa, câu hỏi duyệt không chờ
@@ -185,7 +187,7 @@ export async function runAgentTurn(o: {
       try {
         out = await runPlanAgent({ user, model: pick.model, effort: pick.effort,
           conv: `code-${String(o.sid)}`.slice(0, 64), system: sys, messages: msgs, u: user.id, d, skills: list,
-          scripts, tools, emit: o.emit, signal: o.signal, inbox: o.inbox, gate, bctx, extra });
+          scripts, tools, emit: o.emit, signal: o.signal, inbox: o.inbox, wake: o.wake, gate, bctx, extra });
       } catch (e) {
         // Gói chưa gồm agent viết code / model này (hãng từ chối trước khi làm gì, không tốn hạn mức): chạy lại
         // ngay lượt này bằng model thường của hãng, chỉ kèm một dòng báo ngắn. Lời từ chối đã được ghi nhớ

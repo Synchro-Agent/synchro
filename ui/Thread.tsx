@@ -241,7 +241,7 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
     {m.role === "user" ? (
       <div className="user-wrap" style={est}>
         {m.files && <div className="attach sent">{m.files.map((f, k) => <FileCard key={k} name={f} fid={m.fids?.[f]} onOpen={() => cx.current!.fm.show(f, m.fids?.[f])} onContextMenu={(e) => cx.current!.fm.open(e, f)} />)}</div>}
-        {m.steer && <span className="steer-tag">{tr("Nhắn thêm khi Synchro đang làm")}</span>}
+        {m.steer && <span className="steer-tag">{tr("Đã thêm vào việc đang làm")}</span>}
         {m.pick?.length ? <div className="u-picks">{m.pick.map((k) => <span key={k.id} className="skill-chip">{k.id.startsWith("lib-") ? <I.Plugins size={13} /> : <I.Scroll size={13} />}<span data-notr>{k.label}</span></span>)}</div> : null}
         {ed === null ? <div className="user-msg"><UserText text={m.text} /></div> : (
           <div className="u-edit">
@@ -333,14 +333,15 @@ export type BrwState = { available: boolean; reason?: string; control?: boolean;
 function PendingSteer({ items, late }: { items: { id: number; text: string }[]; late?: boolean }) {
   return <>{items.map((q) => (
     <div key={q.id} className="user-wrap steer-pending in-turn">
-      <span className="steer-tag">{tr("Nhắn thêm khi Synchro đang làm")}</span>
+      <span className="steer-tag">{tr("Sẽ thêm vào việc đang làm")}</span>
       <div className="user-msg"><UserText text={q.text} /></div>
       {late && <span className="steer-late">{tr("Sẽ đọc khi xong bước này")}</span>}
     </div>
   ))}</>;
 }
-// Model chỉ đọc tin nhắn thêm khi CLI xong bước (không có kênh giữa lượt, cắt lượt thì mất phiên).
-const LATE_STEER = /^sub-(agy|grok)\//;
+// Grok chỉ báo mã phiên khi xong lượt: ở lượt đầu của đoạn chat, tin nhắn thêm chờ CLI xong bước (cắt lượt là mất
+// phiên). Antigravity báo mã phiên giữa lượt nên được cắt và làm tiếp như Claude Code.
+const LATE_STEER = /^sub-grok\//;
 
 export const ChatThread = memo(function ChatThread({ busy, copied, speaking, model, altModels, undoFor, approval, brw, dock, hx }: {
   busy: boolean; copied: string | null; speaking: string | null; model: string; altModels: boolean;

@@ -101,6 +101,55 @@ try {
   r = await post({ model: "sub-codex/default", text: "chào" });
   ok(r.s === 200 && !r.j.switchTo, "lượt chạy được: không có gợi ý nào", JSON.stringify(r.j));
 
+  console.log("2b. Synchro Code (CLI): nhắn thêm khi CLI đang nghĩ thì cắt bước đó, làm tiếp cùng phiên với tin mới");
+  {
+    const { agentcore: AC } = await loadTs(["agentcore"]);
+    const box = [], key = `${user.id}:steer-code`, ev = [], ctl = new AbortController();
+    AC.agentInbox.set(key, box);
+    const d = fs.mkdtempSync(path.join(tmp, "code-"));
+    const t0 = Date.now();
+    const run = AC.runPlanAgent({
+      user, model: "sub-claude/haiku", conv: "code-steer", system: "Bạn là agent viết code.",
+      messages: [{ role: "user", content: "Sửa lỗi đăng nhập #slow" }], u: user.id, d, skills: [], scripts: false,
+      tools: [], emit: (e) => ev.push(e), signal: ctl.signal, inbox: () => box.splice(0), wake: AC.inboxWake(box),
+    });
+    await sleep(900);
+    const queued = AC.pushAgentInbox(key, "Nhớ giữ nguyên trang quên mật khẩu");
+    const out = await run;
+    const ms = Date.now() - t0;
+    AC.agentInbox.delete(key);
+    // CLI giả lập ghi lượt mang tin nhắn thêm vào thư mục cấu hình của tài khoản (đường dẫn tùy bản cài):
+    // tìm trong HOME.
+    const logs = fs.readdirSync(HOME, { recursive: true }).filter((f) => f.endsWith("mock-claude-followups.log"));
+    const lines = logs.flatMap((f) => fs.readFileSync(path.join(HOME, f), "utf8").trim().split("\n"))
+      .map((l) => JSON.parse(l));
+    ok(queued && ev.some((e) => e.t === "steer" && /quên mật khẩu/.test(e.text)),
+      "tin nhắn thêm hiện trong nhật ký lượt", JSON.stringify(ev));
+    ok(ms < 2900 && /user_followup|quên mật khẩu|Claude/i.test(out.text ?? ""),
+      `không chờ CLI nghĩ xong (3 giây): lượt xong sau ${ms} ms`, JSON.stringify({ ms, out }));
+    ok(lines.some((l) => l.resume), "lượt làm tiếp chạy --resume đúng phiên (không mở phiên mới)",
+      JSON.stringify(lines));
+    ok(AC.pushAgentInbox(key, "x") === false, "hết lượt: tin nhắn thêm gửi thành lượt mới (queued false)");
+    // Codex: tin đi thẳng vào lượt đang chạy (turn/steer), không cắt; nhật ký hiện tin sau phần model đã viết.
+    const cbox = [], cev = [];
+    AC.agentInbox.set(key, cbox);
+    const crun = AC.runPlanAgent({
+      user, model: "sub-codex/default", conv: "code-steer-cx", system: "Bạn là agent viết code.",
+      messages: [{ role: "user", content: "[mock:slowcodex] sửa lỗi" }], u: user.id, d, skills: [], scripts: false,
+      tools: [], emit: (e) => cev.push(e), signal: ctl.signal, inbox: () => cbox.splice(0), wake: AC.inboxWake(cbox),
+    });
+    let sent = false;
+    for (let i = 0; i < 80 && !sent; i++) {
+      await sleep(50);
+      if (cev.length || i > 20) sent = AC.pushAgentInbox(key, "Thêm kiểm thử đăng nhập");
+    }
+    const cout = await crun;
+    AC.agentInbox.delete(key);
+    ok(sent && /nhắn thêm giữa lượt: Thêm kiểm thử đăng nhập/.test(cout.text ?? "")
+      && cev.some((e) => e.t === "steer"), "Codex: tin vào thẳng lượt đang chạy, model trả lời cả tin đó",
+    JSON.stringify({ sent, cout, cev }));
+  }
+
   console.log("3. Hết cả gói");
   r = await post({ model: "sub-claude/haiku", text: "chào [mock:quota]" });
   ok(r.s === 429 && r.j.planLimit === "claude" && r.j.quota === "plan" && r.j.resetsAt > Date.now() && r.j.switchTo?.model?.startsWith("sub-codex/") && !r.j.text, "có mốc hồi lại và gợi ý gói khác", JSON.stringify(r.j));

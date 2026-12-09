@@ -10,7 +10,7 @@ import { pickAgentModel, runAgentTurn } from "./agentturn";
 import { ModelError } from "./agentcore";
 import { can } from "./authstore";
 import { getPrefs, type PermMode } from "./codestore";
-import { progress, registerExec, runSignal, takeInbox } from "./runs";
+import { currentRun, inboxWaiting, inRun, onInbox, progress, registerExec, runSignal, takeInbox } from "./runs";
 import { queueAsk, runPropose, TASK_TOOL, taskOf } from "./tasktools";
 import { swapNote } from "../shared/codemodels";
 
@@ -39,9 +39,15 @@ registerExec("agent", async (body, user) => {
   const shown = (await usableModels(user).catch(() => null))?.groups.flatMap((g) => g.models).find((m) => m.key === pick.model)?.name ?? pick.model.split("/").pop();
   progress("note", `Synchro Code · ${shown} · ${perm.mode === "auto" ? "chế độ Tự động" : "tự sửa tệp, lệnh cần duyệt"}`);
   let said = "";
+  // Tin nhắn thêm (ô "Thêm vào việc" ở Autopilot) tới từ yêu cầu HTTP khác: đọc hộp thư trong ngữ cảnh của lượt này.
+  // wake: agent CLI cắt bước đang chạy để đọc tin ngay, như lượt Code người dùng đang xem.
+  const run = currentRun();
+  const inbox = () => inRun(run, takeInbox);
+  const wake = { waiting: () => inRun(run, inboxWaiting), listen: (f: () => void) => inRun(run, () => onInbox(f)) };
   try {
     const r = await runAgentTurn({
-      user, sid: body.sid, pick, system: String(body.system ?? ""), messages, skills: true, signal: runSignal() ?? new AbortController().signal, inbox: takeInbox, perm,
+      user, sid: body.sid, pick, system: String(body.system ?? ""), messages, skills: true,
+      signal: runSignal() ?? new AbortController().signal, inbox, wake, perm,
       quiet: true, maxSteps: 120,
       extra: [{ def: TASK_TOOL, run: (input) => runPropose(user.id, task, input) }],
       onAsk: (a) => { queueAsk(user.id, task, a); answer(user.id, a.id, { ok: false, note: QUEUED }); },
@@ -49,6 +55,7 @@ registerExec("agent", async (body, user) => {
         if (e.t === "text") said = e.text;
         else if (e.t === "tool") { if (said.trim()) progress("say", said.trim()); said = ""; progress("tool", describe(e.name, e.input)); }
         else if (e.t === "plan") progress("plan", JSON.stringify(e.items));
+        else if (e.t === "steer") progress("steer", e.text);
         else if (e.t === "result" && !e.ok) progress("note", `Không được: ${e.summary}`);
         // Gói chưa có agent viết code: lượt chạy bằng khóa API, ghi vào nhật ký vì không ai ngồi xem.
         else if (e.t === "swap") progress("note", swapNote(e));

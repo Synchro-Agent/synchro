@@ -147,19 +147,52 @@ try {
     ok(out.cut && out.left.join() === "tin bị từ chối", "tin không mất, lượt cắt để làm tiếp với tin đó", out);
   }
 
-  console.log("6. Antigravity / Grok: không cắt (cắt là mất phiên), tin đọc khi CLI xong lượt");
+  console.log("6. Antigravity / Grok: chưa biết mã phiên thì không cắt; biết mã phiên thì cắt, làm tiếp đúng phiên");
   {
     const { out } = await inTurn("cs-agy", async ({ push }) => {
-      const s = cliSteer("agy", () => false, () => {});
+      const s = cliSteer("grok", () => false, () => {});
       const sig = s.arm();
       s.onPhase("working");
-      push("tin cho agy");
+      push("tin cho grok");
       await sleep(80);
       const r = { aborted: sig.aborted, left: s.take() };
       s.close();
       return r;
     });
-    ok(!out.aborted && out.left.join() === "tin cho agy", "không cắt, tin chờ cuối lượt", out);
+    ok(!out.aborted && out.left.join() === "tin cho grok",
+      "lượt đầu của Grok (chưa có mã phiên): không cắt, tin chờ", out);
+    for (const cli of ["agy", "grok"]) {
+      const { out: o2 } = await inTurn(`cs-${cli}-known`, async ({ push }) => {
+        const s = cliSteer(cli, () => false, () => {});
+        const sig = s.arm();
+        s.onPhase("working");
+        push(`tin cho ${cli}`);
+        await sleep(40);
+        const before = sig.aborted;
+        s.onSession("conv-123");
+        await sleep(10);
+        const r = { before, after: sig.aborted, cut: s.cut(), left: s.take() };
+        s.close();
+        return r;
+      });
+      ok(!o2.before && o2.after && o2.cut && o2.left.join() === `tin cho ${cli}`,
+        `${cli}: có mã phiên là cắt ngay, tin chờ lần làm tiếp trong phiên đó`, o2);
+    }
+    const { out: o3 } = await inTurn("cs-agy-busy", async ({ push }) => {
+      let busy = true;
+      const s = cliSteer("agy", () => busy, () => {});
+      const sig = s.arm();
+      s.onPhase("working");
+      s.onSession("conv-9");
+      push("tin khi công cụ chạy");
+      await sleep(40);
+      const r = { aborted: sig.aborted, left: s.take() };
+      busy = false;
+      s.close();
+      return r;
+    });
+    ok(!o3.aborted && o3.left.join() === "tin khi công cụ chạy",
+      "agy đang chạy công cụ của Synchro: không cắt (tin đi kèm kết quả công cụ)", o3);
   }
 } catch (e) {
   fail++;

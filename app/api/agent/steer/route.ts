@@ -1,5 +1,5 @@
 import { current, sameOrigin } from "../../../../server/authstore";
-import { agentInbox } from "../../../../server/agentcore";
+import { pushAgentInbox } from "../../../../server/agentcore";
 import { timed } from "../../../../server/servertiming";
 
 export const runtime = "nodejs";
@@ -14,8 +14,5 @@ export const POST = timed(async (req: Request) => {
   const b = (await req.json().catch(() => ({}))) as { sid?: unknown; text?: unknown };
   const text = typeof b.text === "string" ? b.text.trim().slice(0, 20_000) : "";
   if (!text) return Response.json({ error: "Tin nhắn trống." }, { status: 400 });
-  const box = agentInbox.get(`${c.user.id}:${String(b.sid ?? "")}`);
-  if (!box) return Response.json({ queued: false });
-  box.push(text);
-  return Response.json({ queued: true });
+  return Response.json({ queued: pushAgentInbox(`${c.user.id}:${String(b.sid ?? "")}`, text) });
 });

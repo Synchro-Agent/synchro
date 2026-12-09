@@ -137,7 +137,17 @@ export const VI2EN: Record<string, string> = {
   "Nhánh mới": "New branch",
   "Workspace đang tắt. Thay đổi sẽ hiện khi nó chạy.": "The workspace is off. Changes show up when it runs.", "Chưa đọc được trạng thái git.": "Couldn't read the git status.",
   "Tạo PR": "Create PR", "Tạo nhánh": "Create branch", "Xem ảnh": "Image viewer", "Ảnh đang xem": "Image being viewed",
-  "Đang viết câu trả lời": "Writing the reply", "Đang sửa lại bản sửa artifact cho khớp": "Reworking the artifact edit so it fits",
+  "Đang viết câu trả lời": "Writing the reply",
+  "Thêm thông tin cho việc đang làm…": "Add details to the task in progress…",
+  "Thêm thông tin cho việc đang làm": "Add details to the task in progress",
+  "Thêm vào việc": "Add to task",
+  "Việc này vừa chạy xong nên tin chưa được thêm. Hãy mở đoạn chat để hỏi tiếp.":
+    "This task just finished, so your message wasn't added. Open the chat to follow up.",
+  "Đã nhận tin nhắn thêm, model đọc ngay khi công cụ đang chạy xong":
+    "Follow-up received; the model reads it as soon as the running tool finishes",
+  "Một lời gọi công cụ quá dài bị cắt, Synchro nhắc model chia nhỏ":
+    "A tool call was too long and got cut off; Synchro asked the model to split it up",
+  "Đang sửa lại bản sửa artifact cho khớp": "Reworking the artifact edit so it fits",
   "Đã xong mọi việc": "All tasks done",
   "Đang làm…": "Working…",
   "Dán log lỗi / stack trace": "Paste error log / stack trace",
@@ -464,6 +474,8 @@ function codexStopWhy(r: string): string {
   return CODEX_STOP_WHY[r] ?? r;
 }
 export const RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^Model này từ chối làm tiếp yêu cầu \(bộ lọc an toàn của hãng: ([\s\S]*)\)\. Hãy chọn model khác hoặc diễn đạt lại\.$/,
+    (m) => `This model declined to continue (the provider's safety filter: ${m[1]}). Pick another model or rephrase.`],
   [/^(.+) không phản hồi sau (.+)\. Hãy thử lại hoặc chọn model khác\.$/, (m) => `${m[1]} did not respond within ${m[2].replace("giây", "seconds").replace("phút", "minutes")}. Try again or pick another model.`],
   [/^(.+) không có tiến triển trong (.+)\. Hãy nhắn "tiếp tục" hoặc chọn model khác\.$/, (m) => `${m[1]} made no progress for ${m[2].replace("giây", "seconds").replace("phút", "minutes")}. Send "continue" or pick another model.`],
   [/^(.+) đang giới hạn tốc độ hoặc quá tải\. Hãy thử lại sau (.+) hoặc chọn model khác\.$/, (m) => `${m[1]} is rate limiting or overloaded. Try again in ${m[2].replace("ít phút", "a few minutes").replace("giây", "seconds").replace("phút", "minutes")} or pick another model.`],
@@ -896,7 +908,11 @@ RULES_EN.push([/^Khóa ElevenLabs chưa được cấp quyền (.+)\. Vào eleve
 // Nhật ký làm việc, nhắn thêm khi đang chạy, chế độ Tự động (model, effort, Code), GitHub trong Dự án, giọng nói trong chat.
 Object.assign(VI2EN, {
   "công cụ": "tools", "lỗi": "failed", "Đang ghép vào việc đang làm": "Adding to the current task", "Gửi sau khi xong": "Send when done", "Bỏ tin chờ gửi": "Remove queued message",
-  "Danh sách việc": "Tasks", "Bạn nhắn thêm": "You added", "Nhắn thêm khi Synchro đang làm": "Sent while Synchro was working",
+  "Danh sách việc": "Tasks", "Bạn nhắn thêm": "You added",
+  "Đã thêm vào việc đang làm": "Added to the task in progress",
+  "Sẽ thêm vào việc đang làm": "Will be added to the task in progress",
+  "Đã dừng. Tin nhắn thêm chưa gửi được giữ lại trong ô soạn tin.":
+    "Stopped. Your unsent follow-up is back in the message box.",
   "Sẽ đọc khi xong bước này": "Will be read when this step finishes",
   "Nhắn thêm: ↵ ghép vào việc đang làm, ⌘↵ gửi sau khi xong": "Add a message: ↵ adds it to the current task, ⌘↵ sends it when done", "Gửi thêm": "Send",
   "Synchro chưa được kết nối với model nào. Quản trị viên vào Cài đặt → Providers để đăng nhập gói Claude / ChatGPT / Gemini / Grok hoặc thêm khóa API.": "Synchro isn't connected to any model. An admin can sign in to a Claude / ChatGPT / Gemini / Grok plan or add an API key in Settings → Providers.",
