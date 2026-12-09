@@ -60,8 +60,9 @@
 .br-pick-n{font-size:var(--fs-1);color:var(--ds-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .br-pick-x{position:absolute;top:5px;right:5px;width:22px;height:22px;border-radius:var(--r-pill);display:grid;
   place-items:center;background:color-mix(in srgb,var(--ds-ink) 72%,transparent);color:var(--ds-inv-fg);
-  opacity:.92;transition:opacity var(--ds-fast) ease,transform var(--ds-fast) ease}
-.br-pick-x:hover{opacity:1;transform:scale(1.06)}
+  opacity:.92;transition:opacity var(--ds-fast) ease,background-color var(--ds-fast) ease}
+/* Rê chuột chỉ đậm màu nền, không phóng to (cả app không nút nào nhích cỡ khi rê). */
+.br-pick-x:hover{opacity:1;background:var(--ds-ink)}
 .br-pick-x:focus-visible{outline:0;box-shadow:var(--ds-ring)}
 .br-hint{margin:8px 0 0;font-size:var(--fs-1);line-height:1.5;color:var(--ds-faint)}
 .br-note{margin:6px 0 0;font-size:var(--fs-1);color:var(--ds-warn)}
