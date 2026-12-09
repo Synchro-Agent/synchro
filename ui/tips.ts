@@ -18,13 +18,14 @@ function el() {
   return tip;
 }
 
-/** Đặt khung gợi ý cạnh phần tử: trên (mặc định) / dưới / phải (thanh điều hướng), canh giữa rồi kẹp trong màn hình. Trả về vị trí đã chọn. */
+/** Đặt khung gợi ý cạnh phần tử: trên (mặc định) / dưới / phải (logo đầu thanh bên: phía trên là mép cửa sổ), canh giữa
+ *  rồi kẹp trong màn hình. Trả về vị trí đã chọn. */
 export function placeFloat(t: HTMLElement, target: Element): "top" | "bottom" | "right" {
   const r = target.getBoundingClientRect(), w = t.offsetWidth, h = t.offsetHeight;
   const W = innerWidth, H = innerHeight;
   const clampX = (x: number) => Math.min(Math.max(EDGE, x), W - EDGE - w);
   const clampY = (y: number) => Math.min(Math.max(EDGE, y), H - EDGE - h);
-  if (target.closest(".rail") && r.right + 10 + w <= W - EDGE) {
+  if (target.closest(".side-mark") && r.right + 10 + w <= W - EDGE) {
     t.style.left = `${r.right + 10}px`; t.style.top = `${clampY(r.top + r.height / 2 - h / 2)}px`;
     return "right";
   }

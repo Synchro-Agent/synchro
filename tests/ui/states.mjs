@@ -78,7 +78,7 @@ try {
   await sleep(500);
   ok(await ev(`document.querySelectorAll(".ai-msg .w").length === 0`), "câu trả lời đã xong: không còn thẻ bọc từng từ", await ev(`document.querySelectorAll(".ai-msg .w").length`));
   ok(await ev(`!!document.querySelector("main>.sr-only[role=status]")`), "vùng báo cho trình đọc màn hình có mặt");
-  await click(`document.querySelector(".nav-item.rail-new")`); await sleep(400);
+  await click(`document.querySelector(".nav-item.nav-new")`); await sleep(400);
   ok(await until(`!location.hash && !!document.querySelector(".hero")`, 4000), "bấm Mới: bỏ mã đoạn chat khỏi địa chỉ");
   await P("Page.navigate", { url: `${B}/#c=999` }); await until(`!!document.querySelector("textarea")`, 30000);
   ok(await ev(`!!document.querySelector(".hero")`), "mã đoạn chat không có: ở trang chủ, không vỡ");
@@ -206,7 +206,7 @@ try {
   await home();
   await sendMsg('#tool=mock_notes__create_note #args={"title":"Duyệt từ thanh bên"}');
   ok(await until(`!!document.querySelector(".ag-ask")`, 30000), "lượt gọi công cụ ghi: có thẻ duyệt trong đoạn chat", await ev(`document.querySelector(".thread")?.textContent.slice(0, 200)`));
-  await click(`document.querySelector(".nav-item.rail-new")`);
+  await click(`document.querySelector(".nav-item.nav-new")`);
   ok(await until(`!!document.querySelector(".chat-item .ct-need")`, 5000), "sang màn hình khác: thanh bên hiện nhãn Cần bạn");
   // Đoạn chat chờ duyệt của bộ kiểm trước có thể còn trong tài khoản thử: chỉ xét có số, và số giảm sau khi trả lời.
   const needN = () => ev(`Number(/^\\((\\d+)\\)/.exec(document.title)?.[1] ?? 0)`);

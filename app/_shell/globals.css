@@ -41,62 +41,65 @@
 
 
 /* ===================== Bộ nhận diện Synchro v4 "Lệch pha" =====================
-   Trung tính tuyệt đối, không có màu nhấn: thương hiệu sống nhờ độ tương phản giữa Carbon (#111210) và Ivory (#EEECE5), hai sắc hơi ấm.
-   Graphite (#85867E) chỉ cho chữ phụ / đường kẻ. Ash (#1C1D1A) là bề mặt nổi trên nền tối, Stone (#D9D6CC) là viền trên nền sáng.
+   Trung tính tuyệt đối, không có màu nhấn và không ngả ngà / kem (chủ dự án): nền trắng và nền tối trung tính, thương
+   hiệu sống
+   nhờ độ tương phản giữa mực (#111111) và giấy. Graphite (#858585) chỉ cho chữ phụ / đường kẻ. Ash (#1C1C1C) là bề mặt
+   nổi trên
+   nền tối, Stone (#D6D6D6) là viền trên nền sáng.
    "Màu nhấn" (--accent) chính là màu mực: Carbon ở giao diện sáng, Ivory ở giao diện tối; chữ trên nền --accent dùng --on-accent.
    Màu trạng thái (lỗi, cảnh báo, thành công) giữ nguyên ý nghĩa nhưng dịu, luôn đi kèm biểu tượng / chữ. */
 :root, [data-theme="light"] {
-  --carbon: #111210; --ivory: #EEECE5; --graphite: #85867E; --ash: #1C1D1A; --stone: #D9D6CC;
-  --bg: #EEECE5;
-  --sidebar: #F2F1EB;
-  --border: #DFDCD3;
-  --border-strong: #D3D0C6;
-  --hover: #E3E1D9;
-  --active: #DCDAD1;
-  --text: #111210;
-  --text-2: #484941;
-  --text-3: #6A6B63;
-  --input: #F7F6F1;
-  --card: #F5F4EF;
-  --accent: #111210;
-  --accent-deep: #111210;
-  --on-accent: #EEECE5;
-  --brand: #111210;
-  --link: #111210;
-  --pill: #E6E4DC;
-  --btn-dark: #111210;
-  --btn-dark-text: #EEECE5;
-  --overlay: rgba(17,18,16,.32);
-  --toggle-on: #111210;
-  --user-bubble: #E3E1D9;
-  --shadow: 0 4px 24px rgba(17,18,16,.08), 0 0 0 .5px rgba(17,18,16,.09);
-  --shadow-input: 0 2px 10px rgba(17,18,16,.05), 0 0 0 .5px rgba(17,18,16,.13);
+  --carbon: #111111; --ivory: #EDEDED; --graphite: #858585; --ash: #1C1C1C; --stone: #D6D6D6;
+  --bg: #FFFFFF;
+  --sidebar: #F7F7F7;
+  --border: #E5E5E5;
+  --border-strong: #D6D6D6;
+  --hover: #EBEBEB;
+  --active: #E3E3E3;
+  --text: #111111;
+  --text-2: #4A4A4A;
+  --text-3: #6B6B6B;
+  --input: #FAFAFA;
+  --card: #F7F7F7;
+  --accent: #111111;
+  --accent-deep: #111111;
+  --on-accent: #EDEDED;
+  --brand: #111111;
+  --link: #111111;
+  --pill: #EDEDED;
+  --btn-dark: #111111;
+  --btn-dark-text: #EDEDED;
+  --overlay: rgba(0,0,0,.32);
+  --toggle-on: #111111;
+  --user-bubble: #EBEBEB;
+  --shadow: 0 4px 24px rgba(0,0,0,.08), 0 0 0 .5px rgba(0,0,0,.09);
+  --shadow-input: 0 2px 10px rgba(0,0,0,.05), 0 0 0 .5px rgba(0,0,0,.13);
 }
 [data-theme="dark"] {
-  --bg: #111210;
-  --sidebar: #141513;
-  --border: #2A2B26;
-  --border-strong: #34352F;
-  --hover: #1E1F1B;
-  --active: #272823;
-  --text: #EEECE5;
-  --text-2: #B9B8AF;
-  --text-3: #8F9088;
-  --input: #1A1B18;
-  --card: #1C1D1A;
-  --accent: #EEECE5;
-  --accent-deep: #EEECE5;
-  --on-accent: #111210;
-  --brand: #EEECE5;
-  --link: #EEECE5;
-  --pill: #1C1D1A;
-  --btn-dark: #EEECE5;
-  --btn-dark-text: #111210;
+  --bg: #121212;
+  --sidebar: #171717;
+  --border: #2B2B2B;
+  --border-strong: #363636;
+  --hover: #212121;
+  --active: #2A2A2A;
+  --text: #EDEDED;
+  --text-2: #BBBBBB;
+  --text-3: #8F8F8F;
+  --input: #1B1B1B;
+  --card: #1C1C1C;
+  --accent: #EDEDED;
+  --accent-deep: #EDEDED;
+  --on-accent: #111111;
+  --brand: #EDEDED;
+  --link: #EDEDED;
+  --pill: #1C1C1C;
+  --btn-dark: #EDEDED;
+  --btn-dark-text: #111111;
   --overlay: rgba(0,0,0,.6);
-  --toggle-on: #EEECE5;
-  --user-bubble: #1E1F1B;
-  --shadow: 0 4px 24px rgba(0,0,0,.5), 0 0 0 .5px rgba(238,236,229,.09);
-  --shadow-input: 0 2px 10px rgba(0,0,0,.4), 0 0 0 .5px rgba(238,236,229,.12);
+  --toggle-on: #EDEDED;
+  --user-bubble: #212121;
+  --shadow: 0 4px 24px rgba(0,0,0,.5), 0 0 0 .5px rgba(255,255,255,.09);
+  --shadow-input: 0 2px 10px rgba(0,0,0,.4), 0 0 0 .5px rgba(255,255,255,.12);
 }
 
 :root {
@@ -126,9 +129,9 @@
   --row:32px;--row-chat:30px;--row-menu:34px;--row-set:34px; /* chiều cao hàng: thanh bên, chat, menu, Cài đặt */
   --icon:18px;--icon-set:19px;--gap-nav:11px;
   --icon-stroke:1.34px;--icon-stroke-strong:1.5px;          /* bằng thân chữ đứng cạnh (chữ giao diện 14px: đậm 430, đậm 500) */
-  --ink:#2E2F2A;--ink-strong:#111210;                       /* mực chữ điều hướng: dịu hơn chữ nội dung */
+  --ink:#2E2E2E;--ink-strong:#111111;                       /* mực chữ điều hướng: dịu hơn chữ nội dung */
 }
-[data-theme="dark"]{--ink:#D9D7CF;--ink-strong:#EEECE5}
+[data-theme="dark"]{--ink:#D9D9D9;--ink-strong:#EDEDED}
 
 html,body{height:100%;margin:0}
 /* Giao diện tiếng Anh ở trang dựng sẵn bằng tiếng Việt (điều khoản, chia sẻ, 404…): ẩn tới khi bộ dịch duyệt xong lần đầu, không nháy chữ gốc (langdetect.ts, i18n.tsx). */
@@ -162,7 +165,8 @@ input,textarea{font:inherit;color:inherit;outline:0}
 .chat-item.active{background:var(--active)}
 .user{display:flex;align-items:center;gap:8px;flex:1;height:36px;padding:0 4px;border-radius:var(--r-pill);font-size:var(--fs-2)}
 .user:hover{background:var(--hover)}
-.avatar{width:24px;height:24px;border-radius:50%;background:#3d3d3a;color:#faf9f5;font-size:var(--fs-1);font-weight:560;display:grid;place-items:center}
+.avatar{width:24px;height:24px;border-radius:50%;background:#3D3D3D;color:#FAFAFA;font-size:var(--fs-1);font-weight:560;
+  display:grid;place-items:center}
 .muted{color:var(--text-3)}
 
 .main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
@@ -183,8 +187,9 @@ input,textarea{font:inherit;color:inherit;outline:0}
 @media (max-width:640px){.greeting{font-size:clamp(20px,6vw,24px);gap:10px;padding:0 24px;justify-content:center;text-align:left;max-width:100%}}
 /* Logo Synchro: ảnh vân mực sần làm mặt nạ, tô bằng màu mực của giao diện (đen ở giao diện sáng, sáng ở giao diện tối).
    --ink-glass: lớp kính màu mực cho các nút mang màu thương hiệu (nút "+" của Mới, nút gửi); --ink-glass-fg: biểu tượng trên đó. */
-:root{--logo-ink:#111210;--ink-glass:rgba(12,12,12,.84);--ink-glass-fg:#fff;--ink-glow:rgba(0,0,0,.24)}
-[data-theme="dark"]{--logo-ink:#EEECE5;--ink-glass:rgba(245,244,239,.9);--ink-glass-fg:#141413;--ink-glow:rgba(0,0,0,.5)}
+:root{--logo-ink:#111111;--ink-glass:rgba(12,12,12,.84);--ink-glass-fg:#fff;--ink-glow:rgba(0,0,0,.24)}
+[data-theme="dark"]{--logo-ink:#EDEDED;--ink-glass:rgba(245,245,245,.9);--ink-glass-fg:#141414;--ink-glow:rgba(0,0,0,
+  .5)}
 /* ---- Logo Synchro (ui/brand.tsx): vẽ bằng currentColor, chuyển động theo bộ nhận diện v4 ----
    mk: biểu tượng. mk-a / mk-b: nửa trái / phải, lệch nhau R = 350 (mỗi nửa R/2 = 175). Khớp pha = dịch mỗi nửa 175 về tâm thành vòng tròn.
    lk: lockup ngang (mark + chữ). Tâm xoay / thu phóng là tâm hình (fill-box) nên không phụ thuộc toạ độ của khung SVG. */
@@ -824,7 +829,8 @@ html[data-chat-font="System"] .ai-msg,html[data-chat-font="System"] .sk-ai{font-
 .cv-ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 /* Gõ @ trong ô nhập chat: danh sách connector nổi ngay trên ô nhập. Nền đặc (không kính trong suốt) để không lộ chữ của đoạn chat phía dưới. */
 .composer .at-menu{position:absolute;left:8px;bottom:calc(100% + 8px);width:min(340px,calc(100% - 16px));max-height:min(320px,50vh);overflow:auto;padding:6px;border-radius:var(--r-menu);z-index:var(--z-pop);
-  background:var(--card);box-shadow:0 0 0 .5px var(--gl-hair,rgba(0,0,0,.1)),0 10px 30px rgba(17,18,16,.14);animation:pop .14s var(--ease) backwards;transform-origin:bottom left}
+  background:var(--card);box-shadow:0 0 0 .5px var(--gl-hair,rgba(0,0,0,.1)),0 10px 30px rgba(0,0,0,.14);animation:pop
+    .14s var(--ease) backwards;transform-origin:bottom left}
 .composer .at-menu .at-h{padding:4px 8px 6px;font-size:var(--fs-1);color:var(--text-3)}
 .composer .at-menu .menu-item{width:100%;display:flex;align-items:center;gap:10px;text-align:left}
 .composer .at-menu .menu-item.on{background:var(--hover)}
@@ -963,7 +969,7 @@ html body .cv-custom-r .btn.dark{background:var(--accent);color:var(--on-accent)
 @container (max-width:520px){.cv-title{font-size:0;gap:0}}
 
 .cv .dock .composer.cv-composer,html[data-theme=dark] .cv .dock .composer.cv-composer{--gl-blur:var(--gl-blur-n,4px);--gl-fill:rgba(255,255,255,.34)}
-html[data-theme=dark] .cv .dock .composer.cv-composer{--gl-fill:rgba(28,29,26,.40)}
+html[data-theme=dark] .cv .dock .composer.cv-composer{--gl-fill:rgba(28,28,28,.40)}
 html body .cv-card,html[data-theme=dark] body .cv-card{background:var(--gl-fill);-webkit-backdrop-filter:blur(4px) saturate(var(--gl-sat)) brightness(var(--gl-bright));backdrop-filter:blur(4px) saturate(var(--gl-sat)) brightness(var(--gl-bright))}
 .upl-md{margin-top:2px}
 .upl-hint{display:block;margin-top:14px;font-size:var(--fs-1);color:var(--text-3);max-width:380px}
@@ -1100,12 +1106,15 @@ table{font-variant-numeric:tabular-nums}h1,h2,h3{text-wrap:balance}
 .auth-bg{position:absolute;inset:0;overflow:hidden;contain:strict}
 .auth-bg i{position:absolute;border-radius:50%;will-change:transform;transform:translateZ(0)}
 /* Nền đăng nhập: ánh sáng trung tính trôi chậm (Ivory sáng, bóng Graphite / Stone) và hai đường dẫn mảnh qua tâm logo như trang bộ nhận diện. */
-.auth-bg .b1{width:60vmax;height:60vmax;left:-20vmax;bottom:-28vmax;background:radial-gradient(closest-side,rgba(133,134,126,.20),rgba(133,134,126,0));animation:ab1 22s ease-in-out infinite}
-.auth-bg .b2{width:55vmax;height:55vmax;right:-18vmax;top:-22vmax;background:radial-gradient(closest-side,rgba(255,255,252,.85),rgba(255,255,252,0));animation:ab2 28s ease-in-out infinite}
-.auth-bg .b3{width:40vmax;height:40vmax;left:35%;bottom:-18vmax;background:radial-gradient(closest-side,rgba(217,214,204,.6),rgba(217,214,204,0));animation:ab1 34s ease-in-out infinite reverse}
-[data-theme="dark"] .auth-bg .b1{background:radial-gradient(closest-side,rgba(133,134,126,.12),rgba(133,134,126,0))}
-[data-theme="dark"] .auth-bg .b2{background:radial-gradient(closest-side,rgba(238,236,229,.07),rgba(238,236,229,0))}
-[data-theme="dark"] .auth-bg .b3{background:radial-gradient(closest-side,rgba(238,236,229,.04),rgba(238,236,229,0))}
+.auth-bg .b1{width:60vmax;height:60vmax;left:-20vmax;bottom:-28vmax;background:radial-gradient(closest-side,rgba(128,
+  128,128,.20),rgba(128,128,128,0));animation:ab1 22s ease-in-out infinite}
+.auth-bg .b2{width:55vmax;height:55vmax;right:-18vmax;top:-22vmax;background:radial-gradient(closest-side,rgba(255,255,
+  255,.85),rgba(255,255,255,0));animation:ab2 28s ease-in-out infinite}
+.auth-bg .b3{width:40vmax;height:40vmax;left:35%;bottom:-18vmax;background:radial-gradient(closest-side,rgba(214,214,
+  214,.6),rgba(214,214,214,0));animation:ab1 34s ease-in-out infinite reverse}
+[data-theme="dark"] .auth-bg .b1{background:radial-gradient(closest-side,rgba(128,128,128,.12),rgba(128,128,128,0))}
+[data-theme="dark"] .auth-bg .b2{background:radial-gradient(closest-side,rgba(255,255,255,.07),rgba(255,255,255,0))}
+[data-theme="dark"] .auth-bg .b3{background:radial-gradient(closest-side,rgba(255,255,255,.04),rgba(255,255,255,0))}
 .auth-bg::before,.auth-bg::after{content:"";position:absolute;opacity:.7}
 .auth-bg::before{left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,var(--auth-border) 0 14%,transparent 26% 74%,var(--auth-border) 86% 100%)}
 .auth-bg::after{top:0;bottom:0;left:50%;width:1px;background:linear-gradient(180deg,var(--auth-border) 0 10%,transparent 22% 78%,var(--auth-border) 90% 100%)}
@@ -1835,7 +1844,10 @@ b,strong{font-weight:560}
 .greeting,.page h1,.dir-title,.sp-head h1,.sp-hero,.cv-hero h1{font-weight:400;line-height:1.2}
 
 /* ===== Trò chuyện bằng giọng nói (Siri Wave) ===== */
-.vm{position:fixed;inset:0;z-index:calc(var(--z-full) + 100);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px 16px calc(28px + env(safe-area-inset-bottom));background:rgba(6,6,10,.62);-webkit-backdrop-filter:blur(30px) saturate(1.3);backdrop-filter:blur(30px) saturate(1.3);color:#f4f3ef;animation:vmIn .32s var(--ease) both}
+.vm{position:fixed;inset:0;z-index:calc(var(--z-full) + 100);display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:10px;padding:24px 16px calc(28px + env(safe-area-inset-bottom));background:rgba(6,6,10,
+  .62);-webkit-backdrop-filter:blur(30px) saturate(1.3);backdrop-filter:blur(30px) saturate(1.3);color:#F4F4F4;
+  animation:vmIn .32s var(--ease) both}
 @keyframes vmIn{from{opacity:0;-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}to{opacity:1}}
 @keyframes vmOut{to{opacity:0}}
 .vm-state{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 14px;border-radius:var(--r-pill);background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.14);font-size:var(--fs-2);color:rgba(255,255,255,.82)}
@@ -1882,7 +1894,8 @@ b,strong{font-weight:560}
 .sp-orbstage{position:relative;display:grid;place-items:center;flex:none;margin:0 auto}
 .sp-orbstage>*{grid-area:1/1}
 .sp-dial{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
-.sp-orbplay{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.94);color:#141413;box-shadow:0 4px 16px rgba(0,0,0,.18);z-index:1;transition:transform .15s var(--ease)}
+.sp-orbplay{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.94);
+  color:#141414;box-shadow:0 4px 16px rgba(0,0,0,.18);z-index:1;transition:transform .15s var(--ease)}
 .sp-dial-l,.sp-dial-r{position:absolute;bottom:-6px;display:flex;flex-direction:column;font-size:var(--fs-1);color:var(--text-3);line-height:1.3}
 .sp-dial-l b,.sp-dial-r b{font-weight:460;color:var(--text-2)}
 .sp-empty p{margin:0}
@@ -2192,7 +2205,7 @@ b,strong{font-weight:560}
 /* ===== Trang tải ứng dụng (/download) ===== */
 .dl{position:relative;height:100%;overflow-y:auto;overflow-x:hidden;scroll-behavior:smooth}
 .dl-bg i:nth-child(1){width:560px;height:560px;left:-160px;top:-180px;background:#ffffff}
-.dl-bg i:nth-child(2){width:480px;height:480px;right:-160px;top:28%;background:#D9D6CC}
+.dl-bg i:nth-child(2){width:480px;height:480px;right:-160px;top:28%;background:#D6D6D6}
 .dl-bg i:nth-child(3){width:440px;height:440px;left:32%;bottom:-240px;background:#c9c6bc}
 .dl>header,.dl>section,.dl>footer{position:relative;z-index:1}
 .dl-nav a{padding:8px 12px;border-radius:var(--r-pill);color:var(--text-2);text-decoration:none;font-size:var(--fs-3);transition:background .15s,color .15s}
@@ -2215,10 +2228,12 @@ b,strong{font-weight:560}
 .dl-win-box>span{font-size:8.5px;color:var(--text-3)}
 .dl-win-box small{margin-left:auto;font-size:8px;color:var(--text-2)}
 .dl-win-box div b,.dl-phone-box b{width:16px;height:16px;border-radius:5px;background:var(--btn-dark);color:var(--btn-dark-text);display:grid;place-items:center}
-.dl-dock i:nth-child(2){background:linear-gradient(160deg,#5C5D56,#34352F)}.dl-dock i:nth-child(4){background:linear-gradient(160deg,#D9D6CC,#B5B3AA)}
-.dl-dock span{position:relative;width:40px;height:40px;border-radius:11px;background:#EEECE5;display:grid;place-items:center;box-shadow:0 6px 14px rgba(0,0,0,.35)}
+.dl-dock i:nth-child(2){background:linear-gradient(160deg,#5C5C5C,#363636)}.dl-dock i:nth-child(4){
+  background:linear-gradient(160deg,#D6D6D6,#B5B5B5)}
+.dl-dock span{position:relative;width:40px;height:40px;border-radius:11px;background:#EDEDED;display:grid;
+  place-items:center;box-shadow:0 6px 14px rgba(0,0,0,.35)}
 /* Ô ứng dụng trong thanh dock luôn nền trắng: logo giữ mực đen ở cả hai giao diện. */
-.dl-dock span .mk{color:#111210}
+.dl-dock span .mk{color:#111111}
 .dl-phone-status span{display:flex;gap:2px}
 .dl-phone-status span i{width:8px;height:6px;border-radius:1.5px;background:currentColor;opacity:.8}
 .dl-phone-head span{font-family:var(--font-display);font-size:8.8px;color:var(--text);display:flex;align-items:center;gap:3px;letter-spacing:-.025em}
@@ -2847,7 +2862,8 @@ html body .menu.art-style-menu{--gl-fill:var(--card);background:var(--card);min-
 /* Khung lớn dựng đúng 1280×720 rồi thu nhỏ vừa khung (DeckView tính translate + scale theo cỡ khung). */
 .deck-frame{position:absolute;left:0;top:0;width:1280px;height:720px;border:0;display:block;background:#fff;transform-origin:0 0}
 .deck-stage:fullscreen{border-radius:0;aspect-ratio:auto;width:100vw;height:100vh;display:grid;place-items:center;box-shadow:none}
-.deck-hud{position:absolute;right:18px;bottom:14px;padding:4px 10px;border-radius:999px;background:#161714;color:#fff;font-size:var(--fs-2);font-variant-numeric:tabular-nums;pointer-events:none}
+.deck-hud{position:absolute;right:18px;bottom:14px;padding:4px 10px;border-radius:999px;background:#161616;color:#fff;
+  font-size:var(--fs-2);font-variant-numeric:tabular-nums;pointer-events:none}
 .deck-bar{display:flex;align-items:center;gap:4px;flex:none}
 .art-panel.full .deck-bar,.art-panel.full .deck-thumbs{width:min(100%,calc((100vh - 270px) * 16 / 9));margin:0 auto}
 .deck-count{font-size:var(--fs-2);color:var(--text-2);font-variant-numeric:tabular-nums;min-width:86px;text-align:center}
@@ -3300,7 +3316,7 @@ button.tk-pill:hover{color:var(--text)}
 /* Dưới 860px: thanh bên thành bảng nổi đè lên chat, mặc định đóng, mở ra có lớp phủ tối; chọn chat hoặc bấm lớp phủ thì đóng.
    Để riêng ở ngưỡng 860 (các tinh chỉnh điện thoại khác vẫn ở 760) nên khoảng 640–860px chỉ thanh bên nổi, phần còn lại không đổi. */
 @media (max-width:860px){
-  /* .app>.shell-side z 65 (synchro-ds.css): ngăn kéo ở điện thoại, thanh điều hướng + bảng đoạn chat nổi ở 761–860px; lớp phủ ngay dưới nó. */
+  /* .app>aside.sidebar z 65 (synchro-ds.css): thanh bên là ngăn kéo nổi; lớp phủ ngay dưới nó. */
   .side-scrim{display:block;position:fixed;inset:0;z-index:calc(var(--z-drawer) + 4);background:rgba(0,0,0,.32);animation:fadeIn .2s ease both}
   /* Hộp thoại phải nằm trên bảng nổi (z-index 65) khi thanh bên đang mở. */
   .overlay{z-index:var(--z-overlay)}
@@ -3756,7 +3772,9 @@ button.bn-box{display:grid;place-items:center;padding:0;cursor:pointer;color:#ff
 @keyframes bpPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 45%,transparent)}100%{box-shadow:0 0 0 7px color-mix(in srgb,var(--accent) 0%,transparent)}}
 .bp-agent-t b{font-weight:600;color:var(--text);white-space:nowrap}
 .bp-agent-t span{color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46ch}
-.bp-ripple{position:absolute;z-index:5;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;pointer-events:none;border:2px solid #111210;background:rgba(17,18,16,.14);box-shadow:0 0 0 1.5px rgba(238,236,229,.8),inset 0 0 0 1px rgba(238,236,229,.6);animation:bpRipple .85s ease-out forwards}
+.bp-ripple{position:absolute;z-index:5;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;
+  pointer-events:none;border:2px solid #111111;background:rgba(0,0,0,.14);box-shadow:0 0 0 1.5px rgba(255,255,255,.8),
+  inset 0 0 0 1px rgba(255,255,255,.6);animation:bpRipple .85s ease-out forwards}
 @keyframes bpRipple{0%{transform:scale(.35);opacity:1}70%{opacity:.9}100%{transform:scale(1.35);opacity:0}}
 .bp-dialog{width:min(420px,calc(100% - 32px));padding:16px 18px 14px;border-radius:var(--r-panel);background:var(--card);box-shadow:0 0 0 .5px var(--border-strong),0 18px 44px rgba(0,0,0,.22);display:flex;flex-direction:column;gap:10px;animation:bnPeek .14s ease-out}
 .bp-dialog p{margin:0;font-size:var(--fs-3);line-height:1.5;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
@@ -3901,7 +3919,8 @@ html[data-tw="wide"]{--thread-w:1040px}
 /* ===== Phim giới thiệu cho tài khoản mới (ui/introfilm.tsx, chuyển cảnh: ui/handoff.ts) =====
    Vào: vòng tròn kính quanh logo của lời chào hoá mực rồi nở ra (clip-path) với vignette của khung đầu phim; bản sao logo (intro-seed) lướt
    về giữa thành chấm mở đầu của phim. Ra: logo của khung cuối bay về chỗ trong app, nền phim mở ra thành lỗ tròn (mask) quanh chỗ hạ cánh. */
-.intro{position:fixed;inset:0;z-index:calc(var(--z-full) + 200);color:#EEECE5;font-family:var(--font-sans);-webkit-font-smoothing:antialiased}
+.intro{position:fixed;inset:0;z-index:calc(var(--z-full) + 200);color:#EDEDED;font-family:var(--font-sans);
+  -webkit-font-smoothing:antialiased}
 .intro-iris{position:absolute;inset:0;background:var(--intro-bg)}
 .intro-stage{position:absolute;inset:0;background:var(--intro-bg)}
 .intro[data-phase="iris"] .intro-stage{visibility:hidden}
@@ -3912,19 +3931,22 @@ html[data-tw="wide"]{--thread-w:1040px}
 .intro[data-phase="out"]{pointer-events:none}
 .intro-host.on{opacity:1}
 .intro-host .intro-v{width:100%;height:100%;object-fit:contain;display:block;background:var(--intro-bg)}
-.intro-load{position:absolute;inset:0;display:grid;place-items:center;color:#EEECE5;animation:fadeIn .4s .25s both}
+.intro-load{position:absolute;inset:0;display:grid;place-items:center;color:#EDEDED;animation:fadeIn .4s .25s both}
 .intro-paused{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
-.intro-paused svg{width:58px;height:58px;padding:16px 14px 16px 18px;border-radius:50%;fill:#EEECE5;background:rgba(14,14,11,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 0 0 .5px rgba(238,236,229,.2)}
+.intro-paused svg{width:58px;height:58px;padding:16px 14px 16px 18px;border-radius:50%;fill:#EDEDED;background:rgba(14,
+  14,11,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 0 0 .5px rgba(255,255,255,.2)}
 .intro-ui{position:absolute;inset:0;pointer-events:none;transition:opacity .35s}
 .intro-ui.fade{opacity:0}
 /* Phụ đề đang giữ hiệu ứng hiện (fill both) nên phải mờ ra bằng một hiệu ứng khác, đổi opacity không có tác dụng. */
 .intro-cap.fade{animation:introCapOut .3s cubic-bezier(.33,1,.68,1) forwards}
 @keyframes introCapOut{from{opacity:1}to{opacity:0;filter:blur(3px)}}
 .intro-ui>*{pointer-events:auto}
-.intro-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:999px;font-size:var(--fs-chat);font-weight:500;color:rgba(238,236,229,.86);
-  background:rgba(238,236,229,.08);box-shadow:inset 0 0 0 .5px rgba(238,236,229,.2);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:background .2s,color .2s,opacity .5s}
-.intro-btn:hover{background:rgba(238,236,229,.16);color:#EEECE5}
-.intro-btn:focus-visible{outline:2px solid rgba(238,236,229,.6);outline-offset:2px}
+.intro-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:999px;
+  font-size:var(--fs-chat);font-weight:500;color:rgba(255,255,255,.86);
+  background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2);-webkit-backdrop-filter:blur(10px);
+    backdrop-filter:blur(10px);transition:background .2s,color .2s,opacity .5s}
+.intro-btn:hover{background:rgba(255,255,255,.16);color:#EDEDED}
+.intro-btn:focus-visible{outline:2px solid rgba(255,255,255,.6);outline-offset:2px}
 .intro-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .intro-btn.skip{position:absolute;top:max(18px,env(safe-area-inset-top));right:max(18px,env(safe-area-inset-right));padding:0 10px 0 15px;opacity:0;pointer-events:none}
 .intro-btn.skip.on{opacity:1;pointer-events:auto}
@@ -3932,12 +3954,15 @@ html[data-tw="wide"]{--thread-w:1040px}
 /* Toàn màn hình: cạnh nút tiếng (34px + 8px); lúc trình duyệt chặn tiếng, nút tiếng nhỏ không hiện (Bật tiếng ở giữa) thì nằm ở góc. */
 .intro-btn.fs{position:absolute;right:calc(max(18px,env(safe-area-inset-right)) + 42px);bottom:max(22px,env(safe-area-inset-bottom));width:34px;padding:0;justify-content:center}
 .intro-btn.fs.solo{right:max(18px,env(safe-area-inset-right))}
-.intro-btn.sound-need{position:absolute;left:50%;bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%);height:38px;padding:0 18px;color:#111210;background:#EEECE5;box-shadow:0 6px 20px rgba(0,0,0,.35)}
-.intro-btn.sound-need:hover{background:#fff;color:#111210}
-.intro-bar{position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(238,236,229,.08)}
-.intro-bar>div{height:100%;background:rgba(238,236,229,.55);transform-origin:left;transform:scaleX(0)}
+.intro-btn.sound-need{position:absolute;left:50%;bottom:max(28px,env(safe-area-inset-bottom));
+  transform:translateX(-50%);height:38px;padding:0 18px;color:#111111;background:#EDEDED;box-shadow:0 6px 20px rgba(0,0,
+  0,.35)}
+.intro-btn.sound-need:hover{background:#fff;color:#111111}
+.intro-bar{position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(255,255,255,.08)}
+.intro-bar>div{height:100%;background:rgba(255,255,255,.55);transform-origin:left;transform:scaleX(0)}
 .intro-cap{position:absolute;left:50%;transform:translateX(-50%);margin:0;max-width:min(860px,calc(100% - 48px));text-align:center;font-size:clamp(14px,1.25vw,17px);line-height:1.45;
-  color:rgba(238,236,229,.92);pointer-events:none;animation:introCap .35s cubic-bezier(.33,1,.68,1) both;transition:opacity .3s}
+  color:rgba(255,255,255,.92);pointer-events:none;animation:introCap .35s cubic-bezier(.33,1,.68,1) both;
+    transition:opacity .3s}
 .intro-cap.band{translate:0 50%}
 .intro-cap.over,.intro-cap.top{padding:6px 14px;border-radius:10px;background:rgba(14,14,11,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .intro-cap.over{bottom:max(30px,env(safe-area-inset-bottom))}
@@ -3945,8 +3970,8 @@ html[data-tw="wide"]{--thread-w:1040px}
 @keyframes introCap{from{opacity:0;filter:blur(4px)}to{opacity:1;filter:none}}
 /* Ra: phim mờ đi, logo của khung cuối ở lại rồi bay về chỗ trong app (WAAPI, ui/handoff.ts); nền phim mở ra thành lỗ tròn. */
 .intro[data-phase="out"] .intro-host{opacity:0;transition:opacity .45s cubic-bezier(.33,1,.68,1)}
-.intro-fly{position:absolute;inset:0;pointer-events:none;color:#EEECE5}
-.intro-fly>span{position:absolute;display:block;transform-origin:0 0;color:#EEECE5}
+.intro-fly{position:absolute;inset:0;pointer-events:none;color:#EDEDED}
+.intro-fly>span{position:absolute;display:block;transform-origin:0 0;color:#EDEDED}
 .intro-fly svg{display:block}
 .intro-fly.skip>span{animation:flyIn .45s .15s cubic-bezier(.33,1,.68,1) both}
 @keyframes flyIn{from{opacity:0;filter:blur(6px)}to{opacity:1;filter:none}}
@@ -3955,13 +3980,14 @@ html[data-tw="wide"]{--thread-w:1040px}
 .intro.reduced[data-phase="out"]{animation:introOut .5s forwards}
 @keyframes introOut{to{opacity:0}}
 .intro-ask{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px}
-.intro-ask img{width:min(720px,100%);aspect-ratio:16/9;object-fit:cover;border-radius:14px;box-shadow:0 0 0 .5px rgba(238,236,229,.14)}
+.intro-ask img{width:min(720px,100%);aspect-ratio:16/9;object-fit:cover;border-radius:14px;box-shadow:0 0 0 .5px
+  rgba(255,255,255,.14)}
 .intro-ask-a{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-.intro-btn.pri{color:#111210;background:#EEECE5}
-.intro-btn.pri:hover{background:#fff;color:#111210}
+.intro-btn.pri{color:#111111;background:#EDEDED}
+.intro-btn.pri:hover{background:#fff;color:#111111}
 /* Logo hạ cánh (ui/handoff.ts): logo thật của app ẩn tới khi bản sao bay tới — biểu tượng cạnh lời chào, và chữ "synchro" ở đầu thanh
    bên khi ra từ phim. Trang chủ lắp lại bằng WAAPI nên gỡ lớp này không làm chạy lại hiệu ứng nào. */
-.app.app-reveal :is(.rm-logo,.side-toggle) svg,.app.reveal-film .side-brand .lk{opacity:0}
+.app.app-reveal :is(.sm-logo,.side-toggle) svg,.app.reveal-film .side-brand .lk{opacity:0}
 
 /* Rời màn đăng nhập (sang phim hoặc vào app): lời chào mờ lên, quầng sáng và viền chạy của vòng tròn tắt, logo trên đầu mờ đi; logo của lời
    chào nhường chỗ cho bản sao đang bay (auth-fly ở trên màn đăng nhập nên không bị lỗ tròn cắt). */
@@ -4100,34 +4126,26 @@ body{text-wrap-style:pretty}
 .boot{position:fixed;inset:0;background:var(--bg);display:flex;overflow:hidden}
 .boot>*{visibility:hidden}
 html[data-sess] .boot>*{visibility:visible}
-/* Màn chờ lúc mở app: đúng khung của app thật (đo ở 1280×800 và 375px: thanh trái --rail-w, thanh bên nổi 256px cách
-   mép trên --side-y như logo, bo 24px, ô tìm 32px, dòng đoạn chat 32px, lời chào 30px và ô soạn tin 96px giữa vùng
-   chính). tests/ui/skeletons.mjs so từng khung với app thật. */
-.boot-rail{width:var(--rail-w,68px);flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;
-  padding:var(--side-y,16px) 0 16px}
-.boot-mark{width:36px;height:36px;border-radius:var(--r-pill);margin:0 0 6px}
-.boot-nav{width:60px;height:51px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
-.boot-nav>:first-child{width:28px;height:22px;border-radius:var(--r-pill)}
-.boot-nav>:last-child{width:34px;height:8px;border-radius:4px;opacity:.7}
-.boot-me{width:36px;height:36px;border-radius:50%;margin-top:auto}
-.boot-side{width:266px;flex:none;display:flex;padding:var(--side-y,16px) 10px 10px 0}
-/* Từ 761px: khung viên thuốc và bảng bên đúng số đo của app thật (synchro-ds.css, phần kính lỏng): đặc, không làm
-   mờ. */
-@media (min-width:761px){
-  .boot-rail{position:relative;padding:calc(var(--side-y) + var(--rail-frame) / 2 - 18px) 0
-    calc(var(--rail-g) + var(--rail-frame) / 2 - 18px)}
-  .boot-rail::before{content:"";position:absolute;z-index:0;top:var(--side-y);bottom:var(--rail-g);left:var(--rail-g);
-    width:var(--rail-frame);border-radius:calc(var(--rail-frame) / 2);background:var(--lg-solid);
-    box-shadow:var(--lg-shadow)}
-  .boot-rail>*{position:relative}
-  .boot-side{padding-bottom:var(--rail-g)}
-  .boot-side .boot-panel{padding-top:calc(var(--rail-frame) / 2 - 18px)}
-}
-.boot-panel{flex:1;min-width:0;display:flex;flex-direction:column;padding:0 10px;border-radius:var(--r-panel,24px);background:var(--ds-plate,var(--card));box-shadow:inset 0 0 0 1px var(--ds-line,var(--border))}
-.boot-logo{width:84px;height:20px;margin:8px 0 8px 6px;border-radius:6px}
-.boot-search{height:32px;border-radius:var(--r-pill);flex:none}
-.boot-sec{height:30px;margin-top:16px;padding-left:8px;display:flex;align-items:center;font-size:var(--fs-1)}
-.boot-rows{padding:4px 8px;overflow:hidden}
+/* Màn chờ lúc mở app: đúng khung của app thật (tấm thanh bên 290px cách mép 10px, bo 26, đầu 48px, mục điều hướng 32px
+   cách 2px, nhãn nhóm 26px, dòng đoạn chat 30px, tài khoản ở đáy 52px; lời chào 30px và ô soạn tin 96px giữa vùng
+   chính).
+   Tấm đặc, không làm mờ. tests/ui/skeletons.mjs so từng khung với app thật. */
+.boot-side{width:var(--side-w,290px);flex:none;display:flex;margin:var(--side-y,10px) 0 10px 10px;
+  height:calc(100% - var(--side-y,10px) - 10px)}
+.boot-panel{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden;border-radius:var(--side-r,26px);
+  background:var(--lg-solid,var(--card));box-shadow:var(--lg-shadow,0 0 0 1px var(--border))}
+.boot-head{flex:none;height:48px;display:flex;align-items:center;gap:12px;padding:0 12px 0 10px}
+.boot-mark{width:36px;height:36px;border-radius:50%}
+.boot-logo{width:82px;height:17px;border-radius:6px}
+.boot-nav{flex:none;display:flex;flex-direction:column;gap:2px;padding:4px 8px}
+.boot-row{display:flex;align-items:center;gap:var(--gap-nav,11px);height:var(--row,32px);padding:0 10px;
+  font-size:var(--fs-ui)}
+.boot-row>.sk-blk{width:18px;height:18px;border-radius:5px;flex:none}
+.boot-sec{height:26px;margin-top:14px;padding:0 14px 0 18px;display:flex;align-items:center;font-size:var(--fs-label)}
+.boot-rows{flex:1;min-height:0;padding:4px 8px;overflow:hidden}
+.boot-foot{flex:none;height:52px;display:flex;align-items:center;padding:0 12px}
+.boot-user{display:flex;align-items:center;gap:8px;height:36px;padding:0 8px 0 6px;font-size:var(--fs-2)}
+.boot-me{width:24px;height:24px;border-radius:50%}
 .boot-main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
 /* Cao bằng khoảng mà thanh trên thật chiếm (52px, hạ xuống tới đường tâm --hdr-c của logo ở màn > 760px; điện thoại
    không hạ): lời chào, ô soạn tin, đoạn chat không nhảy khi màn chờ được thay. */
@@ -4147,9 +4165,8 @@ html[data-sess] .boot>*{visibility:visible}
    đặt data-boot-chat trên <html> trước khi vẽ nên hiện dạng tin nhắn ngay từ HTML của máy chủ; .on là trang đã chạy và biết chắc. */
 html:not([data-boot-chat]) .boot .boot-v-chat:not(.on){display:none}
 html[data-boot-chat] .boot .boot-v-home{display:none}
-/* Màn chờ khớp app thật: ≤ 860px (NARROW) bảng đoạn chat đóng sẵn nên ẩn khối thanh bên; thanh điều hướng chỉ vào ngăn kéo ở điện thoại (≤ 760px). */
+/* Màn chờ khớp app thật: ≤ 860px (NARROW) thanh bên là ngăn kéo đóng sẵn nên ẩn tấm. */
 @media (max-width:860px){.boot-side{display:none}}
-@media (max-width:760px){.boot-rail{display:none}}
 @media (max-width:760px){.boot-hero{padding:0 16px 10vh}.boot-greet{font-size:26px}.boot-dock{padding:0 12px 52px}.boot-dock .boot-box{height:76px}}
 /* Không hỏi được máy chủ lúc mở trang (người đã đăng nhập): báo rõ, không đưa về màn hình đăng ký. */
 .boot>.boot-err{visibility:visible;position:absolute;inset:0;margin:auto;width:min(400px,calc(100% - 32px));height:fit-content;display:flex;flex-direction:column;align-items:center;gap:10px;padding:24px;border-radius:var(--r-panel);background:var(--card);box-shadow:var(--shadow-input);text-align:center}
@@ -4346,7 +4363,8 @@ html body :is(.menu,.model-menu,.usermenu,.model-sub).fl-flat{background:var(--c
 .tk-dot.waiting{background:var(--tk-warn)}
 .tk-chip.warn{background:color-mix(in srgb,var(--tk-warn) 12%,transparent)}
 .tk-chip.bad{background:color-mix(in srgb,var(--tk-bad) 10%,transparent)}
-.bh-seg button.on{background:rgba(255,255,255,.88);box-shadow:0 1px 4px rgba(17,18,16,.16),inset 0 0 0 .5px rgba(0,0,0,.06)}
+.bh-seg button.on{background:rgba(255,255,255,.88);box-shadow:0 1px 4px rgba(0,0,0,.16),inset 0 0 0 .5px rgba(0,0,0,
+  .06)}
 .md-img-link{text-decoration:none}
 @media (max-width:560px){
 html body .lat-bar .group>button{padding:0 8px}

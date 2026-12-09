@@ -82,7 +82,8 @@ async function session(theme, view) {
   };
   const byText = (sel, text) => `[...document.querySelectorAll(${JSON.stringify(sel)})].find((e) => e.textContent.trim().startsWith(${JSON.stringify(text)}))`;
   const shot = async (n) => { const { data } = await P("Page.captureScreenshot", { format: "png" }); writeFileSync(`${SCR}failrow-${n}.png`, Buffer.from(data, "base64")); };
-  const side = async () => { if (await ev(`!!document.querySelector(".sidebar.closed, .shell-side.closed")`)) { await click(`document.querySelector("[aria-label='Mở thanh bên']")`, "burger"); await sleep(600); } };
+  const side = async () => { if (await ev(`!!document.querySelector(".sidebar.closed")`)) {
+    await click(`document.querySelector("[aria-label='Mở thanh bên']")`, "burger"); await sleep(600); } };
   // Mở Autopilot từ thanh bên như người dùng (chế độ dev biên dịch trang lần đầu khá lâu).
   const open = async () => {
     await P("Page.navigate", { url: B + "/" });
@@ -135,7 +136,10 @@ try {
     const s = await session(theme, view);
     try {
       await s.open();
-      if (collapse) { await s.click(`document.querySelector(".rail-mark")`, "collapse"); await sleep(800); ok(await s.ev(`!!document.querySelector(".sidebar.closed, .shell-side.closed") || (document.querySelector(".sidebar")?.getBoundingClientRect().width ?? 0) < 90`), `${name}: thanh bên đã thu gọn`); }
+      if (collapse) { await s.click(`document.querySelector(".side-mark")`, "collapse"); await sleep(800);
+        const shut = `!!document.querySelector(".sidebar.closed")
+          || (document.querySelector(".sidebar")?.getBoundingClientRect().width ?? 0) < 90`;
+        ok(await s.ev(shut), `${name}: thanh bên đã thu gọn`); }
       checkRows(name, await s.ev(MEASURE), theme, view.mobile);
       await s.shot(name);
       if (name === "sang-may-tinh") {
@@ -162,7 +166,7 @@ try {
         await s.shot("sang-sau-chay-lai");
       }
       if (view.mobile && theme === "light") { await s.side(); await sleep(600); await s.shot(name + "-thanh-ben");
-        ok(await s.ev(`!document.querySelector(".sidebar.closed, .shell-side.closed")`),
+        ok(await s.ev(`!document.querySelector(".sidebar.closed")`),
         `${name}: mở ngăn kéo thanh bên trên trang Autopilot`); }
       ok(!s.errs.length, `${name}: không lỗi JS`, s.errs.join(" | "));
     } catch (e) { ok(false, `${name}: lỗi khi chạy`, e.stack); await s.shot(name + "-fail").catch(() => {}); }

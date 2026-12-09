@@ -1,14 +1,14 @@
 // Đo hàng đầu trang bằng khung thật của từng nút (tests/ui/toprow.mjs trong Chrome, desktop/test/shell/web.e2e.mjs
 // trong app thật). Số đo của app: shared/desktop/toprow.ts.
 
-// shared/desktop/toprow.ts: hàng 52px, đèn 14px cách nhau 23px bắt đầu ở (16, 19), cột thanh điều hướng 92px.
+// shared/desktop/toprow.ts: hàng 52px, đèn 14px cách nhau 23px bắt đầu ở (16, 19), Lùi / Tới bắt đầu ở x = 92.
 export const ROW = 52;
 export const LIGHTS = { x: 16, y: 19, w: 14 + 2 * 23, h: 14 };
-export const RAIL_W = 92;
+export const NAV_X = 92;
 export const INSET = 16;
-// Khung kính của thanh điều hướng (synchro-ds.css): viên thuốc rộng 74px; logo 36px nằm đúng tâm đầu tròn, cách mép
-// trên khung 74 / 2 − 18 = 19px. Web: cột rộng 86px, khung cách mép cửa sổ 6px.
-export const FRAME = 74, LOGO_IN = FRAME / 2 - 18, WEB_RAIL_W = FRAME + 12;
+// Tấm thanh bên (synchro-ds.css): rộng 290px, cách mép trái 10px, mép trên 10px (web) hay ngay dưới hàng (app); đầu
+// tấm cao 48px nên tâm logo cách mép trên tấm 24px.
+export const SIDE = { x: 10, w: 290, webTop: 10, logoIn: 24 };
 export const near = (a, b, tol = 1) => Math.abs(a - b) <= tol;
 
 // Biểu thức chạy trong trang: khung của logo, bảng đoạn chat, các nút của hàng đầu (Lùi / Tới, thanh trên, thanh
@@ -52,11 +52,11 @@ export const MEASURE = `(() => {
   // Lỗi của Next khi chạy dev (huy hiệu "N Issue" trong nextjs-portal): trang có lỗi lúc chạy.
   const portal = document.querySelector("nextjs-portal")?.shadowRoot?.textContent ?? "";
   const issues = /\d+\s*Issues?/.test(portal) ? portal.slice(0, 160) : "";
-  const logo = document.querySelector(".rail-mark");
-  const rail = document.querySelector(".rail");
-  const side = document.querySelector(".shell-side:not(.closed) .sidebar");
-  const toggles = [...document.querySelectorAll(".rail-mark, .side-toggle, [aria-label*='bảng đoạn chat'],"
-    + " [aria-label*='chat list' i], [aria-label*='thanh bên'], [aria-label*='sidebar' i]")].filter(vis);
+  const side = document.querySelector(".app>aside.sidebar:not(.closed)");
+  const logo = side?.querySelector(".side-mark");
+  const toggles = [...document.querySelectorAll(".side-mark, .side-toggle, button[aria-label*='bảng đoạn chat'],"
+    + " button[aria-label*='chat list' i], button[aria-label*='thanh bên'], button[aria-label*='sidebar' i]")]
+    .filter(vis);
   const strip = document.querySelector(".deskrow");
   const L = ${JSON.stringify(LIGHTS)};
   const hit = (b) => b.x < L.x + L.w + 2 && b.x + b.w > L.x - 2 && b.y < L.y + L.h + 2 && b.y + b.h > L.y - 2;
@@ -72,7 +72,7 @@ export const MEASURE = `(() => {
     .map((b) => String(b.name).slice(0, 60)) : [];
   return {
     desk: html.hasAttribute("data-desktop"), full: html.hasAttribute("data-fullscreen"), w: innerWidth,
-    row, logo: vis(logo) ? box(logo) : null, rail: vis(rail) ? box(rail) : null, side: vis(side) ? box(side) : null,
+    row, logo: vis(logo) ? box(logo) : null, side: vis(side) ? box(side) : null,
     toggles: toggles.length, toggleNames: toggles.map((t) => t.getAttribute("aria-label") || t.className),
     strip: vis(strip) ? { ...box(strip), region: getComputedStyle(strip).getPropertyValue("-webkit-app-region")
       || getComputedStyle(strip).getPropertyValue("app-region") } : null,
@@ -82,11 +82,11 @@ export const MEASURE = `(() => {
 
 /**
  * Kiểm một lần đo, báo từng điều qua ok(điều kiện, tên, chi tiết). mode: "web" | "desk" | "full" (desktop toàn màn
- * hình: như web). narrow: cửa sổ ≤ 760px, thanh điều hướng nằm trong ngăn kéo.
+ * hình: như web). narrow: cửa sổ ≤ 860px, thanh bên là ngăn kéo.
  */
 export function rowCheck(m, tag, mode, ok, { narrow = false } = {}) {
   const desk = mode === "desk";
-  ok(m.toggles === 1, `${tag}: đúng một nút mở bảng đoạn chat`, m.toggleNames);
+  ok(m.toggles === 1, `${tag}: đúng một nút mở / đóng thanh bên`, m.toggleNames);
   if (!m.row.length) return ok(false, `${tag}: hàng đầu có nút`, m);
   const centre = desk ? ROW / 2 : (m.logo && !narrow ? m.logo.cy : m.row[0].cy);
   const off = m.row.filter((b) => !near(b.cy, centre));
@@ -106,12 +106,10 @@ export function rowCheck(m, tag, mode, ok, { narrow = false } = {}) {
     ok(!m.under.length, `${tag}: không gì nằm dưới đèn giao thông`, m.under);
     ok(!m.overNav.length, `${tag}: không gì của trang nằm dưới Lùi / Tới`, m.overNav);
     const back = m.row.find((b) => /Quay lại|Back/.test(b.name));
-    ok(back && near(back.x, RAIL_W), `${tag}: Lùi bắt đầu đúng mép trái bảng đoạn chat (${back?.x})`);
-    if (!narrow) {
-      ok(m.rail && m.rail.w === RAIL_W && near(m.rail.cx, LIGHTS.x + LIGHTS.w / 2), `${tag}: tâm cột = tâm nhóm đèn`,
-        m.rail);
-      ok(m.logo && near(m.logo.y, ROW + LOGO_IN),
-        `${tag}: khung bắt đầu ngay dưới hàng, logo giữa đầu tròn (${m.logo?.y})`);
+    ok(back && near(back.x, NAV_X), `${tag}: Lùi bắt đầu sau nhóm đèn, x = ${NAV_X} (${back?.x})`);
+    if (!narrow && m.side) {
+      ok(near(m.side.x, SIDE.x) && near(m.side.y, ROW) && near(m.side.w, SIDE.w),
+        `${tag}: tấm thanh bên như web, bắt đầu ngay dưới hàng`, m.side);
     }
     // Nút đầu của thanh trên không đè lên Lùi / Tới khi nó ở ngay cạnh đèn.
     const fwd = m.row.find((b) => /Tiến tới|Forward/.test(b.name));
@@ -120,14 +118,13 @@ export function rowCheck(m, tag, mode, ok, { narrow = false } = {}) {
     ok(!clash.length, `${tag}: nút của trang không chồng lên Lùi / Tới`, clash);
   } else {
     ok(!m.strip, `${tag}: không có dải hàng của app`);
-    if (!narrow) {
-      ok(m.logo && near(m.logo.x, (WEB_RAIL_W - FRAME) / 2 + LOGO_IN),
-        `${tag}: logo giữa đầu tròn của khung (${m.logo?.x})`);
-      ok(m.rail && m.rail.w === WEB_RAIL_W, `${tag}: cột thanh điều hướng ${WEB_RAIL_W}px như web`, m.rail);
+    if (!narrow && m.side) {
+      ok(near(m.side.x, SIDE.x) && near(m.side.y, SIDE.webTop) && near(m.side.w, SIDE.w),
+        `${tag}: tấm thanh bên cách mép trái, mép trên 10px, rộng ${SIDE.w}px`, m.side);
     }
   }
   if (m.side && m.logo && !narrow) {
-    ok(near(m.side.y, m.logo.y - LOGO_IN), `${tag}: bảng đoạn chat và khung cùng mép trên`, [m.side.y, m.logo.y]);
+    ok(near(m.logo.cy, m.side.y + SIDE.logoIn), `${tag}: logo ở đầu tấm thanh bên`, [m.side.y, m.logo.cy]);
   }
 }
 

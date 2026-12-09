@@ -33,7 +33,8 @@
 
   /* Mốc màn hình (px). Biến CSS không dùng được trong @media (và @custom-media chỉ được dịch ở bản build production), nên mốc ghi ở đây
      làm tài liệu, khớp với ui/breakpoints.ts; tools/css-metrics.mjs báo mọi @media ngoài danh sách này (mediaWidth).
-     xs 480 · sm 640 · drawer 760 / 761 (ngăn kéo điện thoại ↔ thanh bên, home.tsx matchMedia) · md 860 (thanh rail máy tính bảng, NARROW) · lg 1100 */
+     xs 480 · sm 640 · drawer 760 / 761 (ngăn kéo điện thoại ↔ thanh bên, home.tsx matchMedia) · md 860 (thanh bên nổi
+     trên lớp phủ, NARROW) · lg 1100 */
 
   /* Màu bổ sung cho thang trạng thái của sổ tay (--ds-ok / --ds-warn / --ds-bad ở synchro-ds.css), cặp sáng / tối đặt cạnh nhau:
      --ds-plan: chế độ lập kế hoạch, gói Pro / Studio (tím) · --ds-ask: hỏi trước khi làm (cam). Giao diện tối ≥ 4,5:1 trên --ds-plate. */

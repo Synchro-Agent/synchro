@@ -78,7 +78,7 @@ check("quay lại đoạn chat A: vẫn đang làm, không bị dừng", back.wo
 check("ô soạn tin ở chế độ nhắn thêm", await ev(`/Nhắn thêm/.test(document.querySelector("textarea")?.placeholder ?? "")`));
 
 // 3. Mở đoạn chat mới và hỏi tiếp khi A vẫn đang chạy: hai lượt song song.
-await click(`document.querySelector(".rail-new")`, "new"); await sleep(800);
+await click(`document.querySelector(".nav-new")`, "new"); await sleep(800);
 check("đoạn chat mới: ô soạn tin bình thường", await ev(`!/Nhắn thêm/.test(document.querySelector("textarea")?.placeholder ?? "x")`));
 await ask("Chào bạn, hôm nay thế nào?");
 await until(`!!${row("Chào bạn")}`, 10000, "chat B in sidebar");

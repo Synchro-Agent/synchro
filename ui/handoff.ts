@@ -43,7 +43,8 @@ export const center = (b: Box): Pt => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 /** Chỗ đến có thấy trên màn hình không (thanh bên đóng, không ở trang chủ… thì không bay tới đó). */
 /** Chỗ biểu tượng Synchro bay về khi vào app (đăng nhập, hết phim giới thiệu): logo ở đầu thanh điều hướng (máy tính), hoặc nút logo
  *  ở góc trái trên khi thanh bên đóng (điện thoại). Trang chủ không còn logo cạnh lời chào. */
-export const markTarget = () => [".app .rm-logo svg", ".app .side-toggle svg"].map((s) => document.querySelector(s)).find((e) => e && onScreen(boxOf(e))) ?? null;
+export const markTarget = () => [".app .sm-logo svg", ".app .side-toggle svg"]
+  .map((s) => document.querySelector(s)).find((e) => e && onScreen(boxOf(e))) ?? null;
 export const onScreen = (b: Box | null): b is Box => !!b && b.w > 0 && b.h > 0 && b.x + b.w > 0 && b.x < innerWidth && b.y + b.h > 0 && b.y < innerHeight;
 
 function rgb(s: string): [number, number, number] | null {
@@ -132,8 +133,9 @@ export function assemble(at: Pt | null) {
   go(app, [{ transform: "scale(1.025)", transformOrigin: origin }, { transform: "none", transformOrigin: origin }], 60, 1150);
   const slide: Keyframe[] = [{ opacity: 0, transform: "translateX(-8px)" }, { opacity: 1, transform: "none" }];
   const rise: Keyframe[] = [{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }];
-  app.querySelectorAll(".rail > .rail-mark, .rail > .rail-new, .rail-nav > *, .rail-foot > *").forEach((e, i) => go(e, slide, 380 + i * 28, 520));
-  [...app.querySelectorAll(".sidebar > *")].slice(0, 8).forEach((e, i) => go(e, slide, 450 + i * 40, 560));
+  app.querySelectorAll(".sidebar .side-top > *, .sidebar .nav > *").forEach((e, i) => go(e, slide, 380 + i * 28, 520));
+  app.querySelectorAll(".sidebar > .chat-scroll, .sidebar > .side-bottom")
+    .forEach((e, i) => go(e, slide, 650 + i * 40, 560));
   go(app.querySelector(".hero-date"), rise, 900, 560);
   go(app.querySelector(".greeting .greet-t"), [
     { clipPath: "inset(-30% 100% -30% 0)", transform: "translateX(-14px)", opacity: 0.35 },

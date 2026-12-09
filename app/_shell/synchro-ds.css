@@ -4,7 +4,8 @@
    Phông chữ: Be Vietnam Pro cho mọi chữ thường (nút, menu, tiêu đề hộp thoại, Cài đặt…); Unbounded chỉ cho chỗ quan trọng:
    tiêu đề trang, tên dự án ở đầu trang, lời chào ở trang chủ.
    Ngôn ngữ thiết kế riêng của Synchro ("Instrument"): nạp sau cùng, áp cho toàn bộ app sau khi đăng nhập (trang đăng nhập giữ nguyên).
-   Giữ: logo, bộ màu Carbon / Ivory (không màu nhấn), bộ icon Phosphor, phông Unbounded cho tiêu đề và Be Vietnam Pro cho chữ.
+   Giữ: logo, bộ màu mực / giấy trung tính (không màu nhấn, không ngả ngà), bộ icon Phosphor, phông Unbounded cho tiêu
+   đề và Be Vietnam Pro cho chữ.
    Nguyên tắc:
    1. Cấu trúc nhìn thấy được: nội dung nằm trên các tấm (plate) viền mảnh 1px, mọi thứ bám lưới 4 / 8px.
    2. Mực và giấy: thứ bậc bằng sắc độ (bàn → tấm → nổi) và độ đậm của mực; mục đang chọn đảo màu (tấm mực, chữ giấy).
@@ -13,27 +14,26 @@
    ===================================================================================================================== */
 :root{
   --ds-bg:var(--bg);
-  --ds-plate:#F6F5F0;           /* tấm: thẻ, bảng, hộp thoại */
-  --ds-plate-a:rgba(250,249,245,.72);
-  --ds-sunken:#E6E4DC;          /* rãnh: nền bộ chọn, ô nhập trên tấm */
-  --ds-hover:rgba(17,18,16,.055);
-  --ds-press:rgba(17,18,16,.1);
-  --ds-line:#DCD9CF;
-  --ds-line-2:#CFCCC1;
-  --ds-ink:#111210;
-  --ds-ink-2:#3E3F39;
-  --ds-muted:#5F6058;
-  --ds-faint:#666760;            /* 4,5:1 trên nền Ivory */
-  --ds-inv:#111210;             /* tấm mực (mục đang chọn, nút chính) */
-  --ds-inv-fg:#EEECE5;
+  --ds-plate:#F7F7F7;           /* tấm: thẻ, bảng, hộp thoại */
+  --ds-plate-a:rgba(250,250,250,.72);
+  --ds-sunken:#EDEDED;          /* rãnh: nền bộ chọn, ô nhập trên tấm */
+  --ds-hover:rgba(0,0,0,.055);
+  --ds-press:rgba(0,0,0,.1);
+  --ds-line:#E3E3E3;
+  --ds-line-2:#D4D4D4;
+  --ds-ink:#111111;
+  --ds-ink-2:#3F3F3F;
+  --ds-muted:#5F5F5F;
+  --ds-faint:#6B6B6B;            /* 5:1 trên nền trắng */
+  --ds-inv:#111111;             /* tấm mực (mục đang chọn, nút chính) */
+  --ds-inv-fg:#FAFAFA;
   /* Nút kéo của thanh trượt: tấm sáng có viền ở cả hai chế độ. Ở chế độ tối tấm (--ds-plate) trùng màu bảng nên nút kéo thành lỗ hổng trên rãnh. */
-  --ds-thumb:#FBFAF6; --ds-thumb-ring:rgba(17,18,16,.5);
-  --ds-ok:#2A7048; --ds-warn:#8F5208; --ds-bad:#B8412F; --ds-info:#2F66C8; /* tối thiểu 4,5:1 trên nền Ivory */
+  --ds-thumb:#FFFFFF; --ds-thumb-ring:rgba(0,0,0,.5);
+  --ds-ok:#2A7048; --ds-warn:#8F5208; --ds-bad:#B8412F; --ds-info:#2F66C8; /* tối thiểu 4,5:1 trên nền trắng */
   --ds-h:34px; --ds-h-sm:28px; --ds-h-lg:44px;
-  /* Khung đầu trang: cột thanh điều hướng rộng --rail-w; logo đầu cột và bảng đoạn chat cùng bắt đầu ở --side-y;
-     mọi nút của thanh trên nằm trên đường tâm --hdr-c (trùng tâm logo). Synchro Desktop đổi cả ba để chừa hàng đèn
-     giao thông (ui/styles/desktop.css). */
-  --rail-w:68px; --side-y:16px; --hdr-c:34px;
+  /* Mọi nút của thanh trên của trang nằm trên đường tâm --hdr-c, trùng tâm logo ở đầu thanh bên (mép trên tấm 10 +
+     nửa đầu tấm 24). Synchro Desktop đổi để chừa hàng đèn giao thông (ui/styles/toprow.css). */
+  --hdr-c:34px;
   /* Hình khối — một thang duy nhất, tròn ra tròn, vuông ra vuông (không góc "lưng chừng"):
      pill: mọi thứ một dòng (nút, ô nhập, bộ chọn, nhãn, mục menu / danh sách, thông báo, chú thích) · ô biểu tượng vuông: 25% cạnh · phím tắt: 5px
      hộp: 12 tấm nhóm / ô nhiều dòng / khối code · 16 thẻ / danh sách · 20 menu / popover · 24 ô soạn / hộp thoại / bảng bên.
@@ -48,16 +48,16 @@
   --r-field:var(--r-plate);
   --ds-ease:cubic-bezier(.22,.8,.24,1);
   --ds-fast:.16s; --ds-mid:.28s; --ds-slow:.42s;
-  --ds-lift:0 1px 2px rgba(17,18,16,.05),0 10px 28px -14px rgba(17,18,16,.22);
+  --ds-lift:0 1px 2px rgba(0,0,0,.05),0 10px 28px -14px rgba(0,0,0,.22);
   --ds-ring:0 0 0 2px var(--bg),0 0 0 3.5px color-mix(in srgb,var(--ds-ink) 60%,transparent);
 }
 [data-theme="dark"]{
-  --ds-plate:#1A1B18; --ds-plate-a:rgba(28,29,26,.74); --ds-sunken:#141513;
-  --ds-hover:rgba(238,236,229,.06); --ds-press:rgba(238,236,229,.11);
-  --ds-line:#2A2B26; --ds-line-2:#363731;
-  --ds-ink:#EEECE5; --ds-ink-2:#CFCEC6; --ds-muted:#9C9D95; --ds-faint:#8E8F88;
-  --ds-inv:#EEECE5; --ds-inv-fg:#111210;
-  --ds-thumb:#EEECE5; --ds-thumb-ring:rgba(0,0,0,.6);
+  --ds-plate:#1B1B1B; --ds-plate-a:rgba(28,28,28,.74); --ds-sunken:#151515;
+  --ds-hover:rgba(255,255,255,.06); --ds-press:rgba(255,255,255,.11);
+  --ds-line:#2B2B2B; --ds-line-2:#383838;
+  --ds-ink:#EDEDED; --ds-ink-2:#D0D0D0; --ds-muted:#9D9D9D; --ds-faint:#8F8F8F;
+  --ds-inv:#EDEDED; --ds-inv-fg:#111111;
+  --ds-thumb:#EDEDED; --ds-thumb-ring:rgba(0,0,0,.6);
   --ds-ok:#6FBF8E; --ds-warn:#E0A256; --ds-bad:#F08472; --ds-info:#5E95EE;
   --ds-lift:0 1px 2px rgba(0,0,0,.4),0 12px 30px -14px rgba(0,0,0,.7);
 }
@@ -85,7 +85,8 @@ html body input.field:not(.auth-root *){height:var(--ds-h);padding-top:0;padding
 html body .field:not(.auth-root *):focus{outline:0;border-color:var(--ds-ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--ds-ink) 10%,transparent)}
 /* Công tắc */
 html body .toggle:not(.auth-root *){width:38px;height:22px;border-radius:var(--r-pill);background:var(--ds-sunken);box-shadow:inset 0 0 0 1px var(--ds-line-2);transition:background-color var(--ds-mid) var(--ds-ease),box-shadow var(--ds-mid)}
-.toggle:not(.auth-root *)::after{top:3px;left:3px;width:16px;height:16px;background:var(--ds-plate);box-shadow:0 1px 2px rgba(17,18,16,.25);transition:transform var(--ds-mid) var(--ds-ease),background-color var(--ds-mid)}
+.toggle:not(.auth-root *)::after{top:3px;left:3px;width:16px;height:16px;background:var(--ds-plate);box-shadow:0 1px
+  2px rgba(0,0,0,.25);transition:transform var(--ds-mid) var(--ds-ease),background-color var(--ds-mid)}
 html body .toggle.on:not(.auth-root *){background:var(--ds-inv);box-shadow:inset 0 0 0 1px var(--ds-inv)}
 .toggle.on:not(.auth-root *)::after{transform:translateX(16px);background:var(--ds-inv-fg);box-shadow:none}
 /* Tắt ở nền tối: nút từng cùng tông với rãnh nên công tắc như biến mất, phân biệt bật/tắt chỉ còn nhờ độ sáng. */
@@ -187,7 +188,7 @@ html body .menu:not(.auth-root *) hr{border-top:1px solid var(--ds-line);margin:
 .dd-grp:first-child{padding-top:4px}
 /* Hộp thoại */
 html body .modal:not(.auth-root *){border-radius:var(--r-panel)}
-.overlay:not(.auth-root *){background:rgba(17,18,16,.22)}
+.overlay:not(.auth-root *){background:rgba(0,0,0,.22)}
 html[data-theme="dark"] body .overlay:not(.auth-root *){background:rgba(0,0,0,.5)}
 /* Thanh cuộn mảnh. Độ ưu tiên 0 (:where): trước đây "html body .app *" (0,1,2) thắng mọi scrollbar-width:none của dải tab / bộ chọn đoạn /
    hàng thẻ (.sp-seg, .sp-utabs, .sp-catrow… chỉ 0,1,0), nên trên Windows (thanh cuộn cổ điển, không nổi) các dải đó hiện thanh cuộn có
@@ -210,148 +211,143 @@ html[data-theme="dark"] body .overlay:not(.auth-root *){background:rgba(0,0,0,.5
     animation:stripFade linear both;animation-timeline:scroll(self inline)}
 }
 
-/* ---------------------------------------------------------------- khung app: thanh điều hướng dọc + bảng đoạn chat */
-.shell-side{display:flex;flex:none;height:100%;position:relative;z-index:5}
-/* Thanh bên đang mở một menu (menu tài khoản, ⋯ của đoạn chat…) hay gợi ý khi rê chuột: nằm trên khối soạn tin của chat (z 6). Trước đây
-   khi thanh bên thu gọn, ô soạn tin và dải kính mờ che mất góc dưới bên phải của menu tài khoản. Chỉ nâng lúc có menu (menu đóng là gỡ
-   khỏi trang) nên khung phủ toàn màn hình mở từ trong trang vẫn nằm trên thanh bên như cũ. Độ ưu tiên bằng đúng .shell-side
-   (:where): không bao giờ hạ ngăn kéo thanh bên trên điện thoại (z 65, trên lớp nền mờ z 64) xuống dưới lớp nền mờ. */
-.shell-side:where(:has(.menu,[data-tip]:hover)){z-index:var(--z-pop)}
-/* Đệm trên = đệm dưới (16px): logo và ảnh đại diện cách đều hai mép; ở màn Code, khung viên thuốc phía sau cách mép 6px
-   nên cả hai cách khung 10px. Đệm trên là --side-y: logo bắt đầu cùng mép trên với bảng đoạn chat. */
-.rail{position:relative;z-index:7;width:var(--rail-w);flex:none;display:flex;flex-direction:column;align-items:center;
-  padding:var(--side-y) 0 16px;gap:4px;height:100%;min-height:0}
-.rail-mark{position:relative;display:grid;place-items:center;width:36px;height:36px;border-radius:var(--r-pill);margin:0 0 6px;color:var(--logo-ink);
-  background:color-mix(in srgb,var(--ds-plate) 70%,transparent);box-shadow:inset 0 0 0 1px var(--ds-line);transition:background-color .2s ease,box-shadow .2s ease}
-.rail-mark:hover,.rail-mark:focus-visible{background:var(--ds-plate);box-shadow:inset 0 0 0 1px var(--ds-line-2)}
-.rail-mark:focus-visible{outline:0;box-shadow:var(--ds-ring)}
-.rail-mark>span{grid-area:1/1;display:grid;place-items:center;transition:opacity .2s ease,transform .25s var(--ds-ease)}
-.rail-mark .rm-panel{opacity:0;transform:scale(.8);color:var(--ds-ink)}
-.rail-mark:is(:hover,:focus-visible) .rm-logo{opacity:0;transform:scale(.8)}
-.rail-mark:is(:hover,:focus-visible) .rm-panel{opacity:1;transform:none}
-/* Mục của thanh điều hướng: ô icon 44×32 và nhãn 11px bên dưới, cả mục rộng 68px. */
-html body .rail .nav-item:not(.auth-root *){position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;width:60px;height:auto;padding:3px 0 4px;
-  border-radius:var(--r-plate);color:var(--ds-muted);font-weight:430}
-html body .rail .nav-item:not(.auth-root *):hover{color:var(--ds-ink)}
-.rail .nav-item:not(.auth-root *):focus-visible{outline:0}
-.rail .nav-item:not(.auth-root *):focus-visible .rail-ic{box-shadow:var(--ds-ring)}
-.rail-ic{position:relative;z-index:1;display:grid;place-items:center;width:40px;height:28px;border-radius:var(--r-pill);transition:background-color .18s ease,color .18s ease}
-.rail-ic>svg,.rail-ic>.ph-hover,.rail-ic .ph-hover svg{width:18px;height:18px}
-.rail .nav-item:not(.active):hover .rail-ic{background:var(--ds-hover)}
-.rail .nav-item:not(.active):active .rail-ic{background:var(--ds-press)}
-.rail-l{position:relative;z-index:1;font-size:var(--fs-1);line-height:15px;letter-spacing:.005em;white-space:nowrap;
-  max-width:calc(var(--rail-frame) - 16px);overflow:hidden;text-overflow:ellipsis;transition:color .18s ease}
-html body .rail .nav-item.active:not(.auth-root *){color:var(--ds-ink);font-weight:560}
-.rail-nav{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:2px 0;scrollbar-width:none}
-.rail-nav::-webkit-scrollbar{display:none}
-/* Mục đang mở: ô icon màu mực hiện ngay tại chỗ (nền và icon đổi cùng lúc, không trượt giữa các mục). */
-.rail .nav-item.active:not(.rail-new) .rail-ic{background:var(--ds-inv);color:var(--ds-inv-fg)}
-/* Mới: nút mực đặc luôn hiện, dấu + đứng yên. */
-html body .rail .rail-new .rail-ic{width:32px;height:32px;border-radius:999px;background:var(--ds-inv);color:var(--ds-inv-fg);box-shadow:0 4px 12px -6px rgba(17,18,16,.5)}
-.rail .rail-new:hover .rail-ic{background:color-mix(in srgb,var(--ds-inv) 86%,var(--bg))}
-.rail .rail-new:active .rail-ic{background:color-mix(in srgb,var(--ds-inv) 78%,var(--bg))}
-.rail .rail-new{margin-bottom:4px}
-html body .rail .rail-new .rail-ic svg{width:14px;height:14px}
-/* Số chưa đọc của Autopilot: chấm số ở góc ô icon. */
-html body .rail .nav-badge{position:absolute;top:-1px;left:auto;right:max(2px,calc(50% - 23px));z-index:2;min-width:16px;height:16px;padding:0 4px;border-radius:999px;display:grid;place-items:center;
-  font-size:var(--fs-1);font-weight:600;line-height:1;background:var(--ds-ink);color:var(--ds-inv-fg);box-shadow:0 0 0 2px var(--bg);margin:0}
-.rail .nav-item.active .nav-badge{background:var(--ds-inv-fg);color:var(--ds-inv);box-shadow:0 0 0 2px var(--ds-inv)}
-.rail-foot{display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:8px}
-html body .rail .rail-btn{width:36px;height:36px;border-radius:var(--r-pill);color:var(--ds-muted)}
-html body .rail .rail-btn:hover{color:var(--ds-ink)}
-.rail-user{position:relative;margin-top:4px}
-html body .rail .user{width:36px;height:36px;padding:0;border-radius:var(--r-pill);display:grid;place-items:center;flex:none;background:transparent}
-html body .rail .user:hover{background:var(--ds-hover)}
-html body .rail .user .avatar,html body .rail .user>span:first-child{width:26px;height:26px}
-html body .rail [data-tip]:hover::after{left:calc(100% + 10px);top:50%;bottom:auto;transform:translateY(-50%)}
+/* ---------------------------------------------------------------- khung app: MỘT thanh bên (tấm kính nổi)
+   Tấm rộng --side-w, cách mép cửa sổ 10px, bo 26: logo + chữ synchro, mục điều hướng, danh sách đoạn chat, tài khoản.
+   Đầu tấm cao 48px nên tâm logo ở y = 10 + 24 = --hdr-c, cùng đường tâm với nút của thanh trên của trang. Thu gọn là
+   trượt cả tấm ra ngoài mép trái (lề trái âm, phần chính giãn theo); không làm mờ dần chính tấm kính (độ mờ trên lớp
+   có backdrop-filter làm lớp làm mờ nháy), đóng xong thì ẩn hẳn để bóng đổ không để lại vạch mảnh. Synchro Desktop
+   hạ mép trên xuống dưới hàng đèn giao thông (--side-y, ui/styles/toprow.css). */
+:root{--side-w:290px;--side-y:10px;--side-r:26px;--side-t:.32s}
+html body .app>aside.sidebar{position:relative;z-index:5;flex:none;display:flex;flex-direction:column;
+  width:var(--side-w);
+  height:calc(100% - var(--side-y) - 10px);margin:var(--side-y) 0 10px 10px;padding:0;border:0;
+    border-radius:var(--side-r);
+  isolation:isolate;background:transparent;box-shadow:var(--lg-shadow);
+  transition:margin var(--side-t) var(--ds-ease),visibility 0s}
+/* Đóng: lề trái + bề rộng + lề phải = 0 nên phần chính bắt đầu đúng mép trái cửa sổ, tấm nằm hẳn ngoài màn hình. */
+html body .app>aside.sidebar.closed{margin-left:calc(-1 * var(--side-w) - 20px);margin-right:20px;visibility:hidden;
+  pointer-events:none;box-shadow:none;
+  transition:margin var(--side-t) var(--ds-ease),box-shadow 0s var(--side-t),visibility 0s var(--side-t)}
+/* Thanh bên đang mở một menu (menu tài khoản, ⋮ của đoạn chat…) hay gợi ý khi rê chuột: nằm trên khối soạn tin của
+   chat (z 6). Chỉ nâng lúc có menu (menu đóng là gỡ khỏi trang) nên khung phủ toàn màn hình vẫn nằm trên thanh bên.
+   :where giữ độ ưu tiên thấp: không bao giờ hạ ngăn kéo (z 65, trên lớp phủ z 64) xuống dưới lớp phủ. */
+.app>aside.sidebar:where(:has(.menu,[data-tip]:hover)){z-index:var(--z-pop)}
+html body .sidebar .side-top{flex:none;height:48px;display:flex;align-items:center;gap:8px;padding:0 12px 0 10px}
+/* Logo 36px (tâm cách mép trái tấm 28px): rê chuột / tiêu điểm thì đổi sang icon thu thanh bên, không đổi cỡ. */
+.side-mark{position:relative;flex:none;display:grid;place-items:center;width:36px;height:36px;
+  border-radius:var(--r-pill);
+  color:var(--logo-ink);transition:background-color var(--ds-fast) var(--ds-ease)}
+.side-mark:hover{background:var(--row-hover)}
+.side-mark:active{background:var(--row-press)}
+.side-mark:focus-visible{outline:0;box-shadow:var(--ds-ring)}
+.side-mark>span{grid-area:1/1;display:grid;place-items:center;transition:opacity var(--ds-fast) var(--ds-ease)}
+.side-mark .sm-panel{opacity:0;color:var(--ds-ink-2)}
+.side-mark:is(:hover,:focus-visible) .sm-logo{opacity:0}
+.side-mark:is(:hover,:focus-visible) .sm-panel{opacity:1}
+html body .sidebar .side-brand{height:32px;padding:0 4px;border-radius:8px;color:var(--ink-strong)}
+/* Mục điều hướng: hàng 32px cách nhau 2px, chữ cách mép trái tấm 47px, icon 18px. */
+html body .sidebar .nav{flex:none;display:flex;flex-direction:column;gap:2px;padding:4px 8px}
+html body .sidebar .nav-item:not(.auth-root *){display:flex;align-items:center;gap:var(--gap-nav);width:100%;
+  height:var(--row);
+  padding:0 10px;border-radius:14px;font-size:var(--fs-ui);font-weight:var(--fw-ui);color:var(--ink);text-align:left}
+html body .sidebar .nav-item.active:not(.auth-root *){font-weight:var(--fw-strong);color:var(--ink-strong)}
+.sidebar .nav-item>svg{flex:none;width:var(--icon);height:var(--icon)}
+.sidebar .nav-l{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Mới: dấu + trong vòng tròn mực 20px khi chưa ở trang chủ; phím tắt hiện dần khi rê chuột. */
+html body .sidebar .nav-item .plus{flex:none;width:20px;height:20px;margin:0 -1px;border-radius:50%;display:grid;
+  place-items:center;background:var(--ds-inv);color:var(--ds-inv-fg)}
+.sidebar .sc-hint{margin-left:auto;font-size:var(--fs-1);font-weight:var(--fw-ui);color:var(--text-3);opacity:0;
+  transition:opacity var(--ds-fast) var(--ds-ease)}
+.sidebar .nav-item:is(:hover,:focus-visible) .sc-hint{opacity:1}
+/* Hàng có nút phụ bên phải (Dự án: tạo dự án; Speech: mở nhóm công cụ): nút là anh em của mục, không lồng trong nó. */
+.sidebar .nav-row{position:relative;display:flex;align-items:center}
+html body .sidebar .nav-row>.nav-item{flex:1;min-width:0;padding-right:36px}
+.sidebar .nav-side{position:absolute;right:6px;top:50%;translate:0 -50%;width:24px;height:24px;border-radius:8px;
+  display:grid;place-items:center;color:var(--text-3);
+  transition:opacity var(--ds-fast) var(--ds-ease),background-color var(--ds-fast) var(--ds-ease),color var(--ds-fast)}
+.sidebar .nav-side:hover{background:var(--row-hover);color:var(--ds-ink)}
+.sidebar .nav-side:focus-visible{outline:1.5px solid color-mix(in srgb,var(--ds-ink) 60%,transparent);
+  outline-offset:-2px}
+.sidebar .nav-plus{opacity:0}
+.sidebar .nav-row:hover .nav-plus,.sidebar .nav-plus:focus-visible{opacity:1}
+.sidebar .nav-chev{opacity:.55}
+.sidebar .nav-row:hover .nav-chev,.sidebar .nav-chev:focus-visible,.sidebar .nav-chev.open{opacity:1}
+.sidebar .nav-chev svg{transition:transform var(--ds-mid) var(--ds-ease)}
+.sidebar .nav-chev.open svg{transform:rotate(90deg)}
+/* Số chưa đọc của Autopilot. */
+html body .sidebar .nav-badge{margin-left:auto;min-width:18px;height:18px;padding:0 5px;border-radius:999px;
+  display:inline-grid;
+  place-items:center;font-size:var(--fs-1);font-weight:600;line-height:1;background:var(--ds-ink);
+    color:var(--ds-inv-fg)}
+/* Công cụ Speech gập dưới mục Speech: vạch dẫn mảnh bên trái, hàng 28px. */
+html body .sidebar .nav-sub{position:relative;display:flex;flex-direction:column;gap:1px;padding:1px 0 3px 21px}
+.sidebar .nav-sub::before{content:"";position:absolute;left:19px;top:3px;bottom:5px;width:1px;
+  background:var(--ds-line-2)}
+html body .sidebar .nav-sub .nav-item{height:28px;gap:10px;font-size:var(--fs-2);color:var(--text-2)}
+html body .sidebar .nav-sub .nav-item svg{width:16px;height:16px;color:var(--text-3)}
+html body .sidebar .nav-sub .nav-item:is(:hover,.active){color:var(--text)}
+/* Danh sách: nhãn nhóm 12.5px chữ cách mép tấm 18px; hàng đoạn chat 30px, chữ cách mép tấm 28px. Đáy mờ dần để hàng
+   cuối không bị góc bo của tấm cắt cụt. */
+html body .sidebar .chat-scroll{flex:1;min-height:0;padding:0 0 18px;
+  -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),transparent);
+  mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),transparent)}
+html body .sidebar .section-label{height:26px;margin-top:14px;padding:0 14px 0 18px;font-size:var(--fs-label);
+  font-weight:var(--fw-ui);color:var(--text-3);letter-spacing:0}
+html body .sidebar .section-label>.icon-btn{color:var(--text-3)}
+html body .sidebar .chat-list{padding:4px 8px}
+html body .sidebar :is(.chat-item,.sk-chat),html body .boot .sk-chat{height:var(--row-chat);line-height:var(--row-chat);
+  padding:0 10px;
+  border-radius:14px;font-size:var(--fs-chat);font-weight:var(--fw-ui);color:var(--ink)}
+html body .sidebar .chat-item.active{font-weight:var(--fw-strong);color:var(--ink-strong)}
+html body .sidebar .chat-wrap .dots{top:3px;right:4px;width:24px;height:24px;border-radius:8px}
+.sidebar .side-empty{padding:6px 10px;font-size:var(--fs-2)}
+/* Thanh phân trang dưới danh sách: số trang thẳng cột chữ của hàng (cách mép tấm 28px), nút sau cùng thẳng mép phải
+   hàng. */
+html body .sidebar .adm-pager.compact{margin:6px 8px 2px 18px}
+.sidebar .tag-filter{margin:6px 14px 0 18px}
+/* Đáy tấm: tài khoản (menu mở lên trên) và tìm kiếm. */
+html body .sidebar .side-bottom{flex:none;height:52px;display:flex;align-items:center;gap:4px;padding:0 12px;
+  position:relative}
+.sidebar .side-user{position:relative;flex:1;min-width:0}
+html body .sidebar .user{width:100%;display:flex;align-items:center;gap:8px;height:36px;padding:0 8px 0 6px;
+  border-radius:14px;
+  font-size:var(--fs-2);color:var(--ink);text-align:left}
+html body .sidebar .user:hover{background:var(--row-hover)}
+html body .sidebar .user[aria-expanded="true"]{background:var(--row-active)}
+.sidebar .user .avatar{flex:none}
+.sidebar .user-n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidebar .user>svg{flex:none;color:var(--text-3)}
+html body .sidebar .side-search{flex:none;width:32px;height:32px;color:var(--text-2)}
 .um-head{display:flex;align-items:center;gap:10px;padding:8px 12px 6px}
 .um-head>span{display:flex;flex-direction:column;min-width:0}
 .um-head b{font-size:var(--fs-chat);font-weight:560;color:var(--ds-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .um-head em{font-style:normal;font-size:var(--fs-1);color:var(--ds-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-html body .usermenu{bottom:0}
-
-/* Bảng đoạn chat (kính): thu gọn được, thanh điều hướng vẫn ở lại. Mép trên trùng mép trên của logo (--side-y); đầu
-   bảng cao 36px như logo nên chữ synchro và logo cùng một đường tâm với thanh trên của trang. */
-html body .shell-side .sidebar{z-index:5;width:256px;margin:var(--side-y) 10px 10px 0;
-  height:calc(100% - var(--side-y) - 10px);border-radius:var(--r-panel);padding:0;display:flex;flex-direction:column;
-  transition:width var(--ds-slow) var(--ds-ease),margin var(--ds-slow) var(--ds-ease),visibility 0s}
-/* Mở / đóng: chỉ bề rộng chuyển động; nội dung mờ dần riêng. Không làm mờ dần chính tấm kính: độ mờ trên tổ tiên
-   của lớp
-   backdrop-filter làm lớp làm mờ tắt rồi bật lại (nháy). Đóng xong thì ẩn hẳn để bóng đổ không còn một vạch mảnh. */
-html body .shell-side .sidebar>*{transition:opacity var(--ds-mid) var(--ds-ease)}
-html body .shell-side.closed .sidebar>*{opacity:0}
-html body .shell-side.closed .sidebar{width:0;margin-right:0;pointer-events:none;overflow:hidden;visibility:hidden;
-  transition:width var(--ds-slow) var(--ds-ease),margin var(--ds-slow) var(--ds-ease),visibility 0s var(--ds-slow)}
-html body .shell-side .side-top{height:36px;flex:none;display:flex;align-items:center;justify-content:space-between;
-  padding:0 8px 0 16px;gap:8px}
-html body .shell-side .side-brand{height:32px;padding:0;color:var(--logo-ink)}
-.side-search{display:flex;align-items:center;gap:8px;height:32px;margin:0 10px 6px;padding:0 6px 0 11px;border-radius:var(--r-pill);flex:none;
-  background:color-mix(in srgb,var(--ds-plate) 70%,transparent);box-shadow:inset 0 0 0 1px var(--ds-line);color:var(--ds-faint);font-size:var(--fs-label);text-align:left;
-  transition:box-shadow var(--ds-fast),color var(--ds-fast),background-color var(--ds-fast)}
-.side-search:hover{color:var(--ds-muted);box-shadow:inset 0 0 0 1px var(--ds-line-2)}
-.side-search>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.side-search kbd{font:inherit;font-size:var(--fs-1);font-weight:500;color:var(--ds-faint);height:20px;padding:0 6px;border-radius:var(--r-pill);display:grid;place-items:center;box-shadow:inset 0 0 0 1px var(--ds-line)}
-html body .shell-side .section-label{height:30px;margin-top:10px;padding:0 10px 0 18px;font-size:var(--fs-1);font-weight:500;color:var(--ds-faint);letter-spacing:.005em}
-html body .shell-side .sec-toggle{margin-top:10px}
-/* Mờ dần ở đáy: dòng hay nút phân trang không bị góc bo của khung cắt cụt. Đệm dư để cuộn hết thì mục cuối ra khỏi vùng mờ. */
-html body .shell-side .chat-scroll{padding:0 10px 28px;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent)}
-html body .shell-side .chat-scroll .section-label{padding:0 0 0 8px}
-html body .shell-side .chat-item,html body .shell-side .sk-chat,html body .boot .sk-chat{height:32px;line-height:32px;padding:0 10px;border-radius:var(--r-pill);font-size:var(--fs-2);font-weight:430;color:var(--ds-ink-2)}
-html body .shell-side .chat-item.active{color:var(--ds-ink);font-weight:500}
-html body .shell-side .chat-wrap .dots{top:4px;right:4px;width:24px;height:24px;border-radius:var(--r-pill)}
-.side-tools{flex:none;padding:0 10px 4px}
-html body .shell-side .side-tools .section-label{padding:0 0 0 8px;margin-top:6px}
-html body .shell-side .side-tools .nav-sub{padding:0;gap:1px}
-.shell-side .side-tools .nav-sub::before{display:none}
-html body .shell-side .side-tools .nav-item{height:32px;padding:0 10px;gap:10px;border-radius:var(--r-pill);font-size:var(--fs-2);color:var(--ds-ink-2)}
-html body .shell-side .side-tools .nav-item svg{width:16px;height:16px;color:var(--ds-muted)}
-html body .shell-side .side-tools .nav-item.active{background:color-mix(in srgb,var(--ds-plate) 92%,transparent)!important;color:var(--ds-ink)}
-/* Thanh điều hướng luôn hiện trên máy tính nên nút mở thanh bên ở thanh trên chỉ dùng cho điện thoại. */
-/* Mở thanh bên: chỉ một chỗ là logo. Máy tính: logo đầu thanh điều hướng (.rail-mark). Điện thoại: thanh điều hướng nằm trong ngăn kéo,
-   khi đóng thì chính logo (cùng vòng tròn 36px như trên thanh điều hướng) hiện ở góc trái trên của trang để mở lại. */
-html body .side-toggle{display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;border:0;border-radius:var(--r-pill);background:transparent;color:var(--logo-ink);cursor:pointer;
-  transition:background-color var(--ds-fast),box-shadow var(--ds-fast)}
-html body .side-toggle:hover{background:var(--ds-plate);box-shadow:inset 0 0 0 1px var(--ds-line-2)}
+/* Nút mở lại thanh bên ở đầu thanh trên của trang (thanh bên đang đóng): chính logo, cùng vòng tròn 36px như trong
+   tấm. */
+html body .side-toggle{display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;border:0;
+  border-radius:var(--r-pill);
+  background:transparent;color:var(--logo-ink);cursor:pointer;transition:background-color var(--ds-fast) var(--ds-ease);
+  animation:fadeIn .2s ease both}
+html body .side-toggle:hover{background:var(--row-hover)}
+html body .side-toggle:active{background:var(--row-press)}
 html body .side-toggle:focus-visible{outline:0;box-shadow:var(--ds-ring)}
-/* Logo ở thanh trên mở lại ngăn kéo: chỉ điện thoại (≤ 760px), nơi thanh điều hướng nằm trong ngăn kéo. Từ 761px thanh điều hướng luôn hiện,
-   logo đầu thanh (.rail-mark) mở bảng đoạn chat. */
 
-/* ---------------------------------------------------------------- điện thoại: thanh điều hướng + bảng đoạn chat là một ngăn kéo (z 65, trên lớp phủ z 64) */
-@media (max-width:760px){
-  html body .app>.shell-side{position:fixed;top:0;bottom:0;left:0;z-index:calc(var(--z-drawer) + 5);height:100%;width:min(336px,92vw);background:var(--sidebar);border-radius:0 var(--r-panel) var(--r-panel) 0;
-    box-shadow:0 20px 60px rgba(0,0,0,.25);transition:transform var(--ds-slow) var(--ds-ease),box-shadow var(--ds-slow)}
-  html body .app>.shell-side .sidebar{border-radius:var(--r-card)}
-  html body .app>.shell-side.closed{transform:translateX(calc(-100% - 12px));box-shadow:none}
-  html body .shell-side .sidebar,html body .shell-side.closed .sidebar{flex:1;width:auto;
-    margin:var(--side-y) 10px 10px 0;opacity:1;pointer-events:auto;--gl-fill:var(--ds-plate);--gl-blur:0px}
-  .rail{padding-top:calc(var(--side-y) + env(safe-area-inset-top));
-    padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+/* ---------------------------------------------------------------- ≤ 860px (NARROW của home.tsx): thanh bên là ngăn kéo
+   nổi trên lớp phủ (z 65 trên z 64), mặc định đóng, chọn một mục hay bấm lớp phủ thì đóng. Nền đặc, không kính: lớp phủ
+   tối không làm xám tấm. */
+@media (max-width:860px){
+  html body .app>aside.sidebar{position:fixed;top:0;bottom:0;left:0;z-index:calc(var(--z-drawer) + 5);
+    width:min(300px,calc(100vw - 40px));height:auto;margin:calc(var(--side-y) + env(safe-area-inset-top)) 0
+      calc(10px + env(safe-area-inset-bottom)) 10px;
+    box-shadow:0 20px 60px rgba(0,0,0,.25);transition:transform var(--side-t) var(--ds-ease),visibility 0s}
+  html body .app>aside.sidebar.closed{margin-left:10px;transform:translateX(calc(-100% - 24px));box-shadow:none;
+    transition:transform var(--side-t) var(--ds-ease),visibility 0s var(--side-t)}
 }
-
-/* ---------------------------------------------------------------- máy tính bảng dọc, cửa sổ hẹp (761–860px, NARROW của home.tsx): thanh điều hướng
-   luôn hiện trong dòng; bảng đoạn chat mặc định đóng, mở ra là bảng nổi cạnh thanh điều hướng, đè lên chat (không đẩy nội dung), trên lớp phủ tối
-   (U3). Khi mở, cả .shell-side nâng lên z 65 (trên lớp phủ z 64) để bảng nổi và thanh điều hướng bấm được khi lớp phủ đang hiện; bấm lớp phủ, chọn chat
-   hay đổi mục thì bảng đóng (JS). Trước đây (LIVE-1) cả thanh điều hướng cũng ẩn vào ngăn kéo như điện thoại: iPad dọc mất lối đi nhanh giữa các mục. */
-@media (min-width:761px) and (max-width:860px){
-  /* Chỉ nâng khi bảng đang mở: lúc đóng, thanh điều hướng ở z thường như máy tính để menu của ô soạn tin (model, micro, mức dùng…) mở dài sang
-     trái vẫn nằm trên nó. */
-  .app>.shell-side:not(.closed){z-index:calc(var(--z-drawer) + 5)}
-  /* Bảng đang mở: thanh điều hướng vẫn bấm được (nằm trên lớp phủ) nên giữ nền đặc, không để lớp phủ xám xuyên qua làm nó trông như bị tắt. */
-  html body .app>.shell-side:not(.closed) .rail{background:var(--bg)}
-  html body .app>.shell-side .sidebar{position:fixed;top:0;left:var(--rail-w);width:min(300px,calc(100vw - 96px));
-    height:calc(100% - var(--side-y) - var(--rail-g));margin:var(--side-y) 0 var(--rail-g);
-    --gl-fill:var(--ds-plate);--gl-blur:0px;box-shadow:0 20px 60px rgba(0,0,0,.25);
-    transition:transform var(--ds-slow) var(--ds-ease),box-shadow var(--ds-mid) var(--ds-ease),visibility 0s}
-  /* Mờ dần hai lớp kính và nội dung, không mờ dần chính bảng: độ mờ trên tổ tiên của lớp backdrop-filter làm lớp
-     làm mờ tắt trong lúc chuyển (bảng nháy trong suốt). */
-  html body .app>.shell-side .sidebar::before,html body .app>.shell-side .sidebar::after{
-    transition:opacity var(--ds-mid) var(--ds-ease)}
-  html body .app>.shell-side.closed .sidebar::before,html body .app>.shell-side.closed .sidebar::after{opacity:0}
-  html body .app>.shell-side.closed .sidebar{width:min(300px,calc(100vw - 96px));margin:var(--side-y) 0 var(--rail-g);
-    transform:translateX(-16px);visibility:hidden;box-shadow:none;
-    transition:transform var(--ds-slow) var(--ds-ease),box-shadow var(--ds-mid) var(--ds-ease),
-      visibility 0s var(--ds-slow)}
+@media (prefers-reduced-motion:reduce){
+  html body .app>aside.sidebar,html body .app>aside.sidebar.closed{transition:none}
+  .side-mark>span,.sidebar .nav-chev svg,.sidebar .sc-hint,html body .side-toggle{transition:none;animation:none}
 }
+html[data-motion="reduced"] body .app>aside.sidebar{transition:none}
 
 /* ---------------------------------------------------------------- trang chủ: ngày, lời chào canh trái, ô soạn tin, lối tắt */
 html body .hero{align-items:center;justify-content:center;padding:0 24px 13vh}
@@ -544,7 +540,8 @@ html body .st .st-go svg{transition:transform var(--ds-mid) var(--ds-ease)}
 .g-sel{transform-box:view-box;transform-origin:425px 89px;animation-name:g-sel}
 @keyframes g-sel{0%,18%{transform:none}40%,100%{transform:scale(1.109,1.15)}}
 .g-img{transform-box:view-box;transform-origin:428px 92px;animation-name:g-img}
-@keyframes g-img{0%,18%{transform:none;fill:var(--ds-sunken)}40%,57%{transform:scale(1.115,1.162);fill:var(--ds-sunken)}62%,94%{transform:scale(1.115,1.162);fill:#85867E}100%{transform:scale(1.115,1.162);fill:var(--ds-sunken)}}
+@keyframes g-img{0%,18%{transform:none;fill:var(--ds-sunken)}40%,57%{transform:scale(1.115,1.162);fill:var(--ds-sunken)}
+  62%,94%{transform:scale(1.115,1.162);fill:#858585}100%{transform:scale(1.115,1.162);fill:var(--ds-sunken)}}
 @keyframes g-h2{0%,18%{transform:none}40%,100%{transform:translateX(12px)}}
 @keyframes g-h3{0%,18%{transform:none}40%,100%{transform:translateY(12px)}}
 @keyframes g-h4{0%,18%{transform:none}40%,100%{transform:translate(12px,12px)}}
@@ -690,7 +687,8 @@ html body .sy-settings .s-body h3{display:block;letter-spacing:0}
 .sy-settings .s-body h3::after{display:none}
 .sy-settings .s-body h3 .muted{font-weight:460}
 /* Mọi mục bắt đầu cùng một độ cao dưới đường kẻ: chuyển mục không làm nội dung nhảy. */
-html[data-theme=dark] body .modal.settings{box-shadow:0 0 0 1px rgba(238,236,229,.11),0 4px 14px rgba(0,0,0,.4),0 1px 3px rgba(0,0,0,.3)}
+html[data-theme=dark] body .modal.settings{box-shadow:0 0 0 1px rgba(255,255,255,.11),0 4px 14px rgba(0,0,0,.4),0 1px
+  3px rgba(0,0,0,.3)}
 html body .sy-settings :is(.adm-head .d,.us-page>.d,.bn>p.d,.s-body>p.d){font-size:var(--fs-chat);line-height:20px;color:var(--ds-muted);max-width:68ch}
 
 /* Hàng cài đặt: các hàng liền nhau thành một tấm bo 16px, ngăn bằng kẻ mảnh; chữ bên trái, điều khiển bên phải, canh giữa theo chiều dọc. */
@@ -706,7 +704,7 @@ html body .sy-settings .sel{height:32px;gap:6px;box-shadow:inset 0 0 0 1px var(-
 /* Ô bị khóa (việc chỉ chủ sở hữu làm): viền nét đứt, nền trong, chữ nhạt — nhìn là biết không sửa được. */
 .field:disabled:not(.auth-root *),.sy-settings .field:disabled{cursor:not-allowed}
 html body .sy-settings .bg-sw{background:var(--ds-sunken);box-shadow:inset 0 0 0 1px var(--ds-line-2)}
-html body .sy-settings .bg-sw i{background:var(--ds-plate);box-shadow:0 1px 2px rgba(17,18,16,.25)}
+html body .sy-settings .bg-sw i{background:var(--ds-plate);box-shadow:0 1px 2px rgba(0,0,0,.25)}
 html body .sy-settings .bg-sw.on{background:var(--ds-inv);box-shadow:none}
 html body .sy-settings .bg-sw.on i{background:var(--ds-inv-fg)}
 /* Cài đặt hẹp: thanh mục chỉ còn icon, hàng tự xuống dòng. Đến 860px (NARROW) chứ không chỉ điện thoại: ở 768px (iPad dọc) thanh mục 236px
@@ -801,65 +799,41 @@ html body .cv-tools .icon-btn{width:32px;height:32px;border-radius:var(--r-pill)
   
 }
 
-/* Kính lỏng (liquid glass) của thanh điều hướng và bảng bên (lịch sử chat, công cụ Speech… ở mọi mục): cùng một
-   chất liệu, hai tấm cùng mép trên, mép dưới. Lớp phủ trong mờ + làm mờ 18px + tăng bão hoà; vệt sáng mảnh ở mép
-   trên và viền phản quang (--lg-rim, sáng ở đỉnh, tắt dần xuống giữa); viền trong 1px đọc được ở cả hai chế độ;
-   bóng đổ nhẹ. Làm mờ không bao giờ chuyển động (chỉ hai lớp tĩnh; danh sách chat cuộn bên trong tấm nên nền sau
-   không phải làm mờ lại). Chữ --ds-muted trên kính sáng (~#F4F3EF) ~6:1, trên kính tối (~#1B1C19) ~6,5:1. */
-:root{--rail-frame:74px;--rail-g:calc((var(--rail-w) - var(--rail-frame)) / 2);--lg-blur:18px;--lg-sat:1.6;
-  --lg-fill:rgba(250,249,245,.62);--lg-solid:var(--ds-plate);--lg-hi:rgba(255,255,255,.8);--lg-line:rgba(17,18,16,.07);
+/* Kính lỏng (liquid glass) của thanh bên và các bảng mở ra từ nó (menu tài khoản, nhóm công cụ Speech nằm trong tấm):
+   lớp phủ trong mờ trung tính + làm mờ 18px + tăng bão hoà; vệt sáng mảnh ở mép trên và viền phản quang (--lg-rim,
+   sáng ở đỉnh, tắt dần xuống giữa); viền trong 1px đọc được ở cả hai chế độ; bóng đổ nhẹ. Làm mờ không bao giờ chuyển
+   động (hai lớp tĩnh; danh sách cuộn bên trong tấm nên nền sau không phải làm mờ lại). Chữ --text-3 trên kính sáng
+   (~#F6F6F6) ~5:1, trên kính tối (~#1C1C1C) ~5,5:1. */
+:root{--lg-blur:18px;--lg-sat:1.6;
+  --lg-fill:rgba(246,246,246,.72);--lg-solid:var(--ds-plate);--lg-hi:rgba(255,255,255,.8);--lg-line:rgba(0,0,0,.07);
   --lg-rim:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.28) 14%,rgba(255,255,255,0) 46%,
     rgba(255,255,255,.22));
-  --lg-shadow:0 0 0 .5px rgba(17,18,16,.07),0 1px 2px rgba(17,18,16,.05),0 12px 30px -12px rgba(17,18,16,.2)}
-[data-theme="dark"]{--lg-fill:rgba(27,28,25,.66);--lg-hi:rgba(255,255,255,.1);--lg-line:rgba(238,236,229,.07);
+  --lg-shadow:0 0 0 .5px rgba(0,0,0,.07),0 1px 2px rgba(0,0,0,.05),0 12px 30px -12px rgba(0,0,0,.2)}
+[data-theme="dark"]{--lg-fill:rgba(27,27,27,.66);--lg-hi:rgba(255,255,255,.1);--lg-line:rgba(255,255,255,.07);
   --lg-rim:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.07) 14%,rgba(255,255,255,0) 46%,
     rgba(255,255,255,.05));
   --lg-shadow:0 0 0 .5px rgba(0,0,0,.5),0 1px 2px rgba(0,0,0,.3),0 14px 34px -12px rgba(0,0,0,.6)}
-/* Từ 761px thanh điều hướng là một khung viên thuốc rộng 74px: nhãn dài nhất "Autopilot" rộng 56px khi đang chọn
-   (chữ đậm hơn) vẫn còn ~9px mỗi bên, và nhãn không bao giờ rộng quá khung trừ 8px mỗi bên (.rail-l). Khung cách
-   mép cửa sổ --rail-g (web 6px; Synchro Desktop 9px vì cột rộng 92px để tâm trùng nhóm đèn). Bán kính đúng nửa
-   bề rộng nên hai đầu là nửa hình tròn; logo và ảnh đại diện (36px) nằm đúng tâm nửa hình tròn đó (cách khung
-   19px): đồng tâm, không góc nào lệch. Bảng bên bắt đầu cùng mép trên với khung; đầu bảng hạ nửa khung trừ 18px để
-   chữ synchro cùng đường tâm với logo, và thanh trên của trang cũng nằm trên đường tâm đó (--hdr-c). Điện thoại:
-   thanh điều hướng nằm trong ngăn kéo, không có khung. */
-@media (min-width:761px){
-  :root{--rail-w:calc(var(--rail-frame) + 12px);--side-y:6px;--hdr-c:calc(var(--side-y) + var(--rail-frame) / 2)}
-  .rail{padding:calc(var(--side-y) + var(--rail-frame) / 2 - 18px) 0 calc(var(--rail-g) + var(--rail-frame) / 2 - 18px)}
-  .rail::before,.rail::after{content:"";position:absolute;z-index:-1;top:var(--side-y);bottom:var(--rail-g);
-    left:var(--rail-g);width:var(--rail-frame);border-radius:calc(var(--rail-frame) / 2);pointer-events:none}
-  html body .shell-side .sidebar{margin-bottom:var(--rail-g);height:calc(100% - var(--side-y) - var(--rail-g))}
-  html body .shell-side .side-top{margin-top:calc(var(--rail-frame) / 2 - 18px)}
-}
-html body .shell-side .sidebar{isolation:isolate;background:transparent;border:0;box-shadow:var(--lg-shadow)}
-:is(.rail,.shell-side .sidebar)::before{background:var(--lg-fill);
-  -webkit-backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat));
-  backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat))}
-.rail::before{box-shadow:var(--lg-shadow),inset 0 1px 0 var(--lg-hi),inset 0 0 0 1px var(--lg-line)}
-.shell-side .sidebar::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+.app>aside.sidebar::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+  background:var(--lg-fill);-webkit-backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat));
+  backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat));
   box-shadow:inset 0 1px 0 var(--lg-hi),inset 0 0 0 1px var(--lg-line)}
-.shell-side .sidebar::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none}
-:is(.rail,.shell-side .sidebar)::after{padding:1px;background:var(--lg-rim);
+.app>aside.sidebar::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1px;
+  background:var(--lg-rim);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
   mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
-  :is(.rail,.shell-side .sidebar)::before{background:var(--lg-solid)}
+  .app>aside.sidebar::before{background:var(--lg-solid)}
 }
 @media (prefers-reduced-transparency:reduce){
-  :is(.rail,.shell-side .sidebar)::before{background:var(--lg-solid);-webkit-backdrop-filter:none;backdrop-filter:none}
-  :is(.rail,.shell-side .sidebar)::after{display:none}
+  .app>aside.sidebar::before{background:var(--lg-solid);-webkit-backdrop-filter:none;backdrop-filter:none}
+  .app>aside.sidebar::after{display:none}
 }
 @media (prefers-contrast:more){
-  :is(.rail,.shell-side .sidebar)::before{background:var(--lg-solid);box-shadow:inset 0 0 0 1px var(--ds-line-2)}
+  .app>aside.sidebar::before{background:var(--lg-solid);box-shadow:inset 0 0 0 1px var(--ds-line-2)}
 }
-/* 761–860px: bảng nổi đè lên chữ của chat, nên lớp phủ dày hơn (90%) với cùng độ mờ. */
-@media (min-width:761px) and (max-width:860px){
-  :root{--lg-fill:rgba(250,249,245,.9)}
-  [data-theme="dark"]{--lg-fill:rgba(27,28,25,.9)}
-}
-/* Điện thoại: bảng nằm trong ngăn kéo đặc, không cần kính; thanh điều hướng không có khung. */
-@media (max-width:760px){
-  .shell-side .sidebar::before{background:var(--ds-plate);-webkit-backdrop-filter:none;backdrop-filter:none}
-  .shell-side .sidebar::after,.rail::before,.rail::after{display:none}
+/* ≤ 860px: ngăn kéo nổi trên lớp phủ tối, nền đặc (kính trên lớp phủ trông xám bẩn). */
+@media (max-width:860px){
+  .app>aside.sidebar::before{background:var(--ds-plate);-webkit-backdrop-filter:none;backdrop-filter:none}
 }
 /* Mục menu nhiều dòng (model "Tự động" có mô tả, model có dòng phụ): giãn theo nội dung, đệm trên dưới 8px. */
 html body .menu-item:is(.mrow,:has(.item-sub)){padding-top:8px;padding-bottom:8px}
@@ -1022,9 +996,6 @@ html body .pick-chip .icon-btn{width:20px;height:20px;border-radius:var(--r-pill
 /* Nút micro tách đôi: mũi tên là vòng tròn 22px cách viền viên thuốc 5px mọi phía, cùng tâm với đầu tròn bên phải (16 = 11 + 5). */
 html body .mic-wrap{padding:0 5px 0 0}
 html body .mic-wrap .chev{width:22px;height:22px}
-/* Thanh điều hướng: biểu tượng cố định; rê chuột hiện nền ô, bấm thì nền đậm hơn (không đổi cỡ, không nảy). */
-html body .rail .nav-item .rail-ic{
-  transition:background-color var(--ds-fast) var(--ds-ease),color var(--ds-fast) var(--ds-ease)}
 /* Phân trang gọn (thanh bên, chỗ hẹp): chữ nhỏ, nút 28px. */
 html body .adm-pager.compact{min-height:28px;margin:6px 4px 2px;gap:8px}
 .adm-pager.compact .adm-pg-n{font-size:var(--fs-1)}
@@ -1047,15 +1018,15 @@ html body .main>.thread{padding-bottom:calc(var(--dock-h,124px) + 20px)}
 html body .main>.scroll-down{bottom:calc(var(--dock-h,124px) + 8px)}
 
 /* Đoạn chat có câu trả lời đang chạy ở nền: chấm nhịp ở cuối hàng (rê chuột thì nhường chỗ cho nút ⋯). */
-.shell-side .chat-item:has(.ct-run){padding-right:30px}
+.sidebar .chat-item:has(.ct-run){padding-right:30px}
 .chat-item .ct-run{position:absolute;right:13px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:var(--ds-ink);transition:opacity .15s}
 .chat-item .ct-run::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1.5px solid var(--ds-ink);opacity:0;animation:ct-run 1.6s var(--ds-ease) infinite}
 @keyframes ct-run{0%{transform:scale(.5);opacity:.5}100%{transform:scale(1.25);opacity:0}}
 .chat-wrap:hover .ct-run{opacity:0}
 /* Đoạn chat đang chờ bạn duyệt: thấy được khi đang ở đoạn chat khác. */
-.shell-side .chat-item:has(.ct-need){padding-right:84px}
+.sidebar .chat-item:has(.ct-need){padding-right:84px}
 .chat-item .ct-need{position:absolute;right:8px;top:50%;translate:0 -50%;max-width:72px;height:18px;padding:0 7px;border-radius:999px;background:var(--ds-warn);color:#fff;font-size:var(--fs-1);font-weight:600;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .15s}
-[data-theme="dark"] .chat-item .ct-need{color:#111210}
+[data-theme="dark"] .chat-item .ct-need{color:#111111}
 .chat-wrap:hover .ct-need{opacity:0}
 .turn-undo{margin-top:-14px}
 @media (prefers-reduced-motion:reduce){.chat-item .ct-run::after{animation:none}}
@@ -1152,8 +1123,9 @@ html body .scan-modal .scan-tabs>button{display:inline-flex;align-items:center;g
    vẫn có mũi tên tự vẽ căn giữa theo chiều dọc, cách viền phải 12px, không dùng mũi tên mặc định nằm sát phần bo. */
 :where(select:not(.auth-root *)){-webkit-appearance:none;appearance:none;cursor:pointer;text-overflow:ellipsis;padding-right:32px;
   background-image:var(--sel-arrow);background-position:right 12px center;background-size:12px 12px;background-repeat:no-repeat}
-:root{--sel-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5l3 3 3-3' stroke='%235F6058' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-[data-theme="dark"]{--sel-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5l3 3 3-3' stroke='%239C9D95' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+:root{--sel-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5l3 3 3-3' stroke='%235F5F5F' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+[data-theme="dark"]{
+  --sel-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5l3 3 3-3' stroke='%239D9D9D' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 
 /* Màn cảm ứng (pointer: coarse): vùng bấm tối thiểu 44×44 cho nút biểu tượng, mục menu, mục điều hướng (WCAG 2.5.5).
    Tiền tố html body … :not(.auth-root *) cùng dạng các luật phía trên (vd. .menu-item min-height:32px) và đứng sau nên thắng; trang đăng nhập cũng áp dụng. */
@@ -1175,12 +1147,6 @@ html body :is(.group,.pl-seg):not(.auth-root *)>button{border-radius:var(--r-pil
 html body :is(.group,.pl-seg):not(.auth-root *)>button:hover{color:var(--ds-ink)}
 html body :is(.group,.pl-seg):not(.auth-root *)>button.on{color:var(--ds-inv-fg)}
 html[data-tips="js"] [data-tip]:hover::after{content:none;display:none}
-html body .rail .nav-item:not(.auth-root *){background:transparent;box-shadow:none;scale:none}
-html body .shell-side .chat-item.active{background:color-mix(in srgb,var(--ds-plate) 92%,transparent);box-shadow:inset 0 0 0 1px var(--ds-line)}
-.shell-side .side-tools .nav-item.active{box-shadow:inset 0 0 0 1px var(--ds-line)}
-@media (min-width:761px){
-.side-toggle{display:none}
-}
 .d-l{animation-timing-function:linear}
 .d-cur{animation-timing-function:linear}
 @media (prefers-reduced-motion:reduce){
@@ -1256,8 +1222,8 @@ html body textarea.field:not(.auth-root *),html body .sy-settings textarea.field
      không dịch).
    - Thời gian 0,16 giây; không chuyển động khi người dùng giảm chuyển động. Bàn phím: vòng mực 60% cách nút 2px ở
      mọi nút (mục menu, mục danh sách: vòng nằm bên trong mục để không chạm viền của menu).
-   Biến hình icon (logo thanh điều hướng, icon công cụ Speech) vẫn giữ: đổi hình, không đổi cỡ.
-   tests/ui/railglass.mjs canh luật này. */
+   Biến hình icon (logo đầu thanh bên, icon công cụ Speech) vẫn giữ: đổi hình, không đổi cỡ.
+   tests/ui/sideglass.mjs canh luật này. */
 :is(.btn,.chip,.seg,.seg button,.icon-btn,.send,.scroll-down,.menu-item,.nav-item,.chat-item,.hero-chip,.cv-card,
   .art-tile,.art-card,.sp-tcard,.sp-qcard,.plan,.tpl,.dl-main,.dl-store,.cp-sw,.sp-mic,.sp-orbplay,
   .vm-btn):is(:hover,:active,[data-press]){scale:none}
@@ -1265,9 +1231,9 @@ html body textarea.field:not(.auth-root *),html body .sy-settings textarea.field
 .seg button:not(.on):not(:disabled):active{background:var(--ds-press)}
 /* Tab đang chọn của menu + (Skill | Connectors): thẻ đặc trên rãnh nhạt, như nút chọn đoạn của khung trình duyệt. */
 .menu .cm-tabs button.on{color:var(--ds-ink);font-weight:520;background:var(--ds-thumb);
-  box-shadow:0 1px 3px rgba(17,18,16,.14),inset 0 0 0 .5px rgba(17,18,16,.08)}
+  box-shadow:0 1px 3px rgba(0,0,0,.14),inset 0 0 0 .5px rgba(0,0,0,.08)}
 [data-theme="dark"] .menu .cm-tabs button.on{background:color-mix(in srgb,var(--ds-ink) 16%,var(--ds-plate));
-  box-shadow:0 1px 4px rgba(0,0,0,.45),inset 0 0 0 .5px rgba(238,236,229,.14)}
+  box-shadow:0 1px 4px rgba(0,0,0,.45),inset 0 0 0 .5px rgba(255,255,255,.14)}
 :is(.chip,.btn:not(.dark):not(.danger)):not(:where(.auth-root *)):not(:disabled):hover{
   box-shadow:inset 0 0 0 1px var(--ds-line-2)}
 html body .btn.dark:not(:where(.auth-root *)):not(:disabled):hover{
@@ -1283,7 +1249,7 @@ html body :is(.btn,.chip,.icon-btn,.seg button,.hero-chip,.send,.scroll-down,.cv
 html body :is(.menu-item,.chat-item,.sidebar .nav-item):not(.auth-root *):focus-visible{
   outline:1.5px solid color-mix(in srgb,var(--ds-ink) 60%,transparent);outline-offset:-2px}
 @media (prefers-reduced-motion:reduce){
-  :is(.btn,.chip,.seg button,.icon-btn,.menu-item,.nav-item,.chat-item,.hero-chip,.cv-card,.art-tile,.rail-ic){
+  :is(.btn,.chip,.seg button,.icon-btn,.menu-item,.nav-item,.chat-item,.hero-chip,.cv-card,.art-tile,.side-mark>span){
     transition:none}
 }
 }

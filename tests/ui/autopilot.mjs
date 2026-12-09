@@ -201,7 +201,9 @@ try {
       const head = await ev(`[".tk-top h1", ".tk-top p"].map((s) => document.querySelector(s)?.textContent)`);
       ok(head[0] === "Autopilot" && /tắt tab hay gập máy/.test(head[1] ?? ""), `${tag}: tiêu đề và dòng giới thiệu`,
         head);
-      if (!v.mobile) ok(await ev(`!!${byText(".rail .nav-item", "Autopilot")}`), `${tag}: thanh bên có mục Autopilot`);
+      if (!v.mobile) {
+        ok(await ev(`!!${byText(".sidebar .nav .nav-item", "Autopilot")}`), `${tag}: thanh bên có mục Autopilot`);
+      }
       await sleep(600);
       await shot(`${tag}-1-trang`);
 

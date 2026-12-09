@@ -139,10 +139,13 @@ export function useShortcuts(o: {
         // Màn hẹp (≤ 860px): bảng đoạn chat nổi / ngăn kéo điện thoại nằm trên lớp phủ tối như một hộp thoại, Esc đóng nó khi không còn lớp nào
         // trên nó (menu đã tự đóng ở a11y.ts, hộp thoại ở trên). Đang gõ trong bảng (đổi tên, tìm) thì Esc là của ô đó. Tiêu điểm về nút đã mở bảng.
         const tgt = e.target as HTMLElement | null;
-        if (!ov.length && x.isOpen() && x.narrow() && !tgt?.closest?.(".shell-side :is(input,textarea,select,[contenteditable=true])")) {
-          const inSide = !!document.activeElement?.closest(".shell-side") || document.activeElement === document.body;
+        const typing = tgt?.closest?.(".app>aside.sidebar :is(input,textarea,select,[contenteditable=true])");
+        if (!ov.length && x.isOpen() && x.narrow() && !typing) {
+          const act = document.activeElement;
+          const inSide = !!act?.closest(".app>aside.sidebar") || act === document.body;
           x.setOpen(false);
-          if (inSide) requestAnimationFrame(() => document.querySelector<HTMLElement>(window.matchMedia("(max-width: 760px)").matches ? ".side-toggle" : ".rail-mark")?.focus({ preventScroll: true }));
+          const back = () => document.querySelector<HTMLElement>(".side-toggle")?.focus({ preventScroll: true });
+          if (inSide) requestAnimationFrame(back);
         }
         x.escape(); useSideUi.getState().closeMenus(); }
       else if (mod && k === "k") { e.preventDefault(); palBuf.current = ""; palArmed.current = true; x.openSearch(); }

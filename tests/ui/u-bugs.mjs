@@ -93,7 +93,8 @@ const home = async (size, hash = "") => {
   await setSize(size);
   await P("Page.navigate", { url: "about:blank" }); await sleep(100);
   await P("Page.navigate", { url: `${B}/?ub=${++navN}${hash}` });
-  if (!(await until(`!!document.querySelector("#main") && !!document.querySelector(".rail")`, 40000))) throw new Error("app không mở được");
+  if (!(await until(`!!document.querySelector("#main") && !!document.querySelector(".app>aside.sidebar")`,
+    40000))) throw new Error("app không mở được");
   await sleep(900);
 };
 // Chạy biểu thức trong khung iframe (khung xem tệp Office: srcdoc, sandbox): cùng tiến trình thì qua thế giới cô lập của khung,
@@ -157,11 +158,13 @@ const unseedServer = async () => {
   else console.log(`  (đã xóa ${SEED_IDS.length} đoạn chat mẫu)`);
 };
 const row = (title) => `[...document.querySelectorAll(".chat-wrap")].find((w) => w.querySelector(".ct-t")?.textContent === ${JSON.stringify(title)})`;
-const panelSel = (size) => (size === "mobile" ? ".app>.shell-side" : ".app aside.sidebar");
-const isClosed = `!!document.querySelector(".shell-side.closed")`;
+const panelSel = () => ".app>aside.sidebar";
+const isClosed = `!!document.querySelector(".app>aside.sidebar.closed")`;
 const openPanel = async () => {
   if (!(await ev(isClosed))) return;
-  await click(`[...document.querySelectorAll(".side-toggle,.rail-mark")].find((e) => ${VIS}(e))`, "nút mở thanh bên");
+  // Nút logo vừa gắn vào thanh trên (mở đoạn chat mới) còn đang hiện dần từ độ mờ 0: chờ nó thấy được rồi mới bấm.
+  await until(`[...document.querySelectorAll(".side-toggle")].some((e) => ${VIS}(e))`, 3000);
+  await click(`[...document.querySelectorAll(".side-toggle")].find((e) => ${VIS}(e))`, "nút mở thanh bên");
   await until(`!${isClosed}`, 3000); await sleep(450);
 };
 
@@ -247,7 +250,9 @@ try {
       const st = await ev(`(() => { const p = document.querySelector(${JSON.stringify(panel)}), r = p.getBoundingClientRect(), s = document.querySelector(".side-scrim"), m = document.querySelector("#main").getBoundingClientRect();
         let covered = 0, n = 0; for (let x = Math.max(r.left, 0) + 16; x < Math.min(r.right, innerWidth) - 8; x += 40) for (let y = r.top + 40; y < r.bottom - 20; y += 80) { n++; const t = document.elementFromPoint(x, y); if (!t || !p.contains(t)) covered++; }
         const out = document.elementFromPoint(innerWidth - 20, innerHeight / 2);
-        return { open: !document.querySelector(".shell-side.closed"), w: Math.round(r.width), scrim: !!s && ${VIS}(s), scrimHit: !!out && !!out.closest(".side-scrim"), covered, n, mainLeft: Math.round(m.left) }; })()`);
+        return { open: !document.querySelector(".app>aside.sidebar.closed"), w: Math.round(r.width), scrim: !!s
+          && ${VIS}(s), scrimHit: !!out && !!out.closest(".side-scrim"), covered, n, mainLeft: Math.round(m.left) };
+          })()`);
       ok(st.open && st.w > 150, `${size}: bấm nút mở → thanh hiện ra`, st);
       ok(st.scrim && st.scrimHit, `${size}: có lớp phủ tối phủ phần còn lại của màn hình`, st);
       ok(st.covered === 0, `${size}: thanh nằm trên lớp phủ (không bị phủ xám, bấm được)`, st);
@@ -259,6 +264,22 @@ try {
       await openPanel();
       await mouse(W - 20, Math.round(H / 2));
       ok(await until(`${isClosed} && !document.querySelector(".side-scrim")`, 3000), `${size}: bấm lớp phủ → thanh đóng`);
+    }
+    // Ngưỡng của CSS và của JS (NARROW 860px, home.tsx) khớp nhau, đo bằng kiểu đã tính: 860px là ngăn kéo cố định
+    // đóng sẵn (z 65, trên lớp phủ z 64); 861px là tấm nằm trong dòng, mở sẵn, phần chính bắt đầu sau tấm.
+    for (const [w, drawer] of [[860, true], [861, false]]) {
+      await home({ width: w, height: 900, deviceScaleFactor: 1, mobile: false });
+      const st = await ev(`(() => { const p = document.querySelector(".app>aside.sidebar"), cs = getComputedStyle(p);
+        return { pos: cs.position, z: cs.zIndex, closed: p.classList.contains("closed"),
+          main: Math.round(document.querySelector("#main").getBoundingClientRect().left) }; })()`);
+      ok(drawer ? st.pos === "fixed" && st.z === "65" && st.closed && st.main === 0
+        : st.pos === "relative" && !st.closed && st.main === 300,
+      `${w}px: ${drawer ? "ngăn kéo cố định z 65, đóng sẵn" : "tấm trong dòng, mở sẵn, phần chính từ x = 300"}`, st);
+      if (drawer) {
+        await openPanel();
+        const z = await ev(`getComputedStyle(document.querySelector(".side-scrim")).zIndex`);
+        ok(z === "64", `${w}px: lớp phủ z 64, ngay dưới ngăn kéo`, z);
+      }
     }
   });
 
@@ -305,11 +326,12 @@ try {
   // U6 — mỗi mục có địa chỉ riêng: #v=… khi đổi mục, Back / Forward quay đúng mục, mở thẳng link #v= / #s=; Cài đặt không chèn mục lịch sử.
   await run("U6", "địa chỉ #v= / #s= và nút Back", async () => {
     await home("desktop");
-    const cur = `[...document.querySelectorAll(".rail .nav-item[aria-current=page]")].map((e) => e.getAttribute("data-nav") || (e.classList.contains("rail-new") ? "new" : "?")).join()`;
+    const cur = `[...document.querySelectorAll(".sidebar .nav .nav-item[aria-current=page]")]
+      .map((e) => e.getAttribute("data-nav") || (e.classList.contains("nav-new") ? "new" : "?")).join()`;
     ok((await ev(`location.hash`)) === "", "trang Mới: địa chỉ không có #v=");
-    await click(`document.querySelector(".rail [data-nav=projects]")`, "Dự án");
+    await click(`document.querySelector(".sidebar .nav [data-nav=projects]")`, "Dự án");
     ok(await until(`location.hash === "#v=projects"`, 4000), "bấm Dự án → #v=projects", await ev(`location.hash`));
-    await click(`document.querySelector(".rail [data-nav=autopilot]")`, "Autopilot");
+    await click(`document.querySelector(".sidebar .nav [data-nav=autopilot]")`, "Autopilot");
     ok(await until(`location.hash === "#v=autopilot"`, 4000), "bấm Autopilot → #v=autopilot",
       await ev(`location.hash`));
     await ev(`history.back()`);
@@ -332,7 +354,7 @@ try {
     // Mở Cài đặt là một mục lịch sử (LIVE-8, hashnav.ts): Back lúc Cài đặt đang mở chỉ đóng Cài đặt, về đúng trang đã mở nó — thay thế mục
     // của trang đó thì Back bỏ qua luôn trang ấy. Đóng bằng Esc thì app history.back() bỏ mục #s= vừa thêm, nên Back sau đó không mở lại Cài đặt.
     await home("desktop");
-    await click(`document.querySelector(".rail [data-nav=autopilot]")`, "Autopilot");
+    await click(`document.querySelector(".sidebar .nav [data-nav=autopilot]")`, "Autopilot");
       await until(`location.hash === "#v=autopilot"`, 4000);
     await key(",", "Comma", 188, 4 | 8);
     ok(await until(`!!document.querySelector(".modal.settings") && location.hash.startsWith("#s=")`, 6000), "⇧⌘, → Cài đặt mở, địa chỉ #s=<mục>", await ev(`location.hash`));
@@ -363,7 +385,7 @@ try {
         return { label: b.getAttribute("aria-label") || "", text: t && ${VIS}(t) ? t.textContent.replace(/\\s+/g, " ").trim() : "", value: (c?.textContent ?? "").split(":").slice(1).join(":").replace(/\\s+/g, " ").trim() }; };
       return { mode: one(mode, ".cv-mb-t"), perm: one(perm, ".cv-mb-t"), model: one(model, ".mp-lbl") }; })()`;
     await home("desktop");
-    await click(`document.querySelector(".rail [data-nav=code]")`, "Code");
+    await click(`document.querySelector(".sidebar .nav [data-nav=code]")`, "Code");
     if (!(await until(`!!document.querySelector(".cv-under .cv-modebtn")`, 20000))) throw new Error("màn Code không có hàng nút dưới ô soạn");
     await sleep(500);
     const w = await ev(B3);
@@ -463,9 +485,10 @@ try {
     await P("Fetch.enable", { patterns: [{ urlPattern: "*/api/speech/plan*", requestStage: "Request" }] });
     try {
       await home("desktop");
-      if (!(await ev(`!!document.querySelector(".rail [data-nav=speech]")`))) { skipped("U12 trang Speech", "tài khoản thử không có mục Speech"); return; }
+      if (!(await ev(`!!document.querySelector(".sidebar .nav [data-nav=speech]")`))) { skipped("U12 trang Speech",
+        "tài khoản thử không có mục Speech"); return; }
       const t0 = Date.now();
-      await click(`document.querySelector(".rail [data-nav=speech]")`, "Speech");
+      await click(`document.querySelector(".sidebar .nav [data-nav=speech]")`, "Speech");
       // Chờ mã trang Speech (tải chậm, trước đó là vòng xoay chung) thay vì 700ms cố định; gói vẫn đang bị giữ nên vẫn đo đúng lúc chờ.
       // Vẫn giữ đúng ngưỡng của U12: bố cục phải hiện trong 2 giây kể từ lúc bấm.
       await until(`!!document.querySelector(".sp-home")`, 10000);

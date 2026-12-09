@@ -2,13 +2,13 @@
 // Bảng đoạn chat ở thanh bên (blueprint B2): tách khỏi home.tsx thành component memo. Tự đăng ký danh sách đoạn chat rút gọn
 // (selectSideList: không có tin nhắn, dòng không đổi thì giữ đúng đối tượng), dự án và trạng thái menu (useSideUi), nên mẩu chữ đang chảy
 // không làm nó vẽ lại. Prop là giá trị đơn từ Home cùng một ref hàm (hx: luôn là bản mới nhất của Home, đọc lúc bấm, không lúc vẽ).
-// DOM và tên lớp giữ nguyên như khi còn nằm trong home.tsx: CSS của ngăn kéo điện thoại, thanh bên thu gọn và các bài kiểm giao diện dựa vào đó.
-// Phần bọc .shell-side (tự đóng ngăn kéo khi chọn mục), thanh điều hướng và lớp phủ tối vẫn ở Home.
-import { memo, useMemo, useState } from "react";
+// Chỉ phần danh sách (.chat-scroll): tấm thanh bên (aside.sidebar: logo, mục điều hướng, tài khoản), việc tự đóng
+// ngăn kéo khi chọn mục và lớp phủ tối ở Home. Synchro và Synchro Code là hai không gian riêng: ở Code danh sách là
+// phiên code, ở mọi trang khác là đoạn chat; không bao giờ trộn hai loại.
+import { memo, useMemo, useState, type ReactNode } from "react";
 import * as I from "./icons";
 import { tr, useLangReady } from "./i18n";
 import { Menu } from "./ui";
-import { Wordmark } from "./brand";
 import { BulkBar, BulkCheck, bulkRow, useBulk, type BulkAct } from "./bulk";
 import { Pager, usePage } from "./pager";
 import { lazyView } from "./lazy";
@@ -25,9 +25,41 @@ import { sameList, selectSideList, useChatState, useChatStore, useSideUi, type S
 import type { CodeItem, View } from "./hometypes";
 import { Spinner } from "./spinner";
 
-// Công cụ Speech ở thanh bên: danh mục công cụ chỉ tải khi đang ở Speech (blueprint B3.3).
+// Công cụ Speech dưới mục Speech: danh mục công cụ chỉ tải khi mở nhóm Speech.
 const SpeechSideTools = lazyView(() => import("./speech/sidetools").then((m) => m.SpeechSideTools), null);
 const ProjMenu = lazyView(() => import("./projects").then((m) => m.ProjMenu), null);
+
+/** Nhãn nhóm gập được của thanh bên (Đã ghim, Phiên code, Đoạn chat và tác vụ…), after: nút ở cuối nhãn. */
+function SecHead({ open, toggle, label, after }: {
+  open: boolean; toggle: () => void; label: ReactNode; after?: ReactNode;
+}) {
+  return (
+    <div className="section-label sec-toggle">
+      <button className="sec-btn" onClick={toggle}>
+        <span>{label}</span><span className={`sec-chev ${open ? "open" : ""}`}><I.Chevron size={14} /></span>
+      </button>
+      {after}
+    </div>
+  );
+}
+
+/** Nhóm công cụ Speech gập dưới mục Speech (pref spOpen); tool: công cụ đang mở (null khi không ở Speech). */
+export const SpeechFold = memo(function SpeechFold({ open, tool, pick }: {
+  open: boolean; tool: SpeechTool | null; pick: (t: SpeechTool) => void;
+}) {
+  // Công cụ hiện theo gói ElevenLabs: chỉ quét khi nhóm đang mở hoặc đang ở Speech.
+  const plan = useSpeechPlan(open || tool !== null);
+  // Đã mở một lần thì giữ nội dung lúc gập lại, để nhóm co dần thay vì biến mất ngay.
+  const [seen, setSeen] = useState(open);
+  if (open && !seen) setSeen(true);
+  return (
+    <div className={`fold ${open ? "open" : ""}`} inert={!open}>
+      <div className="nav-sub" aria-label="Công cụ Speech">
+        {seen && <SpeechSideTools plan={plan} tool={tool ?? "home"} pick={pick} />}
+      </div>
+    </div>
+  );
+});
 
 // Trạng thái phiên: đang chạy, cần bạn (hỏi lại / chờ duyệt / gặp lỗi / bị dừng), chờ xem lại (có thay đổi chưa commit / chưa push / PR chờ duyệt), xong.
 function CodeBadge({ c }: { c: CodeItem }) {
@@ -61,12 +93,10 @@ export function useTagsAll() {
 
 type SideItem = { k: "chat"; c: SideChat } | { k: "code"; c: CodeItem };
 
-export const Sidebar = memo(function Sidebar({ view, cur, curProj, codeCur, codeList, approvalChat, speech, hx }: {
+export const Sidebar = memo(function Sidebar({ view, cur, curProj, codeCur, codeList, approvalChat, hx }: {
   view: View; cur: number | null; curProj: number | null; codeCur: number | null; codeList: CodeItem[];
   /** Đoạn chat có thẻ duyệt công cụ đang chờ (connector): nhãn "Cần bạn" dù lượt đó đã xong ở máy chủ hay chưa. */
   approvalChat: number | null;
-  /** Đang ở Speech và tài khoản được dùng Speech: hiện công cụ Speech. */
-  speech: boolean;
   hx: React.RefObject<SideActs>;
 }) {
   countRender("Sidebar");
@@ -79,10 +109,6 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, codeCur, code
   const { setChats, setCur, togglePin, setChatTags } = useChatStore.getState();
   const { chatMenu, codeMenu, pickTag, pickProj, renaming, tagFilter } = useSideUi();
   const { setChatMenu, setCodeMenu, setPickTag, setPickProj, setRenaming, setTitleMenu, setTagFilter } = useSideUi.getState();
-  const [spTool, setSpTool] = usePref<SpeechTool>("spTool", "home");
-  const [spOpen] = usePref("spOpen", false);
-  // Công cụ Speech ở thanh bên hiện theo gói ElevenLabs (chỉ quét khi đã mở Speech).
-  const spPlan = useSpeechPlan(view === "speech" || spOpen);
   const [pjClosed, setPjClosed] = usePref<Record<number, boolean>>("pjClosed", {});
   const [pinOpen, setPinOpen] = usePref("pinOpen", true);
   const [recentOpen, setRecentOpen] = usePref("recentOpen", true);
@@ -97,8 +123,12 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, codeCur, code
   const tagsAll = useMemo(() => allTags(visible), [visible]);
   // Thẻ đang lọc không còn đoạn chat nào (vừa gỡ thẻ cuối): thôi lọc.
   const tagOn = tagFilter && tagsAll.some((t) => tagKey(t.tag) === tagKey(tagFilter)) ? tagFilter : null;
-  // Chọn hàng loạt ở thanh bên: đoạn chat và phiên code (ghim, đưa vào dự án, lưu trữ, xóa nhiều mục cùng lúc).
-  const sideItems: SideItem[] = [...codeList.map((c) => ({ k: "code" as const, c })), ...visible.map((c) => ({ k: "chat" as const, c }))];
+  // Ở Code chỉ có phiên code, ở nơi khác chỉ có đoạn chat.
+  const code = view === "code";
+  // Chọn hàng loạt ở thanh bên: đoạn chat hoặc phiên code (ghim, đưa vào dự án, lưu trữ, xóa nhiều mục cùng lúc).
+  const sideItems: SideItem[] = code
+    ? codeList.map((c) => ({ k: "code" as const, c }))
+    : visible.map((c) => ({ k: "chat" as const, c }));
   const sb = useBulk(sideItems, (it) => `${it.k}:${it.c.id}`);
   // Thanh bên: danh sách dài chia trang gọn (đoạn chat 20 / trang, phiên code 10 / trang), không phải cuộn mãi.
   const pinPj = new Set(projects.filter((p) => p.pinned && !p.archived).map((p) => p.id));
@@ -215,11 +245,44 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, codeCur, code
       </div>
     );
   };
+  const codeLists = () => {
+    const codePinned = codeList.filter((c) => c.pinned && !c.archived);
+    const codeArch = codeList.filter((c) => c.archived);
+    return (
+      <div className="chat-scroll">
+        {codePinned.length > 0 && (
+          <>
+            <SecHead open={pinOpen} toggle={() => setPinOpen(!pinOpen)} label="Đã ghim" />
+            <div className={`fold ${pinOpen ? "open" : ""}`}>
+              <div className="chat-list">{codePinned.map(codeRow)}</div>
+            </div>
+          </>
+        )}
+        <SecHead open={codeOpen} toggle={() => setCodeOpen(!codeOpen)} label="Phiên code" after={bulkBtn} />
+        <div className={`fold ${codeOpen ? "open" : ""}`}>
+          <div>
+            <div className="chat-list">
+              {!pgCode.total && <div className="muted side-empty">Chưa có phiên code nào</div>}
+              {pgCode.items.map(codeRow)}
+            </div>
+            {sidePager(pgCode)}
+          </div>
+        </div>
+        {codeArch.length > 0 && (
+          <>
+            <SecHead open={archOpen} toggle={() => setArchOpen(!archOpen)}
+              label={<>Code đã lưu trữ · {codeArch.length}</>} />
+            <div className={`fold ${archOpen ? "open" : ""}`}>
+              <div><div className="chat-list code-arch">{pgArch.items.map(codeRow)}</div>{sidePager(pgArch)}</div>
+            </div>
+          </>
+        )}
+        <BulkBar b={sb} acts={sideActs} noun="mục" compact />
+      </div>
+    );
+  };
   const list = () => {
     const pinned = visible.filter((c) => c.pinned && !nested(c));
-    const codePinned = codeList.filter((c) => c.pinned && !c.archived);
-    const codeRest = codeList.filter((c) => !c.pinned && !c.archived);
-    const codeArch = codeList.filter((c) => c.archived);
     if (tagOn) {
       const hit = visible.filter((c) => hasTag(c.tags, tagOn));
       return (
@@ -233,31 +296,24 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, codeCur, code
     return (
       <div className="chat-scroll">
         <TagFilter all={tagsAll} cur={null} onPick={setTagFilter} />
-        {(pinned.length > 0 || pinProjs.length > 0 || codePinned.length > 0) && (
+        {(pinned.length > 0 || pinProjs.length > 0) && (
           <>
-            <div className="section-label sec-toggle"><button className="sec-btn" onClick={() => setPinOpen(!pinOpen)}><span>Đã ghim</span><span className={`sec-chev ${pinOpen ? "open" : ""}`}><I.Chevron size={14} /></span></button></div>
-            <div className={`fold ${pinOpen ? "open" : ""}`}><div className="chat-list">{pinProjs.map(projRow)}{codePinned.map(codeRow)}{pinned.map(row)}</div></div>
+            <SecHead open={pinOpen} toggle={() => setPinOpen(!pinOpen)} label="Đã ghim" />
+            <div className={`fold ${pinOpen ? "open" : ""}`}>
+              <div className="chat-list">{pinProjs.map(projRow)}{pinned.map(row)}</div>
+            </div>
           </>
         )}
-        {codeRest.length > 0 && (
-          <>
-            <div className="section-label sec-toggle"><button className="sec-btn" onClick={() => setCodeOpen(!codeOpen)}><span>Code</span><span className={`sec-chev ${codeOpen ? "open" : ""}`}><I.Chevron size={14} /></span></button></div>
-            <div className={`fold ${codeOpen ? "open" : ""}`}><div><div className="chat-list">{pgCode.items.map(codeRow)}</div>{sidePager(pgCode)}</div></div>
-          </>
-        )}
-        {codeArch.length > 0 && (
-          <>
-            <div className="section-label sec-toggle"><button className="sec-btn" onClick={() => setArchOpen(!archOpen)}><span>Code đã lưu trữ · {codeArch.length}</span><span className={`sec-chev ${archOpen ? "open" : ""}`}><I.Chevron size={14} /></span></button></div>
-            <div className={`fold ${archOpen ? "open" : ""}`}><div><div className="chat-list code-arch">{pgArch.items.map(codeRow)}</div>{sidePager(pgArch)}</div></div>
-          </>
-        )}
-        <div className="section-label sec-toggle"><button className="sec-btn" onClick={() => setRecentOpen(!recentOpen)}><span>Đoạn chat và tác vụ</span><span className={`sec-chev ${recentOpen ? "open" : ""}`}><I.Chevron size={14} /></span></button>{sideItems.length > 0 && <button className={`icon-btn bk-side${sb.on ? " on" : ""}`} style={{ width: 24, height: 24 }} aria-pressed={sb.on} aria-label={sb.on ? "Xong" : "Chọn hàng loạt"} data-tip={sb.on ? "Xong" : "Chọn hàng loạt"} onClick={() => (sb.on ? sb.exit() : sb.start())}>{sb.on ? <I.X size={14} /> : <I.ListChecks size={16} />}</button>}<button className="icon-btn" style={{ width: 24, height: 24 }} aria-label="Tìm kiếm đoạn chat" data-tip="Tìm kiếm đoạn chat" onClick={() => x().openSearch()}><I.Search size={15} /></button></div>
+        <SecHead open={recentOpen} toggle={() => setRecentOpen(!recentOpen)} label="Đoạn chat và tác vụ"
+          after={bulkBtn} />
         {/* Danh sách VÀ thanh phân trang nằm trong MỘT div là con duy nhất của .fold (như các khối .fold ở trên): .fold dùng grid-template-rows 0fr chỉ co được một hàng, để hai con thì khi gập, thanh phân trang "1-20/30" vẫn còn. */}
         <div className={`fold ${recentOpen ? "open" : ""}`}>
           <div>
             <div className="chat-list">
               {/* Thiết bị mới: danh sách đang về từ máy chủ thì hiện dòng chờ đúng cỡ, chưa nói "chưa có" khi chưa biết. */}
-              {visible.length === 0 && (noChats && listWait ? <ChatListSkeleton /> : <div className="muted" style={{ padding: "6px 10px", fontSize: 13 }}>Chưa có đoạn chat nào</div>)}
+              {visible.length === 0 && (noChats && listWait
+                ? <ChatListSkeleton />
+                : <div className="muted side-empty">Chưa có đoạn chat nào</div>)}
               {pgRest.items.map(row)}
             </div>
             {sidePager(pgRest)}
@@ -267,26 +323,14 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, codeCur, code
       </div>
     );
   };
-
-  return (
-    <aside className="sidebar">
-      <div className="side-top">
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- onClick chặn điều hướng và gọi goNew(); href chỉ để mở tab mới / chép liên kết */}
-        <a className="side-brand" href="/" onClick={(e) => { e.preventDefault(); x().goNew(); }} aria-label="Synchro"><Wordmark height={17} /></a>
-      </div>
-      <button className="side-search" onClick={() => x().openSearch()}><I.Search size={15} /><span>Tìm đoạn chat, tệp, lệnh…</span><kbd>⌘K</kbd></button>
-      {speech && (
-        <div className="side-tools">
-          <div className="section-label">Công cụ Speech</div>
-          <div className="nav-sub" aria-label="Công cụ Speech">
-            <button data-nav="sp-home" className={`nav-item ${spTool === "home" ? "active" : ""}`}
-              onClick={() => setSpTool("home")}>
-              <I.Hover icon={["Grid", "Home"]} size={16} />Trang chủ Speech</button>
-            <SpeechSideTools plan={spPlan} tool={spTool} pick={(k) => { pickView("speech"); setSpTool(k); }} />
-          </div>
-        </div>
-      )}
-      {list()}
-    </aside>
+  // Chọn hàng loạt: icon ở cuối nhãn nhóm (tìm kiếm là nút kính lúp ở đáy thanh bên và ⌘K, không lặp lại ở đây).
+  const bulkLabel = sb.on ? "Xong" : "Chọn hàng loạt";
+  const bulkBtn = sideItems.length > 0 && (
+    <button className={`icon-btn bk-side${sb.on ? " on" : ""}`} style={{ width: 24, height: 24 }} aria-pressed={sb.on}
+      aria-label={bulkLabel} data-tip={bulkLabel} onClick={() => (sb.on ? sb.exit() : sb.start())}>
+      {sb.on ? <I.X size={14} /> : <I.ListChecks size={16} />}
+    </button>
   );
+
+  return code ? codeLists() : list();
 });

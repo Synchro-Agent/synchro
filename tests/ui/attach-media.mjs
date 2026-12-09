@@ -123,12 +123,12 @@ try {
     await P("Page.navigate", { url: B + "/" });
     await until(`!!document.querySelector(".composer textarea")`, 60000);
     await sleep(900);
-    if (await ev(`!!document.querySelector(".sidebar.closed, .shell-side.closed")`)) {
+    if (await ev(`!!document.querySelector(".sidebar.closed")`)) {
       // Ở 375px thanh bên là ngăn kéo, có bản không có nút này; bước sau tự báo lỗi nếu không mở được menu tài khoản.
       await click(`document.querySelector("[aria-label='Mở thanh bên']")`, "thanh bên").catch(() => {});
       await sleep(600);
     }
-    await click(`document.querySelector(".rail .user")`, "tài khoản");
+    await click(`document.querySelector(".sidebar .user")`, "tài khoản");
     await sleep(500);
     await click(`[...document.querySelectorAll(".menu-item")].find((e) => e.textContent.trim().startsWith("Cài đặt"))`,
       "Cài đặt");

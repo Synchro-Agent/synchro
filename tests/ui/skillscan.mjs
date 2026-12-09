@@ -123,8 +123,10 @@ const LAYOUT = (root) => `(() => {
 // Phần tử trên cùng ở giữa hộp thoại có thuộc hộp thoại không (không bị lớp khác che).
 const onTop = (sel) => `(() => { const m = document.querySelector(${JSON.stringify(sel)}); if (!m) return false; const b = m.getBoundingClientRect(); const pts = [[b.left + 20, b.top + 20], [b.right - 20, b.top + 20], [b.left + b.width / 2, b.top + b.height / 2], [b.left + 20, b.bottom - 20], [b.right - 20, b.bottom - 20]]; return pts.every(([x, y]) => m.contains(document.elementFromPoint(x, y))); })()`;
 const openHub = async () => {
-  if (await ev(`!!document.querySelector(".sidebar.closed, .shell-side.closed")`)) { await click(`document.querySelector("[aria-label='Mở thanh bên']")`, "burger").catch(() => {}); await sleep(500); }
-  await click(byText(".nav-item", "Skill"), "hub"); await until(`!!document.querySelector(".pl-top .pl-scan")`, 20000, "nút quét");
+  if (await ev(`!!document.querySelector(".sidebar.closed")`)) {
+    await click(`document.querySelector("[aria-label='Mở thanh bên']")`, "burger").catch(() => {}); await sleep(500); }
+  await click(byText(".nav-item", "Kho kỹ năng"), "hub"); await until(`!!document.querySelector(".pl-top .pl-scan")`,
+    20000, "nút quét");
   await sleep(600);
 };
 const tabCount = (label) => ev(`(() => { const t = ${byText(".scan-tabs button", label)}; return t ? Number(t.querySelector("i").textContent) : -1; })()`);
@@ -305,8 +307,9 @@ try {
   // ---------------- Cài đặt → Kho kỹ năng (khung hẹp)
   await view(1280, 800, false);
   await P("Page.reload"); await until(APP, 30000, "app"); await sleep(800);
-  await click(`document.querySelector(".rail .user, .shell-side .user, [aria-label='Tài khoản']")`, "user menu"); await sleep(500);
-  await click(byText(".menu-item", "Cài đặt"), "settings"); await sleep(1000);
+  await click(`document.querySelector(".sidebar .user, [aria-label='Tài khoản']")`, "user menu"); await sleep(500);
+  await click(byText(".menu-item", "Cài đặt"), "settings");
+  await until(`document.querySelectorAll(".modal.settings .s-item").length > 0`, 20000, "Cài đặt"); await sleep(300);
   await click(byText(".s-nav button", "Kho kỹ năng"), "settings hub"); await until(`!!document.querySelector(".modal.settings .pl-scan")`, 15000, "nút quét trong Cài đặt");
   await sleep(500);
   lay = await ev(LAYOUT(".modal.settings .pl-top"));

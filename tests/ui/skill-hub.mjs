@@ -103,12 +103,14 @@ const text = (sel) => ev(`[...document.querySelectorAll(${JSON.stringify(sel)})]
 const api2 = (m, p, b) => fetch(B + p, { method: m, headers: { "content-type": "application/json", origin: B, cookie }, body: b && JSON.stringify(b) }).then((r) => r.json().catch(() => ({})));
 await api2("DELETE", "/api/skills/meeting-notes");
 try {
-  const nav = await text(".rail .nav-item, .sidebar .nav-item");
-  // Nhãn ngắn "Skill" trên thanh điều hướng (thuật ngữ chung cho từng skill, B6 mục 4; "Kho kỹ năng" dài quá 62px của nhãn nên nằm ở chú thích khi rê chuột), đúng một mục.
-  const hub = await ev(`(() => { const x = document.querySelector('.rail [data-nav="customize"]'); return x ? x.textContent.trim() + "|" + x.getAttribute("data-tip") : null; })()`);
-  ok(hub === "Skill|Kho kỹ năng" && (nav.match(/\bSkill\b/g) ?? []).length === 1, "thanh bên có mục Kho kỹ năng (nhãn Skill): " + nav, hub);
-  ok(await ev(`!!${byText(".nav-item", "Skill")}?.querySelector("svg")`), "mục có icon");
-  await click(byText(".nav-item", "Skill"), "nav");
+  const nav = await text(".sidebar .nav .nav-item, .sidebar .nav-item");
+  // Thanh bên một tấm: hàng rộng nên nhãn đầy đủ "Kho kỹ năng" (tiếng Anh: Skill Hub), đúng một mục.
+  const hub = await ev(`(() => { const x = document.querySelector('.sidebar .nav [data-nav="customize"]');
+    return x ? x.textContent.trim() : null; })()`);
+  ok(/^(Kho kỹ năng|Skill Hub)$/.test(hub ?? "") && (nav.match(/Kho kỹ năng|Skill Hub/g) ?? []).length === 1,
+    "thanh bên có mục Kho kỹ năng: " + nav, hub);
+  ok(await ev(`!!document.querySelector('.sidebar .nav [data-nav="customize"] svg')`), "mục có icon");
+  await click(`document.querySelector('.sidebar .nav [data-nav="customize"]')`, "nav");
   await until(`!!document.querySelector(".hub-yours")`, 15000, "hub page");
   const cz = await text(".ds-tabs button");
   ok(/^(Kho kỹ năng( \| Connectors)?)?$/.test(cz), "trang Tùy chỉnh không còn Skills / Plugins riêng (một mục thì không cần tab): " + cz, cz);
@@ -161,7 +163,7 @@ try {
   await ev(`(() => { const i = document.querySelector(".pl-search input"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, ""); i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
 
   // Cài đặt: một mục Kho kỹ năng thay cho Skills + Plugins
-  await click(`document.querySelector(".rail .user")`, "user menu"); await sleep(500);
+  await click(`document.querySelector(".sidebar .user")`, "user menu"); await sleep(500);
   const st = await ev(`!!${byText(".menu-item", "Cài đặt")}`);
   if (st) { await click(byText(".menu-item", "Cài đặt"), "settings"); await sleep(1200);
     const tabs = await text(".s-nav button");

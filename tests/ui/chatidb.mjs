@@ -204,7 +204,7 @@ try {
 
   console.log("6. Đăng xuất (giữ dữ liệu) → đăng nhập lại; đăng xuất kèm xóa khi chưa lên máy chủ thì báo, không xóa");
   const logoutDialog = async () => {
-    await clickEl(`document.querySelector(".rail-user .user")`);
+    await clickEl(`document.querySelector(".side-user .user")`);
     await until(`[...document.querySelectorAll(".usermenu .menu-item")].some((b) => b.textContent.includes("Đăng xuất"))`, 3000);
     await clickEl(`[...document.querySelectorAll(".usermenu .menu-item")].find((b) => b.textContent.includes("Đăng xuất"))`);
     await until(`!!document.querySelector(".modal-foot .btn.danger")`, 3000);
@@ -255,7 +255,8 @@ try {
   // Mở trang rồi bấm ngay một đoạn cũ (còn là bản rút gọn): khung chờ không được hiện (thân đọc trong < 150ms).
   await open("/");
   await until(`!!document.querySelector(".chat-item")`, 10000);
-  if (await ev(`!!document.querySelector(".sidebar.closed, .shell-side.closed")`)) { await clickEl(`document.querySelector("[aria-label='Mở thanh bên']")`); await sleep(500); }
+  if (await ev(`!!document.querySelector(".sidebar.closed")`)) {
+    await clickEl(`document.querySelector("[aria-label='Mở thanh bên']")`); await sleep(500); }
   for (let i = 0; i < 4; i++) { await clickEl(`document.querySelector(".adm-pager :is([aria-label='Next page'],[aria-label='Trang sau'])")`); await sleep(80); }
   const T9 = await ev(`[...document.querySelectorAll(".chat-item .ct-t")].at(-1)?.textContent`);
   const local9 = await ev(`(() => { const s = window.__chatLoad(); return !s.ready; })()`);

@@ -55,11 +55,11 @@ void main() {
 }`;
 
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-// Hai bảng màu: theme tối và theme sáng.
+// Hai bảng màu xám trung tính (không ngả ngà): theme tối và theme sáng.
 const THEMES = {
   // Chấm chỉ là nền: mép màn hình từng gần trắng, chói hơn mọi trang khác và át cả thanh bên, ô soạn. Giữ chấm sáng nhất ở tông xám vừa đủ thấy.
-  dark: { colors: ["#111210", "#1B1C19", "#2B2C27", "#47483F"], contrast: 0.9, grain: 0.05, brightness: 0 },
-  light: { colors: ["#EEECE5", "#E7E5DD", "#DAD8CE", "#C4C2B8"], contrast: 0.95, grain: 0.03, brightness: 0.01 },
+  dark: { colors: ["#121212", "#1B1B1B", "#2B2B2B", "#474747"], contrast: 0.9, grain: 0.05, brightness: 0 },
+  light: { colors: ["#FFFFFF", "#EDEDED", "#DBDBDB", "#C4C4C4"], contrast: 0.95, grain: 0.03, brightness: 0.01 },
 };
 
 export type HalftoneTheme = keyof typeof THEMES;

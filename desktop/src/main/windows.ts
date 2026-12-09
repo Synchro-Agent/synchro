@@ -13,7 +13,7 @@ import { makeLocalView, makeWebView } from "./views";
 
 export type Step = "welcome" | null;
 export type Overlay = "offline" | Exclude<Step, null> | null;
-const BG = { light: "#EEECE5", dark: "#111210" };
+const BG = { light: "#FFFFFF", dark: "#121212" };
 
 export class MainWindow {
   win: BaseWindow | null = null;

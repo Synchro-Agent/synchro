@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Chat với mọi model AI, viết code, giọng nói và tự động hoá công việc, tất cả đồng bộ một nhịp.",
     start_url: "/",
     display: "standalone",
-    background_color: "#111210",
-    theme_color: "#111210",
+    background_color: "#121212",
+    theme_color: "#121212",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png" },

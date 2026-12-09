@@ -1,9 +1,8 @@
-// Khung kính của thanh điều hướng và bảng bên, menu +, cách rê chuột: đo trên trang thật (npm run dev:mock).
-// 1. Web và Synchro Desktop (preload giả) dùng đúng một khung: viên thuốc rộng 74px, bán kính bằng nửa bề rộng,
-//    logo và ảnh đại diện đồng tâm với hai đầu tròn; mọi nhãn, icon, số chưa đọc cách mép khung ≥ 8px, hai bên
-//    bằng nhau; khung và bảng bên cùng mép trên, cùng chất kính (làm mờ 18px); chữ synchro của bảng cùng đường tâm
-//    với logo. Ở trang chủ, Speech, Code; sáng / tối; tiếng Việt / tiếng Anh. Desktop: tâm khung trùng tâm nhóm
-//    đèn, khung bắt đầu dưới hàng trên cùng.
+// Tấm kính của thanh bên, menu +, cách rê chuột: đo trên trang thật (npm run dev:mock).
+// 1. Web và Synchro Desktop (preload giả) dùng đúng một khung: một tấm thanh bên rộng 290px cách mép trái 10px, bo
+//    26px, kính làm mờ 18px; logo ở đầu tấm cùng đường tâm với thanh trên của trang (web); mọi chữ, icon, số chưa đọc
+//    của mục điều hướng và hàng tài khoản cách mép tấm ≥ 8px, không bị cắt. Ở trang chủ, Speech, Code; sáng / tối;
+//    tiếng Việt / tiếng Anh. Desktop: tấm bắt đầu dưới hàng trên cùng. Thu gọn: tấm ẩn hẳn, logo mở lại ở thanh trên.
 // 2. Menu +: không còn Tìm kiếm trên web / Bộ nhớ; Kho kỹ năng và Connectors là một mục có hai tab, tab gần nhất
 //    được nhớ; giá trị "tắt" cũ trong trình duyệt bị xóa.
 // 3. Rê chuột / bấm không phóng to, không dịch: nút, chip, nút chọn đoạn, nút thanh trên, nút gửi, thẻ Code, ô
@@ -11,7 +10,7 @@
 //    được rê chuột đổi cỡ hay dịch đi. OLD=1 dựng lại luật phóng to cũ để thấy bài thử bắt được lỗi.
 // 4. Bàn phím: nút, chip, nút chọn đoạn, nút gửi, mục menu có vòng tiêu điểm thấy được (vòng của mục menu nằm bên
 //    trong mục, không chạm viền menu).
-// Ảnh: SHOTS (mặc định <tmp>/synchro-ui/railglass). Chạy: node tests/ui/railglass.mjs
+// Ảnh: SHOTS (mặc định <tmp>/synchro-ui/sideglass). Chạy: node tests/ui/sideglass.mjs
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -19,7 +18,7 @@ import { login, openChrome, sleep } from "../lib/cdp.mjs";
 import { deskFake } from "../lib/deskfake.mjs";
 
 const B = process.env.BASE ?? process.env.SYNCHRO_URL ?? "http://localhost:3200";
-const SHOTS = process.env.SHOTS ?? path.join(tmpdir(), "synchro-ui", "railglass");
+const SHOTS = process.env.SHOTS ?? path.join(tmpdir(), "synchro-ui", "sideglass");
 mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => {
@@ -29,83 +28,69 @@ const ok = (c, n, x = "") => {
   return c;
 };
 const near = (a, b, d = 1) => Math.abs(a - b) <= d;
-const FRAME = 74;
-// Tâm nhóm đèn giao thông của macOS trong app (shared/desktop/toprow.ts): cột thanh điều hướng canh theo đó.
-const LIGHTS_CX = 46, ROW = 52;
+// Hàng trên cùng của Synchro Desktop (shared/desktop/toprow.ts): tấm thanh bên bắt đầu ngay dưới hàng.
+const ROW = 52;
 
-// Khung (::before của .rail) và khoảng trống từ chữ / icon / số chưa đọc tới mép khung.
+// Tấm thanh bên (aside.sidebar và lớp kính ::before) và khoảng trống từ chữ / icon / số chưa đọc tới mép tấm.
 const MEASURE = `(() => {
-  const rail = document.querySelector(".rail"), rr = rail.getBoundingClientRect();
-  const cs = getComputedStyle(rail, "::before");
-  if (cs.content === "none") return null;
-  const f = { l: rr.left + parseFloat(cs.left), t: rr.top + parseFloat(cs.top), w: parseFloat(cs.width),
-    b: rr.bottom - parseFloat(cs.bottom), radius: parseFloat(cs.borderTopLeftRadius), bf: cs.backdropFilter };
-  f.r = f.l + f.w;
-  const items = [...rail.querySelectorAll(".nav-item")].filter((n) => n.offsetWidth).map((n) => {
-    const l = n.querySelector(".rail-l");
-    const parts = [n.querySelector(".rail-ic"), n.querySelector(".nav-badge")].filter(Boolean);
-    const rg = document.createRange(); rg.selectNodeContents(l);
-    const boxes = [rg.getBoundingClientRect(), ...parts.map((p) => p.getBoundingClientRect())];
-    return { label: l.textContent, gapL: Math.min(...boxes.map((b) => b.left)) - f.l,
-      gapR: f.r - Math.max(...boxes.map((b) => b.right)), clipped: l.scrollWidth > l.clientWidth };
-  });
-  const mark = document.querySelector(".rail-mark").getBoundingClientRect();
-  const user = rail.querySelector(".user").getBoundingClientRect();
-  const sideEl = document.querySelector(".shell-side:not(.closed) .sidebar");
-  const side = sideEl && sideEl.getBoundingClientRect();
-  const top = sideEl && sideEl.querySelector(".side-top")?.getBoundingClientRect();
-  const sb = sideEl && getComputedStyle(sideEl, "::before");
-  return { f, items, mark: { cx: mark.left + mark.width / 2, cy: mark.top + mark.height / 2, t: mark.top },
-    user: { cx: user.left + user.width / 2, b: user.bottom },
-    side: side && { t: side.top, l: side.left, b: side.bottom, hdr: top && top.top + top.height / 2,
-      bf: sb.backdropFilter },
-    vh: innerHeight };
+  const side = document.querySelector(".app>aside.sidebar:not(.closed)");
+  if (!side) {
+    const b = document.querySelector(".side-toggle")?.getBoundingClientRect();
+    return { closed: true, toggle: b && { x: b.left, cy: b.top + b.height / 2 } };
+  }
+  const rr = side.getBoundingClientRect(), cs = getComputedStyle(side, "::before");
+  const f = { l: rr.left, t: rr.top, w: rr.width, r: rr.right, b: rr.bottom,
+    radius: parseFloat(getComputedStyle(side).borderTopLeftRadius), bf: cs.backdropFilter };
+  const gaps = (n, parts) => {
+    const boxes = parts.filter(Boolean).map((p) => p.getBoundingClientRect()).filter((b) => b.width);
+    return { gapL: Math.min(...boxes.map((b) => b.left)) - f.l, gapR: f.r - Math.max(...boxes.map((b) => b.right)) };
+  };
+  const items = [...side.querySelectorAll(".nav > .nav-item, .nav > .nav-row > .nav-item, .side-bottom .user")]
+    .filter((n) => n.offsetWidth).map((n) => {
+      const l = n.querySelector(".nav-l, .user-n");
+      return { label: l?.textContent, clipped: !!l && l.scrollWidth > l.clientWidth,
+        ...gaps(n, [n.querySelector("svg"), l, n.querySelector(".nav-badge")]) };
+    });
+  const mark = side.querySelector(".side-mark").getBoundingClientRect();
+  const tb = document.querySelector(".main>.topbar .left > *, .main>.topbar .right > *")?.getBoundingClientRect();
+  return { f, items, mark: { cx: mark.left + mark.width / 2, cy: mark.top + mark.height / 2 },
+    bar: tb && tb.top + tb.height / 2, vh: innerHeight };
 })()`;
 
 function frameCheck(m, tag, desk) {
-  if (!ok(!!m, `${tag}: có khung kính sau thanh điều hướng`)) return;
+  if (!ok(!!m && !m.closed, `${tag}: thanh bên đang mở`, m)) return;
   const { f } = m;
-  ok(near(f.w, FRAME, 0.5) && near(f.radius, FRAME / 2, 0.5), `${tag}: khung ${FRAME}px, bán kính bằng nửa bề rộng`,
-    f);
-  ok(/blur\(18px\)/.test(f.bf), `${tag}: khung là kính (làm mờ 18px)`, f.bf);
-  ok(near(m.mark.cx, f.l + f.w / 2) && near(m.mark.cy, f.t + f.w / 2), `${tag}: logo đồng tâm với đầu tròn trên`,
-    [m.mark, f]);
-  ok(near(m.user.cx, f.l + f.w / 2) && near(f.b - m.user.b, f.w / 2 - 18),
-    `${tag}: ảnh đại diện đồng tâm với đầu tròn dưới`, [m.user, f]);
-  const tight = m.items.filter((i) => i.gapL < 8 || i.gapR < 8 || Math.abs(i.gapL - i.gapR) > 1 || i.clipped);
-  ok(!tight.length, `${tag}: nhãn, icon, số chưa đọc cách mép khung ≥ 8px, hai bên đều, không bị cắt`, tight);
-  // Desktop: cột 92px để tâm khung trùng tâm nhóm đèn, nên khung cách mép (92 − 74) / 2 = 9px.
-  const gutter = desk ? 9 : 6;
-  ok(near(f.l, gutter) && near(m.vh - f.b, gutter), `${tag}: khung cách mép trái, mép dưới ${gutter}px`,
-    [f.l, m.vh - f.b]);
-  if (desk) {
-    ok(near(f.l + f.w / 2, LIGHTS_CX) && f.t >= ROW - 0.5,
-      `${tag}: tâm khung = tâm nhóm đèn, khung dưới hàng trên cùng`, f);
-  }
-  if (m.side) {
-    ok(near(m.side.t, f.t) && near(m.side.b, f.b), `${tag}: bảng bên cùng mép trên, mép dưới với khung`,
-      [m.side, f]);
-    ok(near(m.side.l - f.r, gutter), `${tag}: bảng bên cách khung ${gutter}px`, [m.side.l, f.r]);
-    ok(near(m.side.hdr, m.mark.cy), `${tag}: chữ synchro cùng đường tâm với logo`, [m.side.hdr, m.mark.cy]);
-    ok(/blur\(18px\)/.test(m.side.bf), `${tag}: bảng bên cùng chất kính`, m.side.bf);
-  }
+  ok(near(f.w, 290, 0.5) && near(f.radius, 26, 0.5), `${tag}: tấm 290px, bo 26px`, f);
+  ok(/blur\(18px\)/.test(f.bf), `${tag}: tấm là kính (làm mờ 18px)`, f.bf);
+  const top = desk ? ROW : 10;
+  ok(near(f.l, 10) && near(f.t, top) && near(m.vh - f.b, 10), `${tag}: tấm cách mép trái 10, trên ${top}, dưới 10`,
+    [f.l, f.t, m.vh - f.b]);
+  ok(near(m.mark.cx, f.l + 28) && near(m.mark.cy, f.t + 24), `${tag}: logo ở đầu tấm`, [m.mark, f]);
+  if (!desk && m.bar) ok(near(m.bar, m.mark.cy), `${tag}: thanh trên của trang cùng tâm với logo`, [m.bar, m.mark.cy]);
+  const tight = m.items.filter((i) => i.gapL < 8 || i.gapR < 8 || i.clipped);
+  ok(m.items.length >= 5 && !tight.length, `${tag}: chữ, icon, số chưa đọc cách mép tấm ≥ 8px, không bị cắt`, tight);
+}
+function closedCheck(m, tag, desk) {
+  ok(!!m?.closed && !!m.toggle, `${tag}: thu gọn thì tấm ẩn hẳn, logo mở lại ở thanh trên`, m);
+  if (m?.toggle) ok(near(m.toggle.cy, desk ? ROW / 2 : 34), `${tag}: logo mở lại cùng tâm thanh trên`, m.toggle);
 }
 
 const { cookie, uid } = await login(B);
 let t = null;
 try {
-  t = await openChrome({ base: B, port: Number(process.env.CDP_PORT ?? 9391), name: "railglass", shots: SHOTS });
+  t = await openChrome({ base: B, port: Number(process.env.CDP_PORT ?? 9391), name: "sideglass", shots: SHOTS });
   await t.P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: B });
   await t.size(1280, 820);
-  const READY = `!!document.querySelector(".composer textarea") && !!document.querySelector(".rail-mark")`;
+  const READY = `!!document.querySelector(".composer textarea") && !!document.querySelector(".app>aside.sidebar")`;
   const ready = () => t.until(READY, 180_000);
   const setSide = async (open) => {
-    const closed = await t.ev(`!!document.querySelector(".shell-side.closed")`);
-    if (closed === open) await t.ev(`document.querySelector(".rail-mark").click()`);
+    const closed = await t.ev(`!!document.querySelector(".app>aside.sidebar.closed")`);
+    const btn = JSON.stringify(open ? ".side-toggle" : ".side-mark");
+    if (closed === open) await t.ev(`document.querySelector(${btn}).click()`);
     await sleep(700);
   };
   const go = async (v) => {
-    await t.ev(`document.querySelector('.rail .nav-item[data-nav="${v}"]')?.click()`);
+    await t.ev(`document.querySelector('.sidebar .nav [data-nav="${v}"]')?.click()`);
     await sleep(1400);
   };
   const rest = () => t.hover(900, 760);
@@ -115,7 +100,7 @@ try {
     .map((x) => x === "Thêm vào dự án" ? "Tạo dự án để thêm vào" : x)`;
   const REST = ["Làm theo kiểu này…", "Tạo dự án để thêm vào", "—", "Skill & Connectors"];
   const openPlus = async () => {
-    await t.ev(`document.querySelector(".rail-new").click()`); await sleep(500);
+    await t.ev(`document.querySelector(".nav-new").click()`); await sleep(500);
     await t.ev(`document.querySelector('.composer button[aria-label="Thêm"]').click()`); await sleep(600);
   };
   const closeMenus = async () => {
@@ -145,18 +130,18 @@ try {
       for (const theme of lang === "vi" ? ["light", "dark"] : ["light"]) {
         await t.theme(theme); await sleep(600);
         const tag = `${mode} ${lang} ${theme}`, isDesk = mode === "desk";
-        await t.ev(`document.querySelector(".rail-new").click()`); await sleep(700);
+        await t.ev(`document.querySelector(".nav-new").click()`); await sleep(700);
         await setSide(true); await rest();
         frameCheck(await t.ev(MEASURE), `${tag} trang chủ`, isDesk);
         await t.shot(`${mode}-${lang}-${theme}-home`);
         await go("speech"); await setSide(true); await rest();
         frameCheck(await t.ev(MEASURE), `${tag} Speech`, isDesk);
         await go("code"); await setSide(false); await rest(); await sleep(500);
-        frameCheck(await t.ev(MEASURE), `${tag} Code (bảng thu gọn)`, isDesk);
+        closedCheck(await t.ev(MEASURE), `${tag} Code (thu gọn)`, isDesk); await setSide(true);
         await t.shot(`${mode}-${lang}-${theme}-code`);
         // Autopilot đang chọn: nhãn dài nhất, chữ đậm hơn nên rộng hơn lúc thường.
         await go("autopilot"); await rest();
-        ok(await t.ev(`!!document.querySelector('.rail .nav-item.active[data-nav="autopilot"]')`),
+        ok(await t.ev(`!!document.querySelector('.sidebar .nav-item.active[data-nav="autopilot"]')`),
           `${tag}: Autopilot đang chọn`);
         frameCheck(await t.ev(MEASURE), `${tag} Autopilot (đang chọn)`, isDesk);
         await t.shot(`${mode}-${lang}-${theme}-autopilot`);
@@ -229,7 +214,7 @@ try {
     await t.key("Escape", "Escape", 27); await sleep(250);
     ok(flat(hov) && flat(prs), `${where}: ${sel} giữ nguyên cỡ khi rê chuột và khi bấm`, { hov, prs });
   };
-  await t.ev(`document.querySelector(".rail-new").click()`); await sleep(600);
+  await t.ev(`document.querySelector(".nav-new").click()`); await sleep(600);
   if (process.env.OLD === "1") {
     await t.ev(`document.head.insertAdjacentHTML("beforeend",
       "<style>:is(.chip,.btn,.seg,.topbar .icon-btn,.send,.hero-chip,.cv-card):hover{scale:1.05}</style>")`);
@@ -242,7 +227,8 @@ try {
     document.querySelector(".main").appendChild(d); })()`);
   const kit = ["#hover-kit .btn:not(.dark)", "#hover-kit .btn.dark", "#hover-kit .chip",
     "#hover-kit .seg button:not(.on)"];
-  for (const sel of [...kit, ".hero-chip", ".topbar .icon-btn", ".rail .nav-item"]) await probe(sel, "trang chủ");
+  const homeSels = [...kit, ".hero-chip", ".topbar .icon-btn", ".sidebar .nav .nav-item"];
+  for (const sel of homeSels) await probe(sel, "trang chủ");
   await t.ev(`document.getElementById("hover-kit")?.remove()`);
   await t.ev(`document.querySelector(".hero .composer textarea").focus()`);
   await t.type("Xin chào"); await sleep(400);
@@ -259,10 +245,10 @@ try {
   }
   if (await t.ev(`!!document.querySelector(".gf-key")`)) await probe(".gf-key", "Dự án (thư mục kính)");
   // Thư mục kính trong app (danh sách dự án, đầu trang dự án) đang dùng action="none": không có nút + / ···.
-  else console.log("  · Thư mục kính đang hiện không có nút + / ···: bỏ qua .gf-key (luật :hover vẫn được quét ở dưới)");
+  else console.log("  · Thư mục kính đang hiện không có nút + / ···: bỏ qua .gf-key (luật :hover vẫn quét ở dưới)");
   // Mọi luật :hover / :active đã nạp (CSS của app, tấm CSS tải chậm của các mục vừa mở, <style> của thành phần đang
   // hiện): phần tử bị đổi cỡ / dịch phải là chính phần tử được rê chuột (phần cuối của bộ chọn) mới tính; icon biến
-  // hình bên trong nút (.rm-logo…) và phần tử giả (::after của chú thích, chỉ canh giữa) không tính. Ngoại lệ có
+  // hình bên trong nút (.sm-logo…) và phần tử giả (::after của chú thích, chỉ canh giữa) không tính. Ngoại lệ có
   // chủ đích: tờ giấy trong thư mục kính đang mở nhô lên khi rê chuột (rút một tệp ra khỏi thư mục), không phải nút.
   const MOTION_OK = [".gf-sheet"];
   const moved = await t.ev(`(() => {
@@ -296,7 +282,7 @@ try {
   ok(!moved.bad.length, "không luật :hover / :active nào làm chính phần tử đổi cỡ hay dịch đi", moved.bad);
 
   console.log("━━ 4. Bàn phím: vòng tiêu điểm thấy được");
-  await t.ev(`document.querySelector(".rail-new").click()`); await sleep(800);
+  await t.ev(`document.querySelector(".nav-new").click()`); await sleep(800);
   await t.ev(`(() => { const d = document.createElement("div");
     d.id = "focus-kit"; d.style.cssText = "position:fixed;left:420px;top:620px;display:flex;gap:12px;z-index:3";
     d.innerHTML = '<button class="btn">Nút phụ</button><button class="btn dark">Nút chính</button>'

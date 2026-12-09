@@ -14,7 +14,7 @@ import { projectBrief, stripAppliedNotes, type Rejected } from "../shared/turnct
 import { Boundary, Fade, Menu, Thinking } from "./ui";
 import { chatError, GENERIC_ERR } from "../shared/chaterror";
 import { armDraft, saveDraft, takeDraft } from "./draft";
-import { Lockup, Mark, SideToggle } from "./brand";
+import { Lockup, Mark, SideToggle, Wordmark } from "./brand";
 import { BrandLogo, ModelLogo, ProviderLogo } from "./brands";
 import { lazyView } from "./lazy";
 import type { CodeMeta } from "./codeview";
@@ -54,7 +54,7 @@ import { desk, deskRebind, deskTurn, newDraftKey, useDesk, type FolderChip } fro
 import { slashQuery, useSlashKit, type SlashCmd } from "./desktop/slash";
 import type { Composed } from "./desktop/compose";
 import type { CodeItem, Say, View } from "./hometypes";
-import { Sidebar, useTagsAll, type SideActs } from "./Sidebar";
+import { Sidebar, SpeechFold, useTagsAll, type SideActs } from "./Sidebar";
 import { ChatThread, openLastProduct, stickToBottom, useLiveArtFollow, type BrwState, type ThreadActs } from "./Thread";
 
 
@@ -1522,7 +1522,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // Màu thanh trình duyệt / thanh trạng thái điện thoại theo giao diện đang dùng trong app (Carbon / Ivory của bộ nhận diện).
   useEffect(() => {
     const dark = document.documentElement.dataset.theme === "dark";
-    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#111210" : "#EEECE5"));
+    document.querySelectorAll('meta[name="theme-color"]')
+      .forEach((m) => m.setAttribute("content", dark ? "#121212" : "#FFFFFF"));
   }, [theme]);
 
   // Đoạn chat đang mở nằm trong địa chỉ trang (#c=<mã>, không tới máy chủ): F5 mở lại đúng đoạn đó, kể cả khi câu trả lời còn đang chạy (lượt tự nối lại bên dưới).
@@ -2224,12 +2225,23 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const drag = useDragDrop(say, files, setFiles, () => setModal((m) => (m === "upload" ? null : m)));
 
   // Mục trên thanh điều hướng: gọi như một hàm trả về JSX (không phải component định nghĩa lại mỗi lần vẽ), nên bấm vào không dựng lại
-  // cả mục; biểu tượng cố định, không đổi hình khi rê / bấm. tip: tên đầy đủ khi nhãn ngắn hơn tên trang.
-  const nav = ({ v, icon, label, badge, onPick, tip }: { v: View; icon: React.ReactNode; label: string; badge?: number; onPick?: () => void; tip?: string }) => (
-    <button key={v} data-nav={v} data-tip={tip} onPointerEnter={() => PRELOAD[v]?.()} onFocus={() => PRELOAD[v]?.()} aria-current={view === v || (v === "projects" && view === "project") ? "page" : undefined} className={`nav-item ${view === v || (v === "projects" && view === "project") ? "active" : ""}`} onClick={() => { setView(v); if (v === "projects") setCurProj(null); onPick?.(); }}>
-      <span className="rail-ic">{icon}</span><span className="rail-l">{label}</span>{badge ? <span className="nav-badge" aria-label={`${badge} kết quả chưa đọc`}>{badge > 99 ? "99+" : badge}</span> : null}
-    </button>
-  );
+  // cả mục; biểu tượng cố định, không đổi hình khi rê / bấm. on: Speech chỉ sáng khi đang ở trang chủ Speech (công cụ
+  // con đang mở thì công cụ đó sáng, không phải cả hai).
+  const nav = ({ v, icon, label, badge, onPick, on }: {
+    v: View; icon: React.ReactNode; label: string; badge?: number; onPick?: () => void; on?: boolean;
+  }) => {
+    const act = on ?? (view === v || (v === "projects" && view === "project"));
+    return (
+      <button key={v} data-nav={v} onPointerEnter={() => PRELOAD[v]?.()} onFocus={() => PRELOAD[v]?.()}
+        aria-current={act ? "page" : undefined} className={`nav-item ${act ? "active" : ""}`}
+        onClick={() => { setView(v); if (v === "projects") setCurProj(null); onPick?.(); }}>
+        {icon}<span className="nav-l">{label}</span>
+        {badge
+          ? <span className="nav-badge" aria-label={`${badge} kết quả chưa đọc`}>{badge > 99 ? "99+" : badge}</span>
+          : null}
+      </button>
+    );
+  };
   const [voiceOn, setVoiceOn] = useState(false);
   // Bộ não: mở từ Cài đặt → Bộ não (kèm ghi chú cần mở), và tự nạp dần các đoạn chat cũ của trình duyệt này lên bộ não.
   const [brainAt, setBrainAt] = useState<string | null>(null);
@@ -2519,24 +2531,47 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     <div inert={expired} className={`app ${view === "code" && codeEmpty ? "code-view" : ""}${reveal ? ` app-reveal reveal-${reveal}` : ""}`}>
       {view === "code" && codeEmpty && <div className="code-bg"><HalftoneBg /></div>}
       {inDesk && <DeskHost chat={deskChat} theme={theme} say={say} onCompose={onDeskCompose} />}
-      <div className={`shell-side ${open ? "" : "closed"}`} onClickCapture={(e) => {
+      {/* Một thanh bên duy nhất (tấm kính nổi): logo và chữ synchro, mục điều hướng, danh sách đoạn chat, tài khoản.
+          Thu gọn là ẩn cả tấm; mở lại bằng logo ở thanh trên của trang. Điện thoại và cửa sổ ≤ 860px: tấm là ngăn kéo
+          nổi trên lớp phủ, chọn một mục thì tự đóng. */}
+      <aside className={`sidebar ${open ? "" : "closed"}`} aria-label="Điều hướng và đoạn chat" inert={!open}
+        onClickCapture={(e) => {
         // Bấm vào một mục khác (không thuộc nhóm Speech) thì thu gọn danh sách công cụ Speech.
         const t = e.target as HTMLElement;
         if (spOpen && t.closest(".nav-item,.chat-item,.user,.icon-btn") && !t.closest(".nav-row,.nav-sub")) setSpOpen(false);
-        if (narrow() && t.closest(".nav-item,.chat-item") && !t.closest(".nav-row > .icon-btn, .chat-item .icon-btn, .chat-item input, [data-bk]")) setTimeout(() => setOpen(false), 0);
-        // U3, 761–860px: thanh điều hướng đứng trên lớp phủ (để bấm được mục) nhưng vẫn là "bên ngoài" bảng đoạn chat nổi: bấm chỗ trống hay nút
-        // Tìm kiếm trên thanh cũng đóng bảng. Trừ logo (tự bật / tắt bảng) và ảnh đại diện cùng menu của nó. Điện thoại: thanh nằm trong ngăn kéo.
-        else if (open && t.closest(".rail") && !t.closest(".rail-mark, .rail-user, .menu") && window.matchMedia("(min-width: 761px) and (max-width: 860px)").matches) setTimeout(() => setOpen(false), 0);
+        if (narrow() && t.closest(".nav-item,.chat-item")
+          && !t.closest(".nav-row > .nav-side, .chat-item .icon-btn, .chat-item input, [data-bk]")) {
+          setTimeout(() => setOpen(false), 0);
+        }
       }}>
-      {/* Thanh điều hướng dọc: luôn hiện trên máy tính (cả khi thu bảng đoạn chat), có nhãn dưới icon; mục đang mở có ô icon màu mực. */}
-      <nav className="rail" aria-label="Điều hướng">
-        {/* Logo trong vòng tròn; rê chuột vào thì thành nút mở / đóng bảng đoạn chat. */}
-        <button className="rail-mark" onClick={() => setOpen(!open)} aria-label={open ? "Đóng bảng đoạn chat" : "Mở bảng đoạn chat"} aria-expanded={open} data-tip={open ? "Đóng bảng đoạn chat" : "Mở bảng đoạn chat"}>
-          <span className="rm-logo"><Mark size={18} /></span><span className="rm-panel"><I.Panel size={16} /></span>
-        </button>
-        <button className={`nav-item rail-new ${view === "new" ? "active" : ""}`} aria-current={view === "new" ? "page" : undefined} onClick={goNew} data-tip="⇧⌘O"><span className="rail-ic"><I.Plus /></span><span className="rail-l">Mới</span></button>
-        <div className="rail-nav">
-          {me?.perms.features.projects !== false && nav({ v: "projects", icon: <I.Layers />, label: "Dự án" })}
+        <div className="side-top">
+          {/* Logo: rê chuột thì thành nút thu thanh bên (cùng chỗ với nút mở lại ở thanh trên của trang). */}
+          <button className="side-mark" aria-label="Đóng thanh bên" aria-expanded={open} data-tip="Đóng thanh bên"
+            onClick={() => {
+              // Tấm đóng thì thành inert: đưa tiêu điểm sang nút mở lại ở thanh trên, không để rơi về <body>.
+              setOpen(false);
+              const back = () => document.querySelector<HTMLElement>(".side-toggle")?.focus({ preventScroll: true });
+              requestAnimationFrame(back);
+            }}>
+            <span className="sm-logo"><Mark size={18} /></span><span className="sm-panel"><I.Panel size={18} /></span>
+          </button>
+          {/* Chữ synchro mở đoạn chat mới; onClick chặn điều hướng, href chỉ để mở tab mới / chép liên kết. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- điều hướng do onClick (goNew) đảm nhận */}
+          <a className="side-brand" href="/" onClick={(e) => { e.preventDefault(); goNew(); }} aria-label="Synchro">
+            <Wordmark height={17} />
+          </a>
+        </div>
+        <nav className="nav" aria-label="Điều hướng">
+          <button className={`nav-item nav-new ${view === "new" ? "active" : ""}`}
+            aria-current={view === "new" ? "page" : undefined} onClick={goNew}>
+            {view === "new" ? <I.Plus /> : <span className="plus"><I.Plus size={14} /></span>}
+            <span className="nav-l">Mới</span><span className="sc-hint">⇧⌘O</span>
+          </button>
+          {me?.perms.features.projects !== false && <div className="nav-row">
+            {nav({ v: "projects", icon: <I.Layers />, label: "Dự án" })}
+            <button className="nav-side nav-plus" onClick={() => setModal("proj")} aria-label="Dự án mới"
+              data-tip="Dự án mới"><I.Plus size={14} /></button>
+          </div>}
           {caps.art !== false && nav({ v: "artifacts", icon: <I.Shapes />, label: "Artifacts" })}
           {nav({ v: "autopilot", icon: <I.Autopilot />, label: "Autopilot", badge: inboxN })}
           {me?.perms.features.code !== false && nav({ v: "code", icon: <I.Code />, label: "Code", onPick: () => {
@@ -2544,23 +2579,38 @@ export default function Home({ boot }: { boot?: BootData | null }) {
             const live = view !== "code" ? (codeList.find((c) => c.id === codeCur && c.running) ?? codeList.find((c) => c.running)) : undefined;
             setCodeCur(live ? live.id : null);
           } })}
-          {me?.perms.features.speech !== false && (speechReady || me?.isAdmin) && nav({ v: "speech", icon: <I.Speech />, label: "Speech", onPick: () => setSpTool("home") })}
-          {me?.perms.features.skills !== false && nav({ v: "customize", icon: <I.Plugins />, label: trc("Skill", "tên mục"), tip: "Kho kỹ năng" })}
-        </div>
-        <div className="rail-foot">
-          <button className="icon-btn rail-btn" onClick={() => setModal("search")} aria-label="Tìm kiếm" data-tip="⌘K"><I.Search size={17} /></button>
-          <div ref={userRef} className="rail-user">
-            <button className="user" onClick={() => setUserMenu(!userMenu)} aria-haspopup="menu" aria-expanded={userMenu} aria-label={name} title={name} data-notr><Avatar name={name} /></button>
-            <Menu open={!!(userMenu)} style={{ bottom: 0, left: "calc(100% + 10px)", width: 300 }} className="usermenu">
+          {me?.perms.features.speech !== false && (speechReady || me?.isAdmin) && <>
+            <div className="nav-row">
+              {nav({
+                v: "speech", icon: <I.Speech />, label: "Speech",
+                on: view === "speech" && (spTool === "home" || !spOpen), onPick: () => setSpTool("home"),
+              })}
+              <button className={`nav-side nav-chev ${spOpen ? "open" : ""}`} aria-expanded={spOpen}
+                aria-label={spOpen ? "Thu gọn công cụ Speech" : "Mở công cụ Speech"}
+                onClick={() => setSpOpen(!spOpen)}><I.ChevronR size={14} /></button>
+            </div>
+            <SpeechFold open={spOpen} tool={view === "speech" ? spTool : null}
+              pick={(k) => { setView("speech"); setSpTool(k); }} />
+          </>}
+          {me?.perms.features.skills !== false && nav({ v: "customize", icon: <I.Plugins />, label: "Kho kỹ năng" })}
+        </nav>
+        <Sidebar view={view} cur={cur} curProj={curProj} codeCur={codeCur} codeList={codeList}
+          approvalChat={approval?.chat ?? null} hx={sideHx} />
+        <div className="side-bottom">
+          <div ref={userRef} className="side-user">
+            <button className="user" onClick={() => setUserMenu(!userMenu)} aria-haspopup="menu"
+              aria-expanded={userMenu} title={name}>
+              <Avatar name={name} /><span className="user-n" data-notr>{shortName(name)}</span><I.Chevron size={14} />
+            </button>
+            <Menu open={!!(userMenu)} style={{ bottom: 44, left: 0, width: 300 }} className="usermenu">
               <div className="um-head"><Avatar name={name} /><span><b data-notr>{shortName(name)}</b><em data-notr>{me.email}</em></span></div>
               <hr />
               <button className="menu-item"
                 onClick={() => { setSettingsTab("General"); setModal("settings"); setUserMenu(false); }}>
                 <I.Gear />Cài đặt<span className="sc">⇧⌘,</span></button>
               <button className="menu-item" onClick={() => { setModal("lang"); setUserMenu(false); }}><I.Globe />Ngôn ngữ</button>
-              {/* Bộ não không nằm trên thanh điều hướng của trang chủ: mở từ đây, ⌘K, Cài đặt → Bộ não hoặc
-                  địa chỉ #v=brain. Điện thoại: đóng ngăn kéo như khi chọn một mục điều hướng, không thì
-                  ngăn kéo che Bộ não vừa mở. */}
+              {/* Bộ não không nằm trên thanh bên: mở từ đây, ⌘K, Cài đặt → Bộ não hoặc địa chỉ #v=brain. Điện thoại:
+                  đóng ngăn kéo như khi chọn một mục điều hướng, không thì ngăn kéo che Bộ não vừa mở. */}
               <button className="menu-item" data-nav="brain" onClick={() => {
                 setView("brain"); setUserMenu(false); if (narrow()) setOpen(false);
               }}>
@@ -2576,10 +2626,12 @@ export default function Home({ boot }: { boot?: BootData | null }) {
               <button className="menu-item" onClick={() => { setModal("logout"); setUserMenu(false); }}><I.Out />Đăng xuất</button>
             </Menu>
           </div>
+          <button className="icon-btn side-search" onClick={() => setModal("search")} aria-label="Tìm kiếm"
+            data-tip="⌘K">
+            <I.Search size={16} />
+          </button>
         </div>
-      </nav>
-      <Sidebar view={view} cur={cur} curProj={curProj} codeCur={codeCur} codeList={codeList} approvalChat={approval?.chat ?? null} speech={view === "speech" && me?.perms.features.speech !== false} hx={sideHx} />
-      </div>
+      </aside>
       {open && <div className="side-scrim" onClick={() => setOpen(false)} aria-hidden />}
 
       <main id="main" tabIndex={-1} className={`main ${panelOpen ? `has-art ${artFull ? "art-full" : ""}` : ""}`}>

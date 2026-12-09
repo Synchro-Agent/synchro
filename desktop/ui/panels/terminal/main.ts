@@ -9,8 +9,8 @@ import { applyTheme, fail, h, invoke, on, t } from "../../approval/local";
 const css = (n: string, d: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || d;
 const palette = () => ({
   background: css("--card", "#f7f6f2"),
-  foreground: css("--text", "#111210"),
-  cursor: css("--text", "#111210"),
+  foreground: css("--text", "#111111"),
+  cursor: css("--text", "#111111"),
 });
 const term = new Terminal({
   fontFamily: css("--font-mono", "ui-monospace, Menlo, monospace"),

@@ -113,11 +113,11 @@ const CSS = `
 @layer mcpcu-base, mcpcu;
 @layer mcpcu-base {
   :root, [data-theme="light"] {
-    --bg: #EEECE5; --card: #F5F4EF; --border: #DFDCD3; --border-strong: #D3D0C6; --hover: #E3E1D9;
-    --text: #111210; --text-2: #484941; --text-3: #6A6B63; --input: #F7F6F1;
-    --btn-dark: #111210; --btn-dark-text: #EEECE5; --toggle-on: #111210;
-    --ds-plate: #F6F5F0; --ds-line: #DCD9CF; --ds-ok: #2A7048; --ds-warn: #8F5208; --ds-bad: #B8412F;
-    --shadow: 0 4px 24px rgba(17,18,16,.08), 0 0 0 .5px rgba(17,18,16,.09);
+    --bg: #EDEDED; --card: #F7F7F7; --border: #E5E5E5; --border-strong: #D6D6D6; --hover: #EBEBEB;
+    --text: #111111; --text-2: #4A4A4A; --text-3: #6B6B6B; --input: #FAFAFA;
+    --btn-dark: #111111; --btn-dark-text: #EDEDED; --toggle-on: #111111;
+    --ds-plate: #F7F7F7; --ds-line: #E3E3E3; --ds-ok: #2A7048; --ds-warn: #8F5208; --ds-bad: #B8412F;
+    --shadow: 0 4px 24px rgba(0,0,0,.08), 0 0 0 .5px rgba(0,0,0,.09);
     --font-sans: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
     --fs-1: 12px; --fs-2: 13px; --fs-3: 14px; --fs-4: 16px; --fs-5: 20px;
@@ -126,19 +126,19 @@ const CSS = `
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg: #111210; --card: #1C1D1A; --border: #2A2B26; --border-strong: #34352F; --hover: #1E1F1B;
-      --text: #EEECE5; --text-2: #B9B8AF; --text-3: #8F9088; --input: #1A1B18;
-      --btn-dark: #EEECE5; --btn-dark-text: #111210; --toggle-on: #EEECE5;
-      --ds-plate: #1A1B18; --ds-line: #2A2B26; --ds-ok: #6FBF8E; --ds-warn: #E0A256; --ds-bad: #F08472;
-      --shadow: 0 4px 24px rgba(0,0,0,.5), 0 0 0 .5px rgba(238,236,229,.09);
+      --bg: #111111; --card: #1C1C1C; --border: #2B2B2B; --border-strong: #363636; --hover: #212121;
+      --text: #EDEDED; --text-2: #BBBBBB; --text-3: #8F8F8F; --input: #1B1B1B;
+      --btn-dark: #EDEDED; --btn-dark-text: #111111; --toggle-on: #EDEDED;
+      --ds-plate: #1B1B1B; --ds-line: #2B2B2B; --ds-ok: #6FBF8E; --ds-warn: #E0A256; --ds-bad: #F08472;
+      --shadow: 0 4px 24px rgba(0,0,0,.5), 0 0 0 .5px rgba(255,255,255,.09);
     }
   }
   [data-theme="dark"] {
-    --bg: #111210; --card: #1C1D1A; --border: #2A2B26; --border-strong: #34352F; --hover: #1E1F1B;
-    --text: #EEECE5; --text-2: #B9B8AF; --text-3: #8F9088; --input: #1A1B18;
-    --btn-dark: #EEECE5; --btn-dark-text: #111210; --toggle-on: #EEECE5;
-    --ds-plate: #1A1B18; --ds-line: #2A2B26; --ds-ok: #6FBF8E; --ds-warn: #E0A256; --ds-bad: #F08472;
-    --shadow: 0 4px 24px rgba(0,0,0,.5), 0 0 0 .5px rgba(238,236,229,.09);
+    --bg: #111111; --card: #1C1C1C; --border: #2B2B2B; --border-strong: #363636; --hover: #212121;
+    --text: #EDEDED; --text-2: #BBBBBB; --text-3: #8F8F8F; --input: #1B1B1B;
+    --btn-dark: #EDEDED; --btn-dark-text: #111111; --toggle-on: #EDEDED;
+    --ds-plate: #1B1B1B; --ds-line: #2B2B2B; --ds-ok: #6FBF8E; --ds-warn: #E0A256; --ds-bad: #F08472;
+    --shadow: 0 4px 24px rgba(0,0,0,.5), 0 0 0 .5px rgba(255,255,255,.09);
   }
 }
 @layer mcpcu {

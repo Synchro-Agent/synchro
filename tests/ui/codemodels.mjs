@@ -188,7 +188,7 @@ const load = async (lang, theme, acct) => {
   await sleep(1000);
 };
 const toCode = async () => {
-  await click(`document.querySelector(".rail [data-nav=code]")`, "mục Code");
+  await click(`document.querySelector(".sidebar .nav [data-nav=code]")`, "mục Code");
   await until(`!!document.querySelector(${JSON.stringify(CODE_BTN)})`, 30000, "nút model của Code");
   await sleep(800);
 };

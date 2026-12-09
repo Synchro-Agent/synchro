@@ -7,30 +7,33 @@
 
 :root{
   --gl-blur:4px;--gl-sat:1.7;--gl-bright:1.04;
-  --gl-fill:rgba(250,249,245,.42);
-  --gl-fill-small:rgba(250,249,245,.56);
+  --gl-fill:rgba(246,246,246,.72);
+  --gl-fill-small:rgba(250,250,250,.56);
   /* Menu, hộp thoại, thông báo: nền đặc hẳn (chủ dự án: không được nhìn xuyên xuống nội dung bên dưới). */
-  --gl-fill-thick:rgb(247,246,241);
-  --gl-hair:rgba(17,18,16,.10);
-  --gl-shadow:0 10px 30px rgba(17,18,16,.11),0 2px 6px rgba(17,18,16,.07);
-  --gl-shadow-small:0 3px 10px rgba(17,18,16,.08),0 1px 2px rgba(17,18,16,.07);
+  --gl-fill-thick:rgb(252,252,252);
+  --gl-hair:rgba(0,0,0,.10);
+  --gl-shadow:0 10px 30px rgba(0,0,0,.11),0 2px 6px rgba(0,0,0,.07);
+  --gl-shadow-small:0 3px 10px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.07);
   --gl-shine:.95;
   --gl-spring:cubic-bezier(.2,.9,.25,1.12);
 }
 [data-theme="dark"]{
-  --gl-fill:rgba(28,29,26,.52);
-  --gl-fill-small:rgba(238,236,229,.075);
-  --gl-fill-thick:rgb(22,23,20); /* nền đặc: menu đè lên nội dung không để lộ chữ phía dưới */
-  --gl-hair:rgba(238,236,229,.07);
+  --gl-fill:rgba(28,28,28,.62);
+  --gl-fill-small:rgba(255,255,255,.075);
+  --gl-fill-thick:rgb(24,24,24); /* nền đặc: menu đè lên nội dung không để lộ chữ phía dưới */
+  --gl-hair:rgba(255,255,255,.07);
   --gl-shadow:0 14px 38px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.4);
   --gl-shadow-small:0 4px 14px rgba(0,0,0,.4),0 1px 3px rgba(0,0,0,.3);
   --gl-shine:.4;
 }
 
-/* Ánh sáng nền cho kính có cái để khúc xạ: trung tính như bộ nhận diện (không màu nhấn) — vùng sáng Ivory ấm và bóng Graphite rất nhẹ. */
+/* Ánh sáng nền cho kính có cái để khúc xạ: xám trung tính rất nhẹ (không màu nhấn, không ngả ấm). */
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:radial-gradient(40vw 40vw at 80% 10%,rgba(255,255,252,.75),transparent 70%),radial-gradient(44vw 44vw at 10% 90%,rgba(133,134,126,.16),transparent 70%),radial-gradient(30vw 30vw at 62% 82%,rgba(217,214,204,.55),transparent 70%)}
-[data-theme="dark"] body::before{background:radial-gradient(40vw 40vw at 80% 10%,rgba(238,236,229,.055),transparent 70%),radial-gradient(44vw 44vw at 10% 90%,rgba(133,134,126,.08),transparent 70%),radial-gradient(30vw 30vw at 62% 82%,rgba(238,236,229,.03),transparent 70%)}
+  background:radial-gradient(44vw 44vw at 10% 90%,rgba(128,128,128,.10),transparent 70%),radial-gradient(30vw 30vw at
+    62% 82%,rgba(214,214,214,.35),transparent 70%)}
+[data-theme="dark"] body::before{background:radial-gradient(40vw 40vw at 80% 10%,rgba(255,255,255,.055),transparent
+  70%),radial-gradient(44vw 44vw at 10% 90%,rgba(128,128,128,.07),transparent 70%),radial-gradient(30vw 30vw at 62% 82%,
+  rgba(255,255,255,.03),transparent 70%)}
 .app{background:transparent}
 
 /* ---- structure ---- */
@@ -96,9 +99,10 @@ html body button.scroll-down.scroll-down{--gl-fill:var(--gl-fill-thick)}
 html body :is(.hero .composer,.tk .tk-comp){--gl-blur:14px}
 /* Ô nhập nổi trên chat đang cuộn: kính dày như ô nhập ở trang chủ (mờ 14px, phủ đậm hơn, bớt tăng bão hoà) để chữ chạy bên dưới chỉ còn
    là một sắc độ dịu; mờ 4px / phủ 42% để lộ từng dòng chữ thành vệt đậm nhạt chạy liên tục dưới kính. */
-html body .dock .composer{--gl-blur:14px;--gl-sat:1.25;--gl-fill:rgba(250,249,245,.62)}
-[data-theme="dark"] .dock .composer{--gl-fill:rgba(28,29,26,.68)}
-[data-theme="dark"] :is(.sidebar,.dock .composer,.hero .composer,.tk .tk-comp,.send,.scroll-down,.menu,.model-menu,.usermenu,.model-sub,.modal,.toast,.chip,.btn,.seg,.topbar .icon-btn){--text-2:#d2d2ce;--text-3:#a7a7a3}
+html body .dock .composer{--gl-blur:14px;--gl-sat:1.25;--gl-fill:rgba(250,250,250,.62)}
+[data-theme="dark"] .dock .composer{--gl-fill:rgba(28,28,28,.68)}
+[data-theme="dark"] :is(.sidebar,.dock .composer,.hero .composer,.tk .tk-comp,.send,.scroll-down,.menu,.model-menu,
+  .usermenu,.model-sub,.modal,.toast,.chip,.btn,.seg,.topbar .icon-btn){--text-2:#D4D4D4;--text-3:#A8A8A8}
 
 /* ---- interaction: hover / press only tint, ring or lift; controls never change size (synchro-ds.css, ngôn ngữ rê
    chuột) ---- */
@@ -109,7 +113,8 @@ html body .dock .composer[data-under="1"]{box-shadow:0 0 0 .5px var(--gl-hair),0
 [data-theme="dark"] .dock .composer[data-under="1"]{box-shadow:0 0 0 .5px var(--gl-hair),0 18px 48px rgba(0,0,0,.7),0 2px 8px rgba(0,0,0,.5)}
 
 /* ---- non-glass pieces that sit on glass ---- */
-.nav-item.active,.chat-item.active{background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.7),0 1px 3px rgba(17,18,16,.08)}
+.nav-item.active,.chat-item.active{background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.7),0
+  1px 3px rgba(0,0,0,.08)}
 [data-theme="dark"] .nav-item.active,[data-theme="dark"] .chat-item.active{background:rgba(255,255,255,.10);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.14)}
 .nav-item,.chat-item{border-radius:var(--r-plate)}
 .seg,.seg button{border-radius:999px}
@@ -156,7 +161,8 @@ html body .modal{animation-duration:.3s}
 .seg{position:relative;isolation:auto}
 .seg button{position:relative;z-index:1;transition:color .25s}
 .seg .thumb{position:absolute;top:2px;bottom:2px;left:0;width:var(--w,0);transform:translateX(var(--x,0));border-radius:999px;z-index:0;
-  background:rgba(255,255,255,.75);box-shadow:0 1px 4px rgba(17,18,16,.16),inset 0 0 0 .5px rgba(255,255,255,.9);pointer-events:none;opacity:0}
+  background:rgba(255,255,255,.75);box-shadow:0 1px 4px rgba(0,0,0,.16),inset 0 0 0 .5px rgba(255,255,255,.9);
+    pointer-events:none;opacity:0}
 [data-theme="dark"] .seg .thumb{background:#3b3938;box-shadow:0 1px 4px rgba(0,0,0,.45),inset 0 0 0 .5px #55524f}
 .seg .thumb[data-ready]{opacity:1;transition:transform .38s var(--gl-spring),width .38s var(--gl-spring)}
 .seg button.on{color:var(--text)}
@@ -183,7 +189,7 @@ html body .modal{animation-duration:.3s}
 .model>.icon-btn:hover{background:var(--hover)}
 
 /* ---- press feedback (visible on light glass too) ---- */
-:root{--row-hover:rgba(17,18,16,.065);--row-press:rgba(17,18,16,.13);--row-active:rgba(17,18,16,.10)}
+:root{--row-hover:rgba(0,0,0,.065);--row-press:rgba(0,0,0,.13);--row-active:rgba(0,0,0,.10)}
 [data-theme="dark"]{--row-hover:rgba(255,255,255,.07);--row-press:rgba(255,255,255,.14);--row-active:rgba(255,255,255,.10)}
 html body :is(.nav-item,.chat-item,.menu-item,.icon-btn,.chev,.seg button,.chip,.btn:not(.dark):not(.danger)){
   transition:background-color .16s,color .16s,box-shadow .16s}
@@ -254,7 +260,10 @@ html[data-theme="dark"] .btn.dark::after{background:linear-gradient(180deg,rgba(
    Giao diện sáng: khối mực đen hơi trong, sâu dần xuống dưới, vệt sáng bóng phía trên, viền phản quang và bóng đổ;
    giao diện tối: cùng cấu trúc nhưng là kính sáng màu ngà. Lớp khúc xạ (#container-glass) vẫn giữ ở ::before. */
 :root{--ink-g-top:rgba(74,74,82,.6);--ink-g-mid:rgba(18,18,22,.72);--ink-g-bot:rgba(0,0,0,.84);--ink-g-hi:rgba(255,255,255,.78);--ink-g-rim:rgba(255,255,255,.2);--ink-g-sheen:rgba(255,255,255,.46);--ink-g-glow:rgba(255,255,255,.22);--ink-g-shadow:0 8px 20px rgba(0,0,0,.24),0 1px 3px rgba(0,0,0,.28),0 0 0 .5px rgba(0,0,0,.35)}
-[data-theme="dark"]{--ink-g-top:rgba(255,255,255,.94);--ink-g-mid:rgba(238,237,232,.84);--ink-g-bot:rgba(205,204,198,.8);--ink-g-hi:rgba(255,255,255,1);--ink-g-rim:rgba(0,0,0,.22);--ink-g-sheen:rgba(255,255,255,.9);--ink-g-glow:rgba(255,255,255,.5);--ink-g-shadow:0 8px 22px rgba(0,0,0,.55),0 1px 3px rgba(0,0,0,.45),0 0 0 .5px rgba(255,255,255,.12)}
+[data-theme="dark"]{--ink-g-top:rgba(255,255,255,.94);--ink-g-mid:rgba(237,237,237,.84);--ink-g-bot:rgba(204,204,204,
+  .8);--ink-g-hi:rgba(255,255,255,1);--ink-g-rim:rgba(0,0,0,.22);--ink-g-sheen:rgba(255,255,255,.9);
+  --ink-g-glow:rgba(255,255,255,.5);--ink-g-shadow:0 8px 22px rgba(0,0,0,.55),0 1px 3px rgba(0,0,0,.45),0 0 0 .5px
+  rgba(255,255,255,.12)}
 button.send.send::after{content:"";position:absolute;inset:1.5px 3px auto;height:46%;padding:0;border-radius:inherit;pointer-events:none;opacity:.5;
   background:linear-gradient(180deg,var(--ink-g-sheen),rgba(255,255,255,0));-webkit-mask:none;mask:none}
 button.send.send:disabled::after{opacity:.3}
@@ -285,8 +294,10 @@ html body :is(.btn.dark,.btn.danger):not(.auth-root *):active{opacity:.9}
 button.send.send:not(.auth-root *):disabled{opacity:.3}
 /* Nút chọn đoạn: rãnh nhạt, mục đang chọn là thẻ đặc. */
 html body .seg:not(.auth-root *){background:var(--hover)}
-html body .seg:not(.auth-root *) .thumb{background:var(--card);box-shadow:0 1px 2px rgba(17,18,16,.1),0 0 0 .5px var(--border-strong)}
-html[data-theme="dark"] body .seg:not(.auth-root *) .thumb{background:#2A2B26;box-shadow:0 1px 2px rgba(0,0,0,.4),0 0 0 .5px rgba(238,236,229,.1)}
+html body .seg:not(.auth-root *) .thumb{background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.1),0 0 0 .5px
+  var(--border-strong)}
+html[data-theme="dark"] body .seg:not(.auth-root *) .thumb{background:#2B2B2B;box-shadow:0 1px 2px rgba(0,0,0,.4),0 0 0
+  .5px rgba(255,255,255,.1)}
 /* Nút trên thanh trên (gồm nút mở thanh bên khi đã thu gọn): trong, rê chuột nền nhạt. */
 html body .topbar .icon-btn:not(.auth-root *){background:transparent}
 html body .topbar .icon-btn:not(.auth-root *):hover{background:var(--hover)}

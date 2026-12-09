@@ -70,10 +70,10 @@ try {
 
   console.log("Ô soạn tin nhận tiêu điểm");
   await click(`document.querySelector("[data-nav=autopilot]")`); await sleep(300);
-  await click(`document.querySelector(".rail-new")`); await sleep(400);
+  await click(`document.querySelector(".nav-new")`); await sleep(400);
   ok(await focusIs(COMPOSER), "bấm Mới từ mục khác: con trỏ ở ô nhập");
   await ev(`document.activeElement.blur()`);
-  await click(`document.querySelector(".rail-new")`); await sleep(300);
+  await click(`document.querySelector(".nav-new")`); await sleep(300);
   ok(await focusIs(COMPOSER), "bấm Mới khi đang ở trang chủ: con trỏ ở ô nhập");
   await ev(`document.activeElement.blur()`);
   // Chỗ trống của hàng nút trong khung soạn tin.
@@ -105,7 +105,8 @@ try {
   await key("Escape"); await sleep(250);
   ok(await ev(`!document.querySelector(".model-menu:not(.out)")`), "Esc đóng menu model");
 
-  await click(`document.querySelector(".rail-user .user")`, "nút tài khoản"); await until(`!!document.querySelector(".usermenu")`, 3000);
+  await click(`document.querySelector(".side-user .user")`, "nút tài khoản");
+    await until(`!!document.querySelector(".usermenu")`, 3000);
   await click(`document.querySelector(".usermenu .menu-item")`, "Cài đặt");
   await until(`!!document.querySelector(".settings")`, 10000, "mở Cài đặt");
   await sleep(400);
@@ -209,7 +210,7 @@ try {
   handlers.push(noModels);
   await P("Fetch.enable", { patterns: [{ urlPattern: B + "/", resourceType: "Document", requestStage: "Response" }] });
   await go(B);
-  await click(`document.querySelector(".rail-new")`).catch(() => {});
+  await click(`document.querySelector(".nav-new")`).catch(() => {});
   await until(`!!document.querySelector(".ob-card")`, 15000, "thẻ hướng dẫn kết nối gói");
   ok(await ev(`document.querySelectorAll(".ob-card .btn").length === 4`), "có nút cho từng gói");
   await click(`document.querySelector(${JSON.stringify(COMPOSER)})`);
@@ -223,7 +224,7 @@ try {
   console.log("Ô tìm của Cài đặt ra đúng dòng");
   await go(B);
   await until(`!!document.querySelector(${JSON.stringify(COMPOSER)})`);
-  await click(`document.querySelector(".rail .user")`); await sleep(400);
+  await click(`document.querySelector(".sidebar .user")`); await sleep(400);
   await click(`[...document.querySelectorAll(".menu-item")].find((e) => /^(Cài đặt|Settings)/.test(e.textContent.trim()))`); await until(`!!document.querySelector(".modal.settings")`, 10000, "mở Cài đặt");
   await click(`document.querySelector(".modal.settings .s-search input")`); await type("cookie");
   await until(`!!document.querySelector(".modal.settings .s-found")`, 5000, "kết quả tìm");
@@ -247,7 +248,7 @@ try {
   console.log("Phiên hết hạn");
   await go(B);
   await until(`!!document.querySelector(${JSON.stringify(COMPOSER)})`);
-  await click(`document.querySelector(".rail-new")`); await sleep(300);
+  await click(`document.querySelector(".nav-new")`); await sleep(300);
   await type("nháp đang gõ dở");
   await P("Network.deleteCookies", { name: "synchro_session", url: B });
   await ev(`fetch("/api/usage/details?tz=0").then((r) => r.status)`);

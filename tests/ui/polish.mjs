@@ -307,16 +307,21 @@ for (const theme of THEMES) for (const size of SIZES) {
   const step0 = async (name, fn) => { if (!want(name)) return; try { await fn(); } catch (e) { note(`${tag}/${name}`, "không chạy được bước: " + e.message.split("\n")[0]); await check(name + "-fail").catch(() => {}); } };
   const side = async () => {
     if (mobile && (await ev(`!!document.querySelector(".art-panel")`))) { await click(`document.querySelector(".art-panel [aria-label='Đóng'], .art-panel [aria-label='Close']")`, "close art").catch(() => {}); await sleep(400); }
-    if (tablet) return;
-    if (await ev(`!!document.querySelector(".sidebar.closed, .shell-side.closed")`)) { await click(`document.querySelector("[aria-label='Mở thanh bên'], [aria-label='Open sidebar']")`, "burger").catch(() => {}); await sleep(500); }
+    // Máy tính bảng và điện thoại: thanh bên là ngăn kéo đóng sẵn; chọn một mục thì nó tự đóng.
+    if (await ev(`!!document.querySelector(".app>aside.sidebar.closed")`)) {
+      await click(`document.querySelector("[aria-label='Mở thanh bên'], [aria-label='Open sidebar']")`,
+      "burger").catch(() => {}); await sleep(500); }
   };
+  // Nút tài khoản ở đáy thanh bên (bản đang hiện, nếu trang có nhiều bản).
+  const USER = `[...document.querySelectorAll(".sidebar .user")].find((e) => e.checkVisibility())`
+    + ` ?? document.querySelector(".sidebar .user")`;
   // Nút điều hướng đang hiện (ở 768px thanh bên đóng vẫn còn bản ẩn của cùng nút: bấm vào bản ẩn là bấm nhầm chỗ khác trên trang).
   const nav = (v) => `[...document.querySelectorAll('[data-nav="${v}"]')].find((e) => e.checkVisibility()) ?? document.querySelector('[data-nav="${v}"]')`;
   const go = async (v) => {
     if (!(await ev(`!!document.querySelector("[data-nav]")`))) await home();
     await esc(); await side();
     // Bộ não không còn trên thanh điều hướng: mục của nó nằm trong menu tài khoản.
-    if (v === "brain") { await click(`document.querySelector(".rail-user .user")`, "user menu"); await ready(); }
+    if (v === "brain") { await click(`document.querySelector(".side-user .user")`, "user menu"); await ready(); }
     await click(nav(v), v); await ready();
   };
   // Các tab của trang đang mở (không phải thanh bên): bấm lần lượt, đo từng tab.
@@ -358,7 +363,9 @@ for (const theme of THEMES) for (const size of SIZES) {
   await step0("trang-chu", async () => { await home(); await check("trang-chu"); });
   await step0("menu-model", async () => { await click(`document.querySelector(".model-btn")`, "model"); await ready(); await check("menu-model"); await esc(); });
   await step0("bang-lenh", async () => { await key("k", "KeyK", 75, 4); await ready(); await check("bang-lenh"); await esc(); });
-  await step0("menu-nguoi-dung", async () => { await side(); await click(`[...document.querySelectorAll(".rail .user")].find((e) => e.checkVisibility()) ?? document.querySelector(".rail .user")`, "user"); await ready(); await check("menu-nguoi-dung"); await esc(); });
+  await step0("menu-nguoi-dung", async () => {
+    await side(); await click(USER, "user"); await ready(); await check("menu-nguoi-dung"); await esc();
+  });
   await step0("chat-artifact", async () => {
     if (!(await ev(`location.origin === ${JSON.stringify(B)}`))) await home();
     await ev(`(async () => { const me = await (await fetch("/api/auth/me")).json(), m = await (await fetch("/api/models")).json(), k = m.providers.flatMap((p) => p.models).find((x) => !x.key.startsWith("sub-"))?.key; if (k) localStorage.setItem("u:" + me.user.id + ":model", k); })()`);
@@ -444,7 +451,8 @@ for (const theme of THEMES) for (const size of SIZES) {
   });
   await step0("cai-dat", async () => {
     if (!(await ev(`!!document.querySelector("[data-nav]")`))) await home();
-    await esc(); await side(); await click(`[...document.querySelectorAll(".rail .user")].find((e) => e.checkVisibility()) ?? document.querySelector(".rail .user")`, "user"); await ready();
+    await esc(); await side();
+      await click(USER, "user"); await ready();
     await click(byText(".menu-item", /^(Cài đặt|Settings)/), "settings"); await until(`!!document.querySelector(".modal.settings .s-item")`, 15000, "settings"); await ready();
     const n = await ev(`document.querySelectorAll(".modal.settings .s-item").length`);
     for (let i = 0; i < n; i++) {
@@ -461,7 +469,7 @@ for (const theme of THEMES) for (const size of SIZES) {
   });
   if (mobile || tablet) await step0("thanh-ben", async () => {
     await home();
-    if (mobile) await side(); else if (await ev(`!!document.querySelector(".shell-side.closed")`)) { await click(`document.querySelector(".rail-mark")`, "panel"); }
+    await side();
     await ready(); await check("thanh-ben"); await esc();
   });
 

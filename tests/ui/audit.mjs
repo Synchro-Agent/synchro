@@ -405,9 +405,11 @@ for (const theme of THEMES) for (const size of SIZES) {
   const side = async () => {
     // Điện thoại: khung artifact mở toàn màn hình, đóng trước (như người dùng bấm X) rồi mới mở thanh bên.
     if (mobile && (await ev(`!!document.querySelector(".art-panel")`))) { await click(`document.querySelector(".art-panel [aria-label='Đóng']")`, "close art").catch(() => {}); await sleep(400); }
-    // Máy tính bảng: thanh điều hướng (mục Dự án, Code…, nút tài khoản) luôn hiện; bảng đoạn chat là lớp nổi có lớp phủ, không mở khi chỉ cần điều hướng.
-    if (tablet) return;
-    if (await ev(`!!document.querySelector(".sidebar.closed, .shell-side.closed")`)) { await click(`document.querySelector("[aria-label='Mở thanh bên']")`, "burger").catch(() => {}); await sleep(500); } };
+    // Máy tính bảng và điện thoại: thanh bên là ngăn kéo đóng sẵn, mở bằng logo ở thanh trên; chọn một mục thì nó tự
+    // đóng.
+    if (await ev(`!!document.querySelector(".app>aside.sidebar.closed")`)) {
+      await click(`document.querySelector("[aria-label='Mở thanh bên']")`, "burger").catch(() => {}); await sleep(500);
+      } };
   const nav = async (label) => { await side(); await click(byText(".nav-item", label), label); await ready(); };
   const step0 = async (name, fn) => { try { await fn(); } catch (e) { note(`${tag}/${name}`, "không chạy được bước: " + e.message.split("\n")[0]); await shot(name + "-fail").catch(() => {}); } };
 
@@ -440,19 +442,17 @@ for (const theme of THEMES) for (const size of SIZES) {
   await step0("muc-dung", async () => { await click(`document.querySelector(".us-ring")`, "usage"); await sleep(700); await shot("muc-dung"); await esc(); await sleep(300); });
   // Đoạn chat ở chế độ Trang trình bày: thẻ "Synchro Slides" xếp trên ô soạn tin, chữ của chat cuộn xuống phía sau nó.
   await step0("che-do-slides", async () => {
-    await side(); await click(`document.querySelector(".rail-new")`, "new"); await sleep(700);
+    await side(); await click(`document.querySelector(".nav-new")`, "new"); await sleep(700);
     await click(byText(".hero-chip", "Trang trình bày"), "slides"); await sleep(500);
     await ask("Làm bộ slide giới thiệu quán cà phê");
     await ev(`(() => { const t = document.querySelector(".thread"); if (t) t.scrollTop = Math.max(0, t.scrollHeight - t.clientHeight - 120); })()`); await sleep(500);
     await shot("che-do-slides");
   });
-  // Thanh bên thu gọn, mở menu tài khoản trong đoạn chat: menu nằm trên ô soạn tin (không bị che góc dưới).
-  // Máy tính bảng: bảng đoạn chat vốn đã đóng (U3), mở thẳng menu tài khoản từ thanh điều hướng.
-  if (!mobile) await step0("menu-nguoi-dung-thu-gon", async () => {
-    if (!tablet) { await click(`document.querySelector(".rail-mark")`, "collapse"); await sleep(700); }
-    await click(`document.querySelector(".rail .user")`, "user"); await sleep(600);
-    await shot("menu-nguoi-dung-thu-gon"); await esc(); await sleep(300);
-    if (!tablet) { await click(`document.querySelector(".rail-mark")`, "expand"); await sleep(700); }
+  // Thanh bên thu gọn trong đoạn chat: tấm ẩn hẳn (cả tài khoản), chỉ còn logo mở lại ở đầu thanh trên của trang.
+  if (!mobile && !tablet) await step0("thanh-ben-thu-gon", async () => {
+    await click(`document.querySelector(".side-mark")`, "collapse"); await sleep(700);
+    await shot("thanh-ben-thu-gon");
+    await click(`document.querySelector(".side-toggle")`, "expand"); await sleep(700);
   });
   await step0("bang-lenh", async () => { await key("k", "KeyK", 75, 4); await sleep(600); await shot("bang-lenh"); await esc(); await sleep(300); });
   await step0("artifacts", async () => { await nav("Artifacts"); await shot("artifacts"); await click(byText("button", "Ứng dụng"), "apps tab").catch(() => {}); await ready(); await shot("ung-dung"); });
@@ -467,7 +467,7 @@ for (const theme of THEMES) for (const size of SIZES) {
   });
   // Bộ não mở từ menu tài khoản (không còn trên thanh điều hướng).
   await step0("bo-nao", async () => {
-    await side(); await click(`document.querySelector(".rail-user .user")`, "user menu"); await sleep(400);
+    await side(); await click(`document.querySelector(".side-user .user")`, "user menu"); await sleep(400);
     await click(`document.querySelector('[data-nav="brain"]')`, "Bộ não"); await ready(); await shot("bo-nao");
   });
   await step0("code", async () => { await nav("Code"); await shot("code"); });
@@ -479,12 +479,17 @@ for (const theme of THEMES) for (const size of SIZES) {
   await step0("speech", async () => { await nav("Speech"); await shot("speech"); });
   // Kho kỹ năng: hộp chi tiết thư viện, hộp thoại Quét skill rác.
   await step0("kho-ky-nang-hop-thoai", async () => {
-    await nav("Skill"); await until(`!!document.querySelector(".pl-row2")`, 15000, "hub rows");
+    await nav("Kho kỹ năng"); await until(`!!document.querySelector(".pl-row2")`, 15000, "hub rows");
     await click(`document.querySelector(".hub-yours .pl-row2")`, "library detail"); await sleep(700); await shot("chi-tiet-thu-vien"); await esc(); await sleep(400);
     await click(`document.querySelector(".pl-scan")`, "scan"); await until(`!!document.querySelector(".scan-modal .modal-foot")`, 15000, "scan modal"); await sleep(500); await shot("quet-skill-rac"); await esc(); await sleep(400);
   });
-  await step0("kho-ky-nang", async () => { await nav("Skill"); await shot("kho-ky-nang"); await click(byText(".hub-seg button, button", "Khám phá"), "discover").catch(() => {}); await until(`!!document.querySelector(".pl-dcard")`, 10000, "discover cards").catch(() => {}); await sleep(500); await shot("kham-pha"); await click(byText("button, .cz-tab, [role=tab]", "Connectors"), "connectors").catch(() => {}); await ready(); await shot("connectors"); });
-  await step0("menu-nguoi-dung", async () => { await side(); await click(`document.querySelector(".rail .user")`, "user"); await sleep(500); await shot("menu-nguoi-dung"); });
+  await step0("kho-ky-nang", async () => { await nav("Kho kỹ năng"); await shot("kho-ky-nang");
+    await click(byText(".hub-seg button, button", "Khám phá"), "discover").catch(() => {});
+    await until(`!!document.querySelector(".pl-dcard")`, 10000, "discover cards").catch(() => {}); await sleep(500);
+    await shot("kham-pha"); await click(byText("button, .cz-tab, [role=tab]", "Connectors"),
+    "connectors").catch(() => {}); await ready(); await shot("connectors"); });
+  await step0("menu-nguoi-dung", async () => { await side(); await click(`document.querySelector(".sidebar .user")`,
+    "user"); await sleep(500); await shot("menu-nguoi-dung"); });
   await step0("cai-dat", async () => {
     await click(byText(".menu-item", "Cài đặt"), "settings"); await ready();
     const n = await ev(`document.querySelectorAll(".modal.settings .s-item").length`);
@@ -507,7 +512,11 @@ for (const theme of THEMES) for (const size of SIZES) {
   if (mobile) await step0("thanh-ben", async () => { await side(); await shot("thanh-ben"); await esc(); });
   // Máy tính bảng: bảng đoạn chat mở ra là lớp nổi trên lớp phủ tối (U3); soát lúc đang mở rồi bấm lớp phủ để đóng.
   if (tablet) await step0("thanh-ben", async () => {
-    if (await ev(`!!document.querySelector(".shell-side.closed")`)) { await click(`document.querySelector(".rail-mark")`, "open panel"); await sleep(600); }
+    if (await ev(`!!document.querySelector(".app>aside.sidebar.closed")`)) {
+      await click(`document.querySelector(".side-toggle")`, "open panel"); await sleep(600); }
+    // Logo đóng của ngăn kéo hiện ngay dưới con trỏ vừa bấm mở (cùng chỗ): rời chuột đi để ảnh không có gợi ý của nó.
+    await P("Input.dispatchMouseEvent", { type: "mouseMoved", x: VIEW.tablet.width - 24, y: VIEW.tablet.height - 24 });
+    await sleep(400);
     await shot("thanh-ben");
     await P("Input.dispatchMouseEvent", { type: "mousePressed", x: VIEW.tablet.width - 24, y: VIEW.tablet.height / 2, button: "left", clickCount: 1 });
     await P("Input.dispatchMouseEvent", { type: "mouseReleased", x: VIEW.tablet.width - 24, y: VIEW.tablet.height / 2, button: "left", clickCount: 1 }); await sleep(500);

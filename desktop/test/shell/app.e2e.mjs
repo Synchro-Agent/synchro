@@ -16,10 +16,10 @@ const SHOTS = process.env.SHOTS || "";
 
 // Trang Synchro giả: ghi lại API desktop thấy được và nội dung nhập nhanh gửi vào.
 const PAGE = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Synchro</title>
-<style>body{margin:0;font:14px system-ui;background:#EEECE5;color:#111210}main{padding:24px}
+<style>body{margin:0;font:14px system-ui;background:#EDEDED;color:#111111}main{padding:24px}
 .composer{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);width:min(720px,90%);height:96px;
 border-radius:24px;
-background:#F6F5F0;border:1px solid #DCD9CF}</style></head>
+background:#F7F7F7;border:1px solid #E3E3E3}</style></head>
 <body><main><h1>Synchro giả</h1><p id="api"></p></main><div class="composer"></div>
 <script>
 window.__composed = [];

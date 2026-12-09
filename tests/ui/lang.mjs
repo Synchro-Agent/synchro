@@ -115,7 +115,7 @@ for (const lang of LANGS) {
   const step = async (name, fn) => { try { await fn(); } catch (e) { report.set(`${lang} · ${name}`, ["(không chạy được: " + e.message.split("\n")[0].slice(0, 100) + ")"]); console.log("  ! " + name + ": " + e.message.split("\n")[0].slice(0, 100)); } };
   // Bộ não mở từ menu tài khoản (không còn trên thanh điều hướng).
   const nav = async (v) => {
-    if (v === "brain") { await click(`document.querySelector(".rail-user .user")`, "user menu"); await sleep(400); }
+    if (v === "brain") { await click(`document.querySelector(".side-user .user")`, "user menu"); await sleep(400); }
     await click(`document.querySelector('[data-nav="${v}"]')`, v);
     await sleep(1500);
   };
@@ -145,7 +145,8 @@ for (const lang of LANGS) {
   await step("speech", async () => { await nav("speech"); await look("speech"); });
   const spTools = await ev(`[...document.querySelectorAll('[data-nav^="sp-"]')].map((e) => e.dataset.nav)`).catch(() => []);
   for (const t of spTools) await step(t, async () => { await nav(t); await look(t); });
-  await step("menu người dùng", async () => { await click(`document.querySelector(".rail .user")`, "user"); await sleep(500); await look("menu người dùng"); });
+  await step("menu người dùng", async () => { await click(`document.querySelector(".sidebar .user")`, "user");
+    await sleep(500); await look("menu người dùng"); });
   await step("cài đặt", async () => {
     await click(`[...document.querySelectorAll(".menu-item")].find((e) => /^(Cài đặt|Settings)/.test(e.textContent.trim()))`, "settings"); await sleep(1200);
     const n = await ev(`document.querySelectorAll(".modal.settings .s-item").length`);

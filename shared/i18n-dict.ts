@@ -1794,6 +1794,10 @@ Object.assign(VI2EN, {
   "Tạo tài liệu": "Create a document", "Tạo trang trình bày": "Create slides", "Tạo thiết kế": "Create a design",
 });
 Object.assign(VI2EN, { "Đóng bảng đoạn chat": "Close chats panel", "Mở bảng đoạn chat": "Open chats panel" });
+// Thanh bên một tấm: nhãn vùng và danh sách riêng của không gian Code.
+Object.assign(VI2EN, {
+  "Điều hướng và đoạn chat": "Navigation and chats", "Chưa có phiên code nào": "No code sessions yet",
+});
 
 // Chọn hàng loạt (ui/bulk.tsx và các danh sách): nhãn, thao tác, câu xác nhận / thông báo có số lượng.
 {

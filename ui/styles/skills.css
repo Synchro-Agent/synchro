@@ -57,7 +57,7 @@ html body .st .st-go{height:var(--ds-h);padding:0 13px 0 15px;gap:8px}
 
 .st-paper{fill:var(--ds-plate);stroke:var(--ds-line-2);stroke-width:1}
 .st-paper2{fill:var(--ds-plate)}
-.st-shadow{fill:rgba(17,18,16,.05)}
+.st-shadow{fill:rgba(0,0,0,.05)}
 [data-theme="dark"] .st-shadow{fill:rgba(0,0,0,.35)}
 .st-ink{fill:var(--ds-ink)}
 .st-scene .o6{fill-opacity:.55}
@@ -77,7 +77,7 @@ html body .st .st-go{height:var(--ds-h);padding:0 13px 0 15px;gap:8px}
 .st-num-s{fill:var(--ds-inv-fg);font:600 var(--fs-1) var(--font-sans)}
 .st-ring{fill:none;stroke:var(--ds-sunken);stroke-width:12}
 .st-red{fill:none;stroke:var(--ds-ink);stroke-width:1.2}
-.sw1{fill:#111210}.sw2{fill:#85867E}.sw3{fill:#D9D6CC}.sw4{fill:#F6F5F0}
+.sw1{fill:#111111}.sw2{fill:#858585}.sw3{fill:#D6D6D6}.sw4{fill:#F7F7F7}
 /* Cùng một nhịp cho mọi phần của cảnh: 7,2 giây, đường cong êm. */
 .st-scene :is(.d-title,.d-meta,.d-l,.d-chart,.d-bar,.d-trend,.d-hl,.d-link,.d-note,.d-cur,.s-a,.s-b,.s-c,.s-bar,.s-call,.s-arc,.s-sel,.g-cur,.g-selw,.g-sel,.g-h2,.g-h3,.g-h4,.g-img,.g-sw,.g-guide,.st-swring,.sw2){
   animation-duration:7.2s;animation-iteration-count:infinite;animation-timing-function:cubic-bezier(.45,0,.25,1);animation-fill-mode:both}

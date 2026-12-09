@@ -573,8 +573,8 @@ test("hàng trên cùng với đèn giao thông thật: mọi nút cùng tâm, k
       await web.waitForSelector(".deskrow .dr-btn");
       await web.waitForSelector(".workbar .wb-btn");
       for (const open of [true, false]) {
-        const closed = await web.evaluate(() => !!document.querySelector(".shell-side.closed"));
-        if (closed === open) await web.click(".rail-mark");
+        const closed = await web.evaluate(() => !!document.querySelector(".app>aside.sidebar.closed"));
+        if (closed === open) await web.click(open ? ".side-toggle" : ".side-mark");
         // Chuột rời logo: rê vào thì logo thành icon bảng đoạn chat (đúng thiết kế), ảnh phải thấy logo.
         await web.mouse.move(640, 700);
         await sleep(500);
