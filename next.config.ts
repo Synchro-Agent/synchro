@@ -16,6 +16,12 @@ const cspTrial = (extra = "") => `${SCRIPT_SRC}${extra}; object-src 'none'; base
 const SCRIPT_SRC_ENFORCED = "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com";
 const cspEnforced = (extra = "") => `${SCRIPT_SRC_ENFORCED}${extra}; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; report-uri /api/csp-report`;
 const CSP_ENFORCE = process.env.SYNCHRO_CSP_ENFORCE === "1";
+const CODE_CSP = [
+  `script-src 'self' 'unsafe-inline' blob:${process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"}`,
+  "default-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:",
+  "connect-src 'self'", "worker-src 'self' blob:", "frame-src 'self' blob:", "object-src 'none'", "base-uri 'self'",
+  "frame-ancestors 'self'", "report-uri /api/csp-report",
+].join("; ");
 // Trả về cặp header CSP cho một trang: mặc định frame-ancestors chặn thật + script-src report-only (như hôm nay);
 // khi SYNCHRO_CSP_ENFORCE=1 thì phục vụ chính sách chặn thật (gồm cả frame-ancestors) qua header Content-Security-Policy.
 const cspHeaders = (extra = "") => CSP_ENFORCE
@@ -59,6 +65,10 @@ const nextConfig: NextConfig = {
       // /reset mở được cả khi đang đăng nhập (quên mật khẩu từ trang khác).
       source: "/reset",
       headers: cspOverride(" https://challenges.cloudflare.com"),
+    }, {
+      // Không gian Code (/code) nạp mã của Prism từ /code-space/: chặn thật mọi nguồn ngoài Synchro (script, kết nối,
+      // phông, ảnh), để lớp áo không tải hay gửi gì ra ngoài. Next dev cần eval cho tải lại nóng.
+      source: "/code", headers: [{ key: "Content-Security-Policy", value: CODE_CSP }],
     }, { source: "/:path*", headers: [
       { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
       { key: "Cross-Origin-Embedder-Policy", value: "credentialless" },

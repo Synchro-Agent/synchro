@@ -1,0 +1,17 @@
+/* Phông chữ của Synchro cho mọi giao diện của Prism trong không gian Code. Nạp SAU style.css của Prism và sau thẻ style
+   mà font-customizer.js của Prism chèn: bộ chọn lặp thuộc tính để nặng hơn luật của Prism, kèm !important vì Prism
+   cũng dùng !important ở vài chỗ. Chọn phông chữ trong Prism Dock (chat font, code font) vì vậy không còn tác dụng.
+   Phông lấy từ /fonts của Synchro (khai báo @font-face ở app/_shell/globals.css), không tải phông nào từ nơi khác. */
+html[data-ag-cs-style][data-ag-cs-style]{
+  --syn-sans:"Be Vietnam Pro",system-ui,"Segoe UI",Roboto,Helvetica,Arial,"PingFang SC","PingFang TC","Hiragino Sans",
+    "Apple SD Gothic Neo",sans-serif;
+  --syn-display:"Unbounded Variable","Be Vietnam Pro",ui-sans-serif,system-ui,sans-serif;
+  --syn-mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  --font-sans:var(--syn-sans)!important;--font-mono:var(--syn-mono)!important;
+  --ag-cs-mono-stack:var(--syn-mono)!important;--editor-font-family:var(--syn-mono)!important}
+html[data-ag-cs-style][data-ag-cs-style] body,
+html[data-ag-cs-style][data-ag-cs-style] body :not(svg,svg *,.katex,.katex *){font-family:var(--syn-sans)!important}
+html[data-ag-cs-style][data-ag-cs-style] body :is(pre,code,kbd,samp,pre *,code *,.cs-tool-arg,.cs-diffn,.cs-changed-row,
+  .cs-changed-row *,.cs-tool-out,.cs-ask-d,.xterm,.xterm *){font-family:var(--syn-mono)!important}
+html[data-ag-cs-style][data-ag-cs-style] body :is(.cs-greet,.cs-greet *,.cs-name,.cs-about-h b){
+  font-family:var(--syn-display)!important}

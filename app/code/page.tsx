@@ -1,0 +1,30 @@
+// Không gian Code riêng (/code): server component đọc cookie phiên, dựng gói khởi động như trang chủ rồi giao cho
+// ui/codespace/space.tsx. Chưa đăng nhập, hay tài khoản không được dùng Code, thì về trang chủ (màn đăng nhập ở đó).
+// Lớp áo Prism (public/code-space/) là tệp tĩnh nạp bằng thẻ script ở trình duyệt, không vào gói JS của trang chủ.
+import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { COOKIE } from "../../server/authstore";
+import { bootFor, type BootData } from "../../server/bootdata";
+import "../../ui/styles/toprow.css";
+import CodeSpace from "../../ui/codespace/space";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+export const metadata: Metadata = { title: "Synchro Code", icons: { icon: "/code-space/mark.svg" } };
+
+export default async function Page() {
+  const sid = (await cookies()).get(COOKIE)?.value;
+  let boot: BootData | null = null;
+  if (sid) {
+    const req = new Request("http://synchro.local/code", { headers: { cookie: `${COOKIE}=${sid}` } });
+    try { boot = await bootFor(req, { fast: true }); }
+    catch (e) { console.error("[code boot]", e); }
+  }
+  if (!boot?.user || boot.user.perms.features.code === false) redirect("/");
+  return <>
+    {/* Bố cục khung (của Synchro) nạp trước style.css của Prism, để màu và chữ của Prism thắng ở chỗ trùng. */}
+    <link rel="stylesheet" href="/code-space/adapter/structure.css" precedence="default" />
+    <CodeSpace boot={boot} />
+  </>;
+}

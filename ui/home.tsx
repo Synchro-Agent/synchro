@@ -17,7 +17,6 @@ import { armDraft, saveDraft, takeDraft } from "./draft";
 import { Lockup, Mark, SideToggle, Wordmark } from "./brand";
 import { BrandLogo, ModelLogo, ProviderLogo } from "./brands";
 import { lazyView } from "./lazy";
-import type { CodeMeta } from "./codeview";
 import { deleteServerSession, flushAllNow, listServerSessions, patchServerSession, pushSession, resetCodePrefs, seedCodePrefs, useCodePrefs } from "./codesync";
 import type { SpeechTool } from "../shared/speech/data";
 import { aiVoiceNote, elSpeed, speakAI, type Speaking } from "./speak";
@@ -74,6 +73,9 @@ const HASH_VIEW: Partial<Record<View, string>> = {
 };
 // #v=inbox: địa chỉ cũ của Autopilot (trước đây là Hộp thư) trong dấu trang, email cũ: vẫn mở đúng trang, rồi địa chỉ
 // tự đổi sang #v=autopilot.
+// Synchro Code có không gian riêng (/code, ui/codespace/): mọi lối vào Code từ trang chat (bảng lệnh, địa chỉ #v=code
+// cũ, Cài đặt) chuyển hẳn sang trang đó.
+const toCode = (id?: number | null) => location.assign(id ? `/code#s=${id}` : "/code");
 const VIEW_OF_HASH: Record<string, View> = {
   projects: "projects", artifacts: "artifacts", autopilot: "autopilot", inbox: "autopilot", brain: "brain",
   code: "code", speech: "speech", skills: "customize",
@@ -114,7 +116,6 @@ import { decodeSettingsTab, hashStep, settingsHash } from "./hashnav";
 import { Spinner } from "./spinner";
 
 // Trang đầu chỉ tải phần chat; các mục khác, hộp thoại và màn hình đăng nhập tải khi cần (rê chuột vào mục thì tải trước).
-const CodeView = lazyView(() => import("./codeview").then((m) => m.CodeView));
 const SpeechView = lazyView(() => import("./speech/view").then((m) => m.SpeechView));
 // Bảng chọn phong cách và chip "Kiểu: …" (cả CSS) nạp khi mở bảng hoặc khi đoạn chat có chip, không nằm trong tải đầu.
 const DesignStylePop = lazyView(() => import("./designstyleui").then((m) => m.DesignStylePop), null);
@@ -160,11 +161,10 @@ const Confirm = lazyView(() => modals().then((m) => m.Confirm), null);
 const ProjectModal = lazyView(() => modals().then((m) => m.ProjectModal), null);
 const AuthComponent = lazyView(() => import("./auth").then((m) => m.AuthComponent), null);
 const IntroFilm = lazyView(() => import("./introfilm").then((m) => m.IntroFilm), null);
-const HalftoneBg = lazyView(() => import("./halftone").then((m) => m.HalftoneBg), null);
 // Khách chưa đăng nhập lần nào: tải sẵn màn hình đăng nhập ngay từ đầu.
 if (typeof document !== "undefined" && !document.documentElement.dataset.sess) AuthComponent.preload();
 const PRELOAD: Partial<Record<View, () => void>> = {
-  artifacts: ArtifactsGallery.preload, code: CodeView.preload, speech: SpeechView.preload,
+  artifacts: ArtifactsGallery.preload, speech: SpeechView.preload,
   brain: BrainWorkspace.preload, autopilot: AutopilotPage.preload, customize: CustomizePage.preload,
   projects: ProjectsPage.preload,
 };
@@ -1186,10 +1186,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // Độ rộng khung hội thoại (Cài đặt → Chung → Giao diện): áp cho khung chat và Synchro Code.
   const [tw] = usePref<"narrow" | "medium" | "wide">("threadWidth", "medium");
   useEffect(() => { document.documentElement.dataset.tw = tw; }, [tw]);
-  // Trạng thái phiên Code (đang chạy / cần bạn / chờ xem lại / xong) do khung Code báo về.
-  const onCodeMeta = useCallback((id: number, m: CodeMeta) => {
-    setCodeList((l) => l.map((x) => (x.id === id ? { ...x, ...(m.state !== undefined ? { state: m.state, reason: m.reason ?? null } : {}), ...(m.running !== undefined ? { running: m.running } : {}), upd: Date.now(), archived: false } : x)));
-  }, [setCodeList]);
   const listAt = useRef(0);
   // Tự lưu trữ phiên Code không hoạt động khi không đồng bộ (đồng bộ thì máy chủ tự làm).
   useEffect(() => {
@@ -1208,7 +1204,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     if (cpPage?.sync) patchServerSession(id, { ...(p.title !== undefined ? { title: p.title } : {}), ...(p.pinned !== undefined ? { pinned: p.pinned } : {}), ...(p.archived !== undefined ? { archived: p.archived } : {}) });
   };
   const [codeCur, setCodeCur] = useState<number | null>(null);
-  const [codeEmpty, setCodeEmpty] = useState(false);
   const [spTool, setSpTool] = usePref<SpeechTool>("spTool", "home");
   const [spOpen, setSpOpen] = usePref("spOpen", false);
   // Rời Speech sang mục khác thì tự thu gọn danh sách công cụ.
@@ -1394,7 +1389,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // Lần đầu sau gói khởi động: danh sách model và khả năng đã gieo, không hỏi lại (bootSeeded); các lần sau như cũ.
   useEffect(() => { if (me && !seededNow(me.id, "models")) refreshModels(); }, [me]);
   useEffect(() => { if (me && !seededNow(me.id, "caps")) loadCaps(); }, [me?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (view === "code") setCpWant(true); }, [view]);
+  useEffect(() => { if (view === "code") toCode(codeCur); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   // Cài đặt Code thường đã gieo từ gói khởi động (đồng bộ phiên chạy ngay, kể cả thiết bị mới chưa có phiên nào). Không có gói (dựng lỗi,
   // tài khoản vừa đăng nhập ở màn đăng nhập): tự tải sau 5 giây dù máy này đã có phiên Code hay chưa, để phiên của thiết bị khác vẫn về.
   useEffect(() => { if (!me) return; const t = setTimeout(() => setCpWant(true), 5000); return () => clearTimeout(t); }, [me?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2298,7 +2293,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     app: (id) => window.open(`/apps/${id}`, "_blank", "noopener"),
     skillHub: (q) => { if (q) { try { sessionStorage.setItem("hub-q", q); } catch {} } goCustom(); if (q) window.dispatchEvent(new CustomEvent(HUB_SEARCH, { detail: q })); },
     project: (id) => { setCurProj(id); setView("project"); },
-    code: (id) => { setCodeCur(id); setView("code"); if (codeList.find((c) => c.id === id)?.archived) codePatch(id, { archived: false }); },
+    code: (id) => { if (codeList.find((c) => c.id === id)?.archived) codePatch(id, { archived: false }); toCode(id); },
     brain: (title) => window.dispatchEvent(new CustomEvent("synchro:brain", { detail: { title } })),
     autopilot: () => setView("autopilot"),
     tag: (t) => filterTag(t),
@@ -2383,6 +2378,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       setArtSel(null); setFileSel(null); setBrwFor(brwShow ? null : meta.id);
     } } : undefined,
     share: view === "chat" ? () => setModal("share") : undefined,
+    code: me && me.perms.features.code !== false ? () => toCode() : undefined,
   };
   const workbar = inDesk ? <WorkBar after /> : null;
   // Lùi / Tới của app ở đầu thanh trên khi cửa sổ toàn màn hình (không còn hàng trên cùng của app).
@@ -2468,7 +2464,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     say, exportData,
     upgrade: () => setModal("upgrade"),
     openSettings: (t?: string) => { setSettingsTab(t ?? "General"); setModal("settings"); },
-    goCode: () => { setModal(null); setCodeCur(null); setView("code"); },
+    goCode: () => { setModal(null); toCode(); },
     close: () => setModal(null),
     ask: (t: string) => { setModal(null); setTimeout(() => { goNewRef.current(); setPrefill((p) => ({ t: tr(t), n: p.n + 1 })); }, 180); },
     confirm: (title: string, text: string, ok: string, fn: () => void, o?: { safe?: boolean }) =>
@@ -2528,8 +2524,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       <ConnLoginWatcher say={say} />
     <a className="skip-link" inert={expired} href="#main" onClick={(e) => { e.preventDefault(); const el = document.querySelector<HTMLElement>("#main textarea") ?? document.querySelector<HTMLElement>("#main"); el?.focus(); }}>Đến nội dung chính</a>
     {/* Phiên hết hạn: màn hình đăng nhập phủ lên trên, bên dưới không nhận tiêu điểm, phím hay trình đọc màn hình (trước đây chữ gõ vẫn rơi vào ô soạn tin bị che). */}
-    <div inert={expired} className={`app ${view === "code" && codeEmpty ? "code-view" : ""}${reveal ? ` app-reveal reveal-${reveal}` : ""}`}>
-      {view === "code" && codeEmpty && <div className="code-bg"><HalftoneBg /></div>}
+    <div inert={expired} className={`app${reveal ? ` app-reveal reveal-${reveal}` : ""}`}>
       {inDesk && <DeskHost chat={deskChat} theme={theme} say={say} onCompose={onDeskCompose} />}
       {/* Một thanh bên duy nhất (tấm kính nổi): logo và chữ synchro, mục điều hướng, danh sách đoạn chat, tài khoản.
           Thu gọn là ẩn cả tấm; mở lại bằng logo ở thanh trên của trang. Điện thoại và cửa sổ ≤ 860px: tấm là ngăn kéo
@@ -2574,11 +2569,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
           </div>}
           {caps.art !== false && nav({ v: "artifacts", icon: <I.Shapes />, label: "Artifacts" })}
           {nav({ v: "autopilot", icon: <I.Autopilot />, label: "Autopilot", badge: inboxN })}
-          {me?.perms.features.code !== false && nav({ v: "code", icon: <I.Code />, label: "Code", onPick: () => {
-            // Rời Code khi lượt đang chạy rồi quay lại thì về đúng phiên đó, không phải trang trống. Đang ở trong Code mà bấm lại thì mới là mở phiên mới.
-            const live = view !== "code" ? (codeList.find((c) => c.id === codeCur && c.running) ?? codeList.find((c) => c.running)) : undefined;
-            setCodeCur(live ? live.id : null);
-          } })}
           {me?.perms.features.speech !== false && (speechReady || me?.isAdmin) && <>
             <div className="nav-row">
               {nav({
@@ -2738,12 +2728,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
 
         {view === "autopilot" && <AutopilotPage say={say} model={model} onOpenChat={openAsChat} />}
         {view === "customize" && <CustomizePage tab={czTab} setTab={setCzTab} connectors={<ConnectorsPanel />} feats={{ skills: me?.perms.features.skills !== false, connectors: me?.perms.features.connectors !== false }} />}
-        {view === "code" && <CodeView workbar={workbar} lead={lead} notice={notice} say={say} onMeta={onCodeMeta}
-          onEmpty={setCodeEmpty} sid={codeCur} title={codeList.find((c) => c.id === codeCur)?.title ?? "Synchro Code"}
-          model={model}
-          modelPicker={<ModelPicker model={model} setModel={setModel} prefix="Model" />} sideOpen={open}
-          onSide={() => setOpen(true)} onNew={() => setCodeCur(null)}
-          onCreate={(id, title) => { setCodeList((l) => [{ id, title }, ...l]); setCodeCur(id); }} />}
         {view === "brain" && <BrainWorkspace workbar={workbar} lead={lead} notice={notice} initial={brainAt}
           onInitial={() => setBrainAt(null)} sideOpen={open} onSide={() => setOpen(true)} />}
         {view === "speech" && <SpeechView workbar={workbar} lead={lead} notice={notice} say={say} tool={spTool}

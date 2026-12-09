@@ -10,6 +10,7 @@
 import "./styles/workbar.css";
 import { Fragment, useEffect, useState } from "react";
 import { useLangVer, tr } from "./i18n";
+import { codeSpaceName } from "./codespace/mark";
 import * as I from "./icons";
 import type { IconName } from "./phosphor-data";
 import type { DeskStatus, SynchroDesktopWebApi } from "../shared/desktop/webapi";
@@ -24,6 +25,8 @@ export type PageTools = {
   /** Trình duyệt của Synchro cạnh đoạn chat; used: Synchro đã dùng trình duyệt trong đoạn chat này. */
   browser?: { open: boolean; used: boolean; toggle(): void };
   share?: () => void;
+  /** Sang không gian Code riêng (/code). */
+  code?: () => void;
 };
 
 /** Những gì một nút cần biết để quyết định có hiện không, đang bật không, bấm thì làm gì. */
@@ -81,6 +84,14 @@ export const PAGE_ITEMS: WorkItem[] = [
     name: () => tr("Chia sẻ"),
     available: (e) => !!e.page.share,
     run: (e) => e.page.share?.(),
+  },
+  // Nút chuyển sang không gian Code, luôn ở cuối nhóm của trang (góc phải trên). Tên là tên của không gian Code.
+  {
+    id: "code", group: "page", icon: "Code", text: true, cls: "code-btn",
+    name: () => codeSpaceName(),
+    hint: () => tr("Mở không gian Code: phiên code, agent và workspace của bạn"),
+    available: (e) => !!e.page.code,
+    run: (e) => e.page.code?.(),
   },
 ];
 

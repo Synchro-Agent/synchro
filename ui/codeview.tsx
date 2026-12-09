@@ -3,8 +3,8 @@
 import "./styles/codeview.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isAway } from "./clickaway";
-import { MODES, PRESETS } from "./codeconst";
-export { MODES, PRESETS };
+import { MODE_SYS, MODES, PRESETS, guessMode, workLog } from "./codeconst";
+export { MODES, PRESETS, guessMode };
 import * as I from "./icons";
 import { Menu, Thinking } from "./ui";
 import { SideToggle } from "./brand";
@@ -81,27 +81,6 @@ const GUIDE_TABS = [
   { k: "ctx", l: "Ngữ cảnh", i: <I.Folder size={16} /> },
   { k: "safe", l: "Bảo mật", i: <I.Shield size={16} /> },
 ];
-const MODE_SYS: Record<string, string> = {
-  // Tự động: làm như một kỹ sư giàu kinh nghiệm, tự chọn và đổi giai đoạn theo diễn biến công việc.
-  auto: [
-    "Chế độ Tự động: tự quyết cách làm cho từng yêu cầu như một kỹ sư phần mềm giàu kinh nghiệm, và chuyển giai đoạn bất cứ lúc nào công việc đòi hỏi.",
-    "- Lập kế hoạch (plan): yêu cầu lớn, mơ hồ, chạm nhiều tệp hoặc cần chọn kiến trúc → nêu kế hoạch ngắn gọn từng bước (dùng update_plan nếu có), rồi thực hiện ngay, không chờ hỏi lại trừ khi thật sự thiếu thông tin quan trọng.",
-    "- Viết code (code): việc đã rõ → viết code hoàn chỉnh, chạy được; có workspace thì sửa tệp và chạy thử để chắc chắn.",
-    "- Gỡ lỗi (debug): có lỗi, log, stack trace, test hỏng, hoặc chạy thử thấy sai → đọc kỹ lỗi, nêu các giả thuyết theo khả năng, kiểm chứng, sửa nhỏ nhất, chạy lại để xác nhận đã hết lỗi.",
-    "- Chuyển linh hoạt trong cùng một lượt: viết xong chạy thử thấy lỗi thì gỡ lỗi luôn; đang làm mà phát hiện việc lớn hơn dự tính thì dừng lại lập kế hoạch rồi làm tiếp. Không dừng giữa chừng chỉ để hỏi xin chuyển chế độ.",
-    "- Mỗi khi bắt đầu hoặc đổi giai đoạn, đặt một dòng ẩn riêng đúng dạng <!-- mode:plan -->, <!-- mode:code --> hoặc <!-- mode:debug --> ngay trước phần đó để giao diện hiện đúng giai đoạn.",
-  ].join("\n"),
-  plan: "Chế độ Architect/Plan: chỉ phân tích cấu trúc, đề xuất kế hoạch từng bước. TUYỆT ĐỐI không viết code dài (tối đa vài dòng minh họa).",
-  code: "Chế độ Write/Code: sinh code hoàn chỉnh, chạy được, kèm ghi chú ngắn.",
-  debug: "Chế độ Debug: đọc kỹ lỗi/log. Trước hết liệt kê 3 giả thuyết nguyên nhân (xếp theo khả năng), rồi mới đề xuất bản sửa nhỏ nhất.",
-};
-/** Giai đoạn mở đầu đoán từ yêu cầu (model vẫn tự đổi khi làm). */
-export function guessMode(text: string, atts: { k?: string; text?: string }[] = []): "plan" | "code" | "debug" {
-  const t = text.toLowerCase();
-  if (atts.some((a) => a.k === "error") || /(lỗi|error|exception|traceback|stack ?trace|bug|crash|fail|không chạy|ko chạy|chạy sai|bị sai|undefined is not|cannot read|segfault|panic|debug|sửa lỗi|fix)/.test(t)) return "debug";
-  if (/(kế hoạch|lập kế hoạch|kiến trúc|thiết kế hệ thống|plan\b|architect|roadmap|nên dùng|so sánh|phân tích|đề xuất cách|cấu trúc dự án|how should|trade-?off|chiến lược)/.test(t) || (t.length > 600 && (t.match(/\n\s*[-*\d]/g)?.length ?? 0) >= 4)) return "plan";
-  return "code";
-}
 const PHASE_RE = /<!--\s*mode:\s*(plan|code|debug)\s*-->/g;
 /** Các giai đoạn model đã đi qua trong câu trả lời, theo thứ tự (bỏ trùng liền kề). */
 export const phasesOf = (text: string) => [...text.matchAll(PHASE_RE)].map((m) => m[1]).filter((x, i, a) => x !== a[i - 1]);
@@ -165,17 +144,6 @@ async function readEntry(en: FileSystemEntry, base: string, out: { path: string;
       for (const c of batch) await readEntry(c, base + en.name + "/", out);
     }
   }
-}
-
-// Việc agent đã làm ở một lượt cũ (đọc / sửa tệp, lệnh, trình duyệt): gửi kèm câu trả lời trong lịch sử, để model khác tiếp quản
-// (chế độ Tự động đổi model giữa các câu) vẫn biết đã làm gì, không hỏi lại hay làm lại từ đầu.
-function workLog(steps?: AStep[]) {
-  const ts = (steps ?? []).filter((x): x is Extract<AStep, { k: "tool" }> => x.k === "tool" && x.name !== "update_plan").slice(-40);
-  if (!ts.length) return "";
-  const one = (v: unknown) => String(v).replace(/\s+/g, " ").slice(0, 140);
-  const arg = (t: (typeof ts)[number]) => (typeof t.input.path === "string" ? ` ${one(t.input.path)}` : typeof t.input.command === "string" ? ` \`${one(t.input.command)}\`` : typeof t.input.url === "string" ? ` ${one(t.input.url)}` : typeof t.input.pattern === "string" ? ` "${one(t.input.pattern)}"` : "");
-  const rows = ts.map((t) => `- ${t.name}${arg(t)} → ${t.ok === false ? "lỗi" : "xong"}${t.diff ? ` (+${t.diff.add} −${t.diff.del})` : ""}${t.summary && !t.diff ? `: ${one(t.summary)}` : ""}`);
-  return `\n\n<tool_activity>\nỞ lượt này đã dùng công cụ trong workspace (tóm tắt, không cần làm lại):\n${rows.join("\n")}\n</tool_activity>`;
 }
 
 /**
