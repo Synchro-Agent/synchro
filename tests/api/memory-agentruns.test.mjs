@@ -90,6 +90,30 @@ try {
     await sleep(500);
     ok(A.latestRun(u.id, "2600") === null, "lượt mới cũng tự rời bộ nhớ khi hết hạn giữ", A.runStats());
   }
+  console.log("6. Bản chụp Orchestra liên tiếp: bộ đệm giữ bản mới nhất, người đang nghe nhận đủ, số thứ tự tăng dần");
+  {
+    let go;
+    const got = [];
+    const st = (n) => ({
+      v: 1, phase: "work", members: [], tasks: [{ id: "t1", status: n }], tokens: 0, usd: 0, started: 1,
+    });
+    const run = A.startAgentRun({ uid: u.id, sid: "2700", node: null }, (emit) => new Promise((done) => {
+      go = () => {
+        emit({ t: "text", text: "a" });
+        for (const n of ["wait", "run", "done"]) emit({ t: "orch", state: st(n) });
+        done();
+      };
+    }));
+    run.listeners.add({ line: (l) => got.push(l), end: () => {} });
+    go();
+    await sleep(20);
+    const orch = got.filter((l) => l.e.t === "orch");
+    ok(orch.length === 3 && orch.map((l) => l.e.state.tasks[0].status).join() === "wait,run,done",
+      "người đang nghe nhận cả ba bản chụp", orch.map((l) => l.s));
+    ok(got.every((l, k) => !k || l.s > got[k - 1].s), "số thứ tự tăng dần, không trùng bản vừa bỏ",
+      got.map((l) => l.s));
+    ok(run.lines.filter((l) => l.e.t === "orch").length === 1, "bộ đệm chỉ giữ bản chụp mới nhất");
+  }
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 console.log(`\n${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);

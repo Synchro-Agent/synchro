@@ -1,6 +1,7 @@
 // Kiểu sự kiện của agent Synchro Code (server/agentcore.ts phát, ui/wsclient.ts và shared/agentfold.ts đọc) và thẻ hỏi người dùng (server/approvals.ts).
 // Chỉ có kiểu (xóa khi biên dịch): mô-đun gốc xuất lại các kiểu này nên mã đang nhập từ đó không đổi.
 import type { CxCard } from "../cxactions";
+import type { OrchState } from "../orchestra";
 
 // Từ server/approvals.ts.
 export type AskKind = "edit" | "bash" | "site" | "connector";
@@ -31,4 +32,6 @@ export type AgentEvent =
   // swap: gói của tài khoản chưa có agent viết code (hay model) đã chọn, lượt chạy bằng model thường của hãng.
   // plan: tên gói; missing: thứ gói còn thiếu (Claude Code, hay tên model).
   | { t: "swap"; model: string; name: string; plan: string; missing: string }
+  // orch: bản chụp nhóm Orchestra của lượt (mỗi lần một nhánh đổi trạng thái; bản sau thay bản trước).
+  | { t: "orch"; state: OrchState }
   | { t: "error"; error: string };

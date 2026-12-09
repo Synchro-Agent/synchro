@@ -1435,6 +1435,26 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     schedule();
     return useChatStore.subscribe((st, prev) => { if (st.chats !== prev.chats) schedule(); });
   }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Nhóm Orchestra của các đoạn chat cho danh sách việc sau này (orchflows.ts): tệp đó chỉ nạp khi có nhóm đầu tiên.
+  useEffect(() => {
+    let sig = "";
+    const scan = (list: Chat[]) => {
+      const hits = list.flatMap((c) => (c.msgs ?? []).slice(-8)
+        .flatMap((m) => (m.orch ? [[c.id, m.orch, !m.done] as const] : [])));
+      const key = ([c, s, live]: (typeof hits)[number]) => `${c}${s.started}${s.phase}${s.ended}${live}${
+        s.tasks.map((t) => t.status)}`;
+      const next = hits.map(key).join();
+      if (next === sig) return;
+      sig = next;
+      if (hits.length) {
+        void import("./orchflows").then((f) => {
+          for (const [c, s, live] of hits) f.noteFlow(`chat-${c}-${s.started}`, { chat: String(c), state: s, live });
+        }, (e: Error) => console.warn("[orchflows] chưa nạp được:", e.message));
+      }
+    };
+    scan(useChatStore.getState().chats);
+    return useChatStore.subscribe((st, prev) => { if (st.chats !== prev.chats) scan(st.chats); });
+  }, []);
   const runN = running.size, lastRunN = useRef(runN);
   useEffect(() => { if (runN < lastRunN.current) flushDirty(); lastRunN.current = runN; }, [runN, flushDirty]);
   const wasRunning = useRef<ReadonlySet<number>>(running);

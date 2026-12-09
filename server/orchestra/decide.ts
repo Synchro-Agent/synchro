@@ -55,10 +55,13 @@ const NO: Split = { split: false, branches: [] };
 
 /**
  * pool: số model dùng được (một model thì chia cũng không có ai khác nhận); autopilot: lượt của việc tự động chạy theo
- * lịch (không ai ngồi chờ, việc thường dài, nhiều bước).
+ * lịch (không ai ngồi chờ, việc thường dài, nhiều bước). Lượt studio (thiết kế, slide, tài liệu) chia như mọi lượt:
+ * thành viên chỉ chuẩn bị chất liệu, trưởng nhóm tạo sản phẩm (engine.ts STUDIO_PLAN). Lượt có ảnh chia như mọi
+ * lượt khi chữ của yêu cầu tự có nhiều nhánh: chỉ trưởng nhóm thấy ảnh (nó phải đọc được ảnh, assign.ts pickTeam) và
+ * làm phần cần ảnh lúc viết câu trả lời cuối; thành viên chỉ nhận các nhánh không cần ảnh (engine.ts IMAGE_PLAN).
  */
 export function shouldSplit(q: RouteInput, o: { pool: number; autopilot?: boolean }): Split {
-  if (o.pool < 2 || q.answeredAsk || q.images || q.studio) return NO;
+  if (o.pool < 2 || q.answeredAsk) return NO;
   if (needsNoTools(q) || isFollowUp(q) || isCrisis(q.text) || wantsImage(q.text)) return NO;
   const a = splitAsk(q.text);
   const ins = fold(a.ins).toLowerCase();
@@ -73,8 +76,11 @@ export function shouldSplit(q: RouteInput, o: { pool: number; autopilot?: boolea
   // Code, viết một bài: tìm hiểu + viết thường vẫn là một việc một model làm xong ("tra cú pháp rồi viết hàm"), nên
   // chỉ là tín hiệu nhẹ. Việc viết có bước nối rõ ràng ("tìm hiểu… rồi viết báo cáo") thì mạnh; code luôn cần thêm
   // tín hiệu khác (nhiều phần code, nhiều bước, kiểm tra).
+  // Lượt studio được bộ định tuyến xếp là "build" (dựng sản phẩm) dù không phải viết code: tìm hiểu + soạn ở đó là hai
+  // nhánh thật như mọi việc viết.
+  const coding = CODE_TASKS.has(task) && !q.studio;
   if (research && produce) {
-    const light = CODE_TASKS.has(task) || (task === "write" && steps < 1);
+    const light = coding || (task === "write" && steps < 1);
     why.push(light ? "research+produce:light" : "research+produce");
   }
   if (check && (produce || research)) why.push("check");
@@ -82,7 +88,7 @@ export function shouldSplit(q: RouteInput, o: { pool: number; autopilot?: boolea
   const cmp = COMPARE.exec(ins)?.[1] ?? "";
   const items = cmp ? cmp.split(ITEM_SEP).filter((x) => x.trim()).length : 0;
   if (items >= 3) why.push(`compare:${items}`);
-  if (CODE_TASKS.has(task) && score >= 4 && CODE_PARTS.test(ins)) why.push("code-parts");
+  if (coding && score >= 4 && CODE_PARTS.test(ins)) why.push("code-parts");
   // Autopilot không tự là một tín hiệu: việc chạy theo lịch mỗi giờ / mỗi ngày mà chia thì mỗi lần chạy tốn lượt gói
   // và khóa chung gấp mấy lần, không ai ngồi chờ để thấy lợi. Nó chỉ nới ngưỡng độ khó ở trên; vẫn cần hai tín hiệu
   // độc lập như mọi lượt.
@@ -91,3 +97,11 @@ export function shouldSplit(q: RouteInput, o: { pool: number; autopilot?: boolea
   const strong = steps >= 3 || why.some((w) => STRONG.has(w));
   return strong || why.length >= 2 ? { split: true, branches: why } : NO;
 }
+
+/**
+ * Orchestra là cách Synchro trả lời ở mọi lượt có câu trả lời cho người dùng: mọi đoạn chat (thường, dự án, ẩn danh,
+ * studio), Synchro Code không có workspace, cuộc gọi giọng nói, Autopilot, chọn tay model hay Tự động. Chỉ bỏ qua lời
+ * gọi không phải câu trả lời: AI bên trong artifact (window.synchro.complete) và bàn trộn ngữ cảnh (chỉ ước lượng).
+ * Có chia hay không vẫn do shouldSplit quyết: câu đơn giản chạy đúng một model như trước.
+ */
+export const orchOk = (body: Record<string, unknown>) => body.feature !== "artifact" && body.estimate !== true;

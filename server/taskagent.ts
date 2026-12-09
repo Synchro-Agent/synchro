@@ -47,11 +47,13 @@ registerExec("agent", async (body, user) => {
     waiting: () => inRun(run, inboxWaiting), listen: (f: () => void) => inRun(run, () => onInbox(f)),
     within: <T>(f: () => T) => inRun(run, f),
   };
+  // Bản chụp nhóm Orchestra mới nhất: mục Autopilot vẽ thẻ của nhóm từ kết quả của lần chạy, như việc chạy bằng chat.
+  let orch: unknown = null;
   try {
     const r = await runAgentTurn({
       user, sid: body.sid, pick, system: String(body.system ?? ""), messages, skills: true,
       signal: runSignal() ?? new AbortController().signal, inbox, wake, perm,
-      quiet: true, maxSteps: 120,
+      quiet: true, maxSteps: 120, task: task.id,
       extra: [{ def: TASK_TOOL, run: (input) => runPropose(user.id, task, input) }],
       onAsk: (a) => { queueAsk(user.id, task, a); answer(user.id, a.id, { ok: false, note: QUEUED }); },
       emit: (e) => {
@@ -59,12 +61,14 @@ registerExec("agent", async (body, user) => {
         else if (e.t === "tool") { if (said.trim()) progress("say", said.trim()); said = ""; progress("tool", describe(e.name, e.input)); }
         else if (e.t === "plan") progress("plan", JSON.stringify(e.items));
         else if (e.t === "steer") progress("steer", e.text);
+        else if (e.t === "orch") { orch = e.state; progress("orch", JSON.stringify(e.state)); }
         else if (e.t === "result" && !e.ok) progress("note", `Không được: ${e.summary}`);
         // Gói chưa có agent viết code: lượt chạy bằng khóa API, ghi vào nhật ký vì không ai ngồi xem.
         else if (e.t === "swap") progress("note", swapNote(e));
       },
     });
-    return { http: 200, json: { text: r.text, model: pick.model, skills: r.skills } };
+    const json = { text: r.text, model: pick.model, skills: r.skills, ...(orch ? { orchestra: orch } : {}) };
+    return { http: 200, json };
   } catch (e) {
     return { http: e instanceof ModelError ? (e.status >= 500 ? 502 : e.status) : 502, json: { error: String((e as Error).message ?? e) } };
   }

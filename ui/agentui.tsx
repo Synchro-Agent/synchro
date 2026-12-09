@@ -240,13 +240,16 @@ const fmtTime = (s: number) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s %
 
 // Dòng trạng thái khi agent đang làm: chấm "đang trả lời" (FluidDots), việc đang làm (chữ lướt sáng), thời gian,
 // số token.
-export function StatusLine({ steps, start, tokens }: { steps: AStep[]; start: number; tokens: number }) {
+/** idle: chữ khi không có công cụ nào đang chạy (mặc định "Đang suy nghĩ"), ví dụ giai đoạn của nhóm Orchestra. */
+export function StatusLine({ steps, start, tokens, idle }: {
+  steps: AStep[]; start: number; tokens: number; idle?: string;
+}) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const sec = Math.max(0, Math.floor((now - start) / 1000));
   // Việc của nhóm công cụ gần nhất (tối đa 3 việc khác nhau), hoặc "Đang suy nghĩ" khi model đang viết.
   const running = steps.some((x) => x.k === "tool" && !x.done);
-  let label = "Đang suy nghĩ";
+  let label = idle ?? "Đang suy nghĩ";
   const cur = [...steps].reverse().find((x): x is ToolStep => x.k === "tool" && !x.done);
   if (steps.some((x) => x.k === "ask" && x.state === "wait")) label = "Đang chờ bạn duyệt";
   else if (cur && desc(cur)) label = desc(cur);

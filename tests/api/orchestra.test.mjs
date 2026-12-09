@@ -117,9 +117,14 @@ const tier = (k) => R.tierOf(k);
 const small = ["r1", "r2", "r3", "fmt"];
 ok(small.every((id) => tier(pick[id].model) === "fast"), "việc thực tập về model nhanh, rẻ", J(pick));
 ok(small.every((id) => pick[id].model.startsWith("sub-")), "việc nhỏ chạy trên gói, không tốn khóa API", J(pick));
-ok(new Set(["r1", "r2", "r3"].map((id) => pick[id].model)).size >= 2,
-  "nhánh cùng tầng chia cho nhiều model để chạy song song",
-  J(pick));
+// Luật giao việc: model giỏi hẳn (hơn quá A.NEAR điểm) nhận mọi nhánh nó giỏi nhất, kể cả nhiều nhánh cùng tầng;
+// số việc đã nhận chỉ phân xử giữa các model ngang sức.
+const sc = (key, t) => A.scoreFor(pool.find((m) => m.key === key), t, team);
+const searchBest = [...pool].sort((a, b) => sc(b.key, tasks[0]) - sc(a.key, tasks[0]));
+ok(sc(searchBest[0].key, tasks[0]) - sc(searchBest[1].key, tasks[0]) > A.NEAR
+  && ["r1", "r2", "r3"].every((id) => pick[id].model === searchBest[0].key),
+  "một model giỏi hẳn việc tra cứu nhận cả ba nhánh cùng tầng, không bị chia sang model yếu hơn",
+  J({ pick, best: searchBest.slice(0, 2).map((m) => [m.key, sc(m.key, tasks[0])]) }));
 ok(pick.img.model.includes("gemini"), "việc đọc ảnh về Gemini", J(pick.img));
 ok(tier(pick.big.model) === "strong", "việc nặng, khó về model mạnh", J(pick.big));
 ok(!Object.values(pick).some((p) => p.model === "anthropic/claude-opus-5-5"),
@@ -143,6 +148,25 @@ ok(pick.r1.model === "sub-claude/haiku" && pick.r2.model === "sub-claude/haiku",
 pick = A.assign([{ ...tasks[0], needs: ["code"] }, { ...tasks[1], needs: ["write_vi"] }], [["r1", "r2"]],
   [...pool, mem("xai/grok-build-0.1")], team);
 ok(pick.r2.model !== "xai/grok-build-0.1", "model chỉ viết code không nhận việc viết", J(pick));
+// Model ngang sức (cách nhau không quá A.NEAR): nhánh cùng tầng chia cho nhau để chạy song song.
+const twin = [mem("sub-claude/haiku"), mem("sub-codex/gpt-6-luna")];
+const wv = [tk("w1", "intern", ["write_vi"], "s"), tk("w2", "intern", ["write_vi"], "s")];
+const twinTeam = { boss: "sub-claude/opus", manager: "sub-claude/opus" };
+const gap = Math.abs(A.scoreFor(twin[0], wv[0], twinTeam) - A.scoreFor(twin[1], wv[0], twinTeam));
+pick = A.assign(wv, [["w1", "w2"]], twin, twinTeam);
+ok(gap <= A.NEAR && pick.w1.model !== pick.w2.model, "hai model ngang sức chia hai nhánh cùng tầng",
+  J({ gap, pick }));
+pick = A.assign([...wv, tk("w3", "intern", ["write_vi"], "s")], [["w1", "w2", "w3"]], twin, twinTeam);
+const better = A.scoreFor(twin[0], wv[0], twinTeam) >= A.scoreFor(twin[1], wv[0], twinTeam) ? twin[0] : twin[1];
+ok(pick.w1.model === better.key && pick.w3.model === better.key && pick.w2.model !== better.key,
+  "ngang sức, số việc bằng nhau: model điểm cao hơn nhận trước", J(pick));
+// Ngang sức chỉ tính trong tầng: tầng sau bắt đầu lại từ đầu.
+pick = A.assign([wv[0], { ...wv[1], deps: ["w1"] }], [["w1"], ["w2"]], twin, twinTeam);
+ok(pick.w1.model === better.key && pick.w2.model === better.key, "tầng sau không bị đẩy sang model khác", J(pick));
+const lockTeam = A.pickTeam(pool, "sub-claude/haiku", true);
+ok(lockTeam.boss === "sub-claude/haiku", "người dùng chọn tay model: model đó là trưởng nhóm dù có model mạnh hơn",
+  J(lockTeam));
+ok(A.pickTeam(pool, "sub-claude/haiku").boss !== "sub-claude/haiku", "Tự động: model hạng nhanh không làm trưởng nhóm");
 ok(A.missing([mem("anthropic/claude-haiku-5-5")], ["search", "vision"]).join() === "search,vision",
   "báo thế mạnh hiếm không ai có");
 
@@ -207,7 +231,15 @@ const multi = [
 ];
 for (const t of multi) ok(split(t).split, `nhiều nhánh, chia cho nhóm: "${t.slice(0, 60)}…"`, J(split(t)));
 ok(!split(multi[0], {}, 1).split, "chỉ một model dùng được: không chia");
-ok(!split(multi[0], { images: 1, attachments: 1 }).split, "có ảnh đính kèm: một model đọc ảnh");
+ok(split(multi[0], { images: 1, attachments: 1 }).split,
+  "có ảnh mà yêu cầu tự có nhiều nhánh: vẫn chia (chỉ trưởng nhóm đọc ảnh)", J(split(multi[0], { images: 1 })));
+ok(!split("Ảnh này là con gì?", { images: 1, attachments: 1 }).split, "có ảnh, câu một nhánh: một model đọc ảnh");
+// Lượt có ảnh: trưởng nhóm phải đọc được ảnh (chỉ nó thấy ảnh).
+const blind = (k) => mem(k, { sees: false });
+ok(A.pickTeam([blind("sub-claude/opus"), mem("sub-codex/gpt-6-sol", { sees: true })], undefined, false,
+  { images: true }).boss === "sub-codex/gpt-6-sol", "có ảnh: trưởng nhóm là model đọc được ảnh");
+ok(A.pickTeam([blind("sub-claude/opus"), mem("sub-codex/gpt-6-sol")], "sub-claude/opus", true, { images: true })
+  === null, "có ảnh, model chọn tay không đọc được ảnh: không chia (chạy đúng model đó)");
 ok(!split(multi[0], { answeredAsk: true }).split, "trả lời thẻ hỏi lại: không chia");
 ok(!D.shouldSplit(q("tiếp đi", { prevAsk: multi[0] }), { pool: 4 }).split, "câu nối tiếp ngắn: không chia");
 // Autopilot chạy theo lịch: vẫn cần hai tín hiệu độc lập, không chia mọi việc có một chữ "rồi".
@@ -263,7 +295,15 @@ const go = (f, o = {}) => E.orchestrate({ ask: "việc lớn", pool: o.pool ?? p
 let f = fake();
 let out = await go(f);
 ok(out.ok && out.results.length === 4, "chạy hết các nhánh, kết quả chuyển lên trưởng nhóm", J(out).slice(0, 400));
-ok(f.peak() === 3, "ba nhánh độc lập chạy song song", f.peak());
+// Ba nhánh tra cứu cùng về Antigravity (giỏi hẳn việc tra cứu) mà Antigravity chỉ chạy một lượt mỗi lúc: chạy lần
+// lượt, không nhánh nào báo bận rồi chuyển model dự phòng.
+const agyKey = A.assign(P.parsePlan(PLAN).plan.tasks, [["a", "b", "c"], ["d"]], pool, team).a.model;
+ok(agyKey.startsWith("sub-agy/") && f.peak() === 1
+  && ["a", "b", "c"].every((x) => f.log.filter((c) => c.job === "orchestra" && idOf(c) === x).length === 1),
+  "model một lượt mỗi lúc nhận ba nhánh: chạy lần lượt, không chuyển model", J({ agyKey, peak: f.peak() }));
+f = fake();
+out = await go(f, { pool: pool.map((m) => ({ ...m, steady: true })) });
+ok(out.ok && f.peak() === 3, "model chạy song song được: ba nhánh độc lập chạy cùng lúc", f.peak());
 const dCall = f.log.find((c) => idOf(c) === "d");
 ok(dCall && ["a", "b", "c"].every((x) => dCall.prompt.includes(`<ket_qua_nhanh id="${x}"`)),
   "nhánh sau nhận kết quả của các nhánh nó phụ thuộc");
@@ -359,11 +399,22 @@ ok(out.ok && f.log.filter((c) => c.job === "orchestra-plan").length === 2
   "kế hoạch hỏng: nhờ viết lại kèm lý do");
 f = fake({ plan: () => "vẫn hỏng" });
 out = await go(f);
-ok(!out.ok && out.why === "noplan" && f.log.length === 2 && !f.states.length,
-  "hỏng hai lần: không chia, không hiện sơ đồ");
+ok(!out.ok && out.why === "noplan" && f.log.length === 2 && f.states.at(-1)?.off === true,
+  "hỏng hai lần: không chia, thẻ lúc lập kế hoạch được ẩn đi", J(f.states.at(-1)));
+const logged = [];
+const keepLog = console.log;
+console.log = (...a) => { logged.push(a.join(" ")); };
+await go(fake({ plan: () => "kế hoạch bí mật của người dùng" }));
+console.log = keepLog;
+ok(logged.some((x) => /kế hoạch không dùng được/.test(x)) && !logged.some((x) => x.includes("bí mật")),
+  "nhật ký máy chủ ghi lý do và độ dài, không ghi chữ của kế hoạch", J(logged));
 f = fake({ plan: () => '{"split": false}' });
 out = await go(f);
 ok(!out.ok && out.why === "nosplit" && f.log.length === 1, "trưởng nhóm thấy không có nhánh: chạy một model");
+ok(f.states[0]?.phase === "plan" && f.states[0].tasks.length === 0
+  && f.states[0].members.find((m) => m.role === "boss")?.status === "working" && f.states[0].id
+  && f.states.at(-1).off === true, "thẻ hiện ngay lúc lập kế hoạch (trưởng nhóm đang làm), không chia thì ẩn",
+J(f.states));
 
 // Bấm Dừng giữa chừng.
 let stop = false;
@@ -371,6 +422,45 @@ f = fake({ ms: 60, aborted: () => stop });
 setTimeout(() => { stop = true; }, 20);
 out = await go(f);
 ok(!out.ok && out.why === "aborted" && !work("d").length, "Dừng: không chạy tầng sau", J(out.why));
+const halt = f.states.at(-1);
+ok(halt.phase === "stopped" && halt.ended >= halt.started && out.state?.phase === "stopped"
+  && !halt.tasks.some((t) => ["run", "redo", "wait"].includes(t.status))
+  && !halt.members.some((m) => m.status === "working") && halt.log.at(-1).k === "stop",
+  "Dừng: bản chụp cuối ghi đã dừng, có giờ xong, không còn nhánh đang chạy / chờ", J(halt));
+stop = false;
+f = fake({ aborted: () => stop, plan: () => { stop = true; return PLAN; } });
+out = await go(f);
+ok(out.why === "aborted" && f.states.at(-1).phase === "stopped" && f.states.at(-1).ended,
+  "Dừng lúc trưởng nhóm đang chia việc: thẻ cũng ghi đã dừng", J(f.states.at(-1)));
+
+console.log("5b. Trần chi phí tính cả lời gọi đang chạy, thành viên theo chế độ của lượt");
+// Ba nhánh song song trên khóa API: trần chỉ đủ cho một lời gọi. Trước đây cả ba cùng qua bước kiểm vì tiền chỉ được
+// cộng khi lời gọi trả về.
+const parPool = ["openai/gpt-6-luna", "google/gemini-3.8-flash", "xai/grok-5-fast"]
+  .map((k) => mem(k, { usdPer1k: 0.01, steady: true }));
+const parTeam = { boss: "openai/gpt-6-luna", manager: "openai/gpt-6-luna" };
+const onePlan = J({ split: true, tasks: ["a", "b", "c"].map((id) => ({ id, title: id, role: "intern",
+  needs: ["reason"], size: "s", do: `việc ${id}`, deps: [] })) });
+f = fake({ plan: () => onePlan, usd: 0.03, ms: 40 });
+// Mỗi lời gọi ước tính chừng 0,016 USD (1.500 token đầu ra tối đa): trần 0,02 đủ cho kế hoạch (trả 0) và một nhánh.
+out = await go(f, { pool: parPool, team: parTeam, budget: { maxUsd: 0.02, maxCalls: 20, deadlineMs: 60_000,
+  parallel: 3 } });
+const paid = f.log.filter((c) => c.job === "orchestra").length;
+ok(paid === 1, "nhánh song song không cùng vượt trần: chỉ một lời gọi đủ tiền được chạy", J({ paid }));
+f = fake({ plan: () => onePlan });
+out = await go(f, { budget: { maxUsd: 1, maxCalls: 3, deadlineMs: 60_000, parallel: 3 } });
+ok(f.log.length <= 3, "trần số lời gọi tính cả lời gọi đang chạy", f.log.length);
+const runJob = (o) => E.orchestrate({ ask: "việc lớn có tìm web", pool, team, budget: BUDGET, ...o }, f.deps);
+f = fake();
+await runJob({ web: false });
+ok(f.log.filter((c) => c.job === "orchestra").every((c) => !c.web) && /search/.test(f.log[0].prompt),
+  "người dùng tắt tìm web: không thành viên nào tìm web, trưởng nhóm được báo thiếu thế mạnh tìm web",
+  f.log[0].prompt.slice(-300));
+f = fake();
+await runJob({ images: 2 });
+ok(/gửi kèm 2 ảnh/.test(f.log[0].prompt)
+  && f.log.filter((c) => c.job === "orchestra").every((c) => /không thấy ảnh/.test(c.system)),
+  "có ảnh: trưởng nhóm chỉ giao nhánh không cần ảnh, thành viên biết mình không thấy ảnh");
 
 console.log("6. Đính kết quả vào tin nhắn, bản chụp cuối");
 const msgs = [{ role: "user", content: "cũ" }, { role: "assistant", content: "đáp" }, { role: "user",

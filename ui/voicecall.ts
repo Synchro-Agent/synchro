@@ -9,6 +9,8 @@ import { startScribe, type Scribe } from "./scribe";
 import { speakAI, type Speaking } from "./speak";
 import { createVad } from "./vad";
 import { toSpeech } from "./voiceflow";
+import { orchTag, watchOrch } from "./orchwatch";
+import { tr } from "./i18n";
 
 type Opts = {
   /** Hướng dẫn của agent (tính cách, nhiệm vụ). */
@@ -21,6 +23,10 @@ Nói tự nhiên như người thật, câu ngắn, thường 1 đến 3 câu; k
 export async function startCascade(o: Opts, h: RtHandlers) {
   const history: { role: "user" | "assistant"; content: string }[] = [];
   let closed = false, busy = false, gen = 0;
+  // Lời gọi của câu đang trả lời: gác máy hay câu mới thay câu này thì hủy, máy chủ dừng theo kết nối, không để cả
+  // nhóm làm tiếp (tốn lượt gói, khóa API chung) cho câu trả lời không ai nghe.
+  let pending: AbortController | null = null;
+  const drop = () => { pending?.abort(); pending = null; };
   let out: Speaking | null = null;
   let scribe: Scribe | null = null;
   let stopBarge: (() => void) | null = null;
@@ -66,11 +72,39 @@ export async function startCascade(o: Opts, h: RtHandlers) {
     h.onUser(text);
     h.onPhase("think");
     history.push({ role: "user", content: text });
-    const r = await fetch("/api/llm", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ model: "auto", effort: "low", system: `${o.system}\n\n${VOICE_RULES}`, messages: history.slice(-20), max_tokens: 400 }),
-    }).then(async (x) => ({ ok: x.ok, j: await x.json().catch(() => ({})) as { text?: string; error?: string } })).catch(() => ({ ok: false, j: {} as { text?: string; error?: string } }));
-    if (closed) return;
+    type Out = { ok: boolean; j: { text?: string; error?: string } };
+    // Lời gọi chờ kết quả ở làn việc ngắn như trước: câu đơn giản không chậm thêm. Câu nhờ nhiều phần có thể được chia
+    // cho cả nhóm Orchestra (vài phút): nhóm bắt đầu thì nói một câu ngắn để người gọi biết phải chờ (ui/orchwatch.ts).
+    // Gác máy hay ngắt thì hủy lời gọi, máy chủ dừng cả nhóm theo kết nối (không tốn thêm lượt gói, khóa API chung).
+    const my = gen;
+    const tag = orchTag("voice");
+    const ac = new AbortController();
+    pending = ac;
+    let told = false;
+    const end = watchOrch(tag, (s) => {
+      if (told || s.off || closed || gen !== my) return;
+      told = true;
+      const line = tr("Việc này có nhiều phần, chờ mình một chút nhé.");
+      h.onCaption(line);
+      void speakAI(line, { voice: o.voice, speed: o.speed, level: o.outLevel }).then((v) => {
+        if (closed || gen !== my) v?.stop(); else out = v;
+      });
+    });
+    const r: Out = await fetch("/api/llm", {
+      method: "POST", headers: { "content-type": "application/json" }, signal: ac.signal,
+      body: JSON.stringify({
+        model: "auto", effort: "low", system: `${o.system}\n\n${VOICE_RULES}`, messages: history.slice(-20),
+        max_tokens: 400, orchTag: tag,
+      }),
+    }).then(async (x) => ({ ok: x.ok, j: await x.json().catch(() => ({})) })).catch((e: Error) => {
+      if (!ac.signal.aborted) console.warn("[voice] lời gọi trả lời lỗi:", e.message);
+      return { ok: false, j: {} };
+    });
+    void end();
+    if (pending === ac) pending = null;
+    if (told) stopVoice();
+    // Gác máy, hay người gọi ngắt câu chờ để nói câu khác: câu trả lời này không còn ai nghe.
+    if (closed || gen !== my) return;
     const answer = (r.j.text ?? "").trim();
     if (!r.ok || !answer) { history.pop(); h.onError(r.j.error ?? "Model chưa trả lời được, hãy nói lại."); listen(); return; }
     history.push({ role: "assistant", content: answer });
@@ -90,6 +124,7 @@ export async function startCascade(o: Opts, h: RtHandlers) {
   const close = (self = false) => {
     if (closed) return;
     closed = true; gen++;
+    drop();
     stopVoice(); scribe?.stop(); scribe = null;
     if (self) h.onClose();
   };
@@ -98,7 +133,8 @@ export async function startCascade(o: Opts, h: RtHandlers) {
 
   return {
     close: () => close(),
-    interrupt: () => { if (out) { gen++; stopVoice(); h.onCaption(""); listen(); } },
+    // Ngắt lúc đang đọc câu chờ của nhóm: câu mới thay câu đang làm, dừng lượt đó ở máy chủ.
+    interrupt: () => { if (out) { gen++; drop(); stopVoice(); h.onCaption(""); listen(); } },
     /** Bật / tắt micro (đồng bộ với nút micro của nơi dùng). */
     sync: () => { if (!busy && !out) scribe?.pause(o.muted()); },
   };

@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { loadTs } from "../lib/ts.mjs";
 import { FLASH_READ, flashProbe } from "../lib/flashprobe.mjs";
 
-const B = "http://localhost:3200";
+const B = process.env.BASE ?? "http://localhost:3200";
 const LANGS = process.argv[2] ? [process.argv[2]] : process.env.LANGS ? process.env.LANGS.split(",") : ["vi", "en"];
 const STRICT = process.env.STRICT === "1" || process.argv.includes("--strict");
 const PROF = tmpdir() + "/synchro-ui/chrome-prof-lang";

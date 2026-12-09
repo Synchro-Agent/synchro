@@ -52,7 +52,13 @@ import { getPrefs as codePrefs } from "../codestore";
 import { BROWSER_RULES, BROWSER_TOOLS, chatFiles, releaseBrowser } from "../browsertools";
 import { fastNeedsTools, holdNeedTools } from "./needtools";
 import { seesImages } from "../visioncaps";
-import { finishState, orchestraTurn, withTeam } from "../orchestra";
+import { codeModels } from "../codemodels";
+import { pickable } from "../orchestra/lineup";
+import {
+  finishState, orchOk, orchestraTurn, pauseState, projectRules, resumeState, shouldSplit, stopState, withTeam,
+  type OrchTurn,
+} from "../orchestra";
+import type { OrchState } from "../../shared/orchestra";
 import { addCarry, type Carry, handoffBlock, mergeCarry } from "./handoff";
 import {
   useProfile, lastUserText, DEFAULT_SYSTEM, FAST_RULES, contextOf, estimate, pinnedBlock, artifactMessages,
@@ -63,7 +69,7 @@ import { sweep, pending, unparkApproval, type Decision, needsAsk, applyEdit } fr
 import { notePlan } from "./planmerge";
 import { desktopTurn, type DeskTurn } from "../desktop/turn";
 import type { CallOrigin } from "../../shared/desktop/protocol";
-import { cliSteer, followupFor } from "./clisteer";
+import { cliSteer, followupBlock, followupFor } from "./clisteer";
 import {
   type Lib, execute, reply, toolLoop, type Exec, connTools, PLAN_TOOL, announceOffline, bridgeCall, connProxy,
   CONN_CALL, live, keepImages, sayOut, deckGate, holdAnswer, settleGate, withTurnArts, usedLibs, GEMINI_WEB_TOOL,
@@ -397,8 +403,8 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
   // để model nói đúng tệp nào không đọc được và vì sao, không trả lời như thể tin nhắn không có tệp. Có khối thì không đi đường nhanh (hướng dẫn khác mặc định).
   const rej = Array.isArray(body.messages) ? rejectedBlock(body.rejected) : "";
   if (rej) body = { ...body, messages: withRejected(body.messages as unknown[], rej), system: `${body.system || DEFAULT_SYSTEM}\n\n${REJECTED_RULE}` };
-  if (typeof body.resume === "string") return chatTurn(body, c, scope);
-  if (body.model !== AUTO) return withSwitch(await chatTurn(body, c, scope), body, c.user, [String(body.model)]);
+  if (typeof body.resume === "string") return resumeTurn(body, c, scope);
+  if (body.model !== AUTO) return withSwitch(await pickedTurn(body, c, scope), body, c.user, [String(body.model)]);
   // Chọn trong đúng các model bộ chọn model đang hiện: nhóm của hãng đang dùng gói subscription thì chọn model của gói,
   // không tự chuyển sang khóa API (tierOf xếp hạng được cả "sub-claude/opus", "sub-claude/haiku"…). Gói hết hạn mức thì không chọn.
   const r0 = Date.now();
@@ -425,21 +431,22 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
   if (!route) return Response.json({ error: noModel }, { status: 403 });
   if (plansOnly) progress("note", PLANS_ONLY_NOTE);
   // Orchestra: việc có nhiều nhánh thì cả nhóm model cùng làm, trưởng nhóm viết câu trả lời cuối bằng đúng đường chat
-  // dưới đây. Quyết định bằng luật (không gọi model): câu đơn giản đi thẳng như cũ. Không chia khi người dùng vừa
-  // xin "chạy lại bằng model khác" (họ muốn một model khác trả lời), ở Synchro Code (có cách làm việc riêng) hay lời
-  // gọi nội bộ.
-  const canSplit = body.skills && !skip.length && body.feature !== "code" && body.estimate !== true;
-  const team = canSplit
+  // dưới đây. Quyết định bằng luật (không gọi model): câu đơn giản đi thẳng như cũ. "Chạy lại bằng model khác" không
+  // chia: người dùng xin câu trả lời của một model khác, chạy lại cả nhóm thì tốn lại mọi nhánh cho đúng việc đã làm.
+  const team = orchOk(body) && !rerun
     ? await orchestraTurn({
-      user: c.user, q, messages: body.messages, pool: pool.filter((k) => !avoid.includes(k)), task: taskOf(body)?.id,
-      name: (k) => shown(k) ?? k, routed: route.model,
+      ...teamOpts(body, c.user), q, messages: body.messages, pool: pool.filter((k) => !avoid.includes(k)),
+      // Đội hình code (Code không workspace) không lấy danh sách trên: model đang treo vẫn phải bị loại, và hết hạn
+      // mức chi phí API thì nhóm cũng chỉ gồm model của gói (không đổi sang khóa API khi gói từ chối agent).
+      keep: (k) => !avoid.includes(k), task: taskOf(body)?.id, name: (k) => shown(k) ?? k, routed: route.model,
+      plansOnly: !!plansOnly,
     })
     : null;
   if (team === "cancelled") return Response.json({ model: route.model, text: "", cancelled: true });
   const r = team
     ? { ...route, model: team.boss, alt: [route.model, ...route.alt].filter((k) => k !== team.boss) }
     : route;
-  const turnBody = team ? { ...body, messages: withTeam(body.messages, team.block) } : body;
+  const turnBody = team ? { ...body, messages: teamAdds(withTeam(body.messages, team.block)) } : body;
   // Nỗ lực: người dùng để "Tự động" (hoặc chưa chọn) thì theo độ khó của việc; chọn tay thì giữ lựa chọn đó.
   // Trưởng nhóm hợp nhất kết quả của cả nhóm nên không dưới mức "cao".
   const autoE = team && (r.effort === "low" || r.effort === "medium") ? "high" : r.effort;
@@ -521,19 +528,133 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
   const keyModels = [...new Set([...(subCli(used) ? [] : [used]), ...(team?.api ?? [])])];
   const keyNote = res.status === 200 && keyModels.length && allowed.some((k) => !!subCli(k))
     ? sharedKeyMsg(keyModels.map((k) => shown(k) ?? k).join(", ")) : "";
-  // Sơ đồ tổ chức lúc xong: còn trong câu trả lời (Autopilot hiện lại từ kết quả của lần chạy, không từ sự kiện).
-  if (team) {
-    const writer = { key: used, name: shown(used) ?? used };
-    const orchestra = finishState(team.state, res.status === 200, typeof j.text === "string" ? j.text : "", writer);
-    progress("orch", JSON.stringify(orchestra));
-    j.orchestra = orchestra;
-  }
+  if (team) teamDone(team, res.status, j, { key: used, name: shown(used) ?? used });
   return Response.json({ ...j, model: j.model ?? used, ...(switched ? { switched, ...(j.notice ? {} : { notice: switched }) } : {}), ...(keyNote ? { keyNote, ...(j.notice || switched ? {} : { notice: keyNote }) } : {}), ...(plansOnly && res.status === 200 && !j.notice && !switched ? { notice: PLANS_ONLY_NOTE } : {}), ...(res.status !== 200 && tried.length > 1 ? { tried: tried.map(shown) } : {}), auto: { tier: r.tier, vendor: r.vendor, task: r.task, effort, why: r.why, ...(used !== r.model ? { fallback: used } : {}) } }, { status: res.status });
 }
 // Số vòng làm tiếp trong một lượt CLI: Synchro tự nhắc / tự kiểm, và đọc tin người dùng nhắn thêm (việc dài có thể
 // nhận nhiều tin bổ sung).
 const MAX_GATES = 6, MAX_ASKS = 20;
 const PLANS_ONLY_NOTE = "Đã hết hạn mức API của bạn trên Synchro, nên Tự động đang dùng gói đã kết nối (Claude, ChatGPT, Gemini, Grok) thay vì khóa chat.";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function teamOpts(body: Record<string, any>, user: UserRow) {
+  // Lời nhắc hệ thống riêng của đoạn chat (hướng dẫn dự án đã ghép ở chatPostTurn, vai của cuộc gọi giọng nói): thành
+  // viên không thấy đoạn chat nên phải nhận lại phần này, không thì nhánh làm sai luật của dự án. Synchro Code (không
+  // workspace) gửi cả cách agent làm việc (chế độ, định dạng, lệnh, tệp ngữ cảnh): thành viên chỉ nhận đoạn luật dự án
+  // như lượt Code có workspace, phần còn lại làm hỏng định dạng kế hoạch và bản làm của thành viên.
+  const own = typeof body.system === "string" && body.system.trim() && body.system !== DEFAULT_SYSTEM;
+  const code = body.feature === "code";
+  const rules = !own ? "" : code ? projectRules(String(body.system)) : String(body.system);
+  const task = taskOf(body)?.id;
+  return {
+    user, rules, studio: !!studioOf(body.studio), lineup: code ? "code" as const : "chat" as const,
+    // Thành viên tìm web chỉ khi người dùng bật tìm web cho lượt này (như model trả lời).
+    web: body.web === true,
+    // orchTag: lượt chờ kết quả (cuộc gọi, Code không workspace) đặt mã riêng để hỏi thẻ của nhóm qua /api/orchestra.
+    where: task ? `autopilot:${task}` : typeof body.orchTag === "string" && body.orchTag ? body.orchTag.slice(0, 80)
+      : typeof body.conv === "string" && body.conv ? body.conv : undefined,
+  };
+}
+
+/**
+ * Bản chụp cuối của nhóm sau khi trưởng nhóm viết xong (hoặc không viết được): báo lên khung chat và để trong câu trả
+ * lời (Autopilot hiện lại từ kết quả của lần chạy). Lượt dừng chờ duyệt công cụ thì chưa xong: giữ bản đang viết.
+ */
+function teamDone(team: OrchTurn, status: number, j: Record<string, unknown>, writer: { key: string; name: string }) {
+  const text = typeof j.text === "string" ? j.text : "";
+  const approval = (j.approval as { id?: unknown } | undefined)?.id;
+  const s = j.cancelled ? stopState(team.state)
+    : typeof approval === "string" ? pauseState(team.state)
+      : finishState(team.state, status === 200, text, writer);
+  if (typeof approval === "string") holdTeam(approval, { team, writer });
+  team.report(s);
+  j.orchestra = s;
+}
+
+/**
+ * Tin người dùng nhắn thêm trong lúc nhóm Orchestra làm các nhánh (có khi vài phút): đưa ngay vào tin của trưởng nhóm.
+ * Để tới lượt của trưởng nhóm thì CLI phải khởi động rồi bị cắt, còn Grok ở lượt đầu không cắt được nên viết xong cả
+ * câu trả lời rồi mới đọc tin và viết lại.
+ */
+function teamAdds(messages: unknown): unknown {
+  const more = takeInbox();
+  if (!more.length) return messages;
+  for (const t of more) progress("steer", t);
+  return withTeam(messages, followupBlock(more));
+}
+
+// Nhóm của lượt đang chờ người dùng duyệt công cụ, theo mã lần duyệt: lượt chạy tiếp (body.resume) ghi bản chụp cuối
+// cho đúng nhóm đó. Chỉ trong bộ nhớ như chính lần duyệt (approvals.ts): máy chủ khởi động lại thì cả hai cùng mất.
+type Held = { team: OrchTurn; writer: { key: string; name: string } };
+const hg = globalThis as { __synchroOrchHeld?: Map<string, Held & { at: number }> };
+const held = (hg.__synchroOrchHeld ??= new Map());
+function holdTeam(id: string, h: Held) {
+  held.set(id, { ...h, at: Date.now() });
+  // Lần duyệt bị bỏ dở (người dùng không bấm gì): bỏ nhóm cũ nhất, quá một ngày thì bỏ hẳn.
+  for (const [k, v] of held) if (held.size > 500 || Date.now() - v.at > 86_400_000) held.delete(k); else break;
+}
+/**
+ * Lượt chạy tiếp sau khi người dùng duyệt công cụ. Lượt đó thuộc nhóm Orchestra thì thẻ về lại "trưởng nhóm đang viết"
+ * rồi ghi bản chụp cuối khi xong (hay lại chờ duyệt), không để thẻ đứng mãi ở bước chờ duyệt.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function resumeTurn(body: Record<string, any>, c: Who, scope: { feature: string }): Promise<Response> {
+  const h = held.get(String(body.resume));
+  if (!h) return chatTurn(body, c, scope);
+  held.delete(String(body.resume));
+  const state: OrchState = resumeState(h.team.state);
+  h.team.report(state);
+  const res = await chatTurn(body, c, scope);
+  const j = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  teamDone({ ...h.team, state }, res.status, j, h.writer);
+  return Response.json(j, { status: res.status });
+}
+
+/**
+ * Lượt người dùng chọn tay model: model đó là trưởng nhóm (lock) và viết câu trả lời cuối như khi không chia; nhóm chỉ
+ * làm các nhánh phụ bằng các model khác tài khoản dùng được. Nỗ lực giữ đúng lựa chọn của người dùng.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function pickedTurn(body: Record<string, any>, c: Who, scope: { feature: string }): Promise<Response> {
+  const q = routeInput(body, c.user), task = taskOf(body)?.id;
+  // Luật chia chạy trước (không gọi gì): câu đơn giản đi thẳng như trước, không đọc thêm danh sách model.
+  if (!orchOk(body) || !shouldSplit(q, { pool: 2, autopilot: !!task }).split) return chatTurn(body, c, scope);
+  const model = (typeof body.model === "string" && body.model ? legacyModel(body.model) : null)
+    || pickDefault(await catalog(), mainModels());
+  const all = await usableModels(c.user);
+  const pool = all.usable.length ? all.usable : all.allowed;
+  // Synchro Code (không workspace): model chọn tay có thể là model chỉ Code có (codex của khóa API), không nằm trong
+  // danh sách của chat; hay là model thường bộ chọn của Code vẫn liệt kê (khóa API hãng khác cạnh gói), không nằm
+  // trong đội hình code. Nhận model ở một trong hai danh sách; đội hình code (đưa luôn cho nhóm khỏi đọc lại) tự thêm
+  // model chọn tay làm trưởng nhóm, như lượt agent của Code.
+  const code = body.feature === "code" ? await codeModels(c.user).catch((e: Error) => {
+    console.warn("[orchestra] chưa đọc được đội hình code:", e.message);
+    return null;
+  }) : undefined;
+  if (code === null) return chatTurn(body, c, scope);
+  if (!model || !pickable(model, pool, code) || !canModel(c.user, model)) return chatTurn(body, c, scope);
+  const names = new Map([...all.groups.flatMap((g) => g.models).map((m) => [m.key, m.name] as const),
+    ...(code?.names ?? [])]);
+  const shown = (k: string) => names.get(k) ?? k.split("/").pop() ?? k;
+  // Người dùng chọn model của gói: lượt này trước đây không bao giờ tốn khóa API chung, nên nhóm cũng chỉ gồm model
+  // của gói (không đủ gói thì không chia). Chọn model khóa API thì nhóm lấy như chế độ Tự động.
+  const team = await orchestraTurn({
+    ...teamOpts(body, c.user), q, messages: body.messages, pool, name: shown, routed: model, lock: true, task,
+    plansOnly: !!subCli(model), ...(code ? { code } : {}),
+  });
+  if (team === "cancelled") return Response.json({ model, text: "", cancelled: true });
+  if (!team) return chatTurn(body, c, scope);
+  progress("note", `Orchestra · ${team.models} model · trưởng nhóm ${shown(model)} viết câu trả lời`);
+  const res = await chatTurn({ ...body, model, messages: teamAdds(withTeam(body.messages, team.block)) }, c, scope,
+    { untrusted: team.untrusted });
+  const j = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  teamDone(team, res.status, j, { key: model, name: shown(model) });
+  // Thành viên chạy bằng khóa API trong khi tài khoản có gói: nói rõ lượt này có tính vào hạn mức chi phí API.
+  const keyNote = res.status === 200 && team.api.length && all.allowed.some((k) => !!subCli(k))
+    ? sharedKeyMsg(team.api.map(shown).join(", ")) : "";
+  return Response.json({ ...j, ...(keyNote ? { keyNote, ...(j.notice ? {} : { notice: keyNote }) } : {}) },
+    { status: res.status });
+}
 // Lỗi của gói mà còn model của gói khác dùng được: gợi ý sẵn để người dùng đổi bằng một lần bấm (máy chủ thật không có khóa API để đề nghị thay).
 async function withSwitch(res: Response, body: Record<string, any>, user: UserRow, tried: string[]): Promise<Response> { // eslint-disable-line @typescript-eslint/no-explicit-any
   if (![409, 429, 500, 502, 503, 504, 529].includes(res.status) || !body.skills || body.feature === "artifact") return res;

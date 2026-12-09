@@ -54,11 +54,15 @@ async function codeGroupsFor(user: UserRow) {
  * khóa API, hay model thường của hãng khi tài khoản không có hai thứ trên. usable: bỏ model đang hết hạn mức hay cần
  * đăng nhập lại (hết hạn mức không làm Code chuyển sang khóa API: đó là giới hạn của hãng, không phải gói thiếu agent).
  */
-export async function codeModels(user: UserRow): Promise<{ allowed: string[]; usable: string[] }> {
+export async function codeModels(
+  user: UserRow,
+): Promise<{ allowed: string[]; usable: string[]; names: Map<string, string> }> {
   const [groups, chat] = await Promise.all([codeGroupsFor(user), usableModels(user)]);
   const off = new Set(chat.allowed.filter((k) => !chat.usable.includes(k)));
   const allowed = codePool(groups, (k) => !!subCli(k) || canModel(user, k));
-  return { allowed, usable: allowed.filter((k) => !off.has(k)) };
+  // Tên như bộ chọn của Code hiện: model chỉ Code thấy (codex của khóa API) không có trong danh sách của chat.
+  const names = new Map([...chat.groups, ...groups].flatMap((g) => g.models).map((m) => [m.key, m.name]));
+  return { allowed, usable: allowed.filter((k) => !off.has(k)), names };
 }
 
 /** Model thường thay cho model gói khi gói của tài khoản không có agent / model đó (null: hãng không có model khác). */

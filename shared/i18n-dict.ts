@@ -1466,8 +1466,12 @@ RULES_EN.push(...ORCH_RULES_EN);
 // Báo lỗi (Cài đặt → Báo lỗi / Hộp thư báo lỗi).
 addNew(VI2EN, BUG_VI2EN);
 RULES_EN.push(...BUG_RULES_EN);
-// Tên tính năng nhiều model cùng làm một việc: giữ nguyên ở cả hai ngôn ngữ.
+// Tên tính năng nhiều model cùng làm một việc: giữ nguyên ở cả hai ngôn ngữ. Thẻ của nhóm ghi "Workflow · 3 agent"
+// như chủ sản phẩm chọn (thuật ngữ giữ nguyên); mục VI2EN của "{n} agent" chỉ để tiếng Anh có số nhiều.
 SAME_WORDS.add("Orchestra");
+SAME_WORDS.add("Workflow");
+SAME_WORDS.add("agent");
+SAME.add("{n} agent");
 // Artifact, chia sẻ, xuất tệp.
 addNew(VI2EN, {
   "Mọi phiên bản của artifact này sẽ bị xóa, không hoàn tác được.": "Every version of this artifact will be deleted. This can't be undone.",

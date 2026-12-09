@@ -6,23 +6,29 @@
 import "server-only";
 import type { UserRow } from "../authstore";
 import { permsOf } from "../authstore";
-import { clampEffort, effortCap } from "../../shared/catalog";
+import { clampEffort, effortCap, splitKey } from "../../shared/catalog";
 import { codeOnly, isFrontier } from "../../shared/modelrules";
 import { vendorOf } from "../../shared/vendor";
 import { billsCredit, tierOf, type RouteInput } from "../router";
 import { resolveModel } from "../providers";
 import { chatOnce } from "../llmcall";
 import { overLimit, priceOf, usageScope } from "../usage";
-import { BG_MAX, BUSY, helperRoom, subCli, subTurn } from "../ai/subs";
+import { agentBlock, BG_MAX, BUSY, helperRoom, subCli, subTurn } from "../ai/subs";
 import { progress, quickLimit, turnSignal, turnsTotal } from "../runs";
 import { acquire, runningOf, withSlot } from "../turngate";
 import { getSetting, setSetting } from "../db/settings";
 import { capsOf, noteStat, type Learned, type Skill } from "./profile";
 import { pickTeam, type Member } from "./assign";
 import { contextOf, estTokens, orchestrate, teamBlock, type Budget, type CallIn, type CallOut } from "./engine";
-export { finishState, withTeam } from "./engine";
+export { finishState, pauseState, resumeState, stopState, withTeam } from "./engine";
 import { shouldSplit } from "./decide";
-import type { OrchState } from "../../shared/orchestra";
+export { orchOk, shouldSplit } from "./decide";
+import { lineupFor, type CodeSet } from "./lineup";
+import { patchOf, type PatchCheck } from "./patches";
+import { codeFallback } from "../codemodels";
+import { noteServerFlow } from "./flows";
+import { seesImages } from "../visioncaps";
+import { ORCH_PLAN_REFUSED, type OrchState, type OrchSurface } from "../../shared/orchestra";
 
 // Hồ sơ học được: một bảng nhỏ cho cả máy chủ (năng lực của model không đổi theo người dùng), giữ trong settings. Vì
 // dùng chung nên chỉ ghi kết quả của chính câu trả lời (bước duyệt, chữ trống), không ghi lỗi của tài khoản hay máy chủ
@@ -64,22 +70,27 @@ export const budgetOf = (autopilot: boolean): Budget => ({
 });
 
 const LEVEL = { fast: 0, balanced: 1, strong: 2 } as const;
+/** Tiền ước tính mỗi 1.000 token của một model (gói subscription 0; đầu ra thường ngắn hơn đầu vào). */
+function usdPer1kOf(key: string): number {
+  const price = subCli(key) ? null : priceOf(key);
+  return price ? (price.in * 0.6 + price.out * 0.4) / 1000 : 0;
+}
+
 /**
  * Một thành viên tiềm năng: hồ sơ năng lực, giá ước tính, gói còn hạn mức không. autopilot: lượt của việc chạy theo
  * lịch.
  */
 export function memberOf(user: UserRow, key: string, l: Learned = learned(), autopilot = false): Member {
   const cli = subCli(key);
-  const price = cli ? null : priceOf(key);
   // Gói gần chạm giới hạn (từ 70%) hay đang bị chặn: phần còn lại dành cho tin nhắn của chính người dùng. Hết ngân sách
   // việc phụ trong ngày chỉ bỏ qua khi người dùng đang ngồi chờ lượt này; lượt Autopilot không ai chờ nên theo đúng
   // ngân sách đó như mọi việc nền.
   const room = cli ? helperRoom(user.id, cli) : null;
   return {
     key, vendor: vendorOf(key), cli, level: isFrontier(key) ? 3 : LEVEL[tierOf(key)], caps: capsOf(key, l),
-    usdPer1k: price ? (price.in * 0.6 + price.out * 0.4) / 1000 : 0,
+    usdPer1k: usdPer1kOf(key),
     low: !!room && !room.ok && (autopilot || room.why !== "budget"),
-    credit: billsCredit(key), codeOnly: codeOnly(key), steady: !/^sub-agy\//.test(key),
+    credit: billsCredit(key), codeOnly: codeOnly(key), steady: !/^sub-agy\//.test(key), sees: seesImages(key),
   };
 }
 
@@ -104,11 +115,48 @@ export async function slotFor(user: UserRow, signal: AbortSignal, bg: boolean, w
 }
 
 /**
+ * Gói của tài khoản không gồm agent viết code / model của thành viên (ai/subs.ts trả notInPlan): hãng từ chối trước khi
+ * chạy, không tốn hạn mức, và lời từ chối đã được ghi nhớ cho tài khoản (noteNoAgent).
+ */
+export class NotInPlan extends Error {}
+
+/**
+ * Thành viên của nhóm ở Synchro Code đi qua đúng luật đổi model của trưởng nhóm (agentturn.ts): gói từ chối agent /
+ * model thì chạy lại ngay việc đó bằng model thường cùng hãng của khóa API (server/codemodels.ts codeFallback), và
+ * via ghi model đã thật sự chạy để thẻ của nhóm nói rõ. Lần sau đội hình code đã bỏ model đó (lineup.ts). Lượt chỉ
+ * dùng gói (plansOnly) thì không đổi sang khóa API: nhánh thử model dự phòng của nó như mọi lỗi khác.
+ */
+export async function withCodeFallback(
+  user: UserRow, c: CallIn, call: (c: CallIn) => Promise<CallOut>, plansOnly = false,
+): Promise<CallOut> {
+  // Lời từ chối đã ghi (lần trước, hay lời gọi khác của chính lượt này): không mở CLI trên gói chỉ để chờ nó từ chối
+  // lần nữa (mỗi lần vài giây), đi thẳng tới model thay như trưởng nhóm (agentturn.ts pickAgentModel).
+  const cli = subCli(c.model), block = cli ? await agentBlock(cli, user.id) : [];
+  const known = block === "all" || block.includes(splitKey(c.model).id);
+  try {
+    if (known) throw new NotInPlan(ORCH_PLAN_REFUSED);
+    return await call(c);
+  } catch (e) {
+    if (!(e instanceof NotInPlan) || plansOnly) throw e;
+    const alt = await codeFallback(user, c.model);
+    if (!alt) throw e;
+    // Phần đã giữ trong ngân sách theo giá của model được giao (gói: 0): giữ thêm theo giá của model khóa API trước khi
+    // gọi, không đủ thì nhánh thử model dự phòng như mọi lỗi khác thay vì vượt trần chi phí của nhóm.
+    if (c.reserve && !c.reserve(usdPer1kOf(alt) * (estTokens(c.prompt) + c.maxTokens) / 1000)) {
+      console.log(`[orchestra] gói từ chối ${c.model}, ${alt} vượt trần chi phí của nhóm, không chạy lại`);
+      throw e;
+    }
+    console.log(`[orchestra] gói từ chối ${c.model}, thành viên chạy lại bằng ${alt}`);
+    return { ...(await call({ ...c, model: alt })), via: alt };
+  }
+}
+
+/**
  * Một lời gọi của thành viên: gói qua CLI (một lượt riêng, có tìm web khi cần, giữ chỗ riêng ở cổng lượt), khóa API
  * qua llmcall (tính vào hạn mức chi phí).
  */
-async function callModel(user: UserRow, c: CallIn, bg: boolean): Promise<CallOut> {
-  const ctl = new AbortController(), turn = turnSignal();
+async function callModel(user: UserRow, c: CallIn, bg: boolean, signal?: AbortSignal): Promise<CallOut> {
+  const ctl = new AbortController(), turn = signal ?? turnSignal();
   const stop = () => ctl.abort();
   turn?.addEventListener("abort", stop, { once: true });
   let late = false;
@@ -121,8 +169,9 @@ async function callModel(user: UserRow, c: CallIn, bg: boolean): Promise<CallOut
         user, model: c.model, system: c.system, messages: [{ role: "user", content: c.prompt }], effort: c.effort,
         signal: ctl.signal, job: c.job, web: c.web, ephemeral: true, bg,
       }));
-      const j = r.json as { text?: unknown; error?: unknown; cancelled?: boolean };
+      const j = r.json as { text?: unknown; error?: unknown; cancelled?: boolean; notInPlan?: unknown };
       if (late) throw new Error(`Quá ${Math.round(c.timeoutMs / 1000)} giây chưa xong.`);
+      if (r.status !== 200 && j.notInPlan) throw new NotInPlan(String(j.error ?? `Gói trả lỗi ${r.status}.`));
       if (r.status !== 200 || typeof j.text !== "string" || j.cancelled) {
         throw new Error(String(j.error ?? `Gói trả lỗi ${r.status}.`));
       }
@@ -150,15 +199,27 @@ async function callModel(user: UserRow, c: CallIn, bg: boolean): Promise<CallOut
 
 /**
  * api: model khóa API đã được gọi trong lượt (để báo người dùng lượt này tính vào hạn mức chi phí API); untrusted: có
- * nhánh mang chữ từ trang web vào câu trả lời cuối (lượt hạ quyền ghi như khi đọc skill chưa kiểm chứng).
+ * nhánh mang chữ từ trang web vào câu trả lời cuối (lượt hạ quyền ghi như khi đọc skill chưa kiểm chứng). patches:
+ * Synchro Code, bản vá đã qua bước kiểm (theo thứ tự kế hoạch) để kiểm lại sau khi trưởng nhóm áp. report: gửi một bản
+ * chụp sau khi nhóm xong việc (trưởng nhóm viết xong, chờ duyệt, dừng) tới đúng nơi lượt này báo sơ đồ.
  */
+/**
+ * Phần luật của dự án trong lời nhắc hệ thống của Synchro Code (đoạn "Luật dự án: …" khung Code gửi kèm) cho thành
+ * viên của nhóm. Phần còn lại là cách agent làm việc (chế độ, định dạng trả lời, công cụ, lệnh gạch chéo, tệp ngữ
+ * cảnh): thành viên không có công cụ và phải trả kế hoạch / bản vá đúng định dạng của nhóm, làm theo phần đó thì kế
+ * hoạch hỏng và nhóm không chia.
+ */
+export const projectRules = (system: string) =>
+  system.split(/\n{2,}/).filter((p) => p.startsWith("Luật dự án:")).join("\n\n").slice(0, 4000);
+
 export type OrchTurn = {
   boss: string; block: string; state: OrchState; models: number; api: string[]; untrusted: boolean;
+  patches: { id: string; diff: string }[]; report: (s: OrchState) => void;
 };
 
-// Số lần một việc Autopilot được chia cho nhóm mỗi ngày: việc chạy mỗi giờ mà lần nào cũng chia thì tốn lượt gói và
-// khóa chung gấp mấy lần cả ngày. Hết lượt thì chạy một model như trước. Đếm trong bộ nhớ: khởi động lại máy chủ thì
-// đếm lại, cùng lắm thêm vài lần chia trong ngày đó.
+// Số lần một việc chạy nền (Autopilot, tự sửa pull request) được chia cho nhóm mỗi ngày: việc chạy mỗi giờ mà lần nào
+// cũng chia thì tốn lượt gói và khóa chung gấp mấy lần cả ngày. Hết lượt thì chạy một model như trước. Đếm trong bộ
+// nhớ: khởi động lại máy chủ thì đếm lại, cùng lắm thêm vài lần chia trong ngày đó.
 const TASK_DAY = () => num(process.env.SYNCHRO_ORCH_TASK_DAY, 2);
 const taskDay = (g.__synchroOrchTaskDay ??= new Map());
 export function taskRoom(uid: string, task: string, now = new Date()): boolean {
@@ -170,48 +231,141 @@ export function taskRoom(uid: string, task: string, now = new Date()): boolean {
 }
 
 /**
- * Chạy nhóm cho một lượt Tự động. null: lượt này không chia (câu đơn giản, ít model, trưởng nhóm thấy không có nhánh,
- * hay cả nhóm không làm xong): lượt chạy một model như trước. "cancelled": người dùng bấm Dừng giữa chừng.
+ * Trần riêng khi trưởng nhóm chạy bằng khóa API (thường là khóa chung của máy chủ, tài khoản chưa nối gói nào): cả
+ * nhóm khi đó đều tính tiền khóa API, nên ít lời gọi và ít tiền hơn hẳn lượt có gói. Vẫn trong hạn mức chi phí của
+ * người dùng (callModel kiểm overLimit trước mỗi lời gọi). Trần tiền này cũng áp cho lời gọi của nhóm có trưởng nhóm
+ * là gói mà gói từ chối agent giữa lượt (chạy lại bằng khóa API, Budget.fallbackUsd); trần số lời gọi thì không, vì
+ * lời gọi chạy lại không thêm lượt vào trần.
  */
-type TurnIn = {
-  user: UserRow; q: RouteInput; messages: unknown; pool: string[]; name: (k: string) => string;
-  /** Mã việc Autopilot khi lượt này là một lần chạy theo lịch. */
+const API_LEAD = { maxUsd: 0.15, maxCalls: 8 };
+
+/**
+ * Chạy nhóm cho một lượt. null: lượt này không chia (câu đơn giản, ít model, trưởng nhóm thấy không có nhánh, hay cả
+ * nhóm không làm xong): lượt chạy một model như trước. "cancelled": người dùng bấm Dừng giữa chừng (bản chụp cuối đã
+ * ghi "Đã dừng").
+ */
+export type TurnIn = {
+  user: UserRow; q: RouteInput; messages: unknown; name: (k: string) => string;
+  /**
+   * Model tài khoản dùng được mà nơi gọi đã đọc (khung chat); đội hình của nơi chạy lấy từ lineupFor. keep: nơi gọi
+   * loại bớt (model vừa trả lời khi "chạy lại bằng model khác", chỉ gói khi hết hạn mức API...).
+   */
+  pool?: string[]; keep?: (k: string) => boolean;
+  /** Đội hình code nơi gọi đã đọc (server/codemodels.ts codeModels): không dựng lại lần nữa trong lượt. */
+  code?: CodeSet;
+  /** Mã việc chạy nền (Autopilot, tự sửa pull request): trần số lần chia mỗi ngày, thành viên vào hàng việc nền. */
   task?: string;
-  /** Model bộ định tuyến chọn cho lượt này: làm trưởng nhóm khi đủ mạnh. */
+  /** Model của lượt (bộ định tuyến chọn, hay người dùng chọn tay): làm trưởng nhóm khi đủ mạnh. */
   routed?: string;
+  /** Người dùng chọn tay model: model đó luôn là trưởng nhóm. */
+  lock?: boolean;
+  /** Nơi chạy (mặc định khung chat); Synchro Code (có workspace) nhận bản vá từ thành viên. */
+  surface?: OrchSurface;
+  /** Đội hình lấy thành viên (mặc định theo surface): Synchro Code không có workspace vẫn dùng đội hình code. */
+  lineup?: OrchSurface;
+  /** Hướng dẫn của dự án / phong cách cho thành viên (họ không thấy lời nhắc hệ thống của đoạn chat). */
+  rules?: string;
+  /** Lượt studio: thành viên chỉ chuẩn bị chất liệu. */
+  studio?: boolean;
+  /**
+   * Synchro Code: mã nguồn liên quan (chỉ đọc) cho thành viên. Dạng hàm để chỉ đọc workspace khi nhóm thật sự chạy
+   * (đã có đội, còn lượt chia trong ngày), không tốn thời gian ở lượt không chia.
+   */
+  src?: string | (() => Promise<string>);
+  /** Synchro Code: kiểm bản vá trên workspace (không ghi); đọc các tệp kế hoạch ghi cho từng nhánh (chỉ đọc). */
+  checkPatches?: (items: { id: string; diff: string }[]) => Promise<PatchCheck[]>;
+  readFiles?: (paths: string[]) => Promise<{ path: string; text: string }[]>;
+  /** Synchro Code: false ở chế độ chỉ phân tích (Architect/Plan, Debug), thành viên không viết bản vá. */
+  patches?: boolean;
+  /** Thành viên được tìm web (người dùng bật tìm web; phiên Code cho mở trang mới; có người theo dõi lượt). */
+  web?: boolean;
+  /** Thành viên chỉ là model của gói subscription: không gọi khóa API chung cho việc người dùng không nhờ trực tiếp. */
+  plansOnly?: boolean;
+  /** Nơi nhóm chạy cho danh sách việc trên mọi thiết bị ("<mã đoạn chat>", "code:<phiên>", "autopilot:<việc>"). */
+  where?: string;
+  /**
+   * Nơi báo sơ đồ, dòng trạng thái và tín hiệu Dừng. Mặc định là lượt chạy bền của khung chat (sự kiện "orch");
+   * Synchro Code truyền vào sự kiện agent của nó.
+   */
+  emit?: (s: OrchState) => void;
+  status?: (text: string) => void;
+  signal?: AbortSignal;
 };
 export async function orchestraTurn(o: TurnIn): Promise<OrchTurn | "cancelled" | null> {
   const autopilot = !!o.task;
-  const dec = shouldSplit(o.q, { pool: o.pool.length, autopilot });
+  const surface = o.surface ?? "chat";
+  const images = o.q.images ?? 0;
+  // Luật chia chạy trước khi đọc gì thêm: câu đơn giản không chờ đọc đội hình.
+  if (!shouldSplit(o.q, { pool: 2, autopilot }).split) return null;
+  const lineupOf = o.lineup ?? surface;
+  const lineup = await lineupFor(o.user, lineupOf, o.pool, o.lock ? o.routed : undefined, o.code);
+  const pool = lineup.filter((k) => (!o.keep || o.keep(k)) && (!o.plansOnly || !!subCli(k) || k === o.routed));
+  // Chọn tay model (hay model của lượt Code): model đó phải ở trong đội hình, không thì lượt chạy đúng nó như trước.
+  if (o.lock && o.routed && !pool.includes(o.routed)) return null;
+  const dec = shouldSplit(o.q, { pool: pool.length, autopilot });
   if (!dec.split) return null;
   const l = learned();
-  const members = o.pool.map((k) => memberOf(o.user, k, l, autopilot));
-  const team = pickTeam(members, o.routed);
+  const members = pool.map((k) => memberOf(o.user, k, l, autopilot));
+  const team = pickTeam(members, o.routed, o.lock, { surface, images: images > 0 });
   if (!team) return null;
   if (o.task && !taskRoom(o.user.id, o.task)) return null;
-  const why = { branches: dec.branches, boss: team.boss, manager: team.manager, pool: o.pool.length };
+  const why = { branches: dec.branches, boss: team.boss, manager: team.manager, pool: pool.length, surface, images };
   console.log(`[orchestra] ${JSON.stringify(why)}`);
   // Số nhánh chạy cùng lúc không quá số chỗ việc phụ tài khoản còn trống (cổng lượt vẫn giữ mức thật, đây chỉ để
   // không xếp hàng chờ chỗ vô ích).
   const b = budgetOf(autopilot);
   const room = (autopilot ? Math.min(BG_MAX, quickLimit(o.user)) : quickLimit(o.user)) - runningOf(o.user.id, "quick");
-  const budget = { ...b, parallel: Math.max(1, Math.min(b.parallel, room)) };
-  const job = { ask: o.q.text, context: contextOf(o.messages), pool: members, team, budget };
+  const apiLead = !subCli(team.boss);
+  const budget = {
+    ...b, parallel: Math.max(1, Math.min(b.parallel, room)), fallbackUsd: Math.min(b.maxUsd, API_LEAD.maxUsd),
+    ...(apiLead
+      ? { maxUsd: Math.min(b.maxUsd, API_LEAD.maxUsd), maxCalls: Math.min(b.maxCalls, API_LEAD.maxCalls) } : {}),
+  };
+  const src = typeof o.src === "function"
+    ? await o.src().catch((e: Error) => {
+      console.warn("[orchestra] chưa đọc được mã nguồn cho thành viên:", e.message);
+      return "";
+    })
+    : o.src;
+  const patches = surface === "code" && o.patches !== false;
+  const job = {
+    ask: o.q.text, context: contextOf(o.messages), pool: members, team, budget, surface, rules: o.rules,
+    studio: o.studio, src, web: o.web !== false, images, patches,
+  };
   const api = new Set<string>();
+  const signal = () => o.signal ?? turnSignal();
+  const where = o.where ?? (o.task ? `autopilot:${o.task}` : "chat");
+  const send = o.emit ?? ((s: OrchState) => { progress("orch", JSON.stringify(s)); });
+  // Mọi bản chụp (cả bản cuối nơi gọi gửi qua report) cũng ghi vào danh sách việc của tài khoản ở máy chủ.
+  const report = (s: OrchState) => {
+    noteServerFlow(o.user.id, where, s);
+    send(s);
+  };
   const out = await orchestrate(job, {
     call: async (c) => {
-      const r = await callModel(o.user, c, autopilot);
-      if (!subCli(c.model)) api.add(c.model);
+      const one = (x: CallIn) => callModel(o.user, x, autopilot, o.signal);
+      const r = lineupOf === "code" ? await withCodeFallback(o.user, c, one, o.plansOnly) : await one(c);
+      const ran = r.via ?? c.model;
+      if (!subCli(ran)) api.add(ran);
       return r;
     },
-    emit: (s) => { progress("orch", JSON.stringify(s)); },
-    status: (t) => { progress("step", t); },
-    name: o.name, learn, aborted: () => !!turnSignal()?.aborted,
+    emit: report,
+    status: o.status ?? ((t) => { progress("step", t); }),
+    name: o.name, learn, aborted: () => !!signal()?.aborted, checkPatches: o.checkPatches, readFiles: o.readFiles,
   });
-  if (!out.ok) return out.why === "aborted" ? "cancelled" : null;
+  // Luật đã chia mà nhóm không chạy (trưởng nhóm thấy một nhánh, hết trần, lỗi): lượt chạy một model, ghi lý do để
+  // theo dõi luật chia có hay đoán sai không.
+  if (!out.ok) {
+    console.log(`[orchestra] không chia: ${out.why}`);
+    return out.why === "aborted" ? "cancelled" : null;
+  }
   const models = new Set([out.boss, ...out.state.tasks.map((t) => t.model)]).size;
+  const passed = patches
+    ? out.results.filter((r) => !r.conflict && !r.unchecked).map((r) => ({ id: r.id, diff: patchOf(r.text) }))
+      .filter((x) => x.diff)
+    : [];
   return {
-    boss: out.boss, block: teamBlock(out.plan, out.results), state: out.state, models, api: [...api],
-    untrusted: out.web,
+    boss: out.boss, block: teamBlock(out.plan, out.results, patches), state: out.state, models,
+    api: [...api], untrusted: out.web, patches: passed, report,
   };
 }
