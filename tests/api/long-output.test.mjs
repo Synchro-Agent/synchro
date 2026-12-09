@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import http from "node:http";
 import { loadTs } from "../lib/ts.mjs";
+import { startMockWs } from "../../tools/mock-workspace.mjs";
 
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => {
@@ -14,8 +15,16 @@ const ok = (c, n, x = "") => {
   console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(typeof x === "string" ? x : JSON.stringify(x)).slice(0, 900));
 };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-longout-"));
-// CODE_RUN=local: run_code chạy ngay trên máy kiểm thử (bài 6 cần một công cụ chạy lâu thật).
-Object.assign(process.env, { DATA_DIR: path.join(tmp, "data"), DATA_KEY: "long-output-test", CODE_RUN: "local" });
+// Bài 6 cần một công cụ chạy lâu thật: run_code đi qua workspace giả lập (tools/mock-workspace.mjs, chạy python3 bằng
+// tiến trình thường), không qua CODE_RUN=local vì sandbox-exec chỉ có trên macOS, máy CI Linux sẽ báo lỗi ngay.
+const WS_SECRET = "long-output-test-workspace-secret-0123456789";
+// Bài này không dùng trình duyệt: không tìm Chrome của máy.
+process.env.MOCK_BROWSER = "fake";
+const wsSrv = await startMockWs(0, path.join(tmp, "ws"), WS_SECRET);
+Object.assign(process.env, {
+  DATA_DIR: path.join(tmp, "data"), DATA_KEY: "long-output-test", CODE_RUN: "workspace",
+  WS_AGENT_URL: `http://127.0.0.1:${wsSrv.address().port}`, WS_AGENT_SECRET: WS_SECRET,
+});
 fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
 const mods = await loadTs(["chat/tools", "runs", "authstore", "usage"]);
 const { "chat/tools": T, runs: RN, authstore: AS, usage: US } = mods;
@@ -210,7 +219,9 @@ try {
     const evs = JSON.stringify(r.events ?? r);
     ok(pushed && evs.includes(T.STEER_WAIT_NOTE), "nhật ký báo ngay: tin đã tới, model đọc khi công cụ xong", evs);
     const sent = JSON.stringify(seen[1]?.body.messages.at(-1) ?? {});
-    ok(sent.includes("<user_followup>") && sent.includes("Thêm phần so sánh giá") && /xong/.test(sent),
+    // Kết quả công cụ phải là lần chạy thành công (in "xong"), không phải lỗi của nơi chạy code.
+    ok(sent.includes("<user_followup>") && sent.includes("Thêm phần so sánh giá") && /xong/.test(sent)
+      && !sent.includes('"is_error":true'),
       "bước kế tiếp gửi model kết quả công cụ kèm tin nhắn thêm (công cụ không bị ngắt)", sent);
   }
 
@@ -249,6 +260,6 @@ try {
 } catch (e) {
   fail++;
   console.log("  ✗", e.stack ?? e.message);
-} finally { srv.close(); }
+} finally { srv.close(); wsSrv.close(); }
 console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);
