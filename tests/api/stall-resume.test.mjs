@@ -52,13 +52,13 @@ const sessions = () => {
     .map((l) => JSON.parse(l).prompt)]));
 };
 let calls = 0;
-const turn = async (conv, content) => {
+const turn = async (conv, content, before = []) => {
   const run = async () => { calls++; return { content: "đã chạy code", is_error: false }; };
   const b = MB.openBridge({ uid: U, conv, tools: [{ name: "run_code", description: "", input_schema: {} }], call: run });
   const status = [];
   try {
     const r = await SUBS.subTurn({
-      user: me, model: "sub-claude/sonnet", system: "", conv, messages: [{ role: "user", content }],
+      user: me, model: "sub-claude/sonnet", system: "", conv, messages: [...before, { role: "user", content }],
       mcp: { url: b.url, alive: b.alive }, onStatus: (t) => status.push(t),
     });
     return { ...r, status: r.status, said: status };
@@ -81,6 +81,14 @@ try {
       "phần đã viết trước khi treo được giữ, ghép với phần làm tiếp", r.json.text);
     ok(r.said.some((t) => /nhắc làm tiếp trong cùng phiên/.test(t)), "người dùng thấy Synchro đang nhắc làm tiếp", r.said);
     ok(Date.now() - t0 < 20_000, `xong sau ${Date.now() - t0} ms`);
+    // Hai tin ẩn của lần nhắc (phần đã viết, lời nhắc) không được làm lệch cách đếm của bên gọi: câu hỏi tiếp theo
+    // (lịch sử: yêu cầu, câu trả lời, câu mới) vẫn nối tiếp đúng phiên đã giữ các bước công cụ.
+    const hist = [{ role: "user", content: "#tool=run_code [mock:hangaftertool] làm báo cáo dài" },
+      { role: "assistant", content: r.json.text ?? "" }];
+    const r2 = await turn("c-stall-1", "thêm phần kết luận", hist);
+    const after = Object.values(sessions()).find((ps) => ps.some((p) => p.includes("hangaftertool"))) ?? [];
+    ok(r2.status === 200 && after.length === 3 && after[2] === "thêm phần kết luận",
+      "câu hỏi tiếp theo nối tiếp phiên cũ (resume=1), chỉ gửi câu mới", { status: r2.status, after });
   }
 
   console.log("2. Treo trước khi làm gì: không nhắc, lỗi như cũ (Tự động chuyển model)");
@@ -111,6 +119,16 @@ try {
     const m = H.mergeCarry({ text: "Phần còn lại.", files: [{ name: "b.pdf" }] }, { text: "Phần đầu.", files, trace, by: "", why: "" });
     ok(m.text === "Phần đầu.\n\nPhần còn lại." && m.files.length === 2 && m.trace.length === 1,
       "kết quả cuối gồm phần của cả hai model", m);
+    const second = { text: "Phần giữa.", files: [{ name: "c.csv" }], by: "Codex", why: "đang gặp lỗi",
+      trace: [{ name: "web", label: "Tìm web", status: "ok", summary: "3 nguồn" }] };
+    const both = H.addCarry(H.addCarry(null, { text: "Phần đầu.", files, trace, by: "Claude", why: "không phản hồi" }),
+      second);
+    const fin = H.mergeCarry({ text: "Phần cuối." }, both);
+    ok(fin.text === "Phần đầu.\n\nPhần giữa.\n\nPhần cuối." && fin.files.length === 2 && fin.trace.length === 2,
+      "model thứ hai cũng lỗi: phần của cả hai được cộng dồn vào câu trả lời cuối", fin);
+    const blk = H.handoffBlock(both);
+    ok(/Gửi thư/.test(blk) && /Tìm web/.test(blk) && /Claude, Codex/.test(blk) && /c\.csv/.test(blk),
+      "model thứ ba thấy bước của cả hai model trước", blk);
   }
 } catch (e) {
   fail++;

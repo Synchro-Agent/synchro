@@ -563,18 +563,21 @@ export class CodexEngine implements Engine {
 // của lượt; HOME riêng lỗi thì về cách cũ: thêm cầu nối vào cấu hình chung bằng `agy mcp add`, gỡ khi xong, các lượt
 // chạy lần lượt. Ở chế độ -p, agy tự từ chối mọi công cụ cần duyệt ("soft-denying"); hook PreToolUse
 // (~/.gemini/config/hooks.json) quyết định cho từng lời gọi. Tài liệu của agy 1.5.x (đọc trong chính bản cài trên máy
-// chủ): matcher so với tên LOẠI BƯỚC, không phải tên công cụ, nên mọi công cụ MCP đều là "mcp_tool". Hook cũ chỉ khớp
-// "mcp_synchro_.*|CallMcpTool" (cách đặt tên của 1.4.x) nên từ bản 1.5.22 mọi công cụ của Synchro bị từ chối
-// ("McpSynchroRunCode"): lượt Antigravity không làm được gì. Giờ matcher khớp mọi bước và một đoạn node nhỏ đọc JSON
-// agy gửi vào stdin (toolCall.name, toolCall.args) để cho phép đúng công cụ của máy chủ "synchro" (và tìm web khi bật);
-// công cụ dựng sẵn của agy (lệnh shell, ghi tệp, đọc URL trên máy chủ) vẫn nhận "ask", tức là vẫn bị từ chối ở chế độ
-// -p như trước. Hook cũng ghi lại conversationId (agy chỉ in mã phiên khi xong lượt): Synchro cắt lượt giữa chừng (tin
-// nhắn thêm) rồi nối tiếp đúng phiên đó, và phiên của lượt treo không mất.
+// chủ): matcher so với tên LOẠI BƯỚC (CORTEX_STEP_TYPE_… viết thường), không phải tên công cụ, nên mọi công cụ MCP
+// đều là "mcp_tool". Hook cũ chỉ khớp "mcp_synchro_.*|CallMcpTool" (cách đặt tên của 1.4.x) nên từ bản 1.5.22 mọi công
+// cụ của Synchro bị từ chối ("McpSynchroRunCode"): lượt Antigravity không làm được gì. Giờ matcher khớp đúng các loại
+// bước MCP (giữ tên của 1.4.x) và tìm web khi bật; một đoạn node nhỏ đọc JSON agy gửi vào stdin (toolCall.name,
+// toolCall.args) để chỉ cho phép công cụ của máy chủ "synchro". Bước dựng sẵn khác (xem tệp đính kèm, tạo ảnh, lệnh
+// shell…) không khớp matcher nên vẫn theo chính sách mặc định của agy như trước. Không dùng matcher khớp mọi bước:
+// hook trả "ask" là hỏi người dùng, ở chế độ -p tức là từ chối, nên cả bước agy vốn tự cho phép cũng bị chặn. Hook
+// cũng ghi lại conversationId lúc một bước MCP bắt đầu: bằng chứng model đã đọc yêu cầu của lượt này và đang làm (agy
+// chỉ in mã phiên khi xong lượt).
 const agyLocks = new Map<string, Slot>();
 const AGY_TICK_MS = Number(process.env.SYNCHRO_AGY_TICK_MS) || 15_000;
-// Đọc nhật ký của lượt mỗi chừng này: nhật ký lớn lên là agy còn làm việc (bộ canh không coi là treo), dòng
-// "soft-denying" là công cụ vừa bị chặn: dừng lượt ngay thay vì để agy đứng chờ một lời duyệt không bao giờ tới (từng
-// mất 10 phút mỗi lần).
+// Đọc nhật ký của lượt mỗi chừng này: dòng "soft-denying" là công cụ vừa bị chặn: dừng lượt ngay thay vì để agy đứng
+// chờ một lời duyệt không bao giờ tới (từng mất 10 phút mỗi lần). Cỡ nhật ký không phải dấu hiệu làm việc: nhật ký
+// agy thật trên máy chủ (12/2026) là hàng nghìn dòng file_watcher trong vài giây khởi động, không có dòng nào cho
+// từng bước của model.
 const AGY_PEEK_MS = Number(process.env.SYNCHRO_AGY_PEEK_MS) || 2000;
 /** Tệp hook ghi mã phiên (cùng thư mục hooks.json: agy chạy hook với thư mục làm việc là thư mục đó). */
 const AGY_CONV_FILE = "synchro-conv";
@@ -595,10 +598,13 @@ const AGY_HOOK_JS = (web: boolean) => [
   'process.stdout.write(JSON.stringify({decision:ok?"allow":"ask"}))});',
 ].join("");
 const shq = (v: string) => `'${v.replace(/'/g, `'\\''`)}'`;
+/** Loại bước agy gửi qua hook: bước MCP (tên 1.5.x và 1.4.x), tìm web dựng sẵn khi người dùng bật. */
+export const AGY_HOOK_MATCHER = (web?: boolean) =>
+  `mcp_tool|call_mcp_tool|CallMcpTool|mcp_synchro_.*${web ? "|search_web|web_search" : ""}`;
 export const AGY_HOOK = (web?: boolean) => {
   const command = `${shq(process.execPath)} -e ${shq(AGY_HOOK_JS(!!web))}`;
   const hooks = [{ type: "command", command, timeout: 10 }];
-  return JSON.stringify({ "synchro-bridge": { PreToolUse: [{ matcher: ".*", hooks }] } });
+  return JSON.stringify({ "synchro-bridge": { PreToolUse: [{ matcher: AGY_HOOK_MATCHER(web), hooks }] } });
 };
 /** Công cụ agy tự từ chối trong lượt (đọc nhật ký của lượt bằng chính user của engine, rồi xóa nhật ký). */
 export async function agyDenied(req: Pick<TurnRequest, "env" | "workdir">, log: string): Promise<string[]> {
@@ -608,20 +614,19 @@ export async function agyDenied(req: Pick<TurnRequest, "env" | "workdir">, log: 
   await sh.done;
   return [...new Set([...out.matchAll(/"([A-Za-z_]+)"/g)].map((m) => m[1]))];
 }
-/** Nhìn nhật ký của lượt đang chạy (không xóa): cỡ tệp, mã phiên hook đã ghi, công cụ đã bị từ chối. */
+/** Nhìn nhật ký của lượt đang chạy (không xóa): mã phiên hook đã ghi, công cụ đã bị từ chối. */
 export async function agyPeek(req: Pick<TurnRequest, "env" | "workdir">, log: string) {
   const conv = path.join(String(req.env?.HOME ?? ""), ".gemini", "config", AGY_CONV_FILE);
-  const script = 'wc -c < "$1" 2>/dev/null || echo 0; [ -f "$2" ] && { printf "conv "; head -c 100 "$2"; echo; }; '
+  const script = '[ -f "$2" ] && { printf "conv "; head -c 100 "$2"; echo; }; '
     + 'grep -o "soft-denying tool confirmation \\"[A-Za-z_]*\\"" "$1" 2>/dev/null; true';
   const sh = spawnCli("/bin/sh", ["-c", script, "sh", log, conv],
     { env: req.env, cwd: path.dirname(log), stdin: "", timeoutMs: 10_000 });
   const lines: string[] = [];
   for await (const l of sh.lines) lines.push(l.trim());
   await sh.done;
-  const size = Number(lines[0]) || 0;
   const c = lines.find((l) => l.startsWith("conv "))?.slice(5).trim() ?? "";
   const denied = [...new Set(lines.flatMap((l) => [...l.matchAll(/"([A-Za-z_]+)"/g)].map((m) => m[1])))];
-  return { size, conv: /^[A-Za-z0-9_-]{8,80}$/.test(c) ? c : "", denied };
+  return { conv: /^[A-Za-z0-9_-]{8,80}$/.test(c) ? c : "", denied };
 }
 async function agyRun(args: string[], req: TurnRequest) {
   // Lệnh ngắn (thêm / gỡ cầu nối): treo thì không được giữ khóa của tài khoản lâu hơn chừng này.
@@ -783,14 +788,14 @@ export class AntigravityEngine implements Engine {
     if (!p) { yield notInstalled("agy"); return; }
     // Print mode không có sự kiện giữa chừng: nói trước để người dùng không tưởng là treo.
     yield { kind: "status", text: "Antigravity đang viết, chữ sẽ hiện một lần khi xong (thường 5 đến 10 giây)" };
-    // Phiên nối tiếp đã biết mã từ đầu: báo ngay để lượt bị cắt giữa chừng (tin nhắn thêm) vẫn nối tiếp được phiên này.
-    let conv = req.sessionId ?? "";
-    if (conv) yield { kind: "session", id: conv };
+    // Mã phiên chỉ báo giữa lượt khi hook ghi (một bước MCP của lượt này đã bắt đầu): mã của lượt nối tiếp có từ đầu
+    // nhưng chưa nói được agy đã đọc yêu cầu mới, cắt lúc đó (tin nhắn thêm) có thể mất yêu cầu.
+    let conv = "";
     // agy in một object JSON duy nhất khi xong lượt (có thể trải nhiều dòng).
     // Không có chữ dần, không có sự kiện: nói đã chờ bao lâu, kèm điều Synchro đã biết (req.pulse: bước đang làm,
-    // artifact đã nhận). Đang chạy công cụ thì nhật ký làm việc đã nói rồi. Nhật ký của lượt (log) lớn lên là agy còn
-    // làm việc; công cụ bị từ chối thì dừng ngay (xem AGY_PEEK_MS).
-    let out = "", tickAt = Date.now(), seen = -1, cut: string[] = [];
+    // artifact đã nhận). Đang chạy công cụ thì nhật ký làm việc đã nói rồi. Công cụ bị từ chối thì dừng ngay (xem
+    // AGY_PEEK_MS).
+    let out = "", tickAt = Date.now(), cut: string[] = [];
     const it = p.lines[Symbol.asyncIterator](), T0 = Date.now();
     for (let nx = it.next(); ;) {
       let tk: ReturnType<typeof setTimeout> | undefined;
@@ -801,10 +806,12 @@ export class AntigravityEngine implements Engine {
         if (log) {
           const pk = await agyPeek(req, log)
             .catch((e) => { console.warn("[agy] đọc nhật ký lượt:", (e as Error).message); return null; });
-          if (pk?.conv && pk.conv !== conv) { conv = pk.conv; yield { kind: "session", id: conv }; }
-          // Lần đọc đầu chỉ lấy mốc (dòng khởi động của CLI không phải việc của model).
-          if (pk && seen >= 0 && pk.size > seen) yield { kind: "activity" };
-          if (pk) seen = pk.size;
+          // Bước MCP vừa bắt đầu: việc thật của model (bộ canh, tin nhắn thêm biết model đang làm).
+          if (pk?.conv && pk.conv !== conv) {
+            conv = pk.conv;
+            yield { kind: "activity" };
+            yield { kind: "session", id: conv };
+          }
           if (pk?.denied.length) { cut = pk.denied; p.kill(); break; }
         }
         if (Date.now() - tickAt >= AGY_TICK_MS) {
@@ -841,7 +848,8 @@ export class AntigravityEngine implements Engine {
     // phiên đó.
     if (!o) {
       if (log) {
-        const pk = await agyPeek(req, log).catch(() => null);
+        const pk = await agyPeek(req, log)
+          .catch((x) => { console.warn("[agy] đọc nhật ký lượt:", (x as Error).message); return null; });
         if (pk?.conv && pk.conv !== conv) yield { kind: "session", id: pk.conv };
         await rmEngineFile(req, log).catch((x) => console.warn("[agy] xóa nhật ký lượt:", (x as Error).message));
       }
@@ -954,9 +962,6 @@ export class GrokEngine implements Engine {
     if (ce) args.push("--effort", ce);
     if (req.sessionId) args.push("--resume", req.sessionId);
     const p = await start("grok", args, req, "");
-    // Phiên nối tiếp đã biết mã từ đầu (Grok chỉ in mã phiên khi xong lượt): báo ngay để tin nhắn thêm cắt được lượt
-    // này và làm tiếp đúng phiên.
-    if (p && req.sessionId) yield { kind: "session", id: req.sessionId };
     if (!p) { await rmEngineFile(req, file).catch(() => {}); yield notInstalled("grok"); return; }
     // Có dùng công cụ: phần chữ trước công cụ là lời dẫn (đã hiện trong nhật ký làm việc), câu trả lời là đoạn sau công cụ cuối cùng.
     let all = "", seg = "", tools = false, done = false, lastErr = "";

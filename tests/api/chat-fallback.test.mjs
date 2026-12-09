@@ -133,10 +133,14 @@ try {
     // Codex: tin đi thẳng vào lượt đang chạy (turn/steer), không cắt; nhật ký hiện tin sau phần model đã viết.
     const cbox = [], cev = [];
     AC.agentInbox.set(key, cbox);
+    // within: ngữ cảnh của việc nền (Autopilot, taskagent.ts): tin tới từ yêu cầu HTTP khác phải được ghi trong đó.
+    let inCtx = 0, steerInCtx = false, depth = 0;
+    const within = (f) => { inCtx++; depth++; try { return f(); } finally { depth--; } };
     const crun = AC.runPlanAgent({
       user, model: "sub-codex/default", conv: "code-steer-cx", system: "Bạn là agent viết code.",
       messages: [{ role: "user", content: "[mock:slowcodex] sửa lỗi" }], u: user.id, d, skills: [], scripts: false,
-      tools: [], emit: (e) => cev.push(e), signal: ctl.signal, inbox: () => cbox.splice(0), wake: AC.inboxWake(cbox),
+      tools: [], signal: ctl.signal, inbox: () => cbox.splice(0), wake: { ...AC.inboxWake(cbox), within },
+      emit: (e) => { if (e.t === "steer" && depth > 0) steerInCtx = true; cev.push(e); },
     });
     let sent = false;
     for (let i = 0; i < 80 && !sent; i++) {
@@ -148,6 +152,8 @@ try {
     ok(sent && /nhắn thêm giữa lượt: Thêm kiểm thử đăng nhập/.test(cout.text ?? "")
       && cev.some((e) => e.t === "steer"), "Codex: tin vào thẳng lượt đang chạy, model trả lời cả tin đó",
     JSON.stringify({ sent, cout, cev }));
+    ok(inCtx > 0 && steerInCtx, "tin nhắn thêm giữa lượt được ghi trong ngữ cảnh của việc (within)",
+      JSON.stringify({ inCtx, steerInCtx }));
   }
 
   console.log("3. Hết cả gói");

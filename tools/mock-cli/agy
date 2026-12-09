@@ -15,9 +15,12 @@
 // như "McpSynchroRunCode" trên máy chủ thật). Trong prompt: [mock:ondemand] → gọi qua CallMcpTool; [mock:websearch] →
 // search_web (chặn nếu hook không cho); [mock:denyall] → luôn bị chặn; [mock:deny] → model gọi công cụ dựng sẵn
 // run_command (luôn bị từ chối); [mock:denyhang]: sau lời từ chối agy đứng chờ (như bản 1.5.22 trên máy chủ: 10 phút
-// không in gì). [mock:slowtool=ms]: model nghĩ chừng ấy rồi mới gọi công cụ, mỗi bước ghi nhật ký (để thử tin nhắn thêm
-// giữa lượt và bộ canh); [mock:slowafter=ms]: chạy công cụ xong model còn nghĩ chừng ấy rồi mới trả lời (thử tin nhắn
-// thêm cắt lượt agy giữa chừng rồi nối tiếp đúng hội thoại).
+// không in gì). [mock:slowtool=ms]: model nghĩ chừng ấy rồi mới gọi công cụ; [mock:slowafter=ms]: chạy công cụ xong
+// model còn nghĩ chừng ấy rồi mới trả lời (thử tin nhắn thêm cắt lượt agy giữa chừng rồi nối tiếp đúng hội thoại).
+// Nhật ký như agy thật trên máy chủ (12/2026): một loạt dòng khởi động (phần lớn là file_watcher.go) trong giây đầu,
+// không có dòng nào cho từng bước của model. Bước dựng sẵn không khớp matcher của hook theo chính sách mặc định:
+// xem tệp (view_file) và tạo ảnh (generate_image) tự cho phép, lệnh shell bị từ chối; hook khớp mà không trả "allow"
+// ("ask" là hỏi người dùng) thì ở chế độ -p bị từ chối.
 const C = require(require("path").join(__dirname, "mock-cli-common.cjs"));
 const { fs, path } = C;
 const a = process.argv.slice(2);
@@ -36,16 +39,18 @@ const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, "utf8") || 
 // Hook PreToolUse: chọn nhóm có matcher khớp tên loại bước ("*" hoặc "" là mọi bước), chạy lệnh của nhóm như agy thật
 // và đọc quyết định.
 const pascal = (n) => String(n).split(/[_-]+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join("");
+const AUTO_OK = new Set(["view_file", "generate_image"]);
 function hookAllows(step, payload) {
   const { spawnSync } = require("child_process");
   const toolCall = { id: "toolu_mock", name: step, args: {}, ...(payload?.toolCall ?? {}) };
   const stdin = JSON.stringify({ hookEventName: "PreToolUse", cwd: process.cwd(), stepIdx: 1, ...payload, toolCall });
   const groups = Object.values(readJson(hooksFile)).flatMap((h) => (h?.enabled !== false ? h?.PreToolUse ?? [] : []));
-  return groups.some((g) => {
+  const hits = groups.filter((g) => {
     const m = g.matcher ?? "";
-    let hit = false;
-    try { hit = m === "" || m === "*" || new RegExp(`^(?:${m})$`).test(step); } catch { hit = false; }
-    if (!hit) return false;
+    try { return m === "" || m === "*" || new RegExp(`^(?:${m})$`).test(step); } catch { return false; }
+  });
+  if (!hits.length) return AUTO_OK.has(step);
+  return hits.some((g) => {
     return (g.hooks ?? []).some((x) => {
       const opt = { cwd: cfgDir, input: stdin, encoding: "utf8", timeout: (x.timeout ?? 30) * 1000 };
       const r = spawnSync("/bin/sh", ["-c", String(x.command ?? "")], opt);
@@ -174,6 +179,7 @@ async function agyImage(prompt, conv) {
     const logFile = C.flag(a, "--log-file");
     const log = (l) => { if (logFile) fs.appendFileSync(logFile, `I1030 00:00:00.000000       1 ${l}\n`); };
     log("cli_setting_manager.go:96] CLI settings initialized: permissions=<nil>, toolPermission=request-review");
+    for (let k = 0; k < 40; k++) log(`file_watcher.go:194] watch error ${k}`);
     let note = "";
     const nudged = prompt.includes("<synchro_continue>");
     // [mock:websearch]: model dùng công cụ tìm web dựng sẵn của agy (search_web) — chỉ chạy khi hook cho phép (Synchro bật tìm web),
@@ -198,8 +204,7 @@ async function agyImage(prompt, conv) {
         : { ServerName: "synchro", ToolName: ask?.name, Arguments: ask?.args ?? {} };
       const payload = { conversationId: conv, toolCall: { name: step, args } };
       // [mock:slowtool=ms]: model nghĩ lâu trước khi gọi công cụ; mỗi nhịp một dòng nhật ký như agy thật ghi từng bước.
-      const slow = Number(/\[mock:slowtool=(\d+)\]/.exec(prompt)?.[1] ?? 0);
-      for (let t = 0; t < slow; t += 250) { log(`planner.go:88] step ${t}`); await C.sleep(250); }
+      await C.sleep(Number(/\[mock:slowtool=(\d+)\]/.exec(prompt)?.[1] ?? 0));
       if (!ask) note += ` [công cụ Synchro: ${(await C.mcp(srv.serverUrl).catch(() => ({ tools: [] }))).tools.length}]`;
       else if (builtin || !hookAllows(step, payload)) {
         log(`tool_confirmation_manager.go:221] Print mode: soft-denying tool confirmation "${confirm}" at step 2`);
@@ -223,16 +228,30 @@ async function agyImage(prompt, conv) {
       }
     }
     {
-      const after = Number(/\[mock:slowafter=(\d+)\]/.exec(prompt)?.[1] ?? 0);
-      for (let t = 0; t < after; t += 250) { log(`planner.go:88] step after tool ${t}`); await C.sleep(250); }
+      await C.sleep(Number(/\[mock:slowafter=(\d+)\]/.exec(prompt)?.[1] ?? 0));
     }
     // Như agy thật ở print mode: không có cờ gửi tệp; model mở tệp trong thư mục làm việc bằng công cụ xem tệp (view_file).
     // Giả lập: đọc đúng các đường dẫn trong khối <attachments> (chỉ nhận tệp nằm trong thư mục làm việc).
     const att = /<attachments>([\s\S]*?)<\/attachments>/.exec(prompt)?.[1] ?? "";
     const files = [...att.matchAll(/^\d+\. (\S+) \(/gm)].map((m) => m[1]);
-    const seen = files.map((f) => !path.resolve(f).startsWith(process.cwd() + path.sep) ? `ngoài thư mục làm việc: ${f}` : !fs.existsSync(f) ? `không có tệp: ${f}` : `${C.mediaDesc(fs.readFileSync(f))} (view_file)`);
+    const viewOk = (f) => hookAllows("view_file", { conversationId: conv, toolCall: { args: { AbsolutePath: f } } });
+    const seen = files.map((f) => {
+      if (!path.resolve(f).startsWith(process.cwd() + path.sep)) return `ngoài thư mục làm việc: ${f}`;
+      if (!fs.existsSync(f)) return `không có tệp: ${f}`;
+      if (!viewOk(f)) {
+        log('tool_confirmation_manager.go:221] Print mode: soft-denying tool confirmation "view_file" at step 3');
+        return `bị chặn: ${f}`;
+      }
+      return `${C.mediaDesc(fs.readFileSync(f))} (view_file)`;
+    });
     // [mock:nativeimage]: model tự gọi image-generator của Antigravity ngay trong lượt chat: ảnh nằm trong thư mục hội thoại, câu trả lời chỉ ghi đường dẫn trên máy chủ.
     if (prompt.includes("[mock:nativeimage]") || prompt.includes("mocknativeimage")) {
+      if (!hookAllows("generate_image", { conversationId: conv, toolCall: { args: { Prompt: "mock" } } })) {
+        log('tool_confirmation_manager.go:221] Print mode: soft-denying tool confirmation "generate_image" at step 2');
+        const response = "Mình sẽ tạo ảnh.";
+        const out = { conversation_id: conv, status: "SUCCESS", response, error: "", duration_seconds: 1 };
+        return console.log(JSON.stringify({ ...out, num_turns: 1, usage: usage0 }));
+      }
       const f = path.join(cli, "brain", conv, `native_${Date.now()}.jpg`);
       C.saveImage(f);
       return console.log(JSON.stringify({ conversation_id: conv, status: "SUCCESS", response: `Mình đã tạo ảnh: ![táo](${f}) và [tải ảnh](file://${f}). Lưu tại ${f}`, error: "", duration_seconds: 37, num_turns: 1, usage: { input_tokens: 1, output_tokens: 1 } }));

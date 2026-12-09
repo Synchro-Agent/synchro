@@ -15,7 +15,7 @@ import type { Gate } from "./agentgate";
 import type { Ask } from "./approvals";
 import { deniedError, deniedNudge, MAX_NUDGE, NUDGE, stalled } from "./stall";
 import { CONT_JOB } from "./ai/helperquota";
-import { cliSteer } from "./chat/clisteer";
+import { cliSteer, followupFor } from "./chat/clisteer";
 
 export const AGENT_MAX_STEPS = 40;
 // Kiểu dùng chung với phía bên kia: shared/types/agent.ts.
@@ -384,7 +384,11 @@ export function pushAgentInbox(key: string, text: string): boolean {
   }
   return true;
 }
-export type InboxWake = { waiting: () => boolean; listen: (f: () => void) => () => void };
+export type InboxWake = {
+  waiting: () => boolean; listen: (f: () => void) => () => void;
+  /** Chạy f trong ngữ cảnh của việc nền (Autopilot): tin tới từ yêu cầu HTTP khác vẫn ghi vào đúng nhật ký việc. */
+  within?: <T>(f: () => T) => T;
+};
 export function inboxWake(box: string[]): InboxWake {
   return {
     waiting: () => box.length > 0,
@@ -501,7 +505,7 @@ export async function runPlanAgent(o: {
   // (bridge.call ở trên), không cắt. edge: tin vừa qua kênh giữa lượt, hiện sau phần model đã viết.
   const edge = (more: string[]) => { flush(); for (const t of more) o.emit({ t: "steer", text: t }); };
   const steer = o.wake && o.inbox ? cliSteer(cli, () => bridge.busy(), () => {}, {
-    waiting: o.wake.waiting, take: o.inbox, listen: o.wake.listen, edge, within: (f) => f(),
+    waiting: o.wake.waiting, take: o.inbox, listen: o.wake.listen, edge, within: o.wake.within ?? ((f) => f()),
   }, o.signal) : null;
   try {
     // cont: lượt làm tiếp trong cùng tin nhắn (nhắc làm tiếp, chờ kết quả công cụ): ghi "job:cont", không đếm thành tin nhắn mới (helperquota.ts CONT_JOB).
@@ -533,7 +537,10 @@ export async function runPlanAgent(o: {
       const said = String(jj.text ?? "");
       const more = steer ? steer.take() : o.inbox?.() ?? [];
       let next: string, dn: string | null = null;
-      if (more.length) { for (const t of more) o.emit({ t: "steer", text: t }); next = `<user_followup>\n${more.join("\n\n")}\n</user_followup>`; }
+      if (more.length) {
+        for (const t of more) o.emit({ t: "steer", text: t });
+        next = followupFor(more, hist, !!steer?.replay());
+      }
       else if (nd < MAX_NUDGE && (dn = deniedNudge(jj.denied))) { nd++; next = dn; }
       else if (bridge.pendingJobs().length) next = `Còn công cụ chưa lấy kết quả (${bridge.pendingJobs().map((p) => `${p.name}: job_id ${p.id}`).join("; ")}). Gọi wait_for_result với từng job_id tới khi có kết quả thật rồi mới trả lời tiếp; đừng báo thất bại khi chưa có kết quả.`;
       else if (!n && nudged < MAX_NUDGE && stalled(said)) { nudged++; next = NUDGE; }

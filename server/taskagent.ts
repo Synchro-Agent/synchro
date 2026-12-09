@@ -43,7 +43,10 @@ registerExec("agent", async (body, user) => {
   // wake: agent CLI cắt bước đang chạy để đọc tin ngay, như lượt Code người dùng đang xem.
   const run = currentRun();
   const inbox = () => inRun(run, takeInbox);
-  const wake = { waiting: () => inRun(run, inboxWaiting), listen: (f: () => void) => inRun(run, () => onInbox(f)) };
+  const wake = {
+    waiting: () => inRun(run, inboxWaiting), listen: (f: () => void) => inRun(run, () => onInbox(f)),
+    within: <T>(f: () => T) => inRun(run, f),
+  };
   try {
     const r = await runAgentTurn({
       user, sid: body.sid, pick, system: String(body.system ?? ""), messages, skills: true,

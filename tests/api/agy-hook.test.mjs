@@ -1,11 +1,14 @@
 // Antigravity 1.5.x chặn công cụ của Synchro (lỗi trên máy chủ 9/12: "McpSynchroRunCode"): matcher của hook PreToolUse
 // so với tên loại bước ("mcp_tool"), không phải tên công cụ. Tự chạy được, không cần dev:mock. Kiểm:
-// 1. Đoạn hook của Synchro cho phép đúng công cụ của máy chủ "synchro" (và tìm web khi bật), từ chối công cụ dựng sẵn
-//    kể cả khi tham số có chữ "mcp_synchro_", ghi lại conversationId.
+// 1. Matcher chỉ khớp bước MCP (và tìm web khi bật): bước dựng sẵn khác giữ chính sách mặc định của agy. Đoạn hook cho
+//    phép đúng công cụ của máy chủ "synchro", từ chối công cụ khác kể cả khi tham số có chữ "mcp_synchro_", ghi lại
+//    conversationId.
 // 2. CLI giả lập theo 1.5.x: hook mới để run_code tới cầu nối; hook cũ làm run_code bị chặn (đúng lỗi trên máy chủ).
 // 3. agy đứng chờ sau lời từ chối (như 1.5.22): lượt dừng trong vài giây, không phải 10 phút.
-// 4. Nhật ký của lượt lớn lên: có sự kiện hoạt động (bộ canh không coi là treo) và mã phiên trước khi CLI xong.
-// 5. Lời nhắc / thông báo lỗi khi bị chặn; thời gian thử bản CLI mới tính lượt bị chặn là lỗi, bỏ qua việc phụ.
+// 4. Dòng khởi động của nhật ký không phải hoạt động; bước MCP bắt đầu (hook ghi mã phiên) mới là hoạt động và mã
+//    phiên. Lượt có công cụ vẫn xem được tệp đính kèm và tạo ảnh bằng agy.
+// 5. Lời nhắc / thông báo lỗi khi bị chặn; thời gian thử bản CLI mới tính lượt bị chặn là lỗi; việc phụ chạy được
+//    không tính, lỗi của việc phụ vẫn tính.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -65,8 +68,11 @@ try {
     const mcp = (ServerName, ToolName) => ({
       conversationId: "conv-12345678", ...call("mcp_tool", { ServerName, ToolName }),
     });
-    ok(JSON.parse(h)["synchro-bridge"].PreToolUse[0].matcher === ".*",
-      "matcher khớp mọi loại bước (agy 1.5.x so matcher với mcp_tool, không với tên công cụ)");
+    const hit = (hk, step) => new RegExp(`^(?:${JSON.parse(hk)["synchro-bridge"].PreToolUse[0].matcher})$`).test(step);
+    ok(["mcp_tool", "CallMcpTool", "mcp_synchro_run_code"].every((st) => hit(h, st)),
+      "matcher khớp bước MCP (agy 1.5.x so matcher với loại bước mcp_tool, giữ tên của 1.4.x)");
+    ok(["view_file", "generate_image", "run_command", "search_web"].every((st) => !hit(h, st)) && hit(hw, "search_web"),
+      "bước dựng sẵn không qua hook (giữ chính sách mặc định của agy); tìm web chỉ khi bật");
     ok(runHook(h, mcp("synchro", "run_code"), dir) === "allow", "công cụ MCP của máy chủ synchro: cho phép");
     ok(fs.readFileSync(path.join(dir, "synchro-conv"), "utf8") === "conv-12345678",
       "ghi lại conversationId cho Synchro (cắt / nối tiếp giữa lượt)");
@@ -145,15 +151,52 @@ try {
       { ms: r.ms, final: r.final, err: r.err });
   }
 
-  console.log("5. Model nghĩ lâu trước công cụ: có hoạt động và mã phiên giữa lượt");
+  console.log("5. Nhật ký khởi động không phải hoạt động; bước MCP bắt đầu thì có hoạt động và mã phiên");
   {
-    const r = await turn("#tool=run_code [mock:slowtool=1800]");
+    const r = await turn("#tool=run_code [mock:slowtool=1800] [mock:slowafter=1500]");
     const acts = r.ev.filter((e) => e.kind === "activity"), fin = r.ev.find((e) => e.kind === "final");
-    ok(acts.length >= 2 && acts[0].at < fin.at - 500, "nhật ký lớn lên khi model đang nghĩ: bộ canh thấy hoạt động",
+    ok(acts.length === 1 && acts[0].at >= 1500 && acts[0].at < fin.at - 500,
+      "dòng khởi động (file_watcher) không tính; hoạt động khi bước công cụ bắt đầu, trước khi CLI xong",
       acts.map((e) => e.at));
     const sess = r.ev.filter((e) => e.kind === "session");
-    ok(sess.length >= 1 && /đã chạy code/.test(fin.text), "mã phiên tới trước khi CLI xong, công cụ vẫn chạy",
-      { sess, fin });
+    ok(sess.length >= 1 && sess[0].at < fin.at - 500 && /đã chạy code/.test(fin.text),
+      "mã phiên (hook ghi) tới trước khi CLI xong, công cụ vẫn chạy", { sess, fin });
+    const rr = [], t0 = Date.now();
+    const resumed = { prompt: "#tool=run_code [mock:slowtool=1200]", env, workdir: work, mcp: mcpOf,
+      sessionId: "conv-resume-1234" };
+    for await (const e of new E.AntigravityEngine().runTurn(resumed)) rr.push({ ...e, at: Date.now() - t0 });
+    ok(!rr.some((e) => e.kind === "session" && e.at < 1000),
+      "lượt nối tiếp chưa tới bước MCP: chưa báo mã phiên (chưa chắc agy đã đọc yêu cầu mới)",
+      rr.map((e) => [e.kind, e.at]));
+  }
+
+  console.log("5b. Lượt có công cụ: xem tệp đính kèm và tạo ảnh của agy không bị chặn");
+  {
+    const img = path.join(work, "anh-dinh-kem.png");
+    fs.writeFileSync(img, Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489", "hex"));
+    const r = await turn(`<attachments>\n1. ${img} (image/png)\n</attachments>\n#media #tool=run_code mô tả ảnh`);
+    ok(!r.final?.denied && /view_file/.test(r.final?.text ?? "") && !/bị chặn/.test(r.final?.text ?? ""),
+      "agy mở được tệp đính kèm bằng view_file", r.final ?? r.err);
+    const n = await turn("#tool=run_code [mock:nativeimage] vẽ quả táo");
+    ok(!n.final?.denied && /native_/.test(n.final?.text ?? ""), "agy tự tạo ảnh được trong lượt chat có công cụ",
+      n.final ?? n.err);
+    // Đối chứng: hook khớp mọi bước (bản trước của bản sửa này) thì CLI giả lập chặn view_file như agy thật.
+    const all = E.AGY_HOOK(false).replace(/"matcher":"[^"]*"/, '"matcher":".*"');
+    ok(runHook(all, call("view_file", { AbsolutePath: img }), work) === "ask",
+      "(đối chứng) hook trả \"ask\" cho view_file");
+    const cfg = path.join(dir, ".gemini/config"), log = path.join(work, "all.log");
+    fs.mkdirSync(cfg, { recursive: true });
+    fs.writeFileSync(path.join(cfg, "hooks.json"), all);
+    await new Promise((done) => {
+      const args = ["--output-format", "json", "--log-file", log, "-p",
+        `<attachments>\n1. ${img} (image/png)\n</attachments>\n#media`];
+      const opt = { env: { ...process.env, ...env }, cwd: work, stdio: "ignore" };
+      spawn(path.join(BIN, "agy"), args, opt).on("close", done);
+    });
+    const logText = fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "";
+    ok(/soft-denying tool confirmation "view_file"/.test(logText),
+      "(đối chứng) matcher \".*\": CLI giả lập chặn view_file, đúng lỗi bản sửa này tránh", logText.slice(-300));
+    fs.rmSync(path.join(cfg, "hooks.json"));
   }
 
   console.log("6. Lời nhắc và thông báo khi agy chặn công cụ");
@@ -176,8 +219,8 @@ try {
       ev.push(e);
       if (e.kind === "session") conv = e.id;
       if (e.kind === "activity") acts++;
-      // Như clisteer: model đang làm (nhật ký lớn lên) và đã biết mã phiên thì cắt.
-      if (conv && acts >= 2 && !ctl.signal.aborted) ctl.abort();
+      // Như clisteer: bước MCP đã bắt đầu (hoạt động, mã phiên do hook ghi) thì cắt.
+      if (conv && acts >= 1 && !ctl.signal.aborted) ctl.abort();
     }
     ok(conv && ctl.signal.aborted && !ev.some((e) => e.kind === "final"), "cắt giữa lượt sau khi biết mã phiên",
       ev.map((e) => e.kind));
@@ -202,8 +245,8 @@ try {
     const side = [
       turn200({ text: "tên" }, { tooled: false }), CU.classifyTurn({ status: 502, json: {} }, { tooled: false }),
     ];
-    ok(side.every((v) => v === null),
-      "lượt không có công cụ (đặt tên, bộ não) không tính");
+    ok(side[0] === null && side[1] === false,
+      "lượt không có công cụ (đặt tên, bộ não): chạy được không tính, CLI chết vẫn tính là lỗi");
     if (globalThis.__synchroCliUpdate) globalThis.__synchroCliUpdate.st = null;
     const probation = { since: Date.now(), ok: 0, fail: 0, errors: [], loginOk: true, authUsers: [] };
     const agy = { active: null, prev: null, probation, bad: [], last: null };

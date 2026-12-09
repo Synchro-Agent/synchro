@@ -53,7 +53,7 @@ import { BROWSER_RULES, BROWSER_TOOLS, chatFiles, releaseBrowser } from "../brow
 import { fastNeedsTools, holdNeedTools } from "./needtools";
 import { seesImages } from "../visioncaps";
 import { finishState, orchestraTurn, withTeam } from "../orchestra";
-import { type Carry, handoffBlock, mergeCarry } from "./handoff";
+import { addCarry, type Carry, handoffBlock, mergeCarry } from "./handoff";
 import {
   useProfile, lastUserText, DEFAULT_SYSTEM, FAST_RULES, contextOf, estimate, pinnedBlock, artifactMessages,
   QUALITY_RULES, BRIDGE_CLIS, brainOn, CLI_TOOLS_NOTE, NARRATE_RULES, withRecall, designOf, nowBlock, crisisBlock,
@@ -63,7 +63,7 @@ import { sweep, pending, unparkApproval, type Decision, needsAsk, applyEdit } fr
 import { notePlan } from "./planmerge";
 import { desktopTurn, type DeskTurn } from "../desktop/turn";
 import type { CallOrigin } from "../../shared/desktop/protocol";
-import { cliSteer, followupBlock } from "./clisteer";
+import { cliSteer, followupFor } from "./clisteer";
 import {
   type Lib, execute, reply, toolLoop, type Exec, connTools, PLAN_TOOL, announceOffline, bridgeCall, connProxy,
   CONN_CALL, live, keepImages, sayOut, deckGate, holdAnswer, settleGate, withTurnArts, usedLibs, GEMINI_WEB_TOOL,
@@ -488,8 +488,11 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
       : j0.rate ? "đang giới hạn tốc độ" : res.status === 409 ? "cần đăng nhập lại" : j0.busy ? "đang chạy lượt khác"
       : j0.stalled || res.status === 504 ? "không phản hồi" : "đang gặp lỗi";
     // Có phần đã làm (bước có tác dụng, hay phần làm dở của lượt làm tiếp): model sau làm tiếp thay vì làm lại từ đầu.
-    if (!carry && (j0.partialWork || (j0.partial && (j0.trace?.length || String(j0.text ?? "").trim())))) {
-      carry = { text: String(j0.text ?? ""), files: j0.files ?? [], trace: j0.trace ?? [], by: shown(used) ?? used, why };
+    // Model làm tiếp cũng lỗi sau khi làm thêm: cộng dồn (addCarry), model kế tiếp thấy mọi bước đã làm.
+    if (j0.partialWork || (j0.partial && (j0.trace?.length || String(j0.text ?? "").trim()))) {
+      const part = { text: String(j0.text ?? ""), files: j0.files ?? [], trace: j0.trace ?? [], by: shown(used) ?? used,
+        why };
+      carry = addCarry(carry, part);
       bodyNow = { ...turnBody, messages: withTeam(turnBody.messages, handoffBlock(carry)) };
     }
     progress("note", `${shown(used)} ${why}, ${carry ? "chuyển phần còn lại" : "chuyển"} sang ${shown(next)}`);
@@ -821,7 +824,7 @@ async function chatTurn(
           // Phần đã viết vào nhật ký trước, rồi mới tới tin của người dùng: khung chat hiện đúng thứ tự.
           if (healing === null && x?.held?.text !== said) sayOut(x, said);
           for (const t of more) progress("steer", t);
-          next = followupBlock(more);
+          next = followupFor(more, hist, !!steer?.replay());
         }
         else if (nd < MAX_NUDGE && (dn = deniedNudge(j.denied))) { nd++; next = dn; }
         else if (bridge?.pendingJobs().length) next = `Còn công cụ chưa lấy kết quả (${bridge.pendingJobs().map((p) => `${p.name}: job_id ${p.id}`).join("; ")}). Gọi wait_for_result với từng job_id tới khi có kết quả thật rồi mới trả lời tiếp; đừng báo thất bại khi chưa có kết quả.`;

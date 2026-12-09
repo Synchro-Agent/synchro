@@ -30,6 +30,16 @@ export function handoffBlock(c: Carry): string {
     `</${HANDOFF_TAG}>`,
   ].filter(Boolean).join("\n");
 }
+/**
+ * Model làm tiếp cũng lỗi sau khi đã làm thêm một phần: cộng dồn vào phần bàn giao, để model kế tiếp thấy mọi bước đã
+ * làm và câu trả lời cuối giữ chữ của mọi model, không chỉ của model đầu tiên.
+ */
+export function addCarry(c: Carry | null, n: Carry): Carry {
+  if (!c) return n;
+  const text = [c.text.trim(), n.text.trim()].filter(Boolean).join("\n\n");
+  const by = c.by.split(", ").includes(n.by) ? c.by : `${c.by}, ${n.by}`;
+  return { text, files: [...c.files, ...n.files], trace: [...c.trace, ...n.trace], by, why: n.why };
+}
 /** Ghép phần của model trước vào kết quả của model làm tiếp: tệp, dấu vết công cụ, chữ đã viết. */
 export function mergeCarry(j: Record<string, unknown>, c: Carry): Record<string, unknown> {
   const text = [c.text.trim(), String(j.text ?? "").trim()].filter(Boolean).join("\n\n");

@@ -7,8 +7,10 @@
 // 2. CLI có kênh nhắn thêm giữa lượt (Codex app-server: turn/steer): gửi thẳng vào lượt đang chạy.
 // 3. Còn lại, với CLI nối tiếp phiên được (Claude Code, Codex): cắt lượt đang chạy như vòng lặp khóa API cắt bước
 //    đang viết; phần đã viết vào nhật ký làm việc, vòng lặp của routing.ts làm tiếp ngay trong cùng phiên với tin mới.
-//    Antigravity, Grok: cắt được khi đã biết mã phiên giữa lượt (agy: hook ghi conversationId; lượt nối tiếp: mã phiên
-//    có từ đầu). Chưa biết mã phiên (lượt đầu của Grok) thì cắt là mất phiên, tin đọc khi CLI xong lượt.
+//    Antigravity: cắt được khi hook đã ghi conversationId (một bước MCP của lượt này đã chạy: model đã đọc yêu cầu).
+//    Chưa ai kiểm trên CLI thật rằng agy bị giết giữa lượt vẫn giữ yêu cầu và các bước đã xong trong phiên, nên lần
+//    làm tiếp gửi lại yêu cầu đang làm cùng tin nhắn thêm (replay). Grok chỉ báo mã phiên khi xong lượt và chưa kiểm
+//    được `grok --resume` sau khi bị giết: không cắt, tin đọc khi CLI xong lượt (vẫn thêm vào việc đang làm).
 //    Chỉ cắt khi model đang làm: CLI đang khởi động (chưa đọc tin) hay đang chạy công cụ dựng sẵn (tìm web) thì tin
 //    chờ tới lúc đó xong; bước ẩn của Synchro (hold) thì tin chờ bước đó xong.
 import "server-only";
@@ -17,8 +19,35 @@ import {
   currentRun, deltaStep, inboxWaiting, inRun, liveNow, onInbox, progress, takeInbox, turnSignal,
 } from "../runs";
 
-const CUT_OK = new Set(["claude", "codex"]), CUT_KNOWN = new Set(["agy", "grok"]);
+const CUT_OK = new Set(["claude", "codex"]), CUT_KNOWN = new Set(["agy"]);
 export const followupBlock = (more: string[]) => `<user_followup>\n${more.join("\n\n")}\n</user_followup>`;
+const REPLAY_HEAD = "<interrupted_request>";
+/** Chữ của một tin người dùng (chuỗi hoặc khối nội dung); tệp đính kèm chỉ được nhắc tên, đã gửi ở lượt bị cắt. */
+function userText(c: unknown): string {
+  if (typeof c === "string") return c;
+  if (!Array.isArray(c)) return "";
+  const parts = c as { type?: string; text?: unknown; name?: unknown }[];
+  const files = parts.filter((p) => p?.type !== "text").length;
+  const text = parts.filter((p) => p?.type === "text").map((p) => String(p.text ?? "")).join("\n\n");
+  return files ? `${text}\n\n[Kèm ${files} tệp đã gửi ở lượt này]` : text;
+}
+/**
+ * Tin làm tiếp sau tin nhắn thêm. replay: lượt vừa bị cắt ở CLI chưa chắc đã ghi yêu cầu vào phiên (Antigravity), nên
+ * gửi lại yêu cầu đang làm (tin người dùng cuối của prev) trước tin nhắn thêm; model đã làm bước nào thì không làm lại.
+ */
+export function followupFor(more: string[], prev: unknown[], replay: boolean): string {
+  if (!replay) return followupBlock(more);
+  const last = [...prev].reverse().find((m) => (m as { role?: string })?.role === "user") as { content?: unknown };
+  const asked = userText(last?.content).trim();
+  if (!asked) return followupBlock(more);
+  // Lượt bị cắt cũng là lượt làm tiếp: yêu cầu gốc đã nằm trong đó, không bọc thêm lớp nữa.
+  const head = asked.startsWith(REPLAY_HEAD) ? asked : `${REPLAY_HEAD}
+Yêu cầu bạn đang làm thì bị ngắt để đọc tin nhắn thêm (nhắc lại phòng khi phiên chưa kịp ghi; bước nào đã xong, \
+tệp nào đã tạo thì giữ nguyên, không làm lại):
+${asked.replaceAll(REPLAY_HEAD, "").replaceAll("</interrupted_request>", "")}
+</interrupted_request>`;
+  return `${head}\n\n${followupBlock(more)}`;
+}
 
 export type CliSteer = {
   /** Tín hiệu cho một lần gọi CLI: nút Dừng của lượt, hoặc cắt vì tin nhắn thêm. Gọi trước mỗi lần chạy CLI. */
@@ -33,6 +62,9 @@ export type CliSteer = {
   onPhase: (p: "working" | "native") => void;
   /** CLI báo mã phiên của lần gọi này (SubTurn.onSession): từ lúc đó Antigravity / Grok cắt được mà không mất phiên. */
   onSession: (id: string) => void;
+  /** Lần gọi vừa rồi bị cắt ở CLI chưa chắc giữ được yêu cầu trong phiên: lần làm tiếp gửi lại yêu cầu
+   *  (followupFor). */
+  replay: () => boolean;
   /** Bước ẩn đang chạy (Synchro tự kiểm rồi nhờ CLI sửa: bản sửa artifact, bộ slide, mẫu thiết kế): tin nhắn thêm chờ
    *  bước đó xong, không cắt, không gửi vào giữa bước. */
   hold: (on: boolean) => void;
@@ -118,6 +150,7 @@ export function cliSteer(
     },
     idle: () => { ctl = null; send = null; },
     cut: () => wasCut,
+    replay: () => wasCut && CUT_KNOWN.has(cli),
     onInject: (f) => { send = f; if (f) route(); },
     onPhase: (p) => {
       working = true;

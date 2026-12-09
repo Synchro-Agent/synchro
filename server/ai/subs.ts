@@ -892,6 +892,10 @@ async function runResumable(o: SubTurn): Promise<SubResult> {
   const said = String(j.text ?? "").trim() || "(đang làm dở)";
   const next = [...msgs, { role: "assistant", content: said }, { role: "user", content: STALL_CONTINUE }];
   const r2 = await runTurn({ ...o, messages: next, total, job: CONT_JOB });
+  // Lần nhắc ghi phiên với hai tin ẩn (phần đã viết, lời nhắc) mà bên gọi không biết: bên gọi coi lượt này là một câu
+  // trả lời, lượt sau của nó có lịch sử dài total - 2 + 2 tin. Ghi lại số tin theo cách đếm của bên gọi để lượt sau
+  // (tin nhắn thêm, câu hỏi tiếp) vẫn nối tiếp phiên đã giữ các bước công cụ, không mở phiên mới chỉ với chữ.
+  retagSession(o, cli, total + 1, total - 1);
   const text = [String(j.text ?? "").trim(), String((r2.json as { text?: string }).text ?? "").trim()].filter(Boolean)
     .join("\n\n");
   // Lần nhắc cũng treo: không nhắc nữa (trả lỗi thật, giữ phần đã viết); bên gọi quyết định chuyển model hay báo lỗi.
@@ -909,6 +913,13 @@ async function subTurnInner(o: SubTurn): Promise<SubResult> {
     // Tệp đính kèm của đoạn chat ẩn danh không được nằm lại máy chủ chờ dọn theo tuổi (7 ngày).
     for (const d of dirs) { try { await removeDir(d); } catch {} }
   }
+}
+/** Đổi số tin của phiên đã ghi (from → to); phiên đã bị lượt khác ghi đè thì để nguyên. */
+function retagSession(o: SubTurn, cli: Cli, from: number, to: number) {
+  const conv = o.conv && o.conv.length <= 64 ? o.conv : null;
+  if (!conv) return;
+  sessDb().prepare("UPDATE engine_sessions SET turns = ? WHERE user_id = ? AND conv = ? AND cli = ? AND turns = ?")
+    .run(to, o.user.id, conv, cli, from);
 }
 /** Ghi phiên CLI của đoạn chat: lượt sau có lịch sử dài đúng `turns` - 1 tin thì nối tiếp phiên này. */
 function saveSession(d: ReturnType<typeof sessDb>, uid: string, conv: string, cli: Cli, session: string, turns: number,

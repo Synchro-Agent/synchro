@@ -296,14 +296,14 @@ export function noteCliOutcome(cli: Cli, ok: boolean, detail = "", o: { uid?: st
  * hết hạn mức, bị giới hạn tốc độ, người dùng dừng thì không.
  * tooled: lượt có cầu nối công cụ của Synchro. Việc phụ không công cụ (đặt tên, bộ não) chạy được cả khi bản mới
  * chặn mọi công cụ: agy 1.5.22 từng qua thời gian thử nhờ hàng chục lượt như vậy trong khi mọi lượt chat có công cụ
- * đều hỏng. Lượt "chạy được" mà CLI chặn chính công cụ của Synchro (denied) là lỗi của bản CLI.
+ * đều hỏng, nên lượt thành công của chúng không tính. Lỗi của chúng (CLI chết, treo) vẫn tính: đó vẫn là dấu hiệu bản
+ * mới hỏng. Lượt "chạy được" mà CLI chặn chính công cụ của Synchro (denied) là lỗi của bản CLI.
  */
 export function classifyTurn(r: { status: number; json: Record<string, unknown> }, o: { tooled?: boolean } = {}):
   boolean | null {
-  if (o.tooled === false) return null;
   const denied = Array.isArray(r.json.denied) ? (r.json.denied as unknown[]).map(String) : [];
   if (r.status === 200 && denied.some(agyOwnTool)) return false;
-  if (r.status === 200) return r.json.cancelled ? null : true;
+  if (r.status === 200) return r.json.cancelled || o.tooled === false ? null : true;
   if (r.status === 502) return false;
   if (r.status === 503 && (r.json.stalled || /chưa được cài/.test(String(r.json.error ?? "")))) return false;
   if (r.status === 409 && r.json.detail !== undefined) return false;
