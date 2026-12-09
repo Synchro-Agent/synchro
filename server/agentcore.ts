@@ -490,7 +490,8 @@ export async function runPlanAgent(o: {
     let good: typeof r | null = null;
     // CLI xong lượt mà người dùng vừa nhắn thêm: làm tiếp ngay trong cùng phiên. Mới báo "Mình sẽ…" mà chưa gọi công cụ nào: nhắc làm tiếp
     // (stall.ts). agy tự chặn công cụ của nó: nhắc dùng công cụ của Synchro.
-    for (let k = 0, nudged = 0, nd = 0; k < 6 && r.status === 200 && !o.signal.aborted; k++) {
+    // Vòng tự nhắc và vòng đọc tin nhắn thêm có trần riêng (như chat): việc dài nhận được nhiều tin bổ sung.
+    for (let gates = 0, asks = 0, nudged = 0, nd = 0; gates < 6 && asks < 20 && r.status === 200 && !o.signal.aborted;) {
       good = r;
       const jj = r.json as J;
       const said = String(jj.text ?? "");
@@ -501,6 +502,7 @@ export async function runPlanAgent(o: {
       else if (bridge.pendingJobs().length) next = `Còn công cụ chưa lấy kết quả (${bridge.pendingJobs().map((p) => `${p.name}: job_id ${p.id}`).join("; ")}). Gọi wait_for_result với từng job_id tới khi có kết quả thật rồi mới trả lời tiếp; đừng báo thất bại khi chưa có kết quả.`;
       else if (!n && nudged < MAX_NUDGE && stalled(said)) { nudged++; next = NUDGE; }
       else break;
+      if (more.length) asks++; else gates++;
       if (!pending.trim()) pending = said;
       flush();
       hist = [...hist, { role: "assistant", content: said }, { role: "user", content: next }];
@@ -508,8 +510,9 @@ export async function runPlanAgent(o: {
       cont = !more.length;
       r = await tryOnce(hist);
     }
-    // Lượt làm tiếp lỗi: giữ phần đã trả lời, kèm lý do ngắn.
-    if (r.status !== 200 && good) r = { status: 200, json: { ...(good.json as Record<string, unknown>), denied: undefined, text: `${String((good.json as J).text ?? "").trim()}\n\n_(${String((r.json as J).error ?? "Lượt làm tiếp bị lỗi").slice(0, 300)})_` } };
+    // Lượt làm tiếp lỗi: phần đã trả lời đã hiện (flush ở trên); báo lỗi thật thay vì coi là xong kèm ghi chú, để
+    // người dùng biết việc chưa xong và nhắn "tiếp tục" (phiên đã được lưu ở điểm dừng).
+    if (r.status !== 200 && good) flush();
     const j = r.json as J;
     if (r.status === 200 && j.denied?.length && !n && (!String(j.text ?? "").trim() || stalled(String(j.text))))
       throw new Error(deniedError(j.denied));

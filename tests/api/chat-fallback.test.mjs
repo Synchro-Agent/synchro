@@ -63,10 +63,16 @@ try {
   let run = await runIt({ model: "auto", text: "chào [mock:ratelimit]" });
   ok(run.status === "done" && run.events.some((e) => /^Tự động chọn /.test(e.text)) && run.events.some((e) => /đang giới hạn tốc độ, chuyển sang /.test(e.text)) && run.events.some((e) => /Đang chờ 1 giây rồi thử lại/.test(e.text)), "dòng tiến trình nói đúng lý do chuyển model", JSON.stringify(run.events.map((e) => e.text)));
 
-  console.log("1b. Không chạy lại khi lượt đã làm việc có tác động");
-  run = await runIt({ model: "auto", text: `Viết code Python in số 5 [mock:quotaonce] #tool=run_code #args={"language":"python","code":"print(5)"}` });
-  ok(run.status === "error" && run.http === 429 && run.result.partialWork === true && !run.result.auto?.fallback && /Đã chạy công cụ/.test(run.result.text ?? ""), "đã chạy code rồi hết hạn mức: không chạy lại bằng model khác, giữ phần đã viết", JSON.stringify(run.result));
-  ok(run.result.switchTo?.model && run.result.trace?.some((t) => t.name === "run_code"), "giữ dấu vết công cụ, có gợi ý đổi model để làm tiếp", JSON.stringify(run.result));
+  console.log("1b. Đã làm việc có tác động rồi lỗi: model sau làm tiếp phần còn lại, không chạy lại từ đầu");
+  const code = `#tool=run_code #args={"language":"python","code":"print(5)"}`;
+  run = await runIt({ model: "auto", text: `Viết code Python in số 5 [mock:quotaonce] ${code}` });
+  const codeRuns = (run.result.trace ?? []).filter((t) => t.name === "run_code").length;
+  ok(run.status === "done" && run.result.auto?.fallback && /^Đã chạy công cụ/.test(run.result.text ?? ""),
+    "hết hạn mức sau khi chạy code: Tự động bàn giao cho model khác, giữ phần đã viết ở đầu", JSON.stringify(run.result));
+  ok(codeRuns === 1,
+    "model sau nhận khối bàn giao và không chạy lại code (dấu vết chỉ một lần run_code)", JSON.stringify(run.result));
+  ok(RN.getRun(run.id, user.id).events.some((e) => /chuyển phần còn lại sang /.test(e.text)),
+    "dòng tiến trình nói rõ phần còn lại được chuyển");
   run = await runIt({ model: "auto", text: `Viết bài thơ về mùa thu [mock:quotaonce] #tool=update_plan #args={"items":[{"content":"A","status":"in_progress"}]}` });
   ok(run.status === "done" && run.result.auto?.fallback, "chỉ dùng công cụ không có tác động rồi hết hạn mức: chuyển model được", JSON.stringify(run.result));
   ok(!RN.getRun(run.id, user.id).events.some((e) => /chạy lại/.test(e.text)), "lượt không bị ghi nhận là đã có tác động");

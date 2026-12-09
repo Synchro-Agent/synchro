@@ -53,6 +53,7 @@ import { BROWSER_RULES, BROWSER_TOOLS, chatFiles, releaseBrowser } from "../brow
 import { fastNeedsTools, holdNeedTools } from "./needtools";
 import { seesImages } from "../visioncaps";
 import { finishState, orchestraTurn, withTeam } from "../orchestra";
+import { type Carry, handoffBlock, mergeCarry } from "./handoff";
 import {
   useProfile, lastUserText, DEFAULT_SYSTEM, FAST_RULES, contextOf, estimate, pinnedBlock, artifactMessages,
   QUALITY_RULES, BRIDGE_CLIS, brainOn, CLI_TOOLS_NOTE, NARRATE_RULES, withRecall, designOf, nowBlock, crisisBlock,
@@ -463,6 +464,8 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
   let switchedWhy = "";
   // Model đầu hết hạn mức gói: hạn mức nào và bao giờ hồi (H1.2), nối sau câu "đã trả lời bằng …".
   let resetNote = "";
+  // Model trước đã làm việc có tác dụng rồi lỗi: một lần bàn giao cho model sau làm tiếp (handoff.ts), không chạy lại.
+  let carry: Carry | null = null, bodyNow = turnBody;
   // Gói không gồm agent / model này (403 kèm notInPlan, ai/subs.ts): như lỗi của gói, chuyển sang model dự phòng.
   const notInPlan = async (x: Response) =>
     x.status === 403 && !!((await x.clone().json().catch(() => ({}))) as { notInPlan?: string }).notInPlan;
@@ -471,10 +474,11 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
     const j0 = (await res.clone().json().catch(() => ({}))) as {
       usageLimit?: boolean; partialWork?: boolean; quota?: string; planLimit?: string; rate?: boolean;
       stalled?: boolean; busy?: boolean; resetsAt?: number | null; notInPlan?: string; scope?: string;
+      text?: string; files?: unknown[]; trace?: Carry["trace"]; partial?: boolean;
     };
     // Treo, lỗi phía hãng: nhớ vài phút. Mỗi tin nhắn tiếp theo từng chọn lại đúng model đang treo, chờ thêm 60-90 giây rồi mới chuyển.
     if ((j0.stalled || res.status === 504 || res.status >= 500) && !j0.busy && !j0.usageLimit && subCli(used)) noteStall(c.user.id, subCli(used)!);
-    if (j0.usageLimit || j0.partialWork) break;
+    if (j0.usageLimit || (j0.partialWork && carry)) break;
     // Hết hạn mức riêng của một model thì các model khác cùng gói vẫn thử được; lỗi khác (đăng nhập, treo, hết cả gói) thì bỏ cả CLI đó trong lượt này.
     if (j0.quota !== "model" && j0.scope !== "model" && subCli(used)) out.add(subCli(used)!);
     const fresh = new Set((await usableModels(c.user).catch(() => ({ usable: [] as string[] }))).usable);
@@ -483,7 +487,12 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
     const why = j0.notInPlan ? "không có trong gói của bạn" : j0.quota || j0.planLimit ? "đã hết hạn mức"
       : j0.rate ? "đang giới hạn tốc độ" : res.status === 409 ? "cần đăng nhập lại" : j0.busy ? "đang chạy lượt khác"
       : j0.stalled || res.status === 504 ? "không phản hồi" : "đang gặp lỗi";
-    progress("note", `${shown(used)} ${why}, chuyển sang ${shown(next)}`);
+    // Có phần đã làm (bước có tác dụng, hay phần làm dở của lượt làm tiếp): model sau làm tiếp thay vì làm lại từ đầu.
+    if (!carry && (j0.partialWork || (j0.partial && (j0.trace?.length || String(j0.text ?? "").trim())))) {
+      carry = { text: String(j0.text ?? ""), files: j0.files ?? [], trace: j0.trace ?? [], by: shown(used) ?? used, why };
+      bodyNow = { ...turnBody, messages: withTeam(turnBody.messages, handoffBlock(carry)) };
+    }
+    progress("note", `${shown(used)} ${why}, ${carry ? "chuyển phần còn lại" : "chuyển"} sang ${shown(next)}`);
     if (!switchedWhy) {
       switchedWhy = `${shown(used)} ${why}`;
       const cli = subCli(used);
@@ -491,10 +500,11 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
     }
     deltaStep();
     used = next; tried.push(next);
-    res = await chatTurn({ ...turnBody, model: next, effort }, c, scope, { auto: true, untrusted });
+    res = await chatTurn({ ...bodyNow, model: next, effort }, c, scope, { auto: true, untrusted: untrusted || !!carry });
   }
   if (res.status === 200 && subCli(used)) clearStall(c.user.id, subCli(used)!);
-  const j = await (await withSwitch(res, body, c.user, tried)).json().catch(() => ({}));
+  const j0 = await (await withSwitch(res, body, c.user, tried)).json().catch(() => ({}));
+  const j = carry && res.status === 200 ? mergeCarry(j0, carry) : j0;
   // Hết hạn mức ở mọi gói đã kết nối: nói thẳng là hết cả và lúc sớm nhất có lại (thẻ lỗi hiện giờ theo múi giờ của người dùng), đừng để người dùng tưởng đổi gói khác là được.
   if (res.status === 429 && (j.planLimit || j.quota)) {
     const now = await usableModels(c.user).catch(() => null);
@@ -517,6 +527,9 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
   }
   return Response.json({ ...j, model: j.model ?? used, ...(switched ? { switched, ...(j.notice ? {} : { notice: switched }) } : {}), ...(keyNote ? { keyNote, ...(j.notice || switched ? {} : { notice: keyNote }) } : {}), ...(plansOnly && res.status === 200 && !j.notice && !switched ? { notice: PLANS_ONLY_NOTE } : {}), ...(res.status !== 200 && tried.length > 1 ? { tried: tried.map(shown) } : {}), auto: { tier: r.tier, vendor: r.vendor, task: r.task, effort, why: r.why, ...(used !== r.model ? { fallback: used } : {}) } }, { status: res.status });
 }
+// Số vòng làm tiếp trong một lượt CLI: Synchro tự nhắc / tự kiểm, và đọc tin người dùng nhắn thêm (việc dài có thể
+// nhận nhiều tin bổ sung).
+const MAX_GATES = 6, MAX_ASKS = 20;
 const PLANS_ONLY_NOTE = "Đã hết hạn mức API của bạn trên Synchro, nên Tự động đang dùng gói đã kết nối (Claude, ChatGPT, Gemini, Grok) thay vì khóa chat.";
 // Lỗi của gói mà còn model của gói khác dùng được: gợi ý sẵn để người dùng đổi bằng một lần bấm (máy chủ thật không có khóa API để đề nghị thay).
 async function withSwitch(res: Response, body: Record<string, any>, user: UserRow, tried: string[]): Promise<Response> { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -793,7 +806,9 @@ async function chatTurn(
       let priorSt: ArtState | undefined;
       const art = x?.art, prior = art ? () => (priorSt ??= priorArts(art.messages, cleanBase(art.base))) : null;
       let healing: string | null = null, healAsked = false;
-      for (let k = 0, nudged = 0, nd = 0; k < 6 && !am && r.status === 200; k++) {
+      // Hai giới hạn riêng: vòng Synchro tự nhắc / tự kiểm (gates) và vòng đọc tin người dùng nhắn thêm (asks). Trước đây
+      // chung một trần 6 vòng nên vài lời nhắc là hết chỗ cho tin nhắn thêm của việc dài.
+      for (let gates = 0, asks = 0, nudged = 0, nd = 0; gates < MAX_GATES && asks < MAX_ASKS && !am && r.status === 200;) {
         good = r;
         const j = r.json as J;
         // Người dùng đã dừng: không nhắc làm tiếp, không ghép tin nhắn thêm (tin đó được gửi thành lượt mới).
@@ -825,6 +840,7 @@ async function chatTurn(
           next = review.blocks;
         }
         else break;
+        if (more.length) asks++; else gates++;
         if (!more.length && healing === null && x?.held?.text !== said) sayOut(x, said);
         hist = [...hist, { role: "assistant", content: said }, { role: "user", content: next }];
         // Tin người dùng nhắn thêm là lượt của họ; nhắc làm tiếp / chờ kết quả công cụ thì không.
@@ -856,9 +872,13 @@ async function chatTurn(
       }
       if (r.status !== 200 && good && r.status !== 499) {
         // Lượt sửa theo lời nhắc <auto_check> lỗi: câu trả lời tốt gần nhất chính là câu đang giữ, giao nguyên câu đó.
-        if (x?.held && String((good.json as J).text ?? "") === x.held.text) settleGate(x, "", true);
-        const g = good.json as J;
-        r = { status: 200, json: { ...(good.json as Record<string, unknown>), denied: undefined, text: `${String(g.text ?? "").trim()}\n\n_(${String((r.json as J).error ?? "Lượt làm tiếp bị lỗi").slice(0, 300)})_` } };
+        const g = good.json as J, gt = String(g.text ?? "").trim();
+        if (x?.held && gt === x.held.text) settleGate(x, "", true);
+        // Lượt làm tiếp hỏng (treo, hết hạn mức…) giữa việc dài: trả lỗi thật kèm phần đã làm (partial), không đóng gói
+        // thành "xong" có ghi chú lỗi. Tự động nhờ vậy chuyển model / ghi nhận model treo; chọn tay thì người dùng thấy rõ
+        // việc chưa xong và nhắn "tiếp tục" được.
+        const failed = r.json as J & Record<string, unknown>;
+        r = { status: r.status, json: { ...failed, text: String(failed.text ?? "").trim() || gt, partial: true } };
       }
       // Nhắc hết lượt mà agy vẫn tự chặn công cụ và chưa làm được gì: báo rõ (không trả mỗi câu dẫn rồi im lặng).
       const left = (r.json as J).denied;

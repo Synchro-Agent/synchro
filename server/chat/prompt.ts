@@ -17,6 +17,7 @@ import { docTurn } from "../dockit";
 import { featTurn } from "../featkit";
 import { REJECTED_TAG } from "../../shared/turnctx";
 import { ORCH_TAG } from "../../shared/orchestra";
+import { HANDOFF_TAG } from "./handoff";
 import { imageProduct } from "../ai/imagegen";
 import { AGY_WAIT_NOTE } from "../mcpbridge";
 import { userContext } from "../memory";
@@ -116,7 +117,7 @@ export function lastUserText(messages: unknown): string {
   return blocks.filter(isTypedText).map((b) => b.text).join("\n").slice(0, 4000);
 }
 // Khối dữ liệu Synchro đính vào tin nhắn mới nhất, không phải chữ người dùng gõ.
-const DATA_TAGS = [REJECTED_TAG, ORCH_TAG];
+const DATA_TAGS = [REJECTED_TAG, ORCH_TAG, HANDOFF_TAG];
 const isTypedText = (b: { type?: string; text?: string }) =>
   b?.type === "text" && typeof b.text === "string" && !DATA_TAGS.some((t) => b.text!.trimStart().startsWith(`<${t}>`));
 
