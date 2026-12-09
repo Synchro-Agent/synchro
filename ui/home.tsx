@@ -1651,15 +1651,30 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   };
   // Người dùng bấm Dừng khi còn tin nhắn thêm chưa tới model: tin quay về ô soạn tin thành bản nháp, không tự gửi thành
   // lượt mới. Dừng là ý muốn thôi việc đang làm; trước đây tin chờ được gửi đi ngay sau đó và Synchro lại chạy tiếp.
+  // Đoạn chat không đang mở lúc máy chủ trả lời (bấm Dừng rồi chuyển đoạn chat): bản nháp chờ tới khi mở lại đoạn đó.
+  const drafts = useRef(new Map<number, string>());
+  const showDraft = (t: string) => {
+    setPrefill((p) => ({ t, n: p.n + 1 }));
+    say(tr("Đã dừng. Tin nhắn thêm chưa gửi được giữ lại trong ô soạn tin."));
+  };
   const toDraft = (id: number, left: string[]) => {
     const q = useChatStore.getState().queued;
     const texts = [...q.filter((x) => x.chat === id && x.mode === "steer").map((x) => x.text), ...left]
       .filter((t, k, all) => t.trim() && all.indexOf(t) === k);
     setQueued((qs) => qs.filter((x) => !(x.chat === id && x.mode === "steer")));
-    if (!texts.length || id !== curRef.current) return;
-    setPrefill((p) => ({ t: texts.join("\n\n"), n: p.n + 1 }));
-    say(tr("Đã dừng. Tin nhắn thêm chưa gửi được giữ lại trong ô soạn tin."));
+    if (!texts.length) return;
+    const prev = drafts.current.get(id);
+    const t = [prev, ...texts].filter(Boolean).join("\n\n");
+    if (id === curRef.current) { drafts.current.delete(id); showDraft(t); }
+    else drafts.current.set(id, t);
   };
+  useEffect(() => {
+    const t = cur === null ? undefined : drafts.current.get(cur);
+    if (cur === null || !t) return;
+    drafts.current.delete(cur);
+    showDraft(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy khi mở đoạn chat khác; showDraft đổi mỗi lần vẽ
+  }, [cur]);
   // Dừng câu trả lời của một đoạn chat (mặc định: đoạn đang mở). user = false: câu trả lời vừa hiện xong, chỉ dọn trạng thái.
   // Mặc định (nút Dừng, xóa đoạn chat): hủy luôn lượt ở máy chủ để không tốn thêm token, phần đã viết được giữ lại và đánh dấu đã dừng
   // (lượt sau model biết câu trả lời này chưa hoàn chỉnh). Chuyển mục hay đổi đoạn chat không gọi hàm này.

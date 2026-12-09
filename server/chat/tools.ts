@@ -42,9 +42,13 @@ import { mergeOuts, previewNote, previewOf } from "../runpreview";
 import { totalsNote } from "../xlsxcheck";
 import { docxNote } from "../docxcheck";
 import { videoMotionNote } from "../videomotion";
-import { type ABlock, type Citer, anthropicCall, blocksText, searchResults, effortParams, HttpErr, openaiCall, outCap, respInput, respParse, respTools, responsesCall } from "../llmcall";
+import {
+  type ABlock, type Citer, anthropicCall, blocksText, searchResults, effortParams, HttpErr, openaiCall, respInput,
+  respParse, respTools, responsesCall,
+} from "../llmcall";
 import { CONTEXT_BETA, type OnDelta, toAnthropic, toOpenAI, toolOutCap, toResponses } from "../llmcall";
-import type { UserRow } from "../authstore";
+import { getUser, type UserRow } from "../authstore";
+import { overLimit } from "../usage";
 import type { StyleTurn } from "../../shared/designrefs";
 import {
   compareSheet, critiqueDesign, DESIGN_REVIEW, GATE_MS, hardOnly, MAX_ROUNDS, measuredDiffs, needsFix, pickDesignCritic,
@@ -174,7 +178,8 @@ export const anthropicAdapter = (
 export const openaiAdapter = (t: Target, system: string, max_tokens: number, tools: { name: string; description: string; input_schema: unknown }[], effort?: Effort): Adapter => ({
   step: async (msgs, noTools) => {
     const j = await openaiCall(t, {
-      max_tokens: outCap(t, max_tokens), ...effortParams(t, effort), messages: [{ role: "system", content: system }, ...msgs],
+      max_tokens: toolOutCap(t, max_tokens), ...effortParams(t, effort),
+      messages: [{ role: "system", content: system }, ...msgs],
       tools: tools.map((x) => ({ type: "function", function: { name: x.name, description: x.description, parameters: x.input_schema } })),
       ...(noTools ? { tool_choice: "none" } : {}),
     }, stepSignal(), live());
@@ -184,11 +189,13 @@ export const openaiAdapter = (t: Target, system: string, max_tokens: number, too
       try { input = JSON.parse(c.function.arguments || "{}"); } catch {}
       return { id: c.id, name: c.function.name, input };
     });
-    // finish_reason "length" khi đang viết tham số: lời gọi cuối dở dang.
+    // finish_reason "length": chạm trần đầu ra, như max_tokens của Anthropic (vòng lặp nhắc viết tiếp). Đang viết tham
+    // số thì lời gọi cuối dở dang.
     const fin = j.choices?.[0]?.finish_reason as string | undefined;
     const cut = fin === "length" && calls.length ? calls[calls.length - 1].id : undefined;
     if (fin === "length") console.log(`[timing] ${t.kind} ${t.model} stop=length`);
-    return { text: m.content ?? "", calls, assistant: m, stop: fin, ...(cut ? { cut, stop: "max_tokens" } : {}) };
+    const stop = fin === "length" ? "max_tokens" : fin;
+    return { text: m.content ?? "", calls, assistant: m, stop, ...(cut ? { cut } : {}) };
   },
   results: (calls, res) => [...calls.map((c, i) => ({ role: "tool", tool_call_id: c.id, content: res[i].content })), ...shotMsgs(calls, res)],
   user: (blocks) => ({ role: "user", content: toOpenAI(blocks) }),
@@ -206,7 +213,7 @@ export const responsesAdapter = (t: Target, system: string, max_tokens: number, 
       progress("tool", a?.url && !a.query ? `Đang đọc trang web: ${a.url.slice(0, 120)}` : `Đang tìm trên web: ${String(a?.query ?? "").slice(0, 120)}`);
     };
     const raw = await responsesCall(t, {
-      instructions: system, max_output_tokens: outCap(t, max_tokens), ...effortParams(t, effort),
+      instructions: system, max_output_tokens: toolOutCap(t, max_tokens), ...effortParams(t, effort),
       input: respInput(msgs), tools: [...respTools(tools), ...(web ? [{ type: "web_search" }] : [])],
       ...(noTools ? { tool_choice: "none" } : {}),
     }, stepSignal(), live(), searched);
@@ -1251,6 +1258,12 @@ export async function toolLoop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun
     releaseBrowser(uid, x.bctx);
   }
 }
+const STOP_OVER = "Synchro dừng việc này giữa chừng (phần đã làm ở trên vẫn giữ):";
+/** Lời báo hết hạn mức chi phí API của người dùng, hoặc null (không tìm thấy người dùng: lượt thử, kiểm thử). */
+function overNow(uid: string): string | null {
+  const u = getUser(uid);
+  return u ? overLimit(u) : null;
+}
 const MAX_CAPPED = 2;
 const CAPPED_NOTE = "<synchro_continue>\nCâu trả lời vừa rồi bị cắt vì chạm giới hạn độ dài đầu ra. Viết tiếp từ"
   + " chỗ bị cắt, không lặp lại phần đã viết. Nội dung dài (báo cáo, dữ liệu, tài liệu) thì ghi ra tệp bằng nhiều"
@@ -1282,6 +1295,13 @@ async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][],
   let nudged = 0, acted = start > 0, capped = 0;
   for (let i = start; i < steps; i++) {
     if (i > 0) { progress("step", "Đang viết câu trả lời"); deltaStep(); }
+    // Hạn mức chi phí API (phiên 5 giờ, tuần) chỉ được kiểm lúc bắt đầu lượt, mà một lượt dài có thể tới MAX_STEPS
+    // bước, mỗi bước tới 64k token đầu ra: kiểm lại trước mỗi bước để lượt dừng sớm thay vì vượt hạn mức nhiều lần.
+    const over = i > start ? overNow(uid) : null;
+    if (over) {
+      console.log(`[timing] ${model} dừng ở bước ${i}: hết hạn mức chi phí API giữa lượt`);
+      return { text: settleGate(x, `${STOP_OVER} ${over}`, true), used };
+    }
     if (x.browse && !ad.edits) pruneBrowser(m, x);
     let r: Awaited<ReturnType<Adapter["step"]>>;
     try { r = await ad.step(m, i === steps - 1); }

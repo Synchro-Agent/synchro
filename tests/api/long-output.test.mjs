@@ -17,12 +17,14 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-longout-"));
 // CODE_RUN=local: run_code chạy ngay trên máy kiểm thử (bài 6 cần một công cụ chạy lâu thật).
 Object.assign(process.env, { DATA_DIR: path.join(tmp, "data"), DATA_KEY: "long-output-test", CODE_RUN: "local" });
 fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
-const { "chat/tools": T, runs: RN, authstore: AS } = await loadTs(["chat/tools", "runs", "authstore"]);
+const mods = await loadTs(["chat/tools", "runs", "authstore", "usage"]);
+const { "chat/tools": T, runs: RN, authstore: AS, usage: US } = mods;
 
 // ---- Hãng giả lập: mỗi bài đặt kịch bản (hàm nhận thân yêu cầu, trả thông điệp), ghi lại yêu cầu đã nhận. Trả SSE như
 // API thật; tool_use.raw là chuỗi JSON đúng như model đã viết (có thể dở dang khi chạm trần).
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let script = () => ({ content: [{ type: "text", text: "?" }], stop_reason: "end_turn" });
+let oscript = () => ({ choices: [{ message: { role: "assistant", content: "?" }, finish_reason: "stop" }] });
 const seen = [];
 const sse = (a, msg) => {
   a.writeHead(200, { "content-type": "text/event-stream" });
@@ -50,6 +52,11 @@ const srv = http.createServer(async (q, a) => {
   for await (const c of q) chunks.push(c);
   const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
   seen.push({ body, beta: q.headers["anthropic-beta"] ?? "" });
+  // Chat Completions (hãng tương thích OpenAI): trả JSON một cục (lượt không có ai theo dõi luồng).
+  if (q.url.endsWith("/chat/completions")) {
+    a.writeHead(200, { "content-type": "application/json" });
+    return a.end(JSON.stringify(oscript(body)));
+  }
   const msg = script(body);
   if (!msg.status) return sse(a, msg);
   a.writeHead(msg.status, { "content-type": "application/json" });
@@ -205,6 +212,39 @@ try {
     const sent = JSON.stringify(seen[1]?.body.messages.at(-1) ?? {});
     ok(sent.includes("<user_followup>") && sent.includes("Thêm phần so sánh giá") && /xong/.test(sent),
       "bước kế tiếp gửi model kết quả công cụ kèm tin nhắn thêm (công cụ không bị ngắt)", sent);
+  }
+
+  console.log("7. Chat Completions chạm trần (finish_reason length): nhắc viết tiếp như max_tokens của Anthropic");
+  {
+    seen.length = 0;
+    oscript = (b) => {
+      const again = JSON.stringify(b.messages).includes("bị cắt vì chạm giới hạn độ dài");
+      const content = again ? "phần sau." : "Báo cáo phần đầu,";
+      return { choices: [{ message: { role: "assistant", content }, finish_reason: again ? "stop" : "length" }] };
+    };
+    const ot = { kind: "openai", provider: "deepseek", base, key: "k", model: "deepseek-chat" };
+    const out = await T.toolLoop(T.openaiAdapter(ot, "sys", 1500, [PLAN]), [{ role: "user", content: "Viết dài" }],
+      exec(), [], "u_long", "deepseek-chat");
+    ok(out.text === "phần sau." && seen.length === 2, "lần hai viết tiếp, không giao câu cụt",
+      { text: out.text, n: seen.length });
+  }
+
+  console.log("8. Hết hạn mức chi phí API giữa lượt dài: dừng ở bước kế tiếp, không chạy tới hết số bước");
+  {
+    seen.length = 0;
+    let n = 0;
+    script = () => {
+      n++;
+      const use = { type: "tool_use", id: `toolu_p${n}`, name: "update_plan", input: { items: [] } };
+      return { content: [use], stop_reason: "tool_use", out: 5000 };
+    };
+    const u = AS.createUser({ email: `cap${Date.now()}@synchro.test`, name: "CAP", verified: true });
+    US.setOverride(u.id, { session: 0.000001, weekly: null });
+    const ad = T.anthropicAdapter(target(), "sys", "skills", 1500, [PLAN]);
+    const out = await US.withUsage(u.id, "chat", () =>
+      T.toolLoop(ad, [{ role: "user", content: "tra cứu dài" }], exec({ uid: u.id }), [], u.id, OPUS));
+    ok(seen.length === 1 && /dừng việc này giữa chừng/.test(out.text) && /giới hạn/.test(out.text),
+      "chỉ một bước được gọi, lời báo nêu hạn mức", { n: seen.length, text: out.text });
   }
 } catch (e) {
   fail++;
