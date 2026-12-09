@@ -7,12 +7,16 @@
 // - --output-format json [--model] [--effort] [--conversation <id>] -p <prompt>. Trong prompt: [mock:quota] → hết hạn mức ([mock:quota:agy]: chỉ Antigravity hết).
 //   --effort với model Claude / GPT (không phải gemini-…) → lỗi "--effort is not supported for model" như agy thật.
 // - `mcp add|remove|list` ghi ~/.gemini/config/mcp_config.json đúng định dạng của agy ({ mcpServers: { tên: { serverUrl, headers, disabled } } });
-//   ở chế độ -p, công cụ MCP cần duyệt bị tự từ chối trừ khi hook PreToolUse trong ~/.gemini/config/hooks.json trả "allow" (tài liệu của agy).
-//   Công cụ MCP mặc định nạp khi cần: model tìm rồi gọi qua tên chung "CallMcpTool"; công cụ có _meta "antigravity/alwaysLoad" được nạp sẵn
-//   và gọi bằng tên mcp_synchro_…. Bị từ chối thì lượt dừng sau câu dẫn đầu tiên, nhật ký (--log-file) ghi
-//   `Print mode: soft-denying tool confirmation "<tên>"`. Trong prompt: [mock:ondemand] → gọi qua CallMcpTool; [mock:websearch] → search_web
-//   (chặn nếu hook không cho); [mock:denyall] → luôn bị chặn; [mock:deny] → model gọi
-//   công cụ dựng sẵn run_command (luôn bị từ chối).
+// ở chế độ -p, công cụ cần duyệt bị tự từ chối trừ khi hook PreToolUse trong ~/.gemini/config/hooks.json trả "allow".
+// Như agy 1.5.x (tài liệu trong bản cài trên máy chủ): matcher so với tên LOẠI BƯỚC (công cụ MCP nào cũng là
+// "mcp_tool", công cụ dựng sẵn là tên của nó), hook chạy bằng `sh -c` trong thư mục chứa hooks.json, nhận JSON trên
+// stdin ({ toolCall: { id, name, args }, conversationId, … }) và in { decision } ra stdout. Bị từ chối thì nhật ký
+// (--log-file) ghi `Print mode: soft-denying tool confirmation "<tên>"` (công cụ của Synchro: "McpSynchro<TênPascal>",
+// như "McpSynchroRunCode" trên máy chủ thật). Trong prompt: [mock:ondemand] → gọi qua CallMcpTool; [mock:websearch] →
+// search_web (chặn nếu hook không cho); [mock:denyall] → luôn bị chặn; [mock:deny] → model gọi công cụ dựng sẵn
+// run_command (luôn bị từ chối); [mock:denyhang]: sau lời từ chối agy đứng chờ (như bản 1.5.22 trên máy chủ: 10 phút
+// không in gì). [mock:slowtool=ms]: model nghĩ chừng ấy rồi mới gọi công cụ, mỗi bước ghi nhật ký (để thử tin nhắn thêm
+// giữa lượt và bộ canh).
 const C = require(require("path").join(__dirname, "mock-cli-common.cjs"));
 const { fs, path } = C;
 const a = process.argv.slice(2);
@@ -28,10 +32,28 @@ const MODELS = [
 ];
 const cfgDir = path.join(gem, "config"), mcpFile = path.join(cfgDir, "mcp_config.json"), hooksFile = path.join(cfgDir, "hooks.json");
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, "utf8") || "{}"); } catch { return {}; } };
-// Hook PreToolUse có matcher khớp tên công cụ và lệnh in quyết định "allow".
-const hookAllows = (tool) => Object.values(readJson(hooksFile)).some((h) => h?.enabled !== false && (h?.PreToolUse ?? []).some((g) => {
-  try { return new RegExp(`^(?:${g.matcher || ".*"})$`).test(tool) && (g.hooks ?? []).some((x) => /decision[\\"' ]*:[\\"' ]*allow/.test(String(x.command ?? ""))); } catch { return false; }
-}));
+// Hook PreToolUse: chọn nhóm có matcher khớp tên loại bước ("*" hoặc "" là mọi bước), chạy lệnh của nhóm như agy thật
+// và đọc quyết định.
+const pascal = (n) => String(n).split(/[_-]+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join("");
+function hookAllows(step, payload) {
+  const { spawnSync } = require("child_process");
+  const toolCall = { id: "toolu_mock", name: step, args: {}, ...(payload?.toolCall ?? {}) };
+  const stdin = JSON.stringify({ hookEventName: "PreToolUse", cwd: process.cwd(), stepIdx: 1, ...payload, toolCall });
+  const groups = Object.values(readJson(hooksFile)).flatMap((h) => (h?.enabled !== false ? h?.PreToolUse ?? [] : []));
+  return groups.some((g) => {
+    const m = g.matcher ?? "";
+    let hit = false;
+    try { hit = m === "" || m === "*" || new RegExp(`^(?:${m})$`).test(step); } catch { hit = false; }
+    if (!hit) return false;
+    return (g.hooks ?? []).some((x) => {
+      const opt = { cwd: cfgDir, input: stdin, encoding: "utf8", timeout: (x.timeout ?? 30) * 1000 };
+      const r = spawnSync("/bin/sh", ["-c", String(x.command ?? "")], opt);
+      // Lệnh in thứ không phải JSON: như agy, coi như không cho phép.
+      try { return JSON.parse(String(r.stdout || "{}").trim().split("\n").pop() || "{}").decision === "allow"; }
+      catch { return false; }
+    });
+  });
+}
 const onboarded = () => { try { return JSON.parse(fs.readFileSync(onboardFile, "utf8")).onboardingComplete === true; } catch { return false; } };
 
 // Lượt tạo ảnh của Synchro: như agy 1.5.0 đo thật, image-generator ghi JPEG vào brain/<conversation_id>/, câu trả lời có link đường dẫn tuyệt đối.
@@ -156,7 +178,8 @@ async function agyImage(prompt, conv) {
     // [mock:websearch]: model dùng công cụ tìm web dựng sẵn của agy (search_web) — chỉ chạy khi hook cho phép (Synchro bật tìm web),
     // không thì agy tự chặn như bản thật; được nhắc (lượt <synchro_continue>) thì model chuyển sang công cụ của Synchro.
     if (prompt.includes("[mock:websearch]") && !nudged) {
-      if (!hookAllows("search_web")) {
+      const web = { conversationId: conv, toolCall: { name: "search_web", args: { Query: "mock" } } };
+      if (!hookAllows("search_web", web)) {
         log('tool_confirmation_manager.go:221] Print mode: soft-denying tool confirmation "search_web" at step 2');
         return console.log(JSON.stringify({ conversation_id: conv, status: "SUCCESS", response: "Mình sẽ tìm trên web.", error: "", duration_seconds: 0.3, num_turns: 1, usage: { input_tokens: prompt.length, output_tokens: 6 } }));
       }
@@ -167,12 +190,24 @@ async function agyImage(prompt, conv) {
       const listed = ask ? (await C.mcp(srv.serverUrl).catch(() => ({ tools: [] }))).tools : [];
       const direct = !prompt.includes("[mock:ondemand]") && listed.some((t) => t.name === ask?.name && t._meta?.["antigravity/alwaysLoad"] === true);
       // [mock:deny]: lượt đầu model gọi công cụ dựng sẵn bị chặn (run_command), được nhắc thì dùng công cụ của Synchro; [mock:denyall]: luôn bị chặn.
-      const hookName = prompt.includes("[mock:denyall]") || (prompt.includes("[mock:deny]") && !nudged) ? "run_command" : direct ? `mcp_synchro_${ask?.name}` : "CallMcpTool";
+      const builtin = prompt.includes("[mock:denyall]") || (prompt.includes("[mock:deny]") && !nudged);
+      const step = builtin ? "run_command" : "mcp_tool";
+      const confirm = builtin ? "run_command" : direct ? `McpSynchro${pascal(ask?.name ?? "")}` : "CallMcpTool";
+      const args = builtin ? { CommandLine: "ls" }
+        : { ServerName: "synchro", ToolName: ask?.name, Arguments: ask?.args ?? {} };
+      const payload = { conversationId: conv, toolCall: { name: step, args } };
+      // [mock:slowtool=ms]: model nghĩ lâu trước khi gọi công cụ; mỗi nhịp một dòng nhật ký như agy thật ghi từng bước.
+      const slow = Number(/\[mock:slowtool=(\d+)\]/.exec(prompt)?.[1] ?? 0);
+      for (let t = 0; t < slow; t += 250) { log(`planner.go:88] step ${t}`); await C.sleep(250); }
       if (!ask) note += ` [công cụ Synchro: ${(await C.mcp(srv.serverUrl).catch(() => ({ tools: [] }))).tools.length}]`;
-      else if (hookName === "run_command" || !hookAllows(hookName)) {
-        log(`tool_confirmation_manager.go:221] Print mode: soft-denying tool confirmation "${hookName}" at step 2`);
+      else if (builtin || !hookAllows(step, payload)) {
+        log(`tool_confirmation_manager.go:221] Print mode: soft-denying tool confirmation "${confirm}" at step 2`);
+        if (prompt.includes("[mock:denyhang]")) await C.sleep(600_000);
         await C.sleep(100);
-        return console.log(JSON.stringify({ conversation_id: conv, status: "SUCCESS", response: "Mình sẽ xem cách dùng các công cụ trình duyệt trước.", error: "", duration_seconds: 0.3, num_turns: 1, usage: { input_tokens: prompt.length, output_tokens: 12 } }));
+        const response = "Mình sẽ xem cách dùng các công cụ trình duyệt trước.";
+        const usage = { input_tokens: prompt.length, output_tokens: 12 };
+        const done = { conversation_id: conv, status: "SUCCESS", response, error: "", duration_seconds: 0.3 };
+        return console.log(JSON.stringify({ ...done, num_turns: 1, usage }));
       } else {
         // toolLimitMs (mock-cli.json): cắt mỗi lần chờ công cụ như agy thật. Công cụ trả job_id thì model gọi wait_for_result tới khi có kết quả; [mock:nowait] thì model bỏ lửng, kết thúc lượt.
         const limit = { limitMs: C.cfg.toolLimitMs };

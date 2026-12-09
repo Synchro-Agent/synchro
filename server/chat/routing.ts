@@ -44,7 +44,7 @@ import { BRIDGE_HOLD, openBridge } from "../mcpbridge";
 import { clearStall, noteStall, stalledModels, usableModels } from "../ai/anymodel";
 import { learnFromTurn } from "../memory";
 import { afterTurn, BRAIN_RULES, BRAIN_TOOLS, brainRecallHybrid, topRule, warmRecall } from "../brain";
-import { DENIED_NUDGE, MAX_NUDGE, NUDGE, stalled } from "../stall";
+import { deniedError, deniedNudge, MAX_NUDGE, NUDGE, stalled } from "../stall";
 import { CONT_JOB } from "../ai/helperquota";
 import { TASK_TOOL, taskBrowser, taskOf, taskRules } from "../tasktools";
 import { resolveTool } from "../connproxy";
@@ -800,14 +800,14 @@ async function chatTurn(
         if (j.cancelled) break;
         const said = String(j.text ?? "");
         const more = steer ? steer.take() : takeInbox();
-        let next: string | unknown[];
+        let next: string | unknown[], dn: string | null = null;
         if (more.length) {
           // Phần đã viết vào nhật ký trước, rồi mới tới tin của người dùng: khung chat hiện đúng thứ tự.
           if (healing === null && x?.held?.text !== said) sayOut(x, said);
           for (const t of more) progress("steer", t);
           next = followupBlock(more);
         }
-        else if (j.denied?.length && nd < MAX_NUDGE) { nd++; next = DENIED_NUDGE(j.denied); }
+        else if (nd < MAX_NUDGE && (dn = deniedNudge(j.denied))) { nd++; next = dn; }
         else if (bridge?.pendingJobs().length) next = `Còn công cụ chưa lấy kết quả (${bridge.pendingJobs().map((p) => `${p.name}: job_id ${p.id}`).join("; ")}). Gọi wait_for_result với từng job_id tới khi có kết quả thật rồi mới trả lời tiếp; đừng báo thất bại khi chưa có kết quả.`;
         else if (bridge && !bridged && nudged < MAX_NUDGE && stalled(said)) { nudged++; next = NUDGE; }
         // Bộ slide trong câu trả lời: Synchro tự kiểm bản cuối (tràn khung 1280×720, đánh số lệch), có lỗi thì CLI sửa trước khi giao (một lần mỗi lượt).
@@ -863,7 +863,7 @@ async function chatTurn(
       // Nhắc hết lượt mà agy vẫn tự chặn công cụ và chưa làm được gì: báo rõ (không trả mỗi câu dẫn rồi im lặng).
       const left = (r.json as J).denied;
       if (r.status === 200 && left?.length && (!String((r.json as J).text ?? "").trim() || stalled(String((r.json as J).text))))
-        r = { status: 502, json: { error: `Antigravity tự chặn công cụ (${left.join(", ")}) nên lượt này chưa làm được gì. Hãy gửi lại yêu cầu hoặc chọn model khác (để Tự động thì Synchro tự chuyển model).` } };
+        r = { status: 502, json: { error: deniedError(left) } };
       else if (r.status === 200 && left) r = { ...r, json: { ...(r.json as Record<string, unknown>), denied: undefined } };
       const sources = webs.size ? { webSources: [...webs.values()] } : {};
       if (!am && typeof (r.json as J).text === "string") r = { ...r, json: { ...(r.json as Record<string, unknown>), text: scrubServerPaths(String((r.json as J).text)) } };

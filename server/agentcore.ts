@@ -13,7 +13,7 @@ import { subCli, subTurn } from "./ai/subs";
 import { BROWSER_TOOLS, isBrowserTool, runBrowserTool, type BrowserCtx } from "./browsertools";
 import type { Gate } from "./agentgate";
 import type { Ask } from "./approvals";
-import { DENIED_NUDGE, MAX_NUDGE, NUDGE, stalled } from "./stall";
+import { deniedError, deniedNudge, MAX_NUDGE, NUDGE, stalled } from "./stall";
 import { CONT_JOB } from "./ai/helperquota";
 
 export const AGENT_MAX_STEPS = 40;
@@ -420,9 +420,24 @@ export const agentTools = (skillCount: number, scripts: boolean) => [...AGENT_TO
 // Gói (Claude Code, Codex, Antigravity) làm việc trong workspace bằng đúng bộ công cụ của Synchro Code: CLI gọi các công cụ trên
 // qua cầu nối MCP "synchro" (công cụ dựng sẵn của CLI tắt hoặc chỉ đọc), mỗi lời gọi chạy safeRun như vòng lặp khóa API nên
 // nhật ký, danh sách việc, terminal, trình duyệt, khung Changes và tin nhắn thêm giống hệt nhau.
+// Không kể tên đầy đủ của công cụ Synchro cho Antigravity: mỗi bản agy trình bày tên công cụ MCP một kiểu, tên ghi sai
+// làm model gọi một công cụ không có.
+const AGY_PLAN_NOTE = "\nCông cụ dựng sẵn của Antigravity (run_command, write_to_file, view_file, list_dir,"
+  + " read_url_content, read_browser_page, browser_subagent, search_web) bị chặn ở đây: gọi chúng thì lượt dừng ngay."
+  + " Chỉ dùng công cụ của máy chủ MCP synchro (lệnh: bash; trang web: browser_navigate rồi browser_read)."
+  + AGY_WAIT_NOTE;
+const PLAN_NAMES: Record<string, string> = {
+  claude: " (tên đầy đủ có tiền tố mcp__synchro__, ví dụ mcp__synchro__bash)",
+  agy: " (tên công cụ có chữ synchro, ví dụ công cụ bash của máy chủ synchro)",
+  grok: " (tên đầy đủ là synchro__<tên>, ví dụ synchro__bash: tìm bằng search_tool nếu cần, gọi bằng use_tool với đúng"
+    + " tên đó)",
+};
 const PLAN_NOTE = (cli: string) => `<synchro_tools>
-Các công cụ nói ở trên (bash, read_file, write_file, edit_file, list_files, grep, browser_*, open_pane, update_plan và công cụ skill) nằm trong máy chủ MCP "synchro"${cli === "claude" ? " (tên đầy đủ có tiền tố mcp__synchro__, ví dụ mcp__synchro__bash)" : cli === "agy" ? " (tên đầy đủ có tiền tố mcp_synchro_, ví dụ mcp_synchro_bash)" : cli === "grok" ? " (tên đầy đủ là synchro__<tên>, ví dụ synchro__bash: tìm bằng search_tool nếu cần, gọi bằng use_tool với đúng tên đó)" : ""}. Đó là workspace thật của người dùng: mọi việc đọc, sửa tệp, chạy lệnh, mở trình duyệt đều làm qua các công cụ này.
-Máy bạn đang chạy chỉ là chỗ trung gian (không có mã nguồn, không ghi được): không dùng công cụ sẵn có của bạn để đọc hay sửa tệp.${cli === "agy" ? "\nCông cụ dựng sẵn của Antigravity (run_command, write_to_file, view_file, list_dir, read_url_content, read_browser_page, browser_subagent, search_web) bị chặn ở đây: gọi chúng thì lượt dừng ngay. Chỉ dùng công cụ mcp_synchro_… (lệnh: mcp_synchro_bash; trang web: mcp_synchro_browser_navigate rồi mcp_synchro_browser_read)." + AGY_WAIT_NOTE : ""}
+Các công cụ nói ở trên (bash, read_file, write_file, edit_file, list_files, grep, browser_*, open_pane, update_plan và \
+công cụ skill) nằm trong máy chủ MCP "synchro"${PLAN_NAMES[cli] ?? ""}. Đó là workspace thật của người dùng: mọi việc \
+đọc, sửa tệp, chạy lệnh, mở trình duyệt đều làm qua các công cụ này.
+Máy bạn đang chạy chỉ là chỗ trung gian (không có mã nguồn, không ghi được): không dùng công cụ sẵn có của bạn để đọc \
+hay sửa tệp.${cli === "agy" ? AGY_PLAN_NOTE : ""}
 </synchro_tools>`;
 /** Gói từ chối vì không gồm agent viết code / model này, trước khi làm gì: bên gọi chạy lại lượt bằng model thường. */
 export class PlanRefused extends Error {
@@ -480,9 +495,9 @@ export async function runPlanAgent(o: {
       const jj = r.json as J;
       const said = String(jj.text ?? "");
       const more = o.inbox?.() ?? [];
-      let next: string;
+      let next: string, dn: string | null = null;
       if (more.length) { for (const t of more) o.emit({ t: "steer", text: t }); next = `<user_followup>\n${more.join("\n\n")}\n</user_followup>`; }
-      else if (jj.denied?.length && nd < MAX_NUDGE) { nd++; next = DENIED_NUDGE(jj.denied); }
+      else if (nd < MAX_NUDGE && (dn = deniedNudge(jj.denied))) { nd++; next = dn; }
       else if (bridge.pendingJobs().length) next = `Còn công cụ chưa lấy kết quả (${bridge.pendingJobs().map((p) => `${p.name}: job_id ${p.id}`).join("; ")}). Gọi wait_for_result với từng job_id tới khi có kết quả thật rồi mới trả lời tiếp; đừng báo thất bại khi chưa có kết quả.`;
       else if (!n && nudged < MAX_NUDGE && stalled(said)) { nudged++; next = NUDGE; }
       else break;
@@ -497,7 +512,7 @@ export async function runPlanAgent(o: {
     if (r.status !== 200 && good) r = { status: 200, json: { ...(good.json as Record<string, unknown>), denied: undefined, text: `${String((good.json as J).text ?? "").trim()}\n\n_(${String((r.json as J).error ?? "Lượt làm tiếp bị lỗi").slice(0, 300)})_` } };
     const j = r.json as J;
     if (r.status === 200 && j.denied?.length && !n && (!String(j.text ?? "").trim() || stalled(String(j.text))))
-      throw new Error(`Antigravity tự chặn công cụ (${j.denied.join(", ")}) nên lượt này chưa làm được gì. Hãy gửi lại yêu cầu hoặc chọn model khác.`);
+      throw new Error(deniedError(j.denied));
     const refused = (r.json as { notInPlan?: string; scope?: "model" | "agent" });
     // Chỉ chạy lại bằng model thường khi gói chưa làm gì: chưa gọi công cụ nào (n), chưa viết chữ nào. Đã chạy công cụ
     // thì chạy lại sẽ lặp việc đó (ghi tệp, chạy lệnh) nên báo lỗi như thường.

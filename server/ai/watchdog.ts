@@ -20,7 +20,9 @@ export function watchLimits(cli: string, effort?: string): WatchLimits {
   return {
     // Nỗ lực thấp thường có chữ trong vài giây: treo thì chuyển model sớm hơn.
     first: cli === "agy" ? AGY_SILENT[e] * MIN : cli === "codex" ? CODEX_FIRST[e] * MIN : e === "low" || e === "minimal" ? 60_000 : 90_000,
-    idle: IDLE[e] * MIN,
+    // Antigravity: hoạt động là nhật ký của lượt lớn lên (cli_engines agyPeek), giữa hai lần đó vẫn chỉ là im lặng như
+    // lúc chưa có gì.
+    idle: (cli === "agy" ? AGY_SILENT[e] : IDLE[e]) * MIN,
   };
 }
 export type WatchState = {

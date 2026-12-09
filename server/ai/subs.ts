@@ -864,7 +864,12 @@ async function subTurnWatched(o: SubTurn): Promise<SubResult> {
     try { return await subTurnInner(o); } finally { void watch.sweep(); }
   })();
   // Vừa đổi sang bản CLI mới (cập nhật hằng tuần): các lượt thật đầu tiên lỗi thì tự trả về bản trước (server/ai/cliupdate.ts).
-  if (c0) { const ok = classifyTurn(r); if (ok !== null) noteCliOutcome(c0, ok, ok ? "" : String(r.json.detail ?? r.json.error ?? ""), { uid: o.user.id, auth: r.status === 409 }); }
+  if (c0) {
+    const ok = classifyTurn(r, { tooled: !!o.mcp });
+    const denied = Array.isArray(r.json.denied) ? `chặn công cụ ${r.json.denied.join(", ")}` : "";
+    const why = ok ? "" : String(r.json.detail ?? r.json.error ?? denied);
+    if (ok !== null) noteCliOutcome(c0, ok, why, { uid: o.user.id, auth: r.status === 409 });
+  }
   return r;
 }
 async function subTurnInner(o: SubTurn): Promise<SubResult> {
