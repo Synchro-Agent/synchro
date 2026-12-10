@@ -67,7 +67,7 @@ function useRailMode() {
 /** Đầu khung: repo và nhánh của phiên, hoặc nút "GitHub" khi phiên chưa gắn repo. */
 export function ProjectHeader({ git, available, reason, ensureSid, say, onCloned, onBranch }: {
   git?: GitState; available: boolean; reason?: string; ensureSid: () => number; say: Say;
-  onCloned: (g: GitState) => void; onBranch: (b: string) => void;
+  onCloned: (g: GitState, sid: number) => void; onBranch: (b: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [branch, setBranch] = useState(false);
@@ -90,7 +90,7 @@ export function ProjectHeader({ git, available, reason, ensureSid, say, onCloned
       )}
       {open && createPortal(
         <RepoModal prism git={git} ensureSid={ensureSid} say={say} onClose={() => setOpen(false)}
-          onCloned={(g) => { setOpen(false); onCloned(g); }} />, document.body)}
+          onCloned={(g, sid) => { setOpen(false); onCloned(g, sid); }} />, document.body)}
       {branch && <BranchAsk onCancel={() => setBranch(false)} onOk={(b) => { setBranch(false); onBranch(b); }} />}
     </div>
   );

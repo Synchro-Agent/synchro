@@ -251,7 +251,7 @@ export function OutsideWait({ cancel }: { cancel: () => void }) {
 /** prism: khung hộp thoại theo kiểu của Obsidian Prism (không gian Levitate, /code); nội dung và lớp gh-* giữ nguyên.
  * */
 export function RepoModal({ git, ensureSid, say, onClose, onCloned, prism }: {
-  git?: GitState; ensureSid: () => number; say: Say; onClose: () => void; onCloned: (g: GitState) => void;
+  git?: GitState; ensureSid: () => number; say: Say; onClose: () => void; onCloned: (g: GitState, sid: number) => void;
   prism?: boolean;
 }) {
   const [st, setSt] = useState<GhStatus | null>(null);
@@ -278,9 +278,11 @@ export function RepoModal({ git, ensureSid, say, onClose, onCloned, prism }: {
     if (!repo.trim()) return;
     setBusy(repo); setErr(null);
     try {
-      const g = await gitOp(ensureSid(), "clone", { repo, branch });
+      // Báo kèm mã phiên đã clone: phiên mới vừa tạo ở đây thì nơi gọi chưa kịp biết mã của nó.
+      const sid = ensureSid();
+      const g = await gitOp(sid, "clone", { repo, branch });
       say(`Đã clone ${g.git && g.repo ? g.repo : repo}`);
-      onCloned(g);
+      onCloned(g, sid);
     } catch (e) { setErr(errOf(e)); }
     setBusy("");
   };

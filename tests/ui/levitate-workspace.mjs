@@ -8,7 +8,7 @@ import { mkdirSync } from "node:fs";
 import os from "node:os";
 import { login, openChrome, sleep } from "../lib/cdp.mjs";
 
-const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", GH = process.env.GH_URL ?? "http://127.0.0.1:4013";
 const SHOTS = process.env.LEVITATE_SHOTS ?? `${os.tmpdir()}/synchro-ui/levitate-workspace`;
 mkdirSync(SHOTS, { recursive: true });
 const { cookie, uid } = await login(B);
@@ -16,6 +16,14 @@ const api = (method, p, body) => fetch(B + p, { method,
   headers: { "content-type": "application/json", origin: B, cookie },
   body: body === undefined ? undefined : JSON.stringify(body),
 });
+// Kết nối GitHub giả lập như khi bấm Cho phép trong cửa sổ cấp quyền (cùng cách của tests/ui/gh-repos.mjs).
+const connectGh = async () => {
+  const r = await fetch(B + "/api/github/connect", { redirect: "manual", headers: { cookie } });
+  const state = (r.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; ");
+  const page = await fetch(r.headers.get("location")).then((x) => x.text());
+  const back = /id="allow" href="([^"]+)"/.exec(page)?.[1]?.replace(/&amp;/g, "&");
+  if (back) await fetch(back, { redirect: "manual", headers: { cookie: [cookie, state].join("; ") } });
+};
 // Gợi ý câu nhắn tiếp tắt để bài thử bật nó lên; cuối bài trả lại giá trị cũ.
 const prefs0 = await (await api("GET", "/api/code/prefs")).json().catch(() => ({}));
 await api("PATCH", "/api/code/prefs", { allowBypass: true, permMode: "auto", suggest: false });
@@ -182,6 +190,27 @@ try {
   await esc(); await sleep(300);
   if (await has(".gh-modal")) await click(`document.querySelector(".gh-head .icon-btn")`, "đóng hộp repo");
   ok(!(await has(".gh-modal")), "đóng hộp repo");
+
+  console.log("— clone repo vào phiên mới");
+  // Lần đọc git của phiên mới chạy trên máy lúc thư mục còn trống (trước khi clone xong): kết quả "chưa có git" về
+  // sau không được đè trạng thái clone vừa ghi, đầu khung phải giữ tên repo và nhánh.
+  const ghRepo = `mock-dev/lev-clone-${Date.now().toString(36)}`;
+  await fetch(GH + "/_mock/repo", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ repo: ghRepo }) });
+  if (!(await (await api("GET", "/api/github")).json().catch(() => ({})))?.connected) await connectGh();
+  await click(tid("new-conversation-button"), "phiên mới để clone");
+  await sleep(600);
+  await click(tid("project-header"), "nút GitHub");
+  await until(`!!document.querySelector(".gh-modal .gh-url input")`, 15000, "ô owner/repo");
+  await click(`document.querySelector(".gh-modal .gh-url input")`, "ô owner/repo");
+  await t.type(ghRepo);
+  await click(`document.querySelector(".gh-modal .gh-url .btn")`, "Clone");
+  await until(`!document.querySelector(".gh-modal")`, 60000, "clone xong");
+  await sleep(3000);
+  const cloned = await ev(`({ repo: ${tid("project-header")}?.textContent ?? "",
+    branch: ${tid("cs-branch-chip")}?.textContent ?? "" })`);
+  ok(cloned.repo.includes(ghRepo.split("/")[1]) && cloned.branch === "main",
+    "clone xong: đầu khung giữ tên repo và nhánh, không bị lần đọc cũ đè", cloned);
 
   console.log("— khung soạn / chạy thử code block, Auto-Fix");
   // Phiên có sẵn một câu trả lời chứa khối HTML lỗi (máy giả lập không viết HTML theo yêu cầu).

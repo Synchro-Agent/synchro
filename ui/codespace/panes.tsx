@@ -15,7 +15,7 @@ import { tf, tr, trc } from "../i18n";
 import { usePref } from "../store";
 import { useDev } from "../devstore";
 import { BrowserPane, FilesPane, TerminalPane } from "../codepanes";
-import { gitOp, useCodeUi, wsStatus, type AgentEvent, type PaneKind } from "../wsclient";
+import { readGit, useCodeUi, wsStatus, type AgentEvent, type PaneKind } from "../wsclient";
 import { runNode, runPython, runServer, type RunResult } from "../heavy";
 import { autoFixAgain, clampPaneW, PANE_W, panelFor, previewDoc, tierOf, type Panel } from "./work";
 
@@ -60,7 +60,7 @@ export function useWorkspace({ sid, ensureSid, say }: { sid: number | null; ensu
   const git = sid !== null ? gitMap[sid] : undefined;
   const refreshGit = useCallback(async (id: number | null) => {
     if (id === null || !useCodeUi.getState().status?.available) return;
-    try { setGit(id, await gitOp(id, "status")); }
+    try { await readGit(id); }
     catch (e) { console.warn("[code-space] chưa đọc được git", e); }
   }, [setGit]);
   // Workspace đang chạy thì đọc git của phiên (không bật máy chỉ để xem trạng thái).
@@ -107,6 +107,9 @@ export function useWorkspace({ sid, ensureSid, say }: { sid: number | null; ensu
   const viewFile = (path: string) => { showFile(path, true); open("files"); };
   return {
     status, git, setGit: (g: Parameters<typeof setGit>[1]) => { if (sid !== null) setGit(sid, g); }, refreshGit,
+    // Ghi git theo mã phiên của chính thao tác: clone / đổi nhánh xong sau khi phiên mới được tạo, lúc trang còn giữ
+    // mã phiên cũ (null) trong hàm setGit ở trên.
+    setGitOf: setGit,
     refreshStatus, pane, setPane, mounted, width, setWidth, max, setMax, rail, setRail, autoBrowser, setAutoBrowser,
     panel, setPanel, open, close, toggle, onUi, openPanel, viewFile,
   };

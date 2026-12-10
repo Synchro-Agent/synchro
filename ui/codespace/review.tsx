@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useState } from "react";
 import * as I from "../icons";
 import { tf, tr } from "../i18n";
-import { gitOp, wsOp, type GitState, type PrInfo, type WsStatus } from "../wsclient";
+import { gitOp, readGit, wsOp, type GitState, type PrInfo, type WsStatus } from "../wsclient";
 import type { Ctx } from "./compose";
 import { fmtK } from "./compose";
 import { AskLine, BranchAsk } from "./repo";
@@ -48,7 +48,7 @@ export function Overview({ sid, status, git, onGit, say, ctx, setCtx, onFile, on
     if (!noGit || sid === null) return;
     let dead = false;
     setGitBad(false);
-    gitOp(sid, "status").then((g) => { if (!dead) onGit(g); }, (e: unknown) => {
+    readGit(sid).catch((e: unknown) => {
       console.warn("[code-space] chưa đọc được git", e);
       if (!dead) setGitBad(true);
     });

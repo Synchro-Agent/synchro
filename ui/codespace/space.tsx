@@ -482,11 +482,11 @@ function Space({ me }: { me: BootData["user"] }) {
             <span data-testid="breadcrumb-segment" className="cs-crumb" data-notr={!!title || undefined}>
               {title ?? tr("Phiên mới")}</span>
             <ProjectHeader git={w.git} available={w.status?.available !== false} reason={w.status?.reason}
-              ensureSid={ensureSid} say={say} onCloned={(g) => { w.setGit(g); w.open("files"); }}
+              ensureSid={ensureSid} say={say} onCloned={(g, id) => { w.setGitOf(id, g); w.open("files"); }}
               onBranch={(b) => {
                 const id = ensureSid();
                 gitOp(id, "branch", { name: b }).then((g) => {
-                  w.setGit(g); say(tf("Đã chuyển sang nhánh {b}", { b }));
+                  w.setGitOf(id, g); say(tf("Đã chuyển sang nhánh {b}", { b }));
                 },
                   (e: unknown) => say((e as Error).message));
               }} />

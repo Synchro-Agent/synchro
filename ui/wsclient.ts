@@ -120,6 +120,8 @@ type CodeUi = {
   status: WsStatus | null;
   setStatus: (s: WsStatus | null) => void;
   git: Record<number, GitState | undefined>;
+  // Số lần git của phiên đã được ghi: lần đọc trạng thái (readGit) bắt đầu trước một lần ghi thì kết quả của nó đã cũ.
+  gitRev: Record<number, number>;
   setGit: (sid: number, g: GitState | undefined) => void;
   openFile: { path: string; diff?: boolean; n: number } | null;
   showFile: (path: string, diff?: boolean) => void;
@@ -130,12 +132,26 @@ export const useCodeUi = create<CodeUi>((set) => ({
   status: null,
   setStatus: (status) => set({ status }),
   git: {},
-  setGit: (sid, g) => set((s) => ({ git: { ...s.git, [sid]: g } })),
+  gitRev: {},
+  setGit: (sid, g) => set((s) => ({
+    git: { ...s.git, [sid]: g }, gitRev: { ...s.gitRev, [sid]: (s.gitRev[sid] ?? 0) + 1 },
+  })),
   openFile: null,
   showFile: (path, diff) => set((s) => ({ openFile: { path, diff, n: (s.openFile?.n ?? 0) + 1 } })),
   termTab: null,
   showTerm: (tab) => set((s) => ({ termTab: { tab, n: (s.termTab?.n ?? 0) + 1 } })),
 }));
+
+/**
+ * Đọc trạng thái git của phiên vào kho chung. Trong lúc chờ mà thao tác khác đã ghi kết quả mới hơn (clone vừa xong
+ * trong khi lần đọc chạy trên máy lúc thư mục còn trống) thì bỏ kết quả cũ, không đè lên.
+ */
+export async function readGit(sid: number): Promise<void> {
+  const rev = useCodeUi.getState().gitRev[sid] ?? 0;
+  const g = await gitOp(sid, "status");
+  const s = useCodeUi.getState();
+  if ((s.gitRev[sid] ?? 0) === rev) s.setGit(sid, g);
+}
 
 export const isLocalUrl = (u: string) => /^(https?:\/\/)?(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(u) || /^(about|chrome-error):/i.test(u);
 export const planDone = (p?: PlanItem[]) => !!p?.length && p.every((x) => x.status === "completed");

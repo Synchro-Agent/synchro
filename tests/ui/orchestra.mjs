@@ -246,7 +246,11 @@ try {
       await until(`fetch("/api/ws").then((r) => r.json()).then((j) => j.available)`, 15000);
       await ev(`document.querySelector('[data-testid="new-conversation-button"]')?.click()`);
       await sleep(600);
-      await ev(`document.querySelector('[data-testid="cs-editor"]').focus()`);
+      // Bấm thật vào ô soạn: Prism chặn focus() bằng mã vào ô soạn khi chưa có cú bấm của người dùng, và phần tiếng
+      // Anh ngay trước đó làm ô soạn không tự nhận tiêu điểm lúc mở trang.
+      const ed = await ev(`(() => { const b = document.querySelector('[data-testid="cs-editor"]')
+        .getBoundingClientRect(); return [b.x + 40, b.y + b.height / 2]; })()`);
+      await t.click(ed[0], ed[1]);
       await t.type("Viết API backend kiểm tra đầu vào cho form đăng ký, rồi thêm giao diện frontend hiện lỗi,"
         + ` sau đó viết unit tests và cập nhật README cho nhiều file. #slow ${R}r${w}`);
       await sleep(200);
