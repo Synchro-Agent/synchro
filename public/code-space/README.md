@@ -11,3 +11,8 @@ scripts, sidecars and workbench pages are not included and nothing here patches 
 `adapter/structure.css`, `mark.svg` and `ui/codespace/` are the adapter that renders Runo into the page structure Prism
 decorates, published under GPL-3.0-only (see `ui/codespace/README.md`). The adapter adds no font of its own: Runo uses
 Prism's own font stacks and weights. Synchro is not Obsidian Prism and is not endorsed by its author.
+
+`fonts/` self-hosts the three typefaces Prism's `style.css` names (Google Sans Flex, Google Sans Code, Newsreader), so
+the page needs no third-party font host. The woff2 files are Google Fonts' latin, latin-ext and vietnamese subsets
+(variable weight), unmodified; each family is SIL Open Font License 1.1 (`fonts/OFL-*.txt`). `fonts/fonts.css`
+declares them under Prism's exact family names.

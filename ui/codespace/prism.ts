@@ -159,7 +159,9 @@ export function bootPrism(): Promise<void> {
     const w = win();
     w.__agPrismInlineDiffCall = diffCall;
     w.__agPrismDockCall = dockCall;
-    // Chữ theo đúng phông và độ đậm của Prism (chủ dự án chọn giữ nguyên): không nạp tệp phông nào đè lên style.css.
+    // Chữ theo đúng phông và độ đậm của Prism (chủ dự án chọn giữ nguyên). style.css chỉ gọi tên phông, không kèm
+    // tệp: fonts.css khai báo đúng các tên đó trỏ vào bản tự lưu trữ, để không trang nào phải gọi máy chủ phông ngoài.
+    css("/code-space/fonts/fonts.css", "syn-prism-fonts");
     css(BASE + "style.css", "syn-prism-css");
     for (const f of RUNTIME) await script(f);
     w.__agCsUiMain?.(config());
