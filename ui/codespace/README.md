@@ -18,3 +18,7 @@ Files:
   settings, inline diff content).
 - `space.tsx`, `session.ts`, `turn.tsx`, `composer.tsx`: sessions list, conversation, composer, Settings; data and runs
   come from Synchro Code's existing APIs.
+- `thread.tsx`: the conversation thread (sent files, edit into a new branch and the branch pager, copy / retry, code
+  selection actions, Inline Edit, Alt+↑/↓ between code blocks, older turns on demand).
+- `team.tsx`: an Orchestra team inside a turn, drawn with Prism's subagent rows (data shared with the chat page through
+  `ui/orchtext.ts`).

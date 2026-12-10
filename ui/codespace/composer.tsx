@@ -24,8 +24,8 @@ import { redact, unredact } from "../devtools";
 import { countTokens, loadEncoder, scrapeDoc } from "../heavy";
 import { useDev } from "../devstore";
 import {
-  ctxUse, docName, exportText, insertMention, lastCode, mentionAt, mentionItems, pasteAtt, RULES_SYS, ruleText,
-  slashItems, type Mention, type MentionItem,
+  type Att, ctxUse, docName, exportText, insertMention, lastCode, mentionAt, mentionItems, pasteAtt, RULES_SYS,
+  ruleText, slashItems, type Mention, type MentionItem,
 } from "./compose";
 import type { CodeSession } from "./session";
 import { AttachRow, ErrorBox, UploadDialog, useAttach } from "./attach";
@@ -236,9 +236,11 @@ function writeText(el: HTMLElement, text: string, caret = text.length) {
   s.removeAllRanges(); s.addRange(r);
 }
 
-export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, onSeeded }: {
+export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, onSeeded, onModK }: {
   s: CodeSession; model: string; setModel: (k: string) => void; bypass: boolean; say: (m: string) => void;
-  home?: boolean; onNew: () => void; seed?: { text: string; n: number }; onSeeded?: () => void;
+  home?: boolean; onNew: () => void; seed?: { text: string; n: number; atts?: Att[] }; onSeeded?: () => void;
+  /** ⌘K: trả về true khi nơi khác đã nhận phím (luồng đang có đoạn bôi chọn thì mở Inline Edit). */
+  onModK?: () => boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -260,6 +262,8 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
   useEffect(() => {
     if (!seed || !box.current) return;
     writeText(box.current, seed.text); setText(seed.text); setCaret(seed.text.length);
+    const add = seed.atts;
+    if (add?.length) a.setAtts((x) => [...x, ...add]);
     // Câu gợi ý chỉ điền một lần: ô soạn mở lại (vào phiên rồi về trang chủ) không điền lại câu cũ.
     onSeeded?.();
   }, [seed]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -398,7 +402,8 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
   hk.current = (e) => {
     const mod = e.metaKey || e.ctrlKey;
     if (mod && !e.shiftKey && e.key.toLowerCase() === "k") {
-      e.preventDefault(); e.stopImmediatePropagation(); setPal(true);
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (!onModK?.()) setPal(true);
     }
     else if (mod && e.shiftKey && e.key.toLowerCase() === "c") {
       const c = lastCode(s.path.map((n) => ({ user: n.user, ai: unredact(n.ai) })));
@@ -417,6 +422,11 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
     return () => window.removeEventListener("keydown", h, true);
   }, []);
 
+  const lastN = s.path[s.path.length - 1];
+  const busyPlan = s.busy && lastN?.plan?.length ? {
+    id: lastN.id, total: lastN.plan.length, done: lastN.plan.filter((p) => p.status === "completed").length,
+    now: lastN.plan.find((p) => p.status === "in_progress")?.content,
+  } : null;
   const name = codeSpaceName();
   const hint = s.busy
     ? narrow ? tr("Nhắn thêm vào việc đang làm…") : tr("Nhắn thêm: ↵ ghép vào việc đang làm, ⌘↵ gửi sau khi xong")
@@ -430,6 +440,16 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false); }}
       onDrop={(e) => { setDrag(false); void a.onDrop(e); }}>
       <QueueCard items={s.queue} onCancel={s.unqueue} />
+      {busyPlan && (
+        // Danh sách việc của lượt đang chạy, gọn trên ô soạn: bấm để tới danh sách đầy đủ trong lượt.
+        <button type="button" data-testid="step-plan-chip" className="cs-chip cs-plan-chip"
+          onClick={() => document.getElementById("cs-plan" + busyPlan.id)?.scrollIntoView({
+            behavior: "smooth", block: "center" })}>
+          <I.CheckCircle size={14} />
+          <span>{tf("{done}/{total} việc", { done: busyPlan.done, total: busyPlan.total })}</span>
+          {busyPlan.now && <span className="cs-muted cs-chip-t" data-notr>{busyPlan.now}</span>}
+        </button>
+      )}
       <div data-testid="agent-input-box">
         <div className="surface-composer">
           <div className="surface-composer-card" ref={card}>

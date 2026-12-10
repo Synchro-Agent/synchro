@@ -20,7 +20,8 @@ import type { CodeItem } from "../hometypes";
 import type { BootData } from "../../server/bootdata";
 import { CodeMark, codeSpaceName } from "./mark";
 import { Composer } from "./composer";
-import { Turn } from "./turn";
+import { Thread } from "./thread";
+import type { Att } from "./compose";
 import { useCodeSession, type Meta } from "./session";
 import { THEMES, bootPrism, prismSync, prismTheme, setDiffSession, setPrismTheme, type PrismTheme } from "./prism";
 
@@ -271,10 +272,13 @@ function Space() {
   }, [list, q, showArch]);
   const nArch = list.filter((c) => c.archived).length;
   const bypass = cp?.allowBypass !== false;
-  const [seed, setSeed] = useState<{ text: string; n: number }>();
+  // Chữ (và đính kèm) điền sẵn vào ô soạn đang mở: thẻ gợi ý ở màn phiên mới, đoạn trích từ code block trong luồng.
+  const [seed, setSeed] = useState<{ text: string; n: number; atts?: Att[] }>();
+  // ⌘K: luồng nhận trước (đang bôi chọn thì mở Inline Edit), không thì ô soạn mở bảng lệnh.
+  const kRef = useRef<(() => boolean) | null>(null);
   const composer = (home: boolean) => (
     <Composer s={s} model={model} setModel={setModel} bypass={bypass} say={say} home={home}
-      seed={home ? seed : undefined} onSeeded={() => setSeed(undefined)}
+      seed={seed} onSeeded={() => setSeed(undefined)} onModK={() => kRef.current?.() ?? false}
       onNew={() => { go(null); say(tr("Đã tạo phiên mới")); }} />
   );
   // Bám đáy: đo "đang ở đáy" lúc người dùng cuộn (không phải sau khi nội dung mới đã làm khung cao thêm, lúc đó thẻ
@@ -371,13 +375,8 @@ function Space() {
             {s.path.length ? (
               <div data-testid="conversation-view" data-cascade-id={sid ?? undefined} className="cs-conv">
                 <div data-testid="autoscroll-viewport" className="cs-scroll" ref={scroller}>
-                  <div className="ag-conv-column cs-col">
-                    {s.path.map((n, i) => (
-                      <Turn key={n.id} n={n} live={s.busy} onAnswer={s.answer} say={say}
-                        ws={i === s.path.length - 1 && !s.busy
-                          ? { retry: () => s.wsRetry(n), skip: () => s.wsSkip(n) } : undefined} />
-                    ))}
-                  </div>
+                  <Thread s={s} sid={sid} say={say} kRef={kRef}
+                    onQuote={(text, att) => setSeed({ text, atts: [att], n: Date.now() })} />
                 </div>
                 <div className="cs-dock">{composer(false)}</div>
               </div>

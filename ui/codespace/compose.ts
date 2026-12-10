@@ -201,3 +201,39 @@ export function ctxUse(o: { hist: number; files: number; sys: number; draft: num
 }
 export const fmtK = (n: number) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k"
   : String(n));
+
+// ------------------------------------------------------------------------------------------------- luồng
+const PHASE_RE = /<!--\s*mode:\s*(plan|code|debug)\s*-->/g;
+/** Các giai đoạn model đã đi qua trong câu trả lời (chế độ Tự động), theo thứ tự, bỏ trùng liền kề. */
+export const phasesOf = (text: string) => [...text.matchAll(PHASE_RE)].map((m) => m[1])
+  .filter((x, i, a) => x !== a[i - 1]);
+/** Code block đã đóng trong một câu trả lời (ngôn ngữ, nội dung), để so Diff với lượt trước. */
+export const blocksOf = (t: string) => Array.from(t.matchAll(/```(\w*)\n([\s\S]*?)```/g))
+  .map((m) => ({ lang: m[1], code: m[2].replace(/\n$/, "") }));
+/** Trích một đoạn đang bôi chọn trong code block thành đính kèm có số dòng (dòng tính trong cả khối). */
+export function quoteAtt(full: string, text: string): Att {
+  const at = full.indexOf(text);
+  const a = at >= 0 ? full.slice(0, at).split("\n").length : 1;
+  const lines = text.split("\n");
+  const b = a + lines.length - 1;
+  return { k: "quote", name: `Trích dẫn: dòng ${a === b ? a : `${a}-${b}`}`,
+    text: lines.map((l, i) => `${a + i}: ${l}`).join("\n") };
+}
+/** Lời nhờ đi kèm đoạn trích: giải thích, hay báo lỗi dòng đó. */
+export const QUOTE_ASK = {
+  explain: "Giải thích đoạn này giúp tôi", bug: "Dòng này bị lỗi, hãy tìm nguyên nhân và sửa: ",
+};
+/** Inline Edit: tin gửi đi (câu nhờ đã dịch theo ngôn ngữ giao diện, vì nó hiện trong bong bóng của người dùng), đoạn
+ *  trích và lời dặn trả về code block có đường dẫn để so Diff. */
+export const inlineEdit = (ask: string, text: string) => ({
+  text: ask,
+  atts: [{ k: "quote" as const, name: "Trích dẫn: Inline Edit", text }],
+  hid: "Trả về kết quả dạng một code block có dòng `// filepath:` để so sánh Diff.",
+});
+/** Thời gian làm của một lượt: "12s", "3m 05s". */
+export const fmtDur = (ms: number) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
+};
+/** Số lượt hiện một lần trong luồng dài; "Xem tin cũ hơn" mở thêm từng chừng ấy. */
+export const PAGE_TURNS = 60;

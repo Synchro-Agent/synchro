@@ -82,6 +82,27 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Tin chờ gửi": "Queued messages",
   "Gửi sau ‹codeSpace›": "Send later",
   "Bỏ tin này": "Remove this message",
+  // Luồng hội thoại: tin đã gửi, nhánh, bôi chọn trong code block, nhóm công cụ, thẻ duyệt, nhóm Orchestra.
+  "Viết lại đoạn code đã chọn theo yêu cầu: {want}": "Rewrite the selected code as follows: {want}",
+  "Đã xếp vào hàng chờ, gửi khi lượt này xong": "Queued, it will be sent when this turn ends",
+  "Chưa nhận nhánh việc nào": "No branch assigned yet",
+  "Không sao chép được": "Couldn't copy",
+  "Không có bản xem trước cho loại tệp này.": "No preview for this file type.",
+  "Xem {n} tin cũ hơn": "Show {n} older message|Show {n} older messages",
+  "Đoạn đã chọn": "Selected snippet",
+  "chạy {n} lệnh": "ran {n} command|ran {n} commands",
+  "sửa {name} +{add} −{del}": "edited {name} +{add} −{del}",
+  "đọc {n} mục": "read {n} item|read {n} items",
+  "{n} thao tác trình duyệt": "{n} browser action|{n} browser actions",
+  "dùng skill {name}": "used skill {name}",
+  "{n} thao tác": "{n} action|{n} actions",
+  "Đã {what}": "{what}",
+  "Chờ bạn trả lời tới {t}; quá giờ thì công cụ không chạy.":
+    "Waiting for your answer until {t}; after that the tool won't run.",
+  "Nhắn trong khung chat cũng được: công cụ không chạy và Synchro đọc tin nhắn.":
+    "You can also reply in the chat box: the tool won't run and Synchro reads your message.",
+  "Đã làm trong {t} · {n} bước": "Worked for {t} · {n} step|Worked for {t} · {n} steps",
+  "Đã làm {n} bước": "Worked {n} step|Worked {n} steps",
 };
 // Tên riêng giữ nguyên ở cả hai ngôn ngữ: tên bốn giao diện của Prism và dòng ghi công.
 export const CODESPACE_SAME = [

@@ -129,5 +129,27 @@ console.log("— phiên");
   ok(C.fmtK(950) === "950" && C.fmtK(1500) === "1.5k" && C.fmtK(2000) === "2k" && C.fmtK(128_000) === "128k", "số gọn");
 }
 
+console.log("— luồng hội thoại");
+{
+  const ai = "<!-- mode:plan -->\nKế hoạch\n<!-- mode:code -->\n<!-- mode:code -->\n```ts\nlet a = 1;\n```\n"
+    + "<!-- mode:debug -->\n```py\nprint(1)\n```";
+  ok(JSON.stringify(C.phasesOf(ai)) === '["plan","code","debug"]', "giai đoạn theo thứ tự, bỏ trùng liền kề",
+    C.phasesOf(ai));
+  ok(C.phasesOf("không có dấu").length === 0, "câu trả lời không có dấu giai đoạn");
+  const b = C.blocksOf(ai);
+  ok(b.length === 2 && b[0].lang === "ts" && b[0].code === "let a = 1;" && b[1].lang === "py",
+    "code block đã đóng để so Diff", b);
+  ok(C.blocksOf("```js\nchưa đóng").length === 0, "khối chưa đóng không tính");
+  const full = "line1\nline2\nline3\nline4";
+  const q = C.quoteAtt(full, "line2\nline3");
+  ok(q.k === "quote" && q.name.endsWith("2-3") && q.text === "2: line2\n3: line3", "trích dẫn kèm số dòng", q);
+  ok(C.quoteAtt(full, "line4").name.endsWith(" 4"), "một dòng thì ghi một số");
+  const ie = C.inlineEdit("Rewrite: dùng const", "let a = 1");
+  ok(ie.text === "Rewrite: dùng const" && ie.atts[0].text === "let a = 1" && ie.hid.includes("filepath"),
+    "Inline Edit gửi câu nhờ, đoạn trích và lời dặn có đường dẫn để so Diff", ie);
+  ok(C.fmtDur(0) === "0s" && C.fmtDur(12_400) === "12s" && C.fmtDur(185_000) === "3m 05s", "thời gian làm của lượt");
+  ok(C.PAGE_TURNS >= 20, "luồng dài hiện dần theo trang");
+}
+
 console.log(`\n${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);

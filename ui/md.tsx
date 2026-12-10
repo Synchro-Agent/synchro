@@ -80,7 +80,13 @@ const Inline = memo(function Inline({ t, w, open }: { t: string; w?: boolean; op
 });
 
 export type DevBlock = { lang: string; code: string };
-export type DevCtx = { prev?: DevBlock[]; onPanel: (b: { lang: string; code: string; name: string; run?: boolean }) => void; files?: { name: string; text: string }[]; onAccept?: (name: string, code: string) => void; onExpand?: (name: string, code: string) => void };
+// onPanel: khung soạn / chạy thử bên cạnh; nơi chưa có khung đó (không gian Runo trước khi có khung bên phải) thì bỏ
+// trống và code block không hiện nút Chạy / Mở.
+export type DevCtx = {
+  prev?: DevBlock[]; onPanel?: (b: { lang: string; code: string; name: string; run?: boolean }) => void;
+  files?: { name: string; text: string }[]; onAccept?: (name: string, code: string) => void;
+  onExpand?: (name: string, code: string) => void;
+};
 
 const EXT: Record<string, string> = { typescript: "ts", ts: "ts", tsx: "tsx", javascript: "js", js: "js", jsx: "jsx", python: "py", py: "py", html: "html", css: "css", json: "json", go: "go", rust: "rs", bash: "sh", sh: "sh", sql: "sql", java: "java", yaml: "yml", md: "md" };
 export function fileNameFor(lang: string, code: string): string {
@@ -137,8 +143,14 @@ function Code({ lang, code, say, dev, idx, closed = true }: { lang: string; code
         <div className="cb-tools">
           {dev && <>
             <button className={diff ? "on" : ""} disabled={!prev} title={tr(prev ? "So sánh với phiên bản trước" : "Chưa có phiên bản trước để so sánh")} onClick={() => setDiff(!diff)}><b className="cb-pm">±</b>Diff{rows && <i className="cb-cnt"><em className="a">+{add}</em><em className="d">−{del}</em></i>}</button>
-            {RUNNABLE.test(lang) && <button title={tr("Chạy thử")} onClick={() => dev.onPanel({ lang, code, name, run: true })}><I.Play size={13} />{tr("Chạy")}</button>}
-            <button title={tr("Mở trong khung soạn thảo")} onClick={() => dev.onPanel({ lang, code, name })}><I.AppWindow size={14} />{tr("Mở")}</button>
+            {dev.onPanel && RUNNABLE.test(lang) && (
+              <button title={tr("Chạy thử")} onClick={() => dev.onPanel?.({ lang, code, name, run: true })}>
+                <I.Play size={13} />{tr("Chạy")}</button>
+            )}
+            {dev.onPanel && (
+              <button title={tr("Mở trong khung soạn thảo")} onClick={() => dev.onPanel?.({ lang, code, name })}>
+                <I.AppWindow size={14} />{tr("Mở")}</button>
+            )}
             <button title={tr("Tải về")} aria-label={tr("Tải về")} onClick={download}><I.Download size={14} /></button>
             <button title={tr("Sao chép đường dẫn")} aria-label={tr("Sao chép đường dẫn")} onClick={() => { navigator.clipboard?.writeText(name); say(tr("Đã sao chép đường dẫn:") + " " + name); }}><I.Connect size={14} /></button>
           </>}

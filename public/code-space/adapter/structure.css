@@ -306,3 +306,84 @@ button.cs-mi,a.cs-mi{width:100%;border:0;background:none;color:inherit;font:inhe
   .cs-composer .cs-chip-t{display:none}
   .cs-menu-w{width:min(360px,calc(100vw - 16px))}
 }
+
+/* Luồng hội thoại: tin của người dùng (tệp đã gửi, sửa thành nhánh, ‹ 1/2 ›, nút dưới tin), phần trả lời (giai đoạn,
+   nhóm công cụ, dòng trạng thái, "Đã làm trong …", skill đã dùng, đã dừng), nhóm Orchestra, nút nổi khi bôi chọn và
+   Inline Edit. Chỉ bố cục; bề mặt (kính, thẻ) do agy-overlay / agy-card / data-testid của Prism vẽ. */
+.cs-user-in{display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:82%;min-width:0}
+.cs-user-in [data-testid="user-message-bubble"]{max-width:100%}
+.cs-sent{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.cs-sent-img{display:block;padding:0;border:0;background:none;cursor:pointer;border-radius:10px;overflow:hidden}
+.cs-sent-img img{display:block;max-width:180px;max-height:140px;object-fit:cover}
+.cs-edit{display:flex;flex-direction:column;gap:8px;width:min(640px,100%)}
+.cs-edit-r{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;font-size:12.5px}
+.cs-edit-r .cs-muted{flex:1;min-width:160px}
+.cs-acts{display:flex;align-items:center;gap:2px}
+.cs-acts .cs-icon{width:26px;height:26px}
+.cs-acts-ai{margin-top:-6px}
+.cs-pager{display:flex;align-items:center;gap:2px;font-size:12px;font-variant-numeric:tabular-nums}
+.cs-icon:disabled{opacity:.35;cursor:default}
+.cs-older{align-self:center}
+.cs-viewer-img{display:block;max-width:100%;max-height:70vh;margin:0 auto;object-fit:contain}
+.cs-steps{display:flex;flex-direction:column;gap:10px;min-width:0}
+.cs-tools-g{display:flex;flex-direction:column;gap:4px;min-width:0}
+.cs-group-h{width:auto;max-width:100%;align-self:flex-start}
+.cs-group-l{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-group-h svg{flex:none;transition:transform .12s}
+.cs-group-h[aria-expanded="true"] svg{transform:rotate(90deg)}
+.cs-group-b{display:flex;flex-direction:column;gap:4px;padding-left:12px}
+.cs-shot{display:block;max-width:100%;margin-top:6px;border-radius:10px}
+.cs-status{display:flex;align-items:center;gap:8px;font-size:13px;min-width:0}
+.cs-status-l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-phase{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted-foreground)}
+.cs-phase-k{display:inline-flex;align-items:center;gap:4px}
+.cs-worked{display:flex;align-items:center;gap:6px;align-self:flex-start;padding:2px 0;border:0;background:none;
+  color:var(--muted-foreground);font:inherit;font-size:13px;cursor:pointer}
+.cs-worked svg{transition:transform .12s}
+.cs-worked[aria-expanded="true"] svg{transform:rotate(90deg)}
+.cs-skills{display:flex;flex-wrap:wrap;gap:6px}
+.cs-skill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted-foreground)}
+.cs-stopped{display:flex;align-items:center;gap:6px;align-self:flex-start;padding:4px 10px;font-size:12.5px}
+.cs-ask-note{display:flex;align-items:center;gap:6px}
+.cs-ask-note input{flex:1;min-width:0;font:inherit;font-size:13px;padding:6px 4px}
+.cs-ask-b button:disabled{opacity:.5;cursor:default}
+.cs-ask-cx{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.cs-ask-kv{display:flex;gap:8px;min-width:0}
+.cs-ask-kv>span:last-child{min-width:0;overflow-wrap:anywhere}
+.cs-ask-warn{display:flex;align-items:center;gap:8px;font-size:13px}
+.cs-ask-args{display:flex;flex-direction:column;gap:6px}
+.cs-ask-args textarea{width:100%;resize:vertical}
+.cs-ask-errs{margin:0;padding-left:18px;font-size:12.5px}
+.cs-plan-chip{align-self:flex-start;margin:0 12px 6px;max-width:calc(100% - 24px)}
+.cs-team{display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.cs-team-h{display:flex;align-items:center;gap:8px;width:100%;padding:9px 12px;border:0;background:none;color:inherit;
+  font:inherit;font-size:13px;text-align:left;cursor:pointer;min-width:0}
+.cs-team-t{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-team-m{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}
+.cs-team-h>svg{flex:none;transition:transform .12s}
+.cs-team-h[aria-expanded="true"]>svg{transform:rotate(90deg)}
+.cs-team-b{display:flex;flex-direction:column;gap:4px;padding:0 8px 10px}
+.cs-sub-wrap{display:flex;flex-direction:column;gap:4px}
+.cs-sub{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;font-size:13px;cursor:pointer;
+  min-width:0}
+.cs-sub-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:inherit}
+.cs-sub-pop{display:flex;flex-direction:column;gap:4px;margin-left:22px;padding:8px 10px;border-radius:10px;
+  font-size:12.5px}
+.cs-sub-task{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 8px;min-width:0}
+.cs-sub-note{grid-column:2/4;font-style:normal}
+.cs-team-log ol{margin:0;padding:0 8px;list-style:none;display:flex;flex-direction:column;gap:2px;max-height:180px;
+  overflow-y:auto;font-size:12.5px}
+.cs-team-log li{display:flex;gap:8px}
+.cs-team-log .cs-mgroup-h{padding:6px 8px 2px}
+.cs-selpill-at{position:fixed;z-index:85;width:max-content;transform:translate(-50%,calc(-100% - 8px))}
+.cs-selpill{display:flex;gap:2px;padding:4px}
+.cs-selpill button{display:flex;align-items:center;gap:6px;padding:5px 9px;border:0;border-radius:8px;background:none;
+  color:inherit;font:inherit;font-size:12.5px;white-space:nowrap;cursor:pointer}
+.cs-inline{position:fixed;z-index:85;display:flex;align-items:center;gap:4px;width:min(360px,calc(100vw - 24px));
+  padding:4px 4px 4px 10px}
+.cs-inline input{flex:1;min-width:0;border:0;background:none;color:inherit;font:inherit;font-size:13.5px;outline:none;
+  padding:6px 0}
+@media (max-width:860px){
+  .cs-user-in{max-width:92%}
+  .cs-selpill{flex-direction:column}
+}

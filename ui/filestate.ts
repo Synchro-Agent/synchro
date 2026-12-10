@@ -64,7 +64,11 @@ export function useFileStatus(name: string): FileStatus | undefined {
 }
 
 // Tệp chữ / code: Claude hiện số dòng dưới tên tệp (bảng tính CSV thì không).
-const LINES_RE = /\.(txt|md|markdown|mdx|log|js|jsx|ts|tsx|mjs|cjs|py|rb|go|rs|java|kt|kts|swift|c|cc|cpp|h|hpp|cs|php|sh|bash|zsh|ps1|sql|html?|css|scss|sass|less|json|jsonl|ya?ml|toml|ini|cfg|conf|env|xml|svg|vue|svelte|lua|r|dart|scala|gradle|properties|gitignore|dockerfile|makefile|ipynb)$/i;
+export const LINES_RE = new RegExp("\\.(" + [
+  "txt|md|markdown|mdx|log|js|jsx|ts|tsx|mjs|cjs|py|rb|go|rs|java|kt|kts|swift|c|cc|cpp|h|hpp|cs|php|sh|bash|zsh",
+  "ps1|sql|html?|css|scss|sass|less|json|jsonl|ya?ml|toml|ini|cfg|conf|env|xml|svg|vue|svelte|lua|r|dart",
+  "scala|gradle|properties|gitignore|dockerfile|makefile|ipynb",
+].join("|") + ")$", "i");
 async function pdfThumb(f: File): Promise<string | undefined> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
