@@ -77,6 +77,7 @@ export function ProjectHeader({ git, available, reason, ensureSid, say, onCloned
   return (
     <div className="cs-proj">
       <button type="button" data-testid={rail ? "cs-project" : "project-header"} className="cs-proj-b" onClick={pick}
+        aria-label={repo ?? "GitHub"}
         onPointerEnter={RepoModal.preload} onFocus={RepoModal.preload}
         title={available ? (repo ? repo : tr("Kết nối repo GitHub vào phiên này")) : reason}>
         <I.GitHub size={15} /><span className="cs-ell" data-notr={repo ? "" : undefined}>
@@ -84,7 +85,7 @@ export function ProjectHeader({ git, available, reason, ensureSid, say, onCloned
       </button>
       {git?.git && (
         <button type="button" className="cs-proj-b cs-muted" data-testid="cs-branch-chip"
-          title={tr("Tạo nhánh mới hoặc chuyển nhánh")} onClick={() => setBranch(true)}>
+          title={tr("Tạo nhánh mới hoặc chuyển nhánh")} aria-label={git.branch} onClick={() => setBranch(true)}>
           <I.Branch size={13} /><span className="cs-ell" data-notr>{git.branch}</span></button>
       )}
       {open && createPortal(

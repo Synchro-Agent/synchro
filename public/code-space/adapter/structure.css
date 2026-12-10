@@ -63,6 +63,11 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
 .cs-scroll{flex:1;min-height:0;overflow-y:auto}
 .cs-col{max-width:780px;margin:0 auto;padding:18px 24px 40px;display:flex;flex-direction:column;gap:22px}
 .cs-turn{display:flex;flex-direction:column;gap:14px}
+/* Đầu code block ở cột hẹp (khung bên phải đang mở, điện thoại): nhãn nút không xuống dòng giữa chữ, hàng nút gói
+   xuống hàng dưới thay vì chen chữ chồng lên nhau. */
+.cs-turn .cb-head{gap:8px}
+.cs-turn .cb-tools{flex-wrap:wrap;justify-content:flex-end;min-width:0}
+.cs-turn .cb-tools button{white-space:nowrap}
 .cs-user{display:flex;justify-content:flex-end}
 .cs-user [data-testid="user-message-bubble"]{max-width:82%;padding:10px 14px;border-radius:16px;
   background:var(--secondary,#ffffff10);white-space:pre-wrap;line-height:1.55;font-size:14.5px}
@@ -182,10 +187,13 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
   .cs-dock{padding:0 10px 12px}
   .cs-home{padding:16px 14px}
 }
-/* Điện thoại: nút Thoát chỉ còn icon (tên ở aria-label), để tên phiên ở đầu khung còn chỗ và chữ không xuống dòng. */
+/* Điện thoại: nút Thoát, repo và nhánh chỉ còn icon (tên ở aria-label và gợi ý), để tên phiên ở đầu khung còn chỗ
+   đọc được và chữ không xuống dòng. */
 @media (max-width:600px){
   .cs-exit{width:32px;padding:0;justify-content:center}
-  .cs-exit .cs-exit-t{display:none}
+  .cs-exit .cs-exit-t,.cs-proj-b .cs-ell{display:none}
+  .cs-proj{max-width:none;flex:none}
+  .cs-crumb{min-width:64px}
 }
 @media (prefers-reduced-motion:reduce){.cs-split .cs-side{transition:none}}
 
@@ -318,7 +326,9 @@ button.cs-mi,a.cs-mi{width:100%;border:0;background:none;color:inherit;font:inhe
 .cs-shot{display:block;max-width:100%;margin-top:6px;border-radius:10px}
 .cs-status{display:flex;align-items:center;gap:8px;font-size:13px;min-width:0}
 .cs-status-l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cs-phase{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted-foreground)}
+/* Prism vẽ autonomous-mode-inline thành viên thuốc có viền: chỉ rộng bằng chữ, chữ cách viền. */
+.cs-phase{display:flex;width:fit-content;align-items:center;gap:6px;padding:3px 10px;font-size:12px;
+  color:var(--muted-foreground)}
 .cs-phase-k{display:inline-flex;align-items:center;gap:4px}
 .cs-worked{display:flex;align-items:center;gap:6px;align-self:flex-start;padding:2px 0;border:0;background:none;
   color:var(--muted-foreground);font:inherit;font-size:13px;cursor:pointer}
@@ -422,7 +432,8 @@ button.cs-mi,a.cs-mi{width:100%;border:0;background:none;color:inherit;font:inhe
   font-size:12.5px;cursor:pointer;text-align:left;padding:4px 0}
 .cs-chev{display:inline-grid;transition:transform .12s}
 .cs-ov-h>button[aria-expanded="true"] .cs-chev{transform:rotate(90deg)}
-.cs-ov-b{display:flex;flex-direction:column;gap:6px;padding:4px 4px 10px 18px}
+/* Lề phải bằng lề chữ trong nút của hàng (Dừng, Khởi tạo git): chữ thường ở cuối hàng không sát viền bảng. */
+.cs-ov-b{display:flex;flex-direction:column;gap:6px;padding:4px 12px 10px 18px}
 .cs-ov-b p{margin:0}
 .cs-ov-row{display:flex;align-items:center;gap:8px;min-width:0}
 .cs-ov-row>svg{flex:none}

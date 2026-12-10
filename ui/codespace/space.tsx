@@ -6,7 +6,7 @@
 // đây.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as I from "../icons";
-import { tf, tr, trc, trs } from "../i18n";
+import { getLang, tf, tr, trc, trs } from "../i18n";
 import { AUTO, seedModels } from "../models";
 import { seedCaps } from "../capsclient";
 import {
@@ -190,7 +190,53 @@ function Row({ c, cur, open, patch, remove }: {
   );
 }
 
-function Space() {
+/** Nhắc xác minh email (như dải nhắc của trang chat) bằng callout của Prism: gửi lại thư tại chỗ; xác minh ở tab khác
+ *  thì quay lại trang là tự ẩn. */
+function VerifyNote({ email, pending }: { email: string; pending: boolean }) {
+  const [on, setOn] = useState(pending);
+  const [st, setSt] = useState<"" | "busy" | "sent" | "limit">("");
+  useEffect(() => {
+    if (!on) return;
+    const check = () => {
+      if (document.visibilityState !== "visible") return;
+      fetch("/api/auth/me", { cache: "no-store" }).then((r) => r.json())
+        .then((j: { user?: { verifyPending?: boolean } }) => { if (j.user && !j.user.verifyPending) setOn(false); },
+          (e: unknown) => console.warn("[code-space] kiểm tra xác minh email", e));
+    };
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [on]);
+  if (!on) return null;
+  const resend = async () => {
+    setSt("busy");
+    try {
+      const r = await fetch("/api/auth/verify", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ resend: true, lang: getLang() }) });
+      setSt(r.ok ? "sent" : "limit");
+    } catch (e) {
+      console.warn("[code-space] gửi lại thư xác minh", e);
+      setSt("limit");
+    }
+  };
+  return (
+    <div className="agy-callout cs-wsnote" role="status" data-testid="cs-verify-note">
+      <I.Alert size={15} />
+      <span className="cs-flex">{tr("Hãy xác minh email của bạn.")} <span data-notr>{email}</span>
+        {st === "sent" && <> · {tr("Đã gửi. Hãy xem hộp thư và mục Spam.")}</>}
+        {st === "limit" && <> · {tr("Chưa gửi được. Hãy thử lại sau, hoặc nhờ quản trị viên.")}</>}</span>
+      <button type="button" className="cs-chip" disabled={st === "busy"} onClick={() => void resend()}>
+        {tr("Gửi lại thư")}</button>
+      <button type="button" className="cs-icon" aria-label={trc("Ẩn", "codeSpace")} title={trc("Ẩn", "codeSpace")}
+        onClick={() => setOn(false)}><I.X size={14} /></button>
+    </div>
+  );
+}
+
+function Space({ me }: { me: BootData["user"] }) {
   const { msg, say } = useToast();
   const cp = useCodePrefs();
   const [list, setListRaw] = usePref<CodeItem[]>("codeList", []);
@@ -382,7 +428,6 @@ function Space() {
       <div data-testid="sidebar-split" className="agy-shell cs-split"
         data-collapsed={(!narrow && collapsed) || undefined} data-narrow={narrow || undefined}
         data-drawer={(narrow && drawer) || undefined}>
-        {narrow && drawer && <div className="cs-scrim" aria-hidden onClick={() => setDrawer(false)} />}
         <div className="cs-side">
           <div className="cs-side-top">
             {/* Không mang data-testid ô biểu tượng của ứng dụng gốc: Prism thay hình trong ô đó bằng hình của Prism.
@@ -458,6 +503,7 @@ function Space() {
               </button>
             </div>
           </header>
+          {me?.verifyPending && <VerifyNote email={me.email} pending />}
           {w.status && !w.status.available && !wsNote && (
             <div className="agy-callout cs-wsnote" role="status" data-testid="cs-ws-note">
               <I.InfoCircle size={15} />
@@ -504,6 +550,9 @@ function Space() {
           <PaneHost w={w} sid={sid} say={say} onFix={autoFix} />
           </div>
         </div>
+        {/* Nền mờ của ngăn kéo đứng cuối khung chia: Prism vẽ con đầu của sidebar-split thành thanh bên và con thứ hai
+            thành vạch 1px, nên thanh bên và vạch phải giữ đúng hai chỗ đó. */}
+        {narrow && drawer && <div className="cs-scrim" aria-hidden onClick={() => setDrawer(false)} />}
       </div>
       {overlay === "settings" && (
         <Settings tab={setTab} setTab={setSetTab} onClose={() => setOverlay(null)} say={say}
@@ -532,5 +581,5 @@ export default function CodeSpace({ boot }: { boot: BootData }) {
     document.title = codeSpaceName();
     setReady(true);
   }, [boot]);
-  return ready ? <Space /> : <div className="cs-root cs-boot" aria-busy />;
+  return ready ? <Space me={boot.user} /> : <div className="cs-root cs-boot" aria-busy />;
 }

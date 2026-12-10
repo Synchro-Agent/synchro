@@ -497,7 +497,7 @@ export function QueueCard({ items, onCancel }: { items: Queued[]; onCancel: (id:
       <div className="cs-queue-h"><span className="rounded-full" data-notr>{items.length}</span>
         {tr("Tin chờ gửi")}</div>
       {items.map((x) => (
-        <div key={x.id} className="cs-queue-row" data-mode={x.mode} data-ag-queued-act="1">
+        <div key={x.id} className="cs-queue-row" data-mode={x.mode}>
           <span className="cs-muted cs-queue-k">
             {x.mode === "steer" ? tr("Đang ghép vào việc đang làm") : trc("Gửi sau", "codeSpace")}</span>
           <span className="cs-att-n" data-notr>{x.text}</span>

@@ -214,6 +214,15 @@ try {
   await until(`!!document.querySelector('[data-testid="queued-messages-card"] [data-mode="later"]')`, 5000, "thẻ chờ");
   ok((await ev(`document.querySelector('[data-testid="queued-messages-card"]').textContent`)).includes("Gửi sau"),
     "⌘↵ khi đang làm: tin vào thẻ gửi sau");
+  // Tin chờ phải còn thấy và bỏ được: qua hết hiệu ứng xuất hiện, hàng vẫn hiện rõ và nút bỏ nhận cú bấm.
+  await sleep(600);
+  const row = await ev(`(() => {
+    const r = document.querySelector('[data-testid="queued-messages-card"] [data-mode="later"]');
+    const x = r?.querySelector("button"); if (!r || !x) return null; const b = x.getBoundingClientRect();
+    const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+    return { op: +getComputedStyle(r).opacity, pe: getComputedStyle(r).pointerEvents, hit: !!hit && x.contains(hit) };
+  })()`);
+  ok(row && row.op > 0.9 && row.pe !== "none" && row.hit, "tin chờ hiện rõ, nút bỏ tin bấm được", row);
   await shot("queued-card");
   // Tin ghép chưa kịp vào lượt cũng thành tin gửi sau (đi trước); tin README phải thành một lượt mới.
   const readme = () => sentReqs.some((r) => r.m === "POST" && r.u === "/api/agent"
@@ -222,6 +231,43 @@ try {
   ok(readme(), "tin gửi sau thành lượt mới", JSON.stringify(sentReqs.map((r) => r.body?.messages?.at(-1)?.content
     ?? r.body?.text)).slice(-600));
   await until(`!document.querySelector('[data-testid="queued-messages-card"]')`, 120000, "hết tin chờ");
+  await idle();
+
+  console.log("— máy chủ không nhận tin nhắn thêm; đính kèm khi đang làm");
+  // Máy chủ trả queued:false (lượt vừa xong ở máy chủ, mất mạng…): tin thành gửi sau, không bao giờ thành lệnh dừng.
+  await P("Fetch.enable", { patterns: [{ urlPattern: "*/api/agent/steer*", requestStage: "Request" }] });
+  const refuse = (p) => P("Fetch.fulfillRequest", { requestId: p.requestId, responseCode: 200,
+    responseHeaders: [{ name: "content-type", value: "application/json" }],
+    body: Buffer.from(JSON.stringify({ queued: false })).toString("base64") })
+    .catch((e) => console.log("không trả lời thay được:", e.message));
+  t.on("Fetch.requestPaused", refuse);
+  await typeBox(longRun(8));
+  await sendTurn(() => enter()); await busy();
+  await sleep(800);
+  const del1 = (await reqs("DELETE", "/api/agent")).length;
+  await typeBox("thêm kiểm tra rỗng");
+  await enter();
+  await until(`!!document.querySelector('[data-testid="queued-messages-card"] [data-mode="later"]')`, 8000,
+    "tin bị từ chối thành gửi sau");
+  ok((await reqs("DELETE", "/api/agent")).length === del1 && (await has('[data-testid="input-cancel-button"]')),
+    "máy chủ không nhận: tin thành gửi sau, lượt vẫn chạy");
+  await P("Fetch.disable");
+  // Đoạn dán dài khi đang làm: không ghép được vào bước đang chạy nên cả tin và đính kèm vào hàng gửi sau.
+  await paste(trace);
+  await until(`!!document.querySelector('[data-testid="attached-context-pill"][data-kind="error"]')`, 5000, "thẻ log");
+  await typeBox("xem log này");
+  await enter();
+  await until(`document.querySelectorAll('[data-testid="queued-messages-card"] [data-mode="later"]').length === 2`,
+    5000, "tin có đính kèm vào hàng chờ");
+  ok(!(await has('[data-testid="attached-context-pill"]')) && (await text()) === "",
+    "đính kèm khi đang làm: rời ô soạn vào hàng chờ, không mất");
+  ok((await reqs("DELETE", "/api/agent")).length === del1, "tin có đính kèm không dừng lượt");
+  const withLog = () => sentReqs.some((r) => r.m === "POST" && r.u === "/api/agent"
+    && JSON.stringify(r.body?.messages?.at(-1) ?? "").includes("TypeError: boom")
+    && JSON.stringify(r.body?.messages?.at(-1) ?? "").includes("xem log này"));
+  for (const t0 = Date.now(); !withLog() && Date.now() - t0 < 180000;) await sleep(300);
+  ok(withLog(), "tin chờ có đính kèm gửi thành lượt mới kèm log");
+  await until(`!document.querySelector('[data-testid="queued-messages-card"]')`, 180000, "hết tin chờ");
   await idle();
 
   console.log("— Dừng");

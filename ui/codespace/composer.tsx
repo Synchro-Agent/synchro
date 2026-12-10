@@ -300,6 +300,9 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
     const t = text.trim();
     const { files, atts } = a.take();
     if (s.busy) {
+      // Tệp không ghép được vào bước đang chạy: tin có đính kèm vào hàng "gửi sau" nguyên vẹn (chữ và tệp), không
+      // tin nào bị bỏ và không gì dừng lượt đang chạy.
+      if (files.length || atts.length) { if (s.sendOrLater(t, { files, atts })) clearAll(); return; }
       if (!t) return;
       s.steer(t, strict);
       put("");
@@ -490,7 +493,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
                 <MoreMenu rules={s.rules} setRules={s.setRules} view={s.view} setView={s.setView} style={s.style}
                   setStyle={s.setStyle} onNew={onNew} onExport={exportMd} onSummarize={summarize}
                   canSum={s.path.length > 1 && !s.busy} say={say} onGuide={onGuide} onSettings={onSettings} />
-                {s.busy && !!text.trim() && (
+                {s.busy && can && (
                   <button type="button" data-testid="cs-steer-button" className="cs-send"
                     aria-label={trc("Nhắn thêm", "codeSpace")}
                     title={tr("↵ ghép vào việc đang làm · ⌘↵ gửi sau khi xong")}

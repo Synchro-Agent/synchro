@@ -303,6 +303,11 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Mở Tệp ‹codeSpace›": "Open Files",
   "Cây thư mục của workspace": "The workspace file tree",
   "Ẩn ‹codeSpace›": "Hide",
+  "Hãy xác minh email của bạn.": "Please confirm your email.",
+  "Đã gửi. Hãy xem hộp thư và mục Spam.": "Sent. Check your inbox and Spam.",
+  "Chưa gửi được. Hãy thử lại sau, hoặc nhờ quản trị viên.":
+    "Couldn't send right now. Try again in a while, or ask your administrator.",
+  "Gửi lại thư": "Resend email",
   "Khung workspace ‹codeSpace›": "Workspace pane",
   "Quyền và an toàn ‹codeSpace›": "Permissions and safety",
   "Trình duyệt ‹codeSpace›": "Browser",
