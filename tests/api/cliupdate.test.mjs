@@ -64,7 +64,8 @@ const runNow = async (body = { action: "run" }) => {
   for (let i = 0; i < 240 && v?.running; i++) { await sleep(250); v = await view(); }
   return { s: r.s, started: r.j?.running, v };
 };
-const chat = (text) => owner("POST", "/api/llm", { model: "sub-claude/sonnet", messages: [{ role: "user", content: text }], skills: true });
+const chat = (text, extra = {}) => owner("POST", "/api/llm", { model: "sub-claude/sonnet", messages: [{ role: "user", content: text }],
+  skills: true, ...extra });
 const resetBin = () => {
   for (const f of fs.readdirSync(path.join("tools", "mock-cli"))) { const d = path.join(BIN, f); fs.rmSync(d, { force: true }); fs.copyFileSync(path.join("tools", "mock-cli", f), d); fs.chmodSync(d, 0o755); }
   for (const f of fs.readdirSync(BIN)) if (f.endsWith(".synchro-prev") || f.endsWith(".synchro-new")) fs.rmSync(path.join(BIN, f), { force: true });
@@ -139,9 +140,10 @@ try {
 
   console.log("3. Lượt chat thật với bản mới");
   {
-    const r = await chat("chào bản mới");
+    // Chỉ lượt có công cụ của Synchro được tính là chạy tốt: bản CLI chặn công cụ vẫn trả lời được câu chào ở đường nhanh
+    // và việc nền không công cụ (đặt tên đoạn chat), nên noFast buộc lượt này mở cầu nối công cụ như một lượt làm việc thật.
+    const r = await chat("chào bản mới", { noFast: true });
     ok(r.s === 200 && r.j?.via === "claude", "chat bằng gói Claude chạy trên bản mới", r.j);
-    // ≥ 1: lượt nền (đặt tên đoạn chat) chạy bằng cùng bản cũng được tính, có thể xong trước hoặc sau lúc đọc.
     ok((row(await view(), "claude")?.probation?.ok ?? 0) >= 1, "lượt chạy được tính vào thời gian theo dõi", row(await view(), "claude"));
   }
 

@@ -20,6 +20,7 @@ import { retireAll } from "./cli_pool";
 import { retireCodexServers } from "./codex_server";
 import { AGY_INSTALLER, basePath, binDir, CLIS, type Cli, engineHome, GROK_INSTALLER, NPM_PKG, runCli, stripAnsi } from "./cli_runtime";
 import { redact } from "./errors";
+import { agyOwnTool } from "../stall";
 import { isDraining } from "../drain";
 
 export const CLI_NAME: Record<Cli, string> = { claude: "Claude Code", codex: "Codex", agy: "Antigravity", grok: "Grok CLI" };
@@ -290,9 +291,19 @@ export function noteCliOutcome(cli: Cli, ok: boolean, detail = "", o: { uid?: st
   if (p.ok + p.fail >= PROBATION_MAX) cliState(cli).probation = null;
   save();
 }
-/** Phân loại kết quả của subTurn: lỗi do chính CLI (chết, không phản hồi, mất đăng nhập ngay sau khi đổi bản) thì tính; hết hạn mức, bị giới hạn tốc độ, người dùng dừng thì không. */
-export function classifyTurn(r: { status: number; json: Record<string, unknown> }): boolean | null {
-  if (r.status === 200) return r.json.cancelled ? null : true;
+/**
+ * Phân loại kết quả của subTurn: lỗi do chính CLI (chết, không phản hồi, mất đăng nhập ngay sau khi đổi bản) thì tính;
+ * hết hạn mức, bị giới hạn tốc độ, người dùng dừng thì không.
+ * tooled: lượt có cầu nối công cụ của Synchro. Việc phụ không công cụ (đặt tên, bộ não) chạy được cả khi bản mới
+ * chặn mọi công cụ: agy 1.5.22 từng qua thời gian thử nhờ hàng chục lượt như vậy trong khi mọi lượt chat có công cụ
+ * đều hỏng, nên lượt thành công của chúng không tính. Lỗi của chúng (CLI chết, treo) vẫn tính: đó vẫn là dấu hiệu bản
+ * mới hỏng. Lượt "chạy được" mà CLI chặn chính công cụ của Synchro (denied) là lỗi của bản CLI.
+ */
+export function classifyTurn(r: { status: number; json: Record<string, unknown> }, o: { tooled?: boolean } = {}):
+  boolean | null {
+  const denied = Array.isArray(r.json.denied) ? (r.json.denied as unknown[]).map(String) : [];
+  if (r.status === 200 && denied.some(agyOwnTool)) return false;
+  if (r.status === 200) return r.json.cancelled || o.tooled === false ? null : true;
   if (r.status === 502) return false;
   if (r.status === 503 && (r.json.stalled || /chưa được cài/.test(String(r.json.error ?? "")))) return false;
   if (r.status === 409 && r.json.detail !== undefined) return false;

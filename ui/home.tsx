@@ -1669,6 +1669,32 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     setQueued((q) => [...q, { id: qid, chat: chatId, text, mode: "steer" }]);
     if (!(await steerRun(run, text))) setQueued((q) => q.map((x) => (x.id === qid ? { ...x, mode: "later" } : x)));
   };
+  // Người dùng bấm Dừng khi còn tin nhắn thêm chưa tới model: tin quay về ô soạn tin thành bản nháp, không tự gửi thành
+  // lượt mới. Dừng là ý muốn thôi việc đang làm; trước đây tin chờ được gửi đi ngay sau đó và Synchro lại chạy tiếp.
+  // Đoạn chat không đang mở lúc máy chủ trả lời (bấm Dừng rồi chuyển đoạn chat): bản nháp chờ tới khi mở lại đoạn đó.
+  const drafts = useRef(new Map<number, string>());
+  const showDraft = (t: string) => {
+    setPrefill((p) => ({ t, n: p.n + 1 }));
+    say(tr("Đã dừng. Tin nhắn thêm chưa gửi được giữ lại trong ô soạn tin."));
+  };
+  const toDraft = (id: number, left: string[]) => {
+    const q = useChatStore.getState().queued;
+    const texts = [...q.filter((x) => x.chat === id && x.mode === "steer").map((x) => x.text), ...left]
+      .filter((t, k, all) => t.trim() && all.indexOf(t) === k);
+    setQueued((qs) => qs.filter((x) => !(x.chat === id && x.mode === "steer")));
+    if (!texts.length) return;
+    const prev = drafts.current.get(id);
+    const t = [prev, ...texts].filter(Boolean).join("\n\n");
+    if (id === curRef.current) { drafts.current.delete(id); showDraft(t); }
+    else drafts.current.set(id, t);
+  };
+  useEffect(() => {
+    const t = cur === null ? undefined : drafts.current.get(cur);
+    if (cur === null || !t) return;
+    drafts.current.delete(cur);
+    showDraft(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy khi mở đoạn chat khác; showDraft đổi mỗi lần vẽ
+  }, [cur]);
   // Dừng câu trả lời của một đoạn chat (mặc định: đoạn đang mở). user = false: câu trả lời vừa hiện xong, chỉ dọn trạng thái.
   // Mặc định (nút Dừng, xóa đoạn chat): hủy luôn lượt ở máy chủ để không tốn thêm token, phần đã viết được giữ lại và đánh dấu đã dừng
   // (lượt sau model biết câu trả lời này chưa hoàn chỉnh). Chuyển mục hay đổi đoạn chat không gọi hàm này.
@@ -1771,14 +1797,17 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       trace = meta.trace ?? [];
       cancelled = !!meta.cancelled;
       // Tin nhắn thêm tới khi model đã ở bước trả lời cuối: gửi thành lượt tiếp theo ngay khi xong (không mất tin).
+      // Người dùng đã bấm Dừng: tin đó về ô soạn tin, không tự gửi.
       const left = meta.steer ?? [];
-      setQueued((q) => {
+      if (!mine()) toDraft(id, left);
+      else setQueued((q) => {
         const mine = q.map((x) => (x.chat === id && x.mode === "steer" ? { ...x, mode: "later" as const } : x));
         const extra = left.filter((t) => !mine.some((x) => x.chat === id && x.text === t)).map((t, k) => ({ id: Date.now() + k + Math.random(), chat: id, text: t, mode: "later" as const }));
         return [...mine, ...extra];
       });
     } catch (e) {
-      setQueued((q) => q.map((x) => (x.chat === id && x.mode === "steer" ? { ...x, mode: "later" as const } : x)));
+      if (!mine()) toDraft(id, []);
+      else setQueued((q) => q.map((x) => (x.chat === id && x.mode === "steer" ? { ...x, mode: "later" as const } : x)));
       // Máy chủ trả lời kèm lý do (kể cả lỗi của gói / model, mã 5xx): hiện đúng lý do; chỉ khi không có lý do mới báo chung chung.
       failed = true;
       said = e instanceof LLMError && e.message && !/^(LLM|Run|Lỗi) \d+$/.test(e.message) ? e.message : GENERIC_ERR;

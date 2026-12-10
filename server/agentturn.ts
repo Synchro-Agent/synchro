@@ -4,7 +4,7 @@ import "server-only";
 import { askedBack, AUTO, autoEffort, routeModel, type RouteInput } from "./router";
 import { can, canModel, modelDeniedMsg, permsOf, type UserRow } from "./authstore";
 import { agentSystem, agentTools, anthropicAgent, mockAgent, openaiAgent, PlanRefused, responsesAgent, runAgent,
-  runPlanAgent, type AgentEvent, type ExtraTool } from "./agentcore";
+  runPlanAgent, type AgentEvent, type ExtraTool, type InboxWake } from "./agentcore";
 import { clampEffort, effortCap, isEffort, legacyModel, splitKey } from "../shared/catalog";
 import { catalog, mainModels, pickDefault, resolveModel } from "./providers";
 import { agentBlock, apiModelName, planModelName, SUB, subCli } from "./ai/subs";
@@ -27,7 +27,8 @@ import { getPrefs, patchSession, type PermMode } from "./codestore";
 import { topRule } from "./brain";
 import { gitOp } from "./codegit";
 import { codeTeam, missingPatches, readOnlyMode } from "./agentteam";
-import { finishState, projectRules, stopState } from "./orchestra";
+import { finishState, projectRules, stopState, withTeam } from "./orchestra";
+import { followupBlock } from "./chat/clisteer";
 import { answer } from "./approvals";
 import { ORCH_LOG_MAX, type OrchState } from "../shared/orchestra";
 export { projectRules };
@@ -140,6 +141,8 @@ const gitTools = (user: UserRow, d: string, sid: string | number) => [
 export async function runAgentTurn(o: {
   user: UserRow; sid: string | number; pick: Picked; system: string; messages: Msg[]; project?: unknown; skills?: boolean;
   emit: (e: AgentEvent) => void; signal: AbortSignal; inbox?: () => string[]; perm: { mode: PermMode; allow: string[] };
+  /** Báo khi có tin nhắn thêm: lượt CLI cắt bước đang chạy để đọc ngay (agentcore.ts inboxWake). */
+  wake?: InboxWake;
   /** Tệp gửi kèm tin nhắn mới nhất (đã tải lên /api/files?raw=1). */
   files?: Upload[];
   /** Việc tự động chạy nền (taskagent.ts): công cụ thêm (autopilot_propose), số bước tối đa, câu hỏi duyệt không chờ
@@ -225,6 +228,13 @@ export async function runAgentTurn(o: {
     if (team === "cancelled") return { text: "", skills: [], d };
     if (team) {
       msgs = team.messages;
+      // Tin nhắn thêm tới trong lúc các nhánh đang làm (có khi vài phút): đưa ngay vào tin của trưởng nhóm. Để tới lượt
+      // của trưởng nhóm thì CLI phải khởi động rồi bị cắt, còn Grok không cắt được nên viết xong cả lượt rồi làm lại.
+      const more = o.inbox?.() ?? [];
+      if (more.length) {
+        for (const t of more) o.emit({ t: "steer", text: t });
+        msgs = withTeam(msgs, followupBlock(more)) as Msg[];
+      }
       // Thành viên đã tìm web: chữ trang web nằm trong khối kết quả, nên lượt không chạy lệnh mà không hỏi (như
       // chế độ Tự sửa tệp), dù phiên đang để Tự động.
       if (team.team.untrusted && perm.mode === "auto") perm.mode = "edits";
@@ -290,7 +300,7 @@ export async function runAgentTurn(o: {
       try {
         out = await runPlanAgent({ user, model: pick.model, effort: pick.effort,
           conv: `code-${String(o.sid)}`.slice(0, 64), system: sys, messages: msgs, u: user.id, d, skills: list,
-          scripts, tools, emit: o.emit, signal: o.signal, inbox: o.inbox, gate, bctx, extra });
+          scripts, tools, emit: o.emit, signal: o.signal, inbox: o.inbox, wake: o.wake, gate, bctx, extra });
       } catch (e) {
         // Hãng từ chối trước khi làm gì, không tốn hạn mức; lời từ chối đã được ghi nhớ (ai/subs.ts noteNoAgent).
         if (!(e instanceof PlanRefused) || o.signal.aborted) throw e;

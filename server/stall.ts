@@ -8,11 +8,33 @@ export const NUDGE = `<synchro_continue>
 Bạn vừa báo sẽ làm nhưng chưa dùng công cụ nào và lượt đã dừng. Làm ngay bằng công cụ đang có (trình duyệt của Synchro hoặc Chrome của người dùng qua tiện ích, chạy code / lệnh, skill, connector…) cho tới khi xong; đừng chỉ báo sẽ làm. Chỉ hỏi người dùng khi thật sự cần điều chỉ họ biết (mật khẩu, mã OTP, lựa chọn của họ).
 </synchro_continue>`;
 
-/** CLI tự chặn công cụ của chính nó (Antigravity -p: tìm / đọc web, đọc tệp, chạy lệnh trên máy chủ): lượt dừng sớm. Nhắc model
- *  làm tiếp bằng công cụ được phép thay vì báo lỗi (tin nhắn nào cũng phải chạy được). */
+/** CLI tự chặn công cụ dựng sẵn của nó (Antigravity -p: lệnh shell, đọc tệp, đọc URL trên máy chủ): lượt dừng sớm.
+ *  Nhắc model làm tiếp bằng công cụ của Synchro. Không kể tên từng công cụ: mỗi bản agy đặt tên khác nhau
+ *  (mcp_synchro_…, McpSynchro…, mcp_tool), tên sai làm model gọi một công cụ không có. */
 export const DENIED_NUDGE = (names: string[]) => `<synchro_continue>
-Công cụ ${names.join(", ")} của Antigravity bị chặn ở đây nên lượt vừa rồi dừng sớm. Đừng gọi lại công cụ đó. Làm tiếp ngay bằng công cụ của Synchro (tên bắt đầu bằng mcp_synchro_, hoặc gọi qua CallMcpTool): mở / đọc trang web bằng browser_navigate, browser_read, browser_text; chạy code, skill, connector… cho tới khi xong việc người dùng yêu cầu.
+Công cụ dựng sẵn ${names.join(", ")} của Antigravity bị chặn ở đây nên lượt vừa rồi dừng sớm. Đừng gọi lại công cụ đó.
+Làm tiếp ngay bằng công cụ của máy chủ MCP "synchro" (đọc trang web, chạy code, skill, connector…) cho tới khi xong
+việc người dùng yêu cầu.
 </synchro_continue>`;
+/** Công cụ của chính Synchro (cầu nối MCP "synchro") trong tên agy báo khi từ chối: nhắc model "dùng công cụ
+ *  khác" không giúp được gì (cầu nối bị chặn thì mọi công cụ của Synchro đều bị chặn), báo lỗi ngay để Tự động
+ *  chuyển model. */
+export const agyOwnTool = (name: string) => /^(mcp_synchro_|McpSynchro|mcp_tool$|CallMcpTool$|call_mcp_tool$)/i
+  .test(name);
+/** Lời nhắc cho công cụ agy vừa chặn; null khi chỉ có công cụ của Synchro bị chặn (nhắc vô ích). */
+export const deniedNudge = (names: string[] | undefined) => {
+  const own = (names ?? []).filter((n) => !agyOwnTool(n));
+  return own.length ? DENIED_NUDGE(own) : null;
+};
+/** Câu báo lỗi khi agy chặn công cụ và lượt chưa làm được gì. */
+export const deniedError = (names: string[]) => {
+  const list = names.join(", "), after = "nên lượt này chưa làm được gì.";
+  return names.some(agyOwnTool)
+    ? `Antigravity chặn công cụ của Synchro (${list}) ${after} Hãy chọn model khác`
+      + " (để Tự động thì Synchro tự chuyển model)."
+    : `Antigravity tự chặn công cụ (${list}) ${after} Hãy gửi lại yêu cầu hoặc chọn model khác`
+      + " (để Tự động thì Synchro tự chuyển model).";
+};
 
 // Câu báo việc sắp làm ở đầu câu trả lời: "Mình sẽ…", "Để mình mở…", "Tôi vào…", "Let me…", "I'll…".
 const WHO = String.raw`(?:để\s+)?(?:mình|tôi|em|minh|toi)`;

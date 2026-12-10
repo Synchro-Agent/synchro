@@ -13,7 +13,10 @@ import { connectLinks, cxCard } from "../composio";
 import { appLogo } from "../connlogos";
 import { randomToken } from "../mcpauth";
 import { currentTrace, span } from "../tracing";
-import { awaitToolUse, currentRun, delta, deltaStep, inboxWaiting, liveNow, liveText, markEffect, progress, runSignal, steered, stepSignal, takeInbox } from "../runs";
+import {
+  awaitToolUse, currentRun, delta, deltaStep, inboxWaiting, inRun, liveNow, liveText, markEffect, onInbox, progress,
+  runSignal, steered, stepSignal, takeInbox,
+} from "../runs";
 import type { TraceItem } from "../transpile";
 import { maybeRef, readRef } from "../refs";
 import { normalizeSchema, resolveRefs } from "../../shared/connschema";
@@ -39,9 +42,13 @@ import { mergeOuts, previewNote, previewOf } from "../runpreview";
 import { totalsNote } from "../xlsxcheck";
 import { docxNote } from "../docxcheck";
 import { videoMotionNote } from "../videomotion";
-import { type ABlock, type Citer, anthropicCall, blocksText, searchResults, effortParams, HttpErr, openaiCall, outCap, respInput, respParse, respTools, responsesCall } from "../llmcall";
-import { toAnthropic, toOpenAI, toResponses } from "../llmcall";
-import type { UserRow } from "../authstore";
+import {
+  type ABlock, type Citer, anthropicCall, blocksText, searchResults, effortParams, HttpErr, openaiCall, respInput,
+  respParse, respTools, responsesCall,
+} from "../llmcall";
+import { CONTEXT_BETA, type OnDelta, toAnthropic, toOpenAI, toolOutCap, toResponses } from "../llmcall";
+import { getUser, type UserRow } from "../authstore";
+import { overLimit } from "../usage";
 import type { StyleTurn } from "../../shared/designrefs";
 import {
   compareSheet, critiqueDesign, DESIGN_REVIEW, GATE_MS, hardOnly, MAX_ROUNDS, measuredDiffs, needsFix, pickDesignCritic,
@@ -77,7 +84,12 @@ import { type Decision, needsAsk, askConnector, usedName, cxOf, untrustedConnWri
 export type Call = { id: string; name: string; input: Record<string, unknown> };
 // pause: công cụ phía máy chủ của hãng (tìm web) chưa chạy xong trong một lần gọi — gửi lại để model làm tiếp.
 // web: bước này model đã đọc kết quả tìm / đọc web phía máy chủ của hãng (nội dung bên ngoài).
-type Step = { text: string; calls: Call[]; assistant: unknown; pause?: boolean; web?: boolean };
+// stop: lý do hãng dừng bước này (ghi log, xử lý max_tokens / refusal). cut: lời gọi công cụ bị cắt giữa chừng vì chạm
+// trần đầu ra (tham số dở dang, không được chạy). refusal: bộ lọc an toàn của hãng từ chối (loại, lời giải thích).
+type Step = {
+  text: string; calls: Call[]; assistant: unknown; pause?: boolean; web?: boolean; stop?: string; cut?: string;
+  refusal?: string;
+};
 // image: ảnh JPEG (base64) đi kèm kết quả công cụ, ví dụ ảnh chụp trình duyệt; mỗi hãng nhận theo cách riêng.
 // mime: loại ảnh khi không phải JPEG (ảnh do connector trả về). more: các ảnh sau ảnh đầu của cùng kết quả.
 // sum: dòng tóm tắt cố định cho bước công cụ trong khung chat (thay cho đoạn đầu kết quả), ví dụ "Đã chặn trang đăng nhập".
@@ -88,9 +100,10 @@ type Run = ToolRun & {
 };
 // user: tin nhắn của Synchro gửi model giữa lượt (lời nhắc kèm ảnh) theo đúng dạng của hãng; không có thì gửi chữ.
 type UserBlock = { type: "text"; text: string } | { type: "image"; media_type: string; data: string };
+// edits: hãng tự lược kết quả công cụ cũ ở phía máy chủ (context editing của Anthropic), vòng lặp không sửa lịch sử.
 export type Adapter = {
   step: (msgs: unknown[], noTools: boolean) => Promise<Step>; results: (calls: Call[], res: Run[]) => unknown[];
-  user?: (blocks: UserBlock[]) => unknown;
+  user?: (blocks: UserBlock[]) => unknown; edits?: boolean;
 };
 // Ảnh chụp trình duyệt cho model dùng Chat Completions / Responses: tin nhắn công cụ chỉ nhận chữ, nên ảnh đi kèm một tin người dùng ngay sau.
 const SHOT = (id: string) => `Ảnh chụp màn hình trình duyệt (kết quả công cụ ${id}).`;
@@ -100,7 +113,24 @@ type Skl = Awaited<ReturnType<typeof enabledSkills>>;
 export const live = () => (runSignal() ? delta : undefined);
 
 // cite: nguồn web của lượt (tìm web phía máy chủ của hãng) để hiện chip nguồn và số trích dẫn [n] trong câu trả lời.
-export const anthropicAdapter = (t: Target, system: string, skillSys: string, max_tokens: number, tools: unknown[], effort?: Effort, hist = -1, cite?: Citer): Adapter => ({
+// Lược kết quả công cụ trình duyệt cũ (ảnh chụp, nội dung trang) ở phía máy chủ của Anthropic. Sửa lịch sử ở phía
+// Synchro (thay kết quả cũ bằng một dòng) làm chữ ký khối suy nghĩ của Opus 5.5 / Fable 5.2 không còn khớp: hãng trả
+// 400 sau vài chục bước, và bộ đệm prompt bị ghi lại mỗi bước. Context editing không tính là sửa lịch sử.
+const BROWSER_EDITS = {
+  edits: [{
+    type: "clear_tool_uses_20250919", trigger: { type: "input_tokens", value: 60_000 },
+    keep: { type: "tool_uses", value: 4 },
+    clear_at_least: { type: "input_tokens", value: 10_000 },
+  }],
+};
+/** Model Claude của Anthropic (không phải hãng khác dùng chung định dạng API): có context editing. */
+const serverEdits = (t: Target) => /^claude-/.test(t.model ?? "");
+const quiet: OnDelta = () => {};
+export const anthropicAdapter = (
+  t: Target, system: string, skillSys: string, max_tokens: number, tools: unknown[], effort?: Effort, hist = -1,
+  cite?: Citer, o: { browse?: boolean } = {},
+): Adapter => ({
+  edits: !!o.browse && serverEdits(t),
   step: async (msgs, noTools) => {
     // Tìm web (công cụ phía máy chủ của Anthropic): ghi vào nhật ký làm việc như công cụ thường, ngay khi model bắt đầu tìm.
     const seen = new Set<string>();
@@ -109,18 +139,32 @@ export const anthropicAdapter = (t: Target, system: string, skillSys: string, ma
       seen.add(String(b.id));
       progress("tool", `Đang tìm trên web: ${String((b.input as { query?: string } | undefined)?.query ?? "").slice(0, 120)}`);
     };
+    const edits = !!o.browse && serverEdits(t);
+    // Luôn truyền luồng (kể cả khi không ai theo dõi): trần đầu ra lớn mà chờ một cục thì dễ quá giờ kết nối.
     const j = await anthropicCall(t, {
-      max_tokens: outCap(t, max_tokens), ...effortParams(t, effort),
+      max_tokens: toolOutCap(t, max_tokens), ...effortParams(t, effort),
       system: [{ type: "text", text: system || "Bạn là một trợ lý AI hữu ích." }, { type: "text", text: skillSys, cache_control: { type: "ephemeral" } }],
       tools, ...(noTools ? { tool_choice: { type: "none" } } : {}), messages: withCacheMark(msgs, hist),
-    }, stepSignal(), live(), (b) => searched(b));
+      ...(edits ? { context_management: BROWSER_EDITS } : {}),
+    }, stepSignal(), live() ?? quiet, (b) => searched(b), edits ? [CONTEXT_BETA] : []);
     const blocks: (ABlock & { input?: Record<string, unknown> })[] = j.content ?? [];
     for (const b of blocks) searched(b);
     if (cite) searchResults(blocks, cite);
+    const stop = typeof j.stop_reason === "string" ? j.stop_reason : undefined;
+    if (stop && stop !== "end_turn" && stop !== "tool_use") {
+      console.log(`[timing] anthropic ${t.model} stop=${stop} out=${j.usage?.output_tokens ?? "?"}`);
+    }
+    // Chạm trần đầu ra khi đang viết tham số công cụ: khối công cụ cuối là bản dở dang (tham số đã bị vá thành {}).
+    const last = blocks[blocks.length - 1];
+    const cut = stop === "max_tokens" && last?.type === "tool_use" ? last.id : undefined;
+    const sd = j.stop_details as { category?: unknown; explanation?: unknown } | null | undefined;
+    const refusal = stop === "refusal"
+      ? [sd?.category, sd?.explanation].filter(Boolean).join(": ") || "refusal" : undefined;
     return {
       text: blocksText(blocks, cite),
       calls: blocks.filter((b) => b.type === "tool_use").map((b) => ({ id: b.id!, name: b.name!, input: b.input ?? {} })),
       assistant: { role: "assistant", content: blocks },
+      stop, ...(cut ? { cut } : {}), ...(refusal ? { refusal } : {}),
       pause: j.stop_reason === "pause_turn",
       web: blocks.some((b) => b.type === "server_tool_use"
         || (b.type !== "tool_result" && /_tool_result$/.test(b.type))),
@@ -134,7 +178,8 @@ export const anthropicAdapter = (t: Target, system: string, skillSys: string, ma
 export const openaiAdapter = (t: Target, system: string, max_tokens: number, tools: { name: string; description: string; input_schema: unknown }[], effort?: Effort): Adapter => ({
   step: async (msgs, noTools) => {
     const j = await openaiCall(t, {
-      max_tokens: outCap(t, max_tokens), ...effortParams(t, effort), messages: [{ role: "system", content: system }, ...msgs],
+      max_tokens: toolOutCap(t, max_tokens), ...effortParams(t, effort),
+      messages: [{ role: "system", content: system }, ...msgs],
       tools: tools.map((x) => ({ type: "function", function: { name: x.name, description: x.description, parameters: x.input_schema } })),
       ...(noTools ? { tool_choice: "none" } : {}),
     }, stepSignal(), live());
@@ -144,7 +189,13 @@ export const openaiAdapter = (t: Target, system: string, max_tokens: number, too
       try { input = JSON.parse(c.function.arguments || "{}"); } catch {}
       return { id: c.id, name: c.function.name, input };
     });
-    return { text: m.content ?? "", calls, assistant: m };
+    // finish_reason "length": chạm trần đầu ra, như max_tokens của Anthropic (vòng lặp nhắc viết tiếp). Đang viết tham
+    // số thì lời gọi cuối dở dang.
+    const fin = j.choices?.[0]?.finish_reason as string | undefined;
+    const cut = fin === "length" && calls.length ? calls[calls.length - 1].id : undefined;
+    if (fin === "length") console.log(`[timing] ${t.kind} ${t.model} stop=length`);
+    const stop = fin === "length" ? "max_tokens" : fin;
+    return { text: m.content ?? "", calls, assistant: m, stop, ...(cut ? { cut } : {}) };
   },
   results: (calls, res) => [...calls.map((c, i) => ({ role: "tool", tool_call_id: c.id, content: res[i].content })), ...shotMsgs(calls, res)],
   user: (blocks) => ({ role: "user", content: toOpenAI(blocks) }),
@@ -161,10 +212,23 @@ export const responsesAdapter = (t: Target, system: string, max_tokens: number, 
       const a = it.action as { query?: string; url?: string } | undefined;
       progress("tool", a?.url && !a.query ? `Đang đọc trang web: ${a.url.slice(0, 120)}` : `Đang tìm trên web: ${String(a?.query ?? "").slice(0, 120)}`);
     };
-    const r = respParse(await responsesCall(t, { instructions: system, max_output_tokens: outCap(t, max_tokens), ...effortParams(t, effort), input: respInput(msgs), tools: [...respTools(tools), ...(web ? [{ type: "web_search" }] : [])], ...(noTools ? { tool_choice: "none" } : {}) }, stepSignal(), live(), searched), cite);
+    const raw = await responsesCall(t, {
+      instructions: system, max_output_tokens: toolOutCap(t, max_tokens), ...effortParams(t, effort),
+      input: respInput(msgs), tools: [...respTools(tools), ...(web ? [{ type: "web_search" }] : [])],
+      ...(noTools ? { tool_choice: "none" } : {}),
+    }, stepSignal(), live(), searched);
+    const r = respParse(raw, cite);
     for (const it of r.items) searched(it);
     const webRead = r.items.some((it) => it.type === "web_search_call");
-    return { text: r.text, calls: r.calls, assistant: { items: r.items }, web: webRead };
+    // Hết max_output_tokens khi đang viết tham số công cụ: lời gọi cuối dở dang, không chạy.
+    const full = raw as { status?: string; incomplete_details?: { reason?: string } };
+    const capped = full.status === "incomplete" && full.incomplete_details?.reason === "max_output_tokens";
+    if (capped) console.log(`[timing] openai ${t.model} stop=max_output_tokens`);
+    const cut = capped && r.calls.length ? r.calls[r.calls.length - 1].id : undefined;
+    return {
+      text: r.text, calls: r.calls, assistant: { items: r.items }, web: webRead,
+      ...(capped ? { stop: "max_tokens" } : {}), ...(cut ? { cut } : {}),
+    };
   },
   results: (calls, res) => [...calls.map((c, i) => ({ type: "function_call_output", call_id: c.id, output: res[i].content })), ...shotMsgs(calls, res)],
   user: (blocks) => ({ role: "user", content: toResponses(blocks) }),
@@ -229,6 +293,8 @@ export type Exec = {
   steerHold?: boolean;
   /** Lượt làm sản phẩm thiết kế mới: mẫu tham chiếu và số vòng so với mẫu (designGate). */
   design?: DesignState;
+  /** Lời gọi công cụ bị cắt giữa chừng vì chạm trần đầu ra: không chạy, trả lời model cách chia nhỏ. */
+  cut?: Set<string>;
 };
 // user, model: người dùng và model dựng (người chấm phải khác model này). shared: model dựng chạy trên khóa API của
 // máy chủ (không phải gói của người dùng): chỉ sửa lỗi cứng, một vòng, không gọi người chấm. rounds: số vòng đã nhắc
@@ -901,7 +967,14 @@ async function runDesk(x: Exec, c: Call, d: DeskTurn): Promise<Run> {
     ...(r.perm ? { perm: true as const } : {}),
   };
 }
+// Tham số dở dang (đã bị vá thành {} hoặc thiếu phần cuối) mà vẫn chạy thì run_code báo "thiếu code" và model viết
+// lại nguyên khối lớn đó, lại chạm trần, mất vài phút mỗi lần. Nói rõ nguyên nhân và cách chia phần.
+export const CUT_NOTE = "Lời gọi công cụ này bị cắt giữa chừng vì câu trả lời chạm giới hạn độ dài đầu ra của"
+  + " model, nên tham số không đầy đủ và công cụ KHÔNG được chạy. Đừng gửi lại nguyên khối lớn đó. Chia thành nhiều"
+  + " lần gọi, mỗi lần dưới khoảng 40 KB: ví dụ run_code lần đầu ghi phần đầu dữ liệu / nội dung vào một tệp, các"
+  + " lần sau mở tệp ở chế độ nối thêm (\"a\") để ghi tiếp từng phần, lần cuối mới dựng PDF / tài liệu từ tệp đã đủ.";
 async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
+  if (x.cut?.has(c.id)) return { content: CUT_NOTE, is_error: true, used: { kind: "search", name: c.name } };
   const dk = deskOfCall(x, c);
   if (dk) return runDesk(x, c, dk);
   if (c.name === "update_plan") {
@@ -1100,6 +1173,7 @@ const taints = (x: Exec, c: Call) =>
   || (c.name === "run_code" && !!x.net);
 function noteEffects(x: Exec, calls: Call[], d: Record<string, Decision>) {
   for (const c of calls) {
+    if (x.cut?.has(c.id)) continue;
     if (taints(x, c)) taintDesk(x);
     const dk = deskOfCall(x, c);
     if (dk) {
@@ -1116,6 +1190,7 @@ function noteEffects(x: Exec, calls: Call[], d: Record<string, Decision>) {
     if (ct || isBrowserTool(c.name)) markEffect(label(x, c));
   }
 }
+export const STEER_WAIT_NOTE = "Đã nhận tin nhắn thêm, model đọc ngay khi công cụ đang chạy xong";
 export async function execute(ad: Adapter, m: unknown[], x: Exec, calls: Call[], used: ToolRun["used"][], d: Record<string, Decision>) {
   noteEffects(x, calls, d);
   const seqs = calls.map((c) => (c.name === "update_plan" ? 0 : progress("tool", describe(x, c))));
@@ -1129,13 +1204,23 @@ export async function execute(ad: Adapter, m: unknown[], x: Exec, calls: Call[],
     progress("tconn", JSON.stringify({ ref: seqs[i], name: cxOf(ct, c.input, x.sess?.uid)?.app ?? ct.cname, ...lg, ...(lg.icon && lg.icon.length >= 200 ? { icon: undefined } : {}) }));
   });
   let res: Run[];
+  // Tin nhắn thêm tới khi công cụ đang chạy (chạy code, dựng tệp có thể mất vài phút): công cụ không bị ngắt, nên báo
+  // ngay trong nhật ký là tin đã tới và model sẽ đọc khi công cụ xong, để người dùng không tưởng tin bị bỏ qua.
+  // Tin tới từ yêu cầu HTTP khác: ghi nhật ký trong ngữ cảnh của lượt này (inRun).
+  let told = false;
+  const run = currentRun();
+  const offMsg = x.steerHold ? null : onInbox(() => inRun(run, () => {
+    if (told) return;
+    told = true;
+    progress("note", STEER_WAIT_NOTE);
+  }));
   try {
     res = await abortable(Promise.all(calls.map((c) => span(`tool ${c.name}`, "tool", () => runCall(x, c, d[c.id]), { "tool.name": c.name }))), runSignal());
   } catch (e) {
     // Người dùng dừng khi công cụ đang chạy: ghi rõ trong dấu vết để lượt sau model biết việc này chưa xong.
     if (isAbort(e)) for (const c of calls) if (isData(x, c)) x.trace.push({ id: c.id, name: c.name, label: label(x, c), input: JSON.stringify(c.input ?? {}).slice(0, 300), status: "cancelled_by_user", summary: "Người dùng đã dừng khi công cụ đang chạy; chưa có kết quả." });
     throw e;
-  }
+  } finally { offMsg?.(); }
   res.forEach((r, i) => {
     const c = calls[i];
     if (!isData(x, c)) return;
@@ -1173,6 +1258,16 @@ export async function toolLoop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun
     releaseBrowser(uid, x.bctx);
   }
 }
+const STOP_OVER = "Synchro dừng việc này giữa chừng (phần đã làm ở trên vẫn giữ):";
+/** Lời báo hết hạn mức chi phí API của người dùng, hoặc null (không tìm thấy người dùng: lượt thử, kiểm thử). */
+function overNow(uid: string): string | null {
+  const u = getUser(uid);
+  return u ? overLimit(u) : null;
+}
+const MAX_CAPPED = 2;
+const CAPPED_NOTE = "<synchro_continue>\nCâu trả lời vừa rồi bị cắt vì chạm giới hạn độ dài đầu ra. Viết tiếp từ"
+  + " chỗ bị cắt, không lặp lại phần đã viết. Nội dung dài (báo cáo, dữ liệu, tài liệu) thì ghi ra tệp bằng nhiều"
+  + " lần gọi công cụ nhỏ thay vì viết hết trong một câu trả lời.\n</synchro_continue>";
 // Thao tác trình duyệt dài (làm cả bài kiểm tra, điền nhiều trang biểu mẫu) cần nhiều bước hơn một lượt chat thường.
 const BROWSE_STEPS = 200;
 // Giữ nguyên hai kết quả đọc trang / ảnh chụp gần nhất; bản cũ hơn thay bằng một dòng ngắn (model đọc lại trang khi cần).
@@ -1191,14 +1286,23 @@ function pruneBrowser(m: unknown[], x: Exec) {
     for (const b of o.content as { type?: string; tool_use_id?: string; content?: unknown }[]) if (b.type === "tool_result" && b.tool_use_id && old.has(b.tool_use_id)) b.content = PRUNED;
   }
 }
+const refusedMsg = (why: string) =>
+  `Model này từ chối làm tiếp yêu cầu (bộ lọc an toàn của hãng: ${why}). Hãy chọn model khác hoặc diễn đạt lại.`;
 async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][], uid: string, model: string, start = 0): Promise<Out> {
   // Việc tự động chạy nền: không ai ngồi chờ nên cho nhiều bước hơn (tra nhiều nguồn, nhiều connector, nhiều trang).
   const steps = x.task ? (x.browse ? 300 : 150) : x.browse ? BROWSE_STEPS : MAX_STEPS;
   // Lượt mới chỉ báo "Mình sẽ…" rồi dừng, chưa dùng công cụ nào: nhắc model làm tiếp (stall.ts).
-  let nudged = 0, acted = start > 0;
+  let nudged = 0, acted = start > 0, capped = 0;
   for (let i = start; i < steps; i++) {
     if (i > 0) { progress("step", "Đang viết câu trả lời"); deltaStep(); }
-    if (x.browse) pruneBrowser(m, x);
+    // Hạn mức chi phí API (phiên 5 giờ, tuần) chỉ được kiểm lúc bắt đầu lượt, mà một lượt dài có thể tới MAX_STEPS
+    // bước, mỗi bước tới 64k token đầu ra: kiểm lại trước mỗi bước để lượt dừng sớm thay vì vượt hạn mức nhiều lần.
+    const over = i > start ? overNow(uid) : null;
+    if (over) {
+      console.log(`[timing] ${model} dừng ở bước ${i}: hết hạn mức chi phí API giữa lượt`);
+      return { text: settleGate(x, `${STOP_OVER} ${over}`, true), used };
+    }
+    if (x.browse && !ad.edits) pruneBrowser(m, x);
     let r: Awaited<ReturnType<Adapter["step"]>>;
     try { r = await ad.step(m, i === steps - 1); }
     catch (e) {
@@ -1211,8 +1315,25 @@ async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][],
     }
     m.push(r.assistant);
     if (r.web) taintDesk(x);
+    // Bộ lọc an toàn của hãng từ chối: báo lỗi thật (Tự động chuyển model khác), không trả một câu "Xong" rỗng.
+    if (r.refusal) {
+      console.log(`[timing] ${model} refusal ${r.refusal.slice(0, 200)}`);
+      throw new HttpErr(502, refusedMsg(r.refusal.slice(0, 160)));
+    }
+    if (r.cut) {
+      (x.cut ??= new Set()).add(r.cut);
+      progress("note", "Một lời gọi công cụ quá dài bị cắt, Synchro nhắc model chia nhỏ");
+    }
     if (!r.calls.length) {
       if (r.pause) continue;
+      // Chạm trần đầu ra khi đang nghĩ / đang viết: nhắc viết tiếp (tối đa hai lần) thay vì giao câu trả lời rỗng
+      // hay cụt.
+      if (r.stop === "max_tokens" && capped < MAX_CAPPED && i < steps - 1) {
+        capped++;
+        sayOut(x, r.text);
+        m.push({ role: "user", content: CAPPED_NOTE });
+        continue;
+      }
       // Tin nhắn thêm tới khi model đã viết xong câu trả lời: làm tiếp trong cùng lượt với tin mới, không chờ lượt sau.
       if (i < steps - 1 && inboxWaiting()) { sayOut(x, r.text); takeFollowups(m); continue; }
       if (!acted && nudged < MAX_NUDGE && i < steps - 1 && stalled(r.text)) { nudged++; sayOut(x, r.text); m.push({ role: "user", content: NUDGE }); continue; }
@@ -1242,7 +1363,7 @@ async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][],
     r.calls = r.calls.map((c) => unwrapConn(x, c));
     // Lời dẫn trước khi dùng công cụ: giữ lại trong khung chat (bước sau không xóa mất).
     sayOut(x, r.text);
-    const ask = x.task ? [] : r.calls.filter((c) => needsAsk(x, c));
+    const ask = x.task ? [] : r.calls.filter((c) => !x.cut?.has(c.id) && needsAsk(x, c));
     if (ask.length) {
       sweep();
       const id = randomToken(18);

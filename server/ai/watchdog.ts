@@ -20,6 +20,8 @@ export function watchLimits(cli: string, effort?: string): WatchLimits {
   return {
     // Nỗ lực thấp thường có chữ trong vài giây: treo thì chuyển model sớm hơn.
     first: cli === "agy" ? AGY_SILENT[e] * MIN : cli === "codex" ? CODEX_FIRST[e] * MIN : e === "low" || e === "minimal" ? 60_000 : 90_000,
+    // Antigravity cũng dùng IDLE: giữa hai bước công cụ agy không báo gì (nhật ký của nó không ghi từng bước), nên lúc
+    // model viết một đoạn code dài cho tệp PDF trông y như im lặng; giới hạn ngắn hơn sẽ cắt đúng những việc nặng đó.
     idle: IDLE[e] * MIN,
   };
 }

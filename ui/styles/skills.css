@@ -225,6 +225,12 @@ html body div.menu.tpk-pop{position:fixed;z-index:calc(var(--z-overlay) + 20);wi
 }
 .tk-item.open .tk-chip,.tk-job .tk-chip{background:color-mix(in srgb,var(--text) 6%,transparent)}
 .tk-log li.say{color:var(--text)}
+/* Tin người dùng nhắn thêm cho việc đang chạy: phân biệt với bước của model. Ô nhập bỏ lề dưới chung của .field
+   (18px) để thẳng hàng với nút "Thêm vào việc". */
+.tk-log li.steer{color:var(--text);font-style:italic}
+.tk-steer{display:flex;gap:6px;align-items:center;margin-top:10px}
+.tk-steer .field{flex:1;min-width:0;margin:0}
+.tk-steer .btn{display:inline-flex;align-items:center;gap:6px;flex:none}
 .tk-prop.pending{box-shadow:0 0 0 1px color-mix(in srgb,var(--tk-warn) 45%,transparent),var(--gl-shadow-small),inset 1px 1.5px 2px -1px rgba(255,255,255,.7)}
 [data-theme="dark"] .tk-prop.pending{box-shadow:0 0 0 1px color-mix(in srgb,var(--tk-warn) 45%,transparent),var(--gl-shadow-small),inset 1px 1.5px 2px -1px rgba(255,255,255,.14)}
 .tk-prop-s{font-size:var(--fs-chat)}

@@ -115,6 +115,40 @@ console.log("2b. Gói Claude Code: tin tới khi CLI đang trả lời → làm 
     "gói: tin mới vào cùng phiên của CLI, không để lượt sau", JSON.stringify(run3?.result ?? pr.j).slice(0, 300));
   ok(!!st3 && st3.at - t3 < 1500, "Claude Code: không đợi CLI viết xong, cắt lượt, đọc tin mới ngay (dưới 1,5 giây)",
     st3 && st3.at - t3);
+
+  console.log("2d. Orchestra: tin tới lúc các nhánh đang làm vào ngay tin của trưởng nhóm, không cắt lượt");
+  {
+    const ASK5 = "Tìm hiểu thị trường xe điện ở Việt Nam năm 2025 (doanh số, các hãng chính, chính sách ưu đãi) rồi"
+      + ` viết báo cáo 2 trang có bảng so sánh và khuyến nghị cho nhà đầu tư. #slow ${Date.now()}`;
+    const r5 = await adm("POST", "/api/llm", { async: true, skills: true, system: "", model: "sub-claude/sonnet",
+      messages: [{ role: "user", content: ASK5 }], conv: `steer-orch-${Date.now()}` });
+    let t5 = 0, q5 = null;
+    for (let i = 0; i < 100 && !t5; i++) {
+      const g = await adm("GET", `/api/runs/${r5.j?.run}?json=1`);
+      if ((g.j?.run?.events ?? []).some((e) => e.kind === "orch")) {
+        t5 = Date.now();
+        q5 = (await adm("POST", `/api/runs/${r5.j?.run}`, { text: "Thêm phần xe máy điện nữa" })).j;
+      } else await new Promise((x) => setTimeout(x, 200));
+    }
+    const run5 = await done(r5.j?.run);
+    const ev5 = run5?.events ?? [];
+    const st5 = ev5.find((e) => e.kind === "steer");
+    const lead5 = ev5.find((e) => e.kind === "note" && /Orchestra/.test(e.text));
+    ok(!!t5 && q5?.queued === true && run5?.status === "done" && !run5.result.steer,
+      "nhóm đang làm: tin nhắn thêm vào việc, lượt xong không còn tin chờ",
+      JSON.stringify(run5?.result ?? q5).slice(0, 300));
+    ok(!!st5 && !!lead5 && st5.seq > lead5.seq && /lượt 1/.test(run5?.result?.text ?? ""),
+      "trưởng nhóm nhận tin ngay trong lượt đầu (không khởi động CLI rồi cắt)",
+      JSON.stringify({ st5, lead5, text: run5?.result?.text }).slice(0, 400));
+    logs.length = 0;
+    try {
+      walk(path.resolve("data-mock/engine"));
+    } catch (e) {
+      console.log("  · không đọc được nhật ký CLI giả lập:", e.message);
+    }
+    const seen5 = logs.map((l) => JSON.parse(l)).filter((x) => x.read >= t5);
+    ok(seen5.length === 1 && seen5[0].resume === false, "CLI của trưởng nhóm đọc tin ngay lần chạy đầu", seen5);
+  }
   await adm("POST", "/api/engines/claude/logout");
 
   console.log("2c. Gói Codex: tin nhắn thêm vào thẳng lượt đang chạy (turn/steer của app-server)");

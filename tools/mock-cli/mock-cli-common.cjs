@@ -374,6 +374,9 @@ async function mcp(url, call, o = {}) {
 }
 /** "#tool=tên #args={...}" trong prompt → lời gọi công cụ giả lập. */
 function toolAsk(prompt) {
+  // Lượt làm tiếp sau khi model trước làm dở (khối <synchro_handoff>): như model theo lời dặn, không gọi lại công cụ
+  // của yêu cầu gốc (bước đó đã chạy).
+  if (prompt.includes("<synchro_handoff>")) return null;
   const m = /#tool=([\w.-]+)/.exec(prompt);
   if (!m) return null;
   let args = {};

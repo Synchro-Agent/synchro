@@ -63,10 +63,16 @@ try {
   let run = await runIt({ model: "auto", text: "chào [mock:ratelimit]" });
   ok(run.status === "done" && run.events.some((e) => /^Tự động chọn /.test(e.text)) && run.events.some((e) => /đang giới hạn tốc độ, chuyển sang /.test(e.text)) && run.events.some((e) => /Đang chờ 1 giây rồi thử lại/.test(e.text)), "dòng tiến trình nói đúng lý do chuyển model", JSON.stringify(run.events.map((e) => e.text)));
 
-  console.log("1b. Không chạy lại khi lượt đã làm việc có tác động");
-  run = await runIt({ model: "auto", text: `Viết code Python in số 5 [mock:quotaonce] #tool=run_code #args={"language":"python","code":"print(5)"}` });
-  ok(run.status === "error" && run.http === 429 && run.result.partialWork === true && !run.result.auto?.fallback && /Đã chạy công cụ/.test(run.result.text ?? ""), "đã chạy code rồi hết hạn mức: không chạy lại bằng model khác, giữ phần đã viết", JSON.stringify(run.result));
-  ok(run.result.switchTo?.model && run.result.trace?.some((t) => t.name === "run_code"), "giữ dấu vết công cụ, có gợi ý đổi model để làm tiếp", JSON.stringify(run.result));
+  console.log("1b. Đã làm việc có tác động rồi lỗi: model sau làm tiếp phần còn lại, không chạy lại từ đầu");
+  const code = `#tool=run_code #args={"language":"python","code":"print(5)"}`;
+  run = await runIt({ model: "auto", text: `Viết code Python in số 5 [mock:quotaonce] ${code}` });
+  const codeRuns = (run.result.trace ?? []).filter((t) => t.name === "run_code").length;
+  ok(run.status === "done" && run.result.auto?.fallback && /^Đã chạy công cụ/.test(run.result.text ?? ""),
+    "hết hạn mức sau khi chạy code: Tự động bàn giao cho model khác, giữ phần đã viết ở đầu", JSON.stringify(run.result));
+  ok(codeRuns === 1,
+    "model sau nhận khối bàn giao và không chạy lại code (dấu vết chỉ một lần run_code)", JSON.stringify(run.result));
+  ok(RN.getRun(run.id, user.id).events.some((e) => /chuyển phần còn lại sang /.test(e.text)),
+    "dòng tiến trình nói rõ phần còn lại được chuyển");
   run = await runIt({ model: "auto", text: `Viết bài thơ về mùa thu [mock:quotaonce] #tool=update_plan #args={"items":[{"content":"A","status":"in_progress"}]}` });
   ok(run.status === "done" && run.result.auto?.fallback, "chỉ dùng công cụ không có tác động rồi hết hạn mức: chuyển model được", JSON.stringify(run.result));
   ok(!RN.getRun(run.id, user.id).events.some((e) => /chạy lại/.test(e.text)), "lượt không bị ghi nhận là đã có tác động");
@@ -94,6 +100,61 @@ try {
   ok(r.s === 200 && r.j.model !== "sub-claude/opus", "Tự động không chọn Opus đang hết hạn mức", JSON.stringify({ s: r.s, m: r.j.model }));
   r = await post({ model: "sub-codex/default", text: "chào" });
   ok(r.s === 200 && !r.j.switchTo, "lượt chạy được: không có gợi ý nào", JSON.stringify(r.j));
+
+  console.log("2b. Synchro Code (CLI): nhắn thêm khi CLI đang nghĩ thì cắt bước đó, làm tiếp cùng phiên với tin mới");
+  {
+    const { agentcore: AC } = await loadTs(["agentcore"]);
+    const box = [], key = `${user.id}:steer-code`, ev = [], ctl = new AbortController();
+    AC.agentInbox.set(key, box);
+    const d = fs.mkdtempSync(path.join(tmp, "code-"));
+    const t0 = Date.now();
+    const run = AC.runPlanAgent({
+      user, model: "sub-claude/haiku", conv: "code-steer", system: "Bạn là agent viết code.",
+      messages: [{ role: "user", content: "Sửa lỗi đăng nhập #slow" }], u: user.id, d, skills: [], scripts: false,
+      tools: [], emit: (e) => ev.push(e), signal: ctl.signal, inbox: () => box.splice(0), wake: AC.inboxWake(box),
+    });
+    await sleep(900);
+    const queued = AC.pushAgentInbox(key, "Nhớ giữ nguyên trang quên mật khẩu");
+    const out = await run;
+    const ms = Date.now() - t0;
+    AC.agentInbox.delete(key);
+    // CLI giả lập ghi lượt mang tin nhắn thêm vào thư mục cấu hình của tài khoản (đường dẫn tùy bản cài):
+    // tìm trong HOME.
+    const logs = fs.readdirSync(HOME, { recursive: true }).filter((f) => f.endsWith("mock-claude-followups.log"));
+    const lines = logs.flatMap((f) => fs.readFileSync(path.join(HOME, f), "utf8").trim().split("\n"))
+      .map((l) => JSON.parse(l));
+    ok(queued && ev.some((e) => e.t === "steer" && /quên mật khẩu/.test(e.text)),
+      "tin nhắn thêm hiện trong nhật ký lượt", JSON.stringify(ev));
+    ok(ms < 2900 && /user_followup|quên mật khẩu|Claude/i.test(out.text ?? ""),
+      `không chờ CLI nghĩ xong (3 giây): lượt xong sau ${ms} ms`, JSON.stringify({ ms, out }));
+    ok(lines.some((l) => l.resume), "lượt làm tiếp chạy --resume đúng phiên (không mở phiên mới)",
+      JSON.stringify(lines));
+    ok(AC.pushAgentInbox(key, "x") === false, "hết lượt: tin nhắn thêm gửi thành lượt mới (queued false)");
+    // Codex: tin đi thẳng vào lượt đang chạy (turn/steer), không cắt; nhật ký hiện tin sau phần model đã viết.
+    const cbox = [], cev = [];
+    AC.agentInbox.set(key, cbox);
+    // within: ngữ cảnh của việc nền (Autopilot, taskagent.ts): tin tới từ yêu cầu HTTP khác phải được ghi trong đó.
+    let inCtx = 0, steerInCtx = false, depth = 0;
+    const within = (f) => { inCtx++; depth++; try { return f(); } finally { depth--; } };
+    const crun = AC.runPlanAgent({
+      user, model: "sub-codex/default", conv: "code-steer-cx", system: "Bạn là agent viết code.",
+      messages: [{ role: "user", content: "[mock:slowcodex] sửa lỗi" }], u: user.id, d, skills: [], scripts: false,
+      tools: [], signal: ctl.signal, inbox: () => cbox.splice(0), wake: { ...AC.inboxWake(cbox), within },
+      emit: (e) => { if (e.t === "steer" && depth > 0) steerInCtx = true; cev.push(e); },
+    });
+    let sent = false;
+    for (let i = 0; i < 80 && !sent; i++) {
+      await sleep(50);
+      if (cev.length || i > 20) sent = AC.pushAgentInbox(key, "Thêm kiểm thử đăng nhập");
+    }
+    const cout = await crun;
+    AC.agentInbox.delete(key);
+    ok(sent && /nhắn thêm giữa lượt: Thêm kiểm thử đăng nhập/.test(cout.text ?? "")
+      && cev.some((e) => e.t === "steer"), "Codex: tin vào thẳng lượt đang chạy, model trả lời cả tin đó",
+    JSON.stringify({ sent, cout, cev }));
+    ok(inCtx > 0 && steerInCtx, "tin nhắn thêm giữa lượt được ghi trong ngữ cảnh của việc (within)",
+      JSON.stringify({ inCtx, steerInCtx }));
+  }
 
   console.log("3. Hết cả gói");
   r = await post({ model: "sub-claude/haiku", text: "chào [mock:quota]" });

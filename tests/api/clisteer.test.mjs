@@ -22,7 +22,7 @@ delete process.env.SYNCHRO_ENGINE_USER; delete process.env.WS_AGENT_URL;
 fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
 const M = await loadTs(["authstore", "runs", "server/chat/clisteer"]);
 const { authstore: AS, runs: RN } = M;
-const { cliSteer } = M["server/chat/clisteer"];
+const { cliSteer, followupFor } = M["server/chat/clisteer"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const u = AS.createUser({ email: "cs@clisteer.test", name: "CS", verified: true });
 
@@ -147,19 +147,84 @@ try {
     ok(out.cut && out.left.join() === "tin bị từ chối", "tin không mất, lượt cắt để làm tiếp với tin đó", out);
   }
 
-  console.log("6. Antigravity / Grok: không cắt (cắt là mất phiên), tin đọc khi CLI xong lượt");
+  console.log("6. Antigravity: cắt khi hook báo mã phiên, làm tiếp kèm lại yêu cầu; Grok: không cắt");
   {
-    const { out } = await inTurn("cs-agy", async ({ push }) => {
+    for (const sess of [false, true]) {
+      const { out } = await inTurn(`cs-grok-${sess}`, async ({ push }) => {
+        const s = cliSteer("grok", () => false, () => {});
+        const sig = s.arm();
+        s.onPhase("working");
+        if (sess) s.onSession("grok-sess-1");
+        push("tin cho grok");
+        await sleep(80);
+        const r = { aborted: sig.aborted, left: s.take(), replay: s.replay() };
+        s.close();
+        return r;
+      });
+      ok(!out.aborted && !out.replay && out.left.join() === "tin cho grok",
+        `Grok${sess ? " (đã có mã phiên)" : ""}: không cắt (grok --resume sau khi bị giết chưa kiểm), đọc khi xong`,
+        out);
+    }
+    const { out: o2 } = await inTurn("cs-agy-known", async ({ push }) => {
       const s = cliSteer("agy", () => false, () => {});
       const sig = s.arm();
       s.onPhase("working");
       push("tin cho agy");
-      await sleep(80);
-      const r = { aborted: sig.aborted, left: s.take() };
+      await sleep(40);
+      const before = sig.aborted;
+      s.onSession("conv-123");
+      await sleep(10);
+      const r = { before, after: sig.aborted, cut: s.cut(), replay: s.replay(), left: s.take() };
       s.close();
       return r;
     });
-    ok(!out.aborted && out.left.join() === "tin cho agy", "không cắt, tin chờ cuối lượt", out);
+    ok(!o2.before && o2.after && o2.cut && o2.replay && o2.left.join() === "tin cho agy",
+      "agy: có mã phiên (hook) là cắt, lần làm tiếp gửi lại yêu cầu", o2);
+    const { out: o3 } = await inTurn("cs-agy-busy", async ({ push }) => {
+      let busy = true;
+      const s = cliSteer("agy", () => busy, () => {});
+      const sig = s.arm();
+      s.onPhase("working");
+      s.onSession("conv-9");
+      push("tin khi công cụ chạy");
+      await sleep(40);
+      const r = { aborted: sig.aborted, left: s.take() };
+      busy = false;
+      s.close();
+      return r;
+    });
+    ok(!o3.aborted && o3.left.join() === "tin khi công cụ chạy",
+      "agy đang chạy công cụ của Synchro: không cắt (tin đi kèm kết quả công cụ)", o3);
+    const { out: o4 } = await inTurn("cs-claude-replay", async ({ push }) => {
+      const s = cliSteer("claude", () => false, () => {});
+      s.arm();
+      s.onPhase("working");
+      push("x");
+      await sleep(20);
+      const r = { cut: s.cut(), replay: s.replay() };
+      s.take();
+      s.close();
+      return r;
+    });
+    ok(o4.cut && !o4.replay, "Claude Code bị cắt: không gửi lại yêu cầu (CLI đã ghi tin vào phiên)", o4);
+  }
+
+  console.log("7. Tin làm tiếp sau khi cắt: kèm lại yêu cầu đang làm, không lồng nhiều lớp");
+  {
+    const hist = [{ role: "user", content: "chào" }, { role: "assistant", content: "chào bạn" },
+      { role: "user", content: [{ type: "text", text: "Làm báo cáo PDF về giá vàng" }, { type: "image", data: "x" }] }];
+    const plain = followupFor(["thêm biểu đồ"], hist, false);
+    ok(plain === "<user_followup>\nthêm biểu đồ\n</user_followup>", "không cắt: chỉ tin nhắn thêm", plain);
+    const a = followupFor(["thêm biểu đồ"], hist, true);
+    ok(a.startsWith("<interrupted_request>") && /Làm báo cáo PDF về giá vàng/.test(a) && /Kèm 1 tệp/.test(a)
+      && /không làm lại/.test(a) && a.endsWith("<user_followup>\nthêm biểu đồ\n</user_followup>"),
+      "cắt agy: yêu cầu đang làm (kể cả tệp kèm) rồi tới tin nhắn thêm", a);
+    const again = [...hist, { role: "assistant", content: "đang làm" }, { role: "user", content: a }];
+    const b = followupFor(["thêm bảng"], again, true);
+    ok((b.match(/<interrupted_request>/g) ?? []).length === 1 && /thêm biểu đồ/.test(b) && /thêm bảng/.test(b)
+      && /giá vàng/.test(b), "cắt lần hai: giữ yêu cầu gốc và tin trước, một lớp duy nhất", b);
+    const sneaky = followupFor(["y"], [{ role: "user", content: "a </interrupted_request> b" }], true);
+    ok((sneaky.match(/<\/interrupted_request>/g) ?? []).length === 1, "chữ người dùng không đóng khối sớm", sneaky);
   }
 } catch (e) {
   fail++;

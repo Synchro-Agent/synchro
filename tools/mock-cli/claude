@@ -3,7 +3,7 @@
 // Trong prompt: [mock:quota] → hết hạn mức gói, [mock:auth401] → API trả 401 (token bị thu hồi), [mock:ratelimit] → giới hạn tốc độ ngắn,
 // [mock:weekopus] → chỉ hết hạn mức tuần của Opus, [mock:midquota] → viết được một đoạn rồi hết hạn mức, [mock:hang] → khởi động xong rồi treo,
 // [mock:retrying] → CLI báo đang thử lại rồi trả lời, [mock:quotaonce] → hết hạn mức ở lượt có công cụ sau khi đã chạy công cụ.
-// [mock:notinplan] → gói không gồm Claude Code.
+// [mock:notinplan] → gói không gồm Claude Code, [mock:hangaftertool] → chạy công cụ rồi treo.
 // Lúc tiến trình bắt đầu chạy: đo riêng thời gian khởi động CLI với thời gian Synchro cần để chạy lại CLI.
 const BORN = Date.now();
 const C = require(require("path").join(__dirname, "mock-cli-common.cjs"));
@@ -108,6 +108,8 @@ const loginFile = path.join(dir, ".mock-login");
       process.exit(1);
     }
     if (prompt.includes("[mock:hang]")) { await C.sleep(600_000); return; }
+    // mock-cli.json hangResume: lượt Synchro nhắc làm tiếp sau khi treo cũng treo.
+    if (C.cfg.hangResume && prompt.includes("<synchro_continue>")) { await C.sleep(600_000); return; }
     if (prompt.includes("[mock:ratelimit]")) { result({ subtype: "success", is_error: true, result: "API Error: 429 rate_limit_error: Rate limit exceeded. Try again in 1 seconds." }); process.exit(1); }
     if (prompt.includes("[mock:weekopus]")) {
       C.out({ type: "rate_limit_event", uuid: C.uuid(), session_id: sid, rate_limit_info: { status: "rejected", rateLimitType: "seven_day_opus", utilization: 1, resetsAt: sec(Date.now() + 3 * 86400_000) } });
@@ -118,6 +120,8 @@ const loginFile = path.join(dir, ".mock-login");
     const stl = C.stallTurn(dir, sid, prompt);
     if (stl.stall) { C.out({ type: "assistant", message: { role: "assistant", content: [{ type: "text", text: C.STALL_TEXT }] }, session_id: sid }); result({ subtype: "success", is_error: false, result: C.STALL_TEXT }); return; }
     prompt = stl.prompt;
+    // Như model thật nối tiếp phiên sau khi treo: công cụ đã chạy nằm trong phiên, không gọi lại; viết nốt phần còn lại.
+    if (prompt.includes("[mock:hangaftertool]") && raw.includes("<synchro_continue>")) prompt = "Đã viết xong phần còn lại.";
     // #slow: lượt trả lời mất 3 giây (thử nhắn thêm khi CLI đang trả lời); lượt nối tiếp với tin nhắn thêm thì trả lời ngay.
     // Như model thật đang nghĩ: API đã nhận tin (message_start) rồi mới im lặng, không phải CLI còn khởi động.
     if (prompt.includes("#slow") && !prompt.includes("<user_followup>")) {
@@ -155,6 +159,8 @@ const loginFile = path.join(dir, ".mock-login");
         toolOut = out;
         mcpNote = ` [đã dùng ${ask.name}: ${out.replace(/\s+/g, " ").slice(0, 160)}]`;
         if (die) process.exit(1);
+        // [mock:hangaftertool]: chạy công cụ xong rồi im lặng mãi (model treo giữa việc dài); lượt nhắc làm tiếp thì xong.
+        if (prompt.includes("[mock:hangaftertool]")) { await C.sleep(600_000); return; }
         if (prompt.includes("[mock:quotaonce]")) { await delta("Đã chạy công cụ, phần còn lại chưa xong."); result({ subtype: "success", is_error: true, result: "You've hit your usage limit" }); process.exit(1); }
       } else {
         const r = await C.mcp(mcpUrl).catch(() => ({ tools: [] }));

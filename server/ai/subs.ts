@@ -22,7 +22,7 @@ import type { Attachment, PlanStep, RateWindow, TurnRequest, WebSource } from ".
 import { friendlyError, redact, retryAfterMs } from "./errors";
 import { agyNativeImages, nativeStamp, removeFile, type ImgFile } from "./imagefiles";
 import { stallOf, waitText, watchLimits, type WatchState } from "./watchdog";
-import { helperVerdict, JOB_VIA, THROTTLED_JOBS } from "./helperquota";
+import { CONT_JOB, helperVerdict, JOB_VIA, THROTTLED_JOBS } from "./helperquota";
 import { codexServerRpc, prestartCodexServer } from "./codex_server";
 import { dropLiveBridge } from "../mcpbridge";
 import { CODE_AGENT, refusedScope } from "../../shared/codemodels";
@@ -864,12 +864,48 @@ async function subTurnWatched(o: SubTurn): Promise<SubResult> {
     try { return await subTurnInner(o); } finally { void watch.sweep(); }
   })();
   // Vừa đổi sang bản CLI mới (cập nhật hằng tuần): các lượt thật đầu tiên lỗi thì tự trả về bản trước (server/ai/cliupdate.ts).
-  if (c0) { const ok = classifyTurn(r); if (ok !== null) noteCliOutcome(c0, ok, ok ? "" : String(r.json.detail ?? r.json.error ?? ""), { uid: o.user.id, auth: r.status === 409 }); }
+  if (c0) {
+    const ok = classifyTurn(r, { tooled: !!o.mcp });
+    const denied = Array.isArray(r.json.denied) ? `chặn công cụ ${r.json.denied.join(", ")}` : "";
+    const why = ok ? "" : String(r.json.detail ?? r.json.error ?? denied);
+    if (ok !== null) noteCliOutcome(c0, ok, why, { uid: o.user.id, auth: r.status === 409 });
+  }
   return r;
+}
+/** Lời nhắc làm tiếp sau khi CLI im lặng quá lâu giữa chừng (phiên đã được lưu ở điểm đó). */
+export const STALL_CONTINUE = `<synchro_continue>
+Lượt vừa rồi bị ngắt vì CLI không có tiến triển quá lâu. Làm tiếp từ chỗ đang dở trong cùng phiên này: không làm lại \
+bước đã xong (tệp đã tạo vẫn còn trong outputs/), chia việc lớn thành nhiều bước nhỏ, mỗi bước một lần gọi công cụ.
+</synchro_continue>`;
+/**
+ * Lượt chat / Code có công cụ mà CLI treo giữa chừng (đã làm được một phần): tự nhắc làm tiếp một lần trong đúng phiên
+ * đó trước khi báo lỗi hay để Tự động chuyển model. Phần chữ của hai lần được ghép; lần nhắc tính là lượt làm tiếp
+ * (job cont), không phải tin nhắn mới.
+ */
+async function runResumable(o: SubTurn): Promise<SubResult> {
+  const r = await runTurn(o);
+  const j = r.json as { resumable?: boolean; text?: string };
+  if (r.status !== 503 || !j.resumable || !o.mcp || o.signal?.aborted) return r;
+  const cli = subCli(o.model)!, msgs = (Array.isArray(o.messages) ? o.messages : []) as Msg[];
+  o.onStatus?.(`${SUB[cli].name} im lặng quá lâu giữa chừng, Synchro nhắc làm tiếp trong cùng phiên`);
+  const total = (o.total && o.total >= msgs.length ? o.total : msgs.length) + 2;
+  const said = String(j.text ?? "").trim() || "(đang làm dở)";
+  const next = [...msgs, { role: "assistant", content: said }, { role: "user", content: STALL_CONTINUE }];
+  const r2 = await runTurn({ ...o, messages: next, total, job: CONT_JOB });
+  // Lần nhắc ghi phiên với hai tin ẩn (phần đã viết, lời nhắc) mà bên gọi không biết: bên gọi coi lượt này là một câu
+  // trả lời, lượt sau của nó có lịch sử dài total - 2 + 2 tin. Ghi lại số tin theo cách đếm của bên gọi để lượt sau
+  // (tin nhắn thêm, câu hỏi tiếp) vẫn nối tiếp phiên đã giữ các bước công cụ, không mở phiên mới chỉ với chữ.
+  retagSession(o, cli, total + 1, total - 1);
+  const text = [String(j.text ?? "").trim(), String((r2.json as { text?: string }).text ?? "").trim()].filter(Boolean)
+    .join("\n\n");
+  // Lần nhắc cũng treo: không nhắc nữa (trả lỗi thật, giữ phần đã viết); bên gọi quyết định chuyển model hay báo lỗi.
+  const json = { ...r2.json, ...(text ? { text } : {}), resumed: true };
+  if (r2.status !== 200) delete (json as { resumable?: boolean }).resumable;
+  return { status: r2.status, json };
 }
 async function subTurnInner(o: SubTurn): Promise<SubResult> {
   // Lượt không thuộc đoạn chat nào (đặt tên, chưng cất…) cũng không có gì nối tiếp: để lại lịch sử phiên thì không có đường nào xóa được khi người dùng xóa đoạn chat.
-  if (o.conv && !o.ephemeral) return runTurn(o);
+  if (o.conv && !o.ephemeral) return runResumable(o);
   const cli = subCli(o.model), seen = new Set<string>(), dirs: string[] = [];
   try { return await runTurn({ ...o, conv: undefined, onSession: (id) => seen.add(id), onAttDir: (d) => dirs.push(d) }); }
   finally {
@@ -877,6 +913,13 @@ async function subTurnInner(o: SubTurn): Promise<SubResult> {
     // Tệp đính kèm của đoạn chat ẩn danh không được nằm lại máy chủ chờ dọn theo tuổi (7 ngày).
     for (const d of dirs) { try { await removeDir(d); } catch {} }
   }
+}
+/** Đổi số tin của phiên đã ghi (from → to); phiên đã bị lượt khác ghi đè thì để nguyên. */
+function retagSession(o: SubTurn, cli: Cli, from: number, to: number) {
+  const conv = o.conv && o.conv.length <= 64 ? o.conv : null;
+  if (!conv) return;
+  sessDb().prepare("UPDATE engine_sessions SET turns = ? WHERE user_id = ? AND conv = ? AND cli = ? AND turns = ?")
+    .run(to, o.user.id, conv, cli, from);
 }
 /** Ghi phiên CLI của đoạn chat: lượt sau có lịch sử dài đúng `turns` - 1 tin thì nối tiếp phiên này. */
 function saveSession(d: ReturnType<typeof sessDb>, uid: string, conv: string, cli: Cli, session: string, turns: number,
@@ -1026,8 +1069,19 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
   const partial = text ? { text } : {};
   if (stalled && !o.signal?.aborted) {
     console.log(`[timing] ${cli} ${run.model ?? "?"} ${run.effort ?? "-"} không có ${stalled === "first" ? "hoạt động đầu tiên" : "tiến triển"}: dừng lượt ${Object.entries(tm).map(([k, v]) => `${k}=${v}`).join(" ")}`);
+    // Điểm lưu: CLI đã làm việc trong phiên này (chữ, công cụ) rồi mới im lặng. Ghi phiên như lượt xong để lần làm tiếp
+    // (subTurnInner: tự nhắc một lần, hoặc người dùng nhắn "tiếp tục") nối tiếp đúng phiên, không mất phần đã làm.
+    const worked = tm.active !== undefined || tm.text !== undefined || ws.alive > T0;
+    const resumable = !!(conv && session && worked);
+    if (resumable) {
+      const tooled = searched || ws.alive > T0 || (resume ? prev?.tooled !== 0 : false);
+      saveSession(d, o.user.id, conv!, cli, session!, total + 1, tooled, [...sysHad, ...sysNow.map(sysMark)]);
+    }
     // noRetry: thử lại nguyên lượt này chỉ khiến người dùng chờ thêm chừng ấy; chế độ Tự động chuyển model ngay.
-    return { status: 503, json: { error: stalled === "first" ? `${SUB[cli].name} không phản hồi sau ${waitText(lim.first)}. Hãy thử lại hoặc chọn model khác.` : `${SUB[cli].name} không có tiến triển trong ${waitText(lim.idle)}. Hãy nhắn "tiếp tục" hoặc chọn model khác.`, stalled: true, noRetry: true, ...partial } };
+    const error = stalled === "first"
+      ? `${SUB[cli].name} không phản hồi sau ${waitText(lim.first)}. Hãy thử lại hoặc chọn model khác.`
+      : `${SUB[cli].name} không có tiến triển trong ${waitText(lim.idle)}. Hãy nhắn "tiếp tục" hoặc chọn model khác.`;
+    return { status: 503, json: { error, stalled: true, noRetry: true, ...(resumable ? { resumable: true } : {}), ...partial } };
   }
   console.log(`[timing] ${cli} ${run.model ?? "?"} ${run.effort ?? "-"} resume=${resume ? 1 : fork ? "fork" : 0}${o.fast ? " fast=1" : ""}${poolState ? ` pool=${poolState}` : ""}${o.job ? ` job=${o.job}` : ""}${wait === null ? "" : ` wait=${wait}`} chunks=${chunks} sysKB=${Math.round(Buffer.byteLength(o.system ?? "") / 1024)} promptKB=${Math.round(Buffer.byteLength(prompt) / 1024)} ${Object.entries(tm).map(([k, v]) => `${k}=${v}`).join(" ")}`);
   // Phiên ấm hỏng (bị xóa, hết hạn phía CLI): bỏ đi rồi chạy lại một lần bằng phiên mới.
