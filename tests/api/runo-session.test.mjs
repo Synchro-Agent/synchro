@@ -1,0 +1,133 @@
+// Phần thuần của ô soạn Runo (/code): lời dặn model của một lượt (chế độ, kiểu trả lời, nghiêm ngặt, lệnh /, luật dự
+// án, lượt không có workspace), @ nhắc đến, dán nhiều dòng, hàng chờ tin nhắn gửi trong lúc agent đang làm (tin không
+// bao giờ mất, không bao giờ thành lệnh dừng), làm gọn / xuất phiên, chép code block cuối, ước lượng ngữ cảnh.
+// Chạy không cần máy chủ: node tests/api/runo-session.test.mjs
+import { loadTs } from "../lib/ts.mjs";
+
+const { "ui/codespace/compose": C } = await loadTs(["ui/codespace/compose"]);
+let pass = 0, fail = 0;
+const ok = (c, n, x = "") => {
+  c ? pass++ : fail++;
+  console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(typeof x === "string" ? x : JSON.stringify(x)).slice(0, 400));
+};
+
+console.log("— lời dặn model");
+{
+  const base = { mode: "code", text: "sửa lỗi", style: "default" };
+  const plain = C.systemFor(base);
+  ok(!plain.includes(C.STRICT_SYS), "không nghiêm ngặt thì không dặn chỉ trả code");
+  ok(C.systemFor({ ...base, strict: true }).includes(C.STRICT_SYS), "⌘↵ (nghiêm ngặt) dặn chỉ trả code block");
+  ok(plain.includes(C.SECRET_NOTE), "lượt có workspace nhắc giữ nguyên khóa đã che");
+  const review = C.systemFor({ ...base, text: "/review đoạn này" });
+  ok(review.length > plain.length && C.slashSys("/review đoạn này"), "lệnh /review thêm lời dặn review");
+  ok(!C.slashSys("/reviewer"), "chữ chỉ bắt đầu giống lệnh thì không tính là lệnh");
+  ok(C.systemFor({ ...base, rule: "luôn dùng pnpm" }).includes("Luật dự án: luôn dùng pnpm"), "luật dự án vào lời dặn");
+  ok(C.systemFor({ ...base, style: "explain" }).length > plain.length, "kiểu trả lời Giải thích thêm lời dặn");
+  const auto = C.systemFor({ ...base, mode: "auto" });
+  ok(auto.includes("Gợi ý giai đoạn mở đầu"), "chế độ Tự động gợi ý giai đoạn mở đầu");
+  const noWs = C.systemFor({ ...base, noWs: true, ctx: [{ name: "a.ts", text: "const a = 1" }],
+    snips: [{ file: "a.ts", name: "a", code: "const a = 1" }] });
+  ok(noWs.includes(C.RULES_SYS) && noWs.includes("@Codebase") && noWs.includes("--- a.ts ---"),
+    "không workspace: quy tắc code block, đoạn @Codebase, tệp ngữ cảnh", noWs.slice(0, 300));
+  ok(!noWs.includes(C.SECRET_NOTE) && noWs.includes("<REDACTED_KEY_N>"),
+    "không workspace vẫn nhắc khóa đã che một lần");
+}
+
+console.log("— luật dự án");
+ok(C.ruleText({ preset: "custom", custom: "  dùng pnpm  " }) === "dùng pnpm", "luật tự viết bỏ khoảng trắng hai đầu");
+ok(C.ruleText({ preset: "none", custom: "" }) === "", "không có luật");
+ok(C.ruleText({ preset: "next", custom: "" }).includes("Next.js"), "bộ luật có sẵn");
+ok(C.ruleLabel({ preset: "none", custom: "" }) === "Không có luật", "nhãn khi không có luật");
+
+console.log("— nội dung tin");
+{
+  const u = C.userContent({ user: "Xem lỗi", hid: "Tìm nguyên nhân", atts: [{ name: "log", text: "Error: x" }] });
+  ok(u.startsWith("Xem lỗi") && u.includes("Tìm nguyên nhân") && u.includes("[log]\nError: x"),
+    "chữ, phần ẩn, đính kèm");
+  ok(C.sentNote([{ name: "src", folder: true }, { name: "a.png" }]).includes(".synchro/uploads/src/, "),
+    "tệp gửi kèm lượt trước: chỉ nhắc đường dẫn trong workspace");
+  ok(C.sentNote([]) === "", "không có tệp thì không nhắc");
+}
+
+console.log("— @ nhắc đến");
+{
+  ok(C.mentionAt("xem @ap", 7)?.q === "ap" && C.mentionAt("xem @ap", 7)?.start === 4, "đang gõ @ap");
+  ok(C.mentionAt("mail a@b", 8) === null, "@ giữa chữ (email) không phải nhắc đến");
+  ok(C.mentionAt("@", 1)?.q === "", "@ đầu ô");
+  const ctx = [
+    { id: 1, name: "src/api.ts", text: "export function login() {}\nconst logout = async () => {}", size: 50,
+      kind: "file" },
+    { id: 2, name: "docs.example.com/x", text: "…", size: 1, kind: "doc" },
+  ];
+  const all = C.mentionItems("", ctx);
+  const groups = new Set(all.map((x) => x.g));
+  ok(["File", "Folder", "Codebase", "Docs"].every((g) => groups.has(g)), "@ trống: tệp, thư mục, codebase, tài liệu",
+    [...groups]);
+  ok(!all.some((x) => x.label === "docs.example.com/x"), "tài liệu từ link không hiện như tệp");
+  const fns = C.mentionItems("log", ctx).filter((x) => x.g === "Hàm").map((x) => x.ins);
+  ok(fns.includes("api.ts#login") && fns.includes("api.ts#logout"), "@Function tìm hàm trong tệp", fns);
+  ok(!C.mentionItems("zzz", ctx).length, "không khớp gì thì không gợi ý");
+  ok(C.mentionItems("", []).map((x) => x.g).join() === "Docs", "chưa có tệp: vẫn thêm được tài liệu");
+  const r = C.insertMention("xem @ap rồi sửa", { q: "ap", start: 4 }, 7, "api.ts");
+  ok(r.text === "xem @api.ts  rồi sửa" && r.caret === 12, "chèn nhắc đến, con trỏ sau chỗ chèn", r);
+}
+
+console.log("— lệnh / và tài liệu");
+ok(C.slashItems("/re").map((x) => x.cmd).join() === "/review,/refactor", "gõ /re gợi ý /review và /refactor");
+ok(!C.slashItems("xem /re").length && !C.slashItems("/review x").length, "chỉ gợi ý khi ô chỉ có một từ /");
+ok(C.docName("docs.example.com/api") === "docs.example.com/api", "tên tài liệu từ link không có https");
+ok(C.docName("https://x.dev/") === "x.dev", "trang gốc chỉ lấy tên miền");
+
+console.log("— dán");
+{
+  ok(C.pasteAtt("a\nb\nc") === null, "đoạn ngắn để nguyên trong ô soạn");
+  const trace = "Error: boom\n" + Array.from({ length: 20 }, (_, i) => `    at f${i} (a.js:${i}:1)`).join("\n");
+  const t = C.pasteAtt(trace);
+  ok(t?.k === "error" && t.name.includes("21 dòng") && t.pills?.length > 0,
+    "stack trace dài thành thẻ lỗi kèm gợi ý", t);
+  const obj = Object.fromEntries(Array.from({ length: 20 }, (_, i) => ["k" + i, i]));
+  const json = C.pasteAtt(JSON.stringify(obj, null, 1));
+  ok(json?.k === "paste" && json.name.startsWith("JSON"), "JSON dài thành thẻ JSON", json?.name);
+  ok(C.errorAtt("a\nb\n").name.includes("2 dòng"), "log lỗi dán qua hộp riêng đếm đúng dòng");
+  const at = new Date(2026, 0, 1, 9, 8, 7);
+  ok(C.pastedName("image.png", "image/jpeg", at) === "anh-dan-090807.jpg", "ảnh dán đặt tên theo giờ");
+  ok(C.pastedName("chup.png", "image/png", at) === "chup.png", "tệp có tên thật giữ nguyên tên");
+}
+
+console.log("— hàng chờ tin nhắn khi agent đang làm");
+{
+  const q = [
+    { id: 1, text: "thêm test", mode: "steer" }, { id: 2, text: "thêm test", mode: "steer" },
+    { id: 3, text: "sau đó deploy", mode: "later" },
+  ];
+  const d = C.steerDelivered(q, "thêm test");
+  ok(d.length === 2 && d[0].id === 2, "máy chủ nhận một tin: bỏ đúng một tin trùng chữ", d);
+  ok(C.steerDelivered(q, "khác") === q, "tin không có trong hàng chờ thì giữ nguyên");
+  const after = C.afterDone(q, ["thêm test", "tin máy chủ trả lại"], 100);
+  ok(after.every((x) => x.mode === "later") && after.length === 4, "lượt xong: mọi tin còn lại thành gửi sau", after);
+  ok(after[3].text === "tin máy chủ trả lại" && after[3].id === 100, "tin máy chủ trả lại vào cuối hàng chờ");
+  const ref = C.steerRefused(q, 1);
+  ok(ref[0].mode === "later" && ref[1].mode === "steer" && ref.length === 3,
+    "bị từ chối: tin thành gửi sau, không mất");
+  ok(C.nextLater(q)?.id === 3 && C.nextLater(C.steerRefused(q, 1))?.id === 1, "tin gửi sau đầu tiên đi trước");
+}
+
+console.log("— phiên");
+{
+  const path = [
+    { user: "Viết   hàm\nlogin", ai: "Đây:\n```ts\nconst a = 1;\n```\nvà\n```js\nlet b;\n```" },
+    { user: "Giải thích", ai: "Không có code" },
+  ];
+  const s = C.summaryText(path, [{ name: "src/api.ts" }]);
+  ok(s.includes("- Viết hàm login") && s.includes("Tệp trong ngữ cảnh: api.ts"), "làm gọn: tóm tắt yêu cầu và tệp", s);
+  const md = C.exportText(path, "Runo", (t) => t.toUpperCase());
+  ok(md.includes("## Runo") && md.includes("GIẢI THÍCH") && md.split("## Bạn").length === 3, "xuất .md đủ các lượt");
+  ok(C.lastCode(path) === "let b;", "⌘⇧C chép code block cuối cùng", C.lastCode(path));
+  ok(C.lastCode([{ user: "a", ai: "b" }]) === "", "không có code block thì không chép gì");
+  const u = C.ctxUse({ hist: 100_000, files: 20_000, sys: 10_000, draft: 0 });
+  ok(u.total === 130_000 && u.free === 0 && u.pct === 100, "vượt ngữ cảnh: còn trống 0, 100%", u);
+  ok(C.fmtK(950) === "950" && C.fmtK(1500) === "1.5k" && C.fmtK(2000) === "2k" && C.fmtK(128_000) === "128k", "số gọn");
+}
+
+console.log(`\n${pass} đạt, ${fail} lỗi`);
+process.exit(fail ? 1 : 0);

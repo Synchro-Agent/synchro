@@ -52,6 +52,36 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Không gửi được tin nhắn thêm. Thử lại sau khi lượt này xong.":
     "Couldn't send the extra message. Try again after this run finishes.",
   "Workspace chưa sẵn sàng.": "The workspace isn't ready yet.",
+  // Ô soạn: đính kèm, menu, bảng lệnh, bảng ngữ cảnh / mức dùng, tin chờ.
+  "Thư mục \"{name}\" trống": "Folder \"{name}\" is empty",
+  "Không nén được thư mục \"{name}\"": "Couldn't zip folder \"{name}\"",
+  "{n} dòng": "{n} lines",
+  "Bỏ {name}": "Remove {name}",
+  "Mọi loại tệp: tài liệu, hình ảnh, bảng tính, mã nguồn, .zip":
+    "Any file type: documents, images, spreadsheets, source code, .zip",
+  "Đang chuyển {name}…": "Converting {name}…",
+  "Luôn cho phép trong phiên này": "Always allowed in this session",
+  "Bỏ {n} quyền \"luôn cho phép\"": "Clear {n} \"always allow\" permissions",
+  "Chuyển chế độ": "Switch mode",
+  "Đổi luật ‹codeSpace›": "Change rules",
+  "Đã áp dụng: {name}": "Applied: {name}",
+  "Giao việc cho {name}… gõ @ để chọn tệp, / để chọn lệnh": "Give {name} a task… type @ for files, / for commands",
+  "↵ ghép vào việc đang làm · ⌘↵ gửi sau khi xong": "↵ add to the running task · ⌘↵ send after it finishes",
+  "Gửi · ⌘↵ chỉ trả về code": "Send · ⌘↵ code only",
+  "Thêm tệp và ngữ cảnh": "Add files and context",
+  "Gõ lệnh: đổi chế độ, đổi luật, tìm lịch sử, xuất .md…":
+    "Type a command: switch mode, change rules, search history, export .md…",
+  "Không có lệnh nào khớp": "No matching commands",
+  "Ngữ cảnh: {pct}% đã dùng": "Context: {pct}% used",
+  "{pct}% đã dùng": "{pct}% used",
+  "Bật/tắt {name}": "Toggle {name}",
+  "Còn {n} trước khi đầy": "{n} left before full",
+  "gói ‹codeSpace›": "plan",
+  "Hạn mức gọi": "Rate limit",
+  "Số dư API": "API balance",
+  "Tin chờ gửi": "Queued messages",
+  "Gửi sau ‹codeSpace›": "Send later",
+  "Bỏ tin này": "Remove this message",
 };
 // Tên riêng giữ nguyên ở cả hai ngôn ngữ: tên bốn giao diện của Prism và dòng ghi công.
 export const CODESPACE_SAME = [

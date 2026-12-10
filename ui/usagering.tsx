@@ -197,7 +197,8 @@ function useLimitAlerts(st: UsageState | null) {
 export const VENDOR_COLOR: Record<VendorUsage["vendor"] | "other", string> = { anthropic: "var(--vc-claude)", openai: "var(--vc-gpt)", google: "var(--vc-gemini)", xai: "var(--vc-grok)", deepseek: "var(--vc-deepseek)", other: "var(--vc-other)" };
 const planName = (sub?: SubUsage) => (sub?.plan ? tf("Gói {plan}", { plan: sub.plan }) : tr("Gói subscription"));
 // Mức đã dùng của một hãng (cửa sổ gần chạm nhất của gói; với khóa API: hạn mức gọi / số dư).
-const vendorPct = (v: VendorUsage) => v.mode === "plan" ? Math.max(0, ...(v.sub?.windows ?? []).map((w) => (w.status === "rejected" ? 100 : w.usedPct ?? 0)))
+export const vendorPct = (v: VendorUsage) => v.mode === "plan"
+  ? Math.max(0, ...(v.sub?.windows ?? []).map((w) => (w.status === "rejected" ? 100 : w.usedPct ?? 0)))
   : v.mode === "api" ? Math.max(0, v.rate?.pct ?? 0, v.credit?.pct ?? 0) : 0;
 export const hasApi = (st: UsageState | null) => !!st?.vendors?.some((v) => v.mode === "api");
 /** Antigravity còn màn hình làm quen lần đầu nên chưa đọc được bảng hạn mức. Gemini đã chạy được (ranAt) thì nói đúng như vậy: chat vẫn chạy, chỉ thiếu số hạn mức

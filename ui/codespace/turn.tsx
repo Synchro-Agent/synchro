@@ -140,7 +140,7 @@ export function Turn({ n, live, onAnswer, say, ws }: {
   const steps = n.steps ?? [];
   const running = live && !n.done;
   return (
-    <div className="cs-turn">
+    <div className="cs-turn" id={"cs-n" + n.id}>
       <div data-testid="user-input-step" className="cs-user">
         <div data-testid="user-message">
           <div data-testid="user-message-bubble" className="agy-user-bubble">

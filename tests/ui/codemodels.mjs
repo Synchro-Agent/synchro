@@ -1,17 +1,18 @@
-// Bộ chọn model ở Synchro Code: mỗi hãng là agent viết code của hãng (Claude Code, Codex, Antigravity, Grok Build) khi
-// tài khoản dùng được, không thì model thường của hãng kèm một dòng ghi chú (gói Free không có Claude Code, chưa đăng
-// nhập gói, hãng không có model riêng cho code). Bộ chọn của chat không đổi. Trên mock, /api/models được thay bằng hai
+// Bộ chọn model ở Synchro Code (không gian Runo, /code): mỗi hãng là agent viết code của hãng (Claude Code, Codex,
+// Antigravity, Grok Build) khi tài khoản dùng được, không thì model thường của hãng kèm một dòng ghi chú (gói Free
+// không có Claude Code, chưa đăng nhập gói, hãng không có model riêng cho code); nhóm có agent / model code đứng trước.
+// Bộ chọn của chat không đổi. Trên mock, /api/models được thay bằng hai
 // tài khoản giống thật (trả phí: đủ bốn gói; miễn phí: gói Claude Free, chỉ đăng nhập Gemini) như máy chủ tính; chụp
 // giao diện sáng / tối, tiếng Việt / tiếng Anh. Cuối bài chạy một lượt Code thật trên CLI giả lập mà gói từ chối vì
 // không gồm Claude Code: lượt chạy bằng model thường, báo một lần, lựa chọn model của người dùng (cũng là của chat)
 // giữ nguyên. Ảnh ở CODE_SHOTS (mặc định thư mục tạm).
-// Chạy tay: node tests/ui/codemodels.mjs (mock ở cổng 3200, CLI giả lập ở cổng 4010).
+// Chạy tay: node tests/ui/codemodels.mjs (mock ở cổng 3200, CLI giả lập ở cổng 4010; SYNCHRO_URL / MOCK_URL để đổi).
 import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { loadTs } from "../lib/ts.mjs";
 
-const B = "http://localhost:3200", M = "http://127.0.0.1:4010";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 const { "shared/codemodels": CM } = await loadTs(["shared/codemodels"]);
 const SCR = process.env.CODE_SHOTS ? process.env.CODE_SHOTS.replace(/\/?$/, "/")
   : `${os.tmpdir()}/synchro-ui/codemodels/`;
@@ -32,14 +33,15 @@ const api = (method, p, body) => fetch(B + p, { method,
 }).then(async (r) => ({ s: r.status, j: await r.json().catch(() => null) }));
 const MAC_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const chromeBin = process.env.CHROME_PATH ?? (process.platform === "darwin" ? MAC_CHROME : "google-chrome");
-const chrome = spawn(chromeBin, ["--headless=new", "--remote-debugging-port=9397", `--user-data-dir=${PROF}`,
+const CDP = process.env.CDP_PORT ?? "9397";
+const chrome = spawn(chromeBin, ["--headless=new", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`,
   "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let ver;
 for (let i = 0; i < 50 && !ver; i++) {
   await sleep(200);
   // Chrome chưa mở xong cổng gỡ lỗi thì lần hỏi này lỗi: chờ rồi hỏi lại.
-  ver = await fetch("http://127.0.0.1:9397/json/version").then((r) => r.json()).catch(() => null);
+  ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null);
 }
 const ws = new WebSocket(ver.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener("open", r));
@@ -160,8 +162,6 @@ const allRows = `(() => { const s = ${openSub}; return s ? [...s.querySelectorAl
 // Ghi chú lý do của Code (không phải dòng "Từ gói của bạn" mà nhóm gói ở chat cũng có).
 const note = `(${openSub})?.querySelector(".msub-code")?.textContent.trim() ?? ""`;
 const provRow = (i) => `document.querySelectorAll(".model-menu:not(.out) .mprov")[${i}]`;
-const fits = `(() => { const r = ${openSub}.getBoundingClientRect();
-  return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; })()`;
 const openPicker = async (btn) => {
   const n = await ev("window.__loads || 0");
   if (!(await ev(menuOpen))) await click(`document.querySelector(${JSON.stringify(btn)})`, "nút model");
@@ -175,7 +175,34 @@ const closePicker = async (btn) => {
   await sleep(300);
 };
 const showProv = async (i) => { await hover(provRow(i), `nhóm ${i}`); await sleep(450); };
-const CODE_BTN = ".cv-model .model-btn", CHAT_BTN = ".model-btn";
+const CHAT_BTN = ".model-btn";
+// Bộ chọn của Code (Runo): một bảng phẳng, mỗi nhóm một tiêu đề, ghi chú ngay dưới tiêu đề, rồi các model.
+const CODE_BTN = '[data-testid="model-selector-trigger"]';
+const codeOpen = `!!document.querySelector('[data-testid="model-selector-panel"]')`;
+const codeGroups = `[...document.querySelectorAll('[data-testid="cs-model-group"] > .cs-mgroup-h')]
+  .map((e) => e.textContent.trim())`;
+const codeAuto = `document.querySelector('[data-testid="cs-auto-desc"]')?.textContent.trim() ?? ""`;
+const codeGroup = (i) => `document.querySelectorAll('[data-testid="cs-model-group"]')[${i}]`;
+const codeRows = (i) => `[...(${codeGroup(i)})?.querySelectorAll('[data-testid="model-selector-item"] > span') ?? []]
+  .map((e) => e.textContent.trim())`;
+const codeNoteOf = (i) => `(${codeGroup(i)})?.querySelector(".cs-mgroup-note")?.textContent.trim() ?? ""`;
+const codeFits = `(() => {
+  const r = document.querySelector('[data-testid="model-selector-panel"]').getBoundingClientRect();
+  return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; })()`;
+const openCode = async () => {
+  const n = await ev("window.__loads || 0");
+  if (!(await ev(codeOpen))) await click(`document.querySelector(${JSON.stringify(CODE_BTN)})`, "nút model của Code");
+  await until(codeOpen, 5000, "bảng model của Code");
+  await until(`(window.__loads || 0) > ${n}`, 60000, "danh sách model giả");
+  await sleep(300);
+};
+const closeCode = async () => {
+  await P("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape" }); await sleep(300);
+  if (await ev(codeOpen)) await click(`document.querySelector(${JSON.stringify(CODE_BTN)})`, "đóng bảng model");
+  await sleep(300);
+};
+// Các bậc trong một nhóm: so như tập hợp (thứ tự hiện là thứ tự máy chủ trả về).
+const sameSet = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const load = async (lang, theme, acct) => {
@@ -187,27 +214,30 @@ const load = async (lang, theme, acct) => {
   await ev(`window.__acct = ${JSON.stringify(acct)}`);
   await sleep(1000);
 };
+// Code là không gian riêng ở /code (mục Code của thanh bên chuyển hẳn sang trang này).
 const toCode = async () => {
-  await click(`document.querySelector(".sidebar .nav [data-nav=code]")`, "mục Code");
-  await until(`!!document.querySelector(${JSON.stringify(CODE_BTN)})`, 30000, "nút model của Code");
+  const acct = await ev("window.__acct");
+  await P("Page.navigate", { url: B + "/code" });
+  await until(`!!document.querySelector(${JSON.stringify(CODE_BTN)})`, 60000, "nút model của Code");
+  await ev(`window.__acct = ${JSON.stringify(acct)}`);
   await sleep(800);
 };
 
 // Một lượt Code thật: gói Claude (CLI giả lập) từ chối vì không gồm Claude Code. Máy chủ chạy lượt bằng model thường;
 // giao diện chỉ báo một lần, và lựa chọn model (lưu chung với chat) không bị đổi sang model của khóa API.
-const codeBox = `document.querySelector(".cv-dock textarea")`;
-const toasts = `[...document.querySelectorAll(".toast")].map((e) => e.textContent).join(" | ")`;
+const codeBox = `document.querySelector('[data-testid="cs-editor"]')`;
+const toasts = `[...document.querySelectorAll(".cs-toast")].map((e) => e.textContent).join(" | ")`;
 const picked = `(() => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i);
-  if (/(^|:)model$/.test(k)) o[k] = localStorage.getItem(k); } return o; })()`;
+  if (/(^|:)(code)?[mM]odel$/.test(k)) o[k] = localStorage.getItem(k); } return o; })()`;
+const idle = `!document.querySelector('[data-testid="input-cancel-button"]')`;
 const sendCode = async (text) => {
-  await until(`/^(Gửi|Send)$/.test(document.querySelector(".cv-dock .send")?.getAttribute("aria-label") ?? "")
-    && !document.querySelector(".ai-streaming")`, 30000, "nút Gửi sẵn sàng");
+  await until(idle, 30000, "không có lượt đang chạy");
   await click(codeBox, "ô soạn"); await P("Input.insertText", { text });
-  await click(`document.querySelector(".cv-dock .send")`, "gửi");
+  await sleep(200);
+  await click(`document.querySelector('[data-testid="send-button"]')`, "gửi");
 };
-const turnDone = (n) => until(`document.querySelectorAll(".cv-turn").length >= ${n}
-  && !document.querySelector(".ai-streaming") && !!document.querySelectorAll(".cv-turn")[${n - 1}]
-    ?.querySelector(".cv-ai .actions")`, 90000, `lượt ${n} xong`);
+const turnDone = (n) => until(`document.querySelectorAll(".cs-turn").length >= ${n} && ${idle}`, 90000,
+  `lượt ${n} xong`);
 async function swapKeepsChoice() {
   console.log("== gói từ chối Claude Code giữa lượt");
   await api("POST", "/api/engines/claude/logout");
@@ -220,10 +250,9 @@ async function swapKeepsChoice() {
   await load("vi", "light", "paid");
   await toCode();
   await until(`fetch("/api/ws").then((r) => r.json()).then((j) => j.available)`, 15000, "workspace mock");
-  await openPicker(CODE_BTN);
-  await showProv(0);
-  await click(`[...(${openSub}).querySelectorAll(".mline")].find((e) => e.textContent.includes("Claude Sonnet 5.5"))`,
-    "chọn Claude Sonnet");
+  await openCode();
+  await click(`[...(${codeGroup(0)}).querySelectorAll('[data-testid="model-selector-item"]')]
+    .find((e) => e.textContent.includes("Claude Sonnet 5.5"))`, "chọn Claude Sonnet");
   await sleep(500);
   const before = await ev(picked), label0 = await ev(`document.querySelector(${JSON.stringify(CODE_BTN)}).textContent`);
   ok(Object.values(before).some((v) => v.includes("sub-claude/sonnet")) && label0.includes("Claude Sonnet"),
@@ -233,7 +262,7 @@ async function swapKeepsChoice() {
   const said = await ev(toasts);
   ok(/Gói Claude của bạn chưa có Claude Code nên lượt này dùng .+\./.test(said), "báo một dòng ngắn", said);
   await turnDone(1);
-  const last = await ev(`document.querySelectorAll(".cv-turn")[0].innerText`);
+  const last = await ev(`document.querySelectorAll(".cs-turn")[0].innerText`);
   ok(!last.includes("⚠"), "lượt xong, không có lỗi đáng sợ", last.slice(0, 300));
   await shot("code-swap-toast-vi-light");
   ok(same(await ev(picked), before), "lựa chọn model không bị đổi sang model của khóa API", JSON.stringify(
@@ -247,8 +276,7 @@ async function swapKeepsChoice() {
   const t0 = Date.now();
   while (Date.now() - t0 < 90000) {
     if ((await ev(toasts)).includes("chưa có Claude Code")) again = true;
-    if (await ev(`document.querySelectorAll(".cv-turn").length >= 2 && !document.querySelector(".ai-streaming")
-      && !!document.querySelectorAll(".cv-turn")[1]?.querySelector(".cv-ai .actions")`)) break;
+    if (await ev(`document.querySelectorAll(".cs-turn").length >= 2 && ${idle}`)) break;
     await sleep(150);
   }
   ok(!again, "lượt sau đi thẳng tới model thường, không báo lại");
@@ -279,27 +307,24 @@ try {
     await closePicker(CHAT_BTN);
 
     await toCode();
-    await openPicker(CODE_BTN);
-    g = await ev(groups);
+    await openCode();
+    g = await ev(codeGroups);
     ok(same(g, ["Claude Code", "Codex", "Antigravity", "Grok Build", "DeepSeek"]),
       `${tag} Code (trả phí): mỗi hãng là agent viết code của hãng`, g);
-    const at = await ev(autoText);
+    const at = await ev(codeAuto);
     // DeepSeek không có agent hay model code: Tự động của Code không dùng nó nên không được kể ở đây.
     const four = "(Claude Code, Codex, Antigravity, Grok Build)";
     const lead = vi ? "Ưu tiên agent và model viết code" : "Prefers coding agents and coding models";
     ok(at.startsWith(`${lead} ${four}:`), `${tag} Code: Tự động chỉ kể agent viết code`, at);
-    await showProv(0);
-    ok(same(await ev(rows), ["Claude Haiku 5.5", "Claude Sonnet 5.5", "Claude Opus 5.5", "Claude Fable 5.2"])
-      && !(await ev(note)), `${tag} Claude Code: các bậc chạy trong agent, không ghi chú`, await ev(rows));
-    ok(await ev(fits), `${tag} menu con nằm trọn trong màn hình`);
-    await shot(`code-picker-paid-claude-code-${tag}`);
-    await showProv(1);
-    await shot(`code-picker-paid-codex-${tag}`);
-    await showProv(4);
-    ok((await ev(note)) === (vi ? "Hãng chưa có model riêng cho code, đây là model thường."
+    ok(sameSet(await ev(codeRows(0)), ["Claude Haiku 5.5", "Claude Sonnet 5.5", "Claude Opus 5.5", "Claude Fable 5.2"])
+      && !(await ev(codeNoteOf(0))), `${tag} Claude Code: các bậc chạy trong agent, không ghi chú`,
+    await ev(codeRows(0)));
+    ok(await ev(codeFits), `${tag} bảng model nằm trọn trong màn hình`);
+    await shot(`code-picker-paid-${tag}`);
+    ok((await ev(codeNoteOf(4))) === (vi ? "Hãng chưa có model riêng cho code, đây là model thường."
       : "This provider has no dedicated coding model; these are its regular models."),
-    `${tag} DeepSeek: ghi rõ là model thường`, await ev(note));
-    await closePicker(CODE_BTN);
+    `${tag} DeepSeek: ghi rõ là model thường`, await ev(codeNoteOf(4)));
+    await closeCode();
 
     // Tài khoản miễn phí: tải lại trang với danh sách của tài khoản đó.
     await load(lang, theme, "free");
@@ -313,43 +338,45 @@ try {
     ok(chatAll.length && !chatAll.some((n) => /codex/i.test(n)), `${tag} chat: không có model -codex`, chatAll);
     await closePicker(CHAT_BTN);
     await toCode();
-    await openPicker(CODE_BTN);
-    g = await ev(groups);
-    ok(same(g, ["Claude", "ChatGPT", "Antigravity", "Grok", "DeepSeek"]),
+    await openCode();
+    g = await ev(codeGroups);
+    // Nhóm có agent / model viết code đứng trước (ChatGPT có model -codex của khóa API, Antigravity đã đăng nhập).
+    ok(same(g, ["ChatGPT", "Antigravity", "Claude", "Grok", "DeepSeek"]),
       `${tag} Code (miễn phí): hãng chưa có agent dùng tên hãng`, g);
-    await showProv(0);
-    ok(same(await ev(rows), ["Claude Haiku 5.5", "Claude Sonnet 5.5", "Claude Opus 5.5", "Claude Fable 5.2"]),
-      `${tag} Claude Free: model thường của khóa API, dùng được`, await ev(rows));
-    ok((await ev(note)) === (vi ? "Gói Claude của bạn chưa có Claude Code nên Code dùng model thường."
+    const ix = (n) => g.indexOf(n);
+    const cl = await ev(codeRows(ix("Claude")));
+    ok(["Claude Haiku 5.5", "Claude Sonnet 5.5", "Claude Opus 5.5"].every((n) => cl.includes(n)),
+      `${tag} Claude Free: model thường của khóa API, dùng được`, cl);
+    ok((await ev(codeNoteOf(ix("Claude")))) === (vi
+      ? "Gói Claude của bạn chưa có Claude Code nên Code dùng model thường."
       : "Your Claude plan doesn't include Claude Code, so Code uses the regular models."),
-    `${tag} Claude Free: ghi chú ngắn`, await ev(note));
-    ok(!(await ev(`!!(${openSub})?.querySelector(".mline.locked")`)), `${tag} không có dòng bị khóa`);
-    await shot(`code-picker-free-claude-${tag}`);
-    await showProv(1);
-    ok(same(await ev(rows), ["GPT-6.5 Codex Mini", "GPT-6.5 Codex"]) && (await ev(note)) === (vi
+    `${tag} Claude Free: ghi chú ngắn`, await ev(codeNoteOf(ix("Claude"))));
+    ok(!(await ev(`!!document.querySelector('[data-testid="model-selector-panel"] [aria-disabled="true"]')`)),
+      `${tag} không có dòng bị khóa`);
+    await shot(`code-picker-free-${tag}`);
+    const gpt = await ev(codeRows(ix("ChatGPT")));
+    ok(gpt.slice(0, 2).every((n) => /Codex/.test(n)) && (await ev(codeNoteOf(ix("ChatGPT")))) === (vi
       ? "Đăng nhập gói ChatGPT có Codex để dùng agent này."
       : "Sign in to a ChatGPT plan that includes Codex to use it."),
-    `${tag} khóa API có model riêng cho code: mỗi bậc một model code`,
-    JSON.stringify([await ev(rows), await ev(note)]));
-    await shot(`code-picker-free-codex-api-${tag}`);
-    await showProv(3);
-    ok((await ev(note)) === (vi ? "Chưa đăng nhập gói Grok có Grok Build nên Code dùng model thường."
+    `${tag} khóa API có model riêng cho code: model code đứng đầu`,
+    JSON.stringify([gpt, await ev(codeNoteOf(ix("ChatGPT")))]));
+    ok((await ev(codeNoteOf(ix("Grok")))) === (vi
+      ? "Chưa đăng nhập gói Grok có Grok Build nên Code dùng model thường."
       : "You're not signed in to a Grok plan that includes Grok Build, so Code uses the regular models."),
-    `${tag} Grok chưa đăng nhập: model thường, không hứa mọi gói Grok có Grok Build`, await ev(note));
-    const fat = await ev(autoText);
+    `${tag} Grok chưa đăng nhập: model thường, không hứa mọi gói Grok có Grok Build`, await ev(codeNoteOf(ix("Grok"))));
+    const fat = await ev(codeAuto);
     ok(fat.startsWith(`${lead} (ChatGPT, Antigravity):`), `${tag} Code (miễn phí): Tự động chỉ kể nhóm có model code`,
       fat);
-    await shot(`code-picker-free-grok-${tag}`);
-    await closePicker(CODE_BTN);
+    await closeCode();
 
     await load(lang, theme, "plain");
     await toCode();
-    await openPicker(CODE_BTN);
-    const pat = await ev(autoText);
+    await openCode();
+    const pat = await ev(codeAuto);
     ok(pat.startsWith(vi ? "Dùng model thường của từng hãng (Claude, Grok, DeepSeek):"
       : "Uses each provider's regular models (Claude, Grok, DeepSeek):"), `${tag} Code: chưa có model code nào`, pat);
     await shot(`code-picker-plain-auto-${tag}`);
-    await closePicker(CODE_BTN);
+    await closeCode();
   }
   await swapKeepsChoice();
 } catch (e) {

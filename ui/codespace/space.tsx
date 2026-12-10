@@ -25,6 +25,13 @@ import { useCodeSession, type Meta } from "./session";
 import { THEMES, bootPrism, prismSync, prismTheme, setDiffSession, setPrismTheme, type PrismTheme } from "./prism";
 
 const PRISM_SRC = "https://github.com/RMvdesi/obsidian-prism";
+// Ba gợi ý ở màn phiên mới: bấm thì điền sẵn câu vào ô soạn (chưa gửi), như khung Code cũ.
+const SUGGEST = [
+  { t: "Sửa lỗi đăng nhập", d: "Viết hàm login có xử lý lỗi", q: "Viết hàm login bằng TypeScript gọi /api/login" },
+  { t: "Dựng trang demo HTML", d: "Có nút bấm, chạy thử được ngay", q: "Tạo demo html có nút bấm để chạy thử" },
+  { t: "Lập kế hoạch kiến trúc", d: "Chia module, luồng dữ liệu",
+    q: "Lập kế hoạch kiến trúc cho app quản lý công việc" },
+];
 const LEGAL = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"];
 const NARROW = "(max-width: 860px)";
 function useNarrow() {
@@ -264,9 +271,11 @@ function Space() {
   }, [list, q, showArch]);
   const nArch = list.filter((c) => c.archived).length;
   const bypass = cp?.allowBypass !== false;
+  const [seed, setSeed] = useState<{ text: string; n: number }>();
   const composer = (home: boolean) => (
-    <Composer busy={s.busy} onSend={s.send} onSteer={s.steer} onStop={s.stop} model={model} setModel={setModel}
-      mode={s.perm.mode} setMode={s.setMode} bypass={bypass} say={say} home={home} />
+    <Composer s={s} model={model} setModel={setModel} bypass={bypass} say={say} home={home}
+      seed={home ? seed : undefined} onSeeded={() => setSeed(undefined)}
+      onNew={() => { go(null); say(tr("Đã tạo phiên mới")); }} />
   );
   // Bám đáy: đo "đang ở đáy" lúc người dùng cuộn (không phải sau khi nội dung mới đã làm khung cao thêm, lúc đó thẻ
   // duyệt hay đầu ra dài đã đẩy đáy đi xa), rồi mỗi lần cột hội thoại đổi chiều cao thì kéo xuống nếu vẫn đang bám.
@@ -378,6 +387,13 @@ function Space() {
                   <CodeMark size={30} />
                   <span className="home-greeting-title">{tr("Hôm nay bạn muốn xây gì?")}</span></h1>
                 {composer(true)}
+                <div className="cs-tips">
+                  {SUGGEST.map((x) => (
+                    <button key={x.t} type="button" className="agy-tip-card cs-tip" data-testid="cs-suggest-card"
+                      onClick={() => setSeed({ text: tr(x.q), n: Date.now() })}>
+                      <b>{tr(x.t)}</b><span className="cs-muted">{tr(x.d)}</span></button>
+                  ))}
+                </div>
                 <p className="cs-hint">
                   {tf("{name} làm việc trong workspace riêng của bạn: đọc, sửa tệp và chạy lệnh.",
                     { name: codeSpaceName() })}
