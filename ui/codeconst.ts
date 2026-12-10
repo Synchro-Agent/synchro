@@ -1,4 +1,5 @@
-// Chế độ làm việc, bộ luật có sẵn và lời dặn model của Synchro Code: tách khỏi codeview.tsx (nặng) vì Cài đặt và
+// Chế độ làm việc, bộ luật có sẵn và lời dặn model của Synchro Code: tách khỏi các thành phần
+// giao diện (nặng) vì Cài đặt và
 // không gian Code riêng (/code) cũng cần, và hai nơi gửi lượt phải dặn model y như nhau.
 import type { AStep } from "./agentui";
 export const MODES = [

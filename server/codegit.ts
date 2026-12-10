@@ -11,8 +11,10 @@ import { exec } from "./workspace";
 const str = (v: unknown, max = 500) => (typeof v === "string" ? v.slice(0, max) : "");
 
 type GitFile = { path: string; status: string; add: number; del: number };
+// Tên nhánh đọc bằng symbolic-ref: repo mới chưa có commit (workspace trống) vẫn ra đúng tên thay vì "HEAD";
+// HEAD tách rời thì lấy mã commit ngắn.
 const STATUS_SH = `if [ ! -d .git ]; then echo "##NOGIT"; exit 0; fi
-echo "##B $(git rev-parse --abbrev-ref HEAD 2>/dev/null)"
+echo "##B $(git symbolic-ref --short -q HEAD 2>/dev/null || git rev-parse --short HEAD 2>/dev/null)"
 echo "##R $(git remote get-url origin 2>/dev/null | sed -E 's#https://[^@/]*@#https://#')"
 echo "##A $(git rev-list --count @{u}..HEAD 2>/dev/null || echo -)"
 git status --porcelain=v1 -uall 2>/dev/null | head -500 | sed 's/^/##S /'

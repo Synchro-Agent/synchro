@@ -1,10 +1,12 @@
 // Phần thuần của ô soạn Runo (/code): lời dặn model của một lượt (chế độ, kiểu trả lời, nghiêm ngặt, lệnh /, luật dự
 // án, lượt không có workspace), @ nhắc đến, dán nhiều dòng, hàng chờ tin nhắn gửi trong lúc agent đang làm (tin không
-// bao giờ mất, không bao giờ thành lệnh dừng), làm gọn / xuất phiên, chép code block cuối, ước lượng ngữ cảnh.
+// bao giờ mất, không bao giờ thành lệnh dừng), làm gọn / xuất phiên, chép code block cuối, ước lượng ngữ cảnh; khung
+// workspace (chạy code block bằng gì, Auto-Fix tối đa 3 lần, độ rộng khung, tên nhánh).
 // Chạy không cần máy chủ: node tests/api/runo-session.test.mjs
 import { loadTs } from "../lib/ts.mjs";
 
-const { "ui/codespace/compose": C } = await loadTs(["ui/codespace/compose"]);
+const { "ui/codespace/compose": C, "ui/codespace/work": W } =
+  await loadTs(["ui/codespace/compose", "ui/codespace/work"]);
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => {
   c ? pass++ : fail++;
@@ -149,6 +151,45 @@ console.log("— luồng hội thoại");
     "Inline Edit gửi câu nhờ, đoạn trích và lời dặn có đường dẫn để so Diff", ie);
   ok(C.fmtDur(0) === "0s" && C.fmtDur(12_400) === "12s" && C.fmtDur(185_000) === "3m 05s", "thời gian làm của lượt");
   ok(C.PAGE_TURNS >= 20, "luồng dài hiện dần theo trang");
+}
+
+console.log("— khung soạn / chạy thử và workspace");
+{
+  ok(W.tierOf("python", "print(1)") === "pyodide" && W.tierOf("html", "<p>") === "frame",
+    "Python chạy Pyodide, HTML ở khung");
+  ok(W.tierOf("js", "console.log(1)") === "frame", "JS thuần chạy ngay trong khung xem trước");
+  ok(W.tierOf("js", "const fs = require('fs')") === "webcontainer"
+    && W.tierOf("javascript", "import x from 'y'\nx()") === "webcontainer",
+  "JS cần Node (require / import) chạy WebContainer");
+  ok(!W.runnable("rust") && W.runnable("PY") && W.runnable("html"), "chỉ HTML, JS, Python có nút chạy");
+  const p = W.panelFor({ lang: "html", code: "<b>x</b>", name: "a.html", run: true });
+  ok(p.tab === "preview" && p.runnable, "Chạy thử mở thẳng thẻ Xem trước", p);
+  ok(W.panelFor({ lang: "rust", code: "fn main(){}", name: "m.rs", run: true }).tab === "code",
+    "khối không chạy được thì mở thẻ Mã dù bấm Chạy thử");
+  const doc = W.previewDoc("js", "console.log('</script><b>')");
+  ok(!doc.includes("console.log('</script>") && doc.includes("<\\/script"),
+    "JS có </script> không phá khung xem trước");
+  ok(W.previewDoc("html", "<p>hi</p>").endsWith("<p>hi</p>") && W.previewDoc("html", "").includes("nx:\"err\""),
+    "HTML chạy nguyên, có móc báo lỗi cho Auto-Fix");
+  const fp = W.fixPrompt("app.js", "TypeError: x", "let a");
+  ok(fp.includes("TypeError: x") && fp.includes("let a") && fp.includes("app.js"),
+    "lời nhờ sửa kèm lỗi, code và tên khối");
+  const fixed = W.fixedPanel([{ lang: "js", code: "1" }, { lang: "md", code: "x" }, { lang: "python", code: "2" }], 2);
+  ok(fixed?.code === "2" && fixed.fix === 2 && fixed.tab === "preview" && fixed.name === "fixed.py",
+    "sửa xong: khối chạy được cuối cùng mở lại và chạy, đếm lần sửa", fixed);
+  ok(W.fixedPanel([{ lang: "md", code: "x" }], 1) === null, "câu trả lời không có khối chạy được thì giữ khung cũ");
+  ok(!W.autoFixAgain(undefined) && W.autoFixAgain(1) && W.autoFixAgain(2) && !W.autoFixAgain(W.MAX_FIX)
+    && W.MAX_FIX === 3,
+    "Auto-Fix tự chạy tiếp tới tối đa 3 lần, lần đầu do người dùng bấm");
+  ok(W.clampPaneW(100, 1400) === 320 && W.clampPaneW(2000, 1400) === 1020 && W.clampPaneW(2000, 1400, 300) === 720,
+    "khung bên phải không hẹp hơn 320px, luôn chừa 380px cho hội thoại và bảng tổng quan");
+  ok(W.clampPaneW(560, 600) === 320, "màn hẹp: khung vẫn đủ 320px");
+  const d = new Date("2026-12-10T08:00:00Z");
+  ok(W.branchDefault("team/", d) === "team/2026-12-10" && W.branchDefault("", d) === "synchro/2026-12-10",
+    "tên nhánh gợi ý: tiền tố trong Cài đặt cộng ngày");
+  ok(W.okBranch("feat/login-2") && !W.okBranch("a..b") && !W.okBranch("-x") && !W.okBranch("có dấu") && !W.okBranch(""),
+    "tên nhánh hợp lệ theo đúng điều kiện của máy chủ");
+  ok(W.repoShort("acme/web") === "web" && W.repoShort("solo") === "solo", "đầu khung ghi tên repo gọn");
 }
 
 console.log(`\n${pass} đạt, ${fail} lỗi`);

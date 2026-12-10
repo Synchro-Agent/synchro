@@ -255,7 +255,7 @@ export const VI2EN: Record<string, string> = {
   "Dữ liệu của tài khoản này vẫn được giữ trên thiết bị cho lần đăng nhập sau.": "This account's data is kept on this device for the next time you sign in.",
   "Xóa dữ liệu trên thiết bị này": "Clear data on this device",
   "Đoạn chat, dự án và bản nháp của tài khoản này được xóa khỏi trình duyệt. Đăng nhập lại thì tải về từ máy chủ.": "This account's chats, projects and drafts are removed from this browser. Sign in again to download them from the server.",
-  "Phiên Code chỉ lưu trên thiết bị này (chưa bật Đồng bộ phiên ở Cài đặt → Synchro Code) cũng sẽ bị xóa.": "Code sessions saved only on this device (session sync is off in Settings → Synchro Code) will be deleted too.",
+  "Phiên Code chỉ lưu trên thiết bị này (chưa bật Đồng bộ phiên ở Cài đặt của không gian Code) cũng sẽ bị xóa.": "Code sessions saved only on this device (session sync is off in the Code space Settings) will be deleted too.",
   "Một số đoạn chat hoặc phiên Code chưa lên được máy chủ (mất mạng hoặc máy chủ lỗi). Xóa bây giờ sẽ mất phần đó. Bỏ chọn ô trên để giữ lại trên thiết bị này.": "Some chats or Code sessions haven't reached the server yet (no connection or a server error). Clearing now will lose them. Uncheck the box above to keep them on this device.",
   "Đang lưu lên máy chủ…": "Saving to the server…",
   "Vẫn xóa và đăng xuất": "Clear anyway and log out",

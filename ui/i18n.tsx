@@ -46,6 +46,8 @@ export const LANG_NAMES: Record<Lang, string> = { vi: "Tiếng Việt", en: "Eng
 export function tr(s: string, lang: Lang = cur): string {
   return trWith(dicts[lang], s, lang);
 }
+/** Đoạn nhiều câu: mỗi câu là một khóa riêng (khóa ngắn, dòng mã gọn), dịch từng câu rồi nối bằng dấu cách. */
+export const trs = (...s: string[]): string => s.map((x) => tr(x)).join(" ");
 /** Chữ máy chủ lưu sẵn (tiêu đề / lời thông báo trong Autopilot): dịch khi đúng là một khóa của từ điển, còn lại giữ
  *  nguyên — chữ có tên người, tiêu đề người dùng đặt không bị luật dịch viết lại một phần. */
 export const trKey = (s: string) => (Object.hasOwn(dicts[cur]?.map ?? {}, s.trim()) ? tr(s) : s);

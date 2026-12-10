@@ -172,3 +172,14 @@ export function bootPrism(): Promise<void> {
   })();
   return booted;
 }
+
+/** CSS của Prism Dock (ba tệp gốc, nguyên văn) cho trang Cài đặt của Runo, vẽ trong shadow root như Dock. Prism chưa
+ *  nạp xong thì chờ; nạp hỏng thì tự đọc ba tệp để Cài đặt vẫn đúng kiểu của Dock. */
+export async function dockCss(): Promise<string> {
+  try { await bootPrism(); }
+  catch (e) { console.warn("[code-space] Prism chưa nạp được, đọc riêng CSS của Dock", e); }
+  const have = win().__agPrismDockCssText;
+  if (have) return have;
+  const t = await Promise.all(DOCK_CSS.map((f) => fetch(BASE + f).then((r) => r.text())));
+  return t.join("\n");
+}

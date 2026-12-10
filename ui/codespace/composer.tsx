@@ -236,9 +236,12 @@ function writeText(el: HTMLElement, text: string, caret = text.length) {
   s.removeAllRanges(); s.addRange(r);
 }
 
-export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, onSeeded, onModK }: {
+export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, onSeeded, onModK, onGuide, onSettings,
+  pal: palExtra }: {
   s: CodeSession; model: string; setModel: (k: string) => void; bypass: boolean; say: (m: string) => void;
   home?: boolean; onNew: () => void; seed?: { text: string; n: number; atts?: Att[] }; onSeeded?: () => void;
+  /** Hướng dẫn và Cài đặt của không gian (menu ⋮), việc thêm cho bảng lệnh ⌘K (khung workspace, GitHub…). */
+  onGuide?: () => void; onSettings?: () => void; pal?: () => PalItem[];
   /** ⌘K: trả về true khi nơi khác đã nhận phím (luồng đang có đoạn bôi chọn thì mở Inline Edit). */
   onModK?: () => boolean;
 }) {
@@ -392,6 +395,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
     })),
     { t: tr("Xuất cuộc trò chuyện (.md)"), d: tr("Tải về toàn bộ hội thoại"), f: exportMd },
     { t: tr("Phiên mới"), d: tr("Bắt đầu phiên code mới"), f: onNew },
+    ...(palExtra?.() ?? []),
     ...s.path.filter((n) => n.user).map((n) => ({
       t: `${tr("Tìm")}: ${unredact(n.user).slice(0, 60)}`, d: tr("Nhảy tới tin nhắn này"),
       f: () => document.getElementById("cs-n" + n.id)?.scrollIntoView({ behavior: "smooth", block: "center" }),
@@ -485,7 +489,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
                 <UsageRing model={model} />
                 <MoreMenu rules={s.rules} setRules={s.setRules} view={s.view} setView={s.setView} style={s.style}
                   setStyle={s.setStyle} onNew={onNew} onExport={exportMd} onSummarize={summarize}
-                  canSum={s.path.length > 1 && !s.busy} say={say} />
+                  canSum={s.path.length > 1 && !s.busy} say={say} onGuide={onGuide} onSettings={onSettings} />
                 {s.busy && !!text.trim() && (
                   <button type="button" data-testid="cs-steer-button" className="cs-send"
                     aria-label={trc("Nhắn thêm", "codeSpace")}

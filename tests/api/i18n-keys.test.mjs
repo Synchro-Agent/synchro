@@ -218,7 +218,7 @@ const { "i18n-dict": D, "i18n-vi": V } = await loadTs(["i18n-dict", "i18n-vi"]);
   ok(D.VI2EN["Skill ‹tên mục›"] === "Skills" && D.VI2EN["Kho kỹ năng"] === "Skill Hub", "Skill → Skills, Kho kỹ năng → Skill Hub ở giao diện tiếng Anh");
   // "Hội thoại" là Dialogue (công cụ của Speech); lịch sử đoạn chat trong ngữ cảnh model là "Lịch sử hội thoại".
   const src = (f) => readFileSync(findSrc(f), "utf8");
-  ok(D.VI2EN["Hội thoại"] === "Dialogue" && D.VI2EN["Lịch sử hội thoại"] === "Conversation" && /history: "Lịch sử hội thoại"/.test(src("mixer.tsx")) && /k: "Lịch sử hội thoại"/.test(src("codeview.tsx")),
+  ok(D.VI2EN["Hội thoại"] === "Dialogue" && D.VI2EN["Lịch sử hội thoại"] === "Conversation" && /history: "Lịch sử hội thoại"/.test(src("mixer.tsx")) && /k: "Lịch sử hội thoại"/.test(src("codespace/menus.tsx")),
     "“Hội thoại” (Dialogue) chỉ còn ở Speech; ngữ cảnh model ghi “Lịch sử hội thoại” (Conversation)");
 }
 

@@ -111,7 +111,8 @@ export async function codeTeam(o: CodeTeamIn): Promise<{ messages: Msg[]; team: 
     src: () => codeContext(o.user.id, o.d, o.q.text), patches, web: o.web, plansOnly: o.plansOnly,
     rules: o.rules, task: o.task, signal: o.signal, where: o.sid !== undefined ? `code:${o.sid}` : undefined,
     emit: (s) => o.emit({ t: "orch", state: s }),
-    // Dòng trạng thái của Code đọc giai đoạn từ chính bản chụp (ui/codeview.tsx), không thêm bước vào nhật ký agent.
+    // Dòng trạng thái của Code đọc giai đoạn từ chính bản chụp (ui/codespace/thread.tsx), không thêm bước vào
+    // nhật ký agent.
     status: () => undefined,
     readFiles: patches ? (paths) => readPlanFiles(o.user.id, o.d, paths) : undefined,
     checkPatches: patches ? (items) => checkPatches(items, async (patch) => {

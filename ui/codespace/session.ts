@@ -50,13 +50,15 @@ export type SendOpts = { atts?: Att[]; files?: Sent[]; hid?: string; strict?: bo
 type Opts = {
   sid: number | null; model: string; say: (m: string) => void;
   onCreate: (id: number, title: string) => void; onMeta: (id: number, m: Meta) => void;
+  /** Agent mở một khung workspace (terminal khi chạy lệnh, trình duyệt, tệp vừa sửa). */
+  onUi?: (e: Extract<AgentLine, { t: "ui" }>) => void;
 };
 
 // Lượt đã lưu mà chưa xong: coi là xong để hiện, nhưng nhớ lại để hỏi máy chủ phần còn thiếu.
 const settle = (n: CNode): CNode => (n.auto && !n.done ? n : closeFolded({ ...n, done: true }));
 const RULES0: Rules = { preset: "next", custom: "" };
 
-export function useCodeSession({ sid, model, say, onCreate, onMeta }: Opts) {
+export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts) {
   const cp = useCodePrefs();
   const [nodes, setNodes] = useState<CNode[]>([]);
   const [sel, setSel] = useState<Record<number, number>>({});
@@ -83,6 +85,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta }: Opts) {
   const styleRef = useRef(styleNow); styleRef.current = styleNow;
   const rulesRef = useRef(rules); rulesRef.current = rules;
   const metaRef = useRef(onMeta); metaRef.current = onMeta;
+  const uiRef = useRef(onUi); uiRef.current = onUi;
   const ctxRef = useRef(ctx); ctxRef.current = ctx;
   const loadedSid = useRef<number | null | undefined>(undefined);
   const gen = useRef(0);
@@ -154,6 +157,9 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta }: Opts) {
       say(tf("Gói {plan} của bạn chưa có {missing} nên lượt này dùng {model}.",
         { plan: e.plan, missing: e.missing, model: e.name }));
       void refreshModels();
+    } else if (e.t === "ui") {
+      // Sự kiện cũ phát lại khi nối vào lượt (tải lại trang) không mở lại khung người dùng đã đóng.
+      if (!old) uiRef.current?.(e);
     } else if (e.t === "steer") qFor(s, (q) => steerDelivered(q, e.text));
     else if (e.t === "done") {
       refreshUsage();

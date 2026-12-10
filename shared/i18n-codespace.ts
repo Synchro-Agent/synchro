@@ -103,8 +103,280 @@ export const CODESPACE_VI2EN: Record<string, string> = {
     "You can also reply in the chat box: the tool won't run and Synchro reads your message.",
   "Đã làm trong {t} · {n} bước": "Worked for {t} · {n} step|Worked for {t} · {n} steps",
   "Đã làm {n} bước": "Worked {n} step|Worked {n} steps",
+  // Khung workspace, tổng quan phiên, GitHub, Cài đặt (Prism Dock), Hướng dẫn, menu của phiên.
+  "Gửi ở chế độ nghiêm ngặt (chỉ trả về code)": "Send in strict mode (code only)",
+  "Khi agent đang làm: nhắn thêm vào việc đang làm": "While the agent works: add to the task in progress",
+  "Khi agent đang làm: gửi sau khi lượt xong": "While the agent works: send after the turn ends",
+  "Đang bôi chọn code: Inline Edit · Không: bảng lệnh nhanh":
+    "With code selected: Inline Edit · Otherwise: command palette",
+  "Sao chép code block cuối cùng": "Copy the last code block",
+  "Bỏ mọi tệp đính kèm": "Remove all attachments",
+  "Dùng câu gợi ý": "Use the suggestion",
+  "Đóng bảng / menu đang mở": "Close the open panel or menu",
+  "Hướng dẫn dùng {name}": "{name} guide",
+  "1. Mô tả việc cần làm": "1. Describe the task",
+  "2. Đính kèm ngữ cảnh": "2. Attach context",
+  "Nút + để thêm tệp, thư mục, .zip hay log lỗi; kéo thả hoặc dán thẳng vào ô soạn cũng được.":
+    "Use + to add files, folders, .zip archives or error logs; you can also drag and drop or paste into " +
+    "the message box.",
+  "3. Xem và chạy kết quả": "3. Review and run the result",
+  "{name} làm trong workspace riêng: sửa tệp, chạy lệnh, mở Terminal, Trình duyệt, Tệp ở đầu khung.":
+    "{name} works in its own workspace: it edits files and runs commands. Open Terminal, Browser and Files at the top.",
+  "Bấm GitHub ở đầu khung để kết nối và clone repo vào phiên; bấm tên nhánh để tạo hoặc chuyển nhánh.":
+    "Click GitHub at the top to connect and clone a repo into the session; click the branch name to " +
+    "create or switch branches.",
+  "Menu ⋮ của ô soạn → Luật dự án: chọn bộ công cụ có sẵn hoặc tự viết luật riêng, gắn vào mọi yêu cầu.":
+    "Message box ⋮ menu → Project rules: pick a ready-made stack or write your own rules, added to every request.",
+  "Tự lập kế hoạch khi việc lớn, viết code khi việc đã rõ, gỡ lỗi khi gặp lỗi, chuyển qua lại trong một lượt.":
+    "Plans when the task is big, writes code when it is clear, debugs when something fails, switching within one turn.",
+  "Chỉ phân tích cấu trúc và lập kế hoạch từng bước, không viết code dài.":
+    "Only analyses the structure and plans step by step, without writing long code.",
+  "Đọc kỹ lỗi và log, nêu giả thuyết nguyên nhân rồi mới đề xuất cách sửa.":
+    "Reads errors and logs carefully, states a likely cause, then proposes a fix.",
+  "⌘ ↵ để gửi: chỉ trả lời đúng yêu cầu bằng code, không giải thích thừa.":
+    "Send with ⌘ ↵: answers exactly what you asked with code, no extra explanation.",
+  "Hỏi trước, Tự sửa tệp hay Tự động: chọn ở ô soạn cho từng phiên, mặc định ở Cài đặt.":
+    "Ask first, Edit files or Auto: choose per session in the message box, set the default in Settings.",
+  "Lệnh / ‹codeSpace›": "/ commands",
+  "Nhắc đến @": "@ mentions",
+  "Tự chọn các hàm, lớp liên quan nhất trong tệp đã đính kèm.":
+    "Picks the most relevant functions and classes from attached files.",
+  "Nhắc đến một tệp, thư mục hay hàm trong ngữ cảnh.": "Mention a file, folder or function in the context.",
+  "↑ ↓ để chọn, Tab hoặc ↵ để chèn vào ô soạn.": "↑ ↓ to choose, Tab or ↵ to insert into the message box.",
+  "Trên Windows và Linux dùng Ctrl thay cho ⌘.": "On Windows and Linux use Ctrl instead of ⌘.",
+  "Tên tệp và so sánh": "File names and diffs",
+  "Đoạn // ... existing code ... được ghép vào tệp gốc; Bung đoạn code bị ẩn để xem đầy đủ.":
+    "// ... existing code ... parts are merged into the original file; expand hidden code to see all of it.",
+  "HTML/JS trong khung xem trước · Python bằng Pyodide · Node bằng WebContainer · hoặc sandbox máy chủ.":
+    "HTML/JS in the preview frame · Python with Pyodide · Node with WebContainer · or the server sandbox.",
+  "Chạy lỗi thì thanh Auto-Fix nhờ sửa và chạy lại, tối đa 3 lần.":
+    "When a run fails, the Auto-Fix bar asks for a fix and runs it again, up to 3 times.",
+  "Bôi chọn trong code block để Giải thích, Inline Edit (⌘ K) hoặc Báo lỗi dòng này, kèm số dòng.":
+    "Select code in a block to Explain it, Inline Edit (⌘ K) or report an error on those lines, with line numbers.",
+  "Terminal, Trình duyệt, Tệp": "Terminal, Browser, Files",
+  "Ba nút ở đầu khung mở khung bên phải; kéo mép để đổi độ rộng, nút phóng to để xem rộng.":
+    "The three buttons at the top open the right pane; drag its edge to resize, maximize to see it wide.",
+  "Thanh ngữ cảnh": "Context bar",
+  "Vòng tròn ở ô soạn cho biết ngữ cảnh đã dùng bao nhiêu; gần đầy thì bấm Làm gọn phiên.":
+    "The ring in the message box shows how much context is used; when it is nearly full, use Compact session.",
+  "Bật, tắt, ghim từng tệp đã đính kèm để tiết kiệm token; bảng tổng quan của phiên cũng liệt kê chúng.":
+    "Turn attached files on or off, or pin them, to save tokens; the session overview lists them too.",
+  "Sửa một tin đã gửi để tạo nhánh mới, chuyển qua lại bằng ‹ 1/2 ›.":
+    "Edit a sent message to start a new branch, switch with ‹ 1/2 ›.",
+  "Nhắn thêm khi đang chạy": "Add info while it runs",
+  "Tin gửi lúc agent đang làm được ghép vào việc đó, không dừng nó. Chỉ nút Dừng mới dừng.":
+    "A message sent while the agent works is added to that task and never stops it. Only Stop stops it.",
+  "Che thông tin bí mật": "Secret masking",
+  "Khóa API, mã truy cập, mật khẩu được thay bằng <REDACTED_KEY_N> trước khi gửi, chỉ hiện lại trên máy bạn.":
+    "API keys, access tokens and passwords are replaced with <REDACTED_KEY_N> before sending and only " +
+    "shown again on your device.",
+  "Gói npm, pip, cargo trong câu trả lời được kiểm tra có tồn tại để phát hiện gói giả.":
+    "npm, pip and cargo packages in replies are checked to exist, to catch made-up packages.",
+  "Dán hơn 15 dòng thì thành thẻ gọn kèm gợi ý hành động.":
+    "Pasting more than 15 lines makes a compact card with suggested actions.",
+  "Trình duyệt của Synchro hỏi trước khi dùng trang mới; quản lý trang được phép và bị chặn ở Cài đặt.":
+    "Synchro's browser asks before using a new site; manage allowed and blocked sites in Settings.",
+  "Đang tải trình soạn mã…": "Loading the code editor…",
+  "Kéo để đổi độ rộng": "Drag to resize",
+  "sandbox máy chủ": "server sandbox",
+  "Chạy bằng {name}": "Run with {name}",
+  "Chạy trên sandbox máy chủ": "Run in the server sandbox",
+  "Tạo hoặc chuyển nhánh": "Create or switch branch",
+  "Tên nhánh chỉ gồm chữ, số, . _ / - và không có ..": "Branch names may only use letters, digits, . _ / - and no ..",
+  "Tạo nhánh mới hoặc chuyển nhánh": "Create a new branch or switch branch",
+  "Đã tạo pull request #{n}": "Created pull request #{n}",
+  "Đã push · pull request #{n}": "Pushed · pull request #{n}",
+  "Đã dừng workspace (tệp vẫn được giữ)": "Workspace stopped (files are kept)",
+  "Tổng quan phiên": "Session overview",
+  "Đã chuyển sang nhánh {b}": "Switched to branch {b}",
+  "Đang chạy · tự tắt sau {n} phút không dùng, tệp vẫn được giữ":
+    "Running · stops after {n} idle minute, files are kept|Running · stops after {n} idle minutes, files are kept",
+  "{n} chưa push": "{n} not pushed",
+  "Chưa có tệp nào trong ngữ cảnh.": "No files in the context yet.",
+  "Phiên ‹codeSpace›": "Sessions",
+  "Quyền và an toàn": "Permissions and safety",
+  "Trình soạn mã": "Code editor",
+  "Không bao giờ": "Never",
+  "Sau 1 ngày": "After 1 day",
+  "Sau 3 ngày": "After 3 days",
+  "Sau 7 ngày": "After 7 days",
+  "Sau 30 ngày": "After 30 days",
+  "Luôn giữ ‹codeSpace›": "Always",
+  "Tới khi trình duyệt dừng": "Until the browser stops",
+  "Theo từng phiên": "Per session",
+  "Code chạy trong một container mới, tách biệt trên máy chủ Synchro, xóa ngay sau khi xong.":
+    "Code runs in a fresh, isolated container on the Synchro server, deleted right after it finishes.",
+  "Code chạy trong sandbox đám mây E2B tách biệt, xóa ngay sau khi xong.":
+    "Code runs in an isolated E2B cloud sandbox, deleted right after it finishes.",
+  "Chạy giả lập trên máy này, trong sandbox của macOS (không đọc được tệp của bạn).":
+    "Runs emulated on this computer, inside the macOS sandbox (it can't read your files).",
+  "Trang được phép": "Allowed sites",
+  "Trang bị chặn": "Blocked sites",
+  "Chưa chặn trang nào.": "No blocked sites.",
+  "Chế độ mặc định": "Default mode",
+  "Chế độ của phiên mới. Plan chỉ lập kế hoạch, Code viết code hoàn chỉnh, Debug truy nguyên nhân lỗi.":
+    "Mode for new sessions. Plan only plans, Code writes complete code, Debug traces the cause of errors.",
+  "Luật theo bộ công cụ": "Stack rules",
+  "Thêm vào mọi yêu cầu để câu trả lời theo đúng bộ công cụ của bạn.":
+    "Added to every request so replies follow your stack.",
+  "Ví dụ: dùng Go 1.22, không dùng biến toàn cục, trả lỗi tường minh":
+    "For example: use Go 1.22, no global variables, explicit errors",
+  "Kiểu xem mặc định": "Default view",
+  "Phân loại trạng thái phiên": "Classify session status",
+  "Đồng bộ phiên giữa các thiết bị": "Sync sessions across devices",
+  "Gợi ý câu nhắn tiếp": "Suggest next message",
+  "Lưu trữ phiên không hoạt động": "Archive inactive sessions",
+  "Chuyển phiên lâu không dùng vào Đã lưu trữ. Phiên đang chạy và phiên đã ghim không bị lưu trữ.":
+    "Move sessions unused for a while to Archived. Running and pinned sessions are never archived.",
+  "Dữ liệu ‹codeSpace›": "Data",
+  "{n} phiên ở trình duyệt này, đồng bộ với máy chủ Synchro.":
+    "{n} session in this browser, synced with the Synchro server.|{n} sessions in this browser, synced " +
+    "with the Synchro server.",
+  "{n} phiên lưu ở trình duyệt này.": "{n} session saved in this browser.|{n} sessions saved in this browser.",
+  "Bấm lần nữa để xóa hết": "Click again to delete everything",
+  "Xóa tất cả": "Delete all",
+  "Mọi phiên Code lưu ở trình duyệt này sẽ bị xóa. Không hoàn tác được.":
+    "Every Code session saved in this browser will be deleted. This can't be undone.",
+  "Cho phép chế độ Tự động": "Allow Auto mode",
+  "Quyền mặc định": "Default permission",
+  "An toàn và ngữ cảnh": "Safety and context",
+  "Khóa API, mã truy cập và mật khẩu được che trước khi gửi đi, rồi hiện lại trong code bạn nhận về.":
+    "API keys, access tokens and passwords are masked before sending, then restored in the code you get back.",
+  "Luôn bật ‹codeSpace›": "Always on",
+  "Cửa sổ ngữ cảnh": "Context window",
+  "Chưa xóa được dữ liệu duyệt web": "Couldn't clear browsing data",
+  "Tự mở khung trình duyệt": "Open the browser pane automatically",
+  "Khi agent dùng trình duyệt, khung Trình duyệt tự mở cạnh hội thoại.":
+    "When the agent uses the browser, the Browser pane opens next to the conversation.",
+  "Giữ cookie ‹codeSpace›": "Keep cookies",
+  "Đăng xuất trình duyệt của Synchro khỏi mọi trang, xóa cookie và dữ liệu trang ngay.":
+    "Sign Synchro's browser out of every site and clear its cookies and site data now.",
+  "Đang xóa… ‹codeSpace›": "Clearing…",
+  "Xóa ngay ‹codeSpace›": "Clear now",
+  "Hỏi trước khi dùng trang mới": "Ask before using new sites",
+  "Trang được phép và bị chặn": "Allowed and blocked sites",
+  "{a} được phép · {b} bị chặn": "{a} allowed · {b} blocked",
+  "Tiền tố nhánh": "Branch prefix",
+  "Thêm vào trước tên nhánh Synchro tạo, ví dụ synchro/fix-login.":
+    "Added in front of branch names Synchro creates, for example synchro/fix-login.",
+  "Tự tạo pull request": "Create pull requests automatically",
+  "Tự sửa pull request": "Fix pull requests automatically",
+  "Bật Cho phép chế độ Tự động ở mục Quyền: việc sửa chạy khi bạn vắng mặt, không ai duyệt.":
+    "Turn on Allow Auto mode under Permissions: fixes run while you're away, with no one to approve them.",
+  "Lưu trữ sau khi gộp hay đóng": "Archive after merge or close",
+  "Giao diện trình soạn": "Editor theme",
+  "Sáng ‹codeSpace›": "Light",
+  "Tối ‹codeSpace›": "Dark",
+  "Phông chữ code": "Code font",
+  "Phông đơn cách cho code block và trình soạn. Phải có sẵn trên máy bạn.":
+    "Monospace font for code blocks and the editor. It must be installed on your computer.",
+  "Cỡ chữ code": "Code font size",
+  "Áp cho code block và trình soạn.": "Applies to code blocks and the editor.",
+  "Chạy trong khung xem trước tách biệt cạnh hội thoại.": "Runs in an isolated preview frame next to the conversation.",
+  "Chạy ngay trong trình duyệt bằng Pyodide, không cần máy chủ.":
+    "Runs right in the browser with Pyodide, no server needed.",
+  "Chạy trong WebContainer ở trình duyệt. Cần HTTPS.": "Runs in a WebContainer in the browser. Needs HTTPS.",
+  "Cần HTTPS ‹codeSpace›": "Needs HTTPS",
+  "Sandbox máy chủ": "Server sandbox",
+  "Chủ đề ‹codeSpace›": "Theme",
+  "Bốn chủ đề của Obsidian Prism: hai nền tối, hai nền sáng.": "The four Obsidian Prism themes: two dark, two light.",
+  "Mọi cài đặt giao diện": "All appearance settings",
+  "Màu nhấn, chuyển động, phông chữ, bo góc… trong Prism Dock.":
+    "Accent colour, motion, fonts, corner radius… in Prism Dock.",
+  "Mở Prism Dock": "Open Prism Dock",
+  "Cách làm việc với {name}: chế độ, lệnh, phím tắt, chạy thử, ngữ cảnh, bảo mật.":
+    "How to work with {name}: modes, commands, shortcuts, running code, context, security.",
+  "Mở hướng dẫn": "Open the guide",
+  "Giao diện của {name} dùng Obsidian Prism của RMvdesi, giấy phép GPL-3.0, không chỉnh sửa.":
+    "{name}'s interface uses Obsidian Prism by RMvdesi, licensed GPL-3.0, unmodified.",
+  "Cài đặt {name}": "{name} settings",
+  "Tìm cài đặt…": "Search settings…",
+  "Mục cài đặt": "Settings sections",
+  "Đổi tên phiên": "Rename session",
+  "Xóa phiên này?": "Delete this session?",
+  "Đợi lượt đang chạy xong rồi Auto-Fix": "Wait for the current turn to finish, then Auto-Fix",
+  "Auto-Fix: code chạy bị lỗi": "Auto-Fix: the code failed to run",
+  "Đã xóa mọi phiên Code": "Deleted every Code session",
+  "Cài đặt của {name}": "{name} settings",
+  "Chế độ, lệnh, phím tắt, chạy thử, ngữ cảnh, bảo mật": "Modes, commands, shortcuts, running code, context, security",
+  "Terminal của workspace": "The workspace terminal",
+  "Mở Trình duyệt": "Open Browser",
+  "Trình duyệt của workspace": "The workspace browser",
+  "Mở Tệp ‹codeSpace›": "Open Files",
+  "Cây thư mục của workspace": "The workspace file tree",
+  "Ẩn ‹codeSpace›": "Hide",
+  "Khung workspace ‹codeSpace›": "Workspace pane",
+  "Quyền và an toàn ‹codeSpace›": "Permissions and safety",
+  "Trình duyệt ‹codeSpace›": "Browser",
+  "GitHub ‹codeSpace›": "GitHub",
+  "Trình soạn mã ‹codeSpace›": "Code editor",
+  "Chạy thử ‹codeSpace›": "Run code",
+  "Gõ vào ô soạn, ↵ để gửi, Shift ↵ để xuống dòng.": "Type in the message box, ↵ to send, Shift ↵ for a new line.",
+  "Bấm một gợi ý ở màn phiên mới để điền sẵn câu.": "Click a suggestion on the new session screen to fill it in.",
+  "Tên tệp lấy từ dòng // filepath:.": "File names come from the // filepath: line.",
+  "Mỗi code block có sao chép, tải về, so sánh với lượt trước, Chấp nhận / Từ chối thay đổi.":
+    "Every code block can be copied, downloaded, compared with the previous turn, and its changes accepted or " +
+    "rejected.",
+  "Chưa có trang nào.": "No sites yet.",
+  "Trang bạn chọn “Luôn cho phép” sẽ hiện ở đây.": "Sites you mark “Always allow” appear here.",
+  "Cách Synchro viết câu trả lời ở phiên mới.": "How Synchro writes replies in new sessions.",
+  "Menu ⋮ của phiên đổi riêng cho phiên đó.": "A session's ⋮ menu changes it for that session only.",
+  "Bình thường gấp các bước công cụ.": "Normal folds tool steps.",
+  "Suy nghĩ hiện cả phần suy luận khi model gửi.": "Thinking also shows reasoning when the model sends it.",
+  "Chi tiết mở mọi bước kèm đầu vào và kết quả.": "Verbose opens every step with its input and result.",
+  "Sau mỗi lượt, một model nhanh đánh dấu phiên ở thanh bên: cần bạn, chờ xem lại, hay đã xong.":
+    "After each turn, a fast model marks the session in the sidebar: needs you, ready for review, or done.",
+  "Tính vào mức dùng.": "Counts toward usage.",
+  "Giữ phiên Code trên máy chủ Synchro để làm tiếp ở máy khác hay điện thoại.":
+    "Keep Code sessions on the Synchro server to continue on another computer or phone.",
+  "Việc Synchro làm nền (sửa pull request) cũng hiện trong phiên.":
+    "Background work (fixing pull requests) also shows in the session.",
+  "Sau mỗi câu trả lời, ô soạn gợi ý câu nhắn tiếp theo; bấm Tab để dùng.":
+    "After each reply, the message box suggests a next message; press Tab to use it.",
+  "Tính thêm một chút vào mức dùng.": "Adds a little to usage.",
+  "Mọi phiên Code sẽ bị xóa khỏi trình duyệt này và máy chủ Synchro, cả ở các thiết bị khác.":
+    "Every Code session will be deleted from this browser and the Synchro server, on your other devices too.",
+  "Không hoàn tác được.": "This can't be undone.",
+  "Cho phiên chạy ở chế độ Tự động:": "Let sessions run in Auto mode:",
+  "Synchro sửa tệp và chạy lệnh không hỏi.": "Synchro edits files and runs commands without asking.",
+  "Cần cho việc tự sửa pull request khi bạn vắng mặt.": "Needed to fix pull requests while you're away.",
+  "Hỏi trước: hỏi trước mỗi lần sửa tệp và mỗi lệnh có thể thay đổi gì đó.":
+    "Ask first: asks before every file edit and every command that may change something.",
+  "Tự sửa tệp: sửa thoải mái, hỏi trước các lệnh đó.": "Edit files: edits freely, asks before those commands.",
+  "Tự động: không hỏi.": "Auto: never asks.",
+  "Đổi riêng cho một phiên ở ô soạn.": "Change it per session in the message box.",
+  "Tệp đính kèm và lịch sử hội thoại tính vào giới hạn của model bạn chọn.":
+    "Attachments and conversation history count toward the limit of the model you pick.",
+  "Tệp lớn được cắt còn phần liên quan nhất.": "Large files are trimmed to the most relevant parts.",
+  "Luôn giữ: tới khi bạn xóa.": "Always: until you clear them.",
+  "Tới khi trình duyệt dừng: xóa mỗi lần trình duyệt chạy lại.":
+    "Until the browser stops: cleared each time it starts again.",
+  "Theo từng phiên: mỗi phiên chat hay Code bắt đầu chưa đăng nhập, không thấy đăng nhập của phiên khác.":
+    "Per session: each chat or Code session starts signed out, so sessions never see each other's sign-ins.",
+  "Ở chat và Code, Synchro hỏi trước khi dùng trình duyệt trên trang chưa có trong danh sách được phép.":
+    "In chat and in Code, Synchro asks before using its browser on a site that isn't in your allowed sites.",
+  "Trang bị chặn luôn bị từ chối.": "Blocked sites are always refused.",
+  "Máy chủ cục bộ của workspace không hỏi.": "Your workspace's local servers never ask.",
+  "Push từ một phiên Code thì Synchro mở pull request luôn, không hỏi.":
+    "When you push from a Code session, Synchro opens a pull request right away.",
+  "Push từ nhánh chính thì việc được chuyển sang nhánh mới theo tiền tố trước.":
+    "Pushing from the main branch first moves the work to a new branch with your prefix.",
+  "Synchro theo dõi pull request nó mở.": "Synchro watches the pull requests it opens.",
+  "Khi CI lỗi hay có người góp ý, nó sửa trong chính phiên đó, push lên nhánh và trả lời trên pull request.":
+    "When CI fails or someone comments, it fixes it in that same session, pushes to the branch and replies on the " +
+    "pull request.",
+  "Pull request được gộp hay đóng thì lưu trữ phiên.": "Archive the session when its pull request is merged or closed.",
+  "Sau khi gộp, Synchro còn xóa nhánh trên GitHub và workspace của phiên, trừ khi còn phần chưa push.":
+    "After a merge, Synchro also deletes the branch on GitHub and the session's workspace, unless something is not " +
+    "pushed yet.",
+  "Giao diện của khung soạn mã.": "Theme of the code editor.",
+  "Tự động theo giao diện đang dùng.": "Auto follows the current theme.",
+  "Phiên và toàn bộ hội thoại của nó bị xóa, cả ở các thiết bị đang đồng bộ.":
+    "The session and its whole conversation are deleted, on synced devices too.",
+  "Chưa xóa được phiên trên máy chủ. Thử lại sau.": "Couldn't delete sessions on the server. Try again later.",
 };
 // Tên riêng giữ nguyên ở cả hai ngôn ngữ: tên bốn giao diện của Prism và dòng ghi công.
 export const CODESPACE_SAME = [
   "Obsidian Dark", "Warm Charcoal", "Daylight Crystal", "Warm Alabaster", "Obsidian Prism · RMvdesi ·",
+  "Workspace, git, pull request", "Push ({n})", "JetBrains Mono",
 ];

@@ -248,8 +248,10 @@ export function OutsideWait({ cancel }: { cancel: () => void }) {
   );
 }
 
-export function RepoModal({ git, ensureSid, say, onClose, onCloned }: {
+/** prism: khung hộp thoại theo kiểu của Obsidian Prism (không gian Runo, /code); nội dung và lớp gh-* giữ nguyên. */
+export function RepoModal({ git, ensureSid, say, onClose, onCloned, prism }: {
   git?: GitState; ensureSid: () => number; say: Say; onClose: () => void; onCloned: (g: GitState) => void;
+  prism?: boolean;
 }) {
   const [st, setSt] = useState<GhStatus | null>(null);
   const [url, setUrl] = useState("");
@@ -285,10 +287,11 @@ export function RepoModal({ git, ensureSid, say, onClose, onCloned }: {
   const missing = missingNow ?? st?.missing ?? [];
   const waitLabel = gh.waiting ? "Đang chờ GitHub…" : null;
   return (
-    <div className="overlay" onMouseDown={(e) => {
+    <div className={prism ? "cs-veil" : "overlay"} onMouseDown={(e) => {
       if (e.target === e.currentTarget && !busy && !gh.waiting) onClose();
     }}>
-      <div className="modal gh-modal" role="dialog" aria-modal="true" aria-label={tr("Repo GitHub")}>
+      <div className={prism ? "agy-dialog cs-dialog gh-modal" : "modal gh-modal"} data-wide={prism || undefined}
+        role="dialog" aria-modal="true" aria-label={tr("Repo GitHub")}>
         <div className="gh-head"><I.GitHub size={22} />
           <div>
             <h2>Repo GitHub</h2>

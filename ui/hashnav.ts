@@ -5,6 +5,12 @@ export function decodeSettingsTab(raw: string): string {
   try { return decodeURIComponent(raw).trim() || "General"; } catch { return "General"; }
 }
 
+/** Mục Cài đặt "Synchro Code" của trang chat đã chuyển sang Cài đặt của không gian Code: địa chỉ cũ (dấu trang, liên
+ *  kết trong tài liệu) mở trang đó thay vì rơi về General. */
+export function settingsRedirect(raw: string): string | null {
+  return decodeSettingsTab(raw) === "Synchro Code" ? "/code#settings" : null;
+}
+
 /** #s=<mục> đã mã hóa ("Synchro Code" → Synchro%20Code) để so được với location.hash. */
 export const settingsHash = (tab: string): string => `#s=${encodeURIComponent(tab)}`;
 

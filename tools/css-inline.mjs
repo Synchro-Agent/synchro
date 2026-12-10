@@ -49,17 +49,6 @@ export const FORMER = [
 
 // Cặp đã xem và chấp nhận: [tsx, chữ ký phần tử (thẻ.lớp.lớp, lớp sắp theo chữ cái), selector CSS (khớp nguyên văn), lý do].
 export const ALLOW = [
-  // Nút chọn giao diện code (Cài đặt → Code) không nằm trong nút chọn đoạn .seg: style nội dòng của nó (nền, màu theo
-  // giao diện mẫu) là chủ ý, luật nền / chữ của .seg button không bao giờ chạm tới nó.
-  ["ui/settings.tsx", "button.cb-theme.codebox.on", ".seg button", "nút chọn giao diện code không nằm trong .seg"],
-  ["ui/settings.tsx", "button.cb-theme.codebox.on", ".seg button:not(.on):not(:disabled):hover",
-    "nút chọn giao diện code không nằm trong .seg"],
-  ["ui/settings.tsx", "button.cb-theme.codebox.on", ".seg button:not(.on):not(:disabled):active",
-    "nút chọn giao diện code không nằm trong .seg"],
-  ["ui/settings.tsx", "button.cb-theme.codebox.on", ".menu .cm-tabs button.on",
-    "nút chọn giao diện code không nằm trong menu +"],
-  ["ui/settings.tsx", "button.cb-theme.codebox.on", "[data-theme=\"dark\"] .menu .cm-tabs button.on",
-    "nút chọn giao diện code không nằm trong menu +"],
   ["ui/brainui.tsx", "div.bn-graph.mini", ".bw-graph .bn-graph", "trong .bw-graph BrainGraph nhận height=\"100%\": style nội dòng cùng giá trị với CSS"],
   ["ui/modals.tsx", "input", ".bp-addr-w input", "ô đánh dấu của hộp xác nhận Đăng xuất, không nằm trong thanh địa chỉ trình duyệt (.bp-addr-w)"],
   ["ui/settings.tsx", "input.field", ".bp-addr-w input", "ô của Cài đặt (Select tìm kiếm, ô hồ sơ), không nằm trong thanh địa chỉ trình duyệt (.bp-addr-w)"],

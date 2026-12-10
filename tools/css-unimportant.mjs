@@ -21,8 +21,6 @@ export const LAYER = "syn-over";
 // style nội dòng đặt trong tsx (khai báo thường ở bất kỳ lớp nào cũng thua style nội dòng).
 export const KEEP = [
   ["app/_shell/globals.css", ".dock[data-tight] .composer textarea", "flex", "đè style={{ flex: 1 }} nội dòng của ô soạn tin (home.tsx, Composer)"],
-  ["ui/styles/codeview.css", ".cv-side", "width", "đè độ rộng nội dòng của cột bên Code (codeview.tsx, style={{ width: dragW ?? paneW }})"],
-  ["ui/styles/codeview.css", ".cv-body.pane-max>.cv-side", "width", "đè độ rộng nội dòng của cột bên Code (codeview.tsx, style={{ width: dragW ?? paneW }})"],
   ["app/_shell/synchro-ds.css", "html body .modal.sm h2", "font-size", "đè fontSize nội dòng của tiêu đề hộp thoại nhỏ (modals, settings, adminui, mfaui, passkeyui, stepup, speech/voices)"],
   ["app/_shell/synchro-ds.css", "html body .modal.sm h2", "margin", "đè margin nội dòng của tiêu đề hộp thoại nhỏ (modals.tsx Confirm)"],
   ["app/_shell/synchro-ds.css", "html body .sk-mh .icon-btn", "width", "đè width nội dòng 22–24px của nút trong đầu hộp thoại skill (saveskill.tsx, skillsui.tsx)"],

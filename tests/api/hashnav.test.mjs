@@ -23,6 +23,8 @@ ok(!/decodeURIComponent\(h\.slice\(3\)\)/.test(page), "page.tsx không còn gi�
 ok(/<Settings initial=\{settingsTab\} onTab=\{setSettingsTab\}/.test(page) && !/<Settings key=\{settingsTab\}/.test(page), "Settings báo mục lên trang, không gắn lại khi đổi mục");
 ok(/const setTab = \(t: string\) => \{ setTabState\(t\); onTab\?\.\(t\); \}/.test(mo) && /useEffect\(\(\) => \{ setTabState\(initial\); \}, \[initial\]\)/.test(mo), "Settings: đổi mục gọi onTab, mở từ ngoài thì theo initial");
 ok(/if \(!known\) setTab\("General"\)/.test(mo), "R6: mục lạ / không được phép về General");
+ok(H.settingsRedirect("Synchro%20Code") === "/code#settings" && H.settingsRedirect("General") === null
+  && H.settingsRedirect("%E0") === null, "địa chỉ cũ của mục Synchro Code chuyển sang Cài đặt của không gian Code");
 
 console.log(`\n${pass} đạt, ${fail} hỏng`);
 process.exit(fail ? 1 : 0);

@@ -18,7 +18,7 @@ globalThis.fetch = async (u) => reals[k++](String(u));
 const realSetTimeout = globalThis.setTimeout;
 globalThis.setTimeout = (f, ms, ...a) => realSetTimeout(f, Math.min(ms, 5), ...a); // follow chờ 3 giây giữa hai lần nối
 
-// Đúng cách codeview dùng dòng này: fromStart thì xóa lượt, còn lại gộp sự kiện.
+// Đúng cách phiên Code (ui/codespace/session.ts) dùng dòng này: fromStart thì xóa lượt, còn lại gộp sự kiện.
 let node = { ai: "bản cũ trên thiết bị", steps: [{ k: "text", text: "bản cũ trên thiết bị" }] }, heads = [];
 await W.attachAgent(9, (e) => {
   if (e.t === "run") { heads.push(e.fromStart); if (e.fromStart) node = { ...node, ai: "", steps: [] }; }
@@ -48,9 +48,6 @@ globalThis.fetch = async () => Response.json({ error: "Bạn gửi quá nhiều 
 const err2 = await W.streamAgent({ sid: "9" }, () => {}, new AbortController().signal).then(() => null, (e) => e);
 ok(err2 && !W.alreadyRunning(err2) && err2.message === "Bạn gửi quá nhiều yêu cầu.", "429 vẫn là lỗi có lời báo", String(err2));
 ok(!W.alreadyRunning(new Error("x")) && !W.alreadyRunning(null), "lỗi mạng không phải đang có lượt");
-const view = readFileSync(new URL("../../ui/codeview.tsx", import.meta.url), "utf8");
-const handler = /catch \(e\) \{\n\s*if \(alreadyRunning\(e\)[^\n]*\n/.exec(view)?.[0] ?? "";
-ok(/joinRun\(/.test(handler) && /return;/.test(handler), "codeview: 409 nối vào lượt và không chạy nhánh kết thúc lượt (endAgent báo running:false)", handler);
 
 // Lời báo của hệ thống theo ngôn ngữ giao diện, chữ của model giữ nguyên.
 const dict = readFileSync(new URL("../../shared/i18n-features.ts", import.meta.url), "utf8") + readFileSync(new URL("../../shared/i18n-dict.ts", import.meta.url), "utf8");

@@ -26,7 +26,6 @@ const native = tsx.filter((f) => /(^|[^.\w])(window\.)?prompt\(/m.test(read(f)))
 ok(!native.length, "không còn hộp prompt() của trình duyệt", native);
 
 ok(/streaming=\{live && i === blocks\.length - 1\}/.test(read("ui/agentui.tsx")), "Synchro Code: bước đang viết vẫn hiện chữ dần");
-ok(/streaming=\{!n\.done\}/.test(read("ui/codeview.tsx")), "Synchro Code: câu trả lời đang viết vẫn hiện chữ dần");
 ok(/streaming=\{!art\.complete\}/.test(read("ui/artifactui.tsx")), "Artifact đang viết vẫn hiện chữ dần");
 
 // Thanh bên tách khỏi home.tsx sang Sidebar.tsx (blueprint B2): đọc cả hai.

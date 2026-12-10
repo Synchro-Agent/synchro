@@ -113,7 +113,7 @@ import type { ComposioInfo, Conn } from "./connectorsui";
 type CxData = { connectors: Conn[]; composio?: ComposioInfo; err?: boolean };
 import { wantsIntro } from "./introflag";
 import { startWarmPing, warmChoice } from "./warmping";
-import { decodeSettingsTab, hashStep, settingsHash } from "./hashnav";
+import { decodeSettingsTab, hashStep, settingsHash, settingsRedirect } from "./hashnav";
 import { Spinner } from "./spinner";
 
 // Trang đầu chỉ tải phần chat; các mục khác, hộp thoại và màn hình đăng nhập tải khi cần (rê chuột vào mục thì tải trước).
@@ -1503,6 +1503,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     if (bootDone || !loaded) return;
     const h = typeof location === "undefined" ? "" : location.hash;
     if (/^#c=/.test(h)) { setBootDone(true); return; } // openWant lo phần đoạn chat ở trên
+    const moved = /^#s=/.test(h) ? settingsRedirect(h.slice(3)) : null;
+    if (moved) { location.replace(moved); return; }
     if (/^#s=/.test(h)) { setSettingsTab(decodeSettingsTab(h.slice(3))); setModal("settings"); setBootDone(true); return; } // mục lạ: Settings tự về General
     const mv = /^#v=([a-z]+)$/.exec(h);
     if (mv) {
@@ -1535,6 +1537,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   useEffect(() => {
     const onPop = () => {
       const h = location.hash;
+      const moved = /^#s=/.test(h) ? settingsRedirect(h.slice(3)) : null;
+      if (moved) { location.assign(moved); return; }
       if (/^#s=/.test(h)) { setSettingsTab(decodeSettingsTab(h.slice(3))); setModal("settings"); return; }
       settingsFrom.current = null; // đã rời mục #s= bằng Back / Forward
       setModal((m) => (m === "settings" ? null : m));

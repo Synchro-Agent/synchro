@@ -190,8 +190,10 @@ function codeBlockAt(col: HTMLElement): HTMLElement | null {
   return cb && col.contains(cb) ? cb : null;
 }
 
-export function Thread({ s, sid, say, kRef, onQuote }: {
+export function Thread({ s, sid, say, kRef, onQuote, onPanel }: {
   s: CodeSession; sid: number | null; say: Say;
+  /** Mở một code block trong khung soạn / chạy thử bên phải (run: mở thẳng thẻ Xem trước / Chạy). */
+  onPanel?: DevCtx["onPanel"];
   /** ⌘K: đang bôi chọn trong luồng thì mở Inline Edit (trả về true), không thì để ô soạn mở bảng lệnh. */
   kRef: MutableRefObject<(() => boolean) | null>;
   /** Đưa một đoạn trích (kèm câu hỏi) vào ô soạn, chưa gửi. */
@@ -218,8 +220,8 @@ export function Thread({ s, sid, say, kRef, onQuote }: {
   const devs = useMemo(() => path.map((_, i): DevCtx => {
     const prev = i > 0 ? blocks[i - 1] : [];
     const any = blocks.slice(0, i).reverse().find((b) => b.length) ?? [];
-    return { prev: prev.length ? prev : any, files, onAccept, onExpand };
-  }), [blocks, files, onAccept, onExpand, path]);
+    return { prev: prev.length ? prev : any, files, onAccept, onExpand, onPanel };
+  }), [blocks, files, onAccept, onExpand, onPanel, path]);
 
   // Bôi chọn trong code block: hiện nút nổi ngay trên đoạn chọn; cuộn luồng thì ẩn.
   const onUp = () => setTimeout(() => setSel(codeSelection(col.current)), 0);

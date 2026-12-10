@@ -8,6 +8,7 @@ export const SETTINGS_INDEX: Record<string, { rows: string[]; also?: string[] }>
     rows: [
       "Artifacts", "AI-powered artifacts", "Inline visualizations", "Critic council", "Browser control", "Your browser",
       "Code execution and file creation", "Allow network egress", "Reach the whole public web", "Your Mac",
+      "Keep cookies", "Clear browsing data", "Ask before using new sites", "Allowed and blocked sites",
     ],
     also: ["biểu đồ", "trình duyệt", "chạy code", "hội đồng phản biện", "Synchro Desktop", "máy Mac", "terminal"],
   },
@@ -23,7 +24,6 @@ export const SETTINGS_INDEX: Record<string, { rows: string[]; also?: string[] }>
     rows: ["Include sensitive topics in memory", "Import memory from other AI providers"],
     also: ["bộ nhớ", "bộ não", "memory", "ký ức"],
   },
-  "Synchro Code": { rows: ["Default mode", "Tech stack rules", "Classify session states", "Sync sessions across devices", "Allow auto mode", "Default permission mode", "Prompt suggestions", "Archive inactive sessions", "Output style", "Default transcript view", "Keep cookies", "Clear browsing data", "Ask before using new sites", "Allowed and blocked sites", "Branch prefix", "Create pull requests automatically", "Auto-fix pull requests", "Archive after merge or close", "Secret redaction", "Context window", "Editor theme", "Code font", "Code font size", "HTML and JavaScript", "Python", "Node.js", "Server runtime", "Code sessions"], also: ["terminal", "pull request", "đồng bộ phiên"] },
   Providers: { rows: [], also: ["Claude", "ChatGPT", "Gemini", "Grok", "gói", "plan", "đăng nhập gói", "khóa API", "API key", "model"] },
   "Skill Hub": { rows: [], also: ["skill", "kỹ năng", "thư viện", "plugin", "library"] },
   Connectors: { rows: [], also: ["connector", "kết nối", "MCP"] },

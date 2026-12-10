@@ -21,7 +21,7 @@ import { fmtK, MAX_TOK, ruleLabel, type Ctx, type MentionItem, type Queued, type
 export function Popper({ anchor, children, right }: {
   anchor: RefObject<HTMLElement | null>; children: ReactNode; right?: boolean;
 }) {
-  const [at, setAt] = useState<{ left: number; bottom: number; avail: number } | null>(null);
+  const [at, setAt] = useState<{ left: number; top?: number; bottom?: number; avail: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const place = () => {
@@ -29,8 +29,12 @@ export function Popper({ anchor, children, right }: {
       if (!r) return;
       const w = box.current?.offsetWidth ?? 340;
       const x = right ? r.right - w : r.left;
-      // avail: chỗ trống phía trên nút; bảng cao hơn thì cuộn bên trong thay vì tràn khỏi mép trên màn hình.
-      setAt({ left: Math.max(8, Math.min(x, innerWidth - w - 8)), bottom: innerHeight - r.top + 8, avail: r.top - 24 });
+      const left = Math.max(8, Math.min(x, innerWidth - w - 8));
+      // Mở lên trên (thanh soạn ở đáy); nút ở gần mép trên (menu của dòng phiên) mà phía dưới rộng hơn thì mở
+      // xuống. avail: chỗ trống theo hướng mở; bảng cao hơn thì cuộn bên trong thay vì tràn khỏi màn hình.
+      const h = box.current?.scrollHeight ?? 0, up = r.top - 24, down = innerHeight - r.bottom - 24;
+      setAt(h > up && down > up ? { left, top: r.bottom + 8, avail: down }
+        : { left, bottom: innerHeight - r.top + 8, avail: up });
     };
     place();
     const t = requestAnimationFrame(place);
@@ -42,7 +46,7 @@ export function Popper({ anchor, children, right }: {
   }, [anchor, right]);
   return createPortal(
     <div ref={box} data-radix-popper-content-wrapper="" {...{ [FLOATING]: "" }} className="cs-pop"
-      style={at ? { left: at.left, bottom: at.bottom, ["--cs-avail" as string]: `${at.avail}px` }
+      style={at ? { left: at.left, top: at.top, bottom: at.bottom, ["--cs-avail" as string]: `${at.avail}px` }
         : { visibility: "hidden", left: 0, bottom: 0 }}>{children}</div>,
     document.body,
   );
@@ -151,7 +155,7 @@ export function ModeMenu({ mode, setMode, say }: {
 export function MoreMenu(p: {
   rules: Rules; setRules: (r: Rules) => void; view: TView; setView: (v: TView) => void; style: CodeStyle;
   setStyle: (s: CodeStyle) => void; onNew: () => void; onExport: () => void; onSummarize: () => void; canSum: boolean;
-  say: (m: string) => void;
+  say: (m: string) => void; onGuide?: () => void; onSettings?: () => void;
 }) {
   const { rules, setRules, view, setView, style, setStyle, onNew, onExport, onSummarize, canSum, say } = p;
   const m = useMenu();
@@ -174,6 +178,10 @@ export function MoreMenu(p: {
               <em data-notr>{tr(ruleLabel(rules))}</em><I.ChevronR size={13} /></button>
             <Item icon={<I.Download size={15} />} label={tr("Xuất cuộc trò chuyện (.md)")} onPick={done(onExport)} />
             {canSum && <Item icon={<I.Layers size={15} />} label={tr("Làm gọn phiên")} onPick={done(onSummarize)} />}
+            {p.onGuide && <Item icon={<I.Book size={15} />} label={tr("Hướng dẫn")} testid="cs-guide-item"
+              onPick={done(p.onGuide)} />}
+            {p.onSettings && <Item icon={<I.Gear size={15} />} label={tr("Cài đặt")} testid="cs-settings-item"
+              onPick={done(p.onSettings)} />}
             <div className="cs-mgroup-h" role="presentation">{tr("Kiểu xem")}</div>
             {(["normal", "thinking", "verbose"] as TView[]).map((k) => (
               <Item key={k} label={tr(TVIEW_LABEL[k])} checked={view === k} onPick={done(() => setView(k))} />

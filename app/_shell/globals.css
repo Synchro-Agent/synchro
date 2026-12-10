@@ -1078,8 +1078,6 @@ table{font-variant-numeric:tabular-nums}h1,h2,h3{text-wrap:balance}
 /* Cài đặt Synchro Code */
 .s-badge{font-size:var(--fs-1);padding:3px 10px;border-radius:var(--r-pill);background:var(--hover);color:var(--text-2);white-space:nowrap;flex:none}
 .s-badge.ok{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent-deep)}
-.cb-theme{cursor:pointer;border:1px solid var(--border-strong);outline:0;transition:box-shadow .15s}
-.cb-theme.on{box-shadow:0 0 0 2px var(--accent)}
 .cv .codeblock pre{font-family:var(--cv-font,ui-monospace,Menlo,monospace);font-size:var(--cv-fs,13px)}
 
 /* Skill đang được dùng trong chat */

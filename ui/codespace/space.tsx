@@ -5,7 +5,7 @@
 // dữ liệu và việc chạy là của Synchro Code (ui/codespace/session.ts). Đoạn chat của Synchro không xuất hiện ở đây.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as I from "../icons";
-import { tf, tr, trc } from "../i18n";
+import { tf, tr, trc, trs } from "../i18n";
 import { AUTO, seedModels } from "../models";
 import { seedCaps } from "../capsclient";
 import {
@@ -21,11 +21,19 @@ import type { BootData } from "../../server/bootdata";
 import { CodeMark, codeSpaceName } from "./mark";
 import { Composer } from "./composer";
 import { Thread } from "./thread";
-import type { Att } from "./compose";
+import { blocksOf, type Att } from "./compose";
 import { useCodeSession, type Meta } from "./session";
-import { THEMES, bootPrism, prismSync, prismTheme, setDiffSession, setPrismTheme, type PrismTheme } from "./prism";
-
-const PRISM_SRC = "https://github.com/RMvdesi/obsidian-prism";
+import { bootPrism, prismSync, setDiffSession } from "./prism";
+import { Popper, type PalItem } from "./menus";
+import { Dialog } from "./attach";
+import { PaneHost, PaneToggles, useWorkspace } from "./panes";
+import { Overview } from "./review";
+import { AskLine, ProjectHeader } from "./repo";
+import { Settings, type SetTab } from "./settings";
+import { Guide } from "./guide";
+import { fixedPanel, fixPrompt } from "./work";
+import { gitOp } from "../wsclient";
+import { redact, unredact } from "../devtools";
 // Ba gợi ý ở màn phiên mới: bấm thì điền sẵn câu vào ô soạn (chưa gửi), như khung Code cũ.
 const SUGGEST = [
   { t: "Sửa lỗi đăng nhập", d: "Viết hàm login có xử lý lỗi", q: "Viết hàm login bằng TypeScript gọi /api/login" },
@@ -33,7 +41,6 @@ const SUGGEST = [
   { t: "Lập kế hoạch kiến trúc", d: "Chia module, luồng dữ liệu",
     q: "Lập kế hoạch kiến trúc cho app quản lý công việc" },
 ];
-const LEGAL = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"];
 const NARROW = "(max-width: 860px)";
 function useNarrow() {
   const [n, setN] = useState(() => typeof window !== "undefined" && matchMedia(NARROW).matches);
@@ -47,6 +54,8 @@ function useNarrow() {
   return n;
 }
 const hashSid = () => { const m = /^#s=(\d+)$/.exec(location.hash); return m ? Number(m[1]) : null; };
+// /code#settings mở Cài đặt (cũng là nơi địa chỉ cũ #s=Synchro%20Code của trang chat chuyển tới), #guide mở Hướng dẫn.
+const hashOverlay = () => (location.hash === "#settings" ? "settings" : location.hash === "#guide" ? "guide" : null);
 
 function useToast() {
   const [msg, setMsg] = useState("");
@@ -103,15 +112,29 @@ function Row({ c, cur, open, patch, remove }: {
   c: CodeItem; cur: boolean; open: (id: number) => void; patch: (id: number, p: Partial<CodeItem>) => void;
   remove: (id: number) => void;
 }) {
-  const [sure, setSure] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [ask, setAsk] = useState<"rename" | "delete" | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const away = (e: Event) => { if (!(e.target as Element | null)?.closest?.("[data-cs-rowmenu]")) setMenu(false); };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
+    document.addEventListener("pointerdown", away, true);
+    document.addEventListener("keydown", k);
+    return () => {
+      document.removeEventListener("pointerdown", away, true);
+      document.removeEventListener("keydown", k);
+    };
+  }, [menu]);
+  const pick = (f: () => void) => () => { setMenu(false); f(); };
   return (
     <div data-testid="conversation-row-sidebar" data-selected={cur} data-state={c.state ?? undefined} role="button"
       tabIndex={0} className="cs-row" title={c.reason ?? c.title} onClick={() => open(c.id)}
-      onKeyDown={(e) => e.key === "Enter" && open(c.id)} onMouseLeave={() => setSure(false)}>
+      onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && open(c.id)}>
       {c.running && <span data-testid="status-loading-spinner" className="cs-spin" aria-label={tr("Đang chạy")} />}
       {!c.running && c.state === "blocked" && <span className="cs-dot" aria-label={tr("Cần bạn")} />}
       <span className="cs-row-t" data-notr>{c.title}</span>
-      <span className="agy-row-actions cs-row-acts" onClick={(e) => e.stopPropagation()}>
+      <span className="agy-row-actions cs-row-acts" data-open={menu || undefined} onClick={(e) => e.stopPropagation()}>
         <button type="button" data-testid="conversation-pin-button" aria-label={c.pinned ? tr("Bỏ ghim") : tr("Ghim")}
           title={c.pinned ? tr("Bỏ ghim") : tr("Ghim")} onClick={() => patch(c.id, { pinned: !c.pinned })}>
           {c.pinned ? <I.PinOff size={14} /> : <I.Pin size={14} />}</button>
@@ -119,60 +142,49 @@ function Row({ c, cur, open, patch, remove }: {
           aria-label={c.archived ? tr("Bỏ lưu trữ") : tr("Lưu trữ")}
           title={c.archived ? tr("Bỏ lưu trữ") : tr("Lưu trữ")}
           onClick={() => patch(c.id, { archived: !c.archived })}><I.Archive size={14} /></button>
-        {c.archived && (
-          <button type="button" className={sure ? "cs-danger" : ""}
-            aria-label={sure ? tr("Bấm lần nữa để xóa hẳn") : tr("Xóa")}
-            title={sure ? tr("Bấm lần nữa để xóa hẳn") : tr("Xóa")}
-            onClick={() => (sure ? remove(c.id) : setSure(true))}><I.Trash size={14} /></button>
-        )}
+        <button ref={btn} type="button" data-testid="cs-row-menu-button" aria-haspopup="menu" aria-expanded={menu}
+          aria-label={tr("Thêm")} title={tr("Thêm")} data-cs-rowmenu="" onClick={() => setMenu(!menu)}>
+          <I.Dots size={14} /></button>
       </span>
-    </div>
-  );
-}
-
-// Cài đặt của Runo. Ghi công Obsidian Prism (GPL-3.0) chỉ ở đây, sau dòng "Giấy phép & ghi công" của mục Giao diện.
-function About({ onClose }: { onClose: () => void }) {
-  const [theme, setTheme] = useState<PrismTheme>(prismTheme);
-  const [credit, setCredit] = useState(false);
-  const openDock = () => {
-    onClose();
-    const b = document.querySelector<HTMLElement>('[data-testid="pane-titlebar-toolbar"] [aria-label*="Prism Dock"]');
-    if (b) b.click(); else console.warn("[code-space] chưa thấy nút Prism Dock");
-  };
-  return (
-    <div className="cs-about" role="dialog" aria-label={tr("Cài đặt")}>
-      <div className="cs-about-h"><CodeMark size={22} /><b data-notr>{codeSpaceName()}</b></div>
-      <div className="cs-about-sec">
-        <div className="cs-mgroup-h">{trc("Giao diện", "codeSpace")}</div>
-        <div className="cs-themes" role="radiogroup" aria-label={trc("Giao diện", "codeSpace")}>
-          {THEMES.map((t) => (
-            <button key={t.k} type="button" role="radio" aria-checked={theme === t.k} data-theme-k={t.k}
-              onClick={() => { setPrismTheme(t.k); setTheme(t.k); }}>
-              <span className={`cs-sw cs-sw-${t.k}`} aria-hidden /><span data-notr>{t.label}</span></button>
-          ))}
-        </div>
-        <button type="button" className="cs-link-btn" onClick={openDock}>
-          {tr("Mở Prism Dock (mọi cài đặt giao diện)")}
-        </button>
-        <button type="button" className="cs-credit-row" aria-expanded={credit} data-testid="cs-credit-row"
-          onClick={() => setCredit(!credit)}>
-          <span>{tr("Giấy phép & ghi công")}</span><I.ChevronR size={13} />
-        </button>
-        {credit && (
-          <div className="cs-credit" data-testid="cs-credit">
-            <p>{tr("Giao diện của Runo dùng Obsidian Prism của RMvdesi, giấy phép GPL-3.0, không chỉnh sửa.")}</p>
-            <p>{tr("Cùng các dự án gốc mà Prism ghi công trong NOTICE và THIRD_PARTY_NOTICES.md.")}</p>
-            <p data-notr>Obsidian Prism · RMvdesi · <a href={PRISM_SRC} target="_blank" rel="noreferrer">{PRISM_SRC}</a>
-              {" "}· GPL-3.0</p>
-            <p className="cs-legal">
-              {LEGAL.map((f) => (
-                <a key={f} href={`/code-space/prism/${f}`} target="_blank" rel="noreferrer" data-notr>{f}</a>
-              ))}
-              <a href="/code-space/README.md" target="_blank" rel="noreferrer" data-notr>README.md</a>
-            </p>
+      {menu && (
+        <Popper anchor={btn} right>
+          <div data-testid="context-menu-popup" role="menu" className="cs-menu" data-cs-rowmenu=""
+            onClick={(e) => e.stopPropagation()}>
+            <button type="button" role="menuitem" className="agy-overlay-item cs-mi" data-testid="cs-row-rename"
+              onClick={pick(() => setAsk("rename"))}><span className="cs-mi-l"><I.Pencil size={15} />
+                {tr("Đổi tên")}</span></button>
+            <button type="button" role="menuitem" className="agy-overlay-item cs-mi"
+              onClick={pick(() => patch(c.id, { pinned: !c.pinned }))}><span className="cs-mi-l">
+                {c.pinned ? <I.PinOff size={15} /> : <I.Pin size={15} />}{c.pinned ? tr("Bỏ ghim") : tr("Ghim")}
+              </span></button>
+            <button type="button" role="menuitem" className="agy-overlay-item cs-mi"
+              onClick={pick(() => patch(c.id, { archived: !c.archived }))}><span className="cs-mi-l">
+                <I.Archive size={15} />{c.archived ? tr("Bỏ lưu trữ") : tr("Lưu trữ")}</span></button>
+            <button type="button" role="menuitem" className="agy-overlay-item cs-mi" data-testid="cs-row-delete"
+              data-danger="" onClick={pick(() => setAsk("delete"))}><span className="cs-mi-l"><I.Trash size={15} />
+                {tr("Xóa")}</span></button>
           </div>
-        )}
-      </div>
+        </Popper>
+      )}
+      {ask === "rename" && (
+        <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <AskLine title={tr("Đổi tên phiên")} init={c.title} ok={tr("Lưu")} need onCancel={() => setAsk(null)}
+            onOk={(t) => { setAsk(null); patch(c.id, { title: t.slice(0, 80) }); }} /></span>
+      )}
+      {ask === "delete" && (
+        <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <Dialog label={tr("Xóa phiên này?")} onClose={() => setAsk(null)}>
+            <p className="cs-muted" data-notr>{c.title}</p>
+            <p className="cs-muted">{trs(
+              "Phiên và toàn bộ hội thoại của nó bị xóa, cả ở các thiết bị đang đồng bộ.",
+              "Không hoàn tác được.")}</p>
+            <div className="cs-row-btns">
+              <button type="button" className="cs-chip" onClick={() => setAsk(null)}>{tr("Hủy")}</button>
+              <button type="button" className="cs-chip" data-primary data-testid="cs-row-delete-ok"
+                onClick={() => { setAsk(null); remove(c.id); }}>{tr("Xóa")}</button>
+            </div>
+          </Dialog></span>
+      )}
     </div>
   );
 }
@@ -210,7 +222,10 @@ function Space() {
   const hideSide = narrow ? () => setDrawer(false) : () => setCollapsed(true);
   const showSide = narrow ? () => setDrawer(true) : () => setCollapsed(false);
   const go = (id: number | null) => { setSid(id); if (narrow) setDrawer(false); };
-  const [about, setAbout] = useState(false);
+  // Cài đặt (khung Prism Dock) và Hướng dẫn: mở bằng nút, menu ⋮, bảng lệnh hay địa chỉ /code#settings, #guide.
+  const [overlay, setOverlay] = useState<"settings" | "guide" | null>(hashOverlay);
+  const [setTab, setSetTab] = useState<SetTab>("sessions");
+  const [wsNote, setWsNote] = useState(false);
   const desk = useDesk();
   const [prismErr, setPrismErr] = useState(false);
   useEffect(() => {
@@ -230,10 +245,13 @@ function Space() {
   }, []);
   useEffect(() => {
     setDiffSession(sid);
-    history.replaceState(null, "", sid === null ? location.pathname : `#s=${sid}`);
-  }, [sid]);
+    history.replaceState(null, "", overlay ? `#${overlay}` : sid === null ? location.pathname : `#s=${sid}`);
+  }, [sid, overlay]);
   useEffect(() => {
-    const f = () => setSid(hashSid());
+    const f = () => {
+      const o = hashOverlay();
+      if (o) setOverlay(o); else { setOverlay(null); setSid(hashSid()); }
+    };
     window.addEventListener("hashchange", f);
     return () => window.removeEventListener("hashchange", f);
   }, []);
@@ -247,7 +265,60 @@ function Space() {
     setList((l) => (l.some((x) => x.id === id) ? l : [{ id, title, upd: Date.now() }, ...l]));
     setSid(id);
   }, [setList]);
-  const s = useCodeSession({ sid, model, say, onCreate, onMeta });
+  // Khung workspace cần một phiên: chưa có thì tạo phiên trống ngay (như nút Terminal, GitHub của khung Code cũ).
+  const sidRef = useRef(sid); sidRef.current = sid;
+  const ensureSid = useCallback(() => {
+    if (sidRef.current !== null) return sidRef.current;
+    const id = Date.now();
+    sidRef.current = id;
+    onCreate(id, tr("Phiên code"));
+    return id;
+  }, [onCreate]);
+  const w = useWorkspace({ sid, ensureSid, say });
+  const s = useCodeSession({ sid, model, say, onCreate, onMeta, onUi: w.onUi });
+  // Auto-Fix: code chạy lỗi trong khung bên phải thì nhờ agent sửa (một tin ẩn, bong bóng chỉ ghi Auto-Fix); lượt
+  // xong thì khối chạy được cuối của câu trả lời mở lại trong khung và chạy, đếm lần sửa (tối đa 3).
+  const fixN = useRef(0);
+  const autoFix = (err: string, code: string, name: string) => {
+    if (s.busy) { say(tr("Đợi lượt đang chạy xong rồi Auto-Fix")); return; }
+    fixN.current = (w.panel?.fix ?? 0) + 1;
+    if (!s.send(tr("Auto-Fix: code chạy bị lỗi"), { hid: fixPrompt(name, err, redact(code).text) })) fixN.current = 0;
+  };
+  useEffect(() => {
+    if (s.busy || !fixN.current) return;
+    const last = s.path[s.path.length - 1];
+    const n = fixN.current; fixN.current = 0;
+    const p = last?.done ? fixedPanel(blocksOf(unredact(last.ai)), n) : null;
+    if (p) w.setPanel(p);
+  }, [s.busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  const clearAll = async () => {
+    if (cp?.sync) {
+      try {
+        const j = await listServerSessions(0);
+        const remote = (j?.sessions ?? []).filter((x) => !x.deleted).map((x) => x.id);
+        const ids = new Set([...list.map((x) => x.id), ...remote]);
+        await Promise.all([...ids].map((id) => deleteServerSession(id)));
+      } catch (e) {
+        // Máy chủ không xóa được (mất mạng): giữ phiên ở trình duyệt để không lệch với máy chủ, báo để thử lại.
+        console.warn("[code-space] xóa phiên trên máy chủ lỗi", e);
+        say(tr("Chưa xóa được phiên trên máy chủ. Thử lại sau."));
+        return;
+      }
+    }
+    ls.keys().filter((k) => k.startsWith("codeS:")).forEach((k) => ls.remove(k));
+    setList(() => []);
+    setSid(null);
+    say(tr("Đã xóa mọi phiên Code"));
+  };
+  const openSettings = (t?: SetTab) => { if (t) setSetTab(t); setOverlay("settings"); };
+  const pal = (): PalItem[] => [
+    { t: tr("Cài đặt"), d: tf("Cài đặt của {name}", { name: codeSpaceName() }), f: () => openSettings() },
+    { t: tr("Hướng dẫn"), d: tr("Chế độ, lệnh, phím tắt, chạy thử, ngữ cảnh, bảo mật"), f: () => setOverlay("guide") },
+    { t: tr("Mở Terminal"), d: tr("Terminal của workspace"), f: () => w.toggle("terminal") },
+    { t: tr("Mở Trình duyệt"), d: tr("Trình duyệt của workspace"), f: () => w.toggle("browser") },
+    { t: trc("Mở Tệp", "codeSpace"), d: tr("Cây thư mục của workspace"), f: () => w.toggle("files") },
+    { t: tr("Tổng quan phiên"), d: tr("Workspace, git, pull request"), f: () => w.setRail(!w.rail) },
+  ];
   const patch = (id: number, p: Partial<CodeItem>) => {
     setList((l) => l.map((x) => (x.id === id ? { ...x, ...p } : x)));
     if (cp?.sync) void patchServerSession(id, { title: p.title, pinned: p.pinned, archived: p.archived });
@@ -279,7 +350,8 @@ function Space() {
   const composer = (home: boolean) => (
     <Composer s={s} model={model} setModel={setModel} bypass={bypass} say={say} home={home}
       seed={seed} onSeeded={() => setSeed(undefined)} onModK={() => kRef.current?.() ?? false}
-      onNew={() => { go(null); say(tr("Đã tạo phiên mới")); }} />
+      onNew={() => { go(null); say(tr("Đã tạo phiên mới")); }} onGuide={() => setOverlay("guide")}
+      onSettings={() => openSettings()} pal={pal} />
   );
   // Bám đáy: đo "đang ở đáy" lúc người dùng cuộn (không phải sau khi nội dung mới đã làm khung cao thêm, lúc đó thẻ
   // duyệt hay đầu ra dài đã đẩy đáy đi xa), rồi mỗi lần cột hội thoại đổi chiều cao thì kéo xuống nếu vẫn đang bám.
@@ -349,9 +421,9 @@ function Space() {
                 onClick={() => setShowArch(!showArch)}>
                 <I.Archive size={15} />{showArch ? tr("Phiên đang dùng") : `${tr("Đã lưu trữ")} (${nArch})`}</button>
             )}
-            <button type="button" data-testid="settings-button" className="cs-foot-btn" aria-expanded={about}
-              onClick={() => setAbout(!about)}><I.Gear size={15} />{tr("Cài đặt")}</button>
-            {about && <About onClose={() => setAbout(false)} />}
+            <button type="button" data-testid="settings-button" className="cs-foot-btn"
+              aria-expanded={overlay === "settings"} onClick={() => openSettings()}><I.Gear size={15} />
+              {tr("Cài đặt")}</button>
           </div>
         </div>
         <div data-testid="sidebar-sash" className="cs-sash" aria-hidden />
@@ -363,7 +435,20 @@ function Space() {
             )}
             <span data-testid="breadcrumb-segment" className="cs-crumb" data-notr={!!title || undefined}>
               {title ?? tr("Phiên mới")}</span>
+            <ProjectHeader git={w.git} available={w.status?.available !== false} reason={w.status?.reason}
+              ensureSid={ensureSid} say={say} onCloned={(g) => { w.setGit(g); w.open("files"); }}
+              onBranch={(b) => {
+                const id = ensureSid();
+                gitOp(id, "branch", { name: b }).then((g) => {
+                  w.setGit(g); say(tf("Đã chuyển sang nhánh {b}", { b }));
+                },
+                  (e: unknown) => say((e as Error).message));
+              }} />
             <div data-testid="pane-titlebar-toolbar" className="agy-layout-vars cs-tools">
+              <PaneToggles w={w} />
+              <button type="button" className="cs-icon" data-testid="toggle-aux-sidebar" aria-pressed={w.rail}
+                aria-label={tr("Tổng quan phiên")} title={tr("Tổng quan phiên")} onClick={() => w.setRail(!w.rail)}>
+                <I.PanelR size={16} /></button>
               {/* Tải hẳn trang chat: Prism đã đổi thuộc tính và kiểu của cả tài liệu, trang chat cần một tài liệu
                   sạch. */}
               <button type="button" className="cs-exit" data-testid="cs-exit" title={tr("Về khung chat của Synchro")}
@@ -371,11 +456,22 @@ function Space() {
                 {tf("Thoát {name}", { name: codeSpaceName() })}</button>
             </div>
           </header>
+          {w.status && !w.status.available && !wsNote && (
+            <div className="agy-callout cs-wsnote" role="status" data-testid="cs-ws-note">
+              <I.InfoCircle size={15} />
+              <span className="cs-flex">{w.status.reason ?? tr("Workspace chưa sẵn sàng")}</span>
+              <button type="button" className="cs-chip" onClick={w.refreshStatus}>{tr("Thử lại")}</button>
+              <button type="button" className="cs-icon" aria-label={trc("Ẩn", "codeSpace")}
+                title={trc("Ẩn", "codeSpace")}
+                onClick={() => setWsNote(true)}><I.X size={14} /></button>
+            </div>
+          )}
+          <div className="cs-work" data-max={(w.pane && w.max) || undefined}>
           <div data-testid="overview-panel-host" className="cs-stage">
             {s.path.length ? (
               <div data-testid="conversation-view" data-cascade-id={sid ?? undefined} className="cs-conv">
                 <div data-testid="autoscroll-viewport" className="cs-scroll" ref={scroller}>
-                  <Thread s={s} sid={sid} say={say} kRef={kRef}
+                  <Thread s={s} sid={sid} say={say} kRef={kRef} onPanel={w.openPanel}
                     onQuote={(text, att) => setSeed({ text, atts: [att], n: Date.now() })} />
                 </div>
                 <div className="cs-dock">{composer(false)}</div>
@@ -400,8 +496,19 @@ function Space() {
               </div>
             )}
           </div>
+          {w.rail && (
+            <Overview sid={sid} status={w.status} git={w.git} onGit={w.setGit} say={say} ctx={s.ctx}
+              setCtx={s.setCtx} onFile={w.viewFile} onStatus={w.refreshStatus} />
+          )}
+          <PaneHost w={w} sid={sid} say={say} onFix={autoFix} />
+          </div>
         </div>
       </div>
+      {overlay === "settings" && (
+        <Settings tab={setTab} setTab={setSetTab} onClose={() => setOverlay(null)} say={say}
+          onGuide={() => setOverlay("guide")} nSessions={list.length} onClearAll={clearAll} />
+      )}
+      {overlay === "guide" && <Guide onClose={() => setOverlay(null)} />}
       {prismErr && (
         <div className="cs-toast" role="alert">{tr("Không tải được giao diện Prism. Khung Code vẫn dùng được.")}</div>
       )}
