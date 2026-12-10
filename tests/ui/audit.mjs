@@ -470,12 +470,7 @@ for (const theme of THEMES) for (const size of SIZES) {
     await side(); await click(`document.querySelector(".side-user .user")`, "user menu"); await sleep(400);
     await click(`document.querySelector('[data-nav="brain"]')`, "Bộ não"); await ready(); await shot("bo-nao");
   });
-  await step0("code", async () => { await nav("Code"); await shot("code"); });
-  // Menu ⋮ của Synchro Code khi bảng phiên đang mở: menu nằm trên bảng phiên (từng bị bảng phiên che gần hết).
-  if (!mobile) await step0("code-menu", async () => {
-    if (!(await ev(`!!document.querySelector(".cv-cols>.sr, aside.sr")`))) { await click(`document.querySelector(".cv-bar [aria-label='Ẩn/hiện bảng phiên']")`, "rail"); await sleep(600); }
-    await click(`document.querySelector(".cv-bar [aria-label='Thêm']")`, "more"); await sleep(600); await shot("code-menu-them"); await esc(); await sleep(300);
-  });
+  // Code không còn là màn của trang chat (mục Code ở thanh bên đã bỏ): trang riêng Runo (/code) có bộ kiểm riêng.
   await step0("speech", async () => { await nav("Speech"); await shot("speech"); });
   // Kho kỹ năng: hộp chi tiết thư viện, hộp thoại Quét skill rác.
   await step0("kho-ky-nang-hop-thoai", async () => {

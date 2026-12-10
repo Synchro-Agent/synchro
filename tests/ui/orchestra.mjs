@@ -222,54 +222,7 @@ try {
     await t.shot(`orchestra-done-open-en-1280-${theme}`);
   }
 
-  console.log("━━ Synchro Code");
-  await api("PATCH", "/api/code/prefs", { allowBypass: true, permMode: "auto" });
-  // Nhóm ở Code lấy thành viên trong đội hình code của tài khoản (agent viết code của gói trước, server/codemodels.ts),
-  // không phải đội hình chat: đăng nhập gói Claude giả lập (Claude Code, nhiều model) như người dùng có gói. Bộ API
-  // trước đó có thể đã đăng xuất mọi gói; xong phần này thì trả lại đúng trạng thái cũ.
-  const MOCK = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
-  const hadClaude = (await api("GET", "/api/engines/claude/status"))?.loggedIn === true;
-  if (!hadClaude) {
-    await api("POST", "/api/engines/claude/login/start", {});
-    const code = /id="code"[^>]*>([^<]+)</.exec(await fetch(`${MOCK}/mock-login/claude`).then((r) => r.text()))?.[1];
-    const done = (await api("POST", "/api/engines/claude/login/code", { code }))?.state === "done";
-    ok(done, "đăng nhập gói Claude cho Code");
-  }
-  // Lỗi giữa chừng cũng phải trả gói Claude về như cũ, không thì các bộ sau chạy với tài khoản đã có gói.
-  try {
-    for (const [w, h, theme] of [[1280, 860, "light"], [390, 780, "dark"]]) {
-      await t.size(w, h, w < 500);
-      await open(theme);
-      await ev(`[...document.querySelectorAll(".nav-item")]
-        .find((e) => e.textContent.trim().startsWith("Code"))?.click()`);
-      ok(await until(`!!document.querySelector(".cv-dock textarea")`, 30000), "mở Synchro Code");
-      await until(`fetch("/api/ws").then((r) => r.json()).then((j) => j.available)`, 15000);
-      await ev(`document.querySelector(".cv-dock textarea").focus()`);
-      await t.type("Viết API backend kiểm tra đầu vào cho form đăng ký, rồi thêm giao diện frontend hiện lỗi,"
-        + ` sau đó viết unit tests và cập nhật README cho nhiều file. #slow ${R}${w}`);
-      await sleep(200);
-      await ev(`document.querySelector(".cv-dock .send")?.click()`);
-      const ccard = `[...document.querySelectorAll(".cv-turn")].at(-1)?.querySelector(".orc")`;
-      ok(await until(`!!${ccard}`, 120000), "Synchro Code: thẻ Workflow trong lượt agent");
-      ok(await until(`${ccard}?.querySelectorAll(".orc-c").length === 5`, 60000), "giao việc xong ở Code");
-      const c = await read(ccard);
-      ok(c?.title === "Thêm kiểm tra đầu vào" && c.cells.length === 5 && c.spin === 0,
-        "cùng thẻ: tên việc, 4 nhánh + trưởng nhóm, không vòng xoay", c);
-      await ev(`${ccard}.querySelector(".orc-h").click()`);
-      await view(ccard);
-      await t.shot(`orchestra-code-${w}-${theme}`);
-      ok(await until(`!${ccard}.classList.contains("live")`, 180000), "lượt Code xong: thẻ thôi chạy");
-      const cchart = await chartFits(ccard);
-      ok(cchart.length && cchart.every((m) => m.inside && m.whole), "Code: thành viên nằm trọn, tên không bị cắt",
-        cchart);
-      const box = await fits(w, ccard);
-      ok(box && box.l >= 0 && box.r <= w + 0.5, "thẻ ở Code nằm trọn chiều ngang", box);
-      await view(ccard);
-      await t.shot(`orchestra-code-done-${w}-${theme}`);
-    }
-  } finally {
-    if (!hadClaude) await api("POST", "/api/engines/claude/logout");
-  }
+  // Thẻ nhóm trong màn Code cũ của trang chat không còn: Code là trang riêng Runo (/code), chưa vẽ thẻ Orchestra.
 
   console.log("━━ cuộc gọi giọng nói và Code không workspace: lời gọi chờ kết quả, thẻ theo mã lượt");
   // Câu đơn giản đi đúng lời gọi chờ kết quả như trước (không lượt nền, không hỏi thêm): không có thẻ nào ghi theo mã.

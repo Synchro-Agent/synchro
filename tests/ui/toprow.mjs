@@ -159,8 +159,8 @@ try {
     await t.P("Page.navigate", { url: `${B}/` });
     ok(await t.until(`!!document.querySelector(".verify-banner")`, 90_000), "tài khoản mới: có dải xác minh");
     // Nội dung ngay dưới dải của từng màn (dải công cụ của Speech ẩn khi danh sách công cụ nằm ở thanh bên).
-    const cases = [["Speech", "speech", ".sp-bar", ".sp-body"], ["Code", "code", ".cv-bar", ".cv-cols"],
-      ["Bộ não", "brain", ".bw-top", ".bw-left"], ["Trang chủ", "new", ".main>.topbar", ".composer"]];
+    const cases = [["Speech", "speech", ".sp-bar", ".sp-body"], ["Bộ não", "brain", ".bw-top", ".bw-left"],
+      ["Trang chủ", "new", ".main>.topbar", ".composer"]];
     for (const [name, nav, bar, target] of cases) {
       if (nav === "new") await goNew();
       else await t.ev(openView(nav));
@@ -247,9 +247,10 @@ try {
     ok(await t.until(`!!document.querySelector('.workbar [data-wb="terminal"]')`, 15_000), "nút Terminal");
     const wb = await t.ev(`[...document.querySelectorAll(".main>.topbar .workbar [data-wb]")]
       .map((b) => b.dataset.wb)`);
-    ok(JSON.stringify(wb) === JSON.stringify(["incognito", "approvals", "terminal", "files", "computer"]),
+    // Nút chuyển sang Runo là nút cuối của nhóm trang.
+    ok(JSON.stringify(wb) === JSON.stringify(["incognito", "code", "approvals", "terminal", "files", "computer"]),
       "nút của trang trước, rồi việc chờ duyệt và chỉ khung app đã có", wb);
-    ok(await t.ev(`!!document.querySelector('.workbar [data-wb="incognito"] + .wb-sep + [data-wb="approvals"]')`),
+    ok(await t.ev(`!!document.querySelector('.workbar [data-wb="code"] + .wb-sep + [data-wb="approvals"]')`),
       "vạch ngăn giữa nút của trang và khung của máy Mac");
     await t.ev(`document.querySelector('.workbar [data-wb="terminal"]').click()`);
     ok(await t.until(`document.querySelector('.workbar [data-wb="terminal"]').classList.contains("on")`, 5000),
@@ -263,10 +264,10 @@ try {
     await t.shot("desk-panel-open");
     await t.ev(`document.querySelector('.workbar [data-wb="terminal"]').click()`);
 
-    console.log("━━ Code, Speech, Bộ não: thanh trên riêng của màn nằm đúng trên hàng, thanh công cụ ở cuối");
+    // Code là trang riêng (/code, Runo) với hàng trên của nó, không còn là một màn của trang chat.
+    console.log("━━ Speech, Bộ não: thanh trên riêng của màn nằm đúng trên hàng, thanh công cụ ở cuối");
     // Tìm mục theo khóa màn (data-nav), không theo chữ: trang đang ở ngôn ngữ của vòng cuối.
-    for (const [name, bar, nav] of [["Code", ".cv-bar", "code"], ["Speech", ".sp-bar", "speech"],
-      ["Bộ não", ".bw-top", "brain"]]) {
+    for (const [name, bar, nav] of [["Speech", ".sp-bar", "speech"], ["Bộ não", ".bw-top", "brain"]]) {
       await t.ev(openView(nav));
       ok(await t.until(`!!document.querySelector(${JSON.stringify(`${bar} .wb-btn`)})`, 30_000),
         `${name}: thanh công cụ`);
@@ -284,9 +285,6 @@ try {
         ok(!m.issues, `${tag}: không có lỗi Next lúc chạy`, m.issues);
         const arrows = m.row.filter((b) => /Quay lại|Back|Lùi|Tiến|Forward/.test(b.name));
         ok(arrows.length === 2, `${tag}: đúng một cặp mũi tên trên hàng`, arrows.map((b) => b.name));
-        if (name === "Code" && open) {
-          ok(!!m.side && near(m.side.y, ROW), "Code: tấm thanh bên bắt đầu ngay dưới hàng như ở trang khác", m.side);
-        }
         const back = m.row.find((b) => /Quay lại|Back/.test(b.name));
         const page = m.row.filter((b) => b !== back && !/Tiến tới|Forward/.test(b.name));
         ok(page.every((b) => b.x >= back.x + 2 * back.w + 6 - 0.5 || b.x + b.w <= back.x),

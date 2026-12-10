@@ -238,8 +238,10 @@ const runSize = async (size, theme) => {
   await click(`document.querySelector("textarea")`, "composer"); await P("Input.insertText", { text: "Viết kế hoạch ra mắt sản phẩm có bảng lịch trình" }); await key("Enter", "Enter", 13);
   await until(`!!document.querySelector(".main>.dock") && !document.querySelector(".wl-status")`, 60000, "reply");
   await sleep(800);
-  // Điện thoại: khung artifact mở toàn màn hình sau câu trả lời; đóng như người dùng bấm X.
-  if (mobile && (await ev(`!!document.querySelector(".art-panel")`))) { await click(`document.querySelector(".art-panel [aria-label='Đóng']")`, "close art"); await sleep(600); }
+  // Điện thoại: khung artifact mở toàn màn hình sau câu trả lời (có khi chậm vài giây khi máy bận); đóng như người
+  // dùng bấm X.
+  const artOpen = mobile && (await until(`!!document.querySelector(".art-panel")`, 5000, "art").then(() => true, () => false));
+  if (artOpen) { await click(`document.querySelector(".art-panel [aria-label='Đóng']")`, "close art"); await sleep(600); }
 
   // Các khung mở trong khung chat (thanh trên, khối soạn tin).
   const chatBoxes = async (tag) => {
@@ -287,14 +289,6 @@ const runSize = async (size, theme) => {
       await drawer("máy tính bảng · ngăn kéo khi ⋮ mở", ".app>aside.sidebar"); });
     await tryOpen("máy tính bảng · ⋮ đoạn chat › Gắn thẻ", async () => { await openPanel(); await hover(chatRow); await click(`${chatRow}?.querySelector(".dots")`, "dots"); await sleep(350); await click(`[...document.querySelectorAll(".chat-wrap .menu:not(.out) .menu-item")].find((e) => e.textContent.includes("Gắn thẻ"))`, "tags"); await sleep(300); });
     await closePanel();
-    // Màn Code ở 768px: hàng nút dưới ô soạn chỉ còn biểu tượng (dưới 1100px), menu của chúng vẫn nằm trên cùng.
-    await openPanel(); await click(`document.querySelector(".sidebar [data-nav=code]")`, "code"); await sleep(1800);
-    await tryOpen("máy tính bảng · Code · menu tài khoản", userMenu);
-    await closePanel();
-    await tryOpen("máy tính bảng · Code · chế độ", () => click(`document.querySelector(".cv-modebtn:not(.cv-perm)")`, "mode"));
-    await tryOpen("máy tính bảng · Code · quyền", () => click(`document.querySelector(".cv-modebtn.cv-perm")`, "perm"));
-    await tryOpen("máy tính bảng · Code · thêm ngữ cảnh", () => click(`document.querySelector("[aria-label='Thêm ngữ cảnh']")`, "plus"));
-    await tips("máy tính bảng · Code · gợi ý", ".cv [data-tip]");
   } else if (!mobile) {
     for (const collapsed of [false, true]) {
       const tag = collapsed ? "thu gọn ·" : "thanh bên mở ·";
@@ -334,18 +328,6 @@ const runSize = async (size, theme) => {
       // Esc (đóng menu Tải về) cũng thu nhỏ khung đang phóng to; chỉ bấm Thu nhỏ khi khung vẫn còn phóng to.
       if (full && (await ev(`!!document.querySelector(".art-panel [aria-label='Thu nhỏ']")`))) { await click(`document.querySelector(".art-panel [aria-label='Thu nhỏ']")`, "shrink"); await sleep(700); }
     }
-    // Màn Code có khối soạn tin riêng: menu tài khoản và các menu của ô soạn tin, cả hai trạng thái thanh bên.
-    await click(`[...document.querySelectorAll(".nav-item")].find((e) => e.textContent.trim().startsWith("Code"))`, "code"); await sleep(1800);
-    for (const collapsed of [true, false]) {
-      const tag = collapsed ? "Code · thu gọn ·" : "Code · thanh bên mở ·";
-      await setSide(!collapsed);
-      if (!collapsed) await tryOpen(`${tag} menu tài khoản`, () => click(`document.querySelector(".sidebar .user")`,
-        "user"));
-      await tryOpen(`${tag} chế độ`, () => click(`document.querySelector(".cv-modebtn:not(.cv-perm)")`, "mode"));
-      await tryOpen(`${tag} quyền`, () => click(`document.querySelector(".cv-modebtn.cv-perm")`, "perm"));
-      await tryOpen(`${tag} thêm ngữ cảnh`, () => click(`document.querySelector("[aria-label='Thêm ngữ cảnh']")`, "plus"));
-    }
-    await tips("Code · gợi ý", ".cv [data-tip]");
     // Trang dự án: ô soạn tin của dự án mở menu xuống dưới.
     await click(`[...document.querySelectorAll(".nav-item")].find((e) => e.textContent.trim().startsWith("Dự án"))`, "projects"); await sleep(1500);
     // Tài khoản thử chưa có dự án (hồ sơ Chrome mới): tạo một dự án như người dùng (ô "Dự án mới", gõ tên, Enter).

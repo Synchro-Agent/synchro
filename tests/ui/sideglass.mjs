@@ -136,9 +136,8 @@ try {
         await t.shot(`${mode}-${lang}-${theme}-home`);
         await go("speech"); await setSide(true); await rest();
         frameCheck(await t.ev(MEASURE), `${tag} Speech`, isDesk);
-        await go("code"); await setSide(false); await rest(); await sleep(500);
-        closedCheck(await t.ev(MEASURE), `${tag} Code (thu gọn)`, isDesk); await setSide(true);
-        await t.shot(`${mode}-${lang}-${theme}-code`);
+        await go("speech"); await setSide(false); await rest(); await sleep(500);
+        closedCheck(await t.ev(MEASURE), `${tag} Speech (thu gọn)`, isDesk); await setSide(true);
         // Autopilot đang chọn: nhãn dài nhất, chữ đậm hơn nên rộng hơn lúc thường.
         await go("autopilot"); await rest();
         ok(await t.ev(`!!document.querySelector('.sidebar .nav-item.active[data-nav="autopilot"]')`),
@@ -233,8 +232,6 @@ try {
   await t.ev(`document.querySelector(".hero .composer textarea").focus()`);
   await t.type("Xin chào"); await sleep(400);
   await probe(".composer .send", "ô soạn tin");
-  await go("code"); await sleep(800);
-  await probe(".cv-card", "Code");
   await go("artifacts"); await sleep(1200);
   if (await t.ev(`!!document.querySelector(".art-tile")`)) await probe(".art-tile", "Artifacts");
   else console.log("  · Artifacts chưa có ô nào trong dữ liệu mock: bỏ qua .art-tile");
@@ -318,8 +315,6 @@ try {
   await ring(".plus-menu > .menu-item", "menu +", true);
   await t.shot("focus-plus-menu");
   await closeMenus();
-  await go("code"); await sleep(800);
-  await ring(".cv-card", "Code");
 } catch (e) {
   ok(false, "chạy hết bài thử", e.stack ?? String(e));
 } finally {

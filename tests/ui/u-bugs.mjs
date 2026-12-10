@@ -377,31 +377,7 @@ try {
     await esc(); await sleep(300);
   });
 
-  // U7 — Synchro Code: ba nút Chế độ / Quyền / Model có nhãn phân loại; dưới 1100px chỉ còn biểu tượng nhưng aria-label vẫn đầy đủ (tên + giá trị).
-  await run("U7", "nhãn ba nút ở Synchro Code", async () => {
-    const B3 = `(() => { const u = document.querySelector(".cv-under"); if (!u) return null; const mode = u.querySelector(".cv-modebtn:not(.cv-perm)"), perm = u.querySelector(".cv-modebtn.cv-perm"), model = u.querySelector(".cv-model .model-btn");
-      // value: giá trị chính sau "Tên:" (bỏ phần phụ màu nhạt như mức nỗ lực của model).
-      const one = (b, lbl) => { if (!b) return null; const t = b.querySelector(lbl), c = t?.cloneNode(true); c?.querySelectorAll(".muted").forEach((x) => x.remove());
-        return { label: b.getAttribute("aria-label") || "", text: t && ${VIS}(t) ? t.textContent.replace(/\\s+/g, " ").trim() : "", value: (c?.textContent ?? "").split(":").slice(1).join(":").replace(/\\s+/g, " ").trim() }; };
-      return { mode: one(mode, ".cv-mb-t"), perm: one(perm, ".cv-mb-t"), model: one(model, ".mp-lbl") }; })()`;
-    await home("desktop");
-    await click(`document.querySelector(".sidebar .nav [data-nav=code]")`, "Code");
-    if (!(await until(`!!document.querySelector(".cv-under .cv-modebtn")`, 20000))) throw new Error("màn Code không có hàng nút dưới ô soạn");
-    await sleep(500);
-    const w = await ev(B3);
-    ok(/^Chế độ:\s*\S/.test(w.mode?.text ?? "") && /^Quyền:\s*\S/.test(w.perm?.text ?? "") && /^Model:\s*\S/.test(w.model?.text ?? ""), "1440px: ba nút hiện “Chế độ: …”, “Quyền: …”, “Model: …”", w);
-    await shot("U7-1440");
-    for (const width of [1000, 768]) {
-      await setSize({ width, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(500);
-      const n = await ev(B3);
-      ok(n.mode && n.perm && n.model && !n.mode.text && !n.perm.text && !n.model.text, `${width}px: ba nút chỉ còn biểu tượng`, n);
-      for (const [k, name] of [["mode", "Chế độ"], ["perm", "Quyền"], ["model", "Model"]]) {
-        const b = n[k];
-        ok(b && b.label.startsWith(name) && (!b.value || b.label.includes(b.value)), `${width}px: nút ${name} có aria-label đầy đủ (“${name}: <giá trị>”)`, b);
-      }
-      await shot(`U7-${width}`);
-    }
-  });
+  // U7 (ba nút dưới ô soạn của màn Code cũ) không còn: Code là trang riêng Runo (/code) với bộ chọn của Prism.
 
   // U8 — khung xem Excel: thanh cuộn ngang luôn có, có nút "Vừa chiều rộng". Dùng tệp Excel thật do model giả lập tạo trong đoạn chat.
   await run("U8", "khung xem Excel", async () => {

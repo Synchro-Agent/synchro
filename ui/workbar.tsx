@@ -141,11 +141,11 @@ export function WorkBar({ page = {}, after = false }: { page?: PageTools; after?
           <Fragment key={x.id}>
             {sep && <span className="wb-sep" aria-hidden />}
             <button type="button" className={`${base}${x.cls ? ` ${x.cls}` : ""}${on ? " on" : ""}`}
-              aria-label={x.text ? undefined : name} aria-pressed={x.active ? on : undefined}
+              aria-label={!x.text || x.glyph || x.icon ? name : undefined} aria-pressed={x.active ? on : undefined}
               aria-keyshortcuts={x.keys?.[1]} data-tip={x.text ? undefined : x.keys ? `${name}  ${x.keys[0]}` : name}
               title={x.hint?.()} data-wb={x.id} onClick={() => x.run(env)}>
               {x.glyph ? x.glyph() : x.icon && <I.Icon name={x.icon} size={x.text ? 15 : 17} />}
-              {x.text && name}
+              {x.text && <span className="wb-tx">{name}</span>}
               {x.text && n > 0 && <span className="prod-n">{n}</span>}
               {!x.text && n > 0 && <span className="wb-n">{n > 99 ? "99+" : n}</span>}
               {x.dot?.(env) && <span className="brw-dot" aria-hidden />}

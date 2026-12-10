@@ -6,8 +6,8 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Thoát {name}": "Exit {name}",
   "Về khung chat của Synchro": "Back to Synchro chat",
   "Hôm nay bạn muốn xây gì?": "What do you want to build today?",
-  "Synchro làm việc trong workspace riêng của bạn: đọc, sửa tệp và chạy lệnh.":
-    "Synchro works in your own workspace: it reads and edits files and runs commands.",
+  "{name} làm việc trong workspace riêng của bạn: đọc, sửa tệp và chạy lệnh.":
+    "{name} works in your own workspace: it reads and edits files and runs commands.",
   "Giao việc cho {name}…": "Give {name} a task…",
   "Nhắn thêm vào việc đang làm…": "Add to the task in progress…",
   "Nhắn thêm ‹codeSpace›": "Send to the running task",

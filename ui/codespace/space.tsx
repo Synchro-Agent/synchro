@@ -379,7 +379,8 @@ function Space() {
                   <span className="home-greeting-title">{tr("Hôm nay bạn muốn xây gì?")}</span></h1>
                 {composer(true)}
                 <p className="cs-hint">
-                  {tr("Synchro làm việc trong workspace riêng của bạn: đọc, sửa tệp và chạy lệnh.")}
+                  {tf("{name} làm việc trong workspace riêng của bạn: đọc, sửa tệp và chạy lệnh.",
+                    { name: codeSpaceName() })}
                 </p>
               </div>
             )}

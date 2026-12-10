@@ -8,3 +8,10 @@
 :is(.topbar,.cv-bar,.sp-bar,.bw-top) .workbar .wb-btn.icon-btn:hover{color:var(--ds-ink)}
 :is(.topbar,.cv-bar,.sp-bar,.bw-top) .workbar .wb-btn.icon-btn.on{background:var(--ds-inv);color:var(--ds-inv-fg)}
 .wb-btn .brw-dot{top:7px;right:7px}
+/* Điện thoại: hàng trên chỉ đủ chỗ cho tên đoạn chat và vài nút. Sản phẩm ẩn như trước (mở từ thẻ trong đoạn chat),
+   nút sang Runo chỉ còn logo (tên vẫn ở aria-label), không thì các viên thuốc tràn đè lên nút thanh bên và tên. */
+@media (max-width:600px){
+  html body .workbar .wb-text.prod-btn{display:none}
+  html body .workbar .wb-text.code-btn{padding:0;width:var(--ds-h);justify-content:center}
+  html body .workbar .wb-text.code-btn .wb-tx{display:none}
+}

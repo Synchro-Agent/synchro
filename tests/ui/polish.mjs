@@ -404,13 +404,7 @@ for (const theme of THEMES) for (const size of SIZES) {
       await esc();
     }
   });
-  await step0("code", async () => {
-    await go("code"); await check("code");
-    if (await ev(`!!document.querySelector(".cv-tb")`)) {
-      await click(`[...document.querySelectorAll(".cv-tb")].pop()`, "more"); await ready(); await check("code-menu");
-      await click(byText(".menu .menu-item", /Luật dự án|Project rules/), "rules").catch(() => {}); await ready(); await check("code-luat-du-an"); await esc(); await esc();
-    }
-  });
+  // Code không còn là màn của trang chat: trang riêng Runo (/code) có bộ kiểm riêng.
   // Ô chọn đang hiện (ô ẩn trong ngăn trượt đang đóng ở 768px thì bấm vào là bấm vào khoảng trống, danh sách không bao giờ mở).
   const VISDD = `[...document.querySelectorAll(".main .dd, main .dd")].find((e) => e.checkVisibility())`;
   await step0("speech", async () => {
