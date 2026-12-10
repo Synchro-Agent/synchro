@@ -222,7 +222,53 @@ try {
     await t.shot(`orchestra-done-open-en-1280-${theme}`);
   }
 
-  // Thẻ nhóm trong màn Code cũ của trang chat không còn: Code là trang riêng Runo (/code), chưa vẽ thẻ Orchestra.
+  console.log("━━ Runo (/code)");
+  await api("PATCH", "/api/code/prefs", { allowBypass: true, permMode: "auto" });
+  // Nhóm ở Runo lấy thành viên trong đội hình code của tài khoản (agent viết code của gói trước, server/codemodels.ts),
+  // không phải đội hình chat: đăng nhập gói Claude giả lập (Claude Code, nhiều model) như người dùng có gói. Bộ API
+  // trước đó có thể đã đăng xuất mọi gói; xong phần này thì trả lại đúng trạng thái cũ.
+  const MOCK = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
+  const hadClaude = (await api("GET", "/api/engines/claude/status"))?.loggedIn === true;
+  if (!hadClaude) {
+    await api("POST", "/api/engines/claude/login/start", {});
+    const code = /id="code"[^>]*>([^<]+)</.exec(await fetch(`${MOCK}/mock-login/claude`).then((r) => r.text()))?.[1];
+    const done = (await api("POST", "/api/engines/claude/login/code", { code }))?.state === "done";
+    ok(done, "đăng nhập gói Claude cho Runo");
+  }
+  // Lỗi giữa chừng cũng phải trả gói Claude về như cũ, không thì các bộ sau chạy với tài khoản đã có gói.
+  try {
+    const team = `[...document.querySelectorAll('[data-testid="agent-response"]')].at(-1)
+      ?.querySelector('[data-testid="cs-team"]')`;
+    for (const [w, h] of [[1280, 860], [390, 780]]) {
+      await t.size(w, h, w < 500);
+      await P("Page.navigate", { url: B + "/code" });
+      ok(await until(`!!document.querySelector('[data-testid="cs-editor"]')`, 60000), "mở Runo");
+      await until(`fetch("/api/ws").then((r) => r.json()).then((j) => j.available)`, 15000);
+      await ev(`document.querySelector('[data-testid="new-conversation-button"]')?.click()`);
+      await sleep(600);
+      await ev(`document.querySelector('[data-testid="cs-editor"]').focus()`);
+      await t.type("Viết API backend kiểm tra đầu vào cho form đăng ký, rồi thêm giao diện frontend hiện lỗi,"
+        + ` sau đó viết unit tests và cập nhật README cho nhiều file. #slow ${R}r${w}`);
+      await sleep(200);
+      await t.key("Enter", "Enter", 13);
+      ok(await until(`!!${team}`, 120000), "Runo: thẻ nhóm trong lượt agent");
+      ok(await until(`/Thêm kiểm tra đầu vào/.test(${team}?.innerText ?? "")`, 60000), "thẻ mang tên việc của nhóm",
+        await ev(`${team}?.innerText`));
+      await ev(`${team}.querySelector('[data-testid="coordinator-section-header"]').click()`);
+      ok(await until(`${team}.querySelectorAll('[data-testid="subagent-node"]').length >= 2`, 60000),
+        "mở thẻ: mỗi thành viên một dòng subagent-node");
+      await ev(`${team}.querySelector('[data-testid="subagent-node"]').click()`);
+      ok(await until(`!!${team}.querySelector('[data-testid="cs-sub-pop"]')`, 5000), "bấm thành viên: kể các nhánh");
+      await ev(`${team}.scrollIntoView({ block: "center" })`);
+      await t.shot(`orchestra-runo-${w}`);
+      ok(await until(`!document.querySelector('[data-testid="input-cancel-button"]')`, 180000), "lượt Runo xong");
+      const box = await fits(w, team);
+      ok(box && box.l >= 0 && box.r <= w + 0.5, "thẻ ở Runo nằm trọn chiều ngang", box);
+      await t.shot(`orchestra-runo-done-${w}`);
+    }
+  } finally {
+    if (!hadClaude) await api("POST", "/api/engines/claude/logout");
+  }
 
   console.log("━━ cuộc gọi giọng nói và Code không workspace: lời gọi chờ kết quả, thẻ theo mã lượt");
   // Câu đơn giản đi đúng lời gọi chờ kết quả như trước (không lượt nền, không hỏi thêm): không có thẻ nào ghi theo mã.
