@@ -1,10 +1,11 @@
 "use client";
-// Không gian Code riêng (/code): danh sách phiên Code, khung hội thoại với agent, ô soạn tin, Cài đặt (Prism Dock).
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của không gian Runo với Obsidian Prism, xem ui/codespace/README.md)
+// Không gian lập trình Runo (/code): danh sách phiên Code, khung hội thoại với agent, ô soạn tin, Cài đặt (Prism Dock).
 // Khung trang theo cấu trúc mà lớp áo Obsidian Prism nhận ra (data-testid của thanh bên, khung hội thoại, ô soạn tin);
 // dữ liệu và việc chạy là của Synchro Code (ui/codespace/session.ts). Đoạn chat của Synchro không xuất hiện ở đây.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as I from "../icons";
-import { tr, trc } from "../i18n";
+import { tf, tr, trc } from "../i18n";
 import { AUTO, seedModels } from "../models";
 import { seedCaps } from "../capsclient";
 import {
@@ -25,6 +26,18 @@ import { THEMES, bootPrism, prismSync, prismTheme, setDiffSession, setPrismTheme
 
 const PRISM_SRC = "https://github.com/RMvdesi/obsidian-prism";
 const LEGAL = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"];
+const NARROW = "(max-width: 860px)";
+function useNarrow() {
+  const [n, setN] = useState(() => typeof window !== "undefined" && matchMedia(NARROW).matches);
+  useEffect(() => {
+    const m = matchMedia(NARROW);
+    const f = () => setN(m.matches);
+    f();
+    m.addEventListener("change", f);
+    return () => m.removeEventListener("change", f);
+  }, []);
+  return n;
+}
 const hashSid = () => { const m = /^#s=(\d+)$/.exec(location.hash); return m ? Number(m[1]) : null; };
 
 function useToast() {
@@ -109,8 +122,10 @@ function Row({ c, cur, open, patch, remove }: {
   );
 }
 
+// Cài đặt của Runo. Ghi công Obsidian Prism (GPL-3.0) chỉ ở đây, sau dòng "Giấy phép & ghi công" của mục Giao diện.
 function About({ onClose }: { onClose: () => void }) {
   const [theme, setTheme] = useState<PrismTheme>(prismTheme);
+  const [credit, setCredit] = useState(false);
   const openDock = () => {
     onClose();
     const b = document.querySelector<HTMLElement>('[data-testid="pane-titlebar-toolbar"] [aria-label*="Prism Dock"]');
@@ -118,7 +133,7 @@ function About({ onClose }: { onClose: () => void }) {
   };
   return (
     <div className="cs-about" role="dialog" aria-label={tr("Cài đặt")}>
-      <div className="cs-about-h"><CodeMark size={22} /><b>{codeSpaceName()}</b></div>
+      <div className="cs-about-h"><CodeMark size={22} /><b data-notr>{codeSpaceName()}</b></div>
       <div className="cs-about-sec">
         <div className="cs-mgroup-h">{trc("Giao diện", "codeSpace")}</div>
         <div className="cs-themes" role="radiogroup" aria-label={trc("Giao diện", "codeSpace")}>
@@ -131,20 +146,24 @@ function About({ onClose }: { onClose: () => void }) {
         <button type="button" className="cs-link-btn" onClick={openDock}>
           {tr("Mở Prism Dock (mọi cài đặt giao diện)")}
         </button>
-      </div>
-      <div className="cs-about-sec cs-credit">
-        <div className="cs-mgroup-h">{trc("Giới thiệu", "codeSpace")}</div>
-        <p>
-          {tr("Giao diện của không gian Code dùng Obsidian Prism của RMvdesi, giấy phép GPL-3.0, không chỉnh sửa.")}
-        </p>
-        <p data-notr>Obsidian Prism · RMvdesi · <a href={PRISM_SRC} target="_blank" rel="noreferrer">{PRISM_SRC}</a>
-          {" "}· GPL-3.0</p>
-        <p className="cs-legal">
-          {LEGAL.map((f) => (
-            <a key={f} href={`/code-space/prism/${f}`} target="_blank" rel="noreferrer" data-notr>{f}</a>
-          ))}
-          <a href="/code-space/README.md" target="_blank" rel="noreferrer" data-notr>README.md</a>
-        </p>
+        <button type="button" className="cs-credit-row" aria-expanded={credit} data-testid="cs-credit-row"
+          onClick={() => setCredit(!credit)}>
+          <span>{tr("Giấy phép & ghi công")}</span><I.ChevronR size={13} />
+        </button>
+        {credit && (
+          <div className="cs-credit" data-testid="cs-credit">
+            <p>{tr("Giao diện của Runo dùng Obsidian Prism của RMvdesi, giấy phép GPL-3.0, không chỉnh sửa.")}</p>
+            <p>{tr("Cùng các dự án gốc mà Prism ghi công trong NOTICE và THIRD_PARTY_NOTICES.md.")}</p>
+            <p data-notr>Obsidian Prism · RMvdesi · <a href={PRISM_SRC} target="_blank" rel="noreferrer">{PRISM_SRC}</a>
+              {" "}· GPL-3.0</p>
+            <p className="cs-legal">
+              {LEGAL.map((f) => (
+                <a key={f} href={`/code-space/prism/${f}`} target="_blank" rel="noreferrer" data-notr>{f}</a>
+              ))}
+              <a href="/code-space/README.md" target="_blank" rel="noreferrer" data-notr>README.md</a>
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -156,12 +175,33 @@ function Space() {
   const [list, setListRaw] = usePref<CodeItem[]>("codeList", []);
   const setList = useCallback((f: (l: CodeItem[]) => CodeItem[]) => setListRaw(f), [setListRaw]);
   useSessionSync(list, setList, !!cp?.sync);
+  // Tự lưu trữ phiên không hoạt động khi không đồng bộ (đồng bộ thì máy chủ tự làm). Phiên đang chạy, đã ghim thì giữ.
+  useEffect(() => {
+    const days = cp?.archiveAfter ?? 0;
+    if (!days || cp?.sync) return;
+    const run = () => {
+      const before = Date.now() - days * 86_400_000;
+      const old = (x: CodeItem) => !x.archived && !x.pinned && !x.running && (x.upd ?? x.id) < before;
+      setList((l) => (l.some(old) ? l.map((x) => (old(x) ? { ...x, archived: true } : x)) : l));
+    };
+    run();
+    const t = setInterval(run, 3600_000);
+    return () => clearInterval(t);
+  }, [cp?.archiveAfter, cp?.sync, setList]);
   const [sid, setSid] = useState<number | null>(hashSid);
   const [model, setModel] = usePref("codeModel", AUTO);
   useEffect(() => { setActiveModel(model); }, [model]);
   const [q, setQ] = useState<string | null>(null);
   const [showArch, setShowArch] = useState(false);
   const [collapsed, setCollapsed] = usePref("codeSideClosed", false);
+  // Màn hẹp (điện thoại, cửa sổ nhỏ): thanh bên là ngăn kéo phủ lên khung hội thoại, mặc định đóng, chọn phiên thì
+  // đóng.
+  const narrow = useNarrow();
+  const [drawer, setDrawer] = useState(false);
+  useEffect(() => { if (!narrow) setDrawer(false); }, [narrow]);
+  const hideSide = narrow ? () => setDrawer(false) : () => setCollapsed(true);
+  const showSide = narrow ? () => setDrawer(true) : () => setCollapsed(false);
+  const go = (id: number | null) => { setSid(id); if (narrow) setDrawer(false); };
   const [about, setAbout] = useState(false);
   const desk = useDesk();
   const [prismErr, setPrismErr] = useState(false);
@@ -248,26 +288,30 @@ function Space() {
   // Gửi lượt mới thì luôn về đáy để thấy câu vừa gửi.
   useEffect(() => { stick.current = true; }, [s.path.length]);
   const rows = (cs: CodeItem[]) => cs.map((c) => (
-    <Row key={c.id} c={c} cur={c.id === sid} open={setSid} patch={patch} remove={remove} />
+    <Row key={c.id} c={c} cur={c.id === sid} open={go} patch={patch} remove={remove} />
   ));
   return (
     <div className="cs-root" data-cs-desk={desk ? "" : undefined}>
       {desk && <DeskRow />}
-      <div data-testid="sidebar-split" className="agy-shell cs-split" data-collapsed={collapsed || undefined}>
+      <div data-testid="sidebar-split" className="agy-shell cs-split"
+        data-collapsed={(!narrow && collapsed) || undefined} data-narrow={narrow || undefined}
+        data-drawer={(narrow && drawer) || undefined}>
+        {narrow && drawer && <div className="cs-scrim" aria-hidden onClick={() => setDrawer(false)} />}
         <div className="cs-side">
           <div className="cs-side-top">
-            <button type="button" data-testid="app-icon-new-conversation-button" className="cs-brand"
-              onClick={() => setSid(null)} aria-label={tr("Phiên mới")}><CodeMark size={20} />
-              <span className="cs-name">{codeSpaceName()}</span></button>
+            {/* Không mang data-testid ô biểu tượng của ứng dụng gốc: Prism thay hình trong ô đó bằng hình của Prism,
+                còn đây là biểu tượng của Runo. */}
+            <button type="button" className="cs-brand" onClick={() => go(null)} aria-label={tr("Phiên mới")}>
+              <CodeMark size={20} /><span className="cs-name" data-notr>{codeSpaceName()}</span></button>
             <span className="cs-flex" />
             <button type="button" data-testid="sidebar-search-button" className="cs-icon"
               aria-label={trc("Tìm phiên", "codeSpace")} title={trc("Tìm phiên", "codeSpace")}
               onClick={() => setQ(q === null ? "" : null)}><I.Search size={16} /></button>
             <button type="button" data-testid="sidebar-toggle" className="cs-icon" aria-label={tr("Thu gọn thanh bên")}
-              title={tr("Thu gọn thanh bên")} onClick={() => setCollapsed(true)}><I.Panel size={16} /></button>
+              title={tr("Thu gọn thanh bên")} onClick={hideSide}><I.Panel size={16} /></button>
           </div>
           <nav data-testid="sidebar-navigation-items" className="cs-nav">
-            <button type="button" data-testid="new-conversation-button" className="cs-new" onClick={() => setSid(null)}>
+            <button type="button" data-testid="new-conversation-button" className="cs-new" onClick={() => go(null)}>
               <I.Plus size={15} />{tr("Phiên mới")}</button>
           </nav>
           {q !== null && (
@@ -293,24 +337,25 @@ function Space() {
                 <I.Archive size={15} />{showArch ? tr("Phiên đang dùng") : `${tr("Đã lưu trữ")} (${nArch})`}</button>
             )}
             <button type="button" data-testid="settings-button" className="cs-foot-btn" aria-expanded={about}
-              onClick={() => setAbout(!about)}><I.Gear size={15} />{tr("Cài đặt và giới thiệu")}</button>
+              onClick={() => setAbout(!about)}><I.Gear size={15} />{tr("Cài đặt")}</button>
             {about && <About onClose={() => setAbout(false)} />}
           </div>
         </div>
         <div data-testid="sidebar-sash" className="cs-sash" aria-hidden />
         <div data-testid="aux-pane-split" className="cs-main">
           <header className="cs-head">
-            {collapsed && (
-              <button type="button" className="cs-icon" aria-label={tr("Mở thanh bên")} title={tr("Mở thanh bên")}
-                onClick={() => setCollapsed(false)}><I.Panel size={16} /></button>
+            {(narrow || collapsed) && (
+              <button type="button" className="cs-icon" data-testid="cs-open-side" aria-label={tr("Mở thanh bên")}
+                title={tr("Mở thanh bên")} onClick={showSide}><I.Panel size={16} /></button>
             )}
             <span data-testid="breadcrumb-segment" className="cs-crumb" data-notr={!!title || undefined}>
               {title ?? tr("Phiên mới")}</span>
             <div data-testid="pane-titlebar-toolbar" className="agy-layout-vars cs-tools">
               {/* Tải hẳn trang chat: Prism đã đổi thuộc tính và kiểu của cả tài liệu, trang chat cần một tài liệu
                   sạch. */}
-              <button type="button" className="cs-exit" title={tr("Về khung chat của Synchro")}
-                onClick={() => location.assign("/")}><I.M icon="Chat2" size={15} />{tr("Chat")}</button>
+              <button type="button" className="cs-exit" data-testid="cs-exit" title={tr("Về khung chat của Synchro")}
+                onClick={() => location.assign("/")}><I.Out size={15} />
+                {tf("Thoát {name}", { name: codeSpaceName() })}</button>
             </div>
           </header>
           <div data-testid="overview-panel-host" className="cs-stage">
@@ -318,7 +363,11 @@ function Space() {
               <div data-testid="conversation-view" data-cascade-id={sid ?? undefined} className="cs-conv">
                 <div data-testid="autoscroll-viewport" className="cs-scroll" ref={scroller}>
                   <div className="ag-conv-column cs-col">
-                    {s.path.map((n) => <Turn key={n.id} n={n} live={s.busy} onAnswer={s.answer} say={say} />)}
+                    {s.path.map((n, i) => (
+                      <Turn key={n.id} n={n} live={s.busy} onAnswer={s.answer} say={say}
+                        ws={i === s.path.length - 1 && !s.busy
+                          ? { retry: () => s.wsRetry(n), skip: () => s.wsSkip(n) } : undefined} />
+                    ))}
                   </div>
                 </div>
                 <div className="cs-dock">{composer(false)}</div>
@@ -326,7 +375,8 @@ function Space() {
             ) : (
               <div className="agy-home cs-home">
                 <h1 data-testid="home-greeting" className="cs-greet">
-                  <CodeMark size={30} /><span>{tr("Hôm nay bạn muốn xây gì?")}</span></h1>
+                  <CodeMark size={30} />
+                  <span className="home-greeting-title">{tr("Hôm nay bạn muốn xây gì?")}</span></h1>
                 {composer(true)}
                 <p className="cs-hint">
                   {tr("Synchro làm việc trong workspace riêng của bạn: đọc, sửa tệp và chạy lệnh.")}

@@ -1,5 +1,6 @@
 "use client";
-// Một phiên Synchro Code trong không gian Code (/code): đọc / lưu phiên (cùng chỗ lưu và cùng đồng bộ máy chủ với khung
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của không gian Runo với Obsidian Prism, xem ui/codespace/README.md)
+// Một phiên Synchro Code trong không gian Runo (/code): đọc / lưu phiên (cùng chỗ lưu và cùng đồng bộ máy chủ với khung
 // Code cũ, nên một phiên mở được ở cả hai), gửi lượt cho agent ở máy chủ, nhận từng sự kiện, Dừng, nhắn thêm khi đang
 // chạy, trả lời câu hỏi duyệt. Lượt chạy ở máy chủ độc lập với trang: rời trang hay tải lại không dừng lượt, chỉ nút
 // Dừng mới dừng.
@@ -16,10 +17,11 @@ import { closeFolded, foldAgentEvent, interruptFolded } from "../../shared/agent
 import {
   agentRunInfo, alreadyRunning, attachAgent, GONE, stopAgent, streamAgent, wsStatus, type AgentLine, type PlanItem,
 } from "../wsclient";
-import { getActiveEffort } from "../llm";
+import { callLLM, getActiveEffort, LLMError, type LLMMsg } from "../llm";
+import { redact } from "../devtools";
 import { refreshUsage } from "../usagering";
 import { ls } from "../userscope";
-import { tr } from "../i18n";
+import { tf, tr } from "../i18n";
 
 export type CNode = {
   id: number; parent: number; user: string; hid?: string; atts: { name: string; text: string }[]; ai: string;
@@ -243,20 +245,79 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta }: Opts) {
     })();
   };
 
+  // Workspace không dùng được và người dùng chọn "Trả lời không cần workspace": một lượt chat với model, nói rõ là
+  // không đọc hay sửa được tệp nào. Các lượt sau của phiên đó đi thẳng đường này cho tới khi workspace dùng lại được.
+  const runChat = (id: number, hist: CNode[], text: string, s: number) => {
+    const g = ++gen.current, ac = new AbortController();
+    abort.current = ac; live.current = s;
+    setBusy(true);
+    metaRef.current(s, { running: true, state: null, reason: null });
+    const messages: LLMMsg[] = hist.flatMap((n) => [
+      { role: "user" as const, content: n.user + (n.hid ? "\n\n" + n.hid : "") },
+      ...(n.ai && n.id !== id ? [{ role: "assistant" as const, content: n.ai + workLog(n.steps) }] : []),
+    ]);
+    const system = [
+      "Bạn là Synchro Code, trợ lý lập trình. Lượt này không có workspace: bạn không đọc hay sửa được tệp nào của "
+        + "người dùng, đừng nói như đã làm.",
+      MODE_SYS.auto, STYLE_SYS[cp?.style ?? "default"],
+      `Gợi ý giai đoạn mở đầu cho yêu cầu này: ${guessMode(text)} (tự đổi nếu thấy cần).`, SECRET_NOTE,
+    ].filter(Boolean).join("\n\n");
+    void (async () => {
+      let reply: string;
+      try {
+        reply = await callLLM(system, messages, 2500, undefined, true, { feature: "code", signal: ac.signal });
+      } catch (e) {
+        if (ac.signal.aborted || g !== gen.current) return;
+        console.warn("[code-space] trả lời không cần workspace lỗi", e);
+        reply = e instanceof LLMError && e.message && !/^(LLM|Run|Lỗi) \d+$/.test(e.message) ? e.message
+          : tr("Không thể kết nối tới model. Vui lòng thử lại.");
+      }
+      if (g !== gen.current) return;
+      patchNode(id, (n) => ({ ...n, ai: reply }));
+      finish(id, s, g);
+    })();
+  };
+  // Hỏi trạng thái workspace rồi mới chạy: chưa biết thì không tự chuyển sang trả lời suông (người dùng tưởng repo đang
+  // được sửa). Đang hỏi thì đã coi là đang làm (hiện nút Dừng, không gửi được lượt thứ hai).
+  const start = (id: number, hist: CNode[], text: string, s: number) => {
+    const g = ++gen.current;
+    setBusy(true); busyRef.current = true;
+    void wsStatus().catch((e: unknown) => ({ available: false, reason: (e as Error).message })).then((st) => {
+      if (g !== gen.current) return;
+      if (st.available) { runAgent(id, hist, text, s); return; }
+      if (hist.some((n) => n.noWs)) {
+        patchNode(id, (x) => ({ ...x, noWs: true }));
+        runChat(id, hist, text, s);
+        return;
+      }
+      setBusy(false);
+      patchNode(id, (x) => ({ ...x, done: true, wsWait: st.reason || tr("Workspace chưa sẵn sàng.") }));
+    });
+  };
   const send = (text: string) => {
-    const t = text.trim();
-    if (!t || busyRef.current) return false;
+    if (!text.trim() || busyRef.current) return false;
+    // Che khóa API, mã truy cập, mật khẩu ngay ở trình duyệt trước khi lưu hay gửi đi (luôn bật).
+    const r = redact(text.trim());
+    if (r.count) say(tf("Đã bảo vệ {n} thông tin nhạy cảm tại trình duyệt", { n: r.count }));
+    const t = r.text;
     const parent = path.length ? path[path.length - 1].id : 0;
     const n: CNode = { id: Date.now(), parent, user: t, atts: [], ai: "", done: false, mode: "auto", time: Date.now() };
     const s = loadedSid.current ?? n.id;
     setNodes((ns) => [...ns, n]);
     setSel((x) => ({ ...x, [parent]: n.id }));
-    const hist = [...path, n];
-    void wsStatus().catch((e: unknown) => ({ available: false, reason: (e as Error).message })).then((st) => {
-      if (st.available) { runAgent(n.id, hist, t, s); return; }
-      patchNode(n.id, (x) => ({ ...x, done: true, wsWait: st.reason || tr("Workspace chưa sẵn sàng.") }));
-    });
+    start(n.id, [...path, n], t, s);
     return true;
+  };
+  /** Lượt đang chờ workspace: thử lại, hay trả lời không cần workspace. */
+  const wsRetry = (n: CNode) => {
+    if (busyRef.current) return;
+    patchNode(n.id, (x) => ({ ...x, done: false, wsWait: undefined }));
+    start(n.id, path, n.user, loadedSid.current ?? n.id);
+  };
+  const wsSkip = (n: CNode) => {
+    if (busyRef.current) return;
+    patchNode(n.id, (x) => ({ ...x, done: false, wsWait: undefined, noWs: true }));
+    runChat(n.id, path, n.user, loadedSid.current ?? n.id);
   };
   const stop = () => {
     const s = live.current ?? loadedSid.current;
@@ -280,5 +341,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta }: Opts) {
     if (err) say(tr(err));
   };
   const setMode = (mode: PermMode) => setPerm({ mode, allow: permRef.current.allow });
-  return { path, busy, perm: permNow, setMode, send, stop, steer, answer, loaded, hasSession: sid !== null };
+  return {
+    path, busy, perm: permNow, setMode, send, stop, steer, answer, wsRetry, wsSkip, loaded, hasSession: sid !== null,
+  };
 }

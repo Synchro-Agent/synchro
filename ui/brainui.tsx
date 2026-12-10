@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isAway } from "./clickaway";
 import { apiFetch, statusText } from "./apierr";
 import { rowKeys } from "./a11y";
-import { SideToggle } from "./brand";
+import { SideToggle } from "./sidetoggle";
 import { BulkBar, BulkButton, BulkCheck, bulkRow, each, useBulk, type BulkAct } from "./bulk";
 import { Pager } from "./pager";
 import * as I from "./icons";

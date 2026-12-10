@@ -1,5 +1,6 @@
-// Không gian Code riêng (/code): server component đọc cookie phiên, dựng gói khởi động như trang chủ rồi giao cho
-// ui/codespace/space.tsx. Chưa đăng nhập, hay tài khoản không được dùng Code, thì về trang chủ (màn đăng nhập ở đó).
+// Không gian lập trình riêng Runo (/code): server component đọc cookie phiên, dựng gói khởi động như trang chủ rồi
+// giao cho ui/codespace/space.tsx. Chưa đăng nhập, hay tài khoản không được dùng Code, thì về trang chủ (màn đăng nhập
+// ở đó).
 // Lớp áo Prism (public/code-space/) là tệp tĩnh nạp bằng thẻ script ở trình duyệt, không vào gói JS của trang chủ.
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
@@ -8,10 +9,11 @@ import { COOKIE } from "../../server/authstore";
 import { bootFor, type BootData } from "../../server/bootdata";
 import "../../ui/styles/toprow.css";
 import CodeSpace from "../../ui/codespace/space";
+import { CODE_SPACE_NAME } from "../../ui/codespace/brand";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export const metadata: Metadata = { title: "Synchro Code", icons: { icon: "/code-space/mark.svg" } };
+export const metadata: Metadata = { title: CODE_SPACE_NAME, icons: { icon: "/code-space/mark.svg" } };
 
 export default async function Page() {
   const sid = (await cookies()).get(COOKIE)?.value;

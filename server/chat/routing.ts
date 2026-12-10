@@ -523,7 +523,7 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
 const PLANS_ONLY_NOTE = "Đã hết hạn mức API của bạn trên Synchro, nên Tự động đang dùng gói đã kết nối (Claude, ChatGPT, Gemini, Grok) thay vì khóa chat.";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function teamOpts(body: Record<string, any>, user: UserRow) {
+export function teamOpts(body: Record<string, any>, user: UserRow) {
   // Lời nhắc hệ thống riêng của đoạn chat (hướng dẫn dự án đã ghép ở chatPostTurn, vai của cuộc gọi giọng nói): thành
   // viên không thấy đoạn chat nên phải nhận lại phần này, không thì nhánh làm sai luật của dự án. Synchro Code (không
   // workspace) gửi cả cách agent làm việc (chế độ, định dạng, lệnh, tệp ngữ cảnh): thành viên chỉ nhận đoạn luật dự án
@@ -534,8 +534,8 @@ function teamOpts(body: Record<string, any>, user: UserRow) {
   const task = taskOf(body)?.id;
   return {
     user, rules, studio: !!studioOf(body.studio), lineup: code ? "code" as const : "chat" as const,
-    // Thành viên tìm web chỉ khi người dùng bật tìm web cho lượt này (như model trả lời).
-    web: body.web === true,
+    // Tìm web luôn bật như model trả lời (không còn nút tắt ở khung soạn); quản trị viên vẫn chặn bằng quyền web.
+    web: can(user, "web"),
     // orchTag: lượt chờ kết quả (cuộc gọi, Code không workspace) đặt mã riêng để hỏi thẻ của nhóm qua /api/orchestra.
     where: task ? `autopilot:${task}` : typeof body.orchTag === "string" && body.orchTag ? body.orchTag.slice(0, 80)
       : typeof body.conv === "string" && body.conv ? body.conv : undefined,

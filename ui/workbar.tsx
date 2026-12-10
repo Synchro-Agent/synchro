@@ -9,8 +9,8 @@
 // Nhóm của máy Mac nằm ở ui/desktop/workmac.ts, chỉ tải trong app: trang đầu của web không mang mã và CSS của nó.
 import "./styles/workbar.css";
 import { Fragment, useEffect, useState } from "react";
-import { useLangVer, tr } from "./i18n";
-import { codeSpaceName } from "./codespace/mark";
+import { useLangVer, tf, tr } from "./i18n";
+import { CodeMark, codeSpaceName } from "./codespace/mark";
 import * as I from "./icons";
 import type { IconName } from "./phosphor-data";
 import type { DeskStatus, SynchroDesktopWebApi } from "../shared/desktop/webapi";
@@ -36,6 +36,8 @@ export type WorkItem = {
   id: string;
   group: "page" | "mac";
   icon?: IconName;
+  /** Dấu riêng thay cho icon (nút chuyển sang Runo mang logo của Runo). */
+  glyph?: () => React.ReactNode;
   /** Tên nút đã dịch: nhãn cho trình đọc màn hình và gợi ý khi rê chuột. */
   name: (env: WorkEnv) => string;
   /** Nút có chữ (viên thuốc) thay cho nút icon. */
@@ -87,9 +89,9 @@ export const PAGE_ITEMS: WorkItem[] = [
   },
   // Nút chuyển sang không gian Code, luôn ở cuối nhóm của trang (góc phải trên). Tên là tên của không gian Code.
   {
-    id: "code", group: "page", icon: "Code", text: true, cls: "code-btn",
+    id: "code", group: "page", glyph: () => <CodeMark size={15} />, text: true, cls: "code-btn",
     name: () => codeSpaceName(),
-    hint: () => tr("Mở không gian Code: phiên code, agent và workspace của bạn"),
+    hint: () => tf("Mở {name}: phiên code, agent và workspace của bạn", { name: codeSpaceName() }),
     available: (e) => !!e.page.code,
     run: (e) => e.page.code?.(),
   },
@@ -142,7 +144,7 @@ export function WorkBar({ page = {}, after = false }: { page?: PageTools; after?
               aria-label={x.text ? undefined : name} aria-pressed={x.active ? on : undefined}
               aria-keyshortcuts={x.keys?.[1]} data-tip={x.text ? undefined : x.keys ? `${name}  ${x.keys[0]}` : name}
               title={x.hint?.()} data-wb={x.id} onClick={() => x.run(env)}>
-              {x.icon && <I.Icon name={x.icon} size={x.text ? 15 : 17} />}
+              {x.glyph ? x.glyph() : x.icon && <I.Icon name={x.icon} size={x.text ? 15 : 17} />}
               {x.text && name}
               {x.text && n > 0 && <span className="prod-n">{n}</span>}
               {!x.text && n > 0 && <span className="wb-n">{n > 99 ? "99+" : n}</span>}

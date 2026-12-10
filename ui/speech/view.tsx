@@ -3,7 +3,7 @@
 // Công cụ chỉ hiện khi gói ElevenLabs quét được có tính năng đó; gói cao hơn tự hiện thêm khi được nâng.
 import "../styles/speech.css";
 import { useEffect, useState } from "react";
-import { SideToggle } from "../brand";
+import { SideToggle } from "../sidetoggle";
 import * as I from "../icons";
 import { useApp } from "../store";
 import { useStripActive } from "../strip";

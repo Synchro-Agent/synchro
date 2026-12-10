@@ -7,7 +7,7 @@ import { MODE_SYS, MODES, PRESETS, guessMode, workLog } from "./codeconst";
 export { MODES, PRESETS, guessMode };
 import * as I from "./icons";
 import { Menu, Thinking } from "./ui";
-import { SideToggle } from "./brand";
+import { SideToggle } from "./sidetoggle";
 import { Markdown, fileNameFor, type DevBlock } from "./md";
 import { callLLM, getActiveEffort, hasLLM, LLMError, takeSkillsUsed, type LLMMsg } from "./llm";
 import { orchTag, watchOrch } from "./orchwatch";

@@ -1,0 +1,6 @@
+/* Biểu tượng Runo (ui/codespace/mark.tsx): nửa đĩa theo màu chữ nơi đặt, tam giác chanh đậm trên nền sáng, sáng trên
+   nền tối. Màu chanh là màu của logo, không phải màu bề mặt, nên đặt bằng biến riêng thay cho token giao diện. */
+.runo-mark{display:block;flex:none;--runo-lime:#4A8500}
+html[data-theme="dark"] .runo-mark{--runo-lime:#C6F24E}
+.runo-n{fill:currentColor}
+.runo-a{fill:var(--runo-lime)}

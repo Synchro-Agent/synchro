@@ -244,6 +244,12 @@ html body .sidebar .side-top{flex:none;height:48px;display:flex;align-items:cent
 .side-mark .sm-panel{opacity:0;color:var(--ds-ink-2)}
 .side-mark:is(:hover,:focus-visible) .sm-logo{opacity:0}
 .side-mark:is(:hover,:focus-visible) .sm-panel{opacity:1}
+/* Nút mở lại ở thanh trên (thanh bên đóng) đổi hình y như logo trong tấm: rê chuột / tiêu điểm thì thành icon thanh
+   bên. */
+.side-toggle>span{grid-area:1/1;display:grid;place-items:center;transition:opacity var(--ds-fast) var(--ds-ease)}
+.side-toggle .sm-panel{opacity:0;color:var(--ds-ink-2)}
+.side-toggle:is(:hover,:focus-visible) .sm-logo{opacity:0}
+.side-toggle:is(:hover,:focus-visible) .sm-panel{opacity:1}
 html body .sidebar .side-brand{height:32px;padding:0 4px;border-radius:8px;color:var(--ink-strong)}
 /* Mục điều hướng: hàng 32px cách nhau 2px, chữ cách mép trái tấm 47px, icon 18px. */
 html body .sidebar .nav{flex:none;display:flex;flex-direction:column;gap:2px;padding:4px 8px}
@@ -304,7 +310,8 @@ html body .sidebar .chat-wrap .dots{top:3px;right:4px;width:24px;height:24px;bor
 /* Thanh phân trang dưới danh sách: số trang thẳng cột chữ của hàng (cách mép tấm 28px), nút sau cùng thẳng mép phải
    hàng. */
 html body .sidebar .adm-pager.compact{margin:6px 8px 2px 18px}
-.sidebar .tag-filter{margin:6px 14px 0 18px}
+/* Hàng thẻ lọc: chip đầu tiên thẳng cột chữ của hàng (cách mép tấm 28px), chừa 4px cho vòng tiêu điểm. */
+html body .sidebar .tag-filter{margin:4px 8px 0 14px;padding:4px 4px 2px}
 /* Đáy tấm: tài khoản (menu mở lên trên) và tìm kiếm. */
 html body .sidebar .side-bottom{flex:none;height:52px;display:flex;align-items:center;gap:4px;padding:0 12px;
   position:relative}
@@ -345,7 +352,8 @@ html body .side-toggle:focus-visible{outline:0;box-shadow:var(--ds-ring)}
 }
 @media (prefers-reduced-motion:reduce){
   html body .app>aside.sidebar,html body .app>aside.sidebar.closed{transition:none}
-  .side-mark>span,.sidebar .nav-chev svg,.sidebar .sc-hint,html body .side-toggle{transition:none;animation:none}
+  .side-mark>span,.side-toggle>span,.sidebar .nav-chev svg,.sidebar .sc-hint,html body .side-toggle{transition:none;
+    animation:none}
 }
 html[data-motion="reduced"] body .app>aside.sidebar{transition:none}
 
@@ -1230,7 +1238,7 @@ html body textarea.field:not(.auth-root *),html body .sy-settings textarea.field
 .seg button:not(.on):not(:disabled):hover{background:var(--ds-hover);color:var(--ds-ink)}
 .seg button:not(.on):not(:disabled):active{background:var(--ds-press)}
 /* Tab đang chọn của menu + (Skill | Connectors): thẻ đặc trên rãnh nhạt, như nút chọn đoạn của khung trình duyệt. */
-.menu .cm-tabs button.on{color:var(--ds-ink);font-weight:520;background:var(--ds-thumb);
+.menu .cm-tabs button.on{color:var(--ds-ink);background:var(--ds-thumb);
   box-shadow:0 1px 3px rgba(0,0,0,.14),inset 0 0 0 .5px rgba(0,0,0,.08)}
 [data-theme="dark"] .menu .cm-tabs button.on{background:color-mix(in srgb,var(--ds-ink) 16%,var(--ds-plate));
   box-shadow:0 1px 4px rgba(0,0,0,.45),inset 0 0 0 .5px rgba(255,255,255,.14)}

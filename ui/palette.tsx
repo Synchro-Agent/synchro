@@ -17,7 +17,6 @@ export type PaletteGo = {
   app: (id: string) => void;
   skillHub: (q?: string) => void;
   project: (id: number) => void;
-  code?: (id: number) => void;
   brain?: (title: string) => void;
   autopilot?: () => void;
   /** Lọc thanh bên theo thẻ. */
@@ -71,7 +70,10 @@ type Remote = {
 };
 
 const MAX_SHOWN = 500;
-export function CommandPalette({ chats, projects, codes, cmds, go, seed, onClose }: { codes?: { id: number; title: string; archived?: boolean }[]; chats: { id: number; title: string; tags?: string[]; msgs: { text: string; role?: string; files?: string[] }[] }[]; projects?: PaletteProject[]; cmds: PaletteCmd[]; go: PaletteGo; seed?: () => string; onClose: () => void }) {
+export function CommandPalette({ chats, projects, cmds, go, seed, onClose }: {
+  chats: { id: number; title: string; tags?: string[]; msgs: { text: string; role?: string; files?: string[] }[] }[];
+  projects?: PaletteProject[]; cmds: PaletteCmd[]; go: PaletteGo; seed?: () => string; onClose: () => void;
+}) {
   const [q, setQ] = useState("");
   // Ô nhập luôn nhận chữ ngay; danh sách lọc lại sau, không chặn phím gõ.
   const dq = useDeferredValue(q);
@@ -129,7 +131,6 @@ export function CommandPalette({ chats, projects, codes, cmds, go, seed, onClose
     // Một ký tự khớp gần như mọi tin: chỉ tìm trong tiêu đề.
     const deep = words.join("").length >= 2;
     const add = (r: Omit<Row, "hay"> & { hay?: string }) => out.push({ ...r, hay: fold(`${r.label} ${r.sub ?? ""} ${r.hay ?? ""}`) });
-    for (const c of codes ?? []) if (go.code) add({ key: "code:" + c.id, group: "Phiên Code", label: c.title || "Phiên code", sub: c.archived ? tr("Đã lưu trữ") : undefined, icon: <I.Code size={16} />, run: () => go.code!(c.id) });
     for (const n of notes) if (go.brain) add({ key: "note:" + n.title, group: "Bộ não", label: n.title, sub: n.snippet?.replace(/\s+/g, " ").slice(0, 80), hay: words.join(" "), icon: <I.Brain size={16} />, run: () => go.brain!(n.title) });
     for (const c of cmds) add({ key: "cmd:" + c.id, group: "Lệnh", label: c.label, icon: c.icon, keys: c.keys, hay: c.hay, run: c.run });
     const tagN = new Map<string, { tag: string; n: number }>();
@@ -171,7 +172,7 @@ export function CommandPalette({ chats, projects, codes, cmds, go, seed, onClose
     // Chưa gõ gì: lệnh và vài đoạn chat gần đây. Đã gõ: mọi nhóm, mỗi nhóm trước tiên hiện 6 kết quả kèm dòng "Xem tất cả N kết quả", nhóm theo thứ tự cố định.
     if (!words.length) return { cuts, rows: [...out.filter((r) => r.group === "Lệnh"), ...out.filter((r) => r.group === "Đoạn chat").slice(0, PER_GROUP)] };
     const order = [
-      "Lệnh", "Thẻ", "Đoạn chat", "Phiên Code", "Dự án", "Bộ não", "Autopilot", "Artifact và ứng dụng",
+      "Lệnh", "Thẻ", "Đoạn chat", "Dự án", "Bộ não", "Autopilot", "Artifact và ứng dụng",
       "Skill và thư viện",
     ];
     const scored = out.map((r) => ({ r, s: score(r.hay, words, r.label) })).filter((x) => x.s > 0);
@@ -181,7 +182,7 @@ export function CommandPalette({ chats, projects, codes, cmds, go, seed, onClose
       return [...l.slice(0, PER_GROUP), { key: "more:" + g, group: g, label: `${tr("Xem tất cả")} ${l.length} ${tr("kết quả")}`, icon: <I.Search size={16} />, hay: "", more: true, run: () => setOpen((o) => [...o, g]) }];
     });
     return { rows, cuts };
-  }, [dq, chats, projects, codes, notes, cmds, rem, catLibs, go, open]);
+  }, [dq, chats, projects, notes, cmds, rem, catLibs, go, open]);
 
   useEffect(() => { setSel(0); setOpen([]); }, [dq]);
   useEffect(() => { list.current?.querySelector<HTMLElement>(`[data-i="${sel}"]`)?.scrollIntoView({ block: "nearest" }); }, [sel]);

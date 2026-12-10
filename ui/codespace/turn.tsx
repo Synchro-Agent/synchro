@@ -1,4 +1,5 @@
 "use client";
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của không gian Runo với Obsidian Prism, xem ui/codespace/README.md)
 // Một lượt của phiên Code dựng theo cấu trúc mà lớp áo Prism nhận ra (data-testid của khung hội thoại): tin của người
 // dùng, phần trả lời của agent gồm chữ, suy nghĩ, công cụ, diff, câu hỏi duyệt, danh sách việc và thẻ tệp đã đổi.
 // Prism tự trang trí những gì xuất hiện; ở đây chỉ có dữ liệu của Synchro.
@@ -8,6 +9,7 @@ import { stripPhases } from "../agentui";
 import { Markdown } from "../md";
 import { localizeNote } from "../../shared/agentfold";
 import { tf, tr } from "../i18n";
+import { unredact } from "../devtools";
 import type { CNode } from "./session";
 
 // Tên việc của công cụ (cùng bộ chữ với khung Code cũ, ui/agentui.tsx VERB).
@@ -91,7 +93,7 @@ function Ask({ a, onAnswer }: { a: AskStep; onAnswer: (id: string, ok: boolean, 
 function Text({ text, live, say }: { text: string; live: boolean; say: Say }) {
   return (
     <div data-testid="planner-response-text" data-markdown-root="" className="cs-md">
-      <Markdown text={localizeNote(stripPhases(text), tr)} say={say} streaming={live} />
+      <Markdown text={unredact(localizeNote(stripPhases(text), tr))} say={say} streaming={live} />
     </div>
   );
 }
@@ -130,8 +132,10 @@ function Changed({ steps }: { steps: AStep[] }) {
   );
 }
 
-export function Turn({ n, live, onAnswer, say }: {
+export function Turn({ n, live, onAnswer, say, ws }: {
   n: CNode; live: boolean; onAnswer: (id: string, ok: boolean, always?: boolean) => void; say: Say;
+  /** Chỉ lượt cuối: thử lại, hay trả lời không cần workspace khi workspace chưa dùng được. */
+  ws?: { retry: () => void; skip: () => void };
 }) {
   const steps = n.steps ?? [];
   const running = live && !n.done;
@@ -140,7 +144,7 @@ export function Turn({ n, live, onAnswer, say }: {
       <div data-testid="user-input-step" className="cs-user">
         <div data-testid="user-message">
           <div data-testid="user-message-bubble" className="agy-user-bubble">
-            <div data-testid="user-message-content" data-notr>{n.user}</div>
+            <div data-testid="user-message-content" data-notr>{unredact(n.user)}</div>
           </div>
         </div>
       </div>
@@ -159,7 +163,19 @@ export function Turn({ n, live, onAnswer, say }: {
           <div className="cs-wait"><span data-testid="status-loading-spinner" className="cs-spin" aria-hidden />
             {tr("Synchro đang làm…")}</div>
         )}
-        {n.wsWait && <div className="cs-note" role="status">{tr(n.wsWait)}</div>}
+        {n.noWs && <div className="cs-note">{tr("Trả lời không có workspace: chưa sửa tệp nào của bạn.")}</div>}
+        {n.wsWait && (
+          <div className="cs-wswait" role="status">
+            <div><b>{tr("Chưa làm gì trong repo của bạn.")}</b> {tr(n.wsWait)}</div>
+            {ws && (
+              <div className="cs-ask-b">
+                <button type="button" data-testid="cs-ws-retry" onClick={ws.retry}>{tr("Thử lại")}</button>
+                <button type="button" data-testid="cs-ws-skip" onClick={ws.skip}>
+                  {tr("Trả lời không cần workspace")}</button>
+              </div>
+            )}
+          </div>
+        )}
         {n.stopped && <div className="cs-note">{tr("Đã dừng")}</div>}
       </div>
     </div>

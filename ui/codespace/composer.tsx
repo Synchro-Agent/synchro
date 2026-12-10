@@ -1,11 +1,13 @@
 "use client";
-// Ô soạn tin của không gian Code theo cấu trúc ô soạn mà Prism trang trí (agent-input-box, thanh dưới có bộ chọn model,
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của không gian Runo với Obsidian Prism, xem ui/codespace/README.md)
+// Ô soạn tin của không gian Runo theo cấu trúc ô soạn mà Prism trang trí (agent-input-box, thanh dưới có bộ chọn model,
 // bộ chọn quyền, nút gửi / dừng). Dữ liệu và hành vi là của Synchro: model viết code xếp trước, mức nỗ lực theo giới
 // hạn quản trị viên đặt, ba chế độ quyền, khi agent đang làm thì Enter là nhắn thêm vào việc đang làm.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import * as I from "../icons";
-import { tr, trc } from "../i18n";
+import { tf, tr, trc } from "../i18n";
+import { codeSpaceName } from "./mark";
 import { AUTO, modelName, refreshModels, useModels } from "../models";
 import { setActiveEffort } from "../llm";
 import { usePref } from "../store";
@@ -14,6 +16,8 @@ import {
   allowsModel, clampEffort, codeGroups, effortCap, effortsFor, isEffort, type ProviderInfo,
 } from "../../shared/catalog";
 import type { PermMode } from "../../shared/types/code";
+import { codeOnly } from "../../shared/modelrules";
+import { codeNote } from "../modellist";
 
 const EFFORT_NAME: Record<string, string> = {
   auto: "Tự động", low: "Thấp", medium: "Trung bình", high: "Cao", extra: "Cao hơn", max: "Tối đa",
@@ -27,11 +31,14 @@ const PERMS: { k: PermMode; label: string; desc: string; tone: string }[] = [
     desc: "Không hỏi gì: Synchro tự sửa tệp và chạy lệnh để làm xong việc." },
 ];
 
-/** Các nhóm model của Code: nhóm có agent / model viết code đứng trước, rồi tới model thường của hãng. */
+/** Các nhóm model của Code: nhóm có agent / model viết code đứng trước, rồi tới model thường của hãng; trong mỗi nhóm,
+ *  model riêng cho code (Grok Build, codex…) đứng trước model thường. */
 export function useCodeModels() {
   const m = useModels();
   const groups = useMemo(() => {
-    const gs = codeGroups(m.providers);
+    const gs = codeGroups(m.providers).map((p) => ({
+      ...p, models: [...p.models.filter((x) => codeOnly(x.key)), ...p.models.filter((x) => !codeOnly(x.key))],
+    }));
     return [...gs.filter((p) => p.code?.coding), ...gs.filter((p) => !p.code?.coding)];
   }, [m.providers]);
   return { ...m, groups };
@@ -106,6 +113,10 @@ function ModelMenu({ model, setModel, say }: {
             {groups.map((p) => (
               <div key={p.id} className="cs-mgroup" role="group" aria-label={groupName(p)}>
                 <div className="cs-mgroup-h" data-notr>{groupName(p)}</div>
+                {(() => {
+                  const note = codeNote(p, p.models.some((x) => codeOnly(x.key)));
+                  return note && <div className="cs-mgroup-note">{note}</div>;
+                })()}
                 {p.models.map((x) => {
                   const ok = allowsModel(allowed, x.key);
                   return (
@@ -190,7 +201,7 @@ export function Composer({ busy, onSend, onSteer, onStop, model, setModel, mode,
     }
     if (onSend(t)) { el.textContent = ""; setEmpty(true); }
   };
-  const hint = busy ? tr("Nhắn thêm vào việc đang làm…") : tr("Giao việc cho Synchro Code…");
+  const hint = busy ? tr("Nhắn thêm vào việc đang làm…") : tf("Giao việc cho {name}…", { name: codeSpaceName() });
   return (
     <div className="ag-composer-shell cs-composer">
       <div data-testid="agent-input-box">
@@ -215,7 +226,7 @@ export function Composer({ busy, onSend, onSteer, onStop, model, setModel, mode,
               <PermMenu mode={mode} setMode={setMode} bypass={bypass} />
               <span className="cs-flex" />
               {busy && !empty && (
-                <button type="button" data-testid="send-button" className="cs-send"
+                <button type="button" data-testid="cs-steer-button" className="cs-send"
                   aria-label={trc("Nhắn thêm", "codeSpace")}
                   onClick={() => void submit()}><I.Arrow size={16} /></button>
               )}

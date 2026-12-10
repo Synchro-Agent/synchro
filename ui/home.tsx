@@ -14,7 +14,8 @@ import { projectBrief, stripAppliedNotes, type Rejected } from "../shared/turnct
 import { Boundary, Fade, Menu, Thinking } from "./ui";
 import { chatError, GENERIC_ERR } from "../shared/chaterror";
 import { armDraft, saveDraft, takeDraft } from "./draft";
-import { Lockup, Mark, SideToggle, Wordmark } from "./brand";
+import { Lockup, Mark, Wordmark } from "./brand";
+import { SideToggle } from "./sidetoggle";
 import { BrandLogo, ModelLogo, ProviderLogo } from "./brands";
 import { lazyView } from "./lazy";
 import { deleteServerSession, flushAllNow, listServerSessions, patchServerSession, pushSession, resetCodePrefs, seedCodePrefs, useCodePrefs } from "./codesync";
@@ -1177,8 +1178,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const fm = useFileMenu((m) => say(m));
   const [modal, setModal] = useState<null | "settings" | "lang" | "proj" | "search" | "share" | "upgrade" | "keys" | "logout" | "upload">(null);
   const [userMenu, setUserMenu] = useState(false);
-  const [codeList, setCodeList] = usePref<CodeItem[]>("codeList", []);
-  const codeListRef = useRef(codeList); codeListRef.current = codeList;
   // Cài đặt Synchro Code: không hỏi lúc mở trang (blueprint A3.5). Hỏi khi mở Code, hoặc lúc trang đã rảnh nếu máy này có phiên Code
   // (đồng bộ danh sách phiên, trạng thái đang chạy ở thanh bên vẫn như trước).
   const [cpWant, setCpWant] = useState(false);
@@ -1186,24 +1185,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // Độ rộng khung hội thoại (Cài đặt → Chung → Giao diện): áp cho khung chat và Synchro Code.
   const [tw] = usePref<"narrow" | "medium" | "wide">("threadWidth", "medium");
   useEffect(() => { document.documentElement.dataset.tw = tw; }, [tw]);
-  const listAt = useRef(0);
-  // Tự lưu trữ phiên Code không hoạt động khi không đồng bộ (đồng bộ thì máy chủ tự làm).
-  useEffect(() => {
-    const days = cpPage?.archiveAfter ?? 0;
-    if (!days || cpPage?.sync) return;
-    const run = () => {
-      const before = Date.now() - days * 86_400_000;
-      setCodeList((l) => (l.some((x) => !x.archived && !x.pinned && !x.running && (x.upd ?? x.id) < before) ? l.map((x) => (!x.archived && !x.pinned && !x.running && (x.upd ?? x.id) < before ? { ...x, archived: true } : x)) : l));
-    };
-    run();
-    const t = setInterval(run, 3600_000);
-    return () => clearInterval(t);
-  }, [cpPage?.archiveAfter, cpPage?.sync]); // eslint-disable-line react-hooks/exhaustive-deps
-  const codePatch = (id: number, p: Partial<CodeItem>) => {
-    setCodeList((l) => l.map((x) => (x.id === id ? { ...x, ...p } : x)));
-    if (cpPage?.sync) patchServerSession(id, { ...(p.title !== undefined ? { title: p.title } : {}), ...(p.pinned !== undefined ? { pinned: p.pinned } : {}), ...(p.archived !== undefined ? { archived: p.archived } : {}) });
-  };
-  const [codeCur, setCodeCur] = useState<number | null>(null);
   const [spTool, setSpTool] = usePref<SpeechTool>("spTool", "home");
   const [spOpen, setSpOpen] = usePref("spOpen", false);
   // Rời Speech sang mục khác thì tự thu gọn danh sách công cụ.
@@ -1234,43 +1215,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   useEffect(() => { if (/^#c=/.test(location.hash)) setBootChat(true); }, []);
   // Đã qua màn chờ: bỏ dấu "mở thẳng đoạn chat" của lệnh trong <head> (layout.tsx), lần màn chờ sau (đổi tài khoản…) theo bootChat.
   useEffect(() => { if (me !== undefined) document.documentElement.removeAttribute("data-boot-chat"); }, [me]);
-  // Đồng bộ danh sách phiên Code với máy chủ (Cài đặt → Synchro Code → Đồng bộ phiên): phiên mở ở thiết bị khác, trạng thái mới,
-  // phiên đã xóa / lưu trữ ở nơi khác. Lần đầu đẩy các phiên chỉ có ở thiết bị này lên.
-  useEffect(() => {
-    if (!me || !cpPage?.sync) return;
-    let stop = false;
-    const tick = async () => {
-      const j = await listServerSessions(listAt.current ? listAt.current - 3000 : 0);
-      if (!j || stop || !j.sync) return;
-      const first = !listAt.current;
-      listAt.current = j.now;
-      const remote = new Map(j.sessions.map((x) => [x.id, x]));
-      for (const x of j.sessions) if (x.deleted) ls.remove("codeS:" + x.id);
-      setCodeList((l) => {
-        let next = l.filter((x) => !remote.get(x.id)?.deleted);
-        for (const x of j.sessions) {
-          if (x.deleted) continue;
-          const item: CodeItem = { id: x.id, title: x.title || next.find((y) => y.id === x.id)?.title || "Phiên code", pinned: x.pinned, archived: x.archived, state: x.state, reason: x.reason, running: x.running, upd: x.touched, pr: x.pr };
-          const i = next.findIndex((y) => y.id === x.id);
-          if (i < 0) next = [item, ...next]; else next = next.map((y, k) => (k === i ? { ...y, ...item } : y));
-        }
-        return next;
-      });
-      if (first) for (const x of codeListRef.current) if (!remote.has(x.id)) {
-        let data: Record<string, unknown> | null = null;
-        try { data = JSON.parse(ls.get("codeS:" + x.id) ?? "null"); } catch {}
-        if (data) pushSession(x.id, x.title, data, undefined, !!x.pinned);
-      }
-    };
-    // Lần đầu lùi lại sau khi trang đã vẽ (lấy cả danh sách, có thể hơn 100 KB). Tab ẩn không hỏi; ngoài mục Code hỏi thưa, về lại tab thì hỏi ngay.
-    let at = 0;
-    const run = () => { at = Date.now(); void tick(); };
-    // Máy chưa có danh sách nào (thiết bị mới): lấy ngay, cùng lúc đoạn chat về, để mục Code không chen vào đẩy danh sách xuống sau 3 giây.
-    const first = setTimeout(run, viewRef.current === "code" || !codeListRef.current.length ? 0 : 3000);
-    const t = setInterval(() => { if (!document.hidden && (viewRef.current === "code" || Date.now() - at >= 60_000)) run(); }, 15_000);
-    window.addEventListener("focus", run);
-    return () => { stop = true; clearTimeout(first); clearInterval(t); window.removeEventListener("focus", run); };
-  }, [me?.id, cpPage?.sync]); // eslint-disable-line react-hooks/exhaustive-deps
   const [providers, setProviders] = useState<Providers>();
   const [signupOpen, setSignupOpen] = useState(true);
   // Máy chủ chưa có khóa ElevenLabs: thành viên không thấy mục Speech (không có gì để dùng, và họ không thêm khóa được); quản trị viên vẫn thấy để biết phải thêm khóa.
@@ -1326,7 +1270,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     if (u.isAdmin) adoptLegacyData(u.id);
     reloadPrefs();
     resetCodePrefs(); clearJsonCache();
-    listAt.current = 0;
     // Không để đoạn chat của tài khoản trước hiện lại trong lúc đọc kho của tài khoản này.
     setChats([]); setLoaded(false);
     loadPrefs();
@@ -1389,7 +1332,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // Lần đầu sau gói khởi động: danh sách model và khả năng đã gieo, không hỏi lại (bootSeeded); các lần sau như cũ.
   useEffect(() => { if (me && !seededNow(me.id, "models")) refreshModels(); }, [me]);
   useEffect(() => { if (me && !seededNow(me.id, "caps")) loadCaps(); }, [me?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (view === "code") toCode(codeCur); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (view === "code") toCode(); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   // Cài đặt Code thường đã gieo từ gói khởi động (đồng bộ phiên chạy ngay, kể cả thiết bị mới chưa có phiên nào). Không có gói (dựng lỗi,
   // tài khoản vừa đăng nhập ở màn đăng nhập): tự tải sau 5 giây dù máy này đã có phiên Code hay chưa, để phiên của thiết bị khác vẫn về.
   useEffect(() => { if (!me) return; const t = setTimeout(() => setCpWant(true), 5000); return () => clearTimeout(t); }, [me?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2293,7 +2236,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     app: (id) => window.open(`/apps/${id}`, "_blank", "noopener"),
     skillHub: (q) => { if (q) { try { sessionStorage.setItem("hub-q", q); } catch {} } goCustom(); if (q) window.dispatchEvent(new CustomEvent(HUB_SEARCH, { detail: q })); },
     project: (id) => { setCurProj(id); setView("project"); },
-    code: (id) => { if (codeList.find((c) => c.id === id)?.archived) codePatch(id, { archived: false }); toCode(id); },
     brain: (title) => window.dispatchEvent(new CustomEvent("synchro:brain", { detail: { title } })),
     autopilot: () => setView("autopilot"),
     tag: (t) => filterTag(t),
@@ -2450,7 +2392,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     flushDirty();
     // Đóng kho đoạn chat (xóa thiết bị: đóng ngay vì cơ sở dữ liệu sắp bị xóa và mọi thứ đã lên máy chủ; không thì chờ lần lưu vừa rồi xong).
     void closeChats(clear);
-    setUserScope(null); reloadPrefs(); resetCodePrefs(); clearJsonCache(); listAt.current = 0;
+    setUserScope(null); reloadPrefs(); resetCodePrefs(); clearJsonCache();
     if (clear) clearAccountData(uid);
     // Thôi theo dõi các câu trả lời đang chạy (không hủy ở máy chủ: đăng nhập lại thì trang nối vào lượt đó như khi tải lại).
     gens.current.clear(); runs.current.clear(); setRunning(new Set());
@@ -2476,8 +2418,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // (gán mỗi lần vẽ như rowCx trước đây, chỉ đọc lúc bấm), nên hàm dựng lại mỗi lần vẽ không làm chúng vẽ lại.
   const sideHx = useRef<SideActs>(null!);
   sideHx.current = {
-    goNew, openSearch: () => setModal("search"), setView, setCurProj, setCodeCur, codePatch, setCodeList, patchProj, setDelId, setDelProj, setEditProj, confirm: setGc, say,
-    stop: (id) => stop(true, id), forget: (ids) => chatSync.forget("chat", ids), dropCode: (id) => { ls.remove("codeS:" + id); if (cpPage?.sync) deleteServerSession(id); },
+    goNew, openSearch: () => setModal("search"), setView, setCurProj, patchProj, setDelId, setDelProj, setEditProj,
+    confirm: setGc, say, stop: (id) => stop(true, id), forget: (ids) => chatSync.forget("chat", ids),
   };
   const threadHx = useRef<ThreadActs>(null!);
   threadHx.current = {
@@ -2541,7 +2483,9 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       }}>
         <div className="side-top">
           {/* Logo: rê chuột thì thành nút thu thanh bên (cùng chỗ với nút mở lại ở thanh trên của trang). */}
-          <button className="side-mark" aria-label="Đóng thanh bên" aria-expanded={open} data-tip="Đóng thanh bên"
+          {/* Không có gợi ý nổi: gợi ý đè lên chữ synchro ngay bên cạnh; icon thanh bên khi rê chuột đã nói rõ
+              việc. */}
+          <button className="side-mark" aria-label="Đóng thanh bên" aria-expanded={open}
             onClick={() => {
               // Tấm đóng thì thành inert: đưa tiêu điểm sang nút mở lại ở thanh trên, không để rơi về <body>.
               setOpen(false);
@@ -2584,12 +2528,11 @@ export default function Home({ boot }: { boot?: BootData | null }) {
           </>}
           {me?.perms.features.skills !== false && nav({ v: "customize", icon: <I.Plugins />, label: "Kho kỹ năng" })}
         </nav>
-        <Sidebar view={view} cur={cur} curProj={curProj} codeCur={codeCur} codeList={codeList}
-          approvalChat={approval?.chat ?? null} hx={sideHx} />
+        <Sidebar view={view} cur={cur} curProj={curProj} approvalChat={approval?.chat ?? null} hx={sideHx} />
         <div className="side-bottom">
           <div ref={userRef} className="side-user">
             <button className="user" onClick={() => setUserMenu(!userMenu)} aria-haspopup="menu"
-              aria-expanded={userMenu} title={name}>
+              aria-expanded={userMenu} title={name} data-notr>
               <Avatar name={name} /><span className="user-n" data-notr>{shortName(name)}</span><I.Chevron size={14} />
             </button>
             <Menu open={!!(userMenu)} style={{ bottom: 44, left: 0, width: 300 }} className="usermenu">
@@ -2740,7 +2683,10 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       {voiceOn && <VoiceFor onClose={() => setVoiceOn(false)} onAsk={(t) => send(t)} onTurn={voiceTurn} busy={busy} rate={VOICE_RATE[vspeed] ?? 1} voice={vvoice} say={say} />}
       <Fade show={!!(modal === "settings")}><Settings initial={settingsTab} onTab={setSettingsTab} onClose={() => setModal(null)} theme={theme} setTheme={setTheme} /></Fade>
       <Fade show={!!(modal === "lang")}><LangModal onClose={() => setModal(null)} /></Fade>
-      <Fade show={!!(modal === "search")}><PaletteFor projects={projects} codes={codeList} cmds={paletteCmds} go={paletteGo} seed={palSeed} onClose={() => setModal(null)} /></Fade>
+      <Fade show={!!(modal === "search")}>
+        <PaletteFor projects={projects} cmds={paletteCmds} go={paletteGo} seed={palSeed}
+          onClose={() => setModal(null)} />
+      </Fade>
       <Fade show={!!(modal === "share" && meta)}>{meta ? <ShareFor onClose={() => setModal(null)} say={say} /> : <></>}</Fade>
       {fm.node}
       <Fade show={!!(modal === "upload")}>

@@ -1,14 +1,14 @@
-// Tiếng Anh cho không gian Code riêng (/code, ui/codespace/): thanh bên phiên, ô soạn tin, bộ chọn model và quyền, thẻ
-// duyệt, phần giới thiệu và ghi công Obsidian Prism. Tên không gian Code là một khóa duy nhất (codeSpace.name).
+// Tiếng Anh cho không gian lập trình Runo (/code, ui/codespace/): thanh bên phiên, ô soạn tin, bộ chọn model và quyền,
+// thẻ duyệt, Cài đặt và ghi công Obsidian Prism. Tên không gian là một khóa duy nhất (codeSpace.name).
 export const CODESPACE_VI2EN: Record<string, string> = {
-  "Synchro Code ‹codeSpace.name›": "Synchro Code",
-  "Mở không gian Code: phiên code, agent và workspace của bạn":
-    "Open the Code space: your code sessions, agent and workspace",
+  "Runo ‹codeSpace.name›": "Runo",
+  "Mở {name}: phiên code, agent và workspace của bạn": "Open {name}: your code sessions, agent and workspace",
+  "Thoát {name}": "Exit {name}",
   "Về khung chat của Synchro": "Back to Synchro chat",
   "Hôm nay bạn muốn xây gì?": "What do you want to build today?",
   "Synchro làm việc trong workspace riêng của bạn: đọc, sửa tệp và chạy lệnh.":
     "Synchro works in your own workspace: it reads and edits files and runs commands.",
-  "Giao việc cho Synchro Code…": "Give Synchro Code a task…",
+  "Giao việc cho {name}…": "Give {name} a task…",
   "Nhắn thêm vào việc đang làm…": "Add to the task in progress…",
   "Nhắn thêm ‹codeSpace›": "Send to the running task",
   "Bạn nhắn thêm": "You added",
@@ -25,11 +25,18 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Gần đây": "Recent",
   "Cần bạn": "Needs you",
   "Bấm lần nữa để xóa hẳn": "Press again to delete for good",
-  "Cài đặt và giới thiệu": "Settings and about",
-  "Giới thiệu ‹codeSpace›": "About",
+  "Giấy phép & ghi công": "License & credits",
+  "Cùng các dự án gốc mà Prism ghi công trong NOTICE và THIRD_PARTY_NOTICES.md.":
+    "Together with the upstream projects Prism credits in NOTICE and THIRD_PARTY_NOTICES.md.",
+  "Trả lời không có workspace: chưa sửa tệp nào của bạn.":
+    "Answered without a workspace: none of your files were changed.",
+  "Chưa làm gì trong repo của bạn.": "Nothing was done in your repo yet.",
+  "Trả lời không cần workspace": "Answer without a workspace",
+  "Đã bảo vệ {n} thông tin nhạy cảm tại trình duyệt":
+    "Protected {n} sensitive value in your browser|Protected {n} sensitive values in your browser",
   "Mở Prism Dock (mọi cài đặt giao diện)": "Open Prism Dock (all appearance settings)",
-  "Giao diện của không gian Code dùng Obsidian Prism của RMvdesi, giấy phép GPL-3.0, không chỉnh sửa.":
-    "The Code space look uses Obsidian Prism by RMvdesi, GPL-3.0 licensed, unmodified.",
+  "Giao diện của Runo dùng Obsidian Prism của RMvdesi, giấy phép GPL-3.0, không chỉnh sửa.":
+    "Runo's look uses Obsidian Prism by RMvdesi, GPL-3.0 licensed, unmodified.",
   "Không tải được giao diện Prism. Khung Code vẫn dùng được.": "Couldn't load the Prism look. Code still works.",
   "Ưu tiên agent và model viết code: việc dễ dùng model nhanh, việc khó dùng model mạnh nhất":
     "Coding agents and models first: quick models for easy tasks, the strongest fitting model for hard ones",

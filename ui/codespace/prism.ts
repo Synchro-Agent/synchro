@@ -1,4 +1,5 @@
 "use client";
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của không gian Runo với Obsidian Prism, xem ui/codespace/README.md)
 // Nạp giao diện Obsidian Prism cho không gian Code (/code). Các tệp của Prism nằm nguyên vẹn trong
 // public/code-space/prism/ (GPL-3.0-only, xem NOTICE và public/code-space/README.md): ở đây chỉ nạp chúng theo đúng thứ
 // tự Prism cần, đưa cấu hình vào và nối các kênh Prism hỏi trang chủ (cài đặt của Prism Dock, nội dung diff). Không
@@ -158,9 +159,8 @@ export function bootPrism(): Promise<void> {
     const w = win();
     w.__agPrismInlineDiffCall = diffCall;
     w.__agPrismDockCall = dockCall;
+    // Chữ theo đúng phông và độ đậm của Prism (chủ dự án chọn giữ nguyên): không nạp tệp phông nào đè lên style.css.
     css(BASE + "style.css", "syn-prism-css");
-    // Phông của Synchro thắng phông của Prism ở mọi giao diện: tệp riêng nạp sau style.css.
-    css("/code-space/adapter/synchro-fonts.css", "syn-prism-fonts");
     for (const f of RUNTIME) await script(f);
     w.__agCsUiMain?.(config());
     const dock = await Promise.all(DOCK_CSS.map((f) => fetch(BASE + f).then((r) => r.text())));
