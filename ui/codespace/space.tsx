@@ -1,8 +1,9 @@
 "use client";
-// SPDX-License-Identifier: GPL-3.0-only (phần nối của không gian Runo với Obsidian Prism, xem ui/codespace/README.md)
-// Không gian lập trình Runo (/code): danh sách phiên Code, khung hội thoại với agent, ô soạn tin, Cài đặt (Prism Dock).
-// Khung trang theo cấu trúc mà lớp áo Obsidian Prism nhận ra (data-testid của thanh bên, khung hội thoại, ô soạn tin);
-// dữ liệu và việc chạy là của Synchro Code (ui/codespace/session.ts). Đoạn chat của Synchro không xuất hiện ở đây.
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
+// Không gian lập trình Levitate (/code): danh sách phiên Code, khung hội thoại với agent, ô soạn tin, Cài đặt (Prism
+// Dock). Khung trang theo cấu trúc mà lớp áo Obsidian Prism nhận ra (data-testid của thanh bên, khung hội thoại, ô soạn
+// tin); dữ liệu và việc chạy là của Synchro Code (ui/codespace/session.ts). Đoạn chat của Synchro không xuất hiện ở
+// đây.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as I from "../icons";
 import { tf, tr, trc, trs } from "../i18n";
@@ -18,7 +19,7 @@ import { useDesk } from "../desktop/bridge";
 import { DeskRow } from "../desktop/deskrow";
 import type { CodeItem } from "../hometypes";
 import type { BootData } from "../../server/bootdata";
-import { CodeMark, codeSpaceName } from "./mark";
+import { codeSpaceName } from "./name";
 import { Composer } from "./composer";
 import { Thread } from "./thread";
 import { blocksOf, type Att } from "./compose";
@@ -384,10 +385,10 @@ function Space() {
         {narrow && drawer && <div className="cs-scrim" aria-hidden onClick={() => setDrawer(false)} />}
         <div className="cs-side">
           <div className="cs-side-top">
-            {/* Không mang data-testid ô biểu tượng của ứng dụng gốc: Prism thay hình trong ô đó bằng hình của Prism,
-                còn đây là biểu tượng của Runo. */}
+            {/* Không mang data-testid ô biểu tượng của ứng dụng gốc: Prism thay hình trong ô đó bằng hình của Prism.
+                Levitate không có logo, đầu thanh bên chỉ ghi tên bằng phông của Prism, nét mảnh. */}
             <button type="button" className="cs-brand" onClick={() => go(null)} aria-label={tr("Phiên mới")}>
-              <CodeMark size={20} /><span className="cs-name" data-notr>{codeSpaceName()}</span></button>
+              <span className="cs-name" data-notr>{codeSpaceName()}</span></button>
             <span className="cs-flex" />
             <button type="button" data-testid="sidebar-search-button" className="cs-icon"
               aria-label={trc("Tìm phiên", "codeSpace")} title={trc("Tìm phiên", "codeSpace")}
@@ -452,8 +453,9 @@ function Space() {
               {/* Tải hẳn trang chat: Prism đã đổi thuộc tính và kiểu của cả tài liệu, trang chat cần một tài liệu
                   sạch. */}
               <button type="button" className="cs-exit" data-testid="cs-exit" title={tr("Về khung chat của Synchro")}
-                onClick={() => location.assign("/")}><I.Out size={15} />
-                {tf("Thoát {name}", { name: codeSpaceName() })}</button>
+                aria-label={tf("Thoát {name}", { name: codeSpaceName() })} onClick={() => location.assign("/")}>
+                <I.Out size={15} /><span className="cs-exit-t">{tf("Thoát {name}", { name: codeSpaceName() })}</span>
+              </button>
             </div>
           </header>
           {w.status && !w.status.available && !wsNote && (
@@ -479,7 +481,6 @@ function Space() {
             ) : (
               <div className="agy-home cs-home">
                 <h1 data-testid="home-greeting" className="cs-greet">
-                  <CodeMark size={30} />
                   <span className="home-greeting-title">{tr("Hôm nay bạn muốn xây gì?")}</span></h1>
                 {composer(true)}
                 <div className="cs-tips">

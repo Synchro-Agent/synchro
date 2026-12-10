@@ -1,4 +1,4 @@
-// Không gian lập trình riêng Runo (/code): server component đọc cookie phiên, dựng gói khởi động như trang chủ rồi
+// Không gian lập trình riêng Levitate (/code): server component đọc cookie phiên, dựng gói khởi động như trang chủ rồi
 // giao cho ui/codespace/space.tsx. Chưa đăng nhập, hay tài khoản không được dùng Code, thì về trang chủ (màn đăng nhập
 // ở đó).
 // Lớp áo Prism (public/code-space/) là tệp tĩnh nạp bằng thẻ script ở trình duyệt, không vào gói JS của trang chủ.
@@ -13,7 +13,7 @@ import { CODE_SPACE_NAME } from "../../ui/codespace/brand";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export const metadata: Metadata = { title: CODE_SPACE_NAME, icons: { icon: "/code-space/mark.svg" } };
+export const metadata: Metadata = { title: CODE_SPACE_NAME };
 
 export default async function Page() {
   const sid = (await cookies()).get(COOKIE)?.value;

@@ -1,5 +1,5 @@
 "use client";
-// SPDX-License-Identifier: GPL-3.0-only (phần nối của không gian Runo với Obsidian Prism, xem ui/codespace/README.md)
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
 // Bảng tổng quan của phiên (nút toggle-aux-sidebar ở đầu khung), dựng bằng các móc bảng tổng quan của ứng dụng gốc mà
 // Prism trang trí (overview-panel, overview-decorator-row, overview-panel-row-review(-detail), background-task-row):
 // workspace (đang chạy / tắt, Dừng, tự tắt sau N phút), repo và nhánh, pull request của phiên và việc Synchro tự sửa,

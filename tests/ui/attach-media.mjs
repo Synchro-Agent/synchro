@@ -4,7 +4,7 @@
 // - Ảnh HEIC (iPhone): máy có bộ giải (heif-dec / heif-convert, hay sips trên macOS) thì thẻ sẵn sàng và model nhận
 //   ảnh PNG; máy không có thì thẻ báo lỗi kèm lý do "chưa cài bộ giải mã" (không treo, không lỗi chung chung).
 // - Cài đặt → Sức khỏe hệ thống → Đọc tệp đặc biệt: đủ ba dòng, không tràn ở 1280px và 375px.
-// - Thả tệp vào Synchro Code không còn ở đây: màn Code cũ đã thành trang riêng Runo, chưa nhận tệp đính kèm.
+// - Thả tệp vào Synchro Code không còn ở đây: màn Code cũ đã thành trang riêng Levitate, chưa nhận tệp đính kèm.
 // Chạy tay: node tests/ui/attach-media.mjs   (BASE=… đổi máy, SHOTS=<thư mục> chụp ảnh, CDP_PORT đổi cổng Chrome)
 import { mkdirSync, writeFileSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -158,7 +158,7 @@ try {
     await shot(`3-suc-khoe-${w}`);
   }
 
-  // Thả tệp vào màn Code cũ của trang chat không còn: Code là trang riêng Runo (/code), chưa nhận tệp đính kèm.
+  // Thả tệp vào màn Code cũ của trang chat không còn: Code là trang riêng Levitate (/code), chưa nhận tệp đính kèm.
 } catch (e) {
   ok(false, "chạy được tới cuối", e.message.split("\n")[0]);
   // Lỗi chính đã ghi ở dòng trên; ảnh chụp lúc lỗi chỉ để xem thêm, chụp hỏng (trang đã đóng) không đổi kết quả.

@@ -248,7 +248,8 @@ export function OutsideWait({ cancel }: { cancel: () => void }) {
   );
 }
 
-/** prism: khung hộp thoại theo kiểu của Obsidian Prism (không gian Runo, /code); nội dung và lớp gh-* giữ nguyên. */
+/** prism: khung hộp thoại theo kiểu của Obsidian Prism (không gian Levitate, /code); nội dung và lớp gh-* giữ nguyên.
+ * */
 export function RepoModal({ git, ensureSid, say, onClose, onCloned, prism }: {
   git?: GitState; ensureSid: () => number; say: Say; onClose: () => void; onCloned: (g: GitState) => void;
   prism?: boolean;

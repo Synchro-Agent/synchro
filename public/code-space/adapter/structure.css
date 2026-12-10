@@ -1,5 +1,5 @@
-/* SPDX-License-Identifier: GPL-3.0-only (phần nối của Runo với Obsidian Prism, xem ui/codespace/README.md)
-   Bố cục khung của không gian lập trình Runo (/code), của Synchro. Nạp TRƯỚC style.css của Prism: tệp này chỉ dựng
+/* SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
+   Bố cục khung của không gian lập trình Levitate (/code), của Synchro. Nạp TRƯỚC style.css của Prism: tệp này chỉ dựng
    khung (chia cột, cuộn, khoảng cách) và nối các phần tử với biến màu mà Prism định nghĩa (--sidebar, --background,
    --foreground, --card, --border…), thay cho bộ lớp tiện ích của ứng dụng gốc mà Prism vốn trang trí. Chỗ nào Prism
    có luật riêng thì luật của Prism thắng vì nạp sau. Không đặt phông chữ riêng: chữ theo phông và độ đậm gốc của Prism. */
@@ -18,7 +18,7 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
 .cs-side-top{display:flex;align-items:center;gap:4px;height:52px;padding:0 10px 0 12px;flex:none}
 .cs-brand{display:flex;align-items:center;gap:9px;background:none;border:0;color:inherit;padding:6px 4px;
   border-radius:8px;cursor:pointer;min-width:0}
-.cs-name{font-size:14.5px;font-weight:400;letter-spacing:-.01em;white-space:nowrap}
+.cs-name{font-size:14.5px;font-weight:300;letter-spacing:-.01em;white-space:nowrap}
 .cs-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;border:0;background:none;
   color:var(--muted-foreground,#aaa);cursor:pointer}
 .cs-icon:hover{background:var(--secondary,#ffffff10);color:var(--foreground)}
@@ -54,7 +54,7 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
   color:var(--secondary-foreground,inherit)}
 .cs-tools{display:flex;align-items:center;gap:6px}
 .cs-exit{display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;font:inherit;
-  font-size:13px;
+  font-size:13px;flex:none;white-space:nowrap;
   color:var(--foreground);background:none;cursor:pointer;border:1px solid var(--border,#ffffff1a)}
 .cs-exit:hover{background:var(--secondary)}
 .cs-stage{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
@@ -181,6 +181,11 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
   .cs-col{padding:14px 14px 32px}
   .cs-dock{padding:0 10px 12px}
   .cs-home{padding:16px 14px}
+}
+/* Điện thoại: nút Thoát chỉ còn icon (tên ở aria-label), để tên phiên ở đầu khung còn chỗ và chữ không xuống dòng. */
+@media (max-width:600px){
+  .cs-exit{width:32px;padding:0;justify-content:center}
+  .cs-exit .cs-exit-t{display:none}
 }
 @media (prefers-reduced-motion:reduce){.cs-split .cs-side{transition:none}}
 

@@ -1,10 +1,10 @@
 "use client";
-// SPDX-License-Identifier: GPL-3.0-only (phần nối của không gian Runo với Obsidian Prism, xem ui/codespace/README.md)
-// Một phiên Synchro Code trong không gian Runo (/code): đọc / lưu phiên (cùng chỗ lưu và cùng đồng bộ máy chủ với khung
-// Code cũ, nên một phiên mở được ở cả hai), gửi lượt cho agent ở máy chủ kèm tệp, đính kèm bằng chữ và tệp ngữ cảnh,
-// nhận từng sự kiện, Dừng, nhắn thêm khi đang chạy, trả lời câu hỏi duyệt. Lượt chạy ở máy chủ độc lập với trang: rời
-// trang hay tải lại không dừng lượt, chỉ nút Dừng mới dừng. Tin nhắn gửi trong lúc agent đang làm luôn được giữ: ghép
-// vào lượt đang chạy, hoặc gửi thành lượt mới khi lượt xong; không có đường nào biến nó thành lệnh dừng.
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
+// Một phiên Synchro Code trong không gian Levitate (/code): đọc / lưu phiên (cùng chỗ lưu và cùng đồng bộ máy chủ với
+// khung Code cũ, nên một phiên mở được ở cả hai), gửi lượt cho agent ở máy chủ kèm tệp, đính kèm bằng chữ và tệp ngữ
+// cảnh, nhận từng sự kiện, Dừng, nhắn thêm khi đang chạy, trả lời câu hỏi duyệt. Lượt chạy ở máy chủ độc lập với trang:
+// rời trang hay tải lại không dừng lượt, chỉ nút Dừng mới dừng. Tin nhắn gửi trong lúc agent đang làm luôn được giữ:
+// ghép vào lượt đang chạy, hoặc gửi thành lượt mới khi lượt xong; không có đường nào biến nó thành lệnh dừng.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AStep, OnAnswer, TView } from "../agentui";
 import { workLog } from "../codeconst";

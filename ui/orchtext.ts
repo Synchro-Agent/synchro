@@ -1,6 +1,7 @@
 // Phần thuần (không React, không CSS) của thẻ Orchestra: số token, thời gian, trạng thái ô, bản chụp đã dừng, nhãn vai
 // và câu nhật ký theo ngôn ngữ người xem. Dùng chung cho thẻ Workflow của trang chat (ui/orchestra.tsx) và thẻ nhóm của
-// không gian Runo (ui/codespace/team.tsx), để hai nơi đếm và kể như nhau mà Runo không phải nạp CSS của thẻ chat.
+// không gian Levitate (ui/codespace/team.tsx), để hai nơi đếm và kể như nhau mà Levitate không phải nạp CSS của thẻ
+// chat.
 import { tf, tr, trc } from "./i18n";
 import {
   ORCH_PLAN_REFUSED, type OrchLog, type OrchMember, type OrchRole, type OrchState, type OrchTaskView,

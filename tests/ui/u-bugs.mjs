@@ -377,7 +377,7 @@ try {
     await esc(); await sleep(300);
   });
 
-  // U7 (ba nút dưới ô soạn của màn Code cũ) không còn: Code là trang riêng Runo (/code) với bộ chọn của Prism.
+  // U7 (ba nút dưới ô soạn của màn Code cũ) không còn: Code là trang riêng Levitate (/code) với bộ chọn của Prism.
 
   // U8 — khung xem Excel: thanh cuộn ngang luôn có, có nút "Vừa chiều rộng". Dùng tệp Excel thật do model giả lập tạo trong đoạn chat.
   await run("U8", "khung xem Excel", async () => {

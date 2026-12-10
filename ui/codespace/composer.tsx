@@ -1,14 +1,14 @@
 "use client";
-// SPDX-License-Identifier: GPL-3.0-only (phần nối của không gian Runo với Obsidian Prism, xem ui/codespace/README.md)
-// Ô soạn tin của không gian Runo theo cấu trúc ô soạn mà Prism trang trí (agent-input-box, surface-composer-card, thanh
-// dưới input-box-bottom-toolbar có nút + ở ô đầu, bộ chọn model, bộ chọn quyền, nút gửi / dừng). Dữ liệu và hành vi
-// là của Synchro Code: đính kèm mọi loại tệp, lệnh / và @, chế độ làm việc, luật dự án, kiểu trả lời, kiểu xem, chế độ
-// nghiêm ngặt (⌘↵), bảng ngữ cảnh, mức dùng, bảng lệnh ⌘K. Khi agent đang làm: ↵ ghép tin vào việc đang làm, ⌘↵ gửi
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
+// Ô soạn tin của không gian Levitate theo cấu trúc ô soạn mà Prism trang trí (agent-input-box, surface-composer-card,
+// thanh dưới input-box-bottom-toolbar có nút + ở ô đầu, bộ chọn model, bộ chọn quyền, nút gửi / dừng). Dữ liệu và hành
+// vi là của Synchro Code: đính kèm mọi loại tệp, lệnh / và @, chế độ làm việc, luật dự án, kiểu trả lời, kiểu xem, chế
+// độ nghiêm ngặt (⌘↵), bảng ngữ cảnh, mức dùng, bảng lệnh ⌘K. Khi agent đang làm: ↵ ghép tin vào việc đang làm, ⌘↵ gửi
 // sau khi xong; chỉ nút Dừng mới dừng lượt.
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as I from "../icons";
 import { tf, tr, trc } from "../i18n";
-import { codeSpaceName } from "./mark";
+import { codeSpaceName } from "./name";
 import { AUTO, modelName, refreshModels, useModels } from "../models";
 import { setActiveEffort } from "../llm";
 import { usePref } from "../store";
@@ -380,7 +380,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
   const exportMd = () => {
     const url = URL.createObjectURL(new Blob([exportText(s.path, codeSpaceName(), show)], { type: "text/markdown" }));
     const el = document.createElement("a");
-    el.href = url; el.download = "runo-chat.md"; el.click();
+    el.href = url; el.download = "levitate-chat.md"; el.click();
     setTimeout(() => URL.revokeObjectURL(url), 500);
     say(tr("Đã xuất cuộc trò chuyện .md"));
   };

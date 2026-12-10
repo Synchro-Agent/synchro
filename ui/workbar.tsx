@@ -10,7 +10,7 @@
 import "./styles/workbar.css";
 import { Fragment, useEffect, useState } from "react";
 import { useLangVer, tf, tr } from "./i18n";
-import { CodeMark, codeSpaceName } from "./codespace/mark";
+import { codeSpaceName } from "./codespace/name";
 import * as I from "./icons";
 import type { IconName } from "./phosphor-data";
 import type { DeskStatus, SynchroDesktopWebApi } from "../shared/desktop/webapi";
@@ -36,8 +36,6 @@ export type WorkItem = {
   id: string;
   group: "page" | "mac";
   icon?: IconName;
-  /** Dấu riêng thay cho icon (nút chuyển sang Runo mang logo của Runo). */
-  glyph?: () => React.ReactNode;
   /** Tên nút đã dịch: nhãn cho trình đọc màn hình và gợi ý khi rê chuột. */
   name: (env: WorkEnv) => string;
   /** Nút có chữ (viên thuốc) thay cho nút icon. */
@@ -87,9 +85,10 @@ export const PAGE_ITEMS: WorkItem[] = [
     available: (e) => !!e.page.share,
     run: (e) => e.page.share?.(),
   },
-  // Nút chuyển sang không gian Code, luôn ở cuối nhóm của trang (góc phải trên). Tên là tên của không gian Code.
+  // Nút chuyển sang không gian Code, luôn ở cuối nhóm của trang (góc phải trên): viên thuốc chỉ ghi tên không gian
+  // (Levitate không có logo), trên máy tính lẫn điện thoại.
   {
-    id: "code", group: "page", glyph: () => <CodeMark size={15} />, text: true, cls: "code-btn",
+    id: "code", group: "page", text: true, cls: "code-btn",
     name: () => codeSpaceName(),
     hint: () => tf("Mở {name}: phiên code, agent và workspace của bạn", { name: codeSpaceName() }),
     available: (e) => !!e.page.code,
@@ -141,10 +140,10 @@ export function WorkBar({ page = {}, after = false }: { page?: PageTools; after?
           <Fragment key={x.id}>
             {sep && <span className="wb-sep" aria-hidden />}
             <button type="button" className={`${base}${x.cls ? ` ${x.cls}` : ""}${on ? " on" : ""}`}
-              aria-label={!x.text || x.glyph || x.icon ? name : undefined} aria-pressed={x.active ? on : undefined}
+              aria-label={!x.text || x.icon ? name : undefined} aria-pressed={x.active ? on : undefined}
               aria-keyshortcuts={x.keys?.[1]} data-tip={x.text ? undefined : x.keys ? `${name}  ${x.keys[0]}` : name}
               title={x.hint?.()} data-wb={x.id} onClick={() => x.run(env)}>
-              {x.glyph ? x.glyph() : x.icon && <I.Icon name={x.icon} size={x.text ? 15 : 17} />}
+              {x.icon && <I.Icon name={x.icon} size={x.text ? 15 : 17} />}
               {x.text && <span className="wb-tx">{name}</span>}
               {x.text && n > 0 && <span className="prod-n">{n}</span>}
               {!x.text && n > 0 && <span className="wb-n">{n > 99 ? "99+" : n}</span>}

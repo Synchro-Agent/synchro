@@ -1,4 +1,4 @@
-# Runo (Synchro's coding space): vendored Obsidian Prism
+# Levitate (Synchro's coding space): vendored Obsidian Prism
 
 `prism/` holds files from Obsidian Prism by RMvdesi, copied unmodified (byte-identical, original names and paths) from
 https://github.com/RMvdesi/obsidian-prism at commit f7568cea57672d0d51dcee96d4f2e52b4a87601e (v1.0.9).
@@ -8,9 +8,10 @@ License: GPL-3.0-only, see `prism/LICENSE`, `prism/NOTICE` and `prism/THIRD_PART
 Only the runtime UI files the `/code` page loads are vendored. Installer, CDP injector, daemon, compiler, tools,
 scripts, sidecars and workbench pages are not included and nothing here patches another application.
 
-`adapter/structure.css`, `mark.svg` and `ui/codespace/` are the adapter that renders Runo into the page structure Prism
-decorates, published under GPL-3.0-only (see `ui/codespace/README.md`). The adapter adds no font of its own: Runo uses
-Prism's own font stacks and weights. Synchro is not Obsidian Prism and is not endorsed by its author.
+`adapter/structure.css` and `ui/codespace/` are the adapter that renders Levitate into the page structure Prism
+decorates, published under GPL-3.0-only (see `ui/codespace/README.md`). The adapter adds no font of its own: Levitate
+uses Prism's own font stacks and weights. Levitate has no logo: the space is named in text only, and `/code` keeps
+Synchro's normal favicon. Synchro is not Obsidian Prism and is not endorsed by its author.
 
 `fonts/` self-hosts the three typefaces Prism's `style.css` names (Google Sans Flex, Google Sans Code, Newsreader), so
 the page needs no third-party font host. The woff2 files are Google Fonts' latin, latin-ext and vietnamese subsets

@@ -1,9 +1,9 @@
-// Luồng hội thoại của không gian Runo (/code) trên giao diện thật với dev:mock: giai đoạn của chế độ Tự động, code
+// Luồng hội thoại của không gian Levitate (/code) trên giao diện thật với dev:mock: giai đoạn của chế độ Tự động, code
 // block có tên tệp và So sánh thay đổi với lượt trước, chép / thử lại câu trả lời, Alt+↑/↓ giữa các code block, bôi
 // chọn trong code block (giải thích, Inline Edit ⌘K) thành đoạn trích có số dòng, sửa tin thành nhánh mới và chuyển
 // nhánh ‹ 1/2 ›, kiểu xem Bình thường / Suy nghĩ / Chi tiết, "Đã làm trong …", danh sách việc gọn trên ô soạn khi đang
 // chạy, câu hỏi duyệt với lời dặn "Bảo làm khác…", xuất .md, tệp đã gửi vẫn hiện sau khi tải lại trang.
-// Chạy tay: SYNCHRO_URL=http://localhost:3300 CDP_PORT=9472 node tests/ui/runo-thread.mjs (mặc định cổng 3200).
+// Chạy tay: SYNCHRO_URL=http://localhost:3300 CDP_PORT=9472 node tests/ui/levitate-thread.mjs (mặc định cổng 3200).
 import { mkdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -11,7 +11,7 @@ import { login, openChrome, sleep } from "../lib/cdp.mjs";
 
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 // Đường dẫn tuyệt đối: Chrome đọc lại tệp đã chọn theo đường dẫn lúc trang mở xem tệp đã gửi.
-const SHOTS = path.resolve(process.env.RUNO_SHOTS ?? `${os.tmpdir()}/synchro-ui/runo-thread`);
+const SHOTS = path.resolve(process.env.LEVITATE_SHOTS ?? `${os.tmpdir()}/synchro-ui/levitate-thread`);
 mkdirSync(SHOTS, { recursive: true });
 const { cookie } = await login(B);
 const api = (method, p, body) => fetch(B + p, { method,
@@ -20,7 +20,7 @@ const api = (method, p, body) => fetch(B + p, { method,
 });
 await api("PATCH", "/api/code/prefs", { allowBypass: true, permMode: "auto" });
 const t = await openChrome({
-  base: B, port: Number(process.env.CDP_PORT ?? 9372), name: "runo-thread", shots: SHOTS,
+  base: B, port: Number(process.env.CDP_PORT ?? 9372), name: "levitate-thread", shots: SHOTS,
 });
 const { P, ev, shot } = t;
 let pass = 0, fail = 0;
@@ -116,7 +116,7 @@ try {
   await P("Browser.grantPermissions", { origin: B, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
   await P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: B });
   await P("Page.navigate", { url: B + "/code" });
-  await until(`!!${editor}`, 60000, "ô soạn của Runo");
+  await until(`!!${editor}`, 60000, "ô soạn của Levitate");
   await sleep(800);
 
   console.log("— lượt đầu: giai đoạn, code block, chép, thử lại");

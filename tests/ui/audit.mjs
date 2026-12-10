@@ -470,7 +470,7 @@ for (const theme of THEMES) for (const size of SIZES) {
     await side(); await click(`document.querySelector(".side-user .user")`, "user menu"); await sleep(400);
     await click(`document.querySelector('[data-nav="brain"]')`, "Bộ não"); await ready(); await shot("bo-nao");
   });
-  // Code không còn là màn của trang chat (mục Code ở thanh bên đã bỏ): trang riêng Runo (/code) có bộ kiểm riêng.
+  // Code không còn là màn của trang chat (mục Code ở thanh bên đã bỏ): trang riêng Levitate (/code) có bộ kiểm riêng.
   await step0("speech", async () => { await nav("Speech"); await shot("speech"); });
   // Kho kỹ năng: hộp chi tiết thư viện, hộp thoại Quét skill rác.
   await step0("kho-ky-nang-hop-thoai", async () => {

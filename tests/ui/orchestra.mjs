@@ -222,18 +222,18 @@ try {
     await t.shot(`orchestra-done-open-en-1280-${theme}`);
   }
 
-  console.log("━━ Runo (/code)");
+  console.log("━━ Levitate (/code)");
   await api("PATCH", "/api/code/prefs", { allowBypass: true, permMode: "auto" });
-  // Nhóm ở Runo lấy thành viên trong đội hình code của tài khoản (agent viết code của gói trước, server/codemodels.ts),
-  // không phải đội hình chat: đăng nhập gói Claude giả lập (Claude Code, nhiều model) như người dùng có gói. Bộ API
-  // trước đó có thể đã đăng xuất mọi gói; xong phần này thì trả lại đúng trạng thái cũ.
+  // Nhóm ở Levitate lấy thành viên trong đội hình code của tài khoản (agent viết code của gói trước,
+  // server/codemodels.ts), không phải đội hình chat: đăng nhập gói Claude giả lập (Claude Code, nhiều model) như người
+  // dùng có gói. Bộ API trước đó có thể đã đăng xuất mọi gói; xong phần này thì trả lại đúng trạng thái cũ.
   const MOCK = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
   const hadClaude = (await api("GET", "/api/engines/claude/status"))?.loggedIn === true;
   if (!hadClaude) {
     await api("POST", "/api/engines/claude/login/start", {});
     const code = /id="code"[^>]*>([^<]+)</.exec(await fetch(`${MOCK}/mock-login/claude`).then((r) => r.text()))?.[1];
     const done = (await api("POST", "/api/engines/claude/login/code", { code }))?.state === "done";
-    ok(done, "đăng nhập gói Claude cho Runo");
+    ok(done, "đăng nhập gói Claude cho Levitate");
   }
   // Lỗi giữa chừng cũng phải trả gói Claude về như cũ, không thì các bộ sau chạy với tài khoản đã có gói.
   try {
@@ -242,7 +242,7 @@ try {
     for (const [w, h] of [[1280, 860], [390, 780]]) {
       await t.size(w, h, w < 500);
       await P("Page.navigate", { url: B + "/code" });
-      ok(await until(`!!document.querySelector('[data-testid="cs-editor"]')`, 60000), "mở Runo");
+      ok(await until(`!!document.querySelector('[data-testid="cs-editor"]')`, 60000), "mở Levitate");
       await until(`fetch("/api/ws").then((r) => r.json()).then((j) => j.available)`, 15000);
       await ev(`document.querySelector('[data-testid="new-conversation-button"]')?.click()`);
       await sleep(600);
@@ -251,7 +251,7 @@ try {
         + ` sau đó viết unit tests và cập nhật README cho nhiều file. #slow ${R}r${w}`);
       await sleep(200);
       await t.key("Enter", "Enter", 13);
-      ok(await until(`!!${team}`, 120000), "Runo: thẻ nhóm trong lượt agent");
+      ok(await until(`!!${team}`, 120000), "Levitate: thẻ nhóm trong lượt agent");
       ok(await until(`/Thêm kiểm tra đầu vào/.test(${team}?.innerText ?? "")`, 60000), "thẻ mang tên việc của nhóm",
         await ev(`${team}?.innerText`));
       await ev(`${team}.querySelector('[data-testid="coordinator-section-header"]').click()`);
@@ -260,11 +260,11 @@ try {
       await ev(`${team}.querySelector('[data-testid="subagent-node"]').click()`);
       ok(await until(`!!${team}.querySelector('[data-testid="cs-sub-pop"]')`, 5000), "bấm thành viên: kể các nhánh");
       await ev(`${team}.scrollIntoView({ block: "center" })`);
-      await t.shot(`orchestra-runo-${w}`);
-      ok(await until(`!document.querySelector('[data-testid="input-cancel-button"]')`, 180000), "lượt Runo xong");
+      await t.shot(`orchestra-levitate-${w}`);
+      ok(await until(`!document.querySelector('[data-testid="input-cancel-button"]')`, 180000), "lượt Levitate xong");
       const box = await fits(w, team);
-      ok(box && box.l >= 0 && box.r <= w + 0.5, "thẻ ở Runo nằm trọn chiều ngang", box);
-      await t.shot(`orchestra-runo-done-${w}`);
+      ok(box && box.l >= 0 && box.r <= w + 0.5, "thẻ ở Levitate nằm trọn chiều ngang", box);
+      await t.shot(`orchestra-levitate-done-${w}`);
     }
   } finally {
     if (!hadClaude) await api("POST", "/api/engines/claude/logout");

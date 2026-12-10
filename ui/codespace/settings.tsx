@@ -1,6 +1,6 @@
 "use client";
-// SPDX-License-Identifier: GPL-3.0-only (phần nối của không gian Runo với Obsidian Prism, xem ui/codespace/README.md)
-// Cài đặt của Runo, vẽ như Prism Dock: một shadow root của Synchro nạp nguyên văn ba tệp CSS của Dock (dock-tokens,
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
+// Cài đặt của Levitate, vẽ như Prism Dock: một shadow root của Synchro nạp nguyên văn ba tệp CSS của Dock (dock-tokens,
 // dock-layout, dock-components) và chỉ dùng lớp của Dock (.prism-dock, .dock-rail / .rail-btn, .dock-head, .dock-group,
 // .dock-row, .dock-switch, .dock-segment, .prism-select, .dock-input, .dock-textarea, .btn-subtle…), nên trông như
 // chính Dock mà không chạm tệp nào của Prism. Mọi dòng của mục "Synchro Code" ở Cài đặt chat cũ đều ở đây, đọc / ghi
@@ -17,7 +17,7 @@ import { MODES, PRESETS } from "../codeconst";
 import { STYLE_LABEL, type CodeStyle } from "../../shared/codestyle";
 import { TVIEW_LABEL, type TView } from "../agentui";
 import type { Rules } from "./compose";
-import { codeSpaceName } from "./mark";
+import { codeSpaceName } from "./name";
 import { dockCss, prismTheme, setPrismTheme, THEMES, type PrismTheme } from "./prism";
 
 const PRISM_SRC = "https://github.com/RMvdesi/obsidian-prism";
@@ -97,7 +97,7 @@ const Badge = ({ ok, children }: { ok?: boolean; children: ReactNode }) => (
   <span className={ok ? "micro-badge is-ok" : "micro-badge is-warn"}>{children}</span>
 );
 
-// Danh sách trang được phép / bị chặn cho công cụ trình duyệt (dùng cho cả chat và Runo).
+// Danh sách trang được phép / bị chặn cho công cụ trình duyệt (dùng cho cả chat và Levitate).
 function Sites({ cp, save }: { cp: CodePrefs; save: (p: Partial<CodePrefs>) => void }) {
   const [v, setV] = useState({ sites: "", blocked: "" });
   const col = (k: "sites" | "blocked", ph: string) => {
@@ -415,7 +415,7 @@ const LAYOUT = `
 .dock-fold-body p{margin:0}
 .dock-search-input{flex:1;min-width:0}`;
 
-/** Trang Cài đặt của Runo (khung Prism Dock), mở từ chân thanh bên, bảng lệnh ⌘K hay địa chỉ /code#settings. */
+/** Trang Cài đặt của Levitate (khung Prism Dock), mở từ chân thanh bên, bảng lệnh ⌘K hay địa chỉ /code#settings. */
 export function Settings({ tab, setTab, onClose, onGuide, say, nSessions, onClearAll }: {
   tab: SetTab; setTab: (t: SetTab) => void; onClose: () => void; onGuide: () => void; say: Say; nSessions: number;
   onClearAll: () => Promise<void>;

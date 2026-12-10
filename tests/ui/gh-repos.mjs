@@ -1,4 +1,4 @@
-// Hộp thoại Repo GitHub (nút GitHub ở đầu khung Runo /code) trên giao diện thật (dev:mock, GitHub giả lập): repo
+// Hộp thoại Repo GitHub (nút GitHub ở đầu khung Levitate /code) trên giao diện thật (dev:mock, GitHub giả lập): repo
 // nhóm theo chủ (cá nhân / tổ chức),
 // tìm trên toàn bộ danh sách, "Xem thêm" tải trang sau, tổ chức chặn Synchro có nút Cấp quyền đúng trang GitHub,
 // clone repo của tổ chức bị chặn báo một câu kèm nút, kết nối cũ thiếu quyền được mời kết nối lại, token bị thu hồi
@@ -170,7 +170,7 @@ const closeDialog = () => click(`${M}.querySelector(".gh-head .icon-btn")`, "clo
 const theme = (t) => ev(`(document.documentElement.dataset.theme = ${JSON.stringify(t)}, 1)`);
 
 try {
-  // Repo GitHub nằm ở đầu khung của không gian Runo (/code).
+  // Repo GitHub nằm ở đầu khung của không gian Levitate (/code).
   await P("Page.navigate", { url: B + "/code" });
   await until(`!!${GHB}`, 60000, "GitHub button");
   await until(`fetch("/api/ws").then((r) => r.json()).then((j) => j.available)`, 15000, "workspace mock");

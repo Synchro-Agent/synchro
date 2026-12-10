@@ -1,4 +1,4 @@
-// Bộ chọn model ở Synchro Code (không gian Runo, /code): mỗi hãng là agent viết code của hãng (Claude Code, Codex,
+// Bộ chọn model ở Synchro Code (không gian Levitate, /code): mỗi hãng là agent viết code của hãng (Claude Code, Codex,
 // Antigravity, Grok Build) khi tài khoản dùng được, không thì model thường của hãng kèm một dòng ghi chú (gói Free
 // không có Claude Code, chưa đăng nhập gói, hãng không có model riêng cho code); nhóm có agent / model code đứng trước.
 // Bộ chọn của chat không đổi. Trên mock, /api/models được thay bằng hai
@@ -176,7 +176,7 @@ const closePicker = async (btn) => {
 };
 const showProv = async (i) => { await hover(provRow(i), `nhóm ${i}`); await sleep(450); };
 const CHAT_BTN = ".model-btn";
-// Bộ chọn của Code (Runo): một bảng phẳng, mỗi nhóm một tiêu đề, ghi chú ngay dưới tiêu đề, rồi các model.
+// Bộ chọn của Code (Levitate): một bảng phẳng, mỗi nhóm một tiêu đề, ghi chú ngay dưới tiêu đề, rồi các model.
 const CODE_BTN = '[data-testid="model-selector-trigger"]';
 const codeOpen = `!!document.querySelector('[data-testid="model-selector-panel"]')`;
 const codeGroups = `[...document.querySelectorAll('[data-testid="cs-model-group"] > .cs-mgroup-h')]

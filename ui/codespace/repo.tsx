@@ -1,9 +1,10 @@
 "use client";
-// SPDX-License-Identifier: GPL-3.0-only (phần nối của không gian Runo với Obsidian Prism, xem ui/codespace/README.md)
-// Repo GitHub của phiên ở đầu khung Runo (data-testid="project-header" của ứng dụng gốc): tên repo và nhánh hiện tại;
-// bấm tên repo mở hộp thoại Repo GitHub (kết nối, nhóm theo chủ, tìm, trang sau, repo riêng tư, clone vào phiên, ngắt
-// kết nối, lối "Không thấy repo của tổ chức?"), bấm nhánh mở "Nhánh mới" (tạo, hoặc chuyển sang nhánh đã có: cùng một
-// lệnh của máy chủ). Hộp thoại theo khung của Prism (.agy-dialog), nội dung là của Synchro Code (ui/ghrepomodal.tsx).
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
+// Repo GitHub của phiên ở đầu khung Levitate (data-testid="project-header" của ứng dụng gốc): tên repo và nhánh hiện
+// tại; bấm tên repo mở hộp thoại Repo GitHub (kết nối, nhóm theo chủ, tìm, trang sau, repo riêng tư, clone vào phiên,
+// ngắt kết nối, lối "Không thấy repo của tổ chức?"), bấm nhánh mở "Nhánh mới" (tạo, hoặc chuyển sang nhánh đã có: cùng
+// một lệnh của máy chủ). Hộp thoại theo khung của Prism (.agy-dialog), nội dung là của Synchro Code
+// (ui/ghrepomodal.tsx).
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import * as I from "../icons";

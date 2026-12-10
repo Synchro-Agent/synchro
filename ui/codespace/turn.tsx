@@ -1,5 +1,5 @@
 "use client";
-// SPDX-License-Identifier: GPL-3.0-only (phần nối của không gian Runo với Obsidian Prism, xem ui/codespace/README.md)
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
 // Phần trả lời của agent trong một lượt, dựng theo cấu trúc mà lớp áo Prism nhận ra (data-testid của khung hội thoại):
 // giai đoạn của chế độ Tự động, nhóm Orchestra, chữ (code block có công cụ của Synchro Code), suy nghĩ, nhóm công cụ,
 // diff, câu hỏi duyệt, danh sách việc, thẻ tệp đã đổi, dòng trạng thái lúc đang làm và "Đã làm trong …" khi xong.

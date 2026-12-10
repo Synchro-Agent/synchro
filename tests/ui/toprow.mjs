@@ -26,6 +26,22 @@ const ok = (c, n, x = "") => {
 };
 
 const check = (m, tag, mode, o) => rowCheck(m, tag, mode, ok, o);
+// Nút sang không gian Code ở hàng trên: chữ hiện, có hình hay không, chữ có nằm trọn trong nút, nút có đè nút nào khác.
+const PILL = `(() => {
+  const b = document.querySelector('.main>.topbar .workbar [data-wb="code"]');
+  if (!b) return null;
+  const r = b.getBoundingClientRect(), tx = b.querySelector(".wb-tx");
+  const tr = tx ? tx.getBoundingClientRect() : null;
+  const hit = (o) => o.right > r.left + 0.5 && o.left < r.right - 0.5
+    && o.bottom > r.top + 0.5 && o.top < r.bottom - 0.5;
+  const others = [...document.querySelectorAll(".main>.topbar button, .main>.topbar .title-wrap")]
+    .filter((e) => e !== b && !b.contains(e) && !e.contains(b) && e.offsetParent);
+  return { text: tx ? tx.textContent.trim() : "", svg: !!b.querySelector("svg"),
+    fits: !!tr && tr.width > 0 && tr.left >= r.left && tr.right <= r.right + 0.5
+      && tx.scrollWidth <= tx.clientWidth + 1,
+    inView: r.left >= 0 && r.right <= innerWidth + 0.5,
+    hits: others.filter((e) => hit(e.getBoundingClientRect())).map((e) => e.className || e.tagName) };
+})()`;
 // Nút của trang trên thanh công cụ (ngoài khung của máy Mac) theo chế độ: web và app phải như nhau.
 const PAGE_ITEMS = new Set(["incognito", "products", "browser", "share"]);
 const pageItems = {};
@@ -234,6 +250,16 @@ try {
       check(await t.ev(MEASURE), `${mode} ${label}`, mode, { narrow: w <= 860 });
       await t.shot(tag);
     }
+    // Nút sang Levitate: không gian này không có logo, nên ở mọi bề rộng (cả điện thoại) nút ghi đủ tên, chữ nằm trọn
+    // trong nút và nút không đè lên nút khác của hàng trên.
+    for (const w of [1280, 800, 600, 390]) {
+      await t.size(w, 820);
+      await sleep(500);
+      const p = await t.ev(PILL);
+      ok(p && p.text === "Levitate" && !p.svg && p.fits && !p.hits.length && p.inView,
+        `${mode} ${w}px: nút Levitate chỉ ghi tên, không logo, không tràn, không đè`, p);
+      if (w === 390) await t.shot(`${mode}-pill-390`);
+    }
     await t.size(1280, 820);
     await sleep(500);
     noErrors(`${mode}: trang chủ, đoạn chat`);
@@ -247,7 +273,7 @@ try {
     ok(await t.until(`!!document.querySelector('.workbar [data-wb="terminal"]')`, 15_000), "nút Terminal");
     const wb = await t.ev(`[...document.querySelectorAll(".main>.topbar .workbar [data-wb]")]
       .map((b) => b.dataset.wb)`);
-    // Nút chuyển sang Runo là nút cuối của nhóm trang.
+    // Nút chuyển sang Levitate là nút cuối của nhóm trang.
     ok(JSON.stringify(wb) === JSON.stringify(["incognito", "code", "approvals", "terminal", "files", "computer"]),
       "nút của trang trước, rồi việc chờ duyệt và chỉ khung app đã có", wb);
     ok(await t.ev(`!!document.querySelector('.workbar [data-wb="code"] + .wb-sep + [data-wb="approvals"]')`),
@@ -264,7 +290,7 @@ try {
     await t.shot("desk-panel-open");
     await t.ev(`document.querySelector('.workbar [data-wb="terminal"]').click()`);
 
-    // Code là trang riêng (/code, Runo) với hàng trên của nó, không còn là một màn của trang chat.
+    // Code là trang riêng (/code, Levitate) với hàng trên của nó, không còn là một màn của trang chat.
     console.log("━━ Speech, Bộ não: thanh trên riêng của màn nằm đúng trên hàng, thanh công cụ ở cuối");
     // Tìm mục theo khóa màn (data-nav), không theo chữ: trang đang ở ngôn ngữ của vòng cuối.
     for (const [name, bar, nav] of [["Speech", ".sp-bar", "speech"], ["Bộ não", ".bw-top", "brain"]]) {

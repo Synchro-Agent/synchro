@@ -1,15 +1,15 @@
-// Khung workspace của không gian Runo (/code) trên giao diện thật với dev:mock: nút Terminal / Trình duyệt / Tệp ở đầu
-// khung (tạo phiên nếu chưa có), khung bên phải có thẻ, kéo đổi độ rộng (nhớ sau khi tải lại), phóng to, đóng; bảng
+// Khung workspace của không gian Levitate (/code) trên giao diện thật với dev:mock: nút Terminal / Trình duyệt / Tệp ở
+// đầu khung (tạo phiên nếu chưa có), khung bên phải có thẻ, kéo đổi độ rộng (nhớ sau khi tải lại), phóng to, đóng; bảng
 // tổng quan (workspace, git init / commit / nhánh mới); nút GitHub và chip nhánh; khung soạn / chạy thử code block với
 // Auto-Fix; menu của phiên (đổi tên, xóa có hỏi lại); Cài đặt trong Prism Dock (mục, công tắc ghi máy chủ, tìm, ghi
 // công), địa chỉ cũ của Cài đặt chat chuyển sang /code#settings; Hướng dẫn 7 mục.
-// Chạy tay: SYNCHRO_URL=http://localhost:3300 node tests/ui/runo-workspace.mjs (mặc định cổng 3200).
+// Chạy tay: SYNCHRO_URL=http://localhost:3300 node tests/ui/levitate-workspace.mjs (mặc định cổng 3200).
 import { mkdirSync } from "node:fs";
 import os from "node:os";
 import { login, openChrome, sleep } from "../lib/cdp.mjs";
 
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
-const SHOTS = process.env.RUNO_SHOTS ?? `${os.tmpdir()}/synchro-ui/runo-workspace`;
+const SHOTS = process.env.LEVITATE_SHOTS ?? `${os.tmpdir()}/synchro-ui/levitate-workspace`;
 mkdirSync(SHOTS, { recursive: true });
 const { cookie, uid } = await login(B);
 const api = (method, p, body) => fetch(B + p, { method,
@@ -20,7 +20,7 @@ const api = (method, p, body) => fetch(B + p, { method,
 const prefs0 = await (await api("GET", "/api/code/prefs")).json().catch(() => ({}));
 await api("PATCH", "/api/code/prefs", { allowBypass: true, permMode: "auto", suggest: false });
 const t = await openChrome({
-  base: B, port: Number(process.env.CDP_PORT ?? 9372), name: "runo-workspace", shots: SHOTS,
+  base: B, port: Number(process.env.CDP_PORT ?? 9372), name: "levitate-workspace", shots: SHOTS,
 });
 const { P, ev, shot } = t;
 let pass = 0, fail = 0;
@@ -70,7 +70,7 @@ try {
   await t.size(1440, 900);
   await P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: B });
   await P("Page.navigate", { url: B + "/code" });
-  await until(`!!${tid("cs-editor")}`, 60000, "ô soạn của Runo");
+  await until(`!!${tid("cs-editor")}`, 60000, "ô soạn của Levitate");
   await until(`fetch("/api/ws").then((r) => r.json()).then((j) => j.available)`, 15000, "workspace giả lập");
   await sleep(800);
 
@@ -198,7 +198,7 @@ try {
   await P("Page.navigate", { url: "about:blank" });
   await sleep(300);
   await P("Page.navigate", { url: `${B}/code#s=${sid}` });
-  await until(`!!document.querySelector(".cs-split")`, 30000, "trang Runo");
+  await until(`!!document.querySelector(".cs-split")`, 30000, "trang Levitate");
   await until(`document.querySelectorAll(".cs-turn").length === 1`, 30000, "phiên demo");
   await click(`document.querySelector('.cs-turn [data-cb] button[title="Chạy thử"]')`, "Chạy thử");
   await until(`!!${tid("artifact-view")} && !!${tid("sidecar-iframe")}`, 10000, "khung chạy thử");
@@ -312,9 +312,9 @@ try {
   await until(`!!${tid("cs-guide")}`, 5000, "Hướng dẫn từ menu ⋮");
   await esc(); await sleep(300);
   await P("Page.navigate", { url: `${B}/#s=Synchro%20Code` });
-  await until(`location.pathname === "/code" && location.hash === "#settings"`, 30000, "chuyển sang Cài đặt Runo");
-  await until(`!!${inDock(".prism-dock")}`, 20000, "Cài đặt Runo mở");
-  ok(true, "địa chỉ cũ #s=Synchro Code mở Cài đặt của Runo");
+  await until(`location.pathname === "/code" && location.hash === "#settings"`, 30000, "chuyển sang Cài đặt Levitate");
+  await until(`!!${inDock(".prism-dock")}`, 20000, "Cài đặt Levitate mở");
+  ok(true, "địa chỉ cũ #s=Synchro Code mở Cài đặt của Levitate");
   await esc(); await sleep(300);
   ok(!(await has('[data-testid="cs-settings"]')) && !(await ev(`location.hash`)).startsWith("#settings"),
     "Esc đóng Cài đặt");

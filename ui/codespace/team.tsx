@@ -1,9 +1,9 @@
 "use client";
-// SPDX-License-Identifier: GPL-3.0-only (phần nối của không gian Runo với Obsidian Prism, xem ui/codespace/README.md)
-// Nhóm Orchestra trong một lượt của Runo: cùng dữ liệu với thẻ Workflow của trang chat (OrchState: thành viên, nhánh
-// việc, nhật ký), dựng bằng cấu trúc nhóm agent con mà Prism trang trí (coordinator-section-header ở đầu, mỗi thành
-// viên một dòng subagent-node, bấm vào thì mở agy-subagent-popover kể các nhánh của thành viên đó). Đếm giờ, trạng
-// thái và câu nhật ký dùng chung ui/orchtext.ts nên hai nơi kể như nhau.
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
+// Nhóm Orchestra trong một lượt của Levitate: cùng dữ liệu với thẻ Workflow của trang chat (OrchState: thành viên,
+// nhánh việc, nhật ký), dựng bằng cấu trúc nhóm agent con mà Prism trang trí (coordinator-section-header ở đầu, mỗi
+// thành viên một dòng subagent-node, bấm vào thì mở agy-subagent-popover kể các nhánh của thành viên đó). Đếm giờ,
+// trạng thái và câu nhật ký dùng chung ui/orchtext.ts nên hai nơi kể như nhau.
 import { useEffect, useState } from "react";
 import * as I from "../icons";
 import { tf, tr, trc } from "../i18n";

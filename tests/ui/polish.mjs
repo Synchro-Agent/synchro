@@ -404,7 +404,7 @@ for (const theme of THEMES) for (const size of SIZES) {
       await esc();
     }
   });
-  // Code không còn là màn của trang chat: trang riêng Runo (/code) có bộ kiểm riêng.
+  // Code không còn là màn của trang chat: trang riêng Levitate (/code) có bộ kiểm riêng.
   // Ô chọn đang hiện (ô ẩn trong ngăn trượt đang đóng ở 768px thì bấm vào là bấm vào khoảng trống, danh sách không bao giờ mở).
   const VISDD = `[...document.querySelectorAll(".main .dd, main .dd")].find((e) => e.checkVisibility())`;
   await step0("speech", async () => {

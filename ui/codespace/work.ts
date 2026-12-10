@@ -1,9 +1,9 @@
-// SPDX-License-Identifier: GPL-3.0-only (phần nối của không gian Runo với Obsidian Prism, xem ui/codespace/README.md)
-// Phần thuần của khung workspace trong Runo: khung soạn / chạy thử một code block (chạy bằng gì, tài liệu cho khung xem
-// trước, lời nhờ Auto-Fix), độ rộng khung bên phải, tên nhánh mặc định, nhãn cài đặt. Không phụ thuộc React để kiểm
-// thử được không cần trình duyệt (tests/api/runo-session.test.mjs).
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
+// Phần thuần của khung workspace trong Levitate: khung soạn / chạy thử một code block (chạy bằng gì, tài liệu cho khung
+// xem trước, lời nhờ Auto-Fix), độ rộng khung bên phải, tên nhánh mặc định, nhãn cài đặt. Không phụ thuộc React để kiểm
+// thử được không cần trình duyệt (tests/api/levitate-session.test.mjs).
 
-/** Khung soạn của một code block (cùng dạng với ui/devstore.ts để khung chat cũ và Runo đọc chung). */
+/** Khung soạn của một code block (cùng dạng với ui/devstore.ts để khung chat cũ và Levitate đọc chung). */
 export type Panel = {
   name: string; lang: string; code: string; tab: "code" | "preview"; runnable: boolean; fix?: number;
 };

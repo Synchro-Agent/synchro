@@ -1,8 +1,8 @@
 "use client";
-// SPDX-License-Identifier: GPL-3.0-only (phần nối của không gian Runo với Obsidian Prism, xem ui/codespace/README.md)
-// Luồng hội thoại của một phiên Runo: tin của người dùng (tệp, ảnh, đoạn dán đã gửi; sửa thành nhánh mới; chuyển nhánh
-// ‹ 1/2 ›), câu trả lời của agent (ui/codespace/turn.tsx) với nút chép / thử lại, bôi chọn trong code block để hỏi
-// giải thích, báo lỗi dòng hay viết lại tại chỗ (Inline Edit, ⌘K), Alt+↑/↓ nhảy giữa các code block, luồng dài thì
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
+// Luồng hội thoại của một phiên Levitate: tin của người dùng (tệp, ảnh, đoạn dán đã gửi; sửa thành nhánh mới; chuyển
+// nhánh ‹ 1/2 ›), câu trả lời của agent (ui/codespace/turn.tsx) với nút chép / thử lại, bôi chọn trong code block để
+// hỏi giải thích, báo lỗi dòng hay viết lại tại chỗ (Inline Edit, ⌘K), Alt+↑/↓ nhảy giữa các code block, luồng dài thì
 // hiện dần lượt cũ. Cấu trúc theo data-testid của khung hội thoại gốc (user-input-step, user-message-actions,
 // agy-selection-pill, agy-floating-composer-pill…) để Prism trang trí như của chính nó.
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
@@ -51,7 +51,8 @@ function SentFile({ f, onOpen }: { f: Sent; onOpen: (f: Sent, thumb?: string) =>
   );
 }
 
-/** Xem lại tệp đã gửi: ảnh cỡ lớn, tệp chữ thì nội dung; tệp còn bản gốc trong trình duyệt thì tải về được. Runo tải
+/** Xem lại tệp đã gửi: ảnh cỡ lớn, tệp chữ thì nội dung; tệp còn bản gốc trong trình duyệt thì tải về được. Levitate
+ * tải
  *  tệp nguyên bản vào workspace nên máy chủ không trả bản xem trước: tệp chữ thì đọc từ bản gốc còn giữ trong trang. */
 function FileViewer({ f, thumb, onClose }: { f: Sent; thumb?: string; onClose: () => void }) {
   const [text, setText] = useState(docText(f.name) ?? "");

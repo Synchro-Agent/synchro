@@ -88,7 +88,7 @@ function Row({ t, d, children }: { t: React.ReactNode; d?: React.ReactNode; chil
 const H = ({ children, first }: { children: React.ReactNode; first?: boolean }) => <h3 className={first ? "" : "sec"}>{children}</h3>;
 const TW_LABEL = { narrow: "Narrow", medium: "Medium", wide: "Wide" };
 // Nhãn cài đặt trình duyệt của Synchro (giá trị lưu ở máy chủ ↔ chữ hiện trên giao diện). Các cài đặt khác của
-// Synchro Code ở Cài đặt của không gian Runo (/code#settings, ui/codespace/settings.tsx).
+// Synchro Code ở Cài đặt của không gian Levitate (/code#settings, ui/codespace/settings.tsx).
 const COOKIE_L: Record<CodePrefs["cookies"], string> = { keep: "Always", "until-stop": "Until the browser stops", session: "Per session" };
 const keyOf = <K extends string | number>(m: Record<K, string>, l: string) => (Object.keys(m) as string[]).find((k) => m[k as K] === l);
 
@@ -110,8 +110,8 @@ function SitesEditor({ cp, save }: { cp: CodePrefs; save: (p: Partial<CodePrefs>
   );
   return <div className="sites-box">{list("sites", a, setA, "example.com")}{list("blocked", b, setB, "ads.example.com")}</div>;
 }
-// Cookie, dữ liệu duyệt web và danh sách trang của trình duyệt Synchro: dùng cho cả chat và Runo nên có ở đây (Khả
-// năng → Trình duyệt) và ở Cài đặt của Runo, cùng một chỗ lưu (/api/code/prefs).
+// Cookie, dữ liệu duyệt web và danh sách trang của trình duyệt Synchro: dùng cho cả chat và Levitate nên có ở đây (Khả
+// năng → Trình duyệt) và ở Cài đặt của Levitate, cùng một chỗ lưu (/api/code/prefs).
 function BrowserData() {
   const app = useApp();
   const cp = useCodePrefs();

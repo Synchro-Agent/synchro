@@ -1,5 +1,5 @@
 "use client";
-// SPDX-License-Identifier: GPL-3.0-only (phần nối của không gian Runo với Obsidian Prism, xem ui/codespace/README.md)
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
 // Nạp giao diện Obsidian Prism cho không gian Code (/code). Các tệp của Prism nằm nguyên vẹn trong
 // public/code-space/prism/ (GPL-3.0-only, xem NOTICE và public/code-space/README.md): ở đây chỉ nạp chúng theo đúng thứ
 // tự Prism cần, đưa cấu hình vào và nối các kênh Prism hỏi trang chủ (cài đặt của Prism Dock, nội dung diff). Không
@@ -173,7 +173,8 @@ export function bootPrism(): Promise<void> {
   return booted;
 }
 
-/** CSS của Prism Dock (ba tệp gốc, nguyên văn) cho trang Cài đặt của Runo, vẽ trong shadow root như Dock. Prism chưa
+/** CSS của Prism Dock (ba tệp gốc, nguyên văn) cho trang Cài đặt của Levitate, vẽ trong shadow root như Dock. Prism
+ * chưa
  *  nạp xong thì chờ; nạp hỏng thì tự đọc ba tệp để Cài đặt vẫn đúng kiểu của Dock. */
 export async function dockCss(): Promise<string> {
   try { await bootPrism(); }

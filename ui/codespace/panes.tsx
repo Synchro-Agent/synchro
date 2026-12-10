@@ -1,9 +1,9 @@
 "use client";
-// SPDX-License-Identifier: GPL-3.0-only (phần nối của không gian Runo với Obsidian Prism, xem ui/codespace/README.md)
-// Khung bên phải của Runo: Terminal, Trình duyệt, Tệp của workspace và khung soạn / chạy thử một code block (Monaco,
-// xem trước HTML/JS, Python bằng Pyodide, Node bằng WebContainer, sandbox máy chủ, Auto-Fix tối đa 3 lần). Ba khung
-// workspace dùng nguyên các khung của Synchro Code (ui/codepanes.tsx); vỏ ngoài mang móc của ứng dụng gốc mà Prism
-// trang trí (tiling-splitter, .agy-aux-tab, toggle-maximize-pane, artifact-view, artifact-editor-header,
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
+// Khung bên phải của Levitate: Terminal, Trình duyệt, Tệp của workspace và khung soạn / chạy thử một code block
+// (Monaco, xem trước HTML/JS, Python bằng Pyodide, Node bằng WebContainer, sandbox máy chủ, Auto-Fix tối đa 3 lần). Ba
+// khung workspace dùng nguyên các khung của Synchro Code (ui/codepanes.tsx); vỏ ngoài mang móc của ứng dụng gốc mà
+// Prism trang trí (tiling-splitter, .agy-aux-tab, toggle-maximize-pane, artifact-view, artifact-editor-header,
 // sidecar-iframe, .agy-callout). Web và ứng dụng máy tính như nhau: khung workspace mở khi workspace dùng được
 // (status.available).
 // Kiểu của khung trình duyệt (bp-*) và bảng ngữ cảnh dùng chung với trang Trình duyệt của chat.

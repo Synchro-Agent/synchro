@@ -1,8 +1,8 @@
-// Phần thuần của ô soạn Runo (/code): lời dặn model của một lượt (chế độ, kiểu trả lời, nghiêm ngặt, lệnh /, luật dự
-// án, lượt không có workspace), @ nhắc đến, dán nhiều dòng, hàng chờ tin nhắn gửi trong lúc agent đang làm (tin không
-// bao giờ mất, không bao giờ thành lệnh dừng), làm gọn / xuất phiên, chép code block cuối, ước lượng ngữ cảnh; khung
-// workspace (chạy code block bằng gì, Auto-Fix tối đa 3 lần, độ rộng khung, tên nhánh).
-// Chạy không cần máy chủ: node tests/api/runo-session.test.mjs
+// Phần thuần của ô soạn Levitate (/code): lời dặn model của một lượt (chế độ, kiểu trả lời, nghiêm ngặt, lệnh /, luật
+// dự án, lượt không có workspace), @ nhắc đến, dán nhiều dòng, hàng chờ tin nhắn gửi trong lúc agent đang làm (tin
+// không bao giờ mất, không bao giờ thành lệnh dừng), làm gọn / xuất phiên, chép code block cuối, ước lượng ngữ cảnh;
+// khung workspace (chạy code block bằng gì, Auto-Fix tối đa 3 lần, độ rộng khung, tên nhánh).
+// Chạy không cần máy chủ: node tests/api/levitate-session.test.mjs
 import { loadTs } from "../lib/ts.mjs";
 
 const { "ui/codespace/compose": C, "ui/codespace/work": W } =
@@ -122,8 +122,9 @@ console.log("— phiên");
   ];
   const s = C.summaryText(path, [{ name: "src/api.ts" }]);
   ok(s.includes("- Viết hàm login") && s.includes("Tệp trong ngữ cảnh: api.ts"), "làm gọn: tóm tắt yêu cầu và tệp", s);
-  const md = C.exportText(path, "Runo", (t) => t.toUpperCase());
-  ok(md.includes("## Runo") && md.includes("GIẢI THÍCH") && md.split("## Bạn").length === 3, "xuất .md đủ các lượt");
+  const md = C.exportText(path, "Levitate", (t) => t.toUpperCase());
+  ok(md.includes("## Levitate") && md.includes("GIẢI THÍCH") && md.split("## Bạn").length === 3,
+    "xuất .md đủ các lượt");
   ok(C.lastCode(path) === "let b;", "⌘⇧C chép code block cuối cùng", C.lastCode(path));
   ok(C.lastCode([{ user: "a", ai: "b" }]) === "", "không có code block thì không chép gì");
   const u = C.ctxUse({ hist: 100_000, files: 20_000, sys: 10_000, draft: 0 });

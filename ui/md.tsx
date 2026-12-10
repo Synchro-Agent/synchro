@@ -80,8 +80,8 @@ const Inline = memo(function Inline({ t, w, open }: { t: string; w?: boolean; op
 });
 
 export type DevBlock = { lang: string; code: string };
-// onPanel: khung soạn / chạy thử bên cạnh; nơi chưa có khung đó (không gian Runo trước khi có khung bên phải) thì bỏ
-// trống và code block không hiện nút Chạy / Mở.
+// onPanel: khung soạn / chạy thử bên cạnh; nơi chưa có khung đó (không gian Levitate trước khi có khung bên phải) thì
+// bỏ trống và code block không hiện nút Chạy / Mở.
 export type DevCtx = {
   prev?: DevBlock[]; onPanel?: (b: { lang: string; code: string; name: string; run?: boolean }) => void;
   files?: { name: string; text: string }[]; onAccept?: (name: string, code: string) => void;

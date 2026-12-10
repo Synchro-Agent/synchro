@@ -1,12 +1,12 @@
-// Không gian Runo (/code) trên giao diện thật: rời phiên giữa lượt rồi quay lại và tải lại trang giữa lượt không mất
-// lượt, nút Dừng dừng ở máy chủ, workspace không dùng được thì nói rõ và để người dùng chọn, tìm phiên ở thanh bên,
+// Không gian Levitate (/code) trên giao diện thật: rời phiên giữa lượt rồi quay lại và tải lại trang giữa lượt không
+// mất lượt, nút Dừng dừng ở máy chủ, workspace không dùng được thì nói rõ và để người dùng chọn, tìm phiên ở thanh bên,
 // nút của code block theo tiếng Anh. Chạy tay: SYNCHRO_URL=http://localhost:3300 node tests/ui/coderesume.mjs
 import { mkdirSync } from "node:fs";
 import os from "node:os";
 import { login, openChrome, sleep } from "../lib/cdp.mjs";
 
 const B = process.env.SYNCHRO_URL ?? process.env.BASE ?? "http://localhost:3200";
-const SHOTS = process.env.RUNO_SHOTS ?? `${os.tmpdir()}/synchro-ui/coderesume`;
+const SHOTS = process.env.LEVITATE_SHOTS ?? `${os.tmpdir()}/synchro-ui/coderesume`;
 mkdirSync(SHOTS, { recursive: true });
 const { cookie } = await login(B);
 const api = async (method, p, body) => {
@@ -58,7 +58,7 @@ try {
       return f(u, o); }; })()` });
   await P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: B });
   await P("Page.navigate", { url: B + "/code" });
-  await until(`!!${editor}`, 60000, "ô soạn của Runo");
+  await until(`!!${editor}`, 60000, "ô soạn của Levitate");
   await until(`fetch("/api/ws").then((r) => r.json()).then((j) => j.available)`, 15000, "workspace giả lập");
   await sleep(800);
 

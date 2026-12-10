@@ -1,7 +1,7 @@
-// SPDX-License-Identifier: GPL-3.0-only (phần nối của không gian Runo với Obsidian Prism, xem ui/codespace/README.md)
-// Phần thuần (không React) của ô soạn tin Runo: lời dặn model cho một lượt, @ nhắc đến, dán nhiều dòng, hàng chờ tin
-// nhắn gửi trong lúc agent đang làm, làm gọn và xuất phiên. Tách riêng để kiểm thử không cần trình duyệt, và để lượt
-// có workspace lẫn lượt không có workspace dặn model y như khung Code cũ.
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
+// Phần thuần (không React) của ô soạn tin Levitate: lời dặn model cho một lượt, @ nhắc đến, dán nhiều dòng, hàng chờ
+// tin nhắn gửi trong lúc agent đang làm, làm gọn và xuất phiên. Tách riêng để kiểm thử không cần trình duyệt, và để
+// lượt có workspace lẫn lượt không có workspace dặn model y như khung Code cũ.
 import { MODE_SYS, PRESETS, guessMode } from "../codeconst";
 import { analyzePaste, SLASH, type Pill } from "../devtools";
 import { STYLE_SYS, type CodeStyle } from "../../shared/codestyle";

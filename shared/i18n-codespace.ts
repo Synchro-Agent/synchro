@@ -1,7 +1,7 @@
-// Tiếng Anh cho không gian lập trình Runo (/code, ui/codespace/): thanh bên phiên, ô soạn tin, bộ chọn model và quyền,
-// thẻ duyệt, Cài đặt và ghi công Obsidian Prism. Tên không gian là một khóa duy nhất (codeSpace.name).
+// Tiếng Anh cho không gian lập trình Levitate (/code, ui/codespace/): thanh bên phiên, ô soạn tin, bộ chọn model và
+// quyền, thẻ duyệt, Cài đặt và ghi công Obsidian Prism. Tên không gian là một khóa duy nhất (codeSpace.name).
 export const CODESPACE_VI2EN: Record<string, string> = {
-  "Runo ‹codeSpace.name›": "Runo",
+  "Levitate ‹codeSpace.name›": "Levitate",
   "Mở {name}: phiên code, agent và workspace của bạn": "Open {name}: your code sessions, agent and workspace",
   "Thoát {name}": "Exit {name}",
   "Về khung chat của Synchro": "Back to Synchro chat",
@@ -35,8 +35,6 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Đã bảo vệ {n} thông tin nhạy cảm tại trình duyệt":
     "Protected {n} sensitive value in your browser|Protected {n} sensitive values in your browser",
   "Mở Prism Dock (mọi cài đặt giao diện)": "Open Prism Dock (all appearance settings)",
-  "Giao diện của Runo dùng Obsidian Prism của RMvdesi, giấy phép GPL-3.0, không chỉnh sửa.":
-    "Runo's look uses Obsidian Prism by RMvdesi, GPL-3.0 licensed, unmodified.",
   "Không tải được giao diện Prism. Khung Code vẫn dùng được.": "Couldn't load the Prism look. Code still works.",
   "Ưu tiên agent và model viết code: việc dễ dùng model nhanh, việc khó dùng model mạnh nhất":
     "Coding agents and models first: quick models for easy tasks, the strongest fitting model for hard ones",

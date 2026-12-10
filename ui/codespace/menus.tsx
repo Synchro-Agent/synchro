@@ -1,8 +1,8 @@
 "use client";
-// SPDX-License-Identifier: GPL-3.0-only (phần nối của không gian Runo với Obsidian Prism, xem ui/codespace/README.md)
-// Các menu và bảng nổi của ô soạn Runo: nút + (tải tệp, thư mục, .zip, log lỗi), chế độ làm việc, menu ⋮ (luật dự án,
-// kiểu xem, kiểu trả lời, xuất, làm gọn), menu lệnh / và @, bảng lệnh ⌘K, bảng ngữ cảnh, bảng mức dùng, thẻ tin chờ.
-// Mỗi bảng mang data-testid của bảng tương ứng ở ứng dụng gốc (context-menu-popup, slash-command-menu,
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
+// Các menu và bảng nổi của ô soạn Levitate: nút + (tải tệp, thư mục, .zip, log lỗi), chế độ làm việc, menu ⋮ (luật dự
+// án, kiểu xem, kiểu trả lời, xuất, làm gọn), menu lệnh / và @, bảng lệnh ⌘K, bảng ngữ cảnh, bảng mức dùng, thẻ tin
+// chờ. Mỗi bảng mang data-testid của bảng tương ứng ở ứng dụng gốc (context-menu-popup, slash-command-menu,
 // agy-context-popup, agy-stats-popup, queued-messages-card, .agy-fastpick) để Prism trang trí; chữ là của Synchro.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";

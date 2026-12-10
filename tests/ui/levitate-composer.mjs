@@ -1,14 +1,15 @@
-// Ô soạn của không gian Runo (/code) trên giao diện thật với dev:mock: gợi ý ở màn phiên mới, nút + (tải tệp, log lỗi),
-// dán nhiều dòng thành thẻ kèm gợi ý, dán khóa bí mật thì che trước khi gửi, lệnh / và @, chế độ làm việc / nghiêm
-// ngặt vào đúng yêu cầu gửi máy chủ, nhắn thêm khi agent đang làm (↵ ghép vào lượt, ⌘↵ gửi sau, không bao giờ dừng),
-// Dừng gọi đúng một lần, phiên đang chạy ở nơi khác thì tin vào hàng chờ, bảng lệnh ⌘K, bảng ngữ cảnh / mức dùng,
-// làm gọn phiên. Chạy tay: SYNCHRO_URL=http://localhost:3300 node tests/ui/runo-composer.mjs (mặc định cổng 3200).
+// Ô soạn của không gian Levitate (/code) trên giao diện thật với dev:mock: gợi ý ở màn phiên mới, nút + (tải tệp, log
+// lỗi), dán nhiều dòng thành thẻ kèm gợi ý, dán khóa bí mật thì che trước khi gửi, lệnh / và @, chế độ làm việc /
+// nghiêm ngặt vào đúng yêu cầu gửi máy chủ, nhắn thêm khi agent đang làm (↵ ghép vào lượt, ⌘↵ gửi sau, không bao giờ
+// dừng), Dừng gọi đúng một lần, phiên đang chạy ở nơi khác thì tin vào hàng chờ, bảng lệnh ⌘K, bảng ngữ cảnh / mức
+// dùng, làm gọn phiên. Chạy tay: SYNCHRO_URL=http://localhost:3300 node tests/ui/levitate-composer.mjs (mặc định cổng
+// 3200).
 import { mkdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { login, openChrome, sleep } from "../lib/cdp.mjs";
 
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
-const SHOTS = process.env.RUNO_SHOTS ?? `${os.tmpdir()}/synchro-ui/runo-composer`;
+const SHOTS = process.env.LEVITATE_SHOTS ?? `${os.tmpdir()}/synchro-ui/levitate-composer`;
 mkdirSync(SHOTS, { recursive: true });
 const { cookie } = await login(B);
 const api = (method, p, body) => fetch(B + p, { method,
@@ -17,7 +18,7 @@ const api = (method, p, body) => fetch(B + p, { method,
 });
 await api("PATCH", "/api/code/prefs", { allowBypass: true, permMode: "auto" });
 const t = await openChrome({
-  base: B, port: Number(process.env.CDP_PORT ?? 9371), name: "runo-composer", shots: SHOTS,
+  base: B, port: Number(process.env.CDP_PORT ?? 9371), name: "levitate-composer", shots: SHOTS,
 });
 const { P, ev, shot } = t;
 let pass = 0, fail = 0;
@@ -93,7 +94,7 @@ try {
   await t.size(1440, 900);
   await P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: B });
   await P("Page.navigate", { url: B + "/code" });
-  await until(`!!${editor}`, 60000, "ô soạn của Runo");
+  await until(`!!${editor}`, 60000, "ô soạn của Levitate");
   await sleep(800);
 
   console.log("— màn phiên mới");

@@ -1,13 +1,14 @@
-// Không gian Runo (/code) trên giao diện thật: tải lại trang giữa lượt thì nối lại, thấy phần đã viết và thẻ đang chờ
-// duyệt; mất mạng giữa lượt không xóa phần đã hiện và thẻ chờ duyệt vẫn bấm được; máy chủ khởi động lại giữa lượt thì
-// lượt ghi đã dừng với lý do theo ngôn ngữ giao diện. (Gửi khi phiên đang chạy ở tab khác: tests/ui/runo-composer.mjs.)
-// Chạy tay: SYNCHRO_URL=http://localhost:3300 node tests/ui/codereconnect.mjs (mặc định cổng 3200).
+// Không gian Levitate (/code) trên giao diện thật: tải lại trang giữa lượt thì nối lại, thấy phần đã viết và thẻ đang
+// chờ duyệt; mất mạng giữa lượt không xóa phần đã hiện và thẻ chờ duyệt vẫn bấm được; máy chủ khởi động lại giữa lượt
+// thì lượt ghi đã dừng với lý do theo ngôn ngữ giao diện. (Gửi khi phiên đang chạy ở tab khác:
+// tests/ui/levitate-composer.mjs.) Chạy tay: SYNCHRO_URL=http://localhost:3300 node tests/ui/codereconnect.mjs (mặc
+// định cổng 3200).
 import { mkdirSync } from "node:fs";
 import os from "node:os";
 import { login, openChrome, sleep } from "../lib/cdp.mjs";
 
 const B = process.env.SYNCHRO_URL ?? process.env.BASE ?? "http://localhost:3200";
-const SHOTS = process.env.RUNO_SHOTS ?? `${os.tmpdir()}/synchro-ui/codereconnect`;
+const SHOTS = process.env.LEVITATE_SHOTS ?? `${os.tmpdir()}/synchro-ui/codereconnect`;
 mkdirSync(SHOTS, { recursive: true });
 const { cookie } = await login(B);
 const api = (method, p, body) => fetch(B + p, { method,
@@ -53,7 +54,7 @@ try {
       ? Promise.resolve(new Response(null, { status: 204 })) : f(u, o)); })()` });
   await P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: B });
   await P("Page.navigate", { url: B + "/code" });
-  await until(`!!${editor}`, 60000, "ô soạn của Runo");
+  await until(`!!${editor}`, 60000, "ô soạn của Levitate");
   await until(`fetch("/api/ws").then((r) => r.json()).then((j) => j.available)`, 15000, "workspace giả lập");
   await sleep(800);
 

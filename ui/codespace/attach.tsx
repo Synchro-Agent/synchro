@@ -1,6 +1,6 @@
 "use client";
-// SPDX-License-Identifier: GPL-3.0-only (phần nối của không gian Runo với Obsidian Prism, xem ui/codespace/README.md)
-// Đính kèm của ô soạn Runo: mọi loại tệp, cả thư mục (nén ngay trong trình duyệt, giữ cấu trúc), tệp .zip, ảnh dán,
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
+// Đính kèm của ô soạn Levitate: mọi loại tệp, cả thư mục (nén ngay trong trình duyệt, giữ cấu trúc), tệp .zip, ảnh dán,
 // kéo thả, đoạn dán dài và log lỗi. Logic tải lên là của Synchro (ui/filestate.ts, chung với khung chat); thẻ tệp mang
 // data-testid của ô soạn gốc (input-attachment, attached-context-pill) để Prism trang trí như thẻ của chính nó.
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";

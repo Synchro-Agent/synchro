@@ -286,7 +286,7 @@ try {
   ok(await ev(`!document.querySelector(".app")?.inert`), "đóng xong: phần nền dùng lại được");
   rmSync(png, { force: true });
 
-  // Hộp hỏi Nhánh mới / Tạo PR của màn Code cũ không còn: Code là trang riêng Runo (/code), chưa có hai nút này.
+  // Hộp hỏi Nhánh mới / Tạo PR của màn Code cũ không còn: Code là trang riêng Levitate (/code), chưa có hai nút này.
 
   console.log("━━ Một từ điển ngôn ngữ");
   await P("Network.setCacheDisabled", { cacheDisabled: true });
