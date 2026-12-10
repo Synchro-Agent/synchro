@@ -661,6 +661,14 @@ async function trap(res, q, fmt) {
 // CALLS: tổng số lời gọi tới từng hãng từ lúc máy giả chạy, không giới hạn (HIST chỉ giữ 200 lời gọi gần nhất nên sau nhiều bộ kiểm
 // độ dài của nó đứng yên ở 200, không dùng để đếm "đã gọi thêm" được).
 const LAST = {}, HIST = {}, CALLS = {};
+// Lời nhắn hệ thống của một yêu cầu, theo cách từng hãng gửi (Anthropic system, Chat Completions tin role system,
+// Responses instructions, Gemini systemInstruction).
+const textOf = (v) => (typeof v === "string" ? v : Array.isArray(v) ? v.map((x) => textOf(x?.text ?? x)).join("") : "");
+const sysOf = (b) => textOf(b.system ?? b.instructions ?? b.systemInstruction?.parts
+  ?? b.messages?.find?.((m) => m.role === "system" || m.role === "developer")?.content);
+// Các việc nền của bộ não (server/brain.ts, đều gọi qua bgOpts): chưng cất, biên soạn, gộp tên, bản đồ, hồ sơ, chỉ dẫn,
+// lõi. <brain_recall> nằm trong lượt chat thật nên không có ở đây.
+const BG_BRAIN = /^<brain_(distill|compile|merge|maps|profile|instructions|core)>/;
 // Chép lời giả lập: một cuộc họp ngắn tiếng Việt, 3 người nói (dùng cho tính năng Cuộc họp).
 const MEETING_LINES = [
   [0, "Chào mọi người, hôm nay mình chốt kế hoạch ra mắt ứng dụng Synchro bản di động."],
@@ -832,9 +840,11 @@ async function handler(req, res) {
   // tác vụ tự động tự tạo nhiều lời gọi tới mức đẩy lời gọi cần kiểm ra khỏi lịch sử, lúc đạt lúc không.
   if (p === "/_debug/hist") return send(res, 200, HIST);
   if (p === "/_debug/calls") return send(res, 200, CALLS);
-  // Lời gọi rút bộ nhớ chạy nền sau lượt chat không tính là "gần nhất" (chỉ ghi vào lịch sử) để kiểm thử đọc đúng lượt chat.
+  // Lời gọi chạy nền sau lượt chat (rút bộ nhớ, bộ não học / tổng hợp bằng bgOpts trong server/brain.ts) không tính là
+  // "gần nhất" (chỉ ghi vào lịch sử): chúng tới bất cứ lúc nào và từng đè lên lời gọi kiểm thử cần đọc (model-registry,
+  // mixer lúc đạt lúc không, nhất là sau khi đăng xuất các gói thì bộ não chuyển sang khóa API giả lập).
   if (res.__prov) {
-    if (!JSON.stringify(b).includes("Bạn trích xuất bộ nhớ dài hạn")) {
+    if (!JSON.stringify(b).includes("Bạn trích xuất bộ nhớ dài hạn") && !BG_BRAIN.test(sysOf(b).trimStart())) {
       const t = tokParts(b);
       LAST[res.__prov] = b;
       LAST[`${res.__prov}_tokens`] = t.text + t.image;
