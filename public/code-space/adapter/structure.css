@@ -285,8 +285,8 @@ button.cs-mi,a.cs-mi{width:100%;border:0;background:none;color:inherit;font:inhe
 .cs-queue-k{flex:none;font-size:12px}
 .cs-queue-row .cs-icon{width:24px;height:24px}
 
-/* Ba gợi ý ở màn phiên mới. */
-.cs-tips{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(720px,100%)}
+/* Ba gợi ý ở màn phiên mới; khung hội thoại hẹp thì gợi ý xuống hàng thay vì bẻ chữ từng từ. */
+.cs-tips{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;width:min(720px,100%)}
 .cs-tip{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 14px;border-radius:14px;
   border:1px solid var(--border);background:none;color:inherit;font:inherit;font-size:13.5px;text-align:left;
   cursor:pointer}
@@ -395,10 +395,12 @@ button.cs-mi,a.cs-mi{width:100%;border:0;background:none;color:inherit;font:inhe
 .cs-proj-b:hover{background:var(--secondary)}
 .cs-wsnote{display:flex;align-items:center;gap:8px;margin:0 16px 8px;padding:8px 10px;font-size:13px}
 .cs-work{flex:1;min-height:0;display:flex}
-.cs-work>.cs-stage{flex:1;min-width:0}
+/* Hội thoại giữ tối thiểu 420px: khung bên phải co lại (tới 320px) khi bảng tổng quan cùng mở, không ép hội thoại. */
+.cs-work>.cs-stage{flex:1;min-width:min(420px,100%)}
 .cs-work[data-max]>.cs-stage,.cs-work[data-max]>.cs-ovw{display:none}
 .cs-splitter{flex:none;width:6px;margin:0 -3px;position:relative;z-index:2;cursor:col-resize;touch-action:none}
-.cs-pane{flex:none;display:flex;flex-direction:column;min-width:0;max-width:100%;border-left:1px solid var(--border)}
+.cs-pane{flex:0 1 auto;display:flex;flex-direction:column;min-width:320px;max-width:100%;
+  border-left:1px solid var(--border)}
 .cs-pane[data-max]{flex:1;width:auto}
 .cs-pane-h{display:flex;align-items:center;gap:4px;height:40px;padding:0 6px 0 8px;flex:none}
 .cs-pane-tabs{flex:1;display:flex;align-items:center;gap:2px;min-width:0;overflow-x:auto}
@@ -459,11 +461,14 @@ button.cs-mi,a.cs-mi{width:100%;border:0;background:none;color:inherit;font:inhe
 .cs-g-line>span:last-child{min-width:0}
 .cs-g-keylist{display:flex;flex-direction:column;gap:8px}
 .cs-g-keys{display:inline-flex;gap:3px;flex:none;min-width:120px}
+/* Màn chưa đủ rộng cho hội thoại, bảng tổng quan và khung bên phải cùng lúc: bảng tổng quan nổi đè góc phải. */
+@media (max-width:1320px){
+  .cs-work{position:relative}
+  .cs-ovw{position:absolute;right:0;top:0;z-index:20;margin:8px}
+}
 @media (max-width:860px){
   .cs-proj{max-width:34%}
-  .cs-ovw{position:absolute;right:0;top:0;z-index:20;margin:8px}
   .cs-ov{width:min(300px,calc(100vw - 16px))}
-  .cs-work{position:relative}
   .cs-pane{position:absolute;inset:0;z-index:25;width:auto!important;border-left:0}
   .cs-splitter{display:none}
   .cs-g-body{grid-template-columns:1fr}

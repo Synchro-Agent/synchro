@@ -167,6 +167,19 @@ try {
   await until(`!!${tid("overview-panel")}`, 5000, "bảng tổng quan");
   ok(await ev(`${tid("overview-panel")}.querySelectorAll('[data-testid="overview-decorator-row"]').length >= 3`),
     "các mục: workspace, pull request, ngữ cảnh, thay đổi");
+  // Bảng tổng quan và khung bên phải cùng mở: hội thoại vẫn đủ rộng, không có gì tràn ra ngoài màn.
+  await click(tid("cs-pane-files"), "nút Tệp cùng Tổng quan");
+  await until(`!!${tid("cs-pane")}`, 15000, "khung Tệp cùng Tổng quan");
+  await sleep(300);
+  const lay = await ev(`(() => { const r = (s) => document.querySelector(s).getBoundingClientRect();
+    return { stage: Math.round(r(".cs-stage").width), pane: Math.round(r(".cs-pane").width),
+      right: Math.round(r(".cs-pane").right), ov: Math.round(r(".cs-ovw").width) }; })()`);
+  ok(lay.stage >= 420 && lay.pane >= 320 && lay.right <= 1440 && lay.ov >= 300,
+    "Tổng quan + khung Tệp: hội thoại ≥ 420px, khung ≥ 320px, không tràn", lay);
+  await click(tid("cs-pane-close"), "đóng khung Tệp");
+  ok(await ev(`Math.round(document.querySelector(".cs-work").getBoundingClientRect().width)
+    === Math.round(document.querySelector(".cs-main").getBoundingClientRect().width)`),
+    "mở Tổng quan không làm hàng hội thoại co lại");
   // Trạng thái git đọc từ workspace vừa bật: đợi tới khi có nút khởi tạo hoặc nút nhánh mới (đã có git).
   await until(`!!document.querySelector('[data-testid="cs-git-init"], [data-testid="cs-git-branch"]')`, 30000,
     "trạng thái git");
