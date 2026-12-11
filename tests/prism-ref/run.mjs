@@ -1,0 +1,310 @@
+// Bước tham chiếu gốc: Prism thật của upstream (không sửa tệp nào) tiêm qua CDP vào replica gốc của upstream
+// (workbench/server.cjs, cổng 3390) và vào /code của Levitate trên Synchro giả lập làn 2 (cổng 3300).
+// Hai bộ tiêm của upstream được chạy lần lượt, mỗi bộ trên tab mới:
+//   A. `node inject.js --watch`  — bộ tiêm dòng lệnh (npm run watch): Ch1 + vài kênh, binding cài đặt/Omni/diff.
+//   B. `node sidecars/daemon/main.mjs --root <bản chép>` — daemon mà tools/install-plugin.cjs khởi động khi cài, tức
+//      đúng thứ Antigravity nhận: đủ các kênh (Dock, Home Studio, Settings…), bậc/lô giao kênh, tự lành.
+// Mỗi bộ cho một bản kiểm kê JSON trên replica và trên /code; ảnh chụp (goc/levitate) lấy ở lượt B.
+//
+// Chạy (Synchro giả lập làn 2 phải đang chạy ở http://localhost:3300; host mirror đã dựng bằng host-mirror.mjs):
+//   node tests/prism-ref/run.mjs
+// Biến môi trường: PRISM_UPSTREAM, PRISM_RUN (bản chép + HOME giả), PRISM_SHOTS, SYNCHRO_URL, PRISM_ONLY=A|B.
+//
+// Cách bố trí để chạy an toàn trên máy có Antigravity thật:
+// - Chrome ẩn, inject.js và daemon chạy với HOME giả: chúng đọc cổng CDP từ HOME/Library/Application Support/
+//   Antigravity/DevToolsActivePort nên không bao giờ chạm cửa sổ thật. Daemon và inject.js nạp net-guard.mjs: mọi kết
+//   nối ra ngoài máy bị chặn và ghi log.
+// - Replica chạy tại chỗ trong bản clone (server.cjs không ghi tệp; host mirror ở .antigravity/, bị .gitignore);
+//   bộ tiêm chạy trên bản chép (git archive), config.json = createFreshInstallConfig() như tools/install-plugin.cjs.
+// - Bộ tiêm chỉ nhận trang http có chữ "Antigravity" trong tiêu đề (src/cdp/transport.cjs: isEligibleTarget). Replica
+//   có sẵn; với /code, bộ chụp giữ tiền tố "Antigravity · " trên document.title (chỉ trong lần chạy này).
+// - Lớp Prism cũ của Levitate (ui/codespace/prism.ts) bị tắt: chặn tải /code-space/prism/*, /api/code/prism*, và giữ
+//   hai tên trùng binding upstream (__agPrismInlineDiffCall, __agPrismDockCall) không cho mã cũ ghi đè hàm native.
+//   Lớp cũ vì thế báo lỗi tải (thông báo "Không tải được giao diện Prism" và huy hiệu lỗi của Next dev); hai thứ đó chỉ
+//   do chính bộ chụp gây ra nên bị ẩn khi chụp, còn nội dung lỗi của Next được ghi vào run.json.
+// - periodic-demo.html mở qua file:// trước khi có bộ tiêm và đóng trước khi bộ tiêm chạy (bộ tiêm coi
+//   file://…/workbench/… là cửa sổ chủ nhà; demo là trang độc lập, có chủ nhà giả của riêng nó).
+// - Ghi binding: sau khi bộ tiêm gắn, bộ chụp nghe đúng các binding mà bộ tiêm đã đặt (hằng *_BINDING của upstream,
+//   chỉ tên đã là hàm native trong trang) rồi mở lại trang, để bắt cả các lần gọi lúc khởi động.
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { INVENTORY_EXPR, recordBindings, upstreamBindingNames } from "./inventory.mjs";
+import { launch, openChrome, sleep, waitHttp, writeHostPortFile } from "./lib.mjs";
+import { LEVITATE, PRISM_BRIEF, PRISM_READY, REPLICA, settlePrism } from "./states.mjs";
+
+const HERE = path.dirname(new URL(import.meta.url).pathname);
+const WORK = path.resolve(HERE, "../../../..");
+const UP = process.env.PRISM_UPSTREAM ?? path.join(WORK, "refs/obsidian-prism");
+const RUN = process.env.PRISM_RUN ?? path.join(WORK, "refs-run");
+const SHOTS = process.env.PRISM_SHOTS ?? path.join(WORK, "screens/verbatim/S0");
+const BASE = process.env.SYNCHRO_URL ?? "http://localhost:3300";
+const ONLY = process.env.PRISM_ONLY ?? "";
+const REPLICA_PORT = 3390;
+const COPY = path.join(RUN, "obsidian-prism"), HOME = path.join(RUN, "home"), LOGS = path.join(RUN, "logs");
+const OUT = path.join(RUN, "inventory");
+const GUARD = path.join(HERE, "net-guard.mjs");
+const SIZES = [["", 1440, 900, false], ["-mobile", 390, 844, true]];
+
+const started = [];
+const stopAll = async () => { while (started.length) await started.pop().stop(); };
+const log = (...a) => console.log("[prism-ref]", ...a);
+const git = (...a) => execFileSync("git", ["-C", UP, ...a], { encoding: "utf8" });
+
+// 1. Bản clone sạch, host mirror có sẵn; bản chép upstream đúng commit, cấu hình cài mới, HOME giả trống.
+const head = git("rev-parse", "--short", "HEAD").trim();
+if (git("status", "--porcelain").trim()) throw new Error("bản clone upstream không sạch trước khi chạy");
+if (!existsSync(path.join(UP, ".antigravity/host-mirror/native.css"))) {
+  throw new Error("thiếu host mirror: chạy node tests/prism-ref/host-mirror.mjs trước");
+}
+rmSync(COPY, { recursive: true, force: true });
+mkdirSync(COPY, { recursive: true });
+execFileSync("sh", ["-c", `git -C "${UP}" archive HEAD | tar -x -C "${COPY}"`]);
+const req = createRequire(path.join(COPY, "package.json"));
+const { createFreshInstallConfig } = req("./src/config/schema.cjs");
+const freshCfg = createFreshInstallConfig();
+writeFileSync(path.join(COPY, "config.json"), JSON.stringify(freshCfg, null, 2) + "\n", { mode: 0o600 });
+for (const d of [OUT, SHOTS, LOGS]) mkdirSync(d, { recursive: true });
+const cdp = req("./cdp.js");
+const bindingNames = await upstreamBindingNames(cdp, pathToFileURL(path.join(COPY, "src/daemon/constants.mjs")).href);
+const ctx = { base: BASE, convUrl: "", injectedCfg: freshCfg };
+const results = { upstreamCommit: head, at: new Date().toISOString(), freshConfig: freshCfg, bindingNames, states: {},
+  passes: {}, notes: [] };
+
+const shoot = async (tab, name, side) => {
+  await tab.P("Page.bringToFront");
+  const brief = await tab.ev(PRISM_BRIEF).catch((e) => ({ error: String(e.message) }));
+  for (const [suffix, w, h, mobile] of SIZES) {
+    await tab.size(w, h, mobile);
+    await sleep(900);
+    await tab.shot(path.join(SHOTS, `${name}${suffix}-${side}.png`));
+  }
+  await tab.size(1440, 900, false);
+  return brief;
+};
+
+/** Tab /code: đăng nhập tài khoản giả lập, tắt lớp Prism cũ của Levitate, giữ tiêu đề có "Antigravity". */
+async function codeTab(chrome, cookie) {
+  const t = await chrome.newTab();
+  await t.P("Page.enable"); await t.P("Runtime.enable"); await t.P("Network.enable");
+  t.errors = [];
+  t.on("Runtime.exceptionThrown", (p) => t.errors.push("ngoại lệ: " + (p.exceptionDetails?.exception?.description
+    ?? p.exceptionDetails?.text)));
+  t.on("Runtime.consoleAPICalled", (p) => {
+    if (p.type !== "error") return;
+    t.errors.push("console.error: " + p.args.map((a) => a.value ?? a.description ?? "").join(" "));
+  });
+  await t.size(1440, 900);
+  const oldLayer = ["*/code-space/prism/*", "*/code-space/PRISM.sha256", "*/api/code/prism*"];
+  await t.P("Network.setBlockedURLs", { urls: oldLayer });
+  await t.P("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+    const native = (f) => typeof f === 'function' && /\\[native code\\]/.test(Function.prototype.toString.call(f));
+    for (const k of ['__agPrismInlineDiffCall', '__agPrismDockCall']) {
+      let v = native(window[k]) ? window[k] : undefined;
+      Object.defineProperty(window, k, { configurable: true, enumerable: true,
+        get() { return v; }, set(n) { if (native(n)) v = n; } });
+    }
+    const mark = () => {
+      if (!document.title.startsWith('Antigravity · ')) document.title = 'Antigravity · ' + document.title;
+    };
+    new MutationObserver(mark).observe(document, { subtree: true, childList: true, characterData: true });
+    document.addEventListener('DOMContentLoaded', () => {
+      mark();
+      const st = document.createElement('style');
+      st.setAttribute('data-prism-ref-harness', '');
+      st.textContent = '.cs-toast[role="alert"], nextjs-portal { display: none !important; }';
+      document.head.appendChild(st);
+    });
+  })()` });
+  await t.P("Network.setCookie", { name: "synchro_session", value: cookie, url: BASE });
+  return t;
+}
+
+async function login() {
+  const r = await fetch(BASE + "/api/auth/login", { method: "POST",
+    headers: { "content-type": "application/json", origin: BASE },
+    body: JSON.stringify({ email: "admin@synchro.test", password: "synchro-mock-123" }) });
+  const sess = (r.headers.getSetCookie?.() ?? []).find((c) => c.startsWith("synchro_session="));
+  if (!sess) throw new Error("không đăng nhập được tài khoản giả lập (" + r.status + ")");
+  return sess.split(";")[0].slice("synchro_session=".length);
+}
+
+/** Đợi bộ tiêm gắn, kiểm kê; nghe binding, mở lại url để bắt cả lúc khởi động, kiểm kê lần nữa. Trả bộ ghi binding. */
+async function inventoryOf(tab, url, file, extra = {}) {
+  // Tab nền bị Prism coi là cửa sổ ẩn (data-ag-cs-doc-hidden, win-blur): đưa tab lên trước khi đo.
+  await tab.P("Page.bringToFront");
+  const ok = await tab.until(PRISM_READY, 60000);
+  if (ok) await settlePrism(tab);
+  await sleep(3000);
+  const first = await tab.ev(INVENTORY_EXPR);
+  if (!ok) {
+    writeFileSync(file, JSON.stringify({ ...extra, firstAttach: { attached: false, ...first } }, null, 2));
+    return { attached: false, rec: { calls: [], armed: [] } };
+  }
+  const rec = await recordBindings(tab, bindingNames);
+  // Mở lại đúng địa chỉ đã đo (replica tự replaceState địa chỉ, nên tải lại sẽ ra màn hình khác).
+  await tab.P("Page.navigate", { url });
+  await sleep(500);
+  await tab.until("document.readyState === 'complete'", 120000);
+  const again = await settlePrism(tab, 60000);
+  await sleep(4000);
+  const inv = await tab.ev(INVENTORY_EXPR);
+  const t0 = rec.calls[0]?.t ?? 0;
+  writeFileSync(file, JSON.stringify({ ...extra, bindingsArmed: rec.armed, firstAttach: { attached: true, ...first },
+    afterReopen: { attached: again, bindingCalls: rec.calls.map((c) => ({ ...c, t: c.t - t0 })), ...inv } }, null, 2));
+  return { attached: true, attachedAfterReopen: again, rec };
+}
+
+/** Lỗi trang (ngoại lệ và console.error) kể từ lần đọc trước: thứ mà huy hiệu "N Issue" của Next dev đếm. */
+const takeErrors = (tab) => tab.errors.splice(0).map((e) => e.slice(0, 300));
+
+const injectorEnv = () => {
+  const env = { ...process.env, HOME, LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" };
+  delete env.AG_CDP_PORT;
+  return env;
+};
+const INJECTORS = {
+  A: { name: "inject", args: ["--import", GUARD, "inject.js", "--watch"] },
+  B: { name: "daemon", args: ["--import", GUARD, "sidecars/daemon/main.mjs", "--root", COPY] },
+};
+
+let chrome;
+try {
+  // 2. Replica gốc tại chỗ; xác nhận CSS thật của chủ nhà được phục vụ (X-Host-Mirror: live).
+  const replica = launch(process.execPath, ["workbench/server.cjs"], {
+    cwd: UP, env: { ...process.env, PORT: String(REPLICA_PORT) }, log: path.join(LOGS, "replica.log"),
+  });
+  started.push(replica);
+  if (!(await waitHttp(`http://127.0.0.1:${REPLICA_PORT}/`, 20000))) throw new Error("replica không lên");
+  const mirror = await fetch(`http://127.0.0.1:${REPLICA_PORT}/api/host-mirror/native.css`);
+  results.hostMirror = { header: mirror.headers.get("x-host-mirror"), bytes: (await mirror.arrayBuffer()).byteLength };
+  if (results.hostMirror.header !== "live") throw new Error("replica không phục vụ CSS thật của chủ nhà");
+  if (!(await waitHttp(BASE + "/api/models", 30000))) throw new Error("Synchro giả lập làn 2 chưa chạy ở " + BASE);
+  const cookie = await login();
+
+  // 3. Chrome ẩn, HOME giả, cổng 0; ghi cổng vào chỗ upstream đọc.
+  rmSync(HOME, { recursive: true, force: true });
+  mkdirSync(HOME, { recursive: true });
+  chrome = await openChrome({ home: HOME, profile: path.join(RUN, "chrome-prof"), log: path.join(LOGS, "chrome.log") });
+  started.push({ stop: () => chrome.close() });
+  writeHostPortFile(HOME, chrome.portFileText);
+  log("Chrome cổng", chrome.port);
+
+  // 4. periodic-demo.html trước khi có bộ tiêm (trang độc lập, chủ nhà giả riêng).
+  if (!ONLY || ONLY === "B") {
+    const demo = await chrome.newTab();
+    await demo.P("Page.enable"); await demo.P("Runtime.enable");
+    await demo.size(1440, 900);
+    await demo.navigate(pathToFileURL(path.join(COPY, "workbench/periodic-demo.html")).href);
+    await sleep(4000);
+    const info = await demo.ev(`({ title: document.title, picker: !!window.__agPeriodicMockHost
+      || !!document.querySelector('[class*="periodic"], [id*="periodic"]'),
+      canvases: document.querySelectorAll('canvas').length })`);
+    for (const [suffix, w, h, mobile] of SIZES) {
+      await demo.size(w, h, mobile);
+      await sleep(1500);
+      await demo.shot(path.join(SHOTS, `periodic-demo${suffix}-goc.png`));
+    }
+    results.states["periodic-demo"] = { goc: info, levitate: "không áp dụng: trang demo độc lập của upstream" };
+    await chrome.browser.send("Target.closeTarget", { targetId: demo.targetId });
+  }
+
+  for (const key of ["A", "B"]) {
+    if (ONLY && ONLY !== key) continue;
+    const inj = INJECTORS[key];
+    log("lượt", key, inj.name);
+    const rep = await chrome.newTab();
+    await rep.P("Page.enable"); await rep.P("Runtime.enable");
+    await rep.size(1440, 900);
+    // Cùng màn hình với /code lúc mở (trang chủ phiên mới), để hai bản kiểm kê so được với nhau.
+    const repUrl = `http://127.0.0.1:${REPLICA_PORT}/?view=home`;
+    await rep.navigate(repUrl);
+    const code = await codeTab(chrome, cookie);
+    await code.P("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+    await code.navigate(BASE + "/code", `!!document.querySelector('[data-testid="cs-editor"]')`, 180000);
+
+    // Bộ tiêm chạy như một dịch vụ có thể khởi động lại (xem ctx.replicaTab).
+    let proc = null, runs = 0;
+    const startInjector = () => {
+      proc = launch(process.execPath, inj.args, { cwd: COPY, env: injectorEnv(),
+        log: path.join(LOGS, `${inj.name}.log`), append: runs++ > 0 });
+      started.push(proc);
+    };
+    const stopInjector = async () => {
+      if (!proc) return;
+      await proc.stop();
+      started.splice(started.indexOf(proc), 1);
+      proc = null;
+    };
+    startInjector();
+    const pass = { injector: inj.args.slice(2).join(" ") };
+    const invRep = await inventoryOf(rep, repUrl, path.join(OUT, `replica-${inj.name}.json`),
+      { page: "replica ?view=home (không ?prism=1)" });
+    const invCode = await inventoryOf(code, BASE + "/code", path.join(OUT, `code-${inj.name}.json`), { page: "/code" });
+    for (const [k, v] of [["replica", invRep], ["code", invCode]]) {
+      pass[k] = { attached: v.attached, attachedAfterReopen: v.attachedAfterReopen, armed: v.rec.armed };
+    }
+    log("kiểm kê", inj.name, JSON.stringify(pass));
+
+    if (key === "B") {
+      // Mỗi trạng thái replica: dừng daemon, mở tab mới để replica tự tiêm xong (cfg mẫu của nó), rồi mới khởi động
+      // daemon, giống lúc Prism được cài khi cửa sổ Antigravity đang mở. Daemon giao sau cùng nên cfg của bản cài
+      // mới thắng một cách chắc chắn, không phụ thuộc thời điểm quét tab của daemon.
+      ctx.replicaTab = async (url) => {
+        await stopInjector();
+        const t = await chrome.newTab(url);
+        await t.P("Page.enable"); await t.P("Runtime.enable");
+        await t.size(1440, 900);
+        await t.until("document.readyState === 'complete'", 60000);
+        await settlePrism(t);
+        startInjector();
+        return t;
+      };
+      for (const [name, go] of Object.entries(REPLICA)) {
+        log("replica", name);
+        try {
+          const r = await go(ctx);
+          results.states[name] = { goc: { step: r, prism: await shoot(ctx.tab, name, "goc") } };
+        } catch (e) {
+          results.states[name] = { goc: "lỗi: " + e.message };
+          console.error("[prism-ref] replica", name, e);
+        }
+        if (ctx.tab) await chrome.browser.send("Target.closeTarget", { targetId: ctx.tab.targetId });
+        ctx.tab = null;
+      }
+      code.errors.length = 0;
+      for (const [name, go] of Object.entries(LEVITATE)) {
+        log("levitate", name);
+        try {
+          const r = await go(code, ctx);
+          const shot = await shoot(code, name, "levitate");
+          const levitate = { step: r, prism: shot, errors: takeErrors(code) };
+          results.states[name] = { ...results.states[name], levitate };
+        } catch (e) {
+          results.states[name] = { ...results.states[name], levitate: "lỗi: " + e.message };
+          console.error("[prism-ref] levitate", name, e);
+        }
+      }
+    }
+    // Mọi lần gọi binding trong cả lượt (khởi động sau khi mở lại + các trạng thái chụp), theo thứ tự thời gian.
+    for (const [k, v] of [["replica", invRep], ["code", invCode]]) {
+      const t0 = v.rec.calls[0]?.t ?? 0;
+      pass[k].bindingCalls = v.rec.calls.map((c) => ({ ...c, t: c.t - t0 }));
+    }
+    await stopInjector();
+    for (const t of [rep, code]) await chrome.browser.send("Target.closeTarget", { targetId: t.targetId });
+    results.passes[inj.name] = pass;
+  }
+  const watchLog = path.join(COPY, "watch.log");
+  if (existsSync(watchLog)) results.injectWatchLog = readFileSync(watchLog, "utf8").slice(-4000);
+  results.homeFiles = readdirSync(HOME, { recursive: true }).map(String).sort();
+} finally {
+  await stopAll();
+  const dirtyAfter = git("status", "--porcelain");
+  results.upstreamCleanAfter = !dirtyAfter.trim();
+  log(dirtyAfter.trim() ? "bản clone upstream BẨN:\n" + dirtyAfter : "bản clone upstream sạch");
+  writeFileSync(path.join(OUT, "run.json"), JSON.stringify(results, null, 2));
+}
+process.exit(0);
