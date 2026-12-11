@@ -1,9 +1,10 @@
-// Chạy nguyên văn các bộ test của upstream trên cây máy chủ vendored (vendor/obsidian-prism) — test vệ sinh:
-// bundle, pack-deflate-b91, bundle-cache-sharded-and-stat, v107-bundle-cache. Các tệp test không nằm trong cây
+// Chạy nguyên văn các bộ test của upstream trên cây máy chủ vendored (vendor/obsidian-prism) — test vệ sinh; mặc định
+// bundle, pack-deflate-b91, bundle-cache-sharded-and-stat, v107-bundle-cache (bước S1), hoặc các tên truyền vào (vd.
+// channel-registry-and-schema channel-hash-sync-parity cho gốc ghép builder). Các tệp test không nằm trong cây
 // vendored (upstream không cài test/ cạnh chủ nhà), nên lấy từ bản clone upstream.
 //
-// Dựng thư mục tạm: <tạm>/tree = bản chép cây vendored, thêm test/<tên>.test.mjs của upstream và đúng một tệp không
-// có trong cây là tools/install-plugin.cjs (test v107 và một test của bundle dùng bộ cài upstream để chép cây vào một
+// Dựng thư mục tạm: <tạm>/tree = bản chép cây vendored, thêm test/<tên>.test.mjs của upstream và các tệp không có
+// trong cây mà test cần (FIXTURE_FILES; vd. test v107 và một test của bundle dùng bộ cài upstream để chép cây vào một
 // thư mục plugin tạm; bộ cài không chạy trên Synchro). Thư mục tạm được `git init` vì test v107 A2-7 khẳng định cây
 // nguồn là kho git (nơi daemon không ghi bộ đệm), giống lúc upstream chạy test trong bản checkout của nó. Không tệp
 // nào bị sửa.
@@ -18,7 +19,11 @@ const UP = path.resolve(process.env.PRISM_UPSTREAM ?? "../../refs/obsidian-prism
 const TREE = path.resolve("vendor/obsidian-prism");
 const NAMES = process.argv.slice(2).length ? process.argv.slice(2)
   : ["bundle", "pack-deflate-b91", "bundle-cache-sharded-and-stat", "v107-bundle-cache"];
-const FIXTURE_FILES = ["tools/install-plugin.cjs"];
+// Tệp không có trong cây vendored mà các test cần: bộ cài (v107, bundle); với channel-registry-and-schema: bộ dựng gói
+// cài (so danh sách tệp cài với manifest), cấu hình mẫu và hai client CDP của bộ cài gốc (so khóa với schema.cjs);
+// trợ giúp DOM nhỏ của upstream (channel-hash-sync-parity). Chỉ là dữ liệu cho test, không chạy trên Synchro.
+const FIXTURE_FILES = ["tools/install-plugin.cjs", "scripts/build-common.mjs", "test/helpers/mini-dom.mjs",
+  "config.example.json", "installer/common/CdpClient.cs", "installer/macos/Common/CdpClient.swift"];
 
 if (!fs.existsSync(path.join(UP, "cdp.js"))) {
   console.error("Không có bản clone upstream ở", UP, "(đặt PRISM_UPSTREAM).");

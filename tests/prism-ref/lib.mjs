@@ -38,10 +38,11 @@ function openLog(file, append) {
 }
 
 /**
- * Mở Chrome ẩn với HOME giả, cổng gỡ lỗi ngẫu nhiên. Trả { port, wsUrl, browser, newTab, close }.
+ * Mở Chrome ẩn với HOME giả, cổng gỡ lỗi ngẫu nhiên (extraArgs: cờ thêm, vd. --host-resolver-rules). Trả { port, wsUrl,
+ * browser, newTab, close }.
  * Cổng lấy từ DevToolsActivePort trong user-data-dir (Chrome tự ghi khi dùng cổng 0).
  */
-export async function openChrome({ home, profile, log }) {
+export async function openChrome({ home, profile, log, extraArgs = [] }) {
   rmSync(profile, { recursive: true, force: true });
   mkdirSync(profile, { recursive: true });
   const env = { ...process.env, HOME: home };
@@ -50,7 +51,7 @@ export async function openChrome({ home, profile, log }) {
     "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--window-size=1440,900",
     "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--use-mock-keychain",
     "--password-store=basic", "--disable-background-networking", "--disable-component-update",
-    "--disable-sync", "--metrics-recording-only", "--disable-features=Translate,OptimizationHints",
+    "--disable-sync", "--metrics-recording-only", "--disable-features=Translate,OptimizationHints", ...extraArgs,
   ], { env, log });
   const portFile = path.join(profile, "DevToolsActivePort");
   const firstLine = () => existsSync(portFile) && readFileSync(portFile, "utf8").split(/\r?\n/)[0].trim();
