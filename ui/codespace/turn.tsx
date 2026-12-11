@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import * as I from "../icons";
 import type { AskStep, AStep, OnAnswer, ToolStep, TView } from "../agentui";
 import { stripPhases } from "../agentui";
-import { Markdown, type DevCtx } from "../md";
+import { Markdown, MdHost, type DevCtx } from "../md";
 import { localizeNote } from "../../shared/agentfold";
 import { ASK_GONE } from "../codesync";
 import { readArgs } from "../argsedit";
@@ -72,7 +72,8 @@ function Tool({ t, live, verbose }: { t: ToolStep; live: boolean; verbose: boole
       {open && verbose && input && <pre className="cs-tool-out" data-testid="cs-tool-input" data-notr>{input}</pre>}
       {open && t.image && <img className="cs-shot" src={`data:image/jpeg;base64,${t.image}`}
         alt={tr("Ảnh chụp màn hình")} />}
-      {open && out && <pre className="cs-tool-out" data-notr>{out.slice(0, 20_000)}</pre>}
+      {open && out && <pre className="cs-tool-out" data-notr
+        data-testid={t.name === "bash" ? "terminal-output" : undefined}>{out.slice(0, 20_000)}</pre>}
     </div>
   );
 }
@@ -299,7 +300,10 @@ function Ask({ a, onAnswer }: { a: AskStep; onAnswer?: OnAnswer }) {
 function Text({ text, live, say, dev }: { text: string; live: boolean; say: Say; dev?: DevCtx }) {
   return (
     <div data-testid="planner-response-text" data-markdown-root="" className="cs-md">
-      <Markdown text={unredact(localizeNote(stripPhases(text), tr))} say={say} streaming={live} dev={dev} />
+      {/* Markdown theo cấu trúc của chủ nhà gốc (khối code, bảng, checklist) để Prism trang trí như của chính nó. */}
+      <MdHost value>
+        <Markdown text={unredact(localizeNote(stripPhases(text), tr))} say={say} streaming={live} dev={dev} />
+      </MdHost>
     </div>
   );
 }
@@ -449,7 +453,12 @@ export function AgentTurn({ n, live, onAnswer, say, ws, view, dev }: {
       {!!n.plan?.length && (
         <div data-testid="step-plan" className="cs-plan" id={"cs-plan" + n.id}>
           {n.plan.map((p, i) => (
-            <div key={i} data-testid="step-plan-item" data-status={p.status} data-notr>{p.content}</div>
+            <div key={i} data-testid="step-plan-item" data-status={p.status} data-notr>
+              {/* Việc đang làm mang vòng quay như danh sách việc của chủ nhà gốc (Prism nhận việc đang chạy qua
+                  đó). */}
+              {running && p.status === "in_progress" && (
+                <span data-testid="status-loading-spinner" className="cs-spin" aria-hidden />)}
+              {p.content}</div>
           ))}
         </div>
       )}
@@ -459,7 +468,8 @@ export function AgentTurn({ n, live, onAnswer, say, ws, view, dev }: {
           idle={teamStatus(n.orch)} />
       )}
       {running && !steps.length && !n.ai && !n.orch && (
-        <div className="cs-wait"><span data-testid="status-loading-spinner" className="cs-spin" aria-hidden />
+        <div className="cs-wait" data-testid="agent-loading">
+          <span data-testid="status-loading-spinner" className="cs-spin" aria-hidden />
           {tr("Synchro đang làm…")}</div>
       )}
       {!!n.skills?.length && (
@@ -470,7 +480,8 @@ export function AgentTurn({ n, live, onAnswer, say, ws, view, dev }: {
           ))}
         </div>
       )}
-      {n.noWs && <div className="cs-note">{tr("Trả lời không có workspace: chưa sửa tệp nào của bạn.")}</div>}
+      {n.noWs && <div className="cs-note" data-testid="system-message-row">
+        {tr("Trả lời không có workspace: chưa sửa tệp nào của bạn.")}</div>}
       {n.wsWait && (
         <div className="cs-wswait" role="status">
           <div><b>{tr("Chưa làm gì trong repo của bạn.")}</b> {tr(n.wsWait)}</div>

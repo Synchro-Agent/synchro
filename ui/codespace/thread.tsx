@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
 // Luồng hội thoại của một phiên Levitate: tin của người dùng (tệp, ảnh, đoạn dán đã gửi; sửa thành nhánh mới; chuyển
 // nhánh ‹ 1/2 ›), câu trả lời của agent (ui/codespace/turn.tsx) với nút chép / thử lại, bôi chọn trong code block để
-// hỏi giải thích, báo lỗi dòng hay viết lại tại chỗ (Inline Edit, ⌘K), Alt+↑/↓ nhảy giữa các code block, luồng dài thì
-// hiện dần lượt cũ. Cấu trúc theo data-testid của khung hội thoại gốc (user-input-step, user-message-actions,
-// agy-selection-pill, agy-floating-composer-pill…) để Prism trang trí như của chính nó.
+// hỏi giải thích, báo lỗi dòng hay viết lại tại chỗ (Inline Edit, ⌘K), luồng dài thì hiện dần lượt cũ. Alt+↑/↓ để
+// Prism nhảy giữa các lượt như ở cửa sổ chủ nhà gốc; chủ nhà không bắt phím đó. Cấu trúc theo data-testid của khung
+// hội thoại gốc (user-input-step, user-message-actions, cascade-system-message-toolbar, agy-selection-pill,
+// agy-floating-composer-pill…) để Prism trang trí như của chính nó.
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { createPortal } from "react-dom";
 import * as I from "../icons";
@@ -173,24 +174,14 @@ function codeSelection(col: HTMLElement | null): Sel | null {
   if (!s || s.isCollapsed || !text.trim() || !col) return null;
   const node = s.anchorNode;
   const el = node instanceof Element ? node : node?.parentElement;
-  const pre = el?.closest("[data-cb] pre");
+  // Thân khối code (thẻ code kiểu chủ nhà gốc: pre[data-cb] > thẻ > đầu + .ag-code-body), không lấy chữ ở đầu thẻ.
+  const pre = el?.closest("[data-cb] .ag-code-body");
   if (!pre || !col.contains(pre)) return null;
   const r = s.getRangeAt(0).getBoundingClientRect();
   return {
     x: r.left + r.width / 2, y: r.top, bottom: r.bottom, text: text.replace(/\n$/, ""), full: pre.textContent ?? "",
   };
 }
-/** Code block đang được chọn hay có con trỏ trong đó (bấm vào chữ của khối, hay nút của khối đang được focus). */
-function codeBlockAt(col: HTMLElement): HTMLElement | null {
-  const a = document.activeElement;
-  const fromFocus = a instanceof HTMLElement && col.contains(a) ? a.closest<HTMLElement>("[data-cb]") : null;
-  if (fromFocus) return fromFocus;
-  const n = getSelection()?.anchorNode;
-  const el = n instanceof Element ? n : n?.parentElement;
-  const cb = el?.closest<HTMLElement>("[data-cb]");
-  return cb && col.contains(cb) ? cb : null;
-}
-
 export function Thread({ s, sid, say, kRef, onQuote, onPanel }: {
   s: CodeSession; sid: number | null; say: Say;
   /** Mở một code block trong khung soạn / chạy thử bên phải (run: mở thẳng thẻ Xem trước / Chạy). */
@@ -257,31 +248,6 @@ export function Thread({ s, sid, say, kRef, onQuote, onPanel }: {
     openInline(r.left, r.bottom + 8, text);
     return true;
   };
-  // Alt+↑/↓ khi đang ở trong một code block: sang khối trước / sau (đặt con trỏ đầu khối để nhấn tiếp). Ngoài code
-  // block thì để Prism nhảy giữa các lượt như bản gốc.
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => {
-      if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
-      const c = col.current;
-      const cur = c && codeBlockAt(c);
-      if (!c || !cur) return;
-      const all = [...c.querySelectorAll<HTMLElement>("[data-cb]")];
-      const i = all.indexOf(cur) + (e.key === "ArrowDown" ? 1 : -1);
-      e.preventDefault(); e.stopPropagation();
-      const to = all[Math.max(0, Math.min(all.length - 1, i))];
-      to.scrollIntoView({ behavior: "smooth", block: "center" });
-      const pre = to.querySelector("pre");
-      const g = getSelection();
-      if (pre && g) {
-        const r = document.createRange();
-        r.setStart(pre, 0); r.collapse(true);
-        g.removeAllRanges(); g.addRange(r);
-      }
-      to.dataset.csJump = String(Date.now());
-    };
-    window.addEventListener("keydown", h, true);
-    return () => window.removeEventListener("keydown", h, true);
-  }, []);
   useEffect(() => {
     if (!inl) return;
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") setInl(null); };
@@ -305,7 +271,7 @@ export function Thread({ s, sid, say, kRef, onQuote, onPanel }: {
             <AgentTurn n={n} live={s.busy} onAnswer={s.answer} say={say} view={s.view} dev={devs[i]}
               ws={last && !s.busy ? { retry: () => s.wsRetry(n), skip: () => s.wsSkip(n) } : undefined} />
             {n.done && !!n.ai && (
-              <div data-testid="user-message-actions" className="cs-acts cs-acts-ai">
+              <div data-testid="cascade-system-message-toolbar" className="cs-acts cs-acts-ai">
                 <button type="button" className="cs-icon" data-testid="cs-copy-answer" aria-label={tr("Sao chép")}
                   title={tr("Sao chép")} onClick={() => copy(s.copyText(n), say, tr("Đã sao chép"))}>
                   <I.Copy size={14} /></button>

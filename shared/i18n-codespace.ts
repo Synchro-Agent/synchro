@@ -377,6 +377,13 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Phiên và toàn bộ hội thoại của nó bị xóa, cả ở các thiết bị đang đồng bộ.":
     "The session and its whole conversation are deleted, on synced devices too.",
   "Chưa xóa được phiên trên máy chủ. Thử lại sau.": "Couldn't delete sessions on the server. Try again later.",
+  "Theo hệ thống": "System",
+  "Đóng cài đặt (Esc)": "Close settings (Esc)",
+  "Chế độ sáng tối": "Light or dark",
+  "Dùng chung cài đặt giao diện của Synchro": "Shared with Synchro's appearance setting",
+  "Nền sáng hay tối của {name}. Cài đặt của Obsidian Prism nằm ngay bên dưới.":
+    "Light or dark background for {name}. Obsidian Prism settings are right below.",
+  "Nhảy giữa các tin nhắn của bạn": "Jump between your messages",
 };
 // Tên riêng giữ nguyên ở cả hai ngôn ngữ: tên bốn giao diện của Prism và dòng ghi công.
 export const CODESPACE_SAME = [

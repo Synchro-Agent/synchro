@@ -51,6 +51,9 @@ const BASE = process.env.SYNCHRO_URL ?? "http://localhost:3300";
 const TREE = process.env.PRISM_TREE ? path.resolve(process.env.PRISM_TREE) : "";
 const ONLY = process.env.PRISM_ONLY ?? (TREE ? "B" : "");
 const TRANSPORT = process.env.PRISM_CODE === "transport";
+// PRISM_STATES=a,b: chỉ chụp các trạng thái này (mặc định: tất cả).
+const STATES = (process.env.PRISM_STATES ?? "").split(",").filter(Boolean);
+const wanted = (name) => !STATES.length || STATES.includes(name);
 const REPLICA_PORT = 3390;
 const COPY = path.join(RUN, "obsidian-prism"), HOME = path.join(RUN, "home"), LOGS = path.join(RUN, "logs");
 const OUT = path.join(RUN, "inventory");
@@ -314,6 +317,7 @@ try {
         return t;
       };
       for (const [name, go] of Object.entries(REPLICA)) {
+        if (!wanted(name)) continue;
         log("replica", name);
         try {
           const r = await go(ctx);
@@ -327,6 +331,7 @@ try {
       }
       code.errors.length = 0;
       for (const [name, go] of Object.entries(LEVITATE)) {
+        if (!wanted(name)) continue;
         log("levitate", name);
         try {
           const r = await go(code, ctx);

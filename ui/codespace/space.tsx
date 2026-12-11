@@ -31,6 +31,9 @@ import { PaneHost, PaneToggles, useWorkspace } from "./panes";
 import { Overview } from "./review";
 import { AskLine, ProjectHeader } from "./repo";
 import { Settings, type SetTab } from "./settings";
+import { SettingsDialog } from "./settingsdialog";
+import { useHostTheme } from "./hosttheme";
+import { HostStore, hostState, useHostStore } from "./hoststore";
 import { Guide } from "./guide";
 import { fixedPanel, fixPrompt } from "./work";
 import { gitOp } from "../wsclient";
@@ -277,18 +280,11 @@ function Space({ me }: { me: BootData["user"] }) {
   const [prismErr, setPrismErr] = useState(false);
   // Đường truyền để daemon Prism (chạy ở máy chủ) giao Prism vào tab này, như vào một cửa sổ Antigravity.
   useEffect(() => { startPrismHost(() => setPrismErr(true)); }, []);
-  // Mã màu của Synchro (khối code, bảng) theo nền sáng / tối của giao diện Prism đang dùng.
-  useEffect(() => {
-    const h = document.documentElement;
-    const mirror = () => {
-      const t = h.getAttribute("data-ag-cs-theme");
-      if (t === "light" || t === "dark") h.dataset.theme = t;
-    };
-    mirror();
-    const mo = new MutationObserver(mirror);
-    mo.observe(h, { attributes: true, attributeFilter: ["data-ag-cs-theme"] });
-    return () => mo.disconnect();
-  }, []);
+  // Sáng / tối của chủ nhà theo cài đặt giao diện của Synchro (class trên <body>); Prism với themeOverride "auto" theo.
+  useHostTheme();
+  // Hộp thoại Cài đặt gốc của chủ nhà (nút settings-button): thẻ cài đặt của Prism tự gắn vào tab Giao diện.
+  const [hostSet, setHostSet] = useState(false);
+  const closeHostSet = useCallback(() => setHostSet(false), []);
   useEffect(() => {
     history.replaceState(null, "", overlay ? `#${overlay}` : sid === null ? location.pathname : `#s=${sid}`);
   }, [sid, overlay]);
@@ -387,7 +383,7 @@ function Space({ me }: { me: BootData["user"] }) {
   // ⌘K: luồng nhận trước (đang bôi chọn thì mở Inline Edit), không thì ô soạn mở bảng lệnh.
   const kRef = useRef<(() => boolean) | null>(null);
   const composer = (home: boolean) => (
-    <Composer s={s} model={model} setModel={setModel} bypass={bypass} say={say} home={home}
+    <Composer s={s} model={model} setModel={setModel} bypass={bypass} say={say} home={home} sid={sid}
       seed={seed} onSeeded={() => setSeed(undefined)} onModK={() => kRef.current?.() ?? false}
       onNew={() => { go(null); say(tr("Đã tạo phiên mới")); }} onGuide={() => setOverlay("guide")}
       onSettings={() => openSettings()} pal={pal} />
@@ -414,18 +410,28 @@ function Space({ me }: { me: BootData["user"] }) {
   const rows = (cs: CodeItem[]) => cs.map((c) => (
     <Row key={c.id} c={c} cur={c.id === sid} open={go} patch={patch} remove={remove} />
   ));
+  // Kho trạng thái mà Prism đọc qua fiber (người dùng, phiên đang mở, phiên đang chạy), dựng từ dữ liệu sẵn có.
+  const runIds = list.filter((c) => c.running).map((c) => c.id).join(",");
+  const team = !!s.path.at(-1)?.orch;
+  const st = useMemo(() => hostState(me, sid, runIds ? runIds.split(",").map(Number) : [], s.busy, team),
+    [me, sid, runIds, s.busy, team]);
+  const store = useHostStore(st);
   return (
-    <div className="cs-root" data-cs-desk={desk ? "" : undefined}>
+    <HostStore store={store}>
+    {/* Bố cục hẹp mang mốc mobile-layout của chủ nhà gốc (Prism nhận bố cục điện thoại qua mốc này). */}
+    <div className="cs-root" data-cs-desk={desk ? "" : undefined} data-testid={narrow ? "mobile-layout" : undefined}>
       {desk && <DeskRow />}
       <div data-testid="sidebar-split" className="agy-shell cs-split"
         data-collapsed={(!narrow && collapsed) || undefined} data-narrow={narrow || undefined}
         data-drawer={(narrow && drawer) || undefined}>
         <div className="cs-side">
           <div className="cs-side-top">
-            {/* Không mang data-testid ô biểu tượng của ứng dụng gốc: Prism thay hình trong ô đó bằng hình của Prism.
-                Levitate không có logo, đầu thanh bên chỉ ghi tên bằng phông của Prism, nét mảnh. */}
-            <button type="button" className="cs-brand" onClick={() => go(null)} aria-label={tr("Phiên mới")}>
-              <span className="cs-name" data-notr>{codeSpaceName()}</span></button>
+            {/* Ô biểu tượng của chủ nhà (bấm để mở phiên mới): Levitate không có logo nên chỉ đặt một khung SVG trống,
+                Prism vẽ dấu của Prism vào đó như vào biểu tượng của cửa sổ chủ nhà gốc. */}
+            <button type="button" className="cs-brand" data-testid="app-icon-new-conversation-button"
+              onClick={() => go(null)} aria-label={tr("Phiên mới")} title={tr("Phiên mới")}>
+              <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden /></button>
+            <span className="cs-name" data-notr>{codeSpaceName()}</span>
             <span className="cs-flex" />
             <button type="button" data-testid="sidebar-search-button" className="cs-icon"
               aria-label={trc("Tìm phiên", "codeSpace")} title={trc("Tìm phiên", "codeSpace")}
@@ -460,12 +466,15 @@ function Space({ me }: { me: BootData["user"] }) {
                 <I.Archive size={15} />{showArch ? tr("Phiên đang dùng") : `${tr("Đã lưu trữ")} (${nArch})`}</button>
             )}
             <button type="button" data-testid="settings-button" className="cs-foot-btn"
-              aria-expanded={overlay === "settings"} onClick={() => openSettings()}><I.Gear size={15} />
+              aria-expanded={hostSet} onClick={() => setHostSet(true)}><I.Gear size={15} />
               {tr("Cài đặt")}</button>
           </div>
         </div>
         <div data-testid="sidebar-sash" className="cs-sash" aria-hidden />
         <div data-testid="aux-pane-split" className="cs-main">
+          {/* Thân khung chính của chủ nhà (main-content-body): thanh đầu khung, hội thoại, tổng quan và khung
+              workspace. */}
+          <main data-testid="main-content-body" className="cs-mainbody">
           <header className="cs-head">
             {(narrow || collapsed) && (
               <button type="button" className="cs-icon" data-testid="cs-open-side" aria-label={tr("Mở thanh bên")}
@@ -484,7 +493,7 @@ function Space({ me }: { me: BootData["user"] }) {
               }} />
             <div data-testid="pane-titlebar-toolbar" className="agy-layout-vars cs-tools">
               <PaneToggles w={w} />
-              <button type="button" className="cs-icon" data-testid="toggle-aux-sidebar" aria-pressed={w.rail}
+              <button type="button" className="cs-icon" data-testid="toggle-overview-panel" aria-pressed={w.rail}
                 aria-label={tr("Tổng quan phiên")} title={tr("Tổng quan phiên")} onClick={() => w.setRail(!w.rail)}>
                 <I.PanelR size={16} /></button>
               {/* Tải hẳn trang chat: Prism đã đổi thuộc tính và kiểu của cả tài liệu, trang chat cần một tài liệu
@@ -538,12 +547,13 @@ function Space({ me }: { me: BootData["user"] }) {
           {/* Prism biến khối div cha trực tiếp của overview-panel thành thẻ nổi của bảng tổng quan (nền, viền, cao
               theo nội dung): bọc riêng một lớp để Prism trang trí lớp này, không trang trí cả hàng chứa hội thoại. */}
           {w.rail && (
-            <div className="cs-ovw">
+            <div className="cs-ovw" data-testid="overview-panel-host-sibling">
               <Overview sid={sid} status={w.status} git={w.git} onGit={w.setGit} say={say} ctx={s.ctx}
-                setCtx={s.setCtx} onFile={w.viewFile} onStatus={w.refreshStatus} /></div>
+                setCtx={s.setCtx} onFile={w.viewFile} onStatus={w.refreshStatus} onPane={w.open} /></div>
           )}
           <PaneHost w={w} sid={sid} say={say} onFix={autoFix} />
           </div>
+          </main>
         </div>
         {/* Nền mờ của ngăn kéo đứng cuối khung chia: Prism vẽ con đầu của sidebar-split thành thanh bên và con thứ hai
             thành vạch 1px, nên thanh bên và vạch phải giữ đúng hai chỗ đó. */}
@@ -554,11 +564,13 @@ function Space({ me }: { me: BootData["user"] }) {
           onGuide={() => setOverlay("guide")} nSessions={list.length} onClearAll={clearAll} />
       )}
       {overlay === "guide" && <Guide onClose={() => setOverlay(null)} />}
+      {hostSet && <SettingsDialog onClose={closeHostSet} />}
       {prismErr && (
         <div className="cs-toast" role="alert">{tr("Không tải được giao diện Prism. Khung Code vẫn dùng được.")}</div>
       )}
       {msg && <div className="cs-toast" role="status">{msg}</div>}
     </div>
+    </HostStore>
   );
 }
 

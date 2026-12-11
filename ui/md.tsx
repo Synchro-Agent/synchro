@@ -25,6 +25,10 @@ const MermaidSvg = lazyView(() => import("./artifactui").then((m) => m.MermaidSv
 const D2Svg = lazyView(() => import("./artifactui").then((m) => m.D2Svg), null);
 // Bọc từng chữ để hiện dần: chỉ ở các dòng cuối của câu trả lời đang viết. Tin đã xong là chữ thường: đoạn chat 120 tin từng giữ gần 20.000 thẻ <span> chỉ để phục vụ hiệu ứng đã chạy xong.
 const words = (p: string, w?: boolean) => (w ? p.split(/(\s+)/).map((x, k) => (/^\s*$/.test(x) ? x : <span key={k} className="w">{x}</span>)) : p);
+// Khung Levitate dựng markdown theo cấu trúc của chủ nhà gốc mà Obsidian Prism nhận ra (khối code pre > thẻ > đầu
+// + thân, bảng md-table-host, checklist task-list-item). Chỉ khung Levitate bật cờ này; chat của Synchro giữ cấu trúc riêng.
+const MdHostCtx = createContext(false);
+export const MdHost = MdHostCtx.Provider;
 const MathView = lazyView(() => import("./mathview").then((m) => m.MathView), null);
 function MdImage({ src, alt }: { src: string; alt: string }) {
   const [bad, setBad] = useState(false);
@@ -137,9 +141,10 @@ function Code({ lang, code, say, dev, idx, closed = true }: { lang: string; code
     const a = document.createElement("a"); a.href = url; a.download = name.split("/").pop() || name; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 500); say(tr("Đã tải") + " " + name);
   };
-  return (
-    <div className="codeblock" data-cb>
-      <div className="cb-head"><span className="cb-name">{dev ? name : lang || "text"}</span>
+  const host = useContext(MdHostCtx);
+  const head = (
+      <div className="cb-head" data-testid={host ? "code-block-header" : undefined}>
+        <span className="cb-name">{dev ? name : lang || "text"}</span>
         <div className="cb-tools">
           {dev && <>
             <button className={diff ? "on" : ""} disabled={!prev} title={tr(prev ? "So sánh với phiên bản trước" : "Chưa có phiên bản trước để so sánh")} onClick={() => setDiff(!diff)}><b className="cb-pm">±</b>Diff{rows && <i className="cb-cnt"><em className="a">+{add}</em><em className="d">−{del}</em></i>}</button>
@@ -157,11 +162,38 @@ function Code({ lang, code, say, dev, idx, closed = true }: { lang: string; code
           <button onClick={() => { navigator.clipboard?.writeText(code); setOk(true); say(tr("Đã sao chép mã")); setTimeout(() => setOk(false), 1500); }}>{ok ? <I.M icon="Check" size={14} /> : <I.M icon="Copy" size={14} />}{tr(ok ? "Đã chép" : "Sao chép")}</button>
         </div>
       </div>
+  );
+  const notes = <>
       {merged !== null && <div className="cb-note">{tr("⚡ Đã tự ghép với tệp gốc · 0 token")}</div>}
       {hidden && <div className="cb-note warn">{tr("Một số đoạn code đã được ẩn.")}<button onClick={() => dev?.onExpand?.(name, code)}>{tr("⚡ Bung đoạn code bị ẩn")}</button></div>}
       {rows && <div className="cb-note"><button className="ok" onClick={() => { setVerdict("ok"); dev?.onAccept?.(name, code); say(tr("Đã chấp nhận thay đổi") + " " + name); }}>{tr("✓ Chấp nhận")}</button><button onClick={() => { setVerdict("no"); setDiff(false); }}>{tr("✕ Từ chối")}</button></div>}
       {verdict && <div className="cb-note">{tr(verdict === "ok" ? "Đã chấp nhận thay đổi" : "Đã từ chối thay đổi")}</div>}
-      {rows ? <pre className="cb-diff">{rows.map((r, i) => <div key={i} className={r.t === "+" ? "ad" : r.t === "-" ? "dl" : ""}><span>{r.t === " " ? "" : r.t}</span>{r.s || " "}</div>)}</pre> : <pre className={[!dev && codeWraps(lang, code) ? "cb-wrap" : "", toks ? "shiki" : ""].filter(Boolean).join(" ") || undefined}>{toks ? toks.map((l, i) => <Fragment key={i}>{i ? "\n" : ""}<TokLine toks={l} /></Fragment>) : code}</pre>}
+  </>;
+  const cls = [!dev && codeWraps(lang, code) ? "cb-wrap" : "", toks ? "shiki" : ""].filter(Boolean).join(" ")
+    || undefined;
+  const lines = toks ? toks.map((l, i) => <Fragment key={i}>{i ? "\n" : ""}<TokLine toks={l} /></Fragment>) : code;
+  const diffRows = rows?.map((r, i) => <div key={i} className={r.t === "+" ? "ad" : r.t === "-" ? "dl" : ""}>
+    <span>{r.t === " " ? "" : r.t}</span>{r.s || " "}</div>);
+  if (host) {
+    // Thẻ code của chủ nhà gốc: pre > thẻ > [đầu, thân]. Prism gấp khối dài, giữ đầu thẻ khi cuộn, đếm dòng ở thân,
+    // nên thân phải là con thứ hai của thẻ; ghi chú và công cụ phụ xếp sau thân.
+    return (
+      <pre className="codeblock cb-host" data-cb>
+        <div className="cb-card">
+          {head}
+          {rows ? <div className="ag-code-body cb-diff">{diffRows}</div>
+            : <div className="ag-code-body"><code className={cls}>{lines}</code></div>}
+          {notes}
+          {dev && <Widgets lang={lang} code={code} />}
+        </div>
+      </pre>
+    );
+  }
+  return (
+    <div className="codeblock" data-cb>
+      {head}
+      {notes}
+      {rows ? <pre className="cb-diff">{diffRows}</pre> : <pre className={cls}>{lines}</pre>}
       {dev && <Widgets lang={lang} code={code} />}
     </div>
   );
@@ -305,22 +337,32 @@ function MdTable({ head, rows, align, say }: { head: string[]; rows: string[][];
     const a = document.createElement("a"); a.href = url; a.download = "bang.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const by = (k: number) => setSort((s) => (s?.col !== k ? { col: k, dir: 1 } : s.dir === 1 ? { col: k, dir: -1 } : null));
+  const host = useContext(MdHostCtx);
+  // Chủ nhà gốc bọc bảng trong md-table-bleed > md-table-host > md-table-scroll > table.md-table-el: Prism đặt độ
+  // rộng, cuộn ngang và viền bảng theo các lớp đó.
+  const wrap = (t: React.ReactNode) => (host ? <div className="md-table-bleed"><div className="md-table-host"
+    data-width-mode="column"><div className="md-table-scroll">{t}</div></div></div> : t);
   return (
     <div className="md-tbl">
       <div className="md-tbl-bar">
         <button className="icon-btn" onClick={copy} aria-label={tr("Chép bảng")} title={tr("Chép bảng (dán vào Excel, Sheets)")}><I.Copy size={14} /></button>
         <button className="icon-btn" onClick={csv} aria-label={tr("Tải CSV")} title={tr("Tải CSV")}><I.Download size={14} /></button>
       </div>
-      <table><thead><tr>{head.map((c, k) => (
+      {wrap(<table className={host ? "md-table-el" : undefined}><thead><tr>{head.map((c, k) => (
         <th key={k} style={align[k] ? { textAlign: align[k] as "left" | "center" | "right" } : undefined} aria-sort={sort?.col === k ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
           <button className="md-th" onClick={() => by(k)} title={tr("Bấm để sắp xếp")}><Inline t={c} /><span className={`md-sort ${sort?.col === k ? "on" : ""}`}>{sort?.col === k && sort.dir === -1 ? "↓" : "↑"}</span></button>
         </th>
-      ))}</tr></thead><tbody>{shown.map((r, k) => <tr key={k}>{r.map((c, j) => <td key={j} className={j === 0 && keepWhole(c) ? "md-nw" : undefined} style={align[j] ? { textAlign: align[j] as "left" | "center" | "right" } : undefined}><Inline t={c} /></td>)}</tr>)}</tbody></table>
+      ))}</tr></thead><tbody>{shown.map((r, k) => <tr key={k}>{r.map((c, j) => (
+        <td key={j} className={j === 0 && keepWhole(c) ? "md-nw" : undefined}
+          style={align[j] ? { textAlign: align[j] as "left" | "center" | "right" } : undefined}><Inline t={c} /></td>
+      ))}</tr>)}</tbody></table>)}
     </div>
   );
 }
 
-type Ctx = { say: (m: string) => void; dev?: DevCtx; viz?: boolean; live?: boolean; tail: number; last: number };
+type Ctx = {
+  say: (m: string) => void; dev?: DevCtx; viz?: boolean; live?: boolean; tail: number; last: number; host?: boolean;
+};
 
 // Khối đã phân tích → phần tử. tail: chỉ ba dòng cuối của câu đang viết còn bọc từng chữ (đủ cho phần vừa về đang mờ dần). last: đoạn cuối cùng, dấu nhấn chưa đóng vẫn hiện đúng.
 function renderBlocks(bs: Block[], x: Ctx): React.ReactNode[] {
@@ -345,10 +387,19 @@ function BlockView({ b, x }: { b: Block; x: Ctx }): React.ReactNode {
         const [first, ...rest] = it.c;
         const body = first?.t === "p" ? <><Inline t={first.s} w={first.end >= x.tail} open={first.end >= x.last} />{renderBlocks(rest, x)}</> : renderBlocks(it.c, x);
         // Ô đánh dấu của checklist ("- [ ] việc", "- [x] đã xong"): hiện ô vuông, không phải chữ "[ ]".
+        // Chủ nhà gốc: li.task-list-item(.task-checked) > input[type=checkbox][readonly] + nội dung (Prism vẽ ô
+        // đánh dấu).
+        if (it.task && x.host) {
+          return <li key={k} className={`task-list-item${it.done ? " task-checked" : ""}`}>
+            <input type="checkbox" checked={!!it.done} readOnly aria-readonly tabIndex={-1} />
+            <span className={it.done ? "task-checked-content" : undefined}>{body}</span></li>;
+        }
         return it.task ? <li key={k} className="task"><span className={`tick${it.done ? " on" : ""}`} aria-hidden="true" /><div className="task-b">{body}</div></li> : <li key={k}>{body}</li>;
       });
       // start lấy theo số model viết: bước 2 nằm sau một khối code hay một đoạn văn vẫn là 2, không quay về 1.
-      return b.ordered ? <ol start={b.start !== 1 ? b.start : undefined}>{items}</ol> : <ul>{items}</ul>;
+      const tasks = x.host && b.items.some((it) => it.task) ? "contains-task-list" : undefined;
+      return b.ordered ? <ol start={b.start !== 1 ? b.start : undefined} className={tasks}>{items}</ol>
+        : <ul className={tasks}>{items}</ul>;
     }
     case "code": {
       const l = b.lang.toLowerCase();
@@ -362,7 +413,8 @@ function BlockView({ b, x }: { b: Block; x: Ctx }): React.ReactNode {
 }
 // Mỗi khối ngoài cùng chỉ dựng lại khi chữ gốc của nó đổi: câu trả lời đang viết chỉ dựng khối cuối, không phân tích lại cả bài mỗi khung hình.
 const TopView = memo(function TopView({ top, x }: { top: Top; x: Ctx }) { return <BlockView b={top.b} x={x} />; },
-  (a, b) => a.top.src === b.top.src && a.top.n === b.top.n && a.x.say === b.x.say && a.x.dev === b.x.dev && a.x.viz === b.x.viz && a.x.live === b.x.live
+  (a, b) => a.top.src === b.top.src && a.top.n === b.top.n && a.x.say === b.x.say && a.x.dev === b.x.dev
+    && a.x.viz === b.x.viz && a.x.live === b.x.live && a.x.host === b.x.host
     && (a.top.end >= a.x.tail) === (b.top.end >= b.x.tail) && (a.top.end < a.x.tail || (a.x.tail === b.x.tail && a.x.last === b.x.last)));
 
 // live: thẻ hỏi lại còn bấm được. streaming: câu trả lời đang viết (chữ hiện dần ở đoạn cuối).
@@ -371,7 +423,10 @@ export const Markdown = memo(function Markdown({ text: text0, say, dev, viz, liv
   // Connect Link của Composio: bỏ bản lặp và mục "Sources:" chỉ chứa link đó (cxlink.ts), lần đầu còn lại hiện thành nút.
   const { text, meta } = useMemo(() => { const t = tidyConnectLinks(streaming ? streamSafe(text0) : text0, cxLocal()); return dev ? splitMeta(t) : { text: t, meta: null }; }, [text0, !!dev, !!streaming]); // eslint-disable-line react-hooks/exhaustive-deps
   const { tops, lines } = useMemo(() => parseMarkdown(text), [text]);
-  const x: Ctx = { say, dev, viz, live, tail: streaming ? lines - 3 : Infinity, last: streaming ? lines - 1 : Infinity };
+  const host = useContext(MdHostCtx);
+  const x: Ctx = {
+    say, dev, viz, live, tail: streaming ? lines - 3 : Infinity, last: streaming ? lines - 1 : Infinity, host,
+  };
   return (
     <>
       <div>{tops.map((t, i) => <TopView key={i} top={t} x={x} />)}</div>

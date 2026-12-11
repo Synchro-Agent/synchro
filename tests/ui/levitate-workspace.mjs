@@ -88,17 +88,17 @@ try {
   await sleep(800);
 
   console.log("— đầu khung");
-  const head = await ev(`["project-header", "cs-pane-terminal", "cs-pane-browser", "cs-pane-files",
-    "toggle-aux-sidebar"].filter((x) => !document.querySelector('[data-testid="' + x + '"]'))`);
+  const head = await ev(`["project-header", "toggle-aux-sidebar", "cs-pane-browser", "cs-pane-files",
+    "toggle-overview-panel"].filter((x) => !document.querySelector('[data-testid="' + x + '"]'))`);
   ok(!head.length, "có nút GitHub, Terminal, Trình duyệt, Tệp, Tổng quan", head);
   ok((await ev(`location.hash`)) === "", "chưa có phiên");
 
   console.log("— Terminal tạo phiên và mở khung bên phải");
-  await click(tid("cs-pane-terminal"), "nút Terminal");
+  await click(tid("toggle-aux-sidebar"), "nút Terminal");
   await until(`!!${tid("bottom-terminal-panel")}`, 15000, "khung Terminal");
   ok(/^#s=\d+$/.test(await ev(`location.hash`)), "mở Terminal khi chưa có phiên thì tạo phiên",
     await ev(`location.hash`));
-  ok(await ev(`${tid("cs-pane-terminal")}.getAttribute("aria-pressed") === "true"`), "nút Terminal sáng");
+  ok(await ev(`${tid("toggle-aux-sidebar")}.getAttribute("aria-pressed") === "true"`), "nút Terminal sáng");
   ok(await ev(`document.querySelectorAll('[data-testid="conversation-row-sidebar"]').length >= 1`),
     "phiên mới có trong thanh bên");
   const w0 = await ev(`Math.round(${tid("cs-pane")}.getBoundingClientRect().width)`);
@@ -163,7 +163,7 @@ try {
   await click(tid("cs-pane-close"), "đóng khung");
 
   console.log("— bảng tổng quan: workspace và git");
-  await click(tid("toggle-aux-sidebar"), "Tổng quan");
+  await click(tid("toggle-overview-panel"), "Tổng quan");
   await until(`!!${tid("overview-panel")}`, 5000, "bảng tổng quan");
   ok(await ev(`${tid("overview-panel")}.querySelectorAll('[data-testid="overview-decorator-row"]').length >= 3`),
     "các mục: workspace, pull request, ngữ cảnh, thay đổi");
@@ -210,7 +210,7 @@ try {
   ok(gb.body?.action === "branch" && gb.body?.name === "thu/nhanh-moi", "tạo nhánh gửi đúng máy chủ", gb.body);
   await until(`(${tid("cs-branch-chip")}?.textContent ?? "").includes("thu/nhanh-moi")`, 15000, "chip nhánh");
   ok(true, "chip nhánh ở đầu khung đổi theo");
-  await click(tid("toggle-aux-sidebar"), "đóng Tổng quan");
+  await click(tid("toggle-overview-panel"), "đóng Tổng quan");
   ok(!(await has('[data-testid="overview-panel"]')), "đóng bảng tổng quan");
 
   console.log("— GitHub");
@@ -325,8 +325,19 @@ try {
   await sleep(500);
   ok(await ev(`!${row2}`), "xác nhận thì phiên rời thanh bên");
 
-  console.log("— Cài đặt trong Prism Dock");
+  console.log("— hộp thoại Cài đặt của chủ nhà");
+  // Nút Cài đặt ở thanh bên mở hộp thoại Cài đặt của chủ nhà (Prism gắn thẻ cài đặt của nó vào mục Giao diện).
   await click(tid("settings-button"), "Cài đặt");
+  const dlg = `document.querySelector('[role="dialog"][aria-modal="true"]')`;
+  await until(`!!${dlg}?.querySelector('[data-testid="settings-nav-item-Appearance"]')`, 10000, "hộp thoại Cài đặt");
+  ok(await ev(`!!document.querySelector('[role="dialog"] div.p-6 > h2[data-prism-anchor="appearance"]')`),
+    "mục Giao diện mang mốc của Prism");
+  await esc();
+  await until(`!${dlg}`, 5000, "Esc đóng hộp thoại");
+
+  console.log("— Cài đặt trong Prism Dock");
+  // Cài đặt của Synchro (bảy mục) vẫn mở ở địa chỉ /code#settings.
+  await ev(`location.hash = "#settings"`);
   await until(`!!${inDock(".prism-dock")}`, 10000, "khung Dock");
   ok((await ev(`location.hash`)) === "#settings", "địa chỉ /code#settings", await ev(`location.hash`));
   const tabsN = await ev(`${dock}.querySelectorAll('[data-testid^="cs-set-tab-"]').length`);

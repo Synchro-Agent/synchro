@@ -1,5 +1,6 @@
 // Bố cục của không gian Levitate (/code) trên giao diện thật với dev:mock, ở cả bốn chủ đề của Prism (hai tối, hai
-// sáng), máy tính 1440px và điện thoại 390px: đầu thanh bên chỉ ghi "Levitate" (không logo, nét mảnh, phông của Prism),
+// sáng), máy tính 1440px và điện thoại 390px: đầu thanh bên ghi "Levitate" (nét mảnh, phông của Prism; ô biểu tượng để
+// Prism vẽ dấu của nó),
 // tiêu đề thẻ là Levitate và biểu tượng thẻ là của Synchro; các nút ở đầu khung không đè nhau, nằm trọn trong màn và
 // tên phiên còn đọc được; chữ trong nút, viên thuốc và thẻ không chạm viền, không tràn; trên điện thoại ngăn kéo thanh
 // bên mở đủ rộng và đóng bằng nền mờ; thanh dưới của ô soạn nằm trọn trong ô.
@@ -130,8 +131,13 @@ try {
         const id = await ev(`(() => { const n = document.querySelector(".cs-name"), cs = getComputedStyle(n);
           return { text: n.innerText, svg: !!document.querySelector(".cs-side-top svg:not(.cs-icon svg)"),
             brandSvg: !!document.querySelector(".cs-brand svg"), weight: +cs.fontWeight, font: cs.fontFamily,
+            brandTid: document.querySelector(".cs-brand")?.dataset.testid,
+            brandPaths: document.querySelectorAll(".cs-brand svg *").length,
             title: document.title, icons: [...document.querySelectorAll('link[rel~="icon"]')].map((l) => l.href) }; })()`);
-        ok(id.text === "Levitate" && !id.brandSvg, "đầu thanh bên chỉ ghi Levitate, không logo", id);
+        // Ô biểu tượng của chủ nhà (app-icon-new-conversation-button) chỉ có khung SVG trống: dấu hiệu trong đó do
+        // Prism vẽ như ở cửa sổ chủ nhà gốc, Levitate không tự vẽ logo.
+        ok(id.text === "Levitate" && id.brandSvg && id.brandTid === "app-icon-new-conversation-button"
+          && !id.brandPaths, "đầu thanh bên ghi Levitate, ô biểu tượng để Prism vẽ", id);
         ok(id.weight <= 400 && /Google Sans Flex/.test(id.font), "tên ghi bằng phông của Prism, nét mảnh", id);
         ok(id.title === "Levitate", "tiêu đề thẻ là Levitate", id.title);
         ok(id.icons.length > 0 && !id.icons.some((u) => /code-space/.test(u)), "biểu tượng thẻ là của Synchro", id.icons);

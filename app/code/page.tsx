@@ -10,6 +10,7 @@ import { bootFor, type BootData } from "../../server/bootdata";
 import "../../ui/styles/toprow.css";
 import CodeSpace from "../../ui/codespace/space";
 import { CODE_SPACE_NAME } from "../../ui/codespace/brand";
+import { HOST_THEME_BOOT } from "../../ui/codespace/hostthemeboot";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -25,6 +26,8 @@ export default async function Page() {
   }
   if (!boot?.user || boot.user.perms.features.code === false) redirect("/");
   return <>
+    {/* Màu sáng / tối đúng ngay lần vẽ đầu (ui/codespace/hostthemeboot.ts). */}
+    <script dangerouslySetInnerHTML={{ __html: HOST_THEME_BOOT }} />
     {/* Bố cục khung (của Synchro) nạp trước style.css của Prism, để màu và chữ của Prism thắng ở chỗ trùng. */}
     <link rel="stylesheet" href="/code-space/adapter/structure.css" precedence="default" />
     <CodeSpace boot={boot} />

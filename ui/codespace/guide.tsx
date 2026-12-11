@@ -24,7 +24,7 @@ const KEYS: [string, string][] = [
   ["↵", "Gửi tin nhắn"], ["Shift ↵", "Xuống dòng"], ["⌘ ↵", "Gửi ở chế độ nghiêm ngặt (chỉ trả về code)"],
   ["↵", "Khi agent đang làm: nhắn thêm vào việc đang làm"], ["⌘ ↵", "Khi agent đang làm: gửi sau khi lượt xong"],
   ["⌘ K", "Đang bôi chọn code: Inline Edit · Không: bảng lệnh nhanh"], ["⌘ Shift C", "Sao chép code block cuối cùng"],
-  ["⌘ Shift ⌫", "Bỏ mọi tệp đính kèm"], ["Alt ↑ ↓", "Nhảy giữa các code block"], ["Tab", "Dùng câu gợi ý"],
+  ["⌘ Shift ⌫", "Bỏ mọi tệp đính kèm"], ["Alt ↑ ↓", "Nhảy giữa các tin nhắn của bạn"], ["Tab", "Dùng câu gợi ý"],
   ["Esc", "Đóng bảng / menu đang mở"],
 ];
 

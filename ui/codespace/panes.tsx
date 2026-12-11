@@ -121,11 +121,14 @@ const TABS: { k: PaneKind; label: string; icon: (s: number) => React.ReactNode }
   { k: "browser", label: "Trình duyệt", icon: (s) => <I.Globe size={s} /> },
   { k: "files", label: "Tệp", icon: (s) => <I.Folder size={s} /> },
 ];
-/** Ba nút mở khung workspace ở thanh đầu khung (cùng chỗ nút của ứng dụng gốc trong pane-titlebar-toolbar). */
+/** Ba nút mở khung workspace ở thanh đầu khung (cùng chỗ nút của ứng dụng gốc trong pane-titlebar-toolbar). Nút
+ *  Terminal mang mốc toggle-aux-sidebar như nút Terminal của chủ nhà gốc. */
 export function PaneToggles({ w }: { w: Workspace }) {
   return <>
     {TABS.map((t) => (
-      <button key={t.k} type="button" className="cs-icon" data-testid={`cs-pane-${t.k}`} aria-pressed={w.pane === t.k}
+      <button key={t.k} type="button" className="cs-icon"
+        data-testid={t.k === "terminal" ? "toggle-aux-sidebar" : `cs-pane-${t.k}`}
+        aria-pressed={w.pane === t.k}
         aria-label={tr(t.label)} title={tr(t.label)} onClick={() => w.toggle(t.k)}>{t.icon(16)}</button>
     ))}
   </>;

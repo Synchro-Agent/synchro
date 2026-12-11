@@ -1,7 +1,7 @@
 "use client";
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
-// Bảng tổng quan của phiên (nút toggle-aux-sidebar ở đầu khung), dựng bằng các móc bảng tổng quan của ứng dụng gốc mà
-// Prism trang trí (overview-panel, overview-decorator-row, overview-panel-row-review(-detail), background-task-row):
+// Bảng tổng quan của phiên (nút toggle-overview-panel ở đầu khung), dựng bằng các móc bảng tổng quan của ứng dụng
+// gốc mà Prism trang trí (overview-panel, overview-decorator-row, overview-panel-row-review(-detail), background-task-row):
 // workspace (đang chạy / tắt, Dừng, tự tắt sau N phút), repo và nhánh, pull request của phiên và việc Synchro tự sửa,
 // tệp trong ngữ cảnh, thay đổi git (+a −d, từng tệp mở khung Tệp ở chế độ so sánh), Khởi tạo git, Commit, Push, Pull,
 // Nhánh mới, Tạo PR. Mọi việc gọi đúng API workspace sẵn có (/api/ws op git).
@@ -31,9 +31,11 @@ function Sec({ id, title, open, toggle, right, children }: {
   );
 }
 
-export function Overview({ sid, status, git, onGit, say, ctx, setCtx, onFile, onStatus }: {
+export function Overview({ sid, status, git, onGit, say, ctx, setCtx, onFile, onStatus, onPane }: {
   sid: number | null; status: WsStatus | null; git?: GitState; onGit: (g: GitState) => void; say: Say;
   ctx: Ctx[]; setCtx: (f: (c: Ctx[]) => Ctx[]) => void; onFile: (path: string) => void; onStatus: () => void;
+  /** Mở khung Tệp / Terminal của workspace (hàng overview-panel-row-files / -terminal của bảng tổng quan gốc). */
+  onPane?: (k: "files" | "terminal") => void;
 }) {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState("");
@@ -118,6 +120,14 @@ export function Overview({ sid, status, git, onGit, say, ctx, setCtx, onFile, on
             {git?.git && git.repo && <div className="cs-ov-row"><I.GitHub size={15} />
               <a className="cs-ell" href={`https://github.com/${git.repo}`} target="_blank" rel="noreferrer" data-notr>
                 {git.repo}</a></div>}
+            {onPane && <>
+              <button type="button" data-testid="overview-panel-row-files" className="cs-ov-row cs-ov-btn"
+                onClick={() => onPane("files")}><I.Folder size={15} /><span className="cs-ell">
+                  {tr("Tệp")}</span></button>
+              <button type="button" data-testid="overview-panel-row-terminal" className="cs-ov-row cs-ov-btn"
+                onClick={() => onPane("terminal")}><I.Terminal size={15} /><span className="cs-ell">Terminal</span>
+              </button>
+            </>}
           </>}
       </Sec>
       {prs.length > 0 && (

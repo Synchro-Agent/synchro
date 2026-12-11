@@ -43,7 +43,7 @@ const click = async (expr, what = expr) => {
 const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
 const tid = (id) => q(`[data-testid="${id}"]`);
 const has = (sel) => ev(`!!${q(sel)}`);
-const CMD = 4, ALT = 1; // modifiers: Meta, Alt
+const CMD = 4; // modifier: Meta
 const key = (k, code, kc, mods = 0) => t.key(k, code, kc, mods);
 const enter = (mods = 0) => key("Enter", "Enter", 13, mods);
 const editor = tid("cs-editor");
@@ -61,10 +61,10 @@ const menuItem = (label) => `[...document.querySelectorAll('[data-testid="contex
 // người dùng (luồng nghe mouseup để hiện nút nổi).
 // Cuộn khối vào giữa màn trước rồi mới chọn: luồng cuộn thì ẩn nút nổi, như khi người dùng cuộn đi.
 const selectIn = async (i, a, b) => {
-  await ev(`document.querySelectorAll(".cs-col [data-cb] pre")[${i}]?.scrollIntoView({ block: "center" })`);
+  await ev(`document.querySelectorAll(".cs-col [data-cb] .ag-code-body")[${i}]?.scrollIntoView({ block: "center" })`);
   await sleep(300);
   return ev(`(() => {
-  const pre = document.querySelectorAll(".cs-col [data-cb] pre")[${i}];
+  const pre = document.querySelectorAll(".cs-col [data-cb] .ag-code-body")[${i}];
   if (!pre) return false;
   const w = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT);
   let pos = 0, n, r = document.createRange(), s = false, e = false;
@@ -144,30 +144,14 @@ try {
   await idle();
   ok((await turns()) === 1, "thử lại thay câu trả lời của lượt cuối", await turns());
 
-  console.log("— lượt hai: so sánh với lượt trước, Alt+↑/↓");
+  console.log("— lượt hai: so sánh với lượt trước");
   await typeBox("Sửa hàm greet cho gọn hơn");
   await sendTurn(() => enter());
   await idle();
   const diff = await ev(`[...${lastTurn}.querySelectorAll("[data-cb] .cb-tools button")]
     .find((b) => b.querySelector(".cb-pm"))?.disabled`);
   ok(diff === false, "lượt sau so sánh được với code block của lượt trước", diff);
-  await selectIn(0, 3, 3);
-  await ev(`document.querySelectorAll(".cs-col [data-cb] pre")[0].closest("[data-cb]")
-    .querySelector("button")?.focus()`);
-  await key("ArrowDown", "ArrowDown", 40, ALT);
-  await sleep(300);
-  const nowAt = await ev(`(() => { const n = getSelection().anchorNode; const el = n instanceof Element ? n
-    : n?.parentElement; return [...document.querySelectorAll(".cs-col [data-cb]")].indexOf(el?.closest("[data-cb]"));
-  })()`);
-  ok(nowAt === 1, "Alt+↓ trong code block nhảy sang khối sau", nowAt);
-  await key("ArrowUp", "ArrowUp", 38, ALT);
-  await sleep(300);
-  const back = await ev(`(() => { const n = getSelection().anchorNode; const el = n instanceof Element ? n
-    : n?.parentElement; return [...document.querySelectorAll(".cs-col [data-cb]")].indexOf(el?.closest("[data-cb]"));
-  })()`);
-  ok(back === 0, "Alt+↑ về khối trước", back);
-  // Alt+↑/↓ cuộn mượt tới khối: chờ cuộn xong, không thì nút nổi vừa hiện đã bị cuộn ẩn đi.
-  await sleep(1200);
+  // Alt+↑/↓ thuộc về Prism (nhảy giữa các tin nhắn của bạn); kiểm ở tests/prism-host, chủ nhà không bắt phím đó.
 
   console.log("— bôi chọn trong code block");
   const picked = await selectIn(1, 30, 75);

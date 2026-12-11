@@ -80,7 +80,8 @@ export function ProjectHeader({ git, available, reason, ensureSid, say, onCloned
         aria-label={repo ?? "GitHub"}
         onPointerEnter={RepoModal.preload} onFocus={RepoModal.preload}
         title={available ? (repo ? repo : tr("Kết nối repo GitHub vào phiên này")) : reason}>
-        <I.GitHub size={15} /><span className="cs-ell" data-notr={repo ? "" : undefined}>
+        <span data-testid="project-header-icon" className="cs-proj-i"><I.GitHub size={15} /></span>
+        <span className="cs-ell" data-notr={repo ? "" : undefined}>
           {repo ? repoShort(repo) : "GitHub"}</span>
       </button>
       {git?.git && (

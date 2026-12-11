@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as I from "../icons";
 import { tf, tr, trc } from "../i18n";
 import { codeSpaceName } from "./name";
+import { ModelFiber } from "./hoststore";
 import { AUTO, modelName, refreshModels, useModels } from "../models";
 import { setActiveEffort } from "../llm";
 import { usePref } from "../store";
@@ -69,8 +70,8 @@ function autoDesc(groups: ProviderInfo[]) {
     : `Dùng model thường của từng hãng${n}: việc dễ dùng model nhanh, việc khó dùng model mạnh nhất hợp với việc đó`;
 }
 
-function ModelMenu({ model, setModel, say }: {
-  model: string; setModel: (k: string) => void; say: (m: string) => void;
+function ModelMenu({ model, setModel, say, sid }: {
+  model: string; setModel: (k: string) => void; say: (m: string) => void; sid: number | null;
 }) {
   const [open, setOpen] = useState(false);
   const [effort, setEffort] = usePref("codeEffort", "auto");
@@ -96,6 +97,10 @@ function ModelMenu({ model, setModel, say }: {
   };
   const none = loaded && !groups.length;
   const levels = ["auto", ...effortsFor(kind)];
+  // Các model trong bảng cùng mức nỗ lực của nhóm, cho bốn tầng React mà thanh mức của Prism đọc (hoststore.tsx).
+  const fiberModels = useMemo(() => groups.flatMap((p) => p.models.filter((x) => allowsModel(allowed, x.key))
+    .map((x) => ({ key: x.key, name: x.name, efforts: effortsFor(p.kind) }))), [groups, allowed]);
+  const pickBoth = (k: string, e: string) => { pick(k); setEffort(e); };
   return (
     <div ref={ref} className="cs-pop-anchor">
       <button type="button" data-testid="model-selector-trigger" className="cs-chip" aria-haspopup="menu"
@@ -108,6 +113,8 @@ function ModelMenu({ model, setModel, say }: {
       </button>
       {open && (
         <Popper anchor={ref}><div className="agy-overlay cs-overlay">
+          <ModelFiber models={fiberModels} model={model} effort={auto ? "medium" : eff} sid={sid} open={open}
+            setOpen={setOpen} pick={pickBoth}>
           <div data-testid="model-selector-panel" role="menu" className="cs-menu">
             {!loaded && <div className="cs-menu-note" role="status">{tr("Đang tải danh sách model…")}</div>}
             {none && <div className="cs-menu-note">{tr("Chưa kết nối model nào")}</div>}
@@ -154,6 +161,7 @@ function ModelMenu({ model, setModel, say }: {
               </div>
             )}
           </div>
+          </ModelFiber>
         </div></Popper>
       )}
     </div>
@@ -237,13 +245,15 @@ function writeText(el: HTMLElement, text: string, caret = text.length) {
 }
 
 export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, onSeeded, onModK, onGuide, onSettings,
-  pal: palExtra }: {
+  pal: palExtra, sid = null }: {
   s: CodeSession; model: string; setModel: (k: string) => void; bypass: boolean; say: (m: string) => void;
   home?: boolean; onNew: () => void; seed?: { text: string; n: number; atts?: Att[] }; onSeeded?: () => void;
   /** Hướng dẫn và Cài đặt của không gian (menu ⋮), việc thêm cho bảng lệnh ⌘K (khung workspace, GitHub…). */
   onGuide?: () => void; onSettings?: () => void; pal?: () => PalItem[];
   /** ⌘K: trả về true khi nơi khác đã nhận phím (luồng đang có đoạn bôi chọn thì mở Inline Edit). */
   onModK?: () => boolean;
+  /** Phiên đang mở (tầng hội thoại của bảng chọn model mà Prism đọc). */
+  sid?: number | null;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -361,8 +371,8 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
     if (r.count) say(tf("Đã bảo vệ {n} thông tin nhạy cảm tại trình duyệt", { n: r.count }));
     const att = pasteAtt(r.text);
     if (att) { e.preventDefault(); a.setAtts((x) => [...x, att]); return; }
-    if (!r.count) return;
-    // Đoạn ngắn có khóa bí mật: dán bản đã che thay cho bản gốc.
+    // Ô soạn là contenteditable="true" như ô soạn của chủ nhà gốc (Prism tìm đúng thuộc tính đó để vẽ con trỏ mượt,
+    // gợi ý chữ…): luôn dán chữ thuần, không mang định dạng HTML của nơi chép; đoạn có khóa bí mật dán bản đã che.
     e.preventDefault();
     document.execCommand("insertText", false, r.text);
     read();
@@ -468,7 +478,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
             <AttachRow a={a} say={say}
               onPill={(label, prompt) => { if (s.send(label, { ...a.take(), hid: prompt })) clearAll(); }} />
             <div ref={box} role="combobox" aria-expanded={!!slash.length || !!mention} aria-label={hint}
-              aria-controls="cs-cmd" contentEditable="plaintext-only" suppressContentEditableWarning
+              aria-controls="cs-cmd" contentEditable suppressContentEditableWarning spellCheck={false}
               data-placeholder={hint}
               data-empty={!text} data-suggest={(!s.busy && !!s.suggest && !text) || undefined} className="cs-editor"
               data-testid="cs-editor" onInput={read} onKeyUp={(e) => { if (/^Arrow(Left|Right)$/.test(e.key)) read(); }}
@@ -480,7 +490,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
                 <PlusMenu onFiles={(f, dir) => void a.onFiles(f, dir)} onUpload={() => setUpload(true)}
                   onErr={() => setErrOpen(true)} />
                 <div className="flex">
-                  <div className="flex"><ModelMenu model={model} setModel={setModel} say={say} /></div>
+                  <div className="flex"><ModelMenu model={model} setModel={setModel} say={say} sid={sid} /></div>
                 </div>
                 <ModeMenu mode={s.mode} setMode={s.setMode} say={say} />
                 <PermMenu mode={s.perm.mode} allow={s.perm.allow} setMode={s.setPermMode} resetAllow={s.resetAllow}

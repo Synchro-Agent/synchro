@@ -102,10 +102,15 @@ async function openReplicaSettings(ctx) {
 export const REPLICA = {
   "home-dark": (ctx) => replicaGo(ctx, "?view=home&prism=1"),
   "home-light": (ctx) => replicaGo(ctx, "?view=home&theme=light&prism=1"),
+  // Nền sáng / tối của chủ nhà (class trên <body>), Prism ở themeOverride "auto" theo chủ nhà.
+  "host-dark": (ctx) => replicaGo(ctx, "?view=home&prism=1"),
+  "host-light": (ctx) => replicaGo(ctx, "?view=home&theme=light&prism=1"),
+  // Bố cục điện thoại: ảnh -mobile (390x844) của trạng thái này là ảnh so; ảnh 1440x900 đi kèm như mọi trạng thái.
+  "mobile-layout": (ctx) => replicaGo(ctx, "?view=home&prism=1"),
   "conversation-dark": (ctx) => replicaGo(ctx, "?prism=1"),
   // Hộp thoại Cài đặt vừa mở (trung tâm cài đặt của settings-panel.js gập như mặc định), rồi sau khi mở mục gập.
-  "settings-dialog-appearance": (ctx) => openReplicaSettings(ctx),
-  "settings-dialog-appearance-open": async (ctx) => ({ ...(await openReplicaSettings(ctx)),
+  "settings-dialog-open": (ctx) => openReplicaSettings(ctx),
+  "settings-dialog-appearance": async (ctx) => ({ ...(await openReplicaSettings(ctx)),
     unfolded: await unfold(ctx.tab) }),
   "dock-open-appearance": async (ctx) => ({ ...(await replicaGo(ctx, "?prism=1")),
     ...(await openDockAppearance(ctx.tab)) }),
@@ -117,6 +122,12 @@ const levitateGo = async (tab, ctx, theme, url = ctx.base + "/code") => {
   await tab.P("Page.bringToFront");
   await tab.P("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
   await tab.navigate(url, `!!${codeEditor}`, 180000);
+  // Nền chủ nhà theo cài đặt giao diện của Synchro (khóa "theme"), như người dùng chọn ở hộp thoại Cài đặt; đổi thì mở
+  // lại trang để Prism khởi động trên đúng nền.
+  if ((await tab.ev(`localStorage.getItem('theme')`)) !== theme) {
+    await tab.ev(`localStorage.setItem('theme', ${JSON.stringify(theme)})`);
+    await tab.navigate(url, `!!${codeEditor}`, 180000);
+  }
   const prism = await settlePrism(tab);
   const injector = await awaitInjector(tab, ctx);
   await settlePrism(tab);
@@ -136,6 +147,9 @@ async function openLevitateSettings(tab, ctx) {
 export const LEVITATE = {
   "home-dark": (tab, ctx) => levitateGo(tab, ctx, "dark"),
   "home-light": (tab, ctx) => levitateGo(tab, ctx, "light"),
+  "host-dark": (tab, ctx) => levitateGo(tab, ctx, "dark"),
+  "host-light": (tab, ctx) => levitateGo(tab, ctx, "light"),
+  "mobile-layout": (tab, ctx) => levitateGo(tab, ctx, "dark"),
   "conversation-dark": async (tab, ctx) => {
     if (ctx.convUrl) return levitateGo(tab, ctx, "dark", ctx.convUrl);
     const go = await levitateGo(tab, ctx, "dark");
@@ -150,8 +164,8 @@ export const LEVITATE = {
     await settlePrism(tab);
     return { ...go, turnStarted: Boolean(started), turnDone: Boolean(done), url: ctx.convUrl };
   },
-  "settings-dialog-appearance": (tab, ctx) => openLevitateSettings(tab, ctx),
-  "settings-dialog-appearance-open": async (tab, ctx) => ({ ...(await openLevitateSettings(tab, ctx)),
+  "settings-dialog-open": (tab, ctx) => openLevitateSettings(tab, ctx),
+  "settings-dialog-appearance": async (tab, ctx) => ({ ...(await openLevitateSettings(tab, ctx)),
     unfolded: await unfold(tab) }),
   "dock-open-appearance": async (tab, ctx) => ({ ...(await levitateGo(tab, ctx, "dark")),
     ...(await openDockAppearance(tab)) }),

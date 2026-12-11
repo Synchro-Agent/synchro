@@ -197,6 +197,82 @@ export const CHECKS = [
     },
   },
   {
+    name: "hợp đồng DOM của chủ nhà: các mốc Prism tìm ở màn chính", upstream: "host-compat-probe",
+    run: async (tab) => {
+      // Mốc có ở cả cửa sổ chủ nhà gốc lẫn Levitate ở màn phiên mới (danh sách đầy đủ và lý do các mốc vắng nằm ở báo
+      // cáo collect-host-diff --snapshot).
+      const ids = ["sidebar-split", "aux-pane-split", "settings-button",
+        "new-conversation-button", "agent-input-box", "model-selector-trigger", "toggle-overview-panel",
+        "toggle-aux-sidebar"];
+      const r = await tab.ev(`(${J(ids)}).map((id) => [id, !!document.querySelector('[data-testid="' + id + '"]')])`);
+      const editable = await tab.ev(`(() => { const b = document.querySelector('[data-testid="agent-input-box"]');
+        return !!b?.querySelector('[contenteditable="true"]') || b?.getAttribute('contenteditable') === 'true'; })()`);
+      return { ok: r.every(([, v]) => v) && editable, same: { present: r, editable } };
+    },
+  },
+  {
+    name: "Prism nhận sáng/tối từ class của chủ nhà trên <body> (themeOverride auto)",
+    upstream: "light-mode-surface-craft",
+    run: async (tab) => {
+      const c0 = await cfgOf(tab);
+      await setting(tab, "themeOverride", "auto");
+      const body0 = await tab.ev(`document.body.className`);
+      const flip = (to) => tab.ev(`(() => { const b = document.body.classList;
+        const D = ['dark', 'dark-theme', 'theme-dark'], L = ['light', 'light-theme', 'theme-light'];
+        b.add('theme-standalone'); (${J(to)} === 'dark' ? L : D).forEach((c) => b.remove(c));
+        (${J(to)} === 'dark' ? D : L).forEach((c) => b.add(c)); })()`);
+      await flip("light");
+      const light = await waitAttr(tab, "data-ag-cs-theme", "light");
+      await flip("dark");
+      const dark = await waitAttr(tab, "data-ag-cs-theme", "dark");
+      await tab.ev(`document.body.className = ${J("")} + ${J(body0)}`);
+      await setting(tab, "themeOverride", c0.themeOverride);
+      return { ok: light && dark, same: { light, dark } };
+    },
+  },
+  {
+    name: "phím của Prism tới được Prism (chủ nhà không chặn)", upstream: "host-compat-and-i18n-guard",
+    run: async (tab) => {
+      // Mỗi phím ở bảng phím của Prism bắn vào ô soạn; người nghe ở window (pha bọt) phải nhận được, tức chủ nhà
+      // không dừng lan truyền. Không đo việc Prism làm gì sau đó (mục riêng của từng kênh).
+      const keys = [["P", { altKey: true, shiftKey: true }], ["/", { ctrlKey: true }], ["ArrowUp", { altKey: true }],
+        ["ArrowDown", { altKey: true }], ["[", { ctrlKey: true }], ["Tab", { ctrlKey: true }],
+        ["V", { altKey: true, shiftKey: true }]];
+      const r = await tab.ev(`(() => {
+        const ed = document.querySelector('[data-testid="agent-input-box"] [contenteditable="true"]')
+          || document.querySelector('[data-testid="agent-input-box"]');
+        const out = [];
+        for (const [key, mods] of ${J(keys)}) {
+          let seen = false; const f = (e) => { if (e.key === key) seen = true; };
+          window.addEventListener('keydown', f);
+          ed.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...mods }));
+          window.removeEventListener('keydown', f);
+          out.push([key + ':' + Object.keys(mods).join('+'), seen]);
+        }
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        return out; })()`);
+      return { ok: r.every(([, v]) => v), same: r };
+    },
+  },
+  {
+    name: "kho trạng thái chủ nhà qua fiber: tên người dùng, phiên đang mở", upstream: "v234-compat",
+    run: async (tab) => {
+      // ui-runtime.js đi ngược fiber từ ô soạn tìm prop store.getState (Provider kiểu redux). Replica không dựng kho
+      // này (chỉ dựng fiber cho bảng chọn model), nên phần so là hình dạng khi có, phần khẳng định chỉ ở /code.
+      const r = await tab.ev(`(() => {
+        const el = document.querySelector('[data-testid="agent-input-box"]');
+        const k = el && Object.keys(el).find((x) => x.startsWith('__reactFiber$'));
+        for (let f = k ? el[k] : null; f; f = f.return) {
+          const s = f.memoizedProps?.store;
+          if (s && typeof s.getState === 'function') { const st = s.getState();
+            return { has: true, keys: Object.keys(st).sort(), sub: typeof s.subscribe,
+              name: typeof st.userStatus?.name, convo: st.conversation?.convoState?.type }; }
+        }
+        return { has: false, host: location.port !== '3390' }; })()`);
+      return { ok: r.has || !r.host, same: true, info: [JSON.stringify(r)] };
+    },
+  },
+  {
     name: "viền lăng kính bằng canvas", upstream: "prism-rim-canvas",
     run: async (tab) => {
       const r = await tab.ev(`({ ctl: typeof window.__agPrismRimCanvas?.createPrismRimCanvasController,
@@ -307,6 +383,34 @@ export const CHECKS = [
       const saved = await tab.until(`(__agPrism.getState().cfg.themeOverride) === ${J(after)}`, 15000);
       await setting(tab, "themeOverride", c0.themeOverride);
       return { ok: Boolean(flipped && saved), same: { before, after, saved: Boolean(saved) } };
+    },
+  },
+  {
+    name: "hộp thoại Cài đặt của chủ nhà: Prism gắn thẻ cài đặt dưới mục Giao diện, Esc đóng",
+    upstream: "host-settings-bridge",
+    // Đứng sau mục Ch1: replica chỉ ẩn hộp thoại khi đóng (vẫn trong DOM) nên CSS đầu thẻ cài đặt của Prism còn lại,
+    // còn chủ nhà Levitate gỡ hộp thoại; đặt sớm hơn thì danh sách thẻ <style> của mục Ch1 lệch giữa hai trang.
+    run: async (tab) => {
+      await tab.ev(`document.querySelector('[data-testid="settings-button"]').click()`);
+      const dlg = '[role="dialog"][aria-modal="true"]';
+      const open = Boolean(await tab.until(`!!document.querySelector(${J(dlg + " div.p-6 > h2")})`, 15000));
+      const shape = await tab.ev(`(() => { const p = document.querySelector(${J(dlg + " div.p-6")});
+        return p ? [...p.children].map((e) => e.tagName + (e.classList.contains('space-y-2') ? '.space-y-2' : ''))
+          .slice(0, 3) : []; })()`);
+      // Thẻ của Prism (settings-panel.js) gắn vào thân khi Ch9 có mặt; trang xin kênh bằng request-settings-panel.
+      const card = Boolean(await tab.until(`!!document.querySelector(${J(dlg + " #ag-cs-settings-sec")})`, 60000));
+      await tab.ev(`document.querySelector(${J(dlg)}).dispatchEvent(new KeyboardEvent('keydown',
+        { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }))`);
+      let closed = Boolean(await tab.until(`!document.querySelector(${J(dlg)})
+        || document.querySelector(${J(dlg)}).closest('[hidden]')`, 3000));
+      // Cửa sổ gốc của replica đóng bằng nút của nó (không nghe Esc); chủ nhà Levitate đóng bằng Esc như chủ nhà gốc.
+      const esc = closed;
+      if (!closed) {
+        await tab.ev(`document.querySelector('[data-sim-action="close-settings"]')?.click()`);
+        closed = Boolean(await tab.until(`!document.querySelector(${J(dlg)})
+          || document.querySelector(${J(dlg)}).closest('[hidden]')`, 3000));
+      }
+      return { ok: open && card && closed, same: { open, shape, card, closed }, info: [`Esc đóng: ${esc}`] };
     },
   },
   {
