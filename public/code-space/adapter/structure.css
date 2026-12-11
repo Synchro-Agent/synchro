@@ -396,7 +396,7 @@ button.cs-mi,a.cs-mi{width:100%;border:0;background:none;color:inherit;font:inhe
 .cs-wsnote{display:flex;align-items:center;gap:8px;margin:0 16px 8px;padding:8px 10px;font-size:13px}
 .cs-work{flex:1;min-height:0;display:flex}
 .cs-work>.cs-stage{flex:1;min-width:0}
-.cs-work[data-max]>.cs-stage,.cs-work[data-max]>.cs-ov{display:none}
+.cs-work[data-max]>.cs-stage,.cs-work[data-max]>.cs-ovw{display:none}
 .cs-splitter{flex:none;width:6px;margin:0 -3px;position:relative;z-index:2;cursor:col-resize;touch-action:none}
 .cs-pane{flex:none;display:flex;flex-direction:column;min-width:0;max-width:100%;border-left:1px solid var(--border)}
 .cs-pane[data-max]{flex:1;width:auto}
@@ -424,8 +424,10 @@ button.cs-mi,a.cs-mi{width:100%;border:0;background:none;color:inherit;font:inhe
 .cs-run-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;font-size:12.5px}
 .cs-run pre{flex:1;margin:0;padding:10px 12px;overflow:auto;font-family:var(--font-mono);font-size:12.5px;
   white-space:pre-wrap}
-.cs-ov{flex:none;width:300px;min-width:0;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding:8px;
-  border-left:1px solid var(--border);font-size:13px}
+/* Lớp bọc là thẻ nổi của Prism (cao theo nội dung, có trần): bảng bên trong co lại và tự cuộn khi dài. */
+.cs-ovw{flex:none;display:flex;flex-direction:column;min-height:0;margin:8px 10px 0 0;position:relative}
+.cs-ov{flex:0 1 auto;width:300px;min-width:0;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:4px;
+  padding:8px;font-size:13px}
 .cs-ov-sec{display:flex;flex-direction:column}
 .cs-ov-h{display:flex;align-items:center;gap:4px;min-height:30px;padding:0 4px;border-radius:8px}
 .cs-ov-h>button{flex:1;display:flex;align-items:center;gap:6px;border:0;background:none;color:inherit;font:inherit;
@@ -459,7 +461,8 @@ button.cs-mi,a.cs-mi{width:100%;border:0;background:none;color:inherit;font:inhe
 .cs-g-keys{display:inline-flex;gap:3px;flex:none;min-width:120px}
 @media (max-width:860px){
   .cs-proj{max-width:34%}
-  .cs-ov{position:absolute;right:0;top:0;bottom:0;z-index:20;width:min(300px,86vw)}
+  .cs-ovw{position:absolute;right:0;top:0;z-index:20;margin:8px}
+  .cs-ov{width:min(300px,calc(100vw - 16px))}
   .cs-work{position:relative}
   .cs-pane{position:absolute;inset:0;z-index:25;width:auto!important;border-left:0}
   .cs-splitter{display:none}

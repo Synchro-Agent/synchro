@@ -543,9 +543,12 @@ function Space({ me }: { me: BootData["user"] }) {
               </div>
             )}
           </div>
+          {/* Prism biến khối div cha trực tiếp của overview-panel thành thẻ nổi của bảng tổng quan (nền, viền, cao
+              theo nội dung): bọc riêng một lớp để Prism trang trí lớp này, không trang trí cả hàng chứa hội thoại. */}
           {w.rail && (
-            <Overview sid={sid} status={w.status} git={w.git} onGit={w.setGit} say={say} ctx={s.ctx}
-              setCtx={s.setCtx} onFile={w.viewFile} onStatus={w.refreshStatus} />
+            <div className="cs-ovw">
+              <Overview sid={sid} status={w.status} git={w.git} onGit={w.setGit} say={say} ctx={s.ctx}
+                setCtx={s.setCtx} onFile={w.viewFile} onStatus={w.refreshStatus} /></div>
           )}
           <PaneHost w={w} sid={sid} say={say} onFix={autoFix} />
           </div>
