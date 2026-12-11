@@ -12,6 +12,10 @@
 //   PRISM_TREE=<thư mục>: bản chép lấy từ thư mục đó thay vì git archive của bản clone — dùng cho cây máy chủ vendored
 //   (vendor/obsidian-prism), tức đúng bộ tệp upstream cài cạnh chủ nhà; cây đó không có inject.js nên chỉ chạy lượt B,
 //   và không có workbench/periodic-demo.html nên không chụp trang demo.
+//   PRISM_CODE=transport: /code nhận Prism từ chính Levitate (daemon chạy trong máy chủ Synchro, giao qua đường truyền
+//   thay CDP) thay vì từ bộ tiêm của lần chạy này: không chặn tệp nào của /code, không đổi tiêu đề (nên bộ tiêm của lần
+//   chạy chỉ gắn vào replica), và binding đã đặt / đã gọi đọc từ tình trạng đường truyền (GET /api/code/prism?state=1)
+//   vì đặt binding CDP trùng tên sẽ thay hàm của đường truyền trong trang. Kiểm kê /code ghi ra code-transport.json.
 //
 // Cách bố trí để chạy an toàn trên máy có Antigravity thật:
 // - Chrome ẩn, inject.js và daemon chạy với HOME giả: chúng đọc cổng CDP từ HOME/Library/Application Support/
@@ -46,6 +50,7 @@ const SHOTS = process.env.PRISM_SHOTS ?? path.join(WORK, "screens/verbatim/S0");
 const BASE = process.env.SYNCHRO_URL ?? "http://localhost:3300";
 const TREE = process.env.PRISM_TREE ? path.resolve(process.env.PRISM_TREE) : "";
 const ONLY = process.env.PRISM_ONLY ?? (TREE ? "B" : "");
+const TRANSPORT = process.env.PRISM_CODE === "transport";
 const REPLICA_PORT = 3390;
 const COPY = path.join(RUN, "obsidian-prism"), HOME = path.join(RUN, "home"), LOGS = path.join(RUN, "logs");
 const OUT = path.join(RUN, "inventory");
@@ -109,6 +114,17 @@ async function codeTab(chrome, cookie) {
     t.errors.push("console.error: " + p.args.map((a) => a.value ?? a.description ?? "").join(" "));
   });
   await t.size(1440, 900);
+  if (TRANSPORT) {
+    // Chỉ ẩn huy hiệu lỗi của Next dev khi chụp; lỗi vẫn được ghi (errors) vào run.json.
+    await t.P("Page.addScriptToEvaluateOnNewDocument", { source: `document.addEventListener('DOMContentLoaded', () => {
+      const st = document.createElement('style');
+      st.setAttribute('data-prism-ref-harness', '');
+      st.textContent = 'nextjs-portal { display: none !important; }';
+      document.head.appendChild(st);
+    })` });
+    await t.P("Network.setCookie", { name: "synchro_session", value: cookie, url: BASE });
+    return t;
+  }
   const oldLayer = ["*/code-space/prism/*", "*/code-space/PRISM.sha256", "*/api/code/prism*"];
   await t.P("Network.setBlockedURLs", { urls: oldLayer });
   await t.P("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
@@ -144,6 +160,19 @@ async function login() {
 }
 
 /** Đợi bộ tiêm gắn, kiểm kê; nghe binding, mở lại url để bắt cả lúc khởi động, kiểm kê lần nữa. Trả bộ ghi binding. */
+/** Binding đường truyền của Levitate đã đặt (còn là hàm native trong trang) và các lần trang gọi từ mốc since. */
+async function transportBindings(tab, since) {
+  const st = (await tab.ev(`fetch('/api/code/prism?state=1').then((r) => r.json())`))?.state;
+  const live = st?.tabs?.find((x) => x.live);
+  const armed = [];
+  for (const n of live?.bindings ?? []) {
+    if (await tab.ev(`(() => { const f = window[${JSON.stringify(n)}]; return typeof f === 'function' &&
+      /\\[native code\\]/.test(Function.prototype.toString.call(f)); })()`)) armed.push(n);
+  }
+  const calls = (st?.calls ?? []).filter((c) => c.t >= since);
+  return { armed, calls, state: st };
+}
+
 async function inventoryOf(tab, url, file, extra = {}) {
   // Tab nền bị Prism coi là cửa sổ ẩn (data-ag-cs-doc-hidden, win-blur): đưa tab lên trước khi đo.
   await tab.P("Page.bringToFront");
@@ -155,7 +184,9 @@ async function inventoryOf(tab, url, file, extra = {}) {
     writeFileSync(file, JSON.stringify({ ...extra, firstAttach: { attached: false, ...first } }, null, 2));
     return { attached: false, rec: { calls: [], armed: [] } };
   }
-  const rec = await recordBindings(tab, bindingNames);
+  const viaTransport = TRANSPORT && extra.page === "/code";
+  const reopenAt = Date.now();
+  const rec = viaTransport ? { calls: [], armed: [] } : await recordBindings(tab, bindingNames);
   // Mở lại đúng địa chỉ đã đo (replica tự replaceState địa chỉ, nên tải lại sẽ ra màn hình khác).
   await tab.P("Page.navigate", { url });
   await sleep(500);
@@ -163,6 +194,13 @@ async function inventoryOf(tab, url, file, extra = {}) {
   const again = await settlePrism(tab, 60000);
   await sleep(4000);
   const inv = await tab.ev(INVENTORY_EXPR);
+  if (viaTransport) {
+    const tb = await transportBindings(tab, reopenAt);
+    rec.armed = tb.armed;
+    rec.calls.push(...tb.calls);
+    extra = { ...extra, transport: { unknownMethods: tb.state?.unknownMethods, heldBindings: tb.state?.heldBindings,
+      sessions: tb.state?.sessions } };
+  }
   const t0 = rec.calls[0]?.t ?? 0;
   writeFileSync(file, JSON.stringify({ ...extra, bindingsArmed: rec.armed, firstAttach: { attached: true, ...first },
     afterReopen: { attached: again, bindingCalls: rec.calls.map((c) => ({ ...c, t: c.t - t0 })), ...inv } }, null, 2));
@@ -254,7 +292,8 @@ try {
     const pass = { injector: inj.args.slice(2).join(" ") };
     const invRep = await inventoryOf(rep, repUrl, path.join(OUT, `replica-${inj.name}.json`),
       { page: "replica ?view=home (không ?prism=1)" });
-    const invCode = await inventoryOf(code, BASE + "/code", path.join(OUT, `code-${inj.name}.json`), { page: "/code" });
+    const invCode = await inventoryOf(code, BASE + "/code",
+      path.join(OUT, `code-${TRANSPORT ? "transport" : inj.name}.json`), { page: "/code" });
     for (const [k, v] of [["replica", invRep], ["code", invCode]]) {
       pass[k] = { attached: v.attached, attachedAfterReopen: v.attachedAfterReopen, armed: v.rec.armed };
     }

@@ -22,8 +22,14 @@ const NAMES = process.argv.slice(2).length ? process.argv.slice(2)
 // Tệp không có trong cây vendored mà các test cần: bộ cài (v107, bundle); với channel-registry-and-schema: bộ dựng gói
 // cài (so danh sách tệp cài với manifest), cấu hình mẫu và hai client CDP của bộ cài gốc (so khóa với schema.cjs);
 // trợ giúp DOM nhỏ của upstream (channel-hash-sync-parity). Chỉ là dữ liệu cho test, không chạy trên Synchro.
+// Các test giao diện chạy ở trang (bước đường truyền) còn đọc tệp chỉ có trong kho nguồn: bộ tiêm dòng lệnh inject.js,
+// tài liệu docs/*, mẫu báo lỗi, tệp khai báo bộ cài, nhật ký thay đổi, app.js của replica, bản 3D của bảng chọn tuần
+// hoàn (bộ cài không chép). Chỉ là dữ liệu.
 const FIXTURE_FILES = ["tools/install-plugin.cjs", "scripts/build-common.mjs", "test/helpers/mini-dom.mjs",
-  "config.example.json", "installer/common/CdpClient.cs", "installer/macos/Common/CdpClient.swift"];
+  "config.example.json", "installer/common/CdpClient.cs", "installer/macos/Common/CdpClient.swift",
+  "inject.js", "docs/CODE_SIGNING_POLICY.md", "docs/CONTRIBUTORS.md", "workbench/app.js",
+  "vendor/periodic-picker/keyboard-3d-gl.js", "vendor/periodic-picker/bento-ui.js",
+  ".github/ISSUE_TEMPLATE/bug_report.yml", "installer/setup/app.manifest", "CHANGELOG.md"];
 
 if (!fs.existsSync(path.join(UP, "cdp.js"))) {
   console.error("Không có bản clone upstream ở", UP, "(đặt PRISM_UPSTREAM).");
@@ -43,6 +49,8 @@ try {
     fs.copyFileSync(path.join(UP, "test", `${n}.test.mjs`), path.join(stage, "test", `${n}.test.mjs`));
   }
   for (const f of FIXTURE_FILES) {
+    // Tệp đã có trong cây vendored thì giữ bản vendored (bản đang chạy thật), không đè bằng bản của kho nguồn.
+    if (fs.existsSync(path.join(stage, f))) continue;
     fs.mkdirSync(path.dirname(path.join(stage, f)), { recursive: true });
     fs.copyFileSync(path.join(UP, f), path.join(stage, f));
   }

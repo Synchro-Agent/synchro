@@ -28,6 +28,14 @@ import "./_shell/glass.css";
 import "./_shell/synchro-ds.css";
 import "./_shell/features.css";
 
+// sessionStorage bị chặn (chế độ riêng tư chặt) thì chỉ ghi cảnh báo: trang vẫn mở, Prism giao lại khi tab nối.
+const PRISM_NEW_DOCUMENT = `try{if(/^\\/code(?:\\/|$)/.test(location.pathname)){`
+  + `var t=sessionStorage.getItem("synPrismTab");`
+  + `if(t&&/^[A-Za-z0-9_-]{8,40}$/.test(t)){var d=Array.from(crypto.getRandomValues(new Uint8Array(12)),`
+  + `function(b){return(b+256).toString(16).slice(1)}).join("");`
+  + `document.write('<script src="/api/code/prism/nd/'+t+'?d='+d+'"><\\/script>')}}}`
+  + `catch(e){console.warn("[prism-host]",e)}`;
+
 const DESC = "Synchro: chat với mọi model AI, viết code, giọng nói và tự động hoá công việc, tất cả đồng bộ một nhịp.";
 
 export const metadata: Metadata = {
@@ -64,6 +72,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
         {/* Mở thẳng một đoạn chat (#c=…): màn chờ trong HTML dựng ở máy chủ hiện dạng tin nhắn ngay, trước khi trang chạy mã (globals.css, BootSkeleton). */}
         <script dangerouslySetInnerHTML={{ __html: `try{if(/^#c=/.test(location.hash))document.documentElement.setAttribute("data-boot-chat","")}catch(e){}` }} />
+        {/* Levitate (/code) tải lại: binding và script "đầu tài liệu" mà daemon Prism đã đặt cho tab này (id trong
+            sessionStorage) chạy trước mọi script của trang, như Chrome chạy Page.addScriptToEvaluateOnNewDocument
+            (server/prismtransport.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: PRISM_NEW_DOCUMENT }} />
       </head>
       <body>{children}<GlassFX /><I18n /><ChunkGuard /></body>
     </html>

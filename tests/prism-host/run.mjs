@@ -1,0 +1,137 @@
+// Chạy các kiểm thử hành vi của Prism (checks.mjs) trên hai trang và so kết quả:
+//   - replica gốc của upstream (workbench/server.cjs, cổng 3390) với daemon thật của upstream (sidecars/daemon/main.mjs
+//     trên bản chép cây vendored, cấu hình cài mới) nối bằng CDP vào Chrome ẩn có HOME giả;
+//   - /code của Levitate trên Synchro giả lập làn 2 (http://localhost:3300), nơi daemon chạy trong máy chủ và giao qua
+//     đường truyền thay CDP. Cấu hình Prism của tài khoản giả lập nên là bản cài mới (xóa data-mock/code-prism/<id>
+//     trước khi khởi động máy chủ giả lập) để hai bên cùng điểm xuất phát.
+// Daemon của lần chạy chỉ gắn vào trang có "Antigravity" trong tiêu đề (isEligibleTarget của upstream), nên không đụng
+// tab /code; tab /code chỉ nhận Prism từ chính Levitate.
+//
+// Chạy: node tests/prism-host/run.mjs   → in bảng và ghi <PRISM_RUN>/prism-host.json; thoát 1 nếu có mục hỏng hay khác.
+// Biến môi trường: PRISM_UPSTREAM, PRISM_RUN (thư mục tạm của lần chạy), SYNCHRO_URL, PRISM_CHECKS (lọc theo upstream).
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { launch, openChrome, sleep, waitHttp, writeHostPortFile } from "../prism-ref/lib.mjs";
+import { PRISM_READY, settlePrism } from "../prism-ref/states.mjs";
+import { CHECKS } from "./checks.mjs";
+
+const HERE = path.dirname(new URL(import.meta.url).pathname);
+const ROOT = path.resolve(HERE, "../..");
+const WORK = path.resolve(ROOT, "../..");
+const UP = process.env.PRISM_UPSTREAM ?? path.join(WORK, "refs/obsidian-prism");
+const RUN = process.env.PRISM_RUN ?? path.join(WORK, "refs-run-host");
+const BASE = process.env.SYNCHRO_URL ?? "http://localhost:3300";
+const ONLY = (process.env.PRISM_CHECKS ?? "").split(",").filter(Boolean);
+const TREE = path.join(ROOT, "vendor/obsidian-prism");
+const COPY = path.join(RUN, "obsidian-prism"), HOME = path.join(RUN, "home"), LOGS = path.join(RUN, "logs");
+const GUARD = path.join(ROOT, "tests/prism-ref/net-guard.mjs");
+const REPLICA_PORT = 3390;
+
+const started = [];
+const stopAll = async () => { while (started.length) await started.pop().stop(); };
+
+async function login() {
+  const r = await fetch(BASE + "/api/auth/login", { method: "POST",
+    headers: { "content-type": "application/json", origin: BASE },
+    body: JSON.stringify({ email: "admin@synchro.test", password: "synchro-mock-123" }) });
+  const sess = (r.headers.getSetCookie?.() ?? []).find((c) => c.startsWith("synchro_session="));
+  if (!sess) throw new Error("không đăng nhập được tài khoản giả lập (" + r.status + ")");
+  return sess.split(";")[0].slice("synchro_session=".length);
+}
+
+async function tabOf(chrome, url, ready, cookie) {
+  const t = await chrome.newTab();
+  await t.P("Page.enable"); await t.P("Runtime.enable");
+  t.errors = [];
+  t.on("Runtime.exceptionThrown", (p) => t.errors.push(p.exceptionDetails?.exception?.description
+    ?? p.exceptionDetails?.text));
+  t.on("Runtime.consoleAPICalled", (p) => {
+    const text = p.args.map((a) => a.value ?? a.description ?? "").join(" ");
+    if (p.type === "error" || text.includes("[prism-host]")) t.errors.push(`${p.type}: ${text}`.slice(0, 300));
+  });
+  await t.size(1440, 900);
+  await t.P("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+  if (cookie) await t.P("Network.setCookie", { name: "synchro_session", value: cookie, url: BASE });
+  await t.navigate(url, ready, 180000);
+  await t.P("Page.bringToFront");
+  if (!(await t.until(PRISM_READY, 90000))) throw new Error("Prism không gắn vào " + url);
+  await settlePrism(t);
+  // Đợi daemon giao xong các kênh sau Ch1 (theo bậc, lô): tập thẻ <style> của kênh đứng yên 5 giây, khi tab ở trước.
+  let last = "", since = Date.now();
+  const t0 = Date.now();
+  while (Date.now() - t0 < 120000 && Date.now() - since < 5000) {
+    await sleep(500);
+    const cur = await t.ev(`[...document.querySelectorAll('style[id^="ag-"]')].map((s) => s.id).sort().join()`);
+    if (cur !== last) { last = cur; since = Date.now(); }
+  }
+  t.channels = last.split(",");
+  return t;
+}
+
+const results = { at: new Date().toISOString(), checks: [] };
+let failed = false;
+try {
+  rmSync(RUN, { recursive: true, force: true });
+  for (const d of [RUN, HOME, LOGS]) mkdirSync(d, { recursive: true });
+  cpSync(TREE, COPY, { recursive: true,
+    filter: (src) => !/^[/\\](\.bundle-cache(\.json)?|config\.json|daemon\.log)$/.test(src.slice(TREE.length)) });
+  const { createFreshInstallConfig } = createRequire(path.join(COPY, "cdp.js"))("./src/config/schema.cjs");
+  writeFileSync(path.join(COPY, "config.json"), JSON.stringify(createFreshInstallConfig(), null, 2) + "\n");
+  if (!existsSync(path.join(UP, ".antigravity/host-mirror/native.css"))) {
+    throw new Error("thiếu host mirror: chạy node tests/prism-ref/host-mirror.mjs trước");
+  }
+  const replica = launch(process.execPath, ["workbench/server.cjs"], {
+    cwd: UP, env: { ...process.env, PORT: String(REPLICA_PORT) }, log: path.join(LOGS, "replica.log") });
+  started.push(replica);
+  if (!(await waitHttp(`http://127.0.0.1:${REPLICA_PORT}/`, 20000))) throw new Error("replica không lên");
+  if (!(await waitHttp(BASE + "/api/models", 30000))) throw new Error("Synchro giả lập chưa chạy ở " + BASE);
+  const cookie = await login();
+  const chrome = await openChrome({ home: HOME, profile: path.join(RUN, "chrome-prof"),
+      log: path.join(LOGS, "chrome.log") });
+  started.push({ stop: () => chrome.close() });
+  writeHostPortFile(HOME, chrome.portFileText);
+  const env = { ...process.env, HOME, LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" };
+  delete env.AG_CDP_PORT;
+  started.push(launch(process.execPath, ["--import", GUARD, "sidecars/daemon/main.mjs", "--root", COPY],
+    { cwd: COPY, env, log: path.join(LOGS, "daemon.log") }));
+
+  const sides = {
+    replica: await tabOf(chrome, `http://127.0.0.1:${REPLICA_PORT}/?view=home`, "document.readyState === 'complete'"),
+    code: await tabOf(chrome, BASE + "/code", `!!document.querySelector('[data-testid="cs-editor"]')`, cookie),
+  };
+  results.channelsAtStart = { replica: sides.replica.channels, code: sides.code.channels };
+  for (const c of CHECKS) {
+    if (ONLY.length && !ONLY.includes(c.upstream)) continue;
+    const row = { name: c.name, upstream: c.upstream };
+    for (const [side, tab] of Object.entries(sides)) {
+      await tab.P("Page.bringToFront");
+      try { row[side] = await c.run(tab); }
+      catch (e) { row[side] = { ok: false, error: String(e.message).slice(0, 300) }; }
+      // Kênh Prism còn trong trang sau mục này (thẻ <style> của các kênh), để thấy mục nào làm mất kênh.
+      row[side].styles = await tab.ev(`document.querySelectorAll('style[id^="ag-"]').length`).catch(() => -1);
+    }
+    row.same = JSON.stringify(row.replica.same) === JSON.stringify(row.code.same);
+    row.pass = Boolean(row.replica.ok && row.code.ok && row.same);
+    if (!row.pass) failed = true;
+    results.checks.push(row);
+    console.log(`${row.pass ? "đạt " : "HỎNG"}  ${c.upstream.padEnd(32)} ${c.name}`
+      + (row.pass ? "" : `\n      replica ${JSON.stringify(row.replica).slice(0, 400)}\n      /code   `
+        + JSON.stringify(row.code).slice(0, 400)));
+  }
+  results.state = (await sides.code.ev(`fetch('/api/code/prism?state=1').then((r) => r.json())`))?.state;
+  results.pageErrors = { replica: sides.replica.errors.slice(0, 20), code: sides.code.errors.slice(0, 20) };
+} catch (e) {
+  failed = true;
+  results.error = String(e?.stack ?? e);
+  console.error("[prism-host]", e);
+} finally {
+  await stopAll();
+  await sleep(200);
+  writeFileSync(path.join(RUN, "prism-host.json"), JSON.stringify(results, null, 2) + "\n");
+  // Nhật ký của daemon tham chiếu nằm trong bản chép: giữ lại trước khi xóa bản chép.
+  if (existsSync(path.join(COPY, "daemon.log")))
+    cpSync(path.join(COPY, "daemon.log"), path.join(LOGS, "prism-daemon.log"));
+  rmSync(COPY, { recursive: true, force: true });
+}
+process.exit(failed ? 1 : 0);

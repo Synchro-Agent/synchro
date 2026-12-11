@@ -1,0 +1,141 @@
+"use client";
+// Phần trang của đường truyền thay CDP (server/prismtransport.ts). Levitate là chủ nhà của Obsidian Prism: daemon của
+// Prism chạy nguyên văn ở máy chủ và nói chuyện với tab này như với một cửa sổ Antigravity qua Chrome DevTools
+// Protocol.
+// Trang chỉ làm phần việc của trình duyệt:
+//   - mở SSE cho tài liệu này (tab = id giữ trong sessionStorage qua các lần tải lại, doc = id của riêng lần tải này);
+//   - "ev": nạp <script src> của biểu thức daemon gửi (theo đúng thứ tự nhận), script gọi __synPrismRet để trả giá trị;
+//   - "bind": định nghĩa window.<tên>(chuỗi) như Runtime.addBinding (hàm gốc dạng native, chỉ nhận đúng một chuỗi),
+//     mỗi lần gọi gửi lên máy chủ theo thứ tự.
+// Không có mã nào của Prism ở đây: mọi thứ Prism vẽ đều đến từ biểu thức daemon dựng bằng builder upstream.
+
+type PrismHostState = {
+  tab: string; doc: string; q: [string, string][]; send: ((n: string, p: string) => void) | null;
+  bound: Record<string, 1>;
+};
+type Win = Window & {
+  __synPrismHost?: PrismHostState;
+  __synPrismRet?: (id: string, flags: number, thunk: () => unknown) => void;
+} & Record<string, unknown>;
+
+const TAB_KEY = "synPrismTab";
+const API = "/api/code/prism";
+const ID = /^[A-Za-z0-9_-]{8,40}$/;
+
+const post = (body: unknown, keepalive = false) => fetch(API, {
+  method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive,
+  credentials: "same-origin",
+});
+
+/** Mô tả lỗi như CDP (exception.description): stack của Error, không thì chuỗi của giá trị. */
+const describe = (e: unknown) => {
+  if (e && typeof e === "object" && "stack" in e && typeof (e as Error).stack === "string") return (e as Error).stack!;
+  try { return String(e); } catch (err) { return `(không đọc được lỗi: ${String(err)})`; }
+};
+
+/** Gửi giá trị một biểu thức về máy chủ theo cách Runtime.evaluate trả (returnByValue: giá trị JSON). */
+function settle(id: string, v: unknown) {
+  if (v === undefined) return void post({ k: "ret", id, s: "undef" }).catch(logPost);
+  const t = v === null ? "object" : typeof v;
+  let value: unknown = v;
+  if (t === "function" || t === "symbol") value = undefined;
+  else if (t === "bigint") value = String(v);
+  else if (t === "object") {
+    try { value = JSON.parse(JSON.stringify(v) ?? "null"); }
+    catch (e) {
+      // Vòng tham chiếu, getter ném lỗi: CDP cũng không trả theo giá trị được.
+      const msg = "Object couldn't be returned by value: " + describe(e);
+      return void post({ k: "ret", id, s: "err", e: msg }).catch(logPost);
+    }
+  }
+  void post({ k: "ret", id, s: "ok", t, v: value }).catch(logPost);
+}
+const logPost = (e: unknown) => console.warn("[prism-host] không gửi được về máy chủ", e);
+
+// crypto.getRandomValues có cả ở trang http không phải loopback (randomUUID thì không).
+const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b + 256).toString(16).slice(1))
+  .join("");
+
+let started = false;
+
+/** Bật đường truyền cho tab /code này (gọi một lần; gọi lại không làm gì). onRefused: máy chủ từ chối mở. */
+export function startPrismHost(onRefused?: (reason: string) => void) {
+  if (started || typeof window === "undefined") return;
+  started = true;
+  const w = window as unknown as Win;
+  // Có sẵn khi tab tải lại: script đầu tài liệu (/api/code/prism/nd/<tab>) đã đặt tab, doc và các binding.
+  const saved = sessionStorage.getItem(TAB_KEY) ?? "";
+  const H: PrismHostState = (w.__synPrismHost ??= {
+    tab: ID.test(saved) ? saved : "", doc: randomId(), q: [], send: null, bound: {},
+  });
+
+  // Binding như Runtime.addBinding: hàm bound (toString là [native code] như hàm Chrome cài), nhận đúng một chuỗi
+  // (khác thì ném Error cùng lời Chrome ném).
+  const define = (name: string) => {
+    if (H.bound[name]) return;
+    H.bound[name] = 1;
+    w[name] = function (p: unknown) {
+      if (typeof p !== "string") throw new Error("Invalid arguments: should be exactly one string.");
+      if (H.send) H.send(name, p); else H.q.push([name, p]);
+    }.bind(null);
+  };
+  // Các lần gọi binding đi lên đúng thứ tự trang gọi.
+  let chain: Promise<unknown> = Promise.resolve();
+  const sendBinding = (name: string, payload: string) => {
+    const body = { k: "bind", tab: H.tab, doc: H.doc, name, payload };
+    chain = chain.then(() => post(body, payload.length < 60_000)).catch(logPost);
+  };
+
+  w.__synPrismRet = (id, flags, thunk) => {
+    let v: unknown;
+    try { v = thunk(); }
+    catch (e) { void post({ k: "ret", id, s: "err", e: describe(e) }).catch(logPost); return; }
+    const thenable = v !== null && (typeof v === "object" || typeof v === "function")
+      && typeof (v as { then?: unknown }).then === "function";
+    if (thenable && flags & 1) {
+      Promise.resolve(v).then((r) => settle(id, r),
+        (e: unknown) => void post({ k: "ret", id, s: "err", e: describe(e) }).catch(logPost));
+      return;
+    }
+    // Promise không được chờ: CDP trả một đối tượng (không có giá trị).
+    settle(id, thenable ? {} : v);
+  };
+
+  const q = new URLSearchParams({
+    tab: H.tab, doc: H.doc, lang: navigator.language || "",
+    url: location.origin + location.pathname + location.search, title: document.title,
+  });
+  const es = new EventSource(`${API}?${q}`);
+  es.addEventListener("hello", (ev) => {
+    const d = JSON.parse((ev as MessageEvent<string>).data) as { tab: string; bindings: string[] };
+    if (ID.test(d.tab) && d.tab !== H.tab) {
+      H.tab = d.tab;
+      sessionStorage.setItem(TAB_KEY, d.tab);
+    }
+    for (const n of d.bindings) define(n);
+    H.send = sendBinding;
+    for (const [n, p] of H.q.splice(0)) sendBinding(n, p);
+  });
+  es.addEventListener("bind", (ev) => define((JSON.parse((ev as MessageEvent<string>).data) as { name: string }).name));
+  es.addEventListener("ev", (ev) => {
+    const { id } = JSON.parse((ev as MessageEvent<string>).data) as { id: string };
+    const s = document.createElement("script");
+    s.src = `${API}/x/${id}`;
+    // Chạy theo đúng thứ tự daemon gửi, như các lệnh trên một phiên CDP.
+    s.async = false;
+    s.onload = () => s.remove();
+    s.onerror = () => {
+      s.remove();
+      void post({ k: "ret", id, s: "err", e: "Không tải được biểu thức từ máy chủ" }).catch(logPost);
+    };
+    document.head.appendChild(s);
+  });
+  // Trình duyệt tự nối lại; máy chủ nhận ra tài liệu này qua doc và báo daemon một ngữ cảnh mới như khi nối lại.
+  es.onerror = () => console.warn("[prism-host] đường truyền Prism mất kết nối, đang nối lại", es.readyState);
+  es.addEventListener("refused", (ev) => {
+    es.close();
+    const reason = (JSON.parse((ev as MessageEvent<string>).data) as { reason?: string }).reason ?? "";
+    console.error("[prism-host] máy chủ không mở đường truyền:", reason);
+    onRefused?.(reason);
+  });
+}

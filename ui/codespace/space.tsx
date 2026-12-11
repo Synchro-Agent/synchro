@@ -24,7 +24,7 @@ import { Composer } from "./composer";
 import { Thread } from "./thread";
 import { blocksOf, type Att } from "./compose";
 import { useCodeSession, type Meta } from "./session";
-import { bootPrism, prismSync, setDiffSession } from "./prism";
+import { startPrismHost } from "./prismhost";
 import { Popper, type PalItem } from "./menus";
 import { Dialog } from "./attach";
 import { PaneHost, PaneToggles, useWorkspace } from "./panes";
@@ -275,9 +275,8 @@ function Space({ me }: { me: BootData["user"] }) {
   const [wsNote, setWsNote] = useState(false);
   const desk = useDesk();
   const [prismErr, setPrismErr] = useState(false);
-  useEffect(() => {
-    bootPrism().catch((e: unknown) => { console.error("[code-space] Prism", e); setPrismErr(true); });
-  }, []);
+  // Đường truyền để daemon Prism (chạy ở máy chủ) giao Prism vào tab này, như vào một cửa sổ Antigravity.
+  useEffect(() => { startPrismHost(() => setPrismErr(true)); }, []);
   // Mã màu của Synchro (khối code, bảng) theo nền sáng / tối của giao diện Prism đang dùng.
   useEffect(() => {
     const h = document.documentElement;
@@ -291,7 +290,6 @@ function Space({ me }: { me: BootData["user"] }) {
     return () => mo.disconnect();
   }, []);
   useEffect(() => {
-    setDiffSession(sid);
     history.replaceState(null, "", overlay ? `#${overlay}` : sid === null ? location.pathname : `#s=${sid}`);
   }, [sid, overlay]);
   useEffect(() => {
@@ -377,12 +375,6 @@ function Space({ me }: { me: BootData["user"] }) {
     if (sid === id) setSid(null);
   };
   const title = list.find((c) => c.id === sid)?.title;
-  // Lớp áo vẽ lại khi khung đổi (lượt mới, chữ chảy, menu mở).
-  const raf = useRef(0);
-  useEffect(() => {
-    cancelAnimationFrame(raf.current);
-    raf.current = requestAnimationFrame(prismSync);
-  });
   const shown = useMemo(() => {
     const k = (q ?? "").trim().toLowerCase();
     const f = list.filter((c) => !!c.archived === showArch && (!k || c.title.toLowerCase().includes(k)));
