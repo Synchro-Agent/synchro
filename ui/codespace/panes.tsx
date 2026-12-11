@@ -227,8 +227,6 @@ export function CodePanel({ panel, setPanel, say, onFix }: {
   const [running, setRunning] = useState(false);
   const tier = tierOf(panel.lang, code);
   const [edTheme] = usePref("codeEdTheme", "Auto");
-  const [edFont] = usePref("codeFont", "");
-  const [edSize] = usePref("codeSize", "13");
   const dark = edTheme === "Dark" || (edTheme === "Auto" && document.documentElement.dataset.theme === "dark");
   useEffect(() => {
     const h = (e: MessageEvent) => {
@@ -313,8 +311,9 @@ export function CodePanel({ panel, setPanel, say, onFix }: {
         ) : (
           <Monaco height="100%" theme={dark ? "vs-dark" : "light"} value={code} onChange={(v) => setCode(v ?? "")}
             language={MONACO_LANG[panel.lang.toLowerCase()] ?? "plaintext"}
-            options={{ minimap: { enabled: false }, fontSize: Number(edSize) || 13, scrollBeyondLastLine: false,
-              fontFamily: edFont ? `${edFont}, ui-monospace, Menlo, monospace` : undefined, automaticLayout: true,
+            // Phông và cỡ chữ của khung soạn do font-customizer của Prism quyết (nó trang trí .view-lines); chủ nhà
+            // chỉ giữ cỡ mặc định cũ.
+            options={{ minimap: { enabled: false }, fontSize: 13, scrollBeyondLastLine: false, automaticLayout: true,
               wordWrap: "on", padding: { top: 10 } }} />
         )}
       </div>

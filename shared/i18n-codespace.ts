@@ -1,5 +1,5 @@
 // Tiếng Anh cho không gian lập trình Levitate (/code, ui/codespace/): thanh bên phiên, ô soạn tin, bộ chọn model và
-// quyền, thẻ duyệt, Cài đặt và ghi công Obsidian Prism. Tên không gian là một khóa duy nhất (codeSpace.name).
+// quyền, thẻ duyệt, các mục Cài đặt của Synchro. Tên không gian là một khóa duy nhất (codeSpace.name).
 export const CODESPACE_VI2EN: Record<string, string> = {
   "Levitate ‹codeSpace.name›": "Levitate",
   "Mở {name}: phiên code, agent và workspace của bạn": "Open {name}: your code sessions, agent and workspace",
@@ -25,16 +25,12 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Gần đây": "Recent",
   "Cần bạn": "Needs you",
   "Bấm lần nữa để xóa hẳn": "Press again to delete for good",
-  "Giấy phép & ghi công": "License & credits",
-  "Cùng các dự án gốc mà Prism ghi công trong NOTICE và THIRD_PARTY_NOTICES.md.":
-    "Together with the upstream projects Prism credits in NOTICE and THIRD_PARTY_NOTICES.md.",
   "Trả lời không có workspace: chưa sửa tệp nào của bạn.":
     "Answered without a workspace: none of your files were changed.",
   "Chưa làm gì trong repo của bạn.": "Nothing was done in your repo yet.",
   "Trả lời không cần workspace": "Answer without a workspace",
   "Đã bảo vệ {n} thông tin nhạy cảm tại trình duyệt":
     "Protected {n} sensitive value in your browser|Protected {n} sensitive values in your browser",
-  "Mở Prism Dock (mọi cài đặt giao diện)": "Open Prism Dock (all appearance settings)",
   "Không tải được giao diện Prism. Khung Code vẫn dùng được.": "Couldn't load the Prism look. Code still works.",
   "Ưu tiên agent và model viết code: việc dễ dùng model nhanh, việc khó dùng model mạnh nhất":
     "Coding agents and models first: quick models for easy tasks, the strongest fitting model for hard ones",
@@ -222,7 +218,6 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Kiểu xem mặc định": "Default view",
   "Phân loại trạng thái phiên": "Classify session status",
   "Đồng bộ phiên giữa các thiết bị": "Sync sessions across devices",
-  "Gợi ý câu nhắn tiếp": "Suggest next message",
   "Lưu trữ phiên không hoạt động": "Archive inactive sessions",
   "Chuyển phiên lâu không dùng vào Đã lưu trữ. Phiên đang chạy và phiên đã ghim không bị lưu trữ.":
     "Move sessions unused for a while to Archived. Running and pinned sessions are never archived.",
@@ -265,30 +260,12 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Giao diện trình soạn": "Editor theme",
   "Sáng ‹codeSpace›": "Light",
   "Tối ‹codeSpace›": "Dark",
-  "Phông chữ code": "Code font",
-  "Phông đơn cách cho code block và trình soạn. Phải có sẵn trên máy bạn.":
-    "Monospace font for code blocks and the editor. It must be installed on your computer.",
-  "Cỡ chữ code": "Code font size",
-  "Áp cho code block và trình soạn.": "Applies to code blocks and the editor.",
   "Chạy trong khung xem trước tách biệt cạnh hội thoại.": "Runs in an isolated preview frame next to the conversation.",
   "Chạy ngay trong trình duyệt bằng Pyodide, không cần máy chủ.":
     "Runs right in the browser with Pyodide, no server needed.",
   "Chạy trong WebContainer ở trình duyệt. Cần HTTPS.": "Runs in a WebContainer in the browser. Needs HTTPS.",
   "Cần HTTPS ‹codeSpace›": "Needs HTTPS",
   "Sandbox máy chủ": "Server sandbox",
-  "Chủ đề ‹codeSpace›": "Theme",
-  "Bốn chủ đề của Obsidian Prism: hai nền tối, hai nền sáng.": "The four Obsidian Prism themes: two dark, two light.",
-  "Mọi cài đặt giao diện": "All appearance settings",
-  "Màu nhấn, chuyển động, phông chữ, bo góc… trong Prism Dock.":
-    "Accent colour, motion, fonts, corner radius… in Prism Dock.",
-  "Mở Prism Dock": "Open Prism Dock",
-  "Cách làm việc với {name}: chế độ, lệnh, phím tắt, chạy thử, ngữ cảnh, bảo mật.":
-    "How to work with {name}: modes, commands, shortcuts, running code, context, security.",
-  "Mở hướng dẫn": "Open the guide",
-  "Giao diện của {name} dùng Obsidian Prism của RMvdesi, giấy phép GPL-3.0, không chỉnh sửa.":
-    "{name}'s interface uses Obsidian Prism by RMvdesi, licensed GPL-3.0, unmodified.",
-  "Cài đặt {name}": "{name} settings",
-  "Tìm cài đặt…": "Search settings…",
   "Mục cài đặt": "Settings sections",
   "Đổi tên phiên": "Rename session",
   "Xóa phiên này?": "Delete this session?",
@@ -334,9 +311,6 @@ export const CODESPACE_VI2EN: Record<string, string> = {
     "Keep Code sessions on the Synchro server to continue on another computer or phone.",
   "Việc Synchro làm nền (sửa pull request) cũng hiện trong phiên.":
     "Background work (fixing pull requests) also shows in the session.",
-  "Sau mỗi câu trả lời, ô soạn gợi ý câu nhắn tiếp theo; bấm Tab để dùng.":
-    "After each reply, the message box suggests a next message; press Tab to use it.",
-  "Tính thêm một chút vào mức dùng.": "Adds a little to usage.",
   "Mọi phiên Code sẽ bị xóa khỏi trình duyệt này và máy chủ Synchro, cả ở các thiết bị khác.":
     "Every Code session will be deleted from this browser and the Synchro server, on your other devices too.",
   "Không hoàn tác được.": "This can't be undone.",
@@ -384,9 +358,33 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Nền sáng hay tối của {name}. Cài đặt của Obsidian Prism nằm ngay bên dưới.":
     "Light or dark background for {name}. Obsidian Prism settings are right below.",
   "Nhảy giữa các tin nhắn của bạn": "Jump between your messages",
+  "Mặc định của phiên mới, đồng bộ và dữ liệu phiên Code.": "Defaults for new sessions, sync and Code session data.",
+  "Agent được tự làm gì, và thông tin nào được che trước khi gửi đi.":
+    "What the agent may do on its own, and what is masked before anything is sent.",
+  "Trình duyệt của Synchro mà agent dùng ở chat và Code.": "Synchro's browser that the agent uses in chat and Code.",
+  "Nhánh và pull request Synchro tạo từ phiên Code.": "Branches and pull requests Synchro creates from Code sessions.",
+  "Khung soạn mã cạnh hội thoại.": "The code editor next to the conversation.",
+  "Nơi code block chạy khi bạn bấm Chạy thử.": "Where a code block runs when you press Run.",
+  // Lỗi của daemon Prism theo tài khoản và đường truyền thay CDP (server/codeprism.ts, prismtransport.ts,
+  // prismroute.ts).
+  "Yêu cầu quá lớn.": "Request too large.",
+  "daemon Prism đã dừng": "the Prism daemon has stopped",
+  "daemon Prism không khởi động kịp": "the Prism daemon did not start in time",
+  "daemon Prism thoát khi đang khởi động": "the Prism daemon exited while starting",
+  "daemon Prism báo lỗi không kèm nội dung": "the Prism daemon reported an error without details",
+  "daemon Prism không chạy": "the Prism daemon is not running",
+  "Tài khoản này không dùng được Levitate.": "This account can't use Levitate.",
+  "quá nhiều tab /code đang mở": "too many /code tabs are open",
+  "chưa có daemon Prism cho tài khoản này": "there is no Prism daemon for this account yet",
 };
-// Tên riêng giữ nguyên ở cả hai ngôn ngữ: tên bốn giao diện của Prism và dòng ghi công.
-export const CODESPACE_SAME = [
-  "Obsidian Dark", "Warm Charcoal", "Daylight Crystal", "Warm Alabaster", "Obsidian Prism · RMvdesi ·",
-  "Workspace, git, pull request", "Push ({n})", "JetBrains Mono",
+export const CODESPACE_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^daemon Prism hỏng khi khởi động: (.+)$/, (m) => `the Prism daemon failed while starting: ${m[1]}`],
+  [/^daemon Prism không trả lời (.+)$/, (m) => `the Prism daemon did not answer ${m[1]}`],
+  [/^prismguard: tên máy không hợp lệ (.+)$/, (m) => `prismguard: invalid host name ${m[1]}`],
 ];
+// Chữ giữ nguyên ở cả hai ngôn ngữ. Các câu lỗi CDP là văn bản của giao thức mà đường truyền thay CDP trả cho daemon
+// Prism đúng như Chrome trả (mã upstream so khớp nguyên chữ), nên không dịch.
+export const CODESPACE_SAME = ["Workspace, git, pull request", "Push ({n})",
+  "socket closed", "Invalid parameters", "Cannot find context with specified id",
+  "Cannot find default execution context",
+  "Execution context was destroyed.", "Target closed", "Uncaught", "Invalid arguments: should be exactly one string."];

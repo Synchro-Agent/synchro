@@ -1,7 +1,7 @@
 "use client";
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
 // Hướng dẫn dùng Levitate (7 thẻ như khung Code cũ: Bắt đầu, Chế độ, Lệnh & @, Phím tắt, Code & chạy thử, Ngữ cảnh, Bảo
-// mật), mở từ menu ⋮ của ô soạn, bảng lệnh ⌘K và Cài đặt → Giao diện. Hộp thoại của Prism (.agy-dialog), thẻ bằng
+// mật), mở từ menu ⋮ của ô soạn và bảng lệnh ⌘K. Hộp thoại của Prism (.agy-dialog), thẻ bằng
 // .agy-aux-tab, khối nội dung bằng .agy-tip-card, phím bằng .agy-shortcut-keycap.
 import { useState, type ReactNode } from "react";
 import * as I from "../icons";

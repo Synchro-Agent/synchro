@@ -157,7 +157,7 @@ export class AccountDaemon {
       if (!c) return;
       this.calls.delete(m.id);
       clearTimeout(c.timer);
-      if (m.ok) c.ok(m.v); else c.no(new Error(m.e ?? "lỗi daemon"));
+      if (m.ok) c.ok(m.v); else c.no(new Error(m.e ?? "daemon Prism báo lỗi không kèm nội dung"));
       return;
     }
     for (const f of this.listeners) {

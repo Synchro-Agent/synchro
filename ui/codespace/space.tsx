@@ -1,9 +1,9 @@
 "use client";
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
-// Không gian lập trình Levitate (/code): danh sách phiên Code, khung hội thoại với agent, ô soạn tin, Cài đặt (Prism
-// Dock). Khung trang theo cấu trúc mà lớp áo Obsidian Prism nhận ra (data-testid của thanh bên, khung hội thoại, ô soạn
-// tin); dữ liệu và việc chạy là của Synchro Code (ui/codespace/session.ts). Đoạn chat của Synchro không xuất hiện ở
-// đây.
+// Không gian lập trình Levitate (/code): danh sách phiên Code, khung hội thoại với agent, ô soạn tin, hộp thoại Cài
+// đặt của chủ nhà. Khung trang theo cấu trúc mà lớp áo Obsidian Prism nhận ra (data-testid của thanh bên, khung hội
+// thoại, ô soạn tin); dữ liệu và việc chạy là của Synchro Code (ui/codespace/session.ts). Đoạn chat của Synchro không
+// xuất hiện ở đây.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as I from "../icons";
 import { getLang, tf, tr, trc, trs } from "../i18n";
@@ -30,7 +30,6 @@ import { Dialog } from "./attach";
 import { PaneHost, PaneToggles, useWorkspace } from "./panes";
 import { Overview } from "./review";
 import { AskLine, ProjectHeader } from "./repo";
-import { Settings, type SetTab } from "./settings";
 import { SettingsDialog } from "./settingsdialog";
 import { useHostTheme } from "./hosttheme";
 import { HostStore, hostState, useHostStore } from "./hoststore";
@@ -272,9 +271,10 @@ function Space({ me }: { me: BootData["user"] }) {
   const hideSide = narrow ? () => setDrawer(false) : () => setCollapsed(true);
   const showSide = narrow ? () => setDrawer(true) : () => setCollapsed(false);
   const go = (id: number | null) => { setSid(id); if (narrow) setDrawer(false); };
-  // Cài đặt (khung Prism Dock) và Hướng dẫn: mở bằng nút, menu ⋮, bảng lệnh hay địa chỉ /code#settings, #guide.
+  // Hộp thoại Cài đặt gốc của chủ nhà (thẻ cài đặt của Prism tự gắn vào mục Giao diện; các mục khác là của Synchro) và
+  // Hướng dẫn: mở bằng nút settings-button, menu ⋮, bảng lệnh hay địa chỉ /code#settings, #guide.
   const [overlay, setOverlay] = useState<"settings" | "guide" | null>(hashOverlay);
-  const [setTab, setSetTab] = useState<SetTab>("sessions");
+  const closeOverlay = useCallback(() => setOverlay(null), []);
   const [wsNote, setWsNote] = useState(false);
   const desk = useDesk();
   const [prismErr, setPrismErr] = useState(false);
@@ -283,9 +283,6 @@ function Space({ me }: { me: BootData["user"] }) {
   useEffect(() => { setPrismSession(sid); }, [sid]);
   // Sáng / tối của chủ nhà theo cài đặt giao diện của Synchro (class trên <body>); Prism với themeOverride "auto" theo.
   useHostTheme();
-  // Hộp thoại Cài đặt gốc của chủ nhà (nút settings-button): thẻ cài đặt của Prism tự gắn vào tab Giao diện.
-  const [hostSet, setHostSet] = useState(false);
-  const closeHostSet = useCallback(() => setHostSet(false), []);
   useEffect(() => {
     history.replaceState(null, "", overlay ? `#${overlay}` : sid === null ? location.pathname : `#s=${sid}`);
   }, [sid, overlay]);
@@ -352,7 +349,7 @@ function Space({ me }: { me: BootData["user"] }) {
     setSid(null);
     say(tr("Đã xóa mọi phiên Code"));
   };
-  const openSettings = (t?: SetTab) => { if (t) setSetTab(t); setOverlay("settings"); };
+  const openSettings = () => setOverlay("settings");
   const pal = (): PalItem[] => [
     { t: tr("Cài đặt"), d: tf("Cài đặt của {name}", { name: codeSpaceName() }), f: () => openSettings() },
     { t: tr("Hướng dẫn"), d: tr("Chế độ, lệnh, phím tắt, chạy thử, ngữ cảnh, bảo mật"), f: () => setOverlay("guide") },
@@ -467,7 +464,7 @@ function Space({ me }: { me: BootData["user"] }) {
                 <I.Archive size={15} />{showArch ? tr("Phiên đang dùng") : `${tr("Đã lưu trữ")} (${nArch})`}</button>
             )}
             <button type="button" data-testid="settings-button" className="cs-foot-btn"
-              aria-expanded={hostSet} onClick={() => setHostSet(true)}><I.Gear size={15} />
+              aria-expanded={overlay === "settings"} onClick={openSettings}><I.Gear size={15} />
               {tr("Cài đặt")}</button>
           </div>
         </div>
@@ -561,11 +558,9 @@ function Space({ me }: { me: BootData["user"] }) {
         {narrow && drawer && <div className="cs-scrim" aria-hidden onClick={() => setDrawer(false)} />}
       </div>
       {overlay === "settings" && (
-        <Settings tab={setTab} setTab={setSetTab} onClose={() => setOverlay(null)} say={say}
-          onGuide={() => setOverlay("guide")} nSessions={list.length} onClearAll={clearAll} />
+        <SettingsDialog onClose={closeOverlay} say={say} nSessions={list.length} onClearAll={clearAll} />
       )}
-      {overlay === "guide" && <Guide onClose={() => setOverlay(null)} />}
-      {hostSet && <SettingsDialog onClose={closeHostSet} />}
+      {overlay === "guide" && <Guide onClose={closeOverlay} />}
       {prismErr && (
         <div className="cs-toast" role="alert">{tr("Không tải được giao diện Prism. Khung Code vẫn dùng được.")}</div>
       )}

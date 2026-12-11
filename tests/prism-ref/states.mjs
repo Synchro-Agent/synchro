@@ -158,9 +158,18 @@ const replicaGo = async (ctx, qs) => {
   await settlePrism(tab);
   return { prism, injectorCfg: injector };
 };
-async function openReplicaSettings(ctx) {
-  const go = await replicaGo(ctx, "?prism=1");
+// Hộp thoại Settings của replica khai cỡ bằng bốn lớp tiện ích (w-[860px], h-[660px], max-h-[calc(100vh-64px)], cột
+// điều hướng w-[200px]) mà CSS thật của chủ nhà trong host mirror không có (Antigravity chỉ biên dịch lớp nó dùng),
+// nên trên replica hộp thoại lớn theo nội dung: mở trung tâm cài đặt Prism ra là hộp thoại tràn cả cửa sổ, lệch khỏi
+// màn hình, và cột điều hướng co theo chữ. Bộ chụp thêm đúng bốn lớp đó với giá trị chúng khai, chỉ trên tab replica
+// và chỉ khi chụp, để ảnh gốc là hộp thoại đúng cỡ replica định vẽ.
+const REPLICA_DIALOG_SIZE = ".w-\\[860px\\]{width:860px}.h-\\[660px\\]{height:660px}"
+  + ".max-h-\\[calc\\(100vh-64px\\)\\]{max-height:calc(100vh - 64px)}.w-\\[200px\\]{width:200px}";
+async function openReplicaSettings(ctx, qs = "?prism=1") {
+  const go = await replicaGo(ctx, qs);
   const tab = ctx.tab;
+  await tab.ev(`(() => { const st = document.createElement('style'); st.setAttribute('data-prism-ref-harness', '');
+    st.textContent = ${JSON.stringify(REPLICA_DIALOG_SIZE)}; document.head.appendChild(st); return 1; })()`);
   await clickExpr(tab, `[...document.querySelectorAll('#ag-sidebar-pane button')]
     .find((b) => b.textContent.trim() === 'Settings')`, "nút Settings ở thanh bên");
   const shown = await tab.until("!document.getElementById('ag-settings-scrim')?.hidden", 5000);
@@ -170,7 +179,30 @@ async function openReplicaSettings(ctx) {
   return { ...go, dialog: Boolean(shown), settingsPanelInDialog: Boolean(mounted) };
 }
 
+// Các mục của Synchro trong hộp thoại Cài đặt gốc (không phải Appearance) dựng bằng điều khiển gốc mà Prism khoác áo,
+// để trông như trung tâm cài đặt của Prism. Ảnh -goc của mọi settings-host-tab-<mục> vì thế là một nhóm cài đặt của
+// Prism trong hộp thoại của replica (trung tâm cài đặt mở, nhóm Workspace: dòng, nhóm phân đoạn, công tắc), đặt nhóm ở
+// đầu thân hộp thoại như thân một mục của Levitate.
+const SYN_TABS = ["sessions", "perm", "browser", "github", "editor", "run"];
+// Đưa chuột ra nền trước khi chụp, để ảnh không mang trạng thái di chuột của nút vừa bấm.
+const parkMouse = (tab) => tab.P("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1430, y: 890 });
+async function replicaHostTab(ctx, qs) {
+  const go = await openReplicaSettings(ctx, qs);
+  const tab = ctx.tab;
+  const unfolded = await unfold(tab);
+  await clickExpr(tab, `document.querySelector('[data-ag-cs-subtab="interaction"]')`, "nhóm Workspace của Prism");
+  await sleep(600);
+  const group = await tab.ev(`(() => { const g = document.querySelector('[data-ag-cs-group="interaction"]');
+    if (!g) return false; g.scrollIntoView({ block: "start" }); return true; })()`);
+  await parkMouse(tab);
+  await sleep(1200);
+  return { ...go, unfolded, prismGroup: "interaction", groupShown: group };
+}
+
 export const REPLICA = {
+  ...Object.fromEntries(SYN_TABS.map((k) => [`settings-host-tab-${k}`, (ctx) => replicaHostTab(ctx)])),
+  // Nền sáng của chủ nhà: nhóm cài đặt Prism / mục Phiên của Synchro.
+  "settings-host-tab-sessions-light": (ctx) => replicaHostTab(ctx, "?theme=light&prism=1"),
   "home-dark": (ctx) => replicaGo(ctx, "?view=home&prism=1"),
   "home-light": (ctx) => replicaGo(ctx, "?view=home&theme=light&prism=1"),
   // Nền sáng / tối của chủ nhà (class trên <body>), Prism ở themeOverride "auto" theo chủ nhà.
@@ -209,8 +241,8 @@ const levitateGo = async (tab, ctx, theme, url = ctx.base + "/code") => {
   await settlePrism(tab);
   return { prism, injectorCfg: injector };
 };
-async function openLevitateSettings(tab, ctx) {
-  const go = await levitateGo(tab, ctx, "dark");
+async function openLevitateSettings(tab, ctx, theme = "dark") {
+  const go = await levitateGo(tab, ctx, theme);
   await clickExpr(tab, `document.querySelector('[data-testid="settings-button"]')`, "settings-button");
   await sleep(2000);
   return {
@@ -220,7 +252,18 @@ async function openLevitateSettings(tab, ctx) {
   };
 }
 
+async function levitateHostTab(tab, ctx, k, theme) {
+  const go = await openLevitateSettings(tab, ctx, theme);
+  await clickExpr(tab, `document.querySelector('[data-testid="cs-set-tab-${k}"]')`, "mục " + k);
+  await parkMouse(tab);
+  await sleep(1200);
+  return { ...go, hostTab: k,
+    prismCardInTab: await tab.ev(`!!document.querySelector('[role="dialog"] #ag-cs-settings-sec')`) };
+}
+
 export const LEVITATE = {
+  ...Object.fromEntries(SYN_TABS.map((k) => [`settings-host-tab-${k}`, (tab, ctx) => levitateHostTab(tab, ctx, k)])),
+  "settings-host-tab-sessions-light": (tab, ctx) => levitateHostTab(tab, ctx, "sessions", "light"),
   "home-dark": (tab, ctx) => levitateGo(tab, ctx, "dark"),
   "home-light": (tab, ctx) => levitateGo(tab, ctx, "light"),
   "host-dark": (tab, ctx) => levitateGo(tab, ctx, "dark"),

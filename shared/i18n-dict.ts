@@ -8,7 +8,7 @@ import { AUTH_VI2EN } from "./i18n-auth";
 import { FX_VI2EN } from "./i18n-features";
 import { ORCH_RULES_EN, ORCH_VI2EN } from "./i18n-orchestra";
 import { BUG_RULES_EN, BUG_VI2EN } from "./i18n-bugreport";
-import { CODESPACE_SAME, CODESPACE_VI2EN } from "./i18n-codespace";
+import { CODESPACE_RULES_EN, CODESPACE_SAME, CODESPACE_VI2EN } from "./i18n-codespace";
 import { CX_VI2EN, cxActEn } from "./cxactions";
 import { DESK_VI2EN } from "./i18n-desktop";
 import { DESKB_RULES_EN, DESKB_VI2EN } from "./i18n-desktop-bridge";
@@ -1455,6 +1455,7 @@ addNew(VI2EN, BUG_VI2EN);
 // Không gian Code riêng (/code).
 addNew(VI2EN, CODESPACE_VI2EN);
 for (const w of CODESPACE_SAME) SAME.add(w);
+RULES_EN.push(...CODESPACE_RULES_EN);
 RULES_EN.push(...BUG_RULES_EN);
 // Tên tính năng nhiều model cùng làm một việc: giữ nguyên ở cả hai ngôn ngữ. Thẻ của nhóm ghi "Workflow · 3 agent"
 // như chủ sản phẩm chọn (thuật ngữ giữ nguyên); mục VI2EN của "{n} agent" chỉ để tiếng Anh có số nhiều.

@@ -15,12 +15,13 @@ stays byte-identical. Synchro is not Obsidian Prism and is not endorsed by its a
 Files:
 - `brand.ts`, `name.ts`: the space name (one constant, one translation key). Levitate has no logo: the top-right
   switch, the sidebar header and the tab title show the name in text only.
-- `prism.ts`: loads Prism's files in Prism's own order and answers the two channels Prism asks the host for (Prism Dock
-  settings, inline diff content).
+- `prismhost.ts`: the page end of the transport that replaces CDP: the Prism daemon (running on the server) delivers
+  Prism's own payload into the tab, and the page forwards Prism's bindings back to it.
+- `hosttheme.ts`, `hostthemeboot.ts`, `hoststore.tsx`: the host's light / dark classes and the store shapes Prism reads.
 - `space.tsx`, `session.ts`, `turn.tsx`, `composer.tsx`: sessions list (rename / delete menu), conversation, composer;
   data and runs come from Synchro Code's existing APIs.
 - `thread.tsx`: the conversation thread (sent files, edit into a new branch and the branch pager, copy / retry, code
-  selection actions, Inline Edit, Alt+↑/↓ between code blocks, older turns on demand).
+  selection actions, Inline Edit, older turns on demand).
 - `team.tsx`: an Orchestra team inside a turn, drawn with Prism's subagent rows (data shared with the chat page through
   `ui/orchtext.ts`).
 - `compose.ts`, `menus.tsx`, `attach.tsx`: the pure composer helpers, the composer menus and palette, attachments and
@@ -30,5 +31,10 @@ Files:
 - `review.tsx`: the session overview (workspace status and stop, git status, commit, pull, push, new branch, pull
   request, open pull requests, context files).
 - `repo.tsx`: the GitHub repo button and branch chip in the header, and the one-line question dialog.
-- `settings.tsx`: Levitate's Settings, rendered inside Prism Dock's own shadow root with Dock's classes.
+- `settingsdialog.tsx`: the host's native Settings dialog. Prism mounts its own settings card under Appearance; the
+  host draws nothing of Prism's.
+- `settings.tsx`: Synchro's own setting tabs in that dialog (sessions, permissions, browser, GitHub, editor, running
+  code), built from the host's native controls that Prism's style.css skins inside the dialog (`.agy-card.divide-y`,
+  `[data-slot=toggle-group]`, `.agy-field`), so they look like Prism's settings center. No editor font rows (Prism's
+  font-customizer owns `.monaco-editor .view-lines`) and no next-message suggestion (Prism's Prompt Suggester).
 - `guide.tsx`: the guide (start, modes, commands and @, shortcuts, running code, context, security).

@@ -1,8 +1,8 @@
 // Khung workspace của không gian Levitate (/code) trên giao diện thật với dev:mock: nút Terminal / Trình duyệt / Tệp ở
 // đầu khung (tạo phiên nếu chưa có), khung bên phải có thẻ, kéo đổi độ rộng (nhớ sau khi tải lại), phóng to, đóng; bảng
 // tổng quan (workspace, git init / commit / nhánh mới); nút GitHub và chip nhánh; khung soạn / chạy thử code block với
-// Auto-Fix; menu của phiên (đổi tên, xóa có hỏi lại); Cài đặt trong Prism Dock (mục, công tắc ghi máy chủ, tìm, ghi
-// công), địa chỉ cũ của Cài đặt chat chuyển sang /code#settings; Hướng dẫn 7 mục.
+// Auto-Fix; menu của phiên (đổi tên, xóa có hỏi lại); hộp thoại Cài đặt của chủ nhà, địa chỉ cũ của Cài đặt chat chuyển
+// sang /code#settings; Hướng dẫn 7 mục.
 // Chạy tay: SYNCHRO_URL=http://localhost:3300 node tests/ui/levitate-workspace.mjs (mặc định cổng 3200).
 import { mkdirSync } from "node:fs";
 import os from "node:os";
@@ -53,9 +53,6 @@ const tid = (id) => q(`[data-testid="${id}"]`);
 const has = (sel) => ev(`!!${q(sel)}`);
 const enter = () => t.key("Enter", "Enter", 13);
 const esc = () => t.key("Escape", "Escape", 27);
-// Cài đặt nằm trong shadow root của khung Dock.
-const dock = `document.querySelector('[data-testid="cs-settings"]')?.shadowRoot`;
-const inDock = (sel) => `${dock}?.querySelector(${JSON.stringify(sel)})`;
 
 const sent = [];
 t.on("Network.requestWillBeSent", (p) => {
@@ -335,41 +332,13 @@ try {
   await esc();
   await until(`!${dlg}`, 5000, "Esc đóng hộp thoại");
 
-  console.log("— Cài đặt trong Prism Dock");
-  // Cài đặt của Synchro (bảy mục) vẫn mở ở địa chỉ /code#settings.
-  await ev(`location.hash = "#settings"`);
-  await until(`!!${inDock(".prism-dock")}`, 10000, "khung Dock");
-  ok((await ev(`location.hash`)) === "#settings", "địa chỉ /code#settings", await ev(`location.hash`));
-  const tabsN = await ev(`${dock}.querySelectorAll('[data-testid^="cs-set-tab-"]').length`);
-  ok(tabsN === 7, "bảy mục cài đặt", tabsN);
-  await shot("settings");
-  const sw = `[...${dock}.querySelectorAll(".dock-row")].find((r) => r.dataset.row === "Gợi ý câu nhắn tiếp")
-    ?.querySelector('[role="switch"]')`;
-  ok((await ev(`${sw}.getAttribute("aria-checked")`)) === "false", "công tắc đọc đúng cài đặt máy chủ");
-  const p0 = count("PATCH", /^\/api\/code\/prefs/);
-  await click(sw, "công tắc gợi ý");
-  const pr = await waitReq("PATCH", /^\/api\/code\/prefs/, p0 + 1, 10000, "lưu cài đặt");
-  ok(pr.body?.suggest === true, "bật công tắc ghi lên máy chủ", pr.body);
-  await click(inDock('[data-testid="cs-set-tab-browser"]'), "mục Trình duyệt");
-  ok(await ev(`[...${dock}.querySelectorAll(".dock-row")].some((r) => r.dataset.row === "Giữ cookie")`),
-    "mục Trình duyệt có cookie và danh sách trang");
-  await click(inDock(".dock-search-input"), "ô tìm");
-  await t.type("cookie"); await sleep(300);
-  const vis = await ev(`[...${dock}.querySelectorAll(".dock-main .dock-row")].filter((r) => !r.hidden).length`);
-  ok(vis >= 1 && vis < (await ev(`${dock}.querySelectorAll(".dock-main .dock-row").length`)), "tìm lọc dòng cài đặt",
-    vis);
-  // Xóa ô tìm để các mục sau hiện đủ dòng.
-  await ev(`(() => { const i = ${dock}.querySelector(".dock-search-input");
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, "");
-    i.dispatchEvent(new Event("input", { bubbles: true })); return 1; })()`);
-  await sleep(200);
-  await click(inDock('[data-testid="cs-set-tab-look"]'), "mục Giao diện");
-  await click(inDock('[data-testid="cs-credit-row"] button, [data-testid="cs-credit-row"]'), "ghi công");
-  ok(await ev(`(${dock}.querySelector('[data-testid="cs-credit"]')?.textContent ?? "").includes("GPL-3.0")`),
-    "dòng ghi công Obsidian Prism, GPL-3.0");
-  await shot("settings-look");
-  await click(inDock('[data-testid="cs-open-guide"]'), "mở Hướng dẫn");
-  await until(`!!${tid("cs-guide")}`, 5000, "Hướng dẫn từ Cài đặt");
+  // Các mục của Synchro trong hộp thoại này (đọc / ghi, kiểm kê lớp Dock, phông trình soạn):
+  // tests/ui/levitate-settings.mjs.
+
+  console.log("— Hướng dẫn và Cài đặt từ menu ⋮, địa chỉ cũ");
+  await click(tid("cs-more-button"), "menu ⋮");
+  await click(tid("cs-guide-item"), "Hướng dẫn");
+  await until(`!!${tid("cs-guide")}`, 5000, "Hướng dẫn từ menu ⋮");
   const gtabs = await ev(`document.querySelectorAll('[data-testid^="cs-guide-"][role="tab"]').length`);
   ok(gtabs === 7, "Hướng dẫn có 7 mục", gtabs);
   for (const k of ["modes", "cmd", "keys", "run", "ctx", "safe"]) {
@@ -380,19 +349,12 @@ try {
   await shot("guide");
   await esc(); await sleep(300);
   ok(!(await has('[data-testid="cs-guide"]')), "Esc đóng Hướng dẫn");
-
-  console.log("— Hướng dẫn và Cài đặt từ menu ⋮, địa chỉ cũ");
-  await click(tid("cs-more-button"), "menu ⋮");
-  await click(tid("cs-guide-item"), "Hướng dẫn");
-  await until(`!!${tid("cs-guide")}`, 5000, "Hướng dẫn từ menu ⋮");
-  await esc(); await sleep(300);
   await P("Page.navigate", { url: `${B}/#s=Synchro%20Code` });
   await until(`location.pathname === "/code" && location.hash === "#settings"`, 30000, "chuyển sang Cài đặt Levitate");
-  await until(`!!${inDock(".prism-dock")}`, 20000, "Cài đặt Levitate mở");
-  ok(true, "địa chỉ cũ #s=Synchro Code mở Cài đặt của Levitate");
+  await until(`!!${dlg}`, 20000, "hộp thoại Cài đặt mở");
+  ok(true, "địa chỉ cũ #s=Synchro Code mở hộp thoại Cài đặt của Levitate");
   await esc(); await sleep(300);
-  ok(!(await has('[data-testid="cs-settings"]')) && !(await ev(`location.hash`)).startsWith("#settings"),
-    "Esc đóng Cài đặt");
+  ok(!(await ev(`!!${dlg}`)) && !(await ev(`location.hash`)).startsWith("#settings"), "Esc đóng Cài đặt");
   ok(!(t.logs ?? []).length, "không có lỗi trong trang", t.logs);
   ok(!csp.length, "CSP của /code không chặn tính năng nào của Levitate", csp);
 } catch (e) {

@@ -17,6 +17,16 @@ async function setting(tab, key, value, ms = 20000) {
   await tab.ev(`window.__agPrismSetting(${J(J({ key, value }))})`);
   return Boolean(await tab.until(`(window.__agPrism?.getState?.()?.cfg || {})[${J(key)}] === ${J(value)}`, ms));
 }
+/** Trả một khóa về giá trị cũ và giữ được: nút sáng/tối của Prism ghi cấu hình trễ, lần ghi đó có thể tới sau lần trả
+ *  lại và để cấu hình của tài khoản giả lập ở giá trị thử (các lần chạy sau, kể cả ảnh chụp, bắt đầu từ đó). */
+async function restore(tab, key, value) {
+  for (let i = 0; i < 4; i++) {
+    await setting(tab, key, value);
+    await sleep(2500);
+    if (await tab.ev(`(window.__agPrism?.getState?.()?.cfg || {})[${J(key)}] === ${J(value)}`)) return true;
+  }
+  return false;
+}
 /** Một hành động Dock qua cầu của chính Dock (dock-bridges.js: __agPrismDockBridge.call → __agPrismDockCall). */
 const dock = (tab, action, payload = {}) => tab.ev(`window.__agPrismDockBridge.call(${J(action)}, ${J(payload)})`);
 async function waitAttr(tab, attr, value, ms = 20000) {
@@ -362,7 +372,7 @@ export const CHECKS = [
         const dom = await waitAttr(tab, attr, value);
         steps.push({ key, value, cfg, dom, attr: await html(tab, attr), ms: Date.now() - t0 });
       }
-      for (const k of ["themeOverride", "palette", "motionLevel"]) await setting(tab, k, c0[k]);
+      for (const k of ["themeOverride", "palette", "motionLevel"]) await restore(tab, k, c0[k]);
       const back = await waitAttr(tab, "data-ag-cs-palette", c0.palette);
       return { ok: steps.every((s) => s.cfg && s.dom) && back,
         same: steps.map(({ key, value, cfg, dom, attr }) => ({ key, value, cfg, dom, attr })),
@@ -383,8 +393,9 @@ export const CHECKS = [
           15000);
       const after = await html(tab, "data-ag-cs-theme");
       const saved = await tab.until(`(__agPrism.getState().cfg.themeOverride) === ${J(after)}`, 15000);
-      await setting(tab, "themeOverride", c0.themeOverride);
-      return { ok: Boolean(flipped && saved), same: { before, after, saved: Boolean(saved) } };
+      const back = await restore(tab, "themeOverride", c0.themeOverride);
+      return { ok: Boolean(flipped && saved && back), same: { before, after, saved: Boolean(saved) },
+        info: [`trả lại ${c0.themeOverride}: ${back}`] };
     },
   },
   {
@@ -413,6 +424,30 @@ export const CHECKS = [
           || document.querySelector(${J(dlg)}).closest('[hidden]')`, 3000));
       }
       return { ok: open && card && closed, same: { open, shape, card, closed }, info: [`Esc đóng: ${esc}`] };
+    },
+  },
+  {
+    name: "mục khác của hộp thoại chủ nhà: thẻ Prism chỉ ở Giao diện, gắn lại khi quay về",
+    upstream: "host-settings-bridge",
+    // Replica có một mục thứ hai của chủ nhà (插件与 MCP 市场); ở Levitate là mục Phiên của Synchro.
+    run: async (tab) => {
+      const dlg = '[role="dialog"][aria-modal="true"]';
+      const replica = Boolean(await tab.ev(`!!document.querySelector('[data-sim-settings-tab="plugins"]')`));
+      const other = replica ? '[data-sim-settings-tab="plugins"]' : '[data-testid="cs-set-tab-sessions"]';
+      const look = replica ? '[data-sim-settings-tab="appearance"]' : '[data-testid="settings-nav-item-Appearance"]';
+      await tab.ev(`document.querySelector('[data-testid="settings-button"]').click()`);
+      const card = Boolean(await tab.until(`!!document.querySelector(${J(dlg + " #ag-cs-settings-sec")})`, 60000));
+      await tab.ev(`document.querySelector(${J(other)}).click()`);
+      await sleep(1500);
+      const onOther = await tab.ev(`!!document.querySelector(${J(dlg + " #ag-cs-settings-sec")})`);
+      const anchorOnOther = await tab.ev(`!!document.querySelector(${J(dlg + " [data-prism-anchor]")})`);
+      await tab.ev(`document.querySelector(${J(look)}).click()`);
+      const back = Boolean(await tab.until(`!!document.querySelector(${J(dlg + " #ag-cs-settings-sec")})`, 30000));
+      if (replica) await tab.ev(`document.querySelector('[data-sim-action="close-settings"]')?.click()`);
+      else await tab.ev(`document.querySelector(${J(dlg)}).dispatchEvent(new KeyboardEvent('keydown',
+        { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }))`);
+      await sleep(500);
+      return { ok: card && !onOther && back, same: { card, onOther, anchorOnOther, back } };
     },
   },
   {

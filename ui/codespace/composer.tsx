@@ -357,8 +357,6 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
       if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); pickMention(mitems[mi]); return; }
       if (e.key === "Escape") { e.preventDefault(); setMention(null); return; }
     }
-    // Gợi ý câu nhắn tiếp (hiện mờ trong ô trống): Tab để dùng.
-    if (e.key === "Tab" && !e.shiftKey && !text && s.suggest && !s.busy) { e.preventDefault(); put(s.suggest); return; }
     if (e.key !== "Enter" || e.shiftKey) return;
     e.preventDefault();
     submit(e.metaKey || e.ctrlKey);
@@ -445,11 +443,11 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
     now: lastN.plan.find((p) => p.status === "in_progress")?.content,
   } : null;
   const name = codeSpaceName();
+  // Không có gợi ý câu nhắn tiếp riêng của chủ nhà: việc đó là của Prompt Suggester trong Prism (cùng phím Tab).
   const hint = s.busy
     ? narrow ? tr("Nhắn thêm vào việc đang làm…") : tr("Nhắn thêm: ↵ ghép vào việc đang làm, ⌘↵ gửi sau khi xong")
-    : s.suggest ? `${s.suggest}    ⇥ Tab`
-      : narrow ? tf("Giao việc cho {name}…", { name })
-        : tf("Giao việc cho {name}… gõ @ để chọn tệp, / để chọn lệnh", { name });
+    : narrow ? tf("Giao việc cho {name}…", { name })
+      : tf("Giao việc cho {name}… gõ @ để chọn tệp, / để chọn lệnh", { name });
   const can = !!text.trim() || !!a.atts.length || !!a.files.length;
   return (
     <div className="ag-composer-shell cs-composer" data-drag={drag || undefined}
@@ -480,7 +478,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
             <div ref={box} role="combobox" aria-expanded={!!slash.length || !!mention} aria-label={hint}
               aria-controls="cs-cmd" contentEditable suppressContentEditableWarning spellCheck={false}
               data-placeholder={hint}
-              data-empty={!text} data-suggest={(!s.busy && !!s.suggest && !text) || undefined} className="cs-editor"
+              data-empty={!text} className="cs-editor"
               data-testid="cs-editor" onInput={read} onKeyUp={(e) => { if (/^Arrow(Left|Right)$/.test(e.key)) read(); }}
               onClick={read} onKeyDown={onKey} onPaste={onPaste} />
             {/* Hai ô như thanh dưới của bản gốc: ô trái (nút +, model trong hai lớp div.flex, chế độ, quyền) giãn và
