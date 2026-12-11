@@ -5,8 +5,10 @@ https://github.com/RMvdesi/obsidian-prism at commit f7568cea57672d0d51dcee96d4f2
 License: GPL-3.0-only, see `prism/LICENSE`, `prism/NOTICE` and `prism/THIRD_PARTY_NOTICES.md`.
 `PRISM.sha256` lists the SHA-256 of every vendored file; `tests/api/code-space.test.mjs` checks them.
 
-Only the runtime UI files the `/code` page loads are vendored. Installer, CDP injector, daemon, compiler, tools,
-scripts, sidecars and workbench pages are not included and nothing here patches another application.
+This folder is the page side: files a browser may fetch by URL (the runtime files the `/code` page loads today and the
+wallpaper master images in `prism/vendor/wallpaper/masters/`). Prism's builders and daemon are server-only and live,
+equally unmodified, in `vendor/obsidian-prism/` (see `vendor/README.md`). Installer, CDP injector, tools, scripts and
+workbench pages are not included and nothing here patches another application.
 
 `adapter/structure.css` and `ui/codespace/` are the adapter that renders Levitate into the page structure Prism
 decorates, published under GPL-3.0-only (see `ui/codespace/README.md`). The adapter adds no font of its own: Levitate

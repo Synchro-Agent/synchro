@@ -8,7 +8,10 @@
 //
 // Chạy (Synchro giả lập làn 2 phải đang chạy ở http://localhost:3300; host mirror đã dựng bằng host-mirror.mjs):
 //   node tests/prism-ref/run.mjs
-// Biến môi trường: PRISM_UPSTREAM, PRISM_RUN (bản chép + HOME giả), PRISM_SHOTS, SYNCHRO_URL, PRISM_ONLY=A|B.
+// Biến môi trường: PRISM_UPSTREAM, PRISM_RUN (bản chép + HOME giả), PRISM_SHOTS, SYNCHRO_URL, PRISM_ONLY=A|B,
+//   PRISM_TREE=<thư mục>: bản chép lấy từ thư mục đó thay vì git archive của bản clone — dùng cho cây máy chủ vendored
+//   (vendor/obsidian-prism), tức đúng bộ tệp upstream cài cạnh chủ nhà; cây đó không có inject.js nên chỉ chạy lượt B,
+//   và không có workbench/periodic-demo.html nên không chụp trang demo.
 //
 // Cách bố trí để chạy an toàn trên máy có Antigravity thật:
 // - Chrome ẩn, inject.js và daemon chạy với HOME giả: chúng đọc cổng CDP từ HOME/Library/Application Support/
@@ -27,7 +30,7 @@
 // - Ghi binding: sau khi bộ tiêm gắn, bộ chụp nghe đúng các binding mà bộ tiêm đã đặt (hằng *_BINDING của upstream,
 //   chỉ tên đã là hàm native trong trang) rồi mở lại trang, để bắt cả các lần gọi lúc khởi động.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -41,7 +44,8 @@ const UP = process.env.PRISM_UPSTREAM ?? path.join(WORK, "refs/obsidian-prism");
 const RUN = process.env.PRISM_RUN ?? path.join(WORK, "refs-run");
 const SHOTS = process.env.PRISM_SHOTS ?? path.join(WORK, "screens/verbatim/S0");
 const BASE = process.env.SYNCHRO_URL ?? "http://localhost:3300";
-const ONLY = process.env.PRISM_ONLY ?? "";
+const TREE = process.env.PRISM_TREE ? path.resolve(process.env.PRISM_TREE) : "";
+const ONLY = process.env.PRISM_ONLY ?? (TREE ? "B" : "");
 const REPLICA_PORT = 3390;
 const COPY = path.join(RUN, "obsidian-prism"), HOME = path.join(RUN, "home"), LOGS = path.join(RUN, "logs");
 const OUT = path.join(RUN, "inventory");
@@ -61,7 +65,14 @@ if (!existsSync(path.join(UP, ".antigravity/host-mirror/native.css"))) {
 }
 rmSync(COPY, { recursive: true, force: true });
 mkdirSync(COPY, { recursive: true });
-execFileSync("sh", ["-c", `git -C "${UP}" archive HEAD | tar -x -C "${COPY}"`]);
+if (TREE) {
+  // Bộ đệm bundle và config.json mà daemon ghi trong cây (bị .gitignore bỏ qua) không chép theo: bản chép bắt đầu như
+  // một bản cài mới.
+  cpSync(TREE, COPY, { recursive: true,
+    filter: (src) => !/^[/\\](\.bundle-cache(\.json)?|config\.json)$/.test(src.slice(TREE.length)) });
+} else {
+  execFileSync("sh", ["-c", `git -C "${UP}" archive HEAD | tar -x -C "${COPY}"`]);
+}
 const req = createRequire(path.join(COPY, "package.json"));
 const { createFreshInstallConfig } = req("./src/config/schema.cjs");
 const freshCfg = createFreshInstallConfig();
@@ -70,7 +81,8 @@ for (const d of [OUT, SHOTS, LOGS]) mkdirSync(d, { recursive: true });
 const cdp = req("./cdp.js");
 const bindingNames = await upstreamBindingNames(cdp, pathToFileURL(path.join(COPY, "src/daemon/constants.mjs")).href);
 const ctx = { base: BASE, convUrl: "", injectedCfg: freshCfg };
-const results = { upstreamCommit: head, at: new Date().toISOString(), freshConfig: freshCfg, bindingNames, states: {},
+const results = { upstreamCommit: head, source: TREE || `git archive ${head}`, at: new Date().toISOString(),
+  freshConfig: freshCfg, bindingNames, states: {},
   passes: {}, notes: [] };
 
 const shoot = async (tab, name, side) => {
@@ -193,7 +205,7 @@ try {
   log("Chrome cổng", chrome.port);
 
   // 4. periodic-demo.html trước khi có bộ tiêm (trang độc lập, chủ nhà giả riêng).
-  if (!ONLY || ONLY === "B") {
+  if ((!ONLY || ONLY === "B") && existsSync(path.join(COPY, "workbench/periodic-demo.html"))) {
     const demo = await chrome.newTab();
     await demo.P("Page.enable"); await demo.P("Runtime.enable");
     await demo.size(1440, 900);

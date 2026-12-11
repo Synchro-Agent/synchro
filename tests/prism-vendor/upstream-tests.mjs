@@ -1,0 +1,54 @@
+// Chạy nguyên văn các bộ test của upstream trên cây máy chủ vendored (vendor/obsidian-prism) — test vệ sinh:
+// bundle, pack-deflate-b91, bundle-cache-sharded-and-stat, v107-bundle-cache. Các tệp test không nằm trong cây
+// vendored (upstream không cài test/ cạnh chủ nhà), nên lấy từ bản clone upstream.
+//
+// Dựng thư mục tạm: <tạm>/tree = bản chép cây vendored, thêm test/<tên>.test.mjs của upstream và đúng một tệp không
+// có trong cây là tools/install-plugin.cjs (test v107 và một test của bundle dùng bộ cài upstream để chép cây vào một
+// thư mục plugin tạm; bộ cài không chạy trên Synchro). Thư mục tạm được `git init` vì test v107 A2-7 khẳng định cây
+// nguồn là kho git (nơi daemon không ghi bộ đệm), giống lúc upstream chạy test trong bản checkout của nó. Không tệp
+// nào bị sửa.
+//
+// Chạy: node tests/prism-vendor/upstream-tests.mjs [tên…]   (PRISM_UPSTREAM mặc định ../../refs/obsidian-prism)
+import { execFileSync, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const UP = path.resolve(process.env.PRISM_UPSTREAM ?? "../../refs/obsidian-prism");
+const TREE = path.resolve("vendor/obsidian-prism");
+const NAMES = process.argv.slice(2).length ? process.argv.slice(2)
+  : ["bundle", "pack-deflate-b91", "bundle-cache-sharded-and-stat", "v107-bundle-cache"];
+const FIXTURE_FILES = ["tools/install-plugin.cjs"];
+
+if (!fs.existsSync(path.join(UP, "cdp.js"))) {
+  console.error("Không có bản clone upstream ở", UP, "(đặt PRISM_UPSTREAM).");
+  process.exit(2);
+}
+const head = execFileSync("git", ["-C", UP, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "prism-upstream-tests-"));
+const stage = path.join(tmp, "tree"), home = path.join(tmp, "home");
+let status = 1;
+try {
+  // Bộ đệm bundle mà daemon có thể đã ghi trong cây vendored (bị .gitignore bỏ qua) không chép theo.
+  fs.cpSync(TREE, stage, { recursive: true,
+    filter: (src) => !/^[/\\](\.bundle-cache(\.json)?|config\.json)$/.test(src.slice(TREE.length)) });
+  fs.mkdirSync(path.join(stage, "test"));
+  fs.mkdirSync(home);
+  for (const n of NAMES) {
+    fs.copyFileSync(path.join(UP, "test", `${n}.test.mjs`), path.join(stage, "test", `${n}.test.mjs`));
+  }
+  for (const f of FIXTURE_FILES) {
+    fs.mkdirSync(path.dirname(path.join(stage, f)), { recursive: true });
+    fs.copyFileSync(path.join(UP, f), path.join(stage, f));
+  }
+  execFileSync("git", ["init", "-q"], { cwd: stage });
+  console.log(`upstream ${head.slice(0, 7)} · cây vendored ${TREE} · test: ${NAMES.join(", ")}`);
+  const r = spawnSync(process.execPath, ["--test", "--test-concurrency=1",
+    ...NAMES.map((n) => `test/${n}.test.mjs`)], {
+    cwd: stage, stdio: "inherit", env: { ...process.env, HOME: home, USERPROFILE: home }, timeout: 15 * 60_000 });
+  status = r.status ?? 1;
+  if (r.error) console.error("không chạy được node --test:", r.error.message);
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+process.exit(status);
