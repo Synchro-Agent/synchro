@@ -67,6 +67,10 @@ t.on("Network.requestWillBeSent", (p) => {
   catch (e) { body = String(p.request.postData); void e; }
   sent.push({ u: u.pathname + u.search, m: p.request.method, body });
 });
+// Trang /code chặn thật mọi nguồn ngoài bằng CSP: lời chặn nào xảy ra trong bài là một tính năng của Levitate (terminal,
+// Monaco, chạy Python / Node) không tải được.
+const csp = [];
+t.on("Log.entryAdded", (p) => { if (/Content Security Policy/.test(p.entry.text)) csp.push(p.entry.text.slice(0, 300)); });
 const count = (m, re) => sent.filter((r) => r.m === m && re.test(r.u)).length;
 const waitReq = async (m, re, n, ms, what) => {
   const t0 = Date.now();
@@ -75,6 +79,7 @@ const waitReq = async (m, re, n, ms, what) => {
 };
 
 try {
+  await P("Log.enable");
   await t.size(1440, 900);
   await P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: B });
   await P("Page.navigate", { url: B + "/code" });
@@ -98,6 +103,19 @@ try {
     "phiên mới có trong thanh bên");
   const w0 = await ev(`Math.round(${tid("cs-pane")}.getBoundingClientRect().width)`);
   ok(w0 >= 320 && w0 <= 1440 - 380, "khung bên phải có độ rộng hợp lệ", w0);
+  // Ảnh chỉ có giá trị khi terminal đã nối xong: đợi dấu nhắc của shell (hết "Đang bật workspace…"), gõ một lệnh và
+  // thấy kết quả của nó, rồi mới chụp.
+  const term = `[...${tid("bottom-terminal-panel")}.querySelectorAll(".tp-term")]
+    .find((e) => e.style.display !== "none")`;
+  const termText = `(${term}?.querySelector(".xterm-rows")?.textContent ?? "")`;
+  await until(`${termText}.includes("user@workspace") && !${term}?.querySelector(".tp-wait")`, 30000,
+    "dấu nhắc của shell trong Terminal");
+  ok(true, "Terminal hiện dấu nhắc của shell, không còn chờ workspace");
+  await click(`${term}?.querySelector(".xterm-screen")`, "màn hình terminal");
+  await t.type("echo levitate-$((40+2))");
+  await enter();
+  await until(`${termText}.includes("levitate-42")`, 15000, "kết quả lệnh trong Terminal");
+  ok(true, "gõ lệnh trong Terminal thì thấy kết quả của shell");
   await shot("terminal");
 
   console.log("— kéo đổi độ rộng, nhớ lại");
@@ -186,6 +204,10 @@ try {
   await click(tid("project-header"), "nút GitHub");
   await until(`!!document.querySelector(".gh-modal")`, 10000, "hộp repo GitHub");
   ok(await ev(`document.querySelector(".gh-modal").classList.contains("agy-dialog")`), "hộp repo dùng hộp thoại Prism");
+  // Chụp khi hộp đã đọc xong tài khoản GitHub (hết "Đang tải…"), không chụp giữa chừng.
+  await until(`![...document.querySelectorAll(".gh-modal .gh-note")].some((e) => /Đang tải/.test(e.textContent))`,
+    15000, "hộp repo tải xong");
+  await sleep(300);
   await shot("github");
   await esc(); await sleep(300);
   if (await has(".gh-modal")) await click(`document.querySelector(".gh-head .icon-btn")`, "đóng hộp repo");
@@ -348,6 +370,7 @@ try {
   ok(!(await has('[data-testid="cs-settings"]')) && !(await ev(`location.hash`)).startsWith("#settings"),
     "Esc đóng Cài đặt");
   ok(!(t.logs ?? []).length, "không có lỗi trong trang", t.logs);
+  ok(!csp.length, "CSP của /code không chặn tính năng nào của Levitate", csp);
 } catch (e) {
   ok(false, "lỗi khi chạy " + e.message);
   await shot("loi").catch((x) => console.log("không chụp được ảnh lỗi:", x.message));

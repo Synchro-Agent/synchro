@@ -177,7 +177,45 @@ export function startMockWs(port, root, secret) {
       return json(res, 404, { error: "Không có đường dẫn này" });
     } catch (e) { return json(res, e.code === 400 ? 400 : e instanceof BrowserError ? e.status : 500, { error: e.message }); }
   });
-  // Màn hình trình duyệt trực tiếp và tiện ích Chrome (vé ký HMAC như dịch vụ workspace thật); terminal chưa có ở bản giả lập.
+  // Terminal của phiên: bash thật của máy này trong thư mục phiên, qua PTY của pty.spawn (Python có sẵn trên macOS /
+  // Linux; lệnh `script` của macOS đòi stdin là tty nên không dùng được, gói PTY gốc thì phải biên dịch). Cỡ PTY đặt
+  // một lần bằng stty lúc mở theo cols / rows của vé; lệnh đổi cỡ sau đó bỏ qua vì pty.spawn không có đường đổi cỡ.
+  // Thẻ "Agent" (k = log) đọc đuôi nhật ký lệnh của agent như container thật.
+  const term = (ws, t, q) => {
+    const cwd = dirOf(t.u, t.d), home = dirOf(t.u);
+    fs.mkdirSync(path.join(home, ".synchro"), { recursive: true });
+    const rc = path.join(home, ".synchro", "bashrc");
+    fs.writeFileSync(rc, "PS1='\\[\\e[32m\\]user@workspace\\[\\e[0m\\]:\\[\\e[34m\\]\\w\\[\\e[0m\\]\\$ '\n");
+    const size = (n, lo, hi, d) => Math.max(lo, Math.min(Number(n) || d, hi)) | 0;
+    const stty = `stty cols ${size(q.get("cols"), 2, 500, 100)} rows ${size(q.get("rows"), 2, 300, 30)} 2>/dev/null`;
+    const sh = t.k === "log"
+      ? `${stty}; f="$HOME/.synchro/agent-${t.d}.log"; touch "$f"; ` +
+        `printf '\\033[2mNhật ký lệnh của agent trong phiên này\\033[0m\\r\\n'; exec tail -n 400 -f "$f"`
+      : `${stty}; exec bash --noprofile --rcfile "$HOME/.synchro/bashrc" -i`;
+    const env = { PATH: process.env.PATH, HOME: home, TERM: "xterm-256color", COLORTERM: "truecolor", LANG: "C.UTF-8",
+      BASH_SILENCE_DEPRECATION_WARNING: "1" };
+    const p = spawn("python3", ["-c", "import pty, sys; pty.spawn(sys.argv[1:])", "bash", "-c", sh],
+      { cwd, env, stdio: ["pipe", "pipe", "pipe"] });
+    const send = (b) => { if (ws.readyState === 1) ws.send(b, { binary: true }); };
+    p.stdout.on("data", send);
+    p.stderr.on("data", send);
+    p.on("error", (e) => {
+      try { ws.send(JSON.stringify({ error: e.message })); } catch { /* kết nối đã đóng, không còn ai để báo */ }
+      ws.close(1011, "error");
+    });
+    p.on("close", () => ws.close(1000, "exit"));
+    // Shell vừa thoát mà phím gõ còn tới: ống ghi báo EPIPE, kết nối sẽ đóng theo sự kiện close ở trên.
+    p.stdin.on("error", (e) => console.log("terminal giả lập: không ghi được phím gõ:", e.message));
+    ws.on("message", (m) => {
+      let j;
+      // Khung lạ (không phải JSON của terminal): bỏ qua như container thật.
+      try { j = JSON.parse(m.toString()); } catch { return; }
+      if (typeof j.i === "string" && p.stdin.writable) p.stdin.write(j.i);
+    });
+    ws.on("close", () => p.kill("SIGHUP"));
+  };
+  // Màn hình trình duyệt trực tiếp và tiện ích Chrome (vé ký HMAC như dịch vụ workspace thật).
+  const wssTerm = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024 });
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 * 1024 });
   const wssExt = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 * 1024 });
   const wssDesk = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024 });
@@ -187,6 +225,9 @@ export function startMockWs(port, root, secret) {
     if (t?.k === "ext" && url.pathname.replace(/^\/ws-agent/, "") === "/ext") return wssExt.handleUpgrade(req, sock, head, (ws) => relay.attach(ws, String(t.u), String(t.d)));
     if (t?.k === "desk" && url.pathname.replace(/^\/ws-agent/, "") === "/desk") {
       return wssDesk.handleUpgrade(req, sock, head, (ws) => desk.attach(ws, String(t.u), String(t.d)));
+    }
+    if ((t?.k === "term" || t?.k === "log") && url.pathname.replace(/^\/ws-agent/, "") === "/term") {
+      return wssTerm.handleUpgrade(req, sock, head, (ws) => term(ws, t, url.searchParams));
     }
     if (!CHROME || !t || t.k !== "screen" || url.pathname.replace(/^\/ws-agent/, "") !== "/screen") { sock.write("HTTP/1.1 401 Unauthorized\r\n\r\n"); return sock.destroy(); }
     wss.handleUpgrade(req, sock, head, (ws) => core.screen(ws, String(t.u)).catch((e) => { try { ws.send(JSON.stringify({ t: "error", error: e.message })); } catch {} ws.close(1011, "error"); }));
