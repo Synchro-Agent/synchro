@@ -1,4 +1,4 @@
-// Gốc ghép builder của Prism theo tài khoản (server/prismbuild.ts) và phép thay bước chặn (server/prismguard.ts).
+// Gốc ghép builder của Prism theo tài khoản (server/prismbuild.mjs) và phép thay bước chặn (server/prismguard.ts).
 // Chạy: node tests/api/code-prism-build.test.mjs (không cần Synchro giả lập; vài phút vì dựng bundle nhiều lần).
 //   PRISM_UPSTREAM=<bản clone upstream> (mặc định ../../refs/obsidian-prism): "cdp.js thật" là bản chép của bản clone;
 //   không có thì chép cây vendored (trùng byte với upstream, xem code-prism-vendor.test).
@@ -28,7 +28,8 @@ const ok = (c, n, x = "") => {
 // Tên máy Synchro cho phần 4 (allowedOriginHosts đọc APP_URL lúc nạp mô-đun).
 process.env.APP_URL = "https://synchro.net.nz";
 process.env.SYNCHRO_ALLOWED_ORIGINS = "levitate.example.org:8443";
-const { "server/prismbuild": B, "server/prismguard": G } = await loadTs(["server/prismbuild", "server/prismguard"]);
+const { "server/prismguard": G } = await loadTs(["server/prismguard"]);
+const B = await import("../../server/prismbuild.mjs");
 
 const TREE = path.resolve("vendor/obsidian-prism");
 const UP = path.resolve(process.env.PRISM_UPSTREAM ?? "../../refs/obsidian-prism");

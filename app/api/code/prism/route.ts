@@ -5,9 +5,11 @@
 //   GET  ?state=1  tình trạng đường truyền của chính tài khoản (tab, binding, phương thức CDP lạ, binding bị giữ).
 //   POST { k: "bind", tab, doc, name, payload }  trang gọi binding (Runtime.bindingCalled).
 //   POST { k: "ret", id, s, t, v, e }            giá trị của một biểu thức (Runtime.evaluate trả về).
+//   POST { k: "ctx", tab, doc, session }         phiên Levitate đang mở trong tab (số phiên hoặc null).
+//   POST { k: "migrate", tab, doc, entries }     chuyển một lần cấu hình Prism cũ trong trình duyệt vào config.json.
 import { AuthError, handle, sameOrigin } from "../../../../server/authstore";
 import {
-  bindingCall, hostFor, MAX_POST_BYTES, settleEval, transportState, type EvalResult,
+  bindingCall, hostFor, MAX_POST_BYTES, migrateLegacy, setTargetSession, settleEval, transportState, type EvalResult,
 } from "../../../../server/prismtransport";
 import { acctDir, codeUser, ID, pageHost } from "../../../../server/prismroute";
 
@@ -44,7 +46,9 @@ export const GET = handle(async (req) => {
           end();
         }
       };
-      const writer = (event: string, data: unknown) => send(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      const writer = Object.assign(
+        (event: string, data: unknown) => send(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`),
+        { end: () => end() });
       const ping = setInterval(() => send(": ping\n\n"), 20_000);
       let opened: ReturnType<typeof host.open> | null = null;
       const end = () => {
@@ -94,6 +98,21 @@ export const POST = handle(async (req) => {
     }
     await bindingCall(user.id, { tab, doc, name, payload: b.payload });
     return new Response(null, { status: 204 });
+  }
+  if (b?.k === "ctx") {
+    const tab = str(b.tab, 40), doc = str(b.doc, 40);
+    const session = b.session === null ? null : Number(b.session);
+    if (!ID.test(tab) || !ID.test(doc) || (session !== null && !(Number.isSafeInteger(session) && session > 0))) {
+      throw new AuthError("Yêu cầu không hợp lệ.", 400);
+    }
+    return Response.json({ ok: await setTargetSession(user.id, { tab, doc, session }) });
+  }
+  if (b?.k === "migrate") {
+    const e = b.entries;
+    if (!e || typeof e !== "object" || Array.isArray(e) || Object.keys(e).length > 200) {
+      throw new AuthError("Yêu cầu không hợp lệ.", 400);
+    }
+    return Response.json(await migrateLegacy(user.id, e as Record<string, unknown>));
   }
   if (b?.k === "ret") {
     const id = str(b.id, 40), s = b.s;

@@ -14,37 +14,23 @@
 //     dùng có tự đặt performanceMode không) và :136 nạp <rootDir>/i18n-locales.js. Trên PC hai tệp đó nằm cùng thư mục.
 // Mọi thứ không gắn với tài khoản (hằng số, schema, hàm nền tảng) lấy nguyên từ cdp.js. Kiểm thử
 // tests/api/code-prism-build.test.mjs so từng byte đầu ra với cdp.js thật chạy trong tiến trình con.
-import "server-only";
+//
+// Tệp JavaScript thuần (không qua bản dựng Next): daemon của mỗi tài khoản chạy trong một tiến trình Node riêng
+// (server/prismdaemon.mjs) và nạp thẳng tệp này; máy chủ Next chỉ dùng PRISM_TREE và cleanLocaleHint.
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-type Fn = (...a: unknown[]) => unknown;
-type Bag = Record<string, unknown>;
-/** Các factory upstream mà cdp.js ghép (cdp.js:10-35), cùng tên. */
-type Upstream = {
-  cdp: Bag;
-  fsSafe: { readPkgVersionSafe: (dir: string) => string };
-  createConfigStore: (o: { rootDir?: string; configFile?: string }) =>
-    Bag & { readConfig: Fn; readProjectPartitionsData: Fn };
-  createCh1Templates: (o: Bag) => Bag & { getInjectWrapperTemplate: Fn };
-  createCh1Compiler: (o: Bag) => Bag;
-  createInitialBundleCacheStats: () => Bag;
-  createBundleCache: (o: Bag) => Bag & { resolveCurrentBundleCodeHash: Fn };
-  createAllChannelBuilders: (o: Bag) => Bag;
-  createChannelRegistry: (o: Bag) => Bag;
-  teardown: { CHANNEL_TEARDOWN_MAP: Bag };
-};
-
 export const PRISM_TREE = () => path.join(process.cwd(), "vendor", "obsidian-prism");
 
-const loaded = new Map<string, Upstream>();
-function upstream(tree: string): Upstream {
+const loaded = new Map();
+/** Các factory upstream mà cdp.js ghép (cdp.js:10-35), cùng tên. */
+function upstream(tree) {
   const hit = loaded.get(tree);
   if (hit) return hit;
   // createRequire với đường dẫn lúc chạy: bản dựng Next không gói cây máy chủ, Node nạp nó như daemon nạp.
   const req = createRequire(path.join(tree, "cdp.js"));
-  const u: Upstream = {
+  const u = {
     cdp: req("./cdp.js"),
     fsSafe: req("./src/utils/fs-safe.cjs"),
     createConfigStore: req("./src/config/store.cjs").createConfigStore,
@@ -61,23 +47,25 @@ function upstream(tree: string): Upstream {
 }
 
 /** Gợi ý ngôn ngữ từ trình duyệt: chỉ nhận dạng thẻ ngôn ngữ (vd. vi-VN, zh-Hant-TW), không thì coi như không có. */
-export function cleanLocaleHint(raw: unknown): string {
+export function cleanLocaleHint(raw) {
   const s = typeof raw === "string" ? raw.trim() : "";
   return s.length <= 35 && /^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{1,8})*$/.test(s) ? s : "";
 }
 
 /** Thư mục "góc nhìn bản cài" cho createCh1Templates (lý do ở đầu tệp), nằm cạnh config.json của tài khoản để không
- *  bị dọn như thư mục tạm. Tạo lại liên kết khi đích đổi (vd. cây vendored ở đường dẫn khác sau một lần deploy). */
-function ch1View(tree: string, configFile: string): string {
+ *  bị dọn như thư mục tạm. Tạo lại liên kết khi đích đổi (vd. cây vendored ở đường dẫn khác sau một lần deploy).
+ *  Máy chủ gọi trước khi mở tiến trình daemon (tiến trình đó không được tạo liên kết); liên kết đã đúng thì không
+ *  làm gì. */
+export function ensureCh1View(tree, configFile) {
   const dir = path.join(path.dirname(configFile), ".prism-ch1-view");
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const link = (name: string, target: string) => {
+  const link = (name, target) => {
     const p = path.join(dir, name);
     let cur = "";
     try { cur = fs.readlinkSync(p); }
     catch (e) {
       // Chưa có liên kết là bình thường lần đầu; lỗi khác (vd. là tệp thường) thì xóa rồi tạo lại.
-      if ((e as NodeJS.ErrnoException).code !== "ENOENT") fs.rmSync(p, { force: true });
+      if (e?.code !== "ENOENT") fs.rmSync(p, { force: true });
     }
     if (cur === target) return;
     fs.rmSync(p, { force: true });
@@ -88,17 +76,12 @@ function ch1View(tree: string, configFile: string): string {
   return dir;
 }
 
-export type PrismBuildRoot = {
-  /** Mặt tiền cùng hình dạng module.exports của cdp.js, nhưng các phần gắn với tài khoản là của gốc này. */
-  cdp: Bag;
-  configFile: string;
-  localeHint: string;
-  /** Các thể hiện upstream, để kiểm thử và để bộ giao (bước sau) dùng đúng đối tượng. */
-  parts: { configStore: Bag; ch1Templates: Bag; ch1Compiler: Bag; bundleCache: Bag; allBuilders: Bag; registry: Bag };
-};
-
-/** Ghép một gốc builder: configFile là config.json của tài khoản, localeHint là navigator.language của trang. */
-export function createPrismBuildRoot(o: { configFile: string; localeHint?: string; tree?: string }): PrismBuildRoot {
+/**
+ * Ghép một gốc builder: configFile là config.json của tài khoản, localeHint là navigator.language của trang. Trả
+ * { cdp, configFile, localeHint, parts }: cdp là mặt tiền cùng hình dạng module.exports của cdp.js nhưng các phần gắn
+ * với tài khoản là của gốc này; parts là các thể hiện upstream (kiểm thử và bộ giao dùng đúng đối tượng).
+ */
+export function createPrismBuildRoot(o) {
   const tree = path.resolve(o.tree ?? PRISM_TREE());
   const configFile = path.resolve(o.configFile);
   const localeHint = cleanLocaleHint(o.localeHint);
@@ -110,12 +93,12 @@ export function createPrismBuildRoot(o: { configFile: string; localeHint?: strin
   // Không có gợi ý thì trả chuỗi rỗng (builder tự rơi về 'en'), không dùng ngôn ngữ của máy chủ.
   const detectSystemUiLocale = () => localeHint;
   const bundleStats = U.createInitialBundleCacheStats();
-  let bundleCache: (Bag & { resolveCurrentBundleCodeHash: Fn }) | null = null;
+  let bundleCache = null;
   const ch1Templates = U.createCh1Templates({
-    rootDir: ch1View(tree, configFile),
+    rootDir: ensureCh1View(tree, configFile),
     pluginVersion: PLUGIN_VERSION,
     readConfig: configStore.readConfig,
-    resolveCurrentBundleCodeHash: () => bundleCache!.resolveCurrentBundleCodeHash(),
+    resolveCurrentBundleCodeHash: () => bundleCache.resolveCurrentBundleCodeHash(),
     detectSystemUiLocale,
   });
   const ch1Compiler = U.createCh1Compiler({
@@ -146,10 +129,10 @@ export function createPrismBuildRoot(o: { configFile: string; localeHint?: strin
   });
   // Mặt tiền: mỗi khóa mà cdp.js xuất, nếu một thể hiện của gốc này có khóa cùng tên thì lấy của gốc này (cdp.js xuất
   // chúng dưới đúng tên đó: cdp.js:202-234), còn lại (hằng số, hàm nền tảng) là chính giá trị của cdp.js.
-  const own: Bag = {
+  const own = {
     ...configStore, ...ch1Compiler, ...ch1Templates, ...bundleCache, ...allBuilders, ...registry, detectSystemUiLocale,
   };
-  const cdp: Bag = {};
+  const cdp = {};
   for (const k of Object.keys(U.cdp)) cdp[k] = Object.prototype.hasOwnProperty.call(own, k) ? own[k] : U.cdp[k];
   return {
     cdp, configFile, localeHint,

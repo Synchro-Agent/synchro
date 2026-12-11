@@ -1,58 +1,33 @@
 // Đường truyền thay CDP của Levitate. Trên PC, daemon của Obsidian Prism nối vào cửa sổ Antigravity bằng Chrome
-// DevTools
-// Protocol: chạy biểu thức trong trang (Runtime.evaluate), đặt hàm binding để trang gọi ngược (Runtime.addBinding →
-// Runtime.bindingCalled), đặt script chạy đầu mỗi lần tải trang (Page.addScriptToEvaluateOnNewDocument). Levitate là
-// chủ
-// nhà, nên daemon upstream chạy NGUYÊN VĂN trong máy chủ Synchro (một thể hiện PrismDaemon cho mỗi tài khoản, từ
-// vendor/obsidian-prism) và nói chuyện với từng tab /code qua đúng các phương thức đó. Ở đây chỉ có phần "trình duyệt":
+// DevTools Protocol: chạy biểu thức trong trang (Runtime.evaluate), đặt hàm binding để trang gọi ngược
+// (Runtime.addBinding → Runtime.bindingCalled), đặt script chạy đầu mỗi lần tải trang
+// (Page.addScriptToEvaluateOnNewDocument). Levitate là chủ nhà, nên daemon upstream chạy NGUYÊN VĂN trên máy chủ
+// Synchro, mỗi tài khoản một tiến trình (server/codeprism.ts, server/prismdaemon.mjs), và nói chuyện với từng tab /code
+// qua đúng các phương thức đó. Ở đây chỉ có phần "trình duyệt":
 //   - mỗi tab /code là một đích (target); daemon nối vào bằng CdpSession của chính upstream (src/cdp/transport.cjs),
-// chỉ
-//     khác ổ cắm bên dưới: thay WebSocket tới cổng gỡ lỗi là một ổ cắm trong bộ nhớ trả lời bằng tab qua SSE + POST;
+//     chỉ khác ổ cắm bên dưới: thay WebSocket tới cổng gỡ lỗi là kênh IPC tới tiến trình daemon, trả lời bằng tab qua
+//     SSE + POST;
 //   - Runtime.evaluate: biểu thức đặt vào kho một lần dùng, id đẩy qua SSE, trang nạp <script src> chứa đúng biểu thức
 //     đó bọc ngoài bằng __synPrismRet(id, cờ, function(){return (BIỂU THỨC)}), rồi POST giá trị về (Promise thì chờ);
 //   - Runtime.addBinding: trang định nghĩa window.<tên>(chuỗi) gửi lên; máy chủ phát Runtime.bindingCalled;
 //   - Page.addScriptToEvaluateOnNewDocument: ghi lại, lần tải sau trang nạp chúng trước mọi script của chính trang;
 //   - sự kiện ngữ cảnh và điều hướng (executionContextCreated/Destroyed/Cleared, frameNavigated, domContentLoaded,
 //     loadEventFired) phát theo vòng đời tài liệu của tab, như Chrome phát.
-// Phương thức khác trả lỗi "wasn't found" như Chrome và được ghi lại (unknownMethods) để kiểm kê.
+// Phương thức khác trả lỗi "wasn't found" như Chrome và được ghi lại (unknownMethods) để kiểm kê. Binding nào được
+// chuyển cho bộ xử lý upstream là việc của tiến trình daemon (bảng định tuyến ở server/prismdaemon.mjs).
 //
-// Phần thay cho vòng lặp daemon (daemon-loop.mjs: tìm cổng, liệt kê trang, khởi động lại Antigravity, đồng bộ lối tắt)
-// chỉ là: tab mở thì attachTarget, tab đóng thì đóng phiên, và định kỳ verifyAndHealEntry từng tab với khoảng nghỉ do
-// chính DaemonLoop._computeNextPollDelayMs tính. Không gọi daemon.start(): start() chạm máy (khóa pid, máy chủ ảnh nền,
-// dọn cửa sổ Wallpaper Engine, theo dõi tệp cổng) mà trên máy chủ Synchro không có nghĩa.
-//
-// Binding: daemon nhận mọi binding mà trang gọi, nhưng ở bước này đường truyền chỉ chuyển binding cài đặt
-// (__agPrismSetting và tên cũ __agClaudeStyleSetting). Các binding khác (Dock, Repo, Usage, Metrics, InlineDiff, Omni…)
-// chạy mã upstream đọc tệp, chạy lệnh hệ điều hành hay gọi mạng trên MÁY CHẠY DAEMON, tức máy chủ Synchro; chúng chỉ
-// được
-// chuyển khi nối kèm các điểm cắm an toàn của upstream cho từng cầu. Lần gọi bị giữ được ghi lại (heldBindings).
+// Mỗi đích còn mang phiên Levitate đang mở trong tab (trang báo khi đổi phiên), như daemon trên PC biết workspace của
+// từng cửa sổ.
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { Script } from "node:vm";
-import { cleanLocaleHint, createPrismBuildRoot, PRISM_TREE, type PrismBuildRoot } from "./prismbuild";
+import { AccountDaemon, type DaemonMsg } from "./codeprism";
+import { cleanLocaleHint, PRISM_TREE } from "./prismbuild.mjs";
 import { guardForPage } from "./prismguard";
 
 type Json = Record<string, unknown>;
-/** Phần của PrismDaemon mà đường truyền dùng (src/daemon/index.mjs). */
-type Daemon = {
-  _cdp: unknown; running: boolean;
-  logger: { logFile: string; log: (m: string) => void };
-  sessionRegistry: { sessions: Map<string, Entry> };
-  channelOrchestrator: { services: { markStarted: () => void } };
-  daemonLoop: { _computeNextPollDelayMs: () => number };
-  attachTarget: (t: Json) => Promise<Entry | null>;
-  verifyAndHealEntry: (e: Entry, force?: boolean) => Promise<unknown>;
-  stop: (clean?: boolean, o?: Json) => Promise<void>;
-  log: (m: string) => void;
-};
-type Entry = { session: { closed: boolean; close: () => void }; pageId?: string };
-type Upstream = { PrismDaemon: new (o: Json) => Daemon; CdpSession: new (ws: unknown) => unknown;
-  createFreshInstallConfig: () => Json; settingBindings: Set<string> };
-
 /** Lỗi trả về cho phiên CDP, cùng mã Chrome dùng. */
 class CdpError extends Error {
   constructor(readonly code: number, message: string) { super(message); }
@@ -66,8 +41,12 @@ export const MAX_POST_BYTES = 4 * 1024 * 1024;
 const MAX_TABS_PER_USER = 12;
 // Tab tải lại thì SSE cũ đóng trước khi trang mới mở SSE: giữ đích một lúc như Chrome giữ target qua lần điều hướng.
 const NAV_GRACE_MS = 20_000;
-// Không còn tab nào thì giải phóng thể hiện daemon của tài khoản sau khoảng này.
+// Không còn tab nào thì dừng tiến trình daemon của tài khoản sau khoảng này.
 const IDLE_RELEASE_MS = 10 * 60_000;
+// Tiến trình daemon chết bất thường khi còn tab: mở lại, tối đa chừng này lần trong RESTART_WINDOW_MS (tránh vòng
+// chết liên tục).
+const MAX_RESTARTS = 3;
+const RESTART_WINDOW_MS = 5 * 60_000;
 // Biểu thức chưa được trang nạp sau khoảng này thì bỏ khỏi kho (bên gọi đã hết hạn chờ từ trước).
 const EVAL_TTL_MS = 60_000;
 
@@ -75,36 +54,14 @@ type Job = {
   id: string; uid: string; target: Target; doc: string; script: string; returnByValue: boolean;
   resolve: (r: Json) => void; reject: (e: Error) => void; timer: NodeJS.Timeout; served: boolean; at: number;
 };
-type Writer = (event: string, data: unknown) => void;
+/** Gửi một sự kiện SSE cho tài liệu; end (nếu có) đóng kết nối SSE đó. */
+type Writer = ((event: string, data: unknown) => void) & { end?: () => void };
 
 // exprKind: vị trí chèn `return` theo mã băm của mã gửi trang (-1: là biểu thức, -2: chạy nguyên văn).
 type G = { __synPrism?: { hosts: Map<string, Promise<Host>>; jobs: Map<string, Job>; exprKind: Map<string, number> } };
 const g = globalThis as unknown as G;
 // Trạng thái dùng chung giữa các route (mỗi route có thể là một gói riêng của Next).
 const S = (g.__synPrism ??= { hosts: new Map(), jobs: new Map(), exprKind: new Map() });
-
-const loaded = new Map<string, Promise<Upstream>>();
-function upstream(tree: string): Promise<Upstream> {
-  let p = loaded.get(tree);
-  if (!p) {
-    p = (async () => {
-      const req = createRequire(path.join(tree, "cdp.js"));
-      const schema = req("./src/config/schema.cjs") as { createFreshInstallConfig: () => Json;
-        SETTING_BINDING: string; LEGACY_SETTING_BINDING: string };
-      const transport = req("./src/cdp/transport.cjs") as { CdpSession: new (ws: unknown) => unknown };
-      // Daemon là ESM; nạp lúc chạy bằng đường dẫn tệp để bản dựng Next không gói cây máy chủ.
-      const url = pathToFileURL(path.join(tree, "src", "daemon", "index.mjs")).href;
-      const mod = (await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url)) as
-        { PrismDaemon: Upstream["PrismDaemon"] };
-      return { PrismDaemon: mod.PrismDaemon, CdpSession: transport.CdpSession,
-        createFreshInstallConfig: schema.createFreshInstallConfig,
-        settingBindings: new Set([schema.SETTING_BINDING, schema.LEGACY_SETTING_BINDING]) };
-    })();
-    loaded.set(tree, p);
-    p.catch((e: unknown) => { loaded.delete(tree); console.error("[prism] không nạp được daemon upstream", e); });
-  }
-  return p;
-}
 
 type AstNode = { type: string; start: number; end: number; body?: AstNode[] | AstNode; expression?: AstNode };
 type Acorn = { parse: (src: string, o: Record<string, unknown>) => AstNode };
@@ -165,13 +122,17 @@ export function functionBody(src: string): string {
   return `${src.slice(0, at)}return ${src.slice(at)}`;
 }
 
-/** Ổ cắm trong bộ nhớ có đúng phần giao diện WebSocket mà CdpSession của upstream dùng. */
+/**
+ * Một phiên CDP trên một đích. Phiên của tiến trình daemon (sid) đi qua IPC: tin gửi xuống phiên được chuyển cho tiến
+ * trình. Không có sid (kiểm thử trong cùng tiến trình) thì là ổ cắm trong bộ nhớ có đúng phần giao diện WebSocket mà
+ * CdpSession của upstream dùng.
+ */
 class Socket {
   private ls = new Map<string, Set<{ f: (e: unknown) => void; once: boolean }>>();
   closed = false;
   page = false;
   runtime = false;
-  constructor(private t: Target) {}
+  constructor(private t: Target, readonly sid?: number) {}
   addEventListener(type: string, f: (e: unknown) => void, o?: { once?: boolean }) {
     let s = this.ls.get(type);
     if (!s) this.ls.set(type, (s = new Set()));
@@ -181,6 +142,11 @@ class Socket {
     for (const h of this.ls.get(type) ?? []) if (h.f === f) this.ls.get(type)!.delete(h);
   }
   private fire(type: string, e: unknown) {
+    if (this.sid !== undefined) {
+      if (type === "message") this.t.host.daemon.post({ t: "msg", sid: this.sid, data: (e as { data: string }).data });
+      else if (type === "close") this.t.host.daemon.post({ t: "sclose", sid: this.sid });
+      return;
+    }
     for (const h of [...(this.ls.get(type) ?? [])]) {
       if (h.once) this.ls.get(type)!.delete(h);
       try { h.f(e); } catch (err) { console.error("[prism] lỗi trong bộ nghe CDP", type, err); }
@@ -208,6 +174,11 @@ class Socket {
     this.t.sockets.delete(this);
     this.fire("close", {});
   }
+  /** Daemon tự đóng phiên: không báo ngược lại cho nó. */
+  dropped() {
+    this.closed = true;
+    this.t.sockets.delete(this);
+  }
 }
 
 /** Một tab /code, nhìn từ daemon như một target CDP loại page. */
@@ -221,6 +192,8 @@ class Target {
   url = "";
   title = "";
   pageHost = "";
+  /** Phiên Levitate đang mở trong tab (null: chưa mở phiên nào). */
+  session: number | null = null;
   writer: Writer | null = null;
   bindings = new Set<string>();
   newDoc = new Map<string, string>();
@@ -256,8 +229,8 @@ class Target {
   /** Gửi một sự kiện xuống trang qua SSE (không có tài liệu sống thì bỏ: trang mới sẽ nhận trạng thái đủ khi chào). */
   push(event: string, data: unknown) { this.writer?.(event, data); }
 
-  socket(): Socket {
-    const s = new Socket(this);
+  socket(sid?: number): Socket {
+    const s = new Socket(this, sid);
     this.sockets.add(s);
     return s;
   }
@@ -329,8 +302,19 @@ class Target {
     const head = `__synPrismRet(${JSON.stringify(id)},${flags},function(){`;
     const script = `${head}${functionBody(body)}});\n`;
     return new Promise<Json>((resolve, reject) => {
-      const timer = setTimeout(() => this.host.dropJob(id, new CdpError(-32000, "Execution context was destroyed.")),
-        EVAL_TTL_MS);
+      const timer = setTimeout(() => {
+        const unserved = S.jobs.get(id)?.served === false;
+        this.host.dropJob(id, new CdpError(-32000, "Execution context was destroyed."));
+        // Trang không nạp biểu thức suốt EVAL_TTL_MS: kết nối SSE của tài liệu đó đã đứt mà máy chủ không được báo
+        // (đứt mạng không có gói đóng). Xử lý như SSE đóng, để daemon thôi soát một trang đã đi (và tiến trình của tài
+        // khoản được dừng khi rảnh); trang còn sống thì EventSource tự nối lại cùng doc và daemon giao lại.
+        const w = this.writer;
+        if (unserved && this.doc === doc && w) {
+          console.info("[prism] tài liệu không nạp biểu thức, coi như SSE đã đóng", this.id);
+          this.disconnectDoc(doc, w);
+          w.end?.();
+        }
+      }, EVAL_TTL_MS);
       S.jobs.set(id, { id, uid: this.host.uid, target: this, doc, script, returnByValue: Boolean(p.returnByValue),
         resolve, reject, timer, served: false, at: Date.now() });
       this.push("ev", { id });
@@ -360,6 +344,7 @@ class Target {
       this.emit("page", "Page.loadEventFired", { timestamp: ts });
     }
     for (const f of this.waitDoc.splice(0)) f();
+    this.host.syncTargets();
     return this.ctx;
   }
 
@@ -377,17 +362,13 @@ class Target {
       this.host.dropJob(j.id, new CdpError(-32000, "Execution context was destroyed."));
     }
     this.grace = setTimeout(() => this.host.closeTarget(this), NAV_GRACE_MS);
+    this.host.syncTargets();
   }
 
   /** Trang gọi một binding. Chỉ binding daemon đã đặt và còn nghe, đúng tài liệu hiện tại. */
   bindingCalled(doc: string, name: string, payload: string) {
     if (this.closed || doc !== this.doc || !this.bindings.has(name)) return;
     this.host.noteCall(name, payload);
-    if (!this.host.forwarded(name)) {
-      if (!this.host.heldBindings.has(name)) console.info("[prism] binding chưa nối ở máy chủ, giữ lại:", name);
-      this.host.heldBindings.add(name);
-      return;
-    }
     this.emit("runtime", "Runtime.bindingCalled", { name, payload, executionContextId: this.ctx });
   }
 
@@ -403,18 +384,18 @@ class Target {
   }
 }
 
-/** Thể hiện daemon upstream của một tài khoản và các tab /code của nó. */
+/** Các tab /code của một tài khoản và tiến trình daemon upstream của nó. */
 class Host {
   targets = new Map<string, Target>();
   unknownMethods = new Set<string>();
-  heldBindings = new Set<string>();
-  private attaching = new Set<string>();
   private ctxSeq = 0;
-  private healTimer: NodeJS.Timeout | null = null;
   private idleTimer: NodeJS.Timeout | null = null;
   private stopped = false;
-  constructor(readonly uid: string, readonly acctDir: string, readonly localeHint: string,
-    readonly root: PrismBuildRoot, readonly daemon: Daemon, private settingBindings: Set<string>) {}
+  private restarts: number[] = [];
+  constructor(readonly uid: string, readonly acctDir: string, readonly localeHint: string, readonly tree: string,
+    public daemon: AccountDaemon) {
+    this.wire(daemon);
+  }
 
   /** Các lần trang gọi binding gần đây (tên, hành động, cỡ), cho kiểm kê: không giữ nội dung. */
   calls: { t: number; name: string; action: string; bytes: number }[] = [];
@@ -425,14 +406,65 @@ class Host {
       action = typeof j.action === "string" ? j.action : typeof j.key === "string" ? "set:" + j.key : "";
     } catch (e) {
       action = "(payload không phải JSON)";
-      console.info("[prism] payload binding không phải JSON", name, e);
+      console.info("[prism] payload binding không phải JSON", name, (e as Error).message);
     }
     this.calls.push({ t: Date.now(), name, action, bytes: payload.length });
     if (this.calls.length > 200) this.calls.splice(0, this.calls.length - 200);
   }
   nextCtx() { return ++this.ctxSeq; }
-  forwarded(name: string) { return this.settingBindings.has(name); }
   liveTabs() { return [...this.targets.values()].filter((t) => !t.closed).length; }
+
+  /** Tin từ tiến trình daemon: phiên CDP mở / gửi lệnh / đóng. */
+  private wire(d: AccountDaemon) {
+    const socks = new Map<number, Socket>();
+    d.on((m: DaemonMsg) => {
+      if (d !== this.daemon) return;
+      if (m.t === "sopen") {
+        const t = [...this.targets.values()].find((x) => x.wsUrl === m.wsUrl && !x.closed);
+        if (!t) { d.post({ t: "sclose", sid: m.sid }); return; }
+        socks.set(m.sid, t.socket(m.sid));
+      } else if (m.t === "send") {
+        const s = socks.get(m.sid);
+        if (!s || s.closed) return;
+        try { s.send(m.raw); }
+        catch (e) { console.info("[prism] phiên đã đóng", (e as Error).message); }
+      } else if (m.t === "sclose") {
+        socks.get(m.sid)?.dropped();
+        socks.delete(m.sid);
+      }
+    });
+    d.onExit(() => {
+      for (const s of socks.values()) s.dropped();
+      socks.clear();
+      if (d === this.daemon) void this.restart();
+    });
+  }
+
+  /** Tiến trình daemon chết khi còn tab: mở lại như một lần daemon upstream khởi động lại, rồi báo lại các tab. */
+  private async restart() {
+    if (this.stopped) return;
+    const now = Date.now();
+    this.restarts = this.restarts.filter((x) => now - x < RESTART_WINDOW_MS);
+    if (this.liveTabs() === 0 || this.restarts.length >= MAX_RESTARTS) {
+      console.error("[prism] daemon của tài khoản dừng, không mở lại", this.uid.slice(0, 8), this.restarts.length);
+      if ((await S.hosts.get(this.uid)?.catch(() => null)) === this) S.hosts.delete(this.uid);
+      await this.stop();
+      return;
+    }
+    this.restarts.push(now);
+    const d = new AccountDaemon({ uid: this.uid, acctDir: this.acctDir, tree: this.tree, localeHint: this.localeHint });
+    this.daemon = d;
+    this.wire(d);
+    try { await d.start(); this.syncTargets(); }
+    catch (e) { console.error("[prism] mở lại daemon hỏng", e); }
+  }
+
+  /** Báo tiến trình daemon danh sách tab (như danh sách trang daemon upstream liệt kê từ cổng gỡ lỗi). */
+  syncTargets() {
+    const list = [...this.targets.values()].filter((t) => !t.closed)
+      .map((t) => ({ desc: t.descriptor(), live: Boolean(t.doc) }));
+    this.daemon.post({ t: "targets", list });
+  }
 
   dropJob(id: string, err: Error) {
     const j = S.jobs.get(id);
@@ -442,7 +474,7 @@ class Host {
     j.reject(err);
   }
 
-  /** Mở (hoặc nối lại) tab: tạo đích nếu chưa có rồi gắn daemon vào. Trả { tab, ctx } — tab có thể là id mới khi id cũ
+  /** Mở (hoặc nối lại) tab: tạo đích nếu chưa có rồi báo daemon. Trả { tab, ctx } — tab có thể là id mới khi id cũ
    *  đang có một tài liệu khác sống (tab nhân bản mang cùng sessionStorage). */
   open(o: { tab: string; doc: string; url: string; title: string; pageHost: string; writer: Writer }) {
     if (this.idleTimer) { clearTimeout(this.idleTimer); this.idleTimer = null; }
@@ -458,64 +490,26 @@ class Host {
       this.targets.set(tab, t);
     }
     const ctx = t.connectDoc(o);
-    this.scheduleHeal(0);
     return { tab, ctx, target: t };
   }
 
   closeTarget(t: Target) {
     t.close();
     if (this.targets.get(t.id) === t) this.targets.delete(t.id);
+    this.syncTargets();
     if (this.liveTabs() === 0 && !this.idleTimer && !this.stopped) {
       this.idleTimer = setTimeout(() => void releaseHost(this), IDLE_RELEASE_MS);
       this.idleTimer.unref?.();
     }
   }
 
-  /** Vòng soát định kỳ: verifyAndHealEntry từng tab đang gắn, khoảng nghỉ theo DaemonLoop của upstream. */
-  scheduleHeal(delayMs?: number) {
-    if (this.stopped) return;
-    if (this.healTimer) clearTimeout(this.healTimer);
-    let next = delayMs;
-    if (next === undefined) {
-      try { next = this.daemon.daemonLoop._computeNextPollDelayMs(); }
-      catch (e) { console.error("[prism] tính khoảng soát hỏng", e); next = 3000; }
-    }
-    this.healTimer = setTimeout(() => void this.heal(), next);
-    this.healTimer.unref?.();
-  }
-  // Như một vòng của DaemonLoop upstream sau khi liệt kê trang: target chưa có phiên thì attachTarget, có rồi thì
-  // verifyAndHealEntry; phiên của target đã đi thì đóng. Phiên daemon tự đóng (vd. soát hỏng giữa hai lần tải trang)
-  // được gắn lại ở vòng sau, như upstream gắn lại khi trang vẫn còn trong danh sách.
-  private async heal() {
-    this.healTimer = null;
-    if (this.stopped) return;
-    const reg = this.daemon.sessionRegistry;
-    const live = [...this.targets.values()].filter((t) => !t.closed && t.doc);
-    const urls = new Set([...this.targets.values()].filter((t) => !t.closed).map((t) => t.wsUrl));
-    for (const [wsUrl, e] of reg.sessions) {
-      if (!urls.has(wsUrl)) { e.session.close(); reg.sessions.delete(wsUrl); }
-    }
-    const res = await Promise.allSettled(live.map((t) => {
-      const e = reg.sessions.get(t.wsUrl);
-      if (e && !e.session.closed) return this.daemon.verifyAndHealEntry(e);
-      if (this.attaching.has(t.wsUrl)) return null;
-      const p = this.daemon.attachTarget(t.descriptor()).finally(() => this.attaching.delete(t.wsUrl));
-      this.attaching.add(t.wsUrl);
-      return p;
-    }));
-    for (const r of res) if (r.status === "rejected") console.error("[prism] gắn hoặc soát tab hỏng", r.reason);
-    if (this.liveTabs() > 0) this.scheduleHeal();
-  }
-
   async stop() {
     if (this.stopped) return;
     this.stopped = true;
-    if (this.healTimer) clearTimeout(this.healTimer);
     if (this.idleTimer) clearTimeout(this.idleTimer);
     for (const t of this.targets.values()) t.close();
     this.targets.clear();
-    // Đúng lối dừng của chế độ --once của upstream: không lưu trữ hội thoại khi thoát.
-    await this.daemon.stop(false, { skipAutoArchive: true });
+    await this.daemon.stop();
   }
 }
 
@@ -525,89 +519,11 @@ async function releaseHost(h: Host) {
   await h.stop().catch((e: unknown) => console.error("[prism] dừng daemon hỏng", e));
 }
 
-// Tệp và thư mục daemon tự ghi trong thư mục cài (rootDir): cấu hình, bộ đệm bundle, nhật ký, khóa pid, bản sao lưu,
-// gói tải thêm, bộ đệm cảnh. Thư mục cài của tài khoản giữ chúng thật; mọi thứ khác là liên kết tới cây vendored.
-const OWN_FILES = new Set(["config.json", ".bundle-cache.json", ".bundle-cache", "daemon.log", "daemon.log.1",
-  ".daemon.pid", "backups", "dlc", ".cache", ".git", ".prism-ch1-view"]);
-
-/**
- * Thư mục cài Prism của tài khoản. Trên PC, Prism cài vào một thư mục (mã + config.json + tệp trạng thái) và daemon
- * đọc ghi mọi thứ tương đối với thư mục đó (vd. channel-orchestrator ghi <rootDir>/config.json). Ở đây mỗi tài khoản
- * có một thư mục như vậy: tệp trạng thái là của tài khoản, còn mã là liên kết tới cây vendored dùng chung (không chép,
- * không sửa). Liên kết được làm lại khi cây vendored đổi chỗ (vd. sau một lần deploy).
- */
-export function ensureInstallView(acctDir: string, tree: string) {
-  fs.mkdirSync(acctDir, { recursive: true, mode: 0o700 });
-  const names = new Set(fs.readdirSync(tree).filter((n) => !OWN_FILES.has(n)));
-  for (const n of fs.readdirSync(acctDir)) {
-    if (OWN_FILES.has(n) || names.has(n)) continue;
-    // Liên kết tới tệp mà bản vendored mới không còn: bỏ, như bộ cài upstream dọn tệp cũ khi nâng cấp.
-    if (fs.lstatSync(path.join(acctDir, n)).isSymbolicLink()) fs.rmSync(path.join(acctDir, n), { force: true });
-  }
-  for (const n of names) {
-    const p = path.join(acctDir, n), target = path.join(tree, n);
-    let cur = "";
-    try { cur = fs.readlinkSync(p); }
-    catch (e) {
-      // Chưa có là bình thường lần đầu; có mà không phải liên kết thì là thứ lạ trong thư mục cài: thay bằng liên kết.
-      if ((e as NodeJS.ErrnoException).code !== "ENOENT") fs.rmSync(p, { recursive: true, force: true });
-    }
-    if (cur === target) continue;
-    fs.rmSync(p, { force: true });
-    fs.symlinkSync(target, p);
-  }
-}
-
-/** config.json của tài khoản: chưa có thì tạo như bộ cài upstream tạo cho bản cài mới (tools/install-plugin.cjs). */
-export function ensureAccountConfig(acctDir: string, fresh: () => Json): string {
-  const file = path.join(acctDir, "config.json");
-  fs.mkdirSync(acctDir, { recursive: true, mode: 0o700 });
-  if (!fs.existsSync(file)) {
-    const tmp = `${file}.${process.pid}.${rid(6)}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(fresh(), null, 2) + "\n", { mode: 0o600 });
-    fs.renameSync(tmp, file);
-  }
-  return file;
-}
-
-// Điểm cắm của Omni (vendor/omni-viewer/omni-server.mjs: execHooks): trên máy chủ Synchro không mở thư mục hay ứng
-// dụng của hệ điều hành; có hook thì upstream không tự gọi open/explorer/xdg-open.
-const NO_OS_EXEC = {
-  revealInFolder: async () => { throw new Error("Không áp dụng trên web: máy chủ không mở thư mục."); },
-  openExternal: async () => { throw new Error("Không áp dụng trên web: máy chủ không mở ứng dụng ngoài."); },
-};
-
 async function createHost(o: { uid: string; acctDir: string; localeHint: string; tree: string }): Promise<Host> {
-  const U = await upstream(o.tree);
-  ensureInstallView(o.acctDir, o.tree);
-  const configFile = ensureAccountConfig(o.acctDir, U.createFreshInstallConfig);
-  const root = createPrismBuildRoot({ configFile, localeHint: o.localeHint, tree: o.tree });
-  let host: Host | null = null;
-  // Phần "phiên" của cdp.js (src/cdp/transport.cjs) thay bằng đường truyền: CdpSession chính là lớp của upstream, ổ
-  // cắm bên dưới là của Levitate. Không có phiên mức trình duyệt (khám phá target): tab tự báo khi mở và đóng.
-  const CdpSession = {
-    connect: async (wsUrl: string) => {
-      const t = host && [...host.targets.values()].find((x) => x.wsUrl === wsUrl && !x.closed);
-      if (!t) throw new Error("CDP connect failed");
-      return new U.CdpSession(t.socket());
-    },
-  };
-  const cdp = {
-    ...root.cdp,
-    CdpSession,
-    listPages: async () => (host ? [...host.targets.values()].filter((t) => !t.closed).map((t) => t.descriptor()) : []),
-    listSwarmTargets: async () => [],
-    getBrowserWsUrl: async () => null,
-  };
-  // rootDir là thư mục cài của tài khoản: cấu hình, nhật ký, bộ đệm của daemon ghi vào đó, không vào cây vendored.
-  const daemon = new U.PrismDaemon({
-    rootDir: o.acctDir, enableAutoUpdateTimer: false, enableStorageGuardTimer: false, omniExecHooks: NO_OS_EXEC,
-  });
-  daemon._cdp = cdp;
-  daemon.channelOrchestrator.services.markStarted();
-  daemon.running = true;
-  host = new Host(o.uid, o.acctDir, o.localeHint, root, daemon, U.settingBindings);
-  return host;
+  const d = new AccountDaemon(o);
+  try { await d.start(); }
+  catch (e) { d.kill(); throw e; }
+  return new Host(o.uid, o.acctDir, o.localeHint, o.tree, d);
 }
 
 /** Thể hiện daemon của tài khoản (tạo khi tab đầu tiên mở). Ngôn ngữ gợi ý chỉ đổi khi chưa tab nào mở. */
@@ -617,7 +533,7 @@ export async function hostFor(o: { uid: string; acctDir: string; localeHint?: st
   const cur = S.hosts.get(o.uid);
   if (cur) {
     const h = await cur.catch(() => null);
-    if (h && (h.localeHint === localeHint || h.liveTabs() > 0)) return h;
+    if (h && !h.daemon.exited && (h.localeHint === localeHint || h.liveTabs() > 0)) return h;
     if (h) {
       S.hosts.delete(o.uid);
       await h.stop().catch((e: unknown) => console.error("[prism] dừng daemon hỏng", e));
@@ -688,23 +604,45 @@ export async function bindingCall(uid: string, o: { tab: string; doc: string; na
   h?.targets.get(o.tab)?.bindingCalled(o.doc, o.name, o.payload);
 }
 
-/** Tình trạng đường truyền của tài khoản, cho kiểm thử và chẩn đoán. */
+/** Trang báo phiên Levitate đang mở trong tab (null: chưa có phiên). Chỉ cho đúng tài liệu đang sống của tab. */
+export async function setTargetSession(uid: string, o: { tab: string; doc: string; session: number | null }) {
+  const t = (await existingHost(uid))?.targets.get(o.tab);
+  if (!t || t.closed || t.doc !== o.doc) return false;
+  t.session = o.session;
+  return true;
+}
+
+/**
+ * Chuyển một lần các khóa cấu hình Prism mà người dùng đã tự chọn ở kho cũ trong trình duyệt vào config.json của tài
+ * khoản (chỉ khóa hợp lệ theo validateConfigEntry của upstream; daemon ghi rồi giao lại cho mọi tab).
+ */
+export async function migrateLegacy(uid: string, entries: Record<string, unknown>) {
+  const h = await existingHost(uid);
+  if (!h) throw new Error("chưa có daemon Prism cho tài khoản này");
+  return h.daemon.call<{ ok: boolean; applied: string[]; rejected: string[]; error?: string }>("migrate", { entries });
+}
+
+/** Tình trạng đường truyền và daemon của tài khoản, cho kiểm thử và chẩn đoán. */
 export async function transportState(uid: string) {
   const h = await existingHost(uid);
   if (!h) return null;
+  const daemon = await h.daemon.call<Record<string, unknown>>("state", {}, 5000).catch((e: unknown) => {
+    console.warn("[prism] không hỏi được daemon", (e as Error).message);
+    return null;
+  });
   return {
-    tabs: [...h.targets.values()].map((t) => ({ id: t.id, live: Boolean(t.doc), ctx: t.ctx,
-      bindings: [...t.bindings].sort(),
-      newDocScripts: t.newDoc.size })),
-    sessions: h.daemon.sessionRegistry.sessions.size,
+    tabs: [...h.targets.values()].map((t) => ({ id: t.id, live: Boolean(t.doc), ctx: t.ctx, session: t.session,
+      bindings: [...t.bindings].sort(), newDocScripts: t.newDoc.size })),
+    sessions: (daemon?.sessions as number | undefined) ?? 0,
     unknownMethods: [...h.unknownMethods].sort(),
-    heldBindings: [...h.heldBindings].sort(),
+    heldBindings: (daemon?.heldBindings as string[] | undefined) ?? [],
     calls: h.calls.slice(-100),
     // Biểu thức đang chờ trang: đã nạp script chưa, chờ bao lâu (thấy được biểu thức treo).
     pending: [...S.jobs.values()].filter((j) => j.uid === uid)
       .map((j) => ({ served: j.served, ageMs: Date.now() - j.at, bytes: j.script.length })),
-    configFile: h.root.configFile,
+    configFile: h.daemon.ready?.configFile ?? "",
     localeHint: h.localeHint,
+    daemon,
   };
 }
 

@@ -7,12 +7,15 @@
 // 2. Phiên CDP của upstream (src/cdp/transport.cjs) trên một tab: Runtime.enable báo ngữ cảnh mặc định, getFrameTree,
 //    evaluate (giá trị, Promise, ngoại lệ, sai contextId), phương thức lạ trả lỗi -32601 và được ghi lại.
 // 3. Binding: addBinding đẩy "bind" xuống trang; trang gọi binding cài đặt thì phiên nhận Runtime.bindingCalled đúng
-//    ngữ cảnh; binding chưa nối (vd. Metrics) bị giữ và ghi lại; tài liệu cũ không gọi được.
+//    ngữ cảnh; tài liệu cũ không gọi được; binding mà tiến trình daemon giữ lại (vd. Omni) được ghi trong tình trạng.
 // 4. Script đầu tài liệu: newDocument có định nghĩa binding và script đã đặt, gỡ thì mất.
 // 5. Tải lại: SSE đóng thì ngữ cảnh hủy, biểu thức đang chờ bị từ chối như Chrome; tài liệu mới thì frameNavigated,
 //    ngữ cảnh mới, hai mốc tải. EventSource nối lại bằng địa chỉ cũ (chưa có tab) vẫn về đúng đích.
+// 5b. Phiên Levitate đang mở trong tab: chỉ đúng tài liệu đang sống của tab đổi được.
 // 6. Kho biểu thức chỉ trả cho đúng chủ, đúng một lần. Thư mục cài của tài khoản giữ config.json thật, phần còn lại là
 //    liên kết tới cây vendored, và cây vendored không bị ghi gì.
+// Daemon của tài khoản là tiến trình riêng (server/prismdaemon.mjs); phiên CDP ở đây là một phiên thứ hai trong tiến
+// trình kiểm thử, như một công cụ gỡ lỗi thứ hai nối vào cùng tab.
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
@@ -33,8 +36,8 @@ const until = async (f, ms = 5000) => {
   return null;
 };
 
-const { "server/prismtransport": T, "server/prismbuild": B } =
-  await loadTs(["server/prismtransport", "server/prismbuild"]);
+const { "server/prismtransport": T } = await loadTs(["server/prismtransport"]);
+const B = await import("../../server/prismbuild.mjs");
 const TREE = path.resolve("vendor/obsidian-prism");
 const req = createRequire(path.join(TREE, "cdp.js"));
 const { CdpSession } = req("./src/cdp/transport.cjs");
@@ -138,7 +141,7 @@ try {
 
   console.log("3. binding");
   await sess.send("Runtime.addBinding", { name: "__agPrismSetting" });
-  await sess.send("Runtime.addBinding", { name: "__agPrismMetricsCall" });
+  await sess.send("Runtime.addBinding", { name: "__agPrismOmniCall" });
   ok(page.events.some((e) => e.event === "bind" && e.data.name === "__agPrismSetting"),
     "addBinding đẩy bind xuống trang");
   evs.length = 0;
@@ -148,11 +151,13 @@ try {
       && bc.p.payload === '{"action":"noop"}',
     "binding cài đặt thành Runtime.bindingCalled đúng ngữ cảnh", JSON.stringify(bc));
   evs.length = 0;
-  await T.bindingCall(uid, { tab: page.tab, doc: page.doc, name: "__agPrismMetricsCall", payload: '{"id":1}' });
   await T.bindingCall(uid, { tab: page.tab, doc: "doc-khac-1234", name: "__agPrismSetting", payload: "{}" });
   await sleep(100);
-  ok(!evs.some((e) => e.m === "Runtime.bindingCalled"), "binding chưa nối và tài liệu lạ không tới daemon");
-  ok((await T.transportState(uid)).heldBindings.includes("__agPrismMetricsCall"), "binding bị giữ được ghi lại");
+  ok(!evs.some((e) => e.m === "Runtime.bindingCalled"), "tài liệu lạ không gọi được binding");
+  ok(await until(async () => (await T.transportState(uid)).sessions > 0, 15000), "tiến trình daemon gắn vào tab");
+  await T.bindingCall(uid, { tab: page.tab, doc: page.doc, name: "__agPrismOmniCall", payload: '{"id":1}' });
+  ok(await until(async () => (await T.transportState(uid)).heldBindings.includes("__agPrismOmniCall")),
+    "binding bị giữ ở tiến trình daemon được ghi lại");
 
   console.log("4. script đầu tài liệu");
   const { identifier } = await sess.send("Page.addScriptToEvaluateOnNewDocument", { source: "window.__ndTest = 1;" });
@@ -203,6 +208,14 @@ try {
   ok(again.target === t && !evs.some((e) => e.m === "Page.frameNavigated")
     && evs.some((e) => e.m === "Runtime.executionContextCreated"),
     "nối lại nhận ra tài liệu qua doc, không điều hướng");
+
+  console.log("5b. phiên Levitate của tab");
+  ok(await T.setTargetSession(uid, { tab: page.tab, doc: doc2, session: 42 }), "trang báo phiên đang mở");
+  ok((await T.transportState(uid)).tabs.find((x) => x.id === page.tab)?.session === 42,
+    "tình trạng mang phiên của tab");
+  ok(!(await T.setTargetSession(uid, { tab: page.tab, doc: page.doc, session: 7 })),
+    "tài liệu cũ của tab không đổi được phiên");
+  ok(await T.setTargetSession(uid, { tab: page.tab, doc: doc2, session: null }), "đóng phiên: null");
 
   console.log("6. kho biểu thức, thư mục cài");
   runEvals = false;

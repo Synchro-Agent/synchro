@@ -1,0 +1,85 @@
+// Tiến trình daemon Prism của một tài khoản (server/codeprism.ts + server/prismdaemon.mjs), không cần trang:
+//   1. bản cài của tài khoản: config.json lần đầu đúng bằng createFreshInstallConfig() của upstream; thư mục nhà của
+//      tiến trình là <thư mục cài>/home (dữ liệu upstream ghi theo os.homedir() là của riêng tài khoản);
+//   2. chuyển cấu hình cũ trong trình duyệt: chỉ khóa hợp lệ theo validateConfigEntry của upstream được ghi, khóa lạ /
+//      giá trị sai bị từ chối và báo lại;
+//   3. hai tài khoản có hai tiến trình, hai thư mục nhà;
+//   4. dừng thì tiến trình thoát; cây vendored không có tệp mới.
+// Hành vi trong trang (Dock, binding, hai cửa sổ) do tests/prism-host/run.mjs so với daemon gốc trên replica.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import os from "node:os";
+import path from "node:path";
+import { loadTs } from "../lib/ts.mjs";
+
+let pass = 0, fail = 0;
+const ok = (c, n, x = "") => {
+  if (c) pass++; else fail++;
+  console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 600));
+};
+const alive = (pid) => {
+  try { process.kill(pid, 0); return true; }
+  // ESRCH: tiến trình không còn; EPERM: còn nhưng không có quyền gửi tín hiệu.
+  catch (e) { return e.code === "EPERM"; }
+};
+
+const { "server/prismtransport": T } = await loadTs(["server/prismtransport"]);
+const TREE = path.resolve("vendor/obsidian-prism");
+const { createFreshInstallConfig } = createRequire(path.join(TREE, "cdp.js"))("./src/config/schema.cjs");
+const vendorBefore = fs.readdirSync(TREE).sort().join();
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "prism-daemon-")));
+const pids = [];
+
+try {
+  console.log("1. bản cài của tài khoản");
+  const a = { uid: "u-daemon-a", acctDir: path.join(tmp, "a") };
+  await T.hostFor({ ...a, localeHint: "en-US", tree: TREE });
+  const st = await T.transportState(a.uid);
+  pids.push(st?.daemon?.pid);
+  ok(Number.isInteger(st?.daemon?.pid) && st.daemon.pid !== process.pid, "daemon chạy trong tiến trình riêng",
+    JSON.stringify(st?.daemon));
+  ok(st?.daemon?.home === path.join(a.acctDir, "home"), "thư mục nhà của tiến trình là <thư mục cài>/home",
+    st?.daemon?.home);
+  const cfg = JSON.parse(fs.readFileSync(path.join(a.acctDir, "config.json"), "utf8"));
+  let same = true;
+  try { assert.deepEqual(cfg, createFreshInstallConfig()); }
+  catch (e) { same = false; console.log(String(e.message).slice(0, 600)); }
+  ok(same, "config.json lần đầu = createFreshInstallConfig()");
+  ok(fs.lstatSync(path.join(a.acctDir, "src")).isSymbolicLink(), "mã của bản cài là liên kết tới cây vendored");
+  ok(st?.daemon?.refused?.exec === 0 && st?.daemon?.refused?.net === 0, "khởi động không mở tiến trình hay gọi mạng",
+    JSON.stringify(st?.daemon?.refused));
+
+  console.log("2. chuyển cấu hình cũ trong trình duyệt");
+  const r = await T.migrateLegacy(a.uid, { palette: "warm", motionLevel: "subtle", khoaLa: 1, themeOverride: "tim" });
+  ok(r.ok && r.applied.sort().join() === "motionLevel,palette", "khóa hợp lệ được ghi", JSON.stringify(r));
+  ok(r.rejected.sort().join() === "khoaLa,themeOverride", "khóa lạ và giá trị sai bị từ chối", JSON.stringify(r));
+  const cfg2 = JSON.parse(fs.readFileSync(path.join(a.acctDir, "config.json"), "utf8"));
+  ok(cfg2.palette === "warm" && cfg2.motionLevel === "subtle" && cfg2.themeOverride === cfg.themeOverride,
+    "config.json mang đúng các khóa đã nhận", JSON.stringify({ p: cfg2.palette, m: cfg2.motionLevel }));
+  const r2 = await T.migrateLegacy(a.uid, { chiCoKhoaLa: true });
+  ok(r2.ok && r2.applied.length === 0 && r2.rejected.join() === "chiCoKhoaLa", "không có khóa hợp lệ: không ghi gì",
+    JSON.stringify(r2));
+
+  console.log("3. hai tài khoản");
+  const b = { uid: "u-daemon-b", acctDir: path.join(tmp, "b") };
+  await T.hostFor({ ...b, localeHint: "vi-VN", tree: TREE });
+  const sb = await T.transportState(b.uid);
+  pids.push(sb?.daemon?.pid);
+  ok(sb?.daemon?.pid && sb.daemon.pid !== st.daemon.pid, "mỗi tài khoản một tiến trình");
+  ok(sb?.daemon?.home === path.join(b.acctDir, "home"), "thư mục nhà riêng của tài khoản thứ hai", sb?.daemon?.home);
+  const cfgB = JSON.parse(fs.readFileSync(path.join(b.acctDir, "config.json"), "utf8"));
+  ok(cfgB.palette === createFreshInstallConfig().palette, "cấu hình của tài khoản này không đổi theo tài khoản kia");
+} catch (e) {
+  ok(false, "lỗi", e?.stack ?? e);
+} finally {
+  console.log("4. dừng");
+  await T.stopAllHosts();
+  const t0 = Date.now();
+  while (pids.some((p) => p && alive(p)) && Date.now() - t0 < 10000) await new Promise((r) => setTimeout(r, 100));
+  ok(pids.length === 2 && pids.every((p) => p && !alive(p)), "các tiến trình daemon đã thoát", JSON.stringify(pids));
+  ok(fs.readdirSync(TREE).sort().join() === vendorBefore, "cây vendored không có tệp mới");
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+console.log(`\n${pass} đạt, ${fail} hỏng`);
+process.exit(fail ? 1 : 0);

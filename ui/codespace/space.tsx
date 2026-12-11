@@ -24,7 +24,7 @@ import { Composer } from "./composer";
 import { Thread } from "./thread";
 import { blocksOf, type Att } from "./compose";
 import { useCodeSession, type Meta } from "./session";
-import { startPrismHost } from "./prismhost";
+import { setPrismSession, startPrismHost } from "./prismhost";
 import { Popper, type PalItem } from "./menus";
 import { Dialog } from "./attach";
 import { PaneHost, PaneToggles, useWorkspace } from "./panes";
@@ -280,6 +280,7 @@ function Space({ me }: { me: BootData["user"] }) {
   const [prismErr, setPrismErr] = useState(false);
   // Đường truyền để daemon Prism (chạy ở máy chủ) giao Prism vào tab này, như vào một cửa sổ Antigravity.
   useEffect(() => { startPrismHost(() => setPrismErr(true)); }, []);
+  useEffect(() => { setPrismSession(sid); }, [sid]);
   // Sáng / tối của chủ nhà theo cài đặt giao diện của Synchro (class trên <body>); Prism với themeOverride "auto" theo.
   useHostTheme();
   // Hộp thoại Cài đặt gốc của chủ nhà (nút settings-button): thẻ cài đặt của Prism tự gắn vào tab Giao diện.

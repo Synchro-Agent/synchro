@@ -17,6 +17,8 @@ async function setting(tab, key, value, ms = 20000) {
   await tab.ev(`window.__agPrismSetting(${J(J({ key, value }))})`);
   return Boolean(await tab.until(`(window.__agPrism?.getState?.()?.cfg || {})[${J(key)}] === ${J(value)}`, ms));
 }
+/** Một hành động Dock qua cầu của chính Dock (dock-bridges.js: __agPrismDockBridge.call → __agPrismDockCall). */
+const dock = (tab, action, payload = {}) => tab.ev(`window.__agPrismDockBridge.call(${J(action)}, ${J(payload)})`);
 async function waitAttr(tab, attr, value, ms = 20000) {
   return Boolean(await tab.until(`document.documentElement.getAttribute(${J(attr)}) === ${J(value)}`, ms));
 }
@@ -463,6 +465,59 @@ export const CHECKS = [
       return { ok: cfg && lang, same: { cfg, lang, replaced: redelivered },
         info: [`Ch9: ${redelivered ? `thay sau ${ms}ms`
         : "cập nhật tại chỗ"}, html lang=${htmlLang}`] };
+    },
+  },
+  {
+    name: "Dock RPC qua __agPrismDockCall: cùng trả lời với daemon gốc", upstream: "prism-dock-rpc-and-migration",
+    run: async (tab) => {
+      const out = {};
+      for (const a of ["get-state", "modules-catalog", "module-overhead", "host-bridge-spec", "snapshot-list",
+        "dlc-state", "custom-css-status"]) {
+        const r = await dock(tab, a);
+        // Phần so được giữa hai bản cài mới: cờ, mã lỗi, các khóa; với get-state là cả cấu hình.
+        out[a] = { ok: r?.ok, code: r?.code ?? null, keys: Object.keys(r ?? {}).sort(),
+          ...(a === "get-state" ? { config: r?.config, dockWidthPx: r?.dockWidthPx } : {}),
+          ...(a === "snapshot-list" ? { n: r?.snapshots?.length ?? null } : {}) };
+      }
+      return { ok: out["get-state"].ok === true && out["modules-catalog"].ok === true, same: out };
+    },
+  },
+  {
+    name: "Dock: payload quá PRISM_DOCK_MAX_PAYLOAD_BYTES bị bỏ, payload thường được trả", upstream: "security-daemon",
+    run: async (tab) => {
+      const r = await tab.ev(`new Promise((done) => {
+        const seen = {}, prev = window.__agPrismDockResolve;
+        window.__agPrismDockResolve = (id, v) => { if (id >= 990001 && id <= 990002) { seen[id] = v; return true; }
+          return prev(id, v); };
+        window.__agPrismDockCall(JSON.stringify({ id: 990001, action: 'get-state',
+          payload: { pad: 'x'.repeat(128 * 1024) } }));
+        window.__agPrismDockCall(JSON.stringify({ id: 990002, action: 'get-state', payload: {} }));
+        setTimeout(() => { window.__agPrismDockResolve = prev;
+          done({ big: Object.hasOwn(seen, 990001), small: seen[990002]?.ok === true }); }, 5000);
+      })`);
+      return { ok: r.big === false && r.small === true, same: r };
+    },
+  },
+  {
+    name: "Dock: hành động chỉ có trên máy trả lỗi của chính Prism, máy chủ không mở tiến trình",
+    upstream: "module-lifecycle-and-dock-actions",
+    run: async (tab) => {
+      // Replica chạy daemon gốc trên máy thật: ở đó các hành động này mở Finder / trình soạn của máy, nên chỉ chạy
+      // ở /code.
+      if (!(await tab.ev("location.pathname.startsWith('/code')"))) {
+        return { ok: true, same: null, info: ["bỏ qua ở replica"] };
+      }
+      const out = {};
+      for (const [a, p] of [["open-archive-dir", {}], ["custom-css-open", {}], ["dlc-install", { id: "aurora" }],
+        ["archive-and-restart", {}]]) {
+        const r = await dock(tab, a, p);
+        out[a] = { ok: r?.ok, code: r?.code ?? r?.error ?? null, human: typeof r?.humanError === "string" ? r.humanError
+          : r?.humanError?.message ?? null };
+      }
+      const st = await tab.ev(`fetch('/api/code/prism?state=1').then((r) => r.json())`);
+      const refused = st?.state?.daemon?.refused ?? null;
+      const ok = Object.values(out).every((x) => x.ok === false && !!x.human) && !!refused;
+      return { ok, same: null, info: [JSON.stringify(out).slice(0, 600), "từ chối: " + JSON.stringify(refused)] };
     },
   },
   {

@@ -1,4 +1,4 @@
-// Chạy thật biểu thức Ch1 của gốc ghép Synchro (server/prismbuild.ts + server/prismguard.ts) và so với cdp.js thật.
+// Chạy thật biểu thức Ch1 của gốc ghép Synchro (server/prismbuild.mjs + server/prismguard.ts) và so với cdp.js thật.
 //   goc:      replica gốc của upstream (workbench/server.cjs, cổng 3390, CSS chủ nhà thật), Ch1 = buildInjectExpression
 //             của cdp.js thật (bản chép upstream, config.json cài mới, LANG = ngôn ngữ trình duyệt), chạy qua CDP như
 //             inject.js làm.
@@ -37,7 +37,8 @@ const log = (...a) => console.log("[prism-build]", ...a);
 // Cùng môi trường mà giả lập làn 2 chạy, để guardForPage chọn tên máy như máy chủ đó.
 process.env.APP_URL = BASE;
 process.env.SYNCHRO_ALLOWED_ORIGINS = GUARDED;
-const { "server/prismbuild": B, "server/prismguard": G } = await loadTs(["server/prismbuild", "server/prismguard"]);
+const { "server/prismguard": G } = await loadTs(["server/prismguard"]);
+const B = await import("../../server/prismbuild.mjs");
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "prism-build-live-"));
 const started = [];

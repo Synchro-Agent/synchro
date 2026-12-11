@@ -67,6 +67,77 @@ async function openDockAppearance(tab) {
   return { dock: true, open: Boolean(open), how };
 }
 
+// Thẻ Hệ thống của Dock (dock-tab-system.js, mục chung): ảnh chụp cấu hình, xuất cấu hình, đặt lại mặc định. Nút nằm
+// trong shadow root mở của Dock (host data-testid="ag-prism-dock-host"), bấm bằng tọa độ thật của nút (data-dock-action
+// do bt() của Dock đặt, data-subtab do thanh mục con đặt). Thẻ Hệ thống chọn bằng switchTab như thẻ Appearance ở trên.
+const DOCK_ROOT = `document.querySelector('[data-testid="ag-prism-dock-host"]')?.shadowRoot`;
+const inDock = (sel) => `${DOCK_ROOT}?.querySelector(${JSON.stringify(sel)})`;
+async function openDockSystem(tab) {
+  const have = await tab.until("!!window.__agPrismDock", 20000);
+  if (!have) return { dock: false, why: "bộ tiêm không giao Prism Dock (Ch20) trên trang này" };
+  await tab.ev("document.activeElement?.blur?.()");
+  await tab.key("P", "KeyP", 80, 1 | 8);
+  const open = await tab.until("!!window.__agPrismDock.getState().open", 5000);
+  let how = "phím Alt+Shift+P";
+  if (open && (await tab.ev("window.__agPrismDock.getState().activeTab")) !== "system") {
+    await tab.ev("window.__agPrismDock.switchTab('system')");
+    how += " + switchTab('system')";
+  }
+  // Thẻ Hệ thống mở ở mục con "Mô-đun & gói"; ảnh chụp, xuất, đặt lại nằm ở mục con "Chung & giới thiệu" (bấm nút).
+  await tab.until(`!!${inDock('[data-subtab="general"]')}`, 15000);
+  if (await tab.ev(`${inDock('[data-subtab="general"]')}?.getAttribute("aria-selected") !== "true"`)) {
+    await clickDock(tab, '[data-subtab="general"]');
+    how += " + bấm mục con general";
+  }
+  const ready = await tab.until(`!!${inDock('[data-dock-action="config-export"]')}`, 15000);
+  await sleep(1200);
+  return { dock: true, open: Boolean(open), systemTab: Boolean(ready), how };
+}
+// Cuộn vùng cuộn của Dock chứa phần tử sel xuống cuối (hai trang cùng khung nhìn nếu nội dung Dock như nhau).
+const dockScrollEnd = (tab, sel) => tab.ev(`(() => { let e = ${inDock(sel)};
+  while (e && !(e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY))) {
+    e = e.parentElement || e.getRootNode()?.host; }
+  if (e) e.scrollTop = e.scrollHeight; return e ? e.scrollHeight : 0; })()`);
+async function clickDock(tab, sel) {
+  await clickExpr(tab, inDock(sel), "nút Dock " + sel);
+}
+async function dockSnapshots(tab) {
+  const go = await openDockSystem(tab);
+  // Ảnh chụp thủ công qua nút "tạo ảnh chụp" của Dock, rồi danh sách ảnh chụp (tối đa 5) hiện ra.
+  await clickDock(tab, '[data-dock-action="snapshot-create"]');
+  const listed = await tab.until(`!!${inDock(".dock-snapshot-row")}`, 15000);
+  const dockHeight = await dockScrollEnd(tab, ".dock-snapshot-row");
+  await sleep(1900);
+  // Lần cuộn sau cùng: các mục tải sau (dung lượng lưu trữ, danh sách ảnh chụp) có thể làm Dock dài thêm.
+  const endHeight = await dockScrollEnd(tab, ".dock-snapshot-row");
+  await sleep(300);
+  const snapshotRows = await tab.ev(`${DOCK_ROOT}?.querySelectorAll(".dock-snapshot-row").length ?? 0`);
+  return { ...go, dockHeight, endHeight, snapshotRows, listed: Boolean(listed) };
+}
+async function dockExport(tab) {
+  const go = await openDockSystem(tab);
+  const dockHeight = await dockScrollEnd(tab, '[data-dock-action="config-export"]');
+  await sleep(400);
+  await clickDock(tab, '[data-dock-action="config-export"]');
+  // Nút tắt trong lúc chờ daemon trả lời (onD của Dock), bật lại khi đã có kết quả và thông báo.
+  await sleep(300);
+  const done = await tab.until(`${inDock('[data-dock-action="config-export"]')}?.disabled === false`, 20000);
+  await sleep(1200);
+  const endHeight = await dockScrollEnd(tab, '[data-dock-action="config-export"]');
+  await sleep(300);
+  const toast = await tab.ev(`${DOCK_ROOT}?.querySelector('[class*="toast"]')?.textContent?.trim() ?? ""`);
+  return { ...go, dockHeight, endHeight, done: Boolean(done), toast };
+}
+async function dockResetConfirm(tab) {
+  const go = await openDockSystem(tab);
+  const dockHeight = await dockScrollEnd(tab, '[data-dock-action="config-reset"]');
+  await sleep(400);
+  await clickDock(tab, '[data-dock-action="config-reset"]');
+  const modal = await tab.until(`!!${inDock(".dock-reset-keep-list")}`, 8000);
+  await sleep(1200);
+  return { ...go, dockHeight, confirmModal: Boolean(modal) };
+}
+
 // Trung tâm cài đặt của settings-panel.js gập sẵn (nhớ trạng thái trong localStorage); mở bằng cách bấm đầu mục gập.
 async function unfold(tab) {
   const head = `document.querySelector('.ag-cs-settings-fold-head')`;
@@ -114,6 +185,11 @@ export const REPLICA = {
     unfolded: await unfold(ctx.tab) }),
   "dock-open-appearance": async (ctx) => ({ ...(await replicaGo(ctx, "?prism=1")),
     ...(await openDockAppearance(ctx.tab)) }),
+  "dock-system-snapshots": async (ctx) => ({ ...(await replicaGo(ctx, "?prism=1")),
+    ...(await dockSnapshots(ctx.tab)) }),
+  "dock-system-export": async (ctx) => ({ ...(await replicaGo(ctx, "?prism=1")), ...(await dockExport(ctx.tab)) }),
+  "dock-system-reset-confirm": async (ctx) => ({ ...(await replicaGo(ctx, "?prism=1")),
+    ...(await dockResetConfirm(ctx.tab)) }),
 };
 
 // ── /code của Levitate ───────────────────────────────────────────────────────────────────────────────────────────
@@ -169,4 +245,9 @@ export const LEVITATE = {
     unfolded: await unfold(tab) }),
   "dock-open-appearance": async (tab, ctx) => ({ ...(await levitateGo(tab, ctx, "dark")),
     ...(await openDockAppearance(tab)) }),
+  "dock-system-snapshots": async (tab, ctx) => ({ ...(await levitateGo(tab, ctx, "dark")),
+    ...(await dockSnapshots(tab)) }),
+  "dock-system-export": async (tab, ctx) => ({ ...(await levitateGo(tab, ctx, "dark")), ...(await dockExport(tab)) }),
+  "dock-system-reset-confirm": async (tab, ctx) => ({ ...(await levitateGo(tab, ctx, "dark")),
+    ...(await dockResetConfirm(tab)) }),
 };

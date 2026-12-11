@@ -1,0 +1,313 @@
+// Tiến trình daemon Obsidian Prism của MỘT tài khoản (máy chủ Synchro, server/codeprism.ts mở tiến trình này).
+//
+// Trên PC, daemon của Prism là một tiến trình Node chạy dưới tài khoản người dùng: thư mục nhà của người đó
+// (~/.gemini/… cho bản nháp ô soạn, proxy, hồ sơ AI, bộ đệm mức dùng, trạng thái lưu trữ), thư mục cài plugin
+// (config.json, nhật ký, bản sao lưu), và nối vào cửa sổ Antigravity qua Chrome DevTools Protocol. Ở đây Levitate là
+// chủ nhà, nên mỗi tài khoản đang mở /code có đúng một tiến trình như vậy, chạy PrismDaemon của cây vendored
+// (vendor/obsidian-prism) không sửa dòng nào, và máy chủ cấp cho nó đúng những gì một máy cấp:
+//   - thư mục cài = <DATA>/code-prism/<userId>/ (config.json thật của tài khoản, mã là liên kết tới cây vendored);
+//   - thư mục nhà = <thư mục cài>/home, thư mục tạm = <thư mục cài>/tmp (HOME/USERPROFILE/TMPDIR của tiến trình), nên
+//     mọi tệp upstream ghi theo os.homedir() là của riêng tài khoản này;
+//   - các tab /code là các target CDP: phiên CDP là CdpSession của chính upstream (src/cdp/transport.cjs), ổ cắm bên
+//     dưới là kênh IPC tới máy chủ Next (server/prismtransport.ts giữ phần "trình duyệt").
+// Máy này không có những thứ một máy chủ web không được làm thay người dùng: mở tiến trình (mở thư mục, mở trình soạn,
+// chạy git hay bộ cài) và gọi mạng ra ngoài (kiểm tra / tải bản cập nhật, gói mở rộng, DLC). Các lệnh đó bị từ chối
+// như hệ điều hành từ chối (lỗi ERR_ACCESS_DENIED), nên upstream đi đúng nhánh lỗi của nó và trang nhận câu báo lỗi do
+// chính upstream soạn (withDockHumanError, 9 ngôn ngữ).
+//
+// Vòng lặp daemon của upstream (daemon-loop.mjs: tìm cổng gỡ lỗi, liệt kê trang, khởi động lại Antigravity) không chạy:
+// tab mở thì attachTarget, tab đi thì đóng phiên, và định kỳ verifyAndHealEntry từng tab với khoảng nghỉ do chính
+// DaemonLoop._computeNextPollDelayMs tính. Không gọi daemon.start() vì start() chạm máy (khóa pid, theo dõi tệp cổng).
+//
+// Binding: mọi binding daemon đặt đều đi vào RpcDispatcher của upstream (Dock qua handlePrismDockBinding với các hàm
+// kiểm ngữ cảnh của chính rpc-dispatcher), trừ những binding mà phần xử lý cần một cầu chưa có trên web (danh sách
+// HELD bên dưới, kèm lý do); lần gọi chúng bị giữ lại và ghi nhận, trang không nhận trả lời như khi daemon chưa xử lý.
+//
+// Giao thức IPC (máy chủ → tiến trình): init, targets (danh sách tab), msg/sclose (tin CDP từ tab tới một phiên),
+// call (thao tác của máy chủ: state, migrate, stop). Tiến trình → máy chủ: ready, sopen/send/sclose (phiên CDP mở,
+// gửi lệnh, đóng), ret (kết quả call), fatal.
+import cp from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import https from "node:https";
+import { createRequire, syncBuiltinESMExports } from "node:module";
+import net from "node:net";
+import path from "node:path";
+import tls from "node:tls";
+import { pathToFileURL } from "node:url";
+
+// ── Máy của daemon: không mở tiến trình, không gọi mạng ra ngoài ─────────────────────────────────────────────────
+/** Các lần upstream định mở tiến trình hay nối mạng (đều bị từ chối), cho kiểm kê. */
+const refused = { exec: [], net: [] };
+const deny = (kind, what) => {
+  const list = refused[kind];
+  list.push({ t: Date.now(), what: String(what).slice(0, 200) });
+  if (list.length > 100) list.splice(0, list.length - 100);
+  const e = new Error(kind === "exec"
+    ? `Access to this API has been restricted: máy chủ Synchro không mở tiến trình cho Prism (${what})`
+    : `Access to this API has been restricted: daemon Prism trên máy chủ Synchro không gọi mạng ra ngoài (${what})`);
+  e.code = "ERR_ACCESS_DENIED";
+  return e;
+};
+for (const k of ["exec", "execFile", "execFileSync", "execSync", "fork", "spawn", "spawnSync"]) {
+  cp[k] = (cmd) => { throw deny("exec", `${k} ${typeof cmd === "string" ? path.basename(cmd) : "?"}`); };
+}
+const NET_APIS = [[http, ["request", "get"]], [https, ["request", "get"]], [net, ["connect", "createConnection"]],
+  [tls, ["connect"]]];
+for (const [mod, keys] of NET_APIS) {
+  for (const k of keys) mod[k] = (a) => { throw deny("net", `${k} ${typeof a === "string" ? a : a?.host ?? ""}`); };
+}
+// fetch của Node (undici) không đi qua http/https: từ chối riêng, cùng dạng lỗi fetch báo khi không nối được.
+globalThis.fetch = async (url) => {
+  throw new TypeError("fetch failed", { cause: deny("net", `fetch ${String(url?.url ?? url).slice(0, 120)}`) });
+};
+// import { execFile } from 'node:child_process' của các mô-đun ESM upstream nhận đúng các hàm trên.
+syncBuiltinESMExports();
+
+// ── Kênh IPC tới máy chủ ─────────────────────────────────────────────────────────────────────────────────────────
+const post = (m) => {
+  if (!process.connected) return;
+  try { process.send(m); }
+  catch (e) { process.stderr.write(`[prism-daemon] không gửi được về máy chủ: ${e?.message ?? e}\n`); }
+};
+
+// Binding mà phần xử lý của upstream cần một cầu chưa có trên web (tên hằng trong cdp.js / constants.mjs → lý do).
+const HELD = new Map([
+  ["THOUGHT_BINDING", "dịch suy nghĩ bằng mô hình AI: chờ chủ dự án quyết có lưu khóa nhà cung cấp trên máy chủ không"],
+  ["SUGGESTER_BINDING", "gợi ý câu nhắn bằng mô hình AI: chờ cùng quyết định về khóa nhà cung cấp"],
+  ["PROMPT_ENHANCER_BINDING", "viết lại câu nhắn bằng mô hình AI: chờ cùng quyết định về khóa nhà cung cấp"],
+  ["WALLPAPER_BINDING", "ảnh nền phục vụ ảnh gốc qua cổng loopback của máy; trang web cần cầu ảnh cùng origin"],
+  ["OMNI_BINDING", "Omni mở cổng HTTP loopback để xem tệp; trang web cần cầu cùng origin tới workspace của phiên"],
+  ["SIDEBAR_BINDING", "Chat Beta của thanh bên cần chủ nhà live tương ứng"],
+]);
+
+let daemon = null;
+let routes = new Map();
+const heldSeen = new Map();
+const forwardedSeen = new Map();
+
+/** Ổ cắm của một phiên CDP: phần giao diện WebSocket mà CdpSession của upstream dùng, đi qua IPC. */
+class IpcSocket {
+  constructor(sid) { this.sid = sid; this.closed = false; this.ls = new Map(); }
+  addEventListener(type, f, o) {
+    let s = this.ls.get(type);
+    if (!s) this.ls.set(type, (s = new Set()));
+    s.add({ f, once: Boolean(o?.once) });
+  }
+  removeEventListener(type, f) {
+    for (const h of this.ls.get(type) ?? []) if (h.f === f) this.ls.get(type).delete(h);
+  }
+  fire(type, e) {
+    for (const h of [...(this.ls.get(type) ?? [])]) {
+      if (h.once) this.ls.get(type).delete(h);
+      try { h.f(e); } catch (err) { process.stderr.write(`[prism-daemon] lỗi trong bộ nghe CDP ${type}: ${err}\n`); }
+    }
+  }
+  send(raw) {
+    if (this.closed) throw new Error("socket closed");
+    post({ t: "send", sid: this.sid, raw });
+  }
+  close() {
+    if (this.closed) return;
+    this.closed = true;
+    sockets.delete(this.sid);
+    post({ t: "sclose", sid: this.sid });
+    this.fire("close", {});
+  }
+}
+const sockets = new Map();
+let sidSeq = 0;
+
+/** Tin CDP từ tab tới phiên sid. Binding bị giữ thì dừng ở đây (ghi nhận), như daemon chưa đăng ký xử lý nó. */
+function deliver(sid, data) {
+  const s = sockets.get(sid);
+  if (!s || s.closed) return;
+  if (data.includes('"Runtime.bindingCalled"')) {
+    let m = null;
+    try { m = JSON.parse(data); } catch (e) { process.stderr.write(`[prism-daemon] tin CDP hỏng: ${e}\n`); return; }
+    const name = String(m?.params?.name ?? "");
+    const route = routes.get(name);
+    const seen = route?.held ? heldSeen : forwardedSeen;
+    seen.set(name, (seen.get(name) ?? 0) + 1);
+    if (!route || route.held) return;
+  }
+  s.fire("message", { data });
+}
+
+// ── Các tab (target) và vòng soát ────────────────────────────────────────────────────────────────────────────────
+/** wsUrl → { desc, live } do máy chủ báo. */
+let targets = new Map();
+const attaching = new Set();
+let healTimer = null;
+let stopped = false;
+
+function scheduleHeal(delayMs) {
+  if (stopped || !daemon) return;
+  if (healTimer) clearTimeout(healTimer);
+  let next = delayMs;
+  if (next === undefined) {
+    try { next = daemon.daemonLoop._computeNextPollDelayMs(); }
+    catch (e) { process.stderr.write(`[prism-daemon] tính khoảng soát hỏng: ${e}\n`); next = 3000; }
+  }
+  healTimer = setTimeout(() => void heal(), next);
+}
+// Như một vòng của DaemonLoop upstream sau khi liệt kê trang: target chưa có phiên thì attachTarget, có rồi thì
+// verifyAndHealEntry; phiên của target đã đi thì đóng. Phiên tự đóng (vd. soát hỏng giữa hai lần tải trang) được gắn
+// lại ở vòng sau, như upstream gắn lại khi trang vẫn còn trong danh sách.
+async function heal() {
+  healTimer = null;
+  if (stopped || !daemon) return;
+  const reg = daemon.sessionRegistry;
+  for (const [wsUrl, e] of reg.sessions) {
+    if (!targets.has(wsUrl)) { e.session.close(); reg.sessions.delete(wsUrl); }
+  }
+  const live = [...targets.values()].filter((t) => t.live);
+  const res = await Promise.allSettled(live.map(({ desc }) => {
+    const wsUrl = desc.webSocketDebuggerUrl;
+    const e = reg.sessions.get(wsUrl);
+    if (e && !e.session.closed) return daemon.verifyAndHealEntry(e);
+    if (attaching.has(wsUrl)) return null;
+    attaching.add(wsUrl);
+    return daemon.attachTarget(desc).finally(() => attaching.delete(wsUrl));
+  }));
+  for (const r of res) {
+    if (r.status !== "rejected") continue;
+    process.stderr.write(`[prism-daemon] gắn hoặc soát tab hỏng: ${r.reason?.stack ?? r.reason}\n`);
+  }
+  if (targets.size > 0) scheduleHeal();
+}
+
+// ── Khởi động ────────────────────────────────────────────────────────────────────────────────────────────────────
+/** config.json của tài khoản: chưa có thì tạo như bộ cài upstream tạo cho bản cài mới (tools/install-plugin.cjs). */
+function ensureAccountConfig(acctDir, fresh) {
+  const file = path.join(acctDir, "config.json");
+  if (!fs.existsSync(file)) {
+    const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(fresh(), null, 2) + "\n", { mode: 0o600 });
+    fs.renameSync(tmp, file);
+  }
+  return file;
+}
+
+async function init(o) {
+  const { createPrismBuildRoot } = await import("./prismbuild.mjs");
+  const req = createRequire(path.join(o.tree, "cdp.js"));
+  const schema = req("./src/config/schema.cjs");
+  const { CdpSession } = req("./src/cdp/transport.cjs");
+  const constants = await import(pathToFileURL(path.join(o.tree, "src", "daemon", "constants.mjs")).href);
+  const { PrismDaemon } = await import(pathToFileURL(path.join(o.tree, "src", "daemon", "index.mjs")).href);
+  const configFile = ensureAccountConfig(o.acctDir, schema.createFreshInstallConfig);
+  const root = createPrismBuildRoot({ configFile, localeHint: o.localeHint, tree: o.tree });
+  // Bảng định tuyến sinh từ các hằng *_BINDING mà cdp.js và constants.mjs của daemon xuất (không gõ tay tên binding).
+  routes = new Map();
+  for (const src of [root.cdp, constants]) {
+    for (const [k, name] of Object.entries(src)) {
+      if (!k.endsWith("_BINDING") || typeof name !== "string") continue;
+      routes.set(name, { key: k, held: HELD.has(k), why: HELD.get(k) ?? "" });
+    }
+  }
+  const cdp = {
+    ...root.cdp,
+    // Phần "phiên" của cdp.js thay bằng kênh IPC: CdpSession chính là lớp của upstream. Không có phiên mức trình duyệt
+    // (khám phá target): máy chủ báo danh sách tab.
+    CdpSession: {
+      connect: async (wsUrl) => {
+        if (!targets.get(wsUrl)?.live) throw new Error("CDP connect failed");
+        const sid = ++sidSeq;
+        const s = new IpcSocket(sid);
+        sockets.set(sid, s);
+        post({ t: "sopen", sid, wsUrl });
+        return new CdpSession(s);
+      },
+    },
+    listPages: async () => [...targets.values()].map((t) => t.desc),
+    listSwarmTargets: async () => [],
+    getBrowserWsUrl: async () => null,
+  };
+  daemon = new PrismDaemon({ rootDir: o.acctDir, enableAutoUpdateTimer: false, enableStorageGuardTimer: false });
+  daemon._cdp = cdp;
+  daemon.channelOrchestrator.services.markStarted();
+  daemon.running = true;
+  post({ t: "ready", pid: process.pid, home: process.env.HOME ?? "", configFile });
+}
+
+/** Các khóa người dùng đã chọn ở kho cũ trong trình duyệt: chỉ khóa hợp lệ theo schema upstream, ghi như binding cài
+ *  đặt ghi (updateConfigBatchWithResult) rồi giao lại cho mọi tab. */
+async function migrate(entries) {
+  const cdp = daemon._cdp;
+  const ok = {}, rejected = [];
+  for (const [k, v] of Object.entries(entries && typeof entries === "object" ? entries : {})) {
+    if (cdp.validateConfigEntry(k, v)) ok[k] = v; else rejected.push(k);
+  }
+  if (!Object.keys(ok).length) return { ok: true, applied: [], rejected };
+  const res = daemon.channelOrchestrator.updateConfigBatchWithResult(ok);
+  if (!res.ok) return { ok: false, applied: [], rejected, error: res.error ?? "config_write_failed" };
+  await daemon.broadcastConfigRefresh();
+  return { ok: true, applied: Object.keys(ok), rejected };
+}
+
+function state() {
+  const reg = daemon?.sessionRegistry;
+  return {
+    pid: process.pid,
+    home: process.env.HOME ?? "",
+    sessions: reg ? reg.sessions.size : 0,
+    sockets: sockets.size,
+    routes: Object.fromEntries([...routes].map(([n, r]) => [n, r.held ? `held: ${r.why}` : "forwarded"])),
+    heldBindings: [...heldSeen.keys()].sort(),
+    forwardedCalls: Object.fromEntries(forwardedSeen),
+    refused: { exec: refused.exec.length, net: refused.net.length, last: [...refused.exec, ...refused.net].slice(-20) },
+  };
+}
+
+let stopping = null;
+function stop() {
+  stopping ??= (async () => {
+    stopped = true;
+    if (healTimer) clearTimeout(healTimer);
+    for (const s of [...sockets.values()]) s.close();
+    // Đúng lối dừng của chế độ --once của upstream: không lưu trữ hội thoại khi thoát.
+    if (daemon) await daemon.stop(false, { skipAutoArchive: true });
+  })();
+  return stopping;
+}
+
+process.on("message", (m) => {
+  if (!m || typeof m !== "object") return;
+  switch (m.t) {
+    case "init":
+      init(m).catch((e) => {
+        post({ t: "fatal", error: String(e?.stack ?? e) });
+        process.exitCode = 1;
+        process.disconnect?.();
+      });
+      return;
+    case "targets":
+      targets = new Map(m.list.map((t) => [t.desc.webSocketDebuggerUrl, t]));
+      scheduleHeal(0);
+      return;
+    case "msg": deliver(m.sid, m.data); return;
+    case "sclose": {
+      const s = sockets.get(m.sid);
+      if (s && !s.closed) { s.closed = true; sockets.delete(m.sid); s.fire("close", {}); }
+      return;
+    }
+    case "call": {
+      const run = m.op === "state" ? Promise.resolve(state())
+        : m.op === "migrate" ? migrate(m.args?.entries)
+        : m.op === "stop" ? stop().then(() => ({ ok: true }))
+        : Promise.reject(new Error(`thao tác lạ: ${m.op}`));
+      run.then((v) => post({ t: "ret", id: m.id, ok: true, v }),
+        (e) => post({ t: "ret", id: m.id, ok: false, e: String(e?.message ?? e) }));
+      return;
+    }
+    default:
+      process.stderr.write(`[prism-daemon] tin lạ từ máy chủ: ${m.t}\n`);
+  }
+});
+// Máy chủ đi (tắt, khởi động lại) thì daemon dừng theo, như daemon upstream dừng khi Antigravity đóng hẳn.
+process.on("disconnect", () => { void stop().finally(() => process.exit(0)); });
+// Mã fire-and-forget của upstream có thể để lọt Promise bị từ chối (vd. tab vừa đóng): ghi lại, daemon chạy tiếp.
+process.on("unhandledRejection", (e) => {
+  process.stderr.write(`[prism-daemon] Promise bị từ chối không ai bắt: ${e?.stack ?? e}\n`);
+});

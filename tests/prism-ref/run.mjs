@@ -153,10 +153,18 @@ async function codeTab(chrome, cookie) {
   return t;
 }
 
+// PRISM_ACCOUNT=free: một tài khoản miễn phí mới đăng ký trên máy giả lập (mặc định: tài khoản quản trị, gói cao nhất).
 async function login() {
-  const r = await fetch(BASE + "/api/auth/login", { method: "POST",
-    headers: { "content-type": "application/json", origin: BASE },
-    body: JSON.stringify({ email: "admin@synchro.test", password: "synchro-mock-123" }) });
+  const H = { "content-type": "application/json", origin: BASE };
+  let email = "admin@synchro.test", password = "synchro-mock-123";
+  if (process.env.PRISM_ACCOUNT === "free") {
+    email = `prism-free-${Date.now()}@synchro.test`;
+    password = "prism-free-mock-123";
+    await fetch(BASE + "/api/auth/signup", { method: "POST", headers: H,
+      body: JSON.stringify({ email, password, profile: { fullName: "Prism Free", birthDate: "2000-01-01" } }) });
+  }
+  const r = await fetch(BASE + "/api/auth/login", { method: "POST", headers: H,
+    body: JSON.stringify({ email, password }) });
   const sess = (r.headers.getSetCookie?.() ?? []).find((c) => c.startsWith("synchro_session="));
   if (!sess) throw new Error("không đăng nhập được tài khoản giả lập (" + r.status + ")");
   return sess.split(";")[0].slice("synchro_session=".length);
@@ -243,6 +251,10 @@ try {
   chrome = await openChrome({ home: HOME, profile: path.join(RUN, "chrome-prof"), log: path.join(LOGS, "chrome.log") });
   started.push({ stop: () => chrome.close() });
   writeHostPortFile(HOME, chrome.portFileText);
+  // Quyền ghi bộ nhớ tạm cho mọi trang (như người dùng đã cho phép): nút xuất cấu hình của Dock chép JSON vào bộ nhớ
+  // tạm, và Chrome ẩn chỉ cho ghi khi trang đang có tiêu điểm, nên không cấp thì kết quả hai bên tùy thời điểm.
+  await chrome.browser.send("Browser.grantPermissions",
+    { permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
   log("Chrome cổng", chrome.port);
 
   // 4. periodic-demo.html trước khi có bộ tiêm (trang độc lập, chủ nhà giả riêng).

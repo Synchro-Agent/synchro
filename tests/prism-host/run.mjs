@@ -119,6 +119,39 @@ try {
       + (row.pass ? "" : `\n      replica ${JSON.stringify(row.replica).slice(0, 400)}\n      /code   `
         + JSON.stringify(row.code).slice(0, 400)));
   }
+  // Hai cửa sổ cùng một bản cài (cùng tài khoản): đổi cấu hình ở cửa sổ này, cửa sổ kia nhận qua lần giao của daemon,
+  // không do trang tự hỏi định kỳ. Ở /code còn đếm các lần trang tự hỏi cấu hình (GET /api/code/prism ngoài SSE) trong
+  // 35 giây đứng yên: phải bằng 0.
+  results.twoTabs = {};
+  for (const [side, url, ready, ck] of [
+    ["replica", `http://127.0.0.1:${REPLICA_PORT}/?view=home`, "document.readyState === 'complete'", null],
+    ["code", BASE + "/code", `!!document.querySelector('[data-testid="cs-editor"]')`, cookie]]) {
+    const a = sides[side];
+    const b = await tabOf(chrome, url, ready, ck);
+    const polls = [];
+    await b.P("Network.enable");
+    b.on("Network.requestWillBeSent", (p) => {
+      const u = new URL(p.request.url);
+      const sse = u.searchParams.has("doc");
+      if (u.pathname === "/api/code/prism" && p.request.method === "GET" && !sse) polls.push(u.href);
+    });
+    const p0 = await a.ev(`window.__agPrism.getState().cfg.palette`);
+    const next = p0 === "warm" ? "obsidian" : "warm";
+    const t0 = Date.now();
+    await a.ev(`window.__agPrismSetting(${JSON.stringify(JSON.stringify({ key: "palette", value: next }))})`);
+    const got = Boolean(await b.until(`window.__agPrism?.getState?.()?.cfg?.palette === ${JSON.stringify(next)}`,
+      20000));
+    const ms = Date.now() - t0;
+    await a.ev(`window.__agPrismSetting(${JSON.stringify(JSON.stringify({ key: "palette", value: p0 }))})`);
+    const back = Boolean(await b.until(`window.__agPrism?.getState?.()?.cfg?.palette === ${JSON.stringify(p0)}`,
+      20000));
+    if (side === "code") await sleep(35000);
+    results.twoTabs[side] = { got, back, ms, polls: side === "code" ? polls.length : null };
+    if (!got || !back || polls.length) failed = true;
+    console.log(`${got && back && !polls.length ? "đạt " : "HỎNG"}  hai cửa sổ (${side}): nhận ${got} sau ${ms}ms,`
+      + ` trả lại ${back}, tự hỏi ${polls.length}`);
+    await chrome.browser.send("Target.closeTarget", { targetId: b.targetId });
+  }
   results.state = (await sides.code.ev(`fetch('/api/code/prism?state=1').then((r) => r.json())`))?.state;
   results.pageErrors = { replica: sides.replica.errors.slice(0, 20), code: sides.code.errors.slice(0, 20) };
 } catch (e) {

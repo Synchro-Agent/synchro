@@ -6,8 +6,12 @@
 //   - mở SSE cho tài liệu này (tab = id giữ trong sessionStorage qua các lần tải lại, doc = id của riêng lần tải này);
 //   - "ev": nạp <script src> của biểu thức daemon gửi (theo đúng thứ tự nhận), script gọi __synPrismRet để trả giá trị;
 //   - "bind": định nghĩa window.<tên>(chuỗi) như Runtime.addBinding (hàm gốc dạng native, chỉ nhận đúng một chuỗi),
-//     mỗi lần gọi gửi lên máy chủ theo thứ tự.
+//     mỗi lần gọi gửi lên máy chủ theo thứ tự;
+//   - báo phiên Levitate đang mở trong tab (như daemon trên PC biết workspace của từng cửa sổ);
+//   - một lần: chuyển cấu hình Prism cũ còn trong trình duyệt (khóa codePrism) vào config.json của tài khoản, rồi xóa.
 // Không có mã nào của Prism ở đây: mọi thứ Prism vẽ đều đến từ biểu thức daemon dựng bằng builder upstream.
+
+import { ls, userScope } from "../userscope";
 
 type PrismHostState = {
   tab: string; doc: string; q: [string, string][]; send: ((n: string, p: string) => void) | null;
@@ -57,6 +61,38 @@ const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b
   .join("");
 
 let started = false;
+/** Phiên đang mở trong tab; undefined: trang chưa báo. */
+let session: number | null | undefined;
+let sendSession: (() => void) | null = null;
+
+/** Báo máy chủ phiên Levitate đang mở trong tab này (null: chưa mở phiên). */
+export function setPrismSession(sid: number | null) {
+  if (session === sid) return;
+  session = sid;
+  sendSession?.();
+}
+
+// Trước đây cấu hình Prism của tab nằm ở khóa trình duyệt codePrism (chỉ các khóa người dùng đã đổi). Đưa đúng các khóa
+// đó cho daemon một lần: daemon chỉ nhận khóa hợp lệ theo schema của Prism rồi giao cấu hình mới cho mọi tab. Xong (kể
+// cả khi có khóa bị từ chối) thì xóa khóa cũ; máy chủ chưa nhận được thì để lần mở sau thử lại.
+const LEGACY = "codePrism";
+async function migrateLegacy(tab: string, doc: string) {
+  if (userScope() === "anon") return;
+  const raw = ls.get(LEGACY);
+  if (raw === null) return;
+  let entries: unknown = null;
+  try { entries = JSON.parse(raw); }
+  catch (e) { console.warn("[prism-host] cấu hình Prism cũ hỏng, bỏ", e); }
+  if (!entries || typeof entries !== "object" || Array.isArray(entries) || !Object.keys(entries).length) {
+    ls.remove(LEGACY);
+    return;
+  }
+  const r = await post({ k: "migrate", tab, doc, entries });
+  const res = r.ok ? await r.json() as { ok?: boolean; applied?: string[]; rejected?: string[] } : null;
+  if (!res?.ok) { console.warn("[prism-host] chưa chuyển được cấu hình Prism cũ", r.status); return; }
+  if (res.rejected?.length) console.info("[prism-host] khóa cấu hình cũ Prism không nhận:", res.rejected.join(", "));
+  ls.remove(LEGACY);
+}
 
 /** Bật đường truyền cho tab /code này (gọi một lần; gọi lại không làm gì). onRefused: máy chủ từ chối mở. */
 export function startPrismHost(onRefused?: (reason: string) => void) {
@@ -115,6 +151,12 @@ export function startPrismHost(onRefused?: (reason: string) => void) {
     for (const n of d.bindings) define(n);
     H.send = sendBinding;
     for (const [n, p] of H.q.splice(0)) sendBinding(n, p);
+    sendSession = () => {
+      if (session === undefined) return;
+      void post({ k: "ctx", tab: H.tab, doc: H.doc, session }).catch(logPost);
+    };
+    sendSession();
+    migrateLegacy(H.tab, H.doc).catch(logPost);
   });
   es.addEventListener("bind", (ev) => define((JSON.parse((ev as MessageEvent<string>).data) as { name: string }).name));
   es.addEventListener("ev", (ev) => {

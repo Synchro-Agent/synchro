@@ -1,5 +1,5 @@
 // Đầu ra của mọi builder Prism từ một mặt tiền dạng cdp.js, dùng chung cho cdp.js thật (tiến trình con) và gốc ghép
-// theo tài khoản của Synchro (server/prismbuild.ts), để hai bên được gọi y hệt nhau.
+// theo tài khoản của Synchro (server/prismbuild.mjs), để hai bên được gọi y hệt nhau.
 // Trả về { tên: chuỗi }. Lỗi của một builder cũng là một đầu ra ("ERR …"), vì hai bên phải lỗi giống nhau.
 export function dumpBuilders(cdp, ch1Templates, cfg) {
   const out = {};
