@@ -11,6 +11,7 @@
 //   - một lần: chuyển cấu hình Prism cũ còn trong trình duyệt (khóa codePrism) vào config.json của tài khoản, rồi xóa.
 // Không có mã nào của Prism ở đây: mọi thứ Prism vẽ đều đến từ biểu thức daemon dựng bằng builder upstream.
 
+import { claimPrismUsageCache } from "../../shared/prismusage";
 import { ls, userScope } from "../userscope";
 import { installHostLocale } from "./hostlocale";
 
@@ -99,8 +100,12 @@ async function migrateLegacy(tab: string, doc: string) {
 export function startPrismHost(onRefused?: (reason: string) => void) {
   if (started || typeof window === "undefined") return;
   started = true;
-  // Mở /code bằng chuyển trang trong ứng dụng thì <script> đầu tài liệu không chạy: đặt ngôn ngữ chủ nhà ở đây.
+  // Mở /code bằng chuyển trang trong ứng dụng thì <script> đầu tài liệu không chạy: đặt ngôn ngữ chủ nhà và nhận bộ
+  // đệm mức dùng của Prism cho tài khoản này ở đây (trước khi daemon gửi biểu thức nào).
   installHostLocale(window);
+  if (userScope() !== "anon") {
+    claimPrismUsageCache(userScope(), localStorage, typeof indexedDB === "undefined" ? undefined : indexedDB);
+  }
   const w = window as unknown as Win;
   // Có sẵn khi tab tải lại: script đầu tài liệu (/api/code/prism/nd/<tab>) đã đặt tab, doc và các binding.
   const saved = sessionStorage.getItem(TAB_KEY) ?? "";

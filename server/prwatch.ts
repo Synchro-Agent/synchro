@@ -176,7 +176,7 @@ Bạn đang ở nhánh ${branch} của pull request ${info.html_url}. Hãy:
     signal: ac.signal, perm: { mode: "auto", allow: [] },
     // Chữ góp ý và log CI do người khác viết, không ai ngồi chờ: nhóm Orchestra (nếu chia) tính chung trần số lần chia
     // mỗi ngày của PR này, thành viên vào hàng việc nền, không tìm web, chỉ dùng gói (không khóa API chung).
-    task: `pr:${pr.repo}#${pr.number}`, unattended: true })));
+    task: `pr:${pr.repo}#${pr.number}`, unattended: true }), { sid: pr.sid }));
   flush(true);
   // Có commit mới: đẩy lên nhánh của PR và trả lời trên PR.
   const ahead = Number((await exec(user.id, d, { cmd: "git rev-list --count @{u}..HEAD 2>/dev/null || echo 0", timeout: 20 })).out.trim()) || 0;

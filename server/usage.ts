@@ -126,9 +126,14 @@ export function priceOf(model: string, cfg = getConfig()): Price {
 // Mọi lời gọi model trong một yêu cầu (chat, artifact, Synchro Code…) được tính cho tài khoản đang gọi.
 // tap: nơi gọi muốn biết token và tiền của chính các lời gọi trong phạm vi này (Orchestra hiện số token của từng
 // thành viên, giữ trần chi phí của một việc theo số thật thay vì ước lượng).
-type UsageCtx = { uid: string; feature: string; tap?: (tokens: number, usd: number) => void };
+// sid / sub: lời gọi thuộc một phiên Levitate (và agent con của phiên, vd. một thành viên Orchestra): ghi thêm vào
+// code_usage cho Home Studio của Prism (server/prismls.ts). turn: mốc bắt đầu lượt, để mỗi lần nhóm chạy là một agent
+// con riêng như mỗi lần gọi agent con của chủ nhà gốc là một cuộc hội thoại riêng.
+type UsageCtx = { uid: string; feature: string; tap?: (tokens: number, usd: number) => void; sid?: number; sub?: string;
+  turn?: number };
 export const usageScope = new AsyncLocalStorage<UsageCtx>();
-export const withUsage = <T,>(uid: string, feature: string, fn: () => T) => usageScope.run({ uid, feature }, fn);
+export const withUsage = <T,>(uid: string, feature: string, fn: () => T, link?: { sid: number }) =>
+  usageScope.run({ uid, feature, ...(link ? { sid: link.sid, turn: Date.now() } : {}) }, fn);
 
 type Tok = { input: number; output: number; cacheRead: number; cacheWrite: number };
 // Số token theo định dạng của từng API: Anthropic Messages, OpenAI Responses, Chat Completions (OpenAI / Gemini).
@@ -179,7 +184,44 @@ export function recordUsage(model: string, usage: unknown) {
   const cost = costOf(t, priceOf(model));
   d.prepare("INSERT INTO usage_events (user_id, at, model, feature, input, output, cache_read, cache_write, cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
     .run(s.uid, now, model, s.feature, t.input, t.output, t.cacheRead, t.cacheWrite, cost);
+  recordCodeTokens(s, now, model, t, thinkTokens(usage as Record<string, unknown>), false);
   s.tap?.(t.input + t.output + t.cacheRead + t.cacheWrite, cost);
+}
+
+/** Token suy nghĩ khi API báo riêng (đã nằm trong phần đầu ra readTokens tính). */
+function thinkTokens(u: Record<string, unknown> | null | undefined): number {
+  if (!u || typeof u !== "object") return 0;
+  const n = (v: unknown) => (typeof v === "number" && isFinite(v) && v > 0 ? v : 0);
+  const det = (k: string) => (u[k] && typeof u[k] === "object" ? u[k] as Record<string, unknown> : null);
+  const r = n(det("output_tokens_details")?.reasoning_tokens) || n(det("completion_tokens_details")?.reasoning_tokens);
+  if (r) return r;
+  // Grok: phần suy nghĩ chỉ có trong total_tokens (xem readTokens).
+  return "prompt_tokens" in u ? Math.max(0, n(u.total_tokens) - n(u.prompt_tokens) - n(u.completion_tokens)) : 0;
+}
+
+/** Ghi lời gọi vào code_usage khi nó thuộc một phiên Levitate (bảng: db/migrations/007_code_usage.sql). */
+function recordCodeTokens(s: UsageCtx, at: number, model: string, t: Tok, think: number, plan: boolean) {
+  if (!s.sid) return;
+  try {
+    db().prepare(`INSERT INTO code_usage (user_id, sid, sub, at, model, input, output, cache_read, cache_write, think,
+      plan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(s.uid, s.sid, s.sub ?? "", at, model, t.input, t.output, t.cacheRead, t.cacheWrite, think, plan ? 1 : 0);
+  } catch (e) {
+    // Bản ghi theo phiên chỉ phục vụ thống kê: lỗi ghi không được làm hỏng lượt đang chạy.
+    console.error("[usage] không ghi được token của phiên", e);
+  }
+}
+
+/**
+ * Token của một lượt chạy bằng gói đăng nhập (CLI của hãng báo usage cuối lượt). Gói không tính tiền API nên không vào
+ * usage_events / hạn mức chi phí; chỉ ghi theo phiên khi lượt thuộc một phiên Levitate.
+ */
+type PlanUsage = { input: number; output: number; cacheRead?: number; cacheWrite?: number };
+export function recordPlanTokens(model: string, u: PlanUsage) {
+  const s = usageScope.getStore();
+  if (!s?.sid || !(u.input || u.output || u.cacheRead || u.cacheWrite)) return;
+  const t = { input: u.input || 0, output: u.output || 0, cacheRead: u.cacheRead || 0, cacheWrite: u.cacheWrite || 0 };
+  recordCodeTokens(s, Date.now(), model, t, 0, true);
 }
 
 /** Tổng chi phí (USD) một tính năng đã dùng của một người từ mốc since (hạn mức riêng cho việc nền như embedding). */

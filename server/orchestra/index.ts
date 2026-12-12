@@ -161,14 +161,19 @@ async function callModel(user: UserRow, c: CallIn, bg: boolean, signal?: AbortSi
   turn?.addEventListener("abort", stop, { once: true });
   let late = false;
   const timer = setTimeout(() => { late = true; ctl.abort(); }, c.timeoutMs);
+  // Nhóm chạy trong một phiên Levitate: mỗi thành viên (mỗi lần nhóm chạy, mỗi việc, mỗi model) là một agent con của
+  // phiên trong bản ghi token theo phiên (server/usage.ts), như agent con của chủ nhà gốc là một hội thoại riêng.
+  const outer = usageScope.getStore();
+  const link = outer?.sid ? { sid: outer.sid, turn: outer.turn, sub: `${outer.turn ?? 0}:${c.job}:${c.model}` } : {};
   try {
     if (subCli(c.model)) {
       const wait = bg ? WAIT_MS.bg : c.job === "orchestra-plan" ? WAIT_MS.plan : WAIT_MS.work;
       const slot = await slotFor(user, ctl.signal, bg, Math.min(wait, c.timeoutMs));
-      const r = await withSlot(slot, () => subTurn({
+      const turnIn = () => subTurn({
         user, model: c.model, system: c.system, messages: [{ role: "user", content: c.prompt }], effort: c.effort,
         signal: ctl.signal, job: c.job, web: c.web, ephemeral: true, bg,
-      }));
+      });
+      const r = await withSlot(slot, () => (outer ? usageScope.run({ ...outer, ...link }, turnIn) : turnIn()));
       const j = r.json as { text?: unknown; error?: unknown; cancelled?: boolean; notInPlan?: unknown };
       if (late) throw new Error(`Quá ${Math.round(c.timeoutMs / 1000)} giây chưa xong.`);
       if (r.status !== 200 && j.notInPlan) throw new NotInPlan(String(j.error ?? `Gói trả lỗi ${r.status}.`));
@@ -185,7 +190,7 @@ async function callModel(user: UserRow, c: CallIn, bg: boolean, signal?: AbortSi
     let tok = 0, usd = 0;
     const tap = (n: number, cost: number) => { tok += n; usd += cost; };
     const ask = [{ role: "user" as const, content: c.prompt }];
-    const text = await usageScope.run({ uid: user.id, feature: "chat", tap },
+    const text = await usageScope.run({ uid: user.id, feature: "chat", tap, ...link },
       () => chatOnce(t, c.system, ask, c.maxTokens, ctl.signal, effort));
     return { text, tokens: tok || estTokens(c.system + c.prompt) + estTokens(text), usd };
   } catch (e) {

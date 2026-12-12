@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
+// Dịch vụ hội thoại mà Obsidian Prism đọc ở cửa sổ chủ nhà (Home Studio, bảng mức dùng, hạn mức), dựng từ bản ghi của
+// Synchro. Ở chủ nhà gốc, trang giữ một đối tượng dịch vụ trên cây React (getUserStatus, getAllCascadeTrajectories,
+// getCascadeTrajectory, retrieveUserQuotaSummary); renderer-rpc-adapter.mjs của Prism tìm đối tượng đó và gọi, rồi
+// telemetry-service.mjs, usage-core.js, home-studio-panel.js của upstream tự tính mọi con số. Levitate đặt đúng đối
+// tượng ấy trên cây React (ui/codespace/hoststore.tsx); mỗi phương thức hỏi máy chủ ở /api/code/prism/ls, và tệp này
+// trả lời bằng hình dạng của chủ nhà gốc:
+// - hội thoại: phiên Levitate (code_sessions) với mã GUID suy ra một-một từ mã phiên (shared/prismid.ts); agent con:
+//   từng thành viên Orchestra của phiên (code_usage.sub), là một hội thoại con có cha là phiên;
+// - bước và siêu dữ liệu sinh: mỗi lời gọi model đã ghi (code_usage) là một bước của agent kèm số token và model;
+// - người dùng: tên, email và các model Levitate đang cho chọn;
+// - hạn mức: các cửa sổ 5 giờ / tuần của gói đã đăng nhập và hạn mức chi phí API mà Synchro đang theo dõi.
+// Không có số nào do tệp này tự tính ra: chỉ chép bản ghi sang hình dạng chủ nhà gốc trả.
+import "server-only";
+import crypto from "node:crypto";
+import { db, type UserRow } from "./authstore";
+import { getSession, listSessions } from "./codestore";
+import { codeModels } from "./codemodels";
+import { apiModelName, mergedProviders, planModelName, SUB, subCli, subUsage, type PlanWindow } from "./ai/subs";
+import { usageState } from "./usage";
+import { catalog, mainModels } from "./providers";
+import { ALL } from "../shared/catalog";
+import { cascadeOf, MAX_SUB, sidOfCascade } from "../shared/prismid";
+import { WORK } from "../shared/workroot";
+
+type Ts = { seconds: string; nanos: number };
+type Row = { id: number; sid: number; sub: string; at: number; model: string; input: number; output: number;
+  cache_read: number; cache_write: number; think: number; plan: number };
+
+const tsOf = (ms: number): Ts => ({ seconds: String(Math.floor(ms / 1000)), nanos: (ms % 1000) * 1_000_000 });
+// Mã trạng thái lượt của chủ nhà gốc: 2 đang chạy, 1 rảnh (ui-runtime.js, telemetry-scope.mjs so đúng hai số này).
+const RUNNING = 2, IDLE = 1;
+// Kiểu bước và trạng thái bước "đã xong" của chủ nhà gốc cho một câu trả lời của agent (bước plannerResponse).
+const STEP_PLANNER = 15, STEP_DONE = 3;
+
+/**
+ * Số model của chủ nhà gốc là một enum; Synchro đặt tên model bằng chuỗi. Prism chỉ dùng số này để nhận ra cùng một
+ * model giữa các lần đọc, nên một số ổn định suy ra từ khóa model là đủ (tên hiện ra lấy từ modelDisplayName).
+ */
+const modelEnum = (key: string) => 1000 + (crypto.createHash("sha1").update(key).digest().readUInt32BE(0) % 1_000_000);
+
+const rowsOf = (uid: string, sid?: number) => (sid === undefined
+  ? db().prepare("SELECT * FROM code_usage WHERE user_id = ? ORDER BY id").all(uid)
+  : db().prepare("SELECT * FROM code_usage WHERE user_id = ? AND sid = ? ORDER BY id").all(uid, sid)) as Row[];
+
+/** Số agent con (1…) của từng khóa sub trong một phiên, theo thứ tự xuất hiện đầu tiên; quá MAX_SUB thì bỏ. */
+function subIndex(rows: Row[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const r of rows) if (r.sub && !out.has(r.sub) && out.size < MAX_SUB) out.set(r.sub, out.size + 1);
+  return out;
+}
+
+/** Tên hiện của một khóa model đã ghi ("anthropic/claude-…", "sub-claude/opus"); không biết thì giữ phần sau "/". */
+async function namer(user: UserRow) {
+  const names = await codeModels(user).then((m) => m.names, (e: Error) => {
+    console.warn(`[prism-ls] không đọc được danh sách model của Levitate: ${e.message}`);
+    return new Map<string, string>();
+  });
+  const cache = new Map<string, string>();
+  return async (key: string) => {
+    let n = cache.get(key);
+    if (n) return n;
+    n = names.get(key) ?? (subCli(key) ? planModelName(user.id, key) : await apiModelName(key).catch(() => null))
+      ?? key.slice(key.indexOf("/") + 1);
+    cache.set(key, n);
+    return n;
+  };
+}
+
+const workspaceOf = (sid: number) => [{ workspaceFolderAbsoluteUri: `file://${WORK}/s${sid}` }];
+
+/** getUserStatus: tên, email và các model Levitate đang cho chọn (nhãn như bảng chọn model). */
+export async function userStatus(user: UserRow) {
+  const m = await codeModels(user).catch((e: Error) => {
+    console.warn(`[prism-ls] không đọc được danh sách model của Levitate: ${e.message}`);
+    return null;
+  });
+  const clientModelConfigs = (m?.usable ?? []).map((key) => ({
+    label: m?.names.get(key) ?? key, modelId: key, modelOrAlias: { model: modelEnum(key) },
+  }));
+  return { userStatus: { email: user.email, name: user.name ?? "", cascadeModelConfigData: { clientModelConfigs } } };
+}
+
+/**
+ * getAllCascadeTrajectories: các phiên Levitate có bước (lời gọi model đã ghi) hoặc đang chạy, kèm các agent con đã
+ * có bản ghi. Như máy chủ ngôn ngữ của chủ nhà gốc chỉ biết hội thoại đã có bước: phiên tạo trước khi Synchro ghi
+ * token theo phiên không có quỹ đạo nào để đọc.
+ */
+export function allTrajectories(user: UserRow, o: { excludeSubtrajectories?: boolean } = {}) {
+  const rows = rowsOf(user.id);
+  const bySid = new Map<number, Row[]>();
+  for (const r of rows) (bySid.get(r.sid) ?? bySid.set(r.sid, []).get(r.sid)!).push(r);
+  const out: Record<string, unknown> = {};
+  for (const s of listSessions(user.id)) {
+    if (s.deleted || !Number.isSafeInteger(s.id) || s.id < 0) continue;
+    const own = bySid.get(s.id) ?? [];
+    if (!own.length && !s.running) continue;
+    const main = own.filter((r) => !r.sub);
+    const id = cascadeOf(s.id);
+    const last = Math.max(s.updated, s.touched, ...own.map((r) => r.at));
+    out[id] = {
+      summary: s.title || undefined, stepCount: main.length, createdTime: tsOf(s.id), lastModifiedTime: tsOf(last),
+      status: s.running ? RUNNING : IDLE, workspaces: workspaceOf(s.id),
+    };
+    if (o.excludeSubtrajectories) continue;
+    for (const [sub, n] of subIndex(own)) {
+      const mine = own.filter((r) => r.sub === sub);
+      out[cascadeOf(s.id, n)] = {
+        summary: undefined, stepCount: mine.length, createdTime: tsOf(mine[0].at),
+        lastModifiedTime: tsOf(mine[mine.length - 1].at), status: IDLE, workspaces: workspaceOf(s.id),
+        parentConversationId: id,
+        trajectoryMetadata: { parentConversationId: id, rootConversationId: id, nestingDepth: 1, isSubagent: true },
+      };
+    }
+  }
+  return { trajectorySummaries: out };
+}
+
+/** getCascadeTrajectory: các lời gọi model của phiên (hay của một agent con) là các bước kèm siêu dữ liệu sinh. */
+export async function trajectory(user: UserRow, cascadeId: string) {
+  const ref = sidOfCascade(cascadeId);
+  const s = ref ? getSession(user.id, ref.sid) : null;
+  if (!ref || !s || s.deleted) return { status: IDLE, numTotalSteps: 0, numTotalGeneratorMetadata: 0,
+    trajectory: { cascadeId, steps: [], generatorMetadata: [] } };
+  const all = rowsOf(user.id, ref.sid);
+  const subKey = ref.sub ? [...subIndex(all)].find(([, n]) => n === ref.sub)?.[0] : "";
+  const rows = subKey === undefined ? [] : all.filter((r) => r.sub === subKey);
+  const name = await namer(user);
+  const steps = [], generatorMetadata = [];
+  for (const [i, r] of rows.entries()) {
+    const t = tsOf(r.at), num = modelEnum(r.model), label = await name(r.model);
+    steps.push({ type: STEP_PLANNER, status: STEP_DONE, step: { case: "plannerResponse", value: { response: "" } },
+      metadata: { createdAt: t, startedAt: t, completedAt: t } });
+    generatorMetadata.push({ stepIndices: [i], chatModel: {
+      model: num, modelDisplayName: label, chatStartMetadata: { createdAt: t },
+      usage: { model: num, inputTokens: String(r.input), outputTokens: String(r.output),
+        thinkingOutputTokens: String(r.think), responseOutputTokens: String(Math.max(0, r.output - r.think)),
+        cacheReadTokens: String(r.cache_read), cacheWriteTokens: String(r.cache_write),
+        apiProvider: r.plan ? "plan" : r.model.split("/")[0] },
+    } });
+  }
+  const parent = ref.sub ? cascadeOf(ref.sid) : "";
+  return {
+    status: !ref.sub && s.running ? RUNNING : IDLE, numTotalSteps: steps.length,
+    numTotalGeneratorMetadata: generatorMetadata.length,
+    trajectory: { cascadeId: cascadeId.toLowerCase(), steps, generatorMetadata,
+      ...(parent ? { metadata: { parentConversationId: parent, rootConversationId: parent, nestingDepth: 1 } } : {}) },
+  };
+}
+
+// Hãng có gói đăng nhập (CLI) mà hạn mức hiện thành một nhóm, cùng thứ tự với Cài đặt → Usage.
+const PLAN_VENDORS = [["anthropic", "claude"], ["openai", "codex"], ["google", "agy"], ["xai", "grok"]] as const;
+const iso = (ms: number | null | undefined) => (ms ? new Date(ms).toISOString() : undefined);
+const frac = (pct: number | null | undefined) => Math.max(0, Math.min(1, 1 - (pct ?? 0) / 100));
+
+/**
+ * retrieveUserQuotaSummary: mỗi gói đã đăng nhập là một nhóm (như chủ nhà gốc tách nhóm theo hãng báo), cửa sổ
+ * phiên 5 giờ và cửa sổ tuần là hai bucket; hạn mức chi phí API của Synchro (khi quản trị viên đặt) là thêm một nhóm.
+ * Phần còn lại = 1 − phần trăm đã dùng mà hãng / Synchro báo; giờ đặt lại lấy nguyên.
+ */
+export async function quotaSummary(user: UserRow) {
+  const groups: { displayName: string; description: string; buckets: unknown[] }[] = [];
+  const main = mainModels();
+  const api = (await catalog()).map((x) => ({ ...x, models: main.includes(ALL) ? x.models
+    : x.models.filter((m) => main.includes(m.key)) })).filter((x) => x.models.length);
+  const merged = await mergedProviders(user, api).catch((e: Error) => {
+    console.warn(`[prism-ls] không đọc được nguồn model của tài khoản: ${e.message}`);
+    return api;
+  });
+  for (const [vendor, cli] of PLAN_VENDORS) {
+    const plan = merged.some((x) => x.kind === vendor && (x.source === "plan" || x.plan?.cli === cli));
+    if (!plan) continue;
+    const sub = await subUsage(user, cli, { idle: true }).catch((e: Error) => {
+      console.warn(`[prism-ls] không đọc được hạn mức gói ${cli}: ${e.message}`);
+      return null;
+    });
+    const byGroup = new Map<string, PlanWindow[]>();
+    for (const w of sub?.windows ?? []) {
+      if (w.kind === "other") continue;
+      const g = w.group ?? "";
+      (byGroup.get(g) ?? byGroup.set(g, []).get(g)!).push(w);
+    }
+    for (const [g, ws] of byGroup) {
+      const id = `${cli}${g ? "-" + g.toLowerCase().replace(/[^a-z0-9]+/g, "-") : ""}`;
+      groups.push({ displayName: g ? `${SUB[cli].name} · ${g}` : SUB[cli].name, description: sub?.plan ?? "",
+        buckets: ws.map((w) => ({ bucketId: `${id}-${w.kind === "session" ? "5h" : "weekly"}`, displayName: w.label,
+          window: w.kind === "session" ? "5h" : "weekly", disabled: false,
+          remaining: { case: "remainingFraction", value: frac(w.usedPct) }, resetTime: iso(w.resetsAt) })) });
+    }
+  }
+  const lim = usageState(user).limits.filter((l) => l.limit !== null && (l.key === "session" || l.key === "weekly"));
+  if (lim.length) groups.push({ displayName: "Synchro API", description: "USD", buckets: lim.map((l) => ({
+    bucketId: `synchro-api-${l.key === "session" ? "5h" : "weekly"}`, displayName: l.key,
+    window: l.key === "session" ? "5h" : "weekly", disabled: false,
+    remaining: { case: "remainingFraction", value: frac(l.pct) }, resetTime: iso(l.resetAt) })) });
+  return { response: { groups } };
+}

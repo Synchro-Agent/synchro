@@ -27,3 +27,5 @@ Một tệp mà mọi thứ nó khai đã có sẵn thì bộ chạy chỉ ghi `
 - `005_desk_taint.sql`: đoạn chat đã đọc nội dung bên ngoài; máy Mac hỏi lại cả việc đã cho phép trong phiên.
 - `006_bug_reports.sql`: báo lỗi người dùng gửi cho chủ sở hữu (`bug_reports`) và ảnh đính kèm đã bỏ EXIF
   (`bug_report_images`).
+- `007_code_usage.sql`: token của từng lời gọi model trong một phiên Levitate, gắn với phiên và agent con
+  (`code_usage`), nguồn bản ghi mà Home Studio của Prism đọc theo phiên.

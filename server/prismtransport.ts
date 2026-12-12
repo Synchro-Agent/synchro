@@ -27,6 +27,7 @@ import { Script } from "node:vm";
 import { AccountDaemon, type DaemonMsg } from "./codeprism";
 import { cleanLocaleHint, PRISM_TREE } from "./prismbuild.mjs";
 import { guardForPage } from "./prismguard";
+import { claimPrismUsageCache } from "../shared/prismusage";
 import { readInlineDiffInWorkspace } from "./prismworkspace";
 
 type Json = Record<string, unknown>;
@@ -602,7 +603,11 @@ export async function newDocument(uid: string, tab: string, docId: string): Prom
   const t = h?.targets.get(tab);
   const binds = t && !t.closed ? [...t.bindings] : [];
   const scripts = t && !t.closed ? [...t.newDoc.values()].map((s) => guardForPage(s, t.pageHost)) : [];
-  const head = `window.__synPrismHost=window.__synPrismHost||{tab:${JSON.stringify(tab)},doc:${JSON.stringify(docId)},`
+  // Bộ đệm mức dùng của Prism trong trình duyệt thuộc đúng tài khoản này, trước khi script nào của Prism chạy.
+  const claim = `(${claimPrismUsageCache.toString()})(${JSON.stringify(uid)},localStorage,`
+    + `typeof indexedDB==="undefined"?undefined:indexedDB);\n`;
+  const head = claim
+    + `window.__synPrismHost=window.__synPrismHost||{tab:${JSON.stringify(tab)},doc:${JSON.stringify(docId)},`
     + `q:[],send:null,bound:{}};(function(H){`
     + `function mk(n){return function(p){if(typeof p!=="string")throw new Error("Invalid arguments: should be `
     + `exactly one string.");if(H.send)H.send(n,p);else H.q.push([n,p]);}.bind(null);}`

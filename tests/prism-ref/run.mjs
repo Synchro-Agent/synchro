@@ -41,6 +41,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { lsSnapshot } from "./home-fixture.mjs";
 import { INVENTORY_EXPR, recordBindings, upstreamBindingNames } from "./inventory.mjs";
 import { launch, openChrome, sleep, waitHttp, writeHostPortFile } from "./lib.mjs";
 import { LEVITATE, PRISM_BRIEF, PRISM_READY, REPLICA, settlePrism } from "./states.mjs";
@@ -167,10 +168,12 @@ async function codeTab(chrome, cookie) {
 }
 
 // PRISM_ACCOUNT=free: một tài khoản miễn phí mới đăng ký trên máy giả lập (mặc định: tài khoản quản trị, gói cao nhất).
-async function login() {
+async function login(email = "admin@synchro.test", password = "synchro-mock-123", signup = false) {
   const H = { "content-type": "application/json", origin: BASE };
-  let email = "admin@synchro.test", password = "synchro-mock-123";
-  if (process.env.PRISM_ACCOUNT === "free") {
+  if (signup) {
+    await fetch(BASE + "/api/auth/signup", { method: "POST", headers: H,
+      body: JSON.stringify({ email, password, profile: { fullName: "Home Studio Trống", birthDate: "2000-01-01" } }) });
+  } else if (process.env.PRISM_ACCOUNT === "free") {
     email = `prism-free-${Date.now()}@synchro.test`;
     password = "prism-free-mock-123";
     await fetch(BASE + "/api/auth/signup", { method: "POST", headers: H,
@@ -257,6 +260,17 @@ try {
   if (results.hostMirror.header !== "live") throw new Error("replica không phục vụ CSS thật của chủ nhà");
   if (!(await waitHttp(BASE + "/api/models", 30000))) throw new Error("Synchro giả lập làn 2 chưa chạy ở " + BASE);
   const cookie = await login();
+  ctx.cookie = cookie;
+  if ([...STATES, ...(STATES.length ? [] : ["home-studio-"])].some((n) => n.startsWith("home-studio-"))) {
+    // Home Studio: bản chụp dịch vụ hội thoại của tài khoản cho replica, số phiên chính để đợi, và một tài khoản thử
+    // chưa có bản ghi nào cho trạng thái trống.
+    ctx.homeSnap = await lsSnapshot(BASE, cookie);
+    // Kiểm thử tests/prism-host/home-studio-usage.mjs tính số mong đợi của ảnh từ đúng bản chụp này.
+    writeFileSync(path.join(OUT, "home-snapshot.json"), JSON.stringify(ctx.homeSnap));
+    ctx.homeSessions = Object.values(ctx.homeSnap.getAllCascadeTrajectories.trajectorySummaries ?? {})
+      .filter((x) => !x.trajectoryMetadata?.isSubagent).length;
+    ctx.emptyCookie = await login("s11-empty@synchro.test", "Member-pass-123", true);
+  }
 
   // 3. Chrome ẩn, HOME giả, cổng 0; ghi cổng vào chỗ upstream đọc.
   rmSync(HOME, { recursive: true, force: true });
@@ -335,11 +349,17 @@ try {
       // Mỗi trạng thái replica: dừng daemon, mở tab mới để replica tự tiêm xong (cfg mẫu của nó), rồi mới khởi động
       // daemon, giống lúc Prism được cài khi cửa sổ Antigravity đang mở. Daemon giao sau cùng nên cfg của bản cài
       // mới thắng một cách chắc chắn, không phụ thuộc thời điểm quét tab của daemon.
-      ctx.replicaTab = async (url) => {
+      // preload: script đầu tài liệu của riêng bộ chụp (vd. dịch vụ hội thoại cho Home Studio), đặt trước khi mở url.
+      ctx.replicaTab = async (url, preload) => {
         await stopInjector();
-        const t = await chrome.newTab(url);
+        const t = await chrome.newTab(preload ? "about:blank" : url);
         await t.P("Page.enable"); await t.P("Runtime.enable");
         await t.size(1440, 900);
+        if (preload) {
+          await t.P("Page.addScriptToEvaluateOnNewDocument", { source: preload });
+          await t.P("Page.navigate", { url });
+          await sleep(300);
+        }
         await t.until("document.readyState === 'complete'", 60000);
         await settlePrism(t);
         startInjector();

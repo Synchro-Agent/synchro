@@ -88,7 +88,8 @@ export const POST = timed(async (req: Request) => {
           emit({ t: "meta", state: m.state, reason: m.reason, suggest: m.suggest });
         }
       } catch (e) { console.warn("[agent] đánh giá phiên", (e as Error).message); }
-    }));
+    // Token của lượt cũng ghi theo phiên (Home Studio của Prism đọc theo phiên).
+    }, { sid: Number(sid) }));
   return RunService.streamCode(run, req, 0);
 });
 

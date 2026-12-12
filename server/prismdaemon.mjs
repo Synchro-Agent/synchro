@@ -34,6 +34,7 @@
 // upstream trong máy của người dùng), fatal.
 import cp from "node:child_process";
 import fs from "node:fs";
+import fsp from "node:fs/promises";
 import http from "node:http";
 import https from "node:https";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -42,6 +43,7 @@ import net from "node:net";
 import path from "node:path";
 import tls from "node:tls";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 
 // ── Máy của daemon: không mở tiến trình, không gọi mạng ra ngoài ─────────────────────────────────────────────────
 /** Các lần upstream định mở tiến trình hay nối mạng (đều bị từ chối), cho kiểm kê. */
@@ -59,6 +61,29 @@ const deny = (kind, what) => {
 for (const k of ["exec", "execFile", "execFileSync", "execSync", "fork", "spawn", "spawnSync"]) {
   cp[k] = (cmd) => { throw deny("exec", `${k} ${typeof cmd === "string" ? path.basename(cmd) : "?"}`); };
 }
+// Bảng tiến trình của máy này rỗng: Prism không thấy tiến trình nào của máy chủ (tiến trình của Synchro, hay CLI của
+// người dùng khác cùng chạy dưới một tài khoản hệ điều hành). Lệnh liệt kê tiến trình / cổng (ps, lsof, tasklist,
+// netstat) trả về bảng rỗng như một máy không có tiến trình nào khớp, không mở tiến trình nào; /proc không liệt kê
+// tiến trình nào. Nhờ vậy phần tìm máy chủ ngôn ngữ cục bộ của upstream (discovery.mjs) đi đúng nhánh "không thấy" của
+// nó, và client máy chủ ngôn ngữ của upstream dùng dịch vụ hội thoại trên trang của tab (renderer-proxy), như cửa sổ
+// chủ nhà không có máy chủ ngôn ngữ chạy riêng. Mọi lệnh khác vẫn bị từ chối như trên.
+const LISTING = new Set(["ps", "lsof", "tasklist", "tasklist.exe", "netstat", "netstat.exe"]);
+const listingOf = (k, cmd) => {
+  const name = path.basename(String(k === "exec" ? String(cmd).trim().split(/\s+/)[0] : cmd));
+  if (!LISTING.has(name)) throw deny("exec", `${k} ${name}`);
+  refused.listed = (refused.listed ?? 0) + 1;
+};
+for (const k of ["exec", "execFile"]) {
+  const empty = (cmd, ...rest) => {
+    listingOf(k, cmd);
+    const cb = rest.find((a) => typeof a === "function");
+    process.nextTick(() => cb?.(null, "", ""));
+  };
+  empty[promisify.custom] = async (cmd) => { listingOf(k, cmd); return { stdout: "", stderr: "" }; };
+  cp[k] = empty;
+}
+const readdir0 = fsp.readdir;
+fsp.readdir = (p, ...rest) => (path.resolve(String(p)) === "/proc" ? Promise.resolve([]) : readdir0(p, ...rest));
 const NET_APIS = [[http, ["request", "get"]], [https, ["request", "get"]], [net, ["connect", "createConnection"]],
   [tls, ["connect"]]];
 for (const [mod, keys] of NET_APIS) {
@@ -322,7 +347,8 @@ function state() {
       : `held: ${r.why}${r.pass ? ` (đi tiếp: ${[...r.pass].join(", ")})` : ""}`])),
     heldBindings: [...heldSeen.keys()].sort(),
     forwardedCalls: Object.fromEntries(forwardedSeen),
-    refused: { exec: refused.exec.length, net: refused.net.length, last: [...refused.exec, ...refused.net].slice(-20) },
+    refused: { exec: refused.exec.length, net: refused.net.length, listed: refused.listed ?? 0,
+      last: [...refused.exec, ...refused.net].slice(-20) },
   };
 }
 

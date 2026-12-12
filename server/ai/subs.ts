@@ -27,6 +27,7 @@ import { codexServerRpc, prestartCodexServer } from "./codex_server";
 import { dropLiveBridge } from "../mcpbridge";
 import { CODE_AGENT, refusedScope } from "../../shared/codemodels";
 import { parseId } from "../../shared/modelrules";
+import { recordPlanTokens } from "../usage";
 
 export const SUB_PREFIX = "sub-";
 export const subCli = (key: unknown): Cli | null => {
@@ -1008,7 +1009,14 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
       }
     }
     else if (e.kind === "final") { final = e.text; via = e.via ?? cli; denied = e.denied ?? []; }
-    else if (e.kind === "usage" && e.usage.limits?.length) { saveLimits(cli, o.user.id, e.usage.limits); if (e.usage.limits.some((w) => w.status === "rejected")) rejected = true; }
+    else if (e.kind === "usage") {
+      // Token của lượt ghi theo phiên Levitate khi lượt thuộc một phiên (server/usage.ts); hạn mức của gói như trước.
+      recordPlanTokens(o.model, e.usage);
+      if (e.usage.limits?.length) {
+        saveLimits(cli, o.user.id, e.usage.limits);
+        if (e.usage.limits.some((w) => w.status === "rejected")) rejected = true;
+      }
+    }
     else if (e.kind === "error") err = { message: e.message, code: e.code };
   }
   } finally { clearInterval(watch); }

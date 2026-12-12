@@ -58,7 +58,9 @@ const steps = (a) => `Làm theo các bước #seq=${JSON.stringify(a)}`;
 const longRun = (s) => steps([{ tool: "bash", args: { command: `sleep ${s}`, description: "Chờ" } }]);
 const idle = () => until(`!${tid("input-cancel-button")} && !!${tid("send-button")}`, 90000, "lượt xong");
 const busy = () => until(`!!${tid("input-cancel-button")}`, 30000, "lượt đang chạy");
-const sidNow = () => ev(`document.querySelector('[data-testid="conversation-view"]')?.dataset.cascadeId ?? null`);
+// Khung hội thoại mang mã GUID Prism đọc (shared/prismid.ts): 12 chữ số hex cuối là mã phiên.
+const sidNow = () => ev(`(() => { const id = document.querySelector('[data-testid="conversation-view"]')?.dataset
+  .cascadeId; return id ? String(parseInt(id.slice(-12), 16)) : null; })()`);
 
 // Ghi lại mọi yêu cầu /api/agent của trang (thân yêu cầu, phương thức) từ sự kiện mạng của Chrome, để kiểm tra máy
 // chủ nhận đúng.

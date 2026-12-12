@@ -10,6 +10,7 @@
 // chạy trước và cfg mẫu của replica thắng. Ảnh chỉ chụp khi trang đã mang cfg của bộ tiêm thật (ctx.injectedCfg) và đã
 // có Dock, để replica và Levitate được so trên cùng một cấu hình.
 import { sleep, waitFor } from "./lib.mjs";
+import { HOME_BRIEF, HOME_STEPS, homeReady, replicaPreload } from "./home-states.mjs";
 import { closeAll as closeDiff, openBox as openDiff, press as pressDiff, rows as diffRows }
   from "../prism-host/inline-diff-ch6.mjs";
 
@@ -410,8 +411,8 @@ const afterPreset = async (tab, ctx) => ({ restored: await restoreCfg(tab, ctx.s
 // ── Replica gốc (workbench/replica.html) ─────────────────────────────────────────────────────────────────────────
 const RB = "http://127.0.0.1:3390/";
 // ctx.replicaTab(url) do bộ chạy cấp: tab mới đã mở url; bộ chạy chụp ctx.tab rồi đóng nó.
-const replicaGo = async (ctx, qs) => {
-  const tab = (ctx.tab = await ctx.replicaTab(RB + qs));
+const replicaGo = async (ctx, qs, preload) => {
+  const tab = (ctx.tab = await ctx.replicaTab(RB + qs, preload));
   await tab.P("Page.bringToFront");
   const prism = await settlePrism(tab);
   const injector = await awaitInjector(tab, ctx);
@@ -505,7 +506,24 @@ async function diffBox(tab, which) {
   return { opened };
 }
 
+// Home Studio trên replica: dịch vụ hội thoại từ bản chụp câu trả lời của Levitate cho cùng tài khoản
+// (home-fixture.mjs); trạng thái trống là replica như upstream giao, không có máy chủ ngôn ngữ.
+const withHome = (step, run) => (step.after ? Object.assign(run, { after: step.after }) : run);
+const REPLICA_HOME = {
+  ...Object.fromEntries(Object.entries(HOME_STEPS).map(([n, step]) => [n, withHome(step, async (ctx) => {
+    const go = await replicaGo(ctx, "?view=home&prism=1", replicaPreload(ctx.homeSnap));
+    const ready = await homeReady(ctx.tab, { sessions: ctx.homeSessions });
+    return { ...go, ready, ...(await step(ctx.tab, ctx)), home: await ctx.tab.ev(HOME_BRIEF) };
+  })])),
+  "home-studio-empty": async (ctx) => {
+    const go = await replicaGo(ctx, "?view=home&prism=1", replicaPreload(null));
+    const ready = await homeReady(ctx.tab, {}, 30000);
+    return { ...go, ready, home: await ctx.tab.ev(HOME_BRIEF) };
+  },
+};
+
 export const REPLICA = {
+  ...REPLICA_HOME,
   ...Object.fromEntries(Object.entries(DOCK_STEPS).map(([n, step]) => [n, Object.assign(async (ctx) => {
     const go = await replicaGo(ctx, dockLight(n) ? "?theme=light&prism=1" : "?prism=1");
     return { ...go, ...(await step(ctx.tab, ctx)) };
@@ -577,7 +595,26 @@ async function levitateHostTab(tab, ctx, k, theme) {
     prismCardInTab: await tab.ev(`!!document.querySelector('[role="dialog"] #ag-cs-settings-sec')`) };
 }
 
+// Home Studio trên /code: tài khoản quản trị giả lập (có bản ghi lượt chạy); trạng thái trống đăng nhập tài khoản thử
+// chưa chạy lượt nào trong cùng tab rồi trả lại phiên quản trị.
+const setSession = (tab, ctx, cookie) => tab.P("Network.setCookie", { name: "synchro_session", value: cookie,
+  url: ctx.base });
+const LEVITATE_HOME = {
+  ...Object.fromEntries(Object.entries(HOME_STEPS).map(([n, step]) => [n, withHome(step, async (tab, ctx) => {
+    const go = await levitateGo(tab, ctx, "dark");
+    const ready = await homeReady(tab, { sessions: ctx.homeSessions });
+    return { ...go, ready, ...(await step(tab, ctx)), home: await tab.ev(HOME_BRIEF) };
+  })])),
+  "home-studio-empty": Object.assign(async (tab, ctx) => {
+    await setSession(tab, ctx, ctx.emptyCookie);
+    const go = await levitateGo(tab, ctx, "dark");
+    const ready = await homeReady(tab, {}, 60000);
+    return { ...go, ready, home: await tab.ev(HOME_BRIEF) };
+  }, { after: async (tab, ctx) => { await setSession(tab, ctx, ctx.cookie); return { session: "quản trị" }; } }),
+};
+
 export const LEVITATE = {
+  ...LEVITATE_HOME,
   ...Object.fromEntries(Object.entries(DOCK_STEPS).map(([n, step]) => [n, Object.assign(async (tab, ctx) => {
     const go = await levitateGo(tab, ctx, dockLight(n) ? "light" : "dark");
     return { ...go, ...(await step(tab, ctx)) };

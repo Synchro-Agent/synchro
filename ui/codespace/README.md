@@ -17,7 +17,14 @@ Files:
   switch, the sidebar header and the tab title show the name in text only.
 - `prismhost.ts`: the page end of the transport that replaces CDP: the Prism daemon (running on the server) delivers
   Prism's own payload into the tab, and the page forwards Prism's bindings back to it.
-- `hosttheme.ts`, `hostthemeboot.ts`, `hoststore.tsx`: the host's light / dark classes and the store shapes Prism reads.
+- `hosttheme.ts`, `hostthemeboot.ts`, `hoststore.tsx`: the host's light / dark classes and the store shapes Prism reads,
+  including the conversation service (getUserStatus, getAllCascadeTrajectories, getCascadeTrajectory,
+  retrieveUserQuotaSummary) on a React Provider, where Prism's Home Studio reads usage.
+- Usage records behind that service: `server/prismls.ts` and `app/api/code/prism/ls/route.ts` serve the account's
+  Levitate sessions as conversations, each model call (table `code_usage`, written by `server/usage.ts` for turns,
+  Orchestra members and plan CLIs) as one step with its token usage, Orchestra members as subagent conversations, and
+  the plan / Synchro API limits as quota groups. `shared/prismid.ts` maps session ids to the GUIDs Prism accepts.
+  `shared/prismusage.ts` keeps Prism's in-browser usage cache to one account per browser.
 - `hostlocale.ts`: the host language Prism reads (`navigator.language` in the `/code` tab follows Synchro's interface
   language), so Prism's "auto" language is Vietnamese when Synchro is in Vietnamese.
 - `space.tsx`, `session.ts`, `turn.tsx`, `composer.tsx`: sessions list (rename / delete menu), conversation, composer;

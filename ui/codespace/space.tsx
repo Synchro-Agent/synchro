@@ -33,6 +33,7 @@ import { AskLine, ProjectHeader } from "./repo";
 import { SettingsDialog } from "./settingsdialog";
 import { useHostTheme } from "./hosttheme";
 import { HostStore, hostState, useHostStore } from "./hoststore";
+import { cascadeOf } from "../../shared/prismid";
 import { Guide } from "./guide";
 import { fixedPanel, fixPrompt } from "./work";
 import { gitOp } from "../wsclient";
@@ -516,7 +517,8 @@ function Space({ me }: { me: BootData["user"] }) {
           <div className="cs-work" data-max={(w.pane && w.max) || undefined}>
           <div data-testid="overview-panel-host" className="cs-stage">
             {s.path.length ? (
-              <div data-testid="conversation-view" data-cascade-id={sid ?? undefined} className="cs-conv">
+              <div data-testid="conversation-view" data-cascade-id={sid !== null ? cascadeOf(sid) : undefined}
+                className="cs-conv">
                 <div data-testid="autoscroll-viewport" className="cs-scroll" ref={scroller}>
                   <Thread s={s} sid={sid} say={say} kRef={kRef} onPanel={w.openPanel}
                     onQuote={(text, att) => setSeed({ text, atts: [att], n: Date.now() })} />

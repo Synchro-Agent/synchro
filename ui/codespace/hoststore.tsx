@@ -3,9 +3,15 @@
 // Kho trạng thái và các tầng React mà Obsidian Prism đọc ở cửa sổ chủ nhà, theo đúng hình dạng của workbench/replica.js:
 // - kho kiểu redux (prop `store` có getState/subscribe trên cây React): ui-runtime.js đi ngược fiber từ khung hội thoại,
 //   ô soạn, hàng phiên để lấy tên người dùng, phiên đang mở và phiên nào đang chạy (vầng sáng, linh vật, hạn mức);
+// - đối tượng dịch vụ hội thoại (getUserStatus, getAllCascadeTrajectories, getCascadeTrajectory,
+//   retrieveUserQuotaSummary) trên một Provider của cây React, như chủ nhà gốc: renderer-rpc-adapter.mjs và
+//   home-studio-panel.js của Prism tìm nó để đọc bản ghi mức dùng; mỗi phương thức hỏi /api/code/prism/ls
+//   (server/prismls.ts dựng từ bản ghi lượt chạy của Synchro);
 // - bốn tầng của bảng chọn model (bảng, popover, hội thoại, toàn cục) cho thanh mức nỗ lực và bảng chọn model của Prism.
+// Mã hội thoại Prism thấy là GUID suy ra từ mã phiên (shared/prismid.ts), vì Prism bỏ qua mọi mã không phải GUID.
 // Mọi giá trị lấy từ dữ liệu sẵn có của Levitate (người dùng, phiên, danh sách model đã có); không thêm việc mới nào.
-import { createContext, useEffect, useMemo, useRef } from "react";
+import { createContext, use, useEffect, useMemo, useRef } from "react";
+import { cascadeOf } from "../../shared/prismid";
 
 type Summary = { status: number; notFullyIdle: boolean; hasActivity: boolean; hasError: boolean;
   hasRunningSubagents: boolean };
@@ -26,14 +32,14 @@ export function hostState(me: { name?: string | null; email?: string | null } | 
   running: number[], busy: boolean, team: boolean): HostState {
   const summaries: Record<string, Summary> = {};
   const put = (id: number, run: boolean, sub: boolean) => {
-    summaries[String(id)] = { status: run ? RUNNING : IDLE, notFullyIdle: run, hasActivity: run, hasError: false,
+    summaries[cascadeOf(id)] = { status: run ? RUNNING : IDLE, notFullyIdle: run, hasActivity: run, hasError: false,
       hasRunningSubagents: sub };
   };
   for (const id of running) put(id, true, false);
   if (sid !== null) put(sid, busy || running.includes(sid), busy && team);
   return {
     userStatus: { name: me?.name ?? "", email: me?.email ?? "" },
-    conversation: { convoState: sid !== null ? { type: "active", cascadeId: String(sid) } : { type: "none" } },
+    conversation: { convoState: sid !== null ? { type: "active", cascadeId: cascadeOf(sid) } : { type: "none" } },
     trajectorySummaries: { summaries },
   };
 }
@@ -57,9 +63,42 @@ export function useHostStore(state: HostState): HostStoreApi {
   return store;
 }
 
-/** Tầng mang prop `store` như Provider của react-redux ở chủ nhà gốc (Prism tìm prop này trên fiber). */
-export function HostStore({ children }: { store: HostStoreApi; children: React.ReactNode }) {
+// ---------------------------------------------------------------- dịch vụ hội thoại
+
+type Json = Record<string, unknown>;
+export type HostLs = {
+  getUserStatus: (req?: Json) => Promise<Json>;
+  getAllCascadeTrajectories: (req?: Json) => Promise<Json>;
+  getCascadeTrajectory: (req: { cascadeId: string }) => Promise<Json>;
+  retrieveUserQuotaSummary: (req?: Json) => Promise<Json>;
+};
+const LsCtx = createContext<HostLs | null>(null);
+
+async function lsCall(method: string, body: Json): Promise<Json> {
+  const r = await fetch("/api/code/prism/ls", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ method, body }), cache: "no-store" });
+  // Như dịch vụ của chủ nhà gốc: lỗi là một promise bị từ chối, Prism tự bắt và hiện trạng thái chờ / thử lại.
+  if (!r.ok) throw new Error(`${method}: ${r.status}`);
+  return r.json() as Promise<Json>;
+}
+const HOST_LS: HostLs = {
+  getUserStatus: (req = {}) => lsCall("getUserStatus", req),
+  getAllCascadeTrajectories: (req = {}) => lsCall("getAllCascadeTrajectories", req),
+  getCascadeTrajectory: (req) => lsCall("getCascadeTrajectory", req),
+  retrieveUserQuotaSummary: (req = {}) => lsCall("retrieveUserQuotaSummary", req),
+};
+
+/** Tầng đọc dịch vụ hội thoại từ context, bọc mọi mốc Prism đi ngược fiber (ui-runtime.js ensureHooks đọc dịch vụ ở
+ *  danh sách context của tổ tiên các mốc đó). */
+function LsUser({ children }: { children: React.ReactNode }) {
+  use(LsCtx);
   return <>{children}</>;
+}
+
+/** Tầng mang prop `store` như Provider của react-redux ở chủ nhà gốc (Prism tìm prop này trên fiber), cùng Provider
+ *  của dịch vụ hội thoại. */
+export function HostStore({ children }: { store: HostStoreApi; children: React.ReactNode }) {
+  return <LsCtx value={HOST_LS}><LsUser>{children}</LsUser></LsCtx>;
 }
 
 // ---------------------------------------------------------------- bảng chọn model
@@ -142,7 +181,7 @@ export function ModelFiber({ models, model, effort, sid, open, setOpen, pick, te
   }), [choose, options]);
   return (
     <GlobalCtx value={global}>
-      <ConvLayer conversationId={sid !== null ? String(sid) : ""} placement="top-start">
+      <ConvLayer conversationId={sid !== null ? cascadeOf(sid) : ""} placement="top-start">
         <PopLayer open={open} setIsOpen={setOpen} setSelectedModel={(m) => choose(m, false)} modelOptions={options}
           selectedModel={selected}>
           <PanelCtx value={panel}>{children}</PanelCtx>
