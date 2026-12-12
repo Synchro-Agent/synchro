@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // Antigravity 宿主设置桥接契约与前端安全探测/操作助手（L1 兼容叶子模块，0 外部依赖、0 危险写入）
 (function (root, factory) {
   const api = factory();
@@ -13,7 +14,7 @@
       (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`
     );
 
-  const CANONICAL_LOCALES = Object.freeze(['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr']);
+  const CANONICAL_LOCALES = Object.freeze(['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr', 'vi']);
   const IGNORED_ANCESTOR_SELECTORS = Object.freeze([
     '#ag-cs-settings-sec', '#ag-prism-periodic-picker-root', '.ag-cs-home-panel',
     '.ag-prism-thought-overlay', '[data-ag-prism-ui]', '[data-testid="step-plan"]',
@@ -29,6 +30,7 @@
     fr: Object.freeze(['afficher la réflexion', 'mode réflexion', 'processus de réflexion']),
     de: Object.freeze(['denken anzeigen', 'denkmodus', 'denkprozess']),
     tr: Object.freeze(['düşünmeyi göster', 'düşünme modunu etkinleştir', 'düşünme modu', 'düşünme süreci']),
+    vi: Object.freeze(['hiện suy nghĩ', 'bật chế độ suy nghĩ', 'bật suy nghĩ', 'chế độ suy nghĩ', 'quá trình suy nghĩ', 'hiện quá trình suy nghĩ']),
   });
 
   const OPEN_SETTINGS_KEYWORDS = Object.freeze({
@@ -41,6 +43,7 @@
     fr: Object.freeze(['ouvrir les paramètres', 'paramètres']),
     de: Object.freeze(['einstellungen öffnen', 'einstellungen']),
     tr: Object.freeze(['ayarları aç', 'ayarlar menüsünü aç', 'ayarlar']),
+    vi: Object.freeze(['mở cài đặt', 'mở menu cài đặt', 'cài đặt']),
   });
 
   const HOST_SETTINGS_BRIDGE_SPEC = Object.freeze({

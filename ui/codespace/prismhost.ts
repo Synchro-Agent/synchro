@@ -12,6 +12,7 @@
 // Không có mã nào của Prism ở đây: mọi thứ Prism vẽ đều đến từ biểu thức daemon dựng bằng builder upstream.
 
 import { ls, userScope } from "../userscope";
+import { installHostLocale } from "./hostlocale";
 
 type PrismHostState = {
   tab: string; doc: string; q: [string, string][]; send: ((n: string, p: string) => void) | null;
@@ -98,6 +99,8 @@ async function migrateLegacy(tab: string, doc: string) {
 export function startPrismHost(onRefused?: (reason: string) => void) {
   if (started || typeof window === "undefined") return;
   started = true;
+  // Mở /code bằng chuyển trang trong ứng dụng thì <script> đầu tài liệu không chạy: đặt ngôn ngữ chủ nhà ở đây.
+  installHostLocale(window);
   const w = window as unknown as Win;
   // Có sẵn khi tab tải lại: script đầu tài liệu (/api/code/prism/nd/<tab>) đã đặt tab, doc và các binding.
   const saved = sessionStorage.getItem(TAB_KEY) ?? "";

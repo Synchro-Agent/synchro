@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // Obsidian Prism - Standard 2D Periodic Table View, Astrolabe FX & 9-Locale I18N (v4)
 (function (root, factory) {
   var api = factory();
@@ -90,6 +91,13 @@
       ['Hızlı hafif akıl yürütme ve yüksek verim', 'Derin akıl yürütme ve karmaşık mühendislik', 'Düşük gecikmeli çok modlu arayüz', 'Dengeli akıl yürütme ve görsel kontrol'],
       ['Derin kod denetimi, mimari ve yazım', 'Günlük kodlama ve hızlı yineleme', 'Hafif düşük gecikmeli asistan', 'Hızlı ve hafif yanıtlar', 'Genel akıl yürütme ve açık görevler', 'Kod üretimi ve yeniden düzenleme']
     ),
+    vi: mkPack(
+      ['Bộ chọn mô hình dạng bảng tuần hoàn', 'Bảng tuần hoàn', 'Đóng bộ chọn mô hình (Esc)', 'Ngữ cảnh 512K', 'Mức suy nghĩ', '#0 ORCH · ĐANG BẬT', 'Lập kế hoạch lõi kép & 1H chạy nền', '#0 Orchestrator đang bật · Chỉ mô hình lập kế hoạch (bấm #0 để tắt)', '#0 Orchestrator đang bật · 1H chạy các bước nền (bấm #0 để tắt)', 'Suy luận thích ứng · Không có bậc suy nghĩ', 'Nhóm ', '', 'Không phát hiện mô hình nào đang hoạt động'],
+      mkEff('Tắt|Tối thiểu|Thấp|Trung bình|Cao|Rất cao|Tối đa'),
+      ['Phi kim hoạt động', 'Khí hiếm', 'Kim loại kiềm', 'Kim loại kiềm thổ', 'Á kim', 'Halogen', 'Kim loại hậu chuyển tiếp', 'Kim loại chuyển tiếp', 'Họ Lantan', 'Họ Actini'],
+      ['Suy luận nhẹ, nhanh & thông lượng cao', 'Suy luận sâu & kỹ thuật phức tạp', 'Đa phương thức độ trễ thấp & dựng giao diện', 'Suy luận cân bằng & kiểm tra bằng hình ảnh'],
+      ['Soát mã sâu, kiến trúc & viết lách', 'Lập trình hằng ngày & lặp nhanh', 'Trợ lý nhẹ, độ trễ thấp', 'Phản hồi nhẹ và nhanh', 'Suy luận tổng quát & tác vụ mở', 'Sinh mã & tái cấu trúc tập trung']
+    ),
   };
 
   function normalizePeriodicLang(raw) {
@@ -104,6 +112,7 @@
     if (/^fr(?:$|-)/.test(s) || s === 'french') return 'fr';
     if (/^de(?:$|-)/.test(s) || s === 'german') return 'de';
     if (/^tr(?:$|-)/.test(s) || s === 'turkish') return 'tr';
+    if (/^vi(?:$|-)/.test(s) || s === 'vietnamese') return 'vi';
     if (/^en(?:$|-)/.test(s) || s === 'english') return 'en';
     return '';
   }

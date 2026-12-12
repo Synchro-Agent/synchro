@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 const REASON_GROUPS = Object.freeze({
   dlc_files_locked: 'locked',
   dlc_untrusted_engine_binary: 'untrusted',
@@ -46,6 +47,10 @@ const WORDS = Object.freeze({
   tr: {
     failed: (id) => `${id} DLC işlemi başarısız oldu`, locked: 'Çalışan bir süreç dosyaları kullanıyor', untrusted: 'Motor paketi veya yerel dosyanın imzası doğrulanamadı', extension: 'Bu paket türü için dosya uzantısı izinli değil', security: 'Paket içeriği statik güvenlik taramasını geçemedi', undeclared: 'Paket bütünlük listesinde bulunmayan bir dosya içeriyor', integrity: 'Bütünlük listesi eksik veya dosya doğrulaması başarısız', kind: 'Paket türü kayıtlı değil',
     action: 'İlgili süreci durdurup yeniden deneyin veya paket kaynağını ve klasör izinlerini denetleyin',
+  },
+  vi: {
+    failed: (id) => `Thao tác DLC ${id} thất bại`, locked: 'Tệp vẫn bị một tiến trình đang chạy khóa', untrusted: 'Gói engine hoặc một tệp gốc không qua được xác minh chữ ký', extension: 'Phần mở rộng tệp không được phép với loại gói này', security: 'Nội dung gói không qua được quét bảo mật tĩnh', undeclared: 'Gói chứa một tệp không có trong danh sách toàn vẹn', integrity: 'Thiếu danh sách toàn vẹn hoặc một tệp không qua được xác minh', kind: 'Loại gói chưa được đăng ký',
+    action: 'Dừng tiến trình liên quan rồi thử lại, hoặc kiểm tra nguồn gói và quyền thư mục',
   },
 });
 

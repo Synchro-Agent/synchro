@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // Obsidian Prism — Ch23 Prompt Enhancer 9 语种前端文案表（0 外部依赖，去 yue，非 CJK 0 汉字）
 (function (root) {
   'use strict';
@@ -284,6 +285,37 @@
       langWarning: 'Cikti dili orijinal metinden farkli gorunuyor. Degistirmeden once onizlemeden kontrol edin.',
       charCount: 'karakter',
     }),
+    vi: Object.freeze({
+      button: 'Cải thiện',
+      buttonTitle: 'Cải thiện câu nhắn hiện tại',
+      loading: 'Đang cải thiện...',
+      cancel: 'Hủy',
+      panelTitle: 'Xem trước câu nhắn đã cải thiện',
+      close: 'Đóng',
+      tabOriginal: 'Bản gốc',
+      tabEnhanced: 'Đã cải thiện',
+      copy: 'Sao chép',
+      copied: 'Đã sao chép',
+      edit: 'Sửa',
+      doneEdit: 'Xong',
+      retry: 'Thử lại',
+      replace: 'Thay thế',
+      preview: 'Xem trước',
+      restore: 'Khôi phục',
+      restoreTitle: 'Khôi phục bản nháp gốc bằng một chạm',
+      restored: 'Đã khôi phục bản nháp gốc',
+      restoreConflict: 'Bản nháp đã được sửa tay; bỏ qua tự khôi phục để giữ thay đổi của bạn.',
+      replaced: 'Đã thay bằng câu nhắn đã cải thiện',
+      emptyInput: 'Hãy nhập câu nhắn trước.',
+      tooLong: 'Nội dung vượt 10.000 ký tự. Đã bỏ qua việc cải thiện; bản nháp gốc được giữ nguyên.',
+      replaceConflict: 'Bản nháp đã thay đổi trong lúc chờ. Bản nháp mới của bạn được giữ; hãy thay thế hoặc sao chép từ bản xem trước.',
+      bridgeOffline: 'Dịch vụ cải thiện câu nhắn đang ngoại tuyến. Hãy kiểm tra cấu hình.',
+      failed: 'Cải thiện thất bại. Hãy thử lại.',
+      cancelled: 'Đã hủy cải thiện.',
+      tokenWarning: 'Đường dẫn, URL hoặc định danh được bảo vệ có thể đã bị đổi. Hãy xem lại bản xem trước trước khi thay thế.',
+      langWarning: 'Ngôn ngữ đầu ra khác câu nhắn gốc. Hãy xem lại bản xem trước trước khi thay thế.',
+      charCount: 'ký tự',
+    }),
   });
 
   function normalizeLocaleTag(raw) {
@@ -300,6 +332,7 @@
     if (/^fr(?:\b|-)/.test(s) || s === 'french') return 'fr';
     if (/^de(?:\b|-)/.test(s) || s === 'german') return 'de';
     if (/^tr(?:\b|-)/.test(s) || s === 'turkish' || s === 'turkce' || s === 't\u00fcrk\u00e7e') return 'tr';
+    if (/^vi(?:\b|-)/.test(s) || s === 'vietnamese' || s === 'tieng viet' || s === 'ti\u1ebfng vi\u1ec7t') return 'vi';
     if (/^en(?:\b|-)/.test(s) || s === 'english') return 'en';
     return '';
   }

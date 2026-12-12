@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // Obsidian Prism Home Studio Expandable Two-Column Mode & 300Hz GPU Motion
 (function (G) {
   'use strict';
@@ -22,6 +23,7 @@
         'fr|Étendre en deux colonnes|Réduire en vue compacte|Quotas en direct|Sync|Détails|En attente du quota en direct…|Aucun quota actif|5h|Sem.|{n} pools',
         'de|Zweispaltig erweitern|Kompaktansicht wiederherstellen|Live-Kontingent|Sync|Details|Warte auf Live-Kontingent…|Keine aktiven Pools|5h|Wo.|{n} Pools',
         'tr|İki sütunlu görünümü genişlet|Kompakt görünüme daralt|Canlı Kotalar|Yenile|İncele|Canlı kota bekleniyor…|Etkin kota havuzu yok|5s|Hf.|{n} havuz',
+        'vi|Mở rộng thành hai cột|Thu gọn về dạng gọn|Hạn mức trực tiếp|Đồng bộ|Chi tiết|Đang chờ ảnh chụp hạn mức trực tiếp…|Không có nhóm hạn mức nào đang hoạt động|5h|Tuần|{n} nhóm',
       ].map((row) => {
         const [locale, expand, collapse, pools, sync, inspect, loading, empty, fiveHour, weekly, poolCount] = row.split('|');
         return [locale, Object.freeze({ expand, collapse, pools, sync, inspect, loading, empty, fiveHour, weekly, poolCount })];
@@ -39,7 +41,7 @@
     if (EXPAND_I18N[raw]) return raw;
     const low = raw.toLowerCase();
     if (/^(?:zh|yue)/.test(low)) return /[-_](?:tw|hant|hk|mo)/.test(low) ? 'zh-TW' : 'zh-CN';
-    const match = low.match(/^(ja|ko|es|fr|de|tr)/);
+    const match = low.match(/^(ja|ko|es|fr|de|tr|vi)/);
     return match ? match[1] : 'en';
   };
 

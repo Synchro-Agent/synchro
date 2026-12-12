@@ -12,6 +12,9 @@
 //   PRISM_TREE=<thư mục>: bản chép lấy từ thư mục đó thay vì git archive của bản clone — dùng cho cây máy chủ vendored
 //   (vendor/obsidian-prism), tức đúng bộ tệp upstream cài cạnh chủ nhà; cây đó không có inject.js nên chỉ chạy lượt B,
 //   và không có workbench/periodic-demo.html nên không chụp trang demo.
+//   PRISM_LANG=vi: chụp ở tiếng Việt. Chrome chạy với ngôn ngữ vi-VN (navigator.language của replica), bộ tiêm với
+//   LANG=vi_VN.UTF-8, và tab /code đặt ngôn ngữ giao diện Synchro là tiếng Việt (p:uilang); Prism để "auto" nên cả
+//   hai bên tự chọn tiếng Việt như người dùng thật có máy / Synchro tiếng Việt.
 //   PRISM_CODE=transport: /code nhận Prism từ chính Levitate (daemon chạy trong máy chủ Synchro, giao qua đường truyền
 //   thay CDP) thay vì từ bộ tiêm của lần chạy này: không chặn tệp nào của /code, không đổi tiêu đề (nên bộ tiêm của lần
 //   chạy chỉ gắn vào replica), và binding đã đặt / đã gọi đọc từ tình trạng đường truyền (GET /api/code/prism?state=1)
@@ -51,6 +54,8 @@ const BASE = process.env.SYNCHRO_URL ?? "http://localhost:3300";
 const TREE = process.env.PRISM_TREE ? path.resolve(process.env.PRISM_TREE) : "";
 const ONLY = process.env.PRISM_ONLY ?? (TREE ? "B" : "");
 const TRANSPORT = process.env.PRISM_CODE === "transport";
+const VI = process.env.PRISM_LANG === "vi";
+const SYS_LANG = VI ? "vi_VN.UTF-8" : "en_US.UTF-8";
 // PRISM_STATES=a,b: chỉ chụp các trạng thái này (mặc định: tất cả).
 const STATES = (process.env.PRISM_STATES ?? "").split(",").filter(Boolean);
 const wanted = (name) => !STATES.length || STATES.includes(name);
@@ -117,6 +122,10 @@ async function codeTab(chrome, cookie) {
     t.errors.push("console.error: " + p.args.map((a) => a.value ?? a.description ?? "").join(" "));
   });
   await t.size(1440, 900);
+  if (VI) {
+    await t.P("Page.addScriptToEvaluateOnNewDocument", { source: `try { localStorage.setItem('p:uilang', '"vi"'); }
+      catch (e) { console.warn('[prism-ref] không đặt được ngôn ngữ giao diện', e); }` });
+  }
   if (TRANSPORT) {
     // Chỉ ẩn huy hiệu lỗi của Next dev khi chụp; lỗi vẫn được ghi (errors) vào run.json.
     await t.P("Page.addScriptToEvaluateOnNewDocument", { source: `document.addEventListener('DOMContentLoaded', () => {
@@ -222,7 +231,7 @@ async function inventoryOf(tab, url, file, extra = {}) {
 const takeErrors = (tab) => tab.errors.splice(0).map((e) => e.slice(0, 300));
 
 const injectorEnv = () => {
-  const env = { ...process.env, HOME, LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" };
+  const env = { ...process.env, HOME, LANG: SYS_LANG, LC_ALL: SYS_LANG };
   delete env.AG_CDP_PORT;
   return env;
 };
@@ -248,7 +257,8 @@ try {
   // 3. Chrome ẩn, HOME giả, cổng 0; ghi cổng vào chỗ upstream đọc.
   rmSync(HOME, { recursive: true, force: true });
   mkdirSync(HOME, { recursive: true });
-  chrome = await openChrome({ home: HOME, profile: path.join(RUN, "chrome-prof"), log: path.join(LOGS, "chrome.log") });
+  chrome = await openChrome({ home: HOME, profile: path.join(RUN, "chrome-prof"), log: path.join(LOGS, "chrome.log"),
+    extraArgs: VI ? ["--lang=vi-VN", "--accept-lang=vi-VN,vi"] : [] });
   started.push({ stop: () => chrome.close() });
   writeHostPortFile(HOME, chrome.portFileText);
   // Quyền ghi bộ nhớ tạm cho mọi trang (như người dùng đã cho phép): nút xuất cấu hình của Dock chép JSON vào bộ nhớ

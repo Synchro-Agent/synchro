@@ -2,6 +2,7 @@ import GlassFX from "./_shell/glass";
 import { I18n } from "./_shell/i18n";
 import { ChunkGuard } from "./_shell/chunkguard";
 import { langScript } from "../server/langdetect";
+import { HOST_LOCALE_BOOT } from "../ui/codespace/hostlocale";
 import type { Metadata, Viewport } from "next";
 // Unbounded của bộ nhận diện (tự lưu trên máy chủ, đủ dấu tiếng Việt): chỉ cho logo và tiêu đề; chữ thường là Be Vietnam Pro (globals.css).
 import "@fontsource-variable/unbounded/wght.css";
@@ -29,7 +30,8 @@ import "./_shell/synchro-ds.css";
 import "./_shell/features.css";
 
 // sessionStorage bị chặn (chế độ riêng tư chặt) thì chỉ ghi cảnh báo: trang vẫn mở, Prism giao lại khi tab nối.
-const PRISM_NEW_DOCUMENT = `try{if(/^\\/code(?:\\/|$)/.test(location.pathname)){`
+// Ngôn ngữ chủ nhà mà Prism đọc (navigator.language) đặt trước mọi script Prism (ui/codespace/hostlocale.ts).
+const PRISM_NEW_DOCUMENT = `try{if(/^\\/code(?:\\/|$)/.test(location.pathname)){${HOST_LOCALE_BOOT}`
   + `var t=sessionStorage.getItem("synPrismTab");`
   + `if(t&&/^[A-Za-z0-9_-]{8,40}$/.test(t)){var d=Array.from(crypto.getRandomValues(new Uint8Array(12)),`
   + `function(b){return(b+256).toString(16).slice(1)}).join("");`

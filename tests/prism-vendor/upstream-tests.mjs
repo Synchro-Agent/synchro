@@ -9,6 +9,10 @@
 // nguồn là kho git (nơi daemon không ghi bộ đệm), giống lúc upstream chạy test trong bản checkout của nó. Không tệp
 // nào bị sửa.
 //
+// Gói tiếng Việt (tools/prism-vi) thêm ngôn ngữ thứ mười: test nào của upstream đếm đúng chín ngôn ngữ thì có bản
+// chuyển trong tests/prism-vendor/ported/ (bản upstream + phần tiếng Việt viết như phần tiếng Thổ Nhĩ Kỳ), dùng thay
+// bản gốc.
+//
 // Chạy: node tests/prism-vendor/upstream-tests.mjs [tên…]   (PRISM_UPSTREAM mặc định ../../refs/obsidian-prism)
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -49,8 +53,12 @@ try {
     filter: (src) => !/^[/\\](\.bundle-cache(\.json)?|config\.json)$/.test(src.slice(TREE.length)) });
   fs.mkdirSync(path.join(stage, "test"));
   fs.mkdirSync(home);
+  const PORTED = path.resolve("tests/prism-vendor/ported");
   for (const n of NAMES) {
-    fs.copyFileSync(path.join(UP, "test", `${n}.test.mjs`), path.join(stage, "test", `${n}.test.mjs`));
+    const ported = path.join(PORTED, `${n}.test.mjs`);
+    if (fs.existsSync(ported)) console.log(`  ${n}: dùng bản chuyển có tiếng Việt (tests/prism-vendor/ported)`);
+    fs.copyFileSync(fs.existsSync(ported) ? ported : path.join(UP, "test", `${n}.test.mjs`),
+      path.join(stage, "test", `${n}.test.mjs`));
   }
   for (const f of FIXTURE_FILES) {
     // Tệp đã có trong cây vendored thì giữ bản vendored (bản đang chạy thật), không đè bằng bản của kho nguồn.

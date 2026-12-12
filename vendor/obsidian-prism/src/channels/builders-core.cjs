@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // 核心独立通道构建器：通道 2（Omni Viewer）、通道 3（Sidebar Studio）、通道 6（Inline Diff）
 'use strict';
 
@@ -23,7 +24,7 @@ const {
 } = require('./host-guard.cjs');
 const { tagChannelExpressionHash } = require('./channel-spec.cjs');
 
-const SIDEBAR_LOCALES_9 = new Set(['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr']);
+const SIDEBAR_LOCALES_9 = new Set(['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr', 'vi']);
 function normalizeSidebarLocale9(raw, detectSystemUiLocale) {
   let s = String(raw || '').trim();
   if (!s || s.toLowerCase() === 'auto') {
@@ -38,6 +39,7 @@ function normalizeSidebarLocale9(raw, detectSystemUiLocale) {
   if (lo.startsWith('fr')) return 'fr';
   if (lo.startsWith('de')) return 'de';
   if (lo.startsWith('tr') || lo === 'turkish' || lo === 'türkçe') return 'tr';
+  if (lo.startsWith('vi') || lo === 'vietnamese' || lo === 'tiếng việt') return 'vi';
   if (lo.startsWith('en')) return 'en';
   return SIDEBAR_LOCALES_9.has(s) ? s : 'en';
 }

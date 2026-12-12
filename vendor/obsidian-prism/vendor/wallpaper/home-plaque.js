@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // Obsidian Prism — Channel 7 v4 Home Minimalist Gallery Plaque Module
 // Pure DOM API (0 HTML string sinks), 6 anti-translation attributes, 9-locale plain-language copy (0 jargon, 0 CJK in non-CJK),
 // dynamic --ag-prism-wp-plaque-left sidebar avoidance, auto-hide in conversation scene, full destroy when disabled.
@@ -221,6 +222,28 @@
       builtin_monolith: 'Monolit Meridyeni',
       untitled: 'Etkin Eser',
     },
+    vi: {
+      'anime-vibrant': 'Anime rực rỡ',
+      'dark-neon': 'Neon nửa đêm',
+      'bright-scenic': 'Phong cảnh tươi sáng',
+      'minimal-editorial': 'Phòng tranh tối giản',
+      tone_crimson: 'Đỏ thẫm',
+      tone_cobalt: 'Cobalt',
+      tone_emerald: 'Ngọc lục bảo',
+      tone_amber: 'Hổ phách',
+      tone_violet: 'Tím',
+      tone_cyan: 'Lam ngọc',
+      tone_rose: 'Hồng',
+      tone_silver: 'Bạc',
+      peek: 'Giữ để xem nhanh',
+      hide: 'Ẩn bảng tên',
+      builtin_obsidian: 'Ánh sáng Obsidian',
+      builtin_caustics: 'Ánh sáng Obsidian',
+      builtin_daylight: 'Rèm nắng',
+      builtin_mica: 'Mica lỏng',
+      builtin_monolith: 'Kinh tuyến khối đá',
+      untitled: 'Tác phẩm đang dùng',
+    },
   });
 
   function resolvePlaqueLocale(doc, win) {
@@ -245,6 +268,7 @@
     if (raw.startsWith('fr')) return 'fr';
     if (raw.startsWith('de')) return 'de';
     if (raw.startsWith('tr')) return 'tr';
+    if (raw.startsWith('vi')) return 'vi';
     return 'en';
   }
 

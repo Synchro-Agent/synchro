@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // 思考翻译服务与侧栏工作室服务 9 语面向用户消息词典（L0 纯 CJS，非 CJK 零汉字）
 'use strict';
 
@@ -93,6 +94,16 @@ const TRANSLATOR_MESSAGES = Object.freeze({
     invalidJson: 'Yanıt geçerli bir JSON değil',
     emptyReplyLength: 'Model çıktı sınırına ulaştı ve yanıt metni döndürmedi',
     emptyReply: 'Model yanıt içeriği döndürmedi',
+  },
+  vi: {
+    defaultProfileName: 'Kênh chính tương thích OpenAI',
+    profileFallbackName: 'Hồ sơ {n}',
+    missingModel: 'Hãy chọn hoặc nhập ID mô hình trước',
+    missingApiKey: 'Hãy nhập khóa API trước (không bắt buộc với Ollama / LM Studio / vLLM chạy cục bộ)',
+    testPrompt: 'Chỉ trả lời "OK".',
+    invalidJson: 'Phản hồi không phải JSON hợp lệ',
+    emptyReplyLength: 'Mô hình chạm giới hạn token đầu ra mà chưa trả về nội dung',
+    emptyReply: 'Mô hình không trả về nội dung',
   },
 });
 
@@ -321,6 +332,31 @@ const SIDEBAR_MESSAGES = Object.freeze({
     notValidDirectory: 'Hedef yol geçerli bir dizin değil',
     dirNotFoundOrInaccessible: 'Hedef dizin mevcut değil veya erişilemiyor',
     openDirFailed: 'Dizin açılamadı: {detail}',
+  },
+  vi: {
+    folderNameType: 'Tên thư mục phải là chuỗi',
+    folderNameEmpty: 'Tên thư mục không được để trống',
+    folderNameTooLong: 'Tên thư mục không được dài quá {max} ký tự',
+    folderNameInvalidPath: 'Tên thư mục chứa ký tự đường dẫn không hợp lệ',
+    folderNameEdgeDot: 'Tên thư mục không được bắt đầu hay kết thúc bằng dấu chấm',
+    folderNameInvalidChars: 'Tên thư mục chứa ký tự đặc biệt không được hỗ trợ',
+    folderNameReserved: 'Tên thư mục trùng tên dành riêng của hệ thống',
+    sandboxRootSymlink: 'Từ chối tạo sandbox bên trong một gốc là liên kết tượng trưng',
+    sandboxRootInitFailed: 'Không khởi tạo được thư mục gốc sandbox Spark',
+    targetPathOutOfBounds: 'Đường dẫn đích nằm ngoài phạm vi cho phép nên đã bị chặn',
+    refuseSymlinkTarget: 'Từ chối thao tác trên đích là liên kết tượng trưng',
+    targetRealPathOutOfBounds: 'Đường dẫn đích sau khi phân giải thoát ra ngoài gốc sandbox nên đã bị chặn',
+    sameNameFileExists: 'Đã có một tệp cùng tên và nó không phải thư mục',
+    createdDirOutOfBounds: 'Thư mục vừa tạo thoát ra ngoài gốc sandbox nên đã được hoàn tác',
+    createSandboxDirFailed: 'Không tạo được thư mục sandbox',
+    serviceDisposed: 'SidebarStudioService đã bị hủy',
+    unknownAction: 'Thao tác sidebar-studio không xác định: {action}',
+    pickWorkspaceTitle: 'Chọn thư mục làm việc',
+    pickFolderFailed: 'Không mở được hộp chọn thư mục: {detail}',
+    invalidDirPath: 'Đường dẫn thư mục không hợp lệ',
+    notValidDirectory: 'Đường dẫn đích không phải thư mục hợp lệ',
+    dirNotFoundOrInaccessible: 'Thư mục đích không tồn tại hoặc không truy cập được',
+    openDirFailed: 'Không mở được thư mục: {detail}',
   },
 });
 

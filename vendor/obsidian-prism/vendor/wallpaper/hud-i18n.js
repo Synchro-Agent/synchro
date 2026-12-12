@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // Obsidian Prism — L2 单条 Fresnel 光学 HUD 9 语种词典（含 4 档导演气质、开关、工坊入口与暗房微控）
 (function (root) {
   'use strict';
@@ -126,6 +127,18 @@
       'Perde Arala', 'Eseri görmek için imleci sağda bekletin', 'Odak Perdesi', 'Yazarken perdeyi hafifçe koyulaştırır',
       'Ana Plaka', 'Ana sayfada eser kartı ve palet gösterir', 'Eser rengi',
     ],
+    vi: [
+      'Quang học hình nền', 'Quang học', 'Bật/tắt hình nền', 'Bật', 'Tắt',
+      'Tự động', 'Biên tập', 'Tập trung', 'Đắm chìm',
+      'Giữ để xem nhanh', 'Dock', 'Mở Hình nền trong Prism Dock', 'Bấm biểu tượng Obsidian Prism ở góc trên bên phải (hoặc nhấn Alt+Shift+P) để mở cài đặt Hình nền',
+      'Đặt lại về Tự chọn', 'Đã khôi phục giao diện tự chọn',
+      'Phòng tối', 'Thu gọn viên thuốc', 'Mở rộng viên thuốc Quang học', 'Đóng HUD',
+      'Hòa tan', 'Đảo', 'Khẩu độ',
+      'Lớp chiều sâu', 'Đan chủ thể tiền cảnh lên bảng tên trang chủ',
+      'Đồng bộ màu nhấn', 'Cho nút & công tắc theo màu tác phẩm', 'Vầng sáng sống', 'Phủ màu nhẹ lên viền khi video chuyển cảnh',
+      'Màn che khi rê chuột', 'Đặt con trỏ ở lề thư viện bên phải để vén màn', 'Làm tối khi tập trung', 'Tăng lớp phủ khi đang gõ hoặc đang truyền',
+      'Bảng tên trang chủ', 'Hiện thẻ tác phẩm & mẫu màu ở trang chủ', 'Màu nhấn của tác phẩm',
+    ],
   };
 
   const HUD_I18N = Object.fromEntries(
@@ -148,6 +161,7 @@
     if (/^fr\b/.test(s)) return 'fr';
     if (/^de\b/.test(s)) return 'de';
     if (/^tr\b/.test(s) || s === 'turkish' || s === 'türkçe') return 'tr';
+    if (/^vi\b/.test(s) || s === 'vietnamese' || s === 'tiếng việt') return 'vi';
     if (/^en\b/.test(s)) return 'en';
     return '';
   }

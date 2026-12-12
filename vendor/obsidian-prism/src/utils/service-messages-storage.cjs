@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // 存储守卫、遥测与离线无损归档 9 语面向用户消息词典（L0 纯 CJS，合并 CLI 词典，单文件严格 <= 40 KB）
 'use strict';
 
@@ -220,6 +221,30 @@ const STORAGE_CORE_MESSAGES = Object.freeze({
     restartedDuringSettle: 'Bekleme aşamasında Antigravity yeniden başlatıldığı algılandı. Güvenle iptal edildi.',
     restartedDuringRecheck: 'İkinci güvenlik kontrolünde Antigravity yeniden başlatıldığı algılandı. Güvenle iptal edildi.',
     watcherRequiredWin32Sidecar: 'Windows sidecar, Antigravity’nin ayrılamaz Job Object ortamında çalışıyor; Obsidian Prism Watcher’ı kurun veya Antigravity’yi kapattıktan sonra çevrimdışı arşiv yardımcısını çalıştırın.',
+  },
+  vi: {
+    archiveInProgress: 'Đang có một tác vụ lưu trữ hoặc khôi phục chạy. Vui lòng không kích hoạt lại.',
+    hostBusyArchive: 'Đang có hội thoại hoạt động, tác vụ hẹn giờ/chạy nền hoặc phiên Swarm chạy. Hãy dừng chúng trước khi lưu trữ, hoặc tạo script ngoại tuyến và chạy sau khi thoát Antigravity.',
+    hostBusyRestore: 'Đang có hội thoại hoạt động, tác vụ hẹn giờ/chạy nền hoặc phiên Swarm chạy. Hãy dừng chúng và đợi rảnh trước khi khôi phục và khởi động lại.',
+    noArchiveBatch: 'Không tìm thấy lô lưu trữ nào trước đây.',
+    batchNotFound: 'Không tìm thấy lô lưu trữ: {batchName}',
+    actionFailed: 'Thao tác thất bại',
+    waitingMainWindow: 'Đang chờ kết nối với cửa sổ chính của Antigravity',
+    rendererTelemetryUnavailable: 'Kênh đo đạc của trình kết xuất Antigravity tạm thời không khả dụng',
+    archiveLocked: 'Một tiến trình lưu trữ/khôi phục khác đang chạy (có tệp khóa: {lockPath}). Nếu không có tiến trình nào đang chạy, hãy xóa tệp khóa thủ công rồi thử lại.',
+    noCatalogIndex: 'Không tìm thấy chỉ mục danh mục hội thoại (không phân biệt được tác tử con với hội thoại chính). Hãy chạy --prepare khi Antigravity đang chạy hoặc bấm Tạo script lưu trữ trong Cài đặt trước.',
+    lsRunningArchive: 'language_server vẫn đang chạy (hoặc không xác minh được trạng thái tiến trình). Hãy thoát hẳn Antigravity trước khi chạy script lưu trữ.',
+    noArchivableItems: 'Không có tác tử con cũ hay hội thoại hết hạn nào đủ điều kiện lưu trữ.',
+    rollbackFailed: 'Hoàn tác thất bại với một số tệp hội thoại. Hãy xem partialSplits trong manifest.json để kiểm tra vị trí tệp.',
+    abortedHostRestart: 'Phát hiện Antigravity/language_server khởi động giữa lúc lưu trữ nên đã dừng các lần di chuyển còn lại. Các mục đã xong có thể khôi phục bằng --restore latest.',
+    lsRunningRestore: 'Antigravity/language_server vẫn đang chạy (hoặc không xác minh được trạng thái). Hãy thoát hẳn Antigravity trước khi khôi phục.',
+    manualQuitCdp: 'Không tự đóng được Antigravity qua CDP cục bộ. Hãy thoát hẳn Antigravity rồi thử lại.',
+    manualQuitShort: 'Hãy thoát hẳn Antigravity rồi thử lại.',
+    manualQuitNoMove: 'Không tự đóng được Antigravity qua CDP cục bộ. Hãy thoát hẳn Antigravity rồi thử lại (chưa có tệp nào bị di chuyển).',
+    hostExitTimeout: 'Hết thời gian đợi Antigravity và language_server thoát. Đã dừng an toàn; chưa có tệp nào bị di chuyển.',
+    restartedDuringSettle: 'Phát hiện Antigravity khởi động lại trong lúc chờ ổn định. Đã dừng an toàn.',
+    restartedDuringRecheck: 'Phát hiện Antigravity khởi động lại trong lần kiểm tra an toàn thứ hai. Đã dừng an toàn.',
+    watcherRequiredWin32Sidecar: 'Sidecar trên Windows chạy trong Job Object không tách rời của Antigravity; hãy cài Obsidian Prism Watcher hoặc chạy trình hỗ trợ lưu trữ ngoại tuyến sau khi thoát Antigravity.',
   },
 });
 

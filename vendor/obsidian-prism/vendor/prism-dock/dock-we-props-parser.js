@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // Obsidian Prism Dock -- WE Scene Properties Pure Parser (Color, SafeText, Condition AST, Schema & 9-Locale Dict)
 (function(root){
 'use strict';
@@ -163,10 +164,11 @@ const IR={
   fr:'Enregistré|Importé de WE|Par défaut|Synchroniser WE|Aucun réglage WE personnalisé pour ce fond|Réglages synchronisés depuis WE|Réinitialisé par défaut|Impossible d\'enregistrer les réglages|Le service local ne répond pas ou l\'écriture est bloquée. Vos modifications sont conservées.|Cliquez sur Réessayer ci-dessous ou vérifiez les permissions disque.|Réessayer|Ouverture|Préparation|Enregistrement|Encodage|Finalisation',
   de:'Gespeichert|Aus WE übernommen|Standard|Aus WE laden|Keine eigenen WE-Werte für dieses Hintergrundbild|Einstellungen aus WE übernommen|Auf Standard zurückgesetzt|Einstellungen nicht gespeichert|Der lokale Dienst antwortet nicht oder Schreiben wurde blockiert. Änderungen bleiben erhalten.|Klicke unten auf Erneut speichern oder prüfe die Schreibrechte.|Erneut speichern|Szene starten|Aufwärmen|Aufnahme|Kodierung|Abschließen',
   tr:'Kaydedildi|WE\'den aktarıldı|Varsayılan|WE\'den eşitle|Bu duvar kağıdı için özel WE ayarı yok|WE ayarları eşitlendi|Varsayılanlara sıfırlandı|Sahne ayarları kaydedilemedi|Yerel hizmet yanıt vermedi veya disk yazımı engellendi. Değişikliklerin korundu.|Aşağıdan Tekrar dene düğmesine bas veya disk izinlerini kontrol et.|Tekrar dene|Sahne açılıyor|Hazırlanıyor|Kaydediliyor|Kodlanıyor|Tamamlanıyor',
+  vi: 'Đã lưu|Đã nhập từ WE|Mặc định gốc|Đồng bộ từ WE|Hình nền này không có giá trị WE tùy chỉnh nào|Đã đồng bộ cài đặt từ WE|Đã đặt lại về mặc định gốc|Không lưu được cài đặt cảnh|Dịch vụ cục bộ không phản hồi hoặc việc ghi đĩa bị chặn. Các chỉnh sửa của bạn vẫn được giữ.|Bấm Thử lưu lại bên dưới, hoặc kiểm tra quyền ghi đĩa rồi thử lại.|Thử lưu lại|Đang mở cảnh|Đang khởi động|Đang ghi|Đang mã hóa|Đang hoàn tất',
 };
 const STG=Object.freeze({opening:'stgOpening',starting:'stgOpening',warming:'stgWarming',warmup:'stgWarming',preparing:'stgWarming',recording:'stgRecording',capturing:'stgRecording',encoding:'stgEncoding',finalizing:'stgFinalizing',applying:'stgFinalizing'});
 const I18N=Object.fromEntries(Object.entries(IR).map(([l,s])=>[l,Object.fromEntries(s.split('|').map((v,i)=>[IK[i],v]))]));
-const normLang=(r)=>{const s=S(r||'zh-CN').trim().toLowerCase();return/^zh-(?:tw|hk)|hant/.test(s)?'zh-TW':s.startsWith('zh')?'zh-CN':(['ja','ko','es','fr','de','tr'].find((k)=>s.startsWith(k))||'en');};
+const normLang=(r)=>{const s=S(r||'zh-CN').trim().toLowerCase();return/^zh-(?:tw|hk)|hant/.test(s)?'zh-TW':s.startsWith('zh')?'zh-CN':(['ja','ko','es','fr','de','tr','vi'].find((k)=>s.startsWith(k))||'en');};
 const ltOf=(l)=>{const d=I18N[normLang(l)]||I18N.en;return(k)=>d[k]||I18N.en[k]||k;};
 const mapStage=(stg,l)=>{const k=S(stg||'').trim().toLowerCase();return k&&STG[k]?ltOf(l)(STG[k]):'';};
 const api=Object.freeze({weRgbToHex,hexToWeRgb,normCol,extractSafeText,evalWeCondition,isDisp,normSchema,I18N,normLang,ltOf,mapStage});

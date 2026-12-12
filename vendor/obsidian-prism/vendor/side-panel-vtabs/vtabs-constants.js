@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // Obsidian Prism - Right Side Panel Vertical Tabs Constants, Primitives & Observer Bus (vtabs-constants.js)
 (function (G) {
   'use strict';
@@ -135,6 +136,7 @@
       fr: { collapse: 'Replier les onglets verticaux', expand: 'Déplier les onglets verticaux', hoverAutoExpand: 'Déplier automatiquement au survol' },
       de: { collapse: 'Vertikale Tabs einklappen', expand: 'Vertikale Tabs ausklappen', hoverAutoExpand: 'Bei Mauszeiger automatisch ausklappen' },
       tr: { collapse: 'Dikey sekmeleri daralt', expand: 'Dikey sekmeleri genişlet', hoverAutoExpand: 'Üzerine gelince otomatik genişlet' },
+      vi: { collapse: 'Thu gọn tab dọc', expand: 'Mở rộng tab dọc', hoverAutoExpand: 'Tự mở rộng khi rê chuột' },
     };
 
     const safe = (fn) => { try { return fn(); } catch { return undefined; } };
@@ -227,6 +229,7 @@
       if (low === 'fr' || low.startsWith('fr-') || low === 'french') return 'fr';
       if (low === 'de' || low.startsWith('de-') || low === 'german') return 'de';
       if (low === 'tr' || low.startsWith('tr-') || low === 'turkish' || low === 'turkce' || low === 'türkçe') return 'tr';
+      if (low === 'vi' || low.startsWith('vi-') || low === 'vietnamese' || low === 'tieng viet' || low === 'tiếng việt') return 'vi';
       return 'en';
     }
 

@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // Obsidian Prism — Static Tool-Step Action Verbs & v2.35 Collapsible Body Resolver
 // Pure browser module prepended before thought-client.js by Channel 5 (src/channels/builders-addons.cjs).
 (function (root) {
@@ -42,6 +43,7 @@
     fr: 'Analysé|Recherché|Exécuté|Exécution|Modifié|Consulté|Exploré|Créé|Mis à jour|Supprimé|Listé|Vérifié|Lu|Arrêté|Publié|En attente|Demande|Lancé|Lancement|Écrit|Récupéré|Arrêté|Annulé|Annulé',
     de: 'Analysiert|Gesucht|Ausgeführt|Läuft|Bearbeitet|Angesehen|Erkundet|Erstellt|Aktualisiert|Gelöscht|Aufgelistet|Geprüft|Gelesen|Beendet|Gepostet|Wartet|Fragt|Gestartet|Wird gestartet|Geschrieben|Abgerufen|Gestoppt|Abgebrochen|Abgebrochen',
     tr: 'İncelendi|Arandı|Çalıştırıldı|Çalışıyor|Düzenlendi|Görüntülendi|Keşfedildi|Oluşturuldu|Güncellendi|Silindi|Listelendi|Kontrol edildi|Okundu|Sonlandırıldı|Gönderildi|Bekleniyor|Soruluyor|Başlatıldı|Başlatılıyor|Yazıldı|Alındı|Durduruldu|İptal edildi|İptal edildi',
+    vi: 'Đã phân tích|Đã tìm kiếm|Đã chạy|Đang chạy|Đã sửa|Đã xem|Đã khám phá|Đã tạo|Đã cập nhật|Đã xóa|Đã liệt kê|Đã kiểm tra|Đã đọc|Đã buộc dừng|Đã đăng|Đang chờ|Đang hỏi|Đã khởi tạo|Đang khởi tạo|Đã ghi|Đã tải về|Đã dừng|Đã hủy|Đã hủy',
   });
 
   const TOOL_STEP_VERB_MAP = Object.create(null);
@@ -65,6 +67,7 @@
     if (s === 'fr' || s.startsWith('fr-')) return 'fr';
     if (s === 'de' || s.startsWith('de-')) return 'de';
     if (s === 'tr' || s.startsWith('tr-') || s === 'turkish' || s === 'türkçe' || s === 'turkce') return 'tr';
+    if (s === 'vi' || s.startsWith('vi-') || s === 'vietnamese' || s === 'tiếng việt' || s === 'tieng viet') return 'vi';
     if (s === 'en' || s.startsWith('en-')) return 'en';
     return '';
   }

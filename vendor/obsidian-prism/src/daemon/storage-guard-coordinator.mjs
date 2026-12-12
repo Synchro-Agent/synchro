@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // Obsidian Prism 存储守卫协调引擎（还原、弹窗、退出自动归档、GoMemLimit、Addons 与卸载，Tier 1，无原型 Mixin）
 import fs from 'node:fs';
 import os from 'node:os';
@@ -403,6 +404,7 @@ export async function checkStorageGuardAndNotify(upd, _testOverrides = null) {
     fr: 'Fermer',
     de: 'Schließen',
     tr: 'Kapat',
+    vi: 'Đóng',
   };
   const pressureLevel = Number(health.memoryPressureLevel || 0) || 0;
   const gomemlimitCurrent = typeof health.gomemlimitCurrent === 'string' ? health.gomemlimitCurrent : '';

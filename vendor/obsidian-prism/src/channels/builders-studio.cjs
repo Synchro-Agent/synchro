@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // 视觉与工作台独立通道构建器：通道 7（背景壁纸）、通道 8（元素周期表 3D 模型选择器）、通道 12（Studio 首页仪表盘）
 'use strict';
 
@@ -160,6 +161,7 @@ function normalizeChannelLocale9(raw, detectSystemUiLocale) {
   if (/^fr(?:$|-)/.test(eff)) return 'fr';
   if (/^de(?:$|-)/.test(eff)) return 'de';
   if (/^tr(?:$|-)/.test(eff) || eff === 'turkish' || eff === 'türkçe' || eff === 'turkce') return 'tr';
+  if (/^vi(?:$|-)/.test(eff) || eff === 'vietnamese' || eff === 'tiếng việt' || eff === 'tieng viet') return 'vi';
   return 'en';
 }
 

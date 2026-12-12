@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // Safe read-only brain/ directory scanner, EXDEV-safe co-archiver, atomic rollback restore & 3-tier memory pressure classifier
 
 import crypto from 'node:crypto';
@@ -617,6 +618,7 @@ const WATCHER_UNCLAIMED_MSG = Object.freeze({
   fr: 'Le Watcher local n’a pas pris en charge l’archivage sous 6,5 s ; vérifiez que Watcher fonctionne puis réessayez.',
   de: 'Der lokale Prism Watcher hat den Archivierungsauftrag nicht innerhalb von 6,5 s übernommen; bitte Watcher prüfen.',
   tr: 'Yerel Prism Watcher arşiv görevini 6,5 sn içinde devralmadı; Watcher çalıştığından emin olup tekrar deneyin.',
+  vi: 'Prism Watcher cục bộ không nhận tác vụ lưu trữ ngoại tuyến trong 6,5 giây; hãy kiểm tra Watcher đang chạy rồi thử lại.',
 });
 
 export function getWatcherHandoffUnclaimedMessage(lang = 'en') {

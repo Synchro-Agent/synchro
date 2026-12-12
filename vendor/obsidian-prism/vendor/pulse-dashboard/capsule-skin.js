@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.__agPrismCapsuleSkin = factory();
@@ -197,6 +198,7 @@
     fr: 'Cache|Débit|TTFT|Dernier débit|Fenêtre ctx|Modèle actif|utilisé|libre| sous|5h|Heb|Quota 5h|Quota hebdo|cum.',
     de: 'Cache|Durchsatz|TTFT|Akt. Rate|Kontextfenster|Aktives Modell|belegt|frei| Sub|5h|W|5h-Kontingent|Wochenkontingent|ges.',
     tr: 'Önbellek|Verim|TTFT|Son Hız|Bağlam|Aktif Model|dolu|boş| alt|5h|Hf|5s Kota|Haftalık Kota|ort.',
+    vi: 'Bộ nhớ đệm|Thông lượng|TTFT|Tốc độ gần nhất|Cửa sổ ngữ cảnh|Mô hình đang dùng|đã dùng|còn trống| con|5h|Tuần|Hạn mức 5h|Hạn mức tuần|tb',
   };
 
   const FB_I18N = Object.fromEntries(

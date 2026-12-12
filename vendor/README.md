@@ -1,11 +1,26 @@
 # Obsidian Prism server tree (Levitate host)
 
-`obsidian-prism/` holds Obsidian Prism by RMvdesi, copied unmodified (byte-identical, original names and relative paths)
-from https://github.com/RMvdesi/obsidian-prism at commit f7568cea57672d0d51dcee96d4f2e52b4a87601e (v1.0.9).
+`obsidian-prism/` holds Obsidian Prism by RMvdesi, copied unmodified except for the Vietnamese addition below
+(byte-identical, original names and relative paths) from https://github.com/RMvdesi/obsidian-prism at commit
+f7568cea57672d0d51dcee96d4f2e52b4a87601e (v1.0.9).
 License: GPL-3.0-only, see `obsidian-prism/LICENSE`, `obsidian-prism/NOTICE` and
 `obsidian-prism/THIRD_PARTY_NOTICES.md`.
 `PRISM.sha256` lists the SHA-256 of every file; `tests/api/code-prism-vendor.test.mjs` checks them and, when an upstream
 clone is present, compares every file with it.
+
+## Vietnamese (the one modification)
+
+Approved by Synchro's owner on 2026-12-12: Vietnamese (vi) is added as a tenth interface language, the way upstream
+added Turkish. `tools/prism-vi/build.mjs` rebuilds every affected file from the upstream clone: upstream bytes plus
+inserted Vietnamese translations (`tools/prism-vi/data/`) and the lines that register "vi" next to "tr"
+(`tools/prism-vi/wiring.mjs`), plus one change-note line at the top of each source file (GPL-3.0 section 5a). Nothing
+upstream is removed or rewritten, and no text, layout, default or behaviour changes for the other nine languages.
+Three new tables mirror the Turkish ones: `src/runtime/i18n-vi-locale.js`, `vendor/omni-viewer/workbench-i18n-vi.mjs`,
+`vendor/sidebar-studio/greetings-vi.mjs`. `obsidian-prism/NOTICE` ends with the list of modified and added files. The
+test checks that each modified file equals the rebuild, still contains all of upstream in order, and that every other
+file is byte-identical. Not translated: the host-application dictionaries (`vendor/host-i18n/tr.json`,
+`swarm-tr.json`, 5,100 entries), which translate the host application's own English interface; Levitate's interface
+is Synchro's own and Synchro translates it.
 
 This is the server side of Levitate (Synchro's coding space at `/code`): Levitate plays the host, and Prism's own
 channel builders (`cdp.js`, `src/compiler`, `src/channels`) and daemon modules (`src/daemon`, `sidecars/daemon`, the

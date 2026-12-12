@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // Obsidian Prism Dock 归档与存储错误码 9 语三段式文案字典（独立模块以保持单文件 <= 40 KB）
 export const ARCHIVE_ACTION_IDS = Object.freeze({
   "host_busy": "retry",
@@ -61,5 +62,11 @@ export const ARCHIVE_COPY = Object.freeze({
     ["Arşivleme zaten sürüyor.","Başka bir arşivleme veya geri yükleme görevi çalışıyor ya da kilitli.","Mevcut görev bitince tekrar deneyin veya takıldıysa arşiv klasöründeki kilit dosyasını kontrol edin."],
     ["Prism Watcher veya elle çıkış gerekiyor.","Windows'ta yardımcı işlem Antigravity'nin ayrılamaz Job Object'i içinde çalıştığından bağımsız arşivleme başlatamaz.","Obsidian Prism Watcher'ı başlatıp tekrar deneyin veya \"Ayrıntılar ve Betikler\" üzerinden Antigravity kapandıktan sonra betiği çalıştırın."],
     ["Çevrimdışı arşivleme başlatılamadı.","Ayrılmış arşivleme görevi zamanlanamadı veya başlatılamadı.","Watcher durumunu ve izinleri kontrol edip tekrar deneyin ya da \"Ayrıntılar ve Betikler\" üzerinden betiği elle çalıştırın."],
+  ],
+  "vi": [
+    ["Chưa thể lưu trữ lúc này.","Vẫn còn một hội thoại đang hoạt động, một tác vụ hẹn giờ/chạy nền hoặc một phiên Swarm đang chạy.","Dừng các tác vụ đang chạy rồi thử lại, hoặc mở \"Chi tiết lưu trữ & Script\" bên dưới để tạo script ngoại tuyến và chạy sau khi thoát Antigravity."],
+    ["Đang lưu trữ rồi.","Một tác vụ lưu trữ hoặc khôi phục khác đang chạy hoặc đã được hẹn.","Đợi tác vụ hiện tại xong rồi thử lại, hoặc kiểm tra tệp khóa trong thư mục lưu trữ nếu bị kẹt."],
+    ["Cần Prism Watcher hoặc thoát thủ công.","Sidecar trên Windows chạy trong Job Object không tách rời của Antigravity nên không thể tạo tiến trình lưu trữ độc lập khi chủ nhà còn giữ khóa cơ sở dữ liệu.","Khởi động Obsidian Prism Watcher rồi thử lại, hoặc mở \"Chi tiết lưu trữ & Script\" bên dưới để tạo script ngoại tuyến và chạy sau khi thoát Antigravity."],
+    ["Không khởi chạy được tiến trình lưu trữ ngoại tuyến.","Hẹn lịch hoặc tạo tiến trình lưu trữ tách rời thất bại.","Kiểm tra trạng thái Watcher hoặc quyền thư mục rồi thử lại, hoặc mở \"Chi tiết lưu trữ & Script\" bên dưới để chạy script ngoại tuyến thủ công."],
   ],
 });

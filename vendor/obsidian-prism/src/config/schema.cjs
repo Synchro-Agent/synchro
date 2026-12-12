@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // 声明式配置单一真相源（L0 契约层，零副作用、零外部依赖）
 // 自动派生 DEFAULT_CONFIG、VALIDATORS、validateConfigEntry 与 reconcileConfigAliases。
 'use strict';
@@ -16,7 +17,7 @@ const PRISM_DOCK_BINDING = '__agPrismDockCall';
 const PROMPT_ENHANCER_BINDING = '__agPrismPromptEnhancerCall';
 const COMPOSER_DRAFTS_BINDING = '__agPrismComposerDraftsRpc';
 
-const CANONICAL_LANG_VALUES = Object.freeze(['auto', 'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr']);
+const CANONICAL_LANG_VALUES = Object.freeze(['auto', 'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr', 'vi']);
 const ON_OFF_VALUES = Object.freeze(['on', 'off']);
 const AUTO_ON_OFF_VALUES = Object.freeze(['auto', 'on', 'off']);
 

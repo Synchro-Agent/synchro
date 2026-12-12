@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // Settings Control Center
 (function (root) {
   'use strict';
@@ -171,7 +172,7 @@
     homeGlow: S_T,
     convRipple: mkSp(['off', 'subtle', 'medium', 'full'], 'off', { on: 'medium', true: 'medium', false: 'off' }),
     logoInk: mkSp(['accent', 'foreground']),
-    language: mkSp(['auto', 'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr'], 'auto', { yue: 'zh-CN', 'zh-HK': 'zh-TW', 'zh-MO': 'zh-TW' }),
+    language: mkSp(['auto', 'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr', 'vi'], 'auto', { yue: 'zh-CN', 'zh-HK': 'zh-TW', 'zh-MO': 'zh-TW' }),
     hostLocalization: S_AUTO,
     composerRestyle: S_T,
     placeholderStyle: mkSp(['studio', 'host']),
@@ -1759,6 +1760,20 @@
       restoreScriptBtn: 'Çevrimdışı Geri Yükleme Betiği',
       restoreScriptReadyTpl: 'Geri yükleme betiği hazır ({0}). Antigravity’yi kapatıp çalıştırın: {1}',
     }),
+    vi: O.freeze({
+      summary: 'Chi tiết lưu trữ & Bàn lưu trữ không mất dữ liệu',
+      oldMainBtn: 'Gồm cả hội thoại chính >14 ngày',
+      oldMainConfirmDesc:
+        'Thao tác này ghi một script ngoại tuyến riêng (archive-old-main, giữ nguyên script mặc định cho tác tử con) để chuyển các tác tử con đã xong cùng các hội thoại chính cũ hơn 14 ngày, ngoài 20 hội thoại mới nhất (chỉ di chuyển, không xóa gì, khôi phục được theo từng lô). Hãy thoát Antigravity trước khi chạy.',
+      oldMainConfirmBtn: 'Xác nhận script hội thoại chính cũ',
+      oldMainReadyTpl: 'Script lưu trữ hội thoại chính cũ đã sẵn sàng ({0} mục / {1}). Thoát Antigravity rồi chạy: {2}',
+      refreshBtn: 'Làm mới',
+      loading: 'Đang quét chi tiết lưu trữ…',
+      batchSelectLabel: 'Lô lưu trữ:',
+      restoreSelectedDescTpl: 'Sẽ đóng Antigravity an toàn, khôi phục nguyên vẹn lô đã chọn ({0}) rồi mở lại.',
+      restoreScriptBtn: 'Script khôi phục ngoại tuyến',
+      restoreScriptReadyTpl: 'Script khôi phục đã sẵn sàng ({0}). Thoát Antigravity rồi chạy: {1}',
+    }),
   });
 
   const getStorageWbUi = (lang) => {
@@ -1771,6 +1786,7 @@
     if (s === 'fr' || s.startsWith('fr-')) return STORAGE_WB_UI.fr;
     if (s === 'de' || s.startsWith('de-')) return STORAGE_WB_UI.de;
     if (s === 'tr' || s.startsWith('tr-') || s === 'turkish' || s === 'türkçe' || s === 'turkce') return STORAGE_WB_UI.tr;
+    if (s === 'vi' || s.startsWith('vi-') || s === 'vietnamese' || s === 'tiếng việt' || s === 'tieng viet') return STORAGE_WB_UI.vi;
     return STORAGE_WB_UI.en;
   };
 
@@ -2467,6 +2483,7 @@
               { id: 'fr', label: 'Français' },
               { id: 'de', label: 'Deutsch' },
               { id: 'tr', label: 'Türkçe' },
+              { id: 'vi', label: 'Tiếng Việt' },
             ]
           ).map((o) => [o.id, o.label]);
 
@@ -2620,7 +2637,7 @@ ap(rosterBox,leftMeta,openStageBtn);ap(row,rosterBox);
 return row;
 };
 
-const d={'zh-CN':'旧控制中心将于{v}迁至棱镜侧边栏|打开|暂未就绪','zh-TW':'舊控制中心將於{v}遷至稜鏡側邊欄|開啟|尚未就緒',en:'Moves to {d} in {v}|Open|not ready',ja:'{v}で{d}へ移行|開く|未準備',ko:'{v}에 {d} 이전|열기|준비 안 됨',es:'Pasa a {d} en {v}|Abrir|no listo',fr:'Migre vers {d} ({v})|Ouvrir|indisponible',de:'Ab {v} im {d}|Öffnen|nicht bereit',tr:'{v} ile {d}|Aç|hazır değil'},[t,b,r]=(d[getLang()]||d.en).split('|'),D0='Prism Dock',P0='Alt+Shift+P',nr=`${D0} ${r} (${P0})`,n=mkEl('div','ag-cs-beta-notice'),lbl=mkEl('span','',`${t.replace('{d}',D0).replace('{v}','v1.1.0')} (${P0})`),x=mkB('ag-cs-cfg-btn',b,'data-ag-cs-open-dock'),e='ag-prism-open-dock';sa(n,'data-ag-cs-migrate','1');if(n.style)n.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px';onClk(x,()=>{const W=getWin(),C=W?.CustomEvent||G.CustomEvent;let ok=0;try{W?.dispatchEvent?.(C?new C(e):{type:e});}catch{}try{const dk=W?.__agPrismDock||G.__agPrismDock;ok=!!(dk&&isFn(dk.open)&&dk.open({tab:'appearance'}));}catch{}if(ok)closeDlg(x);else{sa(n,'data-ag-dock-not-ready','1');lbl.textContent=nr;}});ap(foldBody,ap(n,lbl,x));
+const d={'zh-CN':'旧控制中心将于{v}迁至棱镜侧边栏|打开|暂未就绪','zh-TW':'舊控制中心將於{v}遷至稜鏡側邊欄|開啟|尚未就緒',en:'Moves to {d} in {v}|Open|not ready',ja:'{v}で{d}へ移行|開く|未準備',ko:'{v}에 {d} 이전|열기|준비 안 됨',es:'Pasa a {d} en {v}|Abrir|no listo',fr:'Migre vers {d} ({v})|Ouvrir|indisponible',de:'Ab {v} im {d}|Öffnen|nicht bereit',tr:'{v} ile {d}|Aç|hazır değil',vi:'Chuyển tới {d} trong {v}|Mở|chưa sẵn sàng'},[t,b,r]=(d[getLang()]||d.en).split('|'),D0='Prism Dock',P0='Alt+Shift+P',nr=`${D0} ${r} (${P0})`,n=mkEl('div','ag-cs-beta-notice'),lbl=mkEl('span','',`${t.replace('{d}',D0).replace('{v}','v1.1.0')} (${P0})`),x=mkB('ag-cs-cfg-btn',b,'data-ag-cs-open-dock'),e='ag-prism-open-dock';sa(n,'data-ag-cs-migrate','1');if(n.style)n.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px';onClk(x,()=>{const W=getWin(),C=W?.CustomEvent||G.CustomEvent;let ok=0;try{W?.dispatchEvent?.(C?new C(e):{type:e});}catch{}try{const dk=W?.__agPrismDock||G.__agPrismDock;ok=!!(dk&&isFn(dk.open)&&dk.open({tab:'appearance'}));}catch{}if(ok)closeDlg(x);else{sa(n,'data-ag-dock-not-ready','1');lbl.textContent=nr;}});ap(foldBody,ap(n,lbl,x));
 const topDeck=mkEl('div','ag-cs-settings-topdeck');sa(topDeck,'data-ag-cs-topdeck','1');
 const presetPills=mkEl('div','ag-cs-preset-pills');
 for(const[pid,plbl]of[['ultra',U('presetUltra','Full Optical')],['focus',U('presetFocus','Deep Focus')],['eco',U('presetEco','Silent Eco')]]){

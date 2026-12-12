@@ -1,6 +1,8 @@
 // Cây máy chủ của Obsidian Prism (vendor/obsidian-prism) phải là bản chép nguyên văn của đúng các tệp upstream cài
 // cạnh chủ nhà (trừ các tệp vendor/README.md ghi lý do), giữ từng byte (GPL-3.0, không sửa), nạp được như daemon nạp,
-// và không lọt vào bundle trình duyệt.
+// và không lọt vào bundle trình duyệt. Ngoại lệ duy nhất là gói tiếng Việt chủ sở hữu duyệt: các tệp có bảng ngôn ngữ
+// = upstream + đúng phần chèn tiếng Việt do tools/prism-vi/build.mjs dựng (không byte nào của upstream bị xóa hay đổi),
+// cộng ba tệp bảng tiếng Việt mới (ADDED).
 // Chạy: node tests/api/code-prism-vendor.test.mjs (không cần Synchro giả lập).
 //   PRISM_UPSTREAM=<bản clone upstream>  so từng tệp với bản clone và so tập tệp với danh sách cài của upstream;
 //                                         mặc định ../../refs/obsidian-prism; không có thì bỏ qua hai phần đó (CI).
@@ -11,6 +13,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import { ADDED, NOTE, buildAll } from "../../tools/prism-vi/build.mjs";
 
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => {
@@ -81,9 +84,26 @@ if (fs.existsSync(path.join(UP, "cdp.js"))) {
   const git = (...a) => execFileSync("git", ["-C", UP, ...a], { encoding: "utf8" }).trim();
   const upHead = git("rev-parse", "HEAD");
   ok(upHead === COMMIT, "bản clone upstream ở đúng commit " + COMMIT.slice(0, 7), upHead);
-  const diff = files.filter((f) => !fs.existsSync(path.join(UP, f))
-    || !fs.readFileSync(path.join(UP, f)).equals(fs.readFileSync(path.join(TREE, f))));
-  ok(!diff.length, `cmp: ${files.length} tệp trùng từng byte với upstream cùng đường dẫn`, diff);
+  // Gói tiếng Việt: tệp có chèn tiếng Việt phải đúng bằng bản dựng lại từ upstream, và upstream phải nằm nguyên trong
+  // đó theo thứ tự (chỉ có thêm, không xóa hay đổi byte nào), tệp mã mở đầu bằng dòng ghi chú thay đổi.
+  const { out: vi, problems } = buildAll(UP);
+  ok(!problems.length, "gói tiếng Việt dựng không vấn đề (đủ bản dịch, giữ chỗ khớp, mốc chèn đúng)", problems);
+  const viDiff = [...vi].filter(([f, t]) => !files.includes(f) || fs.readFileSync(path.join(TREE, f), "utf8") !== t);
+  ok(!viDiff.length, `${vi.size} tệp có tiếng Việt đúng bằng bản dựng từ upstream`, viDiff.map(([f]) => f));
+  const isSubseq = (a, b) => { let i = 0; for (let j = 0; j < b.length && i < a.length; j++) if (a[i] === b[j]) i++;
+    return i === a.length; };
+  const notOnlyAdded = [...vi.keys()].filter((f) => files.includes(f)
+    && !isSubseq(fs.readFileSync(path.join(UP, f), "utf8"), fs.readFileSync(path.join(TREE, f), "utf8")));
+  ok(!notOnlyAdded.length, "tệp có tiếng Việt giữ nguyên mọi byte upstream (chỉ chèn thêm)", notOnlyAdded);
+  const noNote = [...vi.keys()].filter((f) => /\.(c|m)?js$/.test(f)
+    && !fs.readFileSync(path.join(TREE, f), "utf8").replace(/^#!.*\n/, "").startsWith(`// ${NOTE}\n`));
+  ok(!noNote.length, "mỗi tệp mã có chèn tiếng Việt mở đầu bằng dòng ghi chú thay đổi", noNote);
+  const notice = fs.readFileSync(path.join(TREE, "NOTICE"), "utf8");
+  const unlistedVi = [...vi.keys(), ...ADDED].filter((f) => f !== "NOTICE" && !notice.includes(`  - ${f}\n`));
+  ok(!unlistedVi.length, "NOTICE liệt kê mọi tệp sửa và thêm cho tiếng Việt", unlistedVi);
+  const diff = files.filter((f) => !vi.has(f) && !ADDED.includes(f) && (!fs.existsSync(path.join(UP, f))
+    || !fs.readFileSync(path.join(UP, f)).equals(fs.readFileSync(path.join(TREE, f)))));
+  ok(!diff.length, `cmp: ${files.length - vi.size - ADDED.length} tệp còn lại trùng từng byte với upstream`, diff);
   const tracked = new Set(git("ls-files").split("\n"));
   // Danh sách cài do chính mã upstream tính (tools/install-plugin.cjs chép SYNC_SUBDIRS + SYNC_ROOT_FILES).
   const req = createRequire(path.join(UP, "package.json"));
@@ -94,7 +114,7 @@ if (fs.existsSync(path.join(UP, "cdp.js"))) {
     const top = f.split("/")[0];
     if (f.includes("/") && sm.DEFAULT_SYNC_SUBDIRS.includes(top) && !sm.shouldExcludeSyncRelPath(f)) install.add(f);
   }
-  const want = [...install].filter((f) => !(f in EXCLUDED)).concat("NOTICE").sort();
+  const want = [...install].filter((f) => !(f in EXCLUDED)).concat("NOTICE", ADDED).sort();
   const lacking = want.filter((f) => !files.includes(f));
   const extra = files.filter((f) => !want.includes(f));
   ok(!lacking.length, `đủ ${want.length} tệp upstream cài cạnh chủ nhà (trừ tệp có lý do)`, lacking);

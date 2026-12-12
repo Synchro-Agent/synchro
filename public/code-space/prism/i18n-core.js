@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.__agCsI18nCore = factory();
@@ -12,6 +13,7 @@
     { id: 'fr', label: 'Français', htmlLang: 'fr', intl: 'fr-FR' },
     { id: 'de', label: 'Deutsch', htmlLang: 'de', intl: 'de-DE' },
     { id: 'tr', label: 'Türkçe', htmlLang: 'tr', intl: 'tr-TR' },
+    { id: 'vi', label: 'Tiếng Việt', htmlLang: 'vi', intl: 'vi-VN' },
   ]);
 
   const SUPPORTED_LANG_IDS = Object.freeze(LANG_OPTIONS.map((opt) => opt.id));
@@ -39,6 +41,7 @@
     }
     if (clean === 'de' || clean.startsWith('de-') || clean === 'german' || clean === 'deutsch') return 'de';
     if (clean === 'tr' || clean.startsWith('tr-') || clean === 'turkish' || clean === 'türkçe' || clean === 'turkce') return 'tr';
+    if (clean === 'vi' || clean.startsWith('vi-') || clean === 'vietnamese' || clean === 'tiếng việt' || clean === 'tieng viet') return 'vi';
     if (clean === 'yue' || clean.startsWith('yue-') || clean === 'zh-yue' || clean.includes('cantonese')) {
       return 'zh-CN';
     }

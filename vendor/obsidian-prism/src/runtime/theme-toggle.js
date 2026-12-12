@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // Obsidian Prism — Phase 1 Theme Override & ViewTransition Controller (9 locales, 0 innerHTML)
 (function (root, factory) {
   const api = factory();
@@ -17,6 +18,7 @@
     fr: 'Clair|Sombre|Clic droit: Auto|Mode fond (optique sombre) · Cliquer pour le mode clair|Mode clair activé, fond en pause|Retour au fond',
     de: 'Hell|Dunkel|Rechtsklick: Auto|Hintergrundmodus (dunkle Optik) · Klicken für hellen Modus|Heller Modus aktiv, Hintergrund pausiert|Zurück zu Hintergrund',
     tr: 'Açık|Koyu|Sağ tık: Oto|Duvar kağıdı modu (koyu optik) · Açık mod için tıklayın|Açık moda geçildi, duvar kağıdı duraklatıldı|Duvar kağıdına dön',
+    vi: 'Sáng|Tối|Chuột phải: Tự động|Chế độ hình nền (quang học tối) · Bấm để sang chế độ Sáng|Đã chuyển sang chế độ Sáng, hình nền tạm dừng|Quay lại hình nền',
   };
   const TC = 'theme-dark|theme-light|dark|light|dark-theme|light-theme'.split('|');
   const NT = 'ag-th-sw';

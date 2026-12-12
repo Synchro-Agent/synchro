@@ -18,6 +18,8 @@ Files:
 - `prismhost.ts`: the page end of the transport that replaces CDP: the Prism daemon (running on the server) delivers
   Prism's own payload into the tab, and the page forwards Prism's bindings back to it.
 - `hosttheme.ts`, `hostthemeboot.ts`, `hoststore.tsx`: the host's light / dark classes and the store shapes Prism reads.
+- `hostlocale.ts`: the host language Prism reads (`navigator.language` in the `/code` tab follows Synchro's interface
+  language), so Prism's "auto" language is Vietnamese when Synchro is in Vietnamese.
 - `space.tsx`, `session.ts`, `turn.tsx`, `composer.tsx`: sessions list (rename / delete menu), conversation, composer;
   data and runs come from Synchro Code's existing APIs.
 - `thread.tsx`: the conversation thread (sent files, edit into a new branch and the branch pager, copy / retry, code

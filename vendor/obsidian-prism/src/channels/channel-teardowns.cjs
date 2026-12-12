@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // 分通道无损卸载表达式集合与主帧 Isolated Context 协同静音表达式
 'use strict';
 
@@ -457,6 +458,8 @@ const SETTINGS_REMOVE_EXPRESSION = `(() => {
   try { delete globalThis.__agPrismI18nExtBeta4; } catch {}
   try { delete window.__agPrismI18nTr; } catch {}
   try { delete globalThis.__agPrismI18nTr; } catch {}
+  try { delete window.__agPrismI18nVi; } catch {}
+  try { delete globalThis.__agPrismI18nVi; } catch {}
   try { delete window.__agPrismBrandLogoSvg; } catch {}
   try { delete globalThis.__agPrismBrandLogoSvg; } catch {}
   try { delete window.__agStarTavernStageWebGL; } catch {}

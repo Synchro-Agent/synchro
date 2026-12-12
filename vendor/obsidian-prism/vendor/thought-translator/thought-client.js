@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // Obsidian Prism — Unified Thought Translator & Polisher Client Runtime
 
 (function (root) {
@@ -46,6 +47,7 @@
     fr: 'Original|Masquer l’original|Secours MT|IA indisponible ; traduction auto|Retraduire|Traduction incomplète|↻ Réessayer|Traduction…|Affinage IA…|Diffusion…|Finalisation…|Proxy ou réseau inaccessible|Limite atteinte (refroidissement)|Erreur de clé API ou d’authentification|Délai dépassé|Service d’arrière-plan hors ligne|Erreur proxy · Réessayer|Limite · Réessayer|Erreur auth · Réessayer|Délai · Réessayer|Hors ligne · Réessayer|Échec · Réessayer|Premiers {0}k / {1}k caractères traduits|Limite sur la MT gratuite (changez de nœud ou passez en direct)|Limite MT · Réessayer|HTTP en clair bloqué|HTTP bloqué · Réessayer'.split('|'),
     de: 'Original|Original ausblenden|MT-Fallback|KI nicht verfügbar; maschineller Fallback|Neu übersetzen|Übersetzung unvollständig|↻ Erneut|Übersetze…|KI-Feinschliff…|Streaming…|Abschluss…|Proxy oder Netzwerk nicht erreichbar|Rate-Limit (Abkühlung)|API-Schlüssel- oder Auth-Fehler|Zeitüberschreitung|Hintergrunddienst offline|Proxy-Fehler · Erneut|Rate-Limit · Erneut|Auth-Fehler · Erneut|Zeitlimit · Erneut|Offline · Erneut|Fehlgeschlagen · Erneut|Erste {0}k / {1}k Zeichen übersetzt|Gratis-MT-Limit erreicht (Proxy wechseln oder Direktverbindung)|MT-Limit · Erneut|Klartext-HTTP blockiert|HTTP blockiert · Erneut'.split('|'),
     tr: 'Ham|Ham Gizle|Yedek|YZ kullanılamıyor; makine yedeği|Yeniden çevir|Çeviri tamamlanmadı|↻ Tekrar|Çevriliyor…|YZ iyileştiriyor…|Akışta…|Sonlanıyor…|Proxy veya ağ erişilemiyor|Hız sınırı (beklemede)|API anahtarı veya kimlik hatası|Çeviri zaman aşımına uğradı|Arka plan servisi çevrimdışı|Proxy hatası · Tekrar|Hız sınırı · Tekrar|Kimlik hatası · Tekrar|Zaman aşımı · Tekrar|Çevrimdışı · Tekrar|Başarısız · Tekrar|İlk {0}k / {1}k karakter çevrildi|Ücretsiz MT hız sınırı (düğümü değiştirin veya doğrudan bağlanın)|MT sınırı · Tekrar|Düz HTTP engellendi|HTTP engelli · Tekrar'.split('|'),
+    vi: 'Bản gốc|Ẩn bản gốc|Dự phòng|AI không khả dụng; dùng dịch máy dự phòng|Dịch lại|Bản dịch chưa đầy đủ|↻ Thử lại|Đang dịch…|AI đang trau chuốt…|Đang truyền…|Đang hoàn tất…|Không kết nối được proxy hoặc mạng|Bị giới hạn tần suất (đang chờ)|Lỗi khóa API hoặc xác thực|Dịch quá thời gian|Dịch vụ daemon ngoại tuyến|Lỗi proxy · Thử lại|Giới hạn tần suất · Thử lại|Lỗi xác thực · Thử lại|Quá thời gian · Thử lại|Ngoại tuyến · Thử lại|Thất bại · Thử lại|Đã dịch {0}k / {1}k ký tự đầu|Lối ra dịch máy miễn phí bị giới hạn tần suất (đổi proxy hoặc dùng kết nối trực tiếp)|Giới hạn dịch máy · Thử lại|Chặn HTTP không mã hóa (bật allowInsecureHttp)|HTTP không mã hóa · Thử lại'.split('|'),
   };
 
   const memCache = new Map();
@@ -223,6 +225,7 @@
     if (/^fr(?:\b|-)/.test(s) || s === 'french') return 'fr';
     if (/^de(?:\b|-)/.test(s) || s === 'german') return 'de';
     if (/^tr(?:\b|-)/.test(s) || s === 'turkish' || s === 'türkçe') return 'tr';
+    if (/^vi(?:\b|-)/.test(s) || s === 'vietnamese' || s === 'tiếng việt') return 'vi';
     return /^en(?:\b|-)/.test(s) || s === 'english' ? 'en' : '';
   }
   function resolveActiveLang(explicitLang) {
@@ -488,7 +491,7 @@ trackedWaitPanels.delete(panel);
       return c.han >= 8;
     }
 
-    if (tl === 'es' || tl === 'fr' || tl === 'de' || tl === 'tr') return false;
+    if (tl === 'es' || tl === 'fr' || tl === 'de' || tl === 'tr' || tl === 'vi') return false;
 
     if (c.lw >= 8 || c.kana >= 6 || c.han >= 6 || hasForeignProseParagraph(prose, tl)) {
       return false;
@@ -559,7 +562,7 @@ trackedWaitPanels.delete(panel);
     if (tl === 'ja') return hasLatin || (cjk >= 4 && kana === 0);
     if (tl === 'ko') return hasLatin || cjk >= 4 || kana >= 3;
     if (skipZhCn && tl === 'zh-CN' && cjk >= 2 && latinWords < 2 && kana === 0 && han === 0) return false;
-    return hasLatin || kana >= 3 || han >= 3 || ((tl === 'es' || tl === 'fr' || tl === 'de' || tl === 'tr') && cjk >= 2);
+    return hasLatin || kana >= 3 || han >= 3 || ((tl === 'es' || tl === 'fr' || tl === 'de' || tl === 'tr' || tl === 'vi') && cjk >= 2);
   }
 
   function isTitleCandidate(raw, targetLang = currentLang) {

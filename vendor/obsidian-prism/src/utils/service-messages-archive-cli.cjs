@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // 离线归档 CLI 与批处理横幅 9 语消息词典（L0 纯 CJS，非 CJK 零汉字，cmd 横幅零重定向元字符）
 'use strict';
 
@@ -199,6 +200,28 @@ const ARCHIVE_CLI_MESSAGES = Object.freeze({
     cliArchiveDone: '[TAMAM] {count} sohbet güvenle arşivlendi ({mb} MB kazanıldı): {batchDir}',
     cliArchiveReopen: '[TAMAM] Tahmini kalan boyut: ~{remainMb} MB. Antigravity uygulamasını şimdi yeniden açabilirsiniz.',
     cliRestoreDone: '[TAMAM] {batchName} grubu kayıpsız geri yüklendi: {restored} geri yüklendi ({skipped} çakışma nedeniyle atlandı).',
+  },
+  vi: {
+    cmdQuitReminder: 'Hãy chắc chắn Antigravity đã đóng hoàn toàn (đợi language_server.exe thoát)',
+    cmdArchiveOldMainTitle: 'Obsidian Prism - Lưu trữ hội thoại an toàn (gồm cả hội thoại chính cũ hơn {days} ngày, giữ {keep} mới nhất, chỉ di chuyển)',
+    cmdArchiveTitle: 'Obsidian Prism - Lưu trữ hội thoại Antigravity an toàn (chỉ di chuyển, không xóa)',
+    cmdRestoreTitle: 'Obsidian Prism - Khôi phục lưu trữ hội thoại không mất dữ liệu ({batch})',
+    cliWaitLs: '[ĐỢI] language_server vẫn đang chạy. Hãy thoát hẳn Antigravity; việc lưu trữ sẽ tự bắt đầu khi nó thoát...',
+    cliNoBatches: 'Không tìm thấy lô lưu trữ nào.',
+    cliScanPath: '[QUÉT] Thư mục hội thoại: {convDir}',
+    cliScanTotal: '[QUÉT] Tổng dung lượng: {totalMb} MB ({count} hội thoại: {mainCount} chính / {mainMb} MB, {subCount} tác tử con / {subMb} MB)',
+    cliScanHint: '[GỢI Ý] Tác tử con đã xong có thể lưu trữ an toàn (>{hours}h): {count} (ước tính tiết kiệm {mb} MB)',
+    cliReadyArchive: '[SẴN SÀNG] Đã tạo script hỗ trợ lưu trữ an toàn: {path}',
+    cliReadyRestore: '[SẴN SÀNG] Đã tạo script hỗ trợ khôi phục không mất dữ liệu: {path}',
+    cliWaitTimeout: 'Hết thời gian đợi language_server thoát. Hãy thoát hẳn Antigravity rồi thử lại.',
+    cliTagAbort: '[HỦY]',
+    cliTagDenied: '[TỪ CHỐI]',
+    cliTagFailed: '[THẤT BẠI]',
+    cliTagError: '[LỖI]',
+    cliDryRun: '[CHẠY THỬ] Sẽ lưu trữ {count} hội thoại ({mb} MB); dung lượng cơ sở dữ liệu ước tính còn lại: {remainMb} MB (giữ mọi hội thoại chính).',
+    cliArchiveDone: '[XONG] Đã lưu trữ an toàn {count} hội thoại (giải phóng {mb} MB) vào: {batchDir}',
+    cliArchiveReopen: '[XONG] Dung lượng cơ sở dữ liệu ước tính còn lại: ~{remainMb} MB. Bạn có thể mở lại Antigravity.',
+    cliRestoreDone: '[XONG] Đã khôi phục nguyên vẹn lô {batchName}: {restored} đã khôi phục ({skipped} bỏ qua do xung đột).',
   },
 });
 

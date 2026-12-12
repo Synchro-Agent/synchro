@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // 后端服务、Daemon、Sidecar 与 CLI 共享语言解析与模板格式化引擎（L0 纯 CJS，零内部依赖）
 'use strict';
 
@@ -11,9 +12,10 @@ const SUPPORTED_SERVICE_LOCALES = Object.freeze([
   'fr',
   'de',
   'tr',
+  'vi',
 ]);
 
-const NON_CJK_SERVICE_LOCALES = Object.freeze(['en', 'ko', 'es', 'fr', 'de', 'tr']);
+const NON_CJK_SERVICE_LOCALES = Object.freeze(['en', 'ko', 'es', 'fr', 'de', 'tr', 'vi']);
 
 function normalizeServiceLocale(raw, fallback = 'en') {
   const s = String(raw || '')
@@ -29,6 +31,7 @@ function normalizeServiceLocale(raw, fallback = 'en') {
   if (s === 'fr' || s.startsWith('fr-')) return 'fr';
   if (s === 'de' || s.startsWith('de-')) return 'de';
   if (s === 'tr' || s.startsWith('tr-') || s === 'turkish' || s === 'türkçe' || s === 'turkce') return 'tr';
+  if (s === 'vi' || s.startsWith('vi-') || s === 'vietnamese' || s === 'tiếng việt' || s === 'tieng viet') return 'vi';
   if (s === 'yue' || s.startsWith('yue-') || s === 'zh-yue') return 'zh-CN';
   if (/^zh-(?:tw|hk|mo|hant)(?:-|$)/.test(s)) return 'zh-TW';
   if (s === 'zh' || s.startsWith('zh-')) return 'zh-CN';

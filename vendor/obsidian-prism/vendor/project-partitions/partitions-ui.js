@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // Obsidian Prism - Project Partitions UI primitives, 9-locale i18n, icons & compact CSS
 (function (root) {
   'use strict';
@@ -27,6 +28,7 @@
     fr: 'Section|Nouvelle section|Renommer|Supprimer la section|Monter|Descendre|Retirer de la section|Aucune section|Aucun projet|Aucune conversation|Copier le nom|Paramètres du projet|Afficher dans l\'explorateur|Supprimer le projet|Nouvelle conversation|Options du projet|Options de section|Afficher plus|Réduire|Nom de la section|Confirmer|Annuler|Nom copié|Déplacé vers "{0}"|Replacé dans Projects|Section "{0}" créée|Renommé en "{0}"|Section supprimée|Cette section existe déjà|Le nom ne peut pas être vide|Sans titre|maintenant|Épingler|Désépingler|Non lu|Lu|Renommer|Archiver|Copier le titre|Copier l\'ID|À droite|En bas|Arrêter|Supprimer|Supprimer le chat|Supprimer « {0} » ?|« {0} » archivée|Annuler|Titre copié|ID copié|Ouvrez le chat d\'abord|Échec|Plus d\'options',
     de: 'Bereich|Neuer Bereich|Umbenennen|Bereich löschen|Nach oben|Nach unten|Aus Bereich entfernen|Keine Bereiche|Keine Projekte|Keine Unterhaltungen|Projektname kopieren|Projekteinstellungen|Im Explorer anzeigen|Projekt löschen|Neue Unterhaltung|Projektoptionen|Bereichsoptionen|Mehr anzeigen|Weniger|Bereichsname|Bestätigen|Abbrechen|Name kopiert|Nach "{0}" verschoben|Zurück in Projects|Bereich "{0}" erstellt|Umbenannt in "{0}"|Bereich gelöscht|Bereich existiert bereits|Name darf nicht leer sein|Unbenannt|jetzt|Anheften|Lösen|Ungelesen|Gelesen|Umbenennen|Archivieren|Titel kopieren|ID kopieren|Rechts teilen|Unten teilen|Stoppen|Löschen|Chat löschen|"{0}" löschen?|"{0}" archiviert|Rückgängig|Titel kopiert|ID kopiert|Chat erst öffnen|Fehler|Weitere Optionen',
     tr: 'Bölüm|Yeni Bölüm|Bölümü Yeniden Adlandır|Bölümü Sil|Yukarı Taşı|Aşağı Taşı|Bölümden Çıkar|Henüz bölüm yok|Proje yok|Sohbet yok|Proje Adını Kopyala|Proje Ayarları|Dosya Gezgininde Göster|Projeyi Sil|Projede Yeni Sohbet|Proje seçenekleri|Bölüm seçenekleri|Daha fazla göster|Daha az göster|Bölüm adı|Onayla|İptal|Proje adı kopyalandı|"{0}" bölümüne taşındı|Projects listesine geri taşındı|"{0}" bölümü oluşturuldu|"{0}" olarak yeniden adlandırıldı|Bölüm silindi; projeler Projects listesine döndü|Bu bölüm adı zaten var|Bölüm adı boş olamaz|Adsız|şimdi|Sabitle|Kaldır|Okunmadı|Okundu|Adlandır|Arşivle|Başlığı kopyala|Kimliği kopyala|Sağa böl|Aşağı böl|Durdur|Sil|Sohbeti sil|"{0}" silinsin mi?|"{0}" arşivlendi|Geri Al|Başlık kopyalandı|Kimlik kopyalandı|Önce sohbeti açın|Başarısız|Diğer seçenekler',
+    vi: 'Phân vùng|Phân vùng mới|Đổi tên phân vùng|Xóa phân vùng|Lên trên|Xuống dưới|Gỡ khỏi phân vùng|Chưa có phân vùng|Không có dự án|Không có hội thoại|Sao chép tên dự án|Cài đặt dự án|Hiện trong trình quản lý tệp|Xóa dự án|Hội thoại mới trong dự án|Tùy chọn dự án|Tùy chọn phân vùng|Xem thêm|Thu gọn|Tên phân vùng|Xác nhận|Hủy|Đã sao chép tên dự án|Đã chuyển vào "{0}"|Đã chuyển về Dự án|Đã tạo phân vùng "{0}"|Đã đổi tên thành "{0}"|Đã xóa phân vùng; dự án đã trở về Dự án|Tên phân vùng đã tồn tại|Tên phân vùng không được để trống|Chưa đặt tên|vừa xong|Ghim|Bỏ ghim|Đánh dấu chưa đọc|Đánh dấu đã đọc|Đổi tên|Lưu trữ|Sao chép tiêu đề|Sao chép ID|Tách sang phải|Tách xuống dưới|Dừng|Xóa|Xóa hội thoại|Xóa vĩnh viễn "{0}"?|Đã lưu trữ "{0}"|Hoàn tác|Đã sao chép tiêu đề|Đã sao chép ID|Mở hội thoại để tách|Thao tác thất bại|Tùy chọn khác',
   };
   const I18N = {};
   for (const [k, raw] of Object.entries(I18N_PACKS)) {
@@ -91,7 +93,8 @@
     if (s.startsWith('zh-tw') || s.startsWith('zh-hk') || s.startsWith('zh-mo') || s.startsWith('zh-hant')) return 'zh-TW';
     if (s.startsWith('zh') || s === 'yue' || s.startsWith('yue-') || s.includes('cantonese')) return 'zh-CN';
     if (s === 'turkish') return 'tr';
-    for (const k of ['ja', 'ko', 'es', 'fr', 'de', 'tr']) if (s.startsWith(k)) return k;
+    if (s === 'vietnamese') return 'vi';
+    for (const k of ['ja', 'ko', 'es', 'fr', 'de', 'tr', 'vi']) if (s.startsWith(k)) return k;
     return 'en';
   }
 

@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 'use strict';
 
 function resolvePeriodicPickerMode(cfg) {
@@ -26,6 +27,7 @@ function resolveChannelLocaleSig(cfg) {
   if (lo.startsWith('fr')) return 'fr';
   if (lo.startsWith('de')) return 'de';
   if (lo.startsWith('tr') || lo === 'turkish' || lo === 'türkçe') return 'tr';
+  if (lo.startsWith('vi') || lo === 'vietnamese' || lo === 'tiếng việt') return 'vi';
   return 'en';
 }
 

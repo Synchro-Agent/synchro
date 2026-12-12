@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // tools/install-plugin.cjs 自检摘要 9 语格式化器（L0 纯 CJS，支持单语切换与向后兼容双语输出）
 'use strict';
 
@@ -223,6 +224,30 @@ const INSTALL_SUMMARY_I18N = Object.freeze({
     thoughtOn: 'Düşünce Çevirmeni modu: {mode} (sorun olursa Ayarlar’daki tek tıkla tanılama aracını kullanın).',
     bareWarn: 'Eylem Gerekli: Antigravity şu anda --remote-debugging-port=0 olmadan çalışıyor. Uygulamayı kapatıp yamalı kısayol veya başlatıcıdan bir kez yeniden açın.',
     healthy: 'Durum sağlıklı. İstediğiniz zaman `node tools/install-plugin.cjs --status` ile doğrulayabilirsiniz.',
+  },
+  vi: {
+    header: '================ Tóm tắt tự kiểm tra Obsidian Prism ================',
+    prefix: '[VI] ',
+    pluginDir: 'Thư mục plugin: {dir}',
+    statusLine: 'Daemon: {daemon} | Cửa sổ đã gắn: {attached} | Dịch suy nghĩ: {thought} | Hình nền (Ch7): {wallpaper} | Watcher: {watcher}',
+    daemonRunning: 'đang chạy (PID {pid})',
+    daemonStopped: 'đã dừng',
+    ready: 'sẵn sàng',
+    missing: 'thiếu',
+    watcherInstalled: 'đã cài',
+    watcherNotInstalled: 'chưa cài',
+    shortcuts: 'Lối tắt --remote-debugging-port=0: đã vá {patched}, đã sẵn sàng từ trước {already}{shadowPart}{skippedPart}.',
+    shadowPart: ' (gồm {count} bản ghi đè XDG ở cấp người dùng, không cần root, được hoàn tác khi gỡ cài)',
+    skippedPart: ', bỏ qua {count} do thiếu quyền (thư mục hệ thống hoặc chính sách bảo mật)',
+    registryWarn: 'Lưu ý: Không tự cập nhật được ~/.gemini/config/config.json (liên kết tượng trưng hoặc chỉ đọc). Hãy đảm bảo plugins["obsidian-prism"].enabled là true.',
+    shortcutsErr: 'Lưu ý bảo trì lối tắt (không nghiêm trọng): {error}',
+    launcherLinux: 'Trình khởi chạy không can thiệp cho Linux đã sẵn sàng: {path} (khởi chạy XDG một chạm, không sửa Antigravity hay app.asar).',
+    launcherMac: 'Trình khởi chạy không can thiệp cho macOS đã sẵn sàng: {path} (ghim vào Dock để khởi chạy một chạm, không sửa Antigravity.app).',
+    launcherErr: 'Lưu ý về trình khởi chạy {os} (không nghiêm trọng): {error}',
+    thoughtOff: 'Lưu ý: Dịch suy nghĩ mặc định TẮT (không tiêm byte nào). Bật chế độ Máy hoặc AI theo luồng trong Cài đặt -> Giao diện -> Obsidian Prism.',
+    thoughtOn: 'Chế độ Dịch suy nghĩ: {mode} (dùng thanh Chẩn đoán một chạm trong Cài đặt nếu dịch thất bại).',
+    bareWarn: 'Cần xử lý: Antigravity đang chạy trần, không có --remote-debugging-port=0 (thường gặp sau khi cập nhật trong ứng dụng). Hãy đóng rồi mở lại Antigravity một lần qua lối tắt hoặc trình khởi chạy đã vá để kích hoạt.',
+    healthy: 'Trạng thái tốt. Chạy `node tools/install-plugin.cjs --status` bất cứ lúc nào để kiểm tra.',
   },
 });
 

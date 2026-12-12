@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // Obsidian Prism — Effort Slider Settings 9-Locale Dictionary (UMD, 0 CJK in non-CJK locales)
 (function (root, factory) {
   var api = factory();
@@ -119,6 +120,17 @@
       'Soluk', 'Tüm noktaları yumuşak tonda tut',
       'Gizli', 'Tüm kademe noktalarını gizle',
       'Tanı Kopyala', 'Kopyalandı', 'Sıfırla', 'Kapat',
+    ]),
+    vi: pack([
+      'Hiệu ứng',
+      'Nhanh', 'Bắt nấc sau 1/3 hành trình (~70ms)',
+      'Tức thì', 'Không chuyển tiếp, nhảy ngay',
+      'Đầy đủ', 'Đuổi theo mượt kiểu vật lý + trường sao',
+      'Vạch nấc đã đạt',
+      'Sáng', 'Mặc định: làm nổi các vạch đã đạt',
+      'Dịu', 'Giữ mọi vạch ở dạng mờ nhẹ',
+      'Ẩn', 'Ẩn mọi vạch nấc',
+      'Sao chép gỡ lỗi', 'Đã sao chép', 'Đặt lại', 'Đóng',
     ]),
   });
 

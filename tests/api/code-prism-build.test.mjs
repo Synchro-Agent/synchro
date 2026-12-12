@@ -1,7 +1,7 @@
 // Gốc ghép builder của Prism theo tài khoản (server/prismbuild.mjs) và phép thay bước chặn (server/prismguard.ts).
 // Chạy: node tests/api/code-prism-build.test.mjs (không cần Synchro giả lập; vài phút vì dựng bundle nhiều lần).
-//   PRISM_UPSTREAM=<bản clone upstream> (mặc định ../../refs/obsidian-prism): "cdp.js thật" là bản chép của bản clone;
-//   không có thì chép cây vendored (trùng byte với upstream, xem code-prism-vendor.test).
+//   "cdp.js thật" là bản chép của cây vendored: cây này là upstream cộng đúng phần tiếng Việt chèn thêm (xem
+//   code-prism-vendor.test), nên cdp.js của upstream chạy trên nó là chuẩn để so gốc ghép của Synchro.
 //
 // 1. Tương đương byte: với mỗi cấu hình (cài mới, DEFAULT_CONFIG, mọi kênh bật, ngôn ngữ cố định, auto + vi-VN,
 //    auto + zh-CN), cdp.js thật chạy trong tiến trình con với config.json cạnh nó và LANG = ngôn ngữ đó; gốc ghép của
@@ -32,9 +32,7 @@ const { "server/prismguard": G } = await loadTs(["server/prismguard"]);
 const B = await import("../../server/prismbuild.mjs");
 
 const TREE = path.resolve("vendor/obsidian-prism");
-const UP = path.resolve(process.env.PRISM_UPSTREAM ?? "../../refs/obsidian-prism");
-const useUp = fs.existsSync(path.join(UP, "cdp.js"));
-const SRC = useUp ? UP : TREE;
+const SRC = TREE;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "prism-build-"));
 const CHILD = path.resolve("tests/prism-build/cdp-child.mjs");
 const SKIP = /^[/\\](\.git|\.antigravity|node_modules|\.bundle-cache(\.json)?|config\.json|project-partitions\.json)$/;
@@ -91,7 +89,7 @@ const CASES = [
 
 const ours = {};
 try {
-  console.log(`cdp.js thật: bản chép của ${useUp ? "bản clone upstream" : "cây vendored"} ${SRC}`);
+  console.log(`cdp.js thật: bản chép của cây vendored ${SRC}`);
   const copy = path.join(tmp, "real");
   copyTree(copy);
 
@@ -118,8 +116,8 @@ try {
     }
     if (c.name.startsWith("auto + vi")) {
       const s = JSON.parse(mine.uiSlice);
-      ok(s.active === "en" && !s.vals.vi, "auto + vi-VN: __uiSlice tiếng Anh (vi không thuộc 9 ngôn ngữ của Prism)",
-        mine.uiSlice.slice(0, 200));
+      ok(s.active === "vi" && Object.keys(s.vals.vi || {}).length === s.keys.length,
+        "auto + vi-VN: __uiSlice tiếng Việt, đủ khóa", mine.uiSlice.slice(0, 200));
     }
     if (c.name === "cài mới (createFreshInstallConfig)") {
       ok(real.keys.join() === Object.keys(root.cdp).join(), `mặt tiền có đúng ${real.keys.length} khóa của cdp.js`);

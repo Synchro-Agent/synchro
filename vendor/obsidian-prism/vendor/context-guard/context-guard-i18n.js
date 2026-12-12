@@ -1,3 +1,4 @@
+// Modified by Synchro on 2026-12-12: added Vietnamese (vi) translations (GPL-3.0 section 5a; see NOTICE).
 // Obsidian Prism — Ch24 Context Guard 9 语种文案表（0 外部依赖，去 yue，非 CJK 0 汉字，含 Grill-Me Round 2 倒计时浮条）
 (function (root, factory) {
   const api = factory();
@@ -22,6 +23,7 @@
     fr: 6,
     de: 7,
     tr: 8,
+    vi: 9,
   });
 
   const COPY = Object.freeze({
@@ -35,6 +37,7 @@
       'Auto-compaction',
       'Auto-Kompakt',
       'Oto Sikistir',
+      'Tự thu gọn',
     ],
     titleTip: [
       '达到阈值后倒计时可打断 /compact，并锁住阅读位置',
@@ -46,8 +49,9 @@
       'Compte a rebours interruptible avant /compact sans perdre la lecture',
       'Unterbrechbarer Countdown vor /compact mit Lesepositionsschutz',
       'Okuma konumunu koruyarak kesilebilir geri sayim ile /compact',
+      'Đếm ngược có thể ngắt trước khi chạy /compact, đồng thời giữ nguyên vị trí cuộn',
     ],
-    off: ['关闭', '關閉', 'Off', 'オフ', '끄기', 'Apagado', 'Desactive', 'Aus', 'Kapali'],
+    off: ['关闭', '關閉', 'Off', 'オフ', '끄기', 'Apagado', 'Desactive', 'Aus', 'Kapali', 'Tắt'],
     clearBtn: [
       '轻量重开',
       '輕量重開',
@@ -58,6 +62,7 @@
       'Reprise legere',
       'Neustart',
       'Temiz Baslat',
+      'Khởi động lại sạch',
     ],
     clearTip: [
       '带脱敏要点同项目开 0% 新会话（或敲 /clear）',
@@ -69,6 +74,7 @@
       'Nouvelle session 0% meme projet avec resume (/clear)',
       'Neue 0%-Sitzung im selben Projekt mit Kurzfassung (/clear)',
       'Ayni projede temiz ozetle %0 yeni oturum (/clear)',
+      'Phiên mới 0% trong cùng dự án kèm bản tóm tắt đã che thông tin nhạy cảm (/clear)',
     ],
     briefHead: [
       '【轻量重开】',
@@ -80,10 +86,11 @@
       '[Reprise]',
       '[Neustart]',
       '[Temiz Ozet]',
+      '[Khởi động lại sạch]',
     ],
-    briefGoal: ['目标', '目標', 'Goal', '目標', '목표', 'Objetivo', 'Objectif', 'Ziel', 'Hedef'],
-    briefLatest: ['进展', '進展', 'Latest', '最新', '최근', 'Ultimo', 'Dernier', 'Stand', 'Son'],
-    briefNext: ['焦点', '焦點', 'Next', '焦点', '초점', 'Foco', 'Focus', 'Fokus', 'Odak'],
+    briefGoal: ['目标', '目標', 'Goal', '目標', '목표', 'Objetivo', 'Objectif', 'Ziel', 'Hedef', 'Mục tiêu'],
+    briefLatest: ['进展', '進展', 'Latest', '最新', '최근', 'Ultimo', 'Dernier', 'Stand', 'Son', 'Mới nhất'],
+    briefNext: ['焦点', '焦點', 'Next', '焦点', '초점', 'Foco', 'Focus', 'Fokus', 'Odak', 'Tiếp theo'],
     briefTail: [
       '请直接继续。',
       '請直接繼續。',
@@ -94,6 +101,7 @@
       'Continuez.',
       'Bitte fortfahren.',
       'Devam edin.',
+      'Tiếp tục ngay.',
     ],
     countdownPrefix: [
       '上下文已达',
@@ -105,6 +113,7 @@
       'Contexte a',
       'Kontext bei',
       'Baglam',
+      'Ngữ cảnh ở mức',
     ],
     countdownSuffix: [
       '秒后自动 /compact',
@@ -116,8 +125,9 @@
       's avant /compact',
       's bis /compact',
       'sn sonra /compact',
+      'giây nữa sẽ /compact',
     ],
-    cancelBtn: ['取消', '取消', 'Cancel', 'キャンセル', '취소', 'Cancelar', 'Annuler', 'Abbrechen', 'Iptal'],
+    cancelBtn: ['取消', '取消', 'Cancel', 'キャンセル', '취소', 'Cancelar', 'Annuler', 'Abbrechen', 'Iptal', 'Hủy'],
     snoozeBtn: [
       '延迟 2 分钟',
       '延遲 2 分鐘',
@@ -128,6 +138,7 @@
       'Reporter 2m',
       '2m schieben',
       '2dk ertele',
+      'Hoãn 2 phút',
     ],
     compactNowBtn: [
       '立即压缩',
@@ -139,6 +150,7 @@
       'Compacter',
       'Jetzt kompakt',
       'Simdi sikistir',
+      'Thu gọn ngay',
     ],
   });
 

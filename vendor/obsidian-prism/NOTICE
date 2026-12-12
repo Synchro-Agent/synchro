@@ -73,3 +73,90 @@ Design & interaction inspiration is also gratefully credited to:
 Obsidian Prism is an independent open-source project and is not affiliated with
 or endorsed by Google LLC. "Antigravity" and "Google" are trademarks or product
 names of Google LLC, referenced solely to describe compatibility.
+
+================================================================================
+4. MODIFICATIONS IN THIS COPY (Synchro, GPL-3.0 Section 5(a))
+================================================================================
+
+On 2026-12-12 Synchro added Vietnamese (vi) as a tenth interface language. The
+change only inserts Vietnamese translations and the lines that register the
+"vi" locale next to the existing ones; no upstream text, layout, default or
+behaviour was removed or rewritten. Each modified source file begins with a
+line saying so (JSON files cannot carry comments and are listed here only).
+
+Modified files:
+  - context-menu-btw.js
+  - host-workbench-enhancer.js
+  - i18n-core.js
+  - i18n-locales.js
+  - pulse-vial-bridge.js
+  - settings-panel.js
+  - sidecars/daemon/archive-workbench-i18n.mjs
+  - sidecars/daemon/brain-archive.mjs
+  - sidecars/daemon/storage-guard-ui.mjs
+  - src/channels/builders-addons.cjs
+  - src/channels/builders-core.cjs
+  - src/channels/builders-studio.cjs
+  - src/channels/channel-spec.cjs
+  - src/channels/channel-specs.cjs
+  - src/channels/channel-teardowns.cjs
+  - src/compat/host-settings-bridge.cjs
+  - src/compiler/ch1-templates.cjs
+  - src/config/schema.cjs
+  - src/daemon/dock-archive-errors.mjs
+  - src/daemon/dock-human-errors.mjs
+  - src/daemon/storage-guard-coordinator.mjs
+  - src/dlc/dlc-errors.mjs
+  - src/runtime/home-studio-expand.js
+  - src/runtime/i18n-ext-beta4.js
+  - src/runtime/mascot-bond-i18n.js
+  - src/runtime/theme-toggle.js
+  - src/utils/install-summary-i18n.cjs
+  - src/utils/service-locale.cjs
+  - src/utils/service-messages-archive-cli.cjs
+  - src/utils/service-messages-core.cjs
+  - src/utils/service-messages-storage.cjs
+  - ui-runtime.js
+  - usage-core.js
+  - vendor/context-guard/context-guard-i18n.js
+  - vendor/custom-assets/custom-assets-i18n.js
+  - vendor/effort-slider/effort-i18n.js
+  - vendor/effort-slider/upstream-client.js
+  - vendor/inline-diff/inline-diff-client.js
+  - vendor/omni-viewer/omni-client.js
+  - vendor/omni-viewer/omni-server.mjs
+  - vendor/omni-viewer/workbench-page.mjs
+  - vendor/periodic-picker/periodic-2d-view.js
+  - vendor/periodic-picker/periodic-picker.js
+  - vendor/prism-dock/dock-bridges.js
+  - vendor/prism-dock/dock-host-trigger.js
+  - vendor/prism-dock/dock-i18n-latin.js
+  - vendor/prism-dock/dock-i18n-v2-latin.js
+  - vendor/prism-dock/dock-tab-system.js
+  - vendor/prism-dock/dock-we-props-parser.js
+  - vendor/prism-dock/dock-wp-gallery.js
+  - vendor/project-partitions/partitions-ui.js
+  - vendor/prompt-enhancer/prompt-enhancer-i18n.js
+  - vendor/prompt-suggester/suggester-client.js
+  - vendor/prompt-suggester/suggester-service.mjs
+  - vendor/prompt-suggester/suggester-settings-ui.js
+  - vendor/pulse-dashboard/capsule-skin.js
+  - vendor/pulse-dashboard/telemetry-popover-layout.js
+  - vendor/pulse-dashboard/telemetry-speed-card.js
+  - vendor/side-panel-vtabs/vtabs-constants.js
+  - vendor/sidebar-studio/sidebar-client.js
+  - vendor/sidebar-studio/sidebar-i18n.json
+  - vendor/sidebar-studio/state-machine.mjs
+  - vendor/thought-translator/machine-translate-client.mjs
+  - vendor/thought-translator/thought-client.js
+  - vendor/thought-translator/thought-settings-ui.js
+  - vendor/thought-translator/tool-step-verbs.js
+  - vendor/thought-translator/translator-service.mjs
+  - vendor/wallpaper/home-plaque.js
+  - vendor/wallpaper/hud-i18n.js
+  - vendor/wallpaper/settings-ui-i18n.js
+
+Added files (Vietnamese tables laid out like the matching Turkish ones):
+  - src/runtime/i18n-vi-locale.js
+  - vendor/omni-viewer/workbench-i18n-vi.mjs
+  - vendor/sidebar-studio/greetings-vi.mjs
