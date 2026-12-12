@@ -525,8 +525,9 @@ function Space({ me }: { me: BootData["user"] }) {
               </div>
             ) : (
               <div className="agy-home cs-home">
-                <h1 data-testid="home-greeting" className="cs-greet">
-                  <span className="home-greeting-title">{tr("Hôm nay bạn muốn xây gì?")}</span></h1>
+                {/* Chữ đặt thẳng trong h1 như replica của chủ nhà: lớp .home-greeting-title làm style.css của Prism
+                    đổi tiêu đề sang phông có chân. */}
+                <h1 data-testid="home-greeting" className="cs-greet">{tr("Hôm nay bạn muốn xây gì?")}</h1>
                 {composer(true)}
                 <div className="cs-tips">
                   {SUGGEST.map((x) => (

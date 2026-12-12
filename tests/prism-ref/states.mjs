@@ -49,24 +49,6 @@ export async function settlePrism(tab, ms = 30000) {
   return Boolean(ok);
 }
 
-// Dock (Ch20) do daemon giao. Mở bằng phím của dock-shell.js (Alt+Shift+P); thẻ Appearance chọn bằng switchTab chỉ khi
-// Dock mở ở thẻ khác (dock-shell nhớ thẻ cuối), vì bấm vào shadow root kín không làm được qua tọa độ ổn định.
-async function openDockAppearance(tab) {
-  const have = await tab.until("!!window.__agPrismDock", 20000);
-  if (!have) return { dock: false, why: "bộ tiêm không giao Prism Dock (Ch20) trên trang này" };
-  await tab.ev("document.activeElement?.blur?.()");
-  await tab.key("P", "KeyP", 80, 1 | 8);
-  const open = await tab.until("!!window.__agPrismDock.getState().open", 5000);
-  let how = "phím Alt+Shift+P";
-  const tabNow = await tab.ev("window.__agPrismDock.getState().activeTab || window.__agPrismDock.getState().tab || ''");
-  if (open && tabNow !== "appearance") {
-    await tab.ev("window.__agPrismDock.switchTab('appearance')");
-    how += ` + switchTab('appearance') (đang ở '${tabNow}')`;
-  }
-  await sleep(1500);
-  return { dock: true, open: Boolean(open), how };
-}
-
 // Thẻ Hệ thống của Dock (dock-tab-system.js, mục chung): ảnh chụp cấu hình, xuất cấu hình, đặt lại mặc định. Nút nằm
 // trong shadow root mở của Dock (host data-testid="ag-prism-dock-host"), bấm bằng tọa độ thật của nút (data-dock-action
 // do bt() của Dock đặt, data-subtab do thanh mục con đặt). Thẻ Hệ thống chọn bằng switchTab như thẻ Appearance ở trên.
@@ -137,6 +119,166 @@ async function dockResetConfirm(tab) {
   await sleep(1200);
   return { ...go, dockHeight, confirmModal: Boolean(modal) };
 }
+
+// ── Prism Dock (Ch20): mọi thẻ, tìm kiếm, lọc mục đã đổi, ghim, nền sáng, nút đổi nền ─────────────────────────────
+// Thẻ chọn bằng cách bấm nút trên thanh rail (data-tab do dock-shell.js đặt). Thẻ của mô-đun tắt sẵn ở bản cài mới
+// (wallpaper, mascot, ai: hiddenDockTabs) được bật bằng công tắc mô-đun ở thẻ Hệ thống như người dùng làm; .after tắt
+// lại bằng đúng lệnh module-disable của Dock rồi trả cấu hình về như trước.
+const DOCK_TABS = ["appearance", "wallpaper", "workspace", "mascot", "ai", "system"];
+const MODULE_TABS = ["wallpaper", "mascot", "ai"];
+const dockOpenNow = (tab) => tab.ev("!!window.__agPrismDock?.getState?.()?.open");
+async function openDockByKey(tab) {
+  const have = await tab.until("!!window.__agPrismDock", 20000);
+  if (!have) return { dock: false, why: "bộ tiêm không giao Prism Dock (Ch20) trên trang này" };
+  await tab.ev("document.activeElement?.blur?.()");
+  if (!(await dockOpenNow(tab))) await tab.key("P", "KeyP", 80, 1 | 8);
+  return { dock: true, open: Boolean(await tab.until("!!window.__agPrismDock.getState().open", 5000)) };
+}
+async function railTo(tab, id) {
+  if ((await tab.ev("window.__agPrismDock.getState().activeTab")) === id) return "đã ở thẻ";
+  await clickDock(tab, `.rail-btn[data-tab="${id}"]`);
+  return Boolean(await tab.until(`window.__agPrismDock.getState().activeTab === ${JSON.stringify(id)}`, 8000));
+}
+async function enableModule(tab, ctx, id) {
+  ctx.savedCfg = await cfgNow(tab);
+  await railTo(tab, "system");
+  if (await tab.ev(`${inDock('[data-subtab="modules"]')}?.getAttribute("aria-selected") !== "true"`)) {
+    await clickDock(tab, '[data-subtab="modules"]');
+  }
+  const sw = `[data-dock-action="module-toggle"][data-module-id="${id}"]`;
+  await tab.until(`!!${inDock(sw)}`, 10000);
+  if ((await tab.ev(`${inDock(sw)}?.getAttribute('aria-checked')`)) !== "true") await clickDock(tab, sw);
+  const btn = inDock(`.rail-btn[data-tab="${id}"]`);
+  return Boolean(await tab.until(`!!${btn} && !${btn}.hidden
+    && ${api}?.getState?.()?.cfg?.features?.[${JSON.stringify(id)}] === true`, 20000));
+}
+const dockCall = (tab, action, payload = {}) => tab.ev(`Promise.race([window.__agPrismDockBridge.call(
+  ${JSON.stringify(action)}, ${JSON.stringify(payload)}), new Promise((r) => setTimeout(() => r('hết giờ'), 15000))])`);
+const afterModule = (id) => async (tab, ctx) => {
+  const r = await dockCall(tab, "module-disable", { moduleId: id });
+  await sleep(1500);
+  return { disable: r?.ok ?? r, restored: await restoreCfg(tab, ctx.savedCfg) };
+};
+const afterCfg = async (tab, ctx) => {
+  await tab.ev("window.__agPrismDock?.close?.({ immediate: true })");
+  return { restored: await restoreCfg(tab, ctx.savedCfg) };
+};
+// Dock đứng yên: không có thay đổi DOM nào trong shadow root suốt 1,2 giây (tối đa 15 giây). Các thẻ hỏi daemon khi
+// mở (trạng thái AI, cầu nối cài đặt, ảnh chụp cấu hình…); ở Synchro giả lập (Next dev) mỗi lượt hỏi chậm hơn replica,
+// nên đợi theo nội dung chứ không theo một khoảng cố định.
+const dockSettle = (tab) => tab.ev(`new Promise((ok) => { const R = ${DOCK_ROOT}; if (!R) return ok(false);
+  let last = performance.now(); const t0 = last;
+  const mo = new MutationObserver(() => { last = performance.now(); });
+  mo.observe(R, { subtree: true, childList: true, attributes: true, characterData: true });
+  const id = setInterval(() => { const now = performance.now();
+    if (now - last <= 1200 && now - t0 <= 15000) return;
+    clearInterval(id); mo.disconnect(); ok(now - last > 1200); }, 100); })`);
+// Hàng thu phóng của chủ nhà (Appearance) chỉ hiện khi có electronNative; trên web không có nên phải ẩn như replica.
+const hostZoomShown = (tab) => tab.ev(`(() => { const e = ${inDock('[data-testid="prism-dock-ctrl-hostZoom"]')};
+  return e ? e.getClientRects().length > 0 && !e.hidden : null; })()`);
+async function dockTab(tab, ctx, id) {
+  const go = await openDockByKey(tab);
+  if (!go.dock) return go;
+  const enabled = MODULE_TABS.includes(id) ? await enableModule(tab, ctx, id) : undefined;
+  const switched = await railTo(tab, id);
+  // Thẻ AI: thẻ "Đồng bộ cài đặt" hiện chữ đang dò cho tới khi host-bridge-probe trả lời (rồi có nút).
+  const probed = id === "ai"
+    ? Boolean(await tab.until(`!!${inDock('[data-dock-section="host-thinking-bridge"] button')}`, 15000)) : undefined;
+  await parkMouse(tab);
+  const settled = await dockSettle(tab);
+  return { ...go, enabled, switched, probed, settled,
+    hostZoomShown: id === "appearance" ? await hostZoomShown(tab) : undefined };
+}
+async function dockSystemSub(tab, sub) {
+  const go = await openDockByKey(tab);
+  await railTo(tab, "system");
+  await tab.until(`!!${inDock(`[data-subtab="${sub}"]`)}`, 15000);
+  if (await tab.ev(`${inDock(`[data-subtab="${sub}"]`)}?.getAttribute("aria-selected") !== "true"`)) {
+    await clickDock(tab, `[data-subtab="${sub}"]`);
+  }
+  let about;
+  if (sub === "general") {
+    about = await tab.until(`!!${inDock('[data-dock-section="about-version"]')}`, 15000);
+    // Danh sách ảnh chụp cấu hình đến sau các lượt hỏi khác của thẻ (các bước tắt mô-đun trước đó đã tạo ảnh chụp).
+    await tab.until(`!!${inDock(".dock-snapshot-row")}`, 10000);
+  }
+  await parkMouse(tab);
+  const settled = await dockSettle(tab);
+  // Cuộn sau khi Dock đứng yên: danh sách ảnh chụp cấu hình tải sau làm mục Giới thiệu dời xuống.
+  if (about) await tab.ev(`${inDock('[data-dock-section="about-version"]')}?.scrollIntoView({ block: "start" })`);
+  await sleep(400);
+  return { ...go, sub, settled, about: about === undefined ? undefined : Boolean(about),
+    managedHide: await tab.ev(`[...(${DOCK_ROOT}?.querySelectorAll('[data-ag-prism-managed-hide]') ?? [])]
+      .map((e) => e.getAttribute('data-ag-prism-managed-hide'))`) };
+}
+// Tìm "opacity" (ví dụ của chính kiểm thử upstream): khớp hàng của mô-đun hình nền đang tắt và hiện nút bật lại.
+async function dockSearch(tab) {
+  const go = await openDockByKey(tab);
+  await clickDock(tab, ".dock-search-input");
+  await tab.P("Input.insertText", { text: "opacity" });
+  await sleep(1500);
+  await parkMouse(tab);
+  return { ...go, query: "opacity",
+    reenable: await tab.ev(`[...(${DOCK_ROOT}?.querySelectorAll('[data-reenable-module]') ?? [])]
+      .map((e) => e.getAttribute('data-reenable-module'))`) };
+}
+async function dockModified(tab, ctx) {
+  ctx.savedCfg = await cfgNow(tab);
+  const go = await openDockByKey(tab);
+  await railTo(tab, "appearance");
+  await clickDock(tab, '[data-testid="prism-dock-cornerStyle-sharp"]');
+  await tab.until(`${api}?.getState?.()?.cfg?.cornerStyle === 'sharp'`, 10000);
+  const pill = await tab.until(`(() => { const p = ${inDock(".modified-pill")};
+    return !!p && !p.classList.contains('is-hidden'); })()`, 8000);
+  await clickDock(tab, ".modified-pill");
+  const on = await tab.until(`${inDock(".modified-pill")}?.getAttribute('aria-pressed') === 'true'`, 5000);
+  await parkMouse(tab);
+  await sleep(1500);
+  return { ...go, changed: "cornerStyle=sharp", pill: Boolean(pill), filterOn: Boolean(on) };
+}
+async function dockPinned(tab, ctx) {
+  ctx.savedCfg = await cfgNow(tab);
+  const go = await openDockByKey(tab);
+  await clickDock(tab, '[data-dock-action="pin"]');
+  const pinned = await tab.until(`window.__agPrismDock.getState().layout === 'pinned'`, 8000);
+  await parkMouse(tab);
+  await sleep(2000);
+  return { ...go, pinned: Boolean(pinned),
+    parent: await tab.ev(`document.querySelector('[data-testid="ag-prism-dock-host"]')?.parentElement
+      ?.getAttribute('data-testid') ?? null`),
+    box: await tab.ev(`(() => { const b = document.querySelector('[data-testid="ag-prism-dock-host"]')
+      ?.getBoundingClientRect(); return b ? [b.x, b.y, b.width, b.height].map(Math.round) : null; })()`) };
+}
+// Nút đổi nền của theme-toggle.js: bấm phải đặt themeOverride về "auto" và hiện thông báo 1,8 giây; chụp ngay sau đó.
+async function themeToast(tab, ctx) {
+  ctx.savedCfg = await cfgNow(tab);
+  await tab.until("!!document.getElementById('ag-prism-theme-toggle')", 15000);
+  const at = await centerOf(tab, "document.getElementById('ag-prism-theme-toggle')");
+  if (!at) return { toggle: false };
+  await tab.P("Input.dispatchMouseEvent", { type: "mouseMoved", x: at[0], y: at[1] });
+  for (const type of ["mousePressed", "mouseReleased"]) {
+    await tab.P("Input.dispatchMouseEvent", { type, x: at[0], y: at[1], button: "right", clickCount: 1 });
+  }
+  const toast = await tab.until("!!document.querySelector('.ag-prism-theme-toast')", 1500);
+  await parkMouse(tab);
+  return { toggle: true, toast: Boolean(toast),
+    text: await tab.ev("document.querySelector('.ag-prism-theme-toast')?.textContent ?? ''"),
+    themeOverride: await tab.ev(`${api}?.getState?.()?.cfg?.themeOverride`) };
+}
+/** Các bước Dock dùng chung cho hai trang (sau khi trang đã mở); bước đổi cấu hình mang .after. */
+const DOCK_STEPS = {
+  "dock-closed": async (tab) => ({ closed: !(await dockOpenNow(tab)) }),
+  ...Object.fromEntries(DOCK_TABS.map((id) => [`dock-open-${id}`, Object.assign((tab, ctx) => dockTab(tab, ctx, id),
+    MODULE_TABS.includes(id) ? { after: afterModule(id) } : {})])),
+  "dock-system-about": (tab) => dockSystemSub(tab, "general"),
+  "dock-system-modules": (tab) => dockSystemSub(tab, "modules"),
+  "dock-search": (tab) => dockSearch(tab),
+  "dock-modified-filter": Object.assign((tab, ctx) => dockModified(tab, ctx), { after: afterCfg }),
+  "dock-pinned": Object.assign((tab, ctx) => dockPinned(tab, ctx), { after: afterCfg }),
+  "dock-light": (tab, ctx) => dockTab(tab, ctx, "appearance"),
+  "theme-toggle-toast": Object.assign((tab, ctx) => themeToast(tab, ctx), { after: afterCfg }),
+};
+const dockLight = (name) => name === "dock-light";
 
 // Trung tâm cài đặt của settings-panel.js gập sẵn (nhớ trạng thái trong localStorage); mở bằng cách bấm đầu mục gập.
 async function unfold(tab) {
@@ -320,6 +462,10 @@ async function replicaHostTab(ctx, qs) {
 const withAfter = (name, fn) => (name.startsWith("settings-scene-preset-")
   ? Object.assign(fn, { after: afterPreset }) : fn);
 export const REPLICA = {
+  ...Object.fromEntries(Object.entries(DOCK_STEPS).map(([n, step]) => [n, Object.assign(async (ctx) => {
+    const go = await replicaGo(ctx, dockLight(n) ? "?theme=light&prism=1" : "?prism=1");
+    return { ...go, ...(await step(ctx.tab, ctx)) };
+  }, step.after ? { after: step.after } : {})])),
   ...Object.fromEntries(Object.entries(CARD_STEPS).map(([n, step]) => [n, withAfter(n, async (ctx) => {
     const go = await openReplicaSettings(ctx);
     return { ...go, card: await step(ctx.tab, ctx) };
@@ -339,8 +485,6 @@ export const REPLICA = {
   "settings-dialog-open": (ctx) => openReplicaSettings(ctx),
   "settings-dialog-appearance": async (ctx) => ({ ...(await openReplicaSettings(ctx)),
     unfolded: await unfold(ctx.tab) }),
-  "dock-open-appearance": async (ctx) => ({ ...(await replicaGo(ctx, "?prism=1")),
-    ...(await openDockAppearance(ctx.tab)) }),
   "dock-system-snapshots": async (ctx) => ({ ...(await replicaGo(ctx, "?prism=1")),
     ...(await dockSnapshots(ctx.tab)) }),
   "dock-system-export": async (ctx) => ({ ...(await replicaGo(ctx, "?prism=1")), ...(await dockExport(ctx.tab)) }),
@@ -386,6 +530,10 @@ async function levitateHostTab(tab, ctx, k, theme) {
 }
 
 export const LEVITATE = {
+  ...Object.fromEntries(Object.entries(DOCK_STEPS).map(([n, step]) => [n, Object.assign(async (tab, ctx) => {
+    const go = await levitateGo(tab, ctx, dockLight(n) ? "light" : "dark");
+    return { ...go, ...(await step(tab, ctx)) };
+  }, step.after ? { after: step.after } : {})])),
   ...Object.fromEntries(Object.entries(CARD_STEPS).map(([n, step]) => [n, withAfter(n, async (tab, ctx) => {
     const go = await openLevitateSettings(tab, ctx);
     return { ...go, card: await step(tab, ctx) };
@@ -414,8 +562,6 @@ export const LEVITATE = {
   "settings-dialog-open": (tab, ctx) => openLevitateSettings(tab, ctx),
   "settings-dialog-appearance": async (tab, ctx) => ({ ...(await openLevitateSettings(tab, ctx)),
     unfolded: await unfold(tab) }),
-  "dock-open-appearance": async (tab, ctx) => ({ ...(await levitateGo(tab, ctx, "dark")),
-    ...(await openDockAppearance(tab)) }),
   "dock-system-snapshots": async (tab, ctx) => ({ ...(await levitateGo(tab, ctx, "dark")),
     ...(await dockSnapshots(tab)) }),
   "dock-system-export": async (tab, ctx) => ({ ...(await levitateGo(tab, ctx, "dark")), ...(await dockExport(tab)) }),

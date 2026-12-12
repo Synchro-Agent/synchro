@@ -16,6 +16,7 @@ import { launch, openChrome, sleep, waitHttp, writeHostPortFile } from "../prism
 import { PRISM_READY, settlePrism } from "../prism-ref/states.mjs";
 import { CHECKS } from "./checks.mjs";
 import { SETTINGS_CHECKS } from "./settings-ch9.mjs";
+import { DOCK_CHECKS } from "./dock-ch20.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, "../..");
@@ -24,10 +25,11 @@ const UP = process.env.PRISM_UPSTREAM ?? path.join(WORK, "refs/obsidian-prism");
 const RUN = process.env.PRISM_RUN ?? path.join(WORK, "refs-run-host");
 const BASE = process.env.SYNCHRO_URL ?? "http://localhost:3300";
 const ONLY = (process.env.PRISM_CHECKS ?? "").split(",").filter(Boolean);
-// PRISM_SUITE=settings: chỉ các mục của thẻ Cài đặt (settings-ch9.mjs); =core: chỉ checks.mjs; mặc định: cả hai.
+// PRISM_SUITE=settings: chỉ các mục của thẻ Cài đặt (settings-ch9.mjs); =dock: chỉ Prism Dock (dock-ch20.mjs);
+// =core: chỉ checks.mjs; mặc định: cả ba.
 const SUITE = process.env.PRISM_SUITE ?? "";
-const SUITE_CHECKS = SUITE === "settings" ? SETTINGS_CHECKS
-  : SUITE === "core" ? CHECKS : [...CHECKS, ...SETTINGS_CHECKS];
+const SUITE_CHECKS = SUITE === "settings" ? SETTINGS_CHECKS : SUITE === "dock" ? DOCK_CHECKS
+  : SUITE === "core" ? CHECKS : [...CHECKS, ...SETTINGS_CHECKS, ...DOCK_CHECKS];
 const TREE = path.join(ROOT, "vendor/obsidian-prism");
 const COPY = path.join(RUN, "obsidian-prism"), HOME = path.join(RUN, "home"), LOGS = path.join(RUN, "logs");
 const GUARD = path.join(ROOT, "tests/prism-ref/net-guard.mjs");
@@ -45,9 +47,13 @@ async function login() {
   return sess.split(";")[0].slice("synchro_session=".length);
 }
 
-async function tabOf(chrome, url, ready, cookie) {
+async function tabOf(chrome, url, ready, cookie, { settle = true, preScript = "" } = {}) {
   const t = await chrome.newTab();
   await t.P("Page.enable"); await t.P("Runtime.enable");
+  // Mục cần một cửa sổ vừa mở (thứ tự giao kênh) xin tab mới cùng địa chỉ, có script chạy trước trang, rồi tự đóng.
+  t.fresh = (pre) => tabOf(chrome, url, ready, cookie, { settle: false, preScript: pre });
+  t.closeTab = (other) => chrome.browser.send("Target.closeTarget", { targetId: other.targetId });
+  if (preScript) await t.P("Page.addScriptToEvaluateOnNewDocument", { source: preScript });
   t.errors = [];
   t.on("Runtime.exceptionThrown", (p) => t.errors.push(p.exceptionDetails?.exception?.description
     ?? p.exceptionDetails?.text));
@@ -60,6 +66,7 @@ async function tabOf(chrome, url, ready, cookie) {
   if (cookie) await t.P("Network.setCookie", { name: "synchro_session", value: cookie, url: BASE });
   await t.navigate(url, ready, 180000);
   await t.P("Page.bringToFront");
+  if (!settle) return t;
   if (!(await t.until(PRISM_READY, 90000))) throw new Error("Prism không gắn vào " + url);
   await settlePrism(t);
   // Đợi daemon giao xong các kênh sau Ch1 (theo bậc, lô): tập thẻ <style> của kênh đứng yên 5 giây, khi tab ở trước.
