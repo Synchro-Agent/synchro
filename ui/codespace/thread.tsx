@@ -6,7 +6,7 @@
 // Prism nhảy giữa các lượt như ở cửa sổ chủ nhà gốc; chủ nhà không bắt phím đó. Cấu trúc theo data-testid của khung
 // hội thoại gốc (user-input-step, user-message-actions, cascade-system-message-toolbar, agy-selection-pill,
 // agy-floating-composer-pill…) để Prism trang trí như của chính nó.
-import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import * as I from "../icons";
 import { tf, tr } from "../i18n";
@@ -163,6 +163,79 @@ function UserStep({ n, s, say, onView }: {
         )}
       </div>
     </div>
+  );
+}
+
+/** Dải chấm lượt hỏi ở mép trái khung hội thoại (conversation-navigator của cửa sổ chủ nhà gốc): mỗi lượt một nút
+ *  conversation-navigator-turn có chấm span bên trong (style.css của Prism tô chấm đó), nhãn "Lượt i/N" (Prism đọc
+ *  số lượt từ nhãn), data-active ở lượt đang đọc. Bấm chấm thì cuộn tới lượt; rê chuột lên dải thì Prism mở mục lục
+ *  câu hỏi của nó. Phải là con đầu của conversation-view (Prism dời dải này cùng cột chữ khi thu thanh bên). */
+export function TurnRail({ ids, scroller }: { ids: number[]; scroller: RefObject<HTMLDivElement | null> }) {
+  const [at, setAt] = useState(ids.length - 1);
+  const key = ids.join(",");
+  useEffect(() => {
+    const vp = scroller.current;
+    if (!vp) return;
+    let raf = 0;
+    // Lượt đang đọc: lượt cuối có đầu nằm trên 35% chiều cao khung (cùng mốc Prism dùng khi không có chấm).
+    const read = () => {
+      raf = 0;
+      const top = vp.getBoundingClientRect().top + vp.clientHeight * 0.35;
+      let k = 0;
+      ids.forEach((id, i) => {
+        const el = document.getElementById("cs-n" + id);
+        if (el && el.getBoundingClientRect().top <= top) k = i;
+      });
+      setAt(vp.scrollHeight - vp.scrollTop - vp.clientHeight < 4 ? ids.length - 1 : k);
+    };
+    const on = () => { if (!raf) raf = requestAnimationFrame(read); };
+    read();
+    vp.addEventListener("scroll", on, { passive: true });
+    return () => { vp.removeEventListener("scroll", on); cancelAnimationFrame(raf); };
+  }, [key, scroller]); // eslint-disable-line react-hooks/exhaustive-deps -- ids đổi khi key đổi
+  if (ids.length < 2) return null;
+  const go = (id: number) => {
+    const el = document.getElementById("cs-n" + id);
+    if (el) el.scrollIntoView({ block: "start", behavior: "smooth" });
+    // Lượt cũ chưa hiện (luồng dài mới hiện phần cuối): về đầu luồng, nơi có nút xem tin cũ hơn.
+    else scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  return (
+    <nav data-testid="conversation-navigator" className="cs-rail absolute" aria-label={tr("Các lượt hỏi")}>
+      {ids.map((id, i) => (
+        <button key={id} type="button" data-testid="conversation-navigator-turn" data-turn-index={i + 1}
+          data-active={i === Math.min(at, ids.length - 1)}
+          aria-label={tf("Lượt {i}/{n}", { i: i + 1, n: ids.length })} onClick={() => go(id)}><span /></button>
+      ))}
+    </nav>
+  );
+}
+
+/** Nút về cuối hội thoại của chủ nhà gốc (.agy-scroll-bottom): chỉ hiện khi đang đọc phía trên đáy. Bấm thì về đáy
+ *  ngay; Prism bắt cú bấm này để lướt nhanh xuống theo cài đặt chuyển động của nó. */
+export function ScrollBottom({ scroller }: { scroller: RefObject<HTMLDivElement | null> }) {
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    const vp = scroller.current;
+    const col = vp?.firstElementChild;
+    if (!vp) return;
+    const read = () => setAway(vp.scrollHeight - vp.scrollTop - vp.clientHeight > 160);
+    read();
+    vp.addEventListener("scroll", read, { passive: true });
+    const ro = new ResizeObserver(read);
+    if (col) ro.observe(col);
+    return () => { vp.removeEventListener("scroll", read); ro.disconnect(); };
+  }, [scroller]);
+  if (!away) return null;
+  return (
+    <button type="button" className="agy-scroll-bottom cs-to-end" title={tr("Về cuối hội thoại")}
+      aria-label={tr("Về cuối hội thoại")}
+      onClick={() => { const vp = scroller.current; if (vp) vp.scrollTop = vp.scrollHeight; }}>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
+        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <polyline points="7 7 12 12 17 7" /><polyline points="7 13 12 18 17 13" />
+      </svg>
+    </button>
   );
 }
 

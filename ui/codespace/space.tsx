@@ -21,7 +21,7 @@ import type { CodeItem } from "../hometypes";
 import type { BootData } from "../../server/bootdata";
 import { codeSpaceName } from "./name";
 import { Composer } from "./composer";
-import { Thread } from "./thread";
+import { ScrollBottom, Thread, TurnRail } from "./thread";
 import { blocksOf, type Att } from "./compose";
 import { useCodeSession, type Meta } from "./session";
 import { setPrismSession, startPrismHost } from "./prismhost";
@@ -132,7 +132,9 @@ function Row({ c, cur, open, patch, remove }: {
   }, [menu]);
   const pick = (f: () => void) => () => { setMenu(false); f(); };
   return (
-    <div data-testid="conversation-row-sidebar" data-selected={cur} data-state={c.state ?? undefined} role="button"
+    // data-cascade-id: mã hội thoại mà Prism đọc ở hàng đang chọn khi địa chỉ trang không mang /c/<mã> (/btw, …).
+    <div data-testid="conversation-row-sidebar" data-selected={cur} data-cascade-id={cascadeOf(c.id)}
+      data-state={c.state ?? undefined} role="button"
       tabIndex={0} className="cs-row" title={c.reason ?? c.title} onClick={() => open(c.id)}
       onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && open(c.id)}>
       {c.running && <span data-testid="status-loading-spinner" className="cs-spin" aria-label={tr("Đang chạy")} />}
@@ -475,21 +477,25 @@ function Space({ me }: { me: BootData["user"] }) {
               workspace. */}
           <main data-testid="main-content-body" className="cs-mainbody">
           <header className="cs-head">
-            {(narrow || collapsed) && (
-              <button type="button" className="cs-icon" data-testid="cs-open-side" aria-label={tr("Mở thanh bên")}
-                title={tr("Mở thanh bên")} onClick={showSide}><I.Panel size={16} /></button>
-            )}
-            <span data-testid="breadcrumb-segment" className="cs-crumb" data-notr={!!title || undefined}>
-              {title ?? tr("Phiên mới")}</span>
-            <ProjectHeader git={w.git} available={w.status?.available !== false} reason={w.status?.reason}
-              ensureSid={ensureSid} say={say} onCloned={(g, id) => { w.setGitOf(id, g); w.open("files"); }}
-              onBranch={(b) => {
-                const id = ensureSid();
-                gitOp(id, "branch", { name: b }).then((g) => {
-                  w.setGitOf(id, g); say(tf("Đã chuyển sang nhánh {b}", { b }));
-                },
-                  (e: unknown) => say((e as Error).message));
-              }} />
+            {/* Nhóm trái như đầu khung của chủ nhà gốc (div > nút mở thanh bên, tên phiên, dự án), nhóm công cụ đứng
+                cuối: Prism dời đúng hai nhóm này cùng cột chữ khi thu thanh bên. */}
+            <div className="cs-head-lead">
+              {(narrow || collapsed) && (
+                <button type="button" className="cs-icon" data-testid="cs-open-side" aria-label={tr("Mở thanh bên")}
+                  title={tr("Mở thanh bên")} onClick={showSide}><I.Panel size={16} /></button>
+              )}
+              <span data-testid="breadcrumb-segment" className="cs-crumb" data-notr={!!title || undefined}>
+                {title ?? tr("Phiên mới")}</span>
+              <ProjectHeader git={w.git} available={w.status?.available !== false} reason={w.status?.reason}
+                ensureSid={ensureSid} say={say} onCloned={(g, id) => { w.setGitOf(id, g); w.open("files"); }}
+                onBranch={(b) => {
+                  const id = ensureSid();
+                  gitOp(id, "branch", { name: b }).then((g) => {
+                    w.setGitOf(id, g); say(tf("Đã chuyển sang nhánh {b}", { b }));
+                  },
+                    (e: unknown) => say((e as Error).message));
+                }} />
+            </div>
             <div data-testid="pane-titlebar-toolbar" className="agy-layout-vars cs-tools">
               <PaneToggles w={w} />
               <button type="button" className="cs-icon" data-testid="toggle-overview-panel" aria-pressed={w.rail}
@@ -519,11 +525,13 @@ function Space({ me }: { me: BootData["user"] }) {
             {s.path.length ? (
               <div data-testid="conversation-view" data-cascade-id={sid !== null ? cascadeOf(sid) : undefined}
                 className="cs-conv">
+                <TurnRail ids={s.path.map((n) => n.id)} scroller={scroller} />
                 <div data-testid="autoscroll-viewport" className="cs-scroll" ref={scroller}>
                   <Thread s={s} sid={sid} say={say} kRef={kRef} onPanel={w.openPanel}
                     onQuote={(text, att) => setSeed({ text, atts: [att], n: Date.now() })} />
                 </div>
-                <div className="cs-dock">{composer(false)}</div>
+                {/* Ô soạn phải là con đầu của dock: Prism dời đúng con đầu đó cùng cột chữ khi thu thanh bên. */}
+                <div className="cs-dock">{composer(false)}<ScrollBottom scroller={scroller} /></div>
               </div>
             ) : (
               <div className="agy-home cs-home">

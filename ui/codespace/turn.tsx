@@ -234,8 +234,11 @@ function Ask({ a, onAnswer }: { a: AskStep; onAnswer?: OnAnswer }) {
   const until = conn && a.until
     ? new Date(a.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }).replace(/\s/g, "\u00a0") : "";
   return (
-    // Prism đặt lại khoảng đệm của thẻ duyệt (thẻ gốc có phần đầu riêng), nên khoảng đệm nằm ở lớp trong.
-    <div className="cs-ask" data-testid="interaction-takeover-card" data-state={state}><div className="cs-ask-in">
+    // Prism đặt lại khoảng đệm của thẻ duyệt (thẻ gốc có phần đầu riêng), nên khoảng đệm nằm ở lớp trong. Prism
+    // coi mỗi phần tử interaction-takeover-card là "đang chờ người dùng quyết định" (quầng sáng, linh vật), nên chỉ
+    // thẻ đang chờ mang mốc đó; thẻ đã quyết ở lại trong lượt làm bản ghi với mốc riêng.
+    <div className="cs-ask" data-testid={state === "wait" ? "interaction-takeover-card" : "cs-ask-done"}
+      data-state={state}><div className="cs-ask-in">
       <div className="cs-ask-t">{tr(ASK_TITLE[a.kind] ?? "")} <span data-notr>{head}</span>
         {a.edited && state !== "wait" && state !== "no" && <span className="cs-muted"> · {tr("đã sửa tham số")}</span>}
       </div>

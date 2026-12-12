@@ -4,7 +4,7 @@ import { createContext, Fragment, memo, useContext, useEffect, useMemo, useState
 import { createPortal } from "react-dom";
 import { unredact, filepathOf, autoMerge, hasHidden, splitMeta, parsePackages, checkPkg, findCron, cronInfo, type Pkg } from "./devtools";
 import * as I from "./icons";
-import { locale, tr, useLangReady } from "./i18n";
+import { locale, tr, trc, useLangReady } from "./i18n";
 import { codeWraps, imageKind, inlineText, keepWhole, parseInline, parseMarkdown, streamSafe, type Align, type Block, type Inl, type Top } from "../shared/mdparse";
 import { ChartView, parseChart } from "./charts";
 import { lazyView } from "./lazy";
@@ -360,6 +360,12 @@ function MdTable({ head, rows, align, say }: { head: string[]; rows: string[][];
   );
 }
 
+// Dòng đầu của trích dẫn đánh dấu thẻ cảnh báo kiểu GitHub: [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION].
+const ALERT_RE = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*(?:\n|$)/i;
+const ALERT_TITLE = {
+  note: "Ghi chú", tip: "Mẹo", important: "Quan trọng", warning: "Cảnh báo", caution: "Thận trọng",
+};
+
 type Ctx = {
   say: (m: string) => void; dev?: DevCtx; viz?: boolean; live?: boolean; tail: number; last: number; host?: boolean;
 };
@@ -377,7 +383,22 @@ function BlockView({ b, x }: { b: Block; x: Ctx }): React.ReactNode {
       return <H><Inline t={b.s} w={b.end >= x.tail} open={b.end >= x.last} /></H>;
     }
     case "hr": return <hr />;
-    case "quote": return <blockquote>{renderBlocks(b.c, x)}</blockquote>;
+    case "quote": {
+      // Thẻ cảnh báo kiểu GitHub ("> [!TIP]"…): chủ nhà gốc vẽ div.markdown-alert.markdown-alert-<loại> có dòng tiêu
+      // đề .markdown-alert-title, Prism tô viền và màu theo loại. Chat của Synchro giữ trích dẫn thường.
+      const head = b.c[0];
+      const m = x.host && head?.t === "p" ? ALERT_RE.exec(head.s) : null;
+      if (!m || head?.t !== "p") return <blockquote>{renderBlocks(b.c, x)}</blockquote>;
+      const kind = m[1].toLowerCase() as keyof typeof ALERT_TITLE;
+      const rest = head.s.slice(m[0].length);
+      return (
+        <div className={`markdown-alert markdown-alert-${kind}`}>
+          <p className="markdown-alert-title">{trc(ALERT_TITLE[kind], "mdAlert")}</p>
+          {rest.trim() && <p><Inline t={rest} w={head.end >= x.tail} open={head.end >= x.last} /></p>}
+          {renderBlocks(b.c.slice(1), x)}
+        </div>
+      );
+    }
     case "table": return <MdTable head={b.head} rows={b.rows} align={b.align} say={x.say} />;
     case "math": return <MathView v={b.v} display />;
     case "fns": return <div className="md-fns">{b.items.map((f, k) => <div key={k}><sup>{f.id}</sup> <Inline t={f.s} /></div>)}</div>;

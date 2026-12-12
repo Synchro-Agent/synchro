@@ -531,6 +531,36 @@ function longMd() {
   const secs = [1, 2, 3, 4, 5, 6, 7, 8].map((k) => `## Mục ${k}\n\n${para(k)} ${para(k)}\n\n${list(k)}\n\n${para(k)}${k === 3 ? `\n\n${table}` : k === 5 ? `\n\n${code1}` : k === 7 ? `\n\n${code2}` : ""}`);
   return `Đây là bản tổng hợp dài.\n\n${secs.join("\n\n")}\n\nHết bài.`;
 }
+// Câu trả lời cho "#hostmd": cùng các khối Markdown mà lượt mẫu của replica Prism (workbench/replica.js) vẽ — bảng,
+// checklist, đường kẻ, trích dẫn, hai thẻ cảnh báo kiểu GitHub và một khối code 56 dòng (Prism hiện nút gập từ 48
+// dòng) — để kiểm thử các kênh làm đẹp của Prism (tests/prism-host/enhancer-*.mjs) so được hai bên.
+function hostMd() {
+  const code = Array.from({ length: 56 }, (_, i) => {
+    const ln = String(i + 1).padStart(2, "0");
+    if (i === 0) return "// Mẫu đồng bộ tông màu chủ nhà (56 dòng, đủ để Prism hiện nút gập)";
+    if (i === 1) return "export function syncCascadeTonalBridge(root, cascadeId, palette) {";
+    if (i === 2) {
+      return "  const tonalVars = ['--ag-cs-tonal-0', '--ag-cs-tonal-1', '--ag-cs-tonal-2', '--ag-cs-tonal-3'];";
+    }
+    if (i === 54) return "  return { cascadeId, palette, synced: tonalVars.length, idleFps: 0 };";
+    if (i === 55) return "}";
+    return `  const step_${ln} = root.getAttribute('data-ag-cs-palette') || palette; // dòng ${ln}`;
+  }).join("\n");
+  return [
+    "Đã đối chiếu các khối hiển thị của câu trả lời với chủ nhà gốc.",
+    "| Phần bổ sung | Bộ chọn / biến của chủ nhà | Trạng thái |\n|---|---|---|\n"
+      + "| Biến nền mới | --nux-radius-* / --onyx-key | Đủ năm chủ đề |\n"
+      + "| Góc hội thoại | .agy-shortcut-keycap / .agy-scroll-bottom | Sáng và tối |\n"
+      + "| Khối chữ mới | .md-table-host / task-list | Không viền |",
+    "- [x] Nối biến --nux-radius-* và --onyx-key của chủ nhà\n- [ ] Đợt 2: thẻ duyệt, biểu mẫu và khung phụ",
+    "---",
+    "> Tông nền lạnh nhiều tầng, viền trên sáng nhẹ; công tắc ở thanh trên đổi giữa bản gốc và Prism.",
+    "> [!TIP]\n> Rê chuột vào dải bên trái của hội thoại để mở mục lục các câu hỏi.",
+    "> [!IMPORTANT]\n> Alt+↑ / Alt+↓ nhảy giữa các lượt hỏi, kể cả khi đang chọn trong khối code.",
+    "```js\n" + code + "\n```",
+    "Xong phần đối chiếu.",
+  ].join("\n\n");
+}
 function reply(provider, id, msgs, maxTokens, effort, sys = "") {
   const q = lastUserText(msgs).trim();
   if (q.startsWith("Đoạn chat cần đặt tên:")) return { text: mockTitle(q), q };
@@ -563,6 +593,7 @@ function reply(provider, id, msgs, maxTokens, effort, sys = "") {
   // "#longmd": câu trả lời Markdown dài (khoảng 2.000 từ: tiêu đề, danh sách, bảng, hai khối code) cho bài đo số lần vẽ lúc chữ chảy
   // (tests/ui/render-perf.mjs, blueprint B2). Tên khác #longtext của CLI giả lập (tools/mock-cli/agy) để không bắt nhầm.
   if (/#longmd\b/.test(q)) return { text: longMd(), q };
+  if (/#hostmd\b/.test(q)) return { text: hostMd(), q };
   // "#prefs": nhắc lại khối <user_preferences> (Hướng dẫn cho Synchro) có trong system prompt — kiểm thử hướng dẫn tới được model.
   if (q.includes("#prefs")) { const m = /<user_preferences>([\s\S]*?)<\/user_preferences>/.exec(`${sys}\n${JSON.stringify(msgs ?? [])}`); return { text: m ? `PREFS: ${m[1].replace(/\\n/g, "\n").trim().replace(/\s+/g, " ")}` : "PREFS: none", q }; }
   // "#pjins": nhắc lại phần dự án trong lời nhắc hệ thống, như CLI giả lập. Đường tương thích OpenAI
@@ -624,7 +655,8 @@ function memoryReply(sys, q) {
 const SIDE = /^(Việc cần tự động hóa:|Đoạn chat cần (chưng cất|đặt tên):|Hồ sơ:|Trang cần biên soạn:|Các tên trong bộ não:|Các chủ đề cần xếp bản đồ:|Những điều đã biết về người dùng:|Bản người dùng tự viết:|Skill cần phân loại:|Các skill cần thẩm định:)/;
 const capsFor = (sys, q, msgs, tools, none) => {
   if (stallNow(q, msgs)) return { text: "Mình sẽ mở trình duyệt và làm ngay." };
-  if (q.includes("#media") || q.includes("#cxlink") || /#longmd\b/.test(q) || SIDE.test(q)) return null; // lệnh thử / lời gọi của bộ não: trả lời ở reply
+  // lệnh thử / lời gọi của bộ não: trả lời ở reply
+  if (q.includes("#media") || q.includes("#cxlink") || /#(longmd|hostmd)\b/.test(q) || SIDE.test(q)) return null;
   // "#tool=tên" ép gọi đúng công cụ đó trước mọi câu trả lời mẫu (trừ lệnh thử sửa artifact #rev).
   if (!none && q.includes("#tool=") && !/#rev\s*\d+/.test(q)) { const w = wantTool(q, tools); if (w) return { tool: w }; }
   const mem = memoryReply(sys, q);

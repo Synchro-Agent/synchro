@@ -76,8 +76,8 @@ const TOUCH = `(() => {
 // Đầu khung: các phần tử hiện không đè nhau, nằm trong màn; tên phiên đủ rộng để đọc.
 const HEAD = `(() => {
   const head = document.querySelector(".cs-head");
-  const items = [...head.querySelectorAll(":scope > *, .cs-tools > *, .cs-proj > *")]
-    .filter((e) => !e.matches(".cs-tools, .cs-proj") && e.getBoundingClientRect().width > 0);
+  const items = [...head.querySelectorAll(":scope > *, .cs-head-lead > *, .cs-tools > *, .cs-proj > *")]
+    .filter((e) => !e.matches(".cs-head-lead, .cs-tools, .cs-proj") && e.getBoundingClientRect().width > 0);
   const box = (e) => e.getBoundingClientRect();
   const hits = [];
   for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {

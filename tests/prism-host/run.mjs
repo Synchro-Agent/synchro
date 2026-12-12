@@ -19,6 +19,8 @@ import { SETTINGS_CHECKS } from "./settings-ch9.mjs";
 import { DOCK_CHECKS } from "./dock-ch20.mjs";
 import { DIFF_CHECKS } from "./inline-diff-ch6.mjs";
 import { PERIODIC_CHECKS, PERIODIC_NA } from "./periodic-ch8.mjs";
+import { ENHANCER_CH15_CHECKS } from "./enhancer-ch15.mjs";
+import { ENHANCER_REST_CHECKS } from "./enhancer-ch16-26.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, "../..");
@@ -29,10 +31,12 @@ const BASE = process.env.SYNCHRO_URL ?? "http://localhost:3300";
 const ONLY = (process.env.PRISM_CHECKS ?? "").split(",").filter(Boolean);
 // PRISM_SUITE=settings: chỉ các mục của thẻ Cài đặt (settings-ch9.mjs); =dock: chỉ Prism Dock (dock-ch20.mjs);
 // =diff: chỉ diff trong lượt (inline-diff-ch6.mjs, tạo một phiên Levitate có lượt sửa tệp); =core: chỉ checks.mjs;
-// =periodic: bảng chọn model với thanh mức và bảng tuần hoàn (periodic-ch8.mjs); mặc định: settings, dock và core.
+// =periodic: bảng chọn model với thanh mức và bảng tuần hoàn (periodic-ch8.mjs); =enhancer: lớp làm đẹp chủ nhà
+// (enhancer-ch15.mjs, enhancer-ch16-26.mjs: gập code, dải chấm lượt, Alt+↑/↓, menu chuột phải và lệnh /, bóng câu hỏi,
+// hostPerf, quầng chờ quyết định; tạo phiên Levitate nhiều lượt); mặc định: settings, dock và core.
 const SUITE = process.env.PRISM_SUITE ?? "";
 const SUITES = { settings: SETTINGS_CHECKS, dock: DOCK_CHECKS, diff: DIFF_CHECKS, periodic: PERIODIC_CHECKS,
-  core: CHECKS };
+  core: CHECKS, enhancer: [...ENHANCER_CH15_CHECKS, ...ENHANCER_REST_CHECKS] };
 const SUITE_CHECKS = SUITES[SUITE] ?? [...CHECKS, ...SETTINGS_CHECKS, ...DOCK_CHECKS];
 const TREE = path.join(ROOT, "vendor/obsidian-prism");
 const COPY = path.join(RUN, "obsidian-prism"), HOME = path.join(RUN, "home"), LOGS = path.join(RUN, "logs");

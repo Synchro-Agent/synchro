@@ -396,6 +396,10 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Dùng gói đã đăng nhập của từng hãng, hãng chưa có gói thì dùng khóa API":
     "Uses each provider's signed-in plan, or an API key where there is no plan",
   "Khóa API của bạn": "Your API key",
+  "Ghi chú ‹mdAlert›": "Note", "Mẹo ‹mdAlert›": "Tip", "Quan trọng ‹mdAlert›": "Important",
+  "Cảnh báo ‹mdAlert›": "Warning", "Thận trọng ‹mdAlert›": "Caution",
+  "Các lượt hỏi": "Prompts", "Về cuối hội thoại": "Scroll to the end of the conversation",
+  "Lượt {i}/{n}": "Turn {i} of {n}",
 };
 export const CODESPACE_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^daemon Prism hỏng khi khởi động: (.+)$/, (m) => `the Prism daemon failed while starting: ${m[1]}`],

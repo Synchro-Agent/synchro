@@ -332,7 +332,7 @@ try {
   const ba = await waitReq("POST", "/api/approve", a0 + 1, 10000, "gửi câu trả lời duyệt");
   ok(ba.ok === false && ba.note === "chỉ xóa build/cache thôi", "từ chối kèm lời dặn gửi đúng máy chủ", ba);
   await idle();
-  ok(await ev(`${lastTurn}.querySelector('[data-testid="interaction-takeover-card"]').dataset.state === "no"`),
+  ok(await ev(`${lastTurn}.querySelector('[data-testid="cs-ask-done"]')?.dataset.state === "no"`),
     "thẻ ghi đã từ chối");
   await click(tid("permissions-selector-trigger"), "nút quyền");
   await click(`document.querySelector('[data-testid^="permissions-preset-option-auto"]')`, "tự động");
