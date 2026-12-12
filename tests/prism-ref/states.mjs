@@ -10,6 +10,8 @@
 // chạy trước và cfg mẫu của replica thắng. Ảnh chỉ chụp khi trang đã mang cfg của bộ tiêm thật (ctx.injectedCfg) và đã
 // có Dock, để replica và Levitate được so trên cùng một cấu hình.
 import { sleep, waitFor } from "./lib.mjs";
+import { closeAll as closeDiff, openBox as openDiff, press as pressDiff, rows as diffRows }
+  from "../prism-host/inline-diff-ch6.mjs";
 
 export const PRISM_READY = `!!(window.__agPrism || window.__agClaudeStyle)
   && document.documentElement.getAttribute('data-ag-cs-style') === '1'`;
@@ -461,6 +463,48 @@ async function replicaHostTab(ctx, qs) {
 // trả cấu hình lại sau khi chụp.
 const withAfter = (name, fn) => (name.startsWith("settings-scene-preset-")
   ? Object.assign(fn, { after: afterPreset }) : fn);
+// Diff trong lượt (kênh 6): dòng công cụ của lượt (replica: hai dòng Edited có sẵn và dòng .env trỏ tệp thật; /code:
+// lượt sửa thật của agent), thu gọn / mở hộp / menu chuột phải / tệp nhạy cảm bị chặn.
+const DIFF_STEPS = {
+  "inline-diff-collapsed": async (tab) => {
+    const r = await diffRows(tab);
+    await closeDiff(tab);
+    tab.shotPrep = async () => {
+      await tab.ev("document.activeElement?.blur?.()");
+      await centerOf(tab, r.edit);
+      await parkMouse(tab);
+    };
+    await tab.shotPrep();
+    return { badges: await tab.ev(`document.querySelectorAll('[data-testid="diff-line-count"]').length`) };
+  },
+  "inline-diff-expanded": async (tab) => diffBox(tab, "edit"),
+  "inline-diff-ctx-menu": async (tab) => {
+    const r = await diffRows(tab);
+    await closeDiff(tab);
+    // Menu mở ở chỗ con trỏ: đổi cỡ thì mở lại trên huy hiệu ở vị trí mới.
+    tab.shotPrep = async () => {
+      await tab.key("Escape", "Escape", 27);
+      await pressDiff(tab, r.sensitive, { button: "right" });
+    };
+    await tab.shotPrep();
+    return { menu: await tab.ev(`!!document.querySelector('.ag-cs-diff-ctx-menu')`) };
+  },
+  "inline-diff-sensitive-blocked": async (tab) => diffBox(tab, "sensitive"),
+};
+/** Mở hộp diff của dòng `which` và giữ hộp (cùng dòng của nó) trong khung nhìn khi chụp. */
+async function diffBox(tab, which) {
+  const r = await diffRows(tab);
+  const opened = await openDiff(tab, r[which]);
+  tab.shotPrep = async () => {
+    // Bỏ tiêu điểm bàn phím mà cú bấm để lại trên dòng (vòng focus của chủ nhà), như người dùng bấm xong rời chuột.
+    await tab.ev(`document.activeElement?.blur?.();
+      document.querySelector('.ag-cs-inline-diff-box')?.scrollIntoView({ block: 'center' })`);
+    await parkMouse(tab);
+  };
+  await tab.shotPrep();
+  return { opened };
+}
+
 export const REPLICA = {
   ...Object.fromEntries(Object.entries(DOCK_STEPS).map(([n, step]) => [n, Object.assign(async (ctx) => {
     const go = await replicaGo(ctx, dockLight(n) ? "?theme=light&prism=1" : "?prism=1");
@@ -490,6 +534,10 @@ export const REPLICA = {
   "dock-system-export": async (ctx) => ({ ...(await replicaGo(ctx, "?prism=1")), ...(await dockExport(ctx.tab)) }),
   "dock-system-reset-confirm": async (ctx) => ({ ...(await replicaGo(ctx, "?prism=1")),
     ...(await dockResetConfirm(ctx.tab)) }),
+  ...Object.fromEntries(Object.entries(DIFF_STEPS).map(([n, step]) => [n, async (ctx) => {
+    const go = await replicaGo(ctx, "?prism=1");
+    return { ...go, ...(await step(ctx.tab, ctx)) };
+  }])),
 };
 
 // ── /code của Levitate ───────────────────────────────────────────────────────────────────────────────────────────
@@ -567,4 +615,9 @@ export const LEVITATE = {
   "dock-system-export": async (tab, ctx) => ({ ...(await levitateGo(tab, ctx, "dark")), ...(await dockExport(tab)) }),
   "dock-system-reset-confirm": async (tab, ctx) => ({ ...(await levitateGo(tab, ctx, "dark")),
     ...(await dockResetConfirm(tab)) }),
+  // Phiên có lượt sửa tệp tạo một lần (lần đầu), các trạng thái sau mở lại đúng phiên đó.
+  ...Object.fromEntries(Object.entries(DIFF_STEPS).map(([n, step]) => [n, async (tab, ctx) => {
+    const go = await levitateGo(tab, ctx, "dark", tab.diffSession?.url);
+    return { ...go, ...(await step(tab, ctx)) };
+  }])),
 };

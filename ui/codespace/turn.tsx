@@ -21,6 +21,7 @@ import { unredact } from "../devtools";
 import { fmtDur, phasesOf } from "./compose";
 import type { CNode } from "./session";
 import { TeamCard, teamStatus } from "./team";
+import { workFileUri } from "../../shared/workroot";
 
 // Tên việc của công cụ (cùng bộ chữ với khung Code cũ, ui/agentui.tsx VERB).
 const VERB: Record<string, string> = {
@@ -46,9 +47,10 @@ const argOf = (t: ToolStep) => {
   return String(v).replace(/\s+/g, " ").slice(0, 160);
 };
 const base = (p: string) => p.split("/").pop() || p;
+const uriOf = (p: string, sid: number | null) => (sid === null ? p : workFileUri(sid, p));
 type Say = (m: string) => void;
 
-function Tool({ t, live, verbose }: { t: ToolStep; live: boolean; verbose: boolean }) {
+function Tool({ t, live, verbose, sid }: { t: ToolStep; live: boolean; verbose: boolean; sid: number | null }) {
   const [open, setOpen] = useState(verbose);
   useEffect(() => { setOpen(verbose); }, [verbose]);
   const out = (t.output ?? t.summary ?? "").trim();
@@ -63,8 +65,11 @@ function Tool({ t, live, verbose }: { t: ToolStep; live: boolean; verbose: boole
         <span className="cs-tool-arg" data-notr>{argOf(t)}</span>
         {t.ok === false && <em className="cs-tool-err">{tr("lỗi")}</em>}
         {t.diff && (
-          <span data-testid="diff-line-count" className="cs-diffn" data-ag-diff-uri={t.diff.path}
-            data-ag-diff-json={JSON.stringify({ uri: t.diff.path, additions: t.diff.add, deletions: t.diff.del })}>
+          // Đường dẫn tuyệt đối của tệp trong máy của người dùng (workspace của phiên), như chủ nhà gốc đưa đường dẫn
+          // trên máy: Prism hỏi daemon diff của đúng tệp đó.
+          <span data-testid="diff-line-count" className="cs-diffn" data-ag-diff-uri={uriOf(t.diff.path, sid)}
+            data-ag-diff-json={JSON.stringify({ uri: uriOf(t.diff.path, sid), additions: t.diff.add,
+              deletions: t.diff.del })}>
             <span className="cs-add">+{t.diff.add}</span> <span className="cs-del">−{t.diff.del}</span>
           </span>
         )}
@@ -104,7 +109,7 @@ function groupLabel(ts: ToolStep[]) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-function Tools({ ts, live, verbose }: { ts: ToolStep[]; live: boolean; verbose: boolean }) {
+function Tools({ ts, live, verbose, sid }: { ts: ToolStep[]; live: boolean; verbose: boolean; sid: number | null }) {
   const [open, setOpen] = useState(verbose);
   useEffect(() => { setOpen(verbose); }, [verbose]);
   const run = live ? ts.find((t) => !t.done) : undefined;
@@ -124,7 +129,7 @@ function Tools({ ts, live, verbose }: { ts: ToolStep[]; live: boolean; verbose: 
       </button>
       {open && (
         <div className="cs-group-b">
-          {ts.map((t) => <Tool key={t.id} t={t} live={live} verbose={verbose} />)}
+          {ts.map((t) => <Tool key={t.id} t={t} live={live} verbose={verbose} sid={sid} />)}
         </div>
       )}
     </div>
@@ -397,9 +402,9 @@ function Changed({ steps }: { steps: AStep[] }) {
 
 /** Phần trả lời của agent cho một lượt. ws: chỉ lượt cuối, khi workspace chưa dùng được (thử lại / trả lời không cần
  *  workspace). dev: công cụ của code block (Diff với lượt trước, chấp nhận vào tệp ngữ cảnh, bung đoạn bị ẩn…). */
-export function AgentTurn({ n, live, onAnswer, say, ws, view, dev }: {
+export function AgentTurn({ n, live, onAnswer, say, ws, view, dev, sid }: {
   n: CNode; live: boolean; onAnswer: OnAnswer; say: Say; ws?: { retry: () => void; skip: () => void }; view: TView;
-  dev?: DevCtx;
+  dev?: DevCtx; sid: number | null;
 }) {
   const steps = useMemo(() => n.steps ?? [], [n.steps]);
   const running = live && !n.done;
@@ -421,7 +426,7 @@ export function AgentTurn({ n, live, onAnswer, say, ws, view, dev }: {
         if (shutNow && (b.k === "tools" || b.k === "think")) return null;
         if (b.k === "tools") {
           return <Tools key={i} ts={b.ts} live={running && (last || b.ts.some((t) => !t.done))}
-            verbose={view === "verbose"} />;
+            verbose={view === "verbose"} sid={sid} />;
         }
         if (b.k === "text") return <Text key={i} text={b.text} live={last} say={say} dev={dev} />;
         if (b.k === "think") {

@@ -27,15 +27,15 @@ const NAMES = process.argv.slice(2).length ? process.argv.slice(2)
 // cài (so danh sách tệp cài với manifest), cấu hình mẫu và hai client CDP của bộ cài gốc (so khóa với schema.cjs);
 // trợ giúp DOM nhỏ của upstream (channel-hash-sync-parity). Chỉ là dữ liệu cho test, không chạy trên Synchro.
 // Các test giao diện chạy ở trang (bước đường truyền) còn đọc tệp chỉ có trong kho nguồn: bộ tiêm dòng lệnh inject.js,
-// tài liệu docs/*, mẫu báo lỗi, tệp khai báo bộ cài, nhật ký thay đổi, app.js của replica, bản 3D của bảng chọn tuần
-// hoàn (bộ cài không chép). Các test daemon (Dock, DLC) dựng gói DLC và gói zip Dock mẫu bằng hai script dựng của kho
-// nguồn, từ bản 3D của bảng chọn tuần hoàn (đủ các tệp chỉ có ở bản 3D), và đọc quy trình phát hành để khẳng định
-// thẻ ổn định chưa ký thì dừng. Chỉ là dữ liệu.
+// tài liệu docs/*, mẫu báo lỗi, tệp khai báo bộ cài, nhật ký thay đổi, app.js và replica.css của replica, bản 3D của
+// bảng chọn tuần hoàn (bộ cài không chép). Các test daemon (Dock, DLC) dựng gói DLC và gói zip Dock mẫu bằng hai script
+// dựng của kho nguồn, từ bản 3D của bảng chọn tuần hoàn (đủ các tệp chỉ có ở bản 3D), và đọc quy trình phát hành để
+// khẳng định thẻ ổn định chưa ký thì dừng. Chỉ là dữ liệu.
 const FIXTURE_FILES = ["scripts/build-dlc-pack.mjs", "scripts/build-agy-dock-zip.mjs",
   ...["pbr-grain-assets", "audio-fx", "oled-cyber-screen"].map((f) => `vendor/periodic-picker/${f}.js`),
   ".github/workflows/release.yml", "tools/install-plugin.cjs", "scripts/build-common.mjs", "test/helpers/mini-dom.mjs",
   "config.example.json", "installer/common/CdpClient.cs", "installer/macos/Common/CdpClient.swift",
-  "inject.js", "docs/CODE_SIGNING_POLICY.md", "docs/CONTRIBUTORS.md", "workbench/app.js",
+  "inject.js", "docs/CODE_SIGNING_POLICY.md", "docs/CONTRIBUTORS.md", "workbench/app.js", "workbench/replica.css",
   "vendor/periodic-picker/keyboard-3d-gl.js", "vendor/periodic-picker/bento-ui.js",
   ".github/ISSUE_TEMPLATE/bug_report.yml", "installer/setup/app.manifest", "CHANGELOG.md"];
 

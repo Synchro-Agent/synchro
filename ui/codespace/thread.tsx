@@ -268,7 +268,7 @@ export function Thread({ s, sid, say, kRef, onQuote, onPanel }: {
         return (
           <div key={n.id} className="cs-turn" id={"cs-n" + n.id}>
             <UserStep n={n} s={s} say={say} onView={setView} />
-            <AgentTurn n={n} live={s.busy} onAnswer={s.answer} say={say} view={s.view} dev={devs[i]}
+            <AgentTurn n={n} live={s.busy} onAnswer={s.answer} say={say} view={s.view} dev={devs[i]} sid={sid}
               ws={last && !s.busy ? { retry: () => s.wsRetry(n), skip: () => s.wsSkip(n) } : undefined} />
             {n.done && !!n.ai && (
               <div data-testid="cascade-system-message-toolbar" className="cs-acts cs-acts-ai">

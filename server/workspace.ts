@@ -5,10 +5,11 @@ import crypto from "node:crypto";
 import http from "node:http";
 import https from "node:https";
 import { appUrl, AuthError, can, type UserRow } from "./authstore";
+import { WORK } from "../shared/workroot";
 
 const AGENT = (process.env.WS_AGENT_URL ?? "").replace(/\/$/, "");
 const SECRET = process.env.WS_AGENT_SECRET ?? "";
-export const WORK = "/home/user/work";
+export { WORK };
 
 export const wsConfigured = () => !!AGENT && SECRET.length >= 32;
 /** Dịch vụ workspace còn trả lời không (cho /api/health). */

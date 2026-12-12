@@ -17,7 +17,8 @@
 // chuyển cho bộ xử lý upstream là việc của tiến trình daemon (bảng định tuyến ở server/prismdaemon.mjs).
 //
 // Mỗi đích còn mang phiên Levitate đang mở trong tab (trang báo khi đổi phiên), như daemon trên PC biết workspace của
-// từng cửa sổ.
+// từng cửa sổ: việc của daemon cần tệp của người dùng (diff trong lượt) chạy trong workspace của phiên đó
+// (server/prismworkspace.ts).
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
@@ -26,6 +27,7 @@ import { Script } from "node:vm";
 import { AccountDaemon, type DaemonMsg } from "./codeprism";
 import { cleanLocaleHint, PRISM_TREE } from "./prismbuild.mjs";
 import { guardForPage } from "./prismguard";
+import { readInlineDiffInWorkspace } from "./prismworkspace";
 
 type Json = Record<string, unknown>;
 /** Lỗi trả về cho phiên CDP, cùng mã Chrome dùng. */
@@ -431,6 +433,11 @@ class Host {
       } else if (m.t === "sclose") {
         socks.get(m.sid)?.dropped();
         socks.delete(m.sid);
+      } else if (m.t === "ws") {
+        void this.workspaceCall(m).then((v) => d.post({ t: "wsret", id: m.id, ok: true, v }), (e: unknown) => {
+          console.warn("[prism] việc của daemon trong workspace hỏng", m.op, (e as Error)?.message ?? e);
+          d.post({ t: "wsret", id: m.id, ok: false, e: String((e as Error)?.message ?? e) });
+        });
       }
     });
     d.onExit(() => {
@@ -438,6 +445,16 @@ class Host {
       socks.clear();
       if (d === this.daemon) void this.restart();
     });
+  }
+
+  /** Việc daemon xin chạy trong máy của người dùng, ở phiên đang mở trong tab đã gọi binding. */
+  private workspaceCall(m: { op: string; args: Json }) {
+    const a = m.args ?? {};
+    const t = [...this.targets.values()].find((x) => x.wsUrl === a.wsUrl && !x.closed);
+    if (!t) return Promise.reject(new Error("tab gọi đã đóng"));
+    if (m.op !== "inline-diff") return Promise.reject(new Error(`việc lạ: ${m.op}`));
+    const opts = a.opts && typeof a.opts === "object" && !Array.isArray(a.opts) ? a.opts as Json : {};
+    return readInlineDiffInWorkspace(this.uid, t.session, this.tree, String(a.uri ?? ""), opts);
   }
 
   /** Tiến trình daemon chết khi còn tab: mở lại như một lần daemon upstream khởi động lại, rồi báo lại các tab. */

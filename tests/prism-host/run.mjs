@@ -17,6 +17,7 @@ import { PRISM_READY, settlePrism } from "../prism-ref/states.mjs";
 import { CHECKS } from "./checks.mjs";
 import { SETTINGS_CHECKS } from "./settings-ch9.mjs";
 import { DOCK_CHECKS } from "./dock-ch20.mjs";
+import { DIFF_CHECKS } from "./inline-diff-ch6.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, "../..");
@@ -26,10 +27,11 @@ const RUN = process.env.PRISM_RUN ?? path.join(WORK, "refs-run-host");
 const BASE = process.env.SYNCHRO_URL ?? "http://localhost:3300";
 const ONLY = (process.env.PRISM_CHECKS ?? "").split(",").filter(Boolean);
 // PRISM_SUITE=settings: chỉ các mục của thẻ Cài đặt (settings-ch9.mjs); =dock: chỉ Prism Dock (dock-ch20.mjs);
-// =core: chỉ checks.mjs; mặc định: cả ba.
+// =diff: chỉ diff trong lượt (inline-diff-ch6.mjs, tạo một phiên Levitate có lượt sửa tệp); =core: chỉ checks.mjs;
+// mặc định: settings, dock và core.
 const SUITE = process.env.PRISM_SUITE ?? "";
 const SUITE_CHECKS = SUITE === "settings" ? SETTINGS_CHECKS : SUITE === "dock" ? DOCK_CHECKS
-  : SUITE === "core" ? CHECKS : [...CHECKS, ...SETTINGS_CHECKS, ...DOCK_CHECKS];
+  : SUITE === "diff" ? DIFF_CHECKS : SUITE === "core" ? CHECKS : [...CHECKS, ...SETTINGS_CHECKS, ...DOCK_CHECKS];
 const TREE = path.join(ROOT, "vendor/obsidian-prism");
 const COPY = path.join(RUN, "obsidian-prism"), HOME = path.join(RUN, "home"), LOGS = path.join(RUN, "logs");
 const GUARD = path.join(ROOT, "tests/prism-ref/net-guard.mjs");

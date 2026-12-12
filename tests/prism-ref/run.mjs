@@ -104,8 +104,12 @@ const shoot = async (tab, name, side) => {
   for (const [suffix, w, h, mobile] of SIZES) {
     await tab.size(w, h, mobile);
     await sleep(900);
+    // Trạng thái gắn với một phần tử trong luồng (vd. hộp diff dưới một dòng công cụ) đưa phần tử đó về khung nhìn
+    // sau khi đổi cỡ, vì luồng chảy lại làm nó trôi khỏi màn hình.
+    if (tab.shotPrep) { await tab.shotPrep(); await sleep(500); }
     await tab.shot(path.join(SHOTS, `${name}${suffix}-${side}.png`));
   }
+  tab.shotPrep = null;
   await tab.size(1440, 900, false);
   return brief;
 };

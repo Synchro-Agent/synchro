@@ -23,18 +23,25 @@
 // kiểm ngữ cảnh của chính rpc-dispatcher), trừ những binding mà phần xử lý cần một cầu chưa có trên web (danh sách
 // HELD bên dưới, kèm lý do); lần gọi chúng bị giữ lại và ghi nhận, trang không nhận trả lời như khi daemon chưa xử lý.
 //
+// Tệp của người dùng không nằm trên máy chủ mà trong máy của người dùng (container workspace của phiên). Phần upstream
+// đọc tệp đó (diff trong lượt: inline-diff-service.mjs) được nạp qua mô-đun cầu (server/prismhooks.mjs,
+// server/prisminlinediff.mjs): máy chủ chạy chính mã upstream đó trong máy của người dùng. Để biết máy / phiên nào,
+// mỗi lần giao binding mang theo đích (tab) gọi nó, như daemon trên PC biết cửa sổ nào gọi.
+//
 // Giao thức IPC (máy chủ → tiến trình): init, targets (danh sách tab), msg/sclose (tin CDP từ tab tới một phiên),
-// call (thao tác của máy chủ: state, migrate, stop). Tiến trình → máy chủ: ready, sopen/send/sclose (phiên CDP mở,
-// gửi lệnh, đóng), ret (kết quả call), fatal.
+// call (thao tác của máy chủ: state, migrate, stop), wsret (kết quả việc chạy trong máy của người dùng). Tiến trình →
+// máy chủ: ready, sopen/send/sclose (phiên CDP mở, gửi lệnh, đóng), ret (kết quả call), ws (xin chạy một việc của
+// upstream trong máy của người dùng), fatal.
 import cp from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import https from "node:https";
-import { createRequire, syncBuiltinESMExports } from "node:module";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { createRequire, register, syncBuiltinESMExports } from "node:module";
 import net from "node:net";
 import path from "node:path";
 import tls from "node:tls";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 // ── Máy của daemon: không mở tiến trình, không gọi mạng ra ngoài ─────────────────────────────────────────────────
 /** Các lần upstream định mở tiến trình hay nối mạng (đều bị từ chối), cho kiểm kê. */
@@ -96,7 +103,7 @@ const forwardedSeen = new Map();
 
 /** Ổ cắm của một phiên CDP: phần giao diện WebSocket mà CdpSession của upstream dùng, đi qua IPC. */
 class IpcSocket {
-  constructor(sid) { this.sid = sid; this.closed = false; this.ls = new Map(); }
+  constructor(sid, wsUrl) { this.sid = sid; this.wsUrl = wsUrl; this.closed = false; this.ls = new Map(); }
   addEventListener(type, f, o) {
     let s = this.ls.get(type);
     if (!s) this.ls.set(type, (s = new Set()));
@@ -151,9 +158,40 @@ function deliver(sid, data) {
     const seen = held ? heldSeen : forwardedSeen;
     seen.set(name, (seen.get(name) ?? 0) + 1);
     if (!route || held) return;
+    // Bộ xử lý của upstream chạy trong ngữ cảnh này (cả phần bất đồng bộ), nên mô-đun cầu biết tab nào gọi.
+    callerOf.run({ wsUrl: s.wsUrl }, () => s.fire("message", { data }));
+    return;
   }
   s.fire("message", { data });
 }
+
+// ── Việc chạy trong máy của người dùng ────────────────────────────────────────────────────────────────────────────
+/** Đích (tab) của lần giao binding đang xử lý. */
+const callerOf = new AsyncLocalStorage();
+// Máy của người dùng có thể đang khởi động (container ngủ): đủ lâu cho lần đầu, bộ xử lý upstream vẫn có hạn riêng.
+const WS_CALL_MS = 30_000;
+let wsSeq = 0;
+const wsCalls = new Map();
+function wsCall(op, args) {
+  if (!process.connected) return Promise.reject(new Error("mất kết nối tới máy chủ Synchro"));
+  const id = ++wsSeq;
+  return new Promise((ok, no) => {
+    const timer = setTimeout(() => {
+      wsCalls.delete(id);
+      no(new Error(`máy chủ không trả lời việc ${op} trong máy của người dùng`));
+    }, WS_CALL_MS);
+    wsCalls.set(id, { ok, no, timer });
+    post({ t: "ws", id, op, args });
+  });
+}
+function wsReturn(m) {
+  const c = wsCalls.get(m.id);
+  if (!c) return;
+  wsCalls.delete(m.id);
+  clearTimeout(c.timer);
+  if (m.ok) c.ok(m.v); else c.no(new Error(m.e ?? "máy chủ báo lỗi không kèm nội dung"));
+}
+globalThis.__synPrismWorkspace = { where: () => callerOf.getStore() ?? null, call: wsCall };
 
 // ── Các tab (target) và vòng soát ────────────────────────────────────────────────────────────────────────────────
 /** wsUrl → { desc, live } do máy chủ báo. */
@@ -215,6 +253,12 @@ async function init(o) {
   const req = createRequire(path.join(o.tree, "cdp.js"));
   const schema = req("./src/config/schema.cjs");
   const { CdpSession } = req("./src/cdp/transport.cjs");
+  // Trước khi nạp daemon upstream: inline-diff-service.mjs của nó nhận mô-đun cầu (server/prismhooks.mjs).
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  register(pathToFileURL(path.join(here, "prismhooks.mjs")).href, {
+    data: { real: pathToFileURL(path.join(o.tree, "src", "daemon", "inline-diff-service.mjs")).href,
+      bridge: pathToFileURL(path.join(here, "prisminlinediff.mjs")).href },
+  });
   const constants = await import(pathToFileURL(path.join(o.tree, "src", "daemon", "constants.mjs")).href);
   const { PrismDaemon } = await import(pathToFileURL(path.join(o.tree, "src", "daemon", "index.mjs")).href);
   const configFile = ensureAccountConfig(o.acctDir, schema.createFreshInstallConfig);
@@ -235,7 +279,7 @@ async function init(o) {
       connect: async (wsUrl) => {
         if (!targets.get(wsUrl)?.live) throw new Error("CDP connect failed");
         const sid = ++sidSeq;
-        const s = new IpcSocket(sid);
+        const s = new IpcSocket(sid, wsUrl);
         sockets.set(sid, s);
         post({ t: "sopen", sid, wsUrl });
         return new CdpSession(s);
@@ -309,6 +353,7 @@ process.on("message", (m) => {
       scheduleHeal(0);
       return;
     case "msg": deliver(m.sid, m.data); return;
+    case "wsret": wsReturn(m); return;
     case "sclose": {
       const s = sockets.get(m.sid);
       if (s && !s.closed) { s.closed = true; sockets.delete(m.sid); s.fire("close", {}); }
