@@ -160,6 +160,8 @@ export async function runAgentTurn(o: {
    * gói; câu hỏi duyệt (nếu có) bị từ chối ngay kèm lý do thay vì chờ mãi.
    */
   unattended?: boolean;
+  /** Người dùng chọn hàng Orchestra ở bộ chọn model của Code: chia việc nhiều bước cho nhóm như việc nền. */
+  team?: boolean;
 }) {
   const { user, pick } = o;
   const d = sdir(o.sid), sidNum = Number(o.sid);
@@ -220,6 +222,7 @@ export async function runAgentTurn(o: {
     const team = await codeTeam({
       user, d, model: pick.model, q: ask, messages: msgs, rules: projectRules(String(o.system)), task: o.task,
       emit: o.emit, signal: o.signal, mode: o.mode, web: attended && !prefs.siteAsk, plansOnly: !!o.unattended,
+      team: o.team,
       sid: o.sid,
     });
     if (team === "cancelled") return { text: "", skills: [], d };

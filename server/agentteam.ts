@@ -88,6 +88,8 @@ type CodeTeamIn = {
   user: UserRow; d: string; model: string; q: RouteInput; messages: Msg[]; rules: string; task?: string;
   emit: (e: AgentEvent) => void; signal: AbortSignal; mode?: string; web?: boolean; plansOnly?: boolean;
   sid?: string | number;
+  /** Người dùng chọn Orchestra ở bộ chọn model: việc có từ một bước nối trở lên thì chia như việc nền (Autopilot). */
+  team?: boolean;
 };
 /** Chế độ chỉ phân tích của khung Code: thành viên không viết bản vá. */
 export const readOnlyMode = (mode?: string) => mode === "plan" || mode === "debug";
@@ -96,7 +98,7 @@ export const readOnlyMode = (mode?: string) => mode === "plan" || mode === "debu
  * Có nhóm thì trả tin nhắn đã đính khối kết quả (bản vá, ghi chú xung đột) và bản chụp của nhóm.
  */
 export async function codeTeam(o: CodeTeamIn): Promise<{ messages: Msg[]; team: OrchTurn } | "cancelled" | null> {
-  if (!shouldSplit(o.q, { pool: 2, autopilot: !!o.task }).split) return null;
+  if (!shouldSplit(o.q, { pool: 2, autopilot: !!o.task || !!o.team }).split) return null;
   // Tên model như bộ chọn của Code hiện, và đội hình của nhóm (agent / model viết code) đọc một lần ở đây.
   const code = await codeModels(o.user).catch((e: Error) => {
     console.warn("[orchestra] chưa đọc được danh sách model của Code:", e.message);

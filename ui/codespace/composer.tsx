@@ -9,17 +9,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as I from "../icons";
 import { tf, tr, trc } from "../i18n";
 import { codeSpaceName } from "./name";
-import { ModelFiber } from "./hoststore";
-import { AUTO, modelName, refreshModels, useModels } from "../models";
-import { setActiveEffort } from "../llm";
-import { usePref } from "../store";
 import { useClickAway } from "../clickaway";
-import {
-  allowsModel, clampEffort, codeGroups, effortCap, effortsFor, isEffort, type ProviderInfo,
-} from "../../shared/catalog";
 import type { PermMode } from "../../shared/types/code";
-import { codeOnly } from "../../shared/modelrules";
-import { codeNote } from "../modellist";
 import { MODE_SYS, MODES, PRESETS } from "../codeconst";
 import { redact, unredact } from "../devtools";
 import { countTokens, loadEncoder, scrapeDoc } from "../heavy";
@@ -30,13 +21,11 @@ import {
 } from "./compose";
 import type { CodeSession } from "./session";
 import { AttachRow, ErrorBox, UploadDialog, useAttach } from "./attach";
+import { ModelMenu } from "./modelmenu";
 import {
   CtxRing, MentionMenu, ModeMenu, MoreMenu, Palette, PlusMenu, Popper, QueueCard, SlashMenu, UsageRing, type PalItem,
 } from "./menus";
 
-const EFFORT_NAME: Record<string, string> = {
-  auto: "Tự động", low: "Thấp", medium: "Trung bình", high: "Cao", extra: "Cao hơn", max: "Tối đa",
-};
 const PERMS: { k: PermMode; label: string; desc: string; tone: string }[] = [
   { k: "ask", label: "Hỏi trước", tone: "safe",
     desc: "Hỏi bạn trước mỗi lần sửa tệp hay chạy lệnh (lệnh chỉ đọc như xem, tìm, git status thì không hỏi)." },
@@ -45,128 +34,6 @@ const PERMS: { k: PermMode; label: string; desc: string; tone: string }[] = [
   { k: "auto", label: "Tự động", tone: "turbo",
     desc: "Không hỏi gì: Synchro tự sửa tệp và chạy lệnh để làm xong việc." },
 ];
-
-/** Các nhóm model của Code: nhóm có agent / model viết code đứng trước, rồi tới model thường của hãng; trong mỗi nhóm,
- *  model riêng cho code (Grok Build, codex…) đứng trước model thường. */
-export function useCodeModels() {
-  const m = useModels();
-  const groups = useMemo(() => {
-    const gs = codeGroups(m.providers).map((p) => ({
-      ...p, models: [...p.models.filter((x) => codeOnly(x.key)), ...p.models.filter((x) => !codeOnly(x.key))],
-    }));
-    return [...gs.filter((p) => p.code?.coding), ...gs.filter((p) => !p.code?.coding)];
-  }, [m.providers]);
-  return { ...m, groups };
-}
-const groupName = (p: ProviderInfo) => (p.code?.on ? p.code.agent ?? p.name : p.name);
-// Câu giải thích Tự động: chỉ kể các nhóm có agent / model viết code (đúng phần Tự động chọn trong đó); chưa có nhóm
-// nào thì Tự động dùng model thường của từng hãng. Mỗi câu là một chuỗi liền để bản dịch nhận ra cả câu.
-function autoDesc(groups: ProviderInfo[]) {
-  const coding = groups.filter((p) => p.code?.coding);
-  const told = coding.length ? coding : groups;
-  const n = told.length ? ` (${told.map(groupName).join(", ")})` : "";
-  return coding.length
-    ? `Ưu tiên agent và model viết code${n}: việc dễ dùng model nhanh, việc khó dùng model mạnh nhất hợp với việc đó`
-    : `Dùng model thường của từng hãng${n}: việc dễ dùng model nhanh, việc khó dùng model mạnh nhất hợp với việc đó`;
-}
-
-function ModelMenu({ model, setModel, say, sid }: {
-  model: string; setModel: (k: string) => void; say: (m: string) => void; sid: number | null;
-}) {
-  const [open, setOpen] = useState(false);
-  const [effort, setEffort] = usePref("codeEffort", "auto");
-  const { groups, allowed, loaded, effort: caps } = useCodeModels();
-  const ref = useClickAway(() => setOpen(false));
-  const kind = groups.find((p) => p.models.some((x) => x.key === model))?.kind;
-  const auto = effort === "auto";
-  const eff = clampEffort(isEffort(effort) ? effort : "medium", effortCap(caps, model), kind);
-  useEffect(() => { setActiveEffort(auto ? "auto" : eff); }, [eff, auto]);
-  useEffect(() => { if (open) refreshModels(); }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("keydown", k);
-    return () => document.removeEventListener("keydown", k);
-  }, [open]);
-  const pick = (k: string) => {
-    if (k !== AUTO && !allowsModel(allowed, k)) {
-      say(tr("Quản trị viên chưa cho phép tài khoản của bạn dùng model này"));
-      return;
-    }
-    setModel(k); setOpen(false);
-  };
-  const none = loaded && !groups.length;
-  const levels = ["auto", ...effortsFor(kind)];
-  // Các model trong bảng cùng mức nỗ lực của nhóm, cho bốn tầng React mà thanh mức của Prism đọc (hoststore.tsx).
-  const fiberModels = useMemo(() => groups.flatMap((p) => p.models.filter((x) => allowsModel(allowed, x.key))
-    .map((x) => ({ key: x.key, name: x.name, efforts: effortsFor(p.kind) }))), [groups, allowed]);
-  const pickBoth = (k: string, e: string) => { pick(k); setEffort(e); };
-  return (
-    <div ref={ref} className="cs-pop-anchor">
-      <button type="button" data-testid="model-selector-trigger" className="cs-chip" aria-haspopup="menu"
-        aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span data-notr>{none ? tr("Chưa có model") : tr(modelName(model || AUTO))}</span>
-        {!(model === AUTO && auto) && (
-          <span className="cs-muted cs-chip-t">{tr(EFFORT_NAME[auto ? "auto" : eff])}</span>
-        )}
-        <I.Chevron size={13} />
-      </button>
-      {open && (
-        <Popper anchor={ref}><div className="agy-overlay cs-overlay">
-          <ModelFiber models={fiberModels} model={model} effort={auto ? "medium" : eff} sid={sid} open={open}
-            setOpen={setOpen} pick={pickBoth}>
-          <div data-testid="model-selector-panel" role="menu" className="cs-menu">
-            {!loaded && <div className="cs-menu-note" role="status">{tr("Đang tải danh sách model…")}</div>}
-            {none && <div className="cs-menu-note">{tr("Chưa kết nối model nào")}</div>}
-            {!none && (
-              <div role="menuitem" tabIndex={0} data-testid="model-selector-item" data-selected={model === AUTO}
-                data-auto="" className="cs-mi" onClick={() => pick(AUTO)}
-                onKeyDown={(e) => e.key === "Enter" && pick(AUTO)}>
-                <span>{tr("Tự động")}</span>
-                <em data-testid="cs-auto-desc">{tr(autoDesc(groups))}</em>
-                {model === AUTO && <I.Check size={14} />}
-              </div>
-            )}
-            {groups.map((p) => (
-              <div key={p.id} className="cs-mgroup" role="group" aria-label={groupName(p)} data-testid="cs-model-group">
-                <div className="cs-mgroup-h" data-notr>{groupName(p)}</div>
-                {(() => {
-                  const note = codeNote(p, p.models.some((x) => codeOnly(x.key)));
-                  return note && <div className="cs-mgroup-note">{note}</div>;
-                })()}
-                {p.models.map((x) => {
-                  const ok = allowsModel(allowed, x.key);
-                  return (
-                    <div key={x.key} role="menuitem" tabIndex={0} data-testid="model-selector-item"
-                      data-selected={model === x.key} data-key={x.key} aria-disabled={!ok} className="cs-mi"
-                      onClick={() => pick(x.key)} onKeyDown={(e) => e.key === "Enter" && pick(x.key)}>
-                      <span data-notr>{x.name}</span>
-                      {model === x.key && <I.Check size={14} />}
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-            {!none && (
-              <div data-testid="model-selector-effort-group" className="cs-effort" role="radiogroup"
-                aria-label={tr("Mức nỗ lực")}>
-                <div data-testid="model-selector-effort-header" className="cs-mgroup-h">{tr("Mức nỗ lực")}</div>
-                <div data-testid="model-selector-effort-group-row" className="cs-effort-row">
-                  {levels.map((k) => (
-                    <button key={k} type="button" role="radio" data-testid="model-selector-effort-option"
-                      aria-checked={auto ? k === "auto" : k === eff} onClick={() => setEffort(k)}>
-                      {tr(EFFORT_NAME[k])}</button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-          </ModelFiber>
-        </div></Popper>
-      )}
-    </div>
-  );
-}
 
 function PermMenu({ mode, allow, setMode, resetAllow, bypass, say }: {
   mode: PermMode; allow: string[]; setMode: (m: PermMode) => void; resetAllow: () => void; bypass: boolean;

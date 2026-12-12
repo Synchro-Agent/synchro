@@ -176,14 +176,16 @@ const closePicker = async (btn) => {
 };
 const showProv = async (i) => { await hover(provRow(i), `nhóm ${i}`); await sleep(450); };
 const CHAT_BTN = ".model-btn";
-// Bộ chọn của Code (Levitate): một bảng phẳng, mỗi nhóm một tiêu đề, ghi chú ngay dưới tiêu đề, rồi các model.
+// Bộ chọn của Code (Levitate): một bảng phẳng, mỗi nhóm một tiêu đề, ghi chú ngay dưới tiêu đề, rồi các hàng model
+// (tên model ở model-selector-effort-group, như hàng nhóm mức suy luận của chủ nhà gốc).
 const CODE_BTN = '[data-testid="model-selector-trigger"]';
 const codeOpen = `!!document.querySelector('[data-testid="model-selector-panel"]')`;
 const codeGroups = `[...document.querySelectorAll('[data-testid="cs-model-group"] > .cs-mgroup-h')]
   .map((e) => e.textContent.trim())`;
 const codeAuto = `document.querySelector('[data-testid="cs-auto-desc"]')?.textContent.trim() ?? ""`;
 const codeGroup = (i) => `document.querySelectorAll('[data-testid="cs-model-group"]')[${i}]`;
-const codeRows = (i) => `[...(${codeGroup(i)})?.querySelectorAll('[data-testid="model-selector-item"] > span') ?? []]
+const codeRows = (i) => `[...(${codeGroup(i)})
+  ?.querySelectorAll('[data-testid="model-selector-effort-group"]') ?? []]
   .map((e) => e.textContent.trim())`;
 const codeNoteOf = (i) => `(${codeGroup(i)})?.querySelector(".cs-mgroup-note")?.textContent.trim() ?? ""`;
 const codeFits = `(() => {
@@ -251,8 +253,9 @@ async function swapKeepsChoice() {
   await toCode();
   await until(`fetch("/api/ws").then((r) => r.json()).then((j) => j.available)`, 15000, "workspace mock");
   await openCode();
-  await click(`[...(${codeGroup(0)}).querySelectorAll('[data-testid="model-selector-item"]')]
+  await click(`[...(${codeGroup(0)}).querySelectorAll('[data-testid="model-selector-effort-group-row"]')]
     .find((e) => e.textContent.includes("Claude Sonnet 5.5"))`, "chọn Claude Sonnet");
+  await closeCode(); // chọn hàng chưa chọn thì Prism giữ bảng mở (như chủ nhà gốc)
   await sleep(500);
   const before = await ev(picked), label0 = await ev(`document.querySelector(${JSON.stringify(CODE_BTN)}).textContent`);
   ok(Object.values(before).some((v) => v.includes("sub-claude/sonnet")) && label0.includes("Claude Sonnet"),
@@ -351,7 +354,9 @@ try {
       ? "Gói Claude của bạn chưa có Claude Code nên Code dùng model thường."
       : "Your Claude plan doesn't include Claude Code, so Code uses the regular models."),
     `${tag} Claude Free: ghi chú ngắn`, await ev(codeNoteOf(ix("Claude"))));
-    ok(!(await ev(`!!document.querySelector('[data-testid="model-selector-panel"] [aria-disabled="true"]')`)),
+    // Chỉ xét hàng model: thanh mức của Prism mang aria-disabled khi model đang chọn không có mức để kéo (Tự động).
+    ok(!(await ev(`!!document.querySelector(
+      '[data-testid="model-selector-panel"] [role="menuitem"][aria-disabled="true"]')`)),
       `${tag} không có dòng bị khóa`);
     await shot(`code-picker-free-${tag}`);
     const gpt = await ev(codeRows(ix("ChatGPT")));

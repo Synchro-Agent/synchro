@@ -10,6 +10,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { sleep } from "../prism-ref/lib.mjs";
+// Hàng model của bảng chọn model trong ô soạn Code (hàng nhóm mức suy luận, mang data-key của model).
+const MODEL_ROW = '[data-testid="model-selector-effort-group-row"]';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 export const ROOT = path.resolve(HERE, "../..");
@@ -126,12 +128,14 @@ export async function levitateDiffSession(tab, uid) {
   await click(tab, tid("cs-mode-trigger"), "chọn chế độ");
   await click(tab, tid("cs-mode-code"), "chế độ Code");
   await click(tab, tid("model-selector-trigger"), "bộ chọn model");
-  await tab.until(`!!document.querySelector('[data-testid="model-selector-item"][data-key^="anthropic/"]')`, 15000);
+  await tab.until(`!!document.querySelector('${MODEL_ROW}[data-key^="anthropic/"]')`, 15000);
   const claude = await tab.ev(`[...document.querySelectorAll(
-    '[data-testid="model-selector-item"][data-key^="anthropic/"]')]
+    '${MODEL_ROW}[data-key^="anthropic/"]')]
     .find((e) => e.getAttribute("aria-disabled") !== "true")?.dataset.key`);
   if (!claude) throw new Error("không có model Claude để chạy kịch bản công cụ");
-  await click(tab, `document.querySelector('[data-testid="model-selector-item"][data-key="${claude}"]')`, "Claude");
+  await click(tab, `document.querySelector('${MODEL_ROW}[data-key="${claude}"]')`, "Claude");
+  // Chọn hàng chưa chọn thì Prism đổi model mà giữ bảng mở (như chủ nhà gốc): đóng bảng trước bước sau.
+  await tab.ev(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))`);
   // Lượt đầu chỉ xem thư mục (không dùng bash: bash mở khung Terminal cạnh luồng hội thoại).
   await sendTurn(tab, [{ tool: "list_files", args: { path: "." } }], "Chuẩn bị phiên");
   const sid = Number(/#s=(\d+)/.exec(await tab.ev("location.hash"))?.[1]);

@@ -64,7 +64,14 @@ export function HostStore({ children }: { store: HostStoreApi; children: React.R
 
 // ---------------------------------------------------------------- bảng chọn model
 
-export type ModelOpt = { label: string; model: string; effort: string; key: string; isOrchestrator: false };
+export type ModelOpt = { label: string; model: string; effort: string; key: string; isOrchestrator: boolean };
+// Hàng Orchestra của bảng chọn: như lựa chọn "Orchestrator" của chủ nhà gốc (nhãn có chữ Orchestrator, Prism nhận ra
+// bằng nhãn), không có mức nỗ lực riêng nên thanh mức của Prism ẩn khi nó đang được chọn. Nhãn là mã Prism đọc, không
+// phải chữ hiện cho người dùng (bảng chọn ghi "Orchestra"), nên không qua bản dịch.
+const ORCH_ID = { id: "Orchestrator" } as const;
+const TEAM: ModelOpt = {
+  label: ORCH_ID.id, model: "levitate-orchestra", effort: "", key: "", isOrchestrator: true,
+};
 type PanelValue = {
   effortIndex: Map<string, ModelOpt[]>; modelOptions: ModelOpt[]; selectedModel: ModelOpt | null;
   orchestratorPlanners: ModelOpt[]; orchestratorDefaultPlanner: null; orchestratorPlannerIndex: Map<string, ModelOpt[]>;
@@ -88,10 +95,11 @@ function PopLayer({ children }: {
 
 /** Bốn tầng quanh model-selector-panel (bảng → popover → hội thoại → toàn cục, như replica.js). models: các model
  *  đang hiện trong bảng cùng các mức nỗ lực của nó; pick đổi model và mức bằng đúng hàm chọn của bảng Levitate. */
-export function ModelFiber({ models, model, effort, sid, open, setOpen, pick, children }: {
+export function ModelFiber({ models, model, effort, sid, open, setOpen, pick, team, pickTeam, children }: {
   models: { key: string; name: string; efforts: readonly string[] }[]; model: string; effort: string;
-  sid: number | null; open: boolean; setOpen: (v: boolean) => void; pick: (key: string, effort: string) => void;
-  children: React.ReactNode;
+  sid: number | null; open: boolean; setOpen: (v: boolean) => void;
+  pick: (key: string, effort: string, keepOpen: boolean) => void;
+  team: boolean; pickTeam: (keepOpen: boolean) => void; children: React.ReactNode;
 }) {
   const { options, index } = useMemo(() => {
     const options: ModelOpt[] = [];
@@ -105,30 +113,37 @@ export function ModelFiber({ models, model, effort, sid, open, setOpen, pick, ch
       index.set(m.name, group);
       for (const o of group) index.set(o.label, group);
     }
+    options.push(TEAM);
     return { options, index };
   }, [models]);
   const selected = useMemo(() => {
+    if (team) return TEAM;
     const g = options.filter((o) => o.key === model);
     return g.find((o) => o.effort === EFF[effort]) ?? g.find((o) => o.effort === "medium") ?? g[0] ?? null;
-  }, [options, model, effort]);
-  const choose = useMemo(() => (m: unknown) => {
+  }, [options, model, effort, team]);
+  // Prism gọi hàm chọn của chủ nhà khi kéo thanh mức hay bấm một hàng model; bảng giữ mở trừ khi Prism báo đóng
+  // (keepOpen === false), như khi chủ nhà gốc chọn mà không đóng bảng.
+  const choose = useMemo(() => (m: unknown, keepOpen = true) => {
     const label = typeof m === "string" ? m : (m as { label?: string } | null)?.label;
+    if (label === TEAM.label) return pickTeam(keepOpen !== false);
     const o = options.find((x) => x.label === label);
-    if (o) pick(o.key, BACK[o.effort] ?? "medium");
-  }, [options, pick]);
+    if (o) pick(o.key, BACK[o.effort] ?? "medium", keepOpen !== false);
+  }, [options, pick, pickTeam]);
   const panel = useMemo<PanelValue>(() => ({
     effortIndex: index, modelOptions: options, selectedModel: selected, orchestratorPlanners: [],
     orchestratorDefaultPlanner: null, orchestratorPlannerIndex: new Map(), groups: [],
   }), [index, options, selected]);
   const global = useMemo(() => ({
-    setModelConfigByLabelForConversation: (_cid: string, label: string) => choose(label),
+    // Thứ tự tham số như chủ nhà gốc: nhãn, mã hội thoại, có giữ bảng mở không.
+    setModelConfigByLabelForConversation: (label: string, _cid?: string, keepOpen?: boolean) =>
+      choose(label, keepOpen),
     modelOptions: options, orchestratorPlanners: [], orchestratorDefaultPlanner: null,
     orchestratorPlannerIndex: new Map(),
   }), [choose, options]);
   return (
     <GlobalCtx value={global}>
       <ConvLayer conversationId={sid !== null ? String(sid) : ""} placement="top-start">
-        <PopLayer open={open} setIsOpen={setOpen} setSelectedModel={choose} modelOptions={options}
+        <PopLayer open={open} setIsOpen={setOpen} setSelectedModel={(m) => choose(m, false)} modelOptions={options}
           selectedModel={selected}>
           <PanelCtx value={panel}>{children}</PanelCtx>
         </PopLayer>

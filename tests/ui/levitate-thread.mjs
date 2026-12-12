@@ -8,6 +8,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { login, openChrome, sleep } from "../lib/cdp.mjs";
+// Hàng model của bảng chọn model trong ô soạn Code (hàng nhóm mức suy luận, mang data-key của model).
+const MODEL_ROW = '[data-testid="model-selector-effort-group-row"]';
 
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 // Đường dẫn tuyệt đối: Chrome đọc lại tệp đã chọn theo đường dẫn lúc trang mở xem tệp đã gửi.
@@ -250,11 +252,13 @@ try {
   await click(tid("cs-mode-code"), "chế độ Code");
   // Kịch bản công cụ (#seq) chỉ có ở API Anthropic giả lập: chọn hẳn một model Claude thay cho Tự động.
   await click(tid("model-selector-trigger"), "bộ chọn model");
-  await t.until(`!!document.querySelector('[data-testid="model-selector-item"][data-key^="anthropic/"]')`, 15000);
-  const claude = await ev(`[...document.querySelectorAll('[data-testid="model-selector-item"][data-key^="anthropic/"]')]
+  await t.until(`!!document.querySelector('${MODEL_ROW}[data-key^="anthropic/"]')`, 15000);
+  const claude = await ev(`[...document.querySelectorAll('${MODEL_ROW}[data-key^="anthropic/"]')]
     .find((e) => e.getAttribute("aria-disabled") !== "true")?.dataset.key`);
   ok(!!claude, "có model Claude để chạy kịch bản công cụ", claude);
-  await click(`document.querySelector('[data-testid="model-selector-item"][data-key="${claude}"]')`, "chọn Claude");
+  await click(`document.querySelector('${MODEL_ROW}[data-key="${claude}"]')`, "chọn Claude");
+  // Chọn hàng chưa chọn thì Prism đổi model mà giữ bảng mở (như chủ nhà gốc): đóng bảng trước bước sau.
+  await ev(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))`);
   await sleep(300);
   await typeBox(seq([{ tool: "bash", args: { command: "echo xin-chao", description: "In lời chào" } },
     { tool: "read_file", args: { path: "README.md" } }], "#think "));

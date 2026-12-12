@@ -28,6 +28,10 @@ Files:
   `ui/orchtext.ts`).
 - `compose.ts`, `menus.tsx`, `attach.tsx`: the pure composer helpers, the composer menus and palette, attachments and
   dialogs.
+- `modelmenu.tsx`, `modelicon.ts`, `teampref.ts`: the composer's model picker in the host's 2.38 shape (brand icon on
+  the trigger and every row, a per-row effort label Prism colours, a per-row effort submenu Prism replaces with its
+  slider, the Orchestra row with its leader submenu, View usage and the plan row with Upgrade); the brand icons as
+  host `data-icon` images; the Orchestra choice sent with the next turn (`team: true`).
 - `panes.tsx`, `work.ts`: the right pane (Terminal, Browser, Files of the workspace and the code block editor / runner
   with Auto-Fix), its resize and maximize; `work.ts` holds the pure parts.
 - `review.tsx`: the session overview (workspace status and stop, git status, commit, pull, push, new branch, pull

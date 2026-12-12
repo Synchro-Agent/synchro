@@ -376,6 +376,26 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Tài khoản này không dùng được Levitate.": "This account can't use Levitate.",
   "quá nhiều tab /code đang mở": "too many /code tabs are open",
   "chưa có daemon Prism cho tài khoản này": "there is no Prism daemon for this account yet",
+  // Bộ chọn model của ô soạn (ui/codespace/modelmenu.tsx): chữ tiếng Anh theo bảng chọn model của chủ nhà gốc.
+  "Chọn model, đang dùng: {name}": "Select model, current: {name}",
+  "Mức suy luận": "Thinking effort",
+  "Mức suy luận cao giúp việc khó chính xác hơn, nhưng trả lời chậm hơn và tốn hạn mức hơn.":
+    "Higher thinking effort makes hard tasks more accurate, but replies are slower and use more of your limits.",
+  "Model riêng cho viết code": "Model made for coding",
+  "Mới ‹model›": "New",
+  "Việc nhiều bước được chia cho các agent viết code khác làm song song.":
+    "Multi-step tasks are split across other coding agents working in parallel.",
+  "Model trưởng nhóm gộp kết quả và là model duy nhất sửa workspace.":
+    "The leader model merges the results and is the only model that edits the workspace.",
+  "Trưởng nhóm của Orchestra": "Orchestra leader",
+  "Trưởng nhóm ‹Orchestra›": "Leader",
+  "Xem mức dùng": "View usage",
+  "Xem chi tiết mức dùng": "See usage details",
+  "Gói hay khóa API của từng hãng": "Each provider's plan or API key",
+  "{name} · khóa API": "{name} · API key",
+  "Dùng gói đã đăng nhập của từng hãng, hãng chưa có gói thì dùng khóa API":
+    "Uses each provider's signed-in plan, or an API key where there is no plan",
+  "Khóa API của bạn": "Your API key",
 };
 export const CODESPACE_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^daemon Prism hỏng khi khởi động: (.+)$/, (m) => `the Prism daemon failed while starting: ${m[1]}`],

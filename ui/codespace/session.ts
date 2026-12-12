@@ -34,6 +34,7 @@ import {
   afterDone, nextLater, ruleText, sentNote, steerDelivered, steerRefused, summaryText, systemFor, userContent,
   type Att, type Ctx, type Queued, type Rules, type Sent,
 } from "./compose";
+import { getCodeTeam } from "./teampref";
 
 export type CNode = {
   id: number; parent: number; user: string; hid?: string; atts: Att[]; files?: Sent[]; ai: string;
@@ -365,7 +366,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
         const node = { ...cur, ai: "", steps: undefined, done: false };
         await streamAgent({
           sid: String(s), system, messages, model, skills: true, effort: getActiveEffort(), files: up.ok,
-          perm: permRef.current, node, mode: cur.mode,
+          perm: permRef.current, node, mode: cur.mode, team: getCodeTeam() || undefined,
         }, onLine(id, s, g, () => 0), ac.signal);
         joinTried.current = false;
       } catch (e) {

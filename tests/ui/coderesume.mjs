@@ -4,6 +4,8 @@
 import { mkdirSync } from "node:fs";
 import os from "node:os";
 import { login, openChrome, sleep } from "../lib/cdp.mjs";
+// Hàng model của bảng chọn model trong ô soạn Code (hàng nhóm mức suy luận, mang data-key của model).
+const MODEL_ROW = '[data-testid="model-selector-effort-group-row"]';
 
 const B = process.env.SYNCHRO_URL ?? process.env.BASE ?? "http://localhost:3200";
 const SHOTS = process.env.LEVITATE_SHOTS ?? `${os.tmpdir()}/synchro-ui/coderesume`;
@@ -68,11 +70,13 @@ try {
   await sleep(300);
   // Kịch bản công cụ (#seq) chỉ có ở API Anthropic giả lập: chọn hẳn một model Claude thay cho Tự động.
   await click(tid("model-selector-trigger"), "bộ chọn model");
-  await until(`!!document.querySelector('[data-testid="model-selector-item"][data-key^="anthropic/"]')`, 15000,
+  await until(`!!document.querySelector('${MODEL_ROW}[data-key^="anthropic/"]')`, 15000,
     "danh sách model");
-  const claude = await ev(`[...document.querySelectorAll('[data-testid="model-selector-item"][data-key^="anthropic/"]')]
+  const claude = await ev(`[...document.querySelectorAll('${MODEL_ROW}[data-key^="anthropic/"]')]
     .find((e) => e.getAttribute("aria-disabled") !== "true")?.dataset.key`);
-  await click(`document.querySelector('[data-testid="model-selector-item"][data-key="${claude}"]')`, "chọn Claude");
+  await click(`document.querySelector('${MODEL_ROW}[data-key="${claude}"]')`, "chọn Claude");
+  // Chọn hàng chưa chọn thì Prism đổi model mà giữ bảng mở (như chủ nhà gốc): đóng bảng trước bước sau.
+  await ev(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))`);
   await sleep(300);
 
   console.log("1. Rời phiên giữa lượt rồi quay lại");

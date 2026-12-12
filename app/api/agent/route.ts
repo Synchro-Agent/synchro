@@ -31,7 +31,7 @@ export const POST = timed(async (req: Request) => {
 
   const {
     sid: rawSid, system = "", messages = [], model: picked, project, skills: wantSkills, effort: wanted, perm, files,
-    node: rawNode, mode: rawMode,
+    node: rawNode, mode: rawMode, team: rawTeam,
   } = await req.json();
   // Chế độ làm việc khung Code chọn (auto / plan / code / debug): nhóm Orchestra theo đúng chế độ đó.
   const mode = typeof rawMode === "string" && /^(auto|plan|code|debug)$/.test(rawMode) ? rawMode : undefined;
@@ -67,7 +67,7 @@ export const POST = timed(async (req: Request) => {
       if (typeof slot === "string") { agentInbox.delete(ibox); return; }
       try {
         const out = await withSlot(slot, () => runAgentTurn({ user: c.user, sid, pick, system: String(system), messages: msgs, project, skills: !!wantSkills, emit, signal,
-          inbox: () => box.splice(0), perm: p, files: ups, mode }));
+          inbox: () => box.splice(0), perm: p, files: ups, mode, team: rawTeam === true }));
         text = out.text; d = out.d;
         const left = box.splice(0);
         emit({ t: "done", text: out.text, skills: out.skills, ...(left.length ? { steer: left } : {}) });
