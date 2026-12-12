@@ -14,6 +14,8 @@
 // 5b. Phiên Levitate đang mở trong tab: chỉ đúng tài liệu đang sống của tab đổi được.
 // 6. Kho biểu thức chỉ trả cho đúng chủ, đúng một lần. Thư mục cài của tài khoản giữ config.json thật, phần còn lại là
 //    liên kết tới cây vendored, và cây vendored không bị ghi gì.
+// 7. URL ảnh master loopback trong biểu thức (ba dạng mã hóa) được thay bằng URL blob: trang tạo từ bản vendored cùng
+//    origin; URL sai dạng bị bỏ. Lời gọi binding ảnh nền mang đường dẫn trên máy bị giữ, lời gọi khác đi tiếp.
 // Daemon của tài khoản là tiến trình riêng (server/prismdaemon.mjs); phiên CDP ở đây là một phiên thứ hai trong tiến
 // trình kiểm thử, như một công cụ gỡ lỗi thứ hai nối vào cùng tab.
 import fs from "node:fs";
@@ -173,6 +175,10 @@ try {
   const nctx = vm.createContext({});
   nctx.window = nctx;
   nctx.document = { head: null, documentElement: { appendChild() {} }, createElement: () => ({ remove() {} }) };
+  // Script đầu tài liệu còn ghi chủ của bộ đệm mức dùng Prism vào localStorage của trang.
+  const kept = new Map();
+  nctx.localStorage = { get length() { return kept.size; }, key: (i) => [...kept.keys()][i] ?? null,
+    getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
   vm.runInContext(nd, nctx);
   ok(typeof nctx.__agPrismSetting === "function"
       && /native code/.test(Function.prototype.toString.call(nctx.__agPrismSetting)),
@@ -237,6 +243,56 @@ try {
   ok(fs.lstatSync(path.join(acctDir, "config.json")).isFile()
     && fs.lstatSync(path.join(acctDir, "cdp.js")).isSymbolicLink(), "thư mục cài: config.json thật, mã là liên kết");
   ok(fs.readdirSync(TREE).sort().join() === vendorBefore, "cây vendored không có tệp mới");
+
+  console.log("7. ảnh master thành blob:, binding ảnh nền mang đường dẫn bị giữ");
+  {
+    const plain = "http://127.0.0.1:4567/masters/a-1.avif";
+    const esc = String.raw`http:\u002f\u002f127.0.0.1:4567\u002fmasters\u002fb_2.png`;
+    const esc2 = String.raw`http:\\u002f\\u002f127.0.0.1:4567\\u002fmasters\\u002fc.webp`;
+    const mixed = `x(${JSON.stringify(plain)});y("${esc}");JSON.parse("{\\"u\\":\\"${esc2}\\"}")`;
+    ok(JSON.stringify(T.masterFiles(mixed)) === '["a-1.avif","b_2.png","c.webp"]',
+      "nhận URL master ở cả ba dạng", JSON.stringify(T.masterFiles(mixed)));
+    ok(T.masterFiles("http://127.0.0.1:4567/api/wallpaper/media/a.avif").length === 0,
+      "URL loopback khác (media của người dùng) không phải master");
+    const swapped = T.withMasterBlobs(mixed, { "a-1.avif": "blob:A", "c.webp": "blob:C" });
+    ok(swapped.includes('"blob:A"') && swapped.includes(esc) && swapped.includes("blob:C") && !swapped.includes(esc2),
+      "chỉ thay tệp đã có URL blob:", swapped);
+  }
+  runEvals = true;
+  const blob = "blob:http://localhost:3300/0b7c4d2e-5f6a-4b8c-9d0e-1f2a3b4c5d6e";
+  const askedBefore = page.events.filter((e) => e.event === "masters").length;
+  const pm = sess.send("Runtime.evaluate", { expression: '"http://127.0.0.1:4567/masters/daylight-blinds.avif"',
+    returnByValue: true }, 12000);
+  const ask = await until(() => page.events.filter((e) => e.event === "masters")[askedBefore]?.data);
+  ok(JSON.stringify(ask?.files) === '["daylight-blinds.avif"]', "trang được xin đúng tệp master", JSON.stringify(ask));
+  ok(!(await T.mastersReady(uid, { tab: page.tab, doc: page.doc, req: ask?.req, urls: {} })),
+    "tài liệu cũ không trả lời được lần xin");
+  ok(await T.mastersReady(uid, { tab: page.tab, doc: doc2, req: ask?.req,
+    urls: { "daylight-blinds.avif": blob, "khac.avif": blob } }), "trang trả URL blob: (dạng http://host/uuid)");
+  ok((await pm)?.result?.value === blob, "biểu thức chạy với URL blob: thay loopback", JSON.stringify(await pm));
+  const again2 = await sess.send("Runtime.evaluate", {
+    expression: '"http:\\u002f\\u002f127.0.0.1:4567\\u002fmasters\\u002fdaylight-blinds.avif"',
+    returnByValue: true }, 5000);
+  ok(again2?.result?.value === blob && page.events.filter((e) => e.event === "masters").length === askedBefore + 1,
+    "tệp đã có URL thì dùng lại, không xin lần nữa", JSON.stringify(again2));
+  const pbad = sess.send("Runtime.evaluate", { expression: '"http://127.0.0.1:4567/masters/depth.png"',
+    returnByValue: true }, 12000);
+  const ask2 = await until(() => page.events.filter((e) => e.event === "masters")[askedBefore + 1]?.data);
+  await T.mastersReady(uid, { tab: page.tab, doc: doc2, req: ask2?.req,
+    urls: { "depth.png": "javascript:alert(1)//" } });
+  ok((await pbad)?.result?.value === "http://127.0.0.1:4567/masters/depth.png",
+    "URL không phải blob: cùng dạng thì bỏ, giữ URL gốc");
+
+  await sess.send("Runtime.addBinding", { name: "__agPrismWallpaperCall" });
+  await T.bindingCall(uid, { tab: page.tab, doc: doc2, name: "__agPrismWallpaperCall",
+    payload: JSON.stringify({ id: 1, action: "get-state", payload: {} }) });
+  await sleep(500);
+  ok(!(await T.transportState(uid)).heldBindings.includes("__agPrismWallpaperCall"),
+    "lời gọi ảnh nền không mang đường dẫn đi tiếp tới daemon");
+  await T.bindingCall(uid, { tab: page.tab, doc: doc2, name: "__agPrismWallpaperCall",
+    payload: JSON.stringify({ id: 2, action: "set-config", payload: { source: { mediaPath: "/etc/hosts" } } }) });
+  ok(await until(async () => (await T.transportState(uid)).heldBindings.includes("__agPrismWallpaperCall")),
+    "lời gọi ảnh nền mang đường dẫn trên máy bị giữ");
   sess.close();
 } catch (e) {
   fail++;

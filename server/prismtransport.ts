@@ -19,6 +19,15 @@
 // Mỗi đích còn mang phiên Levitate đang mở trong tab (trang báo khi đổi phiên), như daemon trên PC biết workspace của
 // từng cửa sổ: việc của daemon cần tệp của người dùng (diff trong lượt) chạy trong workspace của phiên đó
 // (server/prismworkspace.ts).
+//
+// Ảnh master của ảnh nền (Ch7, khác biệt K4): upstream đưa cho trang URL loopback của máy chủ studio ảnh nền trong
+// daemon (wallpaper-theme-rpc.mjs buildStudioMasterMeta: http://127.0.0.1:<cổng>/masters/<tệp>), và trang chỉ nhận
+// URL loopback hoặc blob: (stage-bridge.js isSafeLoopbackAssetUrl). Trên PC cổng đó ở cùng máy với cửa sổ; trang web
+// thì không tới được cổng loopback của máy chủ. Nên với mỗi tài liệu, lần đầu một biểu thức nhắc tới ảnh master,
+// đường truyền xin trang tải đúng tệp đó từ bản vendored cùng origin (/code-space/prism/vendor/wallpaper/masters/,
+// trùng byte với tệp máy chủ studio phát) và tạo URL blob:, rồi thay URL loopback của ảnh master trong biểu thức bằng
+// URL blob: đó.
+// Chỉ đổi đúng các URL ảnh master; mọi thứ khác của biểu thức giữ nguyên, thứ tự giao giữ nguyên.
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
@@ -52,6 +61,25 @@ const MAX_RESTARTS = 3;
 const RESTART_WINDOW_MS = 5 * 60_000;
 // Biểu thức chưa được trang nạp sau khoảng này thì bỏ khỏi kho (bên gọi đã hết hạn chờ từ trước).
 const EVAL_TTL_MS = 60_000;
+// Trang tạo URL blob: cho ảnh master trong khoảng này; quá thì giao biểu thức như cũ (ảnh nền dùng phần dựng sẵn).
+const MASTERS_WAIT_MS = 8_000;
+
+// URL ảnh master trong biểu thức, ở cả ba dạng upstream sinh: "/" trần (JSON.stringify), "\u002f"
+// (serializeJsonForEval của fs-atomic.cjs) và "\\u002f" (formatJsonArgForEval bọc JSON.parse quanh chuỗi đó).
+const SEP = String.raw`(?:/|\\u002[fF]|\\\\u002[fF])`;
+const MASTER_FILE = String.raw`[A-Za-z0-9_-]{1,64}\.(?:avif|png|webp|jpe?g)`;
+const MASTER_URL = new RegExp(
+  String.raw`http:${SEP}${SEP}127\.0\.0\.1:\d{1,5}${SEP}masters${SEP}(${MASTER_FILE})`, "g");
+/** Tên các tệp master mà biểu thức nhắc tới. */
+export function masterFiles(expr: string): string[] {
+  return [...new Set([...expr.matchAll(MASTER_URL)].map((m) => m[1]))];
+}
+/** Thay URL loopback của ảnh master bằng URL blob: của trang (tệp chưa có URL thì giữ nguyên). */
+export function withMasterBlobs(expr: string, urls: Record<string, string>): string {
+  return expr.replace(MASTER_URL, (all, file: string) => urls[file] ?? all);
+}
+// URL blob: trang gửi lên: đúng origin của trang, không có ký tự nào làm hỏng chuỗi JS chứa nó.
+const BLOB_URL = /^blob:https?:\/\/[A-Za-z0-9.:[\]_-]+\/[A-Za-z0-9-]{8,64}$/;
 
 type Job = {
   id: string; uid: string; target: Target; doc: string; script: string; returnByValue: boolean;
@@ -204,6 +232,11 @@ class Target {
   closed = false;
   private ndSeq = 0;
   private waitDoc: Array<() => void> = [];
+  /** Giao "ev" xuống trang theo đúng thứ tự daemon gửi (một biểu thức có thể chờ URL blob: của ảnh master). */
+  private pushChain: Promise<void> = Promise.resolve();
+  /** URL blob: của ảnh master theo tài liệu: tài liệu → tên tệp → URL (tải lại trang là tài liệu mới). */
+  private masterUrls = new Map<string, Record<string, string>>();
+  private masterAsks = new Map<string, { doc: string; done: (urls: Record<string, string>) => void }>();
   private grace: NodeJS.Timeout | null = null;
   constructor(readonly host: Host, readonly id: string) {
     this.wsUrl = `synchro-prism://${host.uid}/${id}`;
@@ -303,7 +336,7 @@ class Target {
     const id = rid(18);
     const flags = (p.awaitPromise ? 1 : 0) | (p.returnByValue ? 2 : 0);
     const head = `__synPrismRet(${JSON.stringify(id)},${flags},function(){`;
-    const script = `${head}${functionBody(body)}});\n`;
+    const files = masterFiles(body);
     return new Promise<Json>((resolve, reject) => {
       const timer = setTimeout(() => {
         const unserved = S.jobs.get(id)?.served === false;
@@ -318,10 +351,49 @@ class Target {
           w.end?.();
         }
       }, EVAL_TTL_MS);
-      S.jobs.set(id, { id, uid: this.host.uid, target: this, doc, script, returnByValue: Boolean(p.returnByValue),
-        resolve, reject, timer, served: false, at: Date.now() });
-      this.push("ev", { id });
+      const job: Job = { id, uid: this.host.uid, target: this, doc, script: "", returnByValue: Boolean(p.returnByValue),
+        resolve, reject, timer, served: false, at: Date.now() };
+      S.jobs.set(id, job);
+      this.pushChain = this.pushChain.then(async () => {
+        const ready = files.length ? withMasterBlobs(body, await this.mastersFor(doc, files)) : body;
+        job.script = `${head}${functionBody(ready)}});\n`;
+        if (S.jobs.get(id) === job && this.doc === doc) this.push("ev", { id });
+      }).catch((e: unknown) => console.error("[prism] không giao được biểu thức", e));
     });
+  }
+
+  /** URL blob: của các ảnh master cho tài liệu doc: xin trang tạo phần còn thiếu (một lần mỗi tài liệu). */
+  private async mastersFor(doc: string, files: string[]): Promise<Record<string, string>> {
+    const have = this.masterUrls.get(doc) ?? {};
+    const missing = files.filter((f) => !have[f]);
+    if (!missing.length || this.doc !== doc) return have;
+    const req = rid(12);
+    const got = await new Promise<Record<string, string>>((ok) => {
+      const t = setTimeout(() => {
+        this.masterAsks.delete(req);
+        console.warn("[prism] trang không tạo URL blob: cho ảnh master, giao biểu thức với URL gốc", missing.join());
+        ok({});
+      }, MASTERS_WAIT_MS);
+      this.masterAsks.set(req, { doc, done: (u) => { clearTimeout(t); this.masterAsks.delete(req); ok(u); } });
+      this.push("masters", { req, files: missing });
+    });
+    const next = { ...(this.masterUrls.get(doc) ?? {}), ...got };
+    if (this.doc === doc) this.masterUrls.set(doc, next);
+    return next;
+  }
+
+  /** Trang gửi URL blob: của ảnh master đã tạo (chỉ nhận đúng tệp đã xin, đúng tài liệu, URL đúng dạng). */
+  mastersReady(doc: string, req: string, urls: Record<string, unknown>): boolean {
+    const ask = this.masterAsks.get(req);
+    if (!ask || ask.doc !== doc || this.doc !== doc) return false;
+    const clean: Record<string, string> = {};
+    for (const [f, u] of Object.entries(urls)) {
+      if (typeof u === "string" && BLOB_URL.test(u) && new RegExp(`^${MASTER_FILE}$`).test(f)) {
+        clean[f] = u;
+      }
+    }
+    ask.done(clean);
+    return true;
   }
 
   // ── Vòng đời tài liệu (do route SSE gọi) ─────────────────────────────────────────────────────────────────────
@@ -358,6 +430,7 @@ class Target {
     const old = this.ctx;
     this.doc = null;
     this.writer = null;
+    this.masterUrls.delete(doc);
     this.emit("runtime", "Runtime.executionContextDestroyed", { executionContextId: old });
     this.emit("runtime", "Runtime.executionContextsCleared", {});
     for (const j of [...S.jobs.values()]) {
@@ -624,6 +697,13 @@ export async function newDocument(uid: string, tab: string, docId: string): Prom
 export async function bindingCall(uid: string, o: { tab: string; doc: string; name: string; payload: string }) {
   const h = await existingHost(uid);
   h?.targets.get(o.tab)?.bindingCalled(o.doc, o.name, o.payload);
+}
+
+/** Trang gửi URL blob: của ảnh master mà đường truyền đã xin cho tài liệu doc. */
+export async function mastersReady(uid: string,
+  o: { tab: string; doc: string; req: string; urls: Record<string, unknown> }) {
+  const t = (await existingHost(uid))?.targets.get(o.tab);
+  return Boolean(t && !t.closed && t.mastersReady(o.doc, o.req, o.urls));
 }
 
 /** Trang báo phiên Levitate đang mở trong tab (null: chưa có phiên). Chỉ cho đúng tài liệu đang sống của tab. */

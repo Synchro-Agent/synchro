@@ -108,7 +108,6 @@ const HELD = new Map([
   ["THOUGHT_BINDING", "dịch suy nghĩ bằng mô hình AI: chờ chủ dự án quyết có lưu khóa nhà cung cấp trên máy chủ không"],
   ["SUGGESTER_BINDING", "gợi ý câu nhắn bằng mô hình AI: chờ cùng quyết định về khóa nhà cung cấp"],
   ["PROMPT_ENHANCER_BINDING", "viết lại câu nhắn bằng mô hình AI: chờ cùng quyết định về khóa nhà cung cấp"],
-  ["WALLPAPER_BINDING", "ảnh nền phục vụ ảnh gốc qua cổng loopback của máy; trang web cần cầu ảnh cùng origin"],
   ["OMNI_BINDING", "Omni mở cổng HTTP loopback để xem tệp; trang web cần cầu cùng origin tới workspace của phiên"],
   ["SIDEBAR_BINDING", "Chat Beta của thanh bên cần chủ nhà live tương ứng"],
 ]);
@@ -119,6 +118,29 @@ const HELD = new Map([
 // test-connection, diagnose, translate-stream) vẫn bị giữ tới khi có kho khóa mã hóa theo tài khoản.
 const HELD_PASS = new Map([
   ["THOUGHT_BINDING", new Set(["get-config", "get-cache", "cache-stats", "clear-cache", "cancel-translate"])],
+]);
+
+// Ảnh nền (Ch7) đi vào phần xử lý của upstream (wallpaper-service, recipe/preset, request-runtime-bundle,
+// request-hud-bundle, đổi sáng/tối). Riêng lần gọi đưa một đường dẫn tệp hay thư mục của máy vào cấu hình (ảnh nền từ
+// tệp trên máy nhập tay, thư viện Steam) thì bị giữ: trên PC đó là ổ đĩa của chính người dùng, còn ở đây máy của daemon
+// là máy chủ Synchro dùng chung, và upstream đọc rồi trả nội dung tệp đó cho trang (get-media-blob). Trên web mục này
+// không áp dụng (plan mục 6); hộp chọn tệp (pick-media) vẫn đi vào upstream vì nó chỉ mở hộp chọn của hệ điều hành, mà
+// máy này từ chối mở tiến trình, nên trang nhận câu báo của chính upstream.
+const PATH_KEYS = new Set(["path", "mediaPath", "authorizedRoot"]);
+/** Payload có một khóa đường dẫn mang giá trị khác rỗng (ở mọi độ sâu). */
+function carriesMachinePath(v, depth = 0) {
+  if (!v || typeof v !== "object" || depth > 6) return false;
+  for (const [k, x] of Object.entries(v)) {
+    if (PATH_KEYS.has(k) && typeof x === "string" && x.trim()) return true;
+    if (x && typeof x === "object" && carriesMachinePath(x, depth + 1)) return true;
+  }
+  return false;
+}
+const HELD_WHEN = new Map([
+  ["WALLPAPER_BINDING", {
+    why: "ảnh nền từ tệp hay thư mục trên máy (đường dẫn nhập tay, thư viện Steam): máy của daemon là máy chủ Synchro",
+    test: (req) => carriesMachinePath(req),
+  }],
 ]);
 
 let daemon = null;
@@ -158,16 +180,25 @@ class IpcSocket {
 const sockets = new Map();
 let sidSeq = 0;
 
-/** Tên hành động trong payload của một binding (cùng cách đọc như handleThoughtBinding của upstream). */
-function bindingAction(payload) {
-  if (typeof payload !== "string") return "";
-  try {
-    const p = JSON.parse(payload);
-    return String(p?.action || p?.input?.action || "get-config");
-  } catch (e) {
+/** Payload của một binding đã đọc (null: không phải JSON). */
+function bindingRequest(payload) {
+  if (typeof payload !== "string") return null;
+  try { return JSON.parse(payload); }
+  catch (e) {
     process.stderr.write(`[prism-daemon] payload binding không đọc được, coi như bị giữ: ${e}\n`);
-    return "";
+    return null;
   }
+}
+/** Tên hành động trong payload của một binding (cùng cách đọc như handleThoughtBinding của upstream). */
+const bindingAction = (req) => (req ? String(req.action || req.input?.action || "get-config") : "");
+
+/** Lần gọi này có bị giữ không (binding giữ hẳn trừ hành động được đi tiếp, hay binding giữ theo nội dung). */
+function isHeld(route, payload) {
+  if (!route) return false;
+  if (route.held) return !route.pass?.has(bindingAction(bindingRequest(payload)));
+  if (!route.when) return false;
+  const req = bindingRequest(payload);
+  return !req || route.when.test(req);
 }
 
 /** Tin CDP từ tab tới phiên sid. Binding bị giữ thì dừng ở đây (ghi nhận), như daemon chưa đăng ký xử lý nó. */
@@ -179,7 +210,7 @@ function deliver(sid, data) {
     try { m = JSON.parse(data); } catch (e) { process.stderr.write(`[prism-daemon] tin CDP hỏng: ${e}\n`); return; }
     const name = String(m?.params?.name ?? "");
     const route = routes.get(name);
-    const held = Boolean(route?.held) && !route.pass?.has(bindingAction(m?.params?.payload));
+    const held = isHeld(route, m?.params?.payload);
     const seen = held ? heldSeen : forwardedSeen;
     seen.set(name, (seen.get(name) ?? 0) + 1);
     if (!route || held) return;
@@ -293,7 +324,8 @@ async function init(o) {
   for (const src of [root.cdp, constants]) {
     for (const [k, name] of Object.entries(src)) {
       if (!k.endsWith("_BINDING") || typeof name !== "string") continue;
-      routes.set(name, { key: k, held: HELD.has(k), why: HELD.get(k) ?? "", pass: HELD_PASS.get(k) ?? null });
+      routes.set(name, { key: k, held: HELD.has(k), why: HELD.get(k) ?? "", pass: HELD_PASS.get(k) ?? null,
+        when: HELD_WHEN.get(k) ?? null });
     }
   }
   const cdp = {
@@ -316,7 +348,15 @@ async function init(o) {
   };
   daemon = new PrismDaemon({ rootDir: o.acctDir, enableAutoUpdateTimer: false, enableStorageGuardTimer: false });
   daemon._cdp = cdp;
-  daemon.channelOrchestrator.services.markStarted();
+  const services = daemon.channelOrchestrator.services;
+  services.markStarted();
+  // Như lúc DaemonLoop.start của upstream khởi động (daemon-loop.mjs, sau _rebuildBundle): ảnh nền tắt trong cấu hình
+  // thì dịch vụ ảnh nền đứng yên; bật thì mở máy chủ studio của nó (cổng loopback của máy này, phát ảnh master mà
+  // đường truyền đổi sang blob: cho trang web, server/prismtransport.ts).
+  if (root.cdp.readConfig?.()?.features?.wallpaper === false) services._wallpaperStopped = true;
+  else void services.startWallpaperStudioServer?.()?.catch?.((e) => {
+    process.stderr.write(`[prism-daemon] không mở được máy chủ studio ảnh nền: ${e?.message ?? e}\n`);
+  });
   daemon.running = true;
   post({ t: "ready", pid: process.pid, home: process.env.HOME ?? "", configFile });
 }
@@ -343,8 +383,9 @@ function state() {
     home: process.env.HOME ?? "",
     sessions: reg ? reg.sessions.size : 0,
     sockets: sockets.size,
-    routes: Object.fromEntries([...routes].map(([n, r]) => [n, !r.held ? "forwarded"
-      : `held: ${r.why}${r.pass ? ` (đi tiếp: ${[...r.pass].join(", ")})` : ""}`])),
+    routes: Object.fromEntries([...routes].map(([n, r]) => [n, r.held
+      ? `held: ${r.why}${r.pass ? ` (đi tiếp: ${[...r.pass].join(", ")})` : ""}`
+      : r.when ? `forwarded (giữ: ${r.when.why})` : "forwarded"])),
     heldBindings: [...heldSeen.keys()].sort(),
     forwardedCalls: Object.fromEntries(forwardedSeen),
     refused: { exec: refused.exec.length, net: refused.net.length, listed: refused.listed ?? 0,

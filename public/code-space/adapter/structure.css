@@ -5,9 +5,12 @@
    có luật riêng thì luật của Prism thắng vì nạp sau. Không đặt phông chữ riêng: chữ theo phông và độ đậm gốc của
    Prism. */
 
+/* Màu nền cửa sổ nằm ở html/body, khung không tự tô nền (như chủ nhà gốc): hình nền của Prism (Ch7) là lớp cố định
+   z-index -1 ngay trên nền html, bật lên thì Prism làm body trong suốt và tô kính cho thanh bên, ô soạn; khung nào tự
+   tô nền đặc sẽ che mất hình nền. */
 html:has(.cs-root),html:has(.cs-root) body{height:100%;overflow:hidden;background:var(--background,#111)}
 .cs-root{position:fixed;inset:0;display:flex;flex-direction:column;color:var(--foreground,#eee);
-  background:var(--background,#111);font-family:var(--font-sans)}
+  font-family:var(--font-sans)}
 .cs-boot{background:#111}
 html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
 .cs-flex{flex:1}
@@ -53,7 +56,7 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
 .cs-foot-btn:hover,.cs-foot-btn[aria-expanded="true"],.cs-foot-btn[aria-pressed="true"]{background:var(--secondary)}
 
 /* aux-pane-split của chủ nhà là hàng ngang: cột chính bên trái, Prism Dock ghim (Ch20) gắn làm con cuối bên phải. */
-.cs-main{flex:1;min-width:0;display:flex;flex-direction:row;min-height:0;background:var(--background)}
+.cs-main{flex:1;min-width:0;display:flex;flex-direction:row;min-height:0}
 .cs-mainbody{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column}
 .cs-head{display:flex;align-items:center;gap:8px;height:52px;padding:0 12px 0 18px;flex:none}
 .cs-head-lead{flex:1;min-width:0;display:flex;align-items:center;gap:8px}

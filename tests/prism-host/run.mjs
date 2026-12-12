@@ -21,6 +21,8 @@ import { DIFF_CHECKS } from "./inline-diff-ch6.mjs";
 import { PERIODIC_CHECKS, PERIODIC_NA } from "./periodic-ch8.mjs";
 import { ENHANCER_CH15_CHECKS } from "./enhancer-ch15.mjs";
 import { ENHANCER_REST_CHECKS } from "./enhancer-ch16-26.mjs";
+import { MASCOT_CHECKS } from "./mascot-ch10.mjs";
+import { WALLPAPER_CHECKS, WALLPAPER_NA } from "./wallpaper-ch7.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, "../..");
@@ -33,10 +35,13 @@ const ONLY = (process.env.PRISM_CHECKS ?? "").split(",").filter(Boolean);
 // =diff: chỉ diff trong lượt (inline-diff-ch6.mjs, tạo một phiên Levitate có lượt sửa tệp); =core: chỉ checks.mjs;
 // =periodic: bảng chọn model với thanh mức và bảng tuần hoàn (periodic-ch8.mjs); =enhancer: lớp làm đẹp chủ nhà
 // (enhancer-ch15.mjs, enhancer-ch16-26.mjs: gập code, dải chấm lượt, Alt+↑/↓, menu chuột phải và lệnh /, bóng câu hỏi,
-// hostPerf, quầng chờ quyết định; tạo phiên Levitate nhiều lượt); mặc định: settings, dock và core.
+// hostPerf, quầng chờ quyết định; tạo phiên Levitate nhiều lượt); =mascot: linh vật, tàng thư, quán rượu
+// (mascot-ch10.mjs); =wallpaper: ảnh nền dựng sẵn, HUD, chế độ ngắm (wallpaper-ch7.mjs, /code chặn cổng loopback của
+// daemon như trang web thật); mặc định: settings, dock và core.
 const SUITE = process.env.PRISM_SUITE ?? "";
 const SUITES = { settings: SETTINGS_CHECKS, dock: DOCK_CHECKS, diff: DIFF_CHECKS, periodic: PERIODIC_CHECKS,
-  core: CHECKS, enhancer: [...ENHANCER_CH15_CHECKS, ...ENHANCER_REST_CHECKS] };
+  core: CHECKS, enhancer: [...ENHANCER_CH15_CHECKS, ...ENHANCER_REST_CHECKS], mascot: MASCOT_CHECKS,
+  wallpaper: WALLPAPER_CHECKS };
 const SUITE_CHECKS = SUITES[SUITE] ?? [...CHECKS, ...SETTINGS_CHECKS, ...DOCK_CHECKS];
 const TREE = path.join(ROOT, "vendor/obsidian-prism");
 const COPY = path.join(RUN, "obsidian-prism"), HOME = path.join(RUN, "home"), LOGS = path.join(RUN, "logs");
@@ -140,9 +145,10 @@ try {
       + (row.pass ? "" : `\n      replica ${JSON.stringify(row.replica).slice(0, 400)}\n      /code   `
         + JSON.stringify(row.code).slice(0, 400)));
   }
-  if (SUITE === "periodic") {
-    results.notApplicable = PERIODIC_NA;
-    for (const n of PERIODIC_NA) console.log(`bỏ    ${n.upstream.padEnd(32)} ${n.why}`);
+  const NA = { periodic: PERIODIC_NA, wallpaper: WALLPAPER_NA }[SUITE];
+  if (NA) {
+    results.notApplicable = NA;
+    for (const n of NA) console.log(`bỏ    ${n.upstream.padEnd(32)} ${n.why}`);
   }
   // Hai cửa sổ cùng một bản cài (cùng tài khoản): đổi cấu hình ở cửa sổ này, cửa sổ kia nhận qua lần giao của daemon,
   // không do trang tự hỏi định kỳ. Ở /code còn đếm các lần trang tự hỏi cấu hình (GET /api/code/prism ngoài SSE) trong

@@ -8,6 +8,8 @@
 //   - "bind": định nghĩa window.<tên>(chuỗi) như Runtime.addBinding (hàm gốc dạng native, chỉ nhận đúng một chuỗi),
 //     mỗi lần gọi gửi lên máy chủ theo thứ tự;
 //   - báo phiên Levitate đang mở trong tab (như daemon trên PC biết workspace của từng cửa sổ);
+//   - "masters": tạo URL blob: cho ảnh master của ảnh nền từ bản vendored cùng origin (trang web không tới được cổng
+//     loopback của máy chủ studio ảnh nền; đường truyền thay URL đó bằng URL blob: này);
 //   - một lần: chuyển cấu hình Prism cũ còn trong trình duyệt (khóa codePrism) vào config.json của tài khoản, rồi xóa.
 // Không có mã nào của Prism ở đây: mọi thứ Prism vẽ đều đến từ biểu thức daemon dựng bằng builder upstream.
 
@@ -61,6 +63,28 @@ const logPost = (e: unknown) => console.warn("[prism-host] không gửi được
 // crypto.getRandomValues có cả ở trang http không phải loopback (randomUUID thì không).
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b + 256).toString(16).slice(1))
   .join("");
+
+/** Ảnh master của ảnh nền trong bản vendored (cùng tệp máy chủ studio của Prism phát). */
+const MASTERS = "/code-space/prism/vendor/wallpaper/masters/";
+const MASTER_FILE = /^[A-Za-z0-9_-]{1,64}\.(?:avif|png|webp|jpe?g)$/;
+/** URL blob: đã tạo trong tài liệu này, theo tên tệp (sống tới khi trang tải lại). */
+const masterBlobs = new Map<string, Promise<string>>();
+function masterBlob(file: string): Promise<string> {
+  let p = masterBlobs.get(file);
+  if (!p) {
+    p = fetch(MASTERS + file, { credentials: "same-origin" }).then(async (r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return URL.createObjectURL(await r.blob());
+    });
+    // Lỗi thì lần sau thử lại (không giữ Promise hỏng).
+    p.catch((e: unknown) => {
+      masterBlobs.delete(file);
+      console.warn("[prism-host] không tải được ảnh master", file, e);
+    });
+    masterBlobs.set(file, p);
+  }
+  return p;
+}
 
 let started = false;
 /** Phiên đang mở trong tab; undefined: trang chưa báo. */
@@ -165,6 +189,15 @@ export function startPrismHost(onRefused?: (reason: string) => void) {
     };
     sendSession();
     migrateLegacy(H.tab, H.doc).catch(logPost);
+  });
+  es.addEventListener("masters", (ev) => {
+    const { req, files } = JSON.parse((ev as MessageEvent<string>).data) as { req: string; files: string[] };
+    const want = files.filter((f) => MASTER_FILE.test(f));
+    void Promise.allSettled(want.map(masterBlob)).then((rs) => {
+      const urls: Record<string, string> = {};
+      rs.forEach((r, i) => { if (r.status === "fulfilled") urls[want[i]] = r.value; });
+      return post({ k: "masters", tab: H.tab, doc: H.doc, req, urls });
+    }).catch(logPost);
   });
   es.addEventListener("bind", (ev) => define((JSON.parse((ev as MessageEvent<string>).data) as { name: string }).name));
   es.addEventListener("ev", (ev) => {

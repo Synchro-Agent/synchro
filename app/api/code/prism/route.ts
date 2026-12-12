@@ -7,9 +7,12 @@
 //   POST { k: "ret", id, s, t, v, e }            giá trị của một biểu thức (Runtime.evaluate trả về).
 //   POST { k: "ctx", tab, doc, session }         phiên Levitate đang mở trong tab (số phiên hoặc null).
 //   POST { k: "migrate", tab, doc, entries }     chuyển một lần cấu hình Prism cũ trong trình duyệt vào config.json.
+//   POST { k: "masters", tab, doc, req, urls }   URL blob: của ảnh master trang vừa tạo theo sự kiện SSE "masters"
+//        { req, files } (ảnh nền: thay URL loopback của máy chủ studio, xem server/prismtransport.ts).
 import { AuthError, handle, sameOrigin } from "../../../../server/authstore";
 import {
-  bindingCall, hostFor, MAX_POST_BYTES, migrateLegacy, setTargetSession, settleEval, transportState, type EvalResult,
+  bindingCall, hostFor, mastersReady, MAX_POST_BYTES, migrateLegacy, setTargetSession, settleEval, transportState,
+  type EvalResult,
 } from "../../../../server/prismtransport";
 import { acctDir, codeUser, ID, pageHost } from "../../../../server/prismroute";
 
@@ -113,6 +116,14 @@ export const POST = handle(async (req) => {
       throw new AuthError("Yêu cầu không hợp lệ.", 400);
     }
     return Response.json(await migrateLegacy(user.id, e as Record<string, unknown>));
+  }
+  if (b?.k === "masters") {
+    const tab = str(b.tab, 40), doc = str(b.doc, 40), r = str(b.req, 40), u = b.urls;
+    if (!ID.test(tab) || !ID.test(doc) || !ID.test(r) || !u || typeof u !== "object" || Array.isArray(u)
+      || Object.keys(u).length > 8) {
+      throw new AuthError("Yêu cầu không hợp lệ.", 400);
+    }
+    return Response.json({ ok: await mastersReady(user.id, { tab, doc, req: r, urls: u as Record<string, unknown> }) });
   }
   if (b?.k === "ret") {
     const id = str(b.id, 40), s = b.s;
