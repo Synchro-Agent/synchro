@@ -158,6 +158,13 @@ try {
   await T.bindingCall(uid, { tab: page.tab, doc: page.doc, name: "__agPrismOmniCall", payload: '{"id":1}' });
   ok(await until(async () => (await T.transportState(uid)).heldBindings.includes("__agPrismOmniCall")),
     "binding bị giữ ở tiến trình daemon được ghi lại");
+  // Cầu suy nghĩ: lưu khóa (save-config) vẫn bị giữ tới khi có kho khóa mã hóa theo tài khoản; get-config đi tiếp
+  // và được upstream trả lời, cần trang thật nên tests/prism-host (Xuất JSON khi bật dịch suy nghĩ) kiểm phần đó.
+  await sess.send("Runtime.addBinding", { name: "__agPrismThoughtCall" });
+  await T.bindingCall(uid, { tab: page.tab, doc: page.doc, name: "__agPrismThoughtCall",
+    payload: JSON.stringify({ id: 8, action: "save-config", input: {} }) });
+  ok(await until(async () => (await T.transportState(uid)).heldBindings.includes("__agPrismThoughtCall")),
+    "lưu khóa của cầu suy nghĩ vẫn bị giữ");
 
   console.log("4. script đầu tài liệu");
   const { identifier } = await sess.send("Page.addScriptToEvaluateOnNewDocument", { source: "window.__ndTest = 1;" });

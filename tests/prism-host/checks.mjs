@@ -150,13 +150,14 @@ export const CHECKS = [
     },
   },
   {
-    name: "i18n: 9 ngôn ngữ, chuẩn hóa mã, thuộc tính lang", upstream: "i18n-zero-flash-and-cache",
+    name: "i18n: 9 ngôn ngữ + tiếng Việt, chuẩn hóa mã, thuộc tính lang", upstream: "i18n-zero-flash-and-cache",
     run: async (tab) => {
       const r = await tab.ev(`(() => { const c = window.__agCsI18nCore; return { ids: [...c.SUPPORTED_LANG_IDS],
         norm: ['vi', 'zh', 'zh-TW', 'ja-JP', 'en-US', 'auto'].map((x) => c.normalizeLanguage(x)),
         lang: ['zh-CN', 'ja', 'en'].map((x) => c.htmlLangAttr(x)), cjk: c.isCjkLanguage('ko'),
         dur: c.formatDuration(65000, 'en') }; })()`);
-      return { ok: r.ids.length === 9, same: r };
+      // 9 ngôn ngữ của Prism cộng gói tiếng Việt chủ dự án cho thêm (12/12).
+      return { ok: r.ids.length === 10 && r.ids.includes("vi"), same: r };
     },
   },
   {

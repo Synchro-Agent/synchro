@@ -147,6 +147,122 @@ async function unfold(tab) {
   return await tab.ev(`${head}.getAttribute('aria-expanded')`);
 }
 
+// ── Thẻ Cài đặt của Prism (Ch9, settings-panel.js) trong hộp thoại Cài đặt của chủ nhà ─────────────────────────────
+// Cùng một chuỗi thao tác cho cả hai trang sau khi hộp thoại đã mở: gập/mở thẻ, bấm mục con, bấm nút của thẻ. Mục con
+// và trạng thái gập được settings-panel.js nhớ trong localStorage, nên mỗi trạng thái tự bấm tới đúng chỗ.
+const SEC = `document.getElementById('ag-cs-settings-sec')`;
+const inSec = (sel) => `${SEC}?.querySelector(${JSON.stringify(sel)})`;
+const CARD_SUBS = ["appearance", "interaction", "thought", "modules", "beta", "about", "all"];
+const PRESETS = ["ultra", "focus", "eco"];
+/** Cuộn phần tử của thẻ lên đầu vùng cuộn của hộp thoại (cùng chỗ trên hai trang). */
+const scrollCardTo = (tab, sel) => tab.ev(`(() => { const e = ${inSec(sel)}; if (!e) return false;
+  e.scrollIntoView({ block: 'start' }); return true; })()`);
+async function fold(tab) {
+  const head = `document.querySelector('.ag-cs-settings-fold-head')`;
+  if (!(await tab.ev(`!!${head}`))) return "không có trung tâm cài đặt của Prism trong hộp thoại";
+  if (await tab.ev(`${head}.getAttribute('aria-expanded') === 'true'`)) await clickExpr(tab, head, "đầu mục gập Prism");
+  await sleep(1200);
+  return await tab.ev(`${head}.getAttribute('aria-expanded')`);
+}
+async function cardSub(tab, sub) {
+  const unfolded = await unfold(tab);
+  await clickExpr(tab, inSec(`[data-ag-cs-subtab="${sub}"]`), "mục con " + sub);
+  await sleep(700);
+  const top = await scrollCardTo(tab, ".ag-cs-settings-topdeck");
+  return { unfolded, sub, top,
+    selected: await tab.ev(`${inSec(`[data-ag-cs-subtab="${sub}"]`)}?.getAttribute('aria-selected')`),
+    rows: await tab.ev(`${SEC}?.querySelectorAll('[data-ag-cs-row]:not([data-ag-cs-ext-owned])').length ?? 0`),
+    extRows: await tab.ev(`${SEC}?.querySelectorAll('[data-ag-cs-row][data-ag-cs-ext-owned]').length ?? 0`),
+    visibleRows: await tab.ev(`[...(${SEC}?.querySelectorAll('[data-ag-cs-row]') ?? [])]
+      .filter((r) => r.getClientRects().length).map((r) => r.getAttribute('data-ag-cs-row'))`) };
+}
+/** Cấu hình Prism trong trang lúc này (để trả lại sau các trạng thái đổi cấu hình). */
+const cfgNow = (tab) => tab.ev(`JSON.parse(JSON.stringify(${api}?.getState?.()?.cfg || {}))`);
+/** Trả các khóa về giá trị cũ bằng một patch-batch qua binding cài đặt (lối saveSettingsBatch của thẻ dùng). */
+export async function restoreCfg(tab, saved) {
+  const now = await cfgNow(tab);
+  const entries = {};
+  for (const [k, v] of Object.entries(saved ?? {})) if (JSON.stringify(now[k]) !== JSON.stringify(v)) entries[k] = v;
+  if (!Object.keys(entries).length) return [];
+  await tab.ev(`window.__agPrismSetting(${JSON.stringify(JSON.stringify({ action: "patch-batch", entries }))})`);
+  const back = await tab.until(`(() => { const c = ${api}?.getState?.()?.cfg || {};
+    return Object.entries(${JSON.stringify(entries)})
+      .every(([k, v]) => JSON.stringify(c[k]) === JSON.stringify(v)); })()`,
+  20000);
+  if (!back) console.warn("[prism-ref] không trả lại được cấu hình", Object.keys(entries));
+  return Object.keys(entries);
+}
+async function cardPreset(tab, ctx, p) {
+  const sub = await cardSub(tab, "appearance");
+  ctx.savedCfg = await cfgNow(tab);
+  await clickExpr(tab, inSec(`[data-ag-cs-preset="${p}"]`), "cấu hình cảnh " + p);
+  const applied = await tab.until(`${inSec(`[data-ag-cs-preset="${p}"]`)}?.getAttribute('data-active') === '1'`, 15000);
+  await sleep(1500);
+  await scrollCardTo(tab, ".ag-cs-settings-topdeck");
+  await parkMouse(tab);
+  await sleep(600);
+  const c = await cfgNow(tab);
+  return { ...sub, preset: p, applied: Boolean(applied),
+    cfg: { motionLevel: c.motionLevel, targetFps: c.targetFps, mascot: c.mascot, ambientIntensity: c.ambientIntensity,
+      sidebarCompact: c.sidebarCompact, smoothCaret: c.smoothCaret, homeRipple: c.homeRipple } };
+}
+async function cardMascotStage(tab) {
+  const sub = await cardSub(tab, "interaction");
+  await clickExpr(tab, inSec("[data-ag-mascot-stage-open]"), "nút mở sân khấu linh vật");
+  const open = await tab.until(`(() => { const v = ${inSec("[data-ag-mascot-stage-view]")};
+    return !!v && v.getClientRects().length > 0; })()`, 15000);
+  await sleep(2500);
+  await parkMouse(tab);
+  return { ...sub, stageOpen: Boolean(open) };
+}
+async function cardExport(tab) {
+  const sub = await cardSub(tab, "about");
+  await scrollCardTo(tab, ".ag-cs-cfg-footer");
+  await sleep(400);
+  const t0 = Date.now();
+  await clickExpr(tab, inSec('[data-ag-cs-cfg-action="export"]'), "nút Xuất JSON");
+  // Ô trạng thái hiện sẵn dòng gợi ý; xuất xong thì thẻ đặt data-tone="ok" và câu "đã xuất".
+  const status = `${inSec("[data-ag-cs-cfg-status]")}?.textContent?.trim() || ''`;
+  const done = await tab.until(`${inSec("[data-ag-cs-cfg-status]")}?.getAttribute('data-tone') === 'ok'`, 40000);
+  const ms = Date.now() - t0;
+  await sleep(600);
+  await parkMouse(tab);
+  return { ...sub, done: Boolean(done), ms, status: await tab.ev(status),
+    tone: await tab.ev(`${inSec("[data-ag-cs-cfg-status]")}?.getAttribute('data-tone')`) };
+}
+async function cardUpdate(tab) {
+  const sub = await cardSub(tab, "about");
+  await scrollCardTo(tab, "[data-ag-cs-about]");
+  await sleep(400);
+  await clickExpr(tab, inSec("[data-ag-cs-repo-sync]"), "nút Đồng bộ");
+  await clickExpr(tab, inSec("[data-ag-cs-update-check]"), "nút Kiểm tra cập nhật");
+  const chip = (sel) => `({ status: ${inSec(sel)}?.getAttribute('data-status'),
+    text: ${inSec(sel)}?.textContent?.trim() })`;
+  const settled = await tab.until(`${inSec("[data-ag-cs-repo-status]")}?.getAttribute('data-status') !== 'idle'
+    && ${inSec("[data-ag-cs-update-status]")}?.getAttribute('data-status') !== 'idle'
+    && !${inSec("[data-ag-cs-update-check]")}?.disabled`, 30000);
+  // Bấm Gỡ cài đặt chỉ mở hộp xác nhận (chưa gọi daemon); không bấm Xác nhận: trên bản tham chiếu đó là gỡ thật.
+  await clickExpr(tab, inSec("[data-ag-cs-uninstall]"), "nút Gỡ cài đặt");
+  await sleep(800);
+  await scrollCardTo(tab, "[data-ag-cs-about]");
+  await parkMouse(tab);
+  await sleep(600);
+  return { ...sub, settled: Boolean(settled), repo: await tab.ev(chip("[data-ag-cs-repo-status]")),
+    update: await tab.ev(chip("[data-ag-cs-update-status]")),
+    uninstallBox: await tab.ev(`!${inSec("[data-ag-cs-uninstall-box]")}?.hidden`) };
+}
+/** Trạng thái của thẻ, chạy sau khi hộp thoại Cài đặt đã mở (cùng cho replica và /code). */
+const CARD_STEPS = {
+  "settings-card-folded": (tab) => fold(tab).then((expanded) => ({ expanded })),
+  ...Object.fromEntries(CARD_SUBS.map((s) => [`settings-card-${s}`, (tab) => cardSub(tab, s)])),
+  ...Object.fromEntries(PRESETS.map((p) => [`settings-scene-preset-${p}`, (tab, ctx) => cardPreset(tab, ctx, p)])),
+  "settings-mascot-stage": (tab) => cardMascotStage(tab),
+  "settings-export": (tab) => cardExport(tab),
+  "settings-update-standalone": (tab) => cardUpdate(tab),
+};
+/** Sau khi chụp: trạng thái cấu hình cảnh trả cấu hình về như trước (các trạng thái sau bắt đầu cùng chỗ). */
+const afterPreset = async (tab, ctx) => ({ restored: await restoreCfg(tab, ctx.savedCfg) });
+
 // ── Replica gốc (workbench/replica.html) ─────────────────────────────────────────────────────────────────────────
 const RB = "http://127.0.0.1:3390/";
 // ctx.replicaTab(url) do bộ chạy cấp: tab mới đã mở url; bộ chạy chụp ctx.tab rồi đóng nó.
@@ -199,7 +315,15 @@ async function replicaHostTab(ctx, qs) {
   return { ...go, unfolded, prismGroup: "interaction", groupShown: group };
 }
 
+// Mỗi bước thẻ: mở hộp thoại như settings-dialog-open rồi làm bước của thẻ; bước đổi cấu hình mang .after để bộ chạy
+// trả cấu hình lại sau khi chụp.
+const withAfter = (name, fn) => (name.startsWith("settings-scene-preset-")
+  ? Object.assign(fn, { after: afterPreset }) : fn);
 export const REPLICA = {
+  ...Object.fromEntries(Object.entries(CARD_STEPS).map(([n, step]) => [n, withAfter(n, async (ctx) => {
+    const go = await openReplicaSettings(ctx);
+    return { ...go, card: await step(ctx.tab, ctx) };
+  })])),
   ...Object.fromEntries(SYN_TABS.map((k) => [`settings-host-tab-${k}`, (ctx) => replicaHostTab(ctx)])),
   // Nền sáng của chủ nhà: nhóm cài đặt Prism / mục Phiên của Synchro.
   "settings-host-tab-sessions-light": (ctx) => replicaHostTab(ctx, "?theme=light&prism=1"),
@@ -262,6 +386,10 @@ async function levitateHostTab(tab, ctx, k, theme) {
 }
 
 export const LEVITATE = {
+  ...Object.fromEntries(Object.entries(CARD_STEPS).map(([n, step]) => [n, withAfter(n, async (tab, ctx) => {
+    const go = await openLevitateSettings(tab, ctx);
+    return { ...go, card: await step(tab, ctx) };
+  })])),
   ...Object.fromEntries(SYN_TABS.map((k) => [`settings-host-tab-${k}`, (tab, ctx) => levitateHostTab(tab, ctx, k)])),
   "settings-host-tab-sessions-light": (tab, ctx) => levitateHostTab(tab, ctx, "sessions", "light"),
   "home-dark": (tab, ctx) => levitateGo(tab, ctx, "dark"),

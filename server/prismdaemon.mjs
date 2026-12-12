@@ -81,6 +81,14 @@ const HELD = new Map([
   ["SIDEBAR_BINDING", "Chat Beta của thanh bên cần chủ nhà live tương ứng"],
 ]);
 
+// Trong binding bị giữ, các hành động chỉ đọc / dọn dữ liệu cục bộ của chính tài khoản vẫn đi vào phần xử lý của
+// upstream, vì bề mặt khác của Prism chờ chúng (nút Xuất JSON của thẻ Cài đặt đọc cấu hình dịch suy nghĩ qua get-config
+// và chờ tới 25 giây nếu không ai trả lời). Các hành động lưu khóa hay gọi mô hình (save-config, fetch-models,
+// test-connection, diagnose, translate-stream) vẫn bị giữ tới khi có kho khóa mã hóa theo tài khoản.
+const HELD_PASS = new Map([
+  ["THOUGHT_BINDING", new Set(["get-config", "get-cache", "cache-stats", "clear-cache", "cancel-translate"])],
+]);
+
 let daemon = null;
 let routes = new Map();
 const heldSeen = new Map();
@@ -118,6 +126,18 @@ class IpcSocket {
 const sockets = new Map();
 let sidSeq = 0;
 
+/** Tên hành động trong payload của một binding (cùng cách đọc như handleThoughtBinding của upstream). */
+function bindingAction(payload) {
+  if (typeof payload !== "string") return "";
+  try {
+    const p = JSON.parse(payload);
+    return String(p?.action || p?.input?.action || "get-config");
+  } catch (e) {
+    process.stderr.write(`[prism-daemon] payload binding không đọc được, coi như bị giữ: ${e}\n`);
+    return "";
+  }
+}
+
 /** Tin CDP từ tab tới phiên sid. Binding bị giữ thì dừng ở đây (ghi nhận), như daemon chưa đăng ký xử lý nó. */
 function deliver(sid, data) {
   const s = sockets.get(sid);
@@ -127,9 +147,10 @@ function deliver(sid, data) {
     try { m = JSON.parse(data); } catch (e) { process.stderr.write(`[prism-daemon] tin CDP hỏng: ${e}\n`); return; }
     const name = String(m?.params?.name ?? "");
     const route = routes.get(name);
-    const seen = route?.held ? heldSeen : forwardedSeen;
+    const held = Boolean(route?.held) && !route.pass?.has(bindingAction(m?.params?.payload));
+    const seen = held ? heldSeen : forwardedSeen;
     seen.set(name, (seen.get(name) ?? 0) + 1);
-    if (!route || route.held) return;
+    if (!route || held) return;
   }
   s.fire("message", { data });
 }
@@ -203,7 +224,7 @@ async function init(o) {
   for (const src of [root.cdp, constants]) {
     for (const [k, name] of Object.entries(src)) {
       if (!k.endsWith("_BINDING") || typeof name !== "string") continue;
-      routes.set(name, { key: k, held: HELD.has(k), why: HELD.get(k) ?? "" });
+      routes.set(name, { key: k, held: HELD.has(k), why: HELD.get(k) ?? "", pass: HELD_PASS.get(k) ?? null });
     }
   }
   const cdp = {
@@ -253,7 +274,8 @@ function state() {
     home: process.env.HOME ?? "",
     sessions: reg ? reg.sessions.size : 0,
     sockets: sockets.size,
-    routes: Object.fromEntries([...routes].map(([n, r]) => [n, r.held ? `held: ${r.why}` : "forwarded"])),
+    routes: Object.fromEntries([...routes].map(([n, r]) => [n, !r.held ? "forwarded"
+      : `held: ${r.why}${r.pass ? ` (đi tiếp: ${[...r.pass].join(", ")})` : ""}`])),
     heldBindings: [...heldSeen.keys()].sort(),
     forwardedCalls: Object.fromEntries(forwardedSeen),
     refused: { exec: refused.exec.length, net: refused.net.length, last: [...refused.exec, ...refused.net].slice(-20) },

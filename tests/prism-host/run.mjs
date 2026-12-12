@@ -15,6 +15,7 @@ import path from "node:path";
 import { launch, openChrome, sleep, waitHttp, writeHostPortFile } from "../prism-ref/lib.mjs";
 import { PRISM_READY, settlePrism } from "../prism-ref/states.mjs";
 import { CHECKS } from "./checks.mjs";
+import { SETTINGS_CHECKS } from "./settings-ch9.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, "../..");
@@ -23,6 +24,10 @@ const UP = process.env.PRISM_UPSTREAM ?? path.join(WORK, "refs/obsidian-prism");
 const RUN = process.env.PRISM_RUN ?? path.join(WORK, "refs-run-host");
 const BASE = process.env.SYNCHRO_URL ?? "http://localhost:3300";
 const ONLY = (process.env.PRISM_CHECKS ?? "").split(",").filter(Boolean);
+// PRISM_SUITE=settings: chỉ các mục của thẻ Cài đặt (settings-ch9.mjs); =core: chỉ checks.mjs; mặc định: cả hai.
+const SUITE = process.env.PRISM_SUITE ?? "";
+const SUITE_CHECKS = SUITE === "settings" ? SETTINGS_CHECKS
+  : SUITE === "core" ? CHECKS : [...CHECKS, ...SETTINGS_CHECKS];
 const TREE = path.join(ROOT, "vendor/obsidian-prism");
 const COPY = path.join(RUN, "obsidian-prism"), HOME = path.join(RUN, "home"), LOGS = path.join(RUN, "logs");
 const GUARD = path.join(ROOT, "tests/prism-ref/net-guard.mjs");
@@ -101,7 +106,7 @@ try {
     code: await tabOf(chrome, BASE + "/code", `!!document.querySelector('[data-testid="cs-editor"]')`, cookie),
   };
   results.channelsAtStart = { replica: sides.replica.channels, code: sides.code.channels };
-  for (const c of CHECKS) {
+  for (const c of SUITE_CHECKS) {
     if (ONLY.length && !ONLY.includes(c.upstream)) continue;
     const row = { name: c.name, upstream: c.upstream };
     for (const [side, tab] of Object.entries(sides)) {

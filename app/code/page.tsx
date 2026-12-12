@@ -30,6 +30,9 @@ export default async function Page() {
     <script dangerouslySetInnerHTML={{ __html: HOST_THEME_BOOT }} />
     {/* Bố cục khung (của Synchro) nạp trước style.css của Prism, để màu và chữ của Prism thắng ở chỗ trùng. */}
     <link rel="stylesheet" href="/code-space/adapter/structure.css" precedence="default" />
+    {/* Phông chữ là phần chủ nhà cấp cho Prism: style.css của Prism chỉ gọi tên họ phông, nên thiếu tệp thì thẻ Cài
+        đặt, Dock… rơi về phông hệ thống. Bản tự lưu trữ, không gọi máy chủ phông ngoài. */}
+    <link rel="stylesheet" href="/code-space/fonts/fonts.css" precedence="default" />
     <CodeSpace boot={boot} />
   </>;
 }

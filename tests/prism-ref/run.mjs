@@ -265,6 +265,9 @@ try {
   // tạm, và Chrome ẩn chỉ cho ghi khi trang đang có tiêu điểm, nên không cấp thì kết quả hai bên tùy thời điểm.
   await chrome.browser.send("Browser.grantPermissions",
     { permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
+  // Nút Xuất JSON của thẻ Cài đặt tải tệp: tệp vào thư mục của lần chạy, không vào thư mục Tải về của máy.
+  await chrome.browser.send("Browser.setDownloadBehavior",
+    { behavior: "allow", downloadPath: path.join(RUN, "downloads"), eventsEnabled: false });
   log("Chrome cổng", chrome.port);
 
   // 4. periodic-demo.html trước khi có bộ tiêm (trang độc lập, chủ nhà giả riêng).
@@ -344,6 +347,7 @@ try {
         try {
           const r = await go(ctx);
           results.states[name] = { goc: { step: r, prism: await shoot(ctx.tab, name, "goc") } };
+          if (go.after) results.states[name].goc.after = await go.after(ctx.tab, ctx);
         } catch (e) {
           results.states[name] = { goc: "lỗi: " + e.message };
           console.error("[prism-ref] replica", name, e);
@@ -359,6 +363,7 @@ try {
           const r = await go(code, ctx);
           const shot = await shoot(code, name, "levitate");
           const levitate = { step: r, prism: shot, errors: takeErrors(code) };
+          if (go.after) levitate.after = await go.after(code, ctx);
           results.states[name] = { ...results.states[name], levitate };
         } catch (e) {
           results.states[name] = { ...results.states[name], levitate: "lỗi: " + e.message };
