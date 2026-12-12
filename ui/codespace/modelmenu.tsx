@@ -207,11 +207,18 @@ export function ModelMenu({ model, setModel, say, sid }: {
   // Các model trong bảng cùng mức nỗ lực của nhóm, cho bốn tầng React mà thanh mức của Prism đọc (hoststore.tsx).
   const fiberModels = useMemo(() => groups.flatMap((p) => p.models.filter((x) => allowsModel(allowed, x.key))
     .map((x) => ({ key: x.key, name: x.name, efforts: effortsFor(p.kind) }))), [groups, allowed]);
+  // Các trưởng nhóm của hàng Orchestra (đúng các hàng trong menu con của nó), cho orchestratorPlanners của Prism.
+  const fiberLeads = useMemo(() => {
+    const leads = groups.filter((p) => p.code?.coding).flatMap((p) => p.models
+      .filter((x) => allowsModel(allowed, x.key))
+      .map((x) => ({ key: x.key, name: x.name, efforts: effortsFor(p.kind) })));
+    return leads.length >= 2 ? leads : [];
+  }, [groups, allowed]);
   // Prism gọi cùng một hàm cho hai việc: kéo thanh mức (cùng model, đổi mức) và bấm hàng model khác (kèm mức nó tự
   // chọn cho hàng đó). Đang để mức Tự động thì đổi model giữ nguyên Tự động, chỉ kéo thanh mới đặt mức cụ thể.
-  const pickBoth = (k: string, e: string, keepOpen: boolean) => {
+  const pickBoth = (k: string, e: string, keepOpen: boolean, asTeam = false) => {
     const keepAuto = auto && k !== model;
-    pick(k, false, keepOpen);
+    pick(k, asTeam, keepOpen);
     if (!keepAuto) setEffort(e);
   };
   const cur = rows.find((r) => r.x.key === model);
@@ -220,7 +227,12 @@ export function ModelMenu({ model, setModel, say, sid }: {
   const showEff = !(model === AUTO && auto);
   const title = isTeam ? `Orchestra ${name}${showEff ? ` ${effLabel(model)}` : ""}`
     : `${name}${showEff ? ` ${effLabel(model)}` : ""}`;
+  // Bốn tầng React của bảng chọn bọc cả nút chọn, như chủ nhà gốc: Prism đọc danh sách model, mức và trưởng nhóm từ
+  // chính nút chọn (bảng tuần hoàn khi nhấn giữ, huy hiệu phím nhỏ) chứ không chỉ khi bảng đang mở.
   return (
+    <ModelFiber models={fiberModels} leads={fiberLeads} model={model} effort={auto ? "medium" : eff} sid={sid}
+      open={open} setOpen={setOpen} pick={pickBoth} team={isTeam} pickTeam={(keep) => pick(model, true, keep)}
+      pickLead={(k, e, keep) => pickBoth(k, e, keep, true)}>
     <div ref={ref} className="cs-pop-anchor">
       <button type="button" data-testid="model-selector-trigger" className="cs-chip cs-mtrig" aria-haspopup="menu"
         aria-expanded={open} data-model-label={title} aria-label={tf("Chọn model, đang dùng: {name}", { name: title })}
@@ -237,8 +249,6 @@ export function ModelMenu({ model, setModel, say, sid }: {
       </button>
       {open && (
         <Popper anchor={ref}><div role="menu" aria-label={tr("Chọn model")} className="agy-overlay cs-overlay">
-          <ModelFiber models={fiberModels} model={model} effort={auto ? "medium" : eff} sid={sid} open={open}
-            setOpen={setOpen} pick={pickBoth} team={isTeam} pickTeam={(keep) => pick(model, true, keep)}>
           <div data-testid="model-selector-panel" className="cs-mpanel">
             <div ref={list} className="cs-mlist">
               {!loaded && <div className="cs-menu-note" role="status">{tr("Đang tải danh sách model…")}</div>}
@@ -283,10 +293,10 @@ export function ModelMenu({ model, setModel, say, sid }: {
             </div>
             {!none && <Foot model={model} kind={kind} cur={cur?.p} sub={sub} />}
           </div>
-          </ModelFiber>
         </div></Popper>
       )}
     </div>
+    </ModelFiber>
   );
 }
 

@@ -7,10 +7,11 @@
 //   retrieveUserQuotaSummary) trên một Provider của cây React, như chủ nhà gốc: renderer-rpc-adapter.mjs và
 //   home-studio-panel.js của Prism tìm nó để đọc bản ghi mức dùng; mỗi phương thức hỏi /api/code/prism/ls
 //   (server/prismls.ts dựng từ bản ghi lượt chạy của Synchro);
-// - bốn tầng của bảng chọn model (bảng, popover, hội thoại, toàn cục) cho thanh mức nỗ lực và bảng chọn model của Prism.
+// - bốn tầng của bảng chọn model (bảng, popover, hội thoại, toàn cục) bọc cả nút chọn lẫn bảng, cho thanh mức nỗ lực
+//   và bảng tuần hoàn của Prism (bảng tuần hoàn đọc danh sách model từ chính nút chọn).
 // Mã hội thoại Prism thấy là GUID suy ra từ mã phiên (shared/prismid.ts), vì Prism bỏ qua mọi mã không phải GUID.
 // Mọi giá trị lấy từ dữ liệu sẵn có của Levitate (người dùng, phiên, danh sách model đã có); không thêm việc mới nào.
-import { createContext, use, useEffect, useMemo, useRef } from "react";
+import { createContext, use, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { cascadeOf } from "../../shared/prismid";
 
 type Summary = { status: number; notFullyIdle: boolean; hasActivity: boolean; hasError: boolean;
@@ -103,18 +104,24 @@ export function HostStore({ children }: { store: HostStoreApi; children: React.R
 
 // ---------------------------------------------------------------- bảng chọn model
 
-export type ModelOpt = { label: string; model: string; effort: string; key: string; isOrchestrator: boolean };
+export type ModelOpt = {
+  label: string; model: string; value: string; effort: string; key: string; isOrchestrator: boolean;
+};
 // Hàng Orchestra của bảng chọn: như lựa chọn "Orchestrator" của chủ nhà gốc (nhãn có chữ Orchestrator, Prism nhận ra
-// bằng nhãn), không có mức nỗ lực riêng nên thanh mức của Prism ẩn khi nó đang được chọn. Nhãn là mã Prism đọc, không
-// phải chữ hiện cho người dùng (bảng chọn ghi "Orchestra"), nên không qua bản dịch.
+// bằng nhãn). Nhãn là mã Prism đọc, không phải chữ hiện cho người dùng (bảng chọn ghi "Orchestra"), nên không qua bản
+// dịch.
 const ORCH_ID = { id: "Orchestrator" } as const;
 const TEAM: ModelOpt = {
-  label: ORCH_ID.id, model: "levitate-orchestra", effort: "", key: "", isOrchestrator: true,
+  label: ORCH_ID.id, model: "levitate-orchestra", value: "levitate-orchestra", effort: "", key: "",
+  isOrchestrator: true,
 };
+// Lựa chọn trưởng nhóm đang dùng của hàng Orchestra, như orchestratorPick của chủ nhà gốc: model là lựa chọn đang
+// chọn, select đổi trưởng nhóm (và mức của nó) bằng đúng hàm chọn trưởng nhóm của bảng Levitate.
+type OrchPick = { model: ModelOpt | null; select: (value: unknown, opt?: unknown) => void };
 type PanelValue = {
   effortIndex: Map<string, ModelOpt[]>; modelOptions: ModelOpt[]; selectedModel: ModelOpt | null;
-  orchestratorPlanners: ModelOpt[]; orchestratorDefaultPlanner: null; orchestratorPlannerIndex: Map<string, ModelOpt[]>;
-  groups: never[];
+  orchestratorPlanners: ModelOpt[]; orchestratorDefaultPlanner: ModelOpt | null;
+  orchestratorPlannerIndex: Map<string, ModelOpt[]>; orchestratorPick: OrchPick | null; groups: never[];
 };
 const PanelCtx = createContext<PanelValue | null>(null);
 const GlobalCtx = createContext<object | null>(null);
@@ -122,44 +129,82 @@ const GlobalCtx = createContext<object | null>(null);
 const EFF: Record<string, string> = { low: "low", medium: "medium", high: "high", extra: "xhigh", max: "max" };
 const BACK: Record<string, string> = { low: "low", medium: "medium", high: "high", xhigh: "extra", max: "max" };
 
+type FiberModel = { key: string; name: string; efforts: readonly string[] };
+
+/** Các lựa chọn "Tên (mức)" của từng model như danh sách lựa chọn của chủ nhà gốc, và bảng tra theo tên / nhãn. */
+function optionsOf(models: FiberModel[], orch: boolean) {
+  const options: ModelOpt[] = [];
+  const index = new Map<string, ModelOpt[]>();
+  for (const m of models) {
+    const group = m.efforts.filter((e) => EFF[e]).map((e) => ({
+      label: `${m.name} (${EFF[e]})`, model: `${m.key}-${EFF[e]}`, value: `${m.key}-${EFF[e]}`, effort: EFF[e],
+      key: m.key, isOrchestrator: orch,
+    }));
+    options.push(...group);
+    index.set(m.name, group);
+    for (const o of group) index.set(o.label, group);
+  }
+  return { options, index };
+}
+const pickIn = (opts: ModelOpt[], key: string, effort: string) => {
+  const g = opts.filter((o) => o.key === key);
+  return g.find((o) => o.effort === EFF[effort]) ?? g.find((o) => o.effort === "medium") ?? g[0] ?? null;
+};
+
 function ConvLayer({ children }: { conversationId: string; placement: string; children: React.ReactNode }) {
   return <>{children}</>;
 }
 function PopLayer({ children }: {
   open: boolean; setIsOpen: (v: boolean) => void; setSelectedModel: (m: unknown) => void; modelOptions: ModelOpt[];
-  selectedModel: ModelOpt | null; children: React.ReactNode;
+  children: React.ReactNode;
 }) {
   return <>{children}</>;
 }
 
-/** Bốn tầng quanh model-selector-panel (bảng → popover → hội thoại → toàn cục, như replica.js). models: các model
- *  đang hiện trong bảng cùng các mức nỗ lực của nó; pick đổi model và mức bằng đúng hàm chọn của bảng Levitate. */
-export function ModelFiber({ models, model, effort, sid, open, setOpen, pick, team, pickTeam, children }: {
-  models: { key: string; name: string; efforts: readonly string[] }[]; model: string; effort: string;
+/** Một đối tượng cố định cho suốt đời thành phần, nội dung thay bằng giá trị mới sau mỗi lần vẽ (useLayoutEffect: chỉ
+ *  giá trị đã vẽ xong). Cây React của Levitate sâu hơn 80 tầng tính từ nút chọn, quá giới hạn Prism đi ngược để biết
+ *  fiber gắn trên nút là bản hiện hành hay bản thay thế (getReactFiber), nên sau khi vẽ lại Prism có thể đọc bản cũ.
+ *  Cả hai bản cùng trỏ tới đối tượng cố định này nên vẫn đọc được lựa chọn hiện tại. */
+function useLive<T extends object>(fresh: T): T {
+  const box = useRef<T | null>(null);
+  if (!box.current) box.current = { ...fresh };
+  useLayoutEffect(() => { Object.assign(box.current as T, fresh); });
+  return box.current;
+}
+/** Mảng cố định, phần tử thay tại chỗ sau mỗi lần vẽ (cùng lý do với useLive). */
+function useLiveArray<T>(fresh: T[]): T[] {
+  const box = useRef<T[] | null>(null);
+  if (!box.current) box.current = [...fresh];
+  useLayoutEffect(() => { (box.current as T[]).splice(0, (box.current as T[]).length, ...fresh); });
+  return box.current;
+}
+
+/** Bốn tầng quanh nút chọn model và bảng chọn (bảng → popover → hội thoại → toàn cục, như replica.js), bọc cả nút chọn
+ *  như cây React của chủ nhà gốc: thanh mức nỗ lực, bảng tuần hoàn và huy hiệu phím nhỏ của Prism đi ngược fiber từ
+ *  chính nút chọn. models: các model đang hiện trong bảng cùng các mức nỗ lực của nó; leads: các model được làm trưởng
+ *  nhóm Orchestra (hàng trong menu con của hàng Orchestra); pick / pickLead / pickTeam là đúng các hàm chọn của bảng
+ *  Levitate. */
+export function ModelFiber({ models, leads, model, effort, sid, open, setOpen, pick, team, pickTeam, pickLead,
+  children }: {
+  models: FiberModel[]; leads: FiberModel[]; model: string; effort: string;
   sid: number | null; open: boolean; setOpen: (v: boolean) => void;
   pick: (key: string, effort: string, keepOpen: boolean) => void;
-  team: boolean; pickTeam: (keepOpen: boolean) => void; children: React.ReactNode;
+  team: boolean; pickTeam: (keepOpen: boolean) => void;
+  pickLead: (key: string, effort: string, keepOpen: boolean) => void; children: React.ReactNode;
 }) {
   const { options, index } = useMemo(() => {
-    const options: ModelOpt[] = [];
-    const index = new Map<string, ModelOpt[]>();
-    for (const m of models) {
-      const group = m.efforts.filter((e) => EFF[e]).map((e) => ({
-        label: `${m.name} (${EFF[e]})`, model: `${m.key}-${EFF[e]}`, effort: EFF[e], key: m.key,
-        isOrchestrator: false as const,
-      }));
-      options.push(...group);
-      index.set(m.name, group);
-      for (const o of group) index.set(o.label, group);
-    }
-    options.push(TEAM);
-    return { options, index };
+    const o = optionsOf(models, false);
+    return { options: [...o.options, TEAM], index: o.index };
   }, [models]);
-  const selected = useMemo(() => {
-    if (team) return TEAM;
-    const g = options.filter((o) => o.key === model);
-    return g.find((o) => o.effort === EFF[effort]) ?? g.find((o) => o.effort === "medium") ?? g[0] ?? null;
-  }, [options, model, effort, team]);
+  const planners = useMemo(() => optionsOf(leads, true), [leads]);
+  const selected = useMemo(() => (team ? TEAM : pickIn(options, model, effort)), [options, model, effort, team]);
+  // Trưởng nhóm đang dùng: model đang chọn khi Orchestra bật (bảng Levitate giữ trưởng nhóm ở model đang chọn), không
+  // thì trưởng nhóm mặc định của hàng Orchestra (model viết code đầu tiên, như hàng Orchestra hiện khi chưa chọn).
+  const lead = useMemo(() => {
+    const def = planners.options.length ? pickIn(planners.options, planners.options[0].key, "medium") : null;
+    const cur = team ? pickIn(planners.options, model, effort) : null;
+    return { def, cur: cur ?? def };
+  }, [planners, team, model, effort]);
   // Prism gọi hàm chọn của chủ nhà khi kéo thanh mức hay bấm một hàng model; bảng giữ mở trừ khi Prism báo đóng
   // (keepOpen === false), như khi chủ nhà gốc chọn mà không đóng bảng.
   const choose = useMemo(() => (m: unknown, keepOpen = true) => {
@@ -168,22 +213,38 @@ export function ModelFiber({ models, model, effort, sid, open, setOpen, pick, te
     const o = options.find((x) => x.label === label);
     if (o) pick(o.key, BACK[o.effort] ?? "medium", keepOpen !== false);
   }, [options, pick, pickTeam]);
-  const panel = useMemo<PanelValue>(() => ({
-    effortIndex: index, modelOptions: options, selectedModel: selected, orchestratorPlanners: [],
-    orchestratorDefaultPlanner: null, orchestratorPlannerIndex: new Map(), groups: [],
-  }), [index, options, selected]);
-  const global = useMemo(() => ({
+  // Prism truyền value của lựa chọn (hay chính lựa chọn); chọn trưởng nhóm giữ bảng mở như menu con của chủ nhà.
+  const selectLead = (value: unknown, opt?: unknown) => {
+    const want = (opt as ModelOpt | undefined)?.value ?? value;
+    const o = planners.options.find((x) => x.value === want || x.label === want || x.model === want);
+    if (o) pickLead(o.key, BACK[o.effort] ?? "medium", true);
+  };
+  const leadRef = useRef(selectLead);
+  useLayoutEffect(() => { leadRef.current = selectLead; });
+  const livePick = useLive<OrchPick>({ model: lead.cur, select: (v, o) => leadRef.current(v, o) });
+  const orchPick = planners.options.length ? livePick : null;
+  // Lựa chọn đang dùng chỉ nằm ở tầng bảng (đối tượng cố định, xem useLive); tầng popover không mang selectedModel vì
+  // props của nó là đối tượng mới mỗi lần vẽ và Prism đọc tầng popover trước tầng bảng.
+  const liveOptions = useLiveArray(options);
+  const panel = useLive<PanelValue>({
+    effortIndex: index, modelOptions: liveOptions, selectedModel: selected, orchestratorPlanners: planners.options,
+    orchestratorDefaultPlanner: lead.def, orchestratorPlannerIndex: planners.index, orchestratorPick: orchPick,
+    groups: [],
+  });
+  const chooseRef = useRef(choose);
+  useLayoutEffect(() => { chooseRef.current = choose; });
+  const global = useLive({
     // Thứ tự tham số như chủ nhà gốc: nhãn, mã hội thoại, có giữ bảng mở không.
     setModelConfigByLabelForConversation: (label: string, _cid?: string, keepOpen?: boolean) =>
-      choose(label, keepOpen),
-    modelOptions: options, orchestratorPlanners: [], orchestratorDefaultPlanner: null,
-    orchestratorPlannerIndex: new Map(),
-  }), [choose, options]);
+      chooseRef.current(label, keepOpen),
+    modelOptions: liveOptions, orchestratorPlanners: planners.options, orchestratorDefaultPlanner: lead.def,
+    orchestratorPlannerIndex: planners.index,
+  });
+  const setSelected = useMemo(() => (m: unknown) => chooseRef.current(m, false), []);
   return (
     <GlobalCtx value={global}>
       <ConvLayer conversationId={sid !== null ? cascadeOf(sid) : ""} placement="top-start">
-        <PopLayer open={open} setIsOpen={setOpen} setSelectedModel={(m) => choose(m, false)} modelOptions={options}
-          selectedModel={selected}>
+        <PopLayer open={open} setIsOpen={setOpen} setSelectedModel={setSelected} modelOptions={liveOptions}>
           <PanelCtx value={panel}>{children}</PanelCtx>
         </PopLayer>
       </ConvLayer>
