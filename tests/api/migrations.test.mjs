@@ -40,12 +40,16 @@ const diff = (a, b) => {
   return out;
 };
 const v0 = () => { const d = new Database(":memory:"); d.exec(FIXTURE); return d; };
-// Lược đồ của mã đã phát hành (001, 002) cộng các bảng mới mà các tệp sau 002 tạo: đó là lược đồ mọi cơ sở dữ liệu
-// phải có sau khi migrate.
+// Lược đồ của mã đã phát hành (001, 002) cộng các bảng mới mà các tệp sau 002 tạo và các cột chúng thêm vào bảng của
+// nhau (cột mới đứng cuối bảng, như ADD COLUMN): đó là lược đồ mọi cơ sở dữ liệu phải có sau khi migrate.
 const ADDED = list.filter((m) => m.n > 2);
 const full = () => {
   const d = v0();
-  for (const m of ADDED) if (m.kind === "sql") d.exec(fs.readFileSync(m.file, "utf8"));
+  for (const m of ADDED) {
+    const raw = fs.readFileSync(m.file, "utf8");
+    if (m.kind === "sql") d.exec(raw);
+    else for (const c of JSON.parse(raw)) d.exec(`ALTER TABLE "${c.table}" ADD COLUMN "${c.column}" ${c.def}`);
+  }
   return d;
 };
 const want = shape(full());

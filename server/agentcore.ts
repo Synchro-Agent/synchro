@@ -199,6 +199,7 @@ export function anthropicAgent(o: { provider?: string; key: string; workspace?: 
   return {
     step: async (msgs, last) => {
       pruneImages(msgs);
+      const start = Date.now();
       const r = await fetch(`${o.base ?? "https://api.anthropic.com"}/v1/messages`, {
         method: "POST", signal: o.signal,
         headers: { "x-api-key": o.key, "anthropic-version": "2023-06-01", "content-type": "application/json", ...(o.workspace ? { "anthropic-workspace-id": o.workspace } : {}) },
@@ -206,7 +207,7 @@ export function anthropicAgent(o: { provider?: string; key: string; workspace?: 
       });
       if (!r.ok) throw new ModelError(r.status, await r.text());
       const j = await r.json();
-      noteResponse(o.provider ?? "anthropic", o.model, j, r.headers);
+      noteResponse(o.provider ?? "anthropic", o.model, j, r.headers, { start });
       const blocks: { type: string; text?: string; thinking?: string; id?: string; name?: string; input?: Record<string, unknown> }[] = j.content ?? [];
       return {
         text: blocks.filter((b) => b.type === "text").map((b) => b.text).join(""),
@@ -230,6 +231,7 @@ export function anthropicAgent(o: { provider?: string; key: string; workspace?: 
 export function responsesAgent(o: { provider?: string; key: string; base: string; model: string; system: string; maxTokens: number; tools: { name: string; description: string; input_schema: unknown }[]; signal: AbortSignal; effort?: Effort }): Adapter {
   return {
     step: async (msgs, last) => {
+      const start = Date.now();
       const r = await fetch(`${o.base}/responses`, {
         method: "POST", signal: o.signal,
         headers: { Authorization: `Bearer ${o.key}`, "content-type": "application/json" },
@@ -237,7 +239,7 @@ export function responsesAgent(o: { provider?: string; key: string; base: string
       });
       if (!r.ok) throw new ModelError(r.status, await r.text());
       const j = await r.json();
-      noteResponse(o.provider ?? "openai", o.model, j, r.headers);
+      noteResponse(o.provider ?? "openai", o.model, j, r.headers, { start });
       const p = respParse(j);
       // Tóm tắt suy nghĩ (mục reasoning) nếu model trả về.
       const think = (p.items as { type?: string; summary?: { text?: string }[] }[]).filter((x) => x.type === "reasoning").flatMap((x) => (x.summary ?? []).map((y) => y.text ?? "")).filter(Boolean).join("\n\n");
@@ -259,11 +261,13 @@ export function openaiAgent(o: { provider?: string; key: string; base: string; m
   const max = t.kind === "xai" || t.kind === "deepseek" ? Math.max(o.maxTokens, 16000) : o.maxTokens;
   return {
     step: async (msgs, last) => {
-      const send = (body: Record<string, unknown>) => fetch(`${o.base}/chat/completions`, {
+      // Mốc gửi của lần gửi cuối cùng (lần thử lại sau lỗi 400 là lời gọi được trả lời).
+      let start = Date.now();
+      const send = (body: Record<string, unknown>) => (start = Date.now(), fetch(`${o.base}/chat/completions`, {
         method: "POST", signal: o.signal,
         headers: { Authorization: `Bearer ${o.key}`, "content-type": "application/json" },
         body: JSON.stringify({ model: o.model, ...body }),
-      });
+      }));
       const body = await compatImages(t, compatBody(t, { max_tokens: max, ...effortParams(t, o.effort), messages: [{ role: "system", content: o.system }, ...msgs], tools: o.tools.map((x) => ({ type: "function", function: { name: x.name, description: x.description, parameters: x.input_schema } })), ...(last ? { tool_choice: "none" } : {}) }));
       let r = await send(body);
       if (r.status === 400) {
@@ -274,7 +278,7 @@ export function openaiAgent(o: { provider?: string; key: string; base: string; m
       }
       if (!r.ok) throw new ModelError(r.status, await r.text());
       const j = await r.json();
-      noteResponse(o.provider ?? "compatible", o.model, j, r.headers);
+      noteResponse(o.provider ?? "compatible", o.model, j, r.headers, { start });
       const m = j.choices?.[0]?.message ?? {};
       const calls: Call[] = (m.tool_calls ?? []).map((c: { id: string; function: { name: string; arguments: string } }) => {
         let input: Record<string, unknown> = {};

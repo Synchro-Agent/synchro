@@ -7,7 +7,8 @@
 // trả lời bằng hình dạng của chủ nhà gốc:
 // - hội thoại: phiên Levitate (code_sessions) với mã GUID suy ra một-một từ mã phiên (shared/prismid.ts); agent con:
 //   từng thành viên Orchestra của phiên (code_usage.sub), là một hội thoại con có cha là phiên;
-// - bước và siêu dữ liệu sinh: mỗi lời gọi model đã ghi (code_usage) là một bước của agent kèm số token và model;
+// - bước và siêu dữ liệu sinh: mỗi lời gọi model đã ghi (code_usage) là một bước của agent kèm số token, model, thời
+//   gian của lời gọi (lúc gửi, tới chữ đầu tiên, tới khi xong) và cỡ ngữ cảnh của model mà nhà cung cấp báo;
 // - người dùng: tên, email và các model Levitate đang cho chọn;
 // - hạn mức: các cửa sổ 5 giờ / tuần của gói đã đăng nhập và hạn mức chi phí API mà Synchro đang theo dõi.
 // Không có số nào do tệp này tự tính ra: chỉ chép bản ghi sang hình dạng chủ nhà gốc trả.
@@ -17,6 +18,8 @@ import { db, type UserRow } from "./authstore";
 import { getSession, listSessions } from "./codestore";
 import { codeModels } from "./codemodels";
 import { apiModelName, mergedProviders, planModelName, SUB, subCli, subUsage, type PlanWindow } from "./ai/subs";
+import { modelParams } from "./modelreg";
+import { forceGate } from "./quotaforce";
 import { usageState } from "./usage";
 import { catalog, mainModels } from "./providers";
 import { ALL } from "../shared/catalog";
@@ -25,7 +28,7 @@ import { WORK } from "../shared/workroot";
 
 type Ts = { seconds: string; nanos: number };
 type Row = { id: number; sid: number; sub: string; at: number; model: string; input: number; output: number;
-  cache_read: number; cache_write: number; think: number; plan: number };
+  cache_read: number; cache_write: number; think: number; plan: number; ms: number | null; ttft: number | null };
 
 const tsOf = (ms: number): Ts => ({ seconds: String(Math.floor(ms / 1000)), nanos: (ms % 1000) * 1_000_000 });
 // Mã trạng thái lượt của chủ nhà gốc: 2 đang chạy, 1 rảnh (ui-runtime.js, telemetry-scope.mjs so đúng hai số này).
@@ -65,6 +68,34 @@ async function namer(user: UserRow) {
     cache.set(key, n);
     return n;
   };
+}
+
+/** Khoảng thời gian theo dạng JSON của protobuf Duration ("1.234s"), như chủ nhà gốc trả. */
+const dur = (ms: number) => `${(ms / 1000).toFixed(3)}s`;
+
+/**
+ * Thời gian sinh của một lời gọi theo các trường chủ nhà gốc báo: timeToFirstToken (tới chữ đầu tiên) và
+ * streamingDuration (từ chữ đầu tiên tới khi xong). Lời gọi trả một lần (không chạy dạng luồng) không có mốc chữ đầu
+ * tiên: cả câu trả lời về cùng lúc, nên thời gian sinh là cả lời gọi và không có timeToFirstToken. Bản ghi không đo
+ * thời gian (cũ hơn bảng thời gian, hay gói đăng nhập: CLI không báo thời gian từng lời gọi) thì không có trường nào.
+ */
+function timing(r: Row): Record<string, string> {
+  if (r.ms === null || r.ms < 0) return {};
+  if (r.ttft === null || r.ttft > r.ms) return { streamingDuration: dur(r.ms) };
+  return { timeToFirstToken: dur(r.ttft), streamingDuration: dur(r.ms - r.ttft) };
+}
+
+/** Cỡ cửa sổ ngữ cảnh mà nhà cung cấp báo cho model (sổ model của Synchro); không biết thì không báo. */
+function maxContext(key: string): number | null {
+  const i = key.indexOf("/");
+  if (i <= 0 || subCli(key)) return null;
+  try {
+    const ctx = modelParams(key.slice(0, i), key.slice(i + 1))?.ctx;
+    return typeof ctx === "number" && ctx > 0 ? ctx : null;
+  } catch (e) {
+    console.warn(`[prism-ls] không đọc được sổ model cho ${key}: ${(e as Error).message}`);
+    return null;
+  }
 }
 
 const workspaceOf = (sid: number) => [{ workspaceFolderAbsoluteUri: `file://${WORK}/s${sid}` }];
@@ -127,12 +158,18 @@ export async function trajectory(user: UserRow, cascadeId: string) {
   const rows = subKey === undefined ? [] : all.filter((r) => r.sub === subKey);
   const name = await namer(user);
   const steps = [], generatorMetadata = [];
+  const caps = new Map<string, number | null>();
   for (const [i, r] of rows.entries()) {
-    const t = tsOf(r.at), num = modelEnum(r.model), label = await name(r.model);
+    // Lời gọi bắt đầu lúc gửi yêu cầu (at là lúc có đủ câu trả lời); không đo được thì chỉ có mốc at.
+    const done = tsOf(r.at), start = r.ms !== null && r.ms >= 0 ? tsOf(r.at - r.ms) : done;
+    const num = modelEnum(r.model), label = await name(r.model);
+    if (!caps.has(r.model)) caps.set(r.model, maxContext(r.model));
+    const max = caps.get(r.model);
     steps.push({ type: STEP_PLANNER, status: STEP_DONE, step: { case: "plannerResponse", value: { response: "" } },
-      metadata: { createdAt: t, startedAt: t, completedAt: t } });
+      metadata: { createdAt: start, startedAt: start, completedAt: done } });
     generatorMetadata.push({ stepIndices: [i], chatModel: {
-      model: num, modelDisplayName: label, chatStartMetadata: { createdAt: t },
+      model: num, modelDisplayName: label, ...timing(r),
+      chatStartMetadata: { createdAt: start, ...(max ? { contextWindowMetadata: { maxContextTokens: max } } : {}) },
       usage: { model: num, inputTokens: String(r.input), outputTokens: String(r.output),
         thinkingOutputTokens: String(r.think), responseOutputTokens: String(Math.max(0, r.output - r.think)),
         cacheReadTokens: String(r.cache_read), cacheWriteTokens: String(r.cache_write),
@@ -153,12 +190,17 @@ const PLAN_VENDORS = [["anthropic", "claude"], ["openai", "codex"], ["google", "
 const iso = (ms: number | null | undefined) => (ms ? new Date(ms).toISOString() : undefined);
 const frac = (pct: number | null | undefined) => Math.max(0, Math.min(1, 1 - (pct ?? 0) / 100));
 
+// Một cổng cho cả tiến trình (giữ qua lần nạp lại mô-đun khi phát triển), xem server/quotaforce.ts.
+const shared = globalThis as { __synPrismQuotaGate?: ReturnType<typeof forceGate> };
+const takeForceRefresh = (shared.__synPrismQuotaGate ??= forceGate());
+
 /**
  * retrieveUserQuotaSummary: mỗi gói đã đăng nhập là một nhóm (như chủ nhà gốc tách nhóm theo hãng báo), cửa sổ
  * phiên 5 giờ và cửa sổ tuần là hai bucket; hạn mức chi phí API của Synchro (khi quản trị viên đặt) là thêm một nhóm.
  * Phần còn lại = 1 − phần trăm đã dùng mà hãng / Synchro báo; giờ đặt lại lấy nguyên.
  */
-export async function quotaSummary(user: UserRow) {
+export async function quotaSummary(user: UserRow, o: { forceRefresh?: boolean } = {}) {
+  const fresh = takeForceRefresh(user.id, o.forceRefresh === true);
   const groups: { displayName: string; description: string; buckets: unknown[] }[] = [];
   const main = mainModels();
   const api = (await catalog()).map((x) => ({ ...x, models: main.includes(ALL) ? x.models
@@ -170,7 +212,7 @@ export async function quotaSummary(user: UserRow) {
   for (const [vendor, cli] of PLAN_VENDORS) {
     const plan = merged.some((x) => x.kind === vendor && (x.source === "plan" || x.plan?.cli === cli));
     if (!plan) continue;
-    const sub = await subUsage(user, cli, { idle: true }).catch((e: Error) => {
+    const sub = await subUsage(user, cli, fresh ? { fresh: true } : { idle: true }).catch((e: Error) => {
       console.warn(`[prism-ls] không đọc được hạn mức gói ${cli}: ${e.message}`);
       return null;
     });

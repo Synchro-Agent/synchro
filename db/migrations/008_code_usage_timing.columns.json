@@ -1,0 +1,4 @@
+[
+  {"table":"code_usage","column":"ms","def":"INTEGER"},
+  {"table":"code_usage","column":"ttft","def":"INTEGER"}
+]

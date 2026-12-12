@@ -24,7 +24,8 @@ export const POST = handle(async (req) => {
         throw new AuthError("Thiếu mã hội thoại.", 400);
       }
       return Response.json(await trajectory(user, body.cascadeId), { headers });
-    case "retrieveUserQuotaSummary": return Response.json(await quotaSummary(user), { headers });
+    case "retrieveUserQuotaSummary":
+      return Response.json(await quotaSummary(user, { forceRefresh: body.forceRefresh === true }), { headers });
     default: throw new AuthError("Phương thức không hỗ trợ.", 400);
   }
 });

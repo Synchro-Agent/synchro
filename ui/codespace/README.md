@@ -22,8 +22,12 @@ Files:
   retrieveUserQuotaSummary) on a React Provider, where Prism's Home Studio reads usage.
 - Usage records behind that service: `server/prismls.ts` and `app/api/code/prism/ls/route.ts` serve the account's
   Levitate sessions as conversations, each model call (table `code_usage`, written by `server/usage.ts` for turns,
-  Orchestra members and plan CLIs) as one step with its token usage, Orchestra members as subagent conversations, and
-  the plan / Synchro API limits as quota groups. `shared/prismid.ts` maps session ids to the GUIDs Prism accepts.
+  Orchestra members and plan CLIs) as one step with its token usage and, when measured, its timing (time to the first
+  streamed text and generation time, which Prism's pulse bar turns into tok/s) and the model's context size from the
+  model registry, Orchestra members as subagent conversations, and the plan / Synchro API limits as quota groups. A
+  forced quota refresh from the pulse bar re-reads plan limits at most once a minute per account
+  (`server/quotaforce.ts`, the same cooldown as Prism's daemon). `shared/prismid.ts` maps session ids to the GUIDs
+  Prism accepts.
   `shared/prismusage.ts` keeps Prism's in-browser usage cache to one account per browser.
 - `hostlocale.ts`: the host language Prism reads (`navigator.language` in the `/code` tab follows Synchro's interface
   language), so Prism's "auto" language is Vietnamese when Synchro is in Vietnamese.

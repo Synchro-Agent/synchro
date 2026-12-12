@@ -41,7 +41,8 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { lsSnapshot } from "./home-fixture.mjs";
+import { lsCall, lsSnapshot } from "./home-fixture.mjs";
+import { lowQuota, PULSE_STEPS, pulseSession, pulseSnapshot } from "./pulse-states.mjs";
 import { INVENTORY_EXPR, recordBindings, upstreamBindingNames } from "./inventory.mjs";
 import { launch, openChrome, sleep, waitHttp, writeHostPortFile } from "./lib.mjs";
 import { LEVITATE, PRISM_BRIEF, PRISM_READY, REPLICA, settlePrism } from "./states.mjs";
@@ -52,6 +53,7 @@ const UP = process.env.PRISM_UPSTREAM ?? path.join(WORK, "refs/obsidian-prism");
 const RUN = process.env.PRISM_RUN ?? path.join(WORK, "refs-run");
 const SHOTS = process.env.PRISM_SHOTS ?? path.join(WORK, "screens/verbatim/S0");
 const BASE = process.env.SYNCHRO_URL ?? "http://localhost:3300";
+const DB = process.env.SYNCHRO_DB ?? path.resolve(HERE, "../../data-mock/synchro.db");
 const TREE = process.env.PRISM_TREE ? path.resolve(process.env.PRISM_TREE) : "";
 const ONLY = process.env.PRISM_ONLY ?? (TREE ? "B" : "");
 const TRANSPORT = process.env.PRISM_CODE === "transport";
@@ -270,6 +272,25 @@ try {
     ctx.homeSessions = Object.values(ctx.homeSnap.getAllCascadeTrajectories.trajectorySummaries ?? {})
       .filter((x) => !x.trajectoryMetadata?.isSubagent).length;
     ctx.emptyCookie = await login("s11-empty@synchro.test", "Member-pass-123", true);
+  }
+  if (Object.keys(PULSE_STEPS).some(wanted)) {
+    // Thanh đo: phiên đã đo thời gian của tài khoản quản trị, bản chụp dịch vụ hội thoại của phiên cho replica, và bản
+    // chụp hạn mức lúc hạn mức tuần gần hết (đặt rồi trả lại ngay; /code đặt lại đúng như vậy lúc chụp trạng thái đó).
+    const uid = JSON.parse(execFileSync("sqlite3", ["-json", DB,
+      "SELECT id FROM users WHERE email = 'admin@synchro.test'"], { encoding: "utf8" }))[0].id;
+    ctx.pulseSid = pulseSession(DB, uid);
+    ctx.pulseSnap = await pulseSnapshot(BASE, cookie, ctx.pulseSid);
+    ctx.pulseLow = () => lowQuota(BASE, cookie, DB, uid);
+    const low = await ctx.pulseLow();
+    try {
+      ctx.pulseLowSnap = { ...ctx.pulseSnap,
+        retrieveUserQuotaSummary: await lsCall(BASE, cookie, "retrieveUserQuotaSummary") };
+    } finally {
+      await low.restore();
+    }
+    results.pulse = { sid: ctx.pulseSid, weeklySpent: low.spent };
+    writeFileSync(path.join(OUT, "pulse-snapshot.json"), JSON.stringify({ sid: ctx.pulseSid, snap: ctx.pulseSnap,
+      low: ctx.pulseLowSnap.retrieveUserQuotaSummary }));
   }
 
   // 3. Chrome ẩn, HOME giả, cổng 0; ghi cổng vào chỗ upstream đọc.

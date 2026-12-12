@@ -29,3 +29,6 @@ Một tệp mà mọi thứ nó khai đã có sẵn thì bộ chạy chỉ ghi `
   (`bug_report_images`).
 - `007_code_usage.sql`: token của từng lời gọi model trong một phiên Levitate, gắn với phiên và agent con
   (`code_usage`), nguồn bản ghi mà Home Studio của Prism đọc theo phiên.
+- `008_code_usage_timing.columns.json`: thời gian của từng lời gọi model trong `code_usage` (`ms`: từ lúc gửi tới lúc có
+  đủ câu trả lời; `ttft`: tới chữ đầu tiên khi lời gọi chạy dạng luồng). NULL là không đo được (bản ghi cũ, gói đăng
+  nhập). Prism tính tốc độ sinh (token/giây) từ hai số này như từ thời gian chủ nhà gốc báo.

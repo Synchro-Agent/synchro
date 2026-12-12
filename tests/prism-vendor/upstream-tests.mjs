@@ -30,14 +30,19 @@ const NAMES = process.argv.slice(2).length ? process.argv.slice(2)
 // tài liệu docs/*, mẫu báo lỗi, tệp khai báo bộ cài, nhật ký thay đổi, app.js và replica.css của replica, bản 3D của
 // bảng chọn tuần hoàn (bộ cài không chép). Các test daemon (Dock, DLC) dựng gói DLC và gói zip Dock mẫu bằng hai script
 // dựng của kho nguồn, từ bản 3D của bảng chọn tuần hoàn (đủ các tệp chỉ có ở bản 3D), và đọc quy trình phát hành để
-// khẳng định thẻ ổn định chưa ký thì dừng. Chỉ là dữ liệu.
+// khẳng định thẻ ổn định chưa ký thì dừng. Các test của thanh đo (Ch13) đọc bộ theo dõi của bộ cài (Windows / macOS)
+// để khẳng định daemon và bộ theo dõi cùng hợp đồng lưu trữ, và tệp khai báo plugin, trích dẫn, README để khẳng định
+// ghi công. Chỉ là dữ liệu.
 const FIXTURE_FILES = ["scripts/build-dlc-pack.mjs", "scripts/build-agy-dock-zip.mjs",
   ...["pbr-grain-assets", "audio-fx", "oled-cyber-screen"].map((f) => `vendor/periodic-picker/${f}.js`),
   ".github/workflows/release.yml", "tools/install-plugin.cjs", "scripts/build-common.mjs", "test/helpers/mini-dom.mjs",
   "config.example.json", "installer/common/CdpClient.cs", "installer/macos/Common/CdpClient.swift",
   "inject.js", "docs/CODE_SIGNING_POLICY.md", "docs/CONTRIBUTORS.md", "workbench/app.js", "workbench/replica.css",
   "vendor/periodic-picker/keyboard-3d-gl.js", "vendor/periodic-picker/bento-ui.js",
-  ".github/ISSUE_TEMPLATE/bug_report.yml", "installer/setup/app.manifest", "CHANGELOG.md"];
+  ".github/ISSUE_TEMPLATE/bug_report.yml", "installer/setup/app.manifest", "CHANGELOG.md",
+  "installer/setup/Program.cs", "installer/watcher/Program.cs", "installer/macos/Watcher/main.swift",
+  "installer/macos/Setup/main.swift", "plugin.json",
+  "CITATION.cff", "README.md", "docs/README.zh-CN.md"];
 
 if (!fs.existsSync(path.join(UP, "cdp.js"))) {
   console.error("Không có bản clone upstream ở", UP, "(đặt PRISM_UPSTREAM).");
@@ -68,7 +73,11 @@ try {
   }
   execFileSync("git", ["init", "-q"], { cwd: stage });
   console.log(`upstream ${head.slice(0, 7)} · cây vendored ${TREE} · test: ${NAMES.join(", ")}`);
-  const r = spawnSync(process.execPath, ["--test", "--test-concurrency=1",
+  // Upstream chạy test trên Node 22 mới nhất của CI, nơi node:sqlite không cần cờ (từ 22.13); Node 22 cũ hơn cần cờ, và
+  // còn thiếu StatementSync.iterate mà thống kê trên đĩa (DiskStatistics) dùng: các test đó cần Node >= 22.13.
+  const [maj, min] = process.versions.node.split(".").map(Number);
+  const sqliteFlag = maj === 22 && min < 13 ? ["--experimental-sqlite"] : [];
+  const r = spawnSync(process.execPath, [...sqliteFlag, "--test", "--test-concurrency=1",
     ...NAMES.map((n) => `test/${n}.test.mjs`)], {
     cwd: stage, stdio: "inherit", env: { ...process.env, HOME: home, USERPROFILE: home }, timeout: 15 * 60_000 });
   status = r.status ?? 1;

@@ -170,7 +170,13 @@ function windows(uid: string, now: number) {
   return { sessionStart, anchor, weekStart, override: ov, exists: !!r };
 }
 
-export function recordUsage(model: string, usage: unknown) {
+/**
+ * Thời gian của một lời gọi model: start là lúc gửi yêu cầu, first là lúc chữ đầu tiên về khi lời gọi chạy dạng luồng
+ * (không có với lời gọi trả một lần). Mốc kết thúc là lúc ghi bản ghi (đã có đủ câu trả lời và số token).
+ */
+export type CallTime = { start: number; first?: number };
+
+export function recordUsage(model: string, usage: unknown, time?: CallTime) {
   const s = usageScope.getStore();
   const t = readTokens(usage as Record<string, unknown>);
   if (!s || !t || (!t.input && !t.output && !t.cacheRead && !t.cacheWrite)) return;
@@ -184,7 +190,7 @@ export function recordUsage(model: string, usage: unknown) {
   const cost = costOf(t, priceOf(model));
   d.prepare("INSERT INTO usage_events (user_id, at, model, feature, input, output, cache_read, cache_write, cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
     .run(s.uid, now, model, s.feature, t.input, t.output, t.cacheRead, t.cacheWrite, cost);
-  recordCodeTokens(s, now, model, t, thinkTokens(usage as Record<string, unknown>), false);
+  recordCodeTokens(s, now, model, t, thinkTokens(usage as Record<string, unknown>), false, time);
   s.tap?.(t.input + t.output + t.cacheRead + t.cacheWrite, cost);
 }
 
@@ -199,13 +205,21 @@ function thinkTokens(u: Record<string, unknown> | null | undefined): number {
   return "prompt_tokens" in u ? Math.max(0, n(u.total_tokens) - n(u.prompt_tokens) - n(u.completion_tokens)) : 0;
 }
 
-/** Ghi lời gọi vào code_usage khi nó thuộc một phiên Levitate (bảng: db/migrations/007_code_usage.sql). */
-function recordCodeTokens(s: UsageCtx, at: number, model: string, t: Tok, think: number, plan: boolean) {
+/**
+ * Ghi lời gọi vào code_usage khi nó thuộc một phiên Levitate (bảng: db/migrations/007_code_usage.sql, thời gian:
+ * 008_code_usage_timing.columns.json). Không đo được thời gian thì để NULL, không đoán.
+ */
+function recordCodeTokens(s: UsageCtx, at: number, model: string, t: Tok, think: number, plan: boolean,
+  time?: CallTime) {
   if (!s.sid) return;
+  const ms = time && time.start <= at ? at - time.start : null;
+  const first = time?.first;
+  const ttft = time && first !== undefined && first >= time.start && first <= at ? first - time.start : null;
   try {
     db().prepare(`INSERT INTO code_usage (user_id, sid, sub, at, model, input, output, cache_read, cache_write, think,
-      plan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(s.uid, s.sid, s.sub ?? "", at, model, t.input, t.output, t.cacheRead, t.cacheWrite, think, plan ? 1 : 0);
+      plan, ms, ttft) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(s.uid, s.sid, s.sub ?? "", at, model, t.input, t.output, t.cacheRead, t.cacheWrite, think, plan ? 1 : 0,
+        ms, ttft);
   } catch (e) {
     // Bản ghi theo phiên chỉ phục vụ thống kê: lỗi ghi không được làm hỏng lượt đang chạy.
     console.error("[usage] không ghi được token của phiên", e);
@@ -249,9 +263,13 @@ export function recordRate(provider: string, h: Headers) {
   if (!limit || !isFinite(limit) || !isFinite(remaining)) return;
   rates.set(provider, { provider, limit, remaining, resetAt: resetTime(pick("anthropic-ratelimit-tokens-reset", "anthropic-ratelimit-input-tokens-reset", "x-ratelimit-reset-tokens"), now), at: now });
 }
-// Gọi sau mỗi phản hồi thành công của nhà cung cấp.
-export function noteResponse(provider: string, model: string, body: { usage?: unknown } | null, headers: Headers) {
-  try { recordRate(provider, headers); recordUsage(`${provider}/${model}`, body?.usage); } catch (e) { console.error("[usage]", e); }
+// Gọi sau mỗi phản hồi thành công của nhà cung cấp. time: lúc gửi (và lúc có chữ đầu tiên) của lời gọi, khi nơi gọi đo.
+export function noteResponse(provider: string, model: string, body: { usage?: unknown } | null, headers: Headers,
+  time?: CallTime) {
+  try {
+    recordRate(provider, headers);
+    recordUsage(`${provider}/${model}`, body?.usage, time);
+  } catch (e) { console.error("[usage]", e); }
 }
 
 // ---------------------------------------------------------------- số dư API đã nạp (quản trị viên nhập)

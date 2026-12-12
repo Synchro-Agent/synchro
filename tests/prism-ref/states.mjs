@@ -11,6 +11,7 @@
 // có Dock, để replica và Levitate được so trên cùng một cấu hình.
 import { sleep, waitFor } from "./lib.mjs";
 import { HOME_BRIEF, HOME_STEPS, homeReady, replicaPreload } from "./home-states.mjs";
+import { PULSE_STEPS, pulseReady, pulseStep } from "./pulse-states.mjs";
 import { closeAll as closeDiff, openBox as openDiff, press as pressDiff, rows as diffRows }
   from "../prism-host/inline-diff-ch6.mjs";
 
@@ -522,8 +523,22 @@ const REPLICA_HOME = {
   },
 };
 
+// Thanh đo trên replica: hội thoại mặc định của replica, dịch vụ hội thoại từ bản chụp phiên của Levitate
+// (pulse-states.mjs); trạng thái hạn mức gần hết dùng bản chụp lúc hạn mức tuần của tài khoản gần hết.
+const afterPulse = (step) => (step.cfg ? { after: afterPreset } : {});
+const replicaPulse = (step) => async (ctx) => {
+  const snap = step.low ? ctx.pulseLowSnap : ctx.pulseSnap;
+  const go = await replicaGo(ctx, step.theme === "light" ? "?theme=light&prism=1" : "?prism=1", replicaPreload(snap));
+  const ready = await pulseReady(ctx.tab);
+  if (step.cfg) ctx.savedCfg = await cfgNow(ctx.tab);
+  return { ...go, ready, ...(await pulseStep(ctx.tab, step, api)) };
+};
+const REPLICA_PULSE = Object.fromEntries(Object.entries(PULSE_STEPS)
+  .map(([n, step]) => [n, Object.assign(replicaPulse(step), afterPulse(step))]));
+
 export const REPLICA = {
   ...REPLICA_HOME,
+  ...REPLICA_PULSE,
   ...Object.fromEntries(Object.entries(DOCK_STEPS).map(([n, step]) => [n, Object.assign(async (ctx) => {
     const go = await replicaGo(ctx, dockLight(n) ? "?theme=light&prism=1" : "?prism=1");
     return { ...go, ...(await step(ctx.tab, ctx)) };
@@ -613,8 +628,32 @@ const LEVITATE_HOME = {
   }, { after: async (tab, ctx) => { await setSession(tab, ctx, ctx.cookie); return { session: "quản trị" }; } }),
 };
 
+// Thanh đo trên /code: đúng phiên của bản chụp (ctx.pulseSid), mở bằng tải trang mới để Prism khởi động trên phiên đó;
+// trạng thái hạn mức gần hết đặt hạn mức tuần riêng của tài khoản trước khi mở và trả lại sau khi chụp.
+const LEVITATE_PULSE = Object.fromEntries(Object.entries(PULSE_STEPS).map(([n, step]) => {
+  const after = async (tab, ctx) => {
+    const r = step.cfg ? await afterPreset(tab, ctx) : {};
+    if (step.low && ctx.pulseLowRestore) {
+      await ctx.pulseLowRestore();
+      ctx.pulseLowRestore = null;
+      r.quota = "trả lại";
+    }
+    return r;
+  };
+  return [n, Object.assign(async (tab, ctx) => {
+    if (step.low) ctx.pulseLowRestore = (await ctx.pulseLow()).restore;
+    await levitateGo(tab, ctx, step.theme ?? "dark");
+    await tab.navigate("about:blank");
+    const go = await levitateGo(tab, ctx, step.theme ?? "dark", `${ctx.base}/code#s=${ctx.pulseSid}`);
+    const ready = await pulseReady(tab);
+    if (step.cfg) ctx.savedCfg = await cfgNow(tab);
+    return { ...go, ready, ...(await pulseStep(tab, step, api)) };
+  }, step.cfg || step.low ? { after } : {})];
+}));
+
 export const LEVITATE = {
   ...LEVITATE_HOME,
+  ...LEVITATE_PULSE,
   ...Object.fromEntries(Object.entries(DOCK_STEPS).map(([n, step]) => [n, Object.assign(async (tab, ctx) => {
     const go = await levitateGo(tab, ctx, dockLight(n) ? "light" : "dark");
     return { ...go, ...(await step(tab, ctx)) };
