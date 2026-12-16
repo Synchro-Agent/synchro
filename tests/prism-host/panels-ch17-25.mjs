@@ -61,16 +61,18 @@ async function pickDock(tab, dockId, key, value) {
 
 // ── Ch19 customAssets ────────────────────────────────────────────────────────────────────────────────────────────
 // custom.css theo mẫu của upstream (custom-css-io.cjs: DEFAULT_CUSTOM_CSS_TEMPLATE, ví dụ 2 "theme tokens override"),
-// thêm một @import mà Prism phải bỏ.
+// thêm một @import mà Prism phải bỏ và một luật nhìn thấy được trong ảnh: chữ của danh sách phiên mang màu nhấn đó.
 const css = (accent) => `/* custom.css của người dùng */\n@import url("https://example.com/remote.css");\n`
   + `html:root[data-ag-cs-style][data-ag-cs-style] {\n  --ag-cs-accent: ${accent} !important;\n`
-  + `  --primary: ${accent} !important;\n}\n`;
+  + `  --primary: ${accent} !important;\n}\n`
+  + `[data-testid="conversation-list-sidebar"] * {\n  color: ${accent} !important;\n}\n`;
 const ACCENT = `getComputedStyle(document.documentElement).getPropertyValue('--ag-cs-accent').trim().toLowerCase()`;
 const USER_CSS = `document.getElementById('ag-prism-custom-css')`;
 const CA_STATE = `(() => { const s = window.__agPrismCustomAssets?.getState?.()?.customCss; const e = ${USER_CSS};
   return { status: s?.status ?? null, blockedImports: s?.blockedImports ?? null,
     last: e ? e === document.head.lastElementChild : null, attr: ${html("data-ag-prism-custom-css")},
-    accent: ${ACCENT} }; })()`;
+    accent: ${ACCENT}, text: getComputedStyle(document.evaluate('.//text()[normalize-space()]/..',
+      document.querySelector('[data-testid="conversation-row-sidebar"]'), null, 9).singleNodeValue).color }; })()`;
 const XTERM_FONTS = `[...(window.__agXtermInstances || [])].map((t) => t.options.fontFamily)`;
 const VTABS_RESIDUE = `(() => { let attrs = 0, cls = 0;
   for (const e of document.querySelectorAll('*')) {
@@ -323,7 +325,8 @@ export const PANELS_CHECKS = [
       await closeOverlays(tab);
       const same = { before, on, mounted: Boolean(mounted), first, reloaded: Boolean(reloaded), second };
       return { ok: !before && on && Boolean(mounted) && Boolean(reloaded) && first.last && first.blockedImports === 1
-        && second.accent === "#22c55e", same };
+        && second.accent === "#22c55e" && first.text === "rgb(245, 165, 36)"
+        && second.text === "rgb(34, 197, 94)", same };
     },
   },
   {
@@ -348,6 +351,8 @@ export const PANELS_CHECKS = [
           return f.length && f.every((x) => /JetBrains Mono/.test(x)) && f; })()`, 15000) : null;
       await shot(tab, "terminal-font");
       await closeOverlays(tab);
+      await sleep(800);
+      await shot(tab, "terminal-font-dong-dock"); // Dock che gần hết terminal: ảnh thứ hai để thấy chữ của nó
       const same = { picked, marked: Boolean(marked) };
       const info = tab.side === "code" ? { fontsBefore, fonts } : "replica của upstream không có terminal xterm";
       return { ok: picked && Boolean(marked) && (tab.side !== "code" || Boolean(fonts)), same, info };
