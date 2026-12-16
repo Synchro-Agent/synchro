@@ -5,15 +5,18 @@
 // (config.json, nhật ký, bản sao lưu), và nối vào cửa sổ Antigravity qua Chrome DevTools Protocol. Ở đây Levitate là
 // chủ nhà, nên mỗi tài khoản đang mở /code có đúng một tiến trình như vậy, chạy PrismDaemon của cây vendored
 // (vendor/obsidian-prism) không sửa dòng nào, và máy chủ cấp cho nó đúng những gì một máy cấp:
-//   - thư mục cài = <DATA>/code-prism/<userId>/ (config.json thật của tài khoản, mã là liên kết tới cây vendored);
-//   - thư mục nhà = <thư mục cài>/home, thư mục tạm = <thư mục cài>/tmp (HOME/USERPROFILE/TMPDIR của tiến trình), nên
+//   - thư mục nhà = <DATA>/code-prism/<userId>/home, thư mục tạm = …/tmp (HOME/USERPROFILE/TMPDIR của tiến trình), nên
 //     mọi tệp upstream ghi theo os.homedir() là của riêng tài khoản này;
+//   - thư mục cài = ~/.gemini/config/plugins/obsidian-prism của thư mục nhà đó, như bộ cài upstream (config.json thật
+//     của tài khoản, mã là liên kết tới cây vendored);
 //   - các tab /code là các target CDP: phiên CDP là CdpSession của chính upstream (src/cdp/transport.cjs), ổ cắm bên
 //     dưới là kênh IPC tới máy chủ Next (server/prismtransport.ts giữ phần "trình duyệt").
 // Máy này không có những thứ một máy chủ web không được làm thay người dùng: mở tiến trình (mở thư mục, mở trình soạn,
-// chạy git hay bộ cài) và gọi mạng ra ngoài (kiểm tra / tải bản cập nhật, gói mở rộng, DLC). Các lệnh đó bị từ chối
+// chạy git hay bộ cài) và tự gọi mạng ra ngoài (kiểm tra / tải bản cập nhật, gói mở rộng, DLC). Các lệnh đó bị từ chối
 // như hệ điều hành từ chối (lỗi ERR_ACCESS_DENIED), nên upstream đi đúng nhánh lỗi của nó và trang nhận câu báo lỗi do
-// chính upstream soạn (withDockHumanError, 9 ngôn ngữ).
+// chính upstream soạn (withDockHumanError, 9 ngôn ngữ). Riêng các tính năng AI (thẻ AI của Dock, dịch suy nghĩ, gợi ý
+// câu nhắn, viết lại câu nhắn) gọi mạng bằng khóa nhà cung cấp của chính người dùng: server/prismnet.mjs giữ đích đến,
+// server/prismsecretfs.mjs mã hóa tệp chứa khóa. Khóa chung của máy chủ không bao giờ có mặt trong tiến trình này.
 //
 // Vòng lặp daemon của upstream (daemon-loop.mjs: tìm cổng gỡ lỗi, liệt kê trang, khởi động lại Antigravity) không chạy:
 // tab mở thì attachTarget, tab đi thì đóng phiên, và định kỳ verifyAndHealEntry từng tab với khoảng nghỉ do chính
@@ -46,8 +49,13 @@ import path from "node:path";
 import tls from "node:tls";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
+import { installNetGate, localPorts } from "./prismnet.mjs";
+import { installSecretFs } from "./prismsecretfs.mjs";
 
-// ── Máy của daemon: không mở tiến trình, không gọi mạng ra ngoài ─────────────────────────────────────────────────
+/** Ngữ cảnh của lần giao binding đang xử lý: wsUrl là tab gọi, net cho biết việc này được gọi mạng. */
+const callerOf = new AsyncLocalStorage();
+
+// ── Máy của daemon: không mở tiến trình, chỉ tính năng AI gọi mạng ───────────────────────────────────────────────
 /** Các lần upstream định mở tiến trình hay nối mạng (đều bị từ chối), cho kiểm kê. */
 const refused = { exec: [], net: [] };
 const deny = (kind, what) => {
@@ -89,10 +97,19 @@ fsp.readdir = (p, ...rest) => (path.resolve(String(p)) === "/proc" ? Promise.res
 const NET_APIS = [[http, ["request", "get"]], [https, ["request", "get"]], [net, ["connect", "createConnection"]],
   [tls, ["connect"]]];
 for (const [mod, keys] of NET_APIS) {
-  for (const k of keys) mod[k] = (a) => { throw deny("net", `${k} ${typeof a === "string" ? a : a?.host ?? ""}`); };
+  for (const k of keys) {
+    const real = mod[k];
+    mod[k] = (...args) => {
+      const a = args[0];
+      if (!callerOf.getStore()?.net) throw deny("net", `${k} ${typeof a === "string" ? a : a?.host ?? ""}`);
+      return real.apply(mod, args);
+    };
+  }
 }
 // fetch của Node (undici) không đi qua http/https: từ chối riêng, cùng dạng lỗi fetch báo khi không nối được.
-globalThis.fetch = async (url) => {
+const fetch0 = globalThis.fetch;
+globalThis.fetch = async (url, init) => {
+  if (callerOf.getStore()?.net) return fetch0(url, init);
   throw new TypeError("fetch failed", { cause: deny("net", `fetch ${String(url?.url ?? url).slice(0, 120)}`) });
 };
 // import { execFile } from 'node:child_process' của các mô-đun ESM upstream nhận đúng các hàm trên.
@@ -107,9 +124,6 @@ const post = (m) => {
 
 // Binding mà phần xử lý của upstream cần một cầu chưa có trên web (tên hằng trong cdp.js / constants.mjs → lý do).
 const HELD = new Map([
-  ["THOUGHT_BINDING", "dịch suy nghĩ bằng mô hình AI: chờ chủ dự án quyết có lưu khóa nhà cung cấp trên máy chủ không"],
-  ["SUGGESTER_BINDING", "gợi ý câu nhắn bằng mô hình AI: chờ cùng quyết định về khóa nhà cung cấp"],
-  ["PROMPT_ENHANCER_BINDING", "viết lại câu nhắn bằng mô hình AI: chờ cùng quyết định về khóa nhà cung cấp"],
   // Chế độ Chat hai cực gửi tin và đổi quyền dự án qua dịch vụ live của chủ nhà gốc (live-host-adapter.mjs), Levitate
   // không có dịch vụ đó nên tin gửi đi không tới đâu. Phần Spark của nó liệt kê, chép và tạo thư mục trên ổ đĩa của máy
   // chạy daemon: ở đây là máy chủ dùng chung. Giữ cả binding thì trang không nhận trạng thái của dịch vụ, và chính
@@ -117,13 +131,12 @@ const HELD = new Map([
   ["SIDEBAR_BINDING", "chế độ Chat hai cực của thanh bên cần dịch vụ live của chủ nhà gốc (live-host-adapter)"],
 ]);
 
-// Trong binding bị giữ, các hành động chỉ đọc / dọn dữ liệu cục bộ của chính tài khoản vẫn đi vào phần xử lý của
-// upstream, vì bề mặt khác của Prism chờ chúng (nút Xuất JSON của thẻ Cài đặt đọc cấu hình dịch suy nghĩ qua get-config
-// và chờ tới 25 giây nếu không ai trả lời). Các hành động lưu khóa hay gọi mô hình (save-config, fetch-models,
-// test-connection, diagnose, translate-stream) vẫn bị giữ tới khi có kho khóa mã hóa theo tài khoản.
-const HELD_PASS = new Map([
-  ["THOUGHT_BINDING", new Set(["get-config", "get-cache", "cache-stats", "clear-cache", "cancel-translate"])],
-]);
+// Việc được gọi mạng (server/prismnet.mjs): ba kênh AI, và các hành động hồ sơ AI của Dock (thử kết nối, lấy danh sách
+// mô hình, chẩn đoán bản dịch). Mọi việc khác của daemon không có mạng.
+const NET_BINDINGS = new Set(["THOUGHT_BINDING", "SUGGESTER_BINDING", "PROMPT_ENHANCER_BINDING"]);
+const NET_DOCK = /^(?:llm|thought|suggester)-/;
+const mayUseNet = (route, payload) => NET_BINDINGS.has(route.key)
+  || (route.key === "PRISM_DOCK_BINDING" && NET_DOCK.test(bindingAction(bindingRequest(payload))));
 
 // Ảnh nền (Ch7) đi vào phần xử lý của upstream (wallpaper-service, recipe/preset, request-runtime-bundle,
 // request-hud-bundle, đổi sáng/tối). Riêng lần gọi đưa một đường dẫn tệp hay thư mục của máy vào cấu hình (ảnh nền từ
@@ -194,13 +207,13 @@ function bindingRequest(payload) {
     return null;
   }
 }
-/** Tên hành động trong payload của một binding (cùng cách đọc như handleThoughtBinding của upstream). */
-const bindingAction = (req) => (req ? String(req.action || req.input?.action || "get-config") : "");
+/** Tên hành động trong payload của một binding. */
+const bindingAction = (req) => String(req?.action ?? "");
 
-/** Lần gọi này có bị giữ không (binding giữ hẳn trừ hành động được đi tiếp, hay binding giữ theo nội dung). */
+/** Lần gọi này có bị giữ không (binding giữ hẳn, hay binding giữ theo nội dung). */
 function isHeld(route, payload) {
   if (!route) return false;
-  if (route.held) return !route.pass?.has(bindingAction(bindingRequest(payload)));
+  if (route.held) return true;
   if (!route.when) return false;
   const req = bindingRequest(payload);
   return !req || route.when.test(req);
@@ -220,15 +233,13 @@ function deliver(sid, data) {
     seen.set(name, (seen.get(name) ?? 0) + 1);
     if (!route || held) return;
     // Bộ xử lý của upstream chạy trong ngữ cảnh này (cả phần bất đồng bộ), nên mô-đun cầu biết tab nào gọi.
-    callerOf.run({ wsUrl: s.wsUrl }, () => s.fire("message", { data }));
+    callerOf.run({ wsUrl: s.wsUrl, net: mayUseNet(route, m?.params?.payload) }, () => s.fire("message", { data }));
     return;
   }
   s.fire("message", { data });
 }
 
 // ── Việc chạy trong máy của người dùng ────────────────────────────────────────────────────────────────────────────
-/** Đích (tab) của lần giao binding đang xử lý. */
-const callerOf = new AsyncLocalStorage();
 // Máy của người dùng có thể đang khởi động (container ngủ): đủ lâu cho lần đầu, bộ xử lý upstream vẫn có hạn riêng.
 const WS_CALL_MS = 30_000;
 let wsSeq = 0;
@@ -304,8 +315,8 @@ async function heal() {
 
 // ── Khởi động ────────────────────────────────────────────────────────────────────────────────────────────────────
 /** config.json của tài khoản: chưa có thì tạo như bộ cài upstream tạo cho bản cài mới (tools/install-plugin.cjs). */
-function ensureAccountConfig(acctDir, fresh) {
-  const file = path.join(acctDir, "config.json");
+function ensureAccountConfig(rootDir, fresh) {
+  const file = path.join(rootDir, "config.json");
   if (!fs.existsSync(file)) {
     const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(fresh(), null, 2) + "\n", { mode: 0o600 });
@@ -315,6 +326,13 @@ function ensureAccountConfig(acctDir, fresh) {
 }
 
 async function init(o) {
+  // Trước khi nạp mã upstream: tệp chứa khóa được mã hóa bằng khóa của tài khoản, mọi ổ cắm đi qua cửa mạng.
+  installSecretFs(Buffer.from(String(o.secretKey ?? ""), "base64"));
+  // import { readFileSync } from 'node:fs' của các mô-đun ESM upstream cũng nhận đúng các hàm vừa thay.
+  syncBuiltinESMExports();
+  const guard = await import(pathToFileURL(path.join(o.tree, "src", "security", "net-guard.mjs")).href);
+  installNetGate({ guard, ports: localPorts(o.localPorts),
+    onRefuse: (to) => deny("net", `nối tới ${to}`) });
   const { createPrismBuildRoot } = await import("./prismbuild.mjs");
   const req = createRequire(path.join(o.tree, "cdp.js"));
   const schema = req("./src/config/schema.cjs");
@@ -331,15 +349,14 @@ async function init(o) {
   });
   const constants = await import(pathToFileURL(path.join(o.tree, "src", "daemon", "constants.mjs")).href);
   const { PrismDaemon } = await import(pathToFileURL(path.join(o.tree, "src", "daemon", "index.mjs")).href);
-  const configFile = ensureAccountConfig(o.acctDir, schema.createFreshInstallConfig);
+  const configFile = ensureAccountConfig(o.rootDir, schema.createFreshInstallConfig);
   const root = createPrismBuildRoot({ configFile, localeHint: o.localeHint, tree: o.tree });
   // Bảng định tuyến sinh từ các hằng *_BINDING mà cdp.js và constants.mjs của daemon xuất (không gõ tay tên binding).
   routes = new Map();
   for (const src of [root.cdp, constants]) {
     for (const [k, name] of Object.entries(src)) {
       if (!k.endsWith("_BINDING") || typeof name !== "string") continue;
-      routes.set(name, { key: k, held: HELD.has(k), why: HELD.get(k) ?? "", pass: HELD_PASS.get(k) ?? null,
-        when: HELD_WHEN.get(k) ?? null });
+      routes.set(name, { key: k, held: HELD.has(k), why: HELD.get(k) ?? "", when: HELD_WHEN.get(k) ?? null });
     }
   }
   const cdp = {
@@ -360,7 +377,7 @@ async function init(o) {
     listSwarmTargets: async () => [],
     getBrowserWsUrl: async () => null,
   };
-  daemon = new PrismDaemon({ rootDir: o.acctDir, enableAutoUpdateTimer: false, enableStorageGuardTimer: false });
+  daemon = new PrismDaemon({ rootDir: o.rootDir, enableAutoUpdateTimer: false, enableStorageGuardTimer: false });
   daemon._cdp = cdp;
   const services = daemon.channelOrchestrator.services;
   services.markStarted();
@@ -398,7 +415,7 @@ function state() {
     sessions: reg ? reg.sessions.size : 0,
     sockets: sockets.size,
     routes: Object.fromEntries([...routes].map(([n, r]) => [n, r.held
-      ? `held: ${r.why}${r.pass ? ` (đi tiếp: ${[...r.pass].join(", ")})` : ""}`
+      ? `held: ${r.why}`
       : r.when ? `forwarded (giữ: ${r.when.why})` : "forwarded"])),
     heldBindings: [...heldSeen.keys()].sort(),
     forwardedCalls: Object.fromEntries(forwardedSeen),

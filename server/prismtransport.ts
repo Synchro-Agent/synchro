@@ -793,6 +793,14 @@ export async function transportState(uid: string) {
   };
 }
 
+/** Dừng daemon của một tài khoản (tài khoản bị xóa). */
+export async function dropHost(uid: string) {
+  const p = S.hosts.get(uid);
+  S.hosts.delete(uid);
+  // Daemon không khởi động được thì không có gì để dừng; lỗi đó đã được ghi lúc khởi động.
+  await (await p?.catch(() => null))?.stop();
+}
+
 /** Dừng mọi daemon (kiểm thử, tắt máy chủ). */
 export async function stopAllHosts() {
   const all = await Promise.all([...S.hosts.values()].map((p) => p.catch(() => null)));

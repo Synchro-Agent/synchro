@@ -99,6 +99,23 @@ function caretOf(el: HTMLElement) {
   r.setEnd(s.getRangeAt(0).endContainer, s.getRangeAt(0).endOffset);
   return r.toString().length;
 }
+/**
+ * Chữ đúng của ô soạn. Không dùng innerText: trình duyệt đặt mỗi dòng trong một <div>, và innerText đếm một dòng trống
+ * thành hai lần xuống dòng, nên câu gửi đi thừa dòng trống.
+ */
+function textOf(el: HTMLElement) {
+  let out = "";
+  const walk = (n: Node) => n.childNodes.forEach((c) => {
+    const prev = c.previousSibling, block = c.nodeName === "DIV" || c.nodeName === "P";
+    if (prev && (block || prev.nodeName === "DIV" || prev.nodeName === "P")) out += "\n";
+    if (c.nodeType === Node.TEXT_NODE) out += c.nodeValue ?? "";
+    // <br> cuối khối chỉ giữ chỗ cho dòng trống.
+    else if (c.nodeName === "BR") out += c.nextSibling ? "\n" : "";
+    else walk(c);
+  });
+  walk(el);
+  return el.lastChild?.nodeType === Node.TEXT_NODE ? out.replace(/\n$/, "") : out;
+}
 function writeText(el: HTMLElement, text: string, caret = text.length) {
   el.textContent = text;
   el.focus();
@@ -149,6 +166,12 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
     // Câu gợi ý chỉ điền một lần: ô soạn mở lại (vào phiên rồi về trang chủ) không điền lại câu cũ.
     onSeeded?.();
   }, [seed]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Ô soạn của chủ nhà gốc (Lexical) đưa chữ đúng của nó qua thuộc tính này; Prism so nó với bản viết lại trước khi
+  // khôi phục bản nháp (prompt-enhancer-client.js).
+  useEffect(() => {
+    const el = box.current;
+    if (el) Object.defineProperty(el, "__lexicalTextContent", { configurable: true, get: () => textOf(el) });
+  }, []);
   // Chữ gợi ý trong ô trống theo độ rộng của ô (điện thoại hiện câu ngắn).
   useEffect(() => {
     const el = card.current;
@@ -160,7 +183,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
   const read = () => {
     const el = box.current;
     if (!el) return;
-    const t = el.innerText.replace(/\n$/, "");
+    const t = textOf(el);
     const c = caretOf(el);
     setText(t); setCaret(c);
     const m = mentionAt(t, c);
@@ -344,12 +367,16 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
               }} />}
             <AttachRow a={a} say={say}
               onPill={(label, prompt) => { if (s.send(label, { ...a.take(), hid: prompt })) clearAll(); }} />
-            <div ref={box} role="combobox" aria-expanded={!!slash.length || !!mention} aria-label={hint}
-              aria-controls="cs-cmd" contentEditable suppressContentEditableWarning spellCheck={false}
-              data-placeholder={hint}
-              data-empty={!text} className="cs-editor"
-              data-testid="cs-editor" onInput={read} onKeyUp={(e) => { if (/^Arrow(Left|Right)$/.test(e.key)) read(); }}
-              onClick={read} onKeyDown={onKey} onPaste={onPaste} />
+            {/* Khung của ô soạn và chữ gợi ý như bản gốc (div.relative.w-full p.pointer-events-none): Prism đổi chữ gợi
+                ý theo cài đặt của nó, và ẩn chữ đó khi vẽ câu gợi ý nhắn tiếp vào khung này. */}
+            <div className="relative w-full">
+              <div ref={box} role="combobox" aria-expanded={!!slash.length || !!mention} aria-label={hint}
+                aria-controls="cs-cmd" contentEditable suppressContentEditableWarning spellCheck={false}
+                className="cs-editor" data-testid="cs-editor" onInput={read}
+                onKeyUp={(e) => { if (/^Arrow(Left|Right)$/.test(e.key)) read(); }}
+                onClick={read} onKeyDown={onKey} onPaste={onPaste} />
+              {!text && <p className="pointer-events-none absolute" aria-hidden="true">{hint}</p>}
+            </div>
             {/* Hai ô như thanh dưới của bản gốc: ô trái (nút +, model trong hai lớp div.flex, chế độ, quyền) giãn và
                 co được, ô phải (ngữ cảnh, mức dùng, ⋮, gửi / dừng) giữ nguyên cỡ. */}
             <div className="agy-composer-footer" data-testid="input-box-bottom-toolbar">

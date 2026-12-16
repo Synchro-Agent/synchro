@@ -5,11 +5,13 @@
 // thư mục nhà. Ở đây thư mục nhà là của tài khoản.
 //
 // Tiến trình được cấp đúng phần máy của tài khoản:
-//   - thư mục cài <DATA>/code-prism/<userId>/ (config.json thật, mã là liên kết tới cây vendored), nhà = …/home, tạm =
-//     …/tmp; config.json lần đầu = createFreshInstallConfig() của upstream (do tiến trình tạo);
+//   - thư mục của tài khoản <DATA>/code-prism/<userId>/: nhà = …/home, tạm = …/tmp, thư mục cài = chỗ bộ cài upstream
+//     đặt trong thư mục nhà (installDir; config.json thật, mã là liên kết tới cây vendored); config.json lần đầu =
+//     createFreshInstallConfig() của upstream (do tiến trình tạo);
 //   - môi trường tối thiểu: không khóa bí mật, không đường dẫn dữ liệu của Synchro;
-//   - không mở tiến trình, không gọi mạng ra ngoài: prismdaemon.mjs từ chối các lệnh đó như hệ điều hành từ chối (lý
-//     do ở đầu tệp đó).
+//   - không mở tiến trình, không tự gọi mạng ra ngoài: prismdaemon.mjs từ chối các lệnh đó như hệ điều hành từ chối (lý
+//     do ở đầu tệp đó); chỉ các tính năng AI gọi mạng, bằng khóa nhà cung cấp của chính người dùng;
+//   - khóa mã hóa riêng của tài khoản, gửi qua IPC lúc khởi động, cho các tệp chứa khóa nhà cung cấp đó.
 // Không bật mô hình quyền tệp của Node (--permission): upstream kiểm từng thư mục cha của nơi ghi (vd. xuất cấu hình
 // từ chối đường dẫn có liên kết mềm) bằng lstat tới tận gốc ổ đĩa, mà Node chỉ cấp quyền đọc theo cả cây con, nên muốn
 // cho phép lstat các thư mục cha thì phải cho đọc cả ổ đĩa; khi bị chặn, các hành động ghi tệp của Dock hỏng.
@@ -20,6 +22,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { ensureCh1View } from "./prismbuild.mjs";
+import { accountKey } from "./providers";
 
 type Json = Record<string, unknown>;
 /** Tin tiến trình daemon gửi về (xem đầu server/prismdaemon.mjs). */
@@ -38,9 +41,16 @@ const CALL_MS = 15_000;
 const HEAP_MB = Number(process.env.SYNCHRO_PRISM_HEAP_MB) || 384;
 
 // Tệp và thư mục daemon tự ghi trong thư mục cài (rootDir): cấu hình, bộ đệm bundle, nhật ký, khóa pid, bản sao lưu,
-// gói tải thêm, bộ đệm cảnh, cùng thư mục nhà / tạm của tiến trình. Mọi thứ khác là liên kết tới cây vendored.
+// gói tải thêm, bộ đệm cảnh. Mọi thứ khác là liên kết tới cây vendored.
 const OWN_FILES = new Set(["config.json", ".bundle-cache.json", ".bundle-cache", "daemon.log", "daemon.log.1",
-  ".daemon.pid", "backups", "dlc", ".cache", ".git", ".prism-ch1-view", "home", "tmp"]);
+  ".daemon.pid", "backups", "dlc", ".cache", ".git", ".prism-ch1-view"]);
+
+/**
+ * Thư mục cài trong thư mục của tài khoản: đúng chỗ bộ cài upstream đặt plugin trong thư mục nhà. Không đặt chỗ khác
+ * được: phần viết lại câu nhắn (enhancer-service.mjs) tìm hồ sơ AI ở đường dẫn này, còn Dock ghi hồ sơ vào thư mục cài.
+ */
+export const installDir = (acctDir: string) =>
+  path.join(acctDir, "home", ".gemini", "config", "plugins", "obsidian-prism");
 
 /**
  * Thư mục cài Prism của tài khoản. Trên PC, Prism cài vào một thư mục (mã + config.json + tệp trạng thái) và daemon
@@ -49,16 +59,16 @@ const OWN_FILES = new Set(["config.json", ".bundle-cache.json", ".bundle-cache",
  * cây vendored đổi chỗ (vd. sau một lần deploy).
  */
 export function ensureInstallView(acctDir: string, tree: string) {
-  fs.mkdirSync(acctDir, { recursive: true, mode: 0o700 });
-  for (const d of ["home", "tmp"]) fs.mkdirSync(path.join(acctDir, d), { recursive: true, mode: 0o700 });
+  const root = installDir(acctDir);
+  for (const d of [root, path.join(acctDir, "tmp")]) fs.mkdirSync(d, { recursive: true, mode: 0o700 });
   const names = new Set(fs.readdirSync(tree).filter((n) => !OWN_FILES.has(n)));
-  for (const n of fs.readdirSync(acctDir)) {
+  for (const n of fs.readdirSync(root)) {
     if (OWN_FILES.has(n) || names.has(n)) continue;
     // Liên kết tới tệp mà bản vendored mới không còn: bỏ, như bộ cài upstream dọn tệp cũ khi nâng cấp.
-    if (fs.lstatSync(path.join(acctDir, n)).isSymbolicLink()) fs.rmSync(path.join(acctDir, n), { force: true });
+    if (fs.lstatSync(path.join(root, n)).isSymbolicLink()) fs.rmSync(path.join(root, n), { force: true });
   }
   for (const n of names) {
-    const p = path.join(acctDir, n), target = path.join(tree, n);
+    const p = path.join(root, n), target = path.join(tree, n);
     let cur = "";
     try { cur = fs.readlinkSync(p); }
     catch (e) {
@@ -69,7 +79,7 @@ export function ensureInstallView(acctDir: string, tree: string) {
     fs.rmSync(p, { force: true });
     fs.symlinkSync(target, p);
   }
-  ensureCh1View(tree, path.join(acctDir, "config.json"));
+  ensureCh1View(tree, path.join(root, "config.json"));
 }
 
 const real = (p: string) => {
@@ -115,7 +125,7 @@ export class AccountDaemon {
     const serverDir = real(path.join(process.cwd(), "server"));
     ensureInstallView(acctDir, tree);
     const args = [`--max-old-space-size=${HEAP_MB}`, path.join(serverDir, "prismdaemon.mjs")];
-    const proc = spawn(process.execPath, args, { cwd: acctDir, env: daemonEnv(acctDir, this.o.localeHint),
+    const proc = spawn(process.execPath, args, { cwd: installDir(acctDir), env: daemonEnv(acctDir, this.o.localeHint),
       stdio: ["ignore", "pipe", "pipe", "ipc"], serialization: "json" });
     this.proc = proc;
     const tag = `[prism:${this.o.uid.slice(0, 8)}]`;
@@ -151,7 +161,11 @@ export class AccountDaemon {
       });
       this.onExit(() => { clearTimeout(timer); off(); no(new Error("daemon Prism thoát khi đang khởi động")); });
       proc.on("error", (e) => { clearTimeout(timer); off(); no(e); });
-      this.post({ t: "init", acctDir, tree, localeHint: this.o.localeHint, omniBase: this.o.omniBase ?? "" });
+      this.post({ t: "init", rootDir: installDir(acctDir), tree, localeHint: this.o.localeHint,
+        omniBase: this.o.omniBase ?? "",
+        secretKey: accountKey(this.o.uid, "prism-ai").toString("base64"),
+        // Mô hình chạy ngay trên máy chủ (vd. Ollama của máy một người dùng): cổng do quản trị máy chủ khai.
+        localPorts: process.env.SYNCHRO_PRISM_LOCAL_PORTS ?? "" });
     });
   }
 

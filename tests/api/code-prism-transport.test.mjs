@@ -81,6 +81,7 @@ try {
 
   // ── 2–6. Một tab, một "trang" vm ──────────────────────────────────────────────────────────────────────────────
   const uid = "u-transport-test", acctDir = path.join(tmp, "acct");
+  const inst = path.join(acctDir, "home", ".gemini", "config", "plugins", "obsidian-prism");
   const host = await T.hostFor({ uid, acctDir, localeHint: "en-US", tree: TREE });
   const page = { events: [], doc: "doc-aaaaaaaa1", tab: "" };
   const ctx = vm.createContext({ console });
@@ -156,13 +157,18 @@ try {
   await sleep(100);
   ok(!evs.some((e) => e.m === "Runtime.bindingCalled"), "tài liệu lạ không gọi được binding");
   ok(await until(async () => (await T.transportState(uid)).sessions > 0, 15000), "tiến trình daemon gắn vào tab");
-  // Cầu suy nghĩ: lưu khóa (save-config) vẫn bị giữ tới khi có kho khóa mã hóa theo tài khoản; get-config đi tiếp
-  // và được upstream trả lời, cần trang thật nên tests/prism-host (Xuất JSON khi bật dịch suy nghĩ) kiểm phần đó.
+  // Chế độ Chat hai cực không có cầu trên web: lần gọi dừng ở daemon và được ghi lại.
+  await sess.send("Runtime.addBinding", { name: "__agPrismSidebarCall" });
+  await T.bindingCall(uid, { tab: page.tab, doc: page.doc, name: "__agPrismSidebarCall",
+    payload: JSON.stringify({ id: 8, action: "get-state", payload: {} }) });
+  ok(await until(async () => (await T.transportState(uid)).heldBindings.includes("__agPrismSidebarCall")),
+    "lần gọi chế độ Chat hai cực bị giữ và được ghi lại");
+  // Ba cầu AI đi vào phần xử lý của upstream (tests/api/code-prism-ai.test.mjs kiểm khóa và mạng của chúng).
   await sess.send("Runtime.addBinding", { name: "__agPrismThoughtCall" });
   await T.bindingCall(uid, { tab: page.tab, doc: page.doc, name: "__agPrismThoughtCall",
-    payload: JSON.stringify({ id: 8, action: "save-config", input: {} }) });
-  ok(await until(async () => (await T.transportState(uid)).heldBindings.includes("__agPrismThoughtCall")),
-    "lưu khóa của cầu suy nghĩ vẫn bị giữ, lần gọi bị giữ được ghi lại");
+    payload: JSON.stringify({ id: 9, action: "get-config", input: {} }) });
+  ok(await until(async () => (await T.transportState(uid)).daemon.forwardedCalls.__agPrismThoughtCall >= 1),
+    "cầu suy nghĩ đi vào phần xử lý của upstream");
 
   console.log("4. script đầu tài liệu");
   const { identifier } = await sess.send("Page.addScriptToEvaluateOnNewDocument", { source: "window.__ndTest = 1;" });
@@ -236,8 +242,8 @@ try {
   ok(typeof s7 === "string" && T.takeEvalScript(uid, id7) === null, "chủ lấy được đúng một lần");
   vm.runInContext(s7, ctx);
   ok((await p7)?.result?.value === 3, "giá trị về sau khi chạy script đã lấy");
-  ok(fs.lstatSync(path.join(acctDir, "config.json")).isFile()
-    && fs.lstatSync(path.join(acctDir, "cdp.js")).isSymbolicLink(), "thư mục cài: config.json thật, mã là liên kết");
+  ok(fs.lstatSync(path.join(inst, "config.json")).isFile()
+    && fs.lstatSync(path.join(inst, "cdp.js")).isSymbolicLink(), "thư mục cài: config.json thật, mã là liên kết");
   ok(fs.readdirSync(TREE).sort().join() === vendorBefore, "cây vendored không có tệp mới");
 
   console.log("7. ảnh master thành blob:, binding ảnh nền mang đường dẫn bị giữ");

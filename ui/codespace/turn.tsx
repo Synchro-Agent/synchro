@@ -145,7 +145,9 @@ function Think({ text, open: init }: { text: string; open: boolean }) {
         onClick={() => setOpen(!open)}>
         {tr("Suy nghĩ")}
       </button>
-      {open && <div className="cs-think-body" data-notr>{text}</div>}
+      {/* Chữ nằm trong một phần tử con: khi có bản dịch, style.css của Prism ẩn các phần tử con của khung này, còn chữ
+          đứng trần thì không ẩn được. */}
+      {open && <div className="cs-think-body" data-notr><div>{text}</div></div>}
     </div>
   );
 }

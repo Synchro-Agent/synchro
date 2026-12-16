@@ -169,7 +169,10 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
   border-radius:20px;background:var(--card,#16181f);border:1px solid var(--border,#ffffff1a)}
 .cs-editor{min-height:44px;max-height:240px;overflow-y:auto;padding:2px 4px;outline:none;font-size:15px;
   line-height:1.55;white-space:pre-wrap;word-break:break-word}
-.cs-editor[data-empty="true"]:before{content:attr(data-placeholder);color:var(--muted-foreground);pointer-events:none}
+.cs-composer .surface-composer-card>.relative{position:relative;width:100%}
+.cs-composer .surface-composer-card>.relative>p{position:absolute;left:4px;right:4px;top:2px;margin:0;font-size:15px;
+  line-height:1.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted-foreground);
+  pointer-events:none}
 .agy-composer-footer{display:flex;align-items:center;gap:6px}
 .cs-chip{display:flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:999px;border:0;
   background:none;color:var(--secondary-foreground,inherit);font:inherit;font-size:13px;cursor:pointer;
@@ -308,7 +311,6 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
 /* Ô soạn: đính kèm, menu +, chế độ, ⋮, lệnh / và @, bảng lệnh ⌘K, bảng ngữ cảnh, mức dùng, tin chờ. Chỉ bố cục; màu
    lấy từ biến của Prism, bề mặt (kính, nền bảng) do luật data-testid / agy-* của Prism vẽ. */
 .cs-composer{position:relative}
-.cs-editor[data-suggest][data-empty="true"]:before{opacity:.7}
 .cs-stop{background:var(--secondary);color:var(--foreground)}
 .cs-chip-t{max-width:120px;overflow:hidden;text-overflow:ellipsis}
 .cs-chip[data-primary]{background:var(--foreground);color:var(--background)}

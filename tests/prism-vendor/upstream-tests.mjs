@@ -34,12 +34,14 @@ const NAMES = process.argv.slice(2).length ? process.argv.slice(2)
 // để khẳng định daemon và bộ theo dõi cùng hợp đồng lưu trữ, và tệp khai báo plugin, trích dẫn, README để khẳng định
 // ghi công. Chỉ là dữ liệu. Test sidebar-studio mở máy chủ của trang thử (workbench/server.cjs) ở cổng tạm để kiểm lớp
 // HTTP của dịch vụ thanh bên.
+// Test v107-beta2-thought-proxy đọc tệp security-sidecar-hardening.test.mjs (quét mẫu cấm), không chạy nó.
 //
 // Mục 11 của security-vendor quét các tệp test trong thư mục và cần có ít nhất năm tệp: chạy nó cùng các bộ khác, vd.
 // omni-client omni-server omni-viewer omni-portal-and-hit-guard sidebar-studio host-i18n v107-notranslate-deadcode
 // security-vendor.
 const FIXTURE_FILES = ["scripts/build-dlc-pack.mjs", "scripts/build-agy-dock-zip.mjs",
   ...["pbr-grain-assets", "audio-fx", "oled-cyber-screen"].map((f) => `vendor/periodic-picker/${f}.js`),
+  "test/security-sidecar-hardening.test.mjs",
   ".github/workflows/release.yml", "tools/install-plugin.cjs", "scripts/build-common.mjs", "test/helpers/mini-dom.mjs",
   "config.example.json", "installer/common/CdpClient.cs", "installer/macos/Common/CdpClient.swift",
   "inject.js", "docs/CODE_SIGNING_POLICY.md", "docs/CONTRIBUTORS.md", "workbench/app.js", "workbench/replica.css",

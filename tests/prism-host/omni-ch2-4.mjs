@@ -82,7 +82,7 @@ async function ready(tab) {
   if (tab.side === "replica") {
     if (tab.omni) return;
     await conversation(tab);
-    const root = path.join(path.dirname(tab.install.root), "omni-ws");
+    const root = path.join(path.dirname(tab.install.home), "omni-ws");
     for (const [f, c] of Object.entries(FILES)) {
       fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
       fs.writeFileSync(path.join(root, f), c);

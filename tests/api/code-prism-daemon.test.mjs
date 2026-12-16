@@ -30,6 +30,8 @@ const { createFreshInstallConfig } = createRequire(path.join(TREE, "cdp.js"))(".
 const vendorBefore = fs.readdirSync(TREE).sort().join();
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "prism-daemon-")));
 const pids = [];
+// Chỗ bộ cài upstream đặt plugin trong thư mục nhà.
+const inst = (x) => path.join(x.acctDir, "home", ".gemini", "config", "plugins", "obsidian-prism");
 
 try {
   console.log("1. bản cài của tài khoản");
@@ -39,14 +41,14 @@ try {
   pids.push(st?.daemon?.pid);
   ok(Number.isInteger(st?.daemon?.pid) && st.daemon.pid !== process.pid, "daemon chạy trong tiến trình riêng",
     JSON.stringify(st?.daemon));
-  ok(st?.daemon?.home === path.join(a.acctDir, "home"), "thư mục nhà của tiến trình là <thư mục cài>/home",
+  ok(st?.daemon?.home === path.join(a.acctDir, "home"), "thư mục nhà của tiến trình là <thư mục tài khoản>/home",
     st?.daemon?.home);
-  const cfg = JSON.parse(fs.readFileSync(path.join(a.acctDir, "config.json"), "utf8"));
+  const cfg = JSON.parse(fs.readFileSync(path.join(inst(a), "config.json"), "utf8"));
   let same = true;
   try { assert.deepEqual(cfg, createFreshInstallConfig()); }
   catch (e) { same = false; console.log(String(e.message).slice(0, 600)); }
   ok(same, "config.json lần đầu = createFreshInstallConfig()");
-  ok(fs.lstatSync(path.join(a.acctDir, "src")).isSymbolicLink(), "mã của bản cài là liên kết tới cây vendored");
+  ok(fs.lstatSync(path.join(inst(a), "src")).isSymbolicLink(), "mã của bản cài là liên kết tới cây vendored");
   ok(st?.daemon?.refused?.exec === 0 && st?.daemon?.refused?.net === 0, "khởi động không mở tiến trình hay gọi mạng",
     JSON.stringify(st?.daemon?.refused));
 
@@ -54,7 +56,7 @@ try {
   const r = await T.migrateLegacy(a.uid, { palette: "warm", motionLevel: "subtle", khoaLa: 1, themeOverride: "tim" });
   ok(r.ok && r.applied.sort().join() === "motionLevel,palette", "khóa hợp lệ được ghi", JSON.stringify(r));
   ok(r.rejected.sort().join() === "khoaLa,themeOverride", "khóa lạ và giá trị sai bị từ chối", JSON.stringify(r));
-  const cfg2 = JSON.parse(fs.readFileSync(path.join(a.acctDir, "config.json"), "utf8"));
+  const cfg2 = JSON.parse(fs.readFileSync(path.join(inst(a), "config.json"), "utf8"));
   ok(cfg2.palette === "warm" && cfg2.motionLevel === "subtle" && cfg2.themeOverride === cfg.themeOverride,
     "config.json mang đúng các khóa đã nhận", JSON.stringify({ p: cfg2.palette, m: cfg2.motionLevel }));
   const r2 = await T.migrateLegacy(a.uid, { chiCoKhoaLa: true });
@@ -68,7 +70,7 @@ try {
   pids.push(sb?.daemon?.pid);
   ok(sb?.daemon?.pid && sb.daemon.pid !== st.daemon.pid, "mỗi tài khoản một tiến trình");
   ok(sb?.daemon?.home === path.join(b.acctDir, "home"), "thư mục nhà riêng của tài khoản thứ hai", sb?.daemon?.home);
-  const cfgB = JSON.parse(fs.readFileSync(path.join(b.acctDir, "config.json"), "utf8"));
+  const cfgB = JSON.parse(fs.readFileSync(path.join(inst(b), "config.json"), "utf8"));
   ok(cfgB.palette === createFreshInstallConfig().palette, "cấu hình của tài khoản này không đổi theo tài khoản kia");
 } catch (e) {
   ok(false, "lỗi", e?.stack ?? e);

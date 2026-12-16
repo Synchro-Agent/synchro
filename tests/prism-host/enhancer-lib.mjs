@@ -83,10 +83,18 @@ export async function hoverOn(tab, expr, what = expr) {
 export const ARROW = { up: ["ArrowUp", "ArrowUp", 38], down: ["ArrowDown", "ArrowDown", 40] };
 export const ESC = ["Escape", "Escape", 27];
 
+/** Bấm vào dòng đầu ô soạn: ô cao nhiều dòng thì tâm của nó có thể nằm dưới nút cuộn xuống cuối của replica. */
+export async function focusComposer(tab) {
+  const p = await tab.ev(`(() => { const r = ${EDITOR}?.getBoundingClientRect();
+    return r && [r.left + 24, r.top + Math.min(16, r.height / 2)]; })()`);
+  if (!p) throw new Error("không thấy ô soạn");
+  await tab.click(p[0], p[1]);
+}
+
 /** Xóa chữ trong ô soạn của chủ nhà như người dùng: bấm vào ô, chọn hết (lệnh selectAll của phím tắt), Backspace. */
 export async function clearComposer(tab) {
   if (!(await tab.ev(`!!(${EDITOR}?.innerText.trim())`))) return;
-  await clickOn(tab, EDITOR, "ô soạn");
+  await focusComposer(tab);
   await tab.P("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "a", code: "KeyA", windowsVirtualKeyCode: 65,
     modifiers: 4, commands: ["selectAll"] });
   await tab.P("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA", windowsVirtualKeyCode: 65,

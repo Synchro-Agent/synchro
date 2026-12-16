@@ -27,6 +27,7 @@ import { MASCOT_CHECKS } from "./mascot-ch10.mjs";
 import { WALLPAPER_CHECKS, WALLPAPER_NA } from "./wallpaper-ch7.mjs";
 import { PANELS_CHECKS, PANELS_NA } from "./panels-ch17-25.mjs";
 import { OMNI_CHECKS, OMNI_NA } from "./omni-ch2-4.mjs";
+import { AI_CHECKS, AI_NA } from "./ai-ch5-11-23.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, "../..");
@@ -44,14 +45,18 @@ const ONLY = (process.env.PRISM_CHECKS ?? "").split(",").filter(Boolean);
 // daemon như trang web thật); =panels: custom.css và phông terminal, thẻ dọc khung bên phải, phân vùng dự án, bản nháp
 // ô soạn, bảo vệ ngữ cảnh (panels-ch17-25.mjs; /code dựng tạm dữ liệu ngữ cảnh 86% cho một phiên rồi trả lại);
 // =omni: cổng xem tệp Omni, Sidebar Studio và dịch chữ chủ nhà (omni-ch2-4.mjs; tạo phiên Levitate có tệp mẫu);
+// =ai: thẻ AI của Dock, dịch suy nghĩ, gợi ý và viết lại câu nhắn với nhà cung cấp giả ở cổng 3391 (ai-ch5-11-23.mjs;
+// máy chủ giả lập chạy với SYNCHRO_PRISM_LOCAL_PORTS=3391);
 // mặc định: settings, dock và core.
 const SUITE = process.env.PRISM_SUITE ?? "";
 const SUITES = { settings: SETTINGS_CHECKS, dock: DOCK_CHECKS, diff: DIFF_CHECKS, periodic: PERIODIC_CHECKS,
   core: CHECKS, enhancer: [...ENHANCER_CH15_CHECKS, ...ENHANCER_REST_CHECKS], mascot: MASCOT_CHECKS,
-  wallpaper: WALLPAPER_CHECKS, panels: PANELS_CHECKS, omni: OMNI_CHECKS };
+  wallpaper: WALLPAPER_CHECKS, panels: PANELS_CHECKS, omni: OMNI_CHECKS, ai: AI_CHECKS };
 const SUITE_CHECKS = SUITES[SUITE] ?? [...CHECKS, ...SETTINGS_CHECKS, ...DOCK_CHECKS];
 const TREE = path.join(ROOT, "vendor/obsidian-prism");
-const COPY = path.join(RUN, "obsidian-prism"), HOME = path.join(RUN, "home"), LOGS = path.join(RUN, "logs");
+const HOME = path.join(RUN, "home"), LOGS = path.join(RUN, "logs");
+// Chỗ bộ cài upstream đặt plugin trong thư mục nhà: hồ sơ AI được đọc ở đúng đường dẫn này.
+const PLUGIN = [".gemini", "config", "plugins", "obsidian-prism"], COPY = path.join(HOME, ...PLUGIN);
 const GUARD = path.join(ROOT, "tests/prism-ref/net-guard.mjs");
 const REPLICA_PORT = 3390;
 const DB = process.env.SYNCHRO_DB ?? path.join(ROOT, "data-mock/synchro.db");
@@ -141,10 +146,10 @@ try {
 
   const sides = {
     replica: await tabOf(chrome, `http://127.0.0.1:${REPLICA_PORT}/?view=home`, "document.readyState === 'complete'"),
-    // Bộ panels và omni chụp ảnh cặp với replica nền tối: đặt giao diện tối của Synchro (khóa "theme") trước khi
+    // Bộ panels, omni và ai chụp ảnh cặp với replica nền tối: đặt giao diện tối của Synchro (khóa "theme") trước khi
     // trang chạy.
     code: await tabOf(chrome, BASE + "/code", `!!document.querySelector('[data-testid="cs-editor"]')`, cookie,
-      SUITE === "panels" || SUITE === "omni" ? { preScript: `localStorage.setItem("theme", "dark")` } : {}),
+      ["panels", "omni", "ai"].includes(SUITE) ? { preScript: `localStorage.setItem("theme", "dark")` } : {}),
   };
   results.channelsAtStart = { replica: sides.replica.channels, code: sides.code.channels };
   // Thư mục cài và thư mục nhà mà daemon mỗi bên dùng (custom.css, project-partitions.json, bản nháp ô soạn), và với
@@ -156,7 +161,8 @@ try {
   const [conv] = sql(`SELECT u.sid FROM code_usage u JOIN code_sessions s ON s.id = u.sid AND s.user_id = u.user_id
     AND s.deleted = 0 AND s.archived = 0 JOIN model_registry m ON m.key = u.model WHERE u.user_id = '${uid}'
     AND u.sub = '' GROUP BY u.sid ORDER BY MAX(u.id) DESC LIMIT 1`);
-  sides.code.install = { root: acct, home: path.join(acct, "home"), base: BASE, cookie, db: DB, uid, sid: conv?.sid };
+  const home = path.join(acct, "home");
+  sides.code.install = { root: path.join(home, ...PLUGIN), home, base: BASE, cookie, db: DB, uid, sid: conv?.sid };
   for (const c of SUITE_CHECKS) {
     if (ONLY.length && !ONLY.includes(c.upstream)) continue;
     const row = { name: c.name, upstream: c.upstream };
@@ -176,7 +182,7 @@ try {
       + (row.pass ? "" : `\n      replica ${JSON.stringify(row.replica).slice(0, 400)}\n      /code   `
         + JSON.stringify(row.code).slice(0, 400)));
   }
-  const NA = { periodic: PERIODIC_NA, wallpaper: WALLPAPER_NA, panels: PANELS_NA, omni: OMNI_NA }[SUITE];
+  const NA = { periodic: PERIODIC_NA, wallpaper: WALLPAPER_NA, panels: PANELS_NA, omni: OMNI_NA, ai: AI_NA }[SUITE];
   if (NA) {
     results.notApplicable = NA;
     for (const n of NA) console.log(`bỏ    ${n.upstream.padEnd(32)} ${n.why}`);

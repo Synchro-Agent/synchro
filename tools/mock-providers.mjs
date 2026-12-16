@@ -353,7 +353,8 @@ function browserStep(msgs, names) {
 // Kịch bản nhiều bước của agent Synchro Code (kiểm thử chế độ quyền, tự sửa PR):
 // - "#seq=[{"tool":"write_file","args":{…}},{"tool":"bash","args":{…}}]": gọi lần lượt từng công cụ, mỗi bước một lượt, rồi tóm tắt kết quả.
 // - Lượt tự sửa PR ("[Tự sửa PR #n] …"): CI lỗi vì tệp BROKEN thì xóa tệp đó rồi commit; góp ý "thêm tệp X" thì tạo X rồi commit.
-// "#think": kèm khối suy nghĩ (thinking) như model thật bật suy nghĩ.
+// "#think": kèm khối suy nghĩ (thinking) như model thật bật suy nghĩ; "#think-en": suy nghĩ tiếng Anh hai đoạn như phần
+// lớn model viết, cho kiểm thử bản dịch suy nghĩ của Prism (tests/prism-host/ai-ch5-11-23.mjs).
 // Mảng JSON ngay sau "#seq=": đọc tới ngoặc đóng cân bằng (sau câu lệnh có thể còn ghi chú bộ não nhắc lại, cũng có dấu ]).
 function seqJson(q) {
   const i = q.indexOf("#seq=[");
@@ -380,13 +381,16 @@ function seqPlan(q) {
   if (add) steps.push({ tool: "write_file", args: { path: add, content: `# ${add}\n\nThêm theo góp ý review.\n` } }, { tool: "bash", args: { command: `git add -A && git commit -qm 'Thêm ${add} theo góp ý review'`, description: "Commit theo góp ý" } });
   return steps;
 }
+const THINK_EN = "I should re-read the request before touching any file.\n\nThe smallest change is the safest one, so I "
+  + "will make it first and then run the tests to confirm nothing else broke.";
 function seqStep(q, msgs) {
   const steps = seqPlan(q);
   if (!steps) return null;
   const i = msgs.findLastIndex((x) => x.role === "user" && (typeof x.content === "string" || (Array.isArray(x.content) && !x.content.some((c) => c.type === "tool_result"))));
   const after = msgs.slice(i + 1);
   const k = after.filter((x) => x.role === "assistant").length;
-  const think = q.includes("#think") ? `Suy nghĩ bước ${k + 1}: xem lại yêu cầu và chọn công cụ phù hợp.` : "";
+  const think = q.includes("#think-en") ? THINK_EN : q.includes("#think")
+    ? `Suy nghĩ bước ${k + 1}: xem lại yêu cầu và chọn công cụ phù hợp.` : "";
   if (k < steps.length) return { tool: { name: steps[k].tool, args: steps[k].args ?? {} }, think };
   const outs = after.filter((x) => x.role === "user" && Array.isArray(x.content)).flatMap((x) => x.content.filter((c) => c.type === "tool_result"))
     .map((c) => (typeof c.content === "string" ? c.content : (c.content ?? []).map((y) => y.text ?? "").join(" ")));
