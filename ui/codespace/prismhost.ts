@@ -17,6 +17,7 @@
 import { claimPrismUsageCache } from "../../shared/prismusage";
 import { ls, userScope } from "../userscope";
 import { installHostLocale } from "./hostlocale";
+import { installHostWords } from "./hostwords";
 
 type PrismHostState = {
   tab: string; doc: string; q: [string, string][]; send: ((n: string, p: string) => void) | null;
@@ -131,6 +132,7 @@ export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a:
   // Mở /code bằng chuyển trang trong ứng dụng thì <script> đầu tài liệu không chạy: đặt ngôn ngữ chủ nhà và nhận bộ
   // đệm mức dùng của Prism cho tài khoản này ở đây (trước khi daemon gửi biểu thức nào).
   installHostLocale(window);
+  installHostWords(window);
   if (userScope() !== "anon") {
     claimPrismUsageCache(userScope(), localStorage, typeof indexedDB === "undefined" ? undefined : indexedDB);
   }

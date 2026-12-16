@@ -65,11 +65,19 @@ export async function rows(tab) {
   return { edit: `${all}[0]`, edit2: `${all}[1]`, sensitive: `${all}[2]` };
 }
 
-const centerOf = (tab, expr) => tab.ev(`(() => { const e = ${expr}; if (!e) return null;
-  e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect();
+const centerOf = (tab, expr, scroll = true) => tab.ev(`(() => { const e = ${expr}; if (!e) return null;
+  if (${scroll}) e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect();
   return b.width && b.height ? [b.x + b.width / 2, b.y + b.height / 2] : null; })()`);
 export async function press(tab, expr, { button = "left", modifiers = 0 } = {}) {
-  const p = await centerOf(tab, expr);
+  // Trang còn đang cuộn hay đổi bố cục (replica tự cuộn xuống cuối) thì bấm trượt, và
+  // Prism đóng menu khi trang cuộn: đợi huy hiệu đứng yên đã.
+  let p = await centerOf(tab, expr);
+  for (let i = 0, still = 0; i < 30 && still < 3; i++) {
+    await sleep(120);
+    const q = await centerOf(tab, expr, i > 0 && !still);
+    still = p && q && Math.abs(p[0] - q[0]) < 1 && Math.abs(p[1] - q[1]) < 1 ? still + 1 : 0;
+    p = q;
+  }
   if (!p) throw new Error("không thấy huy hiệu");
   for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
     await tab.P("Input.dispatchMouseEvent", { type, x: p[0], y: p[1], button: type === "mouseMoved" ? "none" : button,

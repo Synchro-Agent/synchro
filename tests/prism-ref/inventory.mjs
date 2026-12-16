@@ -61,6 +61,7 @@ export const INVENTORY_EXPR = `(() => {
     agCs: { nodes: agCsNodes, classes: Object.keys(classCount).length,
       top: Object.entries(classCount).sort((a, b) => b[1] - a[1]).slice(0, 60) },
     agPrismIds: { nodes: prismIdNodes, ids: [...new Set(ids)].sort() },
+    homePanel: D.querySelector('.ag-cs-home-panel')?.innerText ?? '',
     cfg, cfgErr,
   };
 })()`;

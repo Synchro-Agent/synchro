@@ -59,6 +59,9 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Chuyển chế độ": "Switch mode",
   "Đổi luật ‹codeSpace›": "Change rules",
   "Đã áp dụng: {name}": "Applied: {name}",
+  "Thêm tệp và ngữ cảnh (hoặc gõ @ để chọn tệp, / để chọn lệnh)":
+    "Add files and context (or type @ for files, / for commands)",
+  "Gõ @ để chọn tệp, / để chọn lệnh.": "Type @ for files, / for commands.",
   "Giao việc cho {name}… gõ @ để chọn tệp, / để chọn lệnh": "Give {name} a task… type @ for files, / for commands",
   "↵ ghép vào việc đang làm · ⌘↵ gửi sau khi xong": "↵ add to the running task · ⌘↵ send after it finishes",
   "Gửi · ⌘↵ chỉ trả về code": "Send · ⌘↵ code only",
@@ -355,6 +358,8 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Đóng cài đặt (Esc)": "Close settings (Esc)",
   "Chế độ sáng tối": "Light or dark",
   "Dùng chung cài đặt giao diện của Synchro": "Shared with Synchro's appearance setting",
+  "Hiện suy nghĩ của model": "Show thinking",
+  "Phần suy luận hiện trong câu trả lời khi model gửi": "Show the model's reasoning in replies when it sends it",
   "Nền sáng hay tối của {name}. Cài đặt của Obsidian Prism nằm ngay bên dưới.":
     "Light or dark background for {name}. Obsidian Prism settings are right below.",
   "Nhảy giữa các tin nhắn của bạn": "Jump between your messages",

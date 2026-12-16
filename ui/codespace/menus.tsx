@@ -97,7 +97,9 @@ export function PlusMenu({ onFiles, onUpload, onErr }: {
   return (
     <>
       <button ref={btn} type="button" aria-haspopup="menu" aria-expanded={m.open} data-testid="cs-plus-button"
-        aria-label={tr("Thêm tệp và ngữ cảnh")} title={tr("Thêm tệp và ngữ cảnh")} onClick={() => m.setOpen(!m.open)}>
+        aria-label={tr("Thêm tệp và ngữ cảnh")}
+        title={tr("Thêm tệp và ngữ cảnh (hoặc gõ @ để chọn tệp, / để chọn lệnh)")}
+        onClick={() => m.setOpen(!m.open)}>
         <I.Plus size={16} /></button>
       <input ref={dir} type="file" hidden multiple {...({ webkitdirectory: "", directory: "" } as object)}
         onChange={(e) => { onFiles(e.target.files, true); e.target.value = ""; }} />

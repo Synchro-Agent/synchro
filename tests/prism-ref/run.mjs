@@ -144,8 +144,14 @@ async function codeTab(chrome, cookie) {
     await t.P("Network.setCookie", { name: "synchro_session", value: cookie, url: BASE });
     return t;
   }
-  const oldLayer = ["*/code-space/prism/*", "*/code-space/PRISM.sha256", "*/api/code/prism*"];
-  await t.P("Network.setBlockedURLs", { urls: oldLayer });
+  // Chỉ chặn đường giao Prism của Levitate (/api/code/prism, script đầu trang nd, biểu thức x) và tệp trang của nó;
+  // dịch vụ hội thoại của chủ nhà (/api/code/prism/ls, Prism hỏi như hỏi ứng dụng gốc) giữ nguyên, để hai cách giao đọc
+  // cùng dữ liệu.
+  const oldLayer = ["/code-space/prism/*", "/code-space/PRISM.sha256", "/api/code/prism", "/api/code/prism/nd/*",
+    "/api/code/prism/x/*"];
+  // urlPatterns khớp trọn đường dẫn; tham số urls cũ khớp theo đoạn con nên sẽ chặn luôn cả /ls.
+  await t.P("Network.setBlockedURLs", { urlPatterns: oldLayer.map((u) =>
+    ({ urlPattern: `${BASE}${u}`, block: true })) });
   await t.P("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
     const native = (f) => typeof f === 'function' && /\\[native code\\]/.test(Function.prototype.toString.call(f));
     for (const k of ['__agPrismInlineDiffCall', '__agPrismDockCall']) {
@@ -202,12 +208,30 @@ async function transportBindings(tab, since) {
   return { armed, calls, state: st };
 }
 
+/** Đợi trang đứng yên: tập biến __ag*, số phần tử theo lớp .ag-cs-*, số thẻ <style> và chữ của bảng Home Studio không
+ *  đổi trong 8 giây (các kênh sau Ch1 và số liệu về trễ vài giây; daemon có bộ đệm mức dùng trên đĩa thì nhanh hơn). */
+async function quiet(tab, ms = 120000) {
+  const key = `[Object.getOwnPropertyNames(window).filter((n) => n.startsWith('__ag')).length,
+    document.querySelectorAll('[class*="ag-cs-"]').length, document.querySelectorAll('style').length,
+    document.querySelector('.ag-cs-home-panel')?.innerText ?? ''].join()`;
+  let last = "", since = Date.now();
+  const t0 = Date.now();
+  // Ô thống kê còn khung chờ (data-skeleton) là số liệu chưa về: /code có số thật nên đợi tới khi có.
+  const loading = `location.pathname === '/code' && !!document.querySelector('.ag-cs-home-panel [data-skeleton]')`;
+  while (Date.now() - t0 < ms && Date.now() - since < 8000) {
+    const cur = await tab.ev(key);
+    if (await tab.ev(loading)) since = Date.now();
+    if (cur !== last) { last = cur; since = Date.now(); }
+    await sleep(400);
+  }
+}
+
 async function inventoryOf(tab, url, file, extra = {}) {
   // Tab nền bị Prism coi là cửa sổ ẩn (data-ag-cs-doc-hidden, win-blur): đưa tab lên trước khi đo.
   await tab.P("Page.bringToFront");
   const ok = await tab.until(PRISM_READY, 60000);
   if (ok) await settlePrism(tab);
-  await sleep(3000);
+  await quiet(tab);
   const first = await tab.ev(INVENTORY_EXPR);
   if (!ok) {
     writeFileSync(file, JSON.stringify({ ...extra, firstAttach: { attached: false, ...first } }, null, 2));
@@ -221,7 +245,7 @@ async function inventoryOf(tab, url, file, extra = {}) {
   await sleep(500);
   await tab.until("document.readyState === 'complete'", 120000);
   const again = await settlePrism(tab, 60000);
-  await sleep(4000);
+  await quiet(tab);
   const inv = await tab.ev(INVENTORY_EXPR);
   if (viaTransport) {
     const tb = await transportBindings(tab, reopenAt);
@@ -338,9 +362,6 @@ try {
     // Cùng màn hình với /code lúc mở (trang chủ phiên mới), để hai bản kiểm kê so được với nhau.
     const repUrl = `http://127.0.0.1:${REPLICA_PORT}/?view=home`;
     await rep.navigate(repUrl);
-    const code = await codeTab(chrome, cookie);
-    await code.P("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
-    await code.navigate(BASE + "/code", `!!document.querySelector('[data-testid="cs-editor"]')`, 180000);
 
     // Bộ tiêm chạy như một dịch vụ có thể khởi động lại (xem ctx.replicaTab).
     let proc = null, runs = 0;
@@ -359,6 +380,12 @@ try {
     const pass = { injector: inj.args.slice(2).join(" ") };
     const invRep = await inventoryOf(rep, repUrl, path.join(OUT, `replica-${inj.name}.json`),
       { page: "replica ?view=home (không ?prism=1)" });
+    // Daemon đọc dịch vụ hội thoại qua một cửa sổ chủ nhà; replica không có dịch vụ đó, nên đóng nó trước khi mở /code
+    // để lần đo /code là một máy chỉ có cửa sổ Levitate, như người dùng thật.
+    await chrome.browser.send("Target.closeTarget", { targetId: rep.targetId });
+    const code = await codeTab(chrome, cookie);
+    await code.P("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+    await code.navigate(BASE + "/code", `!!document.querySelector('[data-testid="cs-editor"]')`, 180000);
     const invCode = await inventoryOf(code, BASE + "/code",
       path.join(OUT, `code-${TRANSPORT ? "transport" : inj.name}.json`), { page: "/code" });
     for (const [k, v] of [["replica", invRep], ["code", invCode]]) {
@@ -422,7 +449,7 @@ try {
       pass[k].bindingCalls = v.rec.calls.map((c) => ({ ...c, t: c.t - t0 }));
     }
     await stopInjector();
-    for (const t of [rep, code]) await chrome.browser.send("Target.closeTarget", { targetId: t.targetId });
+    await chrome.browser.send("Target.closeTarget", { targetId: code.targetId });
     results.passes[inj.name] = pass;
   }
   const watchLog = path.join(COPY, "watch.log");

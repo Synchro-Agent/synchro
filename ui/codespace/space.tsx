@@ -41,6 +41,9 @@ import { Guide } from "./guide";
 import { fixedPanel, fixPrompt } from "./work";
 import { gitOp } from "../wsclient";
 import { redact, unredact } from "../devtools";
+// Dấu trên lời chào: cùng ngôi sao Prism vẽ vào ô biểu tượng đầu thanh bên (style.css,
+// app-icon-new-conversation-button).
+const HELLO_MARK = "M12 1c0 7 4 11 11 11-7 0-11 4-11 11 0-7-4-11-11-11 7 0 11-4 11-11Z";
 // Ba gợi ý ở màn phiên mới: bấm thì điền sẵn câu vào ô soạn (chưa gửi), như khung Code cũ.
 const SUGGEST = [
   { t: "Sửa lỗi đăng nhập", d: "Viết hàm login có xử lý lỗi", q: "Viết hàm login bằng TypeScript gọi /api/login" },
@@ -369,6 +372,17 @@ function Space({ me }: { me: BootData["user"] }) {
     say(tr("Đã xóa mọi phiên Code"));
   };
   const openSettings = () => setOverlay("settings");
+  // Nút "Giao diện gốc" trong Prism Dock mở cài đặt bằng cách tự bấm settings-button, nhưng Dock đang mở lại chặn mọi
+  // lần bấm ngoài nó (chỉ để đóng Dock), kể cả lần bấm của chính Prism. Nghe ở window, trước chỗ Dock chặn.
+  useEffect(() => {
+    const on = (e: MouseEvent) => {
+      const el = e.target;
+      if (e.isTrusted || !(el instanceof Element) || !el.closest('[data-testid="settings-button"]')) return;
+      setOverlay("settings");
+    };
+    window.addEventListener("click", on, true);
+    return () => window.removeEventListener("click", on, true);
+  }, []);
   const pal = (): PalItem[] => [
     { t: tr("Cài đặt"), d: tf("Cài đặt của {name}", { name: codeSpaceName() }), f: () => openSettings() },
     { t: tr("Hướng dẫn"), d: tr("Chế độ, lệnh, phím tắt, chạy thử, ngữ cảnh, bảo mật"), f: () => setOverlay("guide") },
@@ -559,21 +573,31 @@ function Space({ me }: { me: BootData["user"] }) {
               </div>
             ) : (
               <div className="agy-home cs-home">
-                {/* Chữ đặt thẳng trong h1 như replica của chủ nhà: lớp .home-greeting-title làm style.css của Prism
-                    đổi tiêu đề sang phông có chân. */}
-                <h1 data-testid="home-greeting" className="cs-greet">{tr("Hôm nay bạn muốn xây gì?")}</h1>
-                {composer(true)}
-                <div className="cs-tips">
-                  {SUGGEST.map((x) => (
-                    <button key={x.t} type="button" className="agy-tip-card cs-tip" data-testid="cs-suggest-card"
-                      onClick={() => setSeed({ text: tr(x.q), n: Date.now() })}>
-                      <b>{tr(x.t)}</b><span className="cs-muted">{tr(x.d)}</span></button>
-                  ))}
+                {/* Cột giữa như trang chủ của replica: nhóm lời chào (biểu tượng, tiêu đề) canh giữa, rồi tới ô soạn.
+                    Home Studio của Prism chèn thẻ ngay sau home-greeting nên cũng nằm giữa, chữ cũng canh giữa.
+                    Chữ đặt thẳng trong h1: lớp .home-greeting-title làm style.css của Prism đổi tiêu đề sang phông có
+                    chân. */}
+                <div className="cs-home-col">
+                  <div className="cs-hello">
+                    <svg className="cs-hello-mark" width="18" height="18" viewBox="0 0 24 24" aria-hidden>
+                      <path fill="currentColor" d={HELLO_MARK} /></svg>
+                    <h1 data-testid="home-greeting" className="cs-greet">{tr("Hôm nay bạn muốn xây gì?")}</h1>
+                  </div>
+                  {composer(true)}
+                  <div className="cs-tips">
+                    {SUGGEST.map((x) => (
+                      <button key={x.t} type="button" className="agy-tip-card cs-tip" data-testid="cs-suggest-card"
+                        onClick={() => setSeed({ text: tr(x.q), n: Date.now() })}>
+                        <b>{tr(x.t)}</b><span className="cs-muted">{tr(x.d)}</span></button>
+                    ))}
+                  </div>
+                  <p className="cs-hint">
+                    {tf("{name} làm việc trong workspace riêng của bạn: đọc, sửa tệp và chạy lệnh.",
+                      { name: codeSpaceName() })}{" "}
+                    {/* Prism thay chữ mờ của ô soạn (mặc định của nó) nên lời nhắc hai phím này nằm ở đây. */}
+                    {tr("Gõ @ để chọn tệp, / để chọn lệnh.")}
+                  </p>
                 </div>
-                <p className="cs-hint">
-                  {tf("{name} làm việc trong workspace riêng của bạn: đọc, sửa tệp và chạy lệnh.",
-                    { name: codeSpaceName() })}
-                </p>
               </div>
             )}
           </div>

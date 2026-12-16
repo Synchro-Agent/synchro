@@ -3,6 +3,10 @@
 // chuỗi binding đã gọi. Kết quả là danh sách khác biệt; các bước sau dùng cùng script để chứng minh /code = tham chiếu.
 //
 // Chạy: node tests/prism-ref/compare.mjs [thư mục kiểm kê] → in và ghi <thư mục>/compare.json
+// PRISM_PARITY=1: so cùng trang /code khi daemon thật của upstream tiêm qua CDP (code-daemon.json, chạy run.mjs không
+// PRISM_CODE) với khi Levitate tự giao qua đường truyền (code-transport.json, PRISM_CODE=transport), cả lần gắn đầu lẫn
+// sau khi tải lại. Hiệu phải rỗng: mọi khác biệt (biến, thuộc tính, thứ tự và cỡ <style>, số nút, shadow root, cfg,
+// binding đã đặt, binding đã gọi) được in ra và thoát 1.
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -44,6 +48,50 @@ function compare(name) {
       load(`code-${name}.json`).bindingsArmed ?? []),
     bindingCallsAtBoot: { replica: calls(rep), code: calls(code) },
   };
+}
+
+/** Hai bộ nhớ (Map) mà thanh đo chỉ tạo khi có ai hỏi nó lần đầu. Ở lần gắn đầu, Levitate gắn sớm hơn CDP (tab nối ngay
+ *  lúc trang dựng, còn daemon qua CDP quét tab theo nhịp), nên Home Studio tới trước thanh đo và hỏi thẳng binding. Sau
+ *  khi tải lại hai cách giao cùng thứ tự, nên ở đó không có ngoại lệ nào. */
+const LAZY = { firstAttach: ["__agPrismMetricsInflight", "__agPrismMetricsLast"], afterReopen: [] };
+
+/** Hiệu hai ảnh chụp /code: mỗi dòng là một khác biệt; rỗng nghĩa là hai cách giao cho ra cùng một trang. */
+function parity() {
+  const real = load("code-daemon.json"), own = load("code-transport.json"), rows = [];
+  const diff = (where, a, b) => {
+    for (const k of new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])) {
+      if (JSON.stringify(a?.[k]) === JSON.stringify(b?.[k])) continue;
+      rows.push({ where, key: k, cdp: a?.[k], levitate: b?.[k] });
+    }
+  };
+  const bytes = (s) => Object.fromEntries(s.styles.filter((x) => x.id.startsWith("ag")).map((x) => [x.id, x.bytes]));
+  for (const ph of ["firstAttach", "afterReopen"]) {
+    const a = real[ph], b = own[ph];
+    diff(ph + ".attached", { attached: a.attached }, { attached: b.attached });
+    const eager = (g) => Object.fromEntries(Object.entries(g).filter(([k]) => !LAZY[ph].includes(k)));
+    diff(ph + ".globals", eager(a.globals), eager(b.globals));
+    diff(ph + ".html", a.html, b.html);
+    diff(ph + ".body", a.body, b.body);
+    diff(ph + ".cfg", a.cfg, b.cfg);
+    diff(ph + ".styles", { order: styleIds(a), ...bytes(a) }, { order: styleIds(b), ...bytes(b) });
+    diff(ph + ".classes", Object.fromEntries(a.agCs.top), Object.fromEntries(b.agCs.top));
+    diff(ph + ".ids", { ids: a.agPrismIds.ids }, { ids: b.agPrismIds.ids });
+    diff(ph + ".shadow", { styles: a.shadowStyles }, { styles: b.shadowStyles });
+    // Tập lời gọi, không phải thứ tự: hai cách giao lệch nhau vài chục mili giây nên các lời gọi song song xen kẽ khác.
+    const calls = (s) => ({ set: [...new Set((s.bindingCalls ?? []).map((c) => `${c.name}:${c.action}`))].sort() });
+    diff(ph + ".bindingCalls", calls(a), calls(b));
+  }
+  diff("bindingsArmed", { list: real.bindingsArmed }, { list: own.bindingsArmed });
+  return rows;
+}
+
+if (process.env.PRISM_PARITY) {
+  const rows = parity();
+  writeFileSync(path.join(DIR, "parity.json"), JSON.stringify(rows, null, 2) + "\n");
+  for (const r of rows) console.log("KHÁC ", r.where, r.key, "| CDP:", JSON.stringify(r.cdp), "| Levitate:",
+    JSON.stringify(r.levitate));
+  console.log(rows.length ? `${rows.length} khác biệt` : "đạt  kiểm kê /code qua đường truyền = daemon thật qua CDP");
+  process.exit(rows.length ? 1 : 0);
 }
 
 const out = {};

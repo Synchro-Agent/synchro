@@ -5,14 +5,16 @@
 // [role=dialog][aria-modal=true], cột điều hướng của chủ nhà với mục Appearance mang
 // data-testid="settings-nav-item-Appearance", và thân div.p-6 > h2[data-prism-anchor=appearance] + p + div.space-y-2.
 // Thẻ cài đặt của Obsidian Prism (settings-panel.js) tự gắn vào thân đó khi hộp thoại mở; Levitate không vẽ hàng nào
-// của Prism. Tab Appearance của chủ nhà chỉ có hàng sáng / tối của chính chủ nhà (cài đặt giao diện của Synchro), như
-// hàng sáng / tối của chủ nhà ở replica, dựng bằng thẻ và nhóm phân đoạn gốc mà Prism khoác áo. Các mục còn lại là
+// của Prism. Tab Appearance của chủ nhà có hàng sáng / tối của chính chủ nhà (cài đặt giao diện của Synchro), như hàng
+// sáng / tối của chủ nhà ở replica, và công tắc hiện suy nghĩ; dựng bằng thẻ gốc mà Prism khoác áo. Các mục còn lại là
 // tính năng của riêng Synchro (ui/codespace/settings.tsx), như replica có mục thứ hai của chủ nhà cạnh Appearance.
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import * as I from "../icons";
 import { tf, tr, trc } from "../i18n";
 import { codeSpaceName } from "./name";
+import type { TView } from "../agentui";
+import { usePref } from "../store";
 import { setHostTheme, useHostTheme, type HostTheme } from "./hosttheme";
 import { SYN_TABS, SynchroTab, synTabLabel, type SynTab } from "./settings";
 
@@ -25,6 +27,8 @@ export type SetTab = "appearance" | SynTab;
 
 function Appearance() {
   const theme = useHostTheme();
+  const [view, setView] = usePref<TView>("codeView", "normal");
+  const thinking = view !== "normal";
   return (
     <div className="p-6">
       <h2 data-prism-anchor="appearance">{trc("Giao diện", "codeSpace")}</h2>
@@ -46,6 +50,20 @@ function Appearance() {
                     onClick={() => setHostTheme(t.k)}>{t.icon}<span>{t.label()}</span></button>
                 ))}
               </div>
+            </div>
+          </div>
+          {/* Công tắc hiện suy nghĩ của chủ nhà: thẻ đồng bộ ở mục AI của Prism Dock tìm đúng mốc này
+              (host-settings-bridge.cjs showThinking) để bật tắt thay, hay đưa người dùng tới đây. Prism đọc lại
+              aria-checked ngay sau khi bấm nên trạng thái phải vẽ xong trong lần bấm đó. */}
+          <div className="cs-setdlg-row">
+            <div className="cs-setdlg-row-t">
+              <span data-k="t">{tr("Hiện suy nghĩ của model")}</span>
+              <span data-k="d">{tr("Phần suy luận hiện trong câu trả lời khi model gửi")}</span>
+            </div>
+            <div className="cs-setdlg-ctl">
+              <button type="button" role="switch" className="cs-setdlg-switch" data-testid="show-thinking-toggle"
+                aria-checked={thinking} aria-label={tr("Hiện suy nghĩ của model")}
+                onClick={() => flushSync(() => setView(thinking ? "normal" : "thinking"))}><i aria-hidden /></button>
             </div>
           </div>
         </div>

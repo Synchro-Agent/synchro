@@ -106,7 +106,8 @@ export async function clearComposer(tab) {
 
 /** Đoạn văn trả lời của agent đầu tiên còn thấy trong khung (không thuộc câu hỏi, code, nút, thẻ cảnh báo). */
 export const AGENT_P = `[...document.querySelectorAll('[data-testid="conversation-view"] p')].filter((p) =>
-  !p.closest('[data-testid="user-input-step"],pre,button,aside,.markdown-alert,blockquote,table,[role="dialog"]')
+  !p.closest('[data-testid="user-input-step"],[data-testid="agent-input-box"]')
+  && !p.closest('pre,button,aside,.markdown-alert,blockquote,table,[role="dialog"]')
   && p.textContent.trim().length > 24).at(-1)`;
 
 /** Gửi một câu qua ô soạn thật của /code (không đợi lượt chạy xong). */

@@ -130,6 +130,31 @@ const host = JSON.parse(execFileSync(process.execPath, ["--experimental-strip-ty
 ok(host[0] === "vi-VN" && host[1].join() === "vi-VN,vi" && host[2] === "en-US",
   "tab /code: Synchro tiếng Việt thì Prism đọc vi-VN, tiếng Anh thì en-US", host);
 
+// Bảng chữ của Prism qua cửa sổ Levitate: hai mục menu đường dẫn nói việc web làm, mọi chữ khác như cũ, kể cả khi Prism
+// thay bảng rút gọn bằng bảng đủ.
+const HOSTWORDS = pathToFileURL(path.resolve("ui/codespace/hostwords.ts")).href;
+const words = JSON.parse(execFileSync(process.execPath, ["--experimental-strip-types", "--no-warnings",
+  "--input-type=module", "-e", `import { installHostWords } from ${JSON.stringify(HOSTWORDS)};
+  import { createRequire } from "node:module";
+  const full = createRequire(${JSON.stringify(path.resolve(TREE) + "/")})("./i18n-locales.js");
+  const attr = {}, de = { getAttribute: (k) => attr[k] ?? null, setAttribute: (k, v) => { attr[k] = v; } };
+  const w = { document: { documentElement: de } };
+  installHostWords(w); installHostWords(w);
+  const none = w.__agCsLocales === undefined;
+  w.__agCsLocales = { __isLiteShim: true, getUiStrings: () => ({ a: "1", omniRevealFolder: "x" }) };
+  const lite = w.__agCsLocales.getUiStrings("vi");
+  const own = Object.fromEntries(full.LANG_IDS.map((l) => [l, full.getUiStrings(l)]));
+  w.__agCsLocales = full;
+  const same = full.LANG_IDS.every((l) => { const x = w.__agCsLocales.getUiStrings(l);
+    return Object.keys(x).every((k) => k === "omniRevealFolder" || k === "omniOpenExternal"
+      ? x[k] && x[k] !== own[l][k] : String(x[k]) === String(own[l][k])); });
+  const en = new Set(full.LANG_IDS.map((l) => w.__agCsLocales.getUiStrings(l).omniRevealFolder)).size;
+  console.log(JSON.stringify({ none, lite, same, langs: full.LANG_IDS.length, en, full: w.__agCsLocales === full }));`],
+{ encoding: "utf8" }));
+ok(words.none && words.lite.omniRevealFolder === "Hiện trong cây tệp" && words.lite.omniOpenExternal === "Tải tệp về"
+  && words.lite.a === "1" && words.same && words.full && words.en === words.langs,
+"tab /code: menu đường dẫn nói việc web làm, ở đủ các ngôn ngữ; chữ khác của Prism giữ nguyên", words);
+
 // 4. Bảng riêng.
 const req = createRequire(path.join(TREE, "package.json"));
 const keysOf = (o) => Object.keys(o).join();

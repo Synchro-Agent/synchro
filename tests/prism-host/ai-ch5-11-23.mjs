@@ -329,7 +329,14 @@ export const AI_CHECKS = [
       const status = await tab.until(`(() => { const t = ${PE("status")}?.textContent; return t || null; })()`, 20000);
       const replaced = Boolean(await tab.until(`${NORM} === ${want}`, 4000));
       await sleep(300);
-      await shot(tab, "prompt-enhancer-replaced");
+      await shot(tab, "prompt-enhancer-replaced", { narrow: true });
+      // /code: dòng trạng thái và nút Khôi phục nằm gọn trong ô soạn, nút + và tên model vẫn còn đủ chỗ.
+      const fits = tab.side !== "code" || await tab.ev(`(() => { const box = (e) => e.getBoundingClientRect();
+        const card = box(document.querySelector('.surface-composer-card'));
+        const all = [${PE("status")}, ${PE("restore")}, ${PE("btn")}, ${tid("cs-plus-button")},
+          ${tid("model-selector-trigger")}].map(box);
+        return all.every((r) => r.width > 24 && r.left >= card.left && r.right <= card.right && r.top >= card.top
+          && r.bottom <= card.bottom); })()`);
       const canRestore = await tab.ev(shownPe("restore"));
       await clickOn(tab, PE("restore"), "khôi phục");
       // Ô soạn của replica không phải Lexical, innerText của nó đếm dòng trống hai lần nên Prism tưởng người dùng đã
@@ -362,8 +369,41 @@ export const AI_CHECKS = [
         && !${PE("btn")}`, 20000));
       await closeOverlays(tab);
       const same = { on, mounted, label, replaced, status, canRestore, restored, open, panel, original, applied, off };
-      return { ok: on && mounted && replaced && canRestore && restored && open && panel?.text && panel.notice
+      return { ok: on && mounted && replaced && fits && canRestore && restored && open && panel?.text && panel.notice
         && panel.centred && original && applied && off, same };
+    } },
+
+  { upstream: "host-settings-bridge", name: "Thẻ đồng bộ hiện suy nghĩ: mở mục Giao diện của chủ nhà, bật tắt được",
+    async run(tab) {
+      await ready(tab); await closeOverlays(tab);
+      await dockTab(tab, "ai");
+      const btn = '[data-testid="prism-ai-open-native-appearance"]';
+      const offered = Boolean(await tab.until(`!!${inDock(btn)}`, 20000));
+      await tab.ev(`${inDock('[data-dock-group="host-thinking-bridge"]')}?.scrollIntoView({ block: 'center' })`);
+      await sleep(500);
+      await shot(tab, "dock-ai-host-bridge");
+      await clickDock(tab, btn);
+      const there = Boolean(await tab.until(`!!document.querySelector('[role="dialog"] [data-testid*="appearance" i]')`,
+        15000));
+      await sleep(1200);
+      let moved = true, seen = null;
+      if (tab.side === "code") {
+        // Chủ nhà của replica không có công tắc này; ở /code Prism đọc và bấm được nó khi hộp thoại đang mở.
+        const on = `document.querySelector('[data-testid="show-thinking-toggle"]')?.getAttribute('aria-checked')`;
+        // Khóa cài đặt mang tiền tố tài khoản.
+        const pref = `JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) =>
+          k.endsWith('p:codeView')) ?? '') ?? '"normal"')`;
+        seen = [await tab.ev(on), (await dockCall(tab, "host-bridge-toggle-thinking", { nextVal: true }))?.checked,
+          await tab.ev(pref)];
+        await shot(tab, "host-show-thinking", { narrow: true });
+        const off = await dockCall(tab, "host-bridge-toggle-thinking", { nextVal: false });
+        seen.push(off?.checked, await tab.ev(pref));
+        moved = J(seen) === J(["false", true, "thinking", false, "normal"]);
+      }
+      await tab.key(...ESC); await sleep(400);
+      await closeOverlays(tab);
+      // Replica: Dock nuốt luôn lần bấm của Prism nên hộp thoại chưa mở, phải bấm lần nữa; /code mở được ngay.
+      return { ok: offered && there === (tab.side === "code") && moved, same: { offered }, there, seen };
     } },
 
   { upstream: "llm-profiles-service", name: "Xóa hồ sơ, hoàn tác, xóa mọi khóa, tắt mô-đun AI",

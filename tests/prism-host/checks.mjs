@@ -97,8 +97,10 @@ export const CHECKS = [
       const r = await tab.ev(`new Promise((ok) => {
         const b = window.__agDomBus, h = document.documentElement;
         const idle = b.isBusy(); b.bumpBusy?.(); const busy = b.isBusy();
-        b.setStreaming(true);
-        setTimeout(() => { const s1 = h.getAttribute(b.STREAM_ATTR); const on = b.isStreaming(); b.setStreaming(false);
+        // Đọc ngay: lớp diễn hoạt lúc trả lời (stream-choreography.js) đặt lại trạng thái thật (không có lượt nào chạy)
+        // ở lần DOM đổi kế tiếp, có khi chỉ vài chục mili giây sau.
+        b.setStreaming(true); const on = b.isStreaming();
+        setTimeout(() => { const s1 = h.getAttribute(b.STREAM_ATTR); b.setStreaming(false);
           setTimeout(() => ok({ attrs: [b.BUSY_ATTR, b.STREAM_ATTR, b.PERF_MODE_ATTR], idle, busy, on, s1,
             s2: h.getAttribute(b.STREAM_ATTR), streaming: b.isStreaming() }), 200); }, 200);
       })`);
