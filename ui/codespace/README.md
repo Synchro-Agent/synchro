@@ -29,6 +29,11 @@ Files:
   (`server/quotaforce.ts`, the same cooldown as Prism's daemon). `shared/prismid.ts` maps session ids to the GUIDs
   Prism accepts.
   `shared/prismusage.ts` keeps Prism's in-browser usage cache to one account per browser.
+- `webtabs.ts`: the side-panel web tabs Prism's Omni file viewer opens, backed by the same-origin route
+  `app/api/code/prism/omni/` in front of Prism's own `omni-server.mjs`.
+- `hostlang.ts`: keeps Synchro's interface language and Prism's language together (Prism on a language Synchro lacks
+  puts Synchro in English, the text Prism's host translation looks up).
+- `prismna.ts`: locks Prism settings that do not apply here and states the reason next to the switch.
 - `hostlocale.ts`: the host language Prism reads (`navigator.language` in the `/code` tab follows Synchro's interface
   language), so Prism's "auto" language is Vietnamese when Synchro is in Vietnamese.
 - `space.tsx`, `session.ts`, `turn.tsx`, `composer.tsx`: sessions list (rename / delete menu), conversation, composer;

@@ -187,8 +187,17 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
 .cs-overlay>.cs-menu{background:none;border:0;box-shadow:none}
 .cs-foot-l,.cs-foot-l .flex{display:flex;align-items:center;min-width:0}
 .cs-foot-l{flex:1;gap:6px}
-/* Ô trái hẹp (khung bên phải mở): nút model, chế độ, quyền cùng co, chữ cắt bằng dấu ba chấm, biểu tượng giữ cỡ;
-   không nút nào tràn sang nút bên cạnh. */
+/* Ô trái hẹp (khung bên phải mở, điện thoại): nút chế độ và quyền chỉ còn biểu tượng (tên đầy đủ ở aria-label và menu)
+   để tên model hiện trọn; tên model quá dài mới cắt bằng dấu ba chấm. Không nút nào tràn sang nút bên cạnh. */
+.cs-foot-l{container:cs-foot / inline-size}
+@container cs-foot (max-width:350px){
+  .cs-foot-l .cs-chip:has(>.cs-chip-t){padding:0 8px;flex:none}
+  .cs-foot-l .cs-chip>.cs-chip-t,.cs-foot-l .cs-chip>.cs-chip-t+svg{display:none}
+}
+/* Thanh rất hẹp (điện thoại): Prism thu nút model còn mỗi biểu tượng. Model không có logo hãng (Tự động, Orchestra)
+   thì hiện biểu tượng này thay vì một nút tròn trống. */
+.cs-mtrig-i{display:none}
+.agy-composer-footer[data-t~="2"] .cs-mtrig:not(:has(>[data-testid="model-selector-icon"])) .cs-mtrig-i{display:flex}
 .cs-foot-l .cs-pop-anchor{display:flex;min-width:0}
 .cs-foot-l .cs-chip{min-width:0;overflow:hidden}
 .cs-foot-l .cs-chip>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -478,6 +487,8 @@ html[data-ag-cs-theme="light"] .cs-setdlg-switch i{background:#FFF;box-shadow:0 
 .cs-ctx-row .cs-att-n{flex:1}
 .cs-ctx-row[data-off] .cs-att-n{opacity:.5}
 .cs-ctx-row .cs-icon{width:24px;height:24px}
+/* Dòng lý do của một mục Prism không áp dụng ở đây, cỡ chữ mô tả trong thẻ cài đặt của Prism. */
+.cs-na-note{margin-top:4px;font-size:11.5px;line-height:1.55;color:var(--muted-foreground)}
 
 /* Tin chờ gửi ngay trên ô soạn. */
 .cs-queue{display:flex;flex-direction:column;gap:2px;margin:0 12px 6px;padding:8px 10px;border-radius:12px;
@@ -688,7 +699,8 @@ html[data-ag-cs-theme="light"] .cs-setdlg-switch i{background:#FFF;box-shadow:0 
 @media (max-width:860px){
   .cs-proj{max-width:34%}
   .cs-ov{width:min(300px,calc(100vw - 16px))}
-  .cs-pane{position:absolute;inset:0;z-index:25;width:auto!important;border-left:0}
+  /* Dưới lớp trang xem tệp của Prism (#ag-prism-aux-portal, z-index 20), vốn phủ đúng lên khung tệp trong khung này. */
+  .cs-pane{position:absolute;inset:0;z-index:19;width:auto!important;border-left:0}
   /* Khung chiếm cả vùng làm việc và không có nền riêng (ảnh nền của Prism nằm dưới): ẩn phần nó che, không thì chữ hội
      thoại hiện xuyên qua. */
   .cs-work:has(>.cs-pane)>:is(.cs-stage,.cs-ovw){visibility:hidden}

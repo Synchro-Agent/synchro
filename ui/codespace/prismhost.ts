@@ -7,6 +7,7 @@
 //   - "ev": nạp <script src> của biểu thức daemon gửi (theo đúng thứ tự nhận), script gọi __synPrismRet để trả giá trị;
 //   - "bind": định nghĩa window.<tên>(chuỗi) như Runtime.addBinding (hàm gốc dạng native, chỉ nhận đúng một chuỗi),
 //     mỗi lần gọi gửi lên máy chủ theo thứ tự;
+//   - "host": việc của chủ nhà mà menu tệp của Prism xin (hiện tệp trong cây thư mục, tải tệp về);
 //   - báo phiên Levitate đang mở trong tab (như daemon trên PC biết workspace của từng cửa sổ);
 //   - "masters": tạo URL blob: cho ảnh master của ảnh nền từ bản vendored cùng origin (trang web không tới được cổng
 //     loopback của máy chủ studio ảnh nền; đường truyền thay URL đó bằng URL blob: này);
@@ -120,8 +121,11 @@ async function migrateLegacy(tab: string, doc: string) {
   ls.remove(LEGACY);
 }
 
+/** Việc của chủ nhà mà menu tệp của Prism xin: đưa tệp ra trước trong cây thư mục, hoặc tải tệp về máy người dùng. */
+export type HostAsk = { op: "reveal"; path: string } | { op: "download"; path: string; url: string };
+
 /** Bật đường truyền cho tab /code này (gọi một lần; gọi lại không làm gì). onRefused: máy chủ từ chối mở. */
-export function startPrismHost(onRefused?: (reason: string) => void) {
+export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a: HostAsk) => void) {
   if (started || typeof window === "undefined") return;
   started = true;
   // Mở /code bằng chuyển trang trong ứng dụng thì <script> đầu tài liệu không chạy: đặt ngôn ngữ chủ nhà và nhận bộ
@@ -200,6 +204,7 @@ export function startPrismHost(onRefused?: (reason: string) => void) {
     }).catch(logPost);
   });
   es.addEventListener("bind", (ev) => define((JSON.parse((ev as MessageEvent<string>).data) as { name: string }).name));
+  es.addEventListener("host", (ev) => onAsk?.(JSON.parse((ev as MessageEvent<string>).data) as HostAsk));
   es.addEventListener("ev", (ev) => {
     const { id } = JSON.parse((ev as MessageEvent<string>).data) as { id: string };
     const s = document.createElement("script");

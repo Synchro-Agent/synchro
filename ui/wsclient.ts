@@ -125,6 +125,9 @@ type CodeUi = {
   setGit: (sid: number, g: GitState | undefined) => void;
   openFile: { path: string; diff?: boolean; n: number } | null;
   showFile: (path: string, diff?: boolean) => void;
+  /** Đưa một tệp / thư mục ra trước trong cây thư mục (không mở nội dung). */
+  treeAt: { sid: number; path: string; n: number } | null;
+  showInTree: (sid: number, path: string) => void;
   termTab: { tab: "log" | "term"; n: number } | null;
   showTerm: (tab: "log" | "term") => void;
 };
@@ -137,6 +140,8 @@ export const useCodeUi = create<CodeUi>((set) => ({
     git: { ...s.git, [sid]: g }, gitRev: { ...s.gitRev, [sid]: (s.gitRev[sid] ?? 0) + 1 },
   })),
   openFile: null,
+  treeAt: null,
+  showInTree: (sid, path) => set((s) => ({ treeAt: { sid, path, n: (s.treeAt?.n ?? 0) + 1 } })),
   showFile: (path, diff) => set((s) => ({ openFile: { path, diff, n: (s.openFile?.n ?? 0) + 1 } })),
   termTab: null,
   showTerm: (tab) => set((s) => ({ termTab: { tab, n: (s.termTab?.n ?? 0) + 1 } })),

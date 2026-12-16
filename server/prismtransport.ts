@@ -37,7 +37,7 @@ import { AccountDaemon, type DaemonMsg } from "./codeprism";
 import { cleanLocaleHint, PRISM_TREE } from "./prismbuild.mjs";
 import { guardForPage } from "./prismguard";
 import { claimPrismUsageCache } from "../shared/prismusage";
-import { readInlineDiffInWorkspace } from "./prismworkspace";
+import { inWork, omniRoot, omniTarget, readInlineDiffInWorkspace } from "./prismworkspace";
 
 type Json = Record<string, unknown>;
 /** Lỗi trả về cho phiên CDP, cùng mã Chrome dùng. */
@@ -468,8 +468,10 @@ class Host {
   private idleTimer: NodeJS.Timeout | null = null;
   private stopped = false;
   private restarts: number[] = [];
+  /** Cổng loopback của Omni trong tiến trình daemon (0: chưa chạy). */
+  omniPort = 0;
   constructor(readonly uid: string, readonly acctDir: string, readonly localeHint: string, readonly tree: string,
-    public daemon: AccountDaemon) {
+    readonly origin: string, readonly omniKey: string, public daemon: AccountDaemon) {
     this.wire(daemon);
   }
 
@@ -507,6 +509,8 @@ class Host {
       } else if (m.t === "sclose") {
         socks.get(m.sid)?.dropped();
         socks.delete(m.sid);
+      } else if (m.t === "omni") {
+        this.omniPort = Number.isInteger(m.port) && m.port > 0 && m.port < 65536 ? m.port : 0;
       } else if (m.t === "ws") {
         void this.workspaceCall(m).then((v) => d.post({ t: "wsret", id: m.id, ok: true, v }), (e: unknown) => {
           console.warn("[prism] việc của daemon trong workspace hỏng", m.op, (e as Error)?.message ?? e);
@@ -517,7 +521,9 @@ class Host {
     d.onExit(() => {
       for (const s of socks.values()) s.dropped();
       socks.clear();
-      if (d === this.daemon) void this.restart();
+      if (d !== this.daemon) return;
+      this.omniPort = 0;
+      void this.restart();
     });
   }
 
@@ -525,7 +531,24 @@ class Host {
   private workspaceCall(m: { op: string; args: Json }) {
     const a = m.args ?? {};
     const t = [...this.targets.values()].find((x) => x.wsUrl === a.wsUrl && !x.closed);
+    if (m.op === "omni-look" || m.op === "omni-read") {
+      // Lời gọi từ một tab chỉ thấy phiên của tab đó; yêu cầu HTTP của trang xem (không gắn tab) thấy các phiên đang
+      // mở trong những tab còn sống của chính người dùng.
+      const open = a.wsUrl ? (t ? [t] : []) : [...this.targets.values()].filter((x) => !x.closed);
+      const sessions = open.flatMap((x) => (x.session === null ? [] : [x.session]));
+      return omniTarget(this.uid, sessions, m.op, a);
+    }
     if (!t) return Promise.reject(new Error("tab gọi đã đóng"));
+    if (m.op === "omni-root") return Promise.resolve(omniRoot(t.session));
+    if (m.op === "omni-show") {
+      // Chỉ tệp trong phiên tab đang mở; địa chỉ tải về chỉ là cổng Omni của chính tài khoản này.
+      const at = inWork(String(a.path ?? "")), url = String(a.url ?? "");
+      if (!at || at.session !== t.session) return Promise.reject(new Error("tệp không thuộc phiên đang mở"));
+      const own = omniBase(this.origin, this.omniKey) + "/stream?";
+      if (url && !url.startsWith(own)) return Promise.reject(new Error("địa chỉ tệp lạ"));
+      t.push("host", url ? { op: "download", path: at.rel, url } : { op: "reveal", path: at.rel });
+      return Promise.resolve(true);
+    }
     if (m.op !== "inline-diff") return Promise.reject(new Error(`việc lạ: ${m.op}`));
     const opts = a.opts && typeof a.opts === "object" && !Array.isArray(a.opts) ? a.opts as Json : {};
     return readInlineDiffInWorkspace(this.uid, t.session, this.tree, String(a.uri ?? ""), opts);
@@ -543,7 +566,8 @@ class Host {
       return;
     }
     this.restarts.push(now);
-    const d = new AccountDaemon({ uid: this.uid, acctDir: this.acctDir, tree: this.tree, localeHint: this.localeHint });
+    const d = new AccountDaemon({ uid: this.uid, acctDir: this.acctDir, tree: this.tree, localeHint: this.localeHint,
+      omniBase: omniBase(this.origin, this.omniKey) });
     this.daemon = d;
     this.wire(d);
     try { await d.start(); this.syncTargets(); }
@@ -610,27 +634,39 @@ async function releaseHost(h: Host) {
   await h.stop().catch((e: unknown) => console.error("[prism] dừng daemon hỏng", e));
 }
 
-async function createHost(o: { uid: string; acctDir: string; localeHint: string; tree: string }): Promise<Host> {
-  const d = new AccountDaemon(o);
+/** Địa chỉ cùng origin của cổng xem tệp Omni; khóa ngẫu nhiên chỉ đúng thể hiện daemon của một tài khoản. */
+const omniBase = (origin: string, key: string) => (origin ? `${origin}/api/code/prism/omni/${key}` : "");
+
+async function createHost(o: { uid: string; acctDir: string; localeHint: string; tree: string; origin: string }) {
+  const key = rid(18);
+  const d = new AccountDaemon({ ...o, omniBase: omniBase(o.origin, key) });
+  // Cổng Omni có thể được báo ngay khi daemon sẵn sàng, trước khi Host nghe tin.
+  let port = 0;
+  const off = d.on((m) => { if (m.t === "omni") port = m.port; });
   try { await d.start(); }
   catch (e) { d.kill(); throw e; }
-  return new Host(o.uid, o.acctDir, o.localeHint, o.tree, d);
+  const h = new Host(o.uid, o.acctDir, o.localeHint, o.tree, o.origin, key, d);
+  off();
+  h.omniPort = port;
+  return h;
 }
 
-/** Thể hiện daemon của tài khoản (tạo khi tab đầu tiên mở). Ngôn ngữ gợi ý chỉ đổi khi chưa tab nào mở. */
-export async function hostFor(o: { uid: string; acctDir: string; localeHint?: string; tree?: string }): Promise<Host> {
+/** Thể hiện daemon của tài khoản (tạo khi tab đầu tiên mở). Ngôn ngữ gợi ý và origin chỉ đổi khi chưa tab nào mở. */
+export async function hostFor(o: {
+  uid: string; acctDir: string; localeHint?: string; tree?: string; origin?: string;
+}): Promise<Host> {
   const tree = path.resolve(o.tree ?? PRISM_TREE());
-  const localeHint = cleanLocaleHint(o.localeHint);
+  const localeHint = cleanLocaleHint(o.localeHint), origin = o.origin ?? "";
   const cur = S.hosts.get(o.uid);
   if (cur) {
     const h = await cur.catch(() => null);
-    if (h && !h.daemon.exited && (h.localeHint === localeHint || h.liveTabs() > 0)) return h;
+    if (h && !h.daemon.exited && ((h.localeHint === localeHint && h.origin === origin) || h.liveTabs() > 0)) return h;
     if (h) {
       S.hosts.delete(o.uid);
       await h.stop().catch((e: unknown) => console.error("[prism] dừng daemon hỏng", e));
     }
   }
-  const p = createHost({ uid: o.uid, acctDir: o.acctDir, localeHint, tree });
+  const p = createHost({ uid: o.uid, acctDir: o.acctDir, localeHint, tree, origin });
   S.hosts.set(o.uid, p);
   p.catch(() => { if (S.hosts.get(o.uid) === p) S.hosts.delete(o.uid); });
   return p;
@@ -639,6 +675,15 @@ export async function hostFor(o: { uid: string; acctDir: string; localeHint?: st
 /** Host đang chạy của tài khoản (không tạo mới). */
 export async function existingHost(uid: string): Promise<Host | null> {
   return (await S.hosts.get(uid)?.catch(() => null)) ?? null;
+}
+
+/** Cổng Omni đang chạy ứng với khóa trong địa chỉ công khai của nó (null: khóa lạ hoặc daemon không còn). */
+export async function omniHost(key: string): Promise<{ uid: string; port: number } | null> {
+  for (const p of [...S.hosts.values()]) {
+    const h = await p.catch(() => null);
+    if (h && h.omniKey === key && !h.daemon.exited) return { uid: h.uid, port: h.omniPort };
+  }
+  return null;
 }
 
 /** Lấy (một lần) script của một biểu thức đang chờ, chỉ cho đúng chủ tài khoản. */

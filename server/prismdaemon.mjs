@@ -26,12 +26,14 @@
 // Tệp của người dùng không nằm trên máy chủ mà trong máy của người dùng (container workspace của phiên). Phần upstream
 // đọc tệp đó (diff trong lượt: inline-diff-service.mjs) được nạp qua mô-đun cầu (server/prismhooks.mjs,
 // server/prisminlinediff.mjs): máy chủ chạy chính mã upstream đó trong máy của người dùng. Để biết máy / phiên nào,
-// mỗi lần giao binding mang theo đích (tab) gọi nó, như daemon trên PC biết cửa sổ nào gọi.
+// mỗi lần giao binding mang theo đích (tab) gọi nó, như daemon trên PC biết cửa sổ nào gọi. Cổng xem tệp Omni
+// (omni-server.mjs) cũng vậy: nó chạy nguyên trong tiến trình này, tệp đọc qua server/prismomnifs.mjs, trang tới nó qua
+// route cùng origin của Synchro (server/prismomni.mjs).
 //
 // Giao thức IPC (máy chủ → tiến trình): init, targets (danh sách tab), msg/sclose (tin CDP từ tab tới một phiên),
 // call (thao tác của máy chủ: state, migrate, stop), wsret (kết quả việc chạy trong máy của người dùng). Tiến trình →
 // máy chủ: ready, sopen/send/sclose (phiên CDP mở, gửi lệnh, đóng), ret (kết quả call), ws (xin chạy một việc của
-// upstream trong máy của người dùng), fatal.
+// upstream trong máy của người dùng), omni (cổng loopback của Omni, 0 là đã dừng), fatal.
 import cp from "node:child_process";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
@@ -108,8 +110,11 @@ const HELD = new Map([
   ["THOUGHT_BINDING", "dịch suy nghĩ bằng mô hình AI: chờ chủ dự án quyết có lưu khóa nhà cung cấp trên máy chủ không"],
   ["SUGGESTER_BINDING", "gợi ý câu nhắn bằng mô hình AI: chờ cùng quyết định về khóa nhà cung cấp"],
   ["PROMPT_ENHANCER_BINDING", "viết lại câu nhắn bằng mô hình AI: chờ cùng quyết định về khóa nhà cung cấp"],
-  ["OMNI_BINDING", "Omni mở cổng HTTP loopback để xem tệp; trang web cần cầu cùng origin tới workspace của phiên"],
-  ["SIDEBAR_BINDING", "Chat Beta của thanh bên cần chủ nhà live tương ứng"],
+  // Chế độ Chat hai cực gửi tin và đổi quyền dự án qua dịch vụ live của chủ nhà gốc (live-host-adapter.mjs), Levitate
+  // không có dịch vụ đó nên tin gửi đi không tới đâu. Phần Spark của nó liệt kê, chép và tạo thư mục trên ổ đĩa của máy
+  // chạy daemon: ở đây là máy chủ dùng chung. Giữ cả binding thì trang không nhận trạng thái của dịch vụ, và chính
+  // sidebar-client.js giữ nguyên thanh bên của chủ nhà (canEngageStudioSidebar), với mọi tài khoản như nhau.
+  ["SIDEBAR_BINDING", "chế độ Chat hai cực của thanh bên cần dịch vụ live của chủ nhà gốc (live-host-adapter)"],
 ]);
 
 // Trong binding bị giữ, các hành động chỉ đọc / dọn dữ liệu cục bộ của chính tài khoản vẫn đi vào phần xử lý của
@@ -247,7 +252,12 @@ function wsReturn(m) {
   clearTimeout(c.timer);
   if (m.ok) c.ok(m.v); else c.no(new Error(m.e ?? "máy chủ báo lỗi không kèm nội dung"));
 }
-globalThis.__synPrismWorkspace = { where: () => callerOf.getStore() ?? null, call: wsCall };
+globalThis.__synPrismWorkspace = {
+  where: () => callerOf.getStore() ?? null, call: wsCall,
+  // Cổng xem tệp Omni (server/prismomni.mjs): địa chỉ công khai báo cho trang, cổng loopback báo cho máy chủ, và chạy
+  // một việc không gắn với tab nào.
+  omniBase: "", omniPort: (port) => post({ t: "omni", port }), detached: (f) => callerOf.run(null, f),
+};
 
 // ── Các tab (target) và vòng soát ────────────────────────────────────────────────────────────────────────────────
 /** wsUrl → { desc, live } do máy chủ báo. */
@@ -309,11 +319,15 @@ async function init(o) {
   const req = createRequire(path.join(o.tree, "cdp.js"));
   const schema = req("./src/config/schema.cjs");
   const { CdpSession } = req("./src/cdp/transport.cjs");
-  // Trước khi nạp daemon upstream: inline-diff-service.mjs của nó nhận mô-đun cầu (server/prismhooks.mjs).
+  globalThis.__synPrismWorkspace.omniBase = String(o.omniBase ?? "");
+  // Trước khi nạp daemon upstream: phần đọc tệp của người dùng nhận mô-đun cầu (server/prismhooks.mjs).
   const here = path.dirname(fileURLToPath(import.meta.url));
-  register(pathToFileURL(path.join(here, "prismhooks.mjs")).href, {
-    data: { real: pathToFileURL(path.join(o.tree, "src", "daemon", "inline-diff-service.mjs")).href,
-      bridge: pathToFileURL(path.join(here, "prisminlinediff.mjs")).href },
+  const up = (...p) => pathToFileURL(path.join(o.tree, ...p)).href;
+  const own = (f) => pathToFileURL(path.join(here, f)).href;
+  register(own("prismhooks.mjs"), {
+    data: { real: up("src", "daemon", "inline-diff-service.mjs"), bridge: own("prisminlinediff.mjs"),
+      omni: up("vendor", "omni-viewer", "omni-server.mjs"), omniBridge: own("prismomni.mjs"),
+      omniFs: own("prismomnifs.mjs") },
   });
   const constants = await import(pathToFileURL(path.join(o.tree, "src", "daemon", "constants.mjs")).href);
   const { PrismDaemon } = await import(pathToFileURL(path.join(o.tree, "src", "daemon", "index.mjs")).href);

@@ -7,12 +7,15 @@
 //   retrieveUserQuotaSummary) trên một Provider của cây React, như chủ nhà gốc: renderer-rpc-adapter.mjs và
 //   home-studio-panel.js của Prism tìm nó để đọc bản ghi mức dùng; mỗi phương thức hỏi /api/code/prism/ls
 //   (server/prismls.ts dựng từ bản ghi lượt chạy của Synchro);
+// - nhánh `sidePanel` của kho và context openUrlInBrowserPane: khung bên phải mà trang xem tệp Omni của Prism mở thẻ
+//   trong đó (ui/codespace/webtabs.ts);
 // - bốn tầng của bảng chọn model (bảng, popover, hội thoại, toàn cục) bọc cả nút chọn lẫn bảng, cho thanh mức nỗ lực
 //   và bảng tuần hoàn của Prism (bảng tuần hoàn đọc danh sách model từ chính nút chọn).
 // Mã hội thoại Prism thấy là GUID suy ra từ mã phiên (shared/prismid.ts), vì Prism bỏ qua mọi mã không phải GUID.
 // Mọi giá trị lấy từ dữ liệu sẵn có của Levitate (người dùng, phiên, danh sách model đã có); không thêm việc mới nào.
 import { createContext, use, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { cascadeOf } from "../../shared/prismid";
+import type { BrowserHost, SidePanel, SideStore } from "./webtabs";
 
 type Summary = { status: number; notFullyIdle: boolean; hasActivity: boolean; hasError: boolean;
   hasRunningSubagents: boolean };
@@ -22,7 +25,8 @@ export type HostState = {
   trajectorySummaries: { summaries: Record<string, Summary> };
 };
 export type HostStoreApi = {
-  getState: () => HostState; subscribe: (f: () => void) => () => void; dispatch: (a: unknown) => unknown;
+  getState: () => HostState & { sidePanel: SidePanel }; subscribe: (f: () => void) => () => void;
+  dispatch: (a: unknown) => unknown;
 };
 
 // Mã trạng thái lượt của chủ nhà gốc mà ui-runtime.js so: 2 đang chạy, 1 rảnh.
@@ -46,15 +50,27 @@ export function hostState(me: { name?: string | null; email?: string | null } | 
 }
 
 /** Kho ổn định suốt đời trang; trạng thái mới thì báo cho người đăng ký (Prism tự gom nhịp báo). */
-export function useHostStore(state: HostState): HostStoreApi {
+export function useHostStore(state: HostState, side: SideStore): HostStoreApi {
   const cur = useRef(state);
   const subs = useRef(new Set<() => void>());
-  const store = useMemo<HostStoreApi>(() => ({
-    getState: () => cur.current,
-    subscribe: (f) => { subs.current.add(f); return () => { subs.current.delete(f); }; },
-    // Chủ nhà không nhận hành động nào từ Prism qua kho: trả lại nguyên hành động như redux khi không có reducer khớp.
-    dispatch: (a) => a,
-  }), []);
+  const store = useMemo<HostStoreApi>(() => {
+    // Cùng một đối tượng khi không gì đổi: Prism so getState() trước và sau một hành động.
+    let merged: { of: HostState; side: SidePanel; v: HostState & { sidePanel: SidePanel } } | null = null;
+    return {
+      getState: () => {
+        const of = cur.current, sp = side.get();
+        if (merged?.of !== of || merged.side !== sp) merged = { of, side: sp, v: { ...of, sidePanel: sp } };
+        return merged.v;
+      },
+      subscribe: (f) => {
+        subs.current.add(f);
+        const off = side.subscribe(f);
+        return () => { subs.current.delete(f); off(); };
+      },
+      // Chỉ nhánh sidePanel nhận hành động; hành động khác trả lại nguyên như redux khi không có reducer khớp.
+      dispatch: (a) => { side.dispatch(a); return a; },
+    };
+  }, [side]);
   useEffect(() => {
     cur.current = state;
     for (const f of [...subs.current]) {
@@ -74,6 +90,8 @@ export type HostLs = {
   retrieveUserQuotaSummary: (req?: Json) => Promise<Json>;
 };
 const LsCtx = createContext<HostLs | null>(null);
+// Prism đọc giá trị này trên fiber của Provider (omni-client.js: discoverHostBridge).
+const BrowserCtx = createContext<BrowserHost | null>(null);
 
 async function lsCall(method: string, body: Json): Promise<Json> {
   const r = await fetch("/api/code/prism/ls", { method: "POST", headers: { "content-type": "application/json" },
@@ -97,9 +115,11 @@ function LsUser({ children }: { children: React.ReactNode }) {
 }
 
 /** Tầng mang prop `store` như Provider của react-redux ở chủ nhà gốc (Prism tìm prop này trên fiber), cùng Provider
- *  của dịch vụ hội thoại. */
-export function HostStore({ children }: { store: HostStoreApi; children: React.ReactNode }) {
-  return <LsCtx value={HOST_LS}><LsUser>{children}</LsUser></LsCtx>;
+ *  của dịch vụ hội thoại và của khung mở trang web. */
+export function HostStore({ browser, children }: {
+  store: HostStoreApi; browser: BrowserHost; children: React.ReactNode;
+}) {
+  return <LsCtx value={HOST_LS}><BrowserCtx value={browser}><LsUser>{children}</LsUser></BrowserCtx></LsCtx>;
 }
 
 // ---------------------------------------------------------------- bảng chọn model

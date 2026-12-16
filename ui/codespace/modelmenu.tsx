@@ -238,6 +238,7 @@ export function ModelMenu({ model, setModel, say, sid }: {
         aria-expanded={open} data-model-label={title} aria-label={tf("Chọn model, đang dùng: {name}", { name: title })}
         onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(!open)}>
         {!isTeam && <ModelIcon k={model === AUTO ? "" : model} p={cur?.p} name={cur?.x.name} />}
+        <i className="cs-mtrig-i" aria-hidden="true"><I.Sparkle size={15} /></i>
         {isTeam ? (
           <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap cs-mtrig-l" data-notr>Orchestra
             <span className="opacity-70"> {name}{showEff ? ` ${effLabel(model)}` : ""}</span></span>

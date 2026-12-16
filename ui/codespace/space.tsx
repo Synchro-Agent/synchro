@@ -24,7 +24,9 @@ import { Composer } from "./composer";
 import { ScrollBottom, Thread, TurnRail } from "./thread";
 import { blocksOf, type Att } from "./compose";
 import { useCodeSession, type Meta } from "./session";
-import { setPrismSession, startPrismHost } from "./prismhost";
+import { type HostAsk, setPrismSession, startPrismHost } from "./prismhost";
+import { usePrismLang } from "./hostlang";
+import { usePrismNa } from "./prismna";
 import { Popper, type PalItem } from "./menus";
 import { Dialog } from "./attach";
 import { PaneHost, PaneToggles, useWorkspace } from "./panes";
@@ -34,6 +36,7 @@ import { SettingsDialog } from "./settingsdialog";
 import { useHostTheme } from "./hosttheme";
 import { HostStore, hostState, useHostStore } from "./hoststore";
 import { cascadeOf } from "../../shared/prismid";
+import { WORK } from "../../shared/workroot";
 import { Guide } from "./guide";
 import { fixedPanel, fixPrompt } from "./work";
 import { gitOp } from "../wsclient";
@@ -282,7 +285,10 @@ function Space({ me }: { me: BootData["user"] }) {
   const desk = useDesk();
   const [prismErr, setPrismErr] = useState(false);
   // Đường truyền để daemon Prism (chạy ở máy chủ) giao Prism vào tab này, như vào một cửa sổ Antigravity.
-  useEffect(() => { startPrismHost(() => setPrismErr(true)); }, []);
+  const ask = useRef<(a: HostAsk) => void>(() => {});
+  useEffect(() => { startPrismHost(() => setPrismErr(true), (a) => ask.current(a)); }, []);
+  usePrismLang();
+  usePrismNa();
   useEffect(() => { setPrismSession(sid); }, [sid]);
   // Sáng / tối của chủ nhà theo cài đặt giao diện của Synchro (class trên <body>); Prism với themeOverride "auto" theo.
   useHostTheme();
@@ -319,6 +325,14 @@ function Space({ me }: { me: BootData["user"] }) {
     return id;
   }, [onCreate]);
   const w = useWorkspace({ sid, ensureSid, say });
+  useEffect(() => {
+    ask.current = (a) => {
+      if (a.op === "reveal") { w.reveal(a.path); return; }
+      const el = document.createElement("a");
+      el.href = a.url; el.download = a.path.split("/").pop() || "tep"; el.click();
+      say(tr("Đã tải tệp về để mở bằng ứng dụng trên máy của bạn"));
+    };
+  });
   const s = useCodeSession({ sid, model, say, onCreate, onMeta, onUi: w.onUi });
   // Auto-Fix: code chạy lỗi trong khung bên phải thì nhờ agent sửa (một tin ẩn, bong bóng chỉ ghi Auto-Fix); lượt
   // xong thì khối chạy được cuối của câu trả lời mở lại trong khung và chạy, đếm lần sửa (tối đa 3).
@@ -385,11 +399,14 @@ function Space({ me }: { me: BootData["user"] }) {
   const [seed, setSeed] = useState<{ text: string; n: number; atts?: Att[] }>();
   // ⌘K: luồng nhận trước (đang bôi chọn thì mở Inline Edit), không thì ô soạn mở bảng lệnh.
   const kRef = useRef<(() => boolean) | null>(null);
+  // Thư mục script của agent trong workspace phiên, như chủ nhà gốc đưa cho ô soạn: Prism suy ra gốc workspace từ đây.
+  const agentScripts = useMemo(() => ({ workspaceScriptsDir: sid === null ? "" : `file://${WORK}/s${sid}/.agents` }),
+    [sid]);
   const composer = (home: boolean) => (
     <Composer s={s} model={model} setModel={setModel} bypass={bypass} say={say} home={home} sid={sid}
       seed={seed} onSeeded={() => setSeed(undefined)} onModK={() => kRef.current?.() ?? false}
       onNew={() => { go(null); say(tr("Đã tạo phiên mới")); }} onGuide={() => setOverlay("guide")}
-      onSettings={() => openSettings()} pal={pal} />
+      onSettings={() => openSettings()} pal={pal} agentScripts={agentScripts} />
   );
   // Bám đáy: đo "đang ở đáy" lúc người dùng cuộn (không phải sau khi nội dung mới đã làm khung cao thêm, lúc đó thẻ
   // duyệt hay đầu ra dài đã đẩy đáy đi xa), rồi mỗi lần cột hội thoại đổi chiều cao thì kéo xuống nếu vẫn đang bám.
@@ -423,9 +440,9 @@ function Space({ me }: { me: BootData["user"] }) {
   const team = !!s.path.at(-1)?.orch;
   const st = useMemo(() => hostState(me, sid, runIds ? runIds.split(",").map(Number) : [], s.busy, team),
     [me, sid, runIds, s.busy, team]);
-  const store = useHostStore(st);
+  const store = useHostStore(st, w.web.store);
   return (
-    <HostStore store={store}>
+    <HostStore store={store} browser={w.web.browser}>
     {/* Bố cục hẹp mang mốc mobile-layout của chủ nhà gốc (Prism nhận bố cục điện thoại qua mốc này). */}
     <div className="cs-root" data-cs-desk={desk ? "" : undefined} data-testid={narrow ? "mobile-layout" : undefined}>
       {desk && <DeskRow />}

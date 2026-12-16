@@ -121,6 +121,8 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
   onModK?: () => boolean;
   /** Phiên đang mở (tầng hội thoại của bảng chọn model mà Prism đọc). */
   sid?: number | null;
+  /** Không dùng ở đây: Prism đọc prop này trên fiber quanh ô soạn để biết gốc workspace. */
+  agentScripts?: { workspaceScriptsDir: string };
 }) {
   const box = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);

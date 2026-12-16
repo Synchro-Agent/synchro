@@ -28,13 +28,16 @@ export const GET = handle(async (req) => {
   const doc = q.get("doc") ?? "";
   if (!ID.test(doc)) throw new AuthError("Yêu cầu không hợp lệ.", 400);
   // Địa chỉ trang chỉ để báo cho daemon như target.url; chỉ nhận trang /code cùng tên máy với yêu cầu.
-  let url = "";
+  let url = "", origin = "";
   try {
     const u = new URL(q.get("url") ?? "");
-    if (u.host === pageHost(req) && /^\/code(?:\/|$)/.test(u.pathname)) url = u.origin + u.pathname + u.search;
+    if (u.host === pageHost(req) && /^\/code(?:\/|$)/.test(u.pathname)) {
+      url = u.origin + u.pathname + u.search;
+      origin = u.origin;
+    }
   } catch (e) { console.warn("[prism] địa chỉ tab không hợp lệ", e); }
   if (!url) throw new AuthError("Yêu cầu không hợp lệ.", 400);
-  const host = await hostFor({ uid: user.id, acctDir: acctDir(user.id), localeHint: q.get("lang") ?? "" });
+  const host = await hostFor({ uid: user.id, acctDir: acctDir(user.id), localeHint: q.get("lang") ?? "", origin });
   const enc = new TextEncoder();
   let stop = () => {};
   const stream = new ReadableStream({

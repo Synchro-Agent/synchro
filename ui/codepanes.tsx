@@ -5,6 +5,7 @@ import { tr } from "./i18n";
 import { termDown } from "./apierr";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isAway } from "./clickaway";
+import { WORK } from "../shared/workroot";
 import dynamic from "next/dynamic";
 import "./styles/vendor/xterm.css";
 import * as I from "./icons";
@@ -162,7 +163,14 @@ function TabIcon({ src }: { src: string }) {
 // dải "Synchro đang điều khiển" (nút Dừng), chấm sáng ở chỗ vừa bấm; hộp thoại của trang hiện cho người dùng tự chọn khi Synchro không thao tác.
 type AgentAct = { kind: string; label?: string; x?: number; y?: number; at: number };
 type PageDialog = { type: string; message: string; def: string };
-export function BrowserPane({ sid, ticket, visible, say, onClose, onExpand, expanded, autoOpen, setAutoOpen, onStop }: { sid?: number; ticket?: () => Promise<string>; visible: boolean; say: Say; onClose?: () => void; onExpand?: () => void; expanded?: boolean; autoOpen?: boolean; setAutoOpen?: (v: boolean) => void; onStop?: () => void; busy?: boolean }) {
+export function BrowserPane({
+  sid, ticket, visible, say, onClose, onExpand, expanded, autoOpen, setAutoOpen, onStop, goto, onGoto,
+}: {
+  goto?: string; onGoto?: () => void;
+  sid?: number; ticket?: () => Promise<string>; visible: boolean; say: Say; onClose?: () => void;
+  onExpand?: () => void; expanded?: boolean; autoOpen?: boolean; setAutoOpen?: (v: boolean) => void;
+  onStop?: () => void; busy?: boolean;
+}) {
   const [url, setUrl] = useState("");
   const [addr, setAddr] = useState("");
   const [focus, setFocus] = useState(false);
@@ -279,6 +287,13 @@ export function BrowserPane({ sid, ticket, visible, say, onClose, onExpand, expa
   }, [sid, ticket]); // eslint-disable-line react-hooks/exhaustive-deps
   const connect = () => sv.current?.connect();
   useEffect(() => { sv.current?.sendSize(); }, [vp]);
+  // Trang được xin mở từ nơi khác (liên kết trong hội thoại): tab trống thì dùng luôn, không thì mở tab mới. Đợi nối
+  // xong và biết địa chỉ tab hiện tại; mở rồi thì báo để lời xin không lặp lại khi khung dựng lại.
+  useEffect(() => {
+    if (!goto || st !== "open" || !navd) return;
+    send(blankUrl(url) ? { t: "go", url: goto } : { t: "newtab", url: goto });
+    onGoto?.();
+  }, [goto, st, navd]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Trang tab mới: gợi ý các server đang chạy trong workspace, cập nhật vài giây một lần.
   const isNew = st === "open" && navd && blankUrl(url);
@@ -470,7 +485,7 @@ export function BrowserPane({ sid, ticket, visible, say, onClose, onExpand, expa
 // ------------------------------------------------------------------ file
 type Ent = { name: string; path: string; dir: boolean; size: number };
 export type FileDoc = {
-  path: string; content: string; orig: string; binary?: boolean; diff?: string; truncated?: boolean;
+  path: string; content: string; orig: string; binary?: boolean; diff?: string; truncated?: boolean; size?: number;
 };
 const LANG: Record<string, string> = { ts: "typescript", tsx: "typescript", js: "javascript", jsx: "javascript", mjs: "javascript", cjs: "javascript", py: "python", html: "html", css: "css", scss: "scss", json: "json", md: "markdown", go: "go", rs: "rust", sh: "shell", yml: "yaml", yaml: "yaml", sql: "sql", java: "java", rb: "ruby", php: "php", c: "c", cpp: "cpp", h: "c", xml: "xml", svg: "xml", toml: "ini", vue: "html" };
 const langOf = (p: string) => LANG[p.split(".").pop()?.toLowerCase() ?? ""] ?? "plaintext";
@@ -500,8 +515,10 @@ export function useFileDocs(sid: number | null, say: Say) {
         const r = await gitOp(sid, "diff", { path: p }) as unknown as { diff: string };
         doc = { path: key, content: r.diff || "(không có thay đổi)", orig: "", diff: r.diff };
       } else {
-        const r = await wsOp<{ content?: string; binary?: boolean; truncated?: boolean }>("read", sid, { path: p });
-        doc = { path: key, content: r.content ?? "", orig: r.content ?? "", binary: r.binary, truncated: r.truncated };
+        const r = await wsOp<{ content?: string; binary?: boolean; truncated?: boolean; size?: number }>(
+          "read", sid, { path: p });
+        doc = { path: key, content: r.content ?? "", orig: r.content ?? "", binary: r.binary, truncated: r.truncated,
+          size: r.size };
       }
       // Phiên đã đổi trong lúc đọc: bỏ tệp của phiên cũ.
       if (sidRef.current !== sid) return;
@@ -531,6 +548,10 @@ export function useFileDocs(sid: number | null, say: Say) {
 }
 export type FileDocs = ReturnType<typeof useFileDocs>;
 
+/** Địa chỉ file:// của một tệp trong workspace phiên. */
+const fileUri = (sid: number, p: string) =>
+  `file://${WORK}/s${sid}/${p.replace(/^\.?\//, "").split("/").map(encodeURIComponent).join("/")}`;
+
 const diffClass = (l: string) => (l.startsWith("+") && !l.startsWith("+++") ? "add"
   : l.startsWith("-") && !l.startsWith("---") ? "del" : l.startsWith("@@") ? "hunk" : "");
 
@@ -539,7 +560,8 @@ function FileDocView({ files }: { files: FileDocs }) {
   const cur = files.cur;
   if (!cur) return null;
   if (cur.binary) {
-    return <div className="fp-empty"><b>File nhị phân</b><span>Không hiển thị được dạng văn bản.</span></div>;
+    return <div className="fp-empty" data-testid="binary-file-no-preview">
+      <b>File nhị phân</b><span>Không hiển thị được dạng văn bản.</span></div>;
   }
   if (cur.diff !== undefined) {
     return <pre className="fp-diff" data-notr>{cur.content.split("\n").map((l, i) => (
@@ -580,6 +602,18 @@ export function FilesPane({ sid, visible, say, files }: { sid: number; visible: 
   useEffect(() => {
     if (visible && tree) for (const p of exp) void load(p);
   }, [visible, tree, sid]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Có nơi xin đưa một tệp ra trước: về cây thư mục, mở các thư mục chứa nó, cuộn tới và đánh dấu dòng của nó.
+  const at = useCodeUi((s) => s.treeAt);
+  const mark = at?.sid === sid ? at.path : "";
+  const { setAct } = files;
+  useEffect(() => {
+    if (!mark) return;
+    const parts = mark.split("/").slice(0, -1), up = parts.map((_, i) => parts.slice(0, i + 1).join("/"));
+    setAct(null); setFilter("");
+    setExp((x) => new Set([...x, ...up]));
+    for (const p of [".", ...up]) void load(p);
+  }, [at?.n, sid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const markRow = useCallback((el: HTMLButtonElement | null) => el?.scrollIntoView({ block: "nearest" }), []);
   const toggle = (p: string) => {
     const n = new Set(exp);
     if (n.has(p)) n.delete(p); else { n.add(p); if (!dirs[p]) load(p); }
@@ -592,6 +626,7 @@ export function FilesPane({ sid, visible, say, files }: { sid: number; visible: 
       if (filter && !e.dir && !e.path.toLowerCase().includes(filter.toLowerCase())) continue;
       rows.push(
         <button key={e.path} className="fp-row" style={{ paddingLeft: 8 + depth * 14 }} title={e.path}
+          ref={e.path === mark ? markRow : undefined} aria-current={e.path === mark || undefined}
           onClick={() => (e.dir ? toggle(e.path) : void files.open(e.path))}>
           {e.dir ? <span className={`ag-chev ${exp.has(e.path) ? "on" : ""}`}><I.ChevronR size={11} /></span>
             : <span className="fp-sp" />}
@@ -607,7 +642,14 @@ export function FilesPane({ sid, visible, say, files }: { sid: number; visible: 
   };
   return (
     <div className="fp" onKeyDown={onKey}>
-      {!tree ? <div className="fp-main"><FileDocView files={files} /></div> : (
+      {!tree ? (
+        // Khung xem một tệp mang lớp, địa chỉ và cỡ tệp như khung xem tệp của chủ nhà gốc: Omni của Prism đặt thanh
+        // đổi "Xem trước / Mã nguồn" và trang xem của nó lên đúng khung này. Bản so sánh không phải một tệp.
+        // Khóa riêng: về cây tệp thì phần tử này phải rời trang, không thì Omni coi tệp còn mở, trang xem che cây tệp.
+        <div key="file-view" className="fp-main relative h-full w-full" data-omni-file-size={files.cur?.size}
+          data-active-file-uri={files.cur && files.cur.diff === undefined ? fileUri(sid, files.cur.path) : undefined}>
+          <FileDocView files={files} /></div>
+      ) : (
         <div className="fp-tree">
           <div className="fp-search"><I.Search size={14} />
             <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Lọc file" />

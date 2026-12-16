@@ -17,12 +17,15 @@ import { useDev } from "../devstore";
 import { BrowserPane, docTitle, FilesPane, TerminalPane, useFileDocs } from "../codepanes";
 import { readGit, useCodeUi, wsStatus, type AgentEvent, type PaneKind } from "../wsclient";
 import { runNode, runPython, runServer, type RunResult } from "../heavy";
+import { useWebTabs } from "./webtabs";
 import { autoFixAgain, clampPaneW, PANE_W, panelFor, previewDoc, tierOf, type Panel } from "./work";
 
 const Monaco = dynamic(() => import("@monaco-editor/react"), {
   ssr: false, loading: () => <div className="cs-muted cs-pad" role="status">{tr("Đang tải trình soạn mã…")}</div>,
 });
 type Say = (m: string) => void;
+/** Khung agent mở được, cộng thẻ trang xem tệp (ui/codespace/webtabs.ts). */
+type Pane = PaneKind | "web";
 type UiEvent = Extract<AgentEvent, { t: "ui" }>;
 
 /** Trạng thái workspace của trang: dùng được không, git của phiên, khung nào đang mở, độ rộng, phóng to. */
@@ -33,10 +36,12 @@ export function useWorkspace({ sid, ensureSid, say }: { sid: number | null; ensu
   const setGit = useCodeUi((s) => s.setGit);
   const showTerm = useCodeUi((s) => s.showTerm);
   const showFile = useCodeUi((s) => s.showFile);
+  const showInTree = useCodeUi((s) => s.showInTree);
   const panel = useDev((s) => s.panel);
   const setPanel = useDev((s) => s.setPanel);
-  const [pane, setPane] = useState<PaneKind | null>(null);
-  const [mounted, setMounted] = useState<PaneKind[]>([]);
+  const [pane, setPane] = useState<Pane | null>(null);
+  const [mounted, setMounted] = useState<Pane[]>([]);
+  const mountedRef = useRef(mounted); mountedRef.current = mounted;
   const [width, setWidth] = usePref("codePaneW", PANE_W);
   const [max, setMax] = useState(false);
   const [rail, setRail] = usePref("codeRail", false);
@@ -76,12 +81,28 @@ export function useWorkspace({ sid, ensureSid, say }: { sid: number | null; ensu
     if (sid === null) { setPane(null); setMax(false); }
     else setPane((p) => (p === "block" ? null : p));
   }, [sid]); // eslint-disable-line react-hooks/exhaustive-deps
-  const open = useCallback((k: PaneKind) => {
+  const open = useCallback((k: Pane) => {
     setPane(k);
     setMounted((m) => (m.includes(k) ? m : [...m, k]));
     // Mở khung workspace là bật máy: hỏi lại trạng thái sau ít giây để bảng tổng quan thấy đang chạy.
-    if (k !== "block") setTimeout(refreshStatus, 4000);
+    if (k !== "block" && k !== "web") setTimeout(refreshStatus, 4000);
   }, [refreshStatus]);
+  // Trang web Prism xin mở: Trình duyệt của workspace; chưa có workspace thì thẻ mới của trình duyệt người dùng.
+  const [goto, setGoto] = useState("");
+  const openPage = (url: string) => {
+    if (!status?.available) { window.open(url, "_blank", "noopener,noreferrer"); return; }
+    ensureSid();
+    setGoto(url);
+    open("browser");
+  };
+  const web = useWebTabs(sid, { show: () => open("web"), openPage });
+  // Thẻ trang xem cuối cùng đóng, hay sang phiên không có thẻ nào: về khung còn mở, không thì đóng khung.
+  const noWeb = web.tabs.length === 0;
+  useEffect(() => {
+    if (!noWeb) return;
+    setMounted((m) => (m.includes("web") ? m.filter((k) => k !== "web") : m));
+    setPane((p) => (p === "web" ? mountedRef.current.filter((k) => k !== "web").at(-1) ?? null : p));
+  }, [noWeb]);
   const close = () => { setPane(null); setMax(false); };
   const toggle = (k: PaneKind) => {
     if (pane === k) { close(); return; }
@@ -105,13 +126,18 @@ export function useWorkspace({ sid, ensureSid, say }: { sid: number | null; ensu
   }, [setPanel]);
   /** Xem một tệp đã đổi (từ bảng tổng quan): mở khung Tệp ở chế độ so sánh. */
   const viewFile = (path: string) => { showFile(path, true); open("files"); };
+  /** Đưa một tệp ra trước trong cây thư mục của khung Tệp. */
+  const reveal = (path: string) => {
+    if (sid === null) return;
+    showInTree(sid, path); open("files");
+  };
   return {
-    status, git, setGit: (g: Parameters<typeof setGit>[1]) => { if (sid !== null) setGit(sid, g); }, refreshGit,
+    reveal, status, git, setGit: (g: Parameters<typeof setGit>[1]) => { if (sid !== null) setGit(sid, g); }, refreshGit,
     // Ghi git theo mã phiên của chính thao tác: clone / đổi nhánh xong sau khi phiên mới được tạo, lúc trang còn giữ
     // mã phiên cũ (null) trong hàm setGit ở trên.
     setGitOf: setGit,
     refreshStatus, pane, setPane, mounted, width, setWidth, max, setMax, rail, setRail, autoBrowser, setAutoBrowser,
-    panel, setPanel, open, close, toggle, onUi, openPanel, viewFile,
+    panel, setPanel, open, close, toggle, onUi, openPanel, viewFile, web, goto, setGoto,
   };
 }
 export type Workspace = ReturnType<typeof useWorkspace>;
@@ -155,7 +181,7 @@ export function PaneHost({ w, sid, say, onFix }: {
   };
   const tabs = TABS.filter((t) => w.mounted.includes(t.k));
   const close = () => w.close();
-  const nTabs = tabs.length + files.docs.length + (w.panel ? 1 : 0);
+  const nTabs = tabs.length + files.docs.length + w.web.tabs.length + (w.panel ? 1 : 0);
   // Thẻ Tệp là cây thư mục; mỗi tệp đang mở có thẻ riêng của nó.
   const on = (k: PaneKind) => w.pane === k && (k !== "files" || !files.act);
   const pick = (k: PaneKind) => { if (k === "files") files.setAct(null); w.setPane(k); };
@@ -205,6 +231,19 @@ export function PaneHost({ w, sid, say, onFix }: {
                 <button type="button" className="cs-tab-x" data-testid="cs-doc-close" aria-label={tr("Đóng")}
                   onClick={(e) => { e.stopPropagation(); files.close(d.path); }}><I.X size={11} /></button></div>
             ))}
+            {w.web.tabs.map((t) => (
+              <div key={t.id} role="tab" tabIndex={0} aria-selected={w.pane === "web" && w.web.act === t.id}
+                className="agy-aux-tab cs-aux" data-testid="cs-pane-tab-web" data-tab-id={t.id} title={t.title}
+                onClick={() => w.web.pick(t.id)}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+                  e.preventDefault(); w.web.pick(t.id);
+                }}>
+                <I.Globe size={14} /><span className="tab-title cs-ell" data-notr>
+                  {t.title || trc("Trang xem", "codeSpace")}</span>
+                <button type="button" className="cs-tab-x" data-testid="cs-web-close" aria-label={tr("Đóng")}
+                  onClick={(e) => { e.stopPropagation(); w.web.close(t.id); }}><I.X size={11} /></button></div>
+            ))}
             {w.panel && (
               <button type="button" role="tab" aria-selected={w.pane === "block"} className="agy-aux-tab cs-aux"
                 data-testid="cs-pane-tab-block" data-tab-id="block" onClick={() => w.setPane("block")}>
@@ -222,8 +261,17 @@ export function PaneHost({ w, sid, say, onFix }: {
           <div data-testid="sidecar-iframe-slot" className="cs-pane-in" hidden={w.pane !== "browser"}>
             <BrowserPane sid={sid} visible={w.pane === "browser"} say={say} onClose={close}
               onExpand={() => w.setMax(!w.max)} expanded={w.max} autoOpen={w.autoBrowser}
-              setAutoOpen={w.setAutoBrowser} /></div>
+              setAutoOpen={w.setAutoBrowser} goto={w.goto}
+              onGoto={() => w.setGoto("")} /></div>
         )}
+        {/* Trang xem của Omni chạy cùng bộ quyền khung mà Prism đặt cho trang xem trong khung tệp; nội dung tệp của
+            người dùng nằm trong một khung sandbox riêng bên trong nó. */}
+        {w.web.tabs.map((t) => (
+          <div key={t.id} className="cs-pane-in" data-testid="cs-web" hidden={w.pane !== "web" || w.web.act !== t.id}>
+            <iframe data-testid="sidecar-iframe" className="cs-frame" src={t.url}
+              title={t.title || trc("Trang xem", "codeSpace")}
+              sandbox="allow-scripts allow-same-origin allow-forms allow-downloads" /></div>
+        ))}
         {sid !== null && w.mounted.includes("files") && (
           <div className="cs-pane-in" data-testid="cs-files" hidden={w.pane !== "files"}>
             <FilesPane sid={sid} visible={w.pane === "files"} say={say} files={files} /></div>

@@ -30,6 +30,7 @@ export type DaemonMsg =
   | { t: "sclose"; sid: number }
   | { t: "ret"; id: number; ok: boolean; v?: unknown; e?: string }
   | { t: "ws"; id: number; op: string; args: Json }
+  | { t: "omni"; port: number }
   | { t: "fatal"; error: string };
 
 const READY_MS = 30_000;
@@ -101,7 +102,9 @@ export class AccountDaemon {
   ready: { pid: number; home: string; configFile: string } | null = null;
   exited = false;
 
-  constructor(readonly o: { uid: string; acctDir: string; tree: string; localeHint: string }) {}
+  constructor(readonly o: { uid: string; acctDir: string; tree: string; localeHint: string;
+    /** Địa chỉ công khai của cổng xem tệp Omni (route cùng origin), không có "/" cuối. */
+    omniBase?: string }) {}
 
   /** Mở tiến trình và chờ daemon sẵn sàng. */
   start(): Promise<void> {
@@ -148,7 +151,7 @@ export class AccountDaemon {
       });
       this.onExit(() => { clearTimeout(timer); off(); no(new Error("daemon Prism thoát khi đang khởi động")); });
       proc.on("error", (e) => { clearTimeout(timer); off(); no(e); });
-      this.post({ t: "init", acctDir, tree, localeHint: this.o.localeHint });
+      this.post({ t: "init", acctDir, tree, localeHint: this.o.localeHint, omniBase: this.o.omniBase ?? "" });
     });
   }
 

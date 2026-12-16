@@ -13,7 +13,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { exec, sdir, wsConfigured } from "./workspace";
+import { exec, sdir, WORK, wsConfigured } from "./workspace";
 
 // inline-diff-service.mjs, các mô-đun nó nạp (inline-diff-filter → omni-server; fs-atomic → utils/fs-atomic.cjs →
 // utils/fs-safe.cjs) và tệp chúng đọc (quy tắc đường dẫn nhạy cảm; package.json cho số phiên bản của omni-server).
@@ -93,5 +93,76 @@ export async function readInlineDiffInWorkspace(uid: string, session: number | n
   if (r.out.length > MAX_OUT) throw new Error(`kết quả diff quá lớn (${r.out.length} ký tự)`);
   const v: unknown = JSON.parse(r.out);
   if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error("kết quả diff không phải đối tượng");
+  return v;
+}
+
+// ── Cổng xem tệp Omni ────────────────────────────────────────────────────────────────────────────────────────────
+// omni-server.mjs của upstream chạy trong daemon trên máy chủ; mỗi lần nó mở tệp (server/prismomnifs.mjs) là một lệnh
+// nhỏ trong container. Trên PC nó đọc được mọi tệp của người dùng; ở đây chỉ thư mục của phiên đang mở: đường dẫn
+// phải nằm trong /home/user/work/s<phiên>, và tên thật của tệp (sau liên kết mềm) cũng phải còn nằm trong thư mục đó.
+
+// argv: đường dẫn tương đối. In {rel, size, mtimeMs, file, dir} hoặc {code}.
+const LOOK = `const fs = require("fs"), path = require("path");
+let o;
+try {
+  const root = fs.realpathSync("."), real = fs.realpathSync(process.argv[1]), rel = path.relative(root, real);
+  if (rel === ".." || rel.startsWith("../") || path.isAbsolute(rel)) o = { code: "EACCES" };
+  else {
+    const s = fs.statSync(real);
+    o = { rel, size: s.size, mtimeMs: s.mtimeMs, file: s.isFile(), dir: s.isDirectory() };
+  }
+} catch (e) { o = { code: e.code || "EIO" }; }
+process.stdout.write(JSON.stringify(o));`;
+// argv: đường dẫn tương đối, vị trí, số byte. Kiểm lại tên thật ngay trước khi mở; không đọc tệp không thường (ống,
+// thiết bị) vì lần đọc sẽ treo. In {data: base64} hoặc {code}.
+const READ = `const fs = require("fs"), path = require("path");
+let o;
+try {
+  const root = fs.realpathSync("."), real = fs.realpathSync(process.argv[1]), rel = path.relative(root, real);
+  if (!rel || rel === ".." || rel.startsWith("../") || path.isAbsolute(rel)) o = { code: "EACCES" };
+  else {
+    const fd = fs.openSync(real, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+    if (!fs.fstatSync(fd).isFile()) o = { code: "EINVAL" };
+    else {
+      const b = Buffer.alloc(Number(process.argv[3]));
+      let n = 0, k = 1;
+      while (n < b.length && k > 0) { k = fs.readSync(fd, b, n, b.length - n, Number(process.argv[2]) + n); n += k; }
+      o = { data: b.subarray(0, n).toString("base64") };
+    }
+  }
+} catch (e) { o = { code: e.code || "EIO" }; }
+process.stdout.write(JSON.stringify(o));`;
+const READ_MAX = 1_400_000;
+
+/** Tách đường dẫn tuyệt đối thành phiên và phần tương đối; null nếu không nằm trong thư mục làm việc nào. */
+export function inWork(p: string): { session: number; rel: string } | null {
+  if (p.includes("\0") || path.posix.normalize(p) !== p) return null;
+  const m = /^\/home\/user\/work\/s(\d{1,16})(?:\/([\s\S]*))?$/.exec(p);
+  return m ? { session: Number(m[1]), rel: m[2] || "." } : null;
+}
+
+/** Gốc của đường dẫn tương đối trong tab: thư mục của phiên đang mở; chưa có phiên thì nơi chứa các phiên, để đường
+ *  dẫn không bao giờ rơi vào thư mục của máy chủ. */
+export const omniRoot = (session: number | null) => (session === null ? WORK : path.posix.join(WORK, sdir(session)));
+
+/** Một lần hỏi (omni-look) hay đọc (omni-read) của Omni, chỉ trong các phiên `sessions`. Từ chối là một mã lỗi như của
+ *  hệ điều hành, để omni-server.mjs trả đúng câu "không có tệp" của nó; workspace hỏng thì ném. */
+export async function omniTarget(uid: string, sessions: number[], op: "omni-look" | "omni-read",
+  a: Record<string, unknown>): Promise<unknown> {
+  const at = typeof a.path === "string" ? inWork(a.path) : null;
+  if (!at || !sessions.includes(at.session)) return { code: "ENOENT" };
+  if (!wsConfigured()) throw new Error("máy chủ chưa bật workspace");
+  const d = sdir(at.session);
+  const argv = ["node", "-e", op === "omni-look" ? LOOK : READ, "--", at.rel];
+  if (op === "omni-read") {
+    const start = Number(a.start), length = Number(a.length);
+    const good = Number.isSafeInteger(start) && start >= 0 && Number.isSafeInteger(length) && length > 0;
+    if (!good) return { code: "EINVAL" };
+    argv.push(String(start), String(Math.min(length, READ_MAX)));
+  }
+  const r = await exec(uid, d, { argv, timeout: 20 });
+  if (r.code) throw new Error(`đọc tệp trong workspace hỏng (mã ${r.code}): ${tail(r.err || r.out)}`);
+  const v = JSON.parse(r.out) as Record<string, unknown>;
+  if (op === "omni-look" && typeof v.rel === "string") v.real = path.posix.join(WORK, d, v.rel);
   return v;
 }
