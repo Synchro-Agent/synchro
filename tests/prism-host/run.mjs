@@ -26,6 +26,7 @@ import { ENHANCER_REST_CHECKS } from "./enhancer-ch16-26.mjs";
 import { MASCOT_CHECKS } from "./mascot-ch10.mjs";
 import { WALLPAPER_CHECKS, WALLPAPER_NA } from "./wallpaper-ch7.mjs";
 import { PANELS_CHECKS, PANELS_NA } from "./panels-ch17-25.mjs";
+import { OMNI_CHECKS, OMNI_NA } from "./omni-ch2-4.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, "../..");
@@ -42,11 +43,12 @@ const ONLY = (process.env.PRISM_CHECKS ?? "").split(",").filter(Boolean);
 // (mascot-ch10.mjs); =wallpaper: ảnh nền dựng sẵn, HUD, chế độ ngắm (wallpaper-ch7.mjs, /code chặn cổng loopback của
 // daemon như trang web thật); =panels: custom.css và phông terminal, thẻ dọc khung bên phải, phân vùng dự án, bản nháp
 // ô soạn, bảo vệ ngữ cảnh (panels-ch17-25.mjs; /code dựng tạm dữ liệu ngữ cảnh 86% cho một phiên rồi trả lại);
+// =omni: cổng xem tệp Omni, Sidebar Studio và dịch chữ chủ nhà (omni-ch2-4.mjs; tạo phiên Levitate có tệp mẫu);
 // mặc định: settings, dock và core.
 const SUITE = process.env.PRISM_SUITE ?? "";
 const SUITES = { settings: SETTINGS_CHECKS, dock: DOCK_CHECKS, diff: DIFF_CHECKS, periodic: PERIODIC_CHECKS,
   core: CHECKS, enhancer: [...ENHANCER_CH15_CHECKS, ...ENHANCER_REST_CHECKS], mascot: MASCOT_CHECKS,
-  wallpaper: WALLPAPER_CHECKS, panels: PANELS_CHECKS };
+  wallpaper: WALLPAPER_CHECKS, panels: PANELS_CHECKS, omni: OMNI_CHECKS };
 const SUITE_CHECKS = SUITES[SUITE] ?? [...CHECKS, ...SETTINGS_CHECKS, ...DOCK_CHECKS];
 const TREE = path.join(ROOT, "vendor/obsidian-prism");
 const COPY = path.join(RUN, "obsidian-prism"), HOME = path.join(RUN, "home"), LOGS = path.join(RUN, "logs");
@@ -72,6 +74,16 @@ async function tabOf(chrome, url, ready, cookie, { settle = true, preScript = ""
   // Mục cần một cửa sổ vừa mở (thứ tự giao kênh) xin tab mới cùng địa chỉ, có script chạy trước trang, rồi tự đóng.
   t.fresh = (pre) => tabOf(chrome, url, ready, cookie, { settle: false, preScript: pre });
   t.closeTab = (other) => chrome.browser.send("Target.closeTarget", { targetId: other.targetId });
+  // Khung chạy ở tiến trình khác (trang trong sandbox của Omni) là một đích CDP riêng, không đọc được từ trang mẹ.
+  t.frameEv = async (part, expression) => {
+    const { targetInfos } = await chrome.browser.send("Target.getTargets", { filter: [{ type: "iframe" }] });
+    const f = targetInfos.filter((x) => x.url.includes(part)).at(-1);
+    if (!f) return null;
+    const { sessionId } = await chrome.browser.send("Target.attachToTarget", { targetId: f.targetId, flatten: true });
+    const r = await chrome.browser.send("Runtime.evaluate", { expression, returnByValue: true }, sessionId);
+    await chrome.browser.send("Target.detachFromTarget", { sessionId });
+    return r.result.value;
+  };
   if (preScript) await t.P("Page.addScriptToEvaluateOnNewDocument", { source: preScript });
   t.errors = [];
   t.on("Runtime.exceptionThrown", (p) => t.errors.push(p.exceptionDetails?.exception?.description
@@ -129,9 +141,10 @@ try {
 
   const sides = {
     replica: await tabOf(chrome, `http://127.0.0.1:${REPLICA_PORT}/?view=home`, "document.readyState === 'complete'"),
-    // Bộ panels chụp ảnh cặp với replica nền tối: đặt giao diện tối của Synchro (khóa "theme") trước khi trang chạy.
+    // Bộ panels và omni chụp ảnh cặp với replica nền tối: đặt giao diện tối của Synchro (khóa "theme") trước khi
+    // trang chạy.
     code: await tabOf(chrome, BASE + "/code", `!!document.querySelector('[data-testid="cs-editor"]')`, cookie,
-      SUITE === "panels" ? { preScript: `localStorage.setItem("theme", "dark")` } : {}),
+      SUITE === "panels" || SUITE === "omni" ? { preScript: `localStorage.setItem("theme", "dark")` } : {}),
   };
   results.channelsAtStart = { replica: sides.replica.channels, code: sides.code.channels };
   // Thư mục cài và thư mục nhà mà daemon mỗi bên dùng (custom.css, project-partitions.json, bản nháp ô soạn), và với
@@ -163,7 +176,7 @@ try {
       + (row.pass ? "" : `\n      replica ${JSON.stringify(row.replica).slice(0, 400)}\n      /code   `
         + JSON.stringify(row.code).slice(0, 400)));
   }
-  const NA = { periodic: PERIODIC_NA, wallpaper: WALLPAPER_NA, panels: PANELS_NA }[SUITE];
+  const NA = { periodic: PERIODIC_NA, wallpaper: WALLPAPER_NA, panels: PANELS_NA, omni: OMNI_NA }[SUITE];
   if (NA) {
     results.notApplicable = NA;
     for (const n of NA) console.log(`bỏ    ${n.upstream.padEnd(32)} ${n.why}`);

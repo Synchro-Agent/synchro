@@ -9,7 +9,7 @@ import { sleep } from "../prism-ref/lib.mjs";
 
 const J = JSON.stringify;
 const ROOT = `document.querySelector('[data-testid="ag-prism-dock-host"]')?.shadowRoot`;
-const inDock = (sel) => `${ROOT}?.querySelector(${J(sel)})`;
+export const inDock = (sel) => `${ROOT}?.querySelector(${J(sel)})`;
 const cfgOf = (tab) => tab.ev(`JSON.parse(JSON.stringify(window.__agPrism?.getState?.()?.cfg || {}))`);
 const setting = (tab, key, value) => tab.ev(`window.__agPrismSetting(${J(J({ key, value }))})`);
 const dockCall = (tab, action, payload = {}) => tab.ev(`Promise.race([window.__agPrismDockBridge.call(${J(action)},
@@ -28,12 +28,12 @@ async function clickAt(tab, expr, what) {
   await tab.click(at[0], at[1]);
   return at;
 }
-const clickDock = (tab, sel) => clickAt(tab, inDock(sel), "Dock " + sel);
+export const clickDock = (tab, sel) => clickAt(tab, inDock(sel), "Dock " + sel);
 const mouse = (tab, type, x, y, button = "none", buttons = 0) => tab.P("Input.dispatchMouseEvent",
   { type, x, y, button, buttons, clickCount: button === "none" ? 0 : 1 });
 
 /** Đóng Dock bằng Esc (phím của dock-shell) nếu đang mở, rồi bỏ tiêu điểm. */
-async function closeDock(tab) {
+export async function closeDock(tab) {
   if (await tab.ev("!!window.__agPrismDock?.getState?.()?.open")) {
     await tab.key("Escape", "Escape", 27);
     await tab.until("!window.__agPrismDock.getState().open", 5000);
@@ -41,12 +41,12 @@ async function closeDock(tab) {
   await tab.ev("document.activeElement?.blur?.()");
   await sleep(300);
 }
-async function openDock(tab) {
+export async function openDock(tab) {
   await closeDock(tab);
   await altShiftP(tab);
   return Boolean(await tab.until("window.__agPrismDock.getState().open === true", 5000));
 }
-async function railTo(tab, id) {
+export async function railTo(tab, id) {
   if ((await tab.ev("window.__agPrismDock.getState().activeTab")) === id) return true;
   await clickDock(tab, `.rail-btn[data-tab="${id}"]`);
   return Boolean(await tab.until(`window.__agPrismDock.getState().activeTab === ${J(id)}`, 8000));

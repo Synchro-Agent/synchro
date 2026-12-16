@@ -594,6 +594,10 @@ function reply(provider, id, msgs, maxTokens, effort, sys = "") {
   // (tests/ui/render-perf.mjs, blueprint B2). Tên khác #longtext của CLI giả lập (tools/mock-cli/agy) để không bắt nhầm.
   if (/#longmd\b/.test(q)) return { text: longMd(), q };
   if (/#hostmd\b/.test(q)) return { text: hostMd(), q };
+  // Đường dẫn tệp viết trần trong câu trả lời: trang xem tệp Omni của Prism bắt lấy (tests/prism-host/omni-ch2-4.mjs).
+  if (/#omnilink\b/.test(q)) {
+    return { text: "Trang mẫu nằm ở trang/index.html, kiểu chữ ở trang/a.css và bảng số liệu ở trang/bang.csv cả.", q };
+  }
   // "#prefs": nhắc lại khối <user_preferences> (Hướng dẫn cho Synchro) có trong system prompt — kiểm thử hướng dẫn tới được model.
   if (q.includes("#prefs")) { const m = /<user_preferences>([\s\S]*?)<\/user_preferences>/.exec(`${sys}\n${JSON.stringify(msgs ?? [])}`); return { text: m ? `PREFS: ${m[1].replace(/\\n/g, "\n").trim().replace(/\s+/g, " ")}` : "PREFS: none", q }; }
   // "#pjins": nhắc lại phần dự án trong lời nhắc hệ thống, như CLI giả lập. Đường tương thích OpenAI
@@ -656,7 +660,9 @@ const SIDE = /^(Việc cần tự động hóa:|Đoạn chat cần (chưng cất
 const capsFor = (sys, q, msgs, tools, none) => {
   if (stallNow(q, msgs)) return { text: "Mình sẽ mở trình duyệt và làm ngay." };
   // lệnh thử / lời gọi của bộ não: trả lời ở reply
-  if (q.includes("#media") || q.includes("#cxlink") || /#(longmd|hostmd)\b/.test(q) || SIDE.test(q)) return null;
+  if (q.includes("#media") || q.includes("#cxlink") || /#(longmd|hostmd|omnilink)\b/.test(q) || SIDE.test(q)) {
+    return null;
+  }
   // "#tool=tên" ép gọi đúng công cụ đó trước mọi câu trả lời mẫu (trừ lệnh thử sửa artifact #rev).
   if (!none && q.includes("#tool=") && !/#rev\s*\d+/.test(q)) { const w = wantTool(q, tools); if (w) return { tool: w }; }
   const mem = memoryReply(sys, q);

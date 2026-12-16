@@ -7,7 +7,7 @@
 // 2. Phiên CDP của upstream (src/cdp/transport.cjs) trên một tab: Runtime.enable báo ngữ cảnh mặc định, getFrameTree,
 //    evaluate (giá trị, Promise, ngoại lệ, sai contextId), phương thức lạ trả lỗi -32601 và được ghi lại.
 // 3. Binding: addBinding đẩy "bind" xuống trang; trang gọi binding cài đặt thì phiên nhận Runtime.bindingCalled đúng
-//    ngữ cảnh; tài liệu cũ không gọi được; binding mà tiến trình daemon giữ lại (vd. Omni) được ghi trong tình trạng.
+//    ngữ cảnh; tài liệu cũ không gọi được; binding mà tiến trình daemon giữ lại được ghi trong tình trạng.
 // 4. Script đầu tài liệu: newDocument có định nghĩa binding và script đã đặt, gỡ thì mất.
 // 5. Tải lại: SSE đóng thì ngữ cảnh hủy, biểu thức đang chờ bị từ chối như Chrome; tài liệu mới thì frameNavigated,
 //    ngữ cảnh mới, hai mốc tải. EventSource nối lại bằng địa chỉ cũ (chưa có tab) vẫn về đúng đích.
@@ -143,7 +143,6 @@ try {
 
   console.log("3. binding");
   await sess.send("Runtime.addBinding", { name: "__agPrismSetting" });
-  await sess.send("Runtime.addBinding", { name: "__agPrismOmniCall" });
   ok(page.events.some((e) => e.event === "bind" && e.data.name === "__agPrismSetting"),
     "addBinding đẩy bind xuống trang");
   evs.length = 0;
@@ -157,16 +156,13 @@ try {
   await sleep(100);
   ok(!evs.some((e) => e.m === "Runtime.bindingCalled"), "tài liệu lạ không gọi được binding");
   ok(await until(async () => (await T.transportState(uid)).sessions > 0, 15000), "tiến trình daemon gắn vào tab");
-  await T.bindingCall(uid, { tab: page.tab, doc: page.doc, name: "__agPrismOmniCall", payload: '{"id":1}' });
-  ok(await until(async () => (await T.transportState(uid)).heldBindings.includes("__agPrismOmniCall")),
-    "binding bị giữ ở tiến trình daemon được ghi lại");
   // Cầu suy nghĩ: lưu khóa (save-config) vẫn bị giữ tới khi có kho khóa mã hóa theo tài khoản; get-config đi tiếp
   // và được upstream trả lời, cần trang thật nên tests/prism-host (Xuất JSON khi bật dịch suy nghĩ) kiểm phần đó.
   await sess.send("Runtime.addBinding", { name: "__agPrismThoughtCall" });
   await T.bindingCall(uid, { tab: page.tab, doc: page.doc, name: "__agPrismThoughtCall",
     payload: JSON.stringify({ id: 8, action: "save-config", input: {} }) });
   ok(await until(async () => (await T.transportState(uid)).heldBindings.includes("__agPrismThoughtCall")),
-    "lưu khóa của cầu suy nghĩ vẫn bị giữ");
+    "lưu khóa của cầu suy nghĩ vẫn bị giữ, lần gọi bị giữ được ghi lại");
 
   console.log("4. script đầu tài liệu");
   const { identifier } = await sess.send("Page.addScriptToEvaluateOnNewDocument", { source: "window.__ndTest = 1;" });

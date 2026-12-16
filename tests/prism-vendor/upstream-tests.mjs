@@ -32,7 +32,12 @@ const NAMES = process.argv.slice(2).length ? process.argv.slice(2)
 // dựng của kho nguồn, từ bản 3D của bảng chọn tuần hoàn (đủ các tệp chỉ có ở bản 3D), và đọc quy trình phát hành để
 // khẳng định thẻ ổn định chưa ký thì dừng. Các test của thanh đo (Ch13) đọc bộ theo dõi của bộ cài (Windows / macOS)
 // để khẳng định daemon và bộ theo dõi cùng hợp đồng lưu trữ, và tệp khai báo plugin, trích dẫn, README để khẳng định
-// ghi công. Chỉ là dữ liệu.
+// ghi công. Chỉ là dữ liệu. Test sidebar-studio mở máy chủ của trang thử (workbench/server.cjs) ở cổng tạm để kiểm lớp
+// HTTP của dịch vụ thanh bên.
+//
+// Mục 11 của security-vendor quét các tệp test trong thư mục và cần có ít nhất năm tệp: chạy nó cùng các bộ khác, vd.
+// omni-client omni-server omni-viewer omni-portal-and-hit-guard sidebar-studio host-i18n v107-notranslate-deadcode
+// security-vendor.
 const FIXTURE_FILES = ["scripts/build-dlc-pack.mjs", "scripts/build-agy-dock-zip.mjs",
   ...["pbr-grain-assets", "audio-fx", "oled-cyber-screen"].map((f) => `vendor/periodic-picker/${f}.js`),
   ".github/workflows/release.yml", "tools/install-plugin.cjs", "scripts/build-common.mjs", "test/helpers/mini-dom.mjs",
@@ -42,7 +47,8 @@ const FIXTURE_FILES = ["scripts/build-dlc-pack.mjs", "scripts/build-agy-dock-zip
   ".github/ISSUE_TEMPLATE/bug_report.yml", "installer/setup/app.manifest", "CHANGELOG.md",
   "installer/setup/Program.cs", "installer/watcher/Program.cs", "installer/macos/Watcher/main.swift",
   "installer/macos/Setup/main.swift", "plugin.json",
-  "CITATION.cff", "README.md", "docs/README.zh-CN.md"];
+  "CITATION.cff", "README.md", "docs/README.zh-CN.md",
+  ...["server.cjs", "design-tokens.json", "studio.html", "studio.js", "index.html"].map((f) => `workbench/${f}`)];
 
 if (!fs.existsSync(path.join(UP, "cdp.js"))) {
   console.error("Không có bản clone upstream ở", UP, "(đặt PRISM_UPSTREAM).");
