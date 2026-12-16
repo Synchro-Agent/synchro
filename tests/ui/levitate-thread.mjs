@@ -368,6 +368,18 @@ try {
   await sleep(800);
   ok((await ev(chipOf)).includes("tinh-tong.py"), "tải lại trang: thẻ tệp đã gửi vẫn còn", await ev(chipOf));
   await shot("after-reload");
+  // Liên kết tới phiên khi trang vừa mở: bộ định tuyến ghi lại /code sau khi địa chỉ đổi mà trước khi trang nhận
+  // hashchange. Trình nghe của window chạy theo thứ tự đăng ký, nên cài trước khi trang chạy để dựng đúng thứ tự đó.
+  const link = await ev("location.hash");
+  await P("Page.addScriptToEvaluateOnNewDocument", { source: `addEventListener("hashchange", () =>
+    History.prototype.replaceState.call(history, history.state, "", "/code"), { once: true });` });
+  await P("Page.navigate", { url: "about:blank" });
+  await P("Page.navigate", { url: `${B}/code` });
+  await until(`location.pathname === "/code" && !!${editor}`, 60000, "mở trang chủ Levitate");
+  await sleep(1500);
+  await ev(`location.hash = ${JSON.stringify(link)}, 0`);
+  ok(await t.until(`location.hash === ${JSON.stringify(link)} && document.querySelectorAll(".cs-turn").length > 0`,
+    15000), "liên kết #s= mở đúng phiên dù địa chỉ bị ghi lại giữa chừng", await ev("location.href"));
   ok(!/Không sao chép được/.test(await toast()), "không có lỗi chép");
   ok(!(t.logs ?? []).length, "không có lỗi trong trang", t.logs);
 } catch (e) {

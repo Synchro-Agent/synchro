@@ -50,6 +50,8 @@ const click = async (expr, what = expr) => {
 };
 const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
 const tid = (id) => q(`[data-testid="${id}"]`);
+// Nút đóng ở cụm nút của khung (cùng mốc toggle-aux-sidebar với nút Terminal trên đầu trang).
+const PANE_CLOSE = q('.cs-pane-tools [data-testid="toggle-aux-sidebar"]');
 const has = (sel) => ev(`!!${q(sel)}`);
 const enter = () => t.key("Enter", "Enter", 13);
 const esc = () => t.key("Escape", "Escape", 27);
@@ -148,7 +150,7 @@ try {
   await shot("maximized");
   await click(tid("toggle-maximize-pane"), "thu nhỏ");
   ok(await ev(`!${tid("cs-pane")}.hasAttribute("data-max")`), "thu nhỏ lại");
-  await click(tid("cs-pane-close"), "đóng khung");
+  await click(PANE_CLOSE, "đóng khung");
   ok(!(await has('[data-testid="cs-pane"]')), "đóng khung bên phải");
   await P("Page.reload", {});
   await until(`!!${tid("cs-editor")}`, 60000, "tải lại");
@@ -157,7 +159,7 @@ try {
   await until(`!!${tid("cs-pane")}`, 15000, "khung sau khi tải lại");
   const w2 = await ev(`Math.round(${tid("cs-pane")}.getBoundingClientRect().width)`);
   ok(Math.abs(w2 - w1) <= 2, "tải lại trang: khung giữ độ rộng đã kéo", [w1, w2]);
-  await click(tid("cs-pane-close"), "đóng khung");
+  await click(PANE_CLOSE, "đóng khung");
 
   console.log("— bảng tổng quan: workspace và git");
   await click(tid("toggle-overview-panel"), "Tổng quan");
@@ -173,7 +175,7 @@ try {
       right: Math.round(r(".cs-pane").right), ov: Math.round(r(".cs-ovw").width) }; })()`);
   ok(lay.stage >= 420 && lay.pane >= 320 && lay.right <= 1440 && lay.ov >= 300,
     "Tổng quan + khung Tệp: hội thoại ≥ 420px, khung ≥ 320px, không tràn", lay);
-  await click(tid("cs-pane-close"), "đóng khung Tệp");
+  await click(PANE_CLOSE, "đóng khung Tệp");
   ok(await ev(`Math.round(document.querySelector(".cs-work").getBoundingClientRect().width)
     === Math.round(document.querySelector(".cs-main").getBoundingClientRect().width)`),
     "mở Tổng quan không làm hàng hội thoại co lại");

@@ -57,9 +57,9 @@ function useNarrow() {
   }, []);
   return n;
 }
-const hashSid = () => { const m = /^#s=(\d+)$/.exec(location.hash); return m ? Number(m[1]) : null; };
+const hashSid = (h = location.hash) => { const m = /^#s=(\d+)$/.exec(h); return m ? Number(m[1]) : null; };
 // /code#settings mở Cài đặt (cũng là nơi địa chỉ cũ #s=Synchro%20Code của trang chat chuyển tới), #guide mở Hướng dẫn.
-const hashOverlay = () => (location.hash === "#settings" ? "settings" : location.hash === "#guide" ? "guide" : null);
+const hashOverlay = (h = location.hash) => (h === "#settings" ? "settings" : h === "#guide" ? "guide" : null);
 
 function useToast() {
   const [msg, setMsg] = useState("");
@@ -290,9 +290,11 @@ function Space({ me }: { me: BootData["user"] }) {
     history.replaceState(null, "", overlay ? `#${overlay}` : sid === null ? location.pathname : `#s=${sid}`);
   }, [sid, overlay]);
   useEffect(() => {
-    const f = () => {
-      const o = hashOverlay();
-      if (o) setOverlay(o); else { setOverlay(null); setSid(hashSid()); }
+    const f = (e: HashChangeEvent) => {
+      // Đọc địa chỉ từ sự kiện: lúc trang vừa mở, bộ định tuyến còn ghi lại /code trước khi sự kiện này tới, đọc
+      // location.hash khi đó ra rỗng và mất phiên mà liên kết trỏ tới.
+      const h = new URL(e.newURL).hash, o = hashOverlay(h);
+      if (o) setOverlay(o); else { setOverlay(null); setSid(hashSid(h)); }
     };
     window.addEventListener("hashchange", f);
     return () => window.removeEventListener("hashchange", f);
@@ -406,8 +408,13 @@ function Space({ me }: { me: BootData["user"] }) {
     ro.observe(col);
     return () => { el.removeEventListener("scroll", onScroll); ro.disconnect(); };
   }, [sid, hasPath]);
-  // Gửi lượt mới thì luôn về đáy để thấy câu vừa gửi.
-  useEffect(() => { stick.current = true; }, [s.path.length]);
+  // Gửi lượt mới thì luôn về đáy để thấy câu vừa gửi. Cuộn ngay ở đây: chỉ bật cờ thì sự kiện cuộn do ô soạn co lại tới
+  // trước ResizeObserver, đo thấy câu mới nằm dưới đáy và tắt cờ.
+  useEffect(() => {
+    stick.current = true;
+    const el = scroller.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [s.path.length]);
   const rows = (cs: CodeItem[]) => cs.map((c) => (
     <Row key={c.id} c={c} cur={c.id === sid} open={go} patch={patch} remove={remove} />
   ));

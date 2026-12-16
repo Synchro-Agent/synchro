@@ -50,6 +50,14 @@ const THEMES = {
   dark: { background: "#141414", foreground: "#ecebe6", cursor: "#ecebe6", selectionBackground: "#35507a", black: "#141414", brightBlack: "#87867f", blue: "#6aa6ff", cyan: "#4cc7d6", green: "#6ccf7a", yellow: "#e6c45c", red: "#ff7a6b", magenta: "#d38cf0", white: "#ecebe6" },
 };
 
+// Các terminal đang mở của trang, ở chỗ Obsidian Prism tìm thể hiện xterm của chủ nhà (window.__agXtermInstances,
+// vendor/custom-assets/terminal-font-sync.js): phông terminal chọn trong Prism đặt thẳng vào options.fontFamily của
+// từng terminal như trên cửa sổ chủ nhà gốc. Chỉ phơi chính các đối tượng Terminal đã có, không thêm gì.
+const xtermList = () => {
+  const w = window as unknown as { __agXtermInstances?: Set<import("@xterm/xterm").Terminal> };
+  return (w.__agXtermInstances ??= new Set());
+};
+
 function Term({ sid, kind, visible }: { sid: number; kind: "log" | "term"; visible: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ fit: () => void; connect: () => void; focus: () => void } | null>(null);
@@ -68,6 +76,7 @@ function Term({ sid, kind, visible }: { sid: number; kind: "log" | "term"; visib
       const fit = new FitAddon();
       t.loadAddon(fit);
       t.open(host.current);
+      xtermList().add(t);
       const refit = () => { try { if (host.current?.offsetWidth) fit.fit(); } catch {} if (ws?.readyState === 1) ws.send(JSON.stringify({ r: [t.cols, t.rows] })); };
       let retries = 0, timer: ReturnType<typeof setTimeout> | null = null;
       stopRetry = () => { if (timer) clearTimeout(timer); };
@@ -110,7 +119,11 @@ function Term({ sid, kind, visible }: { sid: number; kind: "log" | "term"; visib
     })();
     const theme = new MutationObserver(() => { if (term) term.options.theme = isDark() ? THEMES.dark : THEMES.light; });
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    return () => { disposed = true; stopRetry(); theme.disconnect(); ro?.disconnect(); const s = ws; ws = null; s?.close(); term?.dispose(); };
+    return () => {
+      disposed = true; stopRetry(); theme.disconnect(); ro?.disconnect(); const s = ws; ws = null; s?.close();
+      if (term) xtermList().delete(term);
+      term?.dispose();
+    };
   }, [sid, kind]);
   useEffect(() => { if (visible) setTimeout(() => { api.current?.fit(); if (kind === "term") api.current?.focus(); }, 30); }, [visible, kind]);
   return (
@@ -456,102 +469,158 @@ export function BrowserPane({ sid, ticket, visible, say, onClose, onExpand, expa
 
 // ------------------------------------------------------------------ file
 type Ent = { name: string; path: string; dir: boolean; size: number };
-type Doc = { path: string; content: string; orig: string; binary?: boolean; diff?: string; truncated?: boolean };
+export type FileDoc = {
+  path: string; content: string; orig: string; binary?: boolean; diff?: string; truncated?: boolean;
+};
 const LANG: Record<string, string> = { ts: "typescript", tsx: "typescript", js: "javascript", jsx: "javascript", mjs: "javascript", cjs: "javascript", py: "python", html: "html", css: "css", scss: "scss", json: "json", md: "markdown", go: "go", rs: "rust", sh: "shell", yml: "yaml", yaml: "yaml", sql: "sql", java: "java", rb: "ruby", php: "php", c: "c", cpp: "cpp", h: "c", xml: "xml", svg: "xml", toml: "ini", vue: "html" };
 const langOf = (p: string) => LANG[p.split(".").pop()?.toLowerCase() ?? ""] ?? "plaintext";
 const name = (p: string) => p.split("/").pop() || p;
 
-export function FilesPane({ sid, visible, say }: { sid: number; visible: boolean; say: Say }) {
+const docKey = (p: string, diff: boolean) => (diff ? `diff:${p}` : p);
+/** Tên hiện trên thẻ của một tệp đang mở (so sánh: Δ; chưa lưu: •). */
+export const docTitle = (d: FileDoc) => (d.diff !== undefined ? "Δ " : "") + name(d.path.replace(/^diff:/, ""))
+  + (d.content !== d.orig && d.diff === undefined ? " •" : "");
+
+/** Các tệp đang mở của khung Tệp. Mỗi tệp là một thẻ trên thanh thẻ của khung bên phải như ở chủ nhà gốc, nên trạng
+ *  thái nằm ngoài FilesPane và còn nguyên khi khung đóng rồi mở lại. act null: đang xem cây thư mục. */
+export function useFileDocs(sid: number | null, say: Say) {
+  const [docs, setDocs] = useState<FileDoc[]>([]);
+  const [act, setAct] = useState<string | null>(null);
+  const want = useCodeUi((s) => s.openFile);
+  const sidRef = useRef(sid); sidRef.current = sid;
+  // Đổi phiên là đổi workspace: tệp của phiên cũ không thuộc phiên mới.
+  useEffect(() => { setDocs([]); setAct(null); }, [sid]);
+  const open = useCallback(async (p: string, diff = false) => {
+    if (sid === null) return;
+    const key = docKey(p, diff);
+    if (docs.some((d) => d.path === key)) { setAct(key); return; }
+    try {
+      let doc: FileDoc;
+      if (diff) {
+        const r = await gitOp(sid, "diff", { path: p }) as unknown as { diff: string };
+        doc = { path: key, content: r.diff || "(không có thay đổi)", orig: "", diff: r.diff };
+      } else {
+        const r = await wsOp<{ content?: string; binary?: boolean; truncated?: boolean }>("read", sid, { path: p });
+        doc = { path: key, content: r.content ?? "", orig: r.content ?? "", binary: r.binary, truncated: r.truncated };
+      }
+      // Phiên đã đổi trong lúc đọc: bỏ tệp của phiên cũ.
+      if (sidRef.current !== sid) return;
+      setDocs((ds) => (ds.some((d) => d.path === key) ? ds : [...ds, doc]));
+      setAct(key);
+    } catch (e) { say((e as Error).message); }
+  }, [docs, sid, say]);
+  useEffect(() => {
+    if (want) void open(want.path, want.diff);
+  }, [want?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cur = docs.find((d) => d.path === act) ?? null;
+  const save = useCallback(async () => {
+    if (sid === null || !cur || cur.diff !== undefined || cur.binary || cur.content === cur.orig) return;
+    try {
+      await wsOp("write", sid, { path: cur.path, content: cur.content });
+      setDocs((ds) => ds.map((d) => (d.path === cur.path ? { ...d, orig: cur.content } : d)));
+      say(`Đã lưu ${name(cur.path)}`);
+    } catch (e) { say((e as Error).message); }
+  }, [cur, sid, say]);
+  const close = (p: string) => {
+    const rest = docs.filter((d) => d.path !== p);
+    setDocs(rest);
+    if (act === p) setAct(rest[rest.length - 1]?.path ?? null);
+  };
+  const edit = (p: string, content: string) => setDocs((ds) => ds.map((d) => (d.path === p ? { ...d, content } : d)));
+  return { docs, act: cur ? act : null, cur, setAct, open, save, close, edit };
+}
+export type FileDocs = ReturnType<typeof useFileDocs>;
+
+const diffClass = (l: string) => (l.startsWith("+") && !l.startsWith("+++") ? "add"
+  : l.startsWith("-") && !l.startsWith("---") ? "del" : l.startsWith("@@") ? "hunk" : "");
+
+/** Nội dung một tệp đang mở: so sánh, tệp nhị phân, hay trình soạn. */
+function FileDocView({ files }: { files: FileDocs }) {
+  const cur = files.cur;
+  if (!cur) return null;
+  if (cur.binary) {
+    return <div className="fp-empty"><b>File nhị phân</b><span>Không hiển thị được dạng văn bản.</span></div>;
+  }
+  if (cur.diff !== undefined) {
+    return <pre className="fp-diff" data-notr>{cur.content.split("\n").map((l, i) => (
+      <div key={i} className={diffClass(l)}>{l || " "}</div>))}</pre>;
+  }
+  return (
+    <div className="fp-ed">
+      <Monaco height="100%" theme={isDark() ? "vs-dark" : "light"} path={cur.path} language={langOf(cur.path)}
+        value={cur.content} onChange={(v) => files.edit(cur.path, v ?? "")}
+        options={{ minimap: { enabled: false }, fontSize: 13, scrollBeyondLastLine: false, automaticLayout: true,
+          wordWrap: "on", padding: { top: 8 }, readOnly: cur.truncated }} />
+      {cur.content !== cur.orig && <button className="btn dark fp-save" onClick={files.save}>Lưu (⌘S)</button>}
+    </div>
+  );
+}
+
+/** Khung Tệp: cây thư mục của workspace, hoặc tệp đang mở (chọn bằng thẻ của khung bên phải) chiếm cả khung. */
+export function FilesPane({ sid, visible, say, files }: { sid: number; visible: boolean; say: Say; files: FileDocs }) {
   const [dirs, setDirs] = useState<Record<string, Ent[] | undefined>>({});
   const [loadErr, setLoadErr] = useState("");
   const [exp, setExp] = useState<Set<string>>(new Set(["."]));
-  const [docs, setDocs] = useState<Doc[]>([]);
-  const [act, setAct] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
-  const want = useCodeUi((s) => s.openFile);
-  const [, force] = useState(0);
   const load = useCallback(async (p: string) => {
-    try { const r = await wsOp<{ entries: Ent[] }>("list", sid, { path: p }); setDirs((d) => ({ ...d, [p]: r.entries })); if (p === ".") setLoadErr(""); }
-    // Không đọc được thư mục gốc: nói lý do kèm nút thử lại, không hiện như thư mục trống (người dùng tưởng mất file).
-    catch (e) { setDirs((d) => ({ ...d, [p]: [] })); if (p === ".") setLoadErr((e as Error).message); else say((e as Error).message); }
+    try {
+      const r = await wsOp<{ entries: Ent[] }>("list", sid, { path: p });
+      setDirs((d) => ({ ...d, [p]: r.entries }));
+      if (p === ".") setLoadErr("");
+    } catch (e) {
+      // Không đọc được thư mục gốc: nói lý do kèm nút thử lại, không hiện như thư mục trống (tưởng mất file).
+      setDirs((d) => ({ ...d, [p]: [] }));
+      if (p === ".") setLoadErr((e as Error).message); else say((e as Error).message);
+    }
   }, [sid, say]);
   const refresh = useCallback(() => { setDirs({}); for (const p of exp) load(p); }, [exp, load]);
-  useEffect(() => { if (visible) refresh(); }, [visible, sid]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const open = useCallback(async (p: string, diff = false) => {
-    const key = diff ? `diff:${p}` : p;
-    setAct(key);
-    if (docs.some((d) => d.path === key)) return;
-    try {
-      if (diff) {
-        const r = await gitOp(sid, "diff", { path: p }) as unknown as { diff: string };
-        setDocs((ds) => [...ds, { path: key, content: r.diff || "(không có thay đổi)", orig: "", diff: r.diff }]);
-      } else {
-        const r = await wsOp<{ content?: string; binary?: boolean; truncated?: boolean }>("read", sid, { path: p });
-        setDocs((ds) => [...ds, { path: key, content: r.content ?? "", orig: r.content ?? "", binary: r.binary, truncated: r.truncated }]);
-      }
-    } catch (e) { say((e as Error).message); setAct(null); }
-  }, [docs, sid, say]);
-  useEffect(() => { if (want) open(want.path, want.diff); }, [want?.n]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const cur = docs.find((d) => d.path === act) ?? null;
-  const save = useCallback(async () => {
-    if (!cur || cur.diff !== undefined || cur.binary || cur.content === cur.orig) return;
-    try { await wsOp("write", sid, { path: cur.path, content: cur.content }); setDocs((ds) => ds.map((d) => (d.path === cur.path ? { ...d, orig: d.content } : d))); say(`Đã lưu ${name(cur.path)}`); }
-    catch (e) { say((e as Error).message); }
-  }, [cur, sid, say]);
-  const closeDoc = (p: string) => { const rest = docs.filter((d) => d.path !== p); setDocs(rest); if (act === p) setAct(rest[rest.length - 1]?.path ?? null); };
-  const toggle = (p: string) => { const n = new Set(exp); if (n.has(p)) n.delete(p); else { n.add(p); if (!dirs[p]) load(p); } setExp(n); force((x) => x + 1); };
+  const tree = !files.cur;
+  useEffect(() => { setDirs({}); }, [sid]);
+  // Quay lại cây thư mục: đọc lại các thư mục đang mở, vẫn hiện danh sách cũ trong lúc đọc.
+  useEffect(() => {
+    if (visible && tree) for (const p of exp) void load(p);
+  }, [visible, tree, sid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toggle = (p: string) => {
+    const n = new Set(exp);
+    if (n.has(p)) n.delete(p); else { n.add(p); if (!dirs[p]) load(p); }
+    setExp(n);
+  };
 
   const rows: React.ReactNode[] = [];
   const walk = (p: string, depth: number) => {
     for (const e of dirs[p] ?? []) {
       if (filter && !e.dir && !e.path.toLowerCase().includes(filter.toLowerCase())) continue;
       rows.push(
-        <button key={e.path} className={`fp-row ${act === e.path ? "on" : ""}`} style={{ paddingLeft: 8 + depth * 14 }} onClick={() => (e.dir ? toggle(e.path) : open(e.path))} title={e.path}>
-          {e.dir ? <span className={`ag-chev ${exp.has(e.path) ? "on" : ""}`}><I.ChevronR size={11} /></span> : <span className="fp-sp" />}
-          {e.dir ? <I.M icon="Folder" size={14} /> : <I.M icon="File" size={14} />}<span className="cv-ell" data-notr>{e.name}</span>
+        <button key={e.path} className="fp-row" style={{ paddingLeft: 8 + depth * 14 }} title={e.path}
+          onClick={() => (e.dir ? toggle(e.path) : void files.open(e.path))}>
+          {e.dir ? <span className={`ag-chev ${exp.has(e.path) ? "on" : ""}`}><I.ChevronR size={11} /></span>
+            : <span className="fp-sp" />}
+          <I.M icon={e.dir ? "Folder" : "File"} size={14} /><span className="cv-ell" data-notr>{e.name}</span>
         </button>,
       );
       if (e.dir && exp.has(e.path)) walk(e.path, depth + 1);
     }
   };
-  walk(".", 0);
+  if (tree) walk(".", 0);
+  const onKey = (e: React.KeyboardEvent) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === "s") { e.preventDefault(); void files.save(); }
+  };
   return (
-    <div className="fp" onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "s") { e.preventDefault(); save(); } }}>
-      <div className="fp-main">
-        {docs.length > 0 && (
-          <div className="fp-tabs">
-            {docs.map((d) => (
-              <div key={d.path} className={`fp-tab ${act === d.path ? "on" : ""}`}>
-                <button onClick={() => setAct(d.path)} title={d.path} data-notr>{d.diff !== undefined ? "Δ " : ""}{name(d.path.replace(/^diff:/, ""))}{d.content !== d.orig && d.diff === undefined ? " •" : ""}</button>
-                <button className="tp-x" onClick={() => closeDoc(d.path)} aria-label="Đóng"><I.X size={11} /></button>
-              </div>
-            ))}
-          </div>
-        )}
-        {!cur ? (
-          <div className="fp-empty"><I.Folder size={22} /><b>File đang mở sẽ hiện ở đây</b><span>Chọn một file trong cây thư mục, hoặc bấm vào tên file trong cuộc trò chuyện.</span></div>
-        ) : cur.binary ? <div className="fp-empty"><b>File nhị phân</b><span>Không hiển thị được dạng văn bản.</span></div>
-          : cur.diff !== undefined ? (
-            <pre className="fp-diff" data-notr>{cur.content.split("\n").map((l, i) => <div key={i} className={l.startsWith("+") && !l.startsWith("+++") ? "add" : l.startsWith("-") && !l.startsWith("---") ? "del" : l.startsWith("@@") ? "hunk" : ""}>{l || " "}</div>)}</pre>
-          ) : (
-            <div className="fp-ed">
-              <Monaco height="100%" theme={isDark() ? "vs-dark" : "light"} path={cur.path} language={langOf(cur.path)} value={cur.content}
-                onChange={(v) => setDocs((ds) => ds.map((d) => (d.path === cur.path ? { ...d, content: v ?? "" } : d)))}
-                options={{ minimap: { enabled: false }, fontSize: 13, scrollBeyondLastLine: false, automaticLayout: true, wordWrap: "on", padding: { top: 8 }, readOnly: cur.truncated }} />
-              {cur.content !== cur.orig && <button className="btn dark fp-save" onClick={save}>Lưu (⌘S)</button>}
-            </div>
-          )}
-      </div>
-      <div className="fp-tree">
-        <div className="fp-search"><I.Search size={14} /><input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Lọc file" /><button className="icon-btn" onClick={refresh} aria-label="Làm mới" title="Làm mới"><I.Retry size={13} /></button></div>
-        <div className="fp-rows">{dirs["."] === undefined
-          ? <div className="fp-note"><Spinner className="ag-spin" />Đang tải…</div> : loadErr
-          ? <div className="fp-note" role="alert"><span>{tr("Chưa đọc được danh sách file.")} <span>{loadErr}</span>
-          </span><button className="btn sm" onClick={refresh}><I.Retry size={13} />Thử lại</button></div> : rows.length
-          ? rows : <div className="fp-note">Thư mục trống. Kết nối repo GitHub hoặc nhờ agent tạo file.</div>}</div>
-      </div>
+    <div className="fp" onKeyDown={onKey}>
+      {!tree ? <div className="fp-main"><FileDocView files={files} /></div> : (
+        <div className="fp-tree">
+          <div className="fp-search"><I.Search size={14} />
+            <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Lọc file" />
+            <button className="icon-btn" onClick={refresh} aria-label="Làm mới" title="Làm mới"><I.Retry size={13} />
+            </button></div>
+          <div className="fp-rows">{dirs["."] === undefined
+            ? <div className="fp-note"><Spinner className="ag-spin" />Đang tải…</div> : loadErr
+            ? <div className="fp-note" role="alert"><span>{tr("Chưa đọc được danh sách file.")} <span>{loadErr}</span>
+            </span><button className="btn sm" onClick={refresh}><I.Retry size={13} />Thử lại</button></div>
+            : rows.length ? rows
+            : <div className="fp-note">Thư mục trống. Kết nối repo GitHub hoặc nhờ agent tạo file.</div>}</div>
+        </div>
+      )}
     </div>
   );
 }

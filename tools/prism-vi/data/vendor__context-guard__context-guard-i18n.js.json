@@ -9,8 +9,8 @@
 "A:COPY.briefLatest": ["Mới nhất"],
 "A:COPY.briefNext": ["Tiếp theo"],
 "A:COPY.briefTail": ["Tiếp tục ngay."],
-"A:COPY.countdownPrefix": ["Ngữ cảnh ở mức"],
-"A:COPY.countdownSuffix": ["giây nữa sẽ /compact"],
+"A:COPY.countdownPrefix": ["Ngữ cảnh"],
+"A:COPY.countdownSuffix": [" giây nữa /compact"],
 "A:COPY.cancelBtn": ["Hủy"],
 "A:COPY.snoozeBtn": ["Hoãn 2 phút"],
 "A:COPY.compactNowBtn": ["Thu gọn ngay"]}

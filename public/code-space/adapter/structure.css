@@ -603,18 +603,29 @@ html[data-ag-cs-theme="light"] .cs-setdlg-switch i{background:#FFF;box-shadow:0 
 .cs-work>.cs-stage{flex:1;min-width:min(420px,100%)}
 .cs-work[data-max]>.cs-stage,.cs-work[data-max]>.cs-ovw{display:none}
 .cs-splitter{flex:none;width:6px;margin:0 -3px;position:relative;z-index:2;cursor:col-resize;touch-action:none}
-.cs-pane{flex:0 1 auto;display:flex;flex-direction:column;min-width:320px;max-width:100%;
+.cs-pane{flex:0 1 auto;display:flex;flex-direction:column;min-width:320px;max-width:100%;position:relative;
   border-left:1px solid var(--border)}
 .cs-pane[data-max]{flex:1;width:auto}
-.cs-pane-h{display:flex;align-items:center;gap:4px;height:40px;padding:0 6px 0 8px;flex:none}
+.cs-pane-host{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+/* Cụm nút nằm ở góc trên phải, ngoài thanh thẻ; thanh thẻ ngang chừa chỗ cho nó. */
+.cs-pane-tools{position:absolute;top:0;right:0;z-index:3;display:flex;align-items:center;gap:4px;height:40px;
+  padding:0 6px}
+.cs-pane-h{display:flex;align-items:center;gap:4px;height:40px;padding:0 76px 0 8px;flex:none}
+.cs-pane[data-kind="browser"] .cs-pane-h{padding-right:8px}
 .cs-pane-tabs{flex:1;display:flex;align-items:center;gap:2px;min-width:0;overflow-x:auto}
 .cs-aux{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;background:none;color:inherit;
   font:inherit;font-size:12.5px;white-space:nowrap;cursor:pointer;max-width:220px;min-width:0}
 .cs-aux[aria-selected="true"]{background:var(--secondary)}
+.cs-tab-x{display:inline-grid;place-items:center;flex:none;width:18px;height:18px;margin-right:-4px;padding:0;border:0;
+  border-radius:5px;background:none;color:var(--muted-foreground);cursor:pointer}
+.cs-tab-x:hover{background:var(--secondary);color:var(--foreground)}
 .cs-pane-b{flex:1;min-height:0;position:relative}
 .cs-pane-in{position:absolute;inset:0;display:flex;flex-direction:column;min-height:0}
 .cs-pane-in[hidden]{display:none}
 .cs-pane-in>*{flex:1;min-height:0}
+/* Trình soạn tệp nằm trên nền của khung (nền theo bảng màu hay ảnh nền của Prism), bỏ ô nền riêng của Monaco. */
+.cs-pane-b :is(.monaco-editor,.monaco-editor-background,.monaco-editor .margin){
+  background-color:transparent!important}
 .cs-art{display:flex;flex-direction:column;min-height:0;height:100%}
 .cs-art-h{display:flex;align-items:center;gap:4px;min-height:40px;padding:0 6px 0 10px;flex:none}
 .cs-art-n{display:flex;align-items:center;gap:6px;min-width:0;max-width:45%;font-size:13px}
@@ -678,6 +689,9 @@ html[data-ag-cs-theme="light"] .cs-setdlg-switch i{background:#FFF;box-shadow:0 
   .cs-proj{max-width:34%}
   .cs-ov{width:min(300px,calc(100vw - 16px))}
   .cs-pane{position:absolute;inset:0;z-index:25;width:auto!important;border-left:0}
+  /* Khung chiếm cả vùng làm việc và không có nền riêng (ảnh nền của Prism nằm dưới): ẩn phần nó che, không thì chữ hội
+     thoại hiện xuyên qua. */
+  .cs-work:has(>.cs-pane)>:is(.cs-stage,.cs-ovw){visibility:hidden}
   .cs-splitter{display:none}
   .cs-g-body{grid-template-columns:1fr}
 }

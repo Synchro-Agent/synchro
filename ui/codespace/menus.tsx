@@ -10,11 +10,11 @@ import * as I from "../icons";
 import { tf, tr, trc } from "../i18n";
 import { FLOATING, isAway, useClickAway } from "../clickaway";
 import { MODES, PRESETS } from "../codeconst";
-import { SLASH } from "../devtools";
 import { STYLE_DESC, STYLE_LABEL, type CodeStyle } from "../../shared/codestyle";
 import { TVIEW_LABEL, type TView } from "../agentui";
 import { resetText, useUsage, vendorPct, type UsageState } from "../usagering";
-import { fmtK, MAX_TOK, ruleLabel, type Ctx, type MentionItem, type Queued, type Rules } from "./compose";
+import { fmtK, MAX_TOK, ruleLabel, type Ctx, type MentionItem, type Queued, type Rules,
+  type SlashItem } from "./compose";
 
 // Khung nổi gắn vào <body> như popper của bản gốc (thanh dưới của ô soạn cắt phần tràn), đặt ngay trên nút mở, mang
 // FLOATING để cú bấm vào khung không bị tính là bấm ra ngoài. right: canh mép phải của khung theo mép phải của nút.
@@ -226,7 +226,7 @@ export function MoreMenu(p: {
 
 /** Menu lệnh / và @ ngay trên ô soạn, chọn bằng ↑ ↓ rồi Tab hay ↵. */
 export function SlashMenu({ anchor, items, at, onPick, onHover }: {
-  anchor: RefObject<HTMLElement | null>; items: typeof SLASH[number][]; at: number; onPick: (cmd: string) => void;
+  anchor: RefObject<HTMLElement | null>; items: SlashItem[]; at: number; onPick: (cmd: string) => void;
   onHover: (i: number) => void;
 }) {
   return (
@@ -237,8 +237,13 @@ export function SlashMenu({ anchor, items, at, onPick, onHover }: {
         {items.map((x, k) => (
           <div key={x.cmd} role="option" tabIndex={-1} aria-selected={k === at} data-highlighted={k === at || undefined}
             className="agy-overlay-item cs-mi" onMouseEnter={() => onHover(k)}
-            onMouseDown={(e) => { e.preventDefault(); onPick(x.cmd); }}>
-            <span className="cs-mi-l"><b data-notr>{x.cmd}</b><span className="cs-muted">{tr(x.desc)}</span></span>
+            onMouseDown={(e) => { e.preventDefault(); onPick(x.cmd); }}
+            // Bấm không có nhấn chuột trước: trình đọc màn hình, context-guard của Prism gọi click(). Bấm chuột thật đã
+            // chọn từ lúc nhấn, bảng đóng trước khi có click.
+            onClick={() => onPick(x.cmd)}>
+            {/* Mốc nhãn mục của bảng lệnh chủ nhà gốc: Prism tìm lệnh theo đúng phần tử này. */}
+            <span className="cs-mi-l"><b data-testid="menu-option-label" data-notr>{x.cmd}</b>
+              <span className="cs-muted">{tr(x.desc)}</span></span>
           </div>
         ))}
       </div>

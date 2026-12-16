@@ -121,9 +121,13 @@ export function insertMention(text: string, m: Mention, caret: number, ins: stri
   const next = text.slice(0, m.start) + "@" + ins + " " + text.slice(caret);
   return { text: next, caret: m.start + ins.length + 2 };
 }
+export type SlashItem = { cmd: string; desc: string };
+// Lệnh của chính agent, gửi nguyên văn, không kèm lời dặn nào (slashSys không có). Chủ nhà gốc cũng có mục /compact
+// trong bảng lệnh: "Thu gọn ngay" của context-guard (Prism) chọn đúng mục này rồi mới gửi.
+const AGENT_CMDS: SlashItem[] = [{ cmd: "/compact", desc: "Nén ngữ cảnh của hội thoại" }];
 /** Lệnh / gợi ý khi ô soạn chỉ có một từ bắt đầu bằng /. */
-export const slashItems = (text: string) => (/^\/[a-z]*$/.test(text)
-  ? SLASH.filter((x) => x.cmd.startsWith(text)) : []);
+export const slashItems = (text: string): SlashItem[] => (/^\/[a-z]*$/.test(text)
+  ? [...SLASH, ...AGENT_CMDS].filter((x) => x.cmd.startsWith(text)) : []);
 /** Tên ngắn của tài liệu thêm từ liên kết. */
 export function docName(url: string) {
   const u = url.trim();

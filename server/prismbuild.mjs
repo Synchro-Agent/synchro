@@ -122,6 +122,16 @@ export function createPrismBuildRoot(o) {
     detectSystemUiLocale,
     bundleCache,
   });
+  // custom.css của người dùng nằm trong thư mục cài plugin, cạnh config.json (install-manifest.cjs:41 xếp nó vào tệp
+  // của người dùng; custom-css-loader.mjs tạo mẫu / đọc trạng thái ở thư mục cài của daemon). Trên PC thư mục cài cũng
+  // là gốc mã nên builder Ch19 đọc nó ở gốc mã; ở đây gốc mã là cây vendored dùng chung, nên builder nhận thư mục của
+  // tài khoản qua tham số customCssRootDir có sẵn của chính nó (builders-ch18-ch19.cjs:115,361). Phải gắn trước khi
+  // dựng registry vì registry giữ hàm lúc tạo (registry.cjs:76).
+  const acctRoot = path.dirname(configFile);
+  const buildCustomAssets = allBuilders.buildCustomAssetsChannel;
+  // Mọi lời gọi trong daemon và registry truyền cấu hình ở tham số đầu (channel-orchestrator.mjs:419,436).
+  allBuilders.buildCustomAssetsChannel = (cfg = null, opts = null) =>
+    buildCustomAssets(cfg, { customCssRootDir: acctRoot, ...(opts ?? {}) });
   const registry = U.createChannelRegistry({
     builders: allBuilders,
     readConfig: configStore.readConfig,

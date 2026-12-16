@@ -8,7 +8,9 @@
 // tab /code; tab /code chỉ nhận Prism từ chính Levitate.
 //
 // Chạy: node tests/prism-host/run.mjs   → in bảng và ghi <PRISM_RUN>/prism-host.json; thoát 1 nếu có mục hỏng hay khác.
-// Biến môi trường: PRISM_UPSTREAM, PRISM_RUN (thư mục tạm của lần chạy), SYNCHRO_URL, PRISM_CHECKS (lọc theo upstream).
+// Biến môi trường: PRISM_UPSTREAM, PRISM_RUN (thư mục tạm của lần chạy), SYNCHRO_URL, SYNCHRO_DB, PRISM_CHECKS (lọc
+// theo upstream).
+import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -23,6 +25,7 @@ import { ENHANCER_CH15_CHECKS } from "./enhancer-ch15.mjs";
 import { ENHANCER_REST_CHECKS } from "./enhancer-ch16-26.mjs";
 import { MASCOT_CHECKS } from "./mascot-ch10.mjs";
 import { WALLPAPER_CHECKS, WALLPAPER_NA } from "./wallpaper-ch7.mjs";
+import { PANELS_CHECKS, PANELS_NA } from "./panels-ch17-25.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, "../..");
@@ -37,16 +40,19 @@ const ONLY = (process.env.PRISM_CHECKS ?? "").split(",").filter(Boolean);
 // (enhancer-ch15.mjs, enhancer-ch16-26.mjs: gập code, dải chấm lượt, Alt+↑/↓, menu chuột phải và lệnh /, bóng câu hỏi,
 // hostPerf, quầng chờ quyết định; tạo phiên Levitate nhiều lượt); =mascot: linh vật, tàng thư, quán rượu
 // (mascot-ch10.mjs); =wallpaper: ảnh nền dựng sẵn, HUD, chế độ ngắm (wallpaper-ch7.mjs, /code chặn cổng loopback của
-// daemon như trang web thật); mặc định: settings, dock và core.
+// daemon như trang web thật); =panels: custom.css và phông terminal, thẻ dọc khung bên phải, phân vùng dự án, bản nháp
+// ô soạn, bảo vệ ngữ cảnh (panels-ch17-25.mjs; /code dựng tạm dữ liệu ngữ cảnh 86% cho một phiên rồi trả lại);
+// mặc định: settings, dock và core.
 const SUITE = process.env.PRISM_SUITE ?? "";
 const SUITES = { settings: SETTINGS_CHECKS, dock: DOCK_CHECKS, diff: DIFF_CHECKS, periodic: PERIODIC_CHECKS,
   core: CHECKS, enhancer: [...ENHANCER_CH15_CHECKS, ...ENHANCER_REST_CHECKS], mascot: MASCOT_CHECKS,
-  wallpaper: WALLPAPER_CHECKS };
+  wallpaper: WALLPAPER_CHECKS, panels: PANELS_CHECKS };
 const SUITE_CHECKS = SUITES[SUITE] ?? [...CHECKS, ...SETTINGS_CHECKS, ...DOCK_CHECKS];
 const TREE = path.join(ROOT, "vendor/obsidian-prism");
 const COPY = path.join(RUN, "obsidian-prism"), HOME = path.join(RUN, "home"), LOGS = path.join(RUN, "logs");
 const GUARD = path.join(ROOT, "tests/prism-ref/net-guard.mjs");
 const REPLICA_PORT = 3390;
+const DB = process.env.SYNCHRO_DB ?? path.join(ROOT, "data-mock/synchro.db");
 
 const started = [];
 const stopAll = async () => { while (started.length) await started.pop().stop(); };
@@ -123,9 +129,21 @@ try {
 
   const sides = {
     replica: await tabOf(chrome, `http://127.0.0.1:${REPLICA_PORT}/?view=home`, "document.readyState === 'complete'"),
-    code: await tabOf(chrome, BASE + "/code", `!!document.querySelector('[data-testid="cs-editor"]')`, cookie),
+    // Bộ panels chụp ảnh cặp với replica nền tối: đặt giao diện tối của Synchro (khóa "theme") trước khi trang chạy.
+    code: await tabOf(chrome, BASE + "/code", `!!document.querySelector('[data-testid="cs-editor"]')`, cookie,
+      SUITE === "panels" ? { preScript: `localStorage.setItem("theme", "dark")` } : {}),
   };
   results.channelsAtStart = { replica: sides.replica.channels, code: sides.code.channels };
+  // Thư mục cài và thư mục nhà mà daemon mỗi bên dùng (custom.css, project-partitions.json, bản nháp ô soạn), và với
+  // /code: phiên chính mới nhất của tài khoản giả lập còn mở được, có lời gọi model đã ghi, cho các mục cần hội thoại.
+  sides.replica.install = { root: COPY, home: HOME };
+  const sql = (q) => JSON.parse(execFileSync("sqlite3", ["-json", DB, q], { encoding: "utf8" }) || "[]");
+  const [{ id: uid }] = sql("SELECT id FROM users WHERE email = 'admin@synchro.test'");
+  const acct = path.join(ROOT, "data-mock", "code-prism", uid);
+  const [conv] = sql(`SELECT u.sid FROM code_usage u JOIN code_sessions s ON s.id = u.sid AND s.user_id = u.user_id
+    AND s.deleted = 0 AND s.archived = 0 JOIN model_registry m ON m.key = u.model WHERE u.user_id = '${uid}'
+    AND u.sub = '' GROUP BY u.sid ORDER BY MAX(u.id) DESC LIMIT 1`);
+  sides.code.install = { root: acct, home: path.join(acct, "home"), base: BASE, cookie, db: DB, uid, sid: conv?.sid };
   for (const c of SUITE_CHECKS) {
     if (ONLY.length && !ONLY.includes(c.upstream)) continue;
     const row = { name: c.name, upstream: c.upstream };
@@ -145,7 +163,7 @@ try {
       + (row.pass ? "" : `\n      replica ${JSON.stringify(row.replica).slice(0, 400)}\n      /code   `
         + JSON.stringify(row.code).slice(0, 400)));
   }
-  const NA = { periodic: PERIODIC_NA, wallpaper: WALLPAPER_NA }[SUITE];
+  const NA = { periodic: PERIODIC_NA, wallpaper: WALLPAPER_NA, panels: PANELS_NA }[SUITE];
   if (NA) {
     results.notApplicable = NA;
     for (const n of NA) console.log(`bỏ    ${n.upstream.padEnd(32)} ${n.why}`);

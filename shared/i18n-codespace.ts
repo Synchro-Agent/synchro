@@ -400,6 +400,7 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Cảnh báo ‹mdAlert›": "Warning", "Thận trọng ‹mdAlert›": "Caution",
   "Các lượt hỏi": "Prompts", "Về cuối hội thoại": "Scroll to the end of the conversation",
   "Lượt {i}/{n}": "Turn {i} of {n}",
+  "Nén ngữ cảnh của hội thoại": "Compact the conversation context",
 };
 export const CODESPACE_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^daemon Prism hỏng khi khởi động: (.+)$/, (m) => `the Prism daemon failed while starting: ${m[1]}`],

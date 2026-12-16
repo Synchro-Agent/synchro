@@ -113,7 +113,7 @@
       'Contexte a',
       'Kontext bei',
       'Baglam',
-      'Ngữ cảnh ở mức',
+      'Ngữ cảnh',
     ],
     countdownSuffix: [
       '秒后自动 /compact',
@@ -125,7 +125,7 @@
       's avant /compact',
       's bis /compact',
       'sn sonra /compact',
-      'giây nữa sẽ /compact',
+      ' giây nữa /compact',
     ],
     cancelBtn: ['取消', '取消', 'Cancel', 'キャンセル', '취소', 'Cancelar', 'Annuler', 'Abbrechen', 'Iptal', 'Hủy'],
     snoozeBtn: [

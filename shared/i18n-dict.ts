@@ -118,8 +118,6 @@ export const VI2EN: Record<string, string> = {
   "Đang bật workspace…": "Starting workspace…",
   "Đang bật trình duyệt của workspace…": "Starting the workspace browser…",
   "Đã ngắt kết nối trình duyệt.": "Browser disconnected.",
-  "File đang mở sẽ hiện ở đây": "Open files appear here",
-  "Chọn một file trong cây thư mục, hoặc bấm vào tên file trong cuộc trò chuyện.": "Pick a file in the tree, or click a file name in the conversation.",
   "File nhị phân": "Binary file",
   "Không hiển thị được dạng văn bản.": "Cannot be shown as text.",
   "Lọc file": "Filter files",

@@ -76,6 +76,8 @@ console.log("— @ nhắc đến");
 
 console.log("— lệnh / và tài liệu");
 ok(C.slashItems("/re").map((x) => x.cmd).join() === "/review,/refactor", "gõ /re gợi ý /review và /refactor");
+ok(C.slashItems("/compact").length === 1 && C.slashSys("/compact") === undefined,
+  "bảng lệnh có /compact, gửi nguyên văn, không kèm lời dặn");
 ok(!C.slashItems("xem /re").length && !C.slashItems("/review x").length, "chỉ gợi ý khi ô chỉ có một từ /");
 ok(C.docName("docs.example.com/api") === "docs.example.com/api", "tên tài liệu từ link không có https");
 ok(C.docName("https://x.dev/") === "x.dev", "trang gốc chỉ lấy tên miền");

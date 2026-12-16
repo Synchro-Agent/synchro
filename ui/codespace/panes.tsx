@@ -14,7 +14,7 @@ import * as I from "../icons";
 import { tf, tr, trc } from "../i18n";
 import { usePref } from "../store";
 import { useDev } from "../devstore";
-import { BrowserPane, FilesPane, TerminalPane } from "../codepanes";
+import { BrowserPane, docTitle, FilesPane, TerminalPane, useFileDocs } from "../codepanes";
 import { readGit, useCodeUi, wsStatus, type AgentEvent, type PaneKind } from "../wsclient";
 import { runNode, runPython, runServer, type RunResult } from "../heavy";
 import { autoFixAgain, clampPaneW, PANE_W, panelFor, previewDoc, tierOf, type Panel } from "./work";
@@ -139,6 +139,7 @@ export function PaneHost({ w, sid, say, onFix }: {
   w: Workspace; sid: number | null; say: Say; onFix: (err: string, code: string, name: string) => void;
 }) {
   const [drag, setDrag] = useState<number | null>(null);
+  const files = useFileDocs(sid, say);
   if (!w.pane) return null;
   const startDrag = (e: React.PointerEvent) => {
     e.preventDefault();
@@ -154,37 +155,65 @@ export function PaneHost({ w, sid, say, onFix }: {
   };
   const tabs = TABS.filter((t) => w.mounted.includes(t.k));
   const close = () => w.close();
+  const nTabs = tabs.length + files.docs.length + (w.panel ? 1 : 0);
+  // Thẻ Tệp là cây thư mục; mỗi tệp đang mở có thẻ riêng của nó.
+  const on = (k: PaneKind) => w.pane === k && (k !== "files" || !files.act);
+  const pick = (k: PaneKind) => { if (k === "files") files.setAct(null); w.setPane(k); };
+  const pickDoc = (p: string) => { files.setAct(p); w.setPane("files"); };
   return <>
     <div data-testid="tiling-splitter" className="cs-splitter" role="separator" aria-orientation="vertical"
       aria-label={tr("Kéo để đổi độ rộng")} onPointerDown={startDrag} onDoubleClick={() => w.setWidth(PANE_W)}
       hidden={w.max} />
-    <section className="cs-pane" data-testid="cs-pane" data-kind={w.pane} data-max={w.max || undefined}
+    {/* Khung mang hình của chủ nhà gốc: vỏ agy-inset-shell chứa cụm nút góc trên phải (toggle-maximize-pane) và, tách
+        khỏi cụm nút, khối có thanh thẻ (data-side-panel-strip, mỗi thẻ một data-tab-id) cùng thân khung
+        (data-side-panel-body). side-panel-vtabs của Prism chỉ dựng thanh thẻ dọc từ thanh thẻ và xếp cụm nút lên trên
+        nó; nút đặt chung thanh thẻ sẽ bị Prism xếp thành hàng như thẻ. */}
+    <section className="cs-pane agy-inset-shell" data-testid="cs-pane" data-kind={w.pane}
+      data-max={w.max || undefined} data-side-panel-maximized={w.max || undefined}
       style={w.max ? undefined : { width: drag ?? w.width }} aria-label={trc("Khung workspace", "codeSpace")}>
       {/* Khung trình duyệt có sẵn nút phóng to / đóng trên thanh địa chỉ: thanh thẻ vẫn hiện để chuyển khung. */}
-      {(w.pane !== "browser" || tabs.length + (w.panel ? 1 : 0) > 1) && (
-        <div className="cs-pane-h">
+      {w.pane !== "browser" && (
+        <div className="cs-pane-tools">
+          <button type="button" className="cs-icon" data-testid="toggle-maximize-pane"
+            onClick={() => w.setMax(!w.max)} aria-label={w.max ? tr("Thu nhỏ") : tr("Phóng to")}
+            title={w.max ? tr("Thu nhỏ") : tr("Phóng to")}>
+            {w.max ? <I.Collapse size={15} /> : <I.Expand size={15} />}</button>
+          {/* Mang mốc toggle-aux-sidebar như nút bật / tắt khung này ở cụm nút của chủ nhà gốc: Prism đếm nút qua hai
+              mốc này để chừa đủ chỗ khi xếp cụm nút thành cột trên dải thẻ dọc thu gọn. */}
+          <button type="button" className="cs-icon" data-testid="toggle-aux-sidebar" onClick={close}
+            aria-label={tr("Đóng khung")} title={tr("Đóng khung")}><I.X size={15} /></button>
+        </div>
+      )}
+      <div className="cs-pane-host">
+      {(w.pane !== "browser" || nTabs > 1) && (
+        <div className="cs-pane-h" data-side-panel-strip="true">
           <div className="cs-pane-tabs" role="tablist">
             {tabs.map((t) => (
-              <button key={t.k} type="button" role="tab" aria-selected={w.pane === t.k} className="agy-aux-tab cs-aux"
-                data-testid={`cs-pane-tab-${t.k}`} onClick={() => w.setPane(t.k)}>{t.icon(14)}{tr(t.label)}</button>
+              <button key={t.k} type="button" role="tab" aria-selected={on(t.k)} className="agy-aux-tab cs-aux"
+                data-testid={`cs-pane-tab-${t.k}`} data-tab-id={t.k} onClick={() => pick(t.k)}>
+                {t.icon(14)}<span className="tab-title">{tr(t.label)}</span></button>
+            ))}
+            {files.docs.map((d) => (
+              <div key={d.path} role="tab" tabIndex={0} aria-selected={w.pane === "files" && files.act === d.path}
+                className="agy-aux-tab cs-aux" data-testid="cs-pane-tab-doc" data-tab-id={d.path} title={d.path}
+                onClick={() => pickDoc(d.path)}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+                  e.preventDefault(); pickDoc(d.path);
+                }}>
+                <I.File size={14} /><span className="tab-title cs-ell" data-notr>{docTitle(d)}</span>
+                <button type="button" className="cs-tab-x" data-testid="cs-doc-close" aria-label={tr("Đóng")}
+                  onClick={(e) => { e.stopPropagation(); files.close(d.path); }}><I.X size={11} /></button></div>
             ))}
             {w.panel && (
               <button type="button" role="tab" aria-selected={w.pane === "block"} className="agy-aux-tab cs-aux"
-                data-testid="cs-pane-tab-block" onClick={() => w.setPane("block")}>
-                <I.Code size={14} /><span className="cs-ell" data-notr>{w.panel.name}</span></button>
+                data-testid="cs-pane-tab-block" data-tab-id="block" onClick={() => w.setPane("block")}>
+                <I.Code size={14} /><span className="tab-title cs-ell" data-notr>{w.panel.name}</span></button>
             )}
           </div>
-          {w.pane !== "browser" && <>
-            <button type="button" className="cs-icon" data-testid="toggle-maximize-pane"
-              onClick={() => w.setMax(!w.max)} aria-label={w.max ? tr("Thu nhỏ") : tr("Phóng to")}
-              title={w.max ? tr("Thu nhỏ") : tr("Phóng to")}>
-              {w.max ? <I.Collapse size={15} /> : <I.Expand size={15} />}</button>
-            <button type="button" className="cs-icon" data-testid="cs-pane-close" onClick={close}
-              aria-label={tr("Đóng khung")} title={tr("Đóng khung")}><I.X size={15} /></button>
-          </>}
         </div>
       )}
-      <div className="cs-pane-b">
+      <div className="cs-pane-b" data-side-panel-body="true">
         {sid !== null && w.mounted.includes("terminal") && (
           <div data-testid="bottom-terminal-panel" className="cs-pane-in" hidden={w.pane !== "terminal"}>
             <TerminalPane sid={sid} visible={w.pane === "terminal"} /></div>
@@ -197,13 +226,14 @@ export function PaneHost({ w, sid, say, onFix }: {
         )}
         {sid !== null && w.mounted.includes("files") && (
           <div className="cs-pane-in" data-testid="cs-files" hidden={w.pane !== "files"}>
-            <FilesPane sid={sid} visible={w.pane === "files"} say={say} /></div>
+            <FilesPane sid={sid} visible={w.pane === "files"} say={say} files={files} /></div>
         )}
         {w.panel && (
           <div className="cs-pane-in" hidden={w.pane !== "block"}>
             <CodePanel key={w.panel.name + w.panel.code.length + (w.panel.fix ?? 0)} panel={w.panel}
               setPanel={w.setPanel} say={say} onFix={onFix} /></div>
         )}
+      </div>
       </div>
     </section>
   </>;
