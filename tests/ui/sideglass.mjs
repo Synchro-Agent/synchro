@@ -10,6 +10,8 @@
 //    được rê chuột đổi cỡ hay dịch đi. OLD=1 dựng lại luật phóng to cũ để thấy bài thử bắt được lỗi.
 // 4. Bàn phím: nút, chip, nút chọn đoạn, nút gửi, mục menu có vòng tiêu điểm thấy được (vòng của mục menu nằm bên
 //    trong mục, không chạm viền menu).
+// 5. Tên đoạn chat dài cắt bằng "…"; mục Mới một hình ở mọi trang; hàng đang chọn không viền (sáng / tối); menu tài
+//    khoản trong tấm; điện thoại: lớp phủ tối + làm mờ, bấm ra ngoài đóng (lớp phủ mờ dần), mở tìm kiếm thì đóng.
 // Ảnh: SHOTS (mặc định <tmp>/synchro-ui/sideglass). Chạy: node tests/ui/sideglass.mjs
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -314,6 +316,69 @@ try {
   await t.ev(`document.querySelector('.composer button[aria-label="Thêm"]').click()`); await sleep(600);
   await ring(".plus-menu > .menu-item", "menu +", true);
   await t.shot("focus-plus-menu");
+  await closeMenus();
+
+  console.log("━━ 5. Thanh bên: tên dài, mục Mới, menu tài khoản, ngăn kéo điện thoại");
+  await t.P("Page.removeScriptToEvaluateOnNewDocument", { identifier: desk }).catch(() => {});
+  await t.size(1440, 900); await t.P("Page.navigate", { url: `${B}/` }); await ready(); await vi();
+  await setSide(true); await rest();
+  // Tên dài: dấu "…" nằm trên chính span tên (span có hoạt ảnh riêng; "…" của nút hàng không vẽ lên span đó).
+  const long = await t.ev(`(() => {
+    const s = [...document.querySelectorAll(".sidebar .chat-list .chat-item .ct-t")]
+      .find((x) => x.scrollWidth > x.clientWidth + 1);
+    if (!s) return null;
+    const c = getComputedStyle(s), row = s.closest(".chat-item").getBoundingClientRect(), b = s.getBoundingClientRect();
+    return { to: c.textOverflow, ov: c.overflowX, ws: c.whiteSpace, inRow: b.right <= row.right - 8 + 0.5 };
+  })()`);
+  ok(!!long && long.to === "ellipsis" && long.ov === "hidden" && long.ws === "nowrap" && long.inRow,
+    "tên đoạn chat dài cắt bằng … trên span tên, trong lề phải của hàng", long);
+  // Mục Mới: cùng một vòng tròn mực ở trang chủ (hàng đang chọn) và ở trang khác.
+  const PLUS = `(() => { const p = document.querySelector(".sidebar .nav-new .plus"); if (!p) return null;
+    const b = p.getBoundingClientRect(), c = getComputedStyle(p);
+    return { w: b.width, h: b.height, x: b.left, bg: c.backgroundColor, r: c.borderRadius }; })()`;
+  const plusHome = await t.ev(PLUS);
+  await go("autopilot");
+  const plusOther = await t.ev(PLUS);
+  ok(!!plusHome && JSON.stringify(plusHome) === JSON.stringify(plusOther) && plusHome.w === 20,
+    "mục Mới: cùng dấu + trong vòng tròn 20px ở trang chủ và trang khác", { plusHome, plusOther });
+  const ring2 = await t.ev(`getComputedStyle(document.querySelector(".sidebar .nav-item.active")).boxShadow`);
+  await t.theme("dark"); await sleep(500);
+  const ringDark = await t.ev(`getComputedStyle(document.querySelector(".sidebar .nav-item.active")).boxShadow`);
+  ok(ring2 === "none" && ringDark === "none", "hàng đang chọn không có viền ở cả sáng lẫn tối", [ring2, ringDark]);
+  await t.theme("light"); await sleep(400);
+  // Menu tài khoản nằm trong tấm (lề trong ≥ 8px hai bên).
+  await t.ev(`document.querySelector(".sidebar .user").click()`); await sleep(600);
+  const um = await t.ev(`(() => { const m = document.querySelector(".usermenu:not(.out)")?.getBoundingClientRect(),
+    c = document.querySelector(".app>aside.sidebar").getBoundingClientRect();
+    return m && { l: m.left - c.left, r: c.right - m.right }; })()`);
+  ok(!!um && um.l >= 8 && um.r >= 8, "menu tài khoản nằm trong tấm, cách hai mép ≥ 8px", um);
+  await closeMenus();
+  // Điện thoại: ngăn kéo có lớp phủ tối và làm mờ ở cả hai chế độ; bấm ra ngoài thì đóng; mở tìm kiếm thì đóng.
+  await t.size(390, 844, true); await sleep(900);
+  for (const theme of ["light", "dark"]) {
+    await t.theme(theme); await sleep(400);
+    await t.ev(`document.querySelector(".side-toggle")?.click()`); await sleep(700);
+    const sc = await t.ev(`(() => { const s = document.querySelector(".side-scrim"); if (!s) return null;
+      const c = getComputedStyle(s), a = Number((/rgba\([^)]*,\s*([\d.]+)\)/.exec(c.backgroundColor) ?? [])[1] ?? 1);
+      const side = Number(getComputedStyle(document.querySelector(".app>aside.sidebar")).zIndex);
+      return { a, bf: c.backdropFilter, z: Number(c.zIndex), side }; })()`);
+    ok(!!sc && sc.a >= (theme === "dark" ? 0.5 : 0.25) && /blur/.test(sc.bf) && sc.z < sc.side,
+      `điện thoại ${theme}: ngăn kéo mở có lớp phủ tối, làm mờ, nằm dưới ngăn kéo`, sc);
+    await t.click(370, 600); await sleep(150);
+    const fading = await t.ev(`(() => { const s = document.querySelector(".side-scrim-out");
+      return s && getComputedStyle(s).pointerEvents; })()`);
+    await sleep(600);
+    const closed = await t.ev(`!!document.querySelector(".app>aside.sidebar.closed")
+      && !document.querySelector(".side-scrim, .side-scrim-out")`);
+    ok(fading === "none" && closed, `điện thoại ${theme}: bấm ra ngoài thì đóng, lớp phủ mờ dần rồi gỡ`,
+      { fading, closed });
+  }
+  await t.theme("light");
+  await t.ev(`document.querySelector(".side-toggle")?.click()`); await sleep(700);
+  await t.ev(`document.querySelector(".sidebar .side-search").click()`); await sleep(900);
+  const srch = await t.ev(`({ closed: !!document.querySelector(".app>aside.sidebar.closed"),
+    pal: !!document.querySelector(".overlay") })`);
+  ok(srch.closed && srch.pal, "điện thoại: mở tìm kiếm từ ngăn kéo thì ngăn kéo đóng", srch);
   await closeMenus();
 } catch (e) {
   ok(false, "chạy hết bài thử", e.stack ?? String(e));
