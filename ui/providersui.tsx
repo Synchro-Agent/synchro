@@ -20,7 +20,11 @@ import { Spinner } from "./spinner";
 
 type Cli = "claude" | "codex" | "agy" | "grok";
 type Login = { state: "starting" | "open_url" | "verifying" | "done" | "error"; method: string | null; url?: string; userCode?: string; needsCode: boolean; message?: string; startedAt: number };
-export type EngineStatus = { plan?: string | null; cli: Cli; installed: boolean; version: string | null; loggedIn: boolean; method: string | null; relogin?: boolean; detail?: string; login: Login | null; blockedUntil?: number | null; usingApiUntil?: number | null; apiModel?: string | null; setup?: boolean; ran?: number | null };
+export type EngineStatus = {
+  plan?: string | null; cli: Cli; installed: boolean; version: string | null; loggedIn: boolean; method: string | null;
+  refused?: boolean; signedInAt?: number; detail?: string; login: Login | null; blockedUntil?: number | null;
+  usingApiUntil?: number | null; apiModel?: string | null; setup?: boolean; ran?: number | null;
+};
 
 // cli: null khi hãng không có gói đăng nhập (DeepSeek chỉ có khóa API).
 // plan: tài khoản cần có. Chỉ Claude Code đòi gói trả phí; ChatGPT, Gemini, Grok dùng được tài khoản miễn phí.
@@ -37,67 +41,117 @@ type PlanVendor = Vendor & { cli: Cli };
 const METHOD: Record<string, string> = { token: "long-lived token", oauth: "claude.ai account", chatgpt: "ChatGPT account", apikey: "API key", google: "Google account", grok: "Grok account" };
 const when = (t: number) => resetClock(t, getLang());
 
-/** Trạng thái CLI của chính tài khoản cho một hãng (hãng không có gói: không hỏi gì). */
-function usePlan(cli: Cli | null) {
+/** Lượt đăng nhập còn đang chờ người dùng hoặc chờ CLI (đã xong hay lỗi thì không còn gì để hiện). */
+const pending = (l: Login | null | undefined) => (l && l.state !== "done" && l.state !== "error" ? l : null);
+
+/**
+ * Trạng thái CLI của chính tài khoản cho một hãng (hãng không có gói: không hỏi gì), kể cả lượt đăng nhập đang chờ.
+ * Lượt đó lấy từ máy chủ, không giữ riêng ở phần thân thẻ: thu gọn thẻ, đổi mục Cài đặt hay tải lại trang rồi mở lại
+ * vẫn thấy đúng mã đang chờ, không phải xin mã mới trong khi trang của hãng còn mở với mã cũ.
+ */
+function usePlan({ cli, name }: Vendor) {
+  const app = useApp();
   const [st, setSt] = useState<EngineStatus | null>(null);
   const [err, setErr] = useState("");
-  const load = useCallback((fresh = false) => (cli ? call<EngineStatus>("GET", `/api/engines/${cli}/status${fresh ? "?fresh=1" : ""}`) : Promise.reject(new Error("No plan sign-in for this provider."))).then((s) => { setSt(s); return s; }), [cli]);
+  const [starting, setStarting] = useState(false);
+  const base = `/api/engines/${cli}`;
+  // seq: câu trả lời tới sau một lần đọc mới hơn, sau khi bấm Hủy hay bắt đầu lại là của quá khứ, bỏ qua.
+  // flow: lượt đăng nhập đang theo dõi (giờ bắt đầu), 0 là không có.
+  const seq = useRef(0), flow = useRef(0);
+  const read = useCallback((fresh: boolean) => (cli
+    ? call<EngineStatus>("GET", `/api/engines/${cli}/status${fresh ? "?fresh=1" : ""}`)
+    : Promise.reject(new Error("No plan sign-in for this provider."))), [cli]);
+  // Đăng nhập chỉ xong khi chính lượt này báo xong. Không nhìn loggedIn: CLI đọc tệp trên máy nên phiên đã bị hãng thu
+  // hồi vẫn là "đã đăng nhập", và mã một lần từng biến mất sau 2 giây kèm lời báo đã đăng nhập.
+  const settle = useCallback((l: Login | null, signedInAt = 0) => {
+    const at = flow.current, now = pending(l);
+    flow.current = now?.startedAt ?? 0;
+    if (!at || now) return;
+    // Máy chủ chỉ nhớ kết quả một phút; tab nằm nền có khi hỏi muộn hơn: giờ đăng nhập gần nhất cho biết lượt đã xong.
+    if (l?.state === "done" || (!l && signedInAt >= at)) {
+      setErr("");
+      const n = ++seq.current;
+      void read(true).then((s) => { if (n === seq.current) setSt(s); })
+        .catch((e) => console.warn("[providers] chưa đọc lại được trạng thái sau đăng nhập:", (e as Error).message))
+        .then(() => refreshModels())
+        .then(() => app.say(`Signed in to ${name}. Its models are now in the model picker.`));
+    // Máy chủ không còn lượt này: nó nằm trong bộ nhớ tiến trình, deploy giữa chừng là mất (không phải bạn làm sai).
+    } else {
+      setErr(l ? l.message ?? "Sign-in failed."
+        : "The server restarted during sign-in. Click Sign in to start again.");
+    }
+  }, [app, name, read]);
+  const load = useCallback(async (fresh = false) => {
+    const n = ++seq.current, s = await read(fresh);
+    if (n === seq.current) { setSt(s); settle(s.login, s.signedInAt); }
+    return s;
+  }, [read, settle]);
+  /** Lượt đăng nhập đổi theo thao tác ngay tại đây (bắt đầu, dán mã, hủy). */
+  const setLogin = useCallback((l: Login | null) => {
+    seq.current++;
+    setSt((s) => s && { ...s, login: l });
+    settle(l);
+  }, [settle]);
   useEffect(() => { if (cli) load().catch((e) => setErr(e.message)); }, [load, cli]);
-  return { st, setSt, load, err, setErr };
+  const start = async (method?: string) => {
+    // Bắt đầu lại thì lượt cũ bị máy chủ bỏ: thôi theo dõi nó để không báo nhầm là máy chủ khởi động lại.
+    setStarting(true); setErr(""); flow.current = 0; seq.current++;
+    try {
+      const l = await call<Login>("POST", `${base}/login/start`, method ? { method } : {});
+      if (l.state === "error") setErr(l.message ?? "Sign-in failed.");
+      setLogin(l);
+    } catch (e) { setErr((e as Error).message); } finally { setStarting(false); }
+  };
+  const cancel = () => {
+    flow.current = 0;
+    setLogin(null);
+    call("DELETE", `${base}/login/start`).then(() => load(true))
+      .catch((e) => console.warn("[providers] chưa hủy được lượt đăng nhập:", (e as Error).message));
+  };
+  const login = pending(st?.login), at = login?.startedAt ?? 0;
+  // Hỏi máy chủ mỗi 2 giây tới khi lượt xong; lần hỏi sau chờ lần trước trả lời. Hàm đọc qua ref để vòng hỏi không bị
+  // tạo lại (và ngừng) mỗi khi context của ứng dụng đổi.
+  const cur = useRef(load);
+  cur.current = load;
+  useEffect(() => {
+    if (!at || starting) return;
+    let t: ReturnType<typeof setTimeout>, stop = false;
+    const tick = () => {
+      t = setTimeout(() => {
+        cur.current().catch((e) => console.warn("[providers] chưa hỏi được trạng thái, hỏi lại:", (e as Error).message))
+          .then(() => { if (!stop) tick(); });
+      }, 2000);
+    };
+    tick();
+    return () => { stop = true; clearTimeout(t); };
+  }, [at, starting]);
+  return { st, setSt, load, err, setErr, login, setLogin, start, starting, cancel };
 }
 
 // ---------------------------------------------------------------- đăng nhập gói subscription
+/** Một lời cho cả nhãn ở đầu thẻ lẫn trong thẻ. */
+const planState = ({ st, err, login }: ReturnType<typeof usePlan>) => (!st ? (err ? "Couldn't check" : "Checking…")
+  : !st.installed ? "Not installed" : login ? "Signing in…" : st.refused ? "Sign in again"
+    : st.loggedIn ? "Signed in" : "Not signed in");
+
 function PlanPane({ v, admin, plan }: { v: PlanVendor; admin: boolean; plan: ReturnType<typeof usePlan> }) {
   const app = useApp();
   const models = useModels();
-  const { st, setSt, load, err, setErr } = plan;
-  const [login, setLogin] = useState<Login | null>(null);
-  const [busy, setBusy] = useState<"" | "start" | "code" | "install" | "out" | "mode">("");
+  const { st, setSt, load, err, setErr, login, setLogin, cancel } = plan;
+  const [working, setBusy] = useState<"" | "code" | "install" | "out" | "mode">("");
+  // Vừa tải lại trang lúc máy chủ đang kiểm tra mã đã dán: vẫn là đang kiểm tra.
+  const busy = plan.starting ? "start" : login?.state === "verifying" ? "code" : working;
   const [code, setCode] = useState("");
   const [copied, setCopied] = useState(false);
   const base = `/api/engines/${v.cli}`;
-  const done = useCallback(async () => {
-    setLogin(null); setCode("");
-    await load(true).catch(() => null);
-    await refreshModels();
-    app.say(`Signed in to ${v.name}. Its models are now in the model picker.`);
-  }, [load, app, v.name]);
-  // Codex, Grok: người dùng nhập / xác nhận mã trên trang của hãng, CLI tự hoàn tất; hỏi lại trạng thái mỗi 2 giây.
-  // Hàm gọi lại đọc qua ref để vòng hỏi không bị tạo lại (và ngừng) mỗi khi context của ứng dụng đổi.
-  const polling = login?.state === "open_url" && !login.needsCode;
-  const cb = useRef({ load, done, setErr });
-  cb.current = { load, done, setErr };
-  useEffect(() => {
-    if (!polling) return;
-    let stop = false;
-    const t = setInterval(() => {
-      cb.current.load(true).then((s) => {
-        if (stop) return;
-        if (s.login?.state === "done" || s.loggedIn) { stop = true; clearInterval(t); cb.current.done(); }
-        // Máy chủ không còn lượt đăng nhập này: lượt đăng nhập nằm trong bộ nhớ tiến trình, deploy giữa chừng là mất (không phải bạn làm sai).
-        else if (s.login?.state === "error" || !s.login) { stop = true; clearInterval(t); setLogin(null); cb.current.setErr(s.login ? s.login.message ?? "Sign-in failed." : "The server restarted during sign-in. Click Sign in to start again."); }
-      }).catch(() => {});
-    }, 2000);
-    return () => { stop = true; clearInterval(t); };
-  }, [polling]);
-
-  const start = async (method?: string) => {
-    setBusy("start"); setErr(""); setCode("");
-    try {
-      const l = await call<Login>("POST", `${base}/login/start`, method ? { method } : {});
-      if (l.state === "error") setErr(l.message ?? "Sign-in failed."); else setLogin(l);
-    } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
-  };
+  const start = (method?: string) => { setCode(""); void plan.start(method); };
   const submit = async () => {
     if (!code.trim()) return;
     setBusy("code"); setErr("");
     try {
-      const l = await call<Login>("POST", `${base}/login/code`, { code: code.trim() });
-      if (l.state === "done") await done();
-      else { setErr(l.message ?? "The code was not accepted."); setLogin(null); }
+      setLogin(await call<Login>("POST", `${base}/login/code`, { code: code.trim() }));
     } catch (e) { setErr((e as Error).message); } finally { setBusy(""); setCode(""); }
   };
-  const cancel = () => { setLogin(null); setCode(""); call("DELETE", `${base}/login/start`).catch(() => {}); };
   const install = async () => {
     setBusy("install"); setErr("");
     try {
@@ -111,7 +165,13 @@ function PlanPane({ v, admin, plan }: { v: PlanVendor; admin: boolean; plan: Ret
   const [fresh, setFresh] = useState(false);
   const refresh = async () => {
     setFresh(true); setErr("");
-    try { const s = await call<EngineStatus>("POST", `${base}/refresh`); setSt(s); await refreshModels(); app.say(!s.loggedIn ? `Sign in to ${v.name} again` : s.plan ? `Checked ${v.name} again: ${s.plan}` : `Checked ${v.name} again`); }
+    try {
+      const s = await call<EngineStatus>("POST", `${base}/refresh`);
+      setSt((o) => ({ ...o, ...s }));
+      await refreshModels();
+      app.say(!s.loggedIn || s.refused ? `Sign in to ${v.name} again`
+        : s.plan ? `Checked ${v.name} again: ${s.plan}` : `Checked ${v.name} again`);
+    }
     catch (e) { setErr((e as Error).message); }
     finally { setFresh(false); }
   };
@@ -130,29 +190,35 @@ function PlanPane({ v, admin, plan }: { v: PlanVendor; admin: boolean; plan: Ret
 
   const mine = models.providers.find((x) => x.plan?.cli === v.cli)?.plan?.models ?? [];
   const hasApi = !!st?.apiModel;
-  const state = !st ? (err ? "Couldn't check" : "Checking…") : !st.installed ? "Not installed" : st.relogin ? "Sign in again" : st.loggedIn ? "Signed in" : "Not signed in";
+  const state = planState(plan), planName = st?.plan ? ` · ${st.plan[0].toUpperCase()}${st.plan.slice(1)}` : "";
   return (
     <div className="pv-pane">
       <div className="pv-pane-h">
         <div className="api-meta">
-          <div className="api-sub">{st?.loggedIn ? `Signed in with your ${METHOD[st.method ?? ""] ?? "account"}${st.plan ? ` · ${st.plan[0].toUpperCase()}${st.plan.slice(1)}` : ""}${mine.length ? ` · ${mine.length} models` : ""}` : `${v.plan} · ${v.via}`}</div>
+          <div className="api-sub">{st?.loggedIn && !st.refused
+            ? `Signed in with your ${METHOD[st.method ?? ""] ?? "account"}${planName}${
+              mine.length ? ` · ${mine.length} models` : ""}`
+            : st?.refused && !login ? v.via : `${v.plan} · ${v.via}`}</div>
         </div>
-        <span className={`api-badge ${st?.loggedIn && !st.relogin ? "ok" : st?.relogin ? "bad" : ""}`}><i />{state}</span>
+        <span className={`api-badge ${login ? "" : st?.refused ? "bad" : st?.loggedIn ? "ok" : ""}`}><i />{state}</span>
         <div className="api-btns">
           {st && !st.installed && admin
             && <button className="btn dark" onClick={install} disabled={!!busy}>{busy === "install"
             ? <><Spinner className="api-spin" />Installing…</> : "Install"}</button>}
-          {st?.installed && (!st.loggedIn || st.relogin) && !login
+          {st?.installed && (!st.loggedIn || st.refused) && !login
             && <button className="btn dark" onClick={() => start()} disabled={!!busy}>{busy === "start"
             ? <><Spinner className="api-spin" />Starting…</> : "Sign in"}</button>}
           {st?.loggedIn && !login && <button className="icon-btn" aria-label="Refresh plan and models"
             data-tip="Refresh plan and models" disabled={fresh} onClick={refresh}>{fresh ? <Spinner
             className="api-spin" /> : <I.Retry size={16} />}</button>}
-          {st?.loggedIn && !login && <button className="btn" onClick={logout} disabled={!!busy}>{busy === "out"
+          {(st?.loggedIn || st?.refused) && !login
+            && <button className="btn" onClick={logout} disabled={!!busy}>{busy === "out"
             ? <Spinner className="api-spin" /> : "Sign out"}</button>}
         </div>
       </div>
       {st && !st.installed && !admin && <p className="pv-note">{`An administrator needs to install ${v.via} on the server first.`}</p>}
+      {st?.refused && !login && <p className="pv-note">
+        {`${v.vendor} rejected this sign-in the last time it was used. Sign in again to keep using your plan.`}</p>}
       {busy === "install" && <p className="pv-note">{`Downloading the official ${v.via}. This can take a minute.`}</p>}
       {err && <div className="api-err in" role="alert"><I.Alert size={14} /><span>{err}</span></div>}
       {/* Gemini đã chạy được (ran): màn hình làm quen của Antigravity chỉ còn chặn việc đọc bảng hạn mức, không chặn chat (lỗi 11 của ma trận H1). */}
@@ -174,6 +240,7 @@ function PlanPane({ v, admin, plan }: { v: PlanVendor; admin: boolean; plan: Ret
             <li>
               <b>{`Open the ${v.name} sign-in page`}</b>
               <span>{v.cli === "codex" ? "Sign in to ChatGPT, then enter the one-time code below." : v.cli === "grok" ? "Sign in to Grok, then confirm the code below." : v.cli === "agy" ? "Sign in with your Google account, then copy the code the page shows you." : `Sign in with the account that has your ${v.plan.replace(/ plan$/, "")}, then copy the code the page shows you.`}</span>
+              {!login.url && <span className="pv-wait"><Spinner className="api-spin" />Starting…</span>}
               {login.url && <a className="btn dark pv-open" href={login.url} target="_blank" rel="noreferrer noopener">Open sign-in page<I.External size={12} /></a>}
             </li>
             {login.userCode && (
@@ -189,7 +256,9 @@ function PlanPane({ v, admin, plan }: { v: PlanVendor; admin: boolean; plan: Ret
                 <b>Paste the code here</b>
                 <span>Use the code from the page you just opened. Each time you press Sign in, a new link is created and older codes stop working.</span>
                 <form className="pv-paste" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-                  <input className="field" autoComplete="off" spellCheck={false} placeholder="Paste the code from the sign-in page" value={code} onChange={(e) => setCode(e.target.value)} autoFocus />
+                  <input className="field" autoComplete="off" spellCheck={false}
+                    placeholder="Paste the code from the sign-in page" value={code}
+                    onChange={(e) => setCode(e.target.value)} disabled={busy === "code"} autoFocus />
                   <button type="submit" className="btn dark" disabled={!code.trim() || busy === "code"}>{busy === "code"
                     ? <><Spinner className="api-spin" />Checking…</> : "Continue"}</button>
                 </form>
@@ -198,7 +267,7 @@ function PlanPane({ v, admin, plan }: { v: PlanVendor; admin: boolean; plan: Ret
           </ol>
           <div className="api-actions">
             {v.cli === "claude" && login.method === "token" && <button className="api-adv pv-alt" onClick={() => start("oauth")}>Use claude.ai sign-in instead</button>}
-            <button className="btn" onClick={cancel}>Cancel</button>
+            <button className="btn" onClick={() => { setCode(""); cancel(); }}>Cancel</button>
           </div>
           <p className="api-note"><I.Lock size={12} /><span>{v.cli === "claude" && login.method === "token" ? "Claude Code creates a long-lived sign-in token for this account. Synchro stores it encrypted and only hands it to Claude Code." : `${v.via} keeps your sign-in in a folder only your account uses on the server.`}</span></p>
         </div>
@@ -211,23 +280,30 @@ function PlanPane({ v, admin, plan }: { v: PlanVendor; admin: boolean; plan: Ret
 
 // ---------------------------------------------------------------- mục của một hãng
 function VendorItem({ v, admin, api, apiState, setApi }: { v: Vendor; admin: boolean; api?: ApiProvider; apiState: ApiState | null; setApi: (s: ApiState) => void }) {
-  const plan = usePlan(v.cli);
+  const plan = usePlan(v);
   // Mở sẵn hãng người dùng vừa chọn ở thẻ làm quen của trang chủ.
   const [open, setOpen] = useState(() => { try { if (sessionStorage.getItem("pv-open") !== v.id) return false; sessionStorage.removeItem("pv-open"); return true; } catch { return false; } });
   // Hãng chỉ có khóa API: mở ra là thấy luôn phần khóa API.
   const [mode, setMode] = useState<"plan" | "api" | null>(v.cli ? null : "api");
-  const st = plan.st;
-  const planText = !st ? (plan.err ? "Couldn't check" : "Checking…") : !st.installed ? "Not installed" : st.relogin ? "Sign in again" : st.loggedIn ? "Signed in" : "Not signed in";
+  const st = plan.st, flow = plan.login?.startedAt ?? 0;
+  // Còn lượt đăng nhập đang chờ từ trước khi tải lại trang hay đổi mục Cài đặt: mở sẵn đúng chỗ đó. Sau đó người dùng
+  // thu gọn thì để yên.
+  useEffect(() => { if (flow) { setOpen(true); setMode("plan"); } }, [flow]);
+  const planText = planState(plan);
   const apiText = !api ? "" : !api.configured ? "Not connected" : api.status === "error" ? "Needs attention" : `Connected · ${api.models.length} models`;
   const credit = apiState?.credits?.find((c) => c.provider === v.id) ?? null;
   return (
     <div className={`api-card pv-vendor ${open ? "open" : ""}`} data-vendor={v.id}>
-      <button className="pv-vendor-h" aria-expanded={open} onClick={() => { setOpen(!open); if (open) setMode(v.cli ? null : "api"); }}>
+      <button className="pv-vendor-h" aria-expanded={open} onClick={() => {
+        setOpen(!open);
+        if (open) setMode(flow ? "plan" : v.cli ? null : "api");
+      }}>
         <span className="api-mark" aria-hidden data-notr><BrandLogo id={v.id} size={20} /></span>
         <span className="api-meta">
           <span className="api-name"><b>{v.name}</b>{v.vendor !== v.name && <span className="api-vendor">{v.vendor}</span>}</span>
           <span className="pv-sum">
-            {v.cli ? <span className={`pv-tag ${st?.loggedIn && !st.relogin ? "ok" : ""}`}><i />{`Plan: ${planText}`}</span> : <span className="pv-tag"><i />API key only</span>}
+            {v.cli ? <span className={`pv-tag ${st?.loggedIn && !st.refused && !flow ? "ok" : ""}`}><i />
+              {`Plan: ${planText}`}</span> : <span className="pv-tag"><i />API key only</span>}
             {admin && api && <span className={`pv-tag ${api.configured && api.status !== "error" ? "ok" : ""}`}><i />{`API: ${apiText}`}</span>}
           </span>
         </span>
