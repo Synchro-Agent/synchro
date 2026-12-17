@@ -381,6 +381,15 @@ await part("10", "Lượt lỗi trả lại tin nhắn thêm của nơi đã đ�
   ok(S.runs.length === from + 4, "mỗi tin gửi đúng một lần", S.runs.length - from);
 });
 
+await part("11", "Sự kiện phím không có tên phím (trình duyệt tự điền ô nhập)", async (d, t) => {
+  await t.load();
+  const n = H.errors.length;
+  await t.ev(`document.dispatchEvent(new Event("keydown", { bubbles: true }));
+    document.querySelector("textarea").dispatchEvent(new Event("keydown", { bubbles: true })); 1`);
+  await sleep(300);
+  ok(H.errors.length === n, "trang không báo lỗi script", H.errors.slice(n));
+});
+
 if (H.errors.length) console.log("Lỗi script trên trang:", [...new Set(H.errors)].slice(0, 5));
 ok(!H.errors.length, "trang không có lỗi script");
 await H.close();
