@@ -4,6 +4,7 @@
 // chỉ làm tiếp phần còn lại. Khối là dữ liệu đính vào tin nhắn mới nhất (như kết quả Orchestra), không phải chữ người
 // dùng gõ: có thể chứa chữ của trang web nên lượt bàn giao chạy với quyền ghi bị hạ (untrusted).
 import "server-only";
+import { stalled } from "../stall";
 
 export const HANDOFF_TAG = "synchro_handoff";
 type Step = { name?: unknown; label?: unknown; status?: unknown; summary?: unknown };
@@ -29,6 +30,21 @@ export function handoffBlock(c: Carry): string {
     c.text.trim() ? `Phần trả lời đã viết (người dùng đã thấy):\n${plain(c.text, 4000)}` : "",
     `</${HANDOFF_TAG}>`,
   ].filter(Boolean).join("\n");
+}
+// Chữ đã viết dài từ mốc này là một phần câu trả lời thật: model sau viết tiếp, không viết lại từ đầu.
+const KEEP_TEXT = 400;
+/**
+ * Phần đã làm của một lượt lỗi, hay null khi chưa có gì đáng giữ (model sau làm lại từ đầu như thường). Lời dẫn "Mình
+ * sẽ…" không phải phần trả lời: bỏ, không để nó đứng đầu câu trả lời cuối.
+ */
+export function carryOf(
+  j: { text?: unknown; files?: unknown; trace?: unknown; partialWork?: unknown; partial?: unknown },
+  by: string, why: string,
+): Carry | null {
+  const said = String(j.text ?? "").trim(), text = stalled(said) ? "" : said;
+  const files = Array.isArray(j.files) ? j.files : [], trace = (Array.isArray(j.trace) ? j.trace : []) as Step[];
+  const worth = j.partialWork || trace.length || files.length || text.length >= KEEP_TEXT || (j.partial && text);
+  return worth ? { text, files, trace, by, why } : null;
 }
 /**
  * Model làm tiếp cũng lỗi sau khi đã làm thêm một phần: cộng dồn vào phần bàn giao, để model kế tiếp thấy mọi bước đã

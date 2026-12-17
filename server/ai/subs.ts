@@ -185,6 +185,11 @@ export function resolvePlanModel(cli: Cli, uid: string, id: string, effort?: str
 }
 
 const VENDOR_CLI: Record<string, Cli> = { anthropic: "claude", openai: "codex", google: "agy", xai: "grok" };
+/** Model khóa API mà người dùng đã đồng ý dùng thay gói của hãng đó (hộp hỏi khi hết hạn mức, còn hiệu lực). */
+export const apiAgreed = (uid: string, key: string) => {
+  const cli = VENDOR_CLI[key.split("/")[0]];
+  return !!cli && !!apiOptIn(uid, cli);
+};
 /** Thứ tự các hãng trong bộ chọn model. DeepSeek không có gói đăng nhập (chỉ khóa API). */
 export const VENDORS = ["anthropic", "openai", "google", "xai", "deepseek"] as const;
 
@@ -877,20 +882,34 @@ export const STALL_CONTINUE = `<synchro_continue>
 Lượt vừa rồi bị ngắt vì CLI không có tiến triển quá lâu. Làm tiếp từ chỗ đang dở trong cùng phiên này: không làm lại \
 bước đã xong (tệp đã tạo vẫn còn trong outputs/), chia việc lớn thành nhiều bước nhỏ, mỗi bước một lần gọi công cụ.
 </synchro_continue>`;
+/** Lời nhắc làm tiếp sau khi CLI mất kết nối tới hãng giữa chừng. */
+const DROP_CONTINUE = `<synchro_continue>
+Lượt vừa rồi bị ngắt vì mất kết nối tới hãng. Làm tiếp từ chỗ đang dở trong cùng phiên này, không làm lại bước đã xong \
+(tệp đã tạo vẫn còn trong outputs/), không viết lại phần đã viết.
+</synchro_continue>`;
+// CLI tự thử lại vài lần rồi mới báo lỗi mạng; phiên đã giữ mọi bước nên một lần nối tiếp thường chạy được.
+const CLI_DROP = new RegExp("ECONNRESET|ETIMEDOUT|EPIPE|ENOTFOUND|EAI_AGAIN|socket hang up|fetch failed|network error"
+  + "|connection (?:error|reset|refused|closed)|stream (?:disconnected|closed)", "i");
+const DROP_REST_MS = 2000;
 /**
  * Lượt chat / Code có công cụ mà CLI treo giữa chừng (đã làm được một phần): tự nhắc làm tiếp một lần trong đúng phiên
- * đó trước khi báo lỗi hay để Tự động chuyển model. Phần chữ của hai lần được ghép; lần nhắc tính là lượt làm tiếp
- * (job cont), không phải tin nhắn mới.
+ * đó trước khi báo lỗi hay để Tự động chuyển model. CLI mất kết nối tới hãng giữa chừng (dropped) cũng vậy. Phần chữ
+ * của hai lần được ghép; lần nhắc tính là lượt làm tiếp (job cont), không phải tin nhắn mới.
  */
 async function runResumable(o: SubTurn): Promise<SubResult> {
   const r = await runTurn(o);
-  const j = r.json as { resumable?: boolean; text?: string };
-  if (r.status !== 503 || !j.resumable || !o.mcp || o.signal?.aborted) return r;
+  const j = r.json as { resumable?: boolean; dropped?: boolean; text?: string };
+  if (r.status === 200 || !j.resumable || !o.mcp || o.signal?.aborted) return r;
   const cli = subCli(o.model)!, msgs = (Array.isArray(o.messages) ? o.messages : []) as Msg[];
-  o.onStatus?.(`${SUB[cli].name} im lặng quá lâu giữa chừng, Synchro nhắc làm tiếp trong cùng phiên`);
+  if (j.dropped) {
+    o.onStatus?.(`Mất kết nối tới ${SUB[cli].name} giữa chừng, Synchro đang nối lại để làm tiếp`);
+    await new Promise((ok) => setTimeout(ok, DROP_REST_MS));
+    if (o.signal?.aborted) return r;
+  } else o.onStatus?.(`${SUB[cli].name} im lặng quá lâu giữa chừng, Synchro nhắc làm tiếp trong cùng phiên`);
   const total = (o.total && o.total >= msgs.length ? o.total : msgs.length) + 2;
   const said = String(j.text ?? "").trim() || "(đang làm dở)";
-  const next = [...msgs, { role: "assistant", content: said }, { role: "user", content: STALL_CONTINUE }];
+  const next = [...msgs, { role: "assistant", content: said },
+    { role: "user", content: j.dropped ? DROP_CONTINUE : STALL_CONTINUE }];
   const r2 = await runTurn({ ...o, messages: next, total, job: CONT_JOB });
   // Lần nhắc ghi phiên với hai tin ẩn (phần đã viết, lời nhắc) mà bên gọi không biết: bên gọi coi lượt này là một câu
   // trả lời, lượt sau của nó có lịch sử dài total - 2 + 2 tin. Ghi lại số tin theo cách đếm của bên gọi để lượt sau
@@ -1067,16 +1086,18 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
   if (err && rejected && (err.code === "other" || err.code === "rate" || !err.code)) err.code = "quota";
   // Phần đã viết trước khi lỗi không bị bỏ: bên gọi giữ lại cùng lời báo lỗi.
   const partial = text ? { text } : {};
+  const checkpoint = () => {
+    const worked = tm.active !== undefined || tm.text !== undefined || ws.alive > T0;
+    if (!conv || !session || !worked) return false;
+    const tooled = searched || ws.alive > T0 || (resume ? prev?.tooled !== 0 : false);
+    saveSession(d, o.user.id, conv, cli, session, total + 1, tooled, [...sysHad, ...sysNow.map(sysMark)]);
+    return true;
+  };
   if (stalled && !o.signal?.aborted) {
     console.log(`[timing] ${cli} ${run.model ?? "?"} ${run.effort ?? "-"} không có ${stalled === "first" ? "hoạt động đầu tiên" : "tiến triển"}: dừng lượt ${Object.entries(tm).map(([k, v]) => `${k}=${v}`).join(" ")}`);
     // Điểm lưu: CLI đã làm việc trong phiên này (chữ, công cụ) rồi mới im lặng. Ghi phiên như lượt xong để lần làm tiếp
     // (subTurnInner: tự nhắc một lần, hoặc người dùng nhắn "tiếp tục") nối tiếp đúng phiên, không mất phần đã làm.
-    const worked = tm.active !== undefined || tm.text !== undefined || ws.alive > T0;
-    const resumable = !!(conv && session && worked);
-    if (resumable) {
-      const tooled = searched || ws.alive > T0 || (resume ? prev?.tooled !== 0 : false);
-      saveSession(d, o.user.id, conv!, cli, session!, total + 1, tooled, [...sysHad, ...sysNow.map(sysMark)]);
-    }
+    const resumable = checkpoint();
     // noRetry: thử lại nguyên lượt này chỉ khiến người dùng chờ thêm chừng ấy; chế độ Tự động chuyển model ngay.
     const error = stalled === "first"
       ? `${SUB[cli].name} không phản hồi sau ${waitText(lim.first)}. Hãy thử lại hoặc chọn model khác.`
@@ -1111,6 +1132,12 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
       const detail = redact(err.message).slice(0, 300);
       return { status: 403, json: { error, notInPlan: cli, scope, noRetry: true, detail, ...partial } };
     }
+    // Hãng từ chối nội dung của yêu cầu này: đăng nhập và gói vẫn tốt, chỉ model này không làm. Chạy lại cũng vậy.
+    if (err.code === "refusal") {
+      const detail = redact(err.message).slice(0, 500);
+      const error = friendlyError(detail, SUB[cli].name) ?? detail;
+      return { status: 502, json: { error, refused: true, noRetry: true, detail, ...partial } };
+    }
     if (err.code === "auth") {
       markRelogin(cli, o.user.id);
       return { status: 409, json: { error: `Phiên đăng nhập gói ${SUB[cli].name} không còn hợp lệ. Đăng nhập lại ở Cài đặt → Providers.`, relogin: cli, apiModel, apiModelName: apiName, detail: redact(err.message).slice(0, 300), ...partial } };
@@ -1132,7 +1159,9 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
     }
     if (err.code === "timeout") return { status: 504, json: { error: err.message, ...partial } };
     const raw = redact(err.message);
-    return { status: 502, json: { error: friendlyError(raw, SUB[cli].name) ?? (raw.slice(0, 500) || "Gói subscription báo lỗi."), detail: raw.slice(0, 500), ...partial } };
+    const error = friendlyError(raw, SUB[cli].name) ?? (raw.slice(0, 500) || "Gói subscription báo lỗi.");
+    const back = CLI_DROP.test(raw) && checkpoint() ? { resumable: true, dropped: true } : {};
+    return { status: 502, json: { error, detail: raw.slice(0, 500), ...back, ...partial } };
   }
   // Lượt chạy được: hạn mức tạm ghi nhận không còn đúng; hãng đã nhận đăng nhập nên báo động "cần đăng nhập lại" (nếu có) cũng không còn đúng.
   g.quota.delete(`${cli}:${o.user.id}`);

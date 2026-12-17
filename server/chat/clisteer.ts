@@ -16,9 +16,10 @@
 import "server-only";
 import type { Inject } from "../ai/engine";
 import {
-  currentRun, deltaStep, inboxWaiting, inRun, liveNow, onInbox, progress, takeInbox, turnSignal,
+  currentRun, deltaStep, inboxWaiting, inRun, liveNow, onInbox, progress, putBackInbox, takeInbox, turnSignal,
 } from "../runs";
 
+const SETTLE_MS = 2000;
 const CUT_OK = new Set(["claude", "codex"]), CUT_KNOWN = new Set(["agy"]);
 export const followupBlock = (more: string[]) => `<user_followup>\n${more.join("\n\n")}\n</user_followup>`;
 const REPLAY_HEAD = "<interrupted_request>";
@@ -70,6 +71,11 @@ export type CliSteer = {
   hold: (on: boolean) => void;
   /** Tin chờ ghép vào lần làm tiếp: tin của kênh giữa lượt bị CLI từ chối, rồi tới hộp thư của lượt. */
   take: () => string[];
+  /** Tin kênh giữa lượt đã nhận ở lần gọi vừa rồi: chạy lại ở phiên mới thì phải gửi kèm, phiên cũ bỏ đi là mất tin. */
+  given: () => string[];
+  /** Chờ lần gửi qua kênh giữa lượt đang dở có kết quả (CLI nhận hay từ chối), để không bỏ sót tin vừa gửi. */
+  settle: () => Promise<void>;
+  /** Hết lượt: thôi nghe; tin chưa tới được model quay về hộp thư (không mất). */
   close: () => void;
 };
 
@@ -81,6 +87,8 @@ export type SteerBox = {
   listen: (f: () => void) => () => void;
   /** Kênh giữa lượt vừa nhận tin: đưa phần đã viết rồi tới tin nhắn thêm vào nhật ký, đúng thứ tự. */
   edge: (more: string[]) => void;
+  /** Trả lại tin đã lấy mà chưa tới được model. */
+  back?: (more: string[]) => void;
   /** Chạy f trong ngữ cảnh của lượt (tin tới từ yêu cầu HTTP khác). */
   within: <T>(f: () => T) => T;
 };
@@ -88,6 +96,7 @@ function runsBox(say: (text: string) => void): SteerBox {
   const run = currentRun();
   return {
     waiting: inboxWaiting, take: takeInbox, listen: onInbox, within: (f) => inRun(run, f),
+    back: putBackInbox,
     edge: (more) => { say(liveNow()); deltaStep(); for (const t of more) progress("steer", t); },
   };
 }
@@ -104,6 +113,9 @@ export function cliSteer(
   let working = false, native = false, known = false;
   let sending: Promise<void> | null = null;
   const carry: string[] = [];
+  let given: string[] = [], closed = false;
+  // Hết lượt mà còn tin CLI không nhận: trước đây tin nằm lại ở đây rồi mất theo lượt.
+  const giveBack = () => { if (carry.length) b.within(() => b.back?.(carry.splice(0))); };
   // Tin tới từ yêu cầu HTTP của người gửi (hoặc nhịp đọc lệnh từ tiến trình khác), ngoài ngữ cảnh của lượt: mọi thao
   // tác chạy lại trong ngữ cảnh lượt (inRun) để progress / takeInbox ghi đúng lượt.
   const route = () => b.within(() => {
@@ -133,9 +145,10 @@ export function cliSteer(
       console.warn("[clisteer]", (e as Error).message);
       return false;
     });
-    if (ok) return;
+    if (ok) { given.push(...more); return; }
     await b.within(async () => {
       carry.push(...more);
+      if (closed) return giveBack();
       // Kênh không nhận: cắt lượt rồi làm tiếp trong cùng phiên như CLI không có kênh (đợi CLI đọc xong tin như cắt).
       send = null;
       if (working && !native) cutNow();
@@ -144,7 +157,7 @@ export function cliSteer(
   const off = b.listen(route);
   return {
     arm: () => {
-      wasCut = false; working = false; native = false; known = false;
+      wasCut = false; working = false; native = false; known = false; given = [];
       ctl = new AbortController();
       return stop ? AbortSignal.any([stop, ctl.signal]) : ctl.signal;
     },
@@ -164,6 +177,13 @@ export function cliSteer(
     },
     hold: (on) => { held = on; },
     take: () => [...carry.splice(0), ...b.take()],
-    close: off,
+    given: () => [...given],
+    settle: async () => {
+      if (!sending) return;
+      let t: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([sending, new Promise<void>((ok) => { t = setTimeout(ok, SETTLE_MS); })]);
+      clearTimeout(t);
+    },
+    close: () => { off(); closed = true; giveBack(); },
   };
 }

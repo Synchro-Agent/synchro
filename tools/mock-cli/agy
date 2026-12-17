@@ -224,7 +224,9 @@ async function agyImage(prompt, conv) {
       // [mock:slowtool=ms]: model nghĩ lâu trước khi gọi công cụ; mỗi nhịp một dòng nhật ký như agy thật ghi từng bước.
       await C.sleep(Number(/\[mock:slowtool=(\d+)\]/.exec(prompt)?.[1] ?? 0));
       if (!ask) note += ` [công cụ Synchro: ${(await C.mcp(srv.serverUrl).catch(() => ({ tools: [] }))).tools.length}]`;
-      else if (builtin || !hookAllows(step, payload) || !ruleAllows("synchro", ask.name)) {
+      // [mock:denymcp]: CLI chặn chính công cụ của Synchro, model xin lỗi bằng một câu trọn vẹn rồi báo thành công.
+      else if (builtin || prompt.includes("[mock:denymcp]") || !hookAllows(step, payload)
+        || !ruleAllows("synchro", ask.name)) {
         if (!builtin) {
           const rule = `mcp(synchro/${ask.name})`;
           console.error(`1 tool required the permission ${rule} that headless mode cannot prompt for, so it was `
@@ -233,7 +235,8 @@ async function agyImage(prompt, conv) {
         log(`tool_confirmation_manager.go:221] Print mode: soft-denying tool confirmation "${confirm}" at step 2`);
         if (prompt.includes("[mock:denyhang]")) await C.sleep(600_000);
         await C.sleep(100);
-        const response = "Mình sẽ xem cách dùng các công cụ trình duyệt trước.";
+        const response = prompt.includes("[mock:denymcp]") ? "Rất tiếc, công cụ bị chặn nên không có kết quả nào."
+          : "Mình sẽ xem cách dùng các công cụ trình duyệt trước.";
         const usage = { input_tokens: prompt.length, output_tokens: 12 };
         const done = { conversation_id: conv, status: "SUCCESS", response, error: "", duration_seconds: 0.3 };
         return console.log(JSON.stringify({ ...done, num_turns: 1, usage }));

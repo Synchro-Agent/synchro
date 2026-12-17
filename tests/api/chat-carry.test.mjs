@@ -1,0 +1,204 @@
+// Tự động đổi model giữa việc dài, chạy thật chatPost với hãng và CLI giả lập. Trên máy chủ thật: một lượt 36 phút dừng
+// hẳn ở model thứ ba (hãng từ chối một yêu cầu) dù còn model khác, vì Tự động chỉ bàn giao phần làm dở đúng một lần.
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { loadTs } from "../lib/ts.mjs";
+import { flakyVendor } from "../lib/flakyvendor.mjs";
+import { startMock } from "../../tools/mock-providers.mjs";
+import { startMockWs } from "../../tools/mock-workspace.mjs";
+
+let pass = 0, fail = 0;
+const ok = (c, n, x = "") => {
+  c ? pass++ : fail++;
+  console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(typeof x === "string" ? x : JSON.stringify(x)).slice(0, 1200));
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "synchro-carry-")));
+const HOME = path.join(tmp, "engine"), BIN = path.join(HOME, ".local", "bin");
+const PORT = 5400 + Math.floor(Math.random() * 300), BR = PORT + 1;
+const WS_SECRET = "chat-carry-test-workspace-secret-0123456789";
+process.env.MOCK_BROWSER = "fake";
+await startMock(PORT);
+const ws = await startMockWs(0, path.join(tmp, "ws"), WS_SECRET);
+Object.assign(process.env, {
+  DATA_DIR: path.join(tmp, "data"), SYNCHRO_ENGINE_HOME: HOME, DATA_KEY: "carry-test", SYNCHRO_MODEL_CHECK: "0",
+  CODE_RUN: "workspace", WS_AGENT_URL: `http://127.0.0.1:${ws.address().port}`, WS_AGENT_SECRET: WS_SECRET,
+  SYNCHRO_INTERNAL_URL: `http://127.0.0.1:${BR}`, SYNCHRO_CLAUDE_POOL_MAX: "0",
+});
+delete process.env.SYNCHRO_ENGINE_USER;
+fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
+fs.mkdirSync(BIN, { recursive: true });
+for (const f of fs.readdirSync("tools/mock-cli")) {
+  fs.copyFileSync(path.join("tools/mock-cli", f), path.join(BIN, f));
+  fs.chmodSync(path.join(BIN, f), 0o755);
+}
+fs.writeFileSync(path.join(BIN, "mock-cli.json"), JSON.stringify({ base: `http://127.0.0.1:${PORT}` }));
+const M = await loadTs(["chatengine", "authstore", "providers", "runs", "ai/cli_auth", "ai/subs", "mcpbridge",
+  "skillstudio", "ai/anymodel"]);
+const { chatengine: CE, authstore: AU, providers: PV, runs: RN, "ai/cli_auth": A, "ai/subs": SUBS } = M;
+const { mcpbridge: MB, skillstudio: ST, "ai/anymodel": AM } = M;
+http.createServer(async (q, a) => {
+  const chunks = [];
+  for await (const c of q) chunks.push(c);
+  const b = chunks.length ? Buffer.concat(chunks) : undefined;
+  const headers = { "content-type": "application/json" };
+  const req = new Request(`http://x${q.url}`, { method: q.method, headers, body: b });
+  const r = await MB.bridgeRoute(req, q.url.split("/").pop());
+  a.writeHead(r.status, { "content-type": "application/json" });
+  a.end(await r.text());
+}).listen(BR, "127.0.0.1").unref();
+ST.getTag("x");
+const V = await flakyVendor(`http://127.0.0.1:${PORT}`);
+const PATHS = { anthropic: "/anthropic", openai: "/openai/v1", google: "/google/v1beta/openai" };
+for (const [id, p] of Object.entries(PATHS)) {
+  await PV.saveProvider({ id, key: "sk-mock-0123456789", baseUrl: V.base + p });
+}
+
+const api = AU.createUser({ email: "api@synchro.test", name: "API", verified: true });
+const run = async (user, o, during) => {
+  const body = { skills: true, messages: [{ role: "user", content: o.text }], ...o, text: undefined };
+  const id = RN.startRun(user, "chat", body, o.conv ?? null);
+  await during?.(id);
+  for (let i = 0; i < 900 && RN.getRun(id, user.id).status === "running"; i++) await sleep(100);
+  const r = RN.getRun(id, user.id);
+  return { s: r.http ?? (r.status === "done" ? 200 : 500), status: r.status, j: r.result ?? {}, ev: r.events };
+};
+const notes = (r) => r.ev.filter((e) => e.kind === "note").map((e) => e.text);
+const code = (n) => ({ text: `Bước ${n}.`, tool:
+  { name: "run_code", input: { language: "python", code: `print(${n})` } } });
+const ran = (r) => (r.j.trace ?? []).filter((t) => t.name === "run_code").length;
+const TASK = "Viết script Python thống kê dữ liệu bán hàng rồi chạy thử";
+// Mọi hãng cùng một kịch bản: không cần biết trước bộ định tuyến chọn hãng nào ở lượt đầu.
+const script = (...steps) => {
+  V.reset();
+  const list = [...steps];
+  const pull = () => list.shift() ?? { text: "Xong phần còn lại." };
+  for (const v of Object.keys(PATHS)) V.plan[v] = Array.from({ length: 60 }, () => pull);
+};
+const overload = { status: 500, json: { error: { type: "api_error", message: "internal" } } };
+const vendors = () => [...new Set(V.seen.map((x) => x.vendor))];
+
+try {
+  console.log("1. Hai model liền nhau lỗi sau khi đã chạy code: model thứ ba vẫn nhận phần bàn giao và làm xong");
+  script(code(1), overload, code(2), { refuse: true, text: "" }, { text: "Báo cáo đã xong." });
+  let r = await run(api, { model: "auto", text: TASK });
+  ok(r.status === "done" && /Báo cáo đã xong\./.test(r.j.text ?? ""), "lượt xong ở model thứ ba",
+    { r: r.j, n: notes(r) });
+  ok(ran(r) === 2 && vendors().length >= 2, "cả hai bước đã chạy nằm trong dấu vết, không bước nào chạy lại",
+    { n: ran(r), v: vendors() });
+  const last = JSON.stringify(V.seen.at(-1).body);
+  const hand = /<synchro_handoff>[\s\S]*<\/synchro_handoff>/.exec(last)?.[0] ?? "";
+  ok((hand.match(/\[ok\]/g) ?? []).length === 2, "khối bàn giao kể đủ hai bước", hand || "không có khối");
+  ok(notes(r).some((t) => /từ chối nội dung này, chuyển phần còn lại sang /.test(t)), 
+    "dòng tiến trình nói hãng từ chối", notes(r));
+
+  console.log("2. Mỗi loại lỗi của hãng: Tự động đổi model và trả lời được");
+  const bad = (status, message) => ({ status, json: { error: { type: "x", message } } });
+  for (const [name, s] of [
+    ["400 lịch sử", bad(400, "thinking block is bound to a different conversation")],
+    ["401 khóa hỏng", bad(401, "invalid x-api-key")], ["402 hết số dư", bad(402, "no credit")],
+    ["403 bị chặn", bad(403, "forbidden")], ["404 model đã gỡ", bad(404, "model not found")],
+    ["429 hết hạn mức", bad(429, "quota exceeded")], ["529 quá tải", bad(529, "overloaded")],
+    ["từ chối nội dung", { refuse: true }],
+  ]) {
+    script(s);
+    // Cả hãng cùng hỏng ở lượt đầu: mọi lời gọi tới hãng đó trả lỗi, hãng khác trả lời.
+    let first = null;
+    for (const v of Object.keys(PATHS)) V.plan[v] = Array.from({ length: 40 }, () => () => {
+      first ??= v;
+      return v === first ? s : { text: "Trả lời thay." };
+    });
+    r = await run(api, { model: "auto", text: `${TASK} ${name}` });
+    ok(r.status === "done" && r.j.text === "Trả lời thay." && r.j.auto?.fallback && r.j.switched, name,
+      { r: r.j, n: notes(r) });
+  }
+
+  console.log("3. Không lặp vô hạn: mọi model đều hỏng thì dừng sau tối đa năm model, giữ phần đã làm");
+  script(code(1), ...Array.from({ length: 200 }, () => bad(400, "nope")));
+  r = await run(api, { model: "auto", text: TASK });
+  ok(r.status === "error" && (r.j.tried?.length ?? 0) >= 2 && r.j.tried.length <= 5, "dừng có giới hạn", r.j);
+  ok(new Set(r.j.tried).size === r.j.tried.length, "không model nào được thử hai lần", r.j.tried);
+  ok(ran(r) === 1 && r.j.partialWork && r.j.partial, "lỗi cuối vẫn kèm bước đã chạy", r.j);
+
+  console.log("4. Tin nhắn thêm đã đưa cho model trước: model sau vẫn thấy");
+  script({ ...code(1), wait: 1200 }, { wait: 1200, ...code(1) }, overload, { text: "Đã làm cả phần thêm." });
+  r = await run(api, { model: "auto", text: TASK }, async (id) => {
+    await sleep(900);
+    RN.pushInbox(id, api.id, "thêm biểu đồ cột");
+  });
+  ok(r.status === "done" && /Đã làm cả phần thêm/.test(r.j.text ?? ""), "lượt xong ở model sau", r.j);
+  ok(/user_followup>[^<]*thêm biểu đồ cột/.test(JSON.stringify(V.seen.at(-1).body)),
+    "lời gọi của model sau có tin nhắn thêm", JSON.stringify(V.seen.at(-1).body).slice(-900));
+  ok(r.ev.filter((e) => e.kind === "steer").length === 1, "tin chỉ hiện một lần trong nhật ký");
+
+  console.log("5. Chọn tay: không tự đổi model, lỗi kèm phần đã làm và nút đổi");
+  const pick = (await AM.usableModels(api)).usable.find((k) => k.startsWith("anthropic/"));
+  script(code(1), overload);
+  r = await run(api, { model: pick, text: TASK });
+  ok(r.status === "error" && vendors().join() === "anthropic" && ran(r) === 1 && r.j.partialWork,
+    "giữ bước đã chạy", r.j);
+  ok(r.j.switchTo?.model && !r.j.switchTo.model.startsWith("anthropic/") && r.j.switchTo.name, "có model để đổi", r.j);
+  script({}, {});
+  r = await run(api, { model: pick, text: TASK });
+  ok(r.status === "error" && r.j.empty && r.j.switchTo?.model,
+    "trả lời rỗng: báo lỗi kèm nút đổi, không phải xong", r.j);
+  script(bad(401, "invalid x-api-key"));
+  r = await run(api, { model: pick, text: TASK });
+  ok(r.status === "error" && r.j.switchTo?.model, "khóa bị từ chối: có nút đổi", r.j);
+
+  console.log("6. Gói subscription (CLI)");
+  const sub = AU.createUser({ email: "sub@synchro.test", name: "SUB", verified: true });
+  await A.startLogin("claude", sub.id, "oauth");
+  await A.submitCode("claude", sub.id, "MOCK-CLAUDE-OK");
+  const gk = await A.startLogin("grok", sub.id);
+  const page = gk.url ? await fetch(gk.url).catch(() => null) : null;
+  ok(!!page || !!gk, "đăng nhập gói giả lập");
+  await A.status("claude", sub.id, { fresh: true });
+  const tool = `#tool=run_code #args={"language":"python","code":"print(5)"}`;
+  V.reset();
+  r = await run(sub, { model: "sub-claude/sonnet", text: `Chạy thử [mock:emptyonce] ${tool}`, conv: "c-empty1" });
+  ok(r.status === "done" && (r.j.text ?? "").trim(), "CLI trả lời rỗng một lần: nhắc lại trong cùng model", r.j);
+  r = await run(sub, { model: "sub-claude/sonnet", text: "Chạy thử [mock:empty]", conv: "c-empty2" });
+  ok(r.status === "error" && r.j.empty && /rỗng/.test(r.j.error ?? ""), "rỗng mãi: lỗi có lý do", r.j);
+  r = await run(sub, { model: "sub-claude/sonnet", text: `Chạy thử [mock:dropaftertool] ${tool}`, conv: "c-drop" });
+  ok(r.status === "done" && /phần còn lại/.test(r.j.text ?? "") && ran(r) === 1,
+    "mất kết nối sau khi chạy công cụ: nối tiếp phiên, công cụ không chạy lại", { r: r.j, n: r.ev.map((e) => e.text) });
+
+  const ag = AU.createUser({ email: "agy@synchro.test", name: "AGY", verified: true });
+  await A.startLogin("agy", ag.id);
+  await A.submitCode("agy", ag.id, "MOCK-AGY-OK");
+  await A.startLogin("claude", ag.id, "oauth");
+  await A.submitCode("claude", ag.id, "MOCK-CLAUDE-OK");
+  for (const cli of ["agy", "claude"]) await A.status(cli, ag.id, { fresh: true });
+  const gem = (await AM.usableModels(ag)).usable.find((k) => k.startsWith("sub-agy/"));
+  r = await run(ag, { model: gem, text: `Chạy thử [mock:denymcp] ${tool}`, conv: "c-deny" });
+  ok(r.status === "error" && /chặn công cụ của Synchro/.test(r.j.error ?? "")
+    && /^sub-claude\//.test(r.j.switchTo?.model),
+    "CLI chặn mọi công cụ của Synchro: lỗi có lý do và nút đổi, không phải xong", { m: gem, r: r.j });
+
+  console.log("7. Gói hết hạn mức và khóa API: chỉ dùng khóa khi người dùng đã đồng ý");
+  V.reset();
+  r = await run(sub, { model: "auto", text: `${TASK} [mock:quotaonce] ${tool}`, conv: "c-q1" });
+  ok(r.status === "done" && ran(r) === 1 && /^sub-/.test(r.j.model) && r.j.switched && V.seen.length === 0,
+    "hết hạn mức giữa chừng: model khác của gói làm tiếp, công cụ chạy một lần", r.j);
+  r = await run(sub, { model: "auto", text: `${TASK} [mock:quota]`, conv: "c-q2" });
+  ok(r.status === "error" && V.seen.length === 0 && /hết hạn mức/.test(r.j.error ?? ""),
+    "chưa đồng ý: không gọi khóa API, lỗi nói rõ", r.j);
+  const yes = AU.createUser({ email: "yes@synchro.test", name: "YES", verified: true });
+  await A.startLogin("claude", yes.id, "oauth");
+  await A.submitCode("claude", yes.id, "MOCK-CLAUDE-OK");
+  await A.status("claude", yes.id, { fresh: true });
+  SUBS.setApiOptIn(yes.id, "claude", true);
+  V.plan.anthropic = [{ text: "Trả lời bằng khóa API." }];
+  r = await run(yes, { model: "auto", text: `${TASK} [mock:quota]`, conv: "c-q3" });
+  ok(r.status === "done" && V.seen.length === 1 && V.seen[0].vendor === "anthropic",
+    "đã đồng ý: khóa API làm tiếp", r.j);
+} catch (e) {
+  ok(false, "lỗi bất ngờ", e.stack);
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+console.log(`\n${pass}/${pass + fail} đạt`);
+process.exit(fail ? 1 : 0);
