@@ -133,9 +133,11 @@ const g: G = ((globalThis as { __synchroCliAuth?: G }).__synchroCliAuth ??=
 g.probing ??= new Map();
 g.restoring ??= new Map();
 const key = (cli: Cli, scope: string) => `${cli}:${safeScope(scope)}`;
+/** Bỏ trạng thái đã nhớ, kể cả lần đọc đang chạy dở: nó bắt đầu trước thay đổi này (vừa đăng nhập xong, vừa đăng xuất)
+ *  nên kết quả là của lúc trước; từng được nhớ thêm 60 giây, thẻ vừa báo đăng nhập xong lại hiện "Chưa đăng nhập". */
 export const forget = (cli: Cli, scope?: string) => {
-  if (scope !== undefined) g.cache.delete(key(cli, scope));
-  else for (const k of g.cache.keys()) if (k.startsWith(`${cli}:`)) g.cache.delete(k);
+  const hit = scope === undefined ? (k: string) => k.startsWith(`${cli}:`) : (k: string) => k === key(cli, scope);
+  for (const m of [g.cache, g.probing]) for (const k of m.keys()) if (hit(k)) m.delete(k);
 };
 
 async function probe(cli: Cli, scope: string, bin: string): Promise<Pick<Status, "loggedIn" | "method" | "plan" | "models" | "detail">> {
@@ -182,8 +184,13 @@ export function grokModels(out: string): { loggedIn: boolean; plan: string | nul
 // mất khỏi Tự động tới khi dùng tay hoặc khởi động lại). Token hỏng thật thì lượt thử kế tiếp lại đánh dấu, Tự động
 // chuyển model ngay. Thẻ Providers thì không hết theo giờ: chờ lâu không làm phiên đã chết sống lại.
 const RELOGIN_TTL = 10 * 60_000;
-/** Hãng từ chối đăng nhập trong một lượt (401/403): nhớ tới khi đăng nhập xong, đăng xuất hoặc một lượt chạy được. */
-export const markRelogin = (cli: Cli, scope: string) => {
+/**
+ * Hãng từ chối đăng nhập trong một lượt (401/403): nhớ tới khi đăng nhập xong, đăng xuất hoặc một lượt chạy được.
+ * t0: lúc lượt đó bắt đầu. Người dùng đăng nhập lại trong khi lượt còn chạy (việc nền, việc dài) thì lần từ chối là của
+ * phiên cũ, không được đánh dấu phiên vừa đăng nhập là hỏng.
+ */
+export const markRelogin = (cli: Cli, scope: string, t0?: number) => {
+  if (t0 && Math.floor(loginTime(cli, scope)) > t0) return;
   fs.writeFileSync(refusedFile(cli, scope), String(Date.now() + RELOGIN_TTL), { mode: 0o600 });
   forget(cli, scope);
   if (cli === "claude") dropAccount(scopeDir(cli, scope));
@@ -219,7 +226,8 @@ export async function status(cli: Cli, scope: string, o: { fresh?: boolean; stal
       if (!bin) return { cli, installed: false, version: null, loggedIn: false, method: null, login, checkedAt: Date.now() };
       const [v, p] = await Promise.all([version(cli), probe(cli, scope, bin).catch((e) => ({ loggedIn: false, method: null, detail: redact(String((e as Error).message)) }))]);
       return { cli, installed: true, version: v, ...p, login, checkedAt: Date.now() };
-    })().then((s) => { g.cache.set(k, s); return s; }).finally(() => g.probing.delete(k));
+    })().then((s) => { if (g.probing.get(k) === run) g.cache.set(k, s); return s; })
+      .finally(() => { if (g.probing.get(k) === run) g.probing.delete(k); });
     g.probing.set(k, run);
   }
   // Đọc được danh sách model không chứng minh đăng nhập còn tốt: CLI có thể đọc tệp hay danh sách cũ còn trên đĩa. Chỉ
@@ -280,6 +288,9 @@ function update(p: Pending, patch: Partial<LoginState>) {
   for (const f of p.onChange) f();
 }
 
+/** Lượt đã có kết quả cuối: xong, lỗi hoặc bị hủy. */
+const over = (p: Pending) => p.st.state === "done" || p.st.state === "error";
+
 /** Chờ tới khi điều kiện đúng (theo dõi thay đổi trạng thái đăng nhập) hoặc hết thời gian. */
 function waitFor(p: Pending, ok: () => boolean, ms: number) {
   return new Promise<void>((done) => {
@@ -331,24 +342,33 @@ function pickUrl(cli: Cli, text: string): string | undefined {
 }
 
 const LOGIN_LATE = "Hết thời gian đăng nhập (15 phút). Bắt đầu lại nhé.";
+const LOGIN_DROPPED = "Lượt đăng nhập này đã bị hủy hoặc được bắt đầu lại ở nơi khác.";
 export async function startLogin(cli: Cli, scope: string, method: Method = null): Promise<LoginState> {
   const bin = find(cli);
   if (!bin) throw new Error("CLI chưa được cài trên máy chủ.");
-  await cancelLogin(cli, scope);
-  const a = argsFor(cli, method), dir = await ensureScopeDir(cli, scope);
+  const k = key(cli, scope), a = argsFor(cli, method);
+  let dir: string;
+  // Hai tab (hay bấm hai lần) cùng bắt đầu: lượt kia có thể chen vào trong lúc chờ. Lượt sau thay lượt trước, không để
+  // một tiến trình CLI mồ côi chờ 15 phút với mã mà không ai theo dõi.
+  do {
+    await cancelLogin(cli, scope);
+    dir = await ensureScopeDir(cli, scope);
+    if (cli === "agy" && !g.pending.has(k)) await agyStash(scope);
+  } while (g.pending.has(k));
   // Đăng nhập lại Claude bằng token mới: bỏ token cũ để CLI không dùng nó trong lúc đăng nhập.
   const env = engineEnv(cli, scope); delete env.CLAUDE_CODE_OAUTH_TOKEN;
-  if (cli === "agy") await agyStash(scope);
   const proc = spawnCli(bin, a.args, { env, cwd: dir, pty: a.pty, timeoutMs: LOGIN_TTL_MS });
   const p: Pending = {
     cli, scope, proc, raw: "", timer: setTimeout(() => finish(p, false, LOGIN_LATE), LOGIN_TTL_MS),
     st: { state: "starting", method: a.method, needsCode: a.needsCode, startedAt: Date.now() },
     onChange: new Set(), hide: [], pastedAt: -1, tokenSeen: 0,
   };
-  g.pending.set(key(cli, scope), p);
+  g.pending.set(k, p);
   let pressed = false;
   const onData = (d: Buffer) => {
     p.raw = (p.raw + d.toString()).slice(-200_000);
+    // Đã hủy hay đã có kết quả: chữ CLI còn in nốt trước khi bị dừng không được đổi gì nữa (kể cả lưu token).
+    if (over(p)) return;
     const text = stripAnsi(p.raw);
     // agy: màn hình chọn cách đăng nhập → Enter chọn "Google OAuth" (mục đầu tiên).
     if (cli === "agy" && !pressed && /enter\s+Select/i.test(text) && /Google OAuth/i.test(text)) { pressed = true; setTimeout(() => proc.write("\r"), 300); }
@@ -363,10 +383,14 @@ export async function startLogin(cli: Cli, scope: string, method: Method = null)
       if (c && c !== p.st.userCode) patch.userCode = c;
     }
     if (p.st.state === "starting" && (patch.url ?? p.st.url)) patch.state = "open_url";
-    if (cli === "claude" && a.method === "token" && p.st.state !== "done") {
+    if (cli === "claude" && a.method === "token") {
       if (!p.tokenSeen && /sk-ant-oat/.test(text)) {
         p.tokenSeen = Date.now();
-        setTimeout(() => { const t = extractToken(stripAnsi(p.raw), true); if (t && p.st.state !== "done") { saveToken(scope, t); p.raw = p.raw.split(t).join("[đã che]"); finish(p, true); } }, 2000);
+        setTimeout(() => {
+          const t = extractToken(stripAnsi(p.raw), true);
+          if (!t || over(p)) return;
+          saveToken(scope, t); p.raw = p.raw.split(t).join("[đã che]"); finish(p, true);
+        }, 2000);
       }
       const tok = extractToken(text);
       if (tok) { saveToken(scope, tok); p.raw = p.raw.split(tok).join("[đã che]"); finish(p, true); return; }
@@ -385,7 +409,7 @@ export async function startLogin(cli: Cli, scope: string, method: Method = null)
   // Grok in link và mã đăng nhập ra stderr.
   if (cli === "grok") proc.child.stderr!.on("data", onData);
   void proc.done.then((e) => {
-    if (g.pending.get(key(cli, scope)) !== p || p.st.state === "done" || p.st.state === "error") return;
+    if (over(p)) return;
     // setup-token in token xong là thoát ngay: đọc token lần cuối trước khi kết luận.
     if (cli === "claude" && a.method === "token") {
       const t = extractToken(stripAnsi(p.raw), true);
@@ -412,7 +436,7 @@ function tail(p: Pending) {
 function finish(p: Pending, ok: boolean, message?: string) {
   clearTimeout(p.timer);
   // Đã có kết quả (hết giờ, CLI vừa thoát và người dùng vừa dán mã có thể tới cùng lúc): kết quả đầu là kết quả.
-  if (p.st.state === "done" || p.st.state === "error") return;
+  if (over(p)) return;
   // Ghi lại đoạn cuối đầu ra (đã che token, mã dán vào) để chẩn đoán khi đăng nhập không thành công.
   if (!ok) console.warn(`[engine-login] ${p.cli} không thành công: ${message ?? ""}\n${tail(p)}`);
   forget(p.cli, p.scope);
@@ -482,7 +506,12 @@ export async function cancelLogin(cli: Cli, scope: string) {
     clearTimeout(p.timer);
     p.proc.kill();
     g.pending.delete(key(cli, scope));
-    if (p.st.state !== "done" && p.st.state !== "error") giveBack(p);
+    if (!over(p)) {
+      giveBack(p);
+      // Nơi đang chờ lượt này (đang lấy link, đang kiểm tra mã vừa dán) phải thôi ngay. Với agy, việc kiểm tra mã từng
+      // chạy tiếp, đọc phiên cũ vừa được trả về chỗ rồi báo đăng nhập xong cho một lượt đã hủy.
+      update(p, { state: "error", message: LOGIN_DROPPED });
+    }
   }
   await g.restoring.get(key(cli, scope));
 }

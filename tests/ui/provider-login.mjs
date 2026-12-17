@@ -126,6 +126,36 @@ try {
   ok(s.loggedIn && !s.refused && !s.relogin, "máy chủ hết dấu cần đăng nhập lại", s);
   await t.shot("4-signed-in");
 
+  // Cho phép trong lúc đang ở mục Cài đặt khác (thẻ không còn để theo dõi): quay lại là thẻ đúng, đủ model của gói.
+  await rejected();
+  await goto("General");
+  await goto("Providers");
+  await waitFor(async () => AGAIN.test(await tag()), 20_000, { every: 200 });
+  await at(head);
+  await at(`${CARD}.querySelector(".pv-opt")`);
+  await at(btn("/^(Sign in|Đăng nhập)$/"));
+  await waitFor(code, 30_000, { every: 100 });
+  const c1 = await code();
+  await goto("General");
+  await t.ev(`(() => { window.__models = 0; const f = window.fetch;
+    window.fetch = (...a) => { if (String(a[0]).startsWith("/api/models")) window.__models++; return f(...a); }; })()`);
+  await approve(c1);
+  await waitFor(async () => (await status("codex")).login?.state === "done", 20_000, { every: 300 });
+  await goto("Providers");
+  ok(await waitFor(async () => IN.test((await tag()).replace(/^.*?: /, "")), 15_000, { every: 200 }),
+    "cho phép khi đang ở mục khác: quay lại thẻ đã đăng nhập", await tag());
+  ok(await waitFor(() => t.ev(`window.__models > 0`), 10_000, { every: 200 }), "danh sách model được đọc lại");
+
+  // Tab khác hủy lượt đang chờ: nói đúng lý do, không đổ cho máy chủ khởi động lại.
+  await u.api("POST", "/api/engines/codex/login/start", {});
+  await goto("General");
+  await goto("Providers");
+  await waitFor(code, 20_000, { every: 200 });
+  await u.api("DELETE", "/api/engines/codex/login/start");
+  const note = () => t.ev(`${CARD}?.querySelector(".api-err")?.innerText ?? ""`);
+  ok(await waitFor(async () => /cancelled elsewhere|bị hủy ở nơi khác/.test(await note()), 10_000, { every: 200 })
+    && await code() === "", "tab khác hủy: thẻ thôi chờ và nói rõ", await note());
+
   // Claude: người dùng dán mã. Link và ô dán mã cũng phải còn sau khi tải lại; Hủy thì hết.
   const cl = (await u.api("POST", "/api/engines/claude/login/start", {})).j;
   await t.P("Page.reload", {});

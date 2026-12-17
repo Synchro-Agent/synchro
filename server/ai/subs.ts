@@ -1155,7 +1155,7 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
       return { status: 502, json: { error, refused: true, noRetry: true, detail, ...partial } };
     }
     if (err.code === "auth") {
-      markRelogin(cli, o.user.id);
+      markRelogin(cli, o.user.id, T0);
       return { status: 409, json: { error: `Phiên đăng nhập gói ${SUB[cli].name} không còn hợp lệ. Đăng nhập lại ở Cài đặt → Providers.`, relogin: cli, apiModel, apiModelName: apiName, detail: redact(err.message).slice(0, 300), ...partial } };
     }
     // Giới hạn tốc độ, quá tải ngắn hạn: không phải hết gói, không khóa gói; bên gọi chờ rồi thử lại một lần hoặc chuyển model.

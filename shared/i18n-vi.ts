@@ -716,7 +716,8 @@ Object.assign(EN2VI, {
   "Synchro runs the provider's official app on the server and shows you its sign-in link. Your password never passes through Synchro.": "Synchro chạy ứng dụng chính chủ của hãng trên máy chủ và hiện link đăng nhập của nó. Mật khẩu của bạn không bao giờ đi qua Synchro.",
   "Chat with your plan": "Chat bằng gói của bạn",
   "Pick a model under “Your plan” in the model picker. The usage ring shows your plan's own limits.": "Chọn model trong nhóm “Gói của bạn” ở bộ chọn model. Vòng tròn mức dùng hiện đúng hạn mức của gói.",
-  "The server restarted during sign-in. Click Sign in to start again.": "Máy chủ vừa khởi động lại trong lúc đăng nhập. Hãy bấm Đăng nhập để bắt đầu lại.",
+  "This sign-in stopped: it was cancelled elsewhere or the server restarted. Click Sign in to start again.":
+    "Lượt đăng nhập này đã dừng: bị hủy ở nơi khác hoặc máy chủ vừa khởi động lại. Hãy bấm Đăng nhập để bắt đầu lại.",
   "Keep going when the plan runs out": "Không bị gián đoạn khi gói hết hạn mức",
   "If your plan hits its limit and an administrator added an API key for the same provider, Synchro continues with that key.": "Khi gói chạm giới hạn và quản trị viên đã thêm khóa API của cùng hãng, Synchro tự chuyển sang khóa đó.",
   "Claude Pro or Max plan": "Gói Claude Pro hoặc Max", "ChatGPT Plus, Pro or Business plan": "Gói ChatGPT Plus, Pro hoặc Business", "Google AI Pro or Ultra plan": "Gói Google AI Pro hoặc Ultra",
