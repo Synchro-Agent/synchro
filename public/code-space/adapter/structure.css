@@ -80,6 +80,23 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
   transition:transform .14s ease,opacity .14s ease,background-color .14s ease}
 .cs-rail>button:hover>span{opacity:.9;transform:scale(1.3)}
 .cs-rail>button[data-active="true"]>span{width:5px;height:5px;opacity:1;background:#4c8df6}
+/* Đi bằng bàn phím: vòng sáng ôm quanh chấm, không phải khung vuông quanh vùng bấm. */
+.cs-rail>button:focus-visible{outline:none}
+.cs-rail>button:focus-visible>span{opacity:1;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--primary,#669DF6) 45%,transparent)}
+/* Bảng và vạch ngang như chủ nhà gốc: bảng đầy khung bo góc do Prism vẽ, chỉ có vạch giữa các hàng; vạch ngang mờ dần
+   hai đầu và cách đều trên dưới. */
+.cs-turn .md-table-scroll>table.md-table-el{width:100%;min-width:100%;border-collapse:collapse}
+/* Nút chép bảng nằm đè góc trên khi rê vào: để trôi như khung chat thì bảng rộng hết khung bị đẩy xuống dưới nó. */
+.cs-turn .md-tbl>.md-tbl-bar{position:absolute;float:none;top:4px;left:auto;right:5px;z-index:1;margin:0;
+  border-radius:var(--ag-cs-r-sm,6px);background:var(--secondary)}
+.cs-turn .md-table-el :is(th,td){border:0;border-top:1px solid var(--border,#80808026)}
+.cs-turn .md-table-el tr:first-child>th{border-top:0}
+.cs-turn hr{height:1px;margin:24px 0;border:0;
+  background:linear-gradient(90deg,transparent,var(--border,#80808040) 12% 88%,transparent)}
+/* Ô chọn trong thẻ của Prism (dự án ở trang chủ, giới hạn bộ nhớ): Prism trông vào mũi tên sẵn có của trình duyệt, còn
+   kiểu chung của Synchro tắt nó để vẽ mũi tên riêng bằng ảnh nền, mà nền đó bị Prism thay. */
+.ag-cs-home-ws-select{-webkit-appearance:auto;appearance:auto}
 /* Thẻ cảnh báo kiểu GitHub của chủ nhà (div.markdown-alert): khung, lề, vạch màu và màu tiêu đề do Prism tô; chủ nhà
    chỉ bỏ lề đoạn văn bên trong để dòng tiêu đề sát nội dung. */
 .cs-turn .markdown-alert>p{margin:0}

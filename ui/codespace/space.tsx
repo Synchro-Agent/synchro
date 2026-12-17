@@ -27,6 +27,7 @@ import { useCodeSession, type Meta } from "./session";
 import { type HostAsk, setPrismSession, startPrismHost } from "./prismhost";
 import { usePrismLang } from "./hostlang";
 import { usePrismNa } from "./prismna";
+import { usePrismProjects } from "./prismprojects";
 import { Popper, type PalItem } from "./menus";
 import { Dialog } from "./attach";
 import { PaneHost, PaneToggles, useWorkspace } from "./panes";
@@ -292,6 +293,7 @@ function Space({ me }: { me: BootData["user"] }) {
   useEffect(() => { startPrismHost(() => setPrismErr(true), (a) => ask.current(a)); }, []);
   usePrismLang();
   usePrismNa();
+  usePrismProjects(list);
   useEffect(() => { setPrismSession(sid); }, [sid]);
   // Sáng / tối của chủ nhà theo cài đặt giao diện của Synchro (class trên <body>); Prism với themeOverride "auto" theo.
   useHostTheme();
