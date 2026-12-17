@@ -127,6 +127,12 @@ try {
   for (let i = 0; i < 4; i++) { await sleep(5); await T.tick(); await until(() => !R.liveRunCount()); }
   ok(runsOf(s1.id).length === 1, "đã gửi thư rồi mới lỗi: không chạy lại lần nào", runsOf(s1.id).length);
   ok(runsOf(s2.id).length === 1 + T.MAX_RETRY, "chưa làm gì ra ngoài: vẫn tự chạy lại như trước", runsOf(s2.id).length);
+  how.set("Send mail", how.get("Gửi thư"));
+  make("Send mail", once, { email: true, lang: "en" });
+  await T.tick();
+  const sentEn = () => fs.readdirSync(MAIL).some((f) =>
+    /Synchro won[^t]{0,8}t repeat it on its own/.test(fs.readFileSync(path.join(MAIL, f), "utf8")));
+  ok(await until(() => { T.archiveInbox(); return sentEn(); }), "email tiếng Anh cũng nói vì sao không tự chạy lại");
   how.set("Hằng ngày lỗi", async () => ({ http: 502, json: { error: "fetch failed" } }));
   const s3 = make("Hằng ngày lỗi", { kind: "daily", time: "08:00", tz: HCM });
   d.prepare("UPDATE tasks SET next_run_at = ? WHERE id = ?").run(Date.now() - 1, s3.id);

@@ -589,7 +589,7 @@ function keepResult(uid: string, r: Pick<RunRow, "run_id">): Kept | null {
   else if (run && row) {
     const chat = deliverResult({
       uid, run: r.run_id, title: row.title, at: row.at, kind: row.kind, task: getTask(uid, row.task_id),
-      status: run.status, result: run.result, doneAt: run.updatedAt, ...(didWork ? { note: NO_REPEAT } : {}),
+      status: run.status, result: run.result, doneAt: run.updatedAt, didWork,
     });
     if (chat) {
       k = { ...k, chat };
