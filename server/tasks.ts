@@ -7,14 +7,17 @@
 // - Trình duyệt: "auto" dùng trình duyệt của Synchro trên máy chủ, Chrome của người dùng khi cần tài khoản họ đã đăng nhập và Chrome đang
 //   kết nối; "user" chờ Chrome của người dùng kết nối (tối đa CHROME_WAIT_MS) rồi mới chạy; "synchro" chỉ dùng trình duyệt của máy chủ.
 // - Nhớ: mỗi lần chạy nhận kết quả các lần trước và các đề xuất đã gửi (so sánh, không lặp lại).
-// - Lỗi (model quá tải, mất mạng…): tự chạy lại tối đa MAX_RETRY lần, cách RETRY_MS. Hết hạn mức thì không chạy lại.
+// - Lỗi (model quá tải, mất mạng…): tự chạy lại tối đa MAX_RETRY lần, cách RETRY_MS. Hết hạn mức thì không chạy lại;
+//   lần đã gửi thư, ghi connector hay thao tác trên trang thật cũng không: chạy lại là làm việc đó hai lần.
 // - Đề xuất chờ duyệt (proposals): việc cần người dùng đồng ý (tạo skill, hành động có tác động, trang web mới, công cụ để "hỏi trước")
 //   không tự làm mà vào mục Cần duyệt của Autopilot; người dùng duyệt thì Synchro làm (automate.ts).
 import "server-only";
 import { parseOrch, type OrchState } from "../shared/orchestra";
 import crypto from "node:crypto";
 import { can, db, getSetting, getUser, setSetting } from "./authstore";
-import { getRun, startRun } from "./runs";
+import { getRun, runEffects, startRun } from "./runs";
+import { usableModels } from "./ai/anymodel";
+import { listRegistry, replacementOf, replacements } from "./modelreg";
 import { extLive } from "./browserext";
 import { TOO_OLD } from "../shared/taskerr";
 import { checkSchedule, cleanSchedule, localTime, nextRun, scheduleDesc, ScheduleError } from "./schedule";
@@ -247,7 +250,35 @@ function taskBody(r: TaskRow, o: { chrome: boolean; note?: string; action?: { ti
 const actionTitle = (t: string) => `Đã duyệt: ${t}`.slice(0, 200);
 /** Lượt chưa kịp bắt đầu (cơ sở dữ liệu đang bận…): hẹn chạy lại được mà không sợ làm hai lần. */
 class NotStarted extends Error {}
-function launch(r: TaskRow, o: { chrome: boolean; note?: string; action?: { title: string; instructions: string }; allow?: string[] }): string | null {
+type LaunchOpts = {
+  chrome: boolean; note?: string; action?: { title: string; instructions: string }; allow?: string[];
+};
+/**
+ * Việc ghim một model mà hãng đã gỡ khỏi gói: gửi nguyên tên cũ thì lần nào cũng lỗi tới khi người dùng vào sửa. Chạy
+ * bằng bản thay thế như bộ chọn model đã làm, và ghi rõ ở kết quả (không đổi lựa chọn đã lưu). Gói của chính người này
+ * vẫn còn model đó thì giữ nguyên: sổ model đọc bằng gói của quản trị viên.
+ */
+async function modelNow(r: TaskRow): Promise<{ r: TaskRow; note?: string }> {
+  const gone = r.model ? replacements()[r.model] : undefined, user = getUser(r.owner);
+  if (!r.model || gone?.why !== "gone" || !user) return { r };
+  try {
+    const { allowed } = await usableModels(user), to = replacementOf(r.model);
+    if (allowed.includes(r.model)) return { r };
+    if (!to || !allowed.includes(to)) {
+      return { r: { ...r, model: AUTO_MODEL }, note: `Hãng đã gỡ ${gone.name}, lần này Tự động chọn model.` };
+    }
+    const name = listRegistry().find((m) => m.key === to)?.name ?? to;
+    return { r: { ...r, model: to }, note: `Hãng đã gỡ ${gone.name}, lần này chạy bằng ${name}.` };
+  } catch (e) {
+    console.warn("[tasks] chưa kiểm tra được model của việc, chạy như đã đặt:", (e as Error).message);
+    return { r };
+  }
+}
+async function launch(r0: TaskRow, o0: LaunchOpts) {
+  const { r, note } = await modelNow(r0);
+  return launchWith(r, { ...o0, note: [note, o0.note].filter(Boolean).join("\n") || undefined });
+}
+function launchWith(r: TaskRow, o: LaunchOpts): string | null {
   const user = getUser(r.owner);
   if (!user || user.status !== "active") return null;
   let runId: string;
@@ -276,7 +307,7 @@ export async function runNow(uid: string, id: string) {
   const chrome = await chromeOn(uid);
   if (r.browser === "user" && !chrome && chromeLocked(uid)) fail("Quản trị viên chưa cho phép tài khoản của bạn dùng Chrome của bạn với Synchro. Đổi trình duyệt của việc này sang Tự chọn hoặc Trình duyệt của Synchro.", 403);
   if (r.browser === "user" && !chrome) fail("Việc này đặt chạy bằng Chrome của bạn nhưng Chrome chưa kết nối với Synchro. Mở Chrome có cài tiện ích Synchro rồi thử lại, hoặc đổi trình duyệt của việc thành Tự chọn.", 409);
-  const run = launch(r, { chrome });
+  const run = await launch(r, { chrome });
   if (!run) return fail("Tài khoản không còn hoạt động.", 403);
   init().prepare("UPDATE tasks SET last_run_at = ?, wait_since = NULL WHERE id = ?").run(Date.now(), id);
   supersede(r.id, run);
@@ -286,7 +317,7 @@ export async function runNow(uid: string, id: string) {
 export async function runApproved(uid: string, taskId: string | null, title: string, instructions: string, allow: string[] = []) {
   const r = taskId ? getTask(uid, taskId) : null;
   const base: TaskRow = r ?? { id: taskId ?? "manual", owner: uid, title, prompt: instructions, schedule: JSON.stringify(cleanSchedule({})), model: null, enabled: 0, next_run_at: null, last_run_at: null, created_at: Date.now(), browser: "auto", memory: 0, wait_since: null, retries: 0, engine: "chat" };
-  const run = launch(base, { chrome: await chromeOn(uid), action: { title, instructions }, allow });
+  const run = await launch(base, { chrome: await chromeOn(uid), action: { title, instructions }, allow });
   if (!run) return fail("Tài khoản không còn hoạt động.", 403);
   return run;
 }
@@ -305,7 +336,7 @@ async function runDue(d: ReturnType<typeof init>, r: TaskRow, now: number) {
     d.prepare("UPDATE tasks SET wait_since = ? WHERE id = ?").run(now, r.id);
     return false;
   }
-  return !!launch(r, { chrome, note: r.browser === "user" && !chrome ? LOCKED_NOTE : undefined });
+  return !!await launch(r, { chrome, note: r.browser === "user" && !chrome ? LOCKED_NOTE : undefined });
 }
 /** Việc đang chờ Chrome của người dùng: chạy khi Chrome đã kết nối hoặc đã chờ quá lâu. */
 async function runWaiting(d: ReturnType<typeof init>, r: TaskRow, now: number) {
@@ -318,8 +349,11 @@ async function runWaiting(d: ReturnType<typeof init>, r: TaskRow, now: number) {
   const on = waited >= 2 ? `Đã chờ Chrome của người dùng kết nối lại ${span} rồi mới chạy.` : undefined;
   const off = locked ? LOCKED_NOTE : `Chrome của người dùng không kết nối suốt ${span}: làm bằng trình duyệt của `
     + "Synchro, phần cần tài khoản của người dùng thì ghi rõ chưa làm được.";
-  return !!launch(r, { chrome, note: chrome ? on : off });
+  return !!await launch(r, { chrome, note: chrome ? on : off });
 }
+/** Lần lỗi được tự chạy lại: không phải hết hạn mức, còn lượt thử, và chưa làm gì có tác động ra ngoài. */
+const canRetry = (r: TaskRow, runId: string, err: { usageLimit?: boolean } | null) =>
+  !!err && !err.usageLimit && r.retries < MAX_RETRY && !runEffects(runId).length;
 /** Một nhịp của bộ hẹn giờ: chạy các việc đến hạn, việc đang chờ Chrome, và chạy lại lần lỗi. Mỗi việc được "giành" trước khi chạy để không bao giờ chạy hai lần. */
 export async function tick(now = Date.now()) {
   const d = init();
@@ -352,14 +386,17 @@ export async function tick(now = Date.now()) {
     if (run?.status === "running") continue;
     const r = getTask(x.owner, x.task_id);
     const err = run?.status === "error" ? (run.result as { error?: string; usageLimit?: boolean } | null) : null;
-    if (!run || !r || run.status === "done" || !err || err.usageLimit || r.retries >= MAX_RETRY) { d.prepare("UPDATE task_runs SET retried = 2 WHERE run_id = ?").run(x.run_id); continue; }
+    if (!run || !r || run.status === "done" || !canRetry(r, x.run_id, err)) {
+      d.prepare("UPDATE task_runs SET retried = 2 WHERE run_id = ?").run(x.run_id);
+      continue;
+    }
     if (now - run.updatedAt < RETRY_MS()) continue;
     if (d.prepare("UPDATE task_runs SET retried = 1 WHERE run_id = ? AND retried = 0").run(x.run_id).changes !== 1) continue;
     d.prepare("UPDATE tasks SET retries = retries + 1 WHERE id = ?").run(r.id);
     const chrome = r.browser === "synchro" ? false : await chromeOn(r.owner);
-    const why = String(err.error ?? "").slice(0, 200);
+    const why = String(err?.error ?? "").replace(/\s+/g, " ").slice(0, 200);
     const note = `Thử lại lần ${r.retries + 1}/${MAX_RETRY} vì lần trước lỗi: ${why}`;
-    try { if (launch(r, { chrome, note })) n++; } catch (e) {
+    try { if (await launch(r, { chrome, note })) n++; } catch (e) {
       console.error(`[tasks] chưa chạy lại được việc ${r.id}`, e);
       if (!(e instanceof NotStarted)) continue;
       // Lần thử lại chưa bắt đầu: trả lại lượt để nhịp sau làm.
@@ -482,7 +519,9 @@ type RunRow = {
 };
 // orch: sơ đồ tổ chức lúc xong khi lần chạy chia việc cho nhiều model (Orchestra), để Autopilot hiện lại nhật ký
 // làm việc của nhóm.
-type Kept = { status: string; text?: string; error?: string; model?: string; chat?: number; orch?: OrchState };
+type Kept = {
+  status: string; text?: string; error?: string; note?: string; model?: string; chat?: number; orch?: OrchState;
+};
 const parseKept = (s: string): Kept | null => {
   try { return JSON.parse(s) as Kept; } catch (e) { console.error("[autopilot] dòng kết quả hỏng", e); return null; }
 };
@@ -493,10 +532,8 @@ const EXPIRED = JSON.stringify({ status: "expired", error: TOO_OLD });
 /** Lần chạy lỗi mà bộ hẹn giờ sẽ tự chạy lại (cùng điều kiện với tick): chưa phải kết quả cuối của lần đến hạn đó. */
 function retryAhead(d: ReturnType<typeof init>, uid: string, row: RunRow, run: { status: string; result: unknown }) {
   if (row.kind !== "run" || run.status !== "error" || row.retried !== 0) return false;
-  const err = run.result as { usageLimit?: boolean } | null;
-  if (!err || err.usageLimit) return false;
   const t = getTask(uid, row.task_id);
-  if (!t || t.retries >= MAX_RETRY) return false;
+  if (!t || !canRetry(t, row.run_id, run.result as { usageLimit?: boolean } | null)) return false;
   const newer = "SELECT 1 FROM task_runs WHERE task_id = ? AND kind = 'run' AND at > ? AND run_id != ? LIMIT 1";
   return !d.prepare(newer).get(row.task_id, row.at, row.run_id);
 }
@@ -512,10 +549,13 @@ function keepResult(uid: string, r: Pick<RunRow, "run_id">): Kept | null {
   if (run?.status === "running") return null;
   const res = (run?.result ?? {}) as { text?: string; error?: string; model?: string; orchestra?: unknown };
   const orch = res.orchestra ? parseOrch(JSON.stringify(res.orchestra)) : null;
+  // Lỗi sau khi đã làm việc có tác động: nói rõ đã làm gì và vì sao không tự chạy lại.
+  const did = run?.status === "error" ? runEffects(r.run_id).slice(0, 3).join("; ") : "";
   let k: Kept = run
     ? {
       status: run.status, text: String(res.text ?? "").slice(0, 60_000),
       ...(res.error ? { error: String(res.error) } : {}),
+      ...(did ? { note: `Lần này đã bắt đầu: ${did}. Synchro không tự chạy lại để tránh làm hai lần.` } : {}),
       ...(typeof res.model === "string" ? { model: res.model } : {}), ...(orch ? { orch } : {}),
     }
     : { status: "expired", error: TOO_OLD };
@@ -596,7 +636,9 @@ export function inbox(uid: string, o: { limit?: number; before?: number } = {}):
     const k = (r.result ? parseKept(r.result) : null) ?? keepResult(uid, r);
     return {
       run: r.run_id, task: r.task_id, title: r.title, at: r.at, read: !!r.read, status: k?.error === TOO_OLD ? "expired" : k?.status ?? "running", text: k?.text ?? "", kind: r.kind === "action" ? "action" : "task",
-      ...(r.note ? { note: r.note } : {}), ...(k?.model ? { model: k.model } : {}), ...(props.get(r.run_id) ? { proposals: props.get(r.run_id) } : {}), ...(k?.error ? { error: k.error } : {}),
+      ...(k?.note || r.note ? { note: k?.note ?? r.note! } : {}),
+      ...(k?.model ? { model: k.model } : {}),
+      ...(props.get(r.run_id) ? { proposals: props.get(r.run_id) } : {}), ...(k?.error ? { error: k.error } : {}),
       ...(k?.chat ? { chat: k.chat } : {}), ...(k?.orch ? { orch: k.orch } : {}),
     };
   });

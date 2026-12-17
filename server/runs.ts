@@ -5,4 +5,5 @@ export type { Delta, Exec, PublicRun, RunEvent, RunStatus } from "./runs/types";
 export { awaitToolUse, currentRun, delta, deltaStep, inboxWaiting, inRun, liveNow, liveRunOf, liveText, onInbox, runAge, runSignal, steered, stepSignal, takeInbox, toolUseSeen, turnSignal, watch, withStop } from "./runs/live";
 export { putBackInbox, takenInbox } from "./runs/live";
 export { applyRemote, cancelRun, cancelUserRuns, deleteConvRuns, getRun, listRuns, liveRunCount, markEffect, migrateEvents, persistPartials, progress, pushInbox, registerExec, resumeInterrupted, startRun, sweepRuns } from "./runs/store-sqlite";
+export { runEffects } from "./runs/store-sqlite";
 export { queueFull, quickLimit, turnsLimit, turnsTotal, WAIT_NOTE } from "./runs/limits";
