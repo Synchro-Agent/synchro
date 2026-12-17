@@ -257,6 +257,9 @@ html body .sidebar .nav-item:not(.auth-root *){display:flex;align-items:center;g
   height:var(--row);
   padding:0 10px;border-radius:14px;font-size:var(--fs-ui);font-weight:var(--fw-ui);color:var(--ink);text-align:left}
 html body .sidebar .nav-item.active:not(.auth-root *){font-weight:var(--fw-strong);color:var(--ink-strong)}
+/* Hàng đang chọn chỉ có nền --row-active ở cả hai chế độ: luật kính cũ của giao diện tối (glass.css) còn vẽ thêm
+   một viền sáng mảnh quanh hàng, giao diện sáng thì không. */
+html body .sidebar :is(.nav-item,.chat-item).active{box-shadow:none}
 .sidebar .nav-item>svg{flex:none;width:var(--icon);height:var(--icon)}
 .sidebar .nav-l{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Mới: dấu + luôn trong vòng tròn mực 20px, ở trang chủ (hàng đang chọn) lẫn mọi trang khác: một hình duy nhất cho
