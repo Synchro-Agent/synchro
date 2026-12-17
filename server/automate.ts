@@ -7,12 +7,16 @@ import JSZip from "jszip";
 import { isAdmin, permsOf, type UserRow } from "./authstore";
 import { quickCall } from "./ai/anymodel";
 import { connPolicy } from "../shared/catalog";
+import { looseObject } from "./loosejson";
 import { allowSite } from "./codestore";
 import { ConnectorSession } from "./connectors";
 import { removeSkill, saveSkill } from "./skillstore";
 import { publishSkill } from "./plugins";
 import { can } from "./authstore";
-import { claimProposal, cleanBrowser, cleanEngine, cleanSchedule, getProposal, localTime, runApproved, settleProposal, TaskError, type BrowserPref, type Engine, type Proposal, type Schedule } from "./tasks";
+import {
+  ACTION_SENT, claimProposal, cleanBrowser, cleanEngine, cleanSchedule, getProposal, localTime, runApproved,
+  settleProposal, TaskError, type BrowserPref, type Engine, type Proposal, type Schedule,
+} from "./tasks";
 
 // ---------------------------------------------------------------- lời giao việc → kế hoạch
 export type Plan = { title: string; prompt: string; schedule: Schedule; browser: BrowserPref; engine: Engine; approvals: string[]; needs: string[] };
@@ -49,7 +53,9 @@ export async function planAutomation(user: UserRow, text: string, tz: string): P
   const codeOk = can(user, "code");
   try {
     const { text: out, model } = await quickCall(user, PLAN, `Việc cần tự động hóa:\n${t}\n\nBây giờ: ${localTime(cleanSchedule({ tz }).tz, Date.now())} (${tz})`, { maxTokens: 2000, job: "automate" });
-    const j = JSON.parse(/\{[\s\S]*\}/.exec(out)?.[0] ?? "{}") as Record<string, unknown>;
+    // JSON sai cú pháp nhẹ vẫn đọc được (loosejson.ts): một dấu phẩy từng làm mất cả kế hoạch.
+    const j = looseObject(out, ["prompt", "schedule"]);
+    if (!j) throw new Error("no json");
     const prompt = typeof j.prompt === "string" && j.prompt.trim() ? j.prompt.trim().slice(0, 8000) : base.prompt;
     return {
       model,
@@ -61,6 +67,7 @@ export async function planAutomation(user: UserRow, text: string, tz: string): P
     };
   } catch (e) {
     if (e instanceof TaskError) throw e;
+    console.warn("[automate] dùng kế hoạch tối thiểu:", (e as Error).message);
     return { plan: base, model: null };
   }
 }
@@ -102,7 +109,7 @@ export async function decideProposal(user: UserRow, id: string, decision: "appro
     if (p.kind === "action") {
       const instructions = typeof edits.instructions === "string" && edits.instructions.trim() ? edits.instructions.trim().slice(0, 8000) : String(pl.instructions ?? "");
       const run = await runApproved(user.id, p.task, p.title, instructions, Array.isArray(pl.allow) ? (pl.allow as unknown[]).filter((x): x is string => typeof x === "string") : []);
-      settleProposal(user.id, id, "done", "Synchro đang làm việc đã duyệt, kết quả vào Autopilot.", { ...pl,
+      settleProposal(user.id, id, "done", ACTION_SENT, { ...pl,
         instructions, run });
       return { proposal: getProposal(user.id, id)!, run };
     }
