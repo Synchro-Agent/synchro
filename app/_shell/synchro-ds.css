@@ -1034,6 +1034,9 @@ html body .adm-pager.compact .icon-btn{width:28px;height:28px}
    thì mờ hẳn. Trước đây vùng chuyển nằm ngay chỗ thẻ chế độ nên chữ phía sau vẫn sắc nét, trông như thẻ đè lên danh sách việc.
    Đệm cuối đoạn chat và nút cuộn xuống theo chiều cao thật của khối (--dock-h, đo trong page.tsx). */
 html body .main>.dock{padding-top:28px}
+/* Điện thoại: ô soạn tin cách mép trái / phải / đáy 12px như khung chờ lúc mở thẳng đoạn chat. Luật 12px của
+   globals.css thua .dock 24px của glass.css khi chạy dev nhưng thắng ở bản build (thứ tự tệp khác): ô soạn tin nhảy. */
+@media (max-width:760px){html body .main>.dock{padding:28px 12px 12px}}
 html body .main>.dock::before{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 28px);mask-image:linear-gradient(to bottom,transparent 0,#000 28px);
   background:linear-gradient(to bottom,transparent 0,color-mix(in srgb,var(--bg) 84%,transparent) 34px)}
 /* Khối soạn tin đang mở một bảng nổi (chọn model và menu con, Mức dùng, bàn trộn ngữ cảnh, micro, +): nằm trên khung xem artifact (z 25)
