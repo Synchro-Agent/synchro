@@ -105,7 +105,10 @@ export function resendVerify(req: Request, u: UserRow, lang?: unknown) {
   limit("verify-mail:" + u.id, 5, 60 * MIN);
   issueVerify(req, u, lang);
 }
-const BAD_VERIFY = "Đường dẫn xác minh không hợp lệ hoặc đã hết hạn. Hãy đăng nhập rồi gửi lại thư xác minh.";
+// Không bảo "đăng nhập rồi gửi lại": tài khoản chưa xác minh không đăng nhập được (login()), còn nói riêng cho họ
+// thì lộ email nào đã đăng ký. Đặt lại mật khẩu cũng gửi thư tới đúng hộp thư đó và xác minh luôn email.
+const BAD_VERIFY =
+  "Đường dẫn xác minh không hợp lệ hoặc đã hết hạn. Đặt lại mật khẩu thì email cũng được xác minh.";
 function verifyRow(req: Request, token: unknown) {
   limit("verify:" + clientIp(req), 30, 15 * MIN);
   const r = typeof token === "string" && token.length <= 100 ? db().prepare("SELECT * FROM email_verifications WHERE token_hash = ?").get(sha256(token)) as { user_id: string; email: string; expires_at: number } | undefined : undefined;
@@ -196,7 +199,9 @@ export function disconnectIdentity(req: Request, u: UserRow, provider: unknown) 
 
 // ---- tài khoản của chính mình ----
 /** Đổi mật khẩu thường là vì nghi bị lộ: đăng xuất mọi phiên khác, kẻ đang giữ phiên cũ không dùng tiếp được (phiên trượt tới 30 ngày). */
-export async function changePassword(req: Request, u: UserRow, cur: unknown, next: unknown, keepSession: string) {
+export async function changePassword(
+  req: Request, u: UserRow, cur: unknown, next: unknown, keepSession: string, lang?: unknown,
+) {
   limit("pw:" + u.id, 10, 15 * MIN);
   if (u.password_hash && !(typeof cur === "string" && (await verifyPassword(cur, u.password_hash)))) throw new AuthError("Mật khẩu hiện tại không đúng.", 401);
   const pw = checkPassword(next, u.email);
@@ -205,7 +210,7 @@ export async function changePassword(req: Request, u: UserRow, cur: unknown, nex
   dropEmailChange(u.id);
   markReauth(keepSession); // phiên đang gọi vừa chứng minh danh tính bằng mật khẩu hiện tại (chỉ phiên này)
   audit("password_changed", { actor: u, ip: clientIp(req), detail: signedOut ? String(signedOut) : undefined });
-  notifyChanged(req, u);
+  notifyChanged(req, u, lang);
   return { signedOut };
 }
 
