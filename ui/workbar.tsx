@@ -80,7 +80,8 @@ export const PAGE_ITEMS: WorkItem[] = [
     run: (e) => (e.page.browser ? e.page.browser.toggle() : e.desk?.togglePanel("preview")),
   },
   {
-    id: "share", group: "page", text: true,
+    // Điện thoại: chỉ còn icon liên kết (workbar.css), nhường chỗ cho tên đoạn chat ở hàng trên chật.
+    id: "share", group: "page", text: true, icon: "Connect", cls: "share-btn",
     name: () => tr("Chia sẻ"),
     available: (e) => !!e.page.share,
     run: (e) => e.page.share?.(),

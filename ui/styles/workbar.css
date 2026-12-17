@@ -14,3 +14,11 @@
   html body .workbar .wb-text.prod-btn{display:none}
   html body .workbar .wb-text.code-btn{flex:none;white-space:nowrap}
 }
+/* Chia sẻ: máy tính ghi chữ, không icon; điện thoại chỉ còn icon liên kết trong nút tròn cùng cỡ nút icon, tên đoạn
+   chat có thêm ~40px (trước đây chỉ còn "Làm …"). */
+.workbar .wb-text.share-btn>svg{display:none}
+@media (max-width:600px){
+  html body .workbar .wb-text.share-btn{flex:none;width:var(--ds-h);padding:0;justify-content:center}
+  html body .workbar .wb-text.share-btn>svg{display:block}
+  html body .workbar .wb-text.share-btn .wb-tx{display:none}
+}
