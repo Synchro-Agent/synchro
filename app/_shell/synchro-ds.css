@@ -281,10 +281,10 @@ html body .sidebar .nav-row>.nav-item{flex:1;min-width:0;padding-right:36px}
 .sidebar .nav-row:hover .nav-chev,.sidebar .nav-chev:focus-visible,.sidebar .nav-chev.open{opacity:1}
 .sidebar .nav-chev svg{transition:transform var(--ds-mid) var(--ds-ease)}
 .sidebar .nav-chev.open svg{transform:rotate(90deg)}
-/* Số chưa đọc của Autopilot. */
+/* Số chưa đọc của Autopilot: nét chữ vừa (500), không đậm, trên viên thuốc mực. */
 html body .sidebar .nav-badge{margin-left:auto;min-width:18px;height:18px;padding:0 5px;border-radius:999px;
   display:inline-grid;
-  place-items:center;font-size:var(--fs-1);font-weight:600;line-height:1;background:var(--ds-ink);
+  place-items:center;font-size:var(--fs-1);font-weight:500;line-height:1;background:var(--ds-ink);
     color:var(--ds-inv-fg)}
 /* Công cụ Speech gập dưới mục Speech: vạch dẫn mảnh bên trái, hàng 28px. */
 html body .sidebar .nav-sub{position:relative;display:flex;flex-direction:column;gap:1px;padding:1px 0 3px 21px}
