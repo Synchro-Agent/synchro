@@ -30,7 +30,6 @@
 // Chỉ đổi đúng các URL ảnh master; mọi thứ khác của biểu thức giữ nguyên, thứ tự giao giữ nguyên.
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { createRequire } from "node:module";
 import path from "node:path";
 import { Script } from "node:vm";
 import { AccountDaemon, type DaemonMsg } from "./codeprism";
@@ -97,8 +96,11 @@ const S = (g.__synPrism ??= { hosts: new Map(), jobs: new Map(), exprKind: new M
 type AstNode = { type: string; start: number; end: number; body?: AstNode[] | AstNode; expression?: AstNode };
 type Acorn = { parse: (src: string, o: Record<string, unknown>) => AstNode };
 let acorn: Acorn | null = null;
-/** Bộ phân tích cú pháp JS mà Next đã mang theo (next/dist/compiled/acorn), nạp lúc chạy. */
+/** Bộ phân tích cú pháp JS mà Next đã mang theo (next/dist/compiled/acorn), nạp lúc chạy. Lấy createRequire qua
+ *  getBuiltinModule: webpack tự phân tích createRequire được import, gặp đường dẫn chỉ biết lúc chạy thì thay cả lời
+ *  gọi bằng (void 0), và chỉ bản build production hỏng. */
 function parser(): Acorn {
+  const { createRequire } = process.getBuiltinModule("node:module");
   return (acorn ??= createRequire(path.join(process.cwd(), "package.json"))("next/dist/compiled/acorn") as Acorn);
 }
 

@@ -90,7 +90,14 @@ try {
   ctx.__synPrismRet = (id, flags, thunk) => {
     const send = (r) => T.settleEval(uid, id, r);
     let v;
-    try { v = thunk(); } catch (e) { send({ s: "err", e: String(e?.stack ?? e) }); return; }
+    try { v = thunk(); }
+    catch (e) {
+      // Mã kênh cần DOM mà trang vm này không có: coi như kênh không làm gì. Báo lỗi thì daemon đóng phiên rồi gắn lại
+      // mãi, và lời gọi binding rơi đúng lúc không có phiên nào nghe.
+      send(/^(document|location|navigator) is not defined$/.test(e?.message) ? { s: "undef" }
+        : { s: "err", e: String(e?.stack ?? e) });
+      return;
+    }
     const fin = (x) => send(x === undefined ? { s: "undef" } : { s: "ok", t: x === null ? "object" : typeof x,
       v: JSON.parse(JSON.stringify(x) ?? "null") });
     if (v && typeof v.then === "function" && flags & 1) v.then(fin, (e) => send({ s: "err", e: String(e) }));
