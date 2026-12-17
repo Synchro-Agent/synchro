@@ -323,7 +323,9 @@ html body .sidebar .tag-filter{margin:4px 8px 0 14px;padding:4px 4px 2px}
 /* Đáy tấm: tài khoản (menu mở lên trên) và tìm kiếm. */
 html body .sidebar .side-bottom{flex:none;height:52px;display:flex;align-items:center;gap:4px;padding:0 12px;
   position:relative}
-.sidebar .side-user{position:relative;flex:1;min-width:0}
+/* Menu tài khoản canh theo đáy tấm (không theo hàng tài khoản): hai mép trùng lề trong 12px của tấm, không tràn ra
+   ngoài tấm, ở máy tính lẫn ngăn kéo điện thoại. */
+.sidebar .side-user{position:static;flex:1;min-width:0}
 html body .sidebar .user{width:100%;display:flex;align-items:center;gap:8px;height:36px;padding:0 8px 0 6px;
   border-radius:14px;
   font-size:var(--fs-2);color:var(--ink);text-align:left}

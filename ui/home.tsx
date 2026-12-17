@@ -2810,7 +2810,9 @@ export default function Home({ boot }: { boot?: BootData | null }) {
         // Bấm vào một mục khác (không thuộc nhóm Speech) thì thu gọn danh sách công cụ Speech.
         const t = e.target as HTMLElement;
         if (spOpen && t.closest(".nav-item,.chat-item,.user,.icon-btn") && !t.closest(".nav-row,.nav-sub")) setSpOpen(false);
-        if (narrow() && t.closest(".nav-item,.chat-item")
+        // Điện thoại: chọn bất cứ gì trong ngăn kéo (mục, đoạn chat, tìm kiếm, mục mở hộp thoại của menu tài khoản) thì
+        // đóng ngăn kéo, để hộp thoại / trang vừa mở không nằm trên một ngăn kéo còn mở.
+        if (narrow() && t.closest(".nav-item,.chat-item,.side-search,.usermenu .menu-item")
           && !t.closest(".nav-row > .nav-side, .chat-item .icon-btn, .chat-item input, [data-bk]")) {
           setTimeout(() => setOpen(false), 0);
         }
@@ -2869,7 +2871,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
               aria-expanded={userMenu} title={name} data-notr>
               <Avatar name={name} /><span className="user-n" data-notr>{shortName(name)}</span><I.Chevron size={14} />
             </button>
-            <Menu open={!!(userMenu)} style={{ bottom: 44, left: 0, width: 300 }} className="usermenu">
+            <Menu open={!!(userMenu)} style={{ bottom: 52, left: 12, right: 12 }} className="usermenu">
               <div className="um-head"><Avatar name={name} /><span><b data-notr>{shortName(name)}</b><em data-notr>{me.email}</em></span></div>
               <hr />
               <button className="menu-item"
