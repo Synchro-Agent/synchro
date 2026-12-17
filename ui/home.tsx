@@ -26,7 +26,7 @@ import { ConnLoginWatcher } from "./connwatch";
 import { readBrowser, stopBrowserRead } from "./browserspeak";
 import { deltaSink } from "./deltasink";
 import { applyEvent, QueueChips, type Queued, type RunEv } from "./worklog";
-import { startScribe, type Scribe } from "./scribe";
+import type { Scribe } from "./scribe";
 import { openMic, releaseMics, takeMic } from "./mic";
 import { dictate } from "./dictate";
 import type { AuthUser, Providers } from "./auth";
@@ -779,6 +779,9 @@ const Composer = memo(function Composer(p: {
     const write = (s: string) => { vNow.current = s; setV(s); };
     setRec(true);
     try {
+      // Mã Scribe chỉ nạp khi bấm micro: trang chủ mở nhanh hơn, người không đọc chính tả không phải tải nó.
+      const { startScribe } = await import("./scribe");
+      if (d.ac.signal.aborted) return;
       // Không đặt ngôn ngữ: ElevenLabs tự nhận, nói tiếng nào chép tiếng đó (kể cả đổi tiếng giữa chừng).
       const s = await startScribe({ signal: d.ac.signal }, {
         onPartial: (t) => write(words.partial(vNow.current, t)),
