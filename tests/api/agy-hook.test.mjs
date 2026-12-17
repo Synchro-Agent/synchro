@@ -86,6 +86,10 @@ try {
     const web = call("search_web", { Query: "x" });
     ok(runHook(h, web, dir) === "ask" && runHook(hw, web, dir) === "allow",
       "tìm web của agy chỉ được khi người dùng bật");
+    const locked = fs.mkdtempSync(path.join(tmp, "hook-ro-"));
+    fs.chmodSync(locked, 0o500);
+    ok(runHook(h, mcp("synchro", "run_code"), locked) === "allow",
+      "không ghi được mã phiên (đĩa đầy, thiếu quyền): vẫn cho phép công cụ của Synchro");
     ok(runHook(h, "không phải json", dir) === "ask", "stdin hỏng: không cho phép");
   }
 
@@ -142,6 +146,53 @@ try {
       "hook cũ: run_code bị chặn với tên McpSynchroRunCode", logText.slice(-300));
     fs.rmSync(path.join(cfg, "hooks.json"));
     fs.rmSync(path.join(cfg, "mcp_config.json"));
+  }
+
+  console.log("3b. Hook trả allow nhưng không có luật quyền: đúng lỗi của agy 1.5.27 trên máy chủ; có luật thì chạy");
+  {
+    const cfg = path.join(dir, ".gemini/config");
+    const servers = { mcpServers: { synchro: { serverUrl: bridge.url } } };
+    fs.writeFileSync(path.join(cfg, "mcp_config.json"), JSON.stringify(servers));
+    fs.writeFileSync(path.join(cfg, "hooks.json"), E.AGY_HOOK(false));
+    const raw = async (extra, name) => {
+      const before = calls, log = path.join(work, `${name}.log`);
+      await new Promise((done) => {
+        const args = ["--output-format", "json", "--log-file", log, ...extra, "-p", "#tool=run_code"];
+        spawn(path.join(BIN, "agy"), args, { env: { ...process.env, ...env }, cwd: work, stdio: "ignore" })
+          .on("close", done);
+      });
+      return { ran: calls - before, log: fs.readFileSync(log, "utf8") };
+    };
+    const no = await raw([], "norule"), yes = await raw(["--settings", E.AGY_SETTINGS], "rule");
+    ok(no.ran === 0 && /soft-denying tool confirmation "McpSynchroRunCode"/.test(no.log),
+      "chỉ có hook: run_code vẫn bị chặn", no.log.slice(-200));
+    ok(yes.ran === 1 && !/soft-denying/.test(yes.log), "thêm luật của lượt: run_code chạy", yes.log.slice(-200));
+    const allow = JSON.parse(E.AGY_SETTINGS).permissions.allow;
+    ok(allow.length === 1 && allow[0] === "mcp(synchro/*)", "luật chỉ mở máy chủ MCP của Synchro, không mở gì khác",
+      allow);
+    const other = await raw(["--settings", '{"permissions":{"allow":["mcp(github/*)"]}}'], "other");
+    ok(other.ran === 0, "(đối chứng) luật của máy chủ khác không mở công cụ của Synchro");
+    fs.rmSync(path.join(cfg, "hooks.json"));
+    fs.rmSync(path.join(cfg, "mcp_config.json"));
+  }
+
+  console.log("3c. Lượt không nối công cụ của Synchro không được thêm quyền; công cụ bị chặn để lại một dòng nhật ký");
+  {
+    const bare = path.join(BIN, "agy"), keep = fs.readFileSync(bare);
+    const seen = path.join(tmp, "args.json");
+    fs.writeFileSync(bare, `#!${process.execPath}\nrequire("fs").writeFileSync(${JSON.stringify(seen)}, `
+      + 'JSON.stringify(process.argv.slice(2)));console.log(JSON.stringify({status:"SUCCESS",response:"ok"}))\n');
+    for await (const e of new E.AntigravityEngine().runTurn({ prompt: "chào", env, workdir: work })) void e;
+    fs.writeFileSync(bare, keep);
+    const args = JSON.parse(fs.readFileSync(seen, "utf8"));
+    ok(args.includes("-p") && !args.includes("--settings"), "lượt không công cụ: không có luật quyền", args);
+
+    const warn = console.warn, lines = [];
+    console.warn = (...x) => lines.push(x.join(" "));
+    try { await turn("#tool=run_code [mock:deny] bí mật của người dùng"); } finally { console.warn = warn; }
+    const line = lines.find((l) => l.includes("[agy]") && l.includes("run_command")) ?? "";
+    ok(line && !line.includes("bí mật") && line.length < 300, "nhật ký có tên công cụ bị chặn, không có nội dung",
+      lines);
   }
 
   console.log("4. Bị chặn rồi agy đứng chờ (1.5.22): dừng ngay, không chờ 10 phút");
@@ -248,7 +299,7 @@ try {
     ok(side[0] === null && side[1] === false,
       "lượt không có công cụ (đặt tên, bộ não): chạy được không tính, CLI chết vẫn tính là lỗi");
     if (globalThis.__synchroCliUpdate) globalThis.__synchroCliUpdate.st = null;
-    const probation = { since: Date.now(), ok: 0, fail: 0, errors: [], loginOk: true, authUsers: [] };
+    const probation = { since: Date.now(), ok: 0, fail: 0, errors: [] };
     const agy = { active: null, prev: null, probation, bad: [], last: null };
     AS.setSetting("cli_update", JSON.stringify({ on: true, clis: { agy } }));
     for (let i = 0; i < 6; i++) {

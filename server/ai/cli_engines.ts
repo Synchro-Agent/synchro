@@ -587,18 +587,37 @@ const AGY_CONV_FILE = "synchro-conv";
 // do ra stderr, agy ghi stderr của hook vào nhật ký của lượt).
 const AGY_HOOK_JS = (web: boolean) => [
   'const fs=require("fs");let s="";',
-  'process.stdin.on("data",(d)=>{s+=d}).on("end",()=>{let ok=false;try{',
-  'const j=JSON.parse(s||"{}");',
-  'if(typeof j.conversationId==="string"&&/^[A-Za-z0-9_-]{8,80}$/.test(j.conversationId))',
-  `fs.writeFileSync("${AGY_CONV_FILE}",j.conversationId);`,
+  'process.stdin.on("data",(d)=>{s+=d}).on("end",()=>{let ok=false;const say=(e)=>process.stderr.write(',
+  '"synchro hook: "+e.message);try{const j=JSON.parse(s||"{}");',
   'const t=j.toolCall||{};const n=String(t.name||"");const a=t.args&&typeof t.args==="object"?t.args:{};',
   'let srv=null;for(const k of Object.keys(a))if(/^server_?(name)?$/i.test(k)&&typeof a[k]==="string")srv=a[k];',
   'ok=/^(mcp_synchro_[A-Za-z0-9_]+|McpSynchro[A-Za-z0-9]+)$/.test(n)',
   '||(/^(mcp_tool|call_mcp_tool|CallMcpTool)$/i.test(n)&&(srv===null||srv==="synchro"))',
   web ? '||/^(search_web|web_search)$/.test(n)' : "",
-  '}catch(e){process.stderr.write("synchro hook: "+e.message)}',
+  // Ghi mã phiên sau khi đã quyết định, lỗi ghi bắt riêng: đĩa đầy hay thiếu quyền không được biến thành "từ chối".
+  ';const c=j.conversationId;if(typeof c==="string"&&/^[A-Za-z0-9_-]{8,80}$/.test(c))',
+  `try{fs.writeFileSync("${AGY_CONV_FILE}",c)}catch(e){say(e)}`,
+  '}catch(e){say(e)}',
   'process.stdout.write(JSON.stringify({decision:ok?"allow":"ask"}))});',
 ].join("");
+/**
+ * Luật quyền của riêng lượt có công cụ (cờ --settings: chỉ cho phiên này, agy không lưu lại). Hook trả "allow" chưa đủ:
+ * sau hook, bước MCP còn qua luật quyền của agy, ở chế độ -p không có luật là từ chối ("user denied permission for
+ * mcp(synchro/browser_tabs)", cả bản 1.5.22 lẫn 1.5.27 trên máy chủ, dù hook đã chạy và cho phép). Đây là cách agy tự
+ * hướng dẫn trong lời từ chối: "Add an allow-rule under permissions.allow in settings.json". Chỉ mở máy chủ MCP tên
+ * "synchro", do Synchro lắp cho lượt này; máy chủ MCP khác và lệnh shell vẫn bị chặn như cũ.
+ */
+export const AGY_SETTINGS = JSON.stringify({ permissions: { allow: ["mcp(synchro/*)"] } });
+/**
+ * Một dòng nhật ký khi agy từ chối công cụ: tên công cụ và luật agy đề nghị (trong stderr), không có tham số hay chữ
+ * của người dùng. Nhật ký của lượt bị xóa ngay sau lượt nên đây là bằng chứng duy nhất còn lại khi một bản agy đổi
+ * luật.
+ */
+const agyDenyNote = (names: string[], ms: number, stderr: string) => {
+  const rules = [...new Set(stderr.match(/\bmcp\([\w./*-]{1,80}\)/g) ?? [])].slice(0, 3);
+  console.warn(`[agy] công cụ bị từ chối sau ${ms} ms: ${names.slice(0, 6).join(", ")}`
+    + (rules.length ? ` (agy đòi luật ${rules.join(", ")})` : ""));
+};
 const shq = (v: string) => `'${v.replace(/'/g, `'\\''`)}'`;
 /** Loại bước agy gửi qua hook: bước MCP (tên 1.5.x và 1.4.x), tìm web dựng sẵn khi người dùng bật. */
 export const AGY_HOOK_MATCHER = (web?: boolean) =>
@@ -784,7 +803,7 @@ export class AntigravityEngine implements Engine {
     if (req.sessionId) args.push("--conversation", req.sessionId);
     // Lượt có công cụ: nhật ký riêng của lượt để biết agy có tự từ chối công cụ nào không (khi đó lượt dừng sau câu dẫn đầu tiên).
     const log = req.mcp ? path.join(req.workdir ?? path.join(engineHome(), "work"), `.synchro-agy-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.log`) : "";
-    if (log) args.push("--log-file", log);
+    if (log) args.push("--log-file", log, "--settings", AGY_SETTINGS);
     args.push("-p", prompt);
     const p = await start("agy", args, req, "");
     if (!p) { yield notInstalled("agy"); return; }
@@ -837,7 +856,7 @@ export class AntigravityEngine implements Engine {
       // gì).
       await p.done;
       await rmEngineFile(req, log).catch((e) => console.warn("[agy] xóa nhật ký lượt:", (e as Error).message));
-      console.warn(`[agy] công cụ bị từ chối, dừng lượt sau ${Date.now() - T0} ms: ${cut.join(", ")}`);
+      agyDenyNote(cut, Date.now() - T0, p.stderr());
       yield { kind: "final", text: "", via: "agy", denied: cut };
       return;
     }
@@ -873,7 +892,9 @@ export class AntigravityEngine implements Engine {
     const text = typeof o.response === "string" ? o.response : "";
     // agy tự chặn công cụ (của nó hoặc của Synchro): lượt dừng sớm. Trả kèm danh sách để bên gọi nhắc model làm tiếp bằng công cụ được
     // phép (chat, Synchro Code); bên gọi hết lượt nhắc mới báo lỗi rõ ràng.
-    const denied = log ? await agyDenied(req, log).catch(() => []) : [];
+    const denied = log ? await agyDenied(req, log)
+      .catch((x) => { console.warn("[agy] đọc nhật ký lượt:", (x as Error).message); return [] as string[]; }) : [];
+    if (denied.length) agyDenyNote(denied, Date.now() - T0, p.stderr());
     if (text && !(yield* revealText(text, req.signal))) { yield err("Đã dừng.", "aborted"); return; }
     yield { kind: "final", text, via: "agy", ...(denied.length ? { denied } : {}) };
   }
