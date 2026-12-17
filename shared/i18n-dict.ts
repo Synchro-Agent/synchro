@@ -8,6 +8,7 @@ import { AUTH_VI2EN } from "./i18n-auth";
 import { FX_VI2EN } from "./i18n-features";
 import { ORCH_RULES_EN, ORCH_VI2EN } from "./i18n-orchestra";
 import { BUG_RULES_EN, BUG_VI2EN } from "./i18n-bugreport";
+import { ERR_RULES_EN, ERR_VI2EN } from "./i18n-chaterr";
 import { CX_VI2EN, cxActEn } from "./cxactions";
 import { DESK_VI2EN } from "./i18n-desktop";
 import { DESKB_RULES_EN, DESKB_VI2EN } from "./i18n-desktop-bridge";
@@ -1468,6 +1469,9 @@ RULES_EN.push(...ORCH_RULES_EN);
 // Báo lỗi (Cài đặt → Báo lỗi / Hộp thư báo lỗi).
 addNew(VI2EN, BUG_VI2EN);
 RULES_EN.push(...BUG_RULES_EN);
+// Lỗi của lượt chat và dòng báo đổi model.
+addNew(VI2EN, ERR_VI2EN);
+RULES_EN.push(...ERR_RULES_EN);
 // Tên tính năng nhiều model cùng làm một việc: giữ nguyên ở cả hai ngôn ngữ. Thẻ của nhóm ghi "Workflow · 3 agent"
 // như chủ sản phẩm chọn (thuật ngữ giữ nguyên); mục VI2EN của "{n} agent" chỉ để tiếng Anh có số nhiều.
 SAME_WORDS.add("Orchestra");
