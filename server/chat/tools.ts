@@ -68,7 +68,7 @@ import { IMAGE_MAX_MB, imageKind, type ImgFile, scrubServerPaths } from "../ai/i
 import { escalateText, searchNeedsEscalation, withBrowserLock } from "../ai/webescalate";
 import { checkUrl } from "../safefetch";
 import { runBrainTool } from "../brain";
-import { MAX_NUDGE, NUDGE, stalled } from "../stall";
+import { DROP_NOTE, EMPTY_ERR, EMPTY_NUDGE, MAX_NUDGE, NUDGE, stalled } from "../stall";
 import { makeGate, NO_UI, QUEUED, type Gate } from "../agentgate";
 import { queueSite, queueTool, runPropose, TASK_TOOL } from "../tasktools";
 import type { TaskCtx } from "../tasks";
@@ -195,7 +195,12 @@ export const openaiAdapter = (t: Target, system: string, max_tokens: number, too
     const cut = fin === "length" && calls.length ? calls[calls.length - 1].id : undefined;
     if (fin === "length") console.log(`[timing] ${t.kind} ${t.model} stop=length`);
     const stop = fin === "length" ? "max_tokens" : fin;
-    return { text: m.content ?? "", calls, assistant: m, stop, ...(cut ? { cut } : {}) };
+    // Bộ lọc của hãng chặn: finish_reason content_filter (Gemini, Grok…) hoặc trường refusal. Không báo thì lượt "xong"
+    // với câu trả lời rỗng hay cụt.
+    const refusal = (typeof m.refusal === "string" && m.refusal.trim())
+      || (fin === "content_filter" ? "content_filter" : undefined);
+    const marks = { ...(cut ? { cut } : {}), ...(refusal ? { refusal } : {}) };
+    return { text: m.content ?? "", calls, assistant: m, stop, ...marks };
   },
   results: (calls, res) => [...calls.map((c, i) => ({ role: "tool", tool_call_id: c.id, content: res[i].content })), ...shotMsgs(calls, res)],
   user: (blocks) => ({ role: "user", content: toOpenAI(blocks) }),
@@ -225,9 +230,13 @@ export const responsesAdapter = (t: Target, system: string, max_tokens: number, 
     const capped = full.status === "incomplete" && full.incomplete_details?.reason === "max_output_tokens";
     if (capped) console.log(`[timing] openai ${t.model} stop=max_output_tokens`);
     const cut = capped && r.calls.length ? r.calls[r.calls.length - 1].id : undefined;
+    const no = r.items.flatMap((it) => (Array.isArray(it.content) ? it.content : []) as Record<string, unknown>[])
+      .find((c) => c.type === "refusal");
+    const refusal = no ? String(no.refusal || "refusal")
+      : full.incomplete_details?.reason === "content_filter" ? "content_filter" : undefined;
     return {
       text: r.text, calls: r.calls, assistant: { items: r.items }, web: webRead,
-      ...(capped ? { stop: "max_tokens" } : {}), ...(cut ? { cut } : {}),
+      ...(capped ? { stop: "max_tokens" } : {}), ...(cut ? { cut } : {}), ...(refusal ? { refusal } : {}),
     };
   },
   results: (calls, res) => [...calls.map((c, i) => ({ type: "function_call_output", call_id: c.id, output: res[i].content })), ...shotMsgs(calls, res)],
@@ -1286,15 +1295,22 @@ function pruneBrowser(m: unknown[], x: Exec) {
     for (const b of o.content as { type?: string; tool_use_id?: string; content?: unknown }[]) if (b.type === "tool_result" && b.tool_use_id && old.has(b.tool_use_id)) b.content = PRUNED;
   }
 }
+export const REJOIN_STEP = "Mất kết nối tới model khi đang viết, Synchro đang nối lại";
 const refusedMsg = (why: string) =>
   `Model này từ chối làm tiếp yêu cầu (bộ lọc an toàn của hãng: ${why}). Hãy chọn model khác hoặc diễn đạt lại.`;
+// Rớt mạng khi model đang viết: nối lại tối đa chừng này lần một lượt. Phần đã viết ngắn hơn mốc (vài câu đầu) thì viết
+// lại bước đó từ đầu, gọn hơn là chắp giữa câu; bước chưa xong nên chưa có công cụ nào của nó chạy.
+const MAX_REJOIN = 3, REJOIN_MIN = 400;
+const delivered = (x: Exec) => x.outs.length > 0 || !!x.turnArts?.length || !!x.held;
 async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][], uid: string, model: string, start = 0): Promise<Out> {
   // Việc tự động chạy nền: không ai ngồi chờ nên cho nhiều bước hơn (tra nhiều nguồn, nhiều connector, nhiều trang).
   const steps = x.task ? (x.browse ? 300 : 150) : x.browse ? BROWSE_STEPS : MAX_STEPS;
   // Lượt mới chỉ báo "Mình sẽ…" rồi dừng, chưa dùng công cụ nào: nhắc model làm tiếp (stall.ts).
-  let nudged = 0, acted = start > 0, capped = 0;
+  let nudged = 0, acted = start > 0, capped = 0, rejoins = 0, emptied = false;
+  // lead: phần câu trả lời đã viết trước khi rớt mạng, nối vào chữ của lần gọi sau. told: lời gần nhất model đã nói.
+  let lead = "", told = "";
   for (let i = start; i < steps; i++) {
-    if (i > 0) { progress("step", "Đang viết câu trả lời"); deltaStep(); }
+    if (i > 0) { progress("step", "Đang viết câu trả lời"); deltaStep(); if (lead) delta(lead); }
     // Hạn mức chi phí API (phiên 5 giờ, tuần) chỉ được kiểm lúc bắt đầu lượt, mà một lượt dài có thể tới MAX_STEPS
     // bước, mỗi bước tới 64k token đầu ra: kiểm lại trước mỗi bước để lượt dừng sớm thay vì vượt hạn mức nhiều lần.
     const over = i > start ? overNow(uid) : null;
@@ -1308,17 +1324,33 @@ async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][],
     catch (e) {
       // Người dùng nhắn thêm khi model đang viết: giữ phần đã viết trong nhật ký, ghép tin mới rồi gọi lại model ngay.
       // Lỗi khi model đang sửa theo lời nhắc <auto_check>: vẫn giao câu trả lời đã viết xong trước đó.
-      if (!steered()) { if (x.held && !isAbort(e)) return { text: settleGate(x, "", true), used }; throw e; }
-      sayOut(x, liveNow());
-      takeFollowups(m);
-      continue;
+      if (steered()) {
+        sayOut(x, liveNow());
+        lead = "";
+        takeFollowups(m);
+        continue;
+      }
+      const net = e instanceof HttpErr && e.info.kind === "net" && e.info.wrote;
+      if (net && rejoins < MAX_REJOIN && i < steps - 1) {
+        rejoins++;
+        const now = liveNow(), part = now.startsWith(lead) ? now.slice(lead.length) : now;
+        progress("note", REJOIN_STEP);
+        if (part.trim().length >= REJOIN_MIN) {
+          m.push({ role: "assistant", content: part }, { role: "user", content: DROP_NOTE });
+          lead = now;
+        }
+        continue;
+      }
+      if (x.held && !isAbort(e)) return { text: settleGate(x, "", true), used };
+      throw e;
     }
     m.push(r.assistant);
+    if (lead) { r.text = lead + r.text; lead = ""; }
     if (r.web) taintDesk(x);
     // Bộ lọc an toàn của hãng từ chối: báo lỗi thật (Tự động chuyển model khác), không trả một câu "Xong" rỗng.
     if (r.refusal) {
       console.log(`[timing] ${model} refusal ${r.refusal.slice(0, 200)}`);
-      throw new HttpErr(502, refusedMsg(r.refusal.slice(0, 160)));
+      throw new HttpErr(502, refusedMsg(r.refusal.slice(0, 160)), { kind: "refused" });
     }
     if (r.cut) {
       (x.cut ??= new Set()).add(r.cut);
@@ -1357,9 +1389,22 @@ async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][],
         const g = await deckGate(x, r.text);
         if (g) { holdAnswer(x, r.text); m.push({ role: "user", content: g }); continue; }
       }
+      // Không chữ, không tệp: không phải "xong". Nhắc viết câu trả lời một lần; vẫn rỗng thì dùng lời model đã nói ở
+      // bước trước nếu đó là một câu trả lời thật, không thì báo lỗi (Tự động chuyển model, chọn tay có nút đổi).
+      if (!r.text.trim() && !delivered(x)) {
+        if (!emptied && i < steps - 1) {
+          emptied = true;
+          m.pop();
+          m.push({ role: "user", content: EMPTY_NUDGE });
+          continue;
+        }
+        if (told.length >= REJOIN_MIN) return { text: told, used };
+        throw new HttpErr(502, EMPTY_ERR, { kind: "empty" });
+      }
       return { text: settleGate(x, r.text), used };
     }
     acted = true;
+    if (r.text.trim()) told = r.text.trim();
     r.calls = r.calls.map((c) => unwrapConn(x, c));
     // Lời dẫn trước khi dùng công cụ: giữ lại trong khung chat (bước sau không xóa mất).
     sayOut(x, r.text);
@@ -1525,13 +1570,31 @@ export async function healPatch(
   progress("step", "Đang sửa lại bản sửa artifact cho khớp");
   deltaStep();
   m.push({ role: "user", content: ask });
-  try {
-    const r = await ad.step(m, true);
-    m.push(r.assistant);
-    return { ...out, text: patchHealMerge(prior, x, out.text, r.text) };
-  } catch (e) {
-    if (isAbort(e)) return { ...out, cancelled: true };
-    throw e;
+  // Câu trả lời đã viết xong và người dùng đã thấy: lần sửa hỏng (lỗi của hãng, rớt mạng) thì giao nguyên câu đó, trình
+  // duyệt hiện bản sửa hỏng kèm nút viết lại. Trước đây lỗi ở bước này làm mất cả câu trả lời.
+  for (let n = 0; ; n++) {
+    try {
+      const r = await ad.step(m, true);
+      m.push(r.assistant);
+      return { ...out, text: patchHealMerge(prior, x, out.text, r.text) };
+    } catch (e) {
+      // Tin nhắn thêm cắt bước đang viết: không phải nút Dừng. Làm lại bước sửa một lần, tin được đọc ngay sau đó
+      // (askedMore); trước đây lượt bị đánh dấu "đã dừng" và tin chưa đọc.
+      if (steered() && n < MAX_REJOIN) { deltaStep(); continue; }
+      if (runSignal()?.aborted) return { ...out, cancelled: true };
+      if (x) x.patchHeal = "fail";
+      console.warn(`[patch] sửa lại bản sửa không được: ${(e as Error).message}`);
+      m.pop();
+      return out;
+    }
   }
+}
+/** Tin người dùng nhắn thêm tới khi câu trả lời đã viết xong (bước sửa artifact, vài mili giây cuối lượt): làm tiếp
+ *  ngay trong lượt này. Phần đã trả lời vào nhật ký làm việc như mọi lần nhắn thêm khác. */
+export async function askedMore(x: Exec, m: unknown[], out: Out): Promise<boolean> {
+  if ("approval" in out || out.cancelled || !inboxWaiting()) return false;
+  sayOut(x, out.text);
+  deltaStep();
+  return takeFollowups(m);
 }
 

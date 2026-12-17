@@ -19,7 +19,61 @@ async function timed(kind: string, f: () => Promise<Response>): Promise<Response
 /** Tham số riêng của model theo sổ model (khả năng hãng báo, điều học được khi thử, kế thừa trong dòng). Không có thì gọi như trước giờ. */
 const paramsOf = (t: { provider?: string; model?: string }) => { try { return modelParams(t.provider, t.model); } catch { return undefined; } };
 
-export class HttpErr extends Error { constructor(public status: number, m: string) { super(m); } }
+/** kind: "vendor" hãng trả mã lỗi; "net" đường truyền tới hãng bị rớt; "refused" bộ lọc an toàn của hãng từ chối;
+ *  "empty" model trả lời rỗng. detail: chữ thô để xem ở phần chi tiết. wrote: đã có chữ hiện ra trước khi rớt. */
+export type ErrInfo = { kind?: "vendor" | "net" | "refused" | "empty"; detail?: string; wrote?: boolean };
+export class HttpErr extends Error {
+  constructor(public status: number, m: string, public info: ErrInfo = {}) { super(m); }
+}
+
+// ---- Đường truyền tới hãng bị rớt ----
+// "fetch failed", ECONNRESET, luồng chữ đứt giữa chừng… là lỗi mạng thoáng qua, không phải hãng từ chối: gọi lại gần
+// như luôn được. Trước đây một lần rớt ở bước thứ hai làm hỏng cả lượt dài và hiện nguyên chữ "fetch failed".
+const DROP = new RegExp([
+  "fetch failed", "network ?error", "socket hang up", "terminated", "other side closed", "premature close",
+  "ECONN(?:RESET|REFUSED|ABORTED)", "ETIMEDOUT", "EPIPE", "EAI_AGAIN", "ENOTFOUND", "ENETUNREACH", "EHOSTUNREACH",
+  "UND_ERR_\\w+",
+].join("|"), "i");
+// Hãng nhận yêu cầu rồi im lặng cả năm phút: gọi lại chỉ khiến người dùng chờ thêm chừng ấy, để Tự động đổi model.
+const SILENT = /UND_ERR_(?:HEADERS|BODY)_TIMEOUT/;
+export const NET_LOST = "Mất kết nối tới model. Synchro đã tự thử lại mà chưa nối được. Hãy bấm Thử lại.";
+/** Luồng chữ của hãng kết thúc mà chưa có dấu hoàn tất: kết nối đứt giữa chừng. */
+class StreamCut extends Error { constructor() { super("terminated: stream ended early"); } }
+const errText = (e: unknown) => {
+  const x = e as { message?: string; code?: string; cause?: { message?: string; code?: string } } | null;
+  return [x?.message, x?.code, x?.cause?.message, x?.cause?.code].filter(Boolean).join(" · ");
+};
+export const isDrop = (e: unknown) =>
+  !(e instanceof HttpErr) && (e as Error)?.name !== "AbortError" && DROP.test(errText(e));
+const DROP_WAITS = [500, 2000, 5000];
+/** Nghỉ ms; bấm Dừng hay nhắn thêm (signal) thì thôi chờ ngay, như một lời gọi model bị hủy. */
+const rest = (ms: number, signal?: AbortSignal) => new Promise<void>((ok, no) => {
+  const stop = () => { clearTimeout(t); no(new DOMException("Đã dừng", "AbortError")); };
+  const t = setTimeout(() => { signal?.removeEventListener("abort", stop); ok(); }, ms);
+  if (signal?.aborted) stop(); else signal?.addEventListener("abort", stop, { once: true });
+});
+/**
+ * Một lần gọi model chịu được rớt mạng: chưa có chữ nào hiện ra thì nghỉ ngắn rồi gọi lại (tối đa ba lần). Đã có chữ
+ * thì không gọi lại ở đây, chữ sẽ bị lặp: báo lỗi kind "net", wrote để vòng lặp công cụ viết tiếp từ phần đó.
+ */
+async function steady<T>(
+  who: string, signal: AbortSignal | undefined, onDelta: OnDelta | undefined, call: (d?: OnDelta) => Promise<T>,
+): Promise<T> {
+  for (let n = 0; ; n++) {
+    let wrote = false;
+    const d = onDelta && ((t: string) => { if (t) wrote = true; onDelta(t); });
+    try { return await call(d); }
+    catch (e) {
+      if (signal?.aborted || !isDrop(e)) throw e;
+      const detail = errText(e).slice(0, 300);
+      console.warn(`[net] ${who} rớt kết nối (lần ${n + 1}${wrote ? ", đang viết dở" : ""}): ${detail}`);
+      if (wrote || n >= DROP_WAITS.length || SILENT.test(detail)) {
+        throw new HttpErr(502, NET_LOST, { kind: "net", detail, wrote });
+      }
+      await rest(DROP_WAITS[n], signal);
+    }
+  }
+}
 
 type Blk = { type: string; text?: string; media_type?: string; data?: string; name?: string; fallbackText?: string; fallbackImages?: string[] };
 // Chuyển khối nội dung chung → định dạng từng nhà cung cấp.
@@ -56,7 +110,9 @@ async function fail(r: Response): Promise<never> {
   const text = await r.text();
   let msg = text.slice(0, 400);
   try { const j = JSON.parse(text); const e = Array.isArray(j) ? j[0]?.error : j.error; msg = (typeof e === "string" ? e : e?.message) ?? j.message ?? msg; } catch {}
-  throw new HttpErr(r.status, r.status === 401 || r.status === 403 ? `Khóa API bị từ chối (${r.status}): ${msg}` : r.status === 402 ? `Khóa API đã hết số dư, cần nạp thêm ở trang của nhà cung cấp (402): ${msg}` : r.status === 404 ? `Không tìm thấy model hoặc địa chỉ API (404): ${msg}` : r.status === 429 ? `Nhà cung cấp đang giới hạn lượt gọi hoặc hết hạn mức (429): ${msg}` : msg);
+  const info: ErrInfo = { kind: "vendor", detail: text.slice(0, 500) };
+  throw new HttpErr(r.status, r.status === 401 || r.status === 403 ? `Khóa API bị từ chối (${r.status}): ${msg}` : r.status === 402 ? `Khóa API đã hết số dư, cần nạp thêm ở trang của nhà cung cấp (402): ${msg}` : r.status === 404 ? `Không tìm thấy model hoặc địa chỉ API (404): ${msg}` : r.status === 429 ? `Nhà cung cấp đang giới hạn lượt gọi hoặc hết hạn mức (429): ${msg}` : msg,
+    info);
 }
 
 // ---- Truyền chữ theo thời gian thực (SSE) ----
@@ -91,7 +147,9 @@ async function* sse(r: Response, signal?: AbortSignal): AsyncGenerator<Sse> {
 }
 const parse = (s: string) => { try { return JSON.parse(s); } catch { return null; } };
 // Lỗi giữa luồng (ví dụ quá tải): báo như lỗi HTTP để người dùng thấy câu dễ hiểu.
-const midErr = (e: { type?: string; message?: string; code?: string } | undefined) => new HttpErr(e?.type === "overloaded_error" ? 529 : 502, e?.message ?? "Kết nối tới model bị ngắt giữa chừng.");
+const midErr = (e: { type?: string; message?: string; code?: string } | undefined) => new HttpErr(
+  e?.type === "overloaded_error" ? 529 : 502, e?.message ?? "Kết nối tới model bị ngắt giữa chừng.",
+  { kind: "vendor" });
 
 export type ABlock = { type: string; text?: string; id?: string; name?: string; input?: unknown; thinking?: string; signature?: string; data?: string; _json?: string; [k: string]: unknown };
 /** Đánh số một nguồn web của lượt (trùng địa chỉ thì cùng số), trả số thứ tự bắt đầu từ 1; 0: không nhận thêm nguồn. */
@@ -120,7 +178,7 @@ export function searchResults(blocks: ABlock[], cite: Citer) {
 // onBlock: báo từng khối khi đã nhận đủ (ví dụ công cụ phía máy chủ bắt đầu tìm web) để nhật ký làm việc hiện đúng lúc.
 async function anthropicStream(r: Response, onDelta: OnDelta, signal?: AbortSignal, onBlock?: (b: ABlock) => void) {
   let msg: Record<string, unknown> & { content: ABlock[]; usage?: Record<string, number> } = { content: [] };
-  let prev = "", wrote = false;
+  let prev = "", wrote = false, ended = false;
   for await (const ev of sse(r, signal)) {
     const d = parse(ev.data);
     if (!d) continue;
@@ -142,9 +200,12 @@ async function anthropicStream(r: Response, onDelta: OnDelta, signal?: AbortSign
       if (b && b._json !== undefined) { b.input = b._json ? parse(b._json) ?? {} : {}; delete b._json; }
       if (b) onBlock?.(b);
     } else if (d.type === "message_delta") { Object.assign(msg, d.delta ?? {}); if (d.usage) msg.usage = { ...msg.usage, ...d.usage }; }
+    else if (d.type === "message_stop") ended = true;
     else if (d.type === "error") throw midErr(d.error);
   }
-  // Luồng dừng giữa chừng (mất kết nối, hết max_tokens khi đang viết tham số công cụ): khối công cụ chưa có content_block_stop vẫn mang
+  // Luồng hết mà không có lý do dừng: kết nối đứt, câu trả lời (hay tham số công cụ) còn dở, không được coi là xong.
+  if (!ended && !msg.stop_reason) throw new StreamCut();
+  // Hết max_tokens khi đang viết tham số công cụ: khối công cụ chưa có content_block_stop vẫn mang
   // trường tạm _json. Không chốt lại ở đây thì nó đi vào lịch sử, và mọi lượt sau bị Anthropic từ chối (400 "tool_use._json: Extra inputs").
   msg.content = msg.content.filter(Boolean);
   for (const b of msg.content) if (b._json !== undefined) { b.input = b._json ? parse(b._json) ?? {} : {}; delete b._json; }
@@ -168,6 +229,20 @@ function cleanMessages(body: Record<string, unknown>) {
 // trước của Synchro từng lược kết quả trình duyệt) thì hãng trả 400 cho cả lượt. Lưới an toàn: gửi lại một lần, bỏ các
 // khối suy nghĩ không còn khớp thay vì hỏng lượt.
 const BOUND_ERR = /bound to a different conversation/i;
+// Cùng họ lỗi: hãng không nhận khối suy nghĩ trong lịch sử (chữ ký hỏng, khối bị coi là đã sửa).
+const HISTORY_ERR = new RegExp([
+  BOUND_ERR.source, String.raw`invalid [\`'"]?signature`, String.raw`thinking[\s\S]{0,80}cannot be modified`,
+  String.raw`thinking[\s\S]{0,80}must remain`,
+].join("|"), "i");
+/** Bản yêu cầu không còn khối suy nghĩ nào trong lịch sử; null khi vốn không có khối nào. */
+function withoutThinking(body: Record<string, unknown>): Record<string, unknown> | null {
+  const ms = Array.isArray(body.messages) ? (body.messages as { role?: string; content?: unknown }[]) : [];
+  const th = (b: unknown) => /^(redacted_)?thinking$/.test(String((b as { type?: unknown } | null)?.type));
+  if (!ms.some((m) => Array.isArray(m.content) && m.content.some(th))) return null;
+  const messages = ms.map((m) => (Array.isArray(m.content) ? { ...m, content: m.content.filter((b) => !th(b)) } : m))
+    .filter((m) => !Array.isArray(m.content) || m.content.length);
+  return { ...body, messages };
+}
 export const BINDING_BETA = "thinking-binding-controls-2026-08-01";
 export const CONTEXT_BETA = "context-management-2025-06-27";
 const dropBlocks = (body: Record<string, unknown>) => {
@@ -188,18 +263,28 @@ export async function anthropicCall(
     },
     body: JSON.stringify({ model: t.model, ...cleanMessages(b), ...(onDelta ? { stream: true } : {}) }),
   }));
-  let r = await send(body, betas);
-  if (r.status === 400 && BOUND_ERR.test(await r.clone().text().catch(() => ""))) {
-    const again = dropBlocks(body);
-    if (again) {
-      console.warn(`[anthropic] ${t.model}: khối suy nghĩ không khớp lịch sử, gửi lại và bỏ các khối đó`);
-      r = await send(again, [...new Set([...betas, BINDING_BETA])]);
+  const badHistory = async (r: Response, re: RegExp) =>
+    r.status === 400 && re.test(await r.clone().text().catch(() => ""));
+  return steady(`anthropic ${t.model}`, signal, onDelta, async (say) => {
+    let r = await send(body, betas);
+    if (await badHistory(r, BOUND_ERR)) {
+      const again = dropBlocks(body);
+      if (again) {
+        console.warn(`[anthropic] ${t.model}: khối suy nghĩ không khớp lịch sử, gửi lại và bỏ các khối đó`);
+        r = await send(again, [...new Set([...betas, BINDING_BETA])]);
+      }
     }
-  }
-  if (!r.ok) await fail(r);
-  const j = onDelta ? await anthropicStream(r, onDelta, signal, onBlock) : await r.json();
-  noteResponse(t.provider ?? "unknown", t.model, j, r.headers);
-  return j;
+    // Hãng vẫn từ chối lịch sử: gửi lại một lần không kèm khối suy nghĩ nào (chữ và kết quả công cụ giữ nguyên).
+    const bare = await badHistory(r, HISTORY_ERR) ? withoutThinking(body) : null;
+    if (bare) {
+      console.warn(`[anthropic] ${t.model}: lịch sử vẫn bị từ chối, gửi lại không kèm khối suy nghĩ`);
+      r = await send(bare, betas);
+    }
+    if (!r.ok) await fail(r);
+    const j = say ? await anthropicStream(r, say, signal, onBlock) : await r.json();
+    noteResponse(t.provider ?? "unknown", t.model, j, r.headers);
+    return j;
+  });
 }
 // Mức nỗ lực → tham số của từng hãng ("extra" là xhigh). Gemini chỉ tới high (đã hạ sẵn ở clampEffort). Không chọn thì để model dùng mặc định.
 // Grok: reasoning_effort low / medium / high / xhigh, chỉ từ Grok 4.5 trở lên (và bản nhiều agent); DeepSeek: low / high / max.
@@ -343,19 +428,21 @@ async function responsesStream(r: Response, onDelta: OnDelta, signal?: AbortSign
     else if (d.type === "response.failed") throw midErr(d.response?.error);
     else if (d.type === "error") throw midErr(d.error ?? d);
   }
-  if (!done) throw midErr(undefined);
+  if (!done) throw new StreamCut();
   return done;
 }
 export async function responsesCall(t: { base: string; key: string; model: string; provider?: string }, body: Record<string, unknown>, signal?: AbortSignal, onDelta?: OnDelta, onItem?: (it: Item) => void) {
-  const r = await timed(t.provider ?? "openai", () => fetch(`${t.base}/responses`, {
-    method: "POST", signal,
-    headers: { Authorization: `Bearer ${t.key}`, "content-type": "application/json" },
-    body: JSON.stringify({ model: t.model, ...body, ...(onDelta ? { stream: true } : {}) }),
-  }));
-  if (!r.ok) await fail(r);
-  const j = onDelta ? await responsesStream(r, onDelta, signal, onItem) : await r.json();
-  noteResponse(t.provider ?? "unknown", t.model, j, r.headers);
-  return j;
+  return steady(`${t.provider ?? "openai"} ${t.model}`, signal, onDelta, async (say) => {
+    const r = await timed(t.provider ?? "openai", () => fetch(`${t.base}/responses`, {
+      method: "POST", signal,
+      headers: { Authorization: `Bearer ${t.key}`, "content-type": "application/json" },
+      body: JSON.stringify({ model: t.model, ...body, ...(onDelta ? { stream: true } : {}) }),
+    }));
+    if (!r.ok) await fail(r);
+    const j = say ? await responsesStream(r, say, signal, onItem) : await r.json();
+    noteResponse(t.provider ?? "unknown", t.model, j, r.headers);
+    return j;
+  });
 }
 
 // Chat Completions (Gemini và các hãng tương thích OpenAI): ghép chữ và lời gọi công cụ theo index;
@@ -368,11 +455,11 @@ function deepMerge(a: Record<string, unknown>, b: Record<string, unknown>) {
   }
 }
 async function chatStream(r: Response, onDelta: OnDelta, signal?: AbortSignal) {
-  let content = "", finish: string | null = null, usage: unknown = undefined, id = "";
+  let content = "", finish: string | null = null, usage: unknown = undefined, id = "", ended = false;
   const calls: TCall[] = [];
   const extra: Record<string, unknown> = {};
   for await (const ev of sse(r, signal)) {
-    if (ev.data === "[DONE]") break;
+    if (ev.data === "[DONE]") { ended = true; break; }
     const d = parse(ev.data);
     if (!d) continue;
     if (d.error) throw midErr(d.error);
@@ -394,11 +481,13 @@ async function chatStream(r: Response, onDelta: OnDelta, signal?: AbortSignal) {
     // Trường khác của tin nhắn: chuỗi đến từng đoạn (reasoning_content của DeepSeek, Grok) thì nối lại; đối tượng (chữ ký suy nghĩ của Gemini) thì giữ bản cuối.
     for (const [k, v] of Object.entries(x)) if (!["role", "content", "tool_calls"].includes(k) && v != null) extra[k] = typeof v === "string" && typeof extra[k] === "string" ? extra[k] + v : v;
   }
+  // Không có finish_reason lẫn [DONE]: kết nối đứt khi đang viết, không được coi phần dở là câu trả lời xong.
+  if (!ended && !finish) throw new StreamCut();
   const tool_calls = calls.filter(Boolean);
   return { id, object: "chat.completion", choices: [{ index: 0, message: { role: "assistant", content: content || (tool_calls.length ? null : ""), ...(tool_calls.length ? { tool_calls } : {}), ...extra }, finish_reason: finish }], ...(usage ? { usage } : {}) };
 }
 export async function openaiCall(t: Target, body: Record<string, unknown>, signal?: AbortSignal, onDelta?: OnDelta) {
-  const send = async (b: Record<string, unknown>) => {
+  const send = (b: Record<string, unknown>) => steady(`${t.kind} ${t.model}`, signal, onDelta, async (say) => {
     const r = await timed(t.kind, () => fetch(`${t.base}/chat/completions`, {
       method: "POST", signal,
       headers: { Authorization: `Bearer ${t.key}`, "content-type": "application/json" },
@@ -406,10 +495,10 @@ export async function openaiCall(t: Target, body: Record<string, unknown>, signa
       body: JSON.stringify({ model: t.model, ...b, ...(onDelta ? { stream: true, ...(t.kind === "google" ? {} : { stream_options: { include_usage: true } }) } : {}) }),
     }));
     if (!r.ok) await fail(r);
-    const j = onDelta ? await chatStream(r, onDelta, signal) : await r.json();
+    const j = say ? await chatStream(r, say, signal) : await r.json();
     noteResponse(t.provider ?? "unknown", t.model, j, r.headers);
     return j;
-  };
+  });
   const b = await compatImages(t, compatBody(t, body));
   try { return await send(b); } catch (e) {
     // Lỗi 400 trả về trước khi có chữ nào: thử lại một lần không kèm tham số hãng không nhận.
