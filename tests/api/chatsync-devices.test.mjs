@@ -515,6 +515,37 @@ try {
       w.server(),
     );
   });
+  // Thẻ 2 không sửa gì, chỉ ghi lại bản đồng bộ vào kho chung (dấu ghi mới): tin thẻ 1 vừa sửa đi không được sống lại.
+  await world(["a"], async (w) => {
+    await w.a.run("open", "1");
+    await w.a.run("newChat", "1", w.id, "gốc", "đáp gốc");
+    await until(() => w.server());
+    await sleep(80);
+    await w.a.run("open", "2");
+    await until(async () => has(await chatOn(w.a, w.id, "2"), "gốc"));
+    await w.a.run("ask", "1", w.id, "tin cũ");
+    await until(() => has(w.server(), "tin cũ"));
+    await until(async () => has(await chatOn(w.a, w.id, "2"), "tin cũ"));
+    await sleep(800);
+    await w.a.run("edit", "1", w.id, 2, "tin đã sửa");
+    await sleep(2500);
+    const t1 = await chatOn(w.a, w.id, "1"), t2 = await chatOn(w.a, w.id, "2");
+    ok(same(t1, "gốc", "tin đã sửa"), "sửa tin khi thẻ kia đang mở: tin cũ không sống lại ở thẻ sửa", t1);
+    ok(same(w.server(), "gốc", "tin đã sửa"), "… trên máy chủ", w.server());
+    ok(await until(async () => same(await chatOn(w.a, w.id, "2"), "gốc", "tin đã sửa")), "… ở thẻ kia", t2);
+  });
+  // Đổi tên ở máy B, máy A (chưa nhận bản đổi tên) sửa tin ngay sau đó: trộn giữ cả tin đã sửa lẫn tên mới.
+  await world(["a", "b"], async (w) => {
+    await seed(w, w.a, w.b);
+    await w.a.run("ask", "1", w.id, "tin cũ");
+    await until(async () => has(await chatOn(w.b, w.id), "tin cũ"));
+    await w.b.run("rename", "1", w.id, "Tên mới");
+    await sleep(800);
+    await w.a.run("edit", "1", w.id, 2, "tin đã sửa");
+    ok(await until(() => same(w.server(), "gốc", "tin đã sửa")), "đổi tên ở máy kia: tin cũ không sống lại",
+      w.server());
+    ok(await until(() => w.server()?.title === "Tên mới"), "… và tên mới còn", w.server()?.title);
+  });
 
   console.log("7. Mạng chập chờn, đồng hồ lệch, bản app cũ");
   {

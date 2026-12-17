@@ -9,7 +9,7 @@
 // - Trình duyệt hết chỗ: rút gọn các đoạn chat cũ đã có trên máy chủ (nội dung tải lại khi mở trang). Chưa kịp lên máy chủ thì báo ngay kèm nút xuất dữ liệu.
 // - Đoạn chat ẩn danh không bao giờ rời trình duyệt.
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { mergeChats, userKeys } from "../shared/chatmerge";
+import { fieldsOf, mergeChats, userKeys } from "../shared/chatmerge";
 import {
   batches, decideRemote, earlyUsable, hashOf, keyOf, lastTime, noteEdit, parseMeta, rebase, saveFit, serialChat,
   serialProject, startupBase, startupDirty, stubOf, TIMED_OUT, withDeadline, type Part, type SyncKind, type SyncMeta,
@@ -188,14 +188,17 @@ export function useChatSync(o: SyncOpts): ChatSync {
       if (mix) {
         const users = userKeys((obj as Chat).msgs);
         // Bản chính thẻ này vừa gửi (trả lời của lần đẩy chưa về): chữ ở đây mới hơn, chỉ đổi mốc dựa vào.
-        if (s.sent.get(key) === h) { s.meta.base[key] = rebase(s.meta.base[key], it.upd, users); continue; }
+        if (s.sent.get(key) === h) {
+          s.meta.base[key] = rebase(s.meta.base[key], it.upd, users, fieldsOf(obj));
+          continue;
+        }
         const from = s.meta.base[key] ?? { users: [], cut: [] };
         const both = mergeChats(mine as Chat, obj as Chat, from, { localNewer: s.meta.dirty[key] > it.upd });
         if (!both) copies.push(copyOf(mine as Chat, copies.length));
         else if (serial("chat", both).h !== h) {
           s.fromServer.add(both);
           up.chat.set(it.id, both);
-          s.meta.base[key] = rebase(s.meta.base[key], it.upd, users);
+          s.meta.base[key] = rebase(s.meta.base[key], it.upd, users, fieldsOf(obj));
           s.meta.dirty[key] = Math.max(Date.now(), it.upd + 1);
           merged = true;
           continue;
@@ -288,7 +291,8 @@ export function useChatSync(o: SyncOpts): ChatSync {
         const flowing = kind === "chat" && live.current.running.has(Number(id)) && s.shape.get(key) === shape;
         if (flowing && now - (s.lastPush.get(key) ?? 0) < RUN_EVERY) { again = true; wait = RUN_EVERY; continue; }
         s.tooBig.delete(key);
-        const base = kind === "chat" ? { base: m.base[key]?.upd ?? 0, users: userKeys((x as Chat).msgs), shape } : {};
+        const base = kind === "chat"
+          ? { base: m.base[key]?.upd ?? 0, users: userKeys((x as Chat).msgs), fields: fieldsOf(x), shape } : {};
         parts.push({ key, kind, id, upd, data: v.s, size: v.s.length, ...base });
       }
       if (read.length) void hydrateIds(read);
@@ -320,7 +324,7 @@ export function useChatSync(o: SyncOpts): ChatSync {
               m.known[p.key] = [res.upd, hashOf(p.data!)];
               // Trong lúc gửi có sửa mới thì mục vẫn chờ đợt sau.
               if (m.dirty[p.key] === p.upd) clean(s, p.key);
-              else if (p.users && m.dirty[p.key]) m.base[p.key] = rebase(m.base[p.key], res.upd, p.users);
+              else if (p.users && m.dirty[p.key]) m.base[p.key] = rebase(m.base[p.key], res.upd, p.users, p.fields);
             }
           } else if (res.error === "disk") { again = true; wait = MAX_WAIT; } // Máy chủ tạm thời hết chỗ: giữ nguyên để gửi lại, không coi là quá lớn.
           else if (res.error) { if (p.data) s.tooBig.set(p.key, hashOf(p.data)); else delete m.gone[p.key]; }

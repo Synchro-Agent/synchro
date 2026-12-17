@@ -76,14 +76,28 @@ export function itemsByKey(uid: string, keys: string[]): ItemRow[] {
 const wipedAt = (uid: string) => (t().prepare("SELECT upd FROM user_items WHERE user_id = ? AND kind = 'wipe' AND id = ?").get(uid, WIPE_ID) as { upd: number } | undefined)?.upd ?? 0;
 
 /** Bản app cũ (thẻ chưa tải lại) không gửi base: bản của nó làm mất tin người dùng đang có trên máy chủ thì coi như
- * cũ hơn, để nó lấy bản máy chủ về và tự giữ phần của nó thành bản sao (cách nó vẫn làm khi thua). Nội dung không đọc
- * được thì để luật cũ quyết. */
+ * cũ hơn, để nó lấy bản máy chủ về và tự giữ phần của nó thành bản sao (cách nó vẫn làm khi thua). Chỉ nội dung thì
+ * không phân biệt được sửa lại tin với thẻ chưa nhận tin mới (cả hai đều là vài tin đầu cộng một tin mới nhất), nên
+ * nơi gọi nhận trường hợp bản hiện có do chính trình duyệt đó ghi. Nội dung không đọc được thì để luật cũ quyết. */
 function oldClientDrops(have: string | null, next: string) {
   try { return dropsUserMsgs(JSON.parse(have ?? "{}"), JSON.parse(next)); } catch { return false; }
 }
 
-/** Nhận một đợt từ thiết bị, mỗi mục một kết quả; thua hoặc xung đột thì báo để thiết bị lấy bản trên máy chủ về. */
-export function pushItems(uid: string, input: PushItem[], opts?: { total?: number }): PushResult[] {
+// Phiên đăng nhập (trình duyệt) đã ghi bản hiện có của từng đoạn chat. Bản app cũ không gửi base, nên đây là cách duy
+// nhất phân biệt nó sửa lại tin trong bản chính nó vừa ghi (được nhận) với một thẻ ở máy khác chưa nhận tin mới (thua).
+// Chỉ giữ trong bộ nhớ, có giới hạn: khởi động lại máy chủ thì không biết ai ghi, giữ luật an toàn (thua, có bản sao).
+const writers = new Map<string, { by: string; upd: number }>();
+const WRITERS_MAX = 50_000;
+function noteWriter(key: string, by: string | undefined, upd: number) {
+  writers.delete(key);
+  if (!by) return;
+  writers.set(key, { by, upd });
+  if (writers.size > WRITERS_MAX) writers.delete(writers.keys().next().value as string);
+}
+
+/** Nhận một đợt từ thiết bị, mỗi mục một kết quả; thua hoặc xung đột thì báo để thiết bị lấy bản trên máy chủ về.
+ * by: phiên đăng nhập gửi đợt này (không có: việc nền như Autopilot). */
+export function pushItems(uid: string, input: PushItem[], opts?: { total?: number; by?: string }): PushResult[] {
   const d = t(), now = Date.now(), total = opts?.total ?? SYNC_LIMITS.total, low = diskLow(DATA_DIR);
   const get = d.prepare("SELECT upd, rev, deleted, size FROM user_items WHERE user_id = ? AND kind = ? AND id = ?");
   const body = d.prepare("SELECT data FROM user_items WHERE user_id = ? AND kind = ? AND id = ?");
@@ -110,7 +124,10 @@ export function pushItems(uid: string, input: PushItem[], opts?: { total?: numbe
           // cũ không trùng base.
           upd = Math.max(upd, cur.upd + 1);
         } else if (cur.upd <= upd && oldClientDrops(have(), x.data)) {
-          return { ...base, ok: false, upd: cur.upd, rev: cur.rev };
+          const w = writers.get(`${uid}:${x.kind}:${x.id}`);
+          // Bản hiện có do chính trình duyệt này ghi: nó đã thấy mọi tin trong đó, bỏ tin là người dùng sửa lại.
+          const own = !!opts?.by && w?.by === opts.by && w.upd === cur.upd;
+          if (!own) return { ...base, ok: false, upd: cur.upd, rev: cur.rev };
         }
       }
       if (cur && cur.upd > upd) {
@@ -120,6 +137,7 @@ export function pushItems(uid: string, input: PushItem[], opts?: { total?: numbe
       // Đã "xóa tất cả" sau lần sửa này (bản nằm ở thiết bị chưa đồng bộ): không cho sống lại.
       if (upd <= wiped) return { ...base, ok: false, upd: wiped, rev: 0, deleted: true, wiped: true };
       if (x.deleted) {
+        writers.delete(`${uid}:${x.kind}:${x.id}`);
         put.run(uid, x.kind, x.id, upd, nextRev(uid), 1, null, 0);
         used = { b: used.b - (cur?.size ?? 0), n: used.n + (cur ? 0 : 1) };
         return { ...base, ok: true, upd, rev: nextRev(uid) - 1, deleted: true, removed: !!cur && !cur.deleted };
@@ -133,6 +151,7 @@ export function pushItems(uid: string, input: PushItem[], opts?: { total?: numbe
       try { if (typeof JSON.parse(x.data) !== "object") throw 0; } catch { return { ...base, ok: false, upd: 0, rev: 0, error: "bad" }; }
       const rev = nextRev(uid);
       put.run(uid, x.kind, x.id, upd, rev, 0, x.data, size);
+      if (x.kind === "chat") noteWriter(`${uid}:${x.kind}:${x.id}`, opts?.by, upd);
       used = { b: used.b - (cur?.size ?? 0) + size, n: used.n + (cur ? 0 : 1) };
       return { ...base, ok: true, upd, rev };
     });

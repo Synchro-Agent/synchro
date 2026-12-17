@@ -1,5 +1,5 @@
 // Lõi đồng bộ đoạn chat và dự án theo tài khoản (hàm thuần, kiểm thử không cần máy chủ). Xem chatsync.ts.
-import { userKeys, type EditBase, type MergeMsg } from "../shared/chatmerge";
+import { fieldsOf, userKeys, type EditBase, type Fields, type MergeMsg } from "../shared/chatmerge";
 export type SyncKind = "chat" | "project";
 export const keyOf = (kind: SyncKind, id: number | string) => `${kind}:${id}`;
 /** known: bản đã được máy chủ xác nhận [mốc sửa, dấu nội dung]; dirty: bản ở máy này chưa lên máy chủ (mốc sửa);
@@ -88,7 +88,8 @@ export function noteEdit(
   cur: EditBase | undefined, known: [number, string] | undefined, was: Msgs | undefined, now: Msgs,
   clean: () => boolean,
 ): EditBase | null {
-  const base = cur ?? (known && was && clean() ? { upd: known[0], users: userKeys(was.msgs), cut: [] } : unknownBase());
+  const fromWas = () => ({ upd: known![0], users: userKeys(was!.msgs), cut: [], fields: fieldsOf(was!) });
+  const base = cur ?? (known && was && clean() ? fromWas() : unknownBase());
   if (was?.msgs === now.msgs) return cur ? null : base;
   const left = new Set(userKeys(now.msgs));
   const cut = [...new Set([...base.cut, ...userKeys(was?.msgs)])].filter((k) => !left.has(k));
@@ -96,8 +97,8 @@ export function noteEdit(
   return { ...base, cut };
 }
 /** Máy chủ vừa có bản mới (đẩy xong, hoặc đã trộn) mà ở đây vẫn còn phần chưa đẩy: phần đó nay dựa vào bản này. */
-export const rebase = (cur: EditBase | undefined, upd: number, users: string[]): EditBase =>
-  ({ upd, users, cut: (cur?.cut ?? []).filter((k) => users.includes(k)) });
+export const rebase = (cur: EditBase | undefined, upd: number, users: string[], fields?: Fields): EditBase =>
+  ({ upd, users, cut: (cur?.cut ?? []).filter((k) => users.includes(k)), ...(fields ? { fields } : {}) });
 /**
  * Mở trang với một đoạn chat chưa lên máy chủ. Bản ghi base chỉ được tin khi nội dung ở đây đúng là sinh ra từ nó:
  * hai thẻ dùng chung localStorage, thẻ kia có thể ghi bản ghi của nó trong khi thân đoạn chat là của thẻ này.
@@ -112,6 +113,8 @@ export type Part = {
   key: string; kind: SyncKind; id: string; upd: number; data?: string; deleted?: boolean; size: number;
   /** Đoạn chat: base.upd gửi kèm, và tin người dùng trong nội dung gửi đi (thành base mới khi máy chủ nhận). */
   base?: number; users?: string[];
+  /** Tên, ghim… trong nội dung gửi đi (chỉ giữ ở trình duyệt, không gửi lên máy chủ). */
+  fields?: Fields;
   /** Số tin và mã lượt đang chạy lúc gửi (chatsync.ts shapeOf). */
   shape?: string;
 };

@@ -41,7 +41,7 @@ async function dropUnused(uid: string, r: ChatRefs) {
 // PUT { items: [{ kind, id, upd, data?, deleted? }] } nhận một đợt (mỗi mục báo kết quả riêng); { wipe: <mốc> } xóa mọi thứ có mốc sửa trước đó.
 export const PUT = handle(async (req) => {
   sameOrigin(req);
-  const { user } = requireUser(req);
+  const { user, session } = requireUser(req);
   limit("chatsync:" + user.id, 3000, 60 * 60_000);
   const b = (await req.json().catch(() => null)) as { items?: unknown; wipe?: unknown } | null;
   if (!b) throw new AuthError("Yêu cầu không hợp lệ.", 400);
@@ -56,7 +56,9 @@ export const PUT = handle(async (req) => {
   if (!Array.isArray(b.items)) throw new AuthError("Yêu cầu không hợp lệ.", 400);
   const dels = (b.items as PushItem[]).filter((x) => x?.deleted && x.kind === "chat" && typeof x.id === "string").map((x) => x.id);
   const refs = dels.length ? chatRefs(user.id, dels) : null;
-  const results = pushItems(user.id, b.items as PushItem[], verifyLocked(user) ? { total: SYNC_LIMITS.lockedTotal } : undefined);
+  const results = pushItems(user.id, b.items as PushItem[], {
+    by: session.id, ...(verifyLocked(user) ? { total: SYNC_LIMITS.lockedTotal } : {}),
+  });
   for (const r of results) if (r.ok && r.deleted && r.kind === "chat") purgeChat(user.id, r.id);
   // Đoạn chat thua xung đột vẫn còn nội dung nên itemMentions giữ lại tệp của nó.
   if (refs) clean(refs);

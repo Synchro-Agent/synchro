@@ -148,6 +148,22 @@ console.log("5. Ngẫu nhiên 4000 lần: không mất tin, không lặp tin, ha
   ok(!bad, "đủ tin và như nhau", bad);
 }
 
+console.log("5b. Tên, ghim: bên nào đổi thì giữ");
+{
+  const base = { users: ["1"], cut: [], fields: M.fieldsOf(chat([u(1)], { title: "T" })) };
+  const L = chat([u(1), u(2)], { title: "T" }), R = chat([u(1)], { title: "Tên mới", named: true, pinned: true });
+  const x = M.mergeChats(L, R, base);
+  ok(x?.title === "Tên mới" && x.named && x.pinned && line(x) === "u1 u2", "chỉ bên kia đổi tên: giữ tên mới", x);
+  const y = M.mergeChats({ ...L, title: "Tên ở đây" }, R, base);
+  ok(y?.title === "Tên ở đây", "cả hai cùng đổi: bên mới hơn (ở đây) thắng như trước", y);
+  const z = M.mergeChats(L, { ...R, title: "T", named: undefined, pinned: undefined }, base);
+  ok(z?.title === "T" && !z.pinned, "không ai đổi: như cũ", z);
+  const v = M.mergeChats({ ...L, pinned: true }, chat([u(1)], { title: "T" }), base);
+  ok(v?.pinned === true, "chỉ ở đây ghim: giữ", v);
+  const n = M.mergeChats(L, R, { users: ["1"], cut: [] });
+  ok(n?.title === "T", "không biết bản gốc (dữ liệu cũ): bên mới hơn thắng như trước", n);
+}
+
 console.log("6. Kho máy chủ: ghi có base");
 try {
   const who = A.createUser({ email: "m@merge.test", name: "M", verified: true }).id,
@@ -175,6 +191,21 @@ try {
   ok(!r.ok && !r.conflict && r.upd === third && got() === "u1 u2 u4", "bản app cũ làm mất tin đang có: từ chối", r);
   r = put([u(1), u(2), u(4), u(9)], { upd: now });
   ok(r.ok, "bản app cũ chỉ thêm tin: như trước", r);
+  // Bản app cũ không gửi base: sửa lại tin trong bản chính trình duyệt đó vừa ghi thì nhận, trình duyệt khác (chưa nhận
+  // tin mới) thì vẫn thua như trước.
+  const old = (msgs, by) =>
+    CS.pushItems(who, [{ kind: "chat", id: "3", upd: Date.now(), data: JSON.stringify(chat(msgs, { id: 3 })) }], {
+      by,
+    })[0];
+  const got3 = () => line(JSON.parse(CS.itemsByKey(who, ["chat:3"])[0].data));
+  old([u(1), u(2)], "s1");
+  r = old([u(1), u(6)], "s2");
+  ok(!r.ok && got3() === "u1 u2", "trình duyệt khác bỏ tin nó chưa thấy: từ chối", r);
+  r = old([u(1), u(7)], "s1");
+  ok(r.ok && got3() === "u1 u7", "chính trình duyệt ghi bản hiện có sửa lại tin: nhận", r);
+  r = old([u(1), u(7), u(8)], undefined);
+  r = old([u(1), u(9)], "s1");
+  ok(!r.ok && got3() === "u1 u7 u8", "bản hiện có do việc nền ghi (không rõ trình duyệt): từ chối", r);
   CS.pushItems(who, [{ kind: "chat", id: "1", upd: now, deleted: true }]);
   r = put([u(1), u(5)], { upd: now - 5, base: third });
   ok(!r.ok && r.deleted && !r.wiped, "đã xóa riêng đoạn này: báo đã xóa", r);

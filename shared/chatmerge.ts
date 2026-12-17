@@ -9,9 +9,15 @@ export type MergeMsg = {
 };
 type Compact = { upto: number } & Record<string, unknown>;
 export type MergeChat = { id: number; msgs: MergeMsg[]; compact?: Compact; critic?: Record<string, unknown> };
+/** Các trường ngoài tin nhắn người dùng đổi được: tên, ghim, dự án, thẻ. */
+const FIELDS = ["title", "named", "pinned", "project", "tags"] as const;
+export type Fields = Partial<Record<(typeof FIELDS)[number], unknown>>;
+/** Giá trị các trường đó của một bản (vắng thì null, để lưu và so được qua JSON). */
+export const fieldsOf = (c: object): Fields =>
+  Object.fromEntries(FIELDS.map((k) => [k, (c as Record<string, unknown>)[k] ?? null]));
 /** upd: bản máy chủ mà phần sửa ở đây dựa vào (0: không biết); users: tin người dùng của bản đó; cut: tin đã bỏ ở đây
- * từ đó. */
-export type EditBase = { upd: number; users: string[]; cut: string[] };
+ * từ đó; fields: tên, ghim… của bản đó (để biết bên nào đã đổi chúng). */
+export type EditBase = { upd: number; users: string[]; cut: string[]; fields?: Fields };
 
 /**
  * Khóa của một tin người dùng. Mốc giờ là đủ: sửa tin tạo tin mới có mốc mới. Tin nhắn thêm giữa lượt thì mỗi thiết
@@ -43,6 +49,11 @@ function turnsOf(msgs: readonly MergeMsg[]) {
   return { pre, turns };
 }
 const steersOf = (t: Turn) => new Set(userKeys(t.msgs.slice(1)));
+/** Bỏ các lượt có tin người dùng mang khóa trong keys (cả câu trả lời của chúng). */
+export function withoutTurns<M extends MergeMsg>(msgs: readonly M[], keys: ReadonlySet<string>): M[] {
+  const { pre, turns } = turnsOf(msgs);
+  return [...pre, ...turns.filter((t) => !keys.has(t.key)).flatMap((t) => t.msgs)] as M[];
+}
 
 // Câu trả lời nào đầy đủ hơn: xong hẳn > lỗi > đang chạy dở / trống; cùng mức thì bản mới hơn, rồi dài hơn.
 function rank(t: Turn): number[] {
@@ -71,7 +82,8 @@ function pickTurn(a: Turn, b: Turn, seen: ReadonlySet<string>, cut: ReadonlySet<
  * chat riêng. live: lượt cuối ở đây đang chạy (trang ghi chữ vào tin cuối), nên nó phải nằm cuối cùng.
  */
 export function mergeChats<T extends MergeChat>(
-  local: T, remote: T, base: Pick<EditBase, "users" | "cut">, o: { localNewer?: boolean; live?: boolean } = {},
+  local: T, remote: T, base: Pick<EditBase, "users" | "cut" | "fields">,
+  o: { localNewer?: boolean; live?: boolean } = {},
 ): T | null {
   const seen = new Set(base.users), cut = new Set(base.cut), newer = o.localNewer !== false;
   const L = turnsOf(local.msgs), R = turnsOf(remote.msgs);
@@ -113,5 +125,17 @@ export function mergeChats<T extends MergeChat>(
   const compact = same(first) ? first.compact : same(second) ? second.compact : undefined;
   if (compact) res.compact = compact; else delete res.compact;
   if (first.critic || second.critic) res.critic = { ...second.critic, ...first.critic };
+  // Tên, ghim… lấy theo bên mới hơn, trừ khi chỉ bên kia đổi chúng so với bản gốc: đổi tên ở máy này rồi máy kia
+  // (chưa nhận bản đổi tên) nhắn tiếp thì tên mới vẫn còn.
+  const was = base.fields;
+  if (was) {
+    type Rec = Record<string, unknown>;
+    const out = res as Rec, a = first as Rec, b = second as Rec;
+    const j = (v: unknown) => JSON.stringify(v ?? null);
+    for (const k of FIELDS) {
+      if (j(a[k]) !== j(was[k]) || j(b[k]) === j(was[k])) continue;
+      if (b[k] === undefined) delete out[k]; else out[k] = b[k];
+    }
+  }
   return res;
 }

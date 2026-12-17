@@ -828,5 +828,35 @@ console.log("19. Chỉ ghi chỉ mục của bản rút gọn local: thân trong
   s.close();
 }
 
+console.log("20. Hai thẻ ghi cùng đoạn chat: tin vừa sửa đi không sống lại, tin chỉ thẻ kia có thì giữ");
+{
+  globalThis.localStorage = new Store();
+  const f = fakeIDB();
+  const t1 = await D.openChatStore("TW", { idb: f }), t2 = await D.openChatStore("TW", { idb: f });
+  const s1 = new D.ChatSaver(t1), s2 = new D.ChatSaver(t2);
+  const m = (role, text, time) => ({ role, text, time, ...(role === "ai" ? { done: true } : {}) });
+  const head = [m("user", "gốc", 1), m("ai", "đáp gốc", 2)];
+  const c0 = { id: 5, title: "T", msgs: [...head, m("user", "tin cũ", 3), m("ai", "đáp cũ", 4)] };
+  const users = async () => JSON.parse((await t1.bodies([5])).get(5)).msgs.filter((x) => x.role === "user")
+    .map((x) => x.text).join("|");
+  await s1.save([c0]);
+  // Thẻ 2 chỉ nhận bản đồng bộ và ghi lại (dấu ghi mới), thẻ 1 sửa tin 2.
+  await s2.save([{ ...c0, msgs: [...c0.msgs] }]);
+  const c1 = { ...c0, msgs: [...head, m("user", "tin đã sửa", 5), m("ai", "đáp sửa", 6)] };
+  let r = await s1.save([c1]);
+  ok(r.status === "ok" && !r.merged && (await users()) === "gốc|tin đã sửa", "sửa tin: tin cũ không quay lại", r);
+  // Thẻ 2 nhắn thêm (chưa thấy bản sửa), thẻ 1 sửa tiếp: tin của thẻ 2 được giữ, tin thẻ 1 bỏ thì không.
+  await s2.save([{ ...c0, msgs: [...c0.msgs, m("user", "thẻ 2", 7), m("ai", "đáp 2", 8)] }]);
+  const c2 = { ...c0, msgs: [...head, m("user", "sửa lần hai", 9), m("ai", "đáp", 10)] };
+  r = await s1.save([c2]);
+  ok(r.merged?.length === 1 && (await users()) === "gốc|thẻ 2|sửa lần hai",
+    "sửa lần nữa khi thẻ kia vừa nhắn thêm: giữ tin thẻ kia, hai tin đã sửa đi không quay lại", await users());
+  // Hoàn tác (tin cũ quay lại ở trang): thôi coi là đã bỏ.
+  await s2.save([{ ...c0, msgs: [...c0.msgs, m("user", "thẻ 2b", 11), m("ai", "đáp", 12)] }]);
+  r = await s1.save([{ ...c0, msgs: [...c0.msgs] }]);
+  ok((await users()) === "gốc|tin cũ|thẻ 2b", "hoàn tác: tin quay lại, tin của thẻ kia vẫn giữ", await users());
+  t1.close(); t2.close();
+}
+
 console.log(`\n${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);

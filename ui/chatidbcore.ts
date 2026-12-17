@@ -2,7 +2,7 @@
 // (tests/api/chatidb.test.mjs). Kho thật và bản dự phòng localStorage ở ui/chatidb.ts.
 // Mỗi đoạn chat là một bản ghi thân (chuỗi serialChat) kèm một dòng chỉ mục nhỏ: thanh bên chỉ đọc chỉ mục, thân đọc khi mở.
 import type { Chat } from "./store";
-import { dropsUserMsgs, mergeChats, type MergeChat } from "../shared/chatmerge";
+import { mergeChats, userKeys, withoutTurns, type MergeChat } from "../shared/chatmerge";
 import { hashOf, lastTime, serialChat } from "./chatsynccore";
 
 /** Tên cơ sở dữ liệu IndexedDB của một tài khoản (đăng xuất kèm xóa thiết bị thì xóa đúng cơ sở này, userscope.ts). */
@@ -24,15 +24,31 @@ export type IdxRow = {
   ver?: string;
 };
 
+/** Tin người dùng của bản trước (khóa keys) mà bản now không còn: người viết now đã bỏ chúng. */
+export function cutSince(keys: readonly string[] | undefined, now: Chat): string[] {
+  if (!keys?.length) return [];
+  const left = new Set(userKeys(now.msgs));
+  return keys.filter((k) => !left.has(k));
+}
+
 /**
  * Trang sắp ghi bản s đè lên bản stored mà thẻ khác vừa ghi. Bản stored có tin người dùng mà s không có thì trả bản
  * gộp (thẻ kia có thể đã đóng trước khi đẩy lên máy chủ, đây là nơi duy nhất còn tin đó); null: ghi s như thường.
  * live: câu trả lời cuối của s đang chạy.
+ * cut: tin người viết s đã bỏ (sửa lại tin, thử lại từ tin trước); otherCut: tin người viết stored đã bỏ. Bên kia còn
+ * giữ những tin đó không có nghĩa là cần cứu (nó chỉ chưa thấy lần sửa), nên không bao giờ đưa chúng trở lại: không
+ * mất tin, cũng không làm tin đã sửa sống lại.
  */
-export function rescue(s: string, stored: string, live = false): string | null {
+export function rescue(
+  s: string, stored: string, live = false, cut: readonly string[] = [], otherCut: readonly string[] = [],
+): string | null {
   try {
-    const mine = JSON.parse(s) as Chat, other = JSON.parse(stored) as Chat;
-    if (!Array.isArray(mine.msgs) || !Array.isArray(other.msgs) || !dropsUserMsgs(other, mine)) return null;
+    const a = JSON.parse(s) as Chat, b = JSON.parse(stored) as Chat;
+    if (!Array.isArray(a.msgs) || !Array.isArray(b.msgs)) return null;
+    const mine = otherCut.length ? { ...a, msgs: withoutTurns(a.msgs, new Set(otherCut)) } : a;
+    const other = cut.length ? { ...b, msgs: withoutTurns(b.msgs, new Set(cut)) } : b;
+    const have = new Set(userKeys(mine.msgs));
+    if (mine.msgs.length === a.msgs.length && !userKeys(other.msgs).some((k) => !have.has(k))) return null;
     const both = mergeChats(mine as MergeChat, other as MergeChat, { users: [], cut: [] }, { live });
     return both && serialChat(both);
   } catch { return null; } // bản trong kho hỏng: không có gì để cứu, ghi bản của trang
