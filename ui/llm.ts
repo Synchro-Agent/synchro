@@ -93,7 +93,10 @@ export type RunEv = { seq: number; at: number; kind: string; text: string };
 // Kết quả phụ của một lượt (skill, tệp, dấu vết…) ghi thẳng vào meta của lượt đó: nhiều đoạn chat chạy cùng lúc không lẫn kết quả của nhau
 // (các hàm take…() đọc biến dùng chung, chỉ an toàn khi mỗi lúc một lượt).
 export type RunMeta = { skills: SkillUse[]; libs: LibUse[]; files: OutFile[]; trace: TraceItem[]; steer: string[]; cancelled: boolean; route: string | null; routeTask?: string; sources: KbSource[]; webs: { title: string; url: string }[]; switched?: string; keyNote?: string };
-type RunCb = { onProgress?: (text: string) => void; onDelta?: (text: string) => void; onRun?: (id: string) => void; onEvent?: (e: RunEv) => void; conv?: number | string; meta?: Partial<RunMeta> };
+type RunCb = {
+  onProgress?: (text: string) => void; onDelta?: (text: string) => void; onRun?: (id: string) => void;
+  onEvent?: (e: RunEv) => void; conv?: number | string; meta?: Partial<RunMeta>; extra?: Record<string, unknown>;
+};
 // Tin nhắn thêm tới lúc model đã ở bước trả lời cuối (chưa ghép được): trả về để gửi thành lượt tiếp theo (đọc một lần).
 let lastSteer: string[] = [];
 export const takeSteer = () => { const s = lastSteer; lastSteer = []; return s; };
@@ -188,7 +191,13 @@ async function absorb(j: Record<string, any>, cb: RunCb = {}): Promise<string> {
   for (let n = 0; j.approval && n < 20; n++) {
     const calls = (j.approval.calls ?? []) as ApprovalCall[];
     const ans: ApprovalAnswer = approver ? await approver(calls, cb.conv).catch(() => ({ decisions: {} })) : { decisions: {} };
-    const r2 = await postTurn(LLM_ENDPOINT, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ resume: j.approval.id, decisions: ans.decisions, ...(ans.inputs && Object.keys(ans.inputs).length ? { inputs: ans.inputs } : {}), async: true }) });
+    const inputs = ans.inputs && Object.keys(ans.inputs).length ? ans.inputs : undefined;
+    // conv: máy chủ ghi lượt chạy tiếp vào đúng đoạn chat (xóa đoạn chat thì dừng và xóa cả lượt đó); incognito: lượt
+    // của đoạn chat ẩn danh không được giữ lại như lượt thường.
+    const body = { resume: j.approval.id, decisions: ans.decisions, inputs, async: true,
+      conv: cb.conv === undefined ? undefined : String(cb.conv), incognito: cb.extra?.incognito === true || undefined };
+    const r2 = await postTurn(LLM_ENDPOINT,
+      { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     if (!r2.ok) { const e = await r2.json().catch(() => ({})); throw new LLMError(e.error || `LLM ${r2.status}`, r2.status, e); }
     j = await r2.json();
     if (typeof j.run === "string") {
@@ -216,11 +225,11 @@ async function absorb(j: Record<string, any>, cb: RunCb = {}): Promise<string> {
 }
 
 /** Mở lại một lượt đang chạy (sau khi tải lại trang): chờ kết quả rồi trả lời như callLLM. */
-export async function attachRun(id: string, onProgress?: (text: string) => void, onDelta?: (text: string) => void, onEvent?: (e: RunEv) => void, meta?: Partial<RunMeta>, conv?: number | string): Promise<string> {
+export async function attachRun(id: string, cb: RunCb = {}): Promise<string> {
   lastSkills = []; lastFiles = []; lastLibs = [];
-  const { http, result } = await waitRun(id, onProgress, onDelta, onEvent);
+  const { http, result } = await waitRun(id, cb.onProgress, cb.onDelta, cb.onEvent);
   if (http < 200 || http >= 300) throw new LLMError(String(result.error || `LLM ${http}`), http, result);
-  return absorb(result, { onProgress, onDelta, onEvent, meta, conv });
+  return absorb(result, cb);
 }
 
 type CallOpts = {

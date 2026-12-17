@@ -1,5 +1,12 @@
 // Bản dịch cho Dự án, Autopilot, Giọng nói, Kho kỹ năng, Cài đặt và Synchro Code (bổ sung vào i18n-dict.ts).
 export const FX_VI2EN: Record<string, string> = {
+  "Tin này chưa được gửi vì trang đóng khi tệp còn đang tải lên. Hãy đính kèm lại tệp rồi gửi.":
+    "This message was not sent because the page closed while a file was still uploading. " +
+    "Attach the file again and send.",
+  "Trang đóng trước khi câu trả lời kịp bắt đầu. Bấm Thử lại để gửi lại.":
+    "The page closed before the reply could start. Press Retry to send it again.",
+  "Câu trả lời này xong thì Synchro gửi tin của bạn kèm tệp và lựa chọn đã thêm.":
+    "Synchro will send your message with its files and selections when this reply finishes.",
   "Model chưa đọc được": "Not readable by models",
   "Không trích được chữ từ tệp này nên model không đọc được": "No text could be extracted from this file, so models can't read it",
   "Chưa đọc được danh sách file.": "Couldn't read the file list.",
