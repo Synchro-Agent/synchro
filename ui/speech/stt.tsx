@@ -263,7 +263,8 @@ function Live({ say, lang, keyterms, onSaved }: { say: (m: string) => void; lang
     setSt("off");
   };
   const start = async () => {
-    last.current?.ac.abort();
+    // Vừa dừng đã bật lại: lần trước còn chờ câu cuối. Đóng nó ngay nhưng giữ chữ đang nghe dở làm câu chốt.
+    last.current?.x?.stop(true);
     const r: Run = { ac: new AbortController(), free: takeMic(() => halt(true)) };
     run.current = r;
     // Bản trước đã lưu thì bắt đầu bản mới; chưa lưu thì chép tiếp vào đó, không xóa lời người dùng chưa kịp lưu.

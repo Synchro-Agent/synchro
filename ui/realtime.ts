@@ -35,10 +35,9 @@ export async function startRealtime(opts: {
     rate: 24000, signal: opts.signal,
     lost: () => end("Micro vừa bị ngắt (bị rút ra hoặc bị chặn quyền)."),
   });
-  const ctx = mic.ctx!;
-  const src = ctx.createMediaStreamSource(mic.stream);
+  const ctx = mic.ctx!, src = mic.src!;
   const micAn = ctx.createAnalyser(); micAn.fftSize = 512; src.connect(micAn);
-  const port = await tapMic(mic, src);
+  const port = await tapMic(mic);
   const outGain = ctx.createGain();
   const outAn = ctx.createAnalyser(); outAn.fftSize = 512;
   outGain.connect(outAn); outAn.connect(ctx.destination);

@@ -238,10 +238,9 @@ export function VoiceOrb({ hue = 0, level, idle = 0.06, className, style }: { hu
 // micro đóng ngay, nơi gọi không cần đợi hàm này trả về mới tắt được.
 export async function startMicLevel(out: LevelRef, sensitivity = 1.5, signal?: AbortSignal): Promise<() => void> {
   const mic = await openMic({ audio: { echoCancellation: true, noiseSuppression: true }, rate: 0, signal });
-  const ctx = mic.ctx!;
+  const ctx = mic.ctx!, src = mic.src!;
   const an = ctx.createAnalyser();
   an.fftSize = 512; an.smoothingTimeConstant = 0.3; an.minDecibels = -90; an.maxDecibels = -10;
-  const src = ctx.createMediaStreamSource(mic.stream);
   src.connect(an);
   const data = new Uint8Array(an.frequencyBinCount);
   let raf = 0;

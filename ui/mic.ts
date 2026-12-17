@@ -5,7 +5,10 @@
 
 /** other: nơi khác vừa dùng micro; page: trang đóng hoặc bị ẩn đi; signout: đăng xuất, phiên hết hạn. */
 export type MicWhy = "other" | "page" | "signout";
-export type Mic = { stream: MediaStream; ctx: AudioContext | null; close: () => void };
+/** src: luồng micro đã nối vào ctx; chỉ có khi mở kèm AudioContext. */
+export type Mic = {
+  stream: MediaStream; ctx: AudioContext | null; src: MediaStreamAudioSourceNode | null; close: () => void;
+};
 
 const open = new Set<Mic>();
 let owner: ((why: MicWhy) => void) | null = null;
@@ -44,7 +47,7 @@ export async function openMic(
   const stream = await navigator.mediaDevices.getUserMedia({ audio: o.audio ?? true });
   const tracks = stream.getTracks();
   const m: Mic = {
-    stream, ctx: null,
+    stream, ctx: null, src: null,
     close: () => {
       if (!open.delete(m)) return;
       signal?.removeEventListener("abort", m.close);
@@ -66,6 +69,9 @@ export async function openMic(
     m.ctx = o.rate ? new Ctx({ sampleRate: o.rate }) : new Ctx();
     if (m.ctx.state === "suspended") await m.ctx.resume();
     if (!open.has(m)) throw gone();
+    // Nối ở đây để lỗi cũng đóng micro: Firefox từ chối nối khi tần số của AudioContext khác tần số của máy, và lỗi đó
+    // từng bay thẳng ra nơi gọi trong khi micro vẫn mở.
+    m.src = m.ctx.createMediaStreamSource(stream);
     return m;
   } catch (e) {
     m.close();
@@ -76,14 +82,14 @@ export async function openMic(
 const CAP = `class Cap extends AudioWorkletProcessor { process(i) { const c = i[0] && i[0][0];
   if (c) this.port.postMessage(c.slice(0)); return true; } } registerProcessor("cap", Cap);`;
 /** Nối bộ lấy mẫu (Float32 từng khối) vào luồng micro. Lỗi thì đóng micro rồi mới ném. */
-export async function tapMic(m: Mic, src: AudioNode): Promise<MessagePort> {
+export async function tapMic(m: Mic): Promise<MessagePort> {
   const ctx = m.ctx!;
   const url = URL.createObjectURL(new Blob([CAP], { type: "application/javascript" }));
   try {
     await ctx.audioWorklet.addModule(url);
     if (!open.has(m)) throw gone();
     const cap = new AudioWorkletNode(ctx, "cap");
-    src.connect(cap);
+    m.src!.connect(cap);
     return cap.port;
   } catch (e) {
     const was = open.has(m);

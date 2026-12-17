@@ -47,7 +47,7 @@ export async function startScribe(
     lost: () => finish("Micro vừa bị ngắt (bị rút ra hoặc bị chặn quyền). Lời đã chép vẫn còn."),
   });
   const ctx = mic.ctx!;
-  const port = await tapMic(mic, ctx.createMediaStreamSource(mic.stream));
+  const port = await tapMic(mic);
   const rate = ctx.sampleRate;
   const q = new URLSearchParams({ model_id: "scribe_v2_realtime", token, audio_format: `pcm_${rate}`, commit_strategy: "vad", vad_silence_threshold_secs: "0.8" });
   // Tự nhận ngôn ngữ: câu chốt kèm language_code chỉ có ở bản có mốc thời gian, nên lấy câu chốt từ bản đó (bỏ bản không có mốc để không gửi hai lần).

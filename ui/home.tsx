@@ -28,6 +28,7 @@ import { deltaSink } from "./deltasink";
 import { applyEvent, QueueChips, type Queued, type RunEv } from "./worklog";
 import { startScribe, type Scribe } from "./scribe";
 import { openMic, releaseMics, takeMic } from "./mic";
+import { dictate } from "./dictate";
 import type { AuthUser, Providers } from "./auth";
 import { VerifyBanner } from "./verifybanner";
 import { WorkBar, type PageTools } from "./workbar";
@@ -193,7 +194,7 @@ function MicPicker({ say, rec, onMic }: { say: Say; rec: boolean; onMic: () => v
         if (ac.signal.aborted) return;
         setDevs(list);
         const an = mic.ctx!.createAnalyser(); an.fftSize = 512;
-        mic.ctx!.createMediaStreamSource(mic.stream).connect(an);
+        mic.src!.connect(an);
         const buf = new Uint8Array(an.fftSize);
         const tick = () => {
           an.getByteTimeDomainData(buf);
@@ -493,7 +494,7 @@ function PlanNote({ pv }: { pv: ProviderInfo }) {
 
 type Rec = {
   lang: string; interimResults: boolean; continuous: boolean;
-  onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+  onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void;
   onerror: (e: { error: string }) => void; onend: () => void; start: () => void; stop: () => void; abort: () => void;
 };
 /** Một lần đọc chính tả trong ô soạn tin: Scribe (x) hoặc nhận dạng của trình duyệt (sr). */
@@ -524,6 +525,9 @@ const Composer = memo(function Composer(p: {
   const { onSend, busy, onStop, dock, say, files, setFiles, model, setModel, openUpload } = p;
   const fm = useFileMenu(say);
   const [v, setV] = useState("");
+  // Chữ mới nhất của ô, kể cả lần ghi vừa xong mà React chưa vẽ lại (câu chốt và câu tạm rỗng tới liền nhau).
+  const vNow = useRef(v);
+  vNow.current = v;
   const [foc, setFoc] = useState(false);
   const [menu, setMenu] = useState(false);
   // Tìm web và bộ nhớ: lưu theo người dùng, gửi kèm mỗi lượt chat.
@@ -771,14 +775,14 @@ const Composer = memo(function Composer(p: {
     dict.current = d;
     const over = () => { if (dict.current === d) { dict.current = null; d.free(); setRec(false); } };
     const lang = VOICE_LANG[vlang] ?? "vi-VN";
-    const base = v.trim() ? v.trimEnd() + " " : "";
-    let said = "";
+    const words = dictate();
+    const write = (s: string) => { vNow.current = s; setV(s); };
     setRec(true);
     try {
       // Không đặt ngôn ngữ: ElevenLabs tự nhận, nói tiếng nào chép tiếng đó (kể cả đổi tiếng giữa chừng).
       const s = await startScribe({ signal: d.ac.signal }, {
-        onPartial: (t) => setV(base + said + t),
-        onCommit: (t) => { said += t + " "; setV(base + said); },
+        onPartial: (t) => write(words.partial(vNow.current, t)),
+        onCommit: (t) => write(words.commit(vNow.current, t)),
         onError: (m) => say(m),
         onClose: over,
       });
@@ -787,7 +791,7 @@ const Composer = memo(function Composer(p: {
     } catch (e) {
       if (d.ac.signal.aborted) return;
       console.warn("[mic] không mở được để đọc chính tả:", (e as Error).message);
-      over();
+      over(); d.ac.abort();
       return say("Không mở được micro: hãy cho phép Synchro dùng micro");
     }
     const SR = (window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition;
@@ -798,8 +802,13 @@ const Composer = memo(function Composer(p: {
     const r = new SR();
     // continuous: nghe tiếp qua các khoảng nghỉ, tới khi người dùng bấm dừng (hoặc trình duyệt tự kết thúc).
     r.lang = lang; r.interimResults = true; r.continuous = true;
+    // finals: số câu trình duyệt đã chốt và đã ghi vào ô.
+    let finals = 0;
     r.onresult = (e) => {
-      if (!d.ac.signal.aborted) setV(base + Array.from(e.results).map((x) => x[0].transcript).join(""));
+      if (d.ac.signal.aborted) return;
+      const all = Array.from(e.results), done = all.filter((x) => x.isFinal).map((x) => x[0].transcript.trim());
+      for (; finals < done.length; finals++) if (done[finals]) write(words.commit(vNow.current, done[finals]));
+      write(words.partial(vNow.current, all.filter((x) => !x.isFinal).map((x) => x[0].transcript).join("").trim()));
     };
     r.onerror = (e) => { const m = REC_ERR[e.error]; if (m) say(m); };
     r.onend = over;
@@ -837,21 +846,24 @@ const Composer = memo(function Composer(p: {
   const shot = async () => {
     setMenu(false);
     if (!navigator.mediaDevices?.getDisplayMedia) return say("Trình duyệt này không hỗ trợ chụp màn hình");
+    let stream: MediaStream | null = null;
+    // Lỗi ở bước nào cũng phải thôi chia sẻ màn hình, không để trình duyệt báo "đang chia sẻ" mãi.
+    const off = () => { stream?.getTracks().forEach((t) => t.stop()); stream = null; };
     try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
       const vid = document.createElement("video");
       vid.srcObject = stream; vid.muted = true; await vid.play();
       await new Promise((r) => setTimeout(r, 300));
       const c = document.createElement("canvas");
       c.width = vid.videoWidth; c.height = vid.videoHeight;
       c.getContext("2d")!.drawImage(vid, 0, 0);
-      stream.getTracks().forEach((t) => t.stop());
+      off();
       const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/png"));
       if (!blob) return say("Không chụp được màn hình");
       const d = new Date(), name = `Ảnh chụp màn hình ${String(d.getHours()).padStart(2, "0")}.${String(d.getMinutes()).padStart(2, "0")}.${String(d.getSeconds()).padStart(2, "0")}.png`;
       const note = attach([new File([blob], name, { type: "image/png" })]);
       if (!note) say("Đã đính kèm ảnh chụp màn hình");
-    } catch (e) { if ((e as Error).name !== "NotAllowedError") say("Không chụp được màn hình"); }
+    } catch (e) { if ((e as Error).name !== "NotAllowedError") say("Không chụp được màn hình"); } finally { off(); }
   };
 
   const plus = (

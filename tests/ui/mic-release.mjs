@@ -249,6 +249,18 @@ const CASES = {
     await open();
     ok((await word()).includes("Xin chào Synchro"), "chữ đã đọc còn trong bản nháp", await word());
   },
+  "đọc chính tả: gõ ngay sau khi bấm dừng": async () => {
+    await click(".mic-main");
+    await need(`document.querySelector(".composer textarea").value.includes("Synchro")`, "chữ đọc vào ô soạn");
+    await click(".mic-main");
+    await ev(`(() => { const e = document.querySelector(".composer textarea"); e.focus();
+      e.setSelectionRange(e.value.length, e.value.length); })()`);
+    await P("Input.insertText", { text: " GO-TAY" });
+    await sleep(1500);
+    const w = await word();
+    ok(w.includes("GO-TAY") && w.includes("Synchro"), "chữ tự gõ không bị lời nghe được ghi đè", w);
+    await quiet("bấm dừng");
+  },
   "đọc chính tả: bấm lại khi đang chờ quyền": async () => {
     await ev(`window.__mic.gate(true)`);
     await click(".mic-main");
