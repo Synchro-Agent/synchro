@@ -63,8 +63,9 @@ const skip = !up ? `Synchro giả lập làn 2 chưa chạy ở ${BASE}` : !exis
 test("mỗi phiên qua trajectoryMetrics của Prism ra đúng token, thời gian, cỡ ngữ cảnh", { skip }, async () => {
   const cookie = await login("admin@synchro.test", "synchro-mock-123");
   const uid = sql("SELECT id FROM users WHERE email = ?", "admin@synchro.test")[0].id;
-  const rows = sql(`SELECT sid, model, input, output, cache_read, cache_write, think, ms, ttft FROM code_usage
-    WHERE user_id = ? AND sub = '' ORDER BY id`, uid);
+  const rows = sql(`SELECT sid, model, input, output, cache_read, cache_write, think, ms, ttft FROM code_usage u
+    WHERE user_id = ? AND sub = '' AND EXISTS (SELECT 1 FROM code_sessions s
+      WHERE s.user_id = u.user_id AND s.id = u.sid AND s.deleted = 0) ORDER BY id`, uid);
   const sids = [...new Set(rows.map((r) => r.sid))];
   assert.ok(sids.length, "tài khoản quản trị giả lập phải có ít nhất một lượt /code");
   assert.ok(rows.some((r) => r.ms !== null), "có ít nhất một lời gọi đã đo thời gian (chạy một lượt /code mới)");
@@ -86,7 +87,10 @@ test("mỗi phiên qua trajectoryMetrics của Prism ra đúng token, thời gia
     // Mỗi lời gọi: tới chữ đầu tiên + thời gian sinh = cả lời gọi (làm tròn mili giây ở mỗi lời gọi).
     assert.ok(Math.abs(m.modelSeconds - sum((r) => r.ms ?? 0) / 1000) < 1e-6 * (timed.length + 1),
       `${at}: tổng giây model ${m.modelSeconds}`);
-    if (timed.length && own.every((r) => r.ms !== null)) assert.ok(m.tps > 0, `${at}: có token/giây`);
+    // Prism bỏ lời gọi nhanh tới mức không đáng tin (model giả lập trả lời trong vài mili giây) và đếm riêng số đó.
+    if (timed.length && own.every((r) => r.ms !== null)) {
+      assert.ok(m.tps > 0 || (m.excludedTiming > 0 && m.excludedTiming === m.requests), `${at}: có token/giây`);
+    }
     const ttft = own.filter((r) => r.ttft !== null);
     if (ttft.length) assert.ok(m.ttftSeconds > 0, `${at}: có thời gian tới chữ đầu tiên`);
     else assert.equal(m.ttftSeconds, null, `${at}: không lời gọi nào chảy dần thì không có thời gian tới chữ đầu tiên`);

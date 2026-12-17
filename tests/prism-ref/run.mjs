@@ -210,14 +210,17 @@ async function transportBindings(tab, since) {
 
 /** Đợi trang đứng yên: tập biến __ag*, số phần tử theo lớp .ag-cs-*, số thẻ <style> và chữ của bảng Home Studio không
  *  đổi trong 8 giây (các kênh sau Ch1 và số liệu về trễ vài giây; daemon có bộ đệm mức dùng trên đĩa thì nhanh hơn). */
-async function quiet(tab, ms = 120000) {
+async function quiet(tab, ms = 300000) {
   const key = `[Object.getOwnPropertyNames(window).filter((n) => n.startsWith('__ag')).length,
     document.querySelectorAll('[class*="ag-cs-"]').length, document.querySelectorAll('style').length,
     document.querySelector('.ag-cs-home-panel')?.innerText ?? ''].join()`;
   let last = "", since = Date.now();
   const t0 = Date.now();
-  // Ô thống kê còn khung chờ (data-skeleton) là số liệu chưa về: /code có số thật nên đợi tới khi có.
-  const loading = `location.pathname === '/code' && !!document.querySelector('.ag-cs-home-panel [data-skeleton]')`;
+  // Ô thống kê còn khung chờ (data-skeleton) hay chưa có dòng phụ là số liệu chưa về: /code có số thật nên đợi tới khi
+  // có (Prism đọc lần lượt từng phiên, mà máy chủ phát triển mất khoảng 0,25 giây mỗi yêu cầu).
+  const loading = `location.pathname === '/code' && !!document.querySelector('.ag-cs-home-panel')
+    && (!!document.querySelector('.ag-cs-home-panel [data-skeleton]')
+      || !document.querySelector('.ag-cs-home-panel .ag-cs-home-stat-sub'))`;
   while (Date.now() - t0 < ms && Date.now() - since < 8000) {
     const cur = await tab.ev(key);
     if (await tab.ev(loading)) since = Date.now();

@@ -105,8 +105,10 @@ try {
   ok(picked[0].startsWith("Gemini 4 Argon") && picked[1] === "2" && picked[2] === "Trung bình" && picked[3] === "true",
     "đổi sang Gemini 4 Argon: thanh có ba mức, đang ở Trung bình, hàng được đánh dấu chọn", picked);
 
-  // Thứ tự con của nút chọn (periodic-picker): [ảnh biểu tượng, huy hiệu (nếu có), nhãn, mũi tên].
-  const kids = await t.ev(`[...${TRIGGER}.children].map((e) => e.matches('[data-testid="model-selector-icon"]') ? 'icon'
+  // Thứ tự con của nút chọn (periodic-picker): [ảnh biểu tượng, huy hiệu (nếu có), nhãn, mũi tên]. Chỉ tính phần tử
+  // đang hiện: nút còn một biểu tượng riêng cho màn hẹp, ẩn ở cỡ này.
+  const kids = await t.ev(`[...${TRIGGER}.children].filter((e) => e.getClientRects().length)
+    .map((e) => e.matches('[data-testid="model-selector-icon"]') ? 'icon'
     : e.classList.contains('ag-pp-mini-keycap') ? 'badge' : e.tagName === 'svg' ? 'chevron'
     : e.classList.contains('min-w-0') ? 'label' : e.tagName)`);
   ok(kids[0] === "icon" && kids.at(-1) === "chevron" && kids.at(-2) === "label"

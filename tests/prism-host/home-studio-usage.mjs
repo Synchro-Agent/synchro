@@ -51,10 +51,12 @@ const up = await fetch(BASE + "/api/models")
   .then(() => true, (e) => { console.warn("[home-studio] máy giả lập không trả lời:", e.message); return false; });
 const skip = !up ? `Synchro giả lập làn 2 chưa chạy ở ${BASE}` : !existsSync(DB) ? `không có ${DB}` : false;
 
-/** Số cộng thẳng từ code_usage của tài khoản quản trị (đúng định nghĩa của Prism: total = vào + cache + ra). */
+/** Số cộng thẳng từ code_usage của tài khoản quản trị (đúng định nghĩa của Prism: total = vào + cache + ra). Phiên đã
+ *  xóa không còn trong danh sách hội thoại, nên cũng không tính ở đây. */
 function fromDb(uid, nameOf) {
-  const rows = sql(`SELECT sid, sub, at, model, input, output, cache_read, cache_write FROM code_usage
-    WHERE user_id = ?`, uid);
+  const rows = sql(`SELECT sid, sub, at, model, input, output, cache_read, cache_write FROM code_usage u
+    WHERE user_id = ? AND EXISTS (SELECT 1 FROM code_sessions s
+      WHERE s.user_id = u.user_id AND s.id = u.sid AND s.deleted = 0)`, uid);
   const tot = (r) => r.input + r.output + r.cache_read + r.cache_write;
   const sum = (rs, f) => rs.reduce((a, r) => a + f(r), 0);
   const byModel = {};
