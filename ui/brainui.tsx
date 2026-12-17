@@ -26,7 +26,11 @@ import { Spinner } from "./spinner";
 
 type Kind = "hub" | "about" | "model" | "chat" | "code" | "topic" | "entity" | "map" | "index" | "log" | "skill" | "connector" | "note" | "daily" | "rule" | "ghost" | "tag";
 type GNode = { id: string; title: string; kind: Kind; tags: string[]; created: number; links: number; aliases?: string[]; pinned?: boolean };
-type Stats = { notes: number; links: number; chats: number; topics: number; entities: number; maps: number; pending: number; failed?: number; learnError?: string | null; memories: number; learnedAt: number | null; gardenAt: number | null };
+type Stats = { notes: number; links: number; chats: number; topics: number; entities: number; maps: number;
+  pending: number; failed?: number; learnError?: string | null; memories: number; learnedAt: number | null;
+  gardenAt: number | null;
+  /** Gói hãng từ chối đăng nhập (tên hiện cho người dùng); halted: không còn gói nào khác để học thay. */
+  relogin?: { plans: string[]; halted: boolean } };
 type Graph = { nodes: GNode[]; edges: { s: string; t: string }[]; stats: Stats; cfg: { gen: boolean; sens: boolean; autoIns: boolean } };
 type Fact = { t: string; src?: string; at: number };
 type NoteData = {
@@ -992,7 +996,11 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
   );
   const failed = s?.failed ?? 0;
   const relearn = () => { setRelearning(true); void fetch("/api/brain/distill", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ retry: true }) }).then(() => load()).catch(() => {}).finally(() => setRelearning(false)); };
-  const status = !s ? "" : s.pending ? tf("Đang học {n} đoạn chat", { n: s.pending }) : s.learnedAt ? tf("Đã học lúc {time}", { time: timeStr(s.learnedAt) }) : tr("Chưa học đoạn chat nào");
+  const off = s?.relogin?.plans.length ? s.relogin : null;
+  const busy = !!s?.pending && !off?.halted;
+  const status = !s ? "" : off?.halted ? tr("Tạm dừng học")
+    : s.pending ? tf("Đang học {n} đoạn chat", { n: s.pending })
+    : s.learnedAt ? tf("Đã học lúc {time}", { time: timeStr(s.learnedAt) }) : tr("Chưa học đoạn chat nào");
   const statusTip = s?.learnedAt ? tf("Lần học gần nhất: {time}, {date}. Synchro tự học sau mỗi đoạn chat.", { time: timeStr(s.learnedAt), date: dateStr(s.learnedAt) }) : tr("Synchro tự học sau mỗi đoạn chat.");
   const byLinks = (a: GNode, b: GNode) => b.links - a.links || a.title.localeCompare(b.title, "vi");
   // Ô tìm nhanh: gõ để tìm (có toán tử), ↑ ↓ để chọn, Enter để mở, Esc để đóng; chưa gõ thì hiện các ghi chú vừa mở.
@@ -1045,7 +1053,9 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
               </div>
             )}
           </div>
-          <span className={`bw-status ${s?.pending ? "busy" : ""}`} data-tip={statusTip}>{s?.pending ? <span className="bw-pulse" /> : <span className="bw-dot" />}<span className="bw-status-t">{status}</span></span>
+          <span className={`bw-status ${busy ? "busy" : ""}`} data-tip={statusTip}>
+            <span className={busy ? "bw-pulse" : "bw-dot"} /><span className="bw-status-t">{status}</span>
+          </span>
           {/* Học lỗi (gói hết hạn, hết hạn mức): nói ra thay vì để "Đã học lúc…" trông như đã cập nhật đủ. */}
           {failed > 0 && <span className="bw-failed" data-tip={s?.learnError ? tf("Lỗi gần nhất: {learnError}", { learnError: s.learnError }) : undefined}><I.Alert size={13} /><span>{tf("Chưa học được {n} đoạn chat", { n: failed })}</span><button className="lnk" disabled={relearning} onClick={relearn}>{relearning ? trc("Đang học…", "bộ não") : trc("Học lại", "bộ não")}</button></span>}
           {tab === "note" && <button className={`icon-btn bw-rt ${narrow() ? (side === "right" ? "on" : "") : rightOff ? "" : "on"}`} aria-label={tr("Liên kết của ghi chú")} data-tip={narrow() ? undefined : rightOff ? tr("Hiện liên kết của ghi chú") : tr("Ẩn liên kết của ghi chú")}
@@ -1053,7 +1063,19 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
           {workbar}
         </div>
       </header>
-      {notice && <div className="bw-note">{notice}</div>}
+      {(notice || off) && <div className="bw-note">
+        {off && <div className="verify-banner" role="status">
+          <I.Alert size={15} />
+          <span style={{ flex: "1 1 240px", minWidth: 0 }}>{off.halted
+            ? tf(
+             "Phiên đăng nhập gói {name} đã hết hiệu lực nên bộ não tạm dừng học và sẽ học tiếp khi bạn đăng nhập lại.",
+              { name: off.plans.join(", ") })
+            : tf("Phiên đăng nhập gói {name} đã hết hiệu lực. Bộ não đang học bằng gói khác của bạn.",
+              { name: off.plans.join(", ") })}</span>
+          <button className="btn sm" onClick={() => app.openSettings?.("Providers")}>{tr("Đăng nhập lại")}</button>
+        </div>}
+        {notice}
+      </div>}
       <aside className="bw-left" aria-label={tr("Khám phá bộ não")}>
         {!g ? (loadErr
           ? <div className="us-empty" role="alert"><span>{tr("Không tải được Bộ não.")}</span>

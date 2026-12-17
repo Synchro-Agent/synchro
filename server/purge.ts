@@ -38,6 +38,7 @@ export function purgeRows(uid: string) {
       }
     }
     d.prepare("DELETE FROM settings WHERE key = ?").run(`mem:${uid}`);
+    d.prepare("DELETE FROM settings WHERE key = ?").run(`bg_pause:${uid}`);
     // Dữ liệu chung người này ghi trong ứng dụng của người khác thuộc về ứng dụng đó: chỉ bỏ dấu "ai ghi".
     try { d.prepare("UPDATE app_data SET updated_by = '' WHERE updated_by = ?").run(uid); } catch { /* chưa có bảng */ }
     // Nhật ký bảo mật giữ lại sự kiện nhưng bỏ email, IP; riêng dòng "đã xóa tài khoản" giữ email để quản trị viên đối chiếu khi có khiếu nại.

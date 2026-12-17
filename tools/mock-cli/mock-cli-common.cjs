@@ -153,6 +153,23 @@ function mockOrchestra(prompt) {
   return null;
 }
 function mockBrain(prompt) {
+  const r = brainReply(prompt);
+  if (r === null || !r.startsWith("{")) return r;
+  // Model viết JSON sai cú pháp. [mock:badjson]: khóa không có ngoặc kép, dư dấu phẩy (sửa được); [mock:cutjson]: bị
+  // cắt giữa chừng ở lần đầu, hỏi lại thì đúng; [mock:nojson]: lần nào cũng bị cắt.
+  if (prompt.includes("[mock:badjson]")) {
+    return "Đây là kết quả {đã xong}:\n```json\n" + r.replace(/"(\w+)":/g, "$1:").replace(/\}$/, ",}") + "\n```";
+  }
+  if (prompt.includes("[mock:nojson]") || (prompt.includes("[mock:cutjson]") && !prompt.includes("<json_retry>"))) {
+    return r.slice(0, Math.floor(r.length * 0.6));
+  }
+  return r;
+}
+function brainReply(prompt) {
+  // Kế hoạch Autopilot (server/automate.ts) với khóa trần và dư dấu phẩy, như model rẻ hay viết.
+  if (prompt.includes("[mock:badplan]")) {
+    return `{title: "Tin công nghệ", schedule: {kind: "weekly", time: "07:30", weekday: 1,}, prompt: "Tóm tắt tin",}`;
+  }
   const orch = mockOrchestra(prompt);
   if (orch) return orch;
   const sg = mockSkillGen(prompt);
