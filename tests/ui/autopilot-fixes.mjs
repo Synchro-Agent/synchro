@@ -13,6 +13,8 @@ import os from "node:os";
 import path from "node:path";
 import { login, openChrome, sleep } from "../lib/cdp.mjs";
 
+// Bài này chạy trên một máy chủ giả lập đang chạy (tạo, chạy và xóa việc thật). Chỉ chạy trong QA, trỏ BASE vào bản
+// đang kiểm; mặc định là cổng của dev:mock trên máy này.
 const B = process.env.BASE ?? "http://localhost:3200";
 const SHOTS = process.env.SHOTS ?? path.join(os.tmpdir(), "synchro-ui", "autopilot-fixes");
 const TITLE = "Việc hẹn giờ (thử sửa lỗi)", LONG = "Việc chạy lâu (thử nút Dừng)";
@@ -28,9 +30,28 @@ const api = async (p, body, method = body ? "POST" : "GET") => {
   return r.json().catch(() => ({}));
 };
 const jobs = async (title) => ((await api("/api/tasks")).tasks ?? []).filter((x) => x.title === title);
+// Xóa việc của bài này và cả đoạn chat kết quả mà Autopilot ghi cho chúng (tên "<tên việc> · <ngày>"): xóa việc thì
+// Autopilot vẫn giữ kết quả, không dọn thì mỗi lần chạy để lại một đoạn chat trong tài khoản thử.
 const clear = async () => {
   const mine = (await Promise.all([TITLE, LONG].map(jobs))).flat();
   for (const x of mine) await api(`/api/tasks/${x.id}`, undefined, "DELETE");
+  const items = [];
+  for (let since = 0, more = true; more; ) {
+    const j = await api(`/api/chats?since=${since}`);
+    items.push(...(j.items ?? []));
+    more = !!j.more && j.next > since;
+    since = j.next ?? since;
+  }
+  const titleOf = (x) => {
+    // Nội dung hỏng: không phải đoạn chat của bài này.
+    try { return JSON.parse(x.data).title ?? ""; } catch { return ""; }
+  };
+  const ours = items.filter((x) => x.kind === "chat" && !x.deleted && x.data)
+    .filter((x) => [TITLE, LONG].some((n) => titleOf(x).startsWith(`${n} · `)));
+  if (ours.length) {
+    const del = ours.map((x) => ({ kind: "chat", id: x.id, upd: Date.now(), deleted: true }));
+    await api("/api/chats", { items: del }, "PUT");
+  }
 };
 await clear();
 
