@@ -48,7 +48,6 @@ import { ASK_EVENT } from "./askcard";
 import { fit as fitFloat } from "./floatfit";
 import { steerRun } from "./llm";
 import { attachRun, callLLM, olderDigest, cancelRun, LLMError, setActiveEffort, setActiveModel, setApprover, type ApprovalCall, type ApprovalAnswer, type RunMeta, type LibUse, type Decision, buildSystemPrompt, extractMemory, getRelevantContext, HISTORY_LIMIT, MEMORY_EVERY_N_USER_MSGS, type LLMMsg } from "./llm";
-import { ShareModal } from "./shareui";
 import { useBrainSync } from "./brainsync";
 import { countRender } from "./perfmark";
 import { resetUi, sameFields, selectChatMeta, selectCurChat, selectNeedKey, useChatState, useChatStore, useChats, usePanelUi, useSideUi } from "./chatstore.client";
@@ -102,7 +101,6 @@ import { BootSkeleton } from "./skeleton";
 import { resolveArt, type ArtVersion } from "../shared/vfs";
 import { criticKey, fixPatch, important, type CriticEntry, type Finding } from "../shared/critic";
 import { chatHistory, continuable, mixExtra } from "./history";
-import { DockMixer } from "./mixer";
 import { saveArtifacts } from "./artifactcard";
 import { GEN_IMG_EVENT } from "../shared/artgen";
 import { UsageRing } from "./usagering";
@@ -131,6 +129,13 @@ const ConnectorsPanel = lazyView(() => import("./connectorsui").then((m) => m.Co
 const ProjectsPage = lazyView(() => import("./projects").then((m) => m.ProjectsPage));
 // Danh sách model trong menu con của từng hãng (đội hình theo bậc): chỉ cần khi mở bộ chọn model, nạp trước lúc mở.
 const ProviderSub = lazyView(() => import("./modellist").then((m) => m.ProviderSub), null);
+// Hộp chia sẻ chỉ cần khi bấm Chia sẻ. Bàn trộn ngữ cảnh (cả bảng chọn, ước tính token) chỉ có khi đã mở một đoạn chat:
+// cả hai nằm ngoài tải đầu của trang chủ, nếu không JS tải đầu vượt ngân sách 350 KB gzip (tools/budget.mjs). Trong
+// lúc nạp, bàn trộn hiện đúng nút của nó lúc chưa có ước tính ("…"), nên ô soạn tin không xô lệch.
+const ShareModal = lazyView(() => import("./shareui").then((m) => m.ShareModal), null);
+const DockMixer = lazyView(() => import("./mixer").then((m) => m.DockMixer), () => <div className="cx-w">
+  <button className="cx-pill" aria-label={tr("Bàn trộn ngữ cảnh")} data-tip={tr("Ngữ cảnh gửi cho model")}>
+    <I.Gauge size={15} /><span data-notr>…</span></button></div>);
 const ProjectPage = lazyView(() => import("./projects").then((m) => m.ProjectPage));
 const Studio = lazyView(() => import("./studio").then((m) => m.Studio), null);
 // Chip thư mục, mục của menu + và menu Plugins chỉ có trong Synchro Desktop: trình duyệt thường không tải mã và CSS
