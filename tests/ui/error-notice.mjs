@@ -60,13 +60,16 @@ try {
   say(await until(`!!document.querySelector(".msg-notice")`, 15000), "lượt lỗi: có khung thông báo riêng");
   const bubble = await ev(`[...document.querySelectorAll(".ai-msg")].at(-1)?.textContent ?? ""`);
   say(/Phần đã viết trước khi hết hạn mức/.test(bubble), `chữ đã viết vẫn còn: “${bubble.slice(0, 80)}”`);
-  // Lượt lỗi: lý do (hết hạn mức) nằm ở thẻ lỗi .msg-err cùng nút đổi model, khung thông báo chỉ còn giờ đặt lại dạng tuyệt đối (resetAt, 4170a04).
+  // Lượt lỗi: lý do (hết hạn mức) nằm ở thẻ lỗi .msg-err cùng nút đổi model, khung thông báo chỉ còn giờ đặt lại dạng
+  // tuyệt đối (resetAt, 4170a04).
   const notice = await ev(`document.querySelector(".msg-notice").textContent`);
   const err = await ev(`document.querySelector(".msg-err")?.textContent ?? ""`);
   say(/hết hạn mức|hit its limit/.test(err) && /Đặt lại|Resets/.test(notice), `lời báo kèm mốc dùng lại được: “${(err + " | " + notice).slice(0, 160)}”`);
   // Nút đổi model nằm trong thẻ lỗi, đứng trước "Thử lại", và chỉ có một chỗ.
-  const swap = `[...document.querySelectorAll(".msg-err button")].find((b) => /ChatGPT Mock|Tự động|Auto/.test(b.textContent))`;
-  say(await ev(`!!${swap} && !document.querySelector(".msg-notice button")`), "thẻ lỗi có nút đổi model, không lặp ở dưới");
+  const swap = `[...document.querySelectorAll(".msg-err button")]`
+    + ".find((b) => /ChatGPT Mock|Tự động|Auto/.test(b.textContent))";
+  say(await ev(`!!${swap} && !document.querySelector(".msg-notice button")`),
+    "thẻ lỗi có nút đổi model, không lặp ở dưới");
   await click(`document.querySelector(".msg-err .btn")`);
   say(await until(`[...document.querySelectorAll(".ai-msg")].at(-1)?.textContent.includes("Đã làm tiếp xong")`, 15000), "bấm nút: gửi tiếp và có câu trả lời");
   const b2 = bodies.at(-1) ?? {};

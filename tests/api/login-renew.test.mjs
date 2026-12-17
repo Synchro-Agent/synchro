@@ -1,5 +1,6 @@
 // Đăng nhập lại một gói mà hãng đã thu hồi phiên (Cài đặt → Providers): lượt đăng nhập chỉ xong khi chính nó xong, mã
-// đang chờ đọc lại được từ máy chủ, và "cần đăng nhập lại" còn nguyên tới khi có đăng nhập mới hoặc một lượt thật chạy được.
+// đang chờ đọc lại được từ máy chủ, và "cần đăng nhập lại" còn nguyên tới khi có đăng nhập mới hoặc một lượt thật
+// chạy được.
 // Dùng CLI giả lập và một trang đăng nhập giả trong tiến trình, không cần dev:mock.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -98,7 +99,8 @@ try {
     "chưa cho phép: lượt vẫn chờ với đúng mã đó, chưa ai coi là xong", wait2);
     ok(BG.pausedPlans(u.id).includes(cli), "việc nền vẫn nghỉ gói này");
     allowed.add(l.userCode);
-    ok(await until(async () => (await A.status(cli, u.id)).login?.state === "done"), "cho phép trên trang: lượt báo xong");
+    ok(await until(async () => (await A.status(cli, u.id)).login?.state === "done"),
+      "cho phép trên trang: lượt báo xong");
     const s = await fresh(cli, u);
     ok(s.loggedIn && !s.refused && !s.relogin && A.loginTime(cli, u.id) >= l.startedAt, "gói dùng lại được", s);
     ok(!BG.pausedPlans(u.id).length && !BG.pauseInfo(u.id).plans.length, "việc nền dùng lại gói này ngay");

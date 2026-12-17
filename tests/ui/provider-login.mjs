@@ -1,6 +1,6 @@
 // Cài đặt → Providers: đăng nhập lại gói ChatGPT đã bị hãng thu hồi phiên. Mã một lần phải còn trên màn hình tới khi
-// người dùng cho phép (từng biến mất sau 2 giây kèm lời báo đã đăng nhập), không mất khi thu gọn thẻ, đổi mục Cài đặt hay tải
-// lại trang, và thẻ tự đổi sau khi cho phép. Bấm làm mới không được biến phiên đã chết thành "Đã đăng nhập".
+// người dùng cho phép (từng biến mất sau 2 giây kèm lời báo đã đăng nhập), không mất khi thu gọn thẻ, đổi mục Cài đặt
+// hay tải lại trang, và thẻ tự đổi sau khi cho phép. Bấm làm mới không được biến phiên đã chết thành "Đã đăng nhập".
 // Chạy tay (npm run dev:mock đang chạy, ở thư mục chứa data-mock của nó): node tests/ui/provider-login.mjs
 import { existsSync, renameSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -173,7 +173,8 @@ try {
   ok(await waitFor(async () => /OAuth/.test(await err()), 20_000, { every: 200 }),
     "mã sai: báo lỗi của Claude, không báo đã đăng nhập", await t.ev(`${CL}.innerText`));
   await at(`[...${CL}.querySelectorAll("button")].find((b) => /^(Sign in|Đăng nhập)$/.test(b.innerText))`);
-  const other = await waitFor(async () => { const l = await link(); return !!l && l !== cl.url; }, 20_000, { every: 200 });
+  const other = await waitFor(async () => { const l = await link(); return !!l && l !== cl.url; }, 20_000,
+    { every: 200 });
   ok(other, "bấm Đăng nhập lại: link mới");
   await at(`[...${CL}.querySelectorAll("button")].find((b) => /^(Cancel|Hủy)$/.test(b.innerText))`);
   await sleep(3000);

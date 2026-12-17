@@ -116,8 +116,10 @@ export const FX_VI2EN: Record<string, string> = {
   "Bộ não cần bạn đăng nhập lại gói ChatGPT": "The Brain needs you to sign in to ChatGPT again",
   "Bộ não cần bạn đăng nhập lại gói Gemini": "The Brain needs you to sign in to Gemini again",
   "Bộ não cần bạn đăng nhập lại gói Grok": "The Brain needs you to sign in to Grok again",
-  "Phiên đăng nhập của gói này không còn hiệu lực nên bộ não tạm ngừng dùng gói. Đoạn chat chưa học vẫn được giữ và Synchro tự học tiếp ngay sau khi bạn đăng nhập lại ở Cài đặt → Providers.":
-    "This plan's sign-in is no longer valid, so the Brain stopped using it for now. Chats it hasn't learned yet are kept, and Synchro resumes learning as soon as you sign in again in Settings → Providers.",
+  ["Phiên đăng nhập của gói này không còn hiệu lực nên bộ não tạm ngừng dùng gói. Đoạn chat chưa học vẫn được giữ và "
+    + "Synchro tự học tiếp ngay sau khi bạn đăng nhập lại ở Cài đặt → Providers."]:
+    "This plan's sign-in is no longer valid, so the Brain stopped using it for now. Chats it hasn't learned yet "
+      + "are kept, and Synchro resumes learning as soon as you sign in again in Settings → Providers.",
   "Lỗi: Lần duyệt trước bị ngắt giữa chừng nên có thể chưa làm xong. Hãy kiểm tra rồi duyệt lại.":
     "Error: The previous approval was interrupted and may not have finished. Check, then approve again.",
   // Biểu tượng từng việc ở trang Hoạt động

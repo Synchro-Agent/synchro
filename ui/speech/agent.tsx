@@ -126,7 +126,8 @@ export function AgentTool({ say, sub, setSub, voice: shared }: ToolProps) {
         onClose: () => end("Cuộc gọi đã kết thúc"),
       };
       const common = {
-        micLevel: micLv, outLevel: aiLv, muted: () => mutedRef.current, barge: () => c.interrupt, greet: c.first, signal,
+        micLevel: micLv, outLevel: aiLv, muted: () => mutedRef.current, barge: () => c.interrupt, greet: c.first,
+        signal,
       };
       let x: Conn;
       if (s.cascade || !s.value) {

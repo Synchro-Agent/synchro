@@ -155,9 +155,12 @@ export function Recorder({ onDone, say, label = "Ghi âm", max = 300 }: { onDone
   };
   const stop = () => halt();
   if (st === "on") {
-    return <button type="button" className="btn sp-recon" onClick={stop}><i className="sp-recdot" />Dừng · {fmtDur(sec)}</button>;
+    return <button type="button" className="btn sp-recon" onClick={stop}>
+      <i className="sp-recdot" />Dừng · {fmtDur(sec)}</button>;
   }
-  if (st === "opening") return <button type="button" className="btn" onClick={stop}><I.Mic size={14} />Đang mở micro…</button>;
+  if (st === "opening") {
+    return <button type="button" className="btn" onClick={stop}><I.Mic size={14} />Đang mở micro…</button>;
+  }
   return (
     <>
       <button type="button" className="btn" onClick={start}><I.Mic size={14} />{label}</button>
