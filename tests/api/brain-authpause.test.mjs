@@ -187,6 +187,26 @@ try {
   ok(stats(G).relogin.halted && apiCalls === 0 && queued(G).length === 1,
     "bộ não chờ đăng nhập lại, không gọi khóa chung",
     [stats(G).relogin, apiCalls, queued(G)]);
+
+  console.log("8. Lượt chat gặp phiên đã chết trước bộ não");
+  const K = mk();
+  await codexIn(K);
+  revoke(K);
+  A.markRelogin("codex", K.id);
+  chat(K, "k1");
+  lines.length = 0;
+  await ticks(K, 4);
+  ok(apiCalls === 0 && runs("codex") === 0 && queued(K).length === 1,
+    "không gọi khóa chung, cũng không gọi lại phiên vừa bị từ chối", [apiCalls, lines, queued(K)]);
+  ok(stats(K).relogin.halted && stats(K).relogin.plans.join() === "ChatGPT", "dải nhắc đăng nhập lại hiện ngay",
+    stats(K).relogin);
+  expire(K);
+  await ticks(K, 4);
+  ok(apiCalls === 0 && runs("codex") === 1, "hết giờ nghỉ: thử lại chính gói đó một lần, vẫn không gọi khóa chung",
+    [apiCalls, lines]);
+  await codexIn(K);
+  await BR.distillPending();
+  ok(apiCalls === 0 && queued(K).length === 0, "đăng nhập lại: học bằng gói", [apiCalls, queued(K)]);
 } finally {
   console.log = log0; console.warn = warn0; console.error = err0;
   login.close();

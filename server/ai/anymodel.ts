@@ -10,8 +10,9 @@ import { chatOnce, HttpErr } from "../llmcall";
 import { overLimit, withUsage } from "../usage";
 import { agyOtherBlock, BUSY, helperRoom, isGeminiId, mergedProviders, subCli, subTurn } from "./subs";
 import { THROTTLED_JOBS } from "./helperquota";
-import { clearPause, haltBg, pausedPlans, pausePlan } from "./bgpause";
-import type { Cli } from "./cli_runtime";
+import { clearPause, haltBg, hasPause, pausedPlans, pausePlan } from "./bgpause";
+import { loginRefused, needsRelogin } from "./cli_auth";
+import { CLIS, type Cli } from "./cli_runtime";
 import { classify } from "./errors";
 
 /** allowed: mọi model bộ chọn model hiện cho người này; usable: bỏ gói đang hết hạn mức hoặc cần đăng nhập lại. */
@@ -141,6 +142,8 @@ export async function quickCall(user: UserRow, system: string, content: string, 
   if (!o.bg) return quickOnce(user, system, content, o, []);
   // Việc nền: gói bị hãng từ chối đăng nhập thì tạm nghỉ với gói đó (bgpause.ts) và làm ngay bằng gói khác của chính
   // người dùng; không còn gói nào thì báo PLANS_PAUSED để bên gọi giữ việc lại, không gọi tiếp vào phiên đã hỏng.
+  // Lượt chat có thể là bên bị từ chối trước: tính luôn là lần từ chối đầu của đợt, không gọi thêm vào phiên đó.
+  for (const c of CLIS) if (needsRelogin(c, user.id) && !hasPause(user.id, c)) pausePlan(user.id, c, Date.now());
   for (let i = 0; ; i++) {
     const t0 = Date.now();
     try {
@@ -165,7 +168,10 @@ function withoutPlans(user: UserRow, allowed: string[], skip: Cli[]) {
 }
 async function quickOnce(user: UserRow, system: string, content: string, o: QuickOpts, skip: Cli[]) {
   const all = await usableModels(user);
-  const allowed = skip.length ? withoutPlans(user, all.allowed, skip) : all.allowed;
+  // Gói bị từ chối đăng nhập không có trong usable: không xét ở đây thì việc nền lẳng lặng chọn model khóa API còn lại,
+  // kể cả khi đợt tạm nghỉ đã hết giờ và đang tới lượt thử lại gói đó.
+  const hurt = skip.length > 0 || (!!o.bg && CLIS.some((c) => loginRefused(c, user.id)));
+  const allowed = hurt ? withoutPlans(user, all.allowed, skip) : all.allowed;
   if (skip.length && !allowed.length) throw new OneShotErr(PLANS_PAUSED, 409);
   const usable = all.usable.filter((k) => allowed.includes(k));
   const list = usable.length ? usable : allowed;
