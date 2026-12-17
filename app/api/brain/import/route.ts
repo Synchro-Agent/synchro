@@ -12,12 +12,12 @@ export const POST = handle(async (req) => {
   const { user } = requireUser(req);
   if (!memCfg(user.id).gen) return Response.json({ queued: 0, pending: pendingCount(user.id), off: true });
   limit("brainimport:" + user.id, 120, 60 * 60_000);
-  const b = (await req.json().catch(() => ({}))) as { chats?: unknown };
+  const b = (await req.json().catch(() => ({}))) as { chats?: unknown; tz?: unknown };
   const chats = (Array.isArray(b.chats) ? b.chats : []).flatMap((c) => {
     const o = c as { id?: unknown; title?: unknown; msgs?: unknown };
     if ((typeof o.id !== "string" && typeof o.id !== "number") || !Array.isArray(o.msgs)) return [];
     const msgs = (o.msgs as { role?: unknown; text?: unknown }[]).filter((m) => typeof m?.text === "string").map((m) => ({ role: String(m.role ?? "user"), text: String(m.text).slice(0, 20_000) }));
     return [{ id: String(o.id), title: typeof o.title === "string" ? o.title : undefined, msgs }];
   });
-  return Response.json({ queued: importChats(user, chats), pending: pendingCount(user.id) });
+  return Response.json({ queued: importChats(user, chats, b.tz), pending: pendingCount(user.id) });
 });

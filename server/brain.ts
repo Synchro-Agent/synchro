@@ -40,7 +40,8 @@ type Props = {
   gist?: string; points?: string[]; decisions?: string[]; tasks?: string[]; topics?: string[]; entities?: string[]; related?: string[];
   importance?: number; distilledAt?: number; /** Số tin của người dùng lúc chưng cất gần nhất. */ distilledTurns?: number; userNote?: string; overview?: string; focus?: string[]; desc?: string; auto?: boolean;
   /** Tên khác của ghi chú: liên kết và chỗ nhắc tên đều nhận. */ aliases?: string[];
-  /** Việc đã xong (Bảng → Việc dang dở). */ done?: string[]; pinned?: boolean; day?: string;
+  /** Việc đã xong (Bảng → Việc dang dở). */ done?: string[]; pinned?: boolean;
+  /** Ngày "YYYY-MM-DD" ở nơi người dùng đang ở lúc tạo (đoạn chat), hoặc ngày của nhật ký. */ day?: string;
   /** Trang chủ đề / tên riêng: tóm lược, các điều đã biết, loại tên riêng, bản đồ chứa nó, cần biên soạn lại. */
   summary?: string; facts?: Fact[]; etype?: string; up?: string; stale?: boolean;
   /** Về bạn: chân dung và các điều biết về người dùng theo nhóm. */ portrait?: string; profile?: ProfileFact[];
@@ -117,11 +118,11 @@ function put(uid: string, n: { kind: NoteKind; title: string; body: string; prop
   return parse(d.prepare("SELECT * FROM brain_notes WHERE id = ?").get(id) as Row);
 }
 /** Tiêu đề chưa ai dùng (đoạn chat trùng tên chủ đề hay đoạn chat khác thì thêm ngày). */
-function freeTitle(uid: string, want: string, selfId?: string, date = Date.now()) {
+function freeTitle(uid: string, want: string, selfId?: string, date = dayKey(Date.now())) {
   const base = want.replace(/[[\]|#^\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Đoạn chat";
   const taken = (s: string) => { const r = byKey(uid, s); return !!r && r.id !== selfId; };
   if (!taken(base)) return base;
-  const d = new Date(date), tag = `${d.getDate()}/${d.getMonth() + 1}`;
+  const tag = dmy(date).split("/").slice(0, 2).join("/");
   for (let i = 0; i < 50; i++) { const s = i ? `${base} (${tag} · ${i + 1})` : `${base} (${tag})`; if (!taken(s)) return s; }
   return `${base} ${crypto.randomBytes(2).toString("hex")}`;
 }
@@ -172,7 +173,7 @@ function chatBody(p: Props): string {
     hemis(p).length ? `- Bán cầu: ${hemis(p).map(L).join(" · ")}` : `- Thuộc: ${L(HUB)}`,
     p.skills?.length ? `- Skill đã dùng: ${p.skills.map((s) => L(`Skill · ${s}`)).join(", ")}` : "",
     p.connectors?.length ? `- Connector đã dùng: ${p.connectors.map((s) => L(`Connector · ${s}`)).join(", ")}` : "",
-    p.distilledAt && p.date ? `- Ngày: ${L(dailyTitle(p.date))}` : "",
+    p.distilledAt && p.date ? `- Ngày: ${L(dayTitle(dayOf(p)))}` : "",
   ].filter(Boolean);
   return [
     p.gist ? `**Tóm tắt:** ${p.gist}\n` : "_Synchro đang chưng cất đoạn chat này…_\n",
@@ -196,8 +197,25 @@ function mapBody(p: Props, topics: Note[]): string {
 }
 const hemiOf = (model: string) => HEMI[vendorOf(model)] ?? "Claude";
 /** Ghi chú hằng ngày: trục thời gian của bộ não. */
-const dayKey = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-export const dailyTitle = (ms: number) => `Nhật ký ${dayKey(ms)}`;
+/** Ngày "YYYY-MM-DD" theo múi giờ tz. Không có, hoặc tên múi giờ lạ: theo giờ máy chủ. */
+function dayKey(ms: number, tz?: unknown) {
+  const d = new Date(ms);
+  if (typeof tz === "string" && tz && tz.length < 64) {
+    try {
+      const f = new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" });
+      const p = Object.fromEntries(f.formatToParts(d).map((x) => [x.type, x.value]));
+      return `${p.year}-${p.month}-${p.day}`;
+    } catch { /* múi giờ lạ do trình duyệt gửi: theo giờ máy chủ thay vì bỏ cả lượt học */ }
+  }
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+/** Ngày của một ghi chú. Chốt lúc tạo nên đổi múi giờ không làm nó nhảy sang nhật ký khác; ghi chú có từ trước khi lưu
+ *  ngày riêng thì theo giờ máy chủ, đúng nhật ký nó đang nằm. */
+const dayOf = (p: Props) => p.day ?? dayKey(p.date ?? Date.now());
+/** "2026-12-07" thành "7/12/2026". */
+const dmy = (key: string) => key.split("-").reverse().map(Number).join("/");
+const dayTitle = (key: string) => `Nhật ký ${key}`;
+export const dailyTitle = (ms: number, tz?: string) => dayTitle(dayKey(ms, tz));
 const hemis = (p: Props) => [...new Set(Object.keys(p.models ?? {}).map(hemiOf))];
 const MODEL_INTRO: Record<string, string> = {
   Claude: "Bán cầu **Claude** của [[Bộ não]]: các đoạn chat Claude đã cùng bạn suy nghĩ.",
@@ -365,7 +383,7 @@ export function afterTurn(user: UserRow, body: Record<string, unknown>, json: Re
   const skills = used.filter((u) => u.kind === "skill" && u.name).map((u) => u.name!.slice(0, 60));
   // "<connector>: <công cụ>", hoặc "<ứng dụng> · <thao tác>" với Composio.
   const connectors = used.filter((u) => u.kind === "tool" && /: | · /.test(u.name ?? "")).map((u) => u.name!.split(/: | · /)[0].slice(0, 60));
-  const p: Props = cur ? parse(cur).props : { date: now, tags: [feature] };
+  const p: Props = cur ? parse(cur).props : { date: now, day: dayKey(now, body.tz), tags: [feature] };
   if (model) { p.models = { ...(p.models ?? {}), [model]: (p.models?.[model] ?? 0) + 1 }; bumpModel(user.id, model); }
   p.skills = [...new Set([...(p.skills ?? []), ...skills])];
   p.connectors = [...new Set([...(p.connectors ?? []), ...connectors])];
@@ -452,7 +470,8 @@ async function distillOne(row: { user_id: string; conv: string; feature: string;
   p.points = strs(j.points, 5); p.decisions = strs(j.decisions, 5); p.tasks = strs(j.tasks, 5);
   p.importance = Math.max(1, Math.min(5, Math.round(Number(j.importance) || 3)));
   p.distilledAt = Date.now(); p.distilledTurns = snap.filter((m) => m.r === "u").length;
-  const title = typeof j.title === "string" && cleanName(j.title) ? freeTitle(uid, cleanName(j.title), cur?.id, p.date) : cur?.title ?? freeTitle(uid, "Đoạn chat");
+  const want = typeof j.title === "string" ? cleanName(j.title) : "";
+  const title = want ? freeTitle(uid, want, cur?.id, dayOf(p)) : cur?.title ?? freeTitle(uid, "Đoạn chat");
   // Một đoạn chat cập nhật nhiều trang: chủ đề, tên riêng (kèm điều đã biết, nguồn là đoạn chat này) và hồ sơ Về bạn.
   const touched: string[] = [];
   p.topics = [];
@@ -478,7 +497,7 @@ async function distillOne(row: { user_id: string; conv: string; feature: string;
   const q = [title, p.gist, ...(p.points ?? []), ...(p.topics ?? []), ...(p.entities ?? [])].join(" ");
   p.related = rankNotes(others, q, 2, 2.2).map((n) => n.title);
   put(uid, { id: cur?.id, kind: row.feature === "code" ? "code" : "chat", title, conv: row.conv, body: chatBody(p), props: p });
-  refreshDaily(uid, p.date ?? row.updated_at);
+  refreshDaily(uid, dayOf(p));
   logEvent(uid, `Học từ ${L(title)}${touched.length ? `: cập nhật ${[...new Set(touched)].map(L).join(", ")}` : ""}`);
   setState(uid, { dirty: state(uid).dirty + 1 });
 }
@@ -896,7 +915,9 @@ export async function distillPending(o: { uid?: string; now?: boolean; max?: num
 onTick("brain", () => { void distillPending().catch((e) => console.error("[brain]", e)); });
 
 /** Nạp các đoạn chat cũ (đang nằm trong trình duyệt) vào hàng chờ chưng cất; trình duyệt tự gửi dần ở nền. */
-export function importChats(user: UserRow, chats: { id: string; title?: string; msgs: { role: string; text: string }[] }[]) {
+export function importChats(
+  user: UserRow, chats: { id: string; title?: string; msgs: { role: string; text: string }[] }[], tz?: unknown,
+) {
   const d = t();
   let n = 0;
   ensureBase(user);
@@ -908,7 +929,11 @@ export function importChats(user: UserRow, chats: { id: string; title?: string; 
     if (snap.filter((m) => m.r === "u").map((m) => m.t).join(" ").length < 12) continue;
     d.prepare(`INSERT INTO brain_queue (user_id, conv, feature, snapshot, updated_at, tries) VALUES (?, ?, 'chat', ?, ?, 0)
       ON CONFLICT(user_id, conv) DO UPDATE SET snapshot = excluded.snapshot, updated_at = excluded.updated_at, tries = 0`).run(user.id, conv, JSON.stringify(snap), Date.now() - IDLE - 1);
-    if (!ex) put(user.id, { kind: "chat", title: freeTitle(user.id, (c.title || snap[0].t).slice(0, 60)), conv, body: chatBody({ tags: ["chat"] }), props: { date: Date.now(), tags: ["chat"], turns: snap.filter((m) => m.r === "u").length } });
+    if (!ex) {
+      const now = Date.now(), tags = ["chat"], turns = snap.filter((m) => m.r === "u").length;
+      put(user.id, { kind: "chat", title: freeTitle(user.id, (c.title || snap[0].t).slice(0, 60)), conv,
+        body: chatBody({ tags }), props: { date: now, day: dayKey(now, tz), tags, turns } });
+    }
     n++;
   }
   return n;
@@ -1049,7 +1074,9 @@ function recallHits(uid: string, query: string, k: number, min: number, conv?: s
 const recallLine = (n: Note) => WIKI.includes(n.kind)
   ? `- [[${n.title}]] (${n.kind === "topic" ? "chủ đề" : "tên riêng"}): ${(n.props.summary || n.props.desc || "").slice(0, 300)}${n.props.facts?.length ? ` Đã biết: ${n.props.facts.slice(-4).map((f) => f.t).join("; ").slice(0, 400)}.` : ""}`
   : n.kind === "note" ? `- [[${n.title}]] (ghi chú của họ): ${n.body.replace(/\n+/g, " ").replace(/\[\[|\]\]/g, "").slice(0, 300)}`
-  : `- [[${n.title}]] (${day(n.props.date ?? n.createdAt)}): ${n.props.gist}${n.props.points?.length ? ` Điểm chính: ${n.props.points.slice(0, 3).join("; ")}.` : ""}${n.props.tasks?.length ? ` Còn dang dở: ${n.props.tasks.slice(0, 2).join("; ")}.` : ""}`;
+  : `- [[${n.title}]] (${dmy(dayOf({ date: n.createdAt, ...n.props }))}): ${n.props.gist}`
+    + `${n.props.points?.length ? ` Điểm chính: ${n.props.points.slice(0, 3).join("; ")}.` : ""}`
+    + `${n.props.tasks?.length ? ` Còn dang dở: ${n.props.tasks.slice(0, 2).join("; ")}.` : ""}`;
 const recallBlock = (hits: Note[]) => (hits.length ? `<brain_recall>
 Từ bộ não chung của Synchro, những ghi chú liên quan tới câu hỏi này (bạn nhớ chúng như chuyện đã cùng người dùng trải qua; dùng khi hữu ích, không cần nói là đang nhớ lại):
 ${hits.map(recallLine).join("\n")}
@@ -1225,7 +1252,7 @@ function relink(user: UserRow, from: string, to: string) {
     else put(uid, { id: n.id, kind: n.kind, title: n.title, body: swapLinks(n.body, from, to), props });
   }
   // Nhật ký và trung tâm viết lại từ các nhánh (đã đổi tên ở trên).
-  for (const n of allNotes(uid)) if (n.kind === "daily" && n.props.date) refreshDaily(uid, n.props.date);
+  for (const n of allNotes(uid)) if (n.kind === "daily" && n.props.date) refreshDaily(uid, dayOf(n.props));
   refreshHub(uid);
 }
 
@@ -1282,7 +1309,7 @@ export function setTask(user: UserRow, title: string, task: string, done: boolea
     const cur = new Set((n.props.done ?? []).map(fold)), list = (n.props.done ?? []).filter((x) => fold(x) !== fold(task));
     if (done && !cur.has(fold(task))) list.push(task);
     rebuild(user.id, n, { ...n.props, done: list });
-    if (n.props.date) refreshDaily(user.id, n.props.date);
+    if (n.props.date) refreshDaily(user.id, dayOf(n.props));
   } else if (n.kind === "note") {
     const re = new RegExp(`^(\\s*[-*]\\s+)\\[${done ? " " : "x"}\\](\\s+${esc(task)}\\s*)$`, "imu");
     put(user.id, { id: n.id, kind: n.kind, title: n.title, body: n.body.replace(re, `$1[${done ? "x" : " "}]$2`), props: n.props });
@@ -1298,27 +1325,34 @@ function sweepDaily(uid: string) {
   for (const n of notes) {
     if (n.kind !== "daily" || !n.props.date) continue;
     const part = n.body.split("## Đoạn chat\n")[1]?.split("\n## ")[0] ?? "";
-    if (linksIn(part).some((x) => !live.has(fold(x)))) refreshDaily(uid, n.props.date);
+    if (linksIn(part).some((x) => !live.has(fold(x)))) refreshDaily(uid, dayOf(n.props));
   }
 }
-function refreshDaily(uid: string, ms: number) {
-  const key = dayKey(ms), title = dailyTitle(ms);
-  const chats = allNotes(uid).filter((n) => (n.kind === "chat" || n.kind === "code") && n.props.distilledAt && n.props.date && dayKey(n.props.date) === key);
+function refreshDaily(uid: string, key: string) {
+  const title = dayTitle(key), on = dmy(key);
+  const chats = allNotes(uid).filter((n) => (n.kind === "chat" || n.kind === "code")
+    && n.props.distilledAt && n.props.date && dayOf(n.props) === key);
   const cur = getNote(uid, title);
-  const d = new Date(ms);
   // Ngày không còn đoạn chat nào: không để lại tên và tóm tắt của đoạn chat đã xóa. Ghi chú này người dùng không tự xóa được,
   // nên xóa luôn; chỉ giữ khi họ đã viết gì đó vào hoặc ghim nó (giữ phần của họ, bỏ phần Synchro viết).
   if (!chats.length) {
     if (cur?.kind !== "daily") return;
     if (!cur.props.userNote?.trim() && !cur.props.pinned) { dropNote(cur.id); return; }
-    const kept = `Những gì bạn đã cùng Synchro làm ngày ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}. Thuộc ${L(HUB)}.\n${userPart(cur.props)}`;
+    const kept = `Những gì bạn đã cùng Synchro làm ngày ${on}. Thuộc ${L(HUB)}.\n${userPart(cur.props)}`;
     if (cur.body !== kept) put(uid, { id: cur.id, kind: "daily", title, body: kept, props: cur.props });
     return;
   }
   const topics = [...new Set(chats.flatMap((n) => n.props.topics ?? []))];
   const tasks = chats.flatMap((n) => openTasks(n).map((x) => `- [ ] ${x} (từ ${L(n.title)})`));
-  const body = `Những gì bạn đã cùng Synchro làm ngày ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}. Thuộc ${L(HUB)}.\n\n## Đoạn chat\n${chats.map((n) => `- ${L(n.title)}: ${n.props.gist ?? ""}`).join("\n")}\n${topics.length ? `\n## Chủ đề đã chạm tới\n${topics.map(L).join(" · ")}\n` : ""}${tasks.length ? `\n## Còn dang dở\n${tasks.join("\n")}\n` : ""}${userPart(cur?.props ?? {})}`;
-  if (!cur || cur.body !== body) put(uid, { id: cur?.id, kind: "daily", title, body, props: { ...(cur?.props ?? {}), day: key, date: ms, tags: ["nhat-ky"], auto: true } });
+  const lines = chats.map((n) => `- ${L(n.title)}: ${n.props.gist ?? ""}`);
+  const body = [
+    `Những gì bạn đã cùng Synchro làm ngày ${on}. Thuộc ${L(HUB)}.\n\n## Đoạn chat\n${lines.join("\n")}\n`,
+    topics.length ? `\n## Chủ đề đã chạm tới\n${topics.map(L).join(" · ")}\n` : "",
+    tasks.length ? `\n## Còn dang dở\n${tasks.join("\n")}\n` : "", userPart(cur?.props ?? {}),
+  ].join("");
+  if (cur?.body === body) return;
+  put(uid, { id: cur?.id, kind: "daily", title, body, props: { ...(cur?.props ?? {}), day: key,
+    date: cur?.props.date ?? chats[0].props.date, tags: ["nhat-ky"], auto: true } });
 }
 
 // ---------------------------------------------------------------- công cụ cho model (model nào cũng đọc, ghi được bộ não)
@@ -1336,7 +1370,10 @@ export function runBrainTool(uid: string, name: string, input: Record<string, un
   try {
     if (name === "brain_search") {
       const r = queryNotes(uid, String(input.query ?? "").slice(0, 300), 8);
-      return { content: r.length ? r.map(({ note: n, snippet }) => `- [[${n.title}]] (${n.kind}${n.props.date ? `, ${day(n.props.date)}` : ""}): ${n.props.gist ?? snippet}`).join("\n") : "Không có ghi chú nào khớp.", is_error: false };
+      const when = (n: Note) => (n.props.date ? `, ${dmy(dayOf(n.props))}` : "");
+      const rows = r.map(({ note: n, snippet }) =>
+        `- [[${n.title}]] (${n.kind}${when(n)}): ${n.props.gist ?? snippet}`);
+      return { content: rows.join("\n") || "Không có ghi chú nào khớp.", is_error: false };
     }
     if (name === "brain_read") {
       const n = findNote(uid, String(input.title ?? ""));
@@ -1450,7 +1487,7 @@ export function deleteNote(user: UserRow, title: string) {
   dropNote(n.id);
   if (n.conv) t().prepare("DELETE FROM brain_queue WHERE user_id = ? AND conv = ?").run(user.id, n.conv);
   // Mục lục, trung tâm và nhật ký chép lại dòng đầu của ghi chú: gỡ ngay, không chờ lần chăm sóc sau.
-  if (n.props.date && (n.kind === "chat" || n.kind === "code")) refreshDaily(user.id, n.props.date);
+  if (n.props.date && (n.kind === "chat" || n.kind === "code")) refreshDaily(user.id, dayOf(n.props));
   refreshIndex(user.id);
   refreshHub(user.id);
   return true;
@@ -1488,7 +1525,7 @@ export function forgetConv(uid: string, conv: string) {
   }
   for (const x of [gone.title, ...dropped]) d.prepare("DELETE FROM brain_log WHERE user_id = ? AND instr(text, ?) > 0").run(uid, L(x));
   refreshLog(uid);
-  if (gone.props.date) refreshDaily(uid, gone.props.date);
+  if (gone.props.date) refreshDaily(uid, dayOf(gone.props));
   sweepDaily(uid);
   // Bản đồ chép dòng tóm lược của chủ đề, nên viết lại ngay theo các chủ đề còn lại.
   const left = allNotes(uid);
@@ -1533,7 +1570,8 @@ export async function exportBrain(user: UserRow): Promise<ArrayBuffer> {
     const fm = [`kind: ${n.kind}`, `created: ${new Date(n.createdAt).toISOString()}`, `updated: ${new Date(n.updatedAt).toISOString()}`,
       n.props.tags?.length ? `tags: [${n.props.tags.join(", ")}]` : "", n.props.importance ? `importance: ${n.props.importance}` : "",
       n.props.models ? `models: [${Object.keys(n.props.models).join(", ")}]` : "", n.props.aliases?.length ? `aliases: [${n.props.aliases.map((a) => JSON.stringify(a)).join(", ")}]` : "",
-      n.props.etype ? `type: ${JSON.stringify(n.props.etype)}` : "", n.props.up ? `up: "[[${n.props.up}]]"` : "", n.props.date ? `date: ${dayKey(n.props.date)}` : ""].filter(Boolean).join("\n");
+      n.props.etype ? `type: ${JSON.stringify(n.props.etype)}` : "", n.props.up ? `up: "[[${n.props.up}]]"` : "",
+      n.props.date ? `date: ${dayOf(n.props)}` : ""].filter(Boolean).join("\n");
     const dir = FOLDER[n.kind];
     root.file(`${dir ? `${dir}/` : ""}${safe(n.title)}.md`, `---\n${fm}\n---\n# ${n.title}\n\n${n.body}`);
   }
