@@ -48,6 +48,9 @@ export function utf16LooksText(buf: Buffer, enc: "utf-16le" | "utf-16be"): boole
   return bad / s.length < 0.02;
 }
 
+/** Tệp RTF: chữ ASCII nhưng đầy mã định dạng ({\\rtf1\\ansi…, chữ Việt thành \\u7853?). */
+export const isRtf = (buf: Buffer) => buf.subarray(0, 5).toString("latin1") === "{\\rtf";
+
 // Nhận diện loại thật bằng magic bytes. Đuôi file chỉ dùng làm gợi ý cho loại văn bản.
 export async function detectKind(buf: Buffer, name: string): Promise<string> {
   const h = buf.subarray(0, 16);
@@ -81,6 +84,12 @@ export async function detectKind(buf: Buffer, name: string): Promise<string> {
     // mặc định (không đặt biến) giữ nguyên hành vi cũ: báo người dùng lưu lại thành .docx/.xlsx/.pptx. Không hard-fail khởi động máy chủ.
     if (process.env.SYNCHRO_SOFFICE_BIN) return "legacy-office";
     throw new FileError(`"${name}" là định dạng Office cũ (.doc/.xls/.ppt). Hãy lưu lại thành .docx/.xlsx/.pptx rồi tải lên.`);
+  }
+  // RTF đọc như văn bản thì model nhận toàn mã định dạng: chuyển bằng LibreOffice như Office cũ, máy chủ không có thì
+  // nhờ người dùng lưu lại thành .docx.
+  if (isRtf(buf)) {
+    if (process.env.SYNCHRO_SOFFICE_BIN) return "legacy-office";
+    throw new FileError(`"${name}" là tệp RTF. Hãy lưu lại thành .docx rồi tải lên.`);
   }
   // UTF-16 KHÔNG có dấu BOM (nhiều công cụ Windows xuất kiểu này): cũng đầy byte 0 nhưng là chữ, nhận trước khi coi là nhị phân.
   // Mẫu byte 0 chẵn/lẻ cũng gặp ở tệp nhị phân (bảng số nguyên 16-bit…): chỉ nhận khi giải ra thật sự là chữ, không thì rơi xuống chặn nhị phân bên dưới.
