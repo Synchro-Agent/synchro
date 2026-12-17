@@ -15,12 +15,14 @@ export async function login(base, email = "admin@synchro.test", password = "sync
   return { cookie, uid };
 }
 
-export async function openChrome({ base, port = 9360, name = "r9", shots }) {
+// args: cờ thêm cho Chrome (vd. giả làm máy đang để giao diện tối).
+export async function openChrome({ base, port = 9360, name = "r9", shots, args = [] }) {
   const PROF = `${tmpdir()}/synchro-ui/chrome-prof-${name}`;
   rmSync(PROF, { recursive: true, force: true });
   if (shots) mkdirSync(shots, { recursive: true });
   const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"),
-    ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "--hide-scrollbars"], { stdio: "ignore" });
+    ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "--hide-scrollbars",
+      ...args], { stdio: "ignore" });
   let ver; for (let i = 0; i < 60 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.json()).catch(() => null); }
   if (!ver) { chrome.kill(); throw new Error("Chrome không mở được"); }
   const ws = new WebSocket(ver.webSocketDebuggerUrl);

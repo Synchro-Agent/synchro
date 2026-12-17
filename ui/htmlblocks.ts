@@ -5,11 +5,15 @@ export type DocBlock =
   | { k: "li"; ordered: boolean; level: number; list: number; runs: Run[] }
   | { k: "code"; text: string } | { k: "hr" }
   | { k: "table"; rows: { head: boolean; cells: Run[][] }[] }
-  | { k: "img"; src?: string; svg?: string; alt?: string };
+  // w: bề rộng tự nhiên (px) khi ảnh được dựng nét gấp đôi
+  | { k: "img"; src?: string; svg?: string; alt?: string; w?: number };
 
 const BLOCK = /^(H[1-6]|P|UL|OL|LI|PRE|BLOCKQUOTE|HR|TABLE|DIV|SECTION|ARTICLE|FIGURE|FIGCAPTION|HEADER|FOOTER|MAIN|ASIDE|DETAILS|SUMMARY|DL|DT|DD)$/;
 const SKIP = /^(BUTTON|SCRIPT|STYLE|TEMPLATE|INPUT|SELECT|TEXTAREA)$/;
 const tagOf = (n: Element) => n.tagName.toUpperCase();
+/** Chữ của một hình SVG trong trang, đúng cú pháp XML: outerHTML viết <br> trong nhãn không đóng thẻ, tệp .svg mở ra
+ *  báo hỏng. */
+export const svgText = (el: Element) => new XMLSerializer().serializeToString(el);
 
 function runsOf(n: Node, f: Omit<Run, "t"> = {}, out: Run[] = []): Run[] {
   n.childNodes.forEach((c) => {
@@ -44,7 +48,7 @@ export function htmlToBlocks(root: Element): DocBlock[] {
   const media = (e: Element) => {
     const tag = tagOf(e);
     if (tag === "IMG") { const src = e.getAttribute("src") ?? ""; if (src) out.push({ k: "img", src, alt: e.getAttribute("alt") ?? "" }); return true; }
-    if (tag === "SVG") { out.push({ k: "img", svg: e.outerHTML }); return true; }
+    if (tag === "SVG") { out.push({ k: "img", svg: svgText(e) }); return true; }
     return false;
   };
   const inner = (e: Element, quote: boolean) => {
