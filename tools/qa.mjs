@@ -24,6 +24,7 @@ const SUITES = [
   ["Menu, bảng nổi, gợi ý, vòng Mức dùng", "tests/ui/popovers.mjs"],
   ["Chữ gõ dở không mất khi đổi mục, Speech, ảnh đại diện, đường dẫn xác minh hết hạn", "tests/ui/drafts.mjs"],
   ["Lượt chat: tải lại giữa lượt, tin chờ, tệp đang tải, hai thiết bị, duyệt công cụ", "tests/ui/chat-lifecycle.mjs"],
+  ["Tệp đã gửi: xem, tải về sau khi tải lại trang; ảnh trùng tên", "tests/ui/chat-files.mjs"],
   ["Xuất PowerPoint", "tests/ui/pptx.mjs"],
   ["Bộ thiết kế trong khung artifact: chuyển động, phép đo tự kiểm tra, chụp PowerPoint", "tests/ui/design-kit.mjs"],
   ["Đồ họa nâng cao: ảnh chia sẻ và PNG 3x, PowerPoint Morph, biểu đồ ECharts, nền shader 3D", "tests/ui/media-kit.mjs"],
