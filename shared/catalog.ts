@@ -15,7 +15,12 @@ export type ModelInfo = {
 // blockedUntil: gói đang hết hạn mức tới lúc nào; usingApiUntil: người dùng đã đồng ý dùng khóa API thay gói tới lúc nào.
 /** Gói tạo được ảnh bằng generate_image (ai/imagegen.ts): chip "Tạo ảnh" ở trang chủ, thẻ "chưa tạo được ảnh" trong khung chat. */
 export const IMAGE_PLANS = new Set<string>(["agy", "grok", "codex"]);
-export type PlanInfo = { cli: "claude" | "codex" | "agy" | "grok"; models: ModelInfo[]; blockedUntil: number | null; usingApiUntil: number | null; relogin: boolean; hasApi?: boolean };
+export type PlanInfo = {
+  cli: "claude" | "codex" | "agy" | "grok"; models: ModelInfo[]; blockedUntil: number | null;
+  usingApiUntil: number | null; relogin: boolean; hasApi?: boolean;
+  /** Hãng đã từ chối phiên đăng nhập của gói và chưa đăng nhập lại (không tự hết như relogin). */
+  refused?: boolean;
+};
 /** source: nhóm đang hiện model của gói ("plan") hay của khóa API dùng chung ("api"). */
 /** logo: gợi ý logo của nhà cung cấp tương thích OpenAI do máy chủ tính từ địa chỉ API (shared/vendorlogo.ts): id logo của hãng đã biết, hoặc "site"
  *  (dùng biểu tượng trang qua /api/favicon?p=<id>; địa chỉ API không gửi về trình duyệt). */

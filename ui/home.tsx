@@ -482,7 +482,10 @@ function PlanNote({ pv }: { pv: ProviderInfo }) {
       <button className="lnk" onClick={() => set(false)}>{tr("Quay lại gói")}</button>
     </div>
   );
-  if (p.relogin) return <div className="msub-note msub-plan"><span>{tr("Gói cần đăng nhập lại ở Cài đặt → Providers.")}</span></div>;
+  // Theo trạng thái từ chối lâu dài (như thẻ Providers), không theo cờ vài phút mà việc tự chọn model dùng.
+  if (p.refused || p.relogin) {
+    return <div className="msub-note msub-plan"><span>{tr("Gói cần đăng nhập lại ở Cài đặt → Providers.")}</span></div>;
+  }
   if (p.blockedUntil) return (
     <div className="msub-note msub-plan">
       <span>{tf("Gói đã hết hạn mức, hồi lại {at}.", { at: at(p.blockedUntil) })}</span>
