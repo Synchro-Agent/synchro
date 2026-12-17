@@ -66,15 +66,9 @@ var sxCv=null;function sxHex(c){if(!c)return"";try{sxCv=sxCv||document.createEle
 function sxInk(e){var c=getComputedStyle(e),v=function(n){return sxHex(c.getPropertyValue(n).trim())};return{ink:sxHex(c.color),muted:v("--sx-muted"),accent:v("--sx-accent"),accent2:v("--sx-accent2"),neutral:v("--sx-neutral"),line:v("--sx-line"),pos:v("--sx-pos"),neg:v("--sx-neg")}}
 // Chụp PNG (poster, slide: ít nhất 3 lần độ phân giải đang hiện): slide đang xem, poster 3:4 hay ảnh chia sẻ 1200×630 (đúng khung, không kèm phần nền hai bên), hoặc cả trang. translate:none vì khung tự canh giữa bằng translate, bản sao trong ảnh không được lệch theo.
 // scale (poster, ảnh chia sẻ): ảnh đúng scale lần cỡ thiết kế (3 → 3240×4320, 3600×1890). Chữ trong ảnh là vector vẽ lại ở cỡ đích nên vẫn nét, không phải phóng ảnh nhỏ.
-// Nền thật của phần đang chụp. Trang không đặt nền thì trình duyệt tô màu Canvas (trắng, hoặc gần đen ở giao diện tối):
-// tô trắng cứng thì chữ trắng của giao diện tối biến mất trong ảnh.
-function sxBg(el){var a=[el,document.body,document.documentElement],i,b;
-for(i=0;i<a.length;i++){b=getComputedStyle(a[i]).backgroundColor;if(b&&b!=="rgba(0, 0, 0, 0)")return b}
-var s=document.createElement("span");s.style.cssText="position:fixed;background:Canvas";
-document.body.appendChild(s);b=getComputedStyle(s).backgroundColor;s.remove();return b||"#ffffff"}
 function sxCapture(id,fontCss,scale){var thaw=sxFreeze(),gl=sxGlFreeze();requestAnimationFrame(function(){requestAnimationFrame(function(){
 var P=document.querySelectorAll(".sx-poster,.sx-og"),fx=(window.__sxCur&&window.__sxCur())||(P.length===1?P[0]:null),el=fx||document.body;
-var bg=sxBg(el);
+var bg=getComputedStyle(el).backgroundColor;if(!bg||bg==="rgba(0, 0, 0, 0)")bg=getComputedStyle(document.body).backgroundColor;if(!bg||bg==="rgba(0, 0, 0, 0)")bg="#ffffff";
 var w=el.scrollWidth||innerWidth,pr=fx?Math.max(3,1920/w):2,o={pixelRatio:pr,skipFonts:true,fontEmbedCSS:fontCss||undefined,backgroundColor:bg,style:fx?{translate:"none"}:undefined,width:w,height:el===document.body?Math.max(document.documentElement.scrollHeight,innerHeight):el.scrollHeight||innerHeight};
 var dw=fx&&fx.matches(".sx-og")?1200:fx&&fx.matches(".sx-poster")?1080:0;
 if(scale&&dw){var R=fx.getBoundingClientRect();o.width=R.width;o.height=R.height;o.pixelRatio=1;o.canvasWidth=dw*scale;o.canvasHeight=Math.round(dw*scale*R.height/R.width/10)*10}
@@ -152,7 +146,7 @@ boxes.push({x:r.left-R.left,y:r.top-R.top,w:r.width,h:r.height,al:al,lh:lh,one:r
 g.nodes.forEach(function(t){var s=document.createElement("span");s.setAttribute("data-sx-t","");s.style.cssText="color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;text-decoration-color:transparent!important";t.parentNode.insertBefore(s,t);s.appendChild(t);wraps.push(s)})});
 var saved=clears.map(function(e){var v=e.style.getPropertyValue("background-image"),pr=e.style.getPropertyPriority("background-image");e.style.setProperty("background-image","none","important");return[e,v,pr]});
 function restore(){gl();wraps.forEach(function(s){var t=s.firstChild;if(t&&s.parentNode)s.parentNode.insertBefore(t,s);s.remove()});saved.forEach(function(x){x[0].style.removeProperty("background-image");if(x[1])x[0].style.setProperty("background-image",x[1],x[2])})}
-var bg=sxBg(el);
+var bg=getComputedStyle(el).backgroundColor;if(!bg||bg==="rgba(0, 0, 0, 0)")bg=getComputedStyle(document.body).backgroundColor;if(!bg||bg==="rgba(0, 0, 0, 0)")bg="#ffffff";
 var pr=Math.max(1,2560/W),pics=[],hid=[];
 function hide(e){hid.push([e,e.style.getPropertyValue("visibility"),e.style.getPropertyPriority("visibility")]);e.style.setProperty("visibility","hidden","important")}
 function unhide(){hid.forEach(function(x){x[0].style.removeProperty("visibility");if(x[1])x[0].style.setProperty("visibility",x[1],x[2])});hid=[]}
