@@ -347,6 +347,10 @@ html body .side-toggle:hover{background:var(--row-hover)}
 html body .side-toggle:active{background:var(--row-press)}
 html body .side-toggle:focus-visible{outline:0;box-shadow:var(--ds-ring)}
 
+/* Bảng bên của Speech (Cài đặt / Lịch sử) cách mép phải và mép dưới cửa sổ 10px như tấm thanh bên: đáy hai tấm thẳng
+   hàng (trước đây lệch 2px). Từ 1100px trở xuống bảng là ngăn trượt riêng của Speech. */
+@media (min-width:1101px){html body .sp-split>.sp-aside{margin:8px 10px 10px 0}}
+
 /* ---------------------------------------------------------------- ≤ 860px (NARROW của home.tsx): thanh bên là ngăn kéo
    nổi trên lớp phủ (z 65 trên z 64), mặc định đóng, chọn một mục hay bấm lớp phủ thì đóng. Nền đặc, không kính: lớp phủ
    tối không làm xám tấm. */
