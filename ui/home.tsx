@@ -85,7 +85,8 @@ const VIEW_OF_HASH: Record<string, View> = {
   projects: "projects", artifacts: "artifacts", autopilot: "autopilot", inbox: "autopilot", brain: "brain",
   code: "code", speech: "speech", skills: "customize",
 };
-import { AppCtx, useApp, VOICE_LANG, VOICE_RATE, initials, readPref, reloadPrefs, resetPrefs, usePref, type Chat, type Msg, type Project } from "./store";
+import { AppCtx, useApp, VOICE_LANG, VOICE_RATE, initials, readPref, reloadPrefs, resetPrefs, useLinger, usePref,
+  type Chat, type Msg, type Project } from "./store";
 import { IMAGE_PLANS, allowsModel, clampEffort, codeGroups, codeViewOnly, effortCap, effortsFor, isEffort,
   legacyModel, type Effort } from "../shared/catalog";
 import { AUTO, fitModel, modelName, modelsSettled, refreshModels, seedModels, useModels } from "./models";
@@ -1200,6 +1201,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // Màn hình hẹp (điện thoại): thanh bên là ngăn kéo trượt đè lên nội dung, mặc định đóng, chọn mục xong tự đóng.
   const narrow = () => typeof window !== "undefined" && window.matchMedia(NARROW).matches;
   useEffect(() => { if (narrow()) setOpen(false); }, []);
+  // Lớp phủ của ngăn kéo còn lại thêm một nhịp trượt (--side-t .32s) để mờ dần cùng lúc ngăn kéo trượt ra.
+  const scrim = useLinger(open ? true : null, 320);
   // Khung trang hẹp lại dưới 860px khi bảng đoạn chat đang mở (kéo nhỏ cửa sổ, hay Synchro Desktop mở khung Terminal /
   // Tệp bên phải): bảng thành bảng nổi có lớp phủ che cả ô soạn tin. Tự thu lại; rộng ra thì mở lại như trước.
   const sideNarrow = useRef(false);
@@ -2896,7 +2899,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
           </button>
         </div>
       </aside>
-      {open && <div className="side-scrim" onClick={() => setOpen(false)} aria-hidden />}
+      {scrim.value && <div className={scrim.closing ? "side-scrim-out" : "side-scrim"} onClick={() => setOpen(false)}
+        aria-hidden />}
 
       <main id="main" tabIndex={-1} className={`main ${panelOpen ? `has-art ${artFull ? "art-full" : ""}` : ""}`}>
         <div className="sr-only" role="status" aria-live="polite" data-notr>{sayAt}</div>

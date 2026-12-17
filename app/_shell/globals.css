@@ -3307,12 +3307,18 @@ button.tk-pill:hover{color:var(--text)}
 .art-thumb-doc p,.art-thumb-doc ul,.art-thumb-doc ol{margin:0 0 .4em}.art-thumb-doc .md-tbl-bar{display:none}
 .art-thumb-doc table{font-size:inherit}.art-thumb-doc th,.art-thumb-doc td{padding:2px 5px}
 /* Màn hình hẹp: thanh bên là bảng nổi / ngăn kéo trượt đè lên nội dung (có lớp phủ), không chiếm chỗ của phần chính. */
-.side-scrim{display:none}
+.side-scrim,.side-scrim-out{display:none}
 /* Dưới 860px: thanh bên thành bảng nổi đè lên chat, mặc định đóng, mở ra có lớp phủ tối; chọn chat hoặc bấm lớp phủ thì đóng.
    Để riêng ở ngưỡng 860 (các tinh chỉnh điện thoại khác vẫn ở 760) nên khoảng 640–860px chỉ thanh bên nổi, phần còn lại không đổi. */
 @media (max-width:860px){
   /* .app>aside.sidebar z 65 (synchro-ds.css): thanh bên là ngăn kéo nổi; lớp phủ ngay dưới nó. */
-  .side-scrim{display:block;position:fixed;inset:0;z-index:calc(var(--z-drawer) + 4);background:rgba(0,0,0,.32);animation:fadeIn .2s ease both}
+  /* Lớp phủ đủ tối ở cả hai chế độ (nền tối .32 gần như không thấy) và làm mờ nhẹ trang phía sau, để chữ của trang
+     không lẫn vào ngăn kéo. Đóng: bản sao mờ dần (.side-scrim-out, không nhận bấm) trong lúc ngăn kéo trượt ra. */
+  .side-scrim,.side-scrim-out{display:block;position:fixed;inset:0;z-index:calc(var(--z-drawer) + 4);
+    background:rgba(0,0,0,.3);-webkit-backdrop-filter:blur(5px) saturate(.9);backdrop-filter:blur(5px) saturate(.9);
+    animation:fadeIn var(--side-t) var(--ds-ease) both}
+  [data-theme="dark"] :is(.side-scrim,.side-scrim-out){background:rgba(0,0,0,.6)}
+  .side-scrim-out{pointer-events:none;animation:fadeOut var(--side-t) var(--ds-ease) both}
   /* Hộp thoại phải nằm trên bảng nổi (z-index 65) khi thanh bên đang mở. */
   .overlay{z-index:var(--z-overlay)}
 }
