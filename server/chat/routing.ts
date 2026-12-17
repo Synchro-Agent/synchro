@@ -34,7 +34,7 @@ import { CODE_RULES, runCodeTool, runner } from "../coderun";
 import type { OutFile } from "../outputs";
 import { anthropicWebSearch } from "../../shared/modelrules";
 import { untested } from "../modelreg";
-import { chatOnce, HttpErr, toAnthropic, toOpenAI, toResponses, withPages } from "../llmcall";
+import { chatOnce, HttpErr, vendorSay, toAnthropic, toOpenAI, toResponses, withPages } from "../llmcall";
 import { apiAgreed, prewarmClaude, sessionPlain, SUB, subCli, subTurn } from "../ai/subs";
 import { planResetMsg, sharedKeyMsg } from "../limitmsg";
 import { PROJECT_DOC_RULES, PROJECT_DOC_TOOL, projectDocsLong, projectIns } from "../projectdocs";
@@ -491,10 +491,7 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
     const own = !!j0.refused || !!j0.empty;
     const sick = (j0.stalled || res.status === 504 || res.status >= 500) && !j0.busy && !own;
     if (sick && subCli(used)) noteStall(c.user.id, subCli(used)!);
-    // Khóa API: chỉ khóa bị từ chối hay hết số dư mới là lỗi của cả hãng, còn lại model khác cùng khóa vẫn chạy được.
-    const modelOnly = j0.quota === "model" || j0.scope === "model" || own
-      || (!subCli(used) && ![401, 402, 403].includes(res.status));
-    (modelOnly ? weak : out).add(home(used));
+    (oneModel(res.status, j0, used) ? weak : out).add(home(used));
     worked ||= !!j0.partialWork;
     const fresh = new Set((await usableModels(c.user).catch((e: Error) => {
       console.warn("[auto] chưa đọc được danh sách model dự phòng:", e.message);
@@ -564,6 +561,10 @@ type FailJson = {
  */
 const canSwitch = (status: number, j: FailJson) => !j.usageLimit && status >= 400
   && ([409, 429, 500, 502, 503, 504, 529].includes(status) || (status === 403 && !!j.notInPlan) || !!j.vendor);
+/** Chỉ model này hỏng (hết hạn mức riêng, gói không có nó, từ chối nội dung, trả lời rỗng): model khác cùng gói vẫn
+ *  chạy được. Khóa API: chỉ khóa bị từ chối hay hết số dư mới là lỗi của cả hãng. */
+const oneModel = (status: number, j: FailJson, key: string) => j.quota === "model" || j.scope === "model"
+  || !!j.refused || !!j.empty || (!subCli(key) && ![401, 402, 403].includes(status));
 // Số vòng làm tiếp trong một lượt CLI: Synchro tự nhắc / tự kiểm, và đọc tin người dùng nhắn thêm (việc dài có thể
 // nhận nhiều tin bổ sung).
 const MAX_GATES = 6, MAX_ASKS = 20;
@@ -698,12 +699,14 @@ async function withSwitch(res: Response, body: Record<string, any>, user: UserRo
   // Gói subscription: chỉ gợi ý gói khác (không tự đưa sang khóa API). Model chạy bằng khóa API mà người dùng chọn tay: gợi ý model của hãng khác
   // đang dùng được, để thẻ lỗi có nút "Dùng model khác" thay vì tự đổi sau lưng người dùng.
   const vendor = (k: string) => k.split("/")[0];
-  // Chỉ model đó hỏng (hết hạn mức riêng, gói không có nó): model khác cùng gói vẫn dùng được.
-  const modelOnly = j.quota === "model" || j.scope === "model";
-  const list = cli
-    ? usable.filter((k) => !tried.includes(k) && !!subCli(k) && (modelOnly || subCli(k) !== cli))
-    : usable.filter((k) => !tried.includes(k) && !subCli(k) && vendor(k) !== vendor(tried[tried.length - 1]));
-  const next = routeModel(routeInput(body, user), list, { sees: seesImages });
+  const last = tried[tried.length - 1], q = routeInput(body, user);
+  const left = usable.filter((k) => !tried.includes(k) && !!subCli(k) === !!cli);
+  const away = left.filter((k) => (cli ? subCli(k) !== cli : vendor(k) !== vendor(last)));
+  const pick = (list: string[]) => routeModel(q, list, { sees: seesImages });
+  // Model khác cùng gói / cùng khóa chỉ được gợi ý khi lỗi là của riêng model đó. Từ chối nội dung hay trả lời rỗng thì
+  // hãng khác dễ làm được hơn nên xét trước; người chỉ có một gói vẫn có nút đổi thay vì chỉ thử lại model vừa lỗi.
+  const own = j.quota === "model" || j.scope === "model";
+  const next = own ? pick(left) : pick(away) ?? (oneModel(res.status, j, last) ? pick(left) : null);
   if (!next) return res;
   return Response.json({ ...j, switchTo: { model: next.model, name: groups.flatMap((g) => g.models).find((m) => m.key === next.model)?.name ?? next.model.split("/").pop() } }, { status: res.status });
 }
@@ -1092,7 +1095,8 @@ async function chatTurn(
       if (t.kind === "mock") return Response.json({ model, text: `[mock] ${am[am.length - 1].content.slice(0, 200)}` });
       return Response.json({ model, text: await chatOnce(t, ARTIFACT_SYSTEM, am, Math.min(Number(max_tokens) || 2000, 4000), undefined, effort) });
     } catch (e) {
-      if (e instanceof HttpErr) return Response.json({ error: e.message }, { status: e.status >= 500 ? 502 : e.status });
+      if (e instanceof HttpErr)
+        return Response.json({ error: vendorSay(e) }, { status: e.status >= 500 ? 502 : e.status });
       return Response.json({ error: String((e as Error).message ?? e) }, { status: 502 });
     }
   }
@@ -1212,7 +1216,7 @@ function failedTurn(e: unknown, x: Exec | null, used: ToolRun["used"][]): Respon
   const shown = text.trim() ? withTurnArts(x, text) : "";
   const names = used.filter((u) => u.kind === "skill").map((u) => u.name);
   return Response.json({
-    error: String((e as Error)?.message ?? e), ...(info.detail ? { detail: info.detail } : {}),
+    error: h ? vendorSay(h) : String((e as Error)?.message ?? e), ...(info.detail ? { detail: info.detail } : {}),
     ...(info.kind && info.kind !== "net" ? { [info.kind]: true } : {}),
     ...(shown ? { text: shown } : {}), ...(x?.outs.length ? { files: x.outs } : {}),
     ...(x?.trace.length ? { trace: x.trace } : {}),

@@ -116,7 +116,8 @@ const NO_TOOL_TEXT = /NO_IMAGE_TOOL|no image generation tool|(?:don'?t|do not) h
 export function errKind(message: string): ImgKind {
   if (QUOTA_TEXT.test(message)) return "quota";
   const k = classify(message); // classify đã xét giới hạn chi tiêu (PLAN_SPENT) trước mã 403.
-  return k === "quota" || k === "rate" ? "quota" : k === "auth" ? "auth" : "other";
+  // Hãng từ chối nội dung của mô tả: khuyên đổi mô tả, không khuyên thử lại nguyên văn (tốn thêm hạn mức gói).
+  return k === "quota" || k === "rate" ? "quota" : k === "auth" ? "auth" : k === "refusal" ? "refused" : "other";
 }
 const exitFail = (e: Exit): Tried["fail"] | null => (e.aborted ? { kind: "aborted" } : e.timedOut ? { kind: "timeout" } : null);
 // Chi tiết lỗi tới người dùng (nhật ký làm việc) và model: stderr của CLI có thể ghi đường dẫn thư mục đăng nhập trên máy chủ.

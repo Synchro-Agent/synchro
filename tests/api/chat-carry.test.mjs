@@ -36,9 +36,14 @@ for (const f of fs.readdirSync("tools/mock-cli")) {
 }
 fs.writeFileSync(path.join(BIN, "mock-cli.json"), JSON.stringify({ base: `http://127.0.0.1:${PORT}` }));
 const M = await loadTs(["chatengine", "authstore", "providers", "runs", "ai/cli_auth", "ai/subs", "mcpbridge",
-  "skillstudio", "ai/anymodel"]);
+  "skillstudio", "ai/anymodel", "llmcall", "shared/artifacts", "shared/chaterror", "shared/i18n-dict"]);
 const { chatengine: CE, authstore: AU, providers: PV, runs: RN, "ai/cli_auth": A, "ai/subs": SUBS } = M;
-const { mcpbridge: MB, skillstudio: ST, "ai/anymodel": AM } = M;
+const { mcpbridge: MB, skillstudio: ST, "ai/anymodel": AM, llmcall: LM, "shared/artifacts": AR } = M;
+const { "shared/chaterror": E, "shared/i18n-dict": I } = M;
+const VI = /[ăâđêôơưàảãạáằẳẵặắầẩẫậấèẻẽẹéềểễệếìỉĩịíòỏõọóồổỗộốờởỡợớùủũụúừửữựứỳỷỹỵý]/i;
+// Cùng thứ tự tra của tr() ở giao diện tiếng Anh.
+const en = (t) => I.VI2EN[t] ?? I.RULES_EN.map(([re, f]) => { const m = t.match(re); return m && f(m); })
+  .find(Boolean) ?? t;
 http.createServer(async (q, a) => {
   const chunks = [];
   for await (const c of q) chunks.push(c);
@@ -78,6 +83,15 @@ const script = (...steps) => {
   for (const v of Object.keys(PATHS)) V.plan[v] = Array.from({ length: 60 }, () => pull);
 };
 const overload = { status: 500, json: { error: { type: "api_error", message: "internal" } } };
+/** Hãng đầu tiên Tự động gọi tới làm theo first rồi mất kết nối hẳn; hãng khác trả lời other. */
+const dies = (first, other) => {
+  V.reset();
+  let v0 = null, n = 0;
+  for (const v of Object.keys(PATHS)) V.plan[v] = Array.from({ length: 40 }, () => () => {
+    v0 ??= v;
+    return v !== v0 ? other : n++ ? { drop: true } : first;
+  });
+};
 const vendors = () => [...new Set(V.seen.map((x) => x.vendor))];
 
 try {
@@ -148,6 +162,58 @@ try {
   r = await run(api, { model: pick, text: TASK });
   ok(r.status === "error" && r.j.switchTo?.model, "khóa bị từ chối: có nút đổi", r.j);
 
+  console.log("5b. Model đứt khi đang viết: model sau không bị ghép vào phần dở");
+  const art = (inner) => `<artifact identifier="lp" type="text/html" title="Trang">${inner}</artifact>`;
+  const page = `Đây là trang mới.\n\n${art("<!doctype html><html><body><h1>Bản đủ</h1></body></html>")}`;
+  const half = `Đây là trang bạn cần:\n\n${art("<!doctype html><html><body>" + "<p>đoạn dở</p>".repeat(90))}`
+    .replace(/<\/artifact>$/, "");
+  dies({ text: half, cut: true }, { text: page });
+  r = await run(api, { model: "auto", text: "Làm trang giới thiệu quán cà phê" });
+  const arts = AR.splitArtifacts(r.j.text ?? "").filter((g) => g.kind === "art");
+  ok(r.status === "done" && r.j.text === page && arts.length === 1 && arts[0].art.complete
+    && !/đoạn dở/.test(arts[0].art.content), "artifact dở bị bỏ, chỉ còn trang hoàn chỉnh của model sau", r.j);
+  const lines = Array.from({ length: 200 }, (_, i) => `Mục ${i + 1} nói về bước chuẩn bị số ${i + 1}.`).join("\n");
+  dies({ text: `${lines}\nMục 201 nói v`, cut: true }, { text: "Mục 201 là phần kết." });
+  r = await run(api, { model: "auto", text: "Viết 201 mục về tổ chức sự kiện" });
+  const told = V.seen.map((x) => JSON.stringify(x.body)).find((b) => b.includes("<synchro_handoff>")) ?? "";
+  ok(/Mục 200 nói về bước chuẩn bị số 200\.\\n<\/synchro_handoff>/.test(told) && /Mục 1 nói về/.test(told),
+    "model sau thấy đúng chỗ phần đã viết dừng lại", told.slice(-600));
+  ok(r.j.text === `${lines}\n\nMục 201 là phần kết.`, "câu trả lời nối liền, câu viết dở bị bỏ", r.j.text?.slice(-200));
+
+  console.log("5c. Khóa API: hãng từ chối nội dung không phải là khóa hỏng");
+  const no = [
+    [403, "permission-denied: I'm sorry, I can't help with that request."],
+    [403, "Content violates usage guidelines. Failed check: SAFETY_CHECK_TYPE_BIO"],
+    [400, "Your request was flagged as potentially violating our usage policy."],
+  ];
+  for (const [status, message] of no) {
+    script(bad(status, message));
+    r = await run(api, { model: pick, text: TASK });
+    ok(r.status === "error" && r.j.refused && !r.j.vendor && r.j.error === LM.REFUSED
+      && r.j.detail?.includes(message) && r.j.switchTo?.model, `${status}: ${message.slice(0, 40)}`, r.j);
+  }
+  dies(bad(403, no[0][1]), { text: "Trả lời thay." });
+  r = await run(api, { model: "auto", text: TASK });
+  ok(r.status === "done" && /từ chối nội dung này/.test(r.j.switched ?? ""), "Tự động: lời báo nói đúng lý do", r.j);
+
+  console.log("5d. Lỗi của hãng: câu đọc được, chữ thô ở phần chi tiết");
+  const html = "<html><head><title>502 Bad Gateway</title></head><body>nginx</body></html>";
+  for (const [s, want] of [
+    [{ status: 503, json: { code: 14, reason: "backend" } }, /đang gặp sự cố/],
+    [bad(529, "Overloaded"), /đang quá tải/], [bad(500, "Internal server error"), /đang gặp sự cố/],
+    [bad(400, "messages.3.content.0: Input should be a valid dictionary"), /không nhận yêu cầu này \(mã 400\)/],
+    [{ status: 403, json: { blocked: true } }, /^Khóa API bị từ chối \(403\): Forbidden$/],
+  ]) {
+    script(s);
+    r = await run(api, { model: pick, text: TASK });
+    const raw = JSON.stringify(s.json);
+    const shown = E.chatError(r.j.error);
+    ok(r.status === "error" && want.test(r.j.error) && r.j.detail === raw && !/[{<]/.test(shown.text)
+      && !VI.test(en(r.j.error)), `${s.status} ${raw.slice(0, 50)}`, r.j);
+  }
+  const gate = LM.vendorSay(new LM.HttpErr(502, html, { kind: "vendor" }));
+  ok(/đang gặp sự cố/.test(gate), "trang HTML của cổng trung gian", gate);
+
   console.log("6. Gói subscription (CLI)");
   const sub = AU.createUser({ email: "sub@synchro.test", name: "SUB", verified: true });
   await A.startLogin("claude", sub.id, "oauth");
@@ -159,8 +225,11 @@ try {
   ok(r.status === "done" && (r.j.text ?? "").trim(), "CLI trả lời rỗng một lần: nhắc lại trong cùng model", r.j);
   r = await run(sub, { model: "sub-claude/sonnet", text: "Chạy thử [mock:empty]", conv: "c-empty2" });
   ok(r.status === "error" && r.j.empty && /rỗng/.test(r.j.error ?? ""), "rỗng mãi: lỗi có lý do", r.j);
+  ok(/^sub-claude\//.test(r.j.switchTo?.model) && r.j.switchTo.model !== "sub-claude/sonnet",
+    "chỉ có một gói: nút đổi sang model khác của chính gói đó", r.j);
   r = await run(sub, { model: "sub-claude/sonnet", text: `Chạy thử [mock:dropaftertool] ${tool}`, conv: "c-drop" });
-  ok(r.status === "done" && /phần còn lại/.test(r.j.text ?? "") && ran(r) === 1,
+  ok(r.status === "done" && /phần còn lại/.test(r.j.text ?? "") && ran(r) === 1
+    && !/Mình sẽ dùng công cụ/.test(r.j.text) && r.ev.some((e) => /Mình sẽ dùng công cụ/.test(e.text ?? "")),
     "mất kết nối sau khi chạy công cụ: nối tiếp phiên, công cụ không chạy lại", { r: r.j, n: r.ev.map((e) => e.text) });
 
   const ag = AU.createUser({ email: "agy@synchro.test", name: "AGY", verified: true });
