@@ -31,10 +31,6 @@ export const FX_VI2EN: Record<string, string> = {
     "Couldn't draft a detailed plan. Check the schedule before you create it.",
   "Đã cho phép nhưng công cụ báo lỗi: {why}": "Allowed, but the tool reported an error: {why}",
   "Bạn đã dừng việc này.": "You stopped this run.",
-  ["Lần chạy này đã làm một phần việc có tác động ra bên ngoài trước khi lỗi, nên Synchro không tự"
-    + " chạy lại để tránh làm hai lần. Hãy kiểm tra rồi bấm Chạy lại nếu cần."]:
-    "This run had already done something outside Synchro before it failed, so Synchro won't repeat it on its own, to"
-    + " avoid doing it twice. Check what was done, then click Run again if you need to.",
   "Kết quả cũ trong Autopilot cũng bị xóa.": "Its past results in Autopilot are deleted too.",
   "Chưa tải được danh sách cần duyệt": "Couldn't load your approvals",
   "Chưa tải được danh sách việc tự động": "Couldn't load your automations",
@@ -133,8 +129,10 @@ export const FX_VI2EN: Record<string, string> = {
   "Bộ não cần bạn đăng nhập lại gói ChatGPT": "The Brain needs you to sign in to ChatGPT again",
   "Bộ não cần bạn đăng nhập lại gói Gemini": "The Brain needs you to sign in to Gemini again",
   "Bộ não cần bạn đăng nhập lại gói Grok": "The Brain needs you to sign in to Grok again",
-  "Phiên đăng nhập của gói này không còn hiệu lực nên bộ não tạm ngừng dùng gói. Đoạn chat chưa học vẫn được giữ và Synchro tự học tiếp ngay sau khi bạn đăng nhập lại ở Cài đặt → Providers.":
-    "This plan's sign-in is no longer valid, so the Brain stopped using it for now. Chats it hasn't learned yet are kept, and Synchro resumes learning as soon as you sign in again in Settings → Providers.",
+  ["Phiên đăng nhập của gói này không còn hiệu lực nên bộ não tạm ngừng dùng gói. Đoạn chat chưa học vẫn được giữ và "
+    + "Synchro tự học tiếp ngay sau khi bạn đăng nhập lại ở Cài đặt → Providers."]:
+    "This plan's sign-in is no longer valid, so the Brain stopped using it for now. Chats it hasn't learned yet "
+      + "are kept, and Synchro resumes learning as soon as you sign in again in Settings → Providers.",
   "Lỗi: Lần duyệt trước bị ngắt giữa chừng nên có thể chưa làm xong. Hãy kiểm tra rồi duyệt lại.":
     "Error: The previous approval was interrupted and may not have finished. Check, then approve again.",
   // Biểu tượng từng việc ở trang Hoạt động

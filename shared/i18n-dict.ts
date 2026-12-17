@@ -492,8 +492,10 @@ export const RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Không chuyển được (hướng dẫn|tin nhắn) cho (.+): ([\s\S]+)$/, (m) => `Couldn't pass the ${m[1] === "tin nhắn" ? "message" : "instructions"} to ${m[2]}: ${m[3]}`],
   [/^Claude từ chối đăng nhập \((.+?)\): ([\s\S]+)\. Đăng nhập lại trong Cài đặt → Providers\.$/, (m) => `Claude rejected the sign-in (${m[1]}): ${m[2] === "phiên đăng nhập không còn hợp lệ" ? "the session is no longer valid" : m[2]}. Sign in again in Settings → Providers.`],
   [/^Gói (.+) hiện không có model này\. Hãy chọn model khác\.$/, (m) => `Your ${m[1]} plan doesn't include this model right now. Pick another model.`],
-  [/^(.+) từ chối yêu cầu này theo chính sách nội dung của hãng\. Tài khoản vẫn kết nối bình thường\. Hãy chọn model khác hoặc viết lại yêu cầu\.$/,
-    (m) => `${m[1]} declined this request under its content policy. Your account is still connected. Pick another model or rewrite the request.`],
+  [new RegExp(String.raw`^(.+) từ chối yêu cầu này theo chính sách nội dung của hãng\. Tài khoản vẫn kết nối bình `
+    + String.raw`thường\. Hãy chọn model khác hoặc viết lại yêu cầu\.$`),
+    (m) => `${m[1]} declined this request under its content policy. Your account is still connected. `
+      + "Pick another model or rewrite the request."],
   [/^Mất kết nối tới (.+)\. Hãy thử lại sau ít phút\.$/, (m) => `Lost the connection to ${m[1]}. Try again in a few minutes.`],
   [/^(.+) đang gặp sự cố phía hãng\. Hãy thử lại sau ít phút hoặc chọn model khác\.$/, (m) => `${m[1]} is having a problem on its side. Try again in a few minutes or pick another model.`],
   [/^CLI không có hoạt động nào trong (\d+) phút \(có thể đã treo\) nên Synchro dừng lượt này\. Nhắn "tiếp tục" để làm tiếp từ chỗ đang dở\.$/, (m) => `The CLI showed no activity for ${m[1]} minutes (it may have hung), so Synchro stopped this turn. Send "continue" to pick up where it left off.`],
@@ -729,6 +731,9 @@ RULES_EN.push(
   [/^Cho phép Synchro dùng "(.+)"\?$/, (m) => `Allow Synchro to use "${m[1]}"?`],
   [/^Công cụ của (.+)$/, (m) => `A tool from ${m[1]}`],
   [/^Mỗi tài khoản có tối đa (\d+) connector\.$/, (m) => `Each account can have at most ${m[1]} connectors.`],
+  [/^([\s\S]*) — mã không đúng, đã hết hạn hoặc là mã của một lần đăng nhập trước\. Bấm Đăng nhập .*$/, (m) => `${m[1]}`
+    + " — the code is wrong, has expired or belongs to an earlier sign-in."
+    + " Click Sign in to get a new link, then paste the code from that page."],
   [/^Đăng nhập không thành công: ([\s\S]+)$/, (m) => `Sign-in failed: ${m[1]}`],
   [/^Không lấy được mã truy cập: ([\s\S]+)$/, (m) => `Couldn't get an access token: ${m[1]}`],
   [/^Đã đăng nhập nhưng chưa lấy được danh sách công cụ: ([\s\S]+)$/, (m) => `Signed in, but couldn't load the tool list: ${m[1]}`],
@@ -1226,6 +1231,13 @@ Object.assign(VI2EN, {
   "Synchro chưa được kết nối với model nào.": "Synchro isn't connected to any model yet.",
   "Synchro chưa được kết nối với model nào. Đăng nhập gói ở Cài đặt → Providers, hoặc quản trị viên nhập khóa API.": "Synchro isn't connected to any model yet. Sign in to a plan in Settings → Providers, or ask an administrator to add an API key.",
   "CLI chưa được cài trên máy chủ.": "The CLI isn't installed on the server.", "CLI không in link đăng nhập.": "The CLI didn't print a sign-in link.", "Đăng nhập không thành công.": "Sign-in failed.",
+  "Hết thời gian đăng nhập (15 phút). Bắt đầu lại nhé.": "Sign-in timed out (15 minutes). Please start again.",
+  "Lượt đăng nhập này đã bị hủy hoặc được bắt đầu lại ở nơi khác.":
+    "This sign-in was cancelled or started again somewhere else.",
+  "CLI không phản hồi sau khi dán mã. Bấm Đăng nhập để thử lại với link mới.":
+    "The CLI didn't respond to the code. Click Sign in to try again with a new link.",
+  "Antigravity chưa lưu được phiên đăng nhập. Kiểm tra mã rồi thử lại.":
+    "Antigravity couldn't save the sign-in. Check the code and try again.",
   "Không có lượt đăng nhập nào đang chờ mã. Bắt đầu lại nhé.": "No sign-in is waiting for a code. Please start again.", "Mã không hợp lệ.": "Invalid code.",
   "Thiếu tin nhắn của người dùng.": "The user's message is missing.", "Lượt này chạy quá 30 phút nên đã dừng.": "This turn ran for over 30 minutes and was stopped.",
   "Hạn mức model Claude / GPT trong gói Google (Antigravity) đã hết. Model Gemini của gói vẫn dùng được.": "The Claude / GPT quota in your Google (Antigravity) plan is used up. The plan's Gemini models still work.",

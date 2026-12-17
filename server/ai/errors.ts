@@ -55,8 +55,12 @@ const AUTH_LOST = new RegExp([
 ].join("|"), "i");
 // Tài khoản hay khóa bị hãng khóa hẳn, kể cả khi lý do là vi phạm chính sách: người dùng phải xử lý tài khoản, model
 // khác của gói cũng không chạy được, nên không phải "từ chối một yêu cầu".
-const LOCKED = new RegExp(String.raw`\b(?:account|organi[sz]ation|api key)(?: \w+)? (?:has been|have been|was) `
-  + String.raw`(?:\w+ )?(?:disabled|suspended|blocked|banned|terminated|deactivated)\b`, "i");
+const SHUT = String.raw` (?:has been|have been|was) (?:\w+ )?(?:disabled|suspended|blocked|banned|terminated`
+  + String.raw`|deactivated)\b`;
+const LOCKED = new RegExp(String.raw`\b(?:account|organi[sz]ation|api key)(?: \w+)?${SHUT}`, "i");
+// "Access to Claude has been suspended due to a violation of our Usage Policy": cũng là khóa tài khoản, nhưng chữ
+// "access" còn có trong nhiều câu khác ("network access was disabled") nên chỉ tính khi câu nêu lý do chính sách.
+const BARRED = new RegExp(String.raw`\baccess(?: to [\w .-]{1,40}?)?${SHUT}`, "i");
 // Hãng từ chối nội dung của yêu cầu. xAI trả lời này kèm HTTP 403 "permission-denied: I'm sorry, I can't help with that
 // request." sau 36 phút làm việc: từng bị đọc là mất đăng nhập, gói Grok bị đánh dấu phải đăng nhập lại. Xét trước mã
 // 401 / 403. Chỉ nhận câu model tự nói (ngôi thứ nhất) và tên lỗi chính sách của từng hãng, không nhận chữ "blocked"
@@ -74,9 +78,11 @@ const REFUSAL = new RegExp([
   String.raw`\b(?:block|finish)_?reason\W{1,4}(?:SAFETY|PROHIBITED_CONTENT|BLOCKLIST|SPII|RECITATION)\b`,
   String.raw`\bPROHIBITED_CONTENT\b|\bstop_?reason\W{1,4}refusal\b`,
 ].join("|"), "i");
+/** Hãng khóa cả tài khoản. */
+const locked = (m: string) => LOCKED.test(m) || (BARRED.test(m) && REFUSAL.test(m));
 /** Hãng từ chối nội dung (không phải khóa tài khoản, mất đăng nhập hay hết hạn mức). */
-const refused = (m: string) => REFUSAL.test(m)
-  && ![LOCKED, AUTH_LOST, QUOTA, RATE].some((re) => re.test(m));
+const refused = (m: string) => REFUSAL.test(m) && !locked(m)
+  && ![AUTH_LOST, QUOTA, RATE].some((re) => re.test(m));
 // Mã 401 / 403 trần chỉ là lỗi đăng nhập khi chính API của hãng trả về (đầu dòng, "API Error: 401", "status 401"): chữ 403 trong đầu ra của
 // một trang web hay công cụ từng làm gói bị coi là hết phiên đăng nhập và biến mất khỏi bộ chọn model.
 const AUTH_HTTP = /^\W*(?:error:?\s*)?(?:40[13]\b|unauthori[sz]ed\b|forbidden\b)|api[ _]error\W+(?:status\W+)?40[13]\b|\b(?:status|http)(?: code)?:?\s*40[13]\b/im;
@@ -106,7 +112,7 @@ export function classify(message: string, status?: number | null): ErrKind {
   if (RATE.test(message)) return "rate";
   if (LIMIT_HIT.test(message)) return "quota";
   if (status === 429 || status === 529) return "rate";
-  if (AUTH.test(message) || AUTH_LOST.test(message) || LOCKED.test(message)
+  if (AUTH.test(message) || AUTH_LOST.test(message) || locked(message)
     || AUTH_HTTP.test(message)) return "auth";
   return "other";
 }

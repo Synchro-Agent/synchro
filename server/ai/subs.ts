@@ -24,6 +24,7 @@ import { CLIS, type Cli, engineHome, find, listEngineDir, makeDir, removeDir, re
 import type { Attachment, PlanStep, RateWindow, TurnRequest, WebSource } from "./engine";
 import { friendlyError, redact, retryAfterMs } from "./errors";
 import { agyNativeImages, nativeStamp, removeFile, type ImgFile } from "./imagefiles";
+import { stalled as leadIn } from "../stall";
 import { stallOf, waitText, watchLimits, type WatchState } from "./watchdog";
 import { CONT_JOB, helperVerdict, JOB_VIA, THROTTLED_JOBS } from "./helperquota";
 import { codexServerRpc, prestartCodexServer } from "./codex_server";
@@ -903,8 +904,9 @@ const DROP_REST_MS = 2000;
  * của hai lần được ghép; lần nhắc tính là lượt làm tiếp (job cont), không phải tin nhắn mới.
  */
 async function runResumable(o: SubTurn): Promise<SubResult> {
-  const r = await runTurn(o);
-  const j = r.json as { resumable?: boolean; dropped?: boolean; text?: string };
+  const r0 = await runTurn(o);
+  const { tail, ...j } = r0.json as { resumable?: boolean; dropped?: boolean; text?: string; tail?: string };
+  const r = { status: r0.status, json: j };
   if (r.status === 200 || !j.resumable || !o.mcp || o.signal?.aborted) return r;
   const cli = subCli(o.model)!, msgs = (Array.isArray(o.messages) ? o.messages : []) as Msg[];
   if (j.dropped) {
@@ -921,11 +923,15 @@ async function runResumable(o: SubTurn): Promise<SubResult> {
   // trả lời, lượt sau của nó có lịch sử dài total - 2 + 2 tin. Ghi lại số tin theo cách đếm của bên gọi để lượt sau
   // (tin nhắn thêm, câu hỏi tiếp) vẫn nối tiếp phiên đã giữ các bước công cụ, không mở phiên mới chỉ với chữ.
   retagSession(o, cli, total + 1, total - 1);
-  const text = [String(j.text ?? "").trim(), String((r2.json as { text?: string }).text ?? "").trim()].filter(Boolean)
-    .join("\n\n");
+  // Lời dẫn trước mỗi công cụ đã nằm trong nhật ký làm việc: chỉ ghép đoạn đang viết dở, như lượt chạy một mạch chỉ
+  // giao câu trả lời cuối. Không thì mọi câu "Mình sẽ…" của việc dài dồn lên đầu câu trả lời.
+  // Lần nối tiếp cũng hỏng thì giữ mọi chữ: chưa có câu trả lời cuối nào thay được chúng.
+  const before = r2.status !== 200 ? String(j.text ?? "").trim() : leadIn(tail) ? "" : String(tail ?? "").trim();
+  const text = [before, String((r2.json as { text?: string }).text ?? "").trim()].filter(Boolean).join("\n\n");
   // Lần nhắc cũng treo: không nhắc nữa (trả lỗi thật, giữ phần đã viết); bên gọi quyết định chuyển model hay báo lỗi.
-  const json = { ...r2.json, ...(text ? { text } : {}), resumed: true };
-  if (r2.status !== 200) delete (json as { resumable?: boolean }).resumable;
+  const json: Record<string, unknown> = { ...r2.json, ...(text ? { text } : {}), resumed: true };
+  delete json.tail;
+  if (r2.status !== 200) delete json.resumable;
   return { status: r2.status, json };
 }
 async function subTurnInner(o: SubTurn): Promise<SubResult> {
@@ -1040,6 +1046,9 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
   let text = "", final: string | null = null, via: string | null = null, session: string | null = null, err: { message: string; code?: string } | null = null, denied: string[] = [];
   tm.prep = Date.now() - T0;
   let searched = false, rejected = false, poolState = "";
+  // tail: chữ viết sau công cụ gần nhất (Claude báo tooluse; CLI khác thì theo lần gần nhất cầu nối chạy công cụ).
+  let tail = "", tailAt = 0;
+  const toolSince = () => tailAt > 0 && (o.mcp?.alive?.() ?? 0) > tailAt;
   const seenSrc = new Set<string>();
   const addSources = (items: WebSource[]) => { const fresh = items.filter((x) => !seenSrc.has(x.url)); for (const x of fresh) seenSrc.add(x.url); if (fresh.length) o.onSources?.(fresh); };
   try {
@@ -1050,7 +1059,12 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
     if ((e.kind === "text" || e.kind === "activity") && tm.active === undefined && tm.text === undefined) {
       o.onPhase?.("working");
     }
-    if (e.kind === "text") { tm.text ??= Date.now() - T0; chunks++; ws.last = Date.now(); text += e.text; o.onDelta?.(e.text); }
+    if (e.kind === "text") {
+      tm.text ??= Date.now() - T0; chunks++; text += e.text;
+      if (toolSince()) tail = "";
+      ws.last = tailAt = Date.now(); tail += e.text;
+      o.onDelta?.(e.text);
+    }
     else if (e.kind === "activity") { tm.active ??= Date.now() - T0; ws.last = Date.now(); }
     else if (e.kind === "native") { ws.last = Date.now(); o.onPhase?.(e.busy ? "native" : "working"); }
     else if (e.kind === "status") {
@@ -1063,7 +1077,7 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
     else if (e.kind === "search") { searched = true; ws.last = Date.now(); o.onSearch?.({ query: e.query, url: e.url }); }
     else if (e.kind === "sources") addSources(e.items);
     else if (e.kind === "plan") { ws.last = Date.now(); o.onPlan?.(e.items); }
-    else if (e.kind === "tooluse") { ws.last = Date.now(); o.onToolUse?.(); }
+    else if (e.kind === "tooluse") { ws.last = Date.now(); tail = ""; o.onToolUse?.(); }
     else if (e.kind === "session") {
       session = e.id;
       o.onSession?.(e.id);
@@ -1081,6 +1095,7 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
   }
   } finally { clearInterval(watch); }
   tm.end = Date.now() - T0;
+  if (toolSince()) tail = "";
   // Đọc trước khi trả về: đoạn chat ẩn danh xóa tệp phiên (cả thư mục hội thoại của agy) ngay sau lượt.
   if (natStamp) {
     const env = req.env ?? {};
@@ -1108,7 +1123,8 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
     const error = stalled === "first"
       ? `${SUB[cli].name} không phản hồi sau ${waitText(lim.first)}. Hãy thử lại hoặc chọn model khác.`
       : `${SUB[cli].name} không có tiến triển trong ${waitText(lim.idle)}. Hãy nhắn "tiếp tục" hoặc chọn model khác.`;
-    return { status: 503, json: { error, stalled: true, noRetry: true, ...(resumable ? { resumable: true } : {}), ...partial } };
+    const back = resumable ? { resumable: true, tail } : {};
+    return { status: 503, json: { error, stalled: true, noRetry: true, ...back, ...partial } };
   }
   console.log(`[timing] ${cli} ${run.model ?? "?"} ${run.effort ?? "-"} resume=${resume ? 1 : fork ? "fork" : 0}${o.fast ? " fast=1" : ""}${poolState ? ` pool=${poolState}` : ""}${o.job ? ` job=${o.job}` : ""}${wait === null ? "" : ` wait=${wait}`} chunks=${chunks} sysKB=${Math.round(Buffer.byteLength(o.system ?? "") / 1024)} promptKB=${Math.round(Buffer.byteLength(prompt) / 1024)} ${Object.entries(tm).map(([k, v]) => `${k}=${v}`).join(" ")}`);
   // Phiên ấm hỏng (bị xóa, hết hạn phía CLI): bỏ đi rồi chạy lại một lần bằng phiên mới.
@@ -1145,7 +1161,7 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
       return { status: 502, json: { error, refused: true, noRetry: true, detail, ...partial } };
     }
     if (err.code === "auth") {
-      markRelogin(cli, o.user.id);
+      markRelogin(cli, o.user.id, T0);
       return { status: 409, json: { error: `Phiên đăng nhập gói ${SUB[cli].name} không còn hợp lệ. Đăng nhập lại ở Cài đặt → Providers.`, relogin: cli, apiModel, apiModelName: apiName, detail: redact(err.message).slice(0, 300), ...partial } };
     }
     // Giới hạn tốc độ, quá tải ngắn hạn: không phải hết gói, không khóa gói; bên gọi chờ rồi thử lại một lần hoặc chuyển model.
@@ -1166,7 +1182,7 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
     if (err.code === "timeout") return { status: 504, json: { error: err.message, ...partial } };
     const raw = redact(err.message);
     const error = friendlyError(raw, SUB[cli].name) ?? (raw.slice(0, 500) || "Gói subscription báo lỗi.");
-    const back = CLI_DROP.test(raw) && checkpoint() ? { resumable: true, dropped: true } : {};
+    const back = CLI_DROP.test(raw) && checkpoint() ? { resumable: true, dropped: true, tail } : {};
     return { status: 502, json: { error, detail: raw.slice(0, 500), ...back, ...partial } };
   }
   // Lượt chạy được: hạn mức tạm ghi nhận không còn đúng; hãng đã nhận đăng nhập nên báo động "cần đăng nhập lại" (nếu có) cũng không còn đúng.

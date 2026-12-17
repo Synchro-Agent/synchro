@@ -4,6 +4,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as I from "../icons";
 import { startScribe, type Scribe } from "../scribe";
+import { takeMic } from "../mic";
+import { useApp } from "../store";
+import { liveDraft, useLiveDraft } from "./keep";
 import { PearlOrb } from "../pearlorb";
 import { LANGS, KIND_LABEL, ago, api, del, fmtDur, langLabel, micError, on, post, postForm, saveText, useItems, usePlan, type Item } from "./client";
 import { tr } from "../i18n";
@@ -258,44 +261,86 @@ function Transcript({ item, data, say, onClose, onDelete }: { item: Item; data: 
 }
 
 function Live({ say, lang, keyterms, onSaved }: { say: (m: string) => void; lang: string; keyterms: string[]; onSaved: (it: Item) => void }) {
-  const [on_, setOn] = useState(false);
-  const [lines, setLines] = useState<string[]>([]);
+  const app = useApp();
+  const [st, setSt] = useState<"off" | "opening" | "on">("off");
+  const d = useLiveDraft();
+  const { lines, sec } = d;
   const [partial, setPartial] = useState("");
-  const [sec, setSec] = useState(0);
   const level = useRef(0);
-  const s = useRef<Scribe | null>(null);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const stop = () => { s.current?.stop(); s.current = null; setOn(false); if (timer.current) clearInterval(timer.current); };
-  const start = async () => {
-    setLines([]); setPartial(""); setSec(0);
-    try {
-      const x = await startScribe({ lang, level, keyterms }, { onPartial: setPartial, onCommit: (t) => setLines((l) => [...l, t]), onError: (m) => { say(m); stop(); }, onClose: () => setOn(false) });
-      if (!x) { say("Không mở được chép lời trực tiếp."); return; }
-      s.current = x; setOn(true);
-      timer.current = setInterval(() => setSec((v) => v + 1), 1000);
-    } catch (e) { say(micError(e)); }
+  type Run = { ac: AbortController; free: () => void; x?: Scribe; timer?: ReturnType<typeof setInterval> };
+  const run = useRef<Run | null>(null), last = useRef<Run | null>(null);
+  // Một chỗ dừng duy nhất cho mọi lý do. now: trang đang đóng, đăng xuất hay chỗ khác cần micro, không chờ câu cuối.
+  const halt = (now = false) => {
+    const r = run.current;
+    if (!r) return;
+    run.current = null; last.current = r;
+    clearInterval(r.timer); r.free();
+    if (r.x) r.x.stop(now); else r.ac.abort();
+    setSt("off");
   };
+  const start = async () => {
+    // Vừa dừng đã bật lại: lần trước còn chờ câu cuối. Đóng nó ngay nhưng giữ chữ đang nghe dở làm câu chốt.
+    last.current?.x?.stop(true);
+    const r: Run = { ac: new AbortController(), free: takeMic(() => halt(true)) };
+    run.current = r;
+    // Bản trước đã lưu thì bắt đầu bản mới; chưa lưu thì chép tiếp vào đó, không xóa lời người dùng chưa kịp lưu.
+    if (d.saved) liveDraft.clear();
+    setPartial(""); setSt("opening");
+    try {
+      const x = await startScribe({ lang, level, keyterms, signal: r.ac.signal }, {
+        onPartial: setPartial, onCommit: (t) => liveDraft.add(t, lang), onError: say,
+        onClose: () => {
+          if (run.current !== r) return;
+          run.current = null; clearInterval(r.timer); r.free(); setSt("off");
+        },
+      });
+      if (run.current !== r) return;
+      if (!x) { halt(); say("Không mở được chép lời trực tiếp."); return; }
+      r.x = x; setSt("on");
+      r.timer = setInterval(() => liveDraft.sec(liveDraft.get().sec + 1), 1000);
+    } catch (e) {
+      if (r.ac.signal.aborted) return;
+      halt(); say(micError(e));
+    }
+  };
+  // Rời Chép lời trực tiếp (đổi công cụ, đổi mục): tắt micro ngay, câu cuối về sau vẫn vào bản nháp.
+  const leave = useRef(() => {});
+  leave.current = () => {
+    if (!run.current) return;
+    halt();
+    say(liveDraft.get().lines.length ? "Đã tắt micro. Lời đã chép được giữ ở Chép lời trực tiếp." : "Đã tắt micro.");
+  };
+  useEffect(() => () => leave.current(), []);
+  const on_ = st === "on";
   const save = async () => {
-    try { const j = await post<{ item: Item }>("live/save", { kind: "live", lines: lines.map((text) => ({ who: "", text })), seconds: sec, lang }); onSaved(j.item); say("Đã lưu bản chép lời"); }
+    try { onSaved(await liveDraft.save()); say("Đã lưu bản chép lời"); }
     catch (e) { say((e as Error).message); }
+  };
+  const clear = () => {
+    if (d.saved) liveDraft.clear();
+    else app.confirm("Xóa bản chép này?", "Lời đã chép chưa lưu vào lịch sử sẽ mất.", "Xóa", liveDraft.clear);
   };
   return (
     <div className="sp-live">
       <div className="sp-live-stage">
         <div className={`sp-live-orb ${on_ ? "on" : ""}`}><PearlOrb level={level} active={on_} /></div>
-        <b>{on_ ? "Đang nghe…" : "Bấm micro để bắt đầu"}</b>
+        <b>{on_ ? "Đang nghe…" : st === "opening" ? "Đang mở micro…" : "Bấm micro để bắt đầu"}</b>
         <span className="sp-muted">{on_ ? `${fmtDur(sec)} · Scribe v2 Realtime` : "Scribe v2 Realtime · khóa API không rời máy chủ (token dùng một lần)"}</span>
-        <button className={`sp-mic ${on_ ? "on" : ""}`} aria-pressed={on_} aria-label={on_ ? "Dừng ghi" : "Bắt đầu ghi"} onClick={() => (on_ ? stop() : void start())}>{on_ ? <I.M icon="Stop" size={22} /> : <I.M icon="Mic" size={22} />}</button>
+        <button className={`sp-mic ${on_ ? "on" : ""}`} aria-pressed={on_}
+          aria-label={st === "off" ? "Bắt đầu ghi" : "Dừng ghi"} onClick={() => (st === "off" ? void start() : halt())}>
+          <I.M icon={st === "off" ? "Mic" : "Stop"} size={22} />
+        </button>
       </div>
       <div className="sp-live-text" aria-live="polite">
         {!lines.length && !partial && <span className="sp-muted">Lời nói sẽ hiện ở đây theo thời gian thực.</span>}
         {lines.map((t, i) => <p key={i} data-notr>{t}</p>)}
         {partial && <p className="partial" data-notr>{partial}…</p>}
       </div>
-      {!on_ && lines.length > 0 && (
+      {st === "off" && lines.length > 0 && (
         <div className="sp-gen">
           <button className="btn" onClick={() => navigator.clipboard?.writeText(lines.join(" ")).then(() => say("Đã sao chép"))}><I.Copy size={14} />Sao chép</button>
-          <button className="btn dark" onClick={save}><I.Download size={14} />Lưu vào lịch sử</button>
+          <button className="btn" onClick={clear}><I.Trash size={14} />Xóa</button>
+          {!d.saved && <button className="btn dark" onClick={save}><I.Download size={14} />Lưu vào lịch sử</button>}
         </div>
       )}
     </div>

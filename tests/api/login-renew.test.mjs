@@ -1,5 +1,6 @@
 // Đăng nhập lại một gói mà hãng đã thu hồi phiên (Cài đặt → Providers): lượt đăng nhập chỉ xong khi chính nó xong, mã
-// đang chờ đọc lại được từ máy chủ, và "cần đăng nhập lại" còn nguyên tới khi có đăng nhập mới hoặc một lượt thật chạy được.
+// đang chờ đọc lại được từ máy chủ, và "cần đăng nhập lại" còn nguyên tới khi có đăng nhập mới hoặc một lượt thật
+// chạy được.
 // Dùng CLI giả lập và một trang đăng nhập giả trong tiến trình, không cần dev:mock.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -50,8 +51,9 @@ fs.writeFileSync(path.join(BIN, "mock-cli.json"), JSON.stringify({
 const log0 = console.log;
 console.log = (...a) => { if (!/^\[(timing|design|bg-pause)\]/.test(String(a[0]))) log0(...a); };
 console.warn = () => {};
-const mods = await loadTs(["authstore", "ai/cli_auth", "ai/bgpause", "ai/anymodel", "ai/subs"]);
-const { authstore: AU, "ai/cli_auth": A, "ai/bgpause": BG, "ai/anymodel": AM, "ai/subs": SUBS } = mods;
+const mods = await loadTs(["authstore", "ai/cli_auth", "ai/bgpause", "ai/anymodel", "ai/subs", "ai/imagegen"]);
+const { authstore: AU, "ai/cli_auth": A, "ai/bgpause": BG, "ai/anymodel": AM } = mods;
+const { "ai/subs": SUBS, "ai/imagegen": IMG } = mods;
 let k = 0;
 const mk = () => AU.createUser({ email: `renew${k++}@synchro.test`, name: "R", verified: true });
 const dir = (cli, u) => A.scopeDir(cli, u.id);
@@ -97,7 +99,8 @@ try {
     "chưa cho phép: lượt vẫn chờ với đúng mã đó, chưa ai coi là xong", wait2);
     ok(BG.pausedPlans(u.id).includes(cli), "việc nền vẫn nghỉ gói này");
     allowed.add(l.userCode);
-    ok(await until(async () => (await A.status(cli, u.id)).login?.state === "done"), "cho phép trên trang: lượt báo xong");
+    ok(await until(async () => (await A.status(cli, u.id)).login?.state === "done"),
+      "cho phép trên trang: lượt báo xong");
     const s = await fresh(cli, u);
     ok(s.loggedIn && !s.refused && !s.relogin && A.loginTime(cli, u.id) >= l.startedAt, "gói dùng lại được", s);
     ok(!BG.pausedPlans(u.id).length && !BG.pauseInfo(u.id).plans.length, "việc nền dùng lại gói này ngay");
@@ -136,6 +139,14 @@ try {
     await A.logout("codex", u.id);
     ok(!(await fresh("codex", u)).refused, "đăng xuất: hết dấu");
   }
+  {
+    const u = mk();
+    await device("codex", u);
+    A.markRelogin("codex", u.id);
+    A.retryPlan("codex", u.id);
+    const r = await IMG.generateImages({ uid: u.id, prompt: "một quả táo", aspect: "1:1", count: 1 });
+    ok(r.ok && r.cli === "codex" && !(await fresh("codex", u)).refused, "tạo được ảnh bằng gói đó: cũng hết dấu", r);
+  }
   for (const cli of ["grok", "agy"]) {
     const u = mk(), f = path.join(dir(cli, u), TOKEN[cli]);
     fs.mkdirSync(path.dirname(f), { recursive: true, mode: 0o700 });
@@ -168,6 +179,62 @@ try {
     const s = await fresh("agy", u);
     ok(good.state === "done" && s.loggedIn && !s.refused && fs.readFileSync(f, "utf8") === "mock-token"
       && !fs.existsSync(`${f}.old`), "mã đúng: phiên mới thay phiên cũ", [good, s]);
+  }
+
+  console.log("Hủy, hai tab, việc đang chạy dở");
+  {
+    const u = mk(), f = path.join(dir("agy", u), TOKEN.agy);
+    fs.mkdirSync(path.dirname(f), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(f, "phien-cu");
+    A.markRelogin("agy", u.id);
+    await A.startLogin("agy", u.id);
+    const check = A.submitCode("agy", u.id, "MOCK-AGY-OK");
+    await sleep(100);
+    await A.cancelLogin("agy", u.id);
+    const r = await check, s = await fresh("agy", u);
+    ok(r.state === "error" && !A.loginTime("agy", u.id) && s.refused && !s.login,
+      "agy: bấm Hủy khi đang kiểm tra mã: không đọc phiên cũ rồi báo đăng nhập xong", [r, s]);
+  }
+  for (const cli of ["codex", "agy"]) {
+    const u = mk(), f = path.join(dir(cli, u), TOKEN[cli]);
+    if (cli === "agy") {
+      fs.mkdirSync(path.dirname(f), { recursive: true, mode: 0o700 });
+      fs.writeFileSync(f, "phien-cu");
+    }
+    const two = await Promise.all([A.startLogin(cli, u.id), A.startLogin(cli, u.id)]);
+    const l = (await A.status(cli, u.id)).login, open = two.filter((x) => x.state === "open_url");
+    ok(open.length === 1 && l.state === "open_url" && l.url === open[0].url && l.userCode === open[0].userCode
+      && two.some((x) => x.state === "error" && /bị hủy/.test(x.message)),
+    `${cli}: hai tab cùng bấm Đăng nhập: còn đúng một lượt, tab kia được báo`, [two, l]);
+    if (cli === "codex") allowed.add(l.userCode); else await A.submitCode(cli, u.id, "MOCK-AGY-OK");
+    const done = await until(async () => (await A.status(cli, u.id)).login?.state === "done");
+    await A.cancelLogin(cli, u.id);
+    ok(done && (await fresh(cli, u)).loggedIn && (cli === "codex" || fs.readFileSync(f, "utf8") === "mock-token"),
+      `${cli}: lượt còn lại chạy tới nơi, phiên mới còn nguyên`);
+  }
+  {
+    const u = mk(), t0 = Date.now();
+    await device("codex", u);
+    A.markRelogin("codex", u.id, t0);
+    ok(!(await fresh("codex", u)).refused, "lượt bắt đầu trước khi đăng nhập lại bị từ chối: không phải phiên mới");
+    A.markRelogin("codex", u.id, Date.now() + 1);
+    ok((await fresh("codex", u)).refused, "lượt bắt đầu sau đó bị từ chối: đúng là phiên này");
+  }
+  {
+    // CLI đọc trạng thái chậm đúng lúc lượt đăng nhập xong: kết quả đọc dở là của lúc trước, không được nhớ lại.
+    const u = mk(), bin = path.join(BIN, "codex"), real = `${bin}.real`;
+    const l = await A.startLogin("codex", u.id);
+    fs.renameSync(bin, real);
+    const sh = ["#!/bin/sh", `out=$("${real}" "$@" 2>&1); c=$?`, "sleep 3", 'echo "$out"', "exit $c", ""];
+    fs.writeFileSync(bin, sh.join("\n"), { mode: 0o755 });
+    const slow = fresh("codex", u);
+    await sleep(1000);
+    allowed.add(l.userCode);
+    const old = await slow;
+    fs.renameSync(real, bin);
+    const s = await A.status("codex", u.id);
+    ok(!old.loggedIn && old.login?.state === "done" && s.loggedIn,
+      "đọc trạng thái dở lúc đăng nhập xong: lần hỏi sau đã thấy đăng nhập", [old, s]);
   }
 
   console.log("Claude: token dài hạn bị từ chối, chuyển sang tài khoản claude.ai");

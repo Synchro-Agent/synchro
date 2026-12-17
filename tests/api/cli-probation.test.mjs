@@ -65,7 +65,9 @@ try {
     const auth = ["API error (status 403 Forbidden): permission-denied: The caller does not have permission",
       "API error (status 401 Unauthorized): invalid credentials", "403 Forbidden",
       "Your account has been disabled for violating our usage policy.",
-      "API Error: 403 Your organization has been blocked for repeated usage policy violations."];
+      "API Error: 403 Your organization has been blocked for repeated usage policy violations.",
+      "Access to Claude has been suspended due to a violation of our Usage Policy",
+      "API Error: 403 Your access was disabled because you violated our usage policy"];
     ok(!all(auth, "auth").length && X.classify("forbidden", 403) === "auth",
       "401 / 403 thật và tài khoản bị khóa vẫn là lỗi đăng nhập", all(auth, "auth"));
     ok(X.classify("API error 403: personal-team-blocked:spending-limit", 403) === "quota"
@@ -73,8 +75,9 @@ try {
       && X.classify("You've hit your usage limit. Try again in 2 hours.", 403) !== "refusal",
       "giới hạn chi tiêu, gói không gồm model: như cũ");
     const not = ["The tool can't help with this file type", "connection refused", "Request rejected: invalid schema",
-      "server cannot fulfill this request", "Tool blocked by hook"];
-    ok(!not.some((m) => X.classify(m) === "refusal"), "câu lỗi kỹ thuật không bị coi là từ chối nội dung",
+      "server cannot fulfill this request", "Tool blocked by hook", "Network access was disabled in this sandbox"];
+    ok(!not.some((m) => ["refusal", "auth"].includes(X.classify(m))),
+      "câu lỗi kỹ thuật không bị coi là từ chối nội dung",
       not.map((m) => X.classify(m)));
   }
 

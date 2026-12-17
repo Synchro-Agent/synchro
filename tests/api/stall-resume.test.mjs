@@ -77,8 +77,8 @@ try {
     ok(r.status === 200 && r.json.resumed === true && calls === 1, "lượt xong sau một lần nhắc, công cụ không chạy lại",
       { status: r.status, json: r.json, calls });
     ok(all.length === 2 && /<synchro_continue>/.test(all[1]), "lần nhắc nối tiếp đúng phiên CLI đã treo (cùng mã phiên)", all);
-    ok(/Mình sẽ dùng công cụ run_code/.test(r.json.text ?? "") && (r.json.text ?? "").split("\n\n").length >= 2,
-      "phần đã viết trước khi treo được giữ, ghép với phần làm tiếp", r.json.text);
+    ok((r.json.text ?? "").trim() && !/Mình sẽ dùng công cụ run_code/.test(r.json.text) && !("tail" in r.json),
+      "câu trả lời là phần làm tiếp, không kèm lời dẫn đã nằm trong nhật ký làm việc", r.json);
     ok(r.said.some((t) => /nhắc làm tiếp trong cùng phiên/.test(t)), "người dùng thấy Synchro đang nhắc làm tiếp", r.said);
     ok(Date.now() - t0 < 20_000, `xong sau ${Date.now() - t0} ms`);
     // Hai tin ẩn của lần nhắc (phần đã viết, lời nhắc) không được làm lệch cách đếm của bên gọi: câu hỏi tiếp theo
@@ -129,6 +129,21 @@ try {
     const blk = H.handoffBlock(both);
     ok(/Gửi thư/.test(blk) && /Tìm web/.test(blk) && /Claude, Codex/.test(blk) && /c\.csv/.test(blk),
       "model thứ ba thấy bước của cả hai model trước", blk);
+    const kept = (text) => H.carryOf({ text, partial: true, trace }, "A", "lỗi").text;
+    const full = '<artifact identifier="a" type="text/html">\n```\n<p>1</p>\n</artifact>';
+    const long = "Câu đã viết đủ ý. ".repeat(40).trim();
+    const cuts = [
+      [`${long}\n\n<artifact identifier="b" type="text/html"><p>dở`, long], [`${long}\n\n<arti`, long],
+      [`Mở đầu.\n\n${full}`, `Mở đầu.\n\n${full}`], [`${full}\n\n<artifact identifier="b`, full],
+      [`${long}\n\n\`\`\`js\nconst a = 1;`, long], [`${long}\n2. `, long], [`${long} Câu cuối viết d`, long],
+      ["Kết quả là 42", "Kết quả là 42"], ["Đây là trang của bạn:\n<artifact identifier=\"b\" type=\"svg\"><svg", ""],
+    ];
+    for (const [raw, want] of cuts) ok(kept(raw) === want, `giữ phần trọn vẹn: …${raw.slice(-24)}`, kept(raw));
+    const tb = H.mergeCarry({ text: "| 3 | 4 |" }, { text: "| a | b |\n|---|---|\n| 1 | 2 |", files: [], trace: [] });
+    ok(/\| 1 \| 2 \|\n\| 3 \| 4 \|$/.test(tb.text), "bảng viết tiếp vẫn là một bảng", tb.text);
+    const big = H.handoffBlock({ text: `ĐẦU ${"x".repeat(20_000)} CUỐI`, files: [], trace: [], by: "A", why: "lỗi" });
+    ok(/ĐẦU/.test(big) && /CUỐI\n<\/synchro_handoff>$/.test(big) && big.length < 8000,
+      "phần dài: có đầu, có đuôi", big.length);
   }
 } catch (e) {
   fail++;

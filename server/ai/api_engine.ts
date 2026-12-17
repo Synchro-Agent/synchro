@@ -60,8 +60,10 @@ export class ApiEngine implements Engine {
     const run = chatOnce(t, req.system ?? "", messages, this.o.maxTokens ?? 8000, req.signal, undefined, (d) => ch.push({ kind: "text", text: d }))
       .then((text) => { ch.push({ kind: "final", text, via: `api:${t.provider}` }); })
       .catch((e: unknown) => {
-        const m = redact((e as Error).message || "Gọi API không thành công.");
-        ch.push(req.signal?.aborted ? { kind: "error", message: "Đã dừng.", code: "aborted" } : { kind: "error", message: m, code: classify(m, e instanceof HttpErr ? e.status : null) });
+        const m = redact((e as Error).message || "Gọi API không thành công."), h = e instanceof HttpErr ? e : null;
+        const code = h?.info.kind === "refused" ? "refusal" : classify(m, h?.status ?? null);
+        ch.push(req.signal?.aborted ? { kind: "error", message: "Đã dừng.", code: "aborted" }
+          : { kind: "error", message: m, code });
       })
       .finally(() => ch.close());
     yield* ch.drain();

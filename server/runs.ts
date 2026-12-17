@@ -6,5 +6,5 @@ export { awaitToolUse, currentRun, delta, deltaStep, inboxWaiting, inRun, liveNo
 export { putBackInbox, takenInbox } from "./runs/live";
 export { applyRemote, cancelRun, cancelUserRuns, deleteConvRuns, getRun, listRuns } from "./runs/store-sqlite";
 export { liveRunCount, markEffect, migrateEvents, persistPartials, progress, pushInbox } from "./runs/store-sqlite";
-export { registerExec, resumeInterrupted, runHasEffects, startRun, sweepRuns } from "./runs/store-sqlite";
+export { registerExec, resumeInterrupted, runEffects, startRun, sweepRuns } from "./runs/store-sqlite";
 export { queueFull, quickLimit, turnsLimit, turnsTotal, WAIT_NOTE } from "./runs/limits";

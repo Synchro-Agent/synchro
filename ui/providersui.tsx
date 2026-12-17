@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as I from "./icons";
 import { useApp } from "./store";
 import { call } from "./adminui";
-import { refreshModels, useModels } from "./models";
+import { modelsAt, refreshModels, useModels } from "./models";
 import { BrandLogo } from "./brands";
 import { ProviderCard, TestBox, type ApiProvider, type ApiState } from "./apiui";
 import { ModelRegistry } from "./modelregui";
@@ -57,7 +57,8 @@ function usePlan({ cli, name }: Vendor) {
   const base = `/api/engines/${cli}`;
   // seq: câu trả lời tới sau một lần đọc mới hơn, sau khi bấm Hủy hay bắt đầu lại là của quá khứ, bỏ qua.
   // flow: lượt đăng nhập đang theo dõi (giờ bắt đầu), 0 là không có.
-  const seq = useRef(0), flow = useRef(0);
+  // tries: lần bấm Đăng nhập gần nhất; câu trả lời của lần trước (bấm liền hai lần, đã bấm Hủy) không được ghi đè.
+  const seq = useRef(0), flow = useRef(0), tries = useRef(0);
   const read = useCallback((fresh: boolean) => (cli
     ? call<EngineStatus>("GET", `/api/engines/${cli}/status${fresh ? "?fresh=1" : ""}`)
     : Promise.reject(new Error("No plan sign-in for this provider."))), [cli]);
@@ -78,7 +79,7 @@ function usePlan({ cli, name }: Vendor) {
     // Máy chủ không còn lượt này: nó nằm trong bộ nhớ tiến trình, deploy giữa chừng là mất (không phải bạn làm sai).
     } else {
       setErr(l ? l.message ?? "Sign-in failed."
-        : "The server restarted during sign-in. Click Sign in to start again.");
+        : "This sign-in stopped: it was cancelled elsewhere or the server restarted. Click Sign in to start again.");
     }
   }, [app, name, read]);
   const load = useCallback(async (fresh = false) => {
@@ -89,22 +90,32 @@ function usePlan({ cli, name }: Vendor) {
   /** Lượt đăng nhập đổi theo thao tác ngay tại đây (bắt đầu, dán mã, hủy). */
   const setLogin = useCallback((l: Login | null) => {
     seq.current++;
-    setSt((s) => s && { ...s, login: l });
+    // Dán mã xong: thẻ đổi ngay, không hiện thêm lời "hãng đã từ chối" trong mấy giây đọc lại trạng thái.
+    setSt((s) => s && { ...s, login: l, ...(l?.state === "done" ? { loggedIn: true, refused: false } : {}) });
     settle(l);
   }, [settle]);
-  useEffect(() => { if (cli) load().catch((e) => setErr(e.message)); }, [load, cli]);
+  useEffect(() => {
+    if (!cli) return;
+    // Đăng nhập xong trong lúc mục này đang đóng thì không ai đọc lại model: bộ chọn model từng thiếu gói đó.
+    load().then((s) => {
+      if (s.loggedIn && (s.login?.state === "done" || (s.signedInAt ?? 0) > modelsAt())) void refreshModels();
+    }).catch((e) => setErr(e.message));
+  }, [load, cli]);
   const start = async (method?: string) => {
     // Bắt đầu lại thì lượt cũ bị máy chủ bỏ: thôi theo dõi nó để không báo nhầm là máy chủ khởi động lại.
+    const n = ++tries.current;
     setStarting(true); setErr(""); flow.current = 0; seq.current++;
     try {
       const l = await call<Login>("POST", `${base}/login/start`, method ? { method } : {});
+      if (n !== tries.current) return;
       if (l.state === "error") setErr(l.message ?? "Sign-in failed.");
       setLogin(l);
-    } catch (e) { setErr((e as Error).message); } finally { setStarting(false); }
+    } catch (e) { if (n === tries.current) setErr((e as Error).message); }
+    finally { if (n === tries.current) setStarting(false); }
   };
   const cancel = () => {
-    flow.current = 0;
-    setLogin(null);
+    flow.current = 0; tries.current++;
+    setStarting(false); setLogin(null);
     call("DELETE", `${base}/login/start`).then(() => load(true))
       .catch((e) => console.warn("[providers] chưa hủy được lượt đăng nhập:", (e as Error).message));
   };

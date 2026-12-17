@@ -26,7 +26,9 @@ const friendly = [
   "API error (status 403 Forbidden): permission-denied: I'm sorry, I can't help with that request.",
 ].map((m) => ER.friendlyError(m, "Grok"));
 const ERRS = [
-  ...friendly, LC.NET_LOST, ST.EMPTY_ERR,
+  ...friendly, LC.NET_LOST, ST.EMPTY_ERR, LC.REFUSED,
+  ...[[400, "bad"], [413, "x"], [503, "down"], [529, "Overloaded"]].map(([s, m]) =>
+    LC.vendorSay(new LC.HttpErr(s, m, { kind: "vendor" }))),
   ST.deniedError(["mcp_synchro_run_code", "mcp_tool"]), ST.deniedError(["run_command"]),
   ...each((p) => `Gói ${p} của bạn chưa có Claude Code.`),
   ...each((p) => `Gói ${p} của bạn đã hết hạn mức.`),
@@ -81,6 +83,8 @@ for (const w of WHY) for (const t of [
 const withReset = en(`Opus 5.5 đã hết hạn mức, nên Synchro đã trả lời bằng GPT-6.1 Sol. ${reset}`);
 ok(!VI.test(withReset), withReset, withReset);
 for (const t of ["Mất kết nối tới model khi đang viết, Synchro đang nối lại",
+  "Máy chủ vừa khởi động lại, Synchro đang chạy lại lượt này",
+  "Synchro đang làm việc đã duyệt, kết quả vào Autopilot.",
   "Mất kết nối tới ChatGPT giữa chừng, Synchro đang nối lại để làm tiếp",
   "Claude im lặng quá lâu giữa chừng, Synchro nhắc làm tiếp trong cùng phiên",
   "Dùng model khác: {name}", "Dùng Tự động", "Thử lại bằng Tự động", "Thử lại"]) ok(!VI.test(en(t)), en(t), t);

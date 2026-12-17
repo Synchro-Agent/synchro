@@ -8,6 +8,7 @@ import { noteResponse } from "./usage";
 import { noteProviderResponse } from "./tracing";
 import { learnFromRetry, modelParams } from "./modelreg";
 import { visionUnsupported } from "../shared/modelrules";
+import { classify } from "./ai/errors";
 
 // Đo thời gian tới byte đầu tiên của hãng cho từng lượt chat (tracing.ts): từ lúc gửi tới lúc có header phản hồi.
 async function timed(kind: string, f: () => Promise<Response>): Promise<Response> {
@@ -105,14 +106,51 @@ export const toolOutCap = (t: Target, n: number) => {
   return max && max > 0 ? Math.min(Math.max(n, TOOL_OUT), max) : outCap(t, n);
 };
 
+/** Hãng từ chối nội dung của yêu cầu: kết nối vẫn tốt, chỉ model này không làm. */
+export const REFUSED = "Model này từ chối yêu cầu theo chính sách nội dung của hãng, kết nối vẫn bình thường. "
+  + "Hãy chọn model khác hoặc viết lại yêu cầu.";
+// Từ chối nội dung xét trước mã lỗi: xAI trả nó kèm 403, từng hiện thành "Khóa API bị từ chối" nên người dùng đi đổi
+// một khóa đang tốt. Trả 502 vì đây không phải lỗi khóa hay quyền của cả hãng.
+const refusal = (raw: string, status: number | null, detail: string) =>
+  classify(raw, status) === "refusal" ? new HttpErr(502, REFUSED, { kind: "refused", detail }) : null;
+const HEAD: Record<number, string> = {
+  401: "Khóa API bị từ chối (401): ", 403: "Khóa API bị từ chối (403): ",
+  402: "Khóa API đã hết số dư, cần nạp thêm ở trang của nhà cung cấp (402): ",
+  404: "Không tìm thấy model hoặc địa chỉ API (404): ",
+  429: "Nhà cung cấp đang giới hạn lượt gọi hoặc hết hạn mức (429): ",
+};
 // Đọc lỗi của nhà cung cấp thành một câu ngắn dễ hiểu.
 async function fail(r: Response): Promise<never> {
-  const text = await r.text();
-  let msg = text.slice(0, 400);
-  try { const j = JSON.parse(text); const e = Array.isArray(j) ? j[0]?.error : j.error; msg = (typeof e === "string" ? e : e?.message) ?? j.message ?? msg; } catch {}
-  const info: ErrInfo = { kind: "vendor", detail: text.slice(0, 500) };
-  throw new HttpErr(r.status, r.status === 401 || r.status === 403 ? `Khóa API bị từ chối (${r.status}): ${msg}` : r.status === 402 ? `Khóa API đã hết số dư, cần nạp thêm ở trang của nhà cung cấp (402): ${msg}` : r.status === 404 ? `Không tìm thấy model hoặc địa chỉ API (404): ${msg}` : r.status === 429 ? `Nhà cung cấp đang giới hạn lượt gọi hoặc hết hạn mức (429): ${msg}` : msg,
-    info);
+  const text = await r.text(), detail = text.slice(0, 500);
+  let msg = text.slice(0, 400), code = "", plain = false;
+  try {
+    const j = JSON.parse(text), e = Array.isArray(j) ? j[0]?.error : j.error;
+    const said = typeof e === "string" ? e : e?.message ?? j.message;
+    if (typeof said === "string" && said) { msg = said; plain = true; }
+    code = [e?.code, e?.type].filter((x) => typeof x === "string").join(" ");
+  } catch { /* thân không phải JSON (trang lỗi của cổng trung gian): dùng nguyên chữ */ }
+  const no = refusal(`${msg}\n${code}`, r.status, detail);
+  if (no) throw no;
+  // Trang HTML hay JSON lạ không phải một câu: chỉ để ở phần chi tiết.
+  const why = plain || !/^\s*[<{[]/.test(msg) ? msg : r.statusText || `HTTP ${r.status}`;
+  throw new HttpErr(r.status, HEAD[r.status] ? HEAD[r.status] + why : msg, { kind: "vendor", detail });
+}
+/**
+ * Câu hiện cho người dùng của một lỗi hãng. message giữ chữ gốc của hãng cho phần xử lý bên trong (thử lại không kèm
+ * tham số lạ, học khả năng của model); chữ gốc đó là tiếng Anh hay cả một trang HTML, người dùng không biết phải làm
+ * gì.
+ */
+export function vendorSay(e: HttpErr): string {
+  const s = e.status, m = e.message;
+  if (e.info.kind !== "vendor" || HEAD[s] || m === MID_CUT) return m;
+  if (s === 413 || /prompt is too long|context[ _-]?length|maximum context|too many tokens|input is too long/i.test(m))
+    return "Đoạn chat đã quá dài với model này. Hãy nén đoạn chat, mở đoạn chat mới hoặc chọn model có ngữ cảnh lớn "
+      + "hơn.";
+  if (s === 529 || classify(m) === "rate")
+    return "Hãng của model này đang quá tải. Hãy thử lại sau ít phút hoặc chọn model khác.";
+  if (s >= 500) return "Hãng của model này đang gặp sự cố. Hãy thử lại sau ít phút hoặc chọn model khác.";
+  return `Hãng không nhận yêu cầu này (mã ${s}). Hãy chọn model khác hoặc mở đoạn chat mới; `
+    + "nội dung lỗi nằm ở phần chi tiết.";
 }
 
 // ---- Truyền chữ theo thời gian thực (SSE) ----
@@ -147,9 +185,12 @@ async function* sse(r: Response, signal?: AbortSignal): AsyncGenerator<Sse> {
 }
 const parse = (s: string) => { try { return JSON.parse(s); } catch { return null; } };
 // Lỗi giữa luồng (ví dụ quá tải): báo như lỗi HTTP để người dùng thấy câu dễ hiểu.
-const midErr = (e: { type?: string; message?: string; code?: string } | undefined) => new HttpErr(
-  e?.type === "overloaded_error" ? 529 : 502, e?.message ?? "Kết nối tới model bị ngắt giữa chừng.",
-  { kind: "vendor" });
+const MID_CUT = "Kết nối tới model bị ngắt giữa chừng.";
+const midErr = (e: { type?: string; message?: string; code?: string } | undefined) => {
+  const raw = [e?.message, e?.code, e?.type].filter(Boolean).join("\n"), detail = raw.slice(0, 500);
+  return refusal(raw, null, detail)
+    ?? new HttpErr(e?.type === "overloaded_error" ? 529 : 502, e?.message ?? MID_CUT, { kind: "vendor", detail });
+};
 
 export type ABlock = { type: string; text?: string; id?: string; name?: string; input?: unknown; thinking?: string; signature?: string; data?: string; _json?: string; [k: string]: unknown };
 /** Đánh số một nguồn web của lượt (trùng địa chỉ thì cùng số), trả số thứ tự bắt đầu từ 1; 0: không nhận thêm nguồn. */

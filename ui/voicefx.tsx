@@ -3,6 +3,7 @@
 // Shader lấy từ 21st.dev (siri-wave của @40973894, voice-powered-orb của @isaiahbjork), chạy WebGL thuần,
 // nền trong suốt, tự dừng vẽ khi khuất màn hình, mức âm lượng truyền qua ref để không render lại React.
 import { useEffect, useRef } from "react";
+import { openMic } from "./mic";
 
 export type LevelRef = { current: number };
 
@@ -233,18 +234,21 @@ export function VoiceOrb({ hue = 0, level, idle = 0.06, className, style }: { hu
   return <div ref={ref} className={className} style={{ width: "100%", height: "100%", ...style }} aria-hidden="true" />;
 }
 
-// Mức âm lượng micro (0..1) cập nhật liên tục vào ref. Trả về hàm dừng.
-export async function startMicLevel(out: LevelRef, sensitivity = 1.5): Promise<() => void> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-  const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  const ctx = new Ctx();
-  if (ctx.state === "suspended") await ctx.resume();
+// Mức âm lượng micro (0..1) cập nhật liên tục vào ref. Trả về hàm dừng. signal bị hủy (kể cả khi còn đang chờ quyền):
+// micro đóng ngay, nơi gọi không cần đợi hàm này trả về mới tắt được.
+export async function startMicLevel(out: LevelRef, sensitivity = 1.5, signal?: AbortSignal): Promise<() => void> {
+  const mic = await openMic({ audio: { echoCancellation: true, noiseSuppression: true }, rate: 0, signal });
+  const ctx = mic.ctx!, src = mic.src!;
   const an = ctx.createAnalyser();
   an.fftSize = 512; an.smoothingTimeConstant = 0.3; an.minDecibels = -90; an.maxDecibels = -10;
-  const src = ctx.createMediaStreamSource(stream);
   src.connect(an);
   const data = new Uint8Array(an.frequencyBinCount);
   let raf = 0;
+  const stop = () => {
+    cancelAnimationFrame(raf); out.current = 0; src.disconnect(); mic.close();
+    signal?.removeEventListener("abort", stop);
+  };
+  signal?.addEventListener("abort", stop);
   const tick = () => {
     an.getByteFrequencyData(data);
     let sum = 0;
@@ -253,7 +257,7 @@ export async function startMicLevel(out: LevelRef, sensitivity = 1.5): Promise<(
     raf = requestAnimationFrame(tick);
   };
   tick();
-  return () => { cancelAnimationFrame(raf); out.current = 0; src.disconnect(); stream.getTracks().forEach((t) => t.stop()); ctx.close().catch(() => {}); };
+  return stop;
 }
 
 // Mức âm giả lập khi đang phát giọng (chưa có luồng âm thanh thật để đo), nhấp nhô như người nói.

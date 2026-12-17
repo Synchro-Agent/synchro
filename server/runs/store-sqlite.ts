@@ -140,10 +140,11 @@ export function markEffect(text: string) {
   if (!list.includes(text) && list.length < 20) d.prepare("UPDATE runs SET effects = ? WHERE id = ?").run(JSON.stringify([...list, text.slice(0, 160)]), s.id);
 }
 
-/** Lượt đã làm việc có tác động ra ngoài (markEffect): không nơi nào được tự chạy lại lượt đó. */
-export function runHasEffects(id: string): boolean {
+/** Những việc có tác động ra ngoài mà lượt này đã bắt đầu (markEffect). Có ít nhất một thì không nơi nào được tự chạy
+ *  lại lượt đó: chạy lại là làm việc đó hai lần. */
+export function runEffects(id: string): string[] {
   const r = init().prepare("SELECT effects FROM runs WHERE id = ?").get(id) as { effects: string | null } | undefined;
-  return !!r?.effects && (JSON.parse(r.effects) as string[]).length > 0;
+  return r?.effects ? (JSON.parse(r.effects) as string[]) : [];
 }
 
 // ---- nhắn thêm khi lượt đang chạy ----

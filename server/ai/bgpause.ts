@@ -41,6 +41,8 @@ function write(uid: string, r: Rec) {
 /** Các gói việc nền phải bỏ qua lúc này. */
 export const pausedPlans = (uid: string, now = Date.now()): Cli[] =>
   entries(read(uid)).filter(([, p]) => p.until > now).map(([c]) => c);
+/** Gói này đang trong một đợt tạm nghỉ (kể cả khi đã hết giờ nghỉ và đang chờ lần thử lại). */
+export const hasPause = (uid: string, cli: Cli) => !!read(uid).clis[cli];
 
 /** Hãng vừa từ chối đăng nhập trong lượt bắt đầu lúc t0. Người dùng đăng nhập lại giữa lượt thì lần từ chối là của
  *  phiên cũ. */

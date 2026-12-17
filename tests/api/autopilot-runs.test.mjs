@@ -22,7 +22,8 @@ const err0 = console.error, warn0 = console.warn;
 console.error = console.warn = () => {};
 const mods = await loadTs(["authstore", "tasks", "automate", "runs", "tasktools", "shared/i18n-dict"]);
 const { authstore: A, tasks: T, automate: AT, runs: R, tasktools: TT, "shared/i18n-dict": DICT } = mods;
-const en = (s) => !!DICT.VI2EN[s];
+// Câu cố định nằm trong VI2EN; câu có phần thay đổi (ghi chú nêu việc đã làm) dịch bằng luật RULES_EN.
+const en = (s) => !!DICT.VI2EN[s] || DICT.RULES_EN.some(([re]) => re.test(s));
 const d = A.db();
 const HCM = "Asia/Ho_Chi_Minh", DAY = 86_400_000;
 const u = A.createUser({ email: "ap@synchro.test", name: "A", verified: true });
