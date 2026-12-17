@@ -35,6 +35,9 @@ const WORK = path.resolve(ROOT, "../..");
 const UP = process.env.PRISM_UPSTREAM ?? path.join(WORK, "refs/obsidian-prism");
 const RUN = process.env.PRISM_RUN ?? path.join(WORK, "refs-run-host");
 const BASE = process.env.SYNCHRO_URL ?? "http://localhost:3300";
+// PRISM_LANG=vi: cả hai bên ở tiếng Việt để ảnh cặp cùng chữ (replica theo ngôn ngữ Chrome và máy; /code vốn là tiếng
+// Việt theo giao diện Synchro).
+const VI = process.env.PRISM_LANG === "vi";
 const ONLY = (process.env.PRISM_CHECKS ?? "").split(",").filter(Boolean);
 // PRISM_SUITE=settings: chỉ các mục của thẻ Cài đặt (settings-ch9.mjs); =dock: chỉ Prism Dock (dock-ch20.mjs);
 // =diff: chỉ diff trong lượt (inline-diff-ch6.mjs, tạo một phiên Levitate có lượt sửa tệp); =core: chỉ checks.mjs;
@@ -136,20 +139,22 @@ try {
   if (!(await waitHttp(BASE + "/api/models", 30000))) throw new Error("Synchro giả lập chưa chạy ở " + BASE);
   const cookie = await login();
   const chrome = await openChrome({ home: HOME, profile: path.join(RUN, "chrome-prof"),
-      log: path.join(LOGS, "chrome.log") });
+      log: path.join(LOGS, "chrome.log"),
+      extraArgs: VI ? ["--lang=vi-VN", "--accept-lang=vi-VN,vi"] : [] });
   started.push({ stop: () => chrome.close() });
   writeHostPortFile(HOME, chrome.portFileText);
-  const env = { ...process.env, HOME, LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" };
+  const sysLang = VI ? "vi_VN.UTF-8" : "en_US.UTF-8";
+  const env = { ...process.env, HOME, LANG: sysLang, LC_ALL: sysLang };
   delete env.AG_CDP_PORT;
   started.push(launch(process.execPath, ["--import", GUARD, "sidecars/daemon/main.mjs", "--root", COPY],
     { cwd: COPY, env, log: path.join(LOGS, "daemon.log") }));
 
   const sides = {
     replica: await tabOf(chrome, `http://127.0.0.1:${REPLICA_PORT}/?view=home`, "document.readyState === 'complete'"),
-    // Bộ panels, omni và ai chụp ảnh cặp với replica nền tối: đặt giao diện tối của Synchro (khóa "theme") trước khi
+    // Ảnh hai bên phải cùng nền: replica mở ở nền tối, nên đặt giao diện tối của Synchro (khóa "theme") trước khi
     // trang chạy.
     code: await tabOf(chrome, BASE + "/code", `!!document.querySelector('[data-testid="cs-editor"]')`, cookie,
-      ["panels", "omni", "ai"].includes(SUITE) ? { preScript: `localStorage.setItem("theme", "dark")` } : {}),
+      { preScript: `localStorage.setItem("theme", "dark")` }),
   };
   results.channelsAtStart = { replica: sides.replica.channels, code: sides.code.channels };
   // Thư mục cài và thư mục nhà mà daemon mỗi bên dùng (custom.css, project-partitions.json, bản nháp ô soạn), và với

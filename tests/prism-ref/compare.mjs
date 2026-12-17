@@ -50,10 +50,18 @@ function compare(name) {
   };
 }
 
-/** Hai bộ nhớ (Map) mà thanh đo chỉ tạo khi có ai hỏi nó lần đầu. Ở lần gắn đầu, Levitate gắn sớm hơn CDP (tab nối ngay
- *  lúc trang dựng, còn daemon qua CDP quét tab theo nhịp), nên Home Studio tới trước thanh đo và hỏi thẳng binding. Sau
- *  khi tải lại hai cách giao cùng thứ tự, nên ở đó không có ngoại lệ nào. */
-const LAZY = { firstAttach: ["__agPrismMetricsInflight", "__agPrismMetricsLast"], afterReopen: [] };
+/** Bộ nhớ tạm mà thanh đo và bộ đọc hạn mức chỉ tạo khi có ai hỏi lần đầu. Ở lần gắn đầu, Levitate gắn sớm hơn CDP
+ *  (tab nối ngay lúc trang dựng, còn daemon qua CDP quét tab theo nhịp), nên thứ tự hỏi khác nhau. Sau khi tải lại hai
+ *  cách giao cùng thứ tự; chỉ còn __agPrismAgentMgrMiss, trí nhớ 15 giây "vừa rồi chưa tìm thấy bộ quản lý hội thoại",
+ *  có hay không tùy lần đọc đầu rơi trước hay sau khi trang vẽ xong, và Prism tự xóa khi tìm thấy. */
+const MISS = "__agPrismAgentMgrMiss";
+const LAZY = {
+  firstAttach: ["__agPrismMetricsInflight", "__agPrismMetricsLast", "__agPrismStoreRef", "__agPrismTrajPreCheck", MISS],
+  afterReopen: [MISS],
+};
+/** Thẻ cảnh báo bộ nhớ và dung lượng của máy đang chạy ứng dụng gốc (storage guard): daemon thật hiện nó khi chính máy
+ *  thử thiếu bộ nhớ. Trên web không có máy nào để dọn nên Levitate không hẹn giờ phần này. */
+const MACHINE = ["ag-prism-storage-guard", "ag-prism-storage-guard-css"];
 
 /** Hiệu hai ảnh chụp /code: mỗi dòng là một khác biệt; rỗng nghĩa là hai cách giao cho ra cùng một trang. */
 function parity() {
@@ -73,9 +81,11 @@ function parity() {
     diff(ph + ".html", a.html, b.html);
     diff(ph + ".body", a.body, b.body);
     diff(ph + ".cfg", a.cfg, b.cfg);
-    diff(ph + ".styles", { order: styleIds(a), ...bytes(a) }, { order: styleIds(b), ...bytes(b) });
+    const web = (ids) => ids.filter((x) => !MACHINE.includes(x));
+    const onWeb = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !MACHINE.includes(k)));
+    diff(ph + ".styles", { order: web(styleIds(a)), ...onWeb(bytes(a)) }, { order: web(styleIds(b)), ...bytes(b) });
     diff(ph + ".classes", Object.fromEntries(a.agCs.top), Object.fromEntries(b.agCs.top));
-    diff(ph + ".ids", { ids: a.agPrismIds.ids }, { ids: b.agPrismIds.ids });
+    diff(ph + ".ids", { ids: web(a.agPrismIds.ids) }, { ids: web(b.agPrismIds.ids) });
     diff(ph + ".shadow", { styles: a.shadowStyles }, { styles: b.shadowStyles });
     // Tập lời gọi, không phải thứ tự: hai cách giao lệch nhau vài chục mili giây nên các lời gọi song song xen kẽ khác.
     const calls = (s) => ({ set: [...new Set((s.bindingCalls ?? []).map((c) => `${c.name}:${c.action}`))].sort() });

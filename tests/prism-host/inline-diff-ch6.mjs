@@ -191,7 +191,14 @@ export const DIFF_CHECKS = [
     async run(tab) {
       const r = await rows(tab);
       await closeAll(tab);
-      await press(tab, r.sensitive, { button: "right" });
+      // Prism đóng menu khi trang cuộn; replica còn tự cuộn một nhịp sau khi hộp diff trước vừa đóng thì menu mất
+      // ngay. Bấm lại như người dùng, và ghi số lần bấm vào báo cáo.
+      let tries = 0, shown = false;
+      while (!shown && tries < 3) {
+        tries++;
+        await press(tab, r.sensitive, { button: "right" });
+        shown = Boolean(await tab.until("!!document.querySelector('.ag-cs-diff-ctx-menu')", 1500));
+      }
       const m = await tab.ev(`(() => { const menus = [...document.querySelectorAll('.ag-cs-diff-ctx-menu')];
         const v = menus.filter((x) => x.getBoundingClientRect().width > 0);
         return { menus: v.length, role: v[0]?.getAttribute('role') || '',
@@ -202,7 +209,8 @@ export const DIFF_CHECKS = [
       await press(tab, r.sensitive, { button: "right", modifiers: 8 });
       m.shiftNative = await tab.ev(`!document.querySelector('.ag-cs-diff-ctx-menu')`);
       await tab.key("Escape", "Escape", 27);
-      return { ok: m.menus === 1 && m.role === "menu" && m.items === 3 && m.closedByEsc && m.shiftNative, same: m };
+      return { ok: m.menus === 1 && m.role === "menu" && m.items === 3 && m.closedByEsc && m.shiftNative, same: m,
+        info: [`số lần bấm chuột phải: ${tries}`] };
     },
   },
   {
