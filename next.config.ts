@@ -59,6 +59,15 @@ const nextConfig: NextConfig = {
   // Dữ liệu lúc chạy (skill đã cài, tệp người dùng, Python cục bộ…) không phải mã nguồn: không cho bước dò tệp của bản build quét vào.
   // Từ khi cài sẵn cả danh mục skill của Claude, data/skills có hàng trăm nghìn tệp (1GB+) và bản build hết bộ nhớ khi dò qua chúng.
   outputFileTracingExcludes: { "*": ["data/**", "data-mock/**", "workspace/**", ".mkvenv/**", "tests/**", ".next-mock/**", ".next-mockfast/**", ".cache/**", ".next-blue/**", ".next-green/**"] },
+  // Bước dò tệp của webpack không nhận danh sách loại trừ ở trên. Gặp đường dẫn dựng từ thư mục gốc và một giá trị chỉ biết
+  // lúc chạy (thư mục dữ liệu, tên CLI) nó đoán bằng cách quét cả cây, gồm node_modules, và hết bộ nhớ. Bỏ các lượt đoán
+  // đó; tệp được import vẫn được dò. Synchro chạy từ chính thư mục mã nguồn nên không dùng danh sách tệp này.
+  webpack(config) {
+    for (const plugin of config.plugins ?? []) {
+      if (plugin?.constructor?.name === "TraceEntryPointsPlugin") plugin.traceIgnores = ["\\*\\*/**"];
+    }
+    return config;
+  },
   // WebContainers cần trang cô lập (SharedArrayBuffer). credentialless vẫn cho phép tải CDN (Monaco, Pyodide).
   async headers() {
     return [{
