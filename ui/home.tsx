@@ -1731,14 +1731,32 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       return d ? (JSON.parse(d) as Chat).msgs : null;
     } catch (e) { console.warn("[chat] chưa đọc được bản trên máy chủ", e); return null; }
   };
+  // Xin máy chủ được gửi thay một tin nhắn thêm chưa đọc của lượt run: chỉ một nơi được true. Không hỏi được (mạng,
+  // lượt không còn) thì vẫn gửi: thà trùng một lượt còn hơn mất tin.
+  const claimSteer = async (run: string | undefined, text: string) => {
+    if (!run) return true;
+    try {
+      const r = await fetch(`/api/runs/${encodeURIComponent(run)}`, {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ claim: text }),
+      });
+      if (r.ok) return !!((await r.json()) as { claimed?: boolean }).claimed;
+      console.warn("[chat] máy chủ không trả lời việc nhận gửi thay tin nhắn thêm", r.status);
+    } catch (e) { console.warn("[chat] chưa hỏi được máy chủ ai gửi thay tin nhắn thêm", e); }
+    return true;
+  };
   // Lượt đã xong, left: tin nhắn thêm model không kịp đọc. Tin gửi từ trang này thành lượt tiếp theo; người dùng đã
   // bấm Dừng (ở đây hay ở thiết bị khác) thì về ô soạn. Tin không có trong hàng chờ ở đây là do thẻ / thiết bị khác
-  // gửi vào: nơi đó tự gửi nó, nên chờ một lúc rồi chỉ gửi thay nếu nơi đó đã đóng.
+  // gửi vào: nơi đó tự gửi nó, nên chờ một lúc rồi chỉ gửi thay nếu nơi đó đã đóng. Nhiều nơi cùng xem thì chỉ nơi
+  // xin được máy chủ trước gửi (run: mã lượt vừa xong).
   const STRAY_WAIT = 8000;
-  const steersDone = (id: number, left: string[], stopped: boolean) => {
+  const steersDone = (id: number, left: string[], stopped: boolean, run?: string) => {
     if (stopped) { toDraft(id, left); return; }
     const stray = strayTexts(useChatStore.getState().queued, id, left);
     setQueued((q) => steersLater(q, id));
+    // Tin của chính trang này: báo máy chủ là đã có nơi gửi, để nơi khác đang xem khỏi gửi thay.
+    const own = [...left];
+    for (const t of stray) own.splice(own.indexOf(t), 1);
+    for (const t of own) if (t.trim()) void claimSteer(run, t);
     if (!stray.length) return;
     const uid = userScope(), from = Date.now() - 60_000;
     setTimeout(() => void serverMsgs(id).then((theirs) => {
@@ -1746,10 +1764,14 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       const c = chatsRef.current.find((x) => x.id === id);
       const sent = [...(c?.msgs ?? []), ...(theirs ?? [])].filter((m) => m.role === "user" && m.time > from);
       const add = stray.filter((t) => !sent.some((m) => m.text === t));
-      if (c && add.length) {
-        const late = add.map((text) => ({ id: Date.now() + Math.random(), chat: id, text, mode: "later" as const }));
+      if (!c || !add.length) return;
+      void Promise.all(add.map((t) => claimSteer(run, t))).then((got) => {
+        const mineNow = add.filter((_, k) => got[k]);
+        if (!mineNow.length || userScope() !== uid) return;
+        const late = mineNow
+          .map((text) => ({ id: Date.now() + Math.random(), chat: id, text, mode: "later" as const }));
         setQueued((q) => [...q, ...late]);
-      }
+      });
     }), STRAY_WAIT);
   };
   // Dừng câu trả lời của một đoạn chat (mặc định: đoạn đang mở). user = false: câu trả lời vừa hiện xong, chỉ dọn trạng thái.
@@ -1856,11 +1878,11 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       cancelled = !!meta.cancelled;
       // Tin nhắn thêm tới khi model đã ở bước trả lời cuối: gửi thành lượt tiếp theo ngay khi xong (không mất tin).
       // Người dùng đã bấm Dừng: tin đó về ô soạn tin, không tự gửi.
-      steersDone(id, meta.steer ?? [], !mine() || cancelled);
+      steersDone(id, meta.steer ?? [], !mine() || cancelled, runs.current.get(id));
     } catch (e) {
       // Lượt lỗi vẫn trả các tin nhắn thêm model chưa đọc: bỏ qua thì tin do thẻ khác hay thiết bị khác gửi vào
       // mất hẳn.
-      steersDone(id, unreadSteers(e instanceof LLMError ? e.data : undefined), !mine());
+      steersDone(id, unreadSteers(e instanceof LLMError ? e.data : undefined), !mine(), runs.current.get(id));
       if (mine() && await answeredElsewhere(id, e)) { sink.cancel(); return; }
       // Máy chủ trả lời kèm lý do (kể cả lỗi của gói / model, mã 5xx): hiện đúng lý do; chỉ khi không có lý do mới báo chung chung.
       failed = true;
@@ -2061,7 +2083,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       sink.cancel();
       const used = meta.skills ?? [], libs = meta.libs ?? [], outs = meta.files ?? [], trace = meta.trace ?? [];
       const stopped = !!meta.cancelled;
-      steersDone(c.id, meta.steer ?? [], !mine() || stopped);
+      steersDone(c.id, meta.steer ?? [], !mine() || stopped, rid);
       // Người dùng bấm Dừng trong lúc chờ: tin đã đánh dấu dừng, chỉ giữ thêm phần máy chủ trả về. Chữ chưa kịp vẽ
       // (sink.pending(), cancel() không xóa): dự phòng khi tin chưa có chữ và máy chủ không trả lại phần đã viết.
       if (!mine()) {
@@ -2088,7 +2110,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       setTimeout(() => autoTitle(c.id), here ? 300 : STRAY_WAIT);
     }, async (e) => {
       sink.cancel();
-      steersDone(c.id, unreadSteers(e instanceof LLMError ? e.data : undefined), !mine());
+      steersDone(c.id, unreadSteers(e instanceof LLMError ? e.data : undefined), !mine(), rid);
       if (!mine() || (await answeredElsewhere(c.id, e))) return;
       const said = e instanceof LLMError && e.message ? e.message : GENERIC_ERR;
       const d = e instanceof LLMError ? e.data : {};

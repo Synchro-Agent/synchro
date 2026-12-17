@@ -231,6 +231,27 @@ function finish(id: string, http: number, json: unknown) {
   const raw = init().prepare("SELECT user_id, conv, ephemeral FROM runs WHERE id = ?").get(id) as { user_id: string; conv: string | null; ephemeral: number | null } | undefined;
   if (raw?.ephemeral) setTimeout(() => dropEphemeral(id, raw.user_id, raw.conv), Number(process.env.SYNCHRO_EPHEMERAL_MS) || EPHEMERAL_MS).unref?.();
 }
+/**
+ * Một nơi xin gửi thay một tin nhắn thêm model chưa đọc của lượt đã xong (nơi nhắn tin đó đã đóng, còn nhiều thẻ, thiết
+ * bị khác đang xem). Lấy tin ra khỏi kết quả lượt trong một giao dịch IMMEDIATE, kể cả khi hai tiến trình cùng chạy:
+ * chỉ nơi đầu tiên được true, nơi sau (và trang mở lượt này sau đó) không còn thấy tin để gửi lần nữa.
+ */
+export function claimSteer(id: string, uid: string, text: string): boolean {
+  const d = init();
+  return d.transaction(() => {
+    const r = d.prepare("SELECT result FROM runs WHERE id = ? AND user_id = ? AND status != 'running'").get(id, uid) as
+      { result: string | null } | undefined;
+    let res: Record<string, unknown> | null = null;
+    try { res = r?.result ? JSON.parse(r.result) as Record<string, unknown> : null; } catch (e) {
+      console.warn("[runs] kết quả lượt hỏng, không nhận gửi thay tin nhắn thêm", e);
+    }
+    const left = Array.isArray(res?.steer) ? [...res.steer] : [], k = left.indexOf(text);
+    if (!res || k < 0) return false;
+    left.splice(k, 1);
+    d.prepare("UPDATE runs SET result = ? WHERE id = ?").run(JSON.stringify({ ...res, steer: left }), id);
+    return true;
+  }).immediate();
+}
 /** Xóa lượt ẩn danh đã xong và kết quả công cụ lớn lưu kèm nó. */
 function dropEphemeral(id: string, uid: string, conv: string | null) {
   const d = init();

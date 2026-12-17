@@ -390,6 +390,35 @@ await part("11", "Sự kiện phím không có tên phím (trình duyệt tự �
   ok(H.errors.length === n, "trang không báo lỗi script", H.errors.slice(n));
 });
 
+await part("12", "Hai nơi cùng xem, tin nhắn thêm của nơi đã đóng: chỉ một nơi gửi thay", async (d, t) => {
+  await t.load();
+  await t.send("Câu một");
+  const r = await run(0);
+  r.step("say", "Đang xem");
+  await poll(async () => (await S.chats()).some((c) => c.msgs.at(-1)?.run === r.id), 6000);
+  const id = (await S.chats()).find((c) => c.msgs.at(-1)?.run === r.id)?.id;
+  const d3 = await H.device(),
+    t3 = await d3.tab();
+  await t3.load(`#c=${id}`);
+  ok(await t3.busy(), "máy ba đang theo lượt");
+  const d2 = await H.device(),
+    t2 = await d2.tab();
+  await t2.load(`#c=${id}`);
+  await t2.busy();
+  await t2.send("Tin của máy đã đóng");
+  ok(await poll(() => r.steers.length === 1), "tin tới lượt đang chạy", r.steers);
+  await d2.close();
+  r.write("Xong câu một");
+  r.done({ steer: ["Tin của máy đã đóng"] });
+  const r2 = await run(1, 15_000);
+  ok(asked(r2) === "Tin của máy đã đóng", "tin chưa đọc thành lượt tiếp theo", asked(r2));
+  await sleep(4000);
+  ok(S.runs.length === from + 2, "hai nơi đang xem: gửi đúng một lần", S.runs.slice(from).map(asked));
+  for (const x of S.runs) x.done();
+  await sleep(1500);
+  await d3.close();
+});
+
 if (H.errors.length) console.log("Lỗi script trên trang:", [...new Set(H.errors)].slice(0, 5));
 ok(!H.errors.length, "trang không có lỗi script");
 await H.close();

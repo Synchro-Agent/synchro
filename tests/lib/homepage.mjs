@@ -109,6 +109,14 @@ async function fakeServer(dir) {
       return { ok: true };
     }
     if (r && m === "POST") {
+      // Gửi thay tin nhắn thêm chưa đọc của lượt đã xong: như máy chủ thật, chỉ nơi xin đầu tiên được nhận.
+      if (typeof j.claim === "string") {
+        const left = r.end?.result?.steer ?? [],
+          k = left.indexOf(j.claim);
+        if (k < 0) return { claimed: false };
+        left.splice(k, 1);
+        return { claimed: true };
+      }
       if (r.end) return { queued: false };
       r.steers.push(j.text);
       return { queued: true };
