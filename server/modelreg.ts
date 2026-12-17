@@ -140,10 +140,17 @@ function retirePolicy(provider: string) {
     for (const r of ms.filter((x) => x.hidden && x.status === "deprecated")) set(r, "active");
   }
   if (changed) bump();
-  // Bản thay thế: bản mới nhất cùng dòng đang dùng được (khác chính nó).
+  // Bản thay thế: bản mới nhất cùng dòng đang dùng được (khác chính nó). Gói gỡ cả dòng thì lấy model còn lại của gói,
+  // ưu tiên cùng hãng (agy có Gemini, Claude, GPT) rồi cùng hạng: không có bản thay thế thì lựa chọn tay bị đổi mà
+  // người dùng không được báo.
+  const maker = (r: Row) => /^[a-z]+/.exec(r.model_id)?.[0] ?? "";
   for (const r of [...rows().values()].filter((x) => x.provider === provider && (x.status === "retired" || x.status === "deprecated"))) {
-    const sib = [...rows().values()].filter((x) => x.provider === provider && x.family === r.family && x.key !== r.key && x.status === "active" && !x.hidden);
-    const best = sib.sort((a, b) => compareModels(b.key, a.key, created))[0]?.key ?? null;
+    const live = [...rows().values()].filter((x) => x.provider === provider && x.key !== r.key && x.status === "active"
+      && !x.hidden);
+    const sib = live.filter((x) => x.family === r.family);
+    const near = (x: Row) => (sib.length ? 0 : (maker(x) === maker(r) ? 2 : 0) + (x.tier === r.tier ? 1 : 0));
+    const pool = sib.length || !provider.startsWith("sub-") ? sib : live;
+    const best = pool.sort((a, b) => near(b) - near(a) || compareModels(b.key, a.key, created))[0]?.key ?? null;
     if (best !== r.replaced_by) { d.prepare("UPDATE model_registry SET replaced_by = ? WHERE key = ?").run(best, r.key); changed = true; }
   }
   if (changed) bump();
@@ -177,7 +184,12 @@ export function isNewModel(key: string, now = Date.now()): boolean {
 export type Replacement = { to: string; name: string; why: "gone" | "old" };
 export function replacements(): Record<string, Replacement> {
   const out: Record<string, Replacement> = {};
-  for (const r of rows().values()) if ((r.status === "retired" || r.status === "deprecated") && r.replaced_by && !r.pinned) out[r.key] = { to: r.replaced_by, name: r.name, why: r.status === "retired" ? "gone" : "old" };
+  for (const r of rows().values()) {
+    // Model ghim mà hãng đã gỡ thì không chạy được nữa, ghim không giữ lại được: vẫn chỉ bản thay thế.
+    const gone = r.status === "retired";
+    if (r.replaced_by && (gone || (r.status === "deprecated" && !r.pinned)))
+      out[r.key] = { to: r.replaced_by, name: r.name, why: gone ? "gone" : "old" };
+  }
   return out;
 }
 /** Bản thay thế cuối cùng của một model (đi theo chuỗi: bản thay thế cũng có thể đã cũ), không có thì null. */
@@ -449,6 +461,7 @@ export function discoverModels(reason: "boot" | "timer" | "admin" | "key" = "tim
       try {
         const subs = await import("./ai/subs");
         const { getUser } = await import("./authstore");
+        const { needsRelogin } = await import("./ai/cli_auth");
         // Mỗi gói đọc bằng quản trị viên đầu tiên đã đăng nhập gói đó. Danh sách dự phòng ("default" khi CLI chưa đọc được danh sách thật)
         // không ghi sổ: nó từng thành nền rồi mọi model thật của gói bị báo là model mới.
         for (const cli of ["claude", "codex", "agy", "grok"] as const) {
@@ -457,8 +470,11 @@ export function discoverModels(reason: "boot" | "timer" | "admin" | "key" = "tim
             if (!u) continue;
             const ms = ((await subs.planModelsFor(cli, u).catch(() => null)) ?? []).filter((m) => m.id !== "default");
             if (!ms.length) continue;
-            const r = syncPlan(`sub-${cli}`, ms.map((m) => ({ id: m.id, name: m.name })));
-            report.providers.push({ id: `sub-${cli}`, ok: true, added: r.added, gone: [] });
+            // Đăng nhập đang bị hãng từ chối thì danh sách là bản đã nhớ; gói hết hạn mức thì hãng có thể bớt model:
+            // không tính vắng.
+            const valid = !needsRelogin(cli, uid) && !subs.planBlock(cli, uid);
+            const r = syncPlan(`sub-${cli}`, ms.map((m) => ({ id: m.id, name: m.name })), { by: uid, valid });
+            report.providers.push({ id: `sub-${cli}`, ok: true, added: r.added, gone: r.gone });
             break;
           }
         }
@@ -479,14 +495,46 @@ export function discoverModels(reason: "boot" | "timer" | "admin" | "key" = "tim
   return job;
 }
 const PLAN_KIND: Record<string, string> = { "sub-claude": "anthropic", "sub-codex": "openai", "sub-agy": "google", "sub-grok": "xai" };
+// Model của gói vắng mặt: chỉ kết luận hãng đã gỡ sau chừng này lần đọc liên tiếp, trải ít nhất chừng này giờ (một lần
+// đọc hụt, một sự cố phía hãng hay bấm "Kiểm tra ngay" nhiều lần không đủ).
+const ABSENT_READS = 3, ABSENT_MS = 12 * 3_600_000;
+// seen: tài khoản gần nhất thấy model này trong gói của mình. miss: số lần đọc liên tiếp vắng, từ lúc nào, bằng tài
+// khoản nào.
+type PlanAbsent = { seen: Record<string, string>; miss: Record<string, { n: number; since: number; by: string }> };
 /**
- * Model của gói: chỉ ghi sổ để có nhãn Mới và báo quản trị viên. Danh sách của gói khác nhau theo từng tài khoản nên không đánh dấu "đã ngừng"
- * khi một model vắng mặt.
+ * Model của gói: ghi sổ để có nhãn Mới, báo quản trị viên, và nhận ra model hãng đã gỡ để chuyển người đang chọn nó
+ * sang bản thay thế (trước đây model vắng mặt được giữ mãi nên lựa chọn cũ không bao giờ được chuyển).
+ * Danh sách khác nhau theo từng tài khoản, nên lần vắng chỉ được tính khi: đăng nhập còn hiệu lực (valid), chính tài
+ * khoản đó từng thấy model, và không phải cả nửa danh sách biến mất một lúc (gói hạ bậc, CLI đổi cách in). Người dùng
+ * vẫn chọn được model này nếu gói của chính họ còn: bộ chọn đọc danh sách trực tiếp từ gói của từng người, không theo
+ * sổ.
  */
-function syncPlan(provider: string, list: Listed[]) {
-  const have = new Set([...rows().values()].filter((r) => r.provider === provider).map((r) => r.model_id));
-  const keep = [...have].filter((id) => !list.some((m) => m.id === id)).map((id) => ({ id, name: rows().get(`${provider}/${id}`)?.name ?? id }));
-  return syncListed(provider, PLAN_KIND[provider] ?? "compatible", [...list, ...keep], { plan: true });
+export function syncPlan(provider: string, list: Listed[], o: { by: string; valid: boolean; now?: number }) {
+  const now = o.now ?? Date.now(), ids = new Set(list.map((m) => m.id));
+  const all = json<Record<string, PlanAbsent>>(getSetting("models_plan_absent", "{}"), {});
+  const st = (all[provider] ??= { seen: {}, miss: {} });
+  const known = [...rows().values()].filter((r) => r.provider === provider && r.status !== "retired");
+  const absent = known.filter((r) => !ids.has(r.model_id));
+  const drop = new Set<string>();
+  if (o.valid) {
+    for (const id of ids) { st.seen[id] = o.by; delete st.miss[id]; }
+    if (absent.length * 2 > known.length) {
+      console.warn(`[models] ${provider}: vắng ${absent.length}/${known.length} model một lúc, không coi là hãng gỡ`);
+    } else for (const { model_id: id } of absent) {
+      if ((st.seen[id] ?? o.by) !== o.by) continue;
+      const was = st.miss[id]?.by === o.by ? st.miss[id] : { n: 0, since: now, by: o.by };
+      st.miss[id] = { ...was, n: was.n + 1 };
+      if (was.n + 1 < ABSENT_READS || now - was.since < ABSENT_MS) continue;
+      drop.add(id);
+      delete st.miss[id];
+      delete st.seen[id];
+    }
+    setSetting("models_plan_absent", JSON.stringify(all));
+  }
+  const keep = absent.filter((r) => !drop.has(r.model_id)).map((r) => ({ id: r.model_id, name: r.name }));
+  const r = syncListed(provider, PLAN_KIND[provider] ?? "compatible", [...list, ...keep], { plan: true });
+  if (r.gone.length) console.log(`[models] gói không còn ${r.gone.join(", ")}: đã ngừng, có bản thay thế`);
+  return r;
 }
 
 /** Bộ hẹn giờ: lần đầu sau khi khởi động 1-3 phút, rồi mỗi 6 giờ (lệch ngẫu nhiên tới 20 phút để nhiều máy không cùng gọi một lúc). */
