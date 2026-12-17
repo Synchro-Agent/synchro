@@ -32,8 +32,16 @@ export type LoginState = {
   startedAt: number;
 };
 /** plan: gói của tài khoản khi CLI cho biết (claude auth status: subscriptionType "pro" / "max"). */
-/** relogin: lượt chat gần nhất bị hãng từ chối đăng nhập (token hết hạn, bị thu hồi): cần đăng nhập lại dù CLI vẫn báo đã đăng nhập. */
-export type Status = { cli: Cli; installed: boolean; version: string | null; loggedIn: boolean; method: Method; plan?: string | null; models?: string[]; detail?: string; relogin?: boolean; login: LoginState | null; checkedAt: number };
+/**
+ * refused: hãng đã từ chối phiên đăng nhập này và từ đó chưa có lần đăng nhập mới hay lượt nào chạy được: thẻ ở
+ *   Cài đặt → Providers nói "Cần đăng nhập lại" theo cờ này, dù CLI (chỉ đọc tệp trên máy) vẫn báo đã đăng nhập.
+ * relogin: như trên nhưng chỉ trong ít phút sau lần từ chối: việc tự chọn gói (Tự động, việc phụ, tạo ảnh) tránh nó.
+ */
+export type Status = {
+  cli: Cli; installed: boolean; version: string | null; loggedIn: boolean; method: Method; plan?: string | null;
+  models?: string[]; detail?: string;
+  relogin?: boolean; refused?: boolean; login: LoginState | null; checkedAt: number;
+};
 
 export const LOGIN_TTL_MS = 15 * 60_000;
 const STATUS_TTL_MS = 60_000;
@@ -82,6 +90,10 @@ const marker = (cli: Cli, scope: string) => {
 export const everLoggedIn = (cli: Cli, scope: string) => fs.existsSync(marker(cli, scope));
 /** Lúc tài khoản đăng nhập CLI gần nhất (để đọc lại danh sách model sau khi đăng nhập lại), hoặc 0. */
 export const loginTime = (cli: Cli, scope: string) => { try { return fs.statSync(marker(cli, scope)).mtimeMs; } catch { return 0; } };
+// Lần hãng từ chối phiên đăng nhập gần nhất: giờ sửa của một tệp cạnh dấu đăng nhập, nội dung là lúc hết thời gian
+// việc tự chọn gói tránh gói này. Nằm trên đĩa vì bộ nhớ tiến trình mất sau mỗi lần deploy: phiên đã chết lại hiện "Đã
+// đăng nhập" mà người dùng không có nút Đăng nhập để sửa.
+const refusedFile = (cli: Cli, scope: string) => marker(cli, scope).replace(/login$/, "refused");
 
 /** Biến môi trường cho CLI của tài khoản này (đi qua bộ lọc của cli_runtime khi spawn). */
 export function engineEnv(cli: Cli, scope: string): Record<string, string> {
@@ -112,11 +124,14 @@ export async function forgetCliMemory(scope: string) {
 }
 
 // ---------------------------------------------------------------- trạng thái
-type G = { cache: Map<string, Status>; pending: Map<string, Pending>; relogin: Set<string>; reloginAt: Map<string, number>; probing: Map<string, Promise<Status>> };
-const g: G = ((globalThis as { __synchroCliAuth?: G }).__synchroCliAuth ??= { cache: new Map(), pending: new Map(), relogin: new Set(), reloginAt: new Map(), probing: new Map() });
-g.relogin ??= new Set();
-g.reloginAt ??= new Map();
+type G = {
+  cache: Map<string, Status>; pending: Map<string, Pending>;
+  probing: Map<string, Promise<Status>>; restoring: Map<string, Promise<void>>;
+};
+const g: G = ((globalThis as { __synchroCliAuth?: G }).__synchroCliAuth ??=
+  { cache: new Map(), pending: new Map(), probing: new Map(), restoring: new Map() });
 g.probing ??= new Map();
+g.restoring ??= new Map();
 const key = (cli: Cli, scope: string) => `${cli}:${safeScope(scope)}`;
 export const forget = (cli: Cli, scope?: string) => {
   if (scope !== undefined) g.cache.delete(key(cli, scope));
@@ -163,37 +178,53 @@ export function grokModels(out: string): { loggedIn: boolean; plan: string | nul
   return { loggedIn: !!who && !/not authenticated/i.test(out), plan, models: [...new Set(ids)] };
 }
 
-/** Hãng từ chối đăng nhập trong lượt chat (401/403): đánh dấu cần đăng nhập lại cho tới khi đăng nhập xong hoặc đăng xuất. */
-// Một lần 401 có thể chỉ là trục trặc tạm thời phía hãng: báo động tự hết sau RELOGIN_TTL để chế độ Tự động thử lại gói đó (từng biến mất khỏi Tự động tới khi dùng tay hoặc khởi động lại).
-// Token hỏng thật thì lượt thử kế tiếp lại đánh dấu, Tự động chuyển model ngay, người dùng không phải chờ.
+// Một lần 401 có thể chỉ là trục trặc tạm thời phía hãng: sau RELOGIN_TTL việc tự chọn gói thử lại gói đó (từng biến
+// mất khỏi Tự động tới khi dùng tay hoặc khởi động lại). Token hỏng thật thì lượt thử kế tiếp lại đánh dấu, Tự động
+// chuyển model ngay. Thẻ Providers thì không hết theo giờ: chờ lâu không làm phiên đã chết sống lại.
 const RELOGIN_TTL = 10 * 60_000;
-const reloginOn = (k: string) => { const at = g.reloginAt.get(k); if (g.relogin.has(k) && at && Date.now() - at > RELOGIN_TTL) { g.relogin.delete(k); g.reloginAt.delete(k); return false; } return g.relogin.has(k); };
-export const markRelogin = (cli: Cli, scope: string) => { const k = key(cli, scope); g.relogin.add(k); g.reloginAt.set(k, Date.now()); forget(cli, scope); if (cli === "claude") dropAccount(scopeDir(cli, scope)); if (cli === "codex") dropCodexServer(scopeDir(cli, scope)); opsEvent("cli_auth", cli, "", scope); };
-export const needsRelogin = (cli: Cli, scope: string) => reloginOn(key(cli, scope));
-/** Một lượt chat vừa chạy được: hãng đã nhận đăng nhập, báo động trước đó (nếu có) không còn đúng. */
-export const clearRelogin = (cli: Cli, scope: string) => { g.relogin.delete(key(cli, scope)); };
+/** Hãng từ chối đăng nhập trong một lượt (401/403): nhớ tới khi đăng nhập xong, đăng xuất hoặc một lượt chạy được. */
+export const markRelogin = (cli: Cli, scope: string) => {
+  fs.writeFileSync(refusedFile(cli, scope), String(Date.now() + RELOGIN_TTL), { mode: 0o600 });
+  forget(cli, scope);
+  if (cli === "claude") dropAccount(scopeDir(cli, scope));
+  if (cli === "codex") dropCodexServer(scopeDir(cli, scope));
+  opsEvent("cli_auth", cli, "", scope);
+};
+/** Phiên đang dùng bị hãng từ chối (cho thẻ Providers). Từ chối cũ hơn lần đăng nhập gần nhất là của phiên trước. */
+export const loginRefused = (cli: Cli, scope: string) =>
+  (fs.statSync(refusedFile(cli, scope), { throwIfNoEntry: false })?.mtimeMs ?? 0) > loginTime(cli, scope);
+/** Vừa bị từ chối: việc tự chọn gói tránh gói này lúc này. */
+export const needsRelogin = (cli: Cli, scope: string) => loginRefused(cli, scope)
+  && Date.now() < Number(fs.readFileSync(refusedFile(cli, scope), "utf8"));
+/** Một lượt vừa chạy được: hãng nhận đăng nhập, lần từ chối trước đó (nếu có) không còn đúng. */
+export const clearRelogin = (cli: Cli, scope: string) => fs.rmSync(refusedFile(cli, scope), { force: true });
+/** Người dùng bấm làm mới: việc tự chọn gói thử lại ngay, nhưng chưa có lượt nào chạy được nên thẻ vẫn nói thật. */
+export const retryPlan = (cli: Cli, scope: string) => {
+  if (loginRefused(cli, scope)) fs.writeFileSync(refusedFile(cli, scope), "0", { mode: 0o600 });
+};
 
 /** stale: có kết quả cũ thì trả ngay và kiểm tra lại ở nền (bộ chọn model không phải chờ CLI). */
 export async function status(cli: Cli, scope: string, o: { fresh?: boolean; stale?: boolean } = {}): Promise<Status> {
-  const k = key(cli, scope), hit = g.cache.get(k), login = loginState(cli, scope), relogin = reloginOn(k);
-  if (!o.fresh && hit && Date.now() - hit.checkedAt < STATUS_TTL_MS) return { ...hit, login, relogin };
-  if (o.stale && hit && !o.fresh) { void status(cli, scope, { fresh: true }).catch(() => null); return { ...hit, login, relogin }; }
+  const k = key(cli, scope), hit = g.cache.get(k);
+  // Đọc lúc trả về, không đọc trước khi chạy CLI: lượt đăng nhập có thể vừa xong trong mấy giây chờ đó.
+  const full = (s: Status): Status => ({ ...s, login: loginState(cli, scope), relogin: needsRelogin(cli, scope),
+    refused: loginRefused(cli, scope) });
+  if (!o.fresh && hit && Date.now() - hit.checkedAt < STATUS_TTL_MS) return full(hit);
+  if (o.stale && hit && !o.fresh) { void status(cli, scope, { fresh: true }).catch(() => null); return full(hit); }
   // Nhiều lời gọi cùng lúc (bộ chọn model của mọi thẻ đang mở, lượt chat) dùng chung một lần chạy CLI.
   let run = g.probing.get(k);
   if (!run) {
     run = (async (): Promise<Status> => {
-      const bin = find(cli);
+      const bin = find(cli), login = null;
       if (!bin) return { cli, installed: false, version: null, loggedIn: false, method: null, login, checkedAt: Date.now() };
       const [v, p] = await Promise.all([version(cli), probe(cli, scope, bin).catch((e) => ({ loggedIn: false, method: null, detail: redact(String((e as Error).message)) }))]);
       return { cli, installed: true, version: v, ...p, login, checkedAt: Date.now() };
     })().then((s) => { g.cache.set(k, s); return s; }).finally(() => g.probing.delete(k));
     g.probing.set(k, run);
   }
-  const s = await run;
-  // agy, grok đọc danh sách model từ hãng: đọc được là đăng nhập còn hiệu lực (báo động nhầm tự hết). claude, codex chỉ đọc tệp đăng nhập trên
-  // máy (token bị thu hồi vẫn báo "đã đăng nhập") nên chỉ tin một lượt chat chạy được (xem subTurn) hoặc đăng nhập lại.
-  if (relogin && s.loggedIn && s.models?.length) { g.relogin.delete(k); return { ...s, login, relogin: false }; }
-  return { ...s, login, relogin };
+  // Đọc được danh sách model không chứng minh đăng nhập còn tốt: CLI có thể đọc tệp hay danh sách cũ còn trên đĩa. Chỉ
+  // lần đăng nhập mới hoặc lượt chạy được mới bỏ dấu từ chối.
+  return full(await run);
 }
 
 /**
@@ -268,21 +299,52 @@ function argsFor(cli: Cli, method: Method): { args: string[]; pty: boolean; need
   return { args: [], pty: true, needsCode: true, method: "google" };
 }
 
+// Antigravity không có lệnh đăng nhập hay đăng xuất: còn tệp phiên cũ (đã bị Google từ chối) thì `agy` vào thẳng màn
+// hình chat, không in link, và `agy models` sau khi dán mã vẫn đọc phiên cũ nên báo nhầm là xong. Cất tệp cũ trong lúc
+// đăng nhập; không xong hoặc hủy thì trả lại (lần từ chối có thể chỉ là trục trặc phía hãng).
+const AGY_TOKEN = path.join(".gemini", "antigravity-cli", "antigravity-oauth-token");
+const agySession = async (scope: string, sh: string) => {
+  const dir = await ensureScopeDir("agy", scope), args = ["-c", sh, "sh", path.join(dir, AGY_TOKEN)];
+  // Thư mục của CLI thuộc user riêng của engine: làm bằng chính user đó.
+  const r = await runCli("/bin/sh", args, { env: engineEnv("agy", scope), cwd: dir, timeoutMs: 10_000 })
+    .catch((e) => ({ code: -1, stderr: (e as Error).message }));
+  if (r.code !== 0) console.warn("[engine-login] agy: không đổi được tệp phiên:", redact(r.stderr).slice(0, 200));
+};
+const agyStash = (scope: string) => agySession(scope, 'if [ -f "$1" ]; then mv -f "$1" "$1.old"; fi');
+const agyRestore = (scope: string) =>
+  agySession(scope, 'if [ -f "$1.old" ] && [ ! -e "$1" ]; then mv "$1.old" "$1"; else rm -f "$1.old"; fi');
+/** Trả lại phiên agy đã cất, sau khi tiến trình đăng nhập dừng hẳn. Lượt đăng nhập kế tiếp chờ việc này xong. */
+function giveBack(p: Pending) {
+  if (p.cli !== "agy") return;
+  const k = key(p.cli, p.scope);
+  const run = p.proc.done.catch(() => null).then(() => agyRestore(p.scope)).then(() => {
+    forget(p.cli, p.scope);
+    if (g.restoring.get(k) === run) g.restoring.delete(k);
+  });
+  g.restoring.set(k, run);
+}
+
 /** Link đăng nhập đầu ra CLI in ra. Claude in cả link chuyển về localhost (cho máy có trình duyệt) và link thủ công: lấy link thủ công. */
 function pickUrl(cli: Cli, text: string): string | undefined {
   const all = [...text.matchAll(URL_RE[cli])].map((m) => m[0].replace(/[)\].,'"]+$/, ""));
   return all.find((u) => !/redirect_uri=http%3A%2F%2Flocalhost/i.test(u)) ?? all[0];
 }
 
+const LOGIN_LATE = "Hết thời gian đăng nhập (15 phút). Bắt đầu lại nhé.";
 export async function startLogin(cli: Cli, scope: string, method: Method = null): Promise<LoginState> {
   const bin = find(cli);
   if (!bin) throw new Error("CLI chưa được cài trên máy chủ.");
-  cancelLogin(cli, scope);
+  await cancelLogin(cli, scope);
   const a = argsFor(cli, method), dir = await ensureScopeDir(cli, scope);
   // Đăng nhập lại Claude bằng token mới: bỏ token cũ để CLI không dùng nó trong lúc đăng nhập.
   const env = engineEnv(cli, scope); delete env.CLAUDE_CODE_OAUTH_TOKEN;
+  if (cli === "agy") await agyStash(scope);
   const proc = spawnCli(bin, a.args, { env, cwd: dir, pty: a.pty, timeoutMs: LOGIN_TTL_MS });
-  const p: Pending = { cli, scope, proc, raw: "", st: { state: "starting", method: a.method, needsCode: a.needsCode, startedAt: Date.now() }, timer: setTimeout(() => cancelLogin(cli, scope), LOGIN_TTL_MS), onChange: new Set(), hide: [], pastedAt: -1, tokenSeen: 0 };
+  const p: Pending = {
+    cli, scope, proc, raw: "", timer: setTimeout(() => finish(p, false, LOGIN_LATE), LOGIN_TTL_MS),
+    st: { state: "starting", method: a.method, needsCode: a.needsCode, startedAt: Date.now() },
+    onChange: new Set(), hide: [], pastedAt: -1, tokenSeen: 0,
+  };
   g.pending.set(key(cli, scope), p);
   let pressed = false;
   const onData = (d: Buffer) => {
@@ -333,10 +395,10 @@ export async function startLogin(cli: Cli, scope: string, method: Method = null)
     if (cli === "agy" && p.st.state === "verifying") return;
     // codex, grok và `claude auth login` thoát 0 khi đăng nhập xong; setup-token chỉ thành công khi đã đọc được token (xử lý ở trên).
     const ok = e.code === 0 && (cli === "codex" || cli === "grok" || a.method === "oauth");
-    finish(p, ok, e.timedOut ? "Hết thời gian đăng nhập (15 phút). Bắt đầu lại nhé." : undefined);
+    finish(p, ok, e.timedOut ? LOGIN_LATE : undefined);
   });
   await waitFor(p, () => p.st.state !== "starting", 20_000);
-  if (p.st.state === "starting") update(p, { state: "error", message: tail(p) || "CLI không in link đăng nhập." });
+  if (p.st.state === "starting") finish(p, false, tail(p) || "CLI không in link đăng nhập.");
   return { ...p.st };
 }
 
@@ -349,6 +411,8 @@ function tail(p: Pending) {
 
 function finish(p: Pending, ok: boolean, message?: string) {
   clearTimeout(p.timer);
+  // Đã có kết quả (hết giờ, CLI vừa thoát và người dùng vừa dán mã có thể tới cùng lúc): kết quả đầu là kết quả.
+  if (p.st.state === "done" || p.st.state === "error") return;
   // Ghi lại đoạn cuối đầu ra (đã che token, mã dán vào) để chẩn đoán khi đăng nhập không thành công.
   if (!ok) console.warn(`[engine-login] ${p.cli} không thành công: ${message ?? ""}\n${tail(p)}`);
   forget(p.cli, p.scope);
@@ -356,7 +420,13 @@ function finish(p: Pending, ok: boolean, message?: string) {
   if (ok && p.cli === "claude") dropAccount(scopeDir(p.cli, p.scope));
   // app-server của Codex (G2.3) giữ đăng nhập cũ trong bộ nhớ.
   if (ok && p.cli === "codex") dropCodexServer(scopeDir(p.cli, p.scope));
-  if (ok) { g.relogin.delete(key(p.cli, p.scope)); fs.writeFileSync(marker(p.cli, p.scope), String(Date.now()), { mode: 0o600 }); }
+  // Đổi từ token dài hạn sang tài khoản claude.ai: token cũ còn đó thì mọi lượt vẫn chạy bằng nó, đăng nhập mới vô ích.
+  if (ok && p.cli === "claude" && p.st.method === "oauth") fs.rmSync(tokenFile(p.scope), { force: true });
+  if (ok) {
+    clearRelogin(p.cli, p.scope);
+    fs.writeFileSync(marker(p.cli, p.scope), String(Date.now()), { mode: 0o600 });
+  }
+  giveBack(p);
   update(p, ok ? { state: "done", message: undefined } : { state: "error", message: message ?? (tail(p) || "Đăng nhập không thành công.") });
   p.proc.kill();
   // Giữ trạng thái cuối một lúc để giao diện đọc được, rồi dọn.
@@ -405,17 +475,21 @@ export async function submitCode(cli: Cli, scope: string, code: string): Promise
   return { ...p.st };
 }
 
-export function cancelLogin(cli: Cli, scope: string) {
+/** Hủy lượt đăng nhập đang chờ; xong khi phiên cũ (nếu có) đã về chỗ. */
+export async function cancelLogin(cli: Cli, scope: string) {
   const p = g.pending.get(key(cli, scope));
-  if (!p) return;
-  clearTimeout(p.timer);
-  p.proc.kill();
-  g.pending.delete(key(cli, scope));
+  if (p) {
+    clearTimeout(p.timer);
+    p.proc.kill();
+    g.pending.delete(key(cli, scope));
+    if (p.st.state !== "done" && p.st.state !== "error") giveBack(p);
+  }
+  await g.restoring.get(key(cli, scope));
 }
 
 /** Đăng xuất: chạy lệnh đăng xuất của CLI (nếu có) rồi xóa hẳn thư mục cấu hình của tài khoản (kể cả token đã lưu). */
 export async function logout(cli: Cli, scope: string) {
-  cancelLogin(cli, scope);
+  await cancelLogin(cli, scope);
   if (cli === "claude") dropAccount(scopeDir(cli, scope));
   if (cli === "codex") dropCodexServer(scopeDir(cli, scope));
   const bin = find(cli), dir = scopeDir(cli, scope), env = engineEnv(cli, scope);
@@ -423,7 +497,7 @@ export async function logout(cli: Cli, scope: string) {
   if (bin && cli !== "agy" && fs.existsSync(dir)) await runCli(bin, cli === "claude" ? ["auth", "logout"] : ["logout"], { env, cwd: dir, timeoutMs: 20_000 }).catch(() => null);
   await removeDir(dir);
   if (cli === "claude") fs.rmSync(tokenFile(scope), { force: true });
-  g.relogin.delete(key(cli, scope));
+  clearRelogin(cli, scope);
   fs.rmSync(marker(cli, scope), { force: true });
   forget(cli, scope);
 }
