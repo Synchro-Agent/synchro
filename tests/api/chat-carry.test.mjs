@@ -152,9 +152,6 @@ try {
   const sub = AU.createUser({ email: "sub@synchro.test", name: "SUB", verified: true });
   await A.startLogin("claude", sub.id, "oauth");
   await A.submitCode("claude", sub.id, "MOCK-CLAUDE-OK");
-  const gk = await A.startLogin("grok", sub.id);
-  const page = gk.url ? await fetch(gk.url).catch(() => null) : null;
-  ok(!!page || !!gk, "đăng nhập gói giả lập");
   await A.status("claude", sub.id, { fresh: true });
   const tool = `#tool=run_code #args={"language":"python","code":"print(5)"}`;
   V.reset();
@@ -178,6 +175,18 @@ try {
     && /^sub-claude\//.test(r.j.switchTo?.model),
     "CLI chặn mọi công cụ của Synchro: lỗi có lý do và nút đổi, không phải xong", { m: gem, r: r.j });
 
+  // Đăng nhập Grok giả lập: đặt sẵn dấu đã đăng nhập như CLI ghi sau khi người dùng xác nhận trên trang của hãng.
+  const gdir = path.join(HOME, "logins", "grok", ag.id, ".grok");
+  const tokens = path.join(process.env.DATA_DIR, "engine-tokens");
+  for (const d of [gdir, tokens]) fs.mkdirSync(d, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(path.join(gdir, "auth.json"), "{}");
+  fs.writeFileSync(path.join(tokens, `grok-${ag.id}.login`), "1");
+  A.forget("grok", ag.id);
+  await A.status("grok", ag.id, { fresh: true });
+  r = await run(ag, { model: "sub-grok/grok-4.7", text: "Viết bài [mock:refuse]", conv: "c-refuse" });
+  ok(r.status === "error" && r.j.refused && !r.j.relogin && r.j.switchTo?.model
+    && !/^sub-grok/.test(r.j.switchTo.model),
+    "Grok từ chối nội dung: lỗi có lý do và nút đổi sang gói khác, không đòi đăng nhập lại", r.j);
   console.log("7. Gói hết hạn mức và khóa API: chỉ dùng khóa khi người dùng đã đồng ý");
   V.reset();
   r = await run(sub, { model: "auto", text: `${TASK} [mock:quotaonce] ${tool}`, conv: "c-q1" });
