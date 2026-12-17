@@ -117,7 +117,21 @@ console.log("1b. read_artifact báo đánh số lệch (không cần Chromium)")
   ok(/^<auto_check>/.test(msg) && /mode="patch"/.test(msg) && /đánh số lại MỌI nhãn số/.test(msg), "lời nhắc <auto_check>: sửa đúng slide, được dùng bản patch");
   ok(/Người dùng không thấy tin nhắn này/.test(msg) && /Câu trả lời bạn vừa viết được giữ nguyên/.test(msg) && /Không nhắc tới bước tự kiểm/.test(msg) && msg.includes("chỉ trả lời đúng <keep/>"), "lời nhắc nói câu trả lời gốc được giữ, không nhắc tới bước tự kiểm, giữ nguyên thì trả lời <keep/>", msg);
   const tools = fs.readFileSync("server/chat/tools.ts", "utf8"), routing = fs.readFileSync("server/chat/routing.ts", "utf8");
-  ok(/if \(i < steps - 1 && x\.art && !x\.deckGated\) \{\n\s+const g = await deckGate\(x, r\.text\);\n\s+if \(g\) \{ holdAnswer\(x, r\.text\); m\.push\(\{ role: "user", content: g \}\); continue; \}\n\s+\}\n\s+return \{ text: settleGate\(x, r\.text\), used \};/.test(tools), "vòng công cụ (khóa API): bộ slide lỗi → giữ câu trả lời đã viết, nhắc model sửa, cuối lượt gộp lại");
+  // Chạy thật vòng công cụ với model giả: bước đầu viết bộ slide đánh số lệch, được nhắc thì trả <keep/>.
+  const { "chat/tools": T } = await loadTs(["chat/tools"]);
+  const wrote = `Bộ slide đây.\n\n<artifact identifier="pitch" type="text/html" title="Pitch">\n${bad}`
+    + "\n</artifact>\n\nXong.";
+  const says = [wrote, turnfold.KEEP], sent = [{ role: "user", content: "làm bộ slide" }];
+  const model = { results: () => [], step: async () => {
+    const text = says.shift() ?? "";
+    return { text, calls: [], assistant: { role: "assistant", content: text } };
+  } };
+  const x = { list: [], uid: "u1", outs: [], trace: [], art: { messages: [], base: undefined } };
+  const out = await T.toolLoop(model, sent, x, [], "u1", "m");
+  const asked = sent.filter((m) => /^<auto_check>/.test(String(m.content)));
+  ok(asked.length === 1 && !says.length && out.text === wrote,
+    "vòng công cụ (khóa API): bộ slide lỗi → giữ câu trả lời đã viết, nhắc model sửa, cuối lượt gộp lại",
+    JSON.stringify({ n: asked.length, text: out.text?.slice(0, 200) }));
   ok(/else if \(x && !x\.deckGated && \(gate = await deckGate\(x, said\)\)\) \{ holdAnswer\(x, said\); next = gate; \}/.test(routing) && /settleGate\(x, String\(\(r\.json as J\)\.text \?\? ""\), !!\(r\.json as J\)\.cancelled\)/.test(routing), "lượt của gói CLI (cầu nối): cũng giữ câu trả lời và gộp phần sửa");
   ok(/return \{ text: settleGate\(x, liveNow\(\), true\), used, cancelled: true \}/.test(tools) && /if \(x\.held\) return \{ text: settleGate\(x, "", true\), used \}/.test(tools) && /x\?\.held \? settleGate\(x, "", true\)/.test(routing), "dừng / lỗi / hết bước khi đang sửa → giao câu trả lời gốc");
   ok(/live: turnLive\(x, liveNow\(\)\)/.test(tools), "read_artifact / check_artifact sau lời nhắc vẫn thấy bộ slide trong câu trả lời đang giữ");

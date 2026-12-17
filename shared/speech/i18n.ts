@@ -714,6 +714,20 @@ Object.assign(SPEECH_VI2EN, {
   "Trình duyệt này không cho trang dùng micro. Hãy mở Synchro bằng Chrome, Edge, Safari hoặc Firefox bản mới (qua https).": "This browser doesn't let pages use the microphone. Open Synchro in an up-to-date Chrome, Edge, Safari or Firefox (over https).",
   "Trình duyệt đang chặn micro. Bấm biểu tượng ổ khóa hoặc micro cạnh thanh địa chỉ, chọn Cho phép micro cho trang này, rồi thử lại.": "The browser is blocking the microphone. Click the lock or microphone icon next to the address bar, allow the microphone for this page, then try again.",
   "Synchro tự cập nhật khi xong.": "Synchro updates it when done.",
+  // Micro tắt khi người dùng rời đi, phần đã nói còn giữ lại
+  "Đang mở micro…": "Opening the microphone…", "Đã tắt micro.": "Microphone off.",
+  "Đã tắt micro. Lời đã chép được giữ ở Chép lời trực tiếp.":
+    "Microphone off. Your transcript is kept in live transcription.",
+  "Đã dừng ghi âm và tắt micro. Phần đã ghi còn ở công cụ vừa rồi.":
+    "Recording stopped and microphone off. What you recorded is kept in that tool.",
+  "Đã kết thúc cuộc gọi và tắt micro. Lời thoại nằm trong Lịch sử.":
+    "Call ended and microphone off. The transcript is in History.",
+  "Dùng bản ghi dở · {time}": "Use unfinished recording · {time}", "Bỏ bản ghi dở": "Discard unfinished recording",
+  "Xóa bản chép này?": "Delete this transcript?",
+  "Lời đã chép chưa lưu vào lịch sử sẽ mất.": "Text that isn't saved to history will be lost.",
+  "Micro vừa bị ngắt (bị rút ra hoặc bị chặn quyền).": "The microphone was disconnected or blocked.",
+  "Micro vừa bị ngắt (bị rút ra hoặc bị chặn quyền). Lời đã chép vẫn còn.":
+    "The microphone was disconnected or blocked. Your transcript is still here.",
 });
 SPEECH_RULES_EN.push(
   [/^(.+) là gì\?$/, (m) => `What is ${SPEECH_VI2EN[m[1]] ?? m[1]}?`],

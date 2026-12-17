@@ -370,9 +370,9 @@ function ProposalCard({ p, say, onDone }: { p: Proposal; say: (m: string) => voi
         <button type="button" className={`tk-more ${open ? "on" : ""}`} onClick={() => setOpen(!open)}><I.Chevron size={12} />{p.kind === "skill" ? tr("Xem và sửa SKILL.md") : tr("Xem và sửa việc Synchro sẽ làm")}{pl.files?.length ? ` · ${pl.files.length} ${tr("tệp kèm theo")}` : ""}</button>
         {open && <textarea className="field mono tk-prop-md" aria-label={p.kind === "skill" ? tr("Xem và sửa SKILL.md") : tr("Xem và sửa việc Synchro sẽ làm")} value={draft ?? body} onChange={(e) => setDraft(e.target.value)} rows={12} spellCheck={false} data-notr />}
       </>}
-      {err && <div className="sk-err"><span data-notr>{err}</span></div>}
+      {err && <div className="sk-err"><span data-notr>{trKey(err)}</span></div>}
       {p.kind === "skill" && p.status === "pending" && <ScopeChoice value={scope} onChange={setScope} admin={admin} disabled={!!busy} />}
-      {p.status !== "pending" && p.result && <p className="tk-prop-r" data-notr>{p.result.slice(0, 600)}</p>}
+      {p.status !== "pending" && p.result && <p className="tk-prop-r" data-notr>{trKey(p.result).slice(0, 600)}</p>}
       {p.status === "pending" && <div className="tk-acts">
         <button className="btn dark" disabled={!!busy} onClick={() => decide("approve")}>{busy === "approve"
           ? <Spinner className="art-spin sm" /> : <I.Check size={14} />}{tr(APPROVE[p.kind])}</button>
@@ -464,7 +464,8 @@ function ResultBody({ x, task, say, onOpenChat, onRetry, reload }: BodyProps) {
   }, [orch, x.run, live]);
   return (
     <div className="tk-body">
-      {x.note && <p className="tk-note"><I.InfoCircle size={13} /><span data-notr>{tr(x.note)}</span></p>}
+      {x.note && <p className="tk-note"><I.InfoCircle size={13} />
+        <span data-notr>{x.note.split("\n").map((t) => tr(t)).join(" ")}</span></p>}
       {orch && <OrchestraCard s={orch} live={x.status === "running"} />}
       {x.status === "waiting" ? <div className="tk-run"><I.Clock size={14} />{tr("Đến giờ chạy nhưng Chrome của bạn đang tắt. Synchro chạy ngay khi Chrome kết nối lại, hoặc sau 12 giờ thì chạy bằng trình duyệt của Synchro.")}</div>
         : x.status === "running" ? <div className="tk-run"><Spinner className="art-spin sm" />{lastStep

@@ -47,6 +47,8 @@ export function refreshModels(o: { bg?: boolean } = {}) {
 
 // Tab để mở lâu vẫn thấy model hãng vừa ra (Synchro tự dò mỗi 6 giờ): hỏi lại mỗi 15 phút khi tab đang hiện, và khi quay lại tab sau hơn 5 phút.
 let fetchedAt = 0, watching = false;
+/** Lúc danh sách model đang hiện được đọc từ máy chủ. */
+export const modelsAt = () => fetchedAt;
 const REFRESH_MS = 15 * 60_000;
 function watchFresh() {
   if (watching || typeof window === "undefined") return;

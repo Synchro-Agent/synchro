@@ -195,15 +195,15 @@ try {
     ok(CU.pickRelease(time, "2.1.312", now, 72 * 3_600_000) === "2.1.311" && CU.pickRelease(time, "2.1.312", now, 10 * 3_600_000) === "2.1.312" && CU.pickRelease({ "1.0.0": ago(1) }, "1.0.0", now, 72 * 3_600_000) === null,
       "npm: bản mới nhất đã ra đủ 72 giờ (bỏ bản vừa ra, bản -beta / -rc, bản lạ vượt thẻ latest)", CU.pickRelease(time, "2.1.312", now, 72 * 3_600_000));
     // Lượt lỗi đăng nhập của một thành viên (đăng nhập gói của riêng họ hết hạn) không làm cả máy chủ trả về bản trước.
-    const probe = (loginOk) => { if (globalThis.__synchroCliUpdate) globalThis.__synchroCliUpdate.st = null; AS.setSetting("cli_update", JSON.stringify({ on: true, clis: { claude: { active: null, prev: null, probation: { since: Date.now(), ok: 0, fail: 0, errors: [], loginOk, authUsers: [] }, bad: [], last: null } } })); };
+    if (globalThis.__synchroCliUpdate) globalThis.__synchroCliUpdate.st = null;
+    const probation = { since: Date.now(), ok: 0, fail: 0, errors: [] };
+    AS.setSetting("cli_update", JSON.stringify({ on: true,
+      clis: { claude: { active: null, prev: null, probation, bad: [], last: null } } }));
     const fails = () => JSON.parse(AS.getSetting("cli_update", "{}")).clis?.claude?.probation?.fail;
-    probe(false);
-    for (let i = 0; i < 4; i++) CU.noteCliOutcome("claude", false, "auth expired", { uid: "u-het-han", auth: true });
-    ok(fails() === 1, "một tài khoản đăng nhập hết hạn gửi 4 lượt: chỉ tính 1 lượt lỗi", fails());
-    ok(CU.classifyTurn({ status: 409, json: { detail: "x", relogin: "claude" } }) === false, "lỗi đăng nhập vẫn là lượt lỗi khi chưa xác nhận được đăng nhập");
-    probe(true);
-    for (const uid of ["a", "b", "c"]) CU.noteCliOutcome("claude", false, "auth expired", { uid, auth: true });
-    ok(fails() === 0, "bản mới đã đọc được đăng nhập sẵn có khi kiểm tra: lỗi đăng nhập của từng người không tính", fails());
+    for (const uid of ["a", "a", "b", "c"]) CU.noteCliOutcome("claude", false, "auth expired", { uid, auth: true });
+    ok(fails() === 0, "đăng nhập hết hạn của từng người không bao giờ tính cho bản CLI mới", fails());
+    ok(CU.classifyTurn({ status: 409, json: { detail: "x", relogin: "claude" } }) === null,
+      "lượt lỗi đăng nhập không phải lượt lỗi của CLI");
     CU.noteCliOutcome("claude", false, "CLI chết", { uid: "a" });
     ok(fails() === 1, "lỗi do chính CLI (chết, không phản hồi) vẫn tính", fails());
 

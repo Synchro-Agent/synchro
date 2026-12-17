@@ -11,7 +11,9 @@ import { notConnectLink } from "../composio";
 import { browserDefault, capsState, skillsOn } from "../caps";
 import { overLimit, usageScope } from "../usage";
 import { addSpan, currentTrace, markPrompt, markProviderCall, noteModel, span, spanOn, spanSync } from "../tracing";
-import { type Exec as RunExec, deltaStep, liveNow, progress, registerExec, takeInbox, toolUseSeen, turnSignal } from "../runs";
+import {
+  type Exec as RunExec, deltaStep, liveNow, progress, registerExec, takeInbox, takenInbox, toolUseSeen, turnSignal,
+} from "../runs";
 import { prepareHistory } from "../transpile";
 import { expandFileRefs } from "../fileproc";
 import { READ_REF_TOOL } from "../refs";
@@ -32,8 +34,8 @@ import { CODE_RULES, runCodeTool, runner } from "../coderun";
 import type { OutFile } from "../outputs";
 import { anthropicWebSearch } from "../../shared/modelrules";
 import { untested } from "../modelreg";
-import { chatOnce, HttpErr, toAnthropic, toOpenAI, toResponses, withPages } from "../llmcall";
-import { prewarmClaude, sessionPlain, SUB, subCli, subTurn } from "../ai/subs";
+import { chatOnce, HttpErr, vendorSay, toAnthropic, toOpenAI, toResponses, withPages } from "../llmcall";
+import { apiAgreed, prewarmClaude, sessionPlain, SUB, subCli, subTurn } from "../ai/subs";
 import { planResetMsg, sharedKeyMsg } from "../limitmsg";
 import { PROJECT_DOC_RULES, PROJECT_DOC_TOOL, projectDocsLong, projectIns } from "../projectdocs";
 import { REJECTED_RULE, rejectedBlock, stripAppliedNotes, withProjectIns, withRejected } from "../../shared/turnctx";
@@ -44,7 +46,7 @@ import { BRIDGE_HOLD, openBridge } from "../mcpbridge";
 import { clearStall, noteStall, stalledModels, usableModels } from "../ai/anymodel";
 import { learnFromTurn } from "../memory";
 import { afterTurn, BRAIN_RULES, BRAIN_TOOLS, brainRecallHybrid, topRule, warmRecall } from "../brain";
-import { deniedError, deniedNudge, MAX_NUDGE, NUDGE, stalled } from "../stall";
+import { agyOwnTool, deniedError, deniedNudge, EMPTY_ERR, EMPTY_NUDGE, MAX_NUDGE, NUDGE, stalled } from "../stall";
 import { CONT_JOB } from "../ai/helperquota";
 import { TASK_TOOL, taskBrowser, taskOf, taskRules } from "../tasktools";
 import { resolveTool } from "../connproxy";
@@ -59,7 +61,7 @@ import {
   type OrchTurn,
 } from "../orchestra";
 import type { OrchState } from "../../shared/orchestra";
-import { addCarry, type Carry, handoffBlock, mergeCarry } from "./handoff";
+import { addCarry, type Carry, carryOf, handoffBlock, mergeCarry } from "./handoff";
 import {
   useProfile, lastUserText, DEFAULT_SYSTEM, FAST_RULES, contextOf, estimate, pinnedBlock, artifactMessages,
   QUALITY_RULES, BRIDGE_CLIS, brainOn, CLI_TOOLS_NOTE, NARRATE_RULES, withRecall, designOf, nowBlock, crisisBlock,
@@ -71,7 +73,8 @@ import { desktopTurn, type DeskTurn } from "../desktop/turn";
 import type { CallOrigin } from "../../shared/desktop/protocol";
 import { cliSteer, followupBlock, followupFor } from "./clisteer";
 import {
-  type Lib, execute, reply, toolLoop, type Exec, connTools, PLAN_TOOL, announceOffline, bridgeCall, connProxy,
+  type Lib, askedMore, execute, reply, toolLoop, type Exec, connTools, PLAN_TOOL, announceOffline, bridgeCall,
+  connProxy,
   CONN_CALL, live, keepImages, sayOut, deckGate, holdAnswer, settleGate, withTurnArts, usedLibs, GEMINI_WEB_TOOL,
   WEB_DESC, mockAdapter, anthropicAdapter, citeOf, responsesAdapter, openaiAdapter, healPatch, isAbort, patchHealAsk,
   patchHealMerge, priorArts, taintDesk, hasAttachedFiles, designGate, designState,
@@ -460,48 +463,58 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
   // Thành viên đã tìm web: chữ trang web nằm trong khối kết quả của nhóm, nên lượt này hạ quyền ghi như khi đọc skill
   // chưa kiểm chứng (connector ghi, Chrome của người dùng phải hỏi trước). Chỉ lượt này: khối không lưu vào đoạn chat.
   const untrusted = !!team?.untrusted;
+  // Tin nhắn thêm đọc trước lúc này (teamAdds) đã nằm trong turnBody.
+  const asked0 = takenInbox().length;
   let res = await chatTurn({ ...turnBody, model: r.model, effort }, c, scope, { auto, untrusted });
   let used = r.model;
   const tried = [r.model];
-  // Model lỗi / quá tải / hết hạn mức / cần đăng nhập lại / treo: thử lần lượt các model dự phòng (ưu tiên hãng khác) mà người dùng không phải
-  // làm gì. Gói subscription chỉ chuyển sang gói khác, không tự sang khóa API (luôn hỏi người dùng trước khi dùng khóa API).
-  // Không bao giờ chạy lại khi lượt đã làm việc không đọc được kết quả (gửi thư, chạy code…): trả phần đã có để người dùng quyết.
-  const out = new Set<string>();
+  // Model lỗi / quá tải / hết hạn mức / cần đăng nhập lại / treo / từ chối nội dung / trả lời rỗng: thử lần lượt các
+  // model dự phòng (ưu tiên hãng khác) mà người dùng không phải làm gì, tối đa năm model, không model nào hai lần.
+  // Gói subscription chỉ chuyển sang gói khác; sang khóa API chỉ khi người dùng đã đồng ý dùng khóa của hãng đó.
+  // out: gói / hãng hỏng cả (đăng nhập, hết gói, treo) bị bỏ trong lượt này; weak: chỉ model đó hỏng (từ chối, rỗng,
+  // hãng trả 400), model khác cùng gói vẫn thử được nhưng sau mọi gói khác.
+  const out = new Set<string>(), weak = new Set<string>();
+  const home = (k: string) => subCli(k) ?? k.split("/")[0];
   // Lý do đã chuyển model (để báo lại cho người dùng sau khi lượt xong, không chỉ trong dòng tiến trình lúc chạy).
   let switchedWhy = "";
   // Model đầu hết hạn mức gói: hạn mức nào và bao giờ hồi (H1.2), nối sau câu "đã trả lời bằng …".
   let resetNote = "";
-  // Model trước đã làm việc có tác dụng rồi lỗi: một lần bàn giao cho model sau làm tiếp (handoff.ts), không chạy lại.
-  let carry: Carry | null = null, bodyNow = turnBody;
-  // Gói không gồm agent / model này (403 kèm notInPlan, ai/subs.ts): như lỗi của gói, chuyển sang model dự phòng.
-  const notInPlan = async (x: Response) =>
-    x.status === 403 && !!((await x.clone().json().catch(() => ({}))) as { notInPlan?: string }).notInPlan;
-  while (([409, 429, 500, 502, 503, 504, 529].includes(res.status) || await notInPlan(res)) && !turnSignal()?.aborted
-    && tried.length < 5) {
-    const j0 = (await res.clone().json().catch(() => ({}))) as {
-      usageLimit?: boolean; partialWork?: boolean; quota?: string; planLimit?: string; rate?: boolean;
-      stalled?: boolean; busy?: boolean; resetsAt?: number | null; notInPlan?: string; scope?: string;
-      text?: string; files?: unknown[]; trace?: Carry["trace"]; partial?: boolean;
-    };
-    // Treo, lỗi phía hãng: nhớ vài phút. Mỗi tin nhắn tiếp theo từng chọn lại đúng model đang treo, chờ thêm 60-90 giây rồi mới chuyển.
-    if ((j0.stalled || res.status === 504 || res.status >= 500) && !j0.busy && !j0.usageLimit && subCli(used)) noteStall(c.user.id, subCli(used)!);
-    if (j0.usageLimit || (j0.partialWork && carry)) break;
-    // Hết hạn mức riêng của một model thì các model khác cùng gói vẫn thử được; lỗi khác (đăng nhập, treo, hết cả gói) thì bỏ cả CLI đó trong lượt này.
-    if (j0.quota !== "model" && j0.scope !== "model" && subCli(used)) out.add(subCli(used)!);
-    const fresh = new Set((await usableModels(c.user).catch(() => ({ usable: [] as string[] }))).usable);
-    const next = r.alt.find((k) => !tried.includes(k) && fresh.has(k) && (!fromSub || !!subCli(k)) && (!plansOnly || !!subCli(k)) && !out.has(subCli(k) ?? ""));
+  // Model trước đã làm được một phần rồi lỗi: bàn giao cho model sau làm tiếp (handoff.ts), không chạy lại.
+  let carry: Carry | null = null;
+  // worked: đã có bước có tác dụng (gửi thư, chạy code…) ở bất kỳ model nào của lượt.
+  let worked = false;
+  while (!turnSignal()?.aborted && tried.length < MAX_MODELS) {
+    const j0 = (await res.clone().json().catch(() => ({}))) as FailJson;
+    if (!canSwitch(res.status, j0)) break;
+    // Treo, lỗi phía hãng: nhớ vài phút. Mỗi tin nhắn tiếp theo từng chọn lại đúng model đang treo, chờ thêm 60-90 giây
+    // rồi mới chuyển. Từ chối nội dung hay trả lời rỗng là chuyện của câu hỏi này, không phải gói đang hỏng.
+    const own = !!j0.refused || !!j0.empty;
+    const sick = (j0.stalled || res.status === 504 || res.status >= 500) && !j0.busy && !own;
+    if (sick && subCli(used)) noteStall(c.user.id, subCli(used)!);
+    (oneModel(res.status, j0, used) ? weak : out).add(home(used));
+    worked ||= !!j0.partialWork;
+    const fresh = new Set((await usableModels(c.user).catch((e: Error) => {
+      console.warn("[auto] chưa đọc được danh sách model dự phòng:", e.message);
+      return { usable: [] as string[] };
+    })).usable);
+    const left = r.alt.filter((k) => !tried.includes(k) && fresh.has(k) && !out.has(home(k))
+      && (!!subCli(k) || (!plansOnly && (!fromSub || apiAgreed(c.user.id, k)))));
+    const next = left.find((k) => !weak.has(home(k))) ?? left[0];
     if (!next) break;
-    const why = j0.notInPlan ? "không có trong gói của bạn" : j0.quota || j0.planLimit ? "đã hết hạn mức"
+    const why = j0.refused ? "từ chối nội dung này" : j0.empty ? "trả lời rỗng"
+      : j0.notInPlan ? "không có trong gói của bạn" : j0.quota || j0.planLimit ? "đã hết hạn mức"
       : j0.rate ? "đang giới hạn tốc độ" : res.status === 409 ? "cần đăng nhập lại" : j0.busy ? "đang chạy lượt khác"
       : j0.stalled || res.status === 504 ? "không phản hồi" : "đang gặp lỗi";
-    // Có phần đã làm (bước có tác dụng, hay phần làm dở của lượt làm tiếp): model sau làm tiếp thay vì làm lại từ đầu.
-    // Model làm tiếp cũng lỗi sau khi làm thêm: cộng dồn (addCarry), model kế tiếp thấy mọi bước đã làm.
-    if (j0.partialWork || (j0.partial && (j0.trace?.length || String(j0.text ?? "").trim()))) {
-      const part = { text: String(j0.text ?? ""), files: j0.files ?? [], trace: j0.trace ?? [], by: shown(used) ?? used,
-        why };
-      carry = addCarry(carry, part);
-      bodyNow = { ...turnBody, messages: withTeam(turnBody.messages, handoffBlock(carry)) };
-    }
+    // Có phần đã làm: model sau làm tiếp thay vì làm lại từ đầu. Model làm tiếp cũng lỗi thì cộng dồn (addCarry), model
+    // kế tiếp thấy mọi bước đã làm; model lỗi mà chưa làm gì thêm thì phần bàn giao cũ giữ nguyên.
+    const part = carryOf(j0, shown(used) ?? used, why);
+    if (part) carry = addCarry(carry, part);
+    // Tin nhắn thêm trong lượt nằm ở phiên của model trước: gửi lại cho model sau, cùng tin vừa tới chưa ai đọc.
+    for (const t of takeInbox()) progress("steer", t);
+    const asked = takenInbox().slice(asked0);
+    let msgs = turnBody.messages;
+    if (carry) msgs = withTeam(msgs, handoffBlock(carry));
+    if (asked.length) msgs = withTeam(msgs, followupBlock(asked));
     progress("note", `${shown(used)} ${why}, ${carry ? "chuyển phần còn lại" : "chuyển"} sang ${shown(next)}`);
     if (!switchedWhy) {
       switchedWhy = `${shown(used)} ${why}`;
@@ -510,11 +523,14 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
     }
     deltaStep();
     used = next; tried.push(next);
-    res = await chatTurn({ ...bodyNow, model: next, effort }, c, scope, { auto: true, untrusted: untrusted || !!carry });
+    const o = { auto: true, untrusted: untrusted || !!carry };
+    res = await chatTurn({ ...turnBody, messages: msgs, model: next, effort }, c, scope, o);
   }
   if (res.status === 200 && subCli(used)) clearStall(c.user.id, subCli(used)!);
   const j0 = await (await withSwitch(res, body, c.user, tried)).json().catch(() => ({}));
-  const j = carry && res.status === 200 ? mergeCarry(j0, carry) : j0;
+  // Model cuối cũng lỗi: phần các model trước đã làm vẫn trả về cùng lời báo lỗi, người dùng bấm tiếp tục được.
+  const j = carry ? { ...mergeCarry(j0, carry), ...(res.status === 200 ? {}
+    : { partial: true, ...(worked ? { partialWork: true } : {}) }) } : j0;
   // Hết hạn mức ở mọi gói đã kết nối: nói thẳng là hết cả và lúc sớm nhất có lại (thẻ lỗi hiện giờ theo múi giờ của người dùng), đừng để người dùng tưởng đổi gói khác là được.
   if (res.status === 429 && (j.planLimit || j.quota)) {
     const now = await usableModels(c.user).catch(() => null);
@@ -531,6 +547,24 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
   if (team) teamDone(team, res.status, j, { key: used, name: shown(used) ?? used });
   return Response.json({ ...j, model: j.model ?? used, ...(switched ? { switched, ...(j.notice ? {} : { notice: switched }) } : {}), ...(keyNote ? { keyNote, ...(j.notice || switched ? {} : { notice: keyNote }) } : {}), ...(plansOnly && res.status === 200 && !j.notice && !switched ? { notice: PLANS_ONLY_NOTE } : {}), ...(res.status !== 200 && tried.length > 1 ? { tried: tried.map(shown) } : {}), auto: { tier: r.tier, vendor: r.vendor, task: r.task, effort, why: r.why, ...(used !== r.model ? { fallback: used } : {}) } }, { status: res.status });
 }
+// Tự động: số model tối đa một lượt được thử.
+const MAX_MODELS = 5;
+type FailJson = {
+  usageLimit?: boolean; partialWork?: boolean; quota?: string; planLimit?: string; rate?: boolean; stalled?: boolean;
+  busy?: boolean; resetsAt?: number | null; notInPlan?: string; scope?: string; text?: string; files?: unknown[];
+  trace?: Carry["trace"]; partial?: boolean; refused?: boolean; empty?: boolean; vendor?: boolean;
+};
+/**
+ * Lỗi mà model khác làm được: hãng lỗi, quá tải, hết hạn mức, cần đăng nhập, gói không có model này, và mọi mã lỗi do
+ * chính hãng trả qua khóa API (vendor: khóa bị từ chối, hết số dư, 400 vì lịch sử, 404). Lỗi 4xx của Synchro (nội dung
+ * không hợp lệ, không có quyền) và hết hạn mức chi phí API của người dùng thì model nào cũng vậy: không chuyển.
+ */
+const canSwitch = (status: number, j: FailJson) => !j.usageLimit && status >= 400
+  && ([409, 429, 500, 502, 503, 504, 529].includes(status) || (status === 403 && !!j.notInPlan) || !!j.vendor);
+/** Chỉ model này hỏng (hết hạn mức riêng, gói không có nó, từ chối nội dung, trả lời rỗng): model khác cùng gói vẫn
+ *  chạy được. Khóa API: chỉ khóa bị từ chối hay hết số dư mới là lỗi của cả hãng. */
+const oneModel = (status: number, j: FailJson, key: string) => j.quota === "model" || j.scope === "model"
+  || !!j.refused || !!j.empty || (!subCli(key) && ![401, 402, 403].includes(status));
 // Số vòng làm tiếp trong một lượt CLI: Synchro tự nhắc / tự kiểm, và đọc tin người dùng nhắn thêm (việc dài có thể
 // nhận nhiều tin bổ sung).
 const MAX_GATES = 6, MAX_ASKS = 20;
@@ -657,18 +691,22 @@ async function pickedTurn(body: Record<string, any>, c: Who, scope: { feature: s
 }
 // Lỗi của gói mà còn model của gói khác dùng được: gợi ý sẵn để người dùng đổi bằng một lần bấm (máy chủ thật không có khóa API để đề nghị thay).
 async function withSwitch(res: Response, body: Record<string, any>, user: UserRow, tried: string[]): Promise<Response> { // eslint-disable-line @typescript-eslint/no-explicit-any
-  if (![409, 429, 500, 502, 503, 504, 529].includes(res.status) || !body.skills || body.feature === "artifact") return res;
-  const j = (await res.clone().json().catch(() => null)) as { usageLimit?: boolean; quota?: string; partialWork?: boolean } | null;
-  if (!j || j.usageLimit) return res;
+  if (res.status === 200 || !body.skills || body.feature === "artifact") return res;
+  const j = (await res.clone().json().catch(() => null)) as FailJson | null;
+  if (!j || !canSwitch(res.status, j)) return res;
   const { usable, groups } = await usableModels(user).catch(() => ({ usable: [] as string[], groups: [] as { models: { key: string; name: string }[] }[] }));
   const cli = subCli(tried[tried.length - 1]);
   // Gói subscription: chỉ gợi ý gói khác (không tự đưa sang khóa API). Model chạy bằng khóa API mà người dùng chọn tay: gợi ý model của hãng khác
   // đang dùng được, để thẻ lỗi có nút "Dùng model khác" thay vì tự đổi sau lưng người dùng.
   const vendor = (k: string) => k.split("/")[0];
-  const list = cli
-    ? usable.filter((k) => !tried.includes(k) && !!subCli(k) && (j.quota === "model" || subCli(k) !== cli))
-    : usable.filter((k) => !tried.includes(k) && !subCli(k) && vendor(k) !== vendor(tried[tried.length - 1]));
-  const next = routeModel(routeInput(body, user), list, { sees: seesImages });
+  const last = tried[tried.length - 1], q = routeInput(body, user);
+  const left = usable.filter((k) => !tried.includes(k) && !!subCli(k) === !!cli);
+  const away = left.filter((k) => (cli ? subCli(k) !== cli : vendor(k) !== vendor(last)));
+  const pick = (list: string[]) => routeModel(q, list, { sees: seesImages });
+  // Model khác cùng gói / cùng khóa chỉ được gợi ý khi lỗi là của riêng model đó. Từ chối nội dung hay trả lời rỗng thì
+  // hãng khác dễ làm được hơn nên xét trước; người chỉ có một gói vẫn có nút đổi thay vì chỉ thử lại model vừa lỗi.
+  const own = j.quota === "model" || j.scope === "model";
+  const next = own ? pick(left) : pick(away) ?? (oneModel(res.status, j, last) ? pick(left) : null);
   if (!next) return res;
   return Response.json({ ...j, switchTo: { model: next.model, name: groups.flatMap((g) => g.models).find((m) => m.key === next.model)?.name ?? next.model.split("/").pop() } }, { status: res.status });
 }
@@ -745,8 +783,7 @@ async function chatTurn(
       return reply(c, p.model, await toolLoop(p.ad, p.m, p.x, p.used, c.user.id, p.model, p.step + 1), p.x);
     } catch (e) {
       p.x.sess?.close();
-      if (e instanceof HttpErr) return Response.json({ error: e.message }, { status: e.status >= 500 ? 502 : e.status });
-      return Response.json({ error: String((e as Error).message ?? e) }, { status: 502 });
+      return failedTurn(e, p.x, p.used);
     }
   }
   const { messages, max_tokens = 1500, skills, model: picked, feature, project, effort: wanted, conv } = body;
@@ -889,6 +926,9 @@ async function chatTurn(
         let res = await once(msgs);
         if (bridged !== before || turnSignal()?.aborted) return res;
         const j = res.json as { rate?: boolean; retryAfterMs?: number | null; noRetry?: boolean };
+        // Tin nhắn thêm mà lần chạy hỏng đã nhận (kênh giữa lượt của Codex) nằm ở phiên cũ: gửi kèm khi chạy lại.
+        const given = steer?.given() ?? [];
+        const again = (ms: unknown) => (given.length ? withTeam(ms, followupBlock(given)) : ms);
         // Giới hạn tốc độ: chờ đúng thời gian hãng bảo rồi thử lại một lần. Chờ lâu quá (hoặc Tự động còn model khác) thì trả về luôn.
         if (j.rate) {
           const wait = j.retryAfterMs ?? 5000;
@@ -897,7 +937,7 @@ async function chatTurn(
           await pause(wait);
           if (turnSignal()?.aborted) return res;
           deltaStep();
-          return once(msgs);
+          return once(again(msgs));
         }
         // Lượt treo, hoặc đang bận lượt khác: thử lại chỉ khiến người dùng chờ thêm chừng ấy.
         if (res.status >= 500 && res.status !== 504 && !j.noRetry) {
@@ -907,7 +947,7 @@ async function chatTurn(
           if (turnSignal()?.aborted) return res;
           // Chữ của lần thử trước (nếu có) không nối vào chữ của lần này.
           deltaStep();
-          res = await once(msgs, true);
+          res = await once(again(msgs), true);
         }
         return res;
       };
@@ -917,8 +957,12 @@ async function chatTurn(
       // Đường nhanh không đủ: model báo cần công cụ (dấu NEED_TOOLS hay lời "không có công cụ"), hoặc CLI lỗi (kể cả
       // phiên cũ không nhận lượt không công cụ). Chữ đã hiện trước đó (lời từ chối, câu đứng trước dấu) được
       // deltaStep() xóa trước khi chạy lượt đầy đủ; bản thân dấu thì holdNeedTools không cho hiện.
+      // Không chữ, không tệp: lượt "xong" mà người dùng không nhận được gì.
+      const blank = (v: typeof r) => v.status === 200 && !(v.json as J).cancelled
+        && !String((v.json as J).text ?? "").trim() && !natOuts.length
+        && !x?.outs.length && !x?.turnArts?.length && !x?.held;
       const needFull = () => fast && !turnSignal()?.aborted
-        && ((r.status === 200 && fastNeedsTools(String((r.json as J).text ?? "")))
+        && ((r.status === 200 && (fastNeedsTools(String((r.json as J).text ?? "")) || blank(r)))
           || (r.status >= 500 && r.status !== 504 && !(r.json as { noRetry?: boolean }).noRetry));
       if (needFull()) { deltaStep(); return chatTurn({ ...body, noFast: true }, c, scope, o); }
       // good: câu trả lời tốt gần nhất — lượt nhắc / tin nhắn thêm sau đó có lỗi thì vẫn giữ phần đã trả lời.
@@ -933,12 +977,14 @@ async function chatTurn(
       let healing: string | null = null, healAsked = false;
       // Hai giới hạn riêng: vòng Synchro tự nhắc / tự kiểm (gates) và vòng đọc tin người dùng nhắn thêm (asks). Trước đây
       // chung một trần 6 vòng nên vài lời nhắc là hết chỗ cho tin nhắn thêm của việc dài.
+      let emptied = false;
       for (let gates = 0, asks = 0, nudged = 0, nd = 0; gates < MAX_GATES && asks < MAX_ASKS && !am && r.status === 200;) {
         good = r;
         const j = r.json as J;
         // Người dùng đã dừng: không nhắc làm tiếp, không ghép tin nhắn thêm (tin đó được gửi thành lượt mới).
         if (j.cancelled) break;
         const said = String(j.text ?? "");
+        await steer?.settle();
         const more = steer ? steer.take() : takeInbox();
         let next: string | unknown[], dn: string | null = null;
         if (more.length) {
@@ -949,7 +995,12 @@ async function chatTurn(
         }
         else if (nd < MAX_NUDGE && (dn = deniedNudge(j.denied))) { nd++; next = dn; }
         else if (bridge?.pendingJobs().length) next = `Còn công cụ chưa lấy kết quả (${bridge.pendingJobs().map((p) => `${p.name}: job_id ${p.id}`).join("; ")}). Gọi wait_for_result với từng job_id tới khi có kết quả thật rồi mới trả lời tiếp; đừng báo thất bại khi chưa có kết quả.`;
-        else if (bridge && !bridged && nudged < MAX_NUDGE && stalled(said)) { nudged++; next = NUDGE; }
+        // Cầu nối của Synchro bị chính CLI chặn: nhắc "dùng công cụ" là vô ích, mỗi vòng nhắc lại tốn vài phút.
+        else if (bridge && !bridged && nudged < MAX_NUDGE && stalled(said) && !j.denied?.some(agyOwnTool)) {
+          nudged++;
+          next = NUDGE;
+        }
+        else if (!emptied && blank(r)) { emptied = true; next = EMPTY_NUDGE; }
         // Bộ slide trong câu trả lời: Synchro tự kiểm bản cuối (tràn khung 1280×720, đánh số lệch), có lỗi thì CLI sửa trước khi giao (một lần mỗi lượt).
         // Câu trả lời đã viết được giữ cho người dùng (không đưa vào nhật ký); cuối lượt gộp phần sửa vào đó (settleGate).
         else if (x && prior && !x.held && !healAsked && (gate = patchHealAsk(prior, x, said))) {
@@ -1006,9 +1057,11 @@ async function chatTurn(
         r = { status: r.status, json: { ...failed, text: String(failed.text ?? "").trim() || gt, partial: true } };
       }
       // Nhắc hết lượt mà agy vẫn tự chặn công cụ và chưa làm được gì: báo rõ (không trả mỗi câu dẫn rồi im lặng).
-      const left = (r.json as J).denied;
-      if (r.status === 200 && left?.length && (!String((r.json as J).text ?? "").trim() || stalled(String((r.json as J).text))))
+      // Cầu nối của Synchro bị chặn và chưa công cụ nào chạy được: lượt hỏng dù model có viết lời xin lỗi.
+      const left = (r.json as J).denied, idle = blank(r) || stalled(String((r.json as J).text ?? ""));
+      if (r.status === 200 && left?.length && (idle || (!bridged && left.some(agyOwnTool))))
         r = { status: 502, json: { error: deniedError(left) } };
+      else if (!am && blank(r)) r = { status: 502, json: { error: EMPTY_ERR, empty: true } };
       else if (r.status === 200 && left) r = { ...r, json: { ...(r.json as Record<string, unknown>), denied: undefined } };
       const sources = webs.size ? { webSources: [...webs.values()] } : {};
       if (!am && typeof (r.json as J).text === "string") r = { ...r, json: { ...(r.json as Record<string, unknown>), text: scrubServerPaths(String((r.json as J).text)) } };
@@ -1042,7 +1095,8 @@ async function chatTurn(
       if (t.kind === "mock") return Response.json({ model, text: `[mock] ${am[am.length - 1].content.slice(0, 200)}` });
       return Response.json({ model, text: await chatOnce(t, ARTIFACT_SYSTEM, am, Math.min(Number(max_tokens) || 2000, 4000), undefined, effort) });
     } catch (e) {
-      if (e instanceof HttpErr) return Response.json({ error: e.message }, { status: e.status >= 500 ? 502 : e.status });
+      if (e instanceof HttpErr)
+        return Response.json({ error: vendorSay(e) }, { status: e.status >= 500 ? 502 : e.status });
       return Response.json({ error: String((e as Error).message ?? e) }, { status: 502 });
     }
   }
@@ -1061,7 +1115,8 @@ async function chatTurn(
   // Tài liệu ghim và bộ nhớ của người dùng: tầng tĩnh, ngay sau hướng dẫn hệ thống và danh mục skill (ít đổi nên đọc từ bộ đệm prompt).
   const pinned = [contextOf(body, c.user), pinnedBlock(body.pinned)].filter(Boolean).join("\n\n");
   const convId = typeof conv === "string" && conv.length <= 64 ? conv : undefined;
-  let sess: ConnectorSession | null = null;
+  let sess: ConnectorSession | null = null, xe: Exec | null = null;
+  const usedRuns: ToolRun["used"][] = [];
   try {
     const { list, visible, libs, prefer, route, ownSuggested } = await span("skills", "retrieval", () => skillSet(c.user, body, messages, studio, st));
     // Lịch sử theo chuẩn Synchro → tin nhắn sẵn sàng cho mọi hãng. Gợi ý skill theo câu hỏi mới nhất đổi mỗi lượt nên ở tầng động
@@ -1113,6 +1168,7 @@ async function chatTurn(
       }
       if (sess) announceOffline(x, messages);
       if (dz?.gate && model) x.design = designState(c.user, model, dz, convId);
+      xe = x;
       const msgs = prep.messages;
       const ad = t.kind === "mock" ? mockAdapter(list)
         : t.kind === "anthropic"
@@ -1124,7 +1180,10 @@ async function chatTurn(
         : t.kind === "openai" ? msgs.map((m) => ({ ...m, content: toResponses(m.content) })) : msgs.map((m) => ({ ...m, content: toOpenAI(withPages(m.content)) }));
       // Kiểm tra bản sửa trên lịch sử gốc (bản đã rút gọn không còn nội dung artifact cũ).
       const raw = (Array.isArray(messages) ? messages : []) as { role: string; content: unknown }[];
-      const out = await healPatch(ad, m0, x, raw, await toolLoop(ad, m0, x, [], c.user.id, model), base);
+      const go = async (start: number) =>
+        healPatch(ad, m0, x, raw, await toolLoop(ad, m0, x, usedRuns, c.user.id, model, start), base);
+      let out = await go(0);
+      for (let n = 0; n < MAX_ASKS && await askedMore(x, m0, out); n++) out = await go(1);
       return reply(c, model, out, x);
     }
     if (body.estimate === true) return estimate([system, capSys], [], pinned, prep);
@@ -1132,13 +1191,39 @@ async function chatTurn(
     let text: string, cancelled = false;
     const sys0 = [capSys ? `${system || "Bạn là một trợ lý AI hữu ích."}\n\n${capSys}` : system, pinned].filter(Boolean).join("\n\n");
     try { text = await chatOnce(t, sys0, prep.messages, max_tokens, turnSignal(), effort, live()); }
-    catch (e) { if (!isAbort(e)) throw e; text = liveNow(); cancelled = true; }
+    catch (e) {
+      if (!isAbort(e)) throw e;
+      text = liveNow();
+      cancelled = true;
+    }
+    if (skills && !text.trim() && !cancelled) throw new HttpErr(502, EMPTY_ERR, { kind: "empty" });
     return Response.json({ model, text, effort, ...(cancelled ? { cancelled: true } : {}) });
   } catch (e) {
     sess?.close();
-    if (e instanceof HttpErr) return Response.json({ error: e.message }, { status: e.status >= 500 ? 502 : e.status });
-    return Response.json({ error: String((e as Error).message ?? e) }, { status: 502 });
+    return failedTurn(e, xe, usedRuns);
   }
+}
+
+/**
+ * Lượt khóa API lỗi giữa chừng: lý do đọc được kèm phần đã làm (chữ đang viết, tệp, dấu vết công cụ), như lượt của gói.
+ * Trước đây chỉ trả mỗi câu lỗi: Tự động chạy lại từ đầu (gọi lại cả công cụ đã chạy), người dùng mất phần đã thấy.
+ */
+function failedTurn(e: unknown, x: Exec | null, used: ToolRun["used"][]): Response {
+  const h = e instanceof HttpErr ? e : null, info = h?.info ?? {};
+  if (!h) console.error("[chat] lượt lỗi:", e);
+  const status = !h || h.status >= 500 ? 502 : h.status;
+  const text = scrubServerPaths(x?.held ? settleGate(x, "", true) : liveNow());
+  const shown = text.trim() ? withTurnArts(x, text) : "";
+  const names = used.filter((u) => u.kind === "skill").map((u) => u.name);
+  return Response.json({
+    error: h ? vendorSay(h) : String((e as Error)?.message ?? e), ...(info.detail ? { detail: info.detail } : {}),
+    ...(info.kind && info.kind !== "net" ? { [info.kind]: true } : {}),
+    ...(shown ? { text: shown } : {}), ...(x?.outs.length ? { files: x.outs } : {}),
+    ...(x?.trace.length ? { trace: x.trace } : {}),
+    ...(x && used.length ? { skills: used, libs: usedLibs(x, names) } : {}),
+    ...(x?.webs?.size ? { webSources: [...x.webs.values()] } : {}),
+    ...(x?.effects?.length ? { partialWork: true } : {}),
+  }, { status });
 }
 
 /** Chạy chat ở nền (lượt chạy bền): kiểm tra hạn mức như /api/llm rồi dùng chung chatPost. runs.ts lấy thẳng hàm này từ bản mô-đun

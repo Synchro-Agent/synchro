@@ -209,6 +209,36 @@ try {
     ok(o4.cut && !o4.replay, "Claude Code bị cắt: không gửi lại yêu cầu (CLI đã ghi tin vào phiên)", o4);
   }
 
+  console.log("6b. Lượt đóng khi tin còn kẹt ở kênh giữa lượt: tin quay về hộp thư, không mất");
+  for (const late of [false, true]) {
+    const { out } = await inTurn(`cs-back-${late}`, async ({ push }) => {
+      const s = cliSteer("codex", () => false, () => {});
+      s.arm();
+      s.onInject(async () => { await sleep(late ? 200 : 20); return false; });
+      push("tin cuối lượt");
+      await sleep(80);
+      s.idle();
+      s.close();
+      await sleep(200);
+      return { left: RN.takeInbox() };
+    });
+    ok(out.left.join() === "tin cuối lượt", late ? "CLI từ chối sau khi lượt đóng" : "CLI từ chối trước khi đóng", out);
+  }
+  {
+    const { out } = await inTurn("cs-given", async ({ push }) => {
+      const s = cliSteer("codex", () => false, () => {});
+      s.arm();
+      s.onInject(async (_t, atEdge) => { await sleep(150); atEdge(); return true; });
+      push("tin đã nhận");
+      await sleep(30);
+      await s.settle();
+      const r = { given: s.given(), left: s.take() };
+      s.close();
+      return r;
+    });
+    ok(out.given.join() === "tin đã nhận" && !out.left.length, "chờ kênh trả lời, biết tin nào phiên đã nhận", out);
+  }
+
   console.log("7. Tin làm tiếp sau khi cắt: kèm lại yêu cầu đang làm, không lồng nhiều lớp");
   {
     const hist = [{ role: "user", content: "chào" }, { role: "assistant", content: "chào bạn" },

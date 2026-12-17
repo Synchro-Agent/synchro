@@ -121,7 +121,13 @@ const loginFile = path.join(dir, ".mock-login");
     if (stl.stall) { C.out({ type: "assistant", message: { role: "assistant", content: [{ type: "text", text: C.STALL_TEXT }] }, session_id: sid }); result({ subtype: "success", is_error: false, result: C.STALL_TEXT }); return; }
     prompt = stl.prompt;
     // Như model thật nối tiếp phiên sau khi treo: công cụ đã chạy nằm trong phiên, không gọi lại; viết nốt phần còn lại.
-    if (prompt.includes("[mock:hangaftertool]") && raw.includes("<synchro_continue>")) prompt = "Đã viết xong phần còn lại.";
+    const again = raw.includes("<synchro_continue>");
+    if (again && /\[mock:(hang|drop)aftertool\]/.test(prompt)) prompt = "Đã viết xong phần còn lại.";
+    // [mock:empty]: lượt xong mà không có chữ nào; [mock:emptyonce]: chỉ lần đầu, được nhắc thì trả lời.
+    if (prompt.includes("[mock:empty]") || (prompt.includes("[mock:emptyonce]") && !again)) {
+      result({ subtype: "success", is_error: false, result: "" });
+      return;
+    }
     // #slow: lượt trả lời mất 3 giây (thử nhắn thêm khi CLI đang trả lời); lượt nối tiếp với tin nhắn thêm thì trả lời ngay.
     // Như model thật đang nghĩ: API đã nhận tin (message_start) rồi mới im lặng, không phải CLI còn khởi động.
     if (prompt.includes("#slow") && !prompt.includes("<user_followup>")) {
@@ -160,6 +166,11 @@ const loginFile = path.join(dir, ".mock-login");
         mcpNote = ` [đã dùng ${ask.name}: ${out.replace(/\s+/g, " ").slice(0, 160)}]`;
         if (die) process.exit(1);
         // [mock:hangaftertool]: chạy công cụ xong rồi im lặng mãi (model treo giữa việc dài); lượt nhắc làm tiếp thì xong.
+        // [mock:dropaftertool]: chạy công cụ xong thì mất kết nối tới hãng, CLI thoát với lỗi mạng.
+        if (prompt.includes("[mock:dropaftertool]")) {
+          result({ subtype: "success", is_error: true, result: "API Error: Connection error. (ECONNRESET)" });
+          process.exit(1);
+        }
         if (prompt.includes("[mock:hangaftertool]")) { await C.sleep(600_000); return; }
         if (prompt.includes("[mock:quotaonce]")) { await delta("Đã chạy công cụ, phần còn lại chưa xong."); result({ subtype: "success", is_error: true, result: "You've hit your usage limit" }); process.exit(1); }
       } else {

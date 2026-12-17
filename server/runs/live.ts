@@ -10,6 +10,8 @@ import type { Delta, PublicRun, RunEvent } from "./types";
 // Người đang theo dõi từng lượt (các kết nối SSE); toàn cục để sống qua lần nạp lại module khi phát triển.
 type Msg = { event?: RunEvent; done?: PublicRun; delta?: Delta };
 export type Live = { store: "sqlite"; at?: number; s: number; text: string; ctl: AbortController; conv: string | null; uid: string; inbox: string[]; onMsg?: Set<() => void>; step?: AbortController;
+  // Tin nhắn thêm đã đưa cho model trong lượt (takenInbox).
+  taken?: string[];
   tools?: number; toolsTaken?: number; toolWaiters?: (() => void)[];
   // Lọc dòng ghi chú "Đã áp dụng …" kiểu cũ ngay trên luồng trực tiếp của lượt chat: raw = chữ thô model đã viết ở bước này; applied = đã gặp từ khóa
   // ("áp dụng" / "applied") nên bắt đầu lọc; text giữ bản đã lọc (đúng cái liveNow/liveText trả về). kind = loại lượt (chỉ chat mới lọc).
@@ -143,5 +145,21 @@ export function inboxWaiting(): boolean {
 export function takeInbox(): string[] {
   const s = scope.getStore(), l = s && live.get(s.id);
   if (!l || !l.inbox.length) return [];
-  return l.inbox.splice(0);
+  const more = l.inbox.splice(0);
+  (l.taken ??= []).push(...more);
+  return more;
+}
+/** Mọi tin nhắn thêm đã đưa cho model trong lượt này, theo thứ tự: model làm tiếp khi Tự động đổi model giữa chừng phải
+ *  thấy lại các tin đó (chúng nằm trong phiên của model trước, không nằm trong đoạn chat). */
+export function takenInbox(): string[] {
+  const s = scope.getStore(), l = s && live.get(s.id);
+  return [...(l?.taken ?? [])];
+}
+/** Trả lại tin đã lấy mà chưa tới được model (kênh giữa lượt của CLI từ chối rồi lượt kết thúc): tin quay về đầu hộp
+ *  thư, được đọc ở bước sau hoặc trả về trình duyệt để gửi thành lượt mới. */
+export function putBackInbox(more: string[]) {
+  const s = scope.getStore(), l = s && live.get(s.id);
+  if (!l || !more.length) return;
+  for (const t of more) { const k = l.taken?.lastIndexOf(t) ?? -1; if (k >= 0) l.taken!.splice(k, 1); }
+  l.inbox.unshift(...more);
 }

@@ -8,6 +8,10 @@
 //   --effort với model Claude / GPT (không phải gemini-…) → lỗi "--effort is not supported for model" như agy thật.
 // - `mcp add|remove|list` ghi ~/.gemini/config/mcp_config.json đúng định dạng của agy ({ mcpServers: { tên: { serverUrl, headers, disabled } } });
 // ở chế độ -p, công cụ cần duyệt bị tự từ chối trừ khi hook PreToolUse trong ~/.gemini/config/hooks.json trả "allow".
+// Công cụ MCP còn phải qua luật quyền của agy SAU hook: hook trả "allow" mà không có luật mcp(<máy chủ>/<công cụ>)
+// trong permissions.allow (settings.json của tài khoản hay cờ --settings) thì vẫn bị từ chối: đúng như agy 1.5.22 và
+// 1.5.27 trên máy chủ thật (nhật ký hội thoại: "permission check failed for mcp … user denied permission for
+// mcp(synchro/…)").
 // Như agy 1.5.x (tài liệu trong bản cài trên máy chủ): matcher so với tên LOẠI BƯỚC (công cụ MCP nào cũng là
 // "mcp_tool", công cụ dựng sẵn là tên của nó), hook chạy bằng `sh -c` trong thư mục chứa hooks.json, nhận JSON trên
 // stdin ({ toolCall: { id, name, args }, conversationId, … }) và in { decision } ra stdout. Bị từ chối thì nhật ký
@@ -59,6 +63,20 @@ function hookAllows(step, payload) {
       catch { return false; }
     });
   });
+}
+// Luật quyền của lượt: permissions.allow trong settings.json của tài khoản và trong --settings (JSON hay đường dẫn
+// tệp).
+function ruleAllows(server, tool) {
+  const flag = C.flag(a, "--settings");
+  let own = {};
+  if (flag !== undefined && flag !== null) {
+    try { own = JSON.parse(flag.trim().startsWith("{") ? flag : fs.readFileSync(flag, "utf8")); } catch (e) {
+      console.error(`Error: --settings must be a JSON object of settings.json keys: ${e.message}`);
+      process.exit(1);
+    }
+  }
+  const rules = [readJson(path.join(cli, "settings.json")), own].flatMap((x) => x.permissions?.allow ?? []);
+  return [`mcp(${server}/${tool})`, `mcp(${server}/*)`, "mcp(*)"].some((r) => rules.includes(r));
 }
 const onboarded = () => { try { return JSON.parse(fs.readFileSync(onboardFile, "utf8")).onboardingComplete === true; } catch { return false; } };
 
@@ -206,11 +224,19 @@ async function agyImage(prompt, conv) {
       // [mock:slowtool=ms]: model nghĩ lâu trước khi gọi công cụ; mỗi nhịp một dòng nhật ký như agy thật ghi từng bước.
       await C.sleep(Number(/\[mock:slowtool=(\d+)\]/.exec(prompt)?.[1] ?? 0));
       if (!ask) note += ` [công cụ Synchro: ${(await C.mcp(srv.serverUrl).catch(() => ({ tools: [] }))).tools.length}]`;
-      else if (builtin || !hookAllows(step, payload)) {
+      // [mock:denymcp]: CLI chặn chính công cụ của Synchro, model xin lỗi bằng một câu trọn vẹn rồi báo thành công.
+      else if (builtin || prompt.includes("[mock:denymcp]") || !hookAllows(step, payload)
+        || !ruleAllows("synchro", ask.name)) {
+        if (!builtin) {
+          const rule = `mcp(synchro/${ask.name})`;
+          console.error(`1 tool required the permission ${rule} that headless mode cannot prompt for, so it was `
+            + `auto-denied. Add an allow-rule under permissions.allow in settings.json (e.g. ${rule})`);
+        }
         log(`tool_confirmation_manager.go:221] Print mode: soft-denying tool confirmation "${confirm}" at step 2`);
         if (prompt.includes("[mock:denyhang]")) await C.sleep(600_000);
         await C.sleep(100);
-        const response = "Mình sẽ xem cách dùng các công cụ trình duyệt trước.";
+        const response = prompt.includes("[mock:denymcp]") ? "Rất tiếc, công cụ bị chặn nên không có kết quả nào."
+          : "Mình sẽ xem cách dùng các công cụ trình duyệt trước.";
         const usage = { input_tokens: prompt.length, output_tokens: 12 };
         const done = { conversation_id: conv, status: "SUCCESS", response, error: "", duration_seconds: 0.3 };
         return console.log(JSON.stringify({ ...done, num_turns: 1, usage }));

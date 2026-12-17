@@ -36,6 +36,19 @@ export const deniedError = (names: string[]) => {
       + " (để Tự động thì Synchro tự chuyển model).";
 };
 
+/** Lượt kết thúc mà không có chữ nào, không có tệp: người dùng chỉ thấy "xong" với một khung rỗng. Nhắc model viết câu
+ *  trả lời đúng một lần trước khi coi là lỗi. */
+export const EMPTY_NUDGE = `<synchro_continue>
+Câu trả lời vừa rồi trống: người dùng không thấy gì. Viết ngay câu trả lời cho yêu cầu ở trên, dựa trên các bước \
+đã làm (không làm lại bước đã xong). Còn việc chưa xong thì làm tiếp bằng công cụ rồi trả lời.
+</synchro_continue>`;
+export const EMPTY_ERR = "Model trả lời rỗng, kể cả sau khi Synchro nhắc lại. Hãy thử lại hoặc chọn model khác.";
+/** Đường truyền rớt khi model đang viết dở: gọi lại với phần đã viết, chữ mới nối thẳng vào phần đó. */
+export const DROP_NOTE = `<synchro_continue>
+Kết nối bị ngắt khi bạn đang viết. Phần đã viết ở trên người dùng đã thấy: viết tiếp ngay từ ký tự cuối cùng, không \
+lặp lại, không mở đầu lại, không nhắc tới việc bị ngắt.
+</synchro_continue>`;
+
 // Câu báo việc sắp làm ở đầu câu trả lời: "Mình sẽ…", "Để mình mở…", "Tôi vào…", "Let me…", "I'll…".
 const WHO = String.raw`(?:để\s+)?(?:mình|tôi|em|minh|toi)`;
 const VERB = String.raw`(?:sẽ|đang|bắt đầu|tiến hành|vào|mở|tìm|xem|kiểm tra|thử|truy cập|làm|bấm|ấn|nhấn|đăng nhập|chạy|gõ|đọc|lấy|tra|điều khiển|thao tác|chuyển)`;

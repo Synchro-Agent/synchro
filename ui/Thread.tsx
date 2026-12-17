@@ -198,7 +198,12 @@ export type RowCx = {
   fork: (i: number) => void;
 };
 // Thẻ lỗi của một lượt chat: khác hẳn câu trả lời thường, nói việc nên làm tiếp, lỗi thô để trong phần chi tiết.
-function ErrCard({ raw, onRetry, onProviders }: { raw?: string; onRetry?: () => void; onProviders: () => void }) {
+// sw: model khác chạy được ngay (máy chủ gợi ý). Nút đổi nằm trong thẻ, cạnh "Thử lại": trước đây nó ở một dòng riêng
+// phía dưới, người dùng chỉ thấy "Thử lại" và bấm lại đúng model vừa hỏng.
+type ErrSwitch = { name: string; auto: boolean; go: () => void; useAuto: () => void };
+function ErrCard({ raw, sw, onRetry, onProviders }: {
+  raw?: string; sw?: ErrSwitch; onRetry?: () => void; onProviders: () => void;
+}) {
   // Thẻ nằm trong .ai-msg (bộ dịch trang bỏ qua) và trong dòng tin đã memo: tự vẽ lại khi từ điển về / đổi ngôn ngữ, không kẹt chữ tiếng Việt.
   useLangReady();
   const e = chatError(raw, (s) => isForeign(s, tr(s), getLang()));
@@ -207,7 +212,20 @@ function ErrCard({ raw, onRetry, onProviders }: { raw?: string; onRetry?: () => 
       <div className="msg-err-h"><I.M icon="WarningCircle" size={16} /><b>{tr("Câu trả lời chưa hoàn thành")}</b></div>
       <p>{tr(e.text)}</p>
       {e.detail && <details><summary>{tr("Chi tiết kỹ thuật")}</summary><code data-notr>{e.detail}</code></details>}
-      {(onRetry || e.act) && <div className="msg-err-a">{onRetry && <button className="btn dark" onClick={onRetry}><I.Retry size={14} />{tr("Thử lại")}</button>}{e.act === "providers" && <button className="btn" onClick={onProviders}>{tr("Mở Providers")}</button>}</div>}
+      {(onRetry || sw || e.act) && (
+        <div className="msg-err-a">
+          {sw && (
+            <button className="btn dark" onClick={sw.go} data-notr>
+              {sw.auto ? tr("Thử lại bằng Tự động") : tf("Dùng model khác: {name}", { name: sw.name })}
+            </button>
+          )}
+          {onRetry && !sw?.auto && (
+            <button className={sw ? "btn" : "btn dark"} onClick={onRetry}><I.Retry size={14} />{tr("Thử lại")}</button>
+          )}
+          {sw && !sw.auto && <button className="lnk" onClick={sw.useAuto}>{tr("Dùng Tự động")}</button>}
+          {e.act === "providers" && <button className="btn" onClick={onProviders}>{tr("Mở Providers")}</button>}
+        </div>
+      )}
     </div>
   );
 }
@@ -236,6 +254,11 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
   const citeId = key;
   const cites = useMemo(() => (m.done && m.webs?.length ? { webs: m.webs, id: citeId } : null), [m.done, m.webs, citeId]);
   const est = useMemo<React.CSSProperties>(() => ({ containIntrinsicSize: `auto ${rowHeight(m)}px` }), [m.text, m.files?.length, m.outs?.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const to = m.failed && last && !busy ? m.notice?.switchTo : undefined;
+  const swap: ErrSwitch | undefined = to && {
+    name: to.name, auto: c.model === AUTO, go: () => cx.current!.switchModel(to.model),
+    useAuto: () => cx.current!.switchModel(AUTO),
+  };
   return (<>
     {mark && <div className="cx-mark" role="note"><I.Sparkle size={13} /><span>{tr("Các tin phía trên đã được nén thành bản tóm tắt; model nhận bản tóm tắt thay cho chúng.")}</span></div>}
     {m.role === "user" ? (
@@ -272,17 +295,29 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
           const active = c.artOpen && c.artIdent === sg.art.ident && c.artIndex === v;
           const full = arts.map.get(sg.art.ident)?.[v];
           return <ArtifactCard key={k} art={full ?? sg.art} version={v + 1} total={total} active={active} fix={full?.fix} onRedo={last && !busy ? () => cx.current!.send(`${tr("Bản sửa")} “${full?.title ?? sg.art.ident}” ${tr("không áp được. Hãy viết lại toàn bộ artifact này (không dùng mode=\"patch\"), giữ các thay đổi tôi vừa yêu cầu.")}`) : undefined} onOpen={() => cx.current!.openArt({ chat: chatId, ident: sg.art.ident, v, follow: false })} />;
-        })()) : <Markdown text={hasArtifacts(m.text) ? artifactsAsCode(m.text) : m.text} say={say} viz={inl} live={m.done && last && !busy} streaming={!m.done} />) : null}{m.failed ? <ErrCard raw={m.err} onRetry={last && !busy ? () => cx.current!.retry() : undefined} onProviders={() => cx.current!.openProviders()} /> : null}{m.done && last ? <ConnCards parts={m.parts} text={m.text} /> : null}{!m.done && pending?.length ? <PendingSteer items={pending} late={late} /> : null}{!m.done && m.plan?.length ? <PlanCard plan={m.plan} live /> : null}{!m.done ? <WorkStatus label={m.parts?.some((p) => p.k === "ask" && p.state === "wait") ? tr("Đang chờ bạn duyệt") : m.prog} since={m.time} steps={stepsOf(m.parts)} /> : null}{m.outs?.length ? <OutputFiles files={m.outs} onOpen={(f) => cx.current!.openFile(f)} active={fileActive} /> : null}</div></OutsCtx.Provider></CiteCtx.Provider>
+        })()) : <Markdown text={hasArtifacts(m.text) ? artifactsAsCode(m.text) : m.text} say={say} viz={inl}
+          live={m.done && last && !busy} streaming={!m.done} />) : null}
+        {m.failed ? <ErrCard raw={m.err} sw={swap} onRetry={last && !busy ? () => cx.current!.retry() : undefined}
+          onProviders={() => cx.current!.openProviders()} /> : null}
+        {m.done && last ? <ConnCards parts={m.parts} text={m.text} /> : null}
+        {!m.done && pending?.length ? <PendingSteer items={pending} late={late} /> : null}
+        {!m.done && m.plan?.length ? <PlanCard plan={m.plan} live /> : null}
+        {!m.done ? <WorkStatus
+          label={m.parts?.some((p) => p.k === "ask" && p.state === "wait") ? tr("Đang chờ bạn duyệt") : m.prog}
+          since={m.time} steps={stepsOf(m.parts)} /> : null}
+        {m.outs?.length ? <OutputFiles files={m.outs} onOpen={(f) => cx.current!.openFile(f)} active={fileActive} />
+          : null}</div></OutsCtx.Provider></CiteCtx.Provider>
         {m.done && m.stopped && <div className="msg-stopped"><I.Stop size={11} />{tr("Đã dừng · giữ lại phần đã viết")}</div>}
         {m.done && !m.failed && (m.pjApplied || m.insApplied) ? <div className="msg-applied">{m.pjApplied && <span className="skill-chip"><I.Folder size={13} />{tr("Đã áp dụng ngữ cảnh dự án")}</span>}{m.insApplied && <span className="skill-chip"><I.User size={13} />{tr("Đã áp dụng hướng dẫn cá nhân")}</span>}</div> : null}
         {m.done && m.webs?.length ? <SourceChips webs={m.webs} id={citeId} /> : null}
-        {m.done && m.notice && ((m.notice.text && !m.failed) || m.notice.work || m.notice.at || m.notice.tried?.length || m.notice.switchTo) ? (
+        {m.done && m.notice && ((m.notice.text && !m.failed) || m.notice.work || m.notice.at || m.notice.tried?.length
+          || (m.notice.switchTo && !m.failed)) ? (
           <div className="msg-notice" role="status">
             {m.notice.text && !m.failed && <p>{tr(m.notice.text)}</p>}
             {m.notice.work && <p>{tr("Model đã làm một phần việc nên Synchro không tự chạy lại, để tránh làm hai lần.")}</p>}
             {m.notice.at && m.notice.at > Date.now() ? <p data-notr>{resetAt(m.notice.at, getLang())}</p> : null}
             {m.notice.tried?.length ? <p data-notr>{tf("Đã thử: {list}", { list: m.notice.tried.join(", ") })}</p> : null}
-            {m.notice.switchTo && last && !busy ? (
+            {m.notice.switchTo && !m.failed && last && !busy ? (
               <div className="msg-notice-act">
                 <button className="btn dark" onClick={() => cx.current!.switchModel(m.notice!.switchTo!.model)} data-notr>{c.model === AUTO ? tr("Thử lại bằng Tự động") : tf("Dùng model khác: {name}", { name: m.notice.switchTo.name })}</button>
                 {c.model !== AUTO && <button className="lnk" onClick={() => cx.current!.switchModel(AUTO)}>{tr("Dùng Tự động")}</button>}

@@ -104,6 +104,11 @@ async function grokImage(prompt) {
     { const oe = C.oauthTurn(authFile); if (oe) return fail(oe); }
     if (C.isImageTurn(prompt)) return grokImage(prompt);
     if (prompt.includes("[mock:quota]") || prompt.includes("[mock:quota:grok]")) return fail("Rate limit exceeded: you've reached your SuperGrok usage limit. Try again in 2 hours.");
+    // [mock:refuse]: hãng từ chối nội dung, đúng câu và mã 403 như lượt thật trên máy chủ (12/2026).
+    if (prompt.includes("[mock:refuse]")) {
+      const message = "API error (status 403 Forbidden): permission-denied: I'm sorry, I can't help with that request.";
+      return fail(`Internal error: ${JSON.stringify({ message, http_status: 403 }, null, 2)}`);
+    }
     const model = C.flag(a, "-m") ?? C.flag(a, "--model") ?? MODELS[0], effort = C.flag(a, "--effort");
     if (!MODELS.includes(model)) return fail(`Unknown model '${model}'. Run \`grok models\` to see available models.`);
     if (effort && prompt.includes("[mock:noeffort]")) return fail(`Model '${model}' does not support --effort ${effort}.`);

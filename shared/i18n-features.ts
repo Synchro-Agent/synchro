@@ -106,6 +106,22 @@ export const FX_VI2EN: Record<string, string> = {
   "Tiến ‹lịch sử ghi chú›": "Forward",
   "Vừa mở ‹tìm ghi chú›": "Recently opened",
   "Học lại ‹bộ não›": "Learn again",
+  // Gói hết phiên đăng nhập: dải nhắc ở trang Bộ não và thông báo trong Autopilot (server/brain.ts)
+  "Tạm dừng học": "Learning paused",
+  "Phiên đăng nhập gói {name} đã hết hiệu lực nên bộ não tạm dừng học và sẽ học tiếp khi bạn đăng nhập lại.":
+    "Your {name} sign-in has expired, so the Brain paused learning. It resumes when you sign in again.",
+  "Phiên đăng nhập gói {name} đã hết hiệu lực. Bộ não đang học bằng gói khác của bạn.":
+    "Your {name} sign-in has expired. The Brain is learning with another of your plans.",
+  "Bộ não cần bạn đăng nhập lại gói Claude": "The Brain needs you to sign in to Claude again",
+  "Bộ não cần bạn đăng nhập lại gói ChatGPT": "The Brain needs you to sign in to ChatGPT again",
+  "Bộ não cần bạn đăng nhập lại gói Gemini": "The Brain needs you to sign in to Gemini again",
+  "Bộ não cần bạn đăng nhập lại gói Grok": "The Brain needs you to sign in to Grok again",
+  ["Phiên đăng nhập của gói này không còn hiệu lực nên bộ não tạm ngừng dùng gói. Đoạn chat chưa học vẫn được giữ và "
+    + "Synchro tự học tiếp ngay sau khi bạn đăng nhập lại ở Cài đặt → Providers."]:
+    "This plan's sign-in is no longer valid, so the Brain stopped using it for now. Chats it hasn't learned yet "
+      + "are kept, and Synchro resumes learning as soon as you sign in again in Settings → Providers.",
+  "Lỗi: Lần duyệt trước bị ngắt giữa chừng nên có thể chưa làm xong. Hãy kiểm tra rồi duyệt lại.":
+    "Error: The previous approval was interrupted and may not have finished. Check, then approve again.",
   // Biểu tượng từng việc ở trang Hoạt động
   "Học ‹hoạt động bộ não›": "Learned",
   "Biên soạn ‹hoạt động bộ não›": "Compiled",

@@ -140,6 +140,12 @@ export function markEffect(text: string) {
   if (!list.includes(text) && list.length < 20) d.prepare("UPDATE runs SET effects = ? WHERE id = ?").run(JSON.stringify([...list, text.slice(0, 160)]), s.id);
 }
 
+/** Những việc có tác động ra ngoài mà lượt này đã bắt đầu. */
+export function runEffects(id: string): string[] {
+  const r = init().prepare("SELECT effects FROM runs WHERE id = ?").get(id) as { effects: string | null } | undefined;
+  return r?.effects ? (JSON.parse(r.effects) as string[]) : [];
+}
+
 // ---- nhắn thêm khi lượt đang chạy ----
 /** Người dùng nhắn thêm trong lúc lượt đang chạy: xếp vào hộp thư của lượt, vòng lặp công cụ ghép vào ở bước kế tiếp. */
 export function pushInbox(id: string, uid: string, text: string): boolean {
