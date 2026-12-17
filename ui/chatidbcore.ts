@@ -2,6 +2,7 @@
 // (tests/api/chatidb.test.mjs). Kho thật và bản dự phòng localStorage ở ui/chatidb.ts.
 // Mỗi đoạn chat là một bản ghi thân (chuỗi serialChat) kèm một dòng chỉ mục nhỏ: thanh bên chỉ đọc chỉ mục, thân đọc khi mở.
 import type { Chat } from "./store";
+import { dropsUserMsgs, mergeChats, type MergeChat } from "../shared/chatmerge";
 import { hashOf, lastTime, serialChat } from "./chatsynccore";
 
 /** Tên cơ sở dữ liệu IndexedDB của một tài khoản (đăng xuất kèm xóa thiết bị thì xóa đúng cơ sở này, userscope.ts). */
@@ -15,7 +16,27 @@ export const LEGACY_KEEP = 7 * 86_400_000;
  * upd: mốc sửa (tin mới nhất); run: mã lượt chạy của tin cuối (câu trả lời chưa nhận xong, phải đọc thân trước để nối lại lượt chạy);
  * srv: thân KHÔNG có ở máy này (bị rút gọn khi hết chỗ, nội dung chỉ còn trên máy chủ).
  */
-export type IdxRow = { id: number; title: string; upd: number; pinned?: boolean; project?: number; tags?: string[]; studio?: Chat["studio"]; named?: boolean; run?: string; srv?: boolean };
+export type IdxRow = {
+  id: number; title: string; upd: number; pinned?: boolean; project?: number; tags?: string[]; studio?: Chat["studio"];
+  named?: boolean; run?: string; srv?: boolean;
+  /** Dấu của lần ghi thân gần nhất (ngẫu nhiên): khác dấu trang này biết nghĩa là thẻ khác của trình duyệt đã ghi đè
+   * từ lúc đó. */
+  ver?: string;
+};
+
+/**
+ * Trang sắp ghi bản s đè lên bản stored mà thẻ khác vừa ghi. Bản stored có tin người dùng mà s không có thì trả bản
+ * gộp (thẻ kia có thể đã đóng trước khi đẩy lên máy chủ, đây là nơi duy nhất còn tin đó); null: ghi s như thường.
+ * live: câu trả lời cuối của s đang chạy.
+ */
+export function rescue(s: string, stored: string, live = false): string | null {
+  try {
+    const mine = JSON.parse(s) as Chat, other = JSON.parse(stored) as Chat;
+    if (!Array.isArray(mine.msgs) || !Array.isArray(other.msgs) || !dropsUserMsgs(other, mine)) return null;
+    const both = mergeChats(mine as MergeChat, other as MergeChat, { users: [], cut: [] }, { live });
+    return both && serialChat(both);
+  } catch { return null; } // bản trong kho hỏng: không có gì để cứu, ghi bản của trang
+}
 
 /** Dòng chỉ mục của một đoạn chat. Các trường dựng theo thứ tự cố định nên JSON.stringify dùng để so được (idxKey). */
 export function idxOf(c: Chat): IdxRow {

@@ -11,7 +11,7 @@
 //   khác xóa cơ sở dữ liệu (đăng xuất kèm xóa dữ liệu trên thiết bị): thôi lưu hẳn.
 import { create } from "zustand";
 import { ChatSaver, LsStore, currentChatStore, importLegacy, openChatStore, setChatStore, type ClosedWhy, type ChatStore, type WriteResult } from "./chatidb";
-import { idxOf, snapshot, stubOfRow, withIdx, type IdxRow } from "./chatidbcore";
+import { idxOf, rescue, snapshot, stubOfRow, withIdx, type IdxRow } from "./chatidbcore";
 import { parseMeta, serialChat } from "./chatsynccore";
 import { useChatStore } from "./chatstore.client";
 import type { Chat } from "./store";
@@ -79,32 +79,50 @@ const dropJournal = (s: Sess) => { s.journal = 0; try { localStorage.removeItem(
 export function writeJournal() {
   const s = sessFor(userScope());
   if (!s || s.store.kind !== "idb") return;
-  const put: string[] = [];
-  for (const c of useChatStore.getState().chats) if (!c.inc && !c.stub && s.committed.get(c.id) !== c && !localBodies.has(c)) put.push(serialChat(c));
+  const put: string[] = [], ver: Record<string, string | undefined> = {};
+  for (const c of useChatStore.getState().chats) {
+    if (c.inc || c.stub || s.committed.get(c.id) === c || localBodies.has(c)) continue;
+    put.push(serialChat(c));
+    ver[c.id] = s.store.verOf?.(c.id);
+  }
   const del = [...s.gone];
   if (!put.length && !del.length) return;
-  try { localStorage.setItem(scopedFor(s.uid, JOURNAL), JSON.stringify({ put, del })); s.journal = ++tick; } catch {}
+  try {
+    localStorage.setItem(scopedFor(s.uid, JOURNAL), JSON.stringify({ put, del, ver }));
+    s.journal = ++tick;
+  } catch {} // hết chỗ: lần lưu vào kho ngay sau đó vẫn có thể kịp
 }
 async function applyJournal(s: Sess) {
   const key = scopedFor(s.uid, JOURNAL);
   let raw: string | null = null;
   try { raw = localStorage.getItem(key); } catch {}
   if (!raw) return;
-  let j: { put?: unknown; del?: unknown } | null = null;
+  let j: { put?: unknown; del?: unknown; ver?: Record<string, string | undefined> } | null = null;
   try { j = JSON.parse(raw); } catch {}
   const put: { id: number; s: string; idx: IdxRow }[] = [];
   if (j && Array.isArray(j.put) && j.put.length) {
-    let have: Map<number, number>;
-    try { have = new Map((await s.store.loadIndex()).map((r) => [r.id, r.upd])); } catch { return; } // lỗi đọc: giữ nhật ký cho lần sau
+    let have: Map<number, IdxRow>, bodies: Map<number, string>;
+    try {
+      have = new Map((await s.store.loadIndex()).map((r) => [r.id, r]));
+      // Nhật ký không nối tiếp đúng bản trong kho (thẻ khác đã ghi từ đó): cần thân để gộp tin của cả hai.
+      const foreign = [...have.values()].filter((r) => !r.srv && j?.ver && j.ver[r.id] !== r.ver).map((r) => r.id);
+      bodies = await s.store.bodies(foreign);
+    } catch { return; } // lỗi đọc: giữ nhật ký cho lần sau
     for (const str of j.put) {
       if (typeof str !== "string") continue;
       let c: Chat;
       try { c = JSON.parse(str); } catch { continue; }
       if (!c || typeof c.id !== "number" || !Array.isArray(c.msgs) || c.inc || c.stub) continue;
-      const idx = idxOf(c), h = have.get(c.id);
-      // Tab khác đã lưu bản mới hơn sau lúc ghi nhật ký: giữ bản trong kho.
-      if (h !== undefined && idx.upd < h) continue;
-      put.push({ id: c.id, s: str, idx });
+      const idx = idxOf(c), h = have.get(c.id), stored = bodies.get(c.id);
+      // Thẻ khác đã lưu bản mới hơn sau lúc ghi nhật ký: giữ bản trong kho, thêm vào đó tin chỉ có ở nhật ký.
+      if (h && idx.upd < h.upd && h.ver !== j.ver?.[c.id]) {
+        const both = stored ? rescue(stored, str) : null;
+        if (both) put.push({ id: c.id, s: both, idx: idxOf(JSON.parse(both) as Chat) });
+        continue;
+      }
+      if (h && !j.ver && idx.upd < h.upd) continue;
+      const both = stored ? rescue(str, stored) : null;
+      put.push(both ? { id: c.id, s: both, idx: idxOf(JSON.parse(both) as Chat) } : { id: c.id, s: str, idx });
     }
   }
   const del = j && Array.isArray(j.del) ? j.del.filter((n): n is number => typeof n === "number") : [];
@@ -288,11 +306,25 @@ async function pump(s: Sess) {
         s.committed = snapshot(j.list);
         for (const id of s.gone) if (!s.committed.has(id)) s.gone.delete(id);
         if (s.journal && j.mark > s.journal) dropJournal(s);
+        if (r.merged) takeMerged(s, r.merged);
       }
     } catch { r = { status: "error", stubbed: [] }; }
     for (const f of j.done) f(r);
   }
   s.running = null;
+}
+// Kho vừa gộp tin của thẻ khác vào bản trang này ghi: đưa các tin đó vào danh sách của trang (tính từ bản đang có,
+// trang có thể đã viết thêm).
+// Đây là thay đổi như người dùng sửa, nên chatsync đẩy lên máy chủ; lượt đang chạy vẫn là tin cuối.
+function takeMerged(s: Sess, rows: { id: number; s: string }[]) {
+  if (s.dead || s.uid !== userScope()) return;
+  const by = new Map(rows.map((r) => [r.id, r.s])), { running, setChats } = useChatStore.getState();
+  setChats((cs) => cs.map((c) => {
+    const got = by.get(c.id), both = got && !c.stub ? rescue(serialChat(c), got, running.has(c.id)) : null;
+    if (!both) return c;
+    const n = JSON.parse(both) as Chat, live = running.has(c.id) ? c.msgs[c.msgs.length - 1] : null;
+    return live ? { ...n, msgs: [...n.msgs.slice(0, -1), live] } : n;
+  }));
 }
 async function drain(s: Sess) { while (s.running) await s.running; }
 /** Người dùng xóa các đoạn chat này (kể cả khi máy chủ báo đã xóa ở nơi khác): lần lưu tới xóa khỏi kho. */

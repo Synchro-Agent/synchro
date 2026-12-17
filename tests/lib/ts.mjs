@@ -63,15 +63,23 @@ export async function loadTs(entries) {
       conv(`${rel}/index`);
       return;
     }
-    const src = readFileSync(path.join(root, `${rel}.ts`), "utf8");
-    const out = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+    // Mô-đun .tsx được một tệp .ts import (ui/i18n.tsx): dịch kèm JSX.
+    const jsx = !existsSync(path.join(root, `${rel}.ts`)) && existsSync(path.join(root, `${rel}.tsx`));
+    const src = readFileSync(path.join(root, `${rel}.${jsx ? "tsx" : "ts"}`), "utf8");
+    const compilerOptions = {
+      module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, ...(jsx ? { jsx: ts.JsxEmit.ReactJSX } : {}),
+    };
+    const out = ts.transpileModule(src, { compilerOptions, ...(jsx ? { fileName: "x.tsx" } : {}) }).outputText
       // Dấu "chỉ chạy ở máy chủ" (H3): gói server-only chỉ có nghĩa trong bản dựng Next, ngoài đó bỏ đi.
       .replace(/^\s*import\s+["']server-only["'];?[ \t]*$/m, "")
-      .replace(/from "(\.{1,2}\/[\w/.-]+)"/g, (_, p) => p.endsWith(".mjs") ? `from "${pathToFileURL(path.resolve(root, P.dirname(rel), p)).href}"` : `from "${p}.mjs"`); // .mjs thật (scripts/zipguard.mjs): dùng nguyên tệp
+      .replace(/from "(\.{1,2}\/[\w/.-]+)"/g, (_, p) => p.endsWith(".mjs") ? `from "${pathToFileURL(path.resolve(root, P.dirname(rel), p)).href}"` : `from "${p}.mjs"`) // .mjs thật (scripts/zipguard.mjs): dùng nguyên tệp
+      // import("./x") chỉ theo ở tệp .tsx (từ điển của ui/i18n.tsx, nạp ngay khi có window); mã máy chủ nạp chậm thì
+      // vẫn để nguyên.
+      .replace(/import\("(\.{1,2}\/[\w/.-]+)"\)/g, (all, p) => (jsx ? `import("${p}.mjs")` : all));
     const file = path.join(dir, `${rel}.mjs`);
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, out);
-    for (const m of out.matchAll(/from "(\.{1,2}\/[\w/.-]+)\.mjs"/g)) conv(P.join(P.dirname(rel), m[1]));
+    for (const m of out.matchAll(/(?:from |import\()"(\.{1,2}\/[\w/.-]+)\.mjs"/g)) conv(P.join(P.dirname(rel), m[1]));
   };
   const resolved = entries.map(resolveTsEntry);
   for (const r of resolved) conv(r);

@@ -1,13 +1,24 @@
 // Lõi đồng bộ đoạn chat và dự án theo tài khoản (hàm thuần, kiểm thử không cần máy chủ). Xem chatsync.ts.
+import { userKeys, type EditBase, type MergeMsg } from "../shared/chatmerge";
 export type SyncKind = "chat" | "project";
 export const keyOf = (kind: SyncKind, id: number | string) => `${kind}:${id}`;
-/** known: bản đã được máy chủ xác nhận [mốc sửa, dấu nội dung]; dirty: bản ở máy này chưa lên máy chủ (mốc sửa); gone: đã xóa ở máy này, chờ máy chủ xác nhận. */
-export type SyncMeta = { cur: number; known: Record<string, [number, string]>; dirty: Record<string, number>; gone: Record<string, number>; wipe?: number };
-export const emptyMeta = (): SyncMeta => ({ cur: 0, known: {}, dirty: {}, gone: {} });
+/** known: bản đã được máy chủ xác nhận [mốc sửa, dấu nội dung]; dirty: bản ở máy này chưa lên máy chủ (mốc sửa);
+ * gone: đã xóa ở máy này, chờ máy chủ xác nhận.
+ * base: với mỗi đoạn chat đang chờ đẩy, bản máy chủ mà phần sửa dựa vào (shared/chatmerge.ts). Lưu cùng để đóng trang
+ * rồi mở lại vẫn trộn đúng; thiếu (bản app cũ ghi, thẻ khác ghi đè) thì coi như không biết, lúc trộn giữ hết tin của
+ * cả hai bên. */
+export type SyncMeta = {
+  cur: number; known: Record<string, [number, string]>; dirty: Record<string, number>; gone: Record<string, number>;
+  wipe?: number; base: Record<string, EditBase>;
+};
+export const emptyMeta = (): SyncMeta => ({ cur: 0, known: {}, dirty: {}, gone: {}, base: {} });
 export function parseMeta(s: string | null): SyncMeta {
   try {
     const m = JSON.parse(s ?? "null");
-    if (m && typeof m === "object") return { cur: Number(m.cur) || 0, known: m.known ?? {}, dirty: m.dirty ?? {}, gone: m.gone ?? {}, ...(m.wipe ? { wipe: Number(m.wipe) } : {}) };
+    if (m && typeof m === "object") {
+      const { known = {}, dirty = {}, gone = {}, base = {} } = m;
+      return { cur: Number(m.cur) || 0, known, dirty, gone, base, ...(m.wipe ? { wipe: Number(m.wipe) } : {}) };
+    }
   } catch {}
   return emptyMeta();
 }
@@ -65,13 +76,45 @@ export function decideRemote(meta: SyncMeta, key: string, remoteUpd: number, run
   return mine && mine > remoteUpd ? "keep" : "apply";
 }
 
-/** Bản ở máy này thua nhưng có tin người dùng mà bản thắng không có: giữ thành bản sao để không mất tin. */
-export function losesUserMsgs(local: ChatLike, remote: ChatLike) {
-  const have = new Set((remote.msgs ?? []).map((m) => `${m.role}:${m.time}`));
-  return (local.msgs ?? []).some((m) => m.role === "user" && !!m.text?.trim() && !have.has(`user:${m.time}`));
+type Msgs = { msgs?: MergeMsg[] };
+const unknownBase = (cut: string[] = []): EditBase => ({ upd: 0, users: [], cut });
+/**
+ * Đoạn chat vừa đổi ở trang này (was → now). Trả bản ghi base mới nếu cần ghi lại, null khi không đổi.
+ * - Lần sửa đầu sau khi khớp máy chủ: nhớ bản máy chủ đó (clean: was đúng là bản đã được xác nhận).
+ * - Tin của người dùng vừa biến mất ở đây là người dùng bỏ (sửa lại, thử lại từ tin trước): nhớ lại để lúc trộn không
+ *   làm nó sống lại.
+ */
+export function noteEdit(
+  cur: EditBase | undefined, known: [number, string] | undefined, was: Msgs | undefined, now: Msgs,
+  clean: () => boolean,
+): EditBase | null {
+  const base = cur ?? (known && was && clean() ? { upd: known[0], users: userKeys(was.msgs), cut: [] } : unknownBase());
+  if (was?.msgs === now.msgs) return cur ? null : base;
+  const left = new Set(userKeys(now.msgs));
+  const cut = [...new Set([...base.cut, ...userKeys(was?.msgs)])].filter((k) => !left.has(k));
+  if (cur && cut.join() === cur.cut.join()) return null;
+  return { ...base, cut };
+}
+/** Máy chủ vừa có bản mới (đẩy xong, hoặc đã trộn) mà ở đây vẫn còn phần chưa đẩy: phần đó nay dựa vào bản này. */
+export const rebase = (cur: EditBase | undefined, upd: number, users: string[]): EditBase =>
+  ({ upd, users, cut: (cur?.cut ?? []).filter((k) => users.includes(k)) });
+/**
+ * Mở trang với một đoạn chat chưa lên máy chủ. Bản ghi base chỉ được tin khi nội dung ở đây đúng là sinh ra từ nó:
+ * hai thẻ dùng chung localStorage, thẻ kia có thể ghi bản ghi của nó trong khi thân đoạn chat là của thẻ này.
+ */
+export function startupBase(cur: EditBase | undefined, now: Msgs): EditBase {
+  if (!cur || !Array.isArray(cur.users) || !Array.isArray(cur.cut)) return unknownBase();
+  const have = new Set([...userKeys(now.msgs), ...cur.cut]);
+  return cur.users.every((k) => have.has(k)) ? cur : unknownBase(cur.cut);
 }
 
-export type Part = { key: string; kind: SyncKind; id: string; upd: number; data?: string; deleted?: boolean; size: number };
+export type Part = {
+  key: string; kind: SyncKind; id: string; upd: number; data?: string; deleted?: boolean; size: number;
+  /** Đoạn chat: base.upd gửi kèm, và tin người dùng trong nội dung gửi đi (thành base mới khi máy chủ nhận). */
+  base?: number; users?: string[];
+  /** Số tin và mã lượt đang chạy lúc gửi (chatsync.ts shapeOf). */
+  shape?: string;
+};
 /** Chia thành từng đợt gửi: mỗi đợt tối đa maxBytes (mục lớn hơn đi riêng một đợt). */
 export function batches(parts: Part[], maxBytes: number): Part[][] {
   const out: Part[][] = [];
