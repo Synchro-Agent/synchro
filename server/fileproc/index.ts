@@ -18,15 +18,20 @@ const DIR = path.join(process.cwd(), ".cache", "files");
 export type Stored = { id: string; name: string; kind: string; tokens: number; large: boolean; blocks: ContentBlock[]; raw?: boolean; err?: string; note?: string; v?: number };
 // Bản cách đọc: kết quả trích được lưu mãi theo nội dung tệp, nên sửa bộ đọc bảng tính thì tệp đã tải lên vẫn mang bản cũ sai (mất cột, ngày thành số). Tăng số này là các tệp đó được đọc lại khi dùng tới.
 const EXTRACT_V = 3; // 3: CSV giải mã bằng decodeText dùng chung (UTF-16 không BOM, Windows-1258 + NFC), không còn bản cũ đầy byte 0 / "Cittā".
-const stale = (r: Stored) => !r.raw && (r.kind === "xlsx" || r.kind === "csv" || r.kind === "pptx") && r.v !== EXTRACT_V;
+// Tệp RTF từng được đọc như văn bản (model nhận mã định dạng thô): đọc lại để chuyển như Office cũ.
+const rawRtf = (r: Stored) => !r.raw && r.kind === "text" && r.blocks[0]?.type === "text"
+  && r.blocks[0].text.startsWith("{\\rtf");
+const stale = (r: Stored) =>
+  rawRtf(r) || (!r.raw && (r.kind === "xlsx" || r.kind === "csv" || r.kind === "pptx") && r.v !== EXTRACT_V);
 const tokensOf = (blocks: ContentBlock[]) => estTokens(blocks.map((b) => (b.type === "text" ? b.text : b.type === "document" ? b.fallbackText ?? "" : "")).join(""));
 /** Đọc lại tệp đã lưu bằng bộ đọc hiện tại; đọc lại lỗi thì giữ bản cũ, không làm mất tệp của người dùng. */
 async function refresh(rec: Stored, uid: string): Promise<Stored> {
   try {
     const buf = await readFile(path.join(DIR, rec.id + ".bin"));
-    const blocks = await pickExtractor(rec.kind, rec.name).run(buf, { name: rec.name, kind: rec.kind, uid });
+    const kind = rawRtf(rec) ? await detectKind(buf, rec.name) : rec.kind;
+    const blocks = await pickExtractor(kind, rec.name).run(buf, { name: rec.name, kind, uid });
     const tokens = tokensOf(blocks);
-    const next: Stored = { ...rec, blocks, tokens, large: tokens > LARGE_TOKENS, v: EXTRACT_V };
+    const next: Stored = { ...rec, kind, blocks, tokens, large: tokens > LARGE_TOKENS, v: EXTRACT_V };
     await writeFile(path.join(DIR, rec.id + ".json"), JSON.stringify(next));
     return next;
   } catch { return rec; }
@@ -34,7 +39,7 @@ async function refresh(rec: Stored, uid: string): Promise<Stored> {
 
 const safeId = (id: string) => /^[a-f0-9]{40}$/.test(id);
 const NEEDS_TOOL = new Set(["image/heic", "legacy-office"]);
-const NEEDS_TOOL_EXT = /\.(heic|heif|doc|xls|ppt)$/i;
+const NEEDS_TOOL_EXT = /\.(heic|heif|doc|xls|ppt|rtf)$/i;
 
 // Hàm duy nhất: process_file(file) -> ContentBlock[]
 // File gốc lưu ở .cache/files/<id>.bin, kết quả trích lưu ở <id>.json để khỏi trích lại.
@@ -52,6 +57,8 @@ export async function processFile(buf: Buffer, name: string, uid: string, o: { r
   await mkdir(DIR, { recursive: true });
   try {
     let hit = JSON.parse(await readFile(path.join(DIR, id + ".json"), "utf8")) as Stored;
+    // RTF đọc thành mã thô từ trước: đọc lại hẳn, để người gửi nhận chữ hay lý do không đọc được, không nhận lại mã.
+    if (rawRtf(hit)) throw new Error("retry");
     if (stale(hit)) hit = await refresh(hit, uid);
     // Không đọc được chỉ vì máy chủ thiếu chương trình (HEIC, Office cũ): đọc lại, máy có thể vừa cài thêm. Office cũ
     // lưu khi chưa bật LibreOffice mang loại "binary", nên xét cả đuôi tệp.

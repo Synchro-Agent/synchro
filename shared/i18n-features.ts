@@ -1,5 +1,12 @@
 // Bản dịch cho Dự án, Autopilot, Giọng nói, Kho kỹ năng, Cài đặt và Synchro Code (bổ sung vào i18n-dict.ts).
 export const FX_VI2EN: Record<string, string> = {
+  "Tin này chưa được gửi vì trang đóng khi tệp còn đang tải lên. Hãy đính kèm lại tệp rồi gửi.":
+    "This message was not sent because the page closed while a file was still uploading. " +
+    "Attach the file again and send.",
+  "Trang đóng trước khi câu trả lời kịp bắt đầu. Bấm Thử lại để gửi lại.":
+    "The page closed before the reply could start. Press Retry to send it again.",
+  "Câu trả lời này xong thì Synchro gửi tin của bạn kèm tệp và lựa chọn đã thêm.":
+    "Synchro will send your message with its files and selections when this reply finishes.",
   "Model chưa đọc được": "Not readable by models",
   "Không trích được chữ từ tệp này nên model không đọc được": "No text could be extracted from this file, so models can't read it",
   "Chưa đọc được danh sách file.": "Couldn't read the file list.",
@@ -18,6 +25,12 @@ export const FX_VI2EN: Record<string, string> = {
   "Chỉ nghe, không tải về được": "Listen only, no download",
   "Dừng": "Stop",
   "Xóa việc tự động này?": "Delete this automation?",
+  "Lượt đang chạy của việc này dừng lại.": "Its current run stops.",
+  "Hãy chọn ngày và giờ chạy.": "Choose a date and time to run.",
+  "Chưa lên được kế hoạch chi tiết. Hãy kiểm tra lịch chạy trước khi tạo.":
+    "Couldn't draft a detailed plan. Check the schedule before you create it.",
+  "Đã cho phép nhưng công cụ báo lỗi: {why}": "Allowed, but the tool reported an error: {why}",
+  "Bạn đã dừng việc này.": "You stopped this run.",
   "Kết quả cũ trong Autopilot cũng bị xóa.": "Its past results in Autopilot are deleted too.",
   "Chưa tải được danh sách cần duyệt": "Couldn't load your approvals",
   "Chưa tải được danh sách việc tự động": "Couldn't load your automations",

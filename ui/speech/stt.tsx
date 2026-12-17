@@ -10,6 +10,7 @@ import { liveDraft, useLiveDraft } from "./keep";
 import { PearlOrb } from "../pearlorb";
 import { LANGS, KIND_LABEL, ago, api, del, fmtDur, langLabel, micError, on, post, postForm, saveText, useItems, usePlan, type Item } from "./client";
 import { tr } from "../i18n";
+import { lateSave } from "./latesave";
 import { EDIT_IDEAS, STT_MODELS } from "../../shared/speech/data";
 import { Drop, ErrBox, Field, ModelPick, Player, Recorder, Select, Spin, Tabs, Toggle } from "./parts";
 import { Chips, Group, Head, Split } from "./shell";
@@ -96,7 +97,10 @@ export function STT({ say, sub, setSub }: ToolProps) {
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   const load = async (it: Item) => {
-    try { const j = await api<{ item: Item; data: Data }>(`items?id=${it.id}`); setOpen({ item: j.item, data: j.data ?? { text: String(it.meta.preview ?? "") } }); setSub(it.kind === "live" ? "file" : sub); }
+    try {
+      const j = await api<{ item: Item; data: Data }>(`items?id=${it.id}`);
+      setOpen({ item: j.item, data: j.data ?? { text: String(it.meta.preview ?? "") } }); setSub("file");
+    }
     catch (e) { say((e as Error).message); }
   };
   const addKey = () => { const k = key.trim(); if (k && !keys.includes(k) && keys.length < 100) setKeys([...keys, k]); setKey(""); };
@@ -146,11 +150,12 @@ export function STT({ say, sub, setSub }: ToolProps) {
           </Field>
         </>
       )}>
-      {mode === "live" ? <Live say={say} lang={lang} keyterms={keys} onSaved={(it) => setRecent((r) => [it, ...(r ?? [])])} />
-        : mode === "align" ? <Align say={say} />
-        : open ? (
+      {open ? (
           <Transcript key={open.item.id} item={open.item} data={open.data} say={say} onClose={() => setOpen(null)} onDelete={async () => { await del("items", open.item.id).catch(() => {}); setRecent((r) => r?.filter((x) => x.id !== open.item.id) ?? null); setOpen(null); }} />
-        ) : (
+        ) : mode === "live" ? <Live say={say} lang={lang} keyterms={keys}
+          onSaved={(it) => setRecent((r) => [it, ...(r ?? [])])} />
+        : mode === "align" ? <Align say={say} />
+        : (
           <>
             <Drop title="Thả tệp âm thanh hoặc video vào đây" sub="MP3, WAV, M4A, MP4, MOV, WEBM… tối đa 40 MB khi tải lên" accept="audio/*,video/*" file={file} onFile={(f) => { setFile(f[0]); setUrl(""); }} say={say} />
             <div className="sp-or"><span>hoặc dán liên kết (tệp lớn, YouTube, TikTok…)</span></div>
@@ -180,7 +185,15 @@ function Transcript({ item, data, say, onClose, onDelete }: { item: Item; data: 
   const words = data.words ?? [];
   const segs = useMemo(() => (words.length ? segments(words) : (data.lines ?? [{ who: "", text: data.text }]).map((l, i) => ({ sp: l.who, s: i, e: i, text: l.text }))), [words, data]);
   const speakers = useMemo(() => [...new Set(segs.map((x) => x.sp).filter(Boolean))], [segs]);
-  const [names, setNames] = useState<Record<string, string>>({});
+  // Tên người nói đặt lại được lưu cùng bản chép: gõ xong một nhịp thì lưu, rời ô hay đóng bản chép thì lưu ngay.
+  const [names, setNames] = useState<Record<string, string>>(
+    () => (item.meta.names as Record<string, string> | undefined) ?? {});
+  const sayRef = useRef(say);
+  sayRef.current = say;
+  const [saver] = useState(() => lateSave((v: Record<string, string>) =>
+    post("items/names", { id: item.id, names: v }).catch((e: Error) => sayRef.current(e.message))));
+  useEffect(() => () => void saver.flush(), [saver]);
+  const rename = (sp: string, v: string) => { const n2 = { ...names, [sp]: v }; setNames(n2); saver.push(n2); };
   const name = (sp: string) => names[sp] ?? (sp ? `Người nói ${speakers.indexOf(sp) + 1}` : "");
   const [find, setFind] = useState("");
   const [exp, setExp] = useState(false);
@@ -220,7 +233,10 @@ function Transcript({ item, data, say, onClose, onDelete }: { item: Item; data: 
       {speakers.length > 1 && (
         <div className="sp-spkrow">
           {speakers.map((sp, i) => (
-            <label key={sp} className="sp-spkname"><i style={{ background: SPK_COLORS[i % SPK_COLORS.length] }} /><input value={name(sp)} aria-label={`Tên người nói ${i + 1}`} onChange={(e) => setNames({ ...names, [sp]: e.target.value })} /></label>
+            <label key={sp} className="sp-spkname"><i
+              style={{ background: SPK_COLORS[i % SPK_COLORS.length] }} /><input value={name(sp)} maxLength={60}
+              aria-label={`Tên người nói ${i + 1}`} onChange={(e) => rename(sp, e.target.value)}
+              onBlur={() => void saver.flush()} /></label>
           ))}
           {ents.length > 0 && <span className="sp-muted" style={{ marginLeft: "auto" }}>{ents.length} thực thể · <button className="sp-link" onClick={() => setRedact(!redact)}>{redact ? "Hiện thực thể" : "Che thực thể"}</button></span>}
         </div>

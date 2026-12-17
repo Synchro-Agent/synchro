@@ -81,9 +81,10 @@ console.log("── home.tsx: cả hai nơi dùng deltaSink đều lấy pending
   // Lượt nối lại (attachRun): nhánh từ chối của promise.
   const res = seg(1);
   ok(/attachRun\(/.test(res), "đoạn thứ hai là lượt nối lại (attachRun)");
-  const rej = res.slice(res.indexOf("}, (e) => {"));
-  ok(res.includes("}, (e) => {") && /const pend = sink\.pending\(\);[^]*?text: kept \|\| pend \|\| m\.text/.test(rej), "lượt nối lại: nhánh lỗi dùng kept || pending() || m.text", rej.slice(0, 600));
-  ok(/if \(stopped\) \{ const pend = sink\.pending\(\);[^]*?m\.text \|\| text \|\| pend/.test(res), "lượt nối lại bị Dừng: m.text || text || pending()");
+  const rej = res.slice(res.indexOf("}, async (e) => {"));
+  ok(res.includes("}, async (e) => {") && /const pend = sink\.pending\(\);[^]*?text: kept \|\| pend \|\| m\.text/.test(rej), "lượt nối lại: nhánh lỗi dùng kept || pending() || m.text", rej.slice(0, 600));
+  ok(/if \(!mine\(\)\) \{\s*const pend = sink\.pending\(\);[^]*?m\.text \|\| text \|\| pend/.test(res),
+    "lượt nối lại bị Dừng: m.text || text || pending()");
 }
 
 console.log(`\n${pass} đạt, ${fail} lỗi`);

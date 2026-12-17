@@ -630,6 +630,11 @@ export const AuthComponent = ({ logo = <DefaultLogo />, brandName = "EaseMize", 
                     {authStep === "pending" && <BlurFade delay={OUT + STEP * 2} className="w-full">
                         <p className="auth-signed-as" data-notr><b>{email}</b></p>
                         <GlassButton type="button" className="w-full mt-4 [&>button]:w-full" contentClassName="flex items-center justify-center w-full" onClick={() => { setIsLogin(true); setPassword(""); setConfirmPassword(""); setAuthStep("password"); }}><span className="font-semibold text-foreground">Sign in</span></GlassButton>
+                        {/* Thư thất lạc: đặt lại mật khẩu gửi thư mới và xác minh luôn email. Hiện cho mọi email,
+                            nên không cho biết email đã có tài khoản hay chưa. */}
+                        <a className="auth-forgot" href="/reset" onClick={() => {
+                          try { sessionStorage.setItem("forgot-email", email); } catch { /* bị chặn: gõ lại email */ }
+                        }}>Didn&apos;t get the email? Reset your password to get a new one</a>
                         <button type="button" onClick={handleGoBack} className="mt-4 flex items-center gap-2 text-sm text-foreground/70 hover:text-foreground transition-colors"><ArrowLeft className="w-4 h-4" /> Go back</button>
                     </BlurFade>}
                     <AnimatePresence>

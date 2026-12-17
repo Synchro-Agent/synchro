@@ -263,7 +263,9 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
     {mark && <div className="cx-mark" role="note"><I.Sparkle size={13} /><span>{tr("Các tin phía trên đã được nén thành bản tóm tắt; model nhận bản tóm tắt thay cho chúng.")}</span></div>}
     {m.role === "user" ? (
       <div className="user-wrap" style={est}>
-        {m.files && <div className="attach sent">{m.files.map((f, k) => <FileCard key={k} name={f} fid={m.fids?.[f]} onOpen={() => cx.current!.fm.show(f, m.fids?.[f])} onContextMenu={(e) => cx.current!.fm.open(e, f)} />)}</div>}
+        {m.files && <div className="attach sent">{m.files.map((f, k) => <FileCard key={k} name={f} fid={m.fids?.[f]}
+          onOpen={() => cx.current!.fm.show(f, m.fids?.[f])}
+          onContextMenu={(e) => cx.current!.fm.open(e, f, undefined, m.fids?.[f])} />)}</div>}
         {m.steer && <span className="steer-tag">{tr("Đã thêm vào việc đang làm")}</span>}
         {m.pick?.length ? <div className="u-picks">{m.pick.map((k) => <span key={k.id} className="skill-chip">{k.id.startsWith("lib-") ? <I.Plugins size={13} /> : <I.Scroll size={13} />}<span data-notr>{k.label}</span></span>)}</div> : null}
         {ed === null ? <div className="user-msg"><UserText text={m.text} /></div> : (

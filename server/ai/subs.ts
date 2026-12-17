@@ -15,7 +15,10 @@ import { canModel } from "../authstore";
 import { catalog, mainModels } from "../providers";
 import { engineFor } from "./selector";
 import { classifyTurn, noteCliOutcome } from "./cliupdate";
-import { clearRelogin, engineEnvReady, ensureScopeDir, everLoggedIn, loginTime, markRelogin, needsRelogin, safeScope, scopeDir, status } from "./cli_auth";
+import {
+  clearRelogin, engineEnvReady, ensureScopeDir, everLoggedIn, loginRefused, loginTime, markRelogin, needsRelogin,
+  safeScope, scopeDir, status,
+} from "./cli_auth";
 import { prettyGrok } from "../providers";
 import { CLIS, type Cli, engineHome, find, listEngineDir, makeDir, removeDir, removeSessionFiles, spawnCli, stripAnsi, watchSessions, writeEngineFile } from "./cli_runtime";
 import type { Attachment, PlanStep, RateWindow, TurnRequest, WebSource } from "./engine";
@@ -235,7 +238,10 @@ export async function mergedProviders(u: UserRow, api: ProviderInfo[]): Promise<
     if (ap) used.add(ap.id);
     const models = cli ? await planModels(cli, u) : null;
     if (!models?.length) { if (ap) out.push({ ...ap, source: "api" }); continue; }
-    const plan = { cli, models, blockedUntil: planBlock(cli, u.id), usingApiUntil: apiOptIn(u.id, cli), relogin: needsRelogin(cli, u.id), hasApi: !!ap?.models.length };
+    const plan = {
+      cli, models, blockedUntil: planBlock(cli, u.id), usingApiUntil: apiOptIn(u.id, cli),
+      relogin: needsRelogin(cli, u.id), hasApi: !!ap?.models.length, refused: loginRefused(cli, u.id),
+    };
     const name = ap?.name ?? SUB[cli].name;
     if (plan.usingApiUntil && ap?.models.length) out.push({ ...ap, name, source: "api", plan });
     else out.push({ id: ap?.id ?? vendor, name, kind: SUB[cli].vendor, models, source: "plan", plan });

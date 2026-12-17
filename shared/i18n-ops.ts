@@ -58,7 +58,12 @@ export const OPS_VI2EN: Record<string, string> = {
   "Không phải tôi": "This wasn't me",
   "Tài khoản này và mọi thứ trong đó sẽ bị xóa vĩnh viễn, và email của bạn lại đăng ký được.": "This account and everything in it will be permanently deleted, and your email can be used to sign up again.",
   "Xóa tài khoản đó": "Delete that account",
-  "Đường dẫn xác minh có thời hạn và chỉ dùng được một lần. Hãy đăng nhập rồi gửi lại thư xác minh từ dải thông báo trên cùng.": "Verification links expire and work only once. Sign in and resend the email from the banner at the top.",
+  "Bản đọc cũ này chỉ còn lưu {n} ký tự đầu.": "This older reading only kept the first {n} characters.",
+  "Tên người nói không hợp lệ.": "Those speaker names aren't valid.",
+  "Bạn sửa quá nhiều lần trong thời gian ngắn. Thử lại sau ít phút.":
+    "You're making changes too quickly. Try again in a few minutes.",
+  "Đường dẫn xác minh có thời hạn, dùng được một lần. Đặt lại mật khẩu thì email cũng được xác minh.":
+    "Verification links expire and work only once. Reset your password and your email is verified too.",
   "Đã xác minh email": "Email verified",
   "Tài khoản của bạn đã dùng được đủ tính năng.": "Your account can now use every feature.",
   "Tài khoản lập bằng email của bạn đã bị xóa. Bạn không cần làm gì thêm.": "The account created with your email has been deleted. There's nothing more you need to do.",
@@ -67,7 +72,8 @@ export const OPS_VI2EN: Record<string, string> = {
   "Email này chưa từng được xác minh nên xác minh hai bước và các cách đăng nhập khác trên tài khoản có thể do người khác đặt. Chúng đã được gỡ. Nếu đúng là của bạn, hãy bật lại trong Cài đặt → Tài khoản.": "This email had never been verified, so two-step verification and other sign-in methods on the account could have been set by someone else. They have been removed. If they were yours, turn them back on in Settings → Account.",
   "Hãy xác minh email hiện tại trước khi đổi. Nếu gõ nhầm địa chỉ lúc đăng ký, hãy đăng ký lại bằng địa chỉ đúng.": "Verify your current email before changing it. If you mistyped the address when signing up, sign up again with the right one.",
   "Hãy xác minh email để dùng tính năng này. Mở thư Synchro đã gửi, hoặc gửi lại từ dải thông báo trên cùng.": "Verify your email to use this feature. Open the email Synchro sent, or resend it from the banner at the top.",
-  "Đường dẫn xác minh không hợp lệ hoặc đã hết hạn. Hãy đăng nhập rồi gửi lại thư xác minh.": "This verification link is invalid or has expired. Sign in and resend the verification email.",
+  "Đường dẫn xác minh không hợp lệ hoặc đã hết hạn. Đặt lại mật khẩu thì email cũng được xác minh.":
+    "This verification link is invalid or has expired. Reset your password and your email is verified too.",
   "Email hoặc mật khẩu không đúng. Nếu bạn vừa đăng ký, hãy mở đường dẫn trong thư xác minh trước. Nếu bạn đăng ký bằng Google, GitHub hoặc Apple, hãy dùng nút đó.": "Wrong email or password. If you just signed up, open the link in the verification email first. If you signed up with Google, GitHub or Apple, use that button.",
   "Thao tác không hợp lệ.": "Invalid action.",
   "Đĩa máy chủ sắp đầy": "The server disk is almost full",
@@ -225,6 +231,8 @@ export const OPS_EN2VI: Record<string, string> = {
   "Already have an account? Sign in": "Đã có tài khoản? Đăng nhập",
   "Enter your password": "Nhập mật khẩu",
   "Check your email": "Kiểm tra email của bạn",
+  "Didn't get the email? Reset your password to get a new one":
+    "Không thấy thư? Đặt lại mật khẩu để nhận thư mới",
   "We sent the next step to this address. Open the link in the email, then sign in with your password.": "Chúng tôi đã gửi bước tiếp theo tới địa chỉ này. Hãy mở đường dẫn trong thư, rồi đăng nhập bằng mật khẩu của bạn.",
   "Health": "Sức khỏe hệ thống",
   "What is happening on this server right now. It contains no chat content; error lines have email addresses and tokens removed.": "Những gì đang diễn ra trên máy chủ này. Không có nội dung chat; dòng lỗi đã bỏ địa chỉ email và token.",

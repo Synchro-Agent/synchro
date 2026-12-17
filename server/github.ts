@@ -61,27 +61,39 @@ export function updateScopes(uid: string, scopes: string) {
 export const removeLink = (uid: string) => links().prepare("DELETE FROM github_links WHERE user_id = ?").run(uid);
 
 // Làm mới token có hạn bằng refresh token (mỗi lần làm mới GitHub cấp refresh token mới, nên kết nối tự gia hạn mãi).
-async function refreshLink(r: Row): Promise<boolean> {
-  if (!r.refresh) return false;
+// "dead": GitHub nói rõ refresh token không còn dùng được, hoặc không có. "retry": mất mạng hay GitHub đang lỗi, lần
+// sau thử lại, không kết luận gì về liên kết.
+async function refreshLink(r: Row): Promise<"ok" | "dead" | "retry"> {
+  if (!r.refresh) return "dead";
   const res = await fetch(`${GH_WEB}/login/oauth/access_token`, {
     method: "POST", headers: { Accept: "application/json", "content-type": "application/x-www-form-urlencoded" }, signal: AbortSignal.timeout(15_000),
     body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: dec(r.refresh), client_id: process.env.GITHUB_CLIENT_ID ?? "", client_secret: process.env.GITHUB_CLIENT_SECRET ?? "" }),
-  }).catch(() => null);
-  const j = (await res?.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; refresh_token_expires_in?: number; scope?: string };
-  if (!j?.access_token) return false;
+  }).catch((e: Error) => { console.warn("[github] chưa làm mới được token", e.message); return null; });
+  // Câu trả lời không phải JSON (trang lỗi của GitHub) tính như mất mạng.
+  const j = (await res?.json().catch(() => ({}))) as { access_token?: string; error?: string; refresh_token?: string;
+    expires_in?: number; refresh_token_expires_in?: number; scope?: string };
+  // Sai client secret là lỗi cấu hình của máy chủ, không phải liên kết của người dùng hỏng.
+  if (!j?.access_token) return j?.error && j.error !== "incorrect_client_credentials" ? "dead" : "retry";
   saveLink(r.user_id, { id: r.gh_id, login: r.login, token: j.access_token, scopes: j.scope ?? r.scopes, refresh: j.refresh_token, expiresIn: j.expires_in, refreshExpiresIn: j.refresh_token_expires_in });
-  return true;
+  return "ok";
 }
-/** Chạy định kỳ ở máy chủ: làm mới token sắp hết hạn, và mỗi tuần dùng thử token (GET /user) để GitHub không thu hồi vì bỏ không. */
+/** Chạy định kỳ ở máy chủ: làm mới token sắp hết hạn, và mỗi tuần dùng thử token (GET /user) để GitHub không thu hồi
+ *  vì bỏ không.
+ *  Không làm mới được thì dùng thử ngay, không chờ hết tuần: mỗi lần làm mới đều ghi checked_at, nên chờ tuần nghĩa là
+ *  giao diện báo "đã kết nối" thêm 7 ngày trong khi mọi lời gọi đều bị từ chối. Liên kết đã biết là hỏng thì chỉ thử
+ *  lại mỗi tuần. */
 export async function keepLinksAlive() {
   if (!process.env.GITHUB_CLIENT_ID) return;
   const now = Date.now();
   for (const r of links().prepare("SELECT * FROM github_links").all() as Row[]) {
     try {
-      if (r.refresh && r.expires_at && r.expires_at - now < 60 * 60_000) { if (await refreshLink(r)) continue; }
-      if (r.checked_at && now - r.checked_at < 7 * 86400_000) continue;
+      const due = !r.broken && !!r.refresh && !!r.expires_at && r.expires_at - now < 60 * 60_000;
+      let renewed = due ? await refreshLink(r) : null;
+      if (renewed === "ok" || renewed === "retry") continue;
+      if (!due && r.checked_at && now - r.checked_at < 7 * 86400_000) continue;
       const res = await fetch(`${GH_API}/user`, { headers: { Authorization: `Bearer ${dec(r.token)}`, Accept: "application/vnd.github+json", "User-Agent": "Synchro" }, signal: AbortSignal.timeout(15_000) });
-      if (res.status === 401 && (await refreshLink(r))) continue;
+      if (res.status === 401) renewed ??= await refreshLink(r);
+      if (renewed === "ok" || renewed === "retry") continue;
       if (res.ok || res.status === 401) links().prepare("UPDATE github_links SET checked_at = ?, broken = ? WHERE user_id = ?").run(now, res.status === 401 ? 1 : 0, r.user_id);
     } catch (e) { console.warn("[github] giữ kết nối", (e as Error).message); }
   }

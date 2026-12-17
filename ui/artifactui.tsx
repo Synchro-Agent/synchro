@@ -1,7 +1,8 @@
 "use client";
 // Giao diện Artifact: thẻ trong tin nhắn, khung xem bên cạnh cuộc trò chuyện (xem trước / mã / phiên bản),
 // khung chạy cô lập (iframe sandbox, không cùng nguồn gốc với Synchro, CSP chặn gọi mạng) và trang Artifacts.
-import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState,
+  useSyncExternalStore } from "react";
 import { isAway } from "./clickaway";
 import * as I from "./icons";
 import { isEn, locale, tr } from "./i18n";
@@ -20,7 +21,8 @@ import { useApp } from "./store";
 import { PageBar, usePage } from "./pager";
 import { buildPptx, PPTX_FRAME_JS, type DeckSlide } from "./deckpptx";
 import { fontEmbedCss, svgDownload } from "./artfonts";
-import { htmlToBlocks } from "./htmlblocks";
+import { drawMermaid, exportDoc, mermaidPng, printPage, svgToPng } from "./docexport";
+import { htmlToBlocks, svgText } from "./htmlblocks";
 
 export type ArtVersion = ArtBlock & { at?: number };
 
@@ -59,6 +61,8 @@ else if(d.t==="pick"){pk=!!d.on;document.documentElement.style.cursor=pk?"crossh
 else if(d.t==="go"&&window.__sxGo)window.__sxGo(d.i);
 else if(d.t==="changed"){var ev={key:d.key,shared:true};subs.slice().forEach(function(f){try{f(ev)}catch(x){}});try{dispatchEvent(new CustomEvent("synchro:storage",{detail:ev}))}catch(x){}}
 else if(d.t==="present")window.__sxPresent=!!d.on;
+else if(d.t==="theme"){var bs=document.querySelector("style[data-sx-base]"),cs="color-scheme:"+(d.dark?"dark":"light");
+if(bs)bs.textContent=bs.textContent.replace(/color-scheme:[a-z ]+/,cs)}
 else if(d.t==="preset"){var ps=document.querySelectorAll("[data-sx-preset]");for(var q=0;q<ps.length;q++)ps[q].setAttribute("data-sx-preset",d.id);
 if(d.font&&!document.querySelector('link[data-sx-font-p="'+d.id+'"]')){var fl=document.createElement("link");fl.rel="stylesheet";fl.href=d.font;fl.setAttribute("data-sx-font-p",d.id);document.head.appendChild(fl)}
 if(window.__sxFit)setTimeout(function(){if(window.__sxReset)window.__sxReset();window.__sxFit()},80)}});
@@ -80,11 +84,18 @@ addEventListener("load",function(){h(1);post({t:"ready"});setTimeout(function(){
 })();</script>`;
 
 // Khung xem trước: trang dựng ở artdoc.ts kèm cầu nối với Synchro (postMessage).
-export function buildDoc(type: ArtType, content: string, origin: string, ch: string, dark: boolean, deck?: { fixed: number | null }, title = "", loc = false): string {
+export function buildDoc(type: ArtType, content: string, origin: string, ch: string, dark: boolean | null,
+  deck?: { fixed: number | null }, title = "", loc = false): string {
   return buildDocCore(type, content, origin, ch, dark, bridge(ch, origin), deck, title, loc);
 }
 
 const isDark = () => typeof document !== "undefined" && document.documentElement.dataset.theme === "dark";
+const onTheme = (f: () => void) => {
+  const mo = new MutationObserver(f);
+  mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  return () => mo.disconnect();
+};
+const useDark = () => useSyncExternalStore(onTheme, isDark, () => false);
 
 // Khung chạy artifact (html / react / svg). ai: cho gọi window.synchro.complete.
 // deck: chế độ bản trình bày (xem buildDoc). onMsg: tin khác từ khung (slides, png). ctl: nhận hàm gửi lệnh vào khung.
@@ -171,7 +182,17 @@ export function ArtifactFrame({ type, content, ai, onError, onHeight, title, cla
   const loaded = useRef<string | null>(null);
   const [strayed, setStrayed] = useState("");
   const shown = useInlineImages(content, !isPublic && (type === "html" || type === "react" || type === "svg"));
-  const doc = useMemo(() => (shown === null ? "" : buildDoc(type, shown, location.origin, ch, isDark(), deck, title, loc)), [type, shown, ch, deckKey, title, loc]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Khung theo giao diện của Synchro, không theo máy. Đổi giao diện khi artifact đang chạy thì chỉ báo vào khung (tin
+  // "theme") chứ không dựng lại trang: ứng dụng đang dùng dở không mất trạng thái. Hình SVG không có trạng thái, nền
+  // nằm trong trang, nên dựng lại.
+  const dark = useDark(), svgDark = type === "svg" && dark;
+  const doc = useMemo(() => (shown === null ? ""
+    : buildDoc(type, shown, location.origin, ch, isDark(), deck, title, loc)),
+    [type, shown, ch, deckKey, title, loc, svgDark]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tellTheme = useCallback(() => {
+    ref.current?.contentWindow?.postMessage({ t: "theme", dark: isDark(), __synchro: ch }, "*");
+  }, [ch]);
+  useEffect(tellTheme, [tellTheme, dark]);
   const cb = useRef({ onError, onHeight, ai, onMsg, store });
   cb.current = { onError, onHeight, ai, onMsg, store };
   useEffect(() => { ctl?.((m) => ref.current?.contentWindow?.postMessage({ ...m, __synchro: ch }, "*"), ref.current); });
@@ -182,6 +203,7 @@ export function ArtifactFrame({ type, content, ai, onError, onHeight, title, cla
       if (!w || e.source !== w) return;
       const d = e.data as { __synchro?: string; t?: string; id?: number; prompt?: unknown; message?: string; h?: number; op?: string; key?: unknown; value?: unknown; shared?: boolean; prefix?: unknown };
       if (!d || d.__synchro !== ch) return;
+      if (d.t === "ready") tellTheme(); // giao diện đổi trong lúc khung còn đang tải
       if (d.t === "height" && typeof d.h === "number") cb.current.onHeight?.(d.h);
       else if (d.t === "slides" || d.t === "png" || d.t === "pptx" || d.t === "pptx-step" || d.t === "ready" || d.t === "picked") cb.current.onMsg?.(d as FrameMsg);
       else if (d.t === "error") cb.current.onError?.(String(d.message ?? "").slice(0, 500));
@@ -201,11 +223,14 @@ export function ArtifactFrame({ type, content, ai, onError, onHeight, title, cla
     };
     addEventListener("message", h);
     return () => removeEventListener("message", h);
-  }, [ch]);
+  }, [ch, tellTheme]);
   if (shown === null) return <div className={className} style={{ ...style, display: "grid", placeItems: "center" }}
     aria-busy="true"><Spinner className="art-spin" /></div>;
   if (strayed === ch) return <p className="sh-warn" role="alert">{tr("Phần này tự chuyển sang một trang khác nên Synchro đã dừng hiển thị.")}</p>;
-  return <iframe ref={ref} key={ch} title={title} className={className} style={style} srcDoc={doc}
+  // color-scheme của thẻ iframe quyết định prefers-color-scheme bên trong khung; nền Canvas là trắng / gần đen theo
+  // đúng giao diện đó.
+  return <iframe ref={ref} key={ch} title={title} className={className} srcDoc={doc}
+    style={{ colorScheme: dark ? "dark" : "light", background: "Canvas", ...style }}
     onLoad={isPublic ? () => { if (loaded.current === doc) setStrayed(ch); loaded.current = doc; } : undefined}
     sandbox={isPublic ? SANDBOX_PUBLIC : SANDBOX} allow={isPublic ? undefined : "clipboard-write"} referrerPolicy="no-referrer" />;
 }
@@ -218,16 +243,14 @@ export function MermaidSvg({ code, onError }: { code: string; onError?: (m: stri
     let on = true;
     (async () => {
       try {
-        const mm = (await import("mermaid")).default;
-        mm.initialize({ startOnLoad: false, securityLevel: "strict", theme: isDark() ? "dark" : "default" });
-        const r = await mm.render("mm" + Math.random().toString(36).slice(2), code);
-        if (on) { setSvg(r.svg); setErr(""); }
+        const r = await drawMermaid(code, { dark: isDark() });
+        if (on) { setSvg(r); setErr(""); }
       } catch (e) { const m = String((e as Error).message ?? e).slice(0, 300); if (on) { setErr(m); onError?.(m); } }
     })();
     return () => { on = false; };
   }, [code]); // eslint-disable-line react-hooks/exhaustive-deps
   if (err) return <div className="art-err-inline">{tr("Không vẽ được sơ đồ")}: {err}</div>;
-  return svg ? <div className="art-mermaid" dangerouslySetInnerHTML={{ __html: svg }} />
+  return svg ? <div className="art-mermaid" data-mm={code} dangerouslySetInnerHTML={{ __html: svg }} />
     : <div className="art-loading"><Spinner className="art-spin" /></div>;
 }
 
@@ -257,7 +280,7 @@ export function D2Svg({ code, onError, onSvg }: { code: string; onError?: (m: st
   if (err) return <div className="art-err-inline">{tr("Không vẽ được sơ đồ")}: {err}</div>;
   // SVG của D2 chỉ có viewBox: không đặt cỡ thì ảnh giãn hết bề ngang, sơ đồ bốn khối thành chữ 30px. Hiện đúng cỡ thật, chỉ co lại khi khung hẹp hơn.
   const vb = /viewBox="[-\d.]+[ ,]+[-\d.]+[ ,]+([\d.]+)[ ,]+([\d.]+)"/.exec(svg);
-  return svg ? <div className="art-d2"><img alt={tr("Sơ đồ D2")} width={vb ? Math.round(Number(vb[1]))
+  return svg ? <div className="art-d2" data-d2={code}><img alt={tr("Sơ đồ D2")} width={vb ? Math.round(Number(vb[1]))
     : undefined} height={vb ? Math.round(Number(vb[2]))
     : undefined} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} /></div>
     : <div className="art-loading"><Spinner className="art-spin" /></div>;
@@ -270,61 +293,27 @@ export function saveBlob(data: Blob, name: string) {
   const a = document.createElement("a"); a.href = url; a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
-const htmlEsc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const baseName = (a: { title: string; type: ArtType; lang: string | null }) => artFileName(a).replace(/\.[^.]+$/, "");
-// Nội dung đã hiện (tài liệu, sơ đồ) bỏ các nút giao diện như "Sao chép" trước khi xuất.
-// Khung chat hiện mọi tiêu đề bằng h3 và bọc từng chữ trong <span> (hiệu ứng chữ chạy): xuất thì gỡ các span đó
-// và trả tiêu đề về đúng cấp theo bản Markdown gốc, để Word nhận ra Tiêu đề 1 / 2 / 3.
-const cleanHtml = (el: Element, md = "") => {
-  const c = el.cloneNode(true) as Element;
-  c.querySelectorAll("button,[data-noexport]").forEach((x) => x.remove());
-  [...c.querySelectorAll("span")].reverse().forEach((x) => { if (!x.attributes.length || (x.attributes.length === 1 && x.className === "w")) x.replaceWith(...x.childNodes); });
-  const lv = md.replace(/```[\s\S]*?```/g, "").split("\n").map((l) => /^(#{1,3})\s+\S/.exec(l)?.[1].length).filter((n): n is number => !!n);
-  const hs = [...c.querySelectorAll("h3")];
-  if (hs.length === lv.length) hs.forEach((h, i) => { if (lv[i] === 3) return; const n = document.createElement(`h${lv[i]}`); n.append(...h.childNodes); h.replaceWith(n); });
-  c.normalize();
-  return c.innerHTML;
-};
-const DOC_CSS = `body{font-family:Calibri,"Segoe UI",Arial,sans-serif;font-size:11pt;line-height:1.55;color:#1f1f1f;max-width:720px;margin:0 auto;padding:24px}
-h1{font-size:22pt;margin:0 0 12pt}h2{font-size:16pt;margin:18pt 0 8pt}h3{font-size:13pt;margin:14pt 0 6pt}table{border-collapse:collapse;margin:8pt 0}td,th{border:1px solid #bbb;padding:5pt 8pt;text-align:left}th{background:#f2f2f2}
-code{font-family:Consolas,Menlo,monospace;font-size:10pt}pre{background:#f6f6f6;padding:10pt;border-radius:6px;white-space:pre-wrap}blockquote{border-left:3px solid #ccc;margin:8pt 0;padding-left:12pt;color:#555}img,svg{max-width:100%}`;
-// In qua khung ẩn cùng nguồn gốc: hộp thoại in của trình duyệt có "Lưu thành PDF".
-export function printHtml(title: string, html: string) {
-  const f = document.createElement("iframe");
-  f.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0";
-  document.body.appendChild(f);
-  const d = f.contentDocument!;
-  d.open(); d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${htmlEsc(title)}</title><style>${DOC_CSS}@page{margin:18mm}</style></head><body>${html}</body></html>`); d.close();
-  setTimeout(() => { f.contentWindow?.focus(); f.contentWindow?.print(); setTimeout(() => f.remove(), 1000); }, 250);
-}
-// SVG → PNG (gấp đôi độ phân giải), vẽ qua canvas ngay trong Synchro.
-export async function svgToPng(svg: string): Promise<Blob> {
-  const doc = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
-  const vb = (doc.getAttribute("viewBox") ?? "").split(/[\s,]+/).map(Number);
-  let w = parseFloat(doc.getAttribute("width") ?? "") || vb[2] || 1024, h = parseFloat(doc.getAttribute("height") ?? "") || vb[3] || 1024;
-  if (w < 512) { h = h * 1024 / w; w = 1024; }
-  doc.setAttribute("width", String(w)); doc.setAttribute("height", String(h));
-  if (!doc.getAttribute("xmlns")) doc.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(doc)], { type: "image/svg+xml" }));
-  try {
-    const img = new Image();
-    await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error(tr("Không vẽ được hình SVG"))); img.src = url; });
-    const c = document.createElement("canvas"); c.width = Math.round(w * 2); c.height = Math.round(h * 2);
-    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-    return await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("PNG"))), "image/png"));
-  } finally { URL.revokeObjectURL(url); }
-}
 const blobData = (b: Blob) => new Promise<string>((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result)); f.onerror = () => no(f.error); f.readAsDataURL(b); });
 // Tài liệu đã hiện → tệp Word thật (máy chủ dựng, server/mddocx.ts). Ảnh, sơ đồ đổi thành ảnh nhúng trước khi gửi; ảnh không lấy được thì giữ chú thích của ảnh.
 async function docxFile(el: Element, title: string, md: string): Promise<Blob> {
-  const blocks = htmlToBlocks(new DOMParser().parseFromString(cleanHtml(el, md), "text/html").body);
+  const blocks = htmlToBlocks(await exportDoc(el, md, "word"));
+  const png = async (b: { src?: string; svg?: string; w?: number }, svg: string) => {
+    const r = await svgToPng(svg);
+    b.src = await blobData(r.blob); b.w = r.w; delete b.svg;
+  };
   await Promise.all(blocks.map(async (b) => {
     if (b.k !== "img") return;
     try {
-      if (b.svg) { b.src = await blobData(await svgToPng(b.svg)); delete b.svg; }
+      if (b.svg) await png(b, b.svg);
+      // Sơ đồ D2 là ảnh SVG nhúng sẵn: Word chỉ nhận ảnh điểm.
+      else if (b.src?.startsWith("data:image/svg+xml")) await png(b, await (await fetch(b.src)).text());
       else if (b.src && /^https?:/i.test(b.src)) { const r = await fetch(`/api/artimg?u=${encodeURIComponent(b.src)}`); b.src = r.ok ? await blobData(await r.blob()) : undefined; }
       else if (b.src?.startsWith("blob:")) b.src = await blobData(await (await fetch(b.src)).blob());
-    } catch { b.src = undefined; delete b.svg; }
+    } catch (e) {
+      console.warn("[artifact] một hình không đưa vào tệp Word được", e);
+      b.src = undefined; delete b.svg; b.alt ||= tr("Hình này không đưa vào tệp Word được");
+    }
   }));
   const r = await fetch("/api/mddocx", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ blocks, title }) });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Lỗi ${r.status}`);
@@ -692,17 +681,26 @@ Yêu cầu: ${req.trim()}`);
     items.push({ label: "PowerPoint (.pptx)", sub: "Chữ sửa được, hình giữ nguyên", run: pptxFrame });
     items.push({ label: "HTML", sub: "Trình chiếu bằng trình duyệt", run: async () => { const n = artFileName(art); saveBlob(new Blob([deckExport(await embedGenerated(art.content), location.origin)], { type: "text/html" }), n); done(n); } }, { label: "PNG", sub: "Ảnh slide đang xem", run: () => pngFrame() });
   } else if (art.type === "html") items.push({ label: "HTML", sub: "Trang web chạy được", run: source }, { label: "PDF", sub: "Chọn Lưu thành PDF khi in", run: pdfFrame }, { label: "PNG", sub: frame ? "Ảnh đúng khung" : "Ảnh toàn trang", run: () => pngFrame() }, ...png3x);
-  else if (art.type === "react") items.push({ label: "HTML", sub: "Mở bằng trình duyệt, không cần cài gì", run: async () => { const n = `${name}.html`; saveBlob(new Blob([buildDoc("react", await embedGenerated(art.content), location.origin, "export", false, undefined, art.title)], { type: "text/html" }), n); done(n); } },
+  else if (art.type === "react") items.push({ label: "HTML",
+    sub: "Mở bằng trình duyệt, không cần cài gì", run: async () => {
+    const n = `${name}.html`, src = await embedGenerated(art.content);
+    const page = buildDoc("react", src, location.origin, "export", null, undefined, art.title);
+    saveBlob(new Blob([page], { type: "text/html" }), n); done(n);
+  } },
     { label: "JSX", sub: "Mã nguồn React", run: source }, { label: "PNG", sub: "Ảnh giao diện", run: () => pngFrame() }, ...png3x, { label: "PDF", sub: "Chọn Lưu thành PDF khi in", run: pdfFrame });
   else if (art.type === "svg") items.push({ label: "SVG", sub: "Hình vector", run: source }, {
     label: "PNG", sub: "Ảnh độ phân giải cao", run: async () => {
       // Ảnh từ SVG vẽ qua thẻ <img>: hình không tự tải được phông web, phải mang phông nhúng như tệp SVG tải về.
-      saveBlob(await svgToPng(await svgDownload(await embedGenerated(art.content), location.origin)), `${name}.png`);
+      const svg = await svgDownload(await embedGenerated(art.content), location.origin);
+      saveBlob((await svgToPng(svg)).blob, `${name}.png`);
       done(`${name}.png`);
     },
   });
   else if (art.type === "markdown") items.push({ label: "Word (.docx)", sub: "Mở bằng Word, Google Docs", run: () => withPreview(async () => { const n = `${name}.docx`; saveBlob(await docxFile(shown(".art-md"), art.title, art.content), n); done(n); }) },
-    { label: "PDF", sub: "Chọn Lưu thành PDF khi in", run: () => withPreview(() => printHtml(art.title, cleanHtml(shown(".art-md"), art.content))) }, { label: "Markdown (.md)", sub: "Văn bản thuần", run: source });
+    { label: "PDF", sub: "Chọn Lưu thành PDF khi in", run: () => withPreview(async () => {
+      const doc = await exportDoc(shown(".art-md"), art.content, "print");
+      printDoc(printPage(art.title, doc.innerHTML));
+    }) }, { label: "Markdown (.md)", sub: "Văn bản thuần", run: source });
   else if (art.type === "vbhc") items.push({ label: "Word (.docx)", sub: "Đúng thể thức Nghị định 30/2020", run: async () => {
     const n = `${name}.docx`;
     const r = await fetch("/api/vbhc", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ content: art.content, name: n }) });
@@ -713,9 +711,18 @@ Yêu cầu: ${req.trim()}`);
   else if (art.type === "d2") {
     const drawn = () => { const s = d2Drawn(art.content); if (!s) throw new Error(tr("Chưa hiện xong nội dung")); return s; };
     items.push({ label: "SVG", sub: "Sơ đồ dạng vector", run: () => withPreview(() => { const n = `${name}.svg`; saveBlob(new Blob([drawn()], { type: "image/svg+xml" }), n); done(n); }, 4000) },
-      { label: "PNG", sub: "Ảnh sơ đồ", run: () => withPreview(async () => { saveBlob(await svgToPng(drawn()), `${name}.png`); done(`${name}.png`); }, 4000) }, { label: "D2", sub: "Mã nguồn sơ đồ", run: source });
-  } else if (art.type === "mermaid") items.push({ label: "SVG", sub: "Sơ đồ dạng vector", run: () => withPreview(() => { const n = `${name}.svg`; saveBlob(new Blob([shown(".art-mermaid svg").outerHTML], { type: "image/svg+xml" }), n); done(n); }, 1200) },
-    { label: "PNG", sub: "Ảnh sơ đồ", run: () => withPreview(async () => { saveBlob(await svgToPng(shown(".art-mermaid svg").outerHTML), `${name}.png`); done(`${name}.png`); }, 1200) }, { label: "Mermaid", sub: "Mã nguồn sơ đồ", run: source });
+      { label: "PNG", sub: "Ảnh sơ đồ", run: () => withPreview(async () => {
+        saveBlob((await svgToPng(drawn())).blob, `${name}.png`); done(`${name}.png`);
+      }, 4000) }, { label: "D2", sub: "Mã nguồn sơ đồ", run: source });
+  } else if (art.type === "mermaid") items.push({ label: "SVG", sub: "Sơ đồ dạng vector", run: () => withPreview(() => {
+    const n = `${name}.svg`, svg = svgText(shown(".art-mermaid svg"));
+    saveBlob(new Blob([svg], { type: "image/svg+xml" }), n); done(n);
+  }, 1200) },
+    { label: "PNG", sub: "Ảnh sơ đồ", run: () => withPreview(async () => {
+      const el = shown(".art-mermaid svg");
+      const bg = getComputedStyle(el.closest(".art-md") ?? el).backgroundColor;
+      saveBlob(await mermaidPng(el, art.content, bg), `${name}.png`); done(`${name}.png`);
+    }, 1200) }, { label: "Mermaid", sub: "Mã nguồn sơ đồ", run: source });
   else items.push({ label: tr("Tệp mã nguồn"), sub: artFileName(art), run: source });
   const lines = art.content.split("\n");
   return (
@@ -775,7 +782,8 @@ Yêu cầu: ${req.trim()}`);
         ) : deck ? (
           <DeckView key={reload} art={art} ai={ai} onError={setErr} onMsg={onMsg} ctl={(s) => { send.current = s; }} store={conv ? { art: { conv, ident: art.ident } } : undefined} loc={!!onAsk} />
         ) : art.type === "markdown" ? (
-          <div className={`art-md mdx${art.complete ? "" : " ai-streaming"}`}><Markdown text={art.content} say={say} streaming={!art.complete} /></div>
+          <div className={`art-md mdx${art.complete ? "" : " ai-streaming"}`}>
+            <Markdown text={art.content} say={say} viz streaming={!art.complete} /></div>
         ) : art.type === "mermaid" ? (
           <div className="art-md"><MermaidSvg code={art.content} onError={setErr} /></div>
         ) : art.type === "d2" ? (
@@ -851,11 +859,24 @@ function Thumb({ a }: { a: Summary }) {
 export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, refreshKey }: { tab: number; q: string; ai: boolean; say: (m: string) => void; onOpenChat: (conv: string) => boolean; refreshKey?: number }) {
   const app = useApp();
   const [list, setList] = useState<Summary[] | null>(null);
-  const [open, setOpen] = useState<{ id: string; versions: ArtVersion[]; index: number; conv: string } | null>(null);
+  type Open = { id: string; versions: ArtVersion[]; index: number; conv: string; full?: boolean };
+  const [open, setOpen] = useState<Open | null>(null);
+  const full = !!open?.full, setFull = useCallback((v: boolean) => setOpen((o) => o && { ...o, full: v }), []);
   const [loadErr, setLoadErr] = useState(false);
   // Lỗi tải khác với "chưa có artifact nào": báo rõ kèm nút thử lại.
   const load = useCallback(() => { setLoadErr(false); fetch("/api/artifacts").then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((j) => setList(j.artifacts ?? [])).catch(() => setLoadErr(true)); }, []);
   useEffect(load, [load, refreshKey]);
+  // Esc khi đang toàn màn hình chỉ thu nhỏ. Nghe ở pha bắt (capture) vì Esc tới trình nghe chung của trang là đóng cả
+  // hộp; menu đang mở hay hộp hỏi nằm trên thì Esc là của chúng.
+  useEffect(() => {
+    if (!full) return;
+    const k = (e: KeyboardEvent) => {
+      const above = ".art-modal .menu:not(.out), .overlay:not(.art-modal):not(.closing *)";
+      if (e.key !== "Escape" || document.querySelector(above)) return;
+      e.stopPropagation(); setFull(false);
+    };
+    addEventListener("keydown", k, true); return () => removeEventListener("keydown", k, true);
+  }, [full, setFull]);
   const show = async (id: string) => {
     const j = await fetch(`/api/artifacts/${id}`).then((r) => r.json()).catch(() => null);
     const a = j?.artifact;
@@ -869,7 +890,7 @@ export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, refreshKey }: { 
     if (r?.ok) { setList((l) => l?.filter((x) => x.id !== id) ?? null); setOpen((o) => (o?.id === id ? null : o)); say(tr("Đã xóa artifact")); }
     else say(tr("Chưa xóa được artifact. Hãy thử lại."));
   });
-  const shown = (tab === 2 ? [] : list ?? []).filter((a) => !q || a.title.toLowerCase().includes(q.toLowerCase()));
+  const shown = (list ?? []).filter((a) => !q || a.title.toLowerCase().includes(q.toLowerCase()));
   // Chọn hàng loạt: xóa nhiều artifact cùng lúc.
   const bk = useBulk(shown, (a) => a.id);
   const pg = usePage(shown, 24, `${tab}|${q}`);
@@ -884,7 +905,11 @@ export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, refreshKey }: { 
       {loadErr && list === null ? <div className="err-box" role="alert"><b>{tr("Chưa tải được danh sách artifact")}</b><button className="btn" onClick={load}>{tr("Thử lại")}</button></div>
         : list === null ? <div className="art-grid">{[0, 1, 2].map((i) => <div key={i} className="art-tile sk" />)}</div>
         : shown.length === 0 ? (
-          <div className="empty"><I.Shapes size={64} /><b>{tab === 2 ? tr("Chưa có artifact nào được chia sẻ với bạn") : q ? tr("Không tìm thấy artifact nào") : tr("Các artifact của bạn nằm ở đây")}</b><span>{tab === 2 ? tr("Khi ai đó chia sẻ artifact với bạn, nó sẽ hiện ở đây.") : tr("Bắt đầu từ một mẫu ở trên, hoặc yêu cầu Synchro tạo thứ gì đó trong bất kỳ đoạn chat nào.")}</span></div>
+          <div className="empty"><I.Shapes size={64} /><b>{q ? tr("Không tìm thấy artifact nào")
+            : tr("Các artifact của bạn nằm ở đây")}</b>
+            <span>
+              {tr("Bắt đầu từ một mẫu ở trên, hoặc yêu cầu Synchro tạo thứ gì đó trong bất kỳ đoạn chat nào.")}
+            </span></div>
         ) : (
           <>
           <div className="bk-head"><span className="bk-head-n">{shown.length} artifact</span><BulkButton b={bk} /></div>
@@ -907,7 +932,8 @@ export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, refreshKey }: { 
         )}
       {open && (
         <div className="overlay art-modal" onMouseDown={(e) => e.target === e.currentTarget && setOpen(null)}>
-          <ArtifactPanel versions={open.versions} index={open.index} setIndex={(i) => setOpen({ ...open, index: i })} ai={ai} onClose={() => setOpen(null)} expanded={false} setExpanded={() => {}} say={say}
+          <ArtifactPanel versions={open.versions} index={open.index} setIndex={(i) => setOpen({ ...open, index: i })}
+            ai={ai} onClose={() => setOpen(null)} expanded={full} setExpanded={setFull} say={say}
             footer={<div className="art-foot"><button className="btn" onClick={() => { if (!onOpenChat(open.conv)) say(tr("Cuộc trò chuyện gốc không còn trên thiết bị này")); }}>{tr("Mở cuộc trò chuyện")}</button><button className="btn danger" onClick={() => del(open.id, open.versions[open.index]?.title ?? "artifact")}>{tr("Xóa")}</button></div>} />
         </div>
       )}

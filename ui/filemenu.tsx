@@ -5,22 +5,23 @@ import * as I from "./icons";
 import { Markdown } from "./md";
 
 import { docText, getBlob, getStatus, hasBlob } from "./filestate";
+import { sameFile } from "./fileicon";
 import { locale } from "./i18n";
 export { saveBlob, saveDoc, fileContext } from "./filestate";
 
-function NoText({ name }: { name: string }) {
-  const b = getBlob(name);
+function NoText({ name, b }: { name: string; b?: Blob }) {
   const [url, setUrl] = useState("");
   useEffect(() => { if (b && b.type.startsWith("image/")) { const u = URL.createObjectURL(b); setUrl(u); return () => URL.revokeObjectURL(u); } }, [b]);
   if (url) return <img src={url} alt={name} style={{ maxWidth: "100%", borderRadius: "var(--r-plate)" }} />;
   return <p className="muted" style={{ margin: 0 }}>Không có bản xem trước cho loại tệp này. Dùng “Tải về” để mở tệp gốc, hoặc “Tải lên và chuyển thành markdown” để đọc nội dung.</p>;
 }
 
-type Target = { name: string; text: string; x: number; y: number } | null;
+// fid: mã tệp trên máy chủ (tin đã gửi): sau khi tải lại trang máy không còn tệp gốc, xem và tải về theo mã này.
+type Target = { name: string; text: string; fid?: string; x: number; y: number } | null;
 
 export function useFileMenu(say: (m: string) => void) {
   const [t, setT] = useState<Target>(null);
-  const [view, setView] = useState<{ name: string; text: string } | null>(null);
+  const [view, setView] = useState<{ name: string; text: string; fid?: string } | null>(null);
   const [raw, setRaw] = useState(false);
   const [img, setImg] = useState<string | null>(null);
   useEffect(() => {
@@ -36,27 +37,41 @@ export function useFileMenu(say: (m: string) => void) {
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
   }, [view, img]);
-  const open = (e: React.MouseEvent, name: string, text?: string) => {
-    const tx = text ?? docText(name) ?? "";
-    if (!tx && !hasBlob(name)) return;
+  const open = (e: React.MouseEvent, name: string, text?: string, fid?: string) => {
+    const own = sameFile(name, fid);
+    const tx = text ?? (own ? docText(name) : undefined) ?? "";
+    if (!tx && !(own && hasBlob(name)) && !fid) return;
     e.preventDefault(); e.stopPropagation();
-    setT({ name, text: tx, x: Math.min(e.clientX, window.innerWidth - 210), y: Math.min(e.clientY, window.innerHeight - 140) });
+    const x = Math.min(e.clientX, window.innerWidth - 210), y = Math.min(e.clientY, window.innerHeight - 140);
+    setT({ name, text: tx, fid, x, y });
   };
   /** Bấm vào thẻ tệp như Claude: ảnh mở khung xem lớn, tệp khác mở bản xem trước nội dung. */
   const show = (name: string, fid?: string, text?: string) => {
-    const st = getStatus(name), b = getBlob(name);
+    const own = sameFile(name, fid), st = own ? getStatus(name) : undefined, b = own ? getBlob(name) : undefined;
     if (st?.thumb && !st.pdf && !st.folder) { setImg(st.thumb); return; }
     if (b && b.type.startsWith("image/")) { setImg(URL.createObjectURL(b)); return; }
     if (fid && /\.(png|jpe?g|gif|webp)$/i.test(name)) { setImg(`/api/files/thumb?id=${fid}`); return; }
-    setView({ name, text: docText(name) ?? text ?? "" }); setRaw(false);
+    setView({ name, text: (own ? docText(name) : undefined) ?? text ?? "", fid }); setRaw(false);
   };
-  const download = (n: string, tx: string) => { const u = URL.createObjectURL(getBlob(n) ?? new Blob([tx], { type: "text/plain" })); const a = document.createElement("a"); a.href = u; a.download = n; a.click(); URL.revokeObjectURL(u); };
+  // Tệp gốc còn trong máy thì lấy ở máy; không thì lấy bản gốc trên máy chủ theo mã tệp; chỉ khi không có cả hai mới
+  // tải phần chữ đã đọc được.
+  const download = (n: string, tx: string, fid?: string) => {
+    const b = sameFile(n, fid) ? getBlob(n) : undefined, a = document.createElement("a");
+    a.download = n;
+    if (!b && fid) { a.href = `/api/files/mine?download=${encodeURIComponent(fid)}`; a.click(); return; }
+    const u = URL.createObjectURL(b ?? new Blob([tx], { type: "text/plain" }));
+    a.href = u; a.click(); URL.revokeObjectURL(u);
+  };
+  const viewBlob = view && sameFile(view.name, view.fid) ? getBlob(view.name) : undefined;
   const node = typeof document === "undefined" ? null : createPortal(
     <>
       {t && (
         <div className="menu fm-menu" style={{ position: "fixed", left: t.x, top: t.y, width: 200, zIndex: "calc(var(--z-full) + 200)" }} onMouseDown={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
-          <button className="menu-item" onClick={() => { setView({ name: t.name, text: t.text }); setRaw(false); setT(null); }}><I.Eye />Xem trước</button>
-          <button className="menu-item" onClick={() => { download(t.name, t.text); setT(null); }}><I.Download />Tải về</button>
+          <button className="menu-item" onClick={() => {
+            setView({ name: t.name, text: t.text, fid: t.fid }); setRaw(false); setT(null);
+          }}><I.Eye />Xem trước</button>
+          <button className="menu-item" onClick={() => { download(t.name, t.text, t.fid); setT(null); }}>
+            <I.Download />Tải về</button>
           <button className="menu-item" onClick={() => { if (!t.text) { say("Tệp này không có nội dung văn bản để sao chép"); setT(null); return; } navigator.clipboard?.writeText(t.text); say("Đã sao chép nội dung"); setT(null); }}><I.Copy />Sao chép nội dung</button>
         </div>
       )}
@@ -76,9 +91,17 @@ export function useFileMenu(say: (m: string) => void) {
             <div className="upl-res">
               <div className="upl-bar">
                 <div className="seg"><button className={!raw ? "on" : ""} onClick={() => setRaw(false)}>Xem</button><button className={raw ? "on" : ""} onClick={() => setRaw(true)}>Mã nguồn</button></div>
-                <span className="upl-meta">{view.text.length.toLocaleString(locale())} ký tự</span>
+                <span className="upl-meta">
+                  {view.text ? <>{view.text.length.toLocaleString(locale())} ký tự</> : null}
+                </span>
+                {(view.text || view.fid || viewBlob) && (
+                  <button className="icon-btn" aria-label="Tải về" data-tip="Tải về"
+                    onClick={() => download(view.name, view.text, view.fid)}><I.Download size={16} /></button>
+                )}
               </div>
-              <div className="upl-doc">{!view.text ? <NoText name={view.name} /> : raw || !/\.(md|markdown)$/i.test(view.name) ? <pre>{view.text}</pre> : <Markdown text={view.text} say={say} />}</div>
+              <div className="upl-doc">{!view.text ? <NoText name={view.name} b={viewBlob} />
+                : raw || !/\.(md|markdown)$/i.test(view.name) ? <pre>{view.text}</pre>
+                  : <Markdown text={view.text} say={say} />}</div>
             </div>
           </div>
         </div>

@@ -8,7 +8,7 @@ import sharp, { type Metadata } from "sharp";
 import jschardet from "jschardet";
 import { parseInWorker, withParseSlot, withConvertSlot, lowPriority, parserEnv, pyBin } from "./sandbox";
 import { heicToPng, heifTools, which } from "./heic";
-import { sniffUtf16, utf16LooksText } from "./detect";
+import { isRtf, sniffUtf16, utf16LooksText } from "./detect";
 import { audioPrecheck, transcribeAudio } from "./transcribe";
 import { type ContentBlock, type Extractor, FileError, IMAGE_MAX_BYTES, IMAGE_MAX_EDGE } from "../../shared/fileproc/types";
 
@@ -250,18 +250,20 @@ const audioExtractor: Extractor = {
 
 // ---- 1c. Office cũ (.doc/.xls/.ppt): chuyển bằng LibreOffice headless (chỉ khi máy chủ có cài, SYNCHRO_SOFFICE_BIN) rồi đi tiếp đường docx/xlsx/pptx ----
 async function convertLegacyOffice(buf: Buffer, name: string): Promise<{ buf: Buffer; kind: string }> {
-  const want = process.env.SYNCHRO_SOFFICE_BIN;
+  const want = process.env.SYNCHRO_SOFFICE_BIN, rtf = isRtf(buf);
   const bin = want ? which(want) : null;
   if (!bin) {
     // Biến đã đặt (ecosystem.config.cjs) mà máy chưa cài LibreOffice: ghi log cho người vận hành.
     if (want) console.warn(`[office] SYNCHRO_SOFFICE_BIN=${want} không chạy được (chạy ops/install-media-deps.sh)`);
-    throw new FileError(
-      `"${name}" là tệp Office đời cũ mà máy chủ chưa chuyển được. Hãy lưu thành .docx/.xlsx/.pptx.`,
-    );
+    throw new FileError(rtf
+      ? `"${name}" là tệp RTF mà máy chủ chưa chuyển được. Hãy lưu thành .docx.`
+      : `"${name}" là tệp Office đời cũ mà máy chủ chưa chuyển được. Hãy lưu thành .docx/.xlsx/.pptx.`);
   }
-  // Đoán loại từ các luồng OLE để chọn đúng đuôi nguồn và đích; LibreOffice tự nhận bộ lọc nhập theo nội dung.
+  // Đoán loại từ các luồng OLE để chọn đúng đuôi nguồn và đích; LibreOffice tự nhận bộ lọc nhập theo nội dung, nhưng
+  // tệp RTF mang đuôi .doc thì không nhận ra.
   const s = buf.subarray(0, 65_536).toString("latin1");
-  const [srcExt, target] = /Workbook|\bBook\b/.test(s) ? ["xls", "xlsx"] : /PowerPoint Document/.test(s) ? ["ppt", "pptx"] : ["doc", "docx"];
+  const [srcExt, target] = rtf ? ["rtf", "docx"] : /Workbook|\bBook\b/.test(s) ? ["xls", "xlsx"]
+    : /PowerPoint Document/.test(s) ? ["ppt", "pptx"] : ["doc", "docx"];
   const dir = await mkdtemp(path.join(tmpdir(), "soffice-"));
   try {
     const src = path.join(dir, `in.${srcExt}`), profile = path.join(dir, "profile");
@@ -278,7 +280,8 @@ async function convertLegacyOffice(buf: Buffer, name: string): Promise<{ buf: Bu
     const err = e as Error & { killed?: boolean; stderr?: string };
     const why = String(err.stderr || err.message).trim().slice(0, 300);
     console.warn(`[office] chuyển .${srcExt} lỗi${err.killed ? " (quá giờ)" : ""}:`, why);
-    throw new FileError(`Không chuyển được tệp Office cũ "${name}". Hãy lưu lại thành .docx/.xlsx/.pptx rồi tải lên.`);
+    throw new FileError(rtf ? `Không chuyển được tệp RTF "${name}". Hãy lưu lại thành .docx rồi tải lên.`
+      : `Không chuyển được tệp Office cũ "${name}". Hãy lưu lại thành .docx/.xlsx/.pptx rồi tải lên.`);
   } finally { await rm(dir, { recursive: true, force: true }); }
 }
 const legacyOfficeExtractor: Extractor = {

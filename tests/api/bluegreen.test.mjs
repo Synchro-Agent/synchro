@@ -205,6 +205,19 @@ console.log("Dừng / nhắn thêm qua cơ sở dữ liệu (tiến trình cũ �
   const fstart = fin.indexOf("function finish(");
   ok(/d\.transaction\(\(\) => \{\n\s+const remote = /.test(fin.slice(fstart, fstart + 1500)) && /\}\)\.immediate\(\);/.test(fin.slice(fstart, fstart + 1500)), "NODE-1: finish đọc hàng chờ nhắn thêm và đóng lượt trong một giao dịch IMMEDIATE");
 
+  // Tin nhắn thêm chưa đọc của lượt đã xong: nhiều nơi (thẻ, thiết bị, cả hai tiến trình) cùng xin gửi thay, chỉ
+  // một nơi được.
+  const { "runs/service": SV } = await loadTs(["runs/service"]);
+  const q = "run_claim", left = JSON.stringify({ text: "x", steer: ["một", "hai", "một"] });
+  db.prepare("INSERT INTO runs (id,user_id,conv,kind,status,result,events,created_at,updated_at)"
+    + " VALUES (?,?,?,?, 'done', ?, '[]', ?, ?)").run(q, u.id, "c-q", "bgrerun", left, Date.now(), Date.now());
+  ok(SV.RunService.claimSteer(q, "nguoi-khac", "một") === false, "tài khoản khác không xin được", status(q));
+  const claims = ["một", "một", "một", "hai", "hai"].map((t) => SV.RunService.claimSteer(q, u.id, t));
+  ok(claims.join() === "true,true,false,true,false",
+    "gửi thay tin nhắn thêm: mỗi tin một nơi (tin gửi hai lần thì hai nơi)", claims);
+  ok(JSON.parse(status(q).result).steer.length === 0,
+    "kết quả lượt không còn tin đã có nơi gửi (trang mở sau không gửi lại)", status(q));
+
   // NODE-3: lượt Code đang chạy nốt ở tiến trình cũ.
   const { agentruns: AR } = await loadTs(["agentruns"]);
   const other = spawn("sleep", ["10"]);

@@ -16,6 +16,7 @@ export const RunService = {
   list: sqlite.listRuns,
   cancel: sqlite.cancelRun,
   steer: sqlite.pushInbox,
+  claimSteer: sqlite.claimSteer,
   resume: sqlite.resumeInterrupted,
   sweep: sqlite.sweepRuns,
   persistPartials: sqlite.persistPartials,

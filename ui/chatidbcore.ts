@@ -2,6 +2,7 @@
 // (tests/api/chatidb.test.mjs). Kho thật và bản dự phòng localStorage ở ui/chatidb.ts.
 // Mỗi đoạn chat là một bản ghi thân (chuỗi serialChat) kèm một dòng chỉ mục nhỏ: thanh bên chỉ đọc chỉ mục, thân đọc khi mở.
 import type { Chat } from "./store";
+import { mergeChats, userKeys, withoutTurns, type MergeChat } from "../shared/chatmerge";
 import { hashOf, lastTime, serialChat } from "./chatsynccore";
 
 /** Tên cơ sở dữ liệu IndexedDB của một tài khoản (đăng xuất kèm xóa thiết bị thì xóa đúng cơ sở này, userscope.ts). */
@@ -15,7 +16,43 @@ export const LEGACY_KEEP = 7 * 86_400_000;
  * upd: mốc sửa (tin mới nhất); run: mã lượt chạy của tin cuối (câu trả lời chưa nhận xong, phải đọc thân trước để nối lại lượt chạy);
  * srv: thân KHÔNG có ở máy này (bị rút gọn khi hết chỗ, nội dung chỉ còn trên máy chủ).
  */
-export type IdxRow = { id: number; title: string; upd: number; pinned?: boolean; project?: number; tags?: string[]; studio?: Chat["studio"]; named?: boolean; run?: string; srv?: boolean };
+export type IdxRow = {
+  id: number; title: string; upd: number; pinned?: boolean; project?: number; tags?: string[]; studio?: Chat["studio"];
+  named?: boolean; run?: string; srv?: boolean;
+  /** Dấu của lần ghi thân gần nhất (ngẫu nhiên): khác dấu trang này biết nghĩa là thẻ khác của trình duyệt đã ghi đè
+   * từ lúc đó. */
+  ver?: string;
+};
+
+/** Tin người dùng của bản trước (khóa keys) mà bản now không còn: người viết now đã bỏ chúng. */
+export function cutSince(keys: readonly string[] | undefined, now: Chat): string[] {
+  if (!keys?.length) return [];
+  const left = new Set(userKeys(now.msgs));
+  return keys.filter((k) => !left.has(k));
+}
+
+/**
+ * Trang sắp ghi bản s đè lên bản stored mà thẻ khác vừa ghi. Bản stored có tin người dùng mà s không có thì trả bản
+ * gộp (thẻ kia có thể đã đóng trước khi đẩy lên máy chủ, đây là nơi duy nhất còn tin đó); null: ghi s như thường.
+ * live: câu trả lời cuối của s đang chạy.
+ * cut: tin người viết s đã bỏ (sửa lại tin, thử lại từ tin trước); otherCut: tin người viết stored đã bỏ. Bên kia còn
+ * giữ những tin đó không có nghĩa là cần cứu (nó chỉ chưa thấy lần sửa), nên không bao giờ đưa chúng trở lại: không
+ * mất tin, cũng không làm tin đã sửa sống lại.
+ */
+export function rescue(
+  s: string, stored: string, live = false, cut: readonly string[] = [], otherCut: readonly string[] = [],
+): string | null {
+  try {
+    const a = JSON.parse(s) as Chat, b = JSON.parse(stored) as Chat;
+    if (!Array.isArray(a.msgs) || !Array.isArray(b.msgs)) return null;
+    const mine = otherCut.length ? { ...a, msgs: withoutTurns(a.msgs, new Set(otherCut)) } : a;
+    const other = cut.length ? { ...b, msgs: withoutTurns(b.msgs, new Set(cut)) } : b;
+    const have = new Set(userKeys(mine.msgs));
+    if (mine.msgs.length === a.msgs.length && !userKeys(other.msgs).some((k) => !have.has(k))) return null;
+    const both = mergeChats(mine as MergeChat, other as MergeChat, { users: [], cut: [] }, { live });
+    return both && serialChat(both);
+  } catch { return null; } // bản trong kho hỏng: không có gì để cứu, ghi bản của trang
+}
 
 /** Dòng chỉ mục của một đoạn chat. Các trường dựng theo thứ tự cố định nên JSON.stringify dùng để so được (idxKey). */
 export function idxOf(c: Chat): IdxRow {

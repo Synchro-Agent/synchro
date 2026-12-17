@@ -1275,7 +1275,9 @@ export function CodeView(
                 return (
                   <div key={n.id} id={"cv-n" + n.id} className="cv-turn">
                     <div className="user-wrap">
-                      {n.files?.length ? <div className="attach sent">{n.files.map((f) => <FileCard key={f.name} name={f.name} folder={f.folder} count={f.count} fid={f.id} onOpen={() => fm.show(f.name, f.id)} onContextMenu={(e) => fm.open(e, f.name)} />)}</div> : null}
+                      {n.files?.length ? <div className="attach sent">{n.files.map((f) => <FileCard key={f.name}
+                        name={f.name} folder={f.folder} count={f.count} fid={f.id} onOpen={() => fm.show(f.name, f.id)}
+                        onContextMenu={(e) => fm.open(e, f.name, undefined, f.id)} />)}</div> : null}
                       {n.atts.length > 0 && <div className="cv-atts end">{n.atts.map((a, k) => <button key={k} className={`cv-att ${a.k}`} onClick={() => setViewer(a)}>{a.k === "error" ? <I.M icon="Alert" size={14} /> : <I.M icon="Code" size={14} />}{a.name}</button>)}</div>}
                       {editing?.id === n.id ? (
                         <div className="cv-edit">

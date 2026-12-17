@@ -18,6 +18,7 @@ import { Pager } from "./pager";
 import * as I from "./icons";
 import { ColorField } from "./colorpick";
 import { type Chat, useApp, usePref } from "./store";
+import { keepDraft, readDraft } from "./formdraft";
 import { locale, tf, tr, trc } from "./i18n";
 import { maxW } from "./breakpoints";
 import { useDesk } from "./desktop/bridge";
@@ -586,6 +587,10 @@ function NoteView({ title, sub, exists, onOpen, onChanged, onLoaded }: { title: 
   const [d, setD] = useState<NoteData | null>(null);
   const [missing, setMissing] = useState(false);
   const [edit, setEdit] = useState<{ title: string; body: string } | null>(null);
+  // Đang sửa mà sang ghi chú khác hay mục khác thì quay lại vẫn thấy ô sửa với phần đang gõ.
+  // type: người dùng gõ; null: bỏ.
+  const keep = `note:${fold(title)}`;
+  const type = (e: { title: string; body: string } | null) => { setEdit(e); keepDraft(keep, e); };
   const [busy, setBusy] = useState(false);
   const [prop, setProp] = useState<{ aliases: string; tags: string } | null>(null);
   const [more, setMore] = useState(false);
@@ -602,7 +607,9 @@ function NoteView({ title, sub, exists, onOpen, onChanged, onLoaded }: { title: 
   const load = useCallback(() => {
     void loadNote(title, true).then((j) => { setD(j); setMissing(!j); onLoaded(j); });
   }, [title]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setD(null); setEdit(null); setMissing(false); setProp(null); setMore(false); load(); }, [load]);
+  useEffect(() => {
+    setD(null); setEdit(readDraft(keep)); setMissing(false); setProp(null); setMore(false); load();
+  }, [load, keep]);
   // Mở theo #đề mục / #^khối: cuộn tới và nháy sáng chỗ đó.
   useEffect(() => {
     if (!d || !sub) return;
@@ -625,11 +632,16 @@ function NoteView({ title, sub, exists, onOpen, onChanged, onLoaded }: { title: 
     if (!edit) return;
     const b = missing ? { title, newTitle: edit.title || title, body: edit.body } : d!.note.generated ? { title, userNote: edit.body } : { title, newTitle: edit.title, body: edit.body };
     const j = await call("PUT", "/api/brain/note", b, tr("Đã lưu ghi chú"));
-    if (j) { setEdit(null); setMissing(false); if (j.note.title !== title) onOpen(j.note.title); }
+    if (j) { type(null); setMissing(false); if (j.note.title !== title) onOpen(j.note.title); }
   };
   const app = useApp();
   const del = () => d && app.confirm(tf("Xóa “{title}”?", { title: d.note.title }), tr("Các liên kết tới nó sẽ thành ghi chú chưa có. Synchro có thể viết lại trang này khi học thêm."), tr("Xóa"),
-    () => { void api("DELETE", `/api/brain/note?title=${encodeURIComponent(d.note.title)}`).then(() => { peekCache.delete(fold(d.note.title)); onChanged(); onOpen(""); say(tr("Đã xóa ghi chú")); }).catch((e) => say((e as Error).message)); });
+    () => {
+      void api("DELETE", `/api/brain/note?title=${encodeURIComponent(d.note.title)}`).then(() => {
+        keepDraft(keep, null); peekCache.delete(fold(d.note.title));
+        onChanged(); onOpen(""); say(tr("Đã xóa ghi chú"));
+      }).catch((e) => say((e as Error).message));
+    });
   const n = d?.note;
   const sources = n ? [...new Set((n.props.facts ?? []).map((f) => f.src).filter(Boolean))] as string[] : [];
   const name = n?.title ?? title;
@@ -692,13 +704,16 @@ function NoteView({ title, sub, exists, onOpen, onChanged, onLoaded }: { title: 
       {missing && !edit && <p className="bn-empty">{tr("Ghi chú này chưa có: các ghi chú khác đang trỏ tới nó. Synchro sẽ viết trang này khi biết thêm về nó, hoặc bạn tự tạo.")}</p>}
       {edit ? (
         <div className="bn-edit">
-          {(missing || (n && !n.generated && n.kind !== "rule")) && <input className="field" value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} aria-label={tr("Tên ghi chú")} />}
-          <textarea className="textarea" autoFocus value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} rows={10}
+          {(missing || (n && !n.generated && n.kind !== "rule")) && <input className="field"
+            value={edit.title} onChange={(e) => type({ ...edit, title: e.target.value })}
+            aria-label={tr("Tên ghi chú")} />}
+          <textarea className="textarea" autoFocus value={edit.body} rows={10}
+            onChange={(e) => type({ ...edit, body: e.target.value })}
             placeholder={tr("Viết bằng Markdown. Gõ [[Tên ghi chú]] để nối tới ghi chú khác, #thẻ để gắn thẻ.")} />
           {n?.generated && <p className="d">{tr("Synchro tự viết phần còn lại của trang này từ các đoạn chat; phần bạn viết nằm ở mục “Ghi chú của bạn”.")}</p>}
           {n?.kind === "rule" && <p className="d">{tr("Để trống thì Synchro dùng lại bản mặc định.")}</p>}
-          <div className="bn-edit-a"><button className="btn" onClick={() => setEdit(null)} disabled={busy}>{tr("Hủy")}
-            </button><button className="btn dark" onClick={save} disabled={busy}>{busy
+          <div className="bn-edit-a"><button className="btn" onClick={() => type(null)} disabled={busy}>{tr("Hủy")}
+            </button><button className="btn dark" onClick={save} disabled={busy || (!d && !missing)}>{busy
             ? <Spinner className="art-spin sm" /> : null}{tr("Lưu")}</button></div>
         </div>
       ) : n && <div className="bn-body"><NoteMd text={n.body} exists={exists} onOpen={onOpen} onTask={n.kind === "chat" || n.kind === "code" || n.kind === "daily" || n.kind === "note" ? task : undefined} /></div>}

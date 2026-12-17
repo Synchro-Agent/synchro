@@ -25,6 +25,8 @@ export default function VerifyEmail() {
   const [err, setErr] = useState("");
   const [sure, setSure] = useState(false);
   const [newEmail, setNewEmail] = useState("");
+  // Đường dẫn đổi email (?change=1) hết hạn: lời chỉ dẫn khác đường dẫn xác minh lúc đăng ký.
+  const [change, setChange] = useState(false);
   const confirmChange = async () => {
     setBusy(true); setErr("");
     try { await post({ token, action: "change-confirm" }); setStage("changed"); history.replaceState(null, "", "/verify"); }
@@ -32,6 +34,7 @@ export default function VerifyEmail() {
   };
   useEffect(() => {
     const t = location.hash.slice(1);
+    setChange(isChange());
     if (!t) { setStage("bad"); return; }
     setToken(t);
     check(t);
@@ -98,8 +101,16 @@ export default function VerifyEmail() {
         {stage === "bad" && <>
           <div className="rp-ico"><AlertCircle size={20} /></div>
           <h1>Đường dẫn đã hết hiệu lực</h1>
-          <p className="rp-lead">Đường dẫn xác minh có thời hạn và chỉ dùng được một lần. Hãy đăng nhập rồi gửi lại thư xác minh từ dải thông báo trên cùng.</p>
-          <Link className="btn dark rp-go" href="/">Đăng nhập</Link>
+          {/* Chưa xác minh thì chưa đăng nhập được: chỉ sang đặt lại mật khẩu (cũng xác minh email). */}
+          {change ? <>
+            <p className="rp-lead">Đường dẫn đổi email không hợp lệ hoặc đã hết hạn. Hãy yêu cầu lại trong Cài đặt.</p>
+            <Link className="btn dark rp-go" href="/">Mở Synchro</Link>
+          </> : <>
+            <p className="rp-lead">
+              Đường dẫn xác minh có thời hạn, dùng được một lần. Đặt lại mật khẩu thì email cũng được xác minh.</p>
+            <Link className="btn dark rp-go" href="/reset">Đặt lại mật khẩu</Link>
+            <Link className="rp-back" href="/">Quay lại đăng nhập</Link>
+          </>}
         </>}
         {stage === "done" && <>
           <div className="rp-ico ok"><Check size={20} /></div>

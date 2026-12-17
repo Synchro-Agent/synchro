@@ -98,5 +98,18 @@ console.log("5. Giọng đã lưu không còn dùng được");
   ok(!Sv.aiVoiceOff(), "không tắt giọng AI cả phiên");
   globalThis.fetch = f0;
 }
+console.log("6. Mất mạng đúng lúc bấm Đọc to");
+{
+  reset();
+  const { speak: Sn } = await load();
+  const f0 = globalThis.fetch;
+  globalThis.fetch = async () => { throw new TypeError("Failed to fetch"); };
+  ok((await Sn.speakAI("Câu ngắn.")) === null, "mất mạng: lần này đọc bằng giọng trình duyệt");
+  ok(!Sn.aiVoiceOff(), "không tắt giọng AI vì một lần mất mạng");
+  globalThis.fetch = f0;
+  const sp = await Sn.speakAI("Câu ngắn.");
+  ok(!!sp && (await sp.done) === true && sent.length === 1,
+    "có mạng lại, bấm lần nữa: hỏi lại và đọc bằng giọng AI", sent.length);
+}
 console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);

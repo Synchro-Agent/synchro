@@ -63,16 +63,23 @@ export function csp(origin: string) {
   ];
   return `<meta http-equiv="Content-Security-Policy" content="${rules.join("; ")}">`;
 }
-export const BASE_CSS = `<style>:root{color-scheme:light dark}html,body{margin:0}body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}</style>`;
+// dark: giao diện của Synchro quanh khung; null: tệp tải về đứng một mình, theo máy người mở. Khung mà theo máy thì
+// Synchro sáng trên máy để tối, artifact không tự đặt màu ra chữ trắng nền đen. data-sx-base: cầu nối đổi giao diện tại
+// chỗ qua thẻ này.
+export function baseCss(dark: boolean | null) {
+  const scheme = dark === null ? "light dark" : dark ? "dark" : "light";
+  const body = `body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}`;
+  return `<style data-sx-base>:root{color-scheme:${scheme}}html,body{margin:0}${body}</style>`;
+}
 
 // Chèn vào <head> của trang (hoặc bọc trang nếu model chỉ viết phần thân).
-// kit: bộ CSS (artkit.ts) đứng sau BASE_CSS để thắng phông mặc định, trước CSS của model để model vẫn sửa được.
+// kit: bộ CSS (artkit.ts) đứng sau baseCss để thắng phông mặc định, trước CSS của model để model vẫn sửa được.
 // Không để <head> khớp <header>: trang chỉ viết phần thân có <header> thì CSP, cầu nối, bộ CSS rơi vào trong thẻ đó, mất doctype và meta CSP mất tác dụng.
 const HEAD_TAG = /<head(?:\s[^>]*)?>/i, HTML_TAG = /<html(?:\s[^>]*)?>/i;
-export function withHead(content: string, head: string, kit = "") {
+export function withHead(content: string, head: string, kit = "", dark: boolean | null = null) {
   if (HEAD_TAG.test(content)) return content.replace(HEAD_TAG, (m) => m + head + kit);
   if (HTML_TAG.test(content)) return content.replace(HTML_TAG, (m) => `${m}<head>${head}${kit}</head>`);
-  return `<!doctype html><html><head>${head}${BASE_CSS}${kit}</head><body>${content}</body></html>`;
+  return `<!doctype html><html><head>${head}${baseCss(dark)}${kit}</head><body>${content}</body></html>`;
 }
 // Tệp HTML tải về của bản trình bày: mở bằng trình duyệt là trình chiếu được (phím mũi tên, bấm chuột), in ra mỗi slide một trang.
 export const deckExport = (content: string, origin = "") => withHead(content, `<meta charset="utf-8"><script>window.__sxPresent=true</script>${deckRuntime(null)}`, kitHead(content, origin));
@@ -88,12 +95,13 @@ export function svgExport(content: string, faces = ""): string {
 
 // loc: đánh dấu dòng mã nguồn lên từng phần tử (Alt+Click → đúng dòng), chỉ ở khung xem trước, không có trong bản tải về.
 // bridge: cầu nối với khung cha (postMessage) của khung xem trước; máy chủ kiểm tra hiển thị thì truyền phần báo lỗi riêng.
-export function buildDocCore(type: ArtType, content: string, origin: string, ch: string, dark: boolean, bridge: string, deck?: { fixed: number | null }, title = "", loc = false): string {
+export function buildDocCore(type: ArtType, content: string, origin: string, ch: string, dark: boolean | null,
+  bridge: string, deck?: { fixed: number | null }, title = "", loc = false): string {
   if (loc && (type === "html" || type === "svg")) content = instrumentHtml(content);
   const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${csp(origin)}${bridge}${deck && type === "html" ? `<script>window.__sxCh=${JSON.stringify(ch)}</script>${deckRuntime(deck.fixed)}` : ""}`;
   // Chèn CSP + cầu nối; trang HTML giữ tiêu đề của chính nó, React / SVG lấy tên artifact (tên mặc định khi lưu PDF).
   const kit = kitHead(content, origin);
-  if (type === "html") return withHead(content, head, kit);
+  if (type === "html") return withHead(content, head, kit, dark);
   const titled = (title ? `${head}<title>${htmlEsc(title)}</title>` : head) + (type === "react" ? "<script>window.__sxReact=1</script>" : "");
   if (type === "svg") {
     // kit đứng trước để nền của khung SVG vẫn thắng nền của bộ CSS; hình không dùng thì kit rỗng.
@@ -106,7 +114,7 @@ export function buildDocCore(type: ArtType, content: string, origin: string, ch:
   const extra: [string, string, string][] = [...(IMPORTS(content, "echarts") ? [ECHARTS] : []), ...(three ? [SYNCHRO_3D] : [])];
   const libs = [...LIBS, ...extra].map(([f, cdn, sri]) => [`${origin}${V}${f}`, cdn ? `https://cdn.jsdelivr.net/npm/${cdn}` : `${origin}${V}${f}`, sri]);
   const loading = `<style>.__ld{position:fixed;inset:0;display:grid;place-items:center}.__ld i{width:22px;height:22px;border-radius:50%;border:2px solid #d6d6d0;border-top-color:#545452;animation:__s .8s linear infinite}@keyframes __s{to{transform:rotate(360deg)}}</style><div class="__ld"><i></i></div>`;
-  return `<!doctype html><html><head>${titled}${BASE_CSS}${kit}</head><body><div id="root">${loading}</div>
+  return `<!doctype html><html><head>${titled}${baseCss(dark)}${kit}</head><body><div id="root">${loading}</div>
 <script>(function(){var src=${esc(JSON.stringify(content))},libs=${JSON.stringify(libs)},i=0;
 function load(u,sri,cb){var s=document.createElement("script");s.src=u;s.crossOrigin="anonymous";s.integrity=sri;s.onload=function(){cb(true)};s.onerror=function(){s.remove();cb(false)};document.head.appendChild(s)}
 function next(){if(i>=libs.length)return run();var l=libs[i++];load(l[0],l[2],function(ok){if(ok)return step();load(l[1],l[2],function(ok2){if(!ok2)throw new Error("Không tải được thư viện cho artifact. Kiểm tra kết nối mạng rồi bấm Chạy lại.");step()})})}

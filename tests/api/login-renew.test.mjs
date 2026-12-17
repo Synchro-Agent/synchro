@@ -124,6 +124,9 @@ try {
     const s2 = await fresh("codex", u);
     ok(s2.refused && !s2.relogin && (await usable("codex", u)),
       "hơn 10 phút sau: thẻ vẫn nói cần đăng nhập lại, Tự động được thử lại gói", s2);
+    const plan = (await SUBS.mergedProviders(u, [])).find((p) => p.plan?.cli === "codex")?.plan;
+    ok(plan?.refused === true && plan.relogin === false,
+      "bộ chọn model: ghi chú cần đăng nhập lại theo dấu từ chối, không mất sau 10 phút", plan);
     const env = { ...process.env, LOGIN_RENEW_CHILD: u.id };
     const c = spawnSync(process.execPath, ["tests/api/login-renew.test.mjs"], { env, encoding: "utf8" });
     ok(/CHILD \{"loggedIn":true,"refused":true\}/.test(c.stdout),

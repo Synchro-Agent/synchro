@@ -1,6 +1,6 @@
 "use client";
 // Đổi giọng, Tiếng động, Nhạc (tạo nhạc, nhạc cho video, tách stem) và Lọc tạp âm: mỗi công cụ một trang có hướng dẫn, chạy ElevenLabs thật.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as I from "../icons";
 import { useStripActive } from "../strip";
 import { tf, tr } from "../i18n";
@@ -11,6 +11,7 @@ import { Chips, Head, Split, Wide } from "./shell";
 import type { ToolProps } from "./view";
 import { BulkBar, BulkButton, BulkCheck, bulkRow, each, useBulk, type BulkAct } from "../bulk";
 import { PageBar, usePage } from "../pager";
+import { blobKeep } from "./blobkeep";
 import { fileDuration } from "../audioplayer";
 
 // Độ dài tối thiểu (giây) ElevenLabs cần cho Đổi giọng (speech-to-speech). Kiểm ngay khi chọn tệp để báo sớm, không phải chờ gửi lên mới biết.
@@ -67,6 +68,10 @@ export function ChangerTool({ say, voice: shared }: ToolProps) {
   const [err, setErr] = useState("");
   const [last, setLast] = useState<{ item: Item; orig: string | null } | null>(null);
   const [items, setItems] = useItems(["changer"]);
+  // Bản gốc của kết quả đang hiện còn được phát dù đã chọn tệp khác: chỉ thu hồi địa chỉ không trình phát nào dùng nữa.
+  const keep = useRef(blobKeep()).current;
+  useEffect(() => { keep([orig, last?.orig]); }, [keep, orig, last]);
+  useEffect(() => () => keep([]), [keep]);
   const sts = plan?.sts ?? [];
   const v = voice ?? shared;
   const mid = model || sts.find((x) => /multilingual/.test(x.id))?.id || sts[0]?.id || "";
@@ -78,7 +83,7 @@ export function ChangerTool({ say, voice: shared }: ToolProps) {
       setErr(`Âm thanh dài ${dur.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} giây, dưới mức tối thiểu ${MIN_CHANGER_SEC.toLocaleString("vi-VN")} giây để đổi giọng. Hãy chọn tệp dài hơn.`);
       return;
     }
-    setFile(f); if (orig) URL.revokeObjectURL(orig); setOrig(URL.createObjectURL(f));
+    setFile(f); setOrig(URL.createObjectURL(f));
   };
   const go = async () => {
     if (!file || !v) return;
