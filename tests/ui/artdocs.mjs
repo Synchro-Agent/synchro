@@ -521,26 +521,36 @@ try {
   await t.until(`!!document.querySelector(".art-tile-open")`, 10000);
   await t.ev(`document.querySelector(".art-tile-open").click(); 1`);
   await t.until(`!!document.querySelector(".art-modal .art-panel")`, 10000);
-  await sleep(400);
   const box = () =>
     t.ev(`(() => {
     const r = document.querySelector(".art-modal .art-panel")?.getBoundingClientRect();
     return r ? [r.left, r.top, r.width, r.height].map(Math.round) : null;
   })()`);
-  const before = await box();
+  // Máy bận (QA chạy cả bộ) thì 400 ms sau khi mở, khung có thể chưa về cỡ cuối: mốc "trước" đo sai, Esc
+  // thu nhỏ đúng mà phép so vẫn hỏng. Chờ hai lần đo liền nhau như nhau rồi mới lấy mốc.
+  const settled = async (ms = 5000) => {
+    let last = await box();
+    for (const t0 = Date.now(); Date.now() - t0 < ms; ) {
+      await sleep(250);
+      const now = await box();
+      if (now && now.join() === last?.join()) return now;
+      last = now;
+    }
+    return last;
+  };
+  const before = await settled();
   // Phím Esc lọt ra ngoài thì ứng dụng đóng cả hộp (homehooks.ts nghe ở window).
   await t.ev(`window.__esc = 0; addEventListener("keydown", (e) => { if (e.key === "Escape") window.__esc++; });
     document.querySelector(".art-modal [aria-label='Toàn màn hình']").click(); 1`);
-  await sleep(300);
-  const full = await box();
+  const full = await settled();
   ok(full?.join() === "0,0,1280,900", "bấm Toàn màn hình: khung phủ cả màn", { before, full });
   await t.shot("gallery-full");
   await t.key("Escape", "Escape", 27);
-  await sleep(300);
+  const small = await settled();
   ok(
-    (await box())?.join() === before.join() && (await t.ev("window.__esc")) === 0,
+    small?.join() === before?.join() && (await t.ev("window.__esc")) === 0,
     "Esc lần đầu chỉ thu nhỏ, hộp vẫn mở",
-    { box: await box(), esc: await t.ev("window.__esc") },
+    { before, box: small, esc: await t.ev("window.__esc") },
   );
   await t.key("Escape", "Escape", 27);
   await sleep(100);
