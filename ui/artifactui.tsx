@@ -859,11 +859,24 @@ function Thumb({ a }: { a: Summary }) {
 export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, refreshKey }: { tab: number; q: string; ai: boolean; say: (m: string) => void; onOpenChat: (conv: string) => boolean; refreshKey?: number }) {
   const app = useApp();
   const [list, setList] = useState<Summary[] | null>(null);
-  const [open, setOpen] = useState<{ id: string; versions: ArtVersion[]; index: number; conv: string } | null>(null);
+  type Open = { id: string; versions: ArtVersion[]; index: number; conv: string; full?: boolean };
+  const [open, setOpen] = useState<Open | null>(null);
+  const full = !!open?.full, setFull = useCallback((v: boolean) => setOpen((o) => o && { ...o, full: v }), []);
   const [loadErr, setLoadErr] = useState(false);
   // Lỗi tải khác với "chưa có artifact nào": báo rõ kèm nút thử lại.
   const load = useCallback(() => { setLoadErr(false); fetch("/api/artifacts").then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((j) => setList(j.artifacts ?? [])).catch(() => setLoadErr(true)); }, []);
   useEffect(load, [load, refreshKey]);
+  // Esc khi đang toàn màn hình chỉ thu nhỏ. Nghe ở pha bắt (capture) vì Esc tới trình nghe chung của trang là đóng cả
+  // hộp; menu đang mở hay hộp hỏi nằm trên thì Esc là của chúng.
+  useEffect(() => {
+    if (!full) return;
+    const k = (e: KeyboardEvent) => {
+      const above = ".art-modal .menu:not(.out), .overlay:not(.art-modal):not(.closing *)";
+      if (e.key !== "Escape" || document.querySelector(above)) return;
+      e.stopPropagation(); setFull(false);
+    };
+    addEventListener("keydown", k, true); return () => removeEventListener("keydown", k, true);
+  }, [full, setFull]);
   const show = async (id: string) => {
     const j = await fetch(`/api/artifacts/${id}`).then((r) => r.json()).catch(() => null);
     const a = j?.artifact;
@@ -877,7 +890,7 @@ export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, refreshKey }: { 
     if (r?.ok) { setList((l) => l?.filter((x) => x.id !== id) ?? null); setOpen((o) => (o?.id === id ? null : o)); say(tr("Đã xóa artifact")); }
     else say(tr("Chưa xóa được artifact. Hãy thử lại."));
   });
-  const shown = (tab === 2 ? [] : list ?? []).filter((a) => !q || a.title.toLowerCase().includes(q.toLowerCase()));
+  const shown = (list ?? []).filter((a) => !q || a.title.toLowerCase().includes(q.toLowerCase()));
   // Chọn hàng loạt: xóa nhiều artifact cùng lúc.
   const bk = useBulk(shown, (a) => a.id);
   const pg = usePage(shown, 24, `${tab}|${q}`);
@@ -892,7 +905,11 @@ export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, refreshKey }: { 
       {loadErr && list === null ? <div className="err-box" role="alert"><b>{tr("Chưa tải được danh sách artifact")}</b><button className="btn" onClick={load}>{tr("Thử lại")}</button></div>
         : list === null ? <div className="art-grid">{[0, 1, 2].map((i) => <div key={i} className="art-tile sk" />)}</div>
         : shown.length === 0 ? (
-          <div className="empty"><I.Shapes size={64} /><b>{tab === 2 ? tr("Chưa có artifact nào được chia sẻ với bạn") : q ? tr("Không tìm thấy artifact nào") : tr("Các artifact của bạn nằm ở đây")}</b><span>{tab === 2 ? tr("Khi ai đó chia sẻ artifact với bạn, nó sẽ hiện ở đây.") : tr("Bắt đầu từ một mẫu ở trên, hoặc yêu cầu Synchro tạo thứ gì đó trong bất kỳ đoạn chat nào.")}</span></div>
+          <div className="empty"><I.Shapes size={64} /><b>{q ? tr("Không tìm thấy artifact nào")
+            : tr("Các artifact của bạn nằm ở đây")}</b>
+            <span>
+              {tr("Bắt đầu từ một mẫu ở trên, hoặc yêu cầu Synchro tạo thứ gì đó trong bất kỳ đoạn chat nào.")}
+            </span></div>
         ) : (
           <>
           <div className="bk-head"><span className="bk-head-n">{shown.length} artifact</span><BulkButton b={bk} /></div>
@@ -915,7 +932,8 @@ export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, refreshKey }: { 
         )}
       {open && (
         <div className="overlay art-modal" onMouseDown={(e) => e.target === e.currentTarget && setOpen(null)}>
-          <ArtifactPanel versions={open.versions} index={open.index} setIndex={(i) => setOpen({ ...open, index: i })} ai={ai} onClose={() => setOpen(null)} expanded={false} setExpanded={() => {}} say={say}
+          <ArtifactPanel versions={open.versions} index={open.index} setIndex={(i) => setOpen({ ...open, index: i })}
+            ai={ai} onClose={() => setOpen(null)} expanded={full} setExpanded={setFull} say={say}
             footer={<div className="art-foot"><button className="btn" onClick={() => { if (!onOpenChat(open.conv)) say(tr("Cuộc trò chuyện gốc không còn trên thiết bị này")); }}>{tr("Mở cuộc trò chuyện")}</button><button className="btn danger" onClick={() => del(open.id, open.versions[open.index]?.title ?? "artifact")}>{tr("Xóa")}</button></div>} />
         </div>
       )}

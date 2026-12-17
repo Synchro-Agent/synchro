@@ -64,6 +64,9 @@ html[data-desktop]:not([data-fullscreen]) body .overlay>.modal{max-height:calc(1
 @media (min-width:761px){
   html[data-desktop]:not([data-fullscreen]) .art-modal .art-panel{max-height:calc(100vh - 2 * var(--top-row))}
 }
+/* Artifact phóng toàn màn hình: chỉ chừa hàng trên cùng, phủ hết phần còn lại. */
+html[data-desktop]:not([data-fullscreen]) .overlay.art-modal:has(.art-panel.full){padding-bottom:0}
+html[data-desktop]:not([data-fullscreen]) .art-modal .art-panel.full{max-height:calc(100vh - var(--top-row))}
 /* Màn đăng nhập lại trong trang (phiên hết hạn, hoàn tất hồ sơ): logo nằm trong hàng, sau đèn và Lùi / Tới. */
 html[data-desktop]:not([data-fullscreen]) .auth-root .auth-head{top:calc((var(--top-row) - 32px) / 2)}
 @media (max-width:767px){
