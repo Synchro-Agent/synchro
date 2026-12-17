@@ -46,6 +46,9 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar,
   const [picked, setVoice] = useState<Voice | null>(null);
   const voice = picked ?? defaultVoice(mine);
   useEffect(() => { if (raw !== tool) setTool(tool); }, [raw, tool, setTool]);
+  // Văn bản chuyển từ trang chính chỉ dùng một lần. Giữ lại thì quay về Đọc văn bản nó đè phần vừa sửa,
+  // rồi tự tạo lại giọng.
+  useEffect(() => { if (tool !== "tts") { setDraft(""); setAuto(0); } }, [tool]);
   const go = (t: SpeechTool, sub?: string) => { if (sub) setSubs((s) => ({ ...s, [t]: sub })); setTool(t); };
   const tools = TOOLS.filter((t) => toolOn(plan, t.k));
   const cur = toolDef(tool);
