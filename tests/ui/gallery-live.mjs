@@ -15,20 +15,17 @@ const { cookie } = await login(B);
 const H = { "content-type": "application/json", origin: B, cookie };
 const id = Date.now(),
   title = `Ghi chú thử ${id}`;
-const open = `<artifact identifier="gl-${id}" type="text/markdown" title="${title}">`;
-const text = `Đây.\n${open}\n# ${title}\n\nNội dung.\n</artifact>\nXong.`;
-const msgs = [
-  { role: "user", text: "viết", time: id, done: true },
-  { role: "ai", text, time: id + 1, done: true, seq: 1, parts: [] },
-];
-const put = await fetch(B + "/api/chats", {
-  method: "PUT",
+// Lưu vào kho đúng lời gọi mà khung chat dùng khi một câu trả lời viết xong.
+const md = `# ${title}\n\nNội dung.`;
+const put = await fetch(B + "/api/artifacts", {
+  method: "POST",
   headers: H,
   body: JSON.stringify({
-    items: [{ kind: "chat", id: String(id), upd: id, data: JSON.stringify({ id, title, msgs }) }],
+    conv: String(id),
+    items: [{ ident: `gl-${id}`, title, type: "markdown", content: md }],
   }),
 });
-ok(put.ok, "tạo đoạn chat có artifact", put.status);
+ok(put.ok && (await put.json()).ids?.[0], "lưu một artifact", put.status);
 const t = await openChrome({
   base: B,
   port: Number(process.env.CDP_PORT ?? 9357),
@@ -45,11 +42,9 @@ try {
   const [n, v] = cookie.split("=");
   await t.P("Network.setCookie", { name: n, value: v, url: B });
   await t.size(1440, 900);
-  // Mở đoạn chat một lần để artifact được ghi vào kho, rồi sang trang Artifacts.
-  await t.P("Page.navigate", { url: `${B}/#c=${id}` });
-  ok(await t.until(`!!document.querySelector(".ai-msg")`, 60000), "mở đoạn chat");
-  await sleep(2500);
-  await t.until(`[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Artifacts")`, 20000);
+  await t.P("Page.navigate", { url: `${B}/` });
+  await t.until(`[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Artifacts")`, 60000);
+  await sleep(1000);
   ok(await click("button", "Artifacts"), "mở trang Artifacts");
   await t.until(`!!document.querySelector(".ds-seg [role=tab]")`, 20000);
   const tabs = await t.ev(
@@ -95,10 +90,9 @@ try {
   ok(false, "lỗi khi chạy kiểm thử", e.stack);
 }
 t.close();
-// Dọn đoạn chat thử.
-const gone = { items: [{ kind: "chat", id: String(id), upd: Date.now(), deleted: true }] };
-await fetch(B + "/api/chats", { method: "PUT", headers: H, body: JSON.stringify(gone) }).catch((e) =>
-  console.log("không dọn được đoạn chat thử:", e.message),
+// Dọn artifact thử.
+await fetch(`${B}/api/artifacts?conv=${id}`, { method: "DELETE", headers: H }).catch((e) =>
+  console.log("không dọn được artifact thử:", e.message),
 );
 console.log(`\n${pass}/${pass + fail} đạt`);
 process.exit(fail ? 1 : 0);

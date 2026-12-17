@@ -401,6 +401,24 @@ try {
   }
 
   console.log("2. Sơ đồ Mermaid: PNG và SVG");
+  // Sơ đồ không có nhãn xuống dòng: SVG vẫn là XML đúng, chỉ còn nhãn HTML (foreignObject) — Chrome thật chặn đọc lại
+  // canvas vẽ từ nguồn blob:, đây là đường tải PNG hỏng với câu báo tiếng Anh.
+  await home();
+  await mount("panel", { art: art("mermaid", "graph LR\n  A[Nhận đơn] --> B[Giao hàng]", "Hai bước") });
+  await t.until(`!!document.querySelector(".art-mermaid svg foreignObject")`, 25000);
+  const one = await download("PNG");
+  if (one) ok((await ink(one)).share > 0.004, "sơ đồ nhãn HTML: PNG tải được, có nét vẽ");
+  // Trình duyệt không cho đọc lại canvas nào: người dùng thấy câu tiếng Việt chỉ cách khác, không phải câu kỹ thuật.
+  await t.ev(`(() => {
+    const C = HTMLCanvasElement.prototype, real = C.toBlob;
+    C.toBlob = function () { throw new DOMException("Tainted canvases may not be exported.", "SecurityError"); };
+    window.__undo = () => { C.toBlob = real; };
+  })(); 1`);
+  await menu("PNG");
+  await t.until(`window.__say.some((x) => /Không xuất/.test(x))`, 30000);
+  const msg = await t.ev("window.__say.join(' | ')");
+  ok(/hãy tải SVG/.test(msg) && !/Tainted|toBlob/.test(msg), "không đổi được sang PNG: câu báo dễ hiểu", msg);
+  await t.ev("window.__undo(); 1");
   await home();
   await mount("panel", { art: art("mermaid", MM, "Quy trình") });
   await t.until(`!!document.querySelector(".art-mermaid svg")`, 25000);
