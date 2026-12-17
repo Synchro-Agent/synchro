@@ -309,8 +309,11 @@ async function modelNow(r: TaskRow): Promise<{ r: TaskRow; note?: string }> {
     return { r };
   }
 }
-async function launch(r0: TaskRow, o0: LaunchOpts) {
+/** go: bộ hẹn giờ hỏi lại việc còn được chạy không sau bước chờ modelNow (đọc sổ model, hỏi CLI có khi mất vài giây):
+ *  người dùng xóa hay tạm dừng việc trong lúc đó thì deleteTask chưa thấy lượt nào để dừng, lượt vẫn gửi thư. */
+async function launch(r0: TaskRow, o0: LaunchOpts, go?: () => boolean) {
   const { r, note } = await modelNow(r0);
+  if (go && !go()) return null;
   return launchWith(r, { ...o0, note: [note, o0.note].filter(Boolean).join("\n") || undefined });
 }
 function launchWith(r: TaskRow, o: LaunchOpts): string | null {
@@ -378,7 +381,8 @@ async function runDue(d: ReturnType<typeof init>, r: TaskRow, now: number) {
     d.prepare("UPDATE tasks SET wait_since = ? WHERE id = ?").run(now, r.id);
     return false;
   }
-  return !!await launch(r, { chrome, note: r.browser === "user" && !chrome ? LOCKED_NOTE : undefined });
+  const note = r.browser === "user" && !chrome ? LOCKED_NOTE : undefined;
+  return !!await launch(r, { chrome, note }, () => still(r, next === null));
 }
 /** Việc đang chờ Chrome của người dùng: chạy khi Chrome đã kết nối hoặc đã chờ quá lâu. */
 async function runWaiting(d: ReturnType<typeof init>, r: TaskRow, now: number) {
@@ -394,7 +398,8 @@ async function runWaiting(d: ReturnType<typeof init>, r: TaskRow, now: number) {
   const on = waited >= 2 ? `Đã chờ Chrome của người dùng kết nối lại ${span} rồi mới chạy.` : undefined;
   const off = locked ? LOCKED_NOTE : `Chrome của người dùng không kết nối suốt ${span}: làm bằng trình duyệt của `
     + "Synchro, phần cần tài khoản của người dùng thì ghi rõ chưa làm được.";
-  return !!await launch(r, { chrome, note: !mine ? undefined : chrome ? on : off });
+  // Việc một lần đã tắt sẵn lúc giành lượt; việc lặp lại bị tạm dừng giữa chừng thì enabled = 0.
+  return !!await launch(r, { chrome, note: !mine ? undefined : chrome ? on : off }, () => still(r, !r.enabled));
 }
 /**
  * Lần lỗi được tự chạy lại (tick và retryAhead cùng dùng, để Autopilot không báo "sẽ thử lại" cho lần sẽ không thử):
@@ -448,7 +453,7 @@ export async function tick(now = Date.now()) {
     if (!still(r, !r.enabled)) continue;
     const why = String(err?.error ?? "").replace(/\s+/g, " ").slice(0, 200);
     const note = `Thử lại lần ${r.retries + 1}/${MAX_RETRY} vì lần trước lỗi: ${why}`;
-    try { if (await launch(r, { chrome, note })) n++; } catch (e) {
+    try { if (await launch(r, { chrome, note }, () => still(r, !r.enabled))) n++; } catch (e) {
       console.error(`[tasks] chưa chạy lại được việc ${r.id}`, e);
       if (!(e instanceof NotStarted)) continue;
       // Lần thử lại chưa bắt đầu: trả lại lượt để nhịp sau làm.
@@ -603,11 +608,12 @@ function keepResult(uid: string, r: Pick<RunRow, "run_id">): Kept | null {
   const orch = res.orchestra ? parseOrch(JSON.stringify(res.orchestra)) : null;
   const d = init();
   const row = d.prepare("SELECT * FROM task_runs WHERE run_id = ?").get(r.run_id) as RunRow | undefined;
-  // Lần lỗi của việc đã làm việc có tác động ra ngoài (gửi thư, bấm trên trang thật): nói rõ đã làm gì và vì sao không
-  // tự chạy lại. Hết hạn mức thì lý do là hạn mức; máy chủ khởi động lại giữa lượt thì lỗi đã nói đúng ý này
-  // (runs.ts resumeInterrupted): không nói hai lần.
+  // Lần lỗi đã làm việc có tác động ra ngoài (gửi thư, bấm trên trang thật): nói rõ đã làm gì và vì sao không tự chạy
+  // lại. Cả lượt người dùng vừa duyệt (kind "action"): không có câu này họ tưởng thư chưa đi rồi duyệt hay gửi lại tay.
+  // Hết hạn mức thì lý do là hạn mức; máy chủ khởi động lại giữa lượt thì lỗi đã nói đúng ý này (runs.ts
+  // resumeInterrupted): không nói hai lần.
   const limited = !!(res as { usageLimit?: boolean }).usageLimit;
-  const did = row?.kind === "run" && run?.status === "error" && !limited && !/không tự chạy lại/.test(res.error ?? "")
+  const did = run?.status === "error" && !limited && !/không tự chạy lại/.test(res.error ?? "")
     ? runEffects(r.run_id).slice(0, 3).join("; ") : "";
   let k: Kept = run
     ? {
@@ -630,7 +636,9 @@ function keepResult(uid: string, r: Pick<RunRow, "run_id">): Kept | null {
   else if (run && row) {
     const chat = deliverResult({
       uid, run: r.run_id, title: row.title, at: row.at, kind: row.kind, task: getTask(uid, row.task_id),
-      status: run.status, result: run.result, doneAt: run.updatedAt, didWork: !!did,
+      status: run.status, result: run.result, doneAt: run.updatedAt,
+      // Email nói "không tự chạy lại" chỉ cho lượt của việc: lượt đã duyệt vốn không bao giờ tự chạy lại.
+      didWork: !!did && row.kind === "run",
     });
     if (chat) {
       k = { ...k, chat };

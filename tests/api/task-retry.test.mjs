@@ -15,6 +15,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-taskretry-"));
 const HOME = path.join(tmp, "engine"), BIN = path.join(HOME, ".local", "bin");
 Object.assign(process.env, {
   DATA_DIR: path.join(tmp, "data"), SYNCHRO_ENGINE_HOME: HOME, DATA_KEY: "retry-key", SYNCHRO_TASK_RETRY_MS: "1",
+  MAIL_CAPTURE_DIR: path.join(tmp, "mail"),
 });
 delete process.env.SYNCHRO_ENGINE_USER;
 for (const d of [process.env.DATA_DIR, BIN]) fs.mkdirSync(d, { recursive: true });
@@ -110,6 +111,77 @@ try {
   ok(lines.length === 2 && /^Thử lại lần 1\//.test(lines[0]) && /Gmail: gửi thư lần hai/.test(lines[1]),
     "ghi chú lúc chạy và ghi chú về kết quả nằm trên hai dòng, không dòng nào đè dòng kia", lines);
   ok(lines.every((t) => en(t) !== t), "mỗi dòng đều có bản tiếng Anh", lines.map(en));
+
+  console.log("5. Xóa hay tạm dừng việc trong lúc kiểm model đã gỡ: lượt không được bắt đầu");
+  // Kiểm model đã gỡ phải hỏi CLI (vài mili giây tới vài giây) sau lần hỏi "việc còn không" đầu tiên: xóa ở nhiều
+  // thời điểm để rơi đúng vào khoảng đó. Trước khi sửa, mọi thời điểm dưới đây đều để lượt chạy mồ côi gửi thư.
+  const db = AU.db(), DELAYS = [1, 3, 8, 20, 50];
+  act = () => ({ http: 200, json: { text: "Đã gửi thư." } });
+  const rows = (id) => db.prepare("SELECT run_id FROM task_runs WHERE task_id = ?").all(id).length;
+  const race = async (model, cut, kind = "once") => {
+    ran = [];
+    A.forget("grok", g.id);
+    const t = task(g, { model, title: `Đua ${cut}`, ...(kind === "daily"
+      ? { schedule: { kind: "daily", time: "08:00", tz: "Asia/Ho_Chi_Minh" } } : {}) });
+    if (kind === "daily") db.prepare("UPDATE tasks SET next_run_at = ? WHERE id = ?").run(Date.now() - 1000, t.id);
+    const beat = T.tick();
+    await sleep(cut);
+    const gone = kind === "daily" ? !T.updateTask(g.id, t.id, { enabled: false }).enabled : T.deleteTask(g.id, t.id);
+    // Đếm ngay sau khi xóa / tạm dừng (cùng một nhịp đồng bộ): lượt nào thêm vào sau đó là lượt bắt đầu sau khi
+    // người dùng đã bỏ việc. Lượt bắt đầu trước đó thì deleteTask đã dừng và xóa dòng của nó, không tính.
+    const n0 = rows(t.id);
+    await beat;
+    for (let k = 0; k < 100 && busy(); k++) await sleep(20);
+    return { cut, gone, late: rows(t.id) - n0 };
+  };
+  const del = [];
+  for (const ms of DELAYS) del.push(await race("sub-grok/grok-3-old", ms));
+  ok(del.every((x) => x.gone && !x.late), "việc đã xóa không bắt đầu lượt mới, không còn dòng mồ côi", del);
+  const held = [];
+  for (const ms of DELAYS) held.push(await race("sub-grok/grok-3-old", ms, "daily"));
+  ok(held.every((x) => x.gone && !x.late), "việc hằng ngày vừa tạm dừng không bắt đầu lượt mới", held);
+  // Lần tự chạy lại của bộ hẹn giờ: lần đầu lỗi (chưa làm gì ra ngoài), việc bị xóa đúng lúc nhịp sau đang kiểm model.
+  const again = [];
+  for (const ms of DELAYS) {
+    act = () => ({ http: 502, json: { error: "fetch failed" } });
+    const t = task(g, { model: "sub-grok/grok-3-old", title: `Thử lại ${ms}` });
+    await ticks(1);
+    act = () => ({ http: 200, json: { text: "Đã gửi thư." } });
+    A.forget("grok", g.id);
+    const beat = T.tick();
+    await sleep(ms);
+    const gone = T.deleteTask(g.id, t.id), n0 = rows(t.id);
+    await beat;
+    for (let k = 0; k < 100 && busy(); k++) await sleep(20);
+    again.push({ cut: ms, gone, late: rows(t.id) - n0 });
+  }
+  ok(again.every((x) => x.gone && !x.late), "bộ hẹn giờ không chạy lại việc vừa bị xóa", again);
+  ran = [];
+  A.forget("grok", g.id);
+  task(g, { model: "sub-grok/grok-3-old", title: "Không ai xóa" });
+  await ticks(1);
+  ok(ran.length === 1, "không ai xóa thì việc vẫn chạy bằng bản thay thế như cũ", ran.length);
+
+  console.log("6. Lượt đã duyệt gửi thư rồi lỗi: kết quả vẫn nói thư đã đi");
+  const ap = mk("approved"), MAIL = process.env.MAIL_CAPTURE_DIR;
+  const mailsTo = (to) => (fs.existsSync(MAIL) ? fs.readdirSync(MAIL) : [])
+    .map((f) => JSON.parse(fs.readFileSync(path.join(MAIL, f), "utf8"))).filter((m) => m.to === to);
+  act = () => { RN.markEffect("Gmail: gửi thư cho khách"); return { http: 502, json: { error: "fetch failed" } }; };
+  const daily = { kind: "daily", time: "08:00", tz: "Asia/Ho_Chi_Minh" };
+  const quote = T.createTask(ap.id, { title: "Báo giá", prompt: "x", schedule: daily, email: true });
+  const run = await T.runApproved(ap.id, quote.id, "Gửi thư báo giá", "Gửi thư cho khách");
+  for (let k = 0; k < 100 && RN.getRun(run).status === "running"; k++) await sleep(20);
+  T.archiveInbox();
+  const item = T.inbox(ap.id).items.find((x) => x.run === run);
+  ok(item?.kind === "action" && item.status === "error" && /Gmail: gửi thư cho khách/.test(item.note ?? ""),
+    "ghi chú kể việc đã làm, để người dùng không duyệt hay gửi lại lần nữa", item);
+  ok(/Gmail: gửi thư cho khách/.test(en(item?.note ?? "")) && en(item?.note ?? "") !== item?.note,
+    "ghi chú có bản tiếng Anh", en(item?.note ?? ""));
+  for (let k = 0; k < 50 && !mailsTo(ap.email).length; k++) await sleep(20);
+  const sent = mailsTo(ap.email);
+  ok(sent.length === 1 && /fetch failed/.test(sent[0].text) && !/không tự chạy lại/.test(sent[0].text),
+    "email báo lỗi của lượt đã duyệt không nói \"không tự chạy lại\" (lượt này vốn không bao giờ tự chạy lại)",
+    sent.map((m) => m.text));
 } catch (e) {
   ok(false, "lỗi bất ngờ", e.stack);
 } finally {
