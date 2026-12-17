@@ -28,6 +28,7 @@ import { WALLPAPER_CHECKS, WALLPAPER_NA } from "./wallpaper-ch7.mjs";
 import { PANELS_CHECKS, PANELS_NA } from "./panels-ch17-25.mjs";
 import { OMNI_CHECKS, OMNI_NA } from "./omni-ch2-4.mjs";
 import { AI_CHECKS, AI_NA } from "./ai-ch5-11-23.mjs";
+import { PERF_CHECKS, extraWarnings } from "./perf.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, "../..");
@@ -50,11 +51,13 @@ const ONLY = (process.env.PRISM_CHECKS ?? "").split(",").filter(Boolean);
 // =omni: cổng xem tệp Omni, Sidebar Studio và dịch chữ chủ nhà (omni-ch2-4.mjs; tạo phiên Levitate có tệp mẫu);
 // =ai: thẻ AI của Dock, dịch suy nghĩ, gợi ý và viết lại câu nhắn với nhà cung cấp giả ở cổng 3391 (ai-ch5-11-23.mjs;
 // máy chủ giả lập chạy với SYNCHRO_PRISM_LOCAL_PORTS=3391);
+// =perf: nhịp khung hình, việc dài, bộ nhớ theo máy đo của upstream (perf.mjs; chạy trên bản build production);
 // mặc định: settings, dock và core.
 const SUITE = process.env.PRISM_SUITE ?? "";
 const SUITES = { settings: SETTINGS_CHECKS, dock: DOCK_CHECKS, diff: DIFF_CHECKS, periodic: PERIODIC_CHECKS,
   core: CHECKS, enhancer: [...ENHANCER_CH15_CHECKS, ...ENHANCER_REST_CHECKS], mascot: MASCOT_CHECKS,
-  wallpaper: WALLPAPER_CHECKS, panels: PANELS_CHECKS, omni: OMNI_CHECKS, ai: AI_CHECKS };
+  wallpaper: WALLPAPER_CHECKS, panels: PANELS_CHECKS, omni: OMNI_CHECKS, ai: AI_CHECKS,
+  perf: PERF_CHECKS };
 const SUITE_CHECKS = SUITES[SUITE] ?? [...CHECKS, ...SETTINGS_CHECKS, ...DOCK_CHECKS];
 const TREE = path.join(ROOT, "vendor/obsidian-prism");
 const HOME = path.join(RUN, "home"), LOGS = path.join(RUN, "logs");
@@ -180,9 +183,11 @@ try {
       row[side].styles = await tab.ev(`document.querySelectorAll('style[id^="ag-"]').length`).catch(() => -1);
     }
     row.same = JSON.stringify(row.replica.same) === JSON.stringify(row.code.same);
-    row.pass = Boolean(row.replica.ok && row.code.ok && row.same);
+    row.pass = Boolean(row.replica.ok && row.code.ok && row.same && !extraWarnings(row).length);
     if (!row.pass) failed = true;
     results.checks.push(row);
+    if (SUITE === "perf") for (const side of ["replica", "code"])
+      console.log(`      ${side.padEnd(8)}${JSON.stringify(row[side].info)}`);
     console.log(`${row.pass ? "đạt " : "HỎNG"}  ${c.upstream.padEnd(32)} ${c.name}`
       + (row.pass ? "" : `\n      replica ${JSON.stringify(row.replica).slice(0, 400)}\n      /code   `
         + JSON.stringify(row.code).slice(0, 400)));
