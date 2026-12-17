@@ -169,7 +169,11 @@ export function updateTask(uid: string, id: string, x: TaskIn) {
   // mỗi vài giờ bị lùi lần chạy kế tiếp mỗi lần sửa tên.
   const moved = schedKey(s) !== schedKey(cur);
   if (moved) checkUser(s);
-  const ran = !!r.last_run_at;
+  // Việc một lần đã được giành (đến hạn) nhưng lượt chưa bao giờ bắt đầu: nó đang chờ Chrome thì bị tạm dừng (lần
+  // chờ đã bỏ). Bật lại phải chạy / chờ tiếp như trước khi dừng, không thì bật mà không bao giờ chạy, thẻ vẫn ghi bật.
+  const resumes = x.enabled === true && !r.enabled && !r.wait_since && !moved && s.kind === "once" && !!r.last_run_at
+    && !d.prepare("SELECT 1 FROM task_runs WHERE task_id = ? AND at >= ? LIMIT 1").get(id, r.last_run_at);
+  const ran = !!r.last_run_at && !resumes;
   // Việc một lần đã đến hạn (bộ hẹn giờ đã tắt nó) mà người dùng chọn giờ hay lịch mới: hẹn lại theo lịch mới.
   const rearm = moved && (s.kind === "once" || cur.kind === "once") && ran && !r.enabled && x.enabled === undefined;
   // Việc một lần đã đến hạn và đang chờ Chrome thì không còn lần hẹn nào khác: bật lại (nút trên thẻ, chọn hàng loạt)
@@ -180,7 +184,7 @@ export function updateTask(uid: string, id: string, x: TaskIn) {
   const wait = (x.enabled === false || rearm || (enabled && !r.enabled)) ? null : r.wait_since;
   // Bật lại việc một lần đã hẹn giờ mà chưa chạy, giờ hẹn đã qua trong lúc tạm dừng: báo giờ đã qua để người dùng chọn
   // lại, không chạy ngay một việc có thể có tác dụng phụ mà người dùng tưởng đã hết hạn.
-  if (enabled && !r.enabled && !moved && !ran && s.kind === "once" && s.at) checkUser(s);
+  if (enabled && !r.enabled && !moved && !ran && !resumes && s.kind === "once" && s.at) checkUser(s);
   const was = storedOf(r);
   const model = x.model !== undefined ? cleanModel(x.model) ?? r.model : r.model;
   // Đổi lịch hoặc bật lại thì tính lại lần chạy kế tiếp từ bây giờ.

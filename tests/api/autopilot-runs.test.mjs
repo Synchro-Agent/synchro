@@ -88,6 +88,16 @@ try {
   await T.tick(Date.now() + 2 * DAY);
   ok(runsOf(a.id).length === 1, "chờ quá lâu thì chạy bằng trình duyệt của Synchro", runsOf(a.id));
   ok(!runsOf(c.id).length && !raw(c.id).wait_since, "việc đã tạm dừng thì không chạy nữa", raw(c.id));
+  // Tạm dừng rồi bật lại (nút trên thẻ hai lần, hay "Tạm dừng" rồi "Chạy tiếp theo lịch"): việc không được mất.
+  const h = await wait("Chờ H");
+  T.updateTask(u.id, h.id, { enabled: false });
+  const back = T.updateTask(u.id, h.id, { enabled: true });
+  ok(back.enabled && back.next_run_at !== null, "tạm dừng rồi bật lại việc đang chờ Chrome: vẫn còn lần chạy", back);
+  await T.tick();
+  ok(raw(h.id).wait_since && !runsOf(h.id).length, "… nhịp sau lại chờ Chrome như trước khi dừng", raw(h.id));
+  await T.tick(Date.now() + 2 * DAY);
+  await T.tick(Date.now() + 2 * DAY);
+  ok(runsOf(h.id).length === 1, "… và chạy đúng một lần", runsOf(h.id));
   const e = await wait("Chờ E");
   const daily = T.updateTask(u.id, e.id, { schedule: { kind: "daily", time: "08:00", tz: HCM } });
   ok(daily.enabled && daily.next_run_at > Date.now() && !daily.wait_since,
