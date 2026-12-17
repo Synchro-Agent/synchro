@@ -10,6 +10,8 @@ import { startCascade } from "../voicecall";
 import { PearlOrb } from "../pearlorb";
 import { tr, locale } from "../i18n";
 import { AGENT_MODELS, AGENT_TEMPLATES } from "../../shared/speech/data";
+import { takeMic, type MicWhy } from "../mic";
+import { flushCalls, queueCall } from "./keep";
 import { LANGS, ago, api, checkMic, del, fmtDur, langLabel, micError, post, useItems, usePlan, type Item, type Voice } from "./client";
 import { ErrBox, Field, ModelPick, Range, Select, Spin, Toggle, VoiceAvatar, VoicePicker } from "./parts";
 import { Head, Split } from "./shell";
@@ -41,7 +43,8 @@ export function AgentTool({ say, sub, setSub, voice: shared }: ToolProps) {
   const [muted, setMuted] = useState(false);
   const [micErr, setMicErr] = useState("");
   const [pick, setPick] = useState(false);
-  const [hist, setHist] = useItems(["call"]);
+  const [again, setAgain] = useState(0);
+  const [hist, setHist] = useItems(["call"], again);
   const [open, setOpen] = useState<{ item: Item; lines: Line[] } | null>(null);
   const conn = useRef<Conn | null>(null);
   const linesRef = useRef<Line[]>([]);
@@ -53,50 +56,93 @@ export function AgentTool({ say, sub, setSub, voice: shared }: ToolProps) {
   const micLv = useRef(0), aiLv = useRef(0);
   const level = useMemo(() => ({ get current() { return Math.max(micLv.current, aiLv.current); }, set current(_v: number) {} }), []);
   const voiceId = c.voiceId || shared?.id || "", voiceName = c.voiceName || shared?.name || "mặc định";
-  useEffect(() => { linesRef.current = lines; scroll.current?.scrollTo({ top: scroll.current.scrollHeight, behavior: "smooth" }); }, [lines]);
+  useEffect(() => { scroll.current?.scrollTo({ top: scroll.current.scrollHeight, behavior: "smooth" }); }, [lines]);
   useEffect(() => {
     if (phase === "idle" || phase === "connecting") return;
     const t = setInterval(() => setSec((s) => { secRef.current = s + 1; return s + 1; }), 1000);
     return () => clearInterval(t);
   }, [phase === "idle" || phase === "connecting"]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => conn.current?.close(), []);
+  const heardRef = useRef(""), capRef = useRef("");
+  // Cuộc gọi đang chạy hay đang nối: hủy ac là micro và kết nối đóng ở bất cứ bước nào, kể cả khi quyền tới muộn.
+  const run = useRef<{ ac: AbortController; free: () => void } | null>(null);
+  const leave = useRef(() => {});
+  leave.current = () => {
+    if (!run.current) return;
+    end();
+    say(linesRef.current.length ? "Đã kết thúc cuộc gọi và tắt micro. Lời thoại nằm trong Lịch sử." : "Đã tắt micro.");
+  };
+  useEffect(() => () => leave.current(), []);
+  // Lời thoại lần trước chưa lên được máy chủ (trang đóng giữa cuộc gọi, mất mạng): lưu nốt khi mở lại công cụ này.
+  useEffect(() => { void flushCalls().then((r) => { if (r.items.length) setAgain((n) => n + 1); }); }, []);
 
-  const end = async (why?: string) => {
-    conn.current?.close(); conn.current = null;
-    setPhase("idle"); setCaption(""); setHeard("");
-    if (why) say(why);
-    const ls = linesRef.current;
-    if (ls.length) {
-      try { const j = await post<{ item: Item }>("live/save", { kind: "call", title: `${c.name} · ${new Date().toLocaleString(locale())}`, lines: ls, seconds: secRef.current, lang: c.lang }); setHist((h) => [j.item, ...(h ?? [])]); } catch {}
-    }
+  const end = (msg?: string, why?: MicWhy) => {
+    const r = run.current;
+    if (!r) return;
+    run.current = null;
+    r.free(); r.ac.abort(); conn.current = null;
+    // Câu đang nói dở lúc gác máy cũng là lời thoại.
+    const rest: Line[] = [];
+    if (heardRef.current) rest.push({ who: "me", text: heardRef.current });
+    if (capRef.current) rest.push({ who: "ai", text: capRef.current });
+    heardRef.current = ""; capRef.current = "";
+    const ls = linesRef.current = [...linesRef.current, ...rest];
+    setLines(ls); setPhase("idle"); setCaption(""); setHeard("");
+    if (msg) say(msg);
+    if (!ls.length) return;
+    const title = `${c.name} · ${new Date().toLocaleString(locale())}`;
+    queueCall({ title, lines: ls, seconds: secRef.current, lang: c.lang });
+    // Trang đang đóng: lần lưu không kịp trả lời, gửi đi rồi gửi lại lần sau sẽ thành hai bản. Để lần mở sau lưu.
+    if (why === "page") return;
+    void flushCalls().then(({ items, error }) => {
+      if (items.length) setHist((h) => [...items, ...(h ?? [])]);
+      if (error && why !== "signout") say(error);
+    });
   };
   const start = async () => {
+    run.current?.ac.abort();
+    const r = { ac: new AbortController(), free: takeMic((why) => end(undefined, why)) };
+    const { signal } = r.ac;
+    run.current = r; linesRef.current = []; heardRef.current = ""; capRef.current = "";
     setLines([]); setSec(0); secRef.current = 0; setPhase("connecting"); setMicErr("");
+    const fail = (m: string) => { run.current = null; r.free(); r.ac.abort(); setPhase("idle"); say(m); };
     // Mở thử micro trước: trình duyệt chặn micro thì báo rõ cách cho phép ngay tại khung gọi, không để nút đứng im.
     const bad = await checkMic();
-    if (bad) { setPhase("idle"); setMicErr(bad); say(bad); return; }
+    if (signal.aborted) return;
+    if (bad) { setMicErr(bad); fail(bad); return; }
     try {
       const s = await post<{ value?: string; url: string; model: string; voice: string; cascade?: boolean }>("agent/session", { model: c.model, voice: voiceId, prompt: c.prompt, lang: c.lang, eagerness: c.eager < 34 ? "low" : c.eager < 67 ? "medium" : "high", interrupt: c.interrupt, maxMin: c.maxMin });
+      if (signal.aborted) return;
       const handlers: RtHandlers = {
         onPhase: setPhase,
-        onCaption: setCaption,
-        onUser: setHeard,
-        onTurn: (u, a) => { setLines((l) => [...l, ...(u ? [{ who: "me" as const, text: u }] : []), { who: "ai" as const, text: a }]); setCaption(""); setHeard(""); },
+        onCaption: (t) => { capRef.current = t; setCaption(t); },
+        onUser: (t) => { heardRef.current = t; setHeard(t); },
+        onTurn: (u, a) => {
+          const l: Line[] = [...linesRef.current, ...(u ? [{ who: "me" as const, text: u }] : [])];
+          l.push({ who: "ai", text: a });
+          linesRef.current = l; heardRef.current = ""; capRef.current = "";
+          setLines(l); setCaption(""); setHeard("");
+        },
         onError: (m) => say(m),
-        onClose: () => void end("Cuộc gọi đã kết thúc"),
+        onClose: () => end("Cuộc gọi đã kết thúc"),
       };
+      const common = {
+        micLevel: micLv, outLevel: aiLv, muted: () => mutedRef.current, barge: () => c.interrupt, greet: c.first, signal,
+      };
+      let x: Conn;
       if (s.cascade || !s.value) {
-        conn.current = await startCascade({ system: c.prompt, greet: c.first, voice: voiceId || undefined, micLevel: micLv, outLevel: aiLv, muted: () => mutedRef.current, barge: () => c.interrupt, maxSeconds: c.maxMin * 60 }, handlers);
+        const voice = voiceId || undefined;
+        x = await startCascade({ ...common, system: c.prompt, voice, maxSeconds: c.maxMin * 60 }, handlers);
       } else {
         if (voiceId && !s.voice) say("Giọng đã chọn chưa dùng được cho Realtime, agent dùng giọng mặc định");
-        conn.current = await startRealtime({ url: s.url, model: s.model, secret: s.value, micLevel: micLv, outLevel: aiLv, muted: () => mutedRef.current, barge: () => c.interrupt, greet: c.first }, handlers);
+        x = await startRealtime({ ...common, url: s.url, model: s.model, secret: s.value }, handlers);
       }
+      if (signal.aborted) x.close(); else conn.current = x;
     } catch (e) {
-      setPhase("idle");
+      if (signal.aborted) return;
       const name = (e as { name?: string } | null)?.name ?? "";
       const m = /^(NotAllowed|NotFound|NotReadable|Security|Overconstrained|Abort)Error$/.test(name) ? micError(e) : (e as Error).message || micError(e);
       if (m === micError(e)) setMicErr(m);
-      say(m);
+      fail(m);
     }
   };
   const view = async (it: Item) => {
@@ -163,7 +209,7 @@ export function AgentTool({ say, sub, setSub, voice: shared }: ToolProps) {
             ) : (
               <>
                 <button className={`sp-round ${muted ? "on" : ""}`} aria-pressed={muted} aria-label={muted ? "Bật micro" : "Tắt micro"} onClick={() => setMuted(!muted)}><I.Mic size={18} /></button>
-                <button className="sp-round end" aria-label="Kết thúc" onClick={() => void end()}><I.X size={18} /></button>
+                <button className="sp-round end" aria-label="Kết thúc" onClick={() => end()}><I.X size={18} /></button>
               </>
             )}
           </div>

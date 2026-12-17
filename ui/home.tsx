@@ -27,6 +27,7 @@ import { readBrowser, stopBrowserRead } from "./browserspeak";
 import { deltaSink } from "./deltasink";
 import { applyEvent, QueueChips, type Queued, type RunEv } from "./worklog";
 import { startScribe, type Scribe } from "./scribe";
+import { openMic, releaseMics, takeMic } from "./mic";
 import type { AuthUser, Providers } from "./auth";
 import { VerifyBanner } from "./verifybanner";
 import { WorkBar, type PageTools } from "./workbar";
@@ -178,22 +179,21 @@ function MicPicker({ say, rec, onMic }: { say: Say; rec: boolean; onMic: () => v
   const [sel, setSel] = usePref("micId", "default");
   const [lvl, setLvl] = useState(0);
   const ref = useClickAway(() => setOpen(false));
-  const stream = useRef<MediaStream | null>(null);
 
-  const stop = useCallback(() => { stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; }, []);
   useEffect(() => {
-    if (!open) { stop(); setLvl(0); return; }
-    let dead = false, raf = 0, ctx: AudioContext | null = null;
+    if (!open) { setLvl(0); return; }
+    let raf = 0;
+    const ac = new AbortController();
     (async () => {
       if (!navigator.mediaDevices?.getUserMedia) { say("Trình duyệt không cho phép truy cập micro"); setOpen(false); return; }
       try {
-        const st = await navigator.mediaDevices.getUserMedia({ audio: sel === "default" ? true : { deviceId: { exact: sel } } });
-        if (dead) { st.getTracks().forEach((t) => t.stop()); return; }
-        stream.current = st;
-        setDevs((await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput"));
-        ctx = new AudioContext();
-        const an = ctx.createAnalyser(); an.fftSize = 512;
-        ctx.createMediaStreamSource(st).connect(an);
+        const audio = sel === "default" ? true as const : { deviceId: { exact: sel } };
+        const mic = await openMic({ audio, rate: 0, signal: ac.signal });
+        const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
+        if (ac.signal.aborted) return;
+        setDevs(list);
+        const an = mic.ctx!.createAnalyser(); an.fftSize = 512;
+        mic.ctx!.createMediaStreamSource(mic.stream).connect(an);
         const buf = new Uint8Array(an.fftSize);
         const tick = () => {
           an.getByteTimeDomainData(buf);
@@ -202,13 +202,15 @@ function MicPicker({ say, rec, onMic }: { say: Say; rec: boolean; onMic: () => v
           raf = requestAnimationFrame(tick);
         };
         tick();
-      } catch {
+      } catch (e) {
+        if (ac.signal.aborted) return;
+        console.warn("[mic] không mở được để đo âm lượng:", (e as Error).message);
         say("Không thể truy cập micro. Hãy cấp quyền cho trình duyệt");
         setOpen(false);
       }
     })();
-    return () => { dead = true; cancelAnimationFrame(raf); ctx?.close(); stop(); };
-  }, [open, sel, say, stop]);
+    return () => { cancelAnimationFrame(raf); ac.abort(); };
+  }, [open, sel, say]);
 
   const cur = devs.find((d) => d.deviceId === sel) ?? devs.find((d) => d.deviceId === "default") ?? devs[0];
   return (
@@ -489,7 +491,13 @@ function PlanNote({ pv }: { pv: ProviderInfo }) {
   return <div className="msub-note msub-plan"><span>{tr("Từ gói của bạn")}</span></div>;
 }
 
-type Rec = { lang: string; interimResults: boolean; continuous: boolean; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onerror: (e: { error: string }) => void; onend: () => void; start: () => void; stop: () => void };
+type Rec = {
+  lang: string; interimResults: boolean; continuous: boolean;
+  onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+  onerror: (e: { error: string }) => void; onend: () => void; start: () => void; stop: () => void; abort: () => void;
+};
+/** Một lần đọc chính tả trong ô soạn tin: Scribe (x) hoặc nhận dạng của trình duyệt (sr). */
+type Dictation = { ac: AbortController; free: () => void; x?: Scribe; sr?: Rec };
 // Lỗi nhận dạng của trình duyệt → một câu cho người dùng. Không có tiếng (no-speech) và bị dừng (aborted) không phải lỗi.
 const REC_ERR: Record<string, string> = { "not-allowed": "Không mở được micro: hãy cho phép Synchro dùng micro", "service-not-allowed": "Trình duyệt đang chặn nhận dạng giọng nói", "audio-capture": "Không tìm thấy micro trên máy này", network: "Nhận dạng giọng nói của trình duyệt cần kết nối mạng", "language-not-supported": "Trình duyệt chưa nhận dạng được ngôn ngữ này" };
 
@@ -527,7 +535,6 @@ const Composer = memo(function Composer(p: {
   const ta = useRef<HTMLTextAreaElement>(null);
   const steerPh = useFitPlaceholder(ta, ["Nhắn thêm: ↵ ghép vào việc đang làm, ⌘↵ gửi sau khi xong", "Nhắn thêm vào việc đang làm…"]);
   const fileIn = useRef<HTMLInputElement>(null);
-  const recRef = useRef<Rec | null>(null);
   const ref = useClickAway(() => { setMenu(false); setSub(null); });
   // Menu + → Kho kỹ năng / Connectors: menu con bên phải (điện thoại: thay chỗ menu chính, có nút quay lại).
   const [sub, setSub] = useState<null | "skills" | "conn" | "access" | "plugins">(null);
@@ -636,8 +643,20 @@ const Composer = memo(function Composer(p: {
     requestAnimationFrame(() => { const el = ta.current; if (el) { el.focus(); el.setSelectionRange(pos, pos); } });
   };
 
+  // Đọc chính tả: dict là lần đang nghe, tail là lần vừa bấm dừng còn chờ câu cuối.
+  const dict = useRef<Dictation | null>(null), tail = useRef<Dictation | null>(null);
+  /** Tắt micro ngay, không nhận thêm chữ nào (chữ đã đọc đang nằm sẵn trong ô soạn và bản nháp). */
+  const hush = useCallback(() => {
+    const d = dict.current;
+    dict.current = null;
+    for (const x of [d, tail.current]) { x?.ac.abort(); x?.sr?.abort(); }
+    tail.current = null;
+    if (d) { d.free(); setRec(false); }
+  }, []);
+  // Rời ô soạn tin (sang mục khác) hay sang đoạn chat khác: người dùng không còn nhìn ô này, micro phải tắt theo.
+  useEffect(() => hush, [p.focusKey, hush]);
   useEffect(() => {
-    if (p.prefill.n) { setV(p.prefill.t); ta.current?.focus(); }
+    if (p.prefill.n) { hush(); setV(p.prefill.t); ta.current?.focus(); }
   }, [p.prefill]);
   // Bấm Mới, mở đoạn chat: gõ được ngay. Bấm Mới khi đang ở trang chủ thì ô nhập không gắn lại nên autoFocus không chạy, chữ gõ từng bị mất.
   // Điện thoại không tự mở bàn phím ảo; đang có hộp thoại thì tiêu điểm thuộc về hộp.
@@ -677,6 +696,8 @@ const Composer = memo(function Composer(p: {
 
   const canSend = !!(v.trim() || files.length);
   const submit = (later = false) => {
+    // Gửi là xong phần đọc: micro còn bật thì câu sau lại đổ chữ đã gửi vào ô soạn.
+    if (canSend) hush();
     // Đang chạy: không ngắt — Enter ghép tin vào việc đang làm, ⌘/Ctrl + Enter xếp hàng gửi sau khi xong.
     if (busy && p.onSteer && v.trim()) { p.onSteer(v.trim(), later); setV(""); return; }
     if (!canSend || busy) return;
@@ -736,33 +757,57 @@ const Composer = memo(function Composer(p: {
   const [vlang] = usePref("vlang", "Vietnamese");
   usePref("uilang", "vi");
   // Nhập bằng giọng nói: ElevenLabs Scribe Realtime (chữ hiện ngay khi nói); chưa có ElevenLabs thì dùng nhận dạng của trình duyệt.
-  const scribeRef = useRef<Scribe | null>(null);
   const mic = async () => {
-    if (rec) { scribeRef.current?.stop(); scribeRef.current = null; recRef.current?.stop(); setRec(false); return; }
+    if (dict.current) {
+      // Bấm dừng: micro tắt ngay, câu cuối về trong chưa tới một giây vẫn vào ô soạn.
+      const d = dict.current;
+      if (!d.x && !d.sr) { hush(); return; }
+      dict.current = null; tail.current = d; d.free(); setRec(false);
+      d.x?.stop(); d.sr?.stop();
+      return;
+    }
+    hush();
+    const d: Dictation = { ac: new AbortController(), free: takeMic(() => hush()) };
+    dict.current = d;
+    const over = () => { if (dict.current === d) { dict.current = null; d.free(); setRec(false); } };
     const lang = VOICE_LANG[vlang] ?? "vi-VN";
     const base = v.trim() ? v.trimEnd() + " " : "";
     let said = "";
     setRec(true);
     try {
       // Không đặt ngôn ngữ: ElevenLabs tự nhận, nói tiếng nào chép tiếng đó (kể cả đổi tiếng giữa chừng).
-      const s = await startScribe({}, {
+      const s = await startScribe({ signal: d.ac.signal }, {
         onPartial: (t) => setV(base + said + t),
         onCommit: (t) => { said += t + " "; setV(base + said); },
         onError: (m) => say(m),
-        onClose: () => { scribeRef.current = null; setRec(false); },
+        onClose: over,
       });
-      if (s) { scribeRef.current = s; return; }
-    } catch { setRec(false); return say("Không mở được micro: hãy cho phép Synchro dùng micro"); }
+      if (d.ac.signal.aborted) return;
+      if (s) { d.x = s; return; }
+    } catch (e) {
+      if (d.ac.signal.aborted) return;
+      console.warn("[mic] không mở được để đọc chính tả:", (e as Error).message);
+      over();
+      return say("Không mở được micro: hãy cho phép Synchro dùng micro");
+    }
     const SR = (window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition;
-    if (!SR) { setRec(false); return say("Trình duyệt này chưa nhập được bằng giọng nói. Hãy dùng Chrome, Edge hoặc Safari, hoặc gõ tin nhắn"); }
+    if (!SR) {
+      over();
+      return say("Trình duyệt này chưa nhập được bằng giọng nói. Hãy dùng Chrome, Edge hoặc Safari, hoặc gõ tin nhắn");
+    }
     const r = new SR();
     // continuous: nghe tiếp qua các khoảng nghỉ, tới khi người dùng bấm dừng (hoặc trình duyệt tự kết thúc).
     r.lang = lang; r.interimResults = true; r.continuous = true;
-    r.onresult = (e) => setV(base + Array.from(e.results).map((x) => x[0].transcript).join(""));
+    r.onresult = (e) => {
+      if (!d.ac.signal.aborted) setV(base + Array.from(e.results).map((x) => x[0].transcript).join(""));
+    };
     r.onerror = (e) => { const m = REC_ERR[e.error]; if (m) say(m); };
-    r.onend = () => setRec(false);
-    recRef.current = r;
-    try { r.start(); } catch { setRec(false); say("Không mở được nhận dạng giọng nói, hãy thử lại"); }
+    r.onend = over;
+    d.sr = r;
+    try { r.start(); } catch (e) {
+      console.warn("[mic] nhận dạng của trình duyệt không chạy:", (e as Error).message);
+      over(); say("Không mở được nhận dạng giọng nói, hãy thử lại");
+    }
   };
   // Thêm tệp vào tin đang soạn; trả lời báo tên thẻ khác tên tệp (đã báo cho người dùng) để người gọi khỏi báo đè.
   const attach = (list: File[]) => {
@@ -2426,10 +2471,18 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     say(missing ? tf("Đã xuất dữ liệu, nhưng tệp thiếu nội dung của {n} đoạn chat (chưa đọc được trên thiết bị này). Tải lại trang rồi xuất lại.", { n: missing }) : "Đã xuất dữ liệu");
   });
+  // Đăng xuất kèm xóa dữ liệu trên máy: tắt micro rồi đưa lời chép, lời thoại chưa lưu vào lịch sử Speech trước.
+  const keepSpeech = () => {
+    releaseMics("signout");
+    return import("./speech/keep").then((m) => m.flushSpeech())
+      .catch((e: Error) => { console.warn("[speech] chưa đưa được lời chép lên máy chủ:", e.message); return 1; });
+  };
   // Xóa phiên trên máy chủ. Mặc định dữ liệu của tài khoản vẫn được giữ trên thiết bị (đã tách theo tài khoản) cho lần đăng nhập sau;
   // clear (hộp đăng xuất: "Xóa dữ liệu trên thiết bị này") xóa mọi khóa u:<uid>:* sau khi đã đẩy lên máy chủ (LogoutConfirm), đăng nhập lại thì tải về.
   const logout = (clear = false) => {
     const uid = userScope();
+    // Trước khi đổi vùng lưu: lời đang chép dở phải nằm lại đúng tài khoản này.
+    releaseMics("signout");
     fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     flushDirty();
     // Đóng kho đoạn chat (xóa thiết bị: đóng ngay vì cơ sở dữ liệu sắp bị xóa và mọi thứ đã lên máy chủ; không thì chờ lần lưu vừa rồi xong).
@@ -2441,6 +2494,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     approvalRef.current?.resolve({ decisions: {} }); setApproval(null);
     setChats([]); setProjects([]); setBanner(true); setModal(null); goNew(); setMe(null);
   };
+  // Phiên hết hạn: màn hình đăng nhập phủ lên và app bên dưới không bấm được, nên không được để micro chạy ngầm ở đó.
+  useEffect(() => { if (expired) releaseMics("signout"); }, [expired]);
   // Giá trị của AppCtx: các hàm ổn định (useEvent), chỉ đổi khi tài khoản đổi; hơn 50 chỗ dùng useApp() không vẽ lại theo từng mẩu chữ đang chảy.
   const logoutEv = useEvent(logout);
   const wipe = useEvent((what: "all" | "chats") => { if (saveT.current) { clearTimeout(saveT.current.t); saveT.current = null; } void wipeChats(); if (what === "all") ls.clear(); else ["chats", "projects", "model", "banner"].forEach((k) => ls.remove(k)); chatSync.wipeAll(chatsRef.current.filter((c) => !c.inc).map((c) => c.id), projects.map((p) => p.id)); setChats([]); setProjects([]); setBanner(true); goNew(); });
@@ -2719,7 +2774,13 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       <Fade show={!!(modal === "upgrade")}><UpgradeModal onClose={() => setModal(null)} say={say} /></Fade>
       <Fade show={!!(modal === "keys")}><ShortcutsModal onClose={() => setModal(null)} /></Fade>
       <Fade show={!!(modal === "logout")}><LogoutConfirm localOnly={modal === "logout" && !cpPage?.sync ? ls.keys().filter((k) => k.startsWith("codeS:")).length : 0}
-        flush={async () => { flushDirty(); const a = await chatSync.flush(); if (!cpPage?.sync) return a; const codeIds = ls.keys().filter((k) => k.startsWith("codeS:")).map((k) => Number(k.slice(6))).filter((n) => Number.isFinite(n)); return a + await flushAllNow(codeIds); }}
+        flush={async () => {
+          flushDirty();
+          const a = await chatSync.flush() + await keepSpeech();
+          if (!cpPage?.sync) return a;
+          const codeIds = ls.keys().filter((k) => k.startsWith("codeS:")).map((k) => Number(k.slice(6)));
+          return a + await flushAllNow(codeIds.filter((n) => Number.isFinite(n)));
+        }}
         onCancel={() => setModal(null)} onOk={(clear) => { setModal(null); logout(clear); }} /></Fade>
       <Fade show={!!(delId !== null)}><Confirm title="Xóa đoạn chat?" text="Đoạn chat sẽ bị xóa khỏi mọi thiết bị, cùng với lịch sử phiên của model, ghi chú trong Bộ não, liên kết chia sẻ, và tệp chỉ đoạn chat này dùng. Bản đã có trong sao lưu của máy chủ mất đi theo vòng xoay, tối đa khoảng 5 tuần. Không hoàn tác được." ok="Xóa" onCancel={() => { setDelId(null); setDelArts(false); }} onOk={() => { if (delId !== null) { if (delArts) void fetch(`/api/artifacts?conv=${delId}`, { method: "DELETE" }).catch(() => {}); removeChat(delId); } setDelId(null); setDelArts(false); say("Đã xóa đoạn chat"); }}><label style={{ display: "flex", gap: 8, alignItems: "center", margin: "0 0 16px", fontSize: 14 }}><input type="checkbox" checked={delArts} onChange={(e) => setDelArts(e.target.checked)} />Xóa cả artifact của đoạn chat này (nếu không, chúng vẫn ở trang Artifacts)</label></Confirm></Fade>
       <Fade show={!!(delProj !== null)}><Confirm title="Xóa dự án?" text="Dự án sẽ bị xóa. Các đoạn chat bên trong vẫn được giữ lại." ok="Xóa" onCancel={() => setDelProj(null)} onOk={() => { setProjects((ps) => ps.filter((x) => x.id !== delProj)); if (delProj !== null) chatSync.forget("project", [delProj]); setChats((cs) => cs.map((c) => (c.project === delProj ? { ...c, project: undefined } : c))); setDelProj(null); say("Đã xóa dự án"); }} /></Fade>

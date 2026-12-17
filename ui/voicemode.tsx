@@ -17,6 +17,7 @@ import { startRealtime, type RtPhase } from "./realtime";
 import { startScribe, type Scribe } from "./scribe";
 import { elSpeed, speakAI, type Speaking } from "./speak";
 import { createVad } from "./vad";
+import { takeMic } from "./mic";
 import { readBrowser, stopBrowserRead } from "./browserspeak";
 import { ACK_DELAY, ackPlan, localBrief, spokenPlan, toSpeech, VI, type Lang } from "./voiceflow";
 
@@ -80,10 +81,19 @@ export function VoiceMode({ onClose, onAsk, onTurn, busy, reply, rate, voice, sa
   const go = (p: Phase) => { phaseRef.current = p; setPhase(p); };
   useSpeakingLevel(mode === "browser" && phase === "speak", aiLv);
   const scribe = useRef<Scribe | null>(null);
+  // Hủy tín hiệu này là mọi micro của chế độ giọng nói tắt ngay, kể cả cái đang chờ người dùng cho phép.
+  const ear = useRef<AbortController | null>(null);
+  const [earN, setEarN] = useState(0);
   const voiceOut = useRef<Speaking | null>(null);
   const stopVoice = () => { voiceOut.current?.stop(); voiceOut.current = null; stopBrowserRead(); };
 
-  const close = () => { setOut(true); job.current?.done?.(""); job.current = null; stopVoice(); recRef.current?.abort(); scribe.current?.stop(); scribe.current = null; rt.current?.close(); rt.current = null; setTimeout(onClose, 220); };
+  const hush = () => {
+    alive.current = false;
+    ear.current?.abort();
+    recRef.current?.abort(); scribe.current = null;
+    stopVoice(); rt.current?.close(); rt.current = null;
+  };
+  const close = () => { setOut(true); job.current?.done?.(""); job.current = null; hush(); setTimeout(onClose, 220); };
 
   // ---- Việc chính (luồng thứ hai) ----
   // Gửi câu hỏi vào khung chat; chế độ trình duyệt thì nói câu xác nhận (ngay nếu là việc cần làm, hoặc khi trả lời lâu hơn 1,2 giây).
@@ -167,12 +177,18 @@ export function VoiceMode({ onClose, onAsk, onTurn, busy, reply, rate, voice, sa
   useEffect(() => {
     alive.current = true;
     let dead = false;
+    const ac = new AbortController();
+    ear.current = ac;
+    const free = takeMic(() => close());
     (async () => {
       const s = await fetch("/api/voice/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voice }) }).then((r) => r.json()).catch(() => ({ fallback: true }));
-      if (dead) return;
+      if (dead || ac.signal.aborted) return;
       if (s.value) {
         try {
-          const conn = await startRealtime({ url: s.url, model: s.model, secret: s.value, micLevel: micLv, outLevel: aiLv, muted: () => mutedRef.current, barge: () => bargeRef.current }, {
+          const conn = await startRealtime({
+            url: s.url, model: s.model, secret: s.value, micLevel: micLv, outLevel: aiLv,
+            muted: () => mutedRef.current, barge: () => bargeRef.current, signal: ac.signal,
+          }, {
             onPhase: (p: RtPhase) => !dead && setPhase((cur) => (cur === "paused" ? cur : p)),
             onCaption: (t) => !dead && setCaption(t),
             onUser: (t) => !dead && setHeard(t),
@@ -186,38 +202,66 @@ export function VoiceMode({ onClose, onAsk, onTurn, busy, reply, rate, voice, sa
             onError: (m) => !dead && say(m),
             onClose: () => !dead && close(),
           });
-          if (dead) { conn.close(); return; }
+          if (dead || ac.signal.aborted) { conn.close(); return; }
           rt.current = conn;
           setMode("rt");
           return;
         // Không nối được hay không có micro: về chế độ trình duyệt, ở đó mới biết có nghe được không và còn cách gõ; không đứng yên ở "Đã tắt micro" với nút micro không làm gì.
-        } catch { if (!dead) { setMode("browser"); setPhase("listen"); } return; }
+        } catch (e) {
+          if (dead || ac.signal.aborted) return;
+          console.warn("[voice] không mở được Eleven Realtime:", (e as Error).message);
+          setMode("browser"); setPhase("listen");
+          return;
+        }
       }
       if (s.error) say(s.error);
       setMode(s.cascade ? "ai" : "browser"); setPhase("listen");
     })();
     const h = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
     window.addEventListener("keydown", h, true);
-    return () => { dead = true; alive.current = false; window.removeEventListener("keydown", h, true); recRef.current?.abort(); scribe.current?.stop(); scribe.current = null; stopVoice(); rt.current?.close(); rt.current = null; };
+    return () => { dead = true; free(); ac.abort(); hush(); window.removeEventListener("keydown", h, true); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Chế độ nối tiếp (Scribe + giọng ElevenLabs) ----
   useEffect(() => {
-    if (mode !== "ai") return;
+    if (mode !== "ai" || !alive.current) return;
     let dead = false;
-    startScribe({ level: micLv }, {
+    const ac = new AbortController(), t0 = Date.now(), off = () => ac.abort();
+    ear.current?.signal.addEventListener("abort", off);
+    startScribe({ level: micLv, signal: ac.signal }, {
       onPartial: (t) => { if (phaseRef.current === "listen") setHeard(t); },
       onCommit: (t, l) => { if (phaseRef.current === "listen" && t.trim()) startJob(t.trim(), undefined, l); },
       onError: (m) => say(m),
+      // Hãng đóng phiên nghe (im lặng lâu): mở phiên mới; vừa mở đã đóng thì nghe bằng trình duyệt, không đứng im.
+      onClose: () => {
+        scribe.current = null;
+        if (dead) return;
+        if (Date.now() - t0 > 5000) setEarN((n) => n + 1); else setMode("browser");
+      },
     }).then((x) => {
-      if (dead) { x?.stop(); return; }
+      if (dead || ac.signal.aborted) return;
       if (!x) { setMode("browser"); return; }
       scribe.current = x;
-    }).catch(() => { if (!dead) setMode("browser"); });
-    return () => { dead = true; scribe.current?.stop(); scribe.current = null; };
-  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
+      x.pause(phaseRef.current !== "listen");
+    }).catch((e: Error) => {
+      if (dead || ac.signal.aborted) return;
+      console.warn("[voice] không mở được Scribe:", e.message);
+      setMode("browser");
+    });
+    return () => { dead = true; ear.current?.signal.removeEventListener("abort", off); off(); scribe.current = null; };
+  }, [mode, earN]); // eslint-disable-line react-hooks/exhaustive-deps
   // Chỉ gửi âm thanh lên khi đang nghe (tránh chép lại chính giọng Synchro đang đọc).
   useEffect(() => { scribe.current?.pause(mode === "ai" && phase !== "listen"); }, [phase, mode]);
+
+  // Đo âm lượng micro; trả về hàm tắt, dùng được ngay cả khi micro còn đang mở.
+  const micMeter = (lv: { current: number }, ready?: () => void) => {
+    const ac = new AbortController(), off = () => ac.abort(), all = ear.current?.signal;
+    all?.addEventListener("abort", off);
+    startMicLevel(lv, 1.5, ac.signal).then(() => ready?.(), (e: Error) => {
+      if (!ac.signal.aborted) console.debug("[voice] không đo được âm lượng micro:", e.message);
+    });
+    return () => { all?.removeEventListener("abort", off); off(); };
+  };
 
   // ---- Chế độ trình duyệt ----
   const listen = () => {
@@ -254,26 +298,26 @@ export function VoiceMode({ onClose, onAsk, onTurn, busy, reply, rate, voice, sa
     if (phase !== "listen") { if (phase === "think" || phase === "work") aiLv.current = 0.08; return; }
     // Đã biết là không nghe được: đọc xong thì quay lại ô gõ, không xin micro và báo lỗi lại sau mỗi câu. Bấm nút micro là thử lại.
     if (micBad.current || !srOf()) { setTyping(true); go("paused"); return; }
-    let stop: (() => void) | null = null, dead = false;
-    startMicLevel(micLv).then((s) => { if (dead) s(); else stop = s; }).catch(() => {});
+    if (!alive.current) return;
+    const off = micMeter(micLv);
     listen();
-    return () => { dead = true; stop?.(); };
+    return off;
   }, [phase, mode, vlang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Nói chen để ngắt (chế độ trình duyệt): đo micro trong lúc đọc, VAD tại chỗ phát hiện người dùng nói trong ~150 ms.
   // Giọng đọc của trình duyệt không đo được nên ngưỡng học theo tiếng vọng nghe thấy lúc mới đọc.
   useEffect(() => {
     if ((mode !== "browser" && mode !== "ai") || phase !== "speak" || !barge) return;
-    let stop: (() => void) | null = null, dead = false, raf = 0;
+    if (!alive.current) return;
+    let dead = false, raf = 0;
     const vad = createVad({ floor: 0.18, calibMs: 500 });
     const mic = { current: 0 };
-    startMicLevel(mic).then((s) => {
-      if (dead) { s(); return; }
-      stop = s;
+    const off = micMeter(mic, () => {
+      if (dead) return;
       const tick = (t: number) => { if (vad.feed(mic.current, t)) { interrupt(); return; } micLv.current = mic.current; raf = requestAnimationFrame(tick); };
       raf = requestAnimationFrame(tick);
-    }).catch(() => {});
-    return () => { dead = true; cancelAnimationFrame(raf); stop?.(); micLv.current = 0; };
+    });
+    return () => { dead = true; cancelAnimationFrame(raf); off(); micLv.current = 0; };
   }, [phase, mode, barge]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ngắt lời: dừng đọc và nghe tiếp. Kết quả của việc đang chờ không đọc nữa (vẫn có trong khung chat).

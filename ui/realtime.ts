@@ -5,6 +5,7 @@
 // xong thì gửi bản tóm tắt về (function_call_output) để model giọng nói đọc.
 import type { LevelRef } from "./voicefx";
 import { createVad } from "./vad";
+import { openMic, tapMic } from "./mic";
 
 export type RtPhase = "connecting" | "listen" | "think" | "speak";
 export type RtHandlers = {
@@ -18,38 +19,45 @@ export type RtHandlers = {
   onClose: () => void;
 };
 
-const WORKLET = `class Cap extends AudioWorkletProcessor { process(i) { const c = i[0] && i[0][0]; if (c) this.port.postMessage(c.slice(0)); return true; } } registerProcessor("cap", Cap);`;
-const DUCK = 0.12, DUCK_WAIT = 900;
+const DUCK = 0.12, DUCK_WAIT = 900, OPEN_MS = 15_000;
 
 const b64 = (bytes: Uint8Array) => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = (s: string) => { const bin = atob(s); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; };
 
-export async function startRealtime(opts: { url: string; model: string; secret: string; micLevel: LevelRef; outLevel: LevelRef; muted: () => boolean; barge?: () => boolean; greet?: string }, h: RtHandlers) {
-  const ctx = new AudioContext({ sampleRate: 24000 });
-  if (ctx.state === "suspended") await ctx.resume();
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
-  const src = ctx.createMediaStreamSource(stream);
+/** signal: nơi gọi rời đi hay gác máy thì hủy; micro và kết nối đóng ngay ở bất cứ bước nào, kể cả đang chờ quyền. */
+export async function startRealtime(opts: {
+  url: string; model: string; secret: string; micLevel: LevelRef; outLevel: LevelRef; muted: () => boolean;
+  barge?: () => boolean; greet?: string; signal?: AbortSignal;
+}, h: RtHandlers) {
+  let end: (why?: string) => void = () => {};
+  const mic = await openMic({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+    rate: 24000, signal: opts.signal,
+    lost: () => end("Micro vừa bị ngắt (bị rút ra hoặc bị chặn quyền)."),
+  });
+  const ctx = mic.ctx!;
+  const src = ctx.createMediaStreamSource(mic.stream);
   const micAn = ctx.createAnalyser(); micAn.fftSize = 512; src.connect(micAn);
-  const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
-  await ctx.audioWorklet.addModule(url);
-  URL.revokeObjectURL(url);
-  const cap = new AudioWorkletNode(ctx, "cap");
-  src.connect(cap);
+  const port = await tapMic(mic, src);
   const outGain = ctx.createGain();
   const outAn = ctx.createAnalyser(); outAn.fftSize = 512;
   outGain.connect(outAn); outAn.connect(ctx.destination);
 
-  const ws = new WebSocket(`${opts.url}?model=${encodeURIComponent(opts.model)}`, ["realtime", "openai-insecure-api-key." + opts.secret]);
+  let ws: WebSocket;
+  try {
+    const proto = ["realtime", "openai-insecure-api-key." + opts.secret];
+    ws = new WebSocket(`${opts.url}?model=${encodeURIComponent(opts.model)}`, proto);
+  } catch (e) { mic.close(); throw e; }
   let open = false, closed = false;
   let pending = new Int16Array(0);
   let playAt = 0;
   const playing = new Set<AudioBufferSourceNode>();
   let aiText = "", userText = "", phase: RtPhase = "connecting";
   const set = (p: RtPhase) => { if (p !== phase) { phase = p; h.onPhase(p); } };
-  const send = (m: object) => { if (open) ws.send(JSON.stringify(m)); };
+  const send = (m: object) => { if (open && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
 
   // Gửi âm thanh micro theo từng đoạn ~100 ms.
-  cap.port.onmessage = (e: MessageEvent<Float32Array>) => {
+  port.onmessage = (e: MessageEvent<Float32Array>) => {
     if (!open || opts.muted()) return;
     const f = e.data, add = new Int16Array(f.length);
     for (let i = 0; i < f.length; i++) add[i] = Math.max(-32768, Math.min(32767, Math.round(f[i] * 32767)));
@@ -95,9 +103,16 @@ export async function startRealtime(opts: { url: string; model: string; secret: 
   };
 
   // Lời chào đầu (Voice Agent): agent nói trước, đúng câu đã cấu hình.
-  ws.onopen = () => { open = true; set("listen"); if (opts.greet?.trim()) send({ type: "response.create", response: { instructions: `Chào người dùng bằng đúng câu sau, không thêm gì khác: "${opts.greet.trim().slice(0, 500)}"` } }); };
+  ws.onopen = () => {
+    open = true; clearTimeout(slow); set("listen");
+    const hi = opts.greet?.trim().slice(0, 500);
+    if (!hi) return;
+    const instructions = `Chào người dùng bằng đúng câu sau, không thêm gì khác: "${hi}"`;
+    send({ type: "response.create", response: { instructions } });
+  };
   ws.onmessage = (ev) => {
     let m: { type: string; delta?: string; transcript?: string; error?: { message?: string }; call_id?: string; name?: string; arguments?: string; item?: { type?: string; call_id?: string; name?: string; arguments?: string } };
+    if (closed) return;
     try { m = JSON.parse(String(ev.data)); } catch { return; }
     switch (m.type) {
       case "input_audio_buffer.speech_started":
@@ -130,13 +145,26 @@ export async function startRealtime(opts: { url: string; model: string; secret: 
         h.onError(m.error?.message ?? "Lỗi kết nối giọng nói"); break;
     }
   };
-  ws.onerror = () => h.onError("Mất kết nối tới máy chủ giọng nói");
-  ws.onclose = () => { if (!closed) h.onClose(); };
+  ws.onerror = () => { if (!closed) h.onError("Mất kết nối tới máy chủ giọng nói"); };
 
   // Mức âm lượng cho hiệu ứng sóng, kèm VAD nói chen khi đang phát.
   const md = new Uint8Array(new ArrayBuffer(micAn.fftSize)), od = new Uint8Array(new ArrayBuffer(outAn.fftSize));
   const vad = createVad({ floor: 0.14 });
   let raf = 0, wasPlaying = false;
+  // Mọi đường kết thúc đi qua đây: gác máy, rời trang, hãng đóng kết nối, rút micro, nối mãi không được.
+  const shut = () => {
+    if (closed) return;
+    closed = true; cancelAnimationFrame(raf); clearTimeout(slow); stopPlayback();
+    opts.signal?.removeEventListener("abort", shut);
+    port.onmessage = null; src.disconnect(); mic.close();
+    if (ws.readyState < WebSocket.CLOSING) ws.close();
+    opts.micLevel.current = 0; opts.outLevel.current = 0;
+  };
+  // Cuộc gọi tự kết thúc: đóng micro ở đây rồi mới báo, không trông vào nơi gọi nhớ đóng hộ.
+  end = (why) => { if (closed) return; shut(); if (why) h.onError(why); h.onClose(); };
+  const slow = setTimeout(() => end("Mất kết nối tới máy chủ giọng nói"), OPEN_MS);
+  ws.onclose = () => end();
+  opts.signal?.addEventListener("abort", shut);
   const rms = (an: AnalyserNode, d: Uint8Array<ArrayBuffer>) => { an.getByteTimeDomainData(d); let s = 0; for (const b of d) s += ((b - 128) / 128) ** 2; return Math.min(1, Math.sqrt(s / d.length) * 4); };
   const tick = () => {
     const now = performance.now();
@@ -153,11 +181,6 @@ export async function startRealtime(opts: { url: string; model: string; secret: 
 
   return {
     interrupt: () => { stopPlayback(); send({ type: "response.cancel" }); set("listen"); },
-    close: () => {
-      closed = true; cancelAnimationFrame(raf); stopPlayback();
-      try { ws.close(); } catch {}
-      cap.port.onmessage = null; src.disconnect(); stream.getTracks().forEach((t) => t.stop()); ctx.close().catch(() => {});
-      opts.micLevel.current = 0; opts.outLevel.current = 0;
-    },
+    close: shut,
   };
 }

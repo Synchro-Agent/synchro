@@ -16,6 +16,8 @@ type Opts = {
   /** Hướng dẫn của agent (tính cách, nhiệm vụ). */
   system: string; greet?: string; voice?: string; speed?: number;
   micLevel: LevelRef; outLevel: LevelRef; muted: () => boolean; barge?: () => boolean; maxSeconds?: number;
+  /** Người gọi rời đi hay gác máy (kể cả khi còn đang chờ quyền micro): đóng hết, không gọi lại gì. */
+  signal?: AbortSignal;
 };
 const VOICE_RULES = `Đây là cuộc trò chuyện bằng giọng nói. Luôn trả lời bằng đúng ngôn ngữ người dùng vừa nói (họ đổi tiếng thì đổi theo).
 Nói tự nhiên như người thật, câu ngắn, thường 1 đến 3 câu; không dùng Markdown, danh sách, bảng, code hay đường dẫn; đọc số và ký hiệu theo cách người ta nói.`;
@@ -30,25 +32,37 @@ export async function startCascade(o: Opts, h: RtHandlers) {
   let out: Speaking | null = null;
   let scribe: Scribe | null = null;
   let stopBarge: (() => void) | null = null;
+  const ear = new AbortController();
   const t0 = Date.now();
 
   const stopVoice = () => { out?.stop(); out = null; stopBarge?.(); stopBarge = null; };
-  const listen = () => { if (closed) return; busy = false; scribe?.pause(o.muted()); h.onPhase("listen"); };
+  const listen = () => {
+    if (closed) return;
+    busy = false;
+    if (scribe) scribe.pause(o.muted()); else void hear();
+    h.onPhase("listen");
+  };
   // Nói chen để ngắt: đo micro trong lúc đọc, người dùng nói thì dừng đọc và nghe tiếp.
   const watchBarge = async (my: number) => {
     if (!o.barge?.()) return;
     const vad = createVad({ floor: 0.18, calibMs: 500 });
     const mic = { current: 0 };
     let raf = 0, dead = false;
-    const stop = await startMicLevel(mic).catch(() => null);
-    if (!stop) return;
+    // Đặt đường tắt TRƯỚC khi mở: câu đọc xong hay gác máy trong lúc micro đang mở thì micro đó vẫn phải đóng.
+    const ac = new AbortController();
+    stopBarge?.();
+    stopBarge = () => { dead = true; cancelAnimationFrame(raf); ac.abort(); };
+    const stop = await startMicLevel(mic, 1.5, ac.signal).catch((e: Error) => {
+      if (!dead) console.warn("[voice] không đo được micro để nói chen:", e.message);
+      return null;
+    });
+    if (!stop || dead) return;
     const tick = (t: number) => {
       if (dead) return;
       if (vad.feed(mic.current, t, o.outLevel.current) && gen === my) { stopVoice(); h.onCaption(""); listen(); return; }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    stopBarge = () => { dead = true; cancelAnimationFrame(raf); stop(); };
   };
   const say = async (text: string) => {
     const my = ++gen;
@@ -113,21 +127,40 @@ export async function startCascade(o: Opts, h: RtHandlers) {
     if (!closed) h.onTurn(text, answer);
   };
 
-  scribe = await startScribe({ level: o.micLevel }, {
+  o.signal?.addEventListener("abort", () => { close(); ear.abort(); }, { once: true });
+  if (o.signal?.aborted) ear.abort();
+  const openEar = () => startScribe({ level: o.micLevel, signal: ear.signal }, {
     onPartial: (t) => { if (!busy && t) h.onUser(t); },
     onCommit: (t) => { if (!busy && !closed && t.trim()) void reply(t.trim()); },
     onError: (m) => h.onError(m),
+    // Hãng đóng phiên nghe (thường vì im lặng lâu lúc đang nghĩ hay đọc): tới lượt nghe thì mở lại.
+    onClose: () => { scribe = null; if (!closed && !busy && !out) void hear(); },
   });
+  let heardAt = Date.now();
+  // Vừa mở lại đã bị đóng, hay không mở lại được: kết thúc cuộc gọi, không đứng ở "Đang nghe" mà không nghe thấy gì.
+  async function hear() {
+    if (Date.now() - heardAt < 5000) { close(true); return; }
+    heardAt = Date.now();
+    const s = await openEar().catch((e: Error) => {
+      if (!closed) console.warn("[voice] không mở lại được phiên nghe:", e.message);
+      return null;
+    });
+    if (closed) return;
+    if (!s) { close(true); return; }
+    scribe = s;
+    s.pause(o.muted() || busy || !!out);
+  }
+  scribe = await openEar();
   if (!scribe) throw new Error("Không mở được nghe bằng ElevenLabs Scribe.");
 
   // self: cuộc gọi tự kết thúc (hết thời lượng) thì báo onClose; nơi dùng tự đóng thì không báo lại.
-  const close = (self = false) => {
+  function close(self = false) {
     if (closed) return;
     closed = true; gen++;
     drop();
-    stopVoice(); scribe?.stop(); scribe = null;
+    stopVoice(); ear.abort(); scribe = null;
     if (self) h.onClose();
-  };
+  }
   if (o.greet?.trim()) { history.push({ role: "assistant", content: o.greet.trim() }); void say(o.greet.trim()); }
   else listen();
 
