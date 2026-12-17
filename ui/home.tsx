@@ -14,6 +14,7 @@ import { projectBrief, stripAppliedNotes, type Rejected } from "../shared/turnct
 import { Boundary, Fade, Menu, Thinking } from "./ui";
 import { chatError, GENERIC_ERR } from "../shared/chaterror";
 import { armDraft, saveDraft, takeDraft } from "./draft";
+import { dropDrafts } from "./formdraft";
 import { Lockup, Mark, SideToggle } from "./brand";
 import { BrandLogo, ModelLogo, ProviderLogo } from "./brands";
 import { lazyView } from "./lazy";
@@ -2435,6 +2436,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     // Đóng kho đoạn chat (xóa thiết bị: đóng ngay vì cơ sở dữ liệu sắp bị xóa và mọi thứ đã lên máy chủ; không thì chờ lần lưu vừa rồi xong).
     void closeChats(clear);
     setUserScope(null); reloadPrefs(); resetCodePrefs(); clearJsonCache(); listAt.current = 0;
+    dropDrafts(uid); // chữ đang gõ dở trong Cài đặt, báo lỗi, Bộ não, Speech: không để lại cho người dùng máy kế tiếp
     if (clear) clearAccountData(uid);
     // Thôi theo dõi các câu trả lời đang chạy (không hủy ở máy chủ: đăng nhập lại thì trang nối vào lượt đó như khi tải lại).
     gens.current.clear(); runs.current.clear(); setRunning(new Set());

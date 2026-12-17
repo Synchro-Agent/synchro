@@ -7,6 +7,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import * as I from "./icons";
 import { useApp } from "./store";
+import { keepDraft, readDraft } from "./formdraft";
 import { getLang, tf, tr, trc } from "./i18n";
 import { apiFetch, statusText as httpText } from "./apierr";
 import { pageBehind, recentErrors } from "./errorreport";
@@ -101,23 +102,39 @@ export function ReportBug({ Toggle }: { Toggle: ToggleT }) {
 }
 
 type Box = { top: number; left: number; width: number; height: number };
+/** Mẫu báo lỗi đang viết dở. shots: số ảnh đã đính kèm; ảnh không giữ được, chỉ để nhắc đính kèm lại. */
+type Kept = { title: string; body: string; steps: string; expected: string; cat: BugCategory | null;
+  sev: BugSeverity; tech: boolean; withChat: boolean; shots: number };
+const KEEP = "bug";
+const LOST = "Synchro đã giữ phần chữ bạn viết dở. Ảnh thì không giữ được, hãy đính kèm lại.";
 
 function BugForm({ Toggle, left, build, images, say, onSent }: { Toggle: ToggleT; left: number; build: string;
   images: boolean; say: (m: string) => void; onSent: (r: BugReport, left: number) => void }) {
   const id = useId();
-  const [title, setTitle] = useState(""), [body, setBody] = useState("");
-  const [steps, setSteps] = useState(""), [expected, setExpected] = useState("");
-  const [cat, setCat] = useState<BugCategory | null>(null), [sev, setSev] = useState<BugSeverity>("minor");
+  // Rời mục để xem lại chỗ đang lỗi rồi quay về thì mẫu còn nguyên (ui/formdraft.ts).
+  const [kept] = useState(() => readDraft<Kept>(KEEP));
+  const [title, setTitle] = useState(kept?.title ?? ""), [body, setBody] = useState(kept?.body ?? "");
+  const [steps, setSteps] = useState(kept?.steps ?? ""), [expected, setExpected] = useState(kept?.expected ?? "");
+  const [cat, setCat] = useState<BugCategory | null>(kept?.cat ?? null);
+  const [sev, setSev] = useState<BugSeverity>(kept?.sev ?? "minor");
   const [picks, setPicks] = useState<Pick[]>([]);
-  const [tech, setTech] = useState(true), [withChat, setWithChat] = useState(false), [peek, setPeek] = useState(false);
+  const [tech, setTech] = useState(kept?.tech ?? true), [withChat, setWithChat] = useState(kept?.withChat ?? false);
+  const [peek, setPeek] = useState(false);
   // drag: vùng phủ "Thả ảnh để đính kèm" trên cả phần thân Cài đặt (đo lúc ảnh bắt đầu được kéo vào cửa sổ).
   const [drag, setDrag] = useState<Box | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState("");
-  const [note, setNote] = useState("");
+  // lost: số ảnh của lần trước chưa đính kèm lại, còn nhắc cho tới khi có ảnh mới.
+  const [lost, setLost] = useState(kept?.shots ?? 0);
+  const [note, setNote] = useState(lost ? tr(LOST) : "");
   const inp = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null), dropRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const picksRef = useRef(picks);
   picksRef.current = picks;
+  useEffect(() => {
+    const some = [title, body, steps, expected].some((x) => x.trim()) || cat || picks.length || lost;
+    keepDraft(KEEP, some ? { title, body, steps, expected, cat, sev, tech, withChat, shots: picks.length || lost }
+      : null);
+  }, [title, body, steps, expected, cat, sev, tech, withChat, picks.length, lost]);
   // Ảnh xem trước dùng URL tạm của trình duyệt: bỏ khi gỡ ảnh và khi rời mục.
   useEffect(() => () => picksRef.current.forEach((p) => p.url && URL.revokeObjectURL(p.url)), []);
 
@@ -143,6 +160,7 @@ function BugForm({ Toggle, left, build, images, say, onSent }: { Toggle: ToggleT
       requestAnimationFrame(() => dropRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
     }
     if (!take.length) return;
+    setLost(0);
     // HEIC: Chrome / Edge không vẽ được nên không tạo ảnh xem trước, ô hiện tên tệp.
     const heic = (f: File) => /heic|heif/i.test(f.type) || /\.(heic|heif)$/i.test(f.name);
     setPicks((p) => [...p, ...take.map((file) => ({ id: String(++pickSeq), file,
@@ -211,6 +229,7 @@ function BugForm({ Toggle, left, build, images, say, onSent }: { Toggle: ToggleT
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || httpText(r.status));
       picks.forEach((p) => p.url && URL.revokeObjectURL(p.url));
+      keepDraft(KEEP, null);
       window.dispatchEvent(new Event(BUGS_CHANGED));
       onSent(j.report as BugReport, Number(j.left) || 0);
     } catch (e) {
@@ -270,7 +289,8 @@ function BugForm({ Toggle, left, build, images, say, onSent }: { Toggle: ToggleT
           </div>
           <p className="br-hint">
             {tf("PNG, JPG, WebP hoặc HEIC, mỗi ảnh tới {mb} MB.", { mb: BUG_LIMITS.maxImageBytes / MB })}{" "}
-            {tr("Máy chủ xóa thông tin vị trí và thiết bị trong ảnh trước khi lưu.")}</p>
+            {tr("Máy chủ xóa thông tin vị trí và thiết bị trong ảnh trước khi lưu.")}
+            {picks.length > 0 && ` ${tr("Rời mục này thì phần chữ được giữ, ảnh phải đính kèm lại.")}`}</p>
         </> : <p className="br-hint br-noimg"><I.InfoCircle size={14} />{tr(IMAGES_VERIFY)}</p>}
         {note && <p className="br-note" role="status">{note}</p>}
       </div>

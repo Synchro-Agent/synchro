@@ -114,6 +114,10 @@ export const BUG_VI2EN: Record<string, string> = {
     "A user just sent a bug report. Open Settings → Bug reports to read it, see the images and reply.",
   "Hãy xác minh email để đính kèm ảnh. Báo lỗi chỉ có chữ vẫn gửi được.":
     "Verify your email to attach images. You can still send a report without them.",
+  "Synchro đã giữ phần chữ bạn viết dở. Ảnh thì không giữ được, hãy đính kèm lại.":
+    "Synchro kept what you were writing. Images can't be kept, so please attach them again.",
+  "Rời mục này thì phần chữ được giữ, ảnh phải đính kèm lại.":
+    "If you leave this section your text is kept, but images need to be attached again.",
   // kéo, dán ảnh
   "Đã thêm {n} ảnh": "Added {n} image|Added {n} images", "Thả ảnh để đính kèm": "Drop images to attach",
   "{n}/{max} ảnh": "{n}/{max} images",

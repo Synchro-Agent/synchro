@@ -7,6 +7,7 @@ import "./styles/bugreport.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as I from "./icons";
 import { useApp } from "./store";
+import { useTextDraft } from "./formdraft";
 import { tf, tr, trc } from "./i18n";
 import { call } from "./adminui";
 import { Dropdown } from "./listbox";
@@ -122,13 +123,13 @@ function Detail({ id, back }: { id: string; back: () => void }) {
   const app = useApp();
   const [r, setR] = useState<BugReport | null>(null);
   const [err, setErr] = useState("");
-  const [reply, setReply] = useState("");
+  const [reply, setReply, dropReply] = useTextDraft(`bug-reply:${id}`, r?.reply ?? "");
   const [busy, setBusy] = useState("");
   useEffect(() => {
     let off = false;
     call<{ report: BugReport }>("GET", `/api/bug-reports/${id}`).then(async ({ report }) => {
       if (off) return;
-      setR(report); setReply(report.reply);
+      setR(report);
       if (report.unread) {
         await call("PATCH", `/api/bug-reports/${id}`, { seen: true });
         changed();
@@ -228,7 +229,9 @@ function Detail({ id, back }: { id: string; back: () => void }) {
             onChange={(e) => setReply(e.target.value)} />
           <div className="br-foot">
             <button type="button" className="btn dark" disabled={!!busy || reply.trim() === r.reply.trim()}
-              onClick={async () => { if (await patch({ reply }, "reply")) app.say(tr("Đã gửi trả lời")); }}>
+              onClick={async () => {
+                if (await patch({ reply }, "reply")) { dropReply(); app.say(tr("Đã gửi trả lời")); }
+              }}>
               {busy === "reply" ? <><Spinner className="br-spin" />Đang gửi…</>
                 : r.reply ? "Cập nhật trả lời" : "Gửi trả lời"}
             </button>
