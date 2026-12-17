@@ -16,6 +16,6 @@ export const POST = engineRoute(async (req, user, cli) => {
 
 // Hủy lượt đăng nhập đang chờ (dừng tiến trình CLI).
 export const DELETE = engineRoute(async (_req, user, cli) => {
-  cancelLogin(cli, user.id);
+  await cancelLogin(cli, user.id);
   return Response.json({ ok: true }, noStore);
 });

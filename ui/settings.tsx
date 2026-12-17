@@ -22,6 +22,7 @@ import { MfaRow } from "./mfaui";
 import { PasskeyRows } from "./passkeyui";
 import type { AuthUser } from "./auth";
 import { OCCUPATIONS, shortName } from "../shared/names";
+import { useTextDraft } from "./formdraft";
 import { setCaps, useCaps } from "./capsclient";
 import { UsageSettings } from "./usageui";
 // Nhỏ và dùng lớp của settings.css: nạp cùng màn Cài đặt (tách riêng thì mất kiểu vì CSS đi theo màn).
@@ -214,13 +215,18 @@ function Account() {
   // Hướng dẫn cho Synchro lưu trên máy chủ (theo tài khoản, mọi thiết bị) và được gửi kèm mọi lượt chat, Synchro Code, giọng nói.
   const [, setSaved0] = usePref("ins", "");
   const server = me?.profile.instructions ?? "";
-  const [ins, setIns] = useState(server);
+  // Đang gõ dở mà đổi mục hay đóng Cài đặt thì quay lại vẫn còn, kèm nút Lưu / Bỏ.
+  const [ins, setIns] = useTextDraft("ins", server);
   const [insBusy, setInsBusy] = useState(false);
-  useEffect(() => { setIns(server); }, [server]);
   const saveIns = () => {
     setInsBusy(true);
     api<{ user: AuthUser }>("POST", "/api/auth/profile", { instructions: ins })
-      .then((r) => { app.setMe(r.user); setSaved0(r.user.profile.instructions ?? ""); setSaved("Instructions saved"); setTimeout(() => setSaved(""), 2000); })
+      .then((r) => {
+        const t = r.user.profile.instructions ?? "";
+        app.setMe(r.user); setSaved0(t);
+        setIns((c) => (c === ins ? t : c)); // gõ thêm trong lúc lưu thì giữ phần vừa gõ
+        setSaved("Instructions saved"); setTimeout(() => setSaved(""), 2000);
+      })
       .catch((e) => app.say(e.message)).finally(() => setInsBusy(false));
   };
   const [saved, setSaved] = useState("");
@@ -245,8 +251,14 @@ function Account() {
     if (!pw || !me) return;
     if (pw.next !== pw.again) { app.say("Passwords do not match!"); return; }
     setBusy(true);
-    try { const r = await api<{ user: AuthUser; signedOut?: number; devices?: number }>("POST", "/api/auth/password", { current: pw.cur, password: pw.next }); app.setMe(r.user); setPw(null); app.say(r.devices ? "Password saved. Other devices were signed out and the Synchro extension must be paired again." : r.signedOut ? "Password saved. Other devices were signed out." : "Password saved"); }
-    catch (e) { app.say((e as Error).message); } finally { setBusy(false); }
+    try {
+      const r = await api<{ user: AuthUser; signedOut?: number; devices?: number }>("POST", "/api/auth/password",
+        { current: pw.cur, password: pw.next, lang: getLang() });
+      app.setMe(r.user); setPw(null);
+      app.say(r.devices
+        ? "Password saved. Other devices were signed out and the Synchro extension must be paired again."
+        : r.signedOut ? "Password saved. Other devices were signed out." : "Password saved");
+    } catch (e) { app.say((e as Error).message); } finally { setBusy(false); }
   };
   const deleteAccount = async () => {
     setBusy(true);
@@ -535,7 +547,7 @@ function Memory() {
   const app = useApp();
   const [st, setSt] = useState<{ items: MemItem[]; cfg: { sens: boolean } } | null>(null);
   const [imp, setImp] = useState(false);
-  const [txt, setTxt] = useState("");
+  const [txt, setTxt, dropTxt] = useTextDraft("memory-import", "");
   const call = async (method: string, body?: unknown, q = "") => {
     try {
       const r = await apiFetch(`/api/memory${q}`, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -579,7 +591,12 @@ function Memory() {
             <div className="codebox cb-copy">{PROMPT}<button className="btn cb-btn" onClick={() => { navigator.clipboard?.writeText(PROMPT); app.say("Prompt copied"); }}>Copy</button></div>
             <p className="d" style={{ margin: "14px 0 8px" }}>2&nbsp; Paste results below to add to Synchro&apos;s memory</p>
             <textarea className="textarea" value={txt} onChange={(e) => setTxt(e.target.value)} placeholder="Paste your memory details here" />
-            <div className="modal-foot"><button className="btn" onClick={() => setImp(false)}>Cancel</button><button className="btn dark" disabled={!txt.trim()} style={!txt.trim() ? { opacity: 0.4 } : undefined} onClick={async () => { const j = await call("POST", { text: txt }); if (j) { app.say(`Added ${j.added ?? 0} memories`); setImp(false); setTxt(""); } }}>Add to memory</button></div>
+            <div className="modal-foot"><button className="btn" onClick={() => setImp(false)}>Cancel</button><button
+              className="btn dark" disabled={!txt.trim()} style={!txt.trim() ? { opacity: 0.4 } : undefined}
+              onClick={async () => {
+              const j = await call("POST", { text: txt });
+              if (j) { app.say(`Added ${j.added ?? 0} memories`); setImp(false); setTxt(""); dropTxt(); }
+            }}>Add to memory</button></div>
           </div>
         </div>
       </Fade>

@@ -3,6 +3,7 @@ import { deckFromText, exportDeckPptx, type DeckInput } from "../../../../server
 import { getArtifactByIdent } from "../../../../server/artifactstore";
 import { capsState } from "../../../../server/caps";
 import { getRun } from "../../../../server/runs";
+import { keptText } from "../../../../server/tasks";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,7 +29,7 @@ export const POST = handle(async (req: Request) => {
     const last = row?.versions[row.versions.length - 1];
     if (row && last) deck = { type: row.type, content: last.content, title: row.title };
   } else if (typeof body.identifier === "string" && typeof body.run === "string") {
-    const text = (getRun(body.run, user.id)?.result as { text?: unknown } | null)?.text;
+    const text = (getRun(body.run, user.id)?.result as { text?: unknown } | null)?.text ?? keptText(user.id, body.run);
     if (typeof text === "string") deck = deckFromText(text, body.identifier);
   }
   if (!deck) return Response.json({ error: "Thiếu dữ liệu bản trình bày." }, { status: 400 });

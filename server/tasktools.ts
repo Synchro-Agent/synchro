@@ -4,11 +4,46 @@
 // Model gọi autopilot_propose; Synchro tự gửi đề xuất trang web / công cụ khi chốt chặn cần hỏi. Người dùng duyệt thì
 // automate.ts làm.
 import "server-only";
+import crypto from "node:crypto";
 import path from "node:path";
 import { currentRun } from "./runs";
 import { getSkill, isAllowed, parseSkillMd } from "./skillstore";
 import { propose, TaskError, type BrowserPref, type TaskCtx } from "./tasks";
-import type { Ask } from "./approvals";
+import { isBrowserTool } from "./browsertools";
+import { readOnlyCmd, type Ask } from "./approvals";
+
+// Lệnh chỉ đụng tới workspace của việc (cài gói, kiểm thử, biên dịch, git ở máy, chép tệp): làm lại không hại gì.
+const PM = "(?:npm|pnpm|yarn|bun)";
+const LOCAL_CMD = new RegExp("^(?:" + [
+  "cd|mkdir|touch|cp|mv|rm|chmod|ln|sed|awk|tar|unzip|zip|true|test|export|set|sleep|tsc|eslint|prettier|jest|vitest",
+  "pytest|ruff|mypy|black|make (?:test|build|lint)|go (?:test|build|vet|fmt|mod)|cargo (?:test|build|check|fmt|clippy)",
+  "git (?:add|commit|checkout|switch|branch|fetch|pull|clone|init|config|merge|stash|restore|reset|rebase|rm|mv|tag)",
+  `${PM} (?:i|ci|install|add|t|test|run (?:test|lint|build|typecheck|check|format)(?::[\\w-]+)?)`,
+  "npx (?:--yes )?(?:tsc|eslint|prettier|jest|vitest|playwright test)",
+  "(?:pip3?|python3? -m pip) install|python3? -m pytest",
+].join("|") + ")(?=\\s|$)");
+/** Bỏ chữ trong ngoặc kép / đơn trước khi tách lệnh: lời nhắn commit có ";" không phải là lệnh thứ hai. Chữ có thay thế
+ *  lệnh thì giữ lại, vì phần đó được chạy thật. */
+const bare = (cmd: string) => cmd.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, (q) => (/^"[^]*(?:\$\(|`)/.test(q) ? q : "''"));
+/** Lời gọi công cụ của Synchro Code có thể đã tác động ra ngoài workspace (đẩy code, gửi dữ liệu, chạy chương trình
+ *  không rõ làm gì, bấm trên trang thật). Không nhận ra lệnh thì coi là có: thà để người dùng bấm Chạy lại còn hơn gửi
+ *  một lá thư hai lần. */
+export function outsideWork(name: string, input: Record<string, unknown>): boolean {
+  if (name === "git_push" || name === "create_pull_request") return true;
+  if (isBrowserTool(name)) return !READ_PAGE.has(name);
+  if (name !== "bash") return false;
+  const cmd = bare(String(input.command ?? ""));
+  if (/\$\(|`|<\(|\/dev\/tcp/.test(cmd)) return true;
+  return cmd.split(/&&|\|\||[;|&\n]/).map((x) => x.replace(/\d?>&?\d?/g, " ").trim()).filter(Boolean)
+    .some((x) => !readOnlyCmd(x) && !LOCAL_CMD.test(x));
+}
+// Thao tác trình duyệt chỉ mở và đọc trang.
+const READ_PAGE = new Set([
+  "browser_navigate", "browser_read", "browser_text", "browser_find", "browser_screenshot", "browser_scroll",
+  "browser_wait", "browser_tabs", "browser_console", "browser_downloads",
+]);
+/** Khóa chống đề xuất trùng tính trên toàn bộ nội dung: hai thư cùng người nhận và cùng lời mở đầu vẫn là hai thư. */
+const digest = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
 
 /** Thông tin việc tự động trong nội dung gửi bộ chạy chat (chỉ tasks.ts đặt; /api/llm bỏ trường này khỏi yêu cầu của trình duyệt). */
 export function taskOf(body: Record<string, unknown>): TaskCtx | null {
@@ -124,7 +159,8 @@ export function queueAsk(uid: string, t: TaskCtx, a: Ask) {
   if (a.kind === "site") return queueSite(uid, t, a.host ?? "", a.detail ?? "");
   const what = a.kind === "bash" ? `Chạy lệnh trong workspace của việc tự động:\n\n\`\`\`\n${a.detail}\n\`\`\`` : `${a.title} trong workspace của việc tự động. Nội dung:\n\n${a.detail}`;
   try {
-    propose(uid, { task: t.id, run: currentRun(), kind: "action", key: `ask:${a.key}:${a.detail.slice(0, 200)}`, title: a.title, summary: a.kind === "bash" ? `\`${a.detail.split("\n")[0].slice(0, 300)}\`` : a.title,
+    propose(uid, { task: t.id, run: currentRun(), kind: "action", key: `ask:${a.key}:${digest(a.detail)}`, title: a.title,
+      summary: a.kind === "bash" ? `\`${a.detail.split("\n")[0].slice(0, 300)}\`` : a.title,
       payload: { instructions: `${what}\n\nLàm đúng việc trên rồi báo kết quả.`, allow: [a.key] } });
   } catch {}
 }
@@ -132,7 +168,9 @@ export function queueAsk(uid: string, t: TaskCtx, a: Ask) {
 export function queueTool(uid: string, t: TaskCtx, c: { name: string; input: R }, meta: { connector: string; title: string }) {
   const input = JSON.stringify(c.input ?? {});
   try {
-    const r = propose(uid, { task: t.id, run: currentRun(), kind: "tool", key: `tool:${c.name}:${input.slice(0, 200)}`, title: `${meta.connector}: ${meta.title}`, summary: input.length > 1500 ? input.slice(0, 1500) + "…" : input, payload: { tool: c.name, input: c.input ?? {}, connector: meta.connector } });
+    const r = propose(uid, { task: t.id, run: currentRun(), kind: "tool", key: `tool:${c.name}:${digest(input)}`,
+      title: `${meta.connector}: ${meta.title}`, summary: input.length > 1500 ? input.slice(0, 1500) + "…" : input,
+      payload: { tool: c.name, input: c.input ?? {}, connector: meta.connector } });
     if (r.dup) return "Đề xuất dùng công cụ này với đúng tham số đó đã có trong mục Cần duyệt của Autopilot.";
     return "Công cụ này để chế độ hỏi trước mỗi lần dùng. Synchro đã gửi yêu cầu duyệt vào mục Cần duyệt của Autopilot"
       + " (người dùng duyệt thì Synchro gọi công cụ với đúng tham số này). Không thử lại; làm tiếp phần còn lại và ghi"

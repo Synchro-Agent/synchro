@@ -21,9 +21,14 @@ export const POST = handle(async (req) => {
       ...(typeof b.cfg.autoIns === "boolean" ? { autoIns: b.cfg.autoIns } : {}),
     });
   }
-  // Nhập: mỗi dòng (hoặc mỗi gạch đầu dòng) là một mục.
-  const raw = Array.isArray(b.items) ? b.items : typeof b.text === "string" ? b.text.split(/\n+/) : [];
-  const items = raw.filter((x): x is string => typeof x === "string").map((x) => x.replace(/^\s*[-*•\d.)]+\s*/, "").trim()).filter(Boolean).slice(0, 200);
+  // Nhập: mỗi dòng là một mục, bỏ dấu danh sách ở đầu dòng. Dấu phải có khoảng trắng theo sau: "18 tuổi",
+  // "2007 là…", "3.5 triệu" là nội dung, cắt số đi thì điều được nhớ thành sai. Dòng không có chữ hay số nào
+  // ("---") thì bỏ. Mục tự thêm (items) giữ như đã gõ.
+  const bare = (x: string) => x.replace(/^\s*(?:[-*•]|\d{1,3}[.)])\s+/, "");
+  const raw: unknown[] = Array.isArray(b.items) ? b.items : typeof b.text === "string"
+    ? b.text.split(/\n+/).map(bare).filter((x) => /[\p{L}\p{N}]/u.test(x)) : [];
+  const items = raw.filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean)
+    .slice(0, 200);
   const added = items.length ? addMemory(user.id, items, typeof b.text === "string" ? "import" : "manual") : [];
   return Response.json({ items: listMemory(user.id), cfg: memCfg(user.id), added: added.length });
 });

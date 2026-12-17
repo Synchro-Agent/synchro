@@ -6,9 +6,11 @@ import { isAway } from "../clickaway";
 import * as I from "../icons";
 import { Dropdown } from "../listbox";
 import { usePref } from "../store";
+import { keepDraft, readDraft } from "../formdraft";
 import { tf, tr } from "../i18n";
 import { DISTANCES, FX_VI, MODEL_NOTE, RECOMMENDED, STARTERS, TAG_GROUPS, creditRate, estCredits, stripTags, tagsOk } from "../../shared/speech/data";
-import { ago, del, fmtNum, on, post, useDicts, useEffectsCatalog, useItems, useMyVoices, usePlan, type Item, type Voice } from "./client";
+import { ago, api, del, fmtNum, on, post, useDicts, useEffectsCatalog, useItems, useMyVoices, usePlan,
+  type Item, type Voice } from "./client";
 import { ErrBox, Field, ModelPick, Player, Range, Seg, Select, Spin, Toggle, VoiceAvatar, VoiceChip, VoicePicker } from "./parts";
 import { Group, Head, Split } from "./shell";
 import type { ToolProps } from "./view";
@@ -18,6 +20,8 @@ import { PageBar, usePage } from "../pager";
 
 type Line = { id: number; sp: number; text: string };
 type Fx = { filter?: string; space?: string; noise?: string; distance?: string };
+type Kept = { text: string; sub: string; lines?: Line[]; speakers?: (Voice | null)[] };
+const KEEP = "tts";
 type DictSel = { id: string; version: string; name: string };
 const NORM: [string, string][] = [["auto", "Tự động"], ["on", "Luôn chuẩn hóa"], ["off", "Giữ nguyên"]];
 const FX_KINDS: { k: keyof Fx; label: string; hint: string }[] = [
@@ -32,10 +36,14 @@ export function TTS({ say, sub, setSub, go, draft, auto, voice: shared, setVoice
   const mine = useMyVoices();
   const dlgOk = on(plan, "dialogue");
   const mode = sub === "dialogue" && dlgOk ? "dialogue" : "single";
-  const [text, setText] = useState(draft);
+  // Phần đang soạn giữ qua việc đổi công cụ, đổi mục và tải lại trang (ui/formdraft.ts). Văn bản vừa gửi từ trang
+  // chính thì được ưu tiên.
+  const [kept] = useState(() => readDraft<Kept>(KEEP));
+  const [text, setText] = useState(draft || kept?.text || "");
   const voice = shared;
-  const [speakers, setSpeakers] = useState<(Voice | null)[]>([]);
-  const [lines, setLines] = useState<Line[]>([{ id: 1, sp: 0, text: "" }, { id: 2, sp: 1, text: "" }]);
+  const [speakers, setSpeakers] = useState<(Voice | null)[]>(kept?.speakers ?? []);
+  const [lines, setLines] = useState<Line[]>(
+    kept?.lines ?? [{ id: 1, sp: 0, text: "" }, { id: 2, sp: 1, text: "" }]);
   const [pick, setPick] = useState<null | "main" | number>(null);
   const [panel, setPanel] = useState<"set" | "hist">("set");
   const models = plan?.tts ?? [];
@@ -65,6 +73,12 @@ export function TTS({ say, sub, setSub, go, draft, auto, voice: shared, setVoice
   const focusLine = useRef<number | null>(null);
   // Hội thoại: hai người nói mặc định là hai giọng đầu tiên của tài khoản.
   useEffect(() => { if (mine?.length && !speakers.length) setSpeakers([mine[0], mine[1] ?? mine[0]]); }, [mine]); // eslint-disable-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!sub && !draft && kept?.sub === "dialogue") setSub("dialogue"); }, []);
+  useEffect(() => {
+    const talk = lines.some((l) => l.text.trim());
+    keepDraft(KEEP, text.trim() || talk ? { text, sub: mode, ...(talk ? { lines, speakers } : {}) } : null);
+  }, [text, lines, speakers, mode]);
   const chars = mode === "single" ? text.length : lines.reduce((n, l) => n + l.text.length, 0);
   // Ước tính theo bảng giá thật của model đang chọn (shared/speech/data.ts creditRate: Eleven v4 0,4, Flash / Turbo 0,5 credit mỗi ký tự).
   const cost = mode === "single" ? estCredits(m, text) : lines.reduce((n, l) => n + estCredits(m, l.text), 0);
@@ -126,15 +140,26 @@ export function TTS({ say, sub, setSub, go, draft, auto, voice: shared, setVoice
   const remove = async (it: Item) => {
     try { await del("items", it.id); setHist((h) => h?.filter((x) => x.id !== it.id) ?? null); setResults((r) => r.filter((x) => x.id !== it.id)); } catch (e) { say((e as Error).message); }
   };
-  const reuse = (it: Item) => {
-    const mt = it.meta as { text?: string; voice?: string; model?: string; lines?: { text: string; voice_id: string }[] };
+  const reuse = async (it: Item) => {
+    const mt = it.meta as {
+      text?: string; more?: boolean; chars?: number; voice?: string; model?: string;
+      lines?: { text: string; voice_id: string }[];
+    };
+    let full = mt.text ?? "";
+    if (mt.more) {
+      // Danh sách chỉ có phần đầu của văn bản dài: lấy bản đủ. Không lấy được thì giữ nguyên ô soạn, không dán nửa bài.
+      try { full = (await api<{ data: { text: string } | null }>(`items?id=${it.id}`)).data?.text ?? full; }
+      catch (e) { say((e as Error).message); return; }
+    } else if (it.kind === "tts" && full && (mt.chars ?? 0) > full.length) {
+      say(tf("Bản đọc cũ này chỉ còn lưu {n} ký tự đầu.", { n: fmtNum(full.length) }));
+    }
     if (it.kind === "dialogue" && mt.lines) {
       const ids = [...new Set(mt.lines.map((l) => l.voice_id))];
       setSpeakers(ids.map((id) => mine?.find((v) => v.id === id) ?? null));
       setLines(mt.lines.map((l, i) => ({ id: Date.now() + i, sp: ids.indexOf(l.voice_id), text: l.text })));
       setSub("dialogue");
     } else {
-      setText(mt.text ?? ""); setSub("single");
+      setText(full); setSub("single");
       const v = mine?.find((x) => x.id === mt.voice); if (v) setShared(v);
     }
     if (mt.model) setModel(mt.model);
@@ -208,7 +233,9 @@ export function TTS({ say, sub, setSub, go, draft, auto, voice: shared, setVoice
               <div className="sp-hrow-t">{bkH.on && <BulkCheck on={bkH.has(h)} />}<VoiceAvatar v={{ id: String(h.meta.voice ?? h.id) }} size={18} /><b data-notr>{h.kind === "dialogue" ? "Hội thoại" : String(h.meta.voiceName || "Giọng")}</b><span className="sp-muted">{String(h.meta.modelName ?? "")} · {ago(h.createdAt)}</span></div>
               <p data-notr>{h.title}</p>
               <Player src={h.url} dl={h.url} label={h.title} />
-              {!bkH.on && <div className="sp-hrow-a"><button className="sp-link" onClick={() => reuse(h)}>Dùng lại văn bản và giọng</button><button className="icon-btn" aria-label="Xóa" onClick={() => remove(h)}><I.Trash size={14} /></button></div>}
+              {!bkH.on && <div className="sp-hrow-a"><button className="sp-link"
+                onClick={() => void reuse(h)}>Dùng lại văn bản và giọng</button><button
+                className="icon-btn" aria-label="Xóa" onClick={() => remove(h)}><I.Trash size={14} /></button></div>}
             </div>
           ))}
           <PageBar pg={pgH} compact />

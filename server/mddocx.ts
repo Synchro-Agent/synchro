@@ -6,6 +6,8 @@ import type { DocBlock, Run } from "../ui/htmlblocks";
 const FONT = "Calibri", MONO = "Consolas";
 // A4, lề 2,54 cm: vùng chữ 9026 twip (dùng chung cho độ rộng bảng, ảnh tối đa ~ 600 px).
 const TEXT_W = 9026, IMG_W = 600;
+// Vùng chữ cao ~ 930 px: sơ đồ dọc dài hơn một trang thì thu cả hình cho vừa, Word không ngắt ảnh sang trang sau.
+const IMG_H = 880;
 const HEAD = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4, HeadingLevel.HEADING_5, HeadingLevel.HEADING_6];
 const LINE = { style: BorderStyle.SINGLE, size: 4, color: "BBBBBB" };
 const str = (v: unknown, max = 200_000) => (typeof v === "string" ? v.slice(0, max) : "");
@@ -22,7 +24,8 @@ function runs(list: unknown) {
   });
 }
 // Ảnh: chỉ nhận ảnh nhúng; webp, gif đổi sang PNG vì Word không đọc được hết. Rộng hơn vùng chữ thì thu lại.
-async function image(src: string): Promise<Paragraph | null> {
+// wide: bề rộng tự nhiên khi ảnh được dựng nét hơn cỡ hiện (biểu đồ, sơ đồ).
+async function image(src: string, wide?: number): Promise<Paragraph | null> {
   const m = /^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/.exec(src);
   if (!m) return null;
   try {
@@ -32,7 +35,8 @@ async function image(src: string): Promise<Paragraph | null> {
     if (!meta.width || !meta.height) return null;
     const jpg = m[1] === "jpeg" || m[1] === "jpg";
     if (!jpg && m[1] !== "png") data = await sharp(data).png().toBuffer();
-    const w = Math.min(meta.width, IMG_W), h = Math.round((meta.height * w) / meta.width);
+    const own = Number(wide) > 0 ? Number(wide) : meta.width, ratio = meta.height / meta.width;
+    const w = Math.max(1, Math.round(Math.min(own, IMG_W, IMG_H / ratio))), h = Math.max(1, Math.round(w * ratio));
     return new Paragraph({ spacing: { before: 80, after: 120 }, children: [new ImageRun({ type: jpg ? "jpg" : "png", data, transformation: { width: w, height: h } })] });
   } catch { return null; }
 }
@@ -65,7 +69,7 @@ export async function blocksToDocx(blocks: DocBlock[], title: string): Promise<B
         break;
       }
       case "img": {
-        const p = await image(str(b.src, 40_000_000));
+        const p = await image(str(b.src, 40_000_000), b.w);
         if (p) children.push(p);
         else if (str(b.alt)) children.push(new Paragraph({ children: [new TextRun({ text: str(b.alt), italics: true })] }));
         break;

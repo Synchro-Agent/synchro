@@ -64,7 +64,8 @@ const runNow = async (body = { action: "run" }) => {
   for (let i = 0; i < 240 && v?.running; i++) { await sleep(250); v = await view(); }
   return { s: r.s, started: r.j?.running, v };
 };
-const chat = (text) => owner("POST", "/api/llm", { model: "sub-claude/sonnet", messages: [{ role: "user", content: text }], skills: true });
+const chat = (text, extra = {}) => owner("POST", "/api/llm", { model: "sub-claude/sonnet", messages: [{ role: "user", content: text }],
+  skills: true, ...extra });
 const resetBin = () => {
   for (const f of fs.readdirSync(path.join("tools", "mock-cli"))) { const d = path.join(BIN, f); fs.rmSync(d, { force: true }); fs.copyFileSync(path.join("tools", "mock-cli", f), d); fs.chmodSync(d, 0o755); }
   for (const f of fs.readdirSync(BIN)) if (f.endsWith(".synchro-prev") || f.endsWith(".synchro-new")) fs.rmSync(path.join(BIN, f), { force: true });
@@ -139,9 +140,10 @@ try {
 
   console.log("3. Lượt chat thật với bản mới");
   {
-    const r = await chat("chào bản mới");
+    // Chỉ lượt có công cụ của Synchro được tính là chạy tốt: bản CLI chặn công cụ vẫn trả lời được câu chào ở đường nhanh
+    // và việc nền không công cụ (đặt tên đoạn chat), nên noFast buộc lượt này mở cầu nối công cụ như một lượt làm việc thật.
+    const r = await chat("chào bản mới", { noFast: true });
     ok(r.s === 200 && r.j?.via === "claude", "chat bằng gói Claude chạy trên bản mới", r.j);
-    // ≥ 1: lượt nền (đặt tên đoạn chat) chạy bằng cùng bản cũng được tính, có thể xong trước hoặc sau lúc đọc.
     ok((row(await view(), "claude")?.probation?.ok ?? 0) >= 1, "lượt chạy được tính vào thời gian theo dõi", row(await view(), "claude"));
   }
 
@@ -193,15 +195,15 @@ try {
     ok(CU.pickRelease(time, "2.1.312", now, 72 * 3_600_000) === "2.1.311" && CU.pickRelease(time, "2.1.312", now, 10 * 3_600_000) === "2.1.312" && CU.pickRelease({ "1.0.0": ago(1) }, "1.0.0", now, 72 * 3_600_000) === null,
       "npm: bản mới nhất đã ra đủ 72 giờ (bỏ bản vừa ra, bản -beta / -rc, bản lạ vượt thẻ latest)", CU.pickRelease(time, "2.1.312", now, 72 * 3_600_000));
     // Lượt lỗi đăng nhập của một thành viên (đăng nhập gói của riêng họ hết hạn) không làm cả máy chủ trả về bản trước.
-    const probe = (loginOk) => { if (globalThis.__synchroCliUpdate) globalThis.__synchroCliUpdate.st = null; AS.setSetting("cli_update", JSON.stringify({ on: true, clis: { claude: { active: null, prev: null, probation: { since: Date.now(), ok: 0, fail: 0, errors: [], loginOk, authUsers: [] }, bad: [], last: null } } })); };
+    if (globalThis.__synchroCliUpdate) globalThis.__synchroCliUpdate.st = null;
+    const probation = { since: Date.now(), ok: 0, fail: 0, errors: [] };
+    AS.setSetting("cli_update", JSON.stringify({ on: true,
+      clis: { claude: { active: null, prev: null, probation, bad: [], last: null } } }));
     const fails = () => JSON.parse(AS.getSetting("cli_update", "{}")).clis?.claude?.probation?.fail;
-    probe(false);
-    for (let i = 0; i < 4; i++) CU.noteCliOutcome("claude", false, "auth expired", { uid: "u-het-han", auth: true });
-    ok(fails() === 1, "một tài khoản đăng nhập hết hạn gửi 4 lượt: chỉ tính 1 lượt lỗi", fails());
-    ok(CU.classifyTurn({ status: 409, json: { detail: "x", relogin: "claude" } }) === false, "lỗi đăng nhập vẫn là lượt lỗi khi chưa xác nhận được đăng nhập");
-    probe(true);
-    for (const uid of ["a", "b", "c"]) CU.noteCliOutcome("claude", false, "auth expired", { uid, auth: true });
-    ok(fails() === 0, "bản mới đã đọc được đăng nhập sẵn có khi kiểm tra: lỗi đăng nhập của từng người không tính", fails());
+    for (const uid of ["a", "a", "b", "c"]) CU.noteCliOutcome("claude", false, "auth expired", { uid, auth: true });
+    ok(fails() === 0, "đăng nhập hết hạn của từng người không bao giờ tính cho bản CLI mới", fails());
+    ok(CU.classifyTurn({ status: 409, json: { detail: "x", relogin: "claude" } }) === null,
+      "lượt lỗi đăng nhập không phải lượt lỗi của CLI");
     CU.noteCliOutcome("claude", false, "CLI chết", { uid: "a" });
     ok(fails() === 1, "lỗi do chính CLI (chết, không phản hồi) vẫn tính", fails());
 

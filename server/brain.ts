@@ -12,8 +12,10 @@
 import "server-only";
 import crypto from "node:crypto";
 import { db, forgetProfile, getUser, setInstructions, type UserRow } from "./authstore";
-import { forgetCliMemory } from "./ai/cli_auth";
-import { NO_CHEAP, oneShot, quickCall, usableModels } from "./ai/anymodel";
+import { forgetCliMemory, loginTime } from "./ai/cli_auth";
+import { NO_CHEAP, oneShot, PLANS_PAUSED, quickCall, usableModels } from "./ai/anymodel";
+import { bgHalted, clearPause, markPause, pausedUsers, pauseInfo } from "./ai/bgpause";
+import { looseObject } from "./loosejson";
 // Vòng học là một vòng tuần tự chung cho mọi người (g.__brainBusy): chờ 5 phút chỗ của một tài khoản đang bận là bắt tất cả cùng chờ. Chờ ngắn thôi, hết hạn thì chuyển người khác, nhịp sau làm lại, không tính là lỗi.
 const BRAIN_WAIT_MS = Number(process.env.SYNCHRO_BRAIN_WAIT_MS) || 20_000;
 const bgOpts = (maxTokens: number) => ({ maxTokens, job: "brain", bg: true, maxWaitMs: BRAIN_WAIT_MS });
@@ -22,9 +24,10 @@ import { splitArtifacts } from "../shared/artifacts";
 import { chatGone } from "./chatstore";
 import { sideModel, tierOf, vendorOf } from "./router";
 import { registerMemStat } from "./memstat";
-import { onTick } from "./tasks";
+import { addNotice, onTick } from "./tasks";
 import { dropVecs, minCos, queueEmbed, registerVecSource, rrf, sweepVecs, vagueCos, vecQuery } from "./vecstore";
-import { subCli } from "./ai/subs";
+import { SUB, subCli } from "./ai/subs";
+import { CLIS, type Cli } from "./ai/cli_runtime";
 
 export type NoteKind = "hub" | "about" | "model" | "chat" | "code" | "topic" | "entity" | "map" | "index" | "log" | "skill" | "connector" | "note" | "daily" | "rule";
 type Row = { id: string; user_id: string; kind: NoteKind; title: string; tkey: string; conv: string | null; body: string; props: string; created_at: number; updated_at: number };
@@ -37,7 +40,8 @@ type Props = {
   gist?: string; points?: string[]; decisions?: string[]; tasks?: string[]; topics?: string[]; entities?: string[]; related?: string[];
   importance?: number; distilledAt?: number; /** Số tin của người dùng lúc chưng cất gần nhất. */ distilledTurns?: number; userNote?: string; overview?: string; focus?: string[]; desc?: string; auto?: boolean;
   /** Tên khác của ghi chú: liên kết và chỗ nhắc tên đều nhận. */ aliases?: string[];
-  /** Việc đã xong (Bảng → Việc dang dở). */ done?: string[]; pinned?: boolean; day?: string;
+  /** Việc đã xong (Bảng → Việc dang dở). */ done?: string[]; pinned?: boolean;
+  /** Ngày "YYYY-MM-DD" ở nơi người dùng đang ở lúc tạo (đoạn chat), hoặc ngày của nhật ký. */ day?: string;
   /** Trang chủ đề / tên riêng: tóm lược, các điều đã biết, loại tên riêng, bản đồ chứa nó, cần biên soạn lại. */
   summary?: string; facts?: Fact[]; etype?: string; up?: string; stale?: boolean;
   /** Về bạn: chân dung và các điều biết về người dùng theo nhóm. */ portrait?: string; profile?: ProfileFact[];
@@ -114,11 +118,11 @@ function put(uid: string, n: { kind: NoteKind; title: string; body: string; prop
   return parse(d.prepare("SELECT * FROM brain_notes WHERE id = ?").get(id) as Row);
 }
 /** Tiêu đề chưa ai dùng (đoạn chat trùng tên chủ đề hay đoạn chat khác thì thêm ngày). */
-function freeTitle(uid: string, want: string, selfId?: string, date = Date.now()) {
+function freeTitle(uid: string, want: string, selfId?: string, date = dayKey(Date.now())) {
   const base = want.replace(/[[\]|#^\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Đoạn chat";
   const taken = (s: string) => { const r = byKey(uid, s); return !!r && r.id !== selfId; };
   if (!taken(base)) return base;
-  const d = new Date(date), tag = `${d.getDate()}/${d.getMonth() + 1}`;
+  const tag = dmy(date).split("/").slice(0, 2).join("/");
   for (let i = 0; i < 50; i++) { const s = i ? `${base} (${tag} · ${i + 1})` : `${base} (${tag})`; if (!taken(s)) return s; }
   return `${base} ${crypto.randomBytes(2).toString("hex")}`;
 }
@@ -128,7 +132,19 @@ const hhmm = (ms: number) => { const d = new Date(ms); return `${String(d.getHou
 const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const strs = (v: unknown, n: number, len = 240) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.replace(/[[\]]/g, "").trim().slice(0, len)).slice(0, n) : []);
 const cleanName = (s: string) => s.replace(/[[\]|#^\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
-const jsonOf = (text: string) => { const raw = /\{[\s\S]*\}/.exec(text)?.[0]; if (!raw) throw new Error("no json"); return JSON.parse(raw) as Record<string, unknown>; };
+const JSON_RETRY = `\n\n<json_retry>
+Lần trả lời trước không phải một JSON hợp lệ và trọn vẹn. Trả lời lại: đúng một đối tượng JSON, khóa và chuỗi trong \
+ngoặc kép, ngắn hơn để không bị cắt, không thêm chữ nào khác.
+</json_retry>`;
+/** Nhờ model trả một JSON có ít nhất một khóa trong want. Sai cú pháp thì tự sửa (loosejson.ts); không sửa được thì hỏi
+ *  lại đúng một lần, rồi thôi ("no json"): bên gọi bỏ qua bước này và làm lại ở lần sau, không lặp mãi. */
+async function askJson(user: UserRow, system: string, content: string, maxTokens: number, want: string[]) {
+  for (const extra of ["", JSON_RETRY]) {
+    const j = looseObject((await quickCall(user, system, content + extra, bgOpts(maxTokens))).text, want);
+    if (j) return j;
+  }
+  throw new Error("no json");
+}
 const userPart = (p: Props) => (p.userNote?.trim() ? `\n## Ghi chú của bạn\n${p.userNote.trim()}\n` : "");
 
 // ---------------------------------------------------------------- hoạt động (nhật ký thay đổi của bộ não)
@@ -157,7 +173,7 @@ function chatBody(p: Props): string {
     hemis(p).length ? `- Bán cầu: ${hemis(p).map(L).join(" · ")}` : `- Thuộc: ${L(HUB)}`,
     p.skills?.length ? `- Skill đã dùng: ${p.skills.map((s) => L(`Skill · ${s}`)).join(", ")}` : "",
     p.connectors?.length ? `- Connector đã dùng: ${p.connectors.map((s) => L(`Connector · ${s}`)).join(", ")}` : "",
-    p.distilledAt && p.date ? `- Ngày: ${L(dailyTitle(p.date))}` : "",
+    p.distilledAt && p.date ? `- Ngày: ${L(dayTitle(dayOf(p)))}` : "",
   ].filter(Boolean);
   return [
     p.gist ? `**Tóm tắt:** ${p.gist}\n` : "_Synchro đang chưng cất đoạn chat này…_\n",
@@ -181,8 +197,25 @@ function mapBody(p: Props, topics: Note[]): string {
 }
 const hemiOf = (model: string) => HEMI[vendorOf(model)] ?? "Claude";
 /** Ghi chú hằng ngày: trục thời gian của bộ não. */
-const dayKey = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-export const dailyTitle = (ms: number) => `Nhật ký ${dayKey(ms)}`;
+/** Ngày "YYYY-MM-DD" theo múi giờ tz. Không có, hoặc tên múi giờ lạ: theo giờ máy chủ. */
+function dayKey(ms: number, tz?: unknown) {
+  const d = new Date(ms);
+  if (typeof tz === "string" && tz && tz.length < 64) {
+    try {
+      const f = new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" });
+      const p = Object.fromEntries(f.formatToParts(d).map((x) => [x.type, x.value]));
+      return `${p.year}-${p.month}-${p.day}`;
+    } catch { /* múi giờ lạ do trình duyệt gửi: theo giờ máy chủ thay vì bỏ cả lượt học */ }
+  }
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+/** Ngày của một ghi chú. Chốt lúc tạo nên đổi múi giờ không làm nó nhảy sang nhật ký khác; ghi chú có từ trước khi lưu
+ *  ngày riêng thì theo giờ máy chủ, đúng nhật ký nó đang nằm. */
+const dayOf = (p: Props) => p.day ?? dayKey(p.date ?? Date.now());
+/** "2026-12-07" thành "7/12/2026". */
+const dmy = (key: string) => key.split("-").reverse().map(Number).join("/");
+const dayTitle = (key: string) => `Nhật ký ${key}`;
+export const dailyTitle = (ms: number, tz?: string) => dayTitle(dayKey(ms, tz));
 const hemis = (p: Props) => [...new Set(Object.keys(p.models ?? {}).map(hemiOf))];
 const MODEL_INTRO: Record<string, string> = {
   Claude: "Bán cầu **Claude** của [[Bộ não]]: các đoạn chat Claude đã cùng bạn suy nghĩ.",
@@ -325,6 +358,9 @@ const learning = (uid: string) => memCfg(uid).gen;
  */
 export function afterTurn(user: UserRow, body: Record<string, unknown>, json: Record<string, unknown>) {
   if (!body.skills || body.incognito || body.feature === "artifact" || typeof json.text !== "string" || !learning(user.id)) return;
+  // Lượt chat vừa chạy được bằng gói nào thì phiên đăng nhập gói đó còn tốt: việc nền lại dùng được gói.
+  const cli = typeof json.model === "string" ? subCli(json.model) : null;
+  if (cli) clearPause(user.id, cli);
   const conv = typeof body.conv === "string" && body.conv.length <= 64 ? body.conv : null;
   if (!conv || chatGone(user.id, conv)) return;
   const msgs = (Array.isArray(body.messages) ? body.messages : []) as { role?: string; content?: unknown }[];
@@ -347,7 +383,7 @@ export function afterTurn(user: UserRow, body: Record<string, unknown>, json: Re
   const skills = used.filter((u) => u.kind === "skill" && u.name).map((u) => u.name!.slice(0, 60));
   // "<connector>: <công cụ>", hoặc "<ứng dụng> · <thao tác>" với Composio.
   const connectors = used.filter((u) => u.kind === "tool" && /: | · /.test(u.name ?? "")).map((u) => u.name!.split(/: | · /)[0].slice(0, 60));
-  const p: Props = cur ? parse(cur).props : { date: now, tags: [feature] };
+  const p: Props = cur ? parse(cur).props : { date: now, day: dayKey(now, body.tz), tags: [feature] };
   if (model) { p.models = { ...(p.models ?? {}), [model]: (p.models?.[model] ?? 0) + 1 }; bumpModel(user.id, model); }
   p.skills = [...new Set([...(p.skills ?? []), ...skills])];
   p.connectors = [...new Set([...(p.connectors ?? []), ...connectors])];
@@ -424,8 +460,8 @@ async function distillOne(row: { user_id: string; conv: string; feature: string;
   const topics = notes.filter((n) => n.kind === "topic").map((n) => n.title).slice(-80);
   const entities = notes.filter((n) => n.kind === "entity").map((n) => n.title).slice(-80);
   const transcript = snap.map((m) => `[${m.r === "u" ? "Người dùng" : "Trợ lý"}]\n${m.t}`).join("\n\n").slice(-24_000);
-  const { text } = await quickCall(user, DISTILL(sens, topics, entities), `Đoạn chat cần chưng cất:\n\n${transcript}`, bgOpts(1400));
-  const j = jsonOf(text) as Distilled;
+  const ask = `Đoạn chat cần chưng cất:\n\n${transcript}`;
+  const j = await askJson(user, DISTILL(sens, topics, entities), ask, 1400, ["gist", "title"]) as Distilled;
   // Người dùng xóa đoạn chat trong lúc đang chưng cất: không tạo lại ghi chú từ nội dung đã xóa.
   if (chatGone(uid, row.conv)) return;
   const cur = byConv(uid, row.conv);
@@ -434,7 +470,8 @@ async function distillOne(row: { user_id: string; conv: string; feature: string;
   p.points = strs(j.points, 5); p.decisions = strs(j.decisions, 5); p.tasks = strs(j.tasks, 5);
   p.importance = Math.max(1, Math.min(5, Math.round(Number(j.importance) || 3)));
   p.distilledAt = Date.now(); p.distilledTurns = snap.filter((m) => m.r === "u").length;
-  const title = typeof j.title === "string" && cleanName(j.title) ? freeTitle(uid, cleanName(j.title), cur?.id, p.date) : cur?.title ?? freeTitle(uid, "Đoạn chat");
+  const want = typeof j.title === "string" ? cleanName(j.title) : "";
+  const title = want ? freeTitle(uid, want, cur?.id, dayOf(p)) : cur?.title ?? freeTitle(uid, "Đoạn chat");
   // Một đoạn chat cập nhật nhiều trang: chủ đề, tên riêng (kèm điều đã biết, nguồn là đoạn chat này) và hồ sơ Về bạn.
   const touched: string[] = [];
   p.topics = [];
@@ -460,7 +497,7 @@ async function distillOne(row: { user_id: string; conv: string; feature: string;
   const q = [title, p.gist, ...(p.points ?? []), ...(p.topics ?? []), ...(p.entities ?? [])].join(" ");
   p.related = rankNotes(others, q, 2, 2.2).map((n) => n.title);
   put(uid, { id: cur?.id, kind: row.feature === "code" ? "code" : "chat", title, conv: row.conv, body: chatBody(p), props: p });
-  refreshDaily(uid, p.date ?? row.updated_at);
+  refreshDaily(uid, dayOf(p));
   logEvent(uid, `Học từ ${L(title)}${touched.length ? `: cập nhật ${[...new Set(touched)].map(L).join(", ")}` : ""}`);
   setState(uid, { dirty: state(uid).dirty + 1 });
 }
@@ -476,8 +513,9 @@ async function compilePages(user: UserRow) {
   const pages = allNotes(uid).filter((n) => WIKI.includes(n.kind) && (n.props.stale || (n.props.summary === undefined && (n.props.facts?.length ?? 0) > 0))).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 6);
   if (!pages.length) return 0;
   const data = pages.map((n) => ({ title: n.title, kind: n.kind === "topic" ? "chủ đề" : `tên riêng${n.props.etype ? ` (${n.props.etype})` : ""}`, summary: n.props.summary ?? n.props.desc ?? "", facts: (n.props.facts ?? []).map((f) => ({ t: f.t, src: f.src })) }));
-  const { text } = await quickCall(user, COMPILE, `Trang cần biên soạn:\n${JSON.stringify(data)}`, bgOpts(2400));
-  const j = jsonOf(text) as { pages?: { title?: unknown; summary?: unknown; facts?: unknown }[] };
+  const ask = `Trang cần biên soạn:\n${JSON.stringify(data)}`;
+  type Page = { title?: unknown; summary?: unknown; facts?: unknown };
+  const j = await askJson(user, COMPILE, ask, 2400, ["pages"]) as { pages?: Page[] };
   let n = 0;
   for (const pg of j.pages ?? []) {
     const note = pages.find((x) => typeof pg.title === "string" && fold(x.title) === fold(pg.title));
@@ -531,8 +569,8 @@ async function mergeDupes(user: UserRow) {
   const left = allNotes(uid).filter((n) => WIKI.includes(n.kind));
   if (left.length >= 4) {
     const list = left.map((n) => `- ${n.title} (${n.kind === "topic" ? "chủ đề" : "tên riêng"})${n.props.aliases?.length ? ` · còn gọi: ${n.props.aliases.join(", ")}` : ""}`).join("\n");
-    const { text } = await quickCall(user, MERGE, `Các tên trong bộ não:\n${list}`, bgOpts(800));
-    const j = jsonOf(text) as { groups?: { keep?: unknown; merge?: unknown }[] };
+    const ask = `Các tên trong bộ não:\n${list}`;
+    const j = await askJson(user, MERGE, ask, 800, ["groups"]) as { groups?: { keep?: unknown; merge?: unknown }[] };
     for (const g of j.groups ?? []) {
       const keep = typeof g.keep === "string" ? findNote(uid, g.keep) : null;
       if (!keep || !WIKI.includes(keep.kind)) continue;
@@ -579,8 +617,9 @@ async function buildMaps(user: UserRow) {
   const topics = allNotes(uid).filter((n) => n.kind === "topic");
   if (topics.length < 6) return 0;
   const list = topics.map((n) => `- ${n.title}: ${(n.props.summary || n.props.desc || "").slice(0, 140)}`).join("\n");
-  const { text } = await quickCall(user, MAPS, `Các chủ đề cần xếp bản đồ:\n${list}`, bgOpts(900));
-  const j = jsonOf(text) as { maps?: { name?: unknown; desc?: unknown; topics?: unknown }[] };
+  const ask = `Các chủ đề cần xếp bản đồ:\n${list}`;
+  type MapOut = { name?: unknown; desc?: unknown; topics?: unknown };
+  const j = await askJson(user, MAPS, ask, 900, ["maps"]) as { maps?: MapOut[] };
   const keep = new Set<string>(), up = new Map<string, string>();
   for (const m of j.maps ?? []) {
     const name = typeof m.name === "string" ? cleanName(m.name).slice(0, 30) : "";
@@ -610,8 +649,9 @@ async function compileProfile(user: UserRow) {
   const uid = user.id, about = getNote(uid, ABOUT);
   if (!about?.props.profile?.length) return false;
   const data = { profile: about.props.profile.map((f) => ({ cat: f.cat, t: f.t, src: f.src })), memories: listMemory(uid).map((m) => m.content).slice(0, 40) };
-  const { text } = await quickCall(user, PROFILE, `Những điều đã biết về người dùng:\n${JSON.stringify(data)}`, bgOpts(1600));
-  const j = jsonOf(text) as { portrait?: unknown; profile?: unknown };
+  const ask = `Những điều đã biết về người dùng:\n${JSON.stringify(data)}`;
+  const j: { portrait?: unknown; profile?: unknown } =
+    await askJson(user, PROFILE, ask, 1600, ["profile", "portrait"]);
   const old = new Map(about.props.profile.map((f) => [fold(f.t), f]));
   const prof = (Array.isArray(j.profile) ? j.profile : []).map((x) => x as { cat?: unknown; t?: unknown; src?: unknown })
     .filter((x) => typeof x.t === "string" && x.t.trim() && typeof x.cat === "string" && PROFILE_CATS[x.cat]).slice(0, 40)
@@ -689,9 +729,18 @@ export async function garden(uid: string, o: { now?: boolean } = {}) {
   if (!user || !learning(uid)) return;
   ensureBase(user);
   const st = state(uid), now = Date.now();
-  // Một bước báo chưa tới lượt thì các bước sau cũng vậy: bỏ qua ngay thay vì mỗi bước chờ một lần, và không đánh dấu là đã làm để lần sau làm lại.
-  let later = false;
-  const step = async (name: string, f: () => Promise<unknown>) => { if (later) return; try { await f(); } catch (e) { if ((e as Error).message === NO_CHEAP) later = true; else if (!/no json|503/.test(String((e as Error).message))) console.error(`[brain] ${name}`, (e as Error).message); } };
+  // Một bước báo chưa tới lượt (hết phần việc nền, gói chờ đăng nhập lại) thì các bước sau cũng vậy: bỏ qua ngay thay
+  // vì mỗi bước chờ một lần, và không đánh dấu là đã làm để lần sau làm lại. Trả true khi bước đã làm xong.
+  let later = false, bad = false;
+  const step = async (name: string, f: () => Promise<unknown>) => {
+    if (later) return false;
+    try { await f(); return true; } catch (e) {
+      const m = String((e as Error).message);
+      if (m === NO_CHEAP || m === PLANS_PAUSED) later = true;
+      else { bad = true; if (!/no json|503/.test(m)) console.error(`[brain] ${name}`, m); }
+      return false;
+    }
+  };
   autoLink(uid);
   await step("biên soạn", () => compilePages(user));
   const wiki = allNotes(uid).filter((n) => WIKI.includes(n.kind)).length;
@@ -699,10 +748,11 @@ export async function garden(uid: string, o: { now?: boolean } = {}) {
   const topics = allNotes(uid).filter((n) => n.kind === "topic").length;
   if (topics >= 6 && (o.now || Math.abs(topics - st.maps_n) >= 3 || now - st.maps_at > 3 * 86400_000)) await step("bản đồ", () => buildMaps(user));
   const about = getNote(uid, ABOUT);
-  if (about?.props.stale && (o.now || st.profile_dirty >= 3 || now - st.ins_at > 3 * 3600_000)) {
-    await step("hồ sơ", () => compileProfile(user));
-    await step("hướng dẫn", () => autoInstructions(getUser(uid)!));
-    if (!later) setState(uid, { profile_dirty: 0 });
+  // Hồ sơ đã viết lại mà hướng dẫn chưa kịp (hết lượt, lỗi) thì profile_dirty còn > 0: lần sau làm tiếp phần hướng dẫn.
+  const due = o.now || st.profile_dirty >= 3 || now - st.ins_at > 3 * 3600_000;
+  if (about && due && (about.props.stale || st.profile_dirty > 0)) {
+    const ready = !about.props.stale || await step("hồ sơ", () => compileProfile(user));
+    if (ready && await step("hướng dẫn", () => autoInstructions(getUser(uid)!))) setState(uid, { profile_dirty: 0 });
   }
   autoLink(uid);
   sweepDaily(uid);
@@ -712,6 +762,15 @@ export async function garden(uid: string, o: { now?: boolean } = {}) {
   else refreshHub(uid);
   refreshLog(uid);
   setState(uid, { garden_at: Date.now() });
+  if (bad) gardenFailed(uid); else if (!later) gardenFails.delete(uid);
+}
+// Vòng chăm sóc lỗi liên tiếp (hãng sự cố, model trả sai mãi): giãn dần tới một ngày thay vì làm lại mỗi 30 phút
+// mãi mãi. Giữ trong bộ nhớ: khởi động lại thì thử lại từ đầu. Có đoạn chat mới thì vẫn làm ngay.
+const gardenFails: Map<string, { n: number; until: number }> =
+  ((globalThis as { __brainFails?: Map<string, { n: number; until: number }> }).__brainFails ??= new Map());
+function gardenFailed(uid: string) {
+  const n = (gardenFails.get(uid)?.n ?? 0) + 1;
+  gardenFails.set(uid, { n, until: Date.now() + Math.min(24 * 3600_000, 30 * 60_000 * 2 ** (n - 1)) });
 }
 
 const CORE = `<brain_core>
@@ -735,8 +794,7 @@ async function consolidate(uid: string) {
     `Chủ đề: ${notes.filter((n) => n.kind === "topic").map((n) => n.title).join(", ") || "(chưa có)"}`,
     `Các đoạn chat gần đây (mới trước):\n${chats.map((n) => `- ${day(n.updatedAt)} ${n.title}: ${n.props.gist}${n.props.tasks?.length ? ` Dang dở: ${n.props.tasks.join("; ")}` : ""}`).join("\n") || "(chưa có)"}`,
   ].filter(Boolean).join("\n\n");
-  const { text } = await quickCall(user, CORE, data, bgOpts(700));
-  const j = jsonOf(text) as { overview?: unknown; focus?: unknown };
+  const j = await askJson(user, CORE, data, 700, ["overview", "focus"]) as { overview?: unknown; focus?: unknown };
   refreshHub(uid, { overview: typeof j.overview === "string" ? j.overview.replace(/[[\]]/g, "").trim().slice(0, 1500) : undefined, focus: strs(j.focus, 6) });
   setState(uid, { dirty: 0, hub_at: Date.now() });
   logEvent(uid, `Tổng hợp lại ${L(HUB)}`);
@@ -750,7 +808,39 @@ const REDISTILL_MS = Number(process.env.SYNCHRO_BRAIN_REDISTILL_MS) || 20 * 60_0
 const MAX_TRIES = 3;
 // Việc chưa chạy được lúc này (chỉ còn model mạnh, hàng việc nền đang đầy): lùi cả hàng của người đó chừng này. Giữ nguyên chỗ cũ thì ba đoạn chat cũ nhất chiếm hết LIMIT của mọi nhịp, không ai khác được học.
 const DEFER_MS = 10 * 60_000;
+// Một đoạn chat học lỗi thì chờ chừng này rồi mới thử lại. Từng thử lại ở mỗi nhịp 30 giây: hãng trục trặc hai phút là
+// hết cả ba lần thử và đoạn chat nằm lại chờ người dùng bấm Học lại.
+const RETRY_WAIT = [5 * 60_000, 30 * 60_000];
+type QueueRow = { user_id: string; conv: string; feature: string; snapshot: string; updated_at: number; tries: number };
 const g = globalThis as unknown as { __brainBusy?: boolean };
+// Tiêu đề có tên gói là cả câu (không ghép lúc chạy): thông báo lưu sẵn chỉ dịch được khi đúng là một khóa từ điển.
+const RELOGIN_TITLE: Record<Cli, string> = {
+  claude: "Bộ não cần bạn đăng nhập lại gói Claude", codex: "Bộ não cần bạn đăng nhập lại gói ChatGPT",
+  agy: "Bộ não cần bạn đăng nhập lại gói Gemini", grok: "Bộ não cần bạn đăng nhập lại gói Grok",
+};
+const RELOGIN_TEXT = "Phiên đăng nhập của gói này không còn hiệu lực nên bộ não tạm ngừng dùng gói. Đoạn chat chưa học "
+  + "vẫn được giữ và Synchro tự học tiếp ngay sau khi bạn đăng nhập lại ở Cài đặt → Providers.";
+/**
+ * Việc theo dõi các gói bị hãng từ chối đăng nhập (ai/bgpause.ts): đoạn chat từng học lỗi vì gói đó được vào lại hàng
+ * chờ (gói khác của người dùng học thay, hoặc chờ họ đăng nhập lại); bị từ chối lần thứ hai thì gửi đúng một thông báo.
+ * Đoạn chat đã hết số lần thử cũng được thử lại khi người dùng đăng nhập một gói sau lần lỗi.
+ * Trả về người đang phải chờ.
+ */
+function tendLogins() {
+  const users = pausedUsers();
+  for (const { uid, plans } of users) for (const p of plans) {
+    if (!p.seen) { retryLearning(uid); markPause(uid, p.cli, "seen"); }
+    if (p.n > 1 && !p.told) {
+      addNotice(uid, RELOGIN_TITLE[p.cli], RELOGIN_TEXT, "settings:Providers");
+      markPause(uid, p.cli, "told");
+    }
+  }
+  const stuck = t().prepare(`SELECT DISTINCT q.user_id, s.learn_err_at FROM brain_queue q
+    JOIN brain_state s ON s.user_id = q.user_id WHERE q.tries >= ${MAX_TRIES} AND s.learn_err_at > 0`).all() as
+    { user_id: string; learn_err_at: number }[];
+  for (const r of stuck) if (CLIS.some((c) => loginTime(c, r.user_id) > r.learn_err_at)) retryLearning(r.user_id);
+  return users.filter((u) => u.halted).map((u) => u.uid);
+}
 /**
  * Mỗi nhịp của bộ lập lịch: chưng cất các đoạn chat đã ngừng một lúc (mặc định 45 giây sau lượt cuối), rồi chăm sóc bộ não của
  * những người vừa có điều mới (hoặc có trang chờ biên soạn quá 30 phút). now: làm hết ngay cho một người (kiểm thử).
@@ -764,9 +854,14 @@ export async function distillPending(o: { uid?: string; now?: boolean; max?: num
   let done = 0;
   try {
     const d = t(), cut = o.now ? Number.MAX_SAFE_INTEGER : Date.now() - IDLE;
+    // Người chờ đăng nhập lại: để yên hàng chờ của họ, không chiếm chỗ của người khác, không gọi vào phiên đã hỏng.
+    const wait = tendLogins();
     const rows = (o.uid ? d.prepare(`SELECT * FROM brain_queue WHERE user_id = ? AND updated_at < ? AND tries < ${MAX_TRIES} ORDER BY updated_at LIMIT ?`).all(o.uid, cut, o.max ?? 20)
       // Mỗi người một lượt trước rồi mới tới đoạn thứ hai: người nhập 50 đoạn chat cũ không chặn người khác.
-      : d.prepare(`SELECT * FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY updated_at) AS turn FROM brain_queue WHERE updated_at < ? AND tries < ${MAX_TRIES}) ORDER BY turn, updated_at LIMIT ?`).all(cut, o.max ?? 3)) as { user_id: string; conv: string; feature: string; snapshot: string; updated_at: number; tries: number }[];
+      : d.prepare(`SELECT * FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY updated_at) AS turn
+          FROM brain_queue WHERE updated_at < ? AND tries < ${MAX_TRIES}
+            AND user_id NOT IN (SELECT value FROM json_each(?))) ORDER BY turn, updated_at LIMIT ?`)
+        .all(cut, JSON.stringify(wait), o.max ?? 3)) as QueueRow[];
     const later = new Set<string>();
     for (const r of rows) {
       if (later.has(r.user_id)) continue;
@@ -776,6 +871,8 @@ export async function distillPending(o: { uid?: string; now?: boolean; max?: num
         setState(r.user_id, { learn_err: null, learn_err_at: 0 });
         done++;
       } catch (e) {
+        // Gói của người này chờ đăng nhập lại: giữ nguyên hàng chờ (tendLogins), không tính là một lần thất bại.
+        if ((e as Error).message === PLANS_PAUSED) { later.add(r.user_id); continue; }
         // Chưa làm được lúc này: không tính là một lần thất bại, không báo lỗi cho người dùng, nhường chỗ cho người khác ở các nhịp sau.
         if ((e as Error).message === NO_CHEAP) {
           later.add(r.user_id);
@@ -784,7 +881,10 @@ export async function distillPending(o: { uid?: string; now?: boolean; max?: num
           continue;
         }
         // Model trả sai hoặc chưa dùng được (gói hết hạn, hết hạn mức): thử lại ở lượt sau. Quá số lần thì dừng thử nhưng không xóa, và báo cho người dùng.
-        d.prepare("UPDATE brain_queue SET tries = tries + 1 WHERE user_id = ? AND conv = ?").run(r.user_id, r.conv);
+        // Đoạn chat vừa có tin mới trong lúc đang học thì dòng đó đã là việc khác: không tính lần lỗi này vào nó.
+        d.prepare(`UPDATE brain_queue SET tries = tries + 1, updated_at = ?
+          WHERE user_id = ? AND conv = ? AND updated_at = ?`)
+          .run(Date.now() + (RETRY_WAIT[r.tries] ?? 0), r.user_id, r.conv, r.updated_at);
         const why = String((e as Error).message).replace(/\s+/g, " ").slice(0, 200);
         setState(r.user_id, { learn_err: why, learn_err_at: Date.now() });
         if (r.tries + 1 === MAX_TRIES) logEvent(r.user_id, `Chưa học được một đoạn chat: ${why}`);
@@ -793,10 +893,21 @@ export async function distillPending(o: { uid?: string; now?: boolean; max?: num
     }
     // Chăm sóc: người vừa học thêm (khi hàng chờ của họ đã hết), và người còn trang chờ biên soạn đã lâu.
     const touched = new Set(o.uid ? [o.uid] : rows.map((r) => r.user_id));
-    if (!o.uid) for (const r of d.prepare("SELECT user_id FROM brain_state WHERE garden_at < ? AND (dirty > 0 OR profile_dirty > 0)").all(Date.now() - 30 * 60_000) as { user_id: string }[]) touched.add(r.user_id);
+    if (!o.uid) {
+      const old = Date.now() - 30 * 60_000;
+      const rest = d.prepare("SELECT user_id FROM brain_state WHERE garden_at < ? AND (dirty > 0 OR profile_dirty > 0)")
+        .all(old) as { user_id: string }[];
+      for (const r of rest) if ((gardenFails.get(r.user_id)?.until ?? 0) <= Date.now()) touched.add(r.user_id);
+      for (const uid of wait) touched.delete(uid);
+    }
     for (const uid of touched) {
       const waiting = pendingCount(uid);
-      if (o.now || !waiting) await garden(uid, { now: o.now });
+      // Bộ não của một người hỏng thì ghi lại rồi làm người kế tiếp: từng có thể chặn mọi người sau ở mọi nhịp.
+      try { if (o.now || (!waiting && !bgHalted(uid))) await garden(uid, { now: o.now }); } catch (e) {
+        console.error("[brain] chăm sóc", (e as Error).message);
+        gardenFailed(uid);
+        setState(uid, { garden_at: Date.now() });
+      }
     }
   } finally { g.__brainBusy = false; }
   return done;
@@ -804,7 +915,9 @@ export async function distillPending(o: { uid?: string; now?: boolean; max?: num
 onTick("brain", () => { void distillPending().catch((e) => console.error("[brain]", e)); });
 
 /** Nạp các đoạn chat cũ (đang nằm trong trình duyệt) vào hàng chờ chưng cất; trình duyệt tự gửi dần ở nền. */
-export function importChats(user: UserRow, chats: { id: string; title?: string; msgs: { role: string; text: string }[] }[]) {
+export function importChats(
+  user: UserRow, chats: { id: string; title?: string; msgs: { role: string; text: string }[] }[], tz?: unknown,
+) {
   const d = t();
   let n = 0;
   ensureBase(user);
@@ -816,7 +929,11 @@ export function importChats(user: UserRow, chats: { id: string; title?: string; 
     if (snap.filter((m) => m.r === "u").map((m) => m.t).join(" ").length < 12) continue;
     d.prepare(`INSERT INTO brain_queue (user_id, conv, feature, snapshot, updated_at, tries) VALUES (?, ?, 'chat', ?, ?, 0)
       ON CONFLICT(user_id, conv) DO UPDATE SET snapshot = excluded.snapshot, updated_at = excluded.updated_at, tries = 0`).run(user.id, conv, JSON.stringify(snap), Date.now() - IDLE - 1);
-    if (!ex) put(user.id, { kind: "chat", title: freeTitle(user.id, (c.title || snap[0].t).slice(0, 60)), conv, body: chatBody({ tags: ["chat"] }), props: { date: Date.now(), tags: ["chat"], turns: snap.filter((m) => m.r === "u").length } });
+    if (!ex) {
+      const now = Date.now(), tags = ["chat"], turns = snap.filter((m) => m.r === "u").length;
+      put(user.id, { kind: "chat", title: freeTitle(user.id, (c.title || snap[0].t).slice(0, 60)), conv,
+        body: chatBody({ tags }), props: { date: now, day: dayKey(now, tz), tags, turns } });
+    }
     n++;
   }
   return n;
@@ -957,7 +1074,9 @@ function recallHits(uid: string, query: string, k: number, min: number, conv?: s
 const recallLine = (n: Note) => WIKI.includes(n.kind)
   ? `- [[${n.title}]] (${n.kind === "topic" ? "chủ đề" : "tên riêng"}): ${(n.props.summary || n.props.desc || "").slice(0, 300)}${n.props.facts?.length ? ` Đã biết: ${n.props.facts.slice(-4).map((f) => f.t).join("; ").slice(0, 400)}.` : ""}`
   : n.kind === "note" ? `- [[${n.title}]] (ghi chú của họ): ${n.body.replace(/\n+/g, " ").replace(/\[\[|\]\]/g, "").slice(0, 300)}`
-  : `- [[${n.title}]] (${day(n.props.date ?? n.createdAt)}): ${n.props.gist}${n.props.points?.length ? ` Điểm chính: ${n.props.points.slice(0, 3).join("; ")}.` : ""}${n.props.tasks?.length ? ` Còn dang dở: ${n.props.tasks.slice(0, 2).join("; ")}.` : ""}`;
+  : `- [[${n.title}]] (${dmy(dayOf({ date: n.createdAt, ...n.props }))}): ${n.props.gist}`
+    + `${n.props.points?.length ? ` Điểm chính: ${n.props.points.slice(0, 3).join("; ")}.` : ""}`
+    + `${n.props.tasks?.length ? ` Còn dang dở: ${n.props.tasks.slice(0, 2).join("; ")}.` : ""}`;
 const recallBlock = (hits: Note[]) => (hits.length ? `<brain_recall>
 Từ bộ não chung của Synchro, những ghi chú liên quan tới câu hỏi này (bạn nhớ chúng như chuyện đã cùng người dùng trải qua; dùng khi hữu ích, không cần nói là đang nhớ lại):
 ${hits.map(recallLine).join("\n")}
@@ -1040,7 +1159,7 @@ async function llmRerank(user: UserRow, query: string, cands: Cand[], ms: number
   try {
     const text = await Promise.race([call, new Promise<null>((ok) => { timer = setTimeout(() => ok(null), Math.max(100, ms - (Date.now() - t0))); })]);
     if (text === null) return null;
-    const order = (jsonOf(text) as { order?: unknown }).order;
+    const order = looseObject(text, ["order"])?.order;
     if (!Array.isArray(order)) return null;
     const picked = [...new Set(order.map(Number).filter((i) => Number.isInteger(i) && i >= 1 && i <= cands.length))].map((i) => cands[i - 1]);
     return picked.length ? picked : null;
@@ -1133,7 +1252,7 @@ function relink(user: UserRow, from: string, to: string) {
     else put(uid, { id: n.id, kind: n.kind, title: n.title, body: swapLinks(n.body, from, to), props });
   }
   // Nhật ký và trung tâm viết lại từ các nhánh (đã đổi tên ở trên).
-  for (const n of allNotes(uid)) if (n.kind === "daily" && n.props.date) refreshDaily(uid, n.props.date);
+  for (const n of allNotes(uid)) if (n.kind === "daily" && n.props.date) refreshDaily(uid, dayOf(n.props));
   refreshHub(uid);
 }
 
@@ -1190,7 +1309,7 @@ export function setTask(user: UserRow, title: string, task: string, done: boolea
     const cur = new Set((n.props.done ?? []).map(fold)), list = (n.props.done ?? []).filter((x) => fold(x) !== fold(task));
     if (done && !cur.has(fold(task))) list.push(task);
     rebuild(user.id, n, { ...n.props, done: list });
-    if (n.props.date) refreshDaily(user.id, n.props.date);
+    if (n.props.date) refreshDaily(user.id, dayOf(n.props));
   } else if (n.kind === "note") {
     const re = new RegExp(`^(\\s*[-*]\\s+)\\[${done ? " " : "x"}\\](\\s+${esc(task)}\\s*)$`, "imu");
     put(user.id, { id: n.id, kind: n.kind, title: n.title, body: n.body.replace(re, `$1[${done ? "x" : " "}]$2`), props: n.props });
@@ -1206,27 +1325,34 @@ function sweepDaily(uid: string) {
   for (const n of notes) {
     if (n.kind !== "daily" || !n.props.date) continue;
     const part = n.body.split("## Đoạn chat\n")[1]?.split("\n## ")[0] ?? "";
-    if (linksIn(part).some((x) => !live.has(fold(x)))) refreshDaily(uid, n.props.date);
+    if (linksIn(part).some((x) => !live.has(fold(x)))) refreshDaily(uid, dayOf(n.props));
   }
 }
-function refreshDaily(uid: string, ms: number) {
-  const key = dayKey(ms), title = dailyTitle(ms);
-  const chats = allNotes(uid).filter((n) => (n.kind === "chat" || n.kind === "code") && n.props.distilledAt && n.props.date && dayKey(n.props.date) === key);
+function refreshDaily(uid: string, key: string) {
+  const title = dayTitle(key), on = dmy(key);
+  const chats = allNotes(uid).filter((n) => (n.kind === "chat" || n.kind === "code")
+    && n.props.distilledAt && n.props.date && dayOf(n.props) === key);
   const cur = getNote(uid, title);
-  const d = new Date(ms);
   // Ngày không còn đoạn chat nào: không để lại tên và tóm tắt của đoạn chat đã xóa. Ghi chú này người dùng không tự xóa được,
   // nên xóa luôn; chỉ giữ khi họ đã viết gì đó vào hoặc ghim nó (giữ phần của họ, bỏ phần Synchro viết).
   if (!chats.length) {
     if (cur?.kind !== "daily") return;
     if (!cur.props.userNote?.trim() && !cur.props.pinned) { dropNote(cur.id); return; }
-    const kept = `Những gì bạn đã cùng Synchro làm ngày ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}. Thuộc ${L(HUB)}.\n${userPart(cur.props)}`;
+    const kept = `Những gì bạn đã cùng Synchro làm ngày ${on}. Thuộc ${L(HUB)}.\n${userPart(cur.props)}`;
     if (cur.body !== kept) put(uid, { id: cur.id, kind: "daily", title, body: kept, props: cur.props });
     return;
   }
   const topics = [...new Set(chats.flatMap((n) => n.props.topics ?? []))];
   const tasks = chats.flatMap((n) => openTasks(n).map((x) => `- [ ] ${x} (từ ${L(n.title)})`));
-  const body = `Những gì bạn đã cùng Synchro làm ngày ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}. Thuộc ${L(HUB)}.\n\n## Đoạn chat\n${chats.map((n) => `- ${L(n.title)}: ${n.props.gist ?? ""}`).join("\n")}\n${topics.length ? `\n## Chủ đề đã chạm tới\n${topics.map(L).join(" · ")}\n` : ""}${tasks.length ? `\n## Còn dang dở\n${tasks.join("\n")}\n` : ""}${userPart(cur?.props ?? {})}`;
-  if (!cur || cur.body !== body) put(uid, { id: cur?.id, kind: "daily", title, body, props: { ...(cur?.props ?? {}), day: key, date: ms, tags: ["nhat-ky"], auto: true } });
+  const lines = chats.map((n) => `- ${L(n.title)}: ${n.props.gist ?? ""}`);
+  const body = [
+    `Những gì bạn đã cùng Synchro làm ngày ${on}. Thuộc ${L(HUB)}.\n\n## Đoạn chat\n${lines.join("\n")}\n`,
+    topics.length ? `\n## Chủ đề đã chạm tới\n${topics.map(L).join(" · ")}\n` : "",
+    tasks.length ? `\n## Còn dang dở\n${tasks.join("\n")}\n` : "", userPart(cur?.props ?? {}),
+  ].join("");
+  if (cur?.body === body) return;
+  put(uid, { id: cur?.id, kind: "daily", title, body, props: { ...(cur?.props ?? {}), day: key,
+    date: cur?.props.date ?? chats[0].props.date, tags: ["nhat-ky"], auto: true } });
 }
 
 // ---------------------------------------------------------------- công cụ cho model (model nào cũng đọc, ghi được bộ não)
@@ -1244,7 +1370,10 @@ export function runBrainTool(uid: string, name: string, input: Record<string, un
   try {
     if (name === "brain_search") {
       const r = queryNotes(uid, String(input.query ?? "").slice(0, 300), 8);
-      return { content: r.length ? r.map(({ note: n, snippet }) => `- [[${n.title}]] (${n.kind}${n.props.date ? `, ${day(n.props.date)}` : ""}): ${n.props.gist ?? snippet}`).join("\n") : "Không có ghi chú nào khớp.", is_error: false };
+      const when = (n: Note) => (n.props.date ? `, ${dmy(dayOf(n.props))}` : "");
+      const rows = r.map(({ note: n, snippet }) =>
+        `- [[${n.title}]] (${n.kind}${when(n)}): ${n.props.gist ?? snippet}`);
+      return { content: rows.join("\n") || "Không có ghi chú nào khớp.", is_error: false };
     }
     if (name === "brain_read") {
       const n = findNote(uid, String(input.title ?? ""));
@@ -1291,8 +1420,14 @@ export function brainGraph(user: UserRow) {
     deg.set(to, (deg.get(to) ?? 0) + 1); deg.set(l.src, (deg.get(l.src) ?? 0) + 1);
   }
   const nodes: GraphNode[] = [...notes.map((n) => ({ id: n.id, title: n.title, kind: n.kind, tags: tagsOf(n), created: n.createdAt, links: deg.get(n.id) ?? 0, aliases: n.props.aliases ?? [], pinned: !!n.props.pinned })), ...[...ghosts.values()].map((x) => ({ ...x, links: deg.get(x.id) ?? 0 }))];
-  const st = state(uid), last = brainLog(uid, 1)[0];
-  return { nodes, edges, stats: { notes: notes.length, links: edges.length, chats: notes.filter((n) => (n.kind === "chat" || n.kind === "code") && n.props.distilledAt).length, topics: notes.filter((n) => n.kind === "topic").length, entities: notes.filter((n) => n.kind === "entity").length, maps: notes.filter((n) => n.kind === "map").length, pending: pendingCount(uid), failed: failedCount(uid), learnError: st.learn_err ?? null, memories: listMemory(uid).length, learnedAt: last?.at ?? null, gardenAt: st.garden_at || null } };
+  const st = state(uid), last = brainLog(uid, 1)[0], off = pauseInfo(uid);
+  const relogin = { plans: off.plans.map((c) => SUB[c].name), halted: off.halted };
+  const kinds = (k: string) => notes.filter((n) => n.kind === k).length;
+  const chats = notes.filter((n) => (n.kind === "chat" || n.kind === "code") && n.props.distilledAt).length;
+  return { nodes, edges, stats: {
+    notes: notes.length, links: edges.length, chats, topics: kinds("topic"), entities: kinds("entity"),
+    maps: kinds("map"), pending: pendingCount(uid), failed: failedCount(uid), learnError: st.learn_err ?? null,
+    memories: listMemory(uid).length, learnedAt: last?.at ?? null, gardenAt: st.garden_at || null, relogin } };
 }
 /** Một ghi chú kèm liên kết đi, liên kết đến đây, chỗ nhắc tên mà chưa nối và các ghi chú gần nghĩa. */
 export function brainNote(user: UserRow, title: string) {
@@ -1352,7 +1487,7 @@ export function deleteNote(user: UserRow, title: string) {
   dropNote(n.id);
   if (n.conv) t().prepare("DELETE FROM brain_queue WHERE user_id = ? AND conv = ?").run(user.id, n.conv);
   // Mục lục, trung tâm và nhật ký chép lại dòng đầu của ghi chú: gỡ ngay, không chờ lần chăm sóc sau.
-  if (n.props.date && (n.kind === "chat" || n.kind === "code")) refreshDaily(user.id, n.props.date);
+  if (n.props.date && (n.kind === "chat" || n.kind === "code")) refreshDaily(user.id, dayOf(n.props));
   refreshIndex(user.id);
   refreshHub(user.id);
   return true;
@@ -1390,7 +1525,7 @@ export function forgetConv(uid: string, conv: string) {
   }
   for (const x of [gone.title, ...dropped]) d.prepare("DELETE FROM brain_log WHERE user_id = ? AND instr(text, ?) > 0").run(uid, L(x));
   refreshLog(uid);
-  if (gone.props.date) refreshDaily(uid, gone.props.date);
+  if (gone.props.date) refreshDaily(uid, dayOf(gone.props));
   sweepDaily(uid);
   // Bản đồ chép dòng tóm lược của chủ đề, nên viết lại ngay theo các chủ đề còn lại.
   const left = allNotes(uid);
@@ -1435,7 +1570,8 @@ export async function exportBrain(user: UserRow): Promise<ArrayBuffer> {
     const fm = [`kind: ${n.kind}`, `created: ${new Date(n.createdAt).toISOString()}`, `updated: ${new Date(n.updatedAt).toISOString()}`,
       n.props.tags?.length ? `tags: [${n.props.tags.join(", ")}]` : "", n.props.importance ? `importance: ${n.props.importance}` : "",
       n.props.models ? `models: [${Object.keys(n.props.models).join(", ")}]` : "", n.props.aliases?.length ? `aliases: [${n.props.aliases.map((a) => JSON.stringify(a)).join(", ")}]` : "",
-      n.props.etype ? `type: ${JSON.stringify(n.props.etype)}` : "", n.props.up ? `up: "[[${n.props.up}]]"` : "", n.props.date ? `date: ${dayKey(n.props.date)}` : ""].filter(Boolean).join("\n");
+      n.props.etype ? `type: ${JSON.stringify(n.props.etype)}` : "", n.props.up ? `up: "[[${n.props.up}]]"` : "",
+      n.props.date ? `date: ${dayOf(n.props)}` : ""].filter(Boolean).join("\n");
     const dir = FOLDER[n.kind];
     root.file(`${dir ? `${dir}/` : ""}${safe(n.title)}.md`, `---\n${fm}\n---\n# ${n.title}\n\n${n.body}`);
   }

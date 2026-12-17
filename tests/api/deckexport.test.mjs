@@ -44,7 +44,10 @@ ok((await D.deckBrowserJs()) === js, "biên dịch được nhớ lại, không 
   const out = ts.transpileModule(old, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2019, removeComments: true } }).outputText;
   const w = {};
   new Function("window", "self", "document", `(function(){var exports={},module={exports:exports};\n${out}\n;window.__deck=module.exports;})();`)(w, w, { title: "x" });
-  ok(typeof w.__deck?.buildPptx === "function" && w.__deck.PPTX_FRAME_JS === win.__deck.PPTX_FRAME_JS, "bản trước đọc app/deckpptx.ts (bản sao) vẫn có window.__deck.buildPptx");
+  // Bản sao ghim đúng từng byte bản cũ (paths-guard.test.mjs), nên mã khung của nó là của bản cũ, không phải của
+  // ui/deckpptx.ts hiện tại: chỉ đòi đủ giao diện bản cũ gọi tới.
+  ok(typeof w.__deck?.buildPptx === "function" && typeof w.__deck.PPTX_FRAME_JS === "string"
+    && w.__deck.PPTX_FRAME_JS.length > 0, "bản trước đọc app/deckpptx.ts (bản sao) vẫn có window.__deck.buildPptx");
 }
 
 console.log("3. SEC-5: chỉ xuất nội dung của chính người dùng, mạng theo quyền");

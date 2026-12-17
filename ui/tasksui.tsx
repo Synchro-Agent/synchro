@@ -9,9 +9,9 @@ import "./styles/skills.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, statusText } from "./apierr";
 import * as I from "./icons";
-import { getLang, tr, trc, trKey } from "./i18n";
+import { getLang, tf, tr, trc, trKey } from "./i18n";
 import { isForeign } from "../shared/chaterror";
-import { canRerun, failInfo, failLine, isExpired, TOO_OLD } from "../shared/taskerr";
+import { canRerun, canRunAgain, failInfo, failLine, isExpired, TOO_OLD } from "../shared/taskerr";
 import { INBOX_CHANGED, useInboxCount } from "./inboxcount";
 export { INBOX_CHANGED, useInboxCount };
 import { Markdown } from "./md";
@@ -64,6 +64,8 @@ const api = async <T,>(method: string, url: string, body?: unknown): Promise<T> 
   if (!r.ok) throw new Error(j.error || statusText(r.status));
   return j as T;
 };
+/** Dừng một lượt đang chạy của Autopilot; lượt kết thúc ngay với phần đã làm được. */
+const stopRun = (run: string) => api<{ cancelled: boolean }>("DELETE", `/api/runs/${run}`);
 // Loại lịch ở form: "at" là việc một lần vào lúc đã hẹn (máy chủ lưu kind "once" kèm at), tách riêng khỏi "Một lần,
 // chạy ngay".
 type Kind = Schedule["kind"] | "at";
@@ -71,7 +73,8 @@ const KINDS: [Kind, string][] = [
   ["once", "Một lần, chạy ngay"], ["at", "Một lần, vào lúc đã hẹn"], ["hourly", "Mỗi vài giờ"], ["daily", "Mỗi ngày"],
   ["weekdays", "Thứ Hai – thứ Sáu"], ["weekly", "Mỗi tuần"], ["cron", "Tùy chỉnh (cron)"],
 ];
-const kindOf = (s?: Schedule): Kind => (!s ? "daily" : s.kind === "once" && s.at ? "at" : s.kind);
+// Kế hoạch có at trống: việc một lần vào một lúc Synchro chưa rõ, form mở với ô ngày trống để người dùng chọn.
+const kindOf = (s?: Schedule): Kind => (!s ? "daily" : s.kind === "once" && s.at !== undefined ? "at" : s.kind);
 const DAYS = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
 // "2026-11-30T08:00" → "08:00 30/11/2026".
 const atText = (at: string) => `${at.slice(11)} ${at.slice(8, 10)}/${at.slice(5, 7)}/${at.slice(0, 4)}`;
@@ -184,7 +187,7 @@ function TaskEditor({ init, plan, onClose, onSaved, say }: { init?: Task | null;
   const [title, setTitle] = useState(src?.title ?? "");
   const [prompt, setPrompt] = useState(src?.prompt ?? "");
   const [kind, setKind] = useState<Kind>(kindOf(src?.schedule));
-  const [time, setTime] = useState(src?.schedule.time ?? src?.schedule.at?.slice(11) ?? "08:00");
+  const [time, setTime] = useState(src?.schedule.time || src?.schedule.at?.slice(11) || "08:00");
   const [day, setDay] = useState(src?.schedule.at?.slice(0, 10) ?? tomorrow());
   const [cron, setCron] = useState(src?.schedule.cron ?? "0 8 * * 1-5");
   const [weekday, setWeekday] = useState(src?.schedule.weekday ?? 1);
@@ -204,7 +207,12 @@ function TaskEditor({ init, plan, onClose, onSaved, say }: { init?: Task | null;
   const [busy, setBusy] = useState<"" | "save" | "run">("");
   const here = tz(), mine = tr("múi giờ của máy này");
   const zones = [...new Set([zone, here, ...ZONES].filter(Boolean))];
+  // Ngày đã hẹn từ trước có thể đã qua (việc chạy xong, hay đang chờ Chrome từ hôm qua): không đổi ngày thì vẫn lưu
+  // được tên, trình duyệt…; chọn ngày khác thì sớm nhất là hôm nay.
+  const minDay = init?.schedule.at?.slice(0, 10) === day ? undefined : dayStr(Date.now());
   const save = async (andRun: boolean) => {
+    // Không dùng required của trình duyệt: lời nhắc của nó theo ngôn ngữ của máy, không theo ngôn ngữ của Synchro.
+    if (kind === "at" && !(day && time)) { say(tr("Hãy chọn ngày và giờ chạy.")); return; }
     setBusy(andRun ? "run" : "save");
     const schedule = {
       kind: kind === "at" ? "once" : kind, time, weekday, every, tz: zone,
@@ -238,7 +246,7 @@ function TaskEditor({ init, plan, onClose, onSaved, say }: { init?: Task | null;
           {kind === "hourly" && <div className="tk-l">{tr("Cách nhau")}<Dropdown<number> block label="Cách nhau" className="tk-every" value={every} onChange={setEvery} options={[1, 2, 3, 4, 6, 8, 12].map((n) => ({ value: n, label: `${n} ${tr("giờ")}`, notr: true }))} /></div>}
           {kind === "weekly" && <div className="tk-l">{tr("Vào")}<Dropdown<number> block label="Vào" className="tk-day" value={weekday} onChange={setWeekday} options={DAYS.map((d, i) => [i, d] as const)} /></div>}
           {kind === "at" && <label className="tk-l">{tr("Ngày")}
-            <input className="field tk-date" type="date" value={day} min={dayStr(Date.now())}
+            <input className="field tk-date" type="date" value={day} min={minDay} aria-required
               onChange={(e) => setDay(e.target.value)} aria-label={tr("Ngày")} />
           </label>}
           {(kind === "daily" || kind === "weekdays" || kind === "weekly" || kind === "at")
@@ -313,8 +321,11 @@ function Composer({ onPlan, onManual, say }: { onPlan: (p: Plan) => void; onManu
     setBusy(true);
     try {
       // Cùng múi giờ form sẽ lưu (TaskEditor), để "9h sáng mai" của bộ lên kế hoạch chạy đúng giờ đã nói.
-      const { plan } = await api<{ plan: Plan }>("POST", "/api/tasks/plan", { text, tz: formZone(lastTz) });
+      const { plan, model } = await api<{ plan: Plan; model: string | null }>("POST", "/api/tasks/plan",
+        { text, tz: formZone(lastTz) });
       onPlan(plan); setText("");
+      // Không model nào trả lời: lịch trong form chỉ là phỏng đoán từ câu đã viết.
+      if (!model) say(tr("Chưa lên được kế hoạch chi tiết. Hãy kiểm tra lịch chạy trước khi tạo."));
     }
     catch (e) { say((e as Error).message); }
     setBusy(false);
@@ -347,8 +358,10 @@ function ProposalCard({ p, say, onDone }: { p: Proposal; say: (m: string) => voi
     setBusy(decision);
     const edits = p.kind === "skill" ? { ...(draft === null ? {} : { skill_md: draft }), ...(scope === "org" ? { scope } : {}) } : draft === null ? undefined : { instructions: draft };
     try {
-      await api("POST", "/api/autopilot/proposals", { id: p.id, decision, edits });
-      say(decision === "reject" ? tr("Đã bỏ qua đề xuất")
+      const r = await api<{ proposal: Proposal }>("POST", "/api/autopilot/proposals", { id: p.id, decision, edits });
+      const why = tr((r.proposal.result ?? "").slice(0, 160));
+      say(r.proposal.status === "failed" ? tf("Đã cho phép nhưng công cụ báo lỗi: {why}", { why })
+        : decision === "reject" ? tr("Đã bỏ qua đề xuất")
         : p.kind === "skill" ? tr(scope === "org" ? "Đã tạo skill và thêm vào thư viện cho mọi người" : "Đã tạo skill")
         : p.kind === "action" ? tr("Synchro đang làm việc đã duyệt, xong sẽ có thông báo") : tr("Đã cho phép"));
       changed(); onDone();
@@ -373,9 +386,9 @@ function ProposalCard({ p, say, onDone }: { p: Proposal; say: (m: string) => voi
         <button type="button" className={`tk-more ${open ? "on" : ""}`} onClick={() => setOpen(!open)}><I.Chevron size={12} />{p.kind === "skill" ? tr("Xem và sửa SKILL.md") : tr("Xem và sửa việc Synchro sẽ làm")}{pl.files?.length ? ` · ${pl.files.length} ${tr("tệp kèm theo")}` : ""}</button>
         {open && <textarea className="field mono tk-prop-md" aria-label={p.kind === "skill" ? tr("Xem và sửa SKILL.md") : tr("Xem và sửa việc Synchro sẽ làm")} value={draft ?? body} onChange={(e) => setDraft(e.target.value)} rows={12} spellCheck={false} data-notr />}
       </>}
-      {err && <div className="sk-err"><span data-notr>{err}</span></div>}
+      {err && <div className="sk-err"><span data-notr>{trKey(err)}</span></div>}
       {p.kind === "skill" && p.status === "pending" && <ScopeChoice value={scope} onChange={setScope} admin={admin} disabled={!!busy} />}
-      {p.status !== "pending" && p.result && <p className="tk-prop-r" data-notr>{p.result.slice(0, 600)}</p>}
+      {p.status !== "pending" && p.result && <p className="tk-prop-r" data-notr>{trKey(p.result).slice(0, 600)}</p>}
       {p.status === "pending" && <div className="tk-acts">
         <button className="btn dark" disabled={!!busy} onClick={() => decide("approve")}>{busy === "approve"
           ? <Spinner className="art-spin sm" /> : <I.Check size={14} />}{tr(APPROVE[p.kind])}</button>
@@ -386,15 +399,49 @@ function ProposalCard({ p, say, onDone }: { p: Proposal; say: (m: string) => voi
 }
 
 // ---------------------------------------------------------------- một kết quả (mở ra xem chi tiết, tiến độ, nhật ký, đề xuất của lần chạy)
-const LOG_KINDS = new Set(["tool", "note", "step", "say", "ui"]);
+const LOG_KINDS = new Set(["tool", "note", "step", "say", "ui", "steer"]);
+/** Nhắn thêm cho việc đang chạy nền: tin được thêm vào việc đang làm (model đọc ở bước kế tiếp), không dừng việc. */
+function RunSteer({ run, say, onSent }: { run: string; say: (m: string) => void; onSent: () => void }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    const t = text.trim();
+    if (!t || busy) return;
+    setBusy(true);
+    try {
+      const j = await api<{ queued: boolean }>("POST", `/api/runs/${run}`, { text: t });
+      if (j.queued) { setText(""); say(tr("Đã thêm vào việc đang làm")); onSent(); }
+      else say(tr("Việc này vừa chạy xong nên tin chưa được thêm. Hãy mở đoạn chat để hỏi tiếp."));
+    } catch (e) {
+      say(tr((e as Error).message));
+    } finally { setBusy(false); }
+  };
+  return (
+    <form className="tk-steer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+      <input className="field" value={text} maxLength={20_000} onChange={(e) => setText(e.target.value)}
+        placeholder={tr("Thêm thông tin cho việc đang làm…")} aria-label={tr("Thêm thông tin cho việc đang làm")}
+        data-notr />
+      <button className="btn" type="submit" disabled={!text.trim() || busy} aria-busy={busy}>
+        {busy ? <Spinner className="art-spin sm" /> : <I.Plus size={14} />}{tr("Thêm vào việc")}
+      </button>
+    </form>
+  );
+}
+function StopButton({ run, onStop }: { run: string; onStop: (run: string) => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const stop = () => { setBusy(true); void onStop(run).finally(() => setBusy(false)); };
+  return <button type="button" className="btn" disabled={busy} aria-busy={busy} onClick={stop}>
+    {busy ? <Spinner className="art-spin sm" /> : <I.Stop size={13} />}{tr("Dừng")}</button>;
+}
 // Lỗi nguyên văn tiếng Anh của hãng trên giao diện tiếng Việt (hay ngược lại): câu chung, nguyên văn để ở phần chi tiết (như thẻ lỗi của chat).
 const foreign = (s: string) => isForeign(s, tr(s), getLang());
 /** Lý do lỗi một dòng cho dòng kết quả (đã dịch). */
 const failReason = (raw?: string) => failLine(tr(failInfo(raw, foreign).text));
 type BodyProps = {
   x: Item; task?: Task; say: (m: string) => void; onOpenChat: OpenChat; onRetry: (t: Task) => void; reload: () => void;
+  onStop: (run: string) => Promise<void>;
 };
-function ResultBody({ x, task, say, onOpenChat, onRetry, reload }: BodyProps) {
+function ResultBody({ x, task, say, onOpenChat, onRetry, reload, onStop }: BodyProps) {
   const [events, setEvents] = useState<RunEv[] | null>(null);
   const [props, setProps] = useState<Proposal[]>([]);
   const [log, setLog] = useState(false);
@@ -440,7 +487,8 @@ function ResultBody({ x, task, say, onOpenChat, onRetry, reload }: BodyProps) {
   }, [orch, x.run, live]);
   return (
     <div className="tk-body">
-      {x.note && <p className="tk-note"><I.InfoCircle size={13} /><span data-notr>{tr(x.note)}</span></p>}
+      {x.note && <p className="tk-note"><I.InfoCircle size={13} />
+        <span data-notr>{x.note.split("\n").map((t) => tr(t)).join(" ")}</span></p>}
       {orch && <OrchestraCard s={orch} live={x.status === "running"} />}
       {x.status === "waiting" ? <div className="tk-run"><I.Clock size={14} />{tr("Đến giờ chạy nhưng Chrome của bạn đang tắt. Synchro chạy ngay khi Chrome kết nối lại, hoặc sau 12 giờ thì chạy bằng trình duyệt của Synchro.")}</div>
         : x.status === "running" ? <div className="tk-run"><Spinner className="art-spin sm" />{lastStep
@@ -448,7 +496,12 @@ function ResultBody({ x, task, say, onOpenChat, onRetry, reload }: BodyProps) {
           : <span>{tr("Synchro đang chạy việc này trên máy chủ")}</span>}</div>
         : isExpired(x) ? <p className="tk-note"><I.Clock size={13} /><span>{tr(TOO_OLD)}</span></p>
         : x.error ? ((e) => <div className="sk-err tk-err"><span data-notr>{tr(e.text)}</span>{e.detail && <details><summary>{tr("Chi tiết kỹ thuật")}</summary><code data-notr>{e.detail}</code></details>}</div>)(failInfo(x.error, foreign))
-        : <div className="mdx"><Markdown text={readable(noticeText(x, x.text))} say={say} /></div>}
+        : <>
+          {x.status === "stopped"
+            && <p className="tk-note"><I.Stop size={13} /><span>{tr("Bạn đã dừng việc này.")}</span></p>}
+          {x.text && <div className="mdx"><Markdown text={readable(noticeText(x, x.text))} say={say} /></div>}
+        </>}
+      {real && x.status === "running" && <RunSteer run={x.run} say={say} onSent={() => setLog(true)} />}
       {props.length > 0 && <div className="tk-props-in"><b>{tr("Đề xuất của lần chạy này")}</b>{props.map((p) => (
         <ProposalCard key={p.id} p={p} say={say} onDone={() => {
           reload();
@@ -466,7 +519,9 @@ function ResultBody({ x, task, say, onOpenChat, onRetry, reload }: BodyProps) {
           {pptx === d.ident ? <Spinner className="art-spin sm" />
             : <I.Download size={14} />}{tr("Tải PowerPoint")}{decks.length > 1
             && <span className="tk-deck" data-notr>{d.title}</span>}</button>)}
-        {task && x.status !== "running" && <button className="btn" onClick={() => onRetry(task)}><I.Retry size={14} />{tr("Chạy lại")}</button>}
+        {x.status === "running" && <StopButton run={x.run} onStop={onStop} />}
+        {task && canRunAgain(x)
+          && <button className="btn" onClick={() => onRetry(task)}><I.Retry size={14} />{tr("Chạy lại")}</button>}
         {steps.length > 0 && <button className="btn ghost" onClick={() => setLog(!log)}><I.List size={14} />{log ? tr("Ẩn nhật ký") : `${tr("Nhật ký")} (${steps.length})`}</button>}
         {x.model && <span className="tk-model" data-notr>{modelName(x.model)}</span>}
       </div>}
@@ -497,6 +552,8 @@ function nextText(zone: string, t: number) {
     return `${when(t)} (${tz()})`;
   }
 }
+// Việc một lần đã đến hạn mà đang chờ Chrome thì vẫn đang bật: tắt nó là thôi chờ.
+const isOn = (t: Task) => t.enabled || !!t.wait_since;
 // Trạng thái sau lịch trên thẻ việc: đang chờ Chrome, lần chạy tới, việc một lần đã chạy, hay đang tạm dừng.
 const jobState = (t: Task) => t.wait_since ? ` · ${tr("đang chờ Chrome")}`
   : t.enabled && t.next_run_at ? ` · ${tr("lần tới")} ${nextText(t.schedule.tz, t.next_run_at)}`
@@ -573,9 +630,18 @@ export function AutopilotPage({ say, onOpenChat }: { say: (m: string) => void; m
       say(tr("Đang chạy trên máy chủ, xong sẽ có thông báo")); setTab("results"); load();
     } catch (e) { say((e as Error).message); }
   };
-  const setOn = async (t: Task) => { try { await api("PATCH", `/api/tasks/${t.id}`, { enabled: !t.enabled }); load(); } catch (e) { say((e as Error).message); } };
+  const stop = async (run: string) => {
+    // cancelled: false là lượt vừa tự xong trước khi bấm tới: tải lại là thấy kết quả.
+    try { if ((await stopRun(run)).cancelled) say(tr("Đã dừng")); } catch (e) { say(tr((e as Error).message)); }
+    load();
+  };
+  const setOn = async (t: Task) => {
+    try { await api("PATCH", `/api/tasks/${t.id}`, { enabled: !isOn(t) }); load(); }
+    catch (e) { say((e as Error).message); }
+  };
   const del = (t: Task) => app.confirm(tr("Xóa việc tự động này?"),
-    tr("Kết quả cũ trong Autopilot cũng bị xóa. Đoạn chat kết quả vẫn giữ."), tr("Xóa"), () => {
+    trs(...(t.last?.status === "running" ? ["Lượt đang chạy của việc này dừng lại."] : []),
+      "Kết quả cũ trong Autopilot cũng bị xóa. Đoạn chat kết quả vẫn giữ."), tr("Xóa"), () => {
       void api("DELETE", `/api/tasks/${t.id}`).then(() => { say(tr("Đã xóa việc tự động")); load(); })
         .catch((e) => say((e as Error).message));
     });
@@ -617,13 +683,13 @@ export function AutopilotPage({ say, onOpenChat }: { say: (m: string) => void; m
       await each(l, (t) => api("POST", `/api/tasks/${t.id}/run`));
       say(tr("Đang chạy trên máy chủ, xong sẽ có thông báo")); setTab("results"); load();
     } },
-    { id: "on", label: tr("Chạy tiếp theo lịch"), icon: <I.Power size={14} />, when: (l) => l.some((t) => !t.enabled),
+    { id: "on", label: tr("Chạy tiếp theo lịch"), icon: <I.Power size={14} />, when: (l) => l.some((t) => !isOn(t)),
       run: async (l) => {
-        await each(l.filter((t) => !t.enabled), (t) => api("PATCH", `/api/tasks/${t.id}`, { enabled: true })); load();
+        await each(l.filter((t) => !isOn(t)), (t) => api("PATCH", `/api/tasks/${t.id}`, { enabled: true })); load();
       } },
-    { id: "off", label: tr("Tạm dừng"), icon: <I.Pause size={13} />, when: (l) => l.some((t) => t.enabled),
+    { id: "off", label: tr("Tạm dừng"), icon: <I.Pause size={13} />, when: (l) => l.some(isOn),
       run: async (l) => {
-        await each(l.filter((t) => t.enabled), (t) => api("PATCH", `/api/tasks/${t.id}`, { enabled: false })); load();
+        await each(l.filter(isOn), (t) => api("PATCH", `/api/tasks/${t.id}`, { enabled: false })); load();
       } },
     { id: "del", label: tr("Xóa"), icon: <I.Trash size={14} />, danger: true,
       confirm: (l) => ({
@@ -686,7 +752,8 @@ export function AutopilotPage({ say, onOpenChat }: { say: (m: string) => void; m
                 <div className="tk-line">
                 <button className="tk-row" onClick={() => toggle(x)} aria-expanded={open === x.run}>
                   {bkR.on ? <BulkCheck on={bkR.has(x)} /> : <span className={`tk-dot ${x.status}`} />}
-                  <span className="tk-t"><b data-notr>{noticeText(x, x.title)}</b><em>{x.status === "running" ? tr("Đang chạy trên máy chủ…") : x.status === "waiting" ? tr("Đang chờ Chrome của bạn kết nối") : isExpired(x) ? tr("Kết quả đã quá cũ, không còn lưu") : x.status === "error" ? <span className="tk-why" data-notr>{tr("Lỗi")}: {failReason(x.error)}</span> : ((t) => (t ? <span data-notr>{t}</span> : tr("Xong")))(excerpt(noticeText(x, x.text)))}</em></span>
+                  <span className="tk-t"><b data-notr>{noticeText(x, x.title)}</b><em>{x.status === "stopped" ? tr("Đã dừng")
+                    : x.status === "running" ? tr("Đang chạy trên máy chủ…") : x.status === "waiting" ? tr("Đang chờ Chrome của bạn kết nối") : isExpired(x) ? tr("Kết quả đã quá cũ, không còn lưu") : x.status === "error" ? <span className="tk-why" data-notr>{tr("Lỗi")}: {failReason(x.error)}</span> : ((t) => (t ? <span data-notr>{t}</span> : tr("Xong")))(excerpt(noticeText(x, x.text)))}</em></span>
                   {(x.proposals ?? 0) > 0 && <span className="tk-chip warn">{x.proposals} {tr("đề xuất")}</span>}
                   {x.kind === "action" && <span className="tk-chip">{tr("Đã duyệt")}</span>}
                   <span className="tk-when">{when(x.at).split(" ·")[0]}</span>
@@ -695,7 +762,8 @@ export function AutopilotPage({ say, onOpenChat }: { say: (m: string) => void; m
                   {rerun === x.run ? <Spinner className="art-spin sm" />
                     : <I.Retry size={13} />}<span>{tr("Chạy lại")}</span></button>}
                 </div>
-                {open === x.run && !bkR.on && <ResultBody x={x} task={byId.get(x.task)} say={say} onOpenChat={onOpenChat} onRetry={runNow} reload={load} />}
+                {open === x.run && !bkR.on && <ResultBody x={x} task={byId.get(x.task)} say={say}
+                  onOpenChat={onOpenChat} onRetry={runNow} reload={load} onStop={stop} />}
               </div>
             ))}</div>
           </section>
@@ -723,13 +791,13 @@ export function AutopilotPage({ say, onOpenChat }: { say: (m: string) => void; m
         <div className="apps-empty"><I.Clock size={22} /><b>{tr("Chưa có việc tự động nào")}</b><span>{tr("Giao việc ở ô phía trên, Synchro lên kế hoạch để bạn xem lại trước khi tạo.")}</span></div>
       ) : (
         <div className="tk-jobs">{pgJ.items.map((t) => (
-          <div key={t.id} className={`tk-job ${t.enabled ? "" : "off"}`} {...bulkRow(bkJ, t)}>
+          <div key={t.id} className={`tk-job ${isOn(t) ? "" : "off"}`} {...bulkRow(bkJ, t)}>
             <div className="tk-job-h">
               {bkJ.on && <BulkCheck on={bkJ.has(t)} />}
               <span className="tk-t"><b data-notr>{t.title}</b><em>{scheduleText(t.schedule)}{jobState(t)}</em></span>
-              <button className={`toggle ${t.enabled ? "on" : ""}`} role="switch" aria-checked={t.enabled}
+              <button className={`toggle ${isOn(t) ? "on" : ""}`} role="switch" aria-checked={isOn(t)}
                 aria-label="Chạy theo lịch"
-                data-tip={t.enabled ? "Tạm dừng" : "Chạy tiếp theo lịch"} onClick={() => setOn(t)} />
+                data-tip={isOn(t) ? "Tạm dừng" : "Chạy tiếp theo lịch"} onClick={() => setOn(t)} />
             </div>
             <div className="tk-job-m">
               {t.engine === "code" ? <span className="tk-chip"><I.Code size={12} />Synchro Code</span> : <span className="tk-chip"><I.Globe size={12} />{tr(BROWSERS.find((b) => b.id === t.browser)?.label ?? "Tự chọn")}</span>}
@@ -740,7 +808,8 @@ export function AutopilotPage({ say, onOpenChat }: { say: (m: string) => void; m
             </div>
             <p className="tk-job-p" data-notr>{t.prompt.slice(0, 220)}{t.prompt.length > 220 ? "…" : ""}</p>
             {!bkJ.on && <div className="tk-acts">
-              <button className="btn" onClick={() => runNow(t)}><I.Play size={13} />{tr("Chạy ngay")}</button>
+              {t.last?.status === "running" ? <StopButton run={t.last.run} onStop={stop} />
+                : <button className="btn" onClick={() => runNow(t)}><I.Play size={13} />{tr("Chạy ngay")}</button>}
               {t.last?.chat ? <button className="btn" onClick={() => onOpenChat(t.title, "", t.last!.chat)}>
                 <I.Chat2 size={14} />{tr("Mở kết quả gần nhất")}
               </button> : null}

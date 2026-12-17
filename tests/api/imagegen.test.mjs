@@ -106,6 +106,8 @@ try {
     ok(!t.ok && t.tried[0].kind === "nofile", "CLI nói đã tạo mà không có tệp: không báo có ảnh", t);
     ok(t.tried[0].detail && t.text.includes(t.tried[0].detail), "câu trả lời của CLI đi kèm lý do, không bị bỏ", t.text);
     ok(!/gói Free|hồi hạn mức/.test(t.text), "không khuyên chờ hạn mức khi không phải hết hạn mức", t.text);
+    ok(I.errKind("API error (status 403 Forbidden): permission-denied: I'm sorry, I can't help with that request.")
+      === "refused" && I.errKind("status 403: forbidden") === "auth", "hãng từ chối kèm mã 403: khuyên đổi mô tả");
     const R = "u_refuse"; signIn(R, ["agy"]);
     mode(R, "agy", { mode: "refuse" });
     const rf = await gen(R);

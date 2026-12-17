@@ -86,6 +86,13 @@ try {
   while (q.length) for (const n of imports(q.pop())) if (!first.has(n)) { first.add(n); q.push(n); }
   for (const f of ["server/router.ts", "shared/artkit.ts", "shared/speech/data.ts", "ui/usageui.tsx", "ui/settings.tsx"]) ok(!first.has(f), `${f} không nằm trong phần tải đầu`);
   ok(first.has("ui/usagering.tsx") && first.has("shared/vendor.ts") === false, "vòng Mức dùng (usagering.tsx) có sẵn; vendor.ts chỉ theo trang Mức dùng");
+  // Hộp chia sẻ và bàn trộn ngữ cảnh nạp khi cần: đưa lại vào tải đầu là JS vượt 350 KB gzip (đo bằng webpack 354,6 KB).
+  for (const f of ["ui/shareui.tsx", "ui/mixer.tsx"]) ok(!first.has(f), `${f} không nằm trong phần tải đầu`);
+  // Lúc bàn trộn đang nạp, ô soạn tin hiện đúng nút của nó khi chưa có ước tính, để hàng nút không xô lệch.
+  const pill = /lazyView\(\(\) => import\("\.\/mixer"\)[\s\S]{0,200}?className="cx-w"[\s\S]{0,80}?className="cx-pill"[\s\S]{0,200}?<I\.Gauge size=\{15\} \/><span data-notr>…<\/span>/;
+  const real = src("ui/mixer.tsx");
+  ok(pill.test(home) && /className=\{`cx-pill /.test(real) && /<I\.Gauge size=\{15\} \/><span data-notr>\{est \? kTok\(total\) : "…"\}/.test(real),
+    "khung chờ của bàn trộn giống nút thật lúc chưa có ước tính");
 
   console.log("4. Ngân sách tải đầu (tools/budget.mjs)");
   const B = await import(path.resolve("tools/budget.mjs"));

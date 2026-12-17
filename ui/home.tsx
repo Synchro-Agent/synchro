@@ -8,12 +8,13 @@ import { getLang, locale, tf, tr, trc, trKey, useLangReady, useLangVer } from ".
 import { resetClock } from "./resetfmt";
 import { FileCard } from "./fileicon";
 import { useFileMenu, saveDoc, fileContext } from "./filemenu";
-import { addKeys, attachFiles, getStatus, abortFile } from "./filestate";
+import { addKeys, attachFiles, getStatus, abortFile, readyFiles } from "./filestate";
 import { UPLOAD_ACCEPT } from "../shared/fileproc/types";
 import { projectBrief, stripAppliedNotes, type Rejected } from "../shared/turnctx";
 import { Boundary, Fade, Menu, Thinking } from "./ui";
 import { chatError, GENERIC_ERR } from "../shared/chaterror";
 import { armDraft, saveDraft, takeDraft } from "./draft";
+import { dropDrafts } from "./formdraft";
 import { Lockup, Mark, Wordmark } from "./brand";
 import { SideToggle } from "./sidetoggle";
 import { BrandLogo, ModelLogo, ProviderLogo } from "./brands";
@@ -25,8 +26,12 @@ import { toSpeech, VI } from "./voiceflow";
 import { ConnLoginWatcher } from "./connwatch";
 import { readBrowser, stopBrowserRead } from "./browserspeak";
 import { deltaSink } from "./deltasink";
-import { applyEvent, QueueChips, type Queued, type RunEv } from "./worklog";
-import { startScribe, type Scribe } from "./scribe";
+import { applyEvent, QueueChips, type RunEv } from "./worklog";
+import { addSteer, deadWaits, dropWaits, failBare, holdWait, keepQueue, movedOn, nextQueued, readQueue, runToJoin,
+  steered, steersLater, strayTexts, unreadSteers, type ChatQueued } from "./runlife";
+import type { Scribe } from "./scribe";
+import { openMic, releaseMics, takeMic } from "./mic";
+import { dictate } from "./dictate";
 import type { AuthUser, Providers } from "./auth";
 import { VerifyBanner } from "./verifybanner";
 import { WorkBar, type PageTools } from "./workbar";
@@ -43,7 +48,6 @@ import { ASK_EVENT } from "./askcard";
 import { fit as fitFloat } from "./floatfit";
 import { steerRun } from "./llm";
 import { attachRun, callLLM, olderDigest, cancelRun, LLMError, setActiveEffort, setActiveModel, setApprover, type ApprovalCall, type ApprovalAnswer, type RunMeta, type LibUse, type Decision, buildSystemPrompt, extractMemory, getRelevantContext, HISTORY_LIMIT, MEMORY_EVERY_N_USER_MSGS, type LLMMsg } from "./llm";
-import { ShareModal } from "./shareui";
 import { useBrainSync } from "./brainsync";
 import { countRender } from "./perfmark";
 import { resetUi, sameFields, selectChatMeta, selectCurChat, selectNeedKey, useChatState, useChatStore, useChats, usePanelUi, useSideUi } from "./chatstore.client";
@@ -100,7 +104,6 @@ import { BootSkeleton } from "./skeleton";
 import { resolveArt, type ArtVersion } from "../shared/vfs";
 import { criticKey, fixPatch, important, type CriticEntry, type Finding } from "../shared/critic";
 import { chatHistory, continuable, mixExtra } from "./history";
-import { DockMixer } from "./mixer";
 import { saveArtifacts } from "./artifactcard";
 import { GEN_IMG_EVENT } from "../shared/artgen";
 import { UsageRing } from "./usagering";
@@ -128,6 +131,13 @@ const ConnectorsPanel = lazyView(() => import("./connectorsui").then((m) => m.Co
 const ProjectsPage = lazyView(() => import("./projects").then((m) => m.ProjectsPage));
 // Danh sách model trong menu con của từng hãng (đội hình theo bậc): chỉ cần khi mở bộ chọn model, nạp trước lúc mở.
 const ProviderSub = lazyView(() => import("./modellist").then((m) => m.ProviderSub), null);
+// Hộp chia sẻ chỉ cần khi bấm Chia sẻ. Bàn trộn ngữ cảnh (cả bảng chọn, ước tính token) chỉ có khi đã mở một đoạn chat:
+// cả hai nằm ngoài tải đầu của trang chủ, nếu không JS tải đầu vượt ngân sách 350 KB gzip (tools/budget.mjs). Trong
+// lúc nạp, bàn trộn hiện đúng nút của nó lúc chưa có ước tính ("…"), nên ô soạn tin không xô lệch.
+const ShareModal = lazyView(() => import("./shareui").then((m) => m.ShareModal), null);
+const DockMixer = lazyView(() => import("./mixer").then((m) => m.DockMixer), () => <div className="cx-w">
+  <button className="cx-pill" aria-label={tr("Bàn trộn ngữ cảnh")} data-tip={tr("Ngữ cảnh gửi cho model")}>
+    <I.Gauge size={15} /><span data-notr>…</span></button></div>);
 const ProjectPage = lazyView(() => import("./projects").then((m) => m.ProjectPage));
 const Studio = lazyView(() => import("./studio").then((m) => m.Studio), null);
 // Chip thư mục, mục của menu + và menu Plugins chỉ có trong Synchro Desktop: trình duyệt thường không tải mã và CSS
@@ -179,22 +189,21 @@ function MicPicker({ say, rec, onMic }: { say: Say; rec: boolean; onMic: () => v
   const [sel, setSel] = usePref("micId", "default");
   const [lvl, setLvl] = useState(0);
   const ref = useClickAway(() => setOpen(false));
-  const stream = useRef<MediaStream | null>(null);
 
-  const stop = useCallback(() => { stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; }, []);
   useEffect(() => {
-    if (!open) { stop(); setLvl(0); return; }
-    let dead = false, raf = 0, ctx: AudioContext | null = null;
+    if (!open) { setLvl(0); return; }
+    let raf = 0;
+    const ac = new AbortController();
     (async () => {
       if (!navigator.mediaDevices?.getUserMedia) { say("Trình duyệt không cho phép truy cập micro"); setOpen(false); return; }
       try {
-        const st = await navigator.mediaDevices.getUserMedia({ audio: sel === "default" ? true : { deviceId: { exact: sel } } });
-        if (dead) { st.getTracks().forEach((t) => t.stop()); return; }
-        stream.current = st;
-        setDevs((await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput"));
-        ctx = new AudioContext();
-        const an = ctx.createAnalyser(); an.fftSize = 512;
-        ctx.createMediaStreamSource(st).connect(an);
+        const audio = sel === "default" ? true as const : { deviceId: { exact: sel } };
+        const mic = await openMic({ audio, rate: 0, signal: ac.signal });
+        const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
+        if (ac.signal.aborted) return;
+        setDevs(list);
+        const an = mic.ctx!.createAnalyser(); an.fftSize = 512;
+        mic.src!.connect(an);
         const buf = new Uint8Array(an.fftSize);
         const tick = () => {
           an.getByteTimeDomainData(buf);
@@ -203,13 +212,15 @@ function MicPicker({ say, rec, onMic }: { say: Say; rec: boolean; onMic: () => v
           raf = requestAnimationFrame(tick);
         };
         tick();
-      } catch {
+      } catch (e) {
+        if (ac.signal.aborted) return;
+        console.warn("[mic] không mở được để đo âm lượng:", (e as Error).message);
         say("Không thể truy cập micro. Hãy cấp quyền cho trình duyệt");
         setOpen(false);
       }
     })();
-    return () => { dead = true; cancelAnimationFrame(raf); ctx?.close(); stop(); };
-  }, [open, sel, say, stop]);
+    return () => { cancelAnimationFrame(raf); ac.abort(); };
+  }, [open, sel, say]);
 
   const cur = devs.find((d) => d.deviceId === sel) ?? devs.find((d) => d.deviceId === "default") ?? devs[0];
   return (
@@ -480,7 +491,10 @@ function PlanNote({ pv }: { pv: ProviderInfo }) {
       <button className="lnk" onClick={() => set(false)}>{tr("Quay lại gói")}</button>
     </div>
   );
-  if (p.relogin) return <div className="msub-note msub-plan"><span>{tr("Gói cần đăng nhập lại ở Cài đặt → Providers.")}</span></div>;
+  // Theo trạng thái từ chối lâu dài (như thẻ Providers), không theo cờ vài phút mà việc tự chọn model dùng.
+  if (p.refused || p.relogin) {
+    return <div className="msub-note msub-plan"><span>{tr("Gói cần đăng nhập lại ở Cài đặt → Providers.")}</span></div>;
+  }
   if (p.blockedUntil) return (
     <div className="msub-note msub-plan">
       <span>{tf("Gói đã hết hạn mức, hồi lại {at}.", { at: at(p.blockedUntil) })}</span>
@@ -490,7 +504,13 @@ function PlanNote({ pv }: { pv: ProviderInfo }) {
   return <div className="msub-note msub-plan"><span>{tr("Từ gói của bạn")}</span></div>;
 }
 
-type Rec = { lang: string; interimResults: boolean; continuous: boolean; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onerror: (e: { error: string }) => void; onend: () => void; start: () => void; stop: () => void };
+type Rec = {
+  lang: string; interimResults: boolean; continuous: boolean;
+  onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void;
+  onerror: (e: { error: string }) => void; onend: () => void; start: () => void; stop: () => void; abort: () => void;
+};
+/** Một lần đọc chính tả trong ô soạn tin: Scribe (x) hoặc nhận dạng của trình duyệt (sr). */
+type Dictation = { ac: AbortController; free: () => void; x?: Scribe; sr?: Rec };
 // Lỗi nhận dạng của trình duyệt → một câu cho người dùng. Không có tiếng (no-speech) và bị dừng (aborted) không phải lỗi.
 const REC_ERR: Record<string, string> = { "not-allowed": "Không mở được micro: hãy cho phép Synchro dùng micro", "service-not-allowed": "Trình duyệt đang chặn nhận dạng giọng nói", "audio-capture": "Không tìm thấy micro trên máy này", network: "Nhận dạng giọng nói của trình duyệt cần kết nối mạng", "language-not-supported": "Trình duyệt chưa nhận dạng được ngôn ngữ này" };
 
@@ -502,7 +522,7 @@ const Composer = memo(function Composer(p: {
   onVoice?: () => void; extra?: React.ReactNode;
   projects?: { id: number; name: string }[]; project?: number; onProject?: (id: number | undefined) => void;
   /** Đang chạy mà gửi thêm: later = false ghép vào việc đang làm, true = gửi sau khi xong. */
-  onSteer?: (text: string, later: boolean) => void;
+  onSteer?: (text: string, later: boolean, files?: string[], pick?: { id: string; label: string }[]) => void;
   /** Đổi giá trị (bấm Mới, mở đoạn chat, chọn chế độ…) thì đưa con trỏ vào ô nhập. */
   focusKey?: string;
   /** Synchro Desktop: khóa đoạn chat để gắn thư mục (id, hay khóa nháp "new:…" khi chưa gửi tin đầu). */
@@ -517,6 +537,9 @@ const Composer = memo(function Composer(p: {
   const { onSend, busy, onStop, dock, say, files, setFiles, model, setModel, openUpload } = p;
   const fm = useFileMenu(say);
   const [v, setV] = useState("");
+  // Chữ mới nhất của ô, kể cả lần ghi vừa xong mà React chưa vẽ lại (câu chốt và câu tạm rỗng tới liền nhau).
+  const vNow = useRef(v);
+  vNow.current = v;
   const [foc, setFoc] = useState(false);
   const [menu, setMenu] = useState(false);
   const app = useApp(), mdl = useModels();
@@ -527,7 +550,6 @@ const Composer = memo(function Composer(p: {
   const ta = useRef<HTMLTextAreaElement>(null);
   const steerPh = useFitPlaceholder(ta, ["Nhắn thêm: ↵ ghép vào việc đang làm, ⌘↵ gửi sau khi xong", "Nhắn thêm vào việc đang làm…"]);
   const fileIn = useRef<HTMLInputElement>(null);
-  const recRef = useRef<Rec | null>(null);
   const ref = useClickAway(() => { setMenu(false); setSub(null); });
   // Menu + → Kho kỹ năng / Connectors: menu con bên phải (điện thoại: thay chỗ menu chính, có nút quay lại).
   const [sub, setSub] = useState<null | "skills" | "conn" | "access" | "plugins">(null);
@@ -648,8 +670,20 @@ const Composer = memo(function Composer(p: {
     requestAnimationFrame(() => { const el = ta.current; if (el) { el.focus(); el.setSelectionRange(pos, pos); } });
   };
 
+  // Đọc chính tả: dict là lần đang nghe, tail là lần vừa bấm dừng còn chờ câu cuối.
+  const dict = useRef<Dictation | null>(null), tail = useRef<Dictation | null>(null);
+  /** Tắt micro ngay, không nhận thêm chữ nào (chữ đã đọc đang nằm sẵn trong ô soạn và bản nháp). */
+  const hush = useCallback(() => {
+    const d = dict.current;
+    dict.current = null;
+    for (const x of [d, tail.current]) { x?.ac.abort(); x?.sr?.abort(); }
+    tail.current = null;
+    if (d) { d.free(); setRec(false); }
+  }, []);
+  // Rời ô soạn tin (sang mục khác) hay sang đoạn chat khác: người dùng không còn nhìn ô này, micro phải tắt theo.
+  useEffect(() => hush, [p.focusKey, hush]);
   useEffect(() => {
-    if (p.prefill.n) { setV(p.prefill.t); ta.current?.focus(); }
+    if (p.prefill.n) { hush(); setV(p.prefill.t); ta.current?.focus(); }
   }, [p.prefill]);
   // Bấm Mới, mở đoạn chat: gõ được ngay. Bấm Mới khi đang ở trang chủ thì ô nhập không gắn lại nên autoFocus không chạy, chữ gõ từng bị mất.
   // Điện thoại không tự mở bàn phím ảo; đang có hộp thoại thì tiêu điểm thuộc về hộp.
@@ -675,7 +709,7 @@ const Composer = memo(function Composer(p: {
   useEffect(() => {
     // Trong Synchro Desktop ⌘U mở hộp chọn tệp gốc của macOS (tệp trên máy, không qua hộp tải lên của trang).
     const h = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "u" || document.querySelector(".app[inert]")) return;
+      if (!(e.metaKey || e.ctrlKey) || e.key?.toLowerCase() !== "u" || document.querySelector(".app[inert]")) return;
       e.preventDefault();
       if (desk()) {
         deskItems().then((m) => m.pickDeskFiles((f) => attachRef.current(f), say))
@@ -689,12 +723,21 @@ const Composer = memo(function Composer(p: {
 
   const canSend = !!(v.trim() || files.length);
   const submit = (later = false) => {
+    // Gửi là xong phần đọc: micro còn bật thì câu sau lại đổ chữ đã gửi vào ô soạn.
+    if (canSend) hush();
     // Đang chạy: không ngắt — Enter ghép tin vào việc đang làm, ⌘/Ctrl + Enter xếp hàng gửi sau khi xong.
-    if (busy && p.onSteer && v.trim()) { p.onSteer(v.trim(), later); setV(""); return; }
-    if (!canSend || busy) return;
+    const extra = files.length > 0 || picks.length > 0;
+    if (busy && p.onSteer && v.trim() && !extra) { p.onSteer(v.trim(), later); setV(""); return; }
+    if (!canSend || (busy && !p.onSteer)) return;
     // Chưa có model nào: đưa tới chỗ kết nối, tin đang gõ vẫn nằm nguyên trong ô (không gửi đi để nhận về một câu lỗi).
     if (mdl.loaded && !mdl.providers.length) { say("Hãy kết nối một gói AI để gửi tin này"); app.openSettings?.("Providers"); return; }
-    const fire = () => { onSend(v.trim() || "Xem tệp đính kèm", files, picks.length ? picks : undefined); setV(""); setPicks([]); setAt(null); setChipsOpen(false); };
+    const fire = () => {
+      const text = v.trim() || "Xem tệp đính kèm", pick = picks.length ? picks : undefined;
+      // Đang chạy mà có kèm tệp hay skill đã chọn: cả tin xếp hàng thành lượt riêng, vì việc đang làm chỉ nhận thêm
+      // chữ. Trước đây chỉ chữ được ghép, còn tệp nằm lại ô soạn và đi theo một tin khác.
+      if (busy) { p.onSteer!(text, true, files, pick); setFiles([]); } else onSend(text, files, pick);
+      setV(""); setPicks([]); setAt(null); setChipsOpen(false);
+    };
     // Có thẻ tệp báo lỗi: hỏi trước khi gửi, vì các tệp đó sẽ không gửi được (model chỉ được báo tên và lý do).
     const bad = files.filter((f) => getStatus(f)?.state === "error").length;
     if (bad) {
@@ -748,33 +791,65 @@ const Composer = memo(function Composer(p: {
   const [vlang] = usePref("vlang", "Vietnamese");
   usePref("uilang", "vi");
   // Nhập bằng giọng nói: ElevenLabs Scribe Realtime (chữ hiện ngay khi nói); chưa có ElevenLabs thì dùng nhận dạng của trình duyệt.
-  const scribeRef = useRef<Scribe | null>(null);
   const mic = async () => {
-    if (rec) { scribeRef.current?.stop(); scribeRef.current = null; recRef.current?.stop(); setRec(false); return; }
+    if (dict.current) {
+      // Bấm dừng: micro tắt ngay, câu cuối về trong chưa tới một giây vẫn vào ô soạn.
+      const d = dict.current;
+      if (!d.x && !d.sr) { hush(); return; }
+      dict.current = null; tail.current = d; d.free(); setRec(false);
+      d.x?.stop(); d.sr?.stop();
+      return;
+    }
+    hush();
+    const d: Dictation = { ac: new AbortController(), free: takeMic(() => hush()) };
+    dict.current = d;
+    const over = () => { if (dict.current === d) { dict.current = null; d.free(); setRec(false); } };
     const lang = VOICE_LANG[vlang] ?? "vi-VN";
-    const base = v.trim() ? v.trimEnd() + " " : "";
-    let said = "";
+    const words = dictate();
+    const write = (s: string) => { vNow.current = s; setV(s); };
     setRec(true);
     try {
+      // Mã Scribe chỉ nạp khi bấm micro: trang chủ mở nhanh hơn, người không đọc chính tả không phải tải nó.
+      const { startScribe } = await import("./scribe");
+      if (d.ac.signal.aborted) return;
       // Không đặt ngôn ngữ: ElevenLabs tự nhận, nói tiếng nào chép tiếng đó (kể cả đổi tiếng giữa chừng).
-      const s = await startScribe({}, {
-        onPartial: (t) => setV(base + said + t),
-        onCommit: (t) => { said += t + " "; setV(base + said); },
+      const s = await startScribe({ signal: d.ac.signal }, {
+        onPartial: (t) => write(words.partial(vNow.current, t)),
+        onCommit: (t) => write(words.commit(vNow.current, t)),
         onError: (m) => say(m),
-        onClose: () => { scribeRef.current = null; setRec(false); },
+        onClose: over,
       });
-      if (s) { scribeRef.current = s; return; }
-    } catch { setRec(false); return say("Không mở được micro: hãy cho phép Synchro dùng micro"); }
+      if (d.ac.signal.aborted) return;
+      if (s) { d.x = s; return; }
+    } catch (e) {
+      if (d.ac.signal.aborted) return;
+      console.warn("[mic] không mở được để đọc chính tả:", (e as Error).message);
+      over(); d.ac.abort();
+      return say("Không mở được micro: hãy cho phép Synchro dùng micro");
+    }
     const SR = (window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition;
-    if (!SR) { setRec(false); return say("Trình duyệt này chưa nhập được bằng giọng nói. Hãy dùng Chrome, Edge hoặc Safari, hoặc gõ tin nhắn"); }
+    if (!SR) {
+      over();
+      return say("Trình duyệt này chưa nhập được bằng giọng nói. Hãy dùng Chrome, Edge hoặc Safari, hoặc gõ tin nhắn");
+    }
     const r = new SR();
     // continuous: nghe tiếp qua các khoảng nghỉ, tới khi người dùng bấm dừng (hoặc trình duyệt tự kết thúc).
     r.lang = lang; r.interimResults = true; r.continuous = true;
-    r.onresult = (e) => setV(base + Array.from(e.results).map((x) => x[0].transcript).join(""));
+    // finals: số câu trình duyệt đã chốt và đã ghi vào ô.
+    let finals = 0;
+    r.onresult = (e) => {
+      if (d.ac.signal.aborted) return;
+      const all = Array.from(e.results), done = all.filter((x) => x.isFinal).map((x) => x[0].transcript.trim());
+      for (; finals < done.length; finals++) if (done[finals]) write(words.commit(vNow.current, done[finals]));
+      write(words.partial(vNow.current, all.filter((x) => !x.isFinal).map((x) => x[0].transcript).join("").trim()));
+    };
     r.onerror = (e) => { const m = REC_ERR[e.error]; if (m) say(m); };
-    r.onend = () => setRec(false);
-    recRef.current = r;
-    try { r.start(); } catch { setRec(false); say("Không mở được nhận dạng giọng nói, hãy thử lại"); }
+    r.onend = over;
+    d.sr = r;
+    try { r.start(); } catch (e) {
+      console.warn("[mic] nhận dạng của trình duyệt không chạy:", (e as Error).message);
+      over(); say("Không mở được nhận dạng giọng nói, hãy thử lại");
+    }
   };
   // Thêm tệp vào tin đang soạn; trả lời báo tên thẻ khác tên tệp (đã báo cho người dùng) để người gọi khỏi báo đè.
   const attach = (list: File[]) => {
@@ -804,21 +879,24 @@ const Composer = memo(function Composer(p: {
   const shot = async () => {
     setMenu(false);
     if (!navigator.mediaDevices?.getDisplayMedia) return say("Trình duyệt này không hỗ trợ chụp màn hình");
+    let stream: MediaStream | null = null;
+    // Lỗi ở bước nào cũng phải thôi chia sẻ màn hình, không để trình duyệt báo "đang chia sẻ" mãi.
+    const off = () => { stream?.getTracks().forEach((t) => t.stop()); stream = null; };
     try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
       const vid = document.createElement("video");
       vid.srcObject = stream; vid.muted = true; await vid.play();
       await new Promise((r) => setTimeout(r, 300));
       const c = document.createElement("canvas");
       c.width = vid.videoWidth; c.height = vid.videoHeight;
       c.getContext("2d")!.drawImage(vid, 0, 0);
-      stream.getTracks().forEach((t) => t.stop());
+      off();
       const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/png"));
       if (!blob) return say("Không chụp được màn hình");
       const d = new Date(), name = `Ảnh chụp màn hình ${String(d.getHours()).padStart(2, "0")}.${String(d.getMinutes()).padStart(2, "0")}.${String(d.getSeconds()).padStart(2, "0")}.png`;
       const note = attach([new File([blob], name, { type: "image/png" })]);
       if (!note) say("Đã đính kèm ảnh chụp màn hình");
-    } catch (e) { if ((e as Error).name !== "NotAllowedError") say("Không chụp được màn hình"); }
+    } catch (e) { if ((e as Error).name !== "NotAllowedError") say("Không chụp được màn hình"); } finally { off(); }
   };
 
   const plus = (
@@ -1636,14 +1714,109 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const genSeq = useRef(0);
   // Tin nhắn gửi trong lúc đang chạy: "steer" đang chờ ghép vào lượt, "later" gửi thành lượt mới khi xong.
   const queued = useChatState((s) => s.queued);
-  const onSteer = async (text: string, later: boolean) => {
+  const fidsOf = (files: string[]): Record<string, string> =>
+    Object.fromEntries(files.flatMap((n) => { const x = getStatus(n)?.id; return x ? [[n, x]] : []; }));
+  const onSteer = async (text: string, later: boolean, files: string[] = [], pick?: Msg["pick"]) => {
     const chatId = cur;
     if (chatId === null) return;
     const qid = Date.now() + Math.random();
+    if (files.length || pick?.length) {
+      setQueued((q) => [...q, { id: qid, chat: chatId, text, mode: "later", files, pick, fids: fidsOf(files) }]);
+      say(tr("Câu trả lời này xong thì Synchro gửi tin của bạn kèm tệp và lựa chọn đã thêm."));
+      // Tệp tải lên xong thì nhớ mã ngay: tải lại trang trước khi gửi vẫn còn đủ tệp.
+      void readyFiles(files).then(() => {
+        setQueued((q) => q.map((x) => (x.id === qid ? { ...x, fids: fidsOf(files) } : x)));
+      });
+      return;
+    }
     const run = runs.current.get(chatId);
     if (later || !run) { setQueued((q) => [...q, { id: qid, chat: chatId, text, mode: "later" }]); return; }
     setQueued((q) => [...q, { id: qid, chat: chatId, text, mode: "steer" }]);
     if (!(await steerRun(run, text))) setQueued((q) => q.map((x) => (x.id === qid ? { ...x, mode: "later" } : x)));
+  };
+  // Người dùng bấm Dừng khi còn tin nhắn thêm chưa tới model: tin quay về ô soạn tin thành bản nháp, không tự gửi thành
+  // lượt mới. Dừng là ý muốn thôi việc đang làm; trước đây tin chờ được gửi đi ngay sau đó và Synchro lại chạy tiếp.
+  // Đoạn chat không đang mở lúc máy chủ trả lời (bấm Dừng rồi chuyển đoạn chat): bản nháp chờ tới khi mở lại đoạn đó.
+  const drafts = useRef(new Map<number, string>());
+  // Mọi mã lượt trang này đã theo dõi (đang chạy, đã xong, đã dừng): không nối lại lần hai.
+  const known = useRef(new Set<string>());
+  const showDraft = (t: string) => {
+    setPrefill((p) => ({ t, n: p.n + 1 }));
+    say(tr("Đã dừng. Tin nhắn thêm chưa gửi được giữ lại trong ô soạn tin."));
+  };
+  const toDraft = (id: number, left: string[]) => {
+    const q = useChatStore.getState().queued;
+    const texts = [...q.filter((x) => x.chat === id && x.mode === "steer").map((x) => x.text), ...left]
+      .filter((t, k, all) => t.trim() && all.indexOf(t) === k);
+    setQueued((qs) => qs.filter((x) => !(x.chat === id && x.mode === "steer")));
+    if (!texts.length) return;
+    const prev = drafts.current.get(id);
+    const t = [prev, ...texts].filter(Boolean).join("\n\n");
+    if (id === curRef.current) { drafts.current.delete(id); showDraft(t); }
+    else drafts.current.set(id, t);
+  };
+  useEffect(() => {
+    const t = cur === null ? undefined : drafts.current.get(cur);
+    if (cur === null || !t) return;
+    drafts.current.delete(cur);
+    showDraft(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy khi mở đoạn chat khác; showDraft đổi mỗi lần vẽ
+  }, [cur]);
+  // Model đã nhận tin nhắn thêm của đoạn chat này (lượt đang gửi và lượt nối lại đều đi qua đây).
+  const onSteered = (id: number, ev: RunEv) => {
+    patch(id, (ms) => addSteer(ms, ev));
+    setQueued((q) => steered(q, id, ev.text));
+  };
+  // Bản của máy chủ của một đoạn chat, đọc riêng (không đổi gì ở trang). null: không hỏi được.
+  const serverMsgs = async (id: number): Promise<Msg[] | null> => {
+    try {
+      const j = await (await fetch(`/api/chats?keys=chat:${id}`, { cache: "no-store" })).json();
+      const d = (j.items as { id: string; data: string | null }[]).find((x) => x.id === String(id))?.data;
+      return d ? (JSON.parse(d) as Chat).msgs : null;
+    } catch (e) { console.warn("[chat] chưa đọc được bản trên máy chủ", e); return null; }
+  };
+  // Xin máy chủ được gửi thay một tin nhắn thêm chưa đọc của lượt run: chỉ một nơi được true. Không hỏi được (mạng,
+  // lượt không còn) thì vẫn gửi: thà trùng một lượt còn hơn mất tin.
+  const claimSteer = async (run: string | undefined, text: string) => {
+    if (!run) return true;
+    try {
+      const r = await fetch(`/api/runs/${encodeURIComponent(run)}`, {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ claim: text }),
+      });
+      if (r.ok) return !!((await r.json()) as { claimed?: boolean }).claimed;
+      console.warn("[chat] máy chủ không trả lời việc nhận gửi thay tin nhắn thêm", r.status);
+    } catch (e) { console.warn("[chat] chưa hỏi được máy chủ ai gửi thay tin nhắn thêm", e); }
+    return true;
+  };
+  // Lượt đã xong, left: tin nhắn thêm model không kịp đọc. Tin gửi từ trang này thành lượt tiếp theo; người dùng đã
+  // bấm Dừng (ở đây hay ở thiết bị khác) thì về ô soạn. Tin không có trong hàng chờ ở đây là do thẻ / thiết bị khác
+  // gửi vào: nơi đó tự gửi nó, nên chờ một lúc rồi chỉ gửi thay nếu nơi đó đã đóng. Nhiều nơi cùng xem thì chỉ nơi
+  // xin được máy chủ trước gửi (run: mã lượt vừa xong).
+  const STRAY_WAIT = 8000;
+  const steersDone = (id: number, left: string[], stopped: boolean, run?: string) => {
+    if (stopped) { toDraft(id, left); return; }
+    const stray = strayTexts(useChatStore.getState().queued, id, left);
+    setQueued((q) => steersLater(q, id));
+    // Tin của chính trang này: báo máy chủ là đã có nơi gửi, để nơi khác đang xem khỏi gửi thay.
+    const own = [...left];
+    for (const t of stray) own.splice(own.indexOf(t), 1);
+    for (const t of own) if (t.trim()) void claimSteer(run, t);
+    if (!stray.length) return;
+    const uid = userScope(), from = Date.now() - 60_000;
+    setTimeout(() => void serverMsgs(id).then((theirs) => {
+      if (userScope() !== uid) return;
+      const c = chatsRef.current.find((x) => x.id === id);
+      const sent = [...(c?.msgs ?? []), ...(theirs ?? [])].filter((m) => m.role === "user" && m.time > from);
+      const add = stray.filter((t) => !sent.some((m) => m.text === t));
+      if (!c || !add.length) return;
+      void Promise.all(add.map((t) => claimSteer(run, t))).then((got) => {
+        const mineNow = add.filter((_, k) => got[k]);
+        if (!mineNow.length || userScope() !== uid) return;
+        const late = mineNow
+          .map((text) => ({ id: Date.now() + Math.random(), chat: id, text, mode: "later" as const }));
+        setQueued((q) => [...q, ...late]);
+      });
+    }), STRAY_WAIT);
   };
   // Dừng câu trả lời của một đoạn chat (mặc định: đoạn đang mở). user = false: câu trả lời vừa hiện xong, chỉ dọn trạng thái.
   // Mặc định (nút Dừng, xóa đoạn chat): hủy luôn lượt ở máy chủ để không tốn thêm token, phần đã viết được giữ lại và đánh dấu đã dừng
@@ -1668,11 +1841,26 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const openPlugins = () => { setCzTab("hub"); setView("customize"); };
   const projsRef = useRef<Project[]>([]);
   projsRef.current = projects;
+  // Máy chủ vừa mở một lượt cho đoạn chat. Đã bấm Dừng trong lúc yêu cầu còn trên đường: hủy lượt đó, không gắn mã
+  // vào tin (gắn thì lần mở sau lại nối vào một lượt người dùng đã dừng).
+  const newRun = (id: number, run: string, gen: number) => {
+    known.current.add(run);
+    if (gens.current.get(id) === gen) { runs.current.set(id, run); return true; }
+    if (userScope() !== "anon") cancelRun(run);
+    return false;
+  };
+  // Lượt tiếp theo của cùng câu trả lời (chạy tiếp sau khi duyệt công cụ) đếm bước lại từ đầu: bỏ số bước đã thấy của
+  // lượt trước, không thì các bước đầu và tin nhắn thêm của lượt mới bị coi là đã có.
+  const withRun = (m: Msg, run: string): Msg => ({ ...m, run, ...(m.run && m.run !== run ? { seq: undefined } : {}) });
   const workOf = (x?: Msg) => (x?.role === "ai" ? { parts: x.parts, plan: x.plan, orch: x.orch, seq: x.seq } : {});
   // avoid: "Chạy lại bằng model khác" dưới câu trả lời của chế độ Tự động — lượt này vẫn Tự động nhưng tránh model đó. Truyền theo lượt, không qua biến dùng chung:
   // lượt dừng sớm (tệp đính kèm không đọc được) không được để lại model cần tránh cho tin nhắn sau, ở đoạn chat khác.
   // rejected: thẻ tệp báo lỗi của lượt này (tên, loại, lý do): máy chủ báo cho model để câu trả lời nói rõ tệp nào không đọc được và vì sao.
-  const streamReply = async (id: number, text: string, hist?: LLMMsg[], pid?: number, studio?: Chat["studio"], picked?: string[], avoid?: string, rejected?: Rejected[]) => {
+  // started: gọi khi máy chủ đã nhận lượt (runTurn bỏ dấu "đang chuẩn bị gửi").
+  const streamReply = async (
+    id: number, text: string, hist?: LLMMsg[], pid?: number, studio?: Chat["studio"], picked?: string[],
+    avoid?: string, rejected?: Rejected[], started?: () => void,
+  ) => {
     const gen = ++genSeq.current;
     gens.current.set(id, gen);
     setBusyOf(id, true);
@@ -1694,22 +1882,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const onEvent = (ev: RunEv) => {
       if (!mine()) return;
       openBrowser(ev, id);
-      if (ev.kind === "steer") {
-        patch(id, (ms) => {
-          const last = ms[ms.length - 1];
-          if (!last || last.role !== "ai" || (last.seq ?? 0) >= ev.seq) return ms;
-          const said: Msg = { role: "user", text: ev.text, time: Date.now(), steer: true };
-          // Tin tới trước khi model kịp viết hay làm gì (lượt CLI bị cắt ngay): đóng câu trả lời đó sẽ để lại một tin
-          // rỗng chỉ có hàng nút. Chuyển nguyên câu trả lời đang chạy xuống dưới tin nhắn thêm.
-          const blank = !last.text.trim() && !last.parts?.length && !last.plan?.length && !last.outs?.length
-            && !last.tools?.length && !last.skills?.length && !last.libs?.length;
-          if (blank) return [...ms.slice(0, -1), said, { ...last, seq: ev.seq }];
-          return [...ms.slice(0, -1), { ...last, done: true, prog: undefined, run: undefined, seq: ev.seq }, said,
-            { role: "ai", text: "", time: Date.now(), run: last.run, seq: ev.seq }];
-        });
-        setQueued((q) => { const k = q.findIndex((x) => x.chat === id && x.mode === "steer" && x.text === ev.text); return k < 0 ? q : q.filter((_, j) => j !== k); });
-        return;
-      }
+      if (ev.kind === "steer") { onSteered(id, ev); return; }
       if (ev.kind === "say") sink.drop();
       patch(id, (ms) => (ms.length && ms[ms.length - 1].role === "ai" ? [...ms.slice(0, -1), { ...ms[ms.length - 1], ...applyEvent(ms[ms.length - 1], ev), ...(ev.kind === "say" ? { text: "" } : {}) }] : ms));
     };
@@ -1722,7 +1895,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       // Synchro Desktop đã kết nối: máy chủ đưa công cụ của máy (tệp, terminal, ứng dụng) vào lượt này.
       const deskT = await deskTurn(String(id));
       reply = await callLLM(system, history, 1500, undefined, true, { project: pid, conv: id, studio: studio ?? chatsRef.current.find((c) => c.id === id)?.studio, recentSkills, pickedSkills: picked,
-        onRun: (run) => { if (mine()) runs.current.set(id, run); lastMsg((m) => ({ ...m, run })); }, onProgress: (prog) => { if (mine()) lastMsg((m) => ({ ...m, prog })); }, onDelta, onEvent, meta,
+        onRun: (run) => { if (newRun(id, run, gen)) { started?.(); lastMsg((m) => withRun(m, run)); } },
+        onProgress: (prog) => { if (mine()) lastMsg((m) => ({ ...m, prog })); }, onDelta, onEvent, meta,
         // Model của câu trả lời trước: người dùng chê ("làm lại", "sai rồi") thì chế độ Tự động đổi sang model khác.
         extra: { ...mixExtra(chatsRef.current.find((c) => c.id === id)),
           incognito: !!chatsRef.current.find((c) => c.id === id)?.inc,
@@ -1750,14 +1924,13 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       trace = meta.trace ?? [];
       cancelled = !!meta.cancelled;
       // Tin nhắn thêm tới khi model đã ở bước trả lời cuối: gửi thành lượt tiếp theo ngay khi xong (không mất tin).
-      const left = meta.steer ?? [];
-      setQueued((q) => {
-        const mine = q.map((x) => (x.chat === id && x.mode === "steer" ? { ...x, mode: "later" as const } : x));
-        const extra = left.filter((t) => !mine.some((x) => x.chat === id && x.text === t)).map((t, k) => ({ id: Date.now() + k + Math.random(), chat: id, text: t, mode: "later" as const }));
-        return [...mine, ...extra];
-      });
+      // Người dùng đã bấm Dừng: tin đó về ô soạn tin, không tự gửi.
+      steersDone(id, meta.steer ?? [], !mine() || cancelled, runs.current.get(id));
     } catch (e) {
-      setQueued((q) => q.map((x) => (x.chat === id && x.mode === "steer" ? { ...x, mode: "later" as const } : x)));
+      // Lượt lỗi vẫn trả các tin nhắn thêm model chưa đọc: bỏ qua thì tin do thẻ khác hay thiết bị khác gửi vào
+      // mất hẳn.
+      steersDone(id, unreadSteers(e instanceof LLMError ? e.data : undefined), !mine(), runs.current.get(id));
+      if (mine() && await answeredElsewhere(id, e)) { sink.cancel(); return; }
       // Máy chủ trả lời kèm lý do (kể cả lỗi của gói / model, mã 5xx): hiện đúng lý do; chỉ khi không có lý do mới báo chung chung.
       failed = true;
       said = e instanceof LLMError && e.message && !/^(LLM|Run|Lỗi) \d+$/.test(e.message) ? e.message : GENERIC_ERR;
@@ -1925,52 +2098,144 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const c = chatsRef.current.find((x) => x.id === id);
     if (c && !document.hidden) say(failed ? tf("Câu trả lời trong “{title}” gặp lỗi", { title: c.title }) : tf("Synchro đã trả lời xong “{title}”", { title: c.title }));
   };
-  // Mở lại trang khi câu trả lời còn đang chạy ở máy chủ: nối vào lượt đó, hiện bước đang làm, nhận kết quả khi xong.
-  const resumed = useRef(false);
-  useEffect(() => {
-    if (!loaded || !me || resumed.current) return;
-    resumed.current = true;
-    for (const c of chatsRef.current) {
-      const last = c.msgs[c.msgs.length - 1];
-      // Còn mã lượt chạy = câu trả lời chưa nhận xong (mọi đường hoàn tất đều xóa mã này; bản lưu trong trình duyệt luôn ghi done).
-      if (!last || last.role !== "ai" || !last.run) continue;
-      const run = last.run;
-      const set = (f: (m: Msg) => Msg) => patch(c.id, (ms) => (ms.length && ms[ms.length - 1].run === run ? [...ms.slice(0, -1), f(ms[ms.length - 1])] : ms));
-      set((m) => ({ ...m, done: false }));
-      runs.current.set(c.id, run);
-      const gen = ++genSeq.current;
-      gens.current.set(c.id, gen);
-      setBusyOf(c.id, true);
-      const mine = () => gens.current.get(c.id) === gen;
-      const meta: Partial<RunMeta> = {};
-      // Chữ của lượt nối lại cũng gộp như lượt đang gửi (trước đây mỗi mẩu chữ dựng lại cả trang).
-      const sink = deltaSink(mine, (text) => set((m) => ({ ...m, text, prog: undefined })));
-      attachRun(run, (prog) => { if (mine()) set((m) => ({ ...m, prog })); }, (text) => { if (mine()) sink.push(text); }, (ev) => { if (!mine()) return; openBrowser(ev, c.id); if (ev.kind === "say") sink.drop(); if (ev.kind !== "steer") set((m) => ({ ...m, ...applyEvent(m, ev), ...(ev.kind === "say" ? { text: "" } : {}) })); }, meta, c.id).then((text) => {
-        sink.cancel();
-        const used = meta.skills ?? [], libs = meta.libs ?? [], outs = meta.files ?? [], trace = meta.trace ?? [], stopped = !!meta.cancelled;
-        // Người dùng bấm Dừng trong lúc chờ: tin đã đánh dấu dừng, chỉ giữ thêm phần máy chủ trả về.
-        // Chữ chưa kịp vẽ (sink.pending(), cancel() không xóa): dự phòng khi tin chưa có chữ và máy chủ không trả lại phần đã viết.
-        if (!mine()) { if (stopped) { const pend = sink.pending(); patch(c.id, (ms) => ms.map((m, k) => (k === ms.length - 1 && m.role === "ai" && m.stopped ? { ...m, text: m.text || text || pend || "", trace: trace.length ? trace : m.trace } : m))); } return; }
-        const inLib = new Set(libs.flatMap((l) => [l.key, ...l.skills]));
-        const sk = [...new Set(used.filter((u) => u.kind === "skill" && !inLib.has(u.name)).map((u) => u.name))];
-        const tl = [...new Set(used.filter((u) => u.kind === "tool").map((u) => u.name))];
-        const via = meta.route ?? null;
-        set((m) => ({ ...m, text, done: true, prog: undefined, run: undefined, time: Date.now(), dur: Date.now() - (last.time ?? Date.now()), skills: sk.length ? sk : undefined, libs: libs.length ? libs : undefined, tools: tl.length ? tl : undefined, outs: outs.length ? outs : undefined, via: via ?? undefined, viaTask: via ? meta.routeTask : undefined, trace: trace.length ? trace : undefined, stopped: stopped || undefined, webs: meta.webs?.length ? meta.webs : undefined }));
-        stop(false, c.id);
-        doneAway(c.id);
-        setTimeout(() => autoTitle(c.id), 300);
-      }, (e) => {
-        sink.cancel();
-        if (!mine()) return;
-        const said = e instanceof LLMError && e.message ? e.message : GENERIC_ERR, d = e instanceof LLMError ? e.data : {};
-        const kept = typeof d.text === "string" && d.text.trim() ? d.text : "";
-        // Lỗi mạng / lỗi không kèm chữ: giữ mẩu chữ chưa kịp vẽ (mới hơn m.text; ở tab nền có khi là cả câu vì requestAnimationFrame không chạy).
+  // Câu trả lời còn đang chạy ở máy chủ mà trang này không theo dõi (vừa mở lại trang, hay thiết bị khác vừa gửi và
+  // đồng bộ về): nối vào lượt đó, hiện bước đang làm, nhận kết quả khi xong. here: lượt có từ lúc mở trang (của chính
+  // máy này).
+  const attachChat = (c: Chat, first: string, here: boolean) => {
+    let rid = first;
+    const t0 = c.msgs[c.msgs.length - 1].time ?? Date.now();
+    const set = (f: (m: Msg) => Msg) => patch(c.id, (ms) =>
+      (ms.length && ms[ms.length - 1].run === rid ? [...ms.slice(0, -1), f(ms[ms.length - 1])] : ms));
+    const gen = ++genSeq.current;
+    gens.current.set(c.id, gen);
+    newRun(c.id, rid, gen);
+    setBusyOf(c.id, true);
+    set((m) => ({ ...m, done: false }));
+    const mine = () => gens.current.get(c.id) === gen;
+    const meta: Partial<RunMeta> = {};
+    // Chữ của lượt nối lại cũng gộp như lượt đang gửi (trước đây mỗi mẩu chữ dựng lại cả trang).
+    const sink = deltaSink(mine, (text) => set((m) => ({ ...m, text, prog: undefined })));
+    const onEvent = (ev: RunEv) => {
+      if (!mine()) return;
+      openBrowser(ev, c.id);
+      if (ev.kind === "steer") { onSteered(c.id, ev); return; }
+      if (ev.kind === "say") sink.drop();
+      set((m) => ({ ...m, ...applyEvent(m, ev), ...(ev.kind === "say" ? { text: "" } : {}) }));
+    };
+    // Duyệt công cụ xong thì máy chủ chạy tiếp bằng một lượt mới: tin giữ mã lượt mới, để Dừng đúng lượt và tải lại
+    // trang lần nữa vẫn nối được.
+    const onRun = (run: string) => { if (newRun(c.id, run, gen)) { set((m) => withRun(m, run)); rid = run; } };
+    attachRun(rid, { conv: c.id, meta, onRun, onEvent, onDelta: (text) => { if (mine()) sink.push(text); },
+      onProgress: (prog) => { if (mine()) set((m) => ({ ...m, prog })); } }).then((text) => {
+      sink.cancel();
+      const used = meta.skills ?? [], libs = meta.libs ?? [], outs = meta.files ?? [], trace = meta.trace ?? [];
+      const stopped = !!meta.cancelled;
+      steersDone(c.id, meta.steer ?? [], !mine() || stopped, rid);
+      // Người dùng bấm Dừng trong lúc chờ: tin đã đánh dấu dừng, chỉ giữ thêm phần máy chủ trả về. Chữ chưa kịp vẽ
+      // (sink.pending(), cancel() không xóa): dự phòng khi tin chưa có chữ và máy chủ không trả lại phần đã viết.
+      if (!mine()) {
         const pend = sink.pending();
-        set((m) => ({ ...m, done: true, prog: undefined, run: undefined, failed: true, err: said, text: kept || pend || m.text, notice: noticeOf(d, kept ? said : ""), ...(Array.isArray(d.files) && d.files.length ? { outs: d.files as Msg["outs"] } : {}), ...(Array.isArray(d.trace) && d.trace.length ? { trace: d.trace as Msg["trace"] } : {}) }));
-        stop(false, c.id);
-      });
+        const keep = (m: Msg): Msg =>
+          ({ ...m, text: m.text || text || pend || "", trace: trace.length ? trace : m.trace });
+        if (stopped) {
+          patch(c.id, (ms) => ms.map((m, k) => (k === ms.length - 1 && m.role === "ai" && m.stopped ? keep(m) : m)));
+        }
+        return;
+      }
+      const inLib = new Set(libs.flatMap((l) => [l.key, ...l.skills]));
+      const sk = [...new Set(used.filter((u) => u.kind === "skill" && !inLib.has(u.name)).map((u) => u.name))];
+      const tl = [...new Set(used.filter((u) => u.kind === "tool").map((u) => u.name))];
+      const via = meta.route ?? null;
+      const some = <T,>(l?: T[]) => (l?.length ? l : undefined);
+      set((m) => ({ ...m, text, done: true, prog: undefined, run: undefined, time: Date.now(), dur: Date.now() - t0,
+        skills: some(sk), libs: some(libs), tools: some(tl), outs: some(outs), trace: some(trace),
+        webs: some(meta.webs),
+        via: via ?? undefined, viaTask: via ? meta.routeTask : undefined, stopped: stopped || undefined }));
+      stop(false, c.id);
+      // Lượt của thiết bị khác: nơi gửi tự báo và tự đặt tên, ở đây chỉ đặt tên thay khi nơi đó đã đóng.
+      if (here) doneAway(c.id);
+      setTimeout(() => autoTitle(c.id), here ? 300 : STRAY_WAIT);
+    }, async (e) => {
+      sink.cancel();
+      steersDone(c.id, unreadSteers(e instanceof LLMError ? e.data : undefined), !mine(), rid);
+      if (!mine() || (await answeredElsewhere(c.id, e))) return;
+      const said = e instanceof LLMError && e.message ? e.message : GENERIC_ERR;
+      const d = e instanceof LLMError ? e.data : {};
+      const kept = typeof d.text === "string" && d.text.trim() ? d.text : "";
+      // Lỗi mạng / lỗi không kèm chữ: giữ mẩu chữ chưa kịp vẽ (mới hơn m.text; ở tab nền có khi là cả câu vì
+      // requestAnimationFrame không chạy).
+      const pend = sink.pending();
+      set((m) => ({ ...m, done: true, prog: undefined, run: undefined, failed: true, err: said,
+        text: kept || pend || m.text, notice: noticeOf(d, kept ? said : ""),
+        ...(Array.isArray(d.files) && d.files.length ? { outs: d.files as Msg["outs"] } : {}),
+        ...(Array.isArray(d.trace) && d.trace.length ? { trace: d.trace as Msg["trace"] } : {}) }));
+      stop(false, c.id);
+    });
+  };
+  // Thẻ duyệt hiện ở mọi thiết bị đang xem lượt đó, ai trả lời trước thì lượt đi tiếp ở nơi đó. Ở đây: thôi theo dõi,
+  // lấy bản của máy chủ; bản đó mang mã lượt mới thì trang nối vào như với mọi lượt của thiết bị khác.
+  const answeredElsewhere = async (id: number, e?: unknown): Promise<boolean> => {
+    if (e !== undefined && !(e instanceof LLMError && e.status === 410)) return false;
+    const gen = gens.current.get(id), theirs = await serverMsgs(id);
+    const msgs = movedOn(chatsRef.current.find((c) => c.id === id)?.msgs ?? [], theirs ?? undefined, known.current);
+    if (!msgs || gens.current.get(id) !== gen) return false;
+    gens.current.delete(id);
+    runs.current.delete(id);
+    setBusyOf(id, false);
+    if (approvalRef.current?.chat === id) { approvalRef.current.resolve({ decisions: {} }); setApproval(null); }
+    patch(id, () => msgs);
+    return true;
+  };
+  useEffect(() => {
+    const id = approval?.chat;
+    if (id === null || id === undefined) return;
+    const t = setInterval(() => { if (!document.hidden) void answeredElsewhere(id); }, 5000);
+    return () => clearInterval(t);
+  }, [approval]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Lần quét đầu sau khi đọc xong kho của máy, rồi mỗi khi danh sách đoạn chat đổi (bản đồng bộ về, thân đọc xong
+  // sau). Hoãn một nhịp: lúc gửi tin, tin được thêm vào kho trước khi đoạn chat được đánh dấu đang chạy.
+  const resumed = useRef<string | null>(null);
+  const uid = me?.id;
+  useEffect(() => {
+    if (!loaded || !uid || userScope() !== uid) return;
+    let dead: Set<string> = new Set(), t: ReturnType<typeof setTimeout> | null = null, off = false;
+    const scan = (here: boolean) => {
+      t = null;
+      const { chats, running: on } = useChatStore.getState();
+      for (const c of chats) {
+        if (on.has(c.id)) continue;
+        const run = runToJoin(c, known.current), bad = run ? null : failBare(c, dead);
+        if (run) attachChat(c, run, here);
+        else if (bad) patch(c.id, () => bad);
+      }
+    };
+    const soon = () => { t ??= setTimeout(() => scan(false), 0); };
+    const first = resumed.current !== uid;
+    if (first) {
+      resumed.current = uid;
+      known.current.clear();
+      scan(true);
+      // Sau khi các lượt còn chạy đã được đánh dấu: tin chờ của đoạn chat đó không được gửi sớm thành lượt song song.
+      // Tin nhắn thêm mà lượt không còn chạy thì gửi thành lượt mới.
+      const { chats, running: on } = useChatStore.getState();
+      const back = readQueue(uid, chats).map((q) => (on.has(q.chat) ? q : { ...q, mode: "later" as const }));
+      if (back.length) setQueued((q) => [...back, ...q]);
     }
-  }, [loaded, me]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Trang cũ vừa đóng có khi nhả khóa chậm vài giây: xem lại một lần.
+    const look = () => void deadWaits(uid).then((d) => {
+      if (off || !d.size) return;
+      dead = d;
+      scan(false);
+      dropWaits(uid, d, useChatStore.getState().chats);
+    });
+    look();
+    const again = setTimeout(look, 4000);
+    const stopSub = useChatStore.subscribe((st, pv) => {
+      if (st.chats !== pv.chats) soon();
+      if (st.queued !== pv.queued && userScope() === uid) keepQueue(uid, st.queued, st.chats);
+    });
+    return () => { off = true; stopSub(); clearTimeout(again); if (t) clearTimeout(t); };
+  }, [loaded, uid]); // eslint-disable-line react-hooks/exhaustive-deps
   const [undoTurn, setUndoTurn] = useState<{ chat: number; msgs: Msg[]; compact: Chat["compact"]; n: number } | null>(null);
   // fresh: luôn mở đoạn chat mới (nhập nhanh của Synchro Desktop). draft: khóa nháp mà thư mục đã được cấp theo.
   type SendOpts = { fresh?: boolean; draft?: string };
@@ -2022,17 +2287,45 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   };
   // Chạy một lượt: đọc các tệp đính kèm chưa có trên máy chủ rồi gọi model (gửi mới, thử lại, sửa tin đã gửi).
   const runTurn = (id: number, t: string, f: string[], hist: LLMMsg[], pid?: number, studio?: Chat["studio"], picked?: string[], avoid?: string) => {
+    // Từ lúc này đoạn chat đã bận (nút Dừng hiện, tin gửi thêm xếp hàng), không đợi tải và đọc tệp xong. Trước đây
+    // trong lúc đó gửi thêm một tin là mở lượt thứ hai song song, hai câu trả lời ghi lẫn vào nhau.
+    const gen = ++genSeq.current;
+    let at = gen; // thế hệ hiện tại của lượt này (streamReply nhận thế hệ mới)
+    gens.current.set(id, gen);
+    setBusyOf(id, true);
+    const chat = chatsRef.current.find((c) => c.id === id), n = chat?.msgs.length ?? 0;
+    const asked = chat?.msgs[n - 2]?.time;
+    const free = chat && !chat.inc && n ? holdWait(userScope(), id, chat.msgs[n - 1].time) : () => {};
+    const fail = (err: string) => {
+      free();
+      patch(id, (m) => [...m.slice(0, -1), { role: "ai", text: "", failed: true, err, time: Date.now(), done: true }]);
+      stop(false, id);
+      doneAway(id, true);
+    };
     fileContext(f, t).then(({ blocks, errors, rejected, failed }) => {
       errors.forEach((m) => say(m));
-      // Nhớ mã tệp trên máy chủ: các lượt sau (kể cả khi chế độ Tự động đổi model) gửi lại tệp này cùng lịch sử.
-      const fids = Object.fromEntries(f.flatMap((n) => { const x = getStatus(n)?.id; return x ? [[n, x]] : []; }));
-      if (Object.keys(fids).length) patch(id, (ms) => ms.map((m, k) => (k === ms.length - 2 && m.role === "user" ? { ...m, fids: { ...m.fids, ...fids } } : m)));
+      // Nhớ mã tệp trên máy chủ: các lượt sau (kể cả khi chế độ Tự động đổi model) gửi lại tệp này cùng lịch sử. Nhớ
+      // cả khi đã bấm Dừng, để "Thử lại" còn tệp.
+      const fids = fidsOf(f);
+      if (Object.keys(fids).length) {
+        const add = (m: Msg) => ({ ...m, fids: { ...m.fids, ...fids } });
+        patch(id, (ms) => ms.map((m) => (m.role === "user" && m.time === asked ? add(m) : m)));
+      }
+      // Người dùng đã bấm Dừng (hay xóa đoạn chat) trong lúc chờ tệp.
+      if (gens.current.get(id) !== gen) { free(); return; }
       // Không lấy được nội dung các tệp đọc được: báo ngay trong khung trả lời, không hỏi model như thể tin nhắn không có tệp.
       // Tệp bị từ chối (thẻ báo lỗi) thì vẫn gửi lượt, kèm danh sách để model nói rõ tệp nào không đọc được và vì sao.
-      if (failed) { patch(id, (m) => [...m.slice(0, -1), { role: "ai", text: "", failed: true, err: errors[errors.length - 1] ?? "Không lấy được nội dung tệp đính kèm. Hãy gửi lại.", time: Date.now(), done: true }]); return; }
+      if (failed) return fail(errors[errors.length - 1] ?? "Không lấy được nội dung tệp đính kèm. Hãy gửi lại.");
       if (blocks.length) { const c = hist[hist.length - 1].content; hist[hist.length - 1] = { role: "user", content: [...(Array.isArray(c) ? c : [{ type: "text" as const, text: t || "Hãy xem các tệp đính kèm." }]), ...blocks] }; }
       else if (rejected.length && !t.trim()) hist[hist.length - 1] = { role: "user", content: "Hãy xem các tệp đính kèm." };
-      streamReply(id, t, hist, pid, studio, picked, avoid, rejected);
+      const turn = streamReply(id, t, hist, pid, studio, picked, avoid, rejected, free);
+      at = gens.current.get(id) ?? gen;
+      return turn.finally(free);
+    }).catch((e: unknown) => {
+      console.error("[chat] không gửi được lượt", e);
+      free();
+      // Lượt nào còn dấu bận thì phải được đóng lại, không thì đoạn chat kẹt ở "đang trả lời" mãi.
+      if (gens.current.get(id) === at) fail(GENERIC_ERR);
     });
   };
   // Gửi lại tin thứ k của đoạn chat (u: nội dung tin đó, đã sửa hoặc không): bỏ mọi tin sau nó, lượt mới giữ nguyên tệp và skill đã chọn.
@@ -2144,8 +2437,17 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     setChats((cs) => cs.filter((c) => !c.inc));
     setView("new"); setCur(null); setTplMode(null); setFiles([]); setPrefill({ t: "", n: 0 });
   };
+  // Xóa đoạn chat thì tin đang chờ gửi vào nó cũng bỏ.
+  const dropQueued = (ids: number[]) =>
+    setQueued((q) => (q.some((x) => ids.includes(x.chat)) ? q.filter((x) => !ids.includes(x.chat)) : q));
   const goCustom = () => { setCzTab("hub"); setView("customize"); };
-  const removeChat = (id: number) => { if (running.has(id)) stop(true, id); setChats((cs) => cs.filter((c) => c.id !== id)); chatSync.forget("chat", [id]); if (cur === id) goNew(); };
+  const removeChat = (id: number) => {
+    if (running.has(id)) stop(true, id);
+    dropQueued([id]);
+    setChats((cs) => cs.filter((c) => c.id !== id));
+    chatSync.forget("chat", [id]);
+    if (cur === id) goNew();
+  };
   // Đoạn chat đang mở vừa bị xóa ở thiết bị khác.
   const curGone = useChatState((st) => st.cur !== null && !st.chats.some((c) => c.id === st.cur));
   useEffect(() => { if (curGone && loaded && view === "chat" && cur !== null) { setCur(null); setView("new"); } }, [curGone]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2266,20 +2568,33 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     }, 250);
   };
   // Gửi tiếp một tin vào đoạn chat có sẵn (tin "gửi sau khi xong"), kể cả khi người dùng đang ở mục khác hay đoạn chat khác.
-  const followUp = (id: number, t: string) => {
-    const c = chatsRef.current.find((x) => x.id === id);
+  const followUp = (q: ChatQueued) => {
+    const id = q.chat, c = chatsRef.current.find((x) => x.id === id);
     if (!c) return;
     if (id === curRef.current) stickToBottom();
-    const hist: LLMMsg[] = [...chatHistory(c.msgs, c.compact), { role: "user", content: t }];
-    patch(id, (m) => [...m, { role: "user", text: t, time: Date.now() }, { role: "ai", text: "", time: Date.now() }]);
-    streamReply(id, t, hist, c.project, c.studio);
+    const u: Msg = { role: "user", text: q.text, time: Date.now(), pick: q.pick,
+      files: q.files?.length ? q.files : undefined,
+      fids: q.fids && Object.keys(q.fids).length ? q.fids : undefined };
+    patch(id, (m) => [...m, u, { role: "ai", text: "", time: Date.now() }]);
+    // Tệp đã có mã trên máy chủ đi theo lịch sử (như "Thử lại"); tệp còn đang tải lên thì runTurn chờ.
+    const wait = (q.files ?? []).filter((n) => !q.fids?.[n]);
+    runTurn(id, q.text, wait, chatHistory([...c.msgs, u], c.compact), c.project, c.studio, q.pick?.map((x) => x.id));
   };
   // Lượt của một đoạn chat xong: gửi lần lượt các tin đã xếp hàng của đoạn chat đó.
   useEffect(() => {
-    const next = queued.find((q) => q.mode === "later" && !running.has(q.chat));
-    if (!next) return;
-    const t = setTimeout(() => { setQueued((q) => q.filter((x) => x.id !== next.id)); followUp(next.chat, next.text); }, 250);
-    return () => clearTimeout(t);
+    const pick = () => nextQueued(queued, chatsRef.current, useChatStore.getState().running, known.current);
+    if (!queued.some((q) => q.mode === "later" && !running.has(q.chat))) return;
+    // Thân đoạn chat chưa đọc xong (vừa tải lại trang) thì đợi nó về.
+    const far = queued.map((q) => chatsRef.current.find((c) => c.id === q.chat)).filter((c) => c?.stub && !c.local);
+    if (far.length) needChats(far.map((c) => c!.id));
+    const t = setInterval(() => {
+      const next = pick();
+      if (!next) return;
+      clearInterval(t);
+      setQueued((q) => q.filter((x) => x.id !== next.id));
+      followUp(next);
+    }, 250);
+    return () => clearInterval(t);
   }, [running, queued]); // eslint-disable-line react-hooks/exhaustive-deps
   // Prop của ô soạn tin (Composer đã memo): hàm qua useEvent, danh sách dự án chỉ dựng lại khi dự án đổi, còn lại là giá trị đơn / state,
   // nên lúc chữ đang chảy ô soạn tin không vẽ lại; chỉ vẽ khi bắt đầu / xong lượt (busy) hay khi chính các giá trị này đổi.
@@ -2388,21 +2703,32 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     say(missing ? tf("Đã xuất dữ liệu, nhưng tệp thiếu nội dung của {n} đoạn chat (chưa đọc được trên thiết bị này). Tải lại trang rồi xuất lại.", { n: missing }) : "Đã xuất dữ liệu");
   });
+  // Đăng xuất kèm xóa dữ liệu trên máy: tắt micro rồi đưa lời chép, lời thoại chưa lưu vào lịch sử Speech trước.
+  const keepSpeech = () => {
+    releaseMics("signout");
+    return import("./speech/keep").then((m) => m.flushSpeech())
+      .catch((e: Error) => { console.warn("[speech] chưa đưa được lời chép lên máy chủ:", e.message); return 1; });
+  };
   // Xóa phiên trên máy chủ. Mặc định dữ liệu của tài khoản vẫn được giữ trên thiết bị (đã tách theo tài khoản) cho lần đăng nhập sau;
   // clear (hộp đăng xuất: "Xóa dữ liệu trên thiết bị này") xóa mọi khóa u:<uid>:* sau khi đã đẩy lên máy chủ (LogoutConfirm), đăng nhập lại thì tải về.
   const logout = (clear = false) => {
     const uid = userScope();
+    // Trước khi đổi vùng lưu: lời đang chép dở phải nằm lại đúng tài khoản này.
+    releaseMics("signout");
     fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     flushDirty();
     // Đóng kho đoạn chat (xóa thiết bị: đóng ngay vì cơ sở dữ liệu sắp bị xóa và mọi thứ đã lên máy chủ; không thì chờ lần lưu vừa rồi xong).
     void closeChats(clear);
     setUserScope(null); reloadPrefs(); resetCodePrefs(); clearJsonCache();
+    dropDrafts(uid); // chữ đang gõ dở trong Cài đặt, báo lỗi, Bộ não, Speech: không để lại cho người dùng máy kế tiếp
     if (clear) clearAccountData(uid);
     // Thôi theo dõi các câu trả lời đang chạy (không hủy ở máy chủ: đăng nhập lại thì trang nối vào lượt đó như khi tải lại).
-    gens.current.clear(); runs.current.clear(); setRunning(new Set());
+    gens.current.clear(); runs.current.clear(); setRunning(new Set()); resumed.current = null; setQueued([]);
     approvalRef.current?.resolve({ decisions: {} }); setApproval(null);
     setChats([]); setProjects([]); setBanner(true); setModal(null); goNew(); setMe(null);
   };
+  // Phiên hết hạn: màn hình đăng nhập phủ lên và app bên dưới không bấm được, nên không được để micro chạy ngầm ở đó.
+  useEffect(() => { if (expired) releaseMics("signout"); }, [expired]);
   // Giá trị của AppCtx: các hàm ổn định (useEvent), chỉ đổi khi tài khoản đổi; hơn 50 chỗ dùng useApp() không vẽ lại theo từng mẩu chữ đang chảy.
   const logoutEv = useEvent(logout);
   const wipe = useEvent((what: "all" | "chats") => { if (saveT.current) { clearTimeout(saveT.current.t); saveT.current = null; } void wipeChats(); if (what === "all") ls.clear(); else ["chats", "projects", "model", "banner"].forEach((k) => ls.remove(k)); chatSync.wipeAll(chatsRef.current.filter((c) => !c.inc).map((c) => c.id), projects.map((p) => p.id)); setChats([]); setProjects([]); setBanner(true); goNew(); });
@@ -2423,7 +2749,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const sideHx = useRef<SideActs>(null!);
   sideHx.current = {
     goNew, openSearch: () => setModal("search"), setView, setCurProj, patchProj, setDelId, setDelProj, setEditProj,
-    confirm: setGc, say, stop: (id) => stop(true, id), forget: (ids) => chatSync.forget("chat", ids),
+    confirm: setGc, say, stop: (id) => stop(true, id), forget: (ids) => { dropQueued(ids); chatSync.forget("chat", ids); },
   };
   const threadHx = useRef<ThreadActs>(null!);
   threadHx.current = {
@@ -2434,7 +2760,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // Khối soạn tin ở đáy đoạn chat: phần tử dựng ở đây (chế độ studio, tin chờ gửi, ô soạn tin, dòng ghi chú) và chỉ dựng lại khi chính các giá trị
   // này đổi; khung đoạn chat nhận đúng phần tử cũ nên ô soạn tin không vẽ lại khi chữ đang chảy.
   const studio = meta?.studio;
-  const queuedLater = useMemo(() => queued.filter((q) => q.chat === chatId && q.mode === "later"), [queued, chatId]);
+  const queuedLater = useMemo(() => queued.filter((q) => q.chat === chatId && q.mode === "later")
+    .map((q) => (q.files?.length ? { ...q, text: `${q.text} · ${q.files.join(", ")}` } : q)), [queued, chatId]);
   const dock = useMemo(() => (chatId === undefined ? null : <>
     {studio && (() => { const k = (Object.keys(STUDIO_OF) as TplKey[]).find((x) => STUDIO_OF[x] === studio)!; return (
       <div className="dock-mode"><span className={`mode-tag sm mt-${k}`}>{TPLS.find((x) => x.k === k)!.label}<button className="mode-x" aria-label="Bỏ chế độ" data-tip="Bỏ chế độ, để Synchro tự chọn"
@@ -2652,7 +2979,17 @@ export default function Home({ boot }: { boot?: BootData | null }) {
 
         {view === "project" && proj && (
           <ProjectFor proj={proj} say={say} patch={patchProj} onBack={() => setView("projects")} onOpenChat={(id) => { setCur(id); setView("chat"); }} onEdit={() => setEditProj(proj.id)} onDelete={() => setDelProj(proj.id)}
-            onChats={(ids, op) => { const set = new Set(ids); if (op === "delete") { for (const x of ids) if (running.has(x)) stop(true, x); chatSync.forget("chat", ids); } setChats((cs) => (op === "delete" ? cs.filter((c) => !set.has(c.id)) : cs.map((c) => (set.has(c.id) ? { ...c, project: undefined } : c)))); if (op === "delete" && cur !== null && set.has(cur)) setCur(null); }}
+            onChats={(ids, op) => {
+              const set = new Set(ids);
+              if (op === "delete") {
+                for (const x of ids) if (running.has(x)) stop(true, x);
+                dropQueued(ids);
+                chatSync.forget("chat", ids);
+              }
+              setChats((cs) => (op === "delete" ? cs.filter((c) => !set.has(c.id))
+                : cs.map((c) => (set.has(c.id) ? { ...c, project: undefined } : c))));
+              if (op === "delete" && cur !== null && set.has(cur)) setCur(null);
+            }}
             composer={<Composer {...composerProps} placeholder="Hôm nay tôi có thể giúp gì cho bạn?" focusPlaceholder="Nhập / để dùng Skills" />} />
         )}
 
@@ -2665,10 +3002,12 @@ export default function Home({ boot }: { boot?: BootData | null }) {
             <Studio items={TPLS.map((t) => ({ k: t.k, name: t.name, desc: t.desc, lib: studios[STUDIO_OF[t.k]] ?? null }))} onCreate={(k) => { setTplMode(k); setView("new"); }} />
             <div className="ds-bar">
               <div className="ds-seg" role="tablist">
-                {["Tất cả", "Của bạn", "Được chia sẻ", "Ứng dụng"].map((t, i) => <button key={t} role="tab" aria-selected={tab === i} className={tab === i ? "on" : ""} onClick={() => setTab(i)}>{t}</button>)}
+                {["Tất cả", "Của bạn", "Ứng dụng"].map((t, i) => <button key={t} role="tab" aria-selected={tab === i}
+                  className={tab === i ? "on" : ""} onClick={() => setTab(i)}>{t}</button>)}
               </div>
             </div>
-            {tab === 3 ? <AppsGallery q={artQ} say={say} /> : <ArtifactsGallery tab={tab} q={artQ} ai={caps.ai} say={say} refreshKey={artRefresh}
+            {tab === 2 ? <AppsGallery q={artQ} say={say} /> : <ArtifactsGallery tab={tab} q={artQ} ai={caps.ai}
+              say={say} refreshKey={artRefresh}
               onOpenChat={(conv) => { const c = chatsRef.current.find((x) => String(x.id) === conv); if (!c) return false; setCur(c.id); setView("chat"); return true; }} />}
           </div></div>
         )}
@@ -2715,7 +3054,13 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       <Fade show={!!(modal === "upgrade")}><UpgradeModal onClose={() => setModal(null)} say={say} /></Fade>
       <Fade show={!!(modal === "keys")}><ShortcutsModal onClose={() => setModal(null)} /></Fade>
       <Fade show={!!(modal === "logout")}><LogoutConfirm localOnly={modal === "logout" && !cpPage?.sync ? ls.keys().filter((k) => k.startsWith("codeS:")).length : 0}
-        flush={async () => { flushDirty(); const a = await chatSync.flush(); if (!cpPage?.sync) return a; const codeIds = ls.keys().filter((k) => k.startsWith("codeS:")).map((k) => Number(k.slice(6))).filter((n) => Number.isFinite(n)); return a + await flushAllNow(codeIds); }}
+        flush={async () => {
+          flushDirty();
+          const a = await chatSync.flush() + await keepSpeech();
+          if (!cpPage?.sync) return a;
+          const codeIds = ls.keys().filter((k) => k.startsWith("codeS:")).map((k) => Number(k.slice(6)));
+          return a + await flushAllNow(codeIds.filter((n) => Number.isFinite(n)));
+        }}
         onCancel={() => setModal(null)} onOk={(clear) => { setModal(null); logout(clear); }} /></Fade>
       <Fade show={!!(delId !== null)}><Confirm title="Xóa đoạn chat?" text="Đoạn chat sẽ bị xóa khỏi mọi thiết bị, cùng với lịch sử phiên của model, ghi chú trong Bộ não, liên kết chia sẻ, và tệp chỉ đoạn chat này dùng. Bản đã có trong sao lưu của máy chủ mất đi theo vòng xoay, tối đa khoảng 5 tuần. Không hoàn tác được." ok="Xóa" onCancel={() => { setDelId(null); setDelArts(false); }} onOk={() => { if (delId !== null) { if (delArts) void fetch(`/api/artifacts?conv=${delId}`, { method: "DELETE" }).catch(() => {}); removeChat(delId); } setDelId(null); setDelArts(false); say("Đã xóa đoạn chat"); }}><label style={{ display: "flex", gap: 8, alignItems: "center", margin: "0 0 16px", fontSize: 14 }}><input type="checkbox" checked={delArts} onChange={(e) => setDelArts(e.target.checked)} />Xóa cả artifact của đoạn chat này (nếu không, chúng vẫn ở trang Artifacts)</label></Confirm></Fade>
       <Fade show={!!(delProj !== null)}><Confirm title="Xóa dự án?" text="Dự án sẽ bị xóa. Các đoạn chat bên trong vẫn được giữ lại." ok="Xóa" onCancel={() => setDelProj(null)} onOk={() => { setProjects((ps) => ps.filter((x) => x.id !== delProj)); if (delProj !== null) chatSync.forget("project", [delProj]); setChats((cs) => cs.map((c) => (c.project === delProj ? { ...c, project: undefined } : c))); setDelProj(null); say("Đã xóa dự án"); }} /></Fade>

@@ -140,6 +140,13 @@ export function markEffect(text: string) {
   if (!list.includes(text) && list.length < 20) d.prepare("UPDATE runs SET effects = ? WHERE id = ?").run(JSON.stringify([...list, text.slice(0, 160)]), s.id);
 }
 
+/** Những việc có tác động ra ngoài mà lượt này đã bắt đầu (markEffect). Có ít nhất một thì không nơi nào được tự chạy
+ *  lại lượt đó: chạy lại là làm việc đó hai lần. */
+export function runEffects(id: string): string[] {
+  const r = init().prepare("SELECT effects FROM runs WHERE id = ?").get(id) as { effects: string | null } | undefined;
+  return r?.effects ? (JSON.parse(r.effects) as string[]) : [];
+}
+
 // ---- nhắn thêm khi lượt đang chạy ----
 /** Người dùng nhắn thêm trong lúc lượt đang chạy: xếp vào hộp thư của lượt, vòng lặp công cụ ghép vào ở bước kế tiếp. */
 export function pushInbox(id: string, uid: string, text: string): boolean {
@@ -225,6 +232,27 @@ function finish(id: string, http: number, json: unknown) {
   const raw = init().prepare("SELECT user_id, conv, ephemeral FROM runs WHERE id = ?").get(id) as { user_id: string; conv: string | null; ephemeral: number | null } | undefined;
   if (raw?.ephemeral) setTimeout(() => dropEphemeral(id, raw.user_id, raw.conv), Number(process.env.SYNCHRO_EPHEMERAL_MS) || EPHEMERAL_MS).unref?.();
 }
+/**
+ * Một nơi xin gửi thay một tin nhắn thêm model chưa đọc của lượt đã xong (nơi nhắn tin đó đã đóng, còn nhiều thẻ, thiết
+ * bị khác đang xem). Lấy tin ra khỏi kết quả lượt trong một giao dịch IMMEDIATE, kể cả khi hai tiến trình cùng chạy:
+ * chỉ nơi đầu tiên được true, nơi sau (và trang mở lượt này sau đó) không còn thấy tin để gửi lần nữa.
+ */
+export function claimSteer(id: string, uid: string, text: string): boolean {
+  const d = init();
+  return d.transaction(() => {
+    const r = d.prepare("SELECT result FROM runs WHERE id = ? AND user_id = ? AND status != 'running'").get(id, uid) as
+      { result: string | null } | undefined;
+    let res: Record<string, unknown> | null = null;
+    try { res = r?.result ? JSON.parse(r.result) as Record<string, unknown> : null; } catch (e) {
+      console.warn("[runs] kết quả lượt hỏng, không nhận gửi thay tin nhắn thêm", e);
+    }
+    const left = Array.isArray(res?.steer) ? [...res.steer] : [], k = left.indexOf(text);
+    if (!res || k < 0) return false;
+    left.splice(k, 1);
+    d.prepare("UPDATE runs SET result = ? WHERE id = ?").run(JSON.stringify({ ...res, steer: left }), id);
+    return true;
+  }).immediate();
+}
 /** Xóa lượt ẩn danh đã xong và kết quả công cụ lớn lưu kèm nó. */
 function dropEphemeral(id: string, uid: string, conv: string | null) {
   const d = init();
@@ -242,6 +270,7 @@ function launch(id: string, kind: string, body: Record<string, unknown>, user: U
   // Lượt chat: đo từng chặng (tracing.ts). Lượt chạy lại sau khi máy chủ khởi động không có seed (không đo được phần kiểm tra phiên).
   const tr = kind === "chat" ? beginTrace("chat", seed) : null;
   const go = (f: () => void) => (tr ? withTrace(tr, f) : f());
+  const halted = () => ({ http: 200, json: { text: live.get(id)?.text ?? "", cancelled: true } });
   scope.run({ id }, () => go(() => {
     (async () => {
       const q0 = Date.now();
@@ -262,7 +291,23 @@ function launch(id: string, kind: string, body: Record<string, unknown>, user: U
       if (!f) return { http: 500, json: { error: `Không có bộ chạy cho loại "${kind}".` } };
       return await f(body, user);
       });
-    })().then((r) => { if (tr) endTrace(tr, r.http); noteRun(kind, body.model, r.http, r.json); finish(id, r.http, r.json); }, (e) => { if (tr) endTrace(tr, 502); recordOps("server", `run ${kind}: ${String((e as Error)?.message ?? e)}`); finish(id, 502, { error: String((e as Error)?.message ?? e) }); });
+    })().then((r) => {
+      // Người dùng đã bấm Dừng: lỗi sau đó (lời gọi bị hủy giữa chừng) là do dừng, không phải lượt lỗi. Ghi là lỗi thì
+      // bộ hẹn giờ của Autopilot tự chạy lại đúng việc người dùng vừa dừng.
+      return ctl.signal.aborted && r.http >= 300 ? halted() : r;
+    }, (e) => {
+      if (ctl.signal.aborted) return halted();
+      throw e;
+    }).then((r) => {
+      if (tr) endTrace(tr, r.http);
+      noteRun(kind, body.model, r.http, r.json);
+      finish(id, r.http, r.json);
+    }, (e) => {
+      const why = String((e as Error)?.message ?? e);
+      if (tr) endTrace(tr, 502);
+      recordOps("server", `run ${kind}: ${why}`);
+      finish(id, 502, { error: why });
+    });
   }));
 }
 

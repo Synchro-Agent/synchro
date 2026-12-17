@@ -493,6 +493,8 @@
 }}
 .sp-recon {color:#c0392b
 }
+.sp-kept {display:inline-flex;align-items:center;gap:2px
+}
 .sp-recdot {width:8px;height:8px;border-radius:50%;background:#e5484d;display:inline-block;animation:sp-blink 1s steps(2) infinite
 }
 .sp-planote {display:flex;align-items:center;gap:8px;margin:0 0 14px

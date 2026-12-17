@@ -9,7 +9,7 @@ import { useLayoutEffect, useRef, useState, type SetStateAction } from "react";
 import { create } from "zustand";
 import type { OutFile } from "./llm";
 import type { Chat, Msg, Project } from "./store";
-import type { Queued } from "./worklog";
+import type { ChatQueued } from "./runlife";
 
 type Setter<T> = (u: SetStateAction<T>) => void;
 const next = <T,>(u: SetStateAction<T>, prev: T): T => (typeof u === "function" ? (u as (p: T) => T)(prev) : u);
@@ -22,12 +22,12 @@ export type ChatState = {
   /** Đoạn chat đang có câu trả lời chạy ở máy chủ. */
   running: ReadonlySet<number>;
   /** Tin nhắn gửi trong lúc đang chạy: "steer" chờ ghép vào lượt, "later" gửi thành lượt mới khi xong. */
-  queued: Queued[];
+  queued: ChatQueued[];
   setChats: Setter<Chat[]>;
   setProjects: Setter<Project[]>;
   setCur: Setter<number | null>;
   setRunning: Setter<ReadonlySet<number>>;
-  setQueued: Setter<Queued[]>;
+  setQueued: Setter<ChatQueued[]>;
   /** Đổi danh sách tin nhắn của một đoạn chat. */
   patch: (id: number, fn: (m: Msg[]) => Msg[]) => void;
   /** Đổi vài trường của một đoạn chat. */
@@ -42,7 +42,10 @@ export type ChatState = {
   reset: () => void;
 };
 
-const EMPTY = { chats: [] as Chat[], projects: [] as Project[], cur: null as number | null, running: new Set<number>() as ReadonlySet<number>, queued: [] as Queued[] };
+const EMPTY = {
+  chats: [] as Chat[], projects: [] as Project[], cur: null as number | null,
+  running: new Set<number>() as ReadonlySet<number>, queued: [] as ChatQueued[],
+};
 
 export const useChatStore = create<ChatState>()((set, get) => {
   // Giá trị không đổi thì không báo cho nơi nào (như setState của React bỏ qua giá trị giống hệt).

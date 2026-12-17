@@ -35,6 +35,11 @@ function mcpConfig() {
 //       steered: () => tin nhận qua turn/steer trong lượt này (chỉ app-server) }
 async function chatTurn(o, E) {
   let prompt = o.prompt;
+  // Đăng nhập bị hãng thu hồi (auth.json có revoked): codex vẫn báo "Logged in" nhưng lượt nào cũng hỏng như sau.
+  if (readJ(authFile).revoked) {
+    return E.failed("Your access token could not be refreshed because your refresh token was revoked. "
+      + "Please log out and sign in again.");
+  }
   // [mock:codexnative]: như gói trả phí, model thấy image_gen dựng sẵn nếu Synchro không tắt: ảnh nằm trong thư mục trên máy chủ, không thành tệp của người dùng.
   if (prompt.includes("[mock:codexnative]")) {
     const f = path.join(dir, "generated_images", o.tid, "ig_native.png");

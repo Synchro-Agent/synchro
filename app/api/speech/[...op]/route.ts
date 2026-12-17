@@ -202,7 +202,18 @@ function sendFile(req: Request, u: UserRow, id: string, dl: boolean) {
   return new Response(Readable.toWeb(fs.createReadStream(f.path)) as ReadableStream, { headers: { ...h, "content-length": String(size) } });
 }
 
+/** Tên người nói do người dùng đặt trong bản chép lời: mỗi tên 60 ký tự, tối đa 50 người; tên trống thì về mặc định. */
+function saveNames(u: UserRow, b: Record<string, unknown>) {
+  const id = str(b.id, 40), n = b.names;
+  if (!getItem(u, id)) throw new SpeechErr("Không tìm thấy mục này.", 404);
+  if (!n || typeof n !== "object" || Array.isArray(n)) throw new SpeechErr("Tên người nói không hợp lệ.");
+  const names = Object.fromEntries(Object.entries(n).map(([k, v]) => [k.slice(0, 60), str(v, 60)])
+    .filter(([, v]) => v).slice(0, 50));
+  return Response.json({ item: updateItem(u, id, { meta: { names } }) });
+}
+
 // ---- tạo âm thanh ----
+const LIST_TEXT = 5000;
 async function tts(u: UserRow, b: Record<string, unknown>) {
   const p = await need("tts");
   const text = str(b.text, 50_000);
@@ -227,7 +238,15 @@ async function tts(u: UserRow, b: Record<string, unknown>) {
   const r = await el(`/v1/text-to-speech/${encodeURIComponent(voice)}?${q}`, { ...jsonBody(body), feat: "tts" });
   const cost = spent(r, estCredits(model, text));
   const a = await audioOf(r, fmt);
-  const item = saveItem(u, "tts", titleOf(text), { text: text.slice(0, 5000), voice, voiceName: str(b.voiceName, 80), model: model.id, modelName: model.name, format: fmt, chars: text.length, cost, settings: body.voice_settings, lang, effects: fx ?? null, dicts: dicts?.length ?? 0, provider: servedBy(r) }, a);
+  // Danh sách lịch sử chỉ mang phần đầu của văn bản dài (nhẹ); bản đủ nằm ở tệp đi kèm để "Dùng lại" không mất
+  // đoạn sau.
+  const more = text.length > LIST_TEXT;
+  const item = saveItem(u, "tts", titleOf(text), {
+    text: text.slice(0, LIST_TEXT), ...(more ? { more } : {}), voice, voiceName: str(b.voiceName, 80), model: model.id,
+    modelName: model.name, format: fmt, chars: text.length, cost, settings: body.voice_settings, lang,
+    effects: fx ?? null, dicts: dicts?.length ?? 0, provider: servedBy(r),
+  }, a);
+  if (more) sideWrite(u, item.id, { text });
   return ok({ item });
 }
 async function dialogue(u: UserRow, b: Record<string, unknown>) {
@@ -747,6 +766,13 @@ async function POSTop(req: Request, u: UserRow, op: string[]) {
 }
 async function POSTrun(req: Request, u: UserRow, op: string[]) {
   const key = op.join("/");
+  // Không gọi ElevenLabs: giới hạn riêng, sửa tên nhiều lần không ăn vào số lượt tạo âm thanh.
+  if (key === "items/names") {
+    try { limit("speech-names:" + u.id, 300, 10 * 60_000); } catch {
+      throw new SpeechErr("Bạn sửa quá nhiều lần trong thời gian ngắn. Thử lại sau ít phút.", 429);
+    }
+    return saveNames(u, (await req.json().catch(() => ({}))) as Record<string, unknown>);
+  }
   const isForm = (req.headers.get("content-type") ?? "").includes("multipart/form-data");
   const form = isForm ? await req.formData().catch(() => { throw new SpeechErr("Không đọc được tệp tải lên (tệp quá lớn hoặc bị ngắt giữa chừng)."); }) : null;
   const b = isForm ? {} : ((await req.json().catch(() => ({}))) as Record<string, unknown>);

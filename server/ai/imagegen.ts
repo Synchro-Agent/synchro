@@ -13,7 +13,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { CODEX_LOCAL, CODEX_SAFE, agyDenied, agyQuiet, GROK_DENY, grokImageLock } from "./cli_engines";
 import type { Event } from "./engine";
-import { engineEnvReady, everLoggedIn, markRelogin, safeScope, scopeDir, status } from "./cli_auth";
+import { clearRelogin, engineEnvReady, everLoggedIn, markRelogin, safeScope, scopeDir, status } from "./cli_auth";
 import { type Cli, cliRunning, engineHome, type Exit, find, makeDir, removeDir, removeSessionFiles, spawnCli, stripAnsi, watchSessions, writeEngineFile } from "./cli_runtime";
 import { classify, redact } from "./errors";
 import {
@@ -116,7 +116,8 @@ const NO_TOOL_TEXT = /NO_IMAGE_TOOL|no image generation tool|(?:don'?t|do not) h
 export function errKind(message: string): ImgKind {
   if (QUOTA_TEXT.test(message)) return "quota";
   const k = classify(message); // classify đã xét giới hạn chi tiêu (PLAN_SPENT) trước mã 403.
-  return k === "quota" || k === "rate" ? "quota" : k === "auth" ? "auth" : "other";
+  // Hãng từ chối nội dung của mô tả: khuyên đổi mô tả, không khuyên thử lại nguyên văn (tốn thêm hạn mức gói).
+  return k === "quota" || k === "rate" ? "quota" : k === "auth" ? "auth" : k === "refusal" ? "refused" : "other";
 }
 const exitFail = (e: Exit): Tried["fail"] | null => (e.aborted ? { kind: "aborted" } : e.timedOut ? { kind: "timeout" } : null);
 // Chi tiết lỗi tới người dùng (nhật ký làm việc) và model: stderr của CLI có thể ghi đường dẫn thư mục đăng nhập trên máy chủ.
@@ -430,8 +431,11 @@ export async function generateImages(q: ImgReq): Promise<ImgOk | ImgErr> {
       q.onStatus?.(`Đang tạo ảnh bằng ${name}`);
       tick = setInterval(() => q.onStatus?.(`Đang tạo ảnh bằng ${name}, đã ${Math.round((Date.now() - T0) / 1000)} giây`), Number(process.env.SYNCHRO_IMAGE_TICK_MS) || 10_000);
     };
+    const t0 = Date.now();
     const r = await runBackend(cli, { ...q, onBegin }).finally(() => clearInterval(tick));
     if (r.files?.length) {
+      // Ra được ảnh là hãng nhận đăng nhập: thẻ Providers không còn nói cần đăng nhập lại vì một lần trục trặc.
+      if (cli !== "replicate") clearRelogin(cli as Cli, q.uid);
       const notes = [...(r.notes ?? [])];
       if (r.files.length < count) notes.push(`Chỉ tạo được ${r.files.length}/${count} ảnh.`);
       const fit = await fitAspect(r.files, q.aspect, count);
@@ -440,7 +444,7 @@ export async function generateImages(q: ImgReq): Promise<ImgOk | ImgErr> {
     const f: ImgFail = { cli, kind: r.fail?.kind ?? "nofile", detail: r.fail?.detail };
     tried.push(f);
     // Như lượt chat: bộ chọn model và thẻ Providers biết gói này cần đăng nhập lại, lần sau không chạy CLI vô ích.
-    if (f.kind === "auth" && cli !== "replicate") markRelogin(cli as Cli, q.uid);
+    if (f.kind === "auth" && cli !== "replicate") markRelogin(cli as Cli, q.uid, t0);
     if (f.kind === "aborted") return { ok: false, kind: "aborted", text: "Đã dừng tạo ảnh.", tried, providers: false };
     const next = plans.slice(i + 1).find((c) => !q.reference || takesRef(c, q));
     if (next) q.onNote?.(`${reason(f)}. Đang thử ${IMG_NAME[next]}`);

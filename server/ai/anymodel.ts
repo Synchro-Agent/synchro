@@ -2,7 +2,7 @@
 // bộ chọn model đang hiện (nhóm của hãng có gói đã đăng nhập thì là model của gói, không tự chuyển sang khóa API), và lời gọi một lần
 // (tóm tắt để đọc to, nén ngữ cảnh, rút bộ nhớ, hội đồng phản biện) chạy qua gói (CLI chính chủ) hoặc qua API tùy model được chọn.
 import "server-only";
-import { canModel, type UserRow } from "../authstore";
+import { canModel, isAdmin, type UserRow } from "../authstore";
 import { ALL, codeViewOnly } from "../../shared/catalog";
 import { catalog, mainModels, resolveModel } from "../providers";
 import { billsCredit, hasCheapSide, inputOfChat, routeModel, sideModel, tierOf, type RouteInput } from "../router";
@@ -10,6 +10,10 @@ import { chatOnce, HttpErr } from "../llmcall";
 import { overLimit, withUsage } from "../usage";
 import { agyOtherBlock, BUSY, helperRoom, isGeminiId, mergedProviders, subCli, subTurn } from "./subs";
 import { THROTTLED_JOBS } from "./helperquota";
+import { clearPause, haltBg, hasPause, pausedPlans, pausePlan } from "./bgpause";
+import { loginRefused, needsRelogin } from "./cli_auth";
+import { CLIS, type Cli } from "./cli_runtime";
+import { classify } from "./errors";
 
 /** allowed: mọi model bộ chọn model hiện cho người này; usable: bỏ gói đang hết hạn mức hoặc cần đăng nhập lại. */
 export async function usableModels(user: UserRow) {
@@ -61,7 +65,10 @@ export async function nextAutoModel(user: UserRow): Promise<string | null> {
   return routeModel(inputOfChat([]), pool, { avoid: stalledModels(user.id, pool) })?.model ?? null;
 }
 
-export class OneShotErr extends Error { constructor(m: string, public status: number) { super(m); } }
+/** relogin: hãng từ chối phiên đăng nhập gói này của người dùng; chỉ họ đăng nhập lại mới hết. */
+export class OneShotErr extends Error {
+  constructor(m: string, public status: number, public relogin?: Cli) { super(m); }
+}
 
 // CLI vừa treo hoặc lỗi phía hãng với tài khoản này: chế độ Tự động và việc phụ tránh trong 5 phút (không gói nào khác thì vẫn dùng). Giữ trong bộ nhớ: khởi động lại thì thử lại từ đầu.
 // Toàn cục: mỗi route của Next được đóng gói riêng, việc phụ ở route đặt tên phải thấy CLI vừa treo ở lượt chat.
@@ -72,6 +79,8 @@ export const clearStall = (uid: string, cli: string) => { stalls.delete(`${uid}:
 export const stalledModels = (uid: string, models: string[]) => models.filter((k) => { const cli = subCli(k); return !!cli && (stalls.get(`${uid}:${cli}`) ?? 0) > Date.now(); });
 /** Việc nền chưa chạy được lúc này (model rẻ đang tạm hết hạn mức, hết phần việc nền của giờ này): không phải lỗi, lần sau làm lại. */
 export const NO_CHEAP = "no cheap model";
+/** Việc nền tạm dừng: mọi gói dùng được cho việc nền đều đang chờ người dùng đăng nhập lại (bgpause.ts). */
+export const PLANS_PAUSED = "background plans paused";
 // Tài khoản không hề có model rẻ (chỉ gói Grok, gói chỉ còn hạng mạnh): chờ model rẻ thì không bao giờ tới, bộ nhớ và bộ não ngừng hẳn mà không ai biết.
 // Vẫn chạy trên model rẻ nhất của họ ở nỗ lực thấp, nhưng thưa hơn: mỗi giờ tối đa chừng này lời gọi, vì đây là hạn mức đắt của chính họ. Toàn cục vì mỗi route của Next được đóng gói riêng.
 const strongBg: Map<string, { n: number; until: number }> = ((globalThis as { __synchroStrongBg?: Map<string, { n: number; until: number }> }).__synchroStrongBg ??= new Map());
@@ -101,8 +110,13 @@ export async function oneShot(
     if (o.job && THROTTLED_JOBS.has(o.job) && !helperRoom(user.id, cli).ok) throw new OneShotErr(NO_CHEAP, 503);
     // Gói: chạy CLI chính chủ một lượt (phiên mới, không gắn đoạn chat nào), mức nỗ lực thấp cho nhanh.
     const r = await subTurn({ user, model: key, system, messages, effort: "low", signal: o.signal, job: o.job ?? o.feature ?? "side", bg: o.bg, maxWaitMs: o.maxWaitMs });
-    const j = r.json as { text?: string; error?: string };
-    if (r.status !== 200 || typeof j.text !== "string") throw new OneShotErr(j.error ?? "Gói subscription chưa trả lời được.", r.status === 200 ? 502 : r.status);
+    const j = r.json as { text?: string; error?: string; detail?: string; relogin?: Cli };
+    if (r.status !== 200 || typeof j.text !== "string") {
+      // Câu từ chối đăng nhập mà lượt chưa nhận ra vẫn nằm nguyên văn trong error / detail.
+      const auth = !!j.relogin || classify(`${j.detail ?? ""}\n${j.error ?? ""}`) === "auth";
+      const say = j.error ?? "Gói subscription chưa trả lời được.";
+      throw new OneShotErr(say, r.status === 200 ? 502 : r.status, auth ? cli : undefined);
+    }
     return j.text;
   }
   const over = overLimit(user, "task");
@@ -121,8 +135,45 @@ export async function oneShot(
  * Việc phụ: model rẻ nhất dùng được, gọi một lần ở mức nỗ lực thấp. job: tên việc, ghi vào dòng [timing] để phân biệt với lượt chat.
  * bg: việc người dùng không chờ (rút bộ nhớ, chưng cất, đánh giá phiên): xếp hàng sau các việc khác. Còn model rẻ mà đang tạm hết hạn mức thì để lần sau; tài khoản không có model rẻ nào thì chạy thưa hơn.
  */
-export async function quickCall(user: UserRow, system: string, content: string, o: { maxTokens?: number; signal?: AbortSignal; job?: string; bg?: boolean; maxWaitMs?: number; planOk?: boolean } = {}) {
-  const { allowed, usable } = await usableModels(user);
+type QuickOpts = {
+  maxTokens?: number; signal?: AbortSignal; job?: string; bg?: boolean; maxWaitMs?: number; planOk?: boolean;
+};
+export async function quickCall(user: UserRow, system: string, content: string, o: QuickOpts = {}) {
+  if (!o.bg) return quickOnce(user, system, content, o, []);
+  // Việc nền: gói bị hãng từ chối đăng nhập thì tạm nghỉ với gói đó (bgpause.ts) và làm ngay bằng gói khác của chính
+  // người dùng; không còn gói nào thì báo PLANS_PAUSED để bên gọi giữ việc lại, không gọi tiếp vào phiên đã hỏng.
+  // Lượt chat có thể là bên bị từ chối trước: tính luôn là lần từ chối đầu của đợt, không gọi thêm vào phiên đó.
+  for (const c of CLIS) if (needsRelogin(c, user.id) && !hasPause(user.id, c)) pausePlan(user.id, c, Date.now());
+  for (let i = 0; ; i++) {
+    const t0 = Date.now();
+    try {
+      const r = await quickOnce(user, system, content, o, pausedPlans(user.id));
+      const cli = subCli(r.model);
+      if (cli) clearPause(user.id, cli);
+      return r;
+    } catch (e) {
+      if (!(e instanceof OneShotErr)) throw e;
+      if (e.message === PLANS_PAUSED) haltBg(user.id);
+      if (!e.relogin || i >= 4) throw e;
+      pausePlan(user.id, e.relogin, t0);
+    }
+  }
+}
+/** Model còn lại khi bỏ các gói đang tạm nghỉ. Gói hỏng không được đẩy việc nền sang khóa API chung của máy chủ (tiền
+ *  thật của máy chủ): chỉ dùng khóa API khi việc nền của tài khoản này vốn đã chạy bằng khóa, hoặc là quản trị viên. */
+function withoutPlans(user: UserRow, allowed: string[], skip: Cli[]) {
+  const left = allowed.filter((k) => { const c = subCli(k); return !c || !skip.includes(c); });
+  const usual = sideModel(allowed);
+  return isAdmin(user) || (usual && !subCli(usual)) ? left : left.filter((k) => !!subCli(k));
+}
+async function quickOnce(user: UserRow, system: string, content: string, o: QuickOpts, skip: Cli[]) {
+  const all = await usableModels(user);
+  // Gói bị từ chối đăng nhập không có trong usable: không xét ở đây thì việc nền lẳng lặng chọn model khóa API còn lại,
+  // kể cả khi đợt tạm nghỉ đã hết giờ và đang tới lượt thử lại gói đó.
+  const hurt = skip.length > 0 || (!!o.bg && CLIS.some((c) => loginRefused(c, user.id)));
+  const allowed = hurt ? withoutPlans(user, all.allowed, skip) : all.allowed;
+  if (skip.length && !allowed.length) throw new OneShotErr(PLANS_PAUSED, 409);
+  const usable = all.usable.filter((k) => allowed.includes(k));
   const list = usable.length ? usable : allowed;
   const model = sideModel(list, { avoid: stalledModels(user.id, list) });
   if (!model) throw new OneShotErr("Synchro chưa được kết nối với model nào (chưa đăng nhập gói hoặc chưa có khóa API).", 503);

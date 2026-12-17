@@ -29,8 +29,47 @@ ok(C.decideRemote(d, "chat:1", 90, false) === "keep", "bản ở đây mới hơ
 ok(C.decideRemote(d, "chat:1", 110, false) === "apply", "bản máy chủ mới hơn → nhận");
 ok(C.decideRemote(d, "chat:2", 1, false) === "apply", "không sửa gì ở đây → nhận");
 ok(C.decideRemote(d, "chat:2", 1e15, true) === "keep", "đang trả lời ở máy này → không đè");
-ok(C.losesUserMsgs({ msgs: [{ role: "user", text: "tin riêng", time: 3 }] }, { msgs: [{ role: "user", text: "khác", time: 4 }] }), "bản thua có tin người dùng bên kia chưa có → phải giữ");
-ok(!C.losesUserMsgs({ msgs: [{ role: "user", text: "a", time: 4 }, { role: "ai", text: "x", time: 5 }] }, { msgs: [{ role: "user", text: "a", time: 4 }, { role: "ai", text: "y", time: 6 }] }), "chỉ khác câu trả lời → không cần bản sao");
+
+console.log("3b. Bản máy chủ mà phần sửa dựa vào (base)");
+{
+  const um = (time, text = `t${time}`) => ({ role: "user", text, time }),
+    c = (...msgs) => ({ msgs });
+  const was = c(um(1), um(2), um(3)),
+    yes = () => true,
+    no = () => false;
+  let e = C.noteEdit(undefined, [50, "h"], was, c(um(1), um(2), um(3), um(4)), yes);
+  ok(
+    e.upd === 50 && e.users.join() === "1,2,3" && !e.cut.length,
+    "lần sửa đầu: nhớ bản máy chủ vừa khớp và các tin của nó",
+    JSON.stringify(e),
+  );
+  ok(
+    C.noteEdit(undefined, [50, "h"], was, c(um(4)), no).upd === 0,
+    "bản trước không phải bản đã xác nhận: coi như không biết dựa vào đâu",
+  );
+  ok(C.noteEdit(undefined, undefined, undefined, c(um(4)), yes).upd === 0, "đoạn chat mới: chưa có bản máy chủ");
+  e = C.noteEdit(e, [50, "h"], was, c(um(1), um(9)), yes);
+  ok(e.cut.join() === "2,3" && e.upd === 50, "sửa tin: nhớ các tin đã bỏ", JSON.stringify(e));
+  ok(
+    C.noteEdit(e, [50, "h"], c(um(1), um(9)), c(um(1), um(9), { role: "ai", text: "x", time: 10 }), yes) === null,
+    "chữ đang chảy: không có gì phải ghi lại",
+  );
+  const undo = C.noteEdit(e, [50, "h"], c(um(1), um(9)), was, yes);
+  ok(undo.cut.join() === "9", "khôi phục tin đã bỏ: tin đó không còn bị coi là đã bỏ", JSON.stringify(undo));
+  ok(
+    C.rebase(e, 60, ["1", "2"]).cut.join() === "2" && C.rebase(e, 60, ["1", "9"]).cut.length === 0,
+    "máy chủ có bản mới: chỉ giữ dấu bỏ cho tin máy chủ còn có",
+  );
+  ok(C.startupBase(e, c(um(1), um(9))) === e, "mở lại: nội dung đúng là sinh ra từ base → tin base");
+  ok(
+    C.startupBase({ upd: 70, users: ["1", "5"], cut: [] }, c(um(1), um(9))).upd === 0,
+    "mở lại: base của thẻ khác (có tin ở đây chưa từng thấy) → không tin",
+  );
+  ok(
+    C.startupBase(undefined, was).upd === 0 && C.parseMeta('{"cur":5,"known":{}}').base !== undefined,
+    "dữ liệu theo dõi của bản app cũ: không có base",
+  );
+}
 
 console.log("4. Chia đợt");
 const part = (k, size) => ({ key: k, kind: "chat", id: k, upd: 1, size });

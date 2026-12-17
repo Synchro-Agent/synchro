@@ -56,7 +56,11 @@ try {
   ok(r.j?.report?.providers?.find((p) => p.id === "anthropic")?.added?.includes("anthropic/claude-opus-6"), "lượt dò thấy model mới của Anthropic", JSON.stringify(r.j?.report));
   ok(o6?.status === "active" && o6.test?.ok && o6.test.steps.map((s) => `${s.name}:${s.ok}`).join() === "text:true,tool:true,image:true", "tự thử: chữ, gọi công cụ, đọc ảnh đều đạt → đang dùng", JSON.stringify(o6));
   ok(o6?.isNew && o6.created && o6.maxOut === 64000 && o6.sources?.caps === "provider", "nhãn Mới; ngày ra mắt, trần token, khả năng lấy từ hãng", JSON.stringify(o6));
-  const last = (await mock("/_debug/last")).anthropic;
+  // Lời gọi thử của chính model này, tìm trong lịch sử yêu cầu tới hãng: "yêu cầu gần nhất" có thể đã bị lời gọi chạy
+  // nền của bộ não (học từ đoạn chat, Haiku 5.5, không có thinking) đè lên ngay sau lượt dò, làm bài lúc đạt lúc không.
+  const probes = ((await mock("/_debug/hist")).anthropic ?? [])
+    .filter((b) => b.model === "claude-opus-6" && JSON.stringify(b.messages).includes("Automated health check"));
+  const last = probes.at(-1);
   ok(last?.model === "claude-opus-6" && last.thinking?.type === "adaptive" && last.output_config?.effort === "low", "gọi đúng tham số của Claude đời mới: thinking adaptive + mức nỗ lực", JSON.stringify({ m: last?.model, t: last?.thinking, o: last?.output_config }));
   ok(last?.max_tokens <= 64000, "không vượt trần token đầu ra hãng báo", last?.max_tokens);
   const md1 = await modelsOf();

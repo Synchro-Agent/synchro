@@ -24,6 +24,8 @@ export const storedOf = (r: Pick<TaskRow, "schedule">) => JSON.parse(r.schedule)
 type Delivery = {
   uid: string; run: string; title: string; at: number; kind: string; task: TaskRow | null;
   status: string; result: unknown; doneAt?: number;
+  /** Lần lỗi này đã làm một việc có tác động ra ngoài nên Synchro không tự chạy lại. */
+  didWork?: boolean;
 };
 type R = Record<string, unknown>;
 const arr = (x: unknown) => (Array.isArray(x) ? x : []);
@@ -117,5 +119,6 @@ function mailResult(o: Delivery, chat: number | null) {
   // Lần lỗi chỉ tới đây khi không còn lần tự chạy lại nào (tasks.ts keepResult): báo đã tự thử lại mấy lần.
   const tries = !ok && o.kind === "run" && o.task ? o.task.retries : 0;
   const title = o.task?.title ?? o.title;
-  sendMail(user.email, autopilotMail({ base: base(), lang, title, when, ok, summary, url, tries }));
+  sendMail(user.email, autopilotMail({ base: base(), lang, title, when, ok, summary, url, tries,
+    didWork: o.didWork }));
 }

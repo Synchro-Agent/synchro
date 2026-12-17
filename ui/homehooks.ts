@@ -119,7 +119,8 @@ export function useShortcuts(o: {
   useEffect(() => { if (!o.searchOpen) palArmed.current = false; }, [o.searchOpen]);
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if (document.querySelector(".app[inert]")) return;
+      // Trình duyệt tự điền ô nhập có khi phát keydown không kèm tên phím: không phải phím người dùng bấm.
+      if (!e.key || document.querySelector(".app[inert]")) return;
       const x = live.current;
       const mod = e.metaKey || e.ctrlKey;
       const k = e.key.toLowerCase();

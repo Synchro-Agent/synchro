@@ -1,5 +1,5 @@
 "use client";
-import { useFileStatus, retryFile, hasBlob } from "./filestate";
+import { useFileStatus, retryFile, hasBlob, getStatus } from "./filestate";
 import { tr } from "./i18n";
 import * as I from "./icons";
 
@@ -25,12 +25,17 @@ export function fileKind(name: string) {
   return { ext, kind, label: (ext || "tệp").toUpperCase().slice(0, 5), color: COLOR[kind] };
 }
 
+/** Trạng thái trong máy (ảnh thu nhỏ, chữ đã đọc, tệp gốc) ghi theo tên tệp, nên chỉ thuộc về tin có mã tệp fid khi
+ * cùng mã trên máy chủ: một tệp khác trùng tên gửi sau (ở đoạn chat khác) ghi đè trạng thái theo tên đó. */
+export const sameFile = (name: string, fid?: string) => !fid || getStatus(name)?.id === fid;
+
 /**
  * Thẻ tệp đính kèm giống hệt Claude: ô vuông 120 px bo góc 12 px. Tệp chữ / code: tên tệp, "N dòng", nhãn đuôi tệp viền tròn ở góc dưới;
  * ảnh: cả tấm ảnh (không cắt); PDF: trang đầu kèm nhãn PDF nền đặc; thư mục: tên, số tệp, biểu tượng thư mục. Nút × hiện khi rê chuột.
  */
 export function FileCard({ name, onRemove, onContextMenu, onOpen, folder, count, fid }: { name: string; onRemove?: () => void; onContextMenu?: (e: React.MouseEvent) => void; onOpen?: () => void; folder?: boolean; count?: number; fid?: string }) {
-  const st = useFileStatus(name);
+  const byName = useFileStatus(name);
+  const st = !fid || byName?.id === fid ? byName : undefined;
   const dir = folder ?? !!st?.folder;
   const n = count ?? st?.count;
   const { ext } = fileKind(name);

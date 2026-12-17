@@ -22,6 +22,11 @@ export function failLine(text: string, max = 120): string {
   return first.length > max ? `${first.slice(0, max - 1).trimEnd()}…` : first;
 }
 
+/** Kết quả đang mở có nút "Chạy lại" việc của nó không. Hành động đã duyệt thì không: "Chạy lại" ở đó chạy cả việc mẹ
+ *  thêm một lần, không phải làm lại hành động vừa xem. */
+export const canRunAgain = (x: Pick<Row, "status" | "kind">) =>
+  x.status !== "running" && x.status !== "waiting" && x.kind !== "action" && x.kind !== "notice";
+
 /** Dòng lỗi còn nên có nút "Chạy lại": việc tự động còn tồn tại, là lần chạy theo lịch (không phải việc đã duyệt hay thông báo),
  *  và chưa có lần chạy nào mới hơn của cùng việc (đã chạy lại, đang chạy hay lịch đã chạy tiếp thì nút trên dòng cũ thừa). */
 export function canRerun(x: Row, items: Row[], taskExists: boolean): boolean {

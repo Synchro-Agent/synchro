@@ -9,6 +9,7 @@ import { FX_VI2EN } from "./i18n-features";
 import { ORCH_RULES_EN, ORCH_VI2EN } from "./i18n-orchestra";
 import { BUG_RULES_EN, BUG_VI2EN } from "./i18n-bugreport";
 import { CODESPACE_RULES_EN, CODESPACE_SAME, CODESPACE_VI2EN } from "./i18n-codespace";
+import { ERR_RULES_EN, ERR_VI2EN } from "./i18n-chaterr";
 import { CX_VI2EN, cxActEn } from "./cxactions";
 import { DESK_VI2EN } from "./i18n-desktop";
 import { DESKB_RULES_EN, DESKB_VI2EN } from "./i18n-desktop-bridge";
@@ -138,7 +139,17 @@ export const VI2EN: Record<string, string> = {
   "Nhánh mới": "New branch",
   "Workspace đang tắt. Thay đổi sẽ hiện khi nó chạy.": "The workspace is off. Changes show up when it runs.", "Chưa đọc được trạng thái git.": "Couldn't read the git status.",
   "Tạo PR": "Create PR", "Tạo nhánh": "Create branch", "Xem ảnh": "Image viewer", "Ảnh đang xem": "Image being viewed",
-  "Đang viết câu trả lời": "Writing the reply", "Đang sửa lại bản sửa artifact cho khớp": "Reworking the artifact edit so it fits",
+  "Đang viết câu trả lời": "Writing the reply",
+  "Thêm thông tin cho việc đang làm…": "Add details to the task in progress…",
+  "Thêm thông tin cho việc đang làm": "Add details to the task in progress",
+  "Thêm vào việc": "Add to task",
+  "Việc này vừa chạy xong nên tin chưa được thêm. Hãy mở đoạn chat để hỏi tiếp.":
+    "This task just finished, so your message wasn't added. Open the chat to follow up.",
+  "Đã nhận tin nhắn thêm, model đọc ngay khi công cụ đang chạy xong":
+    "Follow-up received; the model reads it as soon as the running tool finishes",
+  "Một lời gọi công cụ quá dài bị cắt, Synchro nhắc model chia nhỏ":
+    "A tool call was too long and got cut off; Synchro asked the model to split it up",
+  "Đang sửa lại bản sửa artifact cho khớp": "Reworking the artifact edit so it fits",
   "Đã xong mọi việc": "All tasks done",
   "Đang làm…": "Working…",
   "Dán log lỗi / stack trace": "Paste error log / stack trace",
@@ -222,7 +233,7 @@ export const VI2EN: Record<string, string> = {
   "Đóng thanh bên": "Close sidebar", "Mở thanh bên": "Open sidebar", "Dự án mới": "New project", "Tìm kiếm": "Search", "Ẩn danh": "Incognito",
   "Hôm nay tôi có thể giúp gì cho bạn?": "How can I help you today?", "Thêm": "Add", "Nhập bằng giọng nói": "Dictate", "Chọn micro": "Choose microphone", "Chế độ giọng nói": "Voice mode",
   "Chưa có dự án nào": "No projects yet", "Dự án giúp bạn sắp xếp các đoạn chat và tệp liên quan.": "Projects help you organize related chats and files.",
-  "Tất cả": "All", "Của bạn": "Yours", "Được chia sẻ với bạn": "Shared with you", "Được chia sẻ": "Shared", "Tạo thứ gì đó mới": "Create something new",
+  "Tất cả": "All", "Của bạn": "Yours", "Được chia sẻ với bạn": "Shared with you", "Tạo thứ gì đó mới": "Create something new",
   "Của Synchro": "By Synchro", "Trang trình bày": "Slides", "Thiết kế": "Design",
   "Tài liệu mà nhóm của bạn đọc, bình luận và chỉnh sửa trực tiếp, trong khi Synchro giữ cho tài liệu luôn cập nhật.": "Documents your team reads, comments on and edits live, while Synchro keeps them up to date.",
   "Bộ trang chiếu mà bạn có thể trình chiếu, đổi kiểu dáng bằng hệ thống thiết kế và tải về dạng PowerPoint hoặc PDF.": "Slide decks you can present, restyle with a design system and download as PowerPoint or PDF.",
@@ -465,6 +476,8 @@ function codexStopWhy(r: string): string {
   return CODEX_STOP_WHY[r] ?? r;
 }
 export const RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^Model này từ chối làm tiếp yêu cầu \(bộ lọc an toàn của hãng: ([\s\S]*)\)\. Hãy chọn model khác hoặc diễn đạt lại\.$/,
+    (m) => `This model declined to continue (the provider's safety filter: ${m[1]}). Pick another model or rephrase.`],
   [/^(.+) không phản hồi sau (.+)\. Hãy thử lại hoặc chọn model khác\.$/, (m) => `${m[1]} did not respond within ${m[2].replace("giây", "seconds").replace("phút", "minutes")}. Try again or pick another model.`],
   [/^(.+) không có tiến triển trong (.+)\. Hãy nhắn "tiếp tục" hoặc chọn model khác\.$/, (m) => `${m[1]} made no progress for ${m[2].replace("giây", "seconds").replace("phút", "minutes")}. Send "continue" or pick another model.`],
   [/^(.+) đang giới hạn tốc độ hoặc quá tải\. Hãy thử lại sau (.+) hoặc chọn model khác\.$/, (m) => `${m[1]} is rate limiting or overloaded. Try again in ${m[2].replace("ít phút", "a few minutes").replace("giây", "seconds").replace("phút", "minutes")} or pick another model.`],
@@ -480,6 +493,10 @@ export const RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Không chuyển được (hướng dẫn|tin nhắn) cho (.+): ([\s\S]+)$/, (m) => `Couldn't pass the ${m[1] === "tin nhắn" ? "message" : "instructions"} to ${m[2]}: ${m[3]}`],
   [/^Claude từ chối đăng nhập \((.+?)\): ([\s\S]+)\. Đăng nhập lại trong Cài đặt → Providers\.$/, (m) => `Claude rejected the sign-in (${m[1]}): ${m[2] === "phiên đăng nhập không còn hợp lệ" ? "the session is no longer valid" : m[2]}. Sign in again in Settings → Providers.`],
   [/^Gói (.+) hiện không có model này\. Hãy chọn model khác\.$/, (m) => `Your ${m[1]} plan doesn't include this model right now. Pick another model.`],
+  [new RegExp(String.raw`^(.+) từ chối yêu cầu này theo chính sách nội dung của hãng\. Tài khoản vẫn kết nối bình `
+    + String.raw`thường\. Hãy chọn model khác hoặc viết lại yêu cầu\.$`),
+    (m) => `${m[1]} declined this request under its content policy. Your account is still connected. `
+      + "Pick another model or rewrite the request."],
   [/^Mất kết nối tới (.+)\. Hãy thử lại sau ít phút\.$/, (m) => `Lost the connection to ${m[1]}. Try again in a few minutes.`],
   [/^(.+) đang gặp sự cố phía hãng\. Hãy thử lại sau ít phút hoặc chọn model khác\.$/, (m) => `${m[1]} is having a problem on its side. Try again in a few minutes or pick another model.`],
   [/^CLI không có hoạt động nào trong (\d+) phút \(có thể đã treo\) nên Synchro dừng lượt này\. Nhắn "tiếp tục" để làm tiếp từ chỗ đang dở\.$/, (m) => `The CLI showed no activity for ${m[1]} minutes (it may have hung), so Synchro stopped this turn. Send "continue" to pick up where it left off.`],
@@ -590,6 +607,12 @@ RULES_EN.push(
   [/^"(.*)" là tệp Office đời cũ mà máy chủ chưa chuyển được\. Hãy lưu thành \.docx\/\.xlsx\/\.pptx\.$/,
     (m) => `"${m[1]}" is a legacy Office file this server can't convert yet. Save it as .docx/.xlsx/.pptx.`],
   [/^Ảnh "(.+)" bị hỏng, không xử lý được\.$/, (m) => `The image "${m[1]}" is damaged and can't be processed.`],
+  [/^"(.*)" là tệp RTF\. Hãy lưu lại thành \.docx rồi tải lên\.$/,
+    (m) => `"${m[1]}" is an RTF file. Save it as .docx, then upload it.`],
+  [/^"(.*)" là tệp RTF mà máy chủ chưa chuyển được\. Hãy lưu thành \.docx\.$/,
+    (m) => `"${m[1]}" is an RTF file this server can't convert yet. Save it as .docx.`],
+  [/^Không chuyển được tệp RTF "(.+)"\. Hãy lưu lại thành \.docx rồi tải lên\.$/,
+    (m) => `Couldn't convert the RTF file "${m[1]}". Save it as .docx and upload it.`],
   [/^Không chuyển được tệp Office cũ "(.+)"\. Hãy lưu lại thành \.docx\/\.xlsx\/\.pptx rồi tải lên\.$/, (m) => `Couldn't convert the old Office file "${m[1]}". Save it as .docx/.xlsx/.pptx and upload it.`],
   [/^Chưa bật phiên âm giọng nói nên Synchro chưa đọc được tệp âm thanh \/ video "(.+)"\. Hãy kết nối ElevenLabs trong Cài đặt rồi tải lại\.$/, (m) => `Speech transcription isn't set up, so Synchro can't read the audio / video file "${m[1]}" yet. Connect ElevenLabs in Settings and upload it again.`],
   [/^Tệp âm thanh \/ video "(.+)" lớn hơn (.+)MB nên chưa phiên âm được\. Hãy cắt ngắn rồi tải lên lại\.$/, (m) => `The audio / video file "${m[1]}" is over ${m[2]} MB, so it can't be transcribed. Trim it and upload again.`],
@@ -709,6 +732,9 @@ RULES_EN.push(
   [/^Cho phép Synchro dùng "(.+)"\?$/, (m) => `Allow Synchro to use "${m[1]}"?`],
   [/^Công cụ của (.+)$/, (m) => `A tool from ${m[1]}`],
   [/^Mỗi tài khoản có tối đa (\d+) connector\.$/, (m) => `Each account can have at most ${m[1]} connectors.`],
+  [/^([\s\S]*) — mã không đúng, đã hết hạn hoặc là mã của một lần đăng nhập trước\. Bấm Đăng nhập .*$/, (m) => `${m[1]}`
+    + " — the code is wrong, has expired or belongs to an earlier sign-in."
+    + " Click Sign in to get a new link, then paste the code from that page."],
   [/^Đăng nhập không thành công: ([\s\S]+)$/, (m) => `Sign-in failed: ${m[1]}`],
   [/^Không lấy được mã truy cập: ([\s\S]+)$/, (m) => `Couldn't get an access token: ${m[1]}`],
   [/^Đã đăng nhập nhưng chưa lấy được danh sách công cụ: ([\s\S]+)$/, (m) => `Signed in, but couldn't load the tool list: ${m[1]}`],
@@ -737,8 +763,10 @@ Object.assign(VI2EN, {
   "Không vẽ được sơ đồ": "Couldn't draw the diagram", "Không vẽ được biểu đồ": "Couldn't draw the chart", "Hình minh họa gặp lỗi": "The visual hit an error",
   "Đang vẽ biểu đồ…": "Drawing chart…", "Đang vẽ sơ đồ…": "Drawing diagram…", "Đang tạo hình minh họa…": "Creating visual…",
   "Xem bảng": "View table", "Xem biểu đồ": "View chart", "Khác": "Other",
-  "Chưa có artifact nào được chia sẻ với bạn": "No artifacts have been shared with you yet", "Không tìm thấy artifact nào": "No artifacts found",
-  "Khi ai đó chia sẻ artifact với bạn, nó sẽ hiện ở đây.": "When someone shares an artifact with you, it shows up here.",
+  "Không tìm thấy artifact nào": "No artifacts found",
+  "Hình tương tác, chỉ xem được trong Synchro": "Interactive visual, only viewable in Synchro",
+  "Hình này không đưa vào tệp Word được": "This image couldn't be added to the Word file",
+  "Trình duyệt này không đổi được hình sang PNG, hãy tải SVG": "This browser can't convert the image to PNG. Download the SVG instead",
   "Mở cuộc trò chuyện": "Open chat", "Cuộc trò chuyện gốc không còn trên thiết bị này": "The original chat isn't on this device anymore",
   "Đã xóa artifact": "Artifact deleted", "Không mở được artifact": "Couldn't open the artifact", "Xóa artifact": "Delete artifact",
   "Tìm artifact": "Search artifacts", "Artifact của bạn": "Your artifacts",
@@ -897,7 +925,11 @@ RULES_EN.push([/^Khóa ElevenLabs chưa được cấp quyền (.+)\. Vào eleve
 // Nhật ký làm việc, nhắn thêm khi đang chạy, chế độ Tự động (model, effort, Code), GitHub trong Dự án, giọng nói trong chat.
 Object.assign(VI2EN, {
   "công cụ": "tools", "lỗi": "failed", "Đang ghép vào việc đang làm": "Adding to the current task", "Gửi sau khi xong": "Send when done", "Bỏ tin chờ gửi": "Remove queued message",
-  "Danh sách việc": "Tasks", "Bạn nhắn thêm": "You added", "Nhắn thêm khi Synchro đang làm": "Sent while Synchro was working",
+  "Danh sách việc": "Tasks", "Bạn nhắn thêm": "You added",
+  "Đã thêm vào việc đang làm": "Added to the task in progress",
+  "Sẽ thêm vào việc đang làm": "Will be added to the task in progress",
+  "Đã dừng. Tin nhắn thêm chưa gửi được giữ lại trong ô soạn tin.":
+    "Stopped. Your unsent follow-up is back in the message box.",
   "Sẽ đọc khi xong bước này": "Will be read when this step finishes",
   "Nhắn thêm: ↵ ghép vào việc đang làm, ⌘↵ gửi sau khi xong": "Add a message: ↵ adds it to the current task, ⌘↵ sends it when done", "Gửi thêm": "Send",
   "Synchro chưa được kết nối với model nào. Quản trị viên vào Cài đặt → Providers để đăng nhập gói Claude / ChatGPT / Gemini / Grok hoặc thêm khóa API.": "Synchro isn't connected to any model. An admin can sign in to a Claude / ChatGPT / Gemini / Grok plan or add an API key in Settings → Providers.",
@@ -1200,6 +1232,13 @@ Object.assign(VI2EN, {
   "Synchro chưa được kết nối với model nào.": "Synchro isn't connected to any model yet.",
   "Synchro chưa được kết nối với model nào. Đăng nhập gói ở Cài đặt → Providers, hoặc quản trị viên nhập khóa API.": "Synchro isn't connected to any model yet. Sign in to a plan in Settings → Providers, or ask an administrator to add an API key.",
   "CLI chưa được cài trên máy chủ.": "The CLI isn't installed on the server.", "CLI không in link đăng nhập.": "The CLI didn't print a sign-in link.", "Đăng nhập không thành công.": "Sign-in failed.",
+  "Hết thời gian đăng nhập (15 phút). Bắt đầu lại nhé.": "Sign-in timed out (15 minutes). Please start again.",
+  "Lượt đăng nhập này đã bị hủy hoặc được bắt đầu lại ở nơi khác.":
+    "This sign-in was cancelled or started again somewhere else.",
+  "CLI không phản hồi sau khi dán mã. Bấm Đăng nhập để thử lại với link mới.":
+    "The CLI didn't respond to the code. Click Sign in to try again with a new link.",
+  "Antigravity chưa lưu được phiên đăng nhập. Kiểm tra mã rồi thử lại.":
+    "Antigravity couldn't save the sign-in. Check the code and try again.",
   "Không có lượt đăng nhập nào đang chờ mã. Bắt đầu lại nhé.": "No sign-in is waiting for a code. Please start again.", "Mã không hợp lệ.": "Invalid code.",
   "Thiếu tin nhắn của người dùng.": "The user's message is missing.", "Lượt này chạy quá 30 phút nên đã dừng.": "This turn ran for over 30 minutes and was stopped.",
   "Hạn mức model Claude / GPT trong gói Google (Antigravity) đã hết. Model Gemini của gói vẫn dùng được.": "The Claude / GPT quota in your Google (Antigravity) plan is used up. The plan's Gemini models still work.",
@@ -1455,6 +1494,9 @@ addNew(VI2EN, CODESPACE_VI2EN);
 for (const w of CODESPACE_SAME) SAME.add(w);
 RULES_EN.push(...CODESPACE_RULES_EN);
 RULES_EN.push(...BUG_RULES_EN);
+// Lỗi của lượt chat và dòng báo đổi model.
+addNew(VI2EN, ERR_VI2EN);
+RULES_EN.push(...ERR_RULES_EN);
 // Tên tính năng nhiều model cùng làm một việc: giữ nguyên ở cả hai ngôn ngữ. Thẻ của nhóm ghi "Workflow · 3 agent"
 // như chủ sản phẩm chọn (thuật ngữ giữ nguyên); mục VI2EN của "{n} agent" chỉ để tiếng Anh có số nhiều.
 SAME_WORDS.add("Orchestra");

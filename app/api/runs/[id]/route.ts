@@ -42,7 +42,9 @@ export const POST = timed(async (req: Request, ctx: { params: Promise<{ id: stri
   const { id } = await ctx.params;
   const run = RunService.get(id, c.user.id);
   if (!run) return Response.json({ error: "Không tìm thấy lượt trả lời này." }, { status: 404 });
-  const b = (await req.json().catch(() => ({}))) as { text?: unknown };
+  const b = (await req.json().catch(() => ({}))) as { text?: unknown; claim?: unknown };
+  // Gửi thay tin nhắn thêm chưa đọc của lượt đã xong: chỉ một nơi được nhận (claimed: true).
+  if (typeof b.claim === "string") return Response.json({ claimed: RunService.claimSteer(id, c.user.id, b.claim) });
   const text = typeof b.text === "string" ? b.text.trim() : "";
   if (!text) return Response.json({ error: "Tin nhắn trống." }, { status: 400 });
   return Response.json({ queued: run.status === "running" && RunService.steer(id, c.user.id, text) });

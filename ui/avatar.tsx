@@ -3,15 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import * as I from "./icons";
-import { initials, usePref, useApp } from "./store";
+import { apiFetch, statusText } from "./apierr";
+import { initials, useApp } from "./store";
+import { tr } from "./i18n";
+import { ls } from "./userscope";
 
-// `src` truyền vào khi hiển thị người khác (vd. danh sách quản trị). Không truyền thì là ảnh của chính mình:
-// ảnh đã tải lên (lưu trên máy chủ, có bản sao trong trình duyệt) hoặc ảnh từ Google/GitHub.
+// `src` truyền vào khi hiển thị người khác (vd. danh sách quản trị). Không truyền thì là ảnh của chính mình, luôn lấy
+// từ tài khoản: bản sao riêng trong trình duyệt từng làm máy đã tải ảnh lên giữ mãi ảnh cũ dù ảnh đã đổi ở máy khác.
 // Chữ cái đầu cỡ 12px (U14: không chữ nào dưới 12px); hai chữ "TN" vẫn gọn trong vòng 24px.
 export function Avatar({ name, size = 24, font = 12, src }: { name: string; size?: number; font?: number; src?: string | null }) {
-  const [own] = usePref("avatar", "");
   const me = useApp().me;
-  const img = src !== undefined ? src : own || me?.avatar || "";
+  const img = src !== undefined ? src : me?.avatar || "";
   return (
     <span className="avatar" style={{ width: size, height: size, fontSize: font }}>
       {img ? <img src={img} alt="" draggable={false} /> : initials(name)}
@@ -37,14 +39,21 @@ export function AvatarButton({ name }: { name: string }) {
 }
 
 function AvatarFlow({ onClose }: { onClose: () => void }) {
-  const [own, setOwn] = usePref("avatar", "");
   const app = useApp();
-  const avatar = own || app.me?.avatar || "";
-  // Lưu lên máy chủ để ảnh đi theo tài khoản (đăng nhập máy khác vẫn thấy), giữ bản sao trong trình duyệt.
-  const setAvatar = (d: string) => {
-    setOwn(d);
-    fetch("/api/auth/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ avatar: d }) })
-      .then((r) => r.json()).then((j) => { if (j.user) app.setMe(j.user); else if (j.error) app.say(j.error); }).catch(() => {});
+  const avatar = app.me?.avatar || "";
+  // Hiện ảnh mới ngay, lưu lên máy chủ để ảnh đi theo tài khoản; không lưu được thì trả ảnh cũ và nói lý do.
+  const setAvatar = async (d: string) => {
+    const before = app.me;
+    if (!before) return;
+    app.setMe({ ...before, avatar: d || null });
+    ls.remove("p:avatar"); // bản sao của phiên bản trước, không còn dùng
+    try {
+      const r = await apiFetch("/api/auth/profile", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ avatar: d }) });
+      const j = await r.json().catch(() => ({})) as { user?: typeof before; error?: string };
+      if (!r.ok || !j.user) throw new Error(j.error || statusText(r.status));
+      app.setMe(j.user);
+    } catch (e) { app.setMe(before); app.say(tr((e as Error).message)); }
   };
   const [src, setSrc] = useState<{ url: string; w: number; h: number } | null>(null);
   const [err, setErr] = useState("");
@@ -99,12 +108,14 @@ function AvatarFlow({ onClose }: { onClose: () => void }) {
               <input ref={inp} type="file" accept="image/png,image/jpeg" hidden onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ""; take(f); }} />
               <div className="av-actions">
                 <button className="btn" onClick={() => inp.current?.click()}>Chọn ảnh</button>
-                {avatar && <button className="btn" onClick={() => { setAvatar(""); onClose(); }}>Xóa ảnh hiện tại</button>}
+                {avatar && <button className="btn"
+                  onClick={() => { void setAvatar(""); onClose(); }}>Xóa ảnh hiện tại</button>}
               </div>
             </div>
           </div>
         ) : (
-          <Cropper src={src} onBack={() => setSrc(null)} onClose={onClose} onSave={(d) => { setAvatar(d); onClose(); }} />
+          <Cropper src={src} onBack={() => setSrc(null)} onClose={onClose}
+            onSave={(d) => { void setAvatar(d); onClose(); }} />
         )}
       </div>
       {drag && <div className="drop"><div className="drop-in"><div className="drop-ic"><I.Image size={30} /><I.Copy size={30} /><I.Folder size={30} /></div><span>Thả ảnh vào đây</span></div></div>}

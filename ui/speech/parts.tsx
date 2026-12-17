@@ -9,6 +9,8 @@ import { LiquidOrb } from "../liquidorb";
 import { Dropdown } from "../listbox";
 import { useStripActive } from "../strip";
 import { readBrowser, stopBrowserRead } from "../browserspeak";
+import { openMic, takeMic } from "../mic";
+import { dropRec, keepRec, useKeptRec } from "./keep";
 import { useApp, usePref, VOICE_RATE } from "../store";
 import { toSpeech, VI } from "../voiceflow";
 import { CAT_LABEL, LANGS, api, fmtClock, fmtDur, fmtNum, hueOf, micError, on, post, refreshPlan, reloadVoices, useMyVoices, usePlan, usePlanFailed, type Voice } from "./client";
@@ -83,33 +85,97 @@ export function Drop({ title, sub, accept, file, onFile, multiple, compact, say,
 }
 
 // Ghi âm bằng micro (MediaRecorder): trả về tệp âm thanh để chép lời, đổi giọng, nhân bản hay xác minh giọng.
+// Rời đi giữa chừng: micro tắt ngay, phần đã ghi giữ lại trong tab và nút “Dùng bản ghi dở” hiện khi quay lại.
 export function Recorder({ onDone, say, label = "Ghi âm", max = 300 }: { onDone: (f: File) => void; say: (m: string) => void; label?: string; max?: number }) {
-  const [rec, setRec] = useState<MediaRecorder | null>(null);
+  const [st, setSt] = useState<"off" | "opening" | "on">("off");
   const [sec, setSec] = useState(0);
-  useEffect(() => {
-    if (!rec) return;
-    const t = setInterval(() => setSec((s) => { if (s + 1 >= max) rec.stop(); return s + 1; }), 1000);
-    return () => clearInterval(t);
-  }, [rec, max]);
-  const start = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-      const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((t) => MediaRecorder.isTypeSupported?.(t)) ?? "";
-      const r = new MediaRecorder(stream, type ? { mimeType: type } : undefined), chunks: Blob[] = [];
-      r.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-      r.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop());
-        setRec(null);
-        const mime = r.mimeType || "audio/webm", ext = /mp4/.test(mime) ? "m4a" : "webm";
-        const d = new Date();
-        if (chunks.length) onDone(new File(chunks, `${tf("Ghi âm {time}", { time: `${String(d.getHours()).padStart(2, "0")}-${String(d.getMinutes()).padStart(2, "0")}` })}.${ext}`, { type: mime.split(";")[0] }));
-      };
-      r.start(250); setSec(0); setRec(r);
-    } catch (e) { say(micError(e)); }
+  const kept = useKeptRec(label);
+  type Run = { ac: AbortController; free: () => void; r?: MediaRecorder; sec: number; left?: boolean };
+  const run = useRef<Run | null>(null), last = useRef<Run | null>(null);
+  const halt = (left = false) => {
+    const x = run.current;
+    if (!x) return;
+    run.current = null; last.current = x;
+    x.left = left; x.free();
+    // Đang ghi: stop() gom nốt phần đã ghi, rồi mới đóng micro. Còn chờ quyền: hủy, không có gì để giữ.
+    if (x.r && x.r.state !== "inactive") x.r.stop();
+    x.ac.abort();
+    setSt("off");
   };
-  return rec
-    ? <button type="button" className="btn sp-recon" onClick={() => rec.stop()}><i className="sp-recdot" />Dừng · {fmtDur(sec)}</button>
-    : <button type="button" className="btn" onClick={start}><I.Mic size={14} />{label}</button>;
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => {
+    if (st !== "on") return;
+    const t = setInterval(() => {
+      const x = run.current;
+      if (!x) return;
+      setSec(++x.sec);
+      if (x.sec >= max) halt();
+    }, 1000);
+    // Bản ghi âm quá lớn để cất kịp khi trang đóng: hỏi trước, đừng để mất vì lỡ tay.
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => { clearInterval(t); window.removeEventListener("beforeunload", ask); };
+  }, [st, max]); // eslint-disable-line react-hooks/exhaustive-deps
+  const leave = useRef(() => {});
+  leave.current = () => {
+    const on_ = !!run.current?.r;
+    halt(true);
+    // Vừa bấm dừng đã rời đi: tệp chưa kịp giao thì cũng giữ lại, nơi nhận nó không còn nữa.
+    if (last.current) last.current.left = true;
+    if (on_) say("Đã dừng ghi âm và tắt micro. Phần đã ghi còn ở công cụ vừa rồi.");
+  };
+  useEffect(() => () => leave.current(), []);
+  const start = async () => {
+    const x: Run = { ac: new AbortController(), free: takeMic((why) => halt(why === "signout")), sec: 0 };
+    run.current = x;
+    setSec(0); setSt("opening");
+    try {
+      const mic = await openMic({ audio: { echoCancellation: true, noiseSuppression: true }, signal: x.ac.signal });
+      const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((t) => MediaRecorder.isTypeSupported?.(t)) ?? "";
+      const r = new MediaRecorder(mic.stream, type ? { mimeType: type } : undefined), chunks: Blob[] = [];
+      r.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      // Cũng chạy khi micro bị rút giữa chừng: trình duyệt tự dừng ghi, phần đã ghi vẫn giao lại.
+      r.onstop = () => {
+        mic.close(); x.free();
+        if (run.current === x) { run.current = null; setSt("off"); }
+        const mime = r.mimeType || "audio/webm", ext = /mp4/.test(mime) ? "m4a" : "webm";
+        const d = new Date(), two = (n: number) => String(n).padStart(2, "0");
+        if (!chunks.length) return;
+        const name = tf("Ghi âm {time}", { time: `${two(d.getHours())}-${two(d.getMinutes())}` });
+        const f = new File(chunks, `${name}.${ext}`, { type: mime.split(";")[0] });
+        if (x.left) keepRec(label, f, x.sec); else done.current(f);
+      };
+      x.r = r;
+      r.start(250); setSt("on");
+    } catch (e) {
+      if (x.ac.signal.aborted) return;
+      halt(); say(micError(e));
+    }
+  };
+  const stop = () => halt();
+  if (st === "on") {
+    return <button type="button" className="btn sp-recon" onClick={stop}>
+      <i className="sp-recdot" />Dừng · {fmtDur(sec)}</button>;
+  }
+  if (st === "opening") {
+    return <button type="button" className="btn" onClick={stop}><I.Mic size={14} />Đang mở micro…</button>;
+  }
+  return (
+    <>
+      <button type="button" className="btn" onClick={start}><I.Mic size={14} />{label}</button>
+      {kept && (
+        <span className="sp-kept">
+          <button type="button" className="btn" onClick={() => { dropRec(label); onDone(kept.file); }}>
+            <I.History size={14} />{tf("Dùng bản ghi dở · {time}", { time: fmtDur(kept.sec) })}
+          </button>
+          <button type="button" className="icon-btn" aria-label="Bỏ bản ghi dở" onClick={() => dropRec(label)}>
+            <I.X size={14} />
+          </button>
+        </span>
+      )}
+    </>
+  );
 }
 
 // ---- trình phát ----

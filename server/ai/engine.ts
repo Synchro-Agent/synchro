@@ -63,9 +63,10 @@ export type TurnRequest = {
 export type RateWindow = { window: string; usedPct?: number; resetsAt?: number; status?: string };
 export type Usage = { input: number; output: number; cacheRead?: number; cacheWrite?: number; costUsd?: number; limits?: RateWindow[] };
 
-/** Mã lỗi: quota (hết hạn mức), rate (giới hạn tốc độ, quá tải ngắn hạn), auth (cần đăng nhập lại), other, aborted (người dùng bấm Dừng),
+/** Mã lỗi: quota (hết hạn mức), rate (giới hạn tốc độ, quá tải ngắn hạn), auth (cần đăng nhập lại),
+ *  refusal (hãng từ chối nội dung của yêu cầu, gói vẫn tốt), other, aborted (người dùng bấm Dừng),
  *  timeout (CLI im lặng quá lâu hoặc chạm mức trần của lượt), busy (lượt khác của cùng tài khoản đang giữ CLI quá lâu). */
-export type ErrorCode = "quota" | "rate" | "auth" | "plan" | "other" | "aborted" | "timeout" | "busy";
+export type ErrorCode = "quota" | "rate" | "auth" | "plan" | "refusal" | "other" | "aborted" | "timeout" | "busy";
 
 export type Inject = (text: string, atEdge: () => void) => Promise<boolean>;
 

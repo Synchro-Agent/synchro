@@ -12,16 +12,29 @@
 // xóa đoạn chat (forget) gọi saver.forget(ids); Cài đặt → xóa chat gọi saver.wipe(); đăng xuất đóng kho trước khi xóa cơ sở dữ liệu.
 // Lỗi đọc lúc mở trang (không phải kho rỗng) và kho bị đóng từ bên ngoài (onclosed) thì chatload chuyển sang LsStore;
 // LsStore.ignored thì chatsync tải lại từ máy chủ như máy mới, không đánh dấu gì là cần đẩy.
-import { MARK_KEY, dbName, diffSave, dropLegacyDue, idxOf, itemHash, legacyMerge, legacyRows, legacySigAsync, ownSig, ownSigOf, parseMark, patchBody, snapshot, sortIdx, stubOfRow, toWrite, trustLegacy, type IdxRow, type ImportRow } from "./chatidbcore";
+import {
+  MARK_KEY, dbName, diffSave, dropLegacyDue, idxOf, itemHash, legacyMerge, legacyRows, legacySigAsync,
+  ownSig, ownSigOf, parseMark, patchBody, rescue, snapshot, sortIdx, stubOfRow, toWrite, trustLegacy,
+  type IdxRow, type ImportRow,
+} from "./chatidbcore";
+import { userKeys } from "../shared/chatmerge";
 import { lastTime, saveFit, stubOf } from "./chatsynccore";
 import type { Chat } from "./store";
 import { scopedFor } from "./userscope";
 
-export type PutRow = { id: number; s: string; idx: IdxRow };
+/** cut: tin người dùng trang này đã bỏ khỏi đoạn chat (sửa lại tin…): thẻ khác còn giữ chúng thì cũng không cứu lại. */
+export type PutRow = { id: number; s: string; idx: IdxRow; cut?: string[] };
 /** Một lần lưu: put = thân + chỉ mục; idx = chỉ chỉ mục (bản rút gọn đổi tên / ghim…); del = xóa hẳn; drop = bỏ thân ở máy này, giữ chỉ mục (srv). */
 export type ChatWrite = { put?: PutRow[]; idx?: IdxRow[]; del?: number[]; drop?: number[] };
 /** stubbed: các đoạn đã bị rút gọn (bỏ thân, nội dung còn trên máy chủ) để lần ghi này vừa chỗ. */
-export type WriteResult = { status: "ok" | "quota" | "error"; stubbed: number[] };
+export type WriteResult = {
+  status: "ok" | "quota" | "error"; stubbed: number[];
+  /** Đoạn chat được ghi bản gộp vì thẻ khác đã ghi tin mà trang này chưa có: trang phải nhận các tin đó, không thì
+   * lần lưu sau lại xóa mất. */
+  merged?: Merged[];
+};
+/** base: khóa tin người dùng của bản trang đã gửi ghi (trước khi gộp), để trang biết nó đã bỏ tin nào từ lúc đó. */
+export type Merged = { id: number; s: string; base: string[] };
 /**
  * sig: dấu của khóa localStorage cũ đã nhập; migratedAt: lần nhập đầu (giữ khóa cũ thêm 7 ngày từ mốc này);
  * rows: dấu từng dòng của khóa cũ ở lần nhập đó (ImportRow.mark theo id), để lần sau chỉ nhập lại dòng đã đổi.
@@ -48,6 +61,8 @@ export interface ChatStore {
   loadAll(): Promise<Chat[]>;
   /** canStub(id): đoạn này đã có trên máy chủ, được rút gọn khi hết chỗ (không bao giờ rút gọn đoạn chưa lên máy chủ). */
   write(w: ChatWrite, canStub?: (id: number) => boolean): Promise<WriteResult>;
+  /** Dấu lần ghi thân mà trang này biết (IdxRow.ver), để nhật ký lúc rời trang biết nó nối tiếp bản nào. */
+  verOf?(id: number): string | undefined;
   getMeta(): Promise<StoreMeta>;
   setMeta(m: StoreMeta): Promise<void>;
   /** Xóa mọi đoạn chat của tài khoản trên thiết bị (kho vẫn mở). */
@@ -177,6 +192,7 @@ export class LsStore implements ChatStore {
 // ------------------------------------------------------------ IndexedDB
 const VERSION = 1;
 const STORES: [string, string][] = [["body", "id"], ["idx", "id"], ["meta", "k"]];
+const newVer = () => Math.random().toString(36).slice(2, 10);
 /** Lỗi "mất kết nối" (iOS sau khi app nằm nền lâu, kết nối bị đóng ngầm): mở lại một lần rồi thử lại. */
 const lost = (e: unknown) => { const n = (e as { name?: string } | null)?.name; return n === "InvalidStateError" || n === "UnknownError"; };
 // Lỗi nội bộ, không bao giờ hiện cho người dùng: chỉ cần tên để phân nhánh (ClosedError: kho đã đóng / không mở lại được; AbortError: giao dịch bị hủy).
@@ -228,6 +244,8 @@ export class IdbStore implements ChatStore {
     this.watch(db);
   }
   get closed() { return this.shut; }
+  verOf(id: number) { return this.idx.get(id)?.ver; }
+  private merged: Merged[] = [];
   private lose(why: ClosedWhy) {
     if (this.shut) return;
     this.shut = true;
@@ -308,10 +326,10 @@ export class IdbStore implements ChatStore {
   // Một giao dịch trên body + idx: ghi trọn hoặc không ghi gì. Bản sao chỉ mục chỉ đổi theo phần đổi của giao dịch, sau khi giao dịch xong.
   private async apply(w: ChatWrite): Promise<WriteResult["status"]> {
     if (!w.put?.length && !w.idx?.length && !w.del?.length && !w.drop?.length) return "ok";
-    let delta: [number, IdxRow | null][] = [];
+    let delta: [number, IdxRow | null][] = [], merged: Merged[] = [];
     try {
       await this.run(["body", "idx"], "readwrite", (t) => {
-        delta = [];
+        delta = []; merged = [];
         const b = t.objectStore("body"), x = t.objectStore("idx");
         // Đọc dòng chỉ mục đang có trong chính giao dịch (không tin bản sao trong bộ nhớ), rồi ghi dòng mới.
         const edit = (id: number, fn: (cur: IdxRow | undefined) => IdxRow | null) => {
@@ -319,7 +337,26 @@ export class IdbStore implements ChatStore {
           g.onsuccess = () => { const r = fn(g.result); if (r) { x.put(r); delta.push([id, r]); } };
         };
         for (const id of w.del ?? []) { b.delete(id); x.delete(id); delta.push([id, null]); }
-        for (const p of w.put ?? []) { b.put({ id: p.id, s: p.s }); const r = { ...p.idx }; delete r.srv; x.put(r); delta.push([p.id, r]); }
+        for (const p of w.put ?? []) {
+          const put = (s: string, idx: IdxRow) => {
+            const r = { ...idx, ver: newVer() };
+            delete r.srv;
+            b.put({ id: p.id, s }); x.put(r); delta.push([p.id, r]);
+          };
+          // Thẻ khác đã ghi thân này từ lần cuối trang này đọc / ghi nó: xem có tin nào chỉ còn ở bản đó không trước
+          // khi đè.
+          const g = x.get(p.id) as IDBRequest<IdxRow | undefined>;
+          g.onsuccess = () => {
+            if (!g.result || g.result.srv || g.result.ver === this.verOf(p.id)) { put(p.s, p.idx); return; }
+            const gb = b.get(p.id) as IDBRequest<{ s: string } | undefined>;
+            gb.onsuccess = () => {
+              const s = gb.result ? rescue(p.s, gb.result.s, !!p.idx.run, p.cut) : null;
+              if (s === null) { put(p.s, p.idx); return; }
+              put(s, idxOf(JSON.parse(s) as Chat));
+              merged.push({ id: p.id, s, base: userKeys((JSON.parse(p.s) as Chat).msgs) });
+            };
+          };
+        }
         // Chỉ ghi chỉ mục và bỏ thân: MỘT lần đọc-ghi cho mỗi id. Đoạn đầy đủ thành bản rút gọn của máy chủ thì diffSave gửi cả dòng chỉ mục lẫn
         // lệnh bỏ thân cho cùng id; hai lần đọc-ghi riêng thì lần bỏ thân đọc dòng cũ (đọc trước khi dòng mới được ghi) rồi ghi đè, mất tên / ghim mới.
         const rows = new Map((w.idx ?? []).map((r) => [r.id, r] as const)), drops = new Set(w.drop ?? []);
@@ -328,7 +365,11 @@ export class IdbStore implements ChatStore {
           const r = rows.get(id);
           let n: IdxRow | null = null;
           // Chỉ ghi chỉ mục: mốc sửa không bao giờ lùi (bản rút gọn không có tin), và không bao giờ làm thân đã bỏ hiện lại (giữ srv).
-          if (r) { n = { ...r, upd: Math.max(r.upd, cur?.upd ?? 0) }; if (cur?.srv) n.srv = true; }
+          if (r) {
+            n = { ...r, upd: Math.max(r.upd, cur?.upd ?? 0) };
+            if (cur?.srv) n.srv = true;
+            if (cur?.ver) n.ver = cur.ver;
+          }
           // Bỏ thân: chỉ mục (mới nếu có, không thì dòng đang có) thành bản rút gọn của máy chủ.
           if (drops.has(id)) { n = n ?? (cur ? { ...cur } : null); if (!n) return null; n.srv = true; delete n.run; }
           // Chỉ ghi chỉ mục mà thân còn ở máy này (bản rút gọn local): áp tên, ghim… lên thân trong cùng giao dịch (patchBody).
@@ -340,11 +381,20 @@ export class IdbStore implements ChatStore {
         });
       });
     } catch (e) { return quota(e) ? "quota" : "error"; }
-    for (const [id, r] of delta) { if (r) this.idx.set(id, r); else this.idx.delete(id); }
+    const put = new Set(w.put?.map((p) => p.id));
+    for (const [id, r] of delta) {
+      // Chỉ ghi chỉ mục: trang chưa thấy thân thẻ khác ghi, giữ dấu thân mà nó biết.
+      if (r) this.idx.set(id, put.has(id) ? r : { ...r, ver: this.verOf(id) }); else this.idx.delete(id);
+    }
+    this.merged.push(...merged);
     return "ok";
   }
   write(w: ChatWrite, canStub?: (id: number) => boolean): Promise<WriteResult> {
-    return this.seq(() => this.fit(w, canStub));
+    return this.seq(async () => {
+      this.merged = [];
+      const r = await this.fit(w, canStub);
+      return this.merged.length ? { ...r, merged: this.merged } : r;
+    });
   }
   private async fit(w: ChatWrite, canStub?: (id: number) => boolean): Promise<WriteResult> {
     const st = await this.apply(w);
@@ -512,11 +562,23 @@ export class ChatSaver {
   base(list: readonly Chat[]) { this.prev = snapshot(list); }
   /** Các đoạn chat này đúng như bản trong kho (thân vừa đọc từ kho, chưa sửa ở trang): lần lưu tới không ghi lại. */
   known(list: readonly Chat[]) { for (const c of list) if (!c.inc) this.prev.set(c.id, c); }
+  /**
+   * Tin người dùng trang đã bỏ khỏi đoạn chat c, cộng dồn qua các lần lưu (một tin sửa đi ở lần lưu trước vẫn có thể
+   * nằm trong bản thẻ khác ghi sau đó). Tin quay lại (hoàn tác) thì thôi tính.
+   */
+  cutOf(c: Chat) {
+    const old = this.prev.get(c.id), now = new Set(userKeys(c.msgs)), set = new Set(this.cut.get(c.id));
+    if (old && !old.stub) for (const k of userKeys(old.msgs)) set.add(k);
+    return [...set].filter((k) => !now.has(k));
+  }
+  private cut = new Map<number, string[]>();
   /** Người dùng xóa các đoạn này: lần lưu tới xóa khỏi kho kể cả khi danh sách rỗng. */
   forget(ids: readonly number[]) { for (const id of ids) this.gone.add(id); }
   async save(list: readonly Chat[], canStub?: (id: number) => boolean): Promise<WriteResult> {
     const d = diffSave(this.prev, list, (id) => this.gone.has(id));
-    const r = await this.store.write(toWrite(d), canStub);
+    const w = toWrite(d), cuts = d.put.map((c) => this.cutOf(c));
+    w.put.forEach((p: PutRow, i) => { if (cuts[i].length) p.cut = cuts[i]; });
+    const r = await this.store.write(w, canStub);
     // Ghi không được (lỗi, hết chỗ): lần ghi là nguyên khối nên không có gì được ghi; giữ bản trước để lần sau ghi lại đúng phần đổi.
     if (r.status !== "ok") return r;
     const next = snapshot(list);
@@ -525,11 +587,14 @@ export class ChatSaver {
     // Xóa rõ ràng đã xong (hoặc đoạn chưa từng được lưu): bỏ khỏi danh sách chờ. Đoạn còn trong danh sách (trang chưa cập nhật) thì giữ.
     for (const id of this.gone) if (!next.has(id)) this.gone.delete(id);
     this.prev = next;
+    d.put.forEach((c, i) => { if (cuts[i].length) this.cut.set(c.id, cuts[i]); else this.cut.delete(c.id); });
+    for (const id of d.del) this.cut.delete(id);
     return r;
   }
   async wipe() {
     await this.store.clear();
     this.prev = new Map();
     this.gone.clear();
+    this.cut.clear();
   }
 }

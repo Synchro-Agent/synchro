@@ -18,6 +18,7 @@ import { Pager } from "./pager";
 import * as I from "./icons";
 import { ColorField } from "./colorpick";
 import { type Chat, useApp, usePref } from "./store";
+import { keepDraft, readDraft } from "./formdraft";
 import { locale, tf, tr, trc } from "./i18n";
 import { maxW } from "./breakpoints";
 import { useDesk } from "./desktop/bridge";
@@ -26,7 +27,11 @@ import { Spinner } from "./spinner";
 
 type Kind = "hub" | "about" | "model" | "chat" | "code" | "topic" | "entity" | "map" | "index" | "log" | "skill" | "connector" | "note" | "daily" | "rule" | "ghost" | "tag";
 type GNode = { id: string; title: string; kind: Kind; tags: string[]; created: number; links: number; aliases?: string[]; pinned?: boolean };
-type Stats = { notes: number; links: number; chats: number; topics: number; entities: number; maps: number; pending: number; failed?: number; learnError?: string | null; memories: number; learnedAt: number | null; gardenAt: number | null };
+type Stats = { notes: number; links: number; chats: number; topics: number; entities: number; maps: number;
+  pending: number; failed?: number; learnError?: string | null; memories: number; learnedAt: number | null;
+  gardenAt: number | null;
+  /** Gói hãng từ chối đăng nhập (tên hiện cho người dùng); halted: không còn gói nào khác để học thay. */
+  relogin?: { plans: string[]; halted: boolean } };
 type Graph = { nodes: GNode[]; edges: { s: string; t: string }[]; stats: Stats; cfg: { gen: boolean; sens: boolean; autoIns: boolean } };
 type Fact = { t: string; src?: string; at: number };
 type NoteData = {
@@ -582,6 +587,10 @@ function NoteView({ title, sub, exists, onOpen, onChanged, onLoaded }: { title: 
   const [d, setD] = useState<NoteData | null>(null);
   const [missing, setMissing] = useState(false);
   const [edit, setEdit] = useState<{ title: string; body: string } | null>(null);
+  // Đang sửa mà sang ghi chú khác hay mục khác thì quay lại vẫn thấy ô sửa với phần đang gõ.
+  // type: người dùng gõ; null: bỏ.
+  const keep = `note:${fold(title)}`;
+  const type = (e: { title: string; body: string } | null) => { setEdit(e); keepDraft(keep, e); };
   const [busy, setBusy] = useState(false);
   const [prop, setProp] = useState<{ aliases: string; tags: string } | null>(null);
   const [more, setMore] = useState(false);
@@ -598,7 +607,9 @@ function NoteView({ title, sub, exists, onOpen, onChanged, onLoaded }: { title: 
   const load = useCallback(() => {
     void loadNote(title, true).then((j) => { setD(j); setMissing(!j); onLoaded(j); });
   }, [title]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setD(null); setEdit(null); setMissing(false); setProp(null); setMore(false); load(); }, [load]);
+  useEffect(() => {
+    setD(null); setEdit(readDraft(keep)); setMissing(false); setProp(null); setMore(false); load();
+  }, [load, keep]);
   // Mở theo #đề mục / #^khối: cuộn tới và nháy sáng chỗ đó.
   useEffect(() => {
     if (!d || !sub) return;
@@ -621,11 +632,16 @@ function NoteView({ title, sub, exists, onOpen, onChanged, onLoaded }: { title: 
     if (!edit) return;
     const b = missing ? { title, newTitle: edit.title || title, body: edit.body } : d!.note.generated ? { title, userNote: edit.body } : { title, newTitle: edit.title, body: edit.body };
     const j = await call("PUT", "/api/brain/note", b, tr("Đã lưu ghi chú"));
-    if (j) { setEdit(null); setMissing(false); if (j.note.title !== title) onOpen(j.note.title); }
+    if (j) { type(null); setMissing(false); if (j.note.title !== title) onOpen(j.note.title); }
   };
   const app = useApp();
   const del = () => d && app.confirm(tf("Xóa “{title}”?", { title: d.note.title }), tr("Các liên kết tới nó sẽ thành ghi chú chưa có. Synchro có thể viết lại trang này khi học thêm."), tr("Xóa"),
-    () => { void api("DELETE", `/api/brain/note?title=${encodeURIComponent(d.note.title)}`).then(() => { peekCache.delete(fold(d.note.title)); onChanged(); onOpen(""); say(tr("Đã xóa ghi chú")); }).catch((e) => say((e as Error).message)); });
+    () => {
+      void api("DELETE", `/api/brain/note?title=${encodeURIComponent(d.note.title)}`).then(() => {
+        keepDraft(keep, null); peekCache.delete(fold(d.note.title));
+        onChanged(); onOpen(""); say(tr("Đã xóa ghi chú"));
+      }).catch((e) => say((e as Error).message));
+    });
   const n = d?.note;
   const sources = n ? [...new Set((n.props.facts ?? []).map((f) => f.src).filter(Boolean))] as string[] : [];
   const name = n?.title ?? title;
@@ -688,13 +704,16 @@ function NoteView({ title, sub, exists, onOpen, onChanged, onLoaded }: { title: 
       {missing && !edit && <p className="bn-empty">{tr("Ghi chú này chưa có: các ghi chú khác đang trỏ tới nó. Synchro sẽ viết trang này khi biết thêm về nó, hoặc bạn tự tạo.")}</p>}
       {edit ? (
         <div className="bn-edit">
-          {(missing || (n && !n.generated && n.kind !== "rule")) && <input className="field" value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} aria-label={tr("Tên ghi chú")} />}
-          <textarea className="textarea" autoFocus value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} rows={10}
+          {(missing || (n && !n.generated && n.kind !== "rule")) && <input className="field"
+            value={edit.title} onChange={(e) => type({ ...edit, title: e.target.value })}
+            aria-label={tr("Tên ghi chú")} />}
+          <textarea className="textarea" autoFocus value={edit.body} rows={10}
+            onChange={(e) => type({ ...edit, body: e.target.value })}
             placeholder={tr("Viết bằng Markdown. Gõ [[Tên ghi chú]] để nối tới ghi chú khác, #thẻ để gắn thẻ.")} />
           {n?.generated && <p className="d">{tr("Synchro tự viết phần còn lại của trang này từ các đoạn chat; phần bạn viết nằm ở mục “Ghi chú của bạn”.")}</p>}
           {n?.kind === "rule" && <p className="d">{tr("Để trống thì Synchro dùng lại bản mặc định.")}</p>}
-          <div className="bn-edit-a"><button className="btn" onClick={() => setEdit(null)} disabled={busy}>{tr("Hủy")}
-            </button><button className="btn dark" onClick={save} disabled={busy}>{busy
+          <div className="bn-edit-a"><button className="btn" onClick={() => type(null)} disabled={busy}>{tr("Hủy")}
+            </button><button className="btn dark" onClick={save} disabled={busy || (!d && !missing)}>{busy
             ? <Spinner className="art-spin sm" /> : null}{tr("Lưu")}</button></div>
         </div>
       ) : n && <div className="bn-body"><NoteMd text={n.body} exists={exists} onOpen={onOpen} onTask={n.kind === "chat" || n.kind === "code" || n.kind === "daily" || n.kind === "note" ? task : undefined} /></div>}
@@ -992,7 +1011,11 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
   );
   const failed = s?.failed ?? 0;
   const relearn = () => { setRelearning(true); void fetch("/api/brain/distill", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ retry: true }) }).then(() => load()).catch(() => {}).finally(() => setRelearning(false)); };
-  const status = !s ? "" : s.pending ? tf("Đang học {n} đoạn chat", { n: s.pending }) : s.learnedAt ? tf("Đã học lúc {time}", { time: timeStr(s.learnedAt) }) : tr("Chưa học đoạn chat nào");
+  const off = s?.relogin?.plans.length ? s.relogin : null;
+  const busy = !!s?.pending && !off?.halted;
+  const status = !s ? "" : off?.halted ? tr("Tạm dừng học")
+    : s.pending ? tf("Đang học {n} đoạn chat", { n: s.pending })
+    : s.learnedAt ? tf("Đã học lúc {time}", { time: timeStr(s.learnedAt) }) : tr("Chưa học đoạn chat nào");
   const statusTip = s?.learnedAt ? tf("Lần học gần nhất: {time}, {date}. Synchro tự học sau mỗi đoạn chat.", { time: timeStr(s.learnedAt), date: dateStr(s.learnedAt) }) : tr("Synchro tự học sau mỗi đoạn chat.");
   const byLinks = (a: GNode, b: GNode) => b.links - a.links || a.title.localeCompare(b.title, "vi");
   // Ô tìm nhanh: gõ để tìm (có toán tử), ↑ ↓ để chọn, Enter để mở, Esc để đóng; chưa gõ thì hiện các ghi chú vừa mở.
@@ -1045,7 +1068,9 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
               </div>
             )}
           </div>
-          <span className={`bw-status ${s?.pending ? "busy" : ""}`} data-tip={statusTip}>{s?.pending ? <span className="bw-pulse" /> : <span className="bw-dot" />}<span className="bw-status-t">{status}</span></span>
+          <span className={`bw-status ${busy ? "busy" : ""}`} data-tip={statusTip}>
+            <span className={busy ? "bw-pulse" : "bw-dot"} /><span className="bw-status-t">{status}</span>
+          </span>
           {/* Học lỗi (gói hết hạn, hết hạn mức): nói ra thay vì để "Đã học lúc…" trông như đã cập nhật đủ. */}
           {failed > 0 && <span className="bw-failed" data-tip={s?.learnError ? tf("Lỗi gần nhất: {learnError}", { learnError: s.learnError }) : undefined}><I.Alert size={13} /><span>{tf("Chưa học được {n} đoạn chat", { n: failed })}</span><button className="lnk" disabled={relearning} onClick={relearn}>{relearning ? trc("Đang học…", "bộ não") : trc("Học lại", "bộ não")}</button></span>}
           {tab === "note" && <button className={`icon-btn bw-rt ${narrow() ? (side === "right" ? "on" : "") : rightOff ? "" : "on"}`} aria-label={tr("Liên kết của ghi chú")} data-tip={narrow() ? undefined : rightOff ? tr("Hiện liên kết của ghi chú") : tr("Ẩn liên kết của ghi chú")}
@@ -1053,7 +1078,19 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
           {workbar}
         </div>
       </header>
-      {notice && <div className="bw-note">{notice}</div>}
+      {(notice || off) && <div className="bw-note">
+        {off && <div className="verify-banner" role="status">
+          <I.Alert size={15} />
+          <span style={{ flex: "1 1 240px", minWidth: 0 }}>{off.halted
+            ? tf(
+             "Phiên đăng nhập gói {name} đã hết hiệu lực nên bộ não tạm dừng học và sẽ học tiếp khi bạn đăng nhập lại.",
+              { name: off.plans.join(", ") })
+            : tf("Phiên đăng nhập gói {name} đã hết hiệu lực. Bộ não đang học bằng gói khác của bạn.",
+              { name: off.plans.join(", ") })}</span>
+          <button className="btn sm" onClick={() => app.openSettings?.("Providers")}>{tr("Đăng nhập lại")}</button>
+        </div>}
+        {notice}
+      </div>}
       <aside className="bw-left" aria-label={tr("Khám phá bộ não")}>
         {!g ? (loadErr
           ? <div className="us-empty" role="alert"><span>{tr("Không tải được Bộ não.")}</span>

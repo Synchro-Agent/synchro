@@ -537,7 +537,10 @@ function ComposioSection({ info, onInfo, login }: { info: ComposioInfo; onInfo: 
       </div>
       {info.state === "blocked" ? <p className="cpo-note">Your administrator hasn&apos;t allowed Composio for your account.</p> : <>
         <p className="cpo-what">Link your own Composio account once. Then link apps such as Gmail, Slack, Notion and Google Drive on Composio&apos;s website: Synchro picks them up automatically and uses them in your chats.</p>
-        {linked && c?.status !== "ok" && c?.status !== "needs_auth" && c?.error && <div className="api-err in" role="alert"><I.Alert size={14} /><span>{c.error}</span></div>}
+        {/* Cả khi chưa liên kết: người dùng từ chối ở trang Composio rồi tải lại trang thì đây là nơi duy nhất còn nói
+            vì sao. Đang chờ đăng nhập lần mới thì lý do của lần trước không còn đúng. */}
+        {!waiting && c?.status !== "ok" && c?.error
+          && <div className="api-err in" role="alert"><I.Alert size={14} /><span>{tr(c.error)}</span></div>}
         {linked && c?.status === "ok" && c.lastError && <div className="cn-pop"><I.Alert size={14} /><span>{c.lastError}</span></div>}
         <div className="cpo-links">
           {manage}

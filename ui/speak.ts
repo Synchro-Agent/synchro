@@ -28,8 +28,11 @@ async function openPart(text: string, o: Opts, signal: AbortSignal): Promise<Res
   offWhy = j?.error ?? "";
   // Hết hạn mức trong ngày: cả phiên dùng giọng trình duyệt, báo một lần.
   if (j?.code === "budget") { off = true; note = offWhy; return null; }
-  // Chưa gắn khóa / không có quyền: cả phiên dùng giọng trình duyệt. Hết credit, bận: lần sau thử lại.
-  if (!signal.aborted && (!r || r.status === 503 || r.status === 401 || (r.status === 403 && j?.code !== "plan" && j?.code !== "quota"))) off = true;
+  // Máy chủ trả lời chưa gắn khóa / không có quyền: cả phiên dùng giọng trình duyệt.
+  // Hết credit, bận, mất mạng (không có trả lời): lần sau thử lại.
+  const refused = !!r && (r.status === 503 || r.status === 401
+    || (r.status === 403 && j?.code !== "plan" && j?.code !== "quota"));
+  if (!signal.aborted && refused) off = true;
   return null;
 }
 
