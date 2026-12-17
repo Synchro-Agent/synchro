@@ -44,11 +44,32 @@ autopilot_propose thay vì tự làm (ví dụ tạo skill, gửi tin, giao dị
 - needs: điều kiện cần có để chạy tốt (ví dụ "Bật Điều khiển trình duyệt", "Kết nối Gmail"); [] nếu không có.
 </automation_plan>`;
 const strs = (x: unknown, n: number) => (Array.isArray(x) ? x.filter((v): v is string => typeof v === "string" && !!v.trim()).map((v) => v.trim().slice(0, 160)).slice(0, n) : []);
-/** Lời giao việc → kế hoạch. Model không trả lời được thì dựng kế hoạch tối thiểu từ chính lời giao việc (mỗi ngày 08:00). */
+// Đoán lịch từ lời giao việc khi model không cho lịch dùng được. Có chữ chỉ việc lặp lại thì là việc lặp lại, kể cả khi
+// lời giao còn nhắc tới "ngày mai" ("mỗi tối báo lịch ngày mai").
+const REPEAT = new RegExp("(?<![\\p{L}])(?:mỗi|hằng|hàng (?:ngày|tuần|tháng|giờ|sáng|tối)|định kỳ|theo dõi|every|each"
+  + "|daily|weekly|monthly|hourly|weekdays?)(?![\\p{L}])", "iu");
+const NOW = /(?<![\p{L}])(?:ngay bây giờ|làm ngay|chạy ngay|ngay lập tức|right now|immediately)(?![\p{L}])/iu;
+const ONCE = new RegExp("(?<![\\p{L}])(?:một lần|1 lần|sáng mai|trưa mai|chiều mai|tối mai|ngày mai|ngày kia|hôm nay"
+  + "|(?:sáng|trưa|chiều|tối|đêm) nay|lát nữa|once|one[- ]time|tomorrow|today|tonight)(?![\\p{L}])"
+  + "|(?<!\\d)\\d{1,2}\\/\\d{1,2}(?!\\d)|(?:ngày|on) \\d{1,2} tháng \\d{1,2}", "iu");
+/** Lịch của kế hoạch. at để trống ("") nghĩa là việc một lần vào một lúc chưa rõ: form mở ra với ô ngày trống để người
+ *  dùng chọn. Không đoán giờ và không để thành chạy ngay: cả hai đều làm việc vào lúc người dùng không định. */
+export function planSchedule(x: unknown, text: string, tz: string): Schedule {
+  const o = (x && typeof x === "object" ? x : {}) as Partial<Schedule>;
+  const s = cleanSchedule({ ...o, tz });
+  if (s.kind === o.kind) {
+    return s.kind === "once" && !s.at && typeof o.at === "string" && o.at.trim() ? { ...s, at: "" } : s;
+  }
+  const one = !REPEAT.test(text) && (NOW.test(text) ? {} : ONCE.test(text) ? { at: "" } : null);
+  return one ? { kind: "once", ...one, tz: s.tz } : cleanSchedule({ kind: "daily", time: "08:00", tz });
+}
+/** Lời giao việc → kế hoạch. Model không trả lời được (model: null) thì dựng kế hoạch tối thiểu từ chính lời giao việc,
+ *  form báo để người dùng kiểm tra lịch. */
 export async function planAutomation(user: UserRow, text: string, tz: string): Promise<{ plan: Plan; model: string | null }> {
   const t = text.trim().slice(0, 4000);
   if (!t) throw new TaskError("Hãy viết việc bạn muốn Synchro tự làm.");
-  const base: Plan = { title: t.replace(/\s+/g, " ").split(" ").slice(0, 8).join(" ").slice(0, 120), prompt: t, schedule: cleanSchedule({ kind: "daily", time: "08:00", tz }), browser: "auto", engine: "chat", approvals: [], needs: [] };
+  const base: Plan = { title: t.replace(/\s+/g, " ").split(" ").slice(0, 8).join(" ").slice(0, 120), prompt: t,
+    schedule: planSchedule(null, t, tz), browser: "auto", engine: "chat", approvals: [], needs: [] };
   // Tài khoản chưa được dùng Synchro Code thì việc về mã nguồn vẫn chạy bằng chat (chạy code, connector GitHub nếu có).
   const codeOk = can(user, "code");
   try {
@@ -61,7 +82,8 @@ export async function planAutomation(user: UserRow, text: string, tz: string): P
       model,
       plan: {
         title: typeof j.title === "string" && j.title.trim() ? j.title.trim().slice(0, 120) : base.title, prompt,
-        schedule: cleanSchedule({ ...(j.schedule && typeof j.schedule === "object" ? j.schedule : {}), tz }), browser: cleanBrowser(j.browser), engine: codeOk ? cleanEngine(j.engine) : "chat",
+        schedule: planSchedule(j.schedule, t, tz), browser: cleanBrowser(j.browser),
+        engine: codeOk ? cleanEngine(j.engine) : "chat",
         approvals: strs(j.approvals, 6), needs: strs(j.needs, 6),
       },
     };

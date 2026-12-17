@@ -10,6 +10,7 @@ import "server-only";
 import { db, getUser, limit } from "./authstore";
 import { pushItems, SYNC_LIMITS } from "./chatstore";
 import { sendMail } from "./mailer";
+import { trOn } from "./i18n-server";
 import { autopilotMail, type MailLang } from "./mailtpl";
 import { DEFAULT_TZ, localTime } from "./schedule";
 import type { Schedule } from "./schedule";
@@ -23,7 +24,7 @@ export type Stored = Schedule & { notify?: "email"; lang?: "vi" | "en" };
 export const storedOf = (r: Pick<TaskRow, "schedule">) => JSON.parse(r.schedule) as Stored;
 type Delivery = {
   uid: string; run: string; title: string; at: number; kind: string; task: TaskRow | null;
-  status: string; result: unknown; doneAt?: number;
+  status: string; result: unknown; doneAt?: number; note?: string;
 };
 type R = Record<string, unknown>;
 const arr = (x: unknown) => (Array.isArray(x) ? x : []);
@@ -110,7 +111,9 @@ function mailResult(o: Delivery, chat: number | null) {
   const tz = o.task ? storedOf(o.task).tz : DEFAULT_TZ;
   const ok = o.status === "done" && chat !== null;
   const res = (o.result ?? {}) as R;
-  const raw = ok ? plain(String(res.text ?? "")) : String(res.error ?? "");
+  // note: vì sao lần lỗi này không được tự chạy lại (đã làm việc có tác động ra ngoài), đứng trước lỗi thô.
+  const why = [o.note ? trOn(o.note, lang) : "", String(res.error ?? "")].filter(Boolean).join("\n\n");
+  const raw = ok ? plain(String(res.text ?? "")) : why;
   const summary = raw.length > 700 ? `${raw.slice(0, 700).trimEnd()}…` : raw;
   const url = ok ? `${base()}/#c=${chat}` : `${base()}/#v=autopilot`;
   const when = localTime(tz, o.doneAt ?? Date.now());

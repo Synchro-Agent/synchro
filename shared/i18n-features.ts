@@ -18,6 +18,16 @@ export const FX_VI2EN: Record<string, string> = {
   "Chỉ nghe, không tải về được": "Listen only, no download",
   "Dừng": "Stop",
   "Xóa việc tự động này?": "Delete this automation?",
+  "Lượt đang chạy của việc này dừng lại.": "Its current run stops.",
+  "Hãy chọn ngày và giờ chạy.": "Choose a date and time to run.",
+  "Chưa lên được kế hoạch chi tiết. Hãy kiểm tra lịch chạy trước khi tạo.":
+    "Couldn't draft a detailed plan. Check the schedule before you create it.",
+  "Đã cho phép nhưng công cụ báo lỗi: {why}": "Allowed, but the tool reported an error: {why}",
+  "Bạn đã dừng việc này.": "You stopped this run.",
+  ["Lần chạy này đã làm một phần việc có tác động ra bên ngoài trước khi lỗi, nên Synchro không tự"
+    + " chạy lại để tránh làm hai lần. Hãy kiểm tra rồi bấm Chạy lại nếu cần."]:
+    "This run had already done something outside Synchro before it failed, so Synchro won't repeat it on its own, to"
+    + " avoid doing it twice. Check what was done, then click Run again if you need to.",
   "Kết quả cũ trong Autopilot cũng bị xóa.": "Its past results in Autopilot are deleted too.",
   "Chưa tải được danh sách cần duyệt": "Couldn't load your approvals",
   "Chưa tải được danh sách việc tự động": "Couldn't load your automations",

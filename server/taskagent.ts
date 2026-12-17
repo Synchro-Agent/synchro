@@ -3,15 +3,17 @@
 // ngồi duyệt giữa chừng nên câu hỏi duyệt (lệnh ở chế độ hỏi trước, trang web chưa được phép) thành đề xuất trong mục
 // Cần duyệt của Autopilot và lượt chạy làm tiếp phần còn lại.
 import "server-only";
-import { answer } from "./approvals";
+import { answer, needAsk } from "./approvals";
 import { usableModels } from "./ai/anymodel";
 import { QUEUED } from "./agentgate";
 import { pickAgentModel, runAgentTurn } from "./agentturn";
 import { ModelError } from "./agentcore";
 import { can } from "./authstore";
 import { getPrefs, type PermMode } from "./codestore";
-import { currentRun, inboxWaiting, inRun, onInbox, progress, registerExec, runSignal, takeInbox } from "./runs";
-import { queueAsk, runPropose, TASK_TOOL, taskOf } from "./tasktools";
+import {
+  currentRun, inboxWaiting, inRun, markEffect, onInbox, progress, registerExec, runSignal, takeInbox,
+} from "./runs";
+import { outsideWork, queueAsk, runPropose, TASK_TOOL, taskOf } from "./tasktools";
 import { swapNote } from "../shared/codemodels";
 
 // Bước đang làm, hiện ở Autopilot khi việc đang chạy và trong nhật ký.
@@ -58,7 +60,13 @@ registerExec("agent", async (body, user) => {
       onAsk: (a) => { queueAsk(user.id, task, a); answer(user.id, a.id, { ok: false, note: QUEUED }); },
       emit: (e) => {
         if (e.t === "text") said = e.text;
-        else if (e.t === "tool") { if (said.trim()) progress("say", said.trim()); said = ""; progress("tool", describe(e.name, e.input)); }
+        else if (e.t === "tool") { if (said.trim()) progress("say", said.trim()); said = "";
+          const what = describe(e.name, e.input);
+          progress("tool", what);
+          // Ghi trước khi chạy: lượt này lỗi hay máy chủ tắt giữa chừng thì không nơi nào tự làm lại lần hai. Việc còn
+          // phải chờ duyệt thì chưa làm gì nên không tính.
+          if (outsideWork(e.name, e.input) && !needAsk(perm, e.name, e.input)) markEffect(what);
+        }
         else if (e.t === "plan") progress("plan", JSON.stringify(e.items));
         else if (e.t === "steer") progress("steer", e.text);
         else if (e.t === "orch") { orch = e.state; progress("orch", JSON.stringify(e.state)); }
@@ -67,7 +75,12 @@ registerExec("agent", async (body, user) => {
         else if (e.t === "swap") progress("note", swapNote(e));
       },
     });
-    const json = { text: r.text, model: pick.model, skills: r.skills, ...(orch ? { orchestra: orch } : {}) };
+    // Agent dừng êm khi người dùng bấm Dừng (trả phần đang viết dở): ghi là đã dừng, không phải đã xong.
+    const cancelled = !!runSignal()?.aborted;
+    const json = {
+      text: r.text, model: pick.model, skills: r.skills, ...(orch ? { orchestra: orch } : {}),
+      ...(cancelled ? { cancelled } : {}),
+    };
     return { http: 200, json };
   } catch (e) {
     return { http: e instanceof ModelError ? (e.status >= 500 ? 502 : e.status) : 502, json: { error: String((e as Error).message ?? e) } };
