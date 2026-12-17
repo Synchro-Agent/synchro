@@ -4,8 +4,9 @@
 //   quản trị viên. Không gửi tin chat nào nên không tốn hạn mức của gói. Bản cũ đang đăng nhập được mà bản mới không thì không dùng.
 // - Đạt thì đổi lối vào <engine home>/.local/bin/<cli> thành liên kết tới bản mới (đổi tên một lần, lượt đang chạy vẫn chạy bản cũ tới hết).
 //   Bản trước được giữ để trả lại tức thì; các bản cũ hơn thì xóa.
-// - Theo dõi các lượt chat thật đầu tiên: lỗi ngay từ đầu (CLI chết, không phản hồi, hãng không nhận đăng nhập) thì tự trả về bản trước và
-//   không cài lại đúng bản đó nữa.
+// - Theo dõi các lượt chat thật đầu tiên: chính CLI hỏng (chết, không phản hồi, chặn công cụ của Synchro) thì tự trả về
+//   bản trước và tạm không cài lại đúng bản đó (BAD_MS). Mất đăng nhập, hạn mức, hãng từ chối nội dung, mạng: không
+//   tính.
 // - Thư mục đăng nhập của từng tài khoản (logins/, engine-tokens/) không bao giờ bị chép, chuyển hay xóa: chỉ lối vào của lệnh đổi.
 // - Kết quả vào Autopilot của quản trị viên. Tắt hẳn: SYNCHRO_CLI_AUTOUPDATE=0 (cả nút "Cập nhật ngay"), hoặc tắt "Cập
 // nhật hằng tuần" ở Providers.
@@ -19,7 +20,7 @@ import { engineEnvReady, forget, scopeDir } from "./cli_auth";
 import { retireAll } from "./cli_pool";
 import { retireCodexServers } from "./codex_server";
 import { AGY_INSTALLER, basePath, binDir, CLIS, type Cli, engineHome, GROK_INSTALLER, NPM_PKG, runCli, stripAnsi } from "./cli_runtime";
-import { redact } from "./errors";
+import { notCliFault, redact } from "./errors";
 import { agyOwnTool } from "../stall";
 import { isDraining } from "../drain";
 
@@ -33,9 +34,11 @@ export const envOff = () => process.env.SYNCHRO_CLI_AUTOUPDATE === "0";
 export type Outcome = "updated" | "same" | "failed" | "smoke_failed" | "skipped" | "rolled_back" | "not_installed";
 export type CliResult = { cli: Cli; outcome: Outcome; from: string | null; to: string | null; detail: string; at: number };
 type Rel = { target: string; version: string | null; at: number };
-// loginOk: lần kiểm tra trước khi đổi bản đã thấy bản mới đọc được đăng nhập sẵn có. authUsers: tài khoản đã bị tính một lượt lỗi đăng nhập.
-type Probation = { since: number; ok: number; fail: number; errors: string[]; loginOk?: boolean; authUsers?: string[] };
-type CliState = { active: Rel | null; prev: Rel | null; probation: Probation | null; bad: string[]; last: CliResult | null };
+type Probation = { since: number; ok: number; fail: number; errors: string[] };
+// bad: các bản bị chặn (chỉ số phiên bản: tiến trình bản cũ và giao diện đọc trường này). badInfo: ngày và
+// lý do của từng bản.
+type CliState = { active: Rel | null; prev: Rel | null; probation: Probation | null; bad: string[];
+  badInfo?: Record<string, { at: number; why: string }>; last: CliResult | null };
 type State = { on: boolean; lastRun: number | null; nextAt: number | null; running: boolean; clis: Partial<Record<Cli, CliState>> };
 
 // ---------------------------------------------------------------- trạng thái (một bản trong bộ nhớ, ghi xuống settings mỗi khi đổi)
@@ -44,13 +47,50 @@ const mem = (g.__synchroCliUpdate ??= { st: null, job: null, timer: null });
 function state(): State {
   if (!mem.st) {
     let j: Partial<State> = {};
-    try { j = JSON.parse(getSetting(KEY, "{}")) as Partial<State>; } catch {}
+    try { j = JSON.parse(getSetting(KEY, "{}")) as Partial<State>; } catch (e) {
+      console.warn("[cli-update] trạng thái đã lưu không đọc được, dùng mặc định:", (e as Error).message);
+    }
     mem.st = { on: j.on !== false, lastRun: j.lastRun ?? null, nextAt: j.nextAt ?? null, running: false, clis: j.clis ?? {} };
+    healBad(mem.st);
   }
   return mem.st;
 }
+// Một bản chỉ bị chặn tạm thời: lỗi có thể do máy chủ hay hãng lúc đó, và chặn mãi thì CLI kẹt ở bản cũ.
+const BAD_MS = 14 * 86_400_000;
+/**
+ * Các bản còn bị chặn: còn hạn và lý do là lỗi của chính CLI. Dấu không có lý do là của bản Synchro trước, khi
+ * đăng nhập bị thu hồi của một thành viên cũng bị tính là lỗi của bản CLI (Codex bị chặn oan ba bản, kẹt ở 0.169.0):
+ * không tin được.
+ */
+const liveBad = (c: CliState | undefined, now = Date.now()) => (c?.bad ?? []).filter((v) => {
+  const i = c?.badInfo?.[v];
+  return !!i && now - i.at < BAD_MS && !notCliFault(i.why);
+});
+/** Gỡ các dấu chặn không còn giá trị khi khởi động; có gỡ thì thử cập nhật ngay đêm tới, không chờ hết chu kỳ tuần. */
+function healBad(s: State) {
+  let freed = false;
+  for (const cli of CLIS) {
+    const c = s.clis[cli];
+    if (!c?.bad?.length) continue;
+    const keep = liveBad(c), drop = c.bad.filter((v) => !keep.includes(v));
+    if (!drop.length) continue;
+    setBad(c, keep);
+    freed = true;
+    console.log(`[cli-update] ${cli}: bỏ dấu chặn của ${drop.join(", ")} (quá hạn, hoặc không phải lỗi của CLI)`);
+  }
+  if (!freed) return;
+  if (s.on && s.nextAt) s.nextAt = Math.min(s.nextAt, nextSlot(Date.now()));
+  save();
+}
+function setBad(c: CliState, list: string[]) {
+  c.bad = list;
+  c.badInfo = Object.fromEntries(list.flatMap((v) => (c.badInfo?.[v] ? [[v, c.badInfo[v]]] : [])));
+}
 const save = () => { const s = state(); setSetting(KEY, JSON.stringify({ ...s, running: false })); };
-const isBad = (c: CliState | undefined, v: string | null | undefined) => { const n = versionNum(v); return !!c && !!n && c.bad.includes(n); };
+const isBad = (c: CliState | undefined, v: string | null | undefined) => {
+  const n = versionNum(v);
+  return !!n && liveBad(c).includes(n);
+};
 const cliState = (cli: Cli): CliState => (state().clis[cli] ??= { active: null, prev: null, probation: null, bad: [], last: null });
 /** Bật cập nhật hằng tuần (mặc định bật; tắt ở Providers hoặc SYNCHRO_CLI_AUTOUPDATE=0). */
 export const autoOn = () => !envOff() && state().on;
@@ -194,7 +234,7 @@ async function loginCheck(cli: Cli, bin: string, u: UserRow): Promise<Login> {
   return { sane: r.code === 0 || signIn, loggedIn: r.code === 0 && !signIn, detail };
 }
 /** Đạt khi: --version chạy, lệnh xem đăng nhập trả lời bình thường, và tài khoản đang đăng nhập được bằng bản cũ thì bản mới cũng vậy. */
-async function smoke(cli: Cli, bin: string): Promise<{ ok: boolean; version: string | null; detail: string; loginOk?: boolean }> {
+async function smoke(cli: Cli, bin: string): Promise<{ ok: boolean; version: string | null; detail: string }> {
   const v = await versionOf(bin);
   if (!v.ok) return { ok: false, version: null, detail: `--version lỗi: ${redact(v.line).slice(0, 200)}` };
   const u = checkScope(cli);
@@ -204,7 +244,8 @@ async function smoke(cli: Cli, bin: string): Promise<{ ok: boolean; version: str
   const next = await loginCheck(cli, bin, u);
   if (!next.sane) return { ok: false, version: v.line, detail: `Bản mới không trả lời được lệnh xem đăng nhập: ${next.detail || "không có đầu ra"}` };
   if (now?.loggedIn && !next.loggedIn) return { ok: false, version: v.line, detail: `Bản mới không đọc được đăng nhập sẵn có của quản trị viên: ${next.detail}` };
-  return { ok: true, version: v.line, loginOk: next.loggedIn, detail: next.loggedIn ? "Đăng nhập sẵn có của quản trị viên vẫn dùng được." : "Tài khoản kiểm tra chưa đăng nhập: đã kiểm tra lệnh chạy được." };
+  return { ok: true, version: v.line, detail: next.loggedIn ? "Đăng nhập sẵn có của quản trị viên vẫn dùng được."
+    : "Tài khoản kiểm tra chưa đăng nhập: đã kiểm tra lệnh chạy được." };
 }
 
 // ---------------------------------------------------------------- đổi bản, trả lại, dọn
@@ -255,9 +296,10 @@ export async function rollback(cli: Cli, why: string, by: "auto" | "owner" = "au
   if (!r.ok) return { cli, outcome: "failed", from, to, detail: `Không trả lại được: ${r.out.slice(0, 200)}`, at };
   const bad = versionNum(from);
   const res: CliResult = { cli, outcome: "rolled_back", from, to, detail: why, at };
-  // Bản bị trả lại không được cài lại ở lần cập nhật sau (chờ bản mới hơn); bản đó vẫn là "bản trước" để chuyển lại nếu cần.
+  // Bản bị trả lại không được cài lại trong BAD_MS (chờ bản mới hơn); bản đó vẫn là "bản trước" để chuyển lại nếu cần.
   const [was, back] = [s.active, s.prev];
-  s.bad = [...new Set([...(bad ? [bad] : []), ...s.bad])].slice(0, 20);
+  if (bad) s.badInfo = { ...s.badInfo, [bad]: { at, why: redact(why).slice(0, 400) } };
+  setBad(s, [...new Set([...(bad ? [bad] : []), ...liveBad(s)])].slice(0, 20));
   s.active = back; s.prev = was; s.probation = null; s.last = res;
   save();
   await afterSwitch(cli);
@@ -270,18 +312,16 @@ export async function rollback(cli: Cli, why: string, by: "auto" | "owner" = "au
 const PROBATION_MAX = 5, PROBATION_MS = 3 * 86_400_000;
 /**
  * Kết quả một lượt chat thật bằng CLI này (subs.ts gọi sau mỗi lượt). Chỉ tính trong thời gian thử bản mới.
- * auth: lượt lỗi vì đăng nhập gói không còn hợp lệ. Đăng nhập của một người hết hạn hay bị thu hồi là chuyện của riêng người đó, không phải lỗi của bản CLI:
- * chỉ tính khi lần kiểm tra trước khi đổi bản chưa xác nhận được bản mới đọc đăng nhập sẵn có, và mỗi tài khoản tính tối đa một lần (một thành viên
- * có đăng nhập hết hạn gửi vài lượt không làm cả máy chủ trả về bản trước, rồi chặn luôn bản đó).
+ * auth: lượt lỗi vì đăng nhập gói không còn hợp lệ. Đăng nhập hết hạn hay bị thu hồi, hết hạn mức, hãng từ chối
+ * nội dung, mạng hỏng là chuyện của tài khoản, của hãng hay của máy chủ: bản cũ cũng gặp y như vậy nên không bao giờ
+ * tính cho bản mới.
+ * Bản mới không đọc được đăng nhập sẵn có đã bị chặn từ bước kiểm tra trước khi đổi (smoke).
  */
 export function noteCliOutcome(cli: Cli, ok: boolean, detail = "", o: { uid?: string; auth?: boolean } = {}) {
   const p = state().clis[cli]?.probation;
   if (!p) return;
   if (Date.now() - p.since > PROBATION_MS) { cliState(cli).probation = null; save(); return; }
-  if (!ok && o.auth) {
-    if (p.loginOk || !o.uid || (p.authUsers ?? []).includes(o.uid)) return;
-    p.authUsers = [...(p.authUsers ?? []), o.uid].slice(-20);
-  }
+  if (!ok && (o.auth || notCliFault(detail))) return;
   if (ok) p.ok++; else { p.fail++; if (detail) p.errors = [...p.errors, redact(detail).slice(0, 200)].slice(-3); }
   // Hai lượt đầu đều lỗi, hoặc lỗi nhiều hơn chạy được sau 3 lượt: bản mới hỏng với lượt thật.
   if ((p.fail >= 2 && p.ok === 0) || (p.fail >= 3 && p.fail > p.ok)) {
@@ -292,8 +332,8 @@ export function noteCliOutcome(cli: Cli, ok: boolean, detail = "", o: { uid?: st
   save();
 }
 /**
- * Phân loại kết quả của subTurn: lỗi do chính CLI (chết, không phản hồi, mất đăng nhập ngay sau khi đổi bản) thì tính;
- * hết hạn mức, bị giới hạn tốc độ, người dùng dừng thì không.
+ * Phân loại kết quả của subTurn: lỗi do chính CLI (chết, không phản hồi) thì tính; mất đăng nhập, hết hạn mức, bị giới
+ * hạn tốc độ, hãng từ chối nội dung, mạng, người dùng dừng thì không.
  * tooled: lượt có cầu nối công cụ của Synchro. Việc phụ không công cụ (đặt tên, bộ não) chạy được cả khi bản mới
  * chặn mọi công cụ: agy 1.5.22 từng qua thời gian thử nhờ hàng chục lượt như vậy trong khi mọi lượt chat có công cụ
  * đều hỏng, nên lượt thành công của chúng không tính. Lỗi của chúng (CLI chết, treo) vẫn tính: đó vẫn là dấu hiệu bản
@@ -304,9 +344,8 @@ export function classifyTurn(r: { status: number; json: Record<string, unknown> 
   const denied = Array.isArray(r.json.denied) ? (r.json.denied as unknown[]).map(String) : [];
   if (r.status === 200 && denied.some(agyOwnTool)) return false;
   if (r.status === 200) return r.json.cancelled || o.tooled === false ? null : true;
-  if (r.status === 502) return false;
+  if (r.status === 502) return notCliFault(String(r.json.detail ?? r.json.error ?? "")) ? null : false;
   if (r.status === 503 && (r.json.stalled || /chưa được cài/.test(String(r.json.error ?? "")))) return false;
-  if (r.status === 409 && r.json.detail !== undefined) return false;
   return null;
 }
 
@@ -321,7 +360,8 @@ async function updateOne(cli: Cli): Promise<CliResult> {
   if (want && from && versionNum(want) === from) return { cli, outcome: "same", from: fromLine, to: fromLine, detail: "Đã là bản mới nhất.", at };
   // Bản đủ lâu mới nhất cũ hơn bản đang chạy (bản đang chạy cài tay ở Providers khi vừa ra): không bao giờ hạ cấp.
   if (want && from && /^\d+\.\d+\.\d+$/.test(want) && /^\d+\.\d+\.\d+$/.test(from) && !newer(want, from)) return { cli, outcome: "same", from: fromLine, to: fromLine, detail: "Đã là bản mới nhất.", at };
-  if (want && s.bad.includes(versionNum(want) ?? want)) return { cli, outcome: "skipped", from: fromLine, to: want, detail: "Bản này đã bị trả lại trước đây vì lỗi; chờ bản sau.", at };
+  const waiting = "Bản này đã bị trả lại trước đây vì lỗi; chờ bản sau.";
+  if (want && isBad(s, want)) return { cli, outcome: "skipped", from: fromLine, to: want, detail: waiting, at };
   const dir = path.join(versionsDir(cli), `${(want ?? "latest").replace(/[^\w.-]/g, "_")}-${at.toString(36)}`);
   const drop = () => sh('rm -rf -- "$1"', [dir]);
   const ins = await installTo(cli, dir, want);
@@ -329,14 +369,17 @@ async function updateOne(cli: Cli): Promise<CliResult> {
   const sm = await smoke(cli, ins.bin);
   const toNum = versionNum(sm.version);
   if (sm.ok && toNum && from && toNum === from) { await drop(); return { cli, outcome: "same", from: fromLine, to: sm.version, detail: "Đã là bản mới nhất.", at }; }
-  if (sm.ok && toNum && s.bad.includes(toNum)) { await drop(); return { cli, outcome: "skipped", from: fromLine, to: sm.version, detail: "Bản này đã bị trả lại trước đây vì lỗi; chờ bản sau.", at }; }
+  if (sm.ok && isBad(s, toNum)) {
+    await drop();
+    return { cli, outcome: "skipped", from: fromLine, to: sm.version, detail: waiting, at };
+  }
   if (!sm.ok) { await drop(); return { cli, outcome: "smoke_failed", from: fromLine, to: sm.version ?? want, detail: `${sm.detail.replace(/[\s.]*$/, ".")} Vẫn dùng bản đang chạy.`, at }; }
   const p = await point(cli, ins.bin);
   if (!p.ok) { await drop(); return { cli, outcome: "failed", from: fromLine, to: sm.version, detail: `Không đổi được sang bản mới: ${p.out.slice(0, 200)}`, at }; }
   const st = cliState(cli);
   st.prev = { target: p.prev ?? st.active?.target ?? "", version: fromLine, at: st.active?.at ?? at };
   st.active = { target: ins.bin, version: sm.version, at };
-  st.probation = { since: at, ok: 0, fail: 0, errors: [], loginOk: !!sm.loginOk, authUsers: [] };
+  st.probation = { since: at, ok: 0, fail: 0, errors: [] };
   if (!st.prev.target) st.prev = null;
   save();
   await afterSwitch(cli);
@@ -425,7 +468,10 @@ export async function cliUpdateView(): Promise<{ on: boolean; envOff: boolean; r
     return {
       cli, name: CLI_NAME[cli], installed: !!cur, version: cur ? await liveVersion(cli) : null, managed: !!cur && cur.kind === "link" && !!versionRoot(cli, cur.target),
       // Bản trước là bản vừa bị trả lại vì lỗi: không hiện như một bản để quay về.
-      prev: c?.prev && !isBad(c, c.prev.version) ? c.prev.version : null, canRollback: !!c?.prev && fs.existsSync(resolveTarget(c.prev.target)) && !isBad(c, c.prev.version), probation: c?.probation ? { ok: c.probation.ok, fail: c.probation.fail } : null, last: c?.last ?? null, bad: c?.bad ?? [],
+      prev: c?.prev && !isBad(c, c.prev.version) ? c.prev.version : null,
+      canRollback: !!c?.prev && fs.existsSync(resolveTarget(c.prev.target)) && !isBad(c, c.prev.version),
+      probation: c?.probation ? { ok: c.probation.ok, fail: c.probation.fail } : null,
+      last: c?.last ?? null, bad: liveBad(c),
     };
   }));
   return { on: s.on, envOff: envOff(), running: !!mem.job, lastRun: s.lastRun, nextAt: s.on && !envOff() ? s.nextAt : null, clis };
