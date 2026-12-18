@@ -59,19 +59,22 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 html body :is(.dock .composer,.hero .composer,.tk .tk-comp,.send,.scroll-down,.menu,.model-menu,.usermenu,.model-sub,
   .modal,.toast,.chip,.btn:not(.dark):not(.danger),.seg,.topbar .icon-btn){
   background:transparent;border:0;
-  box-shadow:0 0 0 .5px var(--gl-hair),var(--gl-shadow-small);
+  box-shadow:0 0 0 .5px var(--gl-hair),var(--gl-depth,var(--gl-shadow-small));
   transition:box-shadow .16s var(--gl-ease,ease),color .16s;
 }
 html body :is(.dock .composer,.hero .composer,.tk .tk-comp,.menu,.model-menu,.usermenu,.model-sub,.modal,.toast){
   box-shadow:0 0 0 .5px var(--gl-hair),var(--gl-shadow)}
+/* Menu, hộp thoại, thông báo: bóng sâu và mềm cộng một quầng ngọc trai rất nhạt bên dưới (ánh sáng, không tô màu
+   khung). Đi qua biến vì luật vật liệu kính phía trên có độ ưu tiên cao hơn mọi luật riêng của khung nổi. */
+:is(.menu,.model-menu,.usermenu,.model-sub,.modal,.toast){--gl-depth:var(--gl-shadow),var(--sy-panel-glow)}
 html body :is(.chip,.btn,.seg,.topbar .icon-btn,.modal,.dock .composer,.hero .composer,.tk .tk-comp,.send):not(.menu){position:relative}
 
 html body :is(.dock .composer,.hero .composer,.tk .tk-comp,.send,.scroll-down,.menu,.model-menu,.usermenu,.model-sub,
   .modal,.toast,.chip,.btn:not(.dark):not(.danger),.seg,.topbar .icon-btn)::before{
   content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
   background:var(--gl-fill);
-  -webkit-backdrop-filter:blur(var(--gl-blur)) saturate(var(--gl-sat)) brightness(var(--gl-bright));
-  backdrop-filter:blur(var(--gl-blur)) saturate(var(--gl-sat)) brightness(var(--gl-bright));
+  -webkit-backdrop-filter:var(--gl-backdrop,blur(var(--gl-blur)) saturate(var(--gl-sat)) brightness(var(--gl-bright)));
+  backdrop-filter:var(--gl-backdrop,blur(var(--gl-blur)) saturate(var(--gl-sat)) brightness(var(--gl-bright)));
   box-shadow:inset 1px 1.5px 2px -1px rgba(255,255,255,calc(var(--gl-shine)*.55)),inset -1px -1.5px 2px -1px rgba(255,255,255,calc(var(--gl-shine)*.35)),inset 0 0 10px -2px rgba(255,255,255,calc(var(--gl-shine)*.08));
 }
 /* Làm mờ trước rồi mới khúc xạ ở viền: viền bẻ cong phần nền đã mờ nên chữ chạy qua mép không bị tách màu R/G/B, nhấp nháy ("lóa").
@@ -93,7 +96,9 @@ html body :is(.dock .composer,.hero .composer,.tk .tk-comp,.send,.scroll-down,.m
 
 /* sizes: small controls are brighter, large panes are thicker so text stays readable */
 html body :is(.chip,.btn,.seg,.topbar .icon-btn,.send,.scroll-down){--gl-fill:var(--gl-fill-small);--gl-blur:2px}
-html body :is(.menu,.model-menu,.usermenu,.model-sub,.modal,.toast){--gl-fill:var(--gl-fill-thick);--gl-blur:22px;--gl-sat:1.9}
+/* Menu, hộp thoại, thông báo đặc hẳn nên lớp kính không làm mờ trang phía sau (vô ích, lại tốn): cả khung được mờ dần
+   lúc hiện ra mà không phải là tổ tiên của một lớp backdrop-filter. */
+html body :is(.menu,.model-menu,.usermenu,.model-sub,.modal,.toast){--gl-fill:var(--gl-fill-thick);--gl-backdrop:none}
 /* Nút nổi "cuộn xuống" / "↓ Đang tạo tiếp…" nằm đè lên chữ đang chảy: nền đặc như menu, kính mỏng từng gần như tan vào chữ phía dưới. */
 html body button.scroll-down.scroll-down{--gl-fill:var(--gl-fill-thick)}
 /* Bảng bên (.sidebar): chất kính lỏng riêng, chung với thanh điều hướng (synchro-ds.css, --lg-*). */
@@ -139,23 +144,27 @@ html body :is(.menu,.model-menu,.usermenu,.model-sub,.modal,.sidebar,.dock .comp
 html body .sidebar{z-index:5}html body :is(.dock .composer,.hero .composer){z-index:6}
 .tk .tk-comp{isolation:isolate}
 
-/* ---- enter/exit: never animate opacity on an ancestor of a backdrop-filter ---- */
-@keyframes gPanelIn{from{transform:scale(.95) translateY(6px)}}
-@keyframes gPanelOut{to{transform:scale(.95) translateY(6px)}}
-@keyframes gFadeIn{from{opacity:0}}
-@keyframes gFadeOut{to{opacity:0}}
-@keyframes gHoldOut{0%,75%{opacity:1}100%{opacity:0}}
-@keyframes gOverlayIn{from{background-color:transparent}}
-@keyframes gOverlayOut{to{background-color:transparent}}
-html body :is(.menu,.modal,.toast){animation:gPanelIn .26s var(--gl-spring) backwards}
-html body :is(.menu,.modal,.toast)>*{animation:gFadeIn .2s .05s ease-out backwards}
-html body .menu.out,html body .toast.out,html body .closing .modal{animation:gPanelOut .12s ease-in both}
-.menu.out::before,html body .menu.out::after,.toast.out::before,html body .toast.out::after,.closing .modal::before,html body .closing .modal::after{animation:gHoldOut .12s linear both}
-html body .menu.out>*,html body .toast.out>*,html body .closing .modal>*{animation:gFadeOut .12s ease-in both}
-html body .overlay{animation:gOverlayIn .25s ease-out backwards}
-html body .closing .overlay{animation:gOverlayOut .16s ease-in both}
+/* ---- hiện ra / biến mất của menu, hộp thoại, thông báo ----
+   Ba khung này đặc và không làm mờ trang phía sau (--gl-backdrop:none ở trên), nên cả khung được mờ dần. Vào: nổi lên
+   từ phía nút mở (--sy-dy, dương = mở lên) và lớn dần, vọt nhẹ; các mục hiện lần lượt. Ra nhanh hơn vào. Lớp che của
+   hộp thoại làm mờ trang phía sau (synchro-ds.css), chỉ độ mờ đục của nó đổi. */
+@keyframes sy-pop{from{opacity:0;transform:translateY(var(--sy-dy,6px)) scale(.965)}}
+@keyframes sy-pop-out{to{opacity:0;transform:translateY(var(--sy-dy-out,0)) scale(var(--sy-s-out,.985))}}
+@keyframes sy-item-in{from{opacity:0;transform:translateY(3px)}}
+html body :is(.menu,.modal,.toast){animation:sy-pop var(--sy-dur-2) var(--sy-ease-soft) backwards}
+/* Mục menu hiện cách nhau 16ms từ 40ms, chậm nhất 160ms; trình duyệt chưa có sibling-index() thì hiện cùng lúc. */
+html body .menu>*{animation:sy-item-in var(--sy-dur-2) var(--sy-ease-out) backwards;animation-delay:var(--sy-item-0);
+  animation-delay:min(calc(var(--sy-item-0) + (sibling-index() - 1) * var(--sy-stagger)),var(--sy-stagger-max))}
+html body .toast>:not(.sy-timer){animation:sy-item-in var(--sy-dur-2) var(--sy-ease-out) var(--sy-item-0) backwards}
+html body .menu.out,html body .toast.out,html body .closing .modal{
+  animation:sy-pop-out var(--sy-dur-out) var(--sy-ease-in) both}
+html body .overlay{animation:sy-fade var(--sy-dur-overlay) var(--sy-ease-out) backwards}
+html body .closing .overlay{animation:sy-fade-out var(--sy-dur-out) var(--sy-ease-in) both}
 html body .modal>*{animation:none}
-html body .modal{animation-duration:.3s}
+html body :is(.modal,.toast){--sy-dy:12px;animation-duration:var(--sy-dur-pop)}
+/* Menu mở xuống dưới nút: nổi từ trên xuống. */
+:is(.menu:is(.down,.dd-pop,.pub-menu,.art-dl-menu,.prod-menu,.tpk-pop),.bp-menu,
+  .pj-compose :is(.model-menu,.plus-menu)){--sy-dy:-6px}
 
 /* ---- segmented control: sliding thumb ---- */
 .seg{position:relative;isolation:auto}

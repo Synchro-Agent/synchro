@@ -20,7 +20,8 @@ export function Menu({ open, className = "", style, children, role = "menu" }: {
     if (open) { setMounted(true); setOut(false); return; }
     if (!mounted) return;
     setOut(true);
-    const t = setTimeout(() => { setMounted(false); setOut(false); }, 120);
+    // Giữ menu lại đủ lâu cho hoạt ảnh ra (--sy-dur-out 130ms, glass.css) chạy hết.
+    const t = setTimeout(() => { setMounted(false); setOut(false); }, 140);
     return () => clearTimeout(t);
   }, [open, mounted]);
   if (!mounted && !open) return null;

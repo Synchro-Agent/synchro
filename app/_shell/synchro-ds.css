@@ -85,6 +85,13 @@
   --sy-dur-4:900ms;   /* quét một lần */
   --sy-loop:2.8s;     /* vòng thở */
   --sy-stagger:16ms; --sy-stagger-max:160ms;
+  --sy-stagger-sec:40ms;   /* khối lớn (phần thân hộp thoại) hiện lần lượt */
+  --sy-dur-out:130ms;      /* menu, hộp thoại, thông báo biến mất (nhanh hơn lúc vào) */
+  --sy-dur-pop:300ms;      /* hộp thoại, thông báo hiện ra */
+  --sy-dur-overlay:200ms;  /* lớp che của hộp thoại mờ dần vào */
+  --sy-item-0:40ms;        /* mục đầu tiên của menu hiện sau khung một nhịp */
+  /* Rê chuột: sắc trung tính đến nhanh, đi chậm (theo sau con trỏ như một vệt lướt). */
+  --sy-hover-in:70ms; --sy-hover-out:220ms;
   --sy-p1:#6F8EEA; --sy-p2:#9B86E3; --sy-p3:#E297B5; --sy-p4:#72BFE6;   /* xanh, tím nhạt, hồng, băng */
   --sy-a:1.2;                                   /* hệ số độ sáng của quầng */
   --sy-accent-grad:linear-gradient(100deg,var(--sy-p4),var(--sy-p1) 32%,var(--sy-p2) 64%,var(--sy-p3));
@@ -102,6 +109,7 @@
   --sy-mist-2:color-mix(in oklab,var(--sy-p2) 10%,transparent);
   --sy-mist-3:color-mix(in oklab,var(--sy-p3) 6%,transparent);    /* hồng thấp nhất: nền trắng không ngả ấm */
   --sy-rim-a:.6;
+  --sy-panel-glow:0 18px 50px -30px color-mix(in oklab,var(--sy-p2) 40%,transparent);
 }
 [data-theme="dark"]{
   --sy-p1:#86A4FF; --sy-p2:#B29DFF; --sy-p3:#F0A6C3; --sy-p4:#84D4F5;
@@ -115,6 +123,7 @@
   --sy-mist-2:color-mix(in oklab,var(--sy-p2) 7%,transparent);
   --sy-mist-3:color-mix(in oklab,var(--sy-p3) 4%,transparent);
   --sy-rim-a:.72;
+  --sy-panel-glow:0 18px 50px -30px color-mix(in oklab,var(--sy-p2) 30%,transparent);
 }
 
 /* ---------------------------------------------------------------- điều khiển dùng chung */
@@ -243,8 +252,12 @@ html body .menu:not(.auth-root *) hr{border-top:1px solid var(--ds-line);margin:
 .dd-grp:first-child{padding-top:4px}
 /* Hộp thoại */
 html body .modal:not(.auth-root *){border-radius:var(--r-panel)}
-.overlay:not(.auth-root *){background:rgba(0,0,0,.22)}
-html[data-theme="dark"] body .overlay:not(.auth-root *){background:rgba(0,0,0,.5)}
+/* Lớp che: tối nhẹ và làm mờ trang phía sau (cùng cách với lớp phủ ngăn kéo điện thoại), để hộp thoại không phải tranh
+   với nội dung bên dưới. Lớp mờ đứng yên, chỉ độ mờ đục của cả lớp đổi lúc hiện ra / biến mất (glass.css); vòng lặp
+   bên dưới dừng trong lúc này (globals.css). Giảm trong suốt, máy ít bộ nhớ: bỏ lớp mờ (glass.css, lớp syn-over). */
+.overlay:not(.auth-root *){background:rgba(0,0,0,.16);-webkit-backdrop-filter:blur(6px) saturate(1.05);
+  backdrop-filter:blur(6px) saturate(1.05)}
+html[data-theme="dark"] body .overlay:not(.auth-root *){background:rgba(0,0,0,.42)}
 /* Thanh cuộn mảnh. Độ ưu tiên 0 (:where): trước đây "html body .app *" (0,1,2) thắng mọi scrollbar-width:none của dải tab / bộ chọn đoạn /
    hàng thẻ (.sp-seg, .sp-utabs, .sp-catrow… chỉ 0,1,0), nên trên Windows (thanh cuộn cổ điển, không nổi) các dải đó hiện thanh cuộn có
    mũi tên khi tràn vài px. macOS dùng thanh cuộn nổi nên không thấy. */
@@ -765,7 +778,9 @@ html body .sy-settings .s-item>svg,html body .sy-settings .s-item>span:first-chi
 .sy-settings .s-item.on{font-weight:500}
 html body .sy-settings .s-item.on svg{color:var(--ds-inv-fg)}
 html body .sy-settings .s-body{flex:1;min-width:0;overflow-y:auto;background:var(--ds-bg);animation:none}
-html body .sy-settings .s-body>*:not(.sy-sbody-h){animation:ds-in .36s var(--ds-ease) backwards}
+/* Đổi mục: các khối của phần thân nổi lên lần lượt, 40ms một khối, chậm nhất 160ms. */
+html body .sy-settings .s-body>*:not(.sy-sbody-h){animation:ds-in var(--sy-dur-pop) var(--sy-ease-out) backwards;
+  animation-delay:min(calc((sibling-index() - 2) * var(--sy-stagger-sec)),var(--sy-stagger-max))}
 html body .sy-sbody-h{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:16px;height:64px;margin:0 -32px 8px;
   background:var(--ds-bg)}
 html body .sy-sbody-h h2{letter-spacing:-.01em;color:var(--ds-ink)}
