@@ -137,8 +137,13 @@ function makePanels() {
     if (was) ro.unobserve(was.el);
     held = cur ? { el: cur, box: null } : null;
     if (cur) {
-      // Khung thật thay khung chờ (hay khung khác) ngay tại chỗ: khung đã ở đó, không trượt vào lần nữa.
-      if (was && !was.el.isConnected) cur.getAnimations({ subtree: true }).forEach((a) => a.finish());
+      // Khung thật thay khung chờ (hay khung khác) ngay tại chỗ: khung đã ở đó, không trượt vào lần nữa. Chỉ kết
+      // thúc hoạt ảnh có hồi kết (dải sáng của khung chờ chạy mãi, finish() sẽ báo lỗi).
+      if (was && !was.el.isConnected) {
+        cur.getAnimations({ subtree: true })
+          .filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime)))
+          .forEach((a) => a.finish());
+      }
       measure();
       ro.observe(cur);
       return;
