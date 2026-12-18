@@ -76,7 +76,8 @@ export function EffortTrack({ names, kind, cap, value, onPick, onLocked, onEnter
     pick(Math.round(((e.clientX - r.left) / Math.max(1, r.width)) * (n - 1)));
   };
   return (
-    <div ref={ref} className="eff-track" role="group" aria-label={tr("Mức độ nỗ lực")} onMouseEnter={onEnter} style={{ "--k": idx / (n - 1), "--n": n } as React.CSSProperties}>
+    <div ref={ref} className="eff-track" role="group" aria-label={tr("Mức độ nỗ lực")} onMouseEnter={onEnter}
+      style={{ "--k": idx / (n - 1), "--n": n } as React.CSSProperties}>
       <div className="et-rail" aria-hidden="true" onPointerDown={rail}>
         <i className="et-fill" />
         <span className="et-run"><span className="et-knob" /></span>

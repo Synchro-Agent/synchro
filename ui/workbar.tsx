@@ -144,7 +144,8 @@ export function WorkBar({ page = {}, after = false }: { page?: PageTools; after?
         return (
           <Fragment key={x.id}>
             {sep && <span className="wb-sep" aria-hidden />}
-            <button type="button" className={`${base}${x.cls ? ` ${x.cls}` : ""}${on ? " on" : ""}${gone ? " gone" : ""}`}
+            <button type="button"
+              className={`${base}${x.cls ? ` ${x.cls}` : ""}${on ? " on" : ""}${gone ? " gone" : ""}`}
               aria-hidden={gone || undefined} tabIndex={gone ? -1 : undefined}
               aria-label={!x.text || x.icon ? name : undefined} aria-pressed={x.active ? on : undefined}
               aria-keyshortcuts={x.keys?.[1]} data-tip={x.text ? undefined : x.keys ? `${name}  ${x.keys[0]}` : name}
