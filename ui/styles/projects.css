@@ -210,8 +210,14 @@ html body .pj-panel .pj-file{border-radius:var(--r-card);border:0;box-shadow:ins
 html body .pj-panel .pj-file.is-sel{box-shadow:inset 0 0 0 1.5px var(--ds-ink)}
 .pj-panel .pj-usage{margin:0}
 html body .pj-panel .pj-fsearch{height:var(--ds-h);border-radius:999px;border:1px solid var(--ds-ink);padding:0 14px;margin:0}
-@media (max-width:760px){.pj-hero{grid-template-columns:auto minmax(0,1fr);gap:14px}}
-@media (max-width:760px){.pj-hero .ds-acts{grid-column:1 / -1;grid-row:1;justify-self:end;margin:0}}
+/* Điện thoại: hàng đầu là ảnh bìa dự án bên trái, Ghim / ⋮ bên phải; tên và thông tin xuống hàng dưới, chiếm
+   trọn bề ngang và canh trái theo lề trang (trước đây nút đứng một hàng riêng, tên thụt vào sau ảnh, ảnh tụt xuống
+   dưới tên). */
+@media (max-width:760px){
+  .pj-hero{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"f a" "t t";gap:12px 14px}
+}
+@media (max-width:760px){.pj-hero-f{grid-area:f}.pj-hero-t{grid-area:t}}
+@media (max-width:760px){.pj-hero .ds-acts{grid-area:a;align-self:center;justify-self:end;margin:0}}
 @media (max-width:760px){.pj-hero-f{width:64px;height:62px}}
 @media (max-width:760px){html body .pj-hero h1{font-size:22px;line-height:28px}}
 @media (max-width:760px){html body .pj-tabbar{flex-direction:column;align-items:stretch}}
@@ -219,7 +225,12 @@ html body .pj-panel .pj-fsearch{height:var(--ds-h);border-radius:999px;border:1p
 html body .modal.pj-modal h2{font:600 var(--fs-4)/22px var(--font-sans)!important;letter-spacing:-.01em}
 .modal.pj-modal .pj-hint{font-size:var(--fs-chat);line-height:20px;color:var(--ds-muted);opacity:1}
 html body .modal.pj-modal label{font-size:var(--fs-2);font-weight:560;margin:14px 0 6px}
-@media (max-width:760px){.pj-hero-f>*{transform:scale(.727);transform-origin:left bottom}}
+/* Thư mục vẽ ở cỡ 88×85 rồi thu .727 từ góc dưới. Hàng lưới tự co theo nội dung thì cao 85px, thư mục đứng
+   đầu ô 62px và tràn xuống 23px, đè lên tên dự án ở hàng dưới; hàng cố định đúng cao ô thì đáy thư mục khớp đáy ô. */
+@media (max-width:760px){
+  .pj-hero-f{grid-template-rows:minmax(0,1fr)}
+  .pj-hero-f>*{transform:scale(.727);transform-origin:left bottom}
+}
 html body .pj-compose .plus-menu{bottom:auto!important;transform-origin:top left}
 .pj-compose .plus-menu .menu.cm-fly{top:0;bottom:auto}
 html body .pj-compose .composer{position:relative}

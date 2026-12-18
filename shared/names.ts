@@ -13,6 +13,18 @@ const MIDDLES = new Set(["van", "thi", "huu", "dinh", "cong", "ba"]);
 
 const cap = (w: string) => (w ? w.charAt(0).toLocaleUpperCase("vi") + w.slice(1) : w);
 
+/** Họ đứng trước (cách viết tên của người Việt): chữ đầu là họ phổ biến. Không thì tên gọi đứng trước, như
+ *  "Mary Jane Watson". */
+export const surnameFirst = (first: string) => SURNAMES.has(fold(first));
+
+/** Chữ viết tắt trên ảnh đại diện, cùng thứ tự tên với shortName: "Nguyễn Hữu Lâm Tùng" -> "LT",
+ *  "Mary Jane Watson" -> "MW". */
+export function nameInitials(full: string): string {
+  const w = full.trim().split(/\s+/).filter(Boolean);
+  const pick = w.length > 1 && !surnameFirst(w[0]) ? [w[0], w[w.length - 1]] : w.slice(-2);
+  return (pick.map((x) => x[0]).join("") || "?").toUpperCase();
+}
+
 export function shortName(full: string | null | undefined): string {
   const words = (full ?? "").trim().split(/\s+/).filter(Boolean);
   if (words.length <= 1) return cap(words[0] ?? "");
@@ -20,10 +32,14 @@ export function shortName(full: string | null | undefined): string {
   const nice = words.map((w) => (w === w.toLocaleLowerCase("vi") ? cap(w) : w));
   // Hai chữ thì đã đủ ngắn (và không phân biệt được "Lê Tùng" với "Lâm Tùng"), giữ nguyên.
   if (words.length === 2) return nice.join(" ");
-  if (!SURNAMES.has(fold(words[0]))) return nice[0];
+  if (!surnameFirst(words[0])) return nice[0];
   const last2 = nice.slice(-2);
   return MIDDLES.has(fold(last2[0])) ? last2[1] : last2.join(" ");
 }
+
+/** Tên gọi mặc định: chữ cuối của tên rút gọn ("Nguyễn Hữu Lâm Tùng" -> "Tùng", "Mary Jane Watson" -> "Mary"),
+ *  viết hoa như ở thanh bên. Chữ cuối của cả họ tên thì sai với tên kiểu Tây ("Watson") và giữ chữ thường. */
+export const callName = (full: string): string => shortName(full).split(" ").pop() ?? "";
 
 // Lựa chọn nghề nghiệp của hồ sơ (màn hình đăng nhập, Cài đặt → Tài khoản).
 export const OCCUPATIONS = ["Student", "Engineering", "Design", "Product management", "Data science", "Marketing", "Sales", "Finance", "Operations", "Human resources", "Legal", "Other"];

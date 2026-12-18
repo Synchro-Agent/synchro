@@ -98,7 +98,7 @@ import type { ProviderInfo } from "../shared/catalog";
 import { adoptLegacyData, clearAccountData, ls, setUserScope, userScope } from "./userscope";
 import { useChatSync, useSyncStatus } from "./chatsync";
 import { chatsForExport, closeChats, hydrateAll, loadChats, needChats, wipeChats, writeJournal } from "./chatload";
-import { shortName, topicTitle } from "../shared/names";
+import { callName, shortName, topicTitle } from "../shared/names";
 import { loadCaps, seedCaps, useCaps } from "./capsclient";
 import { hasArtifacts, splitArtifacts, type ArtBlock } from "../shared/artifacts";
 import { BootSkeleton } from "./skeleton";
@@ -909,7 +909,7 @@ const Composer = memo(function Composer(p: {
             plugins={sub === "plugins"} hasPlugins={deskPlugins > 0}
             onSlash={() => { setV("/"); setSl(""); ta.current?.focus(); }}
             onPlugins={() => setSub(sub === "plugins" ? null : "plugins")} /> : <>
-          {perms?.features.files !== false && <button className="menu-item" onClick={() => { setMenu(false); openUpload(); }}><I.Clip />Tải lên hoặc thêm tệp<span className="sc">⌘U</span></button>}
+          {perms?.features.files !== false && <button className="menu-item" onClick={() => { setMenu(false); openUpload(); }}><I.Clip />Tải lên hoặc thêm tệp<span className="sc kbd-hint">⌘U</span></button>}
           {perms?.features.files !== false && <button className="menu-item" onClick={shot}><I.Camera />Chụp ảnh màn hình</button>}
           </>}
           <button className="menu-item" aria-haspopup="dialog" onClick={openDs}><I.Palette />Làm theo kiểu này…</button>
@@ -1073,9 +1073,11 @@ const Composer = memo(function Composer(p: {
   );
 });
 
-// Lời chào và tên gọi tách riêng: lời chào dịch theo giao diện, tên giữ nguyên.
+// Lời chào và tên gọi tách riêng: lời chào dịch theo giao diện, tên giữ nguyên. Tên gọi là chữ cuối của tên rút gọn
+// như ở thanh bên ("Lâm Tùng" -> "Tùng"); chữ cuối của cả họ tên thì ra "nghiệm" viết thường, hay "Tra" của
+// "Lan Kiểm Tra" trong khi thanh bên ghi "Lan".
 function greeting(call: string): [string, string] {
-  const n = call.trim().split(/\s+/).pop() || "";
+  const n = callName(call);
   const h = new Date().getHours();
   if (h < 5) return ["Khuya rồi, bạn chưa ngủ à?", ""];
   if (h < 11) return ["Chào buổi sáng", n];
@@ -1200,9 +1202,21 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   openRef.current = open;
   // Màn hình hẹp (điện thoại): thanh bên là ngăn kéo trượt đè lên nội dung, mặc định đóng, chọn mục xong tự đóng.
   const narrow = () => typeof window !== "undefined" && window.matchMedia(NARROW).matches;
-  useEffect(() => { if (narrow()) setOpen(false); }, []);
+  // drawerSeen: trước nhịp này "open" chỉ là giá trị khởi tạo (true) chưa từng hiện ra ở điện thoại; không có nó thì
+  // lớp phủ mờ dần ngay lúc trang nạp dù ngăn kéo chưa bao giờ mở.
+  const [drawerSeen, setDrawerSeen] = useState(false);
+  useEffect(() => { if (narrow()) setOpen(false); setDrawerSeen(true); }, []);
   // Lớp phủ của ngăn kéo còn lại thêm một nhịp trượt (--side-t .32s) để mờ dần cùng lúc ngăn kéo trượt ra.
-  const scrim = useLinger(open ? true : null, 320);
+  const scrim = useLinger(open && drawerSeen ? true : null, 320);
+  // Ngăn kéo điện thoại mở là một hộp thoại: trang phía sau inert (Tab không rơi xuống dưới lớp phủ) và tiêu điểm vào
+  // ngăn kéo (nút mở ở thanh trên vừa biến mất, không thì tiêu điểm rơi về <body>).
+  const drawer = open && drawerSeen && narrow();
+  useEffect(() => {
+    if (!drawer) return;
+    const side = document.querySelector<HTMLElement>(".app>aside.sidebar");
+    if (!side || side.contains(document.activeElement)) return;
+    side.querySelector<HTMLElement>(".side-mark")?.focus({ preventScroll: true });
+  }, [drawer]);
   // Khung trang hẹp lại dưới 860px khi bảng đoạn chat đang mở (kéo nhỏ cửa sổ, hay Synchro Desktop mở khung Terminal /
   // Tệp bên phải): bảng thành bảng nổi có lớp phủ che cả ô soạn tin. Tự thu lại; rộng ra thì mở lại như trước.
   const sideNarrow = useRef(false);
@@ -1311,7 +1325,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const syncProfile = (u: AuthUser) => {
     setAcct(u.email);
     if (u.profile.fullName) setName(u.profile.fullName);
-    const c = u.profile.nickname || u.profile.fullName?.trim().split(/\s+/).pop();
+    const c = u.profile.nickname || callName(u.profile.fullName ?? "");
     if (c) setCall(c);
     if (u.profile.occupation) setWork(u.profile.occupation);
     // Hướng dẫn cho Synchro trước đây chỉ lưu trong trình duyệt (model không nhận được): đưa lên máy chủ một lần cho tài khoản này.
@@ -2530,7 +2544,9 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     { id: "hub", label: "Kho kỹ năng", icon: <I.Plugins size={16} />, hay: "skill hub plugin thu vien", run: goCustom },
     { id: "connectors", label: "Connectors", icon: <I.Connectors size={16} />, hay: "connectors mcp ket noi", run: () => { setCzTab("connectors"); setView("customize"); } },
     ...(caps.art !== false ? [{ id: "artifacts", label: "Artifacts", icon: <I.Shapes size={16} />, hay: "ung dung apps", run: () => setView("artifacts") }] : []),
-    { id: "projects", label: "Dự án", icon: <I.Folder size={16} />, hay: "projects", run: () => { setCurProj(null); setView("projects"); } },
+    // Cùng icon với mục Dự án ở thanh bên và menu "+".
+    { id: "projects", label: "Dự án", icon: <I.Layers size={16} />, hay: "projects",
+      run: () => { setCurProj(null); setView("projects"); } },
     { id: "brain", label: "Bộ não", icon: <I.Brain size={16} />, hay: "brain bo nao ghi chu notes graph do thi",
       run: () => setView("brain") },
     { id: "settings", label: "Cài đặt", icon: <I.Gear size={16} />, keys: "⇧⌘,", hay: "settings",
@@ -2644,7 +2660,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     share: view === "chat" ? () => setModal("share") : undefined,
     code: me && me.perms.features.code !== false ? () => toCode() : undefined,
   };
-  const workbar = inDesk ? <WorkBar after /> : null;
+  // Speech và Bộ não tự vẽ thanh trên nhưng vẫn có viên Levitate ở góc phải như mọi trang khác của Synchro.
+  const workbar = <WorkBar after={!!inDesk} page={{ code: pageTools.code }} />;
   // Lùi / Tới của app ở đầu thanh trên khi cửa sổ toàn màn hình (không còn hàng trên cùng của app).
   const lead = inDesk ? <DeskNavInline /> : null;
   // Dải nhắc: dưới thanh trên của màn, đẩy nội dung xuống (Code, Speech, Bộ não tự đặt dưới thanh trên của chúng).
@@ -2752,7 +2769,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const sideHx = useRef<SideActs>(null!);
   sideHx.current = {
     goNew, openSearch: () => setModal("search"), setView, setCurProj, patchProj, setDelId, setDelProj, setEditProj,
-    confirm: setGc, say, stop: (id) => stop(true, id), forget: (ids) => { dropQueued(ids); chatSync.forget("chat", ids); },
+    confirm: setGc, say, stop: (id) => stop(true, id),
+    forget: (ids) => { dropQueued(ids); chatSync.forget("chat", ids); },
   };
   const threadHx = useRef<ThreadActs>(null!);
   threadHx.current = {
@@ -2876,7 +2894,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
               <hr />
               <button className="menu-item"
                 onClick={() => { setSettingsTab("General"); setModal("settings"); setUserMenu(false); }}>
-                <I.Gear />Cài đặt<span className="sc">⇧⌘,</span></button>
+                <I.Gear />Cài đặt<span className="sc kbd-hint">⇧⌘,</span></button>
               <button className="menu-item" onClick={() => { setModal("lang"); setUserMenu(false); }}><I.Globe />Ngôn ngữ</button>
               {/* Bộ não không nằm trên thanh bên: mở từ đây, ⌘K, Cài đặt → Bộ não hoặc địa chỉ #v=brain. Điện thoại:
                   đóng ngăn kéo như khi chọn một mục điều hướng, không thì ngăn kéo che Bộ não vừa mở. */}
@@ -2890,7 +2908,10 @@ export default function Home({ boot }: { boot?: BootData | null }) {
                 onClick={() => { window.open("/download", "_blank", "noopener"); setUserMenu(false); }}>
                 <I.Download />Tải ứng dụng
               </button>
-              <button className="menu-item" onClick={() => { setModal("keys"); setUserMenu(false); }}><I.Keyboard />Phím tắt<span className="sc">⌘/</span></button>
+              {/* Màn cảm ứng không có bàn phím: không có mục Phím tắt, không có gợi ý phím (kbd-only / kbd-hint,
+                  globals.css). */}
+              <button className="menu-item kbd-only" onClick={() => { setModal("keys"); setUserMenu(false); }}>
+                <I.Keyboard />Phím tắt<span className="sc kbd-hint">⌘/</span></button>
               <hr />
               <button className="menu-item" onClick={() => { setModal("logout"); setUserMenu(false); }}><I.Out />Đăng xuất</button>
             </Menu>
@@ -2904,7 +2925,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       {scrim.value && <div className={scrim.closing ? "side-scrim-out" : "side-scrim"} onClick={() => setOpen(false)}
         aria-hidden />}
 
-      <main id="main" tabIndex={-1} className={`main ${panelOpen ? `has-art ${artFull ? "art-full" : ""}` : ""}`}>
+      <main id="main" tabIndex={-1} inert={drawer}
+        className={`main ${panelOpen ? `has-art ${artFull ? "art-full" : ""}` : ""}`}>
         <div className="sr-only" role="status" aria-live="polite" data-notr>{sayAt}</div>
         {hasTop && <div className="topbar">
           <div className="left">

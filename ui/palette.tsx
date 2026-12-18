@@ -152,7 +152,7 @@ export function CommandPalette({ chats, projects, cmds, go, seed, onClose }: {
     if (deep) for (const p of projects ?? []) {
       if (p.archived) continue;
       const doc = (p.ctx ?? []).find((d) => words.every((w) => `${fold(p.name)} ${fold(d.name)}`.includes(w) || ((d.text?.length ?? 0) < 400_000 && foldOf(d).includes(w))));
-      add({ key: "proj:" + p.id, group: "Dự án", label: p.name, sub: doc?.name ?? p.desc?.slice(0, 80), icon: doc ? <I.Clip size={16} /> : <I.Folder size={16} />, hay: doc ? words.join(" ") : undefined, run: () => go.project(p.id) });
+      add({ key: "proj:" + p.id, group: "Dự án", label: p.name, sub: doc?.name ?? p.desc?.slice(0, 80), icon: doc ? <I.Clip size={16} /> : <I.Layers size={16} />, hay: doc ? words.join(" ") : undefined, run: () => go.project(p.id) });
     }
     if (rem) {
       for (const a of rem.autopilot) {

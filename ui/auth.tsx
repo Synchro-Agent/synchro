@@ -12,7 +12,7 @@ import type { Perms } from "../shared/catalog";
 import { Mark } from "./brand";
 import { Spinner } from "./spinner";
 import { usePref } from "./store";
-import { OCCUPATIONS } from "../shared/names";
+import { OCCUPATIONS, callName as defaultCall } from "../shared/names";
 export { OCCUPATIONS };
 import { getLang } from "./i18n";
 import { LangSwitch } from "./langswitch";
@@ -111,8 +111,8 @@ async function post<T>(url: string, body: unknown): Promise<T> {
 }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
-// Tên gọi mặc định: tên cuối trong họ tên Việt ("Nguyễn Hữu Lâm Tùng" → "Tùng").
-const lastWord = (s: string) => s.trim().split(/\s+/).pop() ?? "";
+// Tên gọi mặc định: chữ cuối của tên rút gọn như ở thanh bên ("Nguyễn Hữu Lâm Tùng" → "Tùng"), shared/names.ts.
+const lastWord = (s: string) => defaultCall(s);
 const callName = (u: AuthUser | null, fallback = "") => u?.profile.nickname || lastWord(u?.profile.fullName ?? "") || u?.name || fallback;
 // "DD/MM/YYYY" ↔ "YYYY-MM-DD"
 function maskDob(raw: string) {

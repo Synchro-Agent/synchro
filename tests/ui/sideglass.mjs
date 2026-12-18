@@ -160,7 +160,7 @@ try {
   ok(JSON.stringify(dItems) === JSON.stringify(dWant), "Synchro Desktop: mục của máy rồi đúng các mục như web", dItems);
   await t.shot("desk-plus-menu");
   await closeMenus();
-  if (desk) await t.P("Page.removeScriptToEvaluateOnNewDocument", { identifier: desk });
+  if (desk) { await t.P("Page.removeScriptToEvaluateOnNewDocument", { identifier: desk }); desk = null; }
   await t.P("Page.navigate", { url: `${B}/` });
   await t.until(`document.readyState !== "loading"`, 60_000);
   // Trình duyệt cũ còn lưu "tắt" cho hai nút đã bỏ: trang phải xóa đi.
@@ -319,7 +319,8 @@ try {
   await closeMenus();
 
   console.log("━━ 5. Thanh bên: tên dài, mục Mới, menu tài khoản, ngăn kéo điện thoại");
-  await t.P("Page.removeScriptToEvaluateOnNewDocument", { identifier: desk }).catch(() => {});
+  // Preload giả của app thường đã gỡ ở mục 4 (desk = null); chỉ gỡ khi mục đó không chạy tới.
+  if (desk) { await t.P("Page.removeScriptToEvaluateOnNewDocument", { identifier: desk }); desk = null; }
   await t.size(1440, 900); await t.P("Page.navigate", { url: `${B}/` }); await ready(); await vi();
   await setSide(true); await rest();
   // Tên dài: dấu "…" nằm trên chính span tên (span có hoạt ảnh riêng; "…" của nút hàng không vẽ lên span đó).

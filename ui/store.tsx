@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, useSyncExt
 import type { AuthUser } from "./auth";
 import type { TraceItem } from "../shared/types/trace";
 import { ls, userScope } from "./userscope";
+import { nameInitials } from "../shared/names";
 
 // trace: dấu vết công cụ (chuẩn Synchro) gửi lại ở lượt sau; stopped: người dùng đã bấm Dừng giữa chừng.
 import type { CriticEntry } from "../shared/critic";
@@ -134,7 +135,8 @@ export const VOICE_LANG: Record<string, string> = {
   French: "fr-FR", "French (Canada)": "fr-CA", German: "de-DE", Vietnamese: "vi-VN",
 };
 export const VOICE_RATE: Record<string, number> = { Slow: 0.8, Normal: 1, Fast: 1.3 };
-export const initials = (n: string) => (n.trim().split(/\s+/).map((w) => w[0]).join("").slice(-2) || "?").toUpperCase();
+// Cùng thứ tự tên với tên rút gọn ở thanh bên: "Lan Kiểm Tra" là "Lan" và "LT", không phải "Lan" cạnh "KT".
+export const initials = nameInitials;
 
 /** Phông chữ của đoạn chat (Cài đặt → Chung): "System", "Serif", còn lại (kể cả giá trị cũ đã lưu từ phông trước) là "Default" —
  *  phông chữ thường của app (globals.css chọn phông theo html[data-chat-font]). */

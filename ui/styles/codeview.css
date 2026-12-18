@@ -132,7 +132,7 @@ html body .btn.dark.ext-stop{align-self:flex-start;display:inline-flex;align-ite
 }
 .ext-step:first-child {border-top:0
 }
-.ext-n {width:24px;height:24px;border-radius:50%;background:var(--hover);display:grid;place-items:center;font-size:var(--fs-1);font-weight:600;color:var(--text-2)
+.ext-n {width:24px;height:24px;border-radius:50%;background:var(--hover);display:grid;place-items:center;font-size:var(--fs-1);font-weight:500;color:var(--text-2)
 }
 .ext-step ol b {font-weight:560;font-size:var(--fs-2)
 }

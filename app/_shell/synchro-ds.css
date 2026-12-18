@@ -318,8 +318,11 @@ html body .sidebar .chat-wrap .dots{top:3px;right:4px;width:24px;height:24px;bor
 /* Thanh phân trang dưới danh sách: số trang thẳng cột chữ của hàng (cách mép tấm 28px), nút sau cùng thẳng mép phải
    hàng. */
 html body .sidebar .adm-pager.compact{margin:6px 8px 2px 18px}
-/* Hàng thẻ lọc: chip đầu tiên thẳng cột chữ của hàng (cách mép tấm 28px), chừa 4px cho vòng tiêu điểm. */
-html body .sidebar .tag-filter{margin:4px 8px 0 14px;padding:4px 4px 2px}
+/* Hàng thẻ lọc: chip đầu tiên thẳng cột chữ của hàng (cách mép tấm 28px), chừa 4px cho vòng tiêu điểm. Hàng lọc danh
+   sách đoạn chat nên đứng gần danh sách hơn mục điều hướng: cách Kho kỹ năng 16px, nhãn nhóm ngay dưới chỉ cách 4px
+   (trước đây 8px trên, 27px dưới: trông như một phần của mục điều hướng). */
+html body .sidebar .tag-filter{margin:12px 8px 0 14px;padding:4px 4px 2px}
+.sidebar .chat-scroll>.tag-filter+.section-label{margin-top:4px}
 /* Đáy tấm: tài khoản (menu mở lên trên) và tìm kiếm. */
 html body .sidebar .side-bottom{flex:none;height:52px;display:flex;align-items:center;gap:4px;padding:0 12px;
   position:relative}
@@ -348,10 +351,6 @@ html body .side-toggle{display:grid;place-items:center;flex:none;width:36px;heig
 html body .side-toggle:hover{background:var(--row-hover)}
 html body .side-toggle:active{background:var(--row-press)}
 html body .side-toggle:focus-visible{outline:0;box-shadow:var(--ds-ring)}
-
-/* Bảng bên của Speech (Cài đặt / Lịch sử) cách mép phải và mép dưới cửa sổ 10px như tấm thanh bên: đáy hai tấm thẳng
-   hàng (trước đây lệch 2px). Từ 1100px trở xuống bảng là ngăn trượt riêng của Speech. */
-@media (min-width:1101px){html body .sp-split>.sp-aside{margin:8px 10px 10px 0}}
 
 /* ---------------------------------------------------------------- ≤ 860px (NARROW của home.tsx): thanh bên là ngăn kéo
    nổi trên lớp phủ (z 65 trên z 64), mặc định đóng, chọn một mục hay bấm lớp phủ thì đóng. Nền đặc, không kính: lớp phủ
@@ -444,10 +443,14 @@ html body .topbar .btn{height:var(--ds-h)}
 html body .page.ds-page{padding:4px 0 72px}
 /* Dải nhắc xác minh email: thẻ bo góc thẳng hàng với nút ở thanh trên (lề 16px), không chạm mép tấm thanh bên;
    tiêu đề trang bên dưới cách dải 24px (trước đây 4px, dính sát dải). */
-html body .main>.verify-banner{margin:0 16px;border:0;border-radius:12px;padding:6px 8px 6px 14px}
-html body .main>.verify-banner+.page.ds-page{padding-top:24px}
+.main>.verify-banner{margin:0 16px;border:0;border-radius:12px;padding:6px 8px 6px 14px}
+/* Bảng artifact mở: dải chừa chỗ cho bảng mà vẫn giữ lề 16px bên phải như bên trái (điện thoại: bảng phủ toàn
+   màn hình, lề 16px). */
+.main.has-art>.verify-banner{margin-right:calc(var(--art-w) + 16px)}
+@media (max-width:760px){.main.has-art>.verify-banner{margin-right:16px}}
+.main>.verify-banner+.page.ds-page{padding-top:24px}
 /* Điện thoại: câu nhắc chiếm hết hàng đầu, hai nút xuống hàng dưới nằm bên phải (không trôi về mép trái). */
-html body .main>.verify-banner>.btn{margin-left:auto}
+.main>.verify-banner>.btn{margin-left:auto}
 html body .ds-page>.page-in{max-width:1080px;width:calc(100% - 64px)}
 .ds-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin:0 0 24px}
 .ds-head-t{min-width:0}
@@ -694,7 +697,7 @@ html body .sk-gh{height:40px;margin:0;padding:0 4px 0 15px;gap:10px;border:0;bor
 html body .modal.settings.sy-settings{width:min(1000px,94vw);height:min(720px,90vh);padding:0;border-radius:var(--r-panel);display:flex;overflow:hidden;--gl-fill:var(--ds-bg)}
 html body .sy-settings .s-nav{width:236px;flex:none;display:flex;flex-direction:column;gap:2px;overflow-y:auto}
 html body .sy-settings .sy-snav-h{display:flex;align-items:center;height:32px;padding:0 10px;margin:0 0 10px}
-html body .sy-settings .sy-snav-h b{font:600 var(--fs-4)/22px var(--font-sans);letter-spacing:-.01em;color:var(--ds-ink)}
+html body .sy-settings .sy-snav-h b{font:500 var(--fs-4)/22px var(--font-sans);letter-spacing:-.01em;color:var(--ds-ink)}
 html body .sy-settings .s-nav .s-search{height:32px;gap:8px;box-shadow:inset 0 0 0 1px var(--ds-line-2);border:0;color:var(--ds-faint)}
 .sy-settings .s-nav .s-search:focus-within{box-shadow:inset 0 0 0 1px var(--ds-ink)}
 html body .sy-settings .s-nav .s-search input{font-size:var(--fs-2);color:var(--ds-ink);outline:0}
@@ -747,6 +750,10 @@ html body .sy-settings .bg-sw.on i{background:var(--ds-inv-fg)}
   /* Điện thoại: ô nhập (rộng cố định 280px trên máy tính) và bộ chọn đoạn chiếm trọn chiều ngang của hàng thay vì tràn ra ngoài tấm;
      thẻ giới thiệu Synchro Code xếp khung terminal xuống dưới chữ. */
   html body .sy-settings .s-body .row>.field{flex:1 1 100%;min-width:0;margin-left:0}
+}
+/* Bộ chọn đoạn trải hết hàng chỉ ở điện thoại; máy tính bảng (641–860px) giữ cỡ tự nhiên, canh phải như máy tính
+   (trước đây ở 768px mỗi lựa chọn giãn tới ~300px). */
+@media (max-width:640px){
   html body .sy-settings .s-body .row>:is(.group,.pl-seg){flex:1 1 100%;margin-left:0}
   html body .sy-settings .s-body .row>:is(.group,.pl-seg)>button{flex:1 1 auto;justify-content:center}
 }
@@ -1035,8 +1042,9 @@ html body .adm-pager.compact .icon-btn{width:28px;height:28px}
    Đệm cuối đoạn chat và nút cuộn xuống theo chiều cao thật của khối (--dock-h, đo trong page.tsx). */
 html body .main>.dock{padding-top:28px}
 /* Điện thoại: ô soạn tin cách mép trái / phải / đáy 12px như khung chờ lúc mở thẳng đoạn chat. Luật 12px của
-   globals.css thua .dock 24px của glass.css khi chạy dev nhưng thắng ở bản build (thứ tự tệp khác): ô soạn tin nhảy. */
-@media (max-width:760px){html body .main>.dock{padding:28px 12px 12px}}
+   globals.css thua .dock 24px của glass.css khi chạy dev nhưng thắng ở bản build (thứ tự tệp khác): ô soạn tin nhảy.
+   .main>.dock thắng cả hai bất kể thứ tự tệp. */
+@media (max-width:760px){.main>.dock{padding:28px 12px 12px}}
 html body .main>.dock::before{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 28px);mask-image:linear-gradient(to bottom,transparent 0,#000 28px);
   background:linear-gradient(to bottom,transparent 0,color-mix(in srgb,var(--bg) 84%,transparent) 34px)}
 /* Khối soạn tin đang mở một bảng nổi (chọn model và menu con, Mức dùng, bàn trộn ngữ cảnh, micro, +): nằm trên khung xem artifact (z 25)
@@ -1192,9 +1200,9 @@ html body .sy-settings .s-item:hover{background:var(--ds-hover);color:var(--ds-i
 html body .sy-settings .s-item.on{background:var(--ds-inv);color:var(--ds-inv-fg)}
 .sy-settings .s-body{padding:0 32px 40px}
 .sy-sbody-h{padding:0 16px 0 32px;border-bottom:1px solid var(--ds-line)}
-.sy-sbody-h h2{margin:0;font:600 17px/24px var(--font-sans)}
+.sy-sbody-h h2{margin:0;font:500 17px/24px var(--font-sans)}
 .sy-sbody-h .close{position:static}
-html body .sy-settings .s-body h3{margin:28px 0 10px;font-size:var(--fs-2);font-weight:560;color:var(--ds-ink)}
+html body .sy-settings .s-body h3{margin:28px 0 10px;font-size:var(--fs-2);font-weight:500;color:var(--ds-ink)}
 html body .sy-settings .s-body h3 .muted{color:var(--ds-faint)}
 .sy-settings .sy-sbody-h+*{margin-top:20px}
 .sy-settings .sy-sbody-h+*>h3:first-child{margin-top:0}
@@ -1219,7 +1227,7 @@ html body .sy-settings .s-item{padding:0;height:44px}
 .sy-settings .s-body .row>:is(.group,.pl-seg)>button{padding:0 8px!important}
 }
 .sy-mh h2{margin:0;font:600 var(--fs-4)/22px var(--font-sans)}
-.sy-fieldrow label{margin:0 0 2px;font-size:var(--fs-chat);font-weight:560}
+.sy-fieldrow label{margin:0 0 2px;font-size:var(--fs-chat);font-weight:500}
 .modal.sm h2{font-weight:560}
 :is(.menu,.model-menu,.usermenu,.model-sub) hr{margin:4px 12px}
 .sy-share{padding-bottom:20px}

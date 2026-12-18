@@ -130,8 +130,8 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 .bw-only-m,.bw-scrim {display:none
 }
 .bw-top {grid-area:top;container:bwtop/inline-size;display:grid;grid-template-columns:auto auto minmax(0,1fr);
-  grid-template-areas:"l v r";align-items:center;column-gap:14px;padding:0 16px 0 12px;
-  border-bottom:.5px solid var(--border);min-width:0;position:relative;z-index:var(--z-sticky)
+  grid-template-areas:"l v r";align-items:center;column-gap:14px;padding:0 16px 0 20px;
+  min-width:0;position:relative;z-index:var(--z-sticky)
 }
 .bw-top-l {grid-area:l;display:flex;align-items:center;gap:2px;min-width:0
 }
@@ -139,7 +139,12 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 }
 .bw-brand {display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 8px 0 4px;color:var(--text);white-space:nowrap
 }
-.bw-nav {display:inline-flex;align-items:center;padding-left:6px;border-left:.5px solid var(--border)
+/* Vạch ngăn cao 18px giữa hàng (như vạch của thanh công cụ), không phải viền trái của cả nhóm: nút 44px trên màn
+   cảm ứng làm viền chạy lên tận mép trên màn hình. */
+.bw-nav {position:relative;display:inline-flex;align-items:center;padding-left:6px
+}
+.bw-nav::before {content:"";position:absolute;left:0;top:50%;width:.5px;height:18px;translate:0 -50%;
+  background:var(--border)
 }
 .bw-nav .icon-btn:disabled {opacity:.3;pointer-events:none
 }
@@ -177,7 +182,7 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 }
 .bw-dot {width:6px;height:6px;border-radius:50%;flex:none;background:color-mix(in srgb,#4f9a6a 75%,var(--text-3))
 }
-.bw-left {grid-area:left;display:flex;flex-direction:column;gap:16px;min-width:0;padding:12px 8px 24px;border-right:.5px solid var(--border);overflow:auto;scrollbar-width:thin
+.bw-left {grid-area:left;display:flex;flex-direction:column;gap:16px;min-width:0;padding:12px 8px 24px 16px;border-right:.5px solid var(--border);overflow:auto;scrollbar-width:thin
 }
 .bw-entry {display:flex;flex-direction:column;gap:1px;padding-bottom:14px;border-bottom:.5px solid var(--border)
 }
@@ -339,7 +344,9 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 }
 .bn-auto {display:flex;align-items:center;gap:14px;padding:12px 0;border-top:.5px solid var(--border);border-bottom:.5px solid var(--border);margin-bottom:16px
 }
-@media (max-width:860px){.bw-top {grid-template-columns:auto minmax(0,1fr);grid-template-rows:34px 32px;grid-template-areas:"l r" "v v";row-gap:8px;column-gap:8px;padding:8px 10px
+/* Thanh trên hai hàng nằm đè lên đồ thị: có đường kẻ dưới. Máy tính: không kẻ, như thanh trên của các trang khác. */
+@media (max-width:860px){.bw-top {grid-template-columns:auto minmax(0,1fr);grid-template-rows:34px 32px;
+  grid-template-areas:"l r" "v v";row-gap:8px;column-gap:8px;border-bottom:.5px solid var(--border);padding:8px 10px
 }}
 @media (max-width:860px){.bw-only-m {display:inline-flex
 }}
@@ -353,6 +360,18 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 }}
 @media (max-width:860px){.bw-find-pop {left:10px;right:10px;top:48px;width:auto
 }}
+/* Điện thoại: hàng trên còn chỗ cho nút Levitate nên ô tìm thu lại thành nút kính lúp (ô nhập trong suốt phủ cả
+   nút, chạm là gõ được); khi đang tìm thì ô mở ra phủ cả hàng, như ô tìm của các ứng dụng trên điện thoại. Để
+   nguyên bề ngang thì chữ gợi ý chỉ còn "Tìm tr". */
+@media (max-width:480px){
+  .bw-find:not(.open,:focus-within,:has(input:not(:placeholder-shown))) {position:relative;flex:none;width:34px;
+    height:34px;padding:0;justify-content:center}
+  .bw-find:not(.open,:focus-within,:has(input:not(:placeholder-shown))) input {position:absolute;inset:0;
+    width:100%;opacity:0;cursor:pointer}
+  .bw-find:is(.open,:focus-within,:has(input:not(:placeholder-shown))) {position:absolute;left:10px;right:10px;
+    top:8px;width:auto;height:34px;z-index:1}
+  .bw-find .bw-find-pop {left:0;right:0;top:40px}
+}
 @media (max-width:860px){.bw-left,.bw-right {position:absolute;top:var(--bw-top);bottom:0;z-index:var(--z-pop);width:min(304px,86vw);background:var(--bg);box-shadow:0 10px 30px rgba(0,0,0,.18);transition:transform .2s ease
 }}
 @media (max-width:860px){.bw-left {left:0;transform:translateX(-105%)
@@ -394,7 +413,7 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 /* Chuyển từ synchro-ds.css (B5 bước 10, tools/css-move.mjs): luật chỉ trúng phần tử của màn này, giữ thứ tự cũ (đứng trước luật riêng của tệp). */
 .sy-settings .bn-stats{display:grid;margin:14px 0}
 html body .sy-settings .bn-stats>span{display:flex;padding:12px 16px;border:0;border-radius:0;background:transparent;font-size:var(--fs-1);color:var(--ds-muted)}
-.sy-settings .bn-stats b{font-size:18px;font-weight:560}
+.sy-settings .bn-stats b{font-size:18px;font-weight:500}
 /* Hết phần chuyển từ synchro-ds.css. */
 /* B5: khai báo trước đây mang !important chỉ để thắng thứ tự. Lớp syn-over đứng sau syn nên các luật này thắng mọi luật thường của syn bất kể specificity; giữa chúng với nhau vẫn theo specificity rồi thứ tự. Sửa một luật ở trên thì tìm cùng selector ở đây. */
 .bw-graph .bn-graph{height:100%}

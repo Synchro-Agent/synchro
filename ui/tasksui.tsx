@@ -114,7 +114,12 @@ async function downloadPptx(run: string, ident: string) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 }
-const excerpt = (t: string) => t.replace(/<artifact[\s\S]*?<\/artifact>/g, "").replace(/[#*_`>|]/g, "").replace(/\s+/g, " ").trim().slice(0, 160);
+// Cắt ở 160 ký tự thì thêm "…": trên màn rộng dòng cắt vẫn vừa khung nên text-overflow của CSS không vẽ dấu, chữ
+// dừng giữa từ.
+const excerpt = (t: string) => {
+  const s = t.replace(/<artifact[\s\S]*?<\/artifact>/g, "").replace(/[#*_`>|]/g, "").replace(/\s+/g, " ").trim();
+  return s.length > 160 ? `${s.slice(0, 160).trimEnd()}…` : s;
+};
 const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 /** Múi giờ mặc định của form việc mới: múi giờ người dùng chọn lần trước (cài đặt theo tài khoản, mọi thiết bị dùng
  *  chung), chưa chọn bao giờ thì Asia/Ho_Chi_Minh. Bộ lên kế hoạch cũng tính giờ theo múi giờ này. */

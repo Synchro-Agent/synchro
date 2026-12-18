@@ -25,7 +25,9 @@
 .sk-fix-m:empty{display:none}
 /* Hết phần chuyển từ globals.css. */
 /* Chuyển từ synchro-ds.css (B5 bước 10, tools/css-move.mjs): luật chỉ trúng phần tử của màn này, giữ thứ tự cũ (đứng trước luật riêng của tệp). */
-html body .gh-hint{margin:8px 16px 0;font-size:var(--fs-label);line-height:18px;color:var(--ds-muted)}
+/* Lớp riêng, không dùng chung .gh-hint của hộp thoại Repo GitHub (ghrepos.css canh giữa dòng đó): nạp hộp thoại rồi thì
+   câu hướng dẫn dưới ô dán link của Kho kỹ năng bị canh giữa, lệch khỏi ô canh trái phía trên. */
+.gh-add>.gh-add-hint{margin:8px 16px 0;font-size:var(--fs-label);line-height:18px;color:var(--ds-muted)}
 html body .scan-modal>.d{margin:0 0 14px;color:var(--ds-muted);line-height:1.55}
 .scan-kinds li{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px;padding:10px 14px;border-radius:var(--r-card);box-shadow:inset 0 0 0 1px var(--ds-line);font-size:var(--fs-2);line-height:1.5}
 .scan-pick label{font-size:var(--fs-2);font-weight:520;flex:none}

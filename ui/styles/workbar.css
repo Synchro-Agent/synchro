@@ -1,12 +1,20 @@
-/* Thanh công cụ (ui/workbar.tsx): nút icon cùng cỡ 34px, cùng khoảng cách 6px với nút của thanh trên; nút đang bật
-   (khung đang mở) là ô mực như mục đang mở của thanh điều hướng. Vạch ngăn và số việc chờ duyệt của nhóm máy Mac chỉ
-   có trong app: desktop.css. */
+/* Thanh công cụ (ui/workbar.tsx): nút icon cùng cỡ 34px, cùng khoảng cách 6px và cùng viền mảnh với các viên chữ
+   (Sản phẩm, Chia sẻ, Levitate) cạnh nó; nút đang bật (khung đang mở) là ô mực như mục đang mở của thanh điều hướng.
+   Vạch ngăn và số việc chờ duyệt của nhóm máy Mac chỉ có trong app: desktop.css. */
 .workbar{display:flex;align-items:center;gap:6px;position:relative}
 /* Bốn lớp: hơn quy tắc chung của nút icon ở thanh trên (html body .topbar .icon-btn) mà không cần tiền tố html body. */
 :is(.topbar,.cv-bar,.sp-bar,.bw-top) .workbar .wb-btn.icon-btn{position:relative;width:var(--ds-h);height:var(--ds-h);
-  border-radius:var(--r-pill);color:var(--ds-muted)}
+  border-radius:var(--r-pill);color:var(--ds-muted);box-shadow:inset 0 0 0 1px var(--ds-line-2)}
 :is(.topbar,.cv-bar,.sp-bar,.bw-top) .workbar .wb-btn.icon-btn:hover{color:var(--ds-ink)}
-:is(.topbar,.cv-bar,.sp-bar,.bw-top) .workbar .wb-btn.icon-btn.on{background:var(--ds-inv);color:var(--ds-inv-fg)}
+:is(.topbar,.cv-bar,.sp-bar,.bw-top) .workbar .wb-btn.icon-btn.on{background:var(--ds-inv);color:var(--ds-inv-fg);
+  box-shadow:none}
+/* Màn cảm ứng: nút icon chung luật vùng bấm 44px (synchro-ds.css) nên to hơn hẳn viên Chia sẻ / Levitate 34px
+   cạnh nó. Vòng tròn thấy được giữ 34px như các viên đó; viền trong suốt 5px (bù bằng lề âm) giữ vùng bấm 44px mà
+   không đẩy hàng. */
+@media (pointer:coarse){
+  :is(.topbar,.cv-bar,.sp-bar,.bw-top) .workbar .wb-btn.icon-btn{width:44px;height:44px;min-width:0;min-height:0;
+    margin:-5px;border:5px solid transparent;background-clip:padding-box}
+}
 .wb-btn .brw-dot{top:7px;right:7px}
 /* Điện thoại: hàng trên chỉ đủ chỗ cho tên đoạn chat và vài nút. Sản phẩm ẩn như trước (mở từ thẻ trong đoạn chat).
    Nút sang Levitate vẫn ghi tên (không gian này không có logo) và không bao giờ co lại: tên đoạn chat co thay nó. */

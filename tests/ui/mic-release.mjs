@@ -391,7 +391,7 @@ const CASES = {
   },
   "đăng xuất kèm xóa dữ liệu khi đang chép": async () => {
     await liveOn();
-    await click(".rail-user .user");
+    await click(".side-user .user");
     await click(".menu-item", "Đăng xuất");
     await click(".overlay .btn.dark, .overlay .btn.danger, .modal .btn.dark", "Đăng xuất");
     await need(`!document.querySelector(".app")`, "màn hình đăng nhập");

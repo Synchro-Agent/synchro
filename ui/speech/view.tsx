@@ -175,7 +175,7 @@ function Home({ go, onDraft, say, voice, setVoice, admin }: ToolProps & { onDraf
           <div className="sp-compose-f">
             <VoiceChip v={voice} onClick={() => setPick(true)} />
             {model && <span className="sp-pill">{model.name}</span>}
-            <span className="sp-muted" style={{ marginLeft: "auto" }}>{text.length ? `${fmtNum(text.length)} ký tự ≈ ${fmtNum(estCredits(model, text))} credit` : "⌘ Enter để tạo"}</span>
+            <span className={`sp-muted${text.length ? "" : " kbd-hint"}`} style={{ marginLeft: "auto" }}>{text.length ? `${fmtNum(text.length)} ký tự ≈ ${fmtNum(estCredits(model, text))} credit` : "⌘ Enter để tạo"}</span>
             <button className="btn dark sp-go" disabled={!text.trim()} onClick={() => onDraft(text, true)}><I.Play size={13} />Tạo giọng nói</button>
           </div>
         </div>

@@ -326,7 +326,7 @@ input,textarea{font:inherit;color:inherit;outline:0}
 .s-item:hover{background:var(--hover)}
 .s-item.on{background:var(--active)}
 .s-body{flex:1;overflow:auto;padding:24px 28px;animation:fadeIn .25s both}
-.s-body h3{font-size:15px;font-weight:560;margin:0 0 12px}
+.s-body h3{font-size:15px;font-weight:500;margin:0 0 12px}
 .s-body h3.sec{margin-top:28px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:14px 0;border-top:.5px solid var(--border)}
 .row:first-of-type{border-top:0}
@@ -1135,7 +1135,7 @@ table{font-variant-numeric:tabular-nums}h1,h2,h3{text-wrap:balance}
 .adm-owner i{width:6px;height:6px;border-radius:50%;background:#2f9e5b;box-shadow:0 0 0 3px rgba(47,158,91,.18)}
 
 
-.adm-stat b{display:block;font-size:22px;font-weight:560;letter-spacing:-.02em;line-height:1.2;font-variant-numeric:tabular-nums}
+.adm-stat b{display:block;font-size:22px;font-weight:500;letter-spacing:-.02em;line-height:1.2;font-variant-numeric:tabular-nums}
 .adm-stat span{font-size:var(--fs-1);color:var(--text-3)}
 .adm-stat.warn b{color:#c6422f}
 
@@ -1586,8 +1586,10 @@ b,strong{font-weight:560}
 
 /* ===== Speech (ElevenLabs) ===== */
 .sp{flex:1;min-height:0;display:flex;flex-direction:column;--sp-r:14px;--sp-soft:color-mix(in srgb,var(--text) 5%,transparent);--sp-line:color-mix(in srgb,var(--border-strong) 85%,transparent)}
+/* Không kẻ đường dưới: như thanh trên của các trang khác trong khung một thanh bên (đường kẻ chạy sát mép tấm
+   thanh bên). */
 .sp-bar{height:52px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;
-  padding:0 16px 0 14px;border-bottom:.5px solid color-mix(in srgb,var(--border) 70%,transparent)}
+  padding:0 16px 0 14px}
 .sp-bar-l,.sp-bar-r{display:flex;align-items:center;gap:8px;min-width:0}
 .sp-demo i{width:6px;height:6px;border-radius:50%;background:#d99a1e}
 .sp-credit b{font-weight:560}
@@ -1866,7 +1868,11 @@ b,strong{font-weight:560}
 .sp-split{height:100%;min-height:0}
 .sp-main{overflow:auto;margin:0;max-width:none;align-items:center;padding:22px 28px 60px}
 .sp-main>*{width:100%;max-width:880px}
-.sp-aside,.sp-aside.wide{width:340px;flex:none;margin:8px 8px 8px 0;border:.5px solid var(--border-strong);border-left:.5px solid var(--border-strong);border-radius:var(--r-panel);background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.04),0 6px 24px -12px rgba(0,0,0,.12);overflow:auto;padding:0 16px 18px;gap:0}
+/* Cách mép phải và mép dưới cửa sổ 10px như tấm thanh bên: đáy hai tấm thẳng hàng.
+   Từ 1100px trở xuống: luật bên dưới. */
+.sp-aside,.sp-aside.wide{width:340px;flex:none;margin:8px 10px 10px 0;border:.5px solid var(--border-strong);
+  border-left:.5px solid var(--border-strong);border-radius:var(--r-panel);background:var(--card);
+  box-shadow:0 1px 2px rgba(0,0,0,.04),0 6px 24px -12px rgba(0,0,0,.12);overflow:auto;padding:0 16px 18px;gap:0}
 .sp-aside.wide{width:368px}
 .sp-aside-h{position:sticky;top:0;z-index:3;background:var(--card);margin:0 -16px 14px;padding:0 16px;height:46px;display:flex;align-items:flex-end;border-bottom:.5px solid var(--border);font-size:var(--fs-chat)}
 .sp-aside-h>b{font-weight:560;align-self:center}
@@ -2048,7 +2054,7 @@ b,strong{font-weight:560}
 .mr-head{display:flex;flex-direction:column;gap:12px}
 .mr-auto{display:flex;align-items:flex-start;gap:14px}
 .mr-auto-t{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
-.mr-auto-t b{font-size:var(--fs-3);font-weight:600}
+.mr-auto-t b{font-size:var(--fs-3);font-weight:500}
 .mr-auto-t .d,.mr-check .d{font-size:var(--fs-label);line-height:1.45;color:var(--text-2)}
 .mr-provs{display:flex;flex-wrap:wrap;gap:6px}
 .mr-prov{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-1);padding:4px 10px;border-radius:var(--r-pill);border:.5px solid var(--border);background:var(--card);color:var(--text-2)}
@@ -2064,7 +2070,7 @@ b,strong{font-weight:560}
 .mr-row{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-top:.5px solid var(--border)}
 .mr-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .mr-name{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
-.mr-name b{font-size:var(--fs-chat);font-weight:600}
+.mr-name b{font-size:var(--fs-chat);font-weight:500}
 .mr-name .api-badge{margin-left:0;order:0}
 .mr-meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:var(--fs-1);color:var(--text-3)}
 .mr-test{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:var(--fs-1)}
@@ -2438,7 +2444,9 @@ b,strong{font-weight:560}
 .art-card{display:flex;align-items:center;gap:12px;width:100%;max-width:440px;margin:12px 0;padding:10px 14px 10px 10px;border-radius:var(--r-card);border:.5px solid var(--border-strong);background:var(--card);text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .1s}
 .art-card:hover{border-color:var(--text-3);box-shadow:var(--shadow-input)}
 
-.art-card.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
+/* Thẻ của artifact đang mở: nền xám nhạt và viền đậm hơn một chút (chữ "Đang mở" đã nói rõ). --accent là mực đen ở nền
+   trắng trung tính: viền đen cộng quầng 3px trước đây thành vòng đen dày, nặng nhất trong cả đoạn chat. */
+.art-card.on{border-color:var(--text-3);background:var(--hover);box-shadow:none}
 /* Bản sửa artifact (SEARCH/REPLACE) không áp được: viền và chữ đỏ, kèm nút nhờ viết lại toàn bộ. */
 .art-card-wrap{display:block}
 .art-card.warn{border-color:color-mix(in srgb,#dc2626 45%,var(--border-strong))}
@@ -2460,7 +2468,7 @@ b,strong{font-weight:560}
 /* Cột chat luôn còn ít nhất 420px khi đủ chỗ; khung xem co lại tới 340px rồi mới lấn cột chat. */
 .main{--art-w:max(340px,min(clamp(380px,50%,900px),calc(100% - 420px)))}
 /* Lề của từng phần, không phải padding của .main: % của padding tính theo cả cửa sổ nên cột chat từng hẹp hơn hẳn phần khung xem để lại. */
-.main.has-art>.thread,.main.has-art>.topbar,.main.has-art>.verify-banner{margin-right:var(--art-w)}
+.main.has-art>.thread,.main.has-art>.topbar{margin-right:var(--art-w)}
 .main.has-art .dock{right:var(--art-w)}
 html body .main.has-art .scroll-down{left:calc((100% - var(--art-w)) / 2 - 17px)}
 /* Đang tạo câu trả lời mà người dùng đã kéo lên đọc: nút nổi thành viên thuốc "↓ Đang tạo tiếp…", bấm là về cuối và tự cuộn lại. */
@@ -2494,6 +2502,19 @@ html body .scroll-down.gen{left:50%;translate:-50% 0;width:auto;padding:0 14px 0
   .art-head .art-tabs,.sk-art-head .art-tabs{order:5;margin-right:auto}
   .art-head .art-acts,.sk-art-head .art-acts{order:6;margin-left:auto}
 }
+/* Khung rất hẹp (điện thoại, bảng artifact hẹp nhất trên máy tính): nút Đóng luôn ở cuối hàng tên, Xem trước / Mã
+   cạnh tên; phiên bản và các nút còn lại ở hàng dưới, canh phải. Trước đây cả nhóm nút (44px trên màn cảm ứng) xuống
+   dòng hai lần và nút Đóng đứng riêng một hàng, đầu bảng cao 176px. */
+@container (max-width:480px){
+  .art-head{justify-content:flex-end}
+  .art-head .art-tabs{order:2;margin-right:0}
+  .art-head .art-ver{order:5;margin-right:auto}
+  .art-head .art-acts{display:contents}
+  .art-head :is(.art-acts,.art-slot)>*{order:6}
+  .art-head .art-acts>.art-close{order:3}
+}
+/* Điện thoại: bảng artifact đã phủ toàn màn hình, nút Toàn màn hình không làm gì. */
+@media (max-width:760px){.art-head .art-expand{display:none}}
 .art-body{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--card)}
 .art-frame{width:100%;height:100%;border:0;display:block;background:#fff}
 [data-theme="dark"] .art-frame{background:#fff}
@@ -2515,7 +2536,7 @@ html body .scroll-down.gen{left:50%;translate:-50% 0;width:auto;padding:0 14px 0
 .art-err-inline{font-size:var(--fs-label);color:var(--text-3);padding:12px}
 .art-foot{display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;border-top:.5px solid var(--border)}
 @media (max-width:760px){
-  .main.has-art>.thread,.main.has-art>.topbar,.main.has-art>.verify-banner{margin-right:0}
+  .main.has-art>.thread,.main.has-art>.topbar{margin-right:0}
   .main.has-art .dock{right:0}
   .art-panel,.sk-art{position:fixed;inset:0;width:100%;z-index:var(--z-drawer);border-left:0}
   .art-head,.sk-art-head{padding-left:10px;gap:6px}
@@ -2545,7 +2566,10 @@ html body .scroll-down.gen{left:50%;translate:-50% 0;width:auto;padding:0 14px 0
 .art-tile:hover .art-tile-meta .icon-btn,.art-tile:focus-within .art-tile-meta .icon-btn{opacity:1}
 .art-tile-ic{color:var(--text-3);display:inline-flex;align-items:center;justify-content:center;flex:none}
 /* Thẻ artifact: nút tên là điểm dừng bàn phím (nút Xóa không được nằm lồng trong một nút khác), viền tiêu điểm vẽ quanh cả thẻ. */
-.art-tile-open{all:unset;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+/* Nút block không tự giãn theo khung cha mà rộng bằng chữ: không có max-width thì tên dài tràn ra, bị khung cha cắt cụt
+   mà không có "…" (ellipsis chỉ vẽ khi chính nút tràn). */
+.art-tile-open{all:unset;display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  cursor:pointer}
 .art-tile:has(.art-tile-open:focus-visible),.pl-row2:has(.art-tile-open:focus-visible),.out-card:has(.art-tile-open:focus-visible){outline:2px solid var(--link);outline-offset:2px}
 
 @media (hover:none){.art-tile-meta .icon-btn{opacity:1}}
@@ -3319,6 +3343,9 @@ button.tk-pill:hover{color:var(--text)}
     animation:fadeIn var(--side-t) var(--ds-ease) both}
   [data-theme="dark"] :is(.side-scrim,.side-scrim-out){background:rgba(0,0,0,.6)}
   .side-scrim-out{pointer-events:none;animation:fadeOut var(--side-t) var(--ds-ease) both}
+  /* Giảm chuyển động ở hệ điều hành tắt mọi animation (lớp syn-over), nên bản sao không tự mờ đi mà đứng tối
+     320ms sau khi ngăn kéo đã đóng ngay: bỏ hẳn bản sao. */
+  @media (prefers-reduced-motion:reduce){.side-scrim-out{display:none}}
   /* Hộp thoại phải nằm trên bảng nổi (z-index 65) khi thanh bên đang mở. */
   .overlay{z-index:var(--z-overlay)}
 }
@@ -3570,7 +3597,9 @@ button.bn-box{display:grid;place-items:center;padding:0;cursor:pointer;color:#ff
 [data-theme="dark"]{--bn-bg:#161616;--bn-node:#9a9893;--bn-node-ghost:#5c5b57;--bn-node-tag:#7f977f;--bn-accent:#a596f2;--bn-line:#3a3a38;--bn-text:#d7d5ce}
 
 /* khung: thanh trên · cột khám phá · vùng chính · cột liên kết */
-.bw{--bw-top:52px;--bw-tint:color-mix(in srgb,var(--text) 4%,transparent);--bw-tint-2:color-mix(in srgb,var(--text) 7%,transparent);--bw-on:color-mix(in srgb,var(--bn-accent) 11%,transparent);--bw-ring:color-mix(in srgb,var(--bn-accent) 18%,transparent);flex:1;min-height:0;display:grid;grid-template-columns:256px minmax(0,1fr) 304px;grid-template-rows:var(--bw-top) minmax(0,1fr);grid-template-areas:"top top top" "left main right";background:var(--bg);position:relative}
+/* Hàng thanh trên: 52px dưới khoảng hạ (--hdr-c - 26px) để nút ở đường tâm của logo thanh bên như các trang khác;
+   ≤ 860px đặt lại bên dưới. */
+.bw{--bw-top:calc(var(--hdr-c) + 26px);--bw-tint:color-mix(in srgb,var(--text) 4%,transparent);--bw-tint-2:color-mix(in srgb,var(--text) 7%,transparent);--bw-on:color-mix(in srgb,var(--bn-accent) 11%,transparent);--bw-ring:color-mix(in srgb,var(--bn-accent) 18%,transparent);flex:1;min-height:0;display:grid;grid-template-columns:256px minmax(0,1fr) 304px;grid-template-rows:var(--bw-top) minmax(0,1fr);grid-template-areas:"top top top" "left main right";background:var(--bg);position:relative}
 .bw:not(:has(.bw-right)),.bw.no-right{grid-template-columns:256px minmax(0,1fr) 0}
 .bw.no-right .bw-right{display:none}
 .bw-rt.on{color:var(--text);background:var(--bw-tint)}
@@ -3578,7 +3607,7 @@ button.bn-box{display:grid;place-items:center;padding:0;cursor:pointer;color:#ff
 
 /* thanh trên */
 .bw-brand svg{color:var(--text-2);flex:none}
-.bw-brand b{font-size:var(--fs-3);font-weight:600;letter-spacing:-.01em}
+.bw-brand b{font-size:var(--fs-3);font-weight:500;letter-spacing:-.01em}
 .bw-nav .icon-btn{width:28px;height:28px}
 .bw-views button{height:26px;padding:0 13px;border-radius:var(--r-pill);font-size:var(--fs-label);font-weight:500;color:var(--text-2);white-space:nowrap;transition:background .15s,color .15s,box-shadow .15s}
 .bw-views button.on{background:var(--card);color:var(--text);box-shadow:0 0 0 .5px var(--border-strong),0 1px 2px rgba(0,0,0,.06)}
@@ -3600,7 +3629,7 @@ button.bn-box{display:grid;place-items:center;padding:0;cursor:pointer;color:#ff
 @container bwtop (max-width:860px){.bw-brand b,.bw-find kbd{display:none}.bw-views button{padding:0 10px}}
 
 /* cột khám phá bên trái */
-.bw-grp-h>button:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:6px;height:100%;padding:0 6px;border-radius:var(--r-pill);font-size:var(--fs-1);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);text-align:left}
+.bw-grp-h>button:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:6px;height:100%;padding:0 6px;border-radius:var(--r-pill);font-size:var(--fs-1);font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);text-align:left}
 .bw-grp-h>button:first-child>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bw-grp-h svg{flex:none;transition:transform .15s}
 .bw-grp-h [aria-expanded="true"]>svg{transform:rotate(90deg)}
@@ -3610,7 +3639,7 @@ button.bn-box{display:grid;place-items:center;padding:0;cursor:pointer;color:#ff
 
 /* vùng chính */
 .bw-count span{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap}
-.bw-count b{font-weight:600;color:var(--text-2);font-variant-numeric:tabular-nums}
+.bw-count b{font-weight:500;color:var(--text-2);font-variant-numeric:tabular-nums}
 
 /* ghi chú: đường dẫn, thao tác, tiêu đề, thuộc tính, nội dung */
 .bw-reader .bn-note{display:block;max-width:720px;margin:0 auto;padding:0;max-height:none;overflow:visible;background:none;border-radius:0;box-shadow:none}
@@ -3712,7 +3741,7 @@ button.bn-box{display:grid;place-items:center;padding:0;cursor:pointer;color:#ff
 .bw .bn-table tr:last-child td{border-bottom:0}
 .bw .bn-table td .bn-link{text-decoration:none}
 .bw .bn-table td .bn-link:hover{text-decoration:underline}
-.bw-activity h3{margin:0;padding-bottom:8px;border-bottom:.5px solid var(--border);font-size:var(--fs-1);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.bw-activity h3{margin:0;padding-bottom:8px;border-bottom:.5px solid var(--border);font-size:var(--fs-1);font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
 .bw-activity ol{margin:0;padding:0;list-style:none}
 .bw-act time{padding-top:4px;font-size:var(--fs-1);color:var(--text-3);font-variant-numeric:tabular-nums}
 
@@ -3798,7 +3827,7 @@ button.bn-box{display:grid;place-items:center;padding:0;cursor:pointer;color:#ff
 .bh-seg button.on{color:var(--text);font-weight:520}
 .bh-acts{margin-left:auto;display:flex;gap:2px;flex:none}
 .ext-hero b{font-size:15px;font-weight:600}
-.ext-step b{font-size:var(--fs-chat);font-weight:600}
+.ext-step b{font-size:var(--fs-chat);font-weight:500}
 .ext-step p{margin:4px 0 10px;color:var(--text-2);font-size:var(--fs-2);line-height:1.55}
 .ext-step ol{margin:6px 0 0;padding-left:18px;list-style:decimal;color:var(--text-2);font-size:var(--fs-2);line-height:1.75}
 .ext-step code,.ext-try code{font-size:var(--fs-1);background:var(--hover);padding:1px 5px;border-radius:var(--r-key);overflow-wrap:anywhere}
@@ -4328,6 +4357,9 @@ html body .sk-user .sk-txt{background:color-mix(in srgb,var(--ds-inv-fg,#fff) 22
 @media (prefers-reduced-motion:reduce){.sk-txt,.sk-blk,.sk-sheen,.sk-line::after{animation:none}}
 }
 @layer syn-over{
+/* Màn cảm ứng không có bàn phím (điện thoại, máy tính bảng): bỏ gợi ý phím tắt (⌘U, ⇧⌘,, ⌘ Enter…) và mục Phím tắt.
+   Ở lớp này vì mục menu có display riêng với độ ưu tiên cao hơn. */
+@media (hover:none) and (pointer:coarse){.kbd-hint,.kbd-only,.pal-k,.pal-foot,.sy-kbd{display:none}}
 /* B5: khai báo trước đây mang !important chỉ để thắng thứ tự. Lớp syn-over đứng sau syn nên các luật này thắng mọi luật thường của syn bất kể specificity; giữa chúng với nhau vẫn theo specificity rồi thứ tự. Sửa một luật ở trên thì tìm cùng selector ở đây. */
 @media (prefers-reduced-motion:reduce){
 .mk *,.lk *{animation:none;transition:none}
