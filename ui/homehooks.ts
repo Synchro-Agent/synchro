@@ -35,6 +35,36 @@ export function usePageSetup(boot: BootData | null | undefined) {
     // Mặc định bằng cột chat của Claude (48rem = 768px); Vừa / Rộng cho màn hình lớn.
     r.style.setProperty("--thread-w", { Narrow: "768px", Medium: "880px", Wide: "1040px" }[width] ?? "768px");
   }, [motion, font, uiFont, size, width]);
+  useEffect(() => {
+    const r = document.documentElement;
+    // Máy ít bộ nhớ (trình duyệt chỉ báo tới 8 GB, Safari / Firefox không báo): bỏ các lớp mờ và hiệu ứng tốn kém.
+    const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+    if (mem !== undefined && mem <= 4) r.dataset.perf = "lite";
+    // Vòng lặp trang trí dừng khi không ai nhìn (globals.css, html[data-away]). Tiêu điểm vào iframe cùng trang (xem
+    // trước artifact, Levitate) không phải đi vắng: người dùng vẫn làm việc ngay đây. Lúc blur, activeElement có thể
+    // chưa chuyển sang iframe, nên đợi một nhịp rồi mới đọc.
+    let poll: ReturnType<typeof setInterval> | undefined;
+    const set = (away: boolean) => {
+      clearInterval(poll);
+      if (!away) { delete r.dataset.away; return; }
+      r.dataset.away = "";
+      // Quay lại bằng cú bấm thẳng vào iframe thì cửa sổ này không nhận sự kiện focus: hỏi lại mỗi giây lúc vắng.
+      poll = setInterval(() => { if (!document.hidden && document.hasFocus()) set(false); }, 1000);
+    };
+    const blur = () => setTimeout(() => set(!document.hasFocus() && document.activeElement?.tagName !== "IFRAME"), 0);
+    const focus = () => set(false);
+    const vis = () => set(document.hidden);
+    set(document.hidden);
+    window.addEventListener("blur", blur);
+    window.addEventListener("focus", focus);
+    document.addEventListener("visibilitychange", vis);
+    return () => {
+      clearInterval(poll);
+      window.removeEventListener("blur", blur);
+      window.removeEventListener("focus", focus);
+      document.removeEventListener("visibilitychange", vis);
+    };
+  }, []);
   // Gợi ý khi rê chuột tự lật xuống dưới / canh theo mép khi sát mép màn hình hay mép khung (tips.ts).
   useEffect(() => installTips(), []);
   useEffect(() => installFloatFit(), []);
