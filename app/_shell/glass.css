@@ -211,8 +211,10 @@ html body :is(.modal,.toast){--sy-dy:12px;animation-duration:var(--sy-dur-pop)}
 .model>.icon-btn:hover{background:var(--hover)}
 
 /* ---- press feedback (visible on light glass too) ---- */
-/* Rê chuột nhạt hơn mục đang chọn rõ ràng (rê .04 / chọn .072, tối .045 / .09): hai trạng thái không lẫn vào nhau. */
-:root{--row-hover:rgba(0,0,0,.04);--row-press:rgba(0,0,0,.13);--row-active:rgba(0,0,0,.072)}
+/* Rê chuột nhạt hơn mục đang chọn rõ ràng (rê .058 / chọn .088, tối .045 / .09): hai trạng thái không lẫn vào nhau.
+   Giao diện sáng đậm hơn tối một chút: cùng một độ phủ, sắc xám trên tấm thanh bên gần trắng khó thấy hơn hẳn sắc
+   sáng trên nền tối, nên rê chuột ở hai giao diện trông như nhau. */
+:root{--row-hover:rgba(0,0,0,.058);--row-press:rgba(0,0,0,.13);--row-active:rgba(0,0,0,.088)}
 [data-theme="dark"]{--row-hover:rgba(255,255,255,.045);--row-press:rgba(255,255,255,.14);
   --row-active:rgba(255,255,255,.09)}
 /* Rê chuột chỉ là sắc trung tính: đến nhanh (--sy-hover-in), đi chậm (--sy-hover-out) nên sắc như lướt theo sau con
