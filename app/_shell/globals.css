@@ -2504,14 +2504,15 @@ html body .scroll-down.gen{left:50%;translate:-50% 0;width:auto;padding:0 14px 0
 }
 /* Khung rất hẹp (điện thoại, bảng artifact hẹp nhất trên máy tính): nút Đóng luôn ở cuối hàng tên, Xem trước / Mã
    cạnh tên; phiên bản và các nút còn lại ở hàng dưới, canh phải. Trước đây cả nhóm nút (44px trên màn cảm ứng) xuống
-   dòng hai lần và nút Đóng đứng riêng một hàng, đầu bảng cao 176px. */
+   dòng hai lần và nút Đóng đứng riêng một hàng, đầu bảng cao 176px. Khung chờ xếp y hệt (khối nút cuối là nút Đóng)
+   để đầu bảng không đổi cao khi khung thật thay vào. */
 @container (max-width:480px){
-  .art-head{justify-content:flex-end}
-  .art-head .art-tabs{order:2;margin-right:0}
+  .art-head,.sk-art-head{justify-content:flex-end}
+  .art-head .art-tabs,.sk-art-head .art-tabs{order:2;margin-right:0}
   .art-head .art-ver{order:5;margin-right:auto}
-  .art-head .art-acts{display:contents}
-  .art-head :is(.art-acts,.art-slot)>*{order:6}
-  .art-head .art-acts>.art-close{order:3}
+  .art-head .art-acts,.sk-art-head .art-acts{display:contents}
+  .art-head :is(.art-acts,.art-slot)>*,.sk-art-head .art-acts>*{order:6}
+  .art-head .art-acts>.art-close,.sk-art-head .art-acts>:last-child{order:3}
 }
 /* Điện thoại: bảng artifact đã phủ toàn màn hình, nút Toàn màn hình không làm gì. */
 @media (max-width:760px){.art-head .art-expand{display:none}}
