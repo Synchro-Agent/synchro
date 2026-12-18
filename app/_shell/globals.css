@@ -4287,15 +4287,14 @@ html[data-motion="reduced"] .toast.back{display:none}
 @media (prefers-reduced-motion:reduce){.toast.back{display:none}}
 /* Ô soạn tin, lời chào, sương nền, chân trời khi giảm chuyển động. Luật tắt chung ở trên (*) không chạm ::before /
    ::after, nên lớp giả có hoạt ảnh được tắt riêng ở đây. Viền ngọc trai vẫn hiện dần nhưng không quét, không có ánh
-   sáng theo con trỏ; lời chào hiện bằng độ mờ 120ms, không vệt sáng; sương và chân trời đứng yên (dải thở tắt hẳn vì
+   sáng theo con trỏ; lời chào hiện bằng độ mờ 120ms; sương và chân trời đứng yên (dải thở tắt hẳn vì
    hoạt ảnh của nó đã bị tắt). Nút Dừng giữ cung ngọc trai đứng yên. */
 @media (prefers-reduced-motion:reduce){
 body::before,body::after,.sy-rim::before{animation:none}
 .sy-rim::after{display:none}
 .sy-word{animation:sy-fade var(--sy-dur-0) linear}
 }
-html[data-motion="reduced"] :is(body,.sy-rim)::before,html[data-motion="reduced"] body::after,
-  html[data-motion="reduced"] .sy-glint{animation:none}
+html[data-motion="reduced"] :is(body,.sy-rim)::before,html[data-motion="reduced"] body::after{animation:none}
 html[data-motion="reduced"] .sy-rim::after{display:none}
 html[data-motion="reduced"] .sy-word{animation:sy-fade var(--sy-dur-0) linear}
 /* Máy ít bộ nhớ (html[data-perf=lite]): sương không hiện dần, lời chào nổi lên không làm mờ, không có dải thở. */

@@ -1122,15 +1122,17 @@ function greeting(call: string): [string, string] {
   return ["Tối rồi, mọi thứ thế nào?", ""];
 }
 
-// Lời chào hiện từng chữ: mỗi chữ nổi lên từ mờ, rồi một vệt sáng lướt qua chữ một lần (synchro-ds.css, .sy-word).
-// Dấu cách vẫn là nút chữ thật giữa các chữ, nên FitLine đo và xuống dòng như cũ. Chữ đã dịch bằng tr và đánh dấu
-// data-notr: bộ dịch cả trang dịch từng nút chữ, cắt thành từng chữ thì nó không còn thấy cả câu để dịch.
+// Lời chào hiện từng chữ: mỗi chữ nổi lên từ mờ (synchro-ds.css, .sy-word). Chỉ sáu chữ đầu của cả dòng được làm mờ
+// (filter là hoạt ảnh đắt, ngoại lệ chỉ cho tới sáu chữ): chữ thứ bảy trở đi (lời chào dài cộng tên gọi nhiều chữ) chỉ
+// nổi lên (.nb). Dấu cách vẫn là nút chữ thật giữa các chữ, nên FitLine đo và xuống dòng như cũ. Chữ đã dịch bằng tr
+// và đánh dấu data-notr: bộ dịch cả trang dịch từng nút chữ, cắt thành từng chữ thì nó không còn thấy cả câu để dịch.
 // Khóa theo chính chữ: chữ đổi (lời chào nạp xong, đổi ngôn ngữ) thì chữ mới hiện lại từ đầu.
+const BLUR_WORDS = 6;
 function Words({ text, from = 0 }: { text: string; from?: number }) {
   return text.split(" ").filter(Boolean).map((w, i) => (
     <Fragment key={`${i}-${w}`}>{i > 0 && " "}
-      <span className="sy-word" data-notr style={{ "--i": Math.min(from + i, 5) } as React.CSSProperties}>
-        <span className="sy-glint">{w}</span></span></Fragment>));
+      <span className={`sy-word${from + i >= BLUR_WORDS ? " nb" : ""}`} data-notr
+        style={{ "--i": Math.min(from + i, BLUR_WORDS - 1) } as React.CSSProperties}>{w}</span></Fragment>));
 }
 
 // Lời chào luôn một dòng như khung chờ lúc mở app (.boot-greet một dòng, ui/skeleton.tsx): câu dài (lời chào lúc khuya, bản tiếng Anh, tên dài)
