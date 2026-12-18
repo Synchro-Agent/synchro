@@ -1714,4 +1714,7 @@ html body :is(.menu-item,.chat-item,.sidebar .nav-item):not(.auth-root *):focus-
 }
 @media (prefers-reduced-motion:reduce){.sy-casc>*{animation:sy-fade var(--sy-dur-0) linear backwards}}
 html[data-motion="reduced"] .sy-casc>*{animation:sy-fade var(--sy-dur-0) linear backwards}
+/* Trong lúc giao diện mới loang ra (html[data-vt=theme], ui/motion.ts): màu đổi ngay, không chuyển dần, nên phần
+   trong vòng tròn đã đúng màu mới chứ không đang chuyển dở. */
+html[data-vt="theme"] :is(*,*::before,*::after){transition:none}
 }
