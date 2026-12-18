@@ -893,9 +893,12 @@ html body .sy-settings .s-item>svg,html body .sy-settings .s-item>span:first-chi
 .sy-settings .s-item.on{font-weight:500}
 html body .sy-settings .s-item.on svg{color:var(--ds-inv-fg)}
 html body .sy-settings .s-body{flex:1;min-width:0;overflow-y:auto;background:var(--ds-bg);animation:none}
-/* Đổi mục: các khối của phần thân nổi lên lần lượt, 40ms một khối, chậm nhất 160ms. */
-html body .sy-settings .s-body>*:not(.sy-sbody-h){animation:ds-in var(--sy-dur-pop) var(--sy-ease-out) backwards;
+/* Đổi mục: các khối của phần thân nổi lên lần lượt, 40ms một khối, chậm nhất 160ms. Khối bắt đầu từ độ mờ .3 chứ
+   không từ trong suốt: phần thân cũ đã rời trang ngay lúc bấm, khối mới trong suốt thì giữa hai mục là một khung
+   trắng chừng 100ms. */
+html body .sy-settings .s-body>*:not(.sy-sbody-h){animation:sy-sec-in var(--sy-dur-pop) var(--sy-ease-out) backwards;
   animation-delay:min(calc((sibling-index() - 2) * var(--sy-stagger-sec)),var(--sy-stagger-max))}
+@keyframes sy-sec-in{from{opacity:.3;transform:translateY(6px)}}
 html body .sy-sbody-h{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:16px;height:64px;margin:0 -32px 8px;
   background:var(--ds-bg)}
 html body .sy-sbody-h h2{letter-spacing:-.01em;color:var(--ds-ink)}
