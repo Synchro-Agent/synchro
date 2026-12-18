@@ -142,7 +142,10 @@ const DockMixer = lazyView(() => import("./mixer").then((m) => m.DockMixer), () 
   <button className="cx-pill" aria-label={tr("Bàn trộn ngữ cảnh")} data-tip={tr("Ngữ cảnh gửi cho model")}>
     <I.Gauge size={15} /><span data-notr>…</span></button></div>);
 const ProjectPage = lazyView(() => import("./projects").then((m) => m.ProjectPage));
-const Studio = lazyView(() => import("./studio").then((m) => m.Studio), null);
+// Khung chờ đúng cỡ sân khấu Tạo mới (section.st-wait, synchro-ds.css): không có nó thì hàng lọc bên dưới hiện ngay
+// dưới tiêu đề rồi tụt xuống chừng 430px khi sân khấu tải xong.
+const Studio = lazyView(() => import("./studio").then((m) => m.Studio),
+  <section className="st st-wait" aria-hidden="true" />);
 // Chip thư mục, mục của menu + và menu Plugins chỉ có trong Synchro Desktop: trình duyệt thường không tải mã và CSS
 // của chúng; trong app thì tải sẵn ngay khi biết đang chạy trong desktop (useDesk), menu mở ra là có ngay.
 const FolderChips = lazyView(() => import("./desktop/folderchips").then((m) => m.FolderChips), null);
@@ -178,7 +181,7 @@ const IntroFilm = lazyView(() => import("./introfilm").then((m) => m.IntroFilm),
 // Khách chưa đăng nhập lần nào: tải sẵn màn hình đăng nhập ngay từ đầu.
 if (typeof document !== "undefined" && !document.documentElement.dataset.sess) AuthComponent.preload();
 const PRELOAD: Partial<Record<View, () => void>> = {
-  artifacts: ArtifactsGallery.preload, speech: SpeechView.preload,
+  artifacts: () => { ArtifactsGallery.preload(); Studio.preload(); }, speech: SpeechView.preload,
   brain: BrainWorkspace.preload, autopilot: AutopilotPage.preload, customize: CustomizePage.preload,
   projects: ProjectsPage.preload,
 };
