@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import * as I from "./icons";
 import { Avatar } from "./avatar";
@@ -1106,6 +1106,17 @@ function greeting(call: string): [string, string] {
   if (h < 14) return ["Chào buổi trưa", n];
   if (h < 18) return ["Chiều tốt lành", n];
   return ["Tối rồi, mọi thứ thế nào?", ""];
+}
+
+// Lời chào hiện từng chữ: mỗi chữ nổi lên từ mờ, rồi một vệt sáng lướt qua chữ một lần (synchro-ds.css, .sy-word).
+// Dấu cách vẫn là nút chữ thật giữa các chữ, nên FitLine đo và xuống dòng như cũ. Chữ đã dịch bằng tr và đánh dấu
+// data-notr: bộ dịch cả trang dịch từng nút chữ, cắt thành từng chữ thì nó không còn thấy cả câu để dịch.
+// Khóa theo chính chữ: chữ đổi (lời chào nạp xong, đổi ngôn ngữ) thì chữ mới hiện lại từ đầu.
+function Words({ text, from = 0 }: { text: string; from?: number }) {
+  return text.split(" ").filter(Boolean).map((w, i) => (
+    <Fragment key={`${i}-${w}`}>{i > 0 && " "}
+      <span className="sy-word" data-notr style={{ "--i": Math.min(from + i, 5) } as React.CSSProperties}>
+        <span className="sy-glint">{w}</span></span></Fragment>));
 }
 
 // Lời chào luôn một dòng như khung chờ lúc mở app (.boot-greet một dòng, ui/skeleton.tsx): câu dài (lời chào lúc khuya, bản tiếng Anh, tên dài)
@@ -3012,7 +3023,10 @@ export default function Home({ boot }: { boot?: BootData | null }) {
           <div className="hero" key={String(incog)}>
             <div className="hero-col">
             <div className="hero-date" data-notr>{new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })}</div>
-            <h1 className="greeting">{incog && <I.Ghost size={26} />}<FitLine className="greet-t">{incog ? "Đoạn chat ẩn danh" : <>{greet[0]}{greet[1] && <>, <span data-notr>{greet[1]}</span></>}</>}</FitLine></h1>
+            <h1 className="greeting">{incog && <I.Ghost size={26} />}<FitLine className="greet-t">{incog
+              ? <Words text={tr("Đoạn chat ẩn danh")} />
+              : <><Words text={tr(greet[0])} />{greet[1]
+                && <>, <Words text={greet[1]} from={greet[0].split(" ").length} /></>}</>}</FitLine></h1>
             {models.loaded && !models.providers.length && (!model || modelsSettled()) && (
               <section className="ob-card" aria-labelledby="ob-t">
                 <b id="ob-t">Kết nối gói AI của bạn để bắt đầu</b>

@@ -459,8 +459,27 @@ html body .hero{align-items:center;justify-content:center;padding:0 24px 13vh}
 .hero-date::first-letter{text-transform:uppercase}
 html body .hero .greeting{justify-content:flex-start;gap:14px;margin:0 0 20px;font-size:30px;line-height:1.12;letter-spacing:-.045em;color:var(--ds-ink)}
 .greet-t{min-width:0}
+/* Lời chào hiện từng chữ (ui/home.tsx, Words): mỗi chữ nổi 8px từ mờ (blur 5px), cách nhau 70ms, rồi một vệt sáng
+   ngọc trai lướt qua chữ một lần. Ngoại lệ duy nhất được làm động filter: ≤ 6 chữ, 700ms một lần, không dưới lớp kính
+   nào. Chữ chỉ trong suốt trong lúc vệt sáng chạy (khung cuối của hoạt ảnh trả về màu mực), nên chọn chữ, chép và
+   chế độ màu tương phản cao vẫn thấy chữ mực; đệm dọc .14em để dấu chồng (ổ, ầ, ữ) nằm trong vùng được tô. */
+.hero .greeting{animation:none}
+.hero .greeting>svg{animation:rise .6s var(--sy-ease-out) backwards}
+.sy-word{display:inline-block;animation:sy-word .7s var(--sy-ease-out) backwards;
+  animation-delay:calc(120ms + var(--i,0) * 70ms)}
+@keyframes sy-word{from{opacity:0;transform:translateY(8px);filter:blur(5px)}}
+.sy-glint{display:inline-block;padding-block:.14em;margin-block:-.14em;color:var(--ds-ink);
+  background:linear-gradient(100deg,var(--ds-ink) 0 38%,color-mix(in oklab,var(--sy-p1) 70%,var(--ds-ink)) 46%,
+    color-mix(in oklab,var(--sy-p2) 65%,var(--ds-ink)) 52%,var(--ds-ink) 60% 100%) 100% 0/250% 100% no-repeat;
+  -webkit-background-clip:text;background-clip:text;
+  animation:sy-glint 1.6s var(--sy-ease-out) backwards;animation-delay:calc(700ms + var(--i,0) * 70ms)}
+@keyframes sy-glint{from{background-position:100% 0;color:transparent}99.9%{background-position:0 0;color:transparent}}
+@media (forced-colors:active){.sy-glint{background:none;animation:none}}
 html body .hero .composer{width:100%}
-.hero-quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;animation:rise .55s .12s var(--ease) backwards}
+.hero-quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+/* Lối tắt hiện lần lượt sau ô soạn tin, cách nhau 50ms; trình duyệt chưa có sibling-index() thì hiện cùng lúc. */
+.hero-quick>*{animation:rise .55s var(--sy-ease-out) backwards;animation-delay:.2s;
+  animation-delay:calc(.2s + (sibling-index() - 1) * 50ms)}
 .hero-chip{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 14px 0 11px;border-radius:var(--r-pill);font-size:var(--fs-2);font-weight:460;color:var(--ds-ink-2);
   box-shadow:inset 0 0 0 1px var(--ds-line-2);background:color-mix(in srgb,var(--ds-plate) 55%,transparent);
   transition:background-color var(--ds-fast),color var(--ds-fast),box-shadow var(--ds-fast)}
