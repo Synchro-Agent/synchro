@@ -4214,10 +4214,10 @@ html body .lat-bar .group{grid-auto-columns:auto;max-width:100%;min-width:0}
 /* ---- Khung chờ đúng kích thước (ui/skeleton.tsx): chữ giả là khoảng trắng em mang chiều cao dòng thật, nền ánh
    chạy chậm. ----
    Ánh sáng: một dải chéo trắng ngả xanh ngọc trai (--sy-sk-band) lướt qua mỗi 1,6s theo đường hình sin. Khối (ô, thẻ,
-   ảnh đang chờ) chạy dải ở ::after bằng transform (chỉ ghép lớp, không vẽ lại); chữ giả là chữ nội dòng có thể xuống
-   dòng nên dải vẫn là nền chạy (background-position). Hàng trong danh sách lệch nhau 120ms (--sk-d) để ánh sáng chạy
-   dọc xuống danh sách. */
-.sk-txt,.sk-line::after{
+   ảnh đang chờ, dòng giả .sk-line: vạch xám ở ::before, dải ở ::after) chạy dải bằng transform (chỉ ghép lớp, không
+   vẽ lại); chữ giả .sk-txt là chữ nội dòng có thể xuống dòng nên dải vẫn là nền chạy (background-position). Hàng
+   trong danh sách lệch nhau 120ms (--sk-d) để ánh sáng chạy dọc xuống danh sách. */
+.sk-txt{
   background:linear-gradient(100deg,var(--hover) 35%,var(--sy-sk-band) 50%,var(--hover) 65%) var(--hover);
   background-size:300% 100%;animation:sy-sk-pos var(--sy-sk-t) var(--sy-ease-sine) var(--sk-d,0s) infinite}
 @keyframes sy-sk-pos{from{background-position:100% 0}to{background-position:0 0}}
@@ -4234,8 +4234,12 @@ html body .lat-bar .group{grid-auto-columns:auto;max-width:100%;min-width:0}
 :is(.sk-list,.boot-rows,.boot-nav,.sk-ai>p,.art-grid)>:nth-child(4n+4){--sk-d:360ms}
 .sk-txt{border-radius:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone;user-select:none;pointer-events:none}
 :where(.sk-blk){display:inline-block;flex:none;border-radius:8px}
-.sk-line{display:block;position:relative;color:transparent;user-select:none;max-width:100%}
-.sk-line::after{content:"";position:absolute;inset:20% 0;border-radius:6px}
+.sk-line{display:block;position:relative;color:transparent;user-select:none;max-width:100%;overflow:hidden;
+  isolation:isolate}
+.sk-line::before{content:"";position:absolute;inset:20% 0;border-radius:6px;background:var(--hover)}
+.sk-line::after{content:"";position:absolute;inset:20% 0;z-index:1;border-radius:6px;pointer-events:none;
+  background:linear-gradient(100deg,transparent 30%,var(--sy-sk-band) 50%,transparent 70%);transform:translateX(-100%);
+  animation:sy-sk-band var(--sy-sk-t) var(--sy-ease-sine) var(--sk-d,0s) infinite}
 .sk-chat{cursor:default}
 .sk-chat .sk-txt{opacity:.9}
 html body .sk-user .sk-txt{background:color-mix(in srgb,var(--ds-inv-fg,#fff) 22%,transparent);animation:none}
@@ -4261,8 +4265,10 @@ html body .sk-user .sk-txt{background:color-mix(in srgb,var(--ds-inv-fg,#fff) 22
 .mk *,.lk *{animation:none;transition:none}
 }
 html[data-motion="reduced"] :is(.mk,.lk) *{animation:none;transition:none}
+/* Cả lớp giả: vòng quay, sóng lan và quầng sáng vẽ ở ::before / ::after (chấm đang chạy của Autopilot, quầng của
+   mức nỗ lực…) cũng phải dừng. */
 @media (prefers-reduced-motion:reduce){
-*{animation:none;transition:none}
+*,*::before,*::after{animation:none;transition:none}
 }
 .ghost-on{background:var(--active)}
 .like-on{color:var(--text)}
@@ -4317,10 +4323,11 @@ html[data-away] *,html[data-away] *::before,html[data-away] *::after{animation-p
 html[data-away] .sy-timer{animation-play-state:running}
 /* Dưới lớp che mờ (hộp thoại, ngăn kéo điện thoại làm phần chính inert) mọi thứ cũng dừng: lớp mờ toàn màn hình phủ
    lên một vòng lặp đang chạy thì phải làm mờ lại mỗi khung hình. Hộp thoại nằm trong .app thì nó và lớp che của nó
-   vẫn chạy. */
+   vẫn chạy. Lớp thả tệp (.drop, mờ cả màn hình khi kéo tệp vào trang) cũng vậy. */
 html:has(.overlay) .app *:not(.overlay,.overlay *),html:has(.overlay) .app *:not(.overlay,.overlay *)::before,
 html:has(.overlay) .app *:not(.overlay,.overlay *)::after,.app>main[inert] *,.app>main[inert] *::before,
-.app>main[inert] *::after{animation-play-state:paused}
+.app>main[inert] *::after,.app:has(>.drop) *:not(.drop,.drop *),.app:has(>.drop) *:not(.drop,.drop *)::before,
+.app:has(>.drop) *:not(.drop,.drop *)::after{animation-play-state:paused}
 .pj-tg .sec-chev{opacity:1}
 .model-sub.out{animation:none}
 .cb-diff{padding:8px 0}
