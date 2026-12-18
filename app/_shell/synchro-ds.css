@@ -1484,6 +1484,13 @@ html[data-vt="space"]::view-transition-group(sy-composer){animation-duration:var
   animation-timing-function:var(--sy-ease-soft)}
 @keyframes sy-vt-out{to{opacity:0}}
 @keyframes sy-vt-in{from{opacity:0;transform:translateY(6px)}}
+/* Điện thoại: bấm một mục trong ngăn kéo vừa đổi không gian vừa đóng ngăn kéo. Lớp có tên luôn nằm trên gốc, nên
+   ngăn kéo (đặc, không kính) cũng mang tên riêng, hiện thẳng ảnh sống không hoạt ảnh của cảnh chuyển, để vẫn nằm trên
+   phần chính đang hiện dần trong lúc trượt ra. */
+@media (max-width:860px){html[data-vt="space"] .app>aside.sidebar{view-transition-name:sy-side}}
+html[data-vt="space"]::view-transition-group(sy-side){animation:none}
+html[data-vt="space"]::view-transition-old(sy-side){display:none}
+html[data-vt="space"]::view-transition-new(sy-side){animation:none}
 /* Đổi giao diện: ảnh cũ đứng yên bên dưới, giao diện mới (đang sống) lộ ra theo vòng tròn lớn dần từ chỗ bấm (--vx,
    --vy, bán kính tới góc xa nhất --vr đặt ở motion.ts). */
 html[data-vt="theme"]::view-transition-old(root){animation:none}
