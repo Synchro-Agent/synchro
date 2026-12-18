@@ -645,6 +645,13 @@ const Composer = memo(function Composer(p: {
     if (k === "conn" || k === "access") void loadCx();
   };
   const openSub = (k: NonNullable<typeof sub>) => (sub === k ? setSub(null) : showSub(k));
+  // Mở menu + là nạp sẵn danh sách skill và connector: rê tới "Skill & Connectors" thì menu con có ngay danh sách,
+  // không hiện vòng chờ rồi nhảy lên và cao ra khi danh sách về.
+  useEffect(() => {
+    if (!menu) return;
+    if (perms?.features.skills !== false) void loadSkl();
+    if (perms?.features.connectors !== false) void loadCx();
+  }, [menu]); // eslint-disable-line react-hooks/exhaustive-deps
   // Kỹ năng và Connectors chung một mục (một menu con có hai tab); tài khoản chỉ được dùng một trong hai thì chỉ
   // có tab đó.
   const canSkills = perms?.features.skills !== false, canConn = perms?.features.connectors !== false;
