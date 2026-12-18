@@ -409,6 +409,9 @@ for (const theme of THEMES) for (const size of SIZES) {
   const VISDD = `[...document.querySelectorAll(".main .dd, main .dd")].find((e) => e.checkVisibility())`;
   await step0("speech", async () => {
     await go("speech"); await check("speech");
+    // Công cụ Speech nằm trong nhóm gập dưới mục Speech, chỉ dựng nút khi nhóm mở: mở nhóm (cả khi ngăn kéo đang
+    // đóng, nên bấm bằng mã) rồi mới liệt kê, không thì vòng dưới không đo công cụ nào.
+    await ev(`document.querySelector(".nav-chev:not(.open)")?.click()`); await sleep(450);
     // Tên từng công cụ lấy từ nút ở thanh bên (có cả khi thanh bên đang ẩn), dùng để bấm đúng nút của dải .sp-tabs và đối chiếu tiêu đề trang.
     const tools = await ev(`[...new Map([...document.querySelectorAll('[data-nav^="sp-"]')].filter((b) => b.dataset.nav !== "sp-home").map((b) => [b.dataset.nav, b.textContent.trim()])).entries()]`);
     for (const [t, label] of tools) {

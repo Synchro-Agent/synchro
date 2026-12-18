@@ -81,7 +81,13 @@ for (const v of VIEWS) {
   await ev(FREEZE);
 
   // Trang dự án.
-  const nav = async () => { if (v.mobile) { await click(`document.querySelector(".side-toggle")`); await sleep(500); } return click(`[...document.querySelectorAll(".nav-item")].find((e) => e.textContent.trim().startsWith("Dự án"))`); };
+  // Dưới 860px (máy tính bảng, điện thoại) thanh bên một tấm đóng sẵn: mở nó trước khi bấm mục điều hướng.
+  const nav = async () => {
+    if (await ev(`!!document.querySelector(".app>aside.sidebar.closed")`)) {
+      await click(`document.querySelector(".side-toggle")`); await sleep(500);
+    }
+    return click(`[...document.querySelectorAll(".nav-item")].find((e) => e.textContent.trim().startsWith("Dự án"))`);
+  };
   await nav(); await sleep(1200);
   if (!(await ev(`!!document.querySelector(".pj-gcard")`)) && (await ev(`!!document.querySelector(".pj-slot, .pj-new")`))) {
     await click(`document.querySelector(".pj-slot, .pj-new")`); await sleep(600);
