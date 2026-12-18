@@ -1507,6 +1507,23 @@ html[data-vt="theme"]::view-transition-new(root){animation:sy-reveal var(--sy-du
 .sy-panel-ghost *{animation:none}
 .sy-panel-ghost>:not(header){flex:1;min-height:0;overflow:hidden}
 @keyframes sy-panel-out{70%{opacity:1}to{opacity:0;transform:translateX(calc(100% + 12px))}}
+
+/* ---------------------------------------------------------------- lưới thẻ hiện lần lượt
+   (Dự án, Artifacts, Kho kỹ năng)
+   Lần đầu lưới có thẻ (.sy-casc, ui/cascade.ts gỡ lớp sau đó nên phân trang, lọc không chạy lại): thẻ nổi lên 8px từ cỡ
+   .985 và hiện dần trong 460ms, lần lượt 28ms theo thứ tự đọc, chậm nhất 240ms (lưới 60 thẻ vẫn xong trong ~0,7s). Thứ
+   tự lấy từ vị trí trong lưới (--ci); cùng hoạt ảnh nổi lên với thẻ artifact trong câu trả lời (sy-card-in). Rê
+   chuột giữ nguyên bóng trung tính sẵn có. */
+.sy-casc>*{animation:sy-card-in var(--sy-dur-casc) var(--sy-ease-out) backwards;
+  animation-delay:min(calc(var(--ci,0) * var(--sy-casc-gap)),var(--sy-casc-max))}
+.sy-casc>:nth-child(2){--ci:1}
+.sy-casc>:nth-child(3){--ci:2}
+.sy-casc>:nth-child(4){--ci:3}
+.sy-casc>:nth-child(5){--ci:4}
+.sy-casc>:nth-child(6){--ci:5}
+.sy-casc>:nth-child(7){--ci:6}
+.sy-casc>:nth-child(8){--ci:7}
+.sy-casc>:nth-child(n+9){--ci:8}
 }
 @layer syn-over{
 /* B5: khai báo trước đây mang !important chỉ để thắng thứ tự. Lớp syn-over đứng sau syn nên các luật này thắng mọi luật thường của syn bất kể specificity; giữa chúng với nhau vẫn theo specificity rồi thứ tự. Sửa một luật ở trên thì tìm cùng selector ở đây. */
@@ -1652,4 +1669,6 @@ html body :is(.menu-item,.chat-item,.sidebar .nav-item):not(.auth-root *):focus-
   html[data-motion="reduced"] .app>aside.sidebar.closed{transform:none;opacity:0;
     transition:opacity var(--sy-dur-0) linear,visibility 0s var(--sy-dur-0)}
 }
+@media (prefers-reduced-motion:reduce){.sy-casc>*{animation:sy-fade var(--sy-dur-0) linear backwards}}
+html[data-motion="reduced"] .sy-casc>*{animation:sy-fade var(--sy-dur-0) linear backwards}
 }

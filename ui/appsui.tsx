@@ -11,6 +11,7 @@ import { CommentsPanel, Presence, useLive } from "./collabui";
 import { Menu } from "./ui";
 import { PUBLISHABLE } from "../shared/artifacts";
 import { Spinner } from "./spinner";
+import { useCascade } from "./cascade";
 
 export type AppInfo = { id: string; title: string; type: "html" | "react" | "svg"; visibility: "private" | "org"; conv: string; ident: string; created_at: number; updated_at: number; opens: number; mine: boolean; ownerName: string };
 const api = async <T,>(method: string, url: string, body?: unknown): Promise<T> => {
@@ -91,6 +92,7 @@ export function AppsGallery({ q, say }: { q: string; say: (m: string) => void })
   const [err, setErr] = useState("");
   const load = () => api<{ apps: AppInfo[] }>("GET", "/api/apps").then((r) => setList(r.apps), (e) => setErr(e.message));
   useEffect(() => { load(); }, []);
+  const casc = useCascade(!!list?.length);
   if (err) return <div className="empty"><span>{err}</span></div>;
   if (!list) return <div className="art-grid">{[0, 1, 2].map((i) => <div key={i} className="art-tile sk" />)}</div>;
   const shown = list.filter((a) => (a.title + " " + a.ownerName).toLowerCase().includes(q.toLowerCase()));
@@ -99,7 +101,7 @@ export function AppsGallery({ q, say }: { q: string; say: (m: string) => void })
     try { await api("DELETE", `/api/apps/${a.id}`); setList((l) => l?.filter((x) => x.id !== a.id) ?? null); say(tr("Đã gỡ ứng dụng")); } catch (e) { say((e as Error).message); }
   };
   return (
-    <div className="apps-list">
+    <div className={`apps-list${casc}`}>
       {shown.map((a) => (
         <div key={a.id} className="apps-row">
           <span className="pl-mark" style={{ width: 40, height: 40 }}><I.Rocket size={18} /></span>

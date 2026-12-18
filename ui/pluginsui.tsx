@@ -20,6 +20,7 @@ import { downloadExport, ScoreBadge, SkillsPanel, SKILL_STUDIOS, SKILLS_CHANGED,
 import { PageBar, usePage } from "./pager";
 import { SkillScan } from "./skillscanui";
 import { Spinner } from "./spinner";
+import { useCascade } from "./cascade";
 
 type Data = { plugins: PluginSummary[]; catalogInstalled?: { libraries: number; skills: number }; directory: DirPlugin[]; admin: boolean; canInstall: boolean; studios?: Partial<Record<Studio, StudioInfo>> };
 async function api<T>(method: string, url: string, body?: unknown): Promise<T> {
@@ -260,6 +261,7 @@ export function SkillHub() {
   const [ghFocus, setGhFocus] = useState(0);
   const [drop, setDrop] = useState(false);
   const [d, setD] = useState<Data | null>(null);
+  const casc = useCascade(!!d?.plugins.length);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState<"yours" | "discover" | null>(() => { try { if (sessionStorage.getItem("hub-tab") === "discover") { sessionStorage.removeItem("hub-tab"); return "discover"; } } catch {} return null; });
   // Menu + ở ô chat → "Duyệt skill": chuyển sang tab Khám phá.
@@ -430,7 +432,11 @@ export function SkillHub() {
               <I.Plugins size={64} />
             </div>
           )}
-          {org.length > 0 && <><div className="pl-sec">Libraries for everyone <i>{org.length}</i><span className="pl-sec-r"><BulkButton b={bk} compact /></span></div><div className="pl-rows2">{pgOrg.items.map(row)}</div><PageBar pg={pgOrg} /></>}
+          {org.length > 0 && <>
+            <div className="pl-sec">Libraries for everyone <i>{org.length}</i>
+              <span className="pl-sec-r"><BulkButton b={bk} compact /></span></div>
+            <div className={`pl-rows2${casc}`}>{pgOrg.items.map(row)}</div><PageBar pg={pgOrg} />
+          </>}
           {!!d.catalogInstalled?.libraries && !qlib && (
             <button className="pl-row2 cd-sum" onClick={() => setTab("discover")}>
               <span className="pl-mark" style={{ width: 36, height: 36 }}><I.Grid size={17} /></span>
@@ -439,7 +445,11 @@ export function SkillHub() {
               <I.ChevronR size={16} />
             </button>
           )}
-          {mine.length > 0 && <><div className="pl-sec">Your libraries <i>{mine.length}</i>{!org.length && <span className="pl-sec-r"><BulkButton b={bk} compact /></span>}</div><div className="pl-rows2">{pgMine.items.map(row)}</div><PageBar pg={pgMine} /></>}
+          {mine.length > 0 && <>
+            <div className="pl-sec">Your libraries <i>{mine.length}</i>
+              {!org.length && <span className="pl-sec-r"><BulkButton b={bk} compact /></span>}</div>
+            <div className={`pl-rows2${casc}`}>{pgMine.items.map(row)}</div><PageBar pg={pgMine} />
+          </>}
           <BulkBar b={bk} acts={libActs} noun="thư viện" />
           <SkillsPanel q={q} Toggle={Toggle} />
           <p className="d pl-tip"><I.InfoCircle size={14} />Just chat: Synchro looks through every library and skill here and picks the ones that fit your request. A library is a set of skills installed together; a single skill is one you added on its own.</p>

@@ -16,6 +16,7 @@ import { ghOutside } from "./ghclient";
 import { BulkBar, BulkButton, BulkCheck, bulkRow, useBulk, type BulkAct } from "./bulk";
 import { PageBar, usePage } from "./pager";
 import { Spinner } from "./spinner";
+import { useCascade } from "./cascade";
 
 type Say = (t: string) => void;
 
@@ -127,6 +128,7 @@ export function ProjectsPage({ projects, chats, onNew, onOpen, patch, onEdit, on
     .filter((x) => !!x.archived === arch && (!q || x.name.toLowerCase().includes(q.toLowerCase())))
     .sort((a, b) => (sort === "alpha" ? a.name.localeCompare(b.name) : sort === "created" ? b.id - a.id : projUpd(b, chats) - projUpd(a, chats)));
   const archCount = projects.filter((x) => x.archived).length;
+  const casc = useCascade(list.length > 0);
   // Chọn hàng loạt: ghim, lưu trữ / bỏ lưu trữ, xóa nhiều dự án cùng lúc.
   const bk = useBulk(list, (x) => x.id);
   const pg = usePage(list, 24, `${arch}|${q}|${sort}|${group}`);
@@ -211,10 +213,13 @@ export function ProjectsPage({ projects, chats, onNew, onOpen, patch, onEdit, on
           </div>
         ) : group ? (
           [["Đã ghim", list.filter((x) => x.pinned)], ["Dự án của bạn", list.filter((x) => !x.pinned)]].map(([t, l], gi) => ((l as Project[]).length > 0 || gi === 1) && (
-            <section key={t as string} className="pj-group"><div className="ds-sec"><h2>{t as string}</h2><i>{(l as Project[]).length}</i></div><div className="pj-grid pj-gridf">{(l as Project[]).map(card)}{gi === 1 && slot}</div></section>
+            <section key={t as string} className="pj-group">
+              <div className="ds-sec"><h2>{t as string}</h2><i>{(l as Project[]).length}</i></div>
+              <div className={`pj-grid pj-gridf${casc}`}>{(l as Project[]).map(card)}{gi === 1 && slot}</div>
+            </section>
           ))
         ) : (
-          <div className="pj-grid pj-gridf">{pg.items.map(card)}{pg.page === pg.pages && slot}</div>
+          <div className={`pj-grid pj-gridf${casc}`}>{pg.items.map(card)}{pg.page === pg.pages && slot}</div>
         )}
       </div>
       {!group && <PageBar pg={pg} />}

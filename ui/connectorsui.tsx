@@ -25,6 +25,7 @@ import { lazyView } from "./lazy";
 // Máy chủ MCP trên máy Mac: chỉ có trong Synchro Desktop, nên web thường không tải phần này.
 const LocalMcp = lazyView(() => import("./desktop/localmcp").then((m) => m.LocalMcp), null);
 import { Spinner } from "./spinner";
+import { useCascade } from "./cascade";
 
 type Perm = "allow" | "chat" | "ask" | "block";
 // askOnly: chỉ đặt được Hỏi mỗi lần hoặc Chặn (bash / workbench của Composio). Gọi API đặt được mọi quyền nhưng quyền chỉ áp cho GET đọc.
@@ -578,6 +579,7 @@ export function ConnectorsPanel() {
   const app = useApp();
   const onDesk = !!useDesk();
   const [data, setData] = useState<Data | null>(null);
+  const casc = useCascade(!!data?.connectors.length);
   const [err, setErr] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   // Nhiều mục có thể đang kết nối cùng lúc: hãng đang treo không được khóa nút của các mục khác.
@@ -666,7 +668,7 @@ export function ConnectorsPanel() {
           <span className="d">{!data.policy.custom ? "Your administrator hasn't allowed custom connectors for your account." : data.composio?.state === "linked" ? "Add any remote MCP server by its URL. Most people don't need this: Composio above already covers popular apps." : "Add any remote MCP server by its URL, with OAuth sign-in, a token or your own OAuth client."}</span>
         </div>
       ) : (
-        <div className="cn-list">
+        <div className={`cn-list${casc}`}>
           {pgC.items.map((c) => (
             <ConnectorCard key={c.id} c={c} policy={data.policy} open={open === c.id} busy={busy.has(c.id)} waiting={login.pending === c.id} stale={login.stale} onDismissScope={() => patch(c, { dismissScope: true }, (x) => ({ ...x, needsScope: false }))} onToggleOpen={() => setOpen(open === c.id ? null : c.id)}
               onEnable={(v) => patch(c, { enabled: v }, (x) => ({ ...x, enabled: v }))}

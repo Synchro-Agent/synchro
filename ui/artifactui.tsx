@@ -35,6 +35,7 @@ import { kitFontUrl, presetIn, withKitFontLink } from "../shared/artkit";
 import { PRESETS, presetOf } from "../shared/designpresets";
 import { SaveStyleItem } from "./designstyleui";
 import { Spinner } from "./spinner";
+import { useCascade } from "./cascade";
 export { deckExport, H2I, isDeck, libUrls };
 
 // Cầu nối trong artifact: window.synchro.complete (và window.claude.complete cho artifact viết theo Claude),
@@ -861,6 +862,7 @@ function Thumb({ a }: { a: Summary }) {
 export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, refreshKey }: { tab: number; q: string; ai: boolean; say: (m: string) => void; onOpenChat: (conv: string) => boolean; refreshKey?: number }) {
   const app = useApp();
   const [list, setList] = useState<Summary[] | null>(null);
+  const casc = useCascade(!!list?.length);
   type Open = { id: string; versions: ArtVersion[]; index: number; conv: string; full?: boolean };
   const [open, setOpen] = useState<Open | null>(null);
   const full = !!open?.full, setFull = useCallback((v: boolean) => setOpen((o) => o && { ...o, full: v }), []);
@@ -915,7 +917,7 @@ export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, refreshKey }: { 
         ) : (
           <>
           <div className="bk-head"><span className="bk-head-n">{shown.length} artifact</span><BulkButton b={bk} /></div>
-          <div className="art-grid">
+          <div className={`art-grid${casc}`}>
             {pg.items.map((a) => (
               <div key={a.id} className="art-tile" onClick={() => show(a.id)} {...bulkRow(bk, a)}>
                 {bk.on && <BulkCheck on={bk.has(a)} />}
