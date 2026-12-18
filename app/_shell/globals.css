@@ -2298,7 +2298,9 @@ b,strong{font-weight:560}
 
 
 /* ---------------------------------------------------------------- Artifact: thẻ trong tin nhắn */
-.art-card{display:flex;align-items:center;gap:12px;width:100%;max-width:440px;margin:12px 0;padding:10px 14px 10px 10px;border-radius:var(--r-card);border:.5px solid var(--border-strong);background:var(--card);text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .1s}
+.art-card{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;width:100%;max-width:440px;
+  margin:12px 0;padding:10px 14px 10px 10px;border-radius:var(--r-card);border:.5px solid var(--border-strong);
+  background:var(--card);text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .1s}
 .art-card:hover{border-color:var(--text-3);box-shadow:var(--shadow-input)}
 
 /* Thẻ của artifact đang mở: nền xám nhạt và viền đậm hơn một chút (chữ "Đang mở" đã nói rõ). --accent là mực đen ở nền
@@ -2310,9 +2312,9 @@ b,strong{font-weight:560}
 .art-card .art-bad{color:#b91c1c;font-style:normal}
 .art-redo{display:inline-block;margin:-4px 0 10px 4px;font-size:var(--fs-2)}
 [data-theme="dark"] .art-card .art-bad{color:var(--ds-bad)}
-.art-card-ic{position:relative;width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:25%;background:var(--hover);color:var(--text-2)}
+.art-card-ic{position:relative;overflow:hidden;width:44px;height:44px;flex:none;display:grid;place-items:center;
+  border-radius:25%;background:var(--hover);color:var(--text-2)}
 .art-card.busy .art-card-ic>svg{opacity:.35}
-.art-card-ic .art-spin{position:absolute}
 .art-card-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
 .art-card-txt b{font-weight:480;font-size:var(--fs-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .art-card-txt span{font-size:var(--fs-label);color:var(--text-3)}
@@ -4264,10 +4266,14 @@ html[data-motion="reduced"] .sy-word{animation:sy-fade var(--sy-dur-0) linear}
 html[data-perf="lite"] body::before,html[data-perf="lite"] body::after{animation:none}
 html[data-perf="lite"] .sy-word{animation-name:rise}
 html[data-perf="lite"] .hz-pulse{display:none}
-/* Câu trả lời khi giảm chuyển động: quả cầu ở dòng trạng thái đứng yên (luật tắt chung không chạm lớp giả).
-   Chữ, khối, hàng bước và nút hiện ngay, không nổi lên; dấu tích đã vẽ sẵn; nhật ký mở / gập ngay; chấm của
-   bước đang chạy đứng yên. */
-@media (prefers-reduced-motion:reduce){.sy-orb::before{animation:none}}
+/* Câu trả lời khi giảm chuyển động: quả cầu ở dòng trạng thái đứng yên, ô biểu tượng của thẻ artifact đang viết không
+   có vệt sáng, thẻ không quét khi xong (luật tắt chung không chạm lớp giả). Chữ, khối, hàng bước và nút hiện ra không
+   nổi lên; dấu tích đã vẽ sẵn; nhật ký mở / gập ngay; chấm của bước đang chạy đứng yên. */
+@media (prefers-reduced-motion:reduce){
+.sy-orb::before,.art-card-ic::after{animation:none}
+.art-card.ready::after{display:none}
+}
+html[data-motion="reduced"] .art-card.ready::after{display:none}
 /* Vòng lặp dừng khi không ai nhìn: tab ẩn hay cửa sổ mất tiêu điểm (cờ data-away đặt ở ui/homehooks.ts, tiêu điểm
    vào iframe cùng trang không tính). Lớp này đứng sau mọi luật thường và không luật nào ở đây viết lại animation
    cho vòng lặp, nên chỉ trạng thái chạy bị giữ lại; hoạt ảnh tiếp tục đúng chỗ khi người dùng quay lại. */

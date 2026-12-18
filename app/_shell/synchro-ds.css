@@ -1362,6 +1362,23 @@ html[data-motion="reduced"] .chat-item .ct-run::after{animation:none}
 .wl-tool .sy-tick path{--td:min(calc(var(--i,0) * var(--sy-tick-gap)),var(--sy-tick-max))}
 .wl-pic>.sy-tick{width:11px;height:11px}
 
+/* Thẻ artifact trong câu trả lời: nổi lên lúc vừa có (chỉ trong câu trả lời đang viết, mở lại đoạn chat thì không);
+   đang viết thì một vệt sáng chéo lướt qua ô biểu tượng mỗi 1,6s (thay vòng quay); vừa xong thì một dải sáng băng →
+   tím nhạt quét qua cả thẻ một lần rồi thôi. Rê chuột vẫn chỉ đổi viền và bóng trung tính. */
+.ai-streaming .art-card{animation:sy-card-in var(--sy-dur-card) var(--sy-ease-soft) backwards}
+@keyframes sy-card-in{from{opacity:0;transform:translateY(8px) scale(.985)}}
+.art-card.busy .art-card-ic::after{content:"";position:absolute;inset:0;transform:translateX(-100%);pointer-events:none;
+  background:linear-gradient(100deg,transparent 20%,color-mix(in oklab,var(--sy-p1) 10%,rgba(255,255,255,.75)) 50%,
+    transparent 80%);
+  animation:sy-sheen 1.6s var(--sy-ease-sine) infinite}
+[data-theme="dark"] .art-card.busy .art-card-ic::after{background:linear-gradient(100deg,transparent 20%,
+  color-mix(in oklab,var(--sy-p1) 12%,rgba(255,255,255,.06)) 50%,transparent 80%)}
+@keyframes sy-sheen{to{transform:translateX(100%)}}
+.art-card.ready::after{content:"";position:absolute;top:0;bottom:0;left:0;width:60%;pointer-events:none;opacity:0;
+  background:linear-gradient(105deg,transparent,color-mix(in oklab,var(--sy-p4) 26%,transparent) 42%,
+    color-mix(in oklab,var(--sy-p2) 22%,transparent) 58%,transparent);
+  animation:sy-sweep var(--sy-dur-4) var(--sy-ease-sine)}
+@keyframes sy-sweep{from{opacity:1;transform:translateX(-100%)}to{opacity:1;transform:translateX(170%)}}
 
 /* Tiến độ xuất PowerPoint: nhãn nổi ngay dưới nút Tải về (không chen vào hàng nút, các nút không xô lệch khi nó hiện / ẩn). */
 .art-dl-note{position:absolute;top:calc(100% + 6px);right:0;z-index:calc(var(--z-menu) + 1);padding:3px 9px;border-radius:var(--r-pill);background:var(--ds-inv);color:var(--ds-inv-fg);
