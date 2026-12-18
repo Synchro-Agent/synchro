@@ -133,6 +133,9 @@
 [data-theme="dark"]{
   --sy-p1:#86A4FF; --sy-p2:#B29DFF; --sy-p3:#F0A6C3; --sy-p4:#84D4F5;
   --sy-a:1.35;
+  /* Viền ngọc trai trên nền tối: hồng (ở mép dưới khi viền đứng yên) ngả hẳn về tím, không thì thành một vệt hồng ấm
+     dưới ô soạn tin. */
+  --sy-ring-stops:var(--sy-p1),var(--sy-p2),color-mix(in oklab,var(--sy-p3) 35%,var(--sy-p2)),var(--sy-p4),var(--sy-p1);
   --sy-glow:0 0 0 1px color-mix(in oklab,var(--sy-p1) 16%,transparent),
     0 16px 40px -16px color-mix(in oklab,var(--sy-p2) 34%,transparent);
   --sy-glow-sm:0 0 0 3px color-mix(in oklab,var(--sy-p1) 18%,transparent);
@@ -572,11 +575,12 @@ html body button.send.send:not(.auth-root *){width:32px;height:32px;border-radiu
 @keyframes sy-rim-flash{from{--sy-ang:-180deg}to{--sy-ang:0deg}}
 @keyframes sy-gly{0%{transform:scale(.8) rotate(-12deg)}60%{transform:scale(1.12) rotate(4deg)}}
 :is(.hero,.dock) .composer textarea{caret-color:var(--sy-p1)}
-/* Nút gửi: có chữ thì mũi tên nổi lên 5px (vọt nhẹ) lúc nút hiện ra hay hết mờ. Rê chuột: mực nhạt đi 12% về phía
+/* Nút gửi: có chữ thì mũi tên nổi lên 5px (vọt nhẹ) lúc nút hiện ra hay hết mờ, từ độ mờ .35 chứ không từ trong
+   suốt: nút gửi thay chỗ nút giọng nói trong cùng một lần vẽ, mũi tên trong suốt thì chỗ đó trống một khung. Rê chuột: mực nhạt đi 12% về phía
    nền, không dịch, không vòng sáng. Nút Dừng: vòng ngọc trai 1,5px quay mỗi 2,4s, nằm ngoài mép nút 1,5px; là phần tử
    con (::before / ::after của nút thuộc lớp kính), chỉ quay bằng transform, dừng khi không ai nhìn (globals.css). */
 .send:not(:disabled):not([data-stop])>svg{animation:sy-arrow-in var(--sy-dur-2) var(--sy-ease-soft) backwards}
-@keyframes sy-arrow-in{from{opacity:0;transform:translateY(5px)}}
+@keyframes sy-arrow-in{from{opacity:.35;transform:translateY(5px)}}
 button.send.send:not(:disabled):hover{background:color-mix(in srgb,var(--ds-inv) 88%,var(--bg))}
 .send>.sy-orbit{position:absolute;inset:-3px;border-radius:50%;padding:1.5px;pointer-events:none;opacity:.9;
   background:conic-gradient(transparent 0 12%,var(--sy-p4),var(--sy-p1) 45%,var(--sy-p2) 70%,var(--sy-p3) 88%,
