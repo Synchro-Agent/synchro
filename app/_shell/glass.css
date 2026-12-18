@@ -242,14 +242,20 @@ html body :is(.menu-item.del):hover{background:#c6422f}
 /* Ô lưới không được rộng hơn khung (mặc định min-width:auto theo chữ dài nhất): tên dài hiện "…", góc bo tròn không bị cắt. */
 .fold>*{min-width:0}
 .chat-scroll .fold>*{min-height:0;overflow:hidden}
-.chat-scroll .fold.open>*{overflow:visible}
-/* Hàng đoạn chat nhích lên 4px và hiện dần, lần lượt 16ms một hàng (--i: thứ tự trên cả danh sách, ui/Sidebar.tsx),
-   chậm nhất 160ms; chỉ ở lần đầu danh sách có hàng (.rows-in) và với đoạn chat mới thêm (.row-new). */
-@keyframes sy-row-in{from{opacity:0;transform:translateY(4px)}}
-:is(.rows-in .chat-wrap,.chat-wrap.row-new){animation:sy-row-in var(--sy-dur-2) var(--sy-ease-out) backwards}
-.rows-in .chat-wrap{animation-delay:min(calc(var(--i,0) * var(--sy-stagger)),var(--sy-stagger-max))}
+/* Mở: nội dung chỉ được tràn ra (menu ⋮ của hàng con) khi khung đã trải xong; tràn ngay thì các hàng con đè lên hàng
+   dự án phía sau trong lúc khung còn đang cao dần. Đóng: cắt ngay. */
+.chat-scroll .fold.open>*{overflow:visible;transition:padding .28s,overflow 0s .28s allow-discrete}
+/* Lần đầu danh sách có hàng (.rows-in, ui/Sidebar.tsx): hàng chỉ hiện dần lần lượt (16ms một hàng, chậm nhất 160ms),
+   không dời chỗ, và nhóm của dự án mở sẵn không trải dần (dữ liệu tới thành từng đợt: trải dần thì danh sách dựng
+   lên qua nhiều bước nhảy). Đoạn chat mới thêm về sau (.row-new) nhích lên 4px và hiện dần. */
+@keyframes sy-row-in{from{opacity:0}}
+@keyframes sy-row-new{from{opacity:0;transform:translateY(4px)}}
+.rows-in .chat-wrap{animation:sy-row-in var(--sy-dur-2) var(--sy-ease-out) backwards;
+  animation-delay:min(calc(var(--i,0) * var(--sy-stagger)),var(--sy-stagger-max))}
+.chat-wrap.row-new{animation:sy-row-new var(--sy-dur-2) var(--sy-ease-out) backwards}
 .chat-scroll .fold:not(.open)>*{padding-block:0}
 .chat-scroll .fold>*{transition:padding .28s}
+.chat-scroll.rows-in .fold,.chat-scroll.rows-in .fold>*{transition:none}
 
 
 /* light theme: clearer selected state in segmented control */
@@ -279,7 +285,8 @@ html[data-theme="dark"] .btn.dark::after{background:linear-gradient(180deg,rgba(
 @media (prefers-reduced-transparency:reduce){html body :is(.btn.dark,.btn.danger)::before{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--btn-dark)}}
 /* Danh sách con trong thanh điều hướng (Speech) cũng thu gọn được như danh sách chat */
 .nav .fold>*{min-height:0;overflow:hidden;transition:padding .28s}
-.nav .fold.open>*{overflow:visible}
+/* Như nhóm của danh sách chat: chỉ tràn ra khi đã trải xong, không thì các công cụ đè lên Kho kỹ năng lúc đang mở. */
+.nav .fold.open>*{overflow:visible;transition:padding .28s,overflow 0s .28s allow-discrete}
 .nav .fold:not(.open)>*{padding-block:0}
 /* Gói Speech đóng cao 0 nhưng vẫn ăn một khe 2px của .nav (synchro-ds.css): bù lại để Kho kỹ năng cách Speech đúng 34px
    như các mục khác (trước đây 36px). */

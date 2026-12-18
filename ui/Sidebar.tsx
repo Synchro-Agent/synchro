@@ -5,7 +5,7 @@
 // Chỉ phần danh sách (.chat-scroll): tấm thanh bên (aside.sidebar: logo, mục điều hướng, tài khoản), việc tự đóng
 // ngăn kéo khi chọn mục và lớp phủ tối ở Home. Phiên code chỉ ở không gian lập trình riêng (/code, ui/codespace/),
 // danh sách này chỉ có đoạn chat.
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as I from "./icons";
 import { tr, useLangReady } from "./i18n";
 import { Menu } from "./ui";
@@ -51,10 +51,14 @@ export const SpeechFold = memo(function SpeechFold({ open, tool, pick }: {
   // Đã mở một lần thì giữ nội dung lúc gập lại, để nhóm co dần thay vì biến mất ngay.
   const [seen, setSeen] = useState(open);
   if (open && !seen) setSeen(true);
+  // Lần mở đầu tiên phần mã các công cụ còn đang tải: nhóm chỉ trải ra khi các hàng đã có, không thì khung mở rỗng
+  // rồi mười mấy hàng hiện ra cùng một khung hình, đẩy cả danh sách xuống.
+  const [shown, setShown] = useState(false);
+  const onShown = useCallback(() => setShown(true), []);
   return (
-    <div className={`fold ${open ? "open" : ""}`} inert={!open}>
+    <div className={`fold ${open && shown ? "open" : ""}`} inert={!open}>
       <div className="nav-sub" aria-label="Công cụ Speech">
-        {seen && <SpeechSideTools plan={plan} tool={tool ?? "home"} pick={pick} />}
+        {seen && <SpeechSideTools plan={plan} tool={tool ?? "home"} pick={pick} onShown={onShown} />}
       </div>
     </div>
   );

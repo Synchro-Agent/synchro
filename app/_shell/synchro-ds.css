@@ -400,7 +400,9 @@ html body .sidebar .nav-badge{margin-left:auto;min-width:18px;height:18px;paddin
 html body .sidebar .nav-sub{position:relative;display:flex;flex-direction:column;gap:1px;padding:1px 0 3px 21px}
 .sidebar .nav-sub::before{content:"";position:absolute;left:19px;top:3px;bottom:5px;width:1px;
   background:var(--ds-line-2)}
-html body .sidebar .nav-sub .nav-item{height:28px;gap:10px;font-size:var(--fs-2);color:var(--text-2)}
+/* flex:none: lúc nhóm đang trải ra, khung thấp hơn danh sách, các hàng co lại theo khung (chữ chồng lên nhau) thay
+   vì giữ cao 28px và chỉ lộ dần. */
+html body .sidebar .nav-sub .nav-item{flex:none;height:28px;gap:10px;font-size:var(--fs-2);color:var(--text-2)}
 html body .sidebar .nav-sub .nav-item svg{width:16px;height:16px;color:var(--text-3)}
 html body .sidebar .nav-sub .nav-item:is(:hover,.active){color:var(--text)}
 /* Danh sách: nhãn nhóm 12.5px chữ cách mép tấm 18px; hàng đoạn chat 30px, chữ cách mép tấm 28px. Đáy mờ dần để hàng
