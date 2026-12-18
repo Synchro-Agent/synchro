@@ -789,6 +789,13 @@
 }}
 @media (max-width:480px){.sp-crumb-cur {max-width:34vw
 }}
+/* Hàng trên của Speech: nhóm bên phải (credit, nút Levitate) giữ đủ bề rộng, tên công cụ bên trái co lại có "…"
+   (trước đây cả hai nhóm cùng co nên nút Levitate bị cắt ở mép phải điện thoại). Điện thoại hẹp: khi đang ở một công
+   cụ thì bỏ chữ Speech gốc, dải công cụ ngay dưới đã có Trang chính. */
+.sp-bar-r {flex:none
+}
+@media (max-width:480px){.sp-bar-l:has(.sp-crumb-cur) :is(.sp-crumb,.sp-crumb-sep) {display:none
+}}
 .sp-script {display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:var(--r-card);background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 6%,var(--card)),var(--card));box-shadow:0 0 0 .5px var(--border-strong)
 }
 .sp-script-h {display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap
