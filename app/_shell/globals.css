@@ -338,7 +338,9 @@ input,textarea{font:inherit;color:inherit;outline:0}
 .group button.on{background:var(--active);color:var(--text);box-shadow:0 0 0 .5px var(--border-strong)}
 [data-theme="light"] .group button.on{background:#fff}
 .toggle{width:36px;height:20px;border-radius:var(--r-pill);background:var(--border-strong);position:relative;transition:background .2s;flex:none}
-.toggle::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s var(--ease)}
+/* Núm công tắc trượt với độ vọt nhẹ (--sy-ease-soft), cùng nhịp với vệt chọn trượt của nút chọn đoạn. */
+.toggle::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;
+  transition:transform var(--sy-dur-3) var(--sy-ease-soft)}
 .toggle.on{background:var(--toggle-on)}
 .toggle.on::after{transform:translateX(16px)}
 /* Núm của công tắc đang bật mang màu nền đối nghịch (Ivory trên rãnh Carbon, Carbon trên rãnh Ivory ở giao diện tối). */
@@ -2124,7 +2126,9 @@ b,strong{font-weight:560}
 
 
 
-.cn-switch i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .2s var(--ease)}
+.cn-switch i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;
+  box-shadow:0 1px 2px rgba(0,0,0,.25);
+  transition:transform var(--sy-dur-3) var(--sy-ease-soft)}
 .cn-switch.on{background:var(--toggle-on)}.cn-switch.on i{transform:translateX(14px)}
 
 .cn-more .icon-btn{width:30px;height:30px}
@@ -3590,7 +3594,9 @@ button.bn-box{display:grid;place-items:center;padding:0;cursor:pointer;color:#ff
 .bg-row{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--text-2)}
 .bg-q{margin:0;height:30px;font-size:var(--fs-label)}
 .bg-sw{position:relative;width:30px;height:18px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--text) 18%,transparent);flex:none;transition:background .15s}
-.bg-sw i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .15s}
+.bg-sw i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;
+  box-shadow:0 1px 2px rgba(0,0,0,.2);
+  transition:transform var(--sy-dur-3) var(--sy-ease-soft)}
 .bg-sw.on{background:var(--bn-accent)}
 .bg-sw.on i{transform:translateX(12px)}
 .bg-grp{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:center}
@@ -4214,23 +4220,23 @@ html[data-motion="reduced"] *,html[data-motion="reduced"] *::before,html[data-mo
 html[data-motion="reduced"] :is(.menu,.overlay,.modal,.toast){animation:sy-fade var(--sy-dur-0) linear}
 html[data-motion="reduced"] :is(.menu.out,.toast.out,.closing .modal,.closing .overlay){
   animation:sy-fade-out var(--sy-dur-0) linear both}
-/* Vòng lặp dừng khi không ai nhìn: tab ẩn hay cửa sổ mất tiêu điểm (cờ data-away đặt ở ui/homehooks.ts, tiêu điểm
-   vào iframe cùng trang không tính). Lớp này đứng sau mọi luật thường và không luật nào ở đây viết lại animation
-   cho vòng lặp, nên chỉ trạng thái chạy bị giữ lại; hoạt ảnh tiếp tục đúng chỗ khi người dùng quay lại. */
-html[data-away] *,html[data-away] *::before,html[data-away] *::after{animation-play-state:paused}
-/* Dưới lớp che mờ (hộp thoại, ngăn kéo điện thoại làm phần chính inert) mọi thứ cũng dừng: lớp mờ toàn màn hình phủ
-   lên một vòng lặp đang chạy thì phải làm mờ lại mỗi khung hình. Hộp thoại nằm trong .app thì nó và lớp che của nó
 /* Mục menu và hàng thanh bên hiện lần lượt nhờ độ trễ (mục Giảm chỉ rút ngắn thời lượng): hiện cùng lúc với khung.
    Vạch thời gian của thông báo đứng yên; thông báo cũ không lùi ra sau mà biến mất ngay. */
 html[data-motion="reduced"] :is(.menu>*,.toast>*,.chat-wrap,.sy-settings .s-body>*){animation:none}
 html[data-motion="reduced"] .toast.back{display:none}
 @media (prefers-reduced-motion:reduce){.toast.back{display:none}}
+/* Vòng lặp dừng khi không ai nhìn: tab ẩn hay cửa sổ mất tiêu điểm (cờ data-away đặt ở ui/homehooks.ts, tiêu điểm
+   vào iframe cùng trang không tính). Lớp này đứng sau mọi luật thường và không luật nào ở đây viết lại animation
+   cho vòng lặp, nên chỉ trạng thái chạy bị giữ lại; hoạt ảnh tiếp tục đúng chỗ khi người dùng quay lại. */
+html[data-away] *,html[data-away] *::before,html[data-away] *::after{animation-play-state:paused}
+/* Riêng vạch thời gian của thông báo vẫn chạy: nó đo giờ thật (thông báo tự ẩn theo đồng hồ, không theo hoạt ảnh). */
+html[data-away] .sy-timer{animation-play-state:running}
+/* Dưới lớp che mờ (hộp thoại, ngăn kéo điện thoại làm phần chính inert) mọi thứ cũng dừng: lớp mờ toàn màn hình phủ
+   lên một vòng lặp đang chạy thì phải làm mờ lại mỗi khung hình. Hộp thoại nằm trong .app thì nó và lớp che của nó
    vẫn chạy. */
 html:has(.overlay) .app *:not(.overlay,.overlay *),html:has(.overlay) .app *:not(.overlay,.overlay *)::before,
 html:has(.overlay) .app *:not(.overlay,.overlay *)::after,.app>main[inert] *,.app>main[inert] *::before,
 .app>main[inert] *::after{animation-play-state:paused}
-/* Riêng vạch thời gian của thông báo vẫn chạy: nó đo giờ thật (thông báo tự ẩn theo đồng hồ, không theo hoạt ảnh). */
-html[data-away] .sy-timer{animation-play-state:running}
 .pj-tg .sec-chev{opacity:1}
 .model-sub.out{animation:none}
 .cb-diff{padding:8px 0}

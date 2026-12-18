@@ -173,7 +173,8 @@ html body :is(.modal,.toast){--sy-dy:12px;animation-duration:var(--sy-dur-pop)}
   background:rgba(255,255,255,.75);box-shadow:0 1px 4px rgba(0,0,0,.16),inset 0 0 0 .5px rgba(255,255,255,.9);
     pointer-events:none;opacity:0}
 [data-theme="dark"] .seg .thumb{background:#3b3938;box-shadow:0 1px 4px rgba(0,0,0,.45),inset 0 0 0 .5px #55524f}
-.seg .thumb[data-ready]{opacity:1;transition:transform .38s var(--gl-spring),width .38s var(--gl-spring)}
+.seg .thumb[data-ready]{opacity:1;
+  transition:transform var(--sy-dur-3) var(--sy-ease-out),width var(--sy-dur-3) var(--sy-ease-out)}
 .seg button.on{color:var(--text)}
 .seg button:not(.on):hover{color:var(--text)}
 
@@ -202,9 +203,9 @@ html body :is(.modal,.toast){--sy-dy:12px;animation-duration:var(--sy-dur-pop)}
 :root{--row-hover:rgba(0,0,0,.04);--row-press:rgba(0,0,0,.13);--row-active:rgba(0,0,0,.072)}
 [data-theme="dark"]{--row-hover:rgba(255,255,255,.045);--row-press:rgba(255,255,255,.14);
   --row-active:rgba(255,255,255,.09)}
-html body :is(.nav-item,.chat-item,.menu-item,.icon-btn,.chev,.seg button,.chip,.btn:not(.dark):not(.danger)){
 /* Rê chuột chỉ là sắc trung tính: đến nhanh (--sy-hover-in), đi chậm (--sy-hover-out) nên sắc như lướt theo sau con
    trỏ; không màu, không quầng, không dịch chuyển. */
+html body :is(.nav-item,.chat-item,.menu-item,.icon-btn,.chev,.seg button,.chip,.btn:not(.dark):not(.danger)){
   transition:background-color var(--sy-hover-out) var(--sy-ease-out),color var(--sy-dur-1),box-shadow var(--sy-dur-1)}
 html body :is(.nav-item,.chat-item,.menu-item):hover{background:var(--row-hover);transition-duration:var(--sy-hover-in)}
 .menu{--sy-hover-in:60ms}
