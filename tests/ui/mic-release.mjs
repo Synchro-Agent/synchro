@@ -137,9 +137,16 @@ const open = async () => {
   await need(`!!document.querySelector(".composer textarea")`, "mở app", 90_000);
   await sleep(1200);
 };
+// Công cụ Speech nằm trong nhóm gập dưới mục Speech của thanh bên; nhóm chỉ dựng nút khi mở bằng mũi tên
+// (bấm mục khác thì nhóm tự gập), nên mở nhóm trước khi tìm nút công cụ. Chờ nhóm mở xong (.28s) rồi mới lấy
+// tọa độ nút: lấy giữa chừng thì nút còn đang trượt xuống và cú bấm rơi vào chỗ khác.
+const spItem = async (t) => {
+  if (!(await ev(`!!document.querySelector(".nav-chev.open")`))) { await click(".nav-chev"); await sleep(450); }
+  await click('[data-nav^="sp-"]', t);
+};
 const tool = async (t) => {
   if (!(await ev(`!!document.querySelector(".sp-body")`))) await click(".nav-item", "Speech");
-  await click('[data-nav^="sp-"]', t);
+  await spItem(t);
 };
 const chat = () => click(".nav-item", "Mới");
 const live = async () => {
@@ -184,7 +191,7 @@ const CASES = {
   },
   "chép trực tiếp: đổi công cụ Speech": async () => {
     await liveOn();
-    await click('[data-nav^="sp-"]', "Đọc văn bản");
+    await spItem("Đọc văn bản");
     await quiet("sang Đọc văn bản");
   },
   "chép trực tiếp: đổi nguồn sang Từ tệp": async () => {
@@ -360,7 +367,7 @@ const CASES = {
     await click(".sp-call .sp-go");
     await need(`window.__mic.now().socks === 1`, "phiên nghe");
     await sleep(700);
-    await click('[data-nav^="sp-"]', "Đọc văn bản");
+    await spItem("Đọc văn bản");
     await quiet("rời cuộc gọi nối tiếp");
   },
   "chế độ giọng nói nối tiếp: hãng đóng phiên nghe rồi đóng": async () => {
