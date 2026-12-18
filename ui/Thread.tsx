@@ -244,6 +244,9 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
   // W1-08: câu trả lời cũ còn dòng ghi chú "đã áp dụng hướng dẫn" kèm trích dẫn trong chữ (đã lưu, đã đồng bộ): bỏ khi vẽ và khi sao chép,
   // như lịch sử gửi model (history.ts) và bản chia sẻ (sharesnap.ts). Không có dòng đó thì giữ nguyên đối tượng tin.
   const m = useMemo(() => cleanAiMsg(raw), [raw]);
+  // Dòng này gắn lúc câu trả lời còn đang viết: khi xong, nhật ký gập lại trước mắt người dùng (WorkSummary fresh).
+  // Mở lại đoạn chat cũ thì dòng gắn với tin đã xong, tổng kết hiện gập sẵn như trước.
+  const [wasLive] = useState(!raw.done);
   // Đang sửa tin đã gửi: nội dung đang sửa; null là không sửa.
   const [ed, setEd] = useState<string | null>(null);
   const saveEd = () => { const t = ed?.trim(); if (!t) return; setEd(null); if (t !== m.text.trim()) cx.current!.edit(i, t); };
@@ -295,7 +298,9 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
         {m.skills?.length ? <div className="skill-used">{m.skills.map((n) => <span key={n} className="skill-chip">
           <I.Scroll size={13} />{tr("Đang dùng skill")}: {n}</span>)}</div> : null}
           {m.orch ? <OrchestraCard s={m.orch} live={!m.done} /> : null}
-          {m.done ? <WorkSummary parts={m.parts} plan={m.plan} ms={m.dur} stopped={m.stopped} failed={m.failed || !!m.notice?.partial} render={(t) => <Markdown text={t} say={say} />} /> : m.parts?.length ? <WorkParts parts={m.parts} live onAnswer={answerAsk} render={(t) => <Markdown text={t} say={say} />} /> : null}{m.text ? (art && hasArtifacts(m.text) ? artSegsOf(m).map((sg, k, segs) => sg.kind === "text" ? <Markdown key={k} text={sg.text} say={say} viz={inl} live={m.done && last && !busy} streaming={!m.done} /> : (() => {
+          {m.done ? <WorkSummary parts={m.parts} plan={m.plan} ms={m.dur} stopped={m.stopped}
+            failed={m.failed || !!m.notice?.partial} fresh={wasLive} render={(t) => <Markdown text={t} say={say} />} />
+            : m.parts?.length ? <WorkParts parts={m.parts} live onAnswer={answerAsk} render={(t) => <Markdown text={t} say={say} />} /> : null}{m.text ? (art && hasArtifacts(m.text) ? artSegsOf(m).map((sg, k, segs) => sg.kind === "text" ? <Markdown key={k} text={sg.text} say={say} viz={inl} live={m.done && last && !busy} streaming={!m.done} /> : (() => {
           // Một thẻ cho mỗi artifact trong một tin: bản đầy đủ rồi bản sửa (mode="patch") cùng identifier trong cùng câu trả lời là hai phiên bản
           // của một artifact. Thẻ đứng ở chỗ artifact xuất hiện lần đầu, ghi phiên bản cuối cùng tin này tạo ra và mở đúng phiên bản đó.
           if (segs.findIndex((x) => x.kind === "art" && x.art.ident === sg.art.ident) !== k) return null;

@@ -1300,11 +1300,68 @@ html[data-motion="reduced"] .chat-item .ct-run::after{animation:none}
 /* Lỗi công cụ model đã thử lại, lượt vẫn xong: màu thường (worktone.ts). */
 .wl-sum-h em.soft{color:var(--ds-muted)}
 .wl-sum-more{color:var(--ds-faint);font-size:var(--fs-label)}
-.wl-sum-h>svg:last-child{flex:none;color:var(--ds-faint);transition:transform .2s var(--ds-ease)}
+.wl-sum-h>svg:last-child{flex:none;color:var(--ds-faint);transition:transform var(--sy-dur-3) var(--sy-ease-soft)}
 .wl-sum.open .wl-sum-h>svg:last-child{transform:rotate(90deg)}
-.wl-sum-b{margin:10px 0 0 2px;padding-left:14px;border-left:1.5px solid var(--ds-line);animation:rise .2s var(--ds-ease) both}
+.wl-sum-b{margin:10px 0 0 2px;padding-left:14px;border-left:1.5px solid var(--ds-line)}
 .wl-sum-b .wl-plan{margin-top:0}
-@media (prefers-reduced-motion:reduce){.wl-sum-b{animation:none}}
+/* Câu trả lời vừa xong: dòng tổng kết nhích xuống vào chỗ, dấu tích của nó tự vẽ; tổng kết của tin cũ thì đứng yên. */
+.wl-sum.fresh>.wl-sum-h{animation:sy-step-in var(--sy-dur-2) var(--sy-ease-out) backwards}
+.wl-sum:not(.fresh)>.wl-sum-h .sy-tick path{animation:none}
+.wl-sum-ic>.sy-tick{width:12px;height:12px}
+
+/* Phần thân gập / mở của nhật ký làm việc (ui/worklog.tsx useFold): khung lưới trải từ 0fr tới 1fr khi mở; khi đóng co
+   về 0fr, mờ dần, rồi mới được gỡ. Con của khung không có lề / đệm để hàng lưới co hẳn về 0 (lề nằm ở .wl-sum-b bên
+   trong). Phần tràn chỉ cắt trong lúc trải / co, để vòng tiêu điểm và bóng bên trong không bị cắt khi đã mở. .late: thẻ
+   vừa xong việc còn mở thêm một nhịp rồi mới gập. */
+.sy-fold{display:grid;grid-template-rows:1fr;animation:sy-unfold var(--sy-dur-3) var(--sy-ease-out)}
+.sy-fold>*{min-width:0;min-height:0;animation:sy-fold-clip var(--sy-dur-3) linear}
+.sy-fold.shut{grid-template-rows:0fr;opacity:0;visibility:hidden;
+  animation:sy-fold-shut var(--sy-dur-3) var(--sy-ease-out) backwards}
+.sy-fold.shut.late{animation-delay:var(--sy-fold-wait)}
+.sy-fold.shut>*{overflow:hidden;animation:none}
+@keyframes sy-unfold{from{grid-template-rows:0fr;opacity:0}}
+@keyframes sy-fold-shut{from{grid-template-rows:1fr;opacity:1;visibility:visible}}
+@keyframes sy-fold-clip{from,to{overflow:hidden;clip-path:inset(0 -12px)}}
+/* Hàng bước công cụ rơi nhẹ vào chỗ, lần lượt (--i: thứ tự hàng), chỉ khi người dùng mở nhóm. */
+.sy-fold:not(.shut) .wl-tool{animation:sy-step-in var(--sy-dur-2) var(--sy-ease-out) backwards;
+  animation-delay:min(calc(var(--i,0) * var(--sy-stagger-row)),var(--sy-stagger-row-max))}
+@keyframes sy-step-in{from{opacity:0;transform:translateY(-3px)}}
+
+/* Một chỉ báo sống cho mỗi câu trả lời. Quả cầu ngọc trai (vòng màu quay 2,4s, giữa khoét bằng mask nên nằm trên nền
+   nào cũng không lộ lõi, quầng xanh rất nhạt) đứng ở dòng trạng thái, cạnh nhãn có vệt sáng ngọc trai lướt qua. Bước
+   đang chạy (nhóm công cụ, danh sách việc) chỉ là một chấm thở, không thêm vòng quay. Quay / thở chỉ bằng transform /
+   opacity, dừng khi không ai nhìn và dưới lớp che (globals.css). */
+.sy-orb{position:relative;display:inline-block;flex:none;width:16px;height:16px;margin:-1px;border-radius:50%;
+  box-shadow:0 0 8px -3px color-mix(in oklab,var(--sy-p1) calc(45% * var(--sy-a)),transparent)}
+.sy-orb::before{content:"";position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(var(--sy-p4),var(--sy-p1),var(--sy-p2),var(--sy-p3),var(--sy-p4));
+  -webkit-mask:radial-gradient(closest-side,transparent 58%,#000 64%);
+  mask:radial-gradient(closest-side,transparent 58%,#000 64%);
+  animation:sy-orbit 2.4s linear infinite}
+.wl-status .wl-st-t{background:linear-gradient(100deg,var(--text-2) 0 40%,
+    color-mix(in oklab,var(--sy-p1) 75%,var(--text)) 50%,var(--text-2) 60% 100%) 0 0/300% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  animation:rise .25s var(--ease) backwards,sy-shim 2.2s linear infinite}
+@keyframes sy-shim{from{background-position:100% 0}to{background-position:0 0}}
+@media (forced-colors:active){.wl-status .wl-st-t{background:none;color:CanvasText;animation:none}}
+.sy-pdot{display:inline-block;flex:none;width:6px;height:6px;border-radius:50%;background:var(--sy-p1);
+  box-shadow:0 0 0 3px color-mix(in oklab,var(--sy-p1) 18%,transparent);
+  animation:sy-breathe var(--sy-loop) var(--sy-ease-sine) infinite}
+/* Ở dòng tiêu đề nhóm, chấm chiếm đúng chỗ của vòng quay cũ (11px); nhóm đang mở thì chấm của hàng đang chạy
+   thở thay. */
+.wl-tools-h>.sy-pdot{margin:0 2.5px}
+.wl-tools.open>.wl-tools-h>.sy-pdot{animation:none;opacity:.45}
+/* Dấu tích tự vẽ nét (stroke-dashoffset, pathLength 1). Hoạt ảnh chỉ đặt điểm đầu (backwards): tắt hoạt ảnh thì dấu
+   tích đã vẽ sẵn. Trong nhóm công cụ dấu tích xanh và vẽ lần lượt theo thứ tự hàng. */
+.sy-tick{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;
+  stroke-linejoin:round}
+.sy-tick path{stroke-dasharray:1;animation:sy-draw var(--sy-dur-tick) var(--sy-ease-out) backwards;
+  animation-delay:var(--td,0ms)}
+@keyframes sy-draw{from{stroke-dashoffset:1}}
+.wl-ic>.sy-tick{color:var(--ds-ok)}
+.wl-tool .sy-tick path{--td:min(calc(var(--i,0) * var(--sy-tick-gap)),var(--sy-tick-max))}
+.wl-pic>.sy-tick{width:11px;height:11px}
+
 
 /* Tiến độ xuất PowerPoint: nhãn nổi ngay dưới nút Tải về (không chen vào hàng nút, các nút không xô lệch khi nó hiện / ẩn). */
 .art-dl-note{position:absolute;top:calc(100% + 6px);right:0;z-index:calc(var(--z-menu) + 1);padding:3px 9px;border-radius:var(--r-pill);background:var(--ds-inv);color:var(--ds-inv-fg);

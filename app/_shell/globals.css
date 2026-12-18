@@ -3254,7 +3254,7 @@ button.tk-pill:hover{color:var(--text)}
 .wl-tools{margin:2px 0 10px}
 .wl-tools-h{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-chat);color:var(--text-3);padding:2px 0;border-radius:var(--r-pill);transition:color .15s}
 .wl-tools-h:hover{color:var(--text-2)}
-.wl-tools-h svg:last-child{transition:transform .2s var(--ease)}
+.wl-tools-h svg:last-child{transition:transform var(--sy-dur-3) var(--sy-ease-soft)}
 .wl-tools.open .wl-tools-h svg:last-child{transform:rotate(90deg)}
 .wl-tools-h em{font-style:normal;color:#c4452e;font-size:var(--fs-1)}
 .wl-tools-h em.soft{color:inherit}
@@ -3263,7 +3263,8 @@ button.tk-pill:hover{color:var(--text)}
 .wl-tsec{font-size:var(--fs-1);font-variant-numeric:tabular-nums;color:var(--text-3);opacity:.85}
 .wl-tool .wl-tsec{margin-left:6px}
 .wl-slow{margin:2px 0 6px 20px;font-size:var(--fs-label);color:var(--text-3);animation:fadeIn .3s both}
-.wl-tools-b{margin:6px 0 2px 2px;padding-left:12px;border-left:1.5px solid var(--border);display:flex;flex-direction:column;gap:6px;animation:rise .2s var(--ease) backwards}
+.wl-tools-b{margin:6px 0 2px 2px;padding-left:12px;border-left:1.5px solid var(--border);display:flex;
+  flex-direction:column;gap:6px}
 .wl-tool{display:flex;gap:8px;align-items:flex-start;font-size:var(--fs-2)}
 .wl-tool b{font-weight:450;color:var(--text-2)}
 /* Logo connector của công cụ: dòng tiêu đề nhóm (tối đa 3 logo chồng nhẹ) và từng dòng công cụ. */
@@ -4263,6 +4264,10 @@ html[data-motion="reduced"] .sy-word{animation:sy-fade var(--sy-dur-0) linear}
 html[data-perf="lite"] body::before,html[data-perf="lite"] body::after{animation:none}
 html[data-perf="lite"] .sy-word{animation-name:rise}
 html[data-perf="lite"] .hz-pulse{display:none}
+/* Câu trả lời khi giảm chuyển động: quả cầu ở dòng trạng thái đứng yên (luật tắt chung không chạm lớp giả).
+   Chữ, khối, hàng bước và nút hiện ngay, không nổi lên; dấu tích đã vẽ sẵn; nhật ký mở / gập ngay; chấm của
+   bước đang chạy đứng yên. */
+@media (prefers-reduced-motion:reduce){.sy-orb::before{animation:none}}
 /* Vòng lặp dừng khi không ai nhìn: tab ẩn hay cửa sổ mất tiêu điểm (cờ data-away đặt ở ui/homehooks.ts, tiêu điểm
    vào iframe cùng trang không tính). Lớp này đứng sau mọi luật thường và không luật nào ở đây viết lại animation
    cho vòng lặp, nên chỉ trạng thái chạy bị giữ lại; hoạt ảnh tiếp tục đúng chỗ khi người dùng quay lại. */
