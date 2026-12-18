@@ -96,6 +96,13 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
   const { chatMenu, pickTag, pickProj, renaming, tagFilter } = useSideUi();
   const { setChatMenu, setPickTag, setPickProj, setRenaming, setTitleMenu, setTagFilter } = useSideUi.getState();
   const [pjClosed, setPjClosed] = usePref<Record<number, boolean>>("pjClosed", {});
+  // Menu ⋮ (và khung Gắn thẻ thay vào chỗ nó) của hàng gần đáy danh sách mở lên trên: mở xuống thì bị đáy vùng cuộn cắt
+  // và nằm dưới hàng tài khoản. Đo lúc bấm, khung Gắn thẻ cao nhất khoảng 300px.
+  const [menuUp, setMenuUp] = useState(false);
+  const roomBelow = (b: HTMLElement) => {
+    const box = b.closest(".chat-scroll")?.getBoundingClientRect(), r = b.getBoundingClientRect();
+    return box ? box.bottom - r.bottom : Infinity;
+  };
   const [pinOpen, setPinOpen] = usePref("pinOpen", true);
   const [recentOpen, setRecentOpen] = usePref("recentOpen", true);
   const [sideProj, setSideProj] = useState<number | null>(null);
@@ -159,8 +166,13 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
               data-tip={tr("Đang trả lời")} />}
         </button>
       )}
-      {!sb.on && <button className="dots" aria-label="Tùy chọn" aria-haspopup="menu" aria-expanded={chatMenu === c.id} onClick={() => { setChatMenu(chatMenu === c.id ? null : c.id); setPickProj(false); setPickTag(false); setTitleMenu(false); }}>⋮</button>}
-        <Menu open={!!(chatMenu === c.id)} className="down" style={{ top: 34, right: 0, width: pickTag ? 240 : 220 }}>
+      {!sb.on && <button className="dots" aria-label="Tùy chọn" aria-haspopup="menu" aria-expanded={chatMenu === c.id}
+        onClick={(e) => {
+          setMenuUp(roomBelow(e.currentTarget) < 300); setChatMenu(chatMenu === c.id ? null : c.id);
+          setPickProj(false); setPickTag(false); setTitleMenu(false);
+        }}>⋮</button>}
+        <Menu open={!!(chatMenu === c.id)} className={menuUp ? "up" : "down"}
+          style={{ ...(menuUp ? { bottom: 34 } : { top: 34 }), right: 0, width: pickTag ? 240 : 220 }}>
           {pickTag ? (
             <TagPicker tags={cleanTags(c.tags)} all={tagsAll} onChange={(t) => setChatTags(c.id, t)} onBack={() => setPickTag(false)} />
           ) : !pickProj ? (
