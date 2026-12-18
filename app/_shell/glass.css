@@ -114,11 +114,8 @@ html body .dock .composer[data-under="1"]{box-shadow:0 0 0 .5px var(--gl-hair),0
 [data-theme="dark"] .dock .composer[data-under="1"]{box-shadow:0 0 0 .5px var(--gl-hair),0 18px 48px rgba(0,0,0,.7),0 2px 8px rgba(0,0,0,.5)}
 
 /* ---- non-glass pieces that sit on glass ---- */
-.nav-item.active,.chat-item.active{background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.7),0
-  1px 3px rgba(0,0,0,.08)}
-/* Nền theo --row-active như giao diện sáng (luật này mạnh hơn luật chung ở dưới nên phải dùng cùng token). */
-[data-theme="dark"] .nav-item.active,[data-theme="dark"] .chat-item.active{background:var(--row-active);
-  box-shadow:inset 0 0 0 .5px rgba(255,255,255,.14)}
+/* Nền của hàng đang chọn là --row-active ở luật chung bên dưới cho cả hai giao diện; giao diện tối thêm viền mảnh. */
+[data-theme="dark"] :is(.nav-item,.chat-item).active{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.14)}
 .nav-item,.chat-item{border-radius:var(--r-plate)}
 .seg,.seg button{border-radius:999px}
 .chip{border-radius:var(--r-pill)}.btn{border-radius:var(--r-pill)}
@@ -203,7 +200,8 @@ html body :is(.nav-item,.chat-item,.menu-item):active{background:var(--row-press
 html body :is(.nav-item,.chat-item).active{background:var(--row-active);box-shadow:none}
 html body :is(.icon-btn,.chev):hover{background:var(--row-hover)}
 html body :is(.icon-btn,.chev):active{background:var(--row-press)}
-html body .chat-wrap:hover .chat-item{background:var(--row-hover)}
+/* Rê lên hàng đang chọn thì vẫn giữ nền chọn: không nhạt đi thành nền rê. */
+html body .chat-wrap:hover .chat-item:not(.active){background:var(--row-hover)}
 html body .chat-wrap:active .chat-item{background:var(--row-press)}
 html body .seg button:not(.on):active{color:var(--text)}
 html body :is(.menu-item.del):hover{background:#c6422f}
