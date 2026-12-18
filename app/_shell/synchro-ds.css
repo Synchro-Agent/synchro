@@ -250,6 +250,17 @@ html body .menu:not(.auth-root *) hr{border-top:1px solid var(--ds-line);margin:
 .dd-none{padding:10px 12px;font-size:var(--fs-2);color:var(--ds-muted)}
 .dd-grp{padding:10px 12px 4px;font-size:var(--fs-1);font-weight:560;color:var(--ds-muted)}
 .dd-grp:first-child{padding-top:4px}
+/* Thông báo (ui/home.tsx Toast): nổi lên 12px, ra chìm xuống 6px và nhanh hơn lúc vào. Vạch ngọc trai mảnh ở đáy co
+   dần theo thời gian còn lại (--t), dừng khi rê chuột (thông báo có nút cũng dừng đếm). Câu mới thay câu đang hiện thì
+   câu cũ lùi ra sau, nhạt đi rồi tan (420ms, TOAST_BACK_MS). */
+.toast{--sy-dy-out:6px;--sy-s-out:1;--sy-dur-out:140ms}
+.sy-timer{position:absolute;left:14px;right:14px;bottom:3px;height:1.5px;border-radius:1px;pointer-events:none;
+  background:var(--sy-accent-grad);opacity:.6;transform-origin:left;animation:sy-timer var(--t,4s) linear forwards}
+@keyframes sy-timer{to{transform:scaleX(0)}}
+.toast:hover .sy-timer{animation-play-state:paused}
+.toast.back{pointer-events:none;animation:sy-toast-back var(--sy-dur-3) var(--sy-ease-out) forwards}
+@keyframes sy-toast-back{57%{opacity:.7;transform:translateY(4px) scale(.97)}
+  to{opacity:0;transform:translateY(4px) scale(.97)}}
 /* Hộp thoại */
 html body .modal:not(.auth-root *){border-radius:var(--r-panel)}
 /* Lớp che: tối nhẹ và làm mờ trang phía sau (cùng cách với lớp phủ ngăn kéo điện thoại), để hộp thoại không phải tranh

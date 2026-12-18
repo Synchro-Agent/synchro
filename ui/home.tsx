@@ -1122,23 +1122,55 @@ function FitLine({ className, children }: { className: string; children: React.R
 
 /** Nút đi kèm dòng thông báo (ví dụ "Mở đoạn chat" khi Autopilot xong một việc). */
 type ToastAct = { label: string; run: () => void };
-function Toast({ text, act, onDone }: { text: string; act?: ToastAct; onDone: () => void }) {
-  const [shown, setShown] = useState<{ text: string; act?: ToastAct }>({ text, act });
+/** n: số thứ tự lần báo (báo lại cùng một câu vẫn là lần mới, tính giờ lại); ms: thời gian hiện. */
+type ToastMsg = { text: string; act?: ToastAct; ms: number; n: number };
+// Câu cũ lùi ra sau rồi tan trong khoảng này (--sy-dur-3 của hoạt ảnh .toast.back).
+const TOAST_BACK_MS = 420;
+function Toast({ msg, onDone }: { msg: ToastMsg; onDone: () => void }) {
+  const [shown, setShown] = useState(msg);
+  const [back, setBack] = useState<ToastMsg | null>(null);
   const [out, setOut] = useState(false);
+  const [hold, setHold] = useState(false);
+  // Câu mới thay câu đang hiện: câu cũ lùi ra sau (.toast.back) để người đọc thấy có câu mới; cùng câu thì chỉ tính
+  // giờ lại. Con trỏ đang nằm trên thông báo cũ không giữ thông báo mới (pointerleave không tới khi phần tử bị gỡ).
+  if (msg.text && msg.n !== shown.n) {
+    if (shown.text && !out && shown.text !== msg.text) setBack(shown);
+    setShown(msg); setOut(false); setHold(false);
+  }
   useEffect(() => {
-    if (text) { setShown({ text, act }); setOut(false); return; }
+    if (msg.text) return;
     setOut(true);
-    const t = setTimeout(() => setShown({ text: "" }), 180);
+    const t = setTimeout(() => setShown((s) => ({ ...s, text: "" })), 180);
     return () => clearTimeout(t);
-  }, [text, act]);
-  if (!shown.text || typeof document === "undefined") return null;
+  }, [msg.text]);
+  useEffect(() => {
+    if (!back) return;
+    const t = setTimeout(() => setBack(null), TOAST_BACK_MS);
+    return () => clearTimeout(t);
+  }, [back]);
+  // Tự ẩn sau ms. Rê chuột lên thông báo có nút thì dừng đếm (vạch thời gian cũng dừng, CSS) để kịp bấm.
+  const left = useRef(0);
+  useEffect(() => { left.current = shown.ms; }, [shown.n, shown.ms]);
+  useEffect(() => {
+    if (!shown.text || out || hold) return;
+    const t0 = Date.now(), t = setTimeout(onDone, left.current);
+    return () => { clearTimeout(t); left.current -= Date.now() - t0; };
+  }, [shown.n, shown.text, out, hold, onDone]);
+  if (typeof document === "undefined" || (!shown.text && !back)) return null;
   const a = shown.act;
   // Gắn vào cuối <body>, trên mọi lớp phủ: thông báo (vd. lỗi kết nối connector) không bị hộp đang mở che mất.
-  return createPortal(
-    <div className={`toast ${a ? "act" : ""} ${out ? "out" : ""}`} key={shown.text} role="status">
-      <span>{shown.text}</span>
-      {a && <button type="button" className="btn" onClick={() => { a.run(); onDone(); }}>{a.label}</button>}
-    </div>, document.body);
+  return createPortal(<>
+    {back && <div className="toast back" key={`b${back.n}`} aria-hidden><span>{back.text}</span></div>}
+    {shown.text && (
+      <div className={`toast ${a ? "act" : ""} ${out ? "out" : ""}`} key={shown.text} role="status"
+        onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)}>
+        <span>{shown.text}</span>
+        {a && <button type="button" className="btn" onClick={() => { a.run(); onDone(); }}>{a.label}</button>}
+        <span className="sy-timer" key={shown.n} aria-hidden
+          style={{ "--t": `${shown.ms}ms` } as React.CSSProperties} />
+      </div>
+    )}
+  </>, document.body);
 }
 
 // Phần cần cả danh sách hay nội dung đoạn chat (trang dự án, bảng lệnh ⌘K, hộp chia sẻ, chế độ giọng nói) tự đăng ký kho, chỉ trong lúc đang
@@ -1291,7 +1323,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const [banner, setBanner] = useState(true);
   const [tab, setTab] = useState(0);
   const [tplMode, setTplMode] = useState<TplKey | null>(null);
-  const [toast, setToast] = useState<{ text: string; act?: ToastAct }>({ text: "" });
+  const [toast, setToast] = useState<ToastMsg>({ text: "", ms: 0, n: 0 });
   const [model, setModel] = useState("");
   const models = useModels();
   const [settingsTab, setSettingsTab] = useState("General");
@@ -1384,17 +1416,15 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     setMe((m) => (m && !j.user ? m : j.user));
   } });
   const [editProj, setEditProj] = useState<number | null>(null);
-  const toastT = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastN = useRef(0);
   const userRef = useRef<HTMLDivElement>(null);
 
   const say = useCallback((m: string, act?: ToastAct) => {
-    setToast({ text: m, act });
-    if (toastT.current) clearTimeout(toastT.current);
     // Câu dài (lời giải thích lỗi kết nối) cần nhiều thời gian đọc hơn; có nút thì để lâu hơn cho kịp bấm.
     const ms = Math.min(10_000, Math.max(act ? 8000 : 2400, m.length * 55));
-    toastT.current = setTimeout(() => setToast({ text: "" }), ms);
+    setToast({ text: m, act, ms, n: ++toastN.current });
   }, []);
-  const hideToast = useCallback(() => setToast({ text: "" }), []);
+  const hideToast = useCallback(() => setToast((t) => ({ ...t, text: "" })), []);
   // Quay về từ trang đăng nhập connector (trình duyệt chặn cửa sổ bật lên): mở Cài đặt đúng tab và báo kết quả.
   useEffect(() => {
     const q = new URLSearchParams(location.search);
@@ -3050,7 +3080,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       </main>
 
       {drag && <div className="drop"><div className="drop-in"><div className="drop-ic"><I.Image size={30} /><I.Copy size={30} /><I.Folder size={30} /></div><span>Thả tệp vào đây</span></div></div>}
-      <Toast text={toast.text} act={toast.act} onDone={hideToast} />
+      <Toast msg={toast} onDone={hideToast} />
       {voiceOn && <VoiceFor onClose={() => setVoiceOn(false)} onAsk={(t) => send(t)} onTurn={voiceTurn} busy={busy} rate={VOICE_RATE[vspeed] ?? 1} voice={vvoice} say={say} />}
       <Fade show={!!(modal === "settings")}><Settings initial={settingsTab} onTab={setSettingsTab} onClose={() => setModal(null)} theme={theme} setTheme={setTheme} /></Fade>
       <Fade show={!!(modal === "lang")}><LangModal onClose={() => setModal(null)} /></Fade>

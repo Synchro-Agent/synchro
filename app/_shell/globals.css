@@ -4220,10 +4220,17 @@ html[data-motion="reduced"] :is(.menu.out,.toast.out,.closing .modal,.closing .o
 html[data-away] *,html[data-away] *::before,html[data-away] *::after{animation-play-state:paused}
 /* Dưới lớp che mờ (hộp thoại, ngăn kéo điện thoại làm phần chính inert) mọi thứ cũng dừng: lớp mờ toàn màn hình phủ
    lên một vòng lặp đang chạy thì phải làm mờ lại mỗi khung hình. Hộp thoại nằm trong .app thì nó và lớp che của nó
+/* Mục menu và hàng thanh bên hiện lần lượt nhờ độ trễ (mục Giảm chỉ rút ngắn thời lượng): hiện cùng lúc với khung.
+   Vạch thời gian của thông báo đứng yên; thông báo cũ không lùi ra sau mà biến mất ngay. */
+html[data-motion="reduced"] :is(.menu>*,.toast>*,.chat-wrap,.sy-settings .s-body>*){animation:none}
+html[data-motion="reduced"] .toast.back{display:none}
+@media (prefers-reduced-motion:reduce){.toast.back{display:none}}
    vẫn chạy. */
 html:has(.overlay) .app *:not(.overlay,.overlay *),html:has(.overlay) .app *:not(.overlay,.overlay *)::before,
 html:has(.overlay) .app *:not(.overlay,.overlay *)::after,.app>main[inert] *,.app>main[inert] *::before,
 .app>main[inert] *::after{animation-play-state:paused}
+/* Riêng vạch thời gian của thông báo vẫn chạy: nó đo giờ thật (thông báo tự ẩn theo đồng hồ, không theo hoạt ảnh). */
+html[data-away] .sy-timer{animation-play-state:running}
 .pj-tg .sec-chev{opacity:1}
 .model-sub.out{animation:none}
 .cb-diff{padding:8px 0}
