@@ -203,14 +203,17 @@ html body :is(.modal,.toast){--sy-dy:12px;animation-duration:var(--sy-dur-pop)}
 [data-theme="dark"]{--row-hover:rgba(255,255,255,.045);--row-press:rgba(255,255,255,.14);
   --row-active:rgba(255,255,255,.09)}
 html body :is(.nav-item,.chat-item,.menu-item,.icon-btn,.chev,.seg button,.chip,.btn:not(.dark):not(.danger)){
-  transition:background-color .16s,color .16s,box-shadow .16s}
-html body :is(.nav-item,.chat-item,.menu-item):hover{background:var(--row-hover)}
+/* Rê chuột chỉ là sắc trung tính: đến nhanh (--sy-hover-in), đi chậm (--sy-hover-out) nên sắc như lướt theo sau con
+   trỏ; không màu, không quầng, không dịch chuyển. */
+  transition:background-color var(--sy-hover-out) var(--sy-ease-out),color var(--sy-dur-1),box-shadow var(--sy-dur-1)}
+html body :is(.nav-item,.chat-item,.menu-item):hover{background:var(--row-hover);transition-duration:var(--sy-hover-in)}
+.menu{--sy-hover-in:60ms}
 html body :is(.nav-item,.chat-item,.menu-item):active{background:var(--row-press)}
 html body :is(.nav-item,.chat-item).active{background:var(--row-active);box-shadow:none}
-html body :is(.icon-btn,.chev):hover{background:var(--row-hover)}
+html body :is(.icon-btn,.chev):hover{background:var(--row-hover);transition-duration:var(--sy-hover-in)}
 html body :is(.icon-btn,.chev):active{background:var(--row-press)}
 /* Rê lên hàng đang chọn thì vẫn giữ nền chọn: không nhạt đi thành nền rê. */
-html body .chat-wrap:hover .chat-item:not(.active){background:var(--row-hover)}
+html body .chat-wrap:hover .chat-item:not(.active){background:var(--row-hover);transition-duration:var(--sy-hover-in)}
 html body .chat-wrap:active .chat-item{background:var(--row-press)}
 html body .seg button:not(.on):active{color:var(--text)}
 html body :is(.menu-item.del):hover{background:#c6422f}
@@ -232,8 +235,11 @@ html body :is(.menu-item.del):hover{background:#c6422f}
 .fold>*{min-width:0}
 .chat-scroll .fold>*{min-height:0;overflow:hidden}
 .chat-scroll .fold.open>*{overflow:visible}
-.chat-wrap{animation:gRowIn .32s var(--gl-spring) backwards}
-@keyframes gRowIn{from{opacity:0;transform:translateY(-6px) scale(.98)}}
+/* Hàng đoạn chat nhích lên 4px và hiện dần, lần lượt 16ms một hàng (--i: thứ tự trên cả danh sách, ui/Sidebar.tsx),
+   chậm nhất 160ms; chỉ ở lần đầu danh sách có hàng (.rows-in) và với đoạn chat mới thêm (.row-new). */
+@keyframes sy-row-in{from{opacity:0;transform:translateY(4px)}}
+:is(.rows-in .chat-wrap,.chat-wrap.row-new){animation:sy-row-in var(--sy-dur-2) var(--sy-ease-out) backwards}
+.rows-in .chat-wrap{animation-delay:min(calc(var(--i,0) * var(--sy-stagger)),var(--sy-stagger-max))}
 .chat-scroll .fold:not(.open)>*{padding-block:0}
 .chat-scroll .fold>*{transition:padding .28s}
 

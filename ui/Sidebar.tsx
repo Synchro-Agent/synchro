@@ -5,7 +5,7 @@
 // Chỉ phần danh sách (.chat-scroll): tấm thanh bên (aside.sidebar: logo, mục điều hướng, tài khoản), việc tự đóng
 // ngăn kéo khi chọn mục và lớp phủ tối ở Home. Phiên code chỉ ở không gian lập trình riêng (/code, ui/codespace/),
 // danh sách này chỉ có đoạn chat.
-import { memo, useMemo, useState, type ReactNode } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as I from "./icons";
 import { tr, useLangReady } from "./i18n";
 import { Menu } from "./ui";
@@ -78,6 +78,10 @@ export function useTagsAll() {
 }
 
 type SideItem = { k: "chat"; c: SideChat };
+// Hàng hiện lần lượt ở lần đầu danh sách có hàng (globals: 16ms một hàng, chậm nhất 160ms); sau khoảng này thì thôi.
+const ROWS_IN_MS = 700;
+// Đoạn chat vừa thêm hiện riêng một lần (row-new), lâu hơn hoạt ảnh một chút.
+const ROW_NEW_MS = 600;
 
 export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat, hx }: {
   view: View; cur: number | null; curProj: number | null;
@@ -109,6 +113,34 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
   const sideRef = useClickAway(() => setSideProj(null));
   const x = () => hx.current!;
   const pickView = (v: View) => x().setView(v);
+  // Hàng hiện lần lượt chỉ ở lần đầu danh sách có hàng: lọc theo thẻ, chuyển trang, vẽ lại không chạy lại. Đoạn chat
+  // mới xuất hiện về sau (vừa tạo, đồng bộ từ máy khác) hiện riêng một lần; đo trước khi vẽ để hàng mới không lóe lên
+  // một khung hình rồi mới mờ đi.
+  const has = visible.length > 0;
+  const [rowsIn, setRowsIn] = useState(true);
+  useEffect(() => {
+    if (!has || !rowsIn) return;
+    const t = setTimeout(() => setRowsIn(false), ROWS_IN_MS);
+    return () => clearTimeout(t);
+  }, [has, rowsIn]);
+  const known = useRef<Set<number> | null>(null);
+  const [fresh, setFresh] = useState<ReadonlySet<number>>(() => new Set());
+  useLayoutEffect(() => {
+    if (!has) return;
+    const ids = visible.map((c) => c.id), k = known.current;
+    known.current = new Set(ids);
+    const add = k && !rowsIn ? ids.filter((id) => !k.has(id)) : [];
+    if (add.length) setFresh(new Set(add));
+  }, [visible, has, rowsIn]);
+  useEffect(() => {
+    if (!fresh.size) return;
+    const t = setTimeout(() => setFresh(new Set()), ROW_NEW_MS);
+    return () => clearTimeout(t);
+  }, [fresh]);
+  // Thứ tự hàng trên toàn danh sách (qua các nhóm Đã ghim, dự án, gần đây) cho độ trễ khi hiện lần lượt.
+  let order = 0;
+  const rowCls = (id: number) => `chat-wrap${fresh.has(id) ? " row-new" : ""}`;
+  const rowStyle = () => ({ "--i": order++ }) as React.CSSProperties;
 
   const tagsAll = useMemo(() => allTags(visible), [visible]);
   // Thẻ đang lọc không còn đoạn chat nào (vừa gỡ thẻ cuối): thôi lọc.
@@ -149,7 +181,7 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
   ];
 
   const row = (c: SideChat) => (
-    <div key={c.id} className="chat-wrap" {...bulkRow(sb, { k: "chat" as const, c })}>
+    <div key={c.id} className={rowCls(c.id)} style={rowStyle()} {...bulkRow(sb, { k: "chat" as const, c })}>
       {renaming === c.id ? (
         <input className="field" autoFocus aria-label="Đổi tên" defaultValue={c.title} style={{ margin: 0, height: 32 }}
           onBlur={(e) => { const v = e.target.value.trim(); setChats((cs) => cs.map((y) => (y.id === c.id && v && v !== y.title ? { ...y, title: v, named: true } : y))); setRenaming(null); }}
@@ -201,7 +233,7 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
     const open = !pjClosed[p.id];
     return (
       <div key={p.id}>
-        <div className="chat-wrap" ref={sideProj === p.id ? sideRef : undefined}>
+        <div className="chat-wrap" style={rowStyle()} ref={sideProj === p.id ? sideRef : undefined}>
           <button className={`chat-item pj-row ${view === "project" && curProj === p.id ? "active" : ""}`} onClick={() => { x().setCurProj(p.id); pickView("project"); }}>
             <span className="pj-ic"><I.Layers size={15} /></span>
             <span>{p.name}</span>
@@ -224,7 +256,7 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
     if (tagOn) {
       const hit = visible.filter((c) => hasTag(c.tags, tagOn));
       return (
-        <div className="chat-scroll">
+        <div className={`chat-scroll${rowsIn ? " rows-in" : ""}`}>
           <TagFilter all={tagsAll} cur={tagOn} onPick={setTagFilter} />
           <div className="section-label tag-sec"><span><span aria-hidden>#</span><span data-notr>{tagOn}</span> · {hit.length}</span><button className="icon-btn" onClick={() => setTagFilter(null)} aria-label="Bỏ lọc theo thẻ" data-tip="Bỏ lọc theo thẻ"><I.X size={14} /></button></div>
           <div className="chat-list">{hit.map(row)}</div>
@@ -232,7 +264,7 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
       );
     }
     return (
-      <div className="chat-scroll">
+      <div className={`chat-scroll${rowsIn ? " rows-in" : ""}`}>
         <TagFilter all={tagsAll} cur={null} onPick={setTagFilter} />
         {(pinned.length > 0 || pinProjs.length > 0) && (
           <>

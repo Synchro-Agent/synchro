@@ -1129,11 +1129,16 @@ html body .main>.dock::before{-webkit-mask-image:linear-gradient(to bottom,trans
 html body .main>.thread{padding-bottom:calc(var(--dock-h,124px) + 20px)}
 html body .main>.scroll-down{bottom:calc(var(--dock-h,124px) + 8px)}
 
-/* Đoạn chat có câu trả lời đang chạy ở nền: chấm nhịp ở cuối hàng (rê chuột thì nhường chỗ cho nút ⋯). */
+/* Đoạn chat có câu trả lời đang chạy ở nền: chấm ngọc trai có quầng mờ thở chậm ở cuối hàng (rê chuột thì nhường chỗ
+   cho nút ⋯). Chấm và quầng vẽ ở ::after và chỉ ::after thở (opacity): hoạt ảnh trên chính .ct-run sẽ đè luật rê chuột
+   ẩn chấm. Chấm nằm trên tấm kính của thanh bên, không dưới lớp kính nào, và dừng khi không ai nhìn (globals.css). */
 .sidebar .chat-item:has(.ct-run){padding-right:30px}
-.chat-item .ct-run{position:absolute;right:13px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:var(--ds-ink);transition:opacity .15s}
-.chat-item .ct-run::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1.5px solid var(--ds-ink);opacity:0;animation:ct-run 1.6s var(--ds-ease) infinite}
-@keyframes ct-run{0%{transform:scale(.5);opacity:.5}100%{transform:scale(1.25);opacity:0}}
+.chat-item .ct-run{position:absolute;right:13.5px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;
+  transition:opacity .15s}
+.chat-item .ct-run::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--sy-p1);
+  box-shadow:0 0 0 3px color-mix(in oklab,var(--sy-p1) 18%,transparent);
+  animation:sy-breathe var(--sy-loop) var(--sy-ease-sine) infinite}
+@keyframes sy-breathe{0%,100%{opacity:.45}50%{opacity:1}}
 .chat-wrap:hover .ct-run{opacity:0}
 /* Đoạn chat đang chờ bạn duyệt: thấy được khi đang ở đoạn chat khác. */
 .sidebar .chat-item:has(.ct-need){padding-right:84px}
@@ -1268,8 +1273,10 @@ html body .sy-settings .s-nav{padding:18px 12px 16px;background:color-mix(in srg
 .sy-settings .s-nav .s-search{margin:0 0 14px;padding:0 12px;border-radius:var(--r-pill);background:var(--ds-plate)}
 .sy-settings .s-group{padding:0 10px;margin:12px 0 2px;font-size:var(--fs-1);color:var(--ds-muted)}
 .sy-settings .s-search+.s-group{margin-top:0}
-html body .sy-settings .s-item{height:34px;padding:0 10px;color:var(--ds-ink-2);background:transparent;transition:background-color .18s ease,color .18s ease}
-html body .sy-settings .s-item:hover{background:var(--ds-hover);color:var(--ds-ink)}
+html body .sy-settings .s-item{height:34px;padding:0 10px;color:var(--ds-ink-2);background:transparent;
+  transition:background-color var(--sy-hover-out) var(--sy-ease-out),color var(--sy-dur-1)}
+html body .sy-settings .s-item:hover{background:var(--ds-hover);color:var(--ds-ink);
+  transition-duration:var(--sy-hover-in)}
 html body .sy-settings .s-item.on{background:var(--ds-inv);color:var(--ds-inv-fg)}
 .sy-settings .s-body{padding:0 32px 40px}
 .sy-sbody-h{padding:0 16px 0 32px;border-bottom:1px solid var(--ds-line)}

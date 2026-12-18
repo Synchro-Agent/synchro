@@ -4153,7 +4153,8 @@ html body .lat-bar .group{grid-auto-columns:auto;max-width:100%;min-width:0}
 .tag-sec .icon-btn{width:24px;height:24px;flex:none}
 .tag-chip.compact{display:none;gap:4px;padding:0 8px}
 @media (max-width:640px){.tb-tags .tag-chip.full{display:none}.tb-tags .tag-chip.compact{display:inline-flex}}
-/* Hàng có menu đang mở nằm trên các hàng sau: hàng mới hiện (gRowIn có transform) tạo lớp xếp chồng riêng và từng vẽ đè lên menu. */
+/* Hàng có menu đang mở nằm trên các hàng sau: hàng đang hiện (sy-row-in có transform) tạo lớp xếp chồng riêng và từng
+   vẽ đè lên menu. */
 .chat-wrap:has(.menu:not(.out)){z-index:var(--z-pop)}
 
 /* Sửa tham số công cụ trước khi cho phép (ui/argsedit.tsx): thẻ duyệt trong chat (AskCard) và thẻ duyệt của lượt chạy bằng khóa API (ApprovalCard). */
