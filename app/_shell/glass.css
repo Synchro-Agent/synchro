@@ -159,10 +159,15 @@ html body .sidebar{z-index:5}html body :is(.dock .composer,.hero .composer){z-in
 @keyframes sy-pop-out{to{opacity:0;transform:translateY(var(--sy-dy-out,0)) scale(var(--sy-s-out,.985))}}
 @keyframes sy-item-in{from{opacity:0;transform:translateY(3px)}}
 html body :is(.menu,.modal,.toast){animation:sy-pop var(--sy-dur-2) var(--sy-ease-soft) backwards}
-/* Mục menu hiện cách nhau 16ms từ 40ms, chậm nhất 160ms; trình duyệt chưa có sibling-index() thì hiện cùng lúc. */
-html body .menu>*{animation:sy-item-in var(--sy-dur-2) var(--sy-ease-out) backwards;animation-delay:var(--sy-item-0);
+/* Mục menu hiện cách nhau 16ms từ 40ms, chậm nhất 160ms; trình duyệt chưa có sibling-index() thì hiện cùng lúc. Menu
+   con nằm ngay trong menu (menu con của model, danh sách nhà cung cấp) là một menu, không phải một mục: nó nổi lên từ
+   hàng mở nó như mọi menu, không chờ tới lượt mục cuối. */
+html body .menu>:not(.menu){animation:sy-item-in var(--sy-dur-2) var(--sy-ease-out) backwards;
+  animation-delay:var(--sy-item-0);
   animation-delay:min(calc(var(--sy-item-0) + (sibling-index() - 1) * var(--sy-stagger)),var(--sy-stagger-max))}
 html body .toast>:not(.sy-timer){animation:sy-item-in var(--sy-dur-2) var(--sy-ease-out) var(--sy-item-0) backwards}
+/* Câu cũ đang lùi ra sau là phần tử mới gắn: chữ của nó đã đọc rồi, không hiện lại từ trong suốt. */
+html body .toast.back>*{animation:none}
 html body .menu.out,html body .toast.out,html body .closing .modal{
   animation:sy-pop-out var(--sy-dur-out) var(--sy-ease-in) both}
 html body .overlay{animation:sy-fade var(--sy-dur-overlay) var(--sy-ease-out) backwards}
