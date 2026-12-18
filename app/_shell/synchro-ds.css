@@ -90,6 +90,11 @@
   --sy-dur-pop:300ms;      /* hộp thoại, thông báo hiện ra */
   --sy-dur-overlay:200ms;  /* lớp che của hộp thoại mờ dần vào */
   --sy-item-0:40ms;        /* mục đầu tiên của menu hiện sau khung một nhịp */
+  /* Câu trả lời: hàng bước công cụ hiện lần lượt, dấu tích vẽ nét lần lượt, chữ mới và khối mới nổi lên. */
+  --sy-stagger-row:30ms; --sy-stagger-row-max:180ms;
+  --sy-tick-gap:120ms; --sy-tick-max:480ms; --sy-dur-tick:360ms;
+  --sy-dur-word:340ms; --sy-dur-chunk:300ms; --sy-dur-card:500ms;
+  --sy-fold-wait:1.4s;     /* nhật ký vừa xong còn mở chừng này rồi gập về dòng tổng kết */
   /* Rê chuột: sắc trung tính đến nhanh, đi chậm (theo sau con trỏ như một vệt lướt). */
   --sy-hover-in:70ms; --sy-hover-out:220ms;
   --sy-p1:#6F8EEA; --sy-p2:#9B86E3; --sy-p3:#E297B5; --sy-p4:#72BFE6;   /* xanh, tím nhạt, hồng, băng */

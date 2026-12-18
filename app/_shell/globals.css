@@ -276,8 +276,21 @@ input,textarea{font:inherit;color:inherit;outline:0}
 .thread-in>:has(.menu,[aria-expanded="true"],.u-edit){content-visibility:visible}
 .user-msg,.sk-user{align-self:flex-end;max-width:80%;white-space:pre-wrap;overflow-wrap:anywhere;animation:rise .35s var(--ease) backwards}
 .ai-msg,.sk-ai{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
-/* Hiệu ứng hiện chữ chỉ cho câu trả lời đang viết, và chỉ ở khối cuối: mở lại đoạn chat cũ không chạy hàng chục nghìn hiệu ứng làm mờ. */
-.ai-streaming :is(p,li,h1,h2,h3,h4,td,th,blockquote):last-child .w{animation:wIn .6s cubic-bezier(.2,.6,.2,1) both}
+/* Hiệu ứng hiện chữ chỉ cho câu trả lời đang viết, và chỉ ở khối cuối: mở lại đoạn chat cũ không chạy hàng chục nghìn
+   hiệu ứng làm mờ.
+   Chữ mới hiện dần và nổi lên 2px; chữ phải là inline-block thì mới dịch được, nên chỉ ở ba dòng cuối đang viết (md.tsx
+   bọc chữ ở đó), và gạch chân của liên kết được chép xuống từng chữ. Khối mới (đoạn, mục danh sách) nổi lên 3px, khối
+   code trượt vào 3px từ trái. */
+.ai-streaming :is(p,li,h1,h2,h3,h4,td,th,blockquote):last-child .w{display:inline-block;
+  animation:sy-word-in var(--sy-dur-word) var(--sy-ease-out) both}
+.ai-streaming a .w{text-decoration:inherit}
+@keyframes sy-word-in{from{opacity:0;transform:translateY(2px)}}
+:is(.ai-streaming>div:not([class]),.ai-streaming .wl-say>div)>:last-child,
+  .ai-streaming>div:not([class])>:is(ul,ol):last-child>li:last-child{
+  animation:sy-chunk-in var(--sy-dur-chunk) var(--sy-ease-out) backwards}
+.ai-streaming>div:not([class])>.codeblock:last-child{animation-name:sy-code-in}
+@keyframes sy-chunk-in{from{opacity:0;transform:translateY(3px)}}
+@keyframes sy-code-in{from{opacity:0;transform:translateX(-3px)}}
 @keyframes wIn{from{opacity:0}to{opacity:1}}
 .actions{display:flex;align-items:center;color:var(--text-3);font-family:var(--font-sans);font-size:var(--fs-1)}
 .disclaimer{display:flex;justify-content:space-between;font-size:var(--fs-1);color:var(--text-3);padding:8px 8px 0}
@@ -503,6 +516,14 @@ html[data-ui-font="Serif"] body{font-family:Georgia,serif}
 [data-theme="dark"] .nav-item .tag{border-color:#2f2f2f}
 .thinking{display:flex;align-items:center;height:30px;padding:0;overflow:visible;animation:fadeIn .4s both}
 .actions.in{animation:fadeIn .6s .1s both}
+/* Câu trả lời xong: các nút dưới câu trả lời nổi lên lần lượt, cách nhau một nhịp ngắn, thay cho cả hàng mờ dần. */
+.ai-msg~.actions.in{animation:none}
+.ai-msg~.actions.in>*{animation:sy-step-up var(--sy-dur-2) var(--sy-ease-out) backwards;
+  animation-delay:calc(var(--sy-item-0) + min(var(--n,0) * var(--sy-stagger-row),var(--sy-stagger-row-max)))}
+.ai-msg~.actions.in>:nth-child(2){--n:1}.ai-msg~.actions.in>:nth-child(3){--n:2}
+.ai-msg~.actions.in>:nth-child(4){--n:3}.ai-msg~.actions.in>:nth-child(5){--n:4}
+.ai-msg~.actions.in>:nth-child(6){--n:5}.ai-msg~.actions.in>:nth-child(n+7){--n:6}
+@keyframes sy-step-up{from{opacity:0;transform:translateY(4px)}}
 .ai-msg,.sk-ai{font-family:var(--font-sans)}
 html[data-chat-font="Serif"] .ai-msg,html[data-chat-font="Serif"] .sk-ai{font-family:Georgia,"Times New Roman",serif}
 html[data-chat-font="System"] .ai-msg,html[data-chat-font="System"] .sk-ai{font-family:system-ui,-apple-system,sans-serif}
