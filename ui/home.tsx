@@ -133,6 +133,7 @@ const ConnectorsPanel = lazyView(() => import("./connectorsui").then((m) => m.Co
 const ProjectsPage = lazyView(() => import("./projects").then((m) => m.ProjectsPage));
 // Danh sách model trong menu con của từng hãng (đội hình theo bậc): chỉ cần khi mở bộ chọn model, nạp trước lúc mở.
 const ProviderSub = lazyView(() => import("./modellist").then((m) => m.ProviderSub), null);
+const EffortTrack = lazyView(() => import("./efforttrack").then((m) => m.EffortTrack), null);
 // Hộp chia sẻ chỉ cần khi bấm Chia sẻ. Bàn trộn ngữ cảnh (cả bảng chọn, ước tính token) chỉ có khi đã mở một đoạn chat:
 // cả hai nằm ngoài tải đầu của trang chủ, nếu không JS tải đầu vượt ngân sách 350 KB gzip (tools/budget.mjs). Trong
 // lúc nạp, bàn trộn hiện đúng nút của nó lúc chưa có ước tính ("…"), nên ô soạn tin không xô lệch.
@@ -378,7 +379,7 @@ function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m:
   }, [sub, mm]); // eslint-disable-line react-hooks/exhaustive-deps
   // Đổi chỗ mà không đổi cỡ thì bộ theo dõi kích thước không báo: tính lại phần dời ngay.
   useLayoutEffect(() => { mref.current?.querySelectorAll<HTMLElement>(".model-sub").forEach(fitFloat); }, [sub, subLeft, subPos]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (mm) { refreshModels(); ProviderSub.preload(); } }, [mm]);
+  useEffect(() => { if (mm) { refreshModels(); ProviderSub.preload(); EffortTrack.preload(); } }, [mm]);
   // Mỗi lần mở menu, các hãng trở về đội hình ngắn (không giữ "Xem tất cả model" của lần trước).
   useEffect(() => { if (mm) setAllFor(new Set()); }, [mm]);
   // Menu mở ra bị tràn khỏi màn hình (nút nằm giữa ô soạn tin trên điện thoại): dịch ngang cho vừa.
@@ -410,13 +411,15 @@ function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m:
   };
   const eLabel = autoEff ? "Tự động" : levelName(eff);
   const none = loaded && !providers.length;
+  const lockedSay = () => say(`Quản trị viên giới hạn ${modelName(model)} tối đa ở mức ${levelName(cap)}`);
+  const pickEff = (k: string) => { setEffort(k); if (k === "max") say("Mức Tối đa dùng giới hạn nhanh hơn từ 5 lần"); };
   return (
     <div ref={mref} style={{ position: "relative" }} onKeyDown={(e) => { if (e.key === "ArrowLeft" && sub && (e.target as HTMLElement).closest(".model-sub")) setSub(null); }}>
       <button className="model-btn" data-tip="Chọn model"
         aria-label={prefix
           ? `${prefix}: ${none ? tr("Chưa có model") : model ? tr(modelName(model)) : tr("Chọn model")}` : undefined}
         aria-haspopup="menu" aria-expanded={mm}
-        onPointerEnter={() => { if (!mm) { refreshModels(); ProviderSub.preload(); } }}
+        onPointerEnter={() => { if (!mm) { refreshModels(); ProviderSub.preload(); EffortTrack.preload(); } }}
         onClick={() => { setMm(!mm); setSub(null); }}>{!none && model ? (
           model === AUTO ? <span className="vlogo" style={LOGO16} aria-hidden><I.Sparkle size={15} /></span>
             : <ModelLogo k={model} />) : null}{prefix ? (
@@ -452,7 +455,14 @@ function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m:
           </button>
         ))}
         {!none && <hr />}
-        <button aria-haspopup="menu" aria-expanded={sub === "effort"} className={`menu-item mline ${sub === "effort" ? "is-sel" : ""}`} onClick={() => setSub("effort")} onMouseEnter={() => setSub("effort")}>Mức độ nỗ lực<span className="sc">{eLabel}<I.ChevronR size={16} /></span></button>
+        <button aria-haspopup="menu" aria-expanded={sub === "effort"}
+          className={`menu-item mline eff-row ${sub === "effort" ? "is-sel" : ""}`} onClick={() => setSub("effort")}
+          onMouseEnter={() => setSub("effort")}>
+          Mức độ nỗ lực<span className="sc">{eLabel}<I.ChevronR size={16} /></span>
+        </button>
+        {/* Thanh chọn mức ngay trong menu (tải lười); hết chỗ phía trên nút thì thanh tự ẩn, còn menu con. */}
+        {!none && <EffortTrack names={EFFORTS} kind={kind} cap={cap} value={autoEff ? null : eff} onPick={pickEff}
+          onLocked={lockedSay} onEnter={() => setSub(null)} />}
         <Menu open={sub === "effort"} className="model-sub" style={{ ...subX, bottom: 0, width: 320 }}>
           <div className="msub-note">Mức nỗ lực cao hơn đồng nghĩa với phản hồi kỹ lưỡng hơn, nhưng mất nhiều thời gian hơn và dùng hết giới hạn của bạn nhanh hơn.</div>
           <button className="menu-item mline mauto" onClick={() => { setEffort("auto"); close(); }}>
@@ -462,7 +472,7 @@ function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m:
             const locked = clampEffort(k as Effort, cap, kind) !== k;
             return (
               <button key={k} className={`menu-item mline ${locked ? "locked" : ""}`} aria-disabled={locked} title={locked ? "Quản trị viên đã khóa mức này" : undefined}
-                onClick={() => { if (locked) { say(`Quản trị viên giới hạn ${modelName(model)} tối đa ở mức ${levelName(cap)}`); return; } setEffort(k); if (k === "max") say("Mức Tối đa dùng giới hạn nhanh hơn từ 5 lần"); close(); }}>
+                onClick={() => { if (locked) { lockedSay(); return; } pickEff(k); close(); }}>
                 {l}
                 {!autoEff && eff === k ? <span className="ck"><I.Check /></span> : locked && <span className="sc"><I.Lock size={14} /></span>}
               </button>
