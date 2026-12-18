@@ -28,6 +28,10 @@
 .et-labels>button:focus-visible{outline:1.5px solid color-mix(in srgb,var(--ds-ink) 60%,transparent);outline-offset:0}
 .et-labels>button.on{color:var(--ds-ink)}
 .et-labels>button.locked{opacity:.45;cursor:not-allowed}
+/* Nhãn hai đầu sát mép: chữ của nhãn đầu thẳng cột với chữ của các mục menu phía trên (canh giữa thì lệch cột vài px
+   tùy bề rộng menu, trông như sai lề). */
+.et-labels>button:first-child{text-align:left}
+.et-labels>button:last-child{text-align:right}
 .eff-row>.sc{position:relative;isolation:isolate}
 .eff-row>.sc[data-bloom]{animation:sy-val-rise var(--sy-dur-3) var(--sy-ease-out)}
 .eff-row>.sc[data-bloom]::before{content:"";position:absolute;inset:-8px -14px;z-index:-1;border-radius:50%;
