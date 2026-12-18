@@ -1,6 +1,7 @@
 // Nhóm B của ma trận H1 (tài khoản miễn phí, khung chat): mỗi lỗi một phép thử trong Chrome ẩn trên npm run dev:mock, ở 1440px và 390px.
 //  B7  link sandbox:/outputs/<tệp> trong câu trả lời thành link tải đúng tệp (thẻ tệp cùng tên), không còn là chữ trần.
-//  B8  danh sách việc ("Tasks n/3", chấm thở ở việc đang làm) cập nhật ngay trong lượt khi model dùng update_plan dựng sẵn của Codex.
+//  B8  danh sách việc ("Tasks n/3", chấm thở ở việc đang làm) cập nhật ngay trong lượt khi model dùng update_plan
+//      dựng sẵn của Codex.
 //  B9  bản đầy đủ + bản sửa (mode="patch") của cùng artifact trong một câu trả lời: một thẻ, ghi "Phiên bản 2", bấm mở phiên bản 2/2 (mới nhất).
 //      "So sánh với bản trước": mỗi cột hiện slide 1280×720 thu nhỏ trong khung 16:9, không chảy thành trang dọc theo cỡ cột.
 //  B14 khung xem bản trình bày (bản trình bày mẫu NẶNG: bộ tự vá tốn hàng trăm ms mỗi slide, bộ vá cũ chạy trước lần vẽ nên hỏng ở đây):
@@ -333,7 +334,9 @@ try {
       while (Date.now() - t0 < 30000) {
         const s = await ev(`(() => { const p = document.querySelector(".ai-msg .wl-plan"); const live = !!document.querySelector(".wl-status"); if (!p) return { live };
           const items = [...p.querySelectorAll(".wl-pi")]; const r = p.getBoundingClientRect();
-          return { live, head: p.querySelector(".wl-plan-h span")?.textContent, spin: items.findIndex((x) => !!x.querySelector(".sy-pdot")), right: r.right, vw: innerWidth }; })()`).catch(() => ({}));
+          return { live, head: p.querySelector(".wl-plan-h span")?.textContent,
+            spin: items.findIndex((x) => !!x.querySelector(".sy-pdot")), right: r.right, vw: innerWidth }; })()`)
+          .catch(() => ({}));
         if (s.head && s.live && seen.at(-1)?.head !== s.head) { seen.push({ head: s.head, ms: Date.now() - t0 }); if (s.head === "1/3") await shot(`B8-${size}-live`); }
         if (s.head && s.live) { spinAt.add(s.spin); if (s.right > s.vw + 1) wide.push(s.right); }
         if (seen.length && !s.live) break;
@@ -341,7 +344,8 @@ try {
       }
       const heads = seen.map((x) => x.head);
       ok(["0/3", "1/3", "2/3"].every((h) => heads.includes(h)), `${size}: lúc đang chạy thấy "0/3" → "1/3" → "2/3" (không đứng yên tới cuối)`, seen);
-      ok([0, 1, 2].every((k) => spinAt.has(k)), `${size}: chấm thở chuyển theo việc đang làm (việc 1 → 2 → 3)`, [...spinAt]);
+      ok([0, 1, 2].every((k) => spinAt.has(k)), `${size}: chấm thở chuyển theo việc đang làm (việc 1 → 2 → 3)`,
+        [...spinAt]);
       ok(!wide.length, `${size}: danh sách việc nằm trong màn hình`, wide);
       ok(await until(`/3\\/3/.test(${lastAi}?.querySelector(".wl-sum-h")?.textContent || "")`, 15000), `${size}: xong lượt: tổng kết "3/3"`, await ev(`${lastAi}?.querySelector(".wl-sum-h")?.textContent`));
       await shot(`B8-${size}`);
