@@ -1559,6 +1559,14 @@ html[data-vt="theme"]::view-transition-new(root){animation:sy-reveal var(--sy-du
   animation:sy-bloom var(--sy-dur-bloom) var(--sy-ease-out) forwards}
 @keyframes sy-val-rise{from{opacity:.4;transform:translateY(4px)}}
 @keyframes sy-bloom{from{opacity:0;transform:scale(.6)}40%{opacity:1}to{opacity:0;transform:scale(1.15)}}
+
+/* Nút Sao chép đã chép (ui/Thread.tsx, CopyGlyph): biểu tượng chép mờ và thu nhỏ đi, dấu tích xanh tự vẽ nét đè đúng
+   chỗ. */
+.sy-copy{position:relative;display:inline-grid;place-items:center;flex:none}
+.sy-copy>svg:first-child{transition:opacity var(--sy-dur-1) var(--sy-ease-out),
+  transform var(--sy-dur-1) var(--sy-ease-out)}
+.sy-copy[data-on]>svg:first-child{opacity:0;transform:scale(.8)}
+.sy-copy>.sy-tick{position:absolute;inset:0;width:100%;height:100%;color:var(--ds-ok)}
 }
 @layer syn-over{
 /* B5: khai báo trước đây mang !important chỉ để thắng thứ tự. Lớp syn-over đứng sau syn nên các luật này thắng mọi luật thường của syn bất kể specificity; giữa chúng với nhau vẫn theo specificity rồi thứ tự. Sửa một luật ở trên thì tìm cùng selector ở đây. */

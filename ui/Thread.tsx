@@ -17,7 +17,7 @@ import { chatError, isForeign } from "../shared/chaterror";
 import { ModelLogo } from "./brands";
 import { lazyView } from "./lazy";
 import { answerAsk } from "./codesync";
-import { ConnCards, PlanCard, stepsOf, WorkParts, WorkStatus, WorkSummary } from "./worklog";
+import { ConnCards, PlanCard, stepsOf, Tick, WorkParts, WorkStatus, WorkSummary } from "./worklog";
 import { CiteCtx, SourceChips } from "./cites";
 import { Markdown, OutsCtx } from "./md";
 import type { ApprovalAnswer, ApprovalCall, LibUse, OutFile } from "./llm";
@@ -35,6 +35,14 @@ import type { Product } from "./filepreview";
 import { rowHeight } from "./rowsize";
 import { selectCurChat, useChatState, useChatStore, usePanelUi, type ArtSel } from "./chatstore.client";
 import type { Say } from "./hometypes";
+
+// Nút Sao chép: chép xong thì biểu tượng chép mờ đi và một dấu tích xanh tự vẽ nét thay chỗ (synchro-ds.css, .sy-copy);
+// hết thời gian báo thì dấu tích gỡ ngay, biểu tượng chép hiện lại (ra nhanh hơn vào).
+const CopyGlyph = ({ on, size }: { on: boolean; size: number }) => (
+  <span className="sy-copy" data-on={on ? "" : undefined} style={{ width: size, height: size }}>
+    <I.Copy size={size} />{on && <Tick />}
+  </span>
+);
 
 // Trình duyệt của Synchro (khung cạnh chat, trang Trình duyệt): vé xem màn hình trực tiếp.
 const browserTicket = () => fetch("/api/browser", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "ticket" }) })
@@ -281,7 +289,9 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
         )}
         {ed === null && (
           <div className="u-actions">
-            <button className="icon-btn" onClick={() => cx.current!.copy(key, m.text)} aria-label={tr("Sao chép")} data-tip={tr("Sao chép")}>{copied ? <I.M icon="Check" size={15} /> : <I.M icon="Copy" size={15} />}</button>
+            <button className="icon-btn" onClick={() => cx.current!.copy(key, m.text)} aria-label={tr("Sao chép")}
+              data-tip={tr("Sao chép")}>
+              <CopyGlyph on={copied} size={15} /></button>
             {!busy && !m.steer && !PE_RE.test(m.text) && <button className="icon-btn" onClick={() => setEd(m.text)} aria-label={tr("Sửa tin nhắn")} data-tip={tr("Sửa tin nhắn")}><I.Pencil size={15} /></button>}
           </div>
         )}
@@ -342,7 +352,8 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
         ) : null}
         {m.done && !m.failed && (
           <div className="actions in">
-            <button className="icon-btn" onClick={() => cx.current!.copy(key, m.text)} aria-label="Sao chép">{copied ? <I.M icon="Check" size={16} /> : <I.M icon="Copy" size={16} />}</button>
+            <button className="icon-btn" onClick={() => cx.current!.copy(key, m.text)} aria-label="Sao chép">
+              <CopyGlyph on={copied} size={16} /></button>
             <button className={`icon-btn ${speaking ? "like-on" : ""}`} onClick={() => cx.current!.speak(key, m.text)} aria-label="Đọc to"><I.Speaker size={16} /></button>
             <button className={`icon-btn ${m.like === 1 ? "like-on" : ""}`} onClick={() => cx.current!.like(i, 1)} aria-label="Hữu ích" aria-pressed={m.like === 1}><I.ThumbUp size={16} /></button>
             <button className={`icon-btn ${m.like === -1 ? "like-on" : ""}`} onClick={() => cx.current!.like(i, -1)} aria-label="Không hữu ích" aria-pressed={m.like === -1}><I.ThumbDown size={16} /></button>
