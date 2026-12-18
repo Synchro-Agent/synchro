@@ -488,6 +488,47 @@ html body .model-btn:hover{background:var(--ds-hover);color:var(--ds-ink)}
 html body .composer .model{display:flex;align-items:center;gap:4px}
 html body .composer .vm-open{width:32px;height:32px;border-radius:var(--r-pill)}
 html body button.send.send:not(.auth-root *){width:32px;height:32px;border-radius:var(--r-pill);background:var(--ds-inv);color:var(--ds-inv-fg)}
+/* Ô soạn tin (trang chủ, đoạn chat): ::before / ::after của ô là lớp kính (glass.css), nên mọi hiệu ứng mới nằm trên
+   một phần tử con .sy-rim (ui/home.tsx) phủ đúng khung ô. Lúc nghỉ: vệt sáng mảnh ở mép trên. Được chọn: viền ngọc
+   trai 1px hiện dần và góc màu quét một lần −160° → 0° trong 1,6s rồi đứng yên, quầng --sy-glow bên ngoài, con trỏ
+   chữ màu ngọc trai. Ánh sáng theo con trỏ chuột (::after, ui/motion.ts) chỉ khi ô đang được chọn và có chuột: nó
+   thuộc trạng thái được chọn, không phải hiệu ứng rê chuột. Vừa đổi model ([data-fiber], ui/home.tsx): viền lóe .95
+   và quét một vòng 800ms, icon model nảy nhẹ. Ô soạn ở chỗ khác (dự án, Autopilot) không có khung định vị: ẩn. */
+.sy-rim{display:none}
+:is(.hero,.dock) .composer>.sy-rim{display:block;position:absolute;inset:0;z-index:2;border-radius:inherit;
+  pointer-events:none;box-shadow:var(--sy-sheen);transition:box-shadow var(--sy-dur-3) var(--sy-ease-out)}
+.sy-rim::before,.sy-rim::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;opacity:0;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+  transition:opacity var(--sy-dur-3) var(--sy-ease-out)}
+.sy-rim::before{background:conic-gradient(from var(--sy-ang),var(--sy-ring-stops))}
+.sy-rim::after{background:radial-gradient(170px circle at var(--mx,50%) var(--my,-200px),
+  color-mix(in oklab,var(--sy-p1) 80%,#fff),color-mix(in oklab,var(--sy-p2) 40%,transparent) 40%,transparent 72%)}
+.composer:focus-within>.sy-rim{box-shadow:var(--sy-sheen),var(--sy-glow)}
+.composer:focus-within>.sy-rim::before{opacity:var(--sy-rim-a);animation:sy-rim-turn 1.6s var(--sy-ease-out)}
+@media (hover:hover) and (pointer:fine){.composer:focus-within>.sy-rim::after{opacity:var(--pl,0)}}
+/* Đổi model lúc ô đang được chọn: giữ tên hoạt ảnh của lần chọn ở vị trí đầu để nó không chạy lại khi cờ gỡ đi. */
+[data-fiber] .composer>.sy-rim::before{opacity:.95;animation:sy-rim-flash .8s var(--sy-ease-out)}
+[data-fiber] .composer:focus-within>.sy-rim::before{
+  animation:sy-rim-turn 1.6s var(--sy-ease-out),sy-rim-flash .8s var(--sy-ease-out)}
+[data-fiber] .model-btn>.vlogo{animation:sy-gly .6s var(--sy-ease-soft)}
+@keyframes sy-rim-turn{from{--sy-ang:-160deg}to{--sy-ang:0deg}}
+@keyframes sy-rim-flash{from{--sy-ang:-180deg}to{--sy-ang:0deg}}
+@keyframes sy-gly{0%{transform:scale(.8) rotate(-12deg)}60%{transform:scale(1.12) rotate(4deg)}}
+:is(.hero,.dock) .composer textarea{caret-color:var(--sy-p1)}
+/* Nút gửi: có chữ thì mũi tên nổi lên 5px (vọt nhẹ) lúc nút hiện ra hay hết mờ. Rê chuột: mực nhạt đi 12% về phía
+   nền, không dịch, không vòng sáng. Nút Dừng: vòng ngọc trai 1,5px quay mỗi 2,4s, nằm ngoài mép nút 1,5px; là phần tử
+   con (::before / ::after của nút thuộc lớp kính), chỉ quay bằng transform, dừng khi không ai nhìn (globals.css). */
+.send:not(:disabled):not([data-stop])>svg{animation:sy-arrow-in var(--sy-dur-2) var(--sy-ease-soft) backwards}
+@keyframes sy-arrow-in{from{opacity:0;transform:translateY(5px)}}
+button.send.send:not(:disabled):hover{background:color-mix(in srgb,var(--ds-inv) 88%,var(--bg))}
+.send>.sy-orbit{position:absolute;inset:-3px;border-radius:50%;padding:1.5px;pointer-events:none;opacity:.9;
+  background:conic-gradient(transparent 0 12%,var(--sy-p4),var(--sy-p1) 45%,var(--sy-p2) 70%,var(--sy-p3) 88%,
+    transparent);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+  animation:sy-orbit 2.4s linear infinite}
+@keyframes sy-orbit{to{transform:rotate(1turn)}}
 
 /* ---------------------------------------------------------------- khung chat */
 /* Tin của người dùng: tấm mực, chữ giấy, góc dưới phải nhọn hơn (hướng về người gửi). */

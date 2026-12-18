@@ -103,9 +103,11 @@ html body :is(.menu,.model-menu,.usermenu,.model-sub,.modal,.toast){--gl-fill:va
 html body button.scroll-down.scroll-down{--gl-fill:var(--gl-fill-thick)}
 /* Bảng bên (.sidebar): chất kính lỏng riêng, chung với thanh điều hướng (synchro-ds.css, --lg-*). */
 html body :is(.hero .composer,.tk .tk-comp){--gl-blur:14px}
+/* Ô soạn tin ở trang chủ, giao diện sáng: kính trắng hơn (trước đây trông như một hộp xám #F6F6F6 trên nền trắng). */
+:root:not([data-theme="dark"]) .hero .composer{--gl-fill:rgba(255,255,255,.82)}
 /* Ô nhập nổi trên chat đang cuộn: kính dày như ô nhập ở trang chủ (mờ 14px, phủ đậm hơn, bớt tăng bão hoà) để chữ chạy bên dưới chỉ còn
    là một sắc độ dịu; mờ 4px / phủ 42% để lộ từng dòng chữ thành vệt đậm nhạt chạy liên tục dưới kính. */
-html body .dock .composer{--gl-blur:14px;--gl-sat:1.25;--gl-fill:rgba(250,250,250,.62)}
+html body .dock .composer{--gl-blur:14px;--gl-sat:1.25;--gl-fill:rgba(255,255,255,.7)}
 [data-theme="dark"] .dock .composer{--gl-fill:rgba(28,28,28,.68)}
 [data-theme="dark"] :is(.sidebar,.dock .composer,.hero .composer,.tk .tk-comp,.send,.scroll-down,.menu,.model-menu,
   .usermenu,.model-sub,.modal,.toast,.chip,.btn,.seg,.topbar .icon-btn){--text-2:#D4D4D4;--text-3:#A8A8A8}
@@ -348,6 +350,10 @@ button.send.send::after{display:block}
   .cvg-steps i):not(.auth-root *)[data-tip]:not(:hover,:focus-visible)::after{display:none}
 :is(.chip,.btn,.seg,.topbar .icon-btn,.send):not(.auth-root *){transition:background-color .15s,color .15s,
   box-shadow .15s,opacity .15s}
+/* Nút gửi: có chữ thì hết mờ trong 240ms; rê chuột: sắc mực đến nhanh, đi chậm như các hàng (synchro-ds.css). */
+button.send.send:not(.auth-root *){transition:background-color var(--sy-hover-out) var(--sy-ease-out),
+  opacity var(--sy-dur-2) var(--sy-ease-out)}
+button.send.send:not(.auth-root *):hover{transition-duration:var(--sy-hover-in)}
 :is(.chip,.btn:not(.dark):not(.danger)):not(.auth-root *){box-shadow:inset 0 0 0 .5px var(--border-strong)}
 html body .btn.dark:not(.auth-root *){box-shadow:none}
 html body .btn.danger:not(.auth-root *){box-shadow:none}

@@ -1,6 +1,6 @@
 // Vệt chọn trượt: khi mục đang chọn của một danh sách đổi (thanh bên, danh sách đoạn chat, mục của Cài đặt, nút chọn
 // đoạn), một tấm cùng màu với nền mục đang chọn trượt từ mục cũ sang mục mới thay vì nền nhảy tức thì. Tải lười lúc
-// rảnh (ui/homehooks.ts), không vào gói JS tải đầu. Không cần sửa các component: một MutationObserver chỉ nghe thuộc
+// rảnh (ui/motion.ts), không vào gói JS tải đầu. Không cần sửa các component: một MutationObserver chỉ nghe thuộc
 // tính class, bắt cặp "mất on/active" và "được on/active" trong cùng một lần React ghi, nên mọi cách đổi mục (bấm, phím,
 // ⌘K, đổi trang) đều trượt. Tấm chỉ sống trong lúc trượt; xong thì gỡ và nền CSS của mục mới hiện đúng chỗ đó, cùng màu
 // (synchro-ds.css, [data-glide]). Giảm chuyển động: không trượt.

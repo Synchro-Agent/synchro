@@ -69,11 +69,12 @@ export function usePageSetup(boot: BootData | null | undefined) {
   useEffect(() => installTips(), []);
   useEffect(() => installFloatFit(), []);
   useEffect(() => installA11y(), []);
-  // Vệt chọn trượt (glide.ts) là trang trí: tải lúc rảnh, ngoài gói JS tải đầu. Safari chưa có requestIdleCallback.
+  // Chuyển động trang trí (motion.ts: vệt chọn trượt, ánh sáng trên viền ô soạn tin): tải lúc rảnh, ngoài gói JS tải
+  // đầu. Safari chưa có requestIdleCallback.
   useEffect(() => {
     let off: (() => void) | undefined, dead = false;
-    const go = () => import("./glide").then((m) => { if (!dead) off = m.installGlide(); })
-      .catch((e) => console.warn("glide", e));
+    const go = () => import("./motion").then((m) => { if (!dead) off = m.installMotion(); })
+      .catch((e) => console.warn("motion", e));
     const idle = typeof requestIdleCallback === "function";
     const id = idle ? requestIdleCallback(go, { timeout: 4000 }) : setTimeout(go, 1500);
     return () => {

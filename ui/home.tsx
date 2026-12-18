@@ -294,6 +294,17 @@ const autoDesc = (code: "agent" | "plain" | null, n: string) => (code === "agent
     : `Chọn qua mọi hãng đã kết nối${n}: việc dễ dùng model nhanh, việc khó dùng model mạnh nhất hợp với việc đó`);
 // Cỡ logo model trên nút chọn model (cùng cỡ ô logo hãng trong menu).
 const LOGO16 = { width: 16, height: 16 };
+// Vừa đổi model: viền ngọc trai của ô soạn tin lóe lên và quét một vòng, icon model nảy nhẹ (synchro-ds.css,
+// [data-fiber]). Gắn lên khối chứa cả ô soạn tin lẫn nút model: ở đoạn chat nút model nằm dưới ô soạn, ngoài ô.
+function flashModel(from: HTMLElement | null) {
+  const box = from?.closest<HTMLElement>(".dock,.hero-col");
+  if (!box) return;
+  delete box.dataset.fiber;
+  void box.offsetWidth; // đọc bố cục để trình duyệt thấy thuộc tính mất rồi có lại: hoạt ảnh chạy lại từ đầu
+  box.dataset.fiber = "";
+  setTimeout(() => { delete box.dataset.fiber; }, 900);
+}
+
 function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m: string) => void; prefix?: string }) {
   const [mm, setMm] = useState(false);
   // Lệnh /model trong ô soạn tin mở menu này.
@@ -393,6 +404,7 @@ function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m:
   const ok = (k: string) => k === AUTO || allowsModel(allowed, k);
   const pick = (k: string) => {
     if (!ok(k)) { close(); say("Quản trị viên chưa cho phép tài khoản của bạn dùng model này"); return; }
+    if (k !== model) flashModel(mref.current);
     setModel(k); close();
   };
   const eLabel = autoEff ? "Tự động" : levelName(eff);
@@ -1019,9 +1031,14 @@ const Composer = memo(function Composer(p: {
     </div>
   );
 
+  // Đang chạy và ô trống: nút Dừng, có vòng ngọc trai quay quanh ở ngoài mép nút (synchro-ds.css, .sy-orbit).
+  const stopping = busy && !(v.trim() && p.onSteer);
   const sendBtn = (
-    <button className="send" disabled={!busy && !canSend} onClick={busy ? (v.trim() && p.onSteer ? () => submit() : onStop) : () => submit()} aria-label={busy ? (v.trim() && p.onSteer ? "Gửi thêm" : "Dừng") : "Gửi"}>
-      {busy ? (v.trim() && p.onSteer ? <I.M icon="Arrow" /> : <I.M icon="Stop" />) : dock ? <I.M icon="Enter" /> : <I.M icon="Arrow" />}
+    <button className="send" data-stop={stopping || undefined} disabled={!busy && !canSend}
+      onClick={busy ? (stopping ? onStop : () => submit()) : () => submit()}
+      aria-label={busy ? (stopping ? "Dừng" : "Gửi thêm") : "Gửi"}>
+      {busy ? <I.M icon={stopping ? "Stop" : "Arrow"} /> : dock ? <I.M icon="Enter" /> : <I.M icon="Arrow" />}
+      {stopping && <span className="sy-orbit" aria-hidden />}
     </button>
   );
   const micBtn = <MicPicker say={say} rec={rec} onMic={mic} />;
@@ -1039,6 +1056,9 @@ const Composer = memo(function Composer(p: {
     && <FolderChips chat={deskChat} list={deskFolders} say={say} />;
   const chips = (strip || folderChips) && <>{folderChips}{strip}</>;
 
+  // Viền ngọc trai khi ô được chọn và ánh sáng theo con trỏ (synchro-ds.css, .sy-rim): nằm trên một phần tử con vì
+  // ::before / ::after của ô soạn tin là lớp kính (glass.css). Đặt cuối để các luật :first-child của ô không đổi.
+  const rim = <span className="sy-rim" aria-hidden />;
   if (dock)
     return (
       <div className="composer" style={{ flexWrap: "wrap" }} onMouseDown={boxDown}>
@@ -1051,6 +1071,7 @@ const Composer = memo(function Composer(p: {
         {p.extra}
         {micBtn}
         {!canSend && !busy && p.onVoice ? <button className="icon-btn vm-open" data-tip="Trò chuyện bằng giọng nói" onClick={p.onVoice} aria-label="Trò chuyện bằng giọng nói"><I.Wave /></button> : sendBtn}
+        {rim}
       </div>
     );
 
@@ -1069,6 +1090,7 @@ const Composer = memo(function Composer(p: {
           {canSend ? sendBtn : <button className="icon-btn vm-open" data-tip="Trò chuyện bằng giọng nói" onClick={p.onVoice ?? mic} aria-label="Trò chuyện bằng giọng nói"><I.Wave /></button>}
         </div>
       </div>
+      {rim}
     </div>
   );
 });
