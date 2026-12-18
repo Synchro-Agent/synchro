@@ -2407,11 +2407,10 @@ html body .scroll-down.gen{left:50%;translate:-50% 0;width:auto;padding:0 14px 0
 .art-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
 .art-tile{border-radius:var(--r-card);border:.5px solid var(--border-strong);background:var(--card);overflow:hidden;cursor:pointer;transition:box-shadow .15s,transform .15s;text-align:left}
 .art-tile:hover{box-shadow:var(--shadow)}
-.art-tile.sk{height:206px;background:linear-gradient(90deg,var(--hover),var(--active),var(--hover));background-size:200% 100%;animation:skel 1.2s linear infinite;cursor:default}
-@keyframes skel{to{background-position:-200% 0}}
+.art-tile.sk{position:relative;height:206px;background:var(--hover);cursor:default}
 .art-thumb{position:relative;height:140px;overflow:hidden;background:#fff;border-bottom:.5px solid var(--border)}
 .art-thumb-scale{position:absolute;inset:0;width:400%;height:400%;transform:scale(.25);transform-origin:0 0;pointer-events:none;transition:opacity .25s}
-.art-thumb.wait{background:linear-gradient(90deg,var(--hover),var(--active),var(--hover));background-size:200% 100%;animation:skel 1.2s linear infinite}
+.art-thumb.wait{background:var(--hover)}
 .art-thumb.wait .art-thumb-scale{opacity:0}
 .art-thumb-frame{width:100%;height:100%;border:0;background:#fff}
 .art-thumb pre{margin:0;padding:12px 14px;font:var(--fs-1)/1.5 var(--font-mono);color:#55554f;white-space:pre-wrap;overflow:hidden}
@@ -4197,8 +4196,27 @@ html body .lat-bar .group{grid-auto-columns:auto;max-width:100%;min-width:0}
 .args-ok{margin:0;font-size:var(--fs-label);color:var(--text-3)}
 .ag-asked-ed{font-style:normal;color:var(--text-3)}
 
-/* ---- Khung chờ đúng kích thước (ui/skeleton.tsx): chữ giả là khoảng trắng em mang chiều cao dòng thật, nền ánh chạy chậm. ---- */
-.sk-txt,.sk-blk,.sk-line::after{background:linear-gradient(90deg,var(--hover) 0%,var(--active) 50%,var(--hover) 100%);background-size:200% 100%;animation:skel 1.6s linear infinite}
+/* ---- Khung chờ đúng kích thước (ui/skeleton.tsx): chữ giả là khoảng trắng em mang chiều cao dòng thật, nền ánh
+   chạy chậm. ----
+   Ánh sáng: một dải chéo trắng ngả xanh ngọc trai (--sy-sk-band) lướt qua mỗi 1,6s theo đường hình sin. Khối (ô, thẻ,
+   ảnh đang chờ) chạy dải ở ::after bằng transform (chỉ ghép lớp, không vẽ lại); chữ giả là chữ nội dòng có thể xuống
+   dòng nên dải vẫn là nền chạy (background-position). Hàng trong danh sách lệch nhau 120ms (--sk-d) để ánh sáng chạy
+   dọc xuống danh sách. */
+.sk-txt,.sk-line::after{
+  background:linear-gradient(100deg,var(--hover) 35%,var(--sy-sk-band) 50%,var(--hover) 65%) var(--hover);
+  background-size:300% 100%;animation:sy-sk-pos var(--sy-sk-t) var(--sy-ease-sine) var(--sk-d,0s) infinite}
+@keyframes sy-sk-pos{from{background-position:100% 0}to{background-position:0 0}}
+.sk-blk{background:var(--hover)}
+:where(.sk-blk){position:relative}
+:is(.sk-blk,.sk-sheen,.art-tile.sk,.art-thumb.wait){overflow:hidden;isolation:isolate}
+:is(.sk-blk,.sk-sheen,.art-tile.sk,.art-thumb.wait)::after{content:"";position:absolute;inset:0;z-index:1;
+  pointer-events:none;background:linear-gradient(100deg,transparent 30%,var(--sy-sk-band) 50%,transparent 70%);
+  transform:translateX(-100%);
+  animation:sy-sk-band var(--sy-sk-t) var(--sy-ease-sine) var(--sk-d,0s) infinite}
+@keyframes sy-sk-band{to{transform:translateX(100%)}}
+:is(.sk-list,.boot-rows,.boot-nav,.sk-ai>p,.art-grid)>:nth-child(4n+2){--sk-d:120ms}
+:is(.sk-list,.boot-rows,.boot-nav,.sk-ai>p,.art-grid)>:nth-child(4n+3){--sk-d:240ms}
+:is(.sk-list,.boot-rows,.boot-nav,.sk-ai>p,.art-grid)>:nth-child(4n+4){--sk-d:360ms}
 .sk-txt{border-radius:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone;user-select:none;pointer-events:none}
 :where(.sk-blk){display:inline-block;flex:none;border-radius:8px}
 .sk-line{display:block;position:relative;color:transparent;user-select:none;max-width:100%}
@@ -4211,10 +4229,13 @@ html body .sk-user .sk-txt{background:color-mix(in srgb,var(--ds-inv-fg,#fff) 22
 .sk-tab{display:inline-flex;align-items:center;height:26px;padding:0 10px;font-size:var(--fs-label)}
 .sk-act{width:30px;height:30px;border-radius:var(--r-pill)}
 .sk-art-body{position:relative}
-.sk-sheen{position:absolute;inset:16px;border-radius:var(--r-card);background:linear-gradient(90deg,var(--hover) 0%,var(--active) 50%,var(--hover) 100%);background-size:200% 100%;animation:skel 1.6s linear infinite;opacity:.6}
+.sk-sheen{position:absolute;inset:16px;border-radius:var(--r-card);background:var(--hover);opacity:.6}
 .sk-srow .t,.sk-srow .d{display:block;white-space:nowrap;overflow:hidden}
 .sk-ctl{border-radius:var(--r-pill)}
-@media (prefers-reduced-motion:reduce){.sk-txt,.sk-blk,.sk-sheen,.sk-line::after{animation:none}}
+@media (prefers-reduced-motion:reduce){
+  .sk-txt,.sk-line::after,:is(.sk-blk,.sk-sheen,.art-tile.sk,.art-thumb.wait)::after{animation:none}
+  :is(.sk-blk,.sk-sheen,.art-tile.sk,.art-thumb.wait)::after{display:none}
+}
 }
 @layer syn-over{
 /* Màn cảm ứng không có bàn phím (điện thoại, máy tính bảng): bỏ gợi ý phím tắt (⌘U, ⇧⌘,, ⌘ Enter…) và mục Phím tắt.
