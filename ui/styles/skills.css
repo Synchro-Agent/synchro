@@ -1,5 +1,111 @@
 @layer properties, theme, base, components, utilities, syn, syn-over;
 @layer syn {
+/* Sân khấu Tạo mới của Artifacts (ui/studio.tsx): chuyển từ synchro-ds.css để không vào phần tải đầu, đứng
+   trước luật riêng của tệp như khi còn ở synchro-ds.css. */
+.st-list{display:flex;flex-direction:column;gap:4px;padding:14px;border-right:1px solid var(--ds-line)}
+.st-opt{position:relative;display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:start;padding:12px 12px 13px;border-radius:var(--r-card);text-align:left;color:var(--ds-ink);overflow:hidden;
+  transition:background-color var(--ds-mid) var(--ds-ease),box-shadow var(--ds-mid) var(--ds-ease)}
+.st-ic{display:grid;place-items:center;width:36px;height:36px;border-radius:25%;color:var(--ds-ink-2);box-shadow:inset 0 0 0 1px var(--ds-line-2);transition:background-color var(--ds-mid) var(--ds-ease),color var(--ds-mid) var(--ds-ease),box-shadow var(--ds-mid)}
+.st-t{display:flex;flex-direction:column;gap:3px;min-width:0;padding-top:1px}
+.st-tt{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:20px}
+.st-tt b{font-size:var(--fs-3);font-weight:560;line-height:20px}
+.st-t em{font-style:normal;font-size:var(--fs-label);line-height:18px;color:var(--ds-muted);display:block}
+.st-tag{flex:none;display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:var(--r-pill);font-size:var(--fs-1);font-weight:500;color:var(--ds-muted);box-shadow:inset 0 0 0 1px var(--ds-line-2);white-space:nowrap}
+.st-prog{position:absolute;left:14px;right:14px;bottom:0;height:2px;border-radius:2px;background:var(--ds-line);overflow:hidden}
+@keyframes st-prog{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.st-stage{position:relative;min-height:296px;background-color:var(--ds-sunken);
+  background-image:radial-gradient(circle at 1px 1px,color-mix(in srgb,var(--ds-ink) 13%,transparent) 1px,transparent 1.3px);background-size:16px 16px;background-position:8px 8px}
+.st-scene{width:100%;height:100%;display:block;overflow:visible}
+.st-foot{position:absolute;left:24px;right:20px;bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.st-cap{display:inline-flex;align-items:center;gap:6px;min-width:0;font-size:var(--fs-1);color:var(--ds-muted)}
+.st-cap span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-capb{height:28px;padding:0 8px;margin-left:-8px;border-radius:var(--r-pill);cursor:pointer;background:none;border:0;font:inherit;font-size:var(--fs-1);color:var(--ds-muted)}
+.st-capb span{white-space:normal;text-align:left;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+@media (max-width:520px){.st-capb{height:auto;min-height:28px;padding:4px 8px}}
+.st-shelf{display:flex;flex-direction:column;gap:10px;max-height:min(720px,calc(100dvh - 48px))}
+.st-shelf .d{margin:0}
+.st-shelf-list{flex:1;min-height:160px;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.st-shelf-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:8px 2px;border-top:1px solid var(--ds-line)}
+.st-shelf-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.st-shelf-row .lnk{flex:none;font-size:var(--fs-1);white-space:nowrap}
+.st-shelf-row b{font-size:var(--fs-chat);font-weight:560;color:var(--ds-ink);overflow-wrap:anywhere}
+.st-shelf-row span{font-size:var(--fs-label);line-height:18px;color:var(--ds-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.st-shelf-more{align-self:center;margin:8px 0;flex:none}
+html body .st .st-go svg{transition:transform var(--ds-mid) var(--ds-ease)}
+
+/* Vật liệu của các cảnh */
+.st-scene *{transform-box:fill-box}
+.st-tag{fill:var(--ds-ink)}
+.st-arc{fill:none;stroke:var(--ds-ink);stroke-width:12;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:.28;transform:rotate(-90deg);transform-origin:center}
+.st-swring{fill:none;stroke:var(--ds-ink);stroke-width:1.5;transform-origin:center}
+/* Tài liệu */
+.d-title{transform-origin:left center;animation-name:d-title}
+@keyframes d-title{0%{transform:scaleX(0)}6%,94%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+@keyframes d-meta{0%,4%{opacity:0}9%,94%{opacity:1}100%{opacity:0}}
+.d-l{transform-origin:left center}
+.d-l1{animation-name:d-l1}.d-l2{animation-name:d-l2}.d-l3{animation-name:d-l3}.d-l4{animation-name:d-l4}.d-l5{animation-name:d-l5}
+@keyframes d-l1{0%,8%{transform:scaleX(0)}16%,94%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+@keyframes d-l2{0%,16.5%{transform:scaleX(0)}24%,94%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+@keyframes d-l3{0%,24.5%{transform:scaleX(0)}32%,94%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+@keyframes d-l4{0%,32.5%{transform:scaleX(0)}40%,94%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+@keyframes d-l5{0%,40.5%{transform:scaleX(0)}46%,94%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+.d-cur{animation-name:d-cur}
+@keyframes d-cur{
+  0%{transform:translate(178px,58px);opacity:0}2%{opacity:1}6%{transform:translate(350px,58px)}
+  8%{transform:translate(180px,104px)}16%{transform:translate(424px,104px)}16.5%{transform:translate(180px,116px)}24%{transform:translate(412px,116px)}
+  24.5%{transform:translate(180px,128px)}32%{transform:translate(420px,128px)}32.5%{transform:translate(180px,140px)}40%{transform:translate(392px,140px)}
+  40.5%{transform:translate(180px,152px)}46%{transform:translate(330px,152px)}56%{transform:translate(372px,186px);opacity:1}64%{transform:translate(560px,250px);opacity:0}100%{transform:translate(560px,250px);opacity:0}}
+@keyframes d-chart{0%,42%{opacity:0;transform:translateY(6px)}49%,94%{opacity:1;transform:none}100%{opacity:0}}
+.d-bar{transform-origin:center bottom;animation-name:d-bar}
+.d-bar2{animation-delay:.06s}.d-bar3{animation-delay:.12s}.d-bar4{animation-delay:.18s}.d-bar5{animation-delay:.24s}.d-bar6{animation-delay:.3s}
+@keyframes d-bar{0%,46%{transform:scaleY(0)}56%,94%{transform:scaleY(1);opacity:1}100%{transform:scaleY(1);opacity:0}}
+@keyframes d-trend{0%,54%{stroke-dashoffset:1}66%,94%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+.d-hl{transform-origin:left center;animation-name:d-hl}
+@keyframes d-hl{0%,64%{transform:scaleX(0)}69%,94%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+@keyframes d-link{0%,68%{stroke-dashoffset:1}75%,94%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+.d-note{transform-origin:left center;animation-name:d-note}
+@keyframes d-note{0%,71%{opacity:0;transform:translateX(12px) scale(.97)}79%,94%{opacity:1;transform:none}100%{opacity:0;transform:none}}
+/* Trình bày */
+.s-a{animation-name:s-a}.s-b{animation-name:s-b}.s-c{animation-name:s-c}
+@keyframes s-a{0%{opacity:0;transform:translateX(14px)}5%,28%{opacity:1;transform:none}33%,100%{opacity:0;transform:translateX(-14px)}}
+@keyframes s-b{0%,31%{opacity:0;transform:translateX(14px)}37%,61%{opacity:1;transform:none}66%,100%{opacity:0;transform:translateX(-14px)}}
+@keyframes s-c{0%,64%{opacity:0;transform:translateX(14px)}70%,94%{opacity:1;transform:none}100%{opacity:0;transform:none}}
+.s-orbit{transform-box:view-box;transform-origin:438px 132px;animation:s-orbit 14.4s linear infinite}
+@keyframes s-orbit{to{transform:rotate(360deg)}}
+.s-bar{transform-origin:center bottom;animation-name:s-bar}
+.s-bar2{animation-delay:.05s}.s-bar3{animation-delay:.1s}.s-bar4{animation-delay:.15s}.s-bar5{animation-delay:.2s}.s-bar6{animation-delay:.25s}
+@keyframes s-bar{0%,34%{transform:scaleY(.12)}45%,100%{transform:scaleY(1)}}
+.s-call{animation-name:s-call}
+@keyframes s-call{0%,46%{opacity:0;transform:translateY(6px)}51%,100%{opacity:1;transform:none}}
+.s-arc{animation-name:s-arc}
+@keyframes s-arc{0%,67%{stroke-dashoffset:1}82%,100%{stroke-dashoffset:.28}}
+.s-sel{animation-name:s-sel}
+@keyframes s-sel{0%,29%{transform:translateX(0)}34%,62%{transform:translateX(72px)}67%,100%{transform:translateX(144px)}}
+@keyframes g-flow{to{stroke-dashoffset:-.13}}
+@keyframes g-cur{0%{transform:translate(596px,28px);opacity:0}4%{transform:translate(596px,28px);opacity:1}14%,18%{transform:translate(535px,169px)}40%,46%{transform:translate(547px,181px)}
+  56%,60%{transform:translate(460px,263px)}70%,88%{transform:translate(280px,126px);opacity:1}94%,100%{transform:translate(280px,126px);opacity:0}}
+@keyframes g-selw{0%,10%{opacity:0}14%,66%{opacity:1}72%,100%{opacity:0}}
+.g-sel{transform-box:view-box;transform-origin:425px 89px;animation-name:g-sel}
+@keyframes g-sel{0%,18%{transform:none}40%,100%{transform:scale(1.109,1.15)}}
+.g-img{transform-box:view-box;transform-origin:428px 92px;animation-name:g-img}
+@keyframes g-img{0%,18%{transform:none;fill:var(--ds-sunken)}40%,57%{transform:scale(1.115,1.162);fill:var(--ds-sunken)}
+  62%,94%{transform:scale(1.115,1.162);fill:#858585}100%{transform:scale(1.115,1.162);fill:var(--ds-sunken)}}
+@keyframes g-h2{0%,18%{transform:none}40%,100%{transform:translateX(12px)}}
+@keyframes g-h3{0%,18%{transform:none}40%,100%{transform:translateY(12px)}}
+@keyframes g-h4{0%,18%{transform:none}40%,100%{transform:translate(12px,12px)}}
+@keyframes g-sw{0%,42%{opacity:0;transform:translateY(8px)}48%,90%{opacity:1;transform:none}96%,100%{opacity:0;transform:none}}
+@keyframes g-ring{0%,56%{opacity:0;transform:scale(.6)}61%,90%{opacity:1;transform:none}96%,100%{opacity:0}}
+@keyframes g-press{0%,56%{transform:none}58%{transform:scale(.82)}61%,100%{transform:none}}
+@keyframes g-guide{0%,68%{opacity:0}74%,88%{opacity:1}94%,100%{opacity:0}}
+@media (max-width:900px){
+  .st-list{border-right:0;border-bottom:1px solid var(--ds-line);order:2}
+  .st-stage{min-height:260px}
+}
+@media (max-width:640px){
+  .st-stage{min-height:220px}
+  .st-foot{left:14px;right:14px;bottom:12px}
+}
+/* Hết phần sân khấu chuyển từ synchro-ds.css. */
 /* Chuyển từ globals.css (B5 bước 10, tools/css-move.mjs): luật chỉ trúng phần tử của màn này, giữ thứ tự cũ (đứng trước luật riêng của tệp). */
 .sk-choice .sk-desc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 
