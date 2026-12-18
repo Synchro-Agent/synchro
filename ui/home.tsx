@@ -2747,7 +2747,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       setIncog(!incog);
       say(incog ? "Đã tắt chế độ ẩn danh" : "Chế độ ẩn danh: không lưu vào lịch sử, không vào Bộ não");
     } } : undefined,
-    products: view === "chat" && prodN > 0 && !panelOpen ? { n: prodN, open: () => openLastProduct() } : undefined,
+    products: view === "chat" && prodN > 0 ? { n: prodN, open: () => openLastProduct(), hidden: panelOpen } : undefined,
     browser: view === "chat" && meta && brwOk ? { open: brwShow, used: !!meta.browser, toggle: () => {
       setArtSel(null); setFileSel(null); setBrwFor(brwShow ? null : meta.id);
     } } : undefined,

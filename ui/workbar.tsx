@@ -20,8 +20,8 @@ import { useDesk } from "./desktop/bridge";
 export type PageTools = {
   /** Đoạn chat ẩn danh (trang chat mới). */
   incognito?: { on: boolean; toggle(): void };
-  /** Sản phẩm của đoạn chat (artifact, tệp…): mở cái gần nhất. */
-  products?: { n: number; open(): void };
+  /** Sản phẩm của đoạn chat (artifact, tệp…): mở cái gần nhất. hidden: khung bên phải đang mở, nút mờ đi rồi ẩn. */
+  products?: { n: number; open(): void; hidden?: boolean };
   /** Trình duyệt của Synchro cạnh đoạn chat; used: Synchro đã dùng trình duyệt trong đoạn chat này. */
   browser?: { open: boolean; used: boolean; toggle(): void };
   share?: () => void;
@@ -45,6 +45,8 @@ export type WorkItem = {
   /** Phím tắt: [hiện trong gợi ý (đúng phím của menu gốc trong app), giá trị cho aria-keyshortcuts]. */
   keys?: [glyph: string, aria: string];
   available: (env: WorkEnv) => boolean;
+  /** Nút vẫn còn trong thanh nhưng đang ẩn (.gone: mờ đi rồi mới rời bố cục, workbar.css), thay vì biến mất ngay. */
+  gone?: (env: WorkEnv) => boolean;
   active?: (env: WorkEnv) => boolean;
   /** Số nhỏ ở góc nút (việc chờ duyệt) hay số trong viên thuốc (sản phẩm). */
   count?: (env: WorkEnv) => number;
@@ -67,6 +69,7 @@ export const PAGE_ITEMS: WorkItem[] = [
     name: () => tr("Sản phẩm"),
     hint: () => tr("Xem trước sản phẩm của đoạn chat"),
     available: (e) => (e.page.products?.n ?? 0) > 0,
+    gone: (e) => !!e.page.products?.hidden,
     count: (e) => e.page.products?.n ?? 0,
     run: (e) => e.page.products?.open(),
   },
@@ -137,10 +140,12 @@ export function WorkBar({ page = {}, after = false }: { page?: PageTools; after?
         const name = x.name(env);
         const sep = i > 0 ? list[i - 1].group !== x.group : after;
         const base = x.text ? "btn wb-text" : "icon-btn wb-btn";
+        const gone = !!x.gone?.(env);
         return (
           <Fragment key={x.id}>
             {sep && <span className="wb-sep" aria-hidden />}
-            <button type="button" className={`${base}${x.cls ? ` ${x.cls}` : ""}${on ? " on" : ""}`}
+            <button type="button" className={`${base}${x.cls ? ` ${x.cls}` : ""}${on ? " on" : ""}${gone ? " gone" : ""}`}
+              aria-hidden={gone || undefined} tabIndex={gone ? -1 : undefined}
               aria-label={!x.text || x.icon ? name : undefined} aria-pressed={x.active ? on : undefined}
               aria-keyshortcuts={x.keys?.[1]} data-tip={x.text ? undefined : x.keys ? `${name}  ${x.keys[0]}` : name}
               title={x.hint?.()} data-wb={x.id} onClick={() => x.run(env)}>
