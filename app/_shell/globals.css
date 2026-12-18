@@ -3627,6 +3627,9 @@ button.bn-box{display:grid;place-items:center;padding:0;cursor:pointer;color:#ff
 .bw-pulse{width:7px;height:7px;border-radius:50%;flex:none;background:var(--bn-accent);animation:bwPulse 1.4s ease-in-out infinite}
 @keyframes bwPulse{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}
 @container bwtop (max-width:1040px){.bw-status{gap:0}.bw-status-t{display:none}}
+/* Có thêm dòng "Chưa học được…" thì hai dòng chữ trạng thái chiếm hết chỗ của ô tìm (chữ gợi ý bị cắt khi thanh bên mở
+   ở 1440px): chữ trạng thái học thu về chấm (vẫn có gợi ý khi rê chuột), ô tìm giữ đủ rộng. */
+@container bwtop (max-width:1200px){.bw-top-r:has(.bw-failed) .bw-status{gap:0}.bw-top-r:has(.bw-failed) .bw-status-t{display:none}}
 @container bwtop (max-width:860px){.bw-brand b,.bw-find kbd{display:none}.bw-views button{padding:0 10px}}
 
 /* cột khám phá bên trái */
