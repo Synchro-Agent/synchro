@@ -14,7 +14,11 @@ const PANEL = ":scope>:is(.art-panel,.sk-art,.brw-panel)";
 // Cùng mốc với NARROW của home.tsx: dưới mốc này thanh bên là ngăn kéo, trượt bằng CSS.
 const NARROW = "(max-width: 860px)";
 // Trang mới chưa vẽ xong sau chừng này thì vẫn chuyển cảnh: trong lúc chờ, màn hình đứng ở cảnh cũ.
-const READY_CAP_MS = 400;
+const READY_CAP_MS = 500;
+// Trang mới còn đang tải phần mã: hỏi lại sau chừng này (trong lúc chờ trình duyệt không vẽ khung nào, nên không có
+// requestAnimationFrame để bám).
+const LOADING = ".app>main .view-load";
+const POLL_MS = 40;
 // Chỉ chuyển cảnh khi người dùng vừa bấm / gõ trong khoảng này. Đổi không gian do app tự làm (mở app theo đường dẫn,
 // nạp xong đoạn chat, nút lùi của trình duyệt) thì đổi ngay: trong lúc chuyển cảnh trang không nhận cú bấm nào.
 const GESTURE_MS = 1000;
@@ -65,36 +69,54 @@ function installPointerLight(): () => void {
 }
 
 // Thu / mở thanh bên ở máy tính (FLIP): bố cục đổi ngay một lần (synchro-ds.css bỏ chuyển dần lề khi có
-// html[data-flip]), rồi tấm kính và phần chính trượt bằng translate từ chỗ cũ về chỗ mới, nên chữ không xuống dòng lại
-// theo từng khung hình. Chỗ cũ là số đo lần trước (lúc nạp, sau mỗi lần thu / mở, khi đổi cỡ cửa sổ): lúc bộ nghe thấy
-// class đổi thì bố cục đã là bố cục mới.
+// html[data-flip]), rồi tấm kính và nội dung trượt bằng translate từ chỗ cũ về chỗ mới, nên chữ không xuống dòng lại
+// theo từng khung hình. Không dời cả phần chính theo mép trái của nó: phần chính giãn ra, cột nội dung canh giữa chỉ
+// dời nửa quãng, nút canh phải không dời, nên một độ dời chung làm nội dung nhảy ngược trước khi trượt. Thay vào đó
+// đo từng khối: khối giữ nguyên bề rộng thì trượt theo độ dời riêng của nó, khối đổi bề rộng (khung giãn theo phần
+// chính) thì xét tiếp các con. Bố cục cũ đo ngay trong bộ nghe: trả class cũ cho thanh bên, đo, rồi đặt lại class mới,
+// tất cả trong cùng một tác vụ nên trình duyệt không vẽ khung nào ở giữa.
+const FLIP_DEPTH = 6;
+const FLIP_MAX = 600;
 function makeCollapse() {
-  type Spot = { side: number; main: number };
-  let last: Spot | null = null;
-  const spot = (side: Element): Spot | null => {
-    const main = document.querySelector(MAIN);
-    return main ? { side: side.getBoundingClientRect().left, main: main.getBoundingClientRect().left } : null;
+  type Spot = { l: number; w: number };
+  const snap = (main: HTMLElement) => {
+    const out = new Map<Element, Spot>();
+    const walk = (el: Element, d: number) => {
+      if (out.size >= FLIP_MAX) return;
+      const r = el.getBoundingClientRect();
+      out.set(el, { l: r.left, w: r.width });
+      if (d < FLIP_DEPTH) for (const c of el.children) walk(c, d + 1);
+    };
+    walk(main, 0);
+    return out;
   };
-  const remember = () => {
-    const side = document.querySelector(SIDE);
-    last = side ? spot(side) : null;
-  };
-  const onMut = (list: MutationRecord[]) => {
+  const onMut = (list: MutationRecord[], obs: MutationObserver) => {
     const rec = list.find((m) => (m.target as Element).matches(SIDE)
       && hasClass(m.oldValue, "closed") !== (m.target as Element).classList.contains("closed"));
     if (!rec) return;
     const side = rec.target as HTMLElement, main = document.querySelector<HTMLElement>(MAIN);
-    const was = last, now = spot(side);
-    last = now;
-    if (!was || !now || !main || still() || matchMedia(NARROW).matches) return;
+    if (!main || still() || matchMedia(NARROW).matches) return;
+    const closed = side.classList.contains("closed");
+    side.classList.toggle("closed", !closed);
+    const was = snap(main), wasSide = side.getBoundingClientRect().left;
+    side.classList.toggle("closed", closed);
+    // Hai lần đổi class vừa rồi là của chính bộ đo, không phải của app.
+    obs.takeRecords();
     const o = { duration: ms("--sy-dur-3", 420), easing: css("--sy-ease-out") || "ease-out" };
-    const slide = (el: HTMLElement, dx: number) => {
+    const slide = (el: Element, dx: number) => {
       if (Math.abs(dx) > 0.5) el.animate([{ translate: `${dx}px 0` }, { translate: "0 0" }], o);
     };
-    slide(side, was.side - now.side);
-    slide(main, was.main - now.main);
+    slide(side, wasSide - side.getBoundingClientRect().left);
+    const visit = (el: Element) => {
+      const b = was.get(el);
+      if (!b) return;
+      const r = el.getBoundingClientRect();
+      if (Math.abs(r.width - b.w) < 1) slide(el, b.l - r.left);
+      else for (const c of el.children) visit(c);
+    };
+    visit(main);
   };
-  return { onMut, remember };
+  return { onMut };
 }
 
 // Khung bên phải (artifact, tệp, trình duyệt) khi đóng: React gỡ khung ngay, nên một bản sao không bấm được của khung
@@ -166,12 +188,14 @@ function makePanels() {
 }
 
 // Đổi không gian (Trang chủ, đoạn chat, Dự án, Artifacts, Autopilot, Speech, Kho kỹ năng) và đổi giao diện sáng / tối
-// bằng View Transitions cùng trang. Home gọi qua motionHook.swap. Không gian: phần chính cũ mờ đi nhanh, phần chính mới
-// hiện và nhích lên (thanh bên, nền đứng yên: synchro-ds.css bỏ hoạt ảnh của gốc); từ trang chủ vào đoạn chat thì
-// ô soạn tin chuyển từ giữa trang xuống đáy. Trang mới là trạng thái React nên cảnh mới chỉ được chụp khi Home báo
-// đã vẽ (motionHook.ready ở layout effect), chậm quá READY_CAP_MS thì chụp luôn. Chỉ khi người dùng vừa bấm / gõ
-// (GESTURE_MS). Giao diện: giao diện mới loang ra thành vòng tròn từ chỗ vừa bấm (bấm bằng phím thì từ giữa màn
-// hình). Giảm chuyển động hay tab đang ẩn: đổi ngay.
+// bằng View Transitions cùng trang. Home gọi qua motionHook.swap. Không gian: phần chính cũ mờ hẳn đi, rồi phần chính
+// mới hiện và nhích lên (thanh bên, nền đứng yên: synchro-ds.css bỏ hoạt ảnh của gốc). Trang mới là trạng thái React
+// nên cảnh mới chỉ được chụp khi Home báo đã vẽ (motionHook.ready ở layout effect) và phần mã của trang đã tải xong
+// (không còn vòng chờ .view-load của lazy.tsx: chụp nó thì giữa hai trang là một trang trắng có vòng quay); chậm quá
+// READY_CAP_MS thì chụp luôn. Chỉ khi người dùng vừa bấm / gõ (GESTURE_MS). Điện thoại đang mở ngăn kéo: đổi ngay,
+// ngăn kéo trượt ra đã là cảnh chuyển, thêm một lớp mờ chéo phía dưới thì hai chuyển động chồng nhau. Giao diện: giao
+// diện mới loang ra thành vòng tròn mép mềm từ chỗ vừa bấm (bấm bằng phím thì từ giữa màn hình). Giảm chuyển động
+// hay tab đang ẩn: đổi ngay.
 function installSpaces(): () => void {
   if (typeof document.startViewTransition !== "function") return () => {};
   const root = document.documentElement;
@@ -184,7 +208,8 @@ function installSpaces(): () => void {
   motionHook.swap = (kind, update) => {
     const now = performance.now();
     const asked = now - Math.max(at, typed) <= GESTURE_MS;
-    if (still() || document.hidden || (kind === "space" && !asked)) { update(); return; }
+    const drawer = matchMedia(NARROW).matches && !document.querySelector(SIDE)?.classList.contains("closed");
+    if (still() || document.hidden || (kind === "space" && (!asked || drawer))) { update(); return; }
     if (kind === "theme") {
       // Lần bấm còn mới (nút trong Cài đặt) thì loang từ đó; lệnh ⌘K hay phím tắt thì từ giữa màn hình.
       const fresh = now - at < 1500;
@@ -198,8 +223,14 @@ function installSpaces(): () => void {
     const vt = document.startViewTransition(() => {
       if (kind === "theme") { update(); return; }
       return new Promise<void>((done) => {
-        const go = () => { clearTimeout(cap); if (release === go) release = null; done(); };
-        const cap = setTimeout(go, READY_CAP_MS);
+        let poll: ReturnType<typeof setTimeout> | undefined;
+        const end = () => { clearTimeout(cap); clearTimeout(poll); if (release === go) release = null; done(); };
+        const go = () => {
+          clearTimeout(poll);
+          if (document.querySelector(LOADING)) poll = setTimeout(go, POLL_MS);
+          else end();
+        };
+        const cap = setTimeout(end, READY_CAP_MS);
         release = go;
         update();
       });
@@ -221,16 +252,13 @@ export function installMotion(): () => void {
   const root = document.documentElement;
   const collapse = makeCollapse(), panels = makePanels();
   // Một bộ nghe thuộc tính class cho cả trang: vệt chọn trượt, thu / mở thanh bên.
-  const mo = new MutationObserver((list) => { onGlide(list); collapse.onMut(list); panels.attach(); });
+  const mo = new MutationObserver((list, obs) => { onGlide(list); collapse.onMut(list, obs); panels.attach(); });
   mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });
-  collapse.remember();
-  addEventListener("resize", collapse.remember, { passive: true });
   root.dataset.flip = "";
   const stops = [installPointerLight(), installSpaces()];
   return () => {
     mo.disconnect();
     panels.stop();
-    removeEventListener("resize", collapse.remember);
     delete root.dataset.flip;
     stops.forEach((s) => s());
   };

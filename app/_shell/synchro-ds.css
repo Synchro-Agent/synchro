@@ -1,6 +1,8 @@
 @layer properties, theme, base, components, utilities, syn, syn-over;
 /* Góc của viền ngọc trai quét một lần (--sy-ring-grad): khai báo kiểu để góc chuyển mượt được. */
 @property --sy-ang{syntax:"<angle>";inherits:false;initial-value:0deg}
+/* Bán kính vòng loang khi đổi giao diện: khai báo kiểu để bán kính chuyển dần được. */
+@property --sy-vr{syntax:"<length>";inherits:false;initial-value:0px}
 @layer syn {
 /* =====================================================================================================================
    Phông chữ: Be Vietnam Pro cho mọi chữ thường (nút, menu, tiêu đề hộp thoại, Cài đặt…); Unbounded chỉ cho chỗ quan trọng:
@@ -104,7 +106,7 @@
   /* Khung bên phải: khung tới trước, phần thân hiện sau một nhịp; đóng nhanh hơn mở. */
   --sy-panel-body:200ms; --sy-dur-panel-out:340ms; --sy-panel-fade:180ms;
   /* Đổi không gian (View Transitions) và đổi giao diện sáng / tối bằng vòng tròn loang từ chỗ bấm. */
-  --sy-dur-vt-out:120ms; --sy-dur-vt-in:300ms; --sy-dur-morph:460ms; --sy-dur-reveal:520ms;
+  --sy-dur-vt-out:120ms; --sy-dur-vt-in:300ms; --sy-dur-reveal:320ms;
   /* Khung chờ: dải sáng chéo, trắng ngả xanh ngọc trai 10%. */
   --sy-dur-bloom:600ms;    /* quầng sáng sau nhãn giá trị vừa đổi (mức nỗ lực) */
   --sy-sk-t:1.6s; --sy-sk-band:color-mix(in oklab,color-mix(in oklab,#fff 90%,var(--sy-p1)) 75%,transparent);
@@ -1469,45 +1471,40 @@ html body .scan-modal .scan-tabs>button{display:inline-flex;align-items:center;g
 }
 
 /* ---------------------------------------------------------------- đổi không gian, đổi giao diện (ui/motion.ts)
-   View Transitions cùng trang. Tên chỉ gắn trong lúc chuyển (html[data-vt]) để lúc thường phần chính, ô soạn tin và
-   tiêu đề không thành lớp chụp riêng. Đổi không gian: gốc (thanh bên, nền) không mờ chéo, ảnh cũ của gốc ẩn hẳn, không
-   thì vệt chọn đứng ở mục cũ trong ảnh cũ trong khi vệt thật đang trượt: hai vệt. Phần chính cũ mờ đi 120ms, phần chính
-   mới hiện và nhích lên 6px trong 300ms; ô soạn tin chuyển từ giữa trang chủ xuống đáy đoạn chat (460ms, vọt nhẹ). */
+   View Transitions cùng trang. Tên chỉ gắn trong lúc chuyển (html[data-vt]) để lúc thường phần chính không thành lớp
+   chụp riêng. Đổi không gian: gốc (thanh bên, nền) không mờ chéo, ảnh cũ của gốc ẩn hẳn, không thì vệt chọn đứng ở
+   mục cũ trong ảnh cũ trong khi vệt thật đang trượt: hai vệt. Phần chính cũ mờ hẳn đi trong 120ms rồi phần chính
+   mới hiện và nhích lên 6px trong 300ms: hai trang không bao giờ chồng lên nhau (lời chào đè lên câu trả lời, hai ô
+   soạn tin, hai tiêu đề). Ô soạn tin và tiêu đề không mang tên riêng: hai ô soạn tin khác chiều cao, kéo giãn ô này
+   thành ô kia để lại bóng mờ, và một phần tử mang tên được chụp riêng nên lớp kính của nó mất nền để làm mờ. */
 html[data-vt="space"] .app>main{view-transition-name:sy-main}
-html[data-vt="space"] :is(.hero,.dock) .composer{view-transition-name:sy-composer}
-html[data-vt="space"] .ds-head h1{view-transition-name:sy-title}
 html[data-vt="space"]::view-transition-old(root){display:none}
 html[data-vt="space"]::view-transition-new(root){animation:none}
 html[data-vt="space"]::view-transition-old(sy-main){animation:sy-vt-out var(--sy-dur-vt-out) var(--sy-ease-in) both}
-html[data-vt="space"]::view-transition-new(sy-main){animation:sy-vt-in var(--sy-dur-vt-in) var(--sy-ease-out) both}
-html[data-vt="space"]::view-transition-group(sy-composer){animation-duration:var(--sy-dur-morph);
-  animation-timing-function:var(--sy-ease-soft)}
+html[data-vt="space"]::view-transition-new(sy-main){
+  animation:sy-vt-in var(--sy-dur-vt-in) var(--sy-ease-out) var(--sy-dur-vt-out) both}
 @keyframes sy-vt-out{to{opacity:0}}
 @keyframes sy-vt-in{from{opacity:0;transform:translateY(6px)}}
-/* Điện thoại: bấm một mục trong ngăn kéo vừa đổi không gian vừa đóng ngăn kéo. Lớp có tên luôn nằm trên gốc, nên
-   ngăn kéo (đặc, không kính) cũng mang tên riêng, hiện thẳng ảnh sống không hoạt ảnh của cảnh chuyển, để vẫn nằm trên
-   phần chính đang hiện dần trong lúc trượt ra. */
-@media (max-width:860px){html[data-vt="space"] .app>aside.sidebar{view-transition-name:sy-side}}
-html[data-vt="space"]::view-transition-group(sy-side){animation:none}
-html[data-vt="space"]::view-transition-old(sy-side){display:none}
-html[data-vt="space"]::view-transition-new(sy-side){animation:none}
 /* Đổi giao diện: ảnh cũ đứng yên bên dưới, giao diện mới (đang sống) lộ ra theo vòng tròn lớn dần từ chỗ bấm (--vx,
-   --vy, bán kính tới góc xa nhất --vr đặt ở motion.ts). */
+   --vy, bán kính tới góc xa nhất --vr đặt ở motion.ts). Mép vòng mềm (mặt nạ mờ dần 96px) và đi nhanh (320ms): một
+   đĩa mép cứng quét cả màn hình là hiệu ứng ồn nhất app, lấn sự yên tĩnh của mọi chỗ khác. */
 html[data-vt="theme"]::view-transition-old(root){animation:none}
-html[data-vt="theme"]::view-transition-new(root){animation:sy-reveal var(--sy-dur-reveal) var(--sy-ease-out)}
-@keyframes sy-reveal{from{clip-path:circle(0 at var(--vx) var(--vy))}
-  to{clip-path:circle(var(--vr) at var(--vx) var(--vy))}}
+html[data-vt="theme"]::view-transition-new(root){animation:sy-reveal var(--sy-dur-reveal) var(--sy-ease-out) both;
+  -webkit-mask-image:radial-gradient(circle at var(--vx) var(--vy),#000 calc(var(--sy-vr) - 96px),transparent var(--sy-vr));
+  mask-image:radial-gradient(circle at var(--vx) var(--vy),#000 calc(var(--sy-vr) - 96px),transparent var(--sy-vr))}
+@keyframes sy-reveal{from{--sy-vr:0px}to{--sy-vr:calc(var(--vr) + 96px)}}
 
 /* ---------------------------------------------------------------- khung bên phải (artifact, tệp, trình duyệt)
-   Mở: khung trượt vào từ ngoài mép phải (bề rộng của nó + 12px) trong 420ms, độ mờ chỉ trong 180ms đầu; phần thân hiện
-   sau khung 200ms nên khung tới trước nội dung. Cột chat đổi bề rộng một lần (không chuyển dần bề rộng). Đóng: bản sao
+   Mở: khung hiện ngay tại chỗ, độ mờ trong 180ms đầu, nhích từ phải 40px trong 420ms; phần thân hiện sau khung 200ms
+   nên khung tới trước nội dung. Cột chat đổi bề rộng một lần (không chuyển dần bề rộng), nên khung không trượt từ
+   ngoài mép màn hình vào: cột chat đã hẹp lại mà khung còn ở xa thì bên phải là một khoảng trắng trống. Đóng: bản sao
    .sy-panel-ghost (ui/motion.ts) trượt ra trong 340ms, đường cong vào, nhanh hơn lúc mở; phần con của bản sao không
    chạy lại hoạt ảnh hiện ra. */
 .main>:is(.art-panel,.sk-art,.brw-panel){animation:sy-panel-in var(--sy-dur-3) var(--sy-ease-out),
   sy-fade var(--sy-panel-fade) var(--sy-ease-out)}
 .main>:is(.art-panel,.sk-art)>.art-body,.main>.brw-panel>*{
   animation:sy-fade var(--sy-dur-2) var(--sy-ease-out) var(--sy-panel-body) backwards}
-@keyframes sy-panel-in{from{transform:translateX(calc(100% + 12px))}}
+@keyframes sy-panel-in{from{transform:translateX(40px)}}
 .sy-panel-ghost{z-index:calc(var(--z-sticky) + 5);display:flex;flex-direction:column;box-sizing:border-box;
   background:var(--bg);border-left:.5px solid var(--border-strong);pointer-events:none;
   animation:sy-panel-out var(--sy-dur-panel-out) var(--sy-ease-in) forwards}
