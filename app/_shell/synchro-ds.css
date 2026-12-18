@@ -1532,41 +1532,6 @@ html[data-vt="theme"]::view-transition-new(root){animation:sy-reveal var(--sy-du
 .sy-casc>:nth-child(8){--ci:7}
 .sy-casc>:nth-child(n+9){--ci:8}
 
-/* ---------------------------------------------------------------- mức nỗ lực trong menu chọn model
-   (ui/efforttrack.tsx)
-   Rãnh 6px chạy từ tâm nhãn đầu tới tâm nhãn cuối (lề = nửa cột nhãn), phần tô ngọc trai nhạt (băng → xanh → tím, pha
-   70–75% với màu nền) co giãn bằng scaleX, núm trắng có viền mảnh và quầng xanh nhỏ trượt bằng translate, cùng 420ms.
-   "Tự động": không có phần tô và núm (mức do máy chủ chọn). Đổi mức: nhãn giá trị ở hàng phía trên nổi lên 4px và một
-   quầng tím nhạt loé sau nó (600ms). */
-.eff-track{position:relative;padding:0 12px 8px;border-radius:var(--r-row);outline:0}
-.eff-track:focus-visible{box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--ds-ink) 60%,transparent)}
-.et-rail{position:relative;height:6px;margin:6px calc(50% / var(--n)) 0;border-radius:var(--r-pill);cursor:pointer;
-  background:color-mix(in oklab,var(--ds-ink) 8%,transparent)}
-.et-rail::before{content:"";position:absolute;inset:-8px 0}
-.et-fill{position:absolute;inset:0;border-radius:inherit;transform-origin:left;transform:scaleX(var(--k));
-  background:linear-gradient(90deg,color-mix(in oklab,var(--sy-p4) 30%,var(--card)),
-    color-mix(in oklab,var(--sy-p1) 28%,var(--card)),color-mix(in oklab,var(--sy-p2) 26%,var(--card)));
-  transition:transform var(--sy-dur-3) var(--sy-ease-out),opacity var(--sy-dur-1)}
-.et-run{position:absolute;inset:0;pointer-events:none;transform:translateX(calc(var(--k) * 100%));
-  transition:transform var(--sy-dur-3) var(--sy-ease-out)}
-.et-knob{position:absolute;left:-7px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;
-  background:var(--sy-knob);box-shadow:0 0 0 .5px var(--ds-line-2),0 1px 3px rgba(0,0,0,.14),var(--sy-glow-sm);
-  transition:opacity var(--sy-dur-1)}
-.eff-track.auto :is(.et-fill,.et-knob){opacity:0}
-.et-labels{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));margin-top:6px}
-.et-labels>button{height:20px;padding:0;border:0;background:none;font:inherit;font-size:var(--fs-1);white-space:nowrap;
-  color:var(--ds-faint);cursor:pointer;transition:color var(--sy-hover-out) var(--sy-ease-out)}
-.et-labels>button:hover{color:var(--ds-ink-2);transition-duration:var(--sy-hover-in)}
-.et-labels>button.on{color:var(--ds-ink)}
-.et-labels>button.locked{opacity:.45;cursor:not-allowed}
-.eff-row>.sc{position:relative;isolation:isolate}
-.eff-row>.sc[data-bloom]{animation:sy-val-rise var(--sy-dur-3) var(--sy-ease-out)}
-.eff-row>.sc[data-bloom]::before{content:"";position:absolute;inset:-8px -14px;z-index:-1;border-radius:50%;
-  background:radial-gradient(closest-side,color-mix(in oklab,var(--sy-p2) 32%,transparent),transparent);
-  animation:sy-bloom var(--sy-dur-bloom) var(--sy-ease-out) forwards}
-@keyframes sy-val-rise{from{opacity:.4;transform:translateY(4px)}}
-@keyframes sy-bloom{from{opacity:0;transform:scale(.6)}40%{opacity:1}to{opacity:0;transform:scale(1.15)}}
-
 /* Nút Sao chép đã chép (ui/Thread.tsx, CopyGlyph): biểu tượng chép mờ và thu nhỏ đi, dấu tích xanh tự vẽ nét đè đúng
    chỗ. */
 .sy-copy{position:relative;display:inline-grid;place-items:center;flex:none}
