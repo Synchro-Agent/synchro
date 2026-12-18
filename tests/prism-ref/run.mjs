@@ -28,7 +28,7 @@
 //   bộ tiêm chạy trên bản chép (git archive), config.json = createFreshInstallConfig() như tools/install-plugin.cjs.
 // - Bộ tiêm chỉ nhận trang http có chữ "Antigravity" trong tiêu đề (src/cdp/transport.cjs: isEligibleTarget). Replica
 //   có sẵn; với /code, bộ chụp giữ tiền tố "Antigravity · " trên document.title (chỉ trong lần chạy này).
-// - Lớp Prism cũ của Levitate (ui/codespace/prism.ts) bị tắt: chặn tải /code-space/prism/*, /api/code/prism*, và giữ
+// - Lớp Prism cũ của Levitate (prism.ts cũ, đã gỡ) bị tắt: chặn tải /code-space/prism/*, /api/code/prism*, và giữ
 //   hai tên trùng binding upstream (__agPrismInlineDiffCall, __agPrismDockCall) không cho mã cũ ghi đè hàm native.
 //   Lớp cũ vì thế báo lỗi tải (thông báo "Không tải được giao diện Prism" và huy hiệu lỗi của Next dev); hai thứ đó chỉ
 //   do chính bộ chụp gây ra nên bị ẩn khi chụp, còn nội dung lỗi của Next được ghi vào run.json.

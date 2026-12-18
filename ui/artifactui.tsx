@@ -764,8 +764,8 @@ Yêu cầu: ${req.trim()}`);
             aria-label={expanded ? "Thu nhỏ" : "Toàn màn hình"} data-tip={expanded ? "Thu nhỏ" : "Toàn màn hình"}>
             <I.M icon={expanded ? "Collapse" : "Expand"} size={15} />
           </button>
-          <button className="icon-btn art-close" onClick={onClose} aria-label="Đóng" data-tip="Đóng">
-            <I.X size={16} /></button>
+          <button className="icon-btn art-close" onClick={onClose}
+            data-tip="Đóng" aria-label="Đóng"><I.X size={16} /></button>
         </div>
       </header>
       {err && !showCode && (

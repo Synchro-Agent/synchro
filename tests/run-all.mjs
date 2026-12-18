@@ -75,7 +75,10 @@ for (const f of suites) {
   // Dòng tổng kết: "N đạt, M lỗi|hỏng", "N/T đạt", hoặc "N passed, M failed" (vài bộ Speech in tiếng Anh; trước đây không khớp nên luôn bị tính là lỗi).
   const SUM = /(\d+) (?:đạt|passed), (\d+) (?:lỗi|hỏng|failed)|(\d+)\/(\d+) đạt/;
   const m = SUM.exec(out.split("\n").reverse().join("\n"));
-  const pass = m ? Number(m[1] ?? m[3]) : 0, fail = m ? Number(m[2] ?? Number(m[4]) - Number(m[3])) : 1;
+  // Bộ viết bằng node:test (TAP) in tổng kết riêng: "# pass N" rồi "# fail M" ở cuối.
+  const tap = m ? null : /^# pass (\d+)\n# fail (\d+)$/m.exec(out);
+  const pass = m ? Number(m[1] ?? m[3]) : tap ? Number(tap[1]) : 0;
+  const fail = m ? Number(m[2] ?? Number(m[4]) - Number(m[3])) : tap ? Number(tap[2]) : 1;
   // Bộ hỏng mà không có dòng ✗ nào giải thích (sập giữa chừng, hết giờ, bị giết): in lý do trên MỘT dòng ✗, vì ci.txt
   // của CI chỉ giữ các dòng ✗ và đuôi nhật ký, vết ngăn xếp nằm giữa nhật ký sẽ mất.
   if (r.status !== 0 && (!m || !fail)) console.log(`  ✗ ${f} dừng không có tổng kết: ${why(r, err)}`);

@@ -3,6 +3,7 @@
 // phút cho một tài khoản. Đọc lại gói có thể mở cả CLI của hãng (Antigravity), nên máy chủ giữ đúng nhịp đó cho từng
 // tài khoản kể cả khi trang gọi thẳng: trong vòng một phút sau lần làm mới trước, yêu cầu làm mới nhận số đã đọc như
 // yêu cầu thường. Tách riêng (không cơ sở dữ liệu) để kiểm thử được không cần máy chủ.
+import "server-only";
 
 /** Khoảng tối thiểu giữa hai lần đọc lại, bằng MIN_QUOTA_FORCE_REFRESH_COOLDOWN_MS của daemon upstream. */
 export const FORCE_GAP_MS = 60_000;

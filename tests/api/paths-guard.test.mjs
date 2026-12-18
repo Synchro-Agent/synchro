@@ -43,6 +43,10 @@ const ALLOW = [
   [/^tests\/api\/synchro-video\.test\.mjs$/, /^tools\/make\.py$/],          // tệp bên trong dự án video thử
   // Dòng đầu của workspace/charts/synchro-charts.js do script này sinh ra: tệp đó nằm trong mã băm image sandbox (ops/setup.sh), sửa chữ
   // ở đây thì phải sinh lại và dựng lại image. Giữ nguyên cho tới lần sửa chú thích workspace/ (cùng lúc với các chú thích cũ khác trong workspace/).
+  // Kiểm thử của Levitate chạy hay đối chiếu mã trong repo upstream của Obsidian Prism (bản sao ngoài repo này):
+  // đường dẫn tính từ gốc repo đó.
+  [/^tests\/(api\/code-prism-[\w-]+\.test\.mjs|prism-[\w-]+\/.+\.mjs)$/,
+    /^(tools\/install-plugin\.cjs|scripts\/(build-[\w-]+|profile-live-perf)\.mjs)$/],
   [/^tools\/gen-chart-presets\.mjs$/, /^(app\/design-engine\/charts\/echarts-presets\.ts|scripts\/gen-chart-presets\.mjs)$/],
 ];
 const missing = [];
@@ -112,7 +116,10 @@ ok([...LAYOUT_SHELL, ...FIRST_CSS].every((f) => fs.existsSync(f)), "ranh giới 
   [...LAYOUT_SHELL, ...FIRST_CSS].filter((f) => !fs.existsSync(f)).join(", "));
 const layout = fs.readFileSync("app/layout.tsx", "utf8");
 const layoutImports = [...layout.matchAll(/^import\s+(?:[^"';]*?\s+from\s+)?["']([^"']+)["'];/gm)].map((m) => m[1]);
-const WANT_IMPORTS = ["./_shell/glass", "./_shell/i18n", "./_shell/chunkguard", "../server/langdetect", "next", "@fontsource-variable/unbounded/wght.css",
+// hostlocale / hostwords: đoạn mã chép vào <script> đầu tài liệu của /code (chỉ chuỗi, không có CSS), không đổi
+// thứ tự CSS.
+const WANT_IMPORTS = ["./_shell/glass", "./_shell/i18n", "./_shell/chunkguard", "../server/langdetect",
+  "../ui/codespace/hostlocale", "../ui/codespace/hostwords", "next", "@fontsource-variable/unbounded/wght.css",
   "./_shell/unbounded-preload.css", "./_shell/globals.css", "./_shell/glass.css", "./_shell/synchro-ds.css", "./_shell/features.css"];
 ok(JSON.stringify(layoutImports) === JSON.stringify(WANT_IMPORTS), "app/layout.tsx nhập đúng các tệp đó theo đúng thứ tự (thứ tự nạp CSS ở next dev)", layoutImports.join("\n"));
 const thin = LAYOUT_SHELL.filter((f) => {

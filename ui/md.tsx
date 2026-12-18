@@ -362,9 +362,11 @@ function MdTable({ head, rows, align, say }: { head: string[]; rows: string[][];
 
 // Dòng đầu của trích dẫn đánh dấu thẻ cảnh báo kiểu GitHub: [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION].
 const ALERT_RE = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*(?:\n|$)/i;
-const ALERT_TITLE = {
-  note: "Ghi chú", tip: "Mẹo", important: "Quan trọng", warning: "Cảnh báo", caution: "Thận trọng",
-};
+// Gọi trc với chữ viết thẳng để bộ quét từ điển (tests/lib/i18n-scan.mjs) kiểm được từng khóa theo ngữ cảnh mdAlert.
+const alertTitle = (kind: string) => ({
+  note: trc("Ghi chú", "mdAlert"), tip: trc("Mẹo", "mdAlert"), important: trc("Quan trọng", "mdAlert"),
+  warning: trc("Cảnh báo", "mdAlert"), caution: trc("Thận trọng", "mdAlert"),
+})[kind] ?? kind;
 
 type Ctx = {
   say: (m: string) => void; dev?: DevCtx; viz?: boolean; live?: boolean; tail: number; last: number; host?: boolean;
@@ -389,11 +391,11 @@ function BlockView({ b, x }: { b: Block; x: Ctx }): React.ReactNode {
       const head = b.c[0];
       const m = x.host && head?.t === "p" ? ALERT_RE.exec(head.s) : null;
       if (!m || head?.t !== "p") return <blockquote>{renderBlocks(b.c, x)}</blockquote>;
-      const kind = m[1].toLowerCase() as keyof typeof ALERT_TITLE;
+      const kind = m[1].toLowerCase();
       const rest = head.s.slice(m[0].length);
       return (
         <div className={`markdown-alert markdown-alert-${kind}`}>
-          <p className="markdown-alert-title">{trc(ALERT_TITLE[kind], "mdAlert")}</p>
+          <p className="markdown-alert-title">{alertTitle(kind)}</p>
           {rest.trim() && <p><Inline t={rest} w={head.end >= x.tail} open={head.end >= x.last} /></p>}
           {renderBlocks(b.c.slice(1), x)}
         </div>

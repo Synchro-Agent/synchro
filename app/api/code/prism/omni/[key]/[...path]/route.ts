@@ -25,7 +25,7 @@ const PASS = ["content-type", "content-length", "content-range", "accept-ranges"
   "access-control-allow-origin", "access-control-expose-headers", "x-content-type-options",
   "content-security-policy"];
 
-const proxy = handle(async (req, ctx: { params: Promise<{ key: string }> }) => {
+const proxy = async (req: Request, ctx: { params: Promise<{ key: string }> }) => {
   const { key } = await ctx.params;
   const u = new URL(req.url);
   // Phần sau khóa giữ nguyên mã hóa: omni-server tự giải mã từng đoạn và chặn ".." trong sandbox.
@@ -61,6 +61,6 @@ const proxy = handle(async (req, ctx: { params: Promise<{ key: string }> }) => {
     h.set("content-security-policy", "default-src 'none'; sandbox");
   }
   return new Response(r.body, { status: r.status, headers: h });
-});
-export const GET = proxy;
-export const HEAD = proxy;
+};
+export const GET = handle(proxy);
+export const HEAD = handle(proxy);
