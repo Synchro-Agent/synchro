@@ -313,6 +313,9 @@ html body .sidebar .chat-item.active{font-weight:var(--fw-strong);color:var(--in
    riêng, và dấu "…" của nút hàng không được vẽ lên lớp đó (chữ bị cụt giữa từ trên máy tính). */
 html body .sidebar .chat-item:not(.pj-row){display:flex;align-items:center}
 .sidebar .chat-item .ct-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Đoạn chat con dưới dự án ghim có chấm tròn nhỏ ở bên trái: luật lề chung phía trên mạnh hơn luật lề riêng của nhóm
+   con trong globals.css nên chữ dính vào chấm. */
+html body .sidebar .pj-kids .chat-item{padding-left:22px}
 html body .sidebar .chat-wrap .dots{top:3px;right:4px;width:24px;height:24px;border-radius:8px}
 .sidebar .side-empty{padding:6px 10px;font-size:var(--fs-2)}
 /* Thanh phân trang dưới danh sách: số trang thẳng cột chữ của hàng (cách mép tấm 28px), nút sau cùng thẳng mép phải
