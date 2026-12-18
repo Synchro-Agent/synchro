@@ -27,14 +27,19 @@
   --gl-shine:.4;
 }
 
-/* Ánh sáng nền cho kính có cái để khúc xạ: một vùng tối rất nhẹ, rộng ở góc dưới trái (không màu nhấn, không ngả ấm).
-   Nền trắng chỉ có thể tối đi: hai đốm xám đậm hơn trước đây (.10 và .35) hiện thành vệt xám loang, có sọc, ở máy tính
-   bảng và điện thoại, làm mất nền trắng trung tính. */
-body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:radial-gradient(70vmax 70vmax at 0% 100%,rgba(0,0,0,.03),transparent 70%)}
-[data-theme="dark"] body::before{background:radial-gradient(40vw 40vw at 80% 10%,rgba(255,255,255,.055),transparent
-  70%),radial-gradient(44vw 44vw at 10% 90%,rgba(128,128,128,.07),transparent 70%),radial-gradient(30vw 30vw at 62% 82%,
-  rgba(255,255,255,.03),transparent 70%)}
+/* Sương ngọc trai: ánh sáng nền cho kính có cái để khúc xạ. Ba vùng sáng rất nhạt (--sy-mist-1..3): xanh ở góc dưới
+   phải, tím nhạt ở góc trên phải (sau thanh trên, không ở góc trái vì tấm thanh bên che), hồng dưới ô soạn tin; giữa
+   trang vẫn trắng / #121212, không ngả màu sau chữ. Đứng yên: thanh bên, ô soạn tin, lối tắt và nút thanh trên đều là
+   kính nằm trên lớp này, sương trôi thì chúng phải làm mờ lại mỗi khung hình. Chỉ khi vào trang chủ sương hiện dần và
+   trôi về chỗ một lần (2,4s / 2,8s) rồi thôi. Phủ rộng hơn màn hình 12% mỗi phía để chỗ trôi không lộ mép. */
+body::before,body::after{content:"";position:fixed;inset:-12%;z-index:-1;pointer-events:none}
+body::before{background:radial-gradient(38% 46% at 76% 90%,var(--sy-mist-1),transparent 70%),
+  radial-gradient(30% 40% at 84% 6%,var(--sy-mist-2),transparent 72%)}
+body::after{background:radial-gradient(28% 34% at 52% 104%,var(--sy-mist-3),transparent 70%)}
+body:has(.hero)::before{animation:sy-mist-in 2.4s var(--sy-ease-out) backwards}
+body:has(.hero)::after{animation:sy-mist-in-2 2.8s var(--sy-ease-out) .15s backwards}
+@keyframes sy-mist-in{from{opacity:0;transform:translate3d(2.5%,2%,0) scale(1.03)}}
+@keyframes sy-mist-in-2{from{opacity:0;transform:translate3d(-2%,2%,0)}}
 .app{background:transparent}
 
 /* ---- structure ---- */
