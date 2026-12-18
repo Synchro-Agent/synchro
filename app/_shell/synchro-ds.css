@@ -1243,8 +1243,10 @@ html body .main>.scroll-down{bottom:calc(var(--dock-h,124px) + 8px)}
    - Vùng sáng tĩnh (::after, trong khung khối soạn tin, sau ô soạn): xanh ở giữa, băng bên trái, tím bên phải; mờ .35
      lúc nghỉ, .55 khi đang chạy (một lần chuyển 800ms, không lặp).
    - Dải thở (.hz-pulse, ui/home.tsx): cao 64px, bắt đầu đúng ở mép dưới ô soạn tin, nằm trên lớp mờ của khối soạn
-     tin và dưới dòng ghi chú, nên không tấm kính nào phủ lên phần đang động. Đang chạy: thở .35 ↔ 1 mỗi 2,8s. Vừa
-     xong: sáng lên một lần rồi tắt. Lỗi: không sáng (thẻ lỗi đã nói đủ). Chiếm 0px bố cục (lề âm bằng chiều cao). */
+     tin và dưới dòng ghi chú, nên không tấm kính nào phủ lên phần đang động. Vẽ sau ô soạn tin (lớp 7, ô soạn tin 6):
+     vẽ trước thì dải nằm trong phần nền mà lớp kính của ô làm mờ, và mép sáng nhất sát mép ô khiến ô phải làm mờ lại
+     nền mỗi khung hình suốt câu trả lời. Đang chạy: thở .35 ↔ 1 mỗi 2,8s. Vừa xong: sáng lên một lần rồi tắt. Lỗi:
+     không sáng (thẻ lỗi đã nói đủ). Chiếm 0px bố cục (lề âm bằng chiều cao). */
 .main>.dock::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:min(980px,100%);translate:-50% 0;
   z-index:-1;pointer-events:none;opacity:.35;transition:opacity .8s var(--sy-ease-out);
   background:radial-gradient(46% 60% at 50% 100%,color-mix(in oklab,var(--sy-p1) calc(16% * var(--sy-a)),transparent),
@@ -1254,7 +1256,8 @@ html body .main>.scroll-down{bottom:calc(var(--dock-h,124px) + 8px)}
     radial-gradient(30% 46% at 72% 100%,color-mix(in oklab,var(--sy-p2) calc(12% * var(--sy-a)),transparent),
       transparent 70%)}
 .main>.dock[data-state="running"]::after{opacity:.55}
-.main>.dock>.hz-pulse{position:relative;z-index:-1;flex:none;align-self:center;width:min(var(--thread-w,768px),100%);
+.main>.dock>.dock-note{position:relative;z-index:8}
+.main>.dock>.hz-pulse{position:relative;z-index:7;flex:none;align-self:center;width:min(var(--thread-w,768px),100%);
   height:64px;margin-bottom:-64px;pointer-events:none;opacity:0;
   background:radial-gradient(50% 70% at 50% 0,color-mix(in oklab,var(--sy-p1) calc(22% * var(--sy-a)),transparent),
       transparent 72%),
