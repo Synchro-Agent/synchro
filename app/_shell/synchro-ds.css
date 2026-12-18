@@ -194,7 +194,7 @@ html[data-theme=dark] body .toggle:not(.on):not(.auth-root *)::after{background:
 html body :is(.group,.pl-seg):not(.auth-root *){display:inline-flex;align-items:center;gap:2px;height:var(--ds-h);padding:3px;border-radius:var(--ds-r);box-shadow:inset 0 0 0 1px var(--ds-line)}
 html body :is(.group,.pl-seg):not(.auth-root *)>button{height:28px!important;padding:0 13px;font-size:var(--fs-2);font-weight:460;
   display:inline-flex;align-items:center;gap:6px}
-:is(.group,.pl-seg):not(.auth-root *)>button.on{background:var(--ds-inv)!important}
+:is(.group,.pl-seg):not(.auth-root *):not([data-glide=run])>button.on{background:var(--ds-inv)!important}
 /* Gợi ý khi rê chuột: tấm mực, chữ giấy. */
 html body [data-tip]:not(.auth-root *):hover::after{background:var(--ds-inv);color:var(--ds-inv-fg);font-size:var(--fs-1);font-weight:460;padding:5px 9px;border-radius:var(--r-pill);box-shadow:var(--ds-lift);letter-spacing:0}
 /* Gợi ý nổi (tips.ts): một khung gắn vào body, trên mọi lớp, tự đặt chỗ trong màn hình. Khi đã bật (html[data-tips="js"]) thì tắt gợi ý ::after
@@ -1378,6 +1378,22 @@ html body :is(.btn,.chip,.icon-btn,.seg button,.hero-chip,.send,.scroll-down,.cv
   outline:1.5px solid color-mix(in srgb,var(--ds-ink) 60%,transparent);outline-offset:2px}
 html body :is(.menu-item,.chat-item,.sidebar .nav-item):not(.auth-root *):focus-visible{
   outline:1.5px solid color-mix(in srgb,var(--ds-ink) 60%,transparent);outline-offset:-2px}
+/* Vệt chọn trượt (ui/glide.ts): tấm cùng màu nền mục đang chọn nằm dưới chữ của các mục (lớp -1 trong khung tách
+   lớp) và trượt từ mục cũ sang mục mới. Trong lúc trượt nền mục mới trong suốt, nền các mục không chuyển màu (mục cũ
+   tắt ngay, không để lại bóng) và chữ mục mới đổi màu sau tấm 40ms; xong thì tấm được gỡ và nền của mục mới hiện lại
+   đúng chỗ đó (data-glide=end: nền không chuyển màu). Thanh bên đúng nền --row-active, không viền như hàng đang chọn;
+   Cài đặt và nút chọn đoạn là tấm mực như hiện nay. */
+:is(.sidebar .nav,.sidebar .chat-scroll,.sy-settings .s-nav,.ds-seg,.group,.pl-seg){position:relative}
+.sy-glide{position:absolute;left:0;top:0;z-index:-1;pointer-events:none;background:var(--row-active);
+  transition:transform var(--sy-dur-3) var(--sy-ease-out),width var(--sy-dur-3) var(--sy-ease-out),
+    height var(--sy-dur-3) var(--sy-ease-out)}
+:is(.sy-settings .s-nav,.ds-seg,.group,.pl-seg)>.sy-glide{background:var(--ds-inv)}
+[data-glide]{isolation:isolate}
+.sidebar [data-glide] :is(.nav-item,.chat-item),.sy-settings .s-nav[data-glide] .s-item,
+  :is(.ds-seg,.group,.pl-seg):not(.auth-root *)[data-glide]>button{
+  transition:color var(--sy-dur-2) var(--sy-ease-out) 40ms}
+.sidebar [data-glide=run] :is(.nav-item,.chat-item).active,.sy-settings .s-nav[data-glide=run] .s-item.on,
+  :is(.ds-seg,.group,.pl-seg)[data-glide=run]>button.on{background:transparent}
 @media (prefers-reduced-motion:reduce){
   :is(.btn,.chip,.seg button,.icon-btn,.menu-item,.nav-item,.chat-item,.hero-chip,.cv-card,.art-tile,.side-mark>span){
     transition:none}

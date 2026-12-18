@@ -69,6 +69,18 @@ export function usePageSetup(boot: BootData | null | undefined) {
   useEffect(() => installTips(), []);
   useEffect(() => installFloatFit(), []);
   useEffect(() => installA11y(), []);
+  // Vệt chọn trượt (glide.ts) là trang trí: tải lúc rảnh, ngoài gói JS tải đầu. Safari chưa có requestIdleCallback.
+  useEffect(() => {
+    let off: (() => void) | undefined, dead = false;
+    const go = () => import("./glide").then((m) => { if (!dead) off = m.installGlide(); })
+      .catch((e) => console.warn("glide", e));
+    const idle = typeof requestIdleCallback === "function";
+    const id = idle ? requestIdleCallback(go, { timeout: 4000 }) : setTimeout(go, 1500);
+    return () => {
+      dead = true; off?.();
+      if (idle) cancelIdleCallback(id as number); else clearTimeout(id as ReturnType<typeof setTimeout>);
+    };
+  }, []);
 }
 
 /** Mở app: gói dựng sẵn ở máy chủ (app/page.tsx, blueprint A3) dùng một lần, không có thì hỏi /api/auth/me. Không hỏi được máy chủ (mất mạng,
