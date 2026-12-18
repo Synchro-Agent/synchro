@@ -17,8 +17,22 @@
 .pearl-core .p4{width:52%;height:52%;left:22%;top:38%;background:radial-gradient(circle,#b7bdd6 0%,rgba(183,189,214,0) 70%);opacity:.75;animation:pearlD calc(21s * var(--spd)) ease-in-out infinite}
 .pearl-shine{position:absolute;left:13%;top:9%;width:48%;height:42%;border-radius:50%;pointer-events:none;
   background:radial-gradient(circle at 46% 46%,rgba(255,255,255,.98) 0%,rgba(255,255,255,.55) 32%,rgba(255,255,255,0) 66%);filter:blur(3px);animation:pearlShine 10s ease-in-out infinite}
-@media (prefers-reduced-motion:reduce){.pearl-core i,.pearl-shine{animation:none}
+/* Đang nghe / nói: cả quả cầu thở chậm 4% (3,2s), chồng lên phần phồng theo âm lượng của lõi. */
+.pearl.on{animation:sy-pearl-breathe 3.2s var(--sy-ease-sine) infinite}
+@keyframes sy-pearl-breathe{50%{transform:scale(1.04)}}
+/* Dải sóng: 9 vạch 4px tô ngọc trai nhạt (pha với màu thẻ), co giãn bằng transform. Nghỉ: thở nhẹ 2,6s lệch pha từng
+   vạch. Đang nghe / nói: cao theo âm lượng (--lv do ui/pearlorb.tsx ghi), tối thiểu 16% để dải không biến mất. */
+.pearl-wave{display:flex;align-items:center;justify-content:center;gap:4px;height:32px;margin:2px 0 4px;--lv:0}
+.pearl-wave>i{width:4px;height:100%;border-radius:2px;transform:scaleY(.16);
+  background:linear-gradient(180deg,color-mix(in oklab,var(--sy-p2) 70%,var(--card)),
+    color-mix(in oklab,var(--sy-p1) 75%,var(--card)),color-mix(in oklab,var(--sy-p4) 70%,var(--card)));
+  animation:sy-wave-idle 2.6s var(--sy-ease-sine) var(--wd,0s) infinite}
+.pearl-wave.on>i{animation:none;transform:scaleY(calc(.16 + var(--lv) * var(--h) * .84));
+  transition:transform 90ms linear}
+@keyframes sy-wave-idle{50%{transform:scaleY(.3)}}
+@media (prefers-reduced-motion:reduce){.pearl-core i,.pearl-shine,.pearl.on,.pearl-wave>i{animation:none}
 }
+html[data-motion="reduced"] :is(.pearl.on,.pearl-wave>i){animation:none}
 @keyframes pearlA{0%,100%{translate:0 0}33%{translate:20% -12%}66%{translate:-6% -24%}}
 @keyframes pearlB{0%,100%{translate:0 0}40%{translate:-28% 10%}72%{translate:-10% -18%}}
 @keyframes pearlC{0%,100%{translate:0 0}50%{translate:-22% 32%}}

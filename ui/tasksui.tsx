@@ -29,6 +29,7 @@ import { Spinner } from "./spinner";
 import { lazyView } from "./lazy";
 import { parseOrch, type OrchState } from "../shared/orchestra";
 import { noteFlow } from "./orchflows";
+import { Tick } from "./worklog";
 // Sơ đồ tổ chức của Orchestra: chỉ lần chạy chia việc cho nhiều model mới cần.
 const OrchestraCard = lazyView(() => import("./orchestra").then((m) => m.OrchestraCard), null);
 
@@ -756,7 +757,9 @@ export function AutopilotPage({ say, onOpenChat }: { say: (m: string) => void; m
               <div key={x.run} className={`tk-item ${x.read ? "" : "unread"} ${open === x.run ? "open" : ""} ${x.status === "error" ? "failed" : ""}`} {...bulkRow(bkR, x)}>
                 <div className="tk-line">
                 <button className="tk-row" onClick={() => toggle(x)} aria-expanded={open === x.run}>
-                  {bkR.on ? <BulkCheck on={bkR.has(x)} /> : <span className={`tk-dot ${x.status}`} />}
+                  {bkR.on ? <BulkCheck on={bkR.has(x)} />
+                    : <span className={`tk-dot ${x.status}${(x.proposals ?? 0) > 0 ? " ask" : ""}`}>
+                      {x.status === "done" && !x.read && !(x.proposals ?? 0) && <Tick />}</span>}
                   <span className="tk-t"><b data-notr>{noticeText(x, x.title)}</b><em>{x.status === "stopped" ? tr("Đã dừng")
                     : x.status === "running" ? tr("Đang chạy trên máy chủ…") : x.status === "waiting" ? tr("Đang chờ Chrome của bạn kết nối") : isExpired(x) ? tr("Kết quả đã quá cũ, không còn lưu") : x.status === "error" ? <span className="tk-why" data-notr>{tr("Lỗi")}: {failReason(x.error)}</span> : ((t) => (t ? <span data-notr>{t}</span> : tr("Xong")))(excerpt(noticeText(x, x.text)))}</em></span>
                   {(x.proposals ?? 0) > 0 && <span className="tk-chip warn">{x.proposals} {tr("đề xuất")}</span>}

@@ -7,7 +7,7 @@ import { startScribe, type Scribe } from "../scribe";
 import { takeMic } from "../mic";
 import { useApp } from "../store";
 import { liveDraft, useLiveDraft } from "./keep";
-import { PearlOrb } from "../pearlorb";
+import { PearlOrb, PearlWave } from "../pearlorb";
 import { LANGS, KIND_LABEL, ago, api, del, fmtDur, langLabel, micError, on, post, postForm, saveText, useItems, usePlan, type Item } from "./client";
 import { tr } from "../i18n";
 import { lateSave } from "./latesave";
@@ -324,6 +324,7 @@ function Live({ say, lang, keyterms, onSaved }: { say: (m: string) => void; lang
     <div className="sp-live">
       <div className="sp-live-stage">
         <div className={`sp-live-orb ${on_ ? "on" : ""}`}><PearlOrb level={level} active={on_} /></div>
+        <PearlWave level={level} active={on_} />
         <b>{on_ ? "Đang nghe…" : st === "opening" ? "Đang mở micro…" : "Bấm micro để bắt đầu"}</b>
         <span className="sp-muted">{on_ ? `${fmtDur(sec)} · Scribe v2 Realtime` : "Scribe v2 Realtime · khóa API không rời máy chủ (token dùng một lần)"}</span>
         <button className={`sp-mic ${on_ ? "on" : ""}`} aria-pressed={on_}

@@ -7,7 +7,7 @@ import * as I from "../icons";
 import { usePref } from "../store";
 import { startRealtime, type RtHandlers, type RtPhase } from "../realtime";
 import { startCascade } from "../voicecall";
-import { PearlOrb } from "../pearlorb";
+import { PearlOrb, PearlWave } from "../pearlorb";
 import { tr, locale } from "../i18n";
 import { AGENT_MODELS, AGENT_TEMPLATES } from "../../shared/speech/data";
 import { takeMic, type MicWhy } from "../mic";
@@ -202,6 +202,7 @@ export function AgentTool({ say, sub, setSub, voice: shared }: ToolProps) {
       )}
         <div className={`sp-call ${phase === "speak" ? "speak" : live ? "listen" : "idle"}`}>
           <div className="sp-agent-orb"><PearlOrb level={level} active={live} /></div>
+          <PearlWave level={level} active={live} />
           <b className="sp-call-n" data-notr>{c.name}</b>
           <span className="sp-muted">{!live ? `${rt ? model.name : "Scribe + Synchro + ElevenLabs"} · giọng ${voiceName} · ${LANGS.find((x) => x[0] === c.lang)?.[1] ?? langLabel(c.lang, c.lang)}` : phase === "connecting" ? "Đang kết nối…" : `${phase === "speak" ? "Đang nói" : phase === "think" ? "Đang nghĩ" : "Đang nghe"} · ${fmtDur(sec)}`}</span>
           <div className="sp-call-a">

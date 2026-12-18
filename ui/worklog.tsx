@@ -150,7 +150,7 @@ function useNow(on: boolean) {
 // chạy ở nhóm công cụ và danh sách việc chỉ là một chấm.
 const RunDot = () => <span className="sy-pdot" aria-hidden="true" />;
 // Dấu tích tự vẽ nét (synchro-ds.css, .sy-tick): pathLength 1 để một độ dài nét dùng cho mọi cỡ.
-const Tick = () => (
+export const Tick = () => (
   <svg className="sy-tick" viewBox="0 0 16 16" aria-hidden="true">
     <path pathLength={1} d="m4 8.4 2.6 2.6L12 5.6" />
   </svg>
