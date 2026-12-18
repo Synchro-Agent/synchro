@@ -54,6 +54,7 @@ import { resetUi, sameFields, selectChatMeta, selectCurChat, selectNeedKey, useC
 import { useEvent } from "./useevent";
 import { useClickAway } from "./clickaway";
 import { useBoot, useDragDrop, usePageSetup, useShortcuts } from "./homehooks";
+import { motionHook } from "./motionhook";
 import { desk, deskRebind, deskTurn, newDraftKey, useDesk, type FolderChip } from "./desktop/bridge";
 import { slashQuery, useSlashKit, type SlashCmd } from "./desktop/slash";
 import type { Composed } from "./desktop/compose";
@@ -1261,7 +1262,19 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const [qtimes] = usePref<Record<number, [string, string]>>("qtimes", {});
   type Gc = { title: string; text: string; ok: string; fn: () => void; safe?: boolean };
   const [gc, setGc] = useState<Gc | null>(null);
-  const [view, setView] = useState<View>("new");
+  const [view, setViewNow] = useState<View>("new");
+  // Đổi không gian có cảnh chuyển khi ui/motion.ts đã nạp (motionhook.ts). So với không gian vừa xin (chưa chắc
+  // đã vẽ): hai lần đổi liền nhau trong một nhịp không mở hai cảnh chuyển, xin lại đúng không gian đang có thì không
+  // chuyển cảnh.
+  const wantView = useRef<View>("new");
+  const setView = useCallback((v: View) => {
+    const swap = motionHook.swap, same = v === wantView.current;
+    wantView.current = v;
+    if (swap && !same) swap("space", () => setViewNow(v));
+    else setViewNow(v);
+  }, []);
+  // Mỗi lần React vẽ xong: cảnh chuyển đang chờ trang mới thì chụp được rồi.
+  useLayoutEffect(() => { motionHook.ready?.(); });
   const [open, setOpen] = useState(true);
   const openRef = useRef(open);
   openRef.current = open;
@@ -1271,8 +1284,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // lớp phủ mờ dần ngay lúc trang nạp dù ngăn kéo chưa bao giờ mở.
   const [drawerSeen, setDrawerSeen] = useState(false);
   useEffect(() => { if (narrow()) setOpen(false); setDrawerSeen(true); }, []);
-  // Lớp phủ của ngăn kéo còn lại thêm một nhịp trượt (--side-t .32s) để mờ dần cùng lúc ngăn kéo trượt ra.
-  const scrim = useLinger(open && drawerSeen ? true : null, 320);
+  // Lớp phủ của ngăn kéo còn lại thêm một nhịp trượt ra (--sy-dur-drawer-out 380ms) để mờ dần cùng lúc ngăn kéo.
+  const scrim = useLinger(open && drawerSeen ? true : null, 380);
   // Ngăn kéo điện thoại mở là một hộp thoại: trang phía sau inert (Tab không rơi xuống dưới lớp phủ) và tiêu điểm vào
   // ngăn kéo (nút mở ở thanh trên vừa biến mất, không thì tiêu điểm rơi về <body>).
   const drawer = open && drawerSeen && narrow();
@@ -1611,9 +1624,14 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   }, [projects, model, banner, loaded]);
 
   const setTheme = (t: string) => {
-    setThemeS(t);
     localStorage.setItem("theme", t);
-    document.documentElement.dataset.theme = t === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : t;
+    const r = document.documentElement;
+    const next = t === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : t;
+    // Đổi trạng thái cùng lúc với thuộc tính: màu thanh trình duyệt (hiệu ứng theo theme ở dưới) đọc thuộc tính này.
+    const apply = () => { setThemeS(t); r.dataset.theme = next; };
+    // Giao diện mới loang ra từ chỗ bấm khi ui/motion.ts đã nạp; không đổi màu thì không có gì để chuyển.
+    if (motionHook.swap && r.dataset.theme !== next) motionHook.swap("theme", apply);
+    else apply();
   };
   // Màu thanh trình duyệt / thanh trạng thái điện thoại theo giao diện đang dùng trong app (Carbon / Ivory của bộ nhận diện).
   useEffect(() => {

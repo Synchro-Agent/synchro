@@ -97,6 +97,18 @@
   --sy-fold-wait:1.4s;     /* nhật ký vừa xong còn mở chừng này rồi gập về dòng tổng kết */
   /* Rê chuột: sắc trung tính đến nhanh, đi chậm (theo sau con trỏ như một vệt lướt). */
   --sy-hover-in:70ms; --sy-hover-out:220ms;
+  /* Ngăn kéo điện thoại ra nhanh hơn vào; hàng bên trong trượt vào lần lượt từ sau một nhịp. */
+  --sy-dur-drawer-out:380ms; --sy-drawer-0:60ms; --sy-drawer-gap:18ms; --sy-drawer-max:240ms;
+  /* Lưới thẻ (Dự án, Artifacts, Kho kỹ năng) hiện lần lượt theo thứ tự đọc, chậm nhất 240ms. */
+  --sy-dur-casc:460ms; --sy-casc-gap:28ms; --sy-casc-max:240ms;
+  /* Khung bên phải: khung tới trước, phần thân hiện sau một nhịp; đóng nhanh hơn mở. */
+  --sy-panel-body:200ms; --sy-dur-panel-out:340ms; --sy-panel-fade:180ms;
+  /* Đổi không gian (View Transitions) và đổi giao diện sáng / tối bằng vòng tròn loang từ chỗ bấm. */
+  --sy-dur-vt-out:120ms; --sy-dur-vt-in:300ms; --sy-dur-morph:460ms; --sy-dur-reveal:520ms;
+  /* Khung chờ: dải sáng chéo, trắng ngả xanh ngọc trai 10%. */
+  --sy-dur-bloom:600ms;    /* quầng sáng sau nhãn giá trị vừa đổi (mức nỗ lực) */
+  --sy-sk-t:1.6s; --sy-sk-band:color-mix(in oklab,color-mix(in oklab,#fff 90%,var(--sy-p1)) 75%,transparent);
+  --sy-knob:#fff;
   --sy-p1:#6F8EEA; --sy-p2:#9B86E3; --sy-p3:#E297B5; --sy-p4:#72BFE6;   /* xanh, tím nhạt, hồng, băng */
   --sy-a:1.2;                                   /* hệ số độ sáng của quầng */
   --sy-accent-grad:linear-gradient(100deg,var(--sy-p4),var(--sy-p1) 32%,var(--sy-p2) 64%,var(--sy-p3));
@@ -129,6 +141,8 @@
   --sy-mist-3:color-mix(in oklab,var(--sy-p3) 4%,transparent);
   --sy-rim-a:.72;
   --sy-panel-glow:0 18px 50px -30px color-mix(in oklab,var(--sy-p2) 30%,transparent);
+  --sy-sk-band:color-mix(in oklab,color-mix(in oklab,#fff 90%,var(--sy-p1)) 6%,transparent);
+  --sy-knob:#ECECEC;
 }
 
 /* ---------------------------------------------------------------- điều khiển dùng chung */
@@ -312,6 +326,13 @@ html body .app>aside.sidebar{position:relative;z-index:5;flex:none;display:flex;
 html body .app>aside.sidebar.closed{margin-left:calc(-1 * var(--side-w) - 20px);margin-right:20px;visibility:hidden;
   pointer-events:none;box-shadow:none;
   transition:margin var(--side-t) var(--ds-ease),box-shadow 0s var(--side-t),visibility 0s var(--side-t)}
+/* Máy tính, khi ui/motion.ts đã nạp (html[data-flip]): bố cục đổi ngay một lần, rồi tấm và phần chính trượt bằng
+   translate từ chỗ cũ về chỗ mới (FLIP, motion.ts), nên chữ của phần chính không xuống dòng lại theo từng khung hình
+   như khi lề chuyển dần. Tấm đóng vẫn hiện tới khi trượt xong rồi mới ẩn. */
+@media not all and (max-width:860px){
+  html[data-flip] .app>aside.sidebar{transition:visibility 0s}
+  html[data-flip] .app>aside.sidebar.closed{transition:box-shadow 0s var(--sy-dur-3),visibility 0s var(--sy-dur-3)}
+}
 /* Thanh bên đang mở một menu (menu tài khoản, ⋮ của đoạn chat…) hay gợi ý khi rê chuột: nằm trên khối soạn tin của
    chat (z 6). Chỉ nâng lúc có menu (menu đóng là gỡ khỏi trang) nên khung phủ toàn màn hình vẫn nằm trên thanh bên.
    :where giữ độ ưu tiên thấp: không bao giờ hạ ngăn kéo (z 65, trên lớp phủ z 64) xuống dưới lớp phủ. */
@@ -446,9 +467,23 @@ html body .side-toggle:focus-visible{outline:0;box-shadow:var(--ds-ring)}
   html body .app>aside.sidebar{position:fixed;top:0;bottom:0;left:0;z-index:calc(var(--z-drawer) + 5);
     width:min(300px,calc(100vw - 40px));height:auto;margin:calc(var(--side-y) + env(safe-area-inset-top)) 0
       calc(10px + env(safe-area-inset-bottom)) 10px;
-    box-shadow:0 20px 60px rgba(0,0,0,.25);transition:transform var(--side-t) var(--ds-ease),visibility 0s}
+    box-shadow:0 20px 60px rgba(0,0,0,.25);transition:transform var(--sy-dur-3) var(--sy-ease-out),visibility 0s}
   html body .app>aside.sidebar.closed{margin-left:10px;transform:translateX(calc(-100% - 24px));box-shadow:none;
-    transition:transform var(--side-t) var(--ds-ease),visibility 0s var(--side-t)}
+    transition:transform var(--sy-dur-drawer-out) var(--sy-ease-out),visibility 0s var(--sy-dur-drawer-out)}
+  /* Ngăn kéo mở: mục điều hướng, các hàng đoạn chat và hàng tài khoản trượt vào 10px từ trái và hiện dần, lần lượt
+     18ms một hàng từ 60ms, chậm nhất 240ms, trong lúc lớp phủ mờ dần. Ngăn kéo là tấm đặc (không kính) nên độ mờ của
+     hàng không làm hỏng lớp làm mờ nào. Đóng thì luật thôi khớp, hàng đứng yên chỗ cũ. */
+  .app>aside.sidebar:not(.closed) :is(.nav>*,.chat-scroll .chat-wrap,.side-bottom){
+    animation:sy-drawer-row var(--sy-dur-3) var(--sy-ease-out) backwards;
+    animation-delay:min(calc(var(--sy-drawer-0) + var(--di,0) * var(--sy-drawer-gap)),var(--sy-drawer-max))}
+  .sidebar .nav>:nth-child(2){--di:1}
+  .sidebar .nav>:nth-child(3){--di:2}
+  .sidebar .nav>:nth-child(4){--di:3}
+  .sidebar .nav>:nth-child(5){--di:4}
+  .sidebar .nav>:nth-child(6){--di:5}
+  .sidebar .nav>:nth-child(n+7){--di:6}
+  .sidebar .chat-scroll .chat-wrap{--di:calc(7 + var(--i,0))}
+  @keyframes sy-drawer-row{from{opacity:0;transform:translateX(-10px)}}
 }
 @media (prefers-reduced-motion:reduce){
   html body .app>aside.sidebar,html body .app>aside.sidebar.closed{transition:none}
@@ -1432,6 +1467,46 @@ html body .scan-modal .scan-tabs>button{display:inline-flex;align-items:center;g
   html body .rp-pw .icon-btn,.auth-root .rp-pw .icon-btn{min-width:0;min-height:0}
   html body .rp-pw .icon-btn::after{content:"";position:absolute;inset:-7px}
 }
+
+/* ---------------------------------------------------------------- đổi không gian, đổi giao diện (ui/motion.ts)
+   View Transitions cùng trang. Tên chỉ gắn trong lúc chuyển (html[data-vt]) để lúc thường phần chính, ô soạn tin và
+   tiêu đề không thành lớp chụp riêng. Đổi không gian: gốc (thanh bên, nền) không mờ chéo, ảnh cũ của gốc ẩn hẳn, không
+   thì vệt chọn đứng ở mục cũ trong ảnh cũ trong khi vệt thật đang trượt: hai vệt. Phần chính cũ mờ đi 120ms, phần chính
+   mới hiện và nhích lên 6px trong 300ms; ô soạn tin chuyển từ giữa trang chủ xuống đáy đoạn chat (460ms, vọt nhẹ). */
+html[data-vt="space"] .app>main{view-transition-name:sy-main}
+html[data-vt="space"] :is(.hero,.dock) .composer{view-transition-name:sy-composer}
+html[data-vt="space"] .ds-head h1{view-transition-name:sy-title}
+html[data-vt="space"]::view-transition-old(root){display:none}
+html[data-vt="space"]::view-transition-new(root){animation:none}
+html[data-vt="space"]::view-transition-old(sy-main){animation:sy-vt-out var(--sy-dur-vt-out) var(--sy-ease-in) both}
+html[data-vt="space"]::view-transition-new(sy-main){animation:sy-vt-in var(--sy-dur-vt-in) var(--sy-ease-out) both}
+html[data-vt="space"]::view-transition-group(sy-composer){animation-duration:var(--sy-dur-morph);
+  animation-timing-function:var(--sy-ease-soft)}
+@keyframes sy-vt-out{to{opacity:0}}
+@keyframes sy-vt-in{from{opacity:0;transform:translateY(6px)}}
+/* Đổi giao diện: ảnh cũ đứng yên bên dưới, giao diện mới (đang sống) lộ ra theo vòng tròn lớn dần từ chỗ bấm (--vx,
+   --vy, bán kính tới góc xa nhất --vr đặt ở motion.ts). */
+html[data-vt="theme"]::view-transition-old(root){animation:none}
+html[data-vt="theme"]::view-transition-new(root){animation:sy-reveal var(--sy-dur-reveal) var(--sy-ease-out)}
+@keyframes sy-reveal{from{clip-path:circle(0 at var(--vx) var(--vy))}
+  to{clip-path:circle(var(--vr) at var(--vx) var(--vy))}}
+
+/* ---------------------------------------------------------------- khung bên phải (artifact, tệp, trình duyệt)
+   Mở: khung trượt vào từ ngoài mép phải (bề rộng của nó + 12px) trong 420ms, độ mờ chỉ trong 180ms đầu; phần thân hiện
+   sau khung 200ms nên khung tới trước nội dung. Cột chat đổi bề rộng một lần (không chuyển dần bề rộng). Đóng: bản sao
+   .sy-panel-ghost (ui/motion.ts) trượt ra trong 340ms, đường cong vào, nhanh hơn lúc mở; phần con của bản sao không
+   chạy lại hoạt ảnh hiện ra. */
+.main>:is(.art-panel,.sk-art,.brw-panel){animation:sy-panel-in var(--sy-dur-3) var(--sy-ease-out),
+  sy-fade var(--sy-panel-fade) var(--sy-ease-out)}
+.main>:is(.art-panel,.sk-art)>.art-body,.main>.brw-panel>*{
+  animation:sy-fade var(--sy-dur-2) var(--sy-ease-out) var(--sy-panel-body) backwards}
+@keyframes sy-panel-in{from{transform:translateX(calc(100% + 12px))}}
+.sy-panel-ghost{z-index:calc(var(--z-sticky) + 5);display:flex;flex-direction:column;box-sizing:border-box;
+  background:var(--bg);border-left:.5px solid var(--border-strong);pointer-events:none;
+  animation:sy-panel-out var(--sy-dur-panel-out) var(--sy-ease-in) forwards}
+.sy-panel-ghost *{animation:none}
+.sy-panel-ghost>:not(header){flex:1;min-height:0;overflow:hidden}
+@keyframes sy-panel-out{70%{opacity:1}to{opacity:0;transform:translateX(calc(100% + 12px))}}
 }
 @layer syn-over{
 /* B5: khai báo trước đây mang !important chỉ để thắng thứ tự. Lớp syn-over đứng sau syn nên các luật này thắng mọi luật thường của syn bất kể specificity; giữa chúng với nhau vẫn theo specificity rồi thứ tự. Sửa một luật ở trên thì tìm cùng selector ở đây. */
@@ -1563,5 +1638,18 @@ html body :is(.menu-item,.chat-item,.sidebar .nav-item):not(.auth-root *):focus-
 @media (prefers-reduced-motion:reduce){
   :is(.btn,.chip,.seg button,.icon-btn,.menu-item,.nav-item,.chat-item,.hero-chip,.cv-card,.art-tile,.side-mark>span){
     transition:none}
+}
+/* Giảm chuyển động: ngăn kéo điện thoại không trượt mà mờ dần tại chỗ, lưới thẻ hiện một lượt mờ dần, đều trong
+   120ms (--sy-dur-0); hai luật cho hai cách bật (hệ điều hành, Cài đặt → data-motion). Đứng sau luật tắt mọi chuyển
+   động ở globals.css và cụ thể hơn nên thắng. */
+@media (prefers-reduced-motion:reduce) and (max-width:860px){
+  .app>aside.sidebar{transition:opacity var(--sy-dur-0) linear,visibility 0s}
+  .app>aside.sidebar.closed{transform:none;opacity:0;
+    transition:opacity var(--sy-dur-0) linear,visibility 0s var(--sy-dur-0)}
+}
+@media (max-width:860px){
+  html[data-motion="reduced"] .app>aside.sidebar{transition:opacity var(--sy-dur-0) linear,visibility 0s}
+  html[data-motion="reduced"] .app>aside.sidebar.closed{transform:none;opacity:0;
+    transition:opacity var(--sy-dur-0) linear,visibility 0s var(--sy-dur-0)}
 }
 }

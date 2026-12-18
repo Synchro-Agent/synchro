@@ -1,9 +1,9 @@
 // Vệt chọn trượt: khi mục đang chọn của một danh sách đổi (thanh bên, danh sách đoạn chat, mục của Cài đặt, nút chọn
 // đoạn), một tấm cùng màu với nền mục đang chọn trượt từ mục cũ sang mục mới thay vì nền nhảy tức thì. Tải lười lúc
-// rảnh (ui/motion.ts), không vào gói JS tải đầu. Không cần sửa các component: một MutationObserver chỉ nghe thuộc
-// tính class, bắt cặp "mất on/active" và "được on/active" trong cùng một lần React ghi, nên mọi cách đổi mục (bấm, phím,
-// ⌘K, đổi trang) đều trượt. Tấm chỉ sống trong lúc trượt; xong thì gỡ và nền CSS của mục mới hiện đúng chỗ đó, cùng màu
-// (synchro-ds.css, [data-glide]). Giảm chuyển động: không trượt.
+// rảnh (ui/motion.ts), không vào gói JS tải đầu. Không cần sửa các component: bộ nghe thuộc tính class của
+// motion.ts đưa vào đây, bắt cặp "mất on/active" và "được on/active" trong cùng một lần React ghi, nên mọi cách đổi
+// mục (bấm, phím, ⌘K, đổi trang) đều trượt. Tấm chỉ sống trong lúc trượt; xong thì gỡ và nền CSS của mục mới hiện
+// đúng chỗ đó, cùng màu (synchro-ds.css, [data-glide]). Giảm chuyển động: không trượt.
 const BOX = ".sidebar .nav,.sidebar .chat-scroll,.sy-settings .s-nav,.ds-seg,.group,.pl-seg";
 const ITEM = ".nav-item,.chat-item,.s-item,:is(.ds-seg,.group,.pl-seg)>button";
 // Khớp --sy-dur-3 của vệt (synchro-ds.css) cộng một nhịp để transition kịp xong.
@@ -14,7 +14,8 @@ const FAR_ROWS = 6;
 type Box = { x: number; y: number; w: number; h: number };
 const runs = new WeakMap<HTMLElement, { pill: HTMLElement; end: ReturnType<typeof setTimeout> }>();
 
-const still = () => document.documentElement.dataset.motion === "reduced"
+/** Người dùng đã chọn giảm chuyển động (Cài đặt → Chung, hay của hệ điều hành). */
+export const still = () => document.documentElement.dataset.motion === "reduced"
   || matchMedia("(prefers-reduced-motion: reduce)").matches;
 const isOn = (v: string | null) => !!v && v.split(/\s+/).some((c) => c === "on" || c === "active");
 
@@ -64,7 +65,8 @@ function glide(box: HTMLElement, from: Element, to: HTMLElement) {
   runs.set(box, { pill, end });
 }
 
-function onMut(list: MutationRecord[]) {
+/** Đọc một loạt thay đổi thuộc tính class (bộ nghe chung ở ui/motion.ts, có oldValue) và cho vệt trượt. */
+export function onGlide(list: MutationRecord[]) {
   if (still()) return;
   const lost = new Map<HTMLElement, Element>(), got = new Map<HTMLElement, HTMLElement>();
   for (const m of list) {
@@ -78,11 +80,4 @@ function onMut(list: MutationRecord[]) {
     const from = lost.get(box);
     if (from?.isConnected) glide(box, from, to);
   }
-}
-
-/** Bắt đầu nghe; trả về hàm dừng. */
-export function installGlide(): () => void {
-  const mo = new MutationObserver(onMut);
-  mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });
-  return () => mo.disconnect();
 }
