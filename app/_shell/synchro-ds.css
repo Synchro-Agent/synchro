@@ -1199,6 +1199,33 @@ html body .main>.dock::before{-webkit-mask-image:linear-gradient(to bottom,trans
 .main>.dock[data-narrow] .dock-note{justify-content:flex-end}
 html body .main>.thread{padding-bottom:calc(var(--dock-h,124px) + 20px)}
 html body .main>.scroll-down{bottom:calc(var(--dock-h,124px) + 8px)}
+/* Chân trời dưới ô soạn tin, theo trạng thái của câu trả lời (ui/Thread.tsx đặt data-state lên .dock). Hai lớp:
+   - Vùng sáng tĩnh (::after, trong khung khối soạn tin, sau ô soạn): xanh ở giữa, băng bên trái, tím bên phải; mờ .35
+     lúc nghỉ, .55 khi đang chạy (một lần chuyển 800ms, không lặp).
+   - Dải thở (.hz-pulse, ui/home.tsx): cao 64px, bắt đầu đúng ở mép dưới ô soạn tin, nằm trên lớp mờ của khối soạn
+     tin và dưới dòng ghi chú, nên không tấm kính nào phủ lên phần đang động. Đang chạy: thở .35 ↔ 1 mỗi 2,8s. Vừa
+     xong: sáng lên một lần rồi tắt. Lỗi: không sáng (thẻ lỗi đã nói đủ). Chiếm 0px bố cục (lề âm bằng chiều cao). */
+.main>.dock::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:min(980px,100%);translate:-50% 0;
+  z-index:-1;pointer-events:none;opacity:.35;transition:opacity .8s var(--sy-ease-out);
+  background:radial-gradient(46% 60% at 50% 100%,color-mix(in oklab,var(--sy-p1) calc(16% * var(--sy-a)),transparent),
+      transparent 72%),
+    radial-gradient(30% 46% at 30% 100%,color-mix(in oklab,var(--sy-p4) calc(10% * var(--sy-a)),transparent),
+      transparent 70%),
+    radial-gradient(30% 46% at 72% 100%,color-mix(in oklab,var(--sy-p2) calc(12% * var(--sy-a)),transparent),
+      transparent 70%)}
+.main>.dock[data-state="running"]::after{opacity:.55}
+.main>.dock>.hz-pulse{position:relative;z-index:-1;flex:none;align-self:center;width:min(var(--thread-w,768px),100%);
+  height:64px;margin-bottom:-64px;pointer-events:none;opacity:0;
+  background:radial-gradient(50% 70% at 50% 0,color-mix(in oklab,var(--sy-p1) calc(22% * var(--sy-a)),transparent),
+      transparent 72%),
+    radial-gradient(26% 60% at 24% 0,color-mix(in oklab,var(--sy-p4) calc(14% * var(--sy-a)),transparent),
+      transparent 70%),
+    radial-gradient(26% 60% at 76% 0,color-mix(in oklab,var(--sy-p2) calc(16% * var(--sy-a)),transparent),
+      transparent 70%)}
+.main>.dock[data-state="running"]>.hz-pulse{animation:sy-hz var(--sy-loop) var(--sy-ease-sine) infinite}
+.main>.dock[data-state="done"]>.hz-pulse{animation:sy-hz-done var(--sy-dur-4) var(--sy-ease-out)}
+@keyframes sy-hz{0%,100%{opacity:.35}50%{opacity:1}}
+@keyframes sy-hz-done{30%{opacity:1}}
 
 /* Đoạn chat có câu trả lời đang chạy ở nền: chấm ngọc trai có quầng mờ thở chậm ở cuối hàng (rê chuột thì nhường chỗ
    cho nút ⋯). Chấm và quầng vẽ ở ::after và chỉ ::after thở (opacity): hoạt ảnh trên chính .ct-run sẽ đè luật rê chuột

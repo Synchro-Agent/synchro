@@ -465,6 +465,22 @@ export const ChatThread = memo(function ChatThread({ busy, copied, speaking, mod
     ro.observe(d);
     return () => { ro.disconnect(); host.style.removeProperty("--dock-h"); };
   }, [dockEl]);
+  // Quầng dưới ô soạn tin (synchro-ds.css, .hz-pulse): thở khi câu trả lời đang chạy, sáng lên một lần khi vừa xong
+  // trọn vẹn (không lỗi, không bị dừng). Mở đoạn chat cũ hay chuyển sang đoạn khác không phải là vừa xong. Ghi thẳng
+  // vào khối soạn tin như data-narrow, không vẽ lại cả đoạn chat.
+  const ranIn = useRef<number | null>(null);
+  const lastDone = chat?.msgs.at(-1)?.done;
+  useEffect(() => {
+    const d = dockEl;
+    if (!d || !chat) return;
+    if (busy) { d.dataset.state = "running"; ranIn.current = chat.id; return; }
+    const m = chat.msgs.at(-1), mine = ranIn.current === chat.id;
+    delete d.dataset.state;
+    // Hết chạy nhưng câu trả lời chưa được chốt trong cùng lần ghi: đợi lần ghi chốt nó rồi mới quyết.
+    if (mine && m?.role === "ai" && !m.done) return;
+    if (mine && m?.role === "ai" && !m.failed && !m.stopped) d.dataset.state = "done";
+    ranIn.current = null;
+  }, [busy, chat?.id, dockEl, lastDone]); // eslint-disable-line react-hooks/exhaustive-deps
   const lastTop = useRef(0);
   const [showDown, setShowDown] = useState(false);
   // Tự cuộn theo chữ đang viết chỉ khi người dùng đang đứng ở cuối. Kéo lên dù chỉ hơn 5px (lăn chuột, vuốt, kéo thanh cuộn, phím) là dừng
