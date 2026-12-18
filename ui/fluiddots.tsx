@@ -9,8 +9,9 @@
 // - Màu là màu chữ của chỗ đặt (.fd dùng var(--text)): mực trên nền sáng, ngà trên nền tối, đổi giao diện là đổi theo.
 import { useEffect, useRef } from "react";
 
-const reduced = () => document.documentElement.dataset.motion === "reduced"
-  || matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Người dùng chọn giảm chuyển động (Cài đặt → Chung, hay của hệ điều hành). */
+export const reduced = () => typeof document !== "undefined" && (document.documentElement.dataset.motion === "reduced"
+  || matchMedia("(prefers-reduced-motion: reduce)").matches);
 
 /** size: cỡ chấm (px) trong dòng chữ; quầng sáng vẽ tràn ra ngoài. */
 export function FluidDots({ size = 14 }: { size?: number }) {

@@ -3,7 +3,7 @@
 // danh sách việc có đánh dấu, và dòng trạng thái (đang làm gì · bao lâu · bao nhiêu token) — thay cho màn hình trống chỉ có vòng xoay.
 import { useEffect, useState } from "react";
 import * as I from "./icons";
-import { FluidDots } from "./fluiddots";
+import { FluidDots, reduced } from "./fluiddots";
 import { tf, tr, trc, trCx } from "./i18n";
 import { AskCard, type AskStep, type OnAnswer } from "./agentui";
 import { lazyView } from "./lazy";
@@ -157,15 +157,17 @@ export const Tick = () => (
 );
 /**
  * Phần thân gập / mở (.sy-fold ở synchro-ds.css): mở thì gắn ngay và trải ra; đóng thì giữ lại tới khi hoạt ảnh gập
- * xong mới gỡ, nên phần thân co lại chứ không biến mất. late: gập lại sau một nhịp chờ (thẻ vừa xong việc).
+ * xong mới gỡ, nên phần thân co lại chứ không biến mất. late: gập lại sau một nhịp chờ (thẻ vừa xong việc). Giảm
+ * chuyển động: đóng là gỡ ngay, không chờ (hoạt ảnh bị tắt thì animationend không bao giờ tới, phần thân ẩn sẽ nằm
+ * lại trong trang mãi).
  */
 function useFold(late = false) {
   const [open, setOpen] = useState(false);
-  const [shut, setShut] = useState<boolean | "late">(late ? "late" : false);
+  const [shut, setShut] = useState<boolean | "late">(() => (late && !reduced() ? "late" : false));
   return {
     open, body: open || !!shut,
     cls: `sy-fold${shut ? " shut" : ""}${shut === "late" ? " late" : ""}`,
-    toggle: () => { setShut(open); setOpen(!open); },
+    toggle: () => { setShut(open && !reduced()); setOpen(!open); },
     // Chỉ hoạt ảnh của chính khung gập; hoạt ảnh của hàng hay dấu tích bên trong cũng nổi bọt lên đây.
     end: (e: React.AnimationEvent) => { if (e.target === e.currentTarget) setShut(false); },
   };
@@ -377,7 +379,10 @@ export function WorkStatus({ label, since, steps }: { label?: string; since: num
       <span className="sr-only" role="status" aria-live="polite">{tr(label || "Đang suy nghĩ…")}</span>
       {/* Chấm FluidDots cho lúc chờ đầu tiên; có việc cụ thể (nhãn, bước) thì quả cầu ngọc trai thay vào. */}
       {label || steps > 0 ? <span className="sy-orb" aria-hidden="true" /> : <FluidDots size={14} />}
-      <span className="wl-st-t" key={label} aria-hidden="true">{tr(label || "Đang suy nghĩ…")}</span>
+      <span className="wl-st-t" key={label} aria-hidden="true">{tr(label || "Đang suy nghĩ…")}
+        {/* Vệt sáng lướt qua nhãn (synchro-ds.css, .sy-shine): bản sao màu ngọc trai nhìn qua một khe trượt. Bản sao là
+            chữ của lớp giả (data-t), không phải nút chữ, nên chữ của nhãn vẫn chỉ có một lần. */}
+        <span className="sy-shine" data-t={tr(label || "Đang suy nghĩ…")} /></span>
       <span className="wl-st-m" aria-hidden="true">{dur(now - since)}{steps > 0 ? ` · ${tf("{n} bước", { n: steps })}` : ""}</span>
     </div>
   );

@@ -4306,9 +4306,9 @@ html[data-perf="lite"] .hz-pulse{display:none}
    nổi lên; dấu tích đã vẽ sẵn; nhật ký mở / gập ngay; chấm của bước đang chạy đứng yên. */
 @media (prefers-reduced-motion:reduce){
 .sy-orb::before,.art-card-ic::after{animation:none}
-.art-card.ready::after{display:none}
+.art-card.ready::after,.sy-shine{display:none}
 }
-html[data-motion="reduced"] .art-card.ready::after{display:none}
+html[data-motion="reduced"] .art-card.ready::after,html[data-motion="reduced"] .sy-shine{display:none}
 /* Vòng lặp dừng khi không ai nhìn: tab ẩn hay cửa sổ mất tiêu điểm (cờ data-away đặt ở ui/homehooks.ts, tiêu điểm
    vào iframe cùng trang không tính). Lớp này đứng sau mọi luật thường và không luật nào ở đây viết lại animation
    cho vòng lặp, nên chỉ trạng thái chạy bị giữ lại; hoạt ảnh tiếp tục đúng chỗ khi người dùng quay lại. */
