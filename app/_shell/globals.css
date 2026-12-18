@@ -41,11 +41,10 @@
 
 
 /* ===================== Bộ nhận diện Synchro v4 "Lệch pha" =====================
-   Trung tính tuyệt đối, không có màu nhấn và không ngả ngà / kem (chủ dự án): nền trắng và nền tối trung tính, thương
-   hiệu sống
-   nhờ độ tương phản giữa mực (#111111) và giấy. Graphite (#858585) chỉ cho chữ phụ / đường kẻ. Ash (#1C1C1C) là bề mặt
-   nổi trên
-   nền tối, Stone (#D6D6D6) là viền trên nền sáng.
+   Nền trung tính, không ngả ngà / kem (chủ dự án); màu chỉ xuất hiện dưới dạng ánh sáng (viền, quầng, vạch mảnh, sương
+   nền), bảng màu ngọc trai --sy-p1..p4 ở synchro-ds.css, cường độ khoảng một nửa Levitate. Chữ, mảng tô, nút và mục
+   đang chọn vẫn là mực trên giấy: thương hiệu sống nhờ độ tương phản giữa mực (#111111) và giấy. Graphite (#858585)
+   chỉ cho chữ phụ / đường kẻ. Ash (#1C1C1C) là bề mặt nổi trên nền tối, Stone (#D6D6D6) là viền trên nền sáng.
    "Màu nhấn" (--accent) chính là màu mực: Carbon ở giao diện sáng, Ivory ở giao diện tối; chữ trên nền --accent dùng --on-accent.
    Màu trạng thái (lỗi, cảnh báo, thành công) giữ nguyên ý nghĩa nhưng dịu, luôn đi kèm biểu tượng / chữ. */
 /* Mã màu gốc chỉ gắn vào <html> (chỗ duy nhất Synchro đặt data-theme); :where giữ nguyên độ ưu tiên cũ. Nhờ vậy

@@ -1,16 +1,24 @@
 @layer properties, theme, base, components, utilities, syn, syn-over;
+/* Góc của viền ngọc trai quét một lần (--sy-ring-grad): khai báo kiểu để góc chuyển mượt được. */
+@property --sy-ang{syntax:"<angle>";inherits:false;initial-value:0deg}
 @layer syn {
 /* =====================================================================================================================
    Phông chữ: Be Vietnam Pro cho mọi chữ thường (nút, menu, tiêu đề hộp thoại, Cài đặt…); Unbounded chỉ cho chỗ quan trọng:
    tiêu đề trang, tên dự án ở đầu trang, lời chào ở trang chủ.
    Ngôn ngữ thiết kế riêng của Synchro ("Instrument"): nạp sau cùng, áp cho toàn bộ app sau khi đăng nhập (trang đăng nhập giữ nguyên).
-   Giữ: logo, bộ màu mực / giấy trung tính (không màu nhấn, không ngả ngà), bộ icon Phosphor, phông Unbounded cho tiêu
-   đề và Be Vietnam Pro cho chữ.
+   Giữ: logo, bộ màu mực / giấy trung tính (không ngả ngà), bộ icon Phosphor, phông Unbounded cho tiêu đề và Be Vietnam
+   Pro cho chữ. Màu chỉ xuất hiện dưới dạng ánh sáng (nguyên tắc 5).
    Nguyên tắc:
    1. Cấu trúc nhìn thấy được: nội dung nằm trên các tấm (plate) viền mảnh 1px, mọi thứ bám lưới 4 / 8px.
    2. Mực và giấy: thứ bậc bằng sắc độ (bàn → tấm → nổi) và độ đậm của mực; mục đang chọn đảo màu (tấm mực, chữ giấy).
    3. Một chiều cao điều khiển: 34px (nhỏ 28px, lớn 40px). Hình khối một thang (biến --r-* bên dưới): tròn ra tròn, vuông ra vuông, lồng nhau đồng tâm.
-   4. Chuyển động "lướt": một đường cong, trạng thái 160ms, bố cục 280–420ms, không vọt quá; vệt chọn trượt giữa các mục.
+   4. Chuyển động "lướt" (token --sy-*): vào 240–300ms, ra nhanh hơn vào (120–140ms); vệt chọn trượt giữa các mục. Rê
+      chuột chỉ đổi sắc trung tính (đến nhanh, đi chậm), không thêm màu, quầng sáng, dịch chuyển hay đổi cỡ; chỉ bề mặt
+      đang hiện ra mới chuyển động. Vòng lặp chỉ dùng transform / opacity, không nằm dưới tấm kính nào, dừng khi không
+      ai nhìn (html[data-away]) hay dưới lớp che mờ, và có bản giảm chuyển động.
+   5. Nền trung tính; màu chỉ xuất hiện dưới dạng ánh sáng (viền, quầng, vạch mảnh, sương nền), bảng màu ngọc trai
+      --sy-p1..p4, cường độ khoảng một nửa Levitate. Không tô màu mảng lớn, không chữ màu. Menu, hộp thoại, thông
+      báo vẫn đặc.
    ===================================================================================================================== */
 :root{
   --ds-bg:var(--bg);
@@ -47,7 +55,8 @@
   /* Ô nhiều dòng (textarea, ô soạn): góc của tấm, không bao giờ viên thuốc (luật chặn ở cuối tệp, lớp syn-over). */
   --r-field:var(--r-plate);
   --ds-ease:cubic-bezier(.22,.8,.24,1);
-  --ds-fast:.16s; --ds-mid:.28s; --ds-slow:.42s;
+  /* Tên cũ giữ làm bí danh của thang thời gian chung bên dưới, để mọi chỗ đang dùng vẫn chạy. */
+  --ds-fast:var(--sy-dur-1); --ds-mid:var(--sy-dur-2); --ds-slow:var(--sy-dur-3);
   --ds-lift:0 1px 2px rgba(0,0,0,.05),0 10px 28px -14px rgba(0,0,0,.22);
   --ds-ring:0 0 0 2px var(--bg),0 0 0 3.5px color-mix(in srgb,var(--ds-ink) 60%,transparent);
 }
@@ -60,6 +69,52 @@
   --ds-thumb:#EDEDED; --ds-thumb-ring:rgba(0,0,0,.6);
   --ds-ok:#6FBF8E; --ds-warn:#E0A256; --ds-bad:#F08472; --ds-info:#5E95EE;
   --ds-lift:0 1px 2px rgba(0,0,0,.4),0 12px 30px -14px rgba(0,0,0,.7);
+}
+/* Chuyển động và ánh sáng (--sy-*): đường cong, thang thời gian, bảng màu ngọc trai lấy từ quả cầu của Speech.
+   Màu ở đây chỉ dùng làm ánh sáng (nguyên tắc 5); quầng 10–26 %, viền .6–.72, sương ≤ 13 %. Mọi thời lượng / màu
+   mới đi qua đây. */
+:root{
+  --sy-ease-out:cubic-bezier(.22,1,.36,1);      /* đường chính: hiện ra, trượt, gập mở */
+  --sy-ease-in:cubic-bezier(.32,0,.67,0);       /* chỉ cho lúc biến mất */
+  --sy-ease-soft:cubic-bezier(.3,1.16,.55,1);   /* vọt nhẹ (khoảng nửa Levitate): popover, công tắc, mũi tên gập */
+  --sy-ease-sine:cubic-bezier(.45,0,.55,1);     /* vòng thở */
+  --sy-dur-0:120ms;   /* mờ dần thay chuyển động khi giảm chuyển động */
+  --sy-dur-1:140ms;   /* màu / trạng thái */
+  --sy-dur-2:240ms;   /* vật nhỏ hiện ra, menu */
+  --sy-dur-3:420ms;   /* gần như bố cục: vệt chọn trượt, gập mở, ngăn kéo */
+  --sy-dur-4:900ms;   /* quét một lần */
+  --sy-loop:2.8s;     /* vòng thở */
+  --sy-stagger:16ms; --sy-stagger-max:160ms;
+  --sy-p1:#6F8EEA; --sy-p2:#9B86E3; --sy-p3:#E297B5; --sy-p4:#72BFE6;   /* xanh, tím nhạt, hồng, băng */
+  --sy-a:1.2;                                   /* hệ số độ sáng của quầng */
+  --sy-accent-grad:linear-gradient(100deg,var(--sy-p4),var(--sy-p1) 32%,var(--sy-p2) 64%,var(--sy-p3));
+  /* var() được thay ở chính phần tử khai báo, nên --sy-ring-grad ở :root luôn đứng ở góc 0: phần tử nào quay
+     --sy-ang thì tự viết conic-gradient(from var(--sy-ang),var(--sy-ring-stops)). */
+  --sy-ring-stops:var(--sy-p1),var(--sy-p2),var(--sy-p3),var(--sy-p4),var(--sy-p1);
+  --sy-ring-grad:conic-gradient(from var(--sy-ang),var(--sy-ring-stops));
+  --sy-glow:0 0 0 1px color-mix(in oklab,var(--sy-p1) 12%,transparent),
+    0 14px 36px -16px color-mix(in oklab,var(--sy-p2) 38%,transparent);
+  /* tiêu điểm / trạng thái, không bao giờ cho :hover */
+  --sy-glow-sm:0 0 0 3px color-mix(in oklab,var(--sy-p1) 14%,transparent);
+  --sy-sheen:inset 0 1px 0 rgba(255,255,255,.75);
+  --sy-wash:color-mix(in oklab,var(--sy-p1) 5%,transparent);
+  --sy-mist-1:color-mix(in oklab,var(--sy-p1) 13%,transparent);
+  --sy-mist-2:color-mix(in oklab,var(--sy-p2) 10%,transparent);
+  --sy-mist-3:color-mix(in oklab,var(--sy-p3) 6%,transparent);    /* hồng thấp nhất: nền trắng không ngả ấm */
+  --sy-rim-a:.6;
+}
+[data-theme="dark"]{
+  --sy-p1:#86A4FF; --sy-p2:#B29DFF; --sy-p3:#F0A6C3; --sy-p4:#84D4F5;
+  --sy-a:1.35;
+  --sy-glow:0 0 0 1px color-mix(in oklab,var(--sy-p1) 16%,transparent),
+    0 16px 40px -16px color-mix(in oklab,var(--sy-p2) 34%,transparent);
+  --sy-glow-sm:0 0 0 3px color-mix(in oklab,var(--sy-p1) 18%,transparent);
+  --sy-sheen:inset 0 1px 0 rgba(255,255,255,.07);
+  --sy-wash:color-mix(in oklab,var(--sy-p1) 7%,transparent);
+  --sy-mist-1:color-mix(in oklab,var(--sy-p1) 9%,transparent);
+  --sy-mist-2:color-mix(in oklab,var(--sy-p2) 7%,transparent);
+  --sy-mist-3:color-mix(in oklab,var(--sy-p3) 4%,transparent);
+  --sy-rim-a:.72;
 }
 
 /* ---------------------------------------------------------------- điều khiển dùng chung */
