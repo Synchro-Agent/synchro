@@ -2,7 +2,8 @@
 // - Menu (ui.tsx): Esc đóng menu rồi trả tiêu điểm về nút mở (không đóng luôn hộp thoại bên dưới); mũi tên, Home, End đi giữa các mục; phải / trái vào, ra menu con.
 // - Hộp thoại (.overlay): vai trò dialog, tiêu điểm đầu tiên, Tab chỉ đi trong hộp, đóng thì trả tiêu điểm về chỗ cũ.
 import { watch } from "./domwatch";
-type Entry = { el: HTMLElement; opener: HTMLElement | null };
+// key: menu mở bằng bàn phím (không thì bằng chuột / chạm).
+type Entry = { el: HTMLElement; opener: HTMLElement | null; key: boolean };
 const menus: Entry[] = [];
 // Người dùng đang thao tác bằng bàn phím hay chuột: menu mở bằng chuột không tự chuyển tiêu điểm vào trong.
 let viaKey = false;
@@ -38,7 +39,7 @@ export const rowKeys = (act: () => void) => (e: { key: string; target: EventTarg
 export function registerMenu(el: HTMLElement) {
   const nested = !!el.parentElement?.closest(".menu");
   const opener = nested ? null : openerOf(el);
-  const entry: Entry = { el, opener };
+  const entry: Entry = { el, opener, key: viaKey };
   menus.push(entry);
   if (opener) { opener.setAttribute("aria-haspopup", el.getAttribute("role") === "menu" ? "menu" : "true"); opener.setAttribute("aria-expanded", "true"); }
   if (nested && !parentItem.has(el)) { const a = active(); if (a?.closest(".menu")) parentItem.set(el, a); }
@@ -90,9 +91,11 @@ function menuKey(e: KeyboardEvent) {
     e.preventDefault(); e.stopImmediatePropagation();
     const back = box.querySelector<HTMLElement>(":scope > .cm-back");
     if (back) { const up = box.parentElement?.closest<HTMLElement>(".menu"); back.click(); if (up) raf2(() => (itemsOf(up).find((x) => x.classList.contains("on")) ?? itemsOf(up)[0])?.focus()); return true; }
-    const root = menus.find((m) => m.el.contains(box)) ?? top, op = menus.find((m) => m.opener)?.opener ?? root.opener;
+    const root = menus.find((m) => m.el.contains(box)) ?? top, owner = menus.find((m) => m.opener) ?? root;
     closeMenus();
-    op?.focus({ preventScroll: true });
+    // Menu mở bằng chuột: tiêu điểm vẫn về nút mở nhưng không vẽ vòng tiêu điểm (Esc là phím nên trình duyệt sẽ vẽ),
+    // không thì vòng đó nằm lại quanh nút như một trạng thái thừa.
+    owner.opener?.focus({ preventScroll: true, ...(owner.key ? {} : { focusVisible: false }) } as FocusOptions);
     return true;
   }
   // Bảng thông tin dùng chung khung menu (Mức dùng): chỉ có Esc, mũi tên vẫn cuộn như thường.
