@@ -43,6 +43,19 @@ const ERR = `${MAIN}>.thread .thread-in>:nth-last-child(-n+4) .msg-err`;
 
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s);
 
+// Mép trái của lớp phông sống (--bd-left trên <html>, mist.css dùng). Đổi phông thì phông mới ghi đè trong lúc phông
+// cũ còn đang mờ đi; chỉ phông ghi sau cùng được xóa nó khi tắt, để "Tắt" không để lại giá trị cũ.
+let leftOwner: object | null = null;
+export function setLeft(owner: object, px: number) {
+  leftOwner = owner;
+  document.documentElement.style.setProperty("--bd-left", `${px}px`);
+}
+export function clearLeft(owner: object) {
+  if (leftOwner !== owner) return;
+  leftOwner = null;
+  document.documentElement.style.removeProperty("--bd-left");
+}
+
 function sceneOf(main: Element | null): Scene {
   if (!main) return "page";
   if (main.querySelector(":scope>.hero")) return "home";
@@ -206,8 +219,9 @@ export function geometry(scene: Scene): Geo {
     const w = Math.min(main.width - 48, 980);
     calm = { shape: 1, box: [main.left + (main.width - w) / 2, 64, w, Math.max(0, Hh * 0.78 - 64)] };
   }
+  // Hàng dưới ô soạn tin (lời nhắc, chọn model, vòng mức dùng) phủ cả bề ngang ô soạn tin: lặng cả hàng, vì khối
+  // soạn tin không còn dải mờ che phông khi có phông nền.
   const fr = scene === "chat" ? $(`${MAIN}>.dock .dock-note`)?.getBoundingClientRect() : null;
-  const fw = fr ? Math.min(fr.width, 440) : 0;
-  const foot = fr && fr.width ? [fr.left + (fr.width - fw) / 2 - 8, fr.top - 2, fw + 16, fr.height + 4] : null;
+  const foot = fr && fr.width ? [fr.left - 8, fr.top - 2, fr.width + 16, fr.height + 4] : null;
   return { W, H: Hh, left, side, scene, comp, main, calm, foot, hero };
 }

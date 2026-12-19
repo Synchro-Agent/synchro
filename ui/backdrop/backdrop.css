@@ -13,10 +13,12 @@
 .sy-bd,.sy-bd-plate{opacity:0;transition:opacity .6s var(--sy-ease-out)}
 :is(.sy-bd,.sy-bd-plate).on{opacity:1}
 /* Mép trái của lớp sống mờ dần trên bản tĩnh dưới thanh bên: không thấy đường nối. Dải của "Chân trời chấm" (không
-   phủ từ mép trên) mờ dần ở mép trên. */
+   phủ từ mép trên) mờ dần ở mép trên; bản tĩnh cũng chỉ hiện từ mép trên của dải (--bd-top, boot.ts). */
 .sy-bd.feather{-webkit-mask:linear-gradient(90deg,transparent,#000 var(--bd-feather,48px));
   mask:linear-gradient(90deg,transparent,#000 var(--bd-feather,48px))}
 .sy-bd.band{-webkit-mask:linear-gradient(transparent,#000 36px);mask:linear-gradient(transparent,#000 36px)}
+.sy-bd-plate.band{-webkit-mask:linear-gradient(transparent var(--bd-top),#000 calc(var(--bd-top) + 36px));
+  mask:linear-gradient(transparent var(--bd-top),#000 calc(var(--bd-top) + 36px))}
 .sy-bd.feather.band{-webkit-mask:linear-gradient(90deg,transparent,#000 var(--bd-feather,48px)),
   linear-gradient(transparent,#000 36px);-webkit-mask-composite:source-in;
   mask:linear-gradient(90deg,transparent,#000 var(--bd-feather,48px)) intersect,linear-gradient(transparent,#000 36px)}
@@ -48,18 +50,24 @@ html[data-bg="mist"] body::before{background:
   radial-gradient(44% 44% at 86% 92%,color-mix(in oklab,var(--bd-2) 15%,transparent),transparent 70%),
   radial-gradient(36% 36% at 92% 6%,color-mix(in oklab,var(--bd-1) 12%,transparent),transparent 70%)}
 
-/* Có phông nền thì ô soạn tin, lối tắt và nút cuộn xuống không còn là kính: tấm trung tính đặc, không làm mờ lại phông
-   đang động mỗi khung hình. Màu chỉ nằm ở phông. */
-html[data-bg]:not([data-bg="off"]) body :is(.hero .composer,.dock .composer,.scroll-down)::before{
+/* Có phông nền thì ô soạn tin và lối tắt không còn là kính: tấm trung tính đặc, không làm mờ lại phông đang động mỗi
+   khung hình. Màu chỉ nằm ở phông. Nút cuộn xuống: cuối tệp, ở lớp syn-over như luật kính của nó trong glass.css. */
+html[data-bg]:not([data-bg="off"]) body :is(.hero .composer,.dock .composer)::before{
   background:var(--bd-face);-webkit-backdrop-filter:none;backdrop-filter:none}
 html[data-bg]:not([data-bg="off"]) .hero-chip:not(:hover,:active){background:var(--bd-face)}
 /* Khối soạn tin: bỏ lớp mờ và quầng tĩnh phía sau (phông đã phản ứng theo câu trả lời); chữ của đoạn chat mờ hẳn đúng
    chỗ khối soạn tin bắt đầu (chiều cao đo ở ui/Thread.tsx, --dock-h), nên dòng mới nhất không bao giờ bị làm nhạt. */
-html[data-bg]:not([data-bg="off"]) .main>.dock:is(::before,::after){content:none}
+/* Giả phần tử không đứng được trong :is(), nên hai luật riêng. */
+html[data-bg]:not([data-bg="off"]) .main>.dock::before,html[data-bg]:not([data-bg="off"]) .main>.dock::after{
+  content:none}
 html[data-bg]:not([data-bg="off"]) .main>.dock>.hz-pulse{display:none}
 html[data-bg]:not([data-bg="off"]) .main>.thread{
   -webkit-mask-image:linear-gradient(transparent,#000 14px,#000 calc(100% - var(--dock-h,124px) - 8px),
     transparent calc(100% - var(--dock-h,124px) + 22px));
   mask-image:linear-gradient(transparent,#000 14px,#000 calc(100% - var(--dock-h,124px) - 8px),
     transparent calc(100% - var(--dock-h,124px) + 22px))}
+}
+@layer syn-over{
+html[data-bg]:not([data-bg="off"]) body .scroll-down::before{
+  background:var(--bd-face);-webkit-backdrop-filter:none;backdrop-filter:none}
 }

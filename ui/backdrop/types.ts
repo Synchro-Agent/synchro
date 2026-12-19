@@ -23,6 +23,8 @@ export type Variant = {
   flow(S: Frame): number;
   /** Trả hộp mới khi phông cần đổi chỗ vẽ (chân trời dời theo trang). */
   beforeDraw?(S: Frame, dt: number): Box | null;
+  /** false khi hình còn đang dời sau một lần đổi trang: bản tĩnh dưới thanh bên đợi hình đứng yên rồi mới chụp. */
+  settled?(): boolean;
   render(S: Frame, common: (p: Prog) => void, box: Box): void;
   dispose(): void;
 };

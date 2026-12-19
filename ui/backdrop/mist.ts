@@ -2,7 +2,7 @@
 // các chu kỳ nguyên tố cùng nhau (nên không bao giờ lặp lại thấy được), lưới chấm mảnh ở mép và một lớp hạt tĩnh. Chỉ
 // có CSS và vài thuộc tính transform; phản ứng (gõ, gửi, đang trả lời, xong, lỗi) là thuộc tính trên <html>.
 import "./mist.css";
-import { geometry, type Ev } from "./page";
+import { clearLeft, geometry, setLeft, type Ev } from "./page";
 
 // Chu kỳ một chặng (giây), điểm đầu / cuối theo x và y (đơn vị: 1% cửa sổ, tối thiểu 9px), tỉ lệ đầu / cuối.
 const LEGS = [[47, 0, 4, 0, -3, 1, 1.08], [59, 0, -3.5, 0, -2, 1.04, 0.92], [71, 0, -3, 0, 4, 0.94, 1.06],
@@ -35,7 +35,7 @@ export function start(E: Ev): () => void {
   }
   const layout = () => {
     const G = geometry(E.scene);
-    H.style.setProperty("--bd-left", `${G.left}px`);
+    setLeft(box, G.left);
     box.classList.toggle("feather", G.left > 0);
     plate.style.display = G.side ? "" : "none";
   };
@@ -50,14 +50,14 @@ export function start(E: Ev): () => void {
     clearTimeout(timers[k]);
     timers[k] = setTimeout(() => { const s = flags(); s.delete(k); H.dataset.bdEv = [...s].join(" "); }, ms);
   };
-  let slide: ReturnType<typeof setTimeout> | undefined;
+  let slide: ReturnType<typeof setTimeout> | undefined, sceneT: ReturnType<typeof setTimeout> | undefined;
   const onEv = (k: string) => {
     if (k === "typing") flag("typing", 700);
     else if (k === "send") flag("send", 1250);
     else if (k === "done") flag("done", 1150);
     else if (k === "error") flag("error", 2000);
     if (E.streaming) H.dataset.bdStream = ""; else delete H.dataset.bdStream;
-    if (k === "scene") setTimeout(layout, 50);
+    if (k === "scene") { clearTimeout(sceneT); sceneT = setTimeout(layout, 50); }
     if (k === "collapse") {
       clearTimeout(slide);
       slide = setTimeout(layout, Math.max(0, E.collapseUntil - performance.now()) + 30);
@@ -106,11 +106,11 @@ export function start(E: Ev): () => void {
   return () => {
     gone = true;
     if (timer) clearTimeout(timer);
-    cancelAnimationFrame(pend); clearTimeout(slide);
+    cancelAnimationFrame(pend); clearTimeout(slide); clearTimeout(sceneT);
     Object.values(timers).forEach(clearTimeout);
     E.dispose(); removeEventListener("resize", layout);
     box.classList.add("out"); plate.classList.add("out");
-    setTimeout(() => { box.remove(); plate.remove(); if (url) URL.revokeObjectURL(url); }, 420);
+    setTimeout(() => { box.remove(); plate.remove(); clearLeft(box); if (url) URL.revokeObjectURL(url); }, 420);
     delete H.dataset.bdEv; delete H.dataset.bdStream;
   };
 }

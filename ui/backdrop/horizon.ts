@@ -36,7 +36,10 @@ float ring(vec2 g, vec3 r, float speed){
   if (r.y <= 0.0) return 0.0;
   float d = length((g - uSrc) * vec2(1.0, 1.35));
   float R = r.x * speed;
-  return r.y * exp(-pow((d - R) / r.z, 2.0)) * exp(-r.x * 0.7);
+  // bình phương bằng phép nhân: pow() với cơ số âm không xác định trong GLSL ES (nhiều GPU điện thoại trả NaN, và
+  // 0 * NaN vẫn là NaN)
+  float e = (d - R) / r.z;
+  return r.y * exp(-e * e) * exp(-r.x * 0.7);
 }
 
 // tổng value noise mà các quãng mịn lùi về giá trị trung bình khi một điểm ảnh bộ đệm phủ quá nhiều chu kỳ của chúng
@@ -117,7 +120,8 @@ void main(){
     vec2 g = vec2((p.x - uCx) * z / F, z);
 
     float rings = ring(g, uRingA, 2.2) + ring(g, uRingB, 1.6) + ring(g, uRingC, 2.8);
-    float listen = uListen * exp(-pow((g.x - uSrc.x) / 0.9, 2.0)) * exp(-abs(g.y - uSrc.y) * 0.6);
+    float lx = (g.x - uSrc.x) / 0.9;
+    float listen = uListen * exp(-lx * lx) * exp(-abs(g.y - uSrc.y) * 0.6);
 
     // dấu chân của một điểm ảnh bộ đệm trên mặt đất (đạo hàm của g dạng đóng)
     float gy = F / (s * s), gx = length(vec2(1.0 / s, (p.x - uCx) / (s * s)));
@@ -169,23 +173,27 @@ export async function create(gl: WebGL2RenderingContext): Promise<Variant> {
   const needTop = (G: Geo) => (home! > 0.004 || G.scene === "home" ? 0
     : Math.max(0, Math.floor((Math.min(hz!, target(G)) - 24 - 72) / 32) * 32));
   const boxFor = (G: Geo, y: number): Box => ({ x: G.left, y, w: G.W - G.left, h: G.H - y });
-  let streamStart = -1e9;
+  let streamStart = -1e9, last: Geo | null = null;
   return {
     plate: true,
     feather: 140,
     scale: (dpr) => (dpr >= 1.5 ? 1.0 : 0.75),
     fps: { burst: 30, stream: 24, typing: 12, idle: 8, rest: 3 },
     box(G) {
+      last = G;
       if (hz === null) hz = target(G);
       if (home === null) home = G.scene === "home" ? 1 : 0;
       const nt = needTop(G);
       if (nt < top || hz === target(G)) top = nt;
       return boxFor(G, top);
     },
+    // chân trời và phần trời đã tới chỗ của trang đang mở (đo theo bố cục mới nhất, kể cả khi chưa vẽ khung nào)
+    settled: () => !last || (hz === target(last) && home === (last.scene === "home" ? 1 : 0)),
     calmK: () => 1,
     flow: (S) => 1 + 0.4 * S.stream,
     beforeDraw(S, dt) {
       const G = S.G, goal = target(G);
+      last = G;
       const snap = S.E.reduced();
       hz = snap ? goal : hz! + (goal - hz!) * (1 - Math.exp(-dt / 0.2));
       if (Math.abs(goal - hz) < 0.5) hz = goal;

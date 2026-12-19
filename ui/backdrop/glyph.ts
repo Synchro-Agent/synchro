@@ -103,7 +103,8 @@ void main(){
   oWash = vec4(lab2srgb(rampLab(hx)), wash);
 
   // mực của ký tự ngả theo sắc nền, sáng hơn trong dải quét khi gửi và dưới chữ vừa gõ
-  float sweep = uSweep.y * exp(-pow((cc.y - uSweep.x) / 64.0, 2.0));
+  float ds = (cc.y - uSweep.x) / 64.0;       // bình phương bằng phép nhân: pow() với cơ số âm không xác định
+  float sweep = uSweep.y * exp(-ds * ds);
   vec3 inkLab = mix(uInk, rampLab(mix(hx, 1.0 + sweep * 0.8, sweep)), 0.55 + 0.3 * sweep + 0.25 * bottom);
   inkLab.yz *= uSat;
   float breath = mix(uBreathPlate, uBreath, freezeK(cc.x));
@@ -161,8 +162,11 @@ export async function create(gl: WebGL2RenderingContext): Promise<Variant> {
   };
   const atlasTex = mk("r8", A.N * CW, CH, A.data, gl.NEAREST);
   const fb = gl.createFramebuffer();
+  // Lưới ô chỉ lớn lên: bản tĩnh dưới thanh bên (hộp hẹp) và lớp sống (hộp rộng) dùng chung một bộ kết cấu, nên mỗi
+  // lần chụp bản tĩnh không phải xóa rồi cấp lại ba kết cấu hai lần.
   const ensure = (w: number, h: number) => {
-    if (w === tw && h === th) return;
+    if (w <= tw && h <= th) return;
+    w = Math.max(w, tw); h = Math.max(h, th);
     texs.forEach((t) => gl.deleteTexture(t));
     texs = [mk("rgba", w, h, null, gl.LINEAR), mk("rgba", w, h, null, gl.NEAREST), mk("rg8", w, h, null, gl.NEAREST)];
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
@@ -186,7 +190,6 @@ export async function create(gl: WebGL2RenderingContext): Promise<Variant> {
     flow: (S) => 1 + 0.5 * S.stream,
     render(S, common, box) {
       const { E, G, now } = S;
-      const vp = gl.getParameter(gl.VIEWPORT) as Int32Array;
       const c0x = Math.floor(box.x / CW), c0y = Math.floor(box.y / CH);
       const w = Math.ceil((box.x + box.w) / CW) - c0x + 1, h = Math.ceil((box.y + box.h) / CH) - c0y + 1;
       ensure(w, h);
@@ -207,13 +210,14 @@ export async function create(gl: WebGL2RenderingContext): Promise<Variant> {
       P.f("uAlpha", d ? 0.14 : 0.19);
       P.f("uMargin", G.scene === "chat" ? 0.55 : G.W < 600 ? 0.35 : 0);
       P.draw();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(vp[0], vp[1], vp[2], vp[3]);
+      // boot.ts vẽ mỗi khung hình trên cả bộ đệm của canvas: trả khung nhìn về đúng cỡ đó, không hỏi lại GL.
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
       const Q = pixProg; Q.bind(); common(Q);
       const units = [atlasTex, ...texs];
       ["uAtlas", "uWashT", "uInkT", "uIdxT"].forEach((n, k) => {
         gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, units[k]); Q.i(n, k);
       });
-      Q.f("uC0", c0x, c0y); Q.f("uCell", CW, CH); Q.f("uTex", w, h);
+      Q.f("uC0", c0x, c0y); Q.f("uCell", CW, CH); Q.f("uTex", tw, th);
       Q.draw();
     },
     dispose() {

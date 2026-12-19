@@ -33,16 +33,27 @@ const VS = `#version 300 es
 void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
 
 export function program(gl: WebGL2RenderingContext, fragSrc: string): Prog {
+  const made: WebGLShader[] = [];
   const sh = (type: number, src: string) => {
     const s = gl.createShader(type)!;
+    made.push(s);
     gl.shaderSource(s, src); gl.compileShader(s);
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? "shader");
     return s;
   };
   const p = gl.createProgram()!;
-  gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fragSrc));
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? "link");
+  let attached = false, linked = false;
+  // Chương trình đã liên kết không cần đối tượng shader nữa: gỡ và xóa ngay, kể cả khi dịch / liên kết hỏng.
+  try {
+    const vs = sh(gl.VERTEX_SHADER, VS), fs = sh(gl.FRAGMENT_SHADER, fragSrc);
+    gl.attachShader(p, vs); gl.attachShader(p, fs); attached = true;
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? "link");
+    linked = true;
+  } finally {
+    made.forEach((s) => { if (attached) gl.detachShader(p, s); gl.deleteShader(s); });
+    if (!linked) gl.deleteProgram(p);
+  }
   const loc = new Map<string, WebGLUniformLocation | null>();
   const u = (name: string) => {
     if (!loc.has(name)) loc.set(name, gl.getUniformLocation(p, name));

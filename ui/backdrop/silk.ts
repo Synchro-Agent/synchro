@@ -3,7 +3,7 @@
 // sáng, sườn khuất, vệt bóng hẹp trên sống nếp và quầng satin quanh nó, từ một nguồn sáng điểm đi một vòng mỗi ba
 // phút. Ánh ngọc trai đổi sắc theo phần của nếp (băng / xanh ở sườn sáng, tím nhạt ở sườn khuất, hồng ở rìa quầng
 // bóng). Vẽ ở một phần ba độ phân giải CSS rồi để trình duyệt phóng lên: hình tần số thấp nên vẫn mịn mà tốn ít.
-import { ease, GLSL_COMMON, hold, program } from "./gl";
+import { ease, GLSL_COMMON, hold, isDark, program } from "./gl";
 import type { Variant } from "./types";
 
 const FS = `#version 300 es
@@ -15,6 +15,7 @@ uniform vec3 uSweep;      // tiến độ 0..1, độ mạnh, chiều (+1 dướ
 uniform float uFold;      // độ sâu nếp (độ dốc của bề mặt)
 uniform float uTint;      // độ phủ màu cao nhất
 uniform float uAll;       // độ mạnh chung của trang đang mở
+uniform float uShade;     // giao diện sáng: độ sâu sáng / tối của nếp
 
 // value noise kèm đạo hàm giải tích: pháp tuyến của mặt vải tính đúng ở mọi điểm mà không phải lấy mẫu thêm
 vec3 vnoiseD(vec2 p){
@@ -94,7 +95,9 @@ void main(){
 
   float diag = 0.5 * (u + 1.0 - yN);
   float sp = uSweep.z > 0.0 ? uSweep.x : 1.0 - uSweep.x;
-  float sweep = uSweep.y * exp(-pow((diag - sp) / 0.1, 2.0));
+  // bình phương bằng phép nhân: pow() với cơ số âm không xác định trong GLSL ES (nhiều GPU điện thoại trả NaN)
+  float ds = (diag - sp) / 0.1;
+  float sweep = uSweep.y * exp(-ds * ds);
 
   // pháp tuyến; nguồn sáng là một điểm đi vòng chậm phía trên cửa sổ, nên lúc nào cũng có những nếp đón sáng và
   // vùng sáng nhất trôi quanh màn hình; người nhìn thẳng từ trên xuống
@@ -142,7 +145,7 @@ void main(){
     // sáng: lụa trắng ngọc trai, nền vải hơi dưới màu trắng ở vùng giàu màu để sống nếp sáng lên trắng hẳn; bóng
     // lạnh rất nhẹ ở sườn khuất; màu ngọc trai mỏng và đổi sắc theo phần của nếp, không bao giờ phủ thành dải
     float shade = smoothstep(0.02, -0.55, diff);
-    lab.x += k * (-0.028 + 0.075 * min(diff, 0.0) + 0.012 * max(diff, 0.0) + 0.05 * spc + 0.02 * sh);
+    lab.x += k * uShade * (-0.028 + 0.075 * min(diff, 0.0) + 0.012 * max(diff, 0.0) + 0.05 * spc + 0.02 * sh);
     vec2 c = ch * (0.005 + 0.026 * shade) + chLit * 0.04 * smoothstep(0.0, 0.3, diff)
       + chRim * (0.03 * rim + 0.025 * sweep);
     lab.yz = c * k * uTint * max(1.0 - 1.4 * spc * k, 0.15);
@@ -180,8 +183,16 @@ export async function create(gl: WebGL2RenderingContext): Promise<Variant> {
       // lỗi: màu rút còn 30% trong 2 giây, không bao giờ chuyển đỏ (thẻ lỗi đã nói đủ)
       prog.f("uSat", 1 - 0.7 * hold((now - E.errAt) / 2000));
       prog.f("uFold", 0.3 * (1 + 0.1 * S.stream));
-      prog.f("uTint", 1);
-      prog.f("uAll", G.scene === "chat" ? 0.9 : G.scene === "home" ? 1 : 0.8);
+      // Giao diện sáng: lụa trắng trên nền trắng chỉ hiện nhờ bóng nếp và chút màu, nên đậm hơn giao diện tối; đoạn
+      // chat và các trang danh sách chỉ còn lề và đáy cho phông (giữa là vùng đọc), ở đó màu đậm thêm để trang không
+      // thành nền trắng trơn. Điện thoại: cột đọc phủ gần hết bề ngang, vùng đọc chiếm phần lớn màn hình, nên cả tấm
+      // đậm hơn (nhất là giao diện tối, nơi vải gần như chìm vào #121212). Trang danh sách ở giao diện sáng giữ độ sâu
+      // nếp cũ: vùng đọc của nó rộng và đã sát giới hạn đọc rõ (ΔL ≤ 0,04 so với nền).
+      const dark = isDark(), narrow = G.W < 600, page = G.scene === "page";
+      prog.f("uTint", dark ? 1 : G.scene === "home" ? 1.15 : 1.5);
+      prog.f("uShade", dark || page ? 1 : 1.3);
+      const all = G.scene === "chat" ? 0.9 : G.scene === "home" ? 1 : 0.8;
+      prog.f("uAll", all * (!narrow ? 1 : dark ? 1.6 : page ? 1 : 1.2));
       prog.draw();
     },
     dispose() { gl.deleteProgram(prog.p); },
