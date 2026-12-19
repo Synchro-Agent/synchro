@@ -15,9 +15,6 @@ uniform float uHz;        // y của chân trời, px CSS
 uniform float uBelow;     // từ chân trời tới mép dưới, px CSS
 uniform float uCx;        // x của điểm tụ
 uniform vec2 uSrc;        // điểm trên mặt đất dưới ô soạn tin (gx, độ sâu)
-uniform vec3 uRingA;      // vòng khi gửi: tuổi (s), độ mạnh, bề rộng
-uniform vec3 uRingB;      // vòng khi đang trả lời
-uniform vec3 uRingC;      // vòng khi xong
 uniform float uFog;       // độ phủ sương cao nhất ở mép dưới
 uniform float uDots;      // độ đậm của chấm ở hàng gần
 uniform float uLift;      // 0..1 sương bốc lên khi đang trả lời
@@ -31,16 +28,6 @@ uniform float uAtm;       // quầng không khí bốc lên từ chân trời (T
 uniform float uHaze;      // sương ngọc trai ở góc trên và lề ngoài (Trang chủ)
 uniform float uDust;      // điểm bụi thưa trên trời (Trang chủ)
 uniform vec4 uHero;       // lời chào + ô soạn tin + lối tắt, px CSS: trời phía sau giữ yên
-
-float ring(vec2 g, vec3 r, float speed){
-  if (r.y <= 0.0) return 0.0;
-  float d = length((g - uSrc) * vec2(1.0, 1.35));
-  float R = r.x * speed;
-  // bình phương bằng phép nhân: pow() với cơ số âm không xác định trong GLSL ES (nhiều GPU điện thoại trả NaN, và
-  // 0 * NaN vẫn là NaN)
-  float e = (d - R) / r.z;
-  return r.y * exp(-e * e) * exp(-r.x * 0.7);
-}
 
 // tổng value noise mà các quãng mịn lùi về giá trị trung bình khi một điểm ảnh bộ đệm phủ quá nhiều chu kỳ của chúng
 float fbmAA(vec2 p, float fp){
@@ -119,7 +106,6 @@ void main(){
     float z = F * (1.0 - swell) / s;
     vec2 g = vec2((p.x - uCx) * z / F, z);
 
-    float rings = ring(g, uRingA, 2.2) + ring(g, uRingB, 1.6) + ring(g, uRingC, 2.8);
     float lx = (g.x - uSrc.x) / 0.9;
     float listen = uListen * exp(-lx * lx) * exp(-abs(g.y - uSrc.y) * 0.6);
 
@@ -132,7 +118,7 @@ void main(){
     // phối cảnh không khí: sương xa đều ra, nên phối cảnh không kéo nhiễu thành vệt dài
     fn = 0.5 + (fn - 0.5) * mix(0.3, 1.0, smoothstep(0.08, 0.6, near));
     float fog = (0.28 * exp(-s / 22.0) + mix(0.25, 1.0, pow(lifted, 1.5))) * (0.7 + 0.6 * fn);
-    fog *= 1.0 + 0.35 * uLift + 0.5 * rings;
+    fog *= 1.0 + 0.35 * uLift;
     float fc = footCalm(p);
     col = over(col, hue, clamp(uFog * fog * roseCut * mix(0.6, 1.0, fc), 0.0, 0.85));
 
@@ -141,14 +127,14 @@ void main(){
     vec2 gc = g / sp;
     vec2 f = fract(gc) - 0.5;
     float rowBuf = sp / (gy * pxCss);
-    float r = (0.13 + 0.24 * sqrt(clamp(fog * 0.9, 0.0, 1.0))) * (1.0 - uShrink) * (1.0 + 0.45 * rings + 0.25 * listen);
+    float r = (0.13 + 0.24 * sqrt(clamp(fog * 0.9, 0.0, 1.0))) * (1.0 - uShrink) * (1.0 + 0.25 * listen);
     float dd = length(f);
     float aa = pxCss * max(gx, gy) / sp * 0.9 + 0.02;
     float dot1 = 1.0 - smoothstep(r - aa, r + aa, dd);
     float vis = smoothstep(3.5, 7.5, rowBuf) * mix(0.35, 1.0, near);
     vec3 dotLab = uDark > 0.5 ? hueLab + vec3(0.06, 0.0, 0.0) : hueLab - vec3(0.13, 0.0, 0.0);
     dotLab.yz *= uDark > 0.5 ? 1.0 : 1.15;
-    float da = uDots * vis * dot1 * fc * (1.0 + 1.3 * rings + 0.1 * listen + 0.25 * uLift) * roseCut;
+    float da = uDots * vis * dot1 * fc * (1.0 + 0.1 * listen + 0.25 * uLift) * roseCut;
     col = uDark > 0.5 ? col + lab2srgb(dotLab) * da : mix(col, lab2srgb(dotLab), clamp(da, 0.0, 0.9));
   }
   outColor = vec4(col + dither(), 1.0);
@@ -173,7 +159,7 @@ export async function create(gl: WebGL2RenderingContext): Promise<Variant> {
   const needTop = (G: Geo) => (home! > 0.004 || G.scene === "home" ? 0
     : Math.max(0, Math.floor((Math.min(hz!, target(G)) - 24 - 72) / 32) * 32));
   const boxFor = (G: Geo, y: number): Box => ({ x: G.left, y, w: G.W - G.left, h: G.H - y });
-  let streamStart = -1e9, last: Geo | null = null;
+  let last: Geo | null = null;
   return {
     plate: true,
     feather: 140,
@@ -214,13 +200,6 @@ export async function create(gl: WebGL2RenderingContext): Promise<Variant> {
       const cx = G.left + (G.W - G.left) / 2; prog.f("uCx", cx);
       const c = G.comp; const s0 = 0.35 * below, F = below * 1.15;
       prog.f("uSrc", ((c ? c.left + c.width / 2 : cx) - cx) / s0, F / s0);
-      const aS = (now - E.sendAt) / 1000;
-      prog.f("uRingA", aS, aS >= 0 && aS < 2.4 ? 1 : 0, 0.2);
-      if (E.streaming && streamStart < E.sendAt) streamStart = now;
-      const aT = ((now - streamStart) / 1000) % 2.4;
-      prog.f("uRingB", aT, S.stream * 0.7, 0.16);
-      const aD = (now - E.doneAt) / 1000;
-      prog.f("uRingC", aD, aD >= 0 && aD < 2.6 ? 1.1 : 0, 0.42);
       const d = isDark();
       const err = hold((now - E.errAt) / 2500);
       const done = (now - E.doneAt) / 1400;

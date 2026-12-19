@@ -471,7 +471,7 @@
 }
 .sp-av {background:none;box-shadow:0 1px 3px rgba(0,0,0,.12)
 }
-.sp-av::after,.sp-av>i {display:none
+.sp-av::after {display:none
 }
 .vm-top {gap:10px;align-items:center
 }

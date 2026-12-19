@@ -129,6 +129,24 @@ try {
   ok(await framesOver(1500) > 0, "đóng Cài đặt: chạy lại", await st());
   await t.ev(`document.documentElement.dataset.away = ""`); await sleep(400);
   ok(await framesOver(1500) === 0, "đi vắng (html[data-away]): 0 khung hình", await st());
+  // Cửa sổ mất tiêu điểm vẫn có thể đang hiện cạnh cửa sổ khác: vòng quay / chấm chờ của câu trả lời vẫn chạy,
+  // khung chờ trang trí thì dừng; dưới lớp che (data-veil) cả hai cùng dừng.
+  const play = (veil) => t.ev(`(() => {
+    const h = document.documentElement, host = document.querySelector(".app") ?? document.body;
+    const box = document.createElement("div");
+    box.innerHTML = '<span class="spinner"></span><span class="fd-css"><i></i></span><span class="sk-txt">x</span>';
+    host.appendChild(box);
+    if (${veil}) h.dataset.veil = "";
+    const ps = (s) => getComputedStyle(box.querySelector(s)).animationPlayState;
+    const r = { spinner: ps(".spinner"), dots: ps(".fd-css i"), skeleton: ps(".sk-txt") };
+    box.remove(); delete h.dataset.veil;
+    return r;
+  })()`);
+  const away = await play(false);
+  ok(away.spinner === "running" && away.dots === "running" && away.skeleton === "paused",
+    "đi vắng: vòng quay và chấm chờ vẫn chạy, khung chờ dừng", away);
+  const veiled = await play(true);
+  ok(veiled.spinner === "paused" && veiled.dots === "paused", "đi vắng dưới lớp che: vòng quay cũng dừng", veiled);
   await t.ev(`delete document.documentElement.dataset.away`);
   await t.ev(`document.documentElement.dataset.motion = "reduced"`); await sleep(600);
   const rs = await st();

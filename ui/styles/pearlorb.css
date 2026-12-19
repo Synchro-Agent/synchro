@@ -20,12 +20,12 @@
 /* Đang nghe / nói: cả quả cầu thở chậm 4% (3,2s), chồng lên phần phồng theo âm lượng của lõi. */
 .pearl.on{animation:sy-pearl-breathe 3.2s var(--sy-ease-sine) infinite}
 @keyframes sy-pearl-breathe{50%{transform:scale(1.04)}}
-/* Dải sóng: 9 vạch 4px tô ngọc trai nhạt (pha với màu thẻ), co giãn bằng transform. Nghỉ: thở nhẹ 2,6s lệch pha từng
+/* Dải sóng: 9 vạch 4px một màu mực nhạt (pha với màu thẻ; không tô dải nhiều sắc: Synchro đã bỏ mọi hiệu ứng nhiều
+   màu quanh nút và thanh, chỉ quả cầu giữ sắc ngọc trai), co giãn bằng transform. Nghỉ: thở nhẹ 2,6s lệch pha từng
    vạch. Đang nghe / nói: cao theo âm lượng (--lv do ui/pearlorb.tsx ghi), tối thiểu 16% để dải không biến mất. */
 .pearl-wave{display:flex;align-items:center;justify-content:center;gap:4px;height:32px;margin:2px 0 4px;--lv:0}
 .pearl-wave>i{width:4px;height:100%;border-radius:2px;transform:scaleY(.16);
-  background:linear-gradient(180deg,color-mix(in oklab,var(--sy-p2) 70%,var(--card)),
-    color-mix(in oklab,var(--sy-p1) 75%,var(--card)),color-mix(in oklab,var(--sy-p4) 70%,var(--card)));
+  background:color-mix(in oklab,var(--ds-ink) 35%,var(--card));
   animation:sy-wave-idle 2.6s var(--sy-ease-sine) var(--wd,0s) infinite}
 .pearl-wave.on>i{animation:none;transform:scaleY(calc(.16 + var(--lv) * var(--h) * .84));
   transition:transform 90ms linear}

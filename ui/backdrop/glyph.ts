@@ -102,10 +102,11 @@ void main(){
     * mix(0.55, 1.0, z);
   oWash = vec4(lab2srgb(rampLab(hx)), wash);
 
-  // mực của ký tự ngả theo sắc nền, sáng hơn trong dải quét khi gửi và dưới chữ vừa gõ
+  // mực của ký tự ngả theo sắc nền, đậm hơn trong dải quét khi gửi và dưới chữ vừa gõ. Dải quét chỉ đổi độ đậm, không
+  // đẩy sắc đi dọc dải màu: một vệt đổi sắc chạy lên từ ô soạn tin là kiểu vòng bảy sắc đã bỏ khỏi cả app
   float ds = (cc.y - uSweep.x) / 64.0;       // bình phương bằng phép nhân: pow() với cơ số âm không xác định
   float sweep = uSweep.y * exp(-ds * ds);
-  vec3 inkLab = mix(uInk, rampLab(mix(hx, 1.0 + sweep * 0.8, sweep)), 0.55 + 0.3 * sweep + 0.25 * bottom);
+  vec3 inkLab = mix(uInk, rampLab(hx), 0.55 + 0.25 * bottom);
   inkLab.yz *= uSat;
   float breath = mix(uBreathPlate, uBreath, freezeK(cc.x));
   float a = uAlpha * breath * present * z * (0.75 + 0.25 * min(d, 1.0)) * (1.0 - 0.25 * bottom) * (1.0 + 1.5 * sweep)

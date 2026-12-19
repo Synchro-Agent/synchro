@@ -42,7 +42,7 @@
 
 /* ===================== Bộ nhận diện Synchro v4 "Lệch pha" =====================
    Nền trung tính, không ngả ngà / kem (chủ dự án); màu chỉ còn ở sương nền sau khung app (bảng màu ngọc trai
-   --sy-p1..p4 ở synchro-ds.css). Quanh nút, ô soạn tin, thẻ và chấm trạng thái không có vòng hay quầng nhiều màu.
+   --sy-p1..p3 ở synchro-ds.css). Quanh nút, ô soạn tin, thẻ và chấm trạng thái không có vòng hay quầng nhiều màu.
    Chữ, mảng tô, nút và mục đang chọn vẫn là mực trên giấy: thương hiệu sống nhờ độ tương phản giữa mực (#111111)
    và giấy. Graphite (#858585) chỉ cho chữ phụ / đường kẻ. Ash (#1C1C1C) là bề mặt nổi trên nền tối, Stone (#D6D6D6)
    là viền trên nền sáng.
@@ -2297,7 +2297,7 @@ b,strong{font-weight:560}
 
 
 /* ---------------------------------------------------------------- Artifact: thẻ trong tin nhắn */
-.art-card{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;width:100%;max-width:440px;
+.art-card{display:flex;align-items:center;gap:12px;width:100%;max-width:440px;
   margin:12px 0;padding:10px 14px 10px 10px;border-radius:var(--r-card);border:.5px solid var(--border-strong);
   background:var(--card);text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .1s}
 .art-card:hover{border-color:var(--text-3);box-shadow:var(--shadow-input)}
@@ -4204,7 +4204,7 @@ html body .lat-bar .group{grid-auto-columns:auto;max-width:100%;min-width:0}
 
 /* ---- Khung chờ đúng kích thước (ui/skeleton.tsx): chữ giả là khoảng trắng em mang chiều cao dòng thật, nền ánh
    chạy chậm. ----
-   Ánh sáng: một dải chéo trắng ngả xanh ngọc trai (--sy-sk-band) lướt qua mỗi 1,6s theo đường hình sin. Khối (ô, thẻ,
+   Ánh sáng: một dải chéo trắng trung tính (--sy-sk-band) lướt qua mỗi 1,6s theo đường hình sin. Khối (ô, thẻ,
    ảnh đang chờ, dòng giả .sk-line: vạch xám ở ::before, dải ở ::after) chạy dải bằng transform (chỉ ghép lớp, không
    vẽ lại); chữ giả .sk-txt là chữ nội dòng có thể xuống dòng nên dải vẫn là nền chạy (background-position). Hàng
    trong danh sách lệch nhau 120ms (--sk-d) để ánh sáng chạy dọc xuống danh sách. */
@@ -4299,6 +4299,13 @@ html[data-perf="lite"] .sy-word{animation-name:rise}
 html[data-away] *,html[data-away] *::before,html[data-away] *::after{animation-play-state:paused}
 /* Riêng vạch thời gian của thông báo vẫn chạy: nó đo giờ thật (thông báo tự ẩn theo đồng hồ, không theo hoạt ảnh). */
 html[data-away] .sy-timer{animation-play-state:running}
+/* Dấu hiệu tiến độ của câu trả lời / việc đang chạy cũng không dừng: cửa sổ vẫn hiện cạnh cửa sổ khác mà mất tiêu
+   điểm thì người dùng vẫn nhìn thấy nó, đứng im trông như bị treo (chấm FluidDots WebGL chỉ dừng khi tab ẩn).
+   :where giữ độ ưu tiên ngang luật dừng ở trên, nên lớp che (data-veil, main inert) vẫn dừng được chúng. */
+html[data-away] :where(.spinner,.fd-css,.fd-css i,.ag-shimmer,.tk-ic .spin,.tk-dot.running,.cursor,.art-caret,
+.out-img-wait,.orc.live .run,.ext-dot.acting,.ext-card.acting .ext-dot,.sp-progress.ind i),
+html[data-away] :where(.chat-item .ct-run)::after,html[data-away] :where(.bp-load)::before{
+  animation-play-state:running}
 /* Dưới lớp che mờ (hộp thoại, ngăn kéo điện thoại làm phần chính inert) mọi thứ cũng dừng: lớp mờ toàn màn hình phủ
    lên một vòng lặp đang chạy thì phải làm mờ lại mỗi khung hình. Hộp thoại nằm trong .app thì nó và lớp che của nó
    vẫn chạy. Lớp thả tệp (.drop, mờ cả màn hình khi kéo tệp vào trang) cũng vậy.

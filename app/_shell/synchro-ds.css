@@ -16,7 +16,7 @@
       chuột chỉ đổi sắc trung tính (đến nhanh, đi chậm), không thêm màu, quầng sáng, dịch chuyển hay đổi cỡ; chỉ bề mặt
       đang hiện ra mới chuyển động. Vòng lặp chỉ dùng transform / opacity, không nằm dưới tấm kính nào, dừng khi không
       ai nhìn (html[data-away]) hay dưới lớp che mờ, và có bản giảm chuyển động.
-   5. Nền trung tính; màu chỉ còn ở sương nền phía sau khung app (bảng màu ngọc trai --sy-p1..p4). Quanh nút, ô
+   5. Nền trung tính; màu chỉ còn ở sương nền phía sau khung app (bảng màu ngọc trai --sy-p1..p3). Quanh nút, ô
       soạn tin, thẻ, chip và chấm trạng thái không có viền, quầng hay vòng nhiều màu: chỉ mực, giấy và sắc xám.
       Không tô màu mảng lớn, không chữ màu. Menu, hộp thoại, thông báo vẫn đặc.
    ===================================================================================================================== */
@@ -108,13 +108,13 @@
   /* Khung chờ: dải sáng chéo, trắng trung tính. */
   --sy-sk-t:1.6s; --sy-sk-band:color-mix(in oklab,#fff 75%,transparent);
   --sy-knob:#fff;
-  --sy-p1:#6F8EEA; --sy-p2:#9B86E3; --sy-p3:#E297B5; --sy-p4:#72BFE6;   /* xanh, tím nhạt, hồng, băng */
+  --sy-p1:#6F8EEA; --sy-p2:#9B86E3; --sy-p3:#E297B5;   /* xanh, tím nhạt, hồng */
   --sy-mist-1:color-mix(in oklab,var(--sy-p1) 13%,transparent);
   --sy-mist-2:color-mix(in oklab,var(--sy-p2) 10%,transparent);
   --sy-mist-3:color-mix(in oklab,var(--sy-p3) 6%,transparent);    /* hồng thấp nhất: nền trắng không ngả ấm */
 }
 [data-theme="dark"]{
-  --sy-p1:#86A4FF; --sy-p2:#B29DFF; --sy-p3:#F0A6C3; --sy-p4:#84D4F5;
+  --sy-p1:#86A4FF; --sy-p2:#B29DFF; --sy-p3:#F0A6C3;
   --sy-mist-1:color-mix(in oklab,var(--sy-p1) 9%,transparent);
   --sy-mist-2:color-mix(in oklab,var(--sy-p2) 7%,transparent);
   --sy-mist-3:color-mix(in oklab,var(--sy-p3) 4%,transparent);

@@ -137,9 +137,10 @@ void main(){
     float amb = smoothstep(0.8, 1.0, n.z) * clamp(0.5 + 0.5 * hgt, 0.0, 1.0);
     lab.x += k * uTint * (0.19 * lit + 0.045 * amb + 0.02 * pool)
       + k * (0.1 * sh + 0.22 * spc / (1.0 + 0.9 * spc)) * (1.0 + 0.5 * sweep);  // vệt bóng nén lại, không chói
-    // gửi / xong: vệt quét là một lần lóe ánh hồng ngọc trai chạy qua tấm vải
+    // gửi / xong: vệt quét chỉ làm nếp sáng lên (độ sáng ở trên), không thêm sắc: lóe màu chạy qua ô soạn tin và
+    // nút dừng trông như vòng bảy sắc mà chủ sản phẩm đã bỏ
     vec2 c = ch * (0.015 + 0.045 * lit + 0.025 * amb) * max(1.0 - 1.5 * spc, 0.0)
-      + chLit * (0.035 * lit + 0.03 * spc) + chRim * (0.045 * rim + 0.03 * sweep);
+      + chLit * (0.035 * lit + 0.03 * spc) + chRim * 0.045 * rim;
     lab.yz += c * k * uTint;
   } else {
     // sáng: lụa trắng ngọc trai, nền vải hơi dưới màu trắng ở vùng giàu màu để sống nếp sáng lên trắng hẳn; bóng
@@ -147,7 +148,7 @@ void main(){
     float shade = smoothstep(0.02, -0.55, diff);
     lab.x += k * uShade * (-0.028 + 0.075 * min(diff, 0.0) + 0.012 * max(diff, 0.0) + 0.05 * spc + 0.02 * sh);
     vec2 c = ch * (0.005 + 0.026 * shade) + chLit * 0.04 * smoothstep(0.0, 0.3, diff)
-      + chRim * (0.03 * rim + 0.025 * sweep);
+      + chRim * 0.03 * rim;
     lab.yz = c * k * uTint * max(1.0 - 1.4 * spc * k, 0.15);
   }
   lab.yz *= uSat;
