@@ -53,7 +53,7 @@ import { countRender } from "./perfmark";
 import { resetUi, sameFields, selectChatMeta, selectCurChat, selectNeedKey, useChatState, useChatStore, useChats, usePanelUi, useSideUi } from "./chatstore.client";
 import { useEvent } from "./useevent";
 import { useClickAway } from "./clickaway";
-import { useBoot, useDragDrop, usePageSetup, useShortcuts } from "./homehooks";
+import { useBackdrop, useBoot, useDragDrop, usePageSetup, useShortcuts } from "./homehooks";
 import { motionHook } from "./motionhook";
 import { desk, deskRebind, deskTurn, newDraftKey, useDesk, type FolderChip } from "./desktop/bridge";
 import { slashQuery, useSlashKit, type SlashCmd } from "./desktop/slash";
@@ -1526,6 +1526,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   useEffect(() => { if (me && !seededNow(me.id, "models")) refreshModels(); }, [me]);
   useEffect(() => { if (me && !seededNow(me.id, "caps")) loadCaps(); }, [me?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (view === "code") toCode(); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Phông nền chỉ sau khung app, không sau màn hình đăng nhập hay khung chờ (homehooks.ts).
+  useBackdrop(!!me && !me.needsProfile && langReady);
   // Cài đặt Code thường đã gieo từ gói khởi động (đồng bộ phiên chạy ngay, kể cả thiết bị mới chưa có phiên nào). Không có gói (dựng lỗi,
   // tài khoản vừa đăng nhập ở màn đăng nhập): tự tải sau 5 giây dù máy này đã có phiên Code hay chưa, để phiên của thiết bị khác vẫn về.
   useEffect(() => { if (!me) return; const t = setTimeout(() => setCpWant(true), 5000); return () => clearTimeout(t); }, [me?.id]); // eslint-disable-line react-hooks/exhaustive-deps

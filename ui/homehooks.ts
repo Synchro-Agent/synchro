@@ -84,6 +84,31 @@ export function usePageSetup(boot: BootData | null | undefined) {
   }, []);
 }
 
+/** Phông nền sau khung app (Cài đặt → Chung → Giao diện → Phông nền; mặc định Lụa ngọc trai). Chỉ khi khung app đã
+ *  hiện (không sau màn hình đăng nhập) và trang không nằm trong khung của trang khác. Phần mã tải lúc rảnh, ngoài gói
+ *  JS tải đầu; đổi lựa chọn là áp ngay, phông cũ mờ dần trên phông mới. */
+export function useBackdrop(shell: boolean) {
+  const [bg] = usePref<BgKind>("bg", "silk");
+  useEffect(() => {
+    if (!shell || window.self !== window.top) return;
+    const r = document.documentElement, kind = BG_KINDS.includes(bg) ? bg : "silk";
+    r.dataset.bg = kind;
+    if (kind === "off") return () => { delete r.dataset.bg; };
+    let stop: (() => void) | undefined, dead = false;
+    const go = () => import("./backdrop/boot").then((m) => { if (!dead) stop = m.mount(kind); })
+      .catch((e) => console.warn("backdrop", e));
+    const idle = typeof requestIdleCallback === "function";
+    const id = idle ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 300);
+    return () => {
+      dead = true; stop?.();
+      if (idle) cancelIdleCallback(id as number); else clearTimeout(id as ReturnType<typeof setTimeout>);
+      delete r.dataset.bg;
+    };
+  }, [shell, bg]);
+}
+export type BgKind = "silk" | "horizon" | "glyph" | "mist" | "off";
+const BG_KINDS: BgKind[] = ["silk", "horizon", "glyph", "mist", "off"];
+
 /** Mở app: gói dựng sẵn ở máy chủ (app/page.tsx, blueprint A3) dùng một lần, không có thì hỏi /api/auth/me. Không hỏi được máy chủ (mất mạng,
  *  máy chủ đang khởi động lại) không có nghĩa là đã đăng xuất: người đã đăng nhập thấy "không kết nối được" (bootErr) kèm tự thử lại sau 5 giây
  *  và khi có mạng lại; chỉ khi máy chủ trả lời rõ { user: null } mới coi là chưa đăng nhập (apply nhận câu trả lời đó).

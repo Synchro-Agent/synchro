@@ -21,6 +21,7 @@ import { AdminPanel, call as api, fmtDate, METHOD } from "./adminui";
 import { MfaRow } from "./mfaui";
 import { PasskeyRows } from "./passkeyui";
 import type { AuthUser } from "./auth";
+import type { BgKind } from "./homehooks";
 import { OCCUPATIONS, shortName } from "../shared/names";
 import { useTextDraft } from "./formdraft";
 import { setCaps, useCaps } from "./capsclient";
@@ -88,6 +89,11 @@ function Row({ t, d, children }: { t: React.ReactNode; d?: React.ReactNode; chil
 }
 const H = ({ children, first }: { children: React.ReactNode; first?: boolean }) => <h3 className={first ? "" : "sec"}>{children}</h3>;
 const TW_LABEL = { narrow: "Narrow", medium: "Medium", wide: "Wide" };
+// Phông nền sau khung app (ui/backdrop/): giá trị lưu → nhãn gốc (dịch qua bảng i18n như các nhãn khác của Cài đặt).
+const BG_LABEL: Record<BgKind, string> = { silk: "Pearl silk (default)", horizon: "Dot horizon", glyph: "Letter field",
+  mist: "Mist mesh", off: "Off" };
+const BG_NOTE =
+  "Moves gently behind the interface. Pauses when you leave the window; a still image with reduced motion.";
 // Nhãn cài đặt trình duyệt của Synchro (giá trị lưu ở máy chủ ↔ chữ hiện trên giao diện). Các cài đặt khác của
 // Synchro Code ở Cài đặt của không gian Levitate (/code#settings, ui/codespace/settings.tsx).
 const COOKIE_L: Record<CodePrefs["cookies"], string> = { keep: "Always", "until-stop": "Until the browser stops", session: "Per session" };
@@ -157,6 +163,7 @@ function General({ theme, setTheme }: { theme: string; setTheme: (t: string) => 
   const [font, setFont] = usePref("font", "Default");
   const [size, setSize] = usePref("size", "Medium");
   const [motion, setMotion] = usePref("motion", "System");
+  const [bg, setBg] = usePref<BgKind>("bg", "silk");
   const [lang, setLang] = usePref("vlang", "Vietnamese");
   const [voice, setVoice] = usePref("vvoice", "");
   const [speed, setSpeed] = usePref("vspeed", "Normal");
@@ -184,6 +191,9 @@ function General({ theme, setTheme }: { theme: string; setTheme: (t: string) => 
       <Row t="Theme" top>
         <div className="group" role="group" aria-label="Theme">{themes.map(([k, ic, n]) => <button key={k} title={n} aria-label={n} aria-pressed={theme === k} className={theme === k ? "on" : ""} onClick={() => setTheme(k)} style={{ padding: "0 9px" }}>{ic}</button>)}</div>
       </Row>
+      <Row t="Backdrop" d={BG_NOTE}>
+        <Select width={210} value={BG_LABEL[bg] ?? BG_LABEL.silk} options={Object.values(BG_LABEL)}
+          onChange={(l) => setBg((Object.keys(BG_LABEL) as BgKind[]).find((k) => BG_LABEL[k] === l) ?? "silk")} /></Row>
       <Row t="Chat font"><Select value={chatFont(font)} onChange={(v) => setFont(chatFont(v))} options={["Default", "System", "Serif"]} /></Row>
       <Row t="Transcript text size" d="Size of the conversation transcript text."><Seg value={size} onChange={setSize} options={["Small", "Medium", "Large"]} /></Row>
       <Row t="Motion" d="Reduce animation in streaming responses and other interface elements."><Seg value={motion} onChange={setMotion} options={["System", "Reduced"]} /></Row>
