@@ -104,7 +104,12 @@ const openTool = async (t) => {
   if (!(await ev(`!!${nav}`)) && (await ev(`!!document.querySelector(".nav-chev:not(.open)")`))) {
     await click(`document.querySelector(".nav-chev")`, "mở nhóm Speech"); await sleep(450);
   }
-  await until(`!!${nav}`, 20000, "nav sp-" + t);
+  // Nhóm chỉ trải ra khi đã biết gói Speech (công cụ nào bật): hàng có trong trang sớm hơn mà nhóm còn gập, bấm vào
+  // tọa độ của hàng lúc đó trúng khoảng trống. Chờ tới khi điểm giữa hàng là chính hàng, rồi chờ nhóm trượt xong.
+  await until(`(() => { const el = ${nav}; if (!el) return false; const b = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+    return !!hit && el.contains(hit); })()`, 20000, "nav sp-" + t);
+  await sleep(350);
   await click(nav, "sp-" + t);
   await until(`${nav}.classList.contains("active") && !!document.querySelector(".sp-body") && !document.querySelector(".sp-tab-wait")`, 30000, "speech " + t);
   await sleep(900);
