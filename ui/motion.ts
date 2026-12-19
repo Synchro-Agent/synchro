@@ -282,6 +282,28 @@ function installSpaces(): () => void {
 }
 
 /** Bắt đầu mọi hiệu ứng; trả về hàm dừng. */
+// Lớp che đang mở: hộp thoại (.overlay, kể cả lúc đang đóng như luật cũ) hay lớp thả tệp. globals.css dừng hoạt ảnh
+// bên dưới theo cờ html[data-veil]; cờ chỉ đổi khi lớp che vào / ra khỏi trang, nên chữ đang chảy không làm trình
+// duyệt tính lại kiểu cho cả trang như khi viết bằng :has() trên <html>.
+const VEIL = ".overlay,.app>.drop";
+function installVeil(): () => void {
+  const root = document.documentElement;
+  const read = () => {
+    if (document.querySelector(VEIL)) root.dataset.veil = "";
+    else delete root.dataset.veil;
+  };
+  // Chỉ đọc lại khi nút vừa thêm / gỡ là lớp che hay chứa lớp che: phần lớn thay đổi là chữ của câu trả lời.
+  const hit = (n: Node) => n instanceof Element && (n.matches(".overlay,.drop") || !!n.querySelector(".overlay,.drop"));
+  const mo = new MutationObserver((list) => {
+    for (const r of list) {
+      if ([...r.addedNodes].some(hit) || [...r.removedNodes].some(hit)) { read(); return; }
+    }
+  });
+  mo.observe(document.body, { childList: true, subtree: true });
+  read();
+  return () => { mo.disconnect(); delete root.dataset.veil; };
+}
+
 export function installMotion(): () => void {
   const root = document.documentElement;
   const collapse = makeCollapse(), panels = makePanels();
@@ -289,7 +311,7 @@ export function installMotion(): () => void {
   const mo = new MutationObserver((list, obs) => { onGlide(list); collapse.onMut(list, obs); panels.attach(); });
   mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });
   root.dataset.flip = "";
-  const stops = [installPointerLight(), installSpaces()];
+  const stops = [installPointerLight(), installSpaces(), installVeil()];
   return () => {
     mo.disconnect();
     panels.stop();

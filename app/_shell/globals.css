@@ -4323,11 +4323,13 @@ html[data-away] *,html[data-away] *::before,html[data-away] *::after{animation-p
 html[data-away] .sy-timer{animation-play-state:running}
 /* Dưới lớp che mờ (hộp thoại, ngăn kéo điện thoại làm phần chính inert) mọi thứ cũng dừng: lớp mờ toàn màn hình phủ
    lên một vòng lặp đang chạy thì phải làm mờ lại mỗi khung hình. Hộp thoại nằm trong .app thì nó và lớp che của nó
-   vẫn chạy. Lớp thả tệp (.drop, mờ cả màn hình khi kéo tệp vào trang) cũng vậy. */
-html:has(.overlay) .app *:not(.overlay,.overlay *),html:has(.overlay) .app *:not(.overlay,.overlay *)::before,
-html:has(.overlay) .app *:not(.overlay,.overlay *)::after,.app>main[inert] *,.app>main[inert] *::before,
-.app>main[inert] *::after,.app:has(>.drop) *:not(.drop,.drop *),.app:has(>.drop) *:not(.drop,.drop *)::before,
-.app:has(>.drop) *:not(.drop,.drop *)::after{animation-play-state:paused}
+   vẫn chạy. Lớp thả tệp (.drop, mờ cả màn hình khi kéo tệp vào trang) cũng vậy.
+   Cờ html[data-veil] do ui/motion.ts đặt khi có lớp che, không dùng html:has(.overlay): với :has() trên <html>, mỗi
+   nút chèn vào trang (từng chữ của câu trả lời đang viết) bắt trình duyệt tính lại kiểu cho cả cây dưới .app. */
+html[data-veil] .app *:not(.overlay,.overlay *,.drop,.drop *),
+html[data-veil] .app *:not(.overlay,.overlay *,.drop,.drop *)::before,
+html[data-veil] .app *:not(.overlay,.overlay *,.drop,.drop *)::after,.app>main[inert] *,.app>main[inert] *::before,
+.app>main[inert] *::after{animation-play-state:paused}
 .pj-tg .sec-chev{opacity:1}
 .model-sub.out{animation:none}
 .cb-diff{padding:8px 0}
