@@ -200,10 +200,29 @@ function installSpaces(): () => void {
   if (typeof document.startViewTransition !== "function") return () => {};
   const root = document.documentElement;
   let release: (() => void) | null = null, px = 0, py = 0, at = -Infinity, typed = -Infinity;
+  let active: ViewTransition | null = null;
   const down = (e: PointerEvent) => { px = e.clientX; py = e.clientY; at = performance.now(); };
   const key = () => { typed = performance.now(); };
+  // Trong lúc chuyển cảnh Chrome dồn mọi cú bấm về <html> (lớp ảnh chụp phủ cả màn hình, pointer-events: none trên
+  // ::view-transition không đổi được): bấm Dự án rồi bấm ngay Autopilot thì cú bấm thứ hai mất. Bỏ cảnh đang chạy rồi
+  // bấm lại đúng chỗ đó trên trang thật.
+  const lost = (e: MouseEvent) => {
+    const vt = active;
+    if (!vt || e.target !== root || !e.isTrusted) return;
+    const x = e.clientX, y = e.clientY;
+    const redo = () => {
+      const el = document.elementFromPoint(x, y);
+      if (el && el !== root) {
+        const init = { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y };
+        el.dispatchEvent(new MouseEvent("click", init));
+      }
+    };
+    vt.skipTransition();
+    void vt.finished.then(redo, redo);
+  };
   document.addEventListener("pointerdown", down, { capture: true, passive: true });
   document.addEventListener("keydown", key, { capture: true, passive: true });
+  document.addEventListener("click", lost, { capture: true });
   motionHook.ready = () => release?.();
   motionHook.swap = (kind, update) => {
     const now = performance.now();
@@ -237,11 +256,16 @@ function installSpaces(): () => void {
     });
     // Bị bỏ giữa chừng (lần đổi mới hơn bắt đầu, tab bị ẩn) là bình thường: trang vẫn đổi, chỉ không có cảnh chuyển.
     vt.ready.catch(() => {});
-    void vt.finished.finally(() => { if (root.dataset.vt === kind) delete root.dataset.vt; });
+    active = vt;
+    void vt.finished.finally(() => {
+      if (active === vt) active = null;
+      if (root.dataset.vt === kind) delete root.dataset.vt;
+    });
   };
   return () => {
     document.removeEventListener("pointerdown", down, { capture: true });
     document.removeEventListener("keydown", key, { capture: true });
+    document.removeEventListener("click", lost, { capture: true });
     delete motionHook.swap;
     delete motionHook.ready;
   };
