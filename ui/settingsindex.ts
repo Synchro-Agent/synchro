@@ -1,7 +1,13 @@
 // Ô tìm trong Cài đặt: tên từng dòng cài đặt theo mục, để gõ "mật khẩu" ra đúng chỗ thay vì danh sách trống. Tên dòng viết như chữ gốc trong settings.tsx
 // (tests/api/settings-index.test.mjs đối chiếu); từ khóa thêm cho những việc người dùng hay gọi tên khác.
 export const SETTINGS_INDEX: Record<string, { rows: string[]; also?: string[] }> = {
-  General: { rows: ["Theme", "Chat font", "Transcript text size", "Motion", "Transcript width", "Language", "Voice", "Speed", "Response completions"], also: ["dark mode", "giao diện tối", "ngôn ngữ", "phông chữ", "thông báo", "giọng nói", "notifications"] },
+  General: {
+    rows: [
+      "Theme", "Chat font", "Transcript text size", "Backdrop", "Motion", "Transcript width", "Language", "Voice", "Speed",
+      "Response completions",
+    ],
+    also: ["dark mode", "giao diện tối", "ngôn ngữ", "phông chữ", "thông báo", "giọng nói", "notifications", "hình nền", "nền động"],
+  },
   Account: { rows: ["Profile photo", "Full name", "What should Synchro call you?", "Date of birth", "What best describes your work?", "Email", "Sign-in methods", "Log out of all devices", "Delete your account", "Account ID", "Password", "Two-step verification", "Passkeys"], also: ["mật khẩu", "quên mật khẩu", "forgot password", "đăng xuất", "ảnh đại diện", "xóa tài khoản", "phiên đăng nhập", "active sessions", "bảo mật", "security", "khóa truy cập", "passkey", "vân tay", "fingerprint", "xác minh hai bước", "2FA"] },
   Privacy: { rows: ["Export data", "Download everything on the server", "Shared chats", "Uploaded files", "Your feedback", "Memory preferences", "Privacy policy", "Terms of Service"], also: ["xuất dữ liệu", "chia sẻ", "tệp đã tải lên", "điều khoản"] },
   Capabilities: {
