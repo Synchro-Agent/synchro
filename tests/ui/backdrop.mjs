@@ -9,7 +9,7 @@
 // 5. Dự phòng: không có WebGL2 thì Sương lưới và không tải phần mã của phông WebGL; chế độ nhẹ bật lúc đang chạy thì
 //    sang Sương lưới, tắt thì về lại; không có bộ đếm thời GPU thì vẫn đo được thời gian vẽ (hàng rào GPU).
 // 6. Tắt: không còn lớp nào, không để lại --bd-left. Điện thoại 390px: phông chạy, ngăn kéo mở thì dừng.
-//    Không có phông ở không gian Levitate (/code).
+//    Không có phông ở không gian Code (/code).
 // Chạy: node tests/ui/backdrop.mjs   (CDP_PORT mặc định 9440)
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -193,7 +193,7 @@ try {
   ok(await until(`s.bg === "silk" && s.kind === "silk" && s.live`, 20_000), "tắt chế độ nhẹ: về Lụa ngọc trai",
     await st());
 
-  console.log("━━ 6. Tắt, điện thoại, Levitate");
+  console.log("━━ 6. Tắt, điện thoại, /code");
   await setBg("off");
   await open(); await sleep(2500);
   const off = await st();
