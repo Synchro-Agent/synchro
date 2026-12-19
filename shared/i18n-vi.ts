@@ -52,8 +52,10 @@ export const EN2VI: Record<string, string> = {
   "Transcript text size": "Cỡ chữ trò chuyện", "Size of the conversation transcript text.": "Kích thước chữ của đoạn hội thoại.", "Small": "Nhỏ", "Large": "Lớn",
   "Backdrop": "Phông nền", "Pearl silk (default)": "Lụa ngọc trai (mặc định)", "Dot horizon": "Chân trời chấm",
   "Letter field": "Trường ký tự", "Mist mesh": "Sương lưới",
-  "Moves gently behind the interface. Pauses when you leave the window; a still image with reduced motion.":
-    "Lớp nền chuyển động nhẹ phía sau giao diện. Tự dừng khi bạn rời cửa sổ; Giảm chuyển động thì chỉ hiện ảnh tĩnh.",
+  "Moves gently behind the interface. Pauses when you leave the window; shows a still image when motion is reduced.":
+    "Lớp nền chuyển động nhẹ phía sau giao diện. Tự dừng khi bạn rời cửa sổ; chỉ hiện ảnh tĩnh khi giảm chuyển động.",
+  "This device shows Mist mesh instead: its graphics are too slow or unsupported.":
+    "Máy này đang hiện Sương lưới thay thế, vì đồ họa của máy chậm hoặc không hỗ trợ.",
   "Motion": "Chuyển động", "Reduce animation in streaming responses and other interface elements.": "Giảm hoạt ảnh trong phản hồi dạng streaming và các thành phần giao diện khác.", "Reduced": "Giảm",
   "Voice": "Giọng nói", "Language": "Ngôn ngữ", "Style": "Phong cách", "Speed": "Tốc độ", "Normal": "Bình thường", "Slow": "Chậm", "Fast": "Nhanh",
   "Buttery": "Mượt mà", "Airy": "Nhẹ nhàng", "Mellow": "Êm dịu", "Glassy": "Trong trẻo", "Rounded": "Tròn trịa",

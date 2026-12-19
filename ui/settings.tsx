@@ -1,7 +1,7 @@
 "use client";
 import "./styles/settings.css";
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { isAway } from "./clickaway";
 import { apiFetch, statusText } from "./apierr";
 import { rowKeys } from "./a11y";
@@ -93,7 +93,20 @@ const TW_LABEL = { narrow: "Narrow", medium: "Medium", wide: "Wide" };
 const BG_LABEL: Record<BgKind, string> = { silk: "Pearl silk (default)", horizon: "Dot horizon", glyph: "Letter field",
   mist: "Mist mesh", off: "Off" };
 const BG_NOTE =
-  "Moves gently behind the interface. Pauses when you leave the window; a still image with reduced motion.";
+  "Moves gently behind the interface. Pauses when you leave the window; shows a still image when motion is reduced.";
+// Phông đang hiện thật (html[data-bg], ui/backdrop/boot.ts): máy không có WebGL2, máy yếu hay vẽ chậm thì là "mist"
+// dù lựa chọn là phông khác. Cài đặt nói rõ điều đó thay vì để người dùng tưởng lựa chọn không có tác dụng.
+const bgNow = (cb: () => void) => {
+  const mo = new MutationObserver(cb);
+  mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-bg"] });
+  return () => mo.disconnect();
+};
+const BG_SWAPPED = "This device shows Mist mesh instead: its graphics are too slow or unsupported.";
+function BgNote({ pick }: { pick: BgKind }) {
+  const shown = useSyncExternalStore(bgNow, () => document.documentElement.dataset.bg ?? "", () => "");
+  const swapped = pick !== "mist" && pick !== "off" && shown === "mist";
+  return <>{tr(BG_NOTE)}{swapped && <> {tr(BG_SWAPPED)}</>}</>;
+}
 // Nhãn cài đặt trình duyệt của Synchro (giá trị lưu ở máy chủ ↔ chữ hiện trên giao diện). Các cài đặt khác của
 // Synchro Code ở Cài đặt của không gian Levitate (/code#settings, ui/codespace/settings.tsx).
 const COOKIE_L: Record<CodePrefs["cookies"], string> = { keep: "Always", "until-stop": "Until the browser stops", session: "Per session" };
@@ -191,8 +204,8 @@ function General({ theme, setTheme }: { theme: string; setTheme: (t: string) => 
       <Row t="Theme" top>
         <div className="group" role="group" aria-label="Theme">{themes.map(([k, ic, n]) => <button key={k} title={n} aria-label={n} aria-pressed={theme === k} className={theme === k ? "on" : ""} onClick={() => setTheme(k)} style={{ padding: "0 9px" }}>{ic}</button>)}</div>
       </Row>
-      <Row t="Backdrop" d={BG_NOTE}>
-        <Select width={210} value={BG_LABEL[bg] ?? BG_LABEL.silk} options={Object.values(BG_LABEL)}
+      <Row t="Backdrop" d={<BgNote pick={bg} />}>
+        <Select value={BG_LABEL[bg] ?? BG_LABEL.silk} options={Object.values(BG_LABEL)}
           onChange={(l) => setBg((Object.keys(BG_LABEL) as BgKind[]).find((k) => BG_LABEL[k] === l) ?? "silk")} /></Row>
       <Row t="Chat font"><Select value={chatFont(font)} onChange={(v) => setFont(chatFont(v))} options={["Default", "System", "Serif"]} /></Row>
       <Row t="Transcript text size" d="Size of the conversation transcript text."><Seg value={size} onChange={setSize} options={["Small", "Medium", "Large"]} /></Row>
