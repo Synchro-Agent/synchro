@@ -55,12 +55,9 @@ html[data-bg="mist"] body::before{background:
 html[data-bg]:not([data-bg="off"]) body :is(.hero .composer,.dock .composer)::before{
   background:var(--bd-face);-webkit-backdrop-filter:none;backdrop-filter:none}
 html[data-bg]:not([data-bg="off"]) .hero-chip:not(:hover,:active){background:var(--bd-face)}
-/* Khối soạn tin: bỏ lớp mờ và quầng tĩnh phía sau (phông đã phản ứng theo câu trả lời); chữ của đoạn chat mờ hẳn đúng
-   chỗ khối soạn tin bắt đầu (chiều cao đo ở ui/Thread.tsx, --dock-h), nên dòng mới nhất không bao giờ bị làm nhạt. */
-/* Giả phần tử không đứng được trong :is(), nên hai luật riêng. */
-html[data-bg]:not([data-bg="off"]) .main>.dock::before,html[data-bg]:not([data-bg="off"]) .main>.dock::after{
-  content:none}
-html[data-bg]:not([data-bg="off"]) .main>.dock>.hz-pulse{display:none}
+/* Khối soạn tin: bỏ lớp mờ phía sau (phông đã phản ứng theo câu trả lời); chữ của đoạn chat mờ hẳn đúng chỗ khối
+   soạn tin bắt đầu (chiều cao đo ở ui/Thread.tsx, --dock-h), nên dòng mới nhất không bao giờ bị làm nhạt. */
+html[data-bg]:not([data-bg="off"]) .main>.dock::before{content:none}
 html[data-bg]:not([data-bg="off"]) .main>.thread{
   -webkit-mask-image:linear-gradient(transparent,#000 14px,#000 calc(100% - var(--dock-h,124px) - 8px),
     transparent calc(100% - var(--dock-h,124px) + 22px));

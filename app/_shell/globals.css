@@ -41,10 +41,11 @@
 
 
 /* ===================== Bộ nhận diện Synchro v4 "Lệch pha" =====================
-   Nền trung tính, không ngả ngà / kem (chủ dự án); màu chỉ xuất hiện dưới dạng ánh sáng (viền, quầng, vạch mảnh, sương
-   nền), bảng màu ngọc trai --sy-p1..p4 ở synchro-ds.css, cường độ khoảng một nửa Levitate. Chữ, mảng tô, nút và mục
-   đang chọn vẫn là mực trên giấy: thương hiệu sống nhờ độ tương phản giữa mực (#111111) và giấy. Graphite (#858585)
-   chỉ cho chữ phụ / đường kẻ. Ash (#1C1C1C) là bề mặt nổi trên nền tối, Stone (#D6D6D6) là viền trên nền sáng.
+   Nền trung tính, không ngả ngà / kem (chủ dự án); màu chỉ còn ở sương nền sau khung app (bảng màu ngọc trai
+   --sy-p1..p4 ở synchro-ds.css). Quanh nút, ô soạn tin, thẻ và chấm trạng thái không có vòng hay quầng nhiều màu.
+   Chữ, mảng tô, nút và mục đang chọn vẫn là mực trên giấy: thương hiệu sống nhờ độ tương phản giữa mực (#111111)
+   và giấy. Graphite (#858585) chỉ cho chữ phụ / đường kẻ. Ash (#1C1C1C) là bề mặt nổi trên nền tối, Stone (#D6D6D6)
+   là viền trên nền sáng.
    "Màu nhấn" (--accent) chính là màu mực: Carbon ở giao diện sáng, Ivory ở giao diện tối; chữ trên nền --accent dùng --on-accent.
    Màu trạng thái (lỗi, cảnh báo, thành công) giữ nguyên ý nghĩa nhưng dịu, luôn đi kèm biểu tượng / chữ. */
 /* Mã màu gốc chỉ gắn vào <html> (chỗ duy nhất Synchro đặt data-theme); :where giữ nguyên độ ưu tiên cũ. Nhờ vậy
@@ -620,14 +621,9 @@ html[data-chat-font="System"] .ai-msg,html[data-chat-font="System"] .sk-ai{font-
 /* drag overlay */
 .drop{position:fixed;inset:0;z-index:calc(var(--z-overlay) + 20);pointer-events:none;display:grid;place-items:center;animation:fadeIn .18s both;
   background:color-mix(in srgb,var(--bg) 55%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-/* Viền vùng thả: vành ngọc trai 1,5px (dải màu cắt bằng mask chỉ còn phần viền) và một quầng xanh nhạt bên trong. */
-.drop::before{content:"";position:absolute;inset:8px;border-radius:var(--r-card);padding:1.5px;
-  background:linear-gradient(125deg,var(--sy-p4),var(--sy-p1) 35%,var(--sy-p2) 65%,var(--sy-p3));
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
-  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:dropb .25s var(--ease) both}
-.drop::after{content:"";position:absolute;inset:8px;border-radius:var(--r-card);pointer-events:none;
-  box-shadow:inset 0 0 32px color-mix(in oklab,var(--sy-p1) 16%,transparent);
-  animation:fadeIn var(--sy-dur-3) var(--sy-ease-out) both}
+/* Viền vùng thả: một nét mực 1,5px và vành mực nhạt bên ngoài (--accent là màu mực), không dải màu. */
+.drop::before{content:"";position:absolute;inset:8px;border-radius:var(--r-card);border:1.5px solid var(--accent);
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 14%,transparent);animation:dropb .25s var(--ease) both}
 @keyframes dropb{from{opacity:0;transform:scale(1.015)}to{opacity:1;transform:none}}
 .drop-in{display:flex;flex-direction:column;align-items:center;gap:14px;color:var(--accent);font-size:15px;animation:rise .3s var(--ease) backwards}
 .drop-ic{display:flex;align-items:center;gap:4px;height:44px}
@@ -1750,9 +1746,6 @@ b,strong{font-weight:560}
 
 /* quả cầu nhỏ cho từng giọng */
 .sp-av{position:relative;display:inline-block;border-radius:50%;overflow:hidden;flex:none;isolation:isolate;background:radial-gradient(circle at 30% 26%,hsl(var(--h2,40) 95% 88%),transparent 52%),radial-gradient(circle at 72% 78%,hsl(var(--h3,240) 70% 58%),transparent 62%),hsl(var(--h1,210) 68% 64%);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12)}
-.sp-av i{position:absolute;inset:-30%;background:conic-gradient(from 0deg,transparent 0 12%,hsl(var(--h2,40) 95% 80% / .9) 22%,transparent 38%,hsl(var(--h3,240) 85% 66% / .75) 58%,transparent 74%,hsl(var(--h1,210) 90% 78% / .8) 88%,transparent);filter:blur(2px);animation:spAv 8s linear infinite;z-index:-1}
-.sp-av.on i{animation-duration:1.4s}
-@keyframes spAv{to{transform:rotate(360deg)}}
 .sp-vchip>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 
 /* quả cầu lớn + vòng tiến độ */
@@ -1822,7 +1815,6 @@ b,strong{font-weight:560}
   .sp-ccard{min-height:0}
   .sp-pm-h{flex-wrap:wrap;padding-left:12px}
 }
-@media (prefers-reduced-motion:reduce){.sp-av i{animation:none}}
 .sp-aside>*{flex-shrink:0}
 .sp-wide,.sp-head,.sp-head>*{min-width:0}
 /* quả cầu chất lỏng (canvas) thay cho gradient CSS */
@@ -2319,9 +2311,10 @@ b,strong{font-weight:560}
 .art-card .art-bad{color:#b91c1c;font-style:normal}
 .art-redo{display:inline-block;margin:-4px 0 10px 4px;font-size:var(--fs-2)}
 [data-theme="dark"] .art-card .art-bad{color:var(--ds-bad)}
-.art-card-ic{position:relative;overflow:hidden;width:44px;height:44px;flex:none;display:grid;place-items:center;
+.art-card-ic{position:relative;width:44px;height:44px;flex:none;display:grid;place-items:center;
   border-radius:25%;background:var(--hover);color:var(--text-2)}
 .art-card.busy .art-card-ic>svg{opacity:.35}
+.art-card-ic .art-spin{position:absolute}
 .art-card-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
 .art-card-txt b{font-weight:480;font-size:var(--fs-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .art-card-txt span{font-size:var(--fs-label);color:var(--text-3)}
@@ -3797,13 +3790,11 @@ html[data-tw="wide"]{--thread-w:1040px}
 .ft-x{position:absolute;top:-8px;right:-8px;z-index:2;width:20px;height:20px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:var(--ft-x);color:var(--ft-mute);box-shadow:0 0 0 .5px var(--ft-ring),0 1px 2px rgba(0,0,0,.08);opacity:0;transition:opacity .15s;cursor:pointer}
 .ft:hover .ft-x,.ft:focus-within .ft-x{opacity:1}
 .ft-x:hover{color:var(--text)}
-/* Đang tải lên: một đường 2px sát mép dưới thẻ, phần đã tải tô ngọc trai nhạt; đủ 100% thì đường mờ đi trước khi thẻ
-   bỏ thanh tải (phần đã tải ghi thẳng bề rộng trong thuộc tính style). */
+/* Đang tải lên: một đường 2px sát mép dưới thẻ, phần đã tải tô mực nhạt (trung tính, không dải màu); đủ 100% thì
+   đường mờ đi trước khi thẻ bỏ thanh tải (phần đã tải ghi thẳng bề rộng trong thuộc tính style). */
 .ft-prog{position:absolute;left:0;right:0;bottom:0;height:2px;overflow:hidden;
-  background:color-mix(in oklab,var(--sy-p1) 14%,transparent);transition:opacity var(--sy-dur-2) var(--sy-ease-out)}
-.ft-prog i{display:block;height:100%;transition:width var(--sy-dur-2) var(--sy-ease-out);
-  background:linear-gradient(90deg,color-mix(in oklab,var(--sy-p4) 70%,var(--card)),
-    color-mix(in oklab,var(--sy-p1) 80%,var(--card)),color-mix(in oklab,var(--sy-p2) 75%,var(--card)))}
+  background:rgba(127,127,127,.25);transition:opacity var(--sy-dur-2) var(--sy-ease-out)}
+.ft-prog i{display:block;height:100%;background:var(--text-3);transition:width var(--sy-dur-2) var(--sy-ease-out)}
 .ft-prog:has(>i[style*="100%"]){opacity:0;transition-delay:var(--sy-dur-1)}
 .ft-bad{position:absolute;right:10px;bottom:10px;width:18px;height:18px;border-radius:50%;background:#e5484d;color:#fff;font-size:var(--fs-1);font-weight:660;display:grid;place-items:center}
 .ft-err .ft-card{box-shadow:inset 0 0 0 1.5px #e5484d}
@@ -4291,30 +4282,17 @@ html[data-motion="reduced"] :is(.menu.out,.toast.out,.closing .modal,.closing .o
 html[data-motion="reduced"] :is(.menu>*,.toast>*,.chat-wrap,.sy-settings .s-body>*){animation:none}
 html[data-motion="reduced"] .toast.back{display:none}
 @media (prefers-reduced-motion:reduce){.toast.back{display:none}}
-/* Ô soạn tin, lời chào, sương nền, chân trời khi giảm chuyển động. Luật tắt chung ở trên (*) không chạm ::before /
-   ::after, nên lớp giả có hoạt ảnh được tắt riêng ở đây. Viền ngọc trai vẫn hiện dần nhưng không quét, không có ánh
-   sáng theo con trỏ; lời chào hiện bằng độ mờ 120ms; sương và chân trời đứng yên (dải thở tắt hẳn vì
-   hoạt ảnh của nó đã bị tắt). Nút Dừng giữ cung ngọc trai đứng yên. */
+/* Lời chào và sương nền khi giảm chuyển động. Luật tắt chung ở trên (*) không chạm ::before / ::after, nên lớp giả
+   có hoạt ảnh được tắt riêng ở đây. Lời chào hiện bằng độ mờ 120ms; sương đứng yên. */
 @media (prefers-reduced-motion:reduce){
-body::before,body::after,.sy-rim::before{animation:none}
-.sy-rim::after{display:none}
+body::before,body::after{animation:none}
 .sy-word{animation:sy-fade var(--sy-dur-0) linear}
 }
-html[data-motion="reduced"] :is(body,.sy-rim)::before,html[data-motion="reduced"] body::after{animation:none}
-html[data-motion="reduced"] .sy-rim::after{display:none}
+html[data-motion="reduced"] body::before,html[data-motion="reduced"] body::after{animation:none}
 html[data-motion="reduced"] .sy-word{animation:sy-fade var(--sy-dur-0) linear}
-/* Máy ít bộ nhớ (html[data-perf=lite]): sương không hiện dần, lời chào nổi lên không làm mờ, không có dải thở. */
+/* Máy ít bộ nhớ (html[data-perf=lite]): sương không hiện dần, lời chào nổi lên không làm mờ. */
 html[data-perf="lite"] body::before,html[data-perf="lite"] body::after{animation:none}
 html[data-perf="lite"] .sy-word{animation-name:rise}
-html[data-perf="lite"] .hz-pulse{display:none}
-/* Câu trả lời khi giảm chuyển động: quả cầu ở dòng trạng thái đứng yên, ô biểu tượng của thẻ artifact đang viết không
-   có vệt sáng, thẻ không quét khi xong (luật tắt chung không chạm lớp giả). Chữ, khối, hàng bước và nút hiện ra không
-   nổi lên; dấu tích đã vẽ sẵn; nhật ký mở / gập ngay; chấm của bước đang chạy đứng yên. */
-@media (prefers-reduced-motion:reduce){
-.sy-orb::before,.art-card-ic::after{animation:none}
-.art-card.ready::after,.sy-shine{display:none}
-}
-html[data-motion="reduced"] .art-card.ready::after,html[data-motion="reduced"] .sy-shine{display:none}
 /* Vòng lặp dừng khi không ai nhìn: tab ẩn hay cửa sổ mất tiêu điểm (cờ data-away đặt ở ui/homehooks.ts, tiêu điểm
    vào iframe cùng trang không tính). Lớp này đứng sau mọi luật thường và không luật nào ở đây viết lại animation
    cho vòng lặp, nên chỉ trạng thái chạy bị giữ lại; hoạt ảnh tiếp tục đúng chỗ khi người dùng quay lại. */

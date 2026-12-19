@@ -69,9 +69,6 @@ html body :is(.dock .composer,.hero .composer,.tk .tk-comp,.send,.scroll-down,.m
 }
 html body :is(.dock .composer,.hero .composer,.tk .tk-comp,.menu,.model-menu,.usermenu,.model-sub,.modal,.toast){
   box-shadow:0 0 0 .5px var(--gl-hair),var(--gl-shadow)}
-/* Menu, hộp thoại, thông báo: bóng sâu và mềm cộng một quầng ngọc trai rất nhạt bên dưới (ánh sáng, không tô màu
-   khung). Đi qua biến vì luật vật liệu kính phía trên có độ ưu tiên cao hơn mọi luật riêng của khung nổi. */
-:is(.menu,.model-menu,.usermenu,.model-sub,.modal,.toast){--gl-depth:var(--gl-shadow),var(--sy-panel-glow)}
 html body :is(.chip,.btn,.seg,.topbar .icon-btn,.modal,.dock .composer,.hero .composer,.tk .tk-comp,.send):not(.menu){position:relative}
 
 html body :is(.dock .composer,.hero .composer,.tk .tk-comp,.send,.scroll-down,.menu,.model-menu,.usermenu,.model-sub,

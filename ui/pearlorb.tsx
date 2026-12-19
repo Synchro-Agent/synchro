@@ -5,8 +5,10 @@ import "./styles/pearlorb.css";
 // Dưới quả cầu có dải sóng 9 vạch theo cùng âm lượng.
 import { useEffect, useRef } from "react";
 import type { LevelRef } from "./voicefx";
-import { reduced } from "./fluiddots";
 
+/** Người dùng chọn giảm chuyển động (Cài đặt → Chung, hay của hệ điều hành). */
+const reduced = () => document.documentElement.dataset.motion === "reduced"
+  || matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Âm lượng ghi vào --lv nhiều nhất chừng này lần mỗi giây: đủ mượt cho mắt, đỡ tính lại kiểu mỗi khung hình.
 const LV_MS = 33;
 

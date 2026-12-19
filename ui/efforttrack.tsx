@@ -1,9 +1,9 @@
 "use client";
 import "./styles/efforttrack.css";
 // Thanh mức nỗ lực trong menu chọn model (home.tsx, ModelPicker), tải lười cùng menu: sáu nấc (Tự động rồi các mức từ
-// thấp tới cao), một rãnh 6px, phần đã chọn tô sáng ngọc trai nhạt, núm trắng, nhãn từng nấc bên dưới (nấc đang chọn
+// thấp tới cao), một rãnh 6px, phần đã chọn tô mực nhạt, núm trắng, nhãn từng nấc bên dưới (nấc đang chọn
 // màu mực). Đổi mức thì phần tô và núm trượt (ui/styles/efforttrack.css), nhãn giá trị ở hàng "Mức độ nỗ lực" phía
-// trên nổi lên với một quầng tím nhạt. Lời giải thích và lý do mức bị khóa vẫn ở menu con của hàng đó. Không đủ chỗ
+// trên nổi lên với một quầng xám nhạt. Lời giải thích và lý do mức bị khóa vẫn ở menu con của hàng đó. Không đủ chỗ
 // phía trên nút (menu chạm mép màn hình) thì không hiện thanh, chỉ còn menu con như trước.
 // Bàn phím: thanh là một nhóm mục chọn một (menuitemradio) của menu, nên mũi tên lên / xuống, Home, End của menu
 // (ui/a11y.ts) đi qua từng nấc như mọi mục khác; mũi tên trái / phải đổi nấc ngay tại chỗ.

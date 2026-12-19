@@ -8,6 +8,7 @@ import type { OutFile } from "./llm";
 import { FILE_KIND as KIND, fileKind, fmtSize } from "./fileicon";
 import { genVerdict, imgVerdict } from "./outimg";
 import { artKindLabel, type ArtBlock, type ArtType } from "../shared/artifacts";
+import { Spinner } from "./spinner";
 
 // ---------------------------------------------------------------- biểu tượng theo loại
 export function ArtIcon({ type, size = 18 }: { type: ArtType; size?: number }) {
@@ -24,16 +25,12 @@ export function ArtIcon({ type, size = 18 }: { type: ArtType; size?: number }) {
 // fix: phiên bản là bản sửa (SEARCH/REPLACE) — số chỗ đã sửa, hoặc các chỗ không khớp (onRedo: nhờ model viết lại toàn bộ).
 export function ArtifactCard({ art, version, total, active, onOpen, fix, onRedo }: { art: ArtBlock; version: number; total: number; active: boolean; onOpen: () => void; fix?: { applied: number; failed: string[] }; onRedo?: () => void }) {
   const bad = !!fix?.failed.length && art.complete;
-  // Thẻ gắn lúc artifact còn đang viết: khi xong, một dải sáng quét qua thẻ một lần (.ready). Thẻ của artifact đã xong
-  // từ trước (mở lại đoạn chat) không quét. Đang viết thì ô biểu tượng có vệt sáng chạy qua, thay vòng quay.
-  const [born] = useState(art.complete);
-  const ready = art.complete && !born && !bad;
-  const cls = `art-card ${active ? "on" : ""} ${art.complete ? "" : "busy"} ${bad ? "warn" : ""}`
-    + (ready ? " ready" : "");
   return (
     <div className="art-card-wrap">
-      <button className={cls} onClick={onOpen}>
-        <span className="art-card-ic"><ArtIcon type={art.type} size={20} /></span>
+      <button className={`art-card ${active ? "on" : ""} ${art.complete ? "" : "busy"} ${bad ? "warn" : ""}`}
+        onClick={onOpen}>
+        <span className="art-card-ic"><ArtIcon type={art.type} size={20} />{!art.complete
+          && <Spinner className="art-spin sm" />}</span>
         <span className="art-card-txt">
           <b>{art.title}</b>
           <span>{tr(!art.complete ? (fix ? "Đang sửa…" : "Đang tạo…") : artKindLabel(art))}

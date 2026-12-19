@@ -335,7 +335,7 @@ try {
         const s = await ev(`(() => { const p = document.querySelector(".ai-msg .wl-plan"); const live = !!document.querySelector(".wl-status"); if (!p) return { live };
           const items = [...p.querySelectorAll(".wl-pi")]; const r = p.getBoundingClientRect();
           return { live, head: p.querySelector(".wl-plan-h span")?.textContent,
-            spin: items.findIndex((x) => !!x.querySelector(".sy-pdot")), right: r.right, vw: innerWidth }; })()`)
+            spin: items.findIndex((x) => !!x.querySelector(".wl-spin")), right: r.right, vw: innerWidth }; })()`)
           .catch(() => ({}));
         if (s.head && s.live && seen.at(-1)?.head !== s.head) { seen.push({ head: s.head, ms: Date.now() - t0 }); if (s.head === "1/3") await shot(`B8-${size}-live`); }
         if (s.head && s.live) { spinAt.add(s.spin); if (s.right > s.vw + 1) wide.push(s.right); }
@@ -344,7 +344,7 @@ try {
       }
       const heads = seen.map((x) => x.head);
       ok(["0/3", "1/3", "2/3"].every((h) => heads.includes(h)), `${size}: lúc đang chạy thấy "0/3" → "1/3" → "2/3" (không đứng yên tới cuối)`, seen);
-      ok([0, 1, 2].every((k) => spinAt.has(k)), `${size}: chấm thở chuyển theo việc đang làm (việc 1 → 2 → 3)`,
+      ok([0, 1, 2].every((k) => spinAt.has(k)), `${size}: vòng quay chuyển theo việc đang làm (việc 1 → 2 → 3)`,
         [...spinAt]);
       ok(!wide.length, `${size}: danh sách việc nằm trong màn hình`, wide);
       ok(await until(`/3\\/3/.test(${lastAi}?.querySelector(".wl-sum-h")?.textContent || "")`, 15000), `${size}: xong lượt: tổng kết "3/3"`, await ev(`${lastAi}?.querySelector(".wl-sum-h")?.textContent`));

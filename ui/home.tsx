@@ -299,8 +299,8 @@ const autoDesc = (code: "agent" | "plain" | null, n: string) => (code === "agent
     : `Chọn qua mọi hãng đã kết nối${n}: việc dễ dùng model nhanh, việc khó dùng model mạnh nhất hợp với việc đó`);
 // Cỡ logo model trên nút chọn model (cùng cỡ ô logo hãng trong menu).
 const LOGO16 = { width: 16, height: 16 };
-// Vừa đổi model: viền ngọc trai của ô soạn tin lóe lên và quét một vòng, icon model nảy nhẹ (synchro-ds.css,
-// [data-fiber]). Gắn lên khối chứa cả ô soạn tin lẫn nút model: ở đoạn chat nút model nằm dưới ô soạn, ngoài ô.
+// Vừa đổi model: icon model nảy nhẹ (synchro-ds.css, [data-fiber]). Gắn lên khối chứa cả ô soạn tin lẫn nút
+// model: ở đoạn chat nút model nằm dưới ô soạn, ngoài ô.
 function flashModel(from: HTMLElement | null) {
   const box = from?.closest<HTMLElement>(".dock,.hero-col");
   if (!box) return;
@@ -1052,14 +1052,14 @@ const Composer = memo(function Composer(p: {
     </div>
   );
 
-  // Đang chạy và ô trống: nút Dừng, có vòng ngọc trai quay quanh ở ngoài mép nút (synchro-ds.css, .sy-orbit).
+  // Đang chạy và ô trống: nút Dừng (data-stop: mũi tên không nổi lên như lúc nút gửi hiện ra). Nút chỉ là tấm mực,
+  // không vòng màu nào quanh mép.
   const stopping = busy && !(v.trim() && p.onSteer);
   const sendBtn = (
     <button className="send" data-stop={stopping || undefined} disabled={!busy && !canSend}
       onClick={busy ? (stopping ? onStop : () => submit()) : () => submit()}
       aria-label={busy ? (stopping ? "Dừng" : "Gửi thêm") : "Gửi"}>
       {busy ? <I.M icon={stopping ? "Stop" : "Arrow"} /> : dock ? <I.M icon="Enter" /> : <I.M icon="Arrow" />}
-      {stopping && <span className="sy-orbit" aria-hidden />}
     </button>
   );
   const micBtn = <MicPicker say={say} rec={rec} onMic={mic} />;
@@ -1077,9 +1077,6 @@ const Composer = memo(function Composer(p: {
     && <FolderChips chat={deskChat} list={deskFolders} say={say} />;
   const chips = (strip || folderChips) && <>{folderChips}{strip}</>;
 
-  // Viền ngọc trai khi ô được chọn và ánh sáng theo con trỏ (synchro-ds.css, .sy-rim): nằm trên một phần tử con vì
-  // ::before / ::after của ô soạn tin là lớp kính (glass.css). Đặt cuối để các luật :first-child của ô không đổi.
-  const rim = <span className="sy-rim" aria-hidden />;
   if (dock)
     return (
       <div className="composer" style={{ flexWrap: "wrap" }} onMouseDown={boxDown}>
@@ -1092,7 +1089,6 @@ const Composer = memo(function Composer(p: {
         {p.extra}
         {micBtn}
         {!canSend && !busy && p.onVoice ? <button className="icon-btn vm-open" data-tip="Trò chuyện bằng giọng nói" onClick={p.onVoice} aria-label="Trò chuyện bằng giọng nói"><I.Wave /></button> : sendBtn}
-        {rim}
       </div>
     );
 
@@ -1111,7 +1107,6 @@ const Composer = memo(function Composer(p: {
           {canSend ? sendBtn : <button className="icon-btn vm-open" data-tip="Trò chuyện bằng giọng nói" onClick={p.onVoice ?? mic} aria-label="Trò chuyện bằng giọng nói"><I.Wave /></button>}
         </div>
       </div>
-      {rim}
     </div>
   );
 });
@@ -2894,8 +2889,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
         onClick={() => { setChats((cs) => cs.map((c) => (c.id === chatId ? { ...c, studio: undefined } : c))); say("Đã bỏ chế độ. Synchro sẽ tự chọn thư viện skill phù hợp."); }}><I.X size={12} /></button></span></div>); })()}
     <QueueChips items={queuedLater} onCancel={(qid) => setQueued((q) => q.filter((x) => x.id !== qid))} />
     <Composer {...composerProps} dock extra={dockMixer} />
-    {/* Dải sáng thở dưới ô soạn tin khi đang trả lời (synchro-ds.css): nằm ngoài ô, không dưới lớp kính nào. */}
-    <span className="hz-pulse" aria-hidden />
     <div className="disclaimer dock-note"><span>Synchro là AI và có thể mắc lỗi. Vui lòng kiểm tra kỹ các câu trả lời.</span><ModelPicker model={model} setModel={setModel} /><UsageRing model={model} onDetails={() => { setSettingsTab("Usage"); setModal("settings"); }} /></div>
   </>), [chatId, studio, queuedLater, composerProps, dockMixer, model, langVer]); // eslint-disable-line react-hooks/exhaustive-deps
   // Menu tiêu đề đoạn chat (thanh trên cùng): trạng thái chung với thanh bên (Gắn thẻ, Đổi tên ngay trên dòng ở thanh bên).

@@ -1,6 +1,4 @@
 @layer properties, theme, base, components, utilities, syn, syn-over;
-/* Góc của viền ngọc trai quét một lần (--sy-ring-grad): khai báo kiểu để góc chuyển mượt được. */
-@property --sy-ang{syntax:"<angle>";inherits:false;initial-value:0deg}
 /* Bán kính vòng loang khi đổi giao diện: khai báo kiểu để bán kính chuyển dần được. */
 @property --sy-vr{syntax:"<length>";inherits:false;initial-value:0px}
 @layer syn {
@@ -18,9 +16,9 @@
       chuột chỉ đổi sắc trung tính (đến nhanh, đi chậm), không thêm màu, quầng sáng, dịch chuyển hay đổi cỡ; chỉ bề mặt
       đang hiện ra mới chuyển động. Vòng lặp chỉ dùng transform / opacity, không nằm dưới tấm kính nào, dừng khi không
       ai nhìn (html[data-away]) hay dưới lớp che mờ, và có bản giảm chuyển động.
-   5. Nền trung tính; màu chỉ xuất hiện dưới dạng ánh sáng (viền, quầng, vạch mảnh, sương nền), bảng màu ngọc trai
-      --sy-p1..p4, cường độ khoảng một nửa Levitate. Không tô màu mảng lớn, không chữ màu. Menu, hộp thoại, thông
-      báo vẫn đặc.
+   5. Nền trung tính; màu chỉ còn ở sương nền phía sau khung app (bảng màu ngọc trai --sy-p1..p4). Quanh nút, ô
+      soạn tin, thẻ, chip và chấm trạng thái không có viền, quầng hay vòng nhiều màu: chỉ mực, giấy và sắc xám.
+      Không tô màu mảng lớn, không chữ màu. Menu, hộp thoại, thông báo vẫn đặc.
    ===================================================================================================================== */
 :root{
   --ds-bg:var(--bg);
@@ -73,8 +71,7 @@
   --ds-lift:0 1px 2px rgba(0,0,0,.4),0 12px 30px -14px rgba(0,0,0,.7);
 }
 /* Chuyển động và ánh sáng (--sy-*): đường cong, thang thời gian, bảng màu ngọc trai lấy từ quả cầu của Speech.
-   Màu ở đây chỉ dùng làm ánh sáng (nguyên tắc 5); quầng 10–26 %, viền .6–.72, sương ≤ 13 %. Mọi thời lượng / màu
-   mới đi qua đây. */
+   Màu ở đây chỉ dùng cho sương nền (nguyên tắc 5), sương ≤ 13 %. Mọi thời lượng / màu mới đi qua đây. */
 :root{
   --sy-ease-out:cubic-bezier(.22,1,.36,1);      /* đường chính: hiện ra, trượt, gập mở */
   --sy-ease-in:cubic-bezier(.32,0,.67,0);       /* chỉ cho lúc biến mất */
@@ -107,46 +104,21 @@
   --sy-panel-body:200ms; --sy-dur-panel-out:340ms; --sy-panel-fade:180ms;
   /* Đổi không gian (View Transitions) và đổi giao diện sáng / tối bằng vòng tròn loang từ chỗ bấm. */
   --sy-dur-vt-out:120ms; --sy-dur-vt-in:300ms; --sy-dur-reveal:320ms;
-  /* Khung chờ: dải sáng chéo, trắng ngả xanh ngọc trai 10%. */
   --sy-dur-bloom:600ms;    /* quầng sáng sau nhãn giá trị vừa đổi (mức nỗ lực) */
-  --sy-sk-t:1.6s; --sy-sk-band:color-mix(in oklab,color-mix(in oklab,#fff 90%,var(--sy-p1)) 75%,transparent);
+  /* Khung chờ: dải sáng chéo, trắng trung tính. */
+  --sy-sk-t:1.6s; --sy-sk-band:color-mix(in oklab,#fff 75%,transparent);
   --sy-knob:#fff;
   --sy-p1:#6F8EEA; --sy-p2:#9B86E3; --sy-p3:#E297B5; --sy-p4:#72BFE6;   /* xanh, tím nhạt, hồng, băng */
-  --sy-a:1.2;                                   /* hệ số độ sáng của quầng */
-  --sy-accent-grad:linear-gradient(100deg,var(--sy-p4),var(--sy-p1) 32%,var(--sy-p2) 64%,var(--sy-p3));
-  /* var() được thay ở chính phần tử khai báo, nên --sy-ring-grad ở :root luôn đứng ở góc 0: phần tử nào quay
-     --sy-ang thì tự viết conic-gradient(from var(--sy-ang),var(--sy-ring-stops)). */
-  --sy-ring-stops:var(--sy-p1),var(--sy-p2),var(--sy-p3),var(--sy-p4),var(--sy-p1);
-  --sy-ring-grad:conic-gradient(from var(--sy-ang),var(--sy-ring-stops));
-  --sy-glow:0 0 0 1px color-mix(in oklab,var(--sy-p1) 12%,transparent),
-    0 14px 36px -16px color-mix(in oklab,var(--sy-p2) 38%,transparent);
-  /* tiêu điểm / trạng thái, không bao giờ cho :hover */
-  --sy-glow-sm:0 0 0 3px color-mix(in oklab,var(--sy-p1) 14%,transparent);
-  --sy-sheen:inset 0 1px 0 rgba(255,255,255,.75);
-  --sy-wash:color-mix(in oklab,var(--sy-p1) 5%,transparent);
   --sy-mist-1:color-mix(in oklab,var(--sy-p1) 13%,transparent);
   --sy-mist-2:color-mix(in oklab,var(--sy-p2) 10%,transparent);
   --sy-mist-3:color-mix(in oklab,var(--sy-p3) 6%,transparent);    /* hồng thấp nhất: nền trắng không ngả ấm */
-  --sy-rim-a:.6;
-  --sy-panel-glow:0 18px 50px -30px color-mix(in oklab,var(--sy-p2) 40%,transparent);
 }
 [data-theme="dark"]{
   --sy-p1:#86A4FF; --sy-p2:#B29DFF; --sy-p3:#F0A6C3; --sy-p4:#84D4F5;
-  --sy-a:1.35;
-  /* Viền ngọc trai trên nền tối: hồng (ở mép dưới khi viền đứng yên) ngả hẳn về tím, không thì thành một vệt hồng ấm
-     dưới ô soạn tin. */
-  --sy-ring-stops:var(--sy-p1),var(--sy-p2),color-mix(in oklab,var(--sy-p3) 35%,var(--sy-p2)),var(--sy-p4),var(--sy-p1);
-  --sy-glow:0 0 0 1px color-mix(in oklab,var(--sy-p1) 16%,transparent),
-    0 16px 40px -16px color-mix(in oklab,var(--sy-p2) 34%,transparent);
-  --sy-glow-sm:0 0 0 3px color-mix(in oklab,var(--sy-p1) 18%,transparent);
-  --sy-sheen:inset 0 1px 0 rgba(255,255,255,.07);
-  --sy-wash:color-mix(in oklab,var(--sy-p1) 7%,transparent);
   --sy-mist-1:color-mix(in oklab,var(--sy-p1) 9%,transparent);
   --sy-mist-2:color-mix(in oklab,var(--sy-p2) 7%,transparent);
   --sy-mist-3:color-mix(in oklab,var(--sy-p3) 4%,transparent);
-  --sy-rim-a:.72;
-  --sy-panel-glow:0 18px 50px -30px color-mix(in oklab,var(--sy-p2) 30%,transparent);
-  --sy-sk-band:color-mix(in oklab,color-mix(in oklab,#fff 90%,var(--sy-p1)) 6%,transparent);
+  --sy-sk-band:color-mix(in oklab,#fff 6%,transparent);
   --sy-knob:#ECECEC;
 }
 
@@ -274,12 +246,12 @@ html body .menu:not(.auth-root *) hr{border-top:1px solid var(--ds-line);margin:
 .dd-none{padding:10px 12px;font-size:var(--fs-2);color:var(--ds-muted)}
 .dd-grp{padding:10px 12px 4px;font-size:var(--fs-1);font-weight:560;color:var(--ds-muted)}
 .dd-grp:first-child{padding-top:4px}
-/* Thông báo (ui/home.tsx Toast): nổi lên 12px, ra chìm xuống 6px và nhanh hơn lúc vào. Vạch ngọc trai mảnh ở đáy co
+/* Thông báo (ui/home.tsx Toast): nổi lên 12px, ra chìm xuống 6px và nhanh hơn lúc vào. Vạch mực mảnh ở đáy co
    dần theo thời gian còn lại (--t), dừng khi rê chuột (thông báo có nút cũng dừng đếm). Câu mới thay câu đang hiện thì
    câu cũ lùi ra sau, nhạt đi rồi tan (420ms, TOAST_BACK_MS). */
 .toast{--sy-dy-out:6px;--sy-s-out:1;--sy-dur-out:140ms}
 .sy-timer{position:absolute;left:14px;right:14px;bottom:3px;height:1.5px;border-radius:1px;pointer-events:none;
-  background:var(--sy-accent-grad);opacity:.6;transform-origin:left;animation:sy-timer var(--t,4s) linear forwards}
+  background:var(--ds-ink);opacity:.22;transform-origin:left;animation:sy-timer var(--t,4s) linear forwards}
 @keyframes sy-timer{to{transform:scaleX(0)}}
 .toast:hover .sy-timer{animation-play-state:paused}
 .toast.back{pointer-events:none;animation:sy-toast-back var(--sy-dur-3) var(--sy-ease-out) forwards}
@@ -547,49 +519,17 @@ html body .model-btn:hover{background:var(--ds-hover);color:var(--ds-ink)}
 html body .composer .model{display:flex;align-items:center;gap:4px}
 html body .composer .vm-open{width:32px;height:32px;border-radius:var(--r-pill)}
 html body button.send.send:not(.auth-root *){width:32px;height:32px;border-radius:var(--r-pill);background:var(--ds-inv);color:var(--ds-inv-fg)}
-/* Ô soạn tin (trang chủ, đoạn chat): ::before / ::after của ô là lớp kính (glass.css), nên mọi hiệu ứng mới nằm trên
-   một phần tử con .sy-rim (ui/home.tsx) phủ đúng khung ô. Lúc nghỉ: vệt sáng mảnh ở mép trên. Được chọn: viền ngọc
-   trai 1px hiện dần và góc màu quét một lần −160° → 0° trong 1,6s rồi đứng yên, quầng --sy-glow bên ngoài, con trỏ
-   chữ màu ngọc trai. Ánh sáng theo con trỏ chuột (::after, ui/motion.ts) chỉ khi ô đang được chọn và có chuột: nó
-   thuộc trạng thái được chọn, không phải hiệu ứng rê chuột. Vừa đổi model ([data-fiber], ui/home.tsx): viền lóe .95
-   và quét một vòng 800ms, icon model nảy nhẹ. Ô soạn ở chỗ khác (dự án, Autopilot) không có khung định vị: ẩn. */
-.sy-rim{display:none}
-:is(.hero,.dock) .composer>.sy-rim{display:block;position:absolute;inset:0;z-index:2;border-radius:inherit;
-  pointer-events:none;box-shadow:var(--sy-sheen);transition:box-shadow var(--sy-dur-3) var(--sy-ease-out)}
-.sy-rim::before,.sy-rim::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;opacity:0;
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
-  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
-  transition:opacity var(--sy-dur-3) var(--sy-ease-out)}
-.sy-rim::before{background:conic-gradient(from var(--sy-ang),var(--sy-ring-stops))}
-.sy-rim::after{background:radial-gradient(170px circle at var(--mx,50%) var(--my,-200px),
-  color-mix(in oklab,var(--sy-p1) 80%,#fff),color-mix(in oklab,var(--sy-p2) 40%,transparent) 40%,transparent 72%)}
-.composer:focus-within>.sy-rim{box-shadow:var(--sy-sheen),var(--sy-glow)}
-.composer:focus-within>.sy-rim::before{opacity:var(--sy-rim-a);animation:sy-rim-turn 1.6s var(--sy-ease-out)}
-@media (hover:hover) and (pointer:fine){.composer:focus-within>.sy-rim::after{opacity:var(--pl,0)}}
-/* Đổi model lúc ô đang được chọn: giữ tên hoạt ảnh của lần chọn ở vị trí đầu để nó không chạy lại khi cờ gỡ đi. */
-[data-fiber] .composer>.sy-rim::before{opacity:.95;animation:sy-rim-flash .8s var(--sy-ease-out)}
-[data-fiber] .composer:focus-within>.sy-rim::before{
-  animation:sy-rim-turn 1.6s var(--sy-ease-out),sy-rim-flash .8s var(--sy-ease-out)}
+/* Vừa đổi model ([data-fiber], ui/home.tsx): icon model nảy nhẹ. Ô soạn tin được chọn giữ cách của glass.css (viền
+   mảnh trung tính), không viền màu hay ánh sáng theo con trỏ. */
 [data-fiber] .model-btn>.vlogo{animation:sy-gly .6s var(--sy-ease-soft)}
-@keyframes sy-rim-turn{from{--sy-ang:-160deg}to{--sy-ang:0deg}}
-@keyframes sy-rim-flash{from{--sy-ang:-180deg}to{--sy-ang:0deg}}
 @keyframes sy-gly{0%{transform:scale(.8) rotate(-12deg)}60%{transform:scale(1.12) rotate(4deg)}}
-:is(.hero,.dock) .composer textarea{caret-color:var(--sy-p1)}
 /* Nút gửi: có chữ thì mũi tên nổi lên 5px (vọt nhẹ) lúc nút hiện ra hay hết mờ, từ độ mờ .35 chứ không từ trong
    suốt: nút gửi thay chỗ nút giọng nói trong cùng một lần vẽ, mũi tên trong suốt thì chỗ đó trống một khung. Rê
-   chuột: mực nhạt đi 12% về phía nền, không dịch, không vòng sáng. Nút Dừng: vòng ngọc trai 1,5px quay mỗi 2,4s,
-   nằm ngoài mép nút 1,5px; là phần tử con (::before / ::after của nút thuộc lớp kính), chỉ quay bằng transform,
-   dừng khi không ai nhìn (globals.css). */
+   chuột: mực nhạt đi 12% về phía nền, không dịch, không vòng sáng. Nút Dừng: cùng tấm mực, không vòng nào quanh
+   mép. */
 .send:not(:disabled):not([data-stop])>svg{animation:sy-arrow-in var(--sy-dur-2) var(--sy-ease-soft) backwards}
 @keyframes sy-arrow-in{from{opacity:.35;transform:translateY(5px)}}
 button.send.send:not(:disabled):hover{background:color-mix(in srgb,var(--ds-inv) 88%,var(--bg))}
-.send>.sy-orbit{position:absolute;inset:-3px;border-radius:50%;padding:1.5px;pointer-events:none;opacity:.9;
-  background:conic-gradient(transparent 0 12%,var(--sy-p4),var(--sy-p1) 45%,var(--sy-p2) 70%,var(--sy-p3) 88%,
-    transparent);
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
-  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
-  animation:sy-orbit 2.4s linear infinite}
-@keyframes sy-orbit{to{transform:rotate(1turn)}}
 
 /* ---------------------------------------------------------------- khung chat */
 /* Tin của người dùng: tấm mực, chữ giấy, góc dưới phải nhọn hơn (hướng về người gửi). */
@@ -1150,47 +1090,16 @@ html body .main>.dock::before{-webkit-mask-image:linear-gradient(to bottom,trans
 .main>.dock[data-narrow] .dock-note{justify-content:flex-end}
 html body .main>.thread{padding-bottom:calc(var(--dock-h,124px) + 20px)}
 html body .main>.scroll-down{bottom:calc(var(--dock-h,124px) + 8px)}
-/* Chân trời dưới ô soạn tin, theo trạng thái của câu trả lời (ui/Thread.tsx đặt data-state lên .dock). Hai lớp:
-   - Vùng sáng tĩnh (::after, trong khung khối soạn tin, sau ô soạn): xanh ở giữa, băng bên trái, tím bên phải; mờ .35
-     lúc nghỉ, .55 khi đang chạy (một lần chuyển 800ms, không lặp).
-   - Dải thở (.hz-pulse, ui/home.tsx): cao 64px, bắt đầu đúng ở mép dưới ô soạn tin, nằm trên lớp mờ của khối soạn
-     tin và dưới dòng ghi chú, nên không tấm kính nào phủ lên phần đang động. Vẽ sau ô soạn tin (lớp 7, ô soạn tin 6):
-     vẽ trước thì dải nằm trong phần nền mà lớp kính của ô làm mờ, và mép sáng nhất sát mép ô khiến ô phải làm mờ lại
-     nền mỗi khung hình suốt câu trả lời. Đang chạy: thở .35 ↔ 1 mỗi 2,8s. Vừa xong: sáng lên một lần rồi tắt. Lỗi:
-     không sáng (thẻ lỗi đã nói đủ). Chiếm 0px bố cục (lề âm bằng chiều cao). */
-.main>.dock::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:min(980px,100%);translate:-50% 0;
-  z-index:-1;pointer-events:none;opacity:.35;transition:opacity .8s var(--sy-ease-out);
-  background:radial-gradient(46% 60% at 50% 100%,color-mix(in oklab,var(--sy-p1) calc(16% * var(--sy-a)),transparent),
-      transparent 72%),
-    radial-gradient(30% 46% at 30% 100%,color-mix(in oklab,var(--sy-p4) calc(10% * var(--sy-a)),transparent),
-      transparent 70%),
-    radial-gradient(30% 46% at 72% 100%,color-mix(in oklab,var(--sy-p2) calc(12% * var(--sy-a)),transparent),
-      transparent 70%)}
-.main>.dock[data-state="running"]::after{opacity:.55}
 .main>.dock>.dock-note{position:relative;z-index:8}
-.main>.dock>.hz-pulse{position:relative;z-index:7;flex:none;align-self:center;width:min(var(--thread-w,768px),100%);
-  height:64px;margin-bottom:-64px;pointer-events:none;opacity:0;
-  background:radial-gradient(50% 70% at 50% 0,color-mix(in oklab,var(--sy-p1) calc(22% * var(--sy-a)),transparent),
-      transparent 72%),
-    radial-gradient(26% 60% at 24% 0,color-mix(in oklab,var(--sy-p4) calc(14% * var(--sy-a)),transparent),
-      transparent 70%),
-    radial-gradient(26% 60% at 76% 0,color-mix(in oklab,var(--sy-p2) calc(16% * var(--sy-a)),transparent),
-      transparent 70%)}
-.main>.dock[data-state="running"]>.hz-pulse{animation:sy-hz var(--sy-loop) var(--sy-ease-sine) infinite}
-.main>.dock[data-state="done"]>.hz-pulse{animation:sy-hz-done var(--sy-dur-4) var(--sy-ease-out)}
-@keyframes sy-hz{0%,100%{opacity:.35}50%{opacity:1}}
-@keyframes sy-hz-done{30%{opacity:1}}
 
-/* Đoạn chat có câu trả lời đang chạy ở nền: chấm ngọc trai có quầng mờ thở chậm ở cuối hàng (rê chuột thì nhường chỗ
-   cho nút ⋯). Chấm và quầng vẽ ở ::after và chỉ ::after thở (opacity): hoạt ảnh trên chính .ct-run sẽ đè luật rê chuột
-   ẩn chấm. Chấm nằm trên tấm kính của thanh bên, không dưới lớp kính nào, và dừng khi không ai nhìn (globals.css). */
+/* Đoạn chat có câu trả lời đang chạy ở nền: chấm mực có vòng mảnh loang ra ở cuối hàng (rê chuột thì nhường chỗ cho
+   nút ⋯). Vòng loang ở ::after: hoạt ảnh trên chính .ct-run sẽ đè luật rê chuột ẩn chấm. */
 .sidebar .chat-item:has(.ct-run){padding-right:30px}
-.chat-item .ct-run{position:absolute;right:13.5px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;
-  transition:opacity .15s}
-.chat-item .ct-run::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--sy-p1);
-  box-shadow:0 0 0 3px color-mix(in oklab,var(--sy-p1) 18%,transparent);
-  animation:sy-breathe var(--sy-loop) var(--sy-ease-sine) infinite}
-@keyframes sy-breathe{0%,100%{opacity:.45}50%{opacity:1}}
+.chat-item .ct-run{position:absolute;right:13px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;
+  background:var(--ds-ink);transition:opacity .15s}
+.chat-item .ct-run::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1.5px solid var(--ds-ink);
+  opacity:0;animation:ct-run 1.6s var(--ds-ease) infinite}
+@keyframes ct-run{0%{transform:scale(.5);opacity:.5}100%{transform:scale(1.25);opacity:0}}
 .chat-wrap:hover .ct-run{opacity:0}
 /* Đoạn chat đang chờ bạn duyệt: thấy được khi đang ở đoạn chat khác. */
 .sidebar .chat-item:has(.ct-need){padding-right:84px}
@@ -1276,36 +1185,6 @@ html[data-motion="reduced"] .chat-item .ct-run::after{animation:none}
   animation-delay:min(calc(var(--i,0) * var(--sy-stagger-row)),var(--sy-stagger-row-max))}
 @keyframes sy-step-in{from{opacity:0;transform:translateY(-3px)}}
 
-/* Một chỉ báo sống cho mỗi câu trả lời. Quả cầu ngọc trai (vòng màu quay 2,4s, giữa khoét bằng mask nên nằm trên nền
-   nào cũng không lộ lõi, quầng xanh rất nhạt) đứng ở dòng trạng thái, cạnh nhãn có vệt sáng ngọc trai lướt qua. Bước
-   đang chạy (nhóm công cụ, danh sách việc) chỉ là một chấm thở, không thêm vòng quay. Quay / thở chỉ bằng transform /
-   opacity, dừng khi không ai nhìn và dưới lớp che (globals.css). */
-.sy-orb{position:relative;display:inline-block;flex:none;width:16px;height:16px;margin:-1px;border-radius:50%;
-  box-shadow:0 0 8px -3px color-mix(in oklab,var(--sy-p1) calc(45% * var(--sy-a)),transparent)}
-.sy-orb::before{content:"";position:absolute;inset:0;border-radius:50%;
-  background:conic-gradient(var(--sy-p4),var(--sy-p1),var(--sy-p2),var(--sy-p3),var(--sy-p4));
-  -webkit-mask:radial-gradient(closest-side,transparent 58%,#000 64%);
-  mask:radial-gradient(closest-side,transparent 58%,#000 64%);
-  animation:sy-orbit 2.4s linear infinite}
-/* Vệt sáng trên nhãn chỉ bằng transform (vòng lặp không vẽ lại): khe .sy-shine rộng 40% nhãn, mép mờ bằng mặt nạ,
-   trượt qua nhãn mỗi 2,2s; bản sao chữ màu ngọc trai (::before) trượt ngược lại đúng bằng chừng đó nên đứng yên trùng
-   lên chữ thật, chỉ phần nằm trong khe hiện ra. */
-.wl-status .wl-st-t{position:relative}
-.sy-shine{position:absolute;top:0;bottom:0;left:0;width:40%;overflow:hidden;pointer-events:none;
-  -webkit-mask-image:linear-gradient(90deg,transparent,#000,transparent);
-  mask-image:linear-gradient(90deg,transparent,#000,transparent);animation:sy-shine-a 2.2s linear infinite}
-.sy-shine::before{content:attr(data-t);position:absolute;top:0;left:0;width:250%;white-space:nowrap;
-  color:color-mix(in oklab,var(--sy-p1) 75%,var(--text));animation:sy-shine-b 2.2s linear infinite}
-@keyframes sy-shine-a{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
-@keyframes sy-shine-b{from{transform:translateX(40%)}to{transform:translateX(-100%)}}
-@media (forced-colors:active){.sy-shine{display:none}}
-.sy-pdot{display:inline-block;flex:none;width:6px;height:6px;border-radius:50%;background:var(--sy-p1);
-  box-shadow:0 0 0 3px color-mix(in oklab,var(--sy-p1) 18%,transparent);
-  animation:sy-breathe var(--sy-loop) var(--sy-ease-sine) infinite}
-/* Ở dòng tiêu đề nhóm, chấm chiếm đúng chỗ của vòng quay cũ (11px); nhóm đang mở thì chấm của hàng đang chạy
-   thở thay. */
-.wl-tools-h>.sy-pdot{margin:0 2.5px}
-.wl-tools.open>.wl-tools-h>.sy-pdot{animation:none;opacity:.45}
 /* Dấu tích tự vẽ nét (stroke-dashoffset, pathLength 1). Hoạt ảnh chỉ đặt điểm đầu (backwards): tắt hoạt ảnh thì dấu
    tích đã vẽ sẵn. Trong nhóm công cụ dấu tích xanh và vẽ lần lượt theo thứ tự hàng. */
 .sy-tick{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;
@@ -1318,22 +1197,9 @@ html[data-motion="reduced"] .chat-item .ct-run::after{animation:none}
 .wl-pic>.sy-tick{width:11px;height:11px}
 
 /* Thẻ artifact trong câu trả lời: nổi lên lúc vừa có (chỉ trong câu trả lời đang viết, mở lại đoạn chat thì không);
-   đang viết thì một vệt sáng chéo lướt qua ô biểu tượng mỗi 1,6s (thay vòng quay); vừa xong thì một dải sáng băng →
-   tím nhạt quét qua cả thẻ một lần rồi thôi. Rê chuột vẫn chỉ đổi viền và bóng trung tính. */
+   đang viết thì vòng quay ở ô biểu tượng (ui/artifactcard.tsx). Rê chuột vẫn chỉ đổi viền và bóng trung tính. */
 .ai-streaming .art-card{animation:sy-card-in var(--sy-dur-card) var(--sy-ease-soft) backwards}
 @keyframes sy-card-in{from{opacity:0;transform:translateY(8px) scale(.985)}}
-.art-card.busy .art-card-ic::after{content:"";position:absolute;inset:0;transform:translateX(-100%);pointer-events:none;
-  background:linear-gradient(100deg,transparent 20%,color-mix(in oklab,var(--sy-p1) 10%,rgba(255,255,255,.75)) 50%,
-    transparent 80%);
-  animation:sy-sheen 1.6s var(--sy-ease-sine) infinite}
-[data-theme="dark"] .art-card.busy .art-card-ic::after{background:linear-gradient(100deg,transparent 20%,
-  color-mix(in oklab,var(--sy-p1) 12%,rgba(255,255,255,.06)) 50%,transparent 80%)}
-@keyframes sy-sheen{to{transform:translateX(100%)}}
-.art-card.ready::after{content:"";position:absolute;top:0;bottom:0;left:0;width:60%;pointer-events:none;opacity:0;
-  background:linear-gradient(105deg,transparent,color-mix(in oklab,var(--sy-p4) 26%,transparent) 42%,
-    color-mix(in oklab,var(--sy-p2) 22%,transparent) 58%,transparent);
-  animation:sy-sweep var(--sy-dur-4) var(--sy-ease-sine)}
-@keyframes sy-sweep{from{opacity:1;transform:translateX(-100%)}to{opacity:1;transform:translateX(170%)}}
 
 /* Tiến độ xuất PowerPoint: nhãn nổi ngay dưới nút Tải về (không chen vào hàng nút, các nút không xô lệch khi nó hiện / ẩn). */
 .art-dl-note{position:absolute;top:calc(100% + 6px);right:0;z-index:calc(var(--z-menu) + 1);padding:3px 9px;border-radius:var(--r-pill);background:var(--ds-inv);color:var(--ds-inv-fg);

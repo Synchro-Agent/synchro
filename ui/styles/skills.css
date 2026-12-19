@@ -492,19 +492,11 @@ button.tk-chip.warn:hover{background:color-mix(in srgb,var(--tk-warn) 20%,transp
 html body .pl-row2:hover{background:var(--ds-hover)}
 .modal.settings .pl-top{padding-right:0}
 
-/* Autopilot: chấm trạng thái của từng lần chạy (ui/tasksui.tsx). Đang chạy: một cung ngọc trai 14px quay chậm (1,6s)
-   quanh chỗ của chấm, vẽ ở ::before nên hàng không xê dịch. Có đề xuất chờ duyệt: chấm cam "hỏi trước" có quầng, gợn
-   ra ba lần rồi đứng. Xong mà chưa đọc: dấu tích xanh tự vẽ nét, gợn một lần 800ms. Lỗi: chấm đỏ đứng yên. Chờ Chrome:
-   vòng rỗng (luật ở syn-over bên dưới vì luật màu nền cũ nằm ở lớp đó). */
+/* Autopilot: chấm trạng thái của từng lần chạy (ui/tasksui.tsx). Đang chạy: chấm cam thở (luật chung ở trên, không
+   vòng màu nào quanh chấm). Có đề xuất chờ duyệt: chấm cam "hỏi trước" có quầng, gợn ra ba lần rồi đứng. Xong mà chưa
+   đọc: dấu tích xanh tự vẽ nét, gợn một lần 800ms. Lỗi: chấm đỏ đứng yên. Chờ Chrome: vòng rỗng (luật ở syn-over bên
+   dưới vì luật màu nền cũ nằm ở lớp đó). */
 .tk-list .tk-item .tk-dot{position:relative}
-.tk-list .tk-item .tk-dot.running{background:none;animation:none}
-.tk-list .tk-item .tk-dot.running::before{content:"";position:absolute;inset:-3px;border-radius:50%;
-  background:conic-gradient(from 0deg,transparent 0 30%,color-mix(in oklab,var(--sy-p4) 60%,var(--card)) 55%,
-    color-mix(in oklab,var(--sy-p1) 80%,var(--card)) 80%,var(--sy-p2));
-  -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px));
-  mask:radial-gradient(closest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px));
-  animation:sy-arc 1.6s linear infinite}
-@keyframes sy-arc{to{transform:rotate(1turn)}}
 .tk-list .tk-item .tk-dot.ask{background:var(--ds-ask);
   box-shadow:0 0 0 3px color-mix(in oklab,var(--ds-ask) 16%,transparent)}
 .tk-list .tk-item .tk-dot:is(.ask,:has(>.sy-tick))::after{content:"";position:absolute;inset:0;border-radius:50%;

@@ -3,7 +3,7 @@
 // danh sách việc có đánh dấu, và dòng trạng thái (đang làm gì · bao lâu · bao nhiêu token) — thay cho màn hình trống chỉ có vòng xoay.
 import { useEffect, useState } from "react";
 import * as I from "./icons";
-import { FluidDots, reduced } from "./fluiddots";
+import { FluidDots } from "./fluiddots";
 import { tf, tr, trc, trCx } from "./i18n";
 import { AskCard, type AskStep, type OnAnswer } from "./agentui";
 import { lazyView } from "./lazy";
@@ -146,9 +146,10 @@ function useNow(on: boolean) {
   useEffect(() => { if (!on) return; setNow(serverNow()); const t = setInterval(() => setNow(serverNow()), 1000); return () => clearInterval(t); }, [on]);
   return now;
 }
-// Chấm ngọc trai thở của bước đang chạy: cả câu trả lời chỉ có một vòng quay (quả cầu ở dòng trạng thái), bước đang
-// chạy ở nhóm công cụ và danh sách việc chỉ là một chấm.
-const RunDot = () => <span className="sy-pdot" aria-hidden="true" />;
+// Người dùng chọn giảm chuyển động. Có thể được gọi lúc dựng trên máy chủ (giá trị đầu của useState): ở đó chưa có
+// document, coi như không giảm.
+const reduced = () => typeof document !== "undefined" && (document.documentElement.dataset.motion === "reduced"
+  || matchMedia("(prefers-reduced-motion: reduce)").matches);
 // Dấu tích tự vẽ nét (synchro-ds.css, .sy-tick): pathLength 1 để một độ dài nét dùng cho mọi cỡ.
 export const Tick = () => (
   <svg className="sy-tick" viewBox="0 0 16 16" aria-hidden="true">
@@ -190,7 +191,7 @@ function ToolGroup({ items, all, live, failed, stopped }: {
   return (
     <div className={`wl-tools ${open ? "open" : ""}`}>
       <button className="wl-tools-h" aria-expanded={open} onClick={toggle}>
-        {running ? <RunDot /> : note ? (note.tone === "soft" && !live && !stopped
+        {running ? <Spinner className="wl-spin" /> : note ? (note.tone === "soft" && !live && !stopped
           ? <I.Retry size={13} /> : <I.Alert size={13} />) : null}
         {heads.length > 0 && <span className="wl-clogos">{heads.map((c) => <ConnLogo key={c.name} logo={c.logo} color={c.color} icon={c.icon} site={c.site} name={c.name} size={16} />)}</span>}
         <span data-notr={items.length === 1 ? true : undefined}>{label}</span>
@@ -205,7 +206,7 @@ function ToolGroup({ items, all, live, failed, stopped }: {
           {items.map((x, k) => (
             <div key={x.seq} className={`wl-tool ${x.ok === false && !x.perm ? "bad" : ""}`}
               style={{ "--i": k } as React.CSSProperties}>
-              <span className="wl-ic">{x.ok === undefined ? <RunDot />
+              <span className="wl-ic">{x.ok === undefined ? <Spinner className="wl-spin" />
                 : x.ok ? <Tick /> : x.perm ? <I.Lock size={12} /> : <I.X size={12} />}</span>
               <div><b data-notr>{x.c && <ConnLogo logo={x.c.logo} color={x.c.color} icon={x.c.icon} site={x.c.site} name={x.c.name} size={14} />}{toolLabel(x.label)}</b>{x.at && ((x.end && x.end - x.at >= 1000) || (live && x.ok === undefined)) ? <span className="wl-tsec" data-notr>{secs((x.end ?? now) - x.at)}</span> : null}{x.args && <small data-notr>{tr("Đã gửi")}: {x.args}</small>}{x.sum && <small data-notr>{tr(x.sum)}</small>}</div>
             </div>
@@ -225,7 +226,7 @@ export function PlanCard({ plan, live }: { plan: PlanItem[]; live: boolean }) {
       {plan.map((x, i) => (
         <div key={i} className={`wl-pi ${x.status}`}>
           <span className="wl-pic">{x.status === "completed" ? <Tick /> : x.status === "in_progress"
-            && live ? <RunDot /> : null}</span>
+            && live ? <Spinner className="wl-spin" /> : null}</span>
           <span data-notr>{x.content}</span>
         </div>
       ))}
@@ -377,12 +378,8 @@ export function WorkStatus({ label, since, steps }: { label?: string; since: num
     <div className="wl-status">
       {/* Trình đọc màn hình chỉ đọc khi việc đang làm đổi, không đọc đồng hồ đếm từng giây. */}
       <span className="sr-only" role="status" aria-live="polite">{tr(label || "Đang suy nghĩ…")}</span>
-      {/* Chấm FluidDots cho lúc chờ đầu tiên; có việc cụ thể (nhãn, bước) thì quả cầu ngọc trai thay vào. */}
-      {label || steps > 0 ? <span className="sy-orb" aria-hidden="true" /> : <FluidDots size={14} />}
-      <span className="wl-st-t" key={label} aria-hidden="true">{tr(label || "Đang suy nghĩ…")}
-        {/* Vệt sáng lướt qua nhãn (synchro-ds.css, .sy-shine): bản sao màu ngọc trai nhìn qua một khe trượt. Bản sao là
-            chữ của lớp giả (data-t), không phải nút chữ, nên chữ của nhãn vẫn chỉ có một lần. */}
-        <span className="sy-shine" data-t={tr(label || "Đang suy nghĩ…")} /></span>
+      <FluidDots size={14} />
+      <span className="wl-st-t" key={label} aria-hidden="true">{tr(label || "Đang suy nghĩ…")}</span>
       <span className="wl-st-m" aria-hidden="true">{dur(now - since)}{steps > 0 ? ` · ${tf("{n} bước", { n: steps })}` : ""}</span>
     </div>
   );

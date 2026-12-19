@@ -485,8 +485,8 @@ export const ChatThread = memo(function ChatThread({ busy, copied, speaking, mod
     ro.observe(d);
     return () => { ro.disconnect(); host.style.removeProperty("--dock-h"); };
   }, [dockEl]);
-  // Quầng dưới ô soạn tin (synchro-ds.css, .hz-pulse): thở khi câu trả lời đang chạy, sáng lên một lần khi vừa xong
-  // trọn vẹn (không lỗi, không bị dừng). Mở đoạn chat cũ hay chuyển sang đoạn khác không phải là vừa xong. Ghi thẳng
+  // Trạng thái câu trả lời cho phông nền (ui/backdrop/page.ts đọc .dock[data-state]): đang chạy, vừa xong trọn vẹn
+  // (không lỗi, không bị dừng). Mở đoạn chat cũ hay chuyển sang đoạn khác không phải là vừa xong. Ghi thẳng
   // vào khối soạn tin như data-narrow, không vẽ lại cả đoạn chat.
   const ranIn = useRef<number | null>(null);
   const lastDone = chat?.msgs.at(-1)?.done;
