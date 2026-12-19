@@ -74,7 +74,7 @@ async function runGL(kind: string, mod: VariantModule, fallback: () => void): Pr
   const canvas = document.createElement("canvas");
   canvas.className = "sy-bd"; canvas.setAttribute("aria-hidden", "true");
   const gl = makeGL(canvas);
-  if (!gl) throw new Error("không có WebGL2");
+  if (!gl) throw new Error("webgl2 unavailable");
   let V: Variant = await mod.create(gl);
   document.body.prepend(canvas);
   const E: Ev = pageEvents();
