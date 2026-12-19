@@ -11,7 +11,9 @@ import { createRequire } from "node:module";
 const B = process.env.BASE ?? "http://localhost:3200";
 const OUT = process.env.AUDIT_OUT ?? (await import("node:os")).tmpdir() + "/synchro-ui/audit/";
 mkdirSync(OUT, { recursive: true });
-const PROF = (await import("node:os")).tmpdir() + "/synchro-ui/chrome-prof-audit";
+// Cổng DevTools (CDP_PORT, như popovers.mjs): chạy song song với bộ kiểm khác hay khi cổng mặc định đang bận.
+const CDP_PORT = Number(process.env.CDP_PORT ?? 9339);
+const PROF = (await import("node:os")).tmpdir() + "/synchro-ui/chrome-prof-audit" + (CDP_PORT === 9339 ? "" : "-" + CDP_PORT);
 const THEMES = process.argv[2] ? [process.argv[2]] : ["light", "dark"];
 const SIZES = process.argv[3] ? [process.argv[3]] : ["desktop", "tablet", "mobile"];
 // Khung nhìn từng cỡ: 1440 / 768 / 390px (B1.14). Máy tính bảng không giả lập cảm ứng: đúng khoảng 761–860px của máy tính có cửa sổ hẹp.
@@ -333,8 +335,8 @@ for (const theme of THEMES) for (const size of SIZES) {
   if (!VIEW[size]) throw new Error("cỡ màn hình lạ: " + size);
   const mobile = size === "mobile", tablet = size === "tablet";
   const chrome = spawn(process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    ["--headless=new", "--remote-debugging-port=9339", `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
-  let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch("http://127.0.0.1:9339/json/version").then((r) => r.json()).catch(() => null); }
+    ["--headless=new", `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
+  let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP_PORT}/json/version`).then((r) => r.json()).catch(() => null); }
   const ws = new WebSocket(ver.webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener("open", r));
   let seq = 0; const waits = new Map(), errs = [];
@@ -517,11 +519,11 @@ for (const theme of THEMES) for (const size of SIZES) {
     await P("Input.dispatchMouseEvent", { type: "mouseReleased", x: VIEW.tablet.width - 24, y: VIEW.tablet.height / 2, button: "left", clickCount: 1 }); await sleep(500);
   });
   console.log(`  · tác vụ chặn giao diện lâu nhất (sau khi tải trang): ${lagMax}ms${lagAt ? ` (${lagAt})` : ""}`);
-  // Chờ Chrome của vòng này thoát hẳn: vòng sau mở Chrome mới cùng cổng 9339; Chrome cũ còn giữ cổng thì vòng sau gắn nhầm vào nó
+  // Chờ Chrome của vòng này thoát hẳn: vòng sau mở Chrome mới cùng cổng CDP_PORT; Chrome cũ còn giữ cổng thì vòng sau gắn nhầm vào nó
   // (còn phiên đăng nhập → bước "đăng nhập" không thấy màn đăng nhập).
   ws.close();
   await new Promise((ok) => { if (chrome.exitCode !== null) return ok(); chrome.once("exit", ok); chrome.kill(); setTimeout(() => { chrome.kill("SIGKILL"); ok(); }, 5000); });
-  for (let i = 0; i < 25 && (await fetch("http://127.0.0.1:9339/json/version").then(() => true).catch(() => false)); i++) await sleep(200);
+  for (let i = 0; i < 25 && (await fetch(`http://127.0.0.1:${CDP_PORT}/json/version`).then(() => true).catch(() => false)); i++) await sleep(200);
 }
 
 // Giao diện điện thoại đang tạm dừng theo quyết định của chủ dự án: vẫn soát và in ra để làm sau, nhưng không chặn deploy.
