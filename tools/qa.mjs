@@ -22,6 +22,7 @@ const SUITES = [
   ["Một ca cho mỗi lỗi U2–U14 (390/768/1440px), giao diện sáng", "tests/ui/u-bugs.mjs", { THEME: "light" }],
   ["Một ca cho mỗi lỗi U2–U14 (390/768/1440px), giao diện tối", "tests/ui/u-bugs.mjs", { THEME: "dark" }],
   ["Menu, bảng nổi, gợi ý, vòng Mức dùng", "tests/ui/popovers.mjs"],
+  ["Phông nền: không kính trên phông, bản tĩnh dưới thanh bên, dừng đúng lúc, Cài đặt, dự phòng", "tests/ui/backdrop.mjs"],
   ["Chữ gõ dở không mất khi đổi mục, Speech, ảnh đại diện, đường dẫn xác minh hết hạn", "tests/ui/drafts.mjs"],
   ["Lượt chat: tải lại giữa lượt, tin chờ, tệp đang tải, hai thiết bị, duyệt công cụ", "tests/ui/chat-lifecycle.mjs"],
   ["Tệp đã gửi: xem, tải về sau khi tải lại trang; ảnh trùng tên", "tests/ui/chat-files.mjs"],
