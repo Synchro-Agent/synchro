@@ -22,6 +22,8 @@ const POLL_MS = 40;
 // Chỉ chuyển cảnh khi người dùng vừa bấm / gõ trong khoảng này. Đổi không gian do app tự làm (mở app theo đường dẫn,
 // nạp xong đoạn chat, nút lùi của trình duyệt) thì đổi ngay: trong lúc chuyển cảnh trang không nhận cú bấm nào.
 const GESTURE_MS = 1000;
+// Phần tử nhận tiêu điểm khi bấm chuột.
+const FOCUSABLE = "input,textarea,select,button,a[href],[tabindex],[contenteditable=''],[contenteditable='true']";
 
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const ms = (name: string, fallback: number) => {
@@ -204,18 +206,26 @@ function installSpaces(): () => void {
   const down = (e: PointerEvent) => { px = e.clientX; py = e.clientY; at = performance.now(); };
   const key = () => { typed = performance.now(); };
   // Trong lúc chuyển cảnh Chrome dồn mọi cú bấm về <html> (lớp ảnh chụp phủ cả màn hình, pointer-events: none trên
-  // ::view-transition không đổi được): bấm Dự án rồi bấm ngay Autopilot thì cú bấm thứ hai mất. Bỏ cảnh đang chạy rồi
-  // bấm lại đúng chỗ đó trên trang thật.
+  // ::view-transition không đổi được): bấm Dự án rồi bấm ngay Autopilot thì cú bấm thứ hai mất, bấm vào ô soạn tin
+  // của trang vừa mở thì ô không nhận tiêu điểm. Bỏ cảnh đang chạy rồi bấm lại đúng chỗ đó trên trang thật, đủ chuỗi
+  // nhấn / nhả như chuột thật; sự kiện tự tạo không đặt tiêu điểm nên đặt tay, trừ khi phần tử chặn mousedown để giữ
+  // tiêu điểm.
   const lost = (e: MouseEvent) => {
     const vt = active;
-    if (!vt || e.target !== root || !e.isTrusted) return;
+    if (!vt || e.target !== root || !e.isTrusted || e.button !== 0) return;
     const x = e.clientX, y = e.clientY;
     const redo = () => {
       const el = document.elementFromPoint(x, y);
-      if (el && el !== root) {
-        const init = { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y };
-        el.dispatchEvent(new MouseEvent("click", init));
+      if (!el || el === root) return;
+      const init = { bubbles: true, cancelable: true, composed: true, view: window, clientX: x, clientY: y, button: 0 };
+      const ptr = { ...init, pointerId: 1, pointerType: "mouse", isPrimary: true };
+      el.dispatchEvent(new PointerEvent("pointerdown", ptr));
+      if (el.dispatchEvent(new MouseEvent("mousedown", init))) {
+        el.closest<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true });
       }
+      el.dispatchEvent(new PointerEvent("pointerup", ptr));
+      el.dispatchEvent(new MouseEvent("mouseup", init));
+      el.dispatchEvent(new MouseEvent("click", init));
     };
     vt.skipTransition();
     void vt.finished.then(redo, redo);
