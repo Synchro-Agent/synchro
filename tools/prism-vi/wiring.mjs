@@ -181,6 +181,13 @@ export function wiring(UP) {
   ]) dup(f, needle);
   add("ui-runtime.js", after("low.match(/^(en|ja|ko|es|fr|de|tr", "|vi"));
   add("src/runtime/home-studio-expand.js", after("low.match(/^(ja|ko|es|fr|de|tr", "|vi"));
+  // Bảng dự phòng của Home Studio: lời chào, nhãn hạn mức và ghi chú lịch sử chỉ có ở bảng này (không bảng ngôn ngữ
+  // nào có khóa quotaLow…), nên thiếu hàng vi thì các chữ đó hiện tiếng Anh. Cột trống như hàng tr: dùng mặc định.
+  add("home-studio-panel.js", after("|Toplamların sürekliliğini korumak için silinen ve arşivlenen oturumların"
+    + " kullanımını içerir", "\nvi|tác tử con|token||vào|ra|Hạn mức thấp|Sắp cạn|Dư dả|Tiếp theo làm gì|||Tất cả"
+    + "|Hiện tại"
+    + "|Đang hoạt động|Lịch sử|Chỉ trên máy|Chỉ đếm các phiên lưu trên máy (không gồm đám mây)"
+    + "|Gồm cả mức dùng của các phiên đã xóa và đã lưu trữ để tổng số liền mạch"));
   add("vendor/context-guard/context-guard-i18n.js", after("    de: 7,\n    tr: 8,\n", "    vi: 9,\n"));
 
   // Danh sách ngôn ngữ.

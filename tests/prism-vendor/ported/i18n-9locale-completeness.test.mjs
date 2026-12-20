@@ -1,5 +1,7 @@
 // Ported by Synchro on 2026-12-12 from upstream test/i18n-9locale-completeness.test.mjs (Obsidian Prism, GPL-3.0-only): Vietnamese (vi)
-// added as the tenth language, the same way the Turkish checks are written (GPL-3.0 section 5a).
+// added as the tenth language, the same way the Turkish checks are written; the Ch12 budget raised by the 1,324 B the
+// vi strings add to the homeStudio payload (74,167 B here vs 72,843 B on upstream f7568ce, language auto; 2026-12-20)
+// (GPL-3.0 section 5a).
 // 前端 UI 9 语种全量完备性与非 CJK 零汉字泄漏回归测试
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -456,7 +458,7 @@ test('P0-3: usage-core.js covers all 9 locales including tr with 0 CJK in non-CJ
   assert.ok(usageCore.aggregateUsageRollup(sampleRecs, 'all', 0.01, 'vi', new Date(nowMs)).funBook.includes('lượng token'));
 
   const ch12 = cdp.buildHomeStudioChannelExpression({ language: 'tr' }, { noDiskCache: true });
-  assert.ok(Buffer.byteLength(ch12, 'utf8') <= 73728, `Ch12 homeStudio exceeded 73,728 B: ${Buffer.byteLength(ch12, 'utf8')}`);
+  assert.ok(Buffer.byteLength(ch12, 'utf8') <= 75052, `Ch12 homeStudio exceeded 75,052 B: ${Buffer.byteLength(ch12, 'utf8')}`);
 });
 
 // ── P0-4: sidebar-client.js + sidebar-i18n.json + Ch3 全 9 语独立切换不掉简中 ──

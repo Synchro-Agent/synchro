@@ -1,7 +1,8 @@
 // Ported by Synchro on 2026-12-12 from upstream test/home-studio-expand.test.mjs (Obsidian Prism, GPL-3.0-only):
 // Vietnamese (vi) added as the tenth language, the same way the Turkish checks are written, and the Ch12 budget raised
-// by exactly the bytes the vi strings add to the shared homeStudio payload (73,301 B - 72,843 B = 458 B, measured with
-// language auto on this tree and on upstream f7568ce) (GPL-3.0 section 5a).
+// by exactly the bytes the vi strings add to the shared homeStudio payload (74,167 B - 72,843 B = 1,324 B, measured
+// with language auto on this tree and on upstream f7568ce; updated 2026-12-20 when the Home Studio fallback table got
+// its vi row) (GPL-3.0 section 5a).
 // Home Studio 可记忆双栏展开模式 + 300Hz GPU 动效 + 9 语与额度阵营色回归测试
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -708,19 +709,19 @@ test('Ch12 homeStudio tracks language in cfgSig & expression hash, hot-reloads n
   assert.equal(spec.cfgSig({ homeLayout: 'classic', language: 'zh-CN' }), 'off');
   assert.equal(new Set([sigEn, sigZh, sigJa, sigAuto]).size, 4, 'homeStudio cfgSig must vary with language');
 
-  // All 11 locales (including auto with dual-slice fallback) must remain <= 73,728 B (72 KB) plus the 458 B of vi
+  // All 11 locales (including auto with dual-slice fallback) must remain <= 73,728 B (72 KB) plus the 1,324 B of vi
   const hashes = new Map();
   for (const loc of ['auto', 'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr', 'vi']) {
     const expr = cdp.buildHomeStudioChannelExpression({ ...cdp.DEFAULT_CONFIG, homeLayout: 'studio', language: loc }, { noDiskCache: true });
     const bytes = Buffer.byteLength(expr, 'utf8');
-    assert.ok(bytes > 0 && bytes <= 74_186, `homeStudio (${loc}) must be <= 74,186 B, got ${bytes} B`);
+    assert.ok(bytes > 0 && bytes <= 75_052, `homeStudio (${loc}) must be <= 75,052 B, got ${bytes} B`);
     const hm = /^\/\*#h:([A-Za-z0-9._-]+)\*\//.exec(expr);
     assert.ok(hm && hm[1], `homeStudio (${loc}) must carry /*#h:...*/ header`);
     hashes.set(loc, hm[1]);
   }
   assert.equal(new Set([hashes.get('en'), hashes.get('zh-CN'), hashes.get('ja')]).size, 3, 'Switching language must change Ch12 expression hash');
 
-  // Non-English auto mode must include both resolved locale and en fallback slice while staying <= 74,186 B across all 10 locales
+  // Non-English auto mode must include both resolved locale and en fallback slice while staying <= 75,052 B across all 10 locales
   const { createStudioChannelBuilders } = require(path.join(ROOT, 'src', 'channels', 'builders-studio.cjs'));
   for (const sysLoc of ['zh-CN', 'zh-TW', 'en-US', 'ja-JP', 'ko-KR', 'es-ES', 'fr-FR', 'de-DE', 'tr-TR', 'vi-VN']) {
     const autoBuilders = createStudioChannelBuilders({
@@ -734,7 +735,7 @@ test('Ch12 homeStudio tracks language in cfgSig & expression hash, hot-reloads n
     });
     const autoExpr = autoBuilders.buildHomeStudioChannelExpression({ homeLayout: 'studio', language: 'auto' });
     const autoBytes = Buffer.byteLength(autoExpr, 'utf8');
-    assert.ok(autoBytes <= 74_186, `auto (${sysLoc}) must be <= 74,186 B, got ${autoBytes} B`);
+    assert.ok(autoBytes <= 75_052, `auto (${sysLoc}) must be <= 75,052 B, got ${autoBytes} B`);
     if (sysLoc === 'ja-JP') {
       const sbAuto = {
         document: { documentElement: { removeAttribute() {} }, getElementById: () => null, querySelectorAll: () => [] },

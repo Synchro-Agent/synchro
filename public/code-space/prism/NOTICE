@@ -86,6 +86,7 @@ line saying so (JSON files cannot carry comments and are listed here only).
 
 Modified files:
   - context-menu-btw.js
+  - home-studio-panel.js
   - host-workbench-enhancer.js
   - i18n-core.js
   - i18n-locales.js
