@@ -21,7 +21,17 @@ const clsLog = [];
 const { cookie, uid } = await login(B);
 // Một đoạn chat có tin trên máy chủ (để dựng đoạn chat "đang tải từ máy chủ"): luôn là đoạn chat ngắn của riêng bộ này (cùng đường đồng bộ
 // của app), không lấy một đoạn chat bất kỳ còn trên máy giả lập: đoạn chat dài thì mở ra cuộn xuống cuối, tin đầu nằm trên mép màn hình.
-const findSrv = async (id) => (await (await fetch(B + "/api/chats?since=0", { headers: { cookie } })).json()).items.filter((i) => i.kind === "chat" && !i.deleted && i.id === String(id)).map((i) => JSON.parse(i.data))[0];
+// Đọc theo trang như app (ui/chatsync.ts): máy giả lập chạy lâu có hơn 2.000 mục (kể cả đoạn chat
+// đã xóa), đoạn chat vừa đưa lên nằm ở trang sau, chỉ đọc trang đầu thì tưởng là chưa lưu được.
+const findSrv = async (id) => {
+  for (let since = 0, i = 0; i < 50; i++) {
+    const j = await (await fetch(`${B}/api/chats?since=${since}`, { headers: { cookie } })).json();
+    const hit = j.items.find((x) => x.kind === "chat" && !x.deleted && x.id === String(id));
+    if (hit) return JSON.parse(hit.data);
+    if (!j.more) return undefined;
+    since = j.next;
+  }
+};
 let srv = null, srvId = 0;
 {
   const id = Date.now() - 86_400_000; srvId = id;
