@@ -2,6 +2,7 @@
 // terminal sẽ thấy, rồi cho biết cần bấm phím gì. CLI chỉ vẽ lại vài ô khi con trỏ đổi dòng, nên nối các chữ đã in ra
 // không cho biết mục nào đang được chọn. Nhận menu theo cấu trúc chứ không theo câu chữ: hãng đổi lời ở bản sau vẫn
 // đăng nhập được. Toàn hàm thuần, không đụng tiến trình nào.
+import "server-only";
 
 const ROWS = 50; // khớp với cli_runtime.ts: stty rows 50
 const TOKEN = new RegExp([
