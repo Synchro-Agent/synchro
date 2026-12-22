@@ -24,7 +24,18 @@ export type DeskStatus = {
   shell?: DeskShell;
 };
 // secrets: người dùng đã cho Synchro thấy tệp bí mật (.env, khóa) trong thư mục (mặc định không).
-export type FolderChip = { id: string; name: string; path: string; mode: "ro" | "rw"; secrets?: boolean };
+// tree: phiên đang làm trong bản làm việc riêng (git worktree) tách từ thư mục from, trên nhánh branch.
+export type FolderChip = {
+  id: string; name: string; path: string; mode: "ro" | "rw"; secrets?: boolean;
+  tree?: { branch: string; from: string };
+};
+// Phiên Levitate trên thư mục của máy: số tệp và số dòng khác với bản người dùng đã đồng ý. Nội dung không bao giờ đi
+// qua trang: xem từng dòng, giữ hay bỏ chỉ ở khung Thay đổi của app. git: thư mục là repo git (tách bản riêng được).
+// error: chưa theo dõi được (thư mục quá lớn, máy chưa có git…).
+export type DeskCode = {
+  folder: FolderChip | null; git: boolean; branch: string; files: number; add: number; del: number; error?: string;
+};
+export type DeskTreeResult = { done: boolean; left?: number; files?: number; clash?: string[]; kept?: string | null };
 // Bản quét một thư mục đã kết nối (trang gửi lên máy chủ trước mỗi lượt): tên tệp, cỡ, mốc sửa, không có nội dung.
 // skipped: số mục bỏ qua (liên kết tượng trưng, tệp bí mật chưa cho phép, không đọc được). error: thư mục không còn
 // (bị xóa, đổi tên, ổ ngoài đã rút).
@@ -175,6 +186,13 @@ export interface SynchroDesktopWebApi {
   revealFolder?(chat: string, id: string): Promise<void>;
   /** Cho thấy tệp bí mật trong thư mục: bật cần người dùng bấm trong hộp gốc (false khi họ bấm Hủy); tắt thì ngay. */
   setFolderSecrets?(chat: string, id: string, on: boolean): Promise<boolean>;
+  /** Phiên Levitate (khóa code-<mã>) làm trên thư mục của máy. Bản app cũ hơn không có. */
+  code?: {
+    status(chat: string): Promise<DeskCode>;
+    onChange(cb: (chat: string, s: DeskCode) => void): () => void;
+    /** on: tách bản làm việc riêng. merge, drop: nhập về, bỏ; hỏi bằng hộp gốc trước (done false khi bấm Hủy). */
+    tree(chat: string, op: "on" | "merge" | "drop"): Promise<DeskTreeResult>;
+  };
   plugins(chat: string): Promise<DeskPlugin[]>;
   setPlugin(chat: string, id: string, on: boolean): Promise<void>;
   /** Chụp vùng màn hình do người dùng tự chọn (screencapture -i), trả về như một tệp đính kèm. */

@@ -86,6 +86,8 @@ export interface AgentHandle {
   resume(g: LocalGesture): void;
   tools: ToolRegistry;
   grants: GrantStore;
+  /** Đoạn chat (phiên) trang vừa mở: theo dõi thay đổi trong thư mục của đúng phiên đó. */
+  view(chat: string | null): void;
   loginEnv(): Promise<NodeJS.ProcessEnv>;
   // Tín hiệu hủy chung: hủy khi tạm dừng, khóa máy, đổi tài khoản.
   haltSignal(): AbortSignal;

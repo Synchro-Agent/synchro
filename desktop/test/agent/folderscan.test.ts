@@ -13,7 +13,7 @@ import { FolderScanner } from "../../src/agent/fs/scan";
 import { Grants } from "../../src/agent/grants";
 import { grant, testCore, tmpDir } from "./helpers";
 
-const OPTS = { key: () => "khóa-thử", protect: [] as string[] };
+const OPTS = { key: () => "khóa-thử", protect: [] as string[], trees: "/khong-co" };
 const write = (p: string, s: string) => {
   fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, s);

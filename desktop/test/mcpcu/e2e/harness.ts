@@ -56,6 +56,7 @@ function ctx(e: CallEnvelope): ToolCtx {
 }
 
 const agent: AgentHandle = {
+  view: () => {},
   snapshot: () => state,
   onState: (cb) => {
     stateCbs.add(cb);

@@ -21,6 +21,7 @@ import { Core, deviceName } from "./core";
 import { loginEnv } from "./loginenv";
 import { screenLockedNow } from "./screenlock";
 import { bridgeEn } from "../i18n/bridge";
+import { registerCodeChannels } from "../code/channels";
 import { isChatId, isCodeKey, isDraftKey } from "../chatkeys";
 import type { Mode } from "./policy";
 import type { Transport } from "./shell/ptyclient";
@@ -232,6 +233,7 @@ export function createAgent(h: ShellHooks): AgentExtra {
 
   registerChannels(h, core);
   registerFolderChannels(h, core);
+  registerCodeChannels(h, core);
   registerPanels(h);
 
   const policyView = () => ({
@@ -295,6 +297,7 @@ export function createAgent(h: ShellHooks): AgentExtra {
     resume: (g) => {
       core.pause.resume(g);
     },
+    view: (chat) => core.code.follow(chat),
     tools: core.registry,
     grants: core.grants,
     loginEnv: () => loginEnv(),
@@ -319,6 +322,13 @@ function registerPanels(h: ShellHooks) {
     icon: "folder",
     url: "app://local/panels/files/index.html",
     order: 20,
+  });
+  h.panels.register({
+    id: "diff",
+    title: tr("Thay đổi"),
+    icon: "diff",
+    url: "app://local/panels/diff/index.html",
+    order: 15,
   });
 }
 

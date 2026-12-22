@@ -138,6 +138,11 @@ export class Changes {
     });
   }
 
+  /** Đồng ý luôn một loạt tệp (phần vừa nhập về từ bản làm việc riêng, người dùng đã xem ở đó). */
+  async keepAll(t: Target, files: string[]): Promise<void> {
+    const open = new Set((await this.list(t)).map((f) => f.path));
+    for (const f of files) if (open.has(f)) await this.keep(t, f);
+  }
   /** Giữ: phần này thành bản đã đồng ý. Không có file: giữ hết; không có hunk: giữ cả tệp. Đĩa không đổi. */
   keep(t: Target, file?: string, hunk?: string): Promise<void> {
     return this.lanes.run(this.store(t), async () => {

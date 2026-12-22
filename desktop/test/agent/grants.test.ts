@@ -7,7 +7,7 @@ import type { PickedPath } from "../../src/contracts";
 import { Grants } from "../../src/agent/grants";
 import { tmpDir } from "./helpers";
 
-const OPTS = { key: () => "khóa-thử", protect: [] as string[] };
+const OPTS = { key: () => "khóa-thử", protect: [] as string[], trees: "/khong-co" };
 
 test("PickedPath giả (đúng trường, không qua hộp chọn) bị từ chối", async () => {
   const g = new Grants(path.join(tmpDir("g"), "grants.json"), OPTS);

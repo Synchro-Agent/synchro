@@ -53,11 +53,12 @@ export class Worktrees {
     return { tree, root, left: st.split("\0").filter(Boolean).length };
   }
 
-  /** Số tệp khác với lúc tách (cả phần đã commit và chưa commit). */
-  async count(t: Tree): Promise<number> {
-    await this.commit(t);
-    const out = await this.git.text(["diff", "--name-only", "-z", "--no-renames", t.base, "HEAD"], { cwd: t.dir });
-    return out.split("\0").filter(Boolean).length;
+  /** Các tệp khác với lúc tách (cả phần đã commit và chưa commit), đường dẫn tính từ gốc repo. */
+  async paths(t: Tree): Promise<string[]> {
+    await this.git.text(["add", "-A"], { cwd: t.dir });
+    const out = await this.git.text(["diff", "--cached", "--name-only", "-z", "--no-renames", t.base],
+      { cwd: t.dir });
+    return out.split("\0").filter(Boolean);
   }
   /** Commit phần đang dở vào nhánh của phiên; repo chưa khai tên và email thì dùng tên Synchro cho riêng commit này. */
   private async commit(t: Tree): Promise<void> {
@@ -73,12 +74,12 @@ export class Worktrees {
    * Đưa thay đổi của phiên vào thư mục gốc (chưa commit). Có tệp không khớp (người dùng đã sửa cùng chỗ) thì liệt kê
    * và không đụng gì. kept: nhánh được giữ lại vì trong đó có commit riêng.
    */
-  async merge(t: Tree): Promise<{ files: number; clash: string[]; kept: string | null }> {
+  async merge(t: Tree): Promise<{ files: string[]; clash: string[]; kept: string | null }> {
     const own = (await this.git.text(["rev-list", "--count", `${t.base}..HEAD`], { cwd: t.dir })).trim() !== "0";
-    const files = await this.count(t);
-    if (files) {
+    const files = await this.paths(t);
+    if (files.length) {
       const patch = (await this.git.run(["diff", "--binary", "--no-renames", "--no-ext-diff", "--no-textconv",
-        "--full-index", t.base, "HEAD"], { cwd: t.dir })).out;
+        "--full-index", "--cached", t.base], { cwd: t.dir })).out;
       const args = ["apply", "--whitespace=nowarn"];
       const test = await this.git.run([...args, "--check", "-"], { cwd: t.top, input: patch });
       if (test.code) {

@@ -487,6 +487,7 @@ class Shell {
         this.view = { chat };
         // Khung Terminal, Tệp, Thay đổi đi theo đoạn chat (phiên) đang mở ở trang.
         for (const v of PANEL_VIEWS) ipc.send(v, "panel:view", { chat });
+        this.agent.view(chat);
       }
       if ((p.lang === "vi" || p.lang === "en") && !this.prefs.get().lang) setLang(p.lang);
       // Giao diện có một chủ: Cài đặt → Chung khi người dùng chọn Sáng / Tối ở đó, còn lại theo trang web.

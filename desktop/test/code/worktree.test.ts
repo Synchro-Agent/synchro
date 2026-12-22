@@ -46,7 +46,7 @@ test("tách, sửa, nhập về: thay đổi vào thư mục gốc và chưa com
   fs.writeFileSync(path.join(root, "mới.txt"), "mới\n");
   assert.equal(read(repo, "a.txt"), "1\n2\n3\n", "thư mục gốc chưa đổi");
   const r = await w.merge(tree);
-  assert.deepEqual(r, { files: 2, clash: [], kept: null });
+  assert.deepEqual({ ...r, files: r.files.length }, { files: 2, clash: [], kept: null });
   assert.equal(read(repo, "a.txt"), "1\nHAI\n3\n");
   assert.equal(read(repo, "mới.txt"), "mới\n");
   assert.equal(read(repo, "nháp.txt"), "đang dở\n");

@@ -147,7 +147,7 @@ test("grants.json: sửa tay thì bỏ hết; tệp ký đúng mà chứa gốc 
   const dir = tmpDir("gj");
   const file = path.join(dir, "grants.json");
   const key = "khóa-thử";
-  const o = { key: () => key, protect: [] as string[] };
+  const o = { key: () => key, protect: [] as string[], trees: "/khong-co" };
   const g = new Grants(file, o);
   const proj = tmpDir("p");
   await g.add(pickedPath(proj), "c1", "rw", "chat");

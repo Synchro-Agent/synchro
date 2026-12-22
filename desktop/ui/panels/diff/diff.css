@@ -1,0 +1,55 @@
+/* Khung Thay đổi: danh sách tệp, từng đoạn thêm / bớt, nút Giữ và Bỏ. Màu lấy từ approval/base.css (sáng / tối). */
+@font-face{font-family:"Be Vietnam Pro";src:url(/_shared/fonts/BeVietnamPro-Regular.woff2) format("woff2");
+  font-weight:400;font-display:swap}
+@font-face{font-family:"Be Vietnam Pro";src:url(/_shared/fonts/BeVietnamPro-Medium.woff2) format("woff2");
+  font-weight:500;font-display:swap}
+:root{--font-sans:"Be Vietnam Pro",-apple-system,BlinkMacSystemFont,sans-serif}
+.df{padding:0 0 24px;min-height:100%}
+.df-bar{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:6px;min-height:46px;padding:8px 12px;
+  background:var(--bg);border-bottom:.5px solid var(--border)}
+.df-sum{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;font-weight:500;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.df-add{color:var(--ok);font-variant-numeric:tabular-nums;font-weight:400}
+.df-del{color:var(--danger);font-variant-numeric:tabular-nums;font-weight:400}
+.df .btn{flex:none;height:26px;padding:0 11px;font-size:var(--fs-2);line-height:1;transition:background .15s}
+.df .btn.dark:hover{background:color-mix(in srgb,var(--accent) 84%,var(--bg))}
+.df .btn.quiet{border-color:transparent;color:var(--text-2)}
+.df-where{display:flex;align-items:center;gap:6px;padding:8px 12px 2px;color:var(--text-3);font-size:var(--fs-2);
+  min-width:0}
+.df-where svg{flex:none}
+.df-file{border-bottom:.5px solid var(--border)}
+.df-row{display:flex;align-items:center;gap:6px;padding:5px 12px 5px 6px;min-height:38px}
+.df-row:hover{background:var(--hover)}
+.df-open{flex:1;min-width:0;display:flex;align-items:center;gap:6px;height:28px;padding:0 4px;border:0;background:none;
+  text-align:left;border-radius:var(--r-2)}
+.df-open svg{flex:none;color:var(--text-3);transition:transform .15s}
+.df-open[aria-expanded="true"] svg{transform:rotate(90deg)}
+/* Đường dẫn dài: giữ tên tệp, rút phần thư mục. */
+.df-dir{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-3)}
+.df-name{flex:0 1 auto;min-width:3em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.df-num{flex:none;display:flex;gap:5px;font-size:var(--fs-1)}
+.df-tag{flex:none;font-size:var(--fs-1);color:var(--text-3)}
+.df-hunk{margin:0 0 8px;border-top:.5px solid var(--border)}
+.df-hh{display:flex;align-items:center;gap:6px;padding:4px 12px;color:var(--text-3);font-size:var(--fs-1);
+  background:var(--card)}
+.df-hh span{flex:1;min-width:0}
+.df-code{margin:0;overflow-x:auto;font:var(--fs-1)/1.6 var(--font-mono)}
+.df-code>div{width:max-content;min-width:100%;padding:0 12px;white-space:pre;tab-size:4}
+.df-code .a{background:color-mix(in srgb,var(--ok) 15%,transparent)}
+.df-code .d{background:color-mix(in srgb,var(--danger) 13%,transparent)}
+.df-code .n{color:var(--text-3)}
+.df-note{padding:8px 12px 12px 34px;color:var(--text-3);font-size:var(--fs-2)}
+.df-empty{padding:56px 28px;text-align:center;color:var(--text-3)}
+.df-empty b{display:block;margin:10px 0 4px;color:var(--text);font-weight:500}
+.df-points{margin:16px 12px 0;border:.5px solid var(--border);border-radius:var(--r-3)}
+.df-points summary{padding:9px 12px;cursor:pointer;color:var(--text-2)}
+.df-points .row{padding:6px 12px;border-top:.5px solid var(--border);border-bottom:0}
+.df-points time{flex:none;color:var(--text-3);font-variant-numeric:tabular-nums}
+.df-undo{position:fixed;left:12px;right:12px;bottom:12px;z-index:4;display:flex;align-items:center;gap:8px;
+  max-width:420px;margin:0 auto;padding:7px 8px 7px 14px;border-radius:var(--r-3);background:var(--card);
+  border:.5px solid var(--border-strong);box-shadow:0 6px 24px rgba(0,0,0,.14)}
+.df-undo span{flex:1;min-width:0}
+.df-err{padding:8px 12px;color:var(--danger)}
+.df-err:empty{display:none}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--text-2);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){.df *{transition:none!important}}
