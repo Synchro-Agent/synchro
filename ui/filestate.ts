@@ -68,7 +68,8 @@ const LINES_RE = /\.(txt|md|markdown|mdx|log|js|jsx|ts|tsx|mjs|cjs|py|rb|go|rs|j
 async function pdfThumb(f: File): Promise<string | undefined> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+  const task = pdfjs.getDocument({ data: new Uint8Array(await f.arrayBuffer()) });
+  const doc = await task.promise;
   const pg = await doc.getPage(1);
   const v0 = pg.getViewport({ scale: 1 });
   const vp = pg.getViewport({ scale: 240 / Math.max(v0.width, v0.height) });
@@ -77,7 +78,7 @@ async function pdfThumb(f: File): Promise<string | undefined> {
   const ctx = c.getContext("2d")!;
   ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
   await pg.render({ canvasContext: ctx, viewport: vp, canvas: c } as Parameters<typeof pg.render>[0]).promise;
-  doc.destroy();
+  void task.destroy();
   return c.toDataURL("image/jpeg", 0.85);
 }
 
