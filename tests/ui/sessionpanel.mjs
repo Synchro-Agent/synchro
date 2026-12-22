@@ -136,6 +136,16 @@ try {
   await sleep(300);
   await t.click(wb("more"));
   ok(await t.until(seen(row(".wb-menu .menu-item", "Bỏ ghim"))), "Ghim từ menu có tác dụng");
+  // Khung Gắn thẻ dùng chung trạng thái giữa menu Tùy chọn và menu ⋮ của thanh bên: mở ở đâu trang cũng vẽ được.
+  await t.click(row(".wb-menu .menu-item", "Gắn thẻ"));
+  ok(await t.until(seen(`document.querySelector(".wb-menu .menu input")`)), "Tùy chọn › Gắn thẻ mở khung chọn thẻ");
+  await t.key("Escape", 27);
+  await t.key("Escape", 27);
+  await t.click(`document.querySelector(".chat-wrap .dots")`);
+  await t.click(row(".chat-wrap .menu-item", "Gắn thẻ"));
+  ok(await t.until(seen(`document.querySelector(".chat-wrap .menu input")`)) && await t.ev(seen(wb("more"))),
+    "thanh bên › ⋮ › Gắn thẻ mở khung chọn thẻ, trang còn nguyên");
+  await t.key("Escape", 27);
   await t.key("Escape", 27);
 
   for (const [w, h] of [[1440, 900], [1120, 760], [768, 1024], [390, 844]]) {

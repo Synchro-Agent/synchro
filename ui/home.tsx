@@ -2801,6 +2801,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const toggleChatMenu = (at: "title" | "more") => {
     setTitleMenu(titleMenu === at ? false : at); setPickTag(false); setChatMenu(null);
   };
+  const tagsAll = useTagsAll();
   // Menu của đoạn chat: cùng các mục ở tên trên thanh trên và ở nút Tùy chọn của thanh công cụ. Ở nút Tùy chọn có thêm
   // các nút mà màn hẹp không đủ chỗ (.wb-over, workbar.css chỉ hiện khi nút tương ứng đang ẩn).
   const chatMenuOf = (at: "title" | "more", c: ChatMeta) => {
@@ -2994,8 +2995,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     <Composer {...composerProps} dock extra={dockMixer} />
     <div className="disclaimer dock-note"><span>Synchro là AI và có thể mắc lỗi. Vui lòng kiểm tra kỹ các câu trả lời.</span><ModelPicker model={model} setModel={setModel} /><UsageRing model={model} onDetails={() => { setSettingsTab("Usage"); setModal("settings"); }} /></div>
   </>), [chatId, studio, queuedLater, composerProps, dockMixer, model, langVer]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Menu tiêu đề đoạn chat (thanh trên cùng): trạng thái chung với thanh bên (Gắn thẻ, Đổi tên ngay trên dòng ở thanh bên).
-  const tagsAll = useTagsAll();
 
   // Chưa biết đã đăng nhập chưa: người đã đăng nhập lần trước thấy ngay khung app (html[data-sess], layout.tsx), người mới thấy nền trống rồi tới màn hình đăng nhập.
   if (me === undefined || !langReady) return <div className="boot" aria-busy={!bootErr}><BootSkeleton chat={bootChat} />
