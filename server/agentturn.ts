@@ -31,6 +31,7 @@ import { finishState, projectRules, stopState, withTeam } from "./orchestra";
 import { followupBlock } from "./chat/clisteer";
 import { answer } from "./approvals";
 import { ORCH_LOG_MAX, type OrchState } from "../shared/orchestra";
+import type { Lane, Surface } from "../shared/surface";
 export { projectRules };
 
 type Msg = { role: string; content: unknown };
@@ -178,6 +179,8 @@ export async function runAgentTurn(o: {
    * gói; câu hỏi duyệt (nếu có) bị từ chối ngay kèm lý do thay vì chờ mãi.
    */
   unattended?: boolean;
+  /** Phiên Code gửi từ web hay Synchro Desktop: chọn kết nối Chrome của đúng nơi đó. Việc nền luôn là làn "task". */
+  surface?: Surface;
 }) {
   const { user } = o;
   let pick = o.pick;
@@ -199,7 +202,9 @@ export async function runAgentTurn(o: {
     const more = [...(o.extra ?? []), ...gitTools(user, d, o.sid)];
     const tools = [...agentTools(list.length, scripts), ...more.map((x) => x.def)];
     const extra: ExtraTool[] = more.map((x) => ({ name: x.def.name, run: x.run }));
-    const bctx = { target: "synchro" as const, def: "synchro" as const, scope: `code:${o.sid}`, cookies: prefs.cookies };
+    const surface: Lane = o.task ? "task" : o.surface ?? "web";
+    const bctx = { target: "synchro" as const, def: "synchro" as const, scope: `code:${o.sid}`, cookies: prefs.cookies,
+      surface };
     // Bản riêng của lượt: kết quả nhóm mang chữ trang web thì lượt này hạ chế độ quyền (dưới) mà không đổi lựa chọn
     // của phiên; danh sách "luôn cho phép" vẫn dùng chung để khóa mới được lưu như cũ.
     const perm = { ...o.perm, allow: o.perm.allow };

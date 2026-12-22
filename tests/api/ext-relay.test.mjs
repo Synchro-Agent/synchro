@@ -153,6 +153,14 @@ console.log("4. Bản cũ");
   const i = R.info("u").devices[0];
   ok(i.surface === "web" && i.acting && i.lane.desktop?.status.acting && !i.lane.web,
     "trạng thái tính cho làn vừa có lệnh", i);
+  // Mạng rớt hay dịch vụ khởi động lại lúc Chrome đang làm: kết nối mới chưa có lệnh nào nhưng việc cũ vẫn chạy.
+  o.close(1006);
+  const again = ext(R, "u", "do", undefined, { lanes: 0 });
+  again.say({ t: "status", acting: true, tab: { title: "T", url: "https://a.com" } });
+  R.stop("u", "web");
+  R.release("u", "web", "w");
+  ok(again.of("stop").length === 1 && again.of("release").length === 1,
+    "vừa nối lại: Dừng và hết lượt vẫn tới việc đang làm dở", again.got);
 }
 
 console.log("5. Gỡ trình duyệt, trạng thái");

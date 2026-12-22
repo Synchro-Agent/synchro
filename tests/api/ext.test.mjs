@@ -145,6 +145,18 @@ if (!chrome) {
       r = await ask("anthropic/claude-haiku-5-5", `#browser mở ${PAGE}?noi=web trên Chrome của tôi rồi làm bài`);
       ok(/Đã làm xong trên Chrome của bạn/.test(r.j?.text ?? ""), "chat ở web không bị ảnh hưởng",
         JSON.stringify(r.j).slice(0, 300));
+      // Synchro Code cũng theo đúng nơi đang gọi: tab ở nhóm của nơi đó, và nơi đã tắt thì không đụng tới Chrome.
+      const code = async (tag, headers) => {
+        const x = await me("POST", "/api/agent", { sid: `${Date.now()}`, model: "anthropic/claude-haiku-5-5",
+          perm: { mode: "auto", allow: [] },
+          messages: [{ role: "user", content: `#browser mở ${PAGE}?noi=${tag} trên Chrome của tôi rồi làm bài` }],
+        }, headers);
+        return { x, tab: (await ctl("/state")).tabs.find((t) => t.url.includes(`noi=${tag}`)) };
+      };
+      const cw = await code("code-web"), cd = await code("code-desktop", DESK);
+      ok(cw.tab?.groupId === web?.groupId, "Code ở web: làm trong nhóm tab của Web", JSON.stringify(cw).slice(0, 500));
+      ok(cd.x.s === 200 && !cd.tab, "Code ở Desktop đang tắt: không mở gì trong Chrome",
+        JSON.stringify(cd).slice(0, 500));
       await me("POST", "/api/browser/ext", { op: "off", surface: "desktop", off: false });
     }
 

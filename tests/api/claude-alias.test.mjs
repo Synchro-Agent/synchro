@@ -194,6 +194,18 @@ try {
     down = true;
     await CU.wantClaudeModels(want);
     ok(Math.abs(hours() - 22) < 0.1, "không đọc được kho npm: giữ nguyên lịch", hours());
+    // Kho npm hỏng đúng lúc chạy: chưa thử bản nào nên kho sống lại là hẹn lại ngay, không chờ trọn một ngày.
+    for (const last of [now - 2 * HOUR, undefined]) {
+      down = true;
+      reload({ last, at: now });
+      const [x] = await CU.runUpdate("early", "claude");
+      const kept = hours();
+      down = false;
+      await CU.wantClaudeModels(want);
+      ok(x.outcome === "failed" && !x.to && kept > 23 && hours() > 0 && hours() < 0.2,
+        `kho npm hỏng lúc chạy (${last ? "đã từng thử" : "lần đầu"}): sống lại thì hẹn trong vài phút`,
+        [x, kept, hours()]);
+    }
     reg.close();
     delete process.env.SYNCHRO_NPM_REGISTRY;
     process.env.SYNCHRO_CLI_UPDATE_SOURCE = SRC;

@@ -233,9 +233,10 @@ export function createRelay({ log = () => {}, stickyWait = STICKY_WAIT_MS } = {}
   // Tin cho một làn: tiện ích tách làn nhận qua kết nối nào cũng xử đúng làn đó; bản cũ chỉ nhận khi việc gần nhất của
   // nó đúng là của làn này, nếu không nút Dừng ở web lại dừng việc đang làm cho Desktop. Riêng Dừng thì bản cũ còn nhận
   // khi nó đang chạy dở thao tác của làn này: thà dừng luôn cả bên kia còn hơn báo "đã dừng" mà Chrome vẫn bị bấm tiếp.
+  // Vừa nối lại mà chưa có lệnh nào: việc còn dở trong Chrome có thể là của bất kỳ làn nào, nên vẫn gửi.
   function toLane(u, o, s, turn = "") {
     for (const c of conns(u)) {
-      const mine = (c.lastCall?.s === s && (!turn || c.lastCall.turn === turn))
+      const mine = !c.lastCall || (c.lastCall.s === s && (!turn || c.lastCall.turn === turn))
         || (o.t === "stop" && [...c.pending.values()].some((p) => p.s === s));
       if (!s || c.lanes || mine) send(c, { ...o, ...(s ? { s } : {}), ...(turn ? { turn } : {}) });
     }

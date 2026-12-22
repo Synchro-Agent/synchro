@@ -200,6 +200,14 @@ try {
   await X.removeUserDevices(b.id);
 
   console.log("6. Mã chạy song song lúc deploy và lời dặn Desktop");
+  {
+    const p = await link((await pair(b, "web")).j.token), n = () => p.got.filter((m) => m.t === "stop");
+    await b.post("web", { op: "stop" });
+    ok(n().length === 1 && !n()[0].s, "trang mở từ trước (một nút Dừng chung): dừng mọi nơi", n());
+    await b.post("web", { op: "stop", surface: "desktop" });
+    ok(n()[1]?.s === "desktop", "trang mới: chỉ dừng nơi được chọn", n());
+    await X.removeUserDevices(b.id);
+  }
   const db = Au.db(), old = "old-row";
   db.prepare(`INSERT INTO browser_devices (id, user_id, token_hash, name, browser, created_at, last_seen)
     VALUES (?, ?, ?, ?, ?, ?, ?)`).run(old, b.id, "h", "Cũ", null, 1, 1);

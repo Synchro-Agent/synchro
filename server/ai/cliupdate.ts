@@ -407,10 +407,13 @@ export function classifyTurn(r: { status: number; json: Record<string, unknown> 
 
 // ---------------------------------------------------------------- một lần cập nhật
 async function updateOne(cli: Cli, early: Early | null = null): Promise<CliResult> {
-  const at = Date.now(), s = cliState(cli), cur = currentTarget(cli);
+  const at = Date.now(), s = cliState(cli), cur = currentTarget(cli), before = early?.last ?? 0;
+  if (early) { early.last = at; save(); }
   if (!cur) return { cli, outcome: "not_installed", from: null, to: null, detail: "CLI chưa được cài trên máy chủ (cài ở Providers trước).", at };
   const fromLine = await liveVersion(cli, true), from = versionNum(fromLine);
   const latest = await latestKnown(cli, early ? earlyCooldown() : COOLDOWN_MS());
+  // Kho npm không trả lời thì chưa thử bản nào: bản vừa đủ tuổi vẫn được tính ở lần xem sau (sooner).
+  if (early && latest.error && !latest.v) early.last = before;
   if (latest.error && !latest.v) return { cli, outcome: SOURCE() ? "skipped" : "failed", from: fromLine, to: null, detail: latest.error, at };
   const want = latest.v;
   if (want && from && versionNum(want) === from) return { cli, outcome: "same", from: fromLine, to: fromLine, detail: "Đã là bản mới nhất.", at };
@@ -461,7 +464,7 @@ export function runUpdate(reason: "timer" | "owner" | "early", only?: Cli): Prom
   const s = state(), early = reason === "early" ? s.early : null;
   s.running = true;
   // Hẹn lần sau trước khi chạy: máy chủ khởi động lại giữa chừng thì cũng không thử lại liên tục.
-  if (early) { early.last = Date.now(); early.at = early.last + EARLY_RETRY_MS; save(); }
+  if (early) { early.at = Date.now() + EARLY_RETRY_MS; save(); }
   mem.job = (async () => {
     const out: CliResult[] = [];
     for (const cli of only ? [only] : CLIS) {

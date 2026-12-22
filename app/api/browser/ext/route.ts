@@ -15,7 +15,8 @@ export const dynamic = "force-dynamic";
 // Desktop; here là nơi đang gọi. GET: các trình duyệt đã ghép nối, hai kết nối, trình duyệt nào đang làm gì, model mặc
 // định làm ở đâu. POST:
 // { op: "code" } mã ghép nối mới, thuộc nơi đang gọi · { op: "remove", id } gỡ một trình duyệt
-// { op: "stop", surface? } dừng việc Synchro đang làm trên Chrome ("task" là Autopilot; không ghi là nơi đang gọi)
+// { op: "stop", surface? } dừng việc Synchro đang làm trên Chrome ("task" là Autopilot). Trang mở từ trước khi có hai
+//   kết nối không ghi surface và chỉ có một nút Dừng chung: dừng mọi nơi
 // { op: "prefer", mine } nơi đang gọi có làm mặc định trên Chrome không
 // { op: "off", surface, off } tắt / bật việc dùng Chrome cho đoạn chat ở một nơi
 async function overview(user: UserRow, here: Surface) {
@@ -49,7 +50,7 @@ export const POST = handle(async (req) => {
       }
       return Response.json(await overview(user, here));
     case "stop":
-      return Response.json({ ok: await extNotify(user.id, "stop", isLane(b.surface) ? b.surface : here) });
+      return Response.json({ ok: await extNotify(user.id, "stop", isLane(b.surface) ? b.surface : undefined) });
     case "prefer":
       if (typeof b.mine !== "boolean") break;
       setSurface(user.id, here, { mine: b.mine });
