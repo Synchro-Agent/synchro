@@ -8,6 +8,7 @@ import { subCli } from "../../../server/ai/subs";
 import { AUTO } from "../../../server/router";
 import { afterTurn } from "../../../server/brain";
 import { drainingResponse } from "../../../server/drain";
+import { surfaceOf } from "../../../server/surface";
 
 // Cổng duy nhất tới model của chat. Phần xử lý nằm ở chatengine.ts.
 // async: true (lượt chat chính) → tạo lượt chạy bền ở nền và trả ngay { run }; trình duyệt theo dõi qua /api/runs/<id>.
@@ -27,6 +28,9 @@ export const POST = route({ auth: "user", json: true }, async ({ req, user, sess
   // Nguồn của lượt cho Synchro Desktop theo phiên đăng nhập, không theo trình duyệt khai: chỉ phiên tạo qua app
   // là "desktop".
   if (body && typeof body === "object") body.deskOrigin = session?.method === "desktop" ? "desktop" : "remote";
+  // Đoạn chat ở web hay ở Synchro Desktop: chọn kết nối của tiện ích Chrome (browsertools.ts). Luôn ghi đè giá trị
+  // trình duyệt gửi. Khác deskOrigin: người đăng nhập ngay trong cửa sổ app vẫn đang ngồi ở Desktop.
+  if (body && typeof body === "object") body.surface = surfaceOf(req, session);
   // Mọi lời gọi model trong yêu cầu này được tính vào mức dùng của tài khoản; hết hạn mức thì dừng trước khi gọi.
   // Model của gói subscription (chạy bằng gói của chính người dùng) không tính vào hạn mức chi phí API.
   // Hết hạn mức chi phí API mà đang để Tự động: không khóa, chỉ chọn trong gói subscription đã kết nối (không tốn hạn mức API);

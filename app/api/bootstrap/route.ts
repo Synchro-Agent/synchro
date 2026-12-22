@@ -1,6 +1,7 @@
 import { current, handle } from "../../../server/authstore";
 import { bootEtag, bootOf, etagMatch } from "../../../server/bootdata";
 import { prewarmLater } from "../../../server/modelslist";
+import { surfaceOf } from "../../../server/surface";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 // ETag theo người dùng; If-None-Match khớp thì trả 304 không thân. Trang chủ thường đã nhận gói này dựng sẵn ở máy chủ (app/page.tsx).
 export const GET = handle(async (req: Request) => {
   const c = current(req);
-  const boot = await bootOf(c?.user ?? null);
+  const boot = await bootOf(c?.user ?? null, { here: surfaceOf(req, c?.session) });
   const body = JSON.stringify(boot);
   const tag = bootEtag(c?.user.id ?? null, body);
   const headers = { ETag: tag, "Cache-Control": "private, no-cache", Vary: "Cookie" };

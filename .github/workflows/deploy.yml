@@ -137,7 +137,9 @@ jobs:
           echo "${{ secrets.VPS_KEY }}" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
           # VPS_KNOWN_HOSTS (dòng known_hosts của máy chủ): có thì dùng, khỏi tin máy trả lời ssh-keyscan lần đầu.
-          if [ -n "${{ secrets.VPS_KNOWN_HOSTS }}" ]; then echo "${{ secrets.VPS_KNOWN_HOSTS }}" >> ~/.ssh/known_hosts; else ssh-keyscan -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts 2>/dev/null; fi
+          # Kết nối chập chờn một lần không được làm hỏng cả lần deploy: thử tối đa 5 lần.
+          if [ -n "${{ secrets.VPS_KNOWN_HOSTS }}" ]; then echo "${{ secrets.VPS_KNOWN_HOSTS }}" >> ~/.ssh/known_hosts
+          else for i in 1 2 3 4 5; do ssh-keyscan -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts && break; sleep 5; done; fi
           dest="${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/var/www/ci-status/$name.txt"
           scp -i ~/.ssh/id_deploy ci.txt "$dest" || true
 
@@ -157,7 +159,10 @@ jobs:
           mkdir -p ~/.ssh
           echo "${{ secrets.VPS_KEY }}" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
-          if [ -n "${{ secrets.VPS_KNOWN_HOSTS }}" ]; then echo "${{ secrets.VPS_KNOWN_HOSTS }}" >> ~/.ssh/known_hosts; else ssh-keyscan -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts 2>/dev/null; fi
+          # Kết nối chập chờn một lần không được làm hỏng cả lần deploy: thử tối đa 5 lần.
+          if [ -n "${{ secrets.VPS_KNOWN_HOSTS }}" ]; then echo "${{ secrets.VPS_KNOWN_HOSTS }}" >> ~/.ssh/known_hosts
+          else for i in 1 2 3 4 5; do ssh-keyscan -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts && break; sleep 5; done; fi
+          [ -s ~/.ssh/known_hosts ] || { echo "Không lấy được khóa máy chủ sau 5 lần thử."; exit 1; }
           last=$(ssh -i ~/.ssh/id_deploy ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} 'cat /var/lib/synchro-ops/last-deploy-synchro 2>/dev/null || echo 0' | tr -dc 0-9)
           wait=$(( 900 - ($(date +%s) - ${last:-0}) ))
           if [ "$wait" -gt 0 ]; then echo "Lần deploy trước cách đây chưa tới 15 phút: chờ $wait giây (lần đẩy mới sẽ thay lần này)."; sleep "$wait"; fi
@@ -184,7 +189,10 @@ jobs:
           mkdir -p ~/.ssh
           echo "${{ secrets.VPS_KEY }}" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
-          if [ -n "${{ secrets.VPS_KNOWN_HOSTS }}" ]; then echo "${{ secrets.VPS_KNOWN_HOSTS }}" >> ~/.ssh/known_hosts; else ssh-keyscan -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts; fi
+          # Kết nối chập chờn một lần không được làm hỏng cả lần deploy: thử tối đa 5 lần.
+          if [ -n "${{ secrets.VPS_KNOWN_HOSTS }}" ]; then echo "${{ secrets.VPS_KNOWN_HOSTS }}" >> ~/.ssh/known_hosts
+          else for i in 1 2 3 4 5; do ssh-keyscan -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts && break; sleep 5; done; fi
+          [ -s ~/.ssh/known_hosts ] || { echo "Không lấy được khóa máy chủ sau 5 lần thử."; exit 1; }
 
       # Vào thư mục incoming, không vào thẳng thư mục app: web đang chạy không thấy mã mới tới khi bản mới đã build xong và được bật
       # (server-build.sh chép public, db, catalog, scripts, workspace… cùng lúc với bản build).
@@ -216,7 +224,10 @@ jobs:
           mkdir -p ~/.ssh
           echo "${{ secrets.VPS_KEY }}" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
-          if [ -n "${{ secrets.VPS_KNOWN_HOSTS }}" ]; then echo "${{ secrets.VPS_KNOWN_HOSTS }}" >> ~/.ssh/known_hosts; else ssh-keyscan -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts; fi
+          # Kết nối chập chờn một lần không được làm hỏng cả lần deploy: thử tối đa 5 lần.
+          if [ -n "${{ secrets.VPS_KNOWN_HOSTS }}" ]; then echo "${{ secrets.VPS_KNOWN_HOSTS }}" >> ~/.ssh/known_hosts
+          else for i in 1 2 3 4 5; do ssh-keyscan -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts && break; sleep 5; done; fi
+          [ -s ~/.ssh/known_hosts ] || { echo "Không lấy được khóa máy chủ sau 5 lần thử."; exit 1; }
 
       - name: Đẩy code lên staging
         run: |

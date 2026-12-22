@@ -1,111 +1,280 @@
 // Cầu nối tới tiện ích Synchro trong Chrome / Edge / Brave của người dùng. Dùng chung cho dịch vụ workspace trên VPS
-// (workspace/agent.mjs) và workspace giả lập khi chạy dev:mock (scripts/mock-workspace.mjs).
-// - Tiện ích mở WebSocket /ws-agent/ext bằng vé ký HMAC mà máy chủ Next cấp cho thiết bị đã ghép nối (k = "ext", d = id thiết bị).
-// - Máy chủ Next gửi lệnh qua HTTP POST /ext { u, op, … }: call (một thao tác browser_*, chờ kết quả cùng dạng với workspace/browser-core.mjs),
-//   status (thiết bị nào đang kết nối, tab đang làm), stop (người dùng bấm Dừng ở Synchro), release (hết lượt: bỏ dải điều khiển), kick (gỡ thiết bị).
+// (workspace/agent.mjs) và workspace giả lập khi chạy dev:mock (tools/mock-workspace.mjs).
+// - Tiện ích mở WebSocket /ws-agent/ext bằng vé ký HMAC mà máy chủ Next cấp cho thiết bị đã ghép nối (k = "ext", d = id
+//   thiết bị, s = kết nối này của web hay của Synchro Desktop). Một trình duyệt có thể có hai kết nối cùng lúc.
+// - Máy chủ Next gửi lệnh qua HTTP POST /ext { u, op, … }: call (một thao tác browser_*, chờ kết quả cùng dạng với
+//   workspace/browser-core.mjs), status (thiết bị nào đang kết nối, tab đang làm), stop (người dùng bấm Dừng ở
+//   Synchro), release (hết lượt: bỏ dải điều khiển), kick (gỡ thiết bị).
+//   s của call / stop / release là làn: "web" | "desktop" (đoạn chat ở nơi đó) | "task" (Autopilot). Không có s: máy
+//   chủ Next bản cũ, xử lý như trước khi có hai kết nối (kết nối mới nhất, dừng tất cả).
+// - Chọn kết nối: kết nối lượt này đã dùng → kết nối của đúng nơi đang chat → kết nối nào khác của cùng tài khoản (dùng
+//   chung, không bắt người dùng ghép nối lại). not: các nơi không được mượn, chỉ máy chủ Next bản trước còn gửi.
 // Giao thức trên WebSocket (JSON):
-//   máy chủ → tiện ích: { t: "call", id, a, turn } · { t: "stop" } · { t: "release" } · { t: "bye", reason }
-//   tiện ích → máy chủ: { t: "hello", name, browser, version, ext, scope } · { t: "status", … } · { t: "res", id, r } hoặc { t: "res", id, error, status }
-//                       { t: "act", kind, label } (đang làm gì) · { t: "stopped" } (người dùng bấm Dừng trong Chrome) · { t: "ka" } (giữ kết nối)
-// Tiện ích mất kết nối giữa chừng (Chrome tắt service worker của tiện ích, mạng chập chờn): thao tác đang chờ báo lỗi rõ để model kiểm tra
-// lại trang; thao tác mới trong lúc đó đợi tiện ích nối lại (tối đa RECONNECT_MS) thay vì báo "chưa kết nối".
+//   máy chủ → tiện ích: { t: "call", id, a, turn, s } · { t: "stop", s } · { t: "release", s, turn } · { t: "bye",
+//   reason } tiện ích → máy chủ: { t: "hello", name, browser, version, ext, scope, lanes } · { t: "status", s, … }
+//                       { t: "res", id, r } hoặc { t: "res", id, error, status } · { t: "act", s, kind, label } (đang
+//                       làm gì)
+//                       { t: "stopped", s } (người dùng bấm Dừng trong Chrome) · { t: "ka" } (giữ kết nối)
+//   lanes: tiện ích biết tách làn. Bản cũ không gửi lanes và s: mọi việc của nó tính cho làn của lệnh gần nhất.
+// Tiện ích mất kết nối giữa chừng (Chrome tắt service worker của tiện ích, mạng chập chờn): thao tác đang chờ báo lỗi
+// rõ để model kiểm tra lại trang; thao tác mới trong lúc đó đợi tiện ích nối lại (tối đa RECONNECT_MS) thay vì báo
+// "chưa kết nối".
 import { BrowserError } from "./browser-act.mjs";
 
 export const STOPPED = 499;
 // Báo thức của tiện ích đánh thức service worker mỗi 30 giây: chờ lâu hơn một chút.
 const RECONNECT_MS = 40_000, RECENT_MS = 3 * 60_000;
+// Kết nối của lượt đang dở, hay kết nối riêng của nơi đang chat, vừa rớt: đợi đúng nó chừng này trước khi mượn kết nối
+// kia. Hai kết nối cùng rớt khi service worker ngủ, không đợi thì lượt nhảy qua nhảy lại tùy cái nào nối lại trước; và
+// hai kết nối có thể ở hai máy, mượn vội là mở trang trên Chrome của máy kia.
+const STICKY_WAIT_MS = 5_000, STICKY_MS = 10 * 60_000;
+const LANES = new Set(["web", "desktop", "task"]);
+const laneOf = (v) => (LANES.has(v) ? v : "");
+const surfaceOf = (v) => (v === "desktop" ? "desktop" : "web");
+const byUser = () => new BrowserError(STOPPED, "Người dùng đã bấm Dừng trong Chrome.");
+const bySynchro = () => new BrowserError(STOPPED, "Đã dừng theo yêu cầu từ Synchro.");
+const LOST = "Tiện ích Synchro trong Chrome vừa mất kết nối giữa chừng (Chrome tạm tắt tiện ích hoặc mạng chập chờn), "
+  + "thao tác này có thể đã xong hoặc chưa. Synchro tự nối lại: đọc lại trang (browser_read hoặc browser_screenshot) "
+  + "rồi làm tiếp từ chỗ đang dở.";
 
-export function createRelay({ log = () => {} } = {}) {
+export function createRelay({ log = () => {}, stickyWait = STICKY_WAIT_MS } = {}) {
   const users = new Map(); // u -> Map<d, conn>
-  const gone = new Map(), waiting = new Map(); // u -> lúc mất kết nối gần nhất · u -> Set<hàm báo đã nối lại>
+  const gone = new Map(); // u -> Map<d, { at, s }>: kết nối vừa mất, có thể sắp nối lại
+  const waiting = new Map(); // u -> Set<{ s, test, done, stop }>: thao tác đang đợi một kết nối nối lại
+  const sticky = new Map(); // "u|s|turn" -> { d, at }: kết nối lượt này đang dùng
   let seq = 0;
   const conns = (u) => [...(users.get(u)?.values() ?? [])];
-  // Thiết bị nhận lệnh: thiết bị kết nối gần nhất (người dùng vừa mở trình duyệt đó).
-  const pick = (u) => conns(u).sort((a, b) => b.at - a.at)[0] ?? null;
-  const send = (c, o) => { try { if (c.ws.readyState === 1) c.ws.send(JSON.stringify(o)); } catch {} };
+  const newest = (list) => [...list].sort((a, b) => b.at - a.at || b.n - a.n)[0] ?? null;
+  const send = (c, o) => {
+    // Kết nối vừa đóng giữa lúc gửi: sự kiện close báo lỗi cho mọi thao tác đang chờ của nó.
+    try {
+      if (c.ws.readyState === 1) c.ws.send(JSON.stringify(o));
+    } catch (e) { log(`gửi tới tiện ích lỗi: ${e.message}`); }
+  };
+  const stickyKey = (u, s, turn) => (turn ? `${u}|${s}|${turn}` : "");
+  const stuck = (key) => {
+    const x = key ? sticky.get(key) : null;
+    return x && Date.now() - x.at < STICKY_MS ? x : null;
+  };
+  const hold = (key, d) => {
+    if (!key) return;
+    for (const [k, x] of sticky) if (Date.now() - x.at >= STICKY_MS) sticky.delete(k);
+    sticky.set(key, { d, at: Date.now() });
+  };
+  // Autopilot chạy lúc người dùng không ngồi ở nơi nào: dùng kết nối nào cũng được, kể cả nơi đang tắt cho đoạn chat.
+  const usable = (c, { s, not }) => s === "task" || !not.includes(c.s);
+  function pick(u, want = { s: "", turn: "", not: [] }) {
+    const list = conns(u).filter((c) => usable(c, want));
+    const held = stuck(stickyKey(u, want.s, want.turn));
+    return list.find((c) => c.d === held?.d) ?? newest(list.filter((c) => c.s === want.s)) ?? newest(list);
+  }
 
-  function attach(ws, u, d) {
+  function attach(ws, u, d, { s = "web" } = {}) {
     if (!users.has(u)) users.set(u, new Map());
     const map = users.get(u);
     const old = map.get(d);
     if (old) { send(old, { t: "bye", reason: "replaced" }); old.ws.close(4000, "replaced"); }
-    const c = { ws, u, d, at: Date.now(), seen: Date.now(), hello: {}, status: {}, last: null, pending: new Map() };
+    const c = {
+      ws, u, d, s: surfaceOf(s), n: ++seq, at: Date.now(), seen: Date.now(), hello: {}, status: {}, last: null,
+      lane: {}, lastCall: null, pending: new Map(),
+    };
     map.set(d, c);
-    for (const f of waiting.get(u) ?? []) f();
-    waiting.delete(u);
+    gone.get(u)?.delete(d);
+    for (const w of [...(waiting.get(u) ?? [])]) if (w.test(c)) w.done(true);
     ws.on("message", (m) => {
       c.seen = Date.now();
-      let j; try { j = JSON.parse(m.toString()); } catch { return; }
-      if (j.t === "hello") { c.hello = { name: String(j.name ?? "").slice(0, 80), browser: String(j.browser ?? "").slice(0, 40), version: String(j.version ?? "").slice(0, 40), ext: String(j.ext ?? "").slice(0, 20) }; c.status = { ...c.status, scope: j.scope === "group" ? "group" : "all" }; }
-      else if (j.t === "status") c.status = { ...c.status, ...pickStatus(j) };
-      else if (j.t === "act") c.last = { kind: String(j.kind ?? "").slice(0, 20), label: String(j.label ?? "").slice(0, 200), at: Date.now() };
-      else if (j.t === "stopped") { c.stoppedAt = Date.now(); for (const p of c.pending.values()) p.no(new BrowserError(STOPPED, "Người dùng đã bấm Dừng trong Chrome.")); c.pending.clear(); }
-      else if (j.t === "res" && c.pending.has(j.id)) {
-        const p = c.pending.get(j.id); c.pending.delete(j.id);
-        if (j.error) p.no(new BrowserError(Number(j.status) || 400, String(j.error).slice(0, 4000))); else p.ok(j.r ?? {});
-      }
+      let j;
+      // Tin không phải JSON: không phải tiện ích của Synchro gửi, bỏ qua.
+      try { j = JSON.parse(m.toString()); } catch { return; }
+      onMessage(c, j);
     });
     ws.on("close", () => {
-      if (map.get(d) === c) { map.delete(d); gone.set(u, Date.now()); }
+      if (map.get(d) === c) {
+        map.delete(d);
+        // Thiết bị bị gỡ thì không bao giờ nối lại: đừng để thao tác sau đợi nó.
+        if (!c.kicked) {
+          if (!gone.has(u)) gone.set(u, new Map());
+          gone.get(u).set(d, { at: Date.now(), s: c.s });
+        }
+      }
       if (!map.size && users.get(u) === map) users.delete(u);
-      for (const p of c.pending.values()) p.no(new BrowserError(503, "Tiện ích Synchro trong Chrome vừa mất kết nối giữa chừng (Chrome tạm tắt tiện ích hoặc mạng chập chờn), thao tác này có thể đã xong hoặc chưa. Synchro tự nối lại: đọc lại trang (browser_read hoặc browser_screenshot) rồi làm tiếp từ chỗ đang dở."));
+      for (const p of c.pending.values()) p.no(new BrowserError(503, LOST));
       c.pending.clear();
     });
-    ws.on("error", () => {});
-    log(`tiện ích Chrome của ${u} đã kết nối (${d})`);
+    // Sự kiện close luôn tới sau error và làm hết phần dọn dẹp.
+    ws.on("error", (e) => log(`kết nối tiện ích của ${u} lỗi: ${e?.message ?? e}`));
+    log(`tiện ích Chrome của ${u} đã kết nối (${d}, ${c.s})`);
+  }
+
+  // Làn của một tin: tiện ích mới tự ghi; bản cũ thì là làn của lệnh gần nhất (chưa có lệnh nào: nơi của kết nối).
+  const laneIn = (c, j) => laneOf(j.s) || c.lastCall?.s || c.s;
+  const laneState = (c, s) => (c.lane[s] ??= { status: {}, last: null });
+  function onMessage(c, j) {
+    switch (j.t) {
+      case "hello":
+        c.hello = {
+          name: String(j.name ?? "").slice(0, 80), browser: String(j.browser ?? "").slice(0, 40),
+          version: String(j.version ?? "").slice(0, 40), ext: String(j.ext ?? "").slice(0, 20),
+        };
+        c.lanes = Number(j.lanes) >= 1;
+        c.status = { ...c.status, scope: j.scope === "group" ? "group" : "all" };
+        break;
+      case "status": {
+        const o = pickStatus(j);
+        // Tin chỉ báo phạm vi (người dùng đổi trong cửa sổ tiện ích) không thuộc làn nào.
+        if (o.tab !== undefined || o.acting !== undefined || o.paused !== undefined) {
+          const l = laneState(c, laneIn(c, j));
+          l.status = { ...l.status, ...o };
+        }
+        // Bản gộp cho máy chủ Next cũ: có làn nào đang làm là đang làm, kèm tab của làn đó.
+        const all = Object.values(c.lane).map((x) => x.status), act = all.find((x) => x.acting || x.paused);
+        c.status = {
+          ...c.status, ...o,
+          ...(act ? { tab: act.tab ?? null, acting: all.some((x) => x.acting),
+            paused: all.some((x) => x.paused) } : {}),
+        };
+        break;
+      }
+      case "act":
+        c.last = {
+          kind: String(j.kind ?? "").slice(0, 20), label: String(j.label ?? "").slice(0, 200), at: Date.now(),
+        };
+        laneState(c, laneIn(c, j)).last = c.last;
+        break;
+      case "stopped": {
+        // Có làn: chỉ thao tác của làn đó dừng. Bản cũ không ghi làn: nút Dừng của nó dừng tất cả.
+        const s = laneOf(j.s);
+        reject(c, (p) => !s || p.s === s, byUser);
+        break;
+      }
+      case "res": {
+        const p = c.pending.get(j.id);
+        if (!p) break;
+        c.pending.delete(j.id);
+        if (j.error) p.no(new BrowserError(Number(j.status) || 400, String(j.error).slice(0, 4000)));
+        else p.ok(j.r ?? {});
+        break;
+      }
+    }
+  }
+  function reject(c, match, err) {
+    for (const [id, p] of [...c.pending]) {
+      if (!match(p)) continue;
+      c.pending.delete(id);
+      p.no(err());
+    }
   }
   const pickStatus = (j) => {
     const o = {};
     if (j.scope) o.scope = j.scope === "group" ? "group" : "all";
-    if (j.tab !== undefined) o.tab = j.tab && typeof j.tab === "object" ? { title: String(j.tab.title ?? "").slice(0, 200), url: String(j.tab.url ?? "").slice(0, 500) } : null;
+    if (j.tab !== undefined) {
+      o.tab = j.tab && typeof j.tab === "object"
+        ? { title: String(j.tab.title ?? "").slice(0, 200), url: String(j.tab.url ?? "").slice(0, 500) } : null;
+    }
     if (j.tabs !== undefined) o.tabs = Math.max(0, Number(j.tabs) || 0);
     if (j.acting !== undefined) o.acting = !!j.acting;
     if (j.paused !== undefined) o.paused = !!j.paused;
     return o;
   };
 
-  // Một thao tác browser_* trên trình duyệt của người dùng. Kết quả cùng dạng với browser-core.tool().
-  // Chờ tiện ích vừa mất kết nối nối lại (service worker được Chrome đánh thức, kết nối lại sau vài giây).
-  const reconnect = (u, ms) => new Promise((ok) => {
-    if (pick(u)) return ok(true);
-    if (Date.now() - (gone.get(u) ?? 0) > RECENT_MS) return ok(false);
+  // Đợi một kết nối thỏa test nối lại (service worker được Chrome đánh thức, kết nối lại sau vài giây). true: đã có;
+  // false: hết giờ. Người dùng bấm Dừng làn này trong lúc đợi thì thôi ngay.
+  const waitFor = (u, s, test, ms) => new Promise((ok, no) => {
     const set = waiting.get(u) ?? new Set();
     waiting.set(u, set);
-    const done = (v) => { clearTimeout(t); set.delete(f); ok(v); };
-    const f = () => done(true);
-    const t = setTimeout(() => done(false), ms);
-    set.add(f);
+    const end = () => { clearTimeout(t); set.delete(w); if (!set.size) waiting.delete(u); };
+    const w = { s, test, done: (v) => { end(); ok(v); }, stop: () => { end(); no(bySynchro()); } };
+    const t = setTimeout(() => w.done(false), ms);
+    set.add(w);
   });
-  async function call(u, a, { turn = "", timeout = 90_000 } = {}) {
-    let c = pick(u);
-    if (!c && (await reconnect(u, Math.min(RECONNECT_MS, timeout)))) c = pick(u);
+  // Chỉ đợi khi có một kết nối dùng được vừa mới mất: trình duyệt đã tắt từ lâu thì báo ngay.
+  const recent = (u, test) => [...(gone.get(u)?.values() ?? [])].some((g) => Date.now() - g.at <= RECENT_MS && test(g));
+  const mayReturn = (u, want) => recent(u, (g) => usable(g, want));
+  // Kết nối riêng của nơi đang chat vừa rớt mà lượt này chưa làm ở kết nối nào.
+  const ownLost = (u, want) => (want.s === "web" || want.s === "desktop") && !conns(u).some((c) => c.s === want.s)
+    && recent(u, (g) => g.s === want.s && usable(g, want));
+
+  // Một thao tác browser_* trên trình duyệt của người dùng. Kết quả cùng dạng với browser-core.tool().
+  async function call(u, a, { turn = "", timeout = 90_000, s = "", not = [] } = {}) {
+    const want = { s: laneOf(s), turn: String(turn).slice(0, 80), not: Array.isArray(not) ? not : [] };
+    const key = stickyKey(u, want.s, want.turn), held = stuck(key);
+    const lost = held && !users.get(u)?.has(held.d) ? gone.get(u)?.get(held.d) : null;
+    const wait = Math.min(stickyWait, timeout);
+    if (lost && usable(lost, want)) await waitFor(u, want.s, (c) => c.d === held.d, wait);
+    else if (!held && conns(u).length && ownLost(u, want)) await waitFor(u, want.s, (c) => c.s === want.s, wait);
+    let c = pick(u, want);
+    if (!c && mayReturn(u, want)
+      && (await waitFor(u, want.s, (x) => usable(x, want), Math.min(RECONNECT_MS, timeout)))) c = pick(u, want);
     if (!c) throw new BrowserError(409, "Chrome của người dùng chưa kết nối với Synchro.");
-    const id = ++seq;
+    hold(key, c.d);
+    const lane = want.s || c.s, id = ++seq;
+    c.lastCall = { s: lane, turn: want.turn, at: Date.now() };
     return new Promise((ok, no) => {
-      const t = setTimeout(() => { c.pending.delete(id); no(new BrowserError(504, "Chrome của người dùng phản hồi quá lâu.")); }, timeout);
-      c.pending.set(id, { ok: (v) => { clearTimeout(t); ok(v); }, no: (e) => { clearTimeout(t); no(e); } });
-      send(c, { t: "call", id, a, turn: String(turn).slice(0, 80) });
+      const t = setTimeout(() => {
+        c.pending.delete(id);
+        no(new BrowserError(504, "Chrome của người dùng phản hồi quá lâu."));
+      }, timeout);
+      c.pending.set(id, {
+        s: lane, turn: want.turn, ok: (v) => { clearTimeout(t); ok(v); }, no: (e) => { clearTimeout(t); no(e); },
+      });
+      send(c, { t: "call", id, a, turn: want.turn, ...(want.s ? { s: want.s } : {}) });
     });
   }
   const info = (u) => {
     const cur = pick(u);
-    return { connected: !!cur, device: cur?.d ?? null, devices: conns(u).map((c) => ({ id: c.d, ...c.hello, ...c.status, since: c.at, seen: c.seen, last: c.last, active: c === cur })) };
+    return {
+      connected: !!cur, device: cur?.d ?? null, recent: recent(u, () => true),
+      devices: conns(u).map((c) => ({
+        id: c.d, ...c.hello, ...c.status, since: c.at, seen: c.seen, last: c.last, active: c === cur, surface: c.s,
+        lanes: !!c.lanes, lane: c.lane,
+      })),
+    };
   };
-  const notify = (u, o) => { for (const c of conns(u)) send(c, o); };
+  // Tin cho một làn: tiện ích tách làn nhận qua kết nối nào cũng xử đúng làn đó; bản cũ chỉ nhận khi việc gần nhất của
+  // nó đúng là của làn này, nếu không nút Dừng ở web lại dừng việc đang làm cho Desktop. Riêng Dừng thì bản cũ còn nhận
+  // khi nó đang chạy dở thao tác của làn này: thà dừng luôn cả bên kia còn hơn báo "đã dừng" mà Chrome vẫn bị bấm tiếp.
+  // Vừa nối lại mà chưa có lệnh nào: việc còn dở trong Chrome có thể là của bất kỳ làn nào, nên vẫn gửi.
+  function toLane(u, o, s, turn = "") {
+    for (const c of conns(u)) {
+      const mine = !c.lastCall || (c.lastCall.s === s && (!turn || c.lastCall.turn === turn))
+        || (o.t === "stop" && [...c.pending.values()].some((p) => p.s === s));
+      if (!s || c.lanes || mine) send(c, { ...o, ...(s ? { s } : {}), ...(turn ? { turn } : {}) });
+    }
+  }
+  const notify = (u, o) => toLane(u, o, "");
+  function stop(u, s = "") {
+    toLane(u, { t: "stop" }, s);
+    for (const w of [...(waiting.get(u) ?? [])]) if (!s || w.s === s) w.stop();
+    for (const c of conns(u)) reject(c, (p) => !s || p.s === s, bySynchro);
+  }
+  function release(u, s = "", turn = "") {
+    for (const k of [...sticky.keys()]) {
+      if (s && turn ? k === stickyKey(u, s, turn) : !s && k.startsWith(`${u}|`)) sticky.delete(k);
+    }
+    toLane(u, { t: "release" }, s, turn);
+  }
   // Gỡ thiết bị: đóng kết nối của thiết bị đó (vé cũ hết hạn sau một phút, tiện ích không lấy được vé mới).
-  const kick = (u, d) => { const c = users.get(u)?.get(d); if (c) { send(c, { t: "bye", reason: "revoked" }); c.ws.close(4001, "revoked"); } };
+  const kick = (u, d) => {
+    for (const [k, x] of [...sticky]) if (x.d === d && k.startsWith(`${u}|`)) sticky.delete(k);
+    gone.get(u)?.delete(d);
+    const c = users.get(u)?.get(d);
+    if (c) { c.kicked = true; send(c, { t: "bye", reason: "revoked" }); c.ws.close(4001, "revoked"); }
+  };
 
   // Máy chủ Next gọi (đã kiểm tra khóa Bearer).
   async function http(b) {
-    const u = String(b.u);
+    const u = String(b.u), s = laneOf(b.s), turn = String(b.turn ?? "").slice(0, 80);
     switch (b.op) {
-      case "call": return call(u, b.a && typeof b.a === "object" ? b.a : {}, { turn: b.turn, timeout: Math.min(Number(b.timeout) || 90_000, 300_000) });
+      case "call":
+        return call(u, b.a && typeof b.a === "object" ? b.a : {}, {
+          turn, s, not: b.not, timeout: Math.min(Number(b.timeout) || 90_000, 300_000),
+        });
       case "status": return info(u);
-      case "stop": notify(u, { t: "stop" }); return { ok: true };
-      case "release": notify(u, { t: "release" }); return { ok: true };
+      case "stop": stop(u, s); return { ok: true };
+      case "release": release(u, s, turn); return { ok: true };
       case "kick": kick(u, String(b.d ?? "")); return { ok: true };
       default: throw new BrowserError(400, "Thao tác không hợp lệ.");
     }
   }
-  return { attach, call, info, notify, kick, http };
+  return { attach, call, info, notify, stop, release, kick, http };
 }

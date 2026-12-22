@@ -120,6 +120,7 @@ export async function createChrome(base, o = {}) {
         for (const id of [].concat(tabIds)) get(id).groupId = gid;
         return gid;
       },
+      async ungroup(tabIds) { for (const id of [].concat(tabIds)) get(id).groupId = -1; },
       onCreated, onRemoved, onUpdated,
     },
     tabGroups: {

@@ -27,3 +27,6 @@ Một tệp mà mọi thứ nó khai đã có sẵn thì bộ chạy chỉ ghi `
 - `005_desk_taint.sql`: đoạn chat đã đọc nội dung bên ngoài; máy Mac hỏi lại cả việc đã cho phép trong phiên.
 - `006_bug_reports.sql`: báo lỗi người dùng gửi cho chủ sở hữu (`bug_reports`) và ảnh đính kèm đã bỏ EXIF
   (`bug_report_images`).
+- `007_ext_surface.columns.json`: trình duyệt đã ghép nối và mã ghép nối thuộc Web hay Desktop (`surface`, trống là
+  web), và mã của bản tiện ích (`install`) để ghép lại thì thay dòng cũ.
+- `008_browser_surface.sql`: lựa chọn dùng Chrome của người dùng theo từng nơi, Web và Desktop (`browser_surface`).

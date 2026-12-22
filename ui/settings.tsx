@@ -462,9 +462,15 @@ function Capabilities({ go }: { go: (t: string) => void }) {
           : locks.browse === "admin" ? <span className="cap-note warn">Your administrator has not enabled Synchro Code and Cloud sandbox for your account, so Synchro&apos;s own browser is off. Your own Chrome still works through the extension.</span> : locks.browse === "server" ? <span className="cap-note warn">This server has no workspace service yet, so there is no browser.</span> : null}</>} top>
         <Toggle on={v.browse} set={(x) => set("browse", x)} disabled={locks.browse === "server" || (!!locks.browse && !v.browse && !v.mine)} /></Row>
       {locks.mine !== "server" && <>
-        <Row t="Your browser" d={<>Install the Synchro extension in Chrome, Edge or Brave and pair it with your account. Synchro then works right in your browser, with the sites you are already signed in to. It has full control of every tab by default; you can limit it to the Synchro tab group in the extension. Each Synchro account pairs its own browsers, on any computer.
+        <Row t="Your browser" d={<>
+          Install the Synchro extension in Chrome, Edge or Brave and pair it with your account. Synchro then works right
+          in your browser, with the sites you are already signed in to. By default it only uses tabs it opens and tabs
+          you share; you can allow every tab in the extension. Web and Desktop connect separately and work side by side.
+          Each Synchro account pairs its own browsers, on any computer.
           {locks.mine === "admin" ? <span className="cap-note warn">Your administrator has not allowed your account to use your own Chrome with Synchro.</span>
-            : <span className="cap-note">When this is on, Synchro works in your browser unless you ask for its own browser. You can also just say “on my Chrome” in a message.</span>}</>}>
+            : <span className="cap-note">When this is on, Synchro works in your browser unless you ask for its own
+              browser. Web and Desktop each keep their own choice. You can also just say “on my Chrome” in a
+              message.</span>}</>}>
           <Toggle on={v.mine} set={(x) => set("mine", x)} disabled={locks.mine === "admin" || !v.browse || (!v.mine && !st.paired)} /></Row>
         {locks.mine !== "admin" && <ExtSettings say={app.say} />}
       </>}

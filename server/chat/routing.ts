@@ -4,7 +4,10 @@ import "server-only";
 import { enabledSkills, recordUse, type Skill } from "../skillstore";
 import { skillsPrompt, skillTools, type ToolRun } from "../skillruntime";
 import { can, canModel, limit, modelDeniedMsg, permsOf, type UserRow } from "../authstore";
-import { clampEffort, connPolicy, effortCap, isEffort, legacyModel } from "../../shared/catalog";
+import {
+  clampEffort, connPolicy, effortCap, isEffort, legacyModel, type CapsState,
+} from "../../shared/catalog";
+import { asSurface } from "../../shared/surface";
 import { catalog, mainModels, pickDefault, resolveModel } from "../providers";
 import { ConnectorSession, connectedApps, connectorsPrompt } from "../connectors";
 import { notConnectLink } from "../composio";
@@ -51,7 +54,8 @@ import { CONT_JOB } from "../ai/helperquota";
 import { TASK_TOOL, taskBrowser, taskOf, taskRules } from "../tasktools";
 import { resolveTool } from "../connproxy";
 import { getPrefs as codePrefs } from "../codestore";
-import { BROWSER_RULES, BROWSER_TOOLS, chatFiles, releaseBrowser } from "../browsertools";
+import { BROWSER_RULES, BROWSER_TOOLS, chatFiles, releaseBrowser, type BrowserCtx } from "../browsertools";
+import { chromeReady, surfacePrefs } from "../browserext";
 import { fastNeedsTools, holdNeedTools } from "./needtools";
 import { seesImages } from "../visioncaps";
 import { codeModels } from "../codemodels";
@@ -736,14 +740,36 @@ async function deskOf(
   user: UserRow,
   body: Record<string, any>, // eslint-disable-line @typescript-eslint/no-explicit-any
   conv: string | undefined,
+  chrome: () => Promise<boolean>,
 ): Promise<DeskTurn | null> {
   const origin: CallOrigin = taskOf(body) ? "task" : body.deskOrigin === "desktop" ? "desktop" : "remote";
   try {
-    return await desktopTurn(user, body, conv, origin);
+    return await desktopTurn(user, body, conv, origin, chrome);
   } catch (e) {
     console.error("[desktop] công cụ của lượt:", e);
     return null;
   }
+}
+// Lượt này có nên làm trên Chrome của người dùng qua tiện ích không. Chỉ hỏi khi lượt có công cụ của máy Mac: hỏi phải
+// qua dịch vụ workspace, lượt chat thường không cần chờ thêm.
+const chromeHere = (uid: string, body: Record<string, unknown>, browse: boolean, st: CapsState | null) => async () =>
+  browse && !!st && chromeReady(uid, !!st.paired, taskOf(body) ? "task" : asSurface(body.surface));
+// Trình duyệt của lượt này: nơi đang chat (web / Synchro Desktop, /api/llm ghi; việc tự động là "task") quyết định dùng
+// kết nối nào của tiện ích Chrome, và có làm mặc định trên Chrome không (đã tắt hay chưa thì hỏi lại ở từng thao tác).
+function browserCtx(
+  uid: string,
+  body: Record<string, any>, // eslint-disable-line @typescript-eslint/no-explicit-any
+  st: CapsState,
+  conv: string | undefined,
+  files: BrowserCtx["files"],
+): BrowserCtx {
+  const task = taskOf(body), here = asSurface(body.surface), prefs = surfacePrefs(uid);
+  return {
+    def: task ? taskBrowser(task) : browserDefault(st, prefs[here]),
+    synchro: !st.locks.browse, user: st.locks.mine !== "admin",
+    surface: task ? "task" : here,
+    scope: conv ? `chat:${conv}` : undefined, cookies: codePrefs(uid).cookies, files,
+  };
 }
 /**
  * o.auto: chế độ Tự động còn model khác để chuyển: không chờ lâu khi tài khoản đang bận lượt khác. o.untrusted: lượt
@@ -838,9 +864,9 @@ async function chatTurn(
         // Tạo ảnh: lượt chat thường của mọi model, gói nào đăng nhập thì công cụ tự chọn (Synchro Code có cách làm việc riêng).
         const image = feature !== "code";
         const pdocs = feature !== "code" && !!project && projectDocsLong(c.user.id, project);
-        const desk = await deskOf(c.user, body, convId);
+        const desk = await deskOf(c.user, body, convId, chromeHere(c.user.id, body, browse, bst));
         const tools = [...(pdocs ? [PROJECT_DOC_TOOL] : []), ...(task ? [TASK_TOOL] : []), ...(code ? [runCodeTool(pc.net, !!pc.web)] : []), ...(arts ? [READ_ARTIFACT_TOOL] : []), ...(check ? [CHECK_ARTIFACT_TOOL] : []), ...(ss.visible.length ? skillTools(ss.visible.length, code) : []), ...(sess ? connTools(sess, cli === "agy") : []), ...(refs ? [READ_REF_TOOL] : []), ...(brainOn(body, c.user) ? BRAIN_TOOLS : []), ...(browse ? BROWSER_TOOLS : []), ...(image ? [imageTool()] : []), PLAN_TOOL];
-        const xx: Exec = { project: pdocs ? project : undefined, image, msgs: messages, toolSync: subCli(model) === "claude", list: [...ss.visible, ...ss.list.filter((k) => !ss.visible.includes(k))], scripts: code, sess, uid: c.user.id, code, net: pc.net, web: !!pc.web, art: arts ? { messages, base: body.artBase } : undefined, outs: [], libs: ss.libs, studio: studio ? ss.libs[`studio-${studio}`][0] : undefined, prefer: ss.prefer, trace: [], conv: convId, untrusted: !!o.untrusted || convUntrusted(c.user.id, convId), browse, task, bctx: browse ? { def: task ? taskBrowser(task) : browserDefault(bst), synchro: !bst.locks.browse, user: bst.locks.mine !== "admin", scope: convId ? `chat:${convId}` : undefined, cookies: codePrefs(c.user.id).cookies, files: chatFiles(messages, c.user.id, () => xx.outs) } : undefined };
+        const xx: Exec = { project: pdocs ? project : undefined, image, msgs: messages, toolSync: subCli(model) === "claude", list: [...ss.visible, ...ss.list.filter((k) => !ss.visible.includes(k))], scripts: code, sess, uid: c.user.id, code, net: pc.net, web: !!pc.web, art: arts ? { messages, base: body.artBase } : undefined, outs: [], libs: ss.libs, studio: studio ? ss.libs[`studio-${studio}`][0] : undefined, prefer: ss.prefer, trace: [], conv: convId, untrusted: !!o.untrusted || convUntrusted(c.user.id, convId), browse, task, bctx: browse ? browserCtx(c.user.id, body, bst, convId, chatFiles(messages, c.user.id, () => xx.outs)) : undefined };
         if (desk) {
           tools.unshift(...desk.tools);
           xx.desk = desk;
@@ -1146,7 +1172,8 @@ async function chatTurn(
     const task = skills && t.kind !== "mock" ? taskOf(body) : null;
     // Đọc lại / tự kiểm tra artifact (Artifacts bật): kiểm tra hiển thị cần Chromium của workspace.
     const arts = !!skills && t.kind !== "mock" && !!cs?.caps.art, check = arts && runner() === "workspace";
-    const desk = skills && t.kind !== "mock" ? await deskOf(c.user, body, convId) : null;
+    const desk = skills && t.kind !== "mock"
+      ? await deskOf(c.user, body, convId, chromeHere(c.user.id, body, browse, cs)) : null;
     if (visible.length || sess || code || refs || web || brain || browse || task || arts || image || desk) {
       // Chạy script của skill chỉ khi máy chủ có nơi chạy code và người dùng bật "Chạy code và tạo tệp".
       const scripts = code;
@@ -1160,7 +1187,7 @@ async function chatTurn(
       // Phiên bản công cụ tìm web theo model (bản có lọc động cho dòng mới; model cũ dùng bản cơ bản).
       const webTool = { type: anthropicWebSearch(t.model), name: "web_search", max_uses: 5 };
       if (body.estimate === true) { sess?.close(); return estimate([system, capSys], [skillsPrompt(visible, scripts, ownSuggested), sess ? connectorsPrompt(sess, connProxy(sess)) : "", JSON.stringify(tools)], pinned, prep); }
-      const x: Exec = { project: pdocs ? project : undefined, image, msgs: messages, list: [...visible, ...list.filter((k) => !visible.includes(k))], scripts, sess, uid: c.user.id, code, net: !!cs?.caps.net, web: !!cs?.caps.web, art: arts ? { messages, base: body.artBase } : undefined, outs: [], libs, studio: studio ? libs[`studio-${studio}`][0] : undefined, prefer, trace: [], conv: convId, untrusted: !!o.untrusted || convUntrusted(c.user.id, convId), heal: scripts ? t : undefined, search: web && synWeb ? t : undefined, browse, task, bctx: browse && cs ? { def: task ? taskBrowser(task) : browserDefault(cs), synchro: !cs.locks.browse, user: cs.locks.mine !== "admin", scope: convId ? `chat:${convId}` : undefined, cookies: codePrefs(c.user.id).cookies, files: chatFiles(messages, c.user.id, () => x.outs) } : undefined };
+      const x: Exec = { project: pdocs ? project : undefined, image, msgs: messages, list: [...visible, ...list.filter((k) => !visible.includes(k))], scripts, sess, uid: c.user.id, code, net: !!cs?.caps.net, web: !!cs?.caps.web, art: arts ? { messages, base: body.artBase } : undefined, outs: [], libs, studio: studio ? libs[`studio-${studio}`][0] : undefined, prefer, trace: [], conv: convId, untrusted: !!o.untrusted || convUntrusted(c.user.id, convId), heal: scripts ? t : undefined, search: web && synWeb ? t : undefined, browse, task, bctx: browse && cs ? browserCtx(c.user.id, body, cs, convId, chatFiles(messages, c.user.id, () => x.outs)) : undefined };
       if (desk) {
         x.desk = desk;
         x.deskTaint = deskTainted(c.user.id, convId);

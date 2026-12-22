@@ -325,7 +325,7 @@ function browserStep(msgs, names) {
   const walk = (v) => { if (typeof v === "string") texts.push(v); else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === "object") Object.values(v).forEach(walk); };
   walk(msgs);
   // Chrome của người dùng chưa kết nối / người dùng bấm Dừng: thôi, báo lại (như model thật làm theo kết quả công cụ).
-  const err = texts.filter((t) => /^(Chrome của người dùng chưa kết nối|Người dùng đã bấm Dừng|Trình duyệt của Synchro chưa dùng được|Trang \S+ chưa có trong danh sách trang được phép|Trang \S+ nằm trong danh sách chặn|Người dùng không cho phép dùng trình duyệt)/.test(t)).pop();
+  const err = texts.filter((t) => /^(Chrome của người dùng chưa kết nối|Người dùng đã tắt Chrome cho Synchro|Người dùng đã bấm Dừng|Trình duyệt của Synchro chưa dùng được|Trang \S+ chưa có trong danh sách trang được phép|Trang \S+ nằm trong danh sách chặn|Người dùng không cho phép dùng trình duyệt)/.test(t)).pop();
   if (err) return { text: `[mock] Chưa làm được trên trình duyệt: ${err.split("\n")[0]}` };
   if (!used.includes("browser_read")) return { tool: { name: "browser_read", args: {} } };
   if (!used.includes("browser_batch")) {
