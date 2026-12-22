@@ -588,7 +588,7 @@ body.cv-dragging iframe,body.cv-dragging .bp-view {pointer-events:none
   .ext-lnk>.ext-row {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 8px;padding:2px 0}
   .ext-row-s {grid-column:2;grid-row:2;margin-left:0}
   .ext-lnk-s {align-items:baseline}
-  .ext-lnk-s .cv-ell,.ext-row .cv-ell {white-space:normal;overflow-wrap:anywhere}
+  .ext-links .ext-lnk-s>span,.ext-links .ext-row>span:not(.ext-row-s) {white-space:normal;overflow-wrap:anywhere}
 }
 @media (max-width:480px){.ext-panel {padding:14px 14px 24px
 }}

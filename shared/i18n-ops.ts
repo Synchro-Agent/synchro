@@ -45,6 +45,7 @@ export const OPS_VI2EN: Record<string, string> = {
   "Khởi động lại không thành công": "Restart failed",
   "Dừng tự khởi động lại: lặp lại quá nhiều, cần xử lý tay": "Stopped restarting: too many in a row, needs a person",
   "Web không trả lời": "The web app isn't answering",
+  "npm không trả lời": "npm didn't respond",
   "Web trả lời lại": "The web app is answering again",
   "Web trả lời nhưng báo có phần lỗi (đĩa hoặc dịch vụ workspace)": "The web app answers but reports a problem (disk or workspace service)",
   "Đã cài watchdog": "Watchdog installed",
