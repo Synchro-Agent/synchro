@@ -14,7 +14,7 @@
 .df .btn{flex:none;height:26px;padding:0 11px;font-size:var(--fs-2);line-height:1;transition:background .15s}
 .df .btn.dark:hover{background:color-mix(in srgb,var(--accent) 84%,var(--bg))}
 .df .btn.quiet{border-color:transparent;color:var(--text-2)}
-.df-where{display:flex;align-items:center;gap:6px;padding:8px 12px 2px;color:var(--text-3);font-size:var(--fs-2);
+.df-where{display:flex;align-items:center;gap:6px;padding:8px 12px 6px;color:var(--text-3);font-size:var(--fs-2);
   min-width:0}
 .df-where svg{flex:none}
 .df-file{border-bottom:.5px solid var(--border)}
@@ -25,7 +25,7 @@
 .df-open svg{flex:none;color:var(--text-3);transition:transform .15s}
 .df-open[aria-expanded="true"] svg{transform:rotate(90deg)}
 /* Đường dẫn dài: giữ tên tệp, rút phần thư mục. */
-.df-dir{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-3)}
+.df-dir{min-width:0;flex:0 100 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-3)}
 .df-name{flex:0 1 auto;min-width:3em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .df-num{flex:none;display:flex;gap:5px;font-size:var(--fs-1)}
 .df-tag{flex:none;font-size:var(--fs-1);color:var(--text-3)}
@@ -52,4 +52,6 @@
 .df-err{padding:8px 12px;color:var(--danger)}
 .df-err:empty{display:none}
 button:focus-visible,summary:focus-visible{outline:2px solid var(--text-2);outline-offset:1px}
+/* Khung kéo hẹp: nhường chỗ cho hai nút, số dòng vẫn có ở từng tệp. */
+@media (max-width:380px){.df-sum .df-add,.df-sum .df-del,.df-dir{display:none}}
 @media (prefers-reduced-motion:reduce){.df *{transition:none!important}}
