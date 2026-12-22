@@ -13,30 +13,38 @@ Tiện ích này cho Synchro tự làm việc ngay trên trình duyệt của b�
 
 ## Ghép nối với tài khoản Synchro
 
-1. Trong Synchro bấm **Lấy mã ghép nối**. Bạn nhận một mã 8 ký tự (ví dụ `ABCD-EFGH`), dùng một lần, hết hạn sau 10 phút.
-2. Bấm biểu tượng Synchro trên thanh công cụ của trình duyệt, nhập mã rồi bấm **Kết nối**.
+Tiện ích giữ **hai kết nối riêng**: **Web** (Synchro mở trên trình duyệt) và **Desktop** (app Synchro Desktop). Ghép một lần ở mỗi nơi rồi dùng song song, không phải ngắt bên này để dùng bên kia.
+
+1. Trong Synchro (web hoặc Synchro Desktop) bấm **Lấy mã ghép nối**. Mã lấy ở đâu thì vào mục đó. Bạn nhận một mã 8 ký tự (ví dụ `ABCD-EFGH`), dùng một lần, hết hạn sau 10 phút.
+2. Bấm biểu tượng Synchro trên thanh công cụ của trình duyệt, nhập mã rồi bấm **Kết nối**. Đã có một kết nối thì bấm **Ghép nối** ở dòng còn lại.
 3. Synchro hiện "Đã kết nối". Từ giờ cứ nhờ trong khung chat, ví dụ: "mở Gmail trên Chrome của tôi và tóm tắt thư chưa đọc".
+
+Mới ghép một bên thì bên kia dùng chung kết nối đó. Không muốn vậy, hoặc muốn tạm nghỉ ở một nơi: gạt tắt dòng **Web** hay **Desktop** trong Cài đặt → Khả năng → Trình duyệt của bạn.
 
 Mỗi tài khoản Synchro ghép nối trình duyệt của mình bằng mã riêng. Trên máy khác, hoặc với tài khoản khác: đăng nhập Synchro bằng tài khoản đó, tải tiện ích, cài và ghép nối lại theo các bước trên. Một tệp .zip dùng chung được cho mọi tài khoản trên cùng máy chủ Synchro (tệp không chứa khóa hay mật khẩu nào).
 
 ## Khi Synchro làm việc
 
-- Mặc định Synchro có **toàn quyền**: dùng được mọi tab của trình duyệt. Muốn giới hạn, mở cửa sổ tiện ích và chọn **Chỉ nhóm tab Synchro**: Synchro chỉ làm trên các tab nó tự mở (nhóm tab "Synchro") và tab bạn bấm **Cho Synchro dùng tab này**.
-- Mở trang mới thì Synchro dùng tab riêng trong nhóm "Synchro", không đè lên tab bạn đang xem. Synchro không bao giờ điều khiển chính trang Synchro hay trang hệ thống của trình duyệt.
-- Tab Synchro đang làm có viền đậm quanh trang, logo Synchro xoay và dải **"Synchro đang điều khiển tab này"** với nút **Dừng**. Bấm Dừng (trên dải, trong cửa sổ tiện ích, ở khung trình duyệt của Synchro, hoặc nút Hủy trên thanh "đang gỡ lỗi trình duyệt này") là Synchro dừng ngay cả lượt đó.
+- Mặc định Synchro chỉ làm trên các tab nó tự mở và tab bạn bật **Cho Synchro dùng tab này**. Muốn Synchro dùng được mọi tab, mở cửa sổ tiện ích và chọn **Mọi tab**.
+- Web, Desktop và việc tự động (Autopilot) làm song song, mỗi bên ở một nhóm tab riêng: "Synchro · Web", "Synchro · Desktop", "Synchro · Autopilot". Tab bên này đang làm thì bên kia không đụng tới, và không đè lên tab bạn đang xem. Synchro không bao giờ điều khiển chính trang Synchro hay trang hệ thống của trình duyệt.
+- Tab Synchro đang làm có viền đậm quanh trang, logo Synchro xoay và dải ghi rõ bên nào đang điều khiển (ví dụ **"Synchro Desktop đang điều khiển tab này"**) với nút **Tạm dừng** và **Dừng**. Bấm Dừng (trên dải, trong cửa sổ tiện ích, ở khung trình duyệt của Synchro, hoặc nút Hủy trên thanh "đang gỡ lỗi trình duyệt này") là bên đó dừng ngay cả lượt; bên kia vẫn làm tiếp.
 - Trình duyệt hiện thanh "Synchro đã bắt đầu gỡ lỗi trình duyệt này" khi Synchro đang điều khiển. Đó là thông báo bình thường của Chrome cho mọi tiện ích dùng quyền gỡ lỗi; hết lượt Synchro tự thôi điều khiển và thanh này biến mất.
 - Cần mật khẩu, mã OTP hay captcha: Synchro nhờ bạn tự nhập ngay trên trình duyệt rồi làm tiếp.
 
+## Cập nhật
+
+Tải tệp .zip mới, giải nén rồi chép đè vào đúng thư mục cũ, mở `chrome://extensions` và bấm nút tải lại ở thẻ Synchro. Hai kết nối còn nguyên. Chọn một thư mục khác thì Chrome coi là tiện ích mới, phải ghép nối lại.
+
 ## Gỡ
 
-Synchro → **Cài đặt → Khả năng → Trình duyệt của bạn** → biểu tượng thùng rác cạnh trình duyệt; hoặc **Ngắt ghép nối** trong cửa sổ tiện ích; hoặc gỡ tiện ích ở `chrome://extensions`.
+Synchro → **Cài đặt → Khả năng → Trình duyệt của bạn** → biểu tượng thùng rác cạnh trình duyệt; hoặc nút **Ngắt** ở dòng Web hay Desktop trong cửa sổ tiện ích (bên kia vẫn nối); hoặc gỡ tiện ích ở `chrome://extensions`.
 
 ## Quyền tiện ích dùng
 
 - `debugger`: điều khiển trang (bấm, gõ, đọc, chụp màn hình), cùng cách các công cụ tự động hóa trình duyệt làm.
-- `tabs`, `tabGroups`: biết các tab, mở tab mới trong nhóm "Synchro".
+- `tabs`, `tabGroups`: biết các tab, mở tab mới trong nhóm của Synchro.
 - `downloads`: báo cho Synchro biết tệp vừa tải về.
-- `storage`, `alarms`: lưu khóa ghép nối của trình duyệt này, tự nối lại khi mất kết nối.
+- `storage`, `alarms`: lưu hai khóa ghép nối của trình duyệt này, tự nối lại khi mất kết nối.
 - `offscreen`: một trang ẩn đọc giao diện sáng / tối của trình duyệt để logo Synchro trên thanh công cụ đổi theo (bản sáng cho thanh sáng, bản tối cho thanh tối).
 - Truy cập mọi trang (`<all_urls>`): kết nối tới máy chủ Synchro của bạn, ở bất kỳ địa chỉ nào.
 
