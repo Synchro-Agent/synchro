@@ -1404,7 +1404,7 @@ Object.assign(VI2EN, {
   "xem các tab": "listed tabs", "trả lời hộp thoại của trang": "answered a page dialog", "chạy JavaScript trên trang": "ran JavaScript on the page", "xem log của trang": "read the page log",
   "quay lại trang trước": "went back", "tới trang sau": "went forward", "tải lại trang": "reloaded the page", "chờ trang": "waited for the page", "dùng trình duyệt": "used the browser",
 });
-for (const w of ["YouTube", "Wikipedia", "Google"]) SAME_WORDS.add(w);
+for (const w of ["YouTube", "Wikipedia", "Google", "Desktop"]) SAME_WORDS.add(w);
 RULES_EN.push(
   [/^(Đang )?mở (\S+)$/, (m) => `${m[1] ? "Opening" : "Opened"} ${m[2]}`],
   [/^(Đang )?bấm (phần tử \[(\d+)\]|vị trí (.+))$/, (m) => `${m[1] ? "Clicking" : "Clicked"} ${m[3] ? `element [${m[3]}]` : `at ${m[4]}`}`],
@@ -1450,14 +1450,32 @@ Object.assign(VI2EN, {
   "Synchro đang điều khiển": "Synchro is in control", "Chưa kết nối: mở trình duyệt có cài tiện ích Synchro, tiện ích tự kết nối.": "Not connected: open the browser that has the Synchro extension, and it connects by itself.",
   "Đổi trong cửa sổ tiện ích Synchro trên Chrome": "Change it in the Synchro extension window in Chrome", "Nhóm tab Synchro": "Synchro tab group", "Toàn quyền · mọi tab": "Full control · all tabs",
   "Thao tác gần nhất": "Last action",
-  "Bạn xem trực tiếp ngay trên trình duyệt của mình. Tab Synchro đang làm có viền đậm quanh trang và dải “Synchro đang điều khiển tab này” với nút Dừng; Synchro tự mở trang ở tab riêng (nhóm tab “Synchro”), không đè lên tab bạn đang xem.":
-    "You watch it live in your own browser. The tab Synchro is working in has a bold border around the page and a “Synchro is controlling this tab” bar with a Stop button; Synchro opens pages in its own tabs (the “Synchro” tab group), never over the tab you're looking at.",
+  "Bạn xem trực tiếp ngay trên trình duyệt của mình. Tab Synchro đang làm có viền đậm quanh trang và dải cho biết Web, Desktop hay Autopilot đang điều khiển, với nút Dừng. Mỗi bên làm ở nhóm tab riêng, không đè lên tab bạn đang xem.":
+    "You watch it live in your own browser. The tab Synchro is working in has a bold border and a bar that says whether Web, Desktop or Autopilot is in control, with a Stop button. Each one works in its own tab group, never over the tab you're looking at.",
   "Thử nhờ trong khung chat": "Try asking in the chat", "Mở Gmail trên Chrome của tôi và tóm tắt các thư chưa đọc": "Open Gmail in my Chrome and summarize my unread emails",
   "Đọc trang tôi đang mở trên Chrome rồi tóm tắt": "Read the page I have open in Chrome and summarize it", "Điền biểu mẫu đang mở trong tab của tôi bằng thông tin của tôi": "Fill in the form open in my tab with my details",
   "Trình duyệt đã ghép nối": "Paired browsers", "Thêm trình duyệt": "Add a browser", "Ngoại tuyến": "Offline", "Gỡ trình duyệt này": "Remove this browser",
   "Synchro làm việc trong trình duyệt riêng của nó, bạn xem trực tiếp ở đây": "Synchro works in its own browser and you watch it live here",
   "Synchro làm việc ngay trên Chrome / Edge / Brave của bạn, với các tài khoản bạn đã đăng nhập": "Synchro works right in your Chrome / Edge / Brave, with the accounts you're signed in to",
-  "Đã kết nối · toàn quyền": "Connected · full control", "Đã kết nối · nhóm tab Synchro": "Connected · Synchro tab group",
+  "Tại đây ‹tiện ích Chrome›": "This one",
+  "Dùng chung kết nối Web": "Sharing the Web connection",
+  "Dùng chung kết nối Desktop": "Sharing the Desktop connection",
+  "Chưa ghép nối": "Not paired",
+  "Đoạn chat ở web dùng Chrome của bạn": "Web chats use your Chrome",
+  "Đoạn chat ở Desktop dùng Chrome của bạn": "Desktop chats use your Chrome",
+  "Ghép nối ‹tiện ích Chrome›": "Pair",
+  "Ghép nối từ Synchro Web": "Pair from Synchro Web",
+  "Ghép nối từ Synchro Desktop": "Pair from Synchro Desktop",
+  "Không cần ghép thêm: Synchro dùng chung kết nối đang có.":
+    "No need to pair again: Synchro shares the current connection.",
+  "Tắt thì đoạn chat ở đây không dùng Chrome của bạn. Autopilot không đổi.":
+    "When off, chats here don't use your Chrome. Autopilot is unaffected.",
+  "Tiện ích có bản mới: tải về, chép đè vào thư mục cũ rồi bấm tải lại.":
+    "Extension update: download it, overwrite the old folder, then press reload.",
+  "Tài khoản đã ghép nối 20 trình duyệt. Gỡ bớt trong Cài đặt → Khả năng.":
+    "This account has 20 paired browsers. Remove some in Settings → Capabilities.",
+  "Chrome đang tắt ở đây": "Chrome is off here",
+  "Tab đang được dùng": "Tab in use",
   "Chrome chưa kết nối": "Chrome not connected", "Trình duyệt của Synchro bị khóa": "Synchro's browser is locked", "Không thấy tệp": "File not found", "Tên tệp đính kèm trong chat": "Name of a file attached in the chat",
   "Mã ghép nối gồm 8 ký tự, ví dụ ABCD-EFGH.": "The pairing code has 8 characters, like ABCD-EFGH.",
   "Mã ghép nối không đúng hoặc đã hết hạn. Lấy mã mới trong Synchro: Cài đặt → Khả năng → Trình duyệt của bạn.": "That pairing code is wrong or has expired. Get a new one in Synchro: Settings → Capabilities → Your browser.",
