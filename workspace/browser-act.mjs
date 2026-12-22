@@ -395,6 +395,16 @@ function keyOf(ch) {
   return null;
 }
 const BUTTONS = { left: "left", right: "right", middle: "middle" };
+// Bề rộng ảnh JPEG (base64), đọc ở phần đầu tệp; 0 nếu không thấy. Chạy cả trong tiện ích nên không dùng Buffer.
+function jpegWidth(b64) {
+  const b = atob(b64.slice(0, 16384)), at = (i) => b.charCodeAt(i);
+  for (let i = 2; i + 8 < b.length;) {
+    if (at(i) !== 0xff) { i++; continue; }
+    if (at(i + 1) >= 0xc0 && at(i + 1) <= 0xc3) return at(i + 7) * 256 + at(i + 8);
+    i += 2 + at(i + 2) * 256 + at(i + 3);
+  }
+  return 0;
+}
 
 export function createActor(env) {
   const st = (u) => {
@@ -831,8 +841,23 @@ export function createActor(env) {
         try {
           // Màn hình độ phân giải cao (Retina): chụp theo pixel CSS để tọa độ trên ảnh dùng thẳng được cho browser_click.
           const vv = await evaluate(c, "({ d: devicePixelRatio, x: visualViewport.pageLeft, y: visualViewport.pageTop, w: visualViewport.width, h: visualViewport.height })", 5000).catch(() => null);
-          const clip = vv && vv.d && vv.d !== 1 ? { x: vv.x, y: vv.y, width: vv.w, height: vv.h, scale: 1 / vv.d } : undefined;
-          const { data } = await c.send("Page.captureScreenshot", { format: "jpeg", quality: Math.max(30, Math.min(Number(a.quality) || 62, 90)), ...(clip ? { clip } : {}) }, 30_000);
+          const quality = Math.max(30, Math.min(Number(a.quality) || 62, 90));
+          const shoot = async (px) => {
+            const clip = px === 1 ? undefined : { x: vv.x, y: vv.y, width: vv.w, height: vv.h, scale: 1 / px };
+            const o = { format: "jpeg", quality, ...(clip ? { clip } : {}) };
+            return (await c.send("Page.captureScreenshot", o, 30_000)).data;
+          };
+          // px: số điểm ảnh thật của một pixel CSS trong ảnh chụp. Thường là devicePixelRatio, nhưng tỉ lệ do khung xem
+          // đặt giả lập (người xem dùng màn hình Retina) không làm ảnh chụp nét hơn: chia cho nó thì ảnh còn một nửa,
+          // bấm theo ảnh lệch gấp đôi. Đo ảnh nhận được, sai hẳn cỡ trang thì chụp lại theo số đo và nhớ cho lần sau.
+          let px = c.shotPx?.d === vv?.d && c.shotPx ? c.shotPx.px : vv?.d || 1;
+          let data = await shoot(px);
+          const off = vv?.w ? jpegWidth(data) / vv.w : 0;
+          if (off && (off < 0.9 || off > 1.1)) {
+            px *= off;
+            data = await shoot(px);
+          }
+          if (vv) c.shotPx = { d: vv.d, px };
           return { image: data, ...(await here(c)), ...extra(u) };
         } finally { await env.capture?.(u, c, "end"); }
       }
