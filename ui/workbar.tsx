@@ -152,6 +152,28 @@ function useMacKit(d: SynchroDesktopWebApi | null): MacKit | null {
   return kit;
 }
 
+// Bề rộng một nút icon và một viên chữ kể cả khoảng cách; phần chừa cho tên đoạn chat bên trái.
+const ICON_W = 40, TEXT_W = 90, TITLE_W = 110;
+
+/**
+ * Thanh trên chung hẹp (khung bên đang mở, app có thêm nút của máy Mac): 1 là Chia sẻ vào menu Tùy chọn, 2 là cả Danh
+ * sách việc và Tệp. Đo bề rộng thật của hàng vì nó tùy thanh bên, khung bên và số nút, không chỉ tùy cửa sổ. Cỡ cần
+ * tính theo số nút chứ không đo nút, nên gom rồi không làm đổi lại kết quả.
+ */
+function useFold(bar: HTMLElement | null, list: WorkItem[]): 0 | 1 | 2 {
+  const [room, setRoom] = useState(Infinity);
+  useEffect(() => {
+    const row = bar?.closest(".topbar");
+    if (!row || !list.some((x) => x.menu)) return setRoom(Infinity);
+    const ro = new ResizeObserver(([e]) => setRoom(e.contentRect.width - TITLE_W));
+    ro.observe(row);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- list là mảng mới mỗi lần vẽ; chỉ cần biết có menu hay không
+  }, [bar, list.some((x) => x.menu)]);
+  const need = list.reduce((n, x) => n + (x.text ? TEXT_W : ICON_W), 0);
+  return need <= room ? 0 : need - TEXT_W <= room ? 1 : 2;
+}
+
 /**
  * page: việc của màn đang mở (thanh trên chung có; Code, Speech, Bộ não không có). after: thanh đứng sau các nút riêng
  * của màn (Code, Speech, Bộ não), nên mở đầu bằng vạch ngăn.
@@ -163,9 +185,11 @@ export function WorkBar({ page = {}, after = false }: { page?: PageTools; after?
   const mac = useMacKit(d);
   const env: WorkEnv = { desk: d, status: mac?.status ?? null, page };
   const list = (mac?.items ?? PAGE_ITEMS).filter((x) => x.available(env));
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  const fold = useFold(bar, list.filter((x) => !x.gone?.(env)));
   if (!list.length) return null;
   return (
-    <div className="workbar" role="toolbar" aria-label={tr("Công cụ làm việc")} data-notr>
+    <div ref={setBar} className={`workbar${fold ? ` fold-${fold}` : ""}`} role="toolbar" aria-label={tr("Công cụ làm việc")} data-notr>
       {list.map((x, i) => {
         const on = !!x.active?.(env);
         const n = x.count?.(env) ?? 0;

@@ -2815,7 +2815,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
               <I.ListChecks />Danh sách việc</button>
             <button className="menu-item wb-over" onClick={go(() => togglePanel(c.id, "files"))}>
               <I.Folder />Tệp trong đoạn chat</button>
-            {prodN > 0 && <button className="menu-item wb-over" onClick={go(openLastProduct)}>
+            {prodN > 0 && <button className="menu-item wb-over wb-over-prod" onClick={go(openLastProduct)}>
               <I.Eye />Sản phẩm<span className="sc">{prodN}</span></button>}
             <button className="menu-item wb-over wb-over-share" onClick={go(() => setModal("share"))}>
               <I.Icon name="Connect" />Chia sẻ</button>

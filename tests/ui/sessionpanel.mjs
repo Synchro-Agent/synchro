@@ -172,6 +172,25 @@ try {
       }
     }
   }
+  // Hàng trên hẹp vì cả thanh bên lẫn khung bên đang mở: nút thừa vào menu Tùy chọn thay vì tràn dưới khung.
+  await size(1040, 800);
+  await t.click(wb("tasks"));
+  await sleep(500);
+  if (await t.ev(`!!document.querySelector(".app>aside.sidebar.closed")`)) {
+    await t.click(`document.querySelector(".side-toggle")`);
+  }
+  await sleep(700);
+  m = await t.ev(LAYOUT);
+  ok(clean(m) && !(await t.ev(`!!document.querySelector(".sidebar.closed")`)), "thanh bên và khung cùng mở: không tràn", m);
+  ok(!(await t.ev(seen(wb("share")))) && !(await t.ev(seen(wb("tasks")))), "Chia sẻ, Danh sách việc rời hàng trên");
+  await t.click(wb("more"));
+  await sleep(250);
+  const folded = await t.ev(items);
+  ok(["Danh sách việc", "Chia sẻ"].every((x) => folded.includes(x)), "và nằm trong menu Tùy chọn", folded);
+  await t.shot("hep-gom");
+  await t.key("Escape", 27);
+  await t.click(`document.querySelector('.ses-panel button[aria-label="Đóng"]')`);
+
   await size(1440, 900);
   await t.click(wb("tasks"));
   await t.click(`document.querySelector('.ses-panel [data-flow="g1"]')`);

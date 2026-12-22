@@ -29,19 +29,17 @@ html body .workbar>.prod-btn.gone{display:none;opacity:0;transition-duration:var
   html body .workbar .wb-text.prod-btn{display:none}
   html body .workbar .wb-text.code-btn{flex:none;white-space:nowrap}
 }
-/* Màn hẹp: các nút của đoạn chat dồn vào menu Tùy chọn; mục .wb-over chỉ hiện khi nút tương ứng đang ẩn. Khung bên
-   đang mở trên máy tính bảng: Danh sách việc và Tệp ở lại để bấm lần nữa là đóng, chỉ Chia sẻ vào menu. */
+/* Hàng hẹp: các nút của đoạn chat dồn vào menu Tùy chọn; mục .wb-over chỉ hiện khi nút tương ứng đang ẩn. fold-1, fold-2:
+   useFold ở ui/workbar.tsx. Điện thoại có luật riêng để lần vẽ đầu (chưa đo) đã đúng. */
 .workbar .wb-menu{position:relative;flex:none;display:flex;overflow:visible}
 .workbar .wb-over{display:none}
+html body .workbar:is(.fold-1,.fold-2) .share-btn,html body .workbar.fold-2 .wb-roomy{display:none}
+.workbar.fold-1 .menu-item.wb-over-share,.workbar.fold-2 .menu-item.wb-over:not(.wb-over-prod){display:flex}
+.workbar.fold-1 hr.wb-over-share,.workbar.fold-2 hr.wb-over{display:block}
 @media (max-width:600px){
   html body .workbar :is(.wb-roomy,.share-btn){display:none}
   .workbar .menu-item.wb-over{display:flex}
   .workbar hr.wb-over{display:block}
-}
-@media (min-width:761px) and (max-width:1023px){
-  .main.has-art .workbar .wb-text.share-btn{display:none}
-  .main.has-art .workbar .menu-item.wb-over-share{display:flex}
-  .main.has-art .workbar hr.wb-over-share{display:block}
 }
 /* Danh sách việc / Tệp (ui/sessionpanel.tsx): khung bên hẹp hơn khung xem trước. */
 .main.has-list{--art-w:360px}
