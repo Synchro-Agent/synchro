@@ -842,22 +842,30 @@ export function createActor(env) {
           // Màn hình độ phân giải cao (Retina): chụp theo pixel CSS để tọa độ trên ảnh dùng thẳng được cho browser_click.
           const vv = await evaluate(c, "({ d: devicePixelRatio, x: visualViewport.pageLeft, y: visualViewport.pageTop, w: visualViewport.width, h: visualViewport.height })", 5000).catch(() => null);
           const quality = Math.max(30, Math.min(Number(a.quality) || 62, 90));
+          // Trang đang phóng to / thu nhỏ (Ctrl +/-): khung cắt của Chrome tính theo điểm ảnh màn hình, còn cú bấm tính
+          // theo pixel CSS. Nhân khung cắt với mức phóng thì ảnh vừa đủ cả khung nhìn và vẫn đo bằng pixel CSS.
+          const zoom = vv ? await c.send("Page.getLayoutMetrics", {}, 5000)
+            .then((m) => m.cssVisualViewport?.zoom || 1, () => 1) : 1; // không đọc được: coi như không phóng
           const shoot = async (px) => {
-            const clip = px === 1 ? undefined : { x: vv.x, y: vv.y, width: vv.w, height: vv.h, scale: 1 / px };
+            const clip = px === 1 && zoom === 1 ? undefined
+              : { x: vv.x * zoom, y: vv.y * zoom, width: vv.w * zoom, height: vv.h * zoom, scale: 1 / px };
             const o = { format: "jpeg", quality, ...(clip ? { clip } : {}) };
             return (await c.send("Page.captureScreenshot", o, 30_000)).data;
           };
           // px: số điểm ảnh thật của một pixel CSS trong ảnh chụp. Thường là devicePixelRatio, nhưng tỉ lệ do khung xem
           // đặt giả lập (người xem dùng màn hình Retina) không làm ảnh chụp nét hơn: chia cho nó thì ảnh còn một nửa,
-          // bấm theo ảnh lệch gấp đôi. Đo ảnh nhận được, sai hẳn cỡ trang thì chụp lại theo số đo và nhớ cho lần sau.
-          let px = c.shotPx?.d === vv?.d && c.shotPx ? c.shotPx.px : vv?.d || 1;
+          // bấm theo ảnh lệch gấp đôi. Đo ảnh nhận được, sai hẳn cỡ trang thì chụp lại theo số đo; chỉ nhớ cho lần sau
+          // khi ảnh chụp lại đúng cỡ.
+          const old = c.shotPx?.d === vv?.d && c.shotPx?.zoom === zoom ? c.shotPx : null;
+          let px = old?.px ?? (vv?.d || 1);
           let data = await shoot(px);
-          const off = vv?.w ? jpegWidth(data) / vv.w : 0;
-          if (off && (off < 0.9 || off > 1.1)) {
-            px *= off;
+          const ratio = () => (vv?.w ? jpegWidth(data) / vv.w : 0);
+          const wrong = (r) => r > 0 && (r < 0.9 || r > 1.1);
+          if (wrong(ratio())) {
+            px *= ratio();
             data = await shoot(px);
           }
-          if (vv) c.shotPx = { d: vv.d, px };
+          if (vv) c.shotPx = wrong(ratio()) ? null : { d: vv.d, zoom, px };
           return { image: data, ...(await here(c)), ...extra(u) };
         } finally { await env.capture?.(u, c, "end"); }
       }

@@ -1,5 +1,6 @@
 // Cửa sổ Chrome rất rộng (3440, 5120 px): ảnh chụp gửi cho model được thu nhỏ, và tọa độ model đọc trên ảnh đó vẫn
-// trúng đúng chỗ trên trang; người xem dùng màn hình Retina (khung xem đặt tỉ lệ 2) cũng vậy. Máy chủ
+// trúng đúng chỗ trên trang; người xem dùng màn hình Retina (khung xem đặt tỉ lệ 2) và trang đang phóng to, thu nhỏ
+// (Ctrl +/-) cũng vậy. Máy chủ
 // (server/browsertools.ts) và mã thao tác (workspace/browser-act.mjs) đều là mã thật, chạy trên Chrome ẩn; chỉ cầu nối
 // ở giữa là do bài thử đóng vai. Chạy tay: node tests/api/wide-shot.test.mjs
 import fs from "node:fs";
@@ -49,9 +50,11 @@ process.env.WS_AGENT_SECRET = "x".repeat(40);
 const { browsertools: T, outputs: O } = await loadTs(["browsertools", "outputs"]);
 
 // screen: mật độ thật của màn hình. d: tỉ lệ trang thấy (khung xem của Synchro đặt giả lập trên màn hình mật độ 1).
-async function lab(screen, sizes) {
-  const t = await openChrome({ port, name: `wide-${process.pid}-${screen}`,
-    args: [`--force-device-scale-factor=${screen}`] });
+// zoom: mức phóng trang thật của Chrome (lưu trong hồ sơ, bậc 1,2 lần). Cỡ 0: để nguyên cửa sổ, không giả lập.
+async function lab(screen, sizes, zoom = 1) {
+  const t = await openChrome({ port, name: `wide-${process.pid}-${screen}-${zoom}`,
+    args: [`--force-device-scale-factor=${screen}`],
+    prefs: { partition: { default_zoom_level: { x: Math.log(zoom) / Math.log(1.2) } } } });
   let cdp;
   try {
     await t.P("Page.navigate", { url: `${B}/page` });
@@ -66,9 +69,13 @@ async function lab(screen, sizes) {
     state.tab = tab.id;
     await actor.prepare("u", cdp);
 
-    for (const [w, h, d] of sizes) {
-      const what = `${w}×${h} tỉ lệ ${d}, màn hình ${screen}x`;
-      await t.P("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: d, mobile: false });
+    for (const [ew, eh, d] of sizes) {
+      if (ew) await t.P("Emulation.setDeviceMetricsOverride",
+        { width: ew, height: eh, deviceScaleFactor: d, mobile: false });
+      await sleep(200);
+      const [w, h, dpr] = await t.ev("[innerWidth, innerHeight, devicePixelRatio]");
+      const what = `${w}×${h} tỉ lệ ${+dpr.toFixed(2)}, màn hình ${screen}x${zoom === 1 ? "" : `, phóng ${zoom * 100}%`}`;
+      if (zoom !== 1) ok(Math.abs(dpr - (d || screen) * zoom) < 0.02, `${what}: Chrome phóng trang thật`, dpr);
       await t.ev("scrollTo(0, 0); document.getElementById('box').scrollTop = 0");
       await sleep(200);
       const ctx = { def: "user", scope: "chat:1", surface: "web" };
@@ -76,7 +83,8 @@ async function lab(screen, sizes) {
       const shot = await run("browser_screenshot", {});
       const size = shot.image && O.imageSize(Buffer.from(shot.image, "base64"));
       const big = Math.max(w, h) > 2576;
-      ok(size && Math.max(size.w, size.h) === (big ? 2576 : Math.max(w, h)), `${what}: ảnh không quá 2576 px`,
+      ok(size && Math.abs(Math.max(size.w, size.h) - (big ? 2576 : Math.max(w, h))) <= (zoom === 1 ? 0 : 2),
+        `${what}: ảnh đúng cỡ khung nhìn, không quá 2576 px`,
         [size, shot.content]);
       if (!size) continue;
       ok(/thu nhỏ/.test(shot.content) === big, `${what}: chỉ báo thu nhỏ khi có thu nhỏ`, shot.content);
@@ -113,6 +121,13 @@ async function lab(screen, sizes) {
         { action: "click", x: String(p.x), y: String(p.y) }] });
       ok(near(await last("click"), real) && near(await t.ev(`ev.find((e) => e[0] === "mousemove")`), boxReal),
         `${what}: trong lô cũng trúng`, [await last("click"), r.content]);
+      // Chụp lần nữa: số đo nhớ từ lần trước không được làm ảnh sau đổi tỉ lệ.
+      await clear();
+      const next = await run("browser_screenshot", {});
+      const size2 = next.image && O.imageSize(Buffer.from(next.image, "base64"));
+      await run("browser_click", p);
+      ok(size2?.w === size.w && size2?.h === size.h && near(await last("click"), real),
+        `${what}: ảnh thứ hai cùng cỡ, vẫn bấm trúng`, [size, size2, await last("click")]);
       // Lượt mới chưa chụp ảnh nào: tọa độ là của trang, không chia theo ảnh của lượt trước.
       await clear();
       await T.runBrowserTool("u1", "browser_click", { x: Math.round(real[0]), y: Math.round(real[1]) },
@@ -130,6 +145,8 @@ async function lab(screen, sizes) {
 }
 await lab(1, [[1440, 900, 1], [1440, 900, 2], [3440, 1440, 1], [3440, 1440, 2], [5120, 1440, 1], [1200, 3000, 1]]);
 await lab(2, [[1440, 900, 2], [3440, 1440, 2], [5120, 1440, 2]]);
+for (const z of [0.8, 0.9, 1.25, 1.5]) await lab(1, [[0], [1440, 900, 2]], z);
+for (const z of [0.8, 1.25]) await lab(2, [[0]], z);
 server.close();
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${pass} đạt, ${fail} lỗi`);
