@@ -57,10 +57,13 @@ export const mediaOf = (files: Upload[] = []) => {
   const images = files.filter((f) => !f.folder && IMAGE_FILE.test(f.name)).length;
   return { images, files: files.length - images };
 };
-/** swapped: gói của tài khoản chưa có agent / model đã chọn nên lượt chạy bằng model thường (sự kiện "swap" báo). */
+/**
+ * swapped: gói của tài khoản chưa có agent / model đã chọn nên lượt chạy bằng model thường (sự kiện "swap" báo).
+ * auto: Tự động chọn model này, không phải người dùng.
+ */
 export type Picked = {
   model: string; plan: boolean; target: Awaited<ReturnType<typeof resolveModel>>; effort?: string;
-  swapped?: Extract<AgentEvent, { t: "swap" }>;
+  swapped?: Extract<AgentEvent, { t: "swap" }>; auto?: boolean;
 };
 type PickErr = { error: string; status: number; usageLimit?: boolean };
 
@@ -71,8 +74,8 @@ type PickErr = { error: string; status: number; usageLimit?: boolean };
 export async function pickAgentModel(user: UserRow, picked: unknown, messages: Msg[], wanted: unknown, attachments = 0,
   o: { code?: boolean } = {}): Promise<Picked | PickErr> {
   let chosen = typeof picked === "string" && picked ? legacyModel(picked) : null;
-  const ask = agentAsk(messages, attachments);
-  if (chosen === AUTO) {
+  const ask = agentAsk(messages, attachments), auto = chosen === AUTO;
+  if (auto) {
     const { allowed, usable } = o.code ? await codeModels(user) : await usableModels(user);
     chosen = routeModel(ask, usable.length ? usable : allowed, { code: o.code })?.model ?? null;
   }
@@ -96,7 +99,7 @@ export async function pickAgentModel(user: UserRow, picked: unknown, messages: M
   // Nỗ lực "Tự động": theo độ khó của việc (code luôn ít nhất mức vừa).
   const want = wanted === "auto" ? (() => { const e = autoEffort(ask); return e === "low" ? "medium" : e; })() : wanted;
   const out = await finishPick(user, model, want);
-  return "error" in out || !swapped ? out : { ...out, swapped };
+  return "error" in out ? out : { ...out, ...(auto ? { auto } : {}), ...(swapped ? { swapped } : {}) };
 }
 
 /** Kiểm tra quyền, khóa API và hạn mức chi phí của model đã chọn rồi dựng Picked. */
@@ -110,6 +113,18 @@ async function finishPick(user: UserRow, model: string, want: unknown): Promise<
   const over = plan ? null : overLimit(user, "code");
   if (over) return { error: over, status: 429, usageLimit: true };
   return { model, plan, target, effort };
+}
+
+/**
+ * Lượt Tự động đã chia nhóm: chạy bằng trưởng nhóm của nhóm, không phải model rẻ Tự động chọn cho một câu trả lời.
+ * Không mở được model đó (hết hạn mức chi phí, khóa vừa bị gỡ) thì vẫn chạy model cũ: việc của nhóm đã làm xong, không bỏ.
+ */
+export async function leadPick(user: UserRow, pick: Picked, boss: string): Promise<Picked> {
+  if (boss === pick.model) return pick;
+  const lead = await finishPick(user, boss, pick.effort);
+  if (!("error" in lead)) return { ...lead, auto: pick.auto };
+  console.warn(`[orchestra] không chạy được trưởng nhóm ${boss}, giữ ${pick.model}: ${lead.error}`);
+  return pick;
 }
 
 /** Chế độ quyền thật của lượt: tắt "cho phép chế độ Tự động" thì Tự động hạ xuống Tự sửa tệp. */
@@ -164,7 +179,8 @@ export async function runAgentTurn(o: {
    */
   unattended?: boolean;
 }) {
-  const { user, pick } = o;
+  const { user } = o;
+  let pick = o.pick;
   const d = sdir(o.sid), sidNum = Number(o.sid);
   const prefs = getPrefs(user.id);
   // Trạng thái phiên chỉ lưu ở máy chủ khi bật đồng bộ (tắt đồng bộ thì mọi thứ của phiên ở lại thiết bị).
@@ -223,11 +239,13 @@ export async function runAgentTurn(o: {
     const team = await codeTeam({
       user, d, model: pick.model, q: ask, messages: msgs, rules: projectRules(String(o.system)), task: o.task,
       emit: o.emit, signal: o.signal, mode: o.mode, web: attended && !prefs.siteAsk, plansOnly: !!o.unattended,
-      sid: o.sid,
+      // Lượt đã báo đổi sang model thường (swapped) thì giữ đúng model vừa báo.
+      sid: o.sid, lock: !pick.auto || !!pick.swapped,
     });
-    if (team === "cancelled") return { text: "", skills: [], d };
+    if (team === "cancelled") return { text: "", skills: [], d, model: pick.model };
     if (team) {
       msgs = team.messages;
+      pick = await leadPick(user, pick, team.team.boss);
       // Tin nhắn thêm tới trong lúc các nhánh đang làm (có khi vài phút): đưa ngay vào tin của trưởng nhóm. Để tới lượt
       // của trưởng nhóm thì CLI phải khởi động rồi bị cắt, còn Grok không cắt được nên viết xong cả lượt rồi làm lại.
       const more = o.inbox?.() ?? [];
@@ -247,7 +265,7 @@ export async function runAgentTurn(o: {
     // người dùng bấm Dừng (giống khung chat: thẻ ghi "Đã dừng", không ghi lỗi).
     if (team) {
       const t = team.team;
-      writer.name = t.state.members.find((m) => m.role === "boss")?.name ?? pick.model;
+      writer.name = t.state.members.find((m) => m.model === pick.model)?.name ?? splitKey(pick.model).id;
       const check = !readOnlyMode(o.mode) && t.patches.length > 0;
       teamEnd = async (ok) => {
         if (o.signal.aborted) { t.report(stopState(t.state)); return; }
@@ -309,7 +327,8 @@ export async function runAgentTurn(o: {
     } else out = await viaApi(pick);
     leadOk = !o.signal.aborted;
     if (out.skills.length) recordUse(user.id, out.skills);
-    return { ...out, d };
+    // Model thật sự viết câu trả lời: Tự động chia nhóm thì là trưởng nhóm, gói từ chối thì là model thay.
+    return { ...out, d, model: writer.key };
   } finally {
     await teamEnd?.(leadOk).catch((e: Error) => console.warn("[orchestra] bản chụp cuối của nhóm lỗi:", e.message));
     mark({ running: false });

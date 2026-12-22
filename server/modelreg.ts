@@ -10,15 +10,25 @@
 //  4) Hãng gỡ model: model chuyển sang "đã ngừng" và được thay bằng bản mới nhất cùng dòng; người đã chọn tay model đó được chuyển và báo một lần.
 //     Một dòng có bản mới (không phải nền) thì chỉ giữ hai bản mới nhất ở bộ chọn, bản cũ hơn chuyển sang "đã cũ".
 //  5) Báo quản trị viên vào Autopilot: "Synchro đã thêm model mới: …" kèm kết quả thử.
+//  6) Tên gọi tắt của gói Claude (opus, sonnet…) không đổi khi hãng ra model mới: sổ nhớ model thật đứng sau từng tên
+//     và thấy từ lúc nào, để nhãn Mới và lời báo theo model thật. CLI đang cài chưa biết model mới thì nhờ cập nhật
+//     sớm.
+//  7) Gói của thành viên có model mà gói của quản trị viên không có: ghi thêm từ danh sách gói của chính thành viên.
 import "server-only";
 import { ADMIN_EMAILS, db, getSetting, setSetting } from "./authstore";
-import type { ProviderKind } from "../shared/catalog";
-import { compareModels, isFrontier, modelFamily, parseId, tierOf, versionText, visionUnsupported } from "../shared/modelrules";
+import { ALL, codeViewOnly, type ProviderKind } from "../shared/catalog";
+import {
+  compareModels, familyKey, isFrontier, modelFamily, parseId, successorLine, tierOf, versionCmp, versionText,
+  visionUnsupported,
+} from "../shared/modelrules";
 
 export type ModelCaps = { vision?: boolean; tools?: boolean; thinking?: "adaptive" | "budget" | "none"; effort?: string[] | null };
 export type Price = { in: number; out: number; cache: number };
-/** Một model trong danh sách hãng trả về, kèm thông tin hãng tự báo (nếu có). */
-export type Listed = { id: string; name: string; created?: number | null; ctx?: number | null; maxOut?: number | null; caps?: ModelCaps; price?: Price | null };
+/** Một model trong danh sách hãng trả về, kèm thông tin hãng tự báo (nếu có). real: model thật của tên gọi tắt. */
+export type Listed = {
+  id: string; name: string; real?: string; created?: number | null; ctx?: number | null; maxOut?: number | null;
+  caps?: ModelCaps; price?: Price | null;
+};
 export type RegStatus = "new" | "testing" | "active" | "deprecated" | "retired";
 export type TestStep = { name: "text" | "tool" | "image"; ok: boolean; note?: string };
 export type TestResult = { at: number; ok: boolean; ms: number; steps: TestStep[]; error?: string };
@@ -48,11 +58,15 @@ const state = (g.__synchroModelReg ??= { ver: 1, loaded: 0, rows: new Map() });
 const bump = () => { state.ver++; };
 function rows(): Map<string, Row> {
   if (state.loaded !== state.ver) {
-    state.rows = new Map((table().prepare("SELECT * FROM model_registry").all() as Row[]).map((r) => [r.key, r]));
+    // Hạng luôn tính theo luật hiện tại, không theo hạng ghi lúc thấy lần đầu: Gemini Hydrogen, Helium, Carbon từng
+    // được ghi là "balanced" khi luật chưa biết tên của chúng.
+    state.rows = new Map((table().prepare("SELECT * FROM model_registry").all() as Row[])
+      .map((r) => [r.key, { ...r, tier: tierText(r.key) }]));
     state.loaded = state.ver;
   }
   return state.rows;
 }
+const tierText = (key: string) => (isFrontier(key) ? "frontier" : tierOf(key));
 const json = <T,>(s: string | null | undefined, d: T): T => { try { return s ? (JSON.parse(s) as T) : d; } catch { return d; } };
 
 // ---- cài đặt của quản trị viên: tự nhận model mới (mặc định bật), tắt riêng từng hãng
@@ -96,16 +110,20 @@ export function syncListed(provider: string, kind: string, list: Listed[], o: { 
       if (!old) {
         const status: RegStatus = baseline || o.plan ? "active" : "new";
         d.prepare(`INSERT INTO model_registry (key, provider, kind, model_id, name, family, version, tier, created, first_seen, last_seen, status, baseline, caps, ctx, max_out, price, sources)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(key, provider, kind, m.id, m.name || m.id, fam, versionText(p.version), isFrontier(key) ? "frontier" : tierOf(key),
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .run(key, provider, kind, m.id, m.name || m.id, fam, versionText(p.version), tierText(key),
           m.created ?? null, now, now, status, baseline ? 1 : 0, JSON.stringify(caps), m.ctx ?? null, m.maxOut ?? null, m.price ? JSON.stringify(m.price) : null, JSON.stringify(src));
         if (!baseline) added.push(key);
         continue;
       }
       // Model từng bị gỡ nay hãng đưa lại: dùng lại như trước (đã đạt thử hoặc là nền), không thì thử lại từ đầu.
       const back = old.status === "retired" ? (old.baseline || json<TestResult | null>(old.test, null)?.ok || o.plan ? "active" : "new") : old.status;
-      d.prepare(`UPDATE model_registry SET name = ?, kind = ?, family = ?, created = COALESCE(?, created), caps = ?, ctx = COALESCE(?, ctx), max_out = COALESCE(?, max_out), price = COALESCE(?, price),
+      d.prepare(`UPDATE model_registry SET name = ?, kind = ?, family = ?, tier = ?, created = COALESCE(?, created),
+        caps = ?, ctx = COALESCE(?, ctx), max_out = COALESCE(?, max_out), price = COALESCE(?, price),
         sources = ?, last_seen = ?, status = ?, gone_at = NULL, replaced_by = CASE WHEN ? = 'retired' THEN NULL ELSE replaced_by END WHERE key = ?`)
-        .run(m.name || old.name, kind, fam, m.created ?? null, Object.keys(caps).length ? JSON.stringify(caps) : old.caps, m.ctx ?? null, m.maxOut ?? null, m.price ? JSON.stringify(m.price) : null,
+        .run(m.name || old.name, kind, fam, tierText(key), m.created ?? null,
+          Object.keys(caps).length ? JSON.stringify(caps) : old.caps, m.ctx ?? null, m.maxOut ?? null,
+          m.price ? JSON.stringify(m.price) : null,
           JSON.stringify({ ...json<Record<string, Src>>(old.sources, {}), ...src }), now, back, old.status, key);
     }
     // Hãng gỡ model: đã ngừng (vẫn giữ trong sổ để chuyển người đang chọn nó sang bản thay thế).
@@ -147,7 +165,9 @@ function retirePolicy(provider: string) {
   for (const r of [...rows().values()].filter((x) => x.provider === provider && (x.status === "retired" || x.status === "deprecated"))) {
     const live = [...rows().values()].filter((x) => x.provider === provider && x.key !== r.key && x.status === "active"
       && !x.hidden);
-    const sib = live.filter((x) => x.family === r.family);
+    // Cả dòng bị gỡ mà hãng đã nói dòng nào thay (Hydrogen → Helium) thì chuyển sang đúng dòng đó.
+    const same = live.filter((x) => x.family === r.family), next = successorLine(r.model_id);
+    const sib = same.length || !next ? same : live.filter((x) => x.family === next);
     const near = (x: Row) => (sib.length ? 0 : (maker(x) === maker(r) ? 2 : 0) + (x.tier === r.tier ? 1 : 0));
     const pool = sib.length || !provider.startsWith("sub-") ? sib : live;
     const best = pool.sort((a, b) => near(b) - near(a) || compareModels(b.key, a.key, created))[0]?.key ?? null;
@@ -168,6 +188,15 @@ export function regShows(key: string): boolean {
 /** Quản trị viên ghim: hiện cả khi luật đời cũ ẩn nó. */
 export const regPinned = (key: string) => !!rows().get(key)?.pinned && rows().get(key)?.status !== "retired";
 /**
+ * Model hãng ra sau khi sổ đã có danh sách nền của hãng, và lúc sổ thấy thì đúng là vừa ra (không phải model bán từ lâu
+ * mà khóa mới được dùng). Khác isNewModel: không hết hạn. Bảng "đời cũ" viết trước ngày đó nên không áp cho model này,
+ * và đội hình ở bộ chọn coi nó là đời sau (shared/modellineup.ts).
+ */
+export function regLate(key: string): boolean {
+  const r = rows().get(key);
+  return !!r && !r.baseline && (r.created ?? r.first_seen) > r.first_seen - NEW_DAYS * DAY;
+}
+/**
  * Model mới (không phải nền) dùng được, ra mắt trong 14 ngày qua: hiện nhãn "Mới" ở bộ chọn model.
  * Tính từ ngày hãng báo ra mắt nếu sớm hơn lúc sổ thấy lần đầu: gói vừa nối, sổ làm lại hay model hãng đưa lại
  * sau khi bị xóa khỏi sổ đều làm sổ "thấy lần đầu" model đã bán từ lâu, và nhãn Mới khi đó là sai.
@@ -176,6 +205,21 @@ export function isNewModel(key: string, now = Date.now()): boolean {
   const r = rows().get(key);
   if (!r || r.baseline || r.status !== "active" || r.hidden) return false;
   return now - Math.min(r.first_seen, r.created ?? r.first_seen) < NEW_DAYS * DAY;
+}
+/**
+ * Nhãn Mới, ngày thấy và dấu "ra sau" của một model cho bộ chọn. real: model thật của tên gọi tắt trong gói của chính
+ * người đang xem. Tên gọi tắt của hai tài khoản có thể trỏ tới hai model khác nhau (gói, bản CLI), nên nhãn Mới xét
+ * theo model thật chứ không theo dòng "opus" trong sổ.
+ */
+export function regMark(key: string, real?: string): { isNew?: true; since?: number; late?: true } {
+  if (real) {
+    const at = aliasSeen()[key]?.[real];
+    return at ? { since: at, ...(Date.now() - at < NEW_DAYS * DAY ? { isNew: true } : {}) } : {};
+  }
+  const since = sinceOf(key);
+  return {
+    ...(isNewModel(key) ? { isNew: true } : {}), ...(since ? { since } : {}), ...(regLate(key) ? { late: true } : {}),
+  };
 }
 /**
  * Model đã ngừng hoặc đã cũ → bản thay thế cùng dòng, để chuyển người đã chọn tay nó (kèm tên cũ để báo).
@@ -423,15 +467,31 @@ async function adoptPending(o: { force?: string[]; byAdmin?: boolean } = {}) {
 }
 
 const adminIds = () => (ADMIN_EMAILS.size ? db().prepare(`SELECT id FROM users WHERE email_verified = 1 AND status = 'active' AND email IN (${[...ADMIN_EMAILS].map(() => "?").join(",")})`).all(...ADMIN_EMAILS) as { id: string }[] : []).map((x) => x.id);
+/** Lượt dò có tự đọc danh sách gói bằng đăng nhập của người này không (quản trị viên thêm từ giao diện thì không). */
+export const plansReadBy = (uid: string) => adminIds().includes(uid);
 
 // ---------------------------------------------------------------- báo quản trị viên
 const stepText = (s: TestStep) => `${s.name === "text" ? "chữ" : s.name === "tool" ? "công cụ" : "ảnh"} ${s.ok ? "✓" : "✗"}`;
+// Bản tiếng Anh của ba câu này ở shared/i18n-models.ts.
+const ONLY_MEMBER = "chỉ có ở gói của thành viên khác, gói của bạn chưa có";
+const ONLY_CODE = "chỉ hiện ở Synchro Code";
+const NOT_MAIN = "chưa hiện: màn hình chính đang giới hạn model (Cài đặt → Providers)";
 async function notifyAdmins() {
   const list = [...rows().values()].filter((r) => !r.notified && !r.baseline && (r.status === "active" || (r.status === "testing" && r.attempts > 0)));
   if (!list.length) return;
   const ok = list.filter((r) => r.status === "active"), bad = list.filter((r) => r.status === "testing");
   const { addNotice } = await import("./tasks");
-  const line = (r: Row) => { const t = json<TestResult | null>(r.test, null); return `${r.name} (${r.key}): ${t ? t.steps.map(stepText).join(", ") : "model của gói, CLI chính chủ chạy"}`; };
+  const { mainModels } = await import("./providers");
+  const main = withReplacements(mainModels()), plans = planState();
+  // Model mới mà người đọc lời báo sẽ không thấy ở bộ chọn của chat: nói rõ vì sao và tìm ở đâu.
+  const where = (r: Row) => (plans[r.provider]?.others?.includes(r.model_id) ? ` — ${ONLY_MEMBER}`
+    : r.provider.startsWith("sub-") ? "" : codeViewOnly(r.kind, { key: r.key, id: r.model_id }) ? ` — ${ONLY_CODE}`
+      : main.includes(ALL) || main.includes(r.key) ? "" : ` — ${NOT_MAIN}`);
+  const line = (r: Row) => {
+    const t = json<TestResult | null>(r.test, null);
+    const how = t ? t.steps.map(stepText).join(", ") : "model của gói, CLI chính chủ chạy";
+    return `${r.name} (${r.key}): ${how}${r.status === "active" ? where(r) : ""}`;
+  };
   for (const id of adminIds()) {
     if (ok.length) addNotice(id, `Synchro đã thêm model mới: ${ok.map((r) => r.name).join(", ")}`, `${ok.map(line).join("\n")}\nModel mới đã hiện ở bộ chọn model với nhãn Mới, chế độ Tự động ưu tiên bản mới nhất của mỗi dòng.`, "settings:Providers");
     if (bad.length) addNotice(id, `Model mới chưa dùng được: ${bad.map((r) => r.name).join(", ")}`, `${bad.map((r) => `${line(r)} — ${json<TestResult | null>(r.test, null)?.error ?? ""}`).join("\n")}\nSynchro sẽ tự thử lại sau; chat không dùng các model này cho tới khi đạt.`, "settings:Providers");
@@ -465,23 +525,31 @@ export function discoverModels(reason: "boot" | "timer" | "admin" | "key" = "tim
         // Mỗi gói đọc bằng quản trị viên đầu tiên đã đăng nhập gói đó. Danh sách dự phòng ("default" khi CLI chưa đọc được danh sách thật)
         // không ghi sổ: nó từng thành nền rồi mọi model thật của gói bị báo là model mới.
         for (const cli of ["claude", "codex", "agy", "grok"] as const) {
+          let main = false;
           for (const uid of adminIds()) {
             const u = getUser(uid);
             if (!u) continue;
-            const ms = ((await subs.planModelsFor(cli, u).catch(() => null)) ?? []).filter((m) => m.id !== "default");
+            const ms: Listed[] = ((await subs.planModelsFor(cli, u).catch((e) => {
+              console.warn(`[models] danh sách gói ${cli}:`, (e as Error).message);
+              return null;
+            })) ?? []).filter((m) => m.id !== "default");
             if (!ms.length) continue;
+            // Quản trị viên khác có gói cao hơn: chỉ ghi thêm model còn thiếu, như gói của thành viên.
+            if (main) { notePlan(`sub-${cli}`, ms, uid); continue; }
             // Đăng nhập đang bị hãng từ chối thì danh sách là bản đã nhớ; gói hết hạn mức thì hãng có thể bớt model:
             // không tính vắng.
             const valid = !needsRelogin(cli, uid) && !subs.planBlock(cli, uid);
-            const r = syncPlan(`sub-${cli}`, ms.map((m) => ({ id: m.id, name: m.name })), { by: uid, valid });
+            const got = ms.map((m) => ({ id: m.id, name: m.name, real: m.real }));
+            const r = syncPlan(`sub-${cli}`, got, { by: uid, valid });
             report.providers.push({ id: `sub-${cli}`, ok: true, added: r.added, gone: r.gone });
-            break;
+            main = true;
           }
         }
       } catch (e) { console.error("[models] gói:", (e as Error).message); }
       const a = await adoptPending({ ...o, byAdmin: reason === "admin" });
       report.passed = a.passed; report.failed = a.failed;
       await notifyAdmins();
+      await askClaudeUpdate();
       setAutoSettings({ lastCheck: at, lastError: report.providers.find((p) => !p.ok)?.error ?? null });
       const n = report.providers.reduce((x, p) => x + p.added.length, 0);
       if (n || report.passed.length || report.failed.length) console.log(`[models] ${reason}: ${n} model mới, ${report.passed.length} đạt thử, ${report.failed.length} chưa đạt`);
@@ -494,13 +562,28 @@ export function discoverModels(reason: "boot" | "timer" | "admin" | "key" = "tim
   g.__synchroModelJob = job;
   return job;
 }
+/** Model Claude mà khóa API (hay gói khác) đã có nhưng Claude Code đang cài chưa biết: nhờ bộ cập nhật CLI làm sớm. */
+async function askClaudeUpdate() {
+  const ids = [...rows().values()].filter((r) => r.status !== "retired" && !r.hidden).map((r) => r.model_id)
+    .filter((id) => id.startsWith("claude-"));
+  if (!ids.length) return;
+  try { await (await import("./ai/cliupdate")).wantClaudeModels(ids); } catch (e) {
+    console.error("[models] cập nhật Claude Code sớm:", (e as Error).message);
+  }
+}
 const PLAN_KIND: Record<string, string> = { "sub-claude": "anthropic", "sub-codex": "openai", "sub-agy": "google", "sub-grok": "xai" };
 // Model của gói vắng mặt: chỉ kết luận hãng đã gỡ sau chừng này lần đọc liên tiếp, trải ít nhất chừng này giờ (một lần
 // đọc hụt, một sự cố phía hãng hay bấm "Kiểm tra ngay" nhiều lần không đủ).
 const ABSENT_READS = 3, ABSENT_MS = 12 * 3_600_000;
 // seen: tài khoản gần nhất thấy model này trong gói của mình. miss: số lần đọc liên tiếp vắng, từ lúc nào, bằng tài
-// khoản nào.
-type PlanAbsent = { seen: Record<string, string>; miss: Record<string, { n: number; since: number; by: string }> };
+// khoản nào. others: model chỉ thấy ở gói của tài khoản khác (notePlan): gói của quản trị viên vắng chúng là đương
+// nhiên.
+// noted: tài khoản đã đọc danh sách ít nhất một lần.
+type PlanAbsent = {
+  seen: Record<string, string>; miss: Record<string, { n: number; since: number; by: string }>;
+  others?: string[]; noted?: string[];
+};
+const planState = () => json<Record<string, PlanAbsent>>(getSetting("models_plan_absent", "{}"), {});
 /**
  * Model của gói: ghi sổ để có nhãn Mới, báo quản trị viên, và nhận ra model hãng đã gỡ để chuyển người đang chọn nó
  * sang bản thay thế (trước đây model vắng mặt được giữ mãi nên lựa chọn cũ không bao giờ được chuyển).
@@ -511,13 +594,16 @@ type PlanAbsent = { seen: Record<string, string>; miss: Record<string, { n: numb
  */
 export function syncPlan(provider: string, list: Listed[], o: { by: string; valid: boolean; now?: number }) {
   const now = o.now ?? Date.now(), ids = new Set(list.map((m) => m.id));
-  const all = json<Record<string, PlanAbsent>>(getSetting("models_plan_absent", "{}"), {});
+  const all = planState();
   const st = (all[provider] ??= { seen: {}, miss: {} });
-  const known = [...rows().values()].filter((r) => r.provider === provider && r.status !== "retired");
+  const others = new Set((st.others ?? []).filter((id) => !ids.has(id)));
+  const live = [...rows().values()].filter((r) => r.provider === provider && r.status !== "retired");
+  const known = live.filter((r) => !others.has(r.model_id));
   const absent = known.filter((r) => !ids.has(r.model_id));
   const drop = new Set<string>();
   if (o.valid) {
     for (const id of ids) { st.seen[id] = o.by; delete st.miss[id]; }
+    st.others = [...others];
     if (absent.length * 2 > known.length) {
       console.warn(`[models] ${provider}: vắng ${absent.length}/${known.length} model một lúc, không coi là hãng gỡ`);
     } else for (const { model_id: id } of absent) {
@@ -531,10 +617,83 @@ export function syncPlan(provider: string, list: Listed[], o: { by: string; vali
     }
     setSetting("models_plan_absent", JSON.stringify(all));
   }
-  const keep = absent.filter((r) => !drop.has(r.model_id)).map((r) => ({ id: r.model_id, name: r.name }));
+  const keep = live.filter((r) => !ids.has(r.model_id) && !drop.has(r.model_id))
+    .map((r) => ({ id: r.model_id, name: r.name }));
   const r = syncListed(provider, PLAN_KIND[provider] ?? "compatible", [...list, ...keep], { plan: true });
+  syncAlias(provider, list, now);
   if (r.gone.length) console.log(`[models] gói không còn ${r.gone.join(", ")}: đã ngừng, có bản thay thế`);
   return r;
+}
+
+/**
+ * Danh sách gói của một tài khoản khác tài khoản mà sổ đọc hằng ngày: chỉ thêm model sổ chưa có, không kết luận hãng gỡ
+ * gì. Không có bước này thì model chỉ có ở gói cao hơn của thành viên không bao giờ có nhãn Mới, không ai được báo.
+ * Tài khoản vừa nối gói mang theo cả model bán từ lâu, nên lần đọc đầu chỉ coi là mới khi nó mới hơn mọi bản cùng dòng
+ * (dòng chưa có thì mọi model cùng hãng) mà sổ đã biết; từ lần sau, model chưa thấy bao giờ là model mới. Sổ chưa có
+ * nền của gói thì chưa ghi gì: nền phải là danh sách của quản trị viên.
+ */
+export function notePlan(provider: string, list: Listed[], by: string): string[] {
+  const all = rows(), have = [...all.values()].filter((r) => r.provider === provider);
+  if (!have.length) return [];
+  const every = planState(), st = (every[provider] ??= { seen: {}, miss: {} });
+  const first = !st.noted?.includes(by);
+  // "default": CLI chưa đọc được danh sách thật. Tính là đã đọc thì lần sau cả danh sách bị coi là model mới.
+  const real = list.filter((m) => m.id !== "default");
+  const missing = real.filter((m) => !all.has(`${provider}/${m.id}`));
+  if (!real.length || (!first && !missing.length)) return [];
+  const brand = (id: string) => id.toLowerCase().split("-")[0], ver = (id: string) => parseId(id).version;
+  const added: string[] = [], now = Date.now();
+  for (const m of missing) {
+    const key = `${provider}/${m.id}`, line = have.filter((r) => familyKey(r.key) === familyKey(key));
+    const peers = have.filter((r) => brand(r.model_id) === brand(m.id));
+    const newest = line.length ? line.every((r) => compareModels(key, r.key) > 0)
+      : peers.length > 0 && peers.every((r) => versionCmp(ver(m.id), ver(r.model_id)) > 0);
+    const fresh = !first || newest;
+    table().prepare(`INSERT INTO model_registry
+      (key, provider, kind, model_id, name, family, version, tier, first_seen, last_seen, status, baseline)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`)
+      .run(key, provider, PLAN_KIND[provider] ?? "compatible", m.id, m.name || m.id, modelFamily(m.id),
+        versionText(parseId(m.id).version), tierText(key), now, now, fresh ? 0 : 1);
+    if (fresh) added.push(key);
+  }
+  const ids = missing.map((m) => m.id);
+  st.seen = { ...st.seen, ...Object.fromEntries(ids.map((id) => [id, by])) };
+  st.others = [...new Set([...(st.others ?? []), ...ids])];
+  st.noted = [...new Set([...(st.noted ?? []), by])];
+  setSetting("models_plan_absent", JSON.stringify(every));
+  if (missing.length) bump();
+  if (added.length) console.log(`[models] ${provider}: thấy thêm ở gói của tài khoản khác: ${added.join(", ")}`);
+  return added;
+}
+
+// Model thật đã thấy sau từng tên gọi tắt của gói: khóa model → mã model thật → thấy từ lúc nào (0: có từ nền).
+type AliasSeen = Record<string, Record<string, number>>;
+const aliasSeen = () => json<AliasSeen>(getSetting("models_plan_alias", "{}"), {});
+/**
+ * Tên gọi tắt đổi sang model thật mới hơn (Claude Code vừa cập nhật: "opus" từ 5.5 lên 5.6): dòng của nó trong sổ thành
+ * model mới, có nhãn Mới từ lúc này và được báo. Trả về bản cũ rồi lên lại thì dùng lại mốc cũ, không báo lần nữa.
+ * Lần đầu biết model thật thì coi là nền, trừ khi chính model đó đang là model mới ở khóa API.
+ */
+function syncAlias(provider: string, list: Listed[], now: number) {
+  const all = aliasSeen();
+  let changed = false;
+  for (const { id, real } of list) {
+    if (!real) continue;
+    const key = `${provider}/${id}`, seen = (all[key] ??= {}), past = Object.keys(seen);
+    const known = real in seen;
+    if (!known) {
+      const fresh = past.length ? past.every((x) => compareModels(real, x) > 0)
+        : [...rows().values()].some((r) => r.model_id === real && !r.provider.startsWith("sub-") && isNewModel(r.key));
+      seen[real] = fresh ? now : 0;
+      changed = true;
+    }
+    const r = rows().get(key), at = seen[real], ver = versionText(parseId(real).version);
+    if (!r || (known && r.version === ver)) continue;
+    table().prepare("UPDATE model_registry SET version = ?, baseline = ?, first_seen = ?, notified = ? WHERE key = ?")
+      .run(ver, at ? 0 : 1, at || r.first_seen, at && !known ? 0 : 1, key);
+    bump();
+  }
+  if (changed) setSetting("models_plan_alias", JSON.stringify(all));
 }
 
 /** Bộ hẹn giờ: lần đầu sau khi khởi động 1-3 phút, rồi mỗi 6 giờ (lệch ngẫu nhiên tới 20 phút để nhiều máy không cùng gọi một lúc). */

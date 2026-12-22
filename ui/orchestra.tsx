@@ -223,6 +223,12 @@ export function OrchestraCard({ s: raw, live }: { s: OrchState; live: boolean })
               </div>
             ))}
           </div>
+          {s.picked && (
+            <div className="orc-sec">
+              {tf("{m} dẫn nhóm vì là model của lượt này; model mạnh hơn chỉ duyệt hoặc nhận phần quá sức nó",
+                { m: s.members.find((m) => m.role === "boss")?.name ?? "" })}
+            </div>
+          )}
           {total > 0 && (
             <div className="orc-tasks" role="list" aria-label={tr("Phân công việc")}>
               <div className="orc-sec">{tr("Phân công việc")}</div>

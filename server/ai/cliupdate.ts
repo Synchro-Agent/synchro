@@ -8,6 +8,9 @@
 //   bản trước và tạm không cài lại đúng bản đó (BAD_MS). Mất đăng nhập, hạn mức, hãng từ chối nội dung, mạng: không
 //   tính.
 // - Thư mục đăng nhập của từng tài khoản (logins/, engine-tokens/) không bao giờ bị chép, chuyển hay xóa: chỉ lối vào của lệnh đổi.
+// - Hãng ra model Claude mà bản Claude Code đang cài chưa biết (sổ model thấy ở khóa API): không chờ hết tuần, cập nhật
+//   sớm trong vài phút, mỗi ngày thử lại tới khi CLI biết model đó. Bản phát hành chỉ cần đủ EARLY_COOLDOWN_MS; mọi
+//   lưới an toàn khác giữ nguyên, và bản nào vẫn chưa biết model thì không đổi sang.
 // - Kết quả vào Autopilot của quản trị viên. Tắt hẳn: SYNCHRO_CLI_AUTOUPDATE=0 (cả nút "Cập nhật ngay"), hoặc tắt "Cập
 // nhật hằng tuần" ở Providers.
 // - SYNCHRO_CLI_UPDATE_SOURCE=<thư mục> (chỉ máy giả lập / kiểm thử): lấy bản phát hành từ <thư mục>/<cli>/latest và <thư mục>/<cli>/<bản>/ thay vì npm
@@ -16,12 +19,14 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import { DATA_DIR, db, getSetting, getUser, isAdmin, isOwner, setSetting, type UserRow } from "../authstore";
-import { engineEnvReady, forget, scopeDir } from "./cli_auth";
+import { agySignedOut, engineEnvReady, forget, scopeDir } from "./cli_auth";
 import { retireAll } from "./cli_pool";
 import { retireCodexServers } from "./codex_server";
 import { AGY_INSTALLER, basePath, binDir, CLIS, type Cli, engineHome, GROK_INSTALLER, NPM_PKG, runCli, stripAnsi } from "./cli_runtime";
 import { notCliFault, redact } from "./errors";
 import { agyOwnTool } from "../stall";
+import { parseId, versionCmp } from "../../shared/modelrules";
+import { CLAUDE_LINES, claudeIdsOf, claudeName, type ClaudeIds } from "./climodels";
 import { isDraining } from "../drain";
 
 export const CLI_NAME: Record<Cli, string> = { claude: "Claude Code", codex: "Codex", agy: "Antigravity", grok: "Grok CLI" };
@@ -39,7 +44,16 @@ type Probation = { since: number; ok: number; fail: number; errors: string[] };
 // lý do của từng bản.
 type CliState = { active: Rel | null; prev: Rel | null; probation: Probation | null; bad: string[];
   badInfo?: Record<string, { at: number; why: string }>; last: CliResult | null };
-type State = { on: boolean; lastRun: number | null; nextAt: number | null; running: boolean; clis: Partial<Record<Cli, CliState>> };
+/**
+ * Lần cập nhật Claude Code sớm đang chờ. want: model CLI chưa biết; at: lần chạy tới; tried: bản đã cài thử mà vẫn
+ * chưa biết model nào trong want (không tải lại); told: lỗi đã báo quản trị viên (mỗi ngày thử lại, không báo lại y
+ * như vậy).
+ */
+type Early = { want: string[]; at: number; tried?: string; told?: string };
+type State = {
+  on: boolean; lastRun: number | null; nextAt: number | null; running: boolean; clis: Partial<Record<Cli, CliState>>;
+  early: Early | null;
+};
 
 // ---------------------------------------------------------------- trạng thái (một bản trong bộ nhớ, ghi xuống settings mỗi khi đổi)
 const g = globalThis as { __synchroCliUpdate?: { st: State | null; job: Promise<CliResult[]> | null; timer: NodeJS.Timeout | null } };
@@ -50,7 +64,8 @@ function state(): State {
     try { j = JSON.parse(getSetting(KEY, "{}")) as Partial<State>; } catch (e) {
       console.warn("[cli-update] trạng thái đã lưu không đọc được, dùng mặc định:", (e as Error).message);
     }
-    mem.st = { on: j.on !== false, lastRun: j.lastRun ?? null, nextAt: j.nextAt ?? null, running: false, clis: j.clis ?? {} };
+    mem.st = { on: j.on !== false, lastRun: j.lastRun ?? null, nextAt: j.nextAt ?? null, running: false,
+      clis: j.clis ?? {}, early: j.early ?? null };
     healBad(mem.st);
   }
   return mem.st;
@@ -142,10 +157,20 @@ export async function liveVersion(cli: Cli, fresh = false): Promise<string | nul
   return v;
 }
 
+/** Bản Claude Code đang cài và các mã model nó biết. ids null: chưa đọc được tệp chạy, không suy đoán. */
+export async function claudeCli(): Promise<{ ver: string | null; ids: ClaudeIds | null }> {
+  const ver = versionNum(await liveVersion("claude"));
+  if (!ver) return { ver, ids: null };
+  try { return { ver, ids: await claudeIdsOf(fs.realpathSync(entry("claude")), ver) }; } catch (e) {
+    console.warn("[cli-update] lối vào của Claude Code không mở được:", (e as Error).message);
+    return { ver, ids: null };
+  }
+}
+
 // ---------------------------------------------------------------- nguồn bản mới
 const SOURCE = () => process.env.SYNCHRO_CLI_UPDATE_SOURCE || "";
 /** Bản mới nhất mà không phải cài (npm view, hoặc tệp latest của nguồn thử nghiệm). null: phải cài thử mới biết (agy, grok). */
-async function latestKnown(cli: Cli): Promise<{ v: string | null; error?: string }> {
+async function latestKnown(cli: Cli, cooldown = COOLDOWN_MS()): Promise<{ v: string | null; error?: string }> {
   if (SOURCE()) {
     try { return { v: fs.readFileSync(path.join(SOURCE(), cli, "latest"), "utf8").trim() || null }; } catch { return { v: null, error: "Nguồn thử nghiệm không có bản phát hành." }; }
   }
@@ -155,15 +180,21 @@ async function latestKnown(cli: Cli): Promise<{ v: string | null; error?: string
   const r = await runCli(fs.existsSync(npm) ? npm : "npm", ["view", pkg, "time", "dist-tags", "--json", `--registry=${REGISTRY()}`], { env: env(), timeoutMs: 60_000 });
   let j: { time?: Record<string, string>; "dist-tags"?: { latest?: string } } = {};
   try { j = JSON.parse(r.stdout); } catch {}
-  const v = r.code === 0 ? pickRelease(j.time ?? {}, j["dist-tags"]?.latest) : null;
+  const v = r.code === 0 ? pickRelease(j.time ?? {}, j["dist-tags"]?.latest, Date.now(), cooldown) : null;
   if (v) return { v };
-  if (r.code === 0 && versionNum(j["dist-tags"]?.latest)) return { v: null, error: `npm ${pkg}: chưa có bản nào phát hành đủ ${Math.round(COOLDOWN_MS() / 3_600_000)} giờ; chờ lần sau.` };
+  if (r.code === 0 && versionNum(j["dist-tags"]?.latest)) {
+    const h = Math.round(cooldown / 3_600_000);
+    return { v: null, error: `npm ${pkg}: chưa có bản nào phát hành đủ ${h} giờ; chờ lần sau.` };
+  }
   return { v: null, error: `npm view ${pkg}: ${redact(stripAnsi(r.stderr || r.stdout)).slice(0, 200) || "không đọc được bản mới nhất"}` };
 }
 // Kho npm chính thức ghi rõ (không theo .npmrc trong nhà engine). Chỉ nhận bản đã phát hành đủ lâu: bản bị chiếm quyền phát hành thường bị gỡ trong vài giờ / ngày,
 // cài ngay khi vừa ra thì máy chủ chạy nó cả tuần với đăng nhập gói của mọi người.
 const REGISTRY = () => process.env.SYNCHRO_NPM_REGISTRY || "https://registry.npmjs.org/";
 const COOLDOWN_MS = () => (Number(process.env.SYNCHRO_CLI_UPDATE_COOLDOWN_H) || 72) * 3_600_000;
+// Riêng lần cập nhật sớm vì model mới: 24 giờ. Gói bị chiếm quyền thường bị phát hiện và gỡ trong ngày đầu, còn chờ đủ
+// 72 giờ thì gói Claude của mọi người chạy model cũ thêm hai ngày sau khi hãng đã ra model mới.
+export const EARLY_COOLDOWN_MS = 24 * 3_600_000;
 const semver = (v: string) => v.split(".").map(Number);
 const newer = (a: string, b: string) => { const x = semver(a), y = semver(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
 /** Bản chính thức (x.y.z, không -beta…) mới nhất đã phát hành đủ COOLDOWN_MS và không mới hơn thẻ latest; time: trường "time" của npm view. */
@@ -230,7 +261,7 @@ async function loginCheck(cli: Cli, bin: string, u: UserRow): Promise<Login> {
   }
   if (cli === "codex") return { sane: /logged in/i.test(out), loggedIn: r.code === 0 && /logged in/i.test(out) && !/not logged in/i.test(out), detail };
   if (cli === "grok") return { sane: /logged in|not authenticated|log in|sign in/i.test(out), loggedIn: /You are logged in with/i.test(out) && !/not authenticated/i.test(out), detail };
-  const signIn = /sign in|not signed in|authentication required/i.test(out);
+  const signIn = agySignedOut(out);
   return { sane: r.code === 0 || signIn, loggedIn: r.code === 0 && !signIn, detail };
 }
 /** Đạt khi: --version chạy, lệnh xem đăng nhập trả lời bình thường, và tài khoản đang đăng nhập được bằng bản cũ thì bản mới cũng vậy. */
@@ -282,7 +313,10 @@ async function afterSwitch(cli: Cli) {
   forget(cli);
   retireAll();
   retireCodexServers();
-  try { (await import("./subs")).forgetAllSubModels(cli); } catch {}
+  try { (await import("./subs")).forgetAllSubModels(cli); } catch (e) {
+    console.warn(`[cli-update] ${cli}: chưa bỏ được danh sách model đã nhớ (tự hết hạn sau 10 phút):`,
+      (e as Error).message);
+  }
 }
 
 /** Trả về bản trước (tự động khi lượt thật đầu tiên lỗi, hoặc chủ sở hữu bấm). */
@@ -350,11 +384,11 @@ export function classifyTurn(r: { status: number; json: Record<string, unknown> 
 }
 
 // ---------------------------------------------------------------- một lần cập nhật
-async function updateOne(cli: Cli): Promise<CliResult> {
+async function updateOne(cli: Cli, early: Early | null = null): Promise<CliResult> {
   const at = Date.now(), s = cliState(cli), cur = currentTarget(cli);
   if (!cur) return { cli, outcome: "not_installed", from: null, to: null, detail: "CLI chưa được cài trên máy chủ (cài ở Providers trước).", at };
   const fromLine = await liveVersion(cli, true), from = versionNum(fromLine);
-  const latest = await latestKnown(cli);
+  const latest = await latestKnown(cli, early ? Math.min(COOLDOWN_MS(), EARLY_COOLDOWN_MS) : COOLDOWN_MS());
   if (latest.error && !latest.v) return { cli, outcome: SOURCE() ? "skipped" : "failed", from: fromLine, to: null, detail: latest.error, at };
   const want = latest.v;
   if (want && from && versionNum(want) === from) return { cli, outcome: "same", from: fromLine, to: fromLine, detail: "Đã là bản mới nhất.", at };
@@ -362,6 +396,10 @@ async function updateOne(cli: Cli): Promise<CliResult> {
   if (want && from && /^\d+\.\d+\.\d+$/.test(want) && /^\d+\.\d+\.\d+$/.test(from) && !newer(want, from)) return { cli, outcome: "same", from: fromLine, to: fromLine, detail: "Đã là bản mới nhất.", at };
   const waiting = "Bản này đã bị trả lại trước đây vì lỗi; chờ bản sau.";
   if (want && isBad(s, want)) return { cli, outcome: "skipped", from: fromLine, to: want, detail: waiting, at };
+  const notYet = `Bản này chưa có ${(early?.want ?? []).map(claudeName).join(", ")}; chờ bản sau.`;
+  if (early?.tried && early.tried === versionNum(want)) {
+    return { cli, outcome: "skipped", from: fromLine, to: want, detail: notYet, at };
+  }
   const dir = path.join(versionsDir(cli), `${(want ?? "latest").replace(/[^\w.-]/g, "_")}-${at.toString(36)}`);
   const drop = () => sh('rm -rf -- "$1"', [dir]);
   const ins = await installTo(cli, dir, want);
@@ -374,6 +412,14 @@ async function updateOne(cli: Cli): Promise<CliResult> {
     return { cli, outcome: "skipped", from: fromLine, to: sm.version, detail: waiting, at };
   }
   if (!sm.ok) { await drop(); return { cli, outcome: "smoke_failed", from: fromLine, to: sm.version ?? want, detail: `${sm.detail.replace(/[\s.]*$/, ".")} Vẫn dùng bản đang chạy.`, at }; }
+  if (early && toNum) {
+    const ids = await claudeIdsOf(fs.realpathSync(ins.bin), toNum);
+    if (!ids || unknownTo(ids, early.want).length === early.want.length) {
+      await drop();
+      early.tried = toNum;
+      return { cli, outcome: "skipped", from: fromLine, to: sm.version, detail: notYet, at };
+    }
+  }
   const p = await point(cli, ins.bin);
   if (!p.ok) { await drop(); return { cli, outcome: "failed", from: fromLine, to: sm.version, detail: `Không đổi được sang bản mới: ${p.out.slice(0, 200)}`, at }; }
   const st = cliState(cli);
@@ -388,28 +434,73 @@ async function updateOne(cli: Cli): Promise<CliResult> {
 }
 
 /** Cập nhật mọi CLI đã cài (lần lượt từng cái). Đang chạy thì trả về lần đang chạy. */
-export function runUpdate(reason: "timer" | "owner", only?: Cli): Promise<CliResult[]> {
+export function runUpdate(reason: "timer" | "owner" | "early", only?: Cli): Promise<CliResult[]> {
   if (mem.job) return mem.job;
-  const s = state();
+  const s = state(), early = reason === "early" ? s.early : null;
   s.running = true;
+  // Hẹn lần sau trước khi chạy: máy chủ khởi động lại giữa chừng thì cũng không thử lại liên tục.
+  if (early) { early.at = Date.now() + EARLY_RETRY_MS; save(); }
   mem.job = (async () => {
     const out: CliResult[] = [];
     for (const cli of only ? [only] : CLIS) {
       let r: CliResult;
-      try { r = await updateOne(cli); } catch (e) { r = { cli, outcome: "failed", from: null, to: null, detail: redact(String((e as Error).message)).slice(0, 300), at: Date.now() }; }
-      cliState(cli).last = r;
+      try { r = await updateOne(cli, early); } catch (e) {
+        const detail = redact(String((e as Error).message)).slice(0, 300);
+        r = { cli, outcome: "failed", from: null, to: null, detail, at: Date.now() };
+      }
+      // Lần sớm không đổi được gì thì giữ kết quả lần hằng tuần ở Cài đặt.
+      if (!early || r.outcome === "updated") cliState(cli).last = r;
       out.push(r);
       console.log(`[cli-update] ${cli}: ${r.outcome} ${r.from ?? "?"} → ${r.to ?? "?"} ${r.outcome === "same" ? "" : r.detail}`.trim());
     }
-    s.lastRun = Date.now();
-    s.nextAt = nextSlot(s.lastRun + every());
+    if (!early) {
+      s.lastRun = Date.now();
+      s.nextAt = nextSlot(s.lastRun + every());
+    }
+    const tell = !early || earlyWorth(early, out[0]);
     save();
-    await notify(out, reason);
+    if (tell) await notify(out, reason, early?.want);
     // Bản mới có thể đọc được model mới của gói: sổ model (server/modelreg.ts) dò lại ngay.
     if (out.some((r) => r.outcome === "updated")) void import("../modelreg").then((m) => m.discoverModels("timer")).catch((e) => console.error("[cli-update] sổ model:", e));
     return out;
   })().finally(() => { s.running = false; mem.job = null; });
   return mem.job;
+}
+
+// ---------------------------------------------------------------- cập nhật sớm vì model Claude mới
+const EARLY_DELAY_MS = 5 * 60_000, EARLY_RETRY_MS = 86_400_000;
+/** Model mới hơn mọi model cùng dòng mà bản CLI biết. Dòng không đọc được trong CLI thì không kết luận. */
+export function unknownTo(ids: ClaudeIds, models: string[]): string[] {
+  const ver = (id: string) => parseId(id).version;
+  return CLAUDE_LINES.flatMap((line) => {
+    const newest = models.filter((id) => id.startsWith(`claude-${line}-`) && !parseId(id).preview)
+      .sort((a, b) => versionCmp(ver(b), ver(a)))[0], own = ids[line];
+    return newest && own && versionCmp(ver(newest), ver(own)) > 0 ? [newest] : [];
+  });
+}
+/** Lần sớm: báo khi đã cập nhật, và một lần cho mỗi lỗi của mỗi bản. Chưa có bản nào giúp được thì im lặng chờ. */
+function earlyWorth(early: Early, r: CliResult | undefined): boolean {
+  if (!r || r.outcome === "same" || r.outcome === "skipped" || r.outcome === "not_installed") return false;
+  if (r.outcome === "updated") return true;
+  const id = `${r.outcome} ${r.to ?? ""}`;
+  if (early.told === id) return false;
+  early.told = id;
+  return true;
+}
+/**
+ * Sổ model gọi sau mỗi lượt dò, models: mọi mã model Claude đang biết. Có model mà bản đang cài chưa biết thì hẹn cập
+ * nhật sau vài phút; cùng những model đó thì giữ mốc đã hẹn (mỗi ngày một lần). Tắt tự cập nhật thì không hẹn gì.
+ */
+export async function wantClaudeModels(models: string[]): Promise<string[]> {
+  if (!autoOn() || !currentTarget("claude")) return [];
+  const { ver, ids } = await claudeCli();
+  if (!ids) return [];
+  const s = state(), want = unknownTo(ids, models);
+  if (want.join() === (s.early?.want ?? []).join()) return want;
+  s.early = want.length ? { want, at: Date.now() + EARLY_DELAY_MS } : null;
+  save();
+  if (want.length) console.log(`[cli-update] Claude Code ${ver} chưa biết ${want.join(", ")}: hẹn cập nhật sớm`);
+  return want;
 }
 
 // ---------------------------------------------------------------- báo quản trị viên
@@ -423,13 +514,21 @@ const LINE: Record<Outcome, (r: CliResult) => string> = {
   not_installed: (r) => `${CLI_NAME[r.cli]}: chưa cài trên máy chủ.`,
 };
 const adminIds = () => (db().prepare("SELECT * FROM users WHERE status = 'active' AND email_verified = 1").all() as UserRow[]).filter(isAdmin).map((u) => u.id);
-async function notify(rs: CliResult[], reason: "timer" | "owner" | "auto") {
+async function notify(rs: CliResult[], reason: "timer" | "owner" | "auto" | "early", want: string[] = []) {
   const worth = rs.filter((r) => r.outcome !== "same" && r.outcome !== "not_installed" && !(r.outcome === "skipped" && SOURCE() && !r.to));
   // Lần hằng tuần mà mọi CLI đã mới nhất: không báo (khỏi một thư mỗi tuần). Chủ sở hữu tự bấm thì luôn báo.
   if (!worth.length && reason !== "owner") return;
   const changed = rs.filter((r) => r.outcome === "updated"), back = rs.filter((r) => r.outcome === "rolled_back"), bad = rs.filter((r) => r.outcome === "failed" || r.outcome === "smoke_failed");
   const title = back.length ? `Đã trả ${back.map((r) => CLI_NAME[r.cli]).join(", ")} về bản trước` : changed.length ? `Đã cập nhật ${changed.map((r) => CLI_NAME[r.cli]).join(", ")}${bad.length ? `; ${bad.map((r) => CLI_NAME[r.cli]).join(", ")} chưa cập nhật được` : ""}` : bad.length ? `Chưa cập nhật được ${bad.map((r) => CLI_NAME[r.cli]).join(", ")}` : "CLI của các gói đã là bản mới nhất";
-  const head = reason === "auto" ? "Synchro tự trả về bản trước vì các lượt chat thật đầu tiên với bản mới bị lỗi. Đăng nhập gói của mọi người vẫn giữ nguyên." : reason === "owner" ? "Kết quả lần cập nhật CLI bạn vừa chạy:" : "Kết quả lần cập nhật CLI hằng tuần:";
+  const HEAD = {
+    auto: "Synchro tự trả về bản trước vì các lượt chat thật đầu tiên với bản mới bị lỗi. "
+      + "Đăng nhập gói của mọi người vẫn giữ nguyên.",
+    owner: "Kết quả lần cập nhật CLI bạn vừa chạy:",
+    early: "Synchro cập nhật Claude Code sớm hơn lịch hằng tuần vì bản đang cài chưa có "
+      + `${want.map(claudeName).join(", ")}:`,
+    timer: "Kết quả lần cập nhật CLI hằng tuần:",
+  };
+  const head = HEAD[reason];
   const text = `${head}\n${rs.map((r) => `- ${LINE[r.outcome](r)}`).join("\n")}`;
   try { const { addNotice } = await import("../tasks"); for (const id of adminIds()) addNotice(id, title, text,
     "settings:Providers"); } catch (e) { console.error("[cli-update] Autopilot:", e); }
@@ -452,9 +551,13 @@ export function startCliUpdates() {
   if (!s.nextAt) { s.nextAt = nextSlot(Date.now() + (s.lastRun ? Math.max(0, s.lastRun + every() - Date.now()) : 3_600_000)); save(); }
   const tick = () => {
     const st = state();
-    if (!st.on || mem.job || !st.nextAt || Date.now() < st.nextAt || isDraining()) return;
-    void runUpdate("timer").catch((e) => console.error("[cli-update]", e));
+    if (!st.on || mem.job || isDraining()) return;
+    const due = (at: number | null | undefined) => !!at && Date.now() >= at;
+    if (due(st.nextAt)) void runUpdate("timer").catch((e) => console.error("[cli-update]", e));
+    else if (due(st.early?.at)) void runUpdate("early", "claude").catch((e) => console.error("[cli-update]", e));
   };
+  // Đọc sẵn mã model của bản đang cài để lần mở bộ chọn model đầu tiên không phải chờ.
+  if (currentTarget("claude")) void claudeCli();
   mem.timer = setInterval(tick, Number(process.env.SYNCHRO_CLI_UPDATE_TICK_MS) || 15 * 60_000);
   mem.timer.unref?.();
 }

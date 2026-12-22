@@ -58,7 +58,8 @@ const listed = group("sub-agy", [["gemini-4-neon", "N"], ["gemini-4-carbon", "C"
   ["gemini-4-hydrogen", "H"]]);
 eq(L.lineup(listed).main, GEM4, "không có ngày: bản hãng liệt kê trước (mới hơn) thắng");
 const newFlash = [...after, { ...group("sub-agy", [["gemini-3.9-flash", "F2", T1 + 1]])[0], isNew: true }];
-eq(L.lineup(newFlash).main, GEM4, "model mới nhưng đời cũ hơn (3.9 Flash) không chen vào: mới thôi chưa đủ");
+eq(L.lineup(newFlash).main, `${GEM4},gemini-3.9-flash`,
+  "model mới nhưng đời cũ hơn (3.9 Flash) không giữ ô của ai, vẫn hiện thành dòng thêm trong thời gian có nhãn Mới");
 const gen5 = [...after, ...group("google", [["gemini-5-oxygen", "O", T1 + 2]])];
 eq(L.lineup(gen5, { kind: "google" }).main, GEM4,
   "dòng lạ đời 5 (chỉ vào ô theo hạng chung) không đẩy dòng có tên ra");

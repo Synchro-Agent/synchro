@@ -9,7 +9,7 @@ import { DATA_DIR, db, getSetting, setSetting } from "./authstore";
 import { ALL, codeViewOnly, modelKey, splitKey, type ModelInfo, type ProviderInfo, type ProviderKind }
   from "../shared/catalog";
 import { datedDuplicate, nonChat, providerPrice } from "../shared/modelrules";
-import { isNewModel, regPinned, regShows, sinceOf, syncListed, untested } from "./modelreg";
+import { regLate, regMark, regPinned, regShows, syncListed, untested } from "./modelreg";
 import type { Listed, ModelCaps } from "./modelreg";
 import { brandHost, publicHost } from "./iconproxy";
 import { hostLogo } from "../shared/vendorlogo";
@@ -114,7 +114,7 @@ async function getJson(url: string, headers: Record<string, string>) {
 // "claude-6-opus" (nếu hãng đổi cách đặt tên) vẫn hiện.
 const LEGACY: Partial<Record<ProviderKind, RegExp>> = {
   anthropic: /^claude-(instant|[1-3](-|\.|$)|(opus|sonnet|haiku)-[1-4]\b|(fable|opus|sonnet|haiku)-5($|-\d{8}$))/,
-  openai: /^(gpt-[1-5]|o[1-4](-|$)|chatgpt|chat-latest|gpt-6-sol$)/,
+  openai: /^(gpt-[1-5](?!\d)|o[1-4](-|$)|chatgpt|chat-latest|gpt-6-sol$)/,
   google: /^gemini-([12][.-]|3-|3\.6-|3\.1-flash|3\.5-flash$)/,
   // Grok 4.5 trở lên và Grok Build là dòng hiện tại; 2 / 3 / 4.0–4.3 / 4.1x / 4.20, "fast", "code-fast" là đời cũ.
   xai: /^grok-([1-3]\b|[1-3]-|4($|-)|4\.[0-4](\D|$)|4\.[12]\d|code|beta|vision)/,
@@ -122,6 +122,12 @@ const LEGACY: Partial<Record<ProviderKind, RegExp>> = {
   deepseek: /^deepseek-(chat|reasoner|coder|v[23]|v4-flash)/,
 };
 const isCurrent = (kind: ProviderKind, id: string) => !LEGACY[kind]?.test(id);
+// Có ở danh mục: không phải đời cũ (model hãng ra sau khi có sổ model thì chắc chắn không, kể cả khi mã khớp mẫu đời
+// cũ: quản trị viên đã được báo là có model đó), hoặc được ghim; và sổ model cho hiện.
+const listed = (kind: ProviderKind, provider: string, id: string) => {
+  const k = modelKey(provider, id);
+  return (isCurrent(kind, id) || regPinned(k) || regLate(k)) && regShows(k);
+};
 
 // ---- khóa Anthropic không gắn với workspace (khóa cá nhân, khóa service account) ----
 const NOT_SCOPED = /not scoped to a workspace/i;
@@ -228,7 +234,7 @@ async function envModels(v: Virtual) {
       envCache.sync = syncListed(v.id, v.kind, r.all);
     } catch (e) { envCache.at = Date.now(); envCache.error = (e as Error).message; }
   }
-  return envCache.models.filter((m) => { const k = modelKey(v.id, m.id); return (isCurrent(v.kind, m.id) || regPinned(k)) && regShows(k); });
+  return envCache.models.filter((m) => listed(v.kind, v.id, m.id));
 }
 
 const rows = () => table().prepare("SELECT * FROM api_providers ORDER BY created_at").all() as Row[];
@@ -236,11 +242,8 @@ const rowById = (id: string) => table().prepare("SELECT * FROM api_providers WHE
 const parse = (s: string) => { try { return JSON.parse(s) as { id: string; name: string }[]; } catch { return []; } };
 // Danh sách đã lưu cũng lọc lại, để model vừa thành đời cũ biến mất mà không cần làm mới khóa. Sổ model quyết định thêm: model mới chưa thử đạt,
 // model quản trị viên ẩn, model đã cũ thì không hiện; model quản trị viên ghim thì hiện cả khi là đời cũ.
-const stored = (r: Row) => parse(r.models).filter((m) => { const k = modelKey(r.id, m.id); return (isCurrent(r.kind, m.id) || regPinned(k)) && regShows(k); });
-const info = (key: string, id: string, name: string): ModelInfo => {
-  const since = sinceOf(key);
-  return { key, id, name, ...(isNewModel(key) ? { isNew: true } : {}), ...(since ? { since } : {}) };
-};
+const stored = (r: Row) => parse(r.models).filter((m) => listed(r.kind, r.id, m.id));
+const info = (key: string, id: string, name: string): ModelInfo => ({ key, id, name, ...regMark(key) });
 
 // Logo của nhà cung cấp tương thích OpenAI theo địa chỉ API: hãng đã biết (api.groq.com → groq), tên miền công khai khác → "site" (biểu tượng trang
 // tải hộ qua /api/favicon?p=<id>), địa chỉ nội bộ / máy riêng → không có (giao diện lấy logo theo dòng model hoặc chữ cái đầu).

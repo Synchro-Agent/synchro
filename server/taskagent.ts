@@ -78,7 +78,7 @@ registerExec("agent", async (body, user) => {
     // Agent dừng êm khi người dùng bấm Dừng (trả phần đang viết dở): ghi là đã dừng, không phải đã xong.
     const cancelled = !!runSignal()?.aborted;
     const json = {
-      text: r.text, model: pick.model, skills: r.skills, ...(orch ? { orchestra: orch } : {}),
+      text: r.text, model: r.model, skills: r.skills, ...(orch ? { orchestra: orch } : {}),
       ...(cancelled ? { cancelled } : {}),
     };
     return { http: 200, json };

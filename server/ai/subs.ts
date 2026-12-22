@@ -14,11 +14,14 @@ import { ALL, equivalentModel, splitKey, vendorOf, type ProviderInfo } from "../
 import { canModel } from "../authstore";
 import { catalog, mainModels } from "../providers";
 import { engineFor } from "./selector";
-import { classifyTurn, noteCliOutcome } from "./cliupdate";
+import { classifyTurn, claudeCli, noteCliOutcome } from "./cliupdate";
+import { claudeName, type ClaudeIds, type ClaudeLine } from "./climodels";
+import { notePlan, plansReadBy } from "../modelreg";
 import {
   clearRelogin, engineEnvReady, ensureScopeDir, everLoggedIn, loginRefused, loginTime, markRelogin, needsRelogin,
   safeScope, scopeDir, status,
 } from "./cli_auth";
+import { asksUser, screenOf } from "./cli_screen";
 import { prettyGrok } from "../providers";
 import { CLIS, type Cli, engineHome, find, listEngineDir, makeDir, removeDir, removeSessionFiles, spawnCli, stripAnsi, watchSessions, writeEngineFile } from "./cli_runtime";
 import type { Attachment, PlanStep, RateWindow, TurnRequest, WebSource } from "./engine";
@@ -85,9 +88,10 @@ export async function codexRpc(scope: string, calls: { method: string; params?: 
 // ---------------------------------------------------------------- danh sách model của gói
 /**
  * Model của gói. variants: biến thể theo mức effort mà CLI tách thành model riêng (agy: gemini-3.8-flash-low / -medium / -high);
- * efforts: các mức effort model hỗ trợ (codex: supportedReasoningEfforts).
+ * efforts: các mức effort model hỗ trợ (codex: supportedReasoningEfforts); real: model thật mà tên gọi tắt của Claude
+ * Code đang chạy ("opus" → "claude-opus-5-5"), không biết chắc thì không có.
  */
-type PlanModel = { id: string; name: string; variants?: Record<string, string>; efforts?: string[] };
+type PlanModel = { id: string; name: string; variants?: Record<string, string>; efforts?: string[]; real?: string };
 type G = {
   /** src: đầu ra danh sách model của CLI lúc đọc (agy): khác đi là đọc lại ngay, không chờ hết hạn nhớ. */
   models: Map<string, { at: number; v: PlanModel[]; src?: string }>;
@@ -96,6 +100,8 @@ type G = {
   quota: Map<string, number>;
   /** Model thật mà tên gọi tắt của Claude Code đang trỏ tới, theo từng tài khoản ("opus" → "claude-opus-5-5"). */
   resolved: Map<string, Record<string, string>>;
+  /** Bản Claude Code mà resolved được ghi khi chạy: đổi bản thì tên gọi tắt có thể đã trỏ sang model khác. */
+  resolvedVer?: string | null;
   /** Đang đọc bảng /usage của agy (mỗi tài khoản một lượt một lúc). */
   agyBusy: Map<string, Promise<AgyUsage>>;
 };
@@ -153,18 +159,33 @@ async function detectModels(cli: Cli, scope: string, agyLines?: string[]): Promi
     }));
     return list.length ? list : SUB.codex.fallback;
   }
-  // Claude Code nhận tên gọi tắt và tự dùng bản mới nhất mà gói được phép: tên hiện theo model thật đã thấy ở lượt chat trước,
-  // không thì theo bản mới nhất cùng dòng trong danh sách khóa API (nếu có), không thì tên chung.
+  // Claude Code tự đổi tên gọi tắt thành model thật: lấy model đã thấy ở lượt chat trước (chạy bằng đúng bản CLI này),
+  // không thì model mới nhất mà bản đang cài biết. Không lấy từ danh sách của khóa API: hãng đã có Opus 5.6 mà CLI cũ
+  // vẫn chạy Opus 5.5 thì tên "5.6" là sai. Không biết chắc thì hiện tên chung, không ghi số.
+  const { ver, ids } = await claudeInfo();
+  if (g.resolvedVer && g.resolvedVer !== ver) g.resolved.clear();
+  g.resolvedVer = ver;
   const seen = g.resolved.get(`claude:${scope}`) ?? {};
-  const api = (await catalog().catch(() => [])).filter((p) => p.kind === "anthropic").flatMap((p) => p.models);
   return SUB.claude.fallback.map((m) => {
-    if (seen[m.id]) return { id: m.id, name: claudeName(seen[m.id]) };
-    const latest = api.find((x) => x.id.startsWith(`claude-${m.id}`));
-    return latest ? { id: m.id, name: latest.name } : m;
+    const real = seen[m.id] ?? ids?.[m.id as ClaudeLine];
+    return real ? { id: m.id, name: claudeName(real), real: real.replace(/\[1m\]$/i, "") } : m;
   });
 }
-/** "claude-opus-5-5" → "Claude Opus 5.5", "claude-fable-5-1" → "Claude Fable 5.1". */
-const claudeName = (id: string) => id.replace(/\[1m\]$/i, "").replace(/-(\d+)-(\d+)(-\d{8})?$/, " $1.$2").split(/[- ]/).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ").replace(/ (\d+\.\d+)$/, " $1");
+const CLAUDE_WAIT_MS = 3000;
+/**
+ * Bản Claude Code đang cài và các model nó biết. Lần đầu của mỗi bản phải đọc cả tệp chạy: quá CLAUDE_WAIT_MS thì trả
+ * lời trước với tên chung, đọc xong thì bỏ danh sách đã nhớ để lần mở bộ chọn sau có tên đúng.
+ */
+async function claudeInfo(): Promise<{ ver: string | null; ids: ClaudeIds | null }> {
+  const job = claudeCli();
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<null>((r) => { timer = setTimeout(() => r(null), CLAUDE_WAIT_MS); });
+  const hit = await Promise.race([job, late]);
+  clearTimeout(timer);
+  if (hit) return hit;
+  void job.then(() => forgetLists("claude"), (e) => console.warn("[subs] Claude Code:", (e as Error).message));
+  return { ver: g.resolvedVer ?? null, ids: null };
+}
 
 /** Model CLI thật sự chạy cho một model gói và mức effort: agy đổi sang biến thể đúng mức; không có biến thể thì truyền effort riêng. */
 export function resolvePlanModel(cli: Cli, uid: string, id: string, effort?: string): { model?: string; effort?: string } {
@@ -198,14 +219,15 @@ export const apiAgreed = (uid: string, key: string) => {
 export const VENDORS = ["anthropic", "openai", "google", "xai", "deepseek"] as const;
 
 /** Model của gói (đã đăng nhập, không cần đăng nhập lại), đọc lại tối đa 10 phút một lần. */
-async function planModels(cli: Cli, u: UserRow) {
+async function planModels(cli: Cli, u: UserRow, note = false) {
   if (!find(cli) || !everLoggedIn(cli, u.id)) return null;
   const s = await status(cli, u.id, { stale: true }).catch(() => null);
   if (!s) return null;
   const list = (ms: PlanModel[]) => ms.map((m) => {
     // Hạn mức riêng của một model (tuần · Opus): chỉ model đó tạm nghỉ, các model khác của gói vẫn dùng được.
     const own = modelBlock(cli, u.id, m.id), plan = planBlock(cli, u.id);
-    return { key: `${SUB_PREFIX}${cli}/${m.id}`, id: m.id, name: m.name, ...(own && own !== plan ? { blockedUntil: own } : {}) };
+    return { key: `${SUB_PREFIX}${cli}/${m.id}`, id: m.id, name: m.name, ...(m.real ? { real: m.real } : {}),
+      ...(own && own !== plan ? { blockedUntil: own } : {}) };
   });
   // Hãng từ chối đăng nhập: nhóm vẫn ở lại bộ chọn model kèm ghi chú đăng nhập lại (từng biến mất hẳn, người dùng không biết chuyện gì xảy ra).
   // Chạy CLI đọc danh sách lúc này cũng vô ích nên dùng danh sách đã biết.
@@ -219,6 +241,13 @@ async function planModels(cli: Cli, u: UserRow) {
   const fresh = hit && Date.now() - hit.at < MODELS_TTL && hit.at > loginTime(cli, u.id) && (src === undefined || hit.src === src);
   const models = fresh ? hit.v : await detectModels(cli, u.id, s.models);
   if (!fresh) g.models.set(k, { at: Date.now(), v: models, src });
+  // Gói của thành viên có thể có model mà gói của quản trị viên không có (GPT-6.3 Astra ở gói cao hơn): ghi vào sổ
+  // model từ chính danh sách vừa đọc, không gọi thêm gì. Người mà sổ model tự đọc gói thì lượt dò ghi.
+  if (!fresh && note && !plansReadBy(u.id)) {
+    try { notePlan(`${SUB_PREFIX}${cli}`, models, u.id); } catch (e) {
+      console.error(`[models] ghi gói ${cli} của thành viên:`, (e as Error).message);
+    }
+  }
   return list(models);
 }
 
@@ -236,7 +265,7 @@ export async function mergedProviders(u: UserRow, api: ProviderInfo[]): Promise<
     const cli = VENDOR_CLI[vendor];
     const ap = api.find((p) => p.id === vendor) ?? api.find((p) => p.kind === vendor && !used.has(p.id));
     if (ap) used.add(ap.id);
-    const models = cli ? await planModels(cli, u) : null;
+    const models = cli ? await planModels(cli, u, true) : null;
     if (!models?.length) { if (ap) out.push({ ...ap, source: "api" }); continue; }
     const plan = {
       cli, models, blockedUntil: planBlock(cli, u.id), usingApiUntil: apiOptIn(u.id, cli),
@@ -325,7 +354,14 @@ export async function ownsSub(u: UserRow, key: string) {
 }
 export const forgetSubModels = (cli: Cli, uid: string) => g.models.delete(`${cli}:${uid}`);
 /** CLI vừa đổi bản: danh sách model của gói đọc lại bằng bản mới cho mọi tài khoản. */
-export const forgetAllSubModels = (cli: Cli) => { for (const k of [...g.models.keys()]) if (k.startsWith(`${cli}:`)) g.models.delete(k); };
+export const forgetAllSubModels = (cli: Cli) => {
+  forgetLists(cli);
+  // Model thật của tên gọi tắt là của bản cũ: bản mới có thể trỏ sang model mới hơn.
+  if (cli === "claude") { g.resolved.clear(); g.resolvedVer = null; }
+};
+function forgetLists(cli: Cli) {
+  for (const k of [...g.models.keys()]) if (k.startsWith(`${cli}:`)) g.models.delete(k);
+}
 
 // ---------------------------------------------------------------- hạn mức của gói
 // Cách các hãng đặt lại hạn mức (theo tài liệu của hãng và dữ liệu chính CLI báo về):
@@ -419,9 +455,6 @@ export function agyWindows(text: string): PlanWindow[] {
 }
 
 type AgyUsage = { windows: PlanWindow[]; setup: boolean };
-/** Màn hình làm quen lần đầu của agy (chọn bảng màu, điều khoản và chia sẻ dữ liệu): người dùng phải tự chọn, Synchro không bấm thay. */
-const AGY_ONBOARDING = /Choose your color scheme|Terms of Service & Data Use|I agree to help improve/i;
-
 /**
  * Mở agy trong terminal giả, gõ /usage, đọc bảng hạn mức rồi thoát bằng /exit. Gặp màn hình làm quen thì dừng ngay, không gõ phím nào
  * (chọn bảng màu, đồng ý điều khoản, chia sẻ dữ liệu là quyết định của người dùng). Mỗi tài khoản chỉ đọc một lượt một lúc.
@@ -442,9 +475,12 @@ function agyUsage(scope: string): Promise<AgyUsage> {
     while (Date.now() - t0 < 25_000) {
       await new Promise((r) => setTimeout(r, 300));
       const text = stripAnsi(raw);
-      if (AGY_ONBOARDING.test(text)) { setup = true; break; }
+      // Màn hình làm quen (bảng màu, điều khoản, chia sẻ dữ liệu) nhận theo cấu trúc: hãng đổi lời thì vẫn không gõ
+      // "/usage" rồi Enter vào một câu hỏi của người dùng.
+      const signIn = /sign in|signing in/i.test(text.slice(-400));
+      if (!asked && !signIn && asksUser(screenOf(raw))) { setup = true; break; }
       // Chỉ gõ /usage khi đã thấy ô nhập của phiên chat và màn hình đứng yên.
-      if (!asked && Date.now() - last > 1500 && Date.now() - t0 > 2500 && !/sign in|signing in/i.test(text.slice(-400))) {
+      if (!asked && Date.now() - last > 1500 && Date.now() - t0 > 2500 && !signIn) {
         // Gõ lệnh rồi mới Enter (gõ liền một lần có thể bị coi là dán, Enter không được nhận).
         p.write("/usage"); await new Promise((r) => setTimeout(r, 400)); p.write("\r"); asked = true; last = Date.now(); continue;
       }
@@ -967,6 +1003,7 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
   // Đo thời gian từng chặng của lượt (ghi vào nhật ký máy chủ, không ghi nội dung): kiểm tra đăng nhập → khởi động CLI → sự kiện đầu → chữ đầu → xong.
   // wait: từ lúc lượt được tạo tới đây (xếp hàng, chọn model, skill, gọi lại bộ não, cả lần thử đường nhanh trước đó): cộng với text là thời gian người dùng thật sự chờ phía máy chủ.
   const T0 = Date.now(), tm: Record<string, number> = {}, wait = runAge();
+  const cliVer = g.resolvedVer;
   let chunks = 0;
   // Trạng thái đăng nhập đã biết dùng ngay, kiểm tra lại ở nền (stale): trước đây quá 60 giây là lượt chat phải chờ chạy CLI kiểm tra
   // đăng nhập (vài giây đến hơn chục giây) trước khi gọi model. Phiên đăng nhập thật sự hết hạn thì lượt vẫn báo đăng nhập lại (lỗi auth).
@@ -1084,7 +1121,8 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
       // Ghi ngay khi biết mã phiên: lượt bị dừng giữa chừng vẫn để lại lịch sử trên đĩa, xóa đoạn chat phải tìm được.
       if (conv) d.prepare("INSERT OR IGNORE INTO engine_session_log (user_id, conv, cli, session_id, at) VALUES (?, ?, ?, ?, ?)").run(o.user.id, conv, cli, e.id, Date.now());
       // Ghi nhớ model thật của tên gọi tắt Claude (để bộ chọn model hiện "Claude Opus 5.5" thay vì "Claude Opus").
-      if (cli === "claude" && e.model && run.model) {
+      // Lượt bắt đầu bằng bản CLI cũ thì không ghi: tên đó không còn đúng với bản vừa đổi sang.
+      if (cli === "claude" && e.model && run.model && g.resolvedVer === cliVer) {
         const k = `claude:${o.user.id}`, cur = g.resolved.get(k) ?? {};
         if (cur[run.model] !== e.model) { g.resolved.set(k, { ...cur, [run.model]: e.model }); g.models.delete(k); }
       }

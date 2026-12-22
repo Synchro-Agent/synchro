@@ -4,7 +4,8 @@
 // - Claude: `claude setup-token` (mặc định; token lưu mã hóa, chỉ truyền cho CLI qua CLAUDE_CODE_OAUTH_TOKEN)
 //   hoặc `claude auth login --claudeai`. Cả hai in link, người dùng dán mã trả về.
 // - Codex: `codex login --device-auth` in link và mã một lần; người dùng nhập mã trên trang của OpenAI, CLI tự thoát khi xong.
-// - Antigravity: `agy` không có lệnh login, lần chạy đầu đòi đăng nhập trong terminal: chạy qua pty, chọn Google OAuth, dán mã.
+// - Antigravity: `agy` không có lệnh login, lần chạy đầu đòi đăng nhập trong terminal: chạy qua pty, chọn tài khoản
+//   Google trong menu (cli_screen.ts), dán mã.
 // - Grok: `grok login --device-auth` in link và mã thiết bị (ra stderr); người dùng xác nhận trên trang của xAI, CLI tự thoát khi xong.
 //   Đăng nhập lưu ở GROK_HOME/auth.json (GROK_HOME = <thư mục của tài khoản>/.grok).
 // - status() nhớ kết quả 60 giây. Đầu ra CLI gửi về trình duyệt luôn qua redact().
@@ -18,6 +19,7 @@ import { type Cli, engineHome, find, makeDir, removeDir, runCli, spawnCli, strip
 import { dropAccount } from "./cli_pool";
 import { dropCodexServer } from "./codex_server";
 import { redact } from "./errors";
+import { asksUser, linkText, loginStep, screenOf, vendorSentence } from "./cli_screen";
 
 export type Method = "token" | "oauth" | "chatgpt" | "apikey" | "google" | "grok" | null;
 export type LoginState = {
@@ -165,11 +167,15 @@ async function probe(cli: Cli, scope: string, bin: string): Promise<Pick<Status,
   // agy không có lệnh status: `agy models` liệt kê model khi đã đăng nhập, ngược lại nhắc đăng nhập.
   const r = await runCli(bin, ["models"], { env, cwd, timeoutMs: 30_000 });
   const out = stripAnsi(r.stdout + r.stderr);
-  if (r.code !== 0 || /sign in|not signed in|authentication required/i.test(out)) return { loggedIn: false, method: null };
+  if (r.code !== 0 || agySignedOut(out)) return { loggedIn: false, method: null };
   // Mỗi dòng "mã<TAB>Tên"; bỏ dòng "Fetching available models..." và các dòng thông báo.
   const models = out.split("\n").map((l) => l.trim()).filter((l) => /^[a-z][\w.-]*(\t|$)/i.test(l) && !/^(fetching|error|warning|please)\b/i.test(l) && l.length < 160);
   return { loggedIn: true, method: "google", models };
 }
+
+/** Đầu ra `agy models` nhắc đăng nhập thay vì liệt kê model. */
+export const agySignedOut = (out: string) =>
+  /(?:sign|log)[ -]?in\b|not (?:signed|logged) in|login method|authentication required/i.test(out);
 
 /** Đầu ra `grok models`: đã đăng nhập gói chưa, tên gói (khi CLI ghi rõ, vd. SuperGrok) và mã các model (model mặc định trước). */
 export function grokModels(out: string): { loggedIn: boolean; plan: string | null; models: string[] } {
@@ -342,7 +348,79 @@ function pickUrl(cli: Cli, text: string): string | undefined {
 }
 
 const LOGIN_LATE = "Hết thời gian đăng nhập (15 phút). Bắt đầu lại nhé.";
+const VIA: Record<Cli, string> = { claude: "Claude Code", codex: "Codex", agy: "Antigravity", grok: "Grok" };
+const RETRY = "Bấm Đăng nhập để thử lại";
+const NOT_SAVED = "Antigravity chưa lưu được phiên đăng nhập. Kiểm tra mã rồi thử lại.";
+const ASKS_YOU = "Antigravity đang hỏi một điều cần chính bạn trả lời (như điều khoản hay gói trả phí) nên Synchro "
+  + "không chọn thay. Hãy mở Antigravity trên máy của bạn, trả lời bằng cùng tài khoản Google rồi bấm Đăng nhập lại "
+  + "ở đây.";
+const BAD_CODE = "Mã không đúng, đã hết hạn hoặc là mã của một lần đăng nhập trước. Bấm Đăng nhập để lấy link mới rồi "
+  + "dán mã của đúng trang đó.";
 const LOGIN_DROPPED = "Lượt đăng nhập này đã bị hủy hoặc được bắt đầu lại ở nơi khác.";
+/** Câu người dùng đọc khi đăng nhập hỏng. Chữ thô của terminal chỉ vào nhật ký (finish), trừ câu lỗi đọc được. */
+function failText(p: Pending, sentence?: string): string {
+  const via = VIA[p.cli], said = vendorSentence(output(p));
+  const what = sentence ?? (p.st.state === "starting" ? `${via} không đưa ra link đăng nhập.`
+    : `Đăng nhập ${via} không thành công.`);
+  if (said) return `${what} ${via} báo: “${said}”${sentence ? "" : ` ${RETRY}.`}`;
+  return sentence ?? `${what} ${RETRY}; nếu vẫn vậy, hãy báo quản trị viên kiểm tra ${via} trên máy chủ.`;
+}
+
+const TICK_MS = 300, WAIT_MS = 3000, MAX_ARROWS = 4, MAX_NUDGES = 2;
+// Link nằm ngay cuối đầu ra: có thể CLI còn in tiếp phần sau, chờ thêm rồi mới đưa cho người dùng.
+const LINK_SETTLE = 5;
+/** Màn hình đã thấy: con trỏ ở mục nào, đã gõ mấy phím mũi tên từ lúc nó ở đó, CLI có làm theo phím không. */
+type Seen = { cur?: number; n: number; time: number; reads: boolean; entered: boolean };
+/**
+ * agy: đi qua các menu chọn cách đăng nhập tới khi có link. Chỉ bấm khi màn hình đã đứng yên hai nhịp (đã vẽ xong).
+ * Mỗi màn hình chỉ nhận MỘT phím Enter: phím bấm lại nằm chờ trong bộ đệm của terminal, và nếu CLI đã nhận phím đầu mà
+ * chưa kịp vẽ (mạng chậm) thì phím thừa trả lời luôn màn hình kế tiếp, có khi là điều khoản. Phím gõ lúc CLI chưa đọc
+ * bàn phím lại bị mất, nên trước khi Enter phải thấy con trỏ đi theo phím mũi tên; phím mũi tên thì gõ lại được vì nó
+ * không chọn gì.
+ */
+function walkMenus(p: Pending) {
+  const menus = new Map<string, Seen>();
+  let last = "", still = 0, url = "", same = 0;
+  const timer = setInterval(() => {
+    // Có link rồi vẫn theo dõi tới lúc dán mã: CLI in nốt phần sau thì sửa lại link, link cụt mở ra trang lỗi.
+    if (p.st.state !== "starting" && p.st.state !== "open_url") { clearInterval(timer); return; }
+    const screen = screenOf(p.raw), link = pickUrl("agy", linkText(p.raw, screen));
+    if (link) {
+      same = link === url ? same + 1 : 0;
+      url = link;
+      const tail = stripAnsi(p.raw).trimEnd().endsWith(link.slice(-12));
+      if (same >= (tail ? LINK_SETTLE : 1) && p.st.url !== url) update(p, { url, state: "open_url" });
+      return;
+    }
+    if (p.st.state !== "starting") return;
+    const step = loginStep(screen);
+    still = step && step.at === last ? still + 1 : 0;
+    last = step?.at ?? "";
+    if (!step || !still) return;
+    if (step.key === null) {
+      if (still * TICK_MS >= WAIT_MS) finish(p, false, ASKS_YOU);
+      return;
+    }
+    const s = menus.get(step.id) ?? { cur: step.cur, n: 0, time: 0, reads: false, entered: false };
+    menus.set(step.id, s);
+    if (s.entered) return;
+    if (s.cur !== step.cur) Object.assign(s, { cur: step.cur, n: 0, time: 0, reads: true });
+    const enter = step.key === "\r";
+    if (s.n && Date.now() - s.time < WAIT_MS) return;
+    // Con trỏ không đi theo dù đã thử: menu này không dùng phím mũi tên, vẫn Enter đúng một lần.
+    if (enter && (s.reads || !step.nudge || s.n >= MAX_NUDGES)) {
+      s.entered = true;
+      p.proc.write("\r");
+      return;
+    }
+    if (!enter && s.n >= MAX_ARROWS) return;
+    s.n++;
+    s.time = Date.now();
+    // Lần thử sau đi ngược lại: nếu CLI chỉ chậm chứ không bỏ phím nào, hai phím triệt tiêu nhau và Enter vẫn đúng mục.
+    p.proc.write(!enter ? step.key : s.n === 1 ? step.nudge! : step.nudge === "\x1b[B" ? "\x1b[A" : "\x1b[B");
+  }, TICK_MS);
+}
+
 export async function startLogin(cli: Cli, scope: string, method: Method = null): Promise<LoginState> {
   const bin = find(cli);
   if (!bin) throw new Error("CLI chưa được cài trên máy chủ.");
@@ -364,16 +442,14 @@ export async function startLogin(cli: Cli, scope: string, method: Method = null)
     onChange: new Set(), hide: [], pastedAt: -1, tokenSeen: 0,
   };
   g.pending.set(k, p);
-  let pressed = false;
   const onData = (d: Buffer) => {
     p.raw = (p.raw + d.toString()).slice(-200_000);
     // Đã hủy hay đã có kết quả: chữ CLI còn in nốt trước khi bị dừng không được đổi gì nữa (kể cả lưu token).
     if (over(p)) return;
     const text = stripAnsi(p.raw);
-    // agy: màn hình chọn cách đăng nhập → Enter chọn "Google OAuth" (mục đầu tiên).
-    if (cli === "agy" && !pressed && /enter\s+Select/i.test(text) && /Google OAuth/i.test(text)) { pressed = true; setTimeout(() => proc.write("\r"), 300); }
     const patch: Partial<LoginState> = {};
-    const url = pickUrl(cli, text);
+    // agy: walkMenus lấy link từ màn hình đã dựng lại (link có thể bị ngắt dòng hay nằm trong siêu liên kết).
+    const url = cli === "agy" ? undefined : pickUrl(cli, text);
     if (url && p.st.url !== url) patch.url = url;
     // Mã thiết bị của codex / grok in ngay sau link (grok: dòng sau "enter this code:" / "Confirm this code in your browser:").
     const at = url ? text.indexOf(url) : -1;
@@ -399,13 +475,14 @@ export async function startLogin(cli: Cli, scope: string, method: Method = null)
     if (p.pastedAt >= 0 && p.st.state === "verifying") {
       const err = CODE_ERROR.exec(stripAnsi(p.raw.slice(p.pastedAt)))?.[1];
       if (err) {
-        finish(p, false, `${err.replace(/Press Enter to retry\.?/i, "").trim()} — mã không đúng, đã hết hạn hoặc là mã của một lần đăng nhập trước. Bấm Đăng nhập để lấy link mới rồi dán mã của đúng trang đó.`);
+        finish(p, false, failText(p, BAD_CODE));
         return;
       }
     }
     if (Object.keys(patch).length) update(p, patch);
   };
   proc.child.stdout!.on("data", onData);
+  if (cli === "agy") walkMenus(p);
   // Grok in link và mã đăng nhập ra stderr.
   if (cli === "grok") proc.child.stderr!.on("data", onData);
   void proc.done.then((e) => {
@@ -422,23 +499,29 @@ export async function startLogin(cli: Cli, scope: string, method: Method = null)
     finish(p, ok, e.timedOut ? LOGIN_LATE : undefined);
   });
   await waitFor(p, () => p.st.state !== "starting", 20_000);
-  if (p.st.state === "starting") finish(p, false, tail(p) || "CLI không in link đăng nhập.");
+  if (p.st.state === "starting") finish(p, false);
   return { ...p.st };
 }
 
-function tail(p: Pending) {
-  // Terminal in lại (echo) mã người dùng dán: che đi trước khi gửi đoạn đầu ra về trình duyệt.
-  let s = stripAnsi(p.raw + p.proc.stderr());
+/** Chữ CLI đã in, che khóa và mã người dùng dán (terminal in lại mã đó). Dán mã rồi thì chỉ phần in ra từ lúc ấy. */
+function output(p: Pending) {
+  const raw = p.pastedAt >= 0 ? p.raw.slice(p.pastedAt) : p.raw;
+  // agy vẽ lại menu bằng cách dời con trỏ: nối các chữ đã in thì câu lỗi dính vào đuôi menu. Đọc đúng như trên màn hình.
+  let s = (p.cli === "agy" ? `${screenOf(raw).join("\n")}\n` : stripAnsi(raw)) + stripAnsi(p.proc.stderr());
   for (const h of p.hide) s = s.split(h).join("[đã che]");
-  return redact(s).split("\n").map((l) => l.trim()).filter(Boolean).slice(-6).join("\n").slice(-600);
+  return redact(s);
 }
+/** Đoạn cuối đầu ra, chỉ để ghi nhật ký máy chủ. */
+const tail = (p: Pending) =>
+  output(p).split("\n").map((l) => l.trim()).filter(Boolean).slice(-6).join("\n").slice(-600);
 
 function finish(p: Pending, ok: boolean, message?: string) {
   clearTimeout(p.timer);
   // Đã có kết quả (hết giờ, CLI vừa thoát và người dùng vừa dán mã có thể tới cùng lúc): kết quả đầu là kết quả.
   if (over(p)) return;
+  const text = ok ? undefined : message ?? failText(p);
   // Ghi lại đoạn cuối đầu ra (đã che token, mã dán vào) để chẩn đoán khi đăng nhập không thành công.
-  if (!ok) console.warn(`[engine-login] ${p.cli} không thành công: ${message ?? ""}\n${tail(p)}`);
+  if (!ok) console.warn(`[engine-login] ${p.cli} không thành công: ${text}\n${tail(p)}`);
   forget(p.cli, p.scope);
   // Đăng nhập mới: tiến trình đang đợi sẵn của tài khoản giữ đăng nhập cũ.
   if (ok && p.cli === "claude") dropAccount(scopeDir(p.cli, p.scope));
@@ -451,7 +534,7 @@ function finish(p: Pending, ok: boolean, message?: string) {
     fs.writeFileSync(marker(p.cli, p.scope), String(Date.now()), { mode: 0o600 });
   }
   giveBack(p);
-  update(p, ok ? { state: "done", message: undefined } : { state: "error", message: message ?? (tail(p) || "Đăng nhập không thành công.") });
+  update(p, { state: ok ? "done" : "error", message: text });
   p.proc.kill();
   // Giữ trạng thái cuối một lúc để giao diện đọc được, rồi dọn.
   setTimeout(() => { if (g.pending.get(key(p.cli, p.scope)) === p) g.pending.delete(key(p.cli, p.scope)); }, 60_000).unref?.();
@@ -486,14 +569,14 @@ export async function submitCode(cli: Cli, scope: string, code: string): Promise
     if (state() !== "verifying") return { ...p.st };
     if (p.proc.child.exitCode === null) {
       const text = stripAnsi(p.raw);
-      const onboarding = /Choose your color scheme|Terms of Service|I agree to help improve/i.test(text);
+      const onboarding = asksUser(screenOf(p.raw));
       if (!onboarding && !/invalid|error/i.test(text.slice(-300))) { p.proc.write("\x1b"); p.proc.write("/exit\r"); }
       const exited = !onboarding && (await Promise.race([p.proc.done.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 8000))]));
       if (!exited) { p.proc.kill(); await p.proc.done; }
     }
     const s = await probe("agy", scope, bin).catch(() => null);
     if (s?.loggedIn) finish(p, true);
-    else finish(p, false, tail(p) || "Antigravity chưa lưu được phiên đăng nhập. Kiểm tra mã rồi thử lại.");
+    else finish(p, false, failText(p, NOT_SAVED));
   } else await waitFor(p, () => state() !== "verifying", 45_000);
   if (state() === "verifying") finish(p, false, "CLI không phản hồi sau khi dán mã. Bấm Đăng nhập để thử lại với link mới.");
   return { ...p.st };

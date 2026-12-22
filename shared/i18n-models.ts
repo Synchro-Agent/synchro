@@ -39,7 +39,12 @@ export const MODELS_VI2EN: Record<string, string> = {
     "Your {plan} plan doesn't include {missing}, so this turn uses {model}.",
 };
 const STEP_EN: Record<string, string> = { "chữ": "text", "công cụ": "tools", "ảnh": "images" };
-const stepsEn = (s: string) => s.replace(/(chữ|công cụ|ảnh) (✓|✗)/g, (_, w, k) => `${STEP_EN[w]} ${k}`).replace(/model của gói, CLI chính chủ chạy/g, "plan model, run by the provider's own CLI");
+const stepsEn = (s: string) => s.replace(/(chữ|công cụ|ảnh) (✓|✗)/g, (_, w, k) => `${STEP_EN[w]} ${k}`)
+  .replaceAll("model của gói, CLI chính chủ chạy", "plan model, run by the provider's own CLI")
+  .replaceAll("chỉ có ở gói của thành viên khác, gói của bạn chưa có", "only in another member's plan, not in yours")
+  .replaceAll("chỉ hiện ở Synchro Code", "shown only in Synchro Code")
+  .replaceAll("chưa hiện: màn hình chính đang giới hạn model (Cài đặt → Providers)",
+    "not shown yet: the main screen is limited to chosen models (Settings → Providers)");
 export const MODELS_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Synchro đã thêm model mới: (.+)$/, (m) => `Synchro added new models: ${m[1]}`],
   [/^Model mới chưa dùng được: (.+)$/, (m) => `New models not ready yet: ${m[1]}`],

@@ -4,7 +4,11 @@ import "server-only";
 import { cleanPath, exec, fsop, WORK } from "./workspace";
 import { runSkillTool, skillTools } from "./skillruntime";
 import type { Skill } from "./skillstore";
-import { compatBody, compatImages, compatRetry, effortParams, respInput, respParse, respTools } from "./llmcall";
+import {
+  type ABlock, anthropicCall, browserEdits, compatBody, compatImages, compatRetry, CONTEXT_BETA, effortParams, HttpErr,
+  respInput, respParse, respTools, serverEdits,
+} from "./llmcall";
+import { claudeToolResults } from "./ai/claudeimages";
 import { noteResponse } from "./usage";
 import type { Effort, ProviderKind } from "../shared/catalog";
 import type { UserRow } from "./authstore";
@@ -111,7 +115,11 @@ async function runTool(c: Ctx, name: string, a: Record<string, unknown>): Promis
     }
     case "write_file": {
       const p = cleanPath(s("path"), c.d);
-      const content = typeof a.content === "string" ? a.content : "";
+      // Thiếu nội dung là lời gọi dở dang, không phải ý muốn để tệp rỗng: coi như rỗng thì mất sạch tệp đang có.
+      if (typeof a.content !== "string") {
+        return { content: `Thiếu content nên chưa ghi ${p}. Gọi lại với đủ nội dung tệp.`, is_error: true, summary: p };
+      }
+      const content = a.content;
       const r = await fsop<{ created: boolean; before?: string | null }>(c.u, c.d, "write", p, "prev", content);
       const diff = { path: p, ...lineDiff(r.before ?? "", content) };
       return { content: `${r.created ? "Đã tạo" : "Đã ghi"} ${p} (${content.split("\n").length} dòng).`, is_error: false, summary: p, diff };
@@ -177,53 +185,71 @@ async function gatedRun(c: Ctx, gate: Gate | undefined, name: string, input: Rec
 
 // ------------------------------------------------------------------ bộ chuyển đổi nhà cung cấp model
 type Call = { id: string; name: string; input: Record<string, unknown> };
-type Step = { text: string; calls: Call[]; assistant: unknown; usage?: { input: number; output: number }; think?: string };
+// cut: lời gọi công cụ cuối bị cắt giữa chừng vì chạm giới hạn đầu ra. Tham số của nó thiếu, chạy là ghi hỏng tệp.
+type Step = {
+  text: string; calls: Call[]; assistant: unknown; usage?: { input: number; output: number }; think?: string; cut?: string;
+};
 export type Adapter = { step: (msgs: unknown[], last: boolean) => Promise<Step>; results: (calls: Call[], res: Out[]) => unknown[] };
 export class ModelError extends Error { constructor(public status: number, m: string) { super(m); } }
 
-// Chỉ giữ 2 ảnh chụp màn hình gần nhất trong lịch sử để tiết kiệm ngữ cảnh.
-function pruneImages(msgs: unknown[]) {
+const OLD_SHOT = { type: "text", text: "[ảnh cũ đã lược bỏ]" };
+type Blk = { type: string; content?: unknown };
+/**
+ * Chỉ giữ 2 ảnh chụp màn hình gần nhất trong lịch sử để tiết kiệm ngữ cảnh: ảnh trong tool_result, và ảnh của kết quả
+ * lỗi, vốn đứng sau các tool_result (ai/claudeimages.ts). Ảnh người dùng gửi ở tin nhắn không có tool_result: giữ.
+ */
+export function pruneImages(msgs: unknown[]) {
   let seen = 0;
   for (let i = msgs.length - 1; i >= 0; i--) {
-    const m = msgs[i] as { content?: unknown };
-    if (!Array.isArray(m.content)) continue;
-    for (const b of m.content as { type: string; content?: unknown }[]) {
-      const inner = b.type === "tool_result" && Array.isArray(b.content) ? (b.content as { type: string }[]) : null;
-      if (!inner) continue;
-      const idx = inner.findIndex((x) => x.type === "image");
-      if (idx >= 0 && ++seen > 2) inner.splice(idx, 1, { type: "text", text: "[ảnh cũ đã lược bỏ]" } as never);
+    const { content } = msgs[i] as { content?: unknown };
+    if (!Array.isArray(content) || !(content as Blk[]).some((b) => b.type === "tool_result")) continue;
+    for (const list of [content, ...(content as Blk[]).filter((b) => b.type === "tool_result").map((b) => b.content)]) {
+      if (!Array.isArray(list)) continue;
+      (list as Blk[]).forEach((b, k) => { if (b.type === "image" && ++seen > 2) list[k] = OLD_SHOT; });
     }
   }
 }
 
-export function anthropicAgent(o: { provider?: string; key: string; workspace?: string; base?: string; model: string; system: string; maxTokens: number; tools: unknown[]; signal: AbortSignal; effort?: Effort }): Adapter {
+type AnthropicIn = {
+  provider?: string; key: string; workspace?: string; base?: string; model: string; system: string; maxTokens: number;
+  tools: { name: string }[]; signal: AbortSignal; effort?: Effort;
+};
+// Đi qua anthropicCall như khung chat: ảnh quá cỡ được thu nhỏ trước khi gửi, hãng vẫn chê ảnh hay chữ ký suy nghĩ thì
+// sửa rồi gửi lại, rớt mạng thì gọi lại.
+export function anthropicAgent(o: AnthropicIn): Adapter {
+  const t = {
+    provider: o.provider ?? "anthropic", kind: "anthropic" as const, base: o.base ?? "https://api.anthropic.com",
+    key: o.key, model: o.model, workspace: o.workspace,
+  };
+  // Hãng tự lược ảnh và trang web cũ thì không sửa lịch sử ở đây (chữ ký khối suy nghĩ sẽ không còn khớp).
+  const edits = serverEdits(t), own = o.tools.map((x) => x.name).filter((n) => !isBrowserTool(n));
   return {
     step: async (msgs, last) => {
-      pruneImages(msgs);
-      const r = await fetch(`${o.base ?? "https://api.anthropic.com"}/v1/messages`, {
-        method: "POST", signal: o.signal,
-        headers: { "x-api-key": o.key, "anthropic-version": "2023-06-01", "content-type": "application/json", ...(o.workspace ? { "anthropic-workspace-id": o.workspace } : {}) },
-        body: JSON.stringify({ model: o.model, max_tokens: Math.max(o.maxTokens, 16000), ...effortParams({ kind: "anthropic" }, o.effort), system: [{ type: "text", text: o.system, cache_control: { type: "ephemeral" } }], tools: o.tools, ...(last ? { tool_choice: { type: "none" } } : {}), messages: msgs }),
+      if (!edits) pruneImages(msgs);
+      const j = await anthropicCall(t, {
+        max_tokens: Math.max(o.maxTokens, 16000), ...effortParams(t, o.effort),
+        system: [{ type: "text", text: o.system, cache_control: { type: "ephemeral" } }], tools: o.tools,
+        ...(last ? { tool_choice: { type: "none" } } : {}), messages: msgs,
+        ...(edits ? { context_management: browserEdits(own) } : {}),
+      }, o.signal, undefined, undefined, edits ? [CONTEXT_BETA] : []).catch((e: Error) => {
+        // Nơi gọi (route, việc tự động) đọc mã lỗi của hãng qua ModelError.
+        throw e instanceof HttpErr ? new ModelError(e.status, e.message) : e;
       });
-      if (!r.ok) throw new ModelError(r.status, await r.text());
-      const j = await r.json();
-      noteResponse(o.provider ?? "anthropic", o.model, j, r.headers);
-      const blocks: { type: string; text?: string; thinking?: string; id?: string; name?: string; input?: Record<string, unknown> }[] = j.content ?? [];
+      const blocks: ABlock[] = j.content ?? [], u = j.usage, end = blocks[blocks.length - 1];
       return {
+        cut: j.stop_reason === "max_tokens" && end?.type === "tool_use" ? end.id : undefined,
         text: blocks.filter((b) => b.type === "text").map((b) => b.text).join(""),
         think: blocks.filter((b) => b.type === "thinking" && b.thinking).map((b) => b.thinking).join("\n\n"),
-        calls: blocks.filter((b) => b.type === "tool_use").map((b) => ({ id: b.id!, name: b.name!, input: b.input ?? {} })),
+        calls: blocks.filter((b) => b.type === "tool_use")
+          .map((b) => ({ id: b.id!, name: b.name!, input: (b.input ?? {}) as Record<string, unknown> })),
         assistant: { role: "assistant", content: blocks },
-        usage: { input: (j.usage?.input_tokens ?? 0) + (j.usage?.cache_read_input_tokens ?? 0) + (j.usage?.cache_creation_input_tokens ?? 0), output: j.usage?.output_tokens ?? 0 },
+        usage: {
+          input: (u?.input_tokens ?? 0) + (u?.cache_read_input_tokens ?? 0) + (u?.cache_creation_input_tokens ?? 0),
+          output: u?.output_tokens ?? 0,
+        },
       };
     },
-    results: (calls, res) => [{
-      role: "user",
-      content: calls.map((c, i) => ({
-        type: "tool_result", tool_use_id: c.id, is_error: res[i].is_error,
-        content: res[i].image ? [{ type: "text", text: res[i].content }, { type: "image", source: { type: "base64", media_type: "image/jpeg", data: res[i].image } }] : res[i].content,
-      })),
-    }],
+    results: (calls, res) => [claudeToolResults(calls, res)],
   };
 }
 
@@ -242,7 +268,11 @@ export function responsesAgent(o: { provider?: string; key: string; base: string
       const p = respParse(j);
       // Tóm tắt suy nghĩ (mục reasoning) nếu model trả về.
       const think = (p.items as { type?: string; summary?: { text?: string }[] }[]).filter((x) => x.type === "reasoning").flatMap((x) => (x.summary ?? []).map((y) => y.text ?? "")).filter(Boolean).join("\n\n");
-      return { text: p.text, calls: p.calls, assistant: { items: p.items }, usage: { input: j.usage?.input_tokens ?? 0, output: j.usage?.output_tokens ?? 0 }, think };
+      const capped = j.status === "incomplete" && j.incomplete_details?.reason === "max_output_tokens";
+      return {
+        text: p.text, calls: p.calls, assistant: { items: p.items }, think, cut: capped ? p.calls.at(-1)?.id : undefined,
+        usage: { input: j.usage?.input_tokens ?? 0, output: j.usage?.output_tokens ?? 0 },
+      };
     },
     results: (calls, res) => {
       const out: unknown[] = calls.map((c, i) => ({ type: "function_call_output", call_id: c.id, output: res[i].content }));
@@ -282,7 +312,12 @@ export function openaiAgent(o: { provider?: string; key: string; base: string; m
         try { input = JSON.parse(c.function.arguments || "{}"); } catch {}
         return { id: c.id, name: c.function.name, input };
       });
-      return { text: m.content ?? "", calls, assistant: m, usage: { input: j.usage?.prompt_tokens ?? 0, output: j.usage?.completion_tokens ?? 0 }, think: typeof m.reasoning_content === "string" ? m.reasoning_content : undefined };
+      return {
+        text: m.content ?? "", calls, assistant: m,
+        cut: j.choices?.[0]?.finish_reason === "length" ? calls.at(-1)?.id : undefined,
+        usage: { input: j.usage?.prompt_tokens ?? 0, output: j.usage?.completion_tokens ?? 0 },
+        think: typeof m.reasoning_content === "string" ? m.reasoning_content : undefined,
+      };
     },
     results: (calls, res) => {
       const out: unknown[] = calls.map((c, i) => ({ role: "tool", tool_call_id: c.id, content: res[i].content }));
@@ -406,6 +441,8 @@ function followup(msgs: unknown[], text: string) {
   if (last?.role === "user" && Array.isArray(last.content)) (last.content as unknown[]).push({ type: "text", text: note });
   else msgs.push({ role: "user", content: note });
 }
+const CUT_CALL = "Lời gọi công cụ này bị cắt giữa chừng vì câu trả lời chạm giới hạn độ dài đầu ra, nên chưa chạy và không "
+  + "có gì thay đổi. Chia nhỏ việc: ghi tệp dài thành nhiều phần, mỗi lần một phần (write_file rồi edit_file).";
 export async function runAgent(o: { adapter: Adapter; messages: unknown[]; u: string; d: string; skills: Skill[]; scripts: boolean; emit: Emit; signal: AbortSignal; inbox?: () => string[]; gate?: Gate; bctx?: BrowserCtx; extra?: ExtraTool[]; maxSteps?: number }) {
   const c: Ctx = { u: o.u, d: o.d, emit: o.emit, skills: o.skills, scripts: o.scripts, usedSkills: [], opened: new Set(), bctx: o.bctx, extra: o.extra };
   const msgs = [...o.messages];
@@ -431,7 +468,9 @@ export async function runAgent(o: { adapter: Adapter; messages: unknown[]; u: st
     for (const call of r.calls) {
       if (o.signal.aborted) break;
       o.emit({ t: "tool", id: call.id, name: call.name, input: call.name === "write_file" ? { path: call.input.path } : call.input });
-      const out = await gatedRun(c, o.gate, call.name, call.input);
+      const out: Out = r.cut && call.id === r.cut
+        ? { content: CUT_CALL, is_error: true, summary: String(call.input.path ?? call.name) }
+        : await gatedRun(c, o.gate, call.name, call.input);
       o.emit({ t: "result", id: call.id, ok: !out.is_error, summary: out.summary, output: (out.output ?? out.content).slice(0, 20_000), image: out.image, diff: out.diff });
       res.push(out);
     }
