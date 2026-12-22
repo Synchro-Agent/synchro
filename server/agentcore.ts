@@ -47,10 +47,15 @@ export const AGENT_TOOLS = [
 ];
 
 // ------------------------------------------------------------------ chạy công cụ
-type Out = { content: string; is_error: boolean; summary: string; output?: string; image?: string; diff?: { path: string; add: number; del: number }; url?: string };
+type Out = { content: string; is_error: boolean; summary: string; output?: string; image?: string; mime?: string;
+  diff?: { path: string; add: number; del: number }; url?: string };
 // extra: công cụ thêm của nơi gọi (vd. autopilot_propose của việc tự động chạy nền), chạy sau chốt chặn như công cụ
 // thường.
-export type ExtraTool = { name: string; run: (input: Record<string, unknown>) => Promise<{ content: string; is_error: boolean; summary?: string }> };
+// Trùng tên công cụ của workspace thì bản này chạy thay (lượt trên thư mục máy Mac, server/desktop/codeturn.ts).
+export type ExtraTool = {
+  name: string;
+  run: (input: Record<string, unknown>) => Promise<Omit<Out, "summary" | "url"> & { summary?: string }>;
+};
 type Ctx = { u: string; d: string; emit: Emit; skills: Skill[]; scripts: boolean; usedSkills: string[]; opened: Set<Pane>; bctx?: BrowserCtx; extra?: ExtraTool[] };
 
 const clip = (s: string, max = 30_000) => (s.length <= max ? s : `${s.slice(0, 5000)}\n…[đã cắt ${s.length - max} ký tự]…\n${s.slice(-(max - 5000))}`);
@@ -222,7 +227,7 @@ export function anthropicAgent(o: { provider?: string; key: string; workspace?: 
       role: "user",
       content: calls.map((c, i) => ({
         type: "tool_result", tool_use_id: c.id, is_error: res[i].is_error,
-        content: res[i].image ? [{ type: "text", text: res[i].content }, { type: "image", source: { type: "base64", media_type: "image/jpeg", data: res[i].image } }] : res[i].content,
+        content: res[i].image ? [{ type: "text", text: res[i].content }, { type: "image", source: { type: "base64", media_type: res[i].mime ?? "image/jpeg", data: res[i].image } }] : res[i].content,
       })),
     }],
   };
@@ -249,7 +254,7 @@ export function responsesAgent(o: { provider?: string; key: string; base: string
     results: (calls, res) => {
       const out: unknown[] = calls.map((c, i) => ({ type: "function_call_output", call_id: c.id, output: res[i].content }));
       const imgs = res.filter((x) => x.image);
-      if (imgs.length) out.push({ role: "user", content: imgs.map((x) => ({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${x.image}` } })) });
+      if (imgs.length) out.push({ role: "user", content: imgs.map((x) => ({ type: "image_url", image_url: { url: `data:${x.mime ?? "image/jpeg"};base64,${x.image}` } })) });
       return out;
     },
   };
@@ -291,7 +296,7 @@ export function openaiAgent(o: { provider?: string; key: string; base: string; m
     results: (calls, res) => {
       const out: unknown[] = calls.map((c, i) => ({ role: "tool", tool_call_id: c.id, content: res[i].content }));
       const imgs = res.filter((x) => x.image);
-      if (imgs.length) out.push({ role: "user", content: imgs.map((x) => ({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${x.image}` } })) });
+      if (imgs.length) out.push({ role: "user", content: imgs.map((x) => ({ type: "image_url", image_url: { url: `data:${x.mime ?? "image/jpeg"};base64,${x.image}` } })) });
       return out;
     },
   };
@@ -501,7 +506,7 @@ export async function runPlanAgent(o: {
       const more = o.inbox?.() ?? [];
       for (const t of more) o.emit({ t: "steer", text: t });
       const note = more.length ? `\n\n<user_followup>\n${more.join("\n\n")}\n</user_followup>` : "";
-      return { content: out.content + note, is_error: out.is_error, image: out.image };
+      return { content: out.content + note, is_error: out.is_error, image: out.image, mime: out.mime };
     },
   });
   // Tin nhắn thêm khi CLI đang làm (như chat, clisteer.ts): Codex nhận tin qua kênh giữa lượt, CLI khác cắt bước đang

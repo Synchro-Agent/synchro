@@ -32,7 +32,7 @@ export type FolderRow = {
 export type FolderState = { rows: FolderRow[]; device: string | null; busy: boolean; at: number };
 
 const NONE = { added: 0, changed: 0, removed: 0 };
-const isChat = (c: string) => /^\d{1,16}$/.test(c);
+const isChat = (c: string) => /^(code-)?\d{1,16}$/.test(c);
 const states = new Map<string, FolderState>();
 const subs = new Map<string, Set<(s: FolderState) => void>>();
 const running = new Map<string, Promise<FolderState>>();

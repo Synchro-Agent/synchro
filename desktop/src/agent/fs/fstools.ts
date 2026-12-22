@@ -120,6 +120,20 @@ export async function folderTree(grants: GrantView[], draft: string, max = 8 * 1
   return s.length > max ? `${s.slice(0, max - 20)}\n…(đã lược)` : s;
 }
 
+/** " · +3 −1 dòng": máy chủ đọc hai số này để ghi +/− ở bước sửa tệp trong Levitate (server/desktop/codeturn.ts). */
+function changed(a: string, b: string): string {
+  const n = new Map<string, number>();
+  for (const l of a ? a.split("\n") : []) n.set(l, (n.get(l) ?? 0) - 1);
+  for (const l of b ? b.split("\n") : []) n.set(l, (n.get(l) ?? 0) + 1);
+  let add = 0;
+  let del = 0;
+  for (const v of n.values()) {
+    if (v > 0) add += v;
+    else del -= v;
+  }
+  return ` · +${add} −${del} dòng`;
+}
+
 function diffLines(a: string, b: string, ctxN = 2): string {
   const x = a.split("\n");
   const y = b.split("\n");
@@ -282,10 +296,13 @@ export function fsTools(d: FsDeps): LocalTool[] {
       // Thư mục cha vừa tạo cũng phải còn trong gốc đã cấp (không ai chen symlink vào giữa).
       const again = await ctx.resolve(real, "rw");
       const bak = await d.backups.save(again, "overwrite", ctx.env.conv);
+      const text = str(input.encoding) !== "base64";
+      const before = text && bak ? await fs.promises.readFile(again, "utf8") : "";
       const data = str(input.encoding) === "base64" ? Buffer.from(str(input.content), "base64") : str(input.content);
       await writeAtomic(again, data);
+      const plus = typeof data === "string" ? changed(before, data) : "";
       const copy = bak ? ` · bản sao ${bak.id}` : "";
-      return { content: `${bak ? "Đã ghi đè" : "Đã tạo"} ${again} (${kb(Buffer.byteLength(data))})${copy}` };
+      return { content: `${bak ? "Đã ghi đè" : "Đã tạo"} ${again} (${kb(Buffer.byteLength(data))})${plus}${copy}` };
     },
   };
 
@@ -295,10 +312,16 @@ export function fsTools(d: FsDeps): LocalTool[] {
       label: "Sửa tệp {path}",
       readOnly: false,
       description:
-        "Sửa tệp chữ: thay đoạn `old` (phải khớp đúng một chỗ) bằng `new`. Trả về diff. Có bản sao để hoàn tác.",
+        "Sửa tệp chữ: thay đoạn `old` (phải khớp đúng một chỗ, hoặc đặt all=true để thay mọi chỗ) bằng `new`. " +
+        "Trả về diff. Có bản sao để hoàn tác.",
       input_schema: {
         type: "object",
-        properties: { path: { type: "string" }, old: { type: "string" }, new: { type: "string" } },
+        properties: {
+          path: { type: "string" },
+          old: { type: "string" },
+          new: { type: "string" },
+          all: { type: "boolean" },
+        },
         required: ["path", "old", "new"],
       },
     }),
@@ -321,14 +344,17 @@ export function fsTools(d: FsDeps): LocalTool[] {
       if (!old) throw new Error("Thiếu đoạn old.");
       const text = await fs.promises.readFile(real, "utf8");
       const n = text.split(old).length - 1;
-      if (n !== 1)
+      if (!n || (n > 1 && input.all !== true))
         throw new Error(
-          n ? `Đoạn old khớp ${n} chỗ; thêm ngữ cảnh để chỉ khớp một chỗ.` : "Không tìm thấy đoạn old trong tệp.",
+          n
+            ? `Đoạn old khớp ${n} chỗ; thêm ngữ cảnh để chỉ khớp một chỗ, hoặc đặt all=true để thay hết.`
+            : "Không tìm thấy đoạn old trong tệp.",
         );
-      const next = text.replace(old, () => str(input.new));
+      const next = text.split(old).join(str(input.new));
       const bak = await d.backups.save(real, "overwrite", ctx.env.conv);
       await writeAtomic(real, next);
-      return { content: `Đã sửa ${real}${bak ? ` · bản sao ${bak.id}` : ""}\n${diffLines(text, next)}` };
+      const head = `Đã sửa ${real}${changed(text, next)}${bak ? ` · bản sao ${bak.id}` : ""}`;
+      return { content: `${head}\n${diffLines(text, next)}` };
     },
   };
 

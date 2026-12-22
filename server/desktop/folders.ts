@@ -55,11 +55,14 @@ function needConv(conv: unknown): asserts conv is string {
 /**
  * Đoạn chat phải đang có trên máy chủ (chatstore) của chính tài khoản: không có dòng thư mục cho mã bịa ra (không ai
  * dọn), hay cho đoạn chat ẩn danh. Đoạn chat vừa tạo có khi chưa kịp lên (trang đẩy sau ~1,5 giây): code "chat" để
- * trang thử lại sau, không báo lỗi cho người dùng.
+ * trang thử lại sau, không báo lỗi cho người dùng. Phiên Levitate (khóa code-<mã>) theo cùng luật ở bảng của nó.
  */
 function needChat(uid: string, conv: string) {
-  const r = db().prepare("SELECT 1 FROM user_items WHERE user_id = ? AND kind = 'chat' AND id = ? AND deleted = 0")
-    .get(uid, conv);
+  const sid = /^code-(\d{1,16})$/.exec(conv)?.[1];
+  const r = sid
+    ? db().prepare("SELECT 1 FROM code_sessions WHERE user_id = ? AND id = ? AND deleted = 0").get(uid, Number(sid))
+    : db().prepare("SELECT 1 FROM user_items WHERE user_id = ? AND kind = 'chat' AND id = ? AND deleted = 0")
+      .get(uid, conv);
   if (!r) throw new AuthError("Đoạn chat chưa lưu trên máy chủ.", 404, { code: "chat" });
 }
 /** Phần một tài khoản đang giữ: số dòng và tổng cỡ các bản quét (trừ dòng sắp ghi đè). */
@@ -146,6 +149,12 @@ export function listFolders(uid: string, conv: unknown): FolderView[] {
     .all(uid, conv) as Row[];
   const names = deviceNames(uid);
   return rows.map((r) => view(r, names));
+}
+
+/** Máy Mac giữ thư mục của đoạn chat (phiên) này, hoặc null khi chưa kết nối thư mục nào. */
+export function deviceOfConv(uid: string, conv: string): { device: string; name: string } | null {
+  const f = listFolders(uid, conv)[0];
+  return f ? { device: f.device, name: f.deviceName } : null;
 }
 
 /** Kết nối (hay cập nhật tên, quyền) một thư mục máy Mac vừa cấp cho đoạn chat. Bản quét cũ (nếu có) giữ nguyên. */

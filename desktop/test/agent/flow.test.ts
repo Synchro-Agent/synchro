@@ -90,6 +90,13 @@ test("ghi đè và Thùng rác có bản sao, hoàn tác được; sửa tệp t
 
     const e = await run(t, "fs_edit", { path: path.join(dir, "a.txt"), old: "dòng 2", new: "dòng hai" });
     assert.ok(e.ok && e.content.includes("- dòng 2") && e.content.includes("+ dòng hai"), JSON.stringify(e));
+    assert.match(e.ok ? e.content.split("\n")[0] : "", / · \+1 −1 dòng/);
+    // Khớp nhiều chỗ: chỉ thay hết khi model nói rõ all=true.
+    const many = { path: path.join(dir, "a.txt"), old: "dòng ", new: "hàng $& " };
+    const no = await run(t, "fs_edit", many);
+    assert.ok(no.ok && no.isError && no.content.includes("khớp 2 chỗ"), JSON.stringify(no));
+    assert.ok((await run(t, "fs_edit", { ...many, all: true })).ok);
+    assert.equal(fs.readFileSync(path.join(dir, "a.txt"), "utf8"), "hàng $& 1\nhàng $& hai\n");
 
     const m = run(t, "fs_move", {
       moves: [

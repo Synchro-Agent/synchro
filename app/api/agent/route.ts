@@ -6,6 +6,7 @@ import { liveCount, MAX_LIVE_RUNS } from "../../../server/runs/store-memory";
 import { RunService } from "../../../server/runs/service";
 import { turnsTotal, WAIT_NOTE } from "../../../server/runs/limits";
 import { sdir, wsAllowed } from "../../../server/workspace";
+import { macTarget } from "../../../server/desktop/codeturn";
 import { acquire, withSlot } from "../../../server/turngate";
 import { withUsage } from "../../../server/usage";
 import { MAX_FILES_PER_MESSAGE } from "../../../shared/fileproc/types";
@@ -26,12 +27,11 @@ export const POST = timed(async (req: Request) => {
   const c = current(req);
   if (!c) return Response.json({ error: "Bạn cần đăng nhập." }, { status: 401 });
   try { sameOrigin(req); } catch { return Response.json({ error: "Yêu cầu không hợp lệ." }, { status: 403 }); }
-  if (!wsAllowed(c.user)) return Response.json({ error: "Quản trị viên chưa cho phép tài khoản của bạn dùng workspace (Cloud sandbox)." }, { status: 403 });
   try { limit("agent:" + c.user.id, 30, 10 * 60_000); } catch { return Response.json({ error: "Bạn gửi quá nhiều yêu cầu. Hãy thử lại sau ít phút." }, { status: 429 }); }
 
   const {
     sid: rawSid, system = "", messages = [], model: picked, project, skills: wantSkills, effort: wanted, perm, files,
-    node: rawNode, mode: rawMode, team: rawTeam,
+    node: rawNode, mode: rawMode, team: rawTeam, desktop,
   } = await req.json();
   // Chế độ làm việc khung Code chọn (auto / plan / code / debug): nhóm Orchestra theo đúng chế độ đó.
   const mode = typeof rawMode === "string" && /^(auto|plan|code|debug)$/.test(rawMode) ? rawMode : undefined;
@@ -40,6 +40,14 @@ export const POST = timed(async (req: Request) => {
   const ups: Upload[] = (Array.isArray(files) ? files : []).filter((f) => f && typeof f.id === "string" && typeof f.name === "string").slice(0, MAX_FILES_PER_MESSAGE)
     .map((f) => ({ id: f.id, name: String(f.name).slice(0, 200), folder: f.folder === true }));
   try { sdir(sid); } catch { return Response.json({ error: "Phiên không hợp lệ." }, { status: 400 }); }
+  // Phiên mở thư mục trên máy Mac chạy ở máy đó, không cần workspace đám mây; máy vắng mặt thì báo lỗi, không chạy nhầm
+  // sang workspace. Nguồn của lượt theo phiên đăng nhập: chỉ phiên của Synchro Desktop là "từ chính máy này".
+  const mac = await macTarget(c.user, sid, desktop, c.session?.method === "desktop" ? "desktop" : "remote");
+  if (mac && "error" in mac) return Response.json({ error: mac.error }, { status: 503 });
+  if (!mac && !wsAllowed(c.user)) {
+    return Response.json({ error: "Quản trị viên chưa cho phép tài khoản của bạn dùng workspace (Cloud sandbox)." },
+      { status: 403 });
+  }
   const msgs = (Array.isArray(messages) ? messages : []).slice(-30).map((m: { role: string; content: unknown }) => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content ?? "").slice(0, 100_000) }));
   const pick = await pickAgentModel(c.user, picked, msgs, wanted, ups.length, { code: true });
   if ("error" in pick) return Response.json({ error: pick.error, ...(pick.usageLimit ? { usageLimit: true } : {}) }, { status: pick.status });
@@ -67,7 +75,7 @@ export const POST = timed(async (req: Request) => {
       if (typeof slot === "string") { agentInbox.delete(ibox); return; }
       try {
         const out = await withSlot(slot, () => runAgentTurn({ user: c.user, sid, pick, system: String(system), messages: msgs, project, skills: !!wantSkills, emit, signal,
-          inbox: () => box.splice(0), wake: inboxWake(box), perm: p, files: ups, mode, team: rawTeam === true }));
+          inbox: () => box.splice(0), wake: inboxWake(box), perm: p, files: ups, mode, team: rawTeam === true, mac }));
         text = out.text; d = out.d;
         const left = box.splice(0);
         emit({ t: "done", text: out.text, skills: out.skills, ...(left.length ? { steer: left } : {}) });
@@ -82,7 +90,7 @@ export const POST = timed(async (req: Request) => {
       if (!getUser(c.user.id)) return;
       // Xếp phiên (cần bạn / chờ xem lại / xong) và gợi ý câu nhắn tiếp: người dùng thấy ngay ở danh sách phiên và khung soạn tin.
       try {
-        const m = await sessionMeta(c.user, { d: d ?? sdir(sid), ask, reply: text, stopped: signal.aborted, error, edited: [...edited] });
+        const m = await sessionMeta(c.user, { d: mac ? undefined : d ?? sdir(sid), ask, reply: text, stopped: signal.aborted, error, edited: [...edited] });
         if (m) {
           if (getPrefs(c.user.id).sync) patchSession(c.user.id, Number(sid), { state: m.state, reason: m.reason, suggest: m.suggest });
           emit({ t: "meta", state: m.state, reason: m.reason, suggest: m.suggest });

@@ -29,6 +29,11 @@ export type DeskTurn = {
   labels: Map<string, string>;
   rules: string;
   paused: boolean;
+  /** Phần của manifest để nơi gọi tự viết lời nhắc riêng (lượt của Levitate, server/desktop/codeturn.ts). */
+  folders: DeskManifest["folders"];
+  draft: string;
+  tree: string;
+  changes: string;
 };
 
 /**
@@ -98,9 +103,10 @@ function fromManifest(
     description: t.description.slice(0, 4000),
     input_schema: t.input_schema,
   }));
+  const tree = m.tree.slice(0, 8 * 1024);
   const rules = DESKTOP_RULES({
     name: m.device.name || name,
-    tree: m.tree.slice(0, 8 * 1024),
+    tree,
     draft: m.draft,
     paused,
     origin,
@@ -118,6 +124,10 @@ function fromManifest(
     seen: changes.commit,
     rules,
     paused,
+    folders: m.folders,
+    draft: m.draft,
+    tree,
+    changes: changes.text,
     names: new Set(defs.map((t) => t.name)),
     readOnly: new Set(defs.filter((t) => t.readOnly).map((t) => t.name)),
     labels: new Map(defs.map((t) => [t.name, t.label])),

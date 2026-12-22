@@ -13,7 +13,7 @@ import { codeFallback, codeModels } from "./codemodels";
 import { usableModels } from "./ai/anymodel";
 import { quickCall } from "./ai/anymodel";
 import { enabledSkills, recordUse } from "./skillstore";
-import { skillsPrompt } from "./skillruntime";
+import { skillsPrompt, skillTools } from "./skillruntime";
 import { exec, sdir } from "./workspace";
 import { overLimit } from "./usage";
 import { repoOfRemote } from "./github";
@@ -30,6 +30,7 @@ import { codeTeam, missingPatches, readOnlyMode } from "./agentteam";
 import { finishState, projectRules, stopState, withTeam } from "./orchestra";
 import { followupBlock } from "./chat/clisteer";
 import { answer } from "./approvals";
+import { macSystem, macTools, type MacTarget } from "./desktop/codeturn";
 import { ORCH_LOG_MAX, type OrchState } from "../shared/orchestra";
 export { projectRules };
 
@@ -165,6 +166,8 @@ export async function runAgentTurn(o: {
   unattended?: boolean;
   /** Người dùng chọn hàng Orchestra ở bộ chọn model của Code: chia việc nhiều bước cho nhóm như việc nền. */
   team?: boolean;
+  /** Phiên mở một thư mục thật trên máy Mac: mọi công cụ chạy ở đó, không đụng workspace đám mây. */
+  mac?: MacTarget | null;
 }) {
   const { user, pick } = o;
   const d = sdir(o.sid), sidNum = Number(o.sid);
@@ -174,22 +177,29 @@ export async function runAgentTurn(o: {
   mark({ running: true });
   let teamEnd: ((ok: boolean) => Promise<void>) | null = null, leadOk = false;
   try {
-    const info = await exec(user.id, d, { cmd: "git rev-parse --abbrev-ref HEAD 2>/dev/null; git remote get-url origin 2>/dev/null | sed -E 's#https://[^@/]*@#https://#'", timeout: 20 });
+    const mac = o.mac ? macTools(user, o.mac, o.emit, o.signal) : null;
+    const info = mac ? { out: "" } : await exec(user.id, d, { cmd: "git rev-parse --abbrev-ref HEAD 2>/dev/null; git remote get-url origin 2>/dev/null | sed -E 's#https://[^@/]*@#https://#'", timeout: 20 });
     const [branch, remote] = info.out.split("\n");
     const repo = repoOfRemote(remote);
     const list = o.skills && can(user, "skills") ? await enabledSkills(user.id, o.project ? String(o.project) : null) : [];
-    const scripts = !!process.env.E2B_API_KEY && can(user, "sandbox");
+    // Script của skill chạy trong hộp cát đám mây, không thấy tệp của máy Mac.
+    const scripts = !mac && !!process.env.E2B_API_KEY && can(user, "sandbox");
     const prefix = prefs.branchPrefix ? `\nKhi cần tạo nhánh git mới, đặt tên bắt đầu bằng "${prefs.branchPrefix}/".` : "";
     // Quy tắc hàng đầu (ghim trong bộ não) đứng trước mọi hướng dẫn của agent.
-    const sys = `${topRule(user.id)}\n\n${agentSystem({ d, repo, branch: repo ? branch || null : null, extra: `${String(o.system).slice(0, 60_000)}${prefix}`, skills: list.length ? skillsPrompt(list, scripts) : "" })}`;
-    const more = [...(o.extra ?? []), ...gitTools(user, d, o.sid)];
-    const tools = [...agentTools(list.length, scripts), ...more.map((x) => x.def)];
-    const extra: ExtraTool[] = more.map((x) => ({ name: x.def.name, run: x.run }));
+    const guide = { extra: `${String(o.system).slice(0, 60_000)}${prefix}`,
+      skills: list.length ? skillsPrompt(list, scripts) : "" };
+    const sys = `${topRule(user.id)}\n\n${mac && o.mac ? macSystem(o.mac, { cloud: mac.cloud, ...guide })
+      : agentSystem({ d, repo, branch: repo ? branch || null : null, ...guide })}`;
+    // Trên máy Mac, git push đi bằng tài khoản git của chính máy (bash), không qua kết nối GitHub của workspace.
+    const more = [...(o.extra ?? []), ...(mac ? [] : gitTools(user, d, o.sid))];
+    const tools = [...(mac ? [...mac.defs, ...(list.length ? skillTools(list.length, scripts) : [])]
+      : agentTools(list.length, scripts)), ...more.map((x) => x.def)];
+    const extra: ExtraTool[] = [...more.map((x) => ({ name: x.def.name, run: x.run })), ...(mac?.extra ?? [])];
     const bctx = { target: "synchro" as const, def: "synchro" as const, scope: `code:${o.sid}`, cookies: prefs.cookies };
     // Bản riêng của lượt: kết quả nhóm mang chữ trang web thì lượt này hạ chế độ quyền (dưới) mà không đổi lựa chọn
     // của phiên; danh sách "luôn cho phép" vẫn dùng chung để khóa mới được lưu như cũ.
     const perm = { ...o.perm, allow: o.perm.allow };
-    const gate = makeGate({
+    const gate0 = makeGate({
       uid: user.id, perm, signal: o.signal,
       probe: async () => (await runBrowserTool(user.id, "browser_tabs", { op: "list" }, bctx)).url,
       ask: (a) => {
@@ -201,17 +211,18 @@ export async function runAgentTurn(o: {
       asked: (id, a) => o.emit({ t: "asked", id, ok: a.ok, always: a.always }),
       allowed: () => o.emit({ t: "perm", allow: [...o.perm.allow] }),
     });
+    const gate = mac ? mac.gate(gate0) : gate0;
     let msgs = o.messages.slice(-30);
     const ask = agentAsk(msgs, (o.files ?? []).length, mediaOf(o.files));
     // Tệp / thư mục / .zip gửi kèm: chép nguyên vào workspace; ảnh, PDF, nội dung tệp chữ gửi thẳng cho model.
     const last = msgs[msgs.length - 1], ups = o.files ?? [];
     if (ups.length && last?.role === "user") {
       const lastText = String(last.content ?? "");
-      const placed = await placeUploads(user.id, d, ups);
+      const placed = mac ? await mac.place(ups) : await placeUploads(user.id, d, ups);
       for (const e of placed.errors) o.emit({ t: "text", text: `⚠️ ${e}` });
       const one = ups.filter((f) => !f.folder);
       const blocks = await buildContext(one.map((f) => f.id), Object.fromEntries(one.map((f) => [f.id, f.name])), lastText, user.id);
-      const note = placed.lines.length ? `\n\n<attachments>\nNgười dùng gửi kèm, đã chép nguyên vẹn vào workspace (dùng được bằng mọi công cụ: đọc, giải nén, chạy):\n${placed.lines.join("\n")}${blocks.length ? "\nẢnh, PDF và nội dung tệp chữ gửi kèm ngay bên dưới." : ""}\n</attachments>` : "";
+      const note = placed.lines.length ? `\n\n<attachments>\nNgười dùng gửi kèm, đã chép nguyên vẹn vào ${mac ? "thư mục nháp trên máy Mac" : "workspace"} (dùng được bằng mọi công cụ: đọc, giải nén, chạy):\n${placed.lines.join("\n")}${blocks.length ? "\nẢnh, PDF và nội dung tệp chữ gửi kèm ngay bên dưới." : ""}\n</attachments>` : "";
       last.content = [{ type: "text", text: lastText + note }, ...blocks];
     }
     // Gói chưa có agent / model đã chọn (biết trước lúc chọn model): báo trước khi nhóm chạy, vì trưởng nhóm của nhóm
@@ -222,7 +233,9 @@ export async function runAgentTurn(o: {
     // Thành viên tìm web chỉ khi có người theo dõi lượt (không phải việc nền) và phiên không đặt "hỏi trước khi mở
     // trang mới": kết quả mang chữ trang web làm lượt hạ quyền (dưới), việc nền không ai duyệt thì lệnh bị chặn hết.
     const attended = !o.task && !o.unattended && !o.onAsk;
-    const team = await codeTeam({
+    // Thành viên của nhóm đọc mã và kiểm bản vá trong workspace đám mây, nơi không có thư mục của máy Mac.
+    if (mac && o.team) o.emit({ t: "think", text: "Phiên trên máy Mac do một model làm, chưa chia cho nhóm được." });
+    const team = mac ? null : await codeTeam({
       user, d, model: pick.model, q: ask, messages: msgs, rules: projectRules(String(o.system)), task: o.task,
       emit: o.emit, signal: o.signal, mode: o.mode, web: attended && !prefs.siteAsk, plansOnly: !!o.unattended,
       team: o.team,
@@ -311,6 +324,8 @@ export async function runAgentTurn(o: {
       }
     } else out = await viaApi(pick);
     leadOk = !o.signal.aborted;
+    // Phần đổi của thư mục đã nằm trong lời nhắc của lượt vừa xong: lượt sau không báo lại.
+    if (leadOk) o.mac?.desk.seen();
     if (out.skills.length) recordUse(user.id, out.skills);
     return { ...out, d };
   } finally {

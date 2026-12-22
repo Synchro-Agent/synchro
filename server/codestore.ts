@@ -143,6 +143,8 @@ export function patchSession(uid: string, id: number, p: Partial<{ state: string
 export function deleteSession(uid: string, id: number) {
   init().prepare("UPDATE code_sessions SET deleted = 1, data = NULL, updated_at = ? WHERE user_id = ? AND id = ?").run(Date.now(), uid, id);
   init().prepare("DELETE FROM code_prs WHERE user_id = ? AND sid = ?").run(uid, id);
+  // Dòng kết nối thư mục trên máy Mac (server/desktop/folders.ts); tệp trên máy không bị đụng tới.
+  init().prepare("DELETE FROM chat_folders WHERE user_id = ? AND conv = ?").run(uid, `code-${id}`);
 }
 /** Lưu trữ các phiên không hoạt động quá ngưỡng của người dùng (không đụng phiên đang chạy hay đã ghim). */
 export function archiveIdle(uid: string) {
