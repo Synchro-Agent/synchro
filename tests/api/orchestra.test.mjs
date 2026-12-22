@@ -98,8 +98,10 @@ ok(team.manager === "sub-codex/gpt-6-sol", "quản lý: hạng cân bằng của
 const creditBoss = A.pickTeam([mem("sub-claude/fable-5-1", { credit: true, level: 3 }), mem("sub-claude/sonnet")]);
 ok(creditBoss.boss === "sub-claude/sonnet", "model tính tiền ngoài gói không làm trưởng nhóm");
 ok(A.pickTeam([mem("sub-claude/haiku")]).manager === "sub-claude/haiku", "chỉ một model: trưởng nhóm tự duyệt");
-ok(A.pickTeam(pool, "sub-codex/gpt-6-sol").boss === "sub-codex/gpt-6-sol",
-  "model bộ định tuyến chọn (đủ mạnh) làm trưởng nhóm: câu trả lời cuối không đắt hơn khi không chia");
+ok(A.pickTeam(pool, "sub-codex/gpt-6-sol").boss === "sub-claude/opus",
+  "bộ định tuyến chọn model cân bằng: trưởng nhóm vẫn là gói hạng mạnh, không ai trong nhóm mạnh hơn nó");
+ok(A.pickTeam(pool, "sub-codex/gpt-6-sol", false, { level: 1 }).boss === "sub-codex/gpt-6-sol",
+  "việc chỉ cần hạng cân bằng: model bộ định tuyến chọn dẫn nhóm");
 ok(A.pickTeam(pool, "sub-claude/haiku").boss === "sub-claude/opus",
   "model định tuyến hạng nhanh: chọn model mạnh làm trưởng nhóm");
 const lowSol = pool.map((m) => (m.key === "sub-codex/gpt-6-sol" ? { ...m, low: true } : m));

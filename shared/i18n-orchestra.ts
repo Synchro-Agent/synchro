@@ -17,6 +17,8 @@ export const ORCH_VI2EN: Record<string, string> = {
   "{done}/{total} việc": "{done}/{total} tasks", "{n} model cùng làm": "{n} model at work|{n} models at work",
   "{n} agent": "{n} agent|{n} agents", "Việc của nhóm": "Team task", "Nhật ký của nhóm": "Team log",
   [C("Xung đột")]: "Conflict",
+  "{m} dẫn nhóm vì là model của lượt này; model mạnh hơn chỉ duyệt hoặc nhận phần quá sức nó":
+    "{m} leads because it is this turn's model; stronger models only review or take parts beyond it",
   "{t} đã giao cho {m}": "{t} assigned to {m}", "{m} bắt đầu {t}": "{m} started {t}",
   "{m} đã xong {t}": "{m} finished {t}",
   "{t} chuyển sang {m}": "{t} moved to {m}",

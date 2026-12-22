@@ -99,6 +99,16 @@ export function shouldSplit(q: RouteInput, o: { pool: number; autopilot?: boolea
 }
 
 /**
+ * Hạng trưởng nhóm cần cho lượt này (assign.ts pickTeam), quyết trước khi lập kế hoạch: trưởng nhóm viết cả kế hoạch
+ * lẫn câu trả lời cuối nên phải biết ngay từ đầu, và hạng đó cũng là trần của cả nhóm. Việc khó (từ 3 điểm, đúng mốc
+ * "khó" của bộ định tuyến) thì hạng mạnh nhất: trưởng nhóm chỉ tốn vài lời gọi, đáng hơn nhiều so với để model đó
+ * làm nhân viên cho cả những việc nhỏ. Việc vừa thì hạng mạnh. Việc chạy theo lịch lặp lại nhiều lần, không ai chờ:
+ * chỉ việc rất khó mới lấy hạn mức của hạng mạnh nhất.
+ */
+export const leadLevel = (q: RouteInput, autopilot = false): 2 | 3 =>
+  (difficulty(q).score >= (autopilot ? 5 : 3) ? 3 : 2);
+
+/**
  * Orchestra là cách Synchro trả lời ở mọi lượt có câu trả lời cho người dùng: mọi đoạn chat (thường, dự án, ẩn danh,
  * studio), Synchro Code không có workspace, cuộc gọi giọng nói, Autopilot, chọn tay model hay Tự động. Chỉ bỏ qua lời
  * gọi không phải câu trả lời: AI bên trong artifact (window.synchro.complete) và bàn trộn ngữ cảnh (chỉ ước lượng).

@@ -5,7 +5,7 @@
 // hết giờ, duyệt) nằm ở đây.
 import "server-only";
 import { parsePlan, layers, jsonOf, MAX_FILES, type Plan, type PlanTask } from "./plan";
-import { assign, missing, type Member, type Team } from "./assign";
+import { assign, missing, outranked, reviewerFor, seats, type Member, type Team } from "./assign";
 import { SKILLS, type Skill } from "./profile";
 import { patchOf, type PatchCheck } from "./patches";
 import {
@@ -106,7 +106,8 @@ export const PLAN_SYSTEM = [
   "- role: \"intern\" cho việc nhỏ (tra cứu một ý, kiểm tra, định dạng, liệt kê, tóm tắt nguồn); \"staff\" cho"
     + " phần việc chính (soạn một phần, phân tích, viết một phần code); \"manager\" cho phần khó cần suy luận sâu.",
   `- needs: 1-3 thế mạnh trong: ${SKILL_HINT}.`,
-  "- size: \"s\" nhỏ, \"m\" vừa, \"l\" lớn và khó.",
+  "- size: \"s\" nhỏ (một ý, vài dòng), \"m\" vừa (một phần của bài), \"l\" lớn và khó. Cỡ quyết định model nào nhận"
+    + " việc: chỉ ghi \"l\" cho phần thật sự cần model mạnh nhất.",
   "- Người nhận việc KHÔNG thấy đoạn chat: \"do\" phải tự đủ (ghi rõ chủ đề, phạm vi, số liệu, ngôn ngữ, định dạng"
     + " cần).",
   "- deps: id các nhánh phải xong trước vì cần kết quả của chúng; nhánh không cần chờ thì để [] để chạy song song.",
@@ -297,7 +298,8 @@ const newId = (t0: number) => `${t0.toString(36)}${Math.random().toString(36).sl
 export async function orchestrate(inp: Job, d: Deps): Promise<OrchOut> {
   const now = d.now ?? Date.now;
   const t0 = now();
-  const { ask, team, budget } = inp;
+  const { ask, budget } = inp;
+  let team = inp.team;
   const code = inp.surface === "code";
   const patches = code && inp.patches !== false;
   const webOk = inp.web !== false;
@@ -329,14 +331,25 @@ export async function orchestrate(inp: Job, d: Deps): Promise<OrchOut> {
     lanes.set(model, p.then(() => undefined, () => undefined));
     return p;
   };
+  // Mỗi model là một người trên sơ đồ, dù nhận nhiều việc ở nhiều vai của kế hoạch.
   const member = (role: OrchRole, model: string): OrchMember => {
-    let m = state.members.find((x) => x.role === role && x.model === model);
+    let m = state.members.find((x) => x.model === model);
     if (!m) {
       m = { role, model, name: d.name(model), status: "idle", tokens: 0 };
       state.members.push(m);
     }
     return m;
   };
+  // Vai trên sơ đồ xếp theo sức của model (assign.ts seats), tính lại mỗi khi có người mới vào nhóm (model dự phòng).
+  const seat = () => {
+    const staff = state.members.filter((m) => m.role !== "boss");
+    const plans = state.tasks.map((t) => ({ model: t.model, role: byId.get(t.id)?.role ?? t.role }));
+    const at = seats(inp.pool, team, [...staff.map((m) => ({ model: m.model, role: m.role })), ...plans]);
+    for (const m of staff) m.role = at.get(m.model) ?? m.role;
+    for (const t of state.tasks) t.role = at.get(t.model) ?? t.role;
+    if (outranked(inp.pool, team, state.members.map((m) => m.model))) state.picked = true;
+  };
+  let byId = new Map<string, PlanTask>();
   const push = () => {
     state.tokens = tokens;
     state.usd = Math.round(usd * 10_000) / 10_000;
@@ -453,7 +466,8 @@ export async function orchestrate(inp: Job, d: Deps): Promise<OrchOut> {
   if (plan.title) state.title = plan.title;
   const order = layers(plan.tasks)!;
   const picks = assign(plan.tasks, order, inp.pool, team, inp.surface);
-  const byId = new Map(plan.tasks.map((t) => [t.id, t]));
+  byId = new Map(plan.tasks.map((t) => [t.id, t]));
+  team = { ...team, manager: reviewerFor(inp.pool, team, Object.values(picks).map((p) => p.model), inp.surface) };
   for (const t of plan.tasks) {
     const p = picks[t.id];
     if (!p) continue;
@@ -466,6 +480,7 @@ export async function orchestrate(inp: Job, d: Deps): Promise<OrchOut> {
   }
   if (!state.tasks.length) return drop("noteam");
   if (team.manager !== team.boss) member("manager", team.manager);
+  seat();
   state.phase = "work";
   d.status?.("Cả nhóm đang làm");
   push();
@@ -496,10 +511,12 @@ export async function orchestrate(inp: Job, d: Deps): Promise<OrchOut> {
   const webbed = new Set<string>();
   const syncMembers = () => {
     for (const m of state.members) {
-      if (m.role === "boss") continue;
-      const mine = state.tasks.filter((t) => t.model === m.model && t.role === m.role);
+      const mine = state.tasks.filter((t) => t.model === m.model);
       if (!mine.length) continue;
-      if (mine.some((t) => t.status === "run" || t.status === "redo")) m.status = "working";
+      const busy = mine.some((t) => t.status === "run" || t.status === "redo");
+      // Trưởng nhóm tự làm một nhánh: xong nhánh thì chờ, chưa phải xong việc (còn viết câu trả lời cuối).
+      if (m.role === "boss") m.status = busy ? "working" : "idle";
+      else if (busy) m.status = "working";
       else if (mine.every((t) => t.status === "fail" || t.status === "skip")) m.status = "failed";
       else m.status = mine.every((t) => t.status !== "wait") ? "done" : "idle";
     }
@@ -529,6 +546,7 @@ export async function orchestrate(inp: Job, d: Deps): Promise<OrchOut> {
       // Chuyển sang model dự phòng (không tính lần làm lại trên đúng model đã làm bản trước).
       if (model !== v.model) note("alt", id, d.name(model), v.note);
       v.model = model; v.name = d.name(model); v.note = undefined; v.via = undefined;
+      seat();
       if (fix) v.redo = true;
       let s0 = now();
       try {
