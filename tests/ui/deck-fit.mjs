@@ -256,11 +256,13 @@ try {
     `chỉ vừa khi tiêu đề dưới 1,4 lần chữ thân 24px: giữ cỡ gốc ${t6.title}px và báo tràn, thứ bậc đạt`, t6);
   // Khung xem trong trang chat hẹp hơn 1280 (577px): --sx-u của slide nhỏ hơn 1px của trang. Bộ vá phải co đúng
   // như ở 1280, không co thêm theo tỉ lệ thu nhỏ của khung.
+  // Cho lệch một bậc co (3% của cỡ gốc 80px): 1px làm tròn ở khung 577 bằng hơn 2px ở khung 1280.
+  const STEP = 80 * 0.03 + 0.5;
   await P("Emulation.setDeviceMetricsOverride", { width: 577, height: 325, deviceScaleFactor: 1, mobile: false });
   ok(await openTitle(titleFile), "khung xem hẹp 577×325: trang mở được");
   const n1 = await typeOf(0), n2 = await typeOf(1);
   console.log("    577×325, slide 1, 2:", JSON.stringify([n1.title, n1.over, n2.title, n2.over]));
-  ok(n1.title === t1.title && n1.over && Math.abs(n2.title - t2.title) <= 1 && !n2.over,
+  ok(n1.title === t1.title && n1.over && Math.abs(n2.title - t2.title) <= STEP && !n2.over,
     `khung hẹp: tiêu đề ${n1.title}px, ${n2.title}px ở khung 1280, như ở 1280×720`, { n1, n2 });
   await P("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
   ok(await openTitle(titleFile), "trở lại 1280×720");
