@@ -123,8 +123,10 @@ export async function folderTree(grants: GrantView[], draft: string, max = 8 * 1
 /** " · +3 −1 dòng": máy chủ đọc hai số này để ghi +/− ở bước sửa tệp trong Levitate (server/desktop/codeturn.ts). */
 function changed(a: string, b: string): string {
   const n = new Map<string, number>();
-  for (const l of a ? a.split("\n") : []) n.set(l, (n.get(l) ?? 0) - 1);
-  for (const l of b ? b.split("\n") : []) n.set(l, (n.get(l) ?? 0) + 1);
+  // Xuống dòng ở cuối tệp không phải một dòng nữa: đếm như git, để khớp với khung Thay đổi.
+  const rows = (s: string) => (s ? s.replace(/\n$/, "").split("\n") : []);
+  for (const l of rows(a)) n.set(l, (n.get(l) ?? 0) - 1);
+  for (const l of rows(b)) n.set(l, (n.get(l) ?? 0) + 1);
   let add = 0;
   let del = 0;
   for (const v of n.values()) {
