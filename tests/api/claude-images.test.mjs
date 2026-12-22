@@ -370,6 +370,22 @@ try {
     refuse = () => "max_tokens: too large";
     const e = await failed(mk("claude-opus-5-6").step([{ role: "user", content: "a" }], false));
     ok(e instanceof AC.ModelError && e.status === 400, "lỗi của hãng giữ mã lỗi cho nơi gọi", e?.message);
+
+    // Câu trả lời chạm giới hạn đầu ra khi đang viết tham số: lời gọi dở dang không được chạy (từng ghi rỗng cả tệp).
+    refuse = () => null;
+    const call = (id, input) => ({ type: "tool_use", id, name: "write_file", input });
+    let n = 0;
+    reply = () => (n++ ? { content: [{ type: "text", text: "xong" }], stop_reason: "end_turn" }
+      : { content: [call("c1", { path: "a.ts" }), call("c2", { path: "b.ts" })], stop_reason: "max_tokens" });
+    seen.length = 0;
+    const events = [], ran = [];
+    await AC.runAgent({ adapter: mk("claude-opus-5-6"), messages: [{ role: "user", content: "viết tệp" }], u: "u", d: "d",
+      skills: [], scripts: false, emit: (x) => events.push(x), signal: AbortSignal.timeout(20_000),
+      gate: { check: async (name, input) => { ran.push(input.path); return null; }, seen: () => {} } });
+    const back = seen[1].body.messages.at(-1).content;
+    ok(!ran.includes("b.ts") && back[1].tool_use_id === "c2" && back[1].is_error
+      && /bị cắt giữa chừng/.test(JSON.stringify(back[1])), "lời gọi bị cắt không chạy, model được nhắc chia nhỏ", back);
+    ok(back[0].tool_use_id === "c1" && back[0].is_error, "ghi tệp thiếu nội dung: báo lỗi, không ghi rỗng", back[0]);
   }
 } catch (e) {
   fail++;

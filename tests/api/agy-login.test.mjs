@@ -134,6 +134,13 @@ try {
       + "googleusercontent.com&code_challenge=Zk3-x_9&code_challenge_method=S256&prompt=consent&redirect_uri="
       + "https%3A%2F%2Fantigravity.google%2Foauth-callback&response_type=code&scope=openid+email&state=Q2hh-bG9";
     const found = (raw) => S.linkText(raw).split("\n").map((l) => /https:\/\/accounts\S+/.exec(l)?.[0]).find(Boolean);
+    // Thư viện terminal ngắt sau dấu gạch nối: mỗi đoạn dài một khác.
+    const g = "https://accounts.google.com/o/oauth2/auth?access_type=offline&client_id=1071006060591-tmhssin2h21lcre23"
+      + "5vtolojh4g403ep.apps.googleusercontent.com&prompt=consent&redirect_uri=https%3A%2F%2Fantigravity.google%2Fcb";
+    const cut = g.indexOf("-") + 1;
+    ok(found(`${g.slice(0, cut)}\r\n${g.slice(cut)}\r\n\r\nauthorization code...`) === g,
+      "link ngắt ở dấu gạch nối vẫn đủ");
+    ok(!S.asksUser(S.screenOf(`${g}\r\nWelcome back\r\n`)), "chữ consent trong link không phải câu xin đồng ý");
     const wrap = (n) => url.match(new RegExp(`.{1,${n}}`, "g"));
     ok(found(`If not: ${url}\r\n\r\nPaste the code:`) === url, "một dòng");
     ok([60, 78, 80, 100].every((n) => found(`Open:\r\n${wrap(n).join("\r\n")}\r\nWaiting...`) === url), "bị ngắt dòng");

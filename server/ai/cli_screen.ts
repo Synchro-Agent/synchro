@@ -90,6 +90,8 @@ const NOT_LINK_PART = /^[A-Z][a-z]{2,}$|[:…]$|\.{2,}$|^https?:|^[-=~*.]+$/;
 function continues(row: string, next: string, width: number): boolean {
   const part = next.trim();
   if (!LINK_PART.test(part) || NOT_LINK_PART.test(part)) return false;
+  // Thư viện terminal hay ngắt sau dấu gạch nối (mã ứng dụng của Google có dấu này): các đoạn khi đó dài ngắn khác nhau.
+  if (row.endsWith("-")) return true;
   return width ? row.length === width : next.length === row.length || (next.length < row.length && /[=&%]/.test(part));
 }
 /**
@@ -230,7 +232,8 @@ export function loginStep(screen: string[]): Step | null {
 
 /** Màn hình đang hỏi người dùng (làm quen, điều khoản, một menu bất kỳ): không được gõ gì vào đó. */
 export function asksUser(screen: string[]): boolean {
-  const rows = screen.map(unbox), menu = findMenu(rows);
+  // Link đăng nhập còn trên màn hình có tham số "prompt=consent": đó không phải một câu xin đồng ý.
+  const rows = screen.map((l) => unbox(l).replace(/https?:\/\/\S+/g, "")), menu = findMenu(rows);
   return (!!menu && menu.after.length <= 3) || PERSONAL_CHOICE.test(rows.filter((l) => l.trim()).slice(-15).join("\n"));
 }
 

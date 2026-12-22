@@ -115,7 +115,11 @@ async function runTool(c: Ctx, name: string, a: Record<string, unknown>): Promis
     }
     case "write_file": {
       const p = cleanPath(s("path"), c.d);
-      const content = typeof a.content === "string" ? a.content : "";
+      // Thiếu nội dung là lời gọi dở dang, không phải ý muốn để tệp rỗng: coi như rỗng thì mất sạch tệp đang có.
+      if (typeof a.content !== "string") {
+        return { content: `Thiếu content nên chưa ghi ${p}. Gọi lại với đủ nội dung tệp.`, is_error: true, summary: p };
+      }
+      const content = a.content;
       const r = await fsop<{ created: boolean; before?: string | null }>(c.u, c.d, "write", p, "prev", content);
       const diff = { path: p, ...lineDiff(r.before ?? "", content) };
       return { content: `${r.created ? "Đã tạo" : "Đã ghi"} ${p} (${content.split("\n").length} dòng).`, is_error: false, summary: p, diff };
@@ -181,7 +185,10 @@ async function gatedRun(c: Ctx, gate: Gate | undefined, name: string, input: Rec
 
 // ------------------------------------------------------------------ bộ chuyển đổi nhà cung cấp model
 type Call = { id: string; name: string; input: Record<string, unknown> };
-type Step = { text: string; calls: Call[]; assistant: unknown; usage?: { input: number; output: number }; think?: string };
+// cut: lời gọi công cụ cuối bị cắt giữa chừng vì chạm giới hạn đầu ra. Tham số của nó thiếu, chạy là ghi hỏng tệp.
+type Step = {
+  text: string; calls: Call[]; assistant: unknown; usage?: { input: number; output: number }; think?: string; cut?: string;
+};
 export type Adapter = { step: (msgs: unknown[], last: boolean) => Promise<Step>; results: (calls: Call[], res: Out[]) => unknown[] };
 export class ModelError extends Error { constructor(public status: number, m: string) { super(m); } }
 
@@ -228,8 +235,9 @@ export function anthropicAgent(o: AnthropicIn): Adapter {
         // Nơi gọi (route, việc tự động) đọc mã lỗi của hãng qua ModelError.
         throw e instanceof HttpErr ? new ModelError(e.status, e.message) : e;
       });
-      const blocks: ABlock[] = j.content ?? [], u = j.usage;
+      const blocks: ABlock[] = j.content ?? [], u = j.usage, end = blocks[blocks.length - 1];
       return {
+        cut: j.stop_reason === "max_tokens" && end?.type === "tool_use" ? end.id : undefined,
         text: blocks.filter((b) => b.type === "text").map((b) => b.text).join(""),
         think: blocks.filter((b) => b.type === "thinking" && b.thinking).map((b) => b.thinking).join("\n\n"),
         calls: blocks.filter((b) => b.type === "tool_use")
@@ -260,7 +268,11 @@ export function responsesAgent(o: { provider?: string; key: string; base: string
       const p = respParse(j);
       // Tóm tắt suy nghĩ (mục reasoning) nếu model trả về.
       const think = (p.items as { type?: string; summary?: { text?: string }[] }[]).filter((x) => x.type === "reasoning").flatMap((x) => (x.summary ?? []).map((y) => y.text ?? "")).filter(Boolean).join("\n\n");
-      return { text: p.text, calls: p.calls, assistant: { items: p.items }, usage: { input: j.usage?.input_tokens ?? 0, output: j.usage?.output_tokens ?? 0 }, think };
+      const capped = j.status === "incomplete" && j.incomplete_details?.reason === "max_output_tokens";
+      return {
+        text: p.text, calls: p.calls, assistant: { items: p.items }, think, cut: capped ? p.calls.at(-1)?.id : undefined,
+        usage: { input: j.usage?.input_tokens ?? 0, output: j.usage?.output_tokens ?? 0 },
+      };
     },
     results: (calls, res) => {
       const out: unknown[] = calls.map((c, i) => ({ type: "function_call_output", call_id: c.id, output: res[i].content }));
@@ -300,7 +312,12 @@ export function openaiAgent(o: { provider?: string; key: string; base: string; m
         try { input = JSON.parse(c.function.arguments || "{}"); } catch {}
         return { id: c.id, name: c.function.name, input };
       });
-      return { text: m.content ?? "", calls, assistant: m, usage: { input: j.usage?.prompt_tokens ?? 0, output: j.usage?.completion_tokens ?? 0 }, think: typeof m.reasoning_content === "string" ? m.reasoning_content : undefined };
+      return {
+        text: m.content ?? "", calls, assistant: m,
+        cut: j.choices?.[0]?.finish_reason === "length" ? calls.at(-1)?.id : undefined,
+        usage: { input: j.usage?.prompt_tokens ?? 0, output: j.usage?.completion_tokens ?? 0 },
+        think: typeof m.reasoning_content === "string" ? m.reasoning_content : undefined,
+      };
     },
     results: (calls, res) => {
       const out: unknown[] = calls.map((c, i) => ({ role: "tool", tool_call_id: c.id, content: res[i].content }));
@@ -424,6 +441,8 @@ function followup(msgs: unknown[], text: string) {
   if (last?.role === "user" && Array.isArray(last.content)) (last.content as unknown[]).push({ type: "text", text: note });
   else msgs.push({ role: "user", content: note });
 }
+const CUT_CALL = "Lời gọi công cụ này bị cắt giữa chừng vì câu trả lời chạm giới hạn độ dài đầu ra, nên chưa chạy và không "
+  + "có gì thay đổi. Chia nhỏ việc: ghi tệp dài thành nhiều phần, mỗi lần một phần (write_file rồi edit_file).";
 export async function runAgent(o: { adapter: Adapter; messages: unknown[]; u: string; d: string; skills: Skill[]; scripts: boolean; emit: Emit; signal: AbortSignal; inbox?: () => string[]; gate?: Gate; bctx?: BrowserCtx; extra?: ExtraTool[]; maxSteps?: number }) {
   const c: Ctx = { u: o.u, d: o.d, emit: o.emit, skills: o.skills, scripts: o.scripts, usedSkills: [], opened: new Set(), bctx: o.bctx, extra: o.extra };
   const msgs = [...o.messages];
@@ -449,7 +468,9 @@ export async function runAgent(o: { adapter: Adapter; messages: unknown[]; u: st
     for (const call of r.calls) {
       if (o.signal.aborted) break;
       o.emit({ t: "tool", id: call.id, name: call.name, input: call.name === "write_file" ? { path: call.input.path } : call.input });
-      const out = await gatedRun(c, o.gate, call.name, call.input);
+      const out: Out = r.cut && call.id === r.cut
+        ? { content: CUT_CALL, is_error: true, summary: String(call.input.path ?? call.name) }
+        : await gatedRun(c, o.gate, call.name, call.input);
       o.emit({ t: "result", id: call.id, ok: !out.is_error, summary: out.summary, output: (out.output ?? out.content).slice(0, 20_000), image: out.image, diff: out.diff });
       res.push(out);
     }
