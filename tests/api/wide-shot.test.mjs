@@ -74,7 +74,8 @@ async function lab(screen, sizes, zoom = 1) {
         { width: ew, height: eh, deviceScaleFactor: d, mobile: false });
       await sleep(200);
       const [w, h, dpr] = await t.ev("[innerWidth, innerHeight, devicePixelRatio]");
-      const what = `${w}×${h} tỉ lệ ${+dpr.toFixed(2)}, màn hình ${screen}x${zoom === 1 ? "" : `, phóng ${zoom * 100}%`}`;
+      const what = `${w}×${h} tỉ lệ ${+dpr.toFixed(2)}, màn hình ${screen}x`
+        + (zoom === 1 ? "" : `, phóng ${zoom * 100}%`);
       if (zoom !== 1) ok(Math.abs(dpr - (d || screen) * zoom) < 0.02, `${what}: Chrome phóng trang thật`, dpr);
       await t.ev("scrollTo(0, 0); document.getElementById('box').scrollTop = 0");
       await sleep(200);
