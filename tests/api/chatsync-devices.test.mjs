@@ -567,9 +567,32 @@ try {
       await sleep(200);
       await w.a.run("net", true);
     }],
-    ["thẻ 2 thử lại chính tin X rồi gửi tiếp", "gốc|X sửa|Z", async (w) => {
+    ["thẻ 2 thử lại chính tin X", "gốc|X sửa|X=đáp lại X", async (w) => {
       await w.a.run("edit", "1", w.id, 2, "X sửa");
+      await sleep(30);
+      await w.a.run("retry", "2", w.id);
+      await sleep(300);
+      await w.a.run("finish", "2", w.id, "đáp lại X");
+    }],
+    ["thẻ 2 thử lại tin X, bản của máy chủ về trước lần lưu, thẻ 1 gửi tiếp", "gốc|X sửa|X=đáp lại X|W", async (w) => {
+      await w.a.run("edit", "1", w.id, 2, "X sửa");
+      await until(() => has(w.server(), "X sửa"));
+      await w.a.run("retry", "2", w.id);
+      await sleep(100);
+      await Promise.all([w.a.run("finish", "2", w.id, "đáp lại X"), w.a.run("focus")]);
+      await until(async () => has(await chatOn(w.a, w.id, "2"), "X sửa"));
+      await w.a.run("ask", "1", w.id, "W");
+    }],
+    ["câu trả lời X đang chạy ở thẻ 2 từ trước lúc sửa", "gốc|X sửa", async (w) => {
+      await w.a.run("retry", "2", w.id);
       await sleep(6);
+      await w.a.run("edit", "1", w.id, 2, "X sửa");
+      await sleep(300);
+      await w.a.run("finish", "2", w.id, "đáp X cũ");
+    }],
+    ["thẻ 2 thử lại chính tin X rồi gửi tiếp", "gốc|X sửa|X=đáp lại X|Z", async (w) => {
+      await w.a.run("edit", "1", w.id, 2, "X sửa");
+      await sleep(30);
       await w.a.run("retry", "2", w.id);
       await sleep(300);
       await w.a.run("finish", "2", w.id, "đáp lại X");
@@ -604,9 +627,11 @@ try {
         ...["1", "2"].map((t) => w.a.run("chats", t)),
         ...(await w.a.run("disk", "body")).map((r) => JSON.parse(r.s).msgs),
       ];
+      // Mỗi lượt là câu hỏi; lượt nào câu trả lời không phải "đáp <câu hỏi>" thì ghi rõ câu trả lời.
+      const turns = (q, r) => q.map((t, i) => (r[i] === `đáp ${t}` ? t : `${t}=${r[i]}`)).join("|");
+      const said = (msgs, role) => msgs.filter((m) => m.role === role).map((m) => m.text);
       const lists = async () => (await Promise.all(await seen())).map((x) =>
-        (x[0]?.users ? x.map((c) => c.users.join("|")).join(" + ")
-          : x.filter((m) => m.role === "user").map((m) => m.text).join("|")));
+        (x[0]?.users ? x.map((c) => turns(c.users, c.ai)).join(" + ") : turns(said(x, "user"), said(x, "ai"))));
       const good = (l) => l.length === 4 && l.every((x) => x === want);
       await until(async () => good(await lists()), 8000);
       // Đúng rồi thì phải giữ nguyên: không có lần đồng bộ nào sau đó làm nó đổi lại.

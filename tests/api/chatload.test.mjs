@@ -127,8 +127,28 @@ console.log("4. Nhật ký lúc rời trang: sửa chưa kịp lưu vẫn còn s
     const users = now.filter((m) => m.role === "user").map((m) => m.text).join("|");
     ok(users === want, `nhật ký còn tin mà thẻ khác đã sửa: ${want}`, users);
   }
+  // Thẻ này đã cho chạy lại đúng tin X sau khi thẻ khác sửa nó: câu trả lời vừa hỏi không được mất.
+  {
+    const id = 80, now = Date.now(), x = (text, at) => [msg("user", text, at), msg("ai", `đáp ${text}`, at + 1)];
+    const base = chat(id, { msgs: [...chat(id).msgs, ...x("X", 82)] });
+    st().setChats((cs) => [base, ...cs]);
+    await L.saveChats(st().chats);
+    const other = await D.openChatStore("A", { idb: f });
+    await other.loadIndex();
+    const tab = new D.ChatSaver(other);
+    tab.base([base]);
+    await tab.save([{ ...base, msgs: [...base.msgs.slice(0, 2), ...x("X sửa", now)] }]);
+    other.close();
+    st().patch(id, (ms) => [...ms.slice(0, -1), { ...msg("ai", "đáp lại X", now + 90_000), dur: 30_000 }]);
+    L.writeJournal();
+    await L.closeChats(true);
+    st().reset();
+    await boot("A", [id]);
+    const all = (st().chats.find((c) => c.id === id)?.msgs ?? []).map((m) => m.text).join("|");
+    ok(all.endsWith("X sửa|đáp X sửa|X|đáp lại X"), "nhật ký còn câu trả lời chạy lại sau lần sửa: giữ cả hai", all);
+  }
   st().setChats((cs) => cs.filter((c) => c.id < 60));
-  L.forgetChats([60, 70]);
+  L.forgetChats([60, 70, 80]);
   await L.hydrateAll(true);
   await L.saveChats(st().chats);
 }

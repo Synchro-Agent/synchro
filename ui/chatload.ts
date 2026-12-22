@@ -14,7 +14,9 @@ import {
   ChatSaver, LsStore, currentChatStore, importLegacy, openChatStore, setChatStore,
   type ClosedWhy, type ChatStore, type Merged, type PutRow, type WriteResult,
 } from "./chatidb";
-import { cutSince, idxOf, rescue, snapshot, staleTurns, stubOfRow, withIdx, type IdxRow } from "./chatidbcore";
+import {
+  cutSince, idxOf, renewCut, rescue, snapshot, staleTurns, stubOfRow, withIdx, type IdxRow,
+} from "./chatidbcore";
 import { parseMeta, serialChat } from "./chatsynccore";
 import { useChatStore } from "./chatstore.client";
 import type { Chat } from "./store";
@@ -120,15 +122,19 @@ async function applyJournal(s: Sess) {
       const foreign = [...have.values()].filter((r) => !r.srv && j?.ver && j.ver[r.id] !== r.ver).map((r) => r.id);
       bodies = await s.store.bodies(foreign);
     } catch { return; } // lỗi đọc: giữ nhật ký cho lần sau
-    for (const str of j.put) {
-      if (typeof str !== "string") continue;
+    for (const wrote of j.put) {
+      if (typeof wrote !== "string") continue;
       let c: Chat;
-      try { c = JSON.parse(str); } catch { continue; }
+      try { c = JSON.parse(wrote); } catch { continue; }
       if (!c || typeof c.id !== "number" || !Array.isArray(c.msgs) || c.inc || c.stub) continue;
-      const idx = idxOf(c), h = have.get(c.id), stored = bodies.get(c.id);
+      const h = have.get(c.id), stored = bodies.get(c.id), back = keysOf(j.back?.[c.id]);
+      // Trang đã cho chạy lại một tin mà thẻ khác vừa bỏ: câu trả lời đó là của lượt mới, không bỏ theo tin cũ.
+      const { s: str, old } = renewCut(wrote, h?.cut, back);
+      if (old.length) c = JSON.parse(str) as Chat;
+      const idx = idxOf(c);
       // Tin trang đã bỏ trước lúc ghi nhật ký (sửa lại tin): bản trong kho còn chúng không có nghĩa là cần cứu. Ngược
       // lại, tin thẻ khác đã bỏ mà nhật ký còn giữ thì cũng không đưa trở lại.
-      const cut = keysOf(j.cut?.[c.id]), back = keysOf(j.back?.[c.id]);
+      const cut = [...keysOf(j.cut?.[c.id]), ...old];
       const gone = staleTurns(str, h?.cut).filter((k) => !back.includes(k));
       // Thẻ khác đã lưu bản mới hơn sau lúc ghi nhật ký: giữ bản trong kho, thêm vào đó tin chỉ có ở nhật ký.
       if (h && idx.upd < h.upd && h.ver !== j.ver?.[c.id]) {

@@ -2,7 +2,7 @@
 // (tests/api/chatidb.test.mjs). Kho thật và bản dự phòng localStorage ở ui/chatidb.ts.
 // Mỗi đoạn chat là một bản ghi thân (chuỗi serialChat) kèm một dòng chỉ mục nhỏ: thanh bên chỉ đọc chỉ mục, thân đọc khi mở.
 import type { Chat } from "./store";
-import { mergeChats, userKeys, withoutTurns, type MergeChat } from "../shared/chatmerge";
+import { mergeChats, renewTurns, userKeys, withoutTurns, type MergeChat } from "../shared/chatmerge";
 import { hashOf, lastTime, serialChat } from "./chatsynccore";
 
 /** Tên cơ sở dữ liệu IndexedDB của một tài khoản (đăng xuất kèm xóa thiết bị thì xóa đúng cơ sở này, userscope.ts). */
@@ -58,6 +58,18 @@ export function staleTurns(s: string, cut: IdxRow["cut"]): string[] {
     newest.set(key, Math.max(newest.get(key) ?? 0, m.time ?? 0));
   }
   return [...newest].filter(([k, time]) => k in cut && time <= cut[k]).map(([k]) => k);
+}
+/**
+ * Lượt máy này đã bỏ mà trang viết s cho chạy lại sau lúc bỏ thì thành lượt mới (renewTurns). keep: khóa thôi tính là
+ * đã bỏ (hoàn tác). live: lượt cuối còn đang chạy, để yên tới khi chạy xong. old: khóa cũ của các lượt vừa đổi.
+ */
+export function renewCut(s: string, cut: IdxRow["cut"], keep: readonly string[] = [], live = false) {
+  if (!cut) return { s, old: [] };
+  const c = JSON.parse(s) as Chat, skip = new Set([...keep, live ? lastTurn(c) : undefined]);
+  const msgs = renewTurns(c.msgs, Object.fromEntries(Object.entries(cut).filter(([k]) => !skip.has(k))));
+  if (msgs === c.msgs) return { s, old: [] };
+  const next = { ...c, msgs: [...msgs] };
+  return { s: serialChat(next), old: cutSince(userKeys(c.msgs), next) };
 }
 /** Danh sách tin đã bỏ sau khi ghi thân s: thêm tin vừa bỏ (more), quên tin đã quay lại (hoàn tác), trừ lượt đang chạy
  * dở (rescue để yên nó, chạy xong mới bỏ). Giữ 40 tin gần nhất: chỉ cần cho thẻ chưa kịp đồng bộ. */

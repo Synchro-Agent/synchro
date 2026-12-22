@@ -891,6 +891,22 @@ console.log("21. Thẻ chưa thấy lần sửa ghi sau: tin đã bỏ không qu
     "tin đã bỏ đang được chạy lại: chưa đụng tới, vẫn nhớ là đã bỏ", [await users(), cut()]);
   await s2.save([make(again[0], m("ai", "đáp lại", t0 + 9))]);
   ok(!(await users()).split("|").includes("X"), "chạy xong thì bỏ", await users());
+  // Người dùng cho chạy lại tin đã bỏ SAU lúc bỏ: câu trả lời đó vừa được hỏi, thành một lượt mới chứ không mất.
+  const next = m("ai", "đáp lần nữa", late + 5, { dur: 5 });
+  const t3 = await D.openChatStore("TX", { idb: f }), s3 = new D.ChatSaver(t3);
+  await t3.loadIndex();
+  s3.base([make(...old)]);
+  await s2.save([{ ...(await kept()), title: "Tên khác" }]);
+  const w = await s3.save([make(again[0], next)]);
+  t3.close();
+  ok((await users()) === "gốc|X" && (await kept()).msgs.at(-1).text === "đáp lần nữa" && w.merged?.length === 1,
+    "chạy lại sau lúc bỏ: giữ thành lượt mới", await users());
+  ok((await kept()).msgs.at(-2).time === late && cut().split(",").includes("2"),
+    "… lượt mới có giờ mới, lần bỏ vẫn chỉ nói về bản cũ", [(await kept()).msgs.at(-2).time - t0, cut()]);
+  const same = C.serialChat(make(...old));
+  ok(K.renewCut(same, { [t0 + 2]: late }).s === same && K.renewCut(same, undefined).s === same
+    && K.renewCut(C.serialChat(make(again[0], next)), { [t0 + 2]: t0 + 5 }, [String(t0 + 2)]).old.length === 0,
+    "bản cũ còn sót, chưa từng bỏ, hay vừa hoàn tác: để nguyên");
   // Tin vừa gõ thêm vào lượt đã bỏ (nhắn giữa lượt, sau lúc bỏ) là chữ mới của người dùng.
   const body = C.serialChat(make(...old, m("user", "thêm ý này", late, { steer: true, seq: 1 })));
   const at = { [t0 + 2]: Date.now() };

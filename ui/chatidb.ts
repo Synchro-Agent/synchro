@@ -14,7 +14,7 @@
 // LsStore.ignored thì chatsync tải lại từ máy chủ như máy mới, không đánh dấu gì là cần đẩy.
 import {
   MARK_KEY, dbName, diffSave, dropLegacyDue, idxOf, itemHash, legacyMerge, legacyRows, legacySigAsync,
-  cutAfter, ownSig, ownSigOf, parseMark, patchBody, rescue, snapshot, sortIdx, staleTurns, stubOfRow, toWrite,
+  cutAfter, ownSig, ownSigOf, parseMark, patchBody, renewCut, rescue, snapshot, sortIdx, staleTurns, stubOfRow, toWrite,
   trustLegacy,
   type IdxRow, type ImportRow,
 } from "./chatidbcore";
@@ -353,15 +353,19 @@ export class IdbStore implements ChatStore {
           g.onsuccess = () => {
             const had = g.result;
             if (!had || had.srv) { put(p.s, p.idx, had); return; }
-            const gone = staleTurns(p.s, had.cut).filter((k) => !p.back?.includes(k));
-            // Bản của chính trang này: ghi đè thẳng, trừ khi lần trước còn để lại một lượt đã bỏ vì nó đang chạy.
-            if (had.ver === this.verOf(p.id) && !(had.run && gone.length)) { put(p.s, p.idx, had); return; }
-            const gb = b.get(p.id) as IDBRequest<{ s: string } | undefined>;
-            gb.onsuccess = () => {
-              const s = gb.result ? rescue(p.s, gb.result.s, live, [...(p.cut ?? []), ...gone], gone) : null;
-              if (s === null) { put(p.s, p.idx, had); return; }
+            const { s: mine, old } = renewCut(p.s, had.cut, p.back, live);
+            const keep = (s: string) => {
+              if (s === p.s) { put(p.s, p.idx, had); return; }
               put(s, idxOf(JSON.parse(s) as Chat), had);
               merged.push({ id: p.id, s, base: userKeys((JSON.parse(p.s) as Chat).msgs) });
+            };
+            const gone = staleTurns(mine, had.cut).filter((k) => !p.back?.includes(k));
+            // Bản của chính trang này: ghi đè thẳng, trừ khi lần trước còn để lại một lượt đã bỏ vì nó đang chạy.
+            if (had.ver === this.verOf(p.id) && !(had.run && gone.length)) { keep(mine); return; }
+            const gb = b.get(p.id) as IDBRequest<{ s: string } | undefined>;
+            gb.onsuccess = () => {
+              const cut = [...(p.cut ?? []), ...gone, ...old];
+              keep((gb.result && rescue(mine, gb.result.s, live, cut, gone)) || mine);
             };
           };
         }
