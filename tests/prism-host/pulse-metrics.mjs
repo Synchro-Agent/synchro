@@ -149,6 +149,10 @@ test("ảnh chụp: thanh đo hai bên có mặt, cùng số, toàn cục như u
       `${side}: thứ tự khối theo telemetryCardOrder`);
     assert.deepEqual(shots["pulse-bar-mode"][side].step.pulse.chips.slice(0, 2).map((c) => c.split(":")[0]),
       ["five", "week"], `${side}: chế độ hạn mức "both" hiện cả 5 giờ và tuần`);
-    assert.match(shots["pulse-quota-low"][side].step.pulse.chips[0], /^week: .* 10%$/, `${side}: hạn mức tuần gần hết`);
+    // Hạn mức riêng làm tròn lên tới xu nên phần còn lại là 10% cộng phần lẻ; Prism làm tròn lên thành 11%.
+    const low = /^week: .* (\d+)%$/.exec(shots["pulse-quota-low"][side].step.pulse.chips[0]);
+    assert.ok(low && Number(low[1]) <= 11, `${side}: hạn mức tuần gần hết`);
   }
+  assert.equal(shots["pulse-quota-low"].levitate.step.pulse.chips[0], shots["pulse-quota-low"].goc.step.pulse.chips[0],
+    "hai bên cùng phần trăm hạn mức tuần");
 });

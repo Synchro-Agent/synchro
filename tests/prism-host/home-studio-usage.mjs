@@ -162,8 +162,10 @@ test("ảnh chụp: replica gốc và /code hiện cùng số, đúng số tính
   const sums = snap.getAllCascadeTrajectories.trajectorySummaries;
   const agg = usageCore.aggregateUsageRollup(Object.entries(sums)
     .map(([id, s]) => usageCore.analyzeTrajectoryForUsage(snap.traj[id], s, id)), "all", 0, false, new Date());
-  const want = { sessions: String(agg.sessions), calls: String(agg.calls),
-    tokens: usageCore.formatCompactTokens(agg.tokens), days: String(agg.activeDays),
+  // Ô đếm dùng đúng bộ định dạng của Prism (formatHomeCount: 1,539 có dấu phân cách hàng nghìn).
+  const count = usageCore.formatHomeCount;
+  const want = { sessions: count(agg.sessions), calls: count(agg.calls),
+    tokens: usageCore.formatCompactTokens(agg.tokens), days: count(agg.activeDays),
     cache: `${(agg.cacheHitRate * 100).toFixed(1)}%`, model: agg.model };
   for (const side of ["goc", "levitate"]) {
     const home = shots["home-studio-overview"][side]?.step?.home;

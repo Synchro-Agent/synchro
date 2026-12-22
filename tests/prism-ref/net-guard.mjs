@@ -4,8 +4,13 @@
 //
 // Bảng tiến trình cũng rỗng như máy chủ của Levitate (server/prismdaemon.mjs): ps / lsof / tasklist / netstat trả bảng
 // rỗng, /proc không liệt kê tiến trình. Máy này có thể đang chạy ứng dụng chủ nhà thật của chủ dự án; phần tìm máy
-// chủ ngôn ngữ của upstream (discovery.mjs) không được thấy tiến trình đó, càng không được nối tới nó qua cổng loopback.
-// Nhờ vậy daemon tham chiếu đọc dịch vụ hội thoại trên trang replica (renderer-proxy), đúng nhánh daemon của Levitate đi.
+// chủ ngôn ngữ của upstream (discovery.mjs) không được thấy tiến trình đó, càng không được nối tới nó qua cổng
+// loopback. Nhờ vậy daemon tham chiếu đọc dịch vụ hội thoại trên trang replica (renderer-proxy), đúng nhánh daemon của
+// Levitate đi.
+//
+// Bộ nhớ của máy cũng cố định: khi máy thử thật sự thiếu RAM, upstream hiện thẻ cảnh báo bộ nhớ đè lên góc phải dưới
+// của replica, cú bấm của bộ kiểm thử rơi vào nút của thẻ thay vì vào linh vật hay Dock. Phần dò bộ nhớ đọc một máy
+// khỏe; launchctl và open (nút GOMEMLIMIT, mở tệp bằng trình soạn) bị chặn vì chúng đổi máy thật, không phải HOME giả.
 import cp from "node:child_process";
 import fsp from "node:fs/promises";
 import http from "node:http";
@@ -54,21 +59,47 @@ net.connect = net.createConnection = function guardedConnect(...args) {
 };
 
 const LISTING = new Set(["ps", "lsof", "tasklist", "tasklist.exe", "netstat", "netstat.exe"]);
+const HEALTHY = { memory_pressure: "System-wide memory free percentage: 60%\n", sysctl: "1\n" };
+const MACHINE = new Set(["launchctl", "open"]);
+const nameOf = (cmd) => path.basename(String(cmd).trim().split(/\s+/)[0]);
+/** Đáp án dựng sẵn cho một lệnh, hoặc null nếu lệnh được chạy thật. */
+const canned = (cmd, args) => {
+  const name = nameOf(cmd);
+  if (LISTING.has(name)) {
+    console.error(`[net-guard] bảng tiến trình rỗng cho ${name}`);
+    return { out: "" };
+  }
+  if (name === "memory_pressure" || (name === "sysctl" && /vm_pressure_level/.test([cmd, ...args].join(" ")))) {
+    return { out: HEALTHY[name] };
+  }
+  if (MACHINE.has(name)) {
+    console.error(`[net-guard] chặn lệnh đổi máy thật: ${[name, ...args].join(" ")}`);
+    return { err: new Error(`net-guard: ${name} bị chặn trong lần chạy tham chiếu`) };
+  }
+  return null;
+};
+const argsOf = (rest) => (Array.isArray(rest[0]) ? rest[0] : []);
 for (const k of ["exec", "execFile"]) {
   const real = cp[k];
-  const isListing = (cmd) => LISTING.has(path.basename(String(k === "exec"
-    ? String(cmd).trim().split(/\s+/)[0] : cmd)));
   const guarded = function guardedExec(cmd, ...rest) {
-    if (!isListing(cmd)) return real.call(this, cmd, ...rest);
-    console.error(`[net-guard] bảng tiến trình rỗng cho ${k} ${cmd}`);
+    const c = canned(cmd, argsOf(rest));
+    if (!c) return real.call(this, cmd, ...rest);
     const cb = rest.find((a) => typeof a === "function");
-    process.nextTick(() => cb?.(null, "", ""));
+    process.nextTick(() => cb?.(c.err ?? null, c.out ?? "", ""));
     return undefined;
   };
-  guarded[promisify.custom] = (cmd, ...rest) => (isListing(cmd)
-    ? Promise.resolve({ stdout: "", stderr: "" }) : real[promisify.custom](cmd, ...rest));
+  guarded[promisify.custom] = (cmd, ...rest) => {
+    const c = canned(cmd, argsOf(rest));
+    if (!c) return real[promisify.custom](cmd, ...rest);
+    return c.err ? Promise.reject(c.err) : Promise.resolve({ stdout: c.out, stderr: "" });
+  };
   cp[k] = guarded;
 }
+const realSpawn = cp.spawn;
+cp.spawn = function guardedSpawn(cmd, ...rest) {
+  if (!MACHINE.has(nameOf(cmd))) return realSpawn.call(this, cmd, ...rest);
+  throw canned(cmd, argsOf(rest)).err;
+};
 const realReaddir = fsp.readdir;
 fsp.readdir = (p, ...rest) => (path.resolve(String(p)) === "/proc" ? Promise.resolve([]) : realReaddir(p, ...rest));
 syncBuiltinESMExports();

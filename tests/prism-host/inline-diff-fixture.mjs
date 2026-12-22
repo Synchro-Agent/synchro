@@ -137,7 +137,7 @@ export async function levitateDiffSession(tab, uid) {
   // Chọn hàng chưa chọn thì Prism đổi model mà giữ bảng mở (như chủ nhà gốc): đóng bảng trước bước sau.
   await tab.ev(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))`);
   // Lượt đầu chỉ xem thư mục (không dùng bash: bash mở khung Terminal cạnh luồng hội thoại).
-  await sendTurn(tab, [{ tool: "list_files", args: { path: "." } }], "Chuẩn bị phiên");
+  await sendTurn(tab, [{ tool: "list_files", args: { path: "." } }], "Xem thư mục dự án trước khi chỉnh bố cục");
   const sid = Number(/#s=(\d+)/.exec(await tab.ev("location.hash"))?.[1]);
   if (!sid) throw new Error("không đọc được phiên từ địa chỉ trang");
   const dir = buildRepo(sessionDir(uid, sid));

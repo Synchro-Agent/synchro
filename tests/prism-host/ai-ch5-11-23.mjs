@@ -185,7 +185,7 @@ export const AI_CHECKS = [
         await openNewSession(tab);
         await pickClaude(tab);
         const steps = [{ tool: "bash", args: { command: "echo xong", description: "In một dòng" } }];
-        await sendTurn(tab, `Làm theo các bước #think-en #seq=${J(steps)}`);
+        await sendTurn(tab, `In thử một dòng rồi giải thích từng bước #think-en #seq=${J(steps)}`);
         // Levitate ẩn suy nghĩ ở kiểu xem Bình thường; người dùng chọn kiểu xem Suy nghĩ để thấy chúng.
         await viewAs(tab, "Suy nghĩ");
         // Khung Terminal tự mở khi agent chạy lệnh, và ở khung điện thoại nó phủ cả hội thoại.
@@ -262,7 +262,8 @@ export const AI_CHECKS = [
         return { text: o.textContent.includes(${J(SUGGESTION)}), kbd: b?.textContent ?? '', aria: b?.ariaLabel ?? '',
           inside: r.left >= e.left - 24 && r.right <= e.right + 24 && r.top >= e.top - 12 && r.bottom <= e.bottom + 60,
         }; })()`);
-      // Chữ gợi ý mờ của ô trống phải nhường chỗ cho câu gợi ý (replica vẽ chữ mờ bằng ::before nên Prism không ẩn được).
+      // Chữ gợi ý mờ của ô trống phải nhường chỗ cho câu gợi ý (replica vẽ chữ mờ bằng ::before nên Prism không
+      // ẩn được).
       const clear = tab.side !== "code" || await tab.ev(`(() => { const p = ${EDITOR}.parentElement.querySelector('p');
         return !!p && getComputedStyle(p).visibility === 'hidden'; })()`);
       await shot(tab, "suggester-ghost", { narrow: true });

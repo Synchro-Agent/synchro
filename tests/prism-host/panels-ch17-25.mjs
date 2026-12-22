@@ -181,9 +181,8 @@ const LIVE_IV = `[...window.__panelIv.values()]`;
 
 /** Mở cửa sổ mới cùng trang của bên đó, có đếm setInterval; đợi Prism gắn. */
 async function freshWithIntervals(tab, url, ready) {
-  const f = await tab.fresh(INTERVAL_PROBE);
+  const f = await tab.fresh(INTERVAL_PROBE, { url, ready });
   f.side = tab.side;
-  await f.navigate(url, ready, 120000);
   await f.P("Page.bringToFront");
   await sleep(9000);
   return f;
@@ -236,7 +235,9 @@ const CG_BRIEF = `(() => { const b = ${BANNER}; const s = ${CG}?.getDebugState?.
     countdown: !!s.countdownActive, threshold: s.threshold ?? null }; })()`;
 // Replica: hội thoại mặc định có công tắc "ống nghiệm 86%" trong ngăn mô phỏng (replica.js: toggle-vial-high), và bản
 // chụp số liệu của nó không mang mã hội thoại, mà Ch24 chỉ tin số liệu đúng hội thoại đang mở (P1-1 của upstream). Bộ
-// kiểm thử gắn mã hội thoại đang mở vào câu trả lời số liệu của replica, như chủ nhà gốc trả.
+// kiểm thử gắn mã hội thoại đang mở vào câu trả lời số liệu của replica, như chủ nhà gốc trả. Replica không có máy chủ
+// ngôn ngữ nên daemon trả "renderer_ls_unavailable"; số mô phỏng của replica (agPulseHost) chỉ tới thanh đo khi Prism
+// gắn sau replica.js, mà ở cửa sổ mới Prism gắn trước. Gặp câu trả lời đó thì đưa đúng số mô phỏng ấy cho Prism.
 const REPLICA_METRICS_CID = `(() => {
   const orig = window.__agPrismMetricsCall;
   if (typeof orig !== 'function' || orig.__panelWrap) return;
@@ -245,7 +246,10 @@ const REPLICA_METRICS_CID = `(() => {
     window.__agPrismMetricsResolve = function (id, snap) {
       window.__agPrismMetricsResolve = res;
       const cid = ${CONV_CID} || '';
-      return res.call(this, id, snap && !snap.conversationId ? { ...snap, conversationId: cid } : snap);
+      const sim = window.agPulseHost, noHost = snap?.error === 'renderer_ls_unavailable' && !sim?.__prismFallback;
+      const own = (x) => (x && !x.conversationId ? { ...x, conversationId: cid } : x);
+      if (!noHost || typeof sim?.getMetrics !== 'function') return res.call(this, id, own(snap));
+      return Promise.resolve(sim.getMetrics()).then((m) => res.call(this, id, own(m)));
     };
     return orig(raw);
   };
@@ -527,18 +531,9 @@ export const PANELS_CHECKS = [
       const s0 = Date.now();
       while (!saved && Date.now() - s0 < 8000) { await sleep(250); saved = draftsOnDisk(tab)[key]?.text === DRAFT; }
       const saveMs = Date.now() - s0;
-      const f = await tab.fresh("");
+      const f = await tab.fresh("", { url: conv.url, ready: `!!window.__agPrismComposerDrafts && !!${EDITOR}` });
       f.side = tab.side;
-      await f.navigate(conv.url, `!!window.__agPrismComposerDrafts && !!${EDITOR}`, 120000);
-      await f.P("Page.bringToFront");
-      let restored = await f.until(`(${EDITOR})?.innerText?.trim() === ${J(DRAFT)}`, 12000);
-      // Replica: câu trả lời của lần nạp đầu không về tới trang (thứ tự gắn binding của daemon tham chiếu với cửa sổ
-      // mới mở); Ch25 tự nạp lại qua retryPendingLoad mỗi lần daemon giao lại kênh. Gọi đúng lời gọi đó.
-      const retried = !restored;
-      if (!restored) {
-        await f.ev(`window.__agPrismComposerDrafts.retryPendingLoad()`);
-        restored = await f.until(`(${EDITOR})?.innerText?.trim() === ${J(DRAFT)}`, 8000);
-      }
+      const restored = await f.until(`(${EDITOR})?.innerText?.trim() === ${J(DRAFT)}`, 12000);
       await shot(f, "drafts-restored");
       await tab.closeTab(f);
       await tab.P("Page.bringToFront");
@@ -549,7 +544,7 @@ export const PANELS_CHECKS = [
       const off = await flip(tab, "workspace", "composerDrafts", false, { composerDrafts: "off" });
       const same = { on, scope: key.slice(0, 2), saved, restored: Boolean(restored), cleared, off };
       return { ok: on && saved && Boolean(restored) && cleared && off, same,
-        info: { retried, bindMs, saveMs, cid: conv.cid } };
+        info: { bindMs, saveMs, cid: conv.cid } };
     },
   },
   {
@@ -572,12 +567,12 @@ export const PANELS_CHECKS = [
         await clickOn(tab, `${BANNER}?.querySelector('[data-ag-pcg-act="cancel-countdown"]')`, "Hủy");
         const cancelled = await tab.until(`!${BANNER} && !${CG}.getDebugState().countdownActive`, 5000);
         // Cửa sổ mới: Ch24 dựng lại từ đầu (Hủy chỉ có hiệu lực trong cửa sổ đó).
-        const f = await tab.fresh("");
+        const f = await tab.fresh("", { url: conv.url, ready: `!!${CG} && !!${CONV_CID}` });
         f.side = tab.side;
-        await f.navigate(conv.url, `!!${CG} && !!${CONV_CID}`, 120000);
-        await f.P("Page.bringToFront");
         await sleep(3000);
         if (tab.side === "replica") { await f.ev(REPLICA_METRICS_CID); await replicaVial(f); }
+        const pct2 = await f.until(`${PCT} === '86%' && ${PCT}`, 30000);
+        if (!pct2) throw new Error("cửa sổ mới: thanh đo không hiện 86%");
         const cd2 = await awaitCountdown(f);
         const n0 = await f.ev(`${STEPS}.length`);
         await clickOn(f, `${BANNER}?.querySelector('[data-ag-pcg-act="compact-now"]')`, "Thu gọn ngay");
@@ -616,9 +611,7 @@ export const PANELS_NA = [
     + " hình mà bộ test upstream dựng (thanh thẻ + thân, hai thẻ) rồi bật kênh" },
   { upstream: "project-partitions", why: "cả replica lẫn /code đều không có danh mục dự án (mục Dự án có nút + và"
     + " hàng dự án): phân vùng tạo qua lời gọi mà nút + gọi, và luôn trống. Levitate không có khái niệm dự án" },
-  { upstream: "composer-drafts", why: "replica: câu trả lời của lần nạp bản nháp đầu tiên trong cửa sổ mới không về"
-    + " tới trang; bản nháp về sau retryPendingLoad (lời gọi Ch25 tự làm mỗi lần daemon giao lại kênh)" },
   { upstream: "context-guard", why: "máy giả lập: sổ model không có cỡ cửa sổ ngữ cảnh nên bộ kiểm thử đặt 200 000 cho"
-    + " model của phiên và nâng token vào của lời gọi cuối (trả lại sau mục); replica dùng công tắc 86% của nó và được"
-    + " gắn mã hội thoại vào câu trả lời số liệu" },
+    + " model của phiên và nâng token vào của lời gọi cuối (trả lại sau mục); replica dùng công tắc 86% của nó: số mô"
+    + " phỏng của nó, kèm mã hội thoại, thay câu trả lời không có máy chủ ngôn ngữ của daemon" },
 ];

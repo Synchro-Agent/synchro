@@ -94,7 +94,7 @@ async function ready(tab) {
     return;
   }
   if (tab.omni) return;
-  const href = await newSession(tab, "Trang mẫu nằm ở đâu? #omnilink");
+  const href = await newSession(tab, "Trang mẫu của dự án ở trong thư mục nào? #omnilink");
   const sid = href.match(/s=(\d+)/)[1];
   for (const [f, content] of Object.entries(FILES)) {
     const r = await post(tab, "/api/ws", { op: "write", sid, path: f, content });

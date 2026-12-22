@@ -297,7 +297,7 @@ async function awaitingDecision(tab) {
     await clickOn(tab, `document.querySelector('[data-testid="permissions-preset-option-ask"]')`, "hỏi trước");
     await sleep(300);
     const steps = J([{ tool: "bash", args: { command: "rm -rf build", description: "Xóa thư mục build" } }]);
-    await submit(tab, `Dọn thư mục build #seq=${steps}`);
+    await submit(tab, `Xóa thư mục build cũ rồi dựng lại dự án. #seq=${steps}`);
     if (!(await tab.until(`!!document.querySelector('[data-testid="interaction-takeover-card"][data-state="wait"]')`,
       30000))) throw new Error("không có thẻ duyệt");
   }

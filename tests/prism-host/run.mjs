@@ -82,8 +82,11 @@ async function login() {
 async function tabOf(chrome, url, ready, cookie, { settle = true, preScript = "" } = {}) {
   const t = await chrome.newTab();
   await t.P("Page.enable"); await t.P("Runtime.enable");
-  // Mục cần một cửa sổ vừa mở (thứ tự giao kênh) xin tab mới cùng địa chỉ, có script chạy trước trang, rồi tự đóng.
-  t.fresh = (pre) => tabOf(chrome, url, ready, cookie, { settle: false, preScript: pre });
+  // Mục cần một cửa sổ vừa mở (thứ tự giao kênh) xin tab mới, có script chạy trước trang, rồi tự đóng. Địa chỉ khác thì
+  // truyền vào đây chứ không mở rồi chuyển trang: chuyển ngay lúc daemon đang giao kênh làm mất câu trả lời của lần
+  // giao đó, một tình huống người dùng mở cửa sổ mới không gặp.
+  t.fresh = (pre, at = {}) => tabOf(chrome, at.url ?? url, at.ready ?? ready, cookie,
+    { settle: false, preScript: pre });
   t.closeTab = (other) => chrome.browser.send("Target.closeTarget", { targetId: other.targetId });
   // Khung chạy ở tiến trình khác (trang trong sandbox của Omni) là một đích CDP riêng, không đọc được từ trang mẹ.
   t.frameEv = async (part, expression) => {

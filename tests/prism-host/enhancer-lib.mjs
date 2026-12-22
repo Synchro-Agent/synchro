@@ -147,7 +147,7 @@ export async function newSession(tab, first) {
 }
 
 /** Lượt của phiên nhiều lượt trên /code. */
-const TURNS = ["Đối chiếu khối hiển thị với chủ nhà #hostmd", "Lượt thứ hai: tóm tắt ngắn",
+const TURNS = ["Đối chiếu khối hiển thị với chủ nhà gốc. #hostmd", "Lượt thứ hai: tóm tắt ngắn",
   "Lượt thứ ba: liệt kê bước tiếp theo", "Lượt thứ tư: kết luận"];
 
 /** Đưa tab về hội thoại nhiều lượt của bên đó và đợi lớp làm đẹp của Prism gắn xong. */
