@@ -1,6 +1,11 @@
 #!/usr/bin/env node
-// Antigravity CLI giả lập (dev:mock), theo đúng hành vi agy 1.4.11 quan sát trên máy chủ thật:
+// Antigravity CLI giả lập (dev:mock), theo hành vi agy quan sát trên máy chủ thật (1.4.11 tới 1.6.0):
 // - chạy không tham số = đăng nhập trong terminal (menu → link → dán mã); phiên đăng nhập ghi xuống đĩa sau khoảng 1 giây;
+//   Menu đăng nhập như bản 1.6.0: đọc từng phím, phím tới trước khi menu vẽ xong thì mất, đổi mục chỉ vẽ lại hai dòng.
+//   mock-cli.json: agyMenu "1.5" → menu cũ (Google OAuth / Google Cloud project); agyMenus → thay cả chuỗi màn hình
+//   ([{ title, options, cur, right, foot, below } | { press }]); agyLoseKeys → bỏ mất chừng ấy phím đầu;
+//   agyLink "wrap" | "osc8" → link bị ngắt dòng | nằm trong siêu liên kết; agyFail → in câu này rồi thoát.
+//   Phím và mục đã chọn ghi vào menu-input.log.
 // - lần mở tương tác đầu tiên sau đăng nhập hiện màn hình làm quen (bảng màu, điều khoản, chia sẻ dữ liệu) — mọi phím gõ vào
 //   màn hình đó được ghi lại để kiểm thử chắc chắn Synchro không bấm thay người dùng;
 // - `models` in "mã<TAB>Tên" sau dòng "Fetching available models...", gồm biến thể effort và cả model Claude / GPT;
@@ -114,8 +119,69 @@ async function agyImage(prompt, conv) {
   return done(files.map((f) => `[${path.basename(f)}](${f})`).join("\n"));
 }
 
+// ---------------------------------------------------------------- menu đăng nhập
+const FOOT = "↑/↓ Navigate · enter Select", menuLog = path.join(cli, "menu-input.log");
+const MENU_15 = { title: "Select login method:", options: ["Google OAuth", "Use a Google Cloud project"] };
+const MENU_16 = { title: "Select login method:", options: ["Continue with Google", "Use enterprise SSO"] };
+const logMenu = (x) => {
+  fs.mkdirSync(cli, { recursive: true });
+  fs.appendFileSync(menuLog, `${JSON.stringify(x)}\n`);
+};
+let onKey = null, lose = C.cfg.agyLoseKeys ?? 0;
+/** Đi hết các màn hình trước khi có link. Chọn sai mục thì đứng ở màn hình của cách đăng nhập đó, không có link. */
+async function signInMenus() {
+  process.stdin.setRawMode(true);
+  process.stdin.on("data", (d) => {
+    for (const k of String(d).match(/\x1b\[[A-Z]|[^]/g) ?? []) {
+      if (!onKey) continue; // chưa vẽ xong menu: phím mất luôn
+      logMenu({ key: k });
+      if (lose > 0) lose--; else onKey(k);
+    }
+  });
+  await C.sleep(400);
+  process.stdout.write("\x1b[?25l\x1b[1m Welcome to the Antigravity CLI.\x1b[0m You are currently not signed in.\r\n");
+  const menus = C.cfg.agyMenus ?? [C.cfg.agyMenu === "1.5" ? MENU_15 : MENU_16];
+  for (const m of menus) await (m.press ? press(m) : choose(m));
+  onKey = null;
+  process.stdin.setRawMode(false);
+  process.stdin.removeAllListeners("data");
+}
+async function press(m) {
+  process.stdout.write(` ${m.press}\r\n`);
+  await new Promise((r) => { onKey = (k) => { if (k === "\r") r(); }; });
+  logMenu({ pressed: m.press });
+}
+async function choose(m) {
+  let cur = m.cur ?? 0;
+  const n = m.options.length, below = [m.foot ?? FOOT, ...(m.below ?? [])];
+  const row = (i) => (i === cur ? ` \x1b[36m> ${i + 1}. ${m.options[i]}\x1b[0m` : `   ${i + 1}. ${m.options[i]}`);
+  const draw = (i) => {
+    const up = n - i + below.length;
+    process.stdout.write(`\x1b[${up}A\r\x1b[2K${row(i)}\x1b[${up}B\r`);
+  };
+  const lines = [m.title, ...m.options.map((_, i) => row(i).slice(1)), ...below];
+  process.stdout.write(lines.map((l) => ` ${l}\r\n`).join(""));
+  await new Promise((r) => {
+    onKey = (k) => {
+      const to = k === "\x1b[A" ? cur - 1 : k === "\x1b[B" ? cur + 1 : cur;
+      if (k === "\r") { onKey = null; r(); }
+      else if (to !== cur && to >= 0 && to < n) { const old = cur; cur = to; draw(old); draw(cur); }
+    };
+  });
+  logMenu({ chosen: m.options[cur] });
+  if (cur !== (m.right ?? 0)) {
+    process.stdout.write(` ${m.options[cur]}\r\n Enter your organization domain:\r\n`);
+    await new Promise(() => {});
+  }
+}
+/** Link đăng nhập như CLI in ra: một dòng, bị ngắt ở cột 80, hoặc trong siêu liên kết với chữ khác. */
+function printLink(url) {
+  if (C.cfg.agyLink === "osc8") return `\x1b]8;;${url}\x1b\\Open the sign-in page\x1b]8;;\x1b\\`;
+  return C.cfg.agyLink === "wrap" ? url.match(/.{1,80}/g).join("\n") : url;
+}
+
 (async () => {
-  if (a[0] === "--version") return console.log(C.version("1.4.11 [mock]"));
+  if (a[0] === "--version") return console.log(C.version(C.cfg.agyMenu === "1.5" ? "1.5.27 [mock]" : "1.6.0 [mock]"));
   const li = fs.existsSync(loginFile);
   if (a[0] === "models") {
     console.log("Fetching available models...");
@@ -296,6 +362,7 @@ async function agyImage(prompt, conv) {
   }
   if (a.length === 0) {
     if (!process.stdin.isTTY) { console.error("Error: interactive mode requires a terminal."); process.exit(1); }
+    if (!li) await signInMenus();
     const rl = require("readline").createInterface({ input: process.stdin });
     const lines = [];
     let waiting = null;
@@ -320,9 +387,11 @@ async function agyImage(prompt, conv) {
       }
     };
     if (li) return chat();
-    console.log(" Welcome to the Antigravity CLI. You are currently not signed in.\n Select login method:\n > 1. Google OAuth\n   2. Use a Google Cloud project\n ↑/↓ Navigate · enter Select");
-    await next();
-    console.log(` ⣷  Signing in...\nYour browser should open automatically. If not: ${C.cfg.base}/mock-login/agy?access_type=offline&client_id=mock&state=${C.uuid()}\n`);
+    if (C.cfg.agyFail) { console.log(C.cfg.agyFail); process.exit(1); }
+    const url = `${C.cfg.base}/mock-login/agy?access_type=offline&client_id=mock&state=${C.uuid()}`;
+    const long = C.cfg.agyLink ? `&scope=${"openid%20email%20".repeat(8)}&code_challenge_method=S256` : "";
+    const link = (long ? "\n" : " ") + printLink(url + long);
+    console.log(` ⣷  Signing in...\nYour browser should open automatically. If not:${link}\n`);
     const code = await next("If you aren't automatically redirected, paste the authorization code below:\n");
     if (code !== "MOCK-AGY-OK") { console.log("Error: invalid authorization code."); process.exit(1); }
     // Như agy thật: phiên đăng nhập ghi xuống đĩa ngay sau khi xác thực xong (chậm một chút), rồi vào màn hình làm quen / chat.
