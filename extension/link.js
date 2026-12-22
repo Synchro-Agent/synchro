@@ -1,45 +1,73 @@
-// Kết nối tiện ích ↔ máy chủ Synchro. Dùng chung cho tiện ích thật (background.js) và tiện ích giả lập (tools/mock-extension.mjs).
-// - Ghép nối: POST /api/browser/ext/pair { code, name, browser } → khóa riêng của trình duyệt này (lưu trong máy, máy chủ chỉ giữ bản băm).
-// - Kết nối: POST /api/browser/ext/connect (Authorization: Bearer khóa) → vé WebSocket một phút → WebSocket tới /ws-agent/ext.
-// - Lệnh: { t: "call", id, a, turn } → control.call() → { t: "res", id, r } hoặc { t: "res", id, error, status }; { t: "stop" }; { t: "release" }.
-// - Giữ kết nối: { t: "ka" } mỗi 20 giây (service worker của tiện ích không bị Chrome tắt khi WebSocket còn trao đổi); mất kết nối thì
-//   thử lại sau 1, 2, 5, 10, rồi mỗi 30 giây. Trình duyệt bị gỡ khỏi Synchro (401 / đóng mã 4001): xóa khóa, quay về màn hình ghép nối.
+// Một kết nối tiện ích ↔ máy chủ Synchro (extension/links.js giữ hai kết nối: web và Synchro Desktop). Dùng chung cho
+// tiện ích thật (background.js) và tiện ích giả lập (tools/mock-extension.mjs).
+// - Kết nối: POST /api/browser/ext/connect (Authorization: Bearer khóa) → vé WebSocket một phút → WebSocket tới
+//   /ws-agent/ext.
+// - Lệnh: { t: "call", id, a, turn, s } → control.call() → { t: "res", id, r } hoặc { t: "res", id, error, status };
+//   { t: "stop", s }; { t: "release", s, turn }. s là làn (web / desktop / task): máy chủ cũ không gửi thì là làn của
+//   chính kết nối này. Lệnh của Desktop có thể tới qua kết nối của web khi Desktop chưa ghép nối riêng.
+// - Giữ kết nối: { t: "ka" } mỗi 20 giây (service worker của tiện ích không bị Chrome tắt khi WebSocket còn trao đổi);
+//   mất kết nối thì thử lại sau 1, 2, 5, 10, rồi mỗi 30 giây. Trình duyệt bị gỡ khỏi Synchro (401 / đóng mã 4001): xóa
+//   khóa của riêng kết nối này, kết nối kia không đổi.
 export const normServer = (s) => {
   let v = String(s ?? "").trim();
   if (!v) return "";
   if (!/^https?:\/\//i.test(v)) v = (/^(localhost|127\.|\[::1\])/.test(v) ? "http://" : "https://") + v;
+  // Địa chỉ gõ sai: trả rỗng, nơi gọi báo "Địa chỉ Synchro không hợp lệ".
   try { const u = new URL(v); return u.origin; } catch { return ""; }
 };
 
-export function createLink({ fetch: f = globalThis.fetch.bind(globalThis), WebSocket: WS = globalThis.WebSocket, store, control, device, onState = () => {}, revoked = "" }) {
-  let ws = null, state = "unpaired", error = "", timer = 0, ka = 0, tries = 0, busy = false;
+/** Gọi API của tiện ích trên máy chủ Synchro. Lỗi kèm status của HTTP (0: không tới được máy chủ). */
+export async function post(f, server, path, body, token, ms = 30_000) {
+  const r = await f(server + path, {
+    method: "POST", signal: AbortSignal.timeout(ms), body: JSON.stringify(body ?? {}),
+    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || `Synchro trả lỗi ${r.status}`), { status: r.status });
+  return j;
+}
+
+// slot: "web" | "desktop". store: { get, set, remove } của riêng kết nối này ({ server, token, device, user }).
+// meta(): thông tin trình duyệt gửi kèm. holding(): đang đổi mã ghép nối (xem onclose). onSurface(nơi, cấu hình): máy
+// chủ nói khóa này thuộc nơi kia; trả true nếu đã chuyển đi.
+export function createLink({
+  slot, store, control, meta, fetch: f = globalThis.fetch.bind(globalThis), WebSocket: WS = globalThis.WebSocket,
+  onState = () => {}, revoked = "", holding = () => false, onSurface = async () => false,
+}) {
+  let ws = null, state = "unpaired", error = "", timer = 0, ka = 0, tries = 0;
+  // Mỗi lần đổi khóa hay ngắt là một đời mới: việc của đời cũ còn đang chờ mạng thấy khác đời thì thôi, không ghi đè.
+  let gen = 0, connecting = -1;
   const snap = () => ({ state, error });
-  const set = (s, e) => { state = s; if (e !== undefined) error = e; onState(snap()); };
-  const send = (o) => { try { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); } catch {} };
+  const set = (s, e) => { state = s; if (e !== undefined) error = e; onState(slot, snap()); };
+  const send = (o) => {
+    // Kết nối vừa đóng: onclose lo việc nối lại, và máy chủ đã báo gián đoạn cho thao tác đang chờ.
+    try {
+      if (ws && ws.readyState === 1) ws.send(JSON.stringify(o));
+    } catch (e) { console.debug("Synchro:", e?.message); }
+  };
 
-  async function api(server, path, body, token) {
-    const r = await f(server + path, { method: "POST", headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body ?? {}) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(j.error || `Synchro trả lỗi ${r.status}`), { status: r.status });
-    return j;
+  function close() {
+    gen++;
+    clearTimeout(timer);
+    clearInterval(ka);
+    const s = ws;
+    ws = null;
+    // Đang mở dở thì close() có thể ném lỗi; kết nối đó đã bị bỏ (ws = null) nên không còn ai nghe nó.
+    try { s?.close(1000, "bye"); } catch (e) { console.debug("Synchro:", e?.message); }
   }
-
-  async function pair(server, code) {
-    const s = normServer(server);
-    if (!s) throw new Error("server");
-    const j = await api(s, "/api/browser/ext/pair", { code, ...device() });
-    await store.set({ server: s, token: j.token, device: j.device, user: j.user });
+  /** Dùng khóa vừa ghép nối cho kết nối này. */
+  async function adopt(cfg) {
+    close();
     tries = 0;
-    close();
+    await store.set(cfg);
     connect();
-    return j;
   }
+  /** Xóa khóa trong máy và đóng kết nối. msg: lý do hiện trong cửa sổ tiện ích. */
   async function forget(msg = "") {
-    await store.remove(["token", "device", "user"]);
     close();
+    await store.remove();
     set("unpaired", msg);
   }
-  function close() { clearTimeout(timer); clearInterval(ka); const s = ws; ws = null; try { s?.close(1000, "bye"); } catch {} }
   function retry(msg) {
     set("offline", msg ?? "");
     clearTimeout(timer);
@@ -47,49 +75,70 @@ export function createLink({ fetch: f = globalThis.fetch.bind(globalThis), WebSo
   }
 
   async function connect() {
-    if (busy || (ws && (ws.readyState === 0 || ws.readyState === 1))) return;
-    busy = true;
+    if (connecting === gen || (ws && (ws.readyState === 0 || ws.readyState === 1))) return;
+    const g = gen;
+    connecting = g;
     clearTimeout(timer);
     try {
       const cfg = await store.get();
-      if (!cfg.token || !cfg.server) return set("unpaired");
+      if (g !== gen) return;
+      if (!cfg.token || !cfg.server) { set("unpaired"); return; }
       set("connecting");
       let j;
-      try { j = await api(cfg.server, "/api/browser/ext/connect", device(), cfg.token); }
-      catch (e) { if (e.status === 401) return forget(revoked || e.message); return retry(e.message); }
-      if (j.user) await store.set({ user: j.user });
-      const s = new WS(j.url);
-      ws = s;
-      s.onopen = () => {
-        tries = 0;
-        set("online", "");
-        send({ t: "hello", ...device(), scope: control.scope() });
-        control.report().catch(() => {});
-        clearInterval(ka);
-        ka = setInterval(() => send({ t: "ka" }), 20_000);
-      };
-      s.onmessage = (e) => { onMessage(typeof e.data === "string" ? e.data : String(e.data)); };
-      s.onclose = (e) => {
-        if (ws !== s) return;
-        ws = null; clearInterval(ka);
-        if (e.code === 4001) { forget(revoked); return; }
-        // Cùng trình duyệt vừa nối lại bằng kết nối mới: kết nối cũ này thôi.
-        if (e.code === 4000) return;
-        retry();
-      };
-      s.onerror = () => {};
-    } catch (e) { retry(e?.message); }
-    finally { busy = false; }
+      try { j = await post(f, cfg.server, "/api/browser/ext/connect", meta(), cfg.token); }
+      catch (e) {
+        if (g !== gen) return;
+        if (e.status === 401) await forget(revoked || e.message); else retry(e.message);
+        return;
+      }
+      if (g !== gen) return;
+      if (j.surface && j.surface !== slot && (await onSurface(j.surface, cfg))) return;
+      if (j.user) await store.set({ ...cfg, user: j.user });
+      if (g !== gen) return;
+      open(j.url);
+    } catch (e) { if (g === gen) retry(e?.message); }
+    finally { if (connecting === g) connecting = -1; }
+  }
+  function open(url) {
+    const s = new WS(url);
+    ws = s;
+    s.onopen = () => {
+      if (ws !== s) return;
+      tries = 0;
+      set("online", "");
+      send({ t: "hello", ...meta(), lanes: 1, scope: control.scope() });
+      control.resend(slot).catch((e) => console.debug("Synchro:", e?.message));
+      clearInterval(ka);
+      ka = setInterval(() => send({ t: "ka" }), 20_000);
+    };
+    s.onmessage = (e) => { onMessage(typeof e.data === "string" ? e.data : String(e.data)); };
+    s.onclose = (e) => {
+      if (ws !== s) return;
+      ws = null;
+      clearInterval(ka);
+      // Cùng trình duyệt vừa nối lại bằng kết nối mới: kết nối cũ này thôi.
+      if (e.code === 4000) return;
+      // Ghép nối lại cùng một mục: máy chủ gỡ dòng cũ và đóng kết nối này trước khi tiện ích kịp nhận khóa mới. Xóa
+      // khóa lúc này có thể xóa mất khóa mới; cứ thử lại, khóa hỏng thật thì lần xin vé sau nhận 401.
+      if (e.code === 4001 && !holding()) { forget(revoked); return; }
+      retry();
+    };
+    // Sự kiện close luôn tới sau error và lo việc nối lại.
+    s.onerror = () => {};
   }
 
   async function onMessage(raw) {
-    let j; try { j = JSON.parse(raw); } catch { return; }
+    let j;
+    // Không phải JSON: không phải tin của Synchro, bỏ qua.
+    try { j = JSON.parse(raw); } catch { return; }
     if (j.t === "call") {
-      try { send({ t: "res", id: j.id, r: await control.call(j.a ?? {}, j.turn ?? "") }); }
+      try { send({ t: "res", id: j.id, r: await control.call(j.a ?? {}, j.turn ?? "", j.s ?? slot, slot) }); }
       catch (e) { send({ t: "res", id: j.id, error: e?.message || String(e), status: e?.status ?? 500 }); }
-    } else if (j.t === "stop") control.stop("synchro");
-    else if (j.t === "release") control.release();
+    } else if (j.t === "stop") control.stop("synchro", j.s);
+    else if (j.t === "release") control.release(j.s, j.turn);
   }
 
-  return { pair, connect, forget, send, close, state: snap, online: () => state === "online" };
+  /** Ngắt mà giữ khóa (connect() nối lại được). */
+  const drop = () => { close(); set("offline", ""); };
+  return { connect, adopt, forget, send, drop, state: snap, online: () => state === "online" };
 }

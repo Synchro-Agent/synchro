@@ -13,13 +13,18 @@
 import { MARK_SMALL } from "./brand.js";
 import { PH } from "./phosphor.js";
 
-export function overlayScript(s, font = "") {
-  const T = JSON.stringify({ title: s.barTitle, paused: s.barPaused, pausedHelp: s.pausedHelp, stop: s.barStop, pause: s.barPause, resume: s.barResume, mark: MARK_SMALL,
+// lane: "web" | "desktop" | "task": dải nói rõ nơi nào đang điều khiển, vì hai nơi có thể cùng làm trên hai tab khác
+// nhau.
+export function overlayScript(s, font = "", lane = "") {
+  const T = JSON.stringify({ lane, title: s.barLane?.[lane] ?? s.barTitle, paused: s.barPaused,
+    pausedHelp: s.pausedHelp, stop: s.barStop, pause: s.barPause, resume: s.barResume, mark: MARK_SMALL,
     ic: { pause: PH.pause, play: PH.play, stop: PH.stop }, font });
   return `(() => {
   if (window.top !== window) return;
-  if (window.__synOverlay) { window.__synOverlay.show(); return; }
   const T = ${T};
+  // Dải còn trên trang từ lần trước: cùng nơi thì hiện lại, nơi khác thì dựng lại cho đúng tên.
+  if (window.__synOverlay && window.__synOverlay.lane === T.lane) { window.__synOverlay.show(); return; }
+  if (window.__synOverlay) window.__synOverlay.remove();
   // Phông chữ của app (Be Vietnam Pro Medium): nạp từ dữ liệu (không tải URL) một lần cho mỗi trang, tên riêng để không đụng phông của trang.
   if (T.font && !window.__synFont) {
     window.__synFont = 1;
@@ -105,6 +110,7 @@ export function overlayScript(s, font = "") {
   const mount = () => { if (!gone && !host.isConnected && document.documentElement) document.documentElement.appendChild(host); };
   const showLab = (text) => { if (lab.textContent === text) return; lab.textContent = text; lab.classList.remove("swap"); void lab.offsetWidth; if (text) lab.classList.add("swap"); };
   const api = {
+    lane: T.lane,
     show() { wrap.classList.remove("off"); mount(); },
     set(text) { label = String(text || ""); if (!wrap.classList.contains("paused")) showLab(label); mount(); },
     paused(on) {
