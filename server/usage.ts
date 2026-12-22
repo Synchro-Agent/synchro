@@ -21,17 +21,22 @@ export const WEEK_MS = 7 * 86_400_000;
 export type Price = { in: number; out: number; cache: number; src: "official" | "estimate" | "custom" };
 // Mã mẫu (cột cuối): một model cụ thể của dòng, để model mới cùng dòng mà chưa có giá chính thức kế thừa giá của bản gần nhất (ước tính).
 const DEFAULT_PRICES: [RegExp, Omit<Price, "src">, Price["src"], string?][] = [
+  // Bản nhỏ ra sau (Opus 5.7, Fable 5.3…) chưa có dòng ở đây thì lấy giá bản gần nhất cùng dòng (priceOf), ghi là ước
+  // tính: giá hãng có đổi giữa hai bản nhỏ (Fable 5.1 → 5.2), không ghi "official" cho bản chưa biết giá.
+  [/^anthropic\/claude-fable-5-2/, { in: 8, out: 40, cache: 0.2 }, "official", "anthropic/claude-fable-5-2"],
   [/^anthropic\/claude-fable-5-1/, { in: 10, out: 50, cache: 0.25 }, "official", "anthropic/claude-fable-5-1"],
-  [/^anthropic\/claude-opus-5-5/, { in: 4, out: 20, cache: 0.2 }, "official", "anthropic/claude-opus-5-5"],
-  [/^anthropic\/claude-sonnet-5-5/, { in: 2, out: 10, cache: 0.2 }, "official", "anthropic/claude-sonnet-5-5"],
+  [/^anthropic\/claude-opus-5-[56]/, { in: 4, out: 20, cache: 0.2 }, "official", "anthropic/claude-opus-5-5"],
+  [/^anthropic\/claude-sonnet-5-[56]/, { in: 2, out: 10, cache: 0.1 }, "official", "anthropic/claude-sonnet-5-5"],
   [/^anthropic\/claude-haiku-5-5/, { in: 0.1, out: 0.5, cache: 0.01 }, "official", "anthropic/claude-haiku-5-5"],
   [/^anthropic\/claude-fable/, { in: 10, out: 50, cache: 1 }, "estimate"],
   [/^anthropic\/claude-opus/, { in: 5, out: 25, cache: 0.5 }, "estimate"],
   [/^anthropic\/claude-sonnet/, { in: 3, out: 15, cache: 0.3 }, "estimate"],
   [/^anthropic\/claude-haiku/, { in: 1, out: 5, cache: 0.1 }, "estimate"],
-  [/^openai\/gpt-6-astra/, { in: 10, out: 50, cache: 1 }, "estimate", "openai/gpt-6-astra"],
-  [/^openai\/gpt-6(\.\d)?-sol/, { in: 2, out: 10, cache: 0.2 }, "estimate", "openai/gpt-6.1-sol"],
-  [/^openai\/gpt-6(\.\d)?-luna/, { in: 0.1, out: 0.5, cache: 0.01 }, "estimate", "openai/gpt-6-luna"],
+  [/^openai\/gpt-6(\.\d+)?-astra/, { in: 10, out: 50, cache: 1 }, "estimate", "openai/gpt-6-astra"],
+  [/^openai\/gpt-6(\.\d+)?-sol/, { in: 2, out: 10, cache: 0.2 }, "estimate", "openai/gpt-6.1-sol"],
+  [/^openai\/gpt-6(\.\d+)?-luna/, { in: 0.1, out: 0.5, cache: 0.01 }, "estimate", "openai/gpt-6-luna"],
+  // Mã của Helium không có số phiên bản ("gemini-helium"), nên phải đứng trước và không đòi số.
+  [/^google\/gemini-([\d.]+-)?(hydrogen|helium)/, { in: 1.5, out: 7.5, cache: 0.075 }, "official"],
   [/^google\/gemini-4/, { in: 2.5, out: 15, cache: 0.25 }, "estimate", "google/gemini-4-argon"],
   [/^google\/gemini-[\d.]+-pro/, { in: 2, out: 12, cache: 0.2 }, "estimate", "google/gemini-3.1-pro-preview"],
   [/^google\/gemini-[\d.]+-flash-lite/, { in: 0.25, out: 1.5, cache: 0.025 }, "estimate", "google/gemini-3.5-flash-lite"],

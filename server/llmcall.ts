@@ -9,6 +9,7 @@ import { noteProviderResponse } from "./tracing";
 import { learnFromRetry, modelParams } from "./modelreg";
 import { visionUnsupported } from "../shared/modelrules";
 import { classify } from "./ai/errors";
+import { fitClaudeImages, repairClaudeImages } from "./ai/claudeimages";
 
 // Đo thời gian tới byte đầu tiên của hãng cho từng lượt chat (tracing.ts): từ lúc gửi tới lúc có header phản hồi.
 async function timed(kind: string, f: () => Promise<Response>): Promise<Response> {
@@ -304,23 +305,40 @@ export async function anthropicCall(
     },
     body: JSON.stringify({ model: t.model, ...cleanMessages(b), ...(onDelta ? { stream: true } : {}) }),
   }));
-  const badHistory = async (r: Response, re: RegExp) =>
-    r.status === 400 && re.test(await r.clone().text().catch(() => ""));
   return steady(`anthropic ${t.model}`, signal, onDelta, async (say) => {
-    let r = await send(body, betas);
-    if (await badHistory(r, BOUND_ERR)) {
-      const again = dropBlocks(body);
+    let req = body, bs = betas, keep: (() => void) | undefined;
+    let r = await send(await fitClaudeImages(req), bs);
+    // Mỗi cách sửa dùng một lần rồi gửi lại, nên nhiều nhất bốn lần gửi. Xét lại lỗi sau mỗi lần: sửa ảnh làm lịch sử
+    // khác đi, và hãng có thể báo tiếp chữ ký khối suy nghĩ không còn khớp.
+    const left = new Set(["drop", "bare", "images"]);
+    const once = (k: string) => left.delete(k);
+    while (r.status === 400 && left.size) {
+      const said = await r.clone().text().catch((e: Error) => {
+        console.warn(`[anthropic] ${t.model}: không đọc được nội dung lỗi 400: ${e.message}`);
+        return "";
+      });
+      const again = BOUND_ERR.test(said) && once("drop") ? dropBlocks(req) : null;
+      // Hãng vẫn từ chối lịch sử: gửi lại không kèm khối suy nghĩ nào (chữ và kết quả công cụ giữ nguyên).
+      const bare = !again && HISTORY_ERR.test(said) && once("bare")
+        ? withoutThinking({ ...req, thinking: body.thinking }) : null;
+      const fixed = !again && !bare && /invalid_request_error/.test(said) && once("images")
+        ? await repairClaudeImages(req, said) : null;
       if (again) {
         console.warn(`[anthropic] ${t.model}: khối suy nghĩ không khớp lịch sử, gửi lại và bỏ các khối đó`);
-        r = await send(again, [...new Set([...betas, BINDING_BETA])]);
-      }
+        req = again;
+        bs = [...new Set([...betas, BINDING_BETA])];
+      } else if (bare) {
+        console.warn(`[anthropic] ${t.model}: lịch sử vẫn bị từ chối, gửi lại không kèm khối suy nghĩ`);
+        req = bare;
+        bs = betas;
+      } else if (fixed) {
+        console.warn(`[anthropic] ${t.model}: ảnh bị từ chối, sửa ảnh rồi gửi lại: ${said.slice(0, 300)}`);
+        req = fixed.body;
+        keep = fixed.keep;
+      } else break;
+      r = await send(await fitClaudeImages(req), bs);
     }
-    // Hãng vẫn từ chối lịch sử: gửi lại một lần không kèm khối suy nghĩ nào (chữ và kết quả công cụ giữ nguyên).
-    const bare = await badHistory(r, HISTORY_ERR) ? withoutThinking(body) : null;
-    if (bare) {
-      console.warn(`[anthropic] ${t.model}: lịch sử vẫn bị từ chối, gửi lại không kèm khối suy nghĩ`);
-      r = await send(bare, betas);
-    }
+    if (r.ok) keep?.();
     if (!r.ok) await fail(r);
     const j = say ? await anthropicStream(r, say, signal, onBlock) : await r.json();
     noteResponse(t.provider ?? "unknown", t.model, j, r.headers);

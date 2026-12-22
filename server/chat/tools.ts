@@ -54,6 +54,7 @@ import {
   compareSheet, critiqueDesign, DESIGN_REVIEW, GATE_MS, hardOnly, MAX_ROUNDS, measuredDiffs, needsFix, pickDesignCritic,
   type Diff, withSheet,
 } from "../designcritic";
+import { claudeToolResults } from "../ai/claudeimages";
 import { subCli } from "../ai/subs";
 import { turnImages } from "../designrefs";
 import type { DesignOut } from "./prompt";
@@ -170,8 +171,7 @@ export const anthropicAdapter = (
         || (b.type !== "tool_result" && /_tool_result$/.test(b.type))),
     };
   },
-  results: (calls, res) => [{ role: "user", content: calls.map((c, i) => ({ type: "tool_result", tool_use_id: c.id, is_error: res[i].is_error,
-    content: res[i].image ? [{ type: "text", text: res[i].content }, { type: "image", source: { type: "base64", media_type: res[i].mime ?? "image/jpeg", data: res[i].image } }, ...(res[i].more ?? []).map((m) => ({ type: "image", source: { type: "base64", media_type: m.mime, data: m.data } }))] : res[i].content })) }],
+  results: (calls, res) => [claudeToolResults(calls, res)],
   user: (blocks) => ({ role: "user", content: toAnthropic(blocks) }),
 });
 
