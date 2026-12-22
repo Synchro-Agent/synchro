@@ -141,7 +141,7 @@ export function CodeDesk({ sid, used, busy, create, say }: Props) {
                 <button type="button" role="menuitem" className="cdk-item"
                   onClick={() => act(async () => desk()?.revealFolder?.(chat!, folder.id),
                     "Không mở được thư mục trong Finder")}>
-                  <I.Icon name="FolderOpen" />{tr("Mở trong Finder")}</button>
+                  <I.Icon name="FolderOpen" size={15} />{tr("Mở trong Finder")}</button>
                 <button type="button" role="menuitem" className="cdk-item" disabled={lock} onClick={cut}>
                   <I.X size={15} />{tr("Ngắt kết nối")}</button>
               </div>
