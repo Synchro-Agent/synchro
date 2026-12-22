@@ -183,7 +183,7 @@ try {
   await t.shot("mixer-390-queue");
 
   console.log("Bộ chọn model");
-  const ways = [0, 1500].flatMap((late) => ["mouse", "key", "touch"].map((how) => [late, how]));
+  const ways = [0, 4000].flatMap((late) => ["mouse", "key", "touch"].map((how) => [late, how]));
   for (const [w, h] of [[1440, 900], [390, 844]]) for (const [late, how] of ways) {
     if (how === "touch" && w > 700) continue;
     const what = `${w}px, ${how}${late ? ", tệp về chậm" : ""}`;
@@ -196,13 +196,15 @@ try {
     await wait(`document.querySelectorAll(".mprov").length === 3`, "các hãng", 4000);
     await sleep(late ? 200 : 700);
     await press(".mprov ~ .mprov", how);
-    await sleep(100);
+    // Chỉ chờ, không bấm thêm. Máy bận vẽ chậm nên không đo sau một khoảng cố định.
+    await wait(`!!${PANEL}?.querySelector("${late ? ".mload" : ".msub-scroll .menu-item"}")`,
+      `${what}: bảng của hãng`, 3500);
     const a = await panel();
     if (late) {
       ok(a?.load && a.rows === 0 && fits(a), `${what}: bấm lần đầu thấy dòng đang tải`, a);
       ok(a && a.y < a.row[1] && a.b > a.row[0], `${what}: dòng đang tải ngang hàng với tên hãng`, a);
       if (how === "mouse") await t.shot(`models-${w}-loading`);
-      await wait(`${PANEL}?.querySelectorAll(".msub-scroll .menu-item").length === 3`, "danh sách khi tệp về", 6000);
+      await wait(`${PANEL}?.querySelectorAll(".msub-scroll .menu-item").length === 3`, "danh sách khi tệp về", 12000);
     }
     await sleep(late ? 300 : 0);
     const b = await panel();
