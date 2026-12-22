@@ -95,13 +95,19 @@ try {
     const rows = await t.ev(`[...document.querySelectorAll(".us-pr:not(.h)")].map((r) => {
       r.scrollIntoView({ block: "center" });
       const n = r.querySelector(".us-long"), a = r.getBoundingClientRect(), b = n?.getBoundingClientRect();
-      return { text: n?.textContent ?? null, in: !b || (b.left >= a.left - 1 && b.right <= a.right + 1) };
+      const src = r.querySelector(".us-src"), name = src.parentElement.getBoundingClientRect();
+      const boxes = [...r.querySelectorAll(".us-money")].map((x) => x.getBoundingClientRect());
+      return { src: src.getClientRects().length === 1 && src.getBoundingClientRect().height < 26, name: name.height,
+        boxes: boxes.length === 3 && boxes.every((x) => x.top === boxes[0].top && x.width >= 60),
+        text: n?.textContent ?? null, in: !b || (b.left >= a.left - 1 && b.right <= a.right + 1) };
     })`);
     ok(rows.length === 4 && rows[0].text === WANT[lang].admin[0] && rows[1].text === WANT[lang].admin[1],
       `${what}: bảng giá có giá yêu cầu dài của Haiku 5.5 và Grok 4.7`, rows);
     ok(rows[2]?.text === null && rows[3]?.text === null,
       `${what}: model một giá và giá tự đặt không có dòng này`, rows);
     ok(rows.every((r) => r.in) && (await wide()) <= 0, `${what}: bảng giá không tràn ngang`, rows);
+    ok(rows.every((r) => r.src && r.name < 30 && r.boxes),
+      `${what}: tên model và nhãn nguồn giá nằm gọn một dòng, ba ô giá thẳng hàng`, rows);
     await t.shot(`price-admin-${w}-${lang}`);
     await open("mine", ".us-li");
     await sleep(300);
