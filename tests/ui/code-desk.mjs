@@ -25,6 +25,8 @@ import { CodeDesk } from "./ui/codespace/desk/codedesk";
 import { streamAgent, wsStatus } from "./ui/wsclient";
 import { I18n } from "./ui/i18n";
 import { usePref } from "./ui/store";
+import { applyHostTheme } from "./ui/codespace/hosttheme";
+window.applyHostTheme = applyHostTheme;
 window.wsStatus = wsStatus;
 window.turn = async (sid) => {
   const got = [];
@@ -45,7 +47,8 @@ createRoot(document.getElementById("app")).render(<App />);
 window.ready = true;
 `);
 const CSS = ["app/_shell/tokens.css", "app/_shell/globals.css", "app/_shell/glass.css", "app/_shell/synchro-ds.css",
-  "ui/styles/toprow.css", "ui/styles/desktop.css", "public/code-space/adapter/structure.css", "ui/codespace/desk/codedesk.css"]
+  "ui/styles/toprow.css", "ui/styles/desktop.css", "public/code-space/adapter/structure.css",
+  "public/code-space/prism/style.css", "ui/codespace/desk/codedesk.css"]
   .map((f) => fs.readFileSync(f, "utf8").replace(/^@import .*$/gm, "")).join("\n");
 
 const sent = [];
@@ -104,6 +107,7 @@ try {
   let b = await bar();
   ok(b.includes("Mở thư mục") && b.includes("Đang chạy trên đám mây"), "chưa có thư mục: nói rõ đang chạy ở đâu", b);
   ok(b.includes("Terminal") && !b.includes("Thay đổi"), "chưa có thư mục thì không có nút Thay đổi", b);
+  await t.ev(`window.applyHostTheme("light")`); await sleep(150);
   if (process.env.SHOTS) await t.shot("bar-empty-vi-light-1440");
 
   // Người dùng đóng hộp chọn: không tạo phiên nào.
@@ -217,7 +221,8 @@ try {
   await t.ev(`window.__deskSet({ pending: 2 })`);
   for (const [lang, theme, w] of [["vi", "light", 1440], ["vi", "dark", 768], ["en", "light", 768], ["en", "dark", 390],
     ["vi", "light", 390]]) {
-    await t.size(w, 700); await t.theme(theme); await t.ev(`window.setLang(${J(lang)})`); await sleep(350);
+    await t.size(w, 700); await t.theme(theme);
+    await t.ev(`window.applyHostTheme(${J(theme)})`); await t.ev(`window.setLang(${J(lang)})`); await sleep(350);
     const over = await t.ev(`(() => { const b = document.querySelector(".cdk-bar"); const r = [...b.querySelectorAll(
       ".cdk-btn")].map((e) => e.getBoundingClientRect()); return { page: document.documentElement.scrollWidth > innerWidth,
       bar: b.scrollWidth > b.clientWidth + 1, hit: r.some((x, i) => i && x.left < r[i - 1].right - 1),
@@ -226,12 +231,12 @@ try {
     if (lang === "en") ok(!/[ăâđêôơưạảấầậếềệịọốồộớợụứừựỳ]/i.test(await t.ev(`[...document.querySelectorAll(
       ".cdk-bar button:not(.cdk-main):not(.cdk-branch)")].map((e) => e.getAttribute("aria-label") + e.innerText).join(" ")`)),
     "tiếng Anh không sót chữ Việt");
-    if (process.env.SHOTS) {
-      await t.ev(`document.querySelector(".cdk-main").click()`); await sleep(150);
+    for (const k of ["branch", "main"]) {
+      await t.ev(`document.querySelector(".cdk-${k}").click()`); await sleep(150);
       ok(await t.ev(`(() => { const r = document.querySelector(".cdk-menu").getBoundingClientRect();
-        return r.left >= 0 && r.right <= innerWidth; })()`), `bảng nằm trong màn: ${lang} ${w}`);
-      await t.shot(`bar-${lang}-${theme}-${w}`);
-      await t.ev(`document.querySelector(".cdk-main").click()`); await sleep(100);
+        return r.left >= 0 && r.right <= innerWidth; })()`), `bảng ${k} nằm trong màn: ${lang} ${w}`);
+      if (process.env.SHOTS) await t.shot(`bar-${lang}-${theme}-${w}-${k}`);
+      await t.ev(`document.querySelector(".cdk-${k}").click()`); await sleep(100);
     }
   }
   ok(!t.logs.length, "không có lỗi trong trang", t.logs);
