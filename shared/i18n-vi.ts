@@ -253,6 +253,7 @@ export const EN2VI: Record<string, string> = {
   "Only the Owner can add, change or remove API keys.": "Chỉ chủ sở hữu mới thêm, đổi hoặc gỡ được khóa API.",
   "Updated plan CLIs": "Đã cập nhật CLI của các gói", "Changed weekly CLI updates": "Đổi việc cập nhật CLI hằng tuần", "Rolled back a plan CLI": "Đã trả CLI của gói về bản trước",
   "CLI updates": "Cập nhật CLI", "Up to date": "Đã mới nhất", "Update failed": "Chưa cập nhật được", "New version failed its check": "Bản mới không qua kiểm tra",
+  "Update scheduled": "Chờ cập nhật",
   "Skipped": "Bỏ qua", "Rolled back": "Đã trả về bản trước", "Watching first chats": "Đang theo dõi các lượt đầu", "Not checked yet": "Chưa kiểm tra",
   "Checked": "Kiểm tra", "Previous": "Bản trước", "First chats on this version:": "Các lượt đầu với bản này:", "Roll back": "Trả về bản trước",
   "CLI update finished. Results are below and in Autopilot": "Đã cập nhật CLI xong. Kết quả ở dưới và trong Autopilot",

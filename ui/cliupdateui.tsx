@@ -35,7 +35,10 @@ const earlyText = ({ at, models }: Early) => at > Date.now()
 
 type RowProps = { r: Row; early: Early | null; owner: boolean; busy: boolean; back: (cli: string) => void };
 function CliRow({ r, early, owner, busy, back }: RowProps) {
-  const [label, cls] = !r.installed ? BADGE.not_installed : r.probation ? ["Watching first chats", "wait"] : r.last ? BADGE[r.last.outcome] : ["Not checked yet", "old"];
+  // Đã hẹn cập nhật sớm: "Đã mới nhất" của lần kiểm trước không còn đúng, dòng bên dưới nói đang chờ bản mới.
+  const fine = r.last?.outcome === "same" || r.last?.outcome === "updated";
+  const [label, cls] = !r.installed ? BADGE.not_installed : r.probation ? ["Watching first chats", "wait"]
+    : early && fine ? ["Update scheduled", "wait"] : r.last ? BADGE[r.last.outcome] : ["Not checked yet", "old"];
   return (
     <div className="mr-row">
       <div className="mr-main">

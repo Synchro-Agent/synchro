@@ -82,12 +82,17 @@ try {
         const lines = (x) => [...x.querySelectorAll(".cu-detail")].map((y) => y.textContent);
         const [claude, codex] = [...document.querySelectorAll(".mr-row")].map(lines);
         const b = document.querySelector(".cu-detail")?.getBoundingClientRect();
-        return { claude, codex, wide: document.documentElement.scrollWidth - innerWidth,
+        const badges = [...document.querySelectorAll(".mr-row .api-badge")].map((x) => [x.textContent, x.className]);
+        return { claude, codex, badges, wide: document.documentElement.scrollWidth - innerWidth,
           in: !b || (b.left >= 0 && b.right <= innerWidth) };
       })()`);
       const re = WANT[lang][kind], what = `${w}px ${lang} ${theme}, ${kind}`;
       ok(re ? s.claude.length === 1 && re.test(s.claude[0]) : !s.claude.length,
         `${what}: ${re ? "có đúng một dòng hẹn sớm" : "không có dòng hẹn sớm"}`, s);
+      const [mine, other] = s.badges, fresh = lang === "vi" ? "Đã mới nhất" : "Up to date";
+      ok(mine[0] === (re ? (lang === "vi" ? "Chờ cập nhật" : "Update scheduled") : fresh)
+        && mine[1].includes(re ? "wait" : "ok") && other[0] === fresh,
+        `${what}: nhãn ${re ? "không nói là đã mới nhất" : "là đã mới nhất"}`, s.badges);
       ok(!s.codex.length && s.wide <= 0 && s.in, `${what}: chỉ ở Claude Code, không tràn ngang`, s);
       if (kind === "wait") await t.shot(`cli-${w}-${lang}`);
     }
