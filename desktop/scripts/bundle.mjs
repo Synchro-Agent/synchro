@@ -52,8 +52,8 @@ function sharedCss() {
   const tokens = readFileSync(join(shell, "tokens.css"), "utf8");
   const globals = readFileSync(join(shell, "globals.css"), "utf8");
   const ds = readFileSync(join(shell, "synchro-ds.css"), "utf8");
-  const gLight = extractBlock(globals, ':root, [data-theme="light"]');
-  const gDark = extractBlock(globals, '[data-theme="dark"] {');
+  const gLight = extractBlock(globals, ':root, :where(:root)[data-theme="light"] {');
+  const gDark = extractBlock(globals, ':where(:root)[data-theme="dark"] {');
   const dsLight = extractBlock(ds, ":root{\n  --ds-bg");
   const dsDark = extractBlock(ds, '[data-theme="dark"]{\n  --ds-plate');
   const colors = [
