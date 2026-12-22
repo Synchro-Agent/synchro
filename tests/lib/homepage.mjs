@@ -19,7 +19,7 @@ export const CSS = ["tokens", "unbounded-preload", "globals", "glass", "synchro-
   .join("\n");
 
 /** Máy chủ đóng vai. runs: các lượt theo thứ tự gửi; uploads: các lần tải tệp đang chờ bài kiểm cho xong. */
-async function fakeServer(dir) {
+async function fakeServer(dir, css) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-home-"));
   process.env.DATA_DIR = path.join(tmp, "data");
   process.env.DATA_KEY = "k";
@@ -66,8 +66,8 @@ async function fakeServer(dir) {
     return r;
   };
   const approvals = new Set();
-  /** Kết thúc lượt bằng một thẻ duyệt công cụ. */
-  S.askApproval = (r) => {
+  /** Kết thúc lượt bằng một thẻ duyệt công cụ; over: thông tin khác của lời gọi. */
+  S.askApproval = (r, over = {}) => {
     const id = `ap_${r.id}`;
     approvals.add(id);
     const call = {
@@ -75,6 +75,7 @@ async function fakeServer(dir) {
       connector: { id: "x", name: "Sổ việc" },
       tool: { name: "write", title: "Ghi việc", description: "", destructive: false },
       input: { a: 1 },
+      ...over,
     };
     r.done({ approval: { id, calls: [call] } });
   };
@@ -157,7 +158,7 @@ async function fakeServer(dir) {
         200,
         "text/html; charset=utf-8",
         `<!doctype html><html lang="vi" data-theme="light"><head>` +
-          `<meta name="viewport" content="width=device-width,initial-scale=1"><style>${CSS}</style></head>` +
+          `<meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head>` +
           `<body><div id="app"></div><script src="/b/main.js"></script></body></html>`,
       );
     }
@@ -191,6 +192,8 @@ async function fakeServer(dir) {
       return send(200, /\.svg$/.test(f.name) ? "image/svg+xml" : "image/png", f.data);
     }
     try {
+      // Bài kiểm nối vài đường dẫn vào route thật (S.extra trả true: đã trả lời).
+      if (S.extra && await S.extra(q, w, u, Buffer.concat(parts))) return;
       const { status = 200, ...j } = await api(q.method, u, Buffer.concat(parts), q);
       send(status, "application/json", s(j));
     } catch (e) {
@@ -217,6 +220,7 @@ async function fakeServer(dir) {
     (await CS.changesSince(user.id, 0)).items
       .filter((x) => x.kind === "chat" && x.data)
       .map((x) => JSON.parse(x.data));
+  S.user = user;
   S.base = `http://127.0.0.1:${server.address().port}`;
   S.close = () => {
     server.closeAllConnections();
@@ -226,11 +230,14 @@ async function fakeServer(dir) {
   return S;
 }
 
-export async function openHome({ name = "home", shots = process.env.SHOTS } = {}) {
+/** css: thêm tệp ở ui/styles cho màn hình riêng (Cài đặt, Connectors…). */
+export async function openHome({ name = "home", shots = process.env.SHOTS, css = [] } = {}) {
   const bundle = await bundleUi(`import { createRoot } from "react-dom/client";
 import Home from "./ui/home";
-createRoot(document.getElementById("app")).render(<Home boot={null} />);`);
-  const S = await fakeServer(bundle.dir);
+import { I18n } from "./ui/i18n";
+createRoot(document.getElementById("app")).render(<><Home boot={null} /><I18n /></>);`);
+  const S = await fakeServer(bundle.dir,
+    [CSS, ...css.map((f) => fs.readFileSync(`ui/styles/${f}.css`, "utf8"))].join("\n"));
   const port = Number(process.env.CDP_PORT ?? 9300 + (process.pid % 500));
   const prof = `${os.tmpdir()}/synchro-ui/chrome-prof-${name}-${process.pid}`;
   fs.mkdirSync(prof, { recursive: true });

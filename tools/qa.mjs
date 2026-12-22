@@ -24,6 +24,7 @@ const SUITES = [
   ["Menu, bảng nổi, gợi ý, vòng Mức dùng", "tests/ui/popovers.mjs"],
   ["Menu + không che chữ đang gõ, tấm phủ trên điện thoại, lời chào mảnh", "tests/ui/plusmenu.mjs"],
   ["Thanh công cụ đoạn chat: Danh sách việc, Tệp, menu Tùy chọn", "tests/ui/sessionpanel.mjs"],
+  ["Zapier: liên kết, quyền, menu +, thẻ duyệt chỉ cho phép một lần", "tests/ui/zapier.mjs"],
   ["Phông nền: không kính trên phông, bản tĩnh dưới thanh bên, dừng đúng lúc, Cài đặt, dự phòng", "tests/ui/backdrop.mjs"],
   ["Chữ gõ dở không mất khi đổi mục, Speech, ảnh đại diện, đường dẫn xác minh hết hạn", "tests/ui/drafts.mjs"],
   ["Lượt chat: tải lại giữa lượt, tin chờ, tệp đang tải, hai thiết bị, duyệt công cụ", "tests/ui/chat-lifecycle.mjs"],

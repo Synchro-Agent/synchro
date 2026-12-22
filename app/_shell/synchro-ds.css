@@ -227,7 +227,8 @@ html body .menu:not(.auth-root *) hr{border-top:1px solid var(--ds-line);margin:
 .dd:hover:not(:disabled){border-color:color-mix(in srgb,var(--ds-ink) 32%,var(--ds-line-2))}
 .dd:focus-visible,.dd.open{outline:0;border-color:var(--ds-ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--ds-ink) 10%,transparent)}
 .dd:disabled{opacity:.5;cursor:default}
-.dd-v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Đệm rồi trừ lại: chân chữ p, g, ẹ không bị overflow cắt mà ô không cao thêm. */
+.dd-v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-block:3px;margin-block:-3px}
 .dd>svg{flex:none;color:var(--ds-muted);transition:transform var(--ds-mid) var(--ds-ease)}
 .dd.open>svg{transform:rotate(180deg)}
 .menu.dd-pop{display:flex;flex-direction:column;min-width:0;padding:4px;overflow:hidden;transform-origin:top center}

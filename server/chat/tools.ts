@@ -1422,7 +1422,7 @@ async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][],
             return {
               id: c.id, connector: { id: ct.cid, name: ct.cname, ...callLogo(ct, c.input, uid) },
               tool: { name: ct.tool.name, title: cx?.act ?? toolTitle(ct), description: (ct.tool.description ?? "").slice(0, 400), destructive: destructiveLike(ct.tool) },
-              ...(cx ? { cx } : {}),
+              ...(cx ? { cx } : {}), ...(x.sess!.onceOnly(c.name, c.input) ? { once: true } : {}),
               input: input.length > 20_000 ? { _: input.slice(0, 20_000) + "…" } : c.input ?? {},
               // Sửa tham số trước khi duyệt: chỉ khi tham số gửi đủ; schema để thẻ kiểm tra ngay (máy chủ kiểm tra lại khi chạy tiếp).
               ...(input.length <= 20_000 ? { editable: true, schema: resolveRefs(ct.tool.inputSchema ?? {}) } : {}),

@@ -195,6 +195,10 @@
 .cn-tool-m{min-width:0;flex:1}
 .cn-tool-n{display:flex;align-items:baseline;gap:8px;font-size:var(--fs-2);min-width:0}
 .cn-tool-n .mono-s{color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Khung hẹp: ô chọn quyền giữ đủ chữ, phần chữ bên trái co; tên công cụ là một từ dài thì xuống dòng, không chui dưới ô. */
+.cn-group-h>div:first-child{flex:1;min-width:0}
+.cn-group-h>.cn-perm,.cn-tool>.cn-perm{flex:none}
+.cn-tool-n>span:first-child{min-width:0;overflow-wrap:anywhere}
 .cn-tool-d{font-size:var(--fs-1);color:var(--text-3);margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .dd.cn-perm.allow .dd-v{color:#1b7a45}
 .dd.cn-perm.block .dd-v{color:#b23a29}

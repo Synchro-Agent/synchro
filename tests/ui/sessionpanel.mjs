@@ -66,7 +66,8 @@ try {
   await t.send("So sánh ba nhà cung cấp giúp tôi");
   for (let i = 0; i < 60 && !S.runs.length; i++) await sleep(100);
   const r = S.runs.at(-1);
-  await t.until(seen(wb("tasks")));
+  // Nút Trình duyệt hiện sau khi máy chủ báo có trình duyệt.
+  await t.until(seen(wb("browser")));
   const ids = await t.ev(`[...document.querySelectorAll(".workbar [data-wb]")].map((b) => b.dataset.wb)`);
   ok(JSON.stringify(ids) === JSON.stringify(["tasks", "browser", "chat-files", "more", "share", "code"])
     || JSON.stringify(ids) === JSON.stringify(["tasks", "browser", "chat-files", "more", "share"]),

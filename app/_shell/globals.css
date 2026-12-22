@@ -2182,7 +2182,7 @@ b,strong{font-weight:560}
 
 
 /* Composio: connector chính ở đầu trang Connectors. */
-.cpo-card{margin-bottom:6px}
+.cpo-card{margin-bottom:6px}.zap-card{margin-top:12px}
 .cpo-main{cursor:default}
 .cpo-what{margin:0 16px 12px;font-size:var(--fs-2);line-height:1.55;color:var(--text-2)}
 .cpo-note{margin:0 16px 14px;padding:9px 12px;border-radius:10px;background:var(--bg-2,rgba(127,127,127,.08));font-size:var(--fs-label);line-height:1.5;color:var(--text-2)}

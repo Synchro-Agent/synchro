@@ -98,7 +98,7 @@ export function applyEvent(w: Work, ev: RunEv): Work {
   } else if (ev.kind === "plan") {
     try { plan = JSON.parse(ev.text) as PlanItem[]; } catch {}
   } else if (ev.kind === "ask") {
-    try { const a = JSON.parse(ev.text) as Omit<AskStep, "k" | "state">; parts.push({ k: "ask", id: a.id, kind: a.kind, title: a.title, detail: a.detail, host: a.host, conn: a.conn, about: a.about, destructive: a.destructive, ...(a.schema !== undefined ? { schema: a.schema } : {}), ...(a.cx ? { cx: a.cx } : {}), state: "wait" }); } catch {}
+    try { const a = JSON.parse(ev.text) as Omit<AskStep, "k" | "state">; parts.push({ k: "ask", id: a.id, kind: a.kind, title: a.title, detail: a.detail, host: a.host, conn: a.conn, about: a.about, destructive: a.destructive, ...(a.schema !== undefined ? { schema: a.schema } : {}), ...(a.cx ? { cx: a.cx } : {}), ...(a.once ? { once: true } : {}), state: "wait" }); } catch {}
   } else if (ev.kind === "asked") {
     try {
       const a = JSON.parse(ev.text) as { id: string; ok: boolean; always?: boolean; chat?: boolean; gone?: boolean; typed?: boolean; edited?: boolean };

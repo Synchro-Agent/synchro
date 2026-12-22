@@ -63,6 +63,7 @@ const askOf = (x: Exec, c: Call, id: string): Ask => {
     id, kind: "connector", tool: ct.tool.name, key: `conn:${ct.fq}`, title: cx?.act ?? toolTitle(ct), detail: "",
     conn: (() => { const lg = callLogo(ct, c.input, x.sess!.uid); return { name: cx?.name ?? ct.cname, ...lg, ...(lg.icon && lg.icon.length >= 1500 ? { icon: undefined } : {}) }; })(),
     about: (ct.tool.description ?? "").slice(0, 300), destructive: destructiveLike(ct.tool), ...(cx ? { cx } : {}),
+    ...(x.sess!.onceOnly(c.name, c.input) ? { once: true } : {}),
   };
   // Sự kiện của lượt giữ tối đa 6000 ký tự: cắt ngang JSON thì thẻ không hiện được và lượt treo tới hết giờ.
   // Tham số hiện đủ (không bị cắt) thì thẻ cho sửa; schema kèm theo khi còn chỗ để thẻ kiểm tra ngay lúc gõ (máy chủ luôn kiểm tra lại).

@@ -56,6 +56,8 @@ export type ApprovalCall = {
   editable?: boolean; schema?: unknown;
   // cx: lời gọi Composio nói bằng thao tác thật (ứng dụng, tài khoản, thao tác, tham số chính); strict: chỉ cho phép một lần.
   cx?: CxCard;
+  // once: chỉ cho phép được một lần (công cụ ghi vào nhiều ứng dụng).
+  once?: boolean;
 };
 export type Decision = "allow" | "chat" | "always" | "deny";
 /** Câu trả lời của thẻ duyệt: quyết định theo id lời gọi, và tham số người dùng đã sửa (chỉ lời gọi được cho phép). */

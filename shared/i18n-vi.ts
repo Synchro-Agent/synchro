@@ -1115,6 +1115,29 @@ for (const [k, v] of Object.entries({
   "Active": "Hoạt động",
 })) if (!Object.prototype.hasOwnProperty.call(EN2VI, k)) EN2VI[k] = v;
 RULES_VI.push([/^Active · (\d+) apps connected$/, (m) => `Đang hoạt động · đã kết nối ${m[1]} ứng dụng`]);
+// Zapier: cổng kết nối thứ hai (Cài đặt → Connectors, Quản trị viên).
+for (const [k, v] of Object.entries({
+  "Link Zapier": "Liên kết Zapier", "Linked Zapier": "Đã liên kết Zapier", "Unlinked Zapier": "Đã ngắt liên kết Zapier",
+  "Unlink Zapier?": "Ngắt liên kết Zapier?", "Turn off Zapier": "Tắt Zapier", "Turn on Zapier": "Bật Zapier",
+  "Sign in to Zapier again": "Đăng nhập lại Zapier", "Save token": "Lưu token",
+  "Synchro will forget your Zapier sign-in. Your apps stay on Zapier, and you can link again any time.":
+    "Synchro sẽ quên phần đăng nhập Zapier của bạn. Các ứng dụng vẫn còn trên Zapier và bạn có thể liên kết lại "
+    + "bất cứ lúc nào.",
+  "A second way to reach your apps. Link it when an app you need isn't on Composio, or when your actions already live on Zapier.":
+    "Đường thứ hai tới các ứng dụng của bạn. Liên kết khi ứng dụng bạn cần không có trên Composio, hoặc khi bạn "
+    + "đã có sẵn thao tác trên Zapier.",
+  "Open Zapier to choose apps": "Mở Zapier để chọn ứng dụng",
+  "Use a Zapier token instead of signing in": "Dùng token Zapier thay cho đăng nhập",
+  "Create it on Zapier's MCP page. Synchro checks the token with Zapier, then stores it encrypted.":
+    "Tạo ở trang MCP của Zapier. Synchro thử token với Zapier rồi lưu dạng mã hóa.",
+  "Find actions, check their settings and run actions that only read.":
+    "Tìm thao tác, xem tham số và chạy các thao tác chỉ đọc.",
+  "Change data, or change which apps Zapier may use. They ask every time, or you can block them.":
+    "Thay đổi dữ liệu, hoặc đổi những ứng dụng Zapier được dùng. Luôn hỏi trước mỗi lần, "
+    + "hoặc bạn có thể chặn.",
+  "Each person links their own Zapier account as a second way to reach their apps.":
+    "Mỗi người liên kết tài khoản Zapier của mình làm đường thứ hai tới các ứng dụng.",
+})) if (!Object.prototype.hasOwnProperty.call(EN2VI, k)) EN2VI[k] = v;
 // Composio: quyền thao tác thay đổi dữ liệu theo từng ứng dụng (Cài đặt → Connectors).
 for (const [k, v] of Object.entries({
   "Changes in each app": "Thay đổi trong từng ứng dụng",

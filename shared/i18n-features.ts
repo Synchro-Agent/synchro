@@ -498,5 +498,7 @@ Object.assign(FX_VI2EN, {
     + " the Synchro app.",
   "Tài khoản Synchro này không còn dùng được.": "This Synchro account can no longer be used.",
   "Máy chủ chưa bật đăng nhập GitHub.": "This server hasn't turned on GitHub sign-in.",
+  "Công cụ này thay đổi dữ liệu ở mọi ứng dụng trên Zapier nên luôn hỏi trước mỗi lần, không đặt được Luôn cho phép.":
+    "This tool changes data in every app on Zapier, so it always asks first and can't be set to Always allow.",
   "GitHub chưa kết nối được. Thử lại.": "Couldn't connect GitHub. Try again.",
 });

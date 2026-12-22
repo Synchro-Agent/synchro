@@ -23,7 +23,9 @@ const RepoModal = lazyView(() => import("./ghrepomodal").then((m) => m.RepoModal
 export type ToolStep = { k: "tool"; id: string; name: string; input: Record<string, unknown>; done?: boolean; ok?: boolean; summary?: string; output?: string; diff?: { path: string; add: number; del: number }; image?: string };
 // Câu hỏi duyệt (chế độ quyền, trang web chưa được phép): wait = đang chờ bạn; ok / no = đã trả lời; always = luôn cho phép.
 // connector: công cụ connector (conn: hiện logo; about: mô tả công cụ; destructive: cảnh báo xóa dữ liệu); chat = cho phép trong đoạn chat này.
-export type AskStep = { k: "ask"; id: string; kind: "edit" | "bash" | "site" | "connector"; title: string; detail: string; host?: string; conn?: { name: string; logo?: string; color?: string; icon?: string; site?: string }; about?: string; until?: number; destructive?: boolean; schema?: unknown; edited?: boolean; cx?: CxCard; state: "wait" | "ok" | "always" | "chat" | "no" | "gone" | "typed" };
+export type AskStep = { k: "ask"; id: string; kind: "edit" | "bash" | "site" | "connector"; title: string; detail: string; host?: string; conn?: { name: string; logo?: string; color?: string; icon?: string; site?: string }; about?: string; until?: number; destructive?: boolean; schema?: unknown; edited?: boolean; cx?: CxCard;
+  /** Chỉ cho phép được một lần: thẻ không có Luôn cho phép. */
+  once?: boolean; state: "wait" | "ok" | "always" | "chat" | "no" | "gone" | "typed" };
 // steer: tin người dùng nhắn thêm khi agent đang làm (hiện ngay tại chỗ agent nhận được); think: suy nghĩ của model.
 export type AStep = { k: "text"; text: string } | { k: "steer"; text: string } | { k: "think"; text: string } | AskStep | ToolStep;
 /** Kiểu xem lượt của agent: bình thường (gọn), kèm suy nghĩ, chi tiết (mọi công cụ mở sẵn, kèm đầu vào / đầu ra). */
@@ -161,7 +163,7 @@ export function AskCard({ a, onAnswer }: { a: Omit<AskStep, "k">; onAnswer?: OnA
   };
   const conn = a.kind === "connector" ? a.conn : undefined;
   // Composio: tên theo thao tác thật ("Google Docs · Tạo tài liệu 'Synchro test'"); strict thì chỉ cho phép từng lần.
-  const cx = conn ? a.cx : undefined;
+  const cx = conn ? a.cx : undefined, once = a.once || cx?.strict;
   const head = cx ? cxHead(cx) : conn ? `${conn.name} · ${a.title}` : a.title;
   const state = gone ? "gone" : a.state;
   // Thẻ nằm trong .ai-msg (bộ dịch tự động bỏ qua nội dung câu trả lời) nên chữ giao diện dịch bằng tr().
@@ -190,8 +192,8 @@ export function AskCard({ a, onAnswer }: { a: Omit<AskStep, "k">; onAnswer?: OnA
       ) : (
         <div className="ag-ask-a">
           <button className="btn dark" disabled={sending || !onAnswer || blocked} onClick={() => go(true)}>{tr(a.kind === "connector" ? (es?.changed ? "Cho phép với tham số đã sửa" : "Cho phép một lần") : "Cho phép")}</button>
-          {a.kind === "connector" && !cx?.strict && <button className="btn" disabled={sending || !onAnswer || blocked} onClick={() => go(true, { chat: true })}>{tr("Cho phép trong đoạn chat này")}</button>}
-          {!cx?.strict && <button className="btn" disabled={sending || !onAnswer || blocked} onClick={() => go(true, { always: true })} data-notr={a.kind === "site" ? true : undefined}>{always}</button>}
+          {a.kind === "connector" && !once && <button className="btn" disabled={sending || !onAnswer || blocked} onClick={() => go(true, { chat: true })}>{tr("Cho phép trong đoạn chat này")}</button>}
+          {!once && <button className="btn" disabled={sending || !onAnswer || blocked} onClick={() => go(true, { always: true })} data-notr={a.kind === "site" ? true : undefined}>{always}</button>}
           {editable && (edit === null
             ? <button className="btn" disabled={sending} onClick={() => setEdit(a.detail || "{}")} aria-label={tr("Sửa tham số trước khi cho phép")}><I.Icon name="BracesCode" size={14} />{tr("Sửa")}</button>
             : <button className="btn" disabled={sending} onClick={() => setEdit(null)}>{tr("Hủy sửa")}</button>)}

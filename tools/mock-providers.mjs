@@ -9,6 +9,7 @@ import { WebSocketServer } from "ws";
 import { capsReply, codeDone, revReply, studioStep } from "./mock-caps.mjs";
 import { EL, elevenHandler, scribeConnect } from "./mock-eleven.mjs";
 import { composioHandler } from "./mock-composio.mjs";
+import { zapierHandler } from "./mock-zapier.mjs";
 import { solidPng } from "./mock-png.mjs";
 import { EMBED_LOG, embedHandler } from "./mock-embed.mjs";
 import { replicateHandler } from "./mock-replicate.mjs";
@@ -827,6 +828,7 @@ async function handler(req, res) {
   if (p === "/favicon-hits" && req.method === "GET") return send(res, 200, Object.fromEntries(favHits));
   // Composio Connect (MCP cá nhân, đăng nhập OAuth): /composio/… và /.well-known/…/composio nằm ở mock-composio.mjs.
   if (await composioHandler(req, res, p, b)) return;
+  if (await zapierHandler(req, res, p, b)) return;
   // Embedding (tìm kiếm theo nghĩa): xử lý trước phần ghi "yêu cầu gần nhất", để lời embed chạy nền không đè lên lượt chat mà kiểm thử đọc.
   if (p === "/_debug/embeds") return send(res, 200, EMBED_LOG);
   if (req.method === "POST" && await embedHandler(p, b, auth, valid, (code, obj) => send(res, code, obj))) return;
