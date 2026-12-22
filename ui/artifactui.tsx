@@ -25,6 +25,17 @@ import { drawMermaid, exportDoc, mermaidPng, printPage, svgToPng } from "./docex
 import { htmlToBlocks, svgText } from "./htmlblocks";
 
 export type ArtVersion = ArtBlock & { at?: number };
+
+/** ref của đầu bảng artifact / tệp: ghi mép dưới của nó vào --toast-top để thông báo (.toast, gắn ở <body>) hiện ngay
+ *  dưới đầu bảng, không phủ lên tên và các nút. Đầu bảng hẹp thì xuống hai, ba hàng nên phải đo, không đặt số sẵn. */
+export const toastBelow = (el: HTMLElement | null) => {
+  if (!el) return;
+  const root = document.documentElement.style;
+  const put = () => root.setProperty("--toast-top", `${Math.round(el.getBoundingClientRect().bottom) + 8}px`);
+  const ro = new ResizeObserver(put);
+  ro.observe(el);
+  addEventListener("resize", put);
+  return () => { ro.disconnect(); removeEventListener("resize", put); root.removeProperty("--toast-top"); };
 };
 
 // ---------------------------------------------------------------- khung chạy cô lập
@@ -730,7 +741,7 @@ Yêu cầu: ${req.trim()}`);
   const lines = art.content.split("\n");
   return (
     <aside className={`art-panel ${expanded ? "full" : ""}`} aria-label={art.title}>
-      <header className="art-head">
+      <header className="art-head" ref={toastBelow}>
         <span className="art-head-ic"><ArtIcon type={art.type} /></span>
         <div className="art-head-t">
           <b title={art.title} data-notr>{art.title}</b>

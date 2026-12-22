@@ -349,11 +349,16 @@ input,textarea{font:inherit;color:inherit;outline:0}
 
 .lnk{text-decoration:underline;cursor:pointer;color:inherit}
 /* Thông báo chỉ để đọc: pointer-events:none để không chặn cú bấm vào nút nằm dưới nó; isolation + --z-toast giữ nó trên bảng artifact (luật kính
-   của glass.css không còn kéo .toast về --z-sticky). Điện thoại / máy tính bảng: hiện ở trên (dưới thanh trên) thay vì góc dưới, nơi nó phủ đúng
-   nút +, micro, chọn model của khối soạn tin vài giây sau mỗi câu trả lời (vd. "GPT-6 Luna chạy bằng khóa API chung…"; tests/ui/popovers.mjs).
+   của glass.css không còn kéo .toast về --z-sticky). Hiện ở trên, dưới thanh trên, ở mọi bề rộng: góc dưới là chỗ của
+   khối soạn tin (vòng mức dùng, micro, chọn model, nút gửi), thông báo ở đó phủ mất chúng vài giây sau mỗi câu trả lời
+   (tests/ui/toast-place.mjs). Đang mở bảng artifact / tệp thì hiện dưới đầu bảng đó (--toast-top, toastBelow ở
+   artifactui.tsx).
    Trang Tải ứng dụng giữ thông báo ở đáy (.dl-toast, không có khối soạn tin). */
-.toast{position:fixed;right:24px;bottom:24px;isolation:isolate;pointer-events:none;display:flex;gap:8px;align-items:center;background:var(--card);box-shadow:var(--shadow);border-radius:var(--r-menu);padding:10px 14px;font-size:var(--fs-2);z-index:var(--z-toast);max-width:min(560px,calc(100vw - 48px));animation:pop .2s backwards}
-@media (max-width:860px){.toast:not(.dl-toast){top:calc(64px + env(safe-area-inset-top));bottom:auto;left:16px;right:16px;margin-inline:auto;width:max-content;max-width:calc(100vw - 32px)}}
+.toast{position:fixed;isolation:isolate;pointer-events:none;display:flex;gap:8px;align-items:center;
+  background:var(--card);box-shadow:var(--shadow);border-radius:var(--r-menu);padding:10px 14px;font-size:var(--fs-2);
+  z-index:var(--z-toast);animation:pop .2s backwards}
+.toast:not(.dl-toast){top:max(calc(64px + env(safe-area-inset-top)),var(--toast-top,0px));left:16px;right:16px;
+  margin-inline:auto;width:max-content;max-width:min(560px,calc(100vw - 32px))}
 /* Thông báo có nút (Autopilot xong: "Mở đoạn chat"): nhận cú bấm, chữ co lại để nút không tràn ra ngoài. */
 .toast.act{pointer-events:auto;padding-block:6px;padding-inline-end:6px}
 .toast.act>span{min-width:0}
@@ -1287,6 +1292,7 @@ table{font-variant-numeric:tabular-nums}h1,h2,h3{text-wrap:balance}
 .sk-gh{display:flex;align-items:center}
 .sk-gh input{flex:1;min-width:0;border:0;background:transparent;font:inherit;color:var(--text);outline:none}
 .sk-err span{white-space:pre-line}
+[data-theme="dark"] .sk-err{color:var(--ds-bad);background:rgba(239,138,122,.1)}
 .sk-choices{display:flex;flex-direction:column;max-height:46vh;overflow:auto;border:.5px solid var(--border);border-radius:var(--r-plate)}
 .sk-choice{display:flex;align-items:center;gap:12px;padding:9px 12px;border-top:.5px solid var(--border);font-size:var(--fs-2)}
 .sk-choice b{font-weight:460}
