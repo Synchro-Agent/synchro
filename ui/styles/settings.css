@@ -299,6 +299,7 @@
 .us-pr{display:grid;grid-template-columns:minmax(0,1fr) 96px 96px 96px 28px;gap:8px;align-items:center;padding:6px 0;font-size:var(--fs-2)}
 .us-pr+.us-pr:not(.h){border-top:.5px solid var(--border)}
 .us-pr .us-money{width:100%}
+.us-long{grid-column:1/-1;font-size:var(--fs-1);color:var(--text-3)}
 .us-src{font-style:normal;font-size:var(--fs-1);padding:1px 6px;border-radius:999px;margin-left:4px;background:var(--hover);color:var(--text-3)}
 .us-src.official{background:color-mix(in srgb,#1baf7a 14%,transparent);color:#138a5f}
 .us-src.custom{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}

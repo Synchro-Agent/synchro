@@ -608,6 +608,8 @@ Object.assign(EN2VI, {
   "30 days": "30 ngày", "Session": "Phiên", "Week": "Tuần", "Use default limits": "Dùng hạn mức mặc định",
   "Model prices": "Bảng giá model", "USD per 1 million tokens, used to turn tokens into cost. Claude prices are official; others are estimates you should check against each provider's pricing page.": "USD cho mỗi 1 triệu token, dùng để quy token ra chi phí. Giá Claude là giá chính thức; các hãng khác là giá ước tính, bạn nên đối chiếu với trang giá của từng hãng.",
   "Model": "Model", "Input": "Đầu vào", "Output": "Đầu ra", "Cache read": "Đọc cache", "Official": "Chính thức", "Custom": "Tùy chỉnh", "Estimate": "Ước tính", "Reset price": "Đặt lại giá",
+  "Prompts from {from} tokens: ${in} input, ${out} output, ${cache} cache read":
+    "Yêu cầu dài từ {from} token: ${in} đầu vào, ${out} đầu ra, ${cache} đọc cache",
   "Session limit saved": "Đã lưu hạn mức phiên", "Weekly limit saved": "Đã lưu hạn mức tuần", "Limits now apply to administrators": "Hạn mức giờ áp dụng cả cho quản trị viên",
   "Administrators have no limit": "Quản trị viên không bị giới hạn", "Limit saved": "Đã lưu hạn mức", "Using default limits": "Đang dùng hạn mức mặc định", "Price saved": "Đã lưu giá", "Price reset": "Đã đặt lại giá",
 });

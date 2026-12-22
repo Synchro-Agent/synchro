@@ -334,6 +334,39 @@ try {
     const src = (k) => US.priceOf(`anthropic/${k}`).src;
     ok(src("claude-opus-5-6") === "official" && src("claude-opus-5-7") === "estimate",
       "bản chưa biết giá được ghi là ước tính");
+    // Giá theo độ dài prompt: cả yêu cầu theo một bậc, prompt gồm cả phần đọc và ghi cache.
+    const cost = (k, input, cacheRead = 0, cacheWrite = 0, output = 1000) =>
+      US.costOf({ input, output, cacheRead, cacheWrite }, US.priceOf(k)) * 1e6;
+    const near = (a, b) => Math.abs(a - b) < 1e-6 * Math.max(1, b);
+    const H55 = "anthropic/claude-haiku-5-5", G47 = "xai/grok-4.7", G45 = "xai/grok-4.5", G43 = "xai/grok-4.3";
+    ok(near(cost(H55, 100_000), 100_000 * 0.1 + 500), "Haiku 5.5, đúng 100.000 token: giá thường", cost(H55, 100_000));
+    ok(near(cost(H55, 100_001), 100_001 * 0.5 + 2500), "Haiku 5.5, 100.001 token: cả yêu cầu theo giá cao",
+      cost(H55, 100_001));
+    ok(near(cost(H55, 20_000, 90_000), 20_000 * 0.5 + 90_000 * 0.05 + 2500), "prompt dài phần lớn đọc từ cache",
+      cost(H55, 20_000, 90_000));
+    ok(near(cost(H55, 1000, 0, 100_000), 500 + 100_000 * 0.625 + 2500), "prompt dài ghi vào cache",
+      cost(H55, 1000, 0, 100_000));
+    ok(near(cost(H55, 1000, 0, 0, 120_000), 100 + 60_000), "đầu ra dài không đổi bậc giá");
+    ok(near(cost(G47, 199_999), 199_999 * 2 + 6000) && near(cost(G47, 200_000), 200_000 * 4 + 12_000),
+      "Grok 4.7: gấp đôi từ đúng 200.000 token");
+    ok(near(cost(G45, 0, 200_000), 200_000 * 0.6 + 12_000) && near(cost(G43, 200_000), 200_000 * 2.5 + 5000),
+      "Grok 4.5, 4.3: mỗi bản một giá cache");
+    ok(near(cost("anthropic/claude-opus-5-6", 900_000), 900_000 * 4 + 20_000), "Opus 5.6: một giá cho mọi độ dài");
+    ok(near(cost("anthropic/claude-haiku-5-6", 150_000), 150_000 * 0.5 + 2500)
+      && src("claude-haiku-5-6") === "estimate",
+      "Haiku kế tiếp chưa biết giá: ước tính theo cả hai bậc của Haiku 5.5", US.priceOf("anthropic/claude-haiku-5-6"));
+    US.setConfig({ prices: { [H55]: { in: 0.2, out: 1, cache: 0.02 } } });
+    ok(near(cost(H55, 150_000), 150_000 * 0.2 + 1000) && !US.priceOf(H55).long, "giá quản trị viên tự đặt: một bậc");
+    US.setConfig({ prices: { [H55]: null } });
+    // Hai yêu cầu 60.000 token là hai yêu cầu ngắn, không cộng dồn thành một yêu cầu dài.
+    const taps = [];
+    US.usageScope.run({ uid: "gia-bac", feature: "chat", tap: (_n, usd) => taps.push(usd * 1e6) }, () => {
+      US.recordUsage(H55, { input_tokens: 60_000, output_tokens: 0, cache_read_input_tokens: 0 });
+      US.recordUsage(H55, { input_tokens: 60_000, output_tokens: 0, cache_read_input_tokens: 0 });
+      US.recordUsage(H55, { input_tokens: 10_000, output_tokens: 0, cache_read_input_tokens: 100_000 });
+    });
+    ok(taps.length === 3 && near(taps[0], 6000) && near(taps[1], 6000) && near(taps[2], 10_000),
+      "ghi mức dùng: mỗi yêu cầu tính bậc riêng", taps);
   }
 
   console.log("7. Synchro Code: cùng đường gọi Claude với khung chat");
