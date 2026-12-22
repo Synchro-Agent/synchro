@@ -37,6 +37,8 @@ const DEFAULT_PRICES: [RegExp, Omit<Price, "src">, Price["src"], string?][] = [
   [/^openai\/gpt-6(\.\d+)?-luna/, { in: 0.1, out: 0.5, cache: 0.01 }, "estimate", "openai/gpt-6-luna"],
   // Mã của Helium không có số phiên bản ("gemini-helium"), nên phải đứng trước và không đòi số.
   [/^google\/gemini-([\d.]+-)?(hydrogen|helium)/, { in: 1.5, out: 7.5, cache: 0.075 }, "official"],
+  [/^google\/gemini-4-carbon/, { in: 4, out: 20, cache: 0.2 }, "official", "google/gemini-4-carbon"],
+  [/^google\/gemini-4-neon/, { in: 3, out: 15, cache: 0.15 }, "official", "google/gemini-4-neon"],
   [/^google\/gemini-4/, { in: 2.5, out: 15, cache: 0.25 }, "estimate", "google/gemini-4-argon"],
   [/^google\/gemini-[\d.]+-pro/, { in: 2, out: 12, cache: 0.2 }, "estimate", "google/gemini-3.1-pro-preview"],
   [/^google\/gemini-[\d.]+-flash-lite/, { in: 0.25, out: 1.5, cache: 0.025 }, "estimate", "google/gemini-3.5-flash-lite"],

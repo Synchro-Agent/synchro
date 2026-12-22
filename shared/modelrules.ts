@@ -28,7 +28,11 @@ export function parseId(raw: string): Parsed {
     const num = /^v?(\d{1,3}(?:\.\d{1,3})*)(o?)$/.exec(tok);
     const oser = /^([a-z])(\d{1,2})$/.exec(tok);
     // Số sau phần tên ("gemini-2.0-flash-001", "grok-4.20-0309-…") là số bản sửa hoặc ngày, không phải phiên bản và không phải tên dòng.
-    if ((num && done) || /^0\d{3}$/.test(tok)) { if (version.length) done = true; continue; }
+    // Số sau chữ chỉ bản xem trước là ngày ("gemini-helium-preview-12-2026"); "-001" là số bản dựng dù tên chưa có số.
+    if ((num && done) || /^0\d{2,3}$/.test(tok) || (preview && /^\d+$/.test(tok))) {
+      if (version.length) done = true;
+      continue;
+    }
     if (num) {
       version.push(...num[1].split(".").map(Number));
       if (num[2]) words.push(num[2]);
@@ -87,7 +91,8 @@ export function datedDuplicate(id: string, all: Set<string>): boolean {
 export const OPEN_WEIGHT = /(gpt-oss|llama|qwen|mistral|mixtral|gemma|phi-\d)/i;
 const FAST_WORDS = new Set(["haiku", "flash", "lite", "mini", "nano", "luna", "small", "tiny", "micro", "instant", "fast"]);
 const STRONG_WORDS = new Set(["opus", "fable", "mythos", "astra", "argon", "ultra", "pro", "max"]);
-const FRONTIER_WORDS = new Set(["fable", "mythos", "astra", "argon", "ultra"]);
+// Argon không ở đây: Gemini 4 Neon đã thay nó, và Carbon là model mạnh nhất của đời 4.
+const FRONTIER_WORDS = new Set(["fable", "mythos", "astra", "ultra"]);
 // Dòng chính không có chữ chỉ hạng nhưng từ một phiên bản trở lên là hạng mạnh nhất của hãng (so theo số, nên Grok 10 vẫn là hạng mạnh).
 // Grok: cả bản -reasoning / -non-reasoning / -multi-agent ("grok-4.5-reasoning"); bản "-fast" / "-mini" là hạng nhanh (khớp chữ chỉ hạng trước).
 const STRONG_FROM: { family: RegExp; from: number }[] = [{ family: /^grok(-(reasoning|non-reasoning|multi-agent))?$/, from: 4.5 }];
@@ -115,6 +120,11 @@ export const isFrontier = (key: string) => tierOf(key) === "strong" && words(key
 // Codestral, Devstral (Mistral) là model riêng cho code dù tên không có chữ "code" tách rời: không nhận ra thì bộ chọn
 // của Code ghi sai "hãng chưa có model riêng cho code".
 const CODE_ONLY_RE = /(?:^|[-_])(?:build|codex|coder|codestral|devstral)(?:[-_]|$)|(?:^|[-_])code-/;
+/**
+ * Model điều phối của gói Gemini ("gemini-pro-orchestrator"): chia việc cho model khác chứ không phải một bậc trả lời,
+ * dù mã có chữ "pro". Không vào đội hình ở bộ chọn, Tự động và Orchestra; người dùng vẫn chọn tay được.
+ */
+export const orchestratorOnly = (idOrName: string): boolean => /orchestrator/i.test(idOrName);
 export const codeOnly = (key: string): boolean => CODE_ONLY_RE.test(key.toLowerCase().split("/").pop() ?? "");
 
 /**
@@ -128,6 +138,7 @@ export const familyKey = (key: string) => { const i = key.indexOf("/"); return `
 // bản không thấy được điều này. upto: đời cuối cùng của dòng cũ mà lời hãng nói tới (Hydrogen đời 5 nếu có thì không).
 const SUCCESSOR: Record<string, { by: string; upto: number }> = {
   "gemini-hydrogen": { by: "gemini-helium", upto: 4 },
+  "gemini-argon": { by: "gemini-neon", upto: 4 },
 };
 /** Dòng mà hãng cho thay dòng của model này ("gemini-4-hydrogen" → "gemini-helium"), không có thì null. */
 export function successorLine(id: string): string | null {

@@ -3,8 +3,10 @@
 // - chạy không tham số = đăng nhập trong terminal (menu → link → dán mã); phiên đăng nhập ghi xuống đĩa sau khoảng 1 giây;
 //   Menu đăng nhập như bản 1.6.0: đọc từng phím, phím tới trước khi menu vẽ xong thì mất, đổi mục chỉ vẽ lại hai dòng.
 //   mock-cli.json: agyMenu "1.5" → menu cũ (Google OAuth / Google Cloud project); agyMenus → thay cả chuỗi màn hình
-//   ([{ title, options, cur, right, foot, below } | { press }]); agyLoseKeys → bỏ mất chừng ấy phím đầu;
-//   agyLink "wrap" | "osc8" → link bị ngắt dòng | nằm trong siêu liên kết; agyFail → in câu này rồi thoát.
+//   ([{ title, options, cur, right, foot, below, wait, before } | { press }]); wait → chọn xong đứng im chừng ấy ms,
+//   phím gõ trong lúc đó nằm chờ rồi vào màn hình kế tiếp; before → các dòng in trước menu;
+//   agyLoseKeys → bỏ mất chừng ấy phím đầu; agyFail → in câu này rồi thoát;
+//   agyLink "wrap" | "osc8" | "slow" → link bị ngắt dòng | nằm trong siêu liên kết | in hai khúc cách 1,2 giây.
 //   Phím và mục đã chọn ghi vào menu-input.log.
 // - lần mở tương tác đầu tiên sau đăng nhập hiện màn hình làm quen (bảng màu, điều khoản, chia sẻ dữ liệu) — mọi phím gõ vào
 //   màn hình đó được ghi lại để kiểm thử chắc chắn Synchro không bấm thay người dùng;
@@ -127,6 +129,7 @@ const logMenu = (x) => {
   fs.mkdirSync(cli, { recursive: true });
   fs.appendFileSync(menuLog, `${JSON.stringify(x)}\n`);
 };
+let held = [];
 let onKey = null, lose = C.cfg.agyLoseKeys ?? 0;
 /** Đi hết các màn hình trước khi có link. Chọn sai mục thì đứng ở màn hình của cách đăng nhập đó, không có link. */
 async function signInMenus() {
@@ -146,9 +149,11 @@ async function signInMenus() {
   process.stdin.setRawMode(false);
   process.stdin.removeAllListeners("data");
 }
+/** Phím gõ lúc CLI đang đứng im: tới màn hình này. */
+const replay = () => { for (const k of held.splice(0)) onKey?.(k); };
 async function press(m) {
   process.stdout.write(` ${m.press}\r\n`);
-  await new Promise((r) => { onKey = (k) => { if (k === "\r") r(); }; });
+  await new Promise((r) => { onKey = (k) => { if (k === "\r") r(); }; replay(); });
   logMenu({ pressed: m.press });
 }
 async function choose(m) {
@@ -159,6 +164,7 @@ async function choose(m) {
     const up = n - i + below.length;
     process.stdout.write(`\x1b[${up}A\r\x1b[2K${row(i)}\x1b[${up}B\r`);
   };
+  for (const l of m.before ?? []) process.stdout.write(` ${l}\r\n`);
   const lines = [m.title, ...m.options.map((_, i) => row(i).slice(1)), ...below];
   process.stdout.write(lines.map((l) => ` ${l}\r\n`).join(""));
   await new Promise((r) => {
@@ -167,8 +173,13 @@ async function choose(m) {
       if (k === "\r") { onKey = null; r(); }
       else if (to !== cur && to >= 0 && to < n) { const old = cur; cur = to; draw(old); draw(cur); }
     };
+    replay();
   });
   logMenu({ chosen: m.options[cur] });
+  if (m.wait) {
+    onKey = (k) => held.push(k);
+    await C.sleep(m.wait);
+  }
   if (cur !== (m.right ?? 0)) {
     process.stdout.write(` ${m.options[cur]}\r\n Enter your organization domain:\r\n`);
     await new Promise(() => {});
@@ -391,7 +402,12 @@ function printLink(url) {
     const url = `${C.cfg.base}/mock-login/agy?access_type=offline&client_id=mock&state=${C.uuid()}`;
     const long = C.cfg.agyLink ? `&scope=${"openid%20email%20".repeat(8)}&code_challenge_method=S256` : "";
     const link = (long ? "\n" : " ") + printLink(url + long);
-    console.log(` ⣷  Signing in...\nYour browser should open automatically. If not:${link}\n`);
+    const intro = ` ⣷  Signing in...\nYour browser should open automatically. If not:`;
+    if (C.cfg.agyLink === "slow") {
+      process.stdout.write(intro + link.slice(0, 90));
+      await C.sleep(1200);
+      console.log(`${link.slice(90)}\n`);
+    } else console.log(`${intro}${link}\n`);
     const code = await next("If you aren't automatically redirected, paste the authorization code below:\n");
     if (code !== "MOCK-AGY-OK") { console.log("Error: invalid authorization code."); process.exit(1); }
     // Như agy thật: phiên đăng nhập ghi xuống đĩa ngay sau khi xác thực xong (chậm một chút), rồi vào màn hình làm quen / chat.

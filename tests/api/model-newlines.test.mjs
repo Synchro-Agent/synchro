@@ -44,7 +44,20 @@ console.log("1. Gemini Helium");
   eq(L.lineup(rows("google", ["gemini-helium", "gemini-4-carbon", "gemini-4.1-flash-lite"]), { kind: "google" }).main,
     "gemini-helium,gemini-4-carbon", "Hydrogen đã bị gỡ: Flash Lite số lớn hơn không giành ô");
   eq(L.lineup(rows("google", ["gemini-helium", "gemini-5-hydrogen", "gemini-4-carbon"]), { kind: "google" }).main,
-    "gemini-helium,gemini-4-carbon", "tên đời sau thắng tên đời trước");
+    "gemini-5-hydrogen,gemini-4-carbon", "Helium chỉ thay Hydrogen tới đời 4: Hydrogen đời 5 là model mới hơn");
+  eq(L.lineup([...rows("google", ["gemini-helium", ...AGY.slice(0, 3)]), ...late("google", ["gemini-5-hydrogen"])],
+    { kind: "google" }).main, "gemini-5-hydrogen,gemini-4-neon,gemini-4-carbon", "Hydrogen đời 5 ra sau Helium: giữ ô");
+  // Bản phụ hay bản xem trước ra sau không giành ô của model chính cùng phiên bản.
+  const base = rows("google", AGY.slice(0, 3)), helium = late("google", ["gemini-helium"]);
+  for (const [mark, note] of [[true, "còn mới"], [false, "hết mới"]]) {
+    for (const id of ["gemini-helium-lite", "gemini-helium-preview", "gemini-helium-preview-12-2026"]) {
+      const side = late("google", [id], mark).map((m) => ({ ...m, since: T1 + 2 * DAY }));
+      const got = ids(L.lineup([...base, ...helium, ...side], { kind: "google" }).main).split(",");
+      ok(got.slice(0, 3).join() === want, `${id} (${note}) không đẩy Helium khỏi ô`, got);
+    }
+  }
+  eq(L.lineup([...base, ...late("google", ["gemini-helium-001"])], { kind: "google" }).main,
+    "gemini-helium-001,gemini-4-neon,gemini-4-carbon", "-001 là số bản dựng, không phải phiên bản 1");
   eq(L.lineup(rows("google", ["gemini-helium", "gemini-5-helium", "gemini-4-carbon"]), { kind: "google" }).main,
     "gemini-5-helium,gemini-4-carbon", "Helium có số đời mới thay Helium không ghi số");
   const T = { "gemini-helium": "fast", "gemini-4-hydrogen": "fast", "gemini-4-neon": "balanced",
@@ -56,6 +69,8 @@ console.log("1. Gemini Helium");
   const old = R.supersededSet(["sub-agy/gemini-helium", "sub-agy/gemini-4-hydrogen", "google/gemini-4-hydrogen"]);
   ok(old.has("sub-agy/gemini-4-hydrogen") && !old.has("google/gemini-4-hydrogen") && !old.has("sub-agy/gemini-helium"),
     "Tự động: Hydrogen là bản cũ ở nơi đã có Helium, nơi chưa có thì không", [...old]);
+  ok(R.supersededSet(["sub-agy/gemini-4-argon", "sub-agy/gemini-4-neon"]).has("sub-agy/gemini-4-argon")
+    && !R.isFrontier("sub-agy/gemini-4-argon"), "Argon là bản cũ của Neon, không phải hạng mạnh nhất");
 }
 
 console.log("2. Các gói và khóa API khác, danh sách thật");
@@ -67,6 +82,14 @@ console.log("2. Các gói và khóa API khác, danh sách thật");
     "claude-sonnet-5", "claude-opus-4-8"];
   eq(L.lineup([...late("anthropic", ["claude-opus-5-6", "claude-sonnet-5-6"]), ...rows("anthropic", ANT)]).main,
     "claude-haiku-5-5,claude-sonnet-5-6,claude-opus-5-6,claude-fable-5-2", "khóa API Claude có 5.6");
+}
+
+console.log("2b. Bản phụ cùng phiên bản không đẩy model chính");
+for (const [prov, main, side] of [["openai", "gpt-6.3-astra", "gpt-6.3-astra-mini"],
+  ["anthropic", "claude-opus-5-6", "claude-opus-5-6-fast"]]) {
+  const extra = late(prov, [side], false).map((m) => ({ ...m, since: T1 + DAY }));
+  const l = L.lineup([...late(prov, [main], false), ...extra], { kind: prov });
+  eq(l.main, main, `${side} ra sau`);
 }
 
 console.log("3. Dòng hãng ra sau với tên lạ");

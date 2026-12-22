@@ -105,7 +105,21 @@ try {
       ["Your account needs a plan", "> 1. Upgrade now", "  2. Exit", FOOT],
       ["By signing in you agree to the Terms.", "Press Enter to continue"],
       ["Help improve Antigravity?", "> [x] Share usage data with Google", "  [ ] No", FOOT],
+      ["By signing in with Google you accept the Terms of Service.", "", "Continue with Google?", "> 1. Yes", "  2. No",
+        FOOT],
+      ["Terms of Service", ...Array.from({ length: 12 }, (_, i) => `Clause ${i + 1}.`), "", "Sign in to continue",
+        "Press Enter to continue"],
+      ["Share usage data with Google?", "> 1. Yes", "  2. No", FOOT],
+      ["Allow Google to use your prompts and code to improve its products?", "> 1. Continue", "  2. Exit", FOOT],
     ];
+    const other = [
+      ["Allow Antigravity to control your browser?", "> 1. Yes", "  2. No", FOOT],
+      ["Use your Google account photo?", "> 1. Yes", "  2. No", FOOT],
+      ["Open the browser when a task is done?", "> 1. Always", "  2. Never", FOOT],
+      ["Sign in to see your projects", "> 1. OK", "  2. Later", FOOT],
+    ];
+    ok(!other.some((c) => step(...c) !== null), "câu hỏi khác có nhắc Google, trình duyệt: không bấm gì",
+      other.filter((c) => step(...c) !== null));
     const bad = closed.filter((c) => step(...c) !== null);
     ok(!bad.length, "điều khoản, bảng màu, tin thư mục, gói trả phí, chia sẻ dữ liệu: không bấm gì", bad);
     ok(!closed.some((c, i) => i !== 3 && !S.asksUser(screen(...c))),
@@ -126,6 +140,9 @@ try {
     ok(found(`${wrap(70).map((l) => `│ ${l.padEnd(70)} │`).join("\r\n")}\r\n╰──╯`) === url, "bị ngắt trong khung");
     ok(found(`\x1b]8;;${url}\x07Click here\x1b]8;;\x07`) === url
       && found(`\x1b]8;id=1;${url}\x1b\\${url.slice(0, 60)}…\x1b]8;;\x1b\\`) === url, "trong siêu liên kết OSC 8");
+    ok(["or", "-----------", "Waiting", "code"].every((x) => found(`${url}\r\n${x}\r\n`) === url),
+      "chữ đứng một mình dưới link không dính vào link", found(`${url}\r\nor\r\n`));
+    ok(found(`\r\n${wrap(80).join("\r\n")}\r\nor\r\n`) === url, "link bị ngắt dòng, dưới có chữ: đủ, không thừa");
     ok(found(`${url}\x1b[2;1HSigning in`) === url, "chữ kế tiếp đặt bằng con trỏ không dính vào link");
   }
 
@@ -140,6 +157,9 @@ try {
       && V("panic: runtime error: invalid token index") === null
       && V("Login failed: see https://x.test/err") === null
       && V("Token expired\nAccount not eligible") === null, "chữ thô, đường dẫn, lỗi lập trình, nhiều câu: bỏ");
+    const leaks = ["Invalid client secret GOCSPX-abcdefg12345 for this account.", "Token ya29A0ARrdaM expired.",
+      "Invalid code abcdefghijklmnopqrstuvwxyz."].map(V);
+    ok(!leaks.some(Boolean), "câu có mã hay khóa của ai đó: bỏ cả câu", leaks);
   }
 
   console.log("Đăng nhập thật qua terminal giả");
@@ -151,13 +171,15 @@ try {
     return [u, l];
   };
   {
-    const [u] = await run("menu 1.6.0: bấm Enter đúng một lần, có link", {}, "Continue with Google", "\r");
+    const [u] = await run("menu 1.6.0: bấm Enter đúng một lần, có link", {}, "Continue with Google",
+      "\x1b[B\x1b[A\r");
     const d = await A.submitCode("agy", u, "MOCK-AGY-OK");
     ok(d.state === "done" && (await A.status("agy", u, { fresh: true })).loggedIn
       && !fs.existsSync(path.join(gem(u), "onboarding-input.log")),
     "dán mã: đăng nhập xong, không bấm màn hình làm quen", d);
-    await run("menu bản cũ", { agyMenu: "1.5" }, "Google OAuth", "\r");
-    await run("phím đầu bị mất: vài giây sau bấm lại", { agyLoseKeys: 1 }, "Continue with Google", "\r\r");
+    await run("menu bản cũ", { agyMenu: "1.5" }, "Google OAuth", "\x1b[B\x1b[A\r");
+    await run("phím đầu bị mất: thử lại, vẫn Enter một lần", { agyLoseKeys: 1 }, "Continue with Google",
+      "\x1b[B\x1b[A\r");
     await run("Google ở mục thứ ba, phím mũi tên đầu bị mất", { agyLoseKeys: 1, agyMenus: [
       { title: "How do you want to sign in?", options: ["Enterprise SSO", "API key", "Google"], right: 2 }] },
     "Google", "\x1b[B\x1b[B\x1b[B\r");
@@ -165,9 +187,13 @@ try {
       { title: T, options: ["Continue with Google", "Use enterprise SSO"] },
       { title: "Choose an account type:", options: ["Google Workspace", "Personal Google account"], right: 1 },
       { press: "Press Enter to open the browser and sign in" }] },
-    "Continue with Google → Personal Google account", "\r\x1b[B\r\r");
+    "Continue with Google → Personal Google account", "\x1b[B\x1b[A\r\x1b[B\r\r");
+    await run("CLI chậm 4,5 giây sau khi chọn: không gõ thêm", { agyMenus: [
+      { title: T, options: ["Continue with Google", "Use enterprise SSO"], wait: 4500 }] },
+    "Continue with Google", "\x1b[B\x1b[A\r");
     const long = /code_challenge_method=S256$/;
-    for (const [agyLink, name] of [["wrap", "link bị ngắt dòng"], ["osc8", "link trong OSC 8"]]) {
+    for (const [agyLink, name] of [["wrap", "link bị ngắt dòng"], ["osc8", "link trong OSC 8"],
+      ["slow", "link in làm hai khúc"]]) {
       const [, l] = await run(name, { agyLink }, "Continue with Google");
       ok(long.test(l.url), `${name}: đủ tới cuối`, l.url);
     }
@@ -179,11 +205,18 @@ try {
     let u = user(), t0 = Date.now(), l = await A.startLogin("agy", u);
     ok(l.state === "error" && /chính bạn trả lời/.test(l.message) && clean(l.message) && !keys(u)
       && Date.now() - t0 < 12_000, "điều khoản trước khi đăng nhập: không bấm gì, nói rõ phải làm gì", [l, log(u)]);
+    // CLI nhận Enter rồi đứng im: phím bấm thừa sẽ nằm chờ và trả lời luôn màn hình điều khoản kế tiếp.
+    cfg({ agyMenus: [{ title: T, options: ["Continue with Google", "Use enterprise SSO"], wait: 4500 },
+      { before: ["Terms of Service", "", "You must accept to go on.", ""], title: "Sign in with Google",
+        options: ["Yes", "No"] }] });
+    u = user(); l = await A.startLogin("agy", u);
+    ok(l.state === "error" && /chính bạn trả lời/.test(l.message) && chosen(u) === "Continue with Google"
+      && keys(u) === "\x1b[B\x1b[A\r", "điều khoản hiện chậm sau menu: không phím nào tới đó", [l, log(u)]);
     cfg({ agyMenus: [{ title: T, options: ["Continue with Google", "Use enterprise SSO"], right: 1 }] });
     u = user(); l = await A.startLogin("agy", u);
     ok(l.state === "error" && /không đưa ra link đăng nhập/.test(l.message) && clean(l.message),
       "không có link: câu tiếng Việt, không phải màn hình terminal", l);
-    ok(keys(u) === "\r", "CLI đã nhận phím và in thêm chữ: không bấm nữa", log(u));
+    ok(keys(u) === "\x1b[B\x1b[A\r", "CLI đã nhận phím và in thêm chữ: không bấm nữa", log(u));
     ok(warned.some((w) => /Enter your organization domain/.test(w)), "nhật ký máy chủ có đoạn cuối đầu ra");
     cfg({ agyFail: "Error: Your account is not eligible for Antigravity in this region." });
     l = await A.startLogin("agy", user());

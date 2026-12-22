@@ -287,6 +287,20 @@ function withoutThinking(body: Record<string, unknown>): Record<string, unknown>
 }
 export const BINDING_BETA = "thinking-binding-controls-2026-08-01";
 export const CONTEXT_BETA = "context-management-2025-06-27";
+// Lược kết quả công cụ trình duyệt cũ (ảnh chụp, nội dung trang) ở phía máy chủ của Anthropic. Sửa lịch sử ở phía
+// Synchro (thay kết quả cũ bằng một dòng) làm chữ ký khối suy nghĩ của Opus 5.5 / Fable 5.2 không còn khớp: hãng trả
+// 400 sau vài chục bước, và bộ đệm prompt bị ghi lại mỗi bước. Context editing không tính là sửa lịch sử.
+// keep: tên các công cụ không bao giờ bị lược (tệp đã đọc, lệnh đã chạy ở Synchro Code).
+export const browserEdits = (keep: string[] = []) => ({
+  edits: [{
+    type: "clear_tool_uses_20250919", trigger: { type: "input_tokens", value: 60_000 },
+    keep: { type: "tool_uses", value: 4 },
+    clear_at_least: { type: "input_tokens", value: 10_000 },
+    ...(keep.length ? { exclude_tools: keep } : {}),
+  }],
+});
+/** Model Claude của Anthropic (không phải hãng khác dùng chung định dạng API): có context editing. */
+export const serverEdits = (t: { model?: string }) => /^claude-/.test(t.model ?? "");
 const dropBlocks = (body: Record<string, unknown>) => {
   const th = (body.thinking ?? { type: "adaptive" }) as Record<string, unknown>;
   if (th.type !== "adaptive") return null;

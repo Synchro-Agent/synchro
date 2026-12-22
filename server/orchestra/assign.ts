@@ -7,7 +7,7 @@
 import "server-only";
 import { fitOf, type Caps, type Skill } from "./profile";
 import type { PlanTask, Size } from "./plan";
-import { supersededSet } from "../../shared/modelrules";
+import { orchestratorOnly, supersededSet } from "../../shared/modelrules";
 import type { OrchRole, OrchSurface } from "../../shared/orchestra";
 
 /**
@@ -53,8 +53,8 @@ const COST_W: Record<Worker, number> = { manager: 0.15, staff: 0.35, intern: 0.6
 const RARE = new Set<Skill>(["vision", "search", "longctx"]);
 const FRONTIER = 3;
 
-/** Model không bao giờ tự nhận việc: tính tiền thật ngoài gói (usage credits). */
-const usable = (m: Member) => !m.credit;
+/** Model không bao giờ tự nhận việc: tính tiền thật ngoài gói (usage credits), hay model điều phối của hãng. */
+const usable = (m: Member) => !m.credit && !orchestratorOnly(m.key);
 const top = (list: Member[]) => list.reduce((a, m) => Math.max(a, m.level), -1);
 /** Năng lực chung để dẫn nhóm và duyệt: suy luận, code, viết. */
 const head = (m: Member) => (m.caps.reason + m.caps.code + m.caps.write_vi) / 3;
@@ -168,6 +168,14 @@ const rareOk = (c: Caps, t: TaskShape) => t.needs.every((k) => !RARE.has(k) || c
 const enough = (c: Caps, t: TaskShape) => fitOf(c, t.needs) >= NEED[t.role][t.size] && rareOk(c, t);
 /** Làm được nhánh này: đủ điểm cho vai và cỡ việc, không yếu hẳn ở thế mạnh hiếm việc cần, chưa gần hết hạn mức. */
 const can = (m: Member, t: TaskShape) => !m.low && enough(m.caps, t);
+/**
+ * Gói làm được nhánh này nếu bỏ qua chi phí và tốc độ: hai thứ đó để chọn giữa các gói, không phải lý do gọi khóa API.
+ * Gói chỉ có model lớn thì việc nhỏ vẫn về nó, vì gói đã trả tiền còn khóa API tính tiền từng lượt.
+ */
+const planCan = (m: Member, t: TaskShape) => {
+  const needs = t.needs.filter((k) => k !== "cost" && k !== "speed");
+  return !!m.cli && !m.low && (can(m, t) || (!needs.length && !!t.needs.length) || enough(m.caps, { ...t, needs }));
+};
 
 /**
  * Điểm của một model cho một nhánh việc: chỉ theo thế mạnh, chi phí, tốc độ, hạn mức; so giữa các model cùng bậc hợp
@@ -254,7 +262,7 @@ export function assign(
       const t = byId.get(id)!;
       const all = fits(t).length ? fits(t) : pool.filter(usable);
       const open = inReach(t, all), fresh = open.filter((m) => !old.has(m.key));
-      const plansOnly = open.some((m) => !!m.cli && can(m, t));
+      const plansOnly = open.some((m) => planCan(m, t));
       const paid = (m: Member) => !plansOnly || !!m.cli;
       const ranked = (fresh.length ? fresh : open).filter(paid)
         .map((m) => ({ m, g: orderOf(m, t, team), s: scoreFor(m, t, team) })).sort((a, b) => a.g - b.g || b.s - a.s);

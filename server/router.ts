@@ -17,7 +17,9 @@
 //     nhiều bước ("act"); câu hỏi sức khỏe, pháp lý, tài chính không dùng mức thấp nhất; việc nhẹ ưu tiên model hiện chữ dần.
 
 import "server-only";
-import { codeOnly, isFrontier, supersededSet, tierOf as ruleTier, type Tier } from "../shared/modelrules";
+import {
+  codeOnly, isFrontier, orchestratorOnly, supersededSet, tierOf as ruleTier, type Tier,
+} from "../shared/modelrules";
 
 export const AUTO = "auto";
 export type { Tier };
@@ -851,7 +853,8 @@ export function routeModel(q: RouteInput, allowed: string[], o: RouteOpts = {}):
   // Model mới nhất của mỗi dòng giữ chỗ của dòng đó (cùng chi phí, cùng chất lượng thì bản mới thắng); bản cũ hơn vẫn là dự phòng trong alt.
   const older = supersededSet(allowed);
   const scored = allowed.map((k, i) => ({ p: profileOf(k), i: i + (older.has(k) ? allowed.length : 0) })).map((x) => ({ ...x, q: quality(x.p, task) }));
-  const fits = scored.filter((x) => !CREDIT.test(x.p.key) && (!codeOnly(x.p.key) || CODE_TASKS.has(task) || o.code));
+  const fits = scored.filter((x) => !CREDIT.test(x.p.key) && !orchestratorOnly(x.p.key)
+    && (!codeOnly(x.p.key) || CODE_TASKS.has(task) || o.code));
   const all = fits.length ? fits : scored;
   const clean = all.filter((x) => !avoid.has(x.p.key));
   // Lời chê mà không model nào khác đạt mức cần: làm lại bằng chính model đó (nỗ lực đã nâng) hơn là tụt xuống model yếu hơn.
@@ -896,7 +899,7 @@ export function routeModel(q: RouteInput, allowed: string[], o: RouteOpts = {}):
  * routeModel xếp Sonnet (0,75) trước Luna của Codex (0,25 + 0,6 chờ) khi Haiku tạm hết hạn mức, tức việc nền chạy hạng cao hơn cần thiết. avoid: CLI đang treo, chỉ dùng khi không còn gì khác.
  */
 export function sideModel(allowed: string[], o: { avoid?: string[] } = {}): string | null {
-  const fits = allowed.filter((k) => !CREDIT.test(k) && !codeOnly(k));
+  const fits = allowed.filter((k) => !CREDIT.test(k) && !codeOnly(k) && !orchestratorOnly(k));
   const clean = fits.filter((k) => !o.avoid?.includes(k));
   const pool = clean.length ? clean : fits.length ? fits : allowed;
   const older = supersededSet(pool);
@@ -915,7 +918,10 @@ export function pickCritics(allowed: string[], exclude: string, avoid: string, a
   }
   const order: Tier[] = ["balanced", "strong", "fast"], max = 2;
   const byProv = new Map<string, string[]>();
-  for (const k of allowed) { const p = vendorOf(k); byProv.set(p, [...(byProv.get(p) ?? []), k]); }
+  for (const k of allowed.filter((x) => !orchestratorOnly(x))) {
+    const p = vendorOf(k);
+    byProv.set(p, [...(byProv.get(p) ?? []), k]);
+  }
   const best = (ks: string[]) => order.map((t) => ks.find((k) => tierOf(k) === t && k !== avoid)).find(Boolean) ?? ks.find((k) => k !== avoid) ?? ks[0];
   const others = [...byProv.entries()].filter(([p]) => p !== exclude).map(([, ks]) => best(ks));
   if (others.length) return others.slice(0, max);

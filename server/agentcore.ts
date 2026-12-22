@@ -4,7 +4,11 @@ import "server-only";
 import { cleanPath, exec, fsop, WORK } from "./workspace";
 import { runSkillTool, skillTools } from "./skillruntime";
 import type { Skill } from "./skillstore";
-import { compatBody, compatImages, compatRetry, effortParams, respInput, respParse, respTools } from "./llmcall";
+import {
+  type ABlock, anthropicCall, browserEdits, compatBody, compatImages, compatRetry, CONTEXT_BETA, effortParams, HttpErr,
+  respInput, respParse, respTools, serverEdits,
+} from "./llmcall";
+import { claudeToolResults } from "./ai/claudeimages";
 import { noteResponse } from "./usage";
 import type { Effort, ProviderKind } from "../shared/catalog";
 import type { UserRow } from "./authstore";
@@ -181,49 +185,63 @@ type Step = { text: string; calls: Call[]; assistant: unknown; usage?: { input: 
 export type Adapter = { step: (msgs: unknown[], last: boolean) => Promise<Step>; results: (calls: Call[], res: Out[]) => unknown[] };
 export class ModelError extends Error { constructor(public status: number, m: string) { super(m); } }
 
-// Chỉ giữ 2 ảnh chụp màn hình gần nhất trong lịch sử để tiết kiệm ngữ cảnh.
-function pruneImages(msgs: unknown[]) {
+const OLD_SHOT = { type: "text", text: "[ảnh cũ đã lược bỏ]" };
+type Blk = { type: string; content?: unknown };
+/**
+ * Chỉ giữ 2 ảnh chụp màn hình gần nhất trong lịch sử để tiết kiệm ngữ cảnh: ảnh trong tool_result, và ảnh của kết quả
+ * lỗi, vốn đứng sau các tool_result (ai/claudeimages.ts). Ảnh người dùng gửi ở tin nhắn không có tool_result: giữ.
+ */
+export function pruneImages(msgs: unknown[]) {
   let seen = 0;
   for (let i = msgs.length - 1; i >= 0; i--) {
-    const m = msgs[i] as { content?: unknown };
-    if (!Array.isArray(m.content)) continue;
-    for (const b of m.content as { type: string; content?: unknown }[]) {
-      const inner = b.type === "tool_result" && Array.isArray(b.content) ? (b.content as { type: string }[]) : null;
-      if (!inner) continue;
-      const idx = inner.findIndex((x) => x.type === "image");
-      if (idx >= 0 && ++seen > 2) inner.splice(idx, 1, { type: "text", text: "[ảnh cũ đã lược bỏ]" } as never);
+    const { content } = msgs[i] as { content?: unknown };
+    if (!Array.isArray(content) || !(content as Blk[]).some((b) => b.type === "tool_result")) continue;
+    for (const list of [content, ...(content as Blk[]).filter((b) => b.type === "tool_result").map((b) => b.content)]) {
+      if (!Array.isArray(list)) continue;
+      (list as Blk[]).forEach((b, k) => { if (b.type === "image" && ++seen > 2) list[k] = OLD_SHOT; });
     }
   }
 }
 
-export function anthropicAgent(o: { provider?: string; key: string; workspace?: string; base?: string; model: string; system: string; maxTokens: number; tools: unknown[]; signal: AbortSignal; effort?: Effort }): Adapter {
+type AnthropicIn = {
+  provider?: string; key: string; workspace?: string; base?: string; model: string; system: string; maxTokens: number;
+  tools: { name: string }[]; signal: AbortSignal; effort?: Effort;
+};
+// Đi qua anthropicCall như khung chat: ảnh quá cỡ được thu nhỏ trước khi gửi, hãng vẫn chê ảnh hay chữ ký suy nghĩ thì
+// sửa rồi gửi lại, rớt mạng thì gọi lại.
+export function anthropicAgent(o: AnthropicIn): Adapter {
+  const t = {
+    provider: o.provider ?? "anthropic", kind: "anthropic" as const, base: o.base ?? "https://api.anthropic.com",
+    key: o.key, model: o.model, workspace: o.workspace,
+  };
+  // Hãng tự lược ảnh và trang web cũ thì không sửa lịch sử ở đây (chữ ký khối suy nghĩ sẽ không còn khớp).
+  const edits = serverEdits(t), own = o.tools.map((x) => x.name).filter((n) => !isBrowserTool(n));
   return {
     step: async (msgs, last) => {
-      pruneImages(msgs);
-      const r = await fetch(`${o.base ?? "https://api.anthropic.com"}/v1/messages`, {
-        method: "POST", signal: o.signal,
-        headers: { "x-api-key": o.key, "anthropic-version": "2023-06-01", "content-type": "application/json", ...(o.workspace ? { "anthropic-workspace-id": o.workspace } : {}) },
-        body: JSON.stringify({ model: o.model, max_tokens: Math.max(o.maxTokens, 16000), ...effortParams({ kind: "anthropic" }, o.effort), system: [{ type: "text", text: o.system, cache_control: { type: "ephemeral" } }], tools: o.tools, ...(last ? { tool_choice: { type: "none" } } : {}), messages: msgs }),
+      if (!edits) pruneImages(msgs);
+      const j = await anthropicCall(t, {
+        max_tokens: Math.max(o.maxTokens, 16000), ...effortParams(t, o.effort),
+        system: [{ type: "text", text: o.system, cache_control: { type: "ephemeral" } }], tools: o.tools,
+        ...(last ? { tool_choice: { type: "none" } } : {}), messages: msgs,
+        ...(edits ? { context_management: browserEdits(own) } : {}),
+      }, o.signal, undefined, undefined, edits ? [CONTEXT_BETA] : []).catch((e: Error) => {
+        // Nơi gọi (route, việc tự động) đọc mã lỗi của hãng qua ModelError.
+        throw e instanceof HttpErr ? new ModelError(e.status, e.message) : e;
       });
-      if (!r.ok) throw new ModelError(r.status, await r.text());
-      const j = await r.json();
-      noteResponse(o.provider ?? "anthropic", o.model, j, r.headers);
-      const blocks: { type: string; text?: string; thinking?: string; id?: string; name?: string; input?: Record<string, unknown> }[] = j.content ?? [];
+      const blocks: ABlock[] = j.content ?? [], u = j.usage;
       return {
         text: blocks.filter((b) => b.type === "text").map((b) => b.text).join(""),
         think: blocks.filter((b) => b.type === "thinking" && b.thinking).map((b) => b.thinking).join("\n\n"),
-        calls: blocks.filter((b) => b.type === "tool_use").map((b) => ({ id: b.id!, name: b.name!, input: b.input ?? {} })),
+        calls: blocks.filter((b) => b.type === "tool_use")
+          .map((b) => ({ id: b.id!, name: b.name!, input: (b.input ?? {}) as Record<string, unknown> })),
         assistant: { role: "assistant", content: blocks },
-        usage: { input: (j.usage?.input_tokens ?? 0) + (j.usage?.cache_read_input_tokens ?? 0) + (j.usage?.cache_creation_input_tokens ?? 0), output: j.usage?.output_tokens ?? 0 },
+        usage: {
+          input: (u?.input_tokens ?? 0) + (u?.cache_read_input_tokens ?? 0) + (u?.cache_creation_input_tokens ?? 0),
+          output: u?.output_tokens ?? 0,
+        },
       };
     },
-    results: (calls, res) => [{
-      role: "user",
-      content: calls.map((c, i) => ({
-        type: "tool_result", tool_use_id: c.id, is_error: res[i].is_error,
-        content: res[i].image ? [{ type: "text", text: res[i].content }, { type: "image", source: { type: "base64", media_type: "image/jpeg", data: res[i].image } }] : res[i].content,
-      })),
-    }],
+    results: (calls, res) => [claudeToolResults(calls, res)],
   };
 }
 

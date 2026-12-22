@@ -46,7 +46,9 @@ import {
   type ABlock, type Citer, anthropicCall, blocksText, searchResults, effortParams, HttpErr, openaiCall, respInput,
   respParse, respTools, responsesCall,
 } from "../llmcall";
-import { CONTEXT_BETA, type OnDelta, toAnthropic, toOpenAI, toolOutCap, toResponses } from "../llmcall";
+import {
+  browserEdits, CONTEXT_BETA, type OnDelta, serverEdits, toAnthropic, toOpenAI, toolOutCap, toResponses,
+} from "../llmcall";
 import { getUser, type UserRow } from "../authstore";
 import { overLimit } from "../usage";
 import type { StyleTurn } from "../../shared/designrefs";
@@ -114,18 +116,6 @@ type Skl = Awaited<ReturnType<typeof enabledSkills>>;
 export const live = () => (runSignal() ? delta : undefined);
 
 // cite: nguồn web của lượt (tìm web phía máy chủ của hãng) để hiện chip nguồn và số trích dẫn [n] trong câu trả lời.
-// Lược kết quả công cụ trình duyệt cũ (ảnh chụp, nội dung trang) ở phía máy chủ của Anthropic. Sửa lịch sử ở phía
-// Synchro (thay kết quả cũ bằng một dòng) làm chữ ký khối suy nghĩ của Opus 5.5 / Fable 5.2 không còn khớp: hãng trả
-// 400 sau vài chục bước, và bộ đệm prompt bị ghi lại mỗi bước. Context editing không tính là sửa lịch sử.
-const BROWSER_EDITS = {
-  edits: [{
-    type: "clear_tool_uses_20250919", trigger: { type: "input_tokens", value: 60_000 },
-    keep: { type: "tool_uses", value: 4 },
-    clear_at_least: { type: "input_tokens", value: 10_000 },
-  }],
-};
-/** Model Claude của Anthropic (không phải hãng khác dùng chung định dạng API): có context editing. */
-const serverEdits = (t: Target) => /^claude-/.test(t.model ?? "");
 const quiet: OnDelta = () => {};
 export const anthropicAdapter = (
   t: Target, system: string, skillSys: string, max_tokens: number, tools: unknown[], effort?: Effort, hist = -1,
@@ -146,7 +136,7 @@ export const anthropicAdapter = (
       max_tokens: toolOutCap(t, max_tokens), ...effortParams(t, effort),
       system: [{ type: "text", text: system || "Bạn là một trợ lý AI hữu ích." }, { type: "text", text: skillSys, cache_control: { type: "ephemeral" } }],
       tools, ...(noTools ? { tool_choice: { type: "none" } } : {}), messages: withCacheMark(msgs, hist),
-      ...(edits ? { context_management: BROWSER_EDITS } : {}),
+      ...(edits ? { context_management: browserEdits() } : {}),
     }, stepSignal(), live() ?? quiet, (b) => searched(b), edits ? [CONTEXT_BETA] : []);
     const blocks: (ABlock & { input?: Record<string, unknown> })[] = j.content ?? [];
     for (const b of blocks) searched(b);

@@ -4,8 +4,9 @@
 //  - Mỗi hãng có các ô (slot) theo bậc; dòng model vào ô theo chữ trong mã ("haiku", "luna", "hydrogen"…).
 //  - Mỗi ô giữ một model, xét lần lượt: người dùng dùng được (không khóa, không hết hạn mức) trước; dòng chính
 //    của bậc (Luna, Helium…) trước dòng phụ cùng ô (mini, flash…), dòng phụ trước dòng lạ chỉ vào ô theo
-//    hạng chung; rồi số phiên bản; rồi thứ tự chữ trong ô, là thứ tự đời (Helium trước Hydrogen); rồi ngày ra mắt / lần
-//    đầu thấy. Tên không ghi số ("gemini-helium") coi như cùng đời với dòng nó thay, nên không thua vì thiếu số.
+//    hạng chung; rồi số phiên bản; rồi thứ tự chữ trong ô, là thứ tự đời (Helium trước Hydrogen); rồi bản chính trước
+//    bản phụ và bản xem trước của nó (Helium trước Helium Lite); rồi ngày ra mắt / lần đầu thấy.
+//    Tên không ghi số ("gemini-helium") coi như cùng đời với dòng nó thay, nên không thua vì thiếu số.
 //    Không dựa vào thứ tự hãng liệt kê: API Gemini không xếp theo đời và sổ model có thể ghi cùng một
 //    ngày cho mọi model của một lần đọc. Model mới vì thế THAY model cùng ô, không xếp thêm vào cuối.
 //  - Model hãng ra sau (late: không thuộc danh sách nền của sổ model) có chữ chỉ hạng và đời chính lớn hơn dòng chính
@@ -18,7 +19,8 @@
 //    chọn luôn hiện.
 import { vendorOf } from "./catalog";
 import {
-  codeOnly, compareModels, familyKey, knownTier, OPEN_WEIGHT, parseId, tierOf, versionCmp, type Tier,
+  codeOnly, compareModels, familyKey, knownTier, modelFamily, OPEN_WEIGHT, orchestratorOnly, parseId, successorLine,
+  tierOf, versionCmp, type Tier,
 } from "./modelrules";
 
 /** late: hãng ra sau khi sổ model đã có danh sách nền của hãng (server/modelreg.ts), không hết như isNew. */
@@ -81,8 +83,6 @@ const QUALIFIERS = new Set(["reasoning", "non", "thinking", "multi", "agent"]);
 // Bản phụ cho một việc riêng (bảo mật, tắt suy luận, nhiều tác tử) của mọi hãng: cùng bậc nhưng không phải
 // bản ứng dụng của hãng đưa ra cho việc chung, nên chỉ ở "Xem tất cả model".
 const SIDE = ["cyber", "non-reasoning", "multi-agent"];
-// Model điều phối của gói Gemini không phải một bậc trả lời: chỉ ở "Xem tất cả model".
-const NOT_LINEUP = /orchestrator/i;
 // Hạng của cách vào ô: dòng chính, dòng phụ, dòng lạ vào theo hạng chung.
 const MAIN = 0, ALT = 1, BY_TIER = 2;
 // Dòng phụ đời mới giữ ô của dòng chính: đứng sau mọi tên có trong ô khi trùng số phiên bản.
@@ -106,8 +106,9 @@ export function realVendor(id: string): string | null {
 /**
  * cd: 1 khi là model riêng cho code xếp vào ô bậc (nhóm khóa API ở Code): thắng model thường cùng ô.
  * known: mã model cho biết hạng; false là dòng lạ, vào ô chuẩn chỉ vì không biết gì hơn.
+ * side: số chữ thừa ngoài chữ của ô ("helium-lite", "astra-mini"): 0 là chính model của ô.
  */
-type Place = { slot: string; via: number; word: number; cd: number; known: boolean };
+type Place = { slot: string; via: number; word: number; cd: number; known: boolean; side: number };
 /**
  * Ô của một model trong đội hình hãng và cách nó vào ô; null khi chỉ hiện ở "Xem tất cả model".
  * code: ở Synchro Code; agent: nhóm chạy trong agent viết code của hãng.
@@ -117,9 +118,9 @@ function placeOf(m: { key: string; id: string; name?: string }, vendor: string, 
   const t = LINEUPS[vendor];
   if (!t) return null;
   const p = parseId(m.id);
-  if (p.alias || NOT_LINEUP.test(m.id) || NOT_LINEUP.test(m.name ?? "")) return null;
+  if (p.alias || orchestratorOnly(m.id) || orchestratorOnly(m.name ?? "")) return null;
   const cd = codeOnly(m.key) ? 1 : 0;
-  if (cd && (!code || agent)) return code ? { slot: CODE_SLOT, via: MAIN, word: 0, cd: 0, known: true } : null;
+  if (cd && (!code || agent)) return code ? { slot: CODE_SLOT, via: MAIN, word: 0, cd: 0, known: true, side: 0 } : null;
   const fam = `-${p.family}-`;
   if ([...SIDE, ...(t.hide ?? [])].some((h) => fam.includes(`-${h}-`))) return null;
   const words = p.family.split("-")
@@ -127,16 +128,17 @@ function placeOf(m: { key: string; id: string; name?: string }, vendor: string, 
   for (const [via, of] of [[MAIN, (s: Slot) => s.words], [ALT, (s: Slot) => s.alt ?? []]] as const) {
     for (const s of t.slots) {
       const word = of(s).findIndex((w) => words.includes(w));
-      if (word >= 0) return { slot: s.id, via, word, cd, known: true };
+      if (word >= 0) return { slot: s.id, via, word, cd, known: true, side: words.length - 1 };
     }
   }
   const base = words.length ? null : t.slots.find((s) => s.base);
-  if (base) return { slot: base.id, via: MAIN, word: 0, cd, known: true };
+  if (base) return { slot: base.id, via: MAIN, word: 0, cd, known: true, side: 0 };
   const tier = tierOf(m.key);
   const s = t.slots.find((x) => x.tier === tier);
   // Model code không có chữ chỉ bậc ("gpt-7-codex") là bậc chuẩn của hãng, như dòng chính không chữ bậc.
   const at = s ?? (cd ? t.slots.find((x) => x.tier === "balanced") : undefined);
-  return at ? { slot: at.id, via: s ? BY_TIER : MAIN, word: 0, cd, known: knownTier(m.key) !== null } : null;
+  if (!at) return null;
+  return { slot: at.id, via: s ? BY_TIER : MAIN, word: 0, cd, known: knownTier(m.key) !== null, side: words.length };
 }
 /** Ô của một model trong đội hình hãng, hoặc null khi chỉ hiện ở "Xem tất cả model". code: ở Synchro Code. */
 export const slotOf = (m: { key: string; id: string; name?: string }, vendor: string, code = false, agent = false) =>
@@ -150,14 +152,15 @@ type Cand<T> = At<T> & { p: Place; use: number; ver: number[] };
 /**
  * Phiên bản và cách vào ô để so trong một hãng, tính một lần trước khi so (so từng cặp với ngoại lệ thì kết quả đổi
  * theo thứ tự danh sách). Tên dòng chính không ghi số: cùng đời với dòng nó thay trong ô, không có thì đời của hãng.
+ * Chỉ tính các đời mà hãng nói là được thay (successorLine): Hydrogen đời 5 ra sau Helium là model mới.
  */
 function settle<T extends LineupModel>(cands: Cand<T>[]) {
   const top = (xs: Cand<T>[]) => xs.reduce<number[]>((v, x) => (versionCmp(x.ver, v) > 0 ? x.ver : v), []);
   const named = cands.filter((c) => c.p.via === MAIN && c.ver.length);
-  const gen = top(named).slice(0, 1);
   for (const c of cands.filter((x) => x.p.via === MAIN && !x.ver.length)) {
-    const older = top(named.filter((x) => x.p.slot === c.p.slot && x.p.word > c.p.word));
-    c.ver = older.length ? older : gen;
+    const prior = (x: Cand<T>) => x.p.slot === c.p.slot && x.p.word > c.p.word;
+    const older = top(named.filter((x) => prior(x) && successorLine(x.m.id)));
+    c.ver = older.length ? older : top(named.filter((x) => !prior(x))).slice(0, 1);
   }
   const mains = cands.filter((c) => c.p.via === MAIN);
   for (const c of cands) {
@@ -173,6 +176,7 @@ function pick<T extends LineupModel>(list: At<T>[], vendor: string, code: boolea
   // 0: dùng được ngay; 1: hết hạn mức (tạm thời); 2: quản trị viên chưa cho phép.
   const access = (m: T) => (!ok(m.key) ? 2 : m.blockedUntil ? 1 : 0);
   const newer = (a: Cand<T>, b: Cand<T>) => (b.p.via - a.p.via) || versionCmp(a.ver, b.ver) || (b.p.word - a.p.word)
+    || (b.p.side - a.p.side) || (Number(parseId(b.m.id).preview) - Number(parseId(a.m.id).preview))
     || compareModels(a.m.key, b.m.key, (k) => since.get(k) ?? null) || (b.i - a.i);
   const better = (a: Cand<T>, b: Cand<T>) => (b.use - a.use) || (a.p.cd - b.p.cd) || newer(a, b);
   const best = new Map<string, Cand<T>>();
@@ -188,10 +192,12 @@ function pick<T extends LineupModel>(list: At<T>[], vendor: string, code: boolea
     if (better(c, cur) > 0) { rest.push(cur); best.set(c.p.slot, c); } else rest.push(c);
   }
   const main = [...best.entries()].sort((a, b) => order(vendor, a[0]) - order(vendor, b[0])).map(([, x]) => x);
-  // Dòng chính nhường ô cho dòng chính mới hơn (Argon → Neon): bị thay thật, không phải vì khóa hay hết hạn mức.
+  // Nhường ô cho bản mới hơn cùng dòng hay dòng hãng cho thay (Argon → Neon): bị thay thật, không phải vì khóa, hết hạn
+  // mức hay một bản khác dòng thắng ô.
   const passed = new Set(cands.filter((c) => {
     const hold = best.get(c.p.slot)!;
-    return hold !== c && c.p.via === MAIN && hold.p.cd === c.p.cd && newer(hold, c) > 0;
+    const heir = familyKey(hold.m.key) === familyKey(c.m.key) || successorLine(c.m.id) === modelFamily(hold.m.id);
+    return hold !== c && heir && c.p.via === MAIN && hold.p.cd === c.p.cd && newer(hold, c) > 0;
   }).map((c) => c.m));
   return { main, rest, passed, line: unplaced(cands, main) };
 }

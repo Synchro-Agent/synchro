@@ -35,6 +35,8 @@ const TASKS = [
 ];
 const LARGE = ["code", "deep"], SMALL = TASKS.map((t) => t.id).filter((id) => !LARGE.includes(id));
 
+// Model điều phối của gói Gemini: có trong danh sách của tài khoản nhưng không bao giờ nhận việc.
+const ORCH = ["sub-agy/gemini-pro-orchestrator", "sub-agy/gemini-pro-orchestrator-neon"];
 /** Chọn đội, giao việc, trả về mọi thứ cần để so. */
 const run = (pool, o = {}) => {
   const t = A.pickTeam(pool, o.routed, o.lock, { surface: o.surface, images: o.images, level: o.level });
@@ -60,7 +62,7 @@ const broken = (pool, r) => {
       say(!(lv(k) > lv(k2) && RANK[role] < RANK[role2]), `${k} (${role}) dưới ${k2} (${role2})`);
     }
   }
-  const plans = pool.filter((m) => m.cli && !m.low && !m.credit);
+  const plans = pool.filter((m) => m.cli && !m.low && !m.credit && !ORCH.includes(m.key));
   const most = Math.max(...plans.map((m) => m.level));
   if (!r.locked && plans.length && most >= 2) {
     say(LARGE.every((id) => lv(r.picks[id].model) >= 2), "phần lớn về model yếu");
@@ -120,10 +122,22 @@ const CLAUDE = ["sub-claude/fable", "sub-claude/opus", "sub-claude/sonnet", "sub
 r = check("chỉ gói Claude", team(CLAUDE), { routed: "sub-claude/sonnet", level: 3 });
 ok(r.boss === "sub-claude/opus" && ![r.manager, ...r.used].includes("sub-claude/fable"),
   "gói Claude: Opus dẫn nhóm, Fable (tính tiền ngoài gói) không tự nhận việc", r);
-const GEMINI = ["sub-agy/gemini-4-carbon", "sub-agy/gemini-4-neon", "sub-agy/gemini-4-helium"];
+const GEMINI = ["sub-agy/gemini-4-carbon", "sub-agy/gemini-4-neon", "sub-agy/gemini-4-helium", ...ORCH];
 r = check("chỉ gói Gemini", team(GEMINI), { routed: "sub-agy/gemini-4-neon", level: 3 });
 ok(r.boss === "sub-agy/gemini-4-carbon" && r.picks.find.model === "sub-agy/gemini-4-helium",
   "gói Gemini: Carbon dẫn nhóm, tra cứu nhỏ về Helium", r);
+for (const level of [2, 3]) {
+  r = run(team(GEMINI), { routed: "sub-agy/gemini-4-neon", level });
+  ok(![r.boss, r.manager, ...r.used, ...Object.values(r.picks).flatMap((p) => p.alt)].some((k) => ORCH.includes(k)),
+    `model điều phối của gói Gemini không nhận việc (mức ${level})`, r);
+  r = run(team([...GEMINI, "sub-agy/gemini-4-argon"]), { routed: "sub-agy/gemini-4-neon", level });
+  ok(r.boss === "sub-agy/gemini-4-carbon" && !r.used.includes("sub-agy/gemini-4-argon"),
+    `Argon (Neon đã thay) không dẫn nhóm, không nhận việc (mức ${level})`, r);
+}
+const autoPick = R.routeModel(R.inputOfChat([{ role: "user", content: "Viết báo cáo phân tích thị trường xe điện" }]),
+  [...ORCH, "sub-agy/gemini-4-carbon", "sub-agy/gemini-4-neon"]);
+ok(autoPick && ![autoPick.model, ...autoPick.alt].some((k) => ORCH.includes(k))
+  && !ORCH.includes(R.sideModel([...ORCH, "sub-agy/gemini-4-carbon"])), "Tự động, việc phụ cũng không chọn", autoPick);
 r = check("một model yếu của gói, một của khóa API", [mem("sub-claude/haiku"), mem("google/gemini-3.8-flash")],
   { routed: "sub-claude/haiku" });
 ok(r.boss === "sub-claude/haiku", "tài khoản chỉ có model nhỏ: model đó dẫn nhóm", r);
@@ -135,6 +149,19 @@ const MIXED = team(["sub-claude/opus", "sub-claude/sonnet", "sub-claude/haiku", 
 r = check("gói và khóa API", MIXED, { routed: "sub-claude/sonnet", level: 3 });
 ok([r.boss, r.manager, ...r.used].every((k) => k.startsWith("sub-")),
   "gói trước khóa API: không ai chạy khóa chung dù ở đó có hạng mạnh nhất", r);
+// Gói chỉ có model lớn: "rẻ", "nhanh" không phải lý do gọi khóa API chung cho việc nhỏ.
+const KEYS = ["openai/gpt-6-luna", "google/gemini-helium", "anthropic/claude-haiku-5-5", "openai/gpt-6.3-sol"];
+for (const plan of ["sub-grok/grok-4.7", "sub-claude/opus", "sub-codex/gpt-6.3-astra"]) {
+  const pool = team([plan, ...KEYS]), lead = { boss: plan, manager: plan };
+  const jobs = [tk("a", "staff", ["cost"], "s"), tk("b", "staff", ["cost", "speed"], "s"),
+    tk("c", "staff", ["write_vi", "cost"], "m"), tk("d", "intern", ["cost"], "s")];
+  const got = A.assign(jobs, P.layers(jobs), pool, lead);
+  ok(Object.values(got).every((p) => [p.model, ...p.alt].every((k) => k === plan)),
+    `chỉ có ${plan}: việc nhỏ cần rẻ, nhanh vẫn về gói`, got);
+}
+r = A.assign([TASKS[5]], [["code"]], team(["sub-claude/haiku", "openai/gpt-6.3-astra"]),
+  { boss: "openai/gpt-6.3-astra", manager: "openai/gpt-6.3-astra" });
+ok(r.code.model === "openai/gpt-6.3-astra", "gói không đủ sức cho phần khó: khóa API vẫn được nhận", r);
 const strained = team(PROD1).map((m) => (m.cli === "codex" ? { ...m, low: true } : m));
 r = check("gói Codex sắp hết hạn mức", [...strained, ...team(["sub-claude/sonnet", "sub-claude/haiku"])],
   { routed: "sub-claude/sonnet", level: 3 });

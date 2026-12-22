@@ -16,8 +16,8 @@ const ok = (c, n, x = "") => {
 };
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-claudeimg-"));
 process.env.DATA_KEY = "claude-images-test";
-const mods = await loadTs(["chat/tools", "llmcall", "ai/claudeimages", "usage", "modelreg"]);
-const { "chat/tools": T, llmcall: L, "ai/claudeimages": CI, usage: US, modelreg: G } = mods;
+const mods = await loadTs(["chat/tools", "llmcall", "ai/claudeimages", "usage", "modelreg", "agentcore"]);
+const { "chat/tools": T, llmcall: L, "ai/claudeimages": CI, usage: US, modelreg: G, agentcore: AC } = mods;
 const sharp = createRequire(path.join(process.cwd(), "package.json"))("sharp");
 const pic = async (w, h, fmt = "png", background = "#c98a2b") =>
   (await sharp({ create: { width: w, height: h, channels: 3, background } })[fmt]().toBuffer()).toString("base64");
@@ -130,8 +130,8 @@ try {
     await call(m);
     const first = imagesOf(seen[0].body);
     const d = await Promise.all(first.map((b) => meta(b.source.data)));
-    ok(d[0].width === 400 && d[0].height === 2000 && d[1].width === 2000 && d[1].height === 1000,
-      "cạnh dài còn 2000 px, giữ tỉ lệ, ngay khi chưa tới 20 ảnh", d.map((x) => [x.width, x.height]));
+    ok(d[0].width === 515 && d[0].height === 2576 && d[1].width === 2576 && d[1].height === 1288,
+      "cạnh dài còn 2576 px, giữ tỉ lệ, ngay khi chưa tới 20 ảnh", d.map((x) => [x.width, x.height]));
     ok(first[1].source.media_type === "image/jpeg" && d[1].format === "jpeg", "loại ảnh khai đúng nội dung");
     ok(first[2].source.data === small.source.data, "ảnh trong cỡ: không đổi byte nào");
     ok(m[0].content[0] === big && (await meta(big.source.data)).height === 6000, "lịch sử trong máy chủ giữ ảnh gốc");
@@ -152,6 +152,8 @@ try {
     const cold = await CI.fitClaudeImages({ messages: JSON.parse(JSON.stringify(m)) });
     const equal = JSON.stringify(cold.messages) === JSON.stringify(again.messages);
     ok(equal, "hết bộ nhớ tạm: tính lại ra cùng byte");
+    const wide = { messages: [{ role: "user", content: [block(await pic(2560, 1440, "jpeg"), "image/jpeg")] }] };
+    ok(await CI.fitClaudeImages(wide) === wide, "ảnh chụp màn hình 2560×1440: giữ cỡ để tọa độ bấm chuột còn đúng");
     const text = { messages: [{ role: "user", content: "chỉ chữ" }] };
     ok(await CI.fitClaudeImages(text) === text, "không có ảnh: không đụng vào yêu cầu");
   }
@@ -164,7 +166,7 @@ try {
     const content = [image, liar, { type: "text", text: "gì đây" }];
     const out = await L.chatOnce(t, "", [{ role: "user", content }], 100);
     const [a, b] = imagesOf(seen[0].body);
-    ok(out === "xong" && (await meta(a.source.data)).height === 2000, "ảnh người dùng gửi: còn 2000 px");
+    ok(out === "xong" && (await meta(a.source.data)).height === 2576, "ảnh người dùng gửi: còn 2576 px");
     ok(b.source.media_type === "image/jpeg" && b.source.data === liar.data, "JPEG khai PNG: sửa lời khai, giữ byte",
       b.source.media_type);
   }
@@ -214,6 +216,38 @@ try {
     await call([{ role: "user", content: [mid] }]);
     ok(seen.length === 2 && !seen[1].message, "hãng hạ mốc kích thước: thu nhỏ thêm rồi gửi lại",
       seen.map((s) => s.message));
+  }
+  {
+    reset();
+    const [one, two] = [block(await pic(4000, 3000)), block(await pic(3500, 2000))];
+    refuse = async (b) => {
+      for (const [i, x] of imagesOf(b).entries()) {
+        const d = await meta(x.source.data);
+        if (Math.max(d.width, d.height) > 1568) {
+          return `messages.0.content.${i}.image.source.base64.data: `
+            + "image dimensions exceed max allowed size: 1568 pixels";
+        }
+      }
+      return null;
+    };
+    await call([{ role: "user", content: [one, two] }]);
+    const d = await Promise.all(imagesOf(seen[1].body).map((x) => meta(x.source.data)));
+    ok(seen.length === 2 && d.map((x) => x.width).join() === "1500,1500",
+      "ảnh bị nêu tên đã thu nhỏ một lần: thu nhỏ thêm, không bị coi là hỏng", d.map((x) => x.width));
+  }
+  {
+    reset();
+    const odd = await pic(4100, 3000);
+    refuse = () => (seen.length ? null : "messages.0.content.0.image.source.base64.data: Could not process image");
+    const m = [{ role: "user", content: [block(odd)] }];
+    await call(m);
+    await call([...m, { role: "assistant", content: "ừ" }, { role: "user", content: "tiếp" }]);
+    ok(seen.length === 3 && seen[1].body.messages[0].content[0].type === "text"
+      && seen[2].body.messages[0].content[0].type === "text", "ảnh vẫn bị chê sau khi mã hóa lại: ghi chú cả lượt");
+    seen.length = 0;
+    refuse = () => null;
+    await call([{ role: "user", content: [block(odd)] }]);
+    ok(imagesOf(seen[0].body).length === 1, "lượt khác có cùng ảnh đó: vẫn gửi ảnh, không gửi ghi chú");
   }
   {
     reset();
@@ -286,7 +320,8 @@ try {
       "anthropic/claude-fable-5-2": [8, 40, 0.2], "anthropic/claude-fable-5-1": [10, 50, 0.25],
       "anthropic/claude-opus-5-6": [4, 20, 0.2], "anthropic/claude-sonnet-5-6": [2, 10, 0.1],
       "anthropic/claude-haiku-5-5": [0.1, 0.5, 0.01], "google/gemini-helium": [1.5, 7.5, 0.075],
-      "google/gemini-4-hydrogen": [1.5, 7.5, 0.075],
+      "google/gemini-4-hydrogen": [1.5, 7.5, 0.075], "google/gemini-4-carbon": [4, 20, 0.2],
+      "google/gemini-4-neon": [3, 15, 0.15],
       // Bản nhỏ chưa có trong bảng: theo bản gần nhất cùng dòng, không rơi về giá chung.
       "anthropic/claude-opus-5-7": [4, 20, 0.2], "anthropic/claude-sonnet-5-8": [2, 10, 0.1],
       "anthropic/claude-fable-5-3": [8, 40, 0.2], "openai/gpt-6.2-astra": [10, 50, 1],
@@ -299,6 +334,42 @@ try {
     const src = (k) => US.priceOf(`anthropic/${k}`).src;
     ok(src("claude-opus-5-6") === "official" && src("claude-opus-5-7") === "estimate",
       "bản chưa biết giá được ghi là ước tính");
+  }
+
+  console.log("7. Synchro Code: cùng đường gọi Claude với khung chat");
+  {
+    reset();
+    const caps = { vision: true, thinking: "adaptive", effort: ["low", "medium", "high"] };
+    G.syncListed("anthropic", "anthropic", [{ id: "claude-opus-5-6", name: "o", maxOut: 128000, caps }]);
+    const mk = (model) => AC.anthropicAgent({
+      key: "k", base, model, system: "s", maxTokens: 8000, effort: "max", signal: new AbortController().signal,
+      tools: [{ name: "bash" }, { name: "browser_screenshot" }],
+    });
+    const agent = mk("claude-opus-5-6"), msgs = [{ role: "user", content: "mở trang" }], shots = [];
+    for (let i = 0; i < 4; i++) {
+      const c = [{ id: `s${i}`, name: "browser_click", input: {} }];
+      msgs.push({ role: "assistant", content: [{ type: "tool_use", ...c[0] }] });
+      shots.push(await pic(3200, 200 + i, "jpeg"));
+      msgs.push(...agent.results(c, [{ content: "hỏng", summary: "", is_error: i % 2 === 0, image: shots[i] }]));
+    }
+    const before = JSON.stringify(msgs);
+    const r = await agent.step(msgs, false);
+    const b = seen[0].body, w = await Promise.all(imagesOf(b).map((x) => meta(x.source.data)));
+    ok(r.text === "xong" && seen.length === 1 && w.length === 4 && w.every((x) => x.width === 2576),
+      "ảnh quá cỡ và ảnh của kết quả lỗi: hãng nhận ngay", { why: seen[0].message, w: w.map((x) => x.width) });
+    ok(b.thinking?.type === "adaptive" && b.output_config?.effort === "high",
+      "suy nghĩ thích ứng, nỗ lực hạ xuống mức model nhận", [b.thinking, b.output_config]);
+    const ed = b.context_management?.edits?.[0];
+    ok(JSON.stringify(msgs) === before && ed?.exclude_tools?.join() === "bash",
+      "hãng tự lược ảnh cũ, lịch sử không bị sửa, kết quả lệnh không bị lược", ed);
+    await mk("glm-9").step(msgs, false);
+    const kept = msgs.flatMap((m) => (Array.isArray(m.content) ? m.content : []))
+      .flatMap((x) => (Array.isArray(x.content) ? x.content : [x])).filter((x) => x.type === "image");
+    ok(!seen[1].body.context_management && kept.map((x) => x.source.data).join() === shots.slice(2).join(),
+      "hãng khác cùng định dạng: chỉ giữ hai ảnh mới nhất, kể cả ảnh của kết quả lỗi", kept.length);
+    refuse = () => "max_tokens: too large";
+    const e = await failed(mk("claude-opus-5-6").step([{ role: "user", content: "a" }], false));
+    ok(e instanceof AC.ModelError && e.status === 400, "lỗi của hãng giữ mã lỗi cho nơi gọi", e?.message);
   }
 } catch (e) {
   fail++;

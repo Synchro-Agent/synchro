@@ -20,8 +20,12 @@ type Block = {
 type Msg = { role?: string; content?: unknown };
 type Body = Record<string, unknown>;
 
-/** Cạnh dài an toàn: dưới mốc 3000 px của yêu cầu nhiều ảnh một khoảng rộng (hãng có thể hạ mốc), vẫn đọc được chữ. */
-export const LONG_EDGE = 2000;
+/**
+ * Cạnh dài an toàn: đúng cỡ lớn nhất model Claude đời mới xem mà không tự thu nhỏ, và dưới mốc 3000 px của yêu cầu
+ * nhiều ảnh. Không đặt thấp hơn: model đọc tọa độ trên ảnh chụp trình duyệt rồi bấm thẳng theo đó, nên ảnh của màn hình
+ * 2560×1440 mà bị thu nhỏ thì bấm lệch vài trăm điểm ảnh.
+ */
+export const LONG_EDGE = 2576;
 /** Mốc của hãng khi yêu cầu có hơn 20 ảnh: ảnh quá mốc này mà không thu nhỏ được thì không gửi. */
 const MANY_EDGE = 3000;
 /** Cạnh dài khi hãng vẫn chê ảnh đã gửi: nhỏ hẳn hơn để lần gửi lại duy nhất chắc chắn qua. */
@@ -37,6 +41,8 @@ const NOTE = (why: string) => `[Synchro bỏ một ảnh ở đây: ${why}. Cầ
 const BROKEN = NOTE("ảnh hỏng hoặc hãng không đọc được");
 const HUGE = NOTE("ảnh quá lớn và không thu nhỏ được");
 const CROWD = NOTE("đoạn chat có quá nhiều ảnh nên chỉ giữ các ảnh mới nhất");
+/** Dòng cho model biết ảnh thuộc lời gọi công cụ nào. */
+const FROM = (nth: string, who: string) => `Ảnh${nth} đi kèm kết quả lỗi của lời gọi công cụ ${who}:`;
 
 /** Bản gửi đi của một ảnh: null giữ nguyên, chuỗi là ghi chú thay cho ảnh, còn lại là ảnh đã thu nhỏ. */
 type Fit = Source | string | null;
@@ -162,7 +168,7 @@ function liftErrorImages(bs: Block[], name: (id: string) => string = () => ""): 
     const id = String(b.tool_use_id), who = [name(id), id].filter(Boolean).join(" ");
     rest.forEach((x, i) => {
       const nth = rest.length > 1 ? ` ${i + 1}/${rest.length}` : "";
-      moved.push({ type: "text", text: `Ảnh${nth} đi kèm kết quả lỗi của lời gọi công cụ ${who}:` }, x);
+      moved.push({ type: "text", text: FROM(nth, who) }, x);
     });
     return { ...b, content: text.length ? text : "Công cụ báo lỗi, xem ảnh đi kèm." };
   });
@@ -228,9 +234,10 @@ export async function repairClaudeImages(body: Body, msg: string): Promise<{ bod
   const better = async (s: Source, at: string, sent: Fit): Promise<Fit> => {
     if (drop) return drop.has(at) ? CROWD : sent;
     if (typeof sent === "string") return sent;
+    // Lỗi về cỡ xét trước: ảnh lành đã thu nhỏ một lần vẫn có thể quá mốc hãng vừa hạ, thu nhỏ thêm từ bản gốc.
+    if (big) return await shrink(s, RESCUE_EDGE, s.data === named) ?? sent;
     // Ảnh do Synchro mã hóa lại mà hãng vẫn chê: mã hóa lần nữa cũng vậy.
     if (s.data === named) return sent && sent.data !== s.data ? BROKEN : shrink(s, RESCUE_EDGE, true);
-    if (big) return await shrink(s, RESCUE_EDGE) ?? sent;
     if (!named) return shrink(s, RESCUE_EDGE, true);
     return sent || await decodes(s) ? sent : BROKEN;
   };
@@ -241,7 +248,10 @@ export async function repairClaudeImages(body: Body, msg: string): Promise<{ bod
     return fit;
   });
   if (!fixes.length) return null;
-  // Ảnh bỏ vì quá đông chỉ nhớ cho lượt này: cùng ảnh đó ở đoạn chat khác vẫn gửi được.
-  const keep = () => { for (const [s, fit] of fixes) if (drop) mem.by.set(s, fit); else remember(s, keyOf(s), fit); };
+  // Ghi chú thay ảnh chỉ nhớ cho lượt này: lời chê có thể vì các ảnh khác của yêu cầu, cùng ảnh đó ở đoạn chat khác vẫn
+  // phải được gửi. Bản thu nhỏ thì nhớ theo nội dung để mọi lượt sau ra đúng các byte đó.
+  const keep = () => {
+    for (const [s, fit] of fixes) if (typeof fit === "string") mem.by.set(s, fit); else remember(s, keyOf(s), fit);
+  };
   return { body: fixed, keep };
 }

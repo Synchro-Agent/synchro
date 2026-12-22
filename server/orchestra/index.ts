@@ -7,7 +7,7 @@ import "server-only";
 import type { UserRow } from "../authstore";
 import { permsOf } from "../authstore";
 import { clampEffort, effortCap, splitKey } from "../../shared/catalog";
-import { codeOnly } from "../../shared/modelrules";
+import { codeOnly, orchestratorOnly } from "../../shared/modelrules";
 import { vendorOf } from "../../shared/vendor";
 import { billsCredit, type RouteInput } from "../router";
 import { resolveModel } from "../providers";
@@ -297,8 +297,10 @@ export async function orchestraTurn(o: TurnIn): Promise<OrchTurn | "cancelled" |
   // Luật chia chạy trước khi đọc gì thêm: câu đơn giản không chờ đọc đội hình.
   if (!shouldSplit(o.q, { pool: 2, autopilot }).split) return null;
   const lineupOf = o.lineup ?? surface;
-  const lineup = await lineupFor(o.user, lineupOf, o.pool, o.lock ? o.routed : undefined, o.code);
-  const pool = lineup.filter((k) => (!o.keep || o.keep(k)) && (!o.plansOnly || !!subCli(k) || k === o.routed));
+  const picked = o.lock ? o.routed : undefined;
+  const lineup = await lineupFor(o.user, lineupOf, o.pool, picked, o.code);
+  const pool = lineup.filter((k) => (!o.keep || o.keep(k)) && (!o.plansOnly || !!subCli(k) || k === o.routed)
+    && (!orchestratorOnly(k) || k === picked));
   // Chọn tay model (hay model của lượt Code): model đó phải ở trong đội hình, không thì lượt chạy đúng nó như trước.
   if (o.lock && o.routed && !pool.includes(o.routed)) return null;
   const dec = shouldSplit(o.q, { pool: pool.length, autopilot });

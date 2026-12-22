@@ -21,6 +21,7 @@ import {
   clearRelogin, engineEnvReady, ensureScopeDir, everLoggedIn, loginRefused, loginTime, markRelogin, needsRelogin,
   safeScope, scopeDir, status,
 } from "./cli_auth";
+import { asksUser, screenOf } from "./cli_screen";
 import { prettyGrok } from "../providers";
 import { CLIS, type Cli, engineHome, find, listEngineDir, makeDir, removeDir, removeSessionFiles, spawnCli, stripAnsi, watchSessions, writeEngineFile } from "./cli_runtime";
 import type { Attachment, PlanStep, RateWindow, TurnRequest, WebSource } from "./engine";
@@ -454,9 +455,6 @@ export function agyWindows(text: string): PlanWindow[] {
 }
 
 type AgyUsage = { windows: PlanWindow[]; setup: boolean };
-/** Màn hình làm quen lần đầu của agy (chọn bảng màu, điều khoản và chia sẻ dữ liệu): người dùng phải tự chọn, Synchro không bấm thay. */
-const AGY_ONBOARDING = /Choose your color scheme|Terms of Service & Data Use|I agree to help improve/i;
-
 /**
  * Mở agy trong terminal giả, gõ /usage, đọc bảng hạn mức rồi thoát bằng /exit. Gặp màn hình làm quen thì dừng ngay, không gõ phím nào
  * (chọn bảng màu, đồng ý điều khoản, chia sẻ dữ liệu là quyết định của người dùng). Mỗi tài khoản chỉ đọc một lượt một lúc.
@@ -477,9 +475,12 @@ function agyUsage(scope: string): Promise<AgyUsage> {
     while (Date.now() - t0 < 25_000) {
       await new Promise((r) => setTimeout(r, 300));
       const text = stripAnsi(raw);
-      if (AGY_ONBOARDING.test(text)) { setup = true; break; }
+      // Màn hình làm quen (bảng màu, điều khoản, chia sẻ dữ liệu) nhận theo cấu trúc: hãng đổi lời thì vẫn không gõ
+      // "/usage" rồi Enter vào một câu hỏi của người dùng.
+      const signIn = /sign in|signing in/i.test(text.slice(-400));
+      if (!asked && !signIn && asksUser(screenOf(raw))) { setup = true; break; }
       // Chỉ gõ /usage khi đã thấy ô nhập của phiên chat và màn hình đứng yên.
-      if (!asked && Date.now() - last > 1500 && Date.now() - t0 > 2500 && !/sign in|signing in/i.test(text.slice(-400))) {
+      if (!asked && Date.now() - last > 1500 && Date.now() - t0 > 2500 && !signIn) {
         // Gõ lệnh rồi mới Enter (gõ liền một lần có thể bị coi là dán, Enter không được nhận).
         p.write("/usage"); await new Promise((r) => setTimeout(r, 400)); p.write("\r"); asked = true; last = Date.now(); continue;
       }

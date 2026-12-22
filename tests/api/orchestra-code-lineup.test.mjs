@@ -26,10 +26,11 @@ for (const f of fs.readdirSync("tools/mock-cli")) {
 fs.writeFileSync(path.join(BIN, "mock-cli.json"), JSON.stringify({ base: "http://127.0.0.1:9" }));
 
 const M = await loadTs(["server/orchestra/lineup", "orchestra/index", "server/orchestra/assign",
-  "server/orchestra/engine", "ai/subs", "ai/cli_auth", "authstore", "server/codemodels"]);
+  "server/orchestra/engine", "ai/subs", "ai/cli_auth", "authstore", "server/codemodels",
+  "agentturn"]);
 const LU = M["server/orchestra/lineup"], O = M["orchestra/index"], AS = M["server/orchestra/assign"];
 const E = M["server/orchestra/engine"], S = M["ai/subs"], A = M["ai/cli_auth"], AU = M.authstore;
-const CM = M["server/codemodels"];
+const CM = M["server/codemodels"], AT = M.agentturn;
 const J = (x) => JSON.stringify(x);
 
 // Khóa API của máy chủ: Claude (chỉ model thường) và OpenAI (có model riêng cho code).
@@ -95,6 +96,26 @@ const tasks = [tk("api", ["code"]), tk("test", ["code", "reason"]), tk("doc", ["
 const pa = AS.assign(tasks, [["api", "test", "doc"]], ta.members, ta.team, "code");
 ok(Object.values(pa).every((p) => isCoding(p.model) && p.alt.every(isCoding)),
   "A: mọi nhánh (cả dự phòng) giao cho agent / model viết code", pa);
+
+console.log("2a. Tự động chọn model nhỏ rồi chia nhóm: trưởng nhóm đủ sức dẫn và chạy lượt");
+{
+  const msgs = [{ role: "user", content: "sửa lỗi chính tả trong README" }];
+  const auto = await AT.pickAgentModel(ua, "auto", msgs, "auto", 0, { code: true });
+  const hand = await AT.pickAgentModel(ua, "sub-claude/haiku", msgs, "auto", 0, { code: true });
+  ok(auto.auto === true && !hand.auto && hand.model === "sub-claude/haiku", "biết lượt nào do Tự động chọn model",
+    { auto, hand });
+  const members = la.map((k) => O.memberOf(ua, k)), at = (lock) => AS.pickTeam(members, hand.model, lock,
+    { surface: "code", level: 2 }).boss;
+  const boss = at(false);
+  ok(at(true) === hand.model && boss === "sub-claude/opus", "chọn tay thì giữ model đó, Tự động thì Opus dẫn", boss);
+  const led2 = await AT.leadPick(ua, { ...hand, auto: true }, boss);
+  ok(led2.model === boss && led2.plan && led2.auto && led2.effort === hand.effort, "lượt chạy bằng trưởng nhóm", led2);
+  const warn = console.warn, notes = [];
+  console.warn = (...a) => { notes.push(a.join(" ")); };
+  const kept = await AT.leadPick(ua, hand, "gone/model-x");
+  console.warn = warn;
+  ok(kept === hand && notes.length === 1, "trưởng nhóm không còn dùng được: giữ model cũ, có ghi nhật ký", notes);
+}
 
 console.log("2b. Máy chủ không có model riêng cho code: B dùng model thường của Claude, A vẫn Claude Code");
 AU.db().prepare("DELETE FROM api_providers WHERE id = 'openai'").run();

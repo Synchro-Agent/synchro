@@ -167,12 +167,15 @@ async function probe(cli: Cli, scope: string, bin: string): Promise<Pick<Status,
   // agy không có lệnh status: `agy models` liệt kê model khi đã đăng nhập, ngược lại nhắc đăng nhập.
   const r = await runCli(bin, ["models"], { env, cwd, timeoutMs: 30_000 });
   const out = stripAnsi(r.stdout + r.stderr);
-  const signedOut = /(?:sign|log)[ -]?in\b|not (?:signed|logged) in|login method|authentication required/i;
-  if (r.code !== 0 || signedOut.test(out)) return { loggedIn: false, method: null };
+  if (r.code !== 0 || agySignedOut(out)) return { loggedIn: false, method: null };
   // Mỗi dòng "mã<TAB>Tên"; bỏ dòng "Fetching available models..." và các dòng thông báo.
   const models = out.split("\n").map((l) => l.trim()).filter((l) => /^[a-z][\w.-]*(\t|$)/i.test(l) && !/^(fetching|error|warning|please)\b/i.test(l) && l.length < 160);
   return { loggedIn: true, method: "google", models };
 }
+
+/** Đầu ra `agy models` nhắc đăng nhập thay vì liệt kê model. */
+export const agySignedOut = (out: string) =>
+  /(?:sign|log)[ -]?in\b|not (?:signed|logged) in|login method|authentication required/i.test(out);
 
 /** Đầu ra `grok models`: đã đăng nhập gói chưa, tên gói (khi CLI ghi rõ, vd. SuperGrok) và mã các model (model mặc định trước). */
 export function grokModels(out: string): { loggedIn: boolean; plan: string | null; models: string[] } {
@@ -363,36 +366,58 @@ function failText(p: Pending, sentence?: string): string {
   return sentence ?? `${what} ${RETRY}; nếu vẫn vậy, hãy báo quản trị viên kiểm tra ${via} trên máy chủ.`;
 }
 
-const TICK_MS = 300, PRESS_AGAIN_MS = 3000, MAX_PRESS = 4;
+const TICK_MS = 300, WAIT_MS = 3000, MAX_ARROWS = 4, MAX_NUDGES = 2;
+// Link nằm ngay cuối đầu ra: có thể CLI còn in tiếp phần sau, chờ thêm rồi mới đưa cho người dùng.
+const LINK_SETTLE = 5;
+/** Màn hình đã thấy: con trỏ ở mục nào, đã gõ mấy phím mũi tên từ lúc nó ở đó, CLI có làm theo phím không. */
+type Seen = { cur?: number; n: number; time: number; reads: boolean; entered: boolean };
 /**
  * agy: đi qua các menu chọn cách đăng nhập tới khi có link. Chỉ bấm khi màn hình đã đứng yên hai nhịp (đã vẽ xong).
- * Mỗi màn hình bấm một lần; vài giây sau mà vẫn y nguyên thì bấm lại, vì phím gõ lúc CLI chưa đọc bàn phím bị bỏ mất.
+ * Mỗi màn hình chỉ nhận MỘT phím Enter: phím bấm lại nằm chờ trong bộ đệm của terminal, và nếu CLI đã nhận phím đầu mà
+ * chưa kịp vẽ (mạng chậm) thì phím thừa trả lời luôn màn hình kế tiếp, có khi là điều khoản. Phím gõ lúc CLI chưa đọc
+ * bàn phím lại bị mất, nên trước khi Enter phải thấy con trỏ đi theo phím mũi tên; phím mũi tên thì gõ lại được vì nó
+ * không chọn gì.
  */
 function walkMenus(p: Pending) {
-  const sent = new Map<string, { n: number; at: string; time: number }>();
-  let last = "", still = 0, url = "";
+  const menus = new Map<string, Seen>();
+  let last = "", still = 0, url = "", same = 0;
   const timer = setInterval(() => {
-    if (p.st.state !== "starting") { clearInterval(timer); return; }
+    // Có link rồi vẫn theo dõi tới lúc dán mã: CLI in nốt phần sau thì sửa lại link, link cụt mở ra trang lỗi.
+    if (p.st.state !== "starting" && p.st.state !== "open_url") { clearInterval(timer); return; }
     const screen = screenOf(p.raw), link = pickUrl("agy", linkText(p.raw, screen));
     if (link) {
-      // Đầu ra tới theo từng khúc: chỉ nhận link khi hai nhịp liền thấy y như nhau, không đưa link mới in được một nửa.
-      if (link === url) update(p, { url, state: "open_url" });
+      same = link === url ? same + 1 : 0;
       url = link;
+      const tail = stripAnsi(p.raw).trimEnd().endsWith(link.slice(-12));
+      if (same >= (tail ? LINK_SETTLE : 1) && p.st.url !== url) update(p, { url, state: "open_url" });
       return;
     }
+    if (p.st.state !== "starting") return;
     const step = loginStep(screen);
     still = step && step.at === last ? still + 1 : 0;
     last = step?.at ?? "";
     if (!step || !still) return;
     if (step.key === null) {
-      if (still * TICK_MS >= PRESS_AGAIN_MS) finish(p, false, ASKS_YOU);
+      if (still * TICK_MS >= WAIT_MS) finish(p, false, ASKS_YOU);
       return;
     }
-    // Enter tính theo màn hình: đã bấm mà bên dưới menu có thêm chữ ("Signing in…") là CLI đã nhận, không bấm nữa.
-    const id = step.key === "\r" ? step.id : step.at, old = sent.get(id);
-    if (old && (old.at !== step.at || old.n >= MAX_PRESS || Date.now() - old.time < PRESS_AGAIN_MS)) return;
-    sent.set(id, { n: (old?.n ?? 0) + 1, at: step.at, time: Date.now() });
-    p.proc.write(step.key);
+    const s = menus.get(step.id) ?? { cur: step.cur, n: 0, time: 0, reads: false, entered: false };
+    menus.set(step.id, s);
+    if (s.entered) return;
+    if (s.cur !== step.cur) Object.assign(s, { cur: step.cur, n: 0, time: 0, reads: true });
+    const enter = step.key === "\r";
+    if (s.n && Date.now() - s.time < WAIT_MS) return;
+    // Con trỏ không đi theo dù đã thử: menu này không dùng phím mũi tên, vẫn Enter đúng một lần.
+    if (enter && (s.reads || !step.nudge || s.n >= MAX_NUDGES)) {
+      s.entered = true;
+      p.proc.write("\r");
+      return;
+    }
+    if (!enter && s.n >= MAX_ARROWS) return;
+    s.n++;
+    s.time = Date.now();
+    // Lần thử sau đi ngược lại: nếu CLI chỉ chậm chứ không bỏ phím nào, hai phím triệt tiêu nhau và Enter vẫn đúng mục.
+    p.proc.write(!enter ? step.key : s.n === 1 ? step.nudge! : step.nudge === "\x1b[B" ? "\x1b[A" : "\x1b[B");
   }, TICK_MS);
 }
 
@@ -481,7 +506,8 @@ export async function startLogin(cli: Cli, scope: string, method: Method = null)
 /** Chữ CLI đã in, che khóa và mã người dùng dán (terminal in lại mã đó). Dán mã rồi thì chỉ phần in ra từ lúc ấy. */
 function output(p: Pending) {
   const raw = p.pastedAt >= 0 ? p.raw.slice(p.pastedAt) : p.raw;
-  let s = stripAnsi(raw + p.proc.stderr());
+  // agy vẽ lại menu bằng cách dời con trỏ: nối các chữ đã in thì câu lỗi dính vào đuôi menu. Đọc đúng như trên màn hình.
+  let s = (p.cli === "agy" ? `${screenOf(raw).join("\n")}\n` : stripAnsi(raw)) + stripAnsi(p.proc.stderr());
   for (const h of p.hide) s = s.split(h).join("[đã che]");
   return redact(s);
 }

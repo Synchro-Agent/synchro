@@ -19,7 +19,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import { DATA_DIR, db, getSetting, getUser, isAdmin, isOwner, setSetting, type UserRow } from "../authstore";
-import { engineEnvReady, forget, scopeDir } from "./cli_auth";
+import { agySignedOut, engineEnvReady, forget, scopeDir } from "./cli_auth";
 import { retireAll } from "./cli_pool";
 import { retireCodexServers } from "./codex_server";
 import { AGY_INSTALLER, basePath, binDir, CLIS, type Cli, engineHome, GROK_INSTALLER, NPM_PKG, runCli, stripAnsi } from "./cli_runtime";
@@ -261,7 +261,7 @@ async function loginCheck(cli: Cli, bin: string, u: UserRow): Promise<Login> {
   }
   if (cli === "codex") return { sane: /logged in/i.test(out), loggedIn: r.code === 0 && /logged in/i.test(out) && !/not logged in/i.test(out), detail };
   if (cli === "grok") return { sane: /logged in|not authenticated|log in|sign in/i.test(out), loggedIn: /You are logged in with/i.test(out) && !/not authenticated/i.test(out), detail };
-  const signIn = /sign in|not signed in|authentication required/i.test(out);
+  const signIn = agySignedOut(out);
   return { sane: r.code === 0 || signIn, loggedIn: r.code === 0 && !signIn, detail };
 }
 /** Đạt khi: --version chạy, lệnh xem đăng nhập trả lời bình thường, và tài khoản đang đăng nhập được bằng bản cũ thì bản mới cũng vậy. */
