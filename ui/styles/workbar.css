@@ -29,11 +29,19 @@ html body .workbar>.prod-btn.gone{display:none;opacity:0;transition-duration:var
   html body .workbar .wb-text.prod-btn{display:none}
   html body .workbar .wb-text.code-btn{flex:none;white-space:nowrap}
 }
-/* Chia sẻ: máy tính ghi chữ, không icon; điện thoại chỉ còn icon liên kết trong nút tròn cùng cỡ nút icon, tên đoạn
-   chat có thêm ~40px (trước đây chỉ còn "Làm …"). */
-.workbar .wb-text.share-btn>svg{display:none}
+/* Màn hẹp: các nút của đoạn chat dồn vào menu Tùy chọn; mục .wb-over chỉ hiện khi nút tương ứng đang ẩn. Khung bên
+   đang mở trên máy tính bảng: Danh sách việc và Tệp ở lại để bấm lần nữa là đóng, chỉ Chia sẻ vào menu. */
+.workbar .wb-menu{position:relative;flex:none;display:flex;overflow:visible}
+.workbar .wb-over{display:none}
 @media (max-width:600px){
-  html body .workbar .wb-text.share-btn{flex:none;width:var(--ds-h);padding:0;justify-content:center}
-  html body .workbar .wb-text.share-btn>svg{display:block}
-  html body .workbar .wb-text.share-btn .wb-tx{display:none}
+  html body .workbar :is(.wb-roomy,.share-btn){display:none}
+  .workbar .menu-item.wb-over{display:flex}
+  .workbar hr.wb-over{display:block}
 }
+@media (min-width:761px) and (max-width:1023px){
+  .main.has-art .workbar .wb-text.share-btn{display:none}
+  .main.has-art .workbar .menu-item.wb-over-share{display:flex}
+  .main.has-art .workbar hr.wb-over-share{display:block}
+}
+/* Danh sách việc / Tệp (ui/sessionpanel.tsx): khung bên hẹp hơn khung xem trước. */
+.main.has-list{--art-w:360px}

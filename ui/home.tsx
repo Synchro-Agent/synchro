@@ -51,6 +51,7 @@ import { attachRun, callLLM, olderDigest, cancelRun, LLMError, setActiveEffort, 
 import { useBrainSync } from "./brainsync";
 import { countRender } from "./perfmark";
 import { resetUi, sameFields, selectChatMeta, selectCurChat, selectNeedKey, useChatState, useChatStore, useChats, usePanelUi, useSideUi } from "./chatstore.client";
+import type { ChatMeta } from "./chatstore.client";
 import { useEvent } from "./useevent";
 import { FLOATING, useClickAway } from "./clickaway";
 import { useBackdrop, useBoot, useDragDrop, usePageSetup, useShortcuts } from "./homehooks";
@@ -60,7 +61,9 @@ import { slashQuery, useSlashKit, type SlashCmd } from "./desktop/slash";
 import type { Composed } from "./desktop/compose";
 import type { CodeItem, Say, View } from "./hometypes";
 import { Sidebar, SpeechFold, useTagsAll, type SideActs } from "./Sidebar";
-import { ChatThread, openLastProduct, stickToBottom, useLiveArtFollow, type BrwState, type ThreadActs } from "./Thread";
+import {
+  ChatThread, openLastProduct, stickToBottom, togglePanel, useLiveArtFollow, type BrwState, type ThreadActs,
+} from "./Thread";
 
 
 // Tên tạm khi vừa tạo đoạn chat (trước khi model đặt tên theo nội dung): theo sản phẩm / chủ đề của tin đầu, bỏ câu
@@ -1832,8 +1835,9 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     document.title = `${n ? `(${n}) ` : ""}${tabName ? `${tabName} · ` : ""}Synchro`;
   }, [needYou.size, tabName]);
   // Khung bên cạnh đoạn chat (artifact, tệp, trình duyệt) nằm ở usePanelUi: khung đoạn chat (Thread.tsx) vẽ và báo lại khung nào đang mở.
-  const { setArtSel, setFileSel, setBrwFor, setBrwPrefer, setArtFull } = usePanelUi.getState();
+  const { setArtSel, setFileSel, setBrwFor, setListFor, setBrwPrefer, setArtFull } = usePanelUi.getState();
   const panel = usePanelUi((s) => s.panel), prodN = usePanelUi((s) => s.prodN), artFull = usePanelUi((s) => s.artFull), brwFor = usePanelUi((s) => s.brwFor);
+  const tasksOn = usePanelUi((s) => s.tasksOn);
   // Trình duyệt cạnh đoạn chat (như khung trình duyệt của Synchro Code): nút quả địa cầu ở đầu mọi đoạn chat mở / đóng khung;
   // khung tự mở khi Synchro bắt đầu dùng trình duyệt (của Synchro, hoặc Chrome của bạn qua tiện ích), và đoạn chat đó được đánh
   // dấu (chấm trên nút quả địa cầu). brwFor: đoạn chat đang mở khung.
@@ -1854,19 +1858,22 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     setChats((cs) => cs.map((c) => (c.id === chatId && !c.browser ? { ...c, browser: true } : c)));
     // Câu trả lời đang chạy ở nền (người dùng xem đoạn chat khác): không đóng khung đang mở của họ; quay lại thì mở bằng nút trình duyệt.
     if (chatId !== curRef.current) return;
-    setArtSel(null); setFileSel(null); setBrwFor(chatId);
+    setArtSel(null); setFileSel(null); setListFor(null); setBrwFor(chatId);
   };
   const brwOk = !!(brw?.available || brw?.ext?.allowed);
   const panelOpen = view === "chat" && panel !== null;
   const brwShow = view === "chat" && panel === "brw";
-  useEffect(() => { if (!panelOpen) setArtFull(false); }, [panelOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const listOpen = panelOpen && (panel === "tasks" || panel === "files");
+  // Danh sách việc / tệp không có nút mở rộng: mở nó từ khung đang mở hết cột chat thì về bề rộng của danh sách.
+  useEffect(() => { if (!panelOpen || listOpen) setArtFull(false); }, [panelOpen, listOpen, setArtFull]);
   // Laptop: khung xem mở cạnh chat thì ô soạn tin từng bị ép còn vài chục px. Tự thu bảng đoạn chat (thanh điều hướng vẫn còn) cho đủ chỗ, đóng khung thì mở lại.
   const sideAuto = useRef(false);
   useEffect(() => {
     if (narrow()) return;
-    if (panelOpen && open && window.innerWidth < 1360) { sideAuto.current = true; setOpen(false); }
+    // Danh sách việc / tệp chỉ rộng 360px: từ 1200px vẫn đủ chỗ cho bảng đoạn chat.
+    if (panelOpen && open && window.innerWidth < (listOpen ? 1200 : 1360)) { sideAuto.current = true; setOpen(false); }
     else if (!panelOpen && sideAuto.current) { sideAuto.current = false; setOpen(true); }
-  }, [panelOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [panelOpen, listOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Theo từng đoạn chat: mã lượt chạy ở máy chủ, và số thế hệ của lần theo dõi hiện tại (Dừng hay chạy lại thì số cũ hết hiệu lực,
   // mọi cập nhật đến muộn của lần trước bị bỏ qua).
@@ -2789,6 +2796,45 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const inDesk = useDesk();
   // Code, Speech và Bộ não tự vẽ đầu trang của chúng, không có thanh trên chung.
   const hasTop = view !== "code" && view !== "speech" && view !== "brain";
+  const titleMenu = useSideUi((st) => st.titleMenu), pickTag = useSideUi((st) => st.pickTag);
+  const { setTitleMenu, setPickTag, setChatMenu, setRenaming } = useSideUi.getState();
+  const toggleChatMenu = (at: "title" | "more") => {
+    setTitleMenu(titleMenu === at ? false : at); setPickTag(false); setChatMenu(null);
+  };
+  // Menu của đoạn chat: cùng các mục ở tên trên thanh trên và ở nút Tùy chọn của thanh công cụ. Ở nút Tùy chọn có thêm
+  // các nút mà màn hẹp không đủ chỗ (.wb-over, workbar.css chỉ hiện khi nút tương ứng đang ẩn).
+  const chatMenuOf = (at: "title" | "more", c: ChatMeta) => {
+    const go = (f: () => void) => () => { setTitleMenu(false); f(); };
+    return (
+      <Menu open={titleMenu === at} className="down"
+        style={{ top: 36, [at === "title" ? "left" : "right"]: 0, width: pickTag ? 240 : 200 }}>
+        {pickTag ? <TagPicker tags={cleanTags(c.tags)} all={tagsAll} onChange={(t) => setChatTags(c.id, t)}
+          onBack={() => setPickTag(false)} /> : <>
+          {at === "more" && <>
+            <button className="menu-item wb-over" onClick={go(() => togglePanel(c.id, "tasks"))}>
+              <I.ListChecks />Danh sách việc</button>
+            <button className="menu-item wb-over" onClick={go(() => togglePanel(c.id, "files"))}>
+              <I.Folder />Tệp trong đoạn chat</button>
+            {prodN > 0 && <button className="menu-item wb-over" onClick={go(openLastProduct)}>
+              <I.Eye />Sản phẩm<span className="sc">{prodN}</span></button>}
+            <button className="menu-item wb-over wb-over-share" onClick={go(() => setModal("share"))}>
+              <I.Icon name="Connect" />Chia sẻ</button>
+            <hr className="wb-over wb-over-share" />
+          </>}
+          <button className="menu-item" onClick={go(() => togglePin(c.id))}>
+            <I.M icon={c.pinned ? "PinOff" : "Pin"} />{c.pinned ? "Bỏ ghim" : "Ghim"}</button>
+          <button className="menu-item" onClick={go(() => { setRenaming(c.id); setOpen(true); })}>
+            <I.Pencil />Đổi tên</button>
+          <button className="menu-item" onClick={() => setPickTag(true)}><I.Icon name="Tag" />Gắn thẻ{c.tags?.length
+            ? <span className="sc tag-n">{c.tags.length}</span>
+            : <span className="sc"><I.ChevronR size={16} /></span>}</button>
+          <button className="menu-item" onClick={go(() => autoTitle(c.id, true))}><I.Sparkle />Đặt tên tự động</button>
+          <hr />
+          <button className="menu-item del" onClick={go(() => setDelId(c.id))}><I.Trash />Xóa</button>
+        </>}
+      </Menu>
+    );
+  };
   // Một thanh công cụ cho mọi thanh trên (chung, Code, Speech, Bộ não), luôn ở cuối thanh: nút của trang chỉ có ở
   // thanh trên chung, khung của máy Mac chỉ có trong app (ui/workbar.tsx).
   const pageTools: PageTools = {
@@ -2798,9 +2844,14 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       say(incog ? "Đã tắt chế độ ẩn danh" : "Chế độ ẩn danh: không lưu vào lịch sử, không vào Bộ não");
     } } : undefined,
     products: view === "chat" && prodN > 0 ? { n: prodN, open: () => openLastProduct(), hidden: panelOpen } : undefined,
-    browser: view === "chat" && meta && brwOk ? { open: brwShow, used: !!meta.browser, toggle: () => {
-      setArtSel(null); setFileSel(null); setBrwFor(brwShow ? null : meta.id);
-    } } : undefined,
+    browser: view === "chat" && meta && brwOk ? { open: brwShow, used: !!meta.browser,
+      toggle: () => togglePanel(meta.id, "brw") } : undefined,
+    tasks: view === "chat" && meta ? { open: panelOpen && panel === "tasks", on: tasksOn,
+      toggle: () => togglePanel(meta.id, "tasks") } : undefined,
+    files: view === "chat" && meta ? { open: panelOpen && panel === "files",
+      toggle: () => togglePanel(meta.id, "files") } : undefined,
+    more: view === "chat" && meta ? { open: titleMenu === "more", toggle: () => toggleChatMenu("more"),
+      menu: chatMenuOf("more", meta) } : undefined,
     share: view === "chat" ? () => setModal("share") : undefined,
     code: me && me.perms.features.code !== false ? () => toCode() : undefined,
   };
@@ -2916,10 +2967,18 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     confirm: setGc, say, stop: (id) => stop(true, id),
     forget: (ids) => { dropQueued(ids); chatSync.forget("chat", ids); },
   };
+  // Mở nơi một việc đang chạy (khung Danh sách việc): đoạn chat, phiên Levitate hay Autopilot.
+  const openWhere = (where: string) => {
+    if (where.startsWith("autopilot:")) { setView("autopilot"); return; }
+    if (where.startsWith("code:")) { toCode(Number(where.slice(5)) || null); return; }
+    const c = chatsRef.current.find((x) => String(x.id) === where);
+    if (c) { setCur(c.id); setView("chat"); } else say("Đoạn chat này không còn nữa");
+  };
   const threadHx = useRef<ThreadActs>(null!);
   threadHx.current = {
     say, fm, openPlugins, openProviders: () => { setSettingsTab("Providers"); setModal("settings"); }, send: (t) => send(t), copy, speak, like, retry, switchModel, fork, resend,
     stop: () => stop(), undoLost, approvalDone: (a) => { approvalRef.current?.resolve(a); setApproval(null); }, runCritic, applyFix, restyle,
+    openWhere,
   };
   const altModels = models.providers.flatMap((p) => p.models).filter((x) => allowsModel(models.allowed, x.key)).length > 1;
   // Khối soạn tin ở đáy đoạn chat: phần tử dựng ở đây (chế độ studio, tin chờ gửi, ô soạn tin, dòng ghi chú) và chỉ dựng lại khi chính các giá trị
@@ -2936,8 +2995,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     <div className="disclaimer dock-note"><span>Synchro là AI và có thể mắc lỗi. Vui lòng kiểm tra kỹ các câu trả lời.</span><ModelPicker model={model} setModel={setModel} /><UsageRing model={model} onDetails={() => { setSettingsTab("Usage"); setModal("settings"); }} /></div>
   </>), [chatId, studio, queuedLater, composerProps, dockMixer, model, langVer]); // eslint-disable-line react-hooks/exhaustive-deps
   // Menu tiêu đề đoạn chat (thanh trên cùng): trạng thái chung với thanh bên (Gắn thẻ, Đổi tên ngay trên dòng ở thanh bên).
-  const titleMenu = useSideUi((st) => st.titleMenu), pickTag = useSideUi((st) => st.pickTag);
-  const { setTitleMenu, setPickTag, setChatMenu, setRenaming } = useSideUi.getState();
   const tagsAll = useTagsAll();
 
   // Chưa biết đã đăng nhập chưa: người đã đăng nhập lần trước thấy ngay khung app (html[data-sess], layout.tsx), người mới thấy nền trống rồi tới màn hình đăng nhập.
@@ -3070,7 +3127,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
         aria-hidden />}
 
       <main id="main" tabIndex={-1} inert={drawer}
-        className={`main ${panelOpen ? `has-art ${artFull ? "art-full" : ""}` : ""}`}>
+        className={`main${panelOpen ? ` has-art${listOpen ? " has-list" : artFull ? " art-full" : ""}` : ""}`}>
         <div className="sr-only" role="status" aria-live="polite" data-notr>{sayAt}</div>
         {hasTop && <div className="topbar">
           <div className="left">
@@ -3078,20 +3135,14 @@ export default function Home({ boot }: { boot?: BootData | null }) {
             {!open && <SideToggle onClick={() => setOpen(true)} />}
             {view === "chat" && meta && (
               <div className="title-wrap" style={{ position: "relative" }}>
-                <button className="sel" style={{ fontSize: 14 }} aria-haspopup="menu" aria-expanded={titleMenu} onClick={() => { setTitleMenu(!titleMenu); setPickTag(false); setChatMenu(null); }}><span className="sel-t" data-notr>{meta.title}</span><I.Chevron size={14} /></button>
-                  <Menu open={!!(titleMenu)} className="down" style={{ top: 36, left: 0, width: pickTag ? 240 : 200 }}>
-                    {pickTag && titleMenu ? <TagPicker tags={cleanTags(meta.tags)} all={tagsAll} onChange={(t) => setChatTags(meta.id, t)} onBack={() => setPickTag(false)} /> : <>
-                    <button className="menu-item" onClick={() => { togglePin(meta.id); setTitleMenu(false); }}>{meta.pinned ? <I.M icon="PinOff" /> : <I.M icon="Pin" />}{meta.pinned ? "Bỏ ghim" : "Ghim"}</button>
-                    <button className="menu-item" onClick={() => { setRenaming(meta.id); setOpen(true); setTitleMenu(false); }}><I.Pencil />Đổi tên</button>
-                    <button className="menu-item" onClick={() => setPickTag(true)}><I.Icon name="Tag" />Gắn thẻ{meta.tags?.length ? <span className="sc tag-n">{meta.tags.length}</span> : <span className="sc"><I.ChevronR size={16} /></span>}</button>
-                    <button className="menu-item" onClick={() => { setTitleMenu(false); autoTitle(meta.id, true); }}><I.Sparkle />Đặt tên tự động</button>
-                    <hr />
-                    <button className="menu-item del" onClick={() => { setDelId(meta.id); setTitleMenu(false); }}><I.Trash />Xóa</button>
-                    </>}
-                  </Menu>
+                <button className="sel" style={{ fontSize: 14 }} aria-haspopup="menu"
+                  aria-expanded={titleMenu === "title"} onClick={() => toggleChatMenu("title")}>
+                  <span className="sel-t" data-notr>{meta.title}</span><I.Chevron size={14} /></button>
+                {chatMenuOf("title", meta)}
               </div>
             )}
-            {view === "chat" && meta ? <TagChips tags={cleanTags(meta.tags)} onPick={filterTag} onOpen={() => { setChatMenu(null); setTitleMenu(true); setPickTag(true); }} /> : null}
+            {view === "chat" && meta ? <TagChips tags={cleanTags(meta.tags)} onPick={filterTag}
+              onOpen={() => { setChatMenu(null); setTitleMenu("title"); setPickTag(true); }} /> : null}
           </div>
           {(view === "new" || view === "chat") && pill}
           <div className="right">

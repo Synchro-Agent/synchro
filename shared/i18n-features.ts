@@ -1,5 +1,16 @@
 // Bản dịch cho Dự án, Autopilot, Giọng nói, Kho kỹ năng, Cài đặt và Synchro Code (bổ sung vào i18n-dict.ts).
 export const FX_VI2EN: Record<string, string> = {
+  // Thanh công cụ của đoạn chat: khung Danh sách việc, khung Tệp, menu Tùy chọn.
+  "Tệp trong đoạn chat": "Files in this chat", "Tùy chọn đoạn chat": "Chat options",
+  "Chưa có việc nào": "No tasks yet",
+  "Khi Synchro chia một yêu cầu thành nhiều bước, tiến độ của từng bước hiện ở đây.":
+    "When Synchro splits a request into steps, the progress of each step shows here.",
+  "Đoạn chat này": "This chat", "Đang chạy nơi khác": "Running elsewhere", "Vừa xong ‹việc›": "Just finished",
+  "Đoạn chat ‹nơi chạy›": "Chat", "Đoạn chat chưa có tệp": "No files in this chat",
+  "Tệp bạn gửi và tệp Synchro tạo trong đoạn chat này sẽ hiện ở đây.":
+    "Files you send and files Synchro creates in this chat show here.",
+  "Synchro đã tạo": "Made by Synchro", "Bạn đã gửi": "Sent by you",
+  "Đoạn chat này không còn nữa": "This chat no longer exists",
   "Tin này chưa được gửi vì trang đóng khi tệp còn đang tải lên. Hãy đính kèm lại tệp rồi gửi.":
     "This message was not sent because the page closed while a file was still uploading. " +
     "Attach the file again and send.",

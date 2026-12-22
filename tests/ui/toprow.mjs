@@ -43,7 +43,7 @@ const PILL = `(() => {
     hits: others.filter((e) => hit(e.getBoundingClientRect())).map((e) => e.className || e.tagName) };
 })()`;
 // Nút của trang trên thanh công cụ (ngoài khung của máy Mac) theo chế độ: web và app phải như nhau.
-const PAGE_ITEMS = new Set(["incognito", "products", "browser", "share"]);
+const PAGE_ITEMS = new Set(["incognito", "products", "tasks", "browser", "chat-files", "more", "share"]);
 const pageItems = {};
 
 const { cookie } = await login(B);

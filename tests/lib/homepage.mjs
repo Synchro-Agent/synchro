@@ -29,7 +29,9 @@ async function fakeServer(dir) {
   const user = A.createUser({ email: "an@x.test", name: "An", verified: true });
   const own = A.publicUser(A.getUser(user.id));
   const me = { ...own, needsProfile: false, profile: { ...own.profile, fullName: "An", instructions: "" } };
-  const S = { runs: [], uploads: [], asks: [], files: new Map(), holdUploads: false, contextError: "", lang: "vi" };
+  const S = { runs: [], uploads: [], asks: [], files: new Map(), holdUploads: false, contextError: "", lang: "vi",
+    // Nhóm Orchestra của tài khoản (/api/orchestra) và trình duyệt của Synchro (/api/browser).
+    flows: [], browser: { available: false } };
   const frame = (event, data, id) => `${id !== undefined ? `id: ${id}\n` : ""}event: ${event}\ndata: ${s(data)}\n\n`;
   const startRun = (body) => {
     const r = {
@@ -82,6 +84,8 @@ async function fakeServer(dir) {
     if (/json/.test(q.headers["content-type"] ?? "") && raw.length) j = JSON.parse(raw.toString("utf8"));
     if (p === "/api/auth/me") return { user: me, providers: {}, signupOpen: true, speechReady: false };
     if (p === "/api/models") return S.models;
+    if (p === "/api/orchestra") return { flows: S.flows };
+    if (p === "/api/browser") return S.browser;
     if (p === "/api/caps") return { caps: { art: true, crit: false, ai: true }, admin: false };
     if (p === "/api/chats" && m === "GET") {
       const keys = u.searchParams.get("keys");

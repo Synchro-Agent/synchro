@@ -22,6 +22,12 @@ export type PageTools = {
   incognito?: { on: boolean; toggle(): void };
   /** Sản phẩm của đoạn chat (artifact, tệp…): mở cái gần nhất. hidden: khung bên phải đang mở, nút mờ đi rồi ẩn. */
   products?: { n: number; open(): void; hidden?: boolean };
+  /** Danh sách việc của đoạn chat; on: có việc nhiều bước đang chạy. */
+  tasks?: { open: boolean; on: boolean; toggle(): void };
+  /** Tệp của đoạn chat: bạn đã gửi và Synchro tạo. */
+  files?: { open: boolean; toggle(): void };
+  /** Các mục còn lại của đoạn chat (đổi tên, ghim, thẻ, xóa); điện thoại có thêm các nút không đủ chỗ. */
+  more?: { open: boolean; toggle(): void; menu: React.ReactNode };
   /** Trình duyệt của Synchro cạnh đoạn chat; used: Synchro đã dùng trình duyệt trong đoạn chat này. */
   browser?: { open: boolean; used: boolean; toggle(): void };
   share?: () => void;
@@ -53,6 +59,8 @@ export type WorkItem = {
   /** Chấm nhỏ ở góc nút (Synchro đã dùng trình duyệt). */
   dot?: (env: WorkEnv) => boolean;
   cls?: string;
+  /** Menu gắn dưới nút: nút báo trạng thái mở bằng aria-expanded thay cho aria-pressed. */
+  menu?: (env: WorkEnv) => React.ReactNode;
   run: (env: WorkEnv) => void;
 };
 
@@ -73,6 +81,14 @@ export const PAGE_ITEMS: WorkItem[] = [
     count: (e) => e.page.products?.n ?? 0,
     run: (e) => e.page.products?.open(),
   },
+  {
+    id: "tasks", group: "page", icon: "ListChecks", cls: "wb-roomy",
+    name: () => tr("Danh sách việc"),
+    available: (e) => !!e.page.tasks,
+    active: (e) => !!e.page.tasks?.open,
+    dot: (e) => !!e.page.tasks?.on,
+    run: (e) => e.page.tasks?.toggle(),
+  },
   // Trình duyệt của Synchro. Khung Xem trước của máy Mac (khi app có) dùng chung nút này, không thêm nút thứ hai.
   {
     id: "browser", group: "page", icon: "Globe", cls: "brw-btn",
@@ -82,9 +98,25 @@ export const PAGE_ITEMS: WorkItem[] = [
     dot: (e) => !!e.page.browser?.used,
     run: (e) => (e.page.browser ? e.page.browser.toggle() : e.desk?.togglePanel("preview")),
   },
+  // Mã "chat-files": "files" là khung tệp của máy Mac (ui/desktop/workmac.ts).
   {
-    // Điện thoại: chỉ còn icon liên kết (workbar.css), nhường chỗ cho tên đoạn chat ở hàng trên chật.
-    id: "share", group: "page", text: true, icon: "Connect", cls: "share-btn",
+    id: "chat-files", group: "page", icon: "Folder", cls: "wb-roomy",
+    name: () => tr("Tệp trong đoạn chat"),
+    available: (e) => !!e.page.files,
+    active: (e) => !!e.page.files?.open,
+    run: (e) => e.page.files?.toggle(),
+  },
+  {
+    id: "more", group: "page", icon: "Dots", cls: "wb-more",
+    name: () => tr("Tùy chọn đoạn chat"),
+    available: (e) => !!e.page.more,
+    active: (e) => !!e.page.more?.open,
+    menu: (e) => e.page.more?.menu,
+    run: (e) => e.page.more?.toggle(),
+  },
+  {
+    // Điện thoại: nằm trong menu Tùy chọn (workbar.css), nhường chỗ cho tên đoạn chat ở hàng trên chật.
+    id: "share", group: "page", text: true, cls: "share-btn",
     name: () => tr("Chia sẻ"),
     available: (e) => !!e.page.share,
     run: (e) => e.page.share?.(),
@@ -141,21 +173,27 @@ export function WorkBar({ page = {}, after = false }: { page?: PageTools; after?
         const sep = i > 0 ? list[i - 1].group !== x.group : after;
         const base = x.text ? "btn wb-text" : "icon-btn wb-btn";
         const gone = !!x.gone?.(env);
+        const menu = x.menu?.(env);
+        const btn = (
+          <button type="button"
+            className={`${base}${x.cls ? ` ${x.cls}` : ""}${on && !menu ? " on" : ""}${gone ? " gone" : ""}`}
+            aria-hidden={gone || undefined} tabIndex={gone ? -1 : undefined}
+            aria-label={!x.text || x.icon ? name : undefined}
+            aria-pressed={x.active && !menu ? on : undefined} aria-haspopup={menu ? "menu" : undefined}
+            aria-expanded={menu ? on : undefined}
+            aria-keyshortcuts={x.keys?.[1]} data-tip={x.text ? undefined : x.keys ? `${name}  ${x.keys[0]}` : name}
+            title={x.hint?.()} data-wb={x.id} onClick={() => x.run(env)}>
+            {x.icon && <I.Icon name={x.icon} size={x.text ? 15 : 17} />}
+            {x.text && <span className="wb-tx">{name}</span>}
+            {x.text && n > 0 && <span className="prod-n">{n}</span>}
+            {!x.text && n > 0 && <span className="wb-n">{n > 99 ? "99+" : n}</span>}
+            {x.dot?.(env) && <span className="brw-dot" aria-hidden />}
+          </button>
+        );
         return (
           <Fragment key={x.id}>
             {sep && <span className="wb-sep" aria-hidden />}
-            <button type="button"
-              className={`${base}${x.cls ? ` ${x.cls}` : ""}${on ? " on" : ""}${gone ? " gone" : ""}`}
-              aria-hidden={gone || undefined} tabIndex={gone ? -1 : undefined}
-              aria-label={!x.text || x.icon ? name : undefined} aria-pressed={x.active ? on : undefined}
-              aria-keyshortcuts={x.keys?.[1]} data-tip={x.text ? undefined : x.keys ? `${name}  ${x.keys[0]}` : name}
-              title={x.hint?.()} data-wb={x.id} onClick={() => x.run(env)}>
-              {x.icon && <I.Icon name={x.icon} size={x.text ? 15 : 17} />}
-              {x.text && <span className="wb-tx">{name}</span>}
-              {x.text && n > 0 && <span className="prod-n">{n}</span>}
-              {!x.text && n > 0 && <span className="wb-n">{n > 99 ? "99+" : n}</span>}
-              {x.dot?.(env) && <span className="brw-dot" aria-hidden />}
-            </button>
+            {menu ? <div className="title-wrap wb-menu">{btn}{menu}</div> : btn}
           </Fragment>
         );
       })}

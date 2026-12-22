@@ -60,6 +60,8 @@ const ArtifactPanel = lazyView(() => import("./artifactui").then((m) => m.Artifa
   const sub = a ? tr(artKindLabel(a)) : undefined;
   return <ArtPanelSkeleton title={a?.title} sub={sub} tabs={!!a && a.type !== "code"} expanded={p.expanded} acts={6} />;
 });
+const SessionPanel = lazyView(() => import("./sessionpanel").then((m) => m.SessionPanel),
+  <aside className="art-panel ses-panel" aria-hidden="true" />);
 const ProductSwitcher = lazyView(() => import("./filepreview").then((m) => m.ProductSwitcher), null);
 const ApprovalCard = lazyView(() => import("./connectorsui").then((m) => m.ApprovalCard), null);
 const SaveSkillChip = lazyView(() => import("./saveskill").then((m) => m.SaveSkillChip), null);
@@ -381,6 +383,18 @@ export const stickToBottom = () => { stick.current = true; };
 // Sản phẩm mới nhất của đoạn chat đang mở: nút "Sản phẩm" ở thanh trên (Home) mở nó.
 let lastProduct: (() => void) | null = null;
 export const openLastProduct = () => lastProduct?.();
+let hideLiveArt: (() => void) | null = null;
+/**
+ * Bật / tắt một khung của thanh công cụ (danh sách việc, danh sách tệp, trình duyệt) cho đoạn chat; mỗi lúc chỉ một
+ * khung mở. Khung artifact đang theo câu trả lời được đóng như bấm Đóng: bản mới không tự mở lại đè lên khung vừa chọn.
+ */
+export function togglePanel(chat: number, kind: "tasks" | "files" | "brw") {
+  const s = usePanelUi.getState(), on = s.panel === kind;
+  hideLiveArt?.();
+  s.setArtSel(null); s.setFileSel(null);
+  s.setBrwFor(!on && kind === "brw" ? chat : null);
+  s.setListFor(!on && kind !== "brw" ? { chat, kind } : null);
+}
 
 /** Các thao tác của Home mà khung đoạn chat gọi (lúc bấm, luôn là bản mới nhất). */
 export type ThreadActs = {
@@ -390,6 +404,7 @@ export type ThreadActs = {
   stop: () => void; undoLost: () => void; approvalDone: (a: ApprovalAnswer) => void;
   runCritic: (id: number, a: ArtBlock) => void; applyFix: (id: number, a: { ident: string; title: string; content: string }, f: Finding) => void;
   restyle: (id: number, a: { ident: string; title: string; content: string }, preset: string) => Promise<void>;
+  openWhere: (where: string) => void;
 };
 export type BrwState = { available: boolean; reason?: string; control?: boolean; ext?: { allowed: boolean; paired: boolean }; target?: "synchro" | "user" };
 
@@ -424,8 +439,9 @@ export const ChatThread = memo(function ChatThread({ busy, copied, speaking, mod
   const queued = useChatState((s) => s.queued);
   const { caps } = useCaps();
   const artSel = usePanelUi((s) => s.artSel), fileSel = usePanelUi((s) => s.fileSel), brwFor = usePanelUi((s) => s.brwFor);
+  const listFor = usePanelUi((s) => s.listFor);
   const artFull = usePanelUi((s) => s.artFull), brwPrefer = usePanelUi((s) => s.brwPrefer);
-  const { setArtSel, setFileSel, setBrwFor, setArtFull } = usePanelUi.getState();
+  const { setArtSel, setFileSel, setBrwFor, setListFor, setArtFull } = usePanelUi.getState();
   const x = () => hx.current!;
   const say = hx.current!.say;
   const arts = useMemo(() => artsOf(chat?.msgs, !!caps.art), [chat?.msgs, caps.art]);
@@ -445,7 +461,9 @@ export const ChatThread = memo(function ChatThread({ busy, copied, speaking, mod
   const brwOk = !!(brw?.available || brw?.ext?.allowed);
   const fileOpen = !!chat && fileSel?.chat === chat.id && !artOpen;
   const brwShow = !!chat && brwFor === chat.id && !artOpen && !fileOpen && brwOk;
-  const panel = artOpen ? "art" : fileOpen ? "file" : brwShow ? "brw" : null;
+  const list = !!chat && listFor?.chat === chat.id && !artOpen && !fileOpen && !brwShow ? listFor.kind : null;
+  const panel = artOpen ? "art" : fileOpen ? "file" : brwShow ? "brw" : list;
+  const tasksOn = inTurn && !!(tail?.orch || tail?.plan?.length);
   const openArt = (s: ArtSel) => { setFileSel(null); setArtSel(s); };
   const openFile = (f: OutFile) => { if (!chat) return; setArtSel(null); setFileSel({ chat: chat.id, file: f }); };
   // Mọi sản phẩm của đoạn chat (artifact bản mới nhất, tệp code đã tạo), để chuyển nhanh trong khung xem trước.
@@ -457,14 +475,22 @@ export const ChatThread = memo(function ChatThread({ busy, copied, speaking, mod
   // Báo cho Home trước khi vẽ ra màn hình: lớp has-art của <main> và khung vẽ cùng một khung hình. Gỡ khung (rời đoạn chat) thì không còn khung nào.
   useLayoutEffect(() => {
     const s = usePanelUi.getState();
-    if (s.panel !== panel || s.prodN !== products.length) usePanelUi.setState({ panel, prodN: products.length });
+    if (s.panel !== panel || s.prodN !== products.length || s.tasksOn !== tasksOn) {
+      usePanelUi.setState({ panel, prodN: products.length, tasksOn });
+    }
+    // Khung khác vừa mở thay danh sách: đóng khung đó thì về đoạn chat, danh sách không tự hiện lại.
+    if (panel && !list && s.listFor) s.setListFor(null);
   });
-  useLayoutEffect(() => () => { lastProduct = null; usePanelUi.setState({ panel: null, prodN: 0 }); }, []);
+  useLayoutEffect(() => () => {
+    lastProduct = null; hideLiveArt = null;
+    usePanelUi.setState({ panel: null, prodN: 0, tasksOn: false });
+  }, []);
   const activeProduct = artOpen && artSel ? `a:${artSel.ident}` : fileOpen && fileSel ? `f:${fileSel.file.id}` : "";
   const closeArt = () => {
     if (chat && liveArt) artDismissed = `${chat.id}-${lastIdx}-${liveArt.ident}`;
     setArtSel(null);
   };
+  hideLiveArt = closeArt;
   const threadRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   // Khoảng đệm cuối đoạn chat và nút "cuộn xuống" theo chiều cao thật của khối soạn tin (thẻ chế độ, tin chờ gửi xếp trên ô soạn):
@@ -586,7 +612,7 @@ export const ChatThread = memo(function ChatThread({ busy, copied, speaking, mod
       {showDown && (busy
         ? <button className="scroll-down gen" onClick={() => { stick.current = true; toBottom(); }} aria-label={tr("Cuộn xuống phần đang tạo")}><I.Chevron size={15} /><span>{tr("Đang tạo tiếp…")}</span></button>
         : <button className="scroll-down" onClick={() => { stick.current = true; toBottom(); }} aria-label="Cuộn xuống cuối"><I.Chevron size={16} /></button>)}
-      <Boundary resetKey={`${artSel?.ident}-${fileSel?.file.id}-${brwFor}`}>
+      <Boundary resetKey={`${artSel?.ident}-${fileSel?.file.id}-${brwFor}-${list}`}>
       {artOpen && artVersions && (
         <ArtifactPanel versions={artVersions} index={artIndex} setIndex={(v) => setArtSel({ chat: chat.id, ident: artSel!.ident, v, follow: false })} ai={caps.ai} onClose={closeArt}
           expanded={artFull} setExpanded={setArtFull} say={say} switcher={<ProductSwitcher items={products} active={activeProduct} />}
@@ -605,6 +631,10 @@ export const ChatThread = memo(function ChatThread({ busy, copied, speaking, mod
       )}
       {fileOpen && fileSel && (
         <FilePanel file={fileSel.file} onClose={() => setFileSel(null)} expanded={artFull} setExpanded={setArtFull} say={say} switcher={<ProductSwitcher items={products} active={activeProduct} />} />
+      )}
+      {list && (
+        <SessionPanel kind={list} chat={chat} products={products} onClose={() => setListFor(null)}
+          openWhere={(w) => x().openWhere(w)} showFile={(n, fid) => x().fm.show(n, fid)} />
       )}
       </Boundary>
       <div className="dock" ref={dockRef}>{dock}</div>
