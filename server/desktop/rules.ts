@@ -1,13 +1,14 @@
 // Hướng dẫn cho model khi lượt có công cụ của Synchro Desktop (máy Mac thật của người dùng).
 // Mỗi ý một phần tử mảng (ghép bằng xuống dòng) để câu dài vẫn giữ được trong khuôn 120 ký tự của mã nguồn.
 import "server-only";
+import type { CallOrigin } from "../../shared/desktop/protocol";
 
 export type DeskRulesIn = {
   name: string;
   tree: string;
   draft: string;
   paused: boolean;
-  origin: "desktop" | "remote" | "task" | "code";
+  origin: CallOrigin;
   folders: { name: string; path: string; mode: "ro" | "rw" }[];
   tools: string[];
   /** Phần đổi trong thư mục đã kết nối từ lượt trước (server/desktop/folders.ts), hoặc rỗng. */

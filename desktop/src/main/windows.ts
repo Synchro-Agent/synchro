@@ -5,6 +5,7 @@
 import { BaseWindow, nativeTheme, screen, type WebContentsView } from "electron";
 import { LIGHTS } from "../../../shared/desktop/toprow";
 import type { PanelId } from "../../../shared/desktop/webapi";
+import { pageOf } from "../chatkeys";
 import type { Ipc } from "./ipc";
 import { computeLayout, type Rect } from "./layout";
 import type { PanelRegistry } from "./panels";
@@ -168,10 +169,10 @@ export class MainWindow {
     this.web.webContents.loadURL(this.origin + "/").catch((e: unknown) => console.warn("[window] tải lại lỗi:", e));
   }
 
-  /** Mở một đoạn chat trong view web (liên kết sâu, bấm thông báo). id đã được kiểm ở nơi gọi. */
+  /** Mở một đoạn chat hay phiên Levitate trong view web (liên kết sâu, thông báo). id đã được kiểm ở nơi gọi. */
   openChat(id: string): void {
     this.show();
-    const url = `${this.origin}/#c=${encodeURIComponent(id)}`;
+    const url = this.origin + pageOf(id);
     this.web?.webContents.loadURL(url).catch((e: unknown) => console.warn("[window] mở đoạn chat lỗi:", e));
   }
 

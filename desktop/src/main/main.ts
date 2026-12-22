@@ -35,6 +35,8 @@ registerLocalScheme();
 app.setName("Synchro");
 
 const CHAT_KEY = /^[\w:-]{1,64}$/;
+// Khung theo đoạn chat đang mở (sự kiện và kênh panel:view).
+const PANEL_VIEWS = ["terminal", "files", "diff"];
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const chatOf = (p: unknown): string => {
   const c = isObj(p) ? p.chat : undefined;
@@ -481,7 +483,11 @@ class Shell {
       if (!isObj(p)) return;
       const chat = typeof p.chat === "string" && CHAT_KEY.test(p.chat) ? p.chat : null;
       if (chat !== this.view.chat && this.main.approvalVisible()) this.main.hideApprovalSheet();
-      this.view = { chat };
+      if (chat !== this.view.chat) {
+        this.view = { chat };
+        // Khung Terminal, Tệp, Thay đổi đi theo đoạn chat (phiên) đang mở ở trang.
+        for (const v of PANEL_VIEWS) ipc.send(v, "panel:view", { chat });
+      }
       if ((p.lang === "vi" || p.lang === "en") && !this.prefs.get().lang) setLang(p.lang);
       // Giao diện có một chủ: Cài đặt → Chung khi người dùng chọn Sáng / Tối ở đó, còn lại theo trang web.
       if (p.theme === "light" || p.theme === "dark" || p.theme === "system") {
@@ -489,6 +495,8 @@ class Shell {
         if (this.prefs.get().theme === "system") nativeTheme.themeSource = p.theme;
       }
     });
+    // Khung vừa mở lần đầu chưa nghe được sự kiện ở trên: tự hỏi đang ở đoạn chat nào.
+    ipc.handle("panel:view", PANEL_VIEWS, () => this.view);
     ipc.handleDefault("desk:pickFiles", W, (p) => pickFiles(this.main.win, { images: isObj(p) && p.images === true }));
     ipc.handleDefault("desk:addFolder", W, (p) => this.grantFolder(chatOf(p)));
     ipc.handleDefault("desk:folders", W, (p) => this.agent.grants.list(chatOf(p)));
@@ -529,7 +537,7 @@ class Shell {
       if (!isPanelId(id) || !this.panels.get(id)) return;
       const act = this.webPanels.decide(id, isObj(p) && p.toggle === true, this.main.panelOpen());
       if (act === "hide") this.main.hidePanel(id);
-      else if (act === "show" && this.main.showPanel(id)) this.webPanels.openedByWeb(id);
+      else if (act === "show" && this.main.showPanel(id, this.view)) this.webPanels.openedByWeb(id);
     });
     ipc.handleDefault("desk:showApprovals", W, () => this.webShowApprovals());
     // Trang web tạm dừng được ngay; tiếp tục phải qua hộp thoại gốc (askResume).

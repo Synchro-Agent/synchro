@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import type { CallOrigin } from "../../../shared/desktop/protocol";
 import type { PermSpec, RiskClass } from "../../src/contracts";
 import { gate, Policy } from "../../src/agent/policy";
 import { env, tmpDir } from "./helpers";
@@ -50,6 +51,10 @@ test("R12: lượt từ thiết bị khác và việc tự động cần bật '
   assert.equal(gate(env({ tool: "x", origin: "remote" }), ok)?.code, "blocked");
   assert.equal(gate(env({ tool: "x", origin: "task" }), ok)?.code, "blocked");
   assert.equal(gate(env({ tool: "x", origin: "remote" }), { ...ok, remote: true }), null);
+  // Nguồn lạ (máy chủ mới hơn app, phong bì dựng sai) không được coi như lượt từ chính cửa sổ này.
+  const odd = env({ tool: "x", origin: "code" as CallOrigin });
+  assert.equal(gate(odd, ok)?.code, "blocked");
+  assert.equal(fresh().decide([spec("exec-danger")], odd).kind, "ask");
   const p = asking();
   // Việc tự động chỉ chạy những gì đã "Luôn": lớp tự chạy mặc định thì được, lớp cần hỏi thì bị chặn ngay.
   assert.equal(p.decide([spec("fs-read")], env({ tool: "x", origin: "task" })).kind, "auto");

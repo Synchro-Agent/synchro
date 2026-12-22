@@ -7,6 +7,7 @@
 import os from "node:os";
 import path from "node:path";
 import type { DeskToolDef } from "../../../../shared/desktop/protocol";
+import { isCodeKey } from "../../chatkeys";
 import type { LocalTool, PermSpec, ToolCtx } from "../../contracts";
 import { expandHome, type Root } from "../fs/pathguard";
 import { classifyCommand, commandTaints, controlChar } from "./classify";
@@ -103,7 +104,7 @@ export function shellTools(d: ShellDeps): LocalTool[] {
     if (cur && !fresh) return cur;
     const t = await d.client().open({
       cwd,
-      title: `Synchro · ${chat ? chat.slice(0, 12) : "lượt"}`,
+      title: isCodeKey(chat) ? "Levitate" : `Synchro · ${chat ? chat.slice(0, 12) : "lượt"}`,
       chat,
       env: await d.env(),
       scripts: d.scripts,

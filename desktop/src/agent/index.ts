@@ -21,7 +21,7 @@ import { Core, deviceName } from "./core";
 import { loginEnv } from "./loginenv";
 import { screenLockedNow } from "./screenlock";
 import { bridgeEn } from "../i18n/bridge";
-import { isChatId, isDraftKey } from "../chatkeys";
+import { isChatId, isCodeKey, isDraftKey } from "../chatkeys";
 import type { Mode } from "./policy";
 import type { Transport } from "./shell/ptyclient";
 
@@ -333,7 +333,7 @@ function registerFolderChannels(h: ShellHooks, core: Core) {
   const tr = (s: string) => (h.lang() === "en" ? bridgeEn(s) : s);
   const chatKey = (p: unknown) => {
     const c = str(obj(p).chat, 80);
-    if (!isDraftKey(c) && !isChatId(c)) throw new Error("Mã đoạn chat không hợp lệ");
+    if (!isDraftKey(c) && !isChatId(c) && !isCodeKey(c)) throw new Error("Mã đoạn chat không hợp lệ");
     return c;
   };
   h.ipc.handle("desk:folders.scan", ["web"], (p) => core.scanFolders(chatKey(p)));
@@ -412,9 +412,11 @@ function registerChannels(h: ShellHooks, core: Core) {
   });
   h.ipc.handle("terminal:tabs", ["terminal"], () => pty().call({ op: "tabs" }));
   h.ipc.handle("terminal:open", ["terminal"], async (p) => {
-    const cwd = str(obj(p).cwd, 1000) || os.homedir();
+    // Tab mới mở ngay trong thư mục của đoạn chat (phiên) đang mở; chưa có thư mục thì thư mục nhà như Terminal.
+    const cwd = core.grants.views(str(obj(p).chat, 80))[0]?.root ?? os.homedir();
     return pty().open({ cwd, title: tr("Terminal"), chat: null, env: await core.env(), scripts: installScripts() });
   });
+  h.ipc.handle("terminal:folder", ["terminal"], (p) => core.grants.views(str(obj(p).chat, 80))[0]?.root ?? null);
   h.ipc.handle("terminal:input", ["terminal"], (p) =>
     pty().call({ op: "input", tab: str(obj(p).tab, 20), data: str(obj(p).data, 100_000) }),
   );

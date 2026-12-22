@@ -129,11 +129,10 @@ async function render() {
 
 applyTheme();
 // Đoạn chat đang mở đổi (setView của web): khung Tệp theo đoạn chat đó.
-on("panel:arg", (p) => {
-  const c = (p as { chat?: string } | null)?.chat;
-  if (typeof c === "string") {
-    chat = c;
-    void render().catch(fail);
-  }
-});
-void render().catch(fail);
+const follow = (p: unknown) => {
+  chat = (p as { chat?: string | null } | null)?.chat ?? "";
+  open.clear();
+  void render().catch(fail);
+};
+on("panel:view", follow);
+void invoke("panel:view").then(follow, fail);

@@ -3,7 +3,7 @@
 import { strict as assert } from "node:assert";
 import { createRequire } from "node:module";
 import { test } from "node:test";
-import { isChatId, isDraftKey, keepOnly, rebindRefusal } from "../../src/chatkeys";
+import { isChatId, isCodeKey, isDraftKey, keepOnly, pageOf, rebindRefusal } from "../../src/chatkeys";
 import type { GrantStore } from "../../src/contracts";
 import type { FolderChip } from "../../../shared/desktop/webapi";
 import { cmdlineRefusal } from "../../src/main/cmdguard";
@@ -46,6 +46,15 @@ test("khóa nháp và id đoạn chat", () => {
   assert.ok(!isChatId("12345678901234567"));
   assert.ok(!isChatId("new:abc"));
   assert.ok(!isChatId("4a"));
+});
+
+test("khóa phiên Levitate: tách khỏi mã đoạn chat, mở đúng trang", () => {
+  assert.ok(isCodeKey("code-12"));
+  for (const bad of ["12", "code-", "code-a1", "code-1/..", "xcode-1", "new:code-1"]) assert.ok(!isCodeKey(bad), bad);
+  assert.ok(!isChatId("code-12"));
+  assert.notEqual(rebindRefusal("code-12", "12", false), null);
+  assert.equal(pageOf("code-12"), "/code#s=12");
+  assert.equal(pageOf("12"), "/#c=12");
 });
 
 test("rebindRefusal: chỉ từ khóa nháp sang id thật chưa có thư mục", () => {

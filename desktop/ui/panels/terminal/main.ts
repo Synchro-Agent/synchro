@@ -29,6 +29,9 @@ const fit = new FitAddon();
 term.loadAddon(fit);
 let tabs: TabInfo[] = [];
 let cur = "";
+let chat = "";
+// Tab người dùng mở ở từng đoạn chat (phiên): quay lại đoạn chat đó thì hiện đúng tab của nó.
+const mine = new Map<string, string>();
 
 function renderTabs() {
   const bar = document.getElementById("tabs")!;
@@ -68,9 +71,28 @@ async function select(id: string) {
 }
 async function openTab() {
   try {
-    const x = await invoke<TabInfo>("terminal:open", {});
+    const x = await invoke<TabInfo>("terminal:open", { chat });
+    mine.set(chat, x.id);
     tabs = await invoke<TabInfo[]>("terminal:tabs");
     await select(x.id);
+  } catch (e) {
+    fail(e);
+  }
+}
+/**
+ * Đoạn chat (phiên) đang mở đổi: hiện tab của nó. open: người dùng vừa bấm mở khung, chưa có tab nào cho thư mục của
+ * phiên thì mở một shell ở đó; chỉ lướt qua các phiên thì không mở thêm shell.
+ */
+async function follow(p: unknown, open: boolean) {
+  chat = (p as { chat?: string | null } | null)?.chat ?? "";
+  try {
+    tabs = await invoke<TabInfo[]>("terminal:tabs");
+    const has = tabs.find((x) => x.id === mine.get(chat)) ?? tabs.find((x) => !!chat && x.chat === chat);
+    if (has) return void (await select(has.id));
+    const folder = open ? await invoke<string | null>("terminal:folder", { chat }) : null;
+    if (open && (folder || !tabs.length)) return void (await openTab());
+    if (!tabs.some((x) => x.id === cur) && tabs[0]) await select(tabs[0].id);
+    renderTabs();
   } catch (e) {
     fail(e);
   }
@@ -111,11 +133,9 @@ on("pty:tabs", (p) => {
 on("panel:arg", (p) => {
   const tab = (p as { tab?: string } | null)?.tab;
   if (tab) void select(tab);
+  else void follow(p, true);
 });
+on("panel:view", (p) => void follow(p, false));
 new ResizeObserver(() => resize()).observe(document.getElementById("term")!);
 // Mở khung lần đầu mà chưa có tab nào: mở sẵn một shell để khung có dấu nhắc ngay, không là một ô trống chỉ có "+".
-void invoke<TabInfo[]>("terminal:tabs").then((list) => {
-  tabs = list;
-  if (tabs[0]) void select(tabs[0].id);
-  else void openTab();
-}, fail);
+void invoke("panel:view").then((v) => follow(v, true), fail);
