@@ -11,13 +11,15 @@
 //
 // Gói tiếng Việt (tools/prism-vi) thêm ngôn ngữ thứ mười: test nào của upstream đếm đúng chín ngôn ngữ thì có bản
 // chuyển trong tests/prism-vendor/ported/ (bản upstream + phần tiếng Việt viết như phần tiếng Thổ Nhĩ Kỳ), dùng thay
-// bản gốc.
+// bản gốc; test chỉ cần thêm "vi" vào danh sách hay cộng byte tiếng Việt vào ngân sách thì sửa tại chỗ khi chép
+// (vi-patches.mjs).
 //
 // Chạy: node tests/prism-vendor/upstream-tests.mjs [tên…]   (PRISM_UPSTREAM mặc định ../../refs/obsidian-prism)
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { applyViPatches, VI_PATCHES } from "./vi-patches.mjs";
 
 const UP = path.resolve(process.env.PRISM_UPSTREAM ?? "../../refs/obsidian-prism");
 const TREE = path.resolve("vendor/obsidian-prism");
@@ -40,16 +42,20 @@ const NAMES = process.argv.slice(2).length ? process.argv.slice(2)
 // omni-client omni-server omni-viewer omni-portal-and-hit-guard sidebar-studio host-i18n v107-notranslate-deadcode
 // security-vendor.
 const FIXTURE_FILES = ["scripts/build-dlc-pack.mjs", "scripts/build-agy-dock-zip.mjs",
-  ...["pbr-grain-assets", "audio-fx", "oled-cyber-screen"].map((f) => `vendor/periodic-picker/${f}.js`),
+  ...["pbr-grain-assets", "audio-fx", "oled-cyber-screen", "periodic-i18n-9loc"]
+    .map((f) => `vendor/periodic-picker/${f}.js`),
+  ...["build-linux", "build-installer", "bump-version", "profile-live-perf"].map((f) => `scripts/${f}.mjs`),
+  "workbench/periodic-demo.html", "workbench/styles/v2-components.css", "installer/watcher/FilePicker.cs",
   "test/security-sidecar-hardening.test.mjs",
   ".github/workflows/release.yml", "tools/install-plugin.cjs", "scripts/build-common.mjs", "test/helpers/mini-dom.mjs",
   "config.example.json", "installer/common/CdpClient.cs", "installer/macos/Common/CdpClient.swift",
-  "inject.js", "docs/CODE_SIGNING_POLICY.md", "docs/CONTRIBUTORS.md", "workbench/app.js", "workbench/replica.css",
+  "inject.js", "remove.js", "docs/CODE_SIGNING_POLICY.md", "docs/CONTRIBUTORS.md",
+  "workbench/app.js", "workbench/replica.css",
   "vendor/periodic-picker/keyboard-3d-gl.js", "vendor/periodic-picker/bento-ui.js",
   ".github/ISSUE_TEMPLATE/bug_report.yml", "installer/setup/app.manifest", "CHANGELOG.md",
   "installer/setup/Program.cs", "installer/watcher/Program.cs", "installer/macos/Watcher/main.swift",
   "installer/macos/Setup/main.swift", "plugin.json",
-  "CITATION.cff", "README.md", "docs/README.zh-CN.md",
+  "CITATION.cff", "README.md", "README.en.md", "docs/README.zh-CN.md",
   ...["server.cjs", "design-tokens.json", "studio.html", "studio.js", "index.html"].map((f) => `workbench/${f}`)];
 
 if (!fs.existsSync(path.join(UP, "cdp.js"))) {
@@ -58,22 +64,34 @@ if (!fs.existsSync(path.join(UP, "cdp.js"))) {
 }
 const head = execFileSync("git", ["-C", UP, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "prism-upstream-tests-"));
-const stage = path.join(tmp, "tree"), home = path.join(tmp, "home");
+// HOME giả nằm ngoài thư mục tạm của hệ điều hành: test ảnh nền khẳng định tệp cấu hình ngoài ~/.gemini bị từ chối, mà
+// upstream cho phép mọi thứ trong thư mục tạm (test của nó chạy với HOME thật).
+const stage = path.join(tmp, "tree"), home = fs.mkdtempSync(path.resolve(".prism-test-home-"));
 let status = 1;
 try {
   // Bộ đệm bundle mà daemon có thể đã ghi trong cây vendored (bị .gitignore bỏ qua) không chép theo.
   fs.cpSync(TREE, stage, { recursive: true,
     filter: (src) => !/^[/\\](\.bundle-cache(\.json)?|config\.json)$/.test(src.slice(TREE.length)) });
   fs.mkdirSync(path.join(stage, "test"));
-  fs.mkdirSync(home);
   const PORTED = path.resolve("tests/prism-vendor/ported");
   for (const n of NAMES) {
     const ported = path.join(PORTED, `${n}.test.mjs`);
     if (fs.existsSync(ported)) console.log(`  ${n}: dùng bản chuyển có tiếng Việt (tests/prism-vendor/ported)`);
-    fs.copyFileSync(fs.existsSync(ported) ? ported : path.join(UP, "test", `${n}.test.mjs`),
-      path.join(stage, "test", `${n}.test.mjs`));
+    if (VI_PATCHES[n]) console.log(`  ${n}: ${VI_PATCHES[n].length} chỗ sửa cho tiếng Việt (vi-patches.mjs)`);
+    const src = fs.readFileSync(fs.existsSync(ported) ? ported : path.join(UP, "test", `${n}.test.mjs`), "utf8");
+    fs.writeFileSync(path.join(stage, "test", `${n}.test.mjs`), applyViPatches(n, src));
   }
-  for (const f of FIXTURE_FILES) {
+  // PRISM_ALL_FIXTURES=1: lượt rà mọi test còn lại của upstream, chép thêm mọi tệp kho nguồn không có trong cây (in số
+  // tệp mã chạy trong số đó, để thấy test nào dựa vào phần Synchro không giao).
+  const all = process.env.PRISM_ALL_FIXTURES
+    ? execFileSync("git", ["-C", UP, "ls-files"], { encoding: "utf8" }).split("\n")
+      .filter((f) => f && !/^test\/[^/]*\.test\.mjs$/.test(f) && !f.startsWith(".git")) : [];
+  if (all.length) {
+    const absent = all.filter((f) => !fs.existsSync(path.join(stage, f)));
+    console.log(`  tệp chỉ có ở kho nguồn: ${absent.length}; trong src/, sidecars/: ${
+      absent.filter((f) => /^(src|sidecars)\//.test(f)).join(", ") || "không"}`);
+  }
+  for (const f of new Set([...FIXTURE_FILES, ...all])) {
     // Tệp đã có trong cây vendored thì giữ bản vendored (bản đang chạy thật), không đè bằng bản của kho nguồn.
     if (fs.existsSync(path.join(stage, f))) continue;
     fs.mkdirSync(path.dirname(path.join(stage, f)), { recursive: true });
@@ -85,12 +103,15 @@ try {
   // còn thiếu StatementSync.iterate mà thống kê trên đĩa (DiskStatistics) dùng: các test đó cần Node >= 22.13.
   const [maj, min] = process.versions.node.split(".").map(Number);
   const sqliteFlag = maj === 22 && min < 13 ? ["--experimental-sqlite"] : [];
-  const r = spawnSync(process.execPath, [...sqliteFlag, "--test", "--test-concurrency=1",
+  // require() một mô-đun ESM (test/helpers/mini-dom.mjs trong các test ảnh nền) không cần cờ từ Node 22.12.
+  const requireFlag = maj === 22 && min < 12 ? ["--experimental-require-module"] : [];
+  const r = spawnSync(process.execPath, [...sqliteFlag, ...requireFlag, "--test", "--test-concurrency=1",
     ...NAMES.map((n) => `test/${n}.test.mjs`)], {
-    cwd: stage, stdio: "inherit", env: { ...process.env, HOME: home, USERPROFILE: home }, timeout: 15 * 60_000 });
+    cwd: stage, stdio: "inherit", 
+    env: { ...process.env, HOME: home, USERPROFILE: home, PRISM_UPSTREAM: UP }, timeout: 15 * 60_000 });
   status = r.status ?? 1;
   if (r.error) console.error("không chạy được node --test:", r.error.message);
 } finally {
-  fs.rmSync(tmp, { recursive: true, force: true });
+  for (const d of [tmp, home]) fs.rmSync(d, { recursive: true, force: true });
 }
 process.exit(status);

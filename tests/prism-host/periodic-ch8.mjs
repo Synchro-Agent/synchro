@@ -78,15 +78,18 @@ export const PERIODIC_CHECKS = [
     upstream: "r2-coldstart-and-v8-pool",
     async run(tab) {
       await HOST[tab.side].hook(tab);
-      const before = await tab.ev(`({ full: !!${PICKER}?.getStatus,
-        stub: !!window.__agPrismPeriodicPickerStub || !!document.querySelector('.ag-pp-mini-keycap')
-          || typeof window.__agPeriodicPendingOpen !== 'undefined' })`);
+      // Bản nhỏ là điều kiện của mục này: nhấn trước khi daemon giao nó thì chưa có gì của Prism để thử. Số ms chờ nằm
+      // trong kết quả để giao chậm vẫn lộ ra.
+      const t0 = Date.now();
+      await tab.until("!!window.__agPrismPeriodicStub", 20000);
+      const before = { waitedMs: Date.now() - t0, ...await tab.ev(`({ full: !!${PICKER}?.getStatus,
+        stub: !!window.__agPrismPeriodicStub })`) };
       const lp = await longPress(tab, 900);
       const after = await tab.ev(`({ status: ${PICKER}?.getStatus?.()?.status, variant: ${PICKER}?.getStatus?.()
         ?.pickerVariant, renderer: ${PICKER}?.getStatus?.()?.rendererMode })`);
       await closeAll(tab);
-      return { ok: !before.full && lp.open && after.status === "active", before, lp, after,
-        same: { coldWithoutFull: !before.full, openedOnFirstHold: lp.open, status: after.status,
+      return { ok: before.stub && !before.full && lp.open && after.status === "active", before, lp, after,
+        same: { stubFirst: before.stub, coldWithoutFull: !before.full, openedOnFirstHold: lp.open, status: after.status,
           variant: after.variant, renderer: after.renderer } };
     },
   },
