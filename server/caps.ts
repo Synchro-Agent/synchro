@@ -2,8 +2,9 @@
 // (không tin giá trị trình duyệt gửi lên) và để cài đặt đi theo tài khoản trên mọi thiết bị.
 import "server-only";
 import { can, db, type UserRow } from "./authstore";
-import { hasDevice } from "./browserext";
+import { hasDevice, surfacePrefs, type SurfacePref } from "./browserext";
 import { CAP_KEYS, DEFAULT_CAPS, type Caps, type CapsState } from "../shared/catalog";
+import type { Surface } from "../shared/surface";
 import { runner } from "./coderun";
 import { wsConfigured } from "./workspace";
 
@@ -37,7 +38,8 @@ export function removeUserCaps(uid: string) {
 // nên cần máy chủ có dịch vụ workspace và quản trị viên cho phép Synchro Code + Cloud sandbox. Chrome của người dùng (tiện ích Synchro)
 // cần quản trị viên cho phép (Quyền truy cập → Your Chrome), dịch vụ workspace (nơi tiện ích nối tới) và đã ghép nối ít nhất một trình duyệt;
 // có nó thì điều khiển trình duyệt vẫn dùng được khi trình duyệt của Synchro bị khóa.
-export function capsState(u: UserRow): CapsState {
+// here (giao diện hỏi): mine là lựa chọn đang có hiệu lực ở nơi đó, để nút gạt trong Cài đặt nói đúng điều sẽ xảy ra.
+export function capsState(u: UserRow, here?: Surface): CapsState {
   const mine = userCaps(u.id);
   const locks: CapsState["locks"] = {};
   const run = runner();
@@ -50,6 +52,7 @@ export function capsState(u: UserRow): CapsState {
   else if (!wsConfigured()) locks.mine = "server";
   const paired = !locks.mine && hasDevice(u.id);
   if (locks.code) { caps.code = false; caps.net = false; caps.web = false; }
+  if (here) caps.mine = surfacePrefs(u.id)[here].mine ?? caps.mine;
   if (!paired) caps.mine = false;
   if (locks.browse && !paired) caps.browse = false;
   if (!caps.code) caps.net = false;
@@ -62,5 +65,13 @@ export function capsState(u: UserRow): CapsState {
 // (máy chủ chưa có nơi chạy code thì skill vẫn dùng được, chỉ không chạy được script).
 export const skillsOn = (u: UserRow) => userCaps(u.id).code;
 
-/** Trình duyệt model dùng khi không nói rõ: Chrome của người dùng nếu họ chọn (hoặc trình duyệt của Synchro bị khóa), không thì của Synchro. */
-export const browserDefault = (st: CapsState): "synchro" | "user" => (st.caps.mine || (st.locks.browse && st.caps.browse) ? "user" : "synchro");
+/**
+ * Trình duyệt model dùng khi không nói rõ: Chrome của người dùng nếu họ chọn (hoặc trình duyệt của Synchro bị khóa),
+ * không thì của Synchro. pref: lựa chọn riêng của nơi đang chat (web / desktop); đã tắt Chrome ở đó thì luôn là
+ * trình duyệt của Synchro.
+ */
+export function browserDefault(st: CapsState, pref?: SurfacePref): "synchro" | "user" {
+  if (pref?.off) return "synchro";
+  const mine = st.paired && pref && pref.mine !== null ? pref.mine : st.caps.mine;
+  return mine || (st.locks.browse && st.caps.browse) ? "user" : "synchro";
+}

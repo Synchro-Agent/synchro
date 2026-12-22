@@ -43,9 +43,15 @@ const v0 = () => { const d = new Database(":memory:"); d.exec(FIXTURE); return d
 // Lược đồ của mã đã phát hành (001, 002) cộng các bảng mới mà các tệp sau 002 tạo: đó là lược đồ mọi cơ sở dữ liệu
 // phải có sau khi migrate.
 const ADDED = list.filter((m) => m.n > 2);
+const colsOf = (m) => JSON.parse(fs.readFileSync(m.file, "utf8"));
+// Cột mà các tệp sau 002 thêm vào bảng có sẵn.
+const newCols = ADDED.filter((m) => m.kind !== "sql").flatMap(colsOf);
 const full = () => {
   const d = v0();
-  for (const m of ADDED) if (m.kind === "sql") d.exec(fs.readFileSync(m.file, "utf8"));
+  for (const m of ADDED) {
+    if (m.kind === "sql") d.exec(fs.readFileSync(m.file, "utf8"));
+    else for (const { table, column, def } of colsOf(m)) d.exec(`ALTER TABLE "${table}" ADD COLUMN "${column}" ${def}`);
+  }
   return d;
 };
 const want = shape(full());
@@ -75,6 +81,11 @@ const snapshot = (d, only) => {
   }
   return o;
 };
+
+/** Tên các cột của mỗi bảng, để so dữ liệu của đúng những cột có trước khi migrate. */
+const columns = (d) => Object.fromEntries(
+  d.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all()
+    .map(({ name }) => [name, d.prepare(`PRAGMA table_info("${name}")`).all().map((c) => c.name)]));
 
 try {
   console.log("1. Tệp migration đúng quy tắc (db/migrations/README.md)");
@@ -116,7 +127,8 @@ try {
     const d = new Database(file);
     d.exec(FIXTURE);
     fill(d);
-    const before = snapshot(d), sqlBefore = d.prepare("SELECT type, name, sql FROM sqlite_master ORDER BY name").all();
+    const had = columns(d), before = snapshot(d),
+      sqlBefore = d.prepare("SELECT type, name, sql FROM sqlite_master ORDER BY name").all();
     const logs = [];
     const r = migrate(d, { log: (s) => logs.push(s) });
     const old = r.applied.filter((a) => !ADDED.some((m) => m.name === a.name));
@@ -126,10 +138,20 @@ try {
     const targets = (m) => sqlTargets(fs.readFileSync(m.file, "utf8")).create.map((k) => k.split(":")[1]);
     const newNames = new Set(ADDED.flatMap((m) => (m.kind === "sql" ? targets(m) : [])));
     const tableOf = (name) => name.replace(/^sqlite_autoindex_(\w+)_\d+$/, "$1");
+    // Bảng được thêm cột thì câu CREATE dài thêm đúng các cột đó: so phần trước cột mới.
+    const wider = new Set(newCols.map((c) => c.table));
     const sqlAfter = d.prepare("SELECT type, name, sql FROM sqlite_master ORDER BY name").all()
       .filter((x) => !newNames.has(tableOf(x.name)));
-    ok(JSON.stringify(sqlAfter) === JSON.stringify(sqlBefore), "sqlite_master của các bảng có sẵn không đổi một ký tự");
-    const after = Object.fromEntries(Object.entries(snapshot(d)).filter(([k]) => !newNames.has(k)));
+    const keep = (l) => JSON.stringify(l.filter((x) => !wider.has(x.name)));
+    ok(sqlAfter.length === sqlBefore.length && keep(sqlAfter) === keep(sqlBefore),
+      "sqlite_master của các bảng có sẵn không đổi một ký tự (trừ bảng được thêm cột)");
+    const now = columns(d);
+    ok([...wider].every((t) => JSON.stringify(now[t])
+      === JSON.stringify([...had[t], ...newCols.filter((c) => c.table === t).map((c) => c.column)])),
+    "bảng được thêm cột: cột cũ giữ nguyên thứ tự, cột mới nằm sau cùng", [...wider].map((t) => now[t]));
+    ok(newCols.every((c) => d.prepare(`SELECT COUNT(*) AS n FROM "${c.table}" WHERE "${c.column}" IS NOT NULL`).get().n === 0
+      || /DEFAULT/i.test(c.def)), "dòng có sẵn: cột mới để trống");
+    const after = snapshot(d, had);
     ok(JSON.stringify(after) === JSON.stringify(before), "dữ liệu mọi bảng y nguyên");
     ok(logs.length === 1 && /chỉ ghi số phiên bản/.test(logs[0]), "ghi nhật ký một dòng vì đây là cơ sở dữ liệu có sẵn", logs);
     d.close();
@@ -174,7 +196,7 @@ try {
     const r0 = migrate(d, { dir: prevDir, log: () => {} });
     ok(r0.to === 3 && version(d) === 3, "bản trước dựng cơ sở dữ liệu ở phiên bản 3", r0);
     fill(d);
-    const before = snapshot(d);
+    const had = columns(d), before = snapshot(d, had);
     const r = migrate(d, quiet);
     const names = r.applied.map((a) => a.name);
     const later = list.filter((x) => x.n > 3).map((x) => path.basename(x.file));
@@ -182,7 +204,7 @@ try {
       `3 → ${LATEST}: chỉ ${later.join(", ")}`, r);
     const dd = diff(shape(d), want);
     ok(!dd.length, "lược đồ giống hệt cơ sở dữ liệu tạo mới", dd.join("\n"));
-    const after = snapshot(d);
+    const after = snapshot(d, had);
     ok(Object.keys(before).every((k) => after[k] === before[k]), "dữ liệu có sẵn y nguyên");
     d.close();
   }
