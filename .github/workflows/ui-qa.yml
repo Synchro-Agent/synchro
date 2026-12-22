@@ -89,5 +89,7 @@ jobs:
           mkdir -p ~/.ssh
           echo "${{ secrets.VPS_KEY }}" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
-          if [ -n "${{ secrets.VPS_KNOWN_HOSTS }}" ]; then echo "${{ secrets.VPS_KNOWN_HOSTS }}" >> ~/.ssh/known_hosts; else ssh-keyscan -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts 2>/dev/null; fi
+          # Kết nối chập chờn một lần không được làm hỏng cả lần deploy: thử tối đa 5 lần.
+          if [ -n "${{ secrets.VPS_KNOWN_HOSTS }}" ]; then echo "${{ secrets.VPS_KNOWN_HOSTS }}" >> ~/.ssh/known_hosts
+          else for i in 1 2 3 4 5; do ssh-keyscan -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts && break; sleep 5; done; fi
           scp -i ~/.ssh/id_deploy ui-ci.txt ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/var/www/ci-status/ui-${{ github.ref_name }}.txt || true
