@@ -434,7 +434,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
   const start = (id: number, hist: CNode[], s: number) => {
     const g = ++gen.current;
     setBusy(true); busyRef.current = true;
-    void wsStatus().catch((e: unknown) => ({ available: false, reason: (e as Error).message })).then((st) => {
+    void wsStatus(s).catch((e: unknown) => ({ available: false, reason: (e as Error).message })).then((st) => {
       if (g !== gen.current) return;
       setWsOk(!!st.available);
       if (st.available) { runAgent(id, hist, s); return; }

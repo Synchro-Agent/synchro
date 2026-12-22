@@ -151,9 +151,10 @@ async function withServer(
       const k = known.get(c.id);
       // Ngắt kết nối trong lúc lần này đang quét: không gửi lại (sẽ dựng lại dòng và danh sách tệp vừa xóa).
       if (isDropped(dev, c.id)) return null;
-      if (!k) await api("POST", "", { conv: chat, device: dev, folder: c });
+      // Đổi chỗ làm việc (tách bản riêng, nhập về) giữ id mà khác đường dẫn: gửi lại để máy chủ nói đúng chỗ.
+      if (!k || k.path !== c.path) await api("POST", "", { conv: chat, device: dev, folder: c });
       // Cờ tệp bí mật do app giữ (người dùng đồng ý trong hộp gốc): máy chủ lọc bản quét theo cờ của nó, nên phải khớp.
-      else if (k.secrets !== !!c.secrets) {
+      if (k && k.secrets !== !!c.secrets) {
         await api("PATCH", "", { conv: chat, device: dev, id: c.id, secrets: !!c.secrets });
       }
       const s = byId.get(c.id);

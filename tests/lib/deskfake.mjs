@@ -5,6 +5,8 @@
 
 // Thư mục: window.__deskFs giả quyền thư mục theo đoạn chat (folders) và tệp trong từng thư mục (files[id]: bản quét);
 // bài thử thêm, sửa, xóa tệp bằng cách đổi files, và đặt window.__deskPick (FolderChip) cho lần "chọn thư mục" kế tiếp.
+// Phiên Levitate: window.__deskCode[chat] là trạng thái git (DeskCode), window.__deskTree(chat, op) trả kết quả của
+// việc tách / nhập / bỏ bản riêng; window.__deskCodeEmit(chat) báo cho trang.
 
 /**
  * Mã chạy trước mọi script của trang. o.shell: DeskShell ban đầu (bỏ qua: trang không thấy phần cửa sổ). o.device: id
@@ -49,11 +51,16 @@ export function deskFake(o = {}) {
   const fsubs = new Set();
   const femit = (chat) => { fsave(); for (const f of fsubs) f(chat, fsx.folders[chat] || []); };
   window.__deskEmit = femit;
+  window.__deskCode = {};
+  const csubs = new Set();
+  const codeOf = (chat) => ({ folder: (fsx.folders[chat] || [])[0] ?? null, git: false, branch: "", files: 0, add: 0,
+    del: 0, ...window.__deskCode[chat] });
+  window.__deskCodeEmit = (chat) => { for (const f of csubs) f(chat, codeOf(chat)); };
   window.synchroDesktop = {
     api: 1, version: "0.1.0", platform: "darwin",
     status: rec("status", () => status),
     onStatus: (f) => { subs.add(f); return () => subs.delete(f); },
-    setView: () => {}, pickFiles: rec("pickFiles", []),
+    setView: rec("setView", undefined), pickFiles: rec("pickFiles", []),
     addFolder: rec("addFolder", (chat) => {
       const c = window.__deskPick;
       if (!c) return null;
@@ -88,6 +95,11 @@ export function deskFake(o = {}) {
       femit(chat);
       return true;
     }),
+    code: {
+      status: rec("code.status", (chat) => codeOf(chat)),
+      onChange: (f) => { csubs.add(f); return () => csubs.delete(f); },
+      tree: rec("code.tree", (chat, op) => window.__deskTree?.(chat, op) ?? { done: false }),
+    },
     plugins: rec("plugins", []), setPlugin: rec("setPlugin", undefined), capture: rec("capture", null),
     openPanel: (id) => { calls.push(["openPanel", [id]]); },
     togglePanel: (id) => {

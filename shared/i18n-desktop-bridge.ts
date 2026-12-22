@@ -18,6 +18,13 @@ export const DESKB_VI2EN: Record<string, string> = {
   "Máy này chưa nối với tài khoản đang đăng nhập.": "This Mac isn't linked to the account that's signed in.",
   "Yêu cầu này đã được dùng.": "This request was already used.",
   "Hãy đặt tên cho máy.": "Give this Mac a name.",
+  // Phiên Levitate trên thư mục của máy (server/desktop/codeturn.ts, server/agentturn.ts).
+  "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Code.":
+    "Your admin hasn't allowed your account to use Synchro Code.",
+  "Synchro Desktop chưa nối được với máy chủ. Đợi vài giây rồi gửi lại.":
+    "Synchro Desktop isn't connected to the server yet. Wait a few seconds, then send again.",
+  "Phiên trên máy Mac do một model làm, chưa chia cho nhóm được.":
+    "Sessions on a Mac run with one model; they can't be split across a team yet.",
   "Mã đăng nhập không đúng hoặc đã hết hạn. Bấm Đăng nhập lại trong Synchro Desktop.":
     "The sign-in code is wrong or has expired. Click Sign in again in Synchro Desktop.",
   "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Desktop.":
@@ -97,6 +104,15 @@ const STEP_RE = new RegExp(`^Đang (${Object.keys(STEP_EN).map(esc).join("|")})(
 export const DESKB_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Đang chờ bạn duyệt trên (.+?): (.+)$/, (m) => `Waiting for your approval on ${m[1]}: ${m[2]}`],
   [/^Đã dừng mọi việc trên (.+)$/, (m) => `Stopped everything on ${m[1]}`],
+  [
+    /^Phiên này ở (.+?)\. Mở Synchro Desktop trên máy đó, bật "Cho phép từ thiết bị khác" rồi gửi lại\.$/,
+    (m) => `This session is on ${m[1]}. Open Synchro Desktop on that Mac, turn on "Allow from your other devices", `
+      + "then send again.",
+  ],
+  [/^Synchro Desktop trên (.+) đang tạm dừng hoặc máy đang khóa\. Bấm Tiếp tục rồi gửi lại\.$/,
+    (m) => `Synchro Desktop on ${m[1]} is paused or the Mac is locked. Click Resume, then send again.`],
+  [/^(.+) không còn quyền với thư mục của phiên này\. Chọn lại thư mục rồi gửi lại\.$/,
+    (m) => `${m[1]} no longer has access to this session's folder. Pick the folder again, then resend.`],
   [/^Đã gỡ máy (.+)$/, (m) => `Removed ${m[1]}`],
   [
     /^Mỗi tài khoản nối tối đa (\d+) máy\. Gỡ bớt máy cũ ở Cài đặt → Khả năng → Synchro Desktop\.$/,

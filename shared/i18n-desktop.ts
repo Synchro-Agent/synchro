@@ -52,6 +52,34 @@ export const DESK_VI2EN: Record<string, string> = {
   "chỉ đọc ‹thư mục›": "read-only",
   "Chỉ đọc ‹thư mục›": "Read-only",
   "Gỡ thư mục {name}": "Remove folder {name}",
+  // Thanh thư mục của phiên Levitate trong Synchro Desktop (ui/codespace/desk/codedesk.tsx).
+  "Thư mục của phiên": "Session folder",
+  "Mở thư mục ‹phiên›": "Open folder",
+  "Chọn lại thư mục": "Pick folder again",
+  "{name} nằm trên máy Mac khác": "{name} is on another Mac",
+  "Máy này mất quyền với {name}": "This Mac lost access to {name}",
+  "Đang chạy trên đám mây ‹phiên Levitate›": "Running in the cloud",
+  "Phiên làm việc trong thư mục {name}": "This session now works in {name}",
+  "Chưa mở được thư mục, hãy thử lại": "Couldn't open the folder. Please try again",
+  "Đã ngắt thư mục. Lượt sau của phiên chạy trên đám mây":
+    "Folder disconnected. The next turn runs in the cloud",
+  "Bản riêng ‹phiên›": "Separate copy",
+  "Tách bản riêng": "Make a copy",
+  "Nhập về ‹bản riêng›": "Bring back",
+  "Bỏ bản riêng": "Discard copy",
+  "Tách một bản riêng để Levitate sửa mà không đụng tới thư mục gốc.":
+    "Make a separate copy so Levitate can edit without touching the original folder.",
+  "Đang sửa trong bản riêng, nhánh {b}. Thư mục gốc chưa đổi.":
+    "Editing in a separate copy, branch {b}. The original folder is unchanged.",
+  "Đã tách bản làm việc riêng": "Separate copy ready",
+  "Đã tách bản riêng. {n} tệp chưa commit ở lại thư mục gốc":
+    "Separate copy ready. {n} uncommitted files stay in the original folder",
+  "Đã bỏ bản làm việc riêng": "Separate copy discarded",
+  "Đã nhập {n} tệp về, chưa commit": "Brought {n} files back, not committed",
+  "Đã nhập {n} tệp về. Các commit còn ở nhánh {b}": "Brought {n} files back. The commits are still on branch {b}",
+  "Chưa nhập về được: {list} đã đổi khác ở thư mục gốc":
+    "Couldn't bring the changes back: {list} changed in the original folder",
+  "Tệp ‹khung›": "Files",
   // Hàng thư mục dưới ô soạn tin (ui/desktop/folderbar.tsx): thư mục kết nối bền theo đoạn chat.
   "Thư mục của đoạn chat": "Chat folders",
   "Nơi Synchro làm việc": "Where Synchro works",

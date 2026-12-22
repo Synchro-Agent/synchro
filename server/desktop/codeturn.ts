@@ -37,8 +37,7 @@ export async function macTarget(user: UserRow, sid: string, desktop: unknown, or
   if (!desk) {
     return { error: origin === "desktop"
       ? "Synchro Desktop chưa nối được với máy chủ. Đợi vài giây rồi gửi lại."
-      : `Phiên này làm việc trên ${name}. Mở Synchro Desktop trên máy đó và bật "Cho phép từ thiết bị khác" trong `
-        + "Cài đặt → Máy Mac này, rồi gửi lại." };
+      : `Phiên này ở ${name}. Mở Synchro Desktop trên máy đó, bật "Cho phép từ thiết bị khác" rồi gửi lại.` };
   }
   if (desk.paused) {
     return { error: `Synchro Desktop trên ${desk.name} đang tạm dừng hoặc máy đang khóa. Bấm Tiếp tục rồi gửi lại.` };
