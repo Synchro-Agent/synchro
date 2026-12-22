@@ -31,13 +31,15 @@ export type DeskTurn = {
 /**
  * Công cụ desktop cho lượt này, hoặc null. origin: "desktop" khi lượt gửi từ chính cửa sổ desktop (phiên đăng nhập tạo
  * qua Synchro Desktop), "remote" từ thiết bị khác, "task" việc tự động. Lượt không do desktop gửi chỉ dùng máy đã bật
- * "Cho phép từ thiết bị khác" (máy tự báo, máy cũng tự kiểm lại).
+ * "Cho phép từ thiết bị khác" (máy tự báo, máy cũng tự kiểm lại). chrome: lượt có công cụ browser_* và được dùng Chrome
+ * của người dùng qua tiện ích Synchro, để hướng dẫn chỉ đúng công cụ cho việc trong Chrome.
  */
 export async function desktopTurn(
   u: UserRow,
   body: { desktop?: unknown },
   conv: string | undefined,
   origin: CallOrigin,
+  chrome = false,
 ): Promise<DeskTurn | null> {
   if (!desktopAllowed(u)) return null;
   // Mã đoạn chat dựng thư mục nháp và khóa quyền trên máy Mac: mã lạ ("..", "/") không bao giờ được gửi đi.
@@ -56,10 +58,12 @@ export async function desktopTurn(
   if (!!row.remote !== pick.remote) noteRemote(u.id, row.id, pick.remote);
   const m = await relayManifest(u.id, row.id, conv ?? null, origin);
   if (!m) return null;
-  return fromManifest(u.id, row.id, row.name, origin, m);
+  return fromManifest(u.id, row.id, row.name, origin, m, chrome);
 }
 
-function fromManifest(uid: string, device: string, name: string, origin: CallOrigin, m: DeskManifest): DeskTurn {
+function fromManifest(
+  uid: string, device: string, name: string, origin: CallOrigin, m: DeskManifest, chrome: boolean,
+): DeskTurn {
   const paused = m.state !== "online";
   const defs = paused ? [] : m.tools.slice(0, DESK_LIMITS.directTools);
   const tools = defs.map((t) => ({
@@ -73,6 +77,7 @@ function fromManifest(uid: string, device: string, name: string, origin: CallOri
     draft: m.draft,
     paused,
     origin,
+    chrome,
     folders: m.folders.map((f) => ({ name: f.name, path: f.path, mode: f.mode })),
     tools: defs.map((t) => t.name),
   });
