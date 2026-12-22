@@ -57,6 +57,12 @@ async function press(tab, sel, what) {
   await sleep(600);
 }
 
+/** Cuộn trang chủ /code về đầu thì tiêu đề có nằm trọn trong khung không (null ở replica, chỉ /code có khung này). */
+const TITLE_REACHABLE = `(() => { const box = document.querySelector('.cs-home'), h = box?.querySelector('.cs-greet');
+  if (!h) return null;
+  box.scrollTop = 0;
+  return h.getBoundingClientRect().top >= box.getBoundingClientRect().top; })()`;
+
 /** Bước trên Home Studio đã có số: đổi thẻ hoặc mở rộng. */
 export const HOME_STEPS = {
   "home-studio-overview": async () => ({}),
@@ -72,7 +78,7 @@ export const HOME_STEPS = {
   "home-studio-expanded": Object.assign(async (tab) => {
     await press(tab, "[data-ag-hs-expand]", "nút mở rộng Home Studio");
     await sleep(1500);
-    return {};
+    return { titleReachable: await tab.ev(TITLE_REACHABLE) };
   }, { after: async (tab) => { await press(tab, "[data-ag-hs-expand]", "nút thu gọn Home Studio"); return {}; } }),
 };
 

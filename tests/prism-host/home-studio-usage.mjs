@@ -182,6 +182,7 @@ test("ảnh chụp: replica gốc và /code hiện cùng số, đúng số tính
     assert.equal(empty?.[side]?.step?.home?.stats?.sessions?.value, "0", `${side}: tài khoản trống có 0 phiên`);
   }
   assert.equal(shots["home-studio-expanded"]?.levitate?.step?.home?.expanded, "true", "chế độ mở rộng bật");
+  assert.equal(shots["home-studio-expanded"].levitate.step.titleReachable, true, "mở rộng rồi vẫn cuộn tới tiêu đề");
   assert.equal(shots["home-studio-quotas"]?.levitate?.step?.home?.tab, "quotas", "thẻ Quotas đang chọn");
   assert.equal(shots["home-studio-models"]?.levitate?.step?.home?.tab, "models", "thẻ Models đang chọn");
 });

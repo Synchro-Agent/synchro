@@ -90,6 +90,9 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
 /* Nút chép bảng nằm đè góc trên khi rê vào: để trôi như khung chat thì bảng rộng hết khung bị đẩy xuống dưới nó. */
 .cs-turn .md-tbl>.md-tbl-bar{position:absolute;float:none;top:4px;left:auto;right:5px;z-index:1;margin:0;
   border-radius:var(--ag-cs-r-sm,6px);background:var(--secondary)}
+/* Màn cảm ứng không có rê chuột nên nút luôn hiện: xếp thành một hàng trên bảng, không đè tên cột. */
+@media (hover:none){.cs-turn .md-tbl>.md-tbl-bar{position:static;justify-content:flex-end;margin:0 0 4px;
+  background:none}}
 .cs-turn .md-table-el :is(th,td){border:0;border-top:1px solid var(--border,#80808026)}
 .cs-turn .md-table-el tr:first-child>th{border-top:0}
 .cs-turn hr{height:1px;margin:24px 0;border:0;
@@ -183,8 +186,9 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
 .cs-dock .cs-composer{max-width:780px;margin:0 auto}
 /* Trang phiên mới theo khung trang chủ của replica: một cột giữa rộng 48rem; lời chào (dấu, tiêu đề, thẻ Home Studio
    Prism chèn vào) canh giữa, ô soạn và gợi ý rộng bằng cột nên mép trái thẳng hàng. */
-.cs-home{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 24px 12px;
-  overflow-y:auto}
+/* Canh giữa dọc bằng lề tự động của cột, không dùng justify-content:center: nội dung cao hơn khung (bảng thống kê mở
+   rộng) mà canh kiểu đó thì phần tràn lên trên không cuộn tới được, tiêu đề bị cắt. */
+.cs-home{flex:1;display:flex;flex-direction:column;align-items:center;padding:0 24px 12px;overflow-y:auto}
 .cs-home-col{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;max-width:48rem;margin:auto 0}
 /* Không đặt chiều rộng: nhóm ôm theo thẻ Home Studio (thẻ canh đầu trong khung của nó) nên thẻ nằm giữa cột. */
 .cs-hello{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:100%;text-align:center}
