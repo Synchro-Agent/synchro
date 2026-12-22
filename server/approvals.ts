@@ -3,6 +3,7 @@
 import "server-only";
 import crypto from "node:crypto";
 import { allowSite, getPrefs, siteHost, siteIn, type PermMode } from "./codestore";
+import { cmdKey, readOnlyCmd } from "./readcmd";
 
 // Kiểu dùng chung với phía bên kia: shared/types/agent.ts.
 import type { AskKind, Ask } from "../shared/types/agent";
@@ -47,17 +48,6 @@ export function answer(uid: string, id: string, a: Answer): boolean | string {
 }
 
 // ------------------------------------------------------------------ chế độ quyền của Synchro Code
-// Lệnh chỉ đọc (xem, tìm, git status…) không cần hỏi ở chế độ nào.
-const READ_ONLY = /^(ls|ll|pwd|cat|head|tail|wc|stat|file|tree|du|df|which|type|echo|printf|date|whoami|env|printenv|rg|grep|egrep|fgrep|find|fd|sort|uniq|cut|diff|less|more|jq|node -v|node --version|npm -v|npm ls|npm view|python3? --version|git (status|diff|log|show|branch|remote|rev-parse|ls-files|blame|describe|tag)\b)/;
-export function readOnlyCmd(cmd: string) {
-  const c = cmd.trim();
-  // Có chuyển hướng, nối lệnh hay thay thế lệnh thì không coi là chỉ đọc.
-  if (!c || /[;&|><`]|\$\(/.test(c.replace(/2>&1|\|\|?\s*(head|tail|wc|sort|uniq|grep|cut|jq|less|more)\b[^;&|><`]*/g, ""))) return false;
-  return READ_ONLY.test(c) && !/\bfind\b.*\s-(delete|exec)/.test(c);
-}
-/** Khóa "luôn cho phép trong phiên này": mọi lần sửa tệp, hoặc các lệnh cùng chương trình (vd. mọi lệnh npm). */
-export const cmdKey = (cmd: string) => `bash:${cmd.trim().split(/\s+/).slice(0, cmd.trim().startsWith("git ") || cmd.trim().startsWith("npm ") || cmd.trim().startsWith("npx ") ? 2 : 1).join(" ")}`;
-
 export type Perm = { mode: PermMode; allow: string[] };
 /** Việc này có cần hỏi ở chế độ hiện tại không (null: làm luôn). */
 export function needAsk(perm: Perm, name: string, input: Record<string, unknown>): Omit<Ask, "id"> | null {

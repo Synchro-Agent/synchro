@@ -10,7 +10,8 @@ import { currentRun } from "./runs";
 import { getSkill, isAllowed, parseSkillMd } from "./skillstore";
 import { propose, TaskError, type BrowserPref, type TaskCtx } from "./tasks";
 import { isBrowserTool } from "./browsertools";
-import { readOnlyCmd, type Ask } from "./approvals";
+import type { Ask } from "./approvals";
+import { readOnlyCmd } from "./readcmd";
 
 // Lệnh chỉ đụng tới workspace của việc (cài gói, kiểm thử, biên dịch, git ở máy, chép tệp): làm lại không hại gì.
 const PM = "(?:npm|pnpm|yarn|bun)";
