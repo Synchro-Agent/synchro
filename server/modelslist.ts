@@ -6,7 +6,7 @@ import { sharedKeyBlock } from "./auth/sharedkey";
 import { ALL, type ModelInfo } from "../shared/catalog";
 import { catalog, defaultModel, mainModels } from "./providers";
 import { mergedProviders } from "./ai/subs";
-import { isNewModel, replacementOf, replacements, sinceOf, withReplacements } from "./modelreg";
+import { regMark, replacementOf, replacements, withReplacements } from "./modelreg";
 import { withCode } from "./codemodels";
 
 export async function modelsFor(user: UserRow) {
@@ -19,11 +19,9 @@ export async function modelsFor(user: UserRow) {
   const perms = permsOf(user);
   // Gộp theo hãng: nhóm Claude / ChatGPT / Gemini hiện model của gói người dùng đã đăng nhập (Cài đặt → Providers), hoặc model của
   // khóa API dùng chung khi chưa đăng nhập gói hay người dùng đã đồng ý dùng API thay gói. Model của gói luôn dùng được với chính họ.
-  // Nhãn "Mới" và ngày thấy lần đầu cho cả model của gói (sổ model đọc danh sách gói bằng đăng nhập của quản trị viên).
-  const planInfo = (m: ModelInfo): ModelInfo => {
-    const since = sinceOf(m.key);
-    return { ...m, ...(isNewModel(m.key) ? { isNew: true } : {}), ...(since ? { since } : {}) };
-  };
+  // Nhãn "Mới" và ngày thấy lần đầu cho cả model của gói. real: model thật mà tên gọi tắt của gói Claude đang chạy
+  // (subs.ts), chỉ dùng ở đây để biết nhãn Mới có đúng với gói của người này không.
+  const planInfo = ({ real, ...m }: ModelInfo & { real?: string }): ModelInfo => ({ ...m, ...regMark(m.key, real) });
   const grouped = (await mergedProviders(user, providers).catch((e) => {
     console.warn("[models] gộp nhóm gói", (e as Error).message);
     return providers;

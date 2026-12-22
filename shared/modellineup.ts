@@ -3,21 +3,30 @@
 // Tự động ở máy chủ vẫn chọn trên cả danh mục.
 //  - Mỗi hãng có các ô (slot) theo bậc; dòng model vào ô theo chữ trong mã ("haiku", "luna", "hydrogen"…).
 //  - Mỗi ô giữ một model, xét lần lượt: người dùng dùng được (không khóa, không hết hạn mức) trước; dòng chính
-//    của bậc (Luna, Hydrogen…) trước dòng phụ cùng ô (mini, flash…), dòng phụ trước dòng lạ chỉ vào ô theo
-//    hạng chung; rồi số phiên bản; rồi thứ tự chữ trong ô (Neon đứng trước Argon); rồi ngày ra mắt / lần đầu
-//    thấy. Không dựa vào thứ tự hãng liệt kê: API Gemini không xếp theo đời và sổ model có thể ghi cùng một
-//    ngày cho mọi model của một lần đọc. Model mới vì thế THAY model cùng ô, không xếp thêm vào cuối;
-//    "mới" thôi không đủ để được hiện.
-//  - Dòng model lạ của một hãng đã biết chỉ vào ô theo hạng chung (tierOf ở shared/modelrules.ts) khi ô đó
-//    không có dòng nào có tên: một bản phụ không tên ("gpt-7") không được đẩy dòng chính ra.
+//    của bậc (Luna, Helium…) trước dòng phụ cùng ô (mini, flash…), dòng phụ trước dòng lạ chỉ vào ô theo
+//    hạng chung; rồi số phiên bản; rồi thứ tự chữ trong ô, là thứ tự đời (Helium trước Hydrogen); rồi ngày ra mắt / lần
+//    đầu thấy. Tên không ghi số ("gemini-helium") coi như cùng đời với dòng nó thay, nên không thua vì thiếu số.
+//    Không dựa vào thứ tự hãng liệt kê: API Gemini không xếp theo đời và sổ model có thể ghi cùng một
+//    ngày cho mọi model của một lần đọc. Model mới vì thế THAY model cùng ô, không xếp thêm vào cuối.
+//  - Model hãng ra sau (late: không thuộc danh sách nền của sổ model) có chữ chỉ hạng và đời chính lớn hơn dòng chính
+//    của ô thì giữ ô đó ("gemini-5-pro" thay Gemini 4 Carbon). Cùng đời thì không: "gpt-6.2-mini" chỉ là bản rẻ hơn.
+//  - Dòng lạ không cho biết hạng (tên mới, hay "gpt-7" trống) thì không được đẩy ai ra: đoán sai là giấu mất model
+//    chuẩn. Nó đứng thành một dòng thêm chừng nào còn mới hơn model chuẩn, mỗi hãng nhiều nhất một dòng như vậy.
+//  - Mọi model đang mang nhãn "Mới" mà không giữ ô cũng là dòng thêm: đã báo "có model mới" thì phải thấy ngay ở danh
+//    sách chính. Trừ khi bản mới hơn cùng dòng đã hiện.
 //  - Model còn lại (đời cũ, bản phụ, model điều phối…) vẫn chọn được qua "Xem tất cả model"; model đang
 //    chọn luôn hiện.
 import { vendorOf } from "./catalog";
-import { codeOnly, compareModels, OPEN_WEIGHT, parseId, tierOf, versionCmp, type Tier } from "./modelrules";
+import {
+  codeOnly, compareModels, familyKey, knownTier, OPEN_WEIGHT, parseId, tierOf, versionCmp, type Tier,
+} from "./modelrules";
 
-export type LineupModel = { key: string; id: string; name: string; since?: number; blockedUntil?: number };
+/** late: hãng ra sau khi sổ model đã có danh sách nền của hãng (server/modelreg.ts), không hết như isNew. */
+export type LineupModel = {
+  key: string; id: string; name: string; since?: number; blockedUntil?: number; isNew?: boolean; late?: boolean;
+};
 /**
- * words: dòng chính của bậc, theo thứ tự ưu tiên khi cùng phiên bản (tên đời mới đứng trước);
+ * words: dòng chính của bậc, theo thứ tự đời (tên đời mới đứng trước, thắng khi cùng phiên bản hay không ghi số);
  * alt: dòng phụ cùng bậc, chỉ thắng khi không có dòng chính; base: dòng chính không có chữ chỉ bậc (Grok);
  * tier: hạng chung, dùng cho dòng model lạ của hãng.
  */
@@ -40,9 +49,9 @@ export const LINEUPS: Record<string, VendorLineup> = {
     { id: "standard", words: ["sol"], tier: "balanced" },
     { id: "hard", words: ["astra"], alt: ["pro"], tier: "strong" },
   ], hide: ["terra"] },
-  // Đời 4: Hydrogen (nhẹ), Neon thay Argon (chuẩn), Carbon (khó). Flash / Pro đời trước là dòng phụ cùng ô.
+  // Helium thay Hydrogen (nhẹ), Neon thay Argon (chuẩn), Carbon (khó). Flash / Pro đời trước là dòng phụ cùng ô.
   google: { slots: [
-    { id: "light", words: ["hydrogen"], alt: ["flash", "lite"], tier: "fast" },
+    { id: "light", words: ["helium", "hydrogen"], alt: ["flash", "lite"], tier: "fast" },
     { id: "standard", words: ["neon", "argon"], tier: "balanced" },
     { id: "hard", words: ["carbon"], alt: ["pro", "ultra"], tier: "strong" },
   ] },
@@ -76,6 +85,8 @@ const SIDE = ["cyber", "non-reasoning", "multi-agent"];
 const NOT_LINEUP = /orchestrator/i;
 // Hạng của cách vào ô: dòng chính, dòng phụ, dòng lạ vào theo hạng chung.
 const MAIN = 0, ALT = 1, BY_TIER = 2;
+// Dòng phụ đời mới giữ ô của dòng chính: đứng sau mọi tên có trong ô khi trùng số phiên bản.
+const LAST_WORD = 99;
 
 /**
  * Hãng thật của một mã model theo tên (model Claude / GPT mà gói Google cung cấp kèm qua Antigravity).
@@ -92,8 +103,11 @@ export function realVendor(id: string): string | null {
   return null;
 }
 
-/** cd: 1 khi là model riêng cho code xếp vào ô bậc (nhóm khóa API ở Code): thắng model thường cùng ô. */
-type Place = { slot: string; via: number; word: number; cd: number };
+/**
+ * cd: 1 khi là model riêng cho code xếp vào ô bậc (nhóm khóa API ở Code): thắng model thường cùng ô.
+ * known: mã model cho biết hạng; false là dòng lạ, vào ô chuẩn chỉ vì không biết gì hơn.
+ */
+type Place = { slot: string; via: number; word: number; cd: number; known: boolean };
 /**
  * Ô của một model trong đội hình hãng và cách nó vào ô; null khi chỉ hiện ở "Xem tất cả model".
  * code: ở Synchro Code; agent: nhóm chạy trong agent viết code của hãng.
@@ -105,7 +119,7 @@ function placeOf(m: { key: string; id: string; name?: string }, vendor: string, 
   const p = parseId(m.id);
   if (p.alias || NOT_LINEUP.test(m.id) || NOT_LINEUP.test(m.name ?? "")) return null;
   const cd = codeOnly(m.key) ? 1 : 0;
-  if (cd && (!code || agent)) return code ? { slot: CODE_SLOT, via: MAIN, word: 0, cd: 0 } : null;
+  if (cd && (!code || agent)) return code ? { slot: CODE_SLOT, via: MAIN, word: 0, cd: 0, known: true } : null;
   const fam = `-${p.family}-`;
   if ([...SIDE, ...(t.hide ?? [])].some((h) => fam.includes(`-${h}-`))) return null;
   const words = p.family.split("-")
@@ -113,16 +127,16 @@ function placeOf(m: { key: string; id: string; name?: string }, vendor: string, 
   for (const [via, of] of [[MAIN, (s: Slot) => s.words], [ALT, (s: Slot) => s.alt ?? []]] as const) {
     for (const s of t.slots) {
       const word = of(s).findIndex((w) => words.includes(w));
-      if (word >= 0) return { slot: s.id, via, word, cd };
+      if (word >= 0) return { slot: s.id, via, word, cd, known: true };
     }
   }
   const base = words.length ? null : t.slots.find((s) => s.base);
-  if (base) return { slot: base.id, via: MAIN, word: 0, cd };
+  if (base) return { slot: base.id, via: MAIN, word: 0, cd, known: true };
   const tier = tierOf(m.key);
   const s = t.slots.find((x) => x.tier === tier);
   // Model code không có chữ chỉ bậc ("gpt-7-codex") là bậc chuẩn của hãng, như dòng chính không chữ bậc.
   const at = s ?? (cd ? t.slots.find((x) => x.tier === "balanced") : undefined);
-  return at ? { slot: at.id, via: s ? BY_TIER : MAIN, word: 0, cd } : null;
+  return at ? { slot: at.id, via: s ? BY_TIER : MAIN, word: 0, cd, known: knownTier(m.key) !== null } : null;
 }
 /** Ô của một model trong đội hình hãng, hoặc null khi chỉ hiện ở "Xem tất cả model". code: ở Synchro Code. */
 export const slotOf = (m: { key: string; id: string; name?: string }, vendor: string, code = false, agent = false) =>
@@ -132,29 +146,70 @@ const order = (vendor: string, slot: string) =>
   (slot === CODE_SLOT ? -1 : LINEUPS[vendor]?.slots.findIndex((s) => s.id === slot) ?? 0);
 
 type At<T> = { m: T; i: number };
-type Cand<T> = At<T> & { p: Place; use: number };
+type Cand<T> = At<T> & { p: Place; use: number; ver: number[] };
+/**
+ * Phiên bản và cách vào ô để so trong một hãng, tính một lần trước khi so (so từng cặp với ngoại lệ thì kết quả đổi
+ * theo thứ tự danh sách). Tên dòng chính không ghi số: cùng đời với dòng nó thay trong ô, không có thì đời của hãng.
+ */
+function settle<T extends LineupModel>(cands: Cand<T>[]) {
+  const top = (xs: Cand<T>[]) => xs.reduce<number[]>((v, x) => (versionCmp(x.ver, v) > 0 ? x.ver : v), []);
+  const named = cands.filter((c) => c.p.via === MAIN && c.ver.length);
+  const gen = top(named).slice(0, 1);
+  for (const c of cands.filter((x) => x.p.via === MAIN && !x.ver.length)) {
+    const older = top(named.filter((x) => x.p.slot === c.p.slot && x.p.word > c.p.word));
+    c.ver = older.length ? older : gen;
+  }
+  const mains = cands.filter((c) => c.p.via === MAIN);
+  for (const c of cands) {
+    if (c.p.via === MAIN || !c.m.late || !c.p.known || parseId(c.m.id).preview) continue;
+    const now = top(mains.filter((x) => x.p.slot === c.p.slot));
+    if (now.length && (c.ver[0] ?? 0) > now[0]) c.p = { ...c.p, via: MAIN, word: LAST_WORD };
+  }
+}
 /** Bản giữ ô của mỗi ô (thứ tự xét ở đầu tệp), xếp theo thứ tự ô; phần còn lại trả về riêng. */
 function pick<T extends LineupModel>(list: At<T>[], vendor: string, code: boolean, agent: boolean,
   ok: (k: string) => boolean) {
   const since = new Map(list.map(({ m }) => [m.key, m.since ?? null]));
   // 0: dùng được ngay; 1: hết hạn mức (tạm thời); 2: quản trị viên chưa cho phép.
   const access = (m: T) => (!ok(m.key) ? 2 : m.blockedUntil ? 1 : 0);
-  const better = (a: Cand<T>, b: Cand<T>) =>
-    (b.use - a.use) || (a.p.cd - b.p.cd) || (b.p.via - a.p.via)
-    || versionCmp(parseId(a.m.id).version, parseId(b.m.id).version)
-    || (b.p.word - a.p.word) || compareModels(a.m.key, b.m.key, (k) => since.get(k) ?? null) || (b.i - a.i);
+  const newer = (a: Cand<T>, b: Cand<T>) => (b.p.via - a.p.via) || versionCmp(a.ver, b.ver) || (b.p.word - a.p.word)
+    || compareModels(a.m.key, b.m.key, (k) => since.get(k) ?? null) || (b.i - a.i);
+  const better = (a: Cand<T>, b: Cand<T>) => (b.use - a.use) || (a.p.cd - b.p.cd) || newer(a, b);
   const best = new Map<string, Cand<T>>();
-  const rest: At<T>[] = [];
+  const cands: Cand<T>[] = [], rest: At<T>[] = [];
   for (const x of list) {
     const p = placeOf(x.m, vendor, code, agent);
-    if (!p) { rest.push(x); continue; }
-    const c = { ...x, p, use: access(x.m) };
-    const cur = best.get(p.slot);
-    if (!cur) { best.set(p.slot, c); continue; }
-    if (better(c, cur) > 0) { rest.push(cur); best.set(p.slot, c); } else rest.push(x);
+    if (p) cands.push({ ...x, p, use: access(x.m), ver: parseId(x.m.id).version }); else rest.push(x);
+  }
+  settle(cands);
+  for (const c of cands) {
+    const cur = best.get(c.p.slot);
+    if (!cur) { best.set(c.p.slot, c); continue; }
+    if (better(c, cur) > 0) { rest.push(cur); best.set(c.p.slot, c); } else rest.push(c);
   }
   const main = [...best.entries()].sort((a, b) => order(vendor, a[0]) - order(vendor, b[0])).map(([, x]) => x);
-  return { main, rest };
+  // Dòng chính nhường ô cho dòng chính mới hơn (Argon → Neon): bị thay thật, không phải vì khóa hay hết hạn mức.
+  const passed = new Set(cands.filter((c) => {
+    const hold = best.get(c.p.slot)!;
+    return hold !== c && c.p.via === MAIN && hold.p.cd === c.p.cd && newer(hold, c) > 0;
+  }).map((c) => c.m));
+  return { main, rest, passed, line: unplaced(cands, main) };
+}
+/**
+ * Dòng lạ không rõ hạng, hãng ra sau và mới hơn model đang giữ ô chuẩn: số phiên bản lớn hơn, hoặc (cùng số, không ghi
+ * số) thấy sau mọi model đang giữ ô. Nhiều dòng như vậy thì lấy dòng mới nhất.
+ */
+function unplaced<T extends LineupModel>(cands: Cand<T>[], main: Cand<T>[]): T | null {
+  const at = (x: Cand<T>) => x.m.since ?? 0;
+  const last = Math.max(0, ...main.map(at));
+  const newer = (c: Cand<T>) => {
+    const hold = main.find((x) => x.p.slot === c.p.slot);
+    if (!hold || hold === c) return false;
+    const d = c.ver.length && hold.ver.length ? versionCmp(c.ver, hold.ver) : 0;
+    return d > 0 || (d === 0 && at(c) > last);
+  };
+  const lines = cands.filter((c) => c.m.late && !c.p.known && !c.p.cd && !parseId(c.m.id).preview && newer(c));
+  return lines.sort((a, b) => versionCmp(b.ver, a.ver) || at(b) - at(a))[0]?.m ?? null;
 }
 
 export type Lineup<T> = { main: T[]; via: T[]; rest: T[] };
@@ -173,7 +228,8 @@ export type LineupOpts = {
   ok?: (key: string) => boolean;
 };
 /**
- * Đội hình một nhóm model của bộ chọn (một hãng): main (đội hình), via (model hãng khác đi kèm gói),
+ * Đội hình một nhóm model của bộ chọn (một hãng): main (đội hình, rồi các dòng thêm: model mới chưa có ô, model đang
+ * chọn), via (model hãng khác đi kèm gói),
  * rest (chỉ ở "Xem tất cả model", theo thứ tự hãng liệt kê).
  * Model hãng khác đi kèm gói (Claude qua Antigravity) chỉ được tách thành mục riêng khi người dùng không có
  * gói của chính hãng đó: đó là cách duy nhất của họ để dùng hãng ấy. Có gói rồi thì nó chỉ làm danh sách dài thêm.
@@ -196,14 +252,24 @@ export function lineup<T extends LineupModel>(models: T[], o: LineupOpts = {}): 
     mine.main = mine.main.filter((x) => x.p.cd);
   }
   rest.push(...mine.rest);
-  const via: At<T>[] = [];
+  const via: At<T>[] = [], passed = new Set(mine.passed);
   for (const [rv, list] of foreign) {
     const r = pick(list, rv, !!o.code, !!o.agent, ok);
+    for (const m of r.passed) passed.add(m);
     via.push(...r.main);
     rest.push(...r.rest);
   }
   const main = mine.main.map((x) => x.m), viaM = via.map((x) => x.m);
-  const restM = rest.sort((a, b) => a.i - b.i).map((x) => x.m);
+  // Dòng thêm: model mới không giữ ô nào, và dòng lạ mới hơn đội hình. Bản thay nó đã hiện thì thôi.
+  const shown = [...main, ...viaM];
+  const old = (m: T) => passed.has(m)
+    || shown.some((x) => familyKey(x.key) === familyKey(m.key) && compareModels(x.key, m.key) > 0);
+  const restM: T[] = [];
+  for (const { m } of rest.sort((a, b) => a.i - b.i)) {
+    if (!(m.isNew && !old(m)) && m !== mine.line) restM.push(m);
+    else if (foreign.has(realVendor(m.id) ?? vendor)) viaM.push(m);
+    else main.push(m);
+  }
   const sel = restM.find((m) => m.key === o.selected);
   if (!sel) return { main, via: viaM, rest: restM };
   const others = restM.filter((m) => m !== sel);
