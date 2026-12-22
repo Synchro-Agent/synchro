@@ -14,7 +14,8 @@
 // LsStore.ignored thì chatsync tải lại từ máy chủ như máy mới, không đánh dấu gì là cần đẩy.
 import {
   MARK_KEY, dbName, diffSave, dropLegacyDue, idxOf, itemHash, legacyMerge, legacyRows, legacySigAsync,
-  ownSig, ownSigOf, parseMark, patchBody, rescue, snapshot, sortIdx, stubOfRow, toWrite, trustLegacy,
+  cutAfter, ownSig, ownSigOf, parseMark, patchBody, rescue, snapshot, sortIdx, staleTurns, stubOfRow, toWrite,
+  trustLegacy,
   type IdxRow, type ImportRow,
 } from "./chatidbcore";
 import { userKeys } from "../shared/chatmerge";
@@ -22,8 +23,9 @@ import { lastTime, saveFit, stubOf } from "./chatsynccore";
 import type { Chat } from "./store";
 import { scopedFor } from "./userscope";
 
-/** cut: tin người dùng trang này đã bỏ khỏi đoạn chat (sửa lại tin…): thẻ khác còn giữ chúng thì cũng không cứu lại. */
-export type PutRow = { id: number; s: string; idx: IdxRow; cut?: string[] };
+/** cut: tin người dùng trang này đã bỏ khỏi đoạn chat (sửa lại tin…): thẻ khác còn giữ chúng thì cũng không cứu lại.
+ * back: tin trang này từng bỏ rồi lấy lại (hoàn tác): kho còn ghi chúng là đã bỏ thì cũng không bỏ nữa. */
+export type PutRow = { id: number; s: string; idx: IdxRow; cut?: string[]; back?: string[] };
 /** Một lần lưu: put = thân + chỉ mục; idx = chỉ chỉ mục (bản rút gọn đổi tên / ghim…); del = xóa hẳn; drop = bỏ thân ở máy này, giữ chỉ mục (srv). */
 export type ChatWrite = { put?: PutRow[]; idx?: IdxRow[]; del?: number[]; drop?: number[] };
 /** stubbed: các đoạn đã bị rút gọn (bỏ thân, nội dung còn trên máy chủ) để lần ghi này vừa chỗ. */
@@ -338,21 +340,27 @@ export class IdbStore implements ChatStore {
         };
         for (const id of w.del ?? []) { b.delete(id); x.delete(id); delta.push([id, null]); }
         for (const p of w.put ?? []) {
-          const put = (s: string, idx: IdxRow) => {
-            const r = { ...idx, ver: newVer() };
+          const live = !!p.idx.run;
+          const put = (s: string, idx: IdxRow, had?: IdxRow) => {
+            const r: IdxRow = { ...idx, ver: newVer() }, cut = cutAfter(had?.cut, p.cut ?? [], s, live);
+            if (cut) r.cut = cut;
             delete r.srv;
             b.put({ id: p.id, s }); x.put(r); delta.push([p.id, r]);
           };
           // Thẻ khác đã ghi thân này từ lần cuối trang này đọc / ghi nó: xem có tin nào chỉ còn ở bản đó không trước
-          // khi đè.
+          // khi đè, và bỏ khỏi bản này các tin mà thẻ kia đã bỏ.
           const g = x.get(p.id) as IDBRequest<IdxRow | undefined>;
           g.onsuccess = () => {
-            if (!g.result || g.result.srv || g.result.ver === this.verOf(p.id)) { put(p.s, p.idx); return; }
+            const had = g.result;
+            if (!had || had.srv) { put(p.s, p.idx, had); return; }
+            const gone = staleTurns(p.s, had.cut).filter((k) => !p.back?.includes(k));
+            // Bản của chính trang này: ghi đè thẳng, trừ khi lần trước còn để lại một lượt đã bỏ vì nó đang chạy.
+            if (had.ver === this.verOf(p.id) && !(had.run && gone.length)) { put(p.s, p.idx, had); return; }
             const gb = b.get(p.id) as IDBRequest<{ s: string } | undefined>;
             gb.onsuccess = () => {
-              const s = gb.result ? rescue(p.s, gb.result.s, !!p.idx.run, p.cut) : null;
-              if (s === null) { put(p.s, p.idx); return; }
-              put(s, idxOf(JSON.parse(s) as Chat));
+              const s = gb.result ? rescue(p.s, gb.result.s, live, [...(p.cut ?? []), ...gone], gone) : null;
+              if (s === null) { put(p.s, p.idx, had); return; }
+              put(s, idxOf(JSON.parse(s) as Chat), had);
               merged.push({ id: p.id, s, base: userKeys((JSON.parse(p.s) as Chat).msgs) });
             };
           };
@@ -369,6 +377,7 @@ export class IdbStore implements ChatStore {
             n = { ...r, upd: Math.max(r.upd, cur?.upd ?? 0) };
             if (cur?.srv) n.srv = true;
             if (cur?.ver) n.ver = cur.ver;
+            if (cur?.cut) n.cut = cur.cut;
           }
           // Bỏ thân: chỉ mục (mới nếu có, không thì dòng đang có) thành bản rút gọn của máy chủ.
           if (drops.has(id)) { n = n ?? (cur ? { ...cur } : null); if (!n) return null; n.srv = true; delete n.run; }
@@ -572,12 +581,29 @@ export class ChatSaver {
     return [...set].filter((k) => !now.has(k));
   }
   private cut = new Map<number, string[]>();
+  /** Tin trang này từng bỏ khỏi c mà nay lại có (hoàn tác). */
+  backOf(c: Chat) {
+    const now = new Set(userKeys(c.msgs));
+    return (this.cut.get(c.id) ?? []).filter((k) => now.has(k));
+  }
+  /**
+   * Trang vừa nhận bản trộn n của kho thay cho bản was. Tin mất đi trong n là do thẻ khác bỏ, không phải trang này: chỉ
+   * nhớ tin was đã bỏ. Không thì thẻ kia hoàn tác xong, trang này ghi sau sẽ bỏ tin đó lần nữa.
+   */
+  adopt(was: Chat, n: Chat) {
+    this.cut.set(n.id, this.cutOf(was));
+    this.prev.set(n.id, { ...n });
+  }
   /** Người dùng xóa các đoạn này: lần lưu tới xóa khỏi kho kể cả khi danh sách rỗng. */
   forget(ids: readonly number[]) { for (const id of ids) this.gone.add(id); }
   async save(list: readonly Chat[], canStub?: (id: number) => boolean): Promise<WriteResult> {
     const d = diffSave(this.prev, list, (id) => this.gone.has(id));
     const w = toWrite(d), cuts = d.put.map((c) => this.cutOf(c));
-    w.put.forEach((p: PutRow, i) => { if (cuts[i].length) p.cut = cuts[i]; });
+    w.put.forEach((p: PutRow, i) => {
+      const back = this.backOf(d.put[i]);
+      if (cuts[i].length) p.cut = cuts[i];
+      if (back.length) p.back = back;
+    });
     const r = await this.store.write(w, canStub);
     // Ghi không được (lỗi, hết chỗ): lần ghi là nguyên khối nên không có gì được ghi; giữ bản trước để lần sau ghi lại đúng phần đổi.
     if (r.status !== "ok") return r;

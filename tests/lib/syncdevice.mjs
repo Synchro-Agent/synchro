@@ -280,6 +280,25 @@ if (!isMainThread && workerData?.uid) {
         { role: "ai", text: `đáp ${text}`, time: Date.now(), done: true },
       ]);
     },
+    /** Thử lại tin cuối (home.tsx retry): giữ tin đó, câu trả lời chạy lại từ đầu. */
+    retry(n, id, run = "r-lại") {
+      st(n).patch(id, (m) => [
+        ...m.slice(0, m.findLastIndex((x) => x.role === "user") + 1),
+        { role: "ai", text: "", time: Date.now(), run },
+      ]);
+      st(n).setBusy(id, true);
+    },
+    /** Hoàn tác lần sửa: các tin của đoạn chat trở về như lúc keep() (home.tsx undoLost). */
+    keep(n, id) {
+      T(n).kept = st(n).chats.find((c) => c.id === id).msgs;
+    },
+    undo(n, id) {
+      st(n).patch(id, () => T(n).kept);
+    },
+    /** Người dùng chuyển lại cửa sổ này: trang hỏi máy chủ ngay. */
+    focus() {
+      window.dispatchEvent(new Event("focus"));
+    },
     rename(n, id, title) {
       st(n).patchChat(id, { title });
     },

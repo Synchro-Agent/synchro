@@ -105,6 +105,32 @@ console.log("4. Nhật ký lúc rời trang: sửa chưa kịp lưu vẫn còn s
   L.writeJournal();
   await L.saveChats(st().chats);
   ok(localStorage.getItem("u:A:chatJournal") === null, "lưu xong sau khi ghi nhật ký: nhật ký bị xóa");
+  // Thẻ khác sửa tin X sau lần cuối trang này đọc kho; nhật ký của trang còn X và có tin mới Z (nhắn trước hay sau lần
+  // sửa đó). Mở lại: có cả bản sửa lẫn Z, X không sống lại.
+  for (const [id, at, want] of [[60, 66, "hỏi 60|X sửa|Z"], [70, 73, "hỏi 70|Z|X sửa"]]) {
+    const x = (text, n) => [msg("user", text, id + n), msg("ai", `đáp ${text}`, id + n + 1)];
+    const base = chat(id, { msgs: [...chat(id).msgs, ...x("X", 2)] });
+    st().setChats((cs) => [base, ...cs]);
+    await L.saveChats(st().chats);
+    const other = await D.openChatStore("A", { idb: f });
+    await other.loadIndex();
+    const tab = new D.ChatSaver(other);
+    tab.base([base]);
+    await tab.save([{ ...base, msgs: [...base.msgs.slice(0, 2), ...x("X sửa", 5)] }]);
+    other.close();
+    st().patch(id, (ms) => [...ms, msg("user", "Z", at), msg("ai", "đáp Z", at + 1)]);
+    L.writeJournal();
+    await L.closeChats(true);
+    st().reset();
+    await boot("A", [id]);
+    const now = st().chats.find((c) => c.id === id)?.msgs ?? [];
+    const users = now.filter((m) => m.role === "user").map((m) => m.text).join("|");
+    ok(users === want, `nhật ký còn tin mà thẻ khác đã sửa: ${want}`, users);
+  }
+  st().setChats((cs) => cs.filter((c) => c.id < 60));
+  L.forgetChats([60, 70]);
+  await L.hydrateAll(true);
+  await L.saveChats(st().chats);
 }
 
 console.log("5. Xóa đoạn chat, kể cả đoạn cuối cùng (danh sách rỗng)");

@@ -126,12 +126,35 @@ export function useChatSync(o: SyncOpts): ChatSync {
     if (key.startsWith("chat:")) s.meta.base[key] = startupBase(s.meta.base[key], x as Chat);
   };
 
+  // ---- Lưu ở thiết bị ----
+  // Đoạn chat: kho của thiết bị (chatload.ts, IndexedDB hoặc localStorage dự phòng), chỉ ghi phần đổi. Hết chỗ thì bỏ
+  // thân của đoạn cũ nhất đã có trên máy chủ (cùng luật như saveFit bên dưới); vẫn không đủ thì báo (dải cảnh báo đồng
+  // bộ).
+  const saveChat = (l: Chat[]): Promise<void> => {
+    const s = sess.current, by = new Map(l.map((c) => [c.id, c]));
+    const canStub = (id: number) => {
+      const x = by.get(id), key = keyOf("chat", id);
+      return !!s && !!x && !x.stub && !x.inc && s.meta.known[key]?.[1] === serial("chat", x).h && !s.meta.dirty[key];
+    };
+    return storeChats(l, canStub).then((r) => {
+      if (!r) return;
+      full.current.chat = r.status !== "ok";
+      const now = sess.current;
+      if (now) report(now); else setStatus({ localFull: full.current.chat || full.current.project });
+    });
+  };
+
   // ---- Nhận từ máy chủ ----
-  const apply = (s: Sess, items: Remote[]) => {
+  // saved: danh sách ở đây đã lưu xong vào kho chung của trình duyệt (xem againSaved bên dưới). Còn mục phải chờ lần
+  // lưu đó thì trả về một Promise.
+  const apply = (s: Sess, items: Remote[], saved = false): Promise<void> | void => {
     if (!items.length) return;
     const cur = { chat: new Map(live.current.chats.map((c) => [String(c.id), c])), project: new Map(live.current.projects.map((p) => [String(p.id), p])) };
     const up = { chat: new Map<string, Chat>(), project: new Map<string, Project>() }, del = { chat: new Set<string>(), project: new Set<string>() };
     const copies: Chat[] = [], fresh: string[] = [], waitBody: Remote[] = [], dead: number[] = [];
+    // Không trộn được với máy chủ: có thể vì thẻ khác của trình duyệt này vừa sửa đoạn chat mà thẻ này chưa biết. Lưu
+    // vào kho chung trước (kho trộn hai thẻ, chatidb.ts) rồi so lại; vẫn không được mới là hai thiết bị rẽ nhánh thật.
+    const againSaved: Remote[] = [];
     let merged = false;
     const copyOf = (c: Chat, k: number): Chat => {
       let id = Date.now() + k;
@@ -184,6 +207,7 @@ export function useChatSync(o: SyncOpts): ChatSync {
       if (!obj || typeof obj !== "object" || Number(obj.id) !== Number(it.id)) continue;
       cacheS.set(obj, { s: it.data, h });
       s.fromServer.add(obj);
+      const had = s.meta.known[key];
       s.meta.known[key] = [it.upd, h];
       if (mix) {
         const users = userKeys((obj as Chat).msgs);
@@ -194,6 +218,11 @@ export function useChatSync(o: SyncOpts): ChatSync {
         }
         const from = s.meta.base[key] ?? { users: [], cut: [] };
         const both = mergeChats(mine as Chat, obj as Chat, from, { localNewer: s.meta.dirty[key] > it.upd });
+        if (!both && !saved) {
+          if (had) s.meta.known[key] = had; else delete s.meta.known[key];
+          againSaved.push(it);
+          continue;
+        }
         if (!both) copies.push(copyOf(mine as Chat, copies.length));
         else if (serial("chat", both).h !== h) {
           s.fromServer.add(both);
@@ -226,8 +255,10 @@ export function useChatSync(o: SyncOpts): ChatSync {
       if (!ok(s)) return;
       // Đọc không được (lỗi kho): bỏ lần này, lần hỏi sau lại về. Đọc xong: quyết như với đoạn chat đầy đủ.
       const still = new Set(live.current.chats.filter((c) => c.stub && c.local).map((c) => String(c.id)));
-      apply(s, waitBody.filter((it) => !still.has(it.id)));
+      return apply(s, waitBody.filter((it) => !still.has(it.id)));
     });
+    if (againSaved.length) return saveChat(live.current.chats)
+      .then(() => { if (ok(s)) return apply(s, againSaved, true); });
   };
   const pull = async (s: Sess) => {
     if (s.pulling) return;
@@ -239,7 +270,8 @@ export function useChatSync(o: SyncOpts): ChatSync {
         if (!r.ok) throw new Error(String(r.status));
         const j = await r.json() as { items: Remote[]; next: number; more: boolean };
         if (!ok(s)) return;
-        apply(s, j.items);
+        await apply(s, j.items);
+        if (!ok(s)) return;
         s.meta.cur = j.next;
         saveMeta(s);
         setStatus({ offline: false, at: Date.now() });
@@ -252,7 +284,7 @@ export function useChatSync(o: SyncOpts): ChatSync {
       const r = await fetch(`${URL_}?keys=${encodeURIComponent(keys.slice(i, i + 100).join(","))}`, { cache: "no-store" }).catch(() => null);
       if (!r?.ok) return;
       const j = await r.json().catch(() => null) as { items?: Remote[] } | null;
-      if (j?.items && ok(s)) apply(s, j.items);
+      if (j?.items && ok(s)) await apply(s, j.items);
     }
   };
 
@@ -339,7 +371,7 @@ export function useChatSync(o: SyncOpts): ChatSync {
             s.lastPush.set(p.key, Date.now());
             if (m.dirty[p.key] === p.upd) m.dirty[p.key] = Math.min(res.upd, p.upd);
             const gone = { kind: p.kind, id: p.id, upd: res.upd, rev: 0, deleted: 1, data: null, wiped: res.wiped };
-            if (res.deleted) apply(s, [gone]);
+            if (res.deleted) void apply(s, [gone]);
             else conflicts.push(p.key);
           }
         });
@@ -480,21 +512,6 @@ export function useChatSync(o: SyncOpts): ChatSync {
   // ---- API cho trang ----
   const api = useRef<ChatSync | null>(null);
   if (!api.current) {
-    // Đoạn chat: kho của thiết bị (chatload.ts, IndexedDB hoặc localStorage dự phòng), chỉ ghi phần đổi. Hết chỗ thì bỏ thân của đoạn cũ
-    // nhất đã có trên máy chủ (cùng luật như saveFit bên dưới); vẫn không đủ thì báo (dải cảnh báo đồng bộ).
-    const saveChat = (l: Chat[]) => {
-      const s = sess.current, by = new Map(l.map((c) => [c.id, c]));
-      const canStub = (id: number) => {
-        const x = by.get(id), key = keyOf("chat", id);
-        return !!s && !!x && !x.stub && !x.inc && s.meta.known[key]?.[1] === serial("chat", x).h && !s.meta.dirty[key];
-      };
-      void storeChats(l, canStub).then((r) => {
-        if (!r) return;
-        full.current.chat = r.status !== "ok";
-        const now = sess.current;
-        if (now) report(now); else setStatus({ localFull: full.current.chat || full.current.project });
-      });
-    };
     const save = (kind: SyncKind, name: string, l: (Chat | Project)[]) => {
       const s = sess.current;
       const rows = l.filter((x) => !(x as Chat).inc).map((x) => {
@@ -508,7 +525,7 @@ export function useChatSync(o: SyncOpts): ChatSync {
       if (s) report(s); else setStatus({ localFull: full.current.chat || full.current.project });
     };
     api.current = {
-      saveChats: (l) => saveChat(l),
+      saveChats: (l) => void saveChat(l),
       saveProjects: (l) => save("project", "projects", l),
       forget: (kind, ids) => {
         const s = sess.current;

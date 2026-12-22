@@ -534,6 +534,88 @@ try {
     ok(same(w.server(), "gốc", "tin đã sửa"), "… trên máy chủ", w.server());
     ok(await until(async () => same(await chatOn(w.a, w.id, "2"), "gốc", "tin đã sửa")), "… ở thẻ kia", t2);
   });
+  // Thẻ 1 sửa tin X; thẻ 2 chưa biết nên vẫn hiện X, và người dùng làm tiếp ở đó. Hai thẻ của một trình duyệt là một
+  // người, nên vẫn là một đoạn chat, không tách bản sao. Mỗi cách chạy năm lần vì thứ tự ghi của hai thẻ thay đổi.
+  const stale = [
+    ["thẻ 2 gửi ngay lúc đó", "gốc|X sửa|Z", async (w) => {
+      await w.a.run("edit", "1", w.id, 2, "X sửa");
+      await sleep(2);
+      await w.a.run("ask", "2", w.id, "Z");
+    }],
+    ["thẻ 2 gửi khi máy chủ đã có bản sửa", "gốc|X sửa|Z", async (w) => {
+      await w.a.run("edit", "1", w.id, 2, "X sửa");
+      await until(() => has(w.server(), "X sửa"));
+      await w.a.run("ask", "2", w.id, "Z");
+    }],
+    ["bản sửa về từ máy chủ đúng lúc thẻ 2 vừa gửi, chưa kịp lưu", "gốc|X sửa|Z", async (w) => {
+      await w.a.run("edit", "1", w.id, 2, "X sửa");
+      await until(() => has(w.server(), "X sửa"));
+      await Promise.all([w.a.run("send", "2", w.id, "Z"), w.a.run("finish", "2", w.id, "đáp Z"), w.a.run("focus")]);
+    }],
+    ["câu trả lời ở thẻ 2 chạy lâu", "gốc|X sửa|Z", async (w) => {
+      await w.a.run("edit", "1", w.id, 2, "X sửa");
+      await sleep(6);
+      await w.a.run("send", "2", w.id, "Z");
+      await sleep(700);
+      await w.a.run("finish", "2", w.id, "đáp Z");
+    }],
+    ["cả hai làm lúc mất mạng", "gốc|X sửa|Z", async (w) => {
+      await w.a.run("net", false);
+      await w.a.run("edit", "1", w.id, 2, "X sửa");
+      await sleep(60);
+      await w.a.run("ask", "2", w.id, "Z");
+      await sleep(200);
+      await w.a.run("net", true);
+    }],
+    ["thẻ 2 thử lại chính tin X rồi gửi tiếp", "gốc|X sửa|Z", async (w) => {
+      await w.a.run("edit", "1", w.id, 2, "X sửa");
+      await sleep(6);
+      await w.a.run("retry", "2", w.id);
+      await sleep(300);
+      await w.a.run("finish", "2", w.id, "đáp lại X");
+      await sleep(3);
+      await w.a.run("ask", "2", w.id, "Z");
+    }],
+    ["thẻ 2 gửi, thẻ 1 hoàn tác lần sửa, thẻ 2 gửi nữa", "gốc|X|Z|W", async (w) => {
+      await w.a.run("keep", "1", w.id);
+      await w.a.run("edit", "1", w.id, 2, "X sửa");
+      await sleep(6);
+      await w.a.run("ask", "2", w.id, "Z");
+      await until(async () => has(await chatOn(w.a, w.id, "2"), "X sửa"));
+      await w.a.run("undo", "1", w.id);
+      await sleep(40);
+      await w.a.run("ask", "2", w.id, "W");
+    }],
+  ];
+  for (const [what, want, act] of stale) {
+    const bad = [];
+    await Promise.all([1, 2, 3, 4, 5].map(() => world(["a"], async (w) => {
+      await w.a.run("open", "1");
+      await w.a.run("newChat", "1", w.id, "gốc", "đáp gốc");
+      await until(() => w.server());
+      await sleep(80);
+      await w.a.run("open", "2");
+      await w.a.run("ask", "1", w.id, "X");
+      await until(async () => has(await chatOn(w.a, w.id, "2"), "X") && has(w.server(), "X"));
+      await sleep(300);
+      await act(w);
+      const seen = async () => [
+        ...(await w.all()).map((c) => c.msgs),
+        ...["1", "2"].map((t) => w.a.run("chats", t)),
+        ...(await w.a.run("disk", "body")).map((r) => JSON.parse(r.s).msgs),
+      ];
+      const lists = async () => (await Promise.all(await seen())).map((x) =>
+        (x[0]?.users ? x.map((c) => c.users.join("|")).join(" + ")
+          : x.filter((m) => m.role === "user").map((m) => m.text).join("|")));
+      const good = (l) => l.length === 4 && l.every((x) => x === want);
+      await until(async () => good(await lists()), 8000);
+      // Đúng rồi thì phải giữ nguyên: không có lần đồng bộ nào sau đó làm nó đổi lại.
+      await sleep(600);
+      const l = await lists();
+      if (!good(l)) bad.push(l);
+    })));
+    ok(!bad.length, `${what}: một đoạn chat, đủ tin, giống nhau ở máy chủ, hai thẻ và kho`, bad);
+  }
   // Đổi tên ở máy B, máy A (chưa nhận bản đổi tên) sửa tin ngay sau đó: trộn giữ cả tin đã sửa lẫn tên mới.
   await world(["a", "b"], async (w) => {
     await seed(w, w.a, w.b);
