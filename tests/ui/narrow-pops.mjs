@@ -1,6 +1,7 @@
 // Bảng nổi và ô soạn ở khung hẹp, không cần máy chủ Synchro: trang chat THẬT (ui/home.tsx) và trình soạn lời đọc THẬT
 // (ui/speech/tts.tsx) đóng gói bằng webpack (tests/lib/uibundle.mjs) trong Chrome ẩn, API do bài kiểm đóng vai.
-// - Bàn trộn ngữ cảnh: đứng trên ô soạn tin, trong màn hình, không che thanh trên; cả khi ô có nhiều dòng, có tin chờ gửi.
+// - Bàn trộn ngữ cảnh: đứng trên ô soạn tin, trong màn hình, không che thanh trên; cả khi ô có nhiều dòng,
+//   có tin chờ gửi.
 // - Bộ chọn model: lần bấm đầu vào một hãng đã thấy danh sách; tệp về chậm thì thấy dòng đang tải ngay cạnh hãng.
 // - Hội thoại ở Đọc văn bản: mỗi lời thoại chỉ cao bằng chữ của nó, ô một giọng vẫn cao.
 // Chạy tay: node tests/ui/narrow-pops.mjs   SHOTS=<thư mục>: giữ ảnh.
@@ -33,13 +34,14 @@ if (sub) {
 }
 const nop = () => {};
 createRoot(document.getElementById("app")).render(sub
-  ? <div className="app"><main className="main"><div className="sp"><TTS say={nop} sub={sub} setSub={nop} go={nop} draft="" auto={0} voice={null}
-      setVoice={nop} admin /></div></main></div>
+  ? <div className="app"><main className="main"><div className="sp"><TTS say={nop} sub={sub} setSub={nop} go={nop}
+      draft="" auto={0} voice={null} setVoice={nop} admin /></div></main></div>
   : <Home boot={boot} />);
 window.ready = true;
 `);
 const CSS = ["app/_shell/tokens.css", "app/_shell/globals.css", "app/_shell/glass.css", "app/_shell/synchro-ds.css",
-  "app/_shell/features.css", "ui/styles/speech.css"].map((f) => fs.readFileSync(f, "utf8").replace(/^@import .*$/gm, "")).join("\n");
+  "app/_shell/features.css", "ui/styles/speech.css"]
+  .map((f) => fs.readFileSync(f, "utf8").replace(/^@import .*$/gm, "")).join("\n");
 const IDS = { anthropic: ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"],
   openai: ["gpt-6.3-sol", "gpt-6.3-astra", "gpt-6-luna"], google: ["gemini-4-pro", "gemini-4-flash"] };
 const providers = [["anthropic", "Claude"], ["openai", "ChatGPT"], ["google", "Gemini"]].map(([id, name]) => ({
@@ -47,14 +49,16 @@ const providers = [["anthropic", "Claude"], ["openai", "ChatGPT"], ["google", "G
   models: IDS[id].map((m) => ({ key: `${id}/${m}`, id: m, name: m })) }));
 const models = { providers, allowed: ["*"], default: null };
 const BOOT = { user: { id: "U1", email: "an@synchro.test", name: "An", isAdmin: true, role: "admin",
-  profile: { fullName: "An", callName: "An", work: "", instructions: "" } }, providers: [], signupOpen: false, speechReady: true,
-  plansOnly: false, turnstile: null, support: null, models, caps: null, studios: null, inboxCount: 0, codePrefs: null };
-const blocks = [["system", "static", 7200], ["skills", "static", 9200], ["history", "history", 112], ["artifacts", "dynamic", 286]]
-  .map(([key, tier, tokens]) => ({ key, tier, tokens }));
+  profile: { fullName: "An", callName: "An", work: "", instructions: "" } }, providers: [], signupOpen: false,
+  speechReady: true, plansOnly: false, turnstile: null,
+  support: null, models, caps: null, studios: null, inboxCount: 0, codePrefs: null };
+const blocks = [["system", "static", 7200], ["skills", "static", 9200], ["history", "history", 112],
+  ["artifacts", "dynamic", 286]].map(([key, tier, tokens]) => ({ key, tier, tokens }));
 const voice = (id, name) => ({ id, name, desc: "", lang: "Tiếng Việt", langCode: "vi", preview: null, mine: true });
 const PLAN = { connected: true, features: { tts: true, dialogue: true }, formats: [], tier: "x", tierName: "",
   credits: { used: 0, limit: 10000 }, tts: [{ id: "eleven_v3", name: "Eleven v3", desc: "", max: 5000, langs: [] }] };
-const API = { "/api/llm": { blocks, total: 16798, dropped: 0 }, "/api/models": models, "/api/auth/me": BOOT, "/api/speech/plan": PLAN, "/api/speech/items": { items: [] },
+const API = { "/api/llm": { blocks, total: 16798, dropped: 0 }, "/api/models": models,
+  "/api/auth/me": BOOT, "/api/speech/plan": PLAN, "/api/speech/items": { items: [] },
   "/api/speech/voices": { voices: [voice("a", "Rachel"), voice("b", "Minh")] } };
 let slow = 0;
 const server = http.createServer(async (q, r) => {
@@ -63,7 +67,8 @@ const server = http.createServer(async (q, r) => {
     : /^\/fonts\/[\w.-]+$/.test(pathname) ? path.join("public", pathname) : null;
   if (file && fs.existsSync(file)) {
     if (slow && /^c-/.test(path.basename(file))) await sleep(slow);
-    r.writeHead(200, { "content-type": file.endsWith(".js") ? "text/javascript" : "font/woff2", "cache-control": "no-store" });
+    r.writeHead(200, { "content-type": file.endsWith(".js") ? "text/javascript" : "font/woff2",
+      "cache-control": "no-store" });
     return r.end(fs.readFileSync(file));
   }
   if (pathname.startsWith("/api/")) {
@@ -80,8 +85,12 @@ const B = `http://127.0.0.1:${server.address().port}`;
 const t = await openChrome({ port: Number(process.env.CDP_PORT ?? 9700 + (process.pid % 90)),
   name: `narrowpops-${process.pid}`, shots: process.env.SHOTS });
 
-const rect = (sel) => t.ev(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.offsetWidth);
-  if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height, r: b.right, b: b.bottom }; })()`);
+const rect = (sel) => t.ev(`(() => {
+  const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.offsetWidth);
+  if (!e) return null;
+  const b = e.getBoundingClientRect();
+  return { x: b.x, y: b.y, w: b.width, h: b.height, r: b.right, b: b.bottom };
+})()`);
 const wait = async (expr, what, ms = 15000) => {
   if (!(await t.until(expr, ms))) throw new Error(`chờ mãi không thấy ${what}: ${t.logs.slice(0, 2).join(" | ")}`);
 };
@@ -97,17 +106,19 @@ const openChat = async (w, h, theme) => {
   await open("chat", w, h, theme);
   await sleep(1200);
   await t.ev(`(() => { const at = Date.now(); store.getState().setChats([{ id: 5, title: "Kế hoạch tuần", msgs: [
-    { role: "user", text: "Lập kế hoạch tuần", time: at }, { role: "ai", text: "Đây là kế hoạch.", time: at }] }]); })()`);
+    { role: "user", text: "Lập kế hoạch tuần", time: at },
+    { role: "ai", text: "Đây là kế hoạch.", time: at }] }]); })()`);
   await wait(`!!document.querySelector(".shell-side .chat-item .ct-t")`, "đoạn chat ở thanh bên");
   await t.ev(`document.querySelector(".shell-side .chat-item .ct-t").closest("button").click()`);
-  await wait(`!!document.querySelector(".cx-pill") && document.querySelector(".cx-pill").textContent.trim() !== "…"`, "bàn trộn");
+  await wait(`(document.querySelector(".cx-pill")?.textContent.trim() ?? "…") !== "…"`, "bàn trộn");
   await sleep(500);
 };
 const press = async (sel, how = "mouse") => {
   if (how === "key") {
     await t.ev(`document.querySelector(${JSON.stringify(sel)}).focus()`);
-    await t.P("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
-    return t.P("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+    const k = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
+    await t.P("Input.dispatchKeyEvent", { type: "keyDown", ...k, text: "\r" });
+    return t.P("Input.dispatchKeyEvent", { type: "keyUp", ...k });
   }
   const r = await rect(sel), x = r.x + Math.min(40, r.w / 2), y = r.y + r.h / 2;
   if (how !== "touch") return t.click(x, y);
@@ -122,15 +133,18 @@ const mixer = async (what) => {
   const [pop, box, bar, W, H] = [await rect(".cx-pop"), await rect(".composer"), await rect(".topbar"),
     await t.ev("innerWidth"), await t.ev("innerHeight")];
   ok(pop.b <= box.y && box.y - pop.b <= 60, `${what}: bảng đứng ngay trên ô soạn tin`, { pop, box });
-  ok(pop.x >= 0 && pop.r <= W && pop.y >= (bar?.b ?? 0) && pop.b <= H, `${what}: trọn trong màn hình, không che thanh trên`,
-    { pop, bar, W });
+  ok(pop.x >= 0 && pop.r <= W && pop.y >= (bar?.b ?? 0) && pop.b <= H,
+    `${what}: trọn trong màn hình, không che thanh trên`, { pop, bar, W });
   return pop;
 };
 const PANEL = `[...document.querySelectorAll(".msub-models")].find((e) => !e.classList.contains("out"))`;
-const panel = () => t.ev(`(() => { const p = ${PANEL}; if (!p) return null; const b = p.getBoundingClientRect(), v = document
-  .querySelectorAll(".mprov")[1].getBoundingClientRect(); return { rows: p.querySelectorAll(".msub-scroll .menu-item").length,
-  load: !!p.querySelector(".mload"), y: Math.round(b.y), b: Math.round(b.bottom), x: Math.round(b.x), r: Math.round(b.right),
-  row: [Math.round(v.y), Math.round(v.bottom)], W: innerWidth, H: innerHeight }; })()`);
+const panel = () => t.ev(`(() => {
+  const p = ${PANEL}, n = Math.round;
+  if (!p) return null;
+  const b = p.getBoundingClientRect(), v = document.querySelectorAll(".mprov")[1].getBoundingClientRect();
+  return { rows: p.querySelectorAll(".msub-scroll .menu-item").length, load: !!p.querySelector(".mload"),
+    y: n(b.y), b: n(b.bottom), x: n(b.x), r: n(b.right), row: [n(v.y), n(v.bottom)], W: innerWidth, H: innerHeight };
+})()`);
 const fits = (p) => p.x >= 0 && p.r <= p.W && p.y >= 0 && p.b <= p.H;
 
 try {
@@ -169,7 +183,8 @@ try {
   await t.shot("mixer-390-queue");
 
   console.log("Bộ chọn model");
-  for (const [w, h] of [[1440, 900], [390, 844]]) for (const late of [0, 1500]) for (const how of ["mouse", "key", "touch"]) {
+  const ways = [0, 1500].flatMap((late) => ["mouse", "key", "touch"].map((how) => [late, how]));
+  for (const [w, h] of [[1440, 900], [390, 844]]) for (const [late, how] of ways) {
     if (how === "touch" && w > 700) continue;
     const what = `${w}px, ${how}${late ? ", tệp về chậm" : ""}`;
     slow = 0;
@@ -187,7 +202,7 @@ try {
       ok(a?.load && a.rows === 0 && fits(a), `${what}: bấm lần đầu thấy dòng đang tải`, a);
       ok(a && a.y < a.row[1] && a.b > a.row[0], `${what}: dòng đang tải ngang hàng với tên hãng`, a);
       if (how === "mouse") await t.shot(`models-${w}-loading`);
-      await wait(`${PANEL}?.querySelectorAll(".msub-scroll .menu-item").length === 3`, "danh sách sau khi tệp về", 6000);
+      await wait(`${PANEL}?.querySelectorAll(".msub-scroll .menu-item").length === 3`, "danh sách khi tệp về", 6000);
     }
     await sleep(late ? 300 : 0);
     const b = await panel();
@@ -205,7 +220,8 @@ try {
     await open("tts=dialogue", w, 844, theme);
     await wait(`document.querySelectorAll(".sp-dline").length === 2`, "các lời thoại");
     await sleep(500);
-    const [one, long] = await t.ev(`[...document.querySelectorAll(".sp-dline")].map((e) => { const a = e.querySelector("textarea");
+    const [one, long] = await t.ev(`[...document.querySelectorAll(".sp-dline")].map((e) => {
+      const a = e.querySelector("textarea");
       return { h: e.offsetHeight, ta: a.offsetHeight, cut: a.scrollHeight - a.clientHeight }; })`);
     ok(one.h <= (w <= 600 ? 90 : 50) && one.ta < 40, `${w}px ${theme}: lời thoại một dòng thấp`, one);
     ok(long.ta > one.ta && long.cut <= 1, `${w}px ${theme}: lời dài cao theo chữ`, long);
