@@ -21,7 +21,7 @@ process.env.DATA_DIR = path.join(tmp, "data");
 process.env.DATA_KEY = "ext-surface-key";
 process.env.WS_AGENT_SECRET = "x".repeat(40);
 fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
-const relay = createRelay();
+const relay = createRelay({ stickyWait: 200 });
 const srv = http.createServer(async (req, res) => {
   let raw = ""; for await (const c of req) raw += c;
   const send = (code, j) =>
@@ -32,7 +32,7 @@ const srv = http.createServer(async (req, res) => {
 await new Promise((r) => srv.listen(0, "127.0.0.1", r));
 process.env.WS_AGENT_URL = `http://127.0.0.1:${srv.address().port}`;
 
-const M = await loadTs(["authstore", "browserext", "browsertools", "server/surface", "desktop/rules",
+const M = await loadTs(["authstore", "caps", "browserext", "browsertools", "server/surface", "desktop/rules",
   "app/api/browser/ext/route", "app/api/browser/ext/pair/route", "app/api/browser/ext/connect/route",
   "app/api/browser/ext/unpair/route", "app/api/caps/route"]);
 const { authstore: Au, browserext: X, browsertools: B, "server/surface": Su } = M;
@@ -116,9 +116,8 @@ try {
   console.log("3. Chat tới đúng kết nối");
   const lw = await link(w2.j.token), ld = await link(d.j.token);
   ok(lw.ticket.s === "web" && ld.ticket.s === "desktop", "vé ghi nơi của kết nối", [lw.ticket, ld.ticket]);
-  const run = (s, not = [], extra = {}) =>
-    B.runBrowserTool(a.id, "browser_read", { browser: "user" },
-    { def: "user", surface: s, not, synchro: true, user: true, ...extra });
+  const run = (s, extra = {}, input = { browser: "user" }) =>
+    B.runBrowserTool(a.id, "browser_read", input, { def: "user", surface: s, synchro: true, user: true, ...extra });
   await run("web"); await run("desktop");
   const calls = (x) => x.got.filter((m) => m.t === "call").map((m) => m.s).join();
   ok(calls(lw) === "web" && calls(ld) === "desktop", "chat ở web tới Web, chat ở Desktop tới Desktop",
@@ -139,11 +138,16 @@ try {
   ok(lw.got.some((m) => m.t === "stop" && m.s === "desktop") &&
     !lw.got.some((m) => m.t === "stop" && m.s !== "desktop"), "việc đang làm của Desktop dừng, của Web thì không",
     lw.got);
-  const prefs = X.surfacePrefs(a.id), n = lw.got.length;
-  const r = await run("desktop", X.surfacesOff(prefs));
+  const n = lw.got.length;
+  const r = await run("desktop");
   ok(r.is_error && /tắt/i.test(r.content) && lw.got.length === n,
     "đang tắt: model được báo rõ, không lệnh nào tới Chrome", r);
-  ok(!(await run("task", X.surfacesOff(prefs))).is_error, "Autopilot không theo nút này");
+  ok(!(await run("task")).is_error, "Autopilot không theo nút này");
+  const both = await run("desktop", { synchro: false }, {});
+  ok(both.is_error && /đã tắt Chrome cho Synchro Desktop/.test(both.content) && !/browser="/.test(both.content),
+    "cả hai trình duyệt đều không dùng được: không chỉ model sang trình duyệt đang tắt", both.content);
+  ok(!(await X.chromeReady(a.id, true, "desktop")) && await X.chromeReady(a.id, true, "web"),
+    "lời dặn Desktop: đang tắt thì không bảo dùng tiện ích");
   ok((await a.get("desktop")).j.target === "synchro" && (await a.get("web")).j.target === "user",
     "mặc định của Desktop về trình duyệt của Synchro, Web giữ nguyên");
   await a.post("web", { op: "off", surface: "desktop", off: false });
@@ -153,8 +157,24 @@ try {
   ok((await a.caps("web")).j.caps.mine === false && (await a.caps("desktop")).j.caps.mine === true,
     "nút gạt trong Cài đặt nói đúng lựa chọn ở nơi đang mở");
   await a.caps("web", { mine: true });
-  ok((await a.get("web")).j.target === "user" && X.surfacePrefs(a.id).web.mine === null,
-    "gạt nút chung: bỏ lựa chọn riêng của từng nơi");
+  await a.caps("desktop", { mine: false });
+  ok((await a.get("web")).j.target === "user" && (await a.get("desktop")).j.target === "synchro",
+    "gạt nút trong Cài đặt ở Desktop: chỉ đổi Desktop");
+  await a.caps("desktop", { mine: true });
+  // Chỉ Web có kết nối, và người dùng tắt Web vì giờ chỉ dùng Desktop: Desktop vẫn mượn được.
+  const ctx = { def: "user", surface: "web", synchro: true, user: true };
+  await B.runBrowserTool(a.id, "browser_read", {}, ctx);
+  o = (await a.post("desktop", { op: "off", surface: "web", off: true })).j;
+  ok(o.surfaces.web.off && o.surfaces.web.via === null && o.surfaces.desktop.via === "web",
+    "tắt Web: chỉ đoạn chat ở web thôi dùng, Desktop vẫn mượn kết nối Web", o.surfaces);
+  ok(!(await run("desktop")).is_error && calls(lw).endsWith("desktop"), "đoạn chat ở Desktop vẫn làm được", calls(lw));
+  const m = lw.got.length;
+  ok(/đã tắt Chrome cho Synchro Web/.test((await B.runBrowserTool(a.id, "browser_read", {}, ctx)).content) &&
+    lw.got.length === m, "tắt giữa lượt: thao tác kế tiếp của lượt đó không tới Chrome nữa");
+  await a.post("desktop", { op: "off", surface: "web", off: false });
+  lw.say({ t: "status", s: "task", acting: false, paused: true, tab: { title: "Báo cáo", url: "https://r.test/" } });
+  o = (await a.get("web")).j;
+  ok(o.task?.paused && o.task.acting === false, "Autopilot đang tạm dừng vẫn hiện để dừng hẳn được", o.task);
   ok((await a.post("web", { op: "off", surface: "task", off: true })).status === 400, "không có nút tắt cho Autopilot");
   ok((await a.post("web", { op: "stop", surface: "desktop" })).j.ok === true, "dừng từ xa");
 
@@ -174,12 +194,25 @@ try {
   ok(X.redeemPairCode(full, { name: "vừa" }).surface === "web", "dọn chỗ rồi nhập lại đúng mã đó được");
   await X.removeUserDevices(b.id);
   ok(!X.devicesOf(b.id).length, "xóa tài khoản, đổi mật khẩu: gỡ hết");
+  X.setSurface(b.id, "web", { off: true }); await X.removeUserDevices(b.id);
+  X.redeemPairCode(X.newPairCode(b.id, "desktop").code, { name: "ghép lại" });
+  ok(X.surfacePrefs(b.id).web.off, "đổi mật khẩu rồi ghép lại ở Desktop: web vẫn đang tắt như người dùng đã chọn");
+  await X.removeUserDevices(b.id);
 
   console.log("6. Mã chạy song song lúc deploy và lời dặn Desktop");
   const db = Au.db(), old = "old-row";
   db.prepare(`INSERT INTO browser_devices (id, user_id, token_hash, name, browser, created_at, last_seen)
     VALUES (?, ?, ?, ?, ?, ?, ?)`).run(old, b.id, "h", "Cũ", null, 1, 1);
   ok((await b.get("web")).j.devices[0].surface === "web", "dòng do bản cũ ghi (không có nơi) là của Web");
+  const c = user("c@ext.test"), st = M.caps.capsState(Au.getUser(c.id));
+  ok(!st.locks.mine && st.caps.browse && !(await X.chromeReady(c.id, !!st.paired, "desktop")),
+    "chưa cài tiện ích: lời dặn Desktop không chỉ model sang tiện ích", st);
+  const cd2 = await pair(c, "desktop"), paired = () => !!M.caps.capsState(Au.getUser(c.id)).paired;
+  ok(paired() && !(await X.chromeReady(c.id, paired(), "desktop")), "đã ghép mà Chrome đang tắt: cũng không");
+  const lc = await link(cd2.j.token);
+  ok(await X.chromeReady(c.id, paired(), "desktop"), "tiện ích đang nối: có");
+  lc.close(1006);
+  ok(await X.chromeReady(c.id, paired(), "desktop"), "vừa rớt (Chrome cho tiện ích ngủ): vẫn có");
   const rules = (chrome) => M["desktop/rules"].DESKTOP_RULES({ name: "Mac", tree: "", draft: "/tmp", paused: false,
     origin: "desktop", folders: [], tools: ["mac_browser", "mac_notes"], chrome });
   ok(/browser="user"/.test(rules(true)) && !/Safari\/Chrome/.test(rules(true)),

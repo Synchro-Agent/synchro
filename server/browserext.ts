@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 import { AuthError, can, db, getUser } from "./authstore";
 import { agent, wsConfigured } from "./workspace";
 import {
-  asSurface, otherSurface, SURFACES, type Lane, type Surface,
+  asSurface, isSurface, otherSurface, type Lane, type Surface,
 } from "../shared/surface";
 
 // Hai nơi dùng Synchro (web, Synchro Desktop) mỗi nơi có kết nối riêng trong tiện ích: mã ghép nối ghi nơi tạo ra nó,
@@ -68,12 +68,12 @@ export function setSurface(uid: string, surface: Surface, patch: { off?: boolean
       updated_at = excluded.updated_at`)
     .run(uid, surface, cur.off ? 1 : 0, cur.mine === null ? null : cur.mine ? 1 : 0, Date.now());
 }
-/** Nút gạt chung ở Cài đặt → Khả năng là lựa chọn của cả tài khoản: đổi nó thì bỏ lựa chọn riêng của từng nơi. */
-export function clearSurfaceMine(uid: string) {
-  init().prepare("UPDATE browser_surface SET mine = NULL, updated_at = ? WHERE user_id = ?").run(Date.now(), uid);
-}
-/** Các kết nối đoạn chat không được mượn (người dùng đã tắt nơi đó). */
-export const surfacesOff = (p: SurfacePrefs): Surface[] => SURFACES.filter((s) => p[s].off);
+/**
+ * Đoạn chat ở nơi này đang bị tắt Chrome. Chỉ tính cho đoạn chat ở đúng nơi đó: nơi kia vẫn mượn được kết nối của nó,
+ * và Autopilot (không thuộc nơi nào) không bao giờ bị tắt ở đây.
+ */
+export const chromeOffAt = (uid: string, lane: Lane | undefined): lane is Surface =>
+  isSurface(lane) && surfacePrefs(uid)[lane].off;
 
 /** Mã ghép nối mới (thay mã cũ chưa dùng của người này ở cùng nơi), dùng một lần trong 10 phút. */
 export function newPairCode(uid: string, surface: Surface = "web") {
@@ -177,12 +177,15 @@ export async function removeDevice(uid: string, id: string) {
   await kickDevices(uid, [id]);
   return r.changes > 0;
 }
-/** Xóa tài khoản, đổi mật khẩu: gỡ mọi thiết bị đã ghép nối ở cả hai nơi, và lựa chọn riêng của từng nơi. */
+/**
+ * Xóa tài khoản, đổi mật khẩu: gỡ mọi thiết bị đã ghép nối ở cả hai nơi. Lựa chọn của từng nơi (browser_surface) giữ
+ * nguyên: người đã tắt Chrome ở web rồi đổi mật khẩu thì vẫn là đang tắt. Xóa tài khoản thì các dòng đó tự mất theo
+ * (ON DELETE CASCADE).
+ */
 export async function removeUserDevices(uid: string) {
   const ids = devicesOf(uid).map((x) => x.id);
   init().prepare("DELETE FROM browser_devices WHERE user_id = ?").run(uid);
   init().prepare("DELETE FROM browser_pair_codes WHERE user_id = ?").run(uid);
-  init().prepare("DELETE FROM browser_surface WHERE user_id = ?").run(uid);
   await kickDevices(uid, ids);
 }
 
@@ -194,13 +197,25 @@ export type ExtLive = {
   tabs?: number; acting?: boolean; paused?: boolean; since: number; seen: number; last?: Last; active: boolean;
   surface?: Surface; lane?: Partial<Record<Lane, LaneLive>>;
 };
-type Live = { connected: boolean; device: string | null; devices: ExtLive[] };
+// recent: có kết nối vừa rớt trong vài phút qua, thường tự nối lại ngay (dịch vụ workspace bản trước không gửi).
+type Live = { connected: boolean; device: string | null; devices: ExtLive[]; recent?: boolean };
 /** Thiết bị đang kết nối (theo dịch vụ workspace). */
 export async function extLive(uid: string): Promise<Live> {
   const none: Live = { connected: false, device: null, devices: [] };
   if (!wsConfigured()) return none;
   // Dịch vụ workspace không trả lời: coi như chưa kết nối, giao diện hiện "Ngoại tuyến" và hỏi lại sau vài giây.
   return agent<Live>("/ext", { u: uid, op: "status" }, 8_000).catch(() => none);
+}
+
+/**
+ * Lượt ở làn này có nên làm việc trong Chrome qua tiện ích không: đã ghép nối, nơi đó không tắt, và tiện ích đang nối
+ * (hay vừa rớt). Không đủ thì Synchro Desktop dùng thẳng công cụ của máy Mac: bảo model gọi browser_* lúc này chỉ nhận
+ * về "chưa kết nối" rồi đi nhắc người dùng cài tiện ích.
+ */
+export async function chromeReady(uid: string, paired: boolean, lane: Lane): Promise<boolean> {
+  if (!paired || chromeOffAt(uid, lane)) return false;
+  const live = await extLive(uid);
+  return live.connected || !!live.recent;
 }
 
 export type SurfaceView = {
@@ -218,7 +233,7 @@ export function surfaceViews(
   const own = (s: Surface) => live.filter((l) => devices.find((d) => d.id === l.id)?.surface === s);
   const view = (s: Surface): SurfaceView => {
     const alt = otherSurface(s), connected = own(s).length > 0;
-    const via = prefs[s].off ? null : connected ? s : own(alt).length && !prefs[alt].off ? alt : null;
+    const via = prefs[s].off ? null : connected ? s : own(alt).length ? alt : null;
     const old = (l: ExtLive) => l.active && devices.find((d) => d.id === l.id)?.surface === s;
     const lanes = live.map((l) => (l.lane ? l.lane[s] : old(l) ? { status: l, last: l.last ?? null } : undefined))
       .filter((x): x is LaneLive => !!x);
@@ -244,12 +259,14 @@ export async function extOverview(uid: string, mine = false) {
   });
   const u = getUser(uid);
   const locked = !!u && !can(u, "chrome");
-  const task = live.devices.map((l) => l.lane?.task).find((l) => l?.status.acting);
+  // Đang tạm dừng cũng tính: thao tác cuối xong rồi thì làn chỉ còn paused, mà người dùng vẫn cần thấy để dừng hẳn.
+  const tasks = live.devices.map((l) => l.lane?.task);
+  const task = tasks.find((l) => l?.status.acting) ?? tasks.find((l) => l?.status.paused);
   return {
     allowed: extAllowed() && !locked, locked, connected: live.connected && !locked, devices,
     surfaces: surfaceViews(rows, locked ? [] : live.devices, surfacePrefs(uid), mine),
     // Autopilot làm trên làn riêng, không thuộc nơi nào: có nó thì giao diện hiện một dòng riêng kèm nút Dừng.
-    task: task ? { acting: true, paused: !!task.status.paused, tab: task.status.tab ?? null } : null,
+    task: task ? { acting: !!task.status.acting, paused: !!task.status.paused, tab: task.status.tab ?? null } : null,
   };
 }
 /** Báo tiện ích dừng / thôi điều khiển. s: chỉ làn đó; không có s: mọi làn. */

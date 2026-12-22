@@ -55,7 +55,7 @@ import { TASK_TOOL, taskBrowser, taskOf, taskRules } from "../tasktools";
 import { resolveTool } from "../connproxy";
 import { getPrefs as codePrefs } from "../codestore";
 import { BROWSER_RULES, BROWSER_TOOLS, chatFiles, releaseBrowser, type BrowserCtx } from "../browsertools";
-import { surfacePrefs, surfacesOff } from "../browserext";
+import { chromeReady, surfacePrefs } from "../browserext";
 import { fastNeedsTools, holdNeedTools } from "./needtools";
 import { seesImages } from "../visioncaps";
 import { codeModels } from "../codemodels";
@@ -740,7 +740,7 @@ async function deskOf(
   user: UserRow,
   body: Record<string, any>, // eslint-disable-line @typescript-eslint/no-explicit-any
   conv: string | undefined,
-  chrome: boolean,
+  chrome: () => Promise<boolean>,
 ): Promise<DeskTurn | null> {
   const origin: CallOrigin = taskOf(body) ? "task" : body.deskOrigin === "desktop" ? "desktop" : "remote";
   try {
@@ -750,11 +750,12 @@ async function deskOf(
     return null;
   }
 }
-// Lượt này có được làm trên Chrome của người dùng qua tiện ích không (chưa xét tiện ích có đang kết nối).
-const chromeHere = (uid: string, body: Record<string, unknown>, st: CapsState) =>
-  st.locks.mine !== "admin" && (!!taskOf(body) || !surfacePrefs(uid)[asSurface(body.surface)].off);
+// Lượt này có nên làm trên Chrome của người dùng qua tiện ích không. Chỉ hỏi khi lượt có công cụ của máy Mac: hỏi phải
+// qua dịch vụ workspace, lượt chat thường không cần chờ thêm.
+const chromeHere = (uid: string, body: Record<string, unknown>, browse: boolean, st: CapsState | null) => async () =>
+  browse && !!st && chromeReady(uid, !!st.paired, taskOf(body) ? "task" : asSurface(body.surface));
 // Trình duyệt của lượt này: nơi đang chat (web / Synchro Desktop, /api/llm ghi; việc tự động là "task") quyết định dùng
-// kết nối nào của tiện ích Chrome, và lựa chọn riêng của nơi đó (làm mặc định trên Chrome, hay đã tắt).
+// kết nối nào của tiện ích Chrome, và có làm mặc định trên Chrome không (đã tắt hay chưa thì hỏi lại ở từng thao tác).
 function browserCtx(
   uid: string,
   body: Record<string, any>, // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -766,7 +767,7 @@ function browserCtx(
   return {
     def: task ? taskBrowser(task) : browserDefault(st, prefs[here]),
     synchro: !st.locks.browse, user: st.locks.mine !== "admin",
-    surface: task ? "task" : here, not: task ? [] : surfacesOff(prefs),
+    surface: task ? "task" : here,
     scope: conv ? `chat:${conv}` : undefined, cookies: codePrefs(uid).cookies, files,
   };
 }
@@ -863,7 +864,7 @@ async function chatTurn(
         // Tạo ảnh: lượt chat thường của mọi model, gói nào đăng nhập thì công cụ tự chọn (Synchro Code có cách làm việc riêng).
         const image = feature !== "code";
         const pdocs = feature !== "code" && !!project && projectDocsLong(c.user.id, project);
-        const desk = await deskOf(c.user, body, convId, browse && chromeHere(c.user.id, body, bst));
+        const desk = await deskOf(c.user, body, convId, chromeHere(c.user.id, body, browse, bst));
         const tools = [...(pdocs ? [PROJECT_DOC_TOOL] : []), ...(task ? [TASK_TOOL] : []), ...(code ? [runCodeTool(pc.net, !!pc.web)] : []), ...(arts ? [READ_ARTIFACT_TOOL] : []), ...(check ? [CHECK_ARTIFACT_TOOL] : []), ...(ss.visible.length ? skillTools(ss.visible.length, code) : []), ...(sess ? connTools(sess, cli === "agy") : []), ...(refs ? [READ_REF_TOOL] : []), ...(brainOn(body, c.user) ? BRAIN_TOOLS : []), ...(browse ? BROWSER_TOOLS : []), ...(image ? [imageTool()] : []), PLAN_TOOL];
         const xx: Exec = { project: pdocs ? project : undefined, image, msgs: messages, toolSync: subCli(model) === "claude", list: [...ss.visible, ...ss.list.filter((k) => !ss.visible.includes(k))], scripts: code, sess, uid: c.user.id, code, net: pc.net, web: !!pc.web, art: arts ? { messages, base: body.artBase } : undefined, outs: [], libs: ss.libs, studio: studio ? ss.libs[`studio-${studio}`][0] : undefined, prefer: ss.prefer, trace: [], conv: convId, untrusted: !!o.untrusted || convUntrusted(c.user.id, convId), browse, task, bctx: browse ? browserCtx(c.user.id, body, bst, convId, chatFiles(messages, c.user.id, () => xx.outs)) : undefined };
         if (desk) {
@@ -1171,8 +1172,8 @@ async function chatTurn(
     const task = skills && t.kind !== "mock" ? taskOf(body) : null;
     // Đọc lại / tự kiểm tra artifact (Artifacts bật): kiểm tra hiển thị cần Chromium của workspace.
     const arts = !!skills && t.kind !== "mock" && !!cs?.caps.art, check = arts && runner() === "workspace";
-    const chrome = browse && !!cs && chromeHere(c.user.id, body, cs);
-    const desk = skills && t.kind !== "mock" ? await deskOf(c.user, body, convId, chrome) : null;
+    const desk = skills && t.kind !== "mock"
+      ? await deskOf(c.user, body, convId, chromeHere(c.user.id, body, browse, cs)) : null;
     if (visible.length || sess || code || refs || web || brain || browse || task || arts || image || desk) {
       // Chạy script của skill chỉ khi máy chủ có nơi chạy code và người dùng bật "Chạy code và tạo tệp".
       const scripts = code;

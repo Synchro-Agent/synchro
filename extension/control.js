@@ -4,8 +4,9 @@
 // - Làn (lane): đoạn chat ở web, đoạn chat ở Synchro Desktop, và Autopilot (task) làm song song, mỗi làn một tab đang
 //   dùng, một nhóm tab, một trạng thái Dừng / Tạm dừng. Tab làn này đang giữ thì làn kia không thấy và không đụng tới.
 //   Một làn cho mỗi nơi dùng chứ không phải mỗi kết nối: Desktop đi nhờ kết nối của web vẫn làm trên tab riêng của
-//   Desktop.
-// - Phạm vi: "all" (mặc định, toàn quyền: mọi tab) hoặc "group" (chỉ nhóm tab "Synchro" mà Synchro tự mở và tab người dùng chia sẻ).
+//   Desktop. Hai kết nối thuộc hai tài khoản thì mỗi tài khoản có bộ làn riêng (acct): việc, tab và nút Dừng của người
+//   này không dính tới người kia.
+// - Phạm vi: "group" (mặc định: chỉ tab Synchro tự mở và tab người dùng chia sẻ) hoặc "all" (người dùng chọn: mọi tab).
 //   Không bao giờ điều khiển tab của chính Synchro (trang chat) và trang hệ thống của trình duyệt.
 // - Tab Synchro mở nằm trong nhóm tab "Synchro"; mở trang mới thì dùng tab riêng, không đè lên tab người dùng đang xem.
 // - Khi điều khiển: dải "Synchro đang điều khiển tab này" + nút Dừng trong trang; Dừng (trong trang, trong cửa sổ tiện ích, hoặc nút Hủy
@@ -31,6 +32,10 @@ const groupOf = (id) => `Synchro · ${NAME[id]}`;
 const GROUP = "Synchro";
 // Tab đang do làn khác (hay công cụ gỡ lỗi khác) giữ. Khác 409 "chưa kết nối": máy chủ báo nguyên lời này cho model.
 const HELD = 423;
+// Một lượt có thể nghĩ nhiều phút giữa hai thao tác: nút Dừng còn tính tới lượt đã làm trong chừng này.
+const TURN_MS = 30 * 60_000;
+// Thao tác chỉ xem: tab đang dùng không còn được dùng thì xem tab khác cũng không hại gì.
+const LOOK = new Set(["read", "text", "find", "screenshot", "console", "network", "wait", "downloads"]);
 // Trang không gắn chrome.debugger được (trang hệ thống, cửa hàng tiện ích).
 const RESTRICTED = /^(chrome|edge|brave|opera|vivaldi|about|chrome-extension|moz-extension|devtools|view-source|chrome-search|chrome-untrusted):|^https:\/\/(chrome\.google\.com\/webstore|chromewebstore\.google\.com|microsoftedge\.microsoft\.com\/addons)/i;
 const BLANK = /^(about:blank|chrome:\/\/newtab|chrome:\/\/new-tab-page|edge:\/\/newtab|brave:\/\/newtab|chrome-search:\/\/local-ntp)/i;
@@ -63,29 +68,54 @@ export function createControl(chrome, o = {}) {
   // Mặc định an toàn: "group" (chỉ tab Synchro tự mở + tab người dùng chia sẻ). Toàn quyền "all" phải do người dùng chọn rõ.
   let scope = o.scope === "all" ? "all" : "group";
   const shared = new Set(o.shared ?? []); // tab người dùng chia sẻ (phạm vi "group")
-  const sessions = new Map(); // tabId -> phiên chrome.debugger (kèm lane: làn đang giữ tab)
-  const claims = new Map(); // tabId -> { lane, p }: đang gắn chrome.debugger, chưa xong
+  const sessions = new Map(); // tabId -> phiên chrome.debugger (kèm L: làn đang giữ tab)
+  const claims = new Map(); // tabId -> { L, p }: đang gắn chrome.debugger, chưa xong
 
   // ---------------------------------------------------------------- làn
+  // k: khóa của làn (act.js gọi là "người dùng"). acct: tài khoản đã giao việc; null là chưa biết (trạng thái của bản
+  // tiện ích trước, hay bấm Tạm dừng khi chưa có lệnh nào), lệnh đầu tiên nhận làn đó về tài khoản của mình.
   const lanes = new Map();
-  function lane(id) {
-    const k = LANES.includes(id) ? id : "web";
-    if (!lanes.has(k)) {
-      lanes.set(k, {
-        id: k, S: { tab: "", viewers: new Set() },
-        mine: new Set(), // tab Synchro tự mở cho làn này
-        hint: "", idleT: 0, at: 0, busyAt: 0, lastTurn: "",
-        via: "", // kết nối đã giao lệnh gần nhất: trạng thái của làn gửi về đúng kết nối đó
-        halts: new Map(), haltAt: 0, // lượt đã bị bấm Dừng -> lúc bấm
-        running: new Set(), // { no, turn } của các thao tác đang chạy (hai đoạn chat cùng nơi dùng chung một làn)
-        paused: false, waiters: [], // Tạm dừng: các thao tác đang chờ người dùng bấm Tiếp tục
-      });
-    }
-    return lanes.get(k);
+  const acctOf = (via) => o.account?.(via) ?? "";
+  let laneSeq = 0;
+  function makeLane(id, acct) {
+    const L = {
+      k: `L${++laneSeq}`, id, acct, S: { tab: "", viewers: new Set() },
+      mine: new Set(), // tab Synchro tự mở cho làn này
+      hint: "", idleT: 0, at: 0, busyAt: 0, lastTurn: "",
+      turns: new Map(), // lượt đã làm trên làn này -> lần gần nhất
+      via: "", // kết nối đã giao lệnh gần nhất: trạng thái của làn gửi về đúng kết nối đó
+      halts: new Map(), haltAt: 0, // lượt đã bị bấm Dừng -> lúc bấm
+      running: new Set(), // { no, turn } của các thao tác đang chạy (hai đoạn chat cùng nơi dùng chung một làn)
+      paused: false, waiters: [], // Tạm dừng: các thao tác đang chờ người dùng bấm Tiếp tục
+    };
+    lanes.set(L.k, L);
+    return L;
   }
-  const pickLanes = (id) => (id ? [lane(id)] : [...lanes.values()]);
-  const tell = (L, m) => o.notify?.({ ...m, s: L.id }, L.via || (L.id === "task" ? "" : L.id));
-  const held = (id) => new BrowserError(HELD, `Tab này đang được Synchro ${NAME[id]} dùng. Mở tab khác hoặc chờ xong.`);
+  const ofId = (id) => [...lanes.values()].filter((L) => L.id === id);
+  /** Làn nhận lệnh tới qua kết nối via. */
+  function laneFor(id, via) {
+    const v = LANES.includes(id) ? id : "web", acct = acctOf(via), all = ofId(v);
+    const L = all.find((x) => x.acct === acct) ?? all.find((x) => x.acct === null) ?? makeLane(v, acct);
+    L.acct = acct;
+    return L;
+  }
+  // Không ghi via: người ngồi trước Chrome bấm trong cửa sổ tiện ích, tính cho mọi tài khoản.
+  const pickLanes = (id, via) => [...lanes.values()].filter((L) =>
+    (!id || L.id === id) && (!via || L.acct === null || L.acct === acctOf(via)));
+  function tell(L, m) {
+    const via = L.via || (L.id === "task" ? "" : L.id);
+    // Kết nối đó đã ghép lại với tài khoản khác: tên tab của người trước không được gửi cho người sau.
+    if (L.acct !== null && L.acct !== acctOf(via)) return;
+    o.notify?.({ ...m, s: L.id }, via);
+  }
+  // h: làn đang giữ tab. idle: làn đó đã xong việc, đợi thêm cũng vậy, chỉ người dùng chia sẻ được tab này.
+  function held(L, h, idle = false) {
+    const who = `Synchro ${NAME[h.id]}${h.id === L.id ? " (tài khoản khác)" : ""}`;
+    return new BrowserError(HELD, idle
+      ? `Tab này do ${who} mở nên bên này chưa dùng được. Mở trang ở tab khác (browser_navigate), hoặc nhờ người dùng `
+        + "mở tab đó, bấm biểu tượng Synchro trên thanh công cụ rồi bật “Cho mọi bên dùng tab này”."
+      : `Tab này đang được ${who} dùng. Mở trang ở tab khác (browser_navigate) hoặc chọn tab khác (browser_tabs).`);
+  }
 
   // ---------------------------------------------------------------- phiên chrome.debugger theo tab (giống lớp CDP của browser-core)
   // Sự kiện của phiên con (khung con khác nguồn) kèm src.sessionId.
@@ -95,10 +125,12 @@ export function createControl(chrome, o = {}) {
     if (!s) return;
     sessions.delete(src.tabId);
     s.closed = true; s.emit("close");
+    // Tab đóng hay công cụ khác giành quyền gỡ lỗi: cửa sổ tiện ích phải thôi hiện "đang điều khiển".
+    if (reason !== "canceled_by_user") report(s.L).catch(() => {});
     // Người dùng bấm "Hủy" trên thanh "… đang gỡ lỗi trình duyệt này": coi như bấm Dừng.
     // Chrome gỡ tiện ích khỏi MỌI tab một lúc, không chỉ tab này: mọi làn đang giữ tab đều mất phiên, nên đều dừng.
     if (reason !== "canceled_by_user") return;
-    for (const id of new Set([s.lane, ...[...sessions.values()].map((x) => x.lane)])) stop("user", id);
+    stopLanes("user", new Set([s.L, ...[...sessions.values()].map((x) => x.L)]));
   });
   // Phông chữ của tiện ích (Be Vietnam Pro Medium, fonts/, chép khi đóng gói) gửi kèm dải điều khiển dạng base64: trang nạp bằng FontFace từ dữ liệu.
   // Không đọc được (vd. tiện ích giả lập không có chrome.runtime.getURL) thì dải dùng phông hệ thống, không bao giờ làm hỏng việc gắn vào tab.
@@ -112,11 +144,11 @@ export function createControl(chrome, o = {}) {
       return btoa(bin);
     } catch { return ""; }
   })();
-  function session(tabId, laneId) {
+  function session(tabId, L) {
     const subs = new Map();
     const raw = (method, params = {}, timeout = 20_000, sessionId) => withTimeout(chrome.debugger.sendCommand(sessionId ? { tabId, sessionId } : { tabId }, method, params), timeout, `${method}: quá thời gian`);
     const s = {
-      tabId, lane: laneId, closed: false,
+      tabId, L, closed: false,
       emit(ev, p, sid) { for (const f of subs.get(ev) ?? []) { try { f(p, sid); } catch {} } },
       on(ev, f) { if (!subs.has(ev)) subs.set(ev, []); subs.get(ev).push(f); return () => subs.set(ev, (subs.get(ev) ?? []).filter((x) => x !== f)); },
       once(ev, ms) { return new Promise((res) => { const off = s.on(ev, (p) => { off(); clearTimeout(t); res(p); }); const t = setTimeout(() => { off(); res(null); }, ms); }); },
@@ -134,12 +166,25 @@ export function createControl(chrome, o = {}) {
   // gắn.
   function attach(L, tab) {
     const have = sessions.get(tab.id), claim = claims.get(tab.id);
-    if (claim) { if (claim.lane !== L.id) throw held(claim.lane); return claim.p; }
-    if (have && !have.closed) { if (have.lane !== L.id) throw held(have.lane); return have; }
-    const c = { lane: L.id, p: null };
+    if (claim) { if (claim.L !== L) throw held(L, claim.L); return claim.p; }
+    if (have && !have.closed) { if (have.L !== L) throw held(L, have.L); return have; }
+    const c = { L, p: null };
     claims.set(tab.id, c);
     c.p = attachNow(L, tab).finally(() => { if (claims.get(tab.id) === c) claims.delete(tab.id); });
     return c.p;
+  }
+  // Trang không bao giờ điều khiển: nói rõ vì sao. null nếu trang này được phép.
+  function refusal(tab) {
+    const url = tab.url || tab.pendingUrl || "", at = `Tab "${tab.title || url}"`;
+    const why = isSelf(url) ? "self" : blockedReason(url);
+    const say = {
+      self: "là trang của chính Synchro, không điều khiển được. Chọn tab khác.",
+      sensitive: "là trang nhạy cảm (ngân hàng / trình quản lý mật khẩu); Synchro không điều khiển để bảo vệ bạn. "
+        + "Hãy tự thao tác tại đó.",
+      http: "dùng kết nối không mã hóa (http); Synchro chỉ điều khiển trang https (trừ localhost). "
+        + "Mở phiên bản https của trang.",
+    }[why];
+    return say ? new BrowserError(400, `${at} ${say}`) : null;
   }
   async function attachNow(L, tab) {
     if (BLANK.test(tab.url || tab.pendingUrl || "") && !/^about:blank/i.test(tab.url || "")) {
@@ -149,9 +194,8 @@ export function createControl(chrome, o = {}) {
     } else if (RESTRICTED.test(tab.url || "") && !/^about:/i.test(tab.url || "")) {
       throw new BrowserError(400, `Tab "${tab.title || tab.url}" là trang hệ thống của trình duyệt (${String(tab.url).split("?")[0]}), Synchro không thao tác được. Mở trang web khác (browser_navigate) hoặc chọn tab khác.`);
     }
-    const bad = blockedReason(tab.url || tab.pendingUrl || "");
-    if (bad === "sensitive") throw new BrowserError(400, `Tab "${tab.title || tab.url}" là trang nhạy cảm (ngân hàng / trình quản lý mật khẩu); Synchro không điều khiển để bảo vệ bạn. Hãy tự thao tác tại đó.`);
-    if (bad === "http") throw new BrowserError(400, `Tab "${tab.title || tab.url}" dùng kết nối không mã hóa (http); Synchro chỉ điều khiển trang https (trừ localhost). Mở phiên bản https của trang.`);
+    const bad = refusal(tab);
+    if (bad) throw bad;
     try { await chrome.debugger.attach({ tabId: tab.id }, "1.3"); }
     catch (e) {
       const m = String(e?.message ?? e);
@@ -160,23 +204,23 @@ export function createControl(chrome, o = {}) {
       if (!/already attached/i.test(m)) throw new BrowserError(HELD,
         `Không điều khiển được tab này: ${m}. Có thể một tiện ích khác đang gỡ lỗi tab; đóng công cụ đó rồi thử lại.`);
     }
-    const s = session(tab.id, L.id);
+    const s = session(tab.id, L);
     sessions.set(tab.id, s);
     save();
     // Bấm Dừng đúng lúc đang gắn: lần gỡ của stop() chưa thấy tab này, gỡ ngay ở đây.
     if (L.S.halt) { await detachAll(L); throw new BrowserError(STOPPED, L.S.halt); }
     // Chrome tiết kiệm bộ nhớ không được bỏ tab Synchro đang làm (trang tải lại, mất việc đang dở).
     chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => {});
-    await A.prepare(L.id, s);
+    await A.prepare(L.k, s);
     // Dải điều khiển trong trang (cả các trang mở sau trong tab này) và nút Dừng.
     const src = overlayScript(strings(), await overlayFont(), L.id);
     await s.send("Runtime.addBinding", { name: "__synchroStop" }).catch(() => {});
     // Nút trên dải: "pause" / "resume" (Tạm dừng / Tiếp tục), còn lại là Dừng.
     s.on("Runtime.bindingCalled", (p) => {
       if (p.name !== "__synchroStop") return;
-      if (p.payload === "pause") pause(true, L.id);
-      else if (p.payload === "resume") pause(false, L.id);
-      else stop("user", L.id);
+      if (p.payload === "pause") pauseLanes(true, [L]);
+      else if (p.payload === "resume") pauseLanes(false, [L]);
+      else stopLanes("user", [L]);
     });
     await s.send("Page.addScriptToEvaluateOnNewDocument", { source: src }).catch(() => {});
     await s.send("Runtime.evaluate", { expression: src }).catch(() => {});
@@ -184,14 +228,16 @@ export function createControl(chrome, o = {}) {
       { expression: "window.__synOverlay && window.__synOverlay.paused(true)" }).catch(() => {});
     return s;
   }
+  async function detachTab(tabId, s) {
+    sessions.delete(tabId);
+    s.closed = true;
+    const expression = "window.__synOverlay && window.__synOverlay.remove()";
+    // Tab vừa đóng hay Chrome đã tự gỡ: không còn dải để bỏ.
+    await chrome.debugger.sendCommand({ tabId }, "Runtime.evaluate", { expression }).catch(() => {});
+    await chrome.debugger.detach({ tabId }).catch(() => {});
+  }
   async function detachAll(L) {
-    for (const [tabId, s] of [...sessions]) {
-      if (s.lane !== L.id) continue;
-      sessions.delete(tabId);
-      s.closed = true;
-      await chrome.debugger.sendCommand({ tabId }, "Runtime.evaluate", { expression: "window.__synOverlay && window.__synOverlay.remove()" }).catch(() => {});
-      await chrome.debugger.detach({ tabId }).catch(() => {});
-    }
+    for (const [tabId, s] of [...sessions]) if (s.L === L) await detachTab(tabId, s);
   }
 
   // ---------------------------------------------------------------- tab trong phạm vi
@@ -203,35 +249,38 @@ export function createControl(chrome, o = {}) {
     if (!g?.title) return "";
     return g.title === GROUP ? "any" : LANES.find((id) => groupOf(id) === g.title) ?? "";
   }
-  // Làn đang giữ tab, hoặc "": đang điều khiển, đang gắn, hay tab làn đó tự mở. Tab người dùng chia sẻ không của riêng
-  // làn nào:
-  // làn nào gắn vào trước thì giữ tới khi xong việc.
-  function holder(tabId) {
+  // Làn đang điều khiển (hay đang gắn vào) tab này lúc này.
+  function live(tabId) {
     const s = sessions.get(tabId);
-    if (s && !s.closed) return s.lane;
-    const c = claims.get(tabId);
-    if (c) return c.lane;
-    for (const L of lanes.values()) if (L.mine.has(tabId)) return L.id;
-    return "";
+    return s && !s.closed ? s.L : claims.get(tabId)?.L ?? null;
   }
+  /** Làn đã mở tab này. */
+  const owner = (tabId) => [...lanes.values()].find((L) => L.mine.has(tabId)) ?? null;
+  const holder = (tabId) => live(tabId) ?? owner(tabId);
   // Làn còn đang dở việc: có thao tác đang chạy, đang giữ tab, hay lượt chưa hết và mới làm trong hai phút qua.
-  const busy = (id) => {
-    const L = lanes.get(id);
-    return !!L && (L.running.size > 0 || Date.now() - L.busyAt < IDLE_MS ||
-      [...sessions.values()].some((s) => s.lane === id));
-  };
-  // Làn khác đang giữ tab này, hoặc "". Phạm vi "all" là mọi tab: tab làn kia mở mà lượt đã xong thì dùng được, nếu
-  // không người dùng đang xem trang Desktop mở, hỏi "tóm tắt trang này" ở web lại không thấy. Phạm vi "group" thì mỗi
-  // làn chỉ tab của mình.
+  const holds = (L) => [...sessions.values()].some((s) => s.L === L);
+  const busy = (L) => L.running.size > 0 || Date.now() - L.busyAt < IDLE_MS || holds(L);
+  const busyHold = (h) => (h.k ? [h] : ofId(h.id)).some(busy);
+  // Làn khác đang giữ tab này, hoặc null.
+  // - Tab người dùng chia sẻ không của riêng làn nào, kể cả tab do một làn mở: ai gắn vào trước thì giữ tới khi xong.
+  // - Phạm vi "all" là mọi tab: tab làn kia mở mà lượt đã xong thì dùng được, nếu không người dùng đang xem trang
+  //   Desktop mở, hỏi "tóm tắt trang này" ở web lại không thấy. Phạm vi "group" thì mỗi làn chỉ tab của mình.
   async function heldBy(L, tab) {
-    const h = holder(tab.id) || (await groupLane(tab));
-    if (!h || h === "any" || h === L.id) return "";
-    return scope === "all" && !busy(h) ? "" : h;
+    const now = live(tab.id);
+    if (now) return now === L ? null : now;
+    if (shared.has(tab.id)) return null;
+    let h = owner(tab.id);
+    if (h === L) return null;
+    if (!h) {
+      const id = await groupLane(tab);
+      if (!id || id === "any" || id === L.id) return null;
+      h = { id };
+    }
+    return scope === "all" && !busyHold(h) ? null : h;
   }
   async function allowed(L, tab) {
-    if (!tab || isSelf(tab.url || tab.pendingUrl || "")) return false;
-    // Trang nhạy cảm / không mã hóa: không bao giờ điều khiển, kể cả khi người dùng tự chia sẻ tab hay đang ở phạm vi "all".
-    if (blockedReason(tab.url || tab.pendingUrl || "")) return false;
+    // Trang nhạy cảm / không mã hóa: không bao giờ điều khiển, kể cả khi người dùng tự chia sẻ tab hay ở phạm vi "all".
+    if (!tab || refusal(tab)) return false;
     if (await heldBy(L, tab)) return false;
     if (scope === "all" || L.mine.has(tab.id) || shared.has(tab.id)) return true;
     return !!(await groupLane(tab));
@@ -292,7 +341,8 @@ export function createControl(chrome, o = {}) {
 
   // ---------------------------------------------------------------- thao tác (act.js), trạng thái gửi về Synchro
   const label = (ev) => String(ev.label ?? "").replace(/^https?:\/\//, "").slice(0, 80);
-  // Tham số đầu của mọi hàm dưới đây là id của làn (act.js gọi là "người dùng").
+  // Tham số đầu của mọi hàm dưới đây là khóa của làn (act.js gọi là "người dùng").
+  const lane = (k) => lanes.get(k);
   const A = createActor({
     state: (u) => lane(u).S,
     emit: (u, ev) => {
@@ -315,12 +365,22 @@ export function createControl(chrome, o = {}) {
       if (S.halt) throw new BrowserError(STOPPED, S.halt);
       let tab = Number(S.tab) ? await chrome.tabs.get(Number(S.tab)).catch(() => null) : null;
       if (await allowed(L, tab)) return attach(L, tab);
+      // Tab đang dùng còn mở mà không dùng được nữa: không lặng lẽ sang tab khác, vì cú bấm, chữ gõ hay phím Enter dành
+      // cho trang này sẽ rơi vào trang kia. Mở trang mới thì có tab riêng nên không sao.
+      if (tab && L.hint !== "navigate") {
+        const h = await heldBy(L, tab), no = refusal(tab);
+        if (no) throw no;
+        if (h) throw held(L, h, !busyHold(h));
+        if (!LOOK.has(L.hint)) throw new BrowserError(HELD, `Synchro không còn được dùng tab "${tab.title || tab.url}" `
+          + "(người dùng đã thôi chia sẻ hoặc đổi phạm vi). Xem các tab dùng được bằng browser_tabs, "
+          + "hoặc mở trang mới.");
+      }
       // Tab do tiện ích tự chọn: làn kia vừa giữ mất nó trong lúc chọn thì chọn tab khác, không bắt model xử lý chuyện
       // này.
       for (let i = 0; ; i++) {
         tab = await pick(L);
-        const h = holder(tab.id);
-        if (h && h !== L.id && i < 3) continue;
+        const h = live(tab.id);
+        if (h && h !== L && i < 3) continue;
         S.tab = String(tab.id);
         return attach(L, tab);
       }
@@ -376,7 +436,7 @@ export function createControl(chrome, o = {}) {
   // Kết nối slot vừa mở: gửi lại trạng thái các làn đang báo về kết nối đó. Không gửi làn của kết nối kia: hai kết nối
   // có thể thuộc hai tài khoản, tên tab của bên này không được sang bên kia.
   async function resend(slot) {
-    for (const L of lanes.values()) if ((L.via || L.id) === slot) await report(L);
+    for (const L of [...lanes.values()]) if ((L.via || L.id) === slot) await report(L);
   }
   // Giữ qua lần service worker khởi động lại: mỗi làn tab đang làm, các tab vừa dùng, tab Synchro mở; và các tab đang
   // gắn dải điều khiển.
@@ -385,18 +445,19 @@ export function createControl(chrome, o = {}) {
     clearTimeout(saveT);
     saveT = setTimeout(() => o.save?.({
       v: 2, attached: [...sessions.keys()],
-      lanes: Object.fromEntries([...lanes.values()].map((L) =>
-        [L.id, { tab: L.S.tab, hist: L.S.hist ?? [], mine: [...L.mine], via: L.via }])),
+      lanes: [...lanes.values()].map((L) =>
+        ({ id: L.id, acct: L.acct, tab: L.S.tab, hist: L.S.hist ?? [], mine: [...L.mine], via: L.via })),
     }), 50);
   }
   async function restore(v) {
     if (!v || typeof v !== "object") return;
     // Bản tiện ích trước chỉ có một làn: đó là việc của web.
-    const saved = v.lanes && typeof v.lanes === "object" ? v.lanes : { web: v };
-    for (const id of LANES) {
-      const x = saved[id];
-      if (!x) continue;
-      const L = lane(id), S = L.S;
+    const saved = Array.isArray(v.lanes) ? v.lanes : [{ ...v, id: "web" }];
+    for (const x of saved) {
+      if (!LANES.includes(x?.id)) continue;
+      const acct = x.acct ?? null;
+      const L = ofId(x.id).find((l) => l.acct === acct || l.acct === null || acct === null) ?? makeLane(x.id, acct);
+      const S = L.S;
       if (!S.tab && x.tab) S.tab = String(x.tab);
       if (!S.hist?.length && Array.isArray(x.hist)) S.hist = x.hist.map(String).slice(-20);
       if (!L.via && x.via) L.via = String(x.via);
@@ -416,10 +477,15 @@ export function createControl(chrome, o = {}) {
     }
     save();
   }
-  const laneView = (L) => ({
-    acting: L.S.acting > 0, paused: L.paused, tab: L.S.tab, halted: L.haltAt > 0,
-    attached: [...sessions].filter(([, s]) => s.lane === L.id).map(([id]) => id),
-  });
+  // Một dòng trong cửa sổ tiện ích là một nơi dùng, gộp mọi tài khoản ở nơi đó: kể việc đáng chú ý nhất.
+  function laneView(id) {
+    const all = ofId(id).sort((a, b) => b.at - a.at);
+    const L = all.find((x) => x.S.acting > 0) ?? all.find((x) => x.paused) ?? all.find(holds) ?? all[0];
+    return {
+      acting: L?.S.acting > 0, paused: !!L?.paused, tab: L?.S.tab ?? "", halted: L?.haltAt > 0,
+      attached: [...sessions].filter(([, s]) => s.L.id === id).map(([tabId]) => tabId),
+    };
+  }
   // acting / paused / tab ở ngoài là của làn đáng chú ý nhất: đang làm, đang tạm dừng, rồi tới làn vừa dùng.
   function status() {
     const all = [...lanes.values()].sort((a, b) => b.at - a.at);
@@ -427,26 +493,27 @@ export function createControl(chrome, o = {}) {
     return {
       scope, acting: all.some((L) => L.S.acting > 0), paused: all.some((L) => L.paused), tab: top?.S.tab ?? "",
       attached: [...sessions.keys()], shared: [...shared],
-      lanes: Object.fromEntries(LANES.map((id) =>
-        [id, laneView(lanes.get(id) ?? { id, S: { acting: 0, tab: "" }, haltAt: 0, paused: false })])),
+      lanes: Object.fromEntries(LANES.map((id) => [id, laneView(id)])),
     };
   }
 
+  const steps = (a) => (a.action !== "batch" ? [a] : Array.isArray(a.actions) ? a.actions : []);
+  // Việc đầu tiên chạm vào trang: xem danh sách tab rồi mới mở trang thì vẫn là mở trang.
+  const hintOf = (a) => String((steps(a).find((x) => x?.action !== "tabs") ?? steps(a)[0])?.action ?? "");
   // Model chỉ thẳng một tab làn khác đang giữ (id thấy ở lượt trước, hay người dùng nói): báo rõ thay vì "không có tab
   // này", và nhất là không để op="close" rơi về tab đang dùng của chính làn này.
   async function checkTabs(L, a) {
-    const list = a.action === "batch" ? (Array.isArray(a.actions) ? a.actions : []) : [a];
-    for (const x of list) {
+    for (const x of steps(a)) {
       if (x?.action !== "tabs" || (x.op !== "switch" && x.op !== "close") || !Number(x.id)) continue;
       const tab = await chrome.tabs.get(Number(x.id)).catch(() => null);
-      const h = tab ? await heldBy(L, tab) : "";
-      if (h) throw held(h);
+      const h = tab ? await heldBy(L, tab) : null;
+      if (h) throw held(L, h, !busyHold(h));
     }
   }
   // Một thao tác từ máy chủ. Người dùng đã bấm Dừng trong lượt này thì từ chối mọi thao tác còn lại của lượt. via: kết
   // nối đã giao lệnh này.
   async function call(a, turn = "", laneId = "web", via = "") {
-    const L = lane(laneId);
+    const L = laneFor(laneId, via);
     if (turn ? L.halts.has(turn) : Date.now() - L.haltAt < 15_000) throw new BrowserError(STOPPED, BY_USER);
     // Làn chuyển sang kết nối khác: kết nối cũ không nhận tin nữa, báo nó làn đã nghỉ để Synchro không hiện mãi "đang
     // điều khiển".
@@ -456,14 +523,18 @@ export function createControl(chrome, o = {}) {
     clearTimeout(L.idleT);
     L.at = L.busyAt = Date.now();
     L.lastTurn = turn;
-    L.hint = a.action === "batch" ? String(a.actions?.[0]?.action ?? "") : String(a.action ?? "");
+    if (turn) {
+      for (const [k, at] of L.turns) if (L.at - at > TURN_MS) L.turns.delete(k);
+      L.turns.set(turn, L.at);
+    }
+    L.hint = hintOf(a);
     let r;
     const run = { turn, no: () => {} };
     L.running.add(run);
     try {
       r = await new Promise((ok, no) => {
         run.no = no;
-        const go = () => checkTabs(L, a).then(() => A.tool(L.id, a)).then(ok, no);
+        const go = () => checkTabs(L, a).then(() => A.tool(L.k, a)).then(ok, no);
         if (!L.paused) return go();
         // Đang tạm dừng: giữ thao tác tới khi người dùng bấm Tiếp tục; quá HOLD_MS thì báo máy chủ để hỏi lại (thao tác chưa chạy).
         const t = setTimeout(() => { L.waiters = L.waiters.filter((f) => f !== resume); ok({ paused: true }); },
@@ -476,17 +547,16 @@ export function createControl(chrome, o = {}) {
       // Đã bị Dừng thì làn coi như rảnh ngay; còn không thì lượt có thể làm tiếp.
       if (L.running.delete(run)) L.busyAt = Date.now();
       clearTimeout(L.idleT);
-      L.idleT = setTimeout(() => release(L.id), IDLE_MS);
+      L.idleT = setTimeout(() => releaseLane(L), IDLE_MS);
       report(L, r).catch(() => {});
     }
   }
-  // Tạm dừng / Tiếp tục (dải trong trang, cửa sổ tiện ích): thao tác đang chạy làm nốt, thao tác kế tiếp chờ. Không ghi
-  // làn: mọi làn.
-  function pause(on, laneId) {
-    for (const L of laneId ? [lane(laneId)] : LANES.map(lane)) {
+  // Tạm dừng / Tiếp tục (dải trong trang, cửa sổ tiện ích): thao tác đang chạy làm nốt, thao tác kế tiếp chờ.
+  function pauseLanes(on, list) {
+    for (const L of list) {
       L.paused = !!on;
       for (const s of sessions.values()) {
-        if (s.lane !== L.id) continue;
+        if (s.L !== L) continue;
         const expression = `window.__synOverlay && window.__synOverlay.paused(${L.paused})`;
         s.send("Runtime.evaluate", { expression }).catch(() => {});
       }
@@ -495,16 +565,20 @@ export function createControl(chrome, o = {}) {
     }
     return !!on;
   }
+  // Không ghi làn: mọi làn, kể cả làn chưa có lệnh nào (lệnh đầu tiên của nó cũng phải chờ).
+  const pause = (on, laneId) => pauseLanes(on, (laneId ? [laneId] : LANES)
+    .flatMap((id) => { const all = ofId(id); return all.length ? all : [makeLane(id, null)]; }));
   // Dừng: từ người dùng (dải trong trang, cửa sổ tiện ích, nút Hủy của Chrome) hoặc từ Synchro (nút Dừng ở khung chat).
-  // Không ghi làn: dừng mọi làn.
-  async function stop(by = "user", laneId) {
-    await Promise.all(pickLanes(laneId).map(async (L) => {
+  async function stopLanes(by, list) {
+    await Promise.all([...list].map(async (L) => {
       L.paused = false; L.waiters = [];
       const at = Date.now(), runs = [...L.running];
-      // Bấm Dừng đúng lúc giữa hai thao tác: không có gì đang chạy, nhưng thao tác kế tiếp của lượt vừa rồi cũng phải
-      // bị từ chối.
-      for (const turn of [L.lastTurn, ...runs.map((x) => x.turn)]) if (turn) L.halts.set(turn, at);
-      while (L.halts.size > 50) L.halts.delete(L.halts.keys().next().value);
+      // Bấm Dừng đúng lúc giữa hai thao tác: không có gì đang chạy, nhưng thao tác kế tiếp của mọi lượt còn dở trên làn
+      // này cũng phải bị từ chối. Hai đoạn chat cùng nơi chung một làn, chỉ nhớ lượt cuối thì lượt kia vẫn làm tiếp.
+      const open = [...L.turns].filter(([, t]) => at - t < TURN_MS).map(([turn]) => turn);
+      for (const turn of [...open, ...runs.map((x) => x.turn)]) if (turn) L.halts.set(turn, at);
+      while (L.halts.size > 200) L.halts.delete(L.halts.keys().next().value);
+      L.turns.clear();
       L.haltAt = at; L.busyAt = 0;
       L.S.halt = BY_USER;
       for (const x of runs) x.no(new BrowserError(STOPPED,
@@ -515,25 +589,31 @@ export function createControl(chrome, o = {}) {
       report(L).catch(() => {});
     }));
   }
-  // Hết lượt: thôi điều khiển (gỡ dải, ngắt chrome.debugger); giữ tab đang dùng để lượt sau làm tiếp. Đoạn chat khác
-  // cùng nơi đã dùng làn này rồi (turn khác lượt gần nhất) thì để yên, lượt đó tự kết thúc.
-  async function release(laneId, turn = "") {
-    for (const L of pickLanes(laneId)) {
+  // Không ghi làn: dừng mọi làn. via: lệnh tới từ kết nối này, chỉ dừng việc của tài khoản đó.
+  const stop = (by = "user", laneId, via) => stopLanes(by, pickLanes(laneId, via));
+  // Hết lượt: thôi điều khiển (gỡ dải, ngắt chrome.debugger); giữ tab đang dùng để lượt sau làm tiếp.
+  async function releaseLane(L) {
+    clearTimeout(L.idleT);
+    if (L.S.acting > 0 || L.waiters.length) return;
+    L.paused = false; L.lastTurn = ""; L.busyAt = 0;
+    await detachAll(L);
+    report(L).catch(() => {});
+  }
+  async function release(laneId, turn = "", via = "") {
+    for (const L of pickLanes(laneId, via)) {
+      if (turn) L.turns.delete(turn);
+      // Đoạn chat khác cùng nơi đã dùng làn này rồi (turn khác lượt gần nhất): để yên, lượt đó tự kết thúc.
       if (turn && L.lastTurn && L.lastTurn !== turn) continue;
-      clearTimeout(L.idleT);
-      if (L.S.acting > 0 || L.waiters.length) continue;
-      L.paused = false; L.lastTurn = ""; L.busyAt = 0;
-      await detachAll(L);
-      report(L).catch(() => {});
+      await releaseLane(L);
     }
   }
 
   // Tab Synchro mở ra (trang mở tab mới, window.open) thuộc về làn đang giữ trang đó; tab đóng thì quên.
   chrome.tabs.onCreated?.addListener((t) => {
-    const id = t.openerTabId == null ? "" : holder(t.openerTabId);
-    if (!id) return;
-    lane(id).mine.add(t.id);
-    group(t.id, groupOf(id));
+    const L = t.openerTabId == null ? null : holder(t.openerTabId);
+    if (!L) return;
+    L.mine.add(t.id);
+    group(t.id, groupOf(L.id));
   });
   // Tab đang làm đóng (cửa sổ đăng nhập bật lên tự đóng): làm tiếp ở tab dùng trước đó.
   chrome.tabs.onRemoved?.addListener((id) => {
@@ -545,6 +625,7 @@ export function createControl(chrome, o = {}) {
       if (Number(L.S.tab) === id) L.S.tab = [...(L.S.hist ?? [])].reverse().find((x) => Number(x) !== id) ?? "";
     }
     o.onShared?.([...shared]); save();
+    if (ss) report(ss.L).catch(() => {});
   });
   // Chrome đánh thức service worker khi tab đổi (kể cả lúc nó vừa bị tắt giữa việc dài): kết nối lại Synchro sớm, không đợi báo thức.
   chrome.tabs.onUpdated?.addListener(() => {});
@@ -555,11 +636,11 @@ export function createControl(chrome, o = {}) {
   const dls = new Map(); // id tải xuống -> mục đang theo dõi
   const hostOf = (u) => { try { return new URL(u).host; } catch { return ""; } };
   async function downloadLane(d) {
-    const on = [...new Set([...sessions.values()].map((s) => s.lane))].map(lane);
+    const on = [...new Set([...sessions.values()].map((s) => s.L))];
     const from = on.length > 1 ? hostOf(d.referrer || "") : "";
     for (const [tabId, s] of from ? sessions : []) {
       const tab = await chrome.tabs.get(tabId).catch(() => null);
-      if (tab && hostOf(tab.url) === from) return lane(s.lane);
+      if (tab && hostOf(tab.url) === from) return s.L;
     }
     return on.sort((a, b) => b.at - a.at)[0];
   }
@@ -595,12 +676,27 @@ export function createControl(chrome, o = {}) {
       for (const L of lanes.values()) report(L).catch(() => {});
       return scope;
     },
+    // Chia sẻ: mọi làn dùng được tab này, kể cả tab do một làn mở (bắt đầu ở web, nhờ Desktop làm tiếp trên trang đó).
+    // Thôi chia sẻ: tab về lại làn đã mở nó, tab của người dùng thì ra khỏi nhóm "Synchro" để không làn nào dùng nữa.
     async share(tabId, on = true) {
-      if (on) shared.add(tabId); else shared.delete(tabId);
-      if (on) await group(tabId, GROUP);
+      const L = owner(tabId);
+      if (on) { shared.add(tabId); await group(tabId, GROUP); }
+      else {
+        shared.delete(tabId);
+        const tab = await chrome.tabs.get(tabId).catch(() => null);
+        if (tab && L) await group(tabId, groupOf(L.id));
+        else if (tab && (await groupLane(tab)) === "any") {
+          // Tab vừa đóng hay đang bị kéo: không có nhóm để ra.
+          await chrome.tabs.ungroup?.([tabId])?.catch?.((e) => console.debug("Synchro:", e?.message));
+        }
+        const s = sessions.get(tabId);
+        if (s && s.L !== L && scope === "group") await detachTab(tabId, s);
+      }
       o.onShared?.([...shared]);
-      for (const L of lanes.values()) report(L).catch(() => {});
+      for (const x of lanes.values()) report(x).catch(() => {});
     },
-    isShared: (tabId) => shared.has(tabId) || [...lanes.values()].some((L) => L.mine.has(tabId)),
+    isShared: (tabId) => shared.has(tabId),
+    /** Nơi đã mở tab này ("web" | "desktop" | "task"), hoặc "" với tab của người dùng. */
+    openedBy: (tabId) => owner(tabId)?.id ?? "",
   };
 }

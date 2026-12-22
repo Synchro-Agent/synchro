@@ -198,6 +198,14 @@ try {
       [a, b]);
     const bad = await L.pair("http://", "AAAA1111").catch((e) => e.message);
     ok(bad === "server", "địa chỉ hỏng thì không gọi mạng", bad);
+    await sleep(20);
+    ok(L.account("web") === `${B}|y` && L.account("desktop") === `${B}|x`, "biết mỗi mục của tài khoản nào");
+    w.down = true;
+    const net = await L.pair(B, "AAAA1111").catch((e) => e);
+    ok(net.status === 0, "không tới được máy chủ: status 0, cửa sổ tiện ích tự nói bằng lời của nó", net.message);
+    w.sock("y").close(1006); await sleep(10); L.reconnect("web"); await sleep(20);
+    ok(L.state().web.state === "offline" && L.state().web.error === "",
+      "mất mạng: không hiện câu lỗi tiếng Anh của Chrome", L.state().web);
     stop(L);
   }
 

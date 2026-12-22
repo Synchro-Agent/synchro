@@ -20,7 +20,8 @@ function device() {
   return { name: `${browser} · ${os}`, browser, version, ext: chrome.runtime.getManifest().version };
 }
 
-let acting = false, theme = "light";
+// acting: Synchro đang giữ tab nào đó (kể cả lúc model nghĩ giữa hai thao tác). seen: trạng thái lần báo gần nhất.
+let acting = false, seen = "", theme = "light";
 function badge() {
   const st = Object.values(links.state()).filter((l) => l.paired);
   // Một trong hai kết nối đang mất là đáng báo, dù kết nối kia vẫn chạy: nơi đó có thể đang ghép với tài khoản khác.
@@ -61,7 +62,14 @@ const changed = () => {
 const control = createControl(chrome, {
   origins: () => [...links.origins(), server],
   notify: (m, slot) => links.send(m, slot),
-  onStatus: (s) => { if (acting !== s.acting) { acting = s.acting; changed(); } },
+  account: (slot) => links.account(slot),
+  onStatus: (s) => {
+    const now = JSON.stringify(Object.values(s.lanes).map((l) => [l.acting, l.paused, l.tab, l.attached.length > 0]));
+    if (now === seen) return;
+    seen = now;
+    acting = s.acting || s.attached.length > 0;
+    changed();
+  },
   onShared: (ids) => chrome.storage.session.set({ shared: ids }).catch((e) => console.debug("Synchro:", e?.message)),
   save: (v) => chrome.storage.session.set({ ctl: v }).catch((e) => console.debug("Synchro:", e?.message)),
 });
@@ -105,7 +113,8 @@ async function popup(m) {
     case "pair": {
       const s = normServer(m.server || server);
       if (!s) return { error: t("badServer") };
-      try { paired = await links.pair(s, m.code, m.slot); } catch (e) { return { error: e.message }; }
+      try { paired = await links.pair(s, m.code, m.slot); }
+      catch (e) { return { error: e.status === 0 ? t("unreachable") : e.message }; }
       server = s;
       await kv.set({ server: s });
       break;
@@ -116,21 +125,26 @@ async function popup(m) {
       await kv.set({ scope: control.scope() });
       links.broadcast({ t: "status", scope: control.scope() });
       break;
-    case "share": if (tab?.id != null) await control.share(tab.id, !!m.on); break;
+    // Tab đang hiện trong cửa sổ tiện ích, không phải tab đang mở lúc này: Synchro có thể vừa chuyển tab.
+    case "share": if (m.tab ?? tab?.id) await control.share(m.tab ?? tab.id, !!m.on); break;
     case "stop": await control.stop("user", m.lane); break;
     case "pause": control.pause(true, m.lane); break;
     case "resume": control.pause(false, m.lane); break;
     case "reconnect": links.reconnect(m.slot); break;
   }
   const st = control.status();
-  // Tab mỗi làn đang làm, để cửa sổ tiện ích ghi "Đang làm trên: …".
+  // live: lượt còn mở (đang giữ tab), kể cả lúc model nghĩ giữa hai thao tác. Kèm tab mỗi làn đang làm, để cửa sổ tiện
+  // ích ghi "Đang làm trên: …".
   const lanes = Object.fromEntries(await Promise.all(Object.entries(st.lanes).map(async ([id, l]) => {
-    const at = (l.acting || l.paused) && Number(l.tab) ? await chrome.tabs.get(Number(l.tab)).catch(() => null) : null;
-    return [id, { acting: l.acting, paused: l.paused, actTab: at ? { title: at.title, url: at.url } : null }];
+    const live = l.acting || l.attached.length > 0;
+    const at = (live || l.paused) && Number(l.tab) ? await chrome.tabs.get(Number(l.tab)).catch(() => null) : null;
+    return [id, { live, paused: l.paused, actTab: at ? { title: at.title, url: at.url } : null }];
   })));
   return {
     links: links.state(), lanes, server, scope: control.scope(), pairedSlot: paired?.slot ?? null,
-    tab: tab ? { id: tab.id, title: tab.title, url: tab.url, shared: control.isShared(tab.id) } : null,
+    tab: tab ? {
+      id: tab.id, title: tab.title, url: tab.url, shared: control.isShared(tab.id), by: control.openedBy(tab.id),
+    } : null,
   };
 }
 chrome.runtime.onMessage.addListener((m, _sender, reply) => {

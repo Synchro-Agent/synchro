@@ -33,7 +33,7 @@ const A = { action: "read" };
 
 console.log("1. Chọn kết nối");
 {
-  const R = createRelay();
+  const R = createRelay({ stickyWait: 150 });
   const w = ext(R, "u", "dw", "web"), d = ext(R, "u", "dd", "desktop");
   ok(await by(R.call("u", A, { s: "web", turn: "1" })) === "dw", "chat ở web dùng kết nối Web, dù Desktop nối sau");
   ok(await by(R.call("u", A, { s: "desktop", turn: "2" })) === "dd", "chat ở Desktop dùng kết nối Desktop");
@@ -41,7 +41,7 @@ console.log("1. Chọn kết nối");
   ok(await by(R.call("khác", A, { s: "web" })) === "lỗi 409", "tài khoản khác không dùng được kết nối này");
   d.close(1006);
   ok(await by(R.call("u", A, { s: "desktop", turn: "3" })) === "dw",
-    "Desktop chưa nối: dùng chung kết nối Web, không đợi");
+    "Desktop không về: dùng chung kết nối Web");
   ok(w.of("call").at(-1).s === "desktop", "vẫn làm trên làn của Desktop", w.of("call").at(-1));
 }
 {
@@ -49,8 +49,23 @@ console.log("1. Chọn kết nối");
   ext(R, "u", "dw", "web");
   const t = Date.now();
   ok(await by(R.call("u", A, { s: "desktop", not: ["web"] })) === "lỗi 409" && Date.now() - t < 500,
-    "người dùng tắt Web: Desktop không mượn, báo ngay");
+    "máy chủ bản trước còn gửi not: không mượn, báo ngay");
   ok(await by(R.call("u", A, { s: "task", not: ["web"] })) === "dw", "Autopilot không theo nút tắt của đoạn chat");
+}
+
+{
+  // Hai kết nối có thể ở hai máy: Chrome vừa cho tiện ích ngủ thì đợi đúng máy đó, không mở trang ở máy kia.
+  const R = createRelay({ stickyWait: 1000 });
+  ext(R, "u", "dw", "web"); ext(R, "u", "dd", "desktop").close(1006);
+  const p = by(R.call("u", A, { s: "desktop", turn: "mới" }));
+  await sleep(60); ext(R, "u", "dd", "desktop");
+  ok(await p === "dd", "lượt mới, kết nối riêng vừa rớt: đợi nó về, không nhảy sang kết nối kia");
+  const R2 = createRelay();
+  ext(R2, "u", "dw", "web");
+  const t = Date.now();
+  ok(await by(R2.call("u", A, { s: "desktop", turn: "1" })) === "dw" && Date.now() - t < 300,
+    "chưa từng có kết nối riêng: mượn ngay, không đợi");
+  ok(R.info("u").recent === false && R2.info("u").recent === false, "không có kết nối nào vừa rớt");
 }
 
 console.log("2. Lượt đang dở");
@@ -128,6 +143,12 @@ console.log("4. Bản cũ");
   ok(!o.of("stop").length, "tiện ích cũ đang làm cho Desktop: Dừng ở web không dừng nhầm", o.got);
   R.stop("u", "desktop");
   ok(o.of("stop").length === 1, "Dừng ở Desktop thì dừng");
+  o.auto = false;
+  const run = by(R.call("u", A, { s: "web", turn: "w" })), seen = o.of("stop").length;
+  o.auto = true; await R.call("u", A, { s: "desktop", turn: "d" });
+  R.stop("u", "web");
+  ok(await run === "lỗi 499" && o.of("stop").length === seen + 1,
+    "Web đang chạy dở, Desktop vừa có lệnh: Dừng ở Web vẫn tới Chrome", o.got);
   o.say({ t: "status", acting: true, tab: { title: "T", url: "https://a.com" } });
   const i = R.info("u").devices[0];
   ok(i.surface === "web" && i.acting && i.lane.desktop?.status.acting && !i.lane.web,

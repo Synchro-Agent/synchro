@@ -139,6 +139,9 @@ try {
       "acting");
   ok(!r[0].stop && r[1].stop && r[2]?.name === "Autopilot" && r[2].stop && r[2].on === undefined,
     "chỉ Desktop và Autopilot có nút Dừng", r);
+  const tips = await t.ev(`[...document.querySelectorAll(".ext-lnk [role=switch]")].map((e) => e.dataset.tip)`);
+  ok(/ở web không/.test(tips[0]) && /ở Desktop không/.test(tips[1]), "chú thích nút gạt nói đúng nơi của dòng đó",
+    tips);
   await click("[aria-label=Desktop] .ext-lnk-stop"); await click("[aria-label=Autopilot] .ext-lnk-stop");
   const stops = sent.filter((x) => x.j.op === "stop").map((x) => x.j.surface).join();
   ok(stops === "desktop,task", "Dừng gửi đúng nơi", sent);
@@ -148,6 +151,12 @@ try {
   ok(r[1].s === "Đang tắt" && r[1].on === "false" && r[0].on === "true", "Desktop Đang tắt, Web giữ nguyên", r);
   await click("[aria-label=Web] .ext-row .icon-btn");
   ok(sent.some((x) => x.j.op === "remove" && x.j.id === "a"), "gỡ đúng trình duyệt", sent);
+
+  const held = { acting: false, paused: true, tab: TAB };
+  r = await show("set", state("web", [dev("a", "web"), dev("b", "desktop")], own("web"), own("desktop", held),
+    { task: held }), "paused");
+  ok(!r[0].stop && r[1].stop && r[2]?.name === "Autopilot" && r[2].stop,
+    "đang tạm dừng trên Chrome: Desktop và Autopilot vẫn có nút Dừng", r);
 
   console.log("3. Ghép nối");
   await show("set", state("desktop", [dev("a", "web")], own("web"), { ...none, via: "web" }));

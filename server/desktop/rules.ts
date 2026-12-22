@@ -10,7 +10,7 @@ export type DeskRulesIn = {
   origin: "desktop" | "remote" | "task" | "code";
   folders: { name: string; path: string; mode: "ro" | "rw" }[];
   tools: string[];
-  /** Lượt có browser_* và được dùng Chrome của người dùng qua tiện ích Synchro. */
+  /** Lượt có browser_* và tiện ích Synchro đã ghép nối, đang bật ở nơi này, đang nối (hay vừa rớt). */
   chrome?: boolean;
 };
 
@@ -43,7 +43,7 @@ const macApps = (chrome: boolean) => [
   "  câu trả lời nếu họ đã từ chối trước đó, rồi thử lại.",
   ...(chrome ? [
     "- Trang web trong Chrome: dùng browser_* với browser=\"user\" (làm được ở nền, đúng tài khoản đã đăng nhập).",
-    "  mac_browser chỉ để xem danh sách tab, làm với Safari, hoặc khi tiện ích Synchro chưa kết nối.",
+    "  mac_browser chỉ để xem danh sách tab, làm với Safari, hoặc khi browser_* báo tiện ích chưa kết nối.",
   ] : []),
 ];
 const ALWAYS = [

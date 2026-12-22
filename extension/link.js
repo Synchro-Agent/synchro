@@ -4,7 +4,8 @@
 //   /ws-agent/ext.
 // - Lệnh: { t: "call", id, a, turn, s } → control.call() → { t: "res", id, r } hoặc { t: "res", id, error, status };
 //   { t: "stop", s }; { t: "release", s, turn }. s là làn (web / desktop / task): máy chủ cũ không gửi thì là làn của
-//   chính kết nối này. Lệnh của Desktop có thể tới qua kết nối của web khi Desktop chưa ghép nối riêng.
+//   chính kết nối này. Lệnh của Desktop có thể tới qua kết nối của web khi Desktop chưa ghép nối riêng. Dừng và hết
+//   lượt chỉ đụng việc của tài khoản đang dùng kết nối này.
 // - Giữ kết nối: { t: "ka" } mỗi 20 giây (service worker của tiện ích không bị Chrome tắt khi WebSocket còn trao đổi);
 //   mất kết nối thì thử lại sau 1, 2, 5, 10, rồi mỗi 30 giây. Trình duyệt bị gỡ khỏi Synchro (401 / đóng mã 4001): xóa
 //   khóa của riêng kết nối này, kết nối kia không đổi.
@@ -16,14 +17,24 @@ export const normServer = (s) => {
   try { const u = new URL(v); return u.origin; } catch { return ""; }
 };
 
-/** Gọi API của tiện ích trên máy chủ Synchro. Lỗi kèm status của HTTP (0: không tới được máy chủ). */
+/**
+ * Gọi API của tiện ích trên máy chủ Synchro. Lỗi kèm status của HTTP; status 0 là không tới được Synchro (mất mạng, quá
+ * giờ, máy chủ đang khởi động lại nên cổng vào trả 5xx không kèm lời nào): câu lỗi khi đó là tiếng Anh kỹ thuật của
+ * trình duyệt, nơi gọi tự nói bằng lời của mình.
+ */
 export async function post(f, server, path, body, token, ms = 30_000) {
-  const r = await f(server + path, {
-    method: "POST", signal: AbortSignal.timeout(ms), body: JSON.stringify(body ?? {}),
-    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
-  });
+  let r;
+  try {
+    r = await f(server + path, {
+      method: "POST", signal: AbortSignal.timeout(ms), body: JSON.stringify(body ?? {}),
+      headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    });
+  } catch (e) { throw Object.assign(new Error(e?.message || "network"), { status: 0 }); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error || `Synchro trả lỗi ${r.status}`), { status: r.status });
+  if (!r.ok) {
+    const status = !j.error && r.status >= 500 ? 0 : r.status;
+    throw Object.assign(new Error(j.error || `Synchro trả lỗi ${r.status}`), { status });
+  }
   return j;
 }
 
@@ -88,7 +99,8 @@ export function createLink({
       try { j = await post(f, cfg.server, "/api/browser/ext/connect", meta(), cfg.token); }
       catch (e) {
         if (g !== gen) return;
-        if (e.status === 401) await forget(revoked || e.message); else retry(e.message);
+        // Không tới được máy chủ: để trống, cửa sổ tiện ích hiện câu "đang thử lại" theo ngôn ngữ của nó.
+        if (e.status === 401) await forget(revoked || e.message); else retry(e.status ? e.message : "");
         return;
       }
       if (g !== gen) return;
@@ -96,7 +108,11 @@ export function createLink({
       if (j.user) await store.set({ ...cfg, user: j.user });
       if (g !== gen) return;
       open(j.url);
-    } catch (e) { if (g === gen) retry(e?.message); }
+    } catch (e) {
+      // Kho lưu của Chrome lỗi, hay địa chỉ WebSocket hỏng: chỉ người sửa lỗi cần câu này.
+      console.debug("Synchro:", e?.message);
+      if (g === gen) retry("");
+    }
     finally { if (connecting === g) connecting = -1; }
   }
   function open(url) {
@@ -134,8 +150,8 @@ export function createLink({
     if (j.t === "call") {
       try { send({ t: "res", id: j.id, r: await control.call(j.a ?? {}, j.turn ?? "", j.s ?? slot, slot) }); }
       catch (e) { send({ t: "res", id: j.id, error: e?.message || String(e), status: e?.status ?? 500 }); }
-    } else if (j.t === "stop") control.stop("synchro", j.s);
-    else if (j.t === "release") control.release(j.s, j.turn);
+    } else if (j.t === "stop") control.stop("synchro", j.s, slot);
+    else if (j.t === "release") control.release(j.s, j.turn, slot);
   }
 
   /** Ngắt mà giữ khóa (connect() nối lại được). */

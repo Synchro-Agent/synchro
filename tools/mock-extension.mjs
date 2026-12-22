@@ -78,6 +78,7 @@ await migrateStore(store);
 let links;
 const control = createControl(shim.chrome, {
   origins: () => [SERVER, ...(links?.origins() ?? [])], scope: read().scope,
+  account: (slot) => links?.account(slot) ?? "",
   notify: (m, slot) => links?.send(m, slot), save: (v) => store.set({ ctl: v }),
 });
 control.restore(read().ctl);

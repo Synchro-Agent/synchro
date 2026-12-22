@@ -24,7 +24,7 @@ console.debug = () => {};
 function fake(tabs = []) {
   const ev = () => { const l = [];
   return { addListener: (f) => l.push(f), fire: (...a) => l.forEach((f) => f(...a)) }; };
-  const T = new Map(), G = new Map(), W = { T, G, attached: new Set(), scripts: [], slow: 0, refuse: null };
+  const T = new Map(), G = new Map(), W = { T, G, attached: new Set(), scripts: [], slow: 0, refuse: null, keys: [] };
   let tid = 100, gid = 0;
   const add = (o) => { const t = { id: ++tid, windowId: 1, groupId: -1, active: false, title: "", url: "about:blank",
     ...o }; T.set(t.id, t); return t; };
@@ -43,6 +43,7 @@ function fake(tabs = []) {
       group: async (o) => { const g = o.groupId ?? ++gid;
       if (!G.has(g)) G.set(g, { id: g, windowId: 1, title: "" }); for (const id of o.tabIds) need(id).groupId = g;
       return g; },
+      ungroup: async (ids) => { for (const id of ids) need(id).groupId = -1; },
       onCreated: ev(), onRemoved: ev(), onUpdated: ev(), onActivated: ev(),
     },
     tabGroups: {
@@ -58,6 +59,7 @@ function fake(tabs = []) {
         if (W.attached.has(tabId)) throw new Error("Another debugger is already attached"); W.attached.add(tabId); },
       detach: async ({ tabId }) => { W.attached.delete(tabId); },
       sendCommand: async ({ tabId }, m, p = {}) => {
+        if (m.startsWith("Input.") && p.type !== "mouseMoved") W.keys.push({ tabId, m });
         const t = need(tabId), e = String(p.expression ?? p.source ?? "");
         if (m === "Page.navigate") { t.url = p.url; t.title = `Trang ${new URL(p.url).host}`; return { frameId: "f" }; }
         if (m !== "Runtime.evaluate" && m !== "Page.addScriptToEvaluateOnNewDocument") return {};
@@ -155,7 +157,96 @@ try {
     ok(await see("web"), "tab trong nhóm \"Synchro\" của bản trước vẫn dùng được");
   }
 
+  console.log("2b. Tab đang dùng bị bên kia giữ: không lặng lẽ bấm, gõ vào tab khác");
+  const ACTS = [{ action: "key", key: "Enter" }, { action: "click", x: 5, y: 5 }, { action: "type", text: "gửi" },
+    { action: "batch", actions: [{ action: "tabs", op: "list" }, { action: "key", key: "Enter" }] }];
+  for (const scope of ["all", "group"]) {
+    const W = fake([{ title: "Gmail", url: "https://mail.test/", active: true },
+      { title: "Biểu mẫu", url: "https://form.test/" }]), C = make(W, { scope });
+    const at = (l, turn) => C.call({ action: "tabs", op: "switch", id: 102 }, turn, l, l);
+    if (scope === "group") await C.share(102, true);
+    await at("desktop", "d1"); await C.release("desktop", "d1");
+    if (scope === "group") await open(C, "desktop", "https://other.test/", "d0");
+    await C.release("desktop", "d0"); await at("desktop", "d2"); await C.release("desktop", "d2");
+    await at("web", "w1");
+    for (const a of ACTS) {
+      W.keys.length = 0;
+      const r = await C.call(a, "d3", "desktop", "desktop").then(() => ({ status: 0 }), (e) => e);
+      ok(r.status === 423 && /Synchro Web/.test(r.message) && !W.keys.length,
+        `${scope}: ${a.action} → 423, không phím nào`, [r.status, r.message, W.keys]);
+    }
+    await C.call({ action: "navigate", url: "https://new.test/" }, "d3", "desktop", "desktop");
+    ok(tabOf(C, "desktop") !== 102 && W.T.get(tabOf(C, "desktop")).url === "https://new.test/" &&
+      W.T.get(102).url === "https://form.test/", `${scope}: mở trang mới thì có tab riêng`, C.status().lanes);
+    await C.release("web", "w1"); await at("desktop", "d4");
+    W.keys.length = 0; await C.call(ACTS[0], "d4", "desktop", "desktop");
+    ok(W.keys.length && W.keys.every((k) => k.tabId === 102), `${scope}: bên kia xong thì làm tiếp đúng tab đó`,
+      W.keys);
+    if (scope === "all") continue;
+    await C.release("desktop", "d4"); await C.share(102, false); W.keys.length = 0;
+    ok(await err(C.call(ACTS[0], "d5", "desktop", "desktop")) === 423 && !W.keys.length && W.T.get(102).groupId === -1,
+      "người dùng thôi chia sẻ: không gõ vào tab khác, tab ra khỏi nhóm", W.keys);
+  }
+
+  console.log("2c. Chia sẻ tab một bên đã mở");
+  {
+    const W = fake(), C = make(W, { scope: "group" });
+    await open(C, "web", "https://a.test/"); const w = tabOf(C, "web");
+    const go = (l, turn) => C.call({ action: "tabs", op: "switch", id: w }, turn, l, l)
+      .then(() => ({ status: 0 }), (e) => e);
+    ok(!C.isShared(w) && C.openedBy(w) === "web", "tab Web mở: chưa chia sẻ, biết ai mở");
+    await C.share(w, true);
+    ok((await go("desktop", "d")).status === 423 && /đang được/.test((await go("desktop", "d")).message),
+      "Web còn đang làm trên đó: Desktop vẫn phải đợi");
+    await C.release("web", "web");
+    ok(C.isShared(w) && (await go("desktop", "d")).status === 0 && tabOf(C, "desktop") === w,
+      "Web xong, người dùng đã chia sẻ: Desktop làm tiếp trên trang đó");
+    await C.share(w, false);
+    ok(!W.attached.has(w) && W.titles(w) === "Synchro · Web", "thôi chia sẻ: Desktop buông tab, tab về nhóm của Web",
+      [[...W.attached], W.titles(w)]);
+    const e = await go("desktop", "d");
+    ok(e.status === 423 && /Cho mọi bên dùng tab này/.test(e.message) && !/chờ/.test(e.message),
+      "chưa chia sẻ mà Web đã nghỉ: chỉ cách chia sẻ, không bảo chờ", e.message);
+  }
+
+  console.log("2d. Hai kết nối của hai tài khoản");
+  {
+    const acct = { web: "s|a", desktop: "s|b" };
+    const W = fake(), C = make(W, { account: (v) => acct[v] ?? "" });
+    const task = (a, turn, via) => C.call(a, turn, "task", via);
+    await task({ action: "tabs", op: "new", url: "https://a-account.test/" }, "ta", "web");
+    const a = tabOf(C, "task"); W.keys.length = 0;
+    const r = await task({ action: "key", key: "Enter" }, "tb", "desktop");
+    ok(!/a-account/.test(r.url ?? "") && !W.keys.some((k) => k.tabId === a),
+      "Autopilot của người này không bấm vào tab Autopilot của người kia", [r.url, W.keys]);
+    ok(C.sent.filter((m) => m.via === "desktop").every((m) => !/a-account/.test(m.tab?.url ?? "")),
+      "tên trang của người này không gửi sang kết nối của người kia", C.sent);
+    await C.stop("synchro", "task", "desktop");
+    ok((await task({ action: "eval", expression: "1+1" }, "ta", "web")).value === "2" &&
+      await err(task({ action: "eval", expression: "1+1" }, "tb", "desktop")) === 499,
+      "Dừng từ kết nối nào chỉ dừng việc của tài khoản đó");
+    await C.release("task", "", "desktop");
+    ok(W.attached.has(a), "hết lượt ở kết nối kia cũng vậy", [...W.attached]);
+    await C.stop("user", "task");
+    ok(!W.attached.size, "người ngồi trước Chrome bấm Dừng thì dừng cả hai", [...W.attached]);
+    await sleep(20);
+    acct.web = "s|c"; C.sent.length = 0; await C.resend("web");
+    ok(!C.sent.length, "kết nối ghép lại với tài khoản khác: không nhận việc của người trước", C.sent);
+    await sleep(80);
+    const C2 = make(W, { account: (v) => ({ web: "s|a", desktop: "s|b" })[v] ?? "" }); await C2.restore(C.saved.at(-1));
+    await C2.call({ action: "eval", expression: "1+1" }, "n", "task", "web");
+    ok(tabOf(C2, "task") === a, "service worker chạy lại: mỗi tài khoản nhớ tab của mình", C2.status().lanes);
+  }
+
   console.log("3. Dừng, tạm dừng");
+  {
+    const W = fake(), C = make(W), ev = (t) => C.call({ action: "eval", expression: "1+1" }, t, "web", "web");
+    await ev("A"); await ev("B"); await C.stop("synchro", "web", "web");
+    ok(await err(ev("A")) === 499 && await err(ev("B")) === 499, "hai đoạn chat đều đang nghĩ: Dừng tới cả hai");
+    await ev("C"); await C.release("web", "C"); await C.stop("synchro", "web", "web");
+    ok(await err(ev("D")) === 0, "lượt mới sau đó vẫn chạy");
+    ok(C.status().lanes.web.attached.length === 1, "giữa hai thao tác lượt vẫn mở: cửa sổ tiện ích còn nút Dừng");
+  }
   {
     const W = fake(), C = make(W);
     await open(C, "web", "https://a.test/"); await open(C, "desktop", "https://b.test/");

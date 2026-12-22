@@ -18,12 +18,17 @@ const VI = {
   scopeGroup: "Nhóm tab Synchro",
   scopeGroupHelp: "Synchro chỉ làm trên các tab nó tự mở (nhóm \"Synchro\u00a0·\u00a0…\") và tab bạn chia sẻ.",
   share: "Cho Synchro dùng tab này",
+  shareAll: "Cho mọi bên dùng tab này",
+  byWeb: "Tab do Synchro Web mở",
+  byDesktop: "Tab do Synchro Desktop mở",
+  byTask: "Tab do Autopilot mở",
   acting: "Synchro đang điều khiển",
   idle: "Sẵn sàng.",
   stop: "Dừng",
   open: "Mở Synchro",
   badCode: "Mã gồm 8 ký tự, ví dụ ABCD-EFGH.",
   badServer: "Địa chỉ Synchro không hợp lệ.",
+  unreachable: "Không tới được máy chủ Synchro. Kiểm tra mạng và địa chỉ rồi thử lại.",
   revoked: "Trình duyệt này đã bị gỡ khỏi Synchro. Ghép nối lại bằng mã mới.",
   barTitle: "Synchro đang điều khiển tab này",
   barStop: "Dừng",
@@ -99,12 +104,17 @@ const EN = {
   scopeGroup: "Synchro tab group",
   scopeGroupHelp: "Synchro only works in tabs it opens (the \"Synchro\u00a0·\u00a0…\" groups) and tabs you share.",
   share: "Let Synchro use this tab",
+  shareAll: "Share this tab with every side",
+  byWeb: "Opened by Synchro Web",
+  byDesktop: "Opened by Synchro Desktop",
+  byTask: "Opened by Autopilot",
   acting: "Synchro is in control",
   idle: "Ready.",
   stop: "Stop",
   open: "Open Synchro",
   badCode: "The code has 8 characters, like ABCD-EFGH.",
   badServer: "That Synchro address isn't valid.",
+  unreachable: "Can't reach the Synchro server. Check your network and the address, then try again.",
   revoked: "This browser was removed from Synchro. Pair it again with a new code.",
   barTitle: "Synchro is controlling this tab",
   barStop: "Stop",
@@ -164,4 +174,25 @@ const EN = {
 };
 const lang = () => String(globalThis.navigator?.language ?? "vi").toLowerCase().startsWith("vi") ? "vi" : "en";
 export const t = (k) => (lang() === "vi" ? VI : EN)[k] ?? VI[k] ?? k;
+// Máy chủ luôn trả lỗi bằng tiếng Việt: cửa sổ tiếng Anh dịch các câu mà ghép nối và kết nối có thể trả về. Câu lạ thì
+// giữ nguyên, có còn hơn không.
+const NO_WORKSPACE = "This Synchro server can't connect browsers yet.";
+const SERVER_EN = [
+  [/^Mã ghép nối gồm 8 ký tự/, EN.badCode],
+  [/^Mã ghép nối không đúng hoặc đã hết hạn/,
+    "That code is wrong or has expired. Get a new one in Synchro: Settings → Capabilities → Your browser."],
+  [/^Tài khoản đã ghép nối 20 trình duyệt/,
+    "This account already has 20 paired browsers. Remove some in Settings → Capabilities."],
+  [/^Quản trị viên chưa cho phép tài khoản của bạn dùng Chrome/,
+    "Your administrator has not allowed your account to use your own Chrome with Synchro."],
+  [/^Tài khoản không còn dùng được/, "This account can no longer be used."],
+  [/^Trình duyệt này đã bị gỡ khỏi Synchro/, EN.revoked],
+  [/^Máy chủ Synchro này chưa bật dịch vụ workspace/, NO_WORKSPACE],
+  [/^Bạn đã thử quá nhiều lần/, "Too many attempts. Wait a moment and try again."],
+  [/^Synchro trả lỗi (\d+)/, "Synchro returned error $1."],
+];
+export function said(msg) {
+  const hit = lang() === "vi" ? null : SERVER_EN.find(([re]) => re.test(msg ?? ""));
+  return hit ? hit[1].replace("$1", hit[0].exec(msg)[1] ?? "") : msg ?? "";
+}
 export const strings = () => (lang() === "vi" ? VI : EN);

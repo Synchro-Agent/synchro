@@ -56,10 +56,12 @@ const srv = http.createServer(async (req, res) => {
   res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
   res.end(`<!doctype html><title>Trang ${req.url}</title><h1>Trang ${req.url}</h1><button id=b>Mua</button>`);
 });
+const relayed = new Set();
 new WebSocketServer({ server: srv }).on("connection", (ws, req) => {
   const k = keys.get(new URL(req.url, "http://x").searchParams.get("k"));
   if (!k) return ws.close(4001);
   relay.attach(ws, "u", k.d, { s: k.s });
+  relayed.add(ws);
 });
 await new Promise((r) => srv.listen(0, "127.0.0.1", r));
 const SYN = `http://127.0.0.1:${srv.address().port}`, SITE = `http://localhost:${srv.address().port}`;
@@ -141,6 +143,12 @@ try {
   const other = await ev(pop, `chrome.tabs.query({}).then((t) => t.find((x) => x.url.endsWith("/desktop")).id)`);
   ok(await err(call("web", { action: "tabs", op: "switch", id: other })) === 423,
     "Web không lấy được tab Desktop đang giữ");
+  const has = (sel) => ev(pop, `!!document.querySelector(${JSON.stringify(sel)})`);
+  ok(await until(async () => (await has("#stop-web")) && (await has("#stop-desktop")) && !(await has("#leave-web"))) &&
+    /Đang làm trên/.test(await status("web")),
+    "model đang nghĩ giữa hai thao tác: vẫn còn nút Dừng, không đổi thành nút Ngắt", await status("web"));
+  relay.release("u", "web", "t-web");
+  ok(await until(() => has("#leave-web")), "hết lượt của Web: dòng Web về trạng thái nghỉ", await status("web"));
   const slow = call("desktop", { action: "wait", text: "không bao giờ có", timeout: 8000 }).then(() => 0,
     (e) => e.status);
   await until(() => ev(pop, `!!document.querySelector("#stop-desktop")`));
@@ -153,6 +161,34 @@ try {
   ok(await err(call("desktop", { action: "text" })) === 499, "phần còn lại của lượt đó bị từ chối");
   ok((await call("desktop", { action: "text" }, "t2")).title === "Trang /desktop",
     "lượt sau của Desktop làm lại trên tab cũ");
+  relay.release("u", "web", "t-web"); relay.release("u", "desktop", "t2");
+  await until(() => has("#leave-desktop"));
+  const webTab = await ev(pop, `chrome.tabs.query({}).then((t) => t.find((x) => x.url.endsWith("/web")).id)`);
+  // Mở lại cửa sổ tiện ích khi đang ở tab của Web.
+  const onWeb = async () => {
+    await ev(pop, `chrome.tabs.update(${webTab}, { active: true })
+      .then(() => { window.__old = true; setTimeout(() => location.reload(), 50); })`);
+    // Trang cũ còn hiện một lúc sau khi gọi tải lại: đợi đúng trang mới, đã vẽ xong dòng của tab Web.
+    await until(() => ev(pop, `!window.__old && /Synchro Web mở/.test(document.querySelector(".tabrow")?.innerText)`)
+      .catch(() => false)); // đang chuyển trang thì chưa đọc được: hỏi lại
+  };
+  await onWeb();
+  const share = () => ev(pop, `[document.querySelector("#share")?.getAttribute("aria-checked"),
+    document.querySelector(".tabrow")?.innerText].join()`);
+  const take = () => err(call("desktop", { action: "tabs", op: "switch", id: webTab }, "t2b"));
+  ok(/^false,.*mọi bên[^]*Synchro Web mở/.test(await share()) && await take() === 423,
+    "tab Web mở: nút chia sẻ đang tắt, Desktop chưa dùng được", await share());
+  await shot(pop, "real-share");
+  await ev(pop, `document.querySelector("#share").click()`);
+  ok(await until(async () => /^true/.test(await share())) && await take() === 0,
+    "bật chia sẻ: Desktop làm tiếp trên trang Web đã mở", await share());
+  relay.release("u", "desktop", "t2b");
+  await call("desktop", { action: "tabs", op: "switch", id: other }, "t2c"); relay.release("u", "desktop", "t2c");
+  await onWeb();
+  await ev(pop, `document.querySelector("#share").click()`);
+  ok(await until(async () => /^false/.test(await share())) && await take() === 423, "tắt chia sẻ: lại chỉ của Web",
+    await share());
+  await call("web", { action: "text" }, "t2d");
   const site = (await cdp("Target.getTargets")).targetInfos.find((t) => t.url.endsWith("/web"));
   const page = await attach(site.targetId);
   ok(await until(() => ev(page, `!!document.querySelector("synchro-control")`)), "trang đang làm có dải điều khiển");
@@ -161,9 +197,11 @@ try {
   console.log("3. Chrome tắt service worker");
   const sw = () => cdp("Target.getTargets").then((r) =>
     r.targetInfos.find((t) => t.type === "service_worker" && t.url.includes(ext)));
+  // Nhìn vào chính hai socket cũ: Chrome có thể chạy lại service worker và nối lại nhanh hơn một nhịp hỏi links().
+  const before = [...relayed].filter((c) => c.readyState === c.OPEN);
   await cdp("Target.closeTarget", { targetId: (await sw()).targetId });
-  await until(() => links() === "", 5000);
-  ok(links() === "", "hai kết nối cùng rớt", links());
+  ok(before.length === 2 && await until(() => before.every((c) => c.readyState === c.CLOSED), 5000),
+    "hai kết nối cùng rớt", before.map((c) => c.readyState));
   await ev(pop, `chrome.runtime.sendMessage({ op: "state" }).then(() => 1)`);
   ok(await until(() => links() === "desktop,web", 15_000), "cả hai tự nối lại, không phải ghép", links());
   ok((await call("web", { action: "text" }, "t3")).title === "Trang /web" &&
@@ -176,13 +214,41 @@ try {
   await sleep(500);
   ok((await ev(pop, `chrome.storage.local.get(null).then((c) => [c["link.web"]?.token, c["link.desktop"]?.token].join())`)) === "k3,k2", "khóa mới không bị xóa nhầm");
   await ev(pop, `location.reload()`); await sleep(900);
-  await ev(pop, `document.querySelector("#leave-web").click()`);
+  relay.release("u", "web", "t3"); relay.release("u", "desktop", "t3");
+  await until(() => has("#leave-web"));
+  // Như người dùng bàn phím: con trỏ ở nút rồi bấm Enter.
+  const press = async (sel) => {
+    await ev(pop, `(() => { const b = document.querySelector("${sel}"); b.focus(); b.click(); })()`);
+    await sleep(150);
+  };
+  const at = () => ev(pop, `document.activeElement.id`);
+  await press("#leave-web");
+  ok(await at() === "keep-web", "hỏi lại: con trỏ ở nút Hủy", await at());
+  await press("#keep-web");
+  ok(await at() === "leave-web", "bấm Hủy: con trỏ về lại nút Ngắt của dòng đó", await at());
+  await press("#leave-web");
   ok(/Ngắt Web\?/.test(await status("web")), "bấm Ngắt: hỏi lại tại dòng", await status("web"));
   await shot(pop, "real-cut");
-  await ev(pop, `document.querySelector("#cut-web").click()`);
+  await press("#cut-web");
   ok(await until(() => links() === "desktop") && ![...keys.values()].some((k) => k.s === "web"),
     "ngắt Web: máy chủ gỡ dòng Web, Desktop vẫn nối", links());
+  ok(await until(async () => await at() === "pair-web"), "ngắt xong: con trỏ ở nút Ghép nối của dòng đó", await at());
+  await press("#pair-web");
+  ok(await at() === "code", "mở ô mã: con trỏ trong ô", await at());
+  await press("#pair-web");
+  ok(await at() === "pair-web", "đóng ô mã: con trỏ về nút Ghép nối", await at());
+  codes.WEBCODE3 = "web";
+  await press("#pair-web"); await type("webcode3");
+  ok(await until(async () => await at() === "leave-web"), "ghép xong: con trỏ ở dòng vừa ghép", await at());
+  await press("#leave-web"); await press("#cut-web");
+  await until(() => links() === "desktop");
   ok((await call("web", { action: "text" }, "t4")).title !== undefined, "Web dùng chung kết nối Desktop ngay");
+  relay.release("u", "web", "t4");
+  srv.close(); for (const c of relayed) c.terminate(); srv.closeAllConnections();
+  const text = () => ev(pop, "document.body.innerText");
+  ok(await until(async () => /Mất kết nối, đang thử lại/.test(await status("desktop")), 12_000) &&
+    !/Failed|fetch/i.test(await text()), "máy chủ tắt: báo bằng tiếng Việt, không lộ câu lỗi của Chrome", await text());
+  await shot(pop, "real-offline");
 } catch (e) { ok(false, "chạy hết bài", e.stack); }
 finally {
   const gone = new Promise((r) => chrome.once("exit", r));

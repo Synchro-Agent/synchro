@@ -1468,8 +1468,10 @@ Object.assign(VI2EN, {
   "Ghép nối từ Synchro Desktop": "Pair from Synchro Desktop",
   "Không cần ghép thêm: Synchro dùng chung kết nối đang có.":
     "No need to pair again: Synchro shares the current connection.",
-  "Tắt thì đoạn chat ở đây không dùng Chrome của bạn. Autopilot không đổi.":
-    "When off, chats here don't use your Chrome. Autopilot is unaffected.",
+  "Tắt thì đoạn chat ở web không dùng Chrome của bạn. Autopilot không đổi.":
+    "When off, web chats don't use your Chrome. Autopilot is unaffected.",
+  "Tắt thì đoạn chat ở Desktop không dùng Chrome của bạn. Autopilot không đổi.":
+    "When off, Desktop chats don't use your Chrome. Autopilot is unaffected.",
   "Tiện ích có bản mới: tải về, chép đè vào thư mục cũ rồi bấm tải lại.":
     "Extension update: download it, overwrite the old folder, then press reload.",
   "Tài khoản đã ghép nối 20 trình duyệt. Gỡ bớt trong Cài đặt → Khả năng.":

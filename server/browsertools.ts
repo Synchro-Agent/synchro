@@ -14,7 +14,8 @@ import { mimeOf, readOutput } from "./outputs";
 import { cancelRun, currentRun } from "./runs";
 import { SIGNIN_STOP, signInRefusal, signInService, urlsOf } from "./signinguard";
 import { agent as wsAgent } from "./workspace";
-import { isSurface, type Lane, type Surface } from "../shared/surface";
+import { chromeOffAt } from "./browserext";
+import type { Lane, Surface } from "../shared/surface";
 
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties, required });
 const REF = { type: "number", description: "Số [ref] của phần tử, lấy từ browser_read hoặc browser_find" };
@@ -225,11 +226,10 @@ export type ChatFile = { name: string; mime: string; data: Buffer };
 // moved: thao tác vừa rồi của model không trả địa chỉ trang (browser_eval, hộp thoại…) nên có thể đã đưa trình duyệt sang trang khác mà máy chủ
 // không thấy; gặp trang đăng nhập ở lần xem kế tiếp thì coi là do model mở và đóng trang đó (không phải trang người dùng tự mở đầu lượt).
 // surface: đoạn chat ở web, ở Synchro Desktop, hay việc tự động (task): tiện ích Chrome làm mỗi bên trên tab riêng.
-// not: các nơi người dùng đã tắt Chrome (nơi đang chat nằm trong đó thì không dùng Chrome của họ).
 export type BrowserCtx = {
   def?: BrowserTarget; target?: BrowserTarget; used?: boolean; synchro?: boolean; user?: boolean; turn?: string;
   scope?: string; cookies?: "keep" | "until-stop" | "session"; files?: () => Promise<ChatFile[]>; signin?: string;
-  pageKnown?: boolean; moved?: boolean; surface?: Lane; not?: Surface[];
+  pageKnown?: boolean; moved?: boolean; surface?: Lane;
 };
 
 /** Tệp của đoạn chat cho browser_upload: tệp người dùng đính kèm (ảnh, PDF giữ nguyên trong tin nhắn; tệp khác lấy bản gốc theo id trong <file … id>)
@@ -346,10 +346,25 @@ export async function runBrowserTool(u: string, name: string, input: R, ctx?: Br
   if (ctx) { ctx.target = target; ctx.used = true; }
   const args = { ...input };
   delete args.browser;
-  if (target === "synchro" && ctx?.synchro === false) return { content: "Trình duyệt của Synchro chưa dùng được với tài khoản này (quản trị viên chưa bật Synchro Code và Cloud sandbox). Dùng Chrome của người dùng: browser=\"user\".", is_error: true, summary: "Trình duyệt của Synchro bị khóa" };
-  if (target === "user" && ctx?.user === false) return { content: `Quản trị viên chưa cho phép tài khoản này dùng Chrome của người dùng với Synchro.${ctx.synchro === false ? " Trình duyệt của Synchro cũng chưa dùng được: báo người dùng không thao tác trình duyệt được và nhờ quản trị viên." : " Dùng trình duyệt của Synchro: browser=\"synchro\"."}`, is_error: true, summary: "Chrome của bạn bị khóa" };
-  if (target === "user" && isSurface(ctx?.surface) && ctx?.not?.includes(ctx.surface)) {
-    return { content: chromeOff(ctx.surface, ctx.synchro !== false), is_error: true, summary: "Chrome đang tắt ở đây" };
+  // Đọc lại lựa chọn bật / tắt trước mỗi thao tác, không giữ từ đầu lượt: tắt giữa chừng là thao tác kế tiếp thôi ngay.
+  const surface = ctx?.surface, noSyn = ctx?.synchro === false;
+  const off = () => chromeOffAt(u, surface)
+    ? { content: chromeOff(surface, !noSyn), is_error: true, summary: "Chrome đang tắt ở đây" } : null;
+  // Cả hai trình duyệt đều không dùng được thì nói một lần, đừng chỉ model sang trình duyệt cũng đang tắt.
+  const viaUser = target === "user" || noSyn, stopped = viaUser && ctx?.user !== false ? off() : null;
+  if (stopped) return stopped;
+  if (viaUser && ctx?.user === false) {
+    const next = noSyn
+      ? "Trình duyệt của Synchro cũng chưa dùng được: báo người dùng không thao tác trình duyệt được và nhờ quản "
+        + "trị viên."
+      : "Dùng trình duyệt của Synchro: browser=\"synchro\".";
+    return { is_error: true, summary: "Chrome của bạn bị khóa",
+      content: `Quản trị viên chưa cho phép tài khoản này dùng Chrome của người dùng với Synchro. ${next}` };
+  }
+  if (target === "synchro" && noSyn) {
+    return { is_error: true, summary: "Trình duyệt của Synchro bị khóa",
+      content: "Trình duyệt của Synchro chưa dùng được với tài khoản này (quản trị viên chưa bật Synchro Code và Cloud "
+        + "sandbox). Dùng Chrome của người dùng: browser=\"user\"." };
   }
   // Trình duyệt của Synchro (trên máy chủ, giữ cookie) không mở trang đăng nhập của bên thứ ba: chặn trước khi mở (signinguard.ts).
   if (target === "synchro") {
@@ -387,12 +402,16 @@ export async function runBrowserTool(u: string, name: string, input: R, ctx?: Br
     const t0 = Date.now();
     const mine = () => wsAgent<R>("/ext", {
       u, op: "call", a: { ...args, action }, turn, timeout: ms - 5_000,
-      ...(ctx?.surface ? { s: ctx.surface, not: ctx.not ?? [] } : {}),
+      ...(ctx?.surface ? { s: ctx.surface } : {}),
     }, ms);
     let r = target === "user"
       ? await mine()
       : await wsAgent<R>("/browser", { ...args, u, action, ...(ctx?.scope ? { scope: ctx.scope } : {}), ...(ctx?.cookies ? { cookies: ctx.cookies } : {}) }, ms);
-    while (target === "user" && r?.paused === true && Date.now() - t0 < PAUSE_MAX) r = await mine();
+    while (target === "user" && r?.paused === true && Date.now() - t0 < PAUSE_MAX) {
+      const now = off();
+      if (now) return now;
+      r = await mine();
+    }
     if (r?.paused === true) return { content: "Người dùng đã tạm dừng Synchro trên Chrome hơn 15 phút nên thao tác này chưa chạy. Hỏi người dùng có muốn làm tiếp không.", is_error: true, summary: "Đang tạm dừng trên Chrome" };
     if (name === "browser_downloads" && typeof r.data === "string") return await downloaded(r, u);
     if (target === "synchro") {

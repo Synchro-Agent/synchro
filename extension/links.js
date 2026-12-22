@@ -104,6 +104,8 @@ export function createLinks({
       ...links[s].state(), paired: !!cfg[s].token, server: cfg[s].server ?? "", user: cfg[s].user ?? null,
       device: cfg[s].device ?? null,
     }])),
+    /** Tài khoản đang dùng một mục: hai mục có thể ghép với hai tài khoản, việc của mỗi người phải tách riêng. */
+    account: (s) => (cfg[s]?.token ? `${cfg[s].server}|${cfg[s].user?.email ?? cfg[s].user?.name ?? ""}` : ""),
     anyOnline: () => SLOTS.some((s) => links[s].online()),
     allOnline: () => SLOTS.every((s) => !cfg[s].token || links[s].online()),
     origins: () => SLOTS.map((s) => cfg[s].server).filter(Boolean),

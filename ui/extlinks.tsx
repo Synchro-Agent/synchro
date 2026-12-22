@@ -57,6 +57,10 @@ const SHARED = { web: "Dùng chung kết nối Web", desktop: "Dùng chung kết
 const USES = {
   web: "Đoạn chat ở web dùng Chrome của bạn", desktop: "Đoạn chat ở Desktop dùng Chrome của bạn",
 } as const;
+const OFF_TIP = {
+  web: "Tắt thì đoạn chat ở web không dùng Chrome của bạn. Autopilot không đổi.",
+  desktop: "Tắt thì đoạn chat ở Desktop không dùng Chrome của bạn. Autopilot không đổi.",
+} as const;
 const FROM = { web: "Ghép nối từ Synchro Web", desktop: "Ghép nối từ Synchro Desktop" } as const;
 function statusOf(s: Surface, v: ExtSurface, here: Surface) {
   if (v.off) return "Đang tắt";
@@ -88,9 +92,11 @@ export function ExtLinks({ st, ops, busy }: { st: ExtState; ops: Ops; busy?: boo
         // tác.
         const recent = !!busy && s === here && !!v.via && !!v.last && Date.now() - v.last.at < 30_000;
         const acting = v.acting || recent;
+        // Đang tạm dừng trên Chrome: lượt vẫn mở, chờ người dùng, nên vẫn phải dừng hẳn được từ đây.
+        const open = acting || (v.paused && !v.off);
         const dot = acting ? "acting" : v.via && !v.off ? "on" : "";
         return (
-          <section key={s} className={`ext-lnk${acting ? " acting" : ""}${v.off ? " off" : ""}`} aria-label={NAME[s]}>
+          <section key={s} className={`ext-lnk${open ? " acting" : ""}${v.off ? " off" : ""}`} aria-label={NAME[s]}>
             <div className="ext-lnk-h">
               <span className="ext-lnk-i"><Icon s={s} /></span>
               <div className="ext-lnk-t">
@@ -101,15 +107,15 @@ export function ExtLinks({ st, ops, busy }: { st: ExtState; ops: Ops; busy?: boo
                 <span className="ext-lnk-s"><i className={`ext-dot ${dot}`} />
                   <span className="cv-ell">{statusOf(s, { ...v, acting }, here)}</span></span>
               </div>
-              {acting && <StopBtn on={() => ops.stop(s)} />}
+              {open && <StopBtn on={() => ops.stop(s)} />}
               {s === here && !v.paired && !v.off &&
                 <button className="btn sm" onClick={ops.pair}>{trc("Ghép nối", "tiện ích Chrome")}</button>}
               <button className={`toggle ${v.off ? "" : "on"}`} role="switch" aria-checked={!v.off}
                 aria-label={USES[s]} onClick={() => ops.off(s, !v.off)}
-                data-tip="Tắt thì đoạn chat ở đây không dùng Chrome của bạn. Autopilot không đổi." />
+                data-tip={OFF_TIP[s]} />
             </div>
-            {acting && <OnTab tab={v.tab} />}
-            {!acting && s === here && v.last && (
+            {open && <OnTab tab={v.tab} />}
+            {!open && s === here && v.last && (
               <div className="ext-last"><span>Thao tác gần nhất</span>
                 <span className="cv-ell" data-notr>{v.last.kind === "navigate" ? hostOf(v.last.label) : v.last.label}</span></div>
             )}

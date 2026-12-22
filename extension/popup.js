@@ -3,7 +3,7 @@
 // Đầu cửa sổ là khối "cầu nối" (trình duyệt này ⟷ Synchro) dựng một lần rồi chỉ đổi lớp theo trạng thái, nên nhịp chạy trên cầu không giật
 // khi cửa sổ vẽ lại; phần dưới (#app) vẽ lại mỗi lần trạng thái đổi.
 import { SERVER } from "./config.js";
-import { t } from "./i18n.js";
+import { said, t } from "./i18n.js";
 import { lockup, mark } from "./brand.js";
 import { PH } from "./phosphor.js";
 
@@ -31,6 +31,8 @@ const synced = () => { logo.classList.remove("intro", "synced"); void logo.getBo
 chrome.runtime.sendMessage({ op: "theme", dark: matchMedia("(prefers-color-scheme: dark)").matches }).catch(() => {});
 
 let busy = false, err = "", codeVal = "", srvVal = null, srvEdit = false, shake = false;
+// land: mục vừa làm xong, để con trỏ bàn phím về đúng dòng đó khi nút vừa bấm không còn.
+let land = "";
 // open: mục đang mở ô nhập mã; cut: mục đang hỏi "Ngắt?"; note: { slot, text } khi mã thuộc nơi khác với mục vừa bấm.
 let open = "", cut = "", note = null;
 
@@ -89,9 +91,9 @@ async function pair(s, slot, server) {
   if (c.length !== 8) { err = t("badCode"); shake = true; return render(s); }
   busy = true; err = ""; note = null; render(s);
   const r = await ask({ op: "pair", server, code: c, slot });
-  busy = false; err = r.error ?? "";
+  busy = false; err = said(r.error);
   if (r.error) { shake = true; return render(); }
-  codeVal = ""; srvVal = null; srvEdit = false; open = "";
+  codeVal = ""; srvVal = null; srvEdit = false; open = ""; land = r.pairedSlot ?? slot;
   if (slot && r.pairedSlot && r.pairedSlot !== slot) note = { slot: r.pairedSlot, text: t(`went${cap(r.pairedSlot)}`) };
   synced();
   return render(r);
@@ -125,7 +127,7 @@ const openSynchro = (url) =>
 function firstRun(s) {
   paintHero("unpaired", t("heroTitle"), t("sub"));
   const f = pairForm(s, "");
-  const msg = err || SLOTS.map((id) => s.links[id].error).find(Boolean);
+  const msg = err || said(SLOTS.map((id) => s.links[id].error).find(Boolean));
   return { first: f.first, kids: [
     h("ol", { className: "steps" }, [t("step1"), t("step2"), t("step3")]
       .map((x) => h("li", {}, h("span", { className: "dot" }), h("span", {}, x)))),
@@ -157,11 +159,14 @@ const row = (id, cls, dot, sub, acts, more, title = t(id)) =>
   more);
 const dotOf = (state) => state === "connecting" ? loader(10)
   : h("i", { className: `dot ${state}`, role: "img", ariaLabel: t(`st${cap(state)}`) });
+// Lượt đang mở trên làn này, tính cả lúc model nghĩ giữa hai thao tác: nút Dừng không nhấp nháy, và cú bấm nhắm vào
+// Dừng không rơi trúng nút Ngắt.
+const working = (s) => Object.values(s.lanes).filter((l) => l.live && !l.paused);
 const onTab = (l) => l.paused ? t("stPaused")
   : l.actTab?.title ? `${t("actingOn")} ${l.actTab.title}` : t("stActing");
 
 function linkRow(s, id) {
-  const l = s.links[id], lane = s.lanes[id], live = lane.acting || lane.paused;
+  const l = s.links[id], lane = s.lanes[id], live = lane.live || lane.paused;
   const other = SLOTS.find((x) => x !== id);
   if (cut === id && l.paired) {
     return row(id, "ask", null, t("cutHelp"), [
@@ -176,7 +181,7 @@ function linkRow(s, id) {
   }
   if (!l.paired) {
     const on = open === id;
-    const sub = l.error || (s.links[other].state === "online" ? t(`share${cap(other)}`) : t("stUnpaired"));
+    const sub = said(l.error) || (s.links[other].state === "online" ? t(`share${cap(other)}`) : t("stUnpaired"));
     const toggle = () => {
       open = on ? "" : id; cut = ""; err = ""; codeVal = "";
       srvEdit = false; srvVal = null; note = null;
@@ -193,7 +198,7 @@ function linkRow(s, id) {
   }
   const name = l.user?.name || l.user?.email || "";
   const off = l.state === "offline";
-  const sub = off ? l.error || t("offline") : [name, host(l.server)].filter(Boolean).join(" · ");
+  const sub = off ? said(l.error) || t("offline") : [name, host(l.server)].filter(Boolean).join(" · ");
   const ask1 = () => { cut = id; open = ""; note = null; render(s); $(`#keep-${id}`)?.focus(); };
   return row(id, off ? "off" : "", dotOf(l.state), sub,
     h("button", { className: "ib", id: `leave-${id}`, title: t(`unpair${cap(id)}`), ariaLabel: t(`unpair${cap(id)}`),
@@ -203,7 +208,7 @@ function linkRow(s, id) {
 
 function connected(s) {
   const paired = SLOTS.map((id) => s.links[id]).filter((l) => l.paired);
-  const live = Object.values(s.lanes).filter((l) => l.acting), held = Object.values(s.lanes).some((l) => l.paused);
+  const live = working(s), held = Object.values(s.lanes).some((l) => l.paused);
   // Khối đầu nói điều đáng biết nhất; một kết nối mất mà kết nối kia còn thì trình duyệt vẫn dùng được, dòng bị mất tự
   // báo.
   if (live.length) {
@@ -212,22 +217,25 @@ function connected(s) {
   } else if (held) paintHero("paused", t("paused"), t("pausedHelp"));
   else if (paired.some((l) => l.state === "online")) paintHero("online", t("hReady"), t("idleHelp"));
   else if (paired.some((l) => l.state === "connecting")) paintHero("connecting", t("hConnecting"), t("connecting"));
-  else paintHero("offline", t("hOffline"), paired[0]?.error || t("offlineHelp"), { bad: !!paired[0]?.error });
+  else paintHero("offline", t("hOffline"), said(paired[0]?.error) || t("offlineHelp"), { bad: !!paired[0]?.error });
 
   const tab = s.tab, restricted = !tab?.url || /^(chrome|edge|brave|about|chrome-extension):/i.test(tab.url);
   const task = s.lanes.task;
   const seg = (v, label, ic) => h("label", {}, h("input", { type: "radio", name: "scope", id: `scope-${v}`, value: v,
     checked: s.scope === v, on: { change: () => act({ op: "scope", scope: v }) } }), icon(ic), label);
+  // Tab do một bên mở là của riêng bên đó: gạt nút này thì bên kia cũng làm tiếp được trên tab đó.
+  const name = tab?.by ? t("shareAll") : t("share");
   const share = s.scope === "group" && tab && !restricted && h("div", { className: "card tabrow" },
     h("span", { className: "tab-ic" }, icon("tab")),
-    h("div", { className: "tt" }, h("b", {}, t("share")), h("small", { className: "ell" }, tab.title || host(tab.url))),
+    h("div", { className: "tt" }, h("b", {}, name),
+      h("small", { className: "ell" }, tab.by ? t(`by${cap(tab.by)}`) : tab.title || host(tab.url))),
     h("button", { className: "sw", id: "share", role: "switch", ariaChecked: String(!!tab.shared),
-      ariaLabel: t("share"),
-      on: { click: () => act({ op: "share", on: !tab.shared }) } }));
+      ariaLabel: name,
+      on: { click: () => act({ op: "share", tab: tab.id, on: !tab.shared }) } }));
   return { first: open ? $("#code") : null, kids: [
     h("section", { className: "sec" }, h("div", { className: "sec-h" }, t("links")),
       h("div", { className: "card lnks" }, SLOTS.map((id) => linkRow(s, id)),
-        task.acting || task.paused
+        task.live || task.paused
           ? row("task", "live", task.paused ? mark(10) : loader(10), onTab(task), laneActs("task", task)) : null)),
     // Đang nhập mã: chỉ còn một việc trên màn hình, và cửa sổ không dài quá mức Chrome cho phép.
     open ? null : h("section", { className: "sec" },
@@ -235,7 +243,7 @@ function connected(s) {
       h("div", { className: "seg", role: "radiogroup", ariaLabel: t("scope") },
         seg("all", t("scopeAll"), "tabs"), seg("group", t("scopeGroup"), "group")),
       // Có thêm dòng Autopilot thì bỏ lời giải thích, giữ cửa sổ không phải cuộn.
-      task.acting || task.paused ? null
+      task.live || task.paused ? null
         : h("p", { className: "hint" }, t(s.scope === "group" ? "scopeGroupHelp" : "scopeAllHelp")), share),
     h("footer", {}, openSynchro(paired.find((l) => l.state === "online")?.server || paired[0]?.server || s.server)),
   ] };
@@ -246,11 +254,11 @@ let shown = "";
 async function render(s) {
   s ??= await ask({ op: "state" });
   if (!s?.links) return; // background vừa bị Chrome tắt: tin "changed" kế tiếp sẽ vẽ lại
-  const lanes = Object.values(s.lanes), paired = SLOTS.filter((id) => s.links[id].paired);
+  const paired = SLOTS.filter((id) => s.links[id].paired);
   if (!paired.length) { open = ""; cut = ""; }
   if (open && s.links[open].paired) open = "";
   const has = (v) => paired.some((id) => s.links[id].state === v);
-  const state = lanes.some((l) => l.acting) ? "acting" : lanes.some((l) => l.paused) ? "paused"
+  const state = working(s).length ? "acting" : Object.values(s.lanes).some((l) => l.paused) ? "paused"
     : ["online", "connecting", "offline"].find(has) ?? "unpaired";
   const st = $("#st");
   st.className = `st ${state}`;
@@ -264,11 +272,21 @@ async function render(s) {
   const { kids, first } = paired.length ? connected(s) : firstRun(s);
   $("#app").replaceChildren(...kids.filter(Boolean));
   const screen = `${paired.length ? "links" : "first"}:${open}`;
+  const first1 = !busy && screen !== shown ? first ?? (open ? $("#code") : null) : null;
   const was = back && document.getElementById(back.id);
-  if (was && screen === shown) {
+  if (first1) first1.focus();
+  else if (was && !was.disabled) {
     was.focus();
     if (back.from != null) was.setSelectionRange(back.from, back.to);
-  } else if (!busy && screen !== shown) (first ?? (open ? $("#code") : null))?.focus();
+  } else if (back || land) {
+    // Nút vừa bấm đã biến mất cùng màn hình cũ (Hủy, Dừng, Ngắt, Kết nối): đưa con trỏ về dòng vừa thao tác, nếu không
+    // người dùng bàn phím phải Tab lại từ đầu cửa sổ.
+    const slot = land || /-(web|desktop|task)$/.exec(back.id)?.[1] || shown.split(":")[1];
+    const to = [`leave-${slot}`, `pair-${slot}`, "code"].map((id) => document.getElementById(id)).find(Boolean)
+      ?? $("#app button:not(:disabled)");
+    to?.focus();
+  }
+  if (!busy) land = "";
   shown = screen;
 }
 chrome.runtime.onMessage.addListener((m) => { if (m.op === "changed" && !busy) render(); });
