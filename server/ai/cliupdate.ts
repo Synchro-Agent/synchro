@@ -47,9 +47,9 @@ type CliState = { active: Rel | null; prev: Rel | null; probation: Probation | n
 /**
  * Lần cập nhật Claude Code sớm đang chờ. want: model CLI chưa biết; at: lần chạy tới; tried: bản đã cài thử mà vẫn
  * chưa biết model nào trong want (không tải lại); told: lỗi đã báo quản trị viên (mỗi ngày thử lại, không báo lại y
- * như vậy).
+ * như vậy); last: lần thử gần nhất, để chỉ thử lại sớm khi có bản vừa đủ tuổi sau lần đó.
  */
-type Early = { want: string[]; at: number; tried?: string; told?: string };
+type Early = { want: string[]; at: number; last?: number; tried?: string; told?: string };
 type State = {
   on: boolean; lastRun: number | null; nextAt: number | null; running: boolean; clis: Partial<Record<Cli, CliState>>;
   early: Early | null;
@@ -169,6 +169,16 @@ export async function claudeCli(): Promise<{ ver: string | null; ids: ClaudeIds 
 
 // ---------------------------------------------------------------- nguồn bản mới
 const SOURCE = () => process.env.SYNCHRO_CLI_UPDATE_SOURCE || "";
+type NpmView = { time?: Record<string, string>; "dist-tags"?: { latest?: string } };
+async function npmView(pkg: string) {
+  const npm = path.join(path.dirname(process.execPath), "npm");
+  const r = await runCli(fs.existsSync(npm) ? npm : "npm",
+    ["view", pkg, "time", "dist-tags", "--json", `--registry=${REGISTRY()}`], { env: env(), timeoutMs: 60_000 });
+  let j: NpmView = {};
+  // Không phải JSON (lỗi mạng, npm hỏng): nơi gọi thấy danh sách rỗng và tự báo bằng mã thoát, chữ lỗi của npm.
+  try { j = JSON.parse(r.stdout); } catch { /* j giữ rỗng */ }
+  return { r, j };
+}
 /** Bản mới nhất mà không phải cài (npm view, hoặc tệp latest của nguồn thử nghiệm). null: phải cài thử mới biết (agy, grok). */
 async function latestKnown(cli: Cli, cooldown = COOLDOWN_MS()): Promise<{ v: string | null; error?: string }> {
   if (SOURCE()) {
@@ -176,10 +186,7 @@ async function latestKnown(cli: Cli, cooldown = COOLDOWN_MS()): Promise<{ v: str
   }
   const pkg = NPM_PKG[cli];
   if (!pkg) return { v: null };
-  const npm = path.join(path.dirname(process.execPath), "npm");
-  const r = await runCli(fs.existsSync(npm) ? npm : "npm", ["view", pkg, "time", "dist-tags", "--json", `--registry=${REGISTRY()}`], { env: env(), timeoutMs: 60_000 });
-  let j: { time?: Record<string, string>; "dist-tags"?: { latest?: string } } = {};
-  try { j = JSON.parse(r.stdout); } catch {}
+  const { r, j } = await npmView(pkg);
   const v = r.code === 0 ? pickRelease(j.time ?? {}, j["dist-tags"]?.latest, Date.now(), cooldown) : null;
   if (v) return { v };
   if (r.code === 0 && versionNum(j["dist-tags"]?.latest)) {
@@ -195,6 +202,7 @@ const COOLDOWN_MS = () => (Number(process.env.SYNCHRO_CLI_UPDATE_COOLDOWN_H) || 
 // Riêng lần cập nhật sớm vì model mới: 24 giờ. Gói bị chiếm quyền thường bị phát hiện và gỡ trong ngày đầu, còn chờ đủ
 // 72 giờ thì gói Claude của mọi người chạy model cũ thêm hai ngày sau khi hãng đã ra model mới.
 export const EARLY_COOLDOWN_MS = 24 * 3_600_000;
+const earlyCooldown = () => Math.min(COOLDOWN_MS(), EARLY_COOLDOWN_MS);
 const semver = (v: string) => v.split(".").map(Number);
 const newer = (a: string, b: string) => { const x = semver(a), y = semver(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
 /** Bản chính thức (x.y.z, không -beta…) mới nhất đã phát hành đủ COOLDOWN_MS và không mới hơn thẻ latest; time: trường "time" của npm view. */
@@ -207,6 +215,20 @@ export function pickRelease(time: Record<string, string>, latest: string | undef
   }
   return best;
 }
+/** Mốc sớm nhất sau `since` mà một bản mới hơn `than` (không vượt thẻ latest) phát hành đủ cooldown. */
+export function nextRipe(
+  time: Record<string, string>, latest: string | undefined, than: string | null, since: number, cooldown: number,
+): number | null {
+  let best: number | null = null;
+  for (const [v, t] of Object.entries(time)) {
+    const at = Date.parse(t) + cooldown;
+    if (!RELEASE.test(v) || !(at > since) || (than && RELEASE.test(than) && !newer(v, than))) continue;
+    if (latest && RELEASE.test(latest) && newer(v, latest)) continue;
+    if (best === null || at < best) best = at;
+  }
+  return best;
+}
+const RELEASE = /^\d+\.\d+\.\d+$/;
 /** Cài một bản vào thư mục riêng; trả đường dẫn lệnh trong thư mục đó. */
 async function installTo(cli: Cli, dir: string, want: string | null): Promise<{ bin: string | null; output: string }> {
   const bin = path.join(dir, "bin", cli);
@@ -388,7 +410,7 @@ async function updateOne(cli: Cli, early: Early | null = null): Promise<CliResul
   const at = Date.now(), s = cliState(cli), cur = currentTarget(cli);
   if (!cur) return { cli, outcome: "not_installed", from: null, to: null, detail: "CLI chưa được cài trên máy chủ (cài ở Providers trước).", at };
   const fromLine = await liveVersion(cli, true), from = versionNum(fromLine);
-  const latest = await latestKnown(cli, early ? Math.min(COOLDOWN_MS(), EARLY_COOLDOWN_MS) : COOLDOWN_MS());
+  const latest = await latestKnown(cli, early ? earlyCooldown() : COOLDOWN_MS());
   if (latest.error && !latest.v) return { cli, outcome: SOURCE() ? "skipped" : "failed", from: fromLine, to: null, detail: latest.error, at };
   const want = latest.v;
   if (want && from && versionNum(want) === from) return { cli, outcome: "same", from: fromLine, to: fromLine, detail: "Đã là bản mới nhất.", at };
@@ -439,7 +461,7 @@ export function runUpdate(reason: "timer" | "owner" | "early", only?: Cli): Prom
   const s = state(), early = reason === "early" ? s.early : null;
   s.running = true;
   // Hẹn lần sau trước khi chạy: máy chủ khởi động lại giữa chừng thì cũng không thử lại liên tục.
-  if (early) { early.at = Date.now() + EARLY_RETRY_MS; save(); }
+  if (early) { early.last = Date.now(); early.at = early.last + EARLY_RETRY_MS; save(); }
   mem.job = (async () => {
     const out: CliResult[] = [];
     for (const cli of only ? [only] : CLIS) {
@@ -458,6 +480,7 @@ export function runUpdate(reason: "timer" | "owner" | "early", only?: Cli): Prom
       s.nextAt = nextSlot(s.lastRun + every());
     }
     const tell = !early || earlyWorth(early, out[0]);
+    if (early && out[0]?.outcome !== "updated") await sooner(early);
     save();
     if (tell) await notify(out, reason, early?.want);
     // Bản mới có thể đọc được model mới của gói: sổ model (server/modelreg.ts) dò lại ngay.
@@ -478,6 +501,25 @@ export function unknownTo(ids: ClaudeIds, models: string[]): string[] {
     return newest && own && versionCmp(ver(newest), ver(own)) > 0 ? [newest] : [];
   });
 }
+/**
+ * Bản biết model mới thường chưa đủ tuổi ở lần thử đầu: thử lại ngay khi nó đủ tuổi, không chờ trọn một ngày nữa. Chỉ
+ * tính bản đủ tuổi sau lần thử trước, nên một bản cài hỏng hay làm máy chủ khởi động lại không bị thử liên tục.
+ */
+async function sooner(early: Early): Promise<void> {
+  const pkg = NPM_PKG.claude;
+  if (SOURCE() || !pkg) return;
+  try {
+    const { r, j } = await npmView(pkg);
+    if (r.code !== 0) throw new Error(redact(stripAnsi(r.stderr || r.stdout)).slice(0, 200) || "npm không trả lời");
+    const than = early.tried ?? versionNum(await liveVersion("claude"));
+    const since = early.last ?? early.at - EARLY_RETRY_MS;
+    const ripe = nextRipe(j.time ?? {}, j["dist-tags"]?.latest, than, since, earlyCooldown());
+    if (ripe !== null) early.at = Math.min(early.at, Math.max(ripe, Date.now() + EARLY_DELAY_MS));
+  } catch (e) {
+    console.warn("[cli-update] chưa xem được mốc bản Claude Code kế tiếp, giữ lịch thử lại mỗi ngày:",
+      (e as Error).message);
+  }
+}
 /** Lần sớm: báo khi đã cập nhật, và một lần cho mỗi lỗi của mỗi bản. Chưa có bản nào giúp được thì im lặng chờ. */
 function earlyWorth(early: Early, r: CliResult | undefined): boolean {
   if (!r || r.outcome === "same" || r.outcome === "skipped" || r.outcome === "not_installed") return false;
@@ -489,14 +531,19 @@ function earlyWorth(early: Early, r: CliResult | undefined): boolean {
 }
 /**
  * Sổ model gọi sau mỗi lượt dò, models: mọi mã model Claude đang biết. Có model mà bản đang cài chưa biết thì hẹn cập
- * nhật sau vài phút; cùng những model đó thì giữ mốc đã hẹn (mỗi ngày một lần). Tắt tự cập nhật thì không hẹn gì.
+ * nhật sau vài phút; cùng những model đó thì giữ mốc đã hẹn (mỗi ngày một lần, sớm hơn khi có bản vừa đủ tuổi). Tắt
+ * tự cập nhật thì không hẹn gì.
  */
 export async function wantClaudeModels(models: string[]): Promise<string[]> {
   if (!autoOn() || !currentTarget("claude")) return [];
   const { ver, ids } = await claudeCli();
   if (!ids) return [];
   const s = state(), want = unknownTo(ids, models);
-  if (want.join() === (s.early?.want ?? []).join()) return want;
+  if (want.join() === (s.early?.want ?? []).join()) {
+    // Mốc hẹn còn xa: có bản vừa đủ tuổi sau lần thử trước thì kéo mốc về gần.
+    if (s.early && !mem.job && s.early.at - Date.now() > EARLY_DELAY_MS) { await sooner(s.early); save(); }
+    return want;
+  }
   s.early = want.length ? { want, at: Date.now() + EARLY_DELAY_MS } : null;
   save();
   if (want.length) console.log(`[cli-update] Claude Code ${ver} chưa biết ${want.join(", ")}: hẹn cập nhật sớm`);

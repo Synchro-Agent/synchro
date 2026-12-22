@@ -4,9 +4,11 @@
 // 2. Bộ chọn hiện 5.5 khi CLI chạy 5.5, dù khóa API đã có 5.6; đọc tệp hỏng thì tên chung, không bịa số.
 // 3. Khóa API có model mới: hẹn cập nhật sớm, tôn trọng nút tắt, bản chưa biết model thì không đổi sang, không tải
 //    lại.
+//    Bản kế tiếp đủ tuổi lúc nào thì thử lại lúc đó, không chờ trọn một ngày.
 // 4. Cập nhật xong: gói hiện 5.6 với nhãn Mới, quản trị viên được báo một lần, hẹn sớm được bỏ, lịch tuần giữ nguyên.
 // 5. Bản sớm hỏng thì bản cũ chạy tiếp, chỉ báo một lần.
 import fs from "node:fs";
+import http from "node:http";
 import { register } from "node:module";
 import os from "node:os";
 import path from "node:path";
@@ -142,6 +144,61 @@ try {
     ok(again.outcome === "skipped", "ngày sau vẫn bản đó: không tải lại", again);
     ok(st().lastRun === 5 && st().nextAt > Date.now() + 5 * DAY && !st().clis.claude?.last,
       "lịch hằng tuần giữ nguyên", st());
+  }
+
+  console.log("3b. Thử lại ngay khi bản kế tiếp đủ tuổi");
+  {
+    const HOUR = 3_600_000, now = Date.now(), iso = (h) => new Date(now + h * HOUR).toISOString();
+    const time = { created: iso(-99), modified: iso(0), "2.1.350": iso(-60), "2.1.354": iso(-22), "2.1.355": iso(-11),
+      "2.1.356-beta.1": iso(-23.9), "2.1.357": iso(-23.5) };
+    const at = (than, since, latest = "2.1.355") => {
+      const v = CU.nextRipe(time, latest, than, since, DAY);
+      return v === null ? null : Math.round((v - now) / HOUR);
+    };
+    ok(at("2.1.350", now) === 2, "bản gần đủ tuổi nhất, bỏ bản thử và bản vượt thẻ latest", at("2.1.350", now));
+    ok(at("2.1.354", now) === 13, "bản đã thử không tính lại", at("2.1.354", now));
+    ok(at("2.1.350", now + 3 * HOUR) === 13, "bản đủ tuổi trước lần thử gần nhất: không thử lại liên tục");
+    ok(at("2.1.355", now) === null, "không có bản mới hơn: giữ lịch mỗi ngày");
+
+    // Kho npm giả: chỉ có danh sách bản, tải gói về thì lỗi 404 (bản đã đủ tuổi cài không được).
+    let views = 0, base = "", down = false;
+    const reg = http.createServer((q, r) => {
+      if (down || !/claude-code$/.test(decodeURIComponent(q.url))) return void r.writeHead(404).end("{}");
+      views++;
+      r.writeHead(200, { "content-type": "application/json" });
+      r.end(JSON.stringify({ name: "@anthropic-ai/claude-code", "dist-tags": { latest: "2.1.355" }, time,
+        versions: Object.fromEntries(["2.1.350", "2.1.354", "2.1.355"].map((v) => [v,
+          { name: "@anthropic-ai/claude-code", version: v, dist: { tarball: `${base}x.tgz` } }])) }));
+    });
+    await new Promise((r) => reg.listen(0, "127.0.0.1", r));
+    delete process.env.SYNCHRO_CLI_UPDATE_SOURCE;
+    process.env.SYNCHRO_NPM_REGISTRY = base = `http://127.0.0.1:${reg.address().port}/`;
+    const hours = () => (st().early.at - Date.now()) / HOUR;
+    const reload = (early) => {
+      AS.setSetting("cli_update", JSON.stringify({ ...st(), early: { ...st().early, ...early } }));
+      globalThis.__synchroCliUpdate.st = null;
+    };
+    const want = ["claude-opus-5-6", "claude-sonnet-5-6"];
+    // Trạng thái của bản Synchro trước: chưa có mốc last, hẹn sau trọn một ngày.
+    reload({ last: undefined, tried: "2.1.350", at: now + 23 * HOUR });
+    await CU.wantClaudeModels(want);
+    ok(Math.abs(hours() - 2) < 0.1, "hẹn cũ còn xa: kéo về lúc 2.1.354 đủ 24 giờ", [hours(), views]);
+    time["2.1.354"] = iso(-25);
+    reload({ last: now - 2 * HOUR, at: now + 22 * HOUR });
+    await CU.wantClaudeModels(want);
+    ok(hours() > 0 && hours() < 0.2, "bản vừa đủ tuổi sau lần thử trước: chạy trong vài phút", hours());
+    const [r] = await CU.runUpdate("early", "claude");
+    ok(r.outcome === "failed" && r.to === "2.1.354" && Math.abs(hours() - 13) < 0.1,
+      "cài hỏng: không thử lại bản đó ngay, hẹn tới bản kế tiếp", [r, hours()]);
+    reload({ at: now + 22 * HOUR });
+    down = true;
+    await CU.wantClaudeModels(want);
+    ok(Math.abs(hours() - 22) < 0.1, "không đọc được kho npm: giữ nguyên lịch", hours());
+    reg.close();
+    delete process.env.SYNCHRO_NPM_REGISTRY;
+    process.env.SYNCHRO_CLI_UPDATE_SOURCE = SRC;
+    D.prepare("DELETE FROM notices").run();
+    reload({ told: undefined });
   }
 
   console.log("4. Bản biết model mới nhưng hỏng");
