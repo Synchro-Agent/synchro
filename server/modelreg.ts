@@ -538,11 +538,11 @@ export function discoverModels(reason: "boot" | "timer" | "admin" | "key" = "tim
               return null;
             })) ?? []).filter((m) => m.id !== "default");
             if (!ms.length) continue;
-            // Quản trị viên khác có gói cao hơn: chỉ ghi thêm model còn thiếu, như gói của thành viên.
-            if (main) { notePlan(`sub-${cli}`, ms, uid); continue; }
             // Đăng nhập đang bị hãng từ chối thì danh sách là bản đã nhớ; gói hết hạn mức thì hãng có thể bớt model:
             // không tính vắng.
             const valid = !needsRelogin(cli, uid) && !subs.planBlock(cli, uid);
+            // Quản trị viên khác có gói cao hơn: chỉ ghi thêm model còn thiếu, như gói của thành viên.
+            if (main) { notePlan(`sub-${cli}`, ms, uid, valid); continue; }
             const got = ms.map((m) => ({ id: m.id, name: m.name, real: m.real }));
             const r = syncPlan(`sub-${cli}`, got, { by: uid, valid });
             report.providers.push({ id: `sub-${cli}`, ok: true, added: r.added, gone: r.gone });
@@ -584,26 +584,37 @@ const ABSENT_READS = 3, ABSENT_MS = 12 * 3_600_000;
 const UNSEEN_MS = 14 * DAY;
 // who: các tài khoản có model này ở lần đọc gần nhất của chính họ; vài người là đủ để biết model còn sống, giữ hết thì
 // mỗi lần ghi phải chép lại theo số người dùng. miss: vắng từ lúc nào, bằng tài khoản nào, mấy lần liên tiếp; ai thấy
-// lại model thì xóa. noted: tài khoản đã đọc danh sách ít nhất một lần.
+// lại model thì xóa. noted: tài khoản đã đọc danh sách ít nhất một lần. out: model mà mọi tài khoản từng có đều đã đọc
+// lại và không còn thấy (khác với model chưa biết ai có).
 type PlanSeen = {
   who: Record<string, string[]>; miss: Record<string, { n: number; since: number; by: string }>; noted?: string[];
+  out?: string[];
 };
-const WHO_MAX = 3;
+// Quá WHO_MAX người thì chỉ nhớ là "còn người khác nữa" (MORE): không biết họ còn model hay không.
+const WHO_MAX = 3, MORE = "+";
+const holders = (who: string[]) =>
+  (who.length > WHO_MAX ? [...who.filter((x) => x !== MORE).slice(0, WHO_MAX), MORE] : who);
+/** Có tài khoản thấy các model này: chúng không vắng ở đâu nữa. */
+function seenAgain(st: PlanSeen, ids: ReadonlySet<string>) {
+  for (const id of ids) delete st.miss[id];
+  if (st.out?.some((id) => ids.has(id))) st.out = st.out.filter((id) => !ids.has(id));
+}
 /** Dữ liệu trước đây chỉ nhớ tài khoản gần nhất thấy model (seen). */
 function planState(): Record<string, PlanSeen> {
   const all = json<Record<string, Partial<PlanSeen> & { seen?: Record<string, string> }>>(
     getSetting("models_plan_absent", "{}"), {});
-  return Object.fromEntries(Object.entries(all).map(([p, { who, seen, miss, noted }]) => [p, {
+  return Object.fromEntries(Object.entries(all).map(([p, { who, seen, miss, noted, out }]) => [p, {
     who: who ?? Object.fromEntries(Object.entries(seen ?? {}).map(([id, uid]) => [id, [uid]])),
-    miss: miss ?? {}, noted }]));
+    miss: miss ?? {}, noted, out }]));
 }
 /**
  * Model của gói: ghi sổ để có nhãn Mới, báo quản trị viên, và nhận ra model hãng đã gỡ để chuyển người đang chọn nó
  * sang bản thay thế (trước đây model vắng mặt được giữ mãi nên lựa chọn cũ không bao giờ được chuyển).
  * Danh sách khác nhau theo từng tài khoản: tài khoản này không có model không có nghĩa là hãng gỡ. Kết luận sớm
- * (ABSENT_*) chỉ khi đăng nhập còn hiệu lực (valid), chính tài khoản này từng thấy model, không ai khác đang có, và nó
- * không mất quá nửa danh sách một lúc (gói hạ bậc, CLI đổi cách in); còn lại chờ UNSEEN_MS. Người dùng vẫn chọn được
- * model này nếu gói của chính họ còn: bộ chọn đọc danh sách trực tiếp từ gói của từng người, không theo sổ.
+ * (ABSENT_*) chỉ khi đăng nhập còn hiệu lực (valid), mọi tài khoản từng thấy model đều đã đọc lại và không còn (chỉ
+ * mình tài khoản này từng thấy, hoặc người cuối cùng cũng vừa hết: out), và nó không mất quá nửa danh sách một lúc (gói
+ * hạ bậc, CLI đổi cách in); còn lại chờ UNSEEN_MS. Người dùng vẫn chọn được model này nếu gói của chính họ còn: bộ chọn
+ * đọc danh sách trực tiếp từ gói của từng người, không theo sổ.
  */
 export function syncPlan(provider: string, list: Listed[], o: { by: string; valid: boolean; now?: number }) {
   const now = o.now ?? Date.now(), ids = new Set(list.map((m) => m.id));
@@ -619,22 +630,26 @@ export function syncPlan(provider: string, list: Listed[], o: { by: string; vali
       console.warn(`[models] ${provider}: vắng ${lost.length}/${mine.length} model một lúc, chưa coi là hãng gỡ`);
     }
     for (const id of ids) {
-      st.who[id] = [o.by, ...(st.who[id] ?? []).filter((x) => x !== o.by)].slice(0, WHO_MAX);
-      delete st.miss[id];
+      st.who[id] = holders([o.by, ...(st.who[id] ?? []).filter((x) => x !== o.by)]);
     }
+    seenAgain(st, ids);
     for (const { model_id: id } of live) {
       if (ids.has(id)) continue;
       const who = st.who[id] ?? [], others = who.filter((x) => x !== o.by);
-      const early = !many && who.length === 1 && who[0] === o.by;
+      const last = who.length ? who.length === 1 && who[0] === o.by : !!st.out?.includes(id);
+      const early = !many && last;
       // Mất quá nửa thì giữ nguyên trí nhớ, để lần đọc sau vẫn nhận ra là mất quá nửa.
       if (others.length && !many) st.who[id] = others;
-      const was = st.miss[id]?.by === o.by ? st.miss[id] : { n: 0, since: now, by: o.by };
+      const old = st.miss[id]?.by === o.by ? st.miss[id] : null;
+      // Người khác vừa hết model sau khi gói này vắng nó đã lâu: vẫn đếm đủ lần và đủ giờ từ lúc đó.
+      const was = old && !(early && !old.n) ? old : { n: 0, since: now, by: o.by };
       const n = early ? was.n + 1 : 0;
       st.miss[id] = { ...was, n };
       if (now - was.since < (early ? ABSENT_MS : UNSEEN_MS) || (early && n < ABSENT_READS)) continue;
       drop.add(id);
       delete st.miss[id];
       delete st.who[id];
+      if (st.out) st.out = st.out.filter((x) => x !== id);
     }
     setSetting("models_plan_absent", JSON.stringify(all));
   }
@@ -653,8 +668,9 @@ export function syncPlan(provider: string, list: Listed[], o: { by: string; vali
  * Tài khoản vừa nối gói mang theo cả model bán từ lâu, nên lần đọc đầu chỉ coi là mới khi nó mới hơn mọi bản cùng dòng
  * (dòng chưa có thì mọi model cùng hãng) mà sổ đã biết; từ lần sau, model chưa thấy bao giờ là model mới. Sổ chưa có
  * nền của gói thì chưa ghi gì: nền phải là danh sách của quản trị viên.
+ * valid: danh sách đáng tin để biết tài khoản này không còn model nào (đăng nhập còn hiệu lực, chưa hết hạn mức).
  */
-export function notePlan(provider: string, list: Listed[], by: string): string[] {
+export function notePlan(provider: string, list: Listed[], by: string, valid = true): string[] {
   const all = rows(), have = [...all.values()].filter((r) => r.provider === provider);
   if (!have.length) return [];
   const every = planState(), before = JSON.stringify(every), st = (every[provider] ??= { who: {}, miss: {} });
@@ -681,11 +697,14 @@ export function notePlan(provider: string, list: Listed[], by: string): string[]
   const ids = new Set(real.map((m) => m.id));
   for (const id of ids) {
     const who = st.who[id] ?? [];
-    if (!who.includes(by) && who.length < WHO_MAX) st.who[id] = [...who, by];
-    delete st.miss[id];
+    if (!who.includes(by)) st.who[id] = holders([...who, by]);
   }
-  for (const [id, who] of Object.entries(st.who)) {
-    if (!ids.has(id) && who.includes(by)) st.who[id] = who.filter((x) => x !== by);
+  seenAgain(st, ids);
+  const mine = Object.keys(st.who).filter((id) => st.who[id].includes(by)), lost = mine.filter((id) => !ids.has(id));
+  for (const id of valid ? lost : []) {
+    st.who[id] = st.who[id].filter((x) => x !== by);
+    // Mất quá nửa một lúc là gói của người này hạ bậc: không nói gì về việc hãng gỡ model.
+    if (!st.who[id].length && lost.length * 2 <= mine.length) st.out = [...(st.out ?? []), id];
   }
   if (first) st.noted = [...(st.noted ?? []), by];
   // Mở bộ chọn model là tới đây: danh sách không đổi thì không ghi gì.

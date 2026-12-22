@@ -102,14 +102,34 @@ console.log("4. Gói của một người nhỏ hơn không làm ngừng model c
   G.notePlan(P, L(all), "m1");
   for (const h of [50, 60, 70, 80, 90]) { cx(less, h); if (h === 70) G.notePlan(P, L(all), "m1"); }
   ok(k("gpt-5.6-terra") === "active", "gói quản trị viên bỏ một model, gói thành viên còn: không ngừng");
+  G.notePlan(P, L(less), "m1", false);
+  for (const h of [92, 94, 96]) cx(less, h);
   G.notePlan(P, L(less), "m1");
-  for (const h of [100, 110, 120]) cx(less, h);
+  for (const h of [100, 100.1, 100.2, 111]) cx(less, h);
   ok(k("gpt-5.6-terra") === "active", "thành viên cũng vừa hết: chưa kết luận ngay");
-  const seen0 = row(`${P}/gpt-5.6-terra`).firstSeen, r = cx(less, 75 + 15 * D);
-  ok(k("gpt-5.6-terra") === "retired" && r.gone.length === 1, "hai tuần không ai thấy: ngừng", r);
+  const seen0 = row(`${P}/gpt-5.6-terra`).firstSeen, r = cx(less, 113);
+  ok(k("gpt-5.6-terra") === "retired" && r.gone.length === 1,
+    "mọi tài khoản từng có đều đã hết, thêm nửa ngày vẫn vắng: ngừng, không chờ hai tuần", r);
   const news = G.notePlan(P, L(all), "m1"), t = row(`${P}/gpt-5.6-terra`);
   ok(t.status === "active" && !news.length && t.firstSeen === seen0 && !G.replacements()[t.key],
     "gói thành viên có lại: dùng lại, không báo là model mới, hết mục thay thế", [t, news]);
+
+  // Không đủ bằng chứng là mọi người đều hết: còn người chưa đọc lại, hoặc người cuối hết vì gói hạ bậc.
+  cx(all, 130);
+  const luna = all.filter((x) => x !== "gpt-5.6-luna");
+  for (const m of ["m1", "m2", "m3", "m4"]) G.notePlan(P, L(all), m);
+  cx(luna, 131);
+  for (const m of ["m1", "m2", "m3"]) G.notePlan(P, L(luna), m);
+  for (const h of [140, 150, 160, 170]) cx(luna, h);
+  ok(k("gpt-5.6-luna") === "active", "nhiều người từng có, một người chưa đọc lại: chưa ngừng");
+  const CL = ["opus", "sonnet", "haiku", "fable", "mythos"];
+  const cl = (n, h) => read(CL.slice(0, n), h, "admin-1", true, "sub-claude");
+  cl(5, 0);
+  G.notePlan("sub-claude", L(CL), "m5");
+  cl(4, 1);
+  G.notePlan("sub-claude", L(CL.slice(0, 1)), "m5");
+  for (const h of [10, 20, 30, 40]) cl(4, h);
+  ok(row("sub-claude/mythos").status === "active", "người cuối cùng mất quá nửa danh sách (gói hạ bậc): chưa ngừng");
 
   warns.length = 0;
   const T = 400 + 15 * D;
