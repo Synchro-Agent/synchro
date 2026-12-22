@@ -1968,6 +1968,7 @@ Object.assign(VI2EN, { "Ẩn/hiện bảng phiên": "Show or hide the session pa
 Object.assign(VI2EN, {
   "Tìm lệnh, đoạn chat, skill…": "Search commands, chats, skills…", "Tìm kiếm…": "Search…",
   "Nhắn thêm vào việc đang làm…": "Add to the current task…", "Đang tải danh sách model…": "Loading models…",
+  "npm không trả lời": "npm did not respond",
   "Địa chỉ ảnh không hợp lệ.": "Invalid image address.", "Không tải được ảnh.": "Couldn't load the image.", "Thư mục giữ lại không hợp lệ.": "Invalid kept folder.", "Viết tin nhắn… gõ @ để chọn tệp": "Write a message… type @ to pick files", "Viết tin nhắn…": "Write a message…",
 });
 
