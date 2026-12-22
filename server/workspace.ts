@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import http from "node:http";
 import https from "node:https";
 import { appUrl, AuthError, can, type UserRow } from "./authstore";
+import type { Surface } from "../shared/surface";
 
 const AGENT = (process.env.WS_AGENT_URL ?? "").replace(/\/$/, "");
 const SECRET = process.env.WS_AGENT_SECRET ?? "";
@@ -120,8 +121,11 @@ export function cleanPath(p: unknown, d?: string) {
 // Vé WebSocket ngắn hạn cho trình duyệt (terminal / màn hình trình duyệt / tiện ích Synchro trong Chrome của người dùng: d là id thiết bị),
 // ký bằng khóa chung với dịch vụ workspace.
 // k = "desk": Synchro Desktop (d là id máy Mac), nối WebSocket /ws-agent/desk của dịch vụ chuyển tiếp desktop.
-export function ticket(req: Request, u: string, d: string, k: "term" | "log" | "screen" | "ext" | "desk") {
-  const body = Buffer.from(JSON.stringify({ u, d, k, exp: Date.now() + 60_000 })).toString("base64url");
+// extra.s: tiện ích Chrome nối cho web hay desktop. Nằm trong phần được ký nên tiện ích không tự khai được.
+export function ticket(
+  req: Request, u: string, d: string, k: "term" | "log" | "screen" | "ext" | "desk", extra: { s?: Surface } = {},
+) {
+  const body = Buffer.from(JSON.stringify({ u, d, k, exp: Date.now() + 60_000, ...extra })).toString("base64url");
   const sig = crypto.createHmac("sha256", SECRET).update(body).digest("base64url");
   const base = (process.env.WS_PUBLIC_URL ?? appUrl(req).replace(/^http/, "ws") + "/ws-agent").replace(/\/$/, "");
   return `${base}/${k === "screen" || k === "ext" || k === "desk" ? k : "term"}?t=${body}.${sig}`;
