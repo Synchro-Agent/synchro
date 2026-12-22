@@ -593,7 +593,11 @@ export function ArtifactPanel({ versions, index, setIndex, ai, onClose, onFix, o
   // Tab Mã: tô màu cú pháp (Shiki, tải chậm) khi artifact đã viết xong; đang viết thì chữ đơn sắc như cũ.
   const toks = useHighlight(art.content, art.type === "code" ? art.lang ?? "" : art.type === "react" ? "tsx" : art.type === "svg" ? "xml" : art.type === "html" ? "html" : "", art.complete && showCode && !compare);
   useEffect(() => { setErr(""); }, [art.content, reload]);
-  useEffect(() => { setPicking(false); setPicked(null); setReq(""); }, [art.content]);
+  // Chữ đang gõ dở thì giữ: câu trả lời vừa đổi artifact, chỉ lại phần cần sửa là gửi được, không phải gõ lại.
+  useEffect(() => { setPicking(false); setPicked(null); }, [art.content]);
+  useEffect(() => { setReq(""); }, [art.ident]);
+  // Câu trả lời bắt đầu chạy: chưa sửa được nên thôi chế độ chọn.
+  useEffect(() => { if (busy) { setPicking(false); send.current?.({ t: "pick", on: false }); } }, [busy]);
   useEffect(() => { if (index <= 0) setCompare(false); }, [index]);
   useEffect(() => { if (!runnable) setTab("code"); }, [runnable]);
   useEffect(() => {
@@ -628,18 +632,20 @@ export function ArtifactPanel({ versions, index, setIndex, ai, onClose, onFix, o
   const onMsg = (d: FrameMsg) => {
     if (d.t === "picked") {
       send.current?.({ t: "pick", on: false }); setPicking(false);
-      if (!d.cancel) { setPicked({ sel: String(d.sel ?? ""), tag: String(d.tag ?? ""), text: String(d.text ?? ""), html: String(d.html ?? ""), loc: parseLoc(d.loc, art.content.split("\n").length) }); setReq(""); }
+      if (!d.cancel) setPicked({ sel: String(d.sel ?? ""), tag: String(d.tag ?? ""), text: String(d.text ?? ""),
+        html: String(d.html ?? ""), loc: parseLoc(d.loc, art.content.split("\n").length) });
       return;
     }
     if (d.t === "pptx-step") { steps.current.get(d.id as number)?.(d); return; }
     const f = pending.current.get(d.id as number); if (f) { pending.current.delete(d.id as number); f(d); }
   };
-  const canPick = !!onAsk && !busy && art.complete && !showCode && !compare && ["html", "react", "svg"].includes(art.type);
+  const canPick = !!onAsk && art.complete && !showCode && !compare && ["html", "react", "svg"].includes(art.type);
   // Trang dùng một trong 8 phong cách của bộ thiết kế: đổi phong cách ngay trong khung.
   const stylable = art.complete && !showCode && !compare && ["html", "react", "svg"].includes(art.type) ? presetIn(art.content) : "";
   // Phần tử đã chọn có dòng mã: ở chế độ xem Mã thì tô các dòng đó và cuộn tới.
   const hlLoc = showCode && picked?.loc ? picked.loc : null;
   useEffect(() => { if (hlLoc) body.current?.querySelector(".art-code .hl")?.scrollIntoView({ block: "center" }); }, [hlLoc?.start, hlLoc?.end, showCode]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dropPick = () => { setPicked(null); setReq(""); };
   const togglePick = () => { const on = !picking; setPicking(on); setPicked(null); send.current?.({ t: "pick", on }); };
   // Yêu cầu sửa đúng phần tử: gửi vị trí, nội dung và mã của phần tử để model chỉ đổi đúng chỗ đó (phiên bản mới cùng identifier).
   // Biết dòng mã (Alt+Click / chế độ chọn trên khung có đánh dấu dòng) thì gửi đúng các dòng quanh đó thay vì đoán từ mã đang hiện.
@@ -653,7 +659,7 @@ nội dung đang hiện: ${picked.text.slice(0, 200)}${at}
 mã của phần tử: ${picked.html.slice(0, picked.loc ? 600 : 1200)}
 </point_edit>
 Yêu cầu: ${req.trim()}`);
-    setPicked(null); setReq("");
+    dropPick();
   };
   const pdfFrame = () => withPreview(() => { if (!send.current) throw new Error(tr("Khung xem chưa sẵn sàng")); send.current({ t: "print" }); }, 1500);
   const pngFrame = (scale?: number) => withPreview(async () => {
@@ -754,7 +760,9 @@ Yêu cầu: ${req.trim()}`);
           {stylable && <StyleSwitch key={`${art.ident}-${ver}-${reload}`} current={stylable} send={() => send.current}
             onKeep={onRestyle && index === versions.length - 1 ? (id) => onRestyle(art, id) : undefined} say={say}
             save={conv ? { conv, ident: art.ident, title: art.title, content: art.content } : undefined} />}
-          {canPick && <button className={`icon-btn ${picking ? "on" : ""}`} onClick={togglePick} aria-label="Chỉ và sửa" data-tip="Chỉ vào phần muốn sửa (hoặc giữ Alt rồi bấm)" aria-pressed={picking}><I.Pointer size={15} /></button>}
+          {canPick && <button className={`icon-btn ${picking ? "on" : ""}`} onClick={togglePick} disabled={busy}
+            data-tip={busy ? "Chờ trả lời xong rồi sửa" : "Chỉ vào phần muốn sửa (hoặc giữ Alt rồi bấm)"}
+            aria-label="Chỉ và sửa" aria-pressed={picking}><I.Pointer size={15} /></button>}
           {runnable && art.type !== "markdown" && art.type !== "mermaid" && art.type !== "d2" && !showCode && <button className="icon-btn" onClick={() => setReload((x) => x + 1)} aria-label="Chạy lại" data-tip="Chạy lại"><I.Retry size={15} /></button>}
           <button className="icon-btn" onClick={copy} aria-label="Sao chép" data-tip="Sao chép">{copied ? <I.M icon="Check" size={15} /> : <I.M icon="Copy" size={15} />}</button>
           {/* Nút xuất bản / Tải về chỉ dùng được khi artifact viết xong, nhưng giữ sẵn chỗ (ẩn, không bấm được) từ đầu: trước đây chúng hiện ra
@@ -804,10 +812,11 @@ Yêu cầu: ${req.trim()}`);
             {picked.loc && <button type="button" className={`pe-loc ${showCode ? "on" : ""}`} onClick={() => setTab(showCode ? "preview" : "code")} data-tip={showCode ? tr("Quay lại xem trước") : tr("Xem trong mã")}><I.Code size={12} />{tr("Dòng")} <span data-notr>{picked.loc.start === picked.loc.end ? picked.loc.start : `${picked.loc.start}–${picked.loc.end}`}</span></button>}
           </div>
           <div className="pe-in">
-            <input autoFocus value={req} onChange={(e) => setReq(e.target.value)} placeholder={tr("Muốn sửa gì ở phần này?")} onKeyDown={(e) => { if (e.key === "Escape") setPicked(null); }} />
-            <button type="button" className="btn" onClick={() => setPicked(null)}>{tr("Hủy")}</button>
+            <input autoFocus value={req} onChange={(e) => setReq(e.target.value)} placeholder={tr("Muốn sửa gì ở phần này?")} onKeyDown={(e) => { if (e.key === "Escape") dropPick(); }} />
+            <button type="button" className="btn" onClick={dropPick}>{tr("Hủy")}</button>
             <button className="btn dark" disabled={!req.trim() || busy}>{tr("Sửa phần này")}</button>
           </div>
+          {busy && <div className="pe-what" role="status">{tr("Chờ trả lời xong rồi sửa")}</div>}
         </form>
       )}
       {footer}

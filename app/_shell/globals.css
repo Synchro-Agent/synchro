@@ -2478,7 +2478,7 @@ html body .scroll-down.gen{left:50%;translate:-50% 0;width:auto;padding:0 14px 0
 .art-head-t span{font-size:var(--fs-1);color:var(--text-3)}
 .art-ver{display:flex;align-items:center;gap:0;font-size:var(--fs-1);color:var(--text-2);white-space:nowrap;font-variant-numeric:tabular-nums}
 .art-ver .icon-btn{width:24px;height:24px}
-.art-ver .icon-btn:disabled{opacity:.3}
+:is(.art-ver,.art-acts) .icon-btn:disabled{opacity:.3}
 .art-tabs{display:flex;padding:2px;border-radius:var(--r-pill);background:var(--hover);flex:none}
 .art-tabs button{height:26px;padding:0 10px;border-radius:var(--r-pill);font-size:var(--fs-label);color:var(--text-2)}
 .art-tabs button.on{background:var(--card);color:var(--text);box-shadow:0 0 0 .5px var(--border-strong)}
