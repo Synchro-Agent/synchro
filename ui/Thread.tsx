@@ -547,7 +547,7 @@ export const ChatThread = memo(function ChatThread({ busy, copied, speaking, mod
         <ArtifactPanel versions={artVersions} index={artIndex} setIndex={(v) => setArtSel({ chat: chat.id, ident: artSel!.ident, v, follow: false })} ai={caps.ai} onClose={closeArt}
           expanded={artFull} setExpanded={setArtFull} say={say} switcher={<ProductSwitcher items={products} active={activeProduct} />}
           conv={chat.inc ? undefined : String(chat.id)} extra={(a) => (!chat.inc && PUBLISHABLE.has(a.type) ? <PublishButton conv={String(chat.id)} art={a} say={say} /> : null)}
-          onAsk={busy ? undefined : (text) => x().send(text)}
+          onAsk={(text) => x().send(text)} busy={busy}
           criticOf={(a) => chat.critic?.[criticKey(a.ident, a.content)]} onCritic={chat.inc ? undefined : (a) => x().runCritic(chat.id, a)}
           onApplyFix={busy || chat.inc ? undefined : (a, f) => x().applyFix(chat.id, a, f)}
           onRestyle={busy || chat.inc ? undefined : (a, preset) => { x().restyle(chat.id, a, preset).catch(() => {}); }}

@@ -25,6 +25,7 @@ import { drawMermaid, exportDoc, mermaidPng, printPage, svgToPng } from "./docex
 import { htmlToBlocks, svgText } from "./htmlblocks";
 
 export type ArtVersion = ArtBlock & { at?: number };
+};
 
 // ---------------------------------------------------------------- khung chạy cô lập
 import {
@@ -558,8 +559,10 @@ function CompareView({ a, b, ai, na, nb }: { a: ArtVersion; b: ArtVersion; ai: b
 // conv: đoạn chat chứa artifact (để artifact lưu được dữ liệu thử bằng window.storage); extra: nút thêm trên đầu khung theo phiên bản đang xem.
 // criticOf / onCritic / onApplyFix: hội đồng phản biện (kết quả theo phiên bản, chạy lại, áp dụng bản sửa thành phiên bản mới).
 // onRestyle: giữ phong cách vừa xem thử thành phiên bản mới (không gọi model); không có thì chỉ xem thử được.
-export function ArtifactPanel({ versions, index, setIndex, ai, onClose, onFix, onAsk, expanded, setExpanded, say, footer, switcher, conv, extra, criticOf, onCritic, onApplyFix, onRestyle }: {
-  versions: ArtVersion[]; index: number; setIndex: (i: number) => void; ai: boolean; onClose: () => void; onFix?: (a: ArtVersion, err: string) => void; onAsk?: (text: string) => void;
+// onAsk có hay không quyết định khung có đánh dấu dòng mã (loc), nên không được đổi theo busy: đổi là khung nạp lại,
+// ứng dụng đang dùng dở mất hết những gì vừa nhập mỗi lần gửi tin, và có lúc bản nạp lại mất luôn dấu dòng mã.
+export function ArtifactPanel({ versions, index, setIndex, ai, onClose, onFix, onAsk, busy, expanded, setExpanded, say, footer, switcher, conv, extra, criticOf, onCritic, onApplyFix, onRestyle }: {
+  versions: ArtVersion[]; index: number; setIndex: (i: number) => void; ai: boolean; onClose: () => void; onFix?: (a: ArtVersion, err: string) => void; onAsk?: (text: string) => void; busy?: boolean;
   expanded: boolean; setExpanded: (v: boolean) => void; say: (m: string) => void; footer?: React.ReactNode; switcher?: React.ReactNode; conv?: string; extra?: (a: ArtVersion) => React.ReactNode;
   criticOf?: (a: ArtVersion) => CriticEntry | undefined; onCritic?: (a: ArtVersion) => void; onApplyFix?: (a: ArtVersion, f: Finding) => void; onRestyle?: (a: ArtVersion, preset: string) => void;
 }) {
@@ -631,7 +634,7 @@ export function ArtifactPanel({ versions, index, setIndex, ai, onClose, onFix, o
     if (d.t === "pptx-step") { steps.current.get(d.id as number)?.(d); return; }
     const f = pending.current.get(d.id as number); if (f) { pending.current.delete(d.id as number); f(d); }
   };
-  const canPick = !!onAsk && art.complete && !showCode && !compare && ["html", "react", "svg"].includes(art.type);
+  const canPick = !!onAsk && !busy && art.complete && !showCode && !compare && ["html", "react", "svg"].includes(art.type);
   // Trang dùng một trong 8 phong cách của bộ thiết kế: đổi phong cách ngay trong khung.
   const stylable = art.complete && !showCode && !compare && ["html", "react", "svg"].includes(art.type) ? presetIn(art.content) : "";
   // Phần tử đã chọn có dòng mã: ở chế độ xem Mã thì tô các dòng đó và cuộn tới.
@@ -641,7 +644,7 @@ export function ArtifactPanel({ versions, index, setIndex, ai, onClose, onFix, o
   // Yêu cầu sửa đúng phần tử: gửi vị trí, nội dung và mã của phần tử để model chỉ đổi đúng chỗ đó (phiên bản mới cùng identifier).
   // Biết dòng mã (Alt+Click / chế độ chọn trên khung có đánh dấu dòng) thì gửi đúng các dòng quanh đó thay vì đoán từ mã đang hiện.
   const askEdit = () => {
-    if (!picked || !req.trim() || !onAsk) return;
+    if (!picked || !req.trim() || !onAsk || busy) return;
     const at = picked.loc ? `\ndòng: ${picked.loc.start}-${picked.loc.end}\nmã nguồn quanh đó (số dòng | mã):\n${snippet(art.content, picked.loc)}` : "";
     onAsk(`${tr("Sửa artifact")} “${art.title}” (identifier="${art.ident}"): ${tr("chỉ thay đổi đúng phần tử tôi chỉ vào, giữ nguyên mọi phần khác.")}
 <point_edit>
@@ -803,7 +806,7 @@ Yêu cầu: ${req.trim()}`);
           <div className="pe-in">
             <input autoFocus value={req} onChange={(e) => setReq(e.target.value)} placeholder={tr("Muốn sửa gì ở phần này?")} onKeyDown={(e) => { if (e.key === "Escape") setPicked(null); }} />
             <button type="button" className="btn" onClick={() => setPicked(null)}>{tr("Hủy")}</button>
-            <button className="btn dark" disabled={!req.trim()}>{tr("Sửa phần này")}</button>
+            <button className="btn dark" disabled={!req.trim() || busy}>{tr("Sửa phần này")}</button>
           </div>
         </form>
       )}
