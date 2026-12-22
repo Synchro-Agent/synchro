@@ -128,7 +128,10 @@ const CustomizePage = lazyView(() => import("./pluginsui").then((m) => m.Customi
 const ConnectorsPanel = lazyView(() => import("./connectorsui").then((m) => m.ConnectorsPanel));
 const ProjectsPage = lazyView(() => import("./projects").then((m) => m.ProjectsPage));
 // Danh sách model trong menu con của từng hãng (đội hình theo bậc): chỉ cần khi mở bộ chọn model, nạp trước lúc mở.
-const ProviderSub = lazyView(() => import("./modellist").then((m) => m.ProviderSub), null);
+// Bấm hãng trước khi tệp về kịp (mạng chậm): menu con có dòng đang tải, tệp về thì danh sách thay vào chỗ đó.
+const ModelsLoading = () => <div className="mload" role="status"><Spinner className="art-spin sm" />
+  <span>Đang tải danh sách model…</span></div>;
+const ProviderSub = lazyView(() => import("./modellist").then((m) => m.ProviderSub), <ModelsLoading />);
 // Hộp chia sẻ chỉ cần khi bấm Chia sẻ. Bàn trộn ngữ cảnh (cả bảng chọn, ước tính token) chỉ có khi đã mở một đoạn chat:
 // cả hai nằm ngoài tải đầu của trang chủ, nếu không JS tải đầu vượt ngân sách 350 KB gzip (tools/budget.mjs). Trong
 // lúc nạp, bàn trộn hiện đúng nút của nó lúc chưa có ước tính ("…"), nên ô soạn tin không xô lệch.
@@ -334,7 +337,11 @@ function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m:
   const subAnchor = useRef({ off: 0, below: 0, menuBottom: 0 });
   const hoverProv = (id: string, el: HTMLElement) => {
     const r = el.getBoundingClientRect(), menu = (el.offsetParent as HTMLElement | null)?.getBoundingClientRect() ?? r;
-    subAnchor.current = { off: el.offsetTop, below: window.innerHeight - r.top - 12, menuBottom: menu.bottom };
+    const below = window.innerHeight - r.top - 12;
+    subAnchor.current = { off: el.offsetTop, below, menuBottom: menu.bottom };
+    if (id === sub) return;
+    // Chỗ tạm ngang hàng với tên hãng cho lúc danh sách chưa về; danh sách về thì placeSub đo và đặt lại theo chiều cao thật.
+    setSubPos(below >= 140 ? { top: el.offsetTop - 6 } : { bottom: 0 });
     setSub(id);
   };
   // tall: đang mở "Xem tất cả model": khung được cao hết chỗ trống của màn hình thay vì dừng ở 420px, để người
@@ -426,9 +433,7 @@ function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m:
         )}
         {!none && <hr />}
         {/* Danh sách chưa về (máy chủ vừa khởi động lại còn kiểm tra đăng nhập gói): báo đang tải thay vì để trống. */}
-        {!loaded
-          && <div className="mload" role="status"><Spinner className="art-spin sm" />
-          <span>Đang tải danh sách model…</span></div>}
+        {!loaded && <ModelsLoading />}
         {providers.map((pv) => (
           <button key={pv.id} aria-haspopup="menu" aria-expanded={sub === pv.id} className={`menu-item mline mprov ${sub === pv.id ? "is-sel" : ""}`} onClick={(e) => hoverProv(pv.id, e.currentTarget)} onMouseEnter={(e) => hoverProv(pv.id, e.currentTarget)}>
             <ProviderLogo p={pv} /><span className="mname-t" data-notr>{gname(pv)}</span>
