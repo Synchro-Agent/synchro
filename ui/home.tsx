@@ -115,6 +115,7 @@ import { wantsIntro } from "./introflag";
 import { startWarmPing, warmChoice } from "./warmping";
 import { decodeSettingsTab, hashStep, settingsHash } from "./hashnav";
 import { Spinner } from "./spinner";
+import { toastBelow } from "./toastplace";
 
 // Trang đầu chỉ tải phần chat; các mục khác, hộp thoại và màn hình đăng nhập tải khi cần (rê chuột vào mục thì tải trước).
 const CodeView = lazyView(() => import("./codeview").then((m) => m.CodeView));
@@ -1128,7 +1129,7 @@ function VoiceFor(p: Omit<React.ComponentProps<typeof VoiceMode>, "reply">) {
 function SyncWarn({ onExport }: { onExport: () => void }) {
   const st = useSyncStatus();
   if (!st.risk) return null;
-  return <div className="sync-warn" role="alert"><I.InfoCircle size={16} /><span>{tr("Trình duyệt đã hết chỗ và máy chủ chưa nhận được bản mới nhất của")} {st.pending + st.tooBig} {tr("mục. Đừng đóng trang trước khi xuất dữ liệu.")}</span><button className="btn" onClick={onExport}>{tr("Xuất dữ liệu")}</button></div>;
+  return <div className="sync-warn" role="alert" ref={toastBelow}><I.InfoCircle size={16} /><span>{tr("Trình duyệt đã hết chỗ và máy chủ chưa nhận được bản mới nhất của")} {st.pending + st.tooBig} {tr("mục. Đừng đóng trang trước khi xuất dữ liệu.")}</span><button className="btn" onClick={onExport}>{tr("Xuất dữ liệu")}</button></div>;
 }
 
 export default function Home({ boot }: { boot?: BootData | null }) {

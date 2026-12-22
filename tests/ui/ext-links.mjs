@@ -5,6 +5,7 @@
 //   bấm.
 // - Mã lấy ở đây: trình duyệt ghép ở nơi kia cùng lúc không bị nhận nhầm là "đã kết nối".
 // - Máy chủ bản trước (chưa gửi surfaces) vẫn hiện đúng.
+// - Thông báo hiện dưới dải nhắc xác minh email và dưới các hàng nút của khung trình duyệt, không phủ lên chúng.
 // Chạy tay: node tests/ui/ext-links.mjs   SHOTS=<thư mục>: giữ ảnh.
 import fs from "node:fs";
 import http from "node:http";
@@ -21,7 +22,10 @@ const bundle = await bundleUi(`
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
 import { BrowserHub, ExtSettings } from "./ui/browserhub";
+import { VerifyBanner } from "./ui/verifybanner";
 import { setUserScope } from "./ui/userscope";
+const ME = { id: "U1", email: "nguoi.dung.moi.co.ten.kha.dai@vidu.example.com", verifyPending: true,
+  verifyLocked: true };
 setUserScope("U1");
 window.__say = [];
 const say = (m) => window.__say.push(m);
@@ -35,13 +39,21 @@ function App() {
         busy={false} onStop={() => window.__say.push("stop-chat")} /></div>
     : v === "hub2" ? <div style={{ width: 620, height: 700 }}>
       <BrowserHub ticket={async () => { throw new Error("x"); }} synchro={{ available: true }} visible say={say} /></div>
+    : v === "note" || v === "side" ? <div className="main has-art"
+      style={{ position: "fixed", inset: 0, paddingTop: 56 }}>
+      <VerifyBanner me={ME} onChange={() => {}} />
+      {v === "side" && <div className="brw-panel"><BrowserHub ticket={async () => { throw new Error("x"); }}
+        synchro={{ available: true }} visible say={say} onClose={() => {}} /></div>}
+      <div className="toast" role="status"><span>Không kết nối được tới dịch vụ này vì máy chủ của họ trả lời chậm.
+        Hãy thử lại sau vài phút, hoặc mở Cài đặt để kiểm tra lại tài khoản đã liên kết.</span></div></div>
     : null;
 }
 createRoot(document.getElementById("app")).render(<App />);
 window.ready = true;
 `);
 const CSS = ["app/_shell/tokens.css", "app/_shell/globals.css", "app/_shell/glass.css", "app/_shell/synchro-ds.css",
-  "app/_shell/features.css", "ui/styles/settings.css", "ui/styles/codeview.css"]
+  "app/_shell/features.css", "ui/styles/settings.css", "ui/styles/codeview.css",
+  "ui/styles/toprow.css"]
   .map((f) => fs.readFileSync(f, "utf8").replace(/^@import .*$/gm, "")).join("\n");
 
 // ---------------------------------------------------------------- API đóng vai
@@ -203,6 +215,36 @@ try {
         || (e.classList.contains("cv-ell") && e.scrollWidth > e.clientWidth + 1)))
       .map((e) => (e.className || e.tagName) + ": " + e.innerText); })()`);
   ok(!cut.length, "không nút nào tràn khỏi thẻ, không tên hay trạng thái nào bị cắt", cut);
+  console.log("7. Thông báo không phủ dải nhắc và các hàng nút của trình duyệt");
+  st = { ...state("web", [dev("a", "web")], own("web"), none), target: "synchro" };
+  const over = `(() => { const box = (e) => e.getBoundingClientRect(), m = box(document.querySelector(".toast"));
+    const rows = [...document.querySelectorAll(".verify-banner, .bh-h, .bp-tabs, .bp-bar")]
+      .filter((e) => box(e).height);
+    return { n: rows.length, top: Math.round(m.top), low: Math.round(Math.max(...rows.map((e) => box(e).bottom))),
+      over: rows.filter((e) => box(e).left < m.right && m.left < box(e).right && box(e).top < m.bottom
+        && m.top < box(e).bottom).map((e) => e.className) }; })()`;
+  for (const w of [1440, 900, 390]) {
+    await t.size(w, 844);
+    await t.ev(`go("note")`);
+    await t.until(`!!document.querySelector(".verify-banner")`, 5000);
+    await sleep(400);
+    let p = await t.ev(over);
+    ok(p.n === 1 && !p.over.length && p.top - p.low <= 12, `${w}px: ngay dưới dải nhắc xác minh email`, p);
+    if (process.env.SHOTS) await t.shot(`toast-note-${w}`);
+    await t.ev(`go("side")`);
+    await t.until(`!!document.querySelector(".bp-bar")`, 5000);
+    await sleep(500);
+    p = await t.ev(over);
+    ok(p.n >= 3 && !p.over.length && p.top - p.low <= 12, `${w}px: dưới hàng địa chỉ của trình duyệt`, p);
+    if (process.env.SHOTS) await t.shot(`toast-side-${w}`);
+    await t.ev(`document.querySelectorAll(".bh-seg button")[1].click()`);
+    await sleep(400);
+    p = await t.ev(over);
+    ok(p.n >= 2 && !p.over.length && p.top - p.low <= 12, `${w}px: Chrome của bạn: dưới hàng chọn trình duyệt`, p);
+  }
+  await t.ev(`go("none")`);
+  await sleep(200);
+  ok(!(await t.ev(`document.documentElement.style.getPropertyValue("--toast-top")`)), "đóng hết: về chỗ mặc định");
   ok(!t.logs.length, "không lỗi JavaScript", t.logs);
 } catch (e) { ok(false, "chạy hết bài", e.message); }
 finally { t.close(); srv.close(); bundle.remove(); }

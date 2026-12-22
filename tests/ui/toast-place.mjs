@@ -1,6 +1,7 @@
 // Vị trí thông báo trên app thật (Chrome ẩn, npm run dev:mock): thông báo hiện ở trên, dưới thanh trên, không che vòng
-// mức dùng, khối soạn tin, nút của thanh trên hay đầu bảng artifact, ở mọi bề rộng, thanh bên mở / đóng, bảng artifact
-// mở / đóng, nền sáng / tối. Thông báo có nút: bấm được đúng nút đó. Trang Tải ứng dụng vẫn để thông báo ở đáy.
+// mức dùng, khối soạn tin, nút của thanh trên, dải nhắc xác minh email hay đầu bảng artifact, ở mọi bề rộng, thanh bên
+// mở / đóng, bảng artifact mở / đóng, nền sáng / tối. Thông báo có nút: bấm được đúng nút đó. Trang Tải ứng dụng vẫn để
+// thông báo ở đáy.
 // Chạy tay: node tests/ui/toast-place.mjs   (BASE=http://localhost:3200, CDP_PORT=…, SHOTS=<thư mục>: giữ ảnh)
 import { openChrome, sleep } from "../lib/cdp.mjs";
 import { tempUser } from "../lib/tempuser.mjs";
@@ -37,14 +38,15 @@ const HIT = `(() => {
   };
   const m = box(document.querySelector(".toast:not(.out)")), over = [];
   const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-  for (const s of [".us-ring", ".dock .composer", ".topbar button", ".topbar a", ".art-head", ".art-head button",
+  for (const s of [".verify-banner", ".sync-warn",
+    ".us-ring", ".dock .composer", ".topbar button", ".topbar a", ".art-head", ".art-head button",
     ".rail", ".shell-side:not(.closed) .side-search"])
     for (const e of document.querySelectorAll(s)) {
       const b = box(e);
       if (!seen(e) || b[2] <= b[0] || b[2] <= 0) continue;
       if (m[0] < b[2] && b[0] < m[2] && m[1] < b[3] && b[1] < m[3]) over.push([s, b]);
     }
-  return { m, over, ring: !!document.querySelector(".us-ring"),
+  return { m, over, note: !!document.querySelector(".verify-banner"), ring: !!document.querySelector(".us-ring"),
     fits: m[0] >= 8 && m[2] <= innerWidth - 8 && m[1] >= 0 && m[3] <= innerHeight };
 })()`;
 try {
@@ -74,7 +76,7 @@ try {
     await t.shot(`toast-${file}-dai`);
     // Ở khoảng 900px, câu dài nhất chạm mép ô tìm của thanh bên vài giây: thông báo không chặn cú bấm nên chấp nhận được.
     long.over = long.over.filter(([sel]) => !sel.includes(".side-search"));
-    const clear = [r, long].every((x) => x.ring && x.fits && !x.over.length);
+    const clear = [r, long].every((x) => x.note && x.ring && x.fits && !x.over.length);
     ok(clear, `${what}: câu ngắn, câu dài đều không che gì`, { r, long });
   };
   const closeArt = `document.querySelector('.art-panel [aria-label="Đóng"]')`;

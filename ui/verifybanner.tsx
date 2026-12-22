@@ -5,6 +5,7 @@ import { getLang } from "./i18n";
 import type { AuthUser } from "./auth";
 import * as I from "./icons";
 import { Spinner } from "./spinner";
+import { toastBelow } from "./toastplace";
 
 export function VerifyBanner({ me, onChange }: { me: AuthUser | null; onChange: (u: AuthUser) => void }) {
   const [state, setState] = useState<"" | "busy" | "sent" | "limit">("");
@@ -26,7 +27,7 @@ export function VerifyBanner({ me, onChange }: { me: AuthUser | null; onChange: 
     } catch { setState("limit"); }
   };
   return (
-    <div className="verify-banner" role="status">
+    <div className="verify-banner" role="status" ref={toastBelow}>
       <span style={{ flex: "none", display: "grid" }}><I.Alert size={15} /></span>
       <span style={{ flex: "1 1 240px", minWidth: 0 }}>
         {/* Chỉ kể tính năng bị khóa khi chúng thật sự bị khóa (quản trị viên có thể tắt yêu cầu xác minh). */}

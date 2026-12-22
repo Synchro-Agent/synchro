@@ -351,8 +351,8 @@ input,textarea{font:inherit;color:inherit;outline:0}
 /* Thông báo chỉ để đọc: pointer-events:none để không chặn cú bấm vào nút nằm dưới nó; isolation + --z-toast giữ nó trên bảng artifact (luật kính
    của glass.css không còn kéo .toast về --z-sticky). Hiện ở trên, dưới thanh trên, ở mọi bề rộng: góc dưới là chỗ của
    khối soạn tin (vòng mức dùng, micro, chọn model, nút gửi), thông báo ở đó phủ mất chúng vài giây sau mỗi câu trả lời
-   (tests/ui/toast-place.mjs). Đang mở bảng artifact / tệp thì hiện dưới đầu bảng đó (--toast-top, toastBelow ở
-   artifactui.tsx).
+   (tests/ui/toast-place.mjs). Có dải nhắc hay đang mở bảng artifact / tệp / trình duyệt thì hiện dưới dải nhắc
+   và đầu bảng đó (--toast-top, ui/toastplace.ts).
    Trang Tải ứng dụng giữ thông báo ở đáy (.dl-toast, không có khối soạn tin). */
 .toast{position:fixed;isolation:isolate;pointer-events:none;display:flex;gap:8px;align-items:center;
   background:var(--card);box-shadow:var(--shadow);border-radius:var(--r-menu);padding:10px 14px;font-size:var(--fs-2);
