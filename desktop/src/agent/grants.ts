@@ -12,7 +12,8 @@ import { rebindRefusal } from "../chatkeys";
 import { isPicked } from "./brands";
 import { inside } from "./fs/pathguard";
 
-type Grant = GrantView & { chat: string; at: number };
+// secrets: người dùng đã đồng ý (hộp gốc) cho bản quét của thư mục có cả tệp bí mật; đọc từng tệp vẫn hỏi như cũ.
+type Grant = GrantView & { chat: string; at: number; secrets?: boolean };
 // protect: thư mục dữ liệu của chính app (kho bí mật, nhật ký, quyền, nháp): không bao giờ cấp được.
 export type GrantsOpts = { key(): string; protect: string[] };
 
@@ -85,6 +86,7 @@ export class Grants implements GrantStore {
     if (!path.isAbsolute(g.root) || g.root.includes("\0") || path.resolve(g.root) !== g.root) return false;
     if (g.mode !== "ro" && g.mode !== "rw") return false;
     if (g.scope !== "chat" && g.scope !== "all") return false;
+    if (g.secrets !== undefined && typeof g.secrets !== "boolean") return false;
     const why = refuseRoot(g.root, this.o.protect);
     if (why) console.error("[grants] bỏ quyền không hợp lệ:", g.root, why);
     return !why;
@@ -144,6 +146,21 @@ export class Grants implements GrantStore {
     this.save();
     this.emit(chat);
   }
+  /** Quyền của đoạn chat theo id (kèm cờ tệp bí mật), hoặc null. */
+  find(chat: string, id: string): Grant | null {
+    return this.all.find((g) => g.id === id && (g.chat === chat || g.scope === "all")) ?? null;
+  }
+  /** Cờ "cho thấy tệp bí mật" của một thư mục; nơi gọi đã hỏi người dùng bằng hộp gốc trước khi bật. */
+  setSecrets(chat: string, id: string, on: boolean): boolean {
+    const g = this.find(chat, id);
+    if (!g) return false;
+    if (!!g.secrets === on) return true;
+    if (on) g.secrets = true;
+    else delete g.secrets;
+    this.save();
+    this.emit(chat);
+    return true;
+  }
   /**
    * Đoạn chat nháp ("new:…") vừa có id thật: chuyển chip sang id đó. Luật chung ở chatkeys.ts (trang web gọi được kênh
    * này, nên không được chuyển thư mục của đoạn chat thật sang đoạn chat khác); quyền "all" không tính là đoạn chat
@@ -167,4 +184,6 @@ export class Grants implements GrantStore {
   }
 }
 
-const chip = (g: Grant): FolderChip => ({ id: g.id, name: g.name, path: g.root, mode: g.mode });
+const chip = (g: Grant): FolderChip => ({
+  id: g.id, name: g.name, path: g.root, mode: g.mode, ...(g.secrets ? { secrets: true } : {}),
+});

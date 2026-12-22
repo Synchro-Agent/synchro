@@ -2,7 +2,7 @@
 // Không có hàm đọc tệp, gõ vào terminal, trả lời thẻ duyệt hay bỏ tạm dừng: những việc đó chỉ làm được ở view cục bộ.
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import type { ComposeRequest, DeskActivity, DeskGrant, DeskMcpApi, DeskMcpImport, DeskMcpOffer, DeskMcpServer,
-  DeskPermKind, DeskSettings, DeskStatus, DeskUpdate, FolderChip, PanelId,
+  DeskPermKind, DeskSettings, DeskStatus, DeskUpdate, FolderChip, FolderScan, PanelId,
   SynchroDesktopWebApi } from "../../../shared/desktop/webapi";
 
 const arg = (k: string): string | undefined => {
@@ -61,6 +61,9 @@ const api: SynchroDesktopWebApi = {
   removeFolder: (chat, id) => call<void>("desk:removeFolder", { chat, id }),
   rebindChat: (from, to) => call<void>("desk:rebindChat", { from, to }),
   onFolders: (cb) => listen<[string, FolderChip[]]>("desk:onFolders", cb),
+  scanFolders: (chat) => call<FolderScan[]>("desk:folders.scan", { chat }),
+  revealFolder: (chat, id) => call<void>("desk:folders.reveal", { chat, id }),
+  setFolderSecrets: (chat, id, on) => call<boolean>("desk:folders.secrets", { chat, id, on }),
   plugins: (chat) => call("desk:plugins", { chat }),
   setPlugin: (chat, id, on) => call<void>("desk:setPlugin", { chat, id, on }),
   capture: () => call("desk:capture"),

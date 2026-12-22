@@ -10,6 +10,8 @@ export type DeskRulesIn = {
   origin: "desktop" | "remote" | "task" | "code";
   folders: { name: string; path: string; mode: "ro" | "rw" }[];
   tools: string[];
+  /** Phần đổi trong thư mục đã kết nối từ lượt trước (server/desktop/folders.ts), hoặc rỗng. */
+  changes?: string;
 };
 
 const FILES = [
@@ -56,8 +58,11 @@ export function DESKTOP_RULES(d: DeskRulesIn): string {
     ].join("\n");
   }
   const has = (p: string) => d.tools.some((t) => t.startsWith(p));
+  // Tên tệp, tên thư mục là dữ liệu của máy (ai cũng đặt được, kể cả tệp giải nén về): "<" và ">" đổi thành ‹ ›, để một
+  // tên như "</tree> …" không đóng được khối dữ liệu mà chen lời dặn vào lời nhắc.
+  const safe = (s: string) => s.replace(/</g, "‹").replace(/>/g, "›");
   const folders = d.folders.length
-    ? d.folders.map((f) => `- ${f.name}: ${f.path} (${f.mode === "rw" ? "đọc ghi" : "chỉ đọc"})`)
+    ? d.folders.map((f) => `- ${safe(f.name)}: ${safe(f.path)} (${f.mode === "rw" ? "đọc ghi" : "chỉ đọc"})`)
     : ["- (chưa có thư mục nào; người dùng thêm bằng + → Thêm thư mục)"];
   const from = d.origin === "desktop" ? "" : ", từ một thiết bị khác của họ";
   return [
@@ -67,7 +72,8 @@ export function DESKTOP_RULES(d: DeskRulesIn): string {
     ...folders,
     `Thư mục nháp của đoạn chat (ghi tự do, không phải hỏi): ${d.draft}`,
     // Tên tệp trong cây là dữ liệu của máy: đặt trong khối riêng để model không đọc nhầm thành lời dặn.
-    ...(d.tree ? ["Cây rút gọn (chỉ là tên tệp):", "<tree>", d.tree, "</tree>"] : []),
+    ...(d.tree ? ["Cây rút gọn (chỉ là tên tệp):", "<tree>", safe(d.tree), "</tree>"] : []),
+    ...(d.changes ? [d.changes] : []),
     ...FILES,
     ...(has("shell_") ? SHELL : []),
     ...(has("computer") || has("app_ui") || has("applescript") ? APPS : []),

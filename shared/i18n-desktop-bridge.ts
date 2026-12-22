@@ -24,6 +24,15 @@ export const DESKB_VI2EN: Record<string, string> = {
     "Your administrator hasn't allowed your account to use Synchro Desktop.",
   "Tài khoản không còn dùng được.": "This account can no longer be used.",
   "Thao tác không hợp lệ.": "That action isn't valid.",
+  // Thư mục kết nối với đoạn chat (server/desktop/folders.ts, app/api/chats/folders).
+  "Bản quét thư mục quá lớn.": "The folder scan is too large.",
+  "Máy Mac này chưa kết nối với tài khoản của bạn.": "This Mac isn't connected to your account.",
+  "Thư mục này không còn kết nối với đoạn chat.": "This folder is no longer connected to the chat.",
+  "Thư mục không hợp lệ.": "That folder isn't valid.",
+  "Một đoạn chat kết nối được tối đa 8 thư mục.": "A chat can connect up to 8 folders.",
+  "Đoạn chat chưa lưu trên máy chủ.": "This chat isn't saved on the server yet.",
+  "Tài khoản đã kết nối quá nhiều thư mục. Hãy ngắt kết nối thư mục ở đoạn chat cũ rồi thử lại.":
+    "Your account has connected too many folders. Disconnect folders in older chats and try again.",
   // Cài đặt → Khả năng → Synchro Desktop (ui/desktopdevices.tsx).
   "Ngoại tuyến": "Offline",
   "Máy đang khóa": "Mac is locked",

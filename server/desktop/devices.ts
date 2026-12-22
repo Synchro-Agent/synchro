@@ -230,11 +230,15 @@ export function renameDevice(uid: string, id: string, name: unknown) {
   );
 }
 
-/** Gỡ máy: đánh dấu đã gỡ và đóng kết nối đang mở (máy về "chưa ghép nối", xóa khóa riêng). */
+/**
+ * Gỡ máy: đánh dấu đã gỡ, xóa danh sách tệp của các thư mục máy đó đã kết nối với đoạn chat (người dùng gỡ máy là không
+ * muốn máy chủ còn giữ gì của máy đó), và đóng kết nối đang mở (máy về "chưa ghép nối", xóa khóa riêng).
+ */
 export async function removeDevice(uid: string, id: string) {
   const r = db()
     .prepare("UPDATE desktop_devices SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL")
     .run(Date.now(), id, uid);
+  db().prepare("DELETE FROM chat_folders WHERE user_id = ? AND device = ?").run(uid, id);
   await relayKick(uid, id);
   return r.changes > 0;
 }
@@ -244,6 +248,7 @@ export async function removeUserDesktops(uid: string) {
     .prepare("UPDATE desktop_devices SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL")
     .run(Date.now(), uid);
   db().prepare("DELETE FROM desktop_signin WHERE user_id = ?").run(uid);
+  db().prepare("DELETE FROM chat_folders WHERE user_id = ?").run(uid);
   for (const id of ids) await relayKick(uid, id);
 }
 export function noteRemote(uid: string, id: string, on: boolean) {

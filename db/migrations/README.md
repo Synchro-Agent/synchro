@@ -32,3 +32,5 @@ Một tệp mà mọi thứ nó khai đã có sẵn thì bộ chạy chỉ ghi `
 - `008_code_usage_timing.columns.json`: thời gian của từng lời gọi model trong `code_usage` (`ms`: từ lúc gửi tới lúc có
   đủ câu trả lời; `ttft`: tới chữ đầu tiên khi lời gọi chạy dạng luồng). NULL là không đo được (bản ghi cũ, gói đăng
   nhập). Prism tính tốc độ sinh (token/giây) từ hai số này như từ thời gian chủ nhà gốc báo.
+- `009_chat_folders.sql`: thư mục trên máy Mac kết nối với một đoạn chat (Synchro Desktop): bản quét tên tệp đi theo
+  đoạn chat, phần đổi giữa hai lượt đưa cho model.

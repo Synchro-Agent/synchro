@@ -3,16 +3,22 @@
 // shell: phần cửa sổ của trạng thái (khung nào có, khung nào mở, toàn màn hình); togglePanel đổi khung đang mở và báo
 // cho trang như tiến trình chính. Không có Node, không có quyền gì: chỉ là dữ liệu cho phần vẽ của trang.
 
-/** Mã chạy trước mọi script của trang. o.shell: DeskShell ban đầu (bỏ qua: trang không thấy phần cửa sổ). */
+// Thư mục: window.__deskFs giả quyền thư mục theo đoạn chat (folders) và tệp trong từng thư mục (files[id]: bản quét);
+// bài thử thêm, sửa, xóa tệp bằng cách đổi files, và đặt window.__deskPick (FolderChip) cho lần "chọn thư mục" kế tiếp.
+
+/**
+ * Mã chạy trước mọi script của trang. o.shell: DeskShell ban đầu (bỏ qua: trang không thấy phần cửa sổ). o.device: id
+ * máy (mặc định dk_1); o.turn: lượt chat gửi kèm { device } như máy đã kết nối (mặc định không).
+ */
 export function deskFake(o = {}) {
-  const init = { pending: o.pending ?? 0, shell: o.shell ?? null };
+  const init = { pending: o.pending ?? 0, shell: o.shell ?? null, device: o.device ?? "dk_1", turn: !!o.turn };
   return `(() => {
   const init = ${JSON.stringify(init)};
   const calls = []; window.__deskCalls = calls;
   let settings = { ask: false, remote: false, rules: 0, tampered: false, openAtLogin: false, hideDock: false,
     hotkeys: { quick: "Alt+Space", pause: "Alt+Command+P", quickOk: true, pauseOk: true } };
   const subs = new Set();
-  let status = { phase: "online", device: { id: "dk_1", name: "MacBook Air" },
+  let status = { phase: "online", device: { id: init.device, name: "MacBook Air" },
     user: { id: "u", email: "admin@synchro.test" }, pending: init.pending, server: location.origin, issue: null };
   if (init.shell) status.shell = init.shell;
   // Như preload của app: lúc chạy có khi chưa có <html>, nên đánh dấu lại khi trang dựng xong.
@@ -31,13 +37,58 @@ export function deskFake(o = {}) {
     return Promise.resolve(typeof v === "function" ? v(...a) : v);
   };
   const off = () => () => {};
+  const fsx = { folders: {}, files: {} };
+  try {
+    // Quyền thư mục của app còn qua lần tải lại trang (app giữ trong grants.json): bản giả giữ trong sessionStorage.
+    Object.assign(fsx, JSON.parse(sessionStorage.getItem("__deskFs") || "{}"));
+  } catch (e) {
+    console.warn("deskfake: bỏ trạng thái thư mục cũ", e);
+  }
+  window.__deskFs = fsx;
+  const fsave = () => sessionStorage.setItem("__deskFs", JSON.stringify(fsx));
+  const fsubs = new Set();
+  const femit = (chat) => { fsave(); for (const f of fsubs) f(chat, fsx.folders[chat] || []); };
+  window.__deskEmit = femit;
   window.synchroDesktop = {
     api: 1, version: "0.1.0", platform: "darwin",
     status: rec("status", () => status),
     onStatus: (f) => { subs.add(f); return () => subs.delete(f); },
-    setView: () => {}, pickFiles: rec("pickFiles", []), addFolder: rec("addFolder", null),
-    folders: rec("folders", []), removeFolder: rec("removeFolder", undefined), rebindChat: rec("rebind", undefined),
-    onFolders: off, plugins: rec("plugins", []), setPlugin: rec("setPlugin", undefined), capture: rec("capture", null),
+    setView: () => {}, pickFiles: rec("pickFiles", []),
+    addFolder: rec("addFolder", (chat) => {
+      const c = window.__deskPick;
+      if (!c) return null;
+      window.__deskPick = null;
+      const l = (fsx.folders[chat] = fsx.folders[chat] || []);
+      if (!l.some((x) => x.id === c.id)) l.push(c);
+      fsx.files[c.id] = fsx.files[c.id] || [];
+      femit(chat);
+      return c;
+    }),
+    folders: rec("folders", (chat) => (fsx.folders[chat] || []).slice()),
+    removeFolder: rec("removeFolder", (chat, id) => {
+      fsx.folders[chat] = (fsx.folders[chat] || []).filter((x) => x.id !== id);
+      femit(chat);
+    }),
+    rebindChat: rec("rebind", (from, to) => {
+      if (!fsx.folders[from]) return;
+      fsx.folders[to] = fsx.folders[from];
+      delete fsx.folders[from];
+      femit(to);
+    }),
+    onFolders: (f) => { fsubs.add(f); return () => fsubs.delete(f); },
+    // Như máy thật: tệp .env không vào bản quét khi người dùng chưa cho thấy tệp bí mật.
+    scanFolders: rec("scanFolders", (chat) => (fsx.folders[chat] || []).map((c) => ({ ...c, at: Date.now(),
+      entries: (fsx.files[c.id] || []).filter((e) => c.secrets || !e.p.split("/").pop().startsWith(".env")),
+      truncated: false, skipped: 0 }))),
+    revealFolder: rec("revealFolder", undefined),
+    setFolderSecrets: rec("setFolderSecrets", (chat, id, on) => {
+      const c = (fsx.folders[chat] || []).find((x) => x.id === id);
+      if (!c) return false;
+      c.secrets = on || undefined;
+      femit(chat);
+      return true;
+    }),
+    plugins: rec("plugins", []), setPlugin: rec("setPlugin", undefined), capture: rec("capture", null),
     openPanel: (id) => { calls.push(["openPanel", [id]]); },
     togglePanel: (id) => {
       calls.push(["togglePanel", [id]]);
@@ -46,7 +97,8 @@ export function deskFake(o = {}) {
     },
     showApprovals: () => { calls.push(["showApprovals", []]); }, pause: rec("pause", undefined),
     askResume: rec("askResume", false), onCompose: off,
-    turn: rec("turn", null), signIn: rec("signIn", undefined), openPrivacy: (k) => calls.push(["openPrivacy", [k]]),
+    turn: rec("turn", () => (init.turn ? { device: init.device } : null)), signIn: rec("signIn", undefined),
+    openPrivacy: (k) => calls.push(["openPrivacy", [k]]),
     settings: rec("settings", () => settings),
     setSettings: rec("setSettings", (p) => (settings = { ...settings, ...p })),
     grants: rec("grants", [{ id: "g1", name: "Báo cáo quý 3", path: "/Users/demo/Báo cáo quý 3", mode: "rw",

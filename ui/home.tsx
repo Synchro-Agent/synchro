@@ -55,7 +55,9 @@ import { useEvent } from "./useevent";
 import { useClickAway } from "./clickaway";
 import { useBackdrop, useBoot, useDragDrop, usePageSetup, useShortcuts } from "./homehooks";
 import { motionHook } from "./motionhook";
-import { desk, deskRebind, deskTurn, newDraftKey, useDesk, type FolderChip } from "./desktop/bridge";
+import {
+  desk, deskAfterTurn, deskRebind, deskSync, deskTurn, newDraftKey, useDesk, type FolderChip,
+} from "./desktop/bridge";
 import { slashQuery, useSlashKit, type SlashCmd } from "./desktop/slash";
 import type { Composed } from "./desktop/compose";
 import type { CodeItem, Say, View } from "./hometypes";
@@ -146,9 +148,10 @@ const ProjectPage = lazyView(() => import("./projects").then((m) => m.ProjectPag
 // dưới tiêu đề rồi tụt xuống chừng 430px khi sân khấu tải xong.
 const Studio = lazyView(() => import("./studio").then((m) => m.Studio),
   <section className="st st-wait" aria-hidden="true" />);
-// Chip thư mục, mục của menu + và menu Plugins chỉ có trong Synchro Desktop: trình duyệt thường không tải mã và CSS
-// của chúng; trong app thì tải sẵn ngay khi biết đang chạy trong desktop (useDesk), menu mở ra là có ngay.
-const FolderChips = lazyView(() => import("./desktop/folderchips").then((m) => m.FolderChips), null);
+// Hàng thư mục dưới ô soạn tin, mục của menu + và menu Plugins chỉ có trong Synchro Desktop: trình duyệt thường
+// không tải mã và CSS của chúng; trong app thì tải sẵn ngay khi biết đang chạy trong desktop (useDesk), menu mở ra là
+// có ngay.
+const FolderBar = lazyView(() => import("./desktop/folderbar").then((m) => m.FolderBar), null);
 const PluginMenu = lazyView(() => import("./desktop/pluginmenu").then((m) => m.PluginMenu), null);
 const DeskPlusItems = lazyView(() => import("./desktop/plusmenu").then((m) => m.DeskPlusItems), null);
 // Phần chỉ có trong Synchro Desktop (ui/desktop/deskhost.tsx): hàng trên cùng của cửa sổ (đèn giao thông, Lùi / Tới),
@@ -554,6 +557,8 @@ const Composer = memo(function Composer(p: {
   focusKey?: string;
   /** Synchro Desktop: khóa đoạn chat để gắn thư mục (id, hay khóa nháp "new:…" khi chưa gửi tin đầu). */
   deskChat?: string;
+  /** Đoạn chat (hay đoạn chat sắp tạo) ẩn danh: thư mục chỉ ở trên máy. */
+  deskInc?: boolean;
   onNewChat?: () => void;
   /** Đoạn chat đang soạn ("new" khi chưa tạo): chip "Kiểu: …" gắn theo đoạn chat này. */
   chatKey?: string;
@@ -586,7 +591,7 @@ const Composer = memo(function Composer(p: {
     if (!dk) return;
     DeskPlusItems.preload();
     PluginMenu.preload();
-    FolderChips.preload();
+    FolderBar.preload();
   }, [dk]);
   const deskChat = dk ? p.deskChat ?? null : null;
   const [deskFolders, setDeskFolders] = useState<FolderChip[]>([]);
@@ -1073,12 +1078,13 @@ const Composer = memo(function Composer(p: {
   // U2: dải một hàng chỉ dựng những thẻ hiện trọn được rồi "+N" ở mép phải, bấm thì trải lưới (ui/attachstrip.tsx, dùng chung với Synchro Code).
   const strip = cards.length > 0
     && <AttachStrip cards={cards} open={chipsOpen} setOpen={setChipsOpen} lead={fm.node} />;
-  const folderChips = deskChat && deskFolders.length > 0
-    && <FolderChips chat={deskChat} list={deskFolders} say={say} />;
-  const chips = (strip || folderChips) && <>{folderChips}{strip}</>;
+  const chips = strip;
+  // Thư mục kết nối với đoạn chat: hàng riêng ngay dưới ô soạn tin (chỉ trong app).
+  const folderBar = deskChat
+    ? <FolderBar chat={deskChat} folders={deskFolders} say={say} inc={!!p.deskInc} /> : null;
 
   if (dock)
-    return (
+    return (<>
       <div className="composer" style={{ flexWrap: "wrap" }} onMouseDown={boxDown}>
         {chips && <div style={{ width: "100%" }}>{chips}</div>}
         {slashMenu}
@@ -1090,9 +1096,10 @@ const Composer = memo(function Composer(p: {
         {micBtn}
         {!canSend && !busy && p.onVoice ? <button className="icon-btn vm-open" data-tip="Trò chuyện bằng giọng nói" onClick={p.onVoice} aria-label="Trò chuyện bằng giọng nói"><I.Wave /></button> : sendBtn}
       </div>
-    );
+      {folderBar}
+    </>);
 
-  return (
+  return (<>
     <div className="composer" onMouseDown={boxDown}>
       {chips}
       {slashMenu}
@@ -1108,7 +1115,8 @@ const Composer = memo(function Composer(p: {
         </div>
       </div>
     </div>
-  );
+    {folderBar}
+  </>);
 });
 
 // Lời chào và tên gọi tách riêng: lời chào dịch theo giao diện, tên giữ nguyên. Tên gọi là chữ cuối của tên rút gọn
@@ -2009,7 +2017,10 @@ export default function Home({ boot }: { boot?: BootData | null }) {
         .flatMap((m) => [...(m.libs ?? []).flatMap((l) => l.skills), ...(m.skills ?? [])]))];
       // Lượt chạy bền: máy chủ trả lời ở nền; mã lượt lưu vào tin nhắn để tải lại trang vẫn nhận được kết quả.
       const lastMsg = (f: (m: Msg) => Msg) => patch(id, (ms) => (ms.length && ms[ms.length - 1].role === "ai" ? [...ms.slice(0, -1), f(ms[ms.length - 1])] : ms));
-      // Synchro Desktop đã kết nối: máy chủ đưa công cụ của máy (tệp, terminal, ứng dụng) vào lượt này.
+      // Synchro Desktop đã kết nối: máy chủ đưa công cụ của máy (tệp, terminal, ứng dụng) vào lượt này. Thư mục đã
+      // kết nối được quét lại trước, để model biết tệp nào mới, đã sửa, đã xóa từ lượt trước. Đoạn chat ẩn danh: thư
+      // mục chỉ quét trên máy, không gửi gì lên máy chủ.
+      await deskSync(String(id), !!chatsRef.current.find((c) => c.id === id)?.inc);
       const deskT = await deskTurn(String(id));
       reply = await callLLM(system, history, 1500, undefined, true, { project: pid, conv: id, studio: studio ?? chatsRef.current.find((c) => c.id === id)?.studio, recentSkills, pickedSkills: picked,
         onRun: (run) => { if (newRun(id, run, gen)) { started?.(); lastMsg((m) => withRun(m, run)); } },
@@ -2025,6 +2036,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
           designStyle: designStyleFor(id),
           // pjFull: trình duyệt có đủ dữ liệu dự án nên lời nhắc trên là bản đúng; dự án chỉ là bản rút gọn (stub) thì máy chủ tự thêm hướng dẫn dự án.
           ...(pr && !pr.stub ? { pjFull: true } : {}), ...(deskT ? { desktop: deskT } : {}) } });
+      // Lượt xong: dòng "tệp mới" của hàng thư mục theo đúng máy chủ (tắt khi model đã được báo).
+      deskAfterTurn(String(id));
       webs = meta.webs ?? [];
       // Tự động đã chuyển sang model khác vì model đầu lỗi / quá tải: giữ lời báo dưới câu trả lời (thanh thông báo chỉ hiện một lúc).
       // Tự động chạy bằng khóa API chung (có gói mà không dùng gói): giữ dòng nói lượt này tính vào hạn mức chi phí API.
@@ -2733,15 +2746,16 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const project = view === "chat" && meta ? meta.project : nextProj ?? (view === "project" ? curProj ?? undefined : undefined);
   // Cùng một đối tượng khi các giá trị không đổi: khối soạn tin ở đáy đoạn chat là phần tử đã memo (dock), khung đoạn chat (memo) nhận lại đúng nó.
   const deskChat = view === "chat" && cur !== null ? String(cur) : deskDraft;
+  const deskInc = view === "chat" && cur !== null ? !!meta?.inc : incog;
   // Cùng điều kiện với send(): ngoài màn đoạn chat, lượt gửi luôn tạo đoạn chat mới, nên chip thuộc khóa "new".
   const chatKey = view !== "chat" || cur === null ? "new" : String(cur);
   const composerProps = useMemo(() => ({
     focusKey, onSend, busy, onSteer: onSteerE, onStop, say, prefill, files, setFiles, model, setModel,
     goCustom: goCustomE, goConnectors, openUpload, onVoice, projects: projPick, project, onProject, chatKey, deskChat,
-    onNewChat: goNewE,
+    deskInc, onNewChat: goNewE,
     // Các hàm là useEvent (ổn định), không cần nằm trong danh sách phụ thuộc.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [focusKey, busy, prefill, files, model, projPick, project, chatKey, deskChat]);
+  }), [focusKey, busy, prefill, files, model, projPick, project, chatKey, deskChat, deskInc]);
   const inDesk = useDesk();
   // Code, Speech và Bộ não tự vẽ đầu trang của chúng, không có thanh trên chung.
   const hasTop = view !== "code" && view !== "speech" && view !== "brain";

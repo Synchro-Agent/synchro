@@ -21,6 +21,7 @@ import { Core, deviceName } from "./core";
 import { loginEnv } from "./loginenv";
 import { screenLockedNow } from "./screenlock";
 import { bridgeEn } from "../i18n/bridge";
+import { isChatId, isDraftKey } from "../chatkeys";
 import type { Mode } from "./policy";
 import type { Transport } from "./shell/ptyclient";
 
@@ -230,6 +231,7 @@ export function createAgent(h: ShellHooks): AgentExtra {
   });
 
   registerChannels(h, core);
+  registerFolderChannels(h, core);
   registerPanels(h);
 
   const policyView = () => ({
@@ -322,6 +324,60 @@ function registerPanels(h: ShellHooks) {
 
 const str = (v: unknown, n = 200) => (typeof v === "string" ? v.slice(0, n) : "");
 const obj = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
+
+/**
+ * Thư mục kết nối với đoạn chat (trang web): quét lại trước mỗi lượt, mở trong Finder, cho thấy tệp bí mật. Chỉ trên
+ * thư mục đã cấp cho đúng đoạn chat đó; bật tệp bí mật là nới quyền nên phải qua hộp gốc mà trang không bấm thay được.
+ */
+function registerFolderChannels(h: ShellHooks, core: Core) {
+  const tr = (s: string) => (h.lang() === "en" ? bridgeEn(s) : s);
+  const chatKey = (p: unknown) => {
+    const c = str(obj(p).chat, 80);
+    if (!isDraftKey(c) && !isChatId(c)) throw new Error("Mã đoạn chat không hợp lệ");
+    return c;
+  };
+  h.ipc.handle("desk:folders.scan", ["web"], (p) => core.scanFolders(chatKey(p)));
+  h.ipc.handle("desk:folders.reveal", ["web"], async (p) => {
+    const g = core.grants.find(chatKey(p), str(obj(p).id, 40));
+    if (!g) return;
+    // openPath trên một gói (.app, thư mục macOS coi là tệp) là chạy nó: chỉ mở thẳng thư mục thường, còn lại thì
+    // chỉ cho thấy trong Finder.
+    const plain = await fs.promises.stat(g.root).then((s) => s.isDirectory(), (e: NodeJS.ErrnoException) => {
+      console.warn("[agent] thư mục không còn:", g.root, e.code);
+      return false;
+    });
+    if (!plain || /\.(?:app|bundle|framework|plugin|kext|pkg|mpkg|prefPane|appex|workflow)$/i.test(g.root)) {
+      shell.showItemInFolder(g.root);
+      return;
+    }
+    const err = await shell.openPath(g.root);
+    if (err) console.warn("[agent] không mở được thư mục trong Finder:", err);
+  });
+  h.ipc.handle("desk:folders.secrets", ["web"], async (p) => {
+    const chat = chatKey(p);
+    const id = str(obj(p).id, 40);
+    const on = obj(p).on === true;
+    const g = core.grants.find(chat, id);
+    if (!g) return false;
+    if (on && !g.secrets) {
+      const win = h.mainWindow();
+      const o = {
+        type: "warning" as const,
+        buttons: [tr("Hủy"), tr("Cho phép")],
+        defaultId: 0,
+        cancelId: 0,
+        message: tr("Cho Synchro thấy tệp bí mật trong {name}?").replace("{name}", g.name),
+        detail: tr(
+          "Tệp .env, khóa riêng và tín chỉ trong thư mục này sẽ có trong danh sách tệp của đoạn chat. Mỗi lần đọc "
+            + "một tệp như vậy, máy vẫn hỏi bạn trước.",
+        ),
+      };
+      const r = win ? await dialog.showMessageBox(win, o) : await dialog.showMessageBox(o);
+      if (r.response !== 1) return false;
+    }
+    return core.grants.setSecrets(chat, id, on);
+  });
+}
 
 function registerChannels(h: ShellHooks, core: Core) {
   const tr = (s: string) => (h.lang() === "en" ? bridgeEn(s) : s);

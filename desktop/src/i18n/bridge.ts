@@ -89,6 +89,12 @@ export const VI2EN: Record<string, string> = {
     "Chats open on your phone or another computer will work on this Mac without asking here. Risky actions " +
     "(deleting for good, admin rights, secret files, sending mail) still wait for your approval on this Mac.",
   "Cho phép": "Allow",
+  // Hộp gốc khi trang xin cho thấy tệp bí mật trong thư mục đã kết nối (desktop/src/agent/index.ts).
+  "Cho Synchro thấy tệp bí mật trong {name}?": "Let Synchro see secret files in {name}?",
+  ["Tệp .env, khóa riêng và tín chỉ trong thư mục này sẽ có trong danh sách tệp của đoạn chat. Mỗi lần đọc "
+    + "một tệp như vậy, máy vẫn hỏi bạn trước."]:
+    "The .env files, private keys and credentials in this folder will appear in the chat's file list. Your Mac "
+    + "still asks you before each one is read.",
 };
 
 /** Tiêu đề thẻ duyệt có tên tệp, số tệp, tên chương trình: giữ nguyên phần tên, dịch phần chữ. */
