@@ -52,7 +52,7 @@ import { useBrainSync } from "./brainsync";
 import { countRender } from "./perfmark";
 import { resetUi, sameFields, selectChatMeta, selectCurChat, selectNeedKey, useChatState, useChatStore, useChats, usePanelUi, useSideUi } from "./chatstore.client";
 import { useEvent } from "./useevent";
-import { useClickAway } from "./clickaway";
+import { FLOATING, useClickAway } from "./clickaway";
 import { useBackdrop, useBoot, useDragDrop, usePageSetup, useShortcuts } from "./homehooks";
 import { motionHook } from "./motionhook";
 import { desk, deskRebind, deskTurn, newDraftKey, useDesk, type FolderChip } from "./desktop/bridge";
@@ -255,6 +255,8 @@ const STUDIO_OF: Record<TplKey, "docs" | "slides" | "design"> = { doc: "docs", s
 // Dưới 860px: thanh bên đóng sẵn, mở ra là bảng nổi đè lên chat kèm lớp phủ tối, chọn chat hoặc bấm lớp phủ thì đóng.
 // (Ngăn kéo điện thoại dưới 640px vẫn giữ nguyên — xem @media trong globals.css.)
 const NARROW = "(max-width: 860px)";
+// Menu + là tấm phủ ở đáy từ bề rộng này trở xuống. PLUS_ROOM: chỗ trống (px) đủ cho cả menu và menu con ngắn nhất.
+const SHEET = "(max-width: 640px)", PLUS_ROOM = 300;
 const TPLS: { k: TplKey; name: string; label: string; ph: string; desc: string; sys: string }[] = [
   { k: "doc", name: "Tài liệu", label: "Synchro Docs", ph: "Tài liệu này nên nói về chủ đề gì?", desc: "Tài liệu mà nhóm của bạn đọc, bình luận và chỉnh sửa trực tiếp, trong khi Synchro giữ cho tài liệu luôn cập nhật.",
     sys: "Tôi tạo một tài liệu soạn thảo bằng công cụ Docs, gồm tiêu đề và nội dung các phần. Tài liệu này có thể xuất ra Word, PDF hoặc Markdown." },
@@ -578,6 +580,23 @@ const Composer = memo(function Composer(p: {
   const steerPh = useFitPlaceholder(ta, ["Nhắn thêm: ↵ ghép vào việc đang làm, ⌘↵ gửi sau khi xong", "Nhắn thêm vào việc đang làm…"]);
   const fileIn = useRef<HTMLInputElement>(null);
   const ref = useClickAway(() => { setMenu(false); setSub(null); });
+  // Menu + không che chữ đang gõ: ở trang chủ nó mở xuống dưới khung soạn, ở đoạn chat mở lên trên khung soạn; phía
+  // đó không đủ chỗ (cửa sổ thấp) thì sang phía rộng hơn. room: chỗ trống của phía đó, menu con không cao hơn. Điện
+  // thoại: tấm phủ ở đáy màn hình, gắn vào <body> để lớp che phủ được cả trang.
+  const plusBtn = useRef<HTMLButtonElement>(null);
+  const [place, setPlace] = useState({ sheet: false, up: !!dock, room: 460 });
+  const openPlus = () => {
+    const box = plusBtn.current?.closest(".composer")?.getBoundingClientRect();
+    const sheet = matchMedia(SHEET).matches;
+    if (box) {
+      const above = box.top - 16, below = innerHeight - box.bottom - 16;
+      const up = dock ? above >= PLUS_ROOM || above >= below : below < PLUS_ROOM && above > below;
+      setPlace({ sheet, up, room: Math.round(up ? above : below) });
+    }
+    // Bàn phím ảo còn mở thì che mất tấm phủ ở đáy.
+    if (sheet) ta.current?.blur();
+    setMenu(true);
+  };
   // Menu + → Kho kỹ năng / Connectors: menu con bên phải (điện thoại: thay chỗ menu chính, có nút quay lại).
   const [sub, setSub] = useState<null | "skills" | "conn" | "access" | "plugins">(null);
   // Synchro Desktop: mục của máy trong menu +, chip thư mục, lệnh gạch chéo của máy (ui/desktop/*).
@@ -689,8 +708,8 @@ const Composer = memo(function Composer(p: {
     setV(""); setSl(null);
     if (c.id === "moi") p.onNewChat?.();
     else if (c.id === "model") window.dispatchEvent(new Event(MODEL_MENU));
-    else if (c.id === "skill") { setMenu(true); openSub("skills"); }
-    else if (c.id === "plugins") { setMenu(true); setSub("plugins"); }
+    else if (c.id === "skill") { openPlus(); openSub("skills"); }
+    else if (c.id === "plugins") { openPlus(); setSub("plugins"); }
     else if (c.desk) {
       deskItems().then((m) => m.runDeskSlash(c.id, deskChat, say))
         .catch((e: unknown) => { console.warn("[desk] slash:", e); say("Chưa làm được, hãy thử lại"); });
@@ -933,11 +952,13 @@ const Composer = memo(function Composer(p: {
     } catch (e) { if ((e as Error).name !== "NotAllowedError") say("Không chụp được màn hình"); } finally { off(); }
   };
 
-  const plus = (
-    <div ref={ref} style={{ position: "relative" }}>
-      <input ref={fileIn} type="file" accept={UPLOAD_ACCEPT} multiple hidden onChange={pick} />
-      <button className="icon-btn" onClick={() => setMenu(!menu)} aria-label="Thêm" aria-haspopup="menu" aria-expanded={menu}><I.Plus /></button>
-        <Menu open={!!(menu)} className="plus-menu" style={{ bottom: 40, left: 0, width: 264 }}>
+  const plusMenu = (
+        <Menu open={menu} opener={plusBtn}
+          className={place.sheet ? "plus-menu plus-sheet" : `plus-menu${place.up ? "" : " down"}`}
+          style={place.sheet ? undefined : {
+            bottom: place.up ? "calc(100% + 8px)" : "auto", top: place.up ? "auto" : "calc(100% + 8px)", left: 0,
+            width: 264, transformOrigin: place.up ? "bottom left" : "top left", "--plus-room": `${place.room}px`,
+          } as React.CSSProperties}>
           {dk && deskChat ? <DeskPlusItems chat={deskChat} close={() => setMenu(false)} attach={attach} say={say}
             plugins={sub === "plugins"} hasPlugins={deskPlugins > 0}
             onSlash={() => { setV("/"); setSl(""); ta.current?.focus(); }}
@@ -949,7 +970,13 @@ const Composer = memo(function Composer(p: {
           {p.onProject && perms?.features.projects !== false && (p.projects?.length ? (
             <>
               <button className="menu-item" aria-expanded={projOpen} onClick={() => setProjOpen(!projOpen)}><I.Layers />Thêm vào dự án<span className="sc">{projOpen ? <I.M icon="Chevron" size={16} /> : <I.M icon="ChevronR" size={16} />}</span></button>
-              {projOpen && p.projects.map((pr) => <button key={pr.id} className="menu-item sub" onClick={() => { setMenu(false); setProjOpen(false); p.onProject!(p.project === pr.id ? undefined : pr.id); }}><span data-notr>{pr.name}</span>{p.project === pr.id && <span className="ck"><I.Check /></span>}</button>)}
+              {projOpen && <div className="cm-list cm-projs">{p.projects.map((pr) => (
+                <button key={pr.id} className="menu-item sub" onClick={() => {
+                  setMenu(false); setProjOpen(false); p.onProject!(p.project === pr.id ? undefined : pr.id);
+                }}>
+                  <span className="cv-ell" data-notr>{pr.name}</span>
+                  {p.project === pr.id && <span className="ck"><I.Check /></span>}
+                </button>))}</div>}
             </>
           ) : <button className="menu-item" onClick={() => { setMenu(false); p.onProject!(undefined); }}><I.Layers />Tạo dự án để thêm vào</button>)}
           {(canSkills || canConn) && <>
@@ -977,7 +1004,9 @@ const Composer = memo(function Composer(p: {
                 </div>)}
               {sub === "skills" && (<>
                 {/* Như Claude: ô tìm ở đầu danh sách. Chưa gõ: skill và thư viện bạn tự cài; gõ: tìm cả thư viện của danh mục skill (vài nghìn). */}
-                {skl && skl.length > 8 && <div className="cm-find"><I.Search size={14} /><input autoFocus value={skq} onChange={(e) => setSkq(e.target.value)} placeholder="Tìm skill hoặc thư viện" aria-label="Tìm skill hoặc thư viện" /></div>}
+                {skl && skl.length > 8 && <div className="cm-find"><I.Search size={14} />
+                  <input autoFocus={!place.sheet} value={skq} onChange={(e) => setSkq(e.target.value)}
+                    placeholder="Tìm skill hoặc thư viện" aria-label="Tìm skill hoặc thư viện" /></div>}
                 <div className="cm-list">
                   {skl === null ? <div className="cm-empty"><Spinner className="art-spin sm" /></div> : !skl.length
                     ? <div className="cm-empty">Chưa có skill nào đang bật</div>
@@ -1047,6 +1076,21 @@ const Composer = memo(function Composer(p: {
             </div>
           )}
         </Menu>
+  );
+  const plus = (
+    <div ref={ref}>
+      <input ref={fileIn} type="file" accept={UPLOAD_ACCEPT} multiple hidden onChange={pick} />
+      <button ref={plusBtn} className="icon-btn" onClick={() => (menu ? setMenu(false) : openPlus())} aria-label="Thêm"
+        aria-haspopup="menu" aria-expanded={menu}><I.Plus /></button>
+        {place.sheet ? createPortal(
+          // Nằm ngoài DOM của ô soạn nên bấm trong tấm không bị tính là bấm ra ngoài (FLOATING). Sự kiện React vẫn nổi
+          // lên ô soạn: chặn lại, không thì chạm lớp che là ô soạn nhận tiêu điểm và bật bàn phím ảo.
+          <div className="plus-root" {...{ [FLOATING]: "" }} onMouseDown={(e) => e.stopPropagation()}>
+            <Fade show={menu} ms={140}>
+              <div className="plus-scrim" aria-hidden onClick={() => { setMenu(false); setSub(null); }} />
+            </Fade>
+            {plusMenu}
+          </div>, document.body) : plusMenu}
         {dsOpen && <DesignStylePop open onClose={closeDs} onPick={setDchip} files={files} brief={v} say={say}
           anchor={ref} />}
     </div>

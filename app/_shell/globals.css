@@ -248,7 +248,7 @@ input,textarea{font:inherit;color:inherit;outline:0}
 .composer{width:min(768px,calc(100% - 48px));border-radius:var(--r-panel);background:var(--input);box-shadow:var(--shadow-input);padding:14px 16px 12px;transition:box-shadow .2s;animation:rise .6s .08s var(--ease) backwards}
 .composer:focus-within{box-shadow:0 4px 20px rgba(0,0,0,.08),0 0 0 .5px rgba(0,0,0,.2)}
 .composer textarea{width:100%;border:0;background:transparent;resize:none;line-height:1.5;min-height:26px;max-height:240px;display:block;margin-bottom:10px}
-.comp-row{display:flex;align-items:center;position:relative}
+.comp-row{display:flex;align-items:center}
 .seg{background:var(--hover);border-radius:var(--r-pill);padding:2px;margin-left:4px}
 .seg button{height:24px;padding:0 10px;border-radius:var(--r-pill);font-size:var(--fs-2);color:var(--text-2);transition:all .15s}
 .seg button.on{background:var(--input);color:var(--text);box-shadow:0 0 0 .5px var(--border-strong)}
@@ -1698,7 +1698,11 @@ b,strong{font-weight:560}
 /* Độ đậm theo vai trò, giống claude.ai */
 .sel,.btn,.chip,.tab,.sec-btn{font-weight:var(--fw-ui)}
 .btn.dark{font-weight:460}
-.greeting,.page h1,.dir-title,.sp-head h1,.sp-hero,.cv-hero h1{font-weight:400;line-height:1.2}
+/* Lời chào là chữ to nhất trang và mang nét rộng: 400 trông như chữ đậm, 300 mới mảnh như phần còn lại. Màn chờ cùng
+   độ đậm để chữ không đổi nét khi trang thật thay chỗ. */
+.greeting,.boot-greet{font-weight:300}
+.page h1,.dir-title,.sp-head h1,.sp-hero,.cv-hero h1{font-weight:400}
+.greeting,.page h1,.dir-title,.sp-head h1,.sp-hero,.cv-hero h1{line-height:1.2}
 
 /* ===== Trò chuyện bằng giọng nói (Siri Wave) ===== */
 .vm{position:fixed;inset:0;z-index:calc(var(--z-full) + 100);display:flex;flex-direction:column;align-items:center;

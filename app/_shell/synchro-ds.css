@@ -1019,9 +1019,15 @@ html body .bk-menu{position:absolute;bottom:calc(100% + 10px);left:50%;transform
 @media (prefers-reduced-motion:reduce){.bk-bar,.bk-check{animation:none}}
 
 /* ---------------------------------------------------------------- menu + ở ô chat: Kho kỹ năng / Connectors (menu con)
-   Máy tính: menu con mở sát bên phải menu chính, đáy thẳng hàng. Điện thoại: phủ đúng chỗ menu chính, có dòng "‹ quay lại". */
+   Máy tính: menu con mở sát bên phải menu chính, thẳng hàng với cạnh gần khung soạn. Điện thoại (.plus-sheet, ui/home.tsx):
+   tấm phủ ở đáy màn hình, menu con thay cả nội dung tấm, có dòng "‹ quay lại". */
 html body .menu .menu-item.on{background:var(--ds-hover)}
-html body .menu.cm-fly{position:absolute;left:calc(100% + 6px);bottom:0;top:auto;width:280px;max-height:min(460px,70vh);overflow:visible;z-index:2;animation:cmIn .18s var(--ds-ease) backwards}
+html body .menu.cm-fly{position:absolute;left:calc(100% + 6px);bottom:0;top:auto;width:280px;display:flex;
+  flex-direction:column;max-height:min(460px,var(--plus-room,70vh));overflow:visible;z-index:2;
+  animation:cmIn .18s var(--ds-ease) backwards}
+html body .plus-menu.down .cm-fly{top:0;bottom:auto}
+.cm-fly>*{flex:none}
+.cm-fly>.cm-list{flex:0 1 auto;min-height:36px}
 @keyframes cmIn{from{opacity:0;transform:translateX(-4px)}}
 .cm-list{max-height:248px;overflow-y:auto;scrollbar-width:thin}
 .cm-empty{display:flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;font-size:var(--fs-label);color:var(--ds-muted)}
@@ -1051,12 +1057,25 @@ html body .menu-item.cm-conn:hover{background:transparent}
 .cm-cx>.cv-ell{flex:none}
 .cm-cx .cm-cnt{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:640px){
-  html body .menu.cm-fly{left:0;right:0;bottom:0;width:auto}
   /* Menu hẹp (390px): "Chưa liên kết" / "Cần liên kết lại" trùng ý với nút "Liên kết" ngay cạnh nên ẩn đi, nút về sát mép phải. */
   .cm-cx .cm-cnt.cm-dup{display:none}
   .cm-cx .cm-cnt.cm-dup~.cm-rec{margin-left:auto}
   .cm-back{font-weight:560}
 }
+.menu .cm-projs{max-height:168px}
+.plus-root{position:relative;z-index:var(--z-overlay)}
+.plus-scrim{position:fixed;inset:0;background:rgba(10,10,25,.28);
+  animation:sy-fade var(--sy-dur-overlay) var(--sy-ease-out)}
+[data-theme="dark"] .plus-scrim{background:rgba(0,0,0,.5)}
+.closing .plus-scrim{animation:sy-fade-out var(--sy-dur-out) var(--sy-ease-in) both}
+html body .menu.plus-sheet{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));
+  --plus-room:100vh;--sy-dy:16px;padding:8px;border-radius:20px;transform-origin:bottom center}
+.plus-sheet:has(>.cm-fly)>:not(.cm-fly){display:none}
+html body .plus-sheet .menu.cm-fly{position:static;width:auto;max-height:min(480px,calc(100dvh - 96px));padding:0;
+  box-shadow:none;animation:none}
+html body .plus-sheet .cm-fly:is(::before,::after){display:none}
+html body .plus-sheet :is(.menu-item,.cm-tabs button,.cm-find){min-height:44px}
+.plus-sheet .kbd-hint{display:none}
 /* Skill người dùng chọn cho tin nhắn: nhãn viên thuốc trong ô soạn và trên tin nhắn đã gửi. */
 .pick-chip{display:inline-flex;align-items:center;gap:6px;height:28px;max-width:240px;padding:0 4px 0 10px;border-radius:var(--r-pill);background:var(--ds-sunken);
   box-shadow:inset 0 0 0 1px var(--ds-line);font-size:var(--fs-label);font-weight:500;color:var(--ds-ink);flex:none}

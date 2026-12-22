@@ -231,8 +231,6 @@ html body .modal.pj-modal label{font-size:var(--fs-2);font-weight:560;margin:14p
   .pj-hero-f{grid-template-rows:minmax(0,1fr)}
   .pj-hero-f>*{transform:scale(.727);transform-origin:left bottom}
 }
-html body .pj-compose .plus-menu{bottom:auto!important;transform-origin:top left}
-.pj-compose .plus-menu .menu.cm-fly{top:0;bottom:auto}
 html body .pj-compose .composer{position:relative}
 .pj-compose .composer .at-menu{top:calc(100% + 8px);bottom:auto}
 .pj-gcard[data-bk]{border-radius:var(--r-card);padding:8px 6px 6px}
@@ -265,6 +263,5 @@ html body .modal.pj-modal h2{margin:0 0 6px}
 @media (max-width:760px){
 .pj-hero-f{overflow:visible}
 }
-.pj-compose .plus-menu{top:calc(100% + 8px)}
 .pj-compose .model-sub:not(.msub-models){top:0;bottom:auto!important}
 }

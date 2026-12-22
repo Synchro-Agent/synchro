@@ -11,9 +11,11 @@ import { loadTs } from "./ts.mjs";
 import { sleep } from "./wait.mjs";
 
 const s = JSON.stringify;
-export const CSS = ["tokens", "globals", "glass", "synchro-ds", "features"]
+export const CSS = ["tokens", "unbounded-preload", "globals", "glass", "synchro-ds", "features"]
   .map((f) => fs.readFileSync(`app/_shell/${f}.css`, "utf8").replace(/^@import .*$/gm, ""))
-  .concat(fs.readFileSync("ui/styles/toprow.css", "utf8"))
+  // CSS nạp cùng thành phần (khung nền, thanh công cụ, các khung bên): thiếu thì bố cục và ảnh chụp không như thật.
+  .concat(["ui/backdrop/backdrop.css", ...["toprow", "workbar", "orchestra", "projects", "sessionpanel"]
+    .map((f) => `ui/styles/${f}.css`)].filter((f) => fs.existsSync(f)).map((f) => fs.readFileSync(f, "utf8")))
   .join("\n");
 
 /** Máy chủ đóng vai. runs: các lượt theo thứ tự gửi; uploads: các lần tải tệp đang chờ bài kiểm cho xong. */
@@ -150,13 +152,19 @@ async function fakeServer(dir) {
       return send(
         200,
         "text/html; charset=utf-8",
-        `<!doctype html><html lang="vi" data-theme="light"><head><style>${CSS}</style></head>` +
+        `<!doctype html><html lang="vi" data-theme="light"><head>` +
+          `<meta name="viewport" content="width=device-width,initial-scale=1"><style>${CSS}</style></head>` +
           `<body><div id="app"></div><script src="/b/main.js"></script></body></html>`,
       );
     }
     if (u.pathname.startsWith("/b/")) {
       const f = path.join(dir, path.basename(u.pathname));
       return fs.existsSync(f) ? send(200, "text/javascript", fs.readFileSync(f)) : send(404, "text/plain", "");
+    }
+    // Phông và logo thật: chữ có đúng bề rộng, ảnh chụp giống ứng dụng.
+    if (/^\/(fonts|connectors)\/[\w.-]+$/.test(u.pathname) && fs.existsSync(`public${u.pathname}`)) {
+      const type = u.pathname.endsWith(".svg") ? "image/svg+xml" : "font/woff2";
+      return send(200, type, fs.readFileSync(`public${u.pathname}`));
     }
     if (!u.pathname.startsWith("/api/")) return send(404, "text/plain", "");
     const r = q.method === "GET" && S.runs.find((x) => u.pathname === `/api/runs/${x.id}`);

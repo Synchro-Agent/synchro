@@ -36,9 +36,9 @@ export const rowKeys = (act: () => void) => (e: { key: string; target: EventTarg
 };
 
 /** Menu vừa mở: nhớ nút mở, báo trạng thái cho trình đọc màn hình; mở bằng bàn phím thì đưa tiêu điểm vào mục đang chọn hoặc mục đầu. Trả về hàm dọn khi menu đóng. */
-export function registerMenu(el: HTMLElement) {
+export function registerMenu(el: HTMLElement, by?: HTMLElement | null) {
   const nested = !!el.parentElement?.closest(".menu");
-  const opener = nested ? null : openerOf(el);
+  const opener = nested ? null : by ?? openerOf(el);
   const entry: Entry = { el, opener, key: viaKey };
   menus.push(entry);
   if (opener) { opener.setAttribute("aria-haspopup", el.getAttribute("role") === "menu" ? "menu" : "true"); opener.setAttribute("aria-expanded", "true"); }
