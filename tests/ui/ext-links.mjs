@@ -28,7 +28,8 @@ const say = (m) => window.__say.push(m);
 function App() {
   const [v, go] = useState("none");
   window.go = (x) => { window.__say = []; go("none"); setTimeout(() => go(x), 50); };
-  return v === "set" ? <div style={{ width: 620, padding: 20 }}><ExtSettings say={say} /></div>
+  return v === "narrow" ? <div style={{ width: 268 }}><ExtSettings say={say} /></div>
+    : v === "set" ? <div style={{ width: 620, padding: 20 }}><ExtSettings say={say} /></div>
     : v === "hub" ? <div style={{ width: 620, height: 700, display: "flex", flexDirection: "column" }}>
       <BrowserHub ticket={async () => "x"} synchro={{ available: false, reason: "không có" }} visible say={say}
         busy={false} onStop={() => window.__say.push("stop-chat")} /></div>
@@ -192,6 +193,16 @@ try {
   const wide = await t.ev(`[...document.querySelectorAll(".ext-lnk *")].filter((e) => e.scrollWidth > e.clientWidth + 1
     && getComputedStyle(e).overflow === "visible" && e.clientWidth).map((e) => e.className)`);
   ok(!wide.length, "không chữ nào tràn", wide);
+
+  console.log("6. Điện thoại: thẻ rộng 268px");
+  await show("narrow", state("web", [dev("a", "web", { name: "Google Chrome · macOS" }),
+    dev("b", "desktop", { name: "Google Chrome · macOS" })], own("web"), act), "narrow");
+  const cut = await t.ev(`(() => { const box = document.querySelector(".cap-ext").getBoundingClientRect();
+    return [...document.querySelectorAll(".cap-ext *")].filter((e) => e.getClientRects().length
+      && (e.getBoundingClientRect().right > box.right + 0.5
+        || (e.classList.contains("cv-ell") && e.scrollWidth > e.clientWidth + 1)))
+      .map((e) => (e.className || e.tagName) + ": " + e.innerText); })()`);
+  ok(!cut.length, "không nút nào tràn khỏi thẻ, không tên hay trạng thái nào bị cắt", cut);
   ok(!t.logs.length, "không lỗi JavaScript", t.logs);
 } catch (e) { ok(false, "chạy hết bài", e.message); }
 finally { t.close(); srv.close(); bundle.remove(); }

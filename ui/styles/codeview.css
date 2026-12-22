@@ -527,7 +527,7 @@ body.cv-dragging iframe,body.cv-dragging .bp-view {pointer-events:none
 }
 .ext-try {display:flex;flex-direction:column;gap:6px;font-size:var(--fs-label);color:var(--text-3)
 }
-.ext-list-h {display:flex;align-items:center;justify-content:space-between;margin-bottom:4px
+.ext-list-h {display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:4px
 }
 .ext-row {display:flex;align-items:center;gap:8px;min-height:34px;font-size:var(--fs-2);min-width:0
 }
@@ -535,7 +535,7 @@ body.cv-dragging iframe,body.cv-dragging .bp-view {pointer-events:none
 }
 /* Hai kết nối Web / Desktop: một tấm, mỗi nơi một ngăn; trình duyệt đã ghép nằm thụt vào dưới tên nơi. */
 .ext-links {border:.5px solid var(--border-strong);border-radius:var(--r-card);background:var(--card);display:flex;
-  flex-direction:column
+  flex-direction:column;container:extlinks/inline-size
 }
 .ext-lnk {padding:12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0
 }
@@ -577,6 +577,18 @@ body.cv-dragging iframe,body.cv-dragging .bp-view {pointer-events:none
 .cap-links .ext-lnk,.cap-links .ext-old {padding:12px 0
 }
 .cap-links .ext-add {padding:10px 0 4px;border-top:.5px solid var(--border)
+}
+/* Hẹp (điện thoại, khung bên thu nhỏ): nút Dừng xuống hàng riêng, quyền xuống dưới tên trình duyệt, để không chữ nào
+   bị cắt. */
+@container extlinks (max-width:380px){
+  .ext-lnk-h {flex-wrap:wrap;row-gap:8px}
+  .ext-lnk-stop {order:1;margin-left:44px;flex:1 0 calc(100% - 44px);justify-content:center}
+  .ext-lnk-tab {flex-direction:column;align-items:flex-start;gap:0}
+  .ext-lnk-tab>* {max-width:100%}
+  .ext-lnk>.ext-row {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 8px;padding:2px 0}
+  .ext-row-s {grid-column:2;grid-row:2;margin-left:0}
+  .ext-lnk-s {align-items:baseline}
+  .ext-lnk-s .cv-ell,.ext-row .cv-ell {white-space:normal;overflow-wrap:anywhere}
 }
 @media (max-width:480px){.ext-panel {padding:14px 14px 24px
 }}
