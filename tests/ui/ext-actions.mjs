@@ -82,7 +82,8 @@ async function actions(name, s, { zoom = 1 } = {}) {
     t(`zoom: Chrome phóng thật ${zoom * 100}%`, near);
   }
   r = await tool("read");
-  t("read: ô nhập, khung con, shadow DOM", /textbox "Họ và tên/.test(r.content) && /textbox "Mã giảm giá"/.test(r.content)
+  t("read: ô nhập, khung con, shadow DOM",
+    /textbox "Họ và tên/.test(r.content) && /textbox "Mã giảm giá"/.test(r.content)
     && /textbox "Số điện thoại"/.test(r.content) && /textbox "Email nhận tin"/.test(r.content)
     && !/đang điều khiển/.test(r.content), r);
   x = await tool("read", { filter: "interactive" });
@@ -197,7 +198,8 @@ async function actions(name, s, { zoom = 1 } = {}) {
   t("frame: khác nguồn", mail >= 100_000 && x.sub === "a@vd.vn" && x.freq === "w", [mail, x.sub, x.freq]);
 
   // Cả lô
-  r = await tool("batch", { actions: [{ action: "type", ref: await ref("Họ và tên", "textbox"), text: "Bình", clear: true },
+  r = await tool("batch", { actions: [
+    { action: "type", ref: await ref("Họ và tên", "textbox"), text: "Bình", clear: true },
     { action: "select", ref: await ref("Tỉnh / thành", "combobox"), value: "Hà Nội" },
     { action: "click", ref: await ref("Chế độ tối", "switch") }, { action: "text" }] });
   x = await st();

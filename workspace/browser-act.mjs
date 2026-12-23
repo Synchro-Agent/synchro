@@ -681,8 +681,8 @@ export function createActor(env) {
     const s = st(u);
     await sleep(250);
     const now = await pages(u).catch(() => []);
-    // Trình duyệt nói được tab nào mở ra tab mới thì chỉ theo tab do trang này mở: người dùng (hay bên kia của tiện ích)
-    // có khi mở tab đúng lúc đó, nhảy sang là các bước sau bấm nhầm trang.
+    // Trình duyệt nói được tab nào mở ra tab mới thì chỉ theo tab do trang này mở: người dùng (hay bên kia của tiện
+    // ích) có khi mở tab đúng lúc đó, nhảy sang là các bước sau bấm nhầm trang.
     const fresh = now.find((x) => !before.includes(x.id) && (x.opener === undefined || x.opener === s.tab));
     if (!fresh) return null;
     remember(s, fresh.id);
@@ -726,8 +726,8 @@ export function createActor(env) {
     if (!url) throw new BrowserError(400, "Thiếu địa chỉ trang.");
     // "vidu.vn:8080", "localhost:3000": phần trước dấu hai chấm là tên máy, không phải giao thức.
     if (/^(([\w-]+\.)*localhost|127\.[\d.]+|0\.0\.0\.0|\[::1\])([:/?#]|$)/i.test(url)) url = "http://" + url;
-    else if (!/^[a-z][a-z0-9+.-]*:/i.test(url) || /^[\w-]+(\.[\w-]+)+:\d/.test(url)) url = /\s/.test(url) || !/\./.test(url)
-      ? `https://www.google.com/search?q=${encodeURIComponent(url)}` : "https://" + url;
+    else if (!/^[a-z][a-z0-9+.-]*:/i.test(url) || /^[\w-]+(\.[\w-]+)+:\d/.test(url)) url = /\s/.test(url)
+      || !/\./.test(url) ? `https://www.google.com/search?q=${encodeURIComponent(url)}` : "https://" + url;
     if (!/^(https?|about|data|file):/i.test(url)) throw new BrowserError(400, "Chỉ mở được địa chỉ http(s).");
     if (/^file:/i.test(url) && !env.allowFile) throw new BrowserError(400, "Không mở được tệp trên máy chủ.");
     return url;

@@ -15,8 +15,8 @@
 //                       { t: "res", id, r } hoặc { t: "res", id, error, status } · { t: "act", s, kind, label } (đang
 //                       làm gì)
 //                       { t: "stopped", s } (người dùng bấm Dừng trong Chrome) · { t: "ka" } (giữ kết nối)
-//   lanes: tiện ích biết tách làn (1), dừng đúng một lượt (2). Bản cũ không gửi lanes và s: mọi việc của nó tính cho làn
-//   của lệnh gần nhất.
+//   lanes: tiện ích biết tách làn (1), dừng đúng một lượt (2). Bản cũ không gửi lanes và s: mọi việc của nó tính cho
+//   làn của lệnh gần nhất.
 // Tiện ích mất kết nối giữa chừng (Chrome tắt service worker của tiện ích, mạng chập chờn): thao tác đang chờ báo lỗi
 // rõ để model kiểm tra lại trang; thao tác mới trong lúc đó đợi tiện ích nối lại (tối đa RECONNECT_MS) thay vì báo
 // "chưa kết nối".
@@ -261,8 +261,8 @@ export function createRelay({ log = () => {}, stickyWait = STICKY_WAIT_MS, silen
     }
   }
   const notify = (u, o) => toLane(u, o, "");
-  // turn: chỉ lượt đó (nút Dừng của một đoạn chat). Tiện ích trước bản 1.2 không đọc turn mà dừng cả làn, nên khi làn đó
-  // còn lượt khác đang dở thì không báo nó: thà thao tác cuối chạy nốt còn hơn cắt ngang đoạn chat khác.
+  // turn: chỉ lượt đó (nút Dừng của một đoạn chat). Tiện ích trước bản 1.2 không đọc turn mà dừng cả làn, nên khi làn
+  // đó còn lượt khác đang dở thì không báo nó: thà thao tác cuối chạy nốt còn hơn cắt ngang đoạn chat khác.
   function stop(u, s = "", turn = "") {
     const mine = (x) => (!s || x.s === s) && (!turn || x.turn === turn);
     const shared = turn && [...sticky].some(([k, v]) =>

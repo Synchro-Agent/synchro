@@ -232,7 +232,8 @@ export function createControl(chrome, o = {}) {
     });
     s.on("Target.attachedToTarget", (p) => {
       if (p.targetInfo?.type !== "iframe") return;
-      s.send("Page.enable", {}, 5000, p.sessionId).catch((e) => console.debug("Synchro: khung con đã đóng", e?.message));
+      s.send("Page.enable", {}, 5000, p.sessionId)
+        .catch((e) => console.debug("Synchro: khung con đã đóng", e?.message));
     });
     await A.prepare(L.k, s);
     // Dải điều khiển trong trang (cả các trang mở sau trong tab này) và nút Dừng.

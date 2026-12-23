@@ -74,7 +74,8 @@ try {
 
   console.log("1. Bấm Dừng ở khung chat giữa một lô");
   {
-    const w = chat("web"), d = chat("desktop"), lot = (ref, k) => ({ actions: Array(k).fill({ action: "click", ref }) });
+    const w = chat("web"), d = chat("desktop");
+    const lot = (ref, k) => ({ actions: Array(k).fill({ action: "click", ref }) });
     await w.tool("navigate", { url: url("web") }); await d.tool("navigate", { url: url("desktop") });
     const a = w.tool("batch", lot(await w.ref("Bấm đếm"), 20)), b = d.tool("batch", lot(await d.ref("Bấm đếm"), 4));
     await waitFor(async () => (await n("web")) >= 1);
@@ -232,7 +233,8 @@ try {
     ok(!/▶[^\n]*Đếm desktop/.test(x.content) && /▶[^\n]*Đếm desktop/.test(y.content), "mỗi người một tab đang làm",
       [x.content, y.content]);
     ok(!JSON.stringify(L.relay.info("u")).includes("ben=desktop") && !JSON.stringify(L.relay.info("v"))
-      .includes("ben=web"), "không ai thấy trang của người kia trong trạng thái", [L.relay.info("u"), L.relay.info("v")]);
+      .includes("ben=web"), "không ai thấy trang của người kia trong trạng thái",
+      [L.relay.info("u"), L.relay.info("v")]);
     b.stop();
     ok(!(await a.tool("read")).is_error, "người kia bấm Dừng: người này không bị dừng");
     a.end();
