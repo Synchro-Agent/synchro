@@ -4,6 +4,8 @@
 // bật được mà không có gì xảy ra. Áp cho cả ba nơi Prism bày công tắc: Prism Dock (thẻ Không gian, danh sách mô-đun;
 // nằm trong shadow root của Dock) và thẻ cài đặt trong hộp thoại Cài đặt. Dòng lý do mang lớp chữ phụ của chính Prism.
 // Đang bật từ trước thì công tắc vẫn bấm được để tắt.
+// Trong thư viện ảnh nền của Dock cũng vậy: nút chọn tệp, ô đường dẫn và thư mục Steam đều trỏ vào ổ đĩa của máy chạy
+// daemon. Trên web máy đó là máy chủ Synchro, không phải máy người dùng, nên các nút khóa lại kèm lý do.
 import { useEffect } from "react";
 import { trs, useLangVer } from "../i18n";
 import { watch } from "../domwatch";
@@ -15,6 +17,10 @@ const reasons = (): Record<string, string> => ({
     "Để trò chuyện, dùng khung chat của Synchro."),
 });
 
+/** Khu của thư viện ảnh nền cần ổ đĩa của người dùng: khung chứa các nút và ô phải khóa. */
+const DISK = ['[data-prism-control="wp.local"]', '[data-testid="prism-wp-steam-dir-fold"]'];
+const diskWhy = () => trs("Không áp dụng trên web: Synchro không đọc được tệp và thư viện game trên máy của bạn.");
+
 function note(box: Element, cls: string, text: string) {
   let n = box.querySelector<HTMLElement>("[data-syn-na]");
   if (!n) {
@@ -25,7 +31,7 @@ function note(box: Element, cls: string, text: string) {
   }
   if (n.textContent !== text) n.textContent = text;
 }
-function lock(b: HTMLButtonElement, on: boolean) {
+function lock(b: HTMLButtonElement | HTMLInputElement, on: boolean) {
   if (b.disabled === on) return;
   b.disabled = on;
   if (on) b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled");
@@ -57,10 +63,18 @@ export function markNa(root: ParentNode, why: Record<string, string>) {
   }
 }
 
+/** Khóa các khu ảnh nền cần ổ đĩa của người dùng trong shadow root của Dock. */
+export function markDisk(dock: ParentNode, text: string) {
+  for (const box of dock.querySelectorAll(DISK.join(","))) {
+    for (const b of box.querySelectorAll<HTMLButtonElement | HTMLInputElement>("button,input")) lock(b, true);
+    note(box, "ctrl-override-hint", text);
+  }
+}
+
 export function usePrismNa() {
   const ver = useLangVer();
   useEffect(() => {
-    const why = reasons();
+    const why = reasons(), disk = diskWhy();
     let dock: ShadowRoot | null = null, inDock: MutationObserver | null = null;
     const scan = () => {
       const sr = document.querySelector(DOCK)?.shadowRoot ?? null;
@@ -68,9 +82,10 @@ export function usePrismNa() {
         inDock?.disconnect();
         dock = sr; inDock = null;
         if (sr) {
-          inDock = new MutationObserver(() => markNa(sr, why));
+          const mark = () => { markNa(sr, why); markDisk(sr, disk); };
+          inDock = new MutationObserver(mark);
           inDock.observe(sr, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-checked"] });
-          markNa(sr, why);
+          mark();
         }
       }
       markNa(document, why);

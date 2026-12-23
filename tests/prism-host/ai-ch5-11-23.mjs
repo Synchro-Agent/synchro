@@ -335,12 +335,13 @@ export const AI_CHECKS = [
       await sleep(300);
       await shot(tab, "prompt-enhancer-replaced", { narrow: true });
       // /code: dòng trạng thái và nút Khôi phục nằm gọn trong ô soạn, nút + và tên model vẫn còn đủ chỗ.
-      const fits = tab.side !== "code" || await tab.ev(`(() => { const box = (e) => e.getBoundingClientRect();
+      const inCard = () => tab.ev(`(() => { const box = (e) => e.getBoundingClientRect();
         const card = box(document.querySelector('.surface-composer-card'));
         const all = [${PE("status")}, ${PE("restore")}, ${PE("btn")}, ${tid("cs-plus-button")},
           ${tid("model-selector-trigger")}].map(box);
-        return all.every((r) => r.width > 24 && r.left >= card.left && r.right <= card.right && r.top >= card.top
-          && r.bottom <= card.bottom); })()`);
+        return { ok: all.every((r) => r.width > 24 && r.left >= card.left && r.right <= card.right && r.top >= card.top
+          && r.bottom <= card.bottom), card: [card.left, card.right], all: all.map((r) => [r.left, r.right]) }; })()`);
+      const room = tab.side === "code" ? await inCard() : { ok: true };
       const canRestore = await tab.ev(shownPe("restore"));
       await clickOn(tab, PE("restore"), "khôi phục");
       // Ô soạn của replica không phải Lexical, innerText của nó đếm dòng trống hai lần nên Prism tưởng người dùng đã
@@ -373,8 +374,8 @@ export const AI_CHECKS = [
         && !${PE("btn")}`, 20000));
       await closeOverlays(tab);
       const same = { on, mounted, label, replaced, status, canRestore, restored, open, panel, original, applied, off };
-      return { ok: on && mounted && replaced && fits && canRestore && restored && open && panel?.text && panel.notice
-        && panel.centred && original && applied && off, same };
+      return { ok: on && mounted && replaced && room.ok && canRestore && restored && open && panel?.text && panel.notice
+        && panel.centred && original && applied && off, same, room };
     } },
 
   { upstream: "host-settings-bridge", name: "Thẻ đồng bộ hiện suy nghĩ: mở mục Giao diện của chủ nhà, bật tắt được",
@@ -396,13 +397,13 @@ export const AI_CHECKS = [
         const on = `document.querySelector('[data-testid="show-thinking-toggle"]')?.getAttribute('aria-checked')`;
         // Khóa cài đặt mang tiền tố tài khoản.
         const pref = `JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) =>
-          k.endsWith('p:codeView')) ?? '') ?? '"normal"')`;
+          k.endsWith('p:codeThinking')) ?? '') ?? 'null')`;
         seen = [await tab.ev(on), (await dockCall(tab, "host-bridge-toggle-thinking", { nextVal: true }))?.checked,
           await tab.ev(pref)];
         await shot(tab, "host-show-thinking", { narrow: true });
         const off = await dockCall(tab, "host-bridge-toggle-thinking", { nextVal: false });
         seen.push(off?.checked, await tab.ev(pref));
-        moved = J(seen) === J(["false", true, "thinking", false, "normal"]);
+        moved = J(seen) === J(["false", true, true, false, false]);
       }
       await tab.key(...ESC); await sleep(400);
       await closeOverlays(tab);

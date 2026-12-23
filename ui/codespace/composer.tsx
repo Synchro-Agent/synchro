@@ -9,7 +9,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as I from "../icons";
 import { tf, tr, trc } from "../i18n";
 import { codeSpaceName } from "./name";
-import { useClickAway } from "../clickaway";
 import type { PermMode } from "../../shared/types/code";
 import { MODE_SYS, MODES, PRESETS } from "../codeconst";
 import { redact, unredact } from "../devtools";
@@ -23,7 +22,8 @@ import type { CodeSession } from "./session";
 import { AttachRow, ErrorBox, UploadDialog, useAttach } from "./attach";
 import { ModelMenu } from "./modelmenu";
 import {
-  CtxRing, MentionMenu, ModeMenu, MoreMenu, Palette, PlusMenu, Popper, QueueCard, SlashMenu, UsageRing, type PalItem,
+  CtxRing, MentionMenu, ModeMenu, MoreMenu, Palette, PlusMenu, Popper, QueueCard, SlashMenu, UsageRing, useMenu,
+  type PalItem,
 } from "./menus";
 
 const PERMS: { k: PermMode; label: string; desc: string; tone: string }[] = [
@@ -35,12 +35,14 @@ const PERMS: { k: PermMode; label: string; desc: string; tone: string }[] = [
     desc: "Không hỏi gì: Synchro tự sửa tệp và chạy lệnh để làm xong việc." },
 ];
 
-function PermMenu({ mode, allow, setMode, resetAllow, bypass, say }: {
+const permIcon = (k: PermMode) => (k === "ask" ? <I.Shield size={14} /> : k === "edits" ? <I.Pencil size={14} />
+  : <I.Rocket size={14} />);
+
+function PermMenu({ mode, allow, setMode, resetAllow, bypass, say, over }: {
   mode: PermMode; allow: string[]; setMode: (m: PermMode) => void; resetAllow: () => void; bypass: boolean;
-  say: (m: string) => void;
+  say: (m: string) => void; over: React.RefObject<HTMLElement | null>;
 }) {
-  const [open, setOpen] = useState(false);
-  const ref = useClickAway(() => setOpen(false));
+  const { open, setOpen, ref } = useMenu();
   const cur = PERMS.find((p) => p.k === mode) ?? PERMS[0];
   const pick = (p: (typeof PERMS)[number]) => {
     if (p.k === "auto" && !bypass) return;
@@ -52,22 +54,28 @@ function PermMenu({ mode, allow, setMode, resetAllow, bypass, say }: {
       <button type="button" data-testid="permissions-selector-trigger" data-ag-perm-mode={cur.tone} className="cs-chip"
         aria-haspopup="menu" aria-expanded={open} aria-label={`${tr("Quyền")}: ${tr(cur.label)}`}
         onClick={() => setOpen(!open)}>
-        {mode === "ask" ? <I.Shield size={14} /> : mode === "edits" ? <I.Pencil size={14} /> : <I.Rocket size={14} />}
+        {permIcon(mode)}
         <span className="cs-chip-t">{tr(cur.label)}</span><I.Chevron size={13} />
       </button>
       {open && (
-        <Popper anchor={ref}>
+        <Popper anchor={ref} over={over}>
+          {/* Dòng quyền như menu quyền của chủ nhà gốc: biểu tượng trong [data-icon], tên và mô tả, dấu chọn ở
+              cuối. Prism tìm biểu tượng ở đúng [data-icon] để đổi sang hai tông; thiếu nó thì Prism thay mất dấu
+              chọn. */}
           <div data-testid="permissions-menu" role="menu" className="cs-menu cs-perm">
             {PERMS.map((p) => {
               const off = p.k === "auto" && !bypass;
               return (
-                <div key={p.k} role="menuitemradio" tabIndex={0} aria-checked={p.k === mode} aria-disabled={off}
-                  data-testid={`permissions-preset-option-${p.k}`} data-perm-tone={p.tone} className="cs-mi"
-                  onClick={() => pick(p)} onKeyDown={(e) => { if (e.key === "Enter") pick(p); }}>
-                  <span>{tr(p.label)}</span>
-                  <em>{off ? tr("Đang tắt ở Cài đặt → Synchro Code (Cho phép chế độ Tự động).") : tr(p.desc)}</em>
-                  {p.k === mode && <I.Check size={14} />}
-                </div>
+                <button key={p.k} type="button" role="menuitemradio" aria-checked={p.k === mode} aria-disabled={off}
+                  data-testid={`permissions-preset-option-${p.k}`} data-perm-tone={p.tone}
+                  className="agy-overlay-item cs-perm-row" onClick={() => pick(p)}>
+                  <span data-icon="" className="cs-perm-i">{permIcon(p.k)}</span>
+                  <span className="cs-perm-t">
+                    <b>{tr(p.label)}</b>
+                    <em>{off ? tr("Đang tắt ở Cài đặt → Quyền và an toàn (Cho phép chế độ Tự động).") : tr(p.desc)}</em>
+                  </span>
+                  <span className="cs-perm-c">{p.k === mode && <I.Check size={14} />}</span>
+                </button>
               );
             })}
             {allow.length > 0 && (
@@ -386,9 +394,9 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
                 <div className="flex">
                   <div className="flex"><ModelMenu model={model} setModel={setModel} say={say} sid={sid} /></div>
                 </div>
-                <ModeMenu mode={s.mode} setMode={s.setMode} say={say} />
+                <ModeMenu mode={s.mode} setMode={s.setMode} say={say} over={card} />
                 <PermMenu mode={s.perm.mode} allow={s.perm.allow} setMode={s.setPermMode} resetAllow={s.resetAllow}
-                  bypass={bypass} say={say} />
+                  bypass={bypass} say={say} over={card} />
               </div>
               <div className="cs-foot-r">
                 <CtxRing use={use} ctx={s.ctx} setCtx={s.setCtx} tok={tok} onSummarize={summarize}
@@ -405,7 +413,10 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
                 )}
                 {s.busy ? (
                   <button type="button" data-testid="input-cancel-button" className="cs-send cs-stop"
-                    aria-label={tr("Dừng")} title={tr("Dừng & giữ lại")} onClick={s.stop}><I.Stop size={14} /></button>
+                    aria-label={tr("Dừng")} title={tr("Dừng & giữ lại")} onClick={s.stop}>
+                    {/* Ô vuông dừng là một span như ở chủ nhà gốc: Prism vẽ vòng quay trên nền nút và tô đúng span này
+                        nổi lên trên; một svg trần sẽ nằm khuất dưới vòng. */}
+                    <span className="cs-stop-i" aria-hidden /></button>
                 ) : (
                   <button type="button" data-testid="send-button" className="cs-send" aria-label={tr("Gửi")}
                     title={tr("Gửi · ⌘↵ chỉ trả về code")} disabled={!can} onClick={() => submit()}>

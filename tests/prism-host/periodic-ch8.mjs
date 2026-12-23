@@ -242,8 +242,11 @@ export const PERIODIC_CHECKS = [
           to: x > b.x + b.width / 2 ? b.x + 2 : b.right - 2 }; })()`);
       const m = await hostMark(tab);
       if (g) {
+        // Chuột thật đang kéo thì sự kiện di chuyển vẫn báo nút trái. Gửi "none" lúc nút đang nhấn là sự kiện không có
+        // thật, và Chrome có thể thu quyền giữ con trỏ giữa chừng nên Prism kết thúc cú kéo sớm.
         const ev = (type, x, buttons) => tab.P("Input.dispatchMouseEvent", { type, x, y: g.y,
-          button: type === "mouseMoved" ? "none" : "left", buttons, clickCount: type === "mouseMoved" ? 0 : 1 });
+          button: type === "mouseMoved" && !buttons ? "none" : "left", buttons,
+          clickCount: type === "mouseMoved" ? 0 : 1 });
         await ev("mouseMoved", g.x, 0);
         await ev("mousePressed", g.x, 1);
         for (let i = 1; i <= 8; i++) { await ev("mouseMoved", g.x + ((g.to - g.x) * i) / 8, 1); await sleep(40); }

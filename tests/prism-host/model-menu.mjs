@@ -96,14 +96,14 @@ try {
   ok(rows.every((r) => r.eff && r.weight === "600" && r.inline), "nhãn mức của từng hàng do Prism viết và tô màu",
     rows.slice(0, 3));
 
-  // Bấm một hàng chưa chọn: đổi model, bảng vẫn mở, thanh theo các mức của model mới (Gemini: Thấp / Trung bình / Cao).
+  // Bấm một hàng chưa chọn: đổi model, bảng vẫn mở, thanh theo các mức của model mới (Gemini: Low / Medium / High).
   await click(ROW("google/gemini-4-argon"), "hàng Gemini 4 Argon");
   await sleep(1200);
   ok(await t.ev(`!!${PANEL}`), "bấm hàng model khác thì bảng vẫn mở");
   const picked = await t.ev(`[${TRIGGER}.getAttribute('data-model-label'), ${SLIDER}.getAttribute('aria-valuemax'),
     ${VALUE}, ${ROW("google/gemini-4-argon")}.getAttribute('data-ces-model-selected')]`);
-  ok(picked[0].startsWith("Gemini 4 Argon") && picked[1] === "2" && picked[2] === "Trung bình" && picked[3] === "true",
-    "đổi sang Gemini 4 Argon: thanh có ba mức, đang ở Trung bình, hàng được đánh dấu chọn", picked);
+  ok(picked[0].startsWith("Gemini 4 Argon") && picked[1] === "2" && picked[2] === "Medium" && picked[3] === "true",
+    "đổi sang Gemini 4 Argon: thanh có ba mức, đang ở Medium, hàng được đánh dấu chọn", picked);
 
   // Thứ tự con của nút chọn (periodic-picker): [ảnh biểu tượng, huy hiệu (nếu có), nhãn, mũi tên]. Chỉ tính phần tử
   // đang hiện: nút còn một biểu tượng riêng cho màn hẹp, ẩn ở cỡ này.
@@ -120,8 +120,8 @@ try {
   await sleep(800);
   const top = await t.ev(`[document.querySelector('.ces-ag-effort-row')?.getAttribute('data-ces-max'), ${VALUE},
     ${TRIGGER}.textContent, getComputedStyle(document.querySelector('.ces-ag-effort-row')).boxShadow]`);
-  ok(top[0] === "true" && top[1] === "Cao" && top[2].includes("Cao") && top[3] !== "none",
-    "mức cao nhất: khung thanh có viền sáng, nút chọn ghi Cao", top);
+  ok(top[0] === "true" && top[1] === "High" && top[2].includes("High") && top[3] !== "none",
+    "mức cao nhất: khung thanh có viền sáng, nút chọn ghi High", top);
 
   // Rê chuột lên hàng khác: Prism chặn menu con mức suy luận của chủ nhà (thanh đã thay nó).
   await hover(ROW("google/gemini-3.8-flash"));

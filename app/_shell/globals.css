@@ -470,7 +470,8 @@ input,textarea{font:inherit;color:inherit;outline:0}
 .menu.out{pointer-events:none}
 .lw{display:contents}.closing .overlay{pointer-events:none}
 .icon-btn,.btn,.nav-item,.chat-item,.menu-item,.chip,.send,.sk-chat{transition:background-color .15s,color .15s,transform .12s var(--ease),opacity .15s}
-:focus-visible{outline:2px solid var(--toggle-on);outline-offset:2px;}
+/* Trang /code dùng vòng tiêu điểm của Prism, không vẽ thêm vòng của Synchro. */
+:where(html:not(:has(.cs-root))) :focus-visible{outline:2px solid var(--toggle-on);outline-offset:2px;}
 input:focus-visible,textarea:focus-visible{outline:none}
 @keyframes shim{from{background-position:200% 0}to{background-position:-200% 0}}
 .scroll-down{position:absolute;left:calc(50% - 17px);bottom:150px;width:34px;height:34px;border-radius:50%;background:var(--card);box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;animation:pop .2s var(--ease) backwards;z-index:5}
