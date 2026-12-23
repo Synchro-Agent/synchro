@@ -400,6 +400,8 @@ html body .sidebar .chat-item.active{font-weight:var(--fw-strong);color:var(--in
 /* Tên dài cắt bằng "…" ngay trên span tên: span có hoạt ảnh hiện dần (đổi tên thì hiện lại) nên Chrome vẽ nó trên lớp
    riêng, và dấu "…" của nút hàng không được vẽ lên lớp đó (chữ bị cụt giữa từ trên máy tính). */
 html body .sidebar .chat-item:not(.pj-row){display:flex;align-items:center}
+/* Biểu tượng dự án không co lại khi tên dự án dài. */
+.sidebar .pj-row .pj-ic{flex:none}
 .sidebar .chat-item .ct-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Đoạn chat con dưới dự án ghim có chấm tròn nhỏ ở bên trái: luật lề chung phía trên mạnh hơn luật lề riêng của nhóm
    con trong globals.css nên chữ dính vào chấm. */
