@@ -15,7 +15,7 @@ export const RETRY_AFTER_S = 5;
 export const DRAIN_MS = 25_000;
 // Lời gọi hãng dài nhất của Speech được 290 giây. pm2 kill_timeout (ecosystem.config.cjs) phải dài hơn mốc này.
 export const JOBS_MS = 300_000;
-type Job = { undo: (() => void)[]; cut: () => void };
+type Job = { undo: (() => void)[]; cut: () => void; over: boolean };
 type State = { draining: boolean; since: number; installed: boolean; hooks: (() => void)[]; jobs: Set<Job> };
 const g = globalThis as unknown as { __synchroDrain?: State; __synchroStopping?: boolean };
 const st = (g.__synchroDrain ??= { draining: false, since: 0, installed: false, hooks: [], jobs: new Set() });
@@ -44,7 +44,7 @@ export async function longJob(run: () => Promise<Response>): Promise<Response> {
     return Response.json({ error: "Synchro đang khởi động lại để cập nhật. Thử lại sau vài giây.", draining: true },
       { status: 503, headers: { "Retry-After": String(RETRY_AFTER_S), "Cache-Control": "no-store" } });
   }
-  const job: Job = { undo: [], cut: () => {} };
+  const job: Job = { undo: [], cut: () => {}, over: false };
   const cut = new Promise<null>((ok) => { job.cut = () => ok(null); });
   st.jobs.add(job);
   const done = () => { st.jobs.delete(job); };
@@ -60,12 +60,20 @@ export async function longJob(run: () => Promise<Response>): Promise<Response> {
 }
 const CUT_ERR = "Synchro vừa cập nhật nên việc này phải dừng giữa chừng. Bạn không bị trừ hạn mức, hãy thử lại.";
 const jobScope = new AsyncLocalStorage<Job>();
-/** Việc cần trả lại nếu yêu cầu dài hiện tại bị cắt trước khi giao kết quả (credit đã trừ). */
-export const onCut = (undo: () => void) => { jobScope.getStore()?.undo.push(undo); };
+const giveBack = (f: () => void) => { try { f(); } catch (e) { console.error("[drain] không hoàn lại được", e); } };
+/**
+ * Việc cần trả lại nếu yêu cầu dài hiện tại bị cắt trước khi giao kết quả (credit đã trừ). Gọi sau khi đã trừ: hãng trả
+ * lời đúng lúc việc vừa bị cắt thì phần vừa trừ được hoàn ngay tại đây.
+ */
+export function onCut(undo: () => void) {
+  const job = jobScope.getStore();
+  if (job?.over) giveBack(undo); else job?.undo.push(undo);
+}
 /** Hết giờ chờ: mọi yêu cầu dài còn dở trả lỗi nói rõ và hoàn lại phần đã trừ. */
 function cutJobs() {
   for (const j of st.jobs) {
-    for (const f of j.undo) try { f(); } catch (e) { console.error("[drain] không hoàn lại được", e); }
+    j.over = true;
+    j.undo.forEach(giveBack);
     j.cut();
   }
   st.jobs.clear();
@@ -108,8 +116,10 @@ export type ShutdownOpts = {
    *  kill_timeout của pm2. */
   stop?: () => Promise<void>;
   exit?: (code: number) => void;
-  /** Hạn chờ các yêu cầu dài (longJob), tính từ lúc bắt đầu tắt. */
+  /** Hạn chờ các yêu cầu dài (longJob) khi màu khác đã nhận người dùng, tính từ lúc bắt đầu tắt. */
   jobsMs?: number;
+  /** Màu khác đã nhận người dùng chưa (role.ts); không thì yêu cầu dài chỉ được chờ tới timeoutMs. */
+  takenOver?: () => boolean;
   timeoutMs?: number; pollMs?: number; stopMs?: number; graceMs?: number;
   log?: (s: string) => void;
 };
@@ -118,8 +128,6 @@ export type ShutdownOpts = {
 export async function shutdown(o: ShutdownOpts): Promise<{ left: number; waitedMs: number }> {
   const log = o.log ?? ((s: string) => console.log(s));
   const what = () => (o.describe ? o.describe() : `${o.busy()} lượt`);
-  /** Màu khác đã nhận người dùng chưa (role.ts); không thì yêu cầu dài chỉ được chờ tới timeoutMs. */
-  takenOver?: () => boolean;
   log(`[deploy] nhận tín hiệu tắt: ngừng nhận lượt mới, chờ ${what()} đang chạy (tối đa ${Math.round((o.timeoutMs ?? DRAIN_MS) / 1000)} giây)`);
   const r = await drain(o);
   // Để sự kiện "done" cuối cùng của luồng SSE kịp ra khỏi máy chủ trước khi thoát.

@@ -14,7 +14,8 @@ if (!old) {
   Object.assign(process.env, { DATA_KEY: "spdrain-key", SYNCHRO_RELAX_LIMITS: "1", ELEVENLABS_API_KEY: "khoa-gia" });
   for (const k of ["BASE", "KEY", "ID", "LABEL", "HEADER"]) delete process.env[`SPEECH_FALLBACK_${k}`];
 }
-const lock = path.join(process.env.DATA_DIR, ".primary.pid"), acts = path.join(process.env.DATA_DIR, "acts.log");
+const lock = path.join(process.env.DATA_DIR, ".primary.pid"), live = path.join(process.env.DATA_DIR, "live-color");
+const acts = path.join(process.env.DATA_DIR, "acts.log");
 const count = (what) => fs.readFileSync(acts, "utf8").split("\n").filter((x) => x === what).length;
 
 if (old) {
@@ -30,6 +31,11 @@ if (old) {
     fs.appendFileSync(acts, `gọi ${b.text}\n`);
     const head = { headers: { "content-type": "audio/mpeg", "character-cost": "40" } };
     if (b.text === "treo") await new Promise(() => {});
+    // Hãng trả lời đúng lúc việc vừa bị cắt, trước khi tiến trình thoát.
+    if (b.text === "sát giờ") {
+      while (D.longJobs()) await sleep(5);
+      return new Response(Buffer.alloc(16_000), head);
+    }
     if (b.text === "treo âm thanh") return new Response(new ReadableStream({}), head);
     await sleep(1500);
     return new Response(Buffer.alloc(16_000), head);
@@ -41,7 +47,8 @@ if (old) {
   // Như instrumentation-node.ts, chỉ rút ngắn các mốc giờ.
   L.startRole(() => {}, { env: { SYNCHRO_PRIMARY_LOCK: lock } });
   D.installShutdown({
-    busy: S.RunService.busy, timeoutMs: 300, pollMs: 20, graceMs: 200, jobsMs: Number(process.env.JOBS_MS),
+    busy: S.RunService.busy, timeoutMs: 300, pollMs: 20, graceMs: 800, jobsMs: Number(process.env.JOBS_MS),
+    takenOver: () => L.takenOver({ SYNCHRO_ROLE: "primary", SYNCHRO_COLOR: "blue", SYNCHRO_LIVE_FILE: live }),
     stop: async () => { try { await S.RunService.handOver(); } finally { L.releasePrimary(); } },
   }, { NEXT_MANUAL_SIG_HANDLE: "1" });
   // Lượt chat còn dở: mỗi 50 ms làm một bước cho tới khi bị dừng.
@@ -77,8 +84,10 @@ if (old) {
   const u = AS.createUser({ email: "sp@drain.test", name: "U", verified: true });
   const cookie = AS.createSession(u, new Request("http://localhost/", { headers: { host: "localhost" } }), "password")
     .split(";")[0];
-  const boot = async (jobsMs) => {
+  // Tiến trình con luôn là màu blue; color: màu đang nhận người dùng lúc nó bị dừng.
+  const boot = async (jobsMs, color = "green") => {
     fs.writeFileSync(acts, "");
+    fs.writeFileSync(live, `${color} 3002 /var/www/synchro\n`);
     const env = { ...process.env, JOBS_MS: String(jobsMs) };
     const p = spawn(process.execPath, [process.argv[1], "old-process", u.id], { env });
     const gone = new Promise((r) => { p.once("exit", (code, sig) => r({ code, sig, at: Date.now() })); });
@@ -116,7 +125,7 @@ if (old) {
   ok(mid.status === "running" && mid.partial === "Nửa đầu", "lượt chat dở được nhường cho bản mới, giữ chữ đã viết", mid);
   ok((await seen).at < r.at - 500, "luồng của lượt đó đóng ngay để trình duyệt nối sang bản mới", (await seen).at - r.at);
   const end = await o.gone;
-  ok(end.code === 0 && end.at - r.at < 1500, "việc xong thì bản cũ thoát, không chờ hết hạn", { end, log: o.log() });
+  ok(end.code === 0 && end.at - r.at < 2500, "việc xong thì bản cũ thoát, không chờ hết hạn", { end, log: o.log() });
   const fin = row(o.run);
   ok(count("cũ làm") === did && fin.status === "running" && !fin.result
     && !Q.getRun(o.run).events.some((e) => e.text.includes("đã nhường")),
@@ -138,6 +147,21 @@ if (old) {
   }
   ok((await o.gone).code === 0, "bản cũ thoát", o.log());
   ok(S.spentToday(u.id) === 40, "phần đã trừ được hoàn: thử lại không mất thêm", S.spentToday(u.id));
+
+  console.log("3. Khởi động lại chính màu đang nhận người dùng");
+  o = await boot(60_000, "blue");
+  const hung = o.make("treo"), edge = o.make("sát giờ");
+  await o.called("treo");
+  await o.called("sát giờ");
+  const t0 = Date.now();
+  o.p.kill("SIGTERM");
+  const [h, g, bye] = [await hung, await edge, await o.gone];
+  ok(bye.code === 0 && bye.at - t0 < 10_000, "không màu nào thay: chỉ chờ bằng lượt chat rồi thoát, không giữ 5 phút",
+    { ms: bye.at - t0, log: o.log() });
+  ok([h, g].every((x) => x.s === 503 && /không bị trừ hạn mức/.test(x.j.error)), "việc dài nhận lời báo rõ", [h, g]);
+  ok(S.listItems(u, ["sfx"], 10).length === 2 && S.spentToday(u.id) === 40,
+    "hãng trả lời sát lúc bị cắt: phần vừa trừ cũng được hoàn",
+    { items: S.listItems(u, ["sfx"], 10).length, spent: S.spentToday(u.id) });
 
   console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`);
   process.exit(fail ? 1 : 0);

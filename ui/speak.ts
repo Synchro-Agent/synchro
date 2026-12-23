@@ -54,7 +54,7 @@ export async function speakAI(text: string, o: Opts = {}): Promise<Speaking | nu
   // Phát một phần; loaded: đã tải xong âm thanh của phần này, lúc đó mới xin phần sau (không tốn credit cho phần chưa chắc đọc tới).
   const play = async (r: Response) => {
     const ct = (r.headers.get("content-type") ?? "").split(";")[0];
-    let loadedFn: () => void = () => {};
+    let loadedFn: () => void = () => {}, broken = false;
     const loaded = new Promise<void>((res) => { loadedFn = res; });
     release();
     // Phát dần qua MediaSource khi trình duyệt hỗ trợ MP3; không thì tải hết rồi phát (vẫn nhanh với câu ngắn).
@@ -75,8 +75,12 @@ export async function speakAI(text: string, o: Opts = {}): Promise<Speaking | nu
           }
           await wait();
           if (ms.readyState === "open") ms.endOfStream();
-        } catch { if (ms.readyState === "open") try { ms.endOfStream(); } catch {} }
-        loadedFn();
+        } catch {
+          // Đứt giữa chừng (mất mạng, máy chủ dừng việc để đổi bản): phát nốt đoạn đã có rồi báo chưa đọc hết.
+          broken = true;
+          if (ms.readyState === "open") try { ms.endOfStream(); } catch {}
+        }
+        if (!broken) loadedFn();
       }, { once: true });
     } else {
       url = URL.createObjectURL(await r.blob());
@@ -84,7 +88,7 @@ export async function speakAI(text: string, o: Opts = {}): Promise<Speaking | nu
       loadedFn();
     }
     const done = new Promise<boolean>((res) => {
-      audio.onended = () => res(true);
+      audio.onended = () => res(!broken);
       audio.onerror = () => res(false);
     });
     audio.onplaying = () => { if (!started) { started = true; o.onStart?.(); } };

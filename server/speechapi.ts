@@ -490,15 +490,14 @@ const ALERT_AT = 0.8;
 let alerted = "";
 export function addSpend(uid: string, n: number) {
   if (!(n > 0)) return;
-  // Trừ ngay khi hãng nhận việc; đổi bản cắt việc trước khi có sản phẩm thì hoàn lại.
-  const at = day();
-  onCut(() => {
-    const back = db().prepare("UPDATE speech_budget SET credits = MAX(0, credits - ?) WHERE day = ? AND user_id = ?");
-    for (const who of [uid, ALL_USERS]) back.run(Math.ceil(n), at, who);
-  });
   const d = budgetDb(), today = day(), st = d.prepare("INSERT INTO speech_budget (day, user_id, credits) VALUES (?, ?, ?) ON CONFLICT(day, user_id) DO UPDATE SET credits = credits + excluded.credits");
   st.run(today, uid, Math.ceil(n));
   st.run(today, ALL_USERS, Math.ceil(n));
+  // Trừ ngay khi hãng nhận việc; đổi bản cắt việc trước khi có sản phẩm thì hoàn lại.
+  onCut(() => {
+    const back = db().prepare("UPDATE speech_budget SET credits = MAX(0, credits - ?) WHERE day = ? AND user_id = ?");
+    for (const who of [uid, ALL_USERS]) back.run(Math.ceil(n), today, who);
+  });
   // Báo một lần mỗi ngày trong nhật ký quản trị khi mức chung sắp hết.
   const lim = globalLimit(), now = spentToday();
   if (lim > 0 && now >= lim * ALERT_AT && alerted !== today) {
