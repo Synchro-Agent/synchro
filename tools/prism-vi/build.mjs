@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Dựng bản Obsidian Prism có tiếng Việt từ bản clone upstream: mỗi tệp = upstream + đúng phần chèn tiếng Việt (bản dịch
 // ở data/*.json và data/sidebar-vi.txt, chỗ chèn ở wiring.mjs) + một dòng ghi chú thay đổi ở đầu tệp mã (GPL-3.0 mục
 // 5a). Ba tệp bảng mới (ADDED) viết tay, cùng bố cục với bảng tiếng Thổ Nhĩ Kỳ tương ứng. NOTICE thêm mục liệt kê.

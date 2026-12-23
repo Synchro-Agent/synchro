@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Mã hội thoại của Levitate theo dạng mà Obsidian Prism đọc ở chủ nhà gốc. Prism nhận ra một hội thoại (thanh bên,
 // khung hội thoại, kho trạng thái, Home Studio, bản ghi mức dùng) bằng mã GUID 8-4-4-4-12 (GUID_RE của upstream) và bỏ
 // qua mọi mã khác. Phiên Levitate có mã số (mốc tạo phiên, mili giây), nên chủ nhà đưa cho Prism một GUID suy ra đúng

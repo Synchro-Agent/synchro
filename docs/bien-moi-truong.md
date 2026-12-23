@@ -17,9 +17,9 @@ Phần lớn biến chỉ để chỉnh trên máy yếu hay để kiểm thử.
 | `ADMIN_EMAILS` | email chủ dự án | Email quản trị viên, cách nhau bằng dấu phẩy. |
 | `OWNER_EMAILS` | email đầu của `ADMIN_EMAILS` | Chủ sở hữu: người duy nhất đổi được vai trò quản trị và hạn mức chung. |
 | `DATA_DIR` | `./data` | Thư mục cơ sở dữ liệu và tệp người dùng. |
-| `WS_AGENT_URL` | trống | Địa chỉ nội bộ của dịch vụ workspace (Levitate, chạy mã). Trống là tắt. `ops/setup.sh` tự đặt. |
-| `WS_AGENT_SECRET` | trống | Bí mật. Khóa chung giữa web và dịch vụ workspace. `ops/setup.sh` tự tạo. |
-| `DESKTOP_SECRET` | trống | Bí mật. Khóa ký kết nối của Synchro Desktop. `ops/setup.sh` tự tạo; thiếu thì Desktop không đăng nhập được. |
+| `WS_AGENT_URL` | trống | Địa chỉ nội bộ của dịch vụ workspace (Levitate, chạy mã). Trống là tắt. `ops/app-secrets.sh` tự đặt (trừ staging). |
+| `WS_AGENT_SECRET` | trống | Bí mật. Khóa chung giữa web và dịch vụ workspace. `ops/app-secrets.sh` tự tạo trước khi bản mới khởi động (trừ staging). |
+| `DESKTOP_SECRET` | trống | Bí mật. Khóa ký kết nối của Synchro Desktop. `ops/app-secrets.sh` tự tạo trước khi bản mới khởi động; thiếu thì Desktop không đăng nhập được. |
 
 ## An toàn
 

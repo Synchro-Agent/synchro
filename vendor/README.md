@@ -8,9 +8,9 @@ License: GPL-3.0-only, see `obsidian-prism/LICENSE`, `obsidian-prism/NOTICE` and
 `PRISM.sha256` lists the SHA-256 of every file; `tests/api/code-prism-vendor.test.mjs` checks them and, when an upstream
 clone is present, compares every file with it.
 
-## Vietnamese (the one modification)
+## Vietnamese (the one modification to the files)
 
-Approved by Synchro's owner on 2026-12-12: Vietnamese (vi) is added as a tenth interface language, the way upstream
+Since 2026-12-12 Vietnamese (vi) is added as a tenth interface language, the way upstream
 added Turkish. `tools/prism-vi/build.mjs` rebuilds every affected file from the upstream clone: upstream bytes plus
 inserted Vietnamese translations (`tools/prism-vi/data/`) and the lines that register "vi" next to "tr"
 (`tools/prism-vi/wiring.mjs`), plus one change-note line at the top of each source file (GPL-3.0 section 5a). Nothing

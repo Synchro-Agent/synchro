@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Phần `node:fs` mà omni-server.mjs của upstream dùng, đọc tệp trong workspace của phiên thay ổ đĩa của máy chủ
 // Synchro (xem server/prismhooks.mjs). Máy chủ (server/prismtransport.ts) quyết đường dẫn nào được đọc: chỉ thư mục
 // của phiên đang mở trong tab của chính người dùng; ngoài ra là lỗi như tệp không có. omni-server.mjs chỉ dùng

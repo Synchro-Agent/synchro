@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Chỗ sửa nhỏ cho các test vệ sinh của upstream khi chạy trên cây vendored có gói tiếng Việt: mỗi mục thay một đoạn
 // nguyên văn của test bằng đoạn mới, phải khớp đúng số lần đã ghi, nếu không bộ chạy dừng. Chỉ có bốn loại:
 //   - danh sách ngôn ngữ thêm "vi" (test vẫn kiểm đủ khóa, không lẫn chữ Hán, cho cả tiếng Việt);

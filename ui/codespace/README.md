@@ -13,8 +13,8 @@ terms in `NOTICE`). `public/code-space/PRISM.sha256` and `tests/api/code-space.t
 stays byte-identical. Synchro is not Obsidian Prism and is not endorsed by its author.
 
 Files:
-- `brand.ts`, `name.ts`: the space name (one constant, one translation key). Levitate has no logo: the top-right
-  switch, the sidebar header and the tab title show the name in text only.
+- `brand.ts`, `name.ts`: the space name, set by the host (`shared/spacename.ts`, `ui/spacename.ts`).
+  Levitate has no logo: the top-right switch, the sidebar header and the tab title show the name in text only.
 - `prismhost.ts`: the page end of the transport that replaces CDP: the Prism daemon (running on the server) delivers
   Prism's own payload into the tab, and the page forwards Prism's bindings back to it.
 - `hosttheme.ts`, `hostthemeboot.ts`, `hoststore.tsx`: the host's light / dark classes and the store shapes Prism reads,
@@ -55,6 +55,7 @@ Files:
 - `repo.tsx`: the GitHub repo button and branch chip in the header, and the one-line question dialog.
 - `settingsdialog.tsx`: the host's native Settings dialog. Prism mounts its own settings card under Appearance; the
   host draws nothing of Prism's.
+- `sourcerow.tsx`: the licence row in that dialog, with the link to this source.
 - `settings.tsx`: Synchro's own setting tabs in that dialog (sessions, permissions, browser, GitHub, editor, running
   code), built from the host's native controls that Prism's style.css skins inside the dialog (`.agy-card.divide-y`,
   `[data-slot=toggle-group]`, `.agy-field`), so they look like Prism's settings center. No editor font rows (Prism's

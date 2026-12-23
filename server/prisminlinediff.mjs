@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Mô-đun cầu thay inline-diff-service.mjs cho các mô-đun daemon upstream (xem server/prismhooks.mjs). Cùng các tên
 // xuất với bản upstream. readSafeInlineDiff không đọc tệp trên máy chủ: nó hỏi máy chủ Synchro chạy chính
 // readSafeInlineDiff của cây vendored trong máy của người dùng (workspace của phiên đang mở trong tab gọi binding),

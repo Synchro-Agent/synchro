@@ -1,7 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Tệp của Obsidian Prism trong public/code-space/prism/ phải giữ nguyên từng byte như bản gốc (GPL-3.0: không sửa mà
 // không ghi chú, README nói các tệp không bị sửa), đủ ba tệp pháp lý, và không có phần nào của Prism mà Synchro không
-// được mang theo (bộ cài, bộ chèn vào ứng dụng khác, tiến trình nền, công cụ). Ngoại lệ là gói tiếng Việt chủ sở hữu
-// duyệt: tệp nào có chèn tiếng Việt thì trùng byte với chính tệp đó ở cây máy chủ (vendor/obsidian-prism), nơi
+// được mang theo (bộ cài, bộ chèn vào ứng dụng khác, tiến trình nền, công cụ). Ngoại lệ là gói tiếng Việt Synchro
+// thêm: tệp nào có chèn tiếng Việt thì trùng byte với chính tệp đó ở cây máy chủ (vendor/obsidian-prism), nơi
 // tests/api/code-prism-vendor.test.mjs kiểm nó = upstream + đúng phần tiếng Việt.
 import fs from "node:fs";
 import path from "node:path";

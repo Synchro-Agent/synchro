@@ -1,4 +1,5 @@
 "use client";
+// SPDX-License-Identifier: GPL-3.0-only
 // Phần trang của đường truyền thay CDP (server/prismtransport.ts). Levitate là chủ nhà của Obsidian Prism: daemon của
 // Prism chạy nguyên văn ở máy chủ và nói chuyện với tab này như với một cửa sổ Antigravity qua Chrome DevTools
 // Protocol.

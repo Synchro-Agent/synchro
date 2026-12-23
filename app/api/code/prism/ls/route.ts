@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Dịch vụ hội thoại của chủ nhà mà Obsidian Prism đọc trên cây React của /code (ui/codespace/hoststore.tsx gọi tới
 // đây): POST { method, body } với method là một phương thức của đối tượng dịch vụ ở chủ nhà gốc. Trả về đúng hình
 // dạng chủ nhà gốc trả (server/prismls.ts). Chỉ đọc dữ liệu của chính tài khoản đang đăng nhập.

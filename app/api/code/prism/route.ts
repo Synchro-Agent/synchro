@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Đường truyền thay CDP giữa daemon Obsidian Prism (chạy nguyên văn trong máy chủ, server/prismtransport.ts) và một tab
 // /code. Lối vào của trang:
 //   GET  ?tab=&doc=&lang=&url=&title=  SSE của một tài liệu: "hello" { tab, ctx, bindings }, "ev" { id } (biểu thức

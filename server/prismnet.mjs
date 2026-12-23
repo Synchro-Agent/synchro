@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Mạng của tiến trình daemon Prism (server/prismdaemon.mjs).
 //
 // Trên PC, daemon dùng mạng của chính người dùng. Ở đây nó chạy trên máy chủ Synchro dùng chung, nên máy cấp mạng theo

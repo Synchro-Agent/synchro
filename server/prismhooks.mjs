@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Móc nạp mô-đun của tiến trình daemon Prism (server/prismdaemon.mjs đăng ký bằng module.register trước khi nạp
 // daemon upstream).
 //

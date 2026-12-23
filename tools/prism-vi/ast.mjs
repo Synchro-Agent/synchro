@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Đọc mã nguồn Prism thành cây cú pháp (acorn) để tìm đúng chỗ chèn tiếng Việt, không đoán bằng biểu thức chính quy.
 import { createRequire } from "node:module";
 

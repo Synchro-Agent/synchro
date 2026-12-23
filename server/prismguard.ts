@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Bước chặn trang theo tên máy của Obsidian Prism, và phép thay duy nhất Levitate làm trên đầu ra builder upstream.
 //
 // Biểu thức Prism tự từ chối mọi trang http(s) không phải 127.0.0.1 / localhost / [::1]: Ch1 ở hàm h() của vỏ tiêm

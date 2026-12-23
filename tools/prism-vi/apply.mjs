@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Chèn tiếng Việt (vi) làm ngôn ngữ thứ mười vào một tệp upstream: chỉ thêm, không xóa hay sửa byte nào của upstream.
 // Mảng 9 chuỗi thêm phần tử thứ mười; đối tượng {…, tr} thêm "vi: …" ngay sau tr (giá trị là biểu thức của en với chữ
 // thay bằng bản dịch, giữ kiểu ngoặc); chỉ số ngôn ngữ (tr: 8) thêm vi: 9; chuỗi 9 cột thêm "|<bản dịch>".
