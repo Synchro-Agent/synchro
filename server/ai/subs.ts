@@ -244,7 +244,8 @@ async function planModels(cli: Cli, u: UserRow, note = false) {
   // Gói của thành viên có thể có model mà gói của quản trị viên không có (GPT-6.3 Astra ở gói cao hơn): ghi vào sổ
   // model từ chính danh sách vừa đọc, không gọi thêm gì. Người mà sổ model tự đọc gói thì lượt dò ghi.
   if (!fresh && note && !plansReadBy(u.id)) {
-    try { notePlan(`${SUB_PREFIX}${cli}`, models, u.id); } catch (e) {
+    // Hết hạn mức thì hãng có thể bớt model trong danh sách: không kết luận là gói mất chúng.
+    try { notePlan(`${SUB_PREFIX}${cli}`, models, u.id, !planBlock(cli, u.id)); } catch (e) {
       console.error(`[models] ghi gói ${cli} của thành viên:`, (e as Error).message);
     }
   }

@@ -10,6 +10,7 @@ import { Markdown } from "./md";
 import type { OutFile } from "./llm";
 import { FILE_KIND as KIND, fileKind, fmtSize } from "./fileicon";
 import { ArtifactFrame, isDeck } from "./artifactui";
+import { toastBelow } from "./toastplace";
 import { Menu } from "./ui";
 import { ART_LABEL, type ArtType } from "../shared/artifacts";
 import { officeDoc, officeKind, type OfficeKind } from "./officeview";
@@ -81,7 +82,7 @@ export function FilePanel({ file, onClose, expanded, setExpanded, say, switcher 
   const unit = office === "pptx" ? "slide" : office === "pdf" || office === "docx" ? "trang" : office === "xlsx" || office === "csv" ? "trang tính" : "";
   return (
     <aside className={`art-panel fp ${expanded ? "full" : ""}`} aria-label={file.name}>
-      <header className="art-head">
+      <header className="art-head" ref={toastBelow}>
         <span className="out-badge" style={{ background: k.color }}>{k.label}</span>
         <div className="art-head-t"><b title={file.name} data-notr>{file.name}</b><span>{fileLabel(file)}{pages > 1 && unit ? ` · ${pages} ${tr(unit)}` : ""}</span></div>
         {switcher}

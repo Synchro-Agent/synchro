@@ -614,7 +614,10 @@ export function startCliUpdates() {
 
 // ---------------------------------------------------------------- cho Cài đặt → Providers
 export type CliView = { cli: Cli; name: string; installed: boolean; version: string | null; managed: boolean; prev: string | null; canRollback: boolean; probation: { ok: number; fail: number } | null; last: CliResult | null; bad: string[] };
-export async function cliUpdateView(): Promise<{ on: boolean; envOff: boolean; running: boolean; lastRun: number | null; nextAt: number | null; clis: CliView[] }> {
+/** early: lần cập nhật Claude Code sớm đang chờ và các model cần bản mới hơn (hẹn ở wantClaudeModels). */
+export type CliUpdateView = { on: boolean; envOff: boolean; running: boolean; lastRun: number | null; nextAt: number | null;
+  early: { at: number; models: string[] } | null; clis: CliView[] };
+export async function cliUpdateView(): Promise<CliUpdateView> {
   const s = state();
   const clis = await Promise.all(CLIS.map(async (cli): Promise<CliView> => {
     const c = s.clis[cli], cur = currentTarget(cli);
@@ -627,7 +630,8 @@ export async function cliUpdateView(): Promise<{ on: boolean; envOff: boolean; r
       last: c?.last ?? null, bad: liveBad(c),
     };
   }));
-  return { on: s.on, envOff: envOff(), running: !!mem.job, lastRun: s.lastRun, nextAt: s.on && !envOff() ? s.nextAt : null, clis };
+  const early = autoOn() && s.early?.want.length ? { at: s.early.at, models: s.early.want.map(claudeName) } : null;
+  return { on: s.on, envOff: envOff(), running: !!mem.job, lastRun: s.lastRun, nextAt: autoOn() ? s.nextAt : null, early, clis };
 }
 export function setAutoUpdate(on: boolean) {
   const s = state();

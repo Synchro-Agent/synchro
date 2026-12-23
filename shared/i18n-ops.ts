@@ -152,6 +152,7 @@ export const OPS_VI2EN: Record<string, string> = {
   "30 ngày: {n} lượt": "30 days: {n} call|30 days: {n} calls",
   "Chi phí 30 ngày: {cost}": "30-day cost: {cost}",
   "Khóa API · {n} lần gọi · vào {in} · ra {out} · ${pin} / ${pout} mỗi 1 triệu token": "API key · {n} call · {in} in · {out} out · ${pin} / ${pout} per 1M tokens|API key · {n} calls · {in} in · {out} out · ${pin} / ${pout} per 1M tokens",
+  "yêu cầu dài từ {from} token: ${in} / ${out}": "prompts from {from} tokens: ${in} / ${out}",
   "{used} trên {limit}": "{used} of {limit}",
   "{name} (lượt cũ, chưa ghi tên model)": "{name} (earlier calls, model not recorded)",
   "Gói {plan} · {n} lượt": "{plan} plan · {n} call|{plan} plan · {n} calls",

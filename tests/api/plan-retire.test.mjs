@@ -3,7 +3,9 @@
 // - vắng một hai lần, hay nhiều lần trong vài phút (bấm "Kiểm tra ngay" liên tục): giữ nguyên;
 // - đủ lần và đủ lâu: ngừng, có bản thay thế cùng dòng, hoặc cùng hãng khi cả dòng bị gỡ; người đã chọn tay được chuyển
 //   kèm báo;
-// - đăng nhập hỏng, đọc bằng tài khoản khác, danh sách mất quá nửa: không bao giờ làm ngừng;
+// - đăng nhập hỏng, đọc bằng tài khoản khác, danh sách mất quá nửa: không làm ngừng;
+// - gói của người khác còn model: không ngừng, hoặc dùng lại ngay, không báo là model mới;
+// - không ai thấy nữa suốt hai tuần: ngừng;
 // - hãng đưa lại thì dùng lại ngay.
 import { mkdtempSync } from "node:fs";
 import path from "node:path";
@@ -15,7 +17,7 @@ const ok = (c, n, x = "") => {
   c ? pass++ : fail++;
   console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(typeof x === "string" ? x : JSON.stringify(x)).slice(0, 600));
 };
-const { modelreg: G, "ui/models": UM } = await loadTs(["modelreg", "ui/models"]);
+const { modelreg: G, authstore: AS, "ui/models": UM } = await loadTs(["modelreg", "authstore", "ui/models"]);
 const L = (ids) => ids.map((id) => ({ id, name: id }));
 const row = (k) => G.listRegistry().find((m) => m.key === k);
 const H = 3_600_000, T0 = Date.now();
@@ -81,6 +83,74 @@ console.log("3. Không phải bằng chứng hãng gỡ");
   cx(IDS, 160);
   ok(row("sub-codex/gpt-5.6-luna").status === "active" && !G.replacements()["sub-codex/gpt-5.6-luna"],
     "hãng đưa lại: dùng lại ngay, hết mục thay thế");
+}
+
+console.log("4. Gói của một người nhỏ hơn không làm ngừng model của người khác");
+{
+  const P = "sub-codex", B = 200, k = (id) => row(`${P}/${id}`).status, D = 24;
+  const IDS = ["gpt-6.3-sol", "gpt-6.3-astra", "gpt-6-luna", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-sol"];
+  const cx = (ids, h, by = "admin-1") => read(ids, B + h, by, true, P);
+  const all = [...IDS, "gpt-5.6-terra", "gpt-5.6-luna", "gpt-5.6-sol"];
+  const warn = console.warn, warns = [];
+  console.warn = (...a) => warns.push(a.join(" "));
+  cx(all, 0);
+  for (const h of [1, 10, 20, 30]) cx(IDS.slice(0, 2), h, "admin-3");
+  ok(all.every((id) => k(id) === "active") && !warns.length,
+    "quản trị viên khác có gói nhỏ: giữ nguyên, không ghi là mất quá nửa", warns);
+  cx(all, 40);
+  const less = all.filter((x) => x !== "gpt-5.6-terra");
+  G.notePlan(P, L(all), "m1");
+  for (const h of [50, 60, 70, 80, 90]) { cx(less, h); if (h === 70) G.notePlan(P, L(all), "m1"); }
+  ok(k("gpt-5.6-terra") === "active", "gói quản trị viên bỏ một model, gói thành viên còn: không ngừng");
+  G.notePlan(P, L(less), "m1", false);
+  for (const h of [92, 94, 96]) cx(less, h);
+  G.notePlan(P, L(less), "m1");
+  for (const h of [100, 100.1, 100.2, 111]) cx(less, h);
+  ok(k("gpt-5.6-terra") === "active", "thành viên cũng vừa hết: chưa kết luận ngay");
+  const seen0 = row(`${P}/gpt-5.6-terra`).firstSeen, r = cx(less, 113);
+  ok(k("gpt-5.6-terra") === "retired" && r.gone.length === 1,
+    "mọi tài khoản từng có đều đã hết, thêm nửa ngày vẫn vắng: ngừng, không chờ hai tuần", r);
+  const news = G.notePlan(P, L(all), "m1"), t = row(`${P}/gpt-5.6-terra`);
+  ok(t.status === "active" && !news.length && t.firstSeen === seen0 && !G.replacements()[t.key],
+    "gói thành viên có lại: dùng lại, không báo là model mới, hết mục thay thế", [t, news]);
+
+  // Không đủ bằng chứng là mọi người đều hết: còn người chưa đọc lại, hoặc người cuối hết vì gói hạ bậc.
+  cx(all, 130);
+  const luna = all.filter((x) => x !== "gpt-5.6-luna");
+  for (const m of ["m1", "m2", "m3", "m4"]) G.notePlan(P, L(all), m);
+  cx(luna, 131);
+  for (const m of ["m1", "m2", "m3"]) G.notePlan(P, L(luna), m);
+  for (const h of [140, 150, 160, 170]) cx(luna, h);
+  ok(k("gpt-5.6-luna") === "active", "nhiều người từng có, một người chưa đọc lại: chưa ngừng");
+  const CL = ["opus", "sonnet", "haiku", "fable", "mythos"];
+  const cl = (n, h) => read(CL.slice(0, n), h, "admin-1", true, "sub-claude");
+  cl(5, 0);
+  G.notePlan("sub-claude", L(CL), "m5");
+  cl(4, 1);
+  G.notePlan("sub-claude", L(CL.slice(0, 1)), "m5");
+  for (const h of [10, 20, 30, 40]) cl(4, h);
+  ok(row("sub-claude/mythos").status === "active", "người cuối cùng mất quá nửa danh sách (gói hạ bậc): chưa ngừng");
+
+  warns.length = 0;
+  const T = 400 + 15 * D;
+  cx(all, T);
+  for (const h of [6, 12, 18, 24]) cx(IDS.slice(0, 2), T + h);
+  ok(warns.length === 1 && /7\/9/.test(warns[0]) && k("gpt-6-luna") === "active",
+    "chính gói này mất quá nửa: giữ nguyên, ghi nhật ký một lần", warns);
+  cx(IDS.slice(0, 2), T + 15 * D);
+  ok(k("gpt-6-luna") === "retired" && k(IDS[0]) === "active", "mất thật suốt hai tuần: ngừng, để ai chọn được chuyển");
+  console.warn = warn;
+
+  // Sổ cũ: chỉ nhớ người gần nhất thấy model, có model không rõ ai thấy.
+  G.syncListed("sub-grok", "xai", L(["grok-4.7", "grok-4.5", "grok-4.3", "grok-4.20"]), { plan: true });
+  AS.setSetting("models_plan_absent", JSON.stringify({ "sub-grok": { miss: {}, others: ["grok-4.20"],
+    seen: { "grok-4.7": "admin-1", "grok-4.5": "admin-1", "grok-4.20": "m1" } } }));
+  const gk = (ids, h) => read(ids, h, "admin-1", true, "sub-grok"), g = (id) => row(`sub-grok/${id}`).status;
+  for (const h of [0, 10, 20, 30]) gk(["grok-4.7", "grok-4.5"], h);
+  ok(g("grok-4.3") === "active" && g("grok-4.20") === "active",
+    "sổ cũ: model không rõ ai thấy, model của thành viên: không tính là vắng");
+  gk(["grok-4.7", "grok-4.5"], 15 * D);
+  ok(g("grok-4.3") === "retired" && g("grok-4.7") === "active", "vẫn không ai thấy sau hai tuần: ngừng");
 }
 console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);

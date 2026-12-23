@@ -1,6 +1,5 @@
-// Lần chạy lỗi của việc tự động trong Autopilot hiện lý do ngay trên dòng và nút "Chạy lại" trên dòng. Hàm thuần
-// + cấu trúc giao diện, không cần máy chủ.
-import fs from "node:fs";
+// Lần chạy lỗi của việc tự động trong Autopilot: lý do một dòng, khi nào có nút "Chạy lại". Hàm thuần, không cần máy
+// chủ.
 import { loadTs } from "../lib/ts.mjs";
 
 let pass = 0, fail = 0;
@@ -39,24 +38,8 @@ ok(T.isExpired(gone) && T.isExpired(goneOld) && !T.isExpired(failed), "kết qu�
 ok(!T.canRerun(gone, [gone], true), "kết quả quá cũ: không có nút Chạy lại");
 ok(Object.prototype.hasOwnProperty.call(D.VI2EN, T.TOO_OLD) && Object.prototype.hasOwnProperty.call(D.VI2EN, T.NO_REASON) && Object.prototype.hasOwnProperty.call(D.VI2EN, "Kết quả đã quá cũ, không còn lưu"), "có bản tiếng Anh cho câu hết hạn và câu không rõ lý do");
 
-console.log("3. Giao diện Autopilot");
-const ui = fs.readFileSync("ui/tasksui.tsx", "utf8");
-const row = ui.slice(ui.indexOf('<div className="tk-line">'), ui.indexOf("{open === x.run && !bkR.on && <ResultBody"));
-ok(row.length > 0 && /<span className="tk-why" data-notr>\{tr\("Lỗi"\)\}: \{failReason\(x\.error\)\}<\/span>/.test(row), "dòng lỗi hiện \"Lỗi: <lý do>\" ngay trên dòng", row.slice(0, 300));
-ok(/isExpired\(x\) \? tr\("Kết quả đã quá cũ, không còn lưu"\) : x\.status === "error"/.test(row), "dòng quá cũ: chữ thường, không chữ đỏ \"Lỗi\"");
-ok(/isExpired\(x\) \? <p className="tk-note">/.test(ui), "mở dòng quá cũ: ghi chú xám, không phải khung lỗi");
-const rowBtnEnd = row.indexOf("</button>\n");
-ok(rowBtnEnd > 0 && row.indexOf("tk-rerun") > rowBtnEnd, "nút Chạy lại nằm cạnh nút của dòng, không lồng trong nút", rowBtnEnd);
-ok(/canRerun\(x, all, byId\.has\(x\.task\)\)/.test(row) && /!bkR\.on && canRerun/.test(row), "nút theo canRerun, ẩn khi đang chọn hàng loạt");
-ok(/disabled=\{rerun === x\.run\}/.test(row) && /const rerunRow = async/.test(ui) && /finally \{ setRerun\(null\); \}/.test(ui), "bấm rồi thì khóa nút tới khi máy chủ nhận lệnh");
-ok(/className="sk-err tk-err"/.test(ui) && /tr\("Chi tiết kỹ thuật"\)/.test(ui), "mở ra: câu đọc được, lỗi thô trong \"Chi tiết kỹ thuật\"");
+console.log("3. Chữ trên giao diện (cách hiện trên dòng và phần mở ra: tests/ui/autopilot-offline.mjs)");
 for (const s of ["Lỗi", "Chạy lại", "Chi tiết kỹ thuật"]) ok(Object.prototype.hasOwnProperty.call(D.VI2EN, s), `có bản tiếng Anh: ${s}`);
-// Luật tk- của trang Tác vụ có thể nằm ở globals.css hay ở skills.css (tệp tải cùng màn Tác vụ, B5 bước 10: tools/css-move.mjs).
-const css = fs.readFileSync("app/_shell/globals.css", "utf8") + "\n" + fs.readFileSync("ui/styles/skills.css", "utf8");
-ok(/\.tk-why\{color:var\(--ds-bad\)\}/.test(css) && !/\.tk-why\{[^}]*--danger/.test(css), "lý do lỗi dùng --ds-bad (đổi màu theo nền tối), không dùng biến --danger không tồn tại");
-ok(/\.tk-line\{display:flex/.test(css) && /\.tk-line>\.tk-row\{flex:1;min-width:0\}/.test(css), "dòng và nút cùng hàng, chữ dài không đẩy nút ra ngoài");
-ok(/@media \(max-width:640px\)\{[^@]*\.tk-row \.tk-chip\{display:none\}/.test(css) && /@media \(max-width:640px\)\{[^@]*\.tk-rerun\.btn\.sm>span:not\(\.art-spin\)\{display:none\}/.test(css), "điện thoại: nút chỉ còn biểu tượng, không chiếm chỗ của tên việc");
-ok(/@media \(pointer:coarse\)\{\s*\.tk-rerun\.btn\.sm\{min-width:44px;min-height:44px\}/.test(css), "màn cảm ứng: nút Chạy lại trên dòng vùng bấm 44×44");
 
 console.log(`\n${pass}/${pass + fail} đạt`);
 process.exit(fail ? 1 : 0);

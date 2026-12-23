@@ -825,6 +825,7 @@ Object.assign(VI2EN, {
   "Song song": "Side by side", "Mã thay đổi": "Code changes", "đang xem": "viewing", "Hai phiên bản giống hệt nhau": "The two versions are identical",
   "Sửa artifact": "Edit artifact", "chỉ thay đổi đúng phần tử tôi chỉ vào, giữ nguyên mọi phần khác.": "change only the element I pointed at and keep everything else.",
   "Bấm vào phần muốn sửa trong khung xem trước": "Click the part you want to change in the preview", "Thoát": "Exit", "Muốn sửa gì ở phần này?": "What should change here?", "Sửa phần này": "Edit this part",
+  "Chờ trả lời xong rồi sửa": "Edit once the reply finishes",
 });
 // Văn bản hành chính
 Object.assign(VI2EN, { "Văn bản hành chính": "Official document", "Văn bản chưa đúng định dạng": "The document is not in the right format" });
@@ -1968,6 +1969,7 @@ Object.assign(VI2EN, { "Ẩn/hiện bảng phiên": "Show or hide the session pa
 Object.assign(VI2EN, {
   "Tìm lệnh, đoạn chat, skill…": "Search commands, chats, skills…", "Tìm kiếm…": "Search…",
   "Nhắn thêm vào việc đang làm…": "Add to the current task…", "Đang tải danh sách model…": "Loading models…",
+  "npm không trả lời": "npm did not respond",
   "Địa chỉ ảnh không hợp lệ.": "Invalid image address.", "Không tải được ảnh.": "Couldn't load the image.", "Thư mục giữ lại không hợp lệ.": "Invalid kept folder.", "Viết tin nhắn… gõ @ để chọn tệp": "Write a message… type @ to pick files", "Viết tin nhắn…": "Write a message…",
 });
 

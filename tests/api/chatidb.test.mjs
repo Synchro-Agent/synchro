@@ -858,5 +858,69 @@ console.log("20. Hai thẻ ghi cùng đoạn chat: tin vừa sửa đi không s�
   t1.close(); t2.close();
 }
 
+console.log("21. Thẻ chưa thấy lần sửa ghi sau: tin đã bỏ không quay lại");
+{
+  globalThis.localStorage = new Store();
+  const f = fakeIDB();
+  const t1 = await D.openChatStore("TX", { idb: f }), t2 = await D.openChatStore("TX", { idb: f });
+  const s1 = new D.ChatSaver(t1), s2 = new D.ChatSaver(t2);
+  const t0 = Date.now() - 1000, late = Date.now() + 60_000;
+  const m = (role, text, time, x = {}) => ({ role, text, time, ...(role === "ai" ? { done: true } : {}), ...x });
+  const head = [m("user", "gốc", t0), m("ai", "đáp gốc", t0 + 1)];
+  const old = [m("user", "X", t0 + 2), m("ai", "đáp X", t0 + 3)];
+  const make = (...msgs) => ({ id: 7, title: "T", msgs: [...head, ...msgs] });
+  const kept = async () => JSON.parse((await t1.bodies([7])).get(7));
+  const users = async () => (await kept()).msgs.filter((x) => x.role === "user").map((x) => x.text).join("|");
+  const cut = () => Object.keys(f.dump("synchro-chats:TX", "idx")[0].cut ?? {}).map((k) => Number(k) - t0).join();
+  await s1.save([make(...old)]);
+  await t2.loadIndex();
+  s2.base([make(...old)]);
+  await s1.save([make(m("user", "X sửa", t0 + 4), m("ai", "đáp", t0 + 5))]);
+  ok(cut() === "2", "sửa tin: chỉ mục nhớ tin đã bỏ", cut());
+  await t1.write({ idx: [{ id: 7, title: "Tên mới", upd: 1 }] });
+  ok(cut() === "2", "đổi tên (chỉ ghi chỉ mục) không làm quên tin đã bỏ", cut());
+  const r = await s2.save([{ ...make(...old, m("user", "Z", t0 + 6), m("ai", "đáp Z", t0 + 7)),
+    compact: { upto: 4, text: "tóm tắt gốc và X" } }]);
+  ok((await users()) === "gốc|X sửa|Z" && r.merged?.length === 1,
+    "thẻ kia gửi thêm: giữ tin mới, tin đã sửa không quay lại", await users());
+  ok(!(await kept()).compact, "bản tóm tắt có kể tin đã bỏ thì không giữ", (await kept()).compact);
+  // Đang chạy lại chính tin đã bỏ: để yên tới khi chạy xong.
+  const again = [m("user", "X", t0 + 2), m("ai", "", t0 + 8, { run: "r-1", done: false })];
+  await s2.save([make(...again)]);
+  ok((await users()).endsWith("|X") && cut().split(",").includes("2"),
+    "tin đã bỏ đang được chạy lại: chưa đụng tới, vẫn nhớ là đã bỏ", [await users(), cut()]);
+  await s2.save([make(again[0], m("ai", "đáp lại", t0 + 9))]);
+  ok(!(await users()).split("|").includes("X"), "chạy xong thì bỏ", await users());
+  // Người dùng cho chạy lại tin đã bỏ SAU lúc bỏ: câu trả lời đó vừa được hỏi, thành một lượt mới chứ không mất.
+  const next = m("ai", "đáp lần nữa", late + 5, { dur: 5 });
+  const t3 = await D.openChatStore("TX", { idb: f }), s3 = new D.ChatSaver(t3);
+  await t3.loadIndex();
+  s3.base([make(...old)]);
+  await s2.save([{ ...(await kept()), title: "Tên khác" }]);
+  const w = await s3.save([make(again[0], next)]);
+  t3.close();
+  ok((await users()) === "gốc|X" && (await kept()).msgs.at(-1).text === "đáp lần nữa" && w.merged?.length === 1,
+    "chạy lại sau lúc bỏ: giữ thành lượt mới", await users());
+  ok((await kept()).msgs.at(-2).time === late && cut().split(",").includes("2"),
+    "… lượt mới có giờ mới, lần bỏ vẫn chỉ nói về bản cũ", [(await kept()).msgs.at(-2).time - t0, cut()]);
+  const same = C.serialChat(make(...old));
+  ok(K.renewCut(same, { [t0 + 2]: late }).s === same && K.renewCut(same, undefined).s === same
+    && K.renewCut(C.serialChat(make(again[0], next)), { [t0 + 2]: t0 + 5 }, [String(t0 + 2)]).old.length === 0,
+    "bản cũ còn sót, chưa từng bỏ, hay vừa hoàn tác: để nguyên");
+  // Tin vừa gõ thêm vào lượt đã bỏ (nhắn giữa lượt, sau lúc bỏ) là chữ mới của người dùng.
+  const body = C.serialChat(make(...old, m("user", "thêm ý này", late, { steer: true, seq: 1 })));
+  const at = { [t0 + 2]: Date.now() };
+  ok(!K.staleTurns(body, at).length && K.staleTurns(C.serialChat(make(...old)), at).join() === String(t0 + 2),
+    "lượt có tin nhắn thêm sau lúc bỏ thì giữ", K.staleTurns(body, at));
+  // Hoàn tác ở thẻ đã sửa, trong lúc thẻ kia đã ghi: tin quay lại và thôi bị coi là đã bỏ.
+  await s1.save([make(...old)]);
+  ok((await users()).split("|").includes("X") && !cut().split(",").includes("2"),
+    "hoàn tác: tin quay lại, chỉ mục quên lần bỏ", [await users(), cut()]);
+  const many = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [String(i), i]));
+  const left = Object.keys(K.cutAfter(many, ["mới"], C.serialChat(make()), false));
+  ok(left.length === 40 && left.includes("mới") && !left.includes("0"), "chỉ nhớ 40 tin bỏ gần nhất", left.length);
+  t1.close(); t2.close();
+}
+
 console.log(`\n${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);

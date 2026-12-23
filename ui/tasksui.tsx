@@ -492,7 +492,7 @@ function ResultBody({ x, task, say, onOpenChat, onRetry, reload, onStop }: BodyP
           ? <span data-notr>{tr(lastStep.text)}</span>
           : <span>{tr("Synchro đang chạy việc này trên máy chủ")}</span>}</div>
         : isExpired(x) ? <p className="tk-note"><I.Clock size={13} /><span>{tr(TOO_OLD)}</span></p>
-        : x.error ? ((e) => <div className="sk-err tk-err"><span data-notr>{tr(e.text)}</span>{e.detail && <details><summary>{tr("Chi tiết kỹ thuật")}</summary><code data-notr>{e.detail}</code></details>}</div>)(failInfo(x.error, foreign))
+        : x.status === "error" || x.error ? ((e) => <div className="sk-err tk-err"><span data-notr>{tr(e.text)}</span>{e.detail && <details><summary>{tr("Chi tiết kỹ thuật")}</summary><code data-notr>{e.detail}</code></details>}</div>)(failInfo(x.error, foreign))
         : <>
           {x.status === "stopped"
             && <p className="tk-note"><I.Stop size={13} /><span>{tr("Bạn đã dừng việc này.")}</span></p>}
@@ -649,6 +649,8 @@ export function AutopilotPage({ say, onOpenChat }: { say: (m: string) => void; m
   // Chọn hàng loạt: kết quả (đã đọc / chưa đọc / gỡ khỏi Autopilot) và việc tự động (chạy ngay, bật / tắt lịch, xóa).
   const live = (x: Item) => x.status === "running" || x.status === "waiting";
   const bkR = useBulk(shown, (x) => x.run);
+  // Dòng đang mở: lý do lỗi và nút Chạy lại nằm ở phần mở ra, dòng không lặp lại chúng.
+  const unfolded = (x: Item) => open === x.run && !bkR.on;
   const bkJ = useBulk(tasks ?? [], (t) => t.id);
   const resActs: BulkAct<Item>[] = [
     { id: "read", label: tr("Đánh dấu đã đọc"), icon: <I.Check size={14} />, when: (l) => l.some((x) => !x.read && !live(x)), run: (l) => read(l.filter((x) => !live(x)).map((x) => x.run)) },
@@ -748,16 +750,18 @@ export function AutopilotPage({ say, onOpenChat }: { say: (m: string) => void; m
                 <button className="tk-row" onClick={() => toggle(x)} aria-expanded={open === x.run}>
                   {bkR.on ? <BulkCheck on={bkR.has(x)} /> : <span className={`tk-dot ${x.status}`} />}
                   <span className="tk-t"><b data-notr>{noticeText(x, x.title)}</b><em>{x.status === "stopped" ? tr("Đã dừng")
-                    : x.status === "running" ? tr("Đang chạy trên máy chủ…") : x.status === "waiting" ? tr("Đang chờ Chrome của bạn kết nối") : isExpired(x) ? tr("Kết quả đã quá cũ, không còn lưu") : x.status === "error" ? <span className="tk-why" data-notr>{tr("Lỗi")}: {failReason(x.error)}</span> : ((t) => (t ? <span data-notr>{t}</span> : tr("Xong")))(excerpt(noticeText(x, x.text)))}</em></span>
+                    : x.status === "running" ? tr("Đang chạy trên máy chủ…") : x.status === "waiting" ? tr("Đang chờ Chrome của bạn kết nối") : isExpired(x) ? tr("Kết quả đã quá cũ, không còn lưu") : x.status === "error"
+                      ? <span className="tk-why" data-notr>{tr("Lỗi")}{unfolded(x) ? "" : `: ${failReason(x.error)}`}</span>
+                      : ((t) => (t ? <span data-notr>{t}</span> : tr("Xong")))(excerpt(noticeText(x, x.text)))}</em></span>
                   {(x.proposals ?? 0) > 0 && <span className="tk-chip warn">{x.proposals} {tr("đề xuất")}</span>}
                   {x.kind === "action" && <span className="tk-chip">{tr("Đã duyệt")}</span>}
                   <span className="tk-when">{when(x.at).split(" ·")[0]}</span>
                 </button>
-                {!bkR.on && canRerun(x, all, byId.has(x.task)) && <button type="button" className="btn sm tk-rerun" disabled={rerun === x.run} aria-busy={rerun === x.run} onClick={() => rerunRow(x)} aria-label={`${tr("Chạy lại")}: ${x.title}`} data-tip="Chạy lại">
+                {!bkR.on && !unfolded(x) && canRerun(x, all, byId.has(x.task)) && <button type="button" className="btn sm tk-rerun" disabled={rerun === x.run} aria-busy={rerun === x.run} onClick={() => rerunRow(x)} aria-label={`${tr("Chạy lại")}: ${x.title}`} data-tip="Chạy lại">
                   {rerun === x.run ? <Spinner className="art-spin sm" />
                     : <I.Retry size={13} />}<span>{tr("Chạy lại")}</span></button>}
                 </div>
-                {open === x.run && !bkR.on && <ResultBody x={x} task={byId.get(x.task)} say={say}
+                {unfolded(x) && <ResultBody x={x} task={byId.get(x.task)} say={say}
                   onOpenChat={onOpenChat} onRetry={runNow} reload={load} onStop={stop} />}
               </div>
             ))}</div>

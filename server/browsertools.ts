@@ -8,6 +8,7 @@
 // Dùng ở khung chat (chatengine.ts) và ở Synchro Code (agentcore.ts, mặc định trình duyệt của workspace).
 import "server-only";
 import { AuthError } from "./authstore";
+import { fitShot } from "./ai/claudeimages";
 import { needsRenderEscalation } from "./ai/webescalate";
 import { processFile, storedFile } from "./fileproc";
 import { mimeOf, readOutput } from "./outputs";
@@ -230,7 +231,23 @@ export type BrowserCtx = {
   def?: BrowserTarget; target?: BrowserTarget; used?: boolean; synchro?: boolean; user?: boolean; turn?: string;
   scope?: string; cookies?: "keep" | "until-stop" | "session"; files?: () => Promise<ChatFile[]>; signin?: string;
   pageKnown?: boolean; moved?: boolean; surface?: Lane;
+  /** Tỉ lệ của ảnh chụp Chrome gần nhất so với trang (cửa sổ rất rộng thì ảnh được thu nhỏ); chưa chụp là 1. */
+  shot?: number;
 };
+
+/** Tọa độ model đọc trên ảnh chụp → điểm trên trang: bấm, rê, cuộn, hai đầu kéo thả, từng bước trong lô. */
+function onPage(a: R, k: number): R {
+  const out = { ...a };
+  for (const p of ["x", "y", "to_x", "to_y"]) {
+    const n = out[p] == null || out[p] === "" ? NaN : Number(out[p]);
+    if (Number.isFinite(n)) out[p] = Math.round(n / k);
+  }
+  for (const p of ["from", "to"]) if (out[p] && typeof out[p] === "object") out[p] = onPage(out[p] as R, k);
+  if (Array.isArray(out.actions)) {
+    out.actions = out.actions.map((x) => (x && typeof x === "object" ? onPage(x as R, k) : x));
+  }
+  return out;
+}
 
 /** Tệp của đoạn chat cho browser_upload: tệp người dùng đính kèm (ảnh, PDF giữ nguyên trong tin nhắn; tệp khác lấy bản gốc theo id trong <file … id>)
  *  và tệp Synchro tạo ra (outs của lượt, liên kết /api/outputs/… trong các câu trả lời trước). Tệp mới hơn đứng trước khi trùng tên. */
@@ -400,8 +417,11 @@ export async function runBrowserTool(u: string, name: string, input: R, ctx?: Br
     // Người dùng bấm Tạm dừng trên Chrome: tiện ích giữ thao tác tối đa 60 giây rồi trả { paused } (thao tác chưa chạy) — hỏi lại,
     // tối đa 15 phút; quá thì báo model.
     const t0 = Date.now();
+    // Chỉ Chrome của người dùng: trình duyệt của Synchro không rộng quá 2560 px (workspace/browser-core.mjs) nên ảnh
+    // chụp của nó luôn đúng cỡ trang.
+    const sent = target === "user" && ctx?.shot && ctx.shot !== 1 ? onPage(args, ctx.shot) : args;
     const mine = () => wsAgent<R>("/ext", {
-      u, op: "call", a: { ...args, action }, turn, timeout: ms - 5_000,
+      u, op: "call", a: { ...sent, action }, turn, timeout: ms - 5_000,
       ...(ctx?.surface ? { s: ctx.surface } : {}),
     }, ms);
     let r = target === "user"
@@ -414,6 +434,15 @@ export async function runBrowserTool(u: string, name: string, input: R, ctx?: Br
     }
     if (r?.paused === true) return { content: "Người dùng đã tạm dừng Synchro trên Chrome hơn 15 phút nên thao tác này chưa chạy. Hỏi người dùng có muốn làm tiếp không.", is_error: true, summary: "Đang tạm dừng trên Chrome" };
     if (name === "browser_downloads" && typeof r.data === "string") return await downloaded(r, u);
+    if (target === "user" && ctx && action === "screenshot" && typeof r.image === "string") {
+      const f = await fitShot(r.image);
+      ctx.shot = f.k;
+      if (f.k !== 1) {
+        const note = `Trang rộng ${f.page} px, ảnh thu nhỏ còn ${f.size}: x, y vẫn lấy theo ảnh, Synchro tự đổi ra vị trí `
+          + "thật.";
+        r = { ...r, image: f.data, note: [r.note, note].filter(Boolean).join(" ") };
+      }
+    }
     if (target === "synchro") {
       const at = pageOf(r), svc = signInService(at);
       const moved = !!ctx?.moved;
