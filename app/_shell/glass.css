@@ -176,7 +176,7 @@ html body .modal>*{animation:none}
 html body :is(.modal,.toast){--sy-dy:12px;animation-duration:var(--sy-dur-pop)}
 /* Menu mở xuống dưới nút: nổi từ trên xuống. */
 :is(.menu:is(.down,.dd-pop,.pub-menu,.art-dl-menu,.prod-menu,.tpk-pop),.bp-menu,
-  .pj-compose :is(.model-menu,.plus-menu)){--sy-dy:-6px}
+  .pj-compose .model-menu){--sy-dy:-6px}
 
 /* ---- segmented control: sliding thumb ---- */
 .seg{position:relative;isolation:auto}

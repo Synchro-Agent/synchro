@@ -1,4 +1,4 @@
-import { AuthError, handle, requireUser, sameOrigin } from "../../../server/authstore";
+import { AuthError, bodyOf, handle, requireUser, sameOrigin } from "../../../server/authstore";
 import { answer } from "../../../server/approvals";
 
 export const runtime = "nodejs";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const POST = handle(async (req) => {
   sameOrigin(req);
   const { user } = requireUser(req);
-  const b = (await req.json().catch(() => ({}))) as { id?: unknown; ok?: unknown; always?: unknown; chat?: unknown; note?: unknown; input?: unknown };
+  const b = (await bodyOf(req)) as { id?: unknown; ok?: unknown; always?: unknown; chat?: unknown; note?: unknown; input?: unknown };
   if (typeof b.id !== "string" || !b.id) throw new AuthError("Thiếu câu hỏi.", 400);
   // input: tham số người dùng sửa trước khi cho phép (công cụ connector). Máy chủ kiểm tra lại theo schema của công cụ; sai thì 400, câu hỏi vẫn chờ.
   const r = answer(user.id, b.id, { ok: b.ok === true, always: b.always === true, chat: b.chat === true, note: typeof b.note === "string" ? b.note : "", ...(b.input !== undefined ? { input: b.input as Record<string, unknown> } : {}) });

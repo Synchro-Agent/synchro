@@ -1,4 +1,7 @@
-import { checkEmailChange, checkVerifyLink, confirmEmailChange, confirmVerify, denyVerify, handle, requireUser, resendVerify, sameOrigin } from "../../../../server/authstore";
+import {
+  bodyOf, checkEmailChange, checkVerifyLink, confirmEmailChange, confirmVerify, denyVerify, handle, requireUser,
+  resendVerify, sameOrigin,
+} from "../../../../server/authstore";
 import { purgeUser } from "../../../../server/purge";
 
 export const runtime = "nodejs";
@@ -7,7 +10,7 @@ export const runtime = "nodejs";
 // { token, action: "check" | "confirm" | "deny" }: trang /verify (không cần đăng nhập: có đường dẫn trong thư nghĩa là có hộp thư).
 export const POST = handle(async (req) => {
   sameOrigin(req);
-  const { token, action, resend, lang } = await req.json();
+  const { token, action, resend, lang } = await bodyOf(req);
   if (resend === true) { resendVerify(req, requireUser(req).user, lang); return Response.json({ ok: true }); }
   // Đổi email: đường dẫn gửi tới địa chỉ mới, cũng không cần đăng nhập (có hộp thư nghĩa là có địa chỉ đó).
   if (action === "change-check") return Response.json({ ok: true, ...checkEmailChange(req, token) });

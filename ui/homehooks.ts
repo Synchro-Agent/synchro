@@ -246,6 +246,7 @@ export function useDragDrop(
       const fl = Array.from(e.dataTransfer?.files ?? []);
       if (!fl.length) return;
       const r = attachFiles(live.current.files, fl, say);
+      if (!r.keys.length) return;
       live.current.setFiles((o) => addKeys(o, r.keys, say));
       live.current.closeUpload();
       say(r.note ?? `Đã thêm ${fl.length} tệp`);

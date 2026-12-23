@@ -8,7 +8,10 @@ export type AskKind = "edit" | "bash" | "site" | "connector";
 // conn, about, destructive: chỉ với công cụ connector (hiện logo, mô tả công cụ, cảnh báo xóa dữ liệu trên thẻ).
 // schema: schema tham số của công cụ connector (khi đủ nhỏ) để thẻ duyệt kiểm tra ngay lúc người dùng sửa tham số.
 // cx: lời gọi Composio nói bằng thao tác thật (ứng dụng, tài khoản, thao tác, tham số chính; strict: chỉ cho phép một lần).
-export type Ask = { id: string; kind: AskKind; tool: string; title: string; detail: string; host?: string; key: string; conn?: { name: string; logo?: string; color?: string; icon?: string }; about?: string; until?: number; destructive?: boolean; schema?: unknown; cx?: CxCard };
+export type Ask = { id: string; kind: AskKind; tool: string; title: string; detail: string; host?: string; key: string; conn?: { name: string; logo?: string; color?: string; icon?: string }; about?: string; until?: number; destructive?: boolean; schema?: unknown;
+  cx?: CxCard;
+  /** Chỉ cho phép được một lần: thẻ không có Luôn cho phép. */
+  once?: boolean };
 
 // Từ server/agentcore.ts.
 export type PlanItem = { content: string; status: "pending" | "in_progress" | "completed" };

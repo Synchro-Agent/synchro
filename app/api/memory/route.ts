@@ -1,4 +1,4 @@
-import { handle, requireUser, sameOrigin } from "../../../server/authstore";
+import { bodyOf, handle, requireUser, sameOrigin } from "../../../server/authstore";
 import { addMemory, clearMemory, deleteMemory, listMemory, memCfg, setMemCfg } from "../../../server/memory";
 
 export const runtime = "nodejs";
@@ -13,7 +13,7 @@ export const POST = handle(async (req) => {
   sameOrigin(req);
   const { user } = requireUser(req);
   type Body = { items?: unknown; text?: unknown; cfg?: { sens?: unknown; autoIns?: unknown } };
-  const b = (await req.json().catch(() => ({}))) as Body;
+  const b = (await bodyOf(req)) as Body;
   // gen (học từ đoạn chat) không còn đổi được: luôn bật.
   if (b.cfg) {
     setMemCfg(user.id, {

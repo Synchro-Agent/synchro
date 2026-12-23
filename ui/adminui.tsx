@@ -159,13 +159,22 @@ function EffortLimits({ catalog, models, value, onChange }: { catalog: ProviderI
 // allowed giữ cả mã connector danh mục cũ người dùng đã thêm trước đây: tắt Composio khi đang "tất cả" thì vẫn cho các connector cũ đó như trước.
 function ConnPolicyEditor({ value, onChange, Toggle }: { value: ConnPolicy; onChange: (v: ConnPolicy) => void; Toggle: ToggleT }) {
   const all = value.allowed.includes(ALL);
-  const cx = all || value.allowed.includes(COMPOSIO);
+  const cx = all || value.allowed.includes(COMPOSIO), zap = all || value.allowed.includes("zapier");
   const setCx = (v: boolean) => onChange({ ...value, allowed: v ? [...value.allowed.filter((x) => x !== COMPOSIO), COMPOSIO] : all ? DIRECTORY.map((d) => d.id) : value.allowed.filter((x) => x !== COMPOSIO) });
+  const setZap = (v: boolean) => {
+    const rest = (all ? [COMPOSIO, ...DIRECTORY.map((d) => d.id)] : value.allowed).filter((x) => x !== "zapier");
+    onChange({ ...value, allowed: v ? [...rest, "zapier"] : rest });
+  };
   return (
     <>
       <div className="adm-perm-row" style={{ borderTop: 0, paddingTop: 0 }}>
         <div><div className="t">Composio</div><div className="d">Each person links their own Composio account to use Gmail, Slack, GitHub, Notion and 1000+ other apps in chat.</div></div>
         <Toggle on={cx} label="Composio" set={setCx} />
+      </div>
+      <div className="adm-perm-row">
+        <div><div className="t" data-notr>Zapier</div>
+          <div className="d">Each person links their own Zapier account as a second way to reach their apps.</div></div>
+        <Toggle on={zap} label="Zapier" set={setZap} />
       </div>
       <div className="adm-perm-row">
         <div><div className="t">Custom connectors</div><div className="d">Add any remote MCP server by URL.</div></div>
@@ -357,7 +366,7 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
       <div className="row">
         <div><div className="t">Require a verified email</div><div className="d">
           New accounts that sign up with a password must confirm their email before using uploads, connectors,
-          Autopilot, voice and Synchro Code. Chat always works. Turn this off if email is failing. Accounts from before
+          voice and Levitate. Chat always works. Turn this off if email is failing. Accounts from before
           this setting aren&apos;t affected.
         </div></div>
         <Toggle on={d.settings.verifyGate !== false} label="Require a verified email" set={(v) => act(() => call("PATCH", "/api/admin/settings", { verifyGate: v }), "Saved")} />

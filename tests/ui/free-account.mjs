@@ -31,6 +31,62 @@ const parts = (msg = "") => ({
 const complete = (msg) => Object.values(parts(msg)).every(Boolean);
 const LIMIT = /hạn mức|giới hạn|limit/i;
 
+// T0: đúng tài khoản vừa đăng ký, chưa bấm liên kết trong thư, cổng xác minh bật như máy thật. Phần đang khóa vẫn hiện
+// kèm cách mở, mở thẳng /code hay #v=speech thì nói lý do, máy chủ từ chối cũng nói xác minh email chứ không đổ cho
+// quản trị viên; bấm liên kết xong là dùng được ngay. Chỉ chạy phần này: node tests/ui/free-account.mjs T0
+async function beforeVerify() {
+  console.log("T0. Vừa đăng ký, chưa xác minh email");
+  const n = await tempUser(B, "free-new", { fullPerms: false });
+  const ASK = "Xác minh email để dùng", VERIFY = /xác minh email/i;
+  let c = null;
+  try {
+    await n.admin("PATCH", "/api/admin/settings", { verifyGate: true });
+    const ws = (await n.api("GET", "/api/ws")).j ?? {}, up = await n.api("GET", "/api/files/thumb?id=x");
+    ok(VERIFY.test(ws.reason ?? "") && !/quản trị viên/i.test(ws.reason), "workspace: máy chủ nói xác minh email", ws);
+    ok(up.s === 403 && VERIFY.test(up.j?.error ?? ""), "tệp: máy chủ nói xác minh email", up);
+    c = await openChrome({ base: B, port: Number(process.env.CDP_PORT ?? 9371), name: "free-new", shots: process.env.SHOTS });
+    const [name, ...value] = n.cookie.split("=");
+    await c.P("Network.setCookie", { name, value: value.join("="), url: B, httpOnly: true });
+    await c.P("Page.addScriptToEvaluateOnNewDocument", {
+      source: `try { localStorage.setItem("p:uilang", '"vi"') } catch {}`,
+    });
+    const dialog = () => c.until(`document.querySelector("[role=alertdialog]")?.innerText.includes("${ASK}")`, 20_000);
+    await c.P("Page.navigate", { url: B });
+    const locked = (q) => c.until(`document.querySelector('${q}')?.title === "${ASK}"`, 40_000);
+    ok(await locked('[data-nav="speech"]') && await locked('[data-wb="code"]'), "Speech và Levitate còn đó, có ổ khóa");
+    await c.shot("t0-khoa");
+    await c.ev(`document.querySelector('[data-nav="speech"]').click(); 1`);
+    ok(await dialog(), "bấm Speech: mời xác minh");
+    await c.ev(`[...document.querySelectorAll("[role=alertdialog] button")].at(-1).click(); 1`);
+    ok(await c.until(`/Đã gửi\\. Hãy xem hộp thư|Chưa gửi được/.test(document.body.innerText)`, 10_000), "gửi lại thư: có kết quả");
+    for (const p of ["/code", "/#v=speech"]) {
+      await c.P("Page.navigate", { url: "about:blank" });
+      await c.P("Page.navigate", { url: B + p });
+      ok(await dialog() && await c.ev(`location.pathname === "/"`), `mở thẳng ${p}: nói phải xác minh`, await c.ev("location.href"));
+    }
+    const row = (await n.admin("GET", "/api/admin")).j?.users?.find((x) => x.email === n.email);
+    await n.admin("PATCH", `/api/admin/users/${row.id}`, { action: "mark_verified" });
+    await c.P("Page.navigate", { url: "about:blank" });
+    await c.P("Page.navigate", { url: `${B}/#v=speech` });
+    ok(await c.until(`!!document.querySelector(".sp-home, .sp-card") && !document.querySelector(".nav-lock")`, 40_000),
+      "xác minh xong: Speech mở được, không còn ổ khóa");
+    await c.shot("t0-xong");
+    ok(!c.logs.length, "trang không có lỗi script", c.logs);
+  } catch (e) {
+    ok(false, "T0 không lỗi giữa chừng", String(e?.stack ?? e));
+  } finally {
+    // Bản giả lập tắt cổng xác minh cho các bộ kiểm khác: trả lại như cũ.
+    await n.admin("PATCH", "/api/admin/settings", { verifyGate: false });
+    c?.close();
+    await n.remove();
+  }
+}
+await beforeVerify();
+if (process.argv.includes("T0")) {
+  console.log(`\n${pass}/${pass + fail} đạt`);
+  process.exit(fail ? 1 : 0);
+}
+
 // Như tài khoản miễn phí thật: quyền mặc định của thành viên mới (default_perms của máy chủ, KHÔNG cấp thêm model / tính năng) và email đã xác minh.
 const u = await tempUser(B, "free-acct", { name: "Free Account", fullPerms: false, verified: true });
 const row0 = (await u.admin("GET", "/api/admin")).j?.users?.find((x) => x.email === u.email) ?? {};
@@ -190,6 +246,9 @@ try {
     const box = await t.ev(`(() => { const r = document.querySelector("textarea").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
     await t.click(box[0], box[1]);
     await t.type(`Xin chào ${label}`);
+    // Trang vừa mở xong chưa đầy một khung hình thì chữ chưa kịp vào ô: người thật không bấm Enter nhanh tới thế.
+    await t.until(`document.querySelector("textarea")?.value.startsWith("Xin chào")`, 5000);
+    await sleep(100);
     await t.key("Enter", "Enter", 13);
     // Lượt đầu tiên gọi /api/llm: chế độ dev biên dịch route lần đầu (đo được 86 giây khi máy bận) nên chờ tới 3 phút.
     const shown = await waitFor(() => t.ev(`(() => { const e = [...document.querySelectorAll(".msg-err")].at(-1); return e ? e.innerText : ""; })()`), 180_000, { every: 250 });

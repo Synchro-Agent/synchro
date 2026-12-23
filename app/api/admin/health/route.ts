@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { audit, clientIp, handle, limit, requireAdmin, sameOrigin, appUrl } from "../../../../server/authstore";
+import { appUrl, audit, bodyOf, clientIp, handle, limit, requireAdmin, sameOrigin } from "../../../../server/authstore";
 import { mailDnsStatus, sendMailNow } from "../../../../server/mailer";
 import { testMail } from "../../../../server/mailtpl";
 import { memReport } from "../../../../server/memstat";
@@ -44,7 +44,7 @@ export const GET = handle(async (req) => {
 export const POST = handle(async (req) => {
   sameOrigin(req);
   const { user } = requireAdmin(req);
-  const { action, lang } = await req.json().catch(() => ({}));
+  const { action, lang } = await bodyOf(req);
   if (action !== "mail_test") return Response.json({ error: "Thao tác không hợp lệ." }, { status: 400 });
   limit("mail-test:" + user.id, 10, 60 * 60_000);
   const l = lang === "en" ? "en" : "vi";

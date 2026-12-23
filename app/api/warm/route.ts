@@ -1,4 +1,4 @@
-import { handle, limit, requireUser, sameOrigin } from "../../../server/authstore";
+import { bodyOf, handle, limit, requireUser, sameOrigin } from "../../../server/authstore";
 import { isEffort } from "../../../shared/catalog";
 
 export const runtime = "nodejs";
@@ -12,7 +12,7 @@ export const POST = handle(async (req: Request) => {
   limit("warm:" + user.id, 30, 60_000);
   // Model, nỗ lực đang chọn: tiến trình đợi sẵn phải khớp đúng các lựa chọn đó thì lượt sau mới dùng được (bộ nhớ
   // luôn bật).
-  const b = (await req.json().catch(() => ({}))) as { model?: unknown; effort?: unknown };
+  const b = (await bodyOf(req)) as { model?: unknown; effort?: unknown };
   // Giá trị lạ không được nằm lại trong lựa chọn đã biết của người dùng.
   const pick = {
     model: typeof b.model === "string" && b.model.length <= 128 ? b.model : undefined,

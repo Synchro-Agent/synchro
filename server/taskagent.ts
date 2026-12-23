@@ -8,7 +8,7 @@ import { usableModels } from "./ai/anymodel";
 import { QUEUED } from "./agentgate";
 import { pickAgentModel, runAgentTurn } from "./agentturn";
 import { ModelError } from "./agentcore";
-import { can } from "./authstore";
+import { can, deniedMsg } from "./authstore";
 import { getPrefs, type PermMode } from "./codestore";
 import {
   currentRun, inboxWaiting, inRun, markEffect, onInbox, progress, registerExec, runSignal, takeInbox,
@@ -29,7 +29,10 @@ const describe = (name: string, a: Record<string, unknown>) => {
 registerExec("agent", async (body, user) => {
   const task = taskOf(body);
   if (!task || typeof body.sid !== "string") return { http: 400, json: { error: "Thiếu thông tin việc tự động." } };
-  if (!can(user, "code")) return { http: 403, json: { error: "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Code." } };
+  if (!can(user, "code")) {
+    const error = deniedMsg(user, ["code"], "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Code.");
+    return { http: 403, json: { error } };
+  }
   const messages = (Array.isArray(body.messages) ? body.messages : []) as { role: string; content: unknown }[];
   // Việc tự động chạy một lượt Synchro Code: Tự động chỉ chọn trong agent / model viết code như ở Code.
   const pick = await pickAgentModel(user, body.model ?? "auto", messages, "auto", 0, { code: true });

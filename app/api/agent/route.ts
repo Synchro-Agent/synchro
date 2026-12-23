@@ -1,11 +1,11 @@
-import { current, getUser, limit, sameOrigin } from "../../../server/authstore";
+import { bodyOf, current, getUser, handle, limit, sameOrigin } from "../../../server/authstore";
 import { agentInbox, inboxWake, ModelError, type AgentEvent } from "../../../server/agentcore";
 import { effectivePerm, pickAgentModel, runAgentTurn, sessionMeta } from "../../../server/agentturn";
 import { getPrefs, patchSession, type TurnNode } from "../../../server/codestore";
 import { liveCount, MAX_LIVE_RUNS } from "../../../server/runs/store-memory";
 import { RunService } from "../../../server/runs/service";
 import { turnsTotal, WAIT_NOTE } from "../../../server/runs/limits";
-import { sdir, wsAllowed } from "../../../server/workspace";
+import { sdir, wsAllowed, wsDenied } from "../../../server/workspace";
 import { acquire, withSlot } from "../../../server/turngate";
 import { withUsage } from "../../../server/usage";
 import { MAX_FILES_PER_MESSAGE } from "../../../shared/fileproc/types";
@@ -22,18 +22,18 @@ export const maxDuration = 900;
 // (SSE, server/runs/stream.ts) khi trình duyệt xin text/event-stream; thẻ mở trước bản phát hành này nhận NDJSON kiểu cũ (mỗi dòng một JSON).
 // Gói subscription và khóa API dùng được như nhau: gói chạy CLI chính chủ với cùng bộ công cụ qua cầu nối MCP (runPlanAgent).
 // files: tệp gửi kèm tin nhắn mới nhất. perm: chế độ quyền của phiên ({ mode: "ask" | "edits" | "auto", allow: khóa "luôn cho phép" }); lượt dừng chờ người dùng duyệt qua /api/approve.
-export const POST = timed(async (req: Request) => {
+export const POST = handle(async (req: Request) => {
   const off = drainingResponse(); if (off) return off;
   const c = current(req);
   if (!c) return Response.json({ error: "Bạn cần đăng nhập." }, { status: 401 });
   try { sameOrigin(req); } catch { return Response.json({ error: "Yêu cầu không hợp lệ." }, { status: 403 }); }
-  if (!wsAllowed(c.user)) return Response.json({ error: "Quản trị viên chưa cho phép tài khoản của bạn dùng workspace (Cloud sandbox)." }, { status: 403 });
+  if (!wsAllowed(c.user)) return Response.json({ error: wsDenied(c.user) }, { status: 403 });
   try { limit("agent:" + c.user.id, 30, 10 * 60_000); } catch { return Response.json({ error: "Bạn gửi quá nhiều yêu cầu. Hãy thử lại sau ít phút." }, { status: 429 }); }
 
   const {
     sid: rawSid, system = "", messages = [], model: picked, project, skills: wantSkills, effort: wanted, perm, files,
     node: rawNode, mode: rawMode, team: rawTeam,
-  } = await req.json();
+  } = await bodyOf(req);
   // Chế độ làm việc khung Code chọn (auto / plan / code / debug): nhóm Orchestra theo đúng chế độ đó.
   const mode = typeof rawMode === "string" && /^(auto|plan|code|debug)$/.test(rawMode) ? rawMode : undefined;
   const sid = String(rawSid ?? "");

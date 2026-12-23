@@ -1,11 +1,11 @@
-import { appUrl, clientIp, handle, normEmail, sameOrigin, signup } from "../../../../server/authstore";
+import { appUrl, bodyOf, clientIp, handle, normEmail, sameOrigin, signup } from "../../../../server/authstore";
 import { checkDisposable, requireTurnstile } from "../../../../server/turnstile";
 
 export const runtime = "nodejs";
 
 export const POST = handle(async (req) => {
   sameOrigin(req);
-  const { email, password, profile, lang, turnstile } = await req.json();
+  const { email, password, profile, lang, turnstile } = await bodyOf(req);
   const ip = clientIp(req);
   // Turnstile (khi đã bật) trước mọi thứ khác: máy tạo tài khoản hàng loạt dừng ở đây.
   await requireTurnstile(turnstile, "signup", ip, new URL(appUrl(req)).hostname);

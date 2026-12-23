@@ -1,11 +1,13 @@
 "use client";
-// Phần riêng của thẻ duyệt khi lời gọi đi qua Composio: nói bằng thao tác thật (ứng dụng, tài khoản, thao tác, tham số chính) thay cho tên công cụ bọc ngoài.
+// Phần riêng của thẻ duyệt khi lời gọi đi qua Composio hay Zapier: nói bằng thao tác thật (ứng dụng, tài
+// khoản, thao tác, tham số chính) thay cho tên công cụ bọc ngoài.
 // Dùng chung cho thẻ trong nhật ký làm việc (agentui.tsx) và thẻ chờ duyệt của lượt chat (connectorsui.tsx).
 import { tr, trCx } from "./i18n";
 import { appName, type CxCard, type CxWrite } from "../shared/cxactions";
 
 /** "Google Docs · Tạo tài liệu 'Synchro test'": tên thao tác theo ngôn ngữ giao diện, tên ứng dụng và tham số giữ nguyên. */
-export const cxHead = (cx: CxCard) => `${cx.name} · ${trCx(cx.act)}${cx.main ? ` '${cx.main}'` : ""}`;
+export const cxHead = (cx: CxCard) =>
+  `${cx.via ? `${cx.via} · ` : ""}${cx.name} · ${trCx(cx.act)}${cx.main ? ` '${cx.main}'` : ""}`;
 /** Một dòng cho mỗi thao tác ghi: "Gmail · Gửi email 'Xin chào'". */
 const writeHead = (w: CxWrite) => `${w.name} · ${trCx(w.act)}${w.main ? ` '${w.main}'` : ""}`;
 

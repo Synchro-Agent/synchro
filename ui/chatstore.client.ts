@@ -143,24 +143,29 @@ const putter = <S extends object>(set: (p: Partial<S>) => void, get: () => S) =>
   if (!Object.is(v, prev)) set({ [k]: v } as unknown as Partial<S>);
 };
 
+/** Menu của đoạn chat đang mở: ở tên trên thanh trên, hay ở nút Thêm của thanh công cụ (cùng các mục). */
+export type TitleMenu = false | "title" | "more";
+
 /** Menu ở thanh bên và menu tiêu đề: Esc và bấm ra ngoài (Home) đóng chúng, "Đổi tên" ở menu tiêu đề bắt đầu đổi tên ngay trên dòng ở thanh bên. */
 export type SideUi = {
   /** Menu ⋮ của dòng đoạn chat / phiên code đang mở. */
   chatMenu: number | null; codeMenu: number | null;
   /** Menu ở tiêu đề đoạn chat (thanh trên cùng). */
-  titleMenu: boolean;
+  titleMenu: TitleMenu;
   /** Khung "Gắn thẻ" / danh sách dự án đang mở trong menu ⋮ hay menu tiêu đề. */
   pickTag: boolean; pickProj: boolean;
   /** Dòng đoạn chat đang đổi tên ngay trên thanh bên. */
   renaming: number | null;
   /** Thẻ đang lọc ở thanh bên (null: tất cả). */
   tagFilter: string | null;
-  setChatMenu: Setter<number | null>; setCodeMenu: Setter<number | null>; setTitleMenu: Setter<boolean>; setPickTag: Setter<boolean>; setPickProj: Setter<boolean>;
+  setChatMenu: Setter<number | null>; setCodeMenu: Setter<number | null>; setTitleMenu: Setter<TitleMenu>;
+  setPickTag: Setter<boolean>; setPickProj: Setter<boolean>;
   setRenaming: Setter<number | null>; setTagFilter: Setter<string | null>;
   /** Đóng mọi menu của thanh bên và menu tiêu đề. */
   closeMenus: () => void;
 };
-const SIDE0 = { chatMenu: null, codeMenu: null, titleMenu: false, pickTag: false, pickProj: false, renaming: null, tagFilter: null };
+const SIDE0 = { chatMenu: null, codeMenu: null, titleMenu: false as TitleMenu,
+  pickTag: false, pickProj: false, renaming: null, tagFilter: null };
 export const useSideUi = create<SideUi>()((set, get) => {
   const put = putter<SideUi>(set, get);
   return { ...SIDE0, setChatMenu: put("chatMenu"), setCodeMenu: put("codeMenu"), setTitleMenu: put("titleMenu"), setPickTag: put("pickTag"), setPickProj: put("pickProj"),
@@ -174,19 +179,26 @@ export type PanelUi = {
   artSel: ArtSel | null; fileSel: { chat: number; file: OutFile } | null;
   /** Đoạn chat đang mở khung trình duyệt. */
   brwFor: number | null;
+  /** Đoạn chat đang mở danh sách việc hay danh sách tệp (ui/sessionpanel.tsx). */
+  listFor: { chat: number; kind: "tasks" | "files" } | null;
   /** Synchro vừa bắt đầu làm ở trình duyệt nào (của Synchro / Chrome của bạn): khung trình duyệt chuyển sang đó. */
   brwPrefer: { v: "synchro" | "user"; n: number } | null;
   /** Khung mở rộng hết cột chat. */
   artFull: boolean;
   /** Khung đang hiện (do khung đoạn chat tính và báo lại) và số sản phẩm của đoạn chat đang mở. */
-  panel: "art" | "file" | "brw" | null; prodN: number;
+  panel: "art" | "file" | "brw" | "tasks" | "files" | null; prodN: number;
+  /** Đoạn chat đang mở có việc nhiều bước đang chạy (chấm trên nút Danh sách việc). */
+  tasksOn: boolean;
   setArtSel: Setter<ArtSel | null>; setFileSel: Setter<{ chat: number; file: OutFile } | null>; setBrwFor: Setter<number | null>;
+  setListFor: Setter<PanelUi["listFor"]>;
   setBrwPrefer: Setter<{ v: "synchro" | "user"; n: number } | null>; setArtFull: Setter<boolean>;
 };
-const PANEL0 = { artSel: null, fileSel: null, brwFor: null, brwPrefer: null, artFull: false, panel: null, prodN: 0 };
+const PANEL0 = { artSel: null, fileSel: null, brwFor: null, listFor: null, brwPrefer: null, artFull: false,
+  panel: null, prodN: 0, tasksOn: false };
 export const usePanelUi = create<PanelUi>()((set, get) => {
   const put = putter<PanelUi>(set, get);
-  return { ...PANEL0, setArtSel: put("artSel"), setFileSel: put("fileSel"), setBrwFor: put("brwFor"), setBrwPrefer: put("brwPrefer"), setArtFull: put("artFull") };
+  return { ...PANEL0, setArtSel: put("artSel"), setFileSel: put("fileSel"),
+    setBrwFor: put("brwFor"), setListFor: put("listFor"), setBrwPrefer: put("brwPrefer"), setArtFull: put("artFull") };
 });
 /** Về trạng thái ban đầu cùng kho đoạn chat (Home gắn lại sau khi đã gỡ khỏi trang). */
 export const resetUi = () => { useSideUi.setState(SIDE0); usePanelUi.setState(PANEL0); };

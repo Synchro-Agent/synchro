@@ -696,6 +696,7 @@ Object.assign(SPEECH_VI2EN, {
   "Chép lời một video": "Transcribe a video", "Dán link YouTube, TikTok hoặc tải tệp": "Paste a YouTube or TikTok link, or upload a file",
   "Kiểm tra một đoạn âm thanh có phải do AI tạo ra": "Check whether a clip was made by AI", "Công cụ chính thức của ElevenLabs (chưa có API), mở ở tab mới": "ElevenLabs' official tool (no API yet), opens in a new tab",
   "Trình phát": "Player", "Đóng trình phát": "Close player", "Tua": "Seek", "Âm thanh": "Audio",
+  "Không phát được bản này": "This clip can't be played",
   "Tiếng Mã Lai": "Malay", "Tiếng Philippines": "Filipino", "Tiếng Tamil": "Tamil", "Tiếng Ukraina": "Ukrainian", "Tiếng Ba Lan": "Polish", "Tiếng Hà Lan": "Dutch", "Tiếng Thổ Nhĩ Kỳ": "Turkish",
   "Tiếng Ả Rập": "Arabic", "Tiếng Thụy Điển": "Swedish", "Tiếng Đan Mạch": "Danish", "Tiếng Phần Lan": "Finnish", "Tiếng Na Uy": "Norwegian", "Tiếng Séc": "Czech", "Tiếng Slovakia": "Slovak",
   "Tiếng Hungary": "Hungarian", "Tiếng Romania": "Romanian", "Tiếng Bulgaria": "Bulgarian", "Tiếng Croatia": "Croatian", "Tiếng Hy Lạp": "Greek",

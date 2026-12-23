@@ -63,7 +63,7 @@ npm run dev:mock:fast   # như trên nhưng build bản production một lần r
 | `extension/` | Tiện ích trình duyệt "Chrome của bạn" (Manifest V3). `build.mjs` đóng gói tiện ích cho `/api/browser/ext/download`. |
 | `catalog/` | Danh mục skill Claude (`claude-directory.json`) và các lựa chọn thay thế. |
 | `public/` | Tệp tĩnh: vendor JS (`public/vendor/`, có README ghi giấy phép), tree-sitter wasm, logo connector, phim giới thiệu. |
-| `docs/` | `van-hanh.md` (vận hành, deploy, sao lưu, khôi phục), `backup-r2.md`, `adr/`, `score-rubric.md`. |
+| `docs/` | `kien-truc.md` (một việc chạy qua tệp nào, mã mới đặt ở đâu), `bien-moi-truong.md` (mọi biến môi trường), `van-hanh.md` (vận hành, deploy, sao lưu, khôi phục), `backup-r2.md`, `adr/`, `score-rubric.md`. |
 
 Ranh giới giữa các thư mục do test kiểm, không chỉ dựa vào quy ước:
 
@@ -86,6 +86,7 @@ node tests/run-all.mjs                  # toàn bộ bộ API
 node tests/run-all.mjs runs plugins     # chỉ các bộ có tên bắt đầu như vậy
 node tests/ui/audit.mjs                 # một bộ giao diện
 npm run qa                              # mọi thứ trước khi deploy: ngân sách tải đầu, chỉ số CSS, bộ API, mọi tests/ui/*.mjs
+node tools/qa.mjs --smoke               # bộ ngắn, khoảng 6 phút, chạy sau mỗi thay đổi (không thay cho npm run qa)
 node tools/qa.mjs --list                # danh sách bộ sẽ chạy
 ```
 

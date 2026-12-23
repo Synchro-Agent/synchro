@@ -1,4 +1,4 @@
-import { limit, sameOrigin } from "../../../server/authstore";
+import { bodyOf, limit, sameOrigin } from "../../../server/authstore";
 import { addConnector, composioInfo, listConnectors } from "../../../server/connectors";
 import { connectorUser, policyOf, route } from "../../../server/routes/connectors";
 
@@ -17,7 +17,7 @@ export const POST = route(async (req) => {
   sameOrigin(req);
   const user = connectorUser(req);
   limit("conn:" + user.id, 60, 10 * 60_000);
-  const body = await req.json().catch(() => ({}));
+  const body = await bodyOf(req);
   const policy = policyOf(user);
   const r = await addConnector(req, user.id, body, policy);
   return Response.json({ ...r, connectors: listConnectors(user.id, policy) });

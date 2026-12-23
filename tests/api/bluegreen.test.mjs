@@ -148,6 +148,54 @@ console.log("Tắt êm khi nhận SIGTERM");
   ok(r.left === 1 && exitCode === 0 && ms >= 150 && ms < 1000, "lượt quá dài: chờ đúng hạn (25 giây ở production) rồi vẫn thoát, litestream treo cũng không giữ lại", { r, ms, exitCode });
 }
 {
+  // Yêu cầu dài nằm ngay trong route (Speech, đổi tệp sang chữ).
+  D.resetDrainForTest();
+  let finish, exitCode = null;
+  const inFlight = D.longJob(() => new Promise((r) => { finish = () => r(Response.json({ ok: true })); }));
+  const bad = await D.longJob(async () => { throw new Error("hãng lỗi"); }).catch((e) => e.message);
+  ok(bad === "hãng lỗi" && D.longJobs() === 1, "yêu cầu lỗi không ở lại trong số việc đang chạy", D.longJobs());
+  const p = D.shutdown({ busy: D.longJobs, timeoutMs: 2000, pollMs: 10, graceMs: 0, log: () => {}, exit: (c) => { exitCode = c; } });
+  await sleep(30);
+  let ran = false;
+  const late = await D.longJob(async () => { ran = true; return Response.json({}); });
+  ok(late.status === 503 && late.headers.get("retry-after") === "5" && !ran, "đang tắt: yêu cầu dài mới nhận 503 + Retry-After, không chạy");
+  ok(exitCode === null, "chưa thoát khi yêu cầu dài đang chạy dở");
+  finish();
+  const done = await inFlight;
+  ok(done.status === 200 && (await done.json()).ok && (await p).left === 0 && exitCode === 0,
+    "yêu cầu dài xong rồi mới thoát");
+}
+{
+  // Âm thanh phát dần: Response có ngay, thân còn chảy. Đổi bản giữa chừng không được cắt tiếng đang đọc.
+  D.resetDrainForTest();
+  let c, exitCode = null, dropped = null;
+  const audio = () => new Response(new ReadableStream({ start(x) { c = x; }, cancel(why) { dropped = why; } }),
+    { status: 206, headers: { "content-type": "audio/mpeg" } });
+  const res = await D.longJob(async () => audio());
+  c.enqueue(new Uint8Array([1, 2]));
+  const rd = res.body.getReader();
+  const first = await rd.read();
+  ok(res.status === 206 && res.headers.get("content-type") === "audio/mpeg" && first.value.length === 2
+    && D.longJobs() === 1, "đang phát: vẫn là một việc đang chạy, trạng thái và tiêu đề giữ nguyên", D.longJobs());
+  const p = D.shutdown({ busy: D.longJobs, timeoutMs: 2000, pollMs: 10, graceMs: 0, log: () => {},
+    exit: (x) => { exitCode = x; } });
+  await sleep(60);
+  ok(exitCode === null, "tắt giữa lúc đang phát: chờ, không cắt");
+  c.enqueue(new Uint8Array([3])); c.close();
+  const last = await rd.read(), end = await rd.read();
+  ok(last.value[0] === 3 && end.done && (await p).left === 0 && exitCode === 0, "phát hết rồi mới thoát");
+  D.resetDrainForTest();
+  const left = await D.longJob(async () => audio());
+  await left.body.cancel("đóng trang");
+  ok(D.longJobs() === 0 && dropped === "đóng trang", "người nghe đóng trang: thôi tính, dừng luôn nguồn phát");
+  const broken = await D.longJob(async () => audio());
+  c.error(new Error("đứt mạng"));
+  const err = await broken.arrayBuffer().catch((e) => e.message);
+  ok(err === "đứt mạng" && D.longJobs() === 0, "nguồn phát lỗi: báo đúng lỗi, thôi tính", err);
+  await D.longJob(async () => new Response(null, { status: 204 }));
+  ok(D.longJobs() === 0, "trả lời không có thân: xong ngay");
+}
+{
   D.resetDrainForTest();
   ok(D.installShutdown({ busy: () => 0 }, {}) === false, "không có NEXT_MANUAL_SIG_HANDLE (staging, npm start): để Next tự xử lý tín hiệu như trước");
   ok(D.DRAIN_MS === 25_000 && D.RETRY_AFTER_S === 5, "mặc định: chờ 25 giây, Retry-After 5 (pm2 kill_timeout 30 giây)");
@@ -201,9 +249,16 @@ console.log("Dừng / nhắn thêm qua cơ sở dữ liệu (tiến trình cũ �
   db.prepare("INSERT INTO runs (id,user_id,conv,kind,status,req,events,created_at,updated_at,cancel_req,partial) VALUES (?,?,?,?, 'running', ?, '[]', ?, ?, 1, ?)").run(p2, u.id, "c-p2", "bgrerun", "{}", Date.now(), Date.now(), "chữ dở");
   RN.resumeInterrupted(); await sleep(50);
   ok(JSON.parse(status(p2).result).text === "chữ dở" && JSON.parse(status(p2).result).cancelled === true && reran === 0, "NODE-1: lượt đã bấm Dừng mà bản cũ chưa kịp thấy: đóng kèm phần chữ đã viết, không trống", status(p2));
-  const fin = fs.readFileSync(path.join(process.cwd(), "server/runs/store-sqlite.ts"), "utf8");
-  const fstart = fin.indexOf("function finish(");
-  ok(/d\.transaction\(\(\) => \{\n\s+const remote = /.test(fin.slice(fstart, fstart + 1500)) && /\}\)\.immediate\(\);/.test(fin.slice(fstart, fstart + 1500)), "NODE-1: finish đọc hàng chờ nhắn thêm và đóng lượt trong một giao dịch IMMEDIATE");
+  // Tin của tiến trình khác tới sau nhịp đọc cuối: lúc đóng lượt vẫn được lấy ra, trả về trình duyệt gửi thành lượt mới.
+  RN.registerExec("bglate", async () => {
+    db.prepare("UPDATE runs SET steer_req = json(?) WHERE id = ?").run(JSON.stringify(["tới sát giờ"]), RN.currentRun());
+    return { http: 200, json: { text: "xong" } };
+  });
+  const z = RN.startRun(u, "bglate", {}, "c-z");
+  await sleep(80);
+  const shut = db.prepare("SELECT result, steer_req FROM runs WHERE id = ?").get(z);
+  ok(JSON.parse(shut.result).steer?.join() === "tới sát giờ" && shut.steer_req === null,
+    "NODE-1: tin tới sát lúc đóng lượt được trả về, không mất", shut);
 
   // Tin nhắn thêm chưa đọc của lượt đã xong: nhiều nơi (thẻ, thiết bị, cả hai tiến trình) cùng xin gửi thay, chỉ
   // một nơi được.

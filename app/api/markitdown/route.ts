@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { AuthError, limit } from "../../../server/authstore";
-import { route } from "../../../server/route";
+import { route, type RouteCtx } from "../../../server/route";
+import { longJob } from "../../../server/drain";
 import { diskLow } from "../../../server/diskfloor";
 import { lowPriority, parserEnv, withConvertSlot } from "../../../server/fileproc/sandbox";
 import { FileError } from "../../../shared/fileproc/types";
@@ -20,7 +21,9 @@ const convert = (file: string, args: string[], timeout: number) => {
   return p;
 };
 
-export const POST = route({ feature: "files" }, async ({ req, user }) => {
+export const POST = route({ feature: "files" }, (c) => longJob(() => toMarkdown(c)));
+
+async function toMarkdown({ req, user }: RouteCtx): Promise<Response> {
   const uid = user.id;
   const bin = process.env.MARKITDOWN_BIN || path.join(process.cwd(), ".mkvenv", "bin", "markitdown");
   if (!existsSync(bin) && !process.env.MARKITDOWN_BIN)
@@ -62,4 +65,4 @@ export const POST = route({ feature: "files" }, async ({ req, user }) => {
     const last = msg.trim().split("\n").filter(Boolean).pop() ?? "Lỗi không xác định";
     return Response.json({ error: "Không chuyển được: " + last.slice(0, 300) }, { status: 422 });
   }
-});
+}

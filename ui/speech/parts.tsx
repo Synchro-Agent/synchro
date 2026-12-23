@@ -13,10 +13,12 @@ import { openMic, takeMic } from "../mic";
 import { dropRec, keepRec, useKeptRec } from "./keep";
 import { useApp, usePref, VOICE_RATE } from "../store";
 import { toSpeech, VI } from "../voiceflow";
-import { CAT_LABEL, LANGS, api, fmtClock, fmtDur, fmtNum, hueOf, micError, on, post, refreshPlan, reloadVoices, useMyVoices, usePlan, usePlanFailed, type Voice } from "./client";
+import { CAT_LABEL, LANGS, api, fmtDur, fmtNum, hueOf, micError, on, post, refreshPlan, reloadVoices, useMyVoices, usePlan, usePlanFailed, type Voice } from "./client";
 import { AGES, CATEGORIES, GENDERS } from "../../shared/speech/data";
 import { Spinner } from "../spinner";
-import { AudioPlayer, DURATION_EVENT, mediaDuration, saveAudioUrl, type AudioPlayerProps } from "../audioplayer";
+import {
+  AudioPlayer, clockPair, DURATION_EVENT, mediaDuration, saveAudioUrl, type AudioPlayerProps,
+} from "../audioplayer";
 
 // Mức hoạt động khi đang phát (âm tiết và quãng nghỉ), dùng chung cho các quả cầu.
 const talking = () => { const t = performance.now() / 1000; return Math.max(0, Math.sin(t * 0.85) + 0.35) * (0.12 + Math.max(0, Math.sin(t * 9.3 + Math.sin(t * 2.1))) ** 2 * 0.6); };
@@ -197,7 +199,9 @@ export function Player({ title, label, name, dl, ...p }: AudioPlayerProps & { la
   );
 }
 
-const DOCK_EVENTS = ["timeupdate", "play", "pause", "ended", "loadedmetadata", "durationchange", DURATION_EVENT];
+const DOCK_EVENTS = [
+  "timeupdate", "play", "pause", "ended", "loadedmetadata", "durationchange", "error", DURATION_EVENT,
+];
 /** Trình phát chung ở đáy trang Speech: hiện bản đang phát, phát / tạm dừng, tua, tải xuống, đóng. */
 export function Dock() {
   const now = useNowPlaying();
@@ -210,21 +214,23 @@ export function Dock() {
   }, [now]);
   if (!now) return null;
   const a = now.el, dur = mediaDuration(a), p = dur ? Math.min(1, a.currentTime / dur) : 0;
-  const clock = `${fmtClock(a.currentTime, dur)} / ${fmtClock(dur, dur)}`;
+  const clock = clockPair(a.currentTime, dur), bad = !!a.error;
   const toggle = () => {
     if (a.paused) void a.play().catch((e: Error) => console.debug("[audio] không phát được:", e.message));
     else a.pause();
   };
   return (
     <div className="sp-dock" role="region" aria-label="Trình phát">
-      <button className="aud-btn" aria-label={a.paused ? "Phát" : "Tạm dừng"} onClick={toggle}>
+      <button className="aud-btn" aria-label={a.paused ? "Phát" : "Tạm dừng"} onClick={toggle} disabled={bad}>
         {a.paused ? <I.M icon="Play" size={14} /> : <I.M icon="Pause" size={14} />}
       </button>
       <span className="sp-dock-t" data-notr>{now.title}</span>
-      <input className="sp-range sp-dock-r" type="range" min={0} max={1000} value={Math.round(p * 1000)}
-        aria-label="Tua" disabled={!dur} aria-valuetext={clock} style={{ "--p": `${p * 100}%` } as React.CSSProperties}
-        onChange={(e) => { if (dur) a.currentTime = (Number(e.target.value) / 1000) * dur; }} />
-      <span className="aud-time">{clock}</span>
+      {bad ? <span className="aud-bad sp-dock-bad" role="status">Không phát được bản này</span> : (<>
+        <input className="sp-range sp-dock-r" type="range" min={0} max={1000} value={Math.round(p * 1000)}
+          aria-label="Tua" disabled={!dur} aria-valuetext={clock} style={{ "--p": `${p * 100}%` } as React.CSSProperties}
+          onChange={(e) => { if (dur) a.currentTime = (Number(e.target.value) / 1000) * dur; }} />
+        <span className="aud-time">{clock}</span>
+      </>)}
       {now.dl && (
         <button className="icon-btn" aria-label="Tải xuống" title="Tải xuống" onClick={() => saveAudioUrl(now.dl!)}>
           <I.Download size={16} />
@@ -322,7 +328,7 @@ const CAT_ICON: Record<string, (p: { size?: number }) => React.ReactNode> = { co
 const flag = (code: string) => (code ? code.split(/[-_]/)[0].toUpperCase().slice(0, 2) : "··");
 
 // Nghe thử giọng (preview_url của ElevenLabs, không tốn credit).
-function usePreview() {
+function usePreview(say: (m: string) => void) {
   const [cur, setCur] = useState<string | null>(null);
   const el = useRef<HTMLAudioElement | null>(null);
   useEffect(() => () => { el.current?.pause(); }, []);
@@ -331,7 +337,11 @@ function usePreview() {
     el.current?.pause();
     if (!v.preview) { setCur(null); return; }
     const a = new Audio(v.preview); el.current = a; a.onended = () => setCur(null);
-    void a.play().then(() => setCur(v.id)).catch(() => setCur(null));
+    void a.play().then(() => setCur(v.id)).catch((e: Error) => {
+      setCur(null);
+      // Bấm sang giọng khác khi bản này còn đang tải: không phải lỗi.
+      if (e.name !== "AbortError") say("Không phát được bản này");
+    });
   };
   return [cur, toggle] as const;
 }
@@ -352,7 +362,7 @@ export function VoicePicker({ value, onPick, onClose, say }: { value?: string; o
   const [lib, setLib] = useState<Voice[] | null>(null);
   const [busy, setBusy] = useState("");
   const [vid, setVid] = useState("");
-  const [playing, toggle] = usePreview();
+  const [playing, toggle] = usePreview(say);
   const input = useRef<HTMLInputElement>(null);
   const close = useRef(onClose);
   close.current = onClose;

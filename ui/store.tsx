@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import type { Feature } from "../shared/catalog";
 import type { AuthUser } from "./auth";
 import type { TraceItem } from "../shared/types/trace";
 import { ls, userScope } from "./userscope";
@@ -111,13 +112,15 @@ export type AppApi = {
   exportData: () => void;
   wipe: (what: "all" | "chats") => void;
   close: () => void;
+  /** Được dùng tính năng này không; không thì nói lý do (mời xác minh email, hoặc quản trị viên đã tắt). */
+  allow: (f: Feature) => boolean;
   me: AuthUser | null;
   setMe: (u: AuthUser | null) => void;
   logout: () => void;
 };
 export const AppCtx = createContext<AppApi>({
   say: () => {}, ask: () => {}, upgrade: () => {}, goCode: () => {}, confirm: () => {}, exportData: () => {}, wipe: () => {}, close: () => {},
-  me: null, setMe: () => {}, logout: () => {},
+  allow: () => true, me: null, setMe: () => {}, logout: () => {},
 });
 export const useApp = () => useContext(AppCtx);
 

@@ -341,7 +341,7 @@ console.log("9. Quản trị viên tắt “Your Chrome” (Quyền truy cập):
   ok(r.s === 403, "trình duyệt đã ghép nối: không xin được vé kết nối", JSON.stringify(r.j));
   await ask("anthropic/claude-haiku-5-5", MINE);
   const H = await (await fetch(`${MOCK}/_debug/hist`)).json();
-  const Lk = (H.anthropic ?? []).map((x) => JSON.stringify(x.messages ?? [])).find((m) => m.includes("Quản trị viên chưa cho phép tài khoản này dùng Chrome của người dùng")) ?? "";
+  const Lk = (H.anthropic ?? []).map((x) => JSON.stringify(x.messages ?? [])).find((m) => m.includes("Tài khoản này chưa dùng được Chrome của người dùng")) ?? "";
   ok(!!Lk && Lk.includes("Dùng trình duyệt của Synchro"), "nhờ làm trên Chrome của tôi: model được báo Chrome bị khóa, gợi ý dùng trình duyệt của Synchro", Lk.slice(-400) || "không thấy lời gọi nào nhận thông báo khóa");
   await setChrome(true);
   r = await me("GET", "/api/caps");

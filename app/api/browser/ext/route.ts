@@ -2,7 +2,7 @@ import {
   AuthError, can, handle, limit, requireUser, sameOrigin, type UserRow,
 } from "../../../../server/authstore";
 import {
-  CHROME_LOCKED, extAllowed, extNotify, extOverview, newPairCode, removeDevice, setSurface, surfacePrefs,
+  chromeDenied, extAllowed, extNotify, extOverview, newPairCode, removeDevice, setSurface, surfacePrefs,
 } from "../../../../server/browserext";
 import { browserDefault, capsState } from "../../../../server/caps";
 import { surfaceOf } from "../../../../server/surface";
@@ -41,7 +41,7 @@ export const POST = handle(async (req) => {
   const here = surfaceOf(req, session);
   switch (b.op) {
     case "code":
-      if (!can(user, "chrome")) throw new AuthError(CHROME_LOCKED, 403);
+      if (!can(user, "chrome")) throw new AuthError(chromeDenied(user), 403);
       limit(`ext-code:${user.id}`, 20, 10 * 60_000);
       return Response.json(newPairCode(user.id, here));
     case "remove":

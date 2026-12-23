@@ -8,7 +8,8 @@ import { getLang, locale, tf, tr, trc, trKey, useLangReady, useLangVer } from ".
 import { resetClock } from "./resetfmt";
 import { FileCard } from "./fileicon";
 import { useFileMenu, saveDoc, fileContext } from "./filemenu";
-import { addKeys, attachFiles, getStatus, abortFile, readyFiles } from "./filestate";
+import { addKeys, attachFiles, getStatus, abortFile, readyFiles, setAttachGate } from "./filestate";
+import { resendVerify } from "./verify";
 import { UPLOAD_ACCEPT } from "../shared/fileproc/types";
 import { projectBrief, stripAppliedNotes, type Rejected } from "../shared/turnctx";
 import { Boundary, Fade, Menu, Thinking } from "./ui";
@@ -27,8 +28,10 @@ import { ConnLoginWatcher } from "./connwatch";
 import { readBrowser, stopBrowserRead } from "./browserspeak";
 import { deltaSink } from "./deltasink";
 import { applyEvent, QueueChips, type RunEv } from "./worklog";
-import { addSteer, deadWaits, dropWaits, failBare, holdWait, keepQueue, movedOn, nextQueued, readQueue, runToJoin,
-  steered, steersLater, strayTexts, unreadSteers, type ChatQueued } from "./runlife";
+import { addedOf, addSteer, deadWaits, dropWaits, failBare, holdLater, holdWait, keepQueue, movedOn, nextQueued,
+  readQueue,
+  runToJoin, steered, steersLater, strayTexts, unreadMeta, unreadSteers, withAdded, type ChatQueued } from "./runlife";
+import type { SteerMeta, SteerWhy } from "../shared/steer";
 import type { Scribe } from "./scribe";
 import { openMic, releaseMics, takeMic } from "./mic";
 import { dictate } from "./dictate";
@@ -51,8 +54,9 @@ import { attachRun, callLLM, olderDigest, cancelRun, LLMError, setActiveEffort, 
 import { useBrainSync } from "./brainsync";
 import { countRender } from "./perfmark";
 import { resetUi, sameFields, selectChatMeta, selectCurChat, selectNeedKey, useChatState, useChatStore, useChats, usePanelUi, useSideUi } from "./chatstore.client";
+import type { ChatMeta } from "./chatstore.client";
 import { useEvent } from "./useevent";
-import { useClickAway } from "./clickaway";
+import { FLOATING, useClickAway } from "./clickaway";
 import { useBackdrop, useBoot, useDragDrop, usePageSetup, useShortcuts } from "./homehooks";
 import { motionHook } from "./motionhook";
 import { desk, deskRebind, deskTurn, newDraftKey, useDesk, type FolderChip } from "./desktop/bridge";
@@ -60,7 +64,9 @@ import { slashQuery, useSlashKit, type SlashCmd } from "./desktop/slash";
 import type { Composed } from "./desktop/compose";
 import type { CodeItem, Say, View } from "./hometypes";
 import { Sidebar, SpeechFold, useTagsAll, type SideActs } from "./Sidebar";
-import { ChatThread, openLastProduct, stickToBottom, useLiveArtFollow, type BrwState, type ThreadActs } from "./Thread";
+import {
+  ChatThread, openLastProduct, stickToBottom, togglePanel, useLiveArtFollow, type BrwState, type ThreadActs,
+} from "./Thread";
 
 
 // Tên tạm khi vừa tạo đoạn chat (trước khi model đặt tên theo nội dung): theo sản phẩm / chủ đề của tin đầu, bỏ câu
@@ -82,6 +88,10 @@ const HASH_VIEW: Partial<Record<View, string>> = {
 // Synchro Code có không gian riêng (/code, ui/codespace/): mọi lối vào Code từ trang chat (bảng lệnh, địa chỉ #v=code
 // cũ, Cài đặt) chuyển hẳn sang trang đó.
 const toCode = (id?: number | null) => location.assign(id ? `/code#s=${id}` : "/code");
+/** Tính năng mà tài khoản phải được dùng thì mới mở được trang. */
+const VIEW_NEEDS: Partial<Record<View, Feature>> = {
+  code: "code", speech: "speech", customize: "skills", projects: "projects", project: "projects",
+};
 const VIEW_OF_HASH: Record<string, View> = {
   projects: "projects", artifacts: "artifacts", autopilot: "autopilot", inbox: "autopilot", brain: "brain",
   code: "code", speech: "speech", skills: "customize",
@@ -95,7 +105,7 @@ import type { BootData } from "../server/bootdata";
 import { INBOX_CHANGED, seedInboxCount, useInboxCount, type Fresh } from "./inboxcount";
 import { pageBehind } from "./errorreport";
 import { useFitPlaceholder } from "./phfit";
-import type { ProviderInfo } from "../shared/catalog";
+import type { Feature, ProviderInfo } from "../shared/catalog";
 import { adoptLegacyData, clearAccountData, ls, setUserScope, userScope } from "./userscope";
 import { useChatSync, useSyncStatus } from "./chatsync";
 import { chatsForExport, closeChats, hydrateAll, loadChats, needChats, wipeChats, writeJournal } from "./chatload";
@@ -259,6 +269,21 @@ const STUDIO_OF: Record<TplKey, "docs" | "slides" | "design"> = { doc: "docs", s
 // Dưới 860px: thanh bên đóng sẵn, mở ra là bảng nổi đè lên chat kèm lớp phủ tối, chọn chat hoặc bấm lớp phủ thì đóng.
 // (Ngăn kéo điện thoại dưới 640px vẫn giữ nguyên — xem @media trong globals.css.)
 const NARROW = "(max-width: 860px)";
+const NEED_VERIFY = "Xác minh email để dùng";
+// Tin chỉ có tệp, không có chữ.
+const FILES_ONLY = "Xem tệp đính kèm";
+/** Chữ (và skill) đặt sẵn vào ô soạn tin; n tăng mỗi lần đặt. */
+type Prefill = { t: string; n: number; pick?: NonNullable<Msg["pick"]> };
+// Tin nhắn thêm không ghép được vào việc đang làm nên chờ thành lượt riêng.
+const STEER_WHY: Record<SteerWhy, string> = {
+  image: "Tin có ảnh sẽ được gửi ngay khi câu trả lời này xong",
+  long: "Tin dài sẽ được gửi ngay khi câu trả lời này xong",
+  skill: "Skill bạn chọn cần một lượt riêng: tin được gửi ngay khi câu trả lời này xong",
+  file: "Chưa ghép được tệp vào việc đang làm: tin được gửi ngay khi câu trả lời này xong",
+};
+// Menu + là tấm phủ ở đáy khi màn hình hẹp, hoặc thấp tới mức không phía nào của khung soạn chứa đủ menu (điện thoại
+// nằm ngang). PLUS_ROOM: chỗ trống (px) đủ cho cả menu và menu con ngắn nhất.
+const SHEET = "(max-width: 640px), (max-height: 480px)", PLUS_ROOM = 300;
 const TPLS: { k: TplKey; name: string; label: string; ph: string; desc: string; sys: string }[] = [
   { k: "doc", name: "Tài liệu", label: "Synchro Docs", ph: "Tài liệu này nên nói về chủ đề gì?", desc: "Tài liệu mà nhóm của bạn đọc, bình luận và chỉnh sửa trực tiếp, trong khi Synchro giữ cho tài liệu luôn cập nhật.",
     sys: "Tôi tạo một tài liệu soạn thảo bằng công cụ Docs, gồm tiêu đề và nội dung các phần. Tài liệu này có thể xuất ra Word, PDF hoặc Markdown." },
@@ -556,7 +581,7 @@ const REC_ERR: Record<string, string> = { "not-allowed": "Không mở được m
 // Ô soạn tin: memo, mọi prop là giá trị đơn hoặc hàm ổn định (useEvent ở Home), nên không vẽ lại theo từng mẩu chữ đang chảy (blueprint B2).
 const Composer = memo(function Composer(p: {
   onSend: (t: string, f: string[], pick?: { id: string; label: string }[]) => void; busy: boolean; onStop: () => void; dock?: boolean; say: Say;
-  prefill: { t: string; n: number }; files: string[]; setFiles: (f: string[]) => void;
+  prefill: Prefill; files: string[]; setFiles: (f: string[]) => void;
   model: string; setModel: (m: string) => void; goCustom: () => void; goConnectors?: () => void; placeholder?: string; focusPlaceholder?: string; openUpload: () => void;
   onVoice?: () => void; extra?: React.ReactNode;
   projects?: { id: number; name: string }[]; project?: number; onProject?: (id: number | undefined) => void;
@@ -590,8 +615,40 @@ const Composer = memo(function Composer(p: {
   const steerPh = useFitPlaceholder(ta, ["Nhắn thêm: ↵ ghép vào việc đang làm, ⌘↵ gửi sau khi xong", "Nhắn thêm vào việc đang làm…"]);
   const fileIn = useRef<HTMLInputElement>(null);
   const ref = useClickAway(() => { setMenu(false); setSub(null); });
+  // Menu + không che chữ đang gõ: ở trang chủ nó mở xuống dưới khung soạn, ở đoạn chat mở lên trên khung soạn; phía
+  // đó không đủ chỗ (cửa sổ thấp) thì sang phía rộng hơn. room: chỗ trống của phía đó, menu con không cao hơn. Điện
+  // thoại: tấm phủ ở đáy màn hình, gắn vào <body> để lớp che phủ được cả trang.
+  const plusBtn = useRef<HTMLButtonElement>(null);
+  const [place, setPlace] = useState({ sheet: false, up: !!dock, room: 460 });
+  const openPlus = () => {
+    const box = plusBtn.current?.closest(".composer")?.getBoundingClientRect();
+    const sheet = matchMedia(SHEET).matches;
+    if (box) {
+      const above = box.top - 16, below = innerHeight - box.bottom - 16;
+      const up = dock ? above >= PLUS_ROOM || above >= below : below < PLUS_ROOM && above > below;
+      setPlace({ sheet, up, room: Math.round(up ? above : below) });
+    }
+    // Bàn phím ảo còn mở thì che mất tấm phủ ở đáy.
+    if (sheet) ta.current?.blur();
+    setMenu(true);
+  };
   // Menu + → Kho kỹ năng / Connectors: menu con bên phải (điện thoại: thay chỗ menu chính, có nút quay lại).
   const [sub, setSub] = useState<null | "skills" | "conn" | "access" | "plugins">(null);
+  // Menu con mở ra trong tấm phủ thay cả nội dung tấm, đóng lại thì nó biến mất: mục đang có tiêu điểm mất theo và bàn
+  // phím rơi về đầu trang. Mở thì tiêu điểm vào dòng quay lại, quay lại thì về đúng mục đã mở nó.
+  const subWas = useRef(sub);
+  useEffect(() => {
+    const was = subWas.current;
+    subWas.current = sub;
+    const root = document.querySelector<HTMLElement>(".plus-menu"), at = document.activeElement;
+    if (!menu || was === sub || !root || (at !== document.body && at?.getClientRects().length)) return;
+    const fly = root.querySelector(":scope > .cm-fly");
+    const back = was === "access" ? fly?.querySelector<HTMLElement>(".menu-item[aria-haspopup]")
+      : sub ? place.sheet && fly?.querySelector<HTMLElement>(".cm-back")
+        : [...root.querySelectorAll<HTMLElement>(":scope > .menu-item[aria-haspopup=menu]")]
+          .at(was === "plugins" ? 0 : -1);
+    if (back) back.focus({ preventScroll: true });
+  }, [sub, menu, place.sheet]);
   // Synchro Desktop: mục của máy trong menu +, chip thư mục, lệnh gạch chéo của máy (ui/desktop/*).
   const dk = useDesk();
   useEffect(() => {
@@ -667,6 +724,8 @@ const Composer = memo(function Composer(p: {
   // Kỹ năng và Connectors chung một mục (một menu con có hai tab); tài khoản chỉ được dùng một trong hai thì chỉ
   // có tab đó.
   const canSkills = perms?.features.skills !== false, canConn = perms?.features.connectors !== false;
+  const waits = (f: Feature) => !!app.me?.verifyGated?.includes(f);
+  const lockSc = <span className="sc"><I.Lock size={14} /></span>;
   const hubTab = !canConn ? "skills" : !canSkills ? "conn" : plusTab;
   const pickTab = (k: "skills" | "conn") => { setPlusTab(k); showSub(k); };
   const hubOpen = sub === "skills" || sub === "conn" || sub === "access";
@@ -701,8 +760,8 @@ const Composer = memo(function Composer(p: {
     setV(""); setSl(null);
     if (c.id === "moi") p.onNewChat?.();
     else if (c.id === "model") window.dispatchEvent(new Event(MODEL_MENU));
-    else if (c.id === "skill") { setMenu(true); openSub("skills"); }
-    else if (c.id === "plugins") { setMenu(true); setSub("plugins"); }
+    else if (c.id === "skill") { openPlus(); openSub("skills"); }
+    else if (c.id === "plugins") { openPlus(); setSub("plugins"); }
     else if (c.desk) {
       deskItems().then((m) => m.runDeskSlash(c.id, deskChat, say))
         .catch((e: unknown) => { console.warn("[desk] slash:", e); say("Chưa làm được, hãy thử lại"); });
@@ -729,7 +788,11 @@ const Composer = memo(function Composer(p: {
   // Rời ô soạn tin (sang mục khác) hay sang đoạn chat khác: người dùng không còn nhìn ô này, micro phải tắt theo.
   useEffect(() => hush, [p.focusKey, hush]);
   useEffect(() => {
-    if (p.prefill.n) { hush(); setV(p.prefill.t); ta.current?.focus(); }
+    if (!p.prefill.n) return;
+    hush();
+    setV(p.prefill.t);
+    if (p.prefill.pick?.length) setPicks(p.prefill.pick);
+    ta.current?.focus();
   }, [p.prefill]);
   // Bấm Mới, mở đoạn chat: gõ được ngay. Bấm Mới khi đang ở trang chủ thì ô nhập không gắn lại nên autoFocus không chạy, chữ gõ từng bị mất.
   // Điện thoại không tự mở bàn phím ảo; đang có hộp thoại thì tiêu điểm thuộc về hộp.
@@ -757,6 +820,7 @@ const Composer = memo(function Composer(p: {
     const h = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.key?.toLowerCase() !== "u" || document.querySelector(".app[inert]")) return;
       e.preventDefault();
+      if (!app.allow("files")) return;
       if (desk()) {
         deskItems().then((m) => m.pickDeskFiles((f) => attachRef.current(f), say))
           .catch((x: unknown) => { console.warn("[desk] pickFiles:", x); say("Không mở được hộp chọn tệp"); });
@@ -772,16 +836,16 @@ const Composer = memo(function Composer(p: {
     // Gửi là xong phần đọc: micro còn bật thì câu sau lại đổ chữ đã gửi vào ô soạn.
     if (canSend) hush();
     // Đang chạy: không ngắt — Enter ghép tin vào việc đang làm, ⌘/Ctrl + Enter xếp hàng gửi sau khi xong.
-    const extra = files.length > 0 || picks.length > 0;
-    if (busy && p.onSteer && v.trim() && !extra) { p.onSteer(v.trim(), later); setV(""); return; }
     if (!canSend || (busy && !p.onSteer)) return;
     // Chưa có model nào: đưa tới chỗ kết nối, tin đang gõ vẫn nằm nguyên trong ô (không gửi đi để nhận về một câu lỗi).
-    if (mdl.loaded && !mdl.providers.length) { say("Hãy kết nối một gói AI để gửi tin này"); app.openSettings?.("Providers"); return; }
+    if (!busy && mdl.loaded && !mdl.providers.length) {
+      say("Hãy kết nối một gói AI để gửi tin này");
+      app.openSettings?.("Providers");
+      return;
+    }
     const fire = () => {
-      const text = v.trim() || "Xem tệp đính kèm", pick = picks.length ? picks : undefined;
-      // Đang chạy mà có kèm tệp hay skill đã chọn: cả tin xếp hàng thành lượt riêng, vì việc đang làm chỉ nhận thêm
-      // chữ. Trước đây chỉ chữ được ghép, còn tệp nằm lại ô soạn và đi theo một tin khác.
-      if (busy) { p.onSteer!(text, true, files, pick); setFiles([]); } else onSend(text, files, pick);
+      const text = v.trim() || FILES_ONLY, pick = picks.length ? picks : undefined;
+      if (busy) { p.onSteer!(text, later, files, pick); setFiles([]); } else onSend(text, files, pick);
       setV(""); setPicks([]); setAt(null); setChipsOpen(false);
     };
     // Có thẻ tệp báo lỗi: hỏi trước khi gửi, vì các tệp đó sẽ không gửi được (model chỉ được báo tên và lý do).
@@ -924,6 +988,7 @@ const Composer = memo(function Composer(p: {
   // Chụp màn hình thật: trình duyệt hỏi chọn màn hình / cửa sổ / tab, chụp một khung hình rồi đính kèm như ảnh tải lên.
   const shot = async () => {
     setMenu(false);
+    if (!app.allow("files")) return;
     if (!navigator.mediaDevices?.getDisplayMedia) return say("Trình duyệt này không hỗ trợ chụp màn hình");
     let stream: MediaStream | null = null;
     // Lỗi ở bước nào cũng phải thôi chia sẻ màn hình, không để trình duyệt báo "đang chia sẻ" mãi.
@@ -945,23 +1010,36 @@ const Composer = memo(function Composer(p: {
     } catch (e) { if ((e as Error).name !== "NotAllowedError") say("Không chụp được màn hình"); } finally { off(); }
   };
 
-  const plus = (
-    <div ref={ref} style={{ position: "relative" }}>
-      <input ref={fileIn} type="file" accept={UPLOAD_ACCEPT} multiple hidden onChange={pick} />
-      <button className="icon-btn" onClick={() => setMenu(!menu)} aria-label="Thêm" aria-haspopup="menu" aria-expanded={menu}><I.Plus /></button>
-        <Menu open={!!(menu)} className="plus-menu" style={{ bottom: 40, left: 0, width: 264 }}>
+  const plusMenu = (
+        <Menu open={menu} opener={plusBtn}
+          className={place.sheet ? "plus-menu plus-sheet" : `plus-menu${place.up ? "" : " down"}`}
+          style={place.sheet ? undefined : {
+            bottom: place.up ? "calc(100% + 8px)" : "auto", top: place.up ? "auto" : "calc(100% + 8px)", left: 0,
+            width: 264, transformOrigin: place.up ? "bottom left" : "top left", "--plus-room": `${place.room}px`,
+          } as React.CSSProperties}>
           {dk && deskChat ? <DeskPlusItems chat={deskChat} close={() => setMenu(false)} attach={attach} say={say}
             plugins={sub === "plugins"} hasPlugins={deskPlugins > 0}
             onSlash={() => { setV("/"); setSl(""); ta.current?.focus(); }}
             onPlugins={() => setSub(sub === "plugins" ? null : "plugins")} /> : <>
-          {perms?.features.files !== false && <button className="menu-item" onClick={() => { setMenu(false); openUpload(); }}><I.Clip />Tải lên hoặc thêm tệp<span className="sc kbd-hint">⌘U</span></button>}
-          {perms?.features.files !== false && <button className="menu-item" onClick={shot}><I.Camera />Chụp ảnh màn hình</button>}
+          {(perms?.features.files !== false || waits("files")) && <>
+            <button className="menu-item" title={waits("files") ? NEED_VERIFY : undefined}
+              onClick={() => { setMenu(false); openUpload(); }}><I.Clip />Tải lên hoặc thêm tệp
+              {waits("files") ? lockSc : <span className="sc kbd-hint">⌘U</span>}</button>
+            <button className="menu-item" title={waits("files") ? NEED_VERIFY : undefined} onClick={shot}>
+              <I.Camera />Chụp ảnh màn hình{waits("files") && lockSc}</button>
+          </>}
           </>}
           <button className="menu-item" aria-haspopup="dialog" onClick={openDs}><I.Palette />Làm theo kiểu này…</button>
           {p.onProject && perms?.features.projects !== false && (p.projects?.length ? (
             <>
               <button className="menu-item" aria-expanded={projOpen} onClick={() => setProjOpen(!projOpen)}><I.Layers />Thêm vào dự án<span className="sc">{projOpen ? <I.M icon="Chevron" size={16} /> : <I.M icon="ChevronR" size={16} />}</span></button>
-              {projOpen && p.projects.map((pr) => <button key={pr.id} className="menu-item sub" onClick={() => { setMenu(false); setProjOpen(false); p.onProject!(p.project === pr.id ? undefined : pr.id); }}><span data-notr>{pr.name}</span>{p.project === pr.id && <span className="ck"><I.Check /></span>}</button>)}
+              {projOpen && <div className="cm-list cm-projs">{p.projects.map((pr) => (
+                <button key={pr.id} className="menu-item sub" onClick={() => {
+                  setMenu(false); setProjOpen(false); p.onProject!(p.project === pr.id ? undefined : pr.id);
+                }}>
+                  <span className="cv-ell" data-notr>{pr.name}</span>
+                  {p.project === pr.id && <span className="ck"><I.Check /></span>}
+                </button>))}</div>}
             </>
           ) : <button className="menu-item" onClick={() => { setMenu(false); p.onProject!(undefined); }}><I.Layers />Tạo dự án để thêm vào</button>)}
           {(canSkills || canConn) && <>
@@ -972,6 +1050,8 @@ const Composer = memo(function Composer(p: {
               <span className="sc"><I.ChevronR size={16} /></span>
             </button>
           </>}
+          {waits("connectors") && <button className="menu-item" title={NEED_VERIFY}
+            onClick={() => { setMenu(false); app.allow("connectors"); }}><I.Connectors />Connectors{lockSc}</button>}
           {sub === "plugins" && deskChat
             && <PluginMenu chat={deskChat} say={say} onBack={() => setSub(null)} onClose={() => setMenu(false)} />}
           {sub && sub !== "plugins" && (
@@ -989,7 +1069,9 @@ const Composer = memo(function Composer(p: {
                 </div>)}
               {sub === "skills" && (<>
                 {/* Như Claude: ô tìm ở đầu danh sách. Chưa gõ: skill và thư viện bạn tự cài; gõ: tìm cả thư viện của danh mục skill (vài nghìn). */}
-                {skl && skl.length > 8 && <div className="cm-find"><I.Search size={14} /><input autoFocus value={skq} onChange={(e) => setSkq(e.target.value)} placeholder="Tìm skill hoặc thư viện" aria-label="Tìm skill hoặc thư viện" /></div>}
+                {skl && skl.length > 8 && <div className="cm-find"><I.Search size={14} />
+                  <input autoFocus={!place.sheet} value={skq} onChange={(e) => setSkq(e.target.value)}
+                    placeholder="Tìm skill hoặc thư viện" aria-label="Tìm skill hoặc thư viện" /></div>}
                 <div className="cm-list">
                   {skl === null ? <div className="cm-empty"><Spinner className="art-spin sm" /></div> : !skl.length
                     ? <div className="cm-empty">Chưa có skill nào đang bật</div>
@@ -1059,6 +1141,21 @@ const Composer = memo(function Composer(p: {
             </div>
           )}
         </Menu>
+  );
+  const plus = (
+    <div ref={ref}>
+      <input ref={fileIn} type="file" accept={UPLOAD_ACCEPT} multiple hidden onChange={pick} />
+      <button ref={plusBtn} className="icon-btn" onClick={() => (menu ? setMenu(false) : openPlus())} aria-label="Thêm"
+        aria-haspopup="menu" aria-expanded={menu}><I.Plus /></button>
+        {place.sheet ? createPortal(
+          // Nằm ngoài DOM của ô soạn nên bấm trong tấm không bị tính là bấm ra ngoài (FLOATING). Sự kiện React vẫn nổi
+          // lên ô soạn: chặn lại, không thì chạm lớp che là ô soạn nhận tiêu điểm và bật bàn phím ảo.
+          <div className="plus-root" {...{ [FLOATING]: "" }} onMouseDown={(e) => e.stopPropagation()}>
+            <Fade show={menu} ms={140}>
+              <div className="plus-scrim" aria-hidden onClick={() => { setMenu(false); setSub(null); }} />
+            </Fade>
+            {plusMenu}
+          </div>, document.body) : plusMenu}
         {dsOpen && <DesignStylePop open onClose={closeDs} onPick={setDchip} files={files} brief={v} say={say}
           anchor={ref} />}
     </div>
@@ -1404,7 +1501,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const [settingsTab, setSettingsTab] = useState("General");
   const [incog, setIncog] = useState(false);
   const [files, setFiles] = useState<string[]>([]);
-  const [prefill, setPrefill] = useState({ t: "", n: 0 });
+  const [prefill, setPrefill] = useState<Prefill>({ t: "", n: 0 });
   const [greet, setGreet] = useState<[string, string]>(["", ""]);
   const [copied, setCopied] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState<string | null>(null);
@@ -1420,7 +1517,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const [providers, setProviders] = useState<Providers>();
   const [signupOpen, setSignupOpen] = useState(true);
   // Máy chủ chưa có khóa ElevenLabs: thành viên không thấy mục Speech (không có gì để dùng, và họ không thêm khóa được); quản trị viên vẫn thấy để biết phải thêm khóa.
-  const [speechReady, setSpeechReady] = useState(true);
   const [authLeaving, setAuthLeaving] = useState(false);
   // Phim giới thiệu cho tài khoản mới (ui/introfilm.tsx): giữ màn đăng nhập tới khi phim phủ kín màn hình. Vào app (từ phim hoặc từ lời
   // chào khi đăng nhập lại): logo bay về chỗ, trang chủ lắp lại quanh đó (ui/handoff.ts); reveal giấu logo thật của app tới khi bản sao
@@ -1480,7 +1576,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   };
   // Mở app: gói khởi động hoặc /api/auth/me, tự thử lại khi chưa kết nối được; phiên hết hạn khi đang mở (homehooks.ts useBoot).
   const { bootErr, retry: bootRetry, expired, setExpired } = useBoot({ boot: bootRef.current, me, setMe, apply: (j, b) => {
-    setProviders(j.providers); setSignupOpen(j.signupOpen !== false); setSpeechReady(j.speechReady !== false);
+    setProviders(j.providers); setSignupOpen(j.signupOpen !== false);
     if (j.user) {
       enterAccount(j.user);
       // Gieo các kho của trang từ gói khởi động (sau enterAccount: kho nào cũng theo vùng dữ liệu của tài khoản đang mở).
@@ -1549,11 +1645,24 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     setModel(f);
   }, [models, model]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (me && view === "code" && !me.perms.features.code) setView("new");
-    if (me && view === "speech" && (!me.perms.features.speech || (!speechReady && !me.isAdmin))) setView("new");
-    if (me && view === "customize" && !me.perms.features.skills) setView("new");
-    if (me && (view === "projects" || view === "project") && !me.perms.features.projects) setView("new");
-  }, [me, model, view, speechReady]);
+    const need = VIEW_NEEDS[view];
+    if (me && need && !me.perms.features[need]) setView("new");
+  }, [me, view]);
+  /** Tính năng đang khóa chỉ vì chưa xác minh email: mục của nó vẫn hiện, kèm ổ khóa. */
+  const gated = (f: Feature) => !!me?.verifyGated?.includes(f);
+  /** Được dùng tính năng f không. Không thì nói lý do: mời xác minh email, hoặc quản trị viên đã tắt. */
+  const allow = useEvent((f: Feature): boolean => {
+    if (!me || me.perms.features[f] !== false) return true;
+    if (!gated(f)) say("Quản trị viên chưa cho phép tài khoản của bạn dùng tính năng này.");
+    else setGc({
+      title: NEED_VERIFY, safe: true, ok: "Gửi lại thư",
+      text: "Mở thư Synchro đã gửi tới email của bạn rồi bấm nút xác minh. Chưa thấy thư thì gửi lại.",
+      fn: () => void resendVerify().then((sent) => say(sent ? "Đã gửi. Hãy xem hộp thư và mục Spam."
+        : "Chưa gửi được. Hãy thử lại sau, hoặc nhờ quản trị viên.")),
+    });
+    return false;
+  });
+  useEffect(() => setAttachGate(() => allow("files")), [allow]);
   // Xóa bộ não (Cài đặt → Bộ não): quên luôn bộ nhớ của các dự án (lưu trong trình duyệt).
   useEffect(() => {
     const forget = () => setProjects((ps) => ps.map((p) => (p.mem?.length ? { ...p, mem: [] } : p)));
@@ -1689,14 +1798,9 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // U6: mục bị tắt theo quyền (feature flags) coi như địa chỉ lạ — không ghi vào #v= và không mở khi gặp link #v= đó.
   const viewAllowed = useCallback((v: View): boolean => {
     if (!me) return true; // chưa biết quyền: cho qua, lớp bảo vệ ở trên sẽ chỉnh lại khi biết
-    const f = me.perms.features;
-    if (v === "code") return f.code !== false;
-    if (v === "speech") return f.speech !== false && (speechReady || !!me.isAdmin);
-    if (v === "customize") return f.skills !== false;
-    if (v === "projects" || v === "project") return f.projects !== false;
-    if (v === "artifacts") return caps.art !== false;
-    return true; // autopilot, brain, new, chat
-  }, [me, speechReady, caps.art]);
+    const need = VIEW_NEEDS[v];
+    return v === "artifacts" ? caps.art !== false : !need || me.perms.features[need] !== false;
+  }, [me, caps.art]);
   // Địa chỉ mà trạng thái hiện tại nên có: Cài đặt (#s=) ưu tiên, rồi đoạn chat không ẩn danh (#c=), rồi mục (#v=).
   const curHash = (): string => {
     if (modal === "settings") return settingsHash(settingsTab);
@@ -1718,6 +1822,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       if (!me) return; // chờ biết quyền
       const v = VIEW_OF_HASH[mv[1]];
       if (v && viewAllowed(v)) { setView(v); if (v === "projects") setCurProj(null); }
+      else if (v && VIEW_NEEDS[v]) allow(VIEW_NEEDS[v]);
       setBootDone(true); return;
     }
     setBootDone(true);
@@ -1739,7 +1844,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     if (want.startsWith("#s=") && !cur.startsWith("#s=")) pageBehind.hash = cur;
     if (step === "push") { if (want.startsWith("#s=")) settingsFrom.current = cur; history.pushState(null, "", url); }
     else history.replaceState(null, "", url);
-  }, [view, cur, meta?.inc, modal, settingsTab, loaded, bootDone, me, speechReady, caps.art]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [view, cur, meta?.inc, modal, settingsTab, loaded, bootDone, me, caps.art]); // eslint-disable-line react-hooks/exhaustive-deps
   // Địa chỉ → trạng thái: nút Back / Forward (popstate). Đóng Cài đặt khi địa chỉ không còn là #s=.
   useEffect(() => {
     const onPop = () => {
@@ -1754,6 +1859,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       if (mv) {
         const v = VIEW_OF_HASH[mv[1]];
         if (v && viewAllowed(v)) { setCur(null); setCurProj(null); setView(v); }
+        else if (v && VIEW_NEEDS[v]) allow(VIEW_NEEDS[v]);
         // Địa chỉ cũ (#v=inbox) bấm khi đang ở đúng trang đó: view không đổi nên hiệu ứng ghi địa chỉ không chạy lại,
         // phải tự đổi sang địa chỉ mới ở đây.
         const canon = v && HASH_VIEW[v];
@@ -1800,8 +1906,9 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     document.title = `${n ? `(${n}) ` : ""}${tabName ? `${tabName} · ` : ""}Synchro`;
   }, [needYou.size, tabName]);
   // Khung bên cạnh đoạn chat (artifact, tệp, trình duyệt) nằm ở usePanelUi: khung đoạn chat (Thread.tsx) vẽ và báo lại khung nào đang mở.
-  const { setArtSel, setFileSel, setBrwFor, setBrwPrefer, setArtFull } = usePanelUi.getState();
+  const { setArtSel, setFileSel, setBrwFor, setListFor, setBrwPrefer, setArtFull } = usePanelUi.getState();
   const panel = usePanelUi((s) => s.panel), prodN = usePanelUi((s) => s.prodN), artFull = usePanelUi((s) => s.artFull), brwFor = usePanelUi((s) => s.brwFor);
+  const tasksOn = usePanelUi((s) => s.tasksOn);
   // Trình duyệt cạnh đoạn chat (như khung trình duyệt của Synchro Code): nút quả địa cầu ở đầu mọi đoạn chat mở / đóng khung;
   // khung tự mở khi Synchro bắt đầu dùng trình duyệt (của Synchro, hoặc Chrome của bạn qua tiện ích), và đoạn chat đó được đánh
   // dấu (chấm trên nút quả địa cầu). brwFor: đoạn chat đang mở khung.
@@ -1822,19 +1929,22 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     setChats((cs) => cs.map((c) => (c.id === chatId && !c.browser ? { ...c, browser: true } : c)));
     // Câu trả lời đang chạy ở nền (người dùng xem đoạn chat khác): không đóng khung đang mở của họ; quay lại thì mở bằng nút trình duyệt.
     if (chatId !== curRef.current) return;
-    setArtSel(null); setFileSel(null); setBrwFor(chatId);
+    setArtSel(null); setFileSel(null); setListFor(null); setBrwFor(chatId);
   };
   const brwOk = !!(brw?.available || brw?.ext?.allowed);
   const panelOpen = view === "chat" && panel !== null;
   const brwShow = view === "chat" && panel === "brw";
-  useEffect(() => { if (!panelOpen) setArtFull(false); }, [panelOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const listOpen = panelOpen && (panel === "tasks" || panel === "files");
+  // Danh sách việc / tệp không có nút mở rộng: mở nó từ khung đang mở hết cột chat thì về bề rộng của danh sách.
+  useEffect(() => { if (!panelOpen || listOpen) setArtFull(false); }, [panelOpen, listOpen, setArtFull]);
   // Laptop: khung xem mở cạnh chat thì ô soạn tin từng bị ép còn vài chục px. Tự thu bảng đoạn chat (thanh điều hướng vẫn còn) cho đủ chỗ, đóng khung thì mở lại.
   const sideAuto = useRef(false);
   useEffect(() => {
     if (narrow()) return;
-    if (panelOpen && open && window.innerWidth < 1360) { sideAuto.current = true; setOpen(false); }
+    // Danh sách việc / tệp chỉ rộng 360px: từ 1200px vẫn đủ chỗ cho bảng đoạn chat.
+    if (panelOpen && open && window.innerWidth < (listOpen ? 1200 : 1360)) { sideAuto.current = true; setOpen(false); }
     else if (!panelOpen && sideAuto.current) { sideAuto.current = false; setOpen(true); }
-  }, [panelOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [panelOpen, listOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Theo từng đoạn chat: mã lượt chạy ở máy chủ, và số thế hệ của lần theo dõi hiện tại (Dừng hay chạy lại thì số cũ hết hiệu lực,
   // mọi cập nhật đến muộn của lần trước bị bỏ qua).
@@ -1849,40 +1959,51 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const chatId = cur;
     if (chatId === null) return;
     const qid = Date.now() + Math.random();
-    if (files.length || pick?.length) {
-      setQueued((q) => [...q, { id: qid, chat: chatId, text, mode: "later", files, pick, fids: fidsOf(files) }]);
-      say(tr("Câu trả lời này xong thì Synchro gửi tin của bạn kèm tệp và lựa chọn đã thêm."));
+    const mode = later || !runs.current.get(chatId) ? "later" : "steer";
+    const extra = { ...(files.length ? { files, fids: fidsOf(files) } : {}), ...(pick?.length ? { pick } : {}) };
+    const set = (p: Partial<ChatQueued>) => setQueued((q) => q.map((x) => (x.id === qid ? { ...x, ...p } : x)));
+    setQueued((q) => [...q, { id: qid, chat: chatId, text, mode, ...extra, ...(later ? { meant: true } : {}) }]);
+    let bad = false;
+    if (files.length) {
       // Tệp tải lên xong thì nhớ mã ngay: tải lại trang trước khi gửi vẫn còn đủ tệp.
-      void readyFiles(files).then(() => {
-        setQueued((q) => q.map((x) => (x.id === qid ? { ...x, fids: fidsOf(files) } : x)));
-      });
-      return;
+      bad = (await readyFiles(files)).errors.length > 0;
+      set({ fids: fidsOf(files) });
     }
+    // Trong lúc tệp tải lên, lượt có thể đã xong hay bị dừng: tin đã được gửi hoặc đã về ô soạn, không gửi lần nữa.
+    if (mode === "later" || !useChatStore.getState().queued.some((x) => x.id === qid && x.mode === "steer")) return;
     const run = runs.current.get(chatId);
-    if (later || !run) { setQueued((q) => [...q, { id: qid, chat: chatId, text, mode: "later" }]); return; }
-    setQueued((q) => [...q, { id: qid, chat: chatId, text, mode: "steer" }]);
-    if (!(await steerRun(run, text))) setQueued((q) => q.map((x) => (x.id === qid ? { ...x, mode: "later" } : x)));
+    const meta = files.length || pick?.length ? { ...extra, id: qid, fids: fidsOf(files) } : undefined;
+    const r = bad || !run ? { queued: false, why: bad ? "file" as const : undefined } : await steerRun(run, text, meta);
+    if (r.queued) { if (r.late) set({ late: true }); return; }
+    set({ mode: "later" });
+    if (r.why) say(tr(STEER_WHY[r.why]));
   };
   // Người dùng bấm Dừng khi còn tin nhắn thêm chưa tới model: tin quay về ô soạn tin thành bản nháp, không tự gửi thành
   // lượt mới. Dừng là ý muốn thôi việc đang làm; trước đây tin chờ được gửi đi ngay sau đó và Synchro lại chạy tiếp.
   // Đoạn chat không đang mở lúc máy chủ trả lời (bấm Dừng rồi chuyển đoạn chat): bản nháp chờ tới khi mở lại đoạn đó.
-  const drafts = useRef(new Map<number, string>());
+  type Draft = { t: string; files: string[]; pick: NonNullable<Msg["pick"]> };
+  const drafts = useRef(new Map<number, Draft>());
   // Mọi mã lượt trang này đã theo dõi (đang chạy, đã xong, đã dừng): không nối lại lần hai.
   const known = useRef(new Set<string>());
-  const showDraft = (t: string) => {
-    setPrefill((p) => ({ t, n: p.n + 1 }));
+  const showDraft = (d: Draft) => {
+    setPrefill((p) => ({ t: d.t, n: p.n + 1, pick: d.pick }));
+    if (d.files.length) setFiles((f) => [...new Set([...f, ...d.files])]);
     say(tr("Đã dừng. Tin nhắn thêm chưa gửi được giữ lại trong ô soạn tin."));
   };
-  const toDraft = (id: number, left: string[]) => {
-    const q = useChatStore.getState().queued;
-    const texts = [...q.filter((x) => x.chat === id && x.mode === "steer").map((x) => x.text), ...left]
-      .filter((t, k, all) => t.trim() && all.indexOf(t) === k);
+  const toDraft = (id: number, left: string[], metas: (SteerMeta | null)[] = []) => {
+    const own = useChatStore.getState().queued.filter((x) => x.chat === id && x.mode === "steer");
+    const items = [...own, ...metas], prev = drafts.current.get(id);
+    const texts = [...own.map((x) => x.text), ...left]
+      .filter((t, k, all) => t.trim() && t !== FILES_ONLY && all.indexOf(t) === k);
     setQueued((qs) => qs.filter((x) => !(x.chat === id && x.mode === "steer")));
-    if (!texts.length) return;
-    const prev = drafts.current.get(id);
-    const t = [prev, ...texts].filter(Boolean).join("\n\n");
-    if (id === curRef.current) { drafts.current.delete(id); showDraft(t); }
-    else drafts.current.set(id, t);
+    // Tệp do thiết bị khác tải lên không có thẻ ở trang này để gắn lại.
+    const files = [...(prev?.files ?? []), ...items.flatMap((x) => x?.files ?? [])].filter((n) => getStatus(n));
+    const picks = [...(prev?.pick ?? []), ...items.flatMap((x) => x?.pick ?? [])];
+    if (!texts.length && !files.length) return;
+    const d: Draft = { t: [prev?.t, ...texts].filter(Boolean).join("\n\n"), files,
+      pick: picks.filter((k, i) => picks.findIndex((x) => x.id === k.id) === i) };
+    if (id === curRef.current) { drafts.current.delete(id); showDraft(d); }
+    else drafts.current.set(id, d);
   };
   useEffect(() => {
     const t = cur === null ? undefined : drafts.current.get(cur);
@@ -1893,6 +2014,13 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   }, [cur]);
   // Model đã nhận tin nhắn thêm của đoạn chat này (lượt đang gửi và lượt nối lại đều đi qua đây).
   const onSteered = (id: number, ev: RunEv) => {
+    if (ev.kind === "added") {
+      const a = addedOf(ev);
+      if (!a) return;
+      patch(id, (ms) => withAdded(ms, a));
+      setQueued((q) => q.filter((x) => x.id !== a.id));
+      return;
+    }
     patch(id, (ms) => addSteer(ms, ev));
     setQueued((q) => steered(q, id, ev.text));
   };
@@ -1922,8 +2050,10 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // gửi vào: nơi đó tự gửi nó, nên chờ một lúc rồi chỉ gửi thay nếu nơi đó đã đóng. Nhiều nơi cùng xem thì chỉ nơi
   // xin được máy chủ trước gửi (run: mã lượt vừa xong).
   const STRAY_WAIT = 8000;
-  const steersDone = (id: number, left: string[], stopped: boolean, run?: string) => {
-    if (stopped) { toDraft(id, left); return; }
+  const steersDone = (
+    id: number, left: string[], stopped: boolean, run?: string, metas: (SteerMeta | null)[] = [],
+  ) => {
+    if (stopped) { toDraft(id, left, metas); return; }
     const stray = strayTexts(useChatStore.getState().queued, id, left);
     setQueued((q) => steersLater(q, id));
     // Tin của chính trang này: báo máy chủ là đã có nơi gửi, để nơi khác đang xem khỏi gửi thay.
@@ -1942,7 +2072,9 @@ export default function Home({ boot }: { boot?: BootData | null }) {
         const mineNow = add.filter((_, k) => got[k]);
         if (!mineNow.length || userScope() !== uid) return;
         const late = mineNow
-          .map((text) => ({ id: Date.now() + Math.random(), chat: id, text, mode: "later" as const }));
+          .map((text) => ({
+            ...metas[left.indexOf(text)], id: Date.now() + Math.random(), chat: id, text, mode: "later" as const,
+          }));
         setQueued((q) => [...q, ...late]);
       });
     }), STRAY_WAIT);
@@ -1956,7 +2088,12 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     gens.current.delete(id);
     setBusyOf(id, false);
     const run = runs.current.get(id);
-    if (user !== false && run) cancelRun(run);
+    if (user !== false) {
+      setQueued((q) => holdLater(q, id));
+      // Máy chủ trả lời việc hủy kèm các tin model chưa đọc (steersDone gom hết về ô soạn). Lượt chưa kịp bắt đầu thì
+      // không có câu trả lời đó.
+      if (run) cancelRun(run); else toDraft(id, []);
+    }
     runs.current.delete(id);
     patch(id, (ms) => ms.map((m) => (m.done ? m : { ...m, done: true, prog: undefined, ...(user !== false && m.role === "ai" ? { stopped: true, run: undefined, dur: Date.now() - m.time } : {}) })));
   };
@@ -2011,7 +2148,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const onEvent = (ev: RunEv) => {
       if (!mine()) return;
       openBrowser(ev, id);
-      if (ev.kind === "steer") { onSteered(id, ev); return; }
+      if (ev.kind === "steer" || ev.kind === "added") { onSteered(id, ev); return; }
       if (ev.kind === "say") sink.drop();
       patch(id, (ms) => (ms.length && ms[ms.length - 1].role === "ai" ? [...ms.slice(0, -1), { ...ms[ms.length - 1], ...applyEvent(ms[ms.length - 1], ev), ...(ev.kind === "say" ? { text: "" } : {}) }] : ms));
     };
@@ -2054,11 +2191,12 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       cancelled = !!meta.cancelled;
       // Tin nhắn thêm tới khi model đã ở bước trả lời cuối: gửi thành lượt tiếp theo ngay khi xong (không mất tin).
       // Người dùng đã bấm Dừng: tin đó về ô soạn tin, không tự gửi.
-      steersDone(id, meta.steer ?? [], !mine() || cancelled, runs.current.get(id));
+      steersDone(id, meta.steer ?? [], !mine() || cancelled, runs.current.get(id), meta.steerMeta);
     } catch (e) {
       // Lượt lỗi vẫn trả các tin nhắn thêm model chưa đọc: bỏ qua thì tin do thẻ khác hay thiết bị khác gửi vào
       // mất hẳn.
-      steersDone(id, unreadSteers(e instanceof LLMError ? e.data : undefined), !mine(), runs.current.get(id));
+      const lost = e instanceof LLMError ? e.data : undefined;
+      steersDone(id, unreadSteers(lost), !mine(), runs.current.get(id), unreadMeta(lost));
       if (mine() && await answeredElsewhere(id, e)) { sink.cancel(); return; }
       // Máy chủ trả lời kèm lý do (kể cả lỗi của gói / model, mã 5xx): hiện đúng lý do; chỉ khi không có lý do mới báo chung chung.
       failed = true;
@@ -2247,7 +2385,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const onEvent = (ev: RunEv) => {
       if (!mine()) return;
       openBrowser(ev, c.id);
-      if (ev.kind === "steer") { onSteered(c.id, ev); return; }
+      if (ev.kind === "steer" || ev.kind === "added") { onSteered(c.id, ev); return; }
       if (ev.kind === "say") sink.drop();
       set((m) => ({ ...m, ...applyEvent(m, ev), ...(ev.kind === "say" ? { text: "" } : {}) }));
     };
@@ -2259,7 +2397,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       sink.cancel();
       const used = meta.skills ?? [], libs = meta.libs ?? [], outs = meta.files ?? [], trace = meta.trace ?? [];
       const stopped = !!meta.cancelled;
-      steersDone(c.id, meta.steer ?? [], !mine() || stopped, rid);
+      steersDone(c.id, meta.steer ?? [], !mine() || stopped, rid, meta.steerMeta);
       // Người dùng bấm Dừng trong lúc chờ: tin đã đánh dấu dừng, chỉ giữ thêm phần máy chủ trả về. Chữ chưa kịp vẽ
       // (sink.pending(), cancel() không xóa): dự phòng khi tin chưa có chữ và máy chủ không trả lại phần đã viết.
       if (!mine()) {
@@ -2286,7 +2424,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       setTimeout(() => autoTitle(c.id), here ? 300 : STRAY_WAIT);
     }, async (e) => {
       sink.cancel();
-      steersDone(c.id, unreadSteers(e instanceof LLMError ? e.data : undefined), !mine(), rid);
+      const lost = e instanceof LLMError ? e.data : undefined;
+      steersDone(c.id, unreadSteers(lost), !mine(), rid, unreadMeta(lost));
       if (!mine() || (await answeredElsewhere(c.id, e))) return;
       const said = e instanceof LLMError && e.message ? e.message : GENERIC_ERR;
       const d = e instanceof LLMError ? e.data : {};
@@ -2603,12 +2742,18 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const nav = ({ v, icon, label, badge, onPick, on }: {
     v: View; icon: React.ReactNode; label: string; badge?: number; onPick?: () => void; on?: boolean;
   }) => {
+    const need = VIEW_NEEDS[v], locked = !!need && gated(need);
     const act = on ?? (view === v || (v === "projects" && view === "project"));
     return (
       <button key={v} data-nav={v} onPointerEnter={() => PRELOAD[v]?.()} onFocus={() => PRELOAD[v]?.()}
         aria-current={act ? "page" : undefined} className={`nav-item ${act ? "active" : ""}`}
-        onClick={() => { setView(v); if (v === "projects") setCurProj(null); onPick?.(); }}>
+        title={locked ? NEED_VERIFY : undefined}
+        onClick={() => {
+          if (need && !allow(need)) return;
+          setView(v); if (v === "projects") setCurProj(null); onPick?.();
+        }}>
         {icon}<span className="nav-l">{label}</span>
+        {locked && <span className="nav-lock"><I.Lock size={14} /></span>}
         {badge
           ? <span className="nav-badge" aria-label={`${badge} kết quả chưa đọc`}>{badge > 99 ? "99+" : badge}</span>
           : null}
@@ -2648,13 +2793,16 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const chat = x.chat !== undefined && x.status === "done" && !x.proposals;
     say(msg, { label: chat ? tr("Mở đoạn chat") : trc("Mở Autopilot", "autopilot"), run: () => openFresh(x) });
   }, (x) => openFresh(x));
+  const goConnectors = useEvent(() => {
+    if (allow("connectors")) { setCzTab("connectors"); setView("customize"); }
+  });
   // Bảng lệnh ⌘K: lệnh nhanh và cách mở từng loại kết quả.
   const paletteCmds: PaletteCmd[] = [
     { id: "new", label: "Đoạn chat mới", icon: <I.Plus size={16} />, keys: "⇧⌘O", hay: "new chat tao moi", run: goNew },
     { id: "autopilot", label: "Autopilot", icon: <I.Autopilot size={16} />, run: () => setView("autopilot"),
       hay: "autopilot hop thu inbox tac vu nen lich hen cron ket qua tu dong" },
     { id: "hub", label: "Kho kỹ năng", icon: <I.Plugins size={16} />, hay: "skill hub plugin thu vien", run: goCustom },
-    { id: "connectors", label: "Connectors", icon: <I.Connectors size={16} />, hay: "connectors mcp ket noi", run: () => { setCzTab("connectors"); setView("customize"); } },
+    { id: "connectors", label: "Connectors", icon: <I.Connectors size={16} />, hay: "connectors mcp ket noi", run: goConnectors },
     ...(caps.art !== false ? [{ id: "artifacts", label: "Artifacts", icon: <I.Shapes size={16} />, hay: "ung dung apps", run: () => setView("artifacts") }] : []),
     // Cùng icon với mục Dự án ở thanh bên và menu "+".
     { id: "projects", label: "Dự án", icon: <I.Layers size={16} />, hay: "projects",
@@ -2732,7 +2880,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const projPick = useMemo(() => projects.filter((x) => !x.archived).map((x) => ({ id: x.id, name: x.name })), [projects]);
   const onSend = useEvent(send), onSteerE = useEvent(onSteer), onStop = useEvent(stop), goCustomE = useEvent(goCustom);
   const goNewE = useEvent(() => goNew());
-  const goConnectors = useEvent(() => { setCzTab("connectors"); setView("customize"); }), openUpload = useEvent(() => setModal("upload"));
+  const openUpload = useEvent(() => { if (allow("files")) setModal("upload"); });
   const onVoice = useEvent(() => { stopSpeak(); setSpeaking(null); setVoiceOn(true); });
   const onProject = useEvent((pid: number | undefined) => {
     if (!projects.length) { setModal("proj"); return; }
@@ -2757,6 +2905,49 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const inDesk = useDesk();
   // Code, Speech và Bộ não tự vẽ đầu trang của chúng, không có thanh trên chung.
   const hasTop = view !== "code" && view !== "speech" && view !== "brain";
+  const titleMenu = useSideUi((st) => st.titleMenu), pickTag = useSideUi((st) => st.pickTag);
+  const { setTitleMenu, setPickTag, setChatMenu, setRenaming } = useSideUi.getState();
+  const toggleChatMenu = (at: "title" | "more") => {
+    setTitleMenu(titleMenu === at ? false : at); setPickTag(false); setChatMenu(null);
+  };
+  const tagsAll = useTagsAll();
+  // Menu của đoạn chat: cùng các mục ở tên trên thanh trên và ở nút Tùy chọn của thanh công cụ. Ở nút Tùy chọn có thêm
+  // các nút mà màn hẹp không đủ chỗ (.wb-over, workbar.css chỉ hiện khi nút tương ứng đang ẩn). Thanh công cụ nằm ngoài
+  // bộ dịch của trang (data-notr) nên từng nhãn dịch bằng tr().
+  const chatMenuOf = (at: "title" | "more", c: ChatMeta) => {
+    const go = (f: () => void) => () => { setTitleMenu(false); f(); };
+    return (
+      <Menu open={titleMenu === at} className="down"
+        style={{ top: 36, [at === "title" ? "left" : "right"]: 0, width: pickTag ? 240 : 200 }}>
+        {pickTag ? <TagPicker tags={cleanTags(c.tags)} all={tagsAll} onChange={(t) => setChatTags(c.id, t)}
+          onBack={() => setPickTag(false)} /> : <>
+          {at === "more" && <>
+            <button className="menu-item wb-over" onClick={go(() => togglePanel(c.id, "tasks"))}>
+              <I.ListChecks />{tr("Danh sách việc")}{tasksOn && <span className="sc wb-live" aria-hidden />}</button>
+            <button className="menu-item wb-over" onClick={go(() => togglePanel(c.id, "files"))}>
+              <I.Folder />{tr("Tệp trong đoạn chat")}</button>
+            {prodN > 0 && <button className="menu-item wb-over wb-over-prod" onClick={go(openLastProduct)}>
+              <I.Eye />{tr("Sản phẩm")}<span className="sc">{prodN}</span></button>}
+            <button className="menu-item wb-over wb-over-share" onClick={go(() => setModal("share"))}>
+              <I.Icon name="Connect" />{tr("Chia sẻ")}</button>
+            <hr className="wb-over wb-over-share" />
+          </>}
+          <button className="menu-item" onClick={go(() => togglePin(c.id))}>
+            <I.M icon={c.pinned ? "PinOff" : "Pin"} />{tr(c.pinned ? "Bỏ ghim" : "Ghim")}</button>
+          <button className="menu-item" onClick={go(() => { setRenaming(c.id); setOpen(true); })}>
+            <I.Pencil />{tr("Đổi tên")}</button>
+          <button className="menu-item" onClick={() => setPickTag(true)}>
+            <I.Icon name="Tag" />{tr("Gắn thẻ")}{c.tags?.length
+            ? <span className="sc tag-n">{c.tags.length}</span>
+            : <span className="sc"><I.ChevronR size={16} /></span>}</button>
+          <button className="menu-item" onClick={go(() => autoTitle(c.id, true))}>
+            <I.Sparkle />{tr("Đặt tên tự động")}</button>
+          <hr />
+          <button className="menu-item del" onClick={go(() => setDelId(c.id))}><I.Trash />{tr("Xóa")}</button>
+        </>}
+      </Menu>
+    );
+  };
   // Một thanh công cụ cho mọi thanh trên (chung, Code, Speech, Bộ não), luôn ở cuối thanh: nút của trang chỉ có ở
   // thanh trên chung, khung của máy Mac chỉ có trong app (ui/workbar.tsx).
   const pageTools: PageTools = {
@@ -2766,11 +2957,18 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       say(incog ? "Đã tắt chế độ ẩn danh" : "Chế độ ẩn danh: không lưu vào lịch sử, không vào Bộ não");
     } } : undefined,
     products: view === "chat" && prodN > 0 ? { n: prodN, open: () => openLastProduct(), hidden: panelOpen } : undefined,
-    browser: view === "chat" && meta && brwOk ? { open: brwShow, used: !!meta.browser, toggle: () => {
-      setArtSel(null); setFileSel(null); setBrwFor(brwShow ? null : meta.id);
-    } } : undefined,
+    browser: view === "chat" && meta && brwOk ? { open: brwShow, used: !!meta.browser,
+      toggle: () => togglePanel(meta.id, "brw") } : undefined,
+    tasks: view === "chat" && meta ? { open: panelOpen && panel === "tasks", on: tasksOn,
+      toggle: () => togglePanel(meta.id, "tasks") } : undefined,
+    files: view === "chat" && meta ? { open: panelOpen && panel === "files",
+      toggle: () => togglePanel(meta.id, "files") } : undefined,
+    more: view === "chat" && meta ? { open: titleMenu === "more", toggle: () => toggleChatMenu("more"),
+      menu: chatMenuOf("more", meta) } : undefined,
     share: view === "chat" ? () => setModal("share") : undefined,
-    code: me && me.perms.features.code !== false ? () => toCode() : undefined,
+    code: me && (me.perms.features.code !== false || gated("code")) ? () => { if (allow("code")) toCode(); }
+      : undefined,
+    codeLocked: gated("code"),
   };
   // Speech và Bộ não tự vẽ thanh trên nhưng vẫn có viên Levitate ở góc phải như mọi trang khác của Synchro.
   const workbar = <WorkBar after={!!inDesk} page={{ code: pageTools.code }} />;
@@ -2785,6 +2983,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // đoạn chat mới rồi gửi.
   const onDeskCompose = (c: Composed) => {
     const r = c.files.length ? attachFiles(c.send ? [] : files, c.files, say) : null;
+    // Chưa được dùng tệp (lý do đã báo): chữ nằm lại ô soạn, không gửi tin thiếu tệp.
+    if (r && !r.keys.length) { if (c.text) setPrefill((p) => ({ t: c.text, n: p.n + 1 })); return; }
     if (!c.send) {
       if (r) setFiles((o) => addKeys(o, r.keys, say));
       if (c.folder) say(tf("Synchro làm việc được trong thư mục {name}", { name: c.folder }));
@@ -2873,7 +3073,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     ask: (t: string) => { setModal(null); setTimeout(() => { goNewRef.current(); setPrefill((p) => ({ t: tr(t), n: p.n + 1 })); }, 180); },
     confirm: (title: string, text: string, ok: string, fn: () => void, o?: { safe?: boolean }) =>
       setGc({ title, text, ok, fn, safe: o?.safe }),
-    wipe, me: me ?? null, setMe, logout: logoutEv,
+    wipe, allow, me: me ?? null, setMe, logout: logoutEv,
   }), [me]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Thanh bên và khung đoạn chat là component memo (Sidebar.tsx, Thread.tsx): nhận một ref hàm luôn trỏ tới bản mới nhất của Home
@@ -2884,10 +3084,18 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     confirm: setGc, say, stop: (id) => stop(true, id),
     forget: (ids) => { dropQueued(ids); chatSync.forget("chat", ids); },
   };
+  // Mở nơi một việc đang chạy (khung Danh sách việc): đoạn chat, phiên Levitate hay Autopilot.
+  const openWhere = (where: string) => {
+    if (where.startsWith("autopilot:")) { setView("autopilot"); return; }
+    if (where.startsWith("code:")) { toCode(Number(where.slice(5)) || null); return; }
+    const c = chatsRef.current.find((x) => String(x.id) === where);
+    if (c) { setCur(c.id); setView("chat"); } else say("Đoạn chat này không còn nữa");
+  };
   const threadHx = useRef<ThreadActs>(null!);
   threadHx.current = {
     say, fm, openPlugins, openProviders: () => { setSettingsTab("Providers"); setModal("settings"); }, send: (t) => send(t), copy, speak, like, retry, switchModel, fork, resend,
     stop: () => stop(), undoLost, approvalDone: (a) => { approvalRef.current?.resolve(a); setApproval(null); }, runCritic, applyFix, restyle,
+    openWhere,
   };
   const altModels = models.providers.flatMap((p) => p.models).filter((x) => allowsModel(models.allowed, x.key)).length > 1;
   // Khối soạn tin ở đáy đoạn chat: phần tử dựng ở đây (chế độ studio, tin chờ gửi, ô soạn tin, dòng ghi chú) và chỉ dựng lại khi chính các giá trị
@@ -2903,10 +3111,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     <Composer {...composerProps} dock extra={dockMixer} />
     <div className="disclaimer dock-note"><span>Synchro là AI và có thể mắc lỗi. Vui lòng kiểm tra kỹ các câu trả lời.</span><ModelPicker model={model} setModel={setModel} /><UsageRing model={model} onDetails={() => { setSettingsTab("Usage"); setModal("settings"); }} /></div>
   </>), [chatId, studio, queuedLater, composerProps, dockMixer, model, langVer]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Menu tiêu đề đoạn chat (thanh trên cùng): trạng thái chung với thanh bên (Gắn thẻ, Đổi tên ngay trên dòng ở thanh bên).
-  const titleMenu = useSideUi((st) => st.titleMenu), pickTag = useSideUi((st) => st.pickTag);
-  const { setTitleMenu, setPickTag, setChatMenu, setRenaming } = useSideUi.getState();
-  const tagsAll = useTagsAll();
 
   // Chưa biết đã đăng nhập chưa: người đã đăng nhập lần trước thấy ngay khung app (html[data-sess], layout.tsx), người mới thấy nền trống rồi tới màn hình đăng nhập.
   if (me === undefined || !langReady) return <div className="boot" aria-busy={!bootErr}><BootSkeleton chat={bootChat} />
@@ -2979,7 +3183,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
           </div>}
           {caps.art !== false && nav({ v: "artifacts", icon: <I.Shapes />, label: "Artifacts" })}
           {nav({ v: "autopilot", icon: <I.Autopilot />, label: "Autopilot", badge: inboxN })}
-          {me?.perms.features.speech !== false && (speechReady || me?.isAdmin) && <>
+          {gated("speech") && nav({ v: "speech", icon: <I.Speech />, label: "Speech" })}
+          {me?.perms.features.speech !== false && <>
             <div className="nav-row">
               {nav({
                 v: "speech", icon: <I.Speech />, label: "Speech",
@@ -3038,7 +3243,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
         aria-hidden />}
 
       <main id="main" tabIndex={-1} inert={drawer}
-        className={`main ${panelOpen ? `has-art ${artFull ? "art-full" : ""}` : ""}`}>
+        className={`main${panelOpen ? ` has-art${listOpen ? " has-list" : artFull ? " art-full" : ""}` : ""}`}>
         <div className="sr-only" role="status" aria-live="polite" data-notr>{sayAt}</div>
         {hasTop && <div className="topbar">
           <div className="left">
@@ -3046,20 +3251,14 @@ export default function Home({ boot }: { boot?: BootData | null }) {
             {!open && <SideToggle onClick={() => setOpen(true)} />}
             {view === "chat" && meta && (
               <div className="title-wrap" style={{ position: "relative" }}>
-                <button className="sel" style={{ fontSize: 14 }} aria-haspopup="menu" aria-expanded={titleMenu} onClick={() => { setTitleMenu(!titleMenu); setPickTag(false); setChatMenu(null); }}><span className="sel-t" data-notr>{meta.title}</span><I.Chevron size={14} /></button>
-                  <Menu open={!!(titleMenu)} className="down" style={{ top: 36, left: 0, width: pickTag ? 240 : 200 }}>
-                    {pickTag && titleMenu ? <TagPicker tags={cleanTags(meta.tags)} all={tagsAll} onChange={(t) => setChatTags(meta.id, t)} onBack={() => setPickTag(false)} /> : <>
-                    <button className="menu-item" onClick={() => { togglePin(meta.id); setTitleMenu(false); }}>{meta.pinned ? <I.M icon="PinOff" /> : <I.M icon="Pin" />}{meta.pinned ? "Bỏ ghim" : "Ghim"}</button>
-                    <button className="menu-item" onClick={() => { setRenaming(meta.id); setOpen(true); setTitleMenu(false); }}><I.Pencil />Đổi tên</button>
-                    <button className="menu-item" onClick={() => setPickTag(true)}><I.Icon name="Tag" />Gắn thẻ{meta.tags?.length ? <span className="sc tag-n">{meta.tags.length}</span> : <span className="sc"><I.ChevronR size={16} /></span>}</button>
-                    <button className="menu-item" onClick={() => { setTitleMenu(false); autoTitle(meta.id, true); }}><I.Sparkle />Đặt tên tự động</button>
-                    <hr />
-                    <button className="menu-item del" onClick={() => { setDelId(meta.id); setTitleMenu(false); }}><I.Trash />Xóa</button>
-                    </>}
-                  </Menu>
+                <button className="sel" style={{ fontSize: 14 }} aria-haspopup="menu"
+                  aria-expanded={titleMenu === "title"} onClick={() => toggleChatMenu("title")}>
+                  <span className="sel-t" data-notr>{meta.title}</span><I.Chevron size={14} /></button>
+                {chatMenuOf("title", meta)}
               </div>
             )}
-            {view === "chat" && meta ? <TagChips tags={cleanTags(meta.tags)} onPick={filterTag} onOpen={() => { setChatMenu(null); setTitleMenu(true); setPickTag(true); }} /> : null}
+            {view === "chat" && meta ? <TagChips tags={cleanTags(meta.tags)} onPick={filterTag}
+              onOpen={() => { setChatMenu(null); setTitleMenu("title"); setPickTag(true); }} /> : null}
           </div>
           {(view === "new" || view === "chat") && pill}
           <div className="right">

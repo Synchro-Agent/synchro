@@ -227,7 +227,8 @@ html body .menu:not(.auth-root *) hr{border-top:1px solid var(--ds-line);margin:
 .dd:hover:not(:disabled){border-color:color-mix(in srgb,var(--ds-ink) 32%,var(--ds-line-2))}
 .dd:focus-visible,.dd.open{outline:0;border-color:var(--ds-ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--ds-ink) 10%,transparent)}
 .dd:disabled{opacity:.5;cursor:default}
-.dd-v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Đệm rồi trừ lại: chân chữ p, g, ẹ không bị overflow cắt mà ô không cao thêm. */
+.dd-v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-block:3px;margin-block:-3px}
 .dd>svg{flex:none;color:var(--ds-muted);transition:transform var(--ds-mid) var(--ds-ease)}
 .dd.open>svg{transform:rotate(180deg)}
 .menu.dd-pop{display:flex;flex-direction:column;min-width:0;padding:4px;overflow:hidden;transform-origin:top center}
@@ -366,6 +367,8 @@ html body .sidebar .nav-row>.nav-item{flex:1;min-width:0;padding-right:36px}
 .sidebar .nav-row:hover .nav-chev,.sidebar .nav-chev:focus-visible,.sidebar .nav-chev.open{opacity:1}
 .sidebar .nav-chev svg{transition:transform var(--ds-mid) var(--ds-ease)}
 .sidebar .nav-chev.open svg{transform:rotate(90deg)}
+/* Mục đang khóa chờ xác minh email. */
+.sidebar .nav-lock{margin-left:auto;display:grid;color:var(--text-3)}
 /* Số chưa đọc của Autopilot: nét chữ vừa (500), không đậm, trên viên thuốc mực. */
 html body .sidebar .nav-badge{margin-left:auto;min-width:18px;height:18px;padding:0 5px;border-radius:999px;
   display:inline-grid;
@@ -735,6 +738,7 @@ html body .sy-settings .s-group{height:28px;display:flex;align-items:center;font
 html body .sy-settings .s-item{flex:none;display:flex;align-items:center;gap:10px;border:0;border-radius:var(--r-pill);font-size:var(--fs-chat);font-weight:430}
 html body .sy-settings .s-item>svg,html body .sy-settings .s-item>span:first-child svg{width:17px;height:17px;flex:none;color:var(--ds-muted);transition:color .18s ease}
 .sy-settings .s-item.on{font-weight:500}
+.sy-settings .s-lock{margin-left:auto;display:grid;color:var(--ds-muted)}
 html body .sy-settings .s-item.on svg{color:var(--ds-inv-fg)}
 html body .sy-settings .s-body{flex:1;min-width:0;overflow-y:auto;background:var(--ds-bg);animation:none}
 /* Đổi mục: các khối của phần thân nổi lên lần lượt, 40ms một khối, chậm nhất 160ms. Khối bắt đầu từ độ mờ .3 chứ
@@ -1019,9 +1023,15 @@ html body .bk-menu{position:absolute;bottom:calc(100% + 10px);left:50%;transform
 @media (prefers-reduced-motion:reduce){.bk-bar,.bk-check{animation:none}}
 
 /* ---------------------------------------------------------------- menu + ở ô chat: Kho kỹ năng / Connectors (menu con)
-   Máy tính: menu con mở sát bên phải menu chính, đáy thẳng hàng. Điện thoại: phủ đúng chỗ menu chính, có dòng "‹ quay lại". */
+   Máy tính: menu con mở sát bên phải menu chính, thẳng hàng với cạnh gần khung soạn. Điện thoại (.plus-sheet, ui/home.tsx):
+   tấm phủ ở đáy màn hình, menu con thay cả nội dung tấm, có dòng "‹ quay lại". */
 html body .menu .menu-item.on{background:var(--ds-hover)}
-html body .menu.cm-fly{position:absolute;left:calc(100% + 6px);bottom:0;top:auto;width:280px;max-height:min(460px,70vh);overflow:visible;z-index:2;animation:cmIn .18s var(--ds-ease) backwards}
+html body .menu.cm-fly{position:absolute;left:calc(100% + 6px);bottom:0;top:auto;width:280px;display:flex;
+  flex-direction:column;max-height:min(460px,var(--plus-room,70vh));overflow:visible;z-index:2;
+  animation:cmIn .18s var(--ds-ease) backwards}
+html body .plus-menu.down .cm-fly{top:0;bottom:auto}
+.cm-fly>*{flex:none}
+.cm-fly>.cm-list{flex:0 1 auto;min-height:36px}
 @keyframes cmIn{from{opacity:0;transform:translateX(-4px)}}
 .cm-list{max-height:248px;overflow-y:auto;scrollbar-width:thin}
 .cm-empty{display:flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;font-size:var(--fs-label);color:var(--ds-muted)}
@@ -1051,11 +1061,29 @@ html body .menu-item.cm-conn:hover{background:transparent}
 .cm-cx>.cv-ell{flex:none}
 .cm-cx .cm-cnt{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:640px){
-  html body .menu.cm-fly{left:0;right:0;bottom:0;width:auto}
   /* Menu hẹp (390px): "Chưa liên kết" / "Cần liên kết lại" trùng ý với nút "Liên kết" ngay cạnh nên ẩn đi, nút về sát mép phải. */
   .cm-cx .cm-cnt.cm-dup{display:none}
   .cm-cx .cm-cnt.cm-dup~.cm-rec{margin-left:auto}
   .cm-back{font-weight:560}
+}
+.menu .cm-projs{max-height:168px}
+.plus-root{position:relative;z-index:var(--z-overlay)}
+.plus-scrim{position:fixed;inset:0;background:rgba(10,10,25,.28);
+  animation:sy-fade var(--sy-dur-overlay) var(--sy-ease-out)}
+[data-theme="dark"] .plus-scrim{background:rgba(0,0,0,.5)}
+.closing .plus-scrim{animation:sy-fade-out var(--sy-dur-out) var(--sy-ease-in) both}
+html body .menu.plus-sheet{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));
+  --plus-room:100vh;--sy-dy:16px;padding:8px;border-radius:20px;transform-origin:bottom center}
+.plus-sheet:has(>.cm-fly)>:not(.cm-fly){display:none}
+html body .plus-sheet .menu.cm-fly{position:static;width:auto;max-height:min(480px,calc(100dvh - 96px));padding:0;
+  box-shadow:none;animation:none}
+html body .plus-sheet .cm-fly:is(::before,::after){display:none}
+html body .plus-sheet :is(.menu-item,.cm-tabs button,.cm-find){min-height:44px}
+.plus-sheet .kbd-hint{display:none}
+/* Điện thoại nằm ngang: tấm hẹp ở giữa, cao quá màn hình thì cuộn. */
+@media (max-height:480px){
+  html body .menu.plus-sheet{max-width:480px;margin-inline:auto;max-height:calc(100dvh - 16px);overflow-y:auto}
+  html body .plus-sheet .menu.cm-fly{max-height:calc(100dvh - 32px)}
 }
 /* Skill người dùng chọn cho tin nhắn: nhãn viên thuốc trong ô soạn và trên tin nhắn đã gửi. */
 .pick-chip{display:inline-flex;align-items:center;gap:6px;height:28px;max-width:240px;padding:0 4px 0 10px;border-radius:var(--r-pill);background:var(--ds-sunken);
@@ -1363,7 +1391,7 @@ html body .field:disabled:not(.auth-root *),html body .sy-settings .field:disabl
 .sy-settings .adm-head .adm-badge,.sy-settings .adm-head .s-title,.sy-settings .us-page>h3:first-child,.sy-settings .bn>h3:first-child{display:none}
 @media (max-width:860px){
 html body .sy-settings .s-nav{width:64px;padding:14px 10px}
-.sy-settings :is(.sy-snav-h,.s-search,.s-item .s-lbl,.s-search+.s-group){display:none}
+.sy-settings :is(.sy-snav-h,.s-search,.s-item .s-lbl,.s-item .s-lock,.s-search+.s-group){display:none}
 .sy-settings .s-group{display:block;padding:0;margin:10px 6px;font-size:0}
 html body .sy-settings .s-item{padding:0;height:44px}
 .sy-settings .s-body{padding:0 16px 32px}
@@ -1390,6 +1418,7 @@ html body .cm-find input{border:0;background:transparent;box-shadow:none;padding
 @media (max-width:640px){
 .cm-back{display:flex}
 }
+.plus-sheet .cm-back{display:flex}
 html body textarea.field:not(.auth-root *),html body .sy-settings textarea.field{border-radius:var(--r-card)}
 /* Chặn tận gốc: ô nhiều dòng không bao giờ mang bo viên thuốc. Đợt "một thang hình khối" (55dd84a6) đổi bán kính theo lớp (.sp-input, .field,
    .sy-input…) sang --r-pill vì ô một dòng; biến thể nhiều dòng của cùng lớp (.sp-input.ta: Mô tả bản nhạc, Mô tả âm thanh, Nội dung bài viết)

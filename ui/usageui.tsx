@@ -242,7 +242,8 @@ export function UsageSettings({ go }: { go?: (t: string) => void }) {
 type Tier = "fast" | "balanced" | "strong";
 type Override = { session?: number | null; weekly?: number | null; daily?: number | null; shared?: boolean; top?: Tier };
 type AdminData = { apiKeys?: boolean; owner?: boolean;
-  config: { session: number | null; weekly: number | null; daily?: number | null; admins: boolean; sharedKey?: boolean; sharedTop?: Tier; prices: Record<string, { in: number; out: number; cache: number }> };
+  total?: { used: number; limit: number | null; pct: number; resetAt: number };
+  config: { session: number | null; weekly: number | null; daily?: number | null; total?: number | null; admins: boolean; sharedKey?: boolean; sharedTop?: Tier; prices: Record<string, { in: number; out: number; cache: number }> };
   users: { id: string; email: string; name: string; admin: boolean; override: Override; limits: Limit[]; month: { cost: number; input: number; output: number };
     effective: { session: number | null; weekly: number | null; daily?: number | null }; shared?: { shared: boolean; top: Tier } | null }[];
   prices: { model: string; in: number; out: number; cache: number; long?: Long;
@@ -295,6 +296,15 @@ export function UsageAdmin({ say, Toggle }: { say: (m: string) => void; Toggle: 
       <div className="adm-perm-row"><div><div className="t">Per session (5 hours)</div><div className="d">Starts with a person&apos;s first message.</div></div><Money label="Per session (5 hours)" disabled={!owner && c.admins} value={c.session} onSave={(v) => patch({ config: { session: v } }, "Session limit saved")} /></div>
       <div className="adm-perm-row"><div><div className="t">Per week</div><div className="d">Resets at the same time every week.</div></div><Money label="Per week" disabled={!owner && c.admins} value={c.weekly} onSave={(v) => patch({ config: { weekly: v } }, "Weekly limit saved")} /></div>
       <div className="adm-perm-row"><div><div className="t">Per day</div><div className="d">Resets at 00:00 UTC. Caps how much one person can spend in a day.</div></div><Money label="Per day" disabled={!owner && c.admins} value={c.daily ?? null} onSave={(v) => patch({ config: { daily: v } }, "Daily limit saved")} /></div>
+      <div className="adm-perm-row">
+        <div>
+          <div className="t">{tr("Tổng mỗi ngày của khóa chung")}</div>
+          <div className="d">{tr("Cộng mọi tài khoản thường. Chạm mức này thì khóa API chung nghỉ tới 0 giờ UTC, gói riêng của từng người vẫn chạy.")}
+            {d.total && <> {tf("Hôm nay đã dùng {n}.", { n: money(d.total.used) })}</>}</div>
+        </div>
+        <Money label={tr("Tổng mỗi ngày của khóa chung")} disabled={!owner && c.admins} value={c.total ?? null}
+          onSave={(v) => patch({ config: { total: v } }, tr("Đã lưu tổng mỗi ngày"))} />
+      </div>
       <div className="adm-perm-row"><div><div className="t">Apply to administrators</div><div className="d">Off: administrators have no limit unless you set one for them below.</div></div><Toggle on={c.admins} disabled={!owner} label="Apply to administrators" set={(v) => owner && patch({ config: { admins: v } }, v ? "Limits now apply to administrators" : "Administrators have no limit")} /></div>
 
       <div className="adm-card-h" style={{ marginTop: 14 }}><b>Shared API key for regular accounts</b><span className="d">Regular accounts can run models on the server&apos;s API key when they have no plan of their own, or when Auto picks it. Every run counts toward the limits above. Models from a plan a person signs in to are never limited here. Administrators can use every model.</span></div>

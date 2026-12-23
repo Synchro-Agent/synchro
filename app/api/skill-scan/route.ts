@@ -1,4 +1,4 @@
-import { featureGate, handle, limit, requireUser, sameOrigin } from "../../../server/authstore";
+import { bodyOf, featureGate, handle, limit, requireUser, sameOrigin } from "../../../server/authstore";
 import { OneShotErr, usableModels } from "../../../server/ai/anymodel";
 import { getScan, scanCount, scanning, startScan, stopScan } from "../../../server/skillscan";
 
@@ -20,7 +20,7 @@ export const POST = handle(async (req: Request) => {
   sameOrigin(req);
   const denied = featureGate(req, "skills"); if (denied) return denied;
   const { user } = requireUser(req);
-  const b = await req.json().catch(() => ({}));
+  const b = await bodyOf(req);
   if (!scanning(user.id)) limit("skill-scan:" + user.id, 12, 3600_000);
   try {
     return Response.json({ job: await startScan(user, { model: typeof b.model === "string" && b.model ? b.model : undefined, lang: b.lang === "en" ? "en" : "vi" }) });

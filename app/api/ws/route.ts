@@ -1,6 +1,6 @@
-import { AuthError, can, handle, requireUser, sameOrigin } from "../../../server/authstore";
+import { AuthError, bodyOf, can, handle, requireUser, sameOrigin } from "../../../server/authstore";
 import { gitOp } from "../../../server/codegit";
-import { agent, exec, fsop, requireWs, sdir, ticket, wsConfigured } from "../../../server/workspace";
+import { agent, exec, fsop, requireWs, sdir, ticket, wsConfigured, wsDenied } from "../../../server/workspace";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const GET = handle(async (req) => {
   const { user } = requireUser(req);
   if (!wsConfigured()) return Response.json({ available: false, reason: "Máy chủ chưa bật workspace." });
-  if (!can(user, "code") || !can(user, "sandbox")) return Response.json({ available: false, reason: "Quản trị viên chưa cho phép tài khoản của bạn dùng workspace (Cloud sandbox)." });
+  if (!can(user, "code") || !can(user, "sandbox")) return Response.json({ available: false, reason: wsDenied(user) });
   const s = await agent<{ running: boolean; idleMin: number }>("/status", { u: user.id }).catch(() => null);
   return Response.json({ available: !!s, reason: s ? undefined : "Không kết nối được workspace.", running: !!s?.running, idleMin: s?.idleMin });
 });
@@ -21,7 +21,7 @@ export const POST = handle(async (req) => {
   sameOrigin(req);
   const { user } = requireUser(req);
   requireWs(user);
-  const b = (await req.json()) as Record<string, unknown>;
+  const b = (await bodyOf(req)) as Record<string, unknown>;
   const op = str(b.op, 20);
   if (op === "stop") { await agent("/stop", { u: user.id }); return Response.json({ ok: true }); }
   const d = sdir(b.sid);

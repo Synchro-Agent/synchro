@@ -1,4 +1,4 @@
-import { handle, requireUser, sameOrigin } from "../../../server/authstore";
+import { bodyOf, handle, requireUser, sameOrigin } from "../../../server/authstore";
 import { inbox, inboxCount, markRead, markUnread, removeItems } from "../../../server/tasks";
 
 export const runtime = "nodejs";
@@ -17,7 +17,7 @@ export const GET = handle(async (req: Request) => {
 export const POST = handle(async (req: Request) => {
   sameOrigin(req);
   const { user } = requireUser(req);
-  const b = await req.json().catch(() => ({}));
+  const b = await bodyOf(req);
   const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x: unknown): x is string => typeof x === "string") : []);
   if (b.read !== undefined) markRead(user.id, b.read === "all" ? "all" : ids(b.read));
   if (b.unread !== undefined) markUnread(user.id, ids(b.unread));

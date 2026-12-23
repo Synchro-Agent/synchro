@@ -159,6 +159,11 @@ export const OPS_VI2EN: Record<string, string> = {
   "{n} lần gọi": "{n} call|{n} calls",
   // Hạn mức theo ngày, vòng trong cho khóa API chung, việc nền trên gói, trạng thái Gemini đã chạy được (gói w10-quota).
   "Hôm nay · chi phí API": "Today · API cost",
+  "Dữ liệu gửi lên không đúng định dạng.": "The request data is not in the expected format.",
+  "Tổng mỗi ngày của khóa chung": "Shared key total per day",
+  "Cộng mọi tài khoản thường. Chạm mức này thì khóa API chung nghỉ tới 0 giờ UTC, gói riêng của từng người vẫn chạy.":
+    "All regular accounts together. When it is reached, the shared API key pauses until 00:00 UTC; people's own plans keep working.",
+  "Hôm nay đã dùng {n}.": "Used today: {n}.", "Đã lưu tổng mỗi ngày": "Daily total saved",
   "Đặt lại lúc 0 giờ UTC. Chỉ tính các lượt chạy bằng khóa API.": "Resets at 00:00 UTC. Only API key calls count.",
   "khóa API chung {pct}%": "shared API key {pct}%",
   // Vòng mức dùng theo nguồn sẽ chạy lượt kế tiếp (ui/usagering.tsx).
@@ -216,8 +221,8 @@ export const OPS_EN2VI: Record<string, string> = {
   "Everyone here runs models through the plan they signed in with, so each vendor's plan limits apply and Synchro has no cost to cap. Spending limits appear here if you add a shared API key in Settings → Providers. To stop someone using a model, change their access below.": "Mọi người ở đây chạy model bằng gói họ đã đăng nhập, nên áp dụng giới hạn gói của từng hãng và Synchro không có chi phí nào để đặt trần. Hạn mức chi tiêu sẽ hiện ở đây nếu bạn thêm khóa API chung trong Cài đặt → Providers. Muốn ngừng cho ai dùng một model, hãy đổi quyền của họ ở dưới.",
   "Spending limits apply only to turns that run on a shared API key. Turns on someone's own AI plan are limited by that plan.": "Hạn mức chi tiêu chỉ áp cho lượt chạy bằng khóa API chung. Lượt chạy bằng gói của từng người do chính gói đó giới hạn.",
   "Require a verified email": "Bắt buộc xác minh email",
-  "New accounts that sign up with a password must confirm their email before using uploads, connectors, Autopilot, voice and Synchro Code. Chat always works. Turn this off if email is failing. Accounts from before this setting aren't affected.":
-    "Tài khoản mới đăng ký bằng mật khẩu phải xác minh email trước khi dùng tệp tải lên, connector, Autopilot, giọng nói và Synchro Code. Chat luôn dùng được. Tắt khi email đang lỗi. Tài khoản có từ trước cài đặt này không bị ảnh hưởng.",
+  "New accounts that sign up with a password must confirm their email before using uploads, connectors, voice and Levitate. Chat always works. Turn this off if email is failing. Accounts from before this setting aren't affected.":
+    "Tài khoản mới đăng ký bằng mật khẩu phải xác minh email trước khi dùng tệp tải lên, connector, giọng nói và Levitate. Chat luôn dùng được. Tắt khi email đang lỗi. Tài khoản có từ trước cài đặt này không bị ảnh hưởng.",
   "Saved": "Đã lưu",
   "Email marked as verified": "Đã đánh dấu email là đã xác minh",
   "Mark email as verified": "Đánh dấu email đã xác minh",
@@ -296,8 +301,8 @@ export const OPS_EN2VI: Record<string, string> = {
   "Web app last started": "Web khởi động lần cuối",
   "Recent errors": "Lỗi gần đây",
   "No server errors recorded.": "Chưa ghi nhận lỗi máy chủ nào.",
-  "Confirm your email to use file attachments, connectors, Autopilot, voice and Synchro Code.":
-    "Xác minh email để dùng tệp đính kèm, connector, Autopilot, giọng nói và Synchro Code.",
+  "Confirm your email to use file attachments, connectors, voice and Levitate.":
+    "Xác minh email để dùng tệp đính kèm, connector, giọng nói và Levitate.",
   "Sent. Check your inbox and Spam.": "Đã gửi. Hãy xem hộp thư và mục Spam.",
   "Couldn't send right now. Try again in a while, or ask your administrator.": "Chưa gửi được. Hãy thử lại sau, hoặc nhờ quản trị viên.",
   "Resend email": "Gửi lại thư",

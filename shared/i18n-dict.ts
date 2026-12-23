@@ -2110,6 +2110,9 @@ RULES_EN.unshift(
   [/^Tài khoản đã dùng hết hạn mức (\d+) ảnh AI mỗi giờ\. Hạn mức hồi lại sau khoảng (\d+) phút\. (.+)$/, (m) => `This account has used its limit of ${m[1]} AI images per hour. It resets in about ${m[2]} min. ${VI2EN[m[3]] ?? m[3]}`],
   [/^Bạn đã dùng hết giới hạn của phiên này \(phiên 5 giờ\)\. Phiên mới bắt đầu sau (.+?)\. (Trong lúc chờ.+)$/, (m) => `You've used this session's limit (5-hour session). A new session starts in ${limitDurEn(m[1])}. ${VI2EN[m[2]] ?? m[2]}`],
   [/^Bạn đã dùng hết giới hạn hằng tuần\. Giới hạn được đặt lại sau (.+?)\. (Trong lúc chờ.+)$/, (m) => `You've used your weekly limit. It resets in ${limitDurEn(m[1])}. ${VI2EN[m[2]] ?? m[2]}`],
+  [/^Khóa API chung của Synchro đã hết hạn mức hôm nay cho mọi tài khoản\. Hạn mức hồi lại sau (.+?) \(0 giờ UTC\)\. (.+)$/,
+    (m) => `Synchro's shared API key has reached today's limit for all accounts. It resets in ${limitDurEn(m[1])} (00:00 UTC). `
+      + (VI2EN[m[2]] ?? m[2])],
   [/^Bạn đã dùng hết giới hạn chi phí API của hôm nay\. Giới hạn hồi lại sau (.+?) \(0 giờ UTC\)\. (Trong lúc chờ.+)$/, (m) => `You've used today's API cost limit. It resets in ${limitDurEn(m[1])} (00:00 UTC). ${VI2EN[m[2]] ?? m[2]}`],
   [/^(?:Giọng AI đã hết hạn mức chung của cả máy chủ hôm nay|Bạn đã dùng hết hạn mức giọng AI của hôm nay \((\d+) credit\))\. Hạn mức hồi lại sau (.+?) \(0 giờ UTC\)\. (.+)$/,
     (m) => `${m[1] ? `You've used today's AI voice limit (${m[1]} credits).` : "The AI voice has reached the server's shared limit for today."} It resets in ${limitDurEn(m[2])} (00:00 UTC). ${VI2EN[m[3]] ?? m[3]}`],
@@ -2175,6 +2178,7 @@ for (const [k, v] of Object.entries({
   "Việc này chạy lệnh hoặc gọi API tùy ý nên Synchro luôn hỏi trước mỗi lần.": "This runs a command or an arbitrary API call, so Synchro always asks first, every time.",
   "Quyền bạn chọn chỉ áp dụng cho thao tác thay đổi dữ liệu trong": "The permission you choose only applies to actions that change data in",
   "Cho phép Synchro làm việc này qua Composio của bạn?": "Allow Synchro to do this through your Composio?",
+  "Cho phép Synchro làm việc này qua Zapier của bạn?": "Allow Synchro to do this through your Zapier?",
   "Công cụ này chạy lệnh hoặc gọi API tùy ý nên luôn hỏi trước mỗi lần, không đặt được Luôn cho phép.": "This tool runs commands or arbitrary API calls, so it always asks first and can't be set to Always allow.",
   "Quyền theo ứng dụng chỉ có ở Composio.": "Per-app permissions are only available for Composio.",
 })) if (!Object.prototype.hasOwnProperty.call(VI2EN, k)) VI2EN[k] = v;

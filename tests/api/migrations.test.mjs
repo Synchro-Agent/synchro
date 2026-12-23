@@ -40,8 +40,8 @@ const diff = (a, b) => {
   return out;
 };
 const v0 = () => { const d = new Database(":memory:"); d.exec(FIXTURE); return d; };
-// Lược đồ của mã đã phát hành (001, 002) cộng các bảng mới mà các tệp sau 002 tạo và các cột chúng thêm vào bảng của
-// nhau (cột mới đứng cuối bảng, như ADD COLUMN): đó là lược đồ mọi cơ sở dữ liệu phải có sau khi migrate.
+// Lược đồ của mã đã phát hành (001, 002) cộng các bảng mới mà các tệp sau 002 tạo: đó là lược đồ mọi cơ sở dữ liệu
+// phải có sau khi migrate.
 const ADDED = list.filter((m) => m.n > 2);
 const colsOf = (m) => JSON.parse(fs.readFileSync(m.file, "utf8"));
 const madeBy = (m) => sqlTargets(fs.readFileSync(m.file, "utf8")).create.map((k) => k.split(":")[1]);
@@ -223,8 +223,8 @@ try {
     d.pragma("user_version = 8");
     const cols = (t) => d.prepare(`PRAGMA table_info("${t}")`).all().map((c) => c.name);
     const r = migrate(d, quiet);
-    ok(r.from === 8 && ["ms", "ttft"].every((c) => cols("code_usage").includes(c)),
-      "từ 008 đi lên: có code_usage (kèm thời gian)", { r, code: cols("code_usage") });
+    ok(r.from === 8 && ["ms", "ttft"].every((c) => cols("code_usage").includes(c)) && cols("rate_limits").length > 0,
+      "từ 008 đi lên: có code_usage (kèm thời gian) và rate_limits", { r, code: cols("code_usage") });
     ok(cols("browser_surface").length > 0 && cols("browser_devices").includes("surface"),
       "bảng và cột của 007, 008 còn nguyên");
     const dd = diff(shape(d), want);

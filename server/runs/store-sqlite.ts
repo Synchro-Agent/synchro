@@ -11,10 +11,11 @@ import { acquire, withSlot } from "../turngate";
 import { isStopping, markStopping } from "../drain";
 import { outputFile, type OutFile } from "../outputs";
 import { turnsLimit, turnsTotal, WAIT_NOTE } from "./limits";
-import { live, liveRunOf, liveText, notify, pushLocal, scope, watch } from "./live";
+import { live, liveRunOf, liveText, notify, pushLocal, scope, takeAdded, watch } from "./live";
 import { onRemote, remotePoll } from "./remote";
 import type { RunSource, Step } from "./stream";
-import type { Exec, PublicRun, RunEvent, RunStatus } from "./types";
+import { STEER_MAX, type SteerMeta } from "../../shared/steer";
+import type { Added, Exec, PublicRun, RunEvent, RunStatus } from "./types";
 
 type Row = { id: string; user_id: string; conv: string | null; kind: string; status: RunStatus; req: string | null; result: string | null; http: number | null; events: string; created_at: number; updated_at: number; attempts: number; effects?: string | null; cancel_req?: number | null; steer_req?: string | null; partial?: string | null };
 
@@ -115,18 +116,29 @@ export function progress(kind: RunEvent["kind"], text: string): number {
   const d = init();
   // Lượt phải còn tồn tại (giữ đúng hành vi cũ: không ghi cho lượt đã bị xóa).
   if (!d.prepare("SELECT 1 FROM runs WHERE id = ?").get(s.id)) return 0;
-  // Ghi nối thêm một dòng: lấy số thứ tự tiếp theo qua MAX(seq) (dùng khóa chính nên nhanh, không đọc lại cả danh sách).
-  const seq = ((d.prepare("SELECT MAX(seq) AS m FROM run_events WHERE run_id = ?").get(s.id) as { m: number | null }).m ?? 0) + 1;
-  const max = kind === "say" || kind === "steer" ? 4000 : kind === "plan" || kind === "ask" ? 6000
-    : kind === "orch" ? 12_000 : kind === "res" ? 1000 : 300;
-  const ev: RunEvent = { seq, at: Date.now(), kind, text: text.slice(0, max) };
-  d.transaction(() => {
+  // Tin nhắn thêm ghi đủ từng chữ: trình duyệt bỏ tin khỏi hàng chờ khi thấy đúng chữ đó, và đây là bản duy nhất thiết
+  // bị khác nhận được. Từng cắt còn 4.000: tin dài ở lại hàng chờ rồi bị gửi lần nữa thành lượt mới.
+  const l = kind === "steer" ? live.get(s.id) : undefined, ask = text, own = l ? takeAdded(l, ask) : null;
+  if (own) text = own.text;
+  const max = kind === "steer" ? STEER_MAX : kind === "say" ? 4000 : kind === "plan" || kind === "ask" ? 6000
+    : kind === "orch" ? 12_000 : kind === "added" ? 20_000 : kind === "res" ? 1000 : 300;
+  // Số thứ tự kế tiếp (MAX(seq) theo khóa chính nên nhanh) đọc và ghi trong cùng một giao dịch giữ khóa ghi ngay từ đầu:
+  // lúc đổi bản có hai tiến trình cùng mở cơ sở dữ liệu, đọc trước rồi mới ghi thì trùng số và mất bước.
+  const ev = d.transaction((): RunEvent => {
+    const last = d.prepare("SELECT MAX(seq) AS m FROM run_events WHERE run_id = ?").get(s.id) as { m: number | null };
+    const seq = (last.m ?? 0) + 1, ev: RunEvent = { seq, at: Date.now(), kind, text: text.slice(0, max) };
     d.prepare("INSERT INTO run_events (run_id, seq, at, kind, text) VALUES (?, ?, ?, ?, ?)").run(s.id, ev.seq, ev.at, ev.kind, ev.text);
     d.prepare("UPDATE runs SET updated_at = ? WHERE id = ?").run(ev.at, s.id);
     // Bản chụp cho cột cũ runs.events thêm một bản phát hành để quay lui được (bản cũ đọc cột này, lấy seq tiếp theo từ phần tử cuối).
     if (seq % LEGACY_EVERY === 0) legacySnapshot(d, s.id);
-  })();
+    return ev;
+  }).immediate();
+  const { seq } = ev;
   notify(s.id, { event: ev });
+  if (own?.meta) {
+    progress("added", JSON.stringify({ ref: seq, ...own.meta }));
+    if (own.meta.files?.length) l?.onAdded?.(ask, own.text);
+  }
   return seq;
 }
 
@@ -149,14 +161,26 @@ export function runEffects(id: string): string[] {
 }
 
 // ---- nhắn thêm khi lượt đang chạy ----
-/** Người dùng nhắn thêm trong lúc lượt đang chạy: xếp vào hộp thư của lượt, vòng lặp công cụ ghép vào ở bước kế tiếp. */
-export function pushInbox(id: string, uid: string, text: string): boolean {
+/** Người dùng nhắn thêm trong lúc lượt đang chạy: xếp vào hộp thư của lượt, vòng lặp công cụ ghép vào ở bước kế tiếp.
+ *  false: lượt đã xong, hoặc tin dài quá STEER_MAX; trình duyệt gửi cả tin thành lượt mới, không cắt bớt chữ nào. */
+export function pushInbox(id: string, uid: string, msg: string | Added): boolean {
+  if ((typeof msg === "string" ? msg : msg.ask).length > STEER_MAX) return false;
   const l = live.get(id);
-  // Lượt do tiến trình khác chạy: xếp vào hàng chờ trong cơ sở dữ liệu, tiến trình đó lấy ở nhịp kiểm tra kế tiếp (applyRemote).
-  if (!l) return init().prepare("UPDATE runs SET steer_req = json_insert(COALESCE(steer_req, '[]'), '$[#]', ?) WHERE id = ? AND user_id = ? AND status = 'running' AND cancel_req IS NULL")
-    .run(text.slice(0, 20_000), id, uid).changes > 0;
+  // Lượt do tiến trình khác chạy: xếp vào hàng chờ trong cơ sở dữ liệu, tiến trình đó lấy ở nhịp kiểm tra kế tiếp
+  // (applyRemote).
+  if (!l) {
+    return init().prepare(`UPDATE runs SET steer_req = json_insert(COALESCE(steer_req, '[]'), '$[#]', json(?))
+      WHERE id = ? AND user_id = ? AND status = 'running' AND cancel_req IS NULL`)
+      .run(JSON.stringify(msg), id, uid).changes > 0;
+  }
   if (l.uid !== uid || l.ctl.signal.aborted) return false;
-  return pushLocal(l, text);
+  return pushLocal(l, msg);
+}
+/** Hàng chờ steer_req (tin gửi qua tiến trình khác): chữ, hoặc tin kèm tệp / skill. */
+function remoteMsgs(raw: string | null | undefined): (string | Added)[] {
+  const all = raw ? JSON.parse(raw) as unknown[] : [];
+  return all.filter((v): v is string | Added => typeof v === "string"
+    || (!!v && typeof (v as Added).ask === "string" && typeof (v as Added).text === "string"));
 }
 
 // Toàn cục: mỗi route của Next được đóng gói riêng, bộ chạy đăng ký ở gói này phải thấy được ở gói khác.
@@ -217,7 +241,7 @@ export function applyRemote(): number {
       d.prepare("UPDATE runs SET steer_req = NULL WHERE id = ?").run(r.id);
       return cur;
     }).immediate();
-    for (const t of taken ? (JSON.parse(taken) as unknown[]) : []) if (typeof t === "string") pushLocal(l, t);
+    for (const t of remoteMsgs(taken)) pushLocal(l, t);
   }
   return n;
 }
@@ -232,13 +256,19 @@ function finish(id: string, http: number, json: unknown) {
   // Tin nhắn thêm tới khi model đã ở bước trả lời cuối (kể cả tin gửi qua tiến trình khác chưa kịp lấy): trả về để trình duyệt gửi ngay thành lượt tiếp theo.
   // Đọc hàng chờ nhắn thêm và đóng lượt trong cùng một giao dịch IMMEDIATE: tiến trình khác không chen tin vào giữa (tin đó sẽ mất),
   // vì pushInbox chỉ ghi khi lượt còn "running".
-  const d = init(), inbox = live.get(id)?.inbox ?? [];
+  const d = init(), l = live.get(id), inbox = l?.inbox ?? [];
   live.delete(id);
   const status: RunStatus = http >= 200 && http < 300 ? "done" : "error";
   d.transaction(() => {
     const remote = (d.prepare("SELECT steer_req FROM runs WHERE id = ?").get(id) as { steer_req: string | null } | undefined)?.steer_req;
-    const left = [...inbox, ...(remote ? (JSON.parse(remote) as unknown[]).filter((t): t is string => typeof t === "string") : [])];
-    if (left.length && json && typeof json === "object" && !Array.isArray(json)) json = { ...(json as Record<string, unknown>), steer: left };
+    const left: { text: string; meta?: SteerMeta }[] = [
+      ...inbox.map((t) => takeAdded(l, t)), ...remoteMsgs(remote).map((t) => (typeof t === "string" ? { text: t } : t)),
+    ];
+    if (left.length && json && typeof json === "object" && !Array.isArray(json)) {
+      // steerMeta: cùng thứ tự với steer, chỉ có khi ít nhất một tin kèm tệp hay skill.
+      const meta = left.some((x) => x.meta) ? { steerMeta: left.map((x) => x.meta ?? null) } : {};
+      json = { ...(json as Record<string, unknown>), steer: left.map((x) => x.text), ...meta };
+    }
     // Lượt xong thì bỏ nội dung yêu cầu (có thể chứa ảnh, tệp) cho nhẹ cơ sở dữ liệu.
     d.prepare("UPDATE runs SET status = ?, http = ?, result = ?, req = NULL, steer_req = NULL, partial = NULL, updated_at = ? WHERE id = ?").run(status, http, JSON.stringify(json), Date.now(), id);
   }).immediate();
@@ -264,7 +294,8 @@ export function claimSteer(id: string, uid: string, text: string): boolean {
     const left = Array.isArray(res?.steer) ? [...res.steer] : [], k = left.indexOf(text);
     if (!res || k < 0) return false;
     left.splice(k, 1);
-    d.prepare("UPDATE runs SET result = ? WHERE id = ?").run(JSON.stringify({ ...res, steer: left }), id);
+    const meta = Array.isArray(res.steerMeta) ? { steerMeta: res.steerMeta.filter((_, i) => i !== k) } : {};
+    d.prepare("UPDATE runs SET result = ? WHERE id = ?").run(JSON.stringify({ ...res, steer: left, ...meta }), id);
     return true;
   }).immediate();
 }

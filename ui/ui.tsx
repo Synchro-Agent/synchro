@@ -8,13 +8,17 @@ import { tr } from "./i18n";
 import { reportError } from "./errorreport";
 
 // role: menu thật (mặc định); bảng thông tin dùng chung khung này thì đặt "dialog".
-export function Menu({ open, className = "", style, children, role = "menu" }: { open: boolean; className?: string; style?: React.CSSProperties; children: React.ReactNode; role?: string }) {
+/** opener: nút mở, khi menu gắn vào <body> nên không đứng cạnh nút đó trong DOM. */
+export function Menu({ open, className = "", style, children, role = "menu", opener }: {
+  open: boolean; className?: string; style?: React.CSSProperties; children: React.ReactNode; role?: string;
+  opener?: React.RefObject<HTMLElement | null>;
+}) {
   const [mounted, setMounted] = useState(open);
   const [out, setOut] = useState(false);
   const last = useRef(children);
   if (open) last.current = children;
   const el = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (open && el.current) return registerMenu(el.current); }, [open]);
+  useEffect(() => { if (open && el.current) return registerMenu(el.current, opener?.current); }, [open, opener]);
   useEffect(() => { if (open && el.current && role === "menu") labelMenu(el.current); });
   useEffect(() => {
     if (open) { setMounted(true); setOut(false); return; }

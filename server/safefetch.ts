@@ -5,6 +5,7 @@ import "server-only";
 import { lookup } from "node:dns/promises";
 import { lookup as lookupCb } from "node:dns";
 import { isIP } from "node:net";
+import { devFlag } from "./devflags";
 
 export class FetchBlocked extends Error {}
 // Lỗi tạm thời ở phía máy chủ từ xa (mất mạng, quá giờ, 429 / 5xx): thử lại được, không có nghĩa là mất đăng nhập hay sai địa chỉ.
@@ -19,7 +20,7 @@ export const retryAfterMs = (h: string | null | undefined) => {
 };
 // Câu báo chung cho sự cố phía nhà cung cấp, để không lẫn với "không phải máy chủ MCP" hay "phiên đăng nhập hết hạn".
 export const downText = (host: string, status = 0) => `${host} đang tạm thời không phản hồi${status ? ` (lỗi ${status})` : ""}. Đây là sự cố phía nhà cung cấp; hãy thử lại sau ít phút.`;
-export const allowPrivate = () => process.env.MCP_ALLOW_PRIVATE === "1";
+export const allowPrivate = () => devFlag("MCP_ALLOW_PRIVATE");
 
 // Chống DNS rebinding (TOCTOU): checkUrl phân giải tên miền rồi fetch phân giải LẠI lúc kết nối — kẽ hở để tên miền
 // đổi sang IP nội bộ giữa hai lần. Dispatcher dưới ghim việc phân giải vào đúng lúc kết nối: cùng một lần tra cứu vừa

@@ -71,9 +71,8 @@ async function deliver(to: string, m: Mail) {
 
 export type MailKind = "reset" | "changed" | "verify" | "signup_taken" | "alert" | "test" | "other";
 
-// Bản giả lập: ghi ra tệp. Địa chỉ @bounce.synchro.test giả lập máy chủ thư từ chối hẳn, để kiểm thử đường báo lỗi cho quản trị viên.
+// Bản giả lập: ghi ra tệp.
 function capture(dir: string, to: string, m: Mail) {
-  if (to.endsWith("@bounce.synchro.test")) throw new Permanent("550 5.1.1 mailbox does not exist");
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, `${Date.now()}-${crypto.randomBytes(3).toString("hex")}.json`), JSON.stringify({ to, ...m }));
 }
@@ -97,7 +96,8 @@ export function sendMail(to: string, m: Mail, kind: MailKind = "other") {
   const where = to.split("@").pop();
   const go = (n: number) => {
     send(to, m).then(() => logOk(where, kind, n), (e) => {
-      const again = !(e instanceof Permanent) && n < RETRY_MIN.length;
+      // permanent(e): gửi qua SMTP_URL thì lỗi 5xx của máy chủ thư tới thẳng đây, thử lại cũng bị từ chối y như vậy.
+      const again = !(e instanceof Permanent) && !permanent(e) && n < RETRY_MIN.length;
       logFail(to, where, kind, e, !again, again ? RETRY_MIN[n] : undefined);
       if (again) setTimeout(() => go(n + 1), RETRY_MIN[n] * 60_000).unref?.();
     });

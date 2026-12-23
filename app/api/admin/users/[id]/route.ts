@@ -1,4 +1,7 @@
-import { adminAct, adminDelete, AuthError, db, getUser, handle, publicSession, requireAdmin, requireOwner, sameOrigin, sessionsOf } from "../../../../../server/authstore";
+import {
+  adminAct, adminDelete, AuthError, bodyOf, db, getUser, handle, publicSession, requireAdmin, requireOwner,
+  sameOrigin, sessionsOf,
+} from "../../../../../server/authstore";
 import { purgeUser } from "../../../../../server/purge";
 
 export const runtime = "nodejs";
@@ -19,7 +22,7 @@ export const GET = handle(async (req, { params }: Ctx) => {
 export const PATCH = handle(async (req, { params }: Ctx) => {
   sameOrigin(req);
   const { user } = requireAdmin(req);
-  const body = await req.json();
+  const body = await bodyOf(req);
   const r = await adminAct(req, user, (await params).id, body.action, body);
   return Response.json({ ok: true, ...(r ?? {}) });
 });
@@ -28,7 +31,7 @@ export const PATCH = handle(async (req, { params }: Ctx) => {
 export const DELETE = handle(async (req, { params }: Ctx) => {
   sameOrigin(req);
   const { user } = requireOwner(req);
-  const { confirm } = await req.json();
+  const { confirm } = await bodyOf(req);
   const id = (await params).id;
   adminDelete(req, user, id, confirm);
   await purgeUser(id);

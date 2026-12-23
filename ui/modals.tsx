@@ -16,6 +16,7 @@ import { tr, type Lang } from "./i18n";
 import { createPortal } from "react-dom";
 import { Boundary } from "./ui";
 import { Spinner } from "./spinner";
+import { postTurn } from "./turnretry";
 
 // Hộp xác nhận (Đăng xuất?, Xóa…?): tên và mô tả gắn thẳng vào hộp (alertdialog + aria-labelledby / describedby), trình đọc màn hình đọc
 // "Đăng xuất?" cùng câu hỏi ngay khi hộp mở, không phụ thuộc lúc cơ chế hộp thoại chung (a11y.ts) kịp gắn tên.
@@ -212,7 +213,7 @@ export function UploadModal({ onClose, onFiles, onConverted }: { onClose: () => 
     setErr(""); setBusy(f.name);
     try {
       const fd = new FormData(); fd.append("file", f);
-      const r = await fetch("/api/markitdown", { method: "POST", body: fd });
+      const r = await postTurn("/api/markitdown", { method: "POST", body: fd });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || "Không chuyển được tệp");
       const md = String(j.markdown || "");
@@ -265,7 +266,7 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
   const setTab = (t: string) => { setTabState(t); onTab?.(t); };
   useEffect(() => { setTabState(initial); }, [initial]);
   const [q, setQ] = useState("");
-  const me = useApp().me;
+  const { me, allow } = useApp();
   // Đọc thẳng (không qua hook có effect): hộp Cài đặt chỉ dựng ở trình duyệt, và mục "This Mac" phải có ngay ở lần vẽ
   // đầu, nếu không #s=This%20Mac bị coi là mục lạ và đổi về General.
   const onDesk = !!desk();
@@ -286,14 +287,17 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
     // Chỉ khi trang chạy trong Synchro Desktop: trạng thái máy, Hỏi trước khi thao tác, thư mục, hoạt động, cập nhật.
     ...(onDesk ? [["This Mac", <I.Monitor key="mac" size={18} />] as [string, React.ReactNode]] : []),
   ];
+  // Tài khoản chưa xác minh email: mục vẫn còn đó kèm ổ khóa như ở thanh bên và menu +, bấm thì mời xác minh.
+  const waits = !!me?.verifyGated?.includes("connectors");
   const custom: [string, React.ReactNode][] = [
     ...(feat?.skills !== false ? [["Skill Hub", <I.Plugins key="pl" />] as [string, React.ReactNode]] : []),
-    ...(feat?.connectors !== false ? [["Connectors", <I.Connectors key="cn" />] as [string, React.ReactNode]] : []),
+    ...(feat?.connectors !== false || waits
+      ? [["Connectors", <I.Connectors key="cn" />] as [string, React.ReactNode]] : []),
   ];
   // Tìm theo tên mục và từng dòng cài đặt (settingsindex.ts), cả chữ gốc lẫn chữ đang hiện. Dòng khớp hiện ngay dưới mục, bấm là tới đúng chỗ.
   const names = [...items, ...custom].map(([n]) => n);
   // R6: mục lạ (#s=Foo) hoặc không được phép (#s=Administrator khi không phải quản trị, tính năng bị tắt) thì về General, cả địa chỉ.
-  const known = !me || names.includes(tab);
+  const known = !me || (names.includes(tab) && !(waits && tab === "Connectors"));
   useEffect(() => { if (!known) setTab("General"); }, [known]); // eslint-disable-line react-hooks/exhaustive-deps
   const found = searchSettings(q, names, (s) => tr(s));
   const f = (l: [string, React.ReactNode][]) => l.filter(([n]) => found.some((x) => x.tab === n));
@@ -309,8 +313,16 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
     }, 120);
     return () => clearInterval(t);
   }, [goRow]);
-  const item = (n: string, ic: React.ReactNode) => <Fragment key={n}><button className={`s-item ${tab === n ? "on" : ""}`} aria-current={tab === n ? "page" : undefined} onClick={() => setTab(n)} title={n}>{ic}<span className="s-lbl">{n}</span></button>
-    {found.find((x) => x.tab === n)?.rows.slice(0, 6).map((r) => <button key={r} className="s-found" onClick={() => { setTab(n); setGoRow({ row: r, n: Date.now() }); }}>{r}</button>)}</Fragment>;
+  const item = (n: string, ic: React.ReactNode) => {
+    const locked = waits && n === "Connectors";
+    return <Fragment key={n}>
+    <button className={`s-item ${tab === n ? "on" : ""}`} aria-current={tab === n ? "page" : undefined}
+      onClick={() => { if (!locked || allow("connectors")) setTab(n); }}
+      title={locked ? "Xác minh email để dùng" : n}>{ic}<span className="s-lbl">{n}</span>
+      {locked && <span className="s-lock"><I.Lock size={14} /></span>}</button>
+    {found.find((x) => x.tab === n)?.rows.slice(0, 6).map((r) => <button key={r} className="s-found"
+      onClick={() => { setTab(n); setGoRow({ row: r, n: Date.now() }); }}>{r}</button>)}</Fragment>;
+  };
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       {/* Tên cố định: phần thân vẽ lại khi đổi mục nên tiêu đề bên trong không dùng làm tên hộp thoại được. */}

@@ -32,4 +32,8 @@ export const DIRECTORY: DirEntry[] = [
   { id: "paypal", name: "PayPal", url: "https://mcp.paypal.com/mcp", cat: "payments", logo: "paypal", desc: "Manage invoices, orders and transactions.", descVi: "Quản lý hóa đơn, đơn hàng và giao dịch." },
   { id: "square", name: "Square", url: "https://mcp.squareup.com/sse", cat: "payments", logo: "square", desc: "Work with payments, orders and your catalog.", descVi: "Làm việc với thanh toán, đơn hàng và danh mục sản phẩm.", access: { why: "Square only accepts sign-ins from web addresses on its allowlist, and Synchro isn't on it yet.", whyVi: "Square chỉ nhận đăng nhập từ các địa chỉ trong danh sách cho phép của họ, và Synchro chưa có trong danh sách đó." } },
   { id: "intercom", name: "Intercom", url: "https://mcp.intercom.com/mcp", cat: "support", logo: "intercom", desc: "Search conversations, tickets and customer data.", descVi: "Tìm cuộc hội thoại, ticket và dữ liệu khách hàng.", access: { why: "Intercom only accepts sign-ins from web addresses on its allowlist, and Synchro isn't on it yet.", whyVi: "Intercom chỉ nhận đăng nhập từ các địa chỉ trong danh sách cho phép của họ, và Synchro chưa có trong danh sách đó." } },
+  // Cổng kết nối thứ hai sau Composio, có thẻ riêng ở trang Connectors (quyền công cụ: server/zapier.ts).
+  { id: "zapier", name: "Zapier", url: "https://mcp.zapier.com/api/v1/connect", cat: "productivity", color: "#FF4F00",
+    desc: "Search and run actions in the thousands of apps you can add on Zapier.",
+    descVi: "Tìm và chạy thao tác trong hàng nghìn ứng dụng bạn thêm được trên Zapier." },
 ];

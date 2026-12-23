@@ -1,4 +1,4 @@
-import { sameOrigin } from "../../../../server/authstore";
+import { bodyOf, sameOrigin } from "../../../../server/authstore";
 import { listConnectors, removeConnector, updateConnector } from "../../../../server/connectors";
 import { connectorUser, policyOf, route } from "../../../../server/routes/connectors";
 
@@ -11,7 +11,7 @@ export const PATCH = route(async (req, { params }: Ctx) => {
   sameOrigin(req);
   const user = connectorUser(req);
   const pol = policyOf(user);
-  const connector = updateConnector(user.id, (await params).id, await req.json().catch(() => ({})), pol);
+  const connector = updateConnector(user.id, (await params).id, await bodyOf(req), pol);
   return Response.json({ connector, connectors: listConnectors(user.id, pol) });
 });
 

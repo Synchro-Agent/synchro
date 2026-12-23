@@ -11,12 +11,13 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import JSZip from "jszip";
+import { devFlag } from "./devflags";
 
 export class RepoError extends Error { constructor(m: string, public status = 400) { super(m); } }
 const fail = (m: string, status = 400): never => { throw new RepoError(m, status); };
 
 // dev:mock / kiểm thử: cho phép repo ở máy nội bộ (máy chủ git giả lập), cả http.
-const allowPrivate = () => process.env.GIT_ALLOW_PRIVATE === "1";
+const allowPrivate = () => devFlag("GIT_ALLOW_PRIVATE");
 
 export type GitLink = { url: string; host: string; name: string; segs: string[]; source: string };
 

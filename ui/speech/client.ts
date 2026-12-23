@@ -2,8 +2,9 @@
 // Phía trình duyệt của Speech: gọi /api/speech, giữ gói ElevenLabs (credit, tính năng) dùng chung cho mọi công cụ và thanh bên.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { NO_SERVER } from "../apierr";
+import { postTurn } from "../turnretry";
 import { locale, tf } from "../i18n";
-import { fmtClockOf, fmtDurOf, itemTitleKey, langLabelOf, micErrorOf } from "../../shared/speech/fmt";
+import { fmtDurOf, itemTitleKey, langLabelOf, micErrorOf } from "../../shared/speech/fmt";
 
 // Kiểu dùng chung với phía bên kia: shared/types/speech.ts.
 import type { Feat, ModelOut, Plan } from "../../shared/types/speech";
@@ -22,7 +23,9 @@ export type Effects = { filters: { id: string; name: string }[]; spaces: { id: s
 export class SpeechError extends Error { constructor(msg: string, public code?: string, public status = 0) { super(msg); } }
 
 export async function api<T = Record<string, unknown>>(path: string, init: RequestInit = {}): Promise<T> {
-  const r = await fetch(`/api/speech/${path}`, init).catch(() => { throw new SpeechError(NO_SERVER); });
+  // Lời gọi tạo âm thanh rơi đúng lúc máy chủ đổi bản: chờ rồi gửi lại, người dùng không phải bấm lần nữa.
+  const send = init.method === "POST" ? postTurn : fetch;
+  const r = await send(`/api/speech/${path}`, init).catch(() => { throw new SpeechError(NO_SERVER); });
   const j = (await r.json().catch(() => ({}))) as T & { error?: string; code?: string; credits?: Credits };
   if (!r.ok) {
     // budget: vừa chạm hạn mức (của riêng mình hoặc chung của máy chủ): đọc lại để số credit ở đầu trang về đúng, không còn hiện số cũ.
@@ -127,7 +130,6 @@ export function useDicts(enabled: boolean) {
 export const fmtNum = (n: number) => Math.round(n).toLocaleString(locale());
 export const fmtDur = fmtDurOf;
 /** Đồng hồ của trình phát (shared/speech/fmt.ts): bản dưới 10 giây có một chữ số thập phân, không còn “0:00 / 0:00”. */
-export const fmtClock = (t: number, total: number) => fmtClockOf(t, total, locale());
 /** Tên ngôn ngữ theo ngôn ngữ giao diện từ mã ISO (vi, en, vie…). */
 export const langLabel = (code: unknown, fallback = "") => langLabelOf(code, locale(), fallback);
 /** Tiêu đề hiển thị của một sản phẩm: tiêu đề do Synchro đặt dựng lại theo ngôn ngữ giao diện; tiêu đề từ nội dung người dùng giữ nguyên. */

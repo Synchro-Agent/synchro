@@ -1,4 +1,4 @@
-import { handle, requestEmailChange, requireUser, sameOrigin } from "../../../../server/authstore";
+import { bodyOf, handle, requestEmailChange, requireUser, sameOrigin } from "../../../../server/authstore";
 
 export const runtime = "nodejs";
 
@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 export const POST = handle(async (req) => {
   sameOrigin(req);
   const { user } = requireUser(req);
-  const { password, email, lang } = await req.json();
+  const { password, email, lang } = await bodyOf(req);
   await requestEmailChange(req, user, password, email, lang);
   return Response.json({ ok: true });
 });

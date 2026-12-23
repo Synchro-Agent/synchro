@@ -1,0 +1,39 @@
+@layer properties, theme, base, components, utilities, syn, syn-over;
+@layer syn {
+/* Khung Danh sách việc / Tệp của đoạn chat (ui/sessionpanel.tsx): dùng khung bên của artifact, bề rộng đặt ở
+   workbar.css (tải đầu) để cột chat không nhảy khi tệp này về. Đầu khung cao bằng thanh trên của trang. */
+.ses-panel:focus{outline:none}
+.ses-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:none;height:52px;
+  padding:0 10px 0 18px;border-bottom:.5px solid var(--border)}
+.ses-head>b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-3);
+  font-weight:480;color:var(--ds-ink)}
+.ses-head>.icon-btn{flex:none}
+.ses-body{flex:1;min-height:0;overflow-y:auto;padding:4px 10px 24px;overscroll-behavior:contain}
+.ses-sec{padding:12px 0 4px}
+.ses-sec>h2{margin:0;padding:0 8px 6px;font-size:var(--fs-1);font-weight:400;color:var(--ds-muted)}
+.ses-sec :is(.orc,.wl-plan,.wl-status){margin:0 0 8px}
+.ses-row{display:flex;align-items:center;gap:12px;width:100%;min-width:0;min-height:48px;padding:6px 8px;border:0;
+  border-radius:var(--r-plate,12px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.ses-row:hover{background:var(--ds-hover)}
+.ses-row:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--ds-ink-2)}
+.ses-t{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
+.ses-t>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ses-t>b{font-size:var(--fs-3);font-weight:400;color:var(--ds-ink)}
+.ses-t>span{font-size:var(--fs-1);color:var(--ds-muted);font-variant-numeric:tabular-nums}
+.ses-file{display:flex;align-items:center;gap:2px}
+.ses-file>.icon-btn{flex:none;color:var(--ds-muted)}
+.ses-file>.icon-btn:hover{color:var(--ds-ink)}
+.ses-art{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:50%;color:var(--ds-ink-2);
+  box-shadow:inset 0 0 0 1px var(--ds-line-2)}
+/* Chấm trạng thái: đang chạy xanh, chờ duyệt viền xanh, lỗi đỏ, còn lại xám. */
+.ses-dot{width:8px;height:8px;flex:none;margin:0 2px;border-radius:50%;background:var(--ds-faint)}
+.ses-dot.run{background:var(--ds-info);animation:ses-pulse 1.8s ease-in-out infinite}
+.ses-dot.hold{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ds-info)}
+.ses-dot.fail{background:var(--ds-bad)}
+@keyframes ses-pulse{50%{opacity:.42}}
+@media (prefers-reduced-motion:reduce){.ses-dot.run{animation:none}}
+.ses-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:72px 24px 0;text-align:center;
+  color:var(--ds-muted);font-size:var(--fs-2)}
+.ses-empty>b{margin-top:6px;font-size:var(--fs-3);font-weight:400;color:var(--ds-ink)}
+.ses-empty>p{margin:0;max-width:30ch;line-height:1.5;text-wrap:pretty}
+}

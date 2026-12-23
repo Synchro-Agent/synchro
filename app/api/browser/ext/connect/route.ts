@@ -1,5 +1,5 @@
 import { AuthError, can, handle } from "../../../../../server/authstore";
-import { avatarOf, CHROME_LOCKED, deviceOf, extAllowed, touchDevice } from "../../../../../server/browserext";
+import { avatarOf, chromeDenied, deviceOf, extAllowed, touchDevice } from "../../../../../server/browserext";
 import { ticket } from "../../../../../server/workspace";
 import { asSurface } from "../../../../../shared/surface";
 
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const POST = handle(async (req) => {
   const { row, user } = deviceOf(req);
   if (!extAllowed()) throw new AuthError("Máy chủ Synchro này chưa bật dịch vụ workspace.", 501);
-  if (!can(user, "chrome")) throw new AuthError(CHROME_LOCKED, 403);
+  if (!can(user, "chrome")) throw new AuthError(chromeDenied(user), 403);
   const b = (await req.json().catch(() => ({}))) as { name?: string; browser?: string; install?: string };
   touchDevice(row.id, { name: b.name, browser: b.browser, install: b.install });
   const surface = asSurface(row.surface);

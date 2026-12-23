@@ -1,4 +1,4 @@
-import { handle, limit, requireUser, sameOrigin } from "../../../../server/authstore";
+import { bodyOf, handle, limit, requireUser, sameOrigin } from "../../../../server/authstore";
 import { splitArtifacts } from "../../../../shared/artifacts";
 import { OneShotErr, quickCall } from "../../../../server/ai/anymodel";
 
@@ -18,7 +18,7 @@ export const POST = handle(async (req: Request) => {
   sameOrigin(req);
   const { user } = requireUser(req);
   limit("compact:" + user.id, 30, 10 * 60_000);
-  const b = await req.json().catch(() => ({}));
+  const b = await bodyOf(req);
   const msgs = (Array.isArray(b.messages) ? b.messages : []).filter((m: { role?: unknown; content?: unknown }) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string") as { role: string; content: string }[];
   if (msgs.length < 2) return Response.json({ error: "Chưa đủ nội dung để nén." }, { status: 400 });
   // Artifact chỉ giữ tên (nội dung đầy đủ vẫn gửi riêng ở mỗi lượt), cắt bớt tin quá dài.

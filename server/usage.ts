@@ -5,7 +5,7 @@
 // Ngoài ra ghi lại hạn mức gọi API mà nhà cung cấp báo trong header (Anthropic, OpenAI) để biết API còn bao nhiêu.
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { adminRole, db, getSetting, isAdmin, setSetting, type UserRow } from "./authstore";
+import { adminRole, db, getSetting, getUser, isAdmin, setSetting, type UserRow } from "./authstore";
 import { vendorOf } from "./router";
 import { familyKey, parseId, versionCmp } from "../shared/modelrules";
 import { providerPriceOf } from "./modelreg";
@@ -74,8 +74,18 @@ const DEFAULT_PRICES: [RegExp, Omit<Price, "src">, Price["src"], string?][] = [
 // ---------------------------------------------------------------- cấu hình của quản trị viên
 // session / weekly / daily: hạn mức USD mặc định cho mọi người (null = không giới hạn; daily: theo ngày UTC). admins: có áp hạn mức cho quản trị viên không.
 // sharedKey / sharedTop: tài khoản thường có được dùng khóa API chung không, và tới hạng model nào (auth/sharedkey.ts; mặc định tới hạng cân bằng, không Opus).
-export type UsageConfig = { session: number | null; weekly: number | null; daily: number | null; admins: boolean; sharedKey: boolean; sharedTop: Tier; prices: Record<string, { in: number; out: number; cache: number }> };
-const DEFAULT_CONFIG: UsageConfig = { session: 2, weekly: 20, daily: null, admins: false, sharedKey: DEFAULT_SHARED.shared, sharedTop: DEFAULT_SHARED.top, prices: {} };
+// daily để trống sẵn: mỗi người chỉ có hạn mức phiên và tuần, quản trị viên đặt thì mới thêm dòng "Hôm nay".
+// total: trần USD mỗi ngày (UTC) của khóa API chung, cộng mọi tài khoản mà hạn mức áp vào. Đăng ký đang mở nên hạn mức
+// từng người không chặn được nhiều tài khoản cùng tiêu.
+type PriceMap = Record<string, { in: number; out: number; cache: number }>;
+export type UsageConfig = {
+  session: number | null; weekly: number | null; daily: number | null; total: number | null;
+  admins: boolean; sharedKey: boolean; sharedTop: Tier; prices: PriceMap;
+};
+const DEFAULT_CONFIG: UsageConfig = {
+  session: 2, weekly: 20, daily: null, total: 25, admins: false,
+  sharedKey: DEFAULT_SHARED.shared, sharedTop: DEFAULT_SHARED.top, prices: {},
+};
 type Override = { session?: number | null; weekly?: number | null; daily?: number | null; shared?: boolean; top?: Tier };
 const isTier = (v: unknown): v is Tier => typeof v === "string" && (TIERS as string[]).includes(v);
 
@@ -103,6 +113,7 @@ export function setConfig(patch: Partial<UsageConfig>): UsageConfig {
   if ("session" in patch) c.session = patch.session === null ? null : num(patch.session) ?? c.session;
   if ("weekly" in patch) c.weekly = patch.weekly === null ? null : num(patch.weekly) ?? c.weekly;
   if ("daily" in patch) c.daily = patch.daily === null ? null : num(patch.daily) ?? c.daily;
+  if ("total" in patch) c.total = patch.total === null ? null : num(patch.total) ?? c.total;
   if (typeof patch.admins === "boolean") c.admins = patch.admins;
   if (typeof patch.sharedKey === "boolean") c.sharedKey = patch.sharedKey;
   if (isTier(patch.sharedTop)) c.sharedTop = patch.sharedTop;
@@ -198,7 +209,13 @@ export type CallTime = { start: number; first?: number };
 export function recordUsage(model: string, usage: unknown, time?: CallTime) {
   const s = usageScope.getStore();
   const t = readTokens(usage as Record<string, unknown>);
-  if (!s || !t || (!t.input && !t.output && !t.cacheRead && !t.cacheWrite)) return;
+  if (!t || (!t.input && !t.output && !t.cacheRead && !t.cacheWrite)) return;
+  if (!s) {
+    // Lời gọi ngoài withUsage tốn tiền thật mà không hạn mức nào thấy: phải lộ ra ở nhật ký để sửa nơi gọi.
+    console.error(`[usage] lời gọi ${model} không gắn với tài khoản nào nên không được tính`,
+      { input: t.input, output: t.output, stack: new Error().stack?.split("\n").slice(2, 6).join("\n") });
+    return;
+  }
   const now = Date.now();
   const d = init();
   const w = windows(s.uid, now);
@@ -359,13 +376,49 @@ export function usageState(u: UserRow, provider?: string): UsageState {
   };
 }
 
+// ---- trần chung mỗi ngày của khóa API ----
+// Phần đã tiêu hôm nay của các tài khoản vừa bị xóa: xóa tài khoản dọn sạch usage_events của họ, không giữ lại con số này
+// thì xóa rồi đăng ký lại là trần chung về 0.
+const GONE_KEY = "usage_day_gone";
+function goneSpend(day: number): number {
+  try {
+    const v = JSON.parse(getSetting(GONE_KEY, "{}")) as { day?: number; usd?: number };
+    return v.day === day && typeof v.usd === "number" ? v.usd : 0;
+  } catch (e) { console.error("[usage] không đọc được phần đã tiêu của tài khoản đã xóa", e); return 0; }
+}
+/** Gọi trước khi xóa dữ liệu một tài khoản (purge.ts). Chỉ giữ một con số cho cả ngày, không giữ của ai. */
+export function keepDaySpend(uid: string) {
+  const u = getUser(uid), day = utcDay(Date.now());
+  if (u && isAdmin(u) && !getConfig().admins) return;
+  const usd = sumSince(uid, day);
+  if (usd > 0) setSetting(GONE_KEY, JSON.stringify({ day, usd: goneSpend(day) + usd }));
+}
+/** Tiền khóa API chung đã tiêu hôm nay (UTC), không gồm quản trị viên khi hạn mức không áp cho họ. */
+function totalSpent(cfg: UsageConfig, now: number): number {
+  const day = utcDay(now);
+  const rows = init().prepare("SELECT user_id AS id, SUM(cost) AS c FROM usage_events WHERE at >= ? GROUP BY user_id")
+    .all(day) as { id: string; c: number }[];
+  const free = (id: string) => { const u = cfg.admins ? undefined : getUser(id); return !!u && isAdmin(u); };
+  return rows.reduce((sum, r) => (free(r.id) ? sum : sum + r.c), goneSpend(day));
+}
+export type TotalState = { used: number; limit: number | null; pct: number; resetAt: number };
+/** Trần chung hôm nay, cho trang Quản trị. */
+export function totalState(): TotalState {
+  const cfg = getConfig(), now = Date.now(), used = totalSpent(cfg, now);
+  const pct = cfg.total === null ? 0 : cfg.total ? Math.min(100, (used / cfg.total) * 100) : 100;
+  return { used: cents(used), limit: cfg.total, pct, resetAt: nextUtcDay(now) };
+}
+
 // Thông báo khi đã dùng hết hạn mức, hoặc null nếu còn dùng được: nói hạn mức nào, bao giờ hồi, và cách dùng tiếp (limitmsg.ts, H1.2).
 // alt: chỗ người dùng gặp lời báo, để cách thay thế đúng với thứ họ bấm được ở đó (chat chọn tay, Tự động chưa có gói, Code, việc không có bộ chọn model).
 export function overLimit(u: UserRow, alt: UsageAlt = "pick"): string | null {
   for (const l of usageState(u).limits) {
     if (l.limit !== null && l.used >= l.limit && l.resetAt) return usageLimitMsg(l.key, l.resetAt, Date.now(), alt);
   }
-  return null;
+  // Hạn mức riêng của một người không gỡ được trần chung: trần này giữ hóa đơn của cả máy chủ.
+  const cfg = getConfig(), now = Date.now();
+  if (cfg.total === null || (isAdmin(u) && !cfg.admins)) return null;
+  return totalSpent(cfg, now) >= cfg.total ? usageLimitMsg("total", nextUtcDay(now), now, alt) : null;
 }
 
 // ---------------------------------------------------------------- dành cho quản trị viên
@@ -388,11 +441,6 @@ export function adminUsage(users: UserRow[]) {
     // shared: quy tắc khóa API chung đang áp cho người này (quản trị viên luôn dùng được mọi model nên null).
     return { id: u.id, email: u.email, name: u.name, admin: adminRole(u), override: w.override, limits: st.limits, month: { cost: tot.c, input: tot.i, output: tot.o }, effective: limitsFor(u, cfg, w.override), shared: adminRole(u) ? null : sharedRule(u.id) };
   });
-}
-export function removeUserUsage(uid: string) {
-  const d = init();
-  d.prepare("DELETE FROM usage_events WHERE user_id = ?").run(uid);
-  d.prepare("DELETE FROM usage_users WHERE user_id = ?").run(uid);
 }
 // Bảng giá đang áp dụng cho các model đang bật.
 export const priceTable = (models: string[]) => { const cfg = getConfig(); return models.map((m) => ({ model: m, ...priceOf(m, cfg) })); };

@@ -71,7 +71,8 @@ ok(!AS.canModel(other, HAIKU) && AS.canModel(free, HAIKU), "chặn riêng một 
 U.setOverride(other.id, null);
 ok(AS.canModel(other, HAIKU) && !AS.canModel(other, OPUS), "bỏ hạn mức riêng: về mặc định (tới hạng cân bằng)");
 const cfgNow = U.getConfig();
-ok(cfgNow.sharedKey === true && cfgNow.sharedTop === "balanced" && cfgNow.daily === null, "cấu hình lưu đúng", JSON.stringify(cfgNow));
+ok(cfgNow.sharedKey === true && cfgNow.sharedTop === "balanced" && cfgNow.daily === null,
+  "cấu hình lưu đúng", JSON.stringify(cfgNow));
 U.setConfig({ sharedTop: "bogus" });
 ok(U.getConfig().sharedTop === "balanced", "giá trị lạ không ghi đè");
 const row = U.adminUsage([free, owner]);

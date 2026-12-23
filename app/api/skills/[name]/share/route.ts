@@ -1,4 +1,4 @@
-import { isAdmin } from "../../../../../server/authstore";
+import { bodyOf, isAdmin } from "../../../../../server/authstore";
 import { getSkill, removeSkill, skillErr } from "../../../../../server/skillstore";
 import { listPlugins, PluginError, publishSkill } from "../../../../../server/plugins";
 import { route } from "../../../../../server/route";
@@ -11,8 +11,8 @@ export const dynamic = "force-dynamic";
 export const POST = route<{ name: string }>({ feature: "skills", json: true }, async ({ req, user, params }) => {
   const name = params.name;
   if (!isAdmin(user)) return Response.json({ error: "Chỉ quản trị viên thêm được skill vào thư viện cho mọi người." }, { status: 403 });
+  const b = await bodyOf(req) as { source?: unknown };
   try {
-    const b = await req.json().catch(() => ({})) as { source?: unknown };
     const s = await getSkill(user.id, name);
     if (!s) return Response.json({ error: "Không có skill này" }, { status: 404 });
     const plugin = await publishSkill(s, { name: user.full_name || user.name || user.email, source: typeof b.source === "string" ? b.source.slice(0, 300) : undefined });

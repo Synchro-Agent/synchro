@@ -1,12 +1,32 @@
 // Bản dịch cho Dự án, Autopilot, Giọng nói, Kho kỹ năng, Cài đặt và Synchro Code (bổ sung vào i18n-dict.ts).
 export const FX_VI2EN: Record<string, string> = {
+  // Thanh công cụ của đoạn chat: khung Danh sách việc, khung Tệp, menu Tùy chọn.
+  "Tệp trong đoạn chat": "Files in this chat", "Tùy chọn đoạn chat": "Chat options",
+  "Chưa có việc nào": "No tasks yet",
+  "Khi Synchro chia một yêu cầu thành nhiều bước, tiến độ của từng bước hiện ở đây.":
+    "When Synchro splits a request into steps, the progress of each step shows here.",
+  "Đoạn chat này": "This chat", "Đang chạy nơi khác": "Running elsewhere", "Vừa xong ‹việc›": "Just finished",
+  "Đoạn chat ‹nơi chạy›": "Chat", "Đoạn chat chưa có tệp": "No files in this chat",
+  "Tệp bạn gửi và tệp Synchro tạo trong đoạn chat này sẽ hiện ở đây.":
+    "Files you send and files Synchro creates in this chat show here.",
+  "Synchro đã tạo": "Made by Synchro", "Bạn đã gửi": "Sent by you",
+  "Đoạn chat này không còn nữa": "This chat no longer exists",
   "Tin này chưa được gửi vì trang đóng khi tệp còn đang tải lên. Hãy đính kèm lại tệp rồi gửi.":
     "This message was not sent because the page closed while a file was still uploading. " +
     "Attach the file again and send.",
   "Trang đóng trước khi câu trả lời kịp bắt đầu. Bấm Thử lại để gửi lại.":
     "The page closed before the reply could start. Press Retry to send it again.",
-  "Câu trả lời này xong thì Synchro gửi tin của bạn kèm tệp và lựa chọn đã thêm.":
-    "Synchro will send your message with its files and selections when this reply finishes.",
+  "Xác minh email để dùng": "Verify your email to use this",
+  "Mở thư Synchro đã gửi tới email của bạn rồi bấm nút xác minh. Chưa thấy thư thì gửi lại.":
+    "Open the email Synchro sent you and press the verify button. If you can't find it, resend it.",
+  "Tin có ảnh sẽ được gửi ngay khi câu trả lời này xong":
+    "Your message has an image, so it will be sent as soon as this reply finishes",
+  "Tin dài sẽ được gửi ngay khi câu trả lời này xong":
+    "Your message is long, so it will be sent as soon as this reply finishes",
+  "Skill bạn chọn cần một lượt riêng: tin được gửi ngay khi câu trả lời này xong":
+    "The skill you picked needs its own turn: your message will be sent as soon as this reply finishes",
+  "Chưa ghép được tệp vào việc đang làm: tin được gửi ngay khi câu trả lời này xong":
+    "The file couldn't be added to the current work: your message will be sent as soon as this reply finishes",
   "Model chưa đọc được": "Not readable by models",
   "Không trích được chữ từ tệp này nên model không đọc được": "No text could be extracted from this file, so models can't read it",
   "Chưa đọc được danh sách file.": "Couldn't read the file list.",
@@ -487,5 +507,7 @@ Object.assign(FX_VI2EN, {
     + " the Synchro app.",
   "Tài khoản Synchro này không còn dùng được.": "This Synchro account can no longer be used.",
   "Máy chủ chưa bật đăng nhập GitHub.": "This server hasn't turned on GitHub sign-in.",
+  "Công cụ này thay đổi dữ liệu ở mọi ứng dụng trên Zapier nên luôn hỏi trước mỗi lần, không đặt được Luôn cho phép.":
+    "This tool changes data in every app on Zapier, so it always asks first and can't be set to Always allow.",
   "GitHub chưa kết nối được. Thử lại.": "Couldn't connect GitHub. Try again.",
 });

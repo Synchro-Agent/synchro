@@ -1,4 +1,6 @@
-import { audit, clientIp, handle, isOwner, limit, ownerOnly, requireAdmin, sameOrigin, type UserRow } from "../../../../server/authstore";
+import {
+  audit, bodyOf, clientIp, handle, isOwner, limit, ownerOnly, requireAdmin, sameOrigin, type UserRow,
+} from "../../../../server/authstore";
 import { litestreamAdmin, restoreDrill, saveLitestream } from "../../../../server/litestream";
 
 export const runtime = "nodejs";
@@ -16,7 +18,7 @@ export const GET = handle(async (req) => { const { user } = requireAdmin(req); r
 export const POST = handle(async (req) => {
   sameOrigin(req);
   const { user } = requireAdmin(req);
-  const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const b = (await bodyOf(req)) as Record<string, unknown>;
   if (b.action === "drill") {
     limit("backup-drill:" + user.id, 10, 60 * 60_000);
     const r = await restoreDrill();

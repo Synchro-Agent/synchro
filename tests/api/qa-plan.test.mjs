@@ -28,6 +28,11 @@ ok(runs.has("tests/ui/free-account.mjs"), "ma trận tài khoản miễn phí (H
 const noApi = spawnSync(process.execPath, ["tools/qa.mjs", "--list", "--no-api"], { encoding: "utf8" }).stdout;
 ok(!/^tests\/run-all\.mjs/m.test(noApi) && /^tests\/ui\/audit\.mjs/m.test(noApi), "--no-api bỏ bộ API (CI chạy nó ở bước riêng), giữ bộ giao diện");
 
+const short = spawnSync(process.execPath, ["tools/qa.mjs", "--list", "--smoke"], { encoding: "utf8" }).stdout
+  .split(/\n\d+ bộ sẽ chạy/)[0].split("\n").map((l) => l.split(" ")[0]).filter(Boolean);
+ok(short.length >= 8 && short.length < runs.size / 4 && short.every((f) => runs.has(f)) && short.includes("tests/ui/free-account.mjs"),
+  "--smoke: bộ ngắn, có tài khoản miễn phí", short.join(", "));
+
 console.log("2. CI: bộ giao diện chạy được mà không chặn deploy khi chưa từng xanh");
 const W = ".github/workflows/";
 const deploy = fs.readFileSync(`${W}deploy.yml`, "utf8"), uiqa = fs.existsSync(`${W}ui-qa.yml`) ? fs.readFileSync(`${W}ui-qa.yml`, "utf8") : "";

@@ -21,7 +21,7 @@ import { apiModelName, mergedProviders, planModelName, SUB, subCli, subUsage, ty
 import { modelParams } from "./modelreg";
 import { forceGate } from "./quotaforce";
 import { usageState } from "./usage";
-import { catalog, mainModels } from "./providers";
+import { catalog, shownModels } from "./providers";
 import { ALL } from "../shared/catalog";
 import { cascadeOf, MAX_SUB, sidOfCascade } from "../shared/prismid";
 import { WORK } from "../shared/workroot";
@@ -202,7 +202,7 @@ const takeForceRefresh = (shared.__synPrismQuotaGate ??= forceGate());
 export async function quotaSummary(user: UserRow, o: { forceRefresh?: boolean } = {}) {
   const fresh = takeForceRefresh(user.id, o.forceRefresh === true);
   const groups: { displayName: string; description: string; buckets: unknown[] }[] = [];
-  const main = mainModels();
+  const main = shownModels();
   const api = (await catalog()).map((x) => ({ ...x, models: main.includes(ALL) ? x.models
     : x.models.filter((m) => main.includes(m.key)) })).filter((x) => x.models.length);
   const merged = await mergedProviders(user, api).catch((e: Error) => {

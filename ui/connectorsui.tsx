@@ -4,7 +4,7 @@ import "./styles/settings.css";
 // Phần chính là "Composio của bạn" (có sẵn cho mọi tài khoản: bấm Liên kết Composio để đăng nhập tài khoản Composio riêng, ứng dụng liên kết trên trang Composio);
 // phần riêng cho người tự thêm connector bằng địa chỉ máy chủ MCP, đăng nhập OAuth trong cửa sổ bật lên,
 // bật/tắt từng connector và đặt quyền từng công cụ (luôn cho phép / hỏi trước / chặn). Kèm thẻ duyệt công cụ dùng trong chat.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isAway } from "./clickaway";
 import { apiFetch, NO_SERVER } from "./apierr";
 import * as I from "./icons";
@@ -291,7 +291,10 @@ function ToolGroup({ title, hint, kind, tools, onPerm, onGroup }: { title: strin
       {tools.map((t) => (
         <div key={t.name} className="cn-tool">
           <div className="cn-tool-m">
-            <div className="cn-tool-n"><span data-notr>{t.title}</span>{t.title !== t.name && <span className="mono-s" data-notr>{t.name}</span>}{t.guessed && <span className="cn-tag" title="The server doesn't say whether this tool changes data. Synchro judged it read-only from its name. Set it to Ask every time if you prefer.">Unclassified</span>}</div>
+            <div className="cn-tool-n">
+              {/* Tên dạng a_b_c xuống dòng ở gạch dưới, không giữa một từ. */}
+              <span data-notr>{t.title.split("_").map((x, i) =>
+                <Fragment key={i}>{i > 0 && <>_<wbr /></>}{x}</Fragment>)}</span>{t.title !== t.name && <span className="mono-s" data-notr>{t.name}</span>}{t.guessed && <span className="cn-tag" title="The server doesn't say whether this tool changes data. Synchro judged it read-only from its name. Set it to Ask every time if you prefer.">Unclassified</span>}</div>
             {t.description && <div className="cn-tool-d" data-notr>{t.description}</div>}
           </div>
           <PermSelect label={`Permission for ${t.title}`} value={t.perm} onChange={(p) => onPerm(t, p)} locked={t.locked ? LOCK_NOTE[t.locked] : undefined} only={t.askOnly ? ["ask", "block"] : undefined} />
@@ -575,6 +578,125 @@ function ComposioSection({ info, onInfo, login }: { info: ComposioInfo; onInfo: 
   );
 }
 
+/** Mã Zapier trong danh mục (shared/connectordir.ts). */
+const ZAPIER = "zapier";
+// Thẻ Zapier, cổng kết nối thứ hai dưới Composio. Khác Composio: hàng connector chỉ có sau khi bấm liên kết, ngắt liên kết
+// là xóa hàng cùng token. Nâng cao: dán token lấy ở trang MCP của Zapier thay cho đăng nhập.
+function ZapierSection({ c, setConns, login }: { c?: Conn; setConns: (l: Conn[]) => void; login: Login }) {
+  const app = useApp();
+  const [busy, setBusy] = useState("");
+  const [open, setOpen] = useState(false);
+  const [adv, setAdv] = useState(false);
+  const [key, setKey] = useState("");
+  const [keyErr, setKeyErr] = useState("");
+  const waiting = !!c && login.pending === c.id;
+  const ok = c?.status === "ok" && !c.adminBlocked, on = ok && c.enabled;
+  // Đã từng chạy (có công cụ) mà nay cần đăng nhập lại: khác với lần liên kết đầu chưa xong.
+  const lapsed = !!c && !ok && (c.tools.length > 0 || c.auth === "token");
+  const link = async () => {
+    if (waiting) return login.reopen();
+    setBusy("link");
+    try {
+      const r = c ? await api("POST", `/api/connectors/${c.id}/connect`)
+        : await api("POST", "/api/connectors", { dir: ZAPIER });
+      setConns(r.connectors);
+      if (!login.follow(r) && r.connector?.status === "ok") app.say("Linked Zapier");
+    } catch (e) { app.say((e as Error).message); }
+    finally { setBusy(""); }
+  };
+  const saveKey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!key.trim() || busy) return;
+    setBusy("key"); setKeyErr("");
+    try {
+      const r = await api("POST", "/api/connectors", { dir: ZAPIER, token: key.trim() });
+      setConns(r.connectors); setKey(""); setAdv(false); app.say("Linked Zapier");
+    } catch (x) { setKeyErr((x as Error).message); }
+    finally { setBusy(""); }
+  };
+  const drop = async () => {
+    try {
+      setConns((await api("DELETE", `/api/connectors/${c!.id}`)).connectors);
+      setOpen(false);
+      app.say("Unlinked Zapier");
+    } catch (x) { app.say((x as Error).message); }
+  };
+  const unlink = () => app.confirm("Unlink Zapier?",
+    "Synchro will forget your Zapier sign-in. Your apps stay on Zapier, and you can link again any time.",
+    "Unlink", drop);
+  const patch = async (body: Record<string, unknown>) => {
+    try { setConns((await api("PATCH", `/api/connectors/${c!.id}`, body)).connectors); }
+    catch (e) { app.say((e as Error).message); }
+  };
+  const onPerm = (t: Tool, p: Perm) => void patch({ perms: { [t.name]: p } });
+  const onGroup = (kind: "read" | "write", perm: Perm) => void patch({ group: { kind, perm } });
+  const status = c?.adminBlocked ? "Turned off by your administrator" : waiting ? "Waiting for you to sign in…"
+    : ok ? (on ? "Linked" : "Turned off") : !lapsed ? "Not linked"
+      : c.status === "needs_auth" ? "Sign-in expired" : "Connection problem";
+  const spin = <Spinner className="api-spin" />;
+  return (
+    <div className={`cn-card cpo-card zap-card ${open ? "open" : ""} ${lapsed ? "attn" : ""}`}>
+      <div className="cn-card-h">
+        <div className="cn-card-main cpo-main">
+          <ConnLogo logo={c?.logo} icon={c?.icon} site={c?.site} color="#FF4F00" name="Zapier" />
+          <span className="cn-meta">
+            <span className="cn-name"><b data-notr>Zapier</b></span>
+            <span className={`cn-sub ${on ? "ok" : "needs_auth"}`}><i /><span className="cn-st">{status}</span></span>
+          </span>
+        </div>
+        <div className="cn-actions">
+          {ok && <button className={`cn-switch ${on ? "on" : ""}`} role="switch" aria-checked={on}
+            aria-label={on ? "Turn off Zapier" : "Turn on Zapier"}
+            onClick={() => void patch({ enabled: !c.enabled })}><i /></button>}
+          {!ok && !c?.adminBlocked && <button className="btn dark cn-connect" disabled={busy === "link"} onClick={link}>
+            {busy === "link" ? spin : null}
+            {waiting ? "Open sign-in window" : lapsed ? "Sign in to Zapier again" : "Link Zapier"}</button>}
+        </div>
+      </div>
+      <p className="cpo-what">A second way to reach your apps. Link it when an app you need isn&apos;t on Composio, or when
+        your actions already live on Zapier.</p>
+      {!waiting && c && !ok && c.error
+        && <div className="api-err in" role="alert"><I.Alert size={14} /><span>{tr(c.error)}</span></div>}
+      {ok && c.lastError && <div className="cn-pop"><I.Alert size={14} /><span>{tr(c.lastError)}</span></div>}
+      <div className="cpo-links">
+        <a className="cpo-manage" href="https://mcp.zapier.com" target="_blank" rel="noopener noreferrer">
+          Open Zapier to choose apps<I.External size={12} /></a>
+        {c && (ok || lapsed || c.adminBlocked) && <button className="btn cpo-unlink" onClick={unlink}>Unlink</button>}
+      </div>
+      {c && login.blocked?.id === c.id && <LoginBlocked onOpen={login.reopen} />}
+      {!ok && !c?.adminBlocked && <>
+        <button className="api-adv cpo-adv" aria-expanded={adv} onClick={() => setAdv(!adv)}>
+          <I.ChevronR size={13} />Advanced</button>
+        {adv && <form className="cpo-keyform" onSubmit={saveKey}>
+          <label htmlFor="zap-key">Use a Zapier token instead of signing in</label>
+          <div className="cpo-keyrow">
+            <input id="zap-key" className="field" type="password" autoComplete="off" spellCheck={false}
+              value={key} onChange={(e) => setKey(e.target.value)} />
+            <button type="submit" className="btn dark" disabled={!key.trim() || busy === "key"}>
+              {busy === "key" ? spin : null}Save token</button>
+          </div>
+          <span className="d">Create it on Zapier&apos;s MCP page. Synchro checks the token with Zapier, then stores it
+            encrypted.</span>
+          {keyErr && <div className="api-err in" role="alert"><I.Alert size={14} /><span>{tr(keyErr)}</span></div>}
+        </form>}
+      </>}
+      {ok && <>
+        <button className="api-adv cpo-perm" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <I.ChevronR size={13} />Tool permissions</button>
+        {open && <div className="cn-body">
+          <ToolGroup title="Read-only tools" hint="Find actions, check their settings and run actions that only read."
+            kind="read" tools={c.tools.filter((t) => t.readOnly)}
+            onPerm={onPerm} onGroup={onGroup} />
+          <ToolGroup title="Tools that can make changes"
+            hint="Change data, or change which apps Zapier may use. They ask every time, or you can block them."
+            kind="write" tools={c.tools.filter((t) => !t.readOnly)}
+            onPerm={onPerm} onGroup={onGroup} />
+        </div>}
+      </>}
+    </div>
+  );
+}
+
 export function ConnectorsPanel() {
   const app = useApp();
   const onDesk = !!useDesk();
@@ -627,7 +749,10 @@ export function ConnectorsPanel() {
     try { apply(await api("DELETE", `/api/connectors/${c.id}`)); app.say(`Disconnected ${c.name}`); } catch (x) { app.say((x as Error).message); }
   });
 
-  const conns = data?.connectors ?? [];
+  // Zapier có thẻ riêng ở trên; quản trị viên tắt mà người dùng chưa liên kết thì không hiện thẻ.
+  const zap = data?.connectors.find((c) => c.dir === ZAPIER);
+  const zapOn = !!zap || !!data && (data.policy.allowed.includes("*") || data.policy.allowed.includes(ZAPIER));
+  const conns = (data?.connectors ?? []).filter((c) => c !== zap);
   // Chọn hàng loạt: bật / tắt, làm mới công cụ, ngắt kết nối nhiều connector cùng lúc.
   const bk = useBulk(conns, (c) => c.id);
   const pgC = usePage(conns, 10);
@@ -655,13 +780,16 @@ export function ConnectorsPanel() {
     <>
       {head}
       {data.composio && <ComposioSection info={data.composio} onInfo={setCx} login={login} />}
+      {zapOn && <ZapierSection c={zap} login={login}
+        setConns={(connectors) => setData((d) => (d ? { ...d, connectors } : d))} />}
       <h3 className="sec cpo-sec">Your own connectors</h3>
       <p className="d cpo-sec-d">For people who run their own MCP server or want to connect a service themselves, with its URL and OAuth sign-in, a token or their own OAuth client.</p>
       <div className="cn-bar">
         {data.policy.custom && <button className="btn" onClick={() => setCustom({})}><I.Plus size={14} />Add custom connector</button>}
         {conns.length > 0 && <><span style={{ flex: 1 }} /><BulkButton b={bk} /></>}
       </div>
-      {login.blocked && login.blocked.id !== data.composio?.connector?.id && <LoginBlocked onOpen={login.reopen} />}
+      {login.blocked && ![data.composio?.connector?.id, zap?.id].includes(login.blocked.id)
+        && <LoginBlocked onOpen={login.reopen} />}
       {conns.length === 0 ? (
         <div className="cn-empty">
           <b>No connectors of your own</b>
@@ -688,15 +816,19 @@ export function ConnectorsPanel() {
   );
 }
 
+/** Lời gọi chỉ cho phép được từng lần (máy chủ cũng không nhận quyền lâu hơn). */
+const once = (x: ApprovalCall) => !!x.once || !!x.cx?.strict;
 // Thẻ hỏi người dùng có cho model dùng công cụ connector hay không (hiện ngay trong cuộc trò chuyện).
 export function ApprovalCard({ calls, onDone }: { calls: ApprovalCall[]; onDone: (d: Record<string, Decision>, inputs?: Record<string, Record<string, unknown>>) => void }) {
   const [i, setI] = useState(0);
-  const [show, setShow] = useState(false);
+  const [show, setShow] = useState<boolean | null>(null);
   const acc = useRef<Record<string, Decision>>({});
   // Tham số người dùng sửa trước khi cho phép, theo id lời gọi; edit: chữ JSON đang sửa của lời gọi hiện tại.
   const inputs = useRef<Record<string, Record<string, unknown>>>({});
   const [edit, setEdit] = useState<string | null>(null);
   const c = calls[i];
+  // Lần cho phép này chỉ dùng cho đúng dữ liệu đó mà thẻ chưa nói được dữ liệu gì: mở sẵn phần dữ liệu gửi đi.
+  const open = show ?? (!!c && once(c) && !c.cx);
   const input = useMemo(() => { try { return JSON.stringify(c?.input ?? {}, null, 2); } catch { return "{}"; } }, [c]);
   if (!c) return null;
   const es = edit !== null ? readArgs(edit, input, c.schema) : null;
@@ -707,11 +839,11 @@ export function ApprovalCard({ calls, onDone }: { calls: ApprovalCall[]; onDone:
     acc.current[c.id] = d;
     // "Luôn cho phép" áp dụng luôn cho các lượt gọi cùng công cụ ở bước này. Composio: chỉ lượt gọi ghi trong đúng các ứng dụng vừa cho phép
     // (cho phép Google Docs không mở luôn Gmail); lời gọi luôn phải hỏi (bash, gọi API) thì từng lần.
-    const scope = (x: ApprovalCall) => (x.cx ? (x.cx.strict ? null : (x.cx.apps ?? []).join(",")) : "");
+    const scope = (x: ApprovalCall) => (once(x) ? null : (x.cx?.apps ?? []).join(","));
     if ((d === "always" || d === "chat") && scope(c) !== null) for (const x of calls) if (x.connector.id === c.connector.id && x.tool.name === c.tool.name && scope(x) === scope(c)) acc.current[x.id] ??= "allow";
     let n = i + 1;
     while (n < calls.length && acc.current[calls[n].id]) n++;
-    if (n >= calls.length) onDone(acc.current, inputs.current); else { setI(n); setShow(false); setEdit(null); }
+    if (n >= calls.length) onDone(acc.current, inputs.current); else { setI(n); setShow(null); setEdit(null); }
   };
   const empty = input === "{}";
   return (
@@ -720,13 +852,15 @@ export function ApprovalCard({ calls, onDone }: { calls: ApprovalCall[]; onDone:
         <ConnLogo logo={c.connector.logo} color={c.connector.color} icon={c.connector.icon} site={c.connector.site} name={c.cx?.name ?? c.connector.name} size={32} />
         <div className="ap-t">
           {c.cx ? <b data-notr>{cxHead(c.cx)}</b> : <b>{`Cho phép Synchro dùng "${c.tool.title}"?`}</b>}
-          <span>{c.cx ? tr("Cho phép Synchro làm việc này qua Composio của bạn?") : `Công cụ của ${c.connector.name}`}{calls.length > 1 && <span data-notr>{` · ${i + 1}/${calls.length}`}</span>}</span>
+          <span>{c.cx ? tr(c.cx.via ? "Cho phép Synchro làm việc này qua Zapier của bạn?"
+            : "Cho phép Synchro làm việc này qua Composio của bạn?") : `Công cụ của ${c.connector.name}`}{calls.length > 1 && <span data-notr>{` · ${i + 1}/${calls.length}`}</span>}</span>
         </div>
       </div>
       {c.cx ? <CxDetails cx={c.cx} /> : c.tool.description && <p className="ap-d" data-notr>{c.tool.description}</p>}
       {c.tool.destructive && <div className="ap-warn"><I.Alert size={14} /><span>Công cụ này có thể tạo, sửa hoặc xóa dữ liệu trong ứng dụng của bạn.</span></div>}
-      {edit === null && !empty && <button className="api-adv ap-more" aria-expanded={show} onClick={() => setShow(!show)}><I.ChevronR size={13} />Xem dữ liệu gửi đi</button>}
-      {edit === null && show && !empty && <pre className="ap-in" data-notr>{input}</pre>}
+      {edit === null && !empty && <button className="api-adv ap-more" aria-expanded={open}
+        onClick={() => setShow(!open)}><I.ChevronR size={13} />Xem dữ liệu gửi đi</button>}
+      {edit === null && open && !empty && <pre className="ap-in" data-notr>{input}</pre>}
       {edit !== null && es && <ArgsEditor text={edit} onText={setEdit} state={es} />}
       <div className="ap-a">
         {c.editable && (edit === null
@@ -734,8 +868,9 @@ export function ApprovalCard({ calls, onDone }: { calls: ApprovalCall[]; onDone:
           : <button className="btn ap-edit" onClick={() => setEdit(null)}>Hủy sửa</button>)}
         <button className="btn" onClick={() => pick("deny")}>Từ chối</button>
         {/* Nút chính (và tiêu điểm sẵn) là cho phép một lần: Enter không bao giờ cấp quyền vĩnh viễn; "Luôn cho phép" là lựa chọn phụ, phải bấm có chủ đích. */}
-        {!c.cx?.strict && <button className="btn" disabled={blocked} onClick={() => pick("always")}>Luôn cho phép</button>}
-        {!c.cx?.strict && <button className="btn" disabled={blocked} onClick={() => pick("chat")}>Cho phép trong cuộc trò chuyện này</button>}
+        {!once(c) && <button className="btn" disabled={blocked} onClick={() => pick("always")}>Luôn cho phép</button>}
+        {!once(c) && <button className="btn" disabled={blocked} onClick={() => pick("chat")}>
+          Cho phép trong cuộc trò chuyện này</button>}
         <button className="btn dark" disabled={blocked} onClick={() => pick("allow")} autoFocus={edit === null}>{es?.changed ? "Cho phép với tham số đã sửa" : "Cho phép một lần"}</button>
       </div>
     </div>

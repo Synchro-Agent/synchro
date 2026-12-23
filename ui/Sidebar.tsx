@@ -107,9 +107,12 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
   // Menu ⋮ (và khung Gắn thẻ thay vào chỗ nó) của hàng gần đáy danh sách mở lên trên: mở xuống thì bị đáy vùng cuộn cắt
   // và nằm dưới hàng tài khoản. Đo lúc bấm, khung Gắn thẻ cao nhất khoảng 300px.
   const [menuUp, setMenuUp] = useState(false);
-  const roomBelow = (b: HTMLElement) => {
+  // Lật lên chỉ khi phía trên rộng hơn: ở hàng đầu danh sách, menu lật lên bị vùng cuộn cắt, chạm nhầm mục điều hướng.
+  const opensUp = (b: HTMLElement) => {
     const box = b.closest(".chat-scroll")?.getBoundingClientRect(), r = b.getBoundingClientRect();
-    return box ? box.bottom - r.bottom : Infinity;
+    if (!box) return false;
+    const below = box.bottom - r.bottom;
+    return below < 300 && r.top - box.top > below;
   };
   const [pinOpen, setPinOpen] = usePref("pinOpen", true);
   const [recentOpen, setRecentOpen] = usePref("recentOpen", true);
@@ -204,7 +207,7 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
       )}
       {!sb.on && <button className="dots" aria-label="Tùy chọn" aria-haspopup="menu" aria-expanded={chatMenu === c.id}
         onClick={(e) => {
-          setMenuUp(roomBelow(e.currentTarget) < 300); setChatMenu(chatMenu === c.id ? null : c.id);
+          setMenuUp(opensUp(e.currentTarget)); setChatMenu(chatMenu === c.id ? null : c.id);
           setPickProj(false); setPickTag(false); setTitleMenu(false);
         }}>⋮</button>}
         <Menu open={!!(chatMenu === c.id)} className={menuUp ? "up" : "down"}

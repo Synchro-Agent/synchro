@@ -4,14 +4,14 @@ import crypto from "node:crypto";
 import type { Feature } from "../../shared/catalog";
 import { db, stmt } from "../db/db";
 import { audit } from "../db/settings";
-import { limit } from "../ratelimit";
+import { limitKept } from "../ratelimit";
 import { timeAuth } from "../servertiming";
 import { COOKIE, MAX_SESSIONS, MIN, PW_MAX, SESSION_TTL } from "./config";
 import { AuthError } from "./errors";
 import { verifyPassword } from "./passwords";
 import { clientIp, cookie, readCookie, sha256 } from "./request";
 import type { SessionRow, UserRow } from "./types";
-import { can, getUser, isAdmin, ownerOnly, VERIFY_FIRST, verifyLocked } from "./users";
+import { can, deniedMsg, getUser, isAdmin, ownerOnly, VERIFY_FIRST } from "./users";
 
 // ---- phiên ----
 // ---- xác minh hai bước: mật khẩu hoặc Google đúng rồi mà tài khoản đã bật thì chưa tạo phiên, chỉ cấp vé 10 phút để nhập mã (mfa.ts). Vé ở bộ nhớ: khởi động lại thì đăng nhập lại. ----
@@ -86,7 +86,7 @@ export async function reauthPassword(u: UserRow, session: SessionRef, password: 
  *  gửi mà sai thì báo sai ngay (400, có giới hạn số lần) thay vì hỏi lại không lý do. */
 export async function stepUp(u: UserRow, session: SessionRef, password: unknown) {
   if (password === undefined || password === null) return;
-  limit("reauth:" + u.id, 10, 15 * MIN);
+  limitKept("reauth:" + u.id, 10, 15 * MIN);
   if (!u.password_hash) throw new AuthError("Tài khoản này chưa có mật khẩu. Hãy xác minh bằng khóa truy cập, hoặc đăng xuất rồi đăng nhập lại.", 400, { reauth: true });
   if (!(await reauthPassword(u, session, password))) {
     audit("reauth_failed", { actor: u, target: u, detail: "password" });
@@ -152,7 +152,10 @@ export const sessionsOf = (userId: string) => stmt("SELECT * FROM sessions WHERE
 export function featureGate(req: Request, f: Feature) {
   const c = current(req);
   if (!c) return Response.json({ error: "Bạn cần đăng nhập." }, { status: 401 });
-  if (!can(c.user, f)) return verifyLocked(c.user) ? Response.json({ error: VERIFY_FIRST, verify: true }, { status: 403 }) : Response.json({ error: "Quản trị viên chưa cho phép tài khoản của bạn dùng tính năng này." }, { status: 403 });
+  if (!can(c.user, f)) {
+    const error = deniedMsg(c.user, [f], "Quản trị viên chưa cho phép tài khoản của bạn dùng tính năng này.");
+    return Response.json({ error, ...(error === VERIFY_FIRST ? { verify: true } : {}) }, { status: 403 });
+  }
   return null;
 }
 

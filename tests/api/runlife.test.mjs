@@ -68,6 +68,8 @@ console.log("2. Hàng chờ");
       .join() === "later,later,later,steer",
     "chỉ tin của đoạn chat đó",
   );
+  const held = R.holdLater([...l, q(5, "later", { meant: true })], 1).map((x) => x.mode).join();
+  ok(held === "steer,steer,steer,steer,later", "bấm Dừng: tin tự hẹn gửi sau vẫn chờ gửi, tin khác thôi gửi", held);
   ok(R.strayTexts(l, 1, ["ừ", "lạ", "ừ", "ừ"]).join() === "lạ,ừ", "tin của nơi khác: trừ đúng số tin đang có ở đây");
   ok(R.unreadSteers({ error: "x", steer: ["a", 3, "b"] }).join() === "a,b", "lượt lỗi: lấy tin chưa đọc kèm kết quả");
   ok(R.unreadSteers(undefined).length === 0 && R.unreadSteers({ steer: "a" }).length === 0, "không có thì rỗng");
