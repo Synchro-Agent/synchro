@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Chỗ chèn có mốc: thêm "vi" vào danh sách ngôn ngữ, hàm nhận diện, chỉ số và bảng nén của upstream, đúng cạnh chỗ
 // upstream đã thêm "tr". Mọi mục chỉ chèn chữ; byte của upstream không bị xóa hay viết lại.
 import fs from "node:fs";

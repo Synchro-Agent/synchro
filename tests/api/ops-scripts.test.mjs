@@ -137,6 +137,27 @@ ok(fs.existsSync(alertFile) && fs.readFileSync(alertFile, "utf8").trim().split("
 ok(restarts() === 3 && state().status === "gave_up" && events().includes("gave_up"), "tối đa 3 lần mỗi giờ rồi dừng, ghi lại để người xử lý", [restarts(), state()]);
 mode = "ok"; await tick();
 ok(state()?.status === "ok", "web khỏe lại", state());
+
+// pm2 restart chờ tiến trình cũ chết rồi mới bật lại: lệnh giả làm đúng vậy với một tiến trình lờ SIGTERM.
+const web = (trap) => new Promise((up) => {
+  const p = R("node:child_process").spawn("bash", ["-c", `trap '${trap}' TERM; echo ok; while :; do sleep 0.1; done`]);
+  p.gone = new Promise((r) => { p.once("exit", (code, sig) => r(sig ?? code)); });
+  p.stdout.once("data", () => up(p));
+});
+const pm2 = (p) => ({ WATCHDOG_GAP_SEC: "0", WATCHDOG_PER_HOUR: "99", WATCHDOG_FAILS: "1", WATCHDOG_KILL_SEC: "3",
+  WATCHDOG_PID_CMD: `echo ${p.pid}`,
+  WATCHDOG_RESTART_CMD: `kill -TERM ${p.pid}; while kill -0 ${p.pid} 2>/dev/null; do sleep 0.1; done
+    echo x >> ${marker}` });
+mode = "bad";
+for (const [trap, sig, name] of [
+  ["", "SIGKILL", "tiến trình treo: tự giết sau hạn, không chờ hết kill_timeout của pm2"],
+  ["exit 0", 0, "tiến trình nghe SIGTERM: để nó tự thoát"]]) {
+  const p = await web(trap), n = restarts(), k = events().filter((e) => e === "killed").length;
+  await Promise.race([tick(pm2(p)), new Promise((r) => { setTimeout(r, 30_000); })]);
+  p.kill("SIGKILL");
+  const end = await p.gone, killed = events().filter((e) => e === "killed").length - k;
+  ok(end === sig && restarts() === n + 1 && killed === (sig ? 1 : 0), name, { end, killed, restarts: restarts() - n });
+}
 srv.close();
 
 fs.rmSync(tmp, { recursive: true, force: true });

@@ -120,8 +120,8 @@ try {
   }
 
   console.log("3. daemon thật");
-  const { "server/prismtransport": T, "server/prismroute": R } =
-    await loadTs(["server/prismtransport", "server/prismroute"]);
+  const { "server/prismtransport": T, "server/prismroute": R, "server/spacehooks": H } =
+    await loadTs(["server/prismtransport", "server/prismroute", "server/spacehooks"]);
   /** Một tab của tài khoản: trang trả mọi biểu thức bằng "chủ nhà đã nhận Prism" (như Ch1 trả khi gắn xong) và giữ
    *  kết quả binding daemon gửi về. */
   const openTab = async (uid) => {
@@ -212,7 +212,7 @@ try {
 
   console.log("4. xóa tài khoản");
   const pid = (await T.transportState(b.uid)).daemon.pid;
-  await R.removeUserPrism(b.uid);
+  await H.purgeSpace(b.uid);
   const dead = await until(() => {
     try { process.kill(pid, 0); return false; } catch (e) { return e.code === "ESRCH"; }
   });

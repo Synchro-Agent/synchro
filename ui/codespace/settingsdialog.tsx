@@ -15,6 +15,7 @@ import { tf, tr, trc } from "../i18n";
 import { codeSpaceName } from "./name";
 import { useViewPref } from "./viewpref";
 import { setHostTheme, useHostTheme, type HostTheme } from "./hosttheme";
+import { SourceRow } from "./sourcerow";
 import { SYN_TABS, SynchroTab, synTabLabel, type SynTab } from "./settings";
 
 const HOST_MODES: { k: HostTheme; label: () => string; icon: React.ReactNode }[] = [
@@ -65,6 +66,7 @@ function Appearance() {
                 <span className="ag-cs-switch-thumb" aria-hidden /></button>
             </div>
           </div>
+          <SourceRow />
         </div>
       </div>
     </div>

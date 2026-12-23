@@ -7,10 +7,12 @@ License: GPL-3.0-only, see `prism/LICENSE`, `prism/NOTICE` and `prism/THIRD_PART
 `PRISM.sha256` lists the SHA-256 of every vendored file; `tests/api/code-space.test.mjs` checks them.
 
 Prism's code is not here. Its builders and daemon are server-only and live in `vendor/obsidian-prism/`; the Prism
-daemon there delivers Prism's own payload into the `/code` tab. That tree is byte-identical to upstream except for one
-exception approved by Synchro's owner on 2026-12-12: Vietnamese (vi) as a tenth interface language, inserted without
-removing or rewriting anything (`prism/NOTICE` and `vendor/obsidian-prism/NOTICE` are the same file and list the
-modified files; `vendor/README.md` says how they are built and checked).
+daemon there delivers Prism's own payload into the `/code` tab. Installer, CDP injector, tools, scripts and workbench
+pages are not in this folder and nothing here patches another application. That tree is byte-identical to upstream
+except for one change, since 2026-12-12: Vietnamese (vi) as a tenth interface language, inserted without removing or
+rewriting anything. Each changed source file starts with a line saying so. `prism/NOTICE` and
+`vendor/obsidian-prism/NOTICE` are the same file and list the modified files; `vendor/README.md` says how they are
+built and checked.
 
 `adapter/structure.css` and `ui/codespace/` are the adapter that renders Levitate into the page structure Prism
 decorates, published under GPL-3.0-only (see `ui/codespace/README.md`). The adapter adds no font of its own: Levitate

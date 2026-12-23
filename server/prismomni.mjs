@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Mô-đun cầu thay omni-server.mjs cho các mô-đun daemon upstream (xem server/prismhooks.mjs). Mọi tên xuất là của bản
 // upstream; lớp OmniServer kế thừa lớp upstream, máy chủ HTTP, token, sandbox và các hành động RPC không đổi.
 //

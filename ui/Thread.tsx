@@ -212,7 +212,12 @@ export type RowCx = {
 // Thẻ lỗi của một lượt chat: khác hẳn câu trả lời thường, nói việc nên làm tiếp, lỗi thô để trong phần chi tiết.
 // sw: model khác chạy được ngay (máy chủ gợi ý). Nút đổi nằm trong thẻ, cạnh "Thử lại": trước đây nó ở một dòng riêng
 // phía dưới, người dùng chỉ thấy "Thử lại" và bấm lại đúng model vừa hỏng.
-type ErrSwitch = { name: string; auto: boolean; go: () => void; useAuto: () => void };
+// heavy: model gợi ý tốn hơn model vừa lỗi. Gói thì tốn hạn mức của gói, khóa API thì tốn tiền.
+type ErrSwitch = { name: string; auto: boolean; go: () => void; useAuto: () => void; heavy?: "plan" | "api" };
+const HEAVY = {
+  plan: "{name} mạnh hơn nhưng dùng hết hạn mức của gói nhanh hơn.",
+  api: "{name} mạnh hơn nhưng mỗi lượt tốn nhiều tiền API hơn.",
+};
 function ErrCard({ raw, sw, onRetry, onProviders }: {
   raw?: string; sw?: ErrSwitch; onRetry?: () => void; onProviders: () => void;
 }) {
@@ -238,6 +243,7 @@ function ErrCard({ raw, sw, onRetry, onProviders }: {
           {e.act === "providers" && <button className="btn" onClick={onProviders}>{tr("Mở Providers")}</button>}
         </div>
       )}
+      {sw?.heavy && !sw.auto && <p className="msg-err-n" data-notr>{tf(HEAVY[sw.heavy], { name: sw.name })}</p>}
     </div>
   );
 }
@@ -283,6 +289,7 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
   const swap: ErrSwitch | undefined = to && {
     name: to.name, auto: c.model === AUTO, go: () => cx.current!.switchModel(to.model),
     useAuto: () => cx.current!.switchModel(AUTO),
+    heavy: to.heavy ? to.model.startsWith("sub-") ? "plan" : "api" : undefined,
   };
   return (<>
     {mark && <div className="cx-mark" role="note"><I.Sparkle size={13} /><span>{tr("Các tin phía trên đã được nén thành bản tóm tắt; model nhận bản tóm tắt thay cho chúng.")}</span></div>}

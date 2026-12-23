@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Phần của daemon Prism chạy trong máy của người dùng. Trên PC, daemon đọc tệp của người dùng ngay trên máy đó; ở
 // Synchro, tệp nằm trong container workspace của người dùng (mỗi phiên một thư mục /home/user/work/s<id>), còn daemon
 // chạy trên máy chủ. Nên với việc cần tệp (diff trong lượt), máy chủ chạy CHÍNH mã upstream của cây vendored bên trong

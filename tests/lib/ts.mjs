@@ -4,7 +4,7 @@
 // "api/auth/login/route", "../server/route" tính từ app/) được tìm trong server/, shared/, ui/, app/ — không thấy hoặc thấy hai nơi
 // thì báo lỗi, không đoán. Khóa của đối tượng trả về vẫn là đúng chuỗi đã truyền.
 import { createRequire } from "node:module";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { isPrevCompat } from "./srcroots.mjs";
@@ -36,12 +36,26 @@ export function resolveTsEntry(entry) {
 }
 
 /**
- * Thư mục tạm mà tiến trình này đã tạo. Script tự dọn bản dịch của mình khi thoát (tools/cli-contract.mjs) chỉ xóa các
- * thư mục này: xóa mọi thư mục mới trong .cache từng xóa mất bản dịch của bài thử khác đang chạy song song
- * (ERR_MODULE_NOT_FOUND ngay giây đầu). SYNCHRO_TS_TAG: thêm vào tên thư mục để bên gọi nhận ra thư mục của tiến trình
- * con của mình.
+ * Thư mục tạm mà tiến trình này đã tạo, tự xóa khi thoát. Tên mang pid (synchro-ts-<thẻ>-p<pid>-…) để tiến trình sau dọn
+ * hộ thư mục của tiến trình bị giết giữa chừng. Không bao giờ xóa thư mục của tiến trình còn sống: bài thử chạy song
+ * song nạp chậm từ đó (ERR_MODULE_NOT_FOUND). SYNCHRO_TS_TAG: để bên gọi nhận ra thư mục của tiến trình con của mình.
  */
 export const madeDirs = [];
+const drop = (d) => {
+  // Hai tiến trình cùng dọn một thư mục, hay đĩa bận: không phải lỗi của bài thử, lần chạy sau dọn tiếp.
+  try { rmSync(d, { recursive: true, force: true }); } catch (e) { console.warn(`[ts] chưa dọn được ${d}: ${e.code}`); }
+};
+const alive = (pid) => {
+  // EPERM: còn sống nhưng của người dùng khác.
+  try { return process.kill(pid, 0); } catch (e) { return e.code !== "ESRCH"; }
+};
+function claimCache(cache) {
+  process.once("exit", () => { for (const d of madeDirs) drop(d); });
+  for (const name of readdirSync(cache)) {
+    const pid = Number(/^synchro-ts-(?:[\w-]+-)?p(\d+)-/.exec(name)?.[1]);
+    if (pid && !alive(pid)) drop(path.join(cache, name));
+  }
+}
 /** lazy: theo cả import("./x") của mã máy chủ, cho bài thử chạy tới nhánh nạp chậm (lượt dò model, việc nền). */
 export async function loadTs(entries, { lazy = false } = {}) {
   // Thư mục tạm nằm trong node_modules/.cache để import gói (better-sqlite3…) vẫn tìm được node_modules của dự án.
@@ -50,7 +64,8 @@ export async function loadTs(entries, { lazy = false } = {}) {
   const cache = path.join(root, "node_modules", ".cache");
   mkdirSync(cache, { recursive: true });
   const tag = (process.env.SYNCHRO_TS_TAG ?? "").replace(/[^\w-]/g, "");
-  const dir = mkdtempSync(path.join(cache, `synchro-ts-${tag ? `${tag}-` : ""}`));
+  const dir = mkdtempSync(path.join(cache, `synchro-ts-${tag ? `${tag}-` : ""}p${process.pid}-`));
+  if (!madeDirs.length) claimCache(cache);
   madeDirs.push(dir);
   const done = new Set();
   const conv = (rel) => {

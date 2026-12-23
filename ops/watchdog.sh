@@ -2,6 +2,8 @@
 # Watchdog của web (chạy bằng root, systemd timer mỗi phút; ops/setup.sh chép vào /opt/synchro-ops và cài timer). Không dùng dịch vụ ngoài.
 # - Gọi /api/health ở máy chủ. Web không trả lời, hoặc báo không ghi được cơ sở dữ liệu: tính một lần lỗi. 3 lần liên tiếp thì khởi động lại bằng pm2.
 # - Web trả lời nhưng báo 503 vì đĩa gần đầy hay dịch vụ workspace tắt: khởi động lại web không chữa được, chỉ ghi lại (trang Sức khỏe hệ thống báo cho quản trị viên).
+# - Tiến trình treo không nghe tín hiệu dừng, mà pm2 chờ nó tới kill_timeout (hơn 5 phút, dành cho lúc đổi bản): quá
+#   WATCHDOG_KILL_SEC thì tự SIGKILL đúng tiến trình đó để web sống lại ngay.
 # - Đang deploy (ops/server-build.sh giữ khóa): không làm gì. Tối thiểu 10 phút giữa hai lần khởi động lại, tối đa 3 lần mỗi giờ; quá thì dừng và ghi lại để người xử lý.
 # Kết quả ở $OPS_DIR (web chỉ đọc): watchdog-state.json, watchdog.jsonl.
 set -u
@@ -22,6 +24,9 @@ if [ -z "${WATCHDOG_RESTART_CMD:-}" ] && [ -f "$LIVE_FILE" ]; then
 fi
 FAILS_MAX="${WATCHDOG_FAILS:-3}"; GAP="${WATCHDOG_GAP_SEC:-600}"; PER_HOUR="${WATCHDOG_PER_HOUR:-3}"
 RESTART="${WATCHDOG_RESTART_CMD:-su - $WEB_USER -c 'pm2 restart $PM2 --update-env'}"
+# Dài hơn trọn trình tự tắt êm khi không có màu khác thay (25 giây chờ + dừng litestream + gửi câu trả lời cuối), và
+# cùng lần hỏi /api/health vẫn dưới TimeoutStartSec của synchro-watchdog.service.
+PIDCMD="${WATCHDOG_PID_CMD:-su - $WEB_USER -c 'pm2 pid $PM2'}"; KILL_SEC="${WATCHDOG_KILL_SEC:-35}"
 HEALTH="${WATCHDOG_URL:-http://127.0.0.1:$PORT/api/health}"
 mkdir -p "$OPS_DIR"; chmod 755 "$OPS_DIR" 2>/dev/null || true
 COUNT="$OPS_DIR/watchdog.fails"; RESTARTS="$OPS_DIR/watchdog.restarts"; LOG="$OPS_DIR/watchdog.jsonl"; STATE="$OPS_DIR/watchdog-state.json"
@@ -75,6 +80,17 @@ if [ "$hour" -ge "$PER_HOUR" ]; then
   save gave_up; exit 0
 fi
 if [ -n "$last" ] && [ "$((now - last))" -lt "$GAP" ]; then save failing; exit 0; fi
+# pm2 restart chặn tới khi tiến trình cũ chết, nên phần canh giờ chạy song song với nó.
+started() { ps -o lstart= -p "$1" 2>/dev/null; }
+pid=$(bash -c "$PIDCMD" 2>/dev/null | grep -Ex '[0-9]+' | tail -n 1)
+if [ "${pid:-0}" -gt 1 ]; then
+  born=$(started "$pid")
+  (
+    for _ in $(seq 1 "$KILL_SEC"); do sleep 1; kill -0 "$pid" 2>/dev/null || exit 0; done
+    # Pid có thể đã sang tiến trình khác: chỉ giết khi vẫn là tiến trình lúc đầu.
+    [ -n "$born" ] && [ "$(started "$pid")" = "$born" ] && kill -KILL "$pid" && event killed "$pid"
+  ) &
+fi
 if bash -c "$RESTART" >/dev/null 2>&1; then event restart "HTTP ${code:-000}"; else event restart_failed "HTTP ${code:-000}"; fi
 echo "$now" >> "$RESTARTS"; chmod 644 "$RESTARTS" 2>/dev/null || true
 fails=0; echo 0 > "$COUNT"; save restarted

@@ -33,6 +33,14 @@ export const UX_VI2EN: Record<string, string> = {
   "Đang dùng khóa API dùng chung thay gói tới {at}.": "Using the shared API key instead of your plan until {at}.",
   "Gói đã hết hạn mức, hồi lại {at}.": "Your plan hit its limit. It resets {at}.",
   "Đã thử: {list}": "Tried: {list}", "Thử lại bằng Tự động": "Try again with Auto", "Dùng model khác: {name}": "Use another model: {name}",
+  "Synchro vừa cập nhật nên việc này phải dừng giữa chừng. Bạn không bị trừ hạn mức, hãy thử lại.":
+    "Synchro just updated, so this job had to stop midway. It didn't use any of your allowance. Please try again.",
+  "Chưa tải lên xong nên không giữ lại được: {list}. Hãy đính kèm lại.":
+    "These files hadn't finished uploading, so they weren't kept: {list}. Please attach them again.",
+  "{name} mạnh hơn nhưng dùng hết hạn mức của gói nhanh hơn.":
+    "{name} is more capable, but uses up your plan's limits faster.",
+  "{name} mạnh hơn nhưng mỗi lượt tốn nhiều tiền API hơn.":
+    "{name} is more capable, but each turn costs more on the API key.",
   "Tự động chọn {model} cho việc trò chuyện": "Auto picked {model} for chat", "Tự động chọn {model} cho việc hỏi đáp": "Auto picked {model} for questions",
   "Tự động chọn {model} cho việc tra cứu": "Auto picked {model} for web lookup", "Tự động chọn {model} cho việc học ngôn ngữ": "Auto picked {model} for language learning",
   "Tự động chọn {model} cho việc dịch": "Auto picked {model} for translation", "Tự động chọn {model} cho việc tóm tắt": "Auto picked {model} for summarizing",

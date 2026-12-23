@@ -22,7 +22,7 @@ Quản trị viên xem ở **Cài đặt → Sức khỏe hệ thống**: lỗi 
 nghiêm trọng (đĩa, thư, sao lưu, từ 3 người mất đăng nhập gói) còn được báo vào Autopilot và email của quản trị viên,
 mỗi loại tối đa một lần mỗi ngày.
 
-`ops/setup.sh` (deploy chạy mỗi lần) cài `synchro-watchdog.timer`: mỗi phút gọi `/api/health` ở máy chủ. Web không trả lời hoặc `db` sai 3 lần liên tiếp thì `pm2 restart`; tối thiểu 10 phút giữa hai lần, tối đa 3 lần mỗi giờ. Đang deploy thì bỏ qua (khóa `/run/synchro-deploy.lock`). Báo 503 vì đĩa hay dịch vụ workspace thì chỉ ghi lại, khởi động lại web không chữa được.
+`ops/setup.sh` (deploy chạy mỗi lần) cài `synchro-watchdog.timer`: mỗi phút gọi `/api/health` ở máy chủ. Web không trả lời hoặc `db` sai 3 lần liên tiếp thì `pm2 restart`; tối thiểu 10 phút giữa hai lần, tối đa 3 lần mỗi giờ. Tiến trình treo không nghe tín hiệu dừng thì watchdog SIGKILL đúng pid đó sau 35 giây (`WATCHDOG_KILL_SEC`, sự kiện `killed`), không chờ `kill_timeout` hơn 5 phút của pm2. Đang deploy thì bỏ qua (khóa `/run/synchro-deploy.lock`). Báo 503 vì đĩa hay dịch vụ workspace thì chỉ ghi lại, khởi động lại web không chữa được.
 
 ```bash
 systemctl status synchro-watchdog.timer
@@ -60,16 +60,22 @@ su - synchro -c "pm2 restart synchro --update-env"
 
 Production chạy hai màu trong cùng thư mục `/var/www/synchro` (chung `data/`, `.cache/`, `.env.production`): **blue** = cổng 3000, thư mục build `.next-blue`, pm2 `synchro-blue`; **green** = cổng 3002, `.next-green`, `synchro-green`. Cổng 3001 là staging, không bao giờ dùng. Chỉ một màu nhận lưu lượng; màu kia dừng, giữ bản build trước để trả lại.
 
-- `ecosystem.config.cjs`: chạy thẳng `node node_modules/next/dist/bin/next start -p <cổng>` (không qua npm), `kill_timeout: 30000`, `treekill: false` (pm2 không giết CLI đang trả lời), `NEXT_MANUAL_SIG_HANDLE=1`, `SYNCHRO_ROLE=secondary`, `SYNCHRO_COLOR`.
+- `ecosystem.config.cjs`: chạy thẳng `node node_modules/next/dist/bin/next start -p <cổng>` (không qua npm), `kill_timeout: 310000`, `treekill: false` (pm2 không giết CLI đang trả lời), `NEXT_MANUAL_SIG_HANDLE=1`, `SYNCHRO_ROLE=secondary`, `SYNCHRO_COLOR`.
 - `/var/lib/synchro-ops/live-color` (root ghi, ai cũng đọc): `<màu> <cổng> <thư mục app>`. `/etc/nginx/snippets/synchro-upstream.conf` (root): một dòng `proxy_pass http://127.0.0.1:<cổng>;`, site nginx `include` tệp này.
 - Khóa primary `data/.primary.pid`: `<pid> <màu> <boot_id> <starttime>`. Khóa của lần khởi động máy trước, của pid đã bị tiến trình khác dùng lại, hay của tiến trình user khác (EPERM) mà khóa không có danh tính khớp đều coi là trống (EPERM có danh tính khớp vẫn là chủ khóa). Một tiến trình (staging, `npm start`) cũng giữ khóa này: lỡ bật thêm một tiến trình trên cùng thư mục dữ liệu thì nó chỉ phục vụ, không chạy việc nền. Chờ nhận vai quá 60 giây thì báo lỗi ở Sức khỏe hệ thống.
 - Tệp upstream của nginx là nguồn sự thật: deploy chết giữa lúc đổi nginx và lúc ghi `live-color` thì lần deploy sau (và watchdog) theo cổng nginx đang trỏ, sửa lại `live-color`, không bao giờ dừng màu nginx đang trỏ.
 - Vai trò (`server/role.ts`): tiến trình bật lên là secondary, chỉ phục vụ yêu cầu. Nó nhận vai **primary** (litestream, bộ hẹn giờ tác vụ, bộ não, connector, theo dõi PR, cập nhật CLI, dò model, GitHub, dọn dẹp, cài plugin, chạy lại lượt dở dang) khi `live-color` ghi màu của nó **và** tiến trình giữ khóa `data/.primary.pid` đã thoát. Kiểm tra mỗi 3 giây (`SYNCHRO_ROLE_POLL_MS`). Không đặt `SYNCHRO_ROLE` (staging, máy dev) thì là primary ngay như trước.
-- Tắt êm (`server/drain.ts`): SIGTERM → `/api/llm`, `/api/agent`, chạy tác vụ ngay trả 503 kèm `Retry-After: 5` (trình duyệt tự gửi lại, tới bản mới); dừng bộ hẹn giờ; chờ tối đa 25 giây (`SYNCHRO_DRAIN_MS`) cho lượt chat và lượt Code đang chạy; dừng litestream; bỏ khóa primary; thoát.
+- Tắt êm (`server/drain.ts`): SIGTERM → `/api/llm`, `/api/agent`, chạy tác vụ ngay trả 503 kèm `Retry-After: 5` (trình duyệt tự gửi lại, tới bản mới); dừng bộ hẹn giờ; chờ tối đa 25 giây (`SYNCHRO_DRAIN_MS`) cho lượt chat và lượt Code đang chạy; dừng litestream; bỏ khóa primary; chờ yêu cầu dài; thoát.
   - **Lượt chat** còn dở sau 25 giây giữ trạng thái "đang chạy" và được bản mới chạy lại khi nhận vai primary (trừ lượt đã có tác động ra ngoài, như trước). Trình duyệt theo dõi lượt qua bản mới (SSE) vẫn nhận bước và kết quả của lượt bản cũ đang chạy nốt (đọc cơ sở dữ liệu chung mỗi 1,5 giây). Nút Dừng và tin nhắn thêm gửi tới bản mới được ghi vào bảng `runs` (`cancel_req`, `steer_req`): bản cũ đọc mỗi 1,5 giây; lượt đã bấm Dừng không bị chạy lại (đóng kèm chữ đã viết mà bản cũ lưu lúc hết giờ chờ, cột `partial`).
   - **Yêu cầu dài trong chính route** (Speech, đổi tệp sang chữ: `longJob()`) được chờ tới khi gửi hết thân trả lời,
-    kể cả âm thanh đang phát dần. Quá 25 giây (lồng tiếng, chép lời tệp dài) thì bị cắt và người dùng phải bấm lại.
-    Muốn chờ lâu hơn: tăng `SYNCHRO_DRAIN_MS` cùng `kill_timeout` trong `ecosystem.config.cjs`, đổi bản sẽ lâu hơn chừng đó.
+    kể cả âm thanh đang phát dần. Sau 25 giây dành cho các lượt, bản cũ nhường vai primary cho bản mới (lượt chat dở
+    chuyển hẳn sang bản mới) rồi chỉ còn sống để chờ các yêu cầu này, tối đa 5 phút kể từ SIGTERM (`JOBS_MS`, dài hơn hạn
+    290 giây của lời gọi hãng). Quá hạn thì người dùng nhận lỗi nói rõ lý do, phần hạn mức đã trừ được hoàn lại.
+    5 phút chỉ áp dụng khi `live-color` ghi màu khác. Khởi động lại chính màu đang sống (`pm2 restart`, watchdog) thì
+    không có bản nào nhận thay, nên yêu cầu dài cũng chỉ được chờ tới mốc 25 giây rồi dừng như trên. Gõ tay
+    `pm2 restart` lên một tiến trình đã treo thì pm2 chờ hết `kill_timeout`: mở cửa sổ khác, `kill -9 $(pm2 pid synchro-<màu>)`.
+    Lệnh deploy chờ bản cũ thoát nên lâu hơn đúng chừng đó, chỉ khi có việc như vậy đang chạy. `kill_timeout` là của lần
+    pm2 bật tiến trình: lần đổi bản đầu tiên sau thay đổi này vẫn theo mốc cũ (30 giây).
   - **Lượt Code** (Synchro Code) chỉ nằm trong bộ nhớ, không chạy lại được. Trong 25 giây đó bản mới biết lượt đang chạy ở bản cũ (bảng `agent_owner`): trình duyệt nối lại hay mở lại phiên nhận 202 (hiện đang chạy, có nút Dừng) và chờ, nút Dừng được chuyển sang bản cũ; dòng ghi pid kèm boot_id + starttime, dòng của tiến trình đã chết (hoặc cũ hơn 2 giờ 10 phút) bị xóa. **Lượt Code còn chạy sau 25 giây bị dừng hẳn** khi bản cũ thoát (phần đã làm vẫn ở workspace, phiên hiện "Đã dừng"); nhật ký ghi `[deploy] hết giờ chờ, còn N lượt chat, M lượt Code`. Tránh deploy khi có lượt Code dài đang chạy.
 - Nhật ký: `/home/synchro/.pm2/logs/synchro-<màu>-out.log` (trước đây `synchro-out.log`); dòng `[role]` khi nhận vai primary, `[deploy]` khi tắt êm.
 - Ô **Lần khởi động lại web (24 giờ)** đếm lần một tiến trình nhận vai primary: mỗi deploy một lần, bản mới không đạt (chưa từng nhận lưu lượng) không tính.
@@ -80,7 +86,7 @@ Mỗi lần deploy, `ops/server-build.sh` (tự dùng xanh/lam khi `live-color` 
 2. Đặt bản build vào thư mục của màu nghỉ kèm liên kết `.next-<màu>/node_modules` tới thư viện của nó, chép mã mới từ thư mục incoming (nếu deploy từ CI), bật màu nghỉ.
 3. `/api/health` ở cổng mới phải báo đúng mã bản mới và `db: true`. Không đạt: dừng màu mới, trả liên kết node_modules và `public/`, `db/` về như cũ, deploy báo lỗi. nginx chưa từng trỏ sang nên người dùng không thấy gì.
 4. Ghi tệp upstream, `nginx -t` (lỗi thì trả tệp cũ, dừng màu mới), `nginx -s reload`; kiểm tra qua nginx (`curl --resolve synchro.net.nz:443:127.0.0.1 https://synchro.net.nz/api/health`) thấy mã bản mới, không thì trả nginx về cổng cũ.
-5. Ghi `live-color`, `pm2 stop` màu cũ (tắt êm ở trên, tối đa 30 giây), `pm2 save`, dọn node_modules không còn dùng (giữ bản của màu vừa dừng).
+5. Ghi `live-color`, `pm2 stop` màu cũ (tắt êm ở trên), `pm2 save`, dọn node_modules không còn dùng (giữ bản của màu vừa dừng).
 
 Lần sau đổi ngược về màu kia. Watchdog (`ops/watchdog.sh`) đọc `live-color` để theo dõi và khởi động lại đúng màu (`pm2 restart synchro-<màu>`, không kèm `--update-env`), và vẫn bỏ qua khi đang có khóa deploy.
 

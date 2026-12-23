@@ -36,7 +36,7 @@ import { embeddingsConfigured, nearestSkills } from "../vecstore";
 import { convUntrusted, deskTainted, markDeskTaint } from "../convtrust";
 import { CODE_RULES, runCodeTool, runner } from "../coderun";
 import type { OutFile } from "../outputs";
-import { anthropicWebSearch } from "../../shared/modelrules";
+import { anthropicWebSearch, isFrontier } from "../../shared/modelrules";
 import { untested } from "../modelreg";
 import { chatOnce, HttpErr, vendorSay, toAnthropic, toOpenAI, toResponses, withPages } from "../llmcall";
 import { apiAgreed, prewarmClaude, sessionPlain, SUB, subCli, subTurn } from "../ai/subs";
@@ -804,7 +804,10 @@ async function withSwitch(res: Response, body: Record<string, any>, user: UserRo
   const own = j.quota === "model" || j.scope === "model";
   const next = own ? pick(left) : pick(away) ?? (oneModel(res.status, j, last) ? pick(left) : null);
   if (!next) return res;
-  return Response.json({ ...j, switchTo: { model: next.model, name: groups.flatMap((g) => g.models).find((m) => m.key === next.model)?.name ?? next.model.split("/").pop() } }, { status: res.status });
+  const name = groups.flatMap((g) => g.models).find((m) => m.key === next.model)?.name ?? next.model.split("/").pop();
+  // Đổi lên model mạnh nhất của hãng thì mỗi lượt tốn hơn hẳn: nút đổi phải nói trước.
+  const heavy = isFrontier(next.model) && !isFrontier(last);
+  return Response.json({ ...j, switchTo: { model: next.model, name, ...(heavy ? { heavy } : {}) } }, { status: res.status });
 }
 // Thông tin của yêu cầu mới nhất cho bộ định tuyến (router.inputOfChat).
 // Ứng dụng người dùng đang nối đi kèm mỗi lượt: nêu tên một ứng dụng đã nối là việc dùng công cụ, kể cả ứng dụng

@@ -47,6 +47,10 @@ const ALLOW = [
   // đường dẫn tính từ gốc repo đó.
   [/^tests\/(api\/code-prism-[\w-]+\.test\.mjs|prism-[\w-]+\/.+\.mjs)$/,
     /^(tools\/install-plugin\.cjs|scripts\/(build-[\w-]+|profile-live-perf)\.mjs)$/],
+  // Tệp giả bài thử đặt vào bản xuất, và lệnh chạy trong repo công khai (gốc của repo đó là tools/levitate/public).
+  [/^tests\/api\/levitate-boundary\.test\.mjs$/,
+    /^(ui|ui\/codespace|server|app\/code|app\/_shell)\/(prism)?thu\.(tsx?|css|json)$/],
+  [/^tools\/levitate\/public\/scripts\//, /^scripts\/build-payload\.mjs$/],
   [/^tools\/gen-chart-presets\.mjs$/, /^(app\/design-engine\/charts\/echarts-presets\.ts|scripts\/gen-chart-presets\.mjs)$/],
 ];
 const missing = [];
@@ -116,10 +120,8 @@ ok([...LAYOUT_SHELL, ...FIRST_CSS].every((f) => fs.existsSync(f)), "ranh giới 
   [...LAYOUT_SHELL, ...FIRST_CSS].filter((f) => !fs.existsSync(f)).join(", "));
 const layout = fs.readFileSync("app/layout.tsx", "utf8");
 const layoutImports = [...layout.matchAll(/^import\s+(?:[^"';]*?\s+from\s+)?["']([^"']+)["'];/gm)].map((m) => m[1]);
-// hostlocale / hostpage: đoạn mã chép vào <script> đầu tài liệu của /code (chỉ chuỗi, không có CSS), không đổi
-// thứ tự CSS.
 const WANT_IMPORTS = ["./_shell/glass", "./_shell/i18n", "./_shell/chunkguard", "../server/langdetect",
-  "../ui/codespace/hostlocale", "../ui/codespace/hostpage", "next", "@fontsource-variable/unbounded/wght.css",
+  "next", "@fontsource-variable/unbounded/wght.css",
   "./_shell/unbounded-preload.css", "./_shell/globals.css", "./_shell/glass.css", "./_shell/synchro-ds.css", "./_shell/features.css"];
 ok(JSON.stringify(layoutImports) === JSON.stringify(WANT_IMPORTS), "app/layout.tsx nhập đúng các tệp đó theo đúng thứ tự (thứ tự nạp CSS ở next dev)", layoutImports.join("\n"));
 const thin = LAYOUT_SHELL.filter((f) => {

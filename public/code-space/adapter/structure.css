@@ -571,6 +571,7 @@ html[data-ag-cs-theme="light"] .cs-setdlg-switch .ag-cs-switch-thumb{background:
 .cs-setdlg-sites{display:flex;flex-direction:column;gap:6px;padding:12px 15px}
 .cs-setdlg-sites>div:first-child{font-size:13.5px}
 .cs-setdlg-inline{display:flex;align-items:center;gap:6px}
+a.cs-setdlg-btn{display:inline-flex;align-items:center;gap:5px;text-decoration:none}
 .cs-setdlg-chips{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:12px;color:var(--muted-foreground)}
 .cs-setdlg-chip{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 6px 0 10px;
   border-radius:var(--ag-cs-r-sm,6px);border:1px solid var(--ag-cs-border-1,var(--border));

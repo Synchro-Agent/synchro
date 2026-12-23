@@ -26,6 +26,15 @@ const xhrs = new Map<string, XMLHttpRequest>();
 const subs = new Set<() => void>();
 let ver = 0;
 const emit = () => { ver++; subs.forEach((f) => f()); };
+/** Gọi f mỗi khi trạng thái của một tệp nào đó đổi. */
+export const onFiles = (f: () => void) => { subs.add(f); };
+// Các tệp của những tin đã gửi mà còn chờ tải lên xong.
+const awaited = new Set<readonly string[]>();
+async function settle(names: readonly string[]) {
+  awaited.add(names);
+  await Promise.all(names.map((n) => pending.get(n)));
+  awaited.delete(names);
+}
 const meta = new Map<string, Meta>();
 // Thông tin phụ (ảnh thu nhỏ, số dòng, thư mục) có thể tới sau khi đã bắt đầu tải lên: luôn ghép vào trạng thái hiện tại.
 const set = (n: string, s: FileStatus) => { status.set(n, { ...s, ...meta.get(n) }); emit(); };
@@ -138,14 +147,23 @@ export function ingestFile(f: File, onError?: (m: string) => void, o: { raw?: bo
 
 export const saveBlob = (n: string, b: Blob, onError?: (m: string) => void) => { if (b instanceof File) ingestFile(b, onError); else blobs.set(n, b); };
 
+/** Thẻ của một bản nháp sau khi tải lại trang: tệp đã ở máy chủ thì ở đây chỉ còn mã, tệp lỗi thì còn lý do. */
+export const keptFile = (n: string, id: string, error?: string) => {
+  if (!status.has(n)) set(n, id ? { state: "ready", pct: 100, id } : { state: "error", pct: 0, error });
+};
+// Thẻ đang chờ ở những tin soạn dở khác (draft.ts).
+let held = (): string[] => [];
+export const setHeldCards = (f: () => string[]) => { held = f; };
+
 /**
  * Tên thẻ cho các tệp sắp thêm vào tin đang soạn (cur). Trạng thái tải lên, mã tệp gửi cho model và tên chép vào
  * workspace đều theo tên thẻ, nên tệp khác nội dung trùng tên với một thẻ đang có (hay với tệp khác trong cùng lần
  * thêm) nhận tên "x (2).pdf" thay vì đè lên thẻ kia. Kéo lại đúng tệp đã có (cùng tên, cỡ, lần sửa) thì trả lại
- * đúng thẻ đó.
+ * đúng thẻ đó. Thẻ lỗi còn lại từ trước khi tải lại trang không còn tệp nào: tệp trùng tên thế chỗ nó.
  */
 export function attachKeys(list: readonly File[], cur: readonly string[]): string[] {
-  const used = new Map<string, string>(cur.map((k) => [k, sigs.get(k) ?? k]));
+  const real = [...held(), ...cur].filter((k) => status.get(k)?.state !== "error" || blobs.has(k));
+  const used = new Map<string, string>(real.map((k) => [k, sigs.get(k) ?? k]));
   return list.map((f) => {
     const sig = fileKey(f);
     const key = distinctName(f.name, (c) => used.has(c) && used.get(c) !== sig);
@@ -187,8 +205,10 @@ export function attachFiles(cur: readonly string[], list: readonly File[], say?:
 }
 
 /** Người dùng bỏ một thẻ tệp: hủy lần tải lên đang chạy (nếu có) và quên trạng thái, để kéo lại đúng tệp đó sẽ tải lại từ đầu.
- * Tệp đã tải xong (ready) thì giữ nguyên dữ liệu: nó có thể đang được dùng ở một tin đã gửi. */
+ * Tệp đã tải xong (ready) thì giữ nguyên dữ liệu: nó có thể đang được dùng ở một tin đã gửi. Tin đã gửi còn chờ chính
+ * lần tải này thì để nó chạy nốt. */
 export function abortFile(name: string) {
+  if ([...awaited].some((l) => l.includes(name))) return;
   const x = xhrs.get(name);
   if (x) { xhrs.delete(name); try { x.abort(); } catch { /* đã dừng */ } }
   pending.delete(name);
@@ -227,7 +247,7 @@ function rejectedOf(names: string[]): Rejected[] {
  * (mất kết nối, quá nặng) — lượt đó không được gửi cho model như thể không có tệp, mà báo lỗi để người dùng gửi lại.
  */
 export async function fileContext(names: string[], query: string): Promise<{ blocks: ContentBlock[]; errors: string[]; rejected: Rejected[]; failed?: boolean }> {
-  await Promise.all(names.map((n) => pending.get(n)));
+  await settle(names);
   const ok = names.filter((n) => status.get(n)?.state === "ready");
   const errors = names.filter((n) => status.get(n)?.state === "error").map((n) => status.get(n)!.error ?? n);
   const rejected = rejectedOf(names);
@@ -245,7 +265,7 @@ export async function fileContext(names: string[], query: string): Promise<{ blo
 
 /** Chờ các tệp đang tải lên xong: id của tệp đã sẵn sàng (Synchro Code chép nguyên tệp / thư mục vào workspace) và lỗi của tệp hỏng. */
 export async function readyFiles(names: string[]) {
-  await Promise.all(names.map((n) => pending.get(n)));
+  await settle(names);
   const ok = names.filter((n) => status.get(n)?.state === "ready").map((n) => ({ name: n, id: status.get(n)!.id!, folder: !!status.get(n)?.folder }));
   const errors = names.filter((n) => status.get(n)?.state !== "ready").map((n) => status.get(n)?.error ?? `"${n}" chưa tải lên được`);
   return { ok, errors };

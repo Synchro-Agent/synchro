@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Bảng nén trong một chuỗi: các hàng ngăn bằng rowSep, mỗi hàng 9 cột ngăn bằng colSep (có thể có "khóa<key>" đầu
 // hàng). Trả vị trí cuối từng hàng trong mã nguồn để chèn cột tiếng Việt.
 import { parse, walk } from "./ast.mjs";

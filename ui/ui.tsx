@@ -2,7 +2,6 @@
 
 import { FluidDots } from "./fluiddots";
 import { Component, useEffect, useRef, useState } from "react";
-import { armDraft } from "./draft";
 import { labelMenu, registerMenu } from "./a11y";
 import { tr } from "./i18n";
 import { reportError } from "./errorreport";
@@ -73,7 +72,7 @@ export class Boundary extends Component<{ children: React.ReactNode; resetKey?: 
       <div className={`err-box${this.props.compact ? " sm" : ""}`} role="alert">
         <b>{tr("Phần này gặp lỗi khi hiển thị")}</b>
         <span>{tr("Các phần khác của Synchro vẫn dùng được bình thường.")}</span>
-        <button className="btn" onClick={() => { armDraft(); this.setState({ err: false }); }}>{tr("Thử lại")}</button>
+        <button className="btn" onClick={() => this.setState({ err: false })}>{tr("Thử lại")}</button>
       </div>
     );
   }

@@ -9,7 +9,7 @@ import type { SteerMeta } from "../../shared/steer";
 import type { Added, Delta, PublicRun, RunEvent } from "./types";
 
 // Người đang theo dõi từng lượt (các kết nối SSE); toàn cục để sống qua lần nạp lại module khi phát triển.
-type Msg = { event?: RunEvent; done?: PublicRun; delta?: Delta };
+type Msg = { event?: RunEvent; done?: PublicRun; delta?: Delta; moved?: true };
 export type Live = { store: "sqlite"; at?: number; s: number; text: string; ctl: AbortController; conv: string | null; uid: string; inbox: string[]; onMsg?: Set<() => void>; step?: AbortController;
   // Tin nhắn thêm đã đưa cho model trong lượt (takenInbox).
   taken?: string[];
@@ -21,6 +21,8 @@ export type Live = { store: "sqlite"; at?: number; s: number; text: string; ctl:
   tools?: number; toolsTaken?: number; toolWaiters?: (() => void)[];
   // Lần ghi gần nhất của chữ đang viết xuống đĩa (keepPartials).
   kept?: { at: number; s: number; n: number };
+  // Đã nhường cho bản mới (handOver): tiến trình này không ghi gì về lượt nữa.
+  moved?: boolean;
   // Lọc dòng ghi chú "Đã áp dụng …" kiểu cũ ngay trên luồng trực tiếp của lượt chat: raw = chữ thô model đã viết ở bước này; applied = đã gặp từ khóa
   // ("áp dụng" / "applied") nên bắt đầu lọc; text giữ bản đã lọc (đúng cái liveNow/liveText trả về). kind = loại lượt (chỉ chat mới lọc).
   kind?: string; raw?: string; applied?: boolean };

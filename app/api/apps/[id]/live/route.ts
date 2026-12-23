@@ -2,6 +2,7 @@ import { AppError } from "../../../../../server/appstore";
 import { current } from "../../../../../server/authstore";
 import { checkApp, join } from "../../../../../server/collab";
 import type { LiveEvent } from "../../../../../server/live";
+import { isDraining } from "../../../../../server/drain";
 import { timed } from "../../../../../server/servertiming";
 
 export const runtime = "nodejs";
@@ -22,7 +23,8 @@ export const GET = timed(async (req: Request, ctx: { params: Promise<{ id: strin
       let closed = false, ended = false;
       const end = () => { if (ended) return; ended = closed = true; clearInterval(ping); leave?.(); try { ctl.close(); } catch {} };
       const send = (s: string) => { if (!closed) try { ctl.enqueue(enc.encode(s)); } catch { end(); } };
-      const ping = setInterval(() => send(": ping\n\n"), 20_000);
+      // Bản cũ có thể còn sống vài phút để chờ yêu cầu dài: đóng để trình duyệt nối lại, tới bản mới.
+      const ping = setInterval(() => (isDraining() ? end() : send(": ping\n\n")), 20_000);
       stop = end;
       send("retry: 3000\n\n");
       if (ended) return;

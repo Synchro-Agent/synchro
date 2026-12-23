@@ -33,6 +33,13 @@ export function liveColor(file: string): string | null {
   try { return fs.readFileSync(file, "utf8").trim().split(/\s+/)[0] || null; } catch { return null; }
 }
 
+/** Người dùng đã được chuyển sang màu khác. Khởi động lại chính màu đang sống, hay không chạy xanh/lam: false.
+ *  Xét theo SYNCHRO_COLOR vì SYNCHRO_ROLE đổi thành "primary" sau khi nhận vai. */
+export function takenOver(env: NodeJS.ProcessEnv = process.env): boolean {
+  const { color, liveFile } = roleConfig(env), live = color && liveColor(liveFile);
+  return !!live && live !== color;
+}
+
 // "eperm": tiến trình còn sống nhưng của user khác. Chỉ tin là chủ khóa khi khóa có danh tính (boot_id + starttime) và danh tính khớp; khóa kiểu
 // cũ (chỉ pid) thì coi là trống, vì hai màu cùng chạy bằng web user.
 export type Alive = (pid: number) => boolean | "eperm";

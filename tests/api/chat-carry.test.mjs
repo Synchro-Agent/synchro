@@ -36,10 +36,11 @@ for (const f of fs.readdirSync("tools/mock-cli")) {
 }
 fs.writeFileSync(path.join(BIN, "mock-cli.json"), JSON.stringify({ base: `http://127.0.0.1:${PORT}` }));
 const M = await loadTs(["chatengine", "authstore", "providers", "runs", "ai/cli_auth", "ai/subs", "mcpbridge",
-  "skillstudio", "ai/anymodel", "llmcall", "shared/artifacts", "shared/chaterror", "shared/i18n-dict"]);
+  "skillstudio", "ai/anymodel", "llmcall", "shared/artifacts", "shared/chaterror", "shared/i18n-dict",
+  "shared/modelrules"]);
 const { chatengine: CE, authstore: AU, providers: PV, runs: RN, "ai/cli_auth": A, "ai/subs": SUBS } = M;
 const { mcpbridge: MB, skillstudio: ST, "ai/anymodel": AM, llmcall: LM, "shared/artifacts": AR } = M;
-const { "shared/chaterror": E, "shared/i18n-dict": I } = M;
+const { "shared/chaterror": E, "shared/i18n-dict": I, "shared/modelrules": MR } = M;
 const VI = /[ăâđêôơưàảãạáằẳẵặắầẩẫậấèẻẽẹéềểễệếìỉĩịíòỏõọóồổỗộốờởỡợớùủũụúừửữựứỳỷỹỵý]/i;
 // Cùng thứ tự tra của tr() ở giao diện tiếng Anh.
 const en = (t) => I.VI2EN[t] ?? I.RULES_EN.map(([re, f]) => { const m = t.match(re); return m && f(m); })
@@ -161,6 +162,25 @@ try {
   script(bad(401, "invalid x-api-key"));
   r = await run(api, { model: pick, text: TASK });
   ok(r.status === "error" && r.j.switchTo?.model, "khóa bị từ chối: có nút đổi", r.j);
+  // Brief thiết kế dài đi thẳng tới model mạnh nhất (router.ts), câu chào thì tới model rẻ.
+  const PAGE = `Thiết kế trang web giới thiệu quán cà phê Mộc.\n${["Phần mở đầu có ảnh lớn và tên quán",
+    "Thực đơn chia theo cà phê, trà, bánh, kèm giá từng món", "Câu chuyện của người rang và nơi trồng hạt",
+    "Giờ mở cửa, bản đồ, số điện thoại đặt bàn", "Ảnh không gian quán ở ba góc khác nhau",
+    "Lời khách quen nói về quán, mỗi người một câu", "Chân trang có mạng xã hội và địa chỉ hai cơ sở",
+    "Màu nâu gỗ và kem, chữ thanh, nhiều khoảng trống, đọc rõ trên điện thoại"].map((x) => `- ${x}`).join("\n")}`;
+  const heavy = (x) => MR.isFrontier(x?.model ?? "");
+  const mid = (await AM.usableModels(api)).usable.find((k) => /^google\/.*flash$/.test(k));
+  // Tài khoản được quản trị viên cho dùng model hạng mạnh trên khóa chung (mặc định chỉ tới hạng cân bằng).
+  const top = AU.createUser({ email: "top@synchro.test", name: "TOP", verified: true });
+  AU.db().prepare("INSERT INTO usage_users (user_id, override) VALUES (?, ?)").run(top.id, '{"top":"strong"}');
+  script(bad(401, "invalid x-api-key"));
+  r = await run(top, { model: mid, text: PAGE });
+  ok(/claude-fable/.test(r.j.switchTo?.model) && r.j.switchTo.heavy === true,
+    "khóa API, việc khó: gợi ý Fable kèm báo là model tốn hơn", r.j.switchTo ?? r.j);
+  script(bad(401, "invalid x-api-key"));
+  r = await run(api, { model: mid, text: "Chào bạn" });
+  ok(r.j.switchTo?.model && !heavy(r.j.switchTo) && !r.j.switchTo.heavy, "gợi ý model nhẹ: không báo gì thêm",
+    r.j.switchTo);
 
   console.log("5b. Model đứt khi đang viết: model sau không bị ghép vào phần dở");
   const art = (inner) => `<artifact identifier="lp" type="text/html" title="Trang">${inner}</artifact>`;
@@ -256,6 +276,14 @@ try {
   ok(r.status === "error" && r.j.refused && !r.j.relogin && r.j.switchTo?.model
     && !/^sub-grok/.test(r.j.switchTo.model),
     "Grok từ chối nội dung: lỗi có lý do và nút đổi sang gói khác, không đòi đăng nhập lại", r.j);
+  // Gói ChatGPT cạnh gói Claude: việc thiết kế được gợi ý model mạnh nhất của gói kia.
+  const cx = await A.startLogin("codex", sub.id);
+  await fetch(`http://127.0.0.1:${PORT}/mock-login/codex/approve?code=${cx.userCode}`);
+  for (let i = 0; i < 20 && !(await A.status("codex", sub.id, { fresh: true })).loggedIn; i++) await sleep(300);
+  r = await run(sub, { model: "sub-claude/sonnet", text: `${PAGE} [mock:empty]`, conv: "c-heavy" });
+  ok(/^sub-codex/.test(r.j.switchTo?.model) && heavy(r.j.switchTo) && r.j.switchTo.heavy === true,
+    "gói: gợi ý model mạnh nhất cũng báo", r.j.switchTo ?? r.j);
+  await A.logout("codex", sub.id);
   console.log("7. Gói hết hạn mức và khóa API: chỉ dùng khóa khi người dùng đã đồng ý");
   V.reset();
   r = await run(sub, { model: "auto", text: `${TASK} [mock:quotaonce] ${tool}`, conv: "c-q1" });

@@ -8,7 +8,8 @@
 //    evaluate (giá trị, Promise, ngoại lệ, sai contextId), phương thức lạ trả lỗi -32601 và được ghi lại.
 // 3. Binding: addBinding đẩy "bind" xuống trang; trang gọi binding cài đặt thì phiên nhận Runtime.bindingCalled đúng
 //    ngữ cảnh; tài liệu cũ không gọi được; binding mà tiến trình daemon giữ lại được ghi trong tình trạng.
-// 4. Script đầu tài liệu: newDocument có định nghĩa binding và script đã đặt, gỡ thì mất.
+// 4. Script đầu tài liệu: newDocument có định nghĩa binding và script đã đặt, gỡ thì mất. Route nd/<tab> trả nó cho
+//    đúng người đăng nhập, sau phần chủ nhà mà Prism đọc (ngôn ngữ giao diện, dấu trang đã có bản dịch riêng).
 // 5. Tải lại: SSE đóng thì ngữ cảnh hủy, biểu thức đang chờ bị từ chối như Chrome; tài liệu mới thì frameNavigated,
 //    ngữ cảnh mới, hai mốc tải. EventSource nối lại bằng địa chỉ cũ (chưa có tab) vẫn về đúng đích.
 // 5b. Phiên Levitate đang mở trong tab: chỉ đúng tài liệu đang sống của tab đổi được.
@@ -38,14 +39,18 @@ const until = async (f, ms = 5000) => {
   return null;
 };
 
-const { "server/prismtransport": T } = await loadTs(["server/prismtransport"]);
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "prism-transport-"));
+process.env.DATA_DIR = path.join(tmp, "data");
+fs.mkdirSync(process.env.DATA_DIR);
+const ND = "app/api/code/prism/nd/[tab]/route";
+const { "server/prismtransport": T, "server/authstore": A, [ND]: R } =
+  await loadTs(["server/prismtransport", "server/authstore", ND]);
 const B = await import("../../server/prismbuild.mjs");
 const TREE = path.resolve("vendor/obsidian-prism");
 const req = createRequire(path.join(TREE, "cdp.js"));
 const { CdpSession } = req("./src/cdp/transport.cjs");
 const { createFreshInstallConfig } = req("./src/config/schema.cjs");
 const vendorBefore = fs.readdirSync(TREE).sort().join();
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "prism-transport-"));
 
 try {
   // ── 1. Dạng biểu thức ─────────────────────────────────────────────────────────────────────────────────────────
@@ -80,7 +85,8 @@ try {
   }
 
   // ── 2–6. Một tab, một "trang" vm ──────────────────────────────────────────────────────────────────────────────
-  const uid = "u-transport-test", acctDir = path.join(tmp, "acct");
+  const user = A.createUser({ email: "nd@prism.test", name: "Tab", verified: true });
+  const uid = user.id, acctDir = path.join(tmp, "acct");
   const inst = path.join(acctDir, "home", ".gemini", "config", "plugins", "obsidian-prism");
   const host = await T.hostFor({ uid, acctDir, localeHint: "en-US", tree: TREE });
   const page = { events: [], doc: "doc-aaaaaaaa1", tab: "" };
@@ -197,6 +203,32 @@ try {
   ok(threw === "Error: Invalid arguments: should be exactly one string.",
     "gọi binding không phải chuỗi ném lỗi như Chrome",
     threw);
+  {
+    const B0 = "http://localhost:3300";
+    const get = (cookie, tab = page.tab) => R.GET(new Request(`${B0}/api/code/prism/nd/${tab}?d=doc-bbbbbbbb2`,
+      { headers: { host: "localhost:3300", ...(cookie ? { cookie } : {}) } }), { params: Promise.resolve({ tab }) });
+    const cookie = A.createSession(user, new Request(B0), "password").split(";")[0];
+    ok((await get("")).status === 401, "route nd: chưa đăng nhập thì 401");
+    ok((await get(cookie, "x!")).status === 400, "route nd: id tab sai dạng thì 400");
+    const res = await get(cookie), js = await res.text();
+    ok(res.status === 200 && /javascript/.test(res.headers.get("content-type")) && js.includes("window.__ndTest = 1;"),
+      "route nd: trả script đầu tài liệu của tab", `${res.status} ${js.slice(0, 200)}`);
+    for (const [lang, want] of [["en", "en-US"], ["vi", "vi-VN"], [null, "vi-VN"]]) {
+      const attrs = {}, w = vm.createContext({ console, navigator: {} });
+      w.window = w;
+      w.localStorage = { length: 0, key: () => null, setItem() {}, removeItem() {},
+        getItem: (k) => (k === "p:uilang" && lang ? JSON.stringify(lang) : null) };
+      // Prism đọc hai thứ này ngay khi script đầu tiên của nó được chèn.
+      let seen = null;
+      const root = { setAttribute: (k, v) => { attrs[k] = v; },
+        appendChild: () => { seen ??= { lang: w.navigator.language, translated: "data-translated" in attrs }; } };
+      w.document = { head: null, documentElement: root, createElement: () => ({ remove() {} }) };
+      vm.runInContext(js, w);
+      ok(seen?.lang === want && seen.translated && w.__synPrismHost?.tab === page.tab,
+        `route nd: Synchro ${lang ?? "chưa chọn ngôn ngữ"} thì Prism đọc ${want}, đặt trước script của nó`,
+        JSON.stringify(seen));
+    }
+  }
   await sess.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
   nd = await T.newDocument(uid, page.tab, "doc-bbbbbbbb2");
   ok(!nd.includes("window.__ndTest"), "gỡ script thì trang mới không còn");

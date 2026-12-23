@@ -2,6 +2,7 @@
 // màu sống, node_modules (ops/bluegreen-lib.sh) với nginx / pm2 / curl giả trên PATH. Tự chạy được, không cần máy chủ.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { loadTs } from "../lib/ts.mjs";
@@ -198,9 +199,13 @@ console.log("Tắt êm khi nhận SIGTERM");
 {
   D.resetDrainForTest();
   ok(D.installShutdown({ busy: () => 0 }, {}) === false, "không có NEXT_MANUAL_SIG_HANDLE (staging, npm start): để Next tự xử lý tín hiệu như trước");
-  ok(D.DRAIN_MS === 25_000 && D.RETRY_AFTER_S === 5, "mặc định: chờ 25 giây, Retry-After 5 (pm2 kill_timeout 30 giây)");
+  ok(D.DRAIN_MS === 25_000 && D.RETRY_AFTER_S === 5, "mặc định: chờ lượt 25 giây, Retry-After 5");
+  const { apps } = createRequire(import.meta.url)(path.join(process.cwd(), "ecosystem.config.cjs"));
+  // Lời gọi hãng dài nhất 290 giây; sau đó còn dừng litestream, gửi nốt câu trả lời.
+  ok(D.JOBS_MS > 290_000 && apps.length === 2 && apps.every((a) => a.kill_timeout >= D.JOBS_MS + 5_000),
+    "pm2 không giết tiến trình trước khi nó chờ xong yêu cầu dài", apps.map((a) => a.kill_timeout));
   const eco = fs.readFileSync(path.join(process.cwd(), "ecosystem.config.cjs"), "utf8");
-  ok(/kill_timeout: 30000/.test(eco) && /treekill: false/.test(eco) && /NEXT_MANUAL_SIG_HANDLE: "1"/.test(eco) && /node_modules\/next\/dist\/bin\/next/.test(eco) && !/script:\s*["']npm/.test(eco), "ecosystem: chạy thẳng next, kill_timeout 30000, không giết CLI con, tắt êm bật");
+  ok(/treekill: false/.test(eco) && /NEXT_MANUAL_SIG_HANDLE: "1"/.test(eco) && /node_modules\/next\/dist\/bin\/next/.test(eco) && !/script:\s*["']npm/.test(eco), "ecosystem: chạy thẳng next, không giết CLI con, tắt êm bật");
   D.resetDrainForTest();
 }
 
@@ -296,7 +301,7 @@ console.log("Dừng / nhắn thêm qua cơ sở dữ liệu (tiến trình cũ �
   ok(db.prepare("SELECT ended FROM agent_owner WHERE uid = ? AND sid = ?").get(u.id, "s-new").ended > 0, "NODE-3: lượt xong thì đánh dấu đã kết thúc");
   const wc = fs.readFileSync(path.join(process.cwd(), "ui/wsclient.ts"), "utf8"), ar = fs.readFileSync(path.join(process.cwd(), "app/api/agent/route.ts"), "utf8"), rs = readRunService();
   ok(/if \(r\.status === 202\) \{ const j = /.test(wc) && /return \{ running: true, node: j\.node \?\? null, elsewhere: true \}/.test(wc), "NODE-3: agentRunInfo hiểu 202 (đang chạy ở bản cũ): resumeAgent hiện bận + nút Dừng, watchAgentEnd hỏi tiếp");
-  ok(/r\.status === 202\) \{ if \(\+\+elsewhere > 45\) return false; await sleep\(2000, signal\); continue; \}/.test(wc) && /status: 202/.test(ar) && /RunService\.stopCode\(c\.user\.id, sid\)/.test(ar) && /stopCode: \(uid: string, sid: string\) => memory\.stopAgentRun\(uid, sid\) \|\| memory\.stopAgentElsewhere\(uid, sid\)/.test(rs), "NODE-3: trình duyệt chờ khi nhận 202; route trả 202 và chuyển Dừng sang tiến trình cũ");
+  ok(/r\.status === 202\) \{ if \(\+\+elsewhere > 160\) return false; await sleep\(2000, signal\); continue; \}/.test(wc) && /status: 202/.test(ar) && /RunService\.stopCode\(c\.user\.id, sid\)/.test(ar) && /stopCode: \(uid: string, sid: string\) => memory\.stopAgentRun\(uid, sid\) \|\| memory\.stopAgentElsewhere\(uid, sid\)/.test(rs), "NODE-3: trình duyệt chờ khi nhận 202; route trả 202 và chuyển Dừng sang tiến trình cũ");
 }
 
 // ---------------- Shell: nginx, màu sống, node_modules ----------------

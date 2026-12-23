@@ -72,6 +72,7 @@ for (const u of [A.id, B.id]) {
   touch(path.join(DATA, "speech", u, "a.mp3"));
   touch(path.join(DATA, "skills", u, "s1", "v1", "SKILL.md"));
   touch(path.join(HOME, "work", u, "note.txt"));
+  touch(path.join(DATA, "code-prism", u, "home", "config.json"));
   for (const cli of R.CLIS) touch(path.join(logins(u, cli), "auth.json"));
   touch(path.join(DATA, "engine-tokens", `claude-${u}.enc`));
   touch(path.join(DATA, "engine-tokens", `codex-${u}.login`));
@@ -99,7 +100,8 @@ ok(d.prepare("SELECT COUNT(*) n FROM audit WHERE action IN ('email_changed', 'ad
 ok(!!d.prepare("SELECT 1 FROM audit WHERE action = 'email_changed' AND target_id = ? AND detail = 'moi-cua-b@purge.test'").get(B.id), "nhật ký: địa chỉ của B giữ nguyên");
 ok(!!d.prepare("SELECT 1 FROM audit WHERE action = 'login' AND actor_email = ? AND ip = '5.6.7.8'").get(B.email), "nhật ký: của B giữ nguyên");
 ok(!!d.prepare("SELECT 1 FROM audit WHERE action = 'account_deleted' AND actor_email = ?").get(A.email), "nhật ký: dòng đã xóa tài khoản vẫn giữ email");
-for (const [name, a, b] of [["outputs", path.join(DATA, "outputs", A.id), path.join(DATA, "outputs", B.id)], ["âm thanh", path.join(DATA, "speech", A.id), path.join(DATA, "speech", B.id)], ["skill", path.join(DATA, "skills", A.id), path.join(DATA, "skills", B.id)], ["thư mục làm việc CLI", path.join(HOME, "work", A.id), path.join(HOME, "work", B.id)]])
+for (const [name, a, b] of [["outputs", path.join(DATA, "outputs", A.id), path.join(DATA, "outputs", B.id)], ["âm thanh", path.join(DATA, "speech", A.id), path.join(DATA, "speech", B.id)], ["skill", path.join(DATA, "skills", A.id), path.join(DATA, "skills", B.id)], ["thư mục của Levitate (chưa nạp phần máy chủ của nó)", path.join(DATA, "code-prism", A.id), path.join(DATA, "code-prism", B.id)],
+  ["thư mục làm việc CLI", path.join(HOME, "work", A.id), path.join(HOME, "work", B.id)]])
   ok(!fs.existsSync(a) && fs.existsSync(b), `${name}: của A đã xóa, của B còn`);
 for (const cli of R.CLIS) ok(!fs.existsSync(logins(A.id, cli)) && fs.existsSync(path.join(logins(B.id, cli), "auth.json")), `đăng nhập ${cli}: của A đã xóa, của B còn`);
 ok(!fs.existsSync(path.join(DATA, "engine-tokens", `claude-${A.id}.enc`)) && fs.existsSync(path.join(DATA, "engine-tokens", `claude-${B.id}.enc`)), "token Claude đã lưu: của A đã xóa, của B còn");

@@ -49,7 +49,31 @@ console.log("3. Bản đã lưu đổi trong lúc ô đang mở");
 ok(D.followSaved("cũ", "cũ", "mới") === "mới", "chưa sửa gì: theo bản mới");
 ok(D.followSaved("đang gõ", "cũ", "mới") === "đang gõ", "đang gõ dở: giữ chữ người dùng");
 
-console.log("4. Bộ nhớ bị chặn hoặc hỏng");
+console.log("4. Bản nháp dài hơn chỗ trình duyệt cho giữ");
+{
+  const say = console.warn, set = Store.prototype.setItem;
+  console.warn = () => {};
+  Store.prototype.setItem = function setItem(k, v) {
+    if (v.length > 1000) throw new Error("QuotaExceededError");
+    set.call(this, k, v);
+  };
+  const big = "a".repeat(5000);
+  D.keepDraft("dài", "ngắn");
+  D.keepDraft("dài", big);
+  ok(D.readDraft("dài") === big, "vẫn còn đủ trong trang, không lùi về bản ngắn cũ", D.readDraft("dài")?.length);
+  D.keepDraft("dài", "rút gọn");
+  ok(D.readDraft("dài") === "rút gọn", "ngắn lại: theo bản mới");
+  D.keepDraft("dài", big);
+  D.keepDraft("dài", null);
+  ok(D.readDraft("dài") === null, "gửi xong: hết");
+  D.keepDraft("dài", big);
+  D.dropDrafts("B");
+  ok(D.readDraft("dài") === null, "đăng xuất: hết");
+  Store.prototype.setItem = set;
+  console.warn = say;
+}
+
+console.log("5. Bộ nhớ bị chặn hoặc hỏng");
 sessionStorage.setItem("u:B:fd:ins", "{hỏng");
 ok(D.readDraft("ins") === null, "chữ hỏng: coi như không có nháp");
 const warn = console.warn;

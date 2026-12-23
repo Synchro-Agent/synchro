@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Không gian lập trình riêng Levitate (/code): server component đọc cookie phiên, dựng gói khởi động như trang chủ rồi
 // giao cho ui/codespace/space.tsx. Chưa đăng nhập, hay tài khoản không được dùng Code, thì về trang chủ (màn đăng nhập
 // ở đó).

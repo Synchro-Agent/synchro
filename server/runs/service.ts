@@ -18,7 +18,7 @@ export const RunService = {
   claimSteer: sqlite.claimSteer,
   resume: sqlite.resumeInterrupted,
   sweep: sqlite.sweepRuns,
-  persistPartials: sqlite.persistPartials,
+  handOver: sqlite.handOver,
   /** Luồng SSE của lượt chat / tác vụ id (đã kiểm chủ lượt). */
   stream: (id: string, req: Request, url = new URL(req.url)) => runResponse(sqlite.chatSource(id), { after: afterOf(req, url), signal: req.signal, wire: "sse" }),
 

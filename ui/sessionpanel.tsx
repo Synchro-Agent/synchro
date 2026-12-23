@@ -8,7 +8,7 @@ import * as I from "./icons";
 import { tf, tr, trc } from "./i18n";
 import { isDeck } from "./artifactui";
 import { useChatStore } from "./chatstore.client";
-import { codeSpaceName } from "./codespace/name";
+import { codeSpaceName } from "./spacename";
 import { FILE_KIND, fileKind } from "./fileicon";
 import { fileLabel, type Product } from "./filepreview";
 import { OrchestraCard } from "./orchestra";

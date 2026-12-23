@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Đường truyền thay CDP của Levitate. Trên PC, daemon của Obsidian Prism nối vào cửa sổ Antigravity bằng Chrome
 // DevTools Protocol: chạy biểu thức trong trang (Runtime.evaluate), đặt hàm binding để trang gọi ngược
 // (Runtime.addBinding → Runtime.bindingCalled), đặt script chạy đầu mỗi lần tải trang
@@ -20,7 +21,7 @@
 // từng cửa sổ: việc của daemon cần tệp của người dùng (diff trong lượt) chạy trong workspace của phiên đó
 // (server/prismworkspace.ts).
 //
-// Ảnh master của ảnh nền (Ch7, khác biệt K4): upstream đưa cho trang URL loopback của máy chủ studio ảnh nền trong
+// Ảnh master của ảnh nền (Ch7): upstream đưa cho trang URL loopback của máy chủ studio ảnh nền trong
 // daemon (wallpaper-theme-rpc.mjs buildStudioMasterMeta: http://127.0.0.1:<cổng>/masters/<tệp>), và trang chỉ nhận
 // URL loopback hoặc blob: (stage-bridge.js isSafeLoopbackAssetUrl). Trên PC cổng đó ở cùng máy với cửa sổ; trang web
 // thì không tới được cổng loopback của máy chủ. Nên với mỗi tài liệu, lần đầu một biểu thức nhắc tới ảnh master,
@@ -37,6 +38,7 @@ import { cleanLocaleHint, PRISM_TREE } from "./prismbuild.mjs";
 import { guardForPage } from "./prismguard";
 import { claimPrismUsageCache } from "../shared/prismusage";
 import { inWork, omniRoot, omniTarget, readInlineDiffInWorkspace } from "./prismworkspace";
+import { onSpacePurge } from "./spacehooks";
 
 type Json = Record<string, unknown>;
 /** Lỗi trả về cho phiên CDP, cùng mã Chrome dùng. */
@@ -802,6 +804,7 @@ export async function dropHost(uid: string) {
   // Daemon không khởi động được thì không có gì để dừng; lỗi đó đã được ghi lúc khởi động.
   await (await p?.catch(() => null))?.stop();
 }
+onSpacePurge("prism", dropHost);
 
 /** Dừng mọi daemon (kiểm thử, tắt máy chủ). */
 export async function stopAllHosts() {

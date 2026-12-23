@@ -20,7 +20,7 @@ import { destroyWorkspace } from "./workspace";
 import { keepDaySpend } from "./usage";
 import { releaseUserFiles } from "./fileproc/owners";
 import { logout, safeScope } from "./ai/cli_auth";
-import { removeUserPrism } from "./prismroute";
+import { purgeSpace } from "./spacehooks";
 import { CLIS, engineHome, listEngineDir, removeDir } from "./ai/cli_runtime";
 
 const USER_COLS = ["user_id", "owner"];
@@ -87,8 +87,8 @@ export async function purgeUser(uid: string) {
   await step("speech", () => removeUserSpeech(uid));
   // Trước bước rows: bước đó xóa mất dòng chủ của giọng, không còn biết giọng nào là của người này.
   await step("voices", () => purgeUserVoices(uid));
-  // Thư mục Prism của Levitate: có khóa nhà cung cấp AI của người này.
-  await step("prism", () => removeUserPrism(uid));
+  // Tiến trình nền và thư mục của Levitate: có khóa nhà cung cấp AI của người này.
+  await step("code space", () => purgeSpace(uid));
   await step("uploads", () => releaseUserFiles(uid));
   await step("engine", () => purgeEngine(uid));
   await step("workspace", () => destroyWorkspace(uid));
