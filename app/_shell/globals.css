@@ -926,9 +926,7 @@ html body .btn.dark{color:var(--btn-dark-text)}
 html body .cv-custom-r .btn.dark{background:var(--accent);color:var(--on-accent)}
 
 .cv-bar{container-type:inline-size}
-.cv-title{white-space:nowrap;flex:none}
 @container (max-width:760px){.cv-bar-r>.chip{padding:0 10px}}
-@container (max-width:520px){.cv-title{font-size:0;gap:0}}
 
 .cv .dock .composer.cv-composer,html[data-theme=dark] .cv .dock .composer.cv-composer{--gl-blur:var(--gl-blur-n,4px);--gl-fill:rgba(255,255,255,.34)}
 html[data-theme=dark] .cv .dock .composer.cv-composer{--gl-fill:rgba(28,29,26,.40)}
