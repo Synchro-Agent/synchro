@@ -9,6 +9,7 @@ import { noteRun, recordOps } from "../ops";
 import { addSpan, beginTrace, endTrace, withTrace } from "../tracing";
 import { acquire, withSlot } from "../turngate";
 import { isStopping, markStopping } from "../drain";
+import { outputFile, type OutFile } from "../outputs";
 import { turnsLimit, turnsTotal, WAIT_NOTE } from "./limits";
 import { live, liveRunOf, liveText, notify, pushLocal, scope, watch } from "./live";
 import { onRemote, remotePoll } from "./remote";
@@ -184,6 +185,19 @@ export function persistPartials(): number {
   } catch (e) { console.error("[runs]", e); }
   return n;
 }
+const PARTIAL_MS = Number(process.env.SYNCHRO_PARTIAL_MS) || 15_000;
+/** Máy chủ chết đột ngột (hết RAM, mất điện) thì persistPartials không kịp chạy: ghi chữ đang viết xuống đĩa đều đặn.
+ *  Đoạn chat ẩn danh thì không, chữ của nó chỉ chạm đĩa khi tắt máy chủ buộc phải giữ. */
+function keepPartials(d: ReturnType<typeof init>) {
+  const now = Date.now();
+  for (const [id, l] of live) {
+    const k = l.kept;
+    if (!l.text || (k && (now - k.at < PARTIAL_MS || (k.s === l.s && k.n === l.text.length)))) continue;
+    l.kept = { at: now, s: l.s, n: l.text.length };
+    d.prepare("UPDATE runs SET partial = ? WHERE id = ? AND status = 'running' AND ephemeral IS NULL")
+      .run(l.text.slice(0, 200_000), id);
+  }
+}
 /** Số lượt đang chạy trong tiến trình này (tắt êm chờ số này về 0). */
 export const liveRunCount = () => live.size;
 
@@ -191,6 +205,7 @@ export const liveRunCount = () => live.size;
 export function applyRemote(): number {
   const d = init();
   let n = 0;
+  keepPartials(d);
   const rows = d.prepare("SELECT id, cancel_req, steer_req FROM runs WHERE status = 'running' AND (cancel_req = 1 OR steer_req IS NOT NULL)").all() as Pick<Row, "id" | "cancel_req" | "steer_req">[];
   for (const r of rows) {
     const l = live.get(r.id);
@@ -324,6 +339,38 @@ export function startRun(user: UserRow, kind: string, body: Record<string, unkno
   return id;
 }
 
+/** Việc một lượt bị ngắt đã làm, đọc từ các bước đã ghi: chữ đang viết, tệp đã giao, dấu vết công cụ (để model làm tiếp
+ *  mà không làm lại). */
+function workDone(d: ReturnType<typeof init>, r: Row) {
+  const files: OutFile[] = [], tools = new Map<number, { name: string; label: string; ok: boolean; sum: string }>();
+  for (const e of eventsOf(d, r.id, r.events)) {
+    if (e.kind === "tool") {
+      const sum = "Máy chủ khởi động lại khi công cụ đang chạy; chưa có kết quả.";
+      tools.set(e.seq, { name: "tool", label: e.text, ok: false, sum });
+    }
+    if (e.kind !== "res") continue;
+    let j: { ref?: number; ok?: boolean; name?: string; sum?: string; outs?: unknown };
+    try { j = JSON.parse(e.text) as typeof j; } catch (x) {
+      console.warn(`[runs] bước ${e.seq} của ${r.id} không đọc được:`, (x as Error).message);
+      continue;
+    }
+    const t = tools.get(Number(j.ref));
+    if (t) tools.set(Number(j.ref), { name: j.name ?? t.name, label: t.label, ok: !!j.ok, sum: j.sum ?? "" });
+    for (const id of Array.isArray(j.outs) ? j.outs : []) {
+      // Bản mới của cùng tệp thay bản cũ: bản cũ đã bị xóa nên không tìm thấy, bỏ qua.
+      const f = typeof id === "string" ? outputFile(r.user_id, id) : null;
+      if (f) files.push({ id: f.id, name: f.name, mime: f.mime, size: f.size });
+    }
+  }
+  const trace = [...tools].map(([seq, t]) => ({
+    id: `ev_${seq}`, name: t.name, label: t.label, input: "", status: t.ok ? "ok" : "error", summary: t.sum,
+  }));
+  return {
+    ...(r.partial?.trim() ? { text: r.partial } : {}), ...(files.length ? { files } : {}),
+    ...(trace.length ? { trace } : {}),
+  };
+}
+
 /** Gọi một lần lúc máy chủ khởi động: lượt đang chạy dở khi máy chủ tắt được chạy lại (tối đa MAX_ATTEMPTS lần). */
 // Deploy xanh/lam: tiến trình này phục vụ yêu cầu (là secondary) từ trước khi nhận vai primary, nên lượt nó đang chạy không phải lượt dở dang.
 export function resumeInterrupted() {
@@ -331,10 +378,10 @@ export function resumeInterrupted() {
   const rows = (d.prepare("SELECT * FROM runs WHERE status = 'running'").all() as Row[]).filter((r) => !live.has(r.id));
   for (const r of rows) {
     // Người dùng đã bấm Dừng trong lúc tiến trình cũ chạy nốt lượt này: kết thúc là đã dừng, không chạy lại.
-    if (r.cancel_req) { finish(r.id, 200, { text: r.partial ?? "", cancelled: true }); continue; }
+    if (r.cancel_req) { finish(r.id, 200, { text: "", ...workDone(d, r), cancelled: true }); continue; }
     const user = getUser(r.user_id);
-    // Không chạy lại được thì phần đã viết (persistPartials) vẫn tới người dùng, "Thử lại" làm tiếp từ đó.
-    const kept = r.partial?.trim() ? { text: r.partial } : {};
+    // Không chạy lại được thì phần đã làm vẫn tới người dùng, "Thử lại" làm tiếp từ đó.
+    const kept = workDone(d, r);
     if (!r.req || !user || r.attempts >= MAX_ATTEMPTS) {
       const error = "Lượt trả lời bị gián đoạn khi máy chủ khởi động lại. Hãy gửi lại tin nhắn.";
       finish(r.id, 503, { error, ...kept });

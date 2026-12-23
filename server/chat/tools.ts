@@ -1227,6 +1227,7 @@ export async function execute(ad: Adapter, m: unknown[], x: Exec, calls: Call[],
     progress("tconn", JSON.stringify({ ref: seqs[i], name: cxOf(ct, c.input, x.sess?.uid)?.app ?? ct.cname, ...lg, ...(lg.icon && lg.icon.length >= 200 ? { icon: undefined } : {}) }));
   });
   let res: Run[];
+  const before = new Set(x.outs.map((o) => o.id));
   // Tin nhắn thêm tới khi công cụ đang chạy (chạy code, dựng tệp có thể mất vài phút): công cụ không bị ngắt, nên báo
   // ngay trong nhật ký là tin đã tới và model sẽ đọc khi công cụ xong, để người dùng không tưởng tin bị bỏ qua.
   // Tin tới từ yêu cầu HTTP khác: ghi nhật ký trong ngữ cảnh của lượt này (inRun).
@@ -1255,12 +1256,17 @@ export async function execute(ad: Adapter, m: unknown[], x: Exec, calls: Call[],
   used.push(...res.filter((r) => (!r.is_error || r.used.kind === "code") && r.used.kind !== "search").map((r) => r.used));
   // Kết quả từng công cụ (thành công / lỗi, tóm tắt ngắn) để dòng công cụ trong khung chat hiện đúng.
   // Công cụ của connector (đọc lẫn ghi): kèm tham số đã gửi (che khóa bí mật) để người dùng biết model vừa làm gì. Tóm tắt bỏ thẻ <ref> nội bộ.
+  // outs: mã các tệp vòng này vừa giao. Máy chủ chết giữa lượt thì chỉ các bước đã ghi còn lại để đưa tệp tới người
+  // dùng (resumeInterrupted).
+  const made = x.outs.filter((o) => !o.skipped && !before.has(o.id)).map((o) => o.id).slice(-20);
+  const last = seqs.findLastIndex((n) => n > 0);
   res.forEach((r, i) => {
     if (!seqs[i]) return;
     const sent = x.sess?.get(calls[i].name) && d[calls[i].id] !== "deny" ? { args: argLine(calls[i].input) } : {};
     progress("res", JSON.stringify({
       ref: seqs[i], ok: !r.is_error, ...(r.perm ? { perm: true } : {}), name: kindOf(x, calls[i]).slice(0, 160),
       sum: (r.sum ?? plainSummary(String(r.content ?? ""))).slice(0, 140), ...sent,
+      ...(i === last && made.length ? { outs: made } : {}),
     }));
   });
   m.push(...ad.results(calls, res));
