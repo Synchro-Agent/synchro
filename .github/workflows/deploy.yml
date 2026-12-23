@@ -22,7 +22,7 @@ jobs:
     # Phút Actions (repo riêng tư, gói Free 2.000 phút / tháng): mỗi bản lên web tốn hai lượt, ở Pull Request và ở main.
     timeout-minutes: 80
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Cùng bản Node với "engines" trong package.json (22.x) và máy chủ.
       - uses: actions/setup-node@v4
@@ -176,7 +176,7 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/download-artifact@v4
         continue-on-error: true
@@ -217,7 +217,7 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Cấu hình SSH
         run: |
