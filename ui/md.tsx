@@ -184,7 +184,7 @@ function MermaidView({ code }: { code: string }) {
     <div className="cb-w col">
       {!open ? <button className="cb-btn" onClick={draw}>{tr("📊 Vẽ sơ đồ")}</button> : (
         <>
-          <div className="cb-w"><b>{tr("Sơ đồ")}</b><button className="cb-btn" onClick={() => setZ((x) => Math.max(0.4, x - 0.2))}>−</button><span>{Math.round(z * 100)}%</span><button className="cb-btn" onClick={() => setZ((x) => Math.min(3, x + 0.2))}>+</button><button className="cb-btn" onClick={() => setZ(1)}>{tr("Đặt lại")}</button><button className="cb-btn" onClick={() => save("svg")}>SVG</button><button className="cb-btn" onClick={() => save("png")}>PNG</button></div>
+          <div className="cb-w"><b>{tr("Sơ đồ")}</b><button className="cb-btn" onClick={() => setZ((x) => Math.max(0.4, x - 0.2))} aria-label={tr("Thu nhỏ hình")}><I.Minus size={14} /></button><span>{Math.round(z * 100)}%</span><button className="cb-btn" onClick={() => setZ((x) => Math.min(3, x + 0.2))} aria-label={tr("Phóng to hình")}><I.Plus size={14} /></button><button className="cb-btn" onClick={() => setZ(1)}>{tr("Đặt lại")}</button><button className="cb-btn" onClick={() => save("svg")}>SVG</button><button className="cb-btn" onClick={() => save("png")}>PNG</button></div>
           {err ? <em>{tr("Không vẽ được:")} {err}</em> : <div className="cb-mm"><div style={{ transform: `scale(${z})`, transformOrigin: "top left" }} dangerouslySetInnerHTML={{ __html: svg }} /></div>}
         </>
       )}
@@ -269,6 +269,8 @@ function num(c: string): number | null {
   const n = Number(x);
   return Number.isFinite(n) ? n : null;
 }
+// Ô chỉ có số (kèm dấu, đơn vị viết liền như % hay $) trong cột canh phải: chữ số thẳng cột.
+const lone = (c: string) => /^[^\p{L}\s]*\d[^\p{L}\s]*$/u.test(plain(c));
 function MdTable({ head, rows, align, say }: { head: string[]; rows: string[][]; align: Align[]; say: (m: string) => void }) {
   useLangReady();
   const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null);
@@ -296,7 +298,7 @@ function MdTable({ head, rows, align, say }: { head: string[]; rows: string[][];
         <th key={k} style={align[k] ? { textAlign: align[k] as "left" | "center" | "right" } : undefined} aria-sort={sort?.col === k ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
           <button className="md-th" onClick={() => by(k)} title={tr("Bấm để sắp xếp")}><Inline t={c} /><span className={`md-sort ${sort?.col === k ? "on" : ""}`}>{sort?.col === k && sort.dir === -1 ? "↓" : "↑"}</span></button>
         </th>
-      ))}</tr></thead><tbody>{shown.map((r, k) => <tr key={k}>{r.map((c, j) => <td key={j} className={j === 0 && keepWhole(c) ? "md-nw" : undefined} style={align[j] ? { textAlign: align[j] as "left" | "center" | "right" } : undefined}><Inline t={c} /></td>)}</tr>)}</tbody></table>
+      ))}</tr></thead><tbody>{shown.map((r, k) => <tr key={k}>{r.map((c, j) => <td key={j} className={j === 0 && keepWhole(c) ? "md-nw" : align[j] === "right" && lone(c) ? "md-num" : undefined} style={align[j] ? { textAlign: align[j] as "left" | "center" | "right" } : undefined}><Inline t={c} /></td>)}</tr>)}</tbody></table>
     </div>
   );
 }

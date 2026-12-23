@@ -310,7 +310,7 @@ export function SkillHub() {
     const h = (e: MouseEvent) => { if (isAway(addRef.current, e.target)) setAddMenu(false); };
     document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h);
   }, [addMenu]);
-  if (err) return <div className="empty" style={{ marginTop: 40 }}><I.Alert size={28} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div>;
+  if (err) return <div className="empty" style={{ marginTop: 40 }}><I.Alert size={24} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div>;
   if (!d) return <div className="empty" style={{ marginTop: 40 }}><Spinner className="art-spin" /></div>;
   const view = tab ?? (d.plugins.length || ownSkills ? "yours" : "discover");
   const merge = (r: { plugins: PluginSummary[]; plugin?: PluginSummary | PublicPlugin }) => setD((x) => (x ? { ...x, plugins: r.plugins.length ? r.plugins : x.plugins.map((p) => (r.plugin && p.id === r.plugin.id ? r.plugin : p)) } : x));
@@ -427,7 +427,7 @@ export function SkillHub() {
           {!d.plugins.length && (
             <div className="pl-hero">
               <div><b>Add your first plugins</b><span>Give Synchro role-level expertise with plugins. Add them from Discover.</span><button className="btn dark" onClick={() => setTab("discover")}>Discover plugins</button></div>
-              <I.Plugins size={64} />
+              <I.Plugins size={24} />
             </div>
           )}
           {org.length > 0 && <><div className="pl-sec">Libraries for everyone <i>{org.length}</i><span className="pl-sec-r"><BulkButton b={bk} compact /></span></div><div className="pl-rows2">{pgOrg.items.map(row)}</div><PageBar pg={pgOrg} /></>}
@@ -455,7 +455,7 @@ export function SkillHub() {
                     ? <button className="btn dark" disabled={!!busy} onClick={() => quick(featured)}>
                     {busy === featured.catalogId ? <Spinner className="art-spin sm" /> : null}Add</button> : null}
               </div>
-              <I.Palette size={72} />
+              <I.Palette size={24} />
             </div>
           )}
           {cats.map(([c, list]) => <div key={c}><div className="pl-sec">{c}</div><div className="pl-dgrid">{list.map(card)}</div></div>)}

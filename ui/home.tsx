@@ -908,7 +908,7 @@ const Composer = memo(function Composer(p: {
             plugins={sub === "plugins"} hasPlugins={deskPlugins > 0}
             onSlash={() => { setV("/"); setSl(""); ta.current?.focus(); }}
             onPlugins={() => setSub(sub === "plugins" ? null : "plugins")} /> : <>
-          {perms?.features.files !== false && <button className="menu-item" onClick={() => { setMenu(false); openUpload(); }}><I.Clip />Tải lên hoặc thêm tệp<span className="sc">⌘U</span></button>}
+          {perms?.features.files !== false && <button className="menu-item" onClick={() => { setMenu(false); openUpload(); }}><I.Clip />Tải lên hoặc thêm tệp<span className="sc kb-hint">⌘U</span></button>}
           {perms?.features.files !== false && <button className="menu-item" onClick={shot}><I.Camera />Chụp ảnh màn hình</button>}
           </>}
           <button className="menu-item" aria-haspopup="dialog" onClick={openDs}><I.Palette />Làm theo kiểu này…</button>
@@ -2857,7 +2857,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
             <Menu open={!!(userMenu)} style={{ bottom: 0, left: "calc(100% + 10px)", width: 300 }} className="usermenu">
               <div className="um-head"><Avatar name={name} /><span><b data-notr>{shortName(name)}</b><em data-notr>{me.email}</em></span></div>
               <hr />
-              <button className="menu-item" onClick={() => { setSettingsTab("General"); setModal("settings"); setUserMenu(false); }}><I.Cog />Cài đặt<span className="sc">⇧⌘,</span></button>
+              <button className="menu-item" onClick={() => { setSettingsTab("General"); setModal("settings"); setUserMenu(false); }}><I.Cog />Cài đặt<span className="sc kb-hint">⇧⌘,</span></button>
               <button className="menu-item" onClick={() => { setModal("lang"); setUserMenu(false); }}><I.Globe />Ngôn ngữ</button>
               {/* Bộ não không nằm trên thanh điều hướng của trang chủ: mở từ đây, ⌘K, Cài đặt → Bộ não hoặc
                   địa chỉ #v=brain. Điện thoại: đóng ngăn kéo như khi chọn một mục điều hướng, không thì
@@ -2872,7 +2872,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
                 onClick={() => { window.open("/download", "_blank", "noopener"); setUserMenu(false); }}>
                 <I.GetApps />Tải ứng dụng
               </button>
-              <button className="menu-item" onClick={() => { setModal("keys"); setUserMenu(false); }}><I.Keyboard />Phím tắt<span className="sc">⌘/</span></button>
+              <button className="menu-item" onClick={() => { setModal("keys"); setUserMenu(false); }}><I.Keyboard />Phím tắt<span className="sc kb-hint">⌘/</span></button>
               <hr />
               <button className="menu-item" onClick={() => { setModal("logout"); setUserMenu(false); }}><I.Out />Đăng xuất</button>
             </Menu>
@@ -3012,7 +3012,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
         </Boundary>
       </main>
 
-      {drag && <div className="drop"><div className="drop-in"><div className="drop-ic"><I.Image size={30} /><I.Copy size={30} /><I.Folder size={30} /></div><span>Thả tệp vào đây</span></div></div>}
+      {drag && <div className="drop"><div className="drop-in"><div className="drop-ic"><I.Image size={24} /><I.Copy size={24} /><I.Folder size={24} /></div><span>Thả tệp vào đây</span></div></div>}
       <Toast text={toast.text} act={toast.act} onDone={hideToast} />
       {voiceOn && <VoiceFor onClose={() => setVoiceOn(false)} onAsk={(t) => send(t)} onTurn={voiceTurn} busy={busy} rate={VOICE_RATE[vspeed] ?? 1} voice={vvoice} say={say} />}
       <Fade show={!!(modal === "settings")}><Settings initial={settingsTab} onTab={setSettingsTab} onClose={() => setModal(null)} theme={theme} setTheme={setTheme} /></Fade>

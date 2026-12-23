@@ -35,8 +35,9 @@ export type WorkItem = {
   icon?: IconName;
   /** Tên nút đã dịch: nhãn cho trình đọc màn hình và gợi ý khi rê chuột. */
   name: (env: WorkEnv) => string;
-  /** Nút có chữ (viên thuốc) thay cho nút icon. */
+  /** Nút có chữ (viên thuốc) thay cho nút icon. Dưới 480px chữ ẩn đi, chỉ còn icon, để tên đoạn chat có chỗ. phone: icon chỉ hiện lúc đó. */
   text?: boolean;
+  phone?: boolean;
   /** Gợi ý khi rê chuột cho nút có chữ. */
   hint?: () => string;
   /** Phím tắt: [hiện trong gợi ý (đúng phím của menu gốc trong app), giá trị cho aria-keyshortcuts]. */
@@ -77,7 +78,7 @@ export const PAGE_ITEMS: WorkItem[] = [
     run: (e) => (e.page.browser ? e.page.browser.toggle() : e.desk?.togglePanel("preview")),
   },
   {
-    id: "share", group: "page", text: true,
+    id: "share", group: "page", icon: "Share", text: true, phone: true,
     name: () => tr("Chia sẻ"),
     available: (e) => !!e.page.share,
     run: (e) => e.page.share?.(),
@@ -131,8 +132,9 @@ export function WorkBar({ page = {}, after = false }: { page?: PageTools; after?
               aria-label={x.text ? undefined : name} aria-pressed={x.active ? on : undefined}
               aria-keyshortcuts={x.keys?.[1]} data-tip={x.text ? undefined : x.keys ? `${name}  ${x.keys[0]}` : name}
               title={x.hint?.()} data-wb={x.id} onClick={() => x.run(env)}>
-              {x.icon && <I.Icon name={x.icon} size={x.text ? 15 : 17} />}
-              {x.text && name}
+              {x.icon && !x.phone && <I.Icon name={x.icon} size={x.text ? 15 : 17} />}
+              {x.icon && x.phone && <span className="wb-ph"><I.Icon name={x.icon} size={17} /></span>}
+              {x.text && <span className="wb-l">{name}</span>}
               {x.text && n > 0 && <span className="prod-n">{n}</span>}
               {!x.text && n > 0 && <span className="wb-n">{n > 99 ? "99+" : n}</span>}
               {x.dot?.(env) && <span className="brw-dot" aria-hidden />}

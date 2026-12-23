@@ -164,7 +164,7 @@ function ScanModal({ d, setD, reload, onClose }: { d: Data | null; setD: (f: (x:
         <button className="icon-btn scan-x" onClick={onClose} aria-label="Close"><I.X size={16} /></button>
         <h2 id="scan-h">Scan for junk skills</h2>
         <p className="d">A model reads every skill in your Skill Hub: your skills, your libraries and the libraries for everyone. It points out junk skills and skills with no real use, and explains why for each one.</p>
-        {err && <div className="sk-err" role="alert"><span>{err}</span><button className="icon-btn" style={{ width: 22, height: 22 }} onClick={() => setErr("")} aria-label="Close">×</button></div>}
+        {err && <div className="sk-err" role="alert"><span>{err}</span><button className="icon-btn" style={{ width: 22, height: 22 }} onClick={() => setErr("")} aria-label="Close"><I.X size={14} /></button></div>}
         {!d ? <div className="pl-load"><Spinner className="art-spin" /></div> : showIntro ? (
           <>
             <ul className="scan-kinds">

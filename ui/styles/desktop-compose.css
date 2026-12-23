@@ -3,5 +3,5 @@
 .desk-folders{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
 .desk-folder{background:color-mix(in srgb,var(--ds-ok) 10%,var(--ds-sunken))}
 .desk-folder>svg{color:var(--ds-ok)}
-.desk-ro{font-size:11px;color:var(--ds-muted);white-space:nowrap}
+.desk-ro{font-size:var(--fs-1);color:var(--ds-muted);white-space:nowrap}
 .desk-plugin .cm-cnt{margin-left:auto}

@@ -212,7 +212,7 @@ html body .scan-modal .btn.scan-danger{color:var(--ds-bad);background:transparen
 .tk-item.unread .tk-dot{background:var(--accent)}
 .tk-dot.running{animation:pulse 1.2s ease-in-out infinite}
 .tk-item.unread .tk-t b{font-weight:var(--fw-strong)}
-.tk-when{flex:none;font-size:var(--fs-1);color:var(--text-3);font-variant-numeric:tabular-nums}
+.tk-when{flex:none;font-size:var(--fs-1);color:var(--text-3)}
 .tk-line>.tk-row{flex:1;min-width:0}
 .tk-why{color:var(--ds-bad)}
 .tk-err{flex-wrap:wrap}.tk-err summary{cursor:pointer;opacity:.8}

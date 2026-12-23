@@ -8,3 +8,17 @@
 :is(.topbar,.cv-bar,.sp-bar,.bw-top) .workbar .wb-btn.icon-btn:hover{color:var(--ds-ink)}
 :is(.topbar,.cv-bar,.sp-bar,.bw-top) .workbar .wb-btn.icon-btn.on{background:var(--ds-inv);color:var(--ds-inv-fg)}
 .wb-btn .brw-dot{top:7px;right:7px}
+.wb-ph{display:none}
+/* Điện thoại: nút có chữ thu thành nút icon cùng cỡ các nút bên cạnh, chữ chỉ còn cho trình đọc màn hình, số sản phẩm
+   ra góc nút. Trước đây hàng nút chiếm hết chỗ, tên đoạn chat chỉ còn dấu mũi tên. */
+@media (max-width:480px){
+  .topbar .workbar{gap:2px}
+  .topbar .workbar .btn.wb-text{position:relative;width:36px;height:36px;margin:0;padding:0;gap:0;
+    background:none;box-shadow:none;border-color:transparent;color:var(--ds-muted)}
+  .wb-ph{display:grid}
+  .wb-text>svg{width:17px;height:17px;--ics:17}
+  .wb-text .wb-l{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .wb-text .prod-n{position:absolute;top:1px;right:0;min-width:15px;height:15px;padding:0 4px;
+    background:var(--ds-inv);color:var(--ds-inv-fg)}
+  .topbar .title-wrap:has(.sel){min-width:96px}
+}

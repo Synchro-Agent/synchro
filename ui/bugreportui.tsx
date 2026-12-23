@@ -243,7 +243,7 @@ function BugForm({ Toggle, left, build, images, say, onSent }: { Toggle: ToggleT
       {drag && createPortal(
         <div className="br-dropov" style={drag} aria-hidden>
           <div className="br-dropov-in">
-            <I.Image size={26} />
+            <I.Image size={24} />
             <b>{!images ? tr(IMAGES_VERIFY) : picks.length >= BUG_LIMITS.maxImages ? tr("Tối đa 6 ảnh mỗi báo lỗi.")
               : tr("Thả ảnh để đính kèm")}</b>
             {images && <span>{tf("{n}/{max} ảnh", { n: picks.length, max: BUG_LIMITS.maxImages })}</span>}

@@ -234,7 +234,7 @@ export function ApiPanel({ embedded = false }: { embedded?: boolean }) {
   const [err, setErr] = useState("");
   const load = () => call<ApiState>("GET", "/api/admin/apikeys").then((x) => { setS(x); setErr(""); }).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
-  if (err) return <div className="empty" style={{ marginTop: 80 }}><I.Alert size={28} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div>;
+  if (err) return <div className="empty" style={{ marginTop: 80 }}><I.Alert size={24} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div>;
   if (!s) return <SettingsSkeleton />;
   const chat = s.providers.filter((p) => !SERVICE.has(p.id));
   const voice = s.providers.filter((p) => p.id === "elevenlabs");

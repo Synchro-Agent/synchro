@@ -289,7 +289,7 @@ export function SkillsPanel({ q, Toggle }: { q: string; Toggle: ComponentType<{ 
       {(list === null || list.length > 0 || !q) && <div className="pl-sec">Your skills <i>{list?.length ?? 0}</i>{list
         && list.length > 0 && <span className="pl-sec-d">{`${on} enabled`}</span>}{checking
         && <Spinner className="art-spin sm" />}<span className="pl-sec-r"><BulkButton b={bs} compact /></span></div>}
-      {err && <div className="sk-err" role="alert"><span>{err}</span><button className="icon-btn" aria-label={tr("Đóng")} style={{ width: 22, height: 22 }} onClick={() => setErr("")}>×</button></div>}
+      {err && <div className="sk-err" role="alert"><span>{err}</span><button className="icon-btn" aria-label={tr("Đóng")} style={{ width: 22, height: 22 }} onClick={() => setErr("")}><I.X size={14} /></button></div>}
       {loadErr && <div className="sk-err">{loadErr}</div>}
       {list !== null && !list.length && !q && <div className="hub-empty"><I.Scroll size={18} /><span>Single skills you add show up here. Paste a GitHub link above, or drop a .zip skill folder or a SKILL.md anywhere on this page.</span></div>}
       <div className="pl-rows2">
@@ -313,7 +313,7 @@ export function SkillsPanel({ q, Toggle }: { q: string; Toggle: ComponentType<{ 
       {choose && portal(
         <div className="overlay sk-mask" onMouseDown={(e) => e.target === e.currentTarget && !bulk && setChoose(null)}>
           <div className="sk-modal">
-            <div className="sk-mh"><b>Choose skills to add</b><span className="muted" style={{ fontSize: "var(--fs-1)" }}>{`${choose.choices.length} found`}</span><span style={{ flex: 1 }} /><button className="icon-btn" aria-label="Close" style={{ width: 24, height: 24 }} disabled={!!bulk} onClick={() => setChoose(null)}>×</button></div>
+            <div className="sk-mh"><b>Choose skills to add</b><span className="muted" style={{ fontSize: "var(--fs-1)" }}>{`${choose.choices.length} found`}</span><span style={{ flex: 1 }} /><button className="icon-btn" aria-label="Close" style={{ width: 24, height: 24 }} disabled={!!bulk} onClick={() => setChoose(null)}><I.X size={16} /></button></div>
             <p className="d" style={{ margin: "0 0 10px" }}>This package contains several skills. Preview one to check it before adding, or add every valid skill at once.</p>
             <div className="sk-choices">
               {choose.choices.map((c) => (
@@ -337,7 +337,7 @@ export function SkillsPanel({ q, Toggle }: { q: string; Toggle: ComponentType<{ 
       {detail && portal(
         <div className="overlay sk-mask" onMouseDown={(e) => e.target === e.currentTarget && setDetail(null)}>
           <div className="sk-modal">
-            <div className="sk-mh"><b>{detail.name}</b><span className="muted" style={{ fontSize: "var(--fs-1)" }}>v{detail.version}</span><span style={{ flex: 1 }} /><button className="icon-btn" style={{ width: 24, height: 24 }} onClick={() => setDetail(null)} aria-label="Close">×</button></div>
+            <div className="sk-mh"><b>{detail.name}</b><span className="muted" style={{ fontSize: "var(--fs-1)" }}>v{detail.version}</span><span style={{ flex: 1 }} /><button className="icon-btn" style={{ width: 24, height: 24 }} onClick={() => setDetail(null)} aria-label="Close"><I.X size={16} /></button></div>
             <p className="d" style={{ margin: "0 0 10px" }} data-notr>{detail.description}</p>
             <div className="sk-meta">
               <span>{detail.useCount ? `Used ${detail.useCount} times` : "Not used yet"}</span>

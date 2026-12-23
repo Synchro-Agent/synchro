@@ -118,7 +118,7 @@ function AvatarFlow({ onClose }: { onClose: () => void }) {
             onSave={(d) => { void setAvatar(d); onClose(); }} />
         )}
       </div>
-      {drag && <div className="drop"><div className="drop-in"><div className="drop-ic"><I.Image size={30} /><I.Copy size={30} /><I.Folder size={30} /></div><span>Thả ảnh vào đây</span></div></div>}
+      {drag && <div className="drop"><div className="drop-in"><div className="drop-ic"><I.Image size={24} /><I.Copy size={24} /><I.Folder size={24} /></div><span>Thả ảnh vào đây</span></div></div>}
     </>
   );
 }

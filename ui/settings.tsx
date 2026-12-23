@@ -398,9 +398,9 @@ function Privacy({ go }: { go: (t: string) => void }) {
       <Row t="Shared chats"><button className="btn" onClick={() => setPanel("shared")}>Manage</button></Row>
       <Row t="Uploaded files" d="Files attached to your chats. They are deleted with your account."><button className="btn" onClick={() => setPanel("files")}>View</button></Row>
       <Row t="Your feedback" d="Replies you rated. Press the thumb again on a reply to take the rating back."><button className="btn" onClick={() => setPanel("feedback")}>View</button></Row>
-      <Row t="Memory preferences"><button className="btn" onClick={() => go("Brain")}>Manage ↗</button></Row>
-      <Row t="Privacy policy"><a className="btn" href="/privacy" target="_blank" rel="noopener noreferrer">Open ↗</a></Row>
-      <Row t="Terms of Service"><a className="btn" href="/terms" target="_blank" rel="noopener noreferrer">Open ↗</a></Row>
+      <Row t="Memory preferences"><button className="btn" onClick={() => go("Brain")}>Manage<I.ArrowUpRight size={14} /></button></Row>
+      <Row t="Privacy policy"><a className="btn" href="/privacy" target="_blank" rel="noopener noreferrer">Open<I.ArrowUpRight size={14} /></a></Row>
+      <Row t="Terms of Service"><a className="btn" href="/terms" target="_blank" rel="noopener noreferrer">Open<I.ArrowUpRight size={14} /></a></Row>
       <Fade show={!!panel}>
         <div className="overlay" style={{ zIndex: "var(--z-drawer)" }} onMouseDown={(e) => e.target === e.currentTarget && setPanel("")}>
           <div className="modal sm" style={{ width: 460, maxHeight: "70vh", overflow: "auto" }}>
@@ -600,7 +600,7 @@ function Reflect() {
         <div style={{ display: "flex", gap: 4 }}><Select width={160} value={r} onChange={setR} options={["Past month", "Past 3 months", "Past 6 months", "Past year"]} label={(o) => tr(o)} /><button className="icon-btn" aria-label={tr("Refresh")} onClick={run} disabled={loading}><span className={loading ? "s-twirl" : undefined} style={{ display: "inline-flex" }}><I.Retry size={16} /></span></button></div>
       </div>
       {loading || !gen ? (
-        <div className="empty" style={{ marginTop: 90 }}><I.Layers size={72} /><span style={{ marginTop: 8 }}>{loading ? "Surfacing themes and patterns." : "No reflection yet."}</span>{loading ? <span className="muted" style={{ fontSize: "var(--fs-1)" }}>This should only take a minute or so.</span> : <button className="btn dark" style={{ marginTop: 8 }} onClick={run}>Generate</button>}</div>
+        <div className="empty" style={{ marginTop: 90 }}><I.Layers size={24} /><span style={{ marginTop: 8 }}>{loading ? "Surfacing themes and patterns." : "No reflection yet."}</span>{loading ? <span className="muted" style={{ fontSize: "var(--fs-1)" }}>This should only take a minute or so.</span> : <button className="btn dark" style={{ marginTop: 8 }} onClick={run}>Generate</button>}</div>
       ) : chats.length === 0 ? (
         <div className="empty" style={{ marginTop: 90 }}>Start a few conversations and come back for a reflection.</div>
       ) : (
@@ -693,7 +693,7 @@ function CodeTab() {
     <>
       <div className="promo">
         <div><div style={{ fontWeight: "var(--fw-strong)", fontSize: "var(--fs-4)", marginBottom: 6 }}>Synchro Code</div><p className="d" style={{ margin: "0 0 14px" }}>Write, debug and run code with Synchro. Pick a mode, attach files with @, and preview results right in the browser.</p><button className="btn dark" onClick={app.goCode}>Open Synchro Code</button></div>
-        <div className="term"><span style={{ color: "#e5604f" }}>●</span> <span style={{ color: "#e8b84a" }}>●</span> <span style={{ color: "#5fb36b" }}>●</span><div style={{ marginTop: 10 }}>&gt; Fix the auth bug in signup flow</div></div>
+        <div className="term"><span className="term-dots" aria-hidden><i /><i /><i /></span><div style={{ marginTop: 10 }}>&gt; Fix the auth bug in signup flow</div></div>
       </div>
       <H>Defaults</H>
       <Row t="Default mode" d="Mode used when you open Synchro Code. Plan only outlines steps, Code writes full files, Debug traces errors to the root cause." top><Seg value={modeLabel(mode)} onChange={(l) => setMode(MODES.find((m) => m.short === l)?.k ?? "code")} options={MODES.map((m) => m.short)} /></Row>

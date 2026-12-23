@@ -647,7 +647,7 @@ export function ConnectorsPanel() {
       </div>
     </div>
   );
-  if (err) return <>{head}<div className="empty" style={{ marginTop: 40 }}><I.Alert size={28} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div></>;
+  if (err) return <>{head}<div className="empty" style={{ marginTop: 40 }}><I.Alert size={24} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div></>;
   if (!data) return <>{head}<SettingsSkeleton /></>;
   return (
     <>

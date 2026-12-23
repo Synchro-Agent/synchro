@@ -29,6 +29,7 @@ import { Spinner } from "./spinner";
 import { lazyView } from "./lazy";
 import { parseOrch, type OrchState } from "../shared/orchestra";
 import { noteFlow } from "./orchflows";
+import { maxW } from "./breakpoints";
 // Sơ đồ tổ chức của Orchestra: chỉ lần chạy chia việc cho nhiều model mới cần.
 const OrchestraCard = lazyView(() => import("./orchestra").then((m) => m.OrchestraCard), null);
 
@@ -330,7 +331,8 @@ function Composer({ onPlan, onManual, say }: { onPlan: (p: Plan) => void; onManu
   return (
     <div className="tk-comp">
       <textarea value={text} rows={2} maxLength={4000} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); go(); } }}
-        placeholder={tr("Giao việc cho Synchro, ví dụ: mỗi sáng 8h tra giá cổ phiếu FPT, phân tích và gợi ý giao dịch")} aria-label={tr("Giao việc cho Synchro")} data-notr />
+        placeholder={tr(matchMedia(maxW("sm")).matches ? "Ví dụ: 8h sáng tra giá cổ phiếu FPT"
+          : "Giao việc cho Synchro, ví dụ: mỗi sáng 8h tra giá cổ phiếu FPT, phân tích và gợi ý giao dịch")} aria-label={tr("Giao việc cho Synchro")} data-notr />
       <div className="tk-comp-bar">
         <div className="tk-ex">{EXAMPLES.map((x) => <button key={x.label} type="button" className="chip" onClick={() => setText(tr(x.text))}>{tr(x.label)}</button>)}</div>
         <button type="button" className="btn ghost" onClick={onManual}>{tr("Tự đặt")}</button>

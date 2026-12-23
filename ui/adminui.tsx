@@ -319,7 +319,7 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
       run: (l) => { setOpen(null); return act(() => each(l.filter(free), (u) => call("DELETE", `/api/admin/users/${u.id}`, { confirm: u.email })), "Đã xóa các tài khoản đã chọn"); } },
   ];
 
-  if (err) return <div className="empty" style={{ marginTop: 80 }}><I.Alert size={28} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div>;
+  if (err) return <div className="empty" style={{ marginTop: 80 }}><I.Alert size={24} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div>;
   if (!d) return <SettingsSkeleton />;
 
   const s = d.stats;

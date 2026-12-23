@@ -141,7 +141,7 @@ export function HealthPanel({ Toggle }: { Toggle: (p: { on: boolean; set: (v: bo
     try { setTest(await call("POST", "/api/admin/health", { action: "mail_test", lang: getLang() })); await load(); } catch (e) { app.say((e as Error).message); } finally { setSending(false); }
   };
 
-  if (err) return <div className="empty" style={{ marginTop: 80 }}><I.Alert size={28} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div>;
+  if (err) return <div className="empty" style={{ marginTop: 80 }}><I.Alert size={24} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div>;
   if (!h) return <SettingsSkeleton />;
 
   const low = Math.min(...h.disks.map((d) => d.freeMB), Infinity);

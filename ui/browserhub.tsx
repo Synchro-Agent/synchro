@@ -149,7 +149,7 @@ function ChromePanel({ ext, say, busy, onStop }: {
   const [add, setAdd] = useState<Add>("");
   const ops = useLinkOps(ext, say, () => setAdd("pair"), onStop);
   if (!st) return <div className="bp-empty"><Spinner className="ag-spin" />Đang kiểm tra…</div>;
-  if (!st.allowed) return <div className="brw-off"><I.Globe size={28} /><b>Chrome của bạn</b><span>Máy chủ chưa bật dịch vụ workspace nên chưa nối được trình duyệt của bạn.</span></div>;
+  if (!st.allowed) return <div className="brw-off"><I.Globe size={24} /><b>Chrome của bạn</b><span>Máy chủ chưa bật dịch vụ workspace nên chưa nối được trình duyệt của bạn.</span></div>;
   if (!st.devices.length) return (
     <div className="ext-panel">
       <div className="ext-hero"><b>Cho Synchro làm việc trên Chrome của bạn</b><span>Cài tiện ích Synchro một lần, rồi cứ nhờ trong khung chat. Synchro tự mở trang, bấm, gõ, điền biểu mẫu ngay trên trình duyệt của bạn, với các tài khoản bạn đã đăng nhập sẵn, với mọi model.</span></div>
@@ -218,7 +218,7 @@ export function BrowserHub({ ticket, synchro, prefer, visible, say, onClose, onE
       </div>
       {view === "synchro" && synchro.available
         ? <BrowserPane ticket={ticket} visible={visible} say={say} autoOpen={autoOpen} setAutoOpen={setAutoOpen} onStop={onStop} />
-        : view === "synchro" ? <div className="brw-off"><I.Globe size={28} /><b>Trình duyệt của Synchro</b><span>{synchro.reason ?? "Đang kiểm tra…"}</span></div>
+        : view === "synchro" ? <div className="brw-off"><I.Globe size={24} /><b>Trình duyệt của Synchro</b><span>{synchro.reason ?? "Đang kiểm tra…"}</span></div>
         : <ChromePanel ext={ext} say={say} busy={busy} onStop={onStop} />}
     </div>
   );

@@ -1532,7 +1532,7 @@ export function CodeView(
                   <div className="cvg-hero"><b>Bắt đầu chỉ với 3 bước</b><span>Mô tả việc cần làm — Synchro Code lo phần còn lại.</span></div>
                   <div className="cvg-steps">
                     <div><i>1</i><b>Mô tả yêu cầu</b><span>Gõ vào khung chat, nhấn <kbd>↵</kbd> để gửi, <kbd>Shift</kbd>+<kbd>↵</kbd> để xuống dòng.</span></div>
-                    <div><i>2</i><b>Đính kèm ngữ cảnh</b><span>Nút <b>+</b> để thêm tệp, thư mục hoặc .zip. Có thể kéo thả thẳng vào khung chat.</span></div>
+                    <div><i>2</i><b>Đính kèm ngữ cảnh</b><span>Nút <I.Plus size={14} /> để thêm tệp, thư mục hoặc .zip. Có thể kéo thả thẳng vào khung chat.</span></div>
                     <div><i>3</i><b>Xem &amp; chạy kết quả</b><span>Code hiện trong khung xem trước, chạy thử ngay và tự sửa lỗi nếu có.</span></div>
                   </div>
                   <div className="cvg-card"><h4><I.Folder size={16} />Phiên làm việc</h4><p>Nút <b>Phiên mới</b> tạo phiên code mới. Mọi phiên được lưu ở thanh bên theo thứ tự <b>Đã ghim → Code → Đoạn chat</b>, đổi tên, ghim hay xóa như hội thoại thường.</p></div>

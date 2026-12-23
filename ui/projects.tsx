@@ -430,7 +430,7 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
             {ctx.length === 0 && !busyCtx ? (
               <div className={`pj-ctx-empty ${drag ? "drag" : ""}`} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); const fs = Array.from(e.dataTransfer.files); if (fs.length) addFiles(fs); }}>
                 <div className="pj-art" aria-hidden>
-                  <span className="pj-c1"><i /><i /><i /></span><span className="pj-c2"><i /><i /><i /></span><span className="pj-c4" /><span className="pj-c3"><i /><i /><i /><b>+</b></span>
+                  <span className="pj-c1"><i /><i /><i /></span><span className="pj-c2"><i /><i /><i /></span><span className="pj-c4" /><span className="pj-c3"><i /><i /><i /><b><I.Plus size={9} /></b></span>
                 </div>
                 <p>Thêm tệp PDF, tài liệu hoặc văn bản khác để tham khảo trong dự án này.</p>
               </div>

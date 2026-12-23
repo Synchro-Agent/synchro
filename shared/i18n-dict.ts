@@ -1702,6 +1702,8 @@ addNew(VI2EN, {
   "Nhớ kết quả các lần trước": "Remember previous results", "So sánh với lần trước, không báo hay đề xuất lại điều đã có.": "Compares with the last run and doesn't repeat what was already reported or proposed.",
   "Tạo và chạy thử ngay": "Create and test now", "Tạo việc tự động": "Create automation",
   "Giao việc cho Synchro, ví dụ: mỗi sáng 8h tra giá cổ phiếu FPT, phân tích và gợi ý giao dịch": "Give Synchro a job, e.g. every morning at 8 check the FPT stock price, analyse it and suggest a trade",
+  "Ví dụ: 8h sáng tra giá cổ phiếu FPT": "For example: check the FPT stock price at 8 am",
+  "Thu nhỏ hình": "Zoom out", "Phóng to hình": "Zoom in",
   "Giao việc cho Synchro": "Give Synchro a job", "Tự đặt": "Set up manually", "Đang lên kế hoạch…": "Planning…", "Lên kế hoạch": "Plan it",
   "Đã bỏ qua đề xuất": "Proposal dismissed", "Đã tạo skill": "Skill created",
   "Synchro đang làm việc đã duyệt, kết quả vào Autopilot":
@@ -1847,7 +1849,7 @@ RULES_EN.push(
   [/^Workspace đã vượt xa hạn mức (\d+) MB nên không bật được\. Hãy liên hệ quản trị viên để dọn bớt\.$/, (m) => `This workspace is far over its ${m[1]} MB limit and cannot start. Ask an administrator to clear some space.`],
 );
 Object.assign(VI2EN, {
-  "Điều hướng": "Navigation", "Tìm đoạn chat, tệp, lệnh…": "Search chats, files, commands…", "Trang chủ Speech": "Speech home",
+  "Điều hướng": "Navigation", "Tìm đoạn chat, tệp, lệnh…": "Search or run a command", "Trang chủ Speech": "Speech home",
   "Tài liệu, trang trình bày, thiết kế và ứng dụng bạn làm cùng Synchro.": "Documents, slides, designs and apps you make with Synchro.",
   "Mỗi dự án giữ hướng dẫn, tệp và bộ nhớ riêng cho mọi đoạn chat bên trong.": "Each project keeps its own instructions, files and memory for every chat inside it.",
   "đoạn chat": "chats", "tệp ngữ cảnh": "context files", "mục ghi nhớ": "memories",

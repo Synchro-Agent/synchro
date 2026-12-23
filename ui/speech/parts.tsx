@@ -470,12 +470,12 @@ export function NotReady({ admin }: { admin: boolean }) {
   const failed = usePlanFailed();
   const app = useApp();
   if (!plan) return failed
-    ? <div className="sp-card sp-detect"><span className="sp-tic big"><I.Speaker size={26} /></span><b>Chưa đọc được gói ElevenLabs</b><p>Kiểm tra kết nối mạng rồi thử lại.</p><button className="btn" onClick={() => { void refreshPlan(true); }}><I.Retry size={16} />Thử lại</button></div>
+    ? <div className="sp-card sp-detect"><span className="sp-tic big"><I.Speaker size={24} /></span><b>Chưa đọc được gói ElevenLabs</b><p>Kiểm tra kết nối mạng rồi thử lại.</p><button className="btn" onClick={() => { void refreshPlan(true); }}><I.Retry size={16} />Thử lại</button></div>
     : <ToolWait />;
   return (
     <>
       <div className="sp-card sp-detect">
-        <span className="sp-tic big"><I.Speaker size={26} /></span>
+        <span className="sp-tic big"><I.Speaker size={24} /></span>
         <b>{plan.connected ? "Gói ElevenLabs hiện tại chưa có tính năng này" : "Chưa kết nối ElevenLabs"}</b>
         <p>{plan.note ?? (plan.connected ? "Tính năng sẽ tự hiện khi gói được nâng." : admin ? "Thêm khóa API ElevenLabs ở Cài đặt → Providers để dùng giọng nói thật." : "Nhờ quản trị viên thêm khóa API ElevenLabs ở Cài đặt → Providers.")}</p>
         {!plan.connected && <p>Không có khóa vẫn dùng được: đọc to câu trả lời, nhập và trò chuyện bằng giọng nói trong khung chat đều chạy bằng giọng của trình duyệt. Tạo giọng, nhạc, lồng tiếng thì cần khóa.</p>}

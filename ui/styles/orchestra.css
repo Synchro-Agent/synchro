@@ -20,7 +20,7 @@
   clip-path:inset(0 0 0 14px)}
 .orc-sub>span::before,.orc-ph>span::before{content:"·";display:inline-block;width:14px;text-align:center;
   color:var(--ds-faint)}
-.orc-sub{font-size:var(--fs-3);color:var(--ds-muted);font-variant-numeric:tabular-nums}
+.orc-sub{font-size:var(--fs-3);color:var(--ds-muted)}
 
 /* Hàng ô: mỗi nhánh một ô vuông 8px, ô cuối là bước trưởng nhóm viết câu trả lời. */
 .orc-cells{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
