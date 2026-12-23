@@ -87,7 +87,7 @@ try {
     return { model: ran[0]?.model, note: T.inbox(who.id).items[0].note };
   };
   let r = await runWith(g, "sub-grok/grok-3-old");
-  ok(rest.some((m) => r.model === `sub-grok/${m}`) && /Hãng đã gỡ Tên grok-3-old, lần này chạy bằng Tên /.test(r.note),
+  ok(rest.some((m) => r.model === `sub-grok/${m}`) && /Hãng đã gỡ Tên grok-3-old, lần này chạy bằng Grok /.test(r.note),
     "chạy bằng bản thay thế trong gói, ghi rõ ở kết quả", r);
   ok(/removed Tên grok-3-old, so this run used/.test(en(r.note)), "ghi chú có bản tiếng Anh", en(r.note));
   ok(T.listTasks(g.id)[0].model === "sub-grok/grok-3-old", "lựa chọn đã lưu của người dùng không bị đổi");

@@ -4,7 +4,8 @@
 import "server-only";
 import { canModel, isAdmin, type UserRow } from "../authstore";
 import { ALL, codeViewOnly } from "../../shared/catalog";
-import { catalog, mainModels, resolveModel } from "../providers";
+import { catalog, shownModels, resolveModel } from "../providers";
+import { noteRefused, refusedNow } from "../modelreg";
 import { billsCredit, hasCheapSide, inputOfChat, routeModel, sideModel, tierOf, type RouteInput } from "../router";
 import { chatOnce, HttpErr } from "../llmcall";
 import { overLimit, withUsage } from "../usage";
@@ -17,7 +18,7 @@ import { classify } from "./errors";
 
 /** allowed: mọi model bộ chọn model hiện cho người này; usable: bỏ gói đang hết hạn mức hoặc cần đăng nhập lại. */
 export async function usableModels(user: UserRow) {
-  const cat = await catalog(), main = mainModels();
+  const cat = await catalog(), main = shownModels();
   // Model chỉ Synchro Code thấy (codeViewOnly) không vào danh sách của chat và việc phụ.
   const shownApi = cat.map((p) => ({ ...p, models: p.models.filter((m) => (main.includes(ALL) || main.includes(m.key))
     && !codeViewOnly(p.kind, m)) })).filter((p) => p.models.length);
@@ -35,7 +36,8 @@ export async function usableModels(user: UserRow) {
     // Hạn mức riêng của một model (tuần · Opus): chỉ bỏ model đó.
     return [...other, ...p.models.filter((m) => m.blockedUntil).map((m) => m.key), ...(plan?.blockedUntil ? p.models.filter((m) => plan.cli !== "agy" || isGeminiId(m.id)).map((m) => m.key) : [])];
   }));
-  const usable = allowed.filter((k) => !blocked.has(k));
+  // Hãng vừa từ chối đúng model này: Tự động và việc phụ tránh nó trong lúc sổ model chưa kết luận.
+  const usable = allowed.filter((k) => !blocked.has(k) && !refusedNow(user.id, k));
   // groups: model dùng được theo nhóm hãng, kèm tên hiện ở bộ chọn model (hộp chọn model của các việc phụ, ví dụ Quét skill rác).
   const groups = merged.map((p) => ({ name: p.name, models: p.models.filter((m) => usable.includes(m.key)).map((m) => ({ key: m.key, name: m.name })) })).filter((g) => g.models.length);
   return { allowed, usable, groups, plansOut };
@@ -110,10 +112,12 @@ export async function oneShot(
     if (o.job && THROTTLED_JOBS.has(o.job) && !helperRoom(user.id, cli).ok) throw new OneShotErr(NO_CHEAP, 503);
     // Gói: chạy CLI chính chủ một lượt (phiên mới, không gắn đoạn chat nào), mức nỗ lực thấp cho nhanh.
     const r = await subTurn({ user, model: key, system, messages, effort: "low", signal: o.signal, job: o.job ?? o.feature ?? "side", bg: o.bg, maxWaitMs: o.maxWaitMs });
-    const j = r.json as { text?: string; error?: string; detail?: string; relogin?: Cli };
+    const j = r.json as { text?: string; error?: string; detail?: string; relogin?: Cli; modelGone?: boolean;
+      cliBehind?: boolean };
     if (r.status !== 200 || typeof j.text !== "string") {
       // Câu từ chối đăng nhập mà lượt chưa nhận ra vẫn nằm nguyên văn trong error / detail.
       const auth = !!j.relogin || classify(`${j.detail ?? ""}\n${j.error ?? ""}`) === "auth";
+      if (j.modelGone) noteRefused(user.id, key, j.cliBehind ? "cli" : "gone");
       const say = j.error ?? "Gói subscription chưa trả lời được.";
       throw new OneShotErr(say, r.status === 200 ? 502 : r.status, auth ? cli : undefined);
     }
@@ -126,6 +130,7 @@ export async function oneShot(
   try {
     return await withUsage(user.id, o.feature ?? "internal", () => chatOnce(t, system, messages, o.maxTokens ?? 1200, o.signal));
   } catch (e) {
+    if (e instanceof HttpErr && e.info.kind === "modelGone") noteRefused(user.id, key, "gone");
     if (e instanceof HttpErr) throw new OneShotErr(e.message, e.status >= 500 ? 502 : e.status);
     throw e;
   }

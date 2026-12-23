@@ -7,13 +7,16 @@ import * as I from "./icons";
 import { useApp } from "./store";
 import { call, ago, fmtDate } from "./adminui";
 import { refreshModels } from "./models";
-import { tr } from "./i18n";
+import { tf, tr } from "./i18n";
 import { Spinner } from "./spinner";
 
 type Outcome = "updated" | "same" | "failed" | "smoke_failed" | "skipped" | "rolled_back" | "not_installed";
 type Result = { cli: string; outcome: Outcome; from: string | null; to: string | null; detail: string; at: number };
 type Row = { cli: string; name: string; installed: boolean; version: string | null; managed: boolean; prev: string | null; canRollback: boolean; probation: { ok: number; fail: number } | null; last: Result | null; bad: string[] };
-type View = { on: boolean; envOff: boolean; running: boolean; lastRun: number | null; nextAt: number | null; clis: Row[]; owner: boolean };
+// early: máy chủ bản cũ không gửi trường này.
+type Early = { at: number; models: string[] };
+type View = { on: boolean; envOff: boolean; running: boolean; lastRun: number | null; nextAt: number | null;
+  early?: Early | null; clis: Row[]; owner: boolean };
 
 const BADGE: Record<Outcome, [string, string]> = {
   updated: ["Updated", "ok"], same: ["Up to date", "ok"], failed: ["Update failed", "bad"], smoke_failed: ["New version failed its check", "bad"],
@@ -24,8 +27,18 @@ function Switch({ on, set, label, disabled }: { on: boolean; set: (v: boolean) =
   return <button className={`toggle ${on ? "on" : ""}`} role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => set(!on)} />;
 }
 
-function CliRow({ r, owner, busy, back }: { r: Row; owner: boolean; busy: boolean; back: (cli: string) => void }) {
-  const [label, cls] = !r.installed ? BADGE.not_installed : r.probation ? ["Watching first chats", "wait"] : r.last ? BADGE[r.last.outcome] : ["Not checked yet", "old"];
+// Vì sao model Claude vừa ra chưa có trong bộ chọn, và khi nào Synchro tự lo xong. Đã tới giờ hẹn thì chờ lần xem kế tiếp
+// của bộ hẹn giờ (mỗi 15 phút, server/ai/cliupdate.ts startCliUpdates).
+const earlyText = ({ at, models }: Early) => at > Date.now()
+  ? tf("Early update on {at} to get {models}.", { at: fmtDate(at), models: models.join(", ") })
+  : tf("Early update within 15 minutes to get {models}.", { models: models.join(", ") });
+
+type RowProps = { r: Row; early: Early | null; owner: boolean; busy: boolean; back: (cli: string) => void };
+function CliRow({ r, early, owner, busy, back }: RowProps) {
+  // Đã hẹn cập nhật sớm: "Đã mới nhất" của lần kiểm trước không còn đúng, dòng bên dưới nói đang chờ bản mới.
+  const fine = r.last?.outcome === "same" || r.last?.outcome === "updated";
+  const [label, cls] = !r.installed ? BADGE.not_installed : r.probation ? ["Watching first chats", "wait"]
+    : early && fine ? ["Update scheduled", "wait"] : r.last ? BADGE[r.last.outcome] : ["Not checked yet", "old"];
   return (
     <div className="mr-row">
       <div className="mr-main">
@@ -37,6 +50,7 @@ function CliRow({ r, owner, busy, back }: { r: Row; owner: boolean; busy: boolea
           {r.probation && <span>First chats on this version: <span data-notr>{`${r.probation.ok} ✓ · ${r.probation.fail} ✗`}</span></span>}
         </div>
         {r.last && r.last.outcome !== "same" && r.last.detail && <div className={r.last.outcome === "failed" || r.last.outcome === "smoke_failed" ? "api-err in mr-err" : "d cu-detail"}>{r.last.outcome === "failed" || r.last.outcome === "smoke_failed" ? <><I.Alert size={14} /><span>{r.last.detail}</span></> : <span>{r.last.detail}</span>}</div>}
+        {early && <div className="d cu-detail" data-notr>{earlyText(early)}</div>}
       </div>
       {r.canRollback && owner && <div className="mr-acts"><button className="btn" disabled={busy} onClick={() => back(r.cli)}>Roll back</button></div>}
     </div>
@@ -96,7 +110,9 @@ export function CliUpdates() {
         {v.envOff && <p className="api-own"><I.Lock size={12} /><span>Turned off on this server (SYNCHRO_CLI_AUTOUPDATE=0).</span></p>}
         {!v.owner && !v.envOff && <p className="api-own"><I.Lock size={12} /><span>Only the Owner can turn weekly updates on or off, update now or roll back, since this installs software on the server for everyone.</span></p>}
       </div>
-      <div className="mr-list">{v.clis.map((r) => <CliRow key={r.cli} r={r} owner={v.owner} busy={busy || v.running} back={back} />)}</div>
+      <div className="mr-list">{v.clis.map((r) => <CliRow key={r.cli} r={r} owner={v.owner}
+        early={r.cli === "claude" && r.installed && !v.running ? v.early ?? null : null}
+        busy={busy || v.running} back={back} />)}</div>
     </div>
   );
 }

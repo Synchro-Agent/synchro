@@ -132,6 +132,13 @@ try {
     const e = st().early, in5 = e?.at - Date.now();
     ok(e?.want.join() === "claude-opus-5-6,claude-sonnet-5-6" && in5 > 0 && in5 < 10 * 60_000,
       "sổ model thấy 5.6: hẹn trong vài phút", e);
+    const v = await CU.cliUpdateView();
+    ok(v.early?.at === e.at && v.early.models.join() === "Claude Opus 5.6,Claude Sonnet 5.6",
+      "trang Cập nhật CLI có giờ hẹn và tên model", v.early);
+    CU.setAutoUpdate(false);
+    ok((await CU.cliUpdateView()).early === null, "tắt tự cập nhật: trang không còn báo hẹn sớm");
+    CU.setAutoUpdate(true);
+    ok((await CU.cliUpdateView()).early?.at === e.at, "bật lại: vẫn giờ hẹn cũ");
     release("2.1.350", (s) => s);
     const before = fs.realpathSync(path.join(BIN, "claude"));
     const [r] = await CU.runUpdate("early", "claude");
@@ -231,6 +238,7 @@ try {
     ok(r.outcome === "updated", "đổi sang bản biết 5.6", r);
     ok(await wait(() => notes().length >= 2 && !st().early), "sổ model dò lại ngay, hẹn sớm được bỏ",
       [notes(), st().early]);
+    ok((await CU.cliUpdateView()).early === null, "trang Cập nhật CLI thôi báo hẹn sớm");
     const p = await picker(), by = Object.fromEntries((p?.models ?? []).map((m) => [m.id, m]));
     ok(by.opus?.name === "Claude Opus 5.6" && by.sonnet?.name === "Claude Sonnet 5.6"
       && by.opus.isNew && by.sonnet.isNew,

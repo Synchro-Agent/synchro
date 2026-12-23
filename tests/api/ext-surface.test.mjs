@@ -32,8 +32,9 @@ const srv = http.createServer(async (req, res) => {
 await new Promise((r) => srv.listen(0, "127.0.0.1", r));
 process.env.WS_AGENT_URL = `http://127.0.0.1:${srv.address().port}`;
 
-const M = await loadTs(["authstore", "caps", "browserext", "browsertools", "server/surface", "desktop/rules",
-  "app/api/browser/ext/route", "app/api/browser/ext/pair/route", "app/api/browser/ext/connect/route",
+const M = await loadTs(["authstore", "caps", "browserext", "browsertools", "server/surface",
+  "desktop/rules", "runs/live", "app/api/browser/ext/route", "app/api/browser/ext/pair/route",
+  "app/api/browser/ext/connect/route",
   "app/api/browser/ext/unpair/route", "app/api/caps/route"]);
 const { authstore: Au, browserext: X, browsertools: B, "server/surface": Su } = M;
 const EXT = M["app/api/browser/ext/route"], CAPS = M["app/api/caps/route"];
@@ -226,6 +227,47 @@ try {
   ok(/browser="user"/.test(rules(true)) && !/Safari\/Chrome/.test(rules(true)),
     "có tiện ích: việc trong Chrome dùng browser_*", rules(true).slice(0, 300));
   ok(/Safari\/Chrome/.test(rules(false)) && !/tiện ích Synchro/.test(rules(false)), "không có thì giữ như trước");
+
+  console.log("7. Dừng và hết lượt Code (không có lượt chat nào để dựa vào)");
+  {
+    const v = user("code@ext.test"), l = await link((await pair(v, "desktop")).j.token);
+    const reply = l.send, turnOf = (t) => l.got.filter((x) => x.t === t).at(-1)?.turn;
+    const go = (ctx) => B.runBrowserTool(v.id, "browser_read", { browser: "user" }, ctx);
+    const base = { def: "synchro", surface: "desktop", synchro: true, user: true };
+    const ac = new AbortController();
+    l.send = (x) => { l.got.push(JSON.parse(x)); }; // Chrome đang làm, chưa trả lời
+    const run = go({ ...base, signal: ac.signal }), t0 = Date.now();
+    await sleep(50); ac.abort();
+    const r = await run;
+    ok(r.is_error && /đã dừng/.test(r.content) && Date.now() - t0 < 2000, "bấm Dừng ở khung Code: dừng ngay", r);
+    ok(turnOf("stop") === turnOf("call") && !!turnOf("stop"), "Chrome được báo dừng đúng lượt đó", l.got);
+    let stopped = 0;
+    const own = go({ ...base, cancel: () => { stopped++; } });
+    await sleep(50); l.say({ t: "stopped", s: "desktop" });
+    ok((await own).is_error && stopped === 1, "bấm Dừng trên Chrome: cả lượt Code dừng", [await own, stopped]);
+    l.send = reply;
+    const end = { ...base };
+    await go(end);
+    await B.runBrowserTool(v.id, "browser_read", { browser: "synchro" }, end);
+    B.releaseBrowser(v.id, end); await sleep(50);
+    ok(turnOf("release") === end.turn, "hết lượt: trả Chrome dù thao tác cuối ở trình duyệt Synchro", l.got.at(-1));
+
+    // Lượt chat đổi model giữa chừng: hai model cùng một lượt, model trước còn thao tác đang chạy.
+    const { live, inRun } = M["runs/live"], ctl = new AbortController(), one = { ...base }, two = { ...base };
+    live.set("r1", { store: "sqlite", s: 0, text: "", ctl, conv: "c1", uid: v.id, inbox: [] });
+    l.send = (x) => { l.got.push(JSON.parse(x)); };
+    const dying = inRun("r1", () => go(one));
+    await sleep(50);
+    const call = l.got.findLast((x) => x.t === "call");
+    B.releaseBrowser(v.id, one); await sleep(50);
+    ok(turnOf("release") === call.turn, "model hỏng: trả Chrome của đúng phần nó làm");
+    l.say({ t: "res", id: call.id, error: "Lượt giao thao tác này đã kết thúc", status: 410 });
+    ok((await dying).is_error && !ctl.signal.aborted, "thao tác bị cắt không hủy cả lượt", await dying);
+    l.send = reply;
+    ok(!(await inRun("r1", () => go(two))).is_error && turnOf("call") !== call.turn,
+      "model sau làm bằng mã riêng", l.got.at(-1));
+    B.releaseBrowser(v.id, two); live.delete("r1");
+  }
 } catch (e) { ok(false, "chạy hết bài", e.stack); }
 finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
 console.log(`\n${pass} đạt, ${fail} lỗi`);

@@ -12,11 +12,11 @@ import { quickLimit, runAge, turnsTotal } from "../runs";
 import { acquire, holdsSlot, noteRefused, queuedOf, queueLimit, withSlot } from "../turngate";
 import { ALL, equivalentModel, splitKey, vendorOf, type ProviderInfo } from "../../shared/catalog";
 import { canModel } from "../authstore";
-import { catalog, mainModels } from "../providers";
+import { catalog, shownModels } from "../providers";
 import { engineFor } from "./selector";
-import { classifyTurn, claudeCli, noteCliOutcome } from "./cliupdate";
+import { classifyTurn, claudeCli, cliBehind, noteCliOutcome } from "./cliupdate";
 import { claudeName, type ClaudeIds, type ClaudeLine } from "./climodels";
-import { notePlan, plansReadBy } from "../modelreg";
+import { forgetRefused, notePlan, plansReadBy } from "../modelreg";
 import {
   clearRelogin, engineEnvReady, ensureScopeDir, everLoggedIn, loginRefused, loginTime, markRelogin, needsRelogin,
   safeScope, scopeDir, status,
@@ -25,7 +25,7 @@ import { asksUser, screenOf } from "./cli_screen";
 import { prettyGrok } from "../providers";
 import { CLIS, type Cli, engineHome, find, listEngineDir, makeDir, removeDir, removeSessionFiles, spawnCli, stripAnsi, watchSessions, writeEngineFile } from "./cli_runtime";
 import type { Attachment, PlanStep, RateWindow, TurnRequest, WebSource } from "./engine";
-import { friendlyError, redact, retryAfterMs } from "./errors";
+import { friendlyError, needsNewerCli, noteOddRefusal, redact, retryAfterMs } from "./errors";
 import { agyNativeImages, nativeStamp, removeFile, type ImgFile } from "./imagefiles";
 import { stalled as leadIn } from "../stall";
 import { stallOf, waitText, watchLimits, type WatchState } from "./watchdog";
@@ -93,8 +93,11 @@ export async function codexRpc(scope: string, calls: { method: string; params?: 
  */
 type PlanModel = { id: string; name: string; variants?: Record<string, string>; efforts?: string[]; real?: string };
 type G = {
-  /** src: đầu ra danh sách model của CLI lúc đọc (agy): khác đi là đọc lại ngay, không chờ hết hạn nhớ. */
-  models: Map<string, { at: number; v: PlanModel[]; src?: string }>;
+  /**
+   * src: đầu ra danh sách model của CLI lúc đọc (agy): khác đi là đọc lại ngay, không chờ hết hạn nhớ. raw: đúng danh
+   * sách CLI vừa trả. thin: danh sách mất quá nửa một lúc từ lúc nào; v khi đó còn kèm các model vừa vắng.
+   */
+  models: Map<string, { at: number; v: PlanModel[]; src?: string; raw: PlanModel[]; thin?: number }>;
   limits: Map<string, { at: number; plan?: string; credits?: string | null; setup?: boolean; windows: (RateWindow | PlanWindow)[] }>;
   /** Gói báo hết hạn mức mà không kèm mốc đặt lại: tạm coi là hết tới thời điểm này. */
   quota: Map<string, number>;
@@ -112,6 +115,9 @@ g.resolved ??= new Map();
 g.quota ??= new Map();
 g.agyBusy ??= new Map();
 const MODELS_TTL = 10 * 60_000;
+// Danh sách mất quá nửa một lúc có thể là đọc cụt: giữ các model vừa vắng chừng này (mỗi phút đọc lại một lần) rồi mới
+// tin.
+const THIN_MS = 30 * 60_000;
 
 const EFFORT_SUFFIX = /-(minimal|extra-low|low|medium|high|xhigh|max)$/;
 const pretty = (id: string) => id.split("-").map((w) => (/^gpt$/i.test(w) ? "GPT" : w[0].toUpperCase() + w.slice(1))).join(" ");
@@ -219,7 +225,7 @@ export const apiAgreed = (uid: string, key: string) => {
 export const VENDORS = ["anthropic", "openai", "google", "xai", "deepseek"] as const;
 
 /** Model của gói (đã đăng nhập, không cần đăng nhập lại), đọc lại tối đa 10 phút một lần. */
-async function planModels(cli: Cli, u: UserRow, note = false) {
+async function planModels(cli: Cli, u: UserRow, note = false, asRead = false) {
   if (!find(cli) || !everLoggedIn(cli, u.id)) return null;
   const s = await status(cli, u.id, { stale: true }).catch(() => null);
   if (!s) return null;
@@ -239,20 +245,52 @@ async function planModels(cli: Cli, u: UserRow, note = false) {
   // sang trả phí) thì cập nhật ngay.
   const src = cli === "agy" || cli === "grok" ? (s.models ?? []).join("\n") : undefined;
   const fresh = hit && Date.now() - hit.at < MODELS_TTL && hit.at > loginTime(cli, u.id) && (src === undefined || hit.src === src);
-  const models = fresh ? hit.v : await detectModels(cli, u.id, s.models);
-  if (!fresh) g.models.set(k, { at: Date.now(), v: models, src });
+  const read = fresh ? hit.v : await detectModels(cli, u.id, s.models);
+  // CLI không trả danh sách (treo, lỗi mạng): giữ danh sách đọc được gần nhất của đúng lần đăng nhập này rồi đọc lại
+  // sau một phút. Thay nó bằng mục "mặc định" thì lựa chọn tay của người dùng bị chuyển đi vĩnh viễn vì một lần đọc hụt.
+  const prev = hit && hit.at > loginTime(cli, u.id) ? hit : undefined, blank = !fresh && !readable(read);
+  // Cụt cũng vậy: bộ chọn chuyển lựa chọn tay của người dùng ngay khi model vắng, mà không ai trả lại nó được. Model bị
+  // hãng từ chối thật thì danh sách đã nhớ bị quên (modelnow.ts), nên danh sách mới được tin ngay.
+  const lost = fresh || blank || !prev ? []
+    : prev.v.filter((m) => m.id !== "default" && !read.some((x) => x.id === m.id));
+  const since = lost.length && (prev!.thin || lost.length * 2 > prev!.v.length) ? prev!.thin ?? Date.now() : undefined;
+  const thin = since !== undefined && Date.now() - since < THIN_MS;
+  const models = blank && prev ? prev.v : thin ? [...read, ...lost] : read;
+  const soon = Math.max(Date.now() - MODELS_TTL + 60_000, loginTime(cli, u.id) + 1);
+  if (!fresh) {
+    g.models.set(k, { at: blank || thin ? soon : Date.now(), v: models, src, raw: blank ? models : read,
+      ...(thin ? { thin: since } : {}) });
+  }
   // Gói của thành viên có thể có model mà gói của quản trị viên không có (GPT-6.3 Astra ở gói cao hơn): ghi vào sổ
   // model từ chính danh sách vừa đọc, không gọi thêm gì. Người mà sổ model tự đọc gói thì lượt dò ghi.
-  if (!fresh && note && !plansReadBy(u.id)) {
-    try { notePlan(`${SUB_PREFIX}${cli}`, models, u.id); } catch (e) {
+  if (!fresh && !blank && note && !plansReadBy(u.id)) {
+    // Hết hạn mức thì hãng có thể bớt model trong danh sách: không kết luận là gói mất chúng.
+    try { notePlan(`${SUB_PREFIX}${cli}`, read, u.id, !planBlock(cli, u.id)); } catch (e) {
       console.error(`[models] ghi gói ${cli} của thành viên:`, (e as Error).message);
     }
   }
-  return list(models);
+  return list(asRead ? g.models.get(k)?.raw ?? models : models);
 }
 
-/** Model của gói theo đăng nhập của một người (sổ model đọc bằng đăng nhập của quản trị viên để biết gói có model mới). */
-export const planModelsFor = (cli: Cli, u: UserRow) => planModels(cli, u);
+/** Danh sách thật của gói, không phải mục "mặc định" dùng khi CLI chưa trả danh sách. */
+const readable = (ms: { id: string }[]) => ms.some((m) => m.id !== "default");
+/**
+ * Danh sách đang nhớ của gói đã đọc được mà không còn model này. Không gọi CLI nào: lượt chat hỏi trước khi chạy. Hết
+ * hạn mức thì hãng có thể bớt model, chưa đăng nhập lại thì danh sách là bản cũ: cả hai không nói gì về việc gỡ model.
+ */
+export function planLacks(uid: string, key: string): boolean {
+  const cli = subCli(key), v = cli ? g.models.get(`${cli}:${uid}`)?.v : undefined;
+  // "default" là mục dùng khi CLI chưa trả danh sách, không phải một model của hãng.
+  const id = splitKey(key).id;
+  return !!cli && !!v && id !== "default" && readable(v) && !v.some((m) => m.id === id) && !planBlock(cli, uid)
+    && !needsRelogin(cli, uid);
+}
+
+/**
+ * Model của gói theo đăng nhập của một người (sổ model đọc bằng đăng nhập của quản trị viên để biết gói có model mới):
+ * đúng danh sách CLI trả, sổ có luật riêng cho model vắng.
+ */
+export const planModelsFor = (cli: Cli, u: UserRow) => planModels(cli, u, false, true);
 
 /**
  * Nhóm model theo hãng cho bộ chọn model. api: các nhóm khóa API (đã lọc theo model quản trị viên cho hiện).
@@ -335,7 +373,7 @@ export async function noteNoAgent(cli: Cli, uid: string, id: string | null) {
 
 /** Model API tương đương để đề nghị khi gói hết hạn mức (model quản trị viên cho hiện và người dùng được dùng). */
 export async function apiEquivalent(u: UserRow, key: string): Promise<string | null> {
-  const vendor = vendorOf(key), main = mainModels();
+  const vendor = vendorOf(key), main = shownModels();
   const cands = (await catalog()).filter((p) => p.kind === vendor).flatMap((p) => p.models)
     .filter((m) => (main.includes(ALL) || main.includes(m.key)) && canModel(u, m.key));
   return equivalentModel(key, cands);
@@ -356,6 +394,7 @@ export const forgetSubModels = (cli: Cli, uid: string) => g.models.delete(`${cli
 /** CLI vừa đổi bản: danh sách model của gói đọc lại bằng bản mới cho mọi tài khoản. */
 export const forgetAllSubModels = (cli: Cli) => {
   forgetLists(cli);
+  forgetRefused(`${SUB_PREFIX}${cli}`);
   // Model thật của tên gọi tắt là của bản cũ: bản mới có thể trỏ sang model mới hơn.
   if (cli === "claude") { g.resolved.clear(); g.resolvedVer = null; }
 };
@@ -575,6 +614,7 @@ export function setApiOptIn(uid: string, cli: Cli, on: boolean) {
 export function forgetPlan(cli: Cli, uid: string) {
   const k = `${cli}:${uid}`;
   g.limits.delete(k); g.models.delete(k); g.quota.delete(k);
+  forgetRefused(`${SUB_PREFIX}${cli}`, uid);
   for (const q of [...g.quota.keys()]) if (q.startsWith(`${k}:`)) g.quota.delete(q);
   sessDb().prepare("DELETE FROM engine_api_optin WHERE user_id = ? AND cli = ?").run(uid, cli);
 }
@@ -1082,7 +1122,7 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
   const eng = engineFor(cli);
   let text = "", final: string | null = null, via: string | null = null, session: string | null = null, err: { message: string; code?: string } | null = null, denied: string[] = [];
   tm.prep = Date.now() - T0;
-  let searched = false, rejected = false, poolState = "";
+  let searched = false, rejected = false, short = false, poolState = "";
   // tail: chữ viết sau công cụ gần nhất (Claude báo tooluse; CLI khác thì theo lần gần nhất cầu nối chạy công cụ).
   let tail = "", tailAt = 0;
   const toolSince = () => tailAt > 0 && (o.mcp?.alive?.() ?? 0) > tailAt;
@@ -1127,7 +1167,7 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
         if (cur[run.model] !== e.model) { g.resolved.set(k, { ...cur, [run.model]: e.model }); g.models.delete(k); }
       }
     }
-    else if (e.kind === "final") { final = e.text; via = e.via ?? cli; denied = e.denied ?? []; }
+    else if (e.kind === "final") { final = e.text; via = e.via ?? cli; denied = e.denied ?? []; short = !!e.cut; }
     else if (e.kind === "usage" && e.usage.limits?.length) { saveLimits(cli, o.user.id, e.usage.limits); if (e.usage.limits.some((w) => w.status === "rejected")) rejected = true; }
     else if (e.kind === "error") err = { message: e.message, code: e.code };
   }
@@ -1192,6 +1232,16 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
       const detail = redact(err.message).slice(0, 300);
       return { status: 403, json: { error, notInPlan: cli, scope, noRetry: true, detail, ...partial } };
     }
+    // Hãng không còn model này, hay bản CLI quá cũ so với nó: gói và các model khác vẫn tốt, chạy lại cũng vậy.
+    if (err.code === "model") {
+      const detail = redact(err.message).slice(0, 500), behind = needsNewerCli(err.message);
+      if (behind) cliBehind(cli);
+      const error = friendlyError(detail, SUB[cli].name)
+        ?? `Gói ${SUB[cli].name} hiện không có model này. Hãy chọn model khác.`;
+      const why = { modelGone: true, scope: "model", noRetry: true, ...(behind ? { cliBehind: true } : {}) };
+      return { status: 404, json: { error, ...why, detail, ...partial } };
+    }
+    if (err.code === "other") noteOddRefusal(err.message, run.model);
     // Hãng từ chối nội dung của yêu cầu này: đăng nhập và gói vẫn tốt, chỉ model này không làm. Chạy lại cũng vậy.
     if (err.code === "refusal") {
       const detail = redact(err.message).slice(0, 500);
@@ -1238,5 +1288,6 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
   }
   // Khởi tạo sẵn (hoặc làm mới) phiên ấm cho đoạn chat mới sau, ở nền, sau khi lượt này đã xong.
   if (wk && (!w || Date.now() - w.at > WARM_TTL * 0.8)) void primeWarm(wk, req, o.user.id);
-  return { status: 200, json: { model: o.model, text: final ?? text, via, ...(denied.length ? { denied } : {}) } };
+  const more = { ...(denied.length ? { denied } : {}), ...(short ? { cut: true } : {}) };
+  return { status: 200, json: { model: o.model, text: final ?? text, via, ...more } };
 }

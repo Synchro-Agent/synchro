@@ -42,7 +42,8 @@ export function resolveTsEntry(entry) {
  * con của mình.
  */
 export const madeDirs = [];
-export async function loadTs(entries) {
+/** lazy: theo cả import("./x") của mã máy chủ, cho bài thử chạy tới nhánh nạp chậm (lượt dò model, việc nền). */
+export async function loadTs(entries, { lazy = false } = {}) {
   // Thư mục tạm nằm trong node_modules/.cache để import gói (better-sqlite3…) vẫn tìm được node_modules của dự án.
   // Cây tạm theo đường dẫn tính từ gốc repo, nên import "../server/x" từ app/ vẫn nằm trong thư mục tạm.
   const root = process.cwd();
@@ -75,7 +76,7 @@ export async function loadTs(entries) {
       .replace(/from "(\.{1,2}\/[\w/.-]+)"/g, (_, p) => p.endsWith(".mjs") ? `from "${pathToFileURL(path.resolve(root, P.dirname(rel), p)).href}"` : `from "${p}.mjs"`) // .mjs thật (scripts/zipguard.mjs): dùng nguyên tệp
       // import("./x") chỉ theo ở tệp .tsx (từ điển của ui/i18n.tsx, nạp ngay khi có window); mã máy chủ nạp chậm thì
       // vẫn để nguyên.
-      .replace(/import\("(\.{1,2}\/[\w/.-]+)"\)/g, (all, p) => (jsx ? `import("${p}.mjs")` : all));
+      .replace(/import\("(\.{1,2}\/[\w/.-]+)"\)/g, (all, p) => (jsx || lazy ? `import("${p}.mjs")` : all));
     const file = path.join(dir, `${rel}.mjs`);
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, out);

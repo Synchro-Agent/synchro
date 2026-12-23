@@ -179,5 +179,85 @@ console.log("5. Gỡ trình duyệt, trạng thái");
   const d2 = ext(R, "u", "dd", "desktop");
   ok(d.closed === 4000 && !d2.closed, "cùng trình duyệt nối lại: kết nối cũ đóng 4000");
 }
+
+console.log("6. Dừng một đoạn chat, kết nối chết mà không báo");
+{
+  const R = createRelay();
+  const n = ext(R, "u", "dn", "web", { lanes: 2, auto: false }), o = ext(R, "v", "do", "web", { auto: false });
+  const go = (u, turn) => by(R.call(u, A, { s: "web", turn }));
+  const [n1, n2, o1, o2] = [go("u", "1"), go("u", "2"), go("v", "1"), go("v", "2")];
+  await sleep(5);
+  R.stop("u", "web", "1"); R.stop("v", "web", "1");
+  ok(await n1 === "lỗi 499" && await o1 === "lỗi 499", "đoạn bị dừng báo ngay");
+  const run = (p) => Promise.race([p, sleep(40).then(() => "đang chạy")]);
+  ok(await run(n2) === "đang chạy" && await run(o2) === "đang chạy", "đoạn chat kia ở cùng nơi vẫn chờ kết quả");
+  ok(n.of("stop")[0]?.turn === "1", "tiện ích biết dừng lượt nào", n.of("stop"));
+  ok(!o.of("stop").length, "bản 1.1 dừng là dừng cả làn: còn đoạn khác đang dở thì không báo nó", o.of("stop"));
+  R.release("v", "web", "2");
+  go("v", "1"); R.stop("v", "web", "1");
+  ok(o.of("stop").length === 1, "không còn đoạn nào khác thì bản 1.1 cũng dừng");
+}
+{
+  const R = createRelay();
+  const old = ext(R, "u", "dw", "web", { auto: false });
+  old.close = (code) => { old.closed = code; }; // cổng chết: sự kiện close chưa tới
+  const p = by(R.call("u", A, { s: "web", turn: "1" }));
+  await sleep(5);
+  const now = ext(R, "u", "dw", "web");
+  ok(await Promise.race([p, sleep(200).then(() => "treo")]) === "lỗi 503",
+    "máy thức dậy, tiện ích nối lại: thao tác gửi vào cổng cũ báo gián đoạn ngay");
+  old.emit("close", 1006);
+  ok(await by(R.call("u", A, { s: "web", turn: "1" })) === "dw" && now.of("call").length === 1,
+    "cổng cũ đóng muộn không làm mất kết nối mới");
+}
+{
+  const R = createRelay({ silent: 120 });
+  const w = ext(R, "u", "dw", "web", { auto: false });
+  const t0 = Date.now(), p = by(R.call("u", A, { s: "web", turn: "1" }));
+  ok(await p === "lỗi 503" && Date.now() - t0 < 1000 && w.closed === 4002, "im quá lâu: báo gián đoạn, bỏ kết nối",
+    [Date.now() - t0, w.closed]);
+  ok(!R.info("u").devices.length, "và không còn hiện là đang kết nối");
+  const x = ext(R, "u", "dw", "web", { auto: false });
+  const beat = setInterval(() => x.say({ t: "ka" }), 40), q = by(R.call("u", A, { s: "web", turn: "2" }));
+  await sleep(300);
+  ok(!x.closed && await Promise.race([q, sleep(10).then(() => "đang chạy")]) === "đang chạy",
+    "còn báo nhịp thì thao tác lâu không bị bỏ");
+  clearInterval(beat);
+}
+
+console.log("7. Dừng, hết lượt lúc Chrome mất mạng");
+{
+  const R = createRelay({ stickyWait: 1000 });
+  const w = ext(R, "u", "dw", "web", { lanes: 2, auto: false });
+  const p = by(R.call("u", A, { s: "web", turn: "1" }));
+  w.close(1006);
+  ok(await p === "lỗi 503", "mạng rớt giữa thao tác");
+  R.stop("u", "web", "1");
+  const q = by(R.call("u", A, { s: "web", turn: "2" }));
+  await sleep(20);
+  const n = ext(R, "u", "dw", "web", { lanes: 2 });
+  ok(await q === "dw" && n.got[0].t === "stop" && n.got[0].turn === "1" && n.got[1].t === "call",
+    "nối lại: Dừng tới trước, rồi mới tới thao tác của lượt khác", n.got);
+  n.close(1006);
+  ok(!ext(R, "u", "dw", "web", { lanes: 2 }).of("stop").length, "đã tới nơi thì không gửi lại lần nữa");
+}
+{
+  // Cổng chết mà chưa ai biết: lệnh Dừng gửi vào đó không tới đâu cả.
+  const R = createRelay();
+  const w = ext(R, "u", "dw", "web", { lanes: 2, auto: false });
+  R.call("u", A, { s: "web", turn: "1" }).catch(() => {});
+  R.stop("u", "web", "1"); R.release("u", "web", "1");
+  const n = ext(R, "u", "dw", "web", { lanes: 2 });
+  ok(w.closed === 4000 && n.got.map((x) => x.t).join() === "stop,release", "máy thức dậy vẫn nhận lệnh Dừng", n.got);
+}
+{
+  const R = createRelay();
+  ext(R, "u", "dw", "web", { lanes: 2 }).close(1006);
+  const p = by(R.call("u", A, { s: "web", turn: "1", timeout: 3000 }));
+  await sleep(20);
+  R.release("u", "web", "1");
+  const n = ext(R, "u", "dw", "web", { lanes: 2 });
+  ok(await p === "lỗi 410" && !n.of("call").length, "lượt hết khi còn đợi nối lại: thao tác không chạy muộn", n.got);
+}
 console.log(`\n${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);

@@ -24,6 +24,7 @@ import { maxW } from "./breakpoints";
 import { useDesk } from "./desktop/bridge";
 import { setNavStep } from "./navstep";
 import { Spinner } from "./spinner";
+import { toastBelow } from "./toastplace";
 
 type Kind = "hub" | "about" | "model" | "chat" | "code" | "topic" | "entity" | "map" | "index" | "log" | "skill" | "connector" | "note" | "daily" | "rule" | "ghost" | "tag";
 type GNode = { id: string; title: string; kind: Kind; tags: string[]; created: number; links: number; aliases?: string[]; pinned?: boolean };
@@ -1079,7 +1080,7 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
         </div>
       </header>
       {(notice || off) && <div className="bw-note">
-        {off && <div className="verify-banner" role="status">
+        {off && <div className="verify-banner" role="status" ref={toastBelow}>
           <I.Alert size={15} />
           <span style={{ flex: "1 1 240px", minWidth: 0 }}>{off.halted
             ? tf(

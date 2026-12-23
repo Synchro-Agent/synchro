@@ -1,6 +1,6 @@
 import fs from "node:fs";
-import { Readable } from "node:stream";
 import { handle, requireUser } from "../../../../server/authstore";
+import { fileStream } from "../../../../server/filestream";
 import { genImageState, outputFile } from "../../../../server/outputs";
 
 export const runtime = "nodejs";
@@ -38,6 +38,5 @@ export const GET = handle(async (req: Request, ctx: { params: Promise<{ id: stri
   }
   headers["content-length"] = String(f.size ? end - start + 1 : 0);
   if (!f.size) return new Response(new Uint8Array(0), { status, headers });
-  const body = Readable.toWeb(fs.createReadStream(f.path, { start, end })) as ReadableStream<Uint8Array>;
-  return new Response(body, { status, headers });
+  return new Response(fileStream(f.path, { start, end }), { status, headers });
 });

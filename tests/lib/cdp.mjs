@@ -15,11 +15,16 @@ export async function login(base, email = "admin@synchro.test", password = "sync
   return { cookie, uid };
 }
 
-// args: cờ thêm cho Chrome (vd. giả làm máy đang để giao diện tối).
-export async function openChrome({ base, port = 9360, name = "r9", shots, args = [] }) {
+// args: cờ thêm cho Chrome (vd. giả làm máy đang để giao diện tối). prefs: cài đặt sẵn trong hồ sơ của Chrome (vd. mức
+// phóng trang mặc định, thứ không có cờ hay lệnh CDP nào đặt được).
+export async function openChrome({ base, port = 9360, name = "r9", shots, args = [], prefs }) {
   const PROF = `${tmpdir()}/synchro-ui/chrome-prof-${name}`;
   rmSync(PROF, { recursive: true, force: true });
   if (shots) mkdirSync(shots, { recursive: true });
+  if (prefs) {
+    mkdirSync(`${PROF}/Default`, { recursive: true });
+    writeFileSync(`${PROF}/Default/Preferences`, JSON.stringify(prefs));
+  }
   const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"),
     ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "--hide-scrollbars",
       ...args], { stdio: "ignore" });

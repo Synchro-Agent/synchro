@@ -30,8 +30,10 @@ export type AgentEvent =
   | { t: "perm"; allow: string[] }
   | { t: "meta"; state: string | null; reason: string | null; suggest: string | null }
   // swap: gói của tài khoản chưa có agent viết code (hay model) đã chọn, lượt chạy bằng model thường của hãng.
-  // plan: tên gói; missing: thứ gói còn thiếu (Claude Code, hay tên model).
-  | { t: "swap"; model: string; name: string; plan: string; missing: string }
+  // plan: tên gói; missing: thứ gói còn thiếu (Claude Code, hay tên model). gone: hãng đã gỡ model missing, lượt chạy
+  // bằng model thay nó (cùng gói hay cùng khóa API). behind: model missing cần bản CLI mới hơn bản đang cài.
+  | { t: "swap"; model: string; name: string; plan: string; missing: string; gone?: boolean;
+    behind?: boolean }
   // orch: bản chụp nhóm Orchestra của lượt (mỗi lần một nhánh đổi trạng thái; bản sau thay bản trước).
   | { t: "orch"; state: OrchState }
   | { t: "error"; error: string };

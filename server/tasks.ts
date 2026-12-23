@@ -16,10 +16,10 @@ import { parseOrch, type OrchState } from "../shared/orchestra";
 import crypto from "node:crypto";
 import { can, db, getSetting, getUser, setSetting } from "./authstore";
 import { cancelRun, getRun, runEffects, startRun, type PublicRun } from "./runs";
-import { usableModels } from "./ai/anymodel";
-import { listRegistry, replacementOf, replacements } from "./modelreg";
+import { movedModel } from "./ai/modelnow";
 import { extLive } from "./browserext";
 import { TOO_OLD } from "../shared/taskerr";
+import { gapText, parseGap } from "../shared/gap";
 import { checkSchedule, cleanSchedule, localTime, nextRun, scheduleDesc, ScheduleError } from "./schedule";
 import type { Schedule } from "./schedule";
 import { deliverResult, storedOf } from "./autopilot";
@@ -289,21 +289,22 @@ type LaunchOpts = {
   chrome: boolean; note?: string; action?: { title: string; instructions: string }; allow?: string[];
 };
 /**
- * Việc ghim một model mà hãng đã gỡ khỏi gói: gửi nguyên tên cũ thì lần nào cũng lỗi tới khi người dùng vào sửa. Chạy
- * bằng bản thay thế như bộ chọn model đã làm, và ghi rõ ở kết quả (không đổi lựa chọn đã lưu). Gói của chính người này
- * vẫn còn model đó thì giữ nguyên: sổ model đọc bằng gói của quản trị viên.
+ * Việc ghim một model mà hãng đã gỡ: gửi nguyên tên cũ thì lần nào cũng lỗi tới khi người dùng vào sửa. Chạy bằng bản
+ * thay thế (ai/modelnow.ts), và ghi rõ ở kết quả (không đổi lựa chọn đã lưu).
  */
 async function modelNow(r: TaskRow): Promise<{ r: TaskRow; note?: string }> {
-  const gone = r.model ? replacements()[r.model] : undefined, user = getUser(r.owner);
-  if (!r.model || gone?.why !== "gone" || !user) return { r };
+  const user = getUser(r.owner);
+  if (!r.model || r.model === AUTO_MODEL || !user) return { r };
   try {
-    const { allowed } = await usableModels(user), to = replacementOf(r.model);
-    if (allowed.includes(r.model)) return { r };
-    if (!to || !allowed.includes(to)) {
-      return { r: { ...r, model: AUTO_MODEL }, note: `Hãng đã gỡ ${gone.name}, lần này Tự động chọn model.` };
+    const m = await movedModel(user, r.model);
+    if (!m) return { r };
+    const gone = m.why === "gone";
+    if (!m.to) {
+      return { r: { ...r, model: AUTO_MODEL }, note: gone ? `Hãng đã gỡ ${m.was}, lần này Tự động chọn model.`
+        : `Gói của bạn chưa chạy được ${m.was}, lần này Tự động chọn model.` };
     }
-    const name = listRegistry().find((m) => m.key === to)?.name ?? to;
-    return { r: { ...r, model: to }, note: `Hãng đã gỡ ${gone.name}, lần này chạy bằng ${name}.` };
+    return { r: { ...r, model: m.to }, note: gone ? `Hãng đã gỡ ${m.was}, lần này chạy bằng ${m.name}.`
+      : `Gói của bạn chưa chạy được ${m.was}, lần này chạy bằng ${m.name}.` };
   } catch (e) {
     console.warn("[tasks] chưa kiểm tra được model của việc, chạy như đã đặt:", (e as Error).message);
     return { r };
@@ -615,8 +616,11 @@ function keepResult(uid: string, r: Pick<RunRow, "run_id">): Kept | null {
   const limited = !!(res as { usageLimit?: boolean }).usageLimit;
   const did = run?.status === "error" && !limited && !/không tự chạy lại/.test(res.error ?? "")
     ? runEffects(r.run_id).slice(0, 3).join("; ") : "";
+  // Lần chạy "xong" mà thiếu tệp hay artifact dở: Autopilot nói ra, người dùng không ngồi xem lượt chạy.
+  const gap = run?.status === "done" ? parseGap((res as { gap?: unknown }).gap) : undefined;
   let k: Kept = run
     ? {
+      ...(gap ? { note: gapText(gap) } : {}),
       status: runStatus(run)!, text: String(res.text ?? "").slice(0, 60_000),
       ...(res.error ? { error: String(res.error) } : {}),
       ...(did ? { note: `Lần này đã bắt đầu: ${did}. Synchro không tự chạy lại để tránh làm hai lần.` } : {}),

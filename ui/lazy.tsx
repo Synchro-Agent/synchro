@@ -1,6 +1,6 @@
 "use client";
 // Tải chậm các phần không phải chat (Code, Speech, Bộ não, Kho kỹ năng, Cài đặt…): trang đầu chỉ tải phần chat, mở mục nào mới tải mục đó.
-import { lazy, Suspense, type ComponentType } from "react";
+import { lazy, Suspense, useState, type ComponentType } from "react";
 import { Spinner } from "./spinner";
 
 export const ViewLoading = () => <div className="view-load" role="status" aria-label="Đang tải">
@@ -18,9 +18,15 @@ function reloadOnce(e: unknown): never {
  *  như khung artifact đã biết tên). preload: tải trước khi rê chuột vào nút mở. */
 export function lazyView<P extends object>(load: () => Promise<ComponentType<P>>, fallback: React.ReactNode | ((p: P) => React.ReactNode) = <ViewLoading />) {
   let p: Promise<{ default: ComponentType<P> }> | null = null;
-  const get = () => (p ??= load().then((c) => ({ default: c })).catch((e) => { p = null; return reloadOnce(e); }));
+  let ready: ComponentType<P> | null = null;
+  const get = () => (p ??= load().then((c) => { ready = c; return { default: c }; }).catch((e) => { p = null; return reloadOnce(e); }));
   const L = lazy(get) as unknown as ComponentType<P>;
-  const C = (props: P) => <Suspense fallback={typeof fallback === "function" ? fallback(props) : fallback}><L {...props} /></Suspense>;
+  const C = (props: P) => {
+    // React.lazy luôn hiện khung chờ ở lần vẽ đầu dù tệp đã tải xong (menu con của hãng từng trống ở lần bấm đầu).
+    // Tệp có sẵn thì vẽ thẳng; chọn một lần lúc gắn vào trang để thành phần không bị gắn lại giữa chừng.
+    const [Now] = useState<ComponentType<P>>(() => ready ?? L);
+    return <Suspense fallback={typeof fallback === "function" ? fallback(props) : fallback}><Now {...props} /></Suspense>;
+  };
   C.preload = () => { void get().catch(() => {}); };
   return C;
 }

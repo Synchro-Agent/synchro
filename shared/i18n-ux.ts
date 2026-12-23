@@ -1,5 +1,13 @@
 // Bản dịch cho các trạng thái lỗi, tải, trống và trợ năng (trang lỗi, thẻ lỗi của lượt chat, phiên hết hạn, làm quen tài khoản mới…).
 export const UX_VI2EN: Record<string, string> = {
+  "Model nói đã có {list} nhưng Synchro không nhận được tệp đó. Nhắn “tạo lại tệp” hoặc đổi model.":
+    "The model says {list} is ready, but Synchro received no such file. Reply “create the file again” or switch "
+    + "models.",
+  "“{title}” chưa viết xong. Nhắn “làm nốt” để model hoàn thành.":
+    "“{title}” isn't finished. Reply “finish it” and the model will complete it.",
+  "Câu trả lời dừng giữa chừng vì quá dài. Nhắn “viết tiếp” để đọc phần còn lại.":
+    "The answer stopped partway because it got too long. Reply “continue” to read the rest.",
+  "Chưa viết xong": "Not finished",
   "Mở trang kết nối": "Open the connect page",
   "Composio từ chối khóa này. Hãy kiểm tra lại khóa ck_ ở Composio → Settings → Sessions & API Key.": "Composio rejected this key. Check your ck_ key in Composio → Settings → Sessions & API Key.",
   "Quản trị viên chưa cho phép tài khoản của bạn dùng Composio.": "Your administrator hasn't allowed Composio for your account.",

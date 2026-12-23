@@ -395,6 +395,16 @@ function keyOf(ch) {
   return null;
 }
 const BUTTONS = { left: "left", right: "right", middle: "middle" };
+// Bề rộng ảnh JPEG (base64), đọc ở phần đầu tệp; 0 nếu không thấy. Chạy cả trong tiện ích nên không dùng Buffer.
+function jpegWidth(b64) {
+  const b = atob(b64.slice(0, 16384)), at = (i) => b.charCodeAt(i);
+  for (let i = 2; i + 8 < b.length;) {
+    if (at(i) !== 0xff) { i++; continue; }
+    if (at(i + 1) >= 0xc0 && at(i + 1) <= 0xc3) return at(i + 7) * 256 + at(i + 8);
+    i += 2 + at(i + 2) * 256 + at(i + 3);
+  }
+  return 0;
+}
 
 export function createActor(env) {
   const st = (u) => {
@@ -511,6 +521,8 @@ export function createActor(env) {
   const remap = (txt, n) => String(txt ?? "").replace(/^\[(\d+)\]/gm, (_, x) => `[${n * FRAME + Number(x)}]`);
   // Góc trên trái của vùng nội dung khung f theo khung nhìn của trang chính (cộng dồn khung lồng nhau).
   async function frameOffset(c, f, depth = 0) {
+    // Khung có khi chưa được đánh số: model lấy ref bằng browser_find mà chưa đọc trang lần nào.
+    await markFrames(c);
     const b = await evaluate(c, call(`frameBox(${f.n})`), 5000, f.parent).catch(() => null);
     if (!b) return null;
     if (!f.parent || depth > 5) return b;
@@ -669,7 +681,9 @@ export function createActor(env) {
     const s = st(u);
     await sleep(250);
     const now = await pages(u).catch(() => []);
-    const fresh = now.find((x) => !before.includes(x.id));
+    // Trình duyệt nói được tab nào mở ra tab mới thì chỉ theo tab do trang này mở: người dùng (hay bên kia của tiện
+    // ích) có khi mở tab đúng lúc đó, nhảy sang là các bước sau bấm nhầm trang.
+    const fresh = now.find((x) => !before.includes(x.id) && (x.opener === undefined || x.opener === s.tab));
     if (!fresh) return null;
     remember(s, fresh.id);
     s.tab = fresh.id;
@@ -706,6 +720,28 @@ export function createActor(env) {
     return out;
   };
 
+  /** Địa chỉ model đưa → địa chỉ mở được: thêm http(s) khi thiếu, chữ thường thì tìm Google. */
+  function pageUrl(raw) {
+    let url = String(raw ?? "").trim();
+    if (!url) throw new BrowserError(400, "Thiếu địa chỉ trang.");
+    // "vidu.vn:8080", "localhost:3000": phần trước dấu hai chấm là tên máy, không phải giao thức.
+    if (/^(([\w-]+\.)*localhost|127\.[\d.]+|0\.0\.0\.0|\[::1\])([:/?#]|$)/i.test(url)) url = "http://" + url;
+    else if (!/^[a-z][a-z0-9+.-]*:/i.test(url) || /^[\w-]+(\.[\w-]+)+:\d/.test(url)) url = /\s/.test(url)
+      || !/\./.test(url) ? `https://www.google.com/search?q=${encodeURIComponent(url)}` : "https://" + url;
+    if (!/^(https?|about|data|file):/i.test(url)) throw new BrowserError(400, "Chỉ mở được địa chỉ http(s).");
+    if (/^file:/i.test(url) && !env.allowFile) throw new BrowserError(400, "Không mở được tệp trên máy chủ.");
+    return url;
+  }
+  // Địa chỉ là tệp tải về (bảng xuất, hóa đơn): Chrome báo ERR_ABORTED vì trang không đổi, nhưng tệp vẫn được tải.
+  // Trả tệp vừa bắt đầu tải (đợi nó tải xong một lát), hoặc null khi trang hỏng thật.
+  async function savedFile(u, before) {
+    const s = st(u);
+    let d;
+    for (let i = 0; i < 10 && !(d = s.downloads.find((x) => !before.has(x.id))); i++) await nap(u, 200);
+    for (let i = 0; i < 25 && d?.state === "inProgress"; i++) await nap(u, 200);
+    return d ?? null;
+  }
+
   // Thao tác chạm vào trang (gõ, bấm, chạy mã, cấp quyền…): không làm khi trang đang mở là trang đăng nhập của bên thứ ba (stopAt).
   // Không gồm hộp thoại (đọc địa chỉ trang lúc hộp thoại còn mở thì treo tới hết giờ) và các thao tác chỉ xem / rời trang.
   const SIGNIN_GUARDED = new Set(["click", "hover", "type", "key", "select", "drag", "upload", "eval", "permission"]);
@@ -722,10 +758,13 @@ export function createActor(env) {
       await env.ready?.(u);
       const op = String(a.op ?? a.tab_action ?? "list");
       if (op === "new") {
-        const id = await env.newTab(u, String(a.url || "about:blank"));
-        await switchTab(u, id);
-        const c = await env.session(u); if (a.url) await settle(c, 300);
-        return { ...(await info(c)), tabs: await tabsNow(u) };
+        // Mở tab trắng rồi đi tới địa chỉ bằng đúng thao tác mở trang: đưa thẳng địa chỉ cho trình duyệt thì địa chỉ
+        // thiếu https:// mở nhầm trang của chính tiện ích, và trang không mở được lại báo "không có tab này".
+        const url = a.url ? pageUrl(a.url) : "";
+        await switchTab(u, await env.newTab(u, "about:blank"));
+        const c = await env.session(u);
+        const at = url ? await act0(u, { action: "navigate", url }) : await info(c);
+        return { ...at, tabs: await tabsNow(u) };
       }
       if (op === "switch") { await switchTab(u, String(a.id ?? a.index ?? "")); const c = await env.session(u); return { ...(await info(c)), tabs: await tabsNow(u) }; }
       if (op === "close") {
@@ -784,20 +823,23 @@ export function createActor(env) {
           return { ...(await here(c)), ...extra(u) };
         }
         if (to === "reload") { await c.send("Page.reload"); await settle(c, 300); return { ...(await here(c)), ...extra(u) }; }
-        let url = to;
-        if (!url) throw new BrowserError(400, "Thiếu địa chỉ trang.");
-        if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = /^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(url) ? "http://" + url : /\s/.test(url) || !/\./.test(url) ? `https://www.google.com/search?q=${encodeURIComponent(url)}` : "https://" + url;
-        if (!/^(https?|about|data|file):/i.test(url)) throw new BrowserError(400, "Chỉ mở được địa chỉ http(s).");
-        if (/^file:/i.test(url) && !env.allowFile) throw new BrowserError(400, "Không mở được tệp trên máy chủ.");
+        const url = pageUrl(to), files = new Set(s.downloads.map((d) => d.id));
         // Người dùng tự mở trang (thanh địa chỉ): không báo "Synchro đang điều khiển".
         if (!a.user) emit(u, { t: "agent", kind: "navigate", label: url.slice(0, 200) });
         const load = c.once("Page.loadEventFired", 20_000);
         const r = await c.send("Page.navigate", { url }, 30_000);
+        const file = /ERR_ABORTED/.test(r.errorText ?? "") ? await savedFile(u, files) : null;
+        if (file) {
+          const note = "Địa chỉ này là tệp tải về nên trang đang mở không đổi. "
+            + "Đọc nội dung tệp bằng browser_downloads op=\"read\".";
+          return { saved: file.name, note, ...(await here(c)), ...extra(u) };
+        }
         if (r.errorText) return { error: `Không mở được ${url}: ${r.errorText}`, ...(await here(c)) };
         // Chuyển trong cùng trang (đổi #…) không có sự kiện tải trang.
         if (r.loaderId) await load;
         await settle(c, 200);
-        return { ...(await here(c)), ...extra(u) };
+        const at = await here(c), why = env.refuse?.(at);
+        return { ...at, ...(why ? { note: why } : {}), ...extra(u) };
       }
       case "read": {
         const max = Math.max(2000, Math.min(Number(a.max_chars) || 40_000, 80_000));
@@ -831,8 +873,31 @@ export function createActor(env) {
         try {
           // Màn hình độ phân giải cao (Retina): chụp theo pixel CSS để tọa độ trên ảnh dùng thẳng được cho browser_click.
           const vv = await evaluate(c, "({ d: devicePixelRatio, x: visualViewport.pageLeft, y: visualViewport.pageTop, w: visualViewport.width, h: visualViewport.height })", 5000).catch(() => null);
-          const clip = vv && vv.d && vv.d !== 1 ? { x: vv.x, y: vv.y, width: vv.w, height: vv.h, scale: 1 / vv.d } : undefined;
-          const { data } = await c.send("Page.captureScreenshot", { format: "jpeg", quality: Math.max(30, Math.min(Number(a.quality) || 62, 90)), ...(clip ? { clip } : {}) }, 30_000);
+          const quality = Math.max(30, Math.min(Number(a.quality) || 62, 90));
+          // Trang đang phóng to / thu nhỏ (Ctrl +/-): khung cắt của Chrome tính theo điểm ảnh màn hình, còn cú bấm tính
+          // theo pixel CSS. Nhân khung cắt với mức phóng thì ảnh vừa đủ cả khung nhìn và vẫn đo bằng pixel CSS.
+          const zoom = vv ? await c.send("Page.getLayoutMetrics", {}, 5000)
+            .then((m) => m.cssVisualViewport?.zoom || 1, () => 1) : 1; // không đọc được: coi như không phóng
+          const shoot = async (px) => {
+            const clip = px === 1 && zoom === 1 ? undefined
+              : { x: vv.x * zoom, y: vv.y * zoom, width: vv.w * zoom, height: vv.h * zoom, scale: 1 / px };
+            const o = { format: "jpeg", quality, ...(clip ? { clip } : {}) };
+            return (await c.send("Page.captureScreenshot", o, 30_000)).data;
+          };
+          // px: số điểm ảnh thật của một pixel CSS trong ảnh chụp. Thường là devicePixelRatio, nhưng tỉ lệ do khung xem
+          // đặt giả lập (người xem dùng màn hình Retina) không làm ảnh chụp nét hơn: chia cho nó thì ảnh còn một nửa,
+          // bấm theo ảnh lệch gấp đôi. Đo ảnh nhận được, sai hẳn cỡ trang thì chụp lại theo số đo; chỉ nhớ cho lần sau
+          // khi ảnh chụp lại đúng cỡ.
+          const old = c.shotPx?.d === vv?.d && c.shotPx?.zoom === zoom ? c.shotPx : null;
+          let px = old?.px ?? (vv?.d || 1);
+          let data = await shoot(px);
+          const ratio = () => (vv?.w ? jpegWidth(data) / vv.w : 0);
+          const wrong = (r) => r > 0 && (r < 0.9 || r > 1.1);
+          if (wrong(ratio())) {
+            px *= ratio();
+            data = await shoot(px);
+          }
+          if (vv) c.shotPx = wrong(ratio()) ? null : { d: vv.d, zoom, px };
           return { image: data, ...(await here(c)), ...extra(u) };
         } finally { await env.capture?.(u, c, "end"); }
       }
@@ -1022,7 +1087,8 @@ export function createActor(env) {
   }
 
   // Nhiều thao tác liền nhau trong một lần gọi (gõ cả biểu mẫu, chọn đáp án nhiều câu): chạy lần lượt, dừng ở thao tác lỗi đầu tiên.
-  async function tool(u, a) {
+  // run.halt: riêng lời gọi này bị dừng. s.halt của cả làn được xóa khi lượt sau bắt đầu, lúc đó bước cũ có thể còn dở.
+  async function tool(u, a, run) {
     const s = st(u);
     s.acting++;
     emit(u, { t: "agent", kind: "start" });
@@ -1044,7 +1110,8 @@ export function createActor(env) {
       const results = [];
       for (const [i, x] of list.entries()) {
         if (!x || typeof x !== "object" || x.action === "batch") { results.push({ i: i + 1, error: "Thao tác không hợp lệ" }); break; }
-        if (s.halt) { results.push({ i: i + 1, action: x.action, error: s.halt }); break; }
+        const halt = s.halt || run?.halt;
+        if (halt) { results.push({ i: i + 1, action: x.action, error: halt }); break; }
         try {
           const g = await guard(x);
           if (g) { results.push({ i: i + 1, action: x.action, error: SIGNIN_HALT }); break; }

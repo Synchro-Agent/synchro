@@ -1,10 +1,10 @@
 import fs from "node:fs";
-import { Readable } from "node:stream";
 import { audit, can, current, findByEmail, getUser, isAdmin, isOwner, limit, sameOrigin, VERIFY_FIRST, verifyLocked, type UserRow } from "../../../../server/authstore";
 import {
   SpeechErr, addSpend, audioOf, checkBudget, deleteItem, effectsCatalog, el, elJson, getItem, itemFile, jsonBody, langName, library, listItems, mintRealtime, myVoices, need, plan, saveItem,
   audioSecOf, scribeToken, servedBy, sideRead, sideWrite, speechBudget, spender, spent, spentMeasured, spentToday, speechSharedOut, usageNow, updateItem, voiceOut, backfillVoiceOwners, defaultVoice, forgetVoiceOwner, isPrivateVoice, MAX_OWN_VOICES, ownedVoices, setVoiceOwner, voiceGen, voiceOpenTo, voiceOwner, VOICE_ORPHAN, VOICE_PURGE, VOICE_SHARED, type Feat, type Plan,
 } from "../../../../server/speechapi";
+import { fileStream } from "../../../../server/filestream";
 import { estCredits, estMusicCredits, estStemCredits } from "../../../../shared/speech/data";
 
 // Thời lượng (giây) của MP3 128 kbps theo số byte: ước lượng chi phí nhạc khi người dùng để AI tự chọn độ dài.
@@ -197,9 +197,12 @@ function sendFile(req: Request, u: UserRow, id: string, dl: boolean) {
   if (m) {
     const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2])), end = m[1] && m[2] ? Math.min(size - 1, Number(m[2])) : size - 1;
     if (start >= size || start > end) return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}` } });
-    return new Response(Readable.toWeb(fs.createReadStream(f.path, { start, end })) as ReadableStream, { status: 206, headers: { ...h, "content-range": `bytes ${start}-${end}/${size}`, "content-length": String(end - start + 1) } });
+    return new Response(fileStream(f.path, { start, end }), {
+      status: 206,
+      headers: { ...h, "content-range": `bytes ${start}-${end}/${size}`, "content-length": String(end - start + 1) },
+    });
   }
-  return new Response(Readable.toWeb(fs.createReadStream(f.path)) as ReadableStream, { headers: { ...h, "content-length": String(size) } });
+  return new Response(fileStream(f.path), { headers: { ...h, "content-length": String(size) } });
 }
 
 /** Tên người nói do người dùng đặt trong bản chép lời: mỗi tên 60 ký tự, tối đa 50 người; tên trống thì về mặc định. */

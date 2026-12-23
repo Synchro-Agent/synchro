@@ -236,7 +236,7 @@ try {
     const ot = { kind: "openai", provider: "deepseek", base, key: "k", model: "deepseek-chat" };
     const out = await T.toolLoop(T.openaiAdapter(ot, "sys", 1500, [PLAN]), [{ role: "user", content: "Viết dài" }],
       exec(), [], "u_long", "deepseek-chat");
-    ok(out.text === "phần sau." && seen.length === 2, "lần hai viết tiếp, không giao câu cụt",
+    ok(out.text === "Báo cáo phần đầu, phần sau." && seen.length === 2, "lần hai viết tiếp, câu trả lời có cả hai phần",
       { text: out.text, n: seen.length });
   }
 
