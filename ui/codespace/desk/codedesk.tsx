@@ -17,6 +17,7 @@ import {
 } from "../../desktop/folderlive";
 import type { DeskCode, FolderChip, PanelId } from "../../../shared/desktop/webapi";
 import { hostTheme } from "../hosttheme";
+import { MacMenu } from "./macmenu";
 
 type Props = {
   sid: number | null;
@@ -66,7 +67,7 @@ export function CodeDesk({ sid, used, busy, create, say, ask }: Props) {
   const code = useCode(chat, folders);
   const away = useAway(chat, folders.map((f) => f.id).join());
   const shell = useDeskStatus();
-  const [open, setOpen] = useState<"" | "folder" | "branch">("");
+  const [open, setOpen] = useState<"" | "folder" | "branch" | "more">("");
   const [doing, setDoing] = useState(false);
   const ref = useClickAway(() => setOpen(""));
   useEffect(() => {
@@ -202,8 +203,18 @@ export function CodeDesk({ sid, used, busy, create, say, ask }: Props) {
           <span className="cdk-num"><span className="cdk-add">+{code.add}</span>
             <span className="cdk-del">−{code.del}</span></span>))}
         {panel("terminal", <I.Icon name="MacTerminal" size={14} />, "Terminal")}
+        {folder && panel("preview", <I.Globe size={14} />, tr("Xem trước"))}
         {folder && panel("simulator", <I.Icon name="Cube" size={14} />, "Xcode")}
         {folder && panel("files", <I.Icon name="MacFolder" size={14} />, trc("Tệp", "khung"))}
+        {folder && (
+          <div className="cdk-wrap">
+            <button type="button" className="cdk-btn cdk-more" aria-haspopup="menu" aria-expanded={open === "more"}
+              aria-label={trc("Thêm", "menu")} title={trc("Thêm", "menu")}
+              onClick={() => setOpen(open === "more" ? "" : "more")}>
+              <I.Icon name="Dots" size={14} /></button>
+            {open === "more" && <MacMenu chat={chat} screen={has("computer")} say={say} close={() => setOpen("")} />}
+          </div>
+        )}
       </div>
     </>
   );

@@ -146,6 +146,27 @@ try {
     window.__deskCompose({ text: "chưa gửi", send: false, chat: ${J(chat)} })`);
   ok((await t.ev("window.__ask")).join() === "sửa A", "chỉ gửi tin dành cho phiên đang mở", await t.ev("window.__ask"));
 
+  // Xem trước trang web, màn hình máy Mac, máy chủ MCP của phiên.
+  await t.ev(`window.__deskSet({ shell: { panels: ["terminal", "files", "diff", "simulator", "preview",
+    "computer"] } });
+    window.__mcp = [{ id: "db", name: "Kho dữ liệu", on: false, tools: 3 }, { id: "x", name: "Hỏng", on: true, tools: 0,
+      error: "không chạy được" }];
+    window.synchroDesktop.plugins = async () => structuredClone(window.__mcp);
+    window.synchroDesktop.setPlugin = async (c, id, on) => { window.__mcpSet = [c, id, on];
+      window.__mcp.find((p) => p.id === id).on = on; }`);
+  await t.ev(`window.__mcp[1].on = false`);
+  await sleep(150);
+  ok(await press("Xem trước") && (await calls("togglePanel")).at(-1)[0] === "preview", "nút mở khung Xem trước");
+  await press("Thêm");
+  b = await t.ev(`document.querySelector(".cdk-right").innerText`);
+  ok(/Kho dữ liệu\s+3 công cụ/.test(b) && /Hỏng\s+Lỗi/.test(b), "menu Thêm có máy chủ MCP của máy", b);
+  await t.ev(`document.querySelector(".cdk-plug").click()`); await sleep(150);
+  ok(J(await t.ev("window.__mcpSet")) === J([chat, "db", true]), "bật máy chủ MCP đúng phiên này");
+  ok(await t.ev(`document.querySelector(".cdk-plug").getAttribute("aria-checked") === "true"`), "công tắc đổi ngay");
+  await t.ev(`document.querySelector(".cdk-right .cdk-item").click()`); await sleep(150);
+  ok((await calls("togglePanel")).at(-1)[0] === "computer" && !(await t.ev(`!!document.querySelector(".cdk-menu")`)),
+    "mở khung Màn hình rồi đóng menu");
+
   // Bản riêng.
   await t.ev(`window.__deskTree = (chat, op) => {
     const f = window.__deskFs.folders[chat][0];
@@ -242,7 +263,7 @@ try {
     if (lang === "en") ok(!/[ăâđêôơưạảấầậếềệịọốồộớợụứừựỳ]/i.test(await t.ev(`[...document.querySelectorAll(
       ".cdk-bar button:not(.cdk-main):not(.cdk-branch)")].map((e) => e.getAttribute("aria-label") + e.innerText).join(" ")`)),
     "tiếng Anh không sót chữ Việt");
-    for (const k of ["branch", "main"]) {
+    for (const k of ["branch", "main", "more"]) {
       await t.ev(`document.querySelector(".cdk-${k}").click()`); await sleep(150);
       ok(await t.ev(`(() => { const r = document.querySelector(".cdk-menu").getBoundingClientRect();
         return r.left >= 0 && r.right <= innerWidth; })()`), `bảng ${k} nằm trong màn: ${lang} ${w}`);

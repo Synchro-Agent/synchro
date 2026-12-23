@@ -27,6 +27,7 @@ export const MAC_ITEMS: WorkItem[] = [
   panel({ id: "terminal", icon: "MacTerminal", name: () => tr("Terminal trên máy Mac"), keys: ["⌘J", "Meta+J"] }),
   panel({ id: "files", icon: "MacFolder", name: () => tr("Tệp trên máy Mac"), keys: ["⇧⌘E", "Shift+Meta+E"] }),
   panel({ id: "computer", icon: "Monitor", name: () => tr("Màn hình máy Mac"), keys: ["⇧⌘M", "Shift+Meta+M"] }),
+  panel({ id: "preview", icon: "Globe", name: () => tr("Xem trước trang web") }),
   panel({ id: "simulator", icon: "Cube", name: () => tr("Xcode trên máy Mac") }),
   panel({ id: "scan", icon: "Image", name: () => trc("Magic Scan", "khung") }),
 ];

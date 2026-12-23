@@ -39,6 +39,11 @@ const SIM = [
   "- App chạy trên máy giả lập: tự xem và thử trước khi báo xong bằng sim_screenshot, sim_tap, sim_swipe, sim_type",
   "  (tọa độ lấy thẳng từ ảnh), thử cả giao diện tối bằng sim_appearance; lỗi lúc chạy đọc ở sim_log.",
 ];
+const PREVIEW = [
+  "- Trang web của dự án: chạy máy chủ dev (shell_run), mở bằng preview_open (http://localhost:…) để người dùng thấy",
+  "  ngay trong app, xem ảnh và lỗi console, bấm thử bằng preview_click, preview_type, thử cả size phone trước khi",
+  "  báo xong.",
+];
 const APPS = [
   "- Ứng dụng: ưu tiên app_ui hoặc applescript_run (đáng tin hơn), computer (chụp màn hình, click, gõ) là cách cuối.",
 ];
@@ -87,6 +92,7 @@ export function DESKTOP_RULES(d: DeskRulesIn): string {
     ...(has("shell_") ? SHELL : []),
     ...(has("xcode_build") ? XCODE : []),
     ...(has("sim_tap") ? SIM : []),
+    ...(has("preview_open") ? PREVIEW : []),
     ...(has("computer") || has("app_ui") || has("applescript") ? APPS : []),
     ...(has("mac_") ? MACAPPS : []),
     ...ALWAYS,

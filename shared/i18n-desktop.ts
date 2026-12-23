@@ -28,6 +28,7 @@ export const DESK_VI2EN: Record<string, string> = {
   "Tệp trên máy Mac": "Files on this Mac",
   "Màn hình máy Mac": "This Mac's screen",
   "Xcode trên máy Mac": "Xcode on this Mac",
+  "Xem trước trang web": "Web page preview",
   "Thay đổi trên máy Mac": "Changes on this Mac",
   "Magic Scan ‹khung›": "Magic Scan",
   // Cài đặt → Máy Mac này: tạm dừng / tiếp tục, máy chủ thử nghiệm (không còn thanh trạng thái trên cửa sổ)
@@ -80,6 +81,10 @@ export const DESK_VI2EN: Record<string, string> = {
   "Chưa nhập về được: {list} đã đổi khác ở thư mục gốc":
     "Couldn't bring the changes back: {list} changed in the original folder",
   "Tệp ‹khung›": "Files",
+  "Thêm ‹menu›": "More",
+  "Máy chủ MCP trên máy": "MCP servers on this Mac",
+  "Chưa có máy chủ MCP trên máy. Thêm ở Cài đặt → Connectors.":
+    "No MCP servers on this Mac yet. Add one in Settings → Connectors.",
   // Hàng thư mục dưới ô soạn tin (ui/desktop/folderbar.tsx): thư mục kết nối bền theo đoạn chat.
   "Thư mục của đoạn chat": "Chat folders",
   "Nơi Synchro làm việc": "Where Synchro works",

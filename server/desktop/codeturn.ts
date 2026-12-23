@@ -189,7 +189,12 @@ export function macSystem(m: MacTarget, o: { cloud: boolean; extra: string; skil
   const { desk, root } = m;
   const more = desk.folders.slice(1).map((f) => `- ${safe(f.path)} (${f.mode === "rw" ? "đọc ghi" : "chỉ đọc"})`);
   const browser = "- Trình duyệt browser_* chạy trên đám mây: xem tài liệu web thì được, không mở được localhost của máy"
-    + " Mac. Kiểm tra server dev của máy bằng curl trong bash.";
+    + ` Mac.${desk.names.has("preview_open") ? "" : " Kiểm tra server dev của máy bằng curl trong bash."}`;
+  const preview = "- Trang web của dự án: chạy server dev nền rồi mở bằng preview_open (http://localhost:…); trang hiện"
+    + " ngay trong app cho người dùng. Xem ảnh và lỗi console, bấm thử bằng preview_click, preview_type, thử cả size"
+    + " phone trước khi báo xong.";
+  const apps = "- Ứng dụng khác trên máy: ưu tiên app_ui hoặc applescript_run; computer (chụp màn hình, bấm, gõ) là"
+    + " cách cuối, chỉ khi việc cần tới ứng dụng đó.";
   const xcode = "- Dự án Xcode, gói Swift: dùng xcode_info, xcode_build, xcode_test, xcode_run thay cho gọi"
     + " xcodebuild trong bash. Lỗi trả về theo tệp:dòng:cột: sửa đúng chỗ rồi dựng lại cho tới khi hết lỗi mới báo xong.";
   const sim = "- App chạy trên máy giả lập: tự xem và thử trước khi báo xong bằng sim_screenshot, sim_tap, sim_swipe,"
@@ -211,6 +216,8 @@ export function macSystem(m: MacTarget, o: { cloud: boolean; extra: string; skil
 - Server dev: bash với background=true, đọc nhật ký bằng shell_read, xong việc thì dừng bằng shell_kill.
 ${desk.names.has("xcode_build") ? `${xcode}\n` : ""}\
 ${desk.names.has("sim_tap") ? `${sim}\n` : ""}\
+${desk.names.has("preview_open") ? `${preview}\n` : ""}\
+${desk.names.has("computer") ? `${apps}\n` : ""}\
 ${desk.names.has("fs_delete") ? "- Xóa tệp bằng fs_delete (vào Thùng rác), không dùng rm.\n" : ""}\
 ${o.cloud ? `${browser}\n` : ""}\
 - Git: commit khi người dùng nhờ. git push dùng tài khoản của chính người dùng: chỉ push khi họ nhờ.
