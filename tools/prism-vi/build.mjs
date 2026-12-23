@@ -2,7 +2,7 @@
 // ở data/*.json và data/sidebar-vi.txt, chỗ chèn ở wiring.mjs) + một dòng ghi chú thay đổi ở đầu tệp mã (GPL-3.0 mục
 // 5a). Ba tệp bảng mới (ADDED) viết tay, cùng bố cục với bảng tiếng Thổ Nhĩ Kỳ tương ứng. NOTICE thêm mục liệt kê.
 // Chạy: node tools/prism-vi/build.mjs           so cây vendored với kết quả dựng (thoát 1 nếu khác)
-//       node tools/prism-vi/build.mjs --write   ghi vào vendor/obsidian-prism và public/code-space/prism
+//       node tools/prism-vi/build.mjs --write   ghi vào vendor/obsidian-prism và NOTICE ở public/code-space/prism
 // PRISM_UPSTREAM mặc định ../../refs/obsidian-prism (bản clone ở commit trong vendor/README.md).
 import fs from "node:fs";
 import path from "node:path";
@@ -83,7 +83,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   for (const [file, text] of out) {
     for (const [i, tree] of trees.entries()) {
       const dst = path.join(tree, file);
-      if (i > 0 && !fs.existsSync(dst)) continue; // phía trang chỉ có một phần các tệp
+      if (i > 0 && !fs.existsSync(dst)) continue; // phía trang chỉ có NOTICE trong số các tệp này
       const same = fs.existsSync(dst) && fs.readFileSync(dst, "utf8") === text;
       if (same) continue;
       if (write) fs.writeFileSync(dst, text);

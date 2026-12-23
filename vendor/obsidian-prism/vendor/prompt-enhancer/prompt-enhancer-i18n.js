@@ -305,7 +305,7 @@
       restoreTitle: 'Khôi phục bản nháp gốc bằng một chạm',
       restored: 'Đã khôi phục bản nháp gốc',
       restoreConflict: 'Bản nháp đã được sửa tay; bỏ qua tự khôi phục để giữ thay đổi của bạn.',
-      replaced: 'Đã thay bằng câu nhắn đã cải thiện',
+      replaced: 'Đã thay',
       emptyInput: 'Hãy nhập câu nhắn trước.',
       tooLong: 'Nội dung vượt 10.000 ký tự. Đã bỏ qua việc cải thiện; bản nháp gốc được giữ nguyên.',
       replaceConflict: 'Bản nháp đã thay đổi trong lúc chờ. Bản nháp mới của bạn được giữ; hãy thay thế hoặc sao chép từ bản xem trước.',

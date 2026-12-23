@@ -1,7 +1,8 @@
 // Không gian lập trình riêng Levitate (/code): server component đọc cookie phiên, dựng gói khởi động như trang chủ rồi
 // giao cho ui/codespace/space.tsx. Chưa đăng nhập, hay tài khoản không được dùng Code, thì về trang chủ (màn đăng nhập
 // ở đó).
-// Lớp áo Prism (public/code-space/) là tệp tĩnh nạp bằng thẻ script ở trình duyệt, không vào gói JS của trang chủ.
+// Obsidian Prism (vendor/obsidian-prism) chạy ở máy chủ và được giao vào tab qua ui/codespace/prismhost.ts, không vào
+// gói JS của trang chủ.
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";

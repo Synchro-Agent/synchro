@@ -54,9 +54,8 @@ export function wiring(UP) {
   listQ("src/config/schema.cjs", "const CANONICAL_LANG_VALUES = Object.freeze(['auto', " + LIST9.slice(1));
   listQ("src/compat/host-settings-bridge.cjs", "const CANONICAL_LOCALES = Object.freeze(" + LIST9);
 
-  // i18n-locales: chỉ số 9 và gắn bảng riêng (src/runtime/i18n-vi-locale.js) đúng như khối gắn tiếng Thổ Nhĩ Kỳ.
+  // i18n-locales: gắn bảng riêng (src/runtime/i18n-vi-locale.js) đúng như khối gắn tiếng Thổ Nhĩ Kỳ.
   listQ("i18n-locales.js", "const LANG_IDS = " + LIST9);
-  add("i18n-locales.js", after("ko: 4, es: 5, fr: 6, de: 7, tr: 8", ", vi: 9"));
   dup("i18n-locales.js", "if (c === 'tr' || c.startsWith('tr-')");
   add("i18n-locales.js",
     after("lang === 'tr' ? `Ana ${m}% · Swarm ${s}%` : ", "lang === 'vi' ? `Chính ${m}% · Swarm ${s}%` : "),
@@ -114,8 +113,6 @@ export function wiring(UP) {
   encAppend("vendor/prism-dock/dock-bridges.js",
     { anchor: "install=安装|安裝|Install", rowSep: ";", colSep: "|", key: "=" },
     { install: "Cài đặt", uninstall: "Gỡ cài đặt", channelStable: "Ổn định", channelBeta: "Beta" });
-  add("vendor/prism-dock/dock-bridges.js",
-    after("const LC={'zh-CN':0,'zh-TW':1,en:2,ja:3,ko:4,es:5,fr:6,de:7,tr:8", ",vi:9"));
   listQ("vendor/prism-dock/dock-bridges.js", "for(const c of['en','ja','ko','es','fr','de','tr'", "'", ",");
   add("vendor/prism-dock/dock-tab-system.js", after("de|Deutsch;tr|Türkçe", ";vi|Tiếng Việt"),
     after("(String(v||'').toLowerCase().startsWith('tr')?'tr':", "String(v||'').toLowerCase().startsWith('vi')?'vi':"));
@@ -130,7 +127,6 @@ export function wiring(UP) {
     after("for (const [k, v] of Object.entries(WORKBENCH_I18N_TR)) "
       + "{ if (WORKBENCH_I18N[k]) WORKBENCH_I18N[k].push(v); }\n",
     "for (const [k, v] of Object.entries(WORKBENCH_I18N_VI)) { if (WORKBENCH_I18N[k]) WORKBENCH_I18N[k].push(v); }\n"),
-    after("const LANG_IDX = { " + IDX9, ", vi: 9"),
     after("      ? 'tr'\n", "      : rawLangLow === 'vi' || rawLangLow.startsWith('vi-') "
       + "|| rawLangLow === 'vietnamese' || rawLangLow === 'tiếng việt'\n      ? 'vi'\n"));
   dup("vendor/omni-viewer/workbench-page.mjs", "if (lo === 'tr' || lo.startsWith('tr-')");

@@ -7,10 +7,13 @@ the adapter that renders Synchro's coding space (Levitate, route `/code`) into t
 decorates. Because it is written to drive Prism's GPL-3.0 user interface, this adapter is published under
 GPL-3.0-only (see `public/code-space/prism/LICENSE`).
 
-Obsidian Prism itself lives unmodified in `public/code-space/prism/` (by RMvdesi,
-https://github.com/RMvdesi/obsidian-prism, commit f7568cea57672d0d51dcee96d4f2e52b4a87601e, GPL-3.0-only with the
-terms in `NOTICE`). `public/code-space/PRISM.sha256` and `tests/api/code-space.test.mjs` check that every vendored file
-stays byte-identical. Synchro is not Obsidian Prism and is not endorsed by its author.
+Obsidian Prism itself lives in `vendor/obsidian-prism/` (by RMvdesi, https://github.com/RMvdesi/obsidian-prism, commit
+f7568cea57672d0d51dcee96d4f2e52b4a87601e, GPL-3.0-only with the terms in `NOTICE`), unmodified except for the inserted
+Vietnamese translations listed in that `NOTICE`. It runs on the server as Prism's own daemon and reaches the page
+through the transport below; `public/code-space/prism/` only holds the two wallpaper images the page fetches by URL.
+`vendor/PRISM.sha256` with `tests/api/code-prism-vendor.test.mjs`, and `public/code-space/PRISM.sha256` with
+`tests/api/code-space.test.mjs`, check that every vendored file stays byte-identical. Synchro is not Obsidian Prism and
+is not endorsed by its author.
 
 Files:
 - `brand.ts`, `name.ts`: the space name (one constant, one translation key). Levitate has no logo: the top-right
@@ -31,9 +34,13 @@ Files:
   `shared/prismusage.ts` keeps Prism's in-browser usage cache to one account per browser.
 - `webtabs.ts`: the side-panel web tabs Prism's Omni file viewer opens, backed by the same-origin route
   `app/api/code/prism/omni/` in front of Prism's own `omni-server.mjs`.
-- `hostlang.ts`: keeps Synchro's interface language and Prism's language together (Prism on a language Synchro lacks
-  puts Synchro in English, the text Prism's host translation looks up).
-- `prismna.ts`: locks Prism settings that do not apply here and states the reason next to the switch.
+- `hostlang.ts`: the language `/code` shows follows the language picked in Prism (Vietnamese, or English for every
+  language Synchro does not have) without touching Synchro's own saved choice or Prism's settings; Prism on "auto"
+  leaves Synchro's choice in charge.
+- `prismna.ts`: the settings of Prism that need the user's own computer (Sidebar Studio, wallpapers from a local path
+  or from a game library) do not apply on the web: the control is locked and the reason is written next to it.
+- `hostpage.ts`: marks the document as already translated (`data-translated`), the signal Prism's host translation
+  reads to leave a host with its own translation alone.
 - `hostlocale.ts`: the host language Prism reads (`navigator.language` in the `/code` tab follows Synchro's interface
   language), so Prism's "auto" language is Vietnamese when Synchro is in Vietnamese.
 - `space.tsx`, `session.ts`, `turn.tsx`, `composer.tsx`: sessions list (rename / delete menu), conversation, composer;
@@ -59,4 +66,6 @@ Files:
   code), built from the host's native controls that Prism's style.css skins inside the dialog (`.agy-card.divide-y`,
   `[data-slot=toggle-group]`, `.agy-field`), so they look like Prism's settings center. No editor font rows (Prism's
   font-customizer owns `.monaco-editor .view-lines`) and no next-message suggestion (Prism's Prompt Suggester).
+- `viewpref.ts`: the default view of a session, as two separate choices: tool steps folded or open, and model thinking
+  shown or hidden (the host switch Prism Dock also reads and presses).
 - `guide.tsx`: the guide (start, modes, commands and @, shortcuts, running code, context, security).
