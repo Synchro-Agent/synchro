@@ -529,6 +529,7 @@ export function CodeView(
       swapTold.current.add(told);
       const vars = { plan: e.plan, missing: e.missing, model: e.name };
       say(e.gone ? tf("Hãng đã gỡ {missing} nên lượt này dùng {model}.", vars)
+        : e.behind ? tf("{missing} cần bản CLI mới hơn nên lượt này dùng {model}.", vars)
         : tf("Gói {plan} của bạn chưa có {missing} nên lượt này dùng {model}.", vars));
       void refreshModels();
     } else if (e.t === "steer") setCq((q) => { const k = q.findIndex((x) => x.mode === "steer" && x.text === e.text); return k < 0 ? q : q.filter((_, j) => j !== k); });

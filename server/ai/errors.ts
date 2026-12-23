@@ -102,12 +102,28 @@ export function retryAfterMs(message: string): number | null {
 // Hãng nói model không tồn tại (nữa): câu của API Anthropic, OpenAI, xAI, Gemini, DeepSeek và của bốn CLI. Chỉ nhận câu
 // nêu chính model: "not_found_error" trần còn là lỗi của tệp hay phiên.
 const NEWER_CLI = /\bmodel\b[^\n]{0,60}\brequires? a newer version of\b/i;
+// Mã model luôn có số ("Invalid model parameter" không phải); độ dài có trần để chữ dài vô nghĩa không làm chậm.
+const MODEL_ID = String.raw`(?<![\w./:-])[\`'"]?[\w./:-]{0,60}\d[\w./:-]{0,60}[\`'"]?`;
+const MODEL_LOST = String.raw`(?:does not exist|(?:is |was )?not found`
+  + String.raw`|is no longer (?:available|supported|accessible|offered)`
+  // "Đã cũ, sẽ gỡ ngày …" chỉ là lời báo trước: model vẫn chạy.
+  + String.raw`|has been (?:retired|removed|decommissioned|shut ?down|sunset|discontinued)`
+  + String.raw`|has been deprecated(?![^\n]{0,60}\bwill\b)|(?:is|was) deprecated\b[^\n]{0,80}\bno longer\b)`;
 const MODEL_GONE = new RegExp([
   String.raw`\bmodel_not_found\b|\bmodel not exist\b|issue with the selected model\b|\bunknown model [\`'"]`,
+  String.raw`\b(?:unknown|invalid) model(?: (?:id|name))?:? ${MODEL_ID}(?:[\s.,;]|$)`,
+  String.raw`\bno endpoints found for ${MODEL_ID}|${MODEL_ID} is not a valid model\b|[\`'"] model ${MODEL_LOST}`,
   String.raw`\bnot_found_error\b[^\n]{0,60}\bmodel: |\bmodel: [\w.:-]+[^\n]{0,80}\bnot_found_error\b`,
-  String.raw`\bmodels?[ /:]{1,2}[\`'"]?[\w.:/-]+[\`'"]? (?:does not exist|(?:is |was )?not found`
-    + String.raw`|is no longer (?:available|supported)|has been (?:retired|removed|deprecated|shut ?down|discontinued))`,
+  String.raw`\bmodels?[ /:]{1,2}[\`'"]?[\w.:/-]+[\`'"]? ${MODEL_LOST}`,
 ].join("|"), "i");
+/**
+ * Hãng nêu đúng model này trong lời từ chối mà không câu nào ở trên khớp: ghi lại để thêm mẫu, vì người dùng vừa phải
+ * thấy thẻ lỗi thay vì được chuyển model. Chỉ ghi câu của hãng, đã che khóa.
+ */
+export function noteOddRefusal(message: string, model: string | undefined) {
+  if (!model || model.length < 4 || !message.toLowerCase().includes(model.toLowerCase())) return;
+  console.warn(`[models] hãng từ chối ${model} bằng câu chưa nhận ra: ${redact(message).slice(0, 200)}`);
+}
 /** Bản CLI đang cài quá cũ để chạy model này: model vẫn sống, cập nhật CLI là chạy được. */
 export const needsNewerCli = (m: string) => NEWER_CLI.test(m);
 

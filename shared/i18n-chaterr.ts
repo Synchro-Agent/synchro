@@ -31,6 +31,7 @@ const WHY: Record<string, string> = {
   "đang chạy lượt khác": "is busy with another reply", "không phản hồi": "didn't respond",
   "đang gặp lỗi": "is having problems", "không còn được hãng cung cấp": "is no longer offered by its provider",
   "cần bản CLI mới hơn": "needs a newer CLI version",
+  "hiện không chạy được bằng gói của bạn": "can't run on your plan right now",
 };
 const why = `(${Object.keys(WHY).join("|")})`;
 type Rule = [RegExp, (m: RegExpMatchArray) => string];
@@ -50,6 +51,10 @@ export const ERR_RULES_EN: Rule[] = [
     (m) => `The provider removed ${m[1]}, so Auto picked the model this time.`],
   [/^Hãng đã gỡ (.+), lần này chạy bằng (.+)\.$/,
     (m) => `The provider removed ${m[1]}, so this run used ${m[2]}.`],
+  [/^Gói của bạn chưa chạy được (.+), lần này Tự động chọn model\.$/,
+    (m) => `Your plan can't run ${m[1]} yet, so Auto picked the model this time.`],
+  [/^Gói của bạn chưa chạy được (.+), lần này chạy bằng (.+)\.$/,
+    (m) => `Your plan can't run ${m[1]} yet, so this run used ${m[2]}.`],
   [new RegExp(`^(.+) ${why}, chuyển phần còn lại sang (.+)$`),
     (m) => `${m[1]} ${WHY[m[2]]}, handing the rest over to ${m[3]}`],
   [new RegExp(`^(.+) ${why}, chuyển sang (.+)$`), (m) => `${m[1]} ${WHY[m[2]]}, switching to ${m[3]}`],

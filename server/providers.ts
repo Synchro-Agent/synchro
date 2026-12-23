@@ -10,7 +10,8 @@ import { ALL, codeViewOnly, modelKey, splitKey, type ModelInfo, type ProviderInf
   from "../shared/catalog";
 import { datedDuplicate, nonChat, providerPrice } from "../shared/modelrules";
 import {
-  absentRows, regLate, regMark, regPinned, regShows, replacementOf, syncListed, untested, withReplacements,
+  absentRows, refusedNow, regLate, regMark, regPinned, regShows, replacementOf, syncListed, untested,
+  withReplacements,
 } from "./modelreg";
 import type { Listed, ModelCaps } from "./modelreg";
 import { brandHost, publicHost } from "./iconproxy";
@@ -177,7 +178,8 @@ const ABSENT_MS = 48 * 3_600_000, ASK_MAX = 40, ASK_AT_ONCE = 5;
 /**
  * Danh sách vừa đọc thiếu model mà sổ đang dùng: hãng gỡ thật, hay danh sách rỗng, cụt vì sự cố phía hãng? Tin ngay thì
  * một lần đọc hỏng làm mọi người đang chọn model đó bị chuyển đi. Hỏi từng model; hãng phải trả lời đúng cho một model
- * có trong danh sách thì câu "không có" mới đáng tin (nhiều nơi tương thích không có trang từng model).
+ * có trong danh sách thì câu "không có" mới đáng tin (nhiều nơi tương thích không có trang từng model). Hãng vừa từ
+ * chối chính model đó trong một lượt thật thì cùng với danh sách đã là hai bằng chứng: không chờ thêm.
  */
 async function keptModels(v: Vendor, all: Listed[]): Promise<{ models: Named[]; keep: Map<string, boolean> }> {
   const ids = new Set(all.map((m) => m.id)), low = new Set(all.map((m) => m.id.toLowerCase()));
@@ -192,7 +194,8 @@ async function keptModels(v: Vendor, all: Listed[]): Promise<{ models: Named[]; 
     await Promise.all(gone.slice(i, i + ASK_AT_ONCE).map(async (m) => {
       const said = works && i < ASK_MAX ? await askModel(v, m.id) : "unknown";
       if (said === "there") keep.set(m.id, true);
-      else if (said === "unknown" && Date.now() - (m.since ?? Date.now()) < ABSENT_MS) keep.set(m.id, false);
+      else if (said === "unknown" && refusedNow("", `${v.id}/${m.id}`) !== "gone"
+        && Date.now() - (m.since ?? Date.now()) < ABSENT_MS) keep.set(m.id, false);
     }));
   }
   if (keep.size) console.warn(`[models] ${v.id}: danh sách thiếu ${keep.size} model chưa chắc bị gỡ, vẫn giữ`);

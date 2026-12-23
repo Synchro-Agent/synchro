@@ -114,6 +114,8 @@ export function refusedScope(message: string, family: string[]): "model" | "agen
  * Lời báo ngắn khi lượt của Code chạy bằng model thường vì gói chưa có agent / model đã chọn (sự kiện "swap"). Dùng ở
  * nơi không có người ngồi xem (Autopilot, tự sửa PR) để việc chuyển sang khóa API vẫn hiện trong nhật ký.
  */
-export const swapNote = (e: { plan: string; missing: string; name: string; gone?: boolean }) => (e.gone
+type Swap = { plan: string; missing: string; name: string; gone?: boolean; behind?: boolean };
+export const swapNote = (e: Swap) => (e.gone
   ? `Hãng đã gỡ ${e.missing} nên lượt này dùng ${e.name}.`
+  : e.behind ? `${e.missing} cần bản CLI mới hơn nên lượt này dùng ${e.name}.`
   : `Gói ${e.plan} của bạn chưa có ${e.missing} nên lượt này dùng ${e.name}.`);

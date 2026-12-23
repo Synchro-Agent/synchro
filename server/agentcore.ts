@@ -5,6 +5,7 @@ import { cleanPath, exec, fsop, WORK } from "./workspace";
 import { runSkillTool, skillTools } from "./skillruntime";
 import type { Skill } from "./skillstore";
 import { classify } from "./ai/errors";
+import type { Refused } from "./modelreg";
 import {
   type ABlock, anthropicCall, browserEdits, compatBody, compatImages, compatRetry, CONTEXT_BETA, effortParams, HttpErr,
   respInput, respParse, respTools, serverEdits,
@@ -514,10 +515,13 @@ hay sửa tệp.${cli === "agy" ? AGY_PLAN_NOTE : ""}
 </synchro_tools>`;
 /**
  * Gói từ chối vì không gồm agent viết code / model này, trước khi làm gì: bên gọi chạy lại lượt bằng model thường.
- * gone: hãng nói thẳng là không còn model này, nên gói vẫn có thể có model thay nó.
+ * said: riêng model này bị từ chối vì sao (gói không gồm nó, hãng không còn nó, CLI quá cũ): gói vẫn có thể có model
+ * thay nó.
  */
 export class PlanRefused extends Error {
-  constructor(message: string, public scope: "model" | "agent", public gone = false) { super(message); }
+  constructor(message: string, public scope: "model" | "agent", public said: Refused = "plan") {
+    super(message);
+  }
 }
 export async function runPlanAgent(o: {
   user: UserRow; model: string; effort?: string; conv: string; system: string; messages: { role: string; content: unknown }[];
@@ -605,12 +609,15 @@ export async function runPlanAgent(o: {
     const j = r.json as J;
     if (r.status === 200 && j.denied?.length && !n && (!String(j.text ?? "").trim() || stalled(String(j.text))))
       throw new Error(deniedError(j.denied));
-    const refused = (r.json as { notInPlan?: string; modelGone?: boolean; scope?: "model" | "agent" });
+    const refused = r.json as {
+      notInPlan?: string; modelGone?: boolean; cliBehind?: boolean; scope?: "model" | "agent";
+    };
     // Chỉ chạy lại bằng model thường khi gói chưa làm gì: chưa gọi công cụ nào (n), chưa viết chữ nào. Đã chạy công cụ
     // thì chạy lại sẽ lặp việc đó (ghi tệp, chạy lệnh) nên báo lỗi như thường.
     const said = pending.trim() || String(j.text ?? "").trim();
     if (r.status !== 200 && (refused.notInPlan || refused.modelGone) && !n && !said) {
-      throw new PlanRefused(j.error ?? "", refused.scope ?? "agent", !!refused.modelGone);
+      const said = refused.cliBehind ? "cli" : refused.modelGone ? "gone" : "plan";
+      throw new PlanRefused(j.error ?? "", refused.scope ?? "agent", said);
     }
     if (r.status !== 200) throw new Error(j.error ?? "Gói subscription báo lỗi.");
     if (!pending.trim() && j.text) pending = j.text;

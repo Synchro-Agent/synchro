@@ -48,7 +48,8 @@ import { scrubServerPaths } from "../ai/imagefiles";
 import { BRIDGE_HOLD, openBridge } from "../mcpbridge";
 import { attachedNames, deliveryGap, joinCont } from "./delivery";
 import { clearStall, noteStall, stalledModels, usableModels } from "../ai/anymodel";
-import { knownGone, movedModel, rereadModels } from "../ai/modelnow";
+import { knownGone, MOVED_WHY, movedModel, MOVES, rereadModels, type Moved } from "../ai/modelnow";
+import { adoptNow, pendingKeys, regName, type Refused } from "../modelreg";
 import { learnFromTurn } from "../memory";
 import { afterTurn, BRAIN_RULES, BRAIN_TOOLS, brainRecallHybrid, topRule, warmRecall } from "../brain";
 import { agyOwnTool, deniedError, deniedNudge, EMPTY_ERR, EMPTY_NUDGE, MAX_NUDGE, NUDGE, stalled } from "../stall";
@@ -418,7 +419,11 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
   // Chọn trong đúng các model bộ chọn model đang hiện: nhóm của hãng đang dùng gói subscription thì chọn model của gói,
   // không tự chuyển sang khóa API (tierOf xếp hạng được cả "sub-claude/opus", "sub-claude/haiku"…). Gói hết hạn mức thì không chọn.
   const r0 = Date.now();
-  const all = await usableModels(c.user);
+  let all = await usableModels(c.user);
+  // Hãng vừa thay cả đội hình và model mới còn chờ thử: thử ngay một model thay vì báo là không có model nào.
+  if (!all.allowed.length && await adoptNow(pendingKeys().filter((k) => canModel(c.user, k)))) {
+    all = await usableModels(c.user);
+  }
   const { groups } = all;
   // plansOnly: hết hạn mức chi phí API (usage.ts overLimit) mà đang để Tự động: hạ xuống gói subscription đã kết nối thay vì khóa chat.
   const plansOnly = typeof body.plansOnly === "string" ? body.plansOnly : "";
@@ -426,7 +431,8 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
   if (plansOnly && !usable.length) return Response.json({ error: plansOnly, usageLimit: true }, { status: 429 });
   const blocked = new Set(allowed.filter((k) => !usable.includes(k)));
   // Tên model như ở bộ chọn model ("Claude Sonnet 4.5"), không phải mã thô ("claude-sonnet-4-5-20250929").
-  const shown = (k: string) => groups.flatMap((g) => g.models).find((m) => m.key === k)?.name ?? k.split("/").pop();
+  const shown = (k: string) => groups.flatMap((g) => g.models).find((m) => m.key === k)?.name ?? regName(k)
+    ?? k.split("/").pop();
   const q = routeInput(body, c.user);
   // avoidModel: người dùng bấm "Chạy lại bằng model khác" dưới câu trả lời của chế độ Tự động: vẫn Tự động, chỉ tránh model vừa trả lời.
   const pool = usable.length ? usable : allowed;
@@ -500,18 +506,21 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
     if (sick && subCli(used)) noteStall(c.user.id, subCli(used)!);
     (oneModel(res.status, j0, used) ? weak : out).add(home(used));
     worked ||= !!j0.partialWork;
-    if (lostModel(j0)) await rereadModels(c.user, used);
+    const lost = lostModel(j0);
+    if (lost) await rereadModels(c.user, used, lost);
     const fresh = new Set((await usableModels(c.user).catch((e: Error) => {
       console.warn("[auto] chưa đọc được danh sách model dự phòng:", e.message);
       return { usable: [] as string[] };
     })).usable);
     const left = r.alt.filter((k) => !tried.includes(k) && fresh.has(k) && !out.has(home(k))
       && (!!subCli(k) || (!plansOnly && (!fromSub || apiAgreed(c.user.id, k)))));
-    const next = left.find((k) => !weak.has(home(k))) ?? left[0];
+    // Không còn model nào đã biết từ đầu lượt: hãng thay cả đội hình thì model thay nó chưa có trong danh sách đó.
+    const heir = !left.length && lost ? (await movedModel(c.user, used, q))?.to : null;
+    const next = left.find((k) => !weak.has(home(k))) ?? left[0] ?? (heir && !tried.includes(heir) ? heir : null);
     if (!next) break;
     const why = j0.refused ? "từ chối nội dung này" : j0.empty ? "trả lời rỗng"
-      : j0.cliBehind ? "cần bản CLI mới hơn" : j0.modelGone ? "không còn được hãng cung cấp"
-      : j0.notInPlan ? "không có trong gói của bạn" : j0.quota || j0.planLimit ? "đã hết hạn mức"
+      : j0.modelGone ? MOVED_WHY[j0.cliBehind ? "cli" : subCli(used) ? "off" : "gone"]
+      : j0.notInPlan ? MOVED_WHY.plan : j0.quota || j0.planLimit ? "đã hết hạn mức"
       : j0.rate ? "đang giới hạn tốc độ" : res.status === 409 ? "cần đăng nhập lại" : j0.busy ? "đang chạy lượt khác"
       : j0.stalled || res.status === 504 ? "không phản hồi" : "đang gặp lỗi";
     // Có phần đã làm: model sau làm tiếp thay vì làm lại từ đầu. Model làm tiếp cũng lỗi thì cộng dồn (addCarry), model
@@ -656,42 +665,42 @@ async function resumeTurn(body: Record<string, any>, c: Who, scope: { feature: s
 }
 
 /** Hãng không còn cho chạy đúng model này (khác với hãng lỗi, hết hạn mức): model khác cùng nguồn vẫn chạy được. */
-const lostModel = (j: FailJson) => !!j.modelGone || (!!j.notInPlan && j.scope === "model");
-const movedNote = (was: string, why: string, name: string) => `${was} ${why}, nên Synchro đã trả lời bằng ${name}.`;
+const lostModel = (j: FailJson): Refused | null => (j.cliBehind ? "cli" : j.modelGone ? "gone"
+  : j.notInPlan && j.scope === "model" ? "plan" : null);
 /**
  * Lượt trên model chọn tay. Hãng đã gỡ model đó (sổ biết rồi, hay chính lượt này vừa bị từ chối trước lần dò kế tiếp)
- * thì trả lời bằng model thay nó ở cùng gói / cùng khóa và nói rõ, thay vì để người dùng tự đi đổi model. Model đã làm
- * dở việc gì thì không chạy lại.
+ * thì trả lời bằng model thay nó ở cùng gói / cùng khóa và nói rõ, thay vì để người dùng tự đi đổi model. Bản thay thế
+ * cũng bị từ chối (gỡ cùng lúc, cần CLI mới hơn) thì thử bản kế. Model đã làm dở việc gì thì không chạy lại.
  */
 async function pinnedTurn(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   body: Record<string, any>, c: Who, scope: { feature: string }, o: TurnOpts = {},
 ): Promise<Response> {
-  const key = typeof body.model === "string" ? legacyModel(body.model) : null;
+  // Không gửi model: model mặc định của quản trị viên, cũng có thể vừa bị gỡ.
+  const key = (typeof body.model === "string" && body.model ? legacyModel(body.model) : null)
+    || pickDefault(await catalog(), shownModels());
   if (!key || body.estimate === true) return chatTurn(body, c, scope, o);
-  const swap = (refused: boolean) => movedModel(c.user, key, { refused, ask: routeInput(body, c.user) });
-  const run = async (m: { was: string; to: string | null; name: string }, why: string) => {
-    progress("note", `${m.was} ${why}, chuyển sang ${m.name}`);
-    const res = await chatTurn({ ...body, model: m.to }, c, scope, o);
-    if (res.status !== 200) return res;
-    const j = (await res.json()) as Record<string, unknown>, switched = movedNote(m.was, why, m.name);
-    return Response.json({ ...j, model: j.model ?? m.to, switched, ...(j.notice ? {} : { notice: switched }) });
-  };
-  const GONE = "không còn được hãng cung cấp";
-  if (knownGone(c.user, key)) {
-    const m = await swap(false);
-    if (m?.to) return run(m, GONE);
+  const find = () => movedModel(c.user, key, routeInput(body, c.user));
+  let m: Moved | null = knownGone(c.user, key) ? await find() : null;
+  for (let n = 0; ; n++) {
+    const to = m?.to ?? null;
+    if (m && to) {
+      if (n) deltaStep();
+      progress("note", `${m.was} ${MOVED_WHY[m.why]}, chuyển sang ${m.name}`);
+    }
+    const res = await chatTurn(to ? { ...body, model: to } : body, c, scope, o);
+    if (res.status === 200) {
+      if (!m || !to) return res;
+      const j = (await res.json()) as Record<string, unknown>;
+      const switched = `${m.was} ${MOVED_WHY[m.why]}, nên Synchro đã trả lời bằng ${m.name}.`;
+      return Response.json({ ...j, model: j.model ?? to, switched, ...(j.notice ? {} : { notice: switched }) });
+    }
+    const j = (await res.clone().json().catch(() => ({}))) as FailJson, lost = lostModel(j);
+    if (!lost || j.text || j.partialWork || turnSignal()?.aborted || n >= MOVES) return res;
+    await rereadModels(c.user, to ?? key, lost);
+    m = await find();
+    if (!m?.to || m.to === to) return res;
   }
-  const res = await chatTurn(body, c, scope, o);
-  if (res.status === 200) return res;
-  const j = (await res.clone().json().catch(() => ({}))) as FailJson;
-  if (!lostModel(j) || j.text || j.partialWork || turnSignal()?.aborted) return res;
-  await rereadModels(c.user, key);
-  // Gói nói "không có model này" mà danh sách của gói vẫn còn nó: đó là giới hạn của gói, để người dùng tự chọn.
-  const m = await swap(!!j.modelGone);
-  if (!m?.to) return res;
-  deltaStep();
-  return run(m, j.cliBehind ? "cần bản CLI mới hơn" : GONE);
 }
 
 /**

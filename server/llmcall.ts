@@ -8,7 +8,7 @@ import { noteResponse } from "./usage";
 import { noteProviderResponse } from "./tracing";
 import { learnFromRetry, modelParams } from "./modelreg";
 import { visionUnsupported } from "../shared/modelrules";
-import { classify } from "./ai/errors";
+import { classify, noteOddRefusal } from "./ai/errors";
 import { fitClaudeImages, repairClaudeImages } from "./ai/claudeimages";
 
 // Đo thời gian tới byte đầu tiên của hãng cho từng lượt chat (tracing.ts): từ lúc gửi tới lúc có header phản hồi.
@@ -124,7 +124,7 @@ const HEAD: Record<number, string> = {
   429: "Nhà cung cấp đang giới hạn lượt gọi hoặc hết hạn mức (429): ",
 };
 // Đọc lỗi của nhà cung cấp thành một câu ngắn dễ hiểu.
-async function fail(r: Response): Promise<never> {
+async function fail(r: Response, model: string): Promise<never> {
   const text = await r.text(), detail = text.slice(0, 500);
   let msg = text.slice(0, 400), code = "", plain = false;
   try {
@@ -136,8 +136,9 @@ async function fail(r: Response): Promise<never> {
   const no = refusal(`${msg}\n${code}`, r.status, detail);
   if (no) throw no;
   // Mã 404 còn có nghĩa là sai địa chỉ API: chỉ khi hãng nêu chính model mới là model đã gỡ. DeepSeek báo bằng mã 400.
-  if ((r.status === 404 || r.status === 400) && classify(`${code}: ${msg}`) === "model") {
-    throw new HttpErr(404, MODEL_GONE_SAY, { kind: "modelGone", detail });
+  if (r.status === 404 || r.status === 400) {
+    if (classify(`${code}: ${msg}`) === "model") throw new HttpErr(404, MODEL_GONE_SAY, { kind: "modelGone", detail });
+    noteOddRefusal(`${code}: ${msg}`, model);
   }
   // Trang HTML hay JSON lạ không phải một câu: chỉ để ở phần chi tiết.
   const why = plain || !/^\s*[<{[]/.test(msg) ? msg : r.statusText || `HTTP ${r.status}`;
@@ -360,7 +361,7 @@ export async function anthropicCall(
       r = await send(await fitClaudeImages(req), bs);
     }
     if (r.ok) keep?.();
-    if (!r.ok) await fail(r);
+    if (!r.ok) await fail(r, t.model);
     const j = say ? await anthropicStream(r, say, signal, onBlock) : await r.json();
     noteResponse(t.provider ?? "unknown", t.model, j, r.headers);
     return j;
@@ -518,7 +519,7 @@ export async function responsesCall(t: { base: string; key: string; model: strin
       headers: { Authorization: `Bearer ${t.key}`, "content-type": "application/json" },
       body: JSON.stringify({ model: t.model, ...body, ...(onDelta ? { stream: true } : {}) }),
     }));
-    if (!r.ok) await fail(r);
+    if (!r.ok) await fail(r, t.model);
     const j = say ? await responsesStream(r, say, signal, onItem) : await r.json();
     noteResponse(t.provider ?? "unknown", t.model, j, r.headers);
     return j;
@@ -574,7 +575,7 @@ export async function openaiCall(t: Target, body: Record<string, unknown>, signa
       // Gemini không nhận stream_options; các hãng khác trả số token ở đoạn cuối khi bật include_usage.
       body: JSON.stringify({ model: t.model, ...b, ...(onDelta ? { stream: true, ...(t.kind === "google" ? {} : { stream_options: { include_usage: true } }) } : {}) }),
     }));
-    if (!r.ok) await fail(r);
+    if (!r.ok) await fail(r, t.model);
     const j = say ? await chatStream(r, say, signal) : await r.json();
     noteResponse(t.provider ?? "unknown", t.model, j, r.headers);
     return j;

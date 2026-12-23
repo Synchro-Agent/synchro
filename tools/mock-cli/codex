@@ -35,6 +35,7 @@ function mcpConfig() {
 //       steered: () => tin nhận qua turn/steer trong lượt này (chỉ app-server) }
 // mock-cli.json models.codex: danh sách của gói (kiểm thử hãng thay model), [] là không đọc được danh sách. Đọc lại mỗi
 // lần: app-server sống qua nhiều lượt mà danh sách của hãng đổi giữa chừng.
+// models.codexServes: model vẫn chạy được dù danh sách đọc về bị cụt.
 function lineup() { return readJ(path.join(__dirname, "mock-cli.json")).models?.codex; }
 async function chatTurn(o, E) {
   let prompt = o.prompt;
@@ -57,7 +58,8 @@ async function chatTurn(o, E) {
   }
   // Như Codex thật: lời từ chối đến như lỗi "sẽ thử lại", Codex kết nối lại tới hết lượt; Synchro phải tự dừng. Model
   // hãng đã gỡ (mock-cli.json models.codex không có nó) cũng bị từ chối bằng đúng câu này.
-  const gone = o.model && lineup() && !lineup().includes(o.model);
+  const serves = readJ(path.join(__dirname, "mock-cli.json")).models?.codexServes ?? lineup();
+  const gone = o.model && serves && !serves.includes(o.model);
   if (gone || prompt.includes("[mock:notinplan]")) {
     E.retry(`The '${o.model ?? "gpt-6.1-sol"}' model is not supported when using Codex with a ChatGPT account.`);
     await C.sleep(60_000);

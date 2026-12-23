@@ -80,6 +80,15 @@ console.log("2a. Hãng thay gần hết đội hình một lúc: khác với gó
   ok(rep["sub-grok/grok-9.1-sol"]?.to === "sub-grok/grok-10-sol"
     && rep["sub-grok/grok-9.1-astra"]?.to === "sub-grok/grok-10-astra", "mỗi model thay bằng bản mới cùng dòng", rep);
   ok(row("sub-grok/grok-9-mini").status === "active", "dòng không có bản mới: chưa phải bằng chứng, chờ hai tuần");
+  // Gói hạ bậc còn lại đúng bản mới nhất của một dòng, nhưng bản đó đã có từ lâu: không phải hãng thay đội hình.
+  const GK = ["grok-4.7", "grok-4.6", "grok-4.5", "grok-4.7-build-fast"];
+  const low = (ids, h) => read(ids, h, "admin-9", true, "sub-grok-x");
+  low(GK.slice(1), 0);
+  low(GK, 1);
+  for (const h of [0, 7, 14, 21, 28]) low(["grok-4.7"], 40 * 24 + h);
+  ok(GK.every((id) => row(`sub-grok-x/${id}`).status === "active"),
+    "gói hạ bậc, chỉ còn bản mới nhất đã bán từ lâu: vẫn giữ, chưa coi là hãng gỡ",
+    GK.map((id) => row(`sub-grok-x/${id}`).status));
 }
 
 console.log("3. Không phải bằng chứng hãng gỡ");

@@ -298,8 +298,13 @@ async function modelNow(r: TaskRow): Promise<{ r: TaskRow; note?: string }> {
   try {
     const m = await movedModel(user, r.model);
     if (!m) return { r };
-    if (!m.to) return { r: { ...r, model: AUTO_MODEL }, note: `Hãng đã gỡ ${m.was}, lần này Tự động chọn model.` };
-    return { r: { ...r, model: m.to }, note: `Hãng đã gỡ ${m.was}, lần này chạy bằng ${m.name}.` };
+    const gone = m.why === "gone";
+    if (!m.to) {
+      return { r: { ...r, model: AUTO_MODEL }, note: gone ? `Hãng đã gỡ ${m.was}, lần này Tự động chọn model.`
+        : `Gói của bạn chưa chạy được ${m.was}, lần này Tự động chọn model.` };
+    }
+    return { r: { ...r, model: m.to }, note: gone ? `Hãng đã gỡ ${m.was}, lần này chạy bằng ${m.name}.`
+      : `Gói của bạn chưa chạy được ${m.was}, lần này chạy bằng ${m.name}.` };
   } catch (e) {
     console.warn("[tasks] chưa kiểm tra được model của việc, chạy như đã đặt:", (e as Error).message);
     return { r };

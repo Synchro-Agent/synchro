@@ -197,7 +197,8 @@ const TS_LOG = [], TS_USED = new Set(), OUTAGE = {};
 // đầu danh sách của hãng (mới nhất trước, như API thật); fail: "all" (mọi lời gọi lỗi 400), "tools" (không gọi công cụ), "effort" (từ chối mức nỗ lực).
 // POST /_debug/remove-model { provider, id } gỡ khỏi danh sách; POST /_debug/reset-models trả mọi danh sách về như lúc khởi động.
 // POST /_debug/list-fault { provider, mode }: danh sách model của hãng hỏng dù model vẫn chạy: "empty" trả rỗng, "half"
-// chỉ trả nửa đầu, "blind" như "half" mà trang của từng model cũng lỗi 503, "down" lỗi 503; bỏ mode thì hết.
+// chỉ trả nửa đầu, "blind" như "half" mà trang của từng model cũng lỗi 503, "down" lỗi 503,
+// "nopage" danh sách đúng nhưng hãng không có trang cho từng model (404 với mọi mã); bỏ mode thì hết.
 // GET …/models/<mã>: một model, 404 khi không có.
 const MODEL_META = {}, LIST_FAULT = {};
 const listed = (prov, all) => {
@@ -834,6 +835,7 @@ async function handler(req, res) {
   const lm = /^\/(anthropic|openai|google|xai|deepseek)(?:\/v1(?:beta)?)?\/models(\/[\w.-]+)?$/.exec(p);
   const lf = lm && LIST_FAULT[lm[1]];
   if (lf === "down" || (lf === "blind" && lm[2])) return send(res, 503, { error: { message: "Service unavailable" } });
+  if (lf === "nopage" && lm[2]) return send(res, 404, { error: { message: "Not Found" } });
   // Một model theo mã, như API của cả bốn hãng.
   if (lm?.[2] && req.method === "GET") {
     const id = lm[2].slice(1);

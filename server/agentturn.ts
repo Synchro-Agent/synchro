@@ -11,7 +11,8 @@ import { agentBlock, apiModelName, planModelName, SUB, subCli } from "./ai/subs"
 import { CODE_AGENT } from "../shared/codemodels";
 import { codeFallback, codeModels } from "./codemodels";
 import { quickCall, usableModels } from "./ai/anymodel";
-import { movedModel, rereadModels } from "./ai/modelnow";
+import { movedModel, MOVES, rereadModels, type Moved } from "./ai/modelnow";
+import type { Refused } from "./modelreg";
 import { enabledSkills, recordUse } from "./skillstore";
 import { skillsPrompt } from "./skillruntime";
 import { exec, sdir } from "./workspace";
@@ -82,9 +83,9 @@ export async function pickAgentModel(user: UserRow, picked: unknown, messages: M
   }
   let swapped: Picked["swapped"];
   // Phiên ghim model mà hãng đã gỡ: chạy bằng model thay nó (ai/modelnow.ts) và báo ở phiên.
-  const moved = chosen && !auto ? await movedModel(user, chosen, { ask }) : null;
+  const moved = chosen && !auto ? await movedModel(user, chosen, ask) : null;
   if (moved?.to) {
-    swapped = { t: "swap", model: moved.to, name: moved.name, plan: "", missing: moved.was, gone: true };
+    swapped = movedSwap(moved, moved.to);
     chosen = moved.to;
   }
   let model = chosen || pickDefault(await catalog(), shownModels());
@@ -108,6 +109,13 @@ export async function pickAgentModel(user: UserRow, picked: unknown, messages: M
   const out = await finishPick(user, model, want);
   return "error" in out ? out : { ...out, ...(auto ? { auto } : {}), ...(swapped ? { swapped } : {}) };
 }
+
+/** Lời báo lượt chạy bằng model thay cho model đã chọn. */
+const movedSwap = (m: Moved, to: string): Extract<AgentEvent, { t: "swap" }> => ({
+  t: "swap", model: to, name: m.name, missing: m.was, plan: m.why === "plan" || m.why === "off" ? planNameOf(to) : "",
+  ...(m.why === "gone" ? { gone: true } : m.why === "cli" ? { behind: true } : {}),
+});
+const planNameOf = (key: string) => { const cli = subCli(key); return cli ? SUB[cli].name : ""; };
 
 /** Kiểm tra quyền, khóa API và hạn mức chi phí của model đã chọn rồi dựng Picked. */
 async function finishPick(user: UserRow, model: string, want: unknown): Promise<Picked | PickErr> {
@@ -323,12 +331,12 @@ export async function runAgentTurn(o: {
       return viaApi(p2);
     };
     // Hãng từ chối đúng model này ngay bước đầu vì không còn nó: đọc lại danh sách rồi chạy lượt bằng model thay nó.
-    const heir = async (refused: boolean): Promise<Picked | null> => {
-      await rereadModels(user, pick.model);
-      const m = await movedModel(user, pick.model, { refused, ask });
-      const p2 = m?.to ? await finishPick(user, m.to, pick.effort) : null;
+    const heir = async (p: Picked, said: Refused): Promise<Picked | null> => {
+      await rereadModels(user, p.model, said);
+      const m = await movedModel(user, pick.model, ask);
+      const p2 = m?.to && m.to !== p.model ? await finishPick(user, m.to, pick.effort) : null;
       if (!m || !p2 || "error" in p2) return null;
-      o.emit({ t: "swap", model: p2.model, name: m.name, plan: "", missing: m.was, gone: true });
+      o.emit(movedSwap(m, p2.model));
       writer = { key: p2.model, name: m.name };
       return p2;
     };
@@ -340,24 +348,24 @@ export async function runAgentTurn(o: {
     const leadCli = team && pick.plan ? subCli(pick.model) : null;
     const block = leadCli ? await agentBlock(leadCli, user.id) : [];
     if (block === "all" || block.includes(splitKey(pick.model).id)) out = await swapLead(block === "all");
-    else if (pick.plan) {
-      try {
-        out = await viaPlan(pick);
-      } catch (e) {
-        // Hãng từ chối trước khi làm gì, không tốn hạn mức; lời từ chối đã được ghi nhớ (ai/subs.ts noteNoAgent).
-        if (!(e instanceof PlanRefused) || o.signal.aborted) throw e;
-        const p2 = e.scope === "model" ? await heir(e.gone) : null;
-        out = p2 ? await viaPlan(p2) : await swapLead(e.scope === "agent", e.message);
-      }
-    } else {
+    else {
       // acted: model đã viết hay gọi công cụ trước khi bị từ chối thì không chạy lại, việc đó sẽ làm hai lần.
       let acted = false;
       const watch = (e: AgentEvent) => { acted ||= e.t === "text" || e.t === "tool"; o.emit(e); };
-      try { out = await viaApi(pick, watch); } catch (e) {
-        const p2 = e instanceof ModelError && e.gone && !acted && !o.signal.aborted ? await heir(true) : null;
-        if (!p2) throw e;
-        out = await viaApi(p2);
-      }
+      // Bản thay thế cũng bị từ chối thì thử bản kế, tối đa left lần nữa.
+      const run = async (p: Picked, left: number): Promise<Awaited<ReturnType<typeof runPlanAgent>>> => {
+        try { return p.plan ? await viaPlan(p) : await viaApi(p, watch); } catch (e) {
+          if (o.signal.aborted || acted) throw e;
+          // Gói từ chối trước khi làm gì, không tốn hạn mức; lời từ chối đã được ghi nhớ (ai/subs.ts noteNoAgent).
+          const refused = e instanceof PlanRefused, one = refused && e.scope === "model";
+          const said = one ? e.said : e instanceof ModelError && e.gone ? "gone" as const : null;
+          const p2 = said && left ? await heir(p, said) : null;
+          if (p2) return run(p2, left - 1);
+          if (!refused) throw e;
+          return swapLead(!one, e.message);
+        }
+      };
+      out = await run(pick, MOVES);
     }
     leadOk = !o.signal.aborted;
     if (out.skills.length) recordUse(user.id, out.skills);

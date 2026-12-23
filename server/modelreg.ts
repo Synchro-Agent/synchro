@@ -17,6 +17,7 @@
 import "server-only";
 import { ADMIN_EMAILS, db, getSetting, setSetting } from "./authstore";
 import { ALL, codeViewOnly, type ProviderKind } from "../shared/catalog";
+import { billsCredit } from "./router";
 import {
   compareModels, familyKey, isFrontier, modelFamily, parseId, successorLine, tierOf, versionCmp, versionText,
   visionUnsupported,
@@ -53,7 +54,11 @@ function table() {
 }
 
 // ---- bộ nhớ đệm dùng chung cho mọi route trong cùng tiến trình (mỗi route của Next được đóng gói riêng)
-const g = globalThis as unknown as { __synchroModelReg?: { ver: number; loaded: number; rows: Map<string, Row> }; __synchroModelJob?: Promise<CheckReport> | null };
+const g = globalThis as unknown as {
+  __synchroModelReg?: { ver: number; loaded: number; rows: Map<string, Row> };
+  __synchroModelJob?: Promise<CheckReport> | null; __synchroModelTests?: Map<string, Promise<boolean>>;
+  __synchroModelRefused?: Map<string, { until: number; said: Refused }>;
+};
 const state = (g.__synchroModelReg ??= { ver: 1, loaded: 0, rows: new Map() });
 const bump = () => { state.ver++; };
 function rows(): Map<string, Row> {
@@ -119,6 +124,7 @@ export function syncListed(provider: string, kind: string, list: Listed[], o: Sy
         continue;
       }
       // Model từng bị gỡ nay hãng đưa lại: dùng lại như trước (đã đạt thử hoặc là nền), không thì thử lại từ đầu.
+      if (old.status === "retired") forgetRefused(key);
       const back = old.status === "retired" ? (old.baseline || json<TestResult | null>(old.test, null)?.ok || o.plan ? "active" : "new") : old.status;
       d.prepare(`UPDATE model_registry SET name = ?, kind = ?, family = ?, tier = ?, created = COALESCE(?, created),
         caps = ?, ctx = COALESCE(?, ctx), max_out = COALESCE(?, max_out), price = COALESCE(?, price),
@@ -153,23 +159,57 @@ export const absentRows = (provider: string, listed: ReadonlySet<string>) => [..
   .filter((r) => r.provider === provider && r.status !== "retired" && !listed.has(r.model_id))
   .map((r) => ({ id: r.model_id, name: r.name, since: r.gone_at }));
 
+/** Danh sách mới nhất của hãng không có model này (chưa chắc đã gỡ). */
+export const absentNow = (key: string) => !!rows().get(key)?.gone_at;
+
+// ---- hãng từ chối một model trong lượt thật: các lượt sau, Tự động và việc nền tránh nó chừng này, để không lượt nào
+// phải gặp lại đúng lời từ chối đó trong lúc sổ chưa kết luận. Hết giờ thì thử lại: hãng có thể đã đưa model trở lại.
+/** gone: hãng nói không còn model này; plan: gói không gồm nó; cli: bản CLI đang cài quá cũ. */
+export type Refused = "gone" | "plan" | "cli";
+const REFUSED_MS = 30 * 60_000;
+const refusals = (g.__synchroModelRefused ??= new Map());
+// Gói: mỗi tài khoản một khác. Khóa API dùng chung: một người bị từ chối thì ai cũng vậy.
+const refusedKey = (uid: string, key: string) => `${key} ${key.startsWith("sub-") ? uid : ""}`;
+export function noteRefused(uid: string, key: string, said: Refused) {
+  if (refusals.size > 2000) refusals.clear();
+  refusals.set(refusedKey(uid, key), { until: Date.now() + REFUSED_MS, said });
+}
+export function refusedNow(uid: string, key: string): Refused | null {
+  const r = refusals.get(refusedKey(uid, key));
+  return r && r.until > Date.now() ? r.said : null;
+}
 /**
- * Model thay cho một model không còn dùng được, trong các model đang có (keys): bản mới nhất cùng dòng, rồi dòng mà
- * hãng nói là thay nó (Hydrogen → Helium). any: cả dòng bị gỡ thì lấy model còn lại, ưu tiên cùng hãng (agy có Gemini,
- * Claude, GPT) rồi cùng hạng.
+ * CLI vừa đổi bản, người dùng (uid) đổi đăng nhập, hay hãng đưa model trở lại danh sách: lời từ chối trước đó không còn
+ * nói gì. what: một nhà cung cấp hay đúng một model.
  */
-export function heirOf(key: string, keys: string[], any: boolean): string | null {
+export function forgetRefused(what: string, uid?: string) {
+  const head = what.includes("/") ? `${what} ` : `${what}/`;
+  for (const k of refusals.keys()) if (k.startsWith(head) && (!uid || k.endsWith(` ${uid}`))) refusals.delete(k);
+}
+
+const RANK = { fast: 0, balanced: 1, strong: 2, frontier: 3 } as Record<string, number>;
+/**
+ * Model thay cho một model không còn dùng được, trong các model đang có (keys), tốt nhất trước: bản mới nhất cùng dòng,
+ * rồi dòng mà hãng nói là thay nó (Hydrogen → Helium). any: cả dòng bị gỡ thì lấy model còn lại, ưu tiên cùng hãng (agy
+ * có Gemini, Claude, GPT) rồi hạng gần nhất, ngang hoặc dưới model cũ trước (hạng cao hơn tốn hạn mức hơn điều người
+ * dùng đã chọn). Không tự chuyển sang model tính tiền ngoài gói: người dùng phải tự chọn nó.
+ */
+export function heirsOf(key: string, keys: string[], any: boolean): string[] {
   const created = (k: string) => rows().get(k)?.created ?? null;
   const id = (k: string) => k.slice(k.indexOf("/") + 1), maker = (k: string) => /^[a-z]+/.exec(id(k))?.[0] ?? "";
   const live = keys.filter((k) => k !== key && id(k) !== "default");
   const of = (family: string) => live.filter((k) => modelFamily(id(k)) === family);
   const same = of(modelFamily(id(key))), next = successorLine(id(key));
   const sib = same.length || !next ? same : of(next);
-  const near = (k: string) => (sib.length ? 0
-    : (maker(k) === maker(key) ? 2 : 0) + (tierText(k) === tierText(key) ? 1 : 0));
-  const pool = sib.length || !any ? sib : live;
-  return [...pool].sort((a, b) => near(b) - near(a) || compareModels(b, a, created))[0] ?? null;
+  const far = (k: string) => {
+    if (sib.length) return 0;
+    const up = RANK[tierText(k)] - RANK[tierText(key)];
+    return (maker(k) === maker(key) ? 0 : 10) + (up > 0 ? 4 + up : -up);
+  };
+  const pool = sib.length || !any ? sib : live.filter((k) => !billsCredit(k));
+  return [...pool].sort((a, b) => far(a) - far(b) || compareModels(b, a, created));
 }
+export const heirOf = (key: string, keys: string[], any: boolean) => heirsOf(key, keys, any)[0] ?? null;
 
 /**
  * Dòng có bản mới (không phải nền) đã dùng được: giữ hai bản mới nhất ở bộ chọn, bản cũ hơn chuyển sang "đã cũ". Tính lại mỗi lần sổ đổi:
@@ -294,6 +334,12 @@ export function withReplacements(keys: string[]): string[] {
 /** Model của nhà cung cấp mà sổ cho dùng, kể cả đời cũ không còn ở bộ chọn. */
 export const activeKeys = (provider: string) => [...rows().values()]
   .filter((r) => r.provider === provider && r.status === "active" && !r.hidden).map((r) => r.key);
+/** Model mới còn chờ thử, chưa ai dùng được; bậc giữa trước (hợp với nhiều việc nhất). provider: chỉ của hãng này. */
+export const pendingKeys = (provider?: string) => [...rows().values()]
+  .filter((r) => (!provider || r.provider === provider) && waiting(r))
+  .sort((a, b) => Math.abs(RANK[a.tier] - 1) - Math.abs(RANK[b.tier] - 1)).map((r) => r.key);
+const waiting = (r: Row) => (r.status === "new" || r.status === "testing") && !r.hidden
+  && !r.provider.startsWith("sub-");
 /** Hãng đã gỡ model này (sổ đã kết luận). */
 export const isRetired = (key: string) => rows().get(key)?.status === "retired";
 /** Tên model trong sổ, kể cả model đã gỡ. */
@@ -491,13 +537,23 @@ async function toolProbe(t: Tgt, L: LL, signal: AbortSignal, effort?: "low"): Pr
 /** byAdmin: quản trị viên bấm "Kiểm tra ngay" / "Thử lại" — chính họ đồng ý tốn vài lần gọi, nên không áp trần mỗi ngày (vẫn áp trần mỗi lượt). */
 async function adoptPending(o: { force?: string[]; byAdmin?: boolean } = {}) {
   const s = autoSettings(), now = Date.now();
-  const due = [...rows().values()].filter((r) => (r.status === "new" || r.status === "testing") && !r.hidden && !r.provider.startsWith("sub-")
+  const due = [...rows().values()].filter((r) => waiting(r)
     && (o.force?.includes(r.key) || (autoFor(r.provider, s) && r.next_test <= now)));
   const passed: string[] = [], failed: string[] = [];
-  const admin = adminIds()[0];
-  const { withUsage } = await import("./usage");
   for (const r of due.slice(0, PER_RUN)) {
     if (testsToday() + 3 > PER_DAY && !o.byAdmin && !o.force?.includes(r.key)) break;
+    (await testOne(r) ? passed : failed).push(r.key);
+  }
+  return { passed, failed };
+}
+// Lượt dò ở nền và lượt chat đang cần ngay một model mới có thể gặp nhau: mỗi model chỉ một lần thử một lúc.
+const tests = (g.__synchroModelTests ??= new Map());
+function testOne(r: Row): Promise<boolean> {
+  const now = tests.get(r.key);
+  if (now) return now;
+  const job = (async () => {
+    const admin = adminIds()[0];
+    const { withUsage } = await import("./usage");
     const { result } = admin ? await withUsage(admin, "test", () => smokeTest(r.key)) : await smokeTest(r.key);
     const attempts = r.attempts + 1, done = Date.now();
     // Lần thử có thể kéo dài vài phút: trong lúc đó quản trị viên có thể đã bấm "Dùng ngay", hoặc hãng đã gỡ model. Chỉ đổi trạng thái khi model
@@ -506,11 +562,35 @@ async function adoptPending(o: { force?: string[]; byAdmin?: boolean } = {}) {
       next_test = ?, notified = CASE WHEN ? AND status IN ('new', 'testing') THEN 0 ELSE notified END WHERE key = ?`)
       .run(JSON.stringify(result), attempts, result.ok ? "active" : "testing", result.ok ? 0 : done + BACKOFF[Math.min(attempts - 1, BACKOFF.length - 1)], result.ok ? 1 : 0, r.key);
     bump();
-    (result.ok ? passed : failed).push(r.key);
     retirePolicy(r.provider);
-  }
-  return { passed, failed };
+    return result.ok;
+  })().finally(() => tests.delete(r.key));
+  tests.set(r.key, job);
+  return job;
 }
+/**
+ * Một lượt đang chờ mà mọi model chạy được đã bị gỡ: thử ngay các model mới này theo thứ tự, trả về model đầu tiên đạt.
+ * Cùng luật với lượt dò: hãng còn bật tự nhận model, tới hạn thử, trong trần mỗi ngày.
+ */
+export async function adoptNow(keys: string[]): Promise<string | null> {
+  if (process.env.SYNCHRO_MODEL_CHECK === "0") return null;
+  const s = autoSettings();
+  for (const k of keys.slice(0, ADOPT_MAX)) {
+    const r = rows().get(k);
+    if (!r || !autoFor(r.provider, s)) continue;
+    if (r.status === "active") return k;
+    if (!waiting(r) || r.next_test > Date.now()) continue;
+    if (testsToday() + 3 > PER_DAY) break;
+    // Lỗi của chính lần thử (mạng, cơ sở dữ liệu) cũng chỉ là chưa đạt: lượt đang chờ còn model khác để thử.
+    const ok = await testOne(r).catch((e: Error) => {
+      console.warn(`[models] thử ${k}:`, e.message);
+      return false;
+    });
+    if (ok) return k;
+  }
+  return null;
+}
+const ADOPT_MAX = 3;
 
 const adminIds = () => (ADMIN_EMAILS.size ? db().prepare(`SELECT id FROM users WHERE email_verified = 1 AND status = 'active' AND email IN (${[...ADMIN_EMAILS].map(() => "?").join(",")})`).all(...ADMIN_EMAILS) as { id: string }[] : []).map((x) => x.id);
 /** Lượt dò có tự đọc danh sách gói bằng đăng nhập của người này không (quản trị viên thêm từ giao diện thì không). */
@@ -659,9 +739,9 @@ function planState(): Record<string, PlanSeen> {
  * Danh sách khác nhau theo từng tài khoản: tài khoản này không có model không có nghĩa là hãng gỡ. Kết luận sớm
  * (ABSENT_*) chỉ khi đăng nhập còn hiệu lực (valid), mọi tài khoản từng thấy model đều đã đọc lại và không còn (chỉ
  * mình tài khoản này từng thấy, hoặc người cuối cùng cũng vừa hết: out), và nó không mất quá nửa danh sách một lúc (gói
- * hạ bậc, CLI đổi cách in) trừ khi chính danh sách đó có bản mới hơn cùng dòng: hãng thay cả đội hình thì gói vẫn đủ
- * dòng, còn gói hạ bậc thì mất hẳn dòng mạnh. Còn lại chờ UNSEEN_MS. Người dùng vẫn chọn được model này nếu gói của
- * chính họ còn: bộ chọn đọc danh sách trực tiếp từ gói của từng người, không theo sổ.
+ * hạ bậc, CLI đổi cách in) trừ khi bản mới hơn cùng dòng vừa xuất hiện trong chính danh sách đó: hãng thay đội hình thì
+ * bản cũ đi khi bản mới tới, còn gói hạ bậc chỉ giữ lại vài model đã có từ lâu. Còn lại chờ UNSEEN_MS. Người dùng vẫn
+ * chọn được model này nếu gói của chính họ còn: bộ chọn đọc danh sách trực tiếp từ gói của từng người, không theo sổ.
  */
 export function syncPlan(provider: string, list: Listed[], o: { by: string; valid: boolean; now?: number }) {
   const now = o.now ?? Date.now(), ids = new Set(list.map((m) => m.id));
@@ -685,7 +765,11 @@ export function syncPlan(provider: string, list: Listed[], o: { by: string; vali
       const who = st.who[id] ?? [], others = who.filter((x) => x !== o.by);
       const last = who.length ? who.length === 1 && who[0] === o.by : !!st.out?.includes(id);
       const heir = many ? heirOf(`${provider}/${id}`, [...ids].map((x) => `${provider}/${x}`), false) : null;
-      const early = last && (!many || (!!heir && compareModels(heir, `${provider}/${id}`) > 0));
+      const isNew = (k: string) => { // Chưa có trong sổ: chính lần đọc này mới thấy.
+        const r = rows().get(k);
+        return !r || (!r.baseline && r.first_seen > (st.miss[id]?.since ?? now) - NEW_DAYS * DAY);
+      };
+      const early = last && (!many || (!!heir && compareModels(heir, `${provider}/${id}`) > 0 && isNew(heir)));
       // Mất quá nửa thì giữ nguyên trí nhớ, để lần đọc sau vẫn nhận ra là mất quá nửa.
       if (others.length && !many) st.who[id] = others;
       const old = st.miss[id]?.by === o.by ? st.miss[id] : null;
