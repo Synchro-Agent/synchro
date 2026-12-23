@@ -401,6 +401,8 @@ for (const theme of THEMES) for (const size of SIZES) {
   const ask = async (text) => {
     await click(`document.querySelector("textarea")`, "composer"); await P("Input.insertText", { text });
     await key("Enter", "Enter", 13);
+    // Nút Dừng hiện sau một nhịp vẽ: chưa chờ lượt bắt đầu thì phép chờ "đã xong" bên dưới đúng ngay từ đầu.
+    await until(`!!document.querySelector("[aria-label='Dừng']")`, 10000, "bắt đầu trả lời " + text);
     await until(`!document.querySelector(".thinking") && !document.querySelector(".art-card.busy") && !document.querySelector(".msg-stop, .stop-btn, [aria-label='Dừng']")`, 90000, "reply " + text);
     await ready(600);
   };
