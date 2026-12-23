@@ -7,12 +7,18 @@ import React from "react";
 import { NAMES, type IconName } from "./phosphor-data";
 import { HoverMorph, Morph } from "./morph";
 import { PhIcon } from "./phicon";
+import { useIconSet } from "./iconset";
 
 type P = { size?: number };
 
 /** Icon tĩnh theo tên trong app. */
 export function Icon({ name, size = 18 }: P & { name: IconName }) {
-  return <PhIcon ph={NAMES[name]} size={size} />;
+  return <PhIcon ph={usePh()(name)} size={size} />;
+}
+/** Tên trong app → tên hình, theo bộ icon của không gian đang vẽ (ui/iconset.ts). */
+function usePh() {
+  const set = useIconSet();
+  return (name: IconName) => set?.names[name] ?? NAMES[name];
 }
 const mk = (name: IconName) => {
   const C = (p: P) => <Icon name={name} {...p} />;
@@ -24,9 +30,12 @@ const A = Object.fromEntries((Object.keys(NAMES) as IconName[]).map((k) => [k, m
 
 /** Icon chuyển êm khi đổi tên (vd. <I.M icon={copied ? "Check" : "Copy"} />): hai nhánh của phép chọn cùng là I.M nên React cập nhật
  *  thay vì dựng lại, icon cũ chuyển sang icon mới (xem ui/morph.tsx). */
-export const M = ({ icon, size = 18 }: P & { icon: IconName }) => <Morph name={NAMES[icon]} size={size} />;
+export const M = ({ icon, size = 18 }: P & { icon: IconName }) => <Morph name={usePh()(icon)} size={size} />;
 /** Icon biến hình khi rê chuột vào mục chứa nó (.nav-item, nút…): icon={[lúc thường, khi rê chuột]}. */
-export const Hover = ({ icon, size = 18 }: P & { icon: [IconName, IconName] }) => <HoverMorph a={NAMES[icon[0]]} b={NAMES[icon[1]]} size={size} />;
+export function Hover({ icon, size = 18 }: P & { icon: [IconName, IconName] }) {
+  const ph = usePh();
+  return <HoverMorph a={ph(icon[0])} b={ph(icon[1])} size={size} />;
+}
 
 export const Plus = A.Plus;
 export const Minus = A.Minus;

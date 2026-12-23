@@ -7,6 +7,8 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as I from "../icons";
+import { IconSetContext } from "../iconset";
+import { LEVITATE_ICONS } from "../levitateicons";
 import { getLang, tf, tr, trc, trs } from "../i18n";
 import { AUTO, seedModels } from "../models";
 import { seedCaps } from "../capsclient";
@@ -655,5 +657,6 @@ export default function CodeSpace({ boot }: { boot: BootData }) {
     document.title = codeSpaceName();
     setReady(true);
   }, [boot]);
-  return ready ? <Space me={boot.user} /> : <div className="cs-root cs-boot" aria-busy />;
+  if (!ready) return <div className="cs-root cs-boot" aria-busy />;
+  return <IconSetContext value={LEVITATE_ICONS}><Space me={boot.user} /></IconSetContext>;
 }
