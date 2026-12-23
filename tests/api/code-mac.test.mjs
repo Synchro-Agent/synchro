@@ -55,8 +55,9 @@ AS.db().prepare(`INSERT INTO desktop_devices
 const SID = "1733300000001", CONV = `code-${SID}`, ROOT = "/Users/demo/du-an";
 const tool = (name, readOnly = false) =>
   ({ name, description: name, input_schema: { type: "object", properties: {} }, readOnly, label: `${name} {path}` });
-const TOOLS = ["fs_read", "fs_list", "fs_search"].map((n) => tool(n, true))
-  .concat(["fs_write", "fs_edit", "fs_delete", "shell_run", "shell_kill", "mac_notes"].map((n) => tool(n)));
+const TOOLS = ["fs_read", "fs_list", "fs_search", "xcode_info"].map((n) => tool(n, true))
+  .concat(["fs_write", "fs_edit", "fs_delete", "shell_run", "shell_kill", "mac_notes",
+    "xcode_build", "xcode_run", "xcode_test"].map((n) => tool(n)));
 const asked = [];
 const online = (o = {}) => {
   live.devices = [{ id: "dk1", since: 1, remote: false, ...o.live }];
@@ -121,6 +122,13 @@ try {
   ok(events.some((e) => /Đang chờ bạn duyệt trên MacBook Air: Chạy lệnh/.test(e.text ?? "")), "báo đang chờ duyệt", events);
   ok(o.output.startsWith("$ npm test"), "nhật ký có câu lệnh", o);
   live.wait = "";
+  live.reply = () => ({ ok: true, content: "Lỗi (1):\n- Mau/ContentView.swift:10:30 sai", isError: true });
+  o = await run("xcode_build", { scheme: "Mau" });
+  env = live.calls.at(-1);
+  ok(env.tool === "xcode_build" && env.input.scheme === "Mau" && env.conv === CONV,
+    "dựng bằng Xcode đi thẳng tới máy", env);
+  ok(o.is_error && /10:30/.test(o.content), "lỗi dựng về tới model kèm tệp và dòng", o);
+  live.reply = () => ({ ok: true, content: "xong" });
   await run("read_file", { path: "src/a.ts", offset: 5 });
   env = live.calls.at(-1);
   ok(env.tool === "fs_read" && env.input.path === `${ROOT}/src/a.ts` && env.input.offset === 5, "đường dẫn theo phiên", env);
@@ -157,6 +165,7 @@ try {
   const sys = C.macSystem(mac, { cloud: false, extra: "QUY TẮC", skills: "" });
   ok(sys.includes(ROOT) && sys.includes("QUY TẮC") && !/container Debian/.test(sys), "lời nhắc nói đúng máy thật");
   ok(sys.split("</tree>").length === 2, "tên tệp không đóng được khối dữ liệu", sys.slice(0, 900));
+  ok(/xcode_build/.test(sys), "máy có công cụ Xcode: lời nhắc nói dùng nó thay xcodebuild");
   ok(!sys.includes("browser_"), "tài khoản không có workspace: không nhắc trình duyệt đám mây");
   CS.deleteSession(u.id, Number(SID));
   ok(F.deviceOfConv(u.id, CONV) === null, "xóa phiên là xóa kết nối thư mục trên máy chủ");

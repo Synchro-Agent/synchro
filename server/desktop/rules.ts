@@ -31,6 +31,10 @@ const SHELL = [
   "  đã thêm, và xóa vĩnh viễn ở chỗ khác luôn chờ người dùng duyệt.",
   "- Lệnh chạy lâu: shell_run trả \"đang chạy\" kèm tab, đọc tiếp bằng shell_read; dừng bằng shell_kill.",
 ];
+const XCODE = [
+  "- Dự án Xcode, gói Swift: xcode_info xem scheme và nơi chạy; xcode_build, xcode_test, xcode_run thay cho gõ",
+  "  xcodebuild. Lỗi trả về theo tệp:dòng:cột: sửa đúng chỗ rồi dựng lại cho tới khi hết lỗi mới báo xong.",
+];
 const APPS = [
   "- Ứng dụng: ưu tiên app_ui hoặc applescript_run (đáng tin hơn), computer (chụp màn hình, click, gõ) là cách cuối.",
 ];
@@ -77,6 +81,7 @@ export function DESKTOP_RULES(d: DeskRulesIn): string {
     ...(d.changes ? [d.changes] : []),
     ...FILES,
     ...(has("shell_") ? SHELL : []),
+    ...(has("xcode_build") ? XCODE : []),
     ...(has("computer") || has("app_ui") || has("applescript") ? APPS : []),
     ...(has("mac_") ? MACAPPS : []),
     ...ALWAYS,

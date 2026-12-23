@@ -97,6 +97,10 @@ const STEP_EN: Record<string, string> = {
   "dừng chương trình trong Terminal": "Stopping the program in the Terminal",
   "đổi tên, di chuyển tệp": "Renaming, moving files",
   "chuyển vào Thùng rác": "Moving to the Trash",
+  "xem dự án Xcode": "Viewing the Xcode project",
+  "dựng bằng Xcode": "Building with Xcode",
+  "chạy bằng Xcode": "Running with Xcode",
+  "kiểm thử bằng Xcode": "Testing with Xcode",
 };
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const STEP_RE = new RegExp(`^Đang (${Object.keys(STEP_EN).map(esc).join("|")})(.*) · ([^·]+)$`);
