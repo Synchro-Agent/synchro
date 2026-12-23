@@ -55,7 +55,9 @@ function read(k: string): unknown {
     const s = ls.get("p:" + k);
     if (s !== null) v = JSON.parse(s);
   } catch {}
-  cache.set(k, v);
+  // Chưa có mặc định (readPref chạy trước usePref đầu tiên, vd. warmping.ts): không nhớ "chưa có gì", nếu không
+  // usePref sau đó đọc ra undefined thay cho mặc định và mục Bộ nhớ trong menu + mất dấu tích.
+  if (v !== undefined) cache.set(k, v);
   return v;
 }
 
