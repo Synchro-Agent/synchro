@@ -89,6 +89,26 @@ export const SIM_EN: Record<string, string> = {
   "Không lưu được đoạn quay.": "Couldn't save the recording.",
   "Tệp này không còn.": "This file is gone.",
   "Đã dừng.": "Stopped.",
+  "Bản Xcode này chưa cho xem trực tiếp, nên màn hình hiện bằng ảnh chụp và chậm hơn.":
+    "This Xcode version doesn't allow a live view yet, so the screen is shown as screenshots and is slower.",
+  "Chưa xóa được chữ trên máy này.": "Couldn't delete text on this device.",
+  "Bản Xcode này không cho bấm nút ấy từ Synchro. Mở cửa sổ máy giả lập của Xcode để bấm.":
+    "This Xcode version doesn't let Synchro press that button. Open Xcode's simulator window to press it.",
+  "Máy giả lập vừa tắt.": "The simulator just shut down.",
+  "Máy giả lập vừa ngắt kết nối.": "The connection to the simulator just dropped.",
+  "Người dùng đang cầm máy giả lập. Chờ được trả máy…": "You have the simulator. Waiting for you to hand it back…",
+  "Mở app": "Open an app",
+  "Chạm": "Tap",
+  "Vuốt": "Swipe",
+  "Gõ chữ": "Type",
+  "Bấm nút": "Press a button",
+  "Đổi giao diện": "Change the appearance",
+  "Về màn hình chính": "Go to the Home Screen",
+  "Tăng âm lượng": "Volume up",
+  "Giảm âm lượng": "Volume down",
+  "Bấm nút tác vụ": "Press the Action button",
+  "Xem các app đang mở": "Show open apps",
+  "Lắc máy": "Shake",
   "Máy giả lập": "Simulator",
   "Xem danh sách máy giả lập": "See the list of simulators",
 };
@@ -120,6 +140,8 @@ const DO: [RegExp, (d: string) => string][] = [
 ];
 export const SIM_RULES: [RegExp, (m: RegExpMatchArray) => string][] = [
   ...DO.map(([re, f]): [RegExp, (m: RegExpMatchArray) => string] => [re, (m) => f(m[1])]),
+  [/^Chạm "(.+)" trên (.+)\?$/, (m) => `Tap "${m[1]}" on ${m[2]}?`],
+  [/^Chạm (?!vào )(.+)$/, (m) => `Tap ${m[1]}`],
   [/^Mở (.+) trên (.+)\?$/, (m) => `Open ${m[1]} on ${m[2]}?`],
   [/^Đọc nhật ký (.+) trên (.+)$/, (m) => `Read the log of ${m[1]} on ${m[2]}`],
   [/^Điểm (\(.+\)) nằm ngoài màn hình (.+)\.$/, (m) => `Point ${m[1]} is outside the ${m[2]} screen.`],

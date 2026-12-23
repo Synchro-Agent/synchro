@@ -8,7 +8,8 @@
 
 static const uint8_t START[4] = {0, 0, 0, 1};
 
-/// Mẫu AVCC (độ dài đứng trước) → Annex B (mã bắt đầu đứng trước); khung khóa kèm SPS, PPS để đầu xem vào giữa chừng được.
+/// Mẫu AVCC (độ dài đứng trước) → Annex B (mã bắt đầu đứng trước). Khung khóa kèm SPS, PPS để vào giữa chừng cũng
+/// xem được.
 static NSData *annexB(CMSampleBufferRef sb, BOOL key) {
   CMBlockBufferRef block = CMSampleBufferGetDataBuffer(sb);
   if (!block) return nil;

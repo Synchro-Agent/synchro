@@ -1,6 +1,6 @@
 // Đầu ra của synchro-sim trên stdout: từng gói [độ dài u32 BE][loại u8][nội dung]. Loại 1 là JSON, 2 là khung hình (đầu
-// 28 byte rồi tới dữ liệu nén), 3 là ảnh chụp ([mã yêu cầu u32 BE][ảnh]). Đầu vào là JSON từng dòng trên stdin. Không mở
-// cổng mạng nào: chỉ tiến trình đã tạo ra nó đọc được màn hình và gửi được chạm.
+// 28 byte rồi tới dữ liệu nén), 3 là ảnh chụp ([mã yêu cầu u32 BE][ảnh]). Đầu vào là JSON từng dòng trên stdin. Không
+// mở cổng mạng nào: chỉ tiến trình đã tạo ra nó đọc được màn hình và gửi được chạm.
 #import "Wire.h"
 #import <sys/uio.h>
 #import <unistd.h>

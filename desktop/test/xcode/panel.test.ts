@@ -9,6 +9,8 @@ import { chromium, type Page } from "playwright-core";
 import type { ComposeRequest } from "../../../shared/desktop/webapi";
 import type { PanelSpec, ShellHooks } from "../../src/contracts";
 import { registerXcode } from "../../src/xcode";
+import { Hands } from "../../src/xcode/hands";
+import { Live } from "../../src/xcode/live";
 import { run } from "../../src/xcode/run";
 import { Xcode } from "../../src/xcode/service";
 import { Sims } from "../../src/xcode/sim";
@@ -22,6 +24,8 @@ const SHOTS = process.env.XCODE_SHOTS;
 const btn = (p: Page, name: string | RegExp) => p.getByRole("button", { name, exact: true });
 const simsOf = (t: TestCore, x: Xcode) => new Sims({ x, run, env: () => t.core.env(), xcode: () => x.now(),
   cache: path.join(t.dir, "cache"), source: SOURCE, idb: async () => null });
+const partsOf = (t: TestCore, x: Xcode) => ({ x, sims: simsOf(t, x), hands: new Hands(),
+  live: new Live({ bin: "", xcode: () => x.now() }) });
 const until = async (f: () => boolean, ms = 15_000) => {
   for (const end = Date.now() + ms; !f(); await new Promise((r) => setTimeout(r, 30)))
     if (Date.now() > end) throw new Error("chờ quá lâu");
@@ -45,7 +49,7 @@ test("khung Xcode: thiếu Xcode, dựng hỏng, sửa lỗi, dừng, cảnh bá
   const view = registerXcode({ lang: () => "vi", mainWindow: () => null, web: () => null, ipc: rig.ipc(),
     panels: { register: (p: PanelSpec) => { spec = p; }, open: (...a: unknown[]) => void opened.push(a),
       close: () => {} },
-    compose: (c: ComposeRequest) => void sent.push(c) } as unknown as ShellHooks, t.core, { x, sims: simsOf(t, x) });
+    compose: (c: ComposeRequest) => void sent.push(c) } as unknown as ShellHooks, t.core, partsOf(t, x));
   let told = 0;
   t.core.onState(() => told++);
   await rig.serve();
@@ -194,12 +198,13 @@ test("thẻ Thiết bị: xem, chạm, vuốt, gõ, nút, quay, vẽ rồi gửi
     roots: (c) => t.core.grants.views(c).map((g) => ({ root: g.root, mode: g.mode })), deny: t.core.deny,
     memo: path.join(t.dir, "xcode.json"), cache: path.join(t.dir, "cache"), halt: () => t.core.pause.signal(),
     xcode: { places: [f.dev], select: f.select }, releaseSim: () => {} });
-  const sims = simsOf(t, x);
+  const parts = partsOf(t, x);
+  const { sims } = parts;
   const rig = new PanelRig("simulator", CHAT);
   const sent: ComposeRequest[] = [];
   registerXcode({ lang: () => "vi", mainWindow: () => null, web: () => null, ipc: rig.ipc(),
     panels: { register: () => {}, open: () => {}, close: () => {} },
-    compose: (c: ComposeRequest) => void sent.push(c) } as unknown as ShellHooks, t.core, { x, sims });
+    compose: (c: ComposeRequest) => void sent.push(c) } as unknown as ShellHooks, t.core, parts);
   await rig.serve();
   const chrome = await chromium.launch({ executablePath: CHROME, headless: true });
   const ready = (p: Page) => p.locator(".dv-screen").waitFor();

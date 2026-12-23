@@ -69,6 +69,13 @@ else
   echo "• chưa có native/helper/build.sh: dựng không kèm trình trợ giúp computer use"
 fi
 
+# Đường sống tới máy giả lập: build.sh để bản của từng kiến trúc ở build/<arch>/; lần cuối dựng lại cho máy này vì app
+# dev và kiểm thử dùng build/synchro-sim.
+for a in $ARCHS; do
+  ARCH="$a" native/sim/build.sh
+done
+native/sim/build.sh
+
 node scripts/bundle.mjs --prod
 
 # Bỏ kết quả của lần dựng trước (electron-builder không tự dọn): mọi bước kiểm sau đây chỉ xét đúng bản của lần này.

@@ -1,5 +1,5 @@
-// Đọc cây giao diện qua cầu trợ năng có sẵn của macOS (thứ Accessibility Inspector dùng cho máy giả lập). Mỗi thuộc tính
-// là một lượt hỏi sang máy nên chỉ hỏi những gì model cần, có giới hạn số phần tử và thời gian: app đang bận thì trả
+// Đọc cây giao diện qua cầu trợ năng có sẵn của macOS (thứ Accessibility Inspector dùng cho máy giả lập). Mỗi thuộc
+// tính là một lượt hỏi sang máy nên chỉ hỏi những gì model cần, có giới hạn số phần tử và thời gian: app đang bận thì trả
 // phần đã đọc được chứ không treo.
 #import "Tree.h"
 #import <AppKit/AppKit.h>
@@ -23,10 +23,12 @@ static NSString *const TOKEN = @"synchro";
          "AccessibilityPlatformTranslation", RTLD_NOW);
   Class c = NSClassFromString(@"AXPTranslator");
   if (![c respondsToSelector:@selector(sharedInstance)]
-      || ![d respondsToSelector:@selector(sendAccessibilityRequestAsync:completionQueue:completionHandler:)]) return self;
+      || ![d respondsToSelector:@selector(sendAccessibilityRequestAsync:completionQueue:completionHandler:)])
+    return self;
   _ax = [(Class)c sharedInstance];
   for (NSString *s in @[@"setBridgeTokenDelegate:", @"setSupportsDelegateTokens:", @"setAccessibilityEnabled:",
-                        @"frontmostApplicationWithDisplayId:bridgeDelegateToken:", @"macPlatformElementFromTranslation:"])
+                        @"frontmostApplicationWithDisplayId:bridgeDelegateToken:",
+                        @"macPlatformElementFromTranslation:"])
     if (![_ax respondsToSelector:NSSelectorFromString(s)]) return self;
   _ax.bridgeTokenDelegate = self;
   _ax.supportsDelegateTokens = YES;
@@ -57,7 +59,9 @@ static NSString *const TOKEN = @"synchro";
 - (id)accessibilityTranslationRootParentWithToken:(__unused NSString *)t { return nil; }
 
 static void own(id el) {
-  if ([el respondsToSelector:@selector(translation)]) [[el performSelector:@selector(translation)] setBridgeDelegateToken:TOKEN];
+  if (![el respondsToSelector:@selector(translation)]) return;
+  AXTranslation *t = [el performSelector:@selector(translation)];
+  t.bridgeDelegateToken = TOKEN;
 }
 static NSString *text(id v) {
   if ([v isKindOfClass:NSAttributedString.class]) v = [(NSAttributedString *)v string];

@@ -9,10 +9,15 @@ import { isCodeKey } from "../chatkeys";
 import type { ShellHooks } from "../contracts";
 import type { Phone } from "./device";
 import type { SimDevice } from "./dest";
+import type { Body } from "./body";
 import type { DriverState } from "./driver";
 import type { XcodeEnv } from "./env";
+import type { Hands } from "./hands";
+import type { Live } from "./live";
 import type { Xcode } from "./service";
 import { type Button, type Look, type Point, type Sims, type Size, shown } from "./sim";
+import { BUTTONS } from "./simtools";
+import { Stream } from "./stream";
 
 export type SimView = {
   list: SimDevice[];
@@ -36,8 +41,10 @@ const point = (v: unknown): Point => {
 // Ảnh khung hình của người dùng vẽ lên: PNG tối đa 20 MB.
 const PNG = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/;
 
-export function registerSims(h: ShellHooks, core: Core, x: Xcode, s: Sims, key: (p: unknown) => string,
-  openViewer: (env: XcodeEnv, udid: string) => Promise<void>) {
+export type SimParts = { x: Xcode; sims: Sims; live: Live; hands: Hands };
+
+export function registerSims(h: ShellHooks, core: Core, { x, sims: s, live, hands }: SimParts,
+  key: (p: unknown) => string, openViewer: (env: XcodeEnv, udid: string) => Promise<void>) {
   const V = ["simulator"];
   s.onChange((udid) => h.ipc.send("simulator", "sim:changed", { udid }));
   // Tạm dừng, khóa máy: đoạn đang quay phải được đóng lại cho xem được; trình điều khiển giữ nguyên để lần sau nhanh.
@@ -77,6 +84,28 @@ export function registerSims(h: ShellHooks, core: Core, x: Xcode, s: Sims, key: 
     else await s.shutdown(d.udid);
     return view(p);
   });
+  // Hình chạy liên tục, chạm và phím: một cổng riêng cho mỗi lần xem (kiểu tin ở stream.ts).
+  h.ipc.onPort("sim:live", V, (port, p) => {
+    let open: Stream | null = null;
+    let shut = false;
+    const early: unknown[] = [];
+    port.on("message", (e) => (open ? open.hear(e.data) : early.push(e.data)));
+    port.on("close", () => {
+      shut = true;
+      open?.close();
+    });
+    port.start();
+    device(p).then((d) => {
+      if (shut) return;
+      open = new Stream(live, s, hands, d, (m) => port.postMessage(m));
+      for (const m of early) open.hear(m);
+    }, (e: Error) => {
+      if (!shut) port.postMessage({ t: "error", text: e.message });
+    });
+  });
+  h.ipc.handle("sim:body", V, async (p): Promise<Body> => s.body(await device(p)));
+  // Trả máy cho model sau khi người dùng đã cầm.
+  h.ipc.handle("sim:back", V, async (p) => hands.back((await device(p)).udid));
   // Khung hình: chỉ trả ảnh khi màn hình khác lần trước, để khung đứng yên thì gần như không tốn gì.
   const sizes = new Map<string, Size>();
   h.ipc.handle("sim:frame", V, async (p): Promise<SimFrame | null> => {
@@ -97,9 +126,10 @@ export function registerSims(h: ShellHooks, core: Core, x: Xcode, s: Sims, key: 
     { submit: obj(p).submit === true, secure: true }));
   h.ipc.handle("sim:button", V, async (p) => {
     const b = obj(p).button;
-    if (b !== "home" && b !== "lock" && b !== "rotate_left" && b !== "rotate_right")
-      throw new Error("Không có nút này.");
-    await s.button(await device(p), b as Button);
+    if (typeof b !== "string" || !(BUTTONS as string[]).includes(b)) throw new Error("Không có nút này.");
+    const d = await device(p);
+    hands.touch(d.udid);
+    await s.button(d, b as Button);
   });
   h.ipc.handle("sim:look", V, async (p) => {
     const { appearance: a, contrast: c, text: size } = obj(p);

@@ -1,28 +1,36 @@
 // Máy giả lập iOS: bật, tắt, xem màn hình, chạm, gõ, xoay, đổi giao diện, mở liên kết, quay phim, đọc nhật ký. Khung
-// Xcode và công cụ của model dùng chung. Xem bằng ảnh chụp của simctl nên không cần cửa sổ máy giả lập nào mở và không
-// cần quyền ghi màn hình; chạm và gõ đi qua trình điều khiển (driver.ts), idb là đường dự phòng khi máy đã có sẵn.
+// Xcode và công cụ của model dùng chung. Không cần cửa sổ máy giả lập nào mở và không cần quyền ghi màn hình. Mọi việc
+// đi đường sống (live.ts) trước; đường ấy không dùng được thì tới simctl và trình điều khiển (driver.ts, chỉ dựng lúc
+// ấy), sau cùng là idb khi máy đã có sẵn.
 import { type ChildProcess, spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseSims, type SimDevice } from "./dest";
-import { Driver, DriverKit, type DriverDeps, type DriverOut, type DriverState } from "./driver";
+import { type Body, readBody } from "./body";
+import { Driver, DriverKit, type DriverDeps, type DriverOut, type DriverState, type Node } from "./driver";
+import { type Live, LiveLost, LiveOff, LiveRefused } from "./live";
 import { reason, type RunOut } from "./run";
 import type { Xcode } from "./service";
+import { toRaw, toSeen } from "./wire";
 
 /** Hướng máy theo UIDeviceOrientation của Apple. */
 export type Orient = "portrait" | "portraitUpsideDown" | "landscapeRight" | "landscapeLeft";
 const ORIENT: Record<Orient, number> = { portrait: 1, portraitUpsideDown: 2, landscapeLeft: 3, landscapeRight: 4 };
 // Góc xoay (theo chiều kim đồng hồ) để ảnh gốc của máy hiện như đang cầm.
 const TURN: Record<Orient, number> = { portrait: 0, landscapeRight: 90, portraitUpsideDown: 180, landscapeLeft: 270 };
+const ORIENTS = Object.keys(TURN) as Orient[];
 export type Size = { w: number; h: number };
 export type Point = { x: number; y: number };
 export type Shot = { jpeg: Buffer; native: Size; turn: number };
-export type Button = "home" | "lock" | "rotate_left" | "rotate_right";
+export type Button = "home" | "lock" | "rotate_left" | "rotate_right" | "volume_up" | "volume_down" | "action"
+  | "switcher" | "shake";
 export type Look = { appearance: string; contrast: string; text: string };
 export type SimsDeps = DriverDeps & {
   x: Xcode;
+  /** Đường sống tới máy; thiếu thì mọi thứ đi đường dự phòng. */
+  live?: Live;
   /** Nơi tạm giữ ảnh chụp. */
   tmp?: string;
   /** idb của máy, nếu người dùng đã cài (tìm trong PATH của họ). */
@@ -34,6 +42,28 @@ export type Recording = { file: string; seconds: number };
 const REC_MAX = 10 * 60_000;
 const SYSTEM_APPS = ["com.apple.mobilesafari", "com.apple.Preferences", "com.apple.mobileslideshow", "com.apple.Maps",
   "com.apple.MobileAddressBook", "com.apple.mobilecal", "com.apple.reminders", "com.apple.shortcuts"];
+
+// Mã HID của nút cứng (trang, mã), đúng như hồ sơ máy của Xcode ghi.
+const HARD: Partial<Record<Button, [number, number]>> = { home: [12, 0x40], lock: [12, 0x30], volume_up: [12, 0xe9],
+  volume_down: [12, 0xea], action: [11, 0x2d] };
+// Đường sống không làm được việc này trên máy này: đi đường dự phòng.
+const MISSING = new Set(["off", "no_touch", "no_keys", "no_button", "no_rotate", "no_tree", "no_paste", "no_shake",
+  "no_answer", "no_picture"]);
+const REFUSED: Record<string, string> = {
+  cancelled: "Người dùng vừa chạm vào máy giữa chừng. Xem lại màn hình rồi làm tiếp.",
+  bad_point: "Điểm chạm nằm ngoài màn hình." };
+// Vai trò trợ năng của macOS → loại phần tử của trình điều khiển, để hai đường cho ra cùng một danh sách.
+const ROLE: Record<string, number> = { AXButton: 9, AXPopUpButton: 9, AXMenuButton: 9, AXStaticText: 48, AXHeading: 48,
+  AXTextField: 49, AXTextArea: 52, AXCheckBox: 40, AXSwitch: 40, AXSlider: 33, AXLink: 42, AXImage: 43, AXCell: 75,
+  AXTabGroup: 22, AXRadioButton: 9 };
+type AxNode = { r: string; s: string; l: string; v: string; i: string; on: boolean; f: Node["f"] };
+type AxTree = { app: string; list: AxNode[]; size: [number, number]; cut: boolean };
+const kind = (n: { r: string; s: string }) => (n.s === "AXSecureTextField" ? 50 : n.s === "AXSearchField" ? 45
+  : n.s === "AXSwitch" ? 40 : ROLE[n.r] ?? 0);
+const NO_FOCUS = "Chưa có ô nhập nào đang chọn trên máy giả lập. Chạm vào ô cần gõ trước.";
+const SECURE = "Đây là ô mật khẩu: người dùng tự gõ trong khung Xcode.";
+export type Tree = { app?: string; list: Node[]; cut?: boolean };
+export type Focus = { kind: "none" | "field" | "secure"; label: string; value: string };
 
 /** Cỡ ảnh JPEG từ đầu tệp, không giải mã. */
 export function jpegSize(b: Buffer): Size {
@@ -73,7 +103,7 @@ export class Sims {
   private kit: DriverKit;
   private drivers = new Map<string, Driver>();
   private orients = new Map<string, Orient>();
-  private scales = new Map<string, number>();
+  private bodies = new Map<string, Body>();
   private shots = new Map<string, Promise<Shot>>();
   private opened = new Map<string, string[]>();
   private recs = new Map<string, { file: string; at: number; child: ChildProcess; end: Promise<void>;
@@ -140,27 +170,63 @@ export class Sims {
     this.emit(udid);
   }
 
+  // ---- Đường sống
+  /** Thử đường sống; null: không có đường ấy lúc này. read: làm lại bằng đường khác không gây hại. */
+  private async direct<T>(udid: string, f: (l: Live) => Promise<T>, read = false): Promise<T | null> {
+    const l = this.d.live;
+    if (!l) return null;
+    try {
+      return await f(l);
+    } catch (e) {
+      const off = e instanceof LiveOff || (e instanceof LiveRefused && MISSING.has(e.code))
+        || (read && e instanceof LiveLost);
+      if (!off && e instanceof LiveRefused)
+        throw new Error(REFUSED[e.code] ?? `Máy giả lập không làm được thao tác này: ${e.code}`, { cause: e });
+      if (!off) throw e;
+      console.warn("[sim] đi đường dự phòng:", e.message);
+      return null;
+    }
+  }
+  private info(udid: string) {
+    return this.direct(udid, async (l) => {
+      await l.open(udid);
+      return l.info(udid);
+    }, true);
+  }
+  /** Góc xoay hình hiện tại, và cỡ gốc theo điểm. */
+  private async stance(d: SimDevice): Promise<{ pt: Size; turn: number }> {
+    const i = await this.info(d.udid);
+    if (i) {
+      const { w, h } = await this.body(d);
+      return { pt: { w, h }, turn: i.turn };
+    }
+    const s = await this.shot(d.udid);
+    return { pt: await this.points(d, s), turn: s.turn };
+  }
+  /** Chờ màn hình thôi thay đổi. */
+  async settle(d: SimDevice) {
+    const r = await this.direct(d.udid, (l) => l.ask(d.udid, { op: "settle", quiet: 300, timeout: 4000 }), true);
+    if (!r) await new Promise((ok) => setTimeout(ok, 600));
+  }
+  /** Dừng cử chỉ hay chữ đang gửi dở. */
+  cancel(udid: string) { this.d.live?.post(udid, { op: "cancel" }); }
+
   // ---- Màn hình
-  /** Số điểm ảnh trên một điểm của loại máy này (đọc từ hồ sơ máy của Xcode). */
-  private async scale(d: SimDevice): Promise<number> {
-    const known = this.scales.get(d.udid);
+  /** Hình dáng của loại máy này (đọc từ hồ sơ máy của Xcode). */
+  async body(d: SimDevice): Promise<Body> {
+    const known = this.bodies.get(d.type);
     if (known) return known;
     const r = await this.d.x.tool("simctl", ["list", "-j", "devicetypes"], { timeout: 30_000 });
     const types = (JSON.parse(r.out) as { devicetypes: { identifier: string; bundlePath: string }[] }).devicetypes;
     const dir = types.find((t) => t.identifier === d.type)?.bundlePath;
-    let n = 0;
-    for (const f of dir ? ["capabilities.plist", "profile.plist"] : []) {
-      const p = await this.d.run("/usr/bin/plutil", ["-convert", "xml1", "-o", "-",
-        path.join(dir!, "Contents/Resources", f)]);
-      n ||= Number(/<key>(?:main-screen-scale|mainScreenScale)<\/key>\s*<(?:integer|real)>([\d.]+)</.exec(p.out)?.[1]);
-    }
-    if (!n) throw new Error(`Không đọc được cỡ màn hình của ${d.name}.`);
-    this.scales.set(d.udid, n);
-    return n;
+    const b = dir ? await readBody(this.d.run, dir) : null;
+    if (!b) throw new Error(`Không đọc được cỡ màn hình của ${d.name}.`);
+    this.bodies.set(d.type, b);
+    return b;
   }
   /** Cỡ màn hình gốc theo điểm. */
   async points(d: SimDevice, s: Shot): Promise<Size> {
-    const k = await this.scale(d);
+    const k = (await this.body(d)).scale;
     return { w: Math.round(s.native.w / k), h: Math.round(s.native.h / k) };
   }
   private async orient(udid: string): Promise<Orient> {
@@ -200,6 +266,12 @@ export class Sims {
   }
   /** Ảnh cho model: đúng hướng, một điểm ảnh là một điểm của máy, nên tọa độ trong ảnh dùng thẳng để chạm. */
   async picture(d: SimDevice): Promise<{ data: string; size: Size }> {
+    const { w, h } = await this.body(d);
+    const live = await this.direct(d.udid, async (l) => {
+      const b = await l.bytes(d.udid, { op: "shot", w, h });
+      return { data: b.toString("base64"), size: jpegSize(b) };
+    }, true);
+    if (live) return live;
     const s = await this.shot(d.udid);
     const pt = await this.points(d, s);
     const [a, b] = [this.temp("jpg"), this.temp("jpg")];
@@ -241,8 +313,8 @@ export class Sims {
       return this.idb(bin, d.udid, idb);
     }
     if (r.error === "no_focus")
-      throw new Error("Chưa có ô nhập nào đang chọn trên máy giả lập. Chạm vào ô cần gõ trước.");
-    if (r.error === "secure") throw new Error("Đây là ô mật khẩu: người dùng tự gõ trong khung Xcode.");
+      throw new Error(NO_FOCUS);
+    if (r.error === "secure") throw new Error(SECURE);
     if (r.error) throw new Error(`Máy giả lập không làm được thao tác này: ${r.error.slice(0, 300)}`);
     return r;
   }
@@ -254,24 +326,32 @@ export class Sims {
   }
   /** Đổi điểm trên màn hình đang hiện sang cả hai hệ tọa độ mà trình điều khiển có thể cần. */
   private async at(d: SimDevice, ...ps: Point[]) {
-    const s = await this.shot(d.udid);
-    const pt = await this.points(d, s);
-    const see = shown(pt, s.turn);
+    const { pt, turn } = await this.stance(d);
+    const see = shown(pt, turn);
     for (const p of ps)
       if (!(p.x >= 0 && p.y >= 0 && p.x <= see.w && p.y <= see.h))
         throw new Error(`Điểm (${p.x}, ${p.y}) nằm ngoài màn hình ${see.w}×${see.h}.`);
-    return { wide: see.w > see.h, native: ps.map((p) => toNative(p, pt, s.turn)) };
+    return { wide: see.w > see.h, native: ps.map((p) => toNative(p, pt, turn)),
+      raw: ps.map((p) => toRaw({ x: p.x / see.w, y: p.y / see.h }, turn)) };
   }
   async tap(d: SimDevice, p: Point, o: { hold?: number; count?: number } = {}) {
-    const { wide, native: [n] } = await this.at(d, p);
+    const { wide, native: [n], raw: [q] } = await this.at(d, p);
     const hold = Math.min(Math.max(o.hold ?? 0, 0), 10);
+    const once = [[0, q.x, q.y], [Math.max(60, hold * 1000), q.x, q.y]];
+    const done = await this.direct(d.udid, async (l) => {
+      for (let i = 0; i < (o.count === 2 ? 2 : 1); i++) await l.ask(d.udid, { op: "gesture", steps: once });
+      return true;
+    });
+    if (done) return;
     const xy = [n.x, n.y].map((v) => String(Math.round(v)));
     await this.act(d, { op: "tap", ...p, nx: n.x, ny: n.y, wide, hold, count: o.count === 2 ? 2 : 1 },
       o.count === 2 ? null : ["tap", ...(hold ? ["--duration", String(hold)] : []), ...xy]);
   }
   async swipe(d: SimDevice, a: Point, b: Point, ms = 300) {
-    const { wide, native: [n, m] } = await this.at(d, a, b);
+    const { wide, native: [n, m], raw: [p, q] } = await this.at(d, a, b);
     const secs = Math.min(Math.max(ms, 50), 5000) / 1000;
+    if (await this.direct(d.udid, (l) => l.ask(d.udid, { op: "gesture",
+      steps: [[0, p.x, p.y], [secs * 1000, q.x, q.y]] }))) return;
     const speed = Math.max(50, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / secs));
     await this.act(d, { op: "swipe", ...a, nx: n.x, ny: n.y, x2: b.x, y2: b.y, nx2: m.x, ny2: m.y, wide, speed },
       ["swipe", "--duration", String(secs), ...[n.x, n.y, m.x, m.y].map((v) => String(Math.round(v)))]);
@@ -282,24 +362,78 @@ export class Sims {
     return [...new Set([...(this.opened.get(udid) ?? []), ...parseApps(r.out), ...SYSTEM_APPS])].slice(0, 60);
   }
   /** secure: chính người dùng gõ trong khung thì được gõ vào ô mật khẩu, model thì không. */
-  async type(d: SimDevice, text: string, o: { submit?: boolean; secure?: boolean } = {}) {
+  async type(d: SimDevice, text: string, o: { submit?: boolean; secure?: boolean; erase?: number } = {}) {
     const all = text + (o.submit ? "\n" : "");
-    if (!all) return;
+    if (!all && !o.erase) return;
+    // Không hỏi được ô nào đang chọn thì không gõ mù: trình điều khiển tự kiểm trước khi gõ.
+    const f = o.secure ? null : await this.focus(d);
+    if (!o.secure) {
+      if (f?.kind === "none") throw new Error(NO_FOCUS);
+      if (f?.kind === "secure") throw new Error(SECURE);
+    }
+    if ((o.secure || f)
+      && await this.direct(d.udid, (l) => l.ask(d.udid, { op: "text", text: all, erase: o.erase ?? 0 }))) return;
+    if (!all) throw new Error("Chưa xóa được chữ trên máy này.");
     await this.act(d, { op: "type", text: all, apps: await this.apps(d.udid), secure: o.secure === true },
       // idb không cho biết ô đang chọn có phải ô mật khẩu không: chỉ dùng khi chính người dùng gõ.
       o.secure ? ["text", all] : null);
   }
-  async tree(d: SimDevice) { return this.act(d, { op: "tree", apps: await this.apps(d.udid) }, null); }
-  canLock() { return this.d.idb?.() ?? Promise.resolve(null); }
+  /** Ô đang nhận phím; null khi không hỏi được máy. */
+  async focus(d: SimDevice): Promise<Focus | null> {
+    const f = await this.direct(d.udid, (l) => l.ask<AxNode>(d.udid, { op: "focus" }), true);
+    if (!f) return null;
+    const k = f.r ? kind(f) : 0;
+    return { kind: k === 50 ? "secure" : k === 49 || k === 52 || k === 45 ? "field" : "none", label: f.l ?? "",
+      value: f.v ?? "" };
+  }
+  /** Nút, chữ, ô nhập đang hiện; tọa độ theo điểm của màn hình đang hiện, như trong ảnh. */
+  async tree(d: SimDevice): Promise<Tree> {
+    const t = await this.direct(d.udid, (l) => l.ask<AxTree>(d.udid, { op: "tree" }), true);
+    if (!t) {
+      const r = await this.act(d, { op: "tree", apps: await this.apps(d.udid) }, null);
+      return { app: r.app, list: r.list ?? [] };
+    }
+    const { pt, turn } = await this.stance(d);
+    // App chỉ chạy dọc trên máy đang nằm ngang: khung của phần tử tính theo màn hình dọc, ảnh thì nằm ngang.
+    const lay = turn % 180 !== 0 && t.size[0] < t.size[1];
+    const see = shown(pt, turn);
+    const fit = (f: Node["f"]): Node["f"] => {
+      if (!lay) return f;
+      const [a, b] = [[f[0], f[1]], [f[0] + f[2], f[1] + f[3]]]
+        .map(([x, y]) => toSeen({ x: x / pt.w, y: y / pt.h }, turn));
+      return [Math.min(a.x, b.x) * see.w, Math.min(a.y, b.y) * see.h, Math.abs(a.x - b.x) * see.w,
+        Math.abs(a.y - b.y) * see.h];
+    };
+    return { app: t.app, cut: t.cut, list: t.list.map((n) => ({ t: kind(n), l: n.l, i: n.i, v: n.v, on: n.on,
+      f: fit(n.f) })) };
+  }
+  canLock() {
+    const l = this.d.live;
+    return l && l.bin() ? Promise.resolve("live") : this.d.idb?.() ?? Promise.resolve(null);
+  }
   async button(d: SimDevice, b: Button) {
+    const hard = HARD[b === "switcher" ? "home" : b];
+    if (hard) {
+      const [page, usage] = hard;
+      const press = (l: Live) => l.ask(d.udid, { op: "button", page, usage, ms: 80 });
+      if (await this.direct(d.udid, async (l) => (b === "switcher" ? press(l).then(() => press(l)) : press(l)))) return;
+    }
     if (b === "home") return void await this.act(d, { op: "home" }, ["button", "HOME"]);
     if (b === "lock") {
-      const bin = await this.canLock();
+      const bin = await this.d.idb?.();
       if (!bin) throw new Error("Xcode không có lệnh khóa máy giả lập. Bấm nút khóa ở cửa sổ máy giả lập của Xcode.");
       return void await this.idb(bin, d.udid, ["button", "LOCK"]);
     }
-    const now = await this.orient(d.udid);
+    if (b === "shake" && await this.direct(d.udid, (l) => l.ask(d.udid, { op: "shake" }))) return;
+    if (b !== "rotate_left" && b !== "rotate_right")
+      throw new Error("Bản Xcode này không cho bấm nút ấy từ Synchro. Mở cửa sổ máy giả lập của Xcode để bấm.");
+    const live = await this.info(d.udid);
+    const now = live ? ORIENTS.find((o) => TURN[o] === live.turn)! : await this.orient(d.udid);
     const next = nextOrient(now, b === "rotate_left" ? "left" : "right", d.name.startsWith("iPad"));
+    if (await this.direct(d.udid, (l) => l.ask(d.udid, { op: "rotate", to: ORIENT[next] }))) {
+      this.orients.set(d.udid, next);
+      return this.emit(d.udid);
+    }
     const r = await this.d.x.tool("devicectl", ["device", "orientation", "set", "--device", d.udid, next, "-q"],
       { timeout: 20_000 });
     if (r.code !== 0) {
@@ -409,7 +543,10 @@ export class Sims {
 
   /** Dừng hết khi đóng app hay tạm dừng: không để lại đoạn quay dở hay tiến trình thừa. */
   async stopAll(o: { drivers: boolean }) {
-    if (o.drivers) for (const v of this.drivers.values()) v.drop();
+    if (o.drivers) {
+      for (const v of this.drivers.values()) v.drop();
+      this.d.live?.stopAll();
+    }
     await Promise.all([...this.recs.keys()].map((u) => this.stopRec(u)
       .catch((e: Error) => console.warn("[sim] dừng quay:", e.message))));
   }

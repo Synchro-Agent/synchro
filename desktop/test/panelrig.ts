@@ -28,7 +28,8 @@ export class PanelRig {
   /** Phần ipc của ShellHooks: giữ hàm đã đăng ký, sự kiện đẩy tới mọi trang đang mở. */
   ipc(): ShellHooks["ipc"] {
     return { handle: (c, _v, f) => void this.handlers.set(c, f),
-      send: (_v, c, p) => void this.push(c, p).catch((e: unknown) => console.warn(String(e))) };
+      send: (_v, c, p) => void this.push(c, p).catch((e: unknown) => console.warn(String(e))),
+      onPort: () => {} };
   }
   push(channel: string, p: unknown) {
     return Promise.all(this.pages.map((x) => x.evaluate(([c, v]) =>

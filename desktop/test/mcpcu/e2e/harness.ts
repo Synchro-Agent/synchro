@@ -140,6 +140,7 @@ const hooks: ShellHooks = {
         return fn(payload);
       });
     },
+    onPort: () => undefined,
     send: (view, channel, payload) => {
       for (const w of BrowserWindow.getAllWindows()) {
         const v = viewOf(w.webContents.getURL());

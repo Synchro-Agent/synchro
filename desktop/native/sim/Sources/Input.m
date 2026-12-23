@@ -1,6 +1,6 @@
 // Đưa thao tác vào máy giả lập đúng đường mà cửa sổ máy giả lập của Xcode dùng: thông điệp chạm và phím gửi thẳng tới
-// máy, không động tới chuột hay cửa sổ nào của máy Mac. Chữ ngoài bảng ASCII (tiếng Việt, biểu tượng cảm xúc) đi qua bảng
-// nhớ tạm của riêng máy giả lập rồi dán; bảng nhớ tạm của máy Mac không bị đụng, của máy giả lập được trả lại như cũ.
+// máy, không động tới chuột hay cửa sổ nào của máy Mac. Chữ ngoài bảng ASCII (tiếng Việt, biểu tượng cảm xúc) đi qua
+// bảng nhớ tạm của riêng máy giả lập rồi dán; bảng nhớ tạm của máy Mac không bị đụng, của máy giả lập được trả lại như cũ.
 #import "Input.h"
 #import <AppKit/AppKit.h>
 #import <dlfcn.h>
@@ -238,7 +238,10 @@ static BOOL readPoints(NSArray *list, NSUInteger from, CGPoint *a, CGPoint *b, B
     return;
   NSError *e = nil;
   mach_port_t port = [_dev lookup:[(id)listener machServiceName] error:&e];
-  if (port == MACH_PORT_NULL) return emitEvent(@"note", @{@"what": @"board", @"message": e.localizedDescription ?: @""});
+  if (port == MACH_PORT_NULL) {
+    emitEvent(@"note", @{@"what": @"board", @"message": e.localizedDescription ?: @""});
+    return;
+  }
   // Bảng riêng của tiến trình này: bảng nhớ tạm của người dùng trên máy Mac không bị đọc hay ghi.
   _board = [NSPasteboard pasteboardWithUniqueName];
   // Hàng đợi riêng cho lời báo: hàng đợi chính có lúc đứng chờ bảng nhớ tạm trả lời.

@@ -7,6 +7,7 @@ import path from "node:path";
 import test from "node:test";
 import { parsePhones } from "../../src/xcode/device";
 import { Driver, DriverKit } from "../../src/xcode/driver";
+import { Hands } from "../../src/xcode/hands";
 import { run } from "../../src/xcode/run";
 import { Xcode } from "../../src/xcode/service";
 import { jpegSize, nextOrient, parseApps, Sims, toNative } from "../../src/xcode/sim";
@@ -32,7 +33,8 @@ async function rig(o: { idb?: string; mode?: "ask" | "auto"; startMs?: number } 
   await x.env();
   const s = new Sims({ x, run, env: () => t.core.env(), xcode: () => x.now(), cache, source: SOURCE,
     idb: async () => o.idb ?? null, startMs: o.startMs });
-  for (const q of simTools(x, s, (c) => t.core.grants.list(c).length > 0)) t.core.registry.register(q);
+  const hands = new Hands();
+  for (const q of simTools(x, s, (c) => t.core.grants.list(c).length > 0, hands)) t.core.registry.register(q);
   const call = (tool: string, input: Record<string, unknown> = {}) =>
     t.core.invoke(env({ tool, conv: CHAT, input }), new AbortController().signal, noop);
   const close = async () => {
@@ -40,7 +42,7 @@ async function rig(o: { idb?: string; mode?: "ask" | "auto"; startMs?: number } 
     await t.close();
   };
   const phone = async () => (await s.list()).find((d) => d.udid === ID)!;
-  return { t, f, x, s, call, close, phone, cache };
+  return { t, f, x, s, hands, call, close, phone, cache };
 }
 
 test("tọa độ: điểm trên màn hình đang hiện về điểm của màn hình gốc, ở mọi hướng cầm", () => {

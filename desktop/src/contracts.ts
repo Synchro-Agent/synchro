@@ -1,6 +1,6 @@
 // Giao diện giữa ba phần của tiến trình chính: shell (cửa sổ, khung, cài đặt, liên kết sâu), agent (cầu nối, quyền,
 // tệp, shell) và mcpcu (MCP cục bộ, computer use, ứng dụng). Đổi tệp này phải qua đề xuất hợp đồng.
-import type { BaseWindow, Rectangle, WebContents, WebContentsView } from "electron";
+import type { BaseWindow, MessagePortMain, Rectangle, WebContents, WebContentsView } from "electron";
 import type { CallEnvelope, DeskImage, DeskPerm, DeskPlugin, DeskToolDef } from "../../shared/desktop/protocol";
 import type { ComposeRequest, DeskStatus, FolderChip, PanelId, PickedFile } from "../../shared/desktop/webapi";
 
@@ -121,6 +121,8 @@ export interface SettingsHost {
 export interface LocalIpc {
   handle(channel: string, views: string[], fn: (payload: unknown) => unknown | Promise<unknown>): void;
   send(view: string, channel: string, payload: unknown): void;
+  // Luồng liên tục: trang mở một cổng riêng, gửi nhận hai chiều tới khi một bên đóng.
+  onPort(channel: string, views: string[], fn: (port: MessagePortMain, payload: unknown) => void): void;
 }
 export interface DeepLinks {
   on(route: "signin" | "chat" | "new" | "mcpb" | "settings", fn: (u: URL) => void | Promise<void>): void;

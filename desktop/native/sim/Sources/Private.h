@@ -1,5 +1,5 @@
-// Khai báo tối thiểu của CoreSimulator và SimulatorKit để trình biên dịch biết kiểu và quyền sở hữu đối tượng. Không liên
-// kết lúc dựng, không kèm tệp nào của Xcode: hai khung này nạp lúc chạy từ chính bản Xcode của người dùng, và mọi chỗ
+// Khai báo tối thiểu của CoreSimulator và SimulatorKit để trình biên dịch biết kiểu và quyền sở hữu đối tượng. Không
+// liên kết lúc dựng, không kèm tệp nào của Xcode: hai khung này nạp lúc chạy từ chính bản Xcode của người dùng, và mọi chỗ
 // gọi đều kiểm respondsToSelector trước, thiếu thì báo cho tiến trình chính để đi đường dự phòng.
 #import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>

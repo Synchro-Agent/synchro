@@ -48,6 +48,11 @@ mac:
       to: MacOS
       filter:
         - synchro-helper
+    # Đường sống tới máy giả lập iOS (desktop/native/sim), dựng theo từng kiến trúc bằng native/sim/build.sh.
+    - from: native/sim/build/${arch}
+      to: MacOS
+      filter:
+        - synchro-sim
   extendInfo:
     NSAppleEventsUsageDescription: Synchro controls the apps you ask it to, after you approve.
     NSMicrophoneUsageDescription: Synchro uses the microphone for voice mode when you turn it on.
