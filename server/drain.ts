@@ -29,7 +29,8 @@ export function drainingResponse(): Response | null {
 
 /**
  * Yêu cầu dài chạy trong chính route (Speech, đổi tệp sang chữ), không phải một lượt có lưu: đang tắt thì từ chối để
- * trình duyệt gửi lại tới bản mới, đang chạy dở thì tính vào số việc phải chờ (longJobs) để không bị cắt giữa chừng.
+ * trình duyệt gửi lại tới bản mới, đang chạy dở thì tính vào số việc phải chờ (longJobs). Chờ tối đa DRAIN_MS: việc dài
+ * hơn (lồng tiếng cả phim) vẫn bị cắt khi đổi bản, vì pm2 dừng tiến trình sau kill_timeout.
  */
 export async function longJob(run: () => Promise<Response>): Promise<Response> {
   if (st.draining) {
@@ -37,7 +38,28 @@ export async function longJob(run: () => Promise<Response>): Promise<Response> {
       { status: 503, headers: { "Retry-After": String(RETRY_AFTER_S), "Cache-Control": "no-store" } });
   }
   st.jobs++;
-  try { return await run(); } finally { st.jobs--; }
+  let open = true;
+  const done = () => { if (open) { open = false; st.jobs--; } };
+  try {
+    const res = await run();
+    // Âm thanh đọc dần tới trình duyệt sau khi route đã trả Response: việc chỉ xong khi thân đã gửi hết (hoặc trình
+    // duyệt bỏ nghe), không phải lúc có Response.
+    if (!res.body) { done(); return res; }
+    return new Response(countBody(res.body, done), res);
+  } catch (e) { done(); throw e; }
+}
+/** Thân trả lời y nguyên, gọi done đúng một lần khi hết, lỗi hoặc bên nhận bỏ dở. */
+function countBody(body: ReadableStream<Uint8Array>, done: () => void) {
+  const rd = body.getReader();
+  return new ReadableStream<Uint8Array>({
+    async pull(c) {
+      try {
+        const r = await rd.read();
+        if (r.done) { done(); c.close(); } else c.enqueue(r.value);
+      } catch (e) { done(); c.error(e); }
+    },
+    cancel(why) { done(); return rd.cancel(why); },
+  });
 }
 export const longJobs = () => st.jobs;
 

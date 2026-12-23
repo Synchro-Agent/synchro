@@ -161,7 +161,39 @@ console.log("Tắt êm khi nhận SIGTERM");
   ok(late.status === 503 && late.headers.get("retry-after") === "5" && !ran, "đang tắt: yêu cầu dài mới nhận 503 + Retry-After, không chạy");
   ok(exitCode === null, "chưa thoát khi yêu cầu dài đang chạy dở");
   finish();
-  ok((await inFlight).status === 200 && (await p).left === 0 && exitCode === 0, "yêu cầu dài xong rồi mới thoát");
+  const done = await inFlight;
+  ok(done.status === 200 && (await done.json()).ok && (await p).left === 0 && exitCode === 0,
+    "yêu cầu dài xong rồi mới thoát");
+}
+{
+  // Âm thanh phát dần: Response có ngay, thân còn chảy. Đổi bản giữa chừng không được cắt tiếng đang đọc.
+  D.resetDrainForTest();
+  let c, exitCode = null, dropped = null;
+  const audio = () => new Response(new ReadableStream({ start(x) { c = x; }, cancel(why) { dropped = why; } }),
+    { status: 206, headers: { "content-type": "audio/mpeg" } });
+  const res = await D.longJob(async () => audio());
+  c.enqueue(new Uint8Array([1, 2]));
+  const rd = res.body.getReader();
+  const first = await rd.read();
+  ok(res.status === 206 && res.headers.get("content-type") === "audio/mpeg" && first.value.length === 2
+    && D.longJobs() === 1, "đang phát: vẫn là một việc đang chạy, trạng thái và tiêu đề giữ nguyên", D.longJobs());
+  const p = D.shutdown({ busy: D.longJobs, timeoutMs: 2000, pollMs: 10, graceMs: 0, log: () => {},
+    exit: (x) => { exitCode = x; } });
+  await sleep(60);
+  ok(exitCode === null, "tắt giữa lúc đang phát: chờ, không cắt");
+  c.enqueue(new Uint8Array([3])); c.close();
+  const last = await rd.read(), end = await rd.read();
+  ok(last.value[0] === 3 && end.done && (await p).left === 0 && exitCode === 0, "phát hết rồi mới thoát");
+  D.resetDrainForTest();
+  const left = await D.longJob(async () => audio());
+  await left.body.cancel("đóng trang");
+  ok(D.longJobs() === 0 && dropped === "đóng trang", "người nghe đóng trang: thôi tính, dừng luôn nguồn phát");
+  const broken = await D.longJob(async () => audio());
+  c.error(new Error("đứt mạng"));
+  const err = await broken.arrayBuffer().catch((e) => e.message);
+  ok(err === "đứt mạng" && D.longJobs() === 0, "nguồn phát lỗi: báo đúng lỗi, thôi tính", err);
+  await D.longJob(async () => new Response(null, { status: 204 }));
+  ok(D.longJobs() === 0, "trả lời không có thân: xong ngay");
 }
 {
   D.resetDrainForTest();
