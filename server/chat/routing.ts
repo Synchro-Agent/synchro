@@ -34,7 +34,7 @@ import { dirCats } from "../claudedir";
 import { embeddingsConfigured, nearestSkills } from "../vecstore";
 import { convUntrusted, deskTainted, markDeskTaint } from "../convtrust";
 import { CODE_RULES, runCodeTool, runner } from "../coderun";
-import { outputByName, type OutFile } from "../outputs";
+import type { OutFile } from "../outputs";
 import { anthropicWebSearch } from "../../shared/modelrules";
 import { untested } from "../modelreg";
 import { chatOnce, HttpErr, vendorSay, toAnthropic, toOpenAI, toResponses, withPages } from "../llmcall";
@@ -83,7 +83,7 @@ import {
   type Lib, askedMore, execute, reply, toolLoop, type Exec, connTools, PLAN_TOOL, announceOffline, bridgeCall,
   connProxy,
   CONN_CALL, live, keepImages, sayOut, deckGate, holdAnswer, settleGate, withTurnArts, usedLibs, GEMINI_WEB_TOOL,
-  gapAsk, gapOf,
+  closeClaim, gapAsk, gapOf, hadBefore,
   WEB_DESC, mockAdapter, anthropicAdapter, citeOf, responsesAdapter, openaiAdapter, healPatch, isAbort, patchHealAsk,
   patchHealMerge, priorArts, taintDesk, hasAttachedFiles, designGate, designState,
 } from "./tools";
@@ -1034,7 +1034,7 @@ async function chatTurn(
         }
         return res;
       };
-      type J = { text?: unknown; denied?: string[]; error?: unknown; cancelled?: boolean };
+      type J = { text?: unknown; denied?: string[]; error?: unknown; cancelled?: boolean; cut?: boolean };
       let hist = turnMsgs as unknown[];
       let r = await tryOnce(hist);
       // Đường nhanh không đủ: model báo cần công cụ (dấu NEED_TOOLS hay lời "không có công cụ"), hoặc CLI lỗi (kể cả
@@ -1046,13 +1046,20 @@ async function chatTurn(
         && !x?.outs.length && !x?.turnArts?.length && !x?.held && x?.claim === undefined;
       // Đường nhanh không có công cụ: nói đã tạo tệp thì chắc chắn là không có, chạy lại ở lượt đầy đủ.
       const looseGap = (v: typeof r) => deliveryGap(String((v.json as J).text ?? ""), {
-        outs: natOuts, attached: attachedNames(messages), had: (n) => !!outputByName(c.user.id, n),
+        outs: natOuts, attached: attachedNames(messages), had: hadBefore(c.user.id, messages),
       });
       const needFull = () => fast && !turnSignal()?.aborted
-        && ((r.status === 200 && (fastNeedsTools(String((r.json as J).text ?? "")) || blank(r)
-          || !!looseGap(r)?.files))
+        && ((r.status === 200 && (fastNeedsTools(String((r.json as J).text ?? "")) || blank(r)))
           || (r.status >= 500 && r.status !== 504 && !(r.json as { noRetry?: boolean }).noRetry));
       if (needFull()) { deltaStep(); return chatTurn({ ...body, noFast: true }, c, scope, o); }
+      if (fast && r.status === 200 && !turnSignal()?.aborted && looseGap(r)?.files) {
+        deltaStep();
+        const full = await chatTurn({ ...body, noFast: true }, c, scope, o);
+        const j = full.status === 200 ? (await full.clone().json()) as J : null;
+        // Lượt đầy đủ hỏng hay bị Dừng: câu trả lời đường nhanh đã viết xong vẫn tới người dùng, kèm lời báo thiếu tệp.
+        if (j && !j.cancelled) return full;
+        return Response.json({ ...(r.json as Record<string, unknown>), gap: looseGap(r) });
+      }
       // good: câu trả lời tốt gần nhất — lượt nhắc / tin nhắn thêm sau đó có lỗi thì vẫn giữ phần đã trả lời.
       let good: typeof r | null = null;
       // Lượt của CLI xong mà còn tin nhắn thêm chưa đọc: làm tiếp ngay trong cùng phiên của CLI (không chờ lượt sau). Gói mới báo
@@ -1079,7 +1086,7 @@ async function chatTurn(
         let next: string | unknown[], dn: string | null = null;
         if (more.length) {
           // Phần đã viết vào nhật ký trước, rồi mới tới tin của người dùng: khung chat hiện đúng thứ tự.
-          if (healing === null && x?.held?.text !== said) sayOut(x, said);
+          if (healing === null && x?.held?.text !== said) sayOut(x, closeClaim(x, said));
           for (const t of more) progress("steer", t);
           next = followupFor(more, hist, !!steer?.replay());
         }
@@ -1093,7 +1100,6 @@ async function chatTurn(
         else if (!emptied && blank(r)) { emptied = true; next = EMPTY_NUDGE; }
         else if (x && !x.held && (miss = gapAsk(x, said))) {
           if (miss.open) joining = said;
-          else x.claim = said;
           next = miss.note;
         }
         // Bộ slide trong câu trả lời: Synchro tự kiểm bản cuối (tràn khung 1280×720, đánh số lệch), có lỗi thì CLI sửa trước khi giao (một lần mỗi lượt).
@@ -1112,7 +1118,7 @@ async function chatTurn(
         }
         else break;
         if (more.length) asks++; else gates++;
-        if (!more.length && healing === null && joining === null && x?.claim !== said && x?.held?.text !== said) {
+        if (!more.length && healing === null && joining === null && x?.claim?.text !== said && x?.held?.text !== said) {
           sayOut(x, said);
         }
         hist = [...hist, { role: "assistant", content: said }, { role: "user", content: next }];
@@ -1153,6 +1159,12 @@ async function chatTurn(
         // Tin nhắn thêm trong lúc đi đường nhanh mà cần công cụ: chạy lượt đầy đủ với cả tin nhắn đó.
         if (needFull()) { deltaStep(); return chatTurn({ ...body, messages: hist, noFast: true }, c, scope, o); }
       }
+      if (r.status !== 200 && good && x?.claim !== undefined) {
+        // Lời nhắc ẩn về tệp hỏng (hết hạn mức, CLI lỗi): câu trả lời đã viết xong trước đó là câu người dùng nhận, kèm
+        // lời báo thiếu tệp. Trả lỗi thì Tự động đổi model rồi trả lời lại từ đầu một câu đã xong.
+        console.warn(`[delivery] lời nhắc về tệp hỏng (${r.status}), giao câu trả lời đã có`);
+        r = { status: 200, json: { ...(good.json as Record<string, unknown>), text: settleGate(x, "", true) } };
+      }
       if (r.status !== 200 && good && r.status !== 499) {
         // Lượt sửa theo lời nhắc <auto_check> lỗi: câu trả lời tốt gần nhất chính là câu đang giữ, giao nguyên câu đó.
         const g = good.json as J, gt = String(g.text ?? "").trim();
@@ -1173,7 +1185,8 @@ async function chatTurn(
       const sources = webs.size ? { webSources: [...webs.values()] } : {};
       if (!am && typeof (r.json as J).text === "string") r = { ...r, json: { ...(r.json as Record<string, unknown>), text: scrubServerPaths(String((r.json as J).text)) } };
       if (!x && r.status === 200) {
-        const gap = am || !skills || (r.json as J).cancelled ? null : looseGap(r);
+        const j = r.json as J, short = j.cut ? { cut: true } : null;
+        const gap = am || !skills || j.cancelled ? null : looseGap(r) ?? short;
         return Response.json({
           ...(r.json as Record<string, unknown>), ...sources, ...(natOuts.length ? { files: natOuts } : {}),
           ...(gap ? { gap } : {}),
@@ -1188,8 +1201,9 @@ async function chatTurn(
         return Response.json({ ...(r.json as Record<string, unknown>), ...sources, ...(partial.trim() ? { text: withTurnArts(x, partial) } : { text: undefined }), ...(x?.outs.length || natOuts.length ? { files: x?.outs ?? natOuts } : {}), ...(x?.trace.length ? { trace: x.trace } : {}), ...(usedAll.length ? { skills: usedAll, libs: usedLibs(x!, names) } : {}), ...(x?.effects?.length ? { partialWork: true } : {}) }, { status: r.status });
       }
       const cancelled = !!(r.json as J).cancelled;
+      x!.short = !!(r.json as J).cut;
       const final = withTurnArts(x, scrubServerPaths(settleGate(x, String((r.json as J).text ?? ""), cancelled)));
-      const gap = cancelled ? {} : gapOf(x!, final);
+      const gap = gapOf(x!, final, cancelled);
       return Response.json({ ...(r.json as Record<string, unknown>), ...sources, text: final, ...gap, skills: usedAll, files: x!.outs, libs: usedLibs(x!, names), ...(x!.trace.length ? { trace: x!.trace } : {}) });
     } finally { steer?.close(); bridge?.close(); sess?.close(); if (x) releaseBrowser(c.user.id, x.bctx); }
   }
@@ -1316,7 +1330,7 @@ async function chatTurn(
     }
     if (skills && !text.trim() && !cancelled) throw new HttpErr(502, EMPTY_ERR, { kind: "empty" });
     const gap = skills && !cancelled ? deliveryGap(text, {
-      outs: [], attached: attachedNames(messages), had: (n) => !!outputByName(c.user.id, n),
+      outs: [], attached: attachedNames(messages), had: hadBefore(c.user.id, messages),
     }) : null;
     return Response.json({ model, text, effort, ...(cancelled ? { cancelled: true } : {}), ...(gap ? { gap } : {}) });
   } catch (e) {

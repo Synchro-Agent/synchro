@@ -38,11 +38,17 @@ const turn = (raw) => {
   for (const m of t) {
     out({ type: "stream_event", event: { type: "message_start", message: {} } });
     out({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: m.text } } });
+    if (m.tool) {
+      const content_block = { type: "tool_use", id: "t1", name: "mcp__synchro__run_code", input: {} };
+      out({ type: "stream_event", event: { type: "content_block_start", index: 1, content_block } });
+    }
     const delta = { stop_reason: m.stop ?? "end_turn" };
     out({ type: "stream_event", event: { type: "message_delta", delta } });
     out({ type: "assistant", message: { content: [{ type: "text", text: m.text }] } });
   }
-  out({ type: "result", subtype: "success", result: t.at(-1).text, session_id: sid, usage: {} });
+  const capped = t.at(-1).capped && "API Error: Claude's response exceeded the 128000 output token maximum.";
+  const result = capped || t.at(-1).text;
+  out({ type: "result", subtype: "success", is_error: !!capped, result, session_id: sid, usage: {} });
 };
 if (process.argv.includes("--input-format")) {
   require("readline").createInterface({ input: process.stdin }).on("line", (l) => l.trim() && turn(l));
@@ -113,6 +119,51 @@ try {
     const lie = [{ text: "Mình đã tạo loi-chao.docx cho bạn." }], real = [{ text: "Đây là lời chào của bạn." }];
     const r = await turn([lie, real], { noFast: undefined, messages: [{ role: "user", content: "xin chào" }] });
     ok(r.text === "Đây là lời chào của bạn." && r.calls === 2, "không giao lời hứa suông", r);
+    const over = { error: "Claude AI usage limit reached|1893456000" };
+    const hi = { noFast: undefined, messages: [{ role: "user", content: "xin chào" }] };
+    const down = await turn([lie, over, over], hi);
+    ok(down.status === 200 && down.text === lie[0].text && down.gap?.files?.[0] === "loi-chao.docx",
+      "lượt đầy đủ hết hạn mức: vẫn giao câu đã viết, nói rõ thiếu tệp", down);
+  }
+  console.log("5. Lời nhắc ẩn về tệp hỏng: câu trả lời đã viết xong không thành lượt lỗi");
+  {
+    const body = `# Báo cáo\n\n${"Doanh thu quý ba tăng đều ở cả ba miền. ".repeat(20)}`;
+    const long = [{ text: `${body}\n\nMình đã lưu vào bao-cao.docx.` }];
+    const LIMIT = { error: "Claude AI usage limit reached|1893456000" };
+    for (const [name, bad] of [["hết hạn mức", LIMIT], ["lỗi tạm thời", { error: "API Error: 500 api_error" }]]) {
+      const r = await turn([long, bad, bad, bad]);
+      ok(r.status === 200 && !r.error && !r.partial && r.text?.includes("Doanh thu quý ba")
+        && r.gap?.files?.[0] === "bao-cao.docx", `${name}: giao câu trả lời kèm lời báo thiếu tệp`, r);
+    }
+    AU.db().prepare("DELETE FROM engine_turns").run();
+    const auto = await turn([long, LIMIT, long, long], { model: "auto" });
+    ok(auto.status === 200 && auto.calls === 2 && !/hết hạn mức/.test(auto.notice ?? "")
+      && auto.text.split("# Báo cáo").length === 2, "Tự động: không đổi model để trả lời lại câu đã xong", auto);
+  }
+  console.log("6. Câu nhắc tới tệp người khác gửi: không gọi lại model");
+  {
+    const about = "Hôm qua anh Nam đã gửi bao-gia.xlsx cho công ty, tổng giá trị là 5 tỷ đồng.";
+    const r = await turn([[{ text: about }], [{ text: "Câu trên nói về tệp anh Nam gửi." }]]);
+    ok(r.calls === 1 && r.text === about && !r.gap, "một lần gọi, đúng câu trả lời", r);
+  }
+  console.log("7. Chạm trần đầu ra nhiều lần: CLI dừng với lỗi sau khi đã viết rất dài");
+  {
+    const part = (n) => ({ text: `Phần ${n}. ${"Nội dung chi tiết của phần này. ".repeat(20)}`, stop: "max_tokens" });
+    const r = await turn([[part(1), part(2), part(3), { ...part(4), capped: true }], [{ text: "Viết lại từ đầu." }]]);
+    ok(r.status === 200 && r.calls === 1 && [1, 2, 3, 4].every((n) => r.text.includes(`Phần ${n}.`)),
+      "giữ đủ bốn phần, không chạy lại từ đầu", r);
+    ok(r.gap?.cut === true, "nói rõ là chưa hết", r.gap);
+  }
+  console.log("8. Bị cắt giữa lời gọi công cụ");
+  {
+    const lead = { text: "Để mình ghi ra tệp.", stop: "max_tokens", tool: true };
+    const r = await turn([[lead, { text: "Kết quả: doanh thu 5 tỷ." }]]);
+    ok(r.text === "Kết quả: doanh thu 5 tỷ.", "lời dẫn không dính vào câu trả lời", r.text);
+    const body = "Phân tích chi tiết từng miền. ".repeat(30).trim();
+    const mid = body.length - 40;
+    const r2 = await turn([[{ text: body.slice(0, mid), stop: "max_tokens" },
+      { text: body.slice(mid), tool: true, stop: "tool_use" }, { text: "Kết luận: ổn." }]]);
+    ok(r2.text === `${body}\n\nKết luận: ổn.`, "phân tích dài viết trước công cụ không mất", r2.text);
   }
 } catch (e) {
   fail++;

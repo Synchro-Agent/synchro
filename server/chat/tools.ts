@@ -72,9 +72,9 @@ import { escalateText, searchNeedsEscalation, withBrowserLock } from "../ai/webe
 import { checkUrl } from "../safefetch";
 import { runBrainTool } from "../brain";
 import {
-  attachedNames, cappedNote, deliveryAsk, deliveryGap, isDeliverable, joinCont, settleClaim, stopNote,
-  type DeliveryCtx,
+  attachedNames, cappedNote, claimOf, deliveryAsk, deliveryGap, joinCont, settleClaim, stopNote, type Claim,
 } from "./delivery";
+import { isDeliverable, type DeliveryCtx } from "./claims";
 import type { Gap } from "../../shared/gap";
 import { DROP_NOTE, EMPTY_ERR, EMPTY_NUDGE, MAX_NUDGE, NUDGE, stalled } from "../stall";
 import { makeGate, NO_UI, QUEUED, type Gate } from "../agentgate";
@@ -302,7 +302,7 @@ export type Exec = {
   /** Kiểm việc giao hàng (delivery.ts): đã nhắc model một lần; câu trả lời đang chờ model tạo nốt tệp nó nói là đã có;
    *  model xác nhận câu đó không báo giao tệp; câu trả lời cuối vẫn bị cắt vì quá dài. */
   gapAsked?: boolean;
-  claim?: string;
+  claim?: Claim & { outs: number };
   claimOk?: boolean;
   short?: boolean;
 };
@@ -477,7 +477,8 @@ export function turnLive(x: Exec, tail: string): string {
 export function settleGate(x: Exec | null | undefined, text: string, stop = false): string {
   const out = settleHeld(x, text, stop);
   if (!x || x.claim === undefined) return out;
-  const r = settleClaim(x.claim, out);
+  // Bấm Dừng hay lỗi giữa lời nhắc ẩn: câu trả lời đã viết xong vẫn là câu người dùng nhận, không phải nửa câu đáp.
+  const r = stop ? { text: x.claim.text, ok: false } : settleClaim(x.claim, out, x.outs.length > x.claim.outs);
   x.claim = undefined;
   x.claimOk = r.ok;
   return r.text;
@@ -1287,6 +1288,7 @@ export async function toolLoop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun
     releaseBrowser(uid, x.bctx);
   }
 }
+const STEPS_OVER = "Đã đạt giới hạn số bước gọi công cụ trong một lượt. Hãy hỏi lại cụ thể hơn để Synchro làm tiếp.";
 const STOP_OVER = "Synchro dừng việc này giữa chừng (phần đã làm ở trên vẫn giữ):";
 /** Lời báo hết hạn mức chi phí API của người dùng, hoặc null (không tìm thấy người dùng: lượt thử, kiểm thử). */
 function overNow(uid: string): string | null {
@@ -1324,23 +1326,37 @@ const delivered = (x: Exec) => x.outs.length > 0 || !!x.turnArts?.length || !!x.
 // Chạy code, tạo ảnh để lại tệp ngay trong Synchro; việc ghi khác (connector, máy Mac, trình duyệt) có thể đặt tệp ở
 // nơi Synchro không thấy.
 const HERE = new Set(["run_code", "run_skill_script", IMAGE_TOOL_NAME]);
+/** Tệp model đã nêu tên ở câu trả lời trước của đoạn chat này và còn trong tài khoản. Chỉ tìm theo tên trong cả tài
+ *  khoản thì "bao-cao.docx" của đoạn chat khác che mất lời báo sai ở đây. */
+export function hadBefore(uid: string, msgs: unknown): (name: string) => boolean {
+  const said = assistantTexts((Array.isArray(msgs) ? msgs : []) as Hist).join("\n");
+  return (n) => said.includes(n) && !!outputByName(uid, n);
+}
 /** Ngữ cảnh kiểm việc giao hàng của lượt. */
 export const deliveryCtx = (x: Exec): DeliveryCtx => ({
-  outs: x.outs, attached: attachedNames(x.msgs), had: (n) => !!outputByName(x.uid, n),
+  outs: x.outs, attached: attachedNames(x.msgs), had: hadBefore(x.uid, x.msgs),
   outside: !!x.effects?.some((e) => !HERE.has(e)),
 });
 /** Lời nhắc làm nốt thứ câu trả lời đang thiếu (một lần mỗi lượt), hoặc null. */
 export function gapAsk(x: Exec, text: string) {
   if (x.gapAsked || runSignal()?.aborted) return null;
-  const a = deliveryAsk(text, x.turnArts ?? [], deliveryCtx(x));
-  if (a) x.gapAsked = true;
+  const c = deliveryCtx(x), a = deliveryAsk(text, x.turnArts ?? [], c);
+  if (!a) return null;
+  x.gapAsked = true;
+  if (!a.open) x.claim = { ...claimOf(text, c), outs: x.outs.length };
   return a;
 }
+/** Người dùng nhắn thêm khi lời nhắc ẩn về tệp còn chạy: câu trả lời trước đó là lời đã nói với họ, chốt lại ngay để
+ *  câu trả lời cho tin nhắn thêm không thay mất nó. */
+export const closeClaim = (x: Exec | null | undefined, text: string, stop = false) =>
+  (x?.claim === undefined ? text : settleGate(x, text, stop));
 /** Chỗ còn thiếu trong câu trả lời người dùng nhận (sau withTurnArts), kèm kết quả lượt để khung chat nói thật. */
-export function gapOf(x: Exec, text: string): { gap?: Gap } {
-  const g = deliveryGap(text, deliveryCtx(x));
+export function gapOf(x: Exec, text: string, stopped = false): { gap?: Gap } {
+  // Người dùng bấm Dừng thì biết là chưa xong; chỉ câu trả lời đã viết xong, đang chờ nhắc về tệp, mới cần nói rõ.
+  if (stopped && !x.gapAsked) return {};
+  const all = deliveryGap(text, deliveryCtx(x)), g = stopped && all ? { files: all.files, art: undefined } : all;
   const gap: Gap = { ...(g?.art ? { art: g.art } : {}), ...(g?.files && !x.claimOk ? { files: g.files } : {}),
-    ...(x.short && !g?.art ? { cut: true } : {}) };
+    ...(x.short && !stopped && !g?.art ? { cut: true } : {}) };
   return Object.keys(gap).length ? { gap } : {};
 }
 async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][], uid: string, model: string, start = 0): Promise<Out> {
@@ -1366,7 +1382,7 @@ async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][],
       // Người dùng nhắn thêm khi model đang viết: giữ phần đã viết trong nhật ký, ghép tin mới rồi gọi lại model ngay.
       // Lỗi khi model đang sửa theo lời nhắc <auto_check>: vẫn giao câu trả lời đã viết xong trước đó.
       if (steered()) {
-        sayOut(x, liveNow());
+        sayOut(x, closeClaim(x, liveNow(), true));
         lead = "";
         takeFollowups(m);
         continue;
@@ -1386,11 +1402,14 @@ async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][],
       throw e;
     }
     m.push(r.assistant);
+    const carried = lead.trim().length;
     if (lead) { r.text = joinCont(lead, r.text); lead = ""; }
     if (r.web) taintDesk(x);
     // Bộ lọc an toàn của hãng từ chối: báo lỗi thật (Tự động chuyển model khác), không trả một câu "Xong" rỗng.
     if (r.refusal) {
       console.log(`[timing] ${model} refusal ${r.refusal.slice(0, 200)}`);
+      // Từ chối lời nhắc ẩn của Synchro: câu trả lời đã viết xong trước đó vẫn là của người dùng.
+      if (x.held || x.claim !== undefined) return { text: settleGate(x, "", true), used };
       throw new HttpErr(502, refusedMsg(r.refusal.slice(0, 160)), { kind: "refused" });
     }
     if (r.cut) {
@@ -1410,12 +1429,11 @@ async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][],
         continue;
       }
       // Tin nhắn thêm tới khi model đã viết xong câu trả lời: làm tiếp trong cùng lượt với tin mới, không chờ lượt sau.
-      if (i < steps - 1 && inboxWaiting()) { sayOut(x, r.text); takeFollowups(m); continue; }
+      if (i < steps - 1 && inboxWaiting()) { sayOut(x, closeClaim(x, r.text)); takeFollowups(m); continue; }
       if (!acted && nudged < MAX_NUDGE && i < steps - 1 && stalled(r.text)) { nudged++; sayOut(x, r.text); m.push({ role: "user", content: NUDGE }); continue; }
       const miss = i < steps - 1 && !x.held ? gapAsk(x, r.text) : null;
       if (miss) {
         if (miss.open) lead = r.text;
-        else x.claim = r.text;
         m.push({ role: "user", content: miss.note });
         continue;
       }
@@ -1456,9 +1474,11 @@ async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][],
     acted = true;
     if (r.text.trim()) told = r.text.trim();
     r.calls = r.calls.map((c) => unwrapConn(x, c));
-    // Lời dẫn trước khi dùng công cụ: giữ lại trong khung chat (bước sau không xóa mất).
-    sayOut(x, r.text);
     const ask = x.task ? [] : r.calls.filter((c) => !x.cut?.has(c.id) && needsAsk(x, c));
+    // Lời dẫn trước khi dùng công cụ: giữ lại trong khung chat (bước sau không xóa mất). Câu trả lời dài bị cắt rồi
+    // viết tiếp bằng công cụ không phải lời dẫn: nối vào chữ của bước sau, không thì người dùng chỉ nhận phần kết.
+    if (carried >= REJOIN_MIN && !ask.length && !hasArtifacts(r.text)) lead = `${r.text.trimEnd()}\n\n`;
+    else sayOut(x, r.text);
     if (ask.length) {
       sweep();
       const id = randomToken(18);
@@ -1485,7 +1505,8 @@ async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][],
   }
   // Hết bước khi đang sửa theo lời nhắc <auto_check>: giao câu trả lời đã viết xong trước đó.
   if (x.held || x.claim !== undefined) return { text: settleGate(x, "", true), used };
-  return { text: "Đã đạt giới hạn số bước gọi công cụ trong một lượt. Hãy hỏi lại cụ thể hơn để Synchro làm tiếp.", used };
+  // Phần dài model đã viết ở bước trước không nằm lại trong nhật ký làm việc.
+  return { text: stopNote(told.length >= REJOIN_MIN ? told : "", STEPS_OVER), used };
 }
 
 // Schema công cụ MCP → schema gửi cho model (connschema.ts). Công cụ không chuẩn hóa được thì bỏ qua và ghi log: một schema sai có thể làm hỏng cả lượt của tài khoản.
@@ -1577,7 +1598,12 @@ export function reply(c: { user: { id: string } }, model: string, out: Out, x: E
   recordUse(c.user.id, usedNames);
   recordPluginUse(x.list.filter((k) => k.user_id.startsWith("pl_") && usedNames.includes(k.name)).map((k) => k.id));
   const text = withTurnArts(x, out.text);
-  return Response.json({ model, text, ...(out.cancelled ? {} : gapOf(x, text)), skills: out.used, files: x.outs, libs: usedLibs(x, usedNames), ...(x.trace.length ? { trace: x.trace } : {}), ...(out.cancelled ? { cancelled: true } : {}), ...(x.webs?.size ? { webSources: [...x.webs.values()] } : {}) });
+  const gap = gapOf(x, text, out.cancelled);
+  return Response.json({
+    model, text, ...gap, skills: out.used, files: x.outs, libs: usedLibs(x, usedNames),
+    ...(x.trace.length ? { trace: x.trace } : {}), ...(out.cancelled ? { cancelled: true } : {}),
+    ...(x.webs?.size ? { webSources: [...x.webs.values()] } : {}),
+  });
 }
 
 // Bản sửa artifact (mode="patch") phải áp được vào bản hiện tại. Còn khối không khớp khi model định trả lời xong thì

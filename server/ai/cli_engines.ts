@@ -11,6 +11,7 @@ import { classify, redact } from "./errors";
 import { forgetSession, poolStrike, prestart, takeProcess, type PoolSpec } from "./cli_pool";
 import { scrubServerPaths } from "./imagefiles";
 import { openTurnHome, turnHomeOn, type TurnHome } from "./turnhome";
+import { hasArtifacts } from "../../shared/artifacts";
 import { CodexServerUnavailable, codexServerOn, codexServerTurn, codexThreadLeaving } from "./codex_server";
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -204,6 +205,10 @@ function poolSpec(req: Pick<TurnRequest, "system" | "model" | "effort" | "env" |
 /** spoke: đã có chữ tới người dùng. acted: model đã định dùng công cụ (khối tool_use): lượt có thể đã làm gì đó, không được chạy lại từ đầu. */
 type ClaudeEnd = { done: boolean; failed: boolean; session: string | null; spoke: boolean; acted: boolean };
 
+// Claude Code tự cho model viết tiếp vài lần khi chạm trần đầu ra rồi mới báo lỗi này.
+const CAPPED_OUT = /\bexceeded the [\d,]+ output token maximum/i;
+// Ngắn hơn mốc này là lời dẫn trước khi gọi công cụ, không phải một phần câu trả lời.
+const LONG_PART = 400;
 export class ClaudeCodeEngine implements Engine {
   readonly id = "claude";
   /** tools: công cụ dựng sẵn của Claude Code được bật ("" = tắt hết; công cụ của Synchro đi qua MCP). */
@@ -265,7 +270,10 @@ export class ClaudeCodeEngine implements Engine {
     // không dính liền "…dựng deck.Đã đọc 4 skill…".
     // cut: tin vừa rồi chạm trần đầu ra; CLI tự gọi model viết tiếp ở tin sau, nên hai tin là một câu trả lời liền nhau
     // (from: chỗ bắt đầu). Kết quả của CLI chỉ có tin cuối: không ghép lại thì người dùng mất nửa đầu.
-    let cut = false, chained = false, from = 0;
+    // block: khối đang viết. Bị cắt giữa một lời gọi công cụ thì chữ trước nó là lời dẫn, tin sau là đoạn mới.
+    // parts: câu trả lời dài đã nối xong mà CLI còn chạy công cụ sau đó; kết quả của CLI không có phần này.
+    let cut = false, chained = false, from = 0, block = "";
+    const parts: string[] = [];
     let text = "", done = false, gap = false, failed = false, acted = false, session: string | null = null;
     // Công cụ dựng sẵn của CLI (tìm, đọc web) đang chạy: báo cho bên gọi để tin nhắn thêm không cắt ngang lần tìm.
     let native = false;
@@ -307,15 +315,19 @@ export class ClaudeCodeEngine implements Engine {
         const hits = ((o.message?.content ?? []) as Json[]).filter((b) => b?.type === "tool_result" && webIds.has(String(b.tool_use_id)));
         if (hits.length) { const items = webSources([hits, o.tool_use_result]); if (items.length) yield { kind: "sources", items }; }
       }
+      if (cb) block = String(cb.type ?? "");
       if (o.type === "system" && o.subtype === "init" && typeof o.session_id === "string") { session = o.session_id; yield { kind: "session", id: o.session_id, ...(typeof o.model === "string" ? { model: o.model } : {}) }; }
       else if (o.type === "stream_event" && o.event?.type === "message_start") {
         gap = !!text && !cut;
+        const whole = text.slice(from).trim();
+        if (!cut && chained && whole.length >= LONG_PART && !hasArtifacts(whole)) parts.push(whole);
         chained = cut;
         if (!cut) from = text.length;
         cut = false;
+        block = "";
       }
       else if (o.type === "stream_event" && o.event?.type === "message_delta") {
-        cut = o.event.delta?.stop_reason === "max_tokens";
+        cut = o.event.delta?.stop_reason === "max_tokens" && !/tool_use$/.test(block);
       }
       else if (o.type === "stream_event" && o.event?.type === "content_block_start" && (o.event.content_block?.type === "tool_use" || o.event.content_block?.type === "server_tool_use")) {
         acted = true;
@@ -358,11 +370,16 @@ export class ClaudeCodeEngine implements Engine {
         if (o.is_error || (o.subtype && o.subtype !== "success")) {
           failed = true;
           const m = String(o.result || o.error || o.subtype || "Claude Code báo lỗi.");
-          yield err(m, classify(m, num(o.api_error_status)));
+          const whole = text.slice(from).trim();
+          // CLI đã tự viết tiếp vài lần mà vẫn chạm trần: giao phần đã viết và nói là chưa hết. Coi là lỗi thì cả lượt
+          // chạy lại từ đầu, người dùng mất câu trả lời dài nhất và tốn hạn mức hai lần.
+          if (CAPPED_OUT.test(m) && whole) {
+            yield { kind: "final", text: [...parts, whole].join("\n\n"), via: "claude", cut: true };
+          } else yield err(m, classify(m, num(o.api_error_status)));
         } else {
           const whole = chained ? text.slice(from).trimStart() : "";
           const said = typeof o.result === "string" && o.result ? o.result : text;
-          yield { kind: "final", text: whole || said, via: "claude" };
+          yield { kind: "final", text: [...parts, whole || said].join("\n\n"), via: "claude" };
         }
       }
     }

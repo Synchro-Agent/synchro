@@ -23,8 +23,8 @@ Object.assign(process.env, {
   WS_AGENT_URL: `http://127.0.0.1:${ws.address().port}`, WS_AGENT_SECRET: SECRET,
 });
 fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
-const { "chat/tools": T, "chat/delivery": D, authstore: AS, artifacts: A, autopilot: AP } =
-  await loadTs(["chat/tools", "chat/delivery", "authstore", "artifacts", "autopilot"]);
+const { "chat/tools": T, "chat/delivery": D, authstore: AS, artifacts: A, autopilot: AP, runs: RN } =
+  await loadTs(["chat/tools", "chat/delivery", "authstore", "artifacts", "autopilot", "runs"]);
 
 // ---- Hãng giả lập: script(thân yêu cầu, lần gọi) → { text, use, stop }.
 const seen = [];
@@ -168,6 +168,14 @@ try {
     });
     ok(!r.files?.length && r.gap?.files?.[0] === "bang-luong.xlsx", "không có thẻ tệp rỗng, báo là chưa có tệp", r);
     ok(/rỗng \(0 byte\)/.test(JSON.stringify(seen[1].messages)), "model được báo tệp rỗng");
+    // Tệp đã giao phải nằm ngay trong bước đã ghi: máy chủ chết sau đó thì chỉ bước này còn lại để đưa tệp ra.
+    RN.registerExec("dl", async () => ({ http: 200, json: await turn((b, n) => (n === 1
+      ? { use: py("open('outputs/ghi.csv','w').write('a\\n1\\n')") } : { text: "Xong." })) }));
+    const id = RN.startRun(user, "dl", {});
+    while (RN.getRun(id).status === "running") await new Promise((ok2) => setTimeout(ok2, 50));
+    const run = RN.getRun(id), res = run.events.filter((e) => e.kind === "res").map((e) => JSON.parse(e.text));
+    ok(run.result.files?.length === 1 && res.at(-1)?.outs?.[0] === run.result.files[0].id,
+      "bước chạy code ghi lại mã tệp đã giao", { res, files: run.result.files });
   }
 
   console.log("6. Câu nào là lời báo giao tệp");
@@ -193,11 +201,42 @@ try {
     ok(!gap(said, { outs: [{ name: "bao-cao-quy.docx" }] }).length, "tệp có thật, tên khác dấu và dấu cách");
     ok(!gap(said, { had: (n) => n === "quý.docx" }).length, "tệp đã giao ở lượt trước");
     ok(!gap("Mình đã lưu ke-hoach.docx vào Drive.", { outside: true }).length, "tệp nằm ở ứng dụng ngoài");
-    ok(!gap("Mình đã sửa hop-dong.docx.", { attached: ["hop-dong.docx"] }).length, "tệp người dùng gửi kèm");
+    ok(!gap("Mình đã đọc hop-dong.docx.", { attached: ["hop-dong.docx"] }).length, "tệp người dùng gửi kèm");
     const uniq = "Phần mở đầu. Doanh thu quý ba tăng mười hai phần trăm so với quý";
     ok(D.joinCont(uniq, `${uniq.slice(-48)} trước.`) === `${uniq} trước.`, "model chép lại đoạn cuối: bỏ phần trùng");
     const names = D.attachedNames([{ role: "user", content: "[File: hop-dong.docx]\nabc" }]);
     ok(names[0] === "hop-dong.docx", "đọc được tên tệp gửi kèm", names);
+  }
+
+  console.log("6b. Sửa tệp: phải có bản mới; tên trùng với tệp của đoạn chat khác không che được lời báo sai");
+  {
+    const ask = [{ role: "user", content: "[File: hop-dong.docx]\nĐiều 1…\n\nSửa điều 1 giúp mình" }];
+    const edit = await turn(() => ({ text: "Mình đã sửa hop-dong.docx theo yêu cầu, tải bản mới bên dưới." }), ask);
+    ok(edit.gap?.files?.[0] === "hop-dong.docx" && edit.calls === 2, "tệp gửi kèm: nhắc một lần rồi nói thật", edit);
+    // bao-cao-quy.csv có thật trong tài khoản (mục 4), nhưng đoạn chat này chưa giao tệp nào.
+    const other = await turn(() => ({ text: "Mình đã tạo bao-cao-quy.csv cho bạn." }));
+    ok(other.gap?.files?.[0] === "bao-cao-quy.csv", "tệp trùng tên ở đoạn chat khác không tính", other);
+    const past = [{ role: "user", content: "Tạo tệp" }, { role: "assistant", content: "Mình đã tạo bao-cao-quy.csv." },
+      { role: "user", content: "Tệp đó có gì?" }];
+    const told = await turn(() => ({ text: "Mình đã tạo bao-cao-quy.csv gồm hai cột." }), past);
+    ok(!told.gap && told.calls === 1, "kể lại tệp đã giao ở lượt trước: không nhắc", told);
+    const stale = await turn(() => ({ text: "Mình đã cập nhật bao-cao-quy.csv, tải về bên dưới." }), past);
+    ok(stale.gap?.files?.[0] === "bao-cao-quy.csv", "nói đã cập nhật mà không có bản mới: báo", stale);
+  }
+  console.log("6c. Dừng, hãng từ chối giữa lời nhắc ẩn; phần dài viết trước khi gọi công cụ");
+  {
+    const text = "Doanh thu quý 3 là 5 tỷ đồng. Mình đã lưu vào bao-cao-5.xlsx.";
+    const x = { uid: user.id, outs: [], msgs: [] };
+    T.gapAsk(x, text);
+    ok(x.claim?.text === text && T.settleGate(x, "Để mình", true) === text, "bấm Dừng: giữ câu trả lời đã xong");
+    ok(T.gapOf(x, text, true).gap?.files?.[0] === "bao-cao-5.xlsx", "bấm Dừng: vẫn nói rõ thiếu tệp");
+    const no = await turn((b, n) => (n === 1 ? { text } : { text: "", stop: "refusal" }));
+    ok(no.text === text && no.gap?.files?.[0] === "bao-cao-5.xlsx", "từ chối lời nhắc ẩn: không mất câu trả lời", no);
+    const head = `# Phân tích\n\n${"Miền Nam tăng nhanh hơn miền Bắc. ".repeat(27)}`.trim();
+    const r = await turn((b, n) => (n === 1 ? { text: head, stop: "max_tokens" }
+      : n === 2 ? { text: " Để mình tính tiếp.", use: py("print(1)") } : { text: "Kết luận: ổn." }));
+    ok(r.text.startsWith("# Phân tích") && r.text.endsWith("\n\nKết luận: ổn."), "phân tích dài tới người dùng",
+      r.text);
   }
 
   console.log("7. Lời báo tới cả Autopilot, và không bị artifact dở nuốt mất");

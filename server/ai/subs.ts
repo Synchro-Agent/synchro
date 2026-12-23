@@ -1122,7 +1122,7 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
   const eng = engineFor(cli);
   let text = "", final: string | null = null, via: string | null = null, session: string | null = null, err: { message: string; code?: string } | null = null, denied: string[] = [];
   tm.prep = Date.now() - T0;
-  let searched = false, rejected = false, poolState = "";
+  let searched = false, rejected = false, short = false, poolState = "";
   // tail: chữ viết sau công cụ gần nhất (Claude báo tooluse; CLI khác thì theo lần gần nhất cầu nối chạy công cụ).
   let tail = "", tailAt = 0;
   const toolSince = () => tailAt > 0 && (o.mcp?.alive?.() ?? 0) > tailAt;
@@ -1167,7 +1167,7 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
         if (cur[run.model] !== e.model) { g.resolved.set(k, { ...cur, [run.model]: e.model }); g.models.delete(k); }
       }
     }
-    else if (e.kind === "final") { final = e.text; via = e.via ?? cli; denied = e.denied ?? []; }
+    else if (e.kind === "final") { final = e.text; via = e.via ?? cli; denied = e.denied ?? []; short = !!e.cut; }
     else if (e.kind === "usage" && e.usage.limits?.length) { saveLimits(cli, o.user.id, e.usage.limits); if (e.usage.limits.some((w) => w.status === "rejected")) rejected = true; }
     else if (e.kind === "error") err = { message: e.message, code: e.code };
   }
@@ -1288,5 +1288,6 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
   }
   // Khởi tạo sẵn (hoặc làm mới) phiên ấm cho đoạn chat mới sau, ở nền, sau khi lượt này đã xong.
   if (wk && (!w || Date.now() - w.at > WARM_TTL * 0.8)) void primeWarm(wk, req, o.user.id);
-  return { status: 200, json: { model: o.model, text: final ?? text, via, ...(denied.length ? { denied } : {}) } };
+  const more = { ...(denied.length ? { denied } : {}), ...(short ? { cut: true } : {}) };
+  return { status: 200, json: { model: o.model, text: final ?? text, via, ...more } };
 }
