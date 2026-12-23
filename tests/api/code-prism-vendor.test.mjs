@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Cây máy chủ của Obsidian Prism (vendor/obsidian-prism) phải là bản chép nguyên văn của đúng các tệp upstream cài
 // cạnh chủ nhà (trừ các tệp vendor/README.md ghi lý do), giữ từng byte (GPL-3.0, không sửa), nạp được như daemon nạp,
-// và không lọt vào bundle trình duyệt. Ngoại lệ duy nhất là gói tiếng Việt chủ sở hữu duyệt: các tệp có bảng ngôn ngữ
+// và không lọt vào bundle trình duyệt. Ngoại lệ duy nhất là gói tiếng Việt Synchro thêm: các tệp có bảng ngôn ngữ
 // = upstream + đúng phần chèn tiếng Việt do tools/prism-vi/build.mjs dựng (không byte nào của upstream bị xóa hay đổi),
 // cộng ba tệp bảng tiếng Việt mới (ADDED).
 // Chạy: node tests/api/code-prism-vendor.test.mjs (không cần Synchro giả lập).

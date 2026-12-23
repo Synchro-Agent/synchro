@@ -32,6 +32,13 @@ of vendor/obsidian-prism/NOTICE and each source file says so on its first line.
 tests/prism-vendor/ported/ holds upstream tests changed for the same reason on
 2026-12-20; each says so at its top.
 
+Since 2026-12-12 the adapter also changes how Obsidian Prism behaves at run
+time, without editing its files: it rewrites the page guard and the wallpaper
+addresses in the scripts Prism generates (server/prismguard.ts,
+server/prismtransport.ts), replaces three module loads inside the daemon
+(server/prismhooks.mjs), and limits or replaces what depends on a desktop
+computer. README.md, "What we changed", lists the places.
+
 Levitate and Synchro are not Obsidian Prism, and neither the Obsidian Prism
 author nor Google LLC endorses them. "Antigravity" and "Google" are trademarks
 or product names of Google LLC, used only to describe compatibility.

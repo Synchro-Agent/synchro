@@ -18,9 +18,28 @@ Levitate is not Obsidian Prism and is not endorsed by its author. Obsidian Prism
 
 ## What we changed
 
-One thing: on 2026-12-12 we added Vietnamese as a tenth interface language. It only inserts translations; nothing from
-upstream was removed or rewritten. Every changed source file says so on its first line, and
+**In its files, one change.** On 2026-12-12 we added Vietnamese as a tenth interface language. It only inserts
+translations; nothing from upstream was removed or rewritten. Every changed source file says so on its first line, and
 `vendor/obsidian-prism/NOTICE` lists them all. All other Prism files are byte-identical to upstream.
+
+**At run time, more.** Prism was written for a desktop editor on its user's own computer. Here the adapter changes how
+it runs, without touching its files, so what you see in Levitate is a modified Obsidian Prism:
+
+- `server/prismguard.ts` rewrites the scripts Prism generates: its page guard, which accepts only local addresses, also
+  accepts Synchro's host name.
+- `server/prismtransport.ts` rewrites the local addresses of wallpaper images in those scripts to addresses the page
+  can load.
+- `server/prismhooks.mjs` swaps three module loads inside the daemon: `inline-diff-service.mjs`, `omni-server.mjs`, and
+  `node:fs` as `omni-server.mjs` uses it. The replacements (`server/prisminlinediff.mjs`, `server/prismomni.mjs`,
+  `server/prismomnifs.mjs`) call the original code, but read files in the user's workspace instead of on the server.
+- `server/prismbuild.mjs` puts Prism's builders together in place of `cdp.js`, with each account's own settings and the
+  browser's language.
+- `server/prismdaemon.mjs` runs the daemon with its own loop. It lets Prism start no programs, keeps its network to the
+  AI features a user turns on (`server/prismnet.mjs`), encrypts settings files that can hold keys
+  (`server/prismsecretfs.mjs`), and does not pass on calls for features that cannot work here: sidebar chat and
+  wallpapers from a local path.
+- `ui/codespace/prismna.ts` locks the switch of a feature that cannot work here and writes the reason beside it.
+- `ui/codespace/hostwords.ts` renames two context-menu items to what they do on the web.
 
 ## What is here
 
@@ -41,7 +60,8 @@ therefore do not compile by themselves. The two sides meet in these places:
   and so on. [HOST_INTERFACES.md](HOST_INTERFACES.md) lists all of them. Another host can supply its own.
 - **Host to adapter.** No other file of Synchro imports a file from this repository. The host gives the page its name
   (`shared/spacename.ts`), and calls whatever the adapter registered in `server/spacehooks.ts` when an account is
-  deleted.
+  deleted. When a `/code` tab reloads, a short loader in the host's `app/layout.tsx` adds one script tag for
+  `/api/code/prism/nd/<tab>`, so that the adapter's and Prism's start-up scripts run before the rest of the page.
 - **Prism to adapter.** Prism's daemon is a separate process on the server. It sends its own scripts to the page, and
   the page sends Prism's calls back, over `app/api/code/prism/`. The messages are those of the Chrome DevTools Protocol.
 - **Prism to page.** Prism reads and decorates the page through the element structure and class names that
