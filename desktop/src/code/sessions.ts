@@ -30,7 +30,7 @@ export class CodeSessions {
   private subs = new Set<(chat: string, s: DeskCode) => void>();
   private watch: { chat: string; root: string; w: fs.FSWatcher | null } | null = null;
   private timer: NodeJS.Timeout | null = null;
-  private turns = new Map<string, string>();
+  private turns = new Map<string, { turn: string; done: Promise<void> }>();
   private moving = new Set<string>();
 
   constructor(private o: CodeOpts) {
@@ -105,15 +105,22 @@ export class CodeSessions {
     }
   }
 
-  /** Lượt mới sắp đổi tệp lần đầu: chụp điểm khôi phục. Không chụp được thì lượt vẫn chạy (thẻ duyệt vẫn như cũ). */
-  async before(chat: string | null, turn: string): Promise<void> {
-    if (!chat || !turn || this.turns.get(chat) === turn || !this.grant(chat)) return;
-    this.turns.set(chat, turn);
-    try {
-      await this.changes.mark(this.target(chat), "Trước lượt làm việc");
-    } catch (e) {
-      console.warn("[code] chưa chụp được điểm khôi phục:", (e as Error).message);
-    }
+  /**
+   * Lượt mới sắp đổi tệp lần đầu: chụp điểm khôi phục. Model gọi nhiều công cụ cùng lúc thì mọi lời gọi chờ chung lần
+   * chụp đó, không thì bản "trước lượt" có sẵn phần vừa sửa. Không chụp được thì lượt vẫn chạy (thẻ duyệt vẫn như cũ)
+   * và việc sửa kế tiếp chụp lại.
+   */
+  before(chat: string | null, turn: string): Promise<void> {
+    if (!chat || !turn || !this.grant(chat)) return Promise.resolve();
+    const cur = this.turns.get(chat);
+    if (cur?.turn === turn) return cur.done;
+    const mine = { turn, done: Promise.resolve() };
+    mine.done = this.changes.mark(this.target(chat), "Trước lượt làm việc").catch((e: Error) => {
+      console.warn("[code] chưa chụp được điểm khôi phục:", e.message);
+      if (this.turns.get(chat) === mine) this.turns.delete(chat);
+    });
+    this.turns.set(chat, mine);
+    return mine.done;
   }
 
   // Khung Thay đổi (view cục bộ của app).

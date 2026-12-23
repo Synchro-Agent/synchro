@@ -49,6 +49,46 @@ test("lượt sửa tệp: chụp trước một lần, trạng thái đúng, qu
   }
 });
 
+test("nhiều lần ghi cùng lúc đầu lượt: lần nào cũng chờ chụp xong", async () => {
+  const t = testCore({ mode: "auto" });
+  try {
+    const dir = tmpDir("nhieu");
+    for (let i = 0; i < 1500; i++) fs.writeFileSync(path.join(dir, `f${i}.txt`), "gốc\n");
+    await grant(t.core, dir, "rw", CHAT);
+    const done: string[] = [];
+    const one = t.core.code.before(CHAT, "t1").then(() => done.push("một"));
+    const two = t.core.code.before(CHAT, "t1").then(async () => {
+      done.push("hai");
+      for (let i = 0; i < 1500; i++) fs.writeFileSync(path.join(dir, `f${i}.txt`), "model\n");
+    });
+    await Promise.all([one, two]);
+    assert.equal((await t.core.code.list(CHAT)).length, 1500, "phần vừa sửa không lọt vào bản gốc");
+    const [p] = await t.core.code.points(CHAT);
+    await t.core.code.restore(CHAT, p.id);
+    assert.equal(read(dir, "f1499.txt"), "gốc\n");
+  } finally {
+    await t.close();
+  }
+});
+
+test("chụp hỏng một lần thì lần sửa sau trong cùng lượt chụp lại", async () => {
+  const t = testCore({ mode: "auto" });
+  try {
+    const dir = repo();
+    await grant(t.core, dir, "rw", CHAT);
+    const store = path.join(t.dir, "data", "code");
+    fs.rmSync(store, { recursive: true, force: true });
+    fs.mkdirSync(path.dirname(store), { recursive: true });
+    fs.writeFileSync(store, "chiếm chỗ");
+    await t.core.code.before(CHAT, "t1");
+    fs.rmSync(store);
+    await t.core.code.before(CHAT, "t1");
+    assert.equal((await t.core.code.points(CHAT)).length, 1);
+  } finally {
+    await t.close();
+  }
+});
+
 test("đoạn chat thường không bị chụp thư mục", async () => {
   const t = testCore({ mode: "auto" });
   try {
