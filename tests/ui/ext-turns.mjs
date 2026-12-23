@@ -115,6 +115,7 @@ try {
   const chat = (surface) => RN.startRun(me(), "chat", {
     model: "auto", skills: true, surface, messages: [{ role: "user", content: "Bấm nút trên trang đếm giúp tôi" }],
   }, null);
+  const broken = { status: 500, json: { error: { type: "api_error", message: "x" } } };
   const told = () => JSON.stringify(V.seen.at(-1)?.body ?? {}).slice(-700);
 
   console.log("1. Đoạn chat ở mỗi nơi, việc tự động và Synchro Code tới đúng bên");
@@ -181,7 +182,6 @@ try {
   console.log("3. Thao tác quá giờ rồi model hỏng: model sau làm tiếp trên cùng trang");
   {
     limit = 1500;
-    const broken = { status: 500, json: { error: { type: "api_error", message: "x" } } };
     script(open("doi"), tool("read", {}), press(20), broken,
       tool("read", {}), (b) => { limit = 0; return press(1)(b); }, { text: "Model sau đã xong." });
     const id = chat("web"), r = await ended(id), was = await n("doi");
@@ -191,6 +191,21 @@ try {
       [was, sent.map((b) => [b.turn, b.a.action])]);
     await sleep(2500);
     ok(await n("doi") === was, "lô của model trước không bấm thêm", [was, await n("doi")]);
+  }
+  {
+    // Việc tự động chạy lúc không ai ngồi trước máy: model sau không được tự dùng Chrome với phần bàn giao chưa kiểm
+    // chứng.
+    limit = 0;
+    script(open("sang"), tool("read", {}), press(1), broken, tool("read", {}),
+      { text: "Báo cáo phần đã có." });
+    const task = T.createTask(uid, { title: "Tin chiều", prompt: "Đọc trang đếm", model: "auto", browser: "user",
+      schedule: { kind: "daily", time: "17:00", tz: "Asia/Ho_Chi_Minh" } });
+    const r = await ended(await T.runNow(uid, task.id)), reads = sent.filter((b) => b.a.action === "read").length;
+    ok(r.status === "done" && /Báo cáo phần đã có/.test(r.result.text) && reads === 1
+      && /không hỏi được người dùng/.test(JSON.stringify(V.seen.at(-1).body)),
+    "việc tự động: vẫn có kết quả, model được báo thật là không hỏi được", [r.status, r.result, reads, told()]);
+    ok(!T.listProposals(uid, { all: true }).some((p) => !p.title), "không gửi đề xuất trống vào mục Cần duyệt",
+      T.listProposals(uid, { all: true }));
   }
 } catch (e) { ok(false, "chạy hết bài", e.stack); }
 finally {

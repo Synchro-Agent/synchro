@@ -1050,7 +1050,15 @@ async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
     x.gate ??= makeGate({ uid: x.uid, signal: runSignal(), probe: async () => (await runBrowserTool(x.uid, "browser_tabs", { op: "list" }, x.bctx)).url,
       // Việc tự động chạy nền: không ai trả lời giữa chừng, nên gửi đề xuất cho phép trang vào mục Cần duyệt của
       // Autopilot và làm tiếp bằng nguồn khác.
-      ask: (a) => { if (x.task && a.kind === "site") { queueSite(x.uid, x.task, a.host ?? "", a.detail ?? ""); answerAsk(x.uid, a.id, { ok: false, note: QUEUED }); } else if (currentRun()) { progress("ask", JSON.stringify(a)); x.park?.(); } else answerAsk(x.uid, a.id, { ok: false, note: NO_UI }); },
+      // Câu hỏi không gắn với trang nào (dùng Chrome khi lượt có nội dung chưa kiểm chứng) thì không có gì để duyệt
+      // sau: nói thật là không hỏi được, đừng gửi một đề xuất trống.
+      ask: (a) => {
+        if (x.task && a.kind === "site" && a.host) {
+          queueSite(x.uid, x.task, a.host, a.detail ?? "");
+          answerAsk(x.uid, a.id, { ok: false, note: QUEUED });
+        } else if (currentRun() && !x.task) { progress("ask", JSON.stringify(a)); x.park?.(); }
+        else answerAsk(x.uid, a.id, { ok: false, note: NO_UI });
+      },
       asked: (id, a) => { if (currentRun()) progress("asked", JSON.stringify({ id, ok: a.ok, always: !!a.always })); },
       // Lượt mang nội dung chưa kiểm chứng (skill của danh mục, phần model trước bàn giao, kết quả nhóm có chữ trang
       // web) mà thao tác trên Chrome của người dùng → hỏi một lần trong lượt trước khi dùng.

@@ -90,7 +90,8 @@ export async function flakyVendor(upstream) {
     a.writeHead(200, { "content-type": "application/json" });
     // Synchro Code gọi Claude không qua luồng SSE.
     if (main && kind === "messages") {
-      const use = s.tool && { type: "tool_use", id: `id_${seen.length}`, name: s.tool.name, input: s.tool.input ?? {} };
+      const { name, input = {} } = s.tool ?? {}, id = `id_${seen.length}`;
+      const use = name && { type: "tool_use", id, name, input };
       const content = [...(s.text ? [{ type: "text", text: s.text }] : []), ...(use ? [use] : [])];
       return a.end(JSON.stringify({ type: "message", role: "assistant", content, usage: {},
         stop_reason: use ? "tool_use" : "end_turn" }));
