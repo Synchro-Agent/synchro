@@ -5,14 +5,14 @@ import "server-only";
 import { canModel, type UserRow } from "./authstore";
 import { ALL, codeGroups, type ProviderInfo } from "../shared/catalog";
 import { codeFallback as fallbackOf, codeInfo, codePool, VENDOR_CLI } from "../shared/codemodels";
-import { catalog, mainModels } from "./providers";
+import { catalog, shownModels } from "./providers";
 import { agentBlock, mergedProviders, subCli } from "./ai/subs";
 import { find, type Cli } from "./ai/cli_runtime";
 import { usableModels } from "./ai/anymodel";
 
 /** Model khóa API mà tài khoản dùng được, theo hãng (model quản trị viên cho hiện, quyền, luật khóa dùng chung). */
 async function apiModels(user: UserRow, api?: ProviderInfo[]) {
-  const main = mainModels();
+  const main = shownModels();
   const list = api ?? (await catalog()).map((p) => ({
     ...p, models: p.models.filter((m) => main.includes(ALL) || main.includes(m.key)),
   }));
@@ -38,7 +38,7 @@ export async function withCode(user: UserRow, merged: ProviderInfo[], api?: Prov
 
 /** Nhóm model của Synchro Code cho tài khoản (như bộ chọn của Code thấy). */
 async function codeGroupsFor(user: UserRow) {
-  const main = mainModels();
+  const main = shownModels();
   const api = (await catalog()).map((p) => ({
     ...p, models: p.models.filter((m) => main.includes(ALL) || main.includes(m.key)),
   })).filter((p) => p.models.length);

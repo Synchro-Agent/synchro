@@ -103,6 +103,9 @@ export function fitModel(cur: string, s: State = state) {
   if (cur && cur !== AUTO) {
     const v = vendorOf(cur);
     const grp = s.providers.find((p) => p.id === v || (p.models[0] && vendorOf(p.models[0].key) === v));
+    // Gói chưa trả danh sách (chỉ có mục "mặc định"): chưa biết gì về model đã chọn nên không đổi.
+    const blank = grp?.source === "plan" && grp.models.every((m) => m.id === "default");
+    if (blank && splitKey(cur).provider.startsWith("sub-")) return cur;
     const eq = grp ? equivalentModel(cur, grp.models.filter((m) => allowsModel(s.allowed, m.key))) : null;
     if (eq) return eq;
   }

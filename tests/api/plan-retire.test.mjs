@@ -65,6 +65,23 @@ console.log("2. Cả dòng bị gỡ: thay bằng model cùng hãng, cùng hạn
     "Gemini Flash bị gỡ: chuyển sang model Gemini còn lại của gói", rep);
 }
 
+console.log("2a. Hãng thay gần hết đội hình một lúc: khác với gói hạ bậc ở chỗ gói vẫn đủ dòng");
+{
+  const old = ["grok-9.1-sol", "grok-9.1-astra", "grok-9-mini"];
+  const gk = (ids, h, by, valid) => read(ids, h, by, valid, "sub-grok");
+  gk(old, 0);
+  for (const h of [6, 12]) gk(["grok-10-sol", "grok-10-astra"], h);
+  ok(old.every((id) => row(`sub-grok/${id}`).status === "active"), "hai lần đọc: chưa kết luận");
+  gk(["grok-10-sol", "grok-10-astra"], 18.5);
+  ok(row("sub-grok/grok-9.1-sol").status === "retired" && row("sub-grok/grok-9.1-astra").status === "retired",
+    "ba lần đọc, hơn 12 giờ: ngừng những model đã có bản mới hơn cùng dòng",
+    old.map((id) => row(`sub-grok/${id}`).status));
+  const rep = G.replacements();
+  ok(rep["sub-grok/grok-9.1-sol"]?.to === "sub-grok/grok-10-sol"
+    && rep["sub-grok/grok-9.1-astra"]?.to === "sub-grok/grok-10-astra", "mỗi model thay bằng bản mới cùng dòng", rep);
+  ok(row("sub-grok/grok-9-mini").status === "active", "dòng không có bản mới: chưa phải bằng chứng, chờ hai tuần");
+}
+
 console.log("3. Không phải bằng chứng hãng gỡ");
 {
   const IDS = ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6-luna", "gpt-5.6-sol", "gpt-5.6-luna"];

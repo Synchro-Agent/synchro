@@ -9,7 +9,9 @@ import { DATA_DIR, db, getSetting, setSetting } from "./authstore";
 import { ALL, codeViewOnly, modelKey, splitKey, type ModelInfo, type ProviderInfo, type ProviderKind }
   from "../shared/catalog";
 import { datedDuplicate, nonChat, providerPrice } from "../shared/modelrules";
-import { regLate, regMark, regPinned, regShows, syncListed, untested } from "./modelreg";
+import {
+  absentRows, regLate, regMark, regPinned, regShows, replacementOf, syncListed, untested, withReplacements,
+} from "./modelreg";
 import type { Listed, ModelCaps } from "./modelreg";
 import { brandHost, publicHost } from "./iconproxy";
 import { hostLogo } from "../shared/vendorlogo";
@@ -154,6 +156,49 @@ export async function listModels(kind: ProviderKind, base: string, key: string, 
   const all = r.models.filter((m) => !nonChat(m.id, { loose: kind === "compatible" }) && !datedDuplicate(m.id, ids));
   return { info: r.info, all, models: all.filter((m) => isCurrent(kind, m.id)).map((m) => ({ id: m.id, name: m.name })) };
 }
+type Vendor = { id: string; kind: ProviderKind; base: string; key: string; workspace?: string | null };
+/** Hỏi thẳng hãng về một model: còn, không còn, hay hãng không trả lời được câu hỏi này. Không tốn lượt gọi model. */
+async function askModel(v: Vendor, model: string): Promise<"there" | "gone" | "unknown"> {
+  const b = v.base.replace(/\/+$/, ""), id = model.split("/").map(encodeURIComponent).join("/");
+  const [url, headers]: [string, Record<string, string>] = v.kind === "anthropic"
+    ? [`${b}/v1/models/${id}`, { "x-api-key": v.key, "anthropic-version": "2023-06-01",
+      ...(v.workspace ? { [WORKSPACE_HEADER]: v.workspace } : {}) }]
+    : v.kind === "google"
+      ? [`${b.replace(/\/openai$/, "")}/models/${id}?key=${encodeURIComponent(v.key)}`, {}]
+      : [`${b}/models/${id}`, { Authorization: `Bearer ${v.key}` }];
+  try {
+    const r = await fetch(url, { headers, signal: AbortSignal.timeout(10_000) });
+    await r.body?.cancel();
+    return r.ok ? "there" : r.status === 404 ? "gone" : "unknown";
+  } catch { return "unknown"; } // Mạng hỏng cũng là chưa biết: bên gọi giữ model lại.
+}
+// Chưa hỏi được hãng thì chờ chừng này mới tin danh sách; mỗi lần hỏi tối đa chừng này model, từng nhóm nhỏ.
+const ABSENT_MS = 48 * 3_600_000, ASK_MAX = 40, ASK_AT_ONCE = 5;
+/**
+ * Danh sách vừa đọc thiếu model mà sổ đang dùng: hãng gỡ thật, hay danh sách rỗng, cụt vì sự cố phía hãng? Tin ngay thì
+ * một lần đọc hỏng làm mọi người đang chọn model đó bị chuyển đi. Hỏi từng model; hãng phải trả lời đúng cho một model
+ * có trong danh sách thì câu "không có" mới đáng tin (nhiều nơi tương thích không có trang từng model).
+ */
+async function keptModels(v: Vendor, all: Listed[]): Promise<{ models: Named[]; keep: Map<string, boolean> }> {
+  const ids = new Set(all.map((m) => m.id)), low = new Set(all.map((m) => m.id.toLowerCase()));
+  // Model do luật của Synchro loại (bản có ngày trùng tên chung, không để nhắn tin) thì bỏ, không phải chuyện của hãng.
+  const gone = absentRows(v.id, ids)
+    .filter((m) => !datedDuplicate(m.id, low) && !nonChat(m.id, { loose: v.kind === "compatible" }));
+  const keep = new Map<string, boolean>();
+  if (!gone.length) return { models: [], keep };
+  if (!all.length) throw new Error("Hãng trả về danh sách model trống nên Synchro giữ danh sách cũ.");
+  const works = await askModel(v, all[0].id) === "there";
+  for (let i = 0; i < gone.length; i += ASK_AT_ONCE) {
+    await Promise.all(gone.slice(i, i + ASK_AT_ONCE).map(async (m) => {
+      const said = works && i < ASK_MAX ? await askModel(v, m.id) : "unknown";
+      if (said === "there") keep.set(m.id, true);
+      else if (said === "unknown" && Date.now() - (m.since ?? Date.now()) < ABSENT_MS) keep.set(m.id, false);
+    }));
+  }
+  if (keep.size) console.warn(`[models] ${v.id}: danh sách thiếu ${keep.size} model chưa chắc bị gỡ, vẫn giữ`);
+  return { models: gone.filter((m) => keep.has(m.id)).map((m) => ({ id: m.id, name: m.name })), keep };
+}
+type Named = { id: string; name: string };
 const ms = (v: unknown) => { const t = typeof v === "number" ? (v < 1e11 ? v * 1000 : v) : typeof v === "string" ? Date.parse(v) : NaN; return isFinite(t) && t > 0 ? t : null; };
 const posInt = (v: unknown) => (typeof v === "number" && isFinite(v) && v > 0 ? Math.round(v) : null);
 const sup = (x: unknown) => !!(x && typeof x === "object" && (x as { supported?: unknown }).supported === true);
@@ -230,8 +275,9 @@ async function envModels(v: Virtual) {
   if (!(Date.now() - envCache.at < 6 * 3600_000 && envCache.models.length)) {
     try {
       const r = await listModels(v.kind, v.base, v.key, v.workspace);
-      envCache.models = r.all.map((m) => ({ id: m.id, name: m.name })); envCache.at = Date.now();
-      envCache.sync = syncListed(v.id, v.kind, r.all);
+      const { models, keep } = await keptModels(v, r.all);
+      envCache.models = [...r.all.map((m) => ({ id: m.id, name: m.name })), ...models]; envCache.at = Date.now();
+      envCache.sync = syncListed(v.id, v.kind, r.all, { keep });
     } catch (e) { envCache.at = Date.now(); envCache.error = (e as Error).message; }
   }
   return envCache.models.filter((m) => listed(v.kind, v.id, m.id));
@@ -405,9 +451,16 @@ export async function refreshProvider(id: string) {
   const r = rowById(id);
   if (!r) { if (envProvider()?.id === id) { envCache.at = 0; return { ok: true }; } throw new Error("Chưa có khóa cho nhà cung cấp này."); }
   try {
-    const { all, info } = await listModels(r.kind, r.base_url || BUILTIN[r.kind]?.base || "", open(r.enc_key), r.workspace_id).catch((e) => { throw workspaceFailure(e, r.workspace_id ?? ""); });
-    table().prepare("UPDATE api_providers SET models = ?, info = ?, status = 'ok', error = NULL, checked_at = ? WHERE id = ?").run(JSON.stringify(all.map((m) => ({ id: m.id, name: m.name }))), info ?? null, Date.now(), id);
-    const s = isService(r.kind) ? { added: [], gone: [] } : syncListed(id, r.kind, all);
+    const v = { id, kind: r.kind, base: r.base_url || BUILTIN[r.kind]?.base || "", key: open(r.enc_key),
+      workspace: r.workspace_id };
+    const { all, info } = await listModels(v.kind, v.base, v.key, v.workspace)
+      .catch((e) => { throw workspaceFailure(e, r.workspace_id ?? ""); });
+    const { models, keep } = isService(r.kind) ? { models: [], keep: undefined } : await keptModels(v, all);
+    const save = JSON.stringify([...all.map((m) => ({ id: m.id, name: m.name })), ...models]);
+    table().prepare(`UPDATE api_providers SET models = ?, info = ?, status = 'ok', error = NULL, checked_at = ?
+      WHERE id = ?`)
+      .run(save, info ?? null, Date.now(), id);
+    const s = isService(r.kind) ? { added: [], gone: [] } : syncListed(id, r.kind, all, { keep });
     return { ok: true, added: s.added, gone: s.gone };
   } catch (e) {
     table().prepare("UPDATE api_providers SET status = 'error', error = ?, checked_at = ? WHERE id = ?").run((e as Error).message.slice(0, 400), Date.now(), id);
@@ -435,6 +488,8 @@ export const removeProvider = (id: string) => table().prepare("DELETE FROM api_p
 
 // ---- model hiển thị ở màn hình chính và model mặc định (quản trị viên chọn) ----
 export const mainModels = (): string[] => { try { const v = JSON.parse(getSetting("main_models", JSON.stringify([ALL]))); return Array.isArray(v) ? v : [ALL]; } catch { return [ALL]; } };
+/** Model quản trị viên cho hiện, kèm bản thay thế của model đã cũ hay đã gỡ. */
+export const shownModels = () => withReplacements(mainModels());
 export const setMainModels = (v: string[]) => setSetting("main_models", JSON.stringify(v.includes(ALL) ? [ALL] : v.filter((m) => typeof m === "string" && m.includes("/")).slice(0, 500)));
 export const defaultModel = () => getSetting("default_model", "");
 export const setDefaultModel = (k: string) => setSetting("default_model", k);
@@ -446,6 +501,8 @@ export function pickDefault(cat: ProviderInfo[], main: string[]): string | null 
   const shown = main.includes(ALL) ? all : all.filter((k) => main.includes(k));
   const d = defaultModel();
   if (d && all.includes(d)) return d;
+  const heir = d ? replacementOf(d) : null;
+  if (heir && all.includes(heir)) return heir;
   return shown[0] ?? all[0] ?? null;
 }
 export type { ModelInfo };

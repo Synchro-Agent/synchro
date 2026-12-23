@@ -196,7 +196,14 @@ const TS_LOG = [], TS_USED = new Set(), OUTAGE = {};
 // Hãng ra mắt / gỡ model (kiểm thử sổ model tự cập nhật): POST /_debug/add-model { provider, id, name?, created?, caps?, maxOut?, fail? } thêm model vào
 // đầu danh sách của hãng (mới nhất trước, như API thật); fail: "all" (mọi lời gọi lỗi 400), "tools" (không gọi công cụ), "effort" (từ chối mức nỗ lực).
 // POST /_debug/remove-model { provider, id } gỡ khỏi danh sách; POST /_debug/reset-models trả mọi danh sách về như lúc khởi động.
-const MODEL_META = {};
+// POST /_debug/list-fault { provider, mode }: danh sách model của hãng hỏng dù model vẫn chạy: "empty" trả rỗng, "half"
+// chỉ trả nửa đầu, "blind" như "half" mà trang của từng model cũng lỗi 503, "down" lỗi 503; bỏ mode thì hết.
+// GET …/models/<mã>: một model, 404 khi không có.
+const MODEL_META = {}, LIST_FAULT = {};
+const listed = (prov, all) => {
+  const f = LIST_FAULT[prov];
+  return f === "empty" ? [] : f === "half" || f === "blind" ? all.slice(0, Math.floor(all.length / 2)) : all;
+};
 const ORIGINAL = () => ({ anthropic: ANTHROPIC.map((x) => [...x]), openai: [...OPENAI], openaiChat: [...OPENAI_CHAT], google: GOOGLE.map((x) => [...x]), xai: [...XAI], deepseek: [...DEEPSEEK] });
 let ORIG = null;
 const listsOf = (prov) => (prov === "anthropic" ? [ANTHROPIC] : prov === "openai" ? [OPENAI, OPENAI_CHAT] : prov === "google" ? [GOOGLE] : prov === "xai" ? [XAI] : prov === "deepseek" ? [DEEPSEEK] : null);
@@ -216,6 +223,7 @@ function removeModel(b) {
   return { ok: true };
 }
 function resetModels() {
+  for (const k of Object.keys(LIST_FAULT)) delete LIST_FAULT[k];
   if (!ORIG) return { ok: true };
   const put = (dst, src) => { dst.splice(0, dst.length, ...src); };
   put(ANTHROPIC, ORIG.anthropic); put(OPENAI, ORIG.openai); put(OPENAI_CHAT, ORIG.openaiChat); put(GOOGLE, ORIG.google); put(XAI, ORIG.xai); put(DEEPSEEK, ORIG.deepseek);
@@ -703,7 +711,7 @@ async function compatVendor(prov, rest, req, res, b, auth) {
   const err = (message, type = "invalid_request_error") => ({ error: { message, type } });
   if (!valid(auth)) return send(res, 401, err(prov === "xai" ? "Incorrect API key provided: xai-****. You can obtain an API key from https://console.x.ai." : "Authentication Fails, Your api key is invalid", "authentication_error"));
   const list = prov === "xai" ? XAI : DEEPSEEK;
-  if (rest === "/models" && req.method === "GET") return send(res, 200, { object: "list", data: list.map((id, i) => ({ id, object: "model", created: 1_790_000_000 - i * 86400, owned_by: prov === "xai" ? "xai" : "deepseek" })) });
+  if (rest === "/models" && req.method === "GET") return send(res, 200, { object: "list", data: listed(prov, list).map((id, i) => ({ id, object: "model", created: 1_790_000_000 - i * 86400, owned_by: prov === "xai" ? "xai" : "deepseek" })) });
   if (prov === "deepseek" && rest === "/user/balance" && req.method === "GET") return send(res, 200, { is_available: true, balance_infos: [{ currency: "USD", total_balance: "42.10", granted_balance: "0.00", topped_up_balance: "42.10" }] });
   if (rest === "/responses" && req.method === "POST") {
     if (!(b.tools ?? []).some((t) => t.type === "web_search")) return send(res, 400, err("mock: /responses chỉ hỗ trợ công cụ web_search."));
@@ -818,6 +826,22 @@ async function handler(req, res) {
   if (p === "/_debug/add-model" && req.method === "POST") return send(res, 200, addModel(b));
   if (p === "/_debug/remove-model" && req.method === "POST") return send(res, 200, removeModel(b));
   if (p === "/_debug/reset-models" && req.method === "POST") return send(res, 200, resetModels());
+  if (p === "/_debug/list-fault" && req.method === "POST") {
+    if (b.mode) LIST_FAULT[b.provider] = b.mode; else delete LIST_FAULT[b.provider];
+    return send(res, 200, { ok: true });
+  }
+  // Danh sách model hoặc trang của một model đang lỗi phía hãng.
+  const lm = /^\/(anthropic|openai|google|xai|deepseek)(?:\/v1(?:beta)?)?\/models(\/[\w.-]+)?$/.exec(p);
+  const lf = lm && LIST_FAULT[lm[1]];
+  if (lf === "down" || (lf === "blind" && lm[2])) return send(res, 503, { error: { message: "Service unavailable" } });
+  // Một model theo mã, như API của cả bốn hãng.
+  if (lm?.[2] && req.method === "GET") {
+    const id = lm[2].slice(1);
+    const pool = { anthropic: ANTHROPIC, openai: OPENAI, google: GOOGLE, xai: XAI, deepseek: DEEPSEEK }[lm[1]];
+    const hit = pool.some((x) => idOf(x) === id);
+    return hit ? send(res, 200, { id, name: `models/${id}` })
+      : send(res, 404, { error: { type: "not_found_error", message: `model: ${id} not found` } });
+  }
   if (p === "/_debug/models") return send(res, 200, { anthropic: ANTHROPIC.map(idOf), openai: OPENAI_CHAT, google: GOOGLE.map(idOf), xai: XAI, deepseek: DEEPSEEK, meta: MODEL_META });
   if (p === "/_debug/outage") {
     if (req.method === "POST" && typeof b.provider === "string") OUTAGE[b.provider] = { codes: Array.isArray(b.codes) ? b.codes.map(Number).filter((n) => n >= 400) : [], i: 0, served: {} };
@@ -886,7 +910,7 @@ async function handler(req, res) {
       if (!/^wrkspc_01(Default|Team)/.test(w)) return send(res, 404, err("not_found_error", `Workspace \`${w}\` not found.`));
     }
     // Như API thật: created_at (mới nhất trước); model thêm qua /_debug/add-model kèm khả năng (capabilities) và giới hạn token hãng báo.
-    if (p === "/anthropic/v1/models") return send(res, 200, { data: ANTHROPIC.map(([id, display_name], i) => {
+    if (p === "/anthropic/v1/models") return send(res, 200, { data: listed("anthropic", ANTHROPIC).map(([id, display_name], i) => {
       const meta = MODEL_META[`anthropic:${id}`];
       return { type: "model", id, display_name, created_at: meta?.created ?? new Date(Date.UTC(2026, 9, 1) - i * 86_400_000).toISOString(),
         ...(meta?.caps ? { capabilities: meta.caps, max_input_tokens: 1_000_000, max_tokens: meta.maxOut ?? 128_000 } : {}) };
@@ -950,7 +974,7 @@ async function handler(req, res) {
   if (p.startsWith("/openai/v1/")) {
     const err = (message, type = "invalid_request_error") => ({ error: { message, type } });
     if (!valid(auth)) return send(res, 401, err("Incorrect API key provided.", "invalid_api_key"));
-    if (p === "/openai/v1/models") return send(res, 200, { object: "list", data: OPENAI.map((id, i) => ({ id, object: "model", created: 1_790_000_000 - i * 86400, owned_by: "openai" })) });
+    if (p === "/openai/v1/models") return send(res, 200, { object: "list", data: listed("openai", OPENAI).map((id, i) => ({ id, object: "model", created: 1_790_000_000 - i * 86400, owned_by: "openai" })) });
     if (p === "/openai/v1/responses") {
       if (b.max_tokens !== undefined || b.max_completion_tokens !== undefined) return send(res, 400, err("Unsupported parameter: use 'max_output_tokens' with the Responses API."));
       if (!OPENAI_CHAT.includes(b.model)) return send(res, 404, err(`The model \`${b.model}\` does not exist or you do not have access to it.`));
@@ -1014,7 +1038,7 @@ async function handler(req, res) {
   // ---- Gemini (liệt kê model bằng API gốc, chat qua lớp tương thích OpenAI) ----
   if (p === "/google/v1beta/models") {
     if (!valid(u.searchParams.get("key"))) return send(res, 400, { error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT" } });
-    return send(res, 200, { models: GOOGLE.map(([id, displayName, method]) => ({ name: `models/${id}`, displayName, supportedGenerationMethods: [method] })) });
+    return send(res, 200, { models: listed("google", GOOGLE).map(([id, displayName, method]) => ({ name: `models/${id}`, displayName, supportedGenerationMethods: [method] })) });
   }
   // API gốc: generateContent với Google Search (Synchro dùng cho công cụ web_search khi chat Gemini bằng khóa API).
   const gm = /^\/google\/v1beta\/models\/([\w.-]+):generateContent$/.exec(p);

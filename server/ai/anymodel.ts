@@ -4,7 +4,7 @@
 import "server-only";
 import { canModel, isAdmin, type UserRow } from "../authstore";
 import { ALL, codeViewOnly } from "../../shared/catalog";
-import { catalog, mainModels, resolveModel } from "../providers";
+import { catalog, shownModels, resolveModel } from "../providers";
 import { billsCredit, hasCheapSide, inputOfChat, routeModel, sideModel, tierOf, type RouteInput } from "../router";
 import { chatOnce, HttpErr } from "../llmcall";
 import { overLimit, withUsage } from "../usage";
@@ -17,7 +17,7 @@ import { classify } from "./errors";
 
 /** allowed: mọi model bộ chọn model hiện cho người này; usable: bỏ gói đang hết hạn mức hoặc cần đăng nhập lại. */
 export async function usableModels(user: UserRow) {
-  const cat = await catalog(), main = mainModels();
+  const cat = await catalog(), main = shownModels();
   // Model chỉ Synchro Code thấy (codeViewOnly) không vào danh sách của chat và việc phụ.
   const shownApi = cat.map((p) => ({ ...p, models: p.models.filter((m) => (main.includes(ALL) || main.includes(m.key))
     && !codeViewOnly(p.kind, m)) })).filter((p) => p.models.length);
