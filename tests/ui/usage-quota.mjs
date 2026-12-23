@@ -1,8 +1,8 @@
 // Gói w10-quota (nhóm A) trên giao diện, bằng Chrome ẩn trên npm run dev:mock:
 // 1. Tài khoản miễn phí (quyền mặc định) đăng nhập gói ChatGPT giả lập, đã có lượt dùng khóa API chung trong phiên: vòng mức dùng ở chế độ Tự động
-//    có vòng trong cho phần hạn mức chi phí khóa API chung (lỗi 4), nhãn đọc được; Cài đặt → Usage: "Hôm nay: N tin nhắn" chỉ đếm tin của người
-//    dùng, việc nền đếm riêng (lỗi 12).
-//    Hạn mức ngày đặt riêng: Cài đặt → Usage có dòng "Hôm nay · chi phí API" (không mượn chữ hằng tuần). Chỉ còn việc nền trên khóa API (rút bộ nhớ,
+//    có vòng trong cho phần hạn mức chi phí khóa API chung, nhãn đọc được; Cài đặt → Mức dùng có chi phí tháng này và
+//   hạn
+//    mức chi tiêu (phiên, tuần, ngày khi quản trị viên đặt riêng). Chỉ còn việc nền trên khóa API (rút bộ nhớ,
 //    embedding): không có vòng trong.
 // 2. Chủ sở hữu: Quản trị viên → Giới hạn sử dụng có hạn mức ngày, khóa API chung (cho / chặn, model cao nhất), và từng người có ô ngày + hai hộp
 //    chọn khóa chung; máy tính 1280 và điện thoại 375, sáng / tối; không tràn, không cuộn ngang.
@@ -36,7 +36,7 @@ const u = await tempUser(B, "usage-quota", { name: "Usage Quota", fullPerms: fal
 const admin = await adminClient(B);
 let t = null, restoreTop = null;
 try {
-  console.log("━━ 1. Tài khoản miễn phí: vòng mức dùng có phần khóa API chung, tin nhắn hôm nay chỉ đếm tin của người dùng");
+  console.log("━━ 1. Tài khoản miễn phí: vòng mức dùng có phần khóa API chung, chi phí tháng này");
   const st = await u.api("POST", "/api/engines/codex/login/start", {});
   await fetch(`${M}/mock-login/codex/approve?code=${st.j?.userCode}`).catch(() => {});
   ok(!!(await waitFor(async () => (await u.api("GET", "/api/engines/codex/status?fresh=1")).j?.loggedIn, 20_000, { every: 500 })), "đăng nhập gói ChatGPT giả lập");
@@ -46,10 +46,6 @@ try {
   d.prepare("INSERT INTO usage_events (user_id, at, model, feature, input, output, cache_read, cache_write, cost) VALUES (?, ?, ?, 'chat', 1000, 500, 0, 0, 0.5)").run(u.uid, now - 30_000, "anthropic/claude-sonnet-5-5");
   for (const via of ["codex", "codex", "job:title", "job:brain", "job:critic-auto"]) d.prepare("INSERT INTO engine_turns (user_id, cli, at, via, model) VALUES (?, 'codex', ?, ?, 'sub-codex/gpt-6-luna')").run(u.uid, now - 20_000, via);
   d.close();
-  const us = (await u.api("GET", "/api/usage?all=1")).j;
-  const cx = us?.vendors?.find((v) => v.cli === "codex")?.sub;
-  ok(cx?.turnsToday === 2 && cx?.helpersToday === 3, "API: 2 tin nhắn hôm nay (không tính 3 việc nền), việc nền đếm riêng", cx);
-
   t = await openChrome({ base: B, port: Number(process.env.CDP_PORT ?? 9376), name: "usage-quota", shots: SHOTS });
   await t.P("Network.setCookie", { name: "synchro_session", value: u.cookie.split("=")[1], url: B });
   // Chế độ Tự động như tài khoản miễn phí trên production (bản giả lập có model mặc định riêng): lựa chọn model lưu ở u:<uid>:model.
@@ -105,26 +101,26 @@ try {
       (await import("node:fs")).writeFileSync(`${SHOTS}/ring-zoom-${w}-${th}.png`, Buffer.from(data, "base64"));
     }
   }
-  // Cài đặt → Usage: thẻ ChatGPT ghi 2 tin nhắn và 3 việc nền.
+  // Cài đặt → Mức dùng: chi phí tháng này của khóa API chung ($0.50 nạp ở trên cộng lượt vừa chat).
   await t.size(1280, 860);
   await t.P("Page.navigate", { url: `${B}/#s=Usage` });
   await t.until(`!!document.querySelector("textarea")`, 120_000);
   await t.ev(`location.hash = "#s=Usage"`);
-  const card = await waitFor(() => t.ev(`(() => { const c = [...document.querySelectorAll(".us-vc-f")].map((e) => e.innerText).find((x) => /việc nền|background job/.test(x)); return c || null; })()`), 30_000, { every: 400 });
-  // Tin "Xin chào" ở trên đi bằng khóa API (không thêm tin nhắn của gói) nhưng có thể thêm việc nền (đặt tên đoạn chat): so với số máy chủ đang báo.
-  const now2 = (await u.api("GET", "/api/usage?all=1")).j?.vendors?.find((v) => v.cli === "codex")?.sub;
-  ok(!!card && /Hôm nay: 2 tin nhắn|Today: 2 messages/.test(card) && new RegExp(`${now2?.helpersToday} (việc nền|background jobs?)`).test(card) && now2?.helpersToday >= 3,
-    "Cài đặt → Usage: \"Hôm nay: 2 tin nhắn\" và số việc nền riêng", JSON.stringify({ card, now2: { turns: now2?.turnsToday, helpers: now2?.helpersToday } }));
+  const cost = await waitFor(() => t.ev(`[...document.querySelectorAll(".us-page .us-key")].map((e) => e.innerText
+    .replace(/\\s+/g, " ")).find((x) => /\\$0\\.5\\d (tháng này|this month)/.test(x)) ?? null`), 30_000, { every: 400 });
+  ok(!!cost, "Cài đặt → Mức dùng: chi phí tháng này của khóa API chung", cost);
   await t.shot("settings-usage");
-  // Hạn mức ngày (quản trị viên đặt riêng cho người này): thẻ "Giới hạn chi phí khóa API" có dòng "Hôm nay · chi phí API", đặt lại lúc 0 giờ UTC,
-  // không thêm một dòng "Hằng tuần" thứ hai.
+  // Hạn mức ngày (quản trị viên đặt riêng cho người này) thành một cửa sổ riêng, không thêm dòng "Hằng tuần" thứ hai.
   ok((await admin.api("PATCH", "/api/admin/usage", { user: u.uid, override: { daily: 5 } })).s === 200, "quản trị viên đặt hạn mức ngày $5 cho người này");
   await t.P("Page.reload", {});
   await t.until(`!!document.querySelector("textarea")`, 120_000);
   await t.ev(`location.hash = "#s=Usage"`);
-  const rows = await waitFor(() => t.ev(`(() => { const r = [...document.querySelectorAll(".us-big .us-big-t")].map((e) => e.innerText.replace(/\\s+/g, " ")); return r.length >= 3 ? r : null; })()`), 30_000, { every: 400 });
-  ok(!!rows && rows.some((x) => /^(Hôm nay · chi phí API|Today · API cost)/.test(x) && /0 giờ UTC|00:00 UTC/.test(x)) && rows.filter((x) => /Hằng tuần|Weekly/.test(x)).length === 1,
-    "Cài đặt → Usage: dòng hạn mức ngày có tên riêng, đặt lại lúc 0 giờ UTC; chỉ một dòng hằng tuần", rows);
+  const rows = await waitFor(() => t.ev(`(() => {
+    const card = document.querySelector(".us-page .us-key")?.closest(".us-card");
+    const r = [...card?.querySelectorAll(".us-win-n") ?? []].map((e) => e.innerText);
+    return r.length >= 3 ? r : null; })()`), 30_000, { every: 400 });
+  ok(/^(Phiên 5 giờ,Hằng tuần,Hằng ngày|5-hour session,Weekly,Daily)$/.test((rows ?? []).join()),
+    "Cài đặt → Mức dùng: phiên, tuần và ngày, mỗi hạn mức một lần", rows);
   await t.shot("settings-usage-daily");
   await admin.api("PATCH", "/api/admin/usage", { user: u.uid, override: null });
   // Vòng trong chỉ cho lượt của người dùng chạy bằng khóa API chung: chỉ còn việc nền trên khóa API (rút bộ nhớ, embedding) và lượt chat trên gói
@@ -178,7 +174,8 @@ try {
     ok(!!none && /hết mọi nguồn|no source left/.test(none.label), "hết mọi nguồn: vòng tròn đỏ, nhãn nói rõ", none);
     await t.ev(`document.querySelector(".dock .us-ring")?.click()`);
     await sleep(500);
-    ok(await t.ev(`!!document.querySelector(".us-pop .us-next")`), "bảng mức dùng có dòng nói nguồn của lượt kế tiếp");
+    ok(await t.ev(`!!document.querySelector(".us-pop .us-cards")?.previousElementSibling?.matches(".us-hint")`),
+      "bảng mức dùng nói mọi nguồn đã hết");
     await t.shot("ring-no-source");
     await admin.api("PATCH", "/api/admin/usage", { user: u.uid, override: null });
   }

@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import os from "node:os";
 
-const B = "http://localhost:3200";
+const B = process.env.BASE ?? "http://localhost:3200";
 const SCR = os.tmpdir() + "/synchro-ui/ux/";
 mkdirSync(SCR, { recursive: true });
 const PROF = SCR + "chrome-prof";
@@ -121,7 +121,7 @@ try {
   ok(await ev(`!!document.activeElement.closest(".overlay")`), "Tab không ra khỏi hộp thoại");
 
   // Tab Mức dùng khi máy chủ trả lỗi JSON (phiên hết hạn…): từng làm sập cả app.
-  await ev(`(() => { const f = window.fetch; window.__usageFail = true; window.fetch = (u, i) => String(u).includes("/api/usage/details") && window.__usageFail ? Promise.resolve(new Response(JSON.stringify({ error: "x" }), { status: 500, headers: { "content-type": "application/json" } })) : f(u, i); })()`);
+  await ev(`(() => { const f = window.fetch; window.__usageFail = true; window.fetch = (u, i) => String(u).includes("/api/usage?") && window.__usageFail ? Promise.resolve(new Response(JSON.stringify({ error: "x" }), { status: 500, headers: { "content-type": "application/json" } })) : f(u, i); })()`);
   await click(`[...document.querySelectorAll(".s-item")].find((b) => /Usage|Mức dùng/.test(b.textContent))`, "tab Mức dùng");
   await until(`!!document.querySelector(".us-page .err-box")`, 10000, "báo lỗi ở tab Mức dùng");
   ok(await ev(`!!document.querySelector(".settings")`), "tab Mức dùng báo lỗi, app không sập");
@@ -250,7 +250,7 @@ try {
   await click(`document.querySelector(".rail-new")`); await sleep(300);
   await type("nháp đang gõ dở");
   await P("Network.deleteCookies", { name: "synchro_session", url: B });
-  await ev(`fetch("/api/usage/details?tz=0").then((r) => r.status)`);
+  await ev(`fetch("/api/usage?all=1").then((r) => r.status)`);
   await until(`!!document.querySelector(".auth-notice")`, 15000, "màn hình đăng nhập phủ lên");
   ok(String(await ev(`document.querySelector(${JSON.stringify(COMPOSER)})?.value`)).includes("nháp đang gõ dở"), "phần đang gõ vẫn còn dưới màn hình đăng nhập");
 
