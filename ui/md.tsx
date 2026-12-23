@@ -143,7 +143,7 @@ function Code({ lang, code, say, dev, idx, closed = true }: { lang: string; code
   };
   const host = useContext(MdHostCtx);
   const head = (
-      <div className="cb-head" data-testid={host ? "code-block-header" : undefined}>
+      <div className={host ? "cb-head border-b" : "cb-head"} data-testid={host ? "code-block-header" : undefined}>
         <span className="cb-name">{dev ? name : lang || "text"}</span>
         <div className="cb-tools">
           {dev && <>
@@ -176,10 +176,11 @@ function Code({ lang, code, say, dev, idx, closed = true }: { lang: string; code
     <span>{r.t === " " ? "" : r.t}</span>{r.s || " "}</div>);
   if (host) {
     // Thẻ code của chủ nhà gốc: pre > thẻ > [đầu, thân]. Prism gấp khối dài, giữ đầu thẻ khi cuộn, đếm dòng ở thân,
-    // nên thân phải là con thứ hai của thẻ; ghi chú và công cụ phụ xếp sau thân.
+    // nên thân phải là con thứ hai của thẻ; ghi chú và công cụ phụ xếp sau thân. Khung, nền và bóng của thẻ là luật của
+    // Prism cho đúng các lớp border, bg-muted (thẻ) và border-b (đầu thẻ) mà chủ nhà gốc đặt.
     return (
       <pre className="codeblock cb-host" data-cb>
-        <div className="cb-card">
+        <div className="cb-card border rounded-xl bg-muted">
           {head}
           {rows ? <div className="ag-code-body cb-diff">{diffRows}</div>
             : <div className="ag-code-body"><code className={cls}>{lines}</code></div>}

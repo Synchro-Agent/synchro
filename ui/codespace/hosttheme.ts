@@ -3,7 +3,8 @@
 // Sáng / tối của chủ nhà. Levitate đóng vai cửa sổ chủ nhà mà Prism trang trí: nó tự giữ nền sáng hay tối theo cài đặt
 // giao diện của Synchro (khóa "theme" của trình duyệt: auto | light | dark, cùng khóa trang chat dùng) và ghi lên
 // <body> đúng bộ class mà chủ nhà gốc ghi (workbench/replica.js syncHostThemeClasses). Prism với themeOverride "auto"
-// đọc các class đó để theo chủ nhà, và bước chặn của Prism nhận ra trang chủ nhà nhờ "theme-standalone".
+// đọc các class đó để theo chủ nhà, và bước chặn của Prism nhận ra trang chủ nhà nhờ "theme-standalone". Cùng chỗ đó
+// chủ nhà gốc ghi data-agy-theme, data-agy-font lên <body> và lớp overlay-scrollbars lên <html> (replica.html).
 import { useLayoutEffect, useState } from "react";
 import { DARK, KEY, LIGHT, SCHEME } from "./hostthemeboot";
 
@@ -43,6 +44,9 @@ export function applyHostTheme(t: HostTheme = hostTheme()) {
     c.add("theme-standalone");
     c.remove(...(dark ? LIGHT : DARK));
     c.add(...(dark ? DARK : LIGHT));
+    document.body.dataset.agyTheme = dark ? "dark" : "light";
+    document.body.dataset.agyFont = "google-sans";
+    document.documentElement.classList.add("overlay-scrollbars");
   }
   paintTheme(dark);
 }
