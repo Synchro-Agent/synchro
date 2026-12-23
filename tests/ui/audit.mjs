@@ -118,8 +118,9 @@ const CHECK = `(() => {
     over++; out.push("chữ đè lên chữ: “" + top.t.slice(0, 30) + "” trên “" + low.t.slice(0, 30) + "” (" + name(top.p) + " / " + name(low.p) + ")");
   }
   // Khung nổi, thẻ, hộp thoại: chữ cách mép trái / phải ít nhất 8px, không phần tử nào tràn ra ngoài khung (trừ khung cuộn).
+  // Thẻ mức dùng trong bảng nhỏ của vòng tròn không có khung riêng: chính bảng nhỏ (.menu) là khung và được đo ở đây.
   let edge = 0;
-  for (const c of document.querySelectorAll(".menu,.model-menu,.usermenu,.model-sub,.modal,.toast,.us-card,.api-card:not(.bare),.cn-card,.cn-row,.dcard,.promo,.adm-card,.pj-card,.art-card,.wl-plan,.plan-card,.sy-settings .s-body .row")) {
+  for (const c of document.querySelectorAll(".menu,.model-menu,.usermenu,.model-sub,.modal,.toast,.us-card:not(.us-pop *),.api-card:not(.bare),.cn-card,.cn-row,.dcard,.promo,.adm-card,.pj-card,.art-card,.wl-plan,.plan-card,.sy-settings .s-body .row")) {
     if (edge > 8 || !vis(c)) continue;
     const r = c.getBoundingClientRect(); if (r.width < 60 || r.height < 24 || r.bottom < 0 || r.top > H) continue;
     const cs = getComputedStyle(c), sc = /(auto|scroll)/.test(cs.overflowX + cs.overflowY);
