@@ -150,16 +150,18 @@ export class Sims {
   }
 
   private async ctl(args: string[], what: string, o: { timeout?: number; signal?: AbortSignal } = {}): Promise<RunOut> {
-    const r = await this.d.x.tool("simctl", args, { timeout: 30_000, ...o });
+    return this.fine(await this.d.x.tool("simctl", args, { timeout: 30_000, ...o }), what, o.signal);
+  }
+  private fine(r: RunOut, what: string, signal?: AbortSignal): RunOut {
     if (r.code === 0) return r;
-    if (o.signal?.aborted) throw new Error("Đã dừng.");
+    if (signal?.aborted) throw new Error("Đã dừng.");
     if (r.code === 148) throw new Error("Máy giả lập này không còn. Chọn máy khác.");
     if (/current state: Shutdown|not booted|Shutdown/i.test(r.err + r.out) || r.code === 60)
       throw new Error("Máy giả lập chưa bật.");
     throw new Error(`${what}: ${reason(r)}`);
   }
   async boot(udid: string, signal?: AbortSignal) {
-    await this.ctl(["bootstatus", udid, "-b"], "Không bật được máy giả lập", { timeout: 300_000, signal });
+    this.fine(await this.d.x.boot(udid, signal), "Không bật được máy giả lập", signal);
     this.emit(udid);
   }
   async shutdown(udid: string) {

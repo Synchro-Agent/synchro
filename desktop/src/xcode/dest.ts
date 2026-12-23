@@ -76,7 +76,14 @@ export const withState = (list: Dest[], sims: SimDevice[]): Dest[] => {
   return list.map((d) => (d.udid && on.has(d.udid) ? { ...d, booted: true } : d));
 };
 
+const gen = (d: { name: string }) => Number(/iPhone (\d+)/.exec(d.name)?.[1] ?? 0);
 const cmp = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
+/** iPhone đời mới nhất ở iOS mới nhất; cùng đời thì máy tên ngắn (không phải Pro Max). */
+export function newestPhone<T extends { name: string; os: string }>(list: T[]): T | undefined {
+  const phones = list.filter((d) => d.name.startsWith("iPhone"));
+  const os = phones.map((d) => d.os).sort(cmp).at(-1);
+  return phones.filter((d) => d.os === os).sort((a, b) => gen(b) - gen(a) || a.name.length - b.name.length)[0];
+}
 /**
  * Lựa chọn khi người dùng chưa chọn: máy giả lập đang bật, rồi máy Mac (với gói Swift hay app chỉ có cho Mac), rồi
  * iPhone đời mới nhất ở iOS mới nhất.
@@ -86,11 +93,6 @@ export function pickDest(list: Dest[], isPackage: boolean): Dest | null {
   if (isPackage && mac) return mac;
   const on = list.find((d) => d.booted);
   if (on) return on;
-  const phones = list.filter((d) => d.kind === "sim" && d.name.startsWith("iPhone"));
-  if (phones.length) {
-    const os = phones.map((d) => d.os).sort(cmp).at(-1);
-    const gen = (d: Dest) => Number(/iPhone (\d+)/.exec(d.name)?.[1] ?? 0);
-    return phones.filter((d) => d.os === os).sort((a, b) => gen(b) - gen(a) || a.name.length - b.name.length)[0];
-  }
-  return mac ?? list.find((d) => d.kind === "sim") ?? list.find((d) => d.kind === "mac") ?? list[0] ?? null;
+  const phone = newestPhone(list.filter((d) => d.kind === "sim"));
+  return phone ?? mac ?? list.find((d) => d.kind === "sim") ?? list.find((d) => d.kind === "mac") ?? list[0] ?? null;
 }

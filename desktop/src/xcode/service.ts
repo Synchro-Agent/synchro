@@ -8,7 +8,7 @@ import { type Dest, parseDestinations, parseSims, pickDest, withState } from "./
 import { deviceHint, parsePhones, type Phone } from "./device";
 import { findXcode, major, NO_XCODE, xcodeApp, type XcodeEnv } from "./env";
 import { findProjects, parseList, type Schemes, stampOf, where, type XcodeProject } from "./project";
-import { reason, type Runner, sh } from "./run";
+import { reason, type RunOpts, type RunOut, type Runner, sh } from "./run";
 import { XcodeTabs, type TabDeps } from "./tab";
 import { parseBuild, parseTests, type Problem, problemsFromLog } from "./xcresult";
 
@@ -29,6 +29,8 @@ export type Job = {
   tests?: { passed: number; failed: number; skipped: number };
   /** Một câu nói vì sao dừng ở đây khi không có lỗi nào chỉ được tệp và dòng. */
   note?: string;
+  /** App trên máy giả lập đã mở được rồi tự tắt vì lỗi, khác với dựng hỏng. */
+  crashed?: boolean;
   /** Việc người dùng cần bấm khi máy thật chưa chịu nhận app. */
   hint?: string;
   app?: { path: string; bundle: string };
@@ -97,6 +99,7 @@ export class Xcode {
   private subs = new Set<(project: string) => void>();
   private logs = new Set<(project: string, text: string) => void>();
   private seen = new Set<(chat: string) => void>();
+  private boots = new Set<(udid: string, at: number) => void>();
 
   constructor(private d: XcodeDeps) {
     this.tabs = new XcodeTabs(d);
@@ -120,8 +123,17 @@ export class Xcode {
       .finally(() => { this.checking = null; });
     return this.checking;
   }
+  /** Bật một máy giả lập và chờ tới khi dùng được; mỗi bước của máy được báo ra để khung vẽ thanh tiến độ. */
+  boot(udid: string, signal?: AbortSignal) {
+    return this.tool("simctl", ["bootstatus", udid, "-b"], { timeout: 300_000, signal, onOut: (s) => {
+      const at = Number(/Status=(\d+)/.exec(s)?.[1]);
+      if (Number.isFinite(at)) for (const f of this.boots) f(udid, Math.min(at, 5));
+    } });
+  }
+  /** at: 0 vừa bật, 1 chờ màn hình, 2 chuyển dữ liệu, 4 mở màn hình chính, 5 xong. */
+  onBoot(f: (udid: string, at: number) => void) { this.boots.add(f); }
   /** Một công cụ của đúng bản Xcode đang dùng (phần máy giả lập và máy thật dùng chung). */
-  async tool(name: string, args: string[], o: { cwd?: string; timeout?: number; signal?: AbortSignal } = {}) {
+  async tool(name: string, args: string[], o: Omit<RunOpts, "env"> = {}) {
     const e = this.env_;
     return this.d.run(path.join(e.dev, "usr/bin", name), args,
       { ...o, env: { ...(await this.d.env()), DEVELOPER_DIR: e.dev } });
@@ -469,16 +481,18 @@ export class Xcode {
     const t = await this.product(p, j, common, cwd);
     if (t.app) j.app = { path: t.app, bundle: t.bundle };
     let line = sh([t.exe]);
-    const step = async (state: JobState, name: "simctl" | "devicectl", args: string[], ms: number, fail: string) => {
+    const step = async (state: JobState, name: "simctl" | "devicectl", args: string[], ms: number, fail: string,
+      go: () => Promise<RunOut> = () => this.tool(name, args, { timeout: ms, signal: j.ac.signal })) => {
       if (j.asked) return;
       this.set_(j, { state });
       this.write(j, `$ ${name} ${args.slice(0, name === "simctl" ? 2 : 3).join(" ")}\n`);
-      const r = await this.tool(name, args, { timeout: ms, signal: j.ac.signal });
+      const r = await go();
       if (r.code !== 0 && !j.asked) throw new Error(`${fail}: ${reason(r)}`);
     };
     if (j.dest.kind === "sim") {
       const id = j.dest.udid!;
-      await step("booting", "simctl", ["bootstatus", id, "-b"], 300_000, "Không bật được máy giả lập");
+      await step("booting", "simctl", ["bootstatus", id, "-b"], 300_000, "Không bật được máy giả lập",
+        () => this.boot(id, j.ac.signal));
       await step("installing", "simctl", ["install", id, t.app], 180_000, "Không cài được app vào máy giả lập");
       const sim = cli(env, "simctl");
       line = sh([...sim, "launch", "--console-pty", "--terminate-running-process", id, t.bundle]);
@@ -499,7 +513,8 @@ export class Xcode {
     if (j.asked || r.code === 130 || r.code === 143) return this.set_(j, { state: "stopped" });
     // Máy thật khóa màn hình hay chưa tin cậy tài khoản: devicectl thoát ngay kèm lý do ở cuối nhật ký.
     this.set_(j, r.code === 0 ? { state: "ok" }
-      : { state: "failed", note: `App thoát với mã ${r.code}. Xem nhật ký.`, ...this.hint(j, j.log.slice(-3000)) });
+      : { state: "failed", crashed: j.dest.kind === "sim", note: `App thoát với mã ${r.code}. Xem nhật ký.`,
+        ...this.hint(j, j.log.slice(-3000)) });
   }
 
   async stop(project: string): Promise<boolean> {

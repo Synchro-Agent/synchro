@@ -3,7 +3,7 @@
 // lấy từ mạng, nên luôn bị coi là nội dung bên ngoài.
 import type { DeskToolDef } from "../../../shared/desktop/protocol";
 import type { LocalTool, PermSpec, ToolCtx, ToolResult } from "../contracts";
-import type { SimDevice } from "./dest";
+import { newestPhone, type SimDevice } from "./dest";
 import type { Node } from "./driver";
 import type { Hands } from "./hands";
 import type { Xcode } from "./service";
@@ -99,7 +99,7 @@ export function simTools(x: Xcode, s: Sims, folders: (chat: string) => boolean, 
       run: async (i, ctx, chat) => {
         const list = await s.list();
         const d = str(i.device) || i.off === true ? await s.pick(chat, str(i.device))
-          : list.find((q) => q.booted) ?? list.filter((q) => q.name.startsWith("iPhone")).at(-1) ?? list.at(-1);
+          : list.find((q) => q.booted) ?? newestPhone(list) ?? list.at(-1);
         if (!d) throw new Error("Chưa có máy giả lập nào. Mở Xcode → Settings → Components để tải iOS.");
         if (i.off === true) {
           await s.shutdown(d.udid);

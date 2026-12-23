@@ -286,6 +286,7 @@ test("quyền cầm máy: chỉ giành khi model đang làm, cầm rồi bỏ đ
 test("hình dáng máy đọc từ hồ sơ của Xcode; thiếu số đo viền vẫn có cỡ màn hình", async () => {
   const b = (await readBody(run, path.join(FIX, "devicetypes/iPhone-18-Pro"), "/khong/co"))!;
   assert.deepEqual([b.w, b.h, b.scale], [402, 874, 3]);
+  assert.ok(b.corners.length === 4 && b.outer.every((r, i) => r > b.corners[i]), "góc thân máy ôm ngoài góc màn hình");
   assert.equal(b.keys.length, 0);
   assert.equal(await readBody(run, "/khong/co"), null);
   const list = [{ t: 9, l: "Lưu", i: "", v: "", on: true, f: [0, 0, 1, 1] as [number, number, number, number] }];

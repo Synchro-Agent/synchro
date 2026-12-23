@@ -5,18 +5,22 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Runner } from "./run";
 
-/** Nút cứng: along là khoảng cách từ góc trên (hoặc góc trái) của thân máy, theo điểm, khi cầm dọc. */
+/**
+ * Nút cứng, theo điểm, khi cầm dọc. along: từ góc trên (hoặc góc trái) của thân máy tới đầu nút; số âm: từ góc kia tới
+ * cuối nút. Nút tròn dưới màn hình nằm giữa.
+ */
 export type HardKey = { id: string; page: number; usage: number; side: "left" | "right" | "top" | "bottom";
   along: number; length: number };
+export type Corners = [number, number, number, number];
 export type Body = {
   /** Cỡ màn hình theo điểm, cầm dọc. */
   w: number;
   h: number;
   /** Số điểm ảnh trên một điểm. */
   scale: number;
-  /** Bo góc của màn hình và của thân máy, theo điểm. */
-  corner: number;
-  outer: number;
+  /** Bo góc của màn hình và của thân máy, theo điểm: trên trái, trên phải, dưới phải, dưới trái (máy gập có hai cỡ). */
+  corners: Corners;
+  outer: Corners;
   bezel: { left: number; right: number; top: number; bottom: number };
   /** island: hình của máy đã có sẵn đảo. notch: hình không có, khung phải vẽ. */
   sensor: { kind: "island" | "notch" | "none"; w: number; h: number };
@@ -56,8 +60,12 @@ export async function readBody(run: Runner, dir: string, chrome = CHROME): Promi
   const w = num(main.width) || num(old["main-screen-width"]) || num(profile.mainScreenWidth);
   const h = num(main.height) || num(old["main-screen-height"]) || num(profile.mainScreenHeight);
   if (!scale || !w || !h) return null;
-  const body: Body = { w: Math.round(w / scale), h: Math.round(h / scale), scale,
-    corner: num(main.cornerRadiusUL) || num(c.DeviceCornerRadius), outer: 0,
+  const corners = ["UL", "UR", "LR", "LL"]
+    .map((k) => num(main[`cornerRadius${k}`]) || num(c.DeviceCornerRadius)) as Corners;
+  // Góc nhỏ hơn hẳn ba góc kia là phía bản lề của máy gập: thân máy ở đó cũng gần vuông.
+  const wide = Math.max(...corners);
+  const shell = (outer: number) => corners.map((r) => (r >= wide / 2 ? outer : r + 8)) as Corners;
+  const body: Body = { w: Math.round(w / scale), h: Math.round(h / scale), scale, corners, outer: shell(wide + 18),
     bezel: { left: 18, right: 18, top: 18, bottom: 18 }, sensor: { kind: "none", w: 0, h: 0 },
     home: c.HomeButtonType === 1, keys: [] };
   const sensor = typeof profile.sensorBarImage === "string" ? profile.sensorBarImage : "";
@@ -67,12 +75,12 @@ export async function readBody(run: Runner, dir: string, chrome = CHROME): Promi
   const id = String(main.chromeIdentifier ?? profile.chromeIdentifier ?? "").split(".").at(-1)!;
   const at = path.join(chrome, `${id}.devicechrome/Contents/Resources`);
   const file = path.join(at, "chrome.json");
-  body.outer = body.corner + 18;
   if (!/^\w+$/.test(id) || !fs.existsSync(file)) return body;
   const j = rec(JSON.parse(await fs.promises.readFile(file, "utf8")));
   const z = rec(rec(j.images).sizing);
   body.bezel = { left: num(z.leftWidth), right: num(z.rightWidth), top: num(z.topHeight), bottom: num(z.bottomHeight) };
-  body.outer = num(rec(rec(j.paths).simpleOutsideBorder).cornerRadiusX) || body.outer;
+  const outer = num(rec(rec(j.paths).simpleOutsideBorder).cornerRadiusX);
+  if (outer) body.outer = shell(outer);
   for (const k of (Array.isArray(j.inputs) ? j.inputs : []).map(rec)) {
     const side = k.anchor;
     if (k.type !== "button" || (side !== "left" && side !== "right" && side !== "top" && side !== "bottom")) continue;
