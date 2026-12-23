@@ -72,10 +72,10 @@ export type TestCore = {
 /**
  * Core đã "ghép nối" (khóa thiết bị trong kho), tài khoản u1, thiết bị d1; thẻ duyệt gom vào cards. Mặc định ở chế độ
  * "Hỏi trước khi thao tác", vì phần lớn kiểm thử ở đây xét đường đi của thẻ duyệt; chế độ mặc định của app ("Tự
- * động") có kiểm thử riêng (mode: "auto").
+ * động") có kiểm thử riêng (mode: "auto"). trashMs: máy bận, việc bỏ vào Thùng rác xong chậm chừng đó.
  */
 export function testCore(
-  o: { env?: Record<string, string>; elevated?: boolean; mode?: "ask" | "auto" } = {},
+  o: { env?: Record<string, string>; elevated?: boolean; mode?: "ask" | "auto"; trashMs?: number } = {},
 ): TestCore {
   const dir = tmpDir("core");
   const cards: CardView[] = [];
@@ -97,6 +97,7 @@ export function testCore(
       fs.mkdirSync(trashDir, { recursive: true });
       fs.renameSync(p, path.join(trashDir, `${Date.now()}-${path.basename(p)}`));
       trashed.push(p);
+      if (o.trashMs) await new Promise((r) => setTimeout(r, o.trashMs));
     },
     ui: {
       show: (c) => {

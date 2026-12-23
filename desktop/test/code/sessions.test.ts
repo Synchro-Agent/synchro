@@ -132,6 +132,29 @@ test("bản làm việc riêng: quyền chuyển sang bản riêng, nhập về 
   }
 });
 
+test("nhập về trên máy bận: phiên đang mở không báo lỗi giữa chừng, xong thì báo thư mục gốc", async () => {
+  const t = testCore({ mode: "auto", trashMs: 1500 });
+  try {
+    const dir = repo();
+    await grant(t.core, dir, "rw", CHAT);
+    t.core.code.follow(CHAT);
+    await t.core.code.tree(CHAT, "on");
+    const root = t.core.grants.list(CHAT)[0].path;
+    await new Promise((r) => setTimeout(r, 1500));
+    const got: { path?: string; error?: string }[] = [];
+    t.core.code.onChange((_c, s) => got.push({ path: s.folder?.path, error: s.error }));
+    // Tệp vừa đổi ngay trước khi bấm: lần tính lại đã hẹn rơi đúng lúc bản riêng đang được dọn.
+    assert.ok((await edit(t, path.join(root, "a.txt"), "1\nHAI\n")).ok);
+    assert.equal((await t.core.code.tree(CHAT, "merge")).done, true);
+    const end = Date.now() + 15_000;
+    while (got.at(-1)?.path !== dir && Date.now() < end) await new Promise((r) => setTimeout(r, 50));
+    assert.equal(got.at(-1)?.path, dir, JSON.stringify(got));
+    assert.deepEqual(got.filter((x) => x.error), []);
+  } finally {
+    await t.close();
+  }
+});
+
 test("xung đột giữ nguyên bản riêng; ngắt kết nối giữ việc ở nhánh", async () => {
   const t = testCore({ mode: "auto" });
   try {

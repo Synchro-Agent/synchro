@@ -37,6 +37,8 @@ async function load() {
     const want = list.filter((f) => open.has(f.path));
     const got = await Promise.all(want.map((f) => invoke<FilePatch>("code:patch", { chat, file: f.path })));
     if (my !== seq) return;
+    // Sang bản riêng hay về lại thư mục gốc: lời mời Hoàn tác của chỗ cũ không còn đúng.
+    if (state?.folder?.path !== s.folder?.path) undo = null;
     state = s;
     files = list;
     points = pts;

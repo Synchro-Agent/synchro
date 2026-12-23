@@ -125,6 +125,16 @@ test("khung Thay đổi: giữ, bỏ, hoàn tác, quay lại", { skip: noChrome 
       await p.getByText("Đã quay lại").waitFor();
       assert.equal(read(main), `${lines.join("\n")}\n`);
 
+      // Tách bản riêng ngay sau khi bỏ: lời mời Hoàn tác của thư mục gốc không theo sang bản riêng.
+      await write(path.join(dir, "cu.txt"), "ba\n", "t3");
+      await push("code:changed", { chat: CHAT });
+      await btn(p, "Bỏ cu.txt").click();
+      await p.getByText("Đã bỏ thay đổi của một tệp").waitFor();
+      assert.equal((await t.core.code.tree(CHAT, "on")).done, true);
+      await push("code:changed", { chat: CHAT });
+      await p.getByText("Bản làm việc riêng").waitFor();
+      assert.equal(await btn(p, "Hoàn tác").count(), 0);
+
       // Trang mở đoạn chat thường: khung nói phải mở phiên, không giữ danh sách của phiên trước.
       await push("panel:view", { chat: "17" });
       await p.getByText("Chưa mở thư mục").waitFor();

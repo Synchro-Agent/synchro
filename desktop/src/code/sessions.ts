@@ -58,6 +58,8 @@ export class CodeSessions {
   }
   private async push(chat: string) {
     const s = await this.status(chat);
+    // Đang tách, nhập về hay bỏ bản riêng thì thư mục có thể vừa biến mất giữa lúc đọc: xong việc tree() báo lại.
+    if (this.moving.has(chat)) return;
     for (const f of this.subs) f(chat, s);
   }
   private touch() {
@@ -168,6 +170,7 @@ export class CodeSessions {
       return await (op === "on" ? this.split(chat) : this.join(chat, op));
     } finally {
       this.moving.delete(chat);
+      this.touch();
     }
   }
   private async split(chat: string): Promise<DeskTreeResult> {
