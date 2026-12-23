@@ -4,7 +4,7 @@
   else root.__agCsLocales = factory();
 })(typeof globalThis !== 'undefined' ? globalThis : window, function () {
   const LANG_IDS = ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr', 'vi'];
-  const LANG_INDEX = { 'zh-CN': 0, 'zh-TW': 1, en: 2, ja: 3, ko: 4, es: 5, fr: 6, de: 7, tr: 8, vi: 9, vi: 9 };
+  const LANG_INDEX = { 'zh-CN': 0, 'zh-TW': 1, en: 2, ja: 3, ko: 4, es: 5, fr: 6, de: 7, tr: 8, vi: 9 };
   function resolveLangId(lang) {
     if (Object.prototype.hasOwnProperty.call(LANG_INDEX, lang)) return lang;
     const core = typeof globalThis !== 'undefined' ? globalThis.__agCsI18nCore : null;

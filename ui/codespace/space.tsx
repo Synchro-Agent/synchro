@@ -27,7 +27,6 @@ import { useCodeSession, type Meta } from "./session";
 import { type HostAsk, setPrismSession, startPrismHost } from "./prismhost";
 import { usePrismLang } from "./hostlang";
 import { usePrismNa } from "./prismna";
-import { usePrismProjects } from "./prismprojects";
 import { Popper, type PalItem } from "./menus";
 import { Dialog } from "./attach";
 import { PaneHost, PaneToggles, useWorkspace } from "./panes";
@@ -296,7 +295,6 @@ function Space({ me }: { me: BootData["user"] }) {
   useEffect(() => { startPrismHost(() => setPrismErr(true), (a) => ask.current(a)); }, []);
   usePrismLang();
   usePrismNa();
-  usePrismProjects(list);
   useEffect(() => { setPrismSession(sid); }, [sid]);
   // Sáng / tối của chủ nhà theo cài đặt giao diện của Synchro (class trên <body>); Prism với themeOverride "auto" theo.
   useHostTheme();
@@ -335,7 +333,11 @@ function Space({ me }: { me: BootData["user"] }) {
   const { w, folder: macFolder } = useMacPanes(useWorkspace({ sid, ensureSid, say }), sid);
   useEffect(() => {
     ask.current = (a) => {
-      if (a.op === "reveal") { w.reveal(a.path); return; }
+      if (a.op === "reveal") {
+        w.reveal(a.path);
+        say(tr("Đã mở thư mục chứa tệp trong khung Tệp"));
+        return;
+      }
       const el = document.createElement("a");
       el.href = a.url; el.download = a.path.split("/").pop() || "tep"; el.click();
       say(tr("Đã tải tệp về để mở bằng ứng dụng trên máy của bạn"));
@@ -629,9 +631,11 @@ function Space({ me }: { me: BootData["user"] }) {
       )}
       {overlay === "guide" && <Guide onClose={closeOverlay} />}
       {prismErr && (
-        <div className="cs-toast" role="alert">{tr("Không tải được giao diện Prism. Khung Code vẫn dùng được.")}</div>
+        <div className="agy-toast cs-toast" role="alert">
+          {tr("Không tải được giao diện Prism. Khung Code vẫn dùng được.")}
+        </div>
       )}
-      {msg && <div className="cs-toast" role="status">{msg}</div>}
+      {msg && <div className="agy-toast cs-toast" role="status">{msg}</div>}
     </div>
     </HostStore>
   );

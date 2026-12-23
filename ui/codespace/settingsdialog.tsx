@@ -13,8 +13,7 @@ import { createPortal, flushSync } from "react-dom";
 import * as I from "../icons";
 import { tf, tr, trc } from "../i18n";
 import { codeSpaceName } from "./name";
-import type { TView } from "../agentui";
-import { usePref } from "../store";
+import { useViewPref } from "./viewpref";
 import { setHostTheme, useHostTheme, type HostTheme } from "./hosttheme";
 import { SYN_TABS, SynchroTab, synTabLabel, type SynTab } from "./settings";
 
@@ -27,14 +26,12 @@ export type SetTab = "appearance" | SynTab;
 
 function Appearance() {
   const theme = useHostTheme();
-  const [view, setView] = usePref<TView>("codeView", "normal");
-  const thinking = view !== "normal";
+  const { thinking, setThinking } = useViewPref();
   return (
     <div className="p-6">
       <h2 data-prism-anchor="appearance">{trc("Giao diện", "codeSpace")}</h2>
-      <p>{tf("Nền sáng hay tối của {name}. Cài đặt của Obsidian Prism nằm ngay bên dưới.",
-        { name: codeSpaceName() })}</p>
-      <div className="space-y-2">
+      <p>{tf("Nền sáng hay tối của {name}.", { name: codeSpaceName() })}</p>
+      <div className="space-y-2 cs-setdlg-own">
         <div className="agy-card divide-y cs-setdlg-card">
           <div className="cs-setdlg-row">
             <div className="cs-setdlg-row-t">
@@ -62,8 +59,10 @@ function Appearance() {
             </div>
             <div className="cs-setdlg-ctl">
               <button type="button" role="switch" className="cs-setdlg-switch" data-testid="show-thinking-toggle"
+                data-ui-kind="switch" data-switch-on={thinking ? "1" : "0"}
                 aria-checked={thinking} aria-label={tr("Hiện suy nghĩ của model")}
-                onClick={() => flushSync(() => setView(thinking ? "normal" : "thinking"))}><i aria-hidden /></button>
+                onClick={() => flushSync(() => setThinking(!thinking))}>
+                <span className="ag-cs-switch-thumb" aria-hidden /></button>
             </div>
           </div>
         </div>

@@ -26,7 +26,7 @@ function Sec({ id, title, open, toggle, right, children }: {
           <span className="cs-chev" aria-hidden><I.ChevronR size={12} /></span>{title}</button>
         {right}
       </div>
-      {open && <div className="cs-ov-b" data-ag-ov-sec-anim="open">{children}</div>}
+      {open && <div className="cs-ov-b">{children}</div>}
     </section>
   );
 }

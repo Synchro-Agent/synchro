@@ -18,8 +18,9 @@ import { fmtK, MAX_TOK, ruleLabel, type Ctx, type MentionItem, type Queued, type
 
 // Khung nổi gắn vào <body> như popper của bản gốc (thanh dưới của ô soạn cắt phần tràn), đặt ngay trên nút mở, mang
 // FLOATING để cú bấm vào khung không bị tính là bấm ra ngoài. right: canh mép phải của khung theo mép phải của nút.
-export function Popper({ anchor, children, right }: {
-  anchor: RefObject<HTMLElement | null>; children: ReactNode; right?: boolean;
+// over: khung mở lên trên phần tử này (thẻ ô soạn) thay vì ngay trên nút, để không che chữ đang gõ.
+export function Popper({ anchor, children, right, over }: {
+  anchor: RefObject<HTMLElement | null>; children: ReactNode; right?: boolean; over?: RefObject<HTMLElement | null>;
 }) {
   const [at, setAt] = useState<{ left: number; top?: number; bottom?: number; avail: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -32,9 +33,10 @@ export function Popper({ anchor, children, right }: {
       const left = Math.max(8, Math.min(x, innerWidth - w - 8));
       // Mở lên trên (thanh soạn ở đáy); nút ở gần mép trên (menu của dòng phiên) mà phía dưới rộng hơn thì mở
       // xuống. avail: chỗ trống theo hướng mở; bảng cao hơn thì cuộn bên trong thay vì tràn khỏi màn hình.
-      const h = box.current?.scrollHeight ?? 0, up = r.top - 24, down = innerHeight - r.bottom - 24;
+      const top = over?.current?.getBoundingClientRect().top ?? r.top;
+      const h = box.current?.scrollHeight ?? 0, up = top - 24, down = innerHeight - r.bottom - 24;
       setAt(h > up && down > up ? { left, top: r.bottom + 8, avail: down }
-        : { left, bottom: innerHeight - r.top + 8, avail: up });
+        : { left, bottom: innerHeight - top + 8, avail: up });
     };
     place();
     const t = requestAnimationFrame(place);
@@ -43,7 +45,7 @@ export function Popper({ anchor, children, right }: {
     return () => {
       cancelAnimationFrame(t); removeEventListener("resize", place); removeEventListener("scroll", place, true);
     };
-  }, [anchor, right]);
+  }, [anchor, right, over]);
   return createPortal(
     <div ref={box} data-radix-popper-content-wrapper="" {...{ [FLOATING]: "" }} className="cs-pop"
       style={at ? { left: at.left, top: at.top, bottom: at.bottom, ["--cs-avail" as string]: `${at.avail}px` }
@@ -52,7 +54,7 @@ export function Popper({ anchor, children, right }: {
   );
 }
 // Menu mở / đóng bằng nút, đóng khi bấm ra ngoài hay Esc.
-function useMenu() {
+export function useMenu() {
   const [open, setOpen] = useState(false);
   const ref = useClickAway(() => setOpen(false));
   useEffect(() => {
@@ -126,8 +128,8 @@ export function PlusMenu({ onFiles, onUpload, onErr }: {
 const modeIcon = (k: string, s = 14) => (k === "auto" ? <I.Flow size={s} /> : k === "plan" ? <I.Layers size={s} />
   : k === "debug" ? <I.Alert size={s} /> : <I.Code size={s} />);
 /** Chế độ làm việc: Tự động / Plan / Code / Debug. */
-export function ModeMenu({ mode, setMode, say }: {
-  mode: string; setMode: (m: string) => void; say: (m: string) => void;
+export function ModeMenu({ mode, setMode, say, over }: {
+  mode: string; setMode: (m: string) => void; say: (m: string) => void; over?: RefObject<HTMLElement | null>;
 }) {
   const m = useMenu();
   const cur = MODES.find((x) => x.k === mode) ?? MODES[0];
@@ -139,7 +141,7 @@ export function ModeMenu({ mode, setMode, say }: {
         aria-label={label} title={tr(cur.desc)} onClick={() => m.setOpen(!m.open)}>
         {modeIcon(mode)}<span className="cs-chip-t">{tr(cur.short)}</span><I.Chevron size={13} /></button>
       {m.open && (
-        <Popper anchor={m.ref}>
+        <Popper anchor={m.ref} over={over}>
           <div data-testid="context-menu-popup" role="menu" className="cs-menu" aria-label={tr("Chế độ")}>
             {MODES.map((x) => (
               <Item key={x.k} icon={modeIcon(x.k, 15)} label={tr(x.label)} desc={tr(x.desc)} checked={mode === x.k}

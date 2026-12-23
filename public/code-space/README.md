@@ -1,19 +1,16 @@
 # Levitate (Synchro's coding space): vendored Obsidian Prism
 
-`prism/` holds files from Obsidian Prism by RMvdesi, copied unmodified (byte-identical, original names and paths) from
-https://github.com/RMvdesi/obsidian-prism at commit f7568cea57672d0d51dcee96d4f2e52b4a87601e (v1.0.9).
+`prism/` holds the only files of Obsidian Prism (by RMvdesi) that a browser fetches by URL: the two wallpaper master
+images in `prism/vendor/wallpaper/masters/`, byte-identical to https://github.com/RMvdesi/obsidian-prism at commit
+f7568cea57672d0d51dcee96d4f2e52b4a87601e (v1.0.9), with the legal files that go with them.
 License: GPL-3.0-only, see `prism/LICENSE`, `prism/NOTICE` and `prism/THIRD_PARTY_NOTICES.md`.
 `PRISM.sha256` lists the SHA-256 of every vendored file; `tests/api/code-space.test.mjs` checks them.
 
-One exception, approved by Synchro's owner on 2026-12-12: Vietnamese (vi) was added as a tenth interface language.
-The files that hold per-language tables are upstream plus inserted Vietnamese only (nothing removed or rewritten), each
-starts with a line saying so, and `prism/NOTICE` ends with the list of modified files. They are byte-identical to the
-same files in `vendor/obsidian-prism/` (see `vendor/README.md` for how they are built and checked).
-
-This folder is the page side: files a browser may fetch by URL (the runtime files the `/code` page loads today and the
-wallpaper master images in `prism/vendor/wallpaper/masters/`). Prism's builders and daemon are server-only and live,
-equally unmodified, in `vendor/obsidian-prism/` (see `vendor/README.md`). Installer, CDP injector, tools, scripts and
-workbench pages are not included and nothing here patches another application.
+Prism's code is not here. Its builders and daemon are server-only and live in `vendor/obsidian-prism/`; the Prism
+daemon there delivers Prism's own payload into the `/code` tab. That tree is byte-identical to upstream except for one
+exception approved by Synchro's owner on 2026-12-12: Vietnamese (vi) as a tenth interface language, inserted without
+removing or rewriting anything (`prism/NOTICE` and `vendor/obsidian-prism/NOTICE` are the same file and list the
+modified files; `vendor/README.md` says how they are built and checked).
 
 `adapter/structure.css` and `ui/codespace/` are the adapter that renders Levitate into the page structure Prism
 decorates, published under GPL-3.0-only (see `ui/codespace/README.md`). The adapter adds no font of its own: Levitate

@@ -45,6 +45,7 @@ import https from "node:https";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createRequire, register, syncBuiltinESMExports } from "node:module";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import tls from "node:tls";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -94,6 +95,13 @@ for (const k of ["exec", "execFile"]) {
 }
 const readdir0 = fsp.readdir;
 fsp.readdir = (p, ...rest) => (path.resolve(String(p)) === "/proc" ? Promise.resolve([]) : readdir0(p, ...rest));
+// RAM trống của máy này không phải của máy người dùng: để upstream đọc được thì thẻ dọn bộ nhớ của nó báo máy của họ
+// sắp hết RAM trong khi đó là máy chủ dùng chung. Không đo được thì os-memory-probe.mjs trả null và bỏ dòng đó.
+const readFile0 = fsp.readFile;
+fsp.readFile = (p, ...rest) => (String(p) === "/proc/meminfo"
+  ? Promise.reject(Object.assign(new Error("ENOENT: máy chủ Synchro không báo RAM cho Prism"), { code: "ENOENT" }))
+  : readFile0(p, ...rest));
+os.freemem = () => NaN;
 const NET_APIS = [[http, ["request", "get"]], [https, ["request", "get"]], [net, ["connect", "createConnection"]],
   [tls, ["connect"]]];
 for (const [mod, keys] of NET_APIS) {
@@ -219,6 +227,20 @@ function isHeld(route, payload) {
   return !req || route.when.test(req);
 }
 
+/** Nút Xuất cấu hình của Dock: trên PC daemon ghi tệp vào thư mục Tải xuống của người dùng. Thư mục nhà ở đây nằm trên
+ *  máy chủ, người dùng không mở được, nên xin upstream trả nội dung thay vì ghi tệp (writeFile: false của chính
+ *  config-export); Dock nhận câu trả lời đó thì tự tải tệp xuống trong trình duyệt. */
+function exportToPage(routeKey, m) {
+  if (routeKey !== "PRISM_DOCK_BINDING") return null;
+  const req = bindingRequest(m?.params?.payload);
+  if (bindingAction(req) !== "config-export") return null;
+  // Tham số của hành động nằm trong payload, input hay ngay mức ngoài (handlePrismDockBinding đọc theo thứ tự đó).
+  const inner = Object.fromEntries(["payload", "input"].filter((k) => req[k] && typeof req[k] === "object")
+    .map((k) => [k, { ...req[k], writeFile: false }]));
+  const payload = JSON.stringify({ ...req, writeFile: false, ...inner });
+  return JSON.stringify({ ...m, params: { ...m.params, payload } });
+}
+
 /** Tin CDP từ tab tới phiên sid. Binding bị giữ thì dừng ở đây (ghi nhận), như daemon chưa đăng ký xử lý nó. */
 function deliver(sid, data) {
   const s = sockets.get(sid);
@@ -233,7 +255,8 @@ function deliver(sid, data) {
     seen.set(name, (seen.get(name) ?? 0) + 1);
     if (!route || held) return;
     // Bộ xử lý của upstream chạy trong ngữ cảnh này (cả phần bất đồng bộ), nên mô-đun cầu biết tab nào gọi.
-    callerOf.run({ wsUrl: s.wsUrl, net: mayUseNet(route, m?.params?.payload) }, () => s.fire("message", { data }));
+    callerOf.run({ wsUrl: s.wsUrl, net: mayUseNet(route, m?.params?.payload) },
+      () => s.fire("message", { data: exportToPage(route.key, m) ?? data }));
     return;
   }
   s.fire("message", { data });

@@ -49,7 +49,8 @@ export const centerOf = (tab, expr, block = "center") => tab.ev(`(async () => { 
 
 /** Một sự kiện chuột thật. */
 export const mouse = (tab, type, x, y, { button = "left", buttons = 0, clickCount = 1, modifiers = 0 } = {}) =>
-  tab.P("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : button, buttons,
+  tab.P("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" && !buttons ? "none" : button,
+    buttons,
     clickCount: type === "mouseMoved" ? 0 : clickCount, modifiers });
 
 /** Bấm chuột (trái, giữa hoặc phải) clickCount lần ở một điểm. */

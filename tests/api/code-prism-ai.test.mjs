@@ -191,6 +191,13 @@ try {
   await a2.call("__agPrismDockCall", "check-update", {});
   await a2.call("__agPrismDockCall", "dlc-state", {});
   ok(llm.calls.length === before, "hành động khác của Dock không gọi nhà cung cấp");
+  // Xuất cấu hình: thư mục nhà nằm trên máy chủ nên không ghi tệp ở đó; trang nhận nội dung để tự tải xuống.
+  const out = String(await a2.call("__agPrismDockCall", "config-export", {})).replaceAll("\\", "");
+  ok(/"ok":true/.test(out) && /"writeFile":false/.test(out) && /"exportedPath":null/.test(out)
+    && /"config":\{/.test(out) && !out.includes(a2.acctDir),
+    "xuất cấu hình: trả nội dung, không ghi tệp và không lộ đường dẫn máy chủ", out);
+  const written = fs.readdirSync(a2.acctDir, { recursive: true }).filter((f) => /obsidian-prism-config-/.test(f));
+  ok(written.length === 0, "không có tệp xuất nào trên máy chủ", written.join());
   const st = await T.transportState(a.uid);
   ok(!JSON.stringify(st).includes(KEY), "tình trạng của đường truyền không mang khóa");
 

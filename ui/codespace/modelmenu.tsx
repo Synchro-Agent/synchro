@@ -29,9 +29,12 @@ import { Popper } from "./menus";
 import { modelIcon, useHostDark } from "./modelicon";
 import { setCodeTeam } from "./teampref";
 
+// Tên mức như chủ nhà gốc, ở mọi ngôn ngữ: thanh kéo của Prism (upstream-client.js, AG_EFFORT_LABELS) viết lại nhãn
+// cạnh tên model bằng đúng các tên này, nên dịch ở đây thì cùng một mức hiện hai thứ tiếng.
 export const EFFORT_NAME: Record<string, string> = {
-  auto: "Tự động", low: "Thấp", medium: "Trung bình", high: "Cao", extra: "Cao hơn", max: "Tối đa",
+  low: "Low", medium: "Medium", high: "High", extra: "Extra High", max: "Max",
 };
+const effortName = (k: string) => EFFORT_NAME[k] ?? tr("Tự động");
 // Trang Mức dùng và trang Providers (nơi đăng nhập / đổi gói của hãng) trong Cài đặt của trang chat.
 const USAGE_LINK = "/#s=Usage", PLANS_LINK = "/#s=Providers";
 const ICON = 14;
@@ -222,7 +225,7 @@ export function ModelMenu({ model, setModel, say, sid }: {
     if (!keepAuto) setEffort(e);
   };
   const cur = rows.find((r) => r.x.key === model);
-  const effLabel = (k: string) => tr(EFFORT_NAME[auto ? "auto" : effFor(k)]);
+  const effLabel = (k: string) => effortName(auto ? "auto" : effFor(k));
   const name = none ? tr("Chưa có model") : tr(modelName(model || AUTO));
   const showEff = !(model === AUTO && auto);
   const title = isTeam ? `Orchestra ${name}${showEff ? ` ${effLabel(model)}` : ""}`
@@ -325,7 +328,7 @@ function EffortRow({ x, p, sel, ok, label, levels, cur, sub, onPick }: {
         <ModelIcon k={x.key} p={p} name={x.name} slot />
         <span data-testid="model-selector-effort-group" data-model-base={x.name} className="truncate text-sm text-left"
           data-notr>{x.name}</span>
-        <span className="shrink-0 opacity-70 text-sm">{label}</span>
+        <span className="shrink-0 opacity-70 text-sm" data-notr>{label}</span>
         <Tag title={x.isNew ? trc("Mới", "model") : undefined} desc={desc} />
       </span>
       {sel && <span className="ml-auto flex shrink-0 can-hover:group-hover:hidden"><I.Check size={14} /></span>}
@@ -344,7 +347,7 @@ function EffortRow({ x, p, sel, ok, label, levels, cur, sub, onPick }: {
                 data-testid="model-selector-effort-option" data-effort={k} className="agy-overlay-item cs-mrow"
                 onClick={(e) => { e.stopPropagation(); onPick(k); }}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); onPick(k); } }}>
-                <span className="flex-1 text-sm">{tr(EFFORT_NAME[k])}</span>
+                <span className="flex-1 text-sm" data-notr>{effortName(k)}</span>
                 {k === cur && <I.Check size={14} />}
               </div>
             ))}

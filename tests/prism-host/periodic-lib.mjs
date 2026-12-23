@@ -32,7 +32,7 @@ export const centerOf = (tab, expr) => tab.ev(`(() => { const e = ${expr}; if (!
   e.scrollIntoView({ block: 'nearest' }); const b = e.getBoundingClientRect();
   return b.width && b.height ? [b.x + b.width / 2, b.y + b.height / 2] : null; })()`);
 const mouse = (tab, type, x, y, buttons = 0) => tab.P("Input.dispatchMouseEvent", { type, x, y,
-  button: type === "mouseMoved" ? "none" : "left", buttons, clickCount: type === "mouseMoved" ? 0 : 1 });
+  button: type === "mouseMoved" && !buttons ? "none" : "left", buttons, clickCount: type === "mouseMoved" ? 0 : 1 });
 
 /** Bấm chuột thật vào phần tử (biểu thức JS). */
 export async function clickOn(tab, expr, what = expr) {

@@ -10,7 +10,7 @@
 // lưu của trình duyệt cho cài đặt ở máy.
 // Không có dòng phông / cỡ chữ của trình soạn (font-customizer của Prism trang trí đúng .monaco-editor .view-lines)
 // và không có dòng gợi ý tin nhắn kế tiếp (trùng Prompt Suggester của Prism): hai việc đó để Prism làm.
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import * as I from "../icons";
 import { tf, tr, trc, trs } from "../i18n";
 import { usePref } from "../store";
@@ -18,7 +18,9 @@ import { useCaps } from "../capsclient";
 import { saveCodePrefs, useCodePrefs, type CodePrefs } from "../codesync";
 import { MODES, PRESETS } from "../codeconst";
 import { STYLE_LABEL, type CodeStyle } from "../../shared/codestyle";
-import { TVIEW_LABEL, type TView } from "../agentui";
+import { TVIEW_LABEL } from "../agentui";
+import { fold } from "../listbox";
+import { useViewPref, type StepsView } from "./viewpref";
 import type { Rules } from "./compose";
 
 type Say = (m: string) => void;
@@ -53,16 +55,26 @@ const RUNNER: Record<string, string> = {
 
 // ---- Dòng cài đặt: nhóm có tiêu đề nhỏ trên một thẻ chia vạch, mỗi dòng chữ bên trái (tiêu đề + mô tả) và điều khiển
 // bên phải, xuống dòng khi hẹp như dòng của settings-panel.js; dòng "stacked" luôn đặt điều khiển dưới chữ (nhóm lựa
-// chọn dài, mô tả nhiều câu).
+// chọn dài, mô tả nhiều câu). Nhóm gấp / mở được và cả hộp có ô tìm như trung tâm cài đặt của Prism: đang tìm thì mọi
+// mục cùng hiện, chỉ còn dòng khớp, nhóm đang gấp cũng mở ra.
+const Finding = createContext({ q: "", tab: "" });
 function Card({ title, children }: { title: string; children: ReactNode }) {
+  const { q, tab } = useContext(Finding);
+  const [shut, setShut] = usePref<Record<string, boolean>>("codeSetFolds", {});
+  const key = `${tab}/${title}`;
+  const open = !!q || !shut[key];
   return (
     <section className="cs-setdlg-group" data-group={title}>
-      <div className="cs-setdlg-group-t">{title}</div>
-      <div className="agy-card divide-y cs-setdlg-card">{children}</div>
+      <button type="button" className="cs-setdlg-group-t" aria-expanded={open} disabled={!!q}
+        onClick={() => setShut({ ...shut, [key]: open })}>
+        <span>{q ? `${synTabLabel(tab as SynTab)} · ${title}` : title}</span><I.Chevron size={14} /></button>
+      {open && <div className="agy-card divide-y cs-setdlg-card">{children}</div>}
     </section>
   );
 }
 function Line({ t, d, children, stacked }: { t: string; d?: ReactNode; children?: ReactNode; stacked?: boolean }) {
+  const { q } = useContext(Finding);
+  if (q && !fold(`${t} ${typeof d === "string" ? d : ""}`).includes(q)) return null;
   return (
     <div className="cs-setdlg-row" data-row={t} data-stacked={stacked ? "" : undefined}>
       <div className="cs-setdlg-row-t">
@@ -75,7 +87,8 @@ function Line({ t, d, children, stacked }: { t: string; d?: ReactNode; children?
 }
 function Toggle({ on, set, label }: { on: boolean; set: (v: boolean) => void; label: string }) {
   return <button type="button" role="switch" aria-checked={on} aria-label={label} className="cs-setdlg-switch"
-    onClick={() => set(!on)}><i aria-hidden /></button>;
+    data-ui-kind="switch" data-switch-on={on ? "1" : "0"} onClick={() => set(!on)}>
+    <span className="ag-cs-switch-thumb" aria-hidden /></button>;
 }
 function Choice<K extends string>({ value, set, options, label }: {
   value: K; set: (k: K) => void; options: [K, string][]; label: string;
@@ -129,7 +142,7 @@ function SessionsTab({ cp, save, nSessions, onClearAll }: {
 }) {
   const [mode, setMode] = usePref("codeMode", "auto");
   const [rules, setRules] = usePref<Rules>("codeRules", { preset: "next", custom: "" });
-  const [tview, setTview] = usePref<TView>("codeView", "normal");
+  const view = useViewPref();
   const [sure, setSure] = useState(false);
   const [wiping, setWiping] = useState(false);
   return <>
@@ -158,10 +171,10 @@ function SessionsTab({ cp, save, nSessions, onClearAll }: {
       <Line stacked t={tr("Kiểu xem mặc định")}
         d={trs(
           "Bình thường gấp các bước công cụ.",
-          "Suy nghĩ hiện cả phần suy luận khi model gửi.",
-          "Chi tiết mở mọi bước kèm đầu vào và kết quả.")}>
-        <Choice label={tr("Kiểu xem mặc định")} value={tview} set={setTview}
-          options={(["normal", "thinking", "verbose"] as TView[]).map((k) => [k, tr(TVIEW_LABEL[k])])} /></Line>
+          "Chi tiết mở mọi bước kèm đầu vào và kết quả.",
+          "Suy nghĩ của model bật riêng ở mục Giao diện.")}>
+        <Choice label={tr("Kiểu xem mặc định")} value={view.steps} set={view.setSteps}
+          options={(["normal", "verbose"] as StepsView[]).map((k) => [k, tr(TVIEW_LABEL[k])])} /></Line>
     </Card>
     <Card title={trc("Phiên", "codeSpace")}>
       <Line t={tr("Phân loại trạng thái phiên")}
@@ -350,18 +363,33 @@ export function SynchroTab({ tab, say, nSessions, onClearAll }: {
 }) {
   const cp = useCodePrefs();
   const save = async (p: Partial<CodePrefs>) => { const e = await saveCodePrefs(p); if (e) say(e); };
-  const local = tab === "editor" || tab === "run";
-  const body = !cp && !local ? <div className="cs-muted" role="status">{tr("Đang tải…")}</div>
+  const [text, setText] = useState("");
+  const q = fold(text.trim());
+  const local = (k: SynTab) => k === "editor" || k === "run";
+  const bodyOf = (tab: SynTab) => (!cp && !local(tab) ? <div className="cs-muted" role="status">{tr("Đang tải…")}</div>
     : tab === "sessions" ? <SessionsTab cp={cp!} save={save} nSessions={nSessions} onClearAll={onClearAll} />
       : tab === "perm" ? <PermTab cp={cp!} save={save} />
         : tab === "browser" ? <BrowserTab cp={cp!} save={save} say={say} />
           : tab === "github" ? <GithubTab cp={cp!} save={save} />
-            : tab === "editor" ? <EditorTab /> : <RunTab />;
+            : tab === "editor" ? <EditorTab /> : <RunTab />);
   return (
     <div className="p-6" data-syn-tab={tab}>
       <h2>{synTabLabel(tab)}</h2>
       <p>{synTabNote(tab)}</p>
-      <div className="cs-setdlg-stack">{body}</div>
+      <div className="cs-setdlg-find">
+        <I.Search size={14} />
+        <input type="text" value={text} placeholder={tr("Tìm cài đặt…")} aria-label={tr("Tìm cài đặt…")}
+          data-testid="cs-set-find" onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Escape" && text) { e.stopPropagation(); setText(""); } }} />
+        {text && <button type="button" aria-label={tr("Xóa chữ đang tìm")} onClick={() => setText("")}>
+          <I.X size={12} /></button>}
+      </div>
+      <div className="cs-setdlg-stack">
+        {(q ? SYN_TABS : [tab]).map((k) => (
+          <Finding.Provider key={k} value={{ q, tab: k }}>{bodyOf(k)}</Finding.Provider>
+        ))}
+        <div className="cs-setdlg-none" role="status">{tr("Không có cài đặt nào khớp.")}</div>
+      </div>
     </div>
   );
 }

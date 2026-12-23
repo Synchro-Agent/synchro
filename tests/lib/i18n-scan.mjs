@@ -46,10 +46,6 @@ export const PAIR_ALLOW = {
   "shared/speech/data.ts#SFX_CATS": "nhãn tiếng Việt kèm câu lệnh tiếng Anh gửi API tiếng động (câu lệnh không hiện, nhãn dịch qua từ điển)",
   "shared/cxactions.ts#META": "chính là dữ liệu từ điển: tên công cụ meta của Composio, nạp vào VI2EN qua CX_VI2EN",
   "ui/i18n.tsx#LANG_NAMES": "tên mỗi ngôn ngữ viết bằng chính ngôn ngữ đó (Tiếng Việt, English)",
-  // Chữ cho menu của Prism theo mười ngôn ngữ của Prism, không phải cặp vi / en của Synchro; mã hàm được chép
-  // nguyên vào <script> đầu tài liệu của /code nên không gọi được từ điển.
-  "ui/codespace/hostwords.ts#reveal": "chữ \"Hiện trong cây tệp\" cho mười ngôn ngữ của Prism",
-  "ui/codespace/hostwords.ts#save": "chữ \"Tải tệp về\" cho mười ngôn ngữ của Prism",
 };
 const PAIR_RE = /\ben\(\)|getLang\(\)|lang\s*===?\s*"en"|isEn\b|\ben\b/;
 

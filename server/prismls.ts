@@ -98,7 +98,25 @@ function maxContext(key: string): number | null {
   }
 }
 
-const workspaceOf = (sid: number) => [{ workspaceFolderAbsoluteUri: `file://${WORK}/s${sid}` }];
+/**
+ * Thư mục làm việc của từng phiên theo cách chủ nhà gốc báo: URI thư mục, tên thư mục là tên dự án mà Home Studio hiện
+ * ở ô lọc. Thư mục thật của phiên tên là "s<số>", người dùng không nhận ra, nên URI kết thúc bằng tên phiên. Hai phiên
+ * trùng tên thì thêm số thứ tự như trình quản lý tệp, để Prism không gộp mức dùng của chúng.
+ */
+const NAME_MAX = 44;
+function folderNames(list: { id: number; title: string }[]): Map<number, string> {
+  const seen = new Map<string, number>(), out = new Map<number, string>();
+  for (const s of [...list].sort((a, b) => a.id - b.id)) {
+    const flat = s.title.replace(/[\\/]+/g, " ").replace(/\s+/g, " ").trim() || `s${s.id}`;
+    const name = flat.length > NAME_MAX ? flat.slice(0, NAME_MAX - 1).trimEnd() + "\u2026" : flat;
+    const n = (seen.get(name) ?? 0) + 1;
+    seen.set(name, n);
+    out.set(s.id, n > 1 ? `${name} (${n})` : name);
+  }
+  return out;
+}
+const workspaceOf = (sid: number, name: string) =>
+  [{ workspaceFolderAbsoluteUri: `file://${WORK}/s${sid}/${encodeURIComponent(name)}` }];
 
 /** getUserStatus: tên, email và các model Levitate đang cho chọn (nhãn như bảng chọn model). */
 export async function userStatus(user: UserRow) {
@@ -122,8 +140,10 @@ export function allTrajectories(user: UserRow, o: { excludeSubtrajectories?: boo
   const bySid = new Map<number, Row[]>();
   for (const r of rows) (bySid.get(r.sid) ?? bySid.set(r.sid, []).get(r.sid)!).push(r);
   const out: Record<string, unknown> = {};
-  for (const s of listSessions(user.id)) {
-    if (s.deleted || !Number.isSafeInteger(s.id) || s.id < 0) continue;
+  const sessions = listSessions(user.id).filter((s) => !s.deleted && Number.isSafeInteger(s.id) && s.id >= 0);
+  const folders = folderNames(sessions);
+  for (const s of sessions) {
+    const workspaces = workspaceOf(s.id, folders.get(s.id) ?? `s${s.id}`);
     const own = bySid.get(s.id) ?? [];
     if (!own.length && !s.running) continue;
     const main = own.filter((r) => !r.sub);
@@ -131,14 +151,14 @@ export function allTrajectories(user: UserRow, o: { excludeSubtrajectories?: boo
     const last = Math.max(s.updated, s.touched, ...own.map((r) => r.at));
     out[id] = {
       summary: s.title || undefined, stepCount: main.length, createdTime: tsOf(s.id), lastModifiedTime: tsOf(last),
-      status: s.running ? RUNNING : IDLE, workspaces: workspaceOf(s.id),
+      status: s.running ? RUNNING : IDLE, workspaces,
     };
     if (o.excludeSubtrajectories) continue;
     for (const [sub, n] of subIndex(own)) {
       const mine = own.filter((r) => r.sub === sub);
       out[cascadeOf(s.id, n)] = {
         summary: undefined, stepCount: mine.length, createdTime: tsOf(mine[0].at),
-        lastModifiedTime: tsOf(mine[mine.length - 1].at), status: IDLE, workspaces: workspaceOf(s.id),
+        lastModifiedTime: tsOf(mine[mine.length - 1].at), status: IDLE, workspaces,
         parentConversationId: id,
         trajectoryMetadata: { parentConversationId: id, rootConversationId: id, nestingDepth: 1, isSubagent: true },
       };

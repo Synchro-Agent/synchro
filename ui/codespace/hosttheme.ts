@@ -19,14 +19,32 @@ export function hostTheme(): HostTheme {
 }
 const resolve = (t: HostTheme) => (t === "auto" ? (matchMedia(SCHEME).matches ? "dark" : "light") : t);
 
-/** Ghi bộ class của chủ nhà lên <body> và data-theme của Synchro lên <html> (mã màu của Synchro đọc nó). */
+/** Nền Prism đang vẽ (người dùng có thể chọn hẳn một nền khác cài đặt của chủ nhà); rỗng khi Prism chưa chạy. */
+const prismTheme = () => {
+  const v = document.documentElement.getAttribute("data-ag-cs-theme");
+  return v === "light" || v === "dark" ? v : null;
+};
+
+/** data-theme của Synchro trên <html> theo nền đang vẽ. */
+const paintTheme = (dark: boolean) => {
+  document.documentElement.dataset.theme = prismTheme() ?? (dark ? "dark" : "light");
+};
+
+/** Ghi bộ class của chủ nhà lên <body> và data-theme của Synchro lên <html>. Class theo cài đặt của chủ nhà (Prism để
+ *  "auto" thì đọc nó); data-theme theo nền Prism đang vẽ, vì mã màu của Synchro phải cùng sáng hay cùng tối với nền.
+ *  Chế độ không đổi thì không ghi lại class: người dùng có thể đang chọn hẳn một nền trong Prism, lúc đó class trên
+ *  <body> là của Prism, và Prism chỉ trở về nền của chủ nhà khi chính nó trả lại class (theme-toggle.js). */
+let applied: boolean | null = null;
 export function applyHostTheme(t: HostTheme = hostTheme()) {
   const dark = resolve(t) === "dark";
   const c = document.body.classList;
-  c.add("theme-standalone");
-  c.remove(...(dark ? LIGHT : DARK));
-  c.add(...(dark ? DARK : LIGHT));
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  if (dark !== applied || !c.contains("theme-standalone")) {
+    applied = dark;
+    c.add("theme-standalone");
+    c.remove(...(dark ? LIGHT : DARK));
+    c.add(...(dark ? DARK : LIGHT));
+  }
+  paintTheme(dark);
 }
 
 /** Đổi cài đặt giao diện của Synchro (như nút giao diện ở Cài đặt của trang chat) rồi áp ngay. */
@@ -50,7 +68,11 @@ export function useHostTheme(): HostTheme {
     mq.addEventListener("change", sync);
     window.addEventListener("storage", onStore);
     window.addEventListener(EVT, sync);
+    // Prism đổi nền thì data-theme đi theo.
+    const o = new MutationObserver(() => paintTheme(resolve(hostTheme()) === "dark"));
+    o.observe(document.documentElement, { attributes: true, attributeFilter: ["data-ag-cs-theme"] });
     return () => {
+      o.disconnect();
       mq.removeEventListener("change", sync);
       window.removeEventListener("storage", onStore);
       window.removeEventListener(EVT, sync);
