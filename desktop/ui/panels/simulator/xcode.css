@@ -1,9 +1,4 @@
 /* Khung Xcode: thanh chọn scheme và nơi chạy, danh sách lỗi, nhật ký. Màu lấy từ approval/base.css (sáng / tối). */
-@font-face{font-family:"Be Vietnam Pro";src:url(/_shared/fonts/BeVietnamPro-Regular.woff2) format("woff2");
-  font-weight:400;font-display:swap}
-@font-face{font-family:"Be Vietnam Pro";src:url(/_shared/fonts/BeVietnamPro-Medium.woff2) format("woff2");
-  font-weight:500;font-display:swap}
-:root{--font-sans:"Be Vietnam Pro",-apple-system,BlinkMacSystemFont,sans-serif}
 .xc-tabs[hidden]{display:none}
 .xc{display:flex;flex-direction:column;height:100%;min-height:0}
 .xc-bar{flex:none;display:flex;flex-direction:column;gap:7px;padding:10px 12px;border-bottom:.5px solid var(--border)}

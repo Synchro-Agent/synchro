@@ -1,9 +1,4 @@
 /* Khung Thay đổi: danh sách tệp, từng đoạn thêm / bớt, nút Giữ và Bỏ. Màu lấy từ approval/base.css (sáng / tối). */
-@font-face{font-family:"Be Vietnam Pro";src:url(/_shared/fonts/BeVietnamPro-Regular.woff2) format("woff2");
-  font-weight:400;font-display:swap}
-@font-face{font-family:"Be Vietnam Pro";src:url(/_shared/fonts/BeVietnamPro-Medium.woff2) format("woff2");
-  font-weight:500;font-display:swap}
-:root{--font-sans:"Be Vietnam Pro",-apple-system,BlinkMacSystemFont,sans-serif}
 .df{padding:0 0 24px;min-height:100%}
 .df-bar{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:6px;min-height:46px;padding:8px 12px;
   background:var(--bg);border-bottom:.5px solid var(--border)}
@@ -33,6 +28,7 @@
 .df-hh{display:flex;align-items:center;gap:6px;padding:4px 12px;color:var(--text-3);font-size:var(--fs-1);
   background:var(--card)}
 .df-hh span{flex:1;min-width:0}
+.df-hh .btn:not(.quiet){color:var(--text)}
 .df-code{margin:0;overflow-x:auto;font:var(--fs-1)/1.6 var(--font-mono)}
 .df-code>div{width:max-content;min-width:100%;padding:0 12px;white-space:pre;tab-size:4}
 .df-code .a{background:color-mix(in srgb,var(--ok) 15%,transparent)}

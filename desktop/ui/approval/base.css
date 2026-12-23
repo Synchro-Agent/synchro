@@ -1,6 +1,7 @@
 /* Nền chung cho view cục bộ của cầu nối (thẻ duyệt, Terminal, Tệp, trang cài đặt). Cùng tên biến và giá trị màu với
    web (app/_shell/globals.css); bán kính, khoảng cách, cỡ chữ lấy từ tokens.css do bundle chép vào, ở đây chỉ có
    giá trị dự phòng. Hai giao diện theo prefers-color-scheme, hoặc data-theme do app đặt theo lựa chọn của web. */
+@import "./font.css";
 :root {
   --bg: #EDEDED;
   --card: #f7f6f2;
@@ -25,7 +26,6 @@
   --fs-2: 12px;
   --fs-3: 13px;
   --fs-4: 15px;
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   color-scheme: light dark;
 }
