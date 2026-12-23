@@ -41,11 +41,6 @@ export class PanelRegistry {
   }
 }
 
-export function panelHost(reg: PanelRegistry, open: (id: PanelId, arg?: unknown) => void,
-  close: (id: PanelId) => void): PanelHost {
-  return {
-    register: (p) => reg.register(p),
-    open: (id, arg) => open(id, arg),
-    close: (id) => close(id),
-  };
+export function panelHost(reg: PanelRegistry, win: Omit<PanelHost, "register">): PanelHost {
+  return { register: (p) => reg.register(p), ...win };
 }

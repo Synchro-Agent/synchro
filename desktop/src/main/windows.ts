@@ -27,6 +27,8 @@ export class MainWindow {
   private offline = false;
   private step: Step = null;
   private panelViews = new Map<PanelId, WebContentsView>();
+  // View của nhóm đặt trên trang của khung (trang web đang xem trước), rect tính trong khung.
+  private guests = new Map<PanelId, { view: WebContentsView; rect: Rect }>();
   private openPanel: PanelId | null = null;
   private approvalOpen = false;
   private approvalH = 300;
@@ -116,6 +118,7 @@ export class MainWindow {
       this.web = this.dock = this.approval = this.overlayView = null;
       this.full = false;
       this.panelViews.clear();
+      this.guests.clear();
     });
     nativeTheme.on("updated", () => {
       if (!win.isDestroyed()) win.setBackgroundColor(nativeTheme.shouldUseDarkColors ? BG.dark : BG.light);
@@ -279,6 +282,30 @@ export class MainWindow {
     this.changed();
   }
 
+  guest(id: PanelId, view: WebContentsView | null, rect: Rect | null, gone = false): void {
+    const win = this.create();
+    const old = this.guests.get(id);
+    if (gone && view) {
+      if (old?.view === view) this.guests.delete(id);
+      win.contentView.removeChildView(view);
+      return;
+    }
+    if (view && !win.contentView.children.includes(view)) {
+      win.contentView.addChildView(view);
+      view.setVisible(false);
+    }
+    // Chỉ gắn vào cửa sổ, chưa hiện: trang phải nằm trong một cửa sổ mới được vẽ.
+    if (view && !rect) return;
+    if (old && old.view !== view) old.view.setVisible(false);
+    if (!view || !rect) {
+      this.guests.delete(id);
+      return;
+    }
+    this.guests.set(id, { view, rect });
+    if (old?.view !== view) this.raiseFloating();
+    this.relayout();
+  }
+
   resizePanel(width: number): void {
     this.prefs.set({ panelWidth: width });
     this.relayout();
@@ -316,10 +343,12 @@ export class MainWindow {
     return this.approvalOpen;
   }
 
-  /** Thứ tự chồng: tấm duyệt luôn trên cùng. */
+  /** Thứ tự chồng: trang web đang xem nằm trên khung của nó, tấm duyệt luôn trên cùng. */
   private raiseFloating(): void {
     const win = this.win;
     if (!win) return;
+    const g = this.openPanel && this.guests.get(this.openPanel);
+    if (g) win.contentView.addChildView(g.view);
     if (this.approval && this.approvalOpen) win.contentView.addChildView(this.approval);
   }
 
@@ -340,6 +369,11 @@ export class MainWindow {
     put(this.overlayView, L.overlay);
     put(this.dock, L.dock);
     if (this.openPanel) put(this.panelViews.get(this.openPanel) ?? null, L.panel);
+    for (const [id, g] of this.guests) {
+      const on = id === this.openPanel && !!L.panel;
+      g.view.setVisible(on);
+      if (on) g.view.setBounds({ ...g.rect, x: L.panel!.x + g.rect.x, y: L.panel!.y + g.rect.y });
+    }
     put(this.approval, L.approval);
   }
 

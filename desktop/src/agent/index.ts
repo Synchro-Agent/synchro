@@ -22,6 +22,7 @@ import { loginEnv } from "./loginenv";
 import { screenLockedNow } from "./screenlock";
 import { bridgeEn } from "../i18n/bridge";
 import { registerCodeChannels } from "../code/channels";
+import { registerPreview } from "../preview";
 import { makeXcode, registerXcode } from "../xcode";
 import { isChatId, isCodeKey, isDraftKey } from "../chatkeys";
 import type { Mode } from "./policy";
@@ -237,6 +238,7 @@ export function createAgent(h: ShellHooks): AgentExtra {
   registerCodeChannels(h, core);
   const xcode = makeXcode(core, app.getPath("userData"), installScripts());
   const viewXcode = registerXcode(h, core, xcode);
+  const preview = registerPreview(h, core);
   registerPanels(h);
 
   const policyView = () => ({
@@ -303,12 +305,14 @@ export function createAgent(h: ShellHooks): AgentExtra {
     view: (chat) => {
       core.code.follow(chat);
       viewXcode(chat);
+      preview.view(chat);
     },
     tools: core.registry,
     grants: core.grants,
     loginEnv: () => loginEnv(),
     haltSignal: () => core.pause.signal(),
     shutdown: async () => {
+      preview.close();
       await xcode.sims.stopAll({ drivers: true });
       await core.shutdown();
     },

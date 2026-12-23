@@ -127,6 +127,8 @@ const hooks: ShellHooks = {
     register: (p) => void panels.push(`${p.id}:${p.url}`),
     open: () => undefined,
     close: () => undefined,
+    current: () => null,
+    guest: () => undefined,
   },
   settings: { open: (page) => void settings.push(page ?? "") },
   ipc: {

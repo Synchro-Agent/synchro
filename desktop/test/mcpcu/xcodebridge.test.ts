@@ -7,7 +7,9 @@ import test from "node:test";
 import type { LocalIpc } from "../../src/contracts";
 import { McpConfigStore } from "../../src/mcpcu/mcp/config";
 import { McpManager } from "../../src/mcpcu/mcp/manager";
-import { guardXcodeBridge, isXcodeBridge, registerXcodeBridge, type XcodeBridge } from "../../src/mcpcu/mcp/xcodebridge";
+import {
+  guardXcodeBridge, isXcodeBridge, registerXcodeBridge, type XcodeBridge,
+} from "../../src/mcpcu/mcp/xcodebridge";
 import { run as real, type Runner } from "../../src/xcode/run";
 import { fakeXcode } from "../xcode/fake";
 import { SIGNER, tmp } from "./util";

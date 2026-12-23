@@ -16,7 +16,8 @@ export const XCODE_EN: Record<string, string> = {
     "Xcode → Settings → Intelligence: turn on Allow External Agents to Use Xcode Tools.",
   "Bấm Nối, rồi bấm Allow trong hộp hỏi của Xcode.": "Press Connect, then Allow in Xcode's prompt.",
   "Mở Xcode kèm dự án trước, rồi bấm Nối.": "Open Xcode with the project first, then press Connect.",
-  "Xcode này chưa có phần nối. Cần Xcode 26.3 trở lên.": "This Xcode has no connection yet. Xcode 26.3 or later is needed.",
+  "Xcode này chưa có phần nối. Cần Xcode 26.3 trở lên.":
+    "This Xcode has no connection yet. Xcode 26.3 or later is needed.",
   "Chỉ dựng": "Build only",
   "Chỉ dựng ({p})": "Build only ({p})",
   "Máy Mac này": "This Mac",

@@ -4,10 +4,10 @@
 import type { SimFrame, SimView } from "../../../src/xcode/simpanel";
 import { h, invoke, mount, t } from "../../approval/local";
 import { btn, card, option, said, tool } from "./kit";
+import { type Mark, spot, strokes } from "./marks";
 
 const SIZES: [string, string][] = [["small", "Nhỏ"], ["large", "Chuẩn"], ["extra-extra-large", "Lớn"],
   ["accessibility-large", "Rất lớn"], ["accessibility-extra-extra-extra-large", "Lớn nhất"]];
-type Mark = [number, number][];
 
 export type DevicePane = {
   el: HTMLElement;
@@ -146,15 +146,7 @@ export function devicePane(useAsDest: (udid: string) => void): DevicePane {
     g.rotate((frame.turn * Math.PI) / 180);
     g.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.strokeStyle = "#e5372a";
-    g.lineWidth = Math.max(4, w / 110);
-    g.lineCap = g.lineJoin = "round";
-    for (const m of marks ?? []) {
-      g.beginPath();
-      m.forEach(([x, y], k) => (k ? g.lineTo(x * w, y * hh) : g.moveTo(x * w, y * hh)));
-      if (m.length === 1) g.lineTo(m[0][0] * w + 0.1, m[0][1] * hh);
-      g.stroke();
-    }
+    strokes(g, marks ?? []);
     cv.style.aspectRatio = `${w} / ${hh}`;
     cv.style.setProperty("--ratio", String(w / hh));
     cv.setAttribute("aria-label", t("Màn hình {name}", { name: sim()?.name ?? "" }));
@@ -162,22 +154,17 @@ export function devicePane(useAsDest: (udid: string) => void): DevicePane {
 
   // ---- Chuột trên màn hình: bấm là chạm, giữ là nhấn giữ, kéo là vuốt
   let down: { x: number; y: number; at: number } | null = null;
-  const spot = (e: PointerEvent) => {
-    const b = cv.getBoundingClientRect();
-    const c = (n: number) => Math.min(1, Math.max(0, n));
-    return [c((e.clientX - b.left) / b.width), c((e.clientY - b.top) / b.height)] as [number, number];
-  };
   cv.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || !frame) return;
     cv.setPointerCapture(e.pointerId);
-    const [x, y] = spot(e);
+    const [x, y] = spot(cv, e);
     down = { x, y, at: performance.now() };
     if (marks) marks.push([[x, y]]);
     render();
   });
   cv.addEventListener("pointermove", (e) => {
     if (!down || !marks) return;
-    marks.at(-1)!.push(spot(e));
+    marks.at(-1)!.push(spot(cv, e));
     render();
   });
   cv.addEventListener("pointercancel", () => { down = null; });
@@ -186,7 +173,7 @@ export function devicePane(useAsDest: (udid: string) => void): DevicePane {
     down = null;
     if (!a || !frame) return;
     if (marks) return draw();
-    const [x, y] = spot(e);
+    const [x, y] = spot(cv, e);
     const { w, h: hh } = frame.size;
     const ms = Math.round(performance.now() - a.at);
     const from = { x: a.x * w, y: a.y * hh };

@@ -36,7 +36,7 @@ app.setName("Synchro");
 
 const CHAT_KEY = /^[\w:-]{1,64}$/;
 // Khung theo đoạn chat đang mở (sự kiện và kênh panel:view).
-const PANEL_VIEWS = ["terminal", "files", "diff", "simulator"];
+const PANEL_VIEWS = ["terminal", "files", "diff", "simulator", "preview"];
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const chatOf = (p: unknown): string => {
   const c = isObj(p) ? p.chat : undefined;
@@ -118,7 +118,12 @@ class Shell {
 
   hooks(): ShellHooks {
     return {
-      panels: panelHost(this.panels, (id, arg) => this.main.showPanel(id, arg), (id) => this.main.hidePanel(id)),
+      panels: panelHost(this.panels, {
+        open: (id, arg) => void this.main.showPanel(id, arg),
+        close: (id) => this.main.hidePanel(id),
+        current: () => this.main.panelOpen(),
+        guest: (id, v, r, gone) => this.main.guest(id, v, r, gone),
+      }),
       settings: this.settings,
       ipc: this.ipc,
       links: this.links,
@@ -658,6 +663,9 @@ if (refused) {
       });
     });
   }
+  // Model xem và thử trang của dự án trong lúc người dùng làm việc ở cửa sổ khác: cửa sổ bị che vẫn phải vẽ, nếu không
+  // macOS cho Chromium ngừng vẽ và ảnh chụp trang thành trống.
+  app.commandLine.appendSwitch("disable-backgrounding-occluded-windows");
   const pendingLinks: string[] = [];
   app.on("open-url", (e, url) => {
     e.preventDefault();

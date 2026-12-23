@@ -1,6 +1,6 @@
 // Giao diện giữa ba phần của tiến trình chính: shell (cửa sổ, khung, cài đặt, liên kết sâu), agent (cầu nối, quyền,
 // tệp, shell) và mcpcu (MCP cục bộ, computer use, ứng dụng). Đổi tệp này phải qua đề xuất hợp đồng.
-import type { BaseWindow, WebContents } from "electron";
+import type { BaseWindow, Rectangle, WebContents, WebContentsView } from "electron";
 import type { CallEnvelope, DeskImage, DeskPerm, DeskPlugin, DeskToolDef } from "../../shared/desktop/protocol";
 import type { ComposeRequest, DeskStatus, FolderChip, PanelId, PickedFile } from "../../shared/desktop/webapi";
 
@@ -107,6 +107,11 @@ export interface PanelHost {
   register(p: PanelSpec): void;
   open(id: PanelId, arg?: unknown): void;
   close(id: PanelId): void;
+  current(): PanelId | null;
+  // Đặt một view của nhóm lên trên trang của khung (trang web đang xem trước), rect tính trong khung. rect null: chỉ
+  // gắn vào cửa sổ, chưa hiện; view null: ẩn view đang hiện.
+  // gone: view sắp bị hủy, gỡ khỏi cửa sổ.
+  guest(id: PanelId, view: WebContentsView | null, rect: Rectangle | null, gone?: boolean): void;
 }
 // Cài đặt của app nằm trong Cài đặt của trang Synchro (mục "This Mac", Connectors → Nâng cao): open mở đúng mục.
 export interface SettingsHost {

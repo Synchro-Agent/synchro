@@ -2,6 +2,7 @@
 // Terminal, khung Tệp, trang cài đặt Tài khoản / Quyền / Thư mục / Hoạt động, thông báo và hộp thoại gốc.
 // Chuỗi có giá trị chèn ({n}, {title}) dịch theo khóa; tiêu đề thẻ duyệt có tên tệp, tên chương trình thì dịch bằng
 // luật.
+import { PREVIEW_EN, PREVIEW_RULES } from "./preview";
 import { XCODE_EN, XCODE_RULES } from "./xcode";
 
 export const VI2EN: Record<string, string> = {
@@ -191,7 +192,8 @@ export const RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
 export function bridgeEn(s: string): string {
   if (Object.prototype.hasOwnProperty.call(VI2EN, s)) return VI2EN[s];
   if (Object.prototype.hasOwnProperty.call(XCODE_EN, s)) return XCODE_EN[s];
-  for (const [re, f] of [...RULES_EN, ...XCODE_RULES]) {
+  if (Object.prototype.hasOwnProperty.call(PREVIEW_EN, s)) return PREVIEW_EN[s];
+  for (const [re, f] of [...RULES_EN, ...XCODE_RULES, ...PREVIEW_RULES]) {
     const m = s.match(re);
     if (m) return f(m);
   }
