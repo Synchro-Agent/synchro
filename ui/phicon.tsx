@@ -12,7 +12,8 @@ export function PhIcon({ ph, size = 18, svgRef }: { ph: string; size?: number; s
   const els = set?.glyphs[ph] ?? PH[ph] ?? [];
   return (
     <svg ref={svgRef} width={size} height={size} viewBox="0 0 256 256" fill="currentColor" stroke="currentColor"
-      strokeWidth={set?.stroke ?? STROKE} strokeLinejoin="round" aria-hidden className="ph">
+      strokeWidth={set?.stroke ?? STROKE} strokeLinejoin="round" aria-hidden className="ph"
+      data-ph={set ? ph : undefined}>
       {els.map(([tag, attrs], i) => React.createElement(tag, { key: i, ...attrs }))}
     </svg>
   );

@@ -5,7 +5,7 @@
    Levitate không đổi theo. Màu và khoảng cách không nằm ở đây.
    Mọi luật ở trong lớp levitate, khai báo sau các lớp của trang chat nên thắng các lớp đó, và vẫn thua structure.css
    cùng style.css của Prism (không thuộc lớp nào). tests/ui/levitate-look.mjs giữ cho kết quả không trôi. */
-@layer levitate.reset,levitate.theme,levitate.base,levitate.utilities,levitate.syn,levitate.syn-over;
+@layer levitate.reset,levitate.theme,levitate.base,levitate.utilities,levitate.syn,levitate.syn-over,levitate.icon;
 @layer levitate.reset{
 *:not(svg,svg *),::before,::after,::placeholder{
   font-family:revert;font-size:revert;font-weight:revert;font-style:revert;font-stretch:revert;
@@ -457,4 +457,22 @@ html body .cm-find input{font-size:var(--fs-2)}
 }
 @layer levitate.syn-over{
 .modal.sm h2{font-weight:560}
+}
+/* Cỡ icon viết thẳng trong các thành phần dùng chung (khối mã, bảng, hộp chọn repo, khung Terminal, Trình duyệt, Tệp,
+   thẻ hỏi): trang chat đổi cỡ ở đó thì ở đây vẫn giữ. data-ph là tên hình, chỉ có khi dùng bộ icon riêng. */
+@layer levitate.icon{
+.tp-x>svg.ph,.fp-row>.ag-chev>svg.ph{width:11px;height:11px}
+.cb-tools svg.ph,.md-tbl-bar svg.ph,.md-img-link>svg.ph,.tp-add>svg.ph,.tp-re>svg.ph,.bp-mi>.ck>svg.ph,
+  .bp-empty>.btn>svg.ph,.fp-row>svg.ph,.fp-search>svg.ph,.gh-grp-t>svg.ph,.gh-cur>.btn>svg.ph,.gh-ok>svg.ph,
+  .ask-f>.btn>svg.ph,.dd-search>svg.ph{width:14px;height:14px}
+.cb-tools svg[data-ph=play],.md-file>svg.ph,.md-cxlink>svg.ph,.tp-tab>button>svg.ph:not(.tp-x>*),
+  .bp-tab>button>svg.ph:not(.tp-x>*),.fp-search>.icon-btn>svg.ph,.fp-note>.btn>svg.ph,.gh-fix>svg.ph,.gh-grp-b>svg.ph,
+  .gh-cur span>svg.ph,.ask-o>svg.ph{width:13px;height:13px}
+.md-cxlink>svg[data-ph=arrow-square-out],.gh-grp-k>svg.ph,.gh-hint svg.ph{width:12px;height:12px}
+.bp-new>svg.ph,.bp-acts>.icon-btn>svg.ph,.bp-menu>.bp-mi>svg.ph,.bp-bar>.icon-btn svg.ph,.gh-search svg.ph,
+  .gh-acc>.btn>svg.ph,.viz-zoom>svg.ph,.ask-h>svg.ph,.dd-ot~.ck>svg.ph{width:15px;height:15px}
+.bp-acts>.icon-btn>svg[data-ph^=dots-three],.viz-full-x>svg.ph{width:16px;height:16px}
+.dr-btn>svg.ph{width:17px;height:17px}
+.gh-head>.icon-btn>svg.ph{width:18px;height:18px}
+.gh-head>svg.ph{width:22px;height:22px}
 }
