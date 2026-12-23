@@ -138,6 +138,14 @@ export function ingestFile(f: File, onError?: (m: string) => void, o: { raw?: bo
 
 export const saveBlob = (n: string, b: Blob, onError?: (m: string) => void) => { if (b instanceof File) ingestFile(b, onError); else blobs.set(n, b); };
 
+/** Thẻ của một bản nháp sau khi tải lại trang: tệp đã ở máy chủ, ở đây chỉ còn mã. */
+export const keptFile = (n: string, id: string) => {
+  if (!status.has(n)) set(n, { state: "ready", pct: 100, id });
+};
+// Thẻ đang chờ ở những tin soạn dở khác (draft.ts).
+let held = (): string[] => [];
+export const setHeldCards = (f: () => string[]) => { held = f; };
+
 /**
  * Tên thẻ cho các tệp sắp thêm vào tin đang soạn (cur). Trạng thái tải lên, mã tệp gửi cho model và tên chép vào
  * workspace đều theo tên thẻ, nên tệp khác nội dung trùng tên với một thẻ đang có (hay với tệp khác trong cùng lần
@@ -145,7 +153,7 @@ export const saveBlob = (n: string, b: Blob, onError?: (m: string) => void) => {
  * đúng thẻ đó.
  */
 export function attachKeys(list: readonly File[], cur: readonly string[]): string[] {
-  const used = new Map<string, string>(cur.map((k) => [k, sigs.get(k) ?? k]));
+  const used = new Map<string, string>([...held(), ...cur].map((k) => [k, sigs.get(k) ?? k]));
   return list.map((f) => {
     const sig = fileKey(f);
     const key = distinctName(f.name, (c) => used.has(c) && used.get(c) !== sig);

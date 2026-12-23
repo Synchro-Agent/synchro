@@ -25,12 +25,17 @@ export function keepDraft(name: string, v: unknown) {
   } catch (e) { console.warn("[draft] trình duyệt không cho giữ bản nháp", e); }
 }
 
+/** Tên các bản nháp của tài khoản có tiền tố này. Bộ nhớ bị chặn: cũng không có bản nháp nào được giữ. */
+export function draftNames(prefix = "", uid = userScope()): string[] {
+  try {
+    const keys = Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i) ?? "");
+    return keys.filter((k) => k.startsWith(pre(uid) + prefix)).map((k) => k.slice(pre(uid).length));
+  } catch { return []; }
+}
+
 /** Đăng xuất: bỏ mọi bản nháp của tài khoản đó, người dùng máy kế tiếp không thấy. */
 export function dropDrafts(uid: string) {
-  try {
-    const keys = Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i));
-    for (const k of keys) if (k?.startsWith(pre(uid))) sessionStorage.removeItem(k);
-  } catch { /* bộ nhớ bị chặn: cũng không có bản nháp nào được giữ */ }
+  for (const n of draftNames("", uid)) sessionStorage.removeItem(pre(uid) + n);
 }
 
 /** Chữ hiện trong ô khi bản đã lưu đổi (vừa lưu, tải về, nơi khác sửa): chỉ theo bản mới nếu người dùng chưa sửa gì. */

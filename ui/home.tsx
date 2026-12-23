@@ -14,7 +14,7 @@ import { UPLOAD_ACCEPT } from "../shared/fileproc/types";
 import { projectBrief, stripAppliedNotes, type Rejected } from "../shared/turnctx";
 import { Boundary, Fade, Menu, Thinking } from "./ui";
 import { chatError, GENERIC_ERR } from "../shared/chaterror";
-import { armDraft, saveDraft, takeDraft } from "./draft";
+import { draftOf, dropChatDrafts, keepFiles, keepText, keptFiles } from "./draft";
 import { dropDrafts } from "./formdraft";
 import { Lockup, Mark, Wordmark } from "./brand";
 import { SideToggle } from "./sidetoggle";
@@ -279,7 +279,11 @@ const NEED_VERIFY = "Xác minh email để dùng";
 // Tin chỉ có tệp, không có chữ.
 const FILES_ONLY = "Xem tệp đính kèm";
 /** Chữ (và skill) đặt sẵn vào ô soạn tin; n tăng mỗi lần đặt. */
-type Prefill = { t: string; n: number; pick?: NonNullable<Msg["pick"]> };
+// add: nối vào chữ đang có trong ô thay vì đè lên.
+type Prefill = { t: string; n: number; pick?: NonNullable<Msg["pick"]>; add?: boolean };
+// Lần điền gần nhất đã vào ô: ô soạn tin gắn lại (sang đoạn chat khác) không được điền lần nữa đè lên bản nháp.
+let filled: Prefill | null = null;
+const NO_FILES: string[] = [];
 // Tin nhắn thêm không ghép được vào việc đang làm nên chờ thành lượt riêng.
 const STEER_WHY: Record<SteerWhy, string> = {
   image: "Tin có ảnh sẽ được gửi ngay khi câu trả lời này xong",
@@ -587,7 +591,9 @@ const REC_ERR: Record<string, string> = { "not-allowed": "Không mở được m
 // Ô soạn tin: memo, mọi prop là giá trị đơn hoặc hàm ổn định (useEvent ở Home), nên không vẽ lại theo từng mẩu chữ đang chảy (blueprint B2).
 const Composer = memo(function Composer(p: {
   onSend: (t: string, f: string[], pick?: { id: string; label: string }[]) => void; busy: boolean; onStop: () => void; dock?: boolean; say: Say;
-  prefill: Prefill; files: string[]; setFiles: (f: string[]) => void;
+  prefill: Prefill; files: string[]; setFiles: (f: string[], key?: string) => void;
+  /** Nơi đang soạn: mỗi nơi một bản nháp. Đổi nơi thì ô gắn lại (key), nên chữ không bao giờ lẫn sang nơi khác. */
+  draftKey: string;
   model: string; setModel: (m: string) => void; goCustom: () => void; goConnectors?: () => void; placeholder?: string; focusPlaceholder?: string; openUpload: () => void;
   onVoice?: () => void; extra?: React.ReactNode;
   projects?: { id: number; name: string }[]; project?: number; onProject?: (id: number | undefined) => void;
@@ -606,7 +612,8 @@ const Composer = memo(function Composer(p: {
   countRender("Composer");
   // memo chặn lần vẽ lại của Home khi từ điển ngôn ngữ vừa tải xong: tự theo dõi để chữ tr() đổi ngôn ngữ.
   useLangReady();
-  const { onSend, busy, onStop, dock, say, files, setFiles, model, setModel, openUpload } = p;
+  const { onSend, busy, onStop, dock, say, files, draftKey, model, setModel, openUpload } = p;
+  const setFiles = (f: string[]) => p.setFiles(f, draftKey);
   const fm = useFileMenu(say);
   const [v, setV] = useState("");
   // Chữ mới nhất của ô, kể cả lần ghi vừa xong mà React chưa vẽ lại (câu chốt và câu tạm rỗng tới liền nhau).
@@ -795,13 +802,23 @@ const Composer = memo(function Composer(p: {
   }, []);
   // Rời ô soạn tin (sang mục khác) hay sang đoạn chat khác: người dùng không còn nhìn ô này, micro phải tắt theo.
   useEffect(() => hush, [p.focusKey, hush]);
+  // Bản nháp của nơi này: đọc trước khi vẽ. uid: ô có khi gắn trước lúc biết tài khoản.
+  const uid = app.me?.id;
+  useLayoutEffect(() => {
+    const d = draftOf(draftKey);
+    if (d.t) setV((o) => o || d.t);
+    if (d.pick.length) setPicks((o) => (o.length ? o : d.pick));
+  }, [uid, draftKey]);
+  useEffect(() => { keepText(draftKey, { t: v, pick: picks }, p.deskInc); }, [uid, draftKey, v, picks, p.deskInc]);
   useEffect(() => {
-    if (!p.prefill.n) return;
+    const { t, n, pick, add } = p.prefill;
+    if (!n || filled === p.prefill) return;
+    filled = p.prefill;
     hush();
-    setV(p.prefill.t);
-    if (p.prefill.pick?.length) setPicks(p.prefill.pick);
+    setV((o) => (add && o.trim() ? `${o.trimEnd()}\n\n${t}` : t));
+    if (pick) setPicks((o) => [...(add ? o.filter((x) => !pick.some((k) => k.id === x.id)) : []), ...pick]);
     ta.current?.focus();
-  }, [p.prefill]);
+  }, [p.prefill, hush]);
   // Bấm Mới, mở đoạn chat: gõ được ngay. Bấm Mới khi đang ở trang chủ thì ô nhập không gắn lại nên autoFocus không chạy, chữ gõ từng bị mất.
   // Điện thoại không tự mở bàn phím ảo; đang có hộp thoại thì tiêu điểm thuộc về hộp.
   useEffect(() => {
@@ -809,9 +826,6 @@ const Composer = memo(function Composer(p: {
     const f = requestAnimationFrame(() => { if (!document.querySelector(".overlay")) ta.current?.focus({ preventScroll: true }); });
     return () => cancelAnimationFrame(f);
   }, [p.focusKey, p.focusPlaceholder]);
-  // Phần đang gõ nằm trong bản nháp của tab: trang lỗi, tải lại, đăng nhập lại khi phiên hết hạn đều không làm mất.
-  useEffect(() => { const d = takeDraft(); if (d) setV((o) => o || d); }, []);
-  useEffect(() => { saveDraft(v); }, [v]);
   // Bấm vào chỗ trống trong khung soạn tin cũng là bấm vào ô nhập.
   const boxDown = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest("button,a,input,textarea,select,label,[role=button],.menu,.attach")) return;
@@ -855,6 +869,8 @@ const Composer = memo(function Composer(p: {
       const text = v.trim() || FILES_ONLY, pick = picks.length ? picks : undefined;
       if (busy) { p.onSteer!(text, later, files, pick); setFiles([]); } else onSend(text, files, pick);
       setV(""); setPicks([]); setAt(null); setChipsOpen(false);
+      // Tin đầu mở đoạn chat mới và gỡ ô này ngay: hiệu ứng giữ nháp ở trên không còn dịp chạy.
+      keepText(draftKey, { t: "", pick: [] });
     };
     // Có thẻ tệp báo lỗi: hỏi trước khi gửi, vì các tệp đó sẽ không gửi được (model chỉ được báo tên và lý do).
     const bad = files.filter((f) => getStatus(f)?.state === "error").length;
@@ -1185,7 +1201,7 @@ const Composer = memo(function Composer(p: {
   const cards = [
     ...(dchip ? [<DesignChipCard key="sty-chip" chip={dchip} onRemove={() => setDchip(null)} />] : []),
     ...picks.map((k) => <span key={"pk-" + k.id} className="pick-chip">{k.id.startsWith("lib-") ? <I.Plugins size={14} /> : <I.Scroll size={14} />}<span className="cv-ell" data-notr>{k.label}</span><button className="icon-btn" aria-label={`Bỏ skill ${k.label}`} onClick={() => setPicks(picks.filter((x) => x.id !== k.id))}><I.X size={12} /></button></span>),
-    ...files.map((f, i) => <FileCard key={"fc-" + f + i} name={f} onOpen={() => fm.show(f)} onContextMenu={(e) => fm.open(e, f)} onRemove={() => { abortFile(f); setFiles(files.filter((_, j) => j !== i)); }} />),
+    ...files.map((f, i) => <FileCard key={"fc-" + f + i} name={f} fid={getStatus(f)?.id} onOpen={() => fm.show(f, getStatus(f)?.id)} onContextMenu={(e) => fm.open(e, f, undefined, getStatus(f)?.id)} onRemove={() => { abortFile(f); setFiles(files.filter((_, j) => j !== i)); }} />),
   ];
   // U2: dải một hàng chỉ dựng những thẻ hiện trọn được rồi "+N" ở mép phải, bấm thì trải lưới (ui/attachstrip.tsx, dùng chung với Synchro Code).
   const strip = cards.length > 0
@@ -1511,7 +1527,14 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const models = useModels();
   const [settingsTab, setSettingsTab] = useState("General");
   const [incog, setIncog] = useState(false);
-  const [files, setFiles] = useState<string[]>([]);
+  // Tệp đang chờ gửi của từng nơi soạn tin (draft.ts); files, setFiles là của nơi đang mở.
+  const [filesBy, setFilesBy] = useState<Record<string, string[]>>({});
+  const draftKey = view === "chat" && cur !== null ? String(cur) : view === "project" ? `p${curProj}` : "new";
+  const draftAt = useRef(draftKey);
+  draftAt.current = draftKey;
+  const files = filesBy[draftKey] ?? NO_FILES;
+  const setFiles = useCallback((f: React.SetStateAction<string[]>, key = draftAt.current) => setFilesBy((m) =>
+    ({ ...m, [key]: typeof f === "function" ? f(m[key] ?? NO_FILES) : f })), []);
   const [prefill, setPrefill] = useState<Prefill>({ t: "", n: 0 });
   const [greet, setGreet] = useState<[string, string]>(["", ""]);
   const [copied, setCopied] = useState<string | null>(null);
@@ -2007,37 +2030,26 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // Người dùng bấm Dừng khi còn tin nhắn thêm chưa tới model: tin quay về ô soạn tin thành bản nháp, không tự gửi thành
   // lượt mới. Dừng là ý muốn thôi việc đang làm; trước đây tin chờ được gửi đi ngay sau đó và Synchro lại chạy tiếp.
   // Đoạn chat không đang mở lúc máy chủ trả lời (bấm Dừng rồi chuyển đoạn chat): bản nháp chờ tới khi mở lại đoạn đó.
-  type Draft = { t: string; files: string[]; pick: NonNullable<Msg["pick"]> };
-  const drafts = useRef(new Map<number, Draft>());
   // Mọi mã lượt trang này đã theo dõi (đang chạy, đã xong, đã dừng): không nối lại lần hai.
   const known = useRef(new Set<string>());
-  const showDraft = (d: Draft) => {
-    setPrefill((p) => ({ t: d.t, n: p.n + 1, pick: d.pick }));
-    if (d.files.length) setFiles((f) => [...new Set([...f, ...d.files])]);
-    say(tr("Đã dừng. Tin nhắn thêm chưa gửi được giữ lại trong ô soạn tin."));
-  };
   const toDraft = (id: number, left: string[], metas: (SteerMeta | null)[] = []) => {
     const own = useChatStore.getState().queued.filter((x) => x.chat === id && x.mode === "steer");
-    const items = [...own, ...metas], prev = drafts.current.get(id);
+    const items = [...own, ...metas];
     const texts = [...own.map((x) => x.text), ...left]
       .filter((t, k, all) => t.trim() && t !== FILES_ONLY && all.indexOf(t) === k);
     setQueued((qs) => qs.filter((x) => !(x.chat === id && x.mode === "steer")));
     // Tệp do thiết bị khác tải lên không có thẻ ở trang này để gắn lại.
-    const files = [...(prev?.files ?? []), ...items.flatMap((x) => x?.files ?? [])].filter((n) => getStatus(n));
-    const picks = [...(prev?.pick ?? []), ...items.flatMap((x) => x?.pick ?? [])];
+    const files = items.flatMap((x) => x?.files ?? []).filter((n) => getStatus(n));
+    const here = draftAt.current === String(id), was = here ? null : draftOf(String(id));
+    const picks = [...(was?.pick ?? []), ...items.flatMap((x) => x?.pick ?? [])];
     if (!texts.length && !files.length) return;
-    const d: Draft = { t: [prev?.t, ...texts].filter(Boolean).join("\n\n"), files,
-      pick: picks.filter((k, i) => picks.findIndex((x) => x.id === k.id) === i) };
-    if (id === curRef.current) { drafts.current.delete(id); showDraft(d); }
-    else drafts.current.set(id, d);
+    const t = [was?.t, ...texts].filter(Boolean).join("\n\n");
+    const pick = picks.filter((k, i) => picks.findIndex((x) => x.id === k.id) === i);
+    if (files.length) setFiles((f) => [...new Set([...f, ...files])], String(id));
+    if (!here) return keepText(String(id), { t, pick }, !!chatsRef.current.find((c) => c.id === id)?.inc);
+    setPrefill((p) => ({ t, n: p.n + 1, pick, add: true }));
+    say(tr("Đã dừng. Tin nhắn thêm chưa gửi được giữ lại trong ô soạn tin."));
   };
-  useEffect(() => {
-    const t = cur === null ? undefined : drafts.current.get(cur);
-    if (cur === null || !t) return;
-    drafts.current.delete(cur);
-    showDraft(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy khi mở đoạn chat khác; showDraft đổi mỗi lần vẽ
-  }, [cur]);
   // Model đã nhận tin nhắn thêm của đoạn chat này (lượt đang gửi và lượt nối lại đều đi qua đây).
   const onSteered = (id: number, ev: RunEv) => {
     if (ev.kind === "added") {
@@ -2580,7 +2592,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       pid = chatsRef.current.find((c) => c.id === eid)?.project;
       patch(id, (m) => [...m, ...msgs]);
     }
-    setFiles([]);
+    // Chỉ các tệp vừa gửi: tin gửi từ nút gợi ý hay ứng dụng máy tính không động tới thẻ đang chờ trong ô soạn.
+    setFiles((o) => o.filter((n) => !f.includes(n)));
     setTplMode(null);
     setPrefill({ t: "", n: 0 });
     // Tin trước lượt này: đọc từ đoạn chat lấy TRƯỚC khi thêm tin mới (chatsRef đọc thẳng kho, đã có tin vừa thêm).
@@ -2739,11 +2752,14 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     setFocusN((n) => n + 1);
     stopSpeak(); setSpeaking(null);
     setChats((cs) => cs.filter((c) => !c.inc));
-    setView("new"); setCur(null); setTplMode(null); setFiles([]); setPrefill({ t: "", n: 0 });
+    setView("new"); setCur(null); setTplMode(null); setPrefill({ t: "", n: 0 });
   };
-  // Xóa đoạn chat thì tin đang chờ gửi vào nó cũng bỏ.
-  const dropQueued = (ids: number[]) =>
+  // Xóa đoạn chat thì tin đang chờ gửi và tin đang soạn dở của nó cũng bỏ.
+  const dropQueued = (ids: number[]) => {
+    dropChatDrafts(ids);
+    setFilesBy((m) => Object.fromEntries(Object.entries(m).filter(([k]) => !ids.includes(Number(k)))));
     setQueued((q) => (q.some((x) => ids.includes(x.chat)) ? q.filter((x) => !ids.includes(x.chat)) : q));
+  };
   const goCustom = () => { setCzTab("hub"); setView("customize"); };
   const removeChat = (id: number) => {
     if (running.has(id)) stop(true, id);
@@ -2933,12 +2949,25 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // Cùng điều kiện với send(): ngoài màn đoạn chat, lượt gửi luôn tạo đoạn chat mới, nên chip thuộc khóa "new".
   const chatKey = view !== "chat" || cur === null ? "new" : String(cur);
   const composerProps = useMemo(() => ({
-    focusKey, onSend, busy, onSteer: onSteerE, onStop, say, prefill, files, setFiles, model, setModel,
+    draftKey, focusKey, onSend, busy, onSteer: onSteerE, onStop, say, prefill, files, setFiles, model, setModel,
     goCustom: goCustomE, goConnectors, openUpload, onVoice, projects: projPick, project, onProject, chatKey, deskChat,
     deskInc, onNewChat: goNewE,
     // Các hàm là useEvent (ổn định), không cần nằm trong danh sách phụ thuộc.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [focusKey, busy, prefill, files, model, projPick, project, chatKey, deskChat, deskInc]);
+  }), [draftKey, focusKey, busy, prefill, files, model, projPick, project, chatKey, deskChat, deskInc]);
+  useEffect(() => {
+    if (!me) return;
+    const { by, lost } = keptFiles();
+    setFilesBy((m) => ({ ...by, ...m }));
+    if (lost.length) {
+      say(tf("Chưa tải lên xong nên không giữ lại được: {list}. Hãy đính kèm lại.", { list: lost.join(", ") }));
+    }
+  }, [me?.id, say]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    for (const [k, names] of Object.entries(filesBy)) {
+      keepFiles(k, names, k === "new" ? incog : !!chatsRef.current.find((c) => String(c.id) === k)?.inc);
+    }
+  }, [filesBy, incog, chatsRef]);
   const inDesk = useDesk();
   // Code, Speech và Bộ não tự vẽ đầu trang của chúng, không có thanh trên chung.
   const hasTop = view !== "code" && view !== "speech" && view !== "brain";
@@ -2989,7 +3018,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // thanh trên chung, khung của máy Mac chỉ có trong app (ui/workbar.tsx).
   const pageTools: PageTools = {
     incognito: view === "new" ? { on: incog, toggle: () => {
-      armDraft();
       setIncog(!incog);
       say(incog ? "Đã tắt chế độ ẩn danh" : "Chế độ ẩn danh: không lưu vào lịch sử, không vào Bộ não");
     } } : undefined,
@@ -3093,6 +3121,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     flushDirty();
     // Đóng kho đoạn chat (xóa thiết bị: đóng ngay vì cơ sở dữ liệu sắp bị xóa và mọi thứ đã lên máy chủ; không thì chờ lần lưu vừa rồi xong).
     void closeChats(clear);
+    dropChatDrafts(Object.keys(filesBy));
     setUserScope(null); reloadPrefs(); resetCodePrefs(); clearJsonCache();
     dropDrafts(uid); // chữ đang gõ dở trong Cài đặt, báo lỗi, Bộ não, Speech: không để lại cho người dùng máy kế tiếp
     if (clear) clearAccountData(uid);
@@ -3100,12 +3129,14 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     gens.current.clear(); runs.current.clear(); setRunning(new Set()); resumed.current = null; setQueued([]);
     approvalRef.current?.resolve({ decisions: {} }); setApproval(null);
     setChats([]); setProjects([]); setBanner(true); setModal(null); goNew(); setMe(null);
+    // Ô soạn ở trang Mới vẫn gắn dưới màn hình đăng nhập: chữ và tệp trong đó cũng phải đi.
+    setFilesBy({}); setPrefill((p) => ({ t: "", n: p.n + 1, pick: [] }));
   };
   // Phiên hết hạn: màn hình đăng nhập phủ lên và app bên dưới không bấm được, nên không được để micro chạy ngầm ở đó.
   useEffect(() => { if (expired) releaseMics("signout"); }, [expired]);
   // Giá trị của AppCtx: các hàm ổn định (useEvent), chỉ đổi khi tài khoản đổi; hơn 50 chỗ dùng useApp() không vẽ lại theo từng mẩu chữ đang chảy.
   const logoutEv = useEvent(logout);
-  const wipe = useEvent((what: "all" | "chats") => { if (saveT.current) { clearTimeout(saveT.current.t); saveT.current = null; } void wipeChats(); if (what === "all") ls.clear(); else ["chats", "projects", "model", "banner"].forEach((k) => ls.remove(k)); chatSync.wipeAll(chatsRef.current.filter((c) => !c.inc).map((c) => c.id), projects.map((p) => p.id)); setChats([]); setProjects([]); setBanner(true); goNew(); });
+  const wipe = useEvent((what: "all" | "chats") => { if (saveT.current) { clearTimeout(saveT.current.t); saveT.current = null; } void wipeChats(); dropQueued(chatsRef.current.map((c) => c.id)); if (what === "all") ls.clear(); else ["chats", "projects", "model", "banner"].forEach((k) => ls.remove(k)); chatSync.wipeAll(chatsRef.current.filter((c) => !c.inc).map((c) => c.id), projects.map((p) => p.id)); setChats([]); setProjects([]); setBanner(true); goNew(); });
   const api = useMemo(() => ({
     say, exportData,
     upgrade: () => setModal("upgrade"),
@@ -3150,7 +3181,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       <div className="dock-mode"><span className={`mode-tag sm mt-${k}`}>{TPLS.find((x) => x.k === k)!.label}<button className="mode-x" aria-label="Bỏ chế độ" data-tip="Bỏ chế độ, để Synchro tự chọn"
         onClick={() => { setChats((cs) => cs.map((c) => (c.id === chatId ? { ...c, studio: undefined } : c))); say("Đã bỏ chế độ. Synchro sẽ tự chọn thư viện skill phù hợp."); }}><I.X size={12} /></button></span></div>); })()}
     <QueueChips items={queuedLater} onCancel={(qid) => setQueued((q) => q.filter((x) => x.id !== qid))} />
-    <Composer {...composerProps} dock extra={dockMixer} />
+    <Composer key={draftKey} {...composerProps} dock extra={dockMixer} />
     <div className="disclaimer dock-note"><span>Synchro là AI và có thể mắc lỗi. Vui lòng kiểm tra kỹ các câu trả lời.</span><ModelPicker model={model} setModel={setModel} /><UsageRing model={model} onDetails={() => { setSettingsTab("Usage"); setModal("settings"); }} /></div>
   </>), [chatId, studio, queuedLater, composerProps, dockMixer, model, langVer]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -3326,7 +3357,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
                 </div>
               </section>
             )}
-            <Composer {...composerProps} placeholder={tplMode ? TPLS.find((x) => x.k === tplMode)?.ph : undefined} />
+            <Composer key={draftKey} {...composerProps} placeholder={tplMode ? TPLS.find((x) => x.k === tplMode)?.ph : undefined} />
             {!tplMode && !incog && caps.art !== false && (
               <div className="hero-quick" aria-label="Bắt đầu nhanh">
                 {TPLS.map((t) => { const Ic = t.k === "doc" ? I.Article : t.k === "slides" ? I.Slides : I.PenNib; return (
@@ -3374,7 +3405,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
                 : cs.map((c) => (set.has(c.id) ? { ...c, project: undefined } : c))));
               if (op === "delete" && cur !== null && set.has(cur)) setCur(null);
             }}
-            composer={<Composer {...composerProps} placeholder="Hôm nay tôi có thể giúp gì cho bạn?" focusPlaceholder="Nhập / để dùng Skills" />} />
+            composer={<Composer key={draftKey} {...composerProps} placeholder="Hôm nay tôi có thể giúp gì cho bạn?" focusPlaceholder="Nhập / để dùng Skills" />} />
         )}
 
         {view === "artifacts" && (
