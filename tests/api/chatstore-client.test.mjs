@@ -109,7 +109,9 @@ console.log("── home.tsx: Ô soạn tin và AppCtx không vẽ lại theo ch
     rest += body[k++];
   }
   ok(!/=>/.test(rest), "composerProps: mọi hàm đi qua useEvent (không có hàm viết tại chỗ)", rest.match(/[^\n]*=>[^\n]*/)?.[0]);
-  const uses = [...src.matchAll(/<Composer \{\.\.\.composerProps\}([^\n]*?)\/>/g)].map((m) => m[1]);
+  // key={draftKey}: mỗi nơi soạn một ô riêng (ui/draft.ts); key là chuỗi, không làm hỏng memo.
+  const USE = /<Composer (?:key=\{draftKey\} )?\{\.\.\.composerProps\}([^\n]*?)\/>/g;
+  const uses = [...src.matchAll(USE)].map((m) => m[1]);
   ok(uses.length >= 3, `các chỗ vẽ Composer dùng composerProps (${uses.length})`);
   for (const u of uses) {
     ok(!/\w+=\{\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*=>/.test(u) && !/\w+=\{\s*</.test(u), `Composer không nhận hàm / phần tử dựng tại chỗ: ${u.trim().slice(0, 80)}`);
