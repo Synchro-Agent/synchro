@@ -24,6 +24,12 @@ test("parsePrefs: rác hay sai kiểu thì về mặc định của từng trư�
   assert.deepEqual(p.window, { width: 760, height: 520, x: undefined, y: undefined });
 });
 
+test("bề ngang riêng của từng khung: giữ số hợp lệ, bỏ rác, kẹp trong giới hạn", () => {
+  assert.deepEqual(parsePrefs({ panelWidths: { simulator: 620, files: 10, notes: "rộng" } }).panelWidths,
+    { simulator: 620, files: 320 });
+  assert.deepEqual(parsePrefs({ panelWidths: [1, 2] }).panelWidths, {});
+});
+
 test("validHotkey", () => {
   assert.ok(validHotkey("Alt+Space"));
   assert.ok(validHotkey("Alt+Command+P"));

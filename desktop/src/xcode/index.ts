@@ -78,7 +78,7 @@ export function registerXcode(h: ShellHooks, core: Core, parts: SimParts): (chat
 
   let viewed: string | null = null;
   h.panels.register({ id: "simulator", title: h.lang() === "en" ? bridgeEn("Xcode") : "Xcode", icon: "cube",
-    url: "app://local/panels/simulator/index.html", order: 17, when: () => x.has(viewed) });
+    url: "app://local/panels/simulator/index.html", order: 17, width: 480, when: () => x.has(viewed) });
 
   // Đoạn chat đang mở: có dự án hay không quyết định nút của khung. core.emit() báo trạng thái mới cho trang.
   let looked = 0;

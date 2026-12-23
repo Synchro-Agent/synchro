@@ -102,7 +102,9 @@ export interface McpcuHandle {
   shutdown(): Promise<void>;
 }
 // when: khung chỉ có mặt (nút trên thanh công cụ, menu) khi trả true; nơi đăng ký tự báo trạng thái đổi.
-export type PanelSpec = { id: PanelId; title: string; icon: string; url: string; order: number; when?(): boolean };
+export type PanelSpec = { id: PanelId; title: string; icon: string; url: string; order: number; when?(): boolean;
+  // Khung cần bề ngang riêng (màn hình điện thoại): lần đầu mở ít nhất chừng này, sau đó nhớ bề ngang riêng của nó.
+  width?: number };
 export interface PanelHost {
   register(p: PanelSpec): void;
   open(id: PanelId, arg?: unknown): void;
