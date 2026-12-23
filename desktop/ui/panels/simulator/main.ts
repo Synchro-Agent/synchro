@@ -5,9 +5,9 @@ import type { Dest } from "../../../src/xcode/dest";
 import type { Action, Job, JobState, View } from "../../../src/xcode/service";
 import type { XcodeBridge } from "../../../src/mcpcu/mcp/xcodebridge";
 import type { Problem } from "../../../src/xcode/xcresult";
-import { applyTheme, h, icon, invoke, mount, on, t } from "../../approval/local";
+import { applyTheme, h, icon, invoke, mount, on, said, t } from "../../approval/local";
 import { devicePane } from "./device";
-import { btn, card, option, said, tool } from "./kit";
+import { btn, card, option, tool } from "./kit";
 
 const root = document.getElementById("root")!;
 const tabs = h("div", { class: "xc-tabs", role: "tablist" });

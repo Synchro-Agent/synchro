@@ -3,7 +3,7 @@
 // sách tự cập nhật khi tệp trên đĩa đổi, giữ nguyên tệp đang mở và chỗ đang cuộn.
 import type { DeskCode } from "../../../../shared/desktop/webapi";
 import type { FileChange, FilePatch, Hunk, Point } from "../../../src/code/changes";
-import { applyTheme, h, icon, invoke, lang, mount, on, t } from "../../approval/local";
+import { applyTheme, h, icon, invoke, lang, mount, on, said, t } from "../../approval/local";
 
 const root = document.getElementById("root")!;
 let chat = "";
@@ -21,11 +21,6 @@ let seq = 0;
 let busy = false;
 
 const isCode = () => /^code-\d+$/.test(chat);
-const said = (e: unknown) => {
-  console.error("[diff]", e);
-  // Electron bọc lỗi của tiến trình chính trong một câu tiếng Anh: chỉ giữ phần của mình.
-  return t(((e as Error)?.message ?? String(e)).replace(/^Error invoking remote method '[^']+': (?:\w*Error: )?/, ""));
-};
 
 async function load() {
   const my = ++seq;

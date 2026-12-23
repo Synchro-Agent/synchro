@@ -29,10 +29,11 @@ body {
   flex: none;
   padding-right: 6px;
 }
-.tm-ssh .tm-new {
+.tm-new {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  height: 31px;
 }
 .tm-new:hover,
 .tm-new[aria-expanded="true"] {

@@ -31,8 +31,14 @@ term.loadAddon(fit);
 let tabs: TabInfo[] = [];
 let cur = "";
 let chat = "";
-// Tab người dùng mở ở từng đoạn chat (phiên): quay lại đoạn chat đó thì hiện đúng tab của nó.
-const mine = new Map<string, string>();
+// Tab người dùng mở ở từng đoạn chat (phiên): quay lại đoạn chat đó thì hiện đúng tab của nó. Nhớ qua lần tải lại khi
+// đổi ngôn ngữ, để khung không mở thêm một shell mới.
+const MINE = "terminal-tabs";
+const mine = new Map(JSON.parse(sessionStorage.getItem(MINE) ?? "[]") as [string, string][]);
+const own = (id: string) => {
+  mine.set(chat, id);
+  sessionStorage.setItem(MINE, JSON.stringify([...mine]));
+};
 
 function renderTabs() {
   const bar = document.getElementById("tabs")!;
@@ -50,11 +56,6 @@ function renderTabs() {
         h("span", { class: `dot${x.busy ? " busy" : ""}` }),
         h("span", { class: "ell" }, x.title),
       ),
-    ),
-    h(
-      "button",
-      { class: "tm-new", title: t("Tab mới"), "aria-label": t("Tab mới"), onclick: () => void openTab() },
-      "+",
     ),
   );
   bar.querySelector(".on")?.scrollIntoView({ inline: "nearest", block: "nearest" });
@@ -75,7 +76,7 @@ async function openTab(target?: string) {
   try {
     document.getElementById("err")!.textContent = "";
     const x = await (target ? invoke<TabInfo>("terminal:ssh", { target }) : invoke<TabInfo>("terminal:open", { chat }));
-    mine.set(chat, x.id);
+    own(x.id);
     tabs = await invoke<TabInfo[]>("terminal:tabs");
     await select(x.id);
   } catch (e) {
@@ -89,11 +90,15 @@ const sshBtn = h("button", { class: "tm-new", title: "SSH", "aria-label": "SSH",
   "aria-expanded": "false", onclick: () => (ssh.childElementCount > 1 ? closeSsh() : openSsh()) },
 icon("Connect", 15), "SSH");
 ssh.append(sshBtn);
+// Ngoài dải tab cuộn được: mở nhiều tab thì nút vẫn ở trong tầm mắt.
+ssh.before(h("button", { class: "tm-new tm-add", title: t("Tab mới"), "aria-label": t("Tab mới"),
+  onclick: () => void openTab() }, icon("Plus", 14)));
 function closeSsh() {
   while (ssh.childElementCount > 1) ssh.lastElementChild!.remove();
   sshBtn.setAttribute("aria-expanded", "false");
 }
 function openSsh() {
+  document.getElementById("err")!.textContent = "";
   let hosts: SshHost[] | null = null;
   const go = (target: string) => {
     closeSsh();

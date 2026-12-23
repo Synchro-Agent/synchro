@@ -1,11 +1,6 @@
 // Mảnh nhỏ dùng chung cho hai thẻ của khung Xcode.
-import { h, icon, t } from "../../approval/local";
+import { h, icon } from "../../approval/local";
 
-export const said = (e: unknown) => {
-  console.error("[xcode]", e);
-  // Electron bọc lỗi của tiến trình chính trong một câu tiếng Anh: chỉ giữ phần của mình.
-  return t(((e as Error)?.message ?? String(e)).replace(/^Error invoking remote method '[^']+': (?:\w*Error: )?/, ""));
-};
 export const btn = (label: string, cls: string, f: () => void,
   o: { off?: boolean; icon?: string; name?: string } = {}) =>
   h("button", { class: `btn ${cls}`, type: "button", disabled: o.off, "aria-label": o.name ?? label, onclick: f },

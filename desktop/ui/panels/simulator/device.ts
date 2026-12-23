@@ -2,8 +2,8 @@
 // phim), chụp rồi vẽ lên ảnh để gửi vào đoạn chat, và tình trạng iPhone, iPad thật. Hình lấy từng khung khi màn hình
 // đổi, dừng hẳn khi khung bị che hay đang ở thẻ khác.
 import type { SimFrame, SimView } from "../../../src/xcode/simpanel";
-import { h, invoke, mount, t } from "../../approval/local";
-import { btn, card, option, said, tool } from "./kit";
+import { h, invoke, mount, said, t } from "../../approval/local";
+import { btn, card, option, tool } from "./kit";
 import { type Mark, spot, strokes } from "./marks";
 
 const SIZES: [string, string][] = [["small", "Nhỏ"], ["large", "Chuẩn"], ["extra-extra-large", "Lớn"],

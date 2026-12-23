@@ -2,8 +2,8 @@
 // vẽ lên ảnh để nhờ sửa, và gửi lỗi console vào đoạn chat. Trang web là một view riêng của app nằm đè lên .pv-stage;
 // trang này chỉ báo chỗ trống.
 import type { PreviewServers, PreviewView } from "../../../src/preview";
-import { applyTheme, h, icon, invoke, mount, on, t } from "../../approval/local";
-import { btn, card, option, said, tool } from "../simulator/kit";
+import { applyTheme, h, icon, invoke, mount, on, said, t } from "../../approval/local";
+import { btn, card, option, tool } from "../simulator/kit";
 import { type Mark, spot, strokes } from "../simulator/marks";
 
 const SIZE_NAMES: [PreviewView["size"], string][] = [["fit", "Vừa khung"], ["phone", "Điện thoại"],

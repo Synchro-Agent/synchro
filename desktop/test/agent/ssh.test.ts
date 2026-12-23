@@ -148,11 +148,30 @@ test("khung Terminal: chọn máy chủ hay gõ địa chỉ thì ssh chạy tro
     await btn.click();
     await p.keyboard.type("-oProxyCommand=x");
     await p.keyboard.press("Enter");
-    await p.waitForFunction(() => document.getElementById("err")!.textContent!.includes("không hợp lệ"));
+    const err = () => p.evaluate(() => document.getElementById("err")!.textContent);
+    await p.waitForFunction(() => document.getElementById("err")!.textContent);
+    assert.equal(await err(), "Địa chỉ không hợp lệ. Ví dụ: ten@may-chu.com:22", "chỉ có lời của mình");
     await btn.click();
+    assert.equal(await err(), "", "mở lại menu thì lỗi cũ hết");
     await p.keyboard.press("Escape");
     assert.equal(await p.locator(".tm-pop").count(), 0, "Escape đóng menu");
+    for (let i = 0; i < 3; i++) {
+      const n = await p.locator(".tm-tab").count();
+      await p.getByRole("button", { name: "Tab mới" }).click();
+      await p.waitForFunction((x) => document.querySelectorAll(".tm-tab").length > x, n);
+    }
+    const seen = await p.evaluate(() => {
+      const r = document.querySelector(".tm-add")!.getBoundingClientRect();
+      return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".tm-add") !== null
+        && r.right <= innerWidth && getComputedStyle(document.body).fontFamily.startsWith("\"Be Vietnam Pro\"");
+    });
+    assert.ok(seen, "nhiều tab thì nút Tab mới vẫn bấm được; chữ dùng phông của sản phẩm");
     if (shots) await p.screenshot({ path: path.join(shots, "ssh-tab.png") });
+    const tabs = await p.locator(".tm-tab").count();
+    await Promise.all([p.waitForURL(/lang=en/), rig.push("shell:look", "en").catch(() => {})]);
+    await p.getByRole("button", { name: "New tab" }).waitFor();
+    await has("may %");
+    assert.equal(await p.locator(".tm-tab").count(), tabs, "đổi ngôn ngữ không mở thêm shell");
     for (const [lang, theme, w] of [["vi", "light", 420], ["en", "dark", 320], ["en", "light", 760]] as const) {
       const q = await rig.open(chrome, lang, theme, w);
       await q.getByRole("button", { name: "SSH" }).click();

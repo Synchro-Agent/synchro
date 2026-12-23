@@ -71,8 +71,13 @@ export class PanelRig {
     await page.addInitScript(({ lang: l, theme: th }) => {
       const subs = new Map<string, Set<(p: unknown) => void>>();
       const w = window as unknown as Record<string, unknown>;
-      w.__push = (c: string, p: unknown) => subs.get(c)?.forEach((f) => f(p));
-      w.synchroLocal = { platform: "darwin", lang: () => l, theme: () => th, openPort: () => "",
+      // Như preload thật: ngôn ngữ trên địa chỉ thắng ngôn ngữ lúc mở, rồi theo sự kiện shell:look.
+      let now = new URLSearchParams(location.search).get("lang") ?? l;
+      w.__push = (c: string, p: unknown) => {
+        if (c === "shell:look") now = String(p);
+        subs.get(c)?.forEach((f) => f(p));
+      };
+      w.synchroLocal = { platform: "darwin", lang: () => now, theme: () => th, openPort: () => "",
         invoke: async (channel: string, payload: unknown) => {
           const r = await fetch("/ipc", { method: "POST", body: JSON.stringify({ channel, payload }) });
           const j = await r.json() as { v: unknown; e?: string };

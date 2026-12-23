@@ -75,6 +75,18 @@ test("khung Thay đổi: giữ, bỏ, hoàn tác, quay lại", { skip: noChrome 
         }
       }
 
+      const color = (s: string) => p.locator(s).first().evaluate((e) => getComputedStyle(e).color);
+      assert.equal(await color(".df-hh .btn:not(.quiet)"), await color(".df-row .btn:not(.quiet)"),
+        "nút Giữ của đoạn không mờ như nút đã khóa");
+      const q = await open("vi", "light", 420);
+      pages.push(q);
+      await q.getByText("3 tệp đã đổi").waitFor();
+      await Promise.all([q.waitForURL(/lang=en/), q.evaluate(() =>
+        (window as unknown as { __push(c: string, v: string): void }).__push("shell:look", "en"))]);
+      await q.getByText("3 files changed").waitFor();
+      pages.pop();
+      await q.context().close();
+
       // Bỏ đoạn thứ nhất, giữ đoạn thứ hai.
       await p.locator(".df-hunk").nth(0).getByRole("button", { name: /^Bỏ/ }).click();
       await p.getByText("Đã bỏ một đoạn").waitFor();
