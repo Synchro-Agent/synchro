@@ -3,6 +3,8 @@
 // chụp nằm trong một kho git riêng ở dữ liệu của app, thư mục dự án không có thêm tệp nào.
 // - base: bản người dùng đã đồng ý. Giữ = đưa phần đó vào base; Bỏ = trả tệp trên đĩa về như base.
 // - point/<n>: bản chụp trước mỗi lượt và trước mỗi lần Bỏ, để quay lại. Tệp biến mất thì vào Thùng rác.
+// - seen: bản chụp gần nhất. Tệp đang bị .gitignore giấu (.env.local, dữ liệu máy) không có trong bản gốc; model bỏ
+//   dòng giấu đó thì chúng hiện ra như tệp mới dù là của người dùng, nên được ghi vào tệp own và không bao giờ bị đụng.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -24,6 +26,7 @@ const KEEP_DAYS = 60;
 const SKIP = ["node_modules/", ".next/", ".venv/", "__pycache__/", ".DS_Store", "DerivedData/", ".build/"];
 const STALE = "Tệp vừa thay đổi. Xem lại rồi thử lần nữa.";
 const PREFIX = "refs/levitate/";
+const TREES = ["diff-tree", "-r", "-z", "--no-renames", "--no-ext-diff", "--no-textconv"];
 
 const hash = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
 /** Mẫu trong info/exclude khớp đúng một đường dẫn (ký tự đại diện trong tên tệp không được hiểu thành mẫu). */
@@ -88,10 +91,63 @@ export class Changes {
   /** Chụp thư mục hiện tại thành một tree. */
   private async snap(t: Target): Promise<string> {
     await this.g(t, ["add", "-A", "--", "."]);
-    return (await this.g(t, ["write-tree"])).trim();
+    const now = (await this.g(t, ["write-tree"])).trim();
+    const seen = await this.git.run(["rev-parse", "-q", "--verify", `${PREFIX}seen`], { cwd: t.root, env: this.env(t) });
+    const last = seen.code ? "" : seen.out.toString("utf8").trim();
+    if (last === now) return now;
+    // Ghi tệp own trước, rồi mới dời mốc: app tắt giữa chừng thì lần sau vẫn so lại với mốc cũ.
+    if (last) await this.unhidden(t, last, now);
+    await this.g(t, ["update-ref", `${PREFIX}seen`, now]);
+    return now;
+  }
+  /** Tệp vừa hiện ra vì .gitignore đổi, không phải vì được tạo: là của người dùng, ghi lại để không ai đụng tới. */
+  private async unhidden(t: Target, last: string, now: string): Promise<void> {
+    const out = (await this.g(t, [...TREES, "--name-status", last, now])).split("\0");
+    const fresh: string[] = [];
+    let rules = false;
+    for (let i = 0; i + 1 < out.length; i += 2) {
+      if (path.basename(out[i + 1]) === ".gitignore") rules = true;
+      if (out[i] === "A") fresh.push(out[i + 1]);
+    }
+    if (!rules || !fresh.length) return;
+    // Hỏi git bằng luật cũ: một thư mục tạm chỉ có các .gitignore của lần chụp trước và khung thư mục của tệp mới.
+    const tmp = path.join(this.store(t), `rules-${crypto.randomBytes(6).toString("hex")}`);
+    try {
+      const dirs = new Set<string>();
+      for (const p of fresh) for (let d = path.dirname(p); d !== "."; d = path.dirname(d)) dirs.add(d);
+      await fs.promises.mkdir(tmp, { mode: 0o700 });
+      for (const d of dirs) await fs.promises.mkdir(path.join(tmp, d), { recursive: true });
+      const old = (await this.g(t, ["ls-tree", "-r", "-z", "--name-only", last])).split("\0")
+        .filter((p) => path.basename(p) === ".gitignore");
+      await this.withIndex(t, last, (index) => this.git.text(["checkout-index", "-f", "-z", "--stdin"],
+        { cwd: tmp, env: { ...this.env(t, index), GIT_WORK_TREE: tmp }, input: old.map((p) => `${p}\0`).join("") }));
+      // check-ignore không nhận GIT_LITERAL_PATHSPECS; "./" để tên bắt đầu bằng dấu hai chấm không thành lệnh riêng.
+      const r = await this.git.run(["check-ignore", "--no-index", "-z", "--stdin"], {
+        cwd: tmp, env: { ...this.env(t), GIT_WORK_TREE: tmp, GIT_LITERAL_PATHSPECS: "0" },
+        input: [...dirs, ...fresh].map((p) => `./${p}\0`).join("") });
+      // 1 là không tệp nào bị giấu.
+      if (r.code > 1) throw new GitError(r.err.trim());
+      const own = r.out.toString("utf8").split("\0").filter(Boolean).map((p) => `${p.slice(2)}\0`);
+      if (own.length) await fs.promises.appendFile(path.join(this.store(t), "own"), own.join(""));
+    } finally {
+      await fs.promises.rm(tmp, { recursive: true, force: true });
+    }
+  }
+  private async own(t: Target): Promise<(p: string) => boolean> {
+    const raw = await fs.promises.readFile(path.join(this.store(t), "own"), "utf8").catch((e: NodeJS.ErrnoException) => {
+      if (e.code === "ENOENT") return "";
+      throw e;
+    });
+    const set = new Set(raw.split("\0").filter(Boolean));
+    // Cả thư mục từng bị giấu (data/) thì tệp sinh ra sau trong đó cũng là của người dùng.
+    return (p) => {
+      for (let d = p; set.size && d !== "."; d = path.dirname(d)) if (set.has(d)) return true;
+      return false;
+    };
   }
   private async files(t: Target, from: string, to: string): Promise<FileChange[]> {
-    const args = ["diff-tree", "-r", "-z", "--no-renames", "--no-ext-diff", "--no-textconv"];
+    const args = TREES;
+    const own = await this.own(t);
     const names = (await this.g(t, [...args, "--name-status", from, to])).split("\0");
     const nums = (await this.g(t, [...args, "--numstat", from, to])).split("\0").filter(Boolean);
     const count = new Map(nums.map((l) => {
@@ -101,6 +157,7 @@ export class Changes {
     const out: FileChange[] = [];
     for (let i = 0; i + 1 < names.length; i += 2) {
       const p = names[i + 1];
+      if (own(p)) continue;
       const state = names[i] === "A" ? "new" : names[i] === "D" ? "gone" : "edit";
       out.push({ path: p, state, ...(count.get(p) ?? { add: 0, del: 0, binary: false }) });
     }

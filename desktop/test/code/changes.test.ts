@@ -149,3 +149,48 @@ test("hai việc cùng lúc trên một thư mục không giẫm nhau", async ()
   await Promise.all(Array.from({ length: 6 }, (_v, i) => c.keep(t, `f${i}.txt`)));
   assert.deepEqual(await c.list(t), []);
 });
+
+test("bỏ dòng giấu trong .gitignore: tệp sẵn có của người dùng không thành tệp mới, không vào Thùng rác", async () => {
+  const { c, t, put, get, trashed } = setup();
+  put(".gitignore", "data/\n*.local\n/con/tạm\n");
+  put("con/.gitignore", "*.mật\n");
+  put("data/user.db", "khách hàng\n");
+  put("cfg.local", "của tôi\n");
+  put("con/tạm", "nháp\n");
+  put("con/a.mật", "a\n");
+  put(":(top)lạ*.local", "tên lạ\n");
+  put("a.txt", "một\n");
+  assert.deepEqual(await c.list(t), []);
+  await c.mark(t, "Trước lượt");
+  put(".gitignore", "node_modules/\n");
+  put("con/.gitignore", "\n");
+  put("mới.txt", "model viết\n");
+  const list = async () => (await c.list(t)).map((f) => f.path).sort();
+  assert.deepEqual(await list(), [".gitignore", "con/.gitignore", "mới.txt"]);
+  // Tệp do app của người dùng sinh thêm trong thư mục từng bị giấu cũng không phải việc của model.
+  put("data/user.db-wal", "đang ghi\n");
+  put("data/user.db", "khách hàng, thêm một\n");
+  assert.deepEqual(await list(), [".gitignore", "con/.gitignore", "mới.txt"]);
+  // Giữ .gitignore mới rồi mới Bỏ hết: luật cũ không còn trong bản gốc mà tệp vẫn yên.
+  await c.keep(t, ".gitignore");
+  await c.drop(t);
+  assert.deepEqual(trashed.map((p) => path.basename(p)), ["mới.txt"]);
+  const first = (await c.points(t)).at(-1)!;
+  assert.equal(first.label, "Trước lượt");
+  put(".gitignore", "node_modules/\n");
+  await c.restore(t, first.id);
+  assert.equal(get(".gitignore"), "data/\n*.local\n/con/tạm\n");
+  assert.equal(trashed.length, 1);
+  assert.deepEqual([get("data/user.db"), get("data/user.db-wal"), get("cfg.local"), get("con/tạm"), get("con/a.mật")],
+    ["khách hàng, thêm một\n", "đang ghi\n", "của tôi\n", "nháp\n", "a\n"]);
+});
+
+test("đổi .gitignore không che tệp model tạo ở chỗ chưa từng bị giấu", async () => {
+  const { c, t, put } = setup();
+  put(".gitignore", "*.log\n");
+  put("a.txt", "một\n");
+  await c.list(t);
+  put(".gitignore", "*.log\ndist/\n");
+  put("src/b.ts", "b\n");
+  assert.deepEqual((await c.list(t)).map((f) => f.path).sort(), [".gitignore", "src/b.ts"]);
+});
