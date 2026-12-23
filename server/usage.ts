@@ -222,8 +222,8 @@ function thinkTokens(u: Record<string, unknown> | null | undefined): number {
 }
 
 /**
- * Ghi lời gọi vào code_usage khi nó thuộc một phiên Levitate (bảng: db/migrations/007_code_usage.sql, thời gian:
- * 008_code_usage_timing.columns.json). Không đo được thời gian thì để NULL, không đoán.
+ * Ghi lời gọi vào code_usage khi nó thuộc một phiên Levitate (bảng: db/migrations/009_code_usage.sql, thời gian:
+ * 010_code_usage_timing.columns.json). Không đo được thời gian thì để NULL, không đoán.
  */
 function recordCodeTokens(s: UsageCtx, at: number, model: string, t: Tok, think: number, plan: boolean,
   time?: CallTime) {

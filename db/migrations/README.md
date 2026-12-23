@@ -14,7 +14,9 @@ Một tệp mà mọi thứ nó khai đã có sẵn thì bộ chạy chỉ ghi `
 1. **Chỉ thêm, không sửa, không bỏ.** Trong lúc deploy xanh/lam, bản cũ và bản mới dùng chung một cơ sở dữ liệu. Quay lại bản trước cũng giữ nguyên cơ sở dữ liệu đã migrate. Vì vậy bản cũ phải chạy được trên lược đồ mới. Muốn đổi tên hay bỏ một cột thì làm ba bước qua ba lần phát hành: thêm cột mới và ghi cả hai cột → phát hành → chuyển sang chỉ đọc cột mới → phát hành → bỏ cột cũ ở một lần phát hành SAU.
 2. Tệp `.sql` chỉ chứa `CREATE TABLE | INDEX | UNIQUE INDEX | TRIGGER … IF NOT EXISTS` và `DROP INDEX IF EXISTS`. Không có `DROP TABLE`, `ALTER`, `UPDATE`, `DELETE`, `INSERT`.
 3. Cột thêm qua `.columns.json` phải cho phép NULL hoặc có `DEFAULT` hằng số (SQLite chỉ cho `ADD COLUMN` như vậy với bảng đã có dòng). Không dùng `PRIMARY KEY` hay `UNIQUE`.
-4. Không sửa tệp đã phát hành. Thay đổi mới là tệp mới, số tiếp theo, không bỏ số.
+4. Không sửa tệp đã phát hành. Thay đổi mới là tệp mới, số tiếp theo, không bỏ số. Số đã phát hành là số trên nhánh
+   `main`: hai nhánh cùng lấy một số thì nhánh gộp sau đổi sang số tiếp theo, vì cơ sở dữ liệu đang chạy bỏ qua mọi số nó
+   đã ghi.
 5. Việc sửa dữ liệu (dọn dòng cũ, chuyển dữ liệu một lần) không đặt ở đây. Việc đó nằm trong mô-đun dùng bảng, có cờ trong `settings` nếu chỉ chạy một lần, ví dụ `run_events_migrated` của `server/runs/store-sqlite.ts`.
 
 ## Các tệp hiện có
@@ -27,10 +29,13 @@ Một tệp mà mọi thứ nó khai đã có sẵn thì bộ chạy chỉ ghi `
 - `005_desk_taint.sql`: đoạn chat đã đọc nội dung bên ngoài; máy Mac hỏi lại cả việc đã cho phép trong phiên.
 - `006_bug_reports.sql`: báo lỗi người dùng gửi cho chủ sở hữu (`bug_reports`) và ảnh đính kèm đã bỏ EXIF
   (`bug_report_images`).
-- `007_code_usage.sql`: token của từng lời gọi model trong một phiên Levitate, gắn với phiên và agent con
+- `007_ext_surface.columns.json`: trình duyệt đã ghép nối và mã ghép nối thuộc Web hay Desktop (`surface`, trống là
+  web), và mã của bản tiện ích (`install`) để ghép lại thì thay dòng cũ.
+- `008_browser_surface.sql`: lựa chọn dùng Chrome của người dùng theo từng nơi, Web và Desktop (`browser_surface`).
+- `009_code_usage.sql`: token của từng lời gọi model trong một phiên Levitate, gắn với phiên và agent con
   (`code_usage`), nguồn bản ghi mà Home Studio của Prism đọc theo phiên.
-- `008_code_usage_timing.columns.json`: thời gian của từng lời gọi model trong `code_usage` (`ms`: từ lúc gửi tới lúc có
+- `010_code_usage_timing.columns.json`: thời gian của từng lời gọi model trong `code_usage` (`ms`: từ lúc gửi tới lúc có
   đủ câu trả lời; `ttft`: tới chữ đầu tiên khi lời gọi chạy dạng luồng). NULL là không đo được (bản ghi cũ, gói đăng
   nhập). Prism tính tốc độ sinh (token/giây) từ hai số này như từ thời gian chủ nhà gốc báo.
-- `009_rate_limits.sql`: số lần thử đăng nhập, đăng ký, đặt lại mật khẩu (`rate_limits`), dùng chung giữa hai tiến trình
+- `011_rate_limits.sql`: số lần thử đăng nhập, đăng ký, đặt lại mật khẩu (`rate_limits`), dùng chung giữa hai tiến trình
   lúc đổi bản và còn nguyên sau khi khởi động lại. Khóa được băm, dòng hết hạn tự xóa.
