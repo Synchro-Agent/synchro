@@ -162,7 +162,7 @@ html body .menu:not(.auth-root *) hr{border-top:1px solid var(--ds-line);margin:
 .dd:hover:not(:disabled){border-color:color-mix(in srgb,var(--ds-ink) 32%,var(--ds-line-2))}
 .dd:focus-visible,.dd.open{outline:0;border-color:var(--ds-ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--ds-ink) 10%,transparent)}
 .dd:disabled{opacity:.5;cursor:default}
-.dd-v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dd-v{flex:1;min-width:0;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dd>svg{flex:none;color:var(--ds-muted);transition:transform var(--ds-mid) var(--ds-ease)}
 .dd.open>svg{transform:rotate(180deg)}
 .menu.dd-pop{display:flex;flex-direction:column;min-width:0;padding:4px;overflow:hidden;transform-origin:top center}
@@ -803,7 +803,6 @@ html body .app.code-view .rail::after{content:"";position:absolute;inset:6px;z-i
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 html[data-theme=dark] body .app.code-view .rail::after{background:linear-gradient(145deg,rgba(255,255,255,.7),rgba(255,255,255,.12) 22%,rgba(255,255,255,.02) 45%,rgba(255,255,255,.02) 58%,rgba(255,255,255,.2) 80%,rgba(255,255,255,.55))}
 /* Mục menu nhiều dòng (model "Tự động" có mô tả, model có dòng phụ): giãn theo nội dung, đệm trên dưới 8px. */
-html body .menu-item:is(.mrow,:has(.item-sub)){padding-top:8px;padding-bottom:8px}
 html body .menu-item.mauto{padding-top:8px;padding-bottom:8px;align-items:flex-start}
 /* Vạch ngăn trong menu thẳng hàng với chữ của mục (đệm menu 4 + đệm mục 12). */
 /* Chia sẻ, Tải lên, Phím tắt: cùng khung hộp thoại (đầu 72px, nút đóng tròn 36px, thân lề 24px). */
@@ -848,7 +847,7 @@ html body :is(.pl-row2,.tk-item,.pj-chat):has(.menu:not(.out)){position:relative
    lời chào; chữ đơn cách chỉ cho mã, đường dẫn, khóa). */
 
 :is(.pal-k,.pal-foot kbd,.cv-gb kbd,.cvg-body kbd){font-family:var(--font-sans);font-weight:var(--fw-label)}
-html body :is(.dir-title,.cvg-head h2,.pl-hero.feat b,.bn-title:not(.bw .bn-title)){font-family:var(--font-sans);font-weight:var(--fw-title);letter-spacing:-.01em}
+html body :is(.cvg-head h2,.pl-hero.feat b,.bn-title:not(.bw .bn-title)){font-family:var(--font-sans);font-weight:var(--fw-title);letter-spacing:-.01em}
 
 .bn-title:not(.bw .bn-title){font-size:var(--fs-4)}
 html body :is(.pal-g,.pal-foot,.pal-foot span){color:var(--ds-muted)}

@@ -855,3 +855,9 @@
 .sp-pf-t{display:grid}
 }
 }
+@keyframes tplw{from{transform:scaleX(.72)}to{transform:scaleX(1)}}
+@keyframes spRing{from{opacity:.7;transform:scale(.9)}to{opacity:0;transform:scale(1.25)}}
+@keyframes spPulse{50%{transform:scale(1.06)}}
+@keyframes vmOut{to{opacity:0}}
+@keyframes sp-blink{50%{opacity:.25}}
+@keyframes sp-ind{0%{left:-35%}100%{left:100%}}

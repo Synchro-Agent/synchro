@@ -209,7 +209,6 @@
 .cpo-card .cn-pop{margin:0 16px 12px}
 .cpo-card .cn-body{margin-top:0}
 .cn-browse{width:min(820px,94vw);max-height:min(760px,90vh);display:flex;flex-direction:column;padding:22px 22px 0}
-.cn-browse-h{display:flex;align-items:flex-start;gap:12px}
 .cn-bsearch{height:36px}
 .cn-cats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .cn-grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start;padding-bottom:12px}
@@ -354,3 +353,5 @@ html body .sy-settings :is(.api-card:not(.bare),.inset,.promo,.dcard,.adm-stat,.
    rộng hơn khung và hiện thanh cuộn ngang (polish.mjs bước 3). Địa chỉ IP (IPv6 rất dài) và ngày tiếng Anh được ngắt ở bất kỳ đâu để bảng
    không bao giờ rộng hơn khung. */
 @media (max-width:640px){.tbl-ses :is(th,td):nth-child(3){display:none}.tbl-ses td{overflow-wrap:anywhere}.tbl-ses td:last-child{padding-right:0}.tbl-ses .btn{padding-inline:10px}}
+@keyframes adm-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@keyframes twirl{to{transform:rotate(360deg)}}

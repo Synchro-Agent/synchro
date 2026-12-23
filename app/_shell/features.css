@@ -43,7 +43,6 @@ html:has(.sh-page),html:has(.sh-page) body{height:auto;overflow:auto}
 .sync-warn{display:flex;align-items:center;gap:10px;margin:8px 12px 0;padding:8px 12px;border-radius:10px;border:1px solid var(--danger,#c4453c);color:var(--text);font-size:var(--fs-2);line-height:1.45;background:var(--bg)}
 .sync-warn span{flex:1;min-width:0}
 .sync-warn svg{flex:none;color:var(--danger,#c4453c)}
-.sync-stub{display:flex;align-items:center;gap:8px;padding:24px 0;font-size:var(--fs-chat)}
 /* Màn đăng nhập: báo lỗi ngay tại ô email, liên kết pháp lý, ghi chú quên mật khẩu */
 .auth-field-err{margin:8px 4px 0;font-size:var(--fs-2);color:var(--danger,#c4453c)}
 .auth-note{margin-top:12px;font-size:var(--fs-label);line-height:1.5;color:var(--text-2);text-align:center}

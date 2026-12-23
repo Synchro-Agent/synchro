@@ -638,3 +638,5 @@ html body .cv-composer[data-drag]{box-shadow:0 0 0 .5px var(--gl-hair),var(--gl-
 .cv-sugg{animation:none}
 .cv-drop{display:none}
 }
+@keyframes bpLoad{to{left:100%}}
+@keyframes bpPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 45%,transparent)}100%{box-shadow:0 0 0 7px color-mix(in srgb,var(--accent) 0%,transparent)}}
