@@ -4,7 +4,7 @@
 // duyệt. Máy chủ là server/chatstore.ts thật ở luồng chính. Đồng hồ chờ chạy nhanh gấp SPEED lần (nhịp đẩy 1,5 giây
 // còn 75 ms, nhịp hỏi 30 giây còn 1,5 giây); Date.now() vẫn là giờ thật.
 import { createRequire } from "node:module";
-import { cpSync, rmSync } from "node:fs";
+import { cpSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isMainThread, parentPort, threadId, Worker, workerData } from "node:worker_threads";
@@ -27,11 +27,14 @@ export class Device {
   #w;
   #n = 0;
   #calls = new Map();
+  #dead = null;
+  #copies;
   static async open(uid, handle) {
     return new Device(uid, handle, await (made ??= template()));
   }
   constructor(uid, handle, dir) {
     this.#w = new Worker(fileURLToPath(import.meta.url), { workerData: { uid, dir } });
+    this.#copies = `${dir}-${this.#w.threadId}-`;
     this.#w.on("message", async (m) => {
       if (m.fetch) {
         let r;
@@ -49,21 +52,26 @@ export class Device {
       else c?.ok(m.value);
     });
     this.#w.on("error", (e) => {
+      this.#dead = e;
       for (const c of this.#calls.values()) c.no(e);
       this.#calls.clear();
     });
   }
   run(op, ...args) {
+    // Luồng đã chết không bao giờ trả lời: báo lỗi của nó thay vì để bài thử chờ mãi.
+    if (this.#dead) return Promise.reject(this.#dead);
     const id = ++this.#n;
     return new Promise((ok, no) => {
       this.#calls.set(id, { ok, no });
       this.#w.postMessage({ id, op, args });
     });
   }
-  /** Chờ các bản chép tạm xóa xong rồi mới dừng. */
+  /** Dừng luồng rồi mới xóa các bản chép của nó: trang còn nạp chậm từ đó (từ điển), máy bận thì nạp sau cả giây. */
   async stop() {
-    await wait(550);
-    return this.#w.terminate();
+    await this.#w.terminate();
+    const root = path.dirname(this.#copies), mine = path.basename(this.#copies);
+    const old = readdirSync(root).filter((f) => f.startsWith(mine));
+    for (const f of old) rmSync(path.join(root, f), { recursive: true, force: true });
   }
 }
 
@@ -76,11 +84,7 @@ if (!isMainThread && workerData?.uid) {
     const to = `${dir}-${threadId}-${++copies}`;
     cpSync(dir, to, { recursive: true });
     const mods = {};
-    try {
-      for (const k of MODS) mods[k] = await import(pathToFileURL(path.join(to, "ui", `${k}.mjs`)).href);
-    } finally {
-      real.setTimeout(() => rmSync(to, { recursive: true, force: true }), 500);
-    } // từ điển của i18n nạp ngay sau đó
+    for (const k of MODS) mods[k] = await import(pathToFileURL(path.join(to, "ui", `${k}.mjs`)).href);
     return mods;
   };
   class Store {
