@@ -143,7 +143,7 @@ const mayUseNet = (route, payload) => NET_BINDINGS.has(route.key)
 // request-hud-bundle, đổi sáng/tối). Riêng lần gọi đưa một đường dẫn tệp hay thư mục của máy vào cấu hình (ảnh nền từ
 // tệp trên máy nhập tay, thư viện Steam) thì bị giữ: trên PC đó là ổ đĩa của chính người dùng, còn ở đây máy của daemon
 // là máy chủ Synchro dùng chung, và upstream đọc rồi trả nội dung tệp đó cho trang (get-media-blob). Trên web mục này
-// không áp dụng (plan mục 6); hộp chọn tệp (pick-media) vẫn đi vào upstream vì nó chỉ mở hộp chọn của hệ điều hành, mà
+// không áp dụng; hộp chọn tệp (pick-media) vẫn đi vào upstream vì nó chỉ mở hộp chọn của hệ điều hành, mà
 // máy này từ chối mở tiến trình, nên trang nhận câu báo của chính upstream.
 const PATH_KEYS = new Set(["path", "mediaPath", "authorizedRoot"]);
 /** Payload có một khóa đường dẫn mang giá trị khác rỗng (ở mọi độ sâu). */

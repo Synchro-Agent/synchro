@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Chạy nguyên văn các bộ test của upstream trên cây máy chủ vendored (vendor/obsidian-prism) — test vệ sinh; mặc định
-// bundle, pack-deflate-b91, bundle-cache-sharded-and-stat, v107-bundle-cache (bước S1), hoặc các tên truyền vào (vd.
+// bundle, pack-deflate-b91, bundle-cache-sharded-and-stat, v107-bundle-cache, hoặc các tên truyền vào (vd.
 // channel-registry-and-schema channel-hash-sync-parity cho gốc ghép builder). Các tệp test không nằm trong cây
 // vendored (upstream không cài test/ cạnh chủ nhà), nên lấy từ bản clone upstream.
 //

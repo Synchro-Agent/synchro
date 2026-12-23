@@ -21,7 +21,7 @@
 // từng cửa sổ: việc của daemon cần tệp của người dùng (diff trong lượt) chạy trong workspace của phiên đó
 // (server/prismworkspace.ts).
 //
-// Ảnh master của ảnh nền (Ch7, khác biệt K4): upstream đưa cho trang URL loopback của máy chủ studio ảnh nền trong
+// Ảnh master của ảnh nền (Ch7): upstream đưa cho trang URL loopback của máy chủ studio ảnh nền trong
 // daemon (wallpaper-theme-rpc.mjs buildStudioMasterMeta: http://127.0.0.1:<cổng>/masters/<tệp>), và trang chỉ nhận
 // URL loopback hoặc blob: (stage-bridge.js isSafeLoopbackAssetUrl). Trên PC cổng đó ở cùng máy với cửa sổ; trang web
 // thì không tới được cổng loopback của máy chủ. Nên với mỗi tài liệu, lần đầu một biểu thức nhắc tới ảnh master,

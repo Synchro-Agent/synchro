@@ -1,0 +1,37 @@
+Levitate
+Copyright (C) 2026 {{HOLDER}}
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of version 3 of the GNU General Public License as published by the
+Free Software Foundation. It is distributed WITHOUT ANY WARRANTY; without even
+the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+See the LICENSE file. SPDX-License-Identifier: GPL-3.0-only
+
+This applies to every file here that does not carry its own notice: server/,
+app/, shared/, ui/codespace/, public/code-space/adapter/, tools/, scripts/ and
+tests/.
+
+This work is based on Obsidian Prism:
+
+  Project: Obsidian Prism
+  Author:  RMvdesi
+  Source:  https://github.com/RMvdesi/obsidian-prism
+  Version: 1.0.9, commit f7568cea57672d0d51dcee96d4f2e52b4a87601e
+  License: GPL-3.0-only, with the additional terms in its own NOTICE
+
+  Copies: vendor/obsidian-prism/ (server side)
+          public/code-space/prism/ (page side)
+
+Their LICENSE, NOTICE and THIRD_PARTY_NOTICES.md files are kept in both folders
+and must stay there. The additional terms of the Obsidian Prism NOTICE
+(attribution, marking of changes, no endorsement) apply to this work too.
+
+Changes to Obsidian Prism (GPL-3.0 section 5(a)): on 2026-12-12 Synchro added
+Vietnamese as an interface language. The changed files are listed in section 4
+of vendor/obsidian-prism/NOTICE and each source file says so on its first line.
+tests/prism-vendor/ported/ holds upstream tests changed for the same reason on
+2026-12-20; each says so at its top.
+
+Levitate and Synchro are not Obsidian Prism, and neither the Obsidian Prism
+author nor Google LLC endorses them. "Antigravity" and "Google" are trademarks
+or product names of Google LLC, used only to describe compatibility.

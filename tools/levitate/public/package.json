@@ -1,0 +1,17 @@
+{
+  "name": "levitate",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Levitate: the GPL part of Synchro's coding space, built on Obsidian Prism",
+  "license": "GPL-3.0-only",
+  "repository": { "type": "git", "url": "git+{{SOURCE}}.git" },
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node scripts/build-payload.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "check": "node tests/api/code-space.test.mjs && node tests/api/code-prism-vendor.test.mjs",
+    "check:upstream": "node tests/prism-vendor/upstream-tests.mjs",
+    "vi": "node tools/prism-vi/build.mjs"
+  },
+  "devDependencies": { "acorn": "8.19.0" }
+}
