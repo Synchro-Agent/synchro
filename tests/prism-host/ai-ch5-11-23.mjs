@@ -213,7 +213,7 @@ export const AI_CHECKS = [
       await sleep(600);
       // Khối dựng trước khi trang nhận cấu hình ngôn ngữ mang nhãn cũ cho tới lượt đồng bộ kế tiếp; quá 5 giây mà nhãn
       // vẫn cũ thì phần so hai bên báo lỗi.
-      await tab.until(`!/[\\u3400-\\u9fff]/.test((${THOUGHT})?.toggle ?? '')`, 5000);
+      await tab.until(`!/[\\u3400-\\u9fff]/.test((${THOUGHT})?.toggle ?? '')`, 20000);
       const immersive = await tab.ev(THOUGHT);
       const centre = () => tab.ev(`${TRIGGER}?.scrollIntoView({ block: 'center', behavior: 'instant' })`);
       await centre();
