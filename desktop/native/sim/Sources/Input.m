@@ -1,6 +1,7 @@
 // Đưa thao tác vào máy giả lập đúng đường mà cửa sổ máy giả lập của Xcode dùng: thông điệp chạm và phím gửi thẳng tới
 // máy, không động tới chuột hay cửa sổ nào của máy Mac. Chữ ngoài bảng ASCII (tiếng Việt, biểu tượng cảm xúc) đi qua
-// bảng nhớ tạm của riêng máy giả lập rồi dán; bảng nhớ tạm của máy Mac không bị đụng, của máy giả lập được trả lại như cũ.
+// bảng nhớ tạm của riêng máy giả lập rồi dán; bảng nhớ tạm của máy Mac không bị đụng, của máy giả lập được trả lại
+// như cũ.
 #import "Input.h"
 #import <AppKit/AppKit.h>
 #import <dlfcn.h>

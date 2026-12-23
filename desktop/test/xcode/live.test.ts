@@ -53,7 +53,8 @@ test("máy giả lập thật: đường sống từ đầu tới cuối", { ski
     return v;
   };
   const until = async (f: () => boolean, what: string, ms = 60_000) => {
-    for (const end = Date.now() + ms; !f(); await pause(5)) if (Date.now() > end) throw new Error(`chờ quá lâu: ${what}`);
+    for (const end = Date.now() + ms; !f(); await pause(5))
+      if (Date.now() > end) throw new Error(`chờ quá lâu: ${what}`);
   };
   try {
     await x.env();
@@ -81,7 +82,8 @@ test("máy giả lập thật: đường sống từ đầu tới cuối", { ski
     const [n0, u0] = [frames.length, usage(pid)];
     await pause(6000);
     const u1 = usage(pid);
-    console.log(`  đứng yên: ${frames.length - n0} hình trong 6 giây, helper ${((u1.cpu - u0.cpu) / 6 * 100).toFixed(1)}% `
+    console.log(`  đứng yên: ${frames.length - n0} hình trong 6 giây, helper `
+      + `${((u1.cpu - u0.cpu) / 6 * 100).toFixed(1)}% `
       + `CPU, ${u1.mb} MB`);
     const drag = async (y0: number, y1: number, ms: number) => {
       const from = frames.length;
@@ -107,7 +109,7 @@ test("máy giả lập thật: đường sống từ đầu tới cuối", { ski
     const busy = (usage(pid).cpu - c0) / ((performance.now() - w0) / 1000) * 100;
     console.log(`  từng lần kéo: ${runs.map((r) => `${r.first.toFixed(0)} ms/${r.fps.toFixed(0)} hình`).join(", ")}`);
     console.log(`  kéo: từ chạm tới hình ${mid(runs.map((r) => r.first)).toFixed(0)} ms (tệ nhất `
-      + `${Math.max(...runs.map((r) => r.first)).toFixed(0)}), ${mid(runs.map((r) => r.fps)).toFixed(0)} hình một giây, `
+      + `${Math.max(...runs.map((r) => r.first)).toFixed(0)}), ${mid(runs.map((r) => r.fps)).toFixed(0)} hình/giây, `
       + `helper ${busy.toFixed(0)}% CPU`);
 
     // ---- Hình giải nén được bằng bộ giải nén của trang
@@ -143,7 +145,7 @@ test("máy giả lập thật: đường sống từ đầu tới cuối", { ski
     assert.equal(seen.ms.length, some.length, "mọi hình đều giải nén được");
     assert.equal(seen.size, "1206x2622");
     assert.ok(seen.lit > 10, "hình không trống");
-    console.log(`  giải nén trong trang: ${mid(seen.ms).toFixed(1)} ms một hình (${some.length} hình), chưa tính lúc vẽ`);
+    console.log(`  giải nén trong trang: ${mid(seen.ms).toFixed(1)} ms một hình (${some.length}), chưa tính lúc vẽ`);
 
     // ---- Chạm, gõ, xoay như model làm
     let bundle = process.env.SIM_LIVE_APP ?? "";

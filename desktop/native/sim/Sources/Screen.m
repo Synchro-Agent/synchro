@@ -261,7 +261,8 @@ static const size_t CELL_W = 96, CELL_H = 208;
   if (!_shrink && VTPixelTransferSessionCreate(NULL, &_shrink) != noErr) return NULL;
   CVPixelBufferRef out = NULL;
   if (CVPixelBufferCreate(NULL, _surface.width, _surface.height, kCVPixelFormatType_32BGRA,
-      (__bridge CFDictionaryRef)@{(id)kCVPixelBufferIOSurfacePropertiesKey: @{}}, &out) != kCVReturnSuccess) return NULL;
+      (__bridge CFDictionaryRef)@{(id)kCVPixelBufferIOSurfacePropertiesKey: @{}}, &out)
+      != kCVReturnSuccess) return NULL;
   for (int i = 0; i < 4; i++) {
     uint32_t seed = _surface.seed;
     if (VTPixelTransferSessionTransferImage(_shrink, _px, out) != noErr) {

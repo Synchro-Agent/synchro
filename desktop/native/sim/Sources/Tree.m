@@ -1,6 +1,6 @@
 // Đọc cây giao diện qua cầu trợ năng có sẵn của macOS (thứ Accessibility Inspector dùng cho máy giả lập). Mỗi thuộc
-// tính là một lượt hỏi sang máy nên chỉ hỏi những gì model cần, có giới hạn số phần tử và thời gian: app đang bận thì trả
-// phần đã đọc được chứ không treo.
+// tính là một lượt hỏi sang máy nên chỉ hỏi những gì model cần, có giới hạn số phần tử và thời gian: app đang bận thì
+// trả phần đã đọc được chứ không treo.
 #import "Tree.h"
 #import <AppKit/AppKit.h>
 #import <dlfcn.h>
@@ -114,7 +114,8 @@ static Json *entry(NSAccessibilityElement *e) {
 - (BOOL)web:(CGSize)size host:(int)pid max:(NSUInteger)max into:(NSMutableArray *)list {
   if (![_ax respondsToSelector:@selector(objectAtPoint:displayId:bridgeDelegateToken:)]) return NO;
   BOOL any = NO;
-  for (int k = 1; k < 4 && !any; k++) any = [self guest:CGPointMake(size.width / 2, size.height * k / 4) host:pid] != nil;
+  for (int k = 1; k < 4 && !any; k++)
+    any = [self guest:CGPointMake(size.width / 2, size.height * k / 4) host:pid] != nil;
   if (!any) return NO;
   NSMutableArray<NSValue *> *known = [NSMutableArray new];
   double end = MIN(_end, nowMs() + 3000);
@@ -126,13 +127,38 @@ static Json *entry(NSAccessibilityElement *e) {
       for (NSValue *r in known) seen = seen || NSPointInRect(p, r.rectValue);
       if (seen) continue;
       NSAccessibilityElement *e = [self guest:p host:pid];
-      Json *j = e ? entry(e) : nil;
+      // Tiện ích báo khung theo gốc riêng của nó: khung không chứa điểm vừa hỏi là khung sai, chạm theo sẽ trượt.
+      if (!e || !NSPointInRect(p, NSInsetRect(e.accessibilityFrame, -2, -2))) continue;
+      Json *j = entry(e);
       if (!j) continue;
       [known addObject:[NSValue valueWithRect:NSInsetRect(e.accessibilityFrame, -1, -1)]];
       if (![list containsObject:j]) [list addObject:j];
     }
   }
   return YES;
+}
+
+/// Màn hình chính tự nhận là app ở trước nhưng hỏi con của nó thì không có trả lời. Điểm trống trên hình nền lại cho
+/// đúng nhóm chứa mọi biểu tượng: đi từ nhóm ấy.
+- (void)home:(CGSize)size pid:(int)pid max:(NSUInteger)max into:(NSMutableArray *)list {
+  if (![_ax respondsToSelector:@selector(objectAtPoint:displayId:bridgeDelegateToken:)]) return;
+  NSMutableSet<NSValue *> *walked = [NSMutableSet new];
+  static const double AT[5][2] = {{0.5, 0.68}, {0.03, 0.5}, {0.5, 0.92}, {0.25, 0.68}, {0.5, 0.3}};
+  for (int k = 0; k < 5 && nowMs() < _end; k++) {
+    AXTranslation *t = [_ax objectAtPoint:CGPointMake(size.width * AT[k][0], size.height * AT[k][1]) displayId:0
+                      bridgeDelegateToken:TOKEN];
+    if (!t || t.pid != pid) continue;
+    t.bridgeDelegateToken = TOKEN;
+    NSAccessibilityElement *e = [_ax macPlatformElementFromTranslation:t];
+    NSValue *frame = [NSValue valueWithRect:e.accessibilityFrame];
+    if ([walked containsObject:frame]) continue;
+    [walked addObject:frame];
+    NSMutableArray *found = [NSMutableArray new];
+    Json *j = entry(e);
+    if (j) [found addObject:j];
+    [self walk:e depth:0 max:max into:found];
+    for (Json *f in found) if (list.count < max && ![list containsObject:f]) [list addObject:f];
+  }
 }
 
 - (Json *)outline:(NSUInteger)max budget:(double)ms screen:(CGSize)screen {
@@ -147,11 +173,11 @@ static Json *entry(NSAccessibilityElement *e) {
   if (!app) return nil;
   NSMutableArray *list = [NSMutableArray new];
   CGSize size = app.accessibilityFrame.size;
-  // Màn hình chính không có cây: mọi thứ trên đó phải dò theo điểm.
   BOOL bare = size.width <= 0 || size.height <= 0;
   if (bare) size = screen;
-  [self walk:app depth:0 max:max into:list];
-  BOOL web = [self web:size host:bare ? -1 : pid max:max into:list];
+  else [self walk:app depth:0 max:max into:list];
+  BOOL web = !bare && [self web:size host:pid max:max into:list];
+  if (bare) [self home:size pid:pid max:max into:list];
   return @{@"app": text(app.accessibilityLabel), @"pid": @(pid), @"list": list,
            @"size": @[@(size.width), @(size.height)], @"web": @(web),
            @"cut": @(list.count >= max || nowMs() > _end)};
