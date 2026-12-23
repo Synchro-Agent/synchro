@@ -16,7 +16,7 @@ import {
   disconnectFolder, folderState, onFolderState, syncFolders, undrop, type FolderRow, type FolderState,
 } from "../../desktop/folderlive";
 import type { DeskCode, FolderChip, PanelId } from "../../../shared/desktop/webapi";
-import { hostTheme } from "../hosttheme";
+import { hostTheme, useHostTheme } from "../hosttheme";
 import { MacMenu } from "./macmenu";
 import { DeskMenu } from "./menu";
 
@@ -71,10 +71,12 @@ export function CodeDesk({ sid, used, busy, create, say, ask }: Props) {
   const [open, setOpen] = useState<"" | "folder" | "branch" | "more">("");
   const [doing, setDoing] = useState(false);
   const ref = useClickAway(() => setOpen(""));
+  // Đổi sáng tối ở Cài đặt thì các khung của app (Thay đổi, Tệp, Xcode…) đổi theo ngay, không chờ sang phiên khác.
+  const theme = useHostTheme();
   useEffect(() => {
     const t = hostTheme();
     desk()?.setView({ chat, lang: getLang() === "en" ? "en" : "vi", theme: t === "auto" ? "system" : t });
-  }, [chat, langVer]);
+  }, [chat, langVer, theme]);
   useEffect(() => { setOpen(""); }, [chat]);
   // Chỉ nhận tin dành cho đúng phiên đang mở: người dùng có thể đã sang phiên khác ngay sau khi bấm ở khung.
   useDeskCompose((c) => { if (c.send && chat && c.chat === chat && c.text) ask(c.text); });

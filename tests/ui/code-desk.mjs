@@ -27,8 +27,8 @@ import { AgentTurn } from "./ui/codespace/turn";
 import { streamAgent, wsStatus } from "./ui/wsclient";
 import { I18n } from "./ui/i18n";
 import { usePref } from "./ui/store";
-import { applyHostTheme } from "./ui/codespace/hosttheme";
-window.applyHostTheme = applyHostTheme;
+import { applyHostTheme, setHostTheme } from "./ui/codespace/hosttheme";
+window.applyHostTheme = applyHostTheme; window.setHostTheme = setHostTheme;
 window.wsStatus = wsStatus;
 window.turn = async (sid) => {
   const got = [];
@@ -140,6 +140,11 @@ try {
   ok((await calls("addFolder")).at(-1)[0] === `code-${id}`, "quyền thư mục gắn đúng phiên vừa tạo");
   ok((await said()).join().includes("ung-dung"), "báo phiên làm việc trong thư mục nào");
   ok((await calls("setView")).at(-1)[0].chat === `code-${id}`, "khung của app đi theo phiên đang mở");
+  for (const [set, want] of [["dark", "dark"], ["auto", "system"], ["light", "light"]]) {
+    await t.ev(`window.setHostTheme(${J(set)})`); await sleep(120);
+    const v = (await calls("setView")).at(-1)[0];
+    ok(v.theme === want && v.chat === `code-${id}`, `đổi giao diện sang ${set}: khung của app đổi theo ngay`, v);
+  }
   b = await bar();
   ok(b.includes("ung-dung") && b.includes("Tệp") && !b.includes("Mở thư mục"), "thanh hiện thư mục và khung Tệp", b);
 
