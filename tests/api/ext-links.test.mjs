@@ -77,6 +77,7 @@ const control = () => {
   c.call = async (a, turn, lane, via) => { c.calls.push(["call", lane, via, turn]); return { ok: lane }; };
   c.stop = (by, lane, _via, turn) => c.calls.push(["stop", by, lane, turn]);
   c.release = (lane, turn) => c.calls.push(["release", lane, turn]);
+  c.lost = (s) => c.calls.push(["lost", s]);
   return c;
 };
 async function boot(kv, w) {
@@ -144,8 +145,11 @@ try {
     w.sock("w").say({ t: "stop", s: "web", turn: "t1" });
     ok(c.calls.at(-1).join() === "stop,synchro,web,t1", "Dừng đúng làn, đúng lượt", c.calls.at(-1));
     ok(L.origins().join() === `${A},${B}`, "biết địa chỉ của cả hai máy chủ", L.origins());
+    c.calls.length = 0;
     w.sock("w").close(1006); await sleep(10);
     ok(S(L) === "offline/online" && !L.allOnline() && L.anyOnline(), "Web mất mạng: Desktop vẫn nối", S(L));
+    ok(c.calls.map((x) => x.join()).join("|") === "lost,web",
+      "thao tác giao qua kết nối đó thôi ngay, trước khi nối lại", c.calls);
     L.reconnect(); await sleep(20);
     ok(S(L) === "online/online", "báo thức nối lại đúng bên đang mất", S(L));
     delete w.keys.w; w.sock("w").close(4001); await sleep(15);

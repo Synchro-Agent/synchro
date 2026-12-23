@@ -420,8 +420,10 @@ export async function runBrowserTool(u: string, name: string, input: R, ctx?: Br
   if (action === "batch" && Array.isArray(args.actions)) for (const x of args.actions as R[]) if (x?.action === "upload" && x.file != null) { const e = await attachFiles(x, ctx); if (e) return { content: e, is_error: true, summary: "Không thấy tệp" }; }
   if (bad) return { content: bad, is_error: true, summary: "Không thấy tệp" };
   const ms = action === "batch" ? 240_000 : 90_000;
-  // Mỗi lượt một mã: người dùng bấm Dừng trong Chrome thì tiện ích từ chối mọi thao tác còn lại của đúng lượt đó.
-  const turn = ctx ? (ctx.turn ??= currentRun() ?? crypto.randomUUID()) : currentRun() ?? crypto.randomUUID();
+  // Mỗi lần một model nhận việc là một mã: người dùng bấm Dừng trong Chrome thì tiện ích từ chối mọi thao tác còn lại
+  // của mã đó. Không lấy mã của lượt chat: lượt đổi model giữa chừng hay có nhiều model cùng làm, model này xong (trả
+  // Chrome) thì không được cắt việc của model kia.
+  const turn = ctx ? (ctx.turn ??= crypto.randomUUID()) : crypto.randomUUID();
   // Người dùng bấm Dừng ở khung chat: báo tiện ích thôi ngay thao tác đang chạy của lượt này. Chỉ thôi chờ kết quả thì
   // một lô 40 bước vẫn bấm tiếp trong Chrome của họ sau khi khung chat đã ghi "Đã dừng".
   const quit = target === "user" ? ctx?.signal ?? turnSignal() : undefined;
@@ -444,7 +446,9 @@ export async function runBrowserTool(u: string, name: string, input: R, ctx?: Br
     let r = target === "user"
       ? await mine()
       : await wsAgent<R>("/browser", { ...args, u, action, ...(ctx?.scope ? { scope: ctx.scope } : {}), ...(ctx?.cookies ? { cookies: ctx.cookies } : {}) }, ms);
-    while (target === "user" && r?.paused === true && !quit?.aborted && Date.now() - t0 < PAUSE_MAX) {
+    // ctx.chrome đã tắt: Chrome được trả lại trong lúc chờ (model này hỏng), không hỏi thay cho nó nữa.
+    while (target === "user" && r?.paused === true && !quit?.aborted && ctx?.chrome !== false
+      && Date.now() - t0 < PAUSE_MAX) {
       const now = off();
       if (now) return now;
       r = await mine();

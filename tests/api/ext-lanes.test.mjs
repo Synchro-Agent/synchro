@@ -356,6 +356,59 @@ try {
     ok(C.openedBy(t.id) === "desktop" && W.titles(t.id) === "Synchro · Desktop", "tab mới về đúng bên đã mở nó",
       [C.openedBy(t.id), W.titles(t.id)]);
   }
+
+  console.log("6. Lượt hết hay mạng rớt khi thao tác còn chạy");
+  {
+    const W = fake(), C = make(W), key = { action: "key", key: "Enter" }, keys = () => W.keys.length;
+    const lot = (t, via = "web") => err(C.call({ action: "batch", actions: Array(30).fill(key) }, t, "web", via));
+    const js = (t) => C.call({ action: "eval", expression: "1+1" }, t, "web", "web");
+    const typed = async (n) => { for (let i = 0; i < 400 && keys() < n; i++) await sleep(5); };
+    await open(C, "web", "https://a.test/", "t1");
+    let run = lot("t1");
+    await typed(1);
+    // Máy chủ báo qua cả hai kết nối của tài khoản.
+    await Promise.all([C.release("web", "t1", "web"), C.release("web", "t1", "desktop")]);
+    ok(await run === 410 && !C.sent.some((m) => m.t === "stopped"),
+      "hết lượt: thao tác thôi, không tính là người dùng Dừng");
+    ok(await err(js("t1")) === 0, "cùng mã lượt dùng tiếp được");
+    let n = keys(); await sleep(1000);
+    ok(keys() === n, "không phím nào gõ thêm", [n, keys()]);
+    run = lot("t1");
+    await typed(n + 2);
+    C.lost("desktop");
+    ok(await Promise.race([run, sleep(30).then(() => "đang chạy")]) === "đang chạy",
+      "kết nối kia rớt: không liên quan");
+    C.lost("web");
+    ok(await run === 410, "kết nối giao việc rớt: lô thôi");
+    await js("t1"); n = keys(); await sleep(1000);
+    ok(keys() === n, "lệnh sau chạy khi bước dở đã xong, không phím nào tới muộn", [n, keys()]);
+    C.pause(true, "web");
+    run = err(js("t1")); await sleep(10);
+    await Promise.all([C.release("web", "t1", "web"), C.release("web", "t1", "desktop")]);
+    let done = false; const next = js("t2").then(() => { done = true; });
+    await sleep(30);
+    ok(await run === 410 && !done && W.attached.has(tabOf(C, "web")), "đang Tạm dừng: model sau vẫn chờ, dải còn đó");
+    await sleep(80);
+    const saved = C.saved.at(-1), C2 = make(W); await C2.restore(saved);
+    ok(C2.status().lanes.web.paused && W.attached.has(tabOf(C2, "web")) &&
+      W.scripts.at(-1).e.includes("paused(true)"),
+      "Chrome tắt service worker: vẫn tạm dừng, dải hiện lại", C2.status());
+    C.pause(false, "web"); await next;
+    ok(done, "bấm Tiếp tục thì chạy");
+    await C.stop("user", "web"); await sleep(80);
+    const C3 = make(W); await C3.restore(C.saved.at(-1));
+    ok(await err(C3.call(key, "t2", "web", "web")) === 499, "đã bấm Dừng: chạy lại vẫn từ chối lượt đó");
+    C2.pause(false, "web");
+  }
+  {
+    const W = fake(), C = make(W), file = "https://a.test/f.csv";
+    await open(C, "web", "https://a.test/"); await open(C, "desktop", "https://b.test/");
+    await C.call({ action: "navigate", url: file }, "web", "web", "web");
+    W.chrome.downloads.onCreated.fire({ id: 9, url: file, filename: "/t/f.csv", referrer: "https://b.test/" });
+    await sleep(10);
+    const has = async (l) => (await C.call({ action: "downloads" }, `x-${l}`, l, l)).downloads.length;
+    ok(await has("desktop") === 1 && await has("web") === 0, "tệp Desktop bấm tải, dù Web từng mở đúng địa chỉ đó");
+  }
 } catch (e) { ok(false, "chạy hết bài", e.stack); }
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${pass} đạt, ${fail} lỗi`);

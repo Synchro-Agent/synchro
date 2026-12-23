@@ -63,6 +63,7 @@ export function createLink({
     clearInterval(ka);
     const s = ws;
     ws = null;
+    control.lost(slot);
     // Đang mở dở thì close() có thể ném lỗi; kết nối đó đã bị bỏ (ws = null) nên không còn ai nghe nó.
     try { s?.close(1000, "bye"); } catch (e) { console.debug("Synchro:", e?.message); }
   }
@@ -132,6 +133,7 @@ export function createLink({
       if (ws !== s) return;
       ws = null;
       clearInterval(ka);
+      control.lost(slot);
       // Cùng trình duyệt vừa nối lại bằng kết nối mới: kết nối cũ này thôi.
       if (e.code === 4000) return;
       // Ghép nối lại cùng một mục: máy chủ gỡ dòng cũ và đóng kết nối này trước khi tiện ích kịp nhận khóa mới. Xóa

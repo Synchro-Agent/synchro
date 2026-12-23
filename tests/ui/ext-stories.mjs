@@ -37,13 +37,18 @@ function page(req, res) {
 
 let B, L, live;
 let seq = 0;
-/** Một lượt chat đang chạy ở nơi s của tài khoản u; stop() là nút Dừng của khung chat. */
-function chat(s, u = "u") {
-  const id = `run${++seq}`, ctl = new AbortController(), ctx = { def: "user", surface: s, synchro: true, user: true };
-  live.set(id, { store: "sqlite", s: 0, text: "", ctl, conv: id, uid: u, inbox: [] });
+/**
+ * Một lượt chat đang chạy ở nơi s của tài khoản u; stop() là nút Dừng của khung chat. same: model khác làm tiếp trong
+ * cùng lượt đó (model trước hỏng); fail() là lúc model này hỏng: trả Chrome mà lượt chưa hết.
+ */
+function chat(s, u = "u", same = null) {
+  const id = same?.id ?? `run${++seq}`, ctl = same?.ctl ?? new AbortController();
+  const ctx = { def: "user", surface: s, synchro: true, user: true };
+  if (!same) live.set(id, { store: "sqlite", s: 0, text: "", ctl, conv: id, uid: u, inbox: [] });
   const tool = (n, a = {}) => live.inRun(id, () => B.runBrowserTool(u, `browser_${n}`, a, ctx));
   return {
-    tool, ctx,
+    tool, ctx, id, ctl,
+    fail() { B.releaseBrowser(u, ctx); },
     async ref(query) { return Number(/^\[(\d+)\]/m.exec((await tool("find", { query })).content)?.[1]); },
     stop() { ctl.abort(); this.end(); },
     end() { B.releaseBrowser(u, ctx); live.delete(id); },
@@ -135,7 +140,7 @@ try {
 
   console.log("5. Trang mở tab mới lúc người dùng xem tab khác");
   for (const scope of ["group", "all"]) {
-    await L.op({ op: "scope", v: scope });
+    ok((await L.op({ op: "scope", scope })).scope === scope, `${scope}: cửa sổ tiện ích đã đổi phạm vi`);
     const d = chat("desktop");
     await d.tool("navigate", { url: url("desktop") });
     for (const [what, label, title] of [["liên kết", "Mở tab", "/trang-desktop"],
@@ -154,7 +159,7 @@ try {
     ok(/Đếm desktop/.test(r.content), `${scope}: người dùng tự mở tab thì không nhảy theo`, r);
     d.end();
   }
-  await L.op({ op: "scope", v: "group" });
+  await L.op({ op: "scope", scope: "group" });
 
   console.log("6. Mở tab mới bằng địa chỉ gõ tay");
   {
@@ -222,7 +227,115 @@ try {
     for (const [, c] of all) c.end();
   }
 
-  console.log("10. Hai tài khoản trên một Chrome: Web của người này, Desktop của người kia");
+  const clicks = (ref, k) => ({ actions: Array(k).fill({ action: "click", ref }) });
+  console.log("10. Model hỏng giữa chừng, model khác làm tiếp trong cùng lượt");
+  {
+    const a = chat("web");
+    await a.tool("navigate", { url: url("web") });
+    const lot = a.tool("batch", clicks(await a.ref("Bấm đếm"), 20));
+    await waitFor(async () => (await n("web")) >= 1);
+    a.fail();
+    const b = chat("web", "u", a), r = await b.tool("read");
+    ok(!r.is_error && /Đếm web/.test(r.content), "model sau đọc được trang ngay", r);
+    const was = await n("web");
+    ok((await lot).is_error && !a.ctl.signal.aborted, "không ai bấm Dừng thì lượt không bị hủy", await lot);
+    await sleep(2500);
+    ok(await n("web") === was && was < 20, "lô của model trước không bấm thêm", [was, await n("web")]);
+    const c = chat("web", "u", b), two = b.tool("batch", clicks(await b.ref("Bấm đếm"), 4));
+    await c.tool("tabs", { op: "list" });
+    c.fail();
+    ok(/4\/4/.test((await two).content),
+      "hai model cùng làm trong một lượt: một bên xong không cắt bên kia", await two);
+    b.end();
+  }
+  {
+    const a = chat("web");
+    await a.tool("navigate", { url: url("web") });
+    const ref = await a.ref("Bấm đếm");
+    await L.op({ op: "pause", lane: "web" });
+    const held = a.tool("click", { ref });
+    await sleep(300);
+    a.fail();
+    const b = chat("web", "u", a);
+    let done = false;
+    const next = b.tool("click", { ref }).then((x) => { done = true; return x; });
+    await sleep(1500);
+    ok((await held).is_error && !a.ctl.signal.aborted && !done && await n("web") === 0,
+      "đang Tạm dừng mà đổi model: vẫn chờ người dùng bấm Tiếp tục", [done, await n("web")]);
+    ok(await strip("?ben=web") === true, "dải còn trên trang để bấm Tiếp tục");
+    await L.op({ op: "resume", lane: "web" });
+    ok(!(await next).is_error && await n("web") === 1, "bấm Tiếp tục: chỉ thao tác của model sau chạy", await next);
+    b.end();
+    ok(await waitFor(async () => (await strip("?ben=web")) === false, 3000), "hết lượt thì gỡ dải");
+  }
+
+  console.log("11. Mạng chớp một giây giữa một lô, tiện ích vẫn sống");
+  const cutNet = (...sides) => { for (const c of L.sockets) if (sides.includes(c.surface)) c.terminate(); };
+  {
+    const w = chat("web");
+    await w.tool("navigate", { url: url("web") });
+    const ref = await w.ref("Bấm đếm"), lot = w.tool("batch", clicks(ref, 10));
+    await waitFor(async () => (await n("web")) >= 2);
+    cutNet("web");
+    ok(/mất kết nối giữa chừng/.test((await lot).content), "model được báo gián đoạn", await lot);
+    await w.tool("read");
+    const did = await n("web");
+    await w.tool("batch", clicks(ref, 10 - did));
+    await sleep(2500);
+    ok(did < 10 && await n("web") === 10, "làm tiếp phần còn thiếu: không việc nào làm hai lần", [did, await n("web")]);
+    w.end();
+  }
+
+  console.log("12. Bấm Dừng đúng lúc Chrome mất mạng");
+  {
+    const w = chat("web");
+    await w.tool("navigate", { url: url("web") });
+    const lot = w.tool("batch", clicks(await w.ref("Bấm đếm"), 20));
+    await waitFor(async () => (await n("web")) >= 2);
+    cutNet("web", "desktop");
+    await lot;
+    w.stop();
+    const seen = await n("web");
+    await waitFor(() => L.links() === "desktop,web", 15_000);
+    ok(await waitFor(async () => (await strip("?ben=web")) === false, 4000), "nối lại là gỡ dải ngay");
+    await sleep(2000);
+    ok(await n("web") <= seen + 1, "không bấm tiếp sau khi dừng", [seen, await n("web")]);
+  }
+
+  console.log("13. Tạm dừng rồi Chrome tắt service worker");
+  {
+    const d = chat("desktop");
+    await d.tool("navigate", { url: url("desktop") });
+    const ref = await d.ref("Bấm đếm");
+    await L.op({ op: "pause", lane: "desktop" });
+    await sleep(300);
+    await L.killWorker();
+    ok((await L.op({ op: "status" })).lanes.desktop.paused, "chạy lại vẫn đang tạm dừng");
+    let done = false;
+    const held = d.tool("click", { ref }).then((x) => { done = true; return x; });
+    await waitFor(async () => (await strip("?ben=desktop")) === true, 5000);
+    await sleep(1500);
+    ok(!done && await n("desktop") === 0, "chưa bấm Tiếp tục thì không bấm gì trên trang", [done, await n("desktop")]);
+    ok(await strip("?ben=desktop") === true, "dải hiện lại để bấm Tiếp tục");
+    await L.op({ op: "resume", lane: "desktop" });
+    ok(!(await held).is_error && await n("desktop") === 1, "bấm Tiếp tục thì làm", await held);
+    d.end();
+  }
+
+  console.log("14. Hai bên cùng tải một địa chỉ, cách nhau một lúc");
+  {
+    const w = chat("web"), d = chat("desktop"), file = `${L.SITE}/tep/desktop.csv`;
+    await w.tool("navigate", { url: url("web") }); await d.tool("navigate", { url: url("desktop") });
+    await w.tool("navigate", { url: file });
+    const list = async (c) => (await c.tool("downloads", { op: "list" })).content;
+    const [w0, d0] = [await list(w), await list(d)];
+    const r = await d.tool("click", { ref: await d.ref("Tải tệp") });
+    ok(/desktop/.test(w0) && await list(w) === w0 && !/desktop/.test(d0) && /desktop/.test(await list(d)),
+      "tệp Desktop bấm tải là của Desktop", [w0, d0, await list(w), await list(d), r.content]);
+    w.end(); d.end();
+  }
+
+  console.log("15. Hai tài khoản trên một Chrome: Web của người này, Desktop của người kia");
   {
     await L.op({ op: "unpair", slot: "desktop" });
     await pair("desktop", "DESK0002", "v");

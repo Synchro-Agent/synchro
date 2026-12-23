@@ -32,8 +32,9 @@ const srv = http.createServer(async (req, res) => {
 await new Promise((r) => srv.listen(0, "127.0.0.1", r));
 process.env.WS_AGENT_URL = `http://127.0.0.1:${srv.address().port}`;
 
-const M = await loadTs(["authstore", "caps", "browserext", "browsertools", "server/surface", "desktop/rules",
-  "app/api/browser/ext/route", "app/api/browser/ext/pair/route", "app/api/browser/ext/connect/route",
+const M = await loadTs(["authstore", "caps", "browserext", "browsertools", "server/surface",
+  "desktop/rules", "runs/live", "app/api/browser/ext/route", "app/api/browser/ext/pair/route",
+  "app/api/browser/ext/connect/route",
   "app/api/browser/ext/unpair/route", "app/api/caps/route"]);
 const { authstore: Au, browserext: X, browsertools: B, "server/surface": Su } = M;
 const EXT = M["app/api/browser/ext/route"], CAPS = M["app/api/caps/route"];
@@ -250,6 +251,22 @@ try {
     await B.runBrowserTool(v.id, "browser_read", { browser: "synchro" }, end);
     B.releaseBrowser(v.id, end); await sleep(50);
     ok(turnOf("release") === end.turn, "hết lượt: trả Chrome dù thao tác cuối ở trình duyệt Synchro", l.got.at(-1));
+
+    // Lượt chat đổi model giữa chừng: hai model cùng một lượt, model trước còn thao tác đang chạy.
+    const { live, inRun } = M["runs/live"], ctl = new AbortController(), one = { ...base }, two = { ...base };
+    live.set("r1", { store: "sqlite", s: 0, text: "", ctl, conv: "c1", uid: v.id, inbox: [] });
+    l.send = (x) => { l.got.push(JSON.parse(x)); };
+    const dying = inRun("r1", () => go(one));
+    await sleep(50);
+    const call = l.got.findLast((x) => x.t === "call");
+    B.releaseBrowser(v.id, one); await sleep(50);
+    ok(turnOf("release") === call.turn, "model hỏng: trả Chrome của đúng phần nó làm");
+    l.say({ t: "res", id: call.id, error: "Lượt giao thao tác này đã kết thúc", status: 410 });
+    ok((await dying).is_error && !ctl.signal.aborted, "thao tác bị cắt không hủy cả lượt", await dying);
+    l.send = reply;
+    ok(!(await inRun("r1", () => go(two))).is_error && turnOf("call") !== call.turn,
+      "model sau làm bằng mã riêng", l.got.at(-1));
+    B.releaseBrowser(v.id, two); live.delete("r1");
   }
 } catch (e) { ok(false, "chạy hết bài", e.stack); }
 finally { srv.close(); fs.rmSync(tmp, { recursive: true, force: true }); }

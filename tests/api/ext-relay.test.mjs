@@ -224,5 +224,40 @@ console.log("6. Dừng một đoạn chat, kết nối chết mà không báo");
     "còn báo nhịp thì thao tác lâu không bị bỏ");
   clearInterval(beat);
 }
+
+console.log("7. Dừng, hết lượt lúc Chrome mất mạng");
+{
+  const R = createRelay({ stickyWait: 1000 });
+  const w = ext(R, "u", "dw", "web", { lanes: 2, auto: false });
+  const p = by(R.call("u", A, { s: "web", turn: "1" }));
+  w.close(1006);
+  ok(await p === "lỗi 503", "mạng rớt giữa thao tác");
+  R.stop("u", "web", "1");
+  const q = by(R.call("u", A, { s: "web", turn: "2" }));
+  await sleep(20);
+  const n = ext(R, "u", "dw", "web", { lanes: 2 });
+  ok(await q === "dw" && n.got[0].t === "stop" && n.got[0].turn === "1" && n.got[1].t === "call",
+    "nối lại: Dừng tới trước, rồi mới tới thao tác của lượt khác", n.got);
+  n.close(1006);
+  ok(!ext(R, "u", "dw", "web", { lanes: 2 }).of("stop").length, "đã tới nơi thì không gửi lại lần nữa");
+}
+{
+  // Cổng chết mà chưa ai biết: lệnh Dừng gửi vào đó không tới đâu cả.
+  const R = createRelay();
+  const w = ext(R, "u", "dw", "web", { lanes: 2, auto: false });
+  R.call("u", A, { s: "web", turn: "1" }).catch(() => {});
+  R.stop("u", "web", "1"); R.release("u", "web", "1");
+  const n = ext(R, "u", "dw", "web", { lanes: 2 });
+  ok(w.closed === 4000 && n.got.map((x) => x.t).join() === "stop,release", "máy thức dậy vẫn nhận lệnh Dừng", n.got);
+}
+{
+  const R = createRelay();
+  ext(R, "u", "dw", "web", { lanes: 2 }).close(1006);
+  const p = by(R.call("u", A, { s: "web", turn: "1", timeout: 3000 }));
+  await sleep(20);
+  R.release("u", "web", "1");
+  const n = ext(R, "u", "dw", "web", { lanes: 2 });
+  ok(await p === "lỗi 410" && !n.of("call").length, "lượt hết khi còn đợi nối lại: thao tác không chạy muộn", n.got);
+}
 console.log(`\n${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);
