@@ -187,6 +187,15 @@ const META: Record<string, [string, string]> = {
   COMPOSIO_MULTI_EXECUTE_TOOL: ["Chạy thao tác", "Run actions"], COMPOSIO_PROXY_EXECUTE: ["Gọi API", "Call API"],
 };
 export const metaWords = (tool: string): string | undefined => META[tool]?.[0];
+// Công cụ chung của Zapier, theo phần đầu của tên (máy chủ có thể thêm công cụ cùng họ).
+const ZAP_META: [RegExp, string, string][] = [
+  [/^execute_zapier_(read|write)_action$/, "Chạy thao tác", "Run actions"],
+  [/^(list|discover)_/, "Tìm thao tác", "Find actions"], [/^inspect_/, "Xem cách dùng thao tác", "View action details"],
+  [/^get_/, "Xem thông tin", "View info"], [/^enable_/, "Bật thao tác", "Turn on an action"],
+  [/^disable_/, "Tắt thao tác", "Turn off an action"], [/^(manage|auto_provision)_/, "Chỉnh thao tác", "Change actions"],
+  [/^write_code_action$/, "Viết code", "Write code"],
+];
+export const zapWords = (tool: string): string | undefined => ZAP_META.find(([re]) => re.test(tool))?.[1];
 
 /** Thẻ duyệt / dòng công cụ của một lời gọi Composio: ứng dụng, thao tác bằng lời thường, tham số chính.
  *  strict: luôn hỏi mỗi lần (bash, workbench, gọi API không phải GET), thẻ không có "Luôn cho phép" / "Cho phép trong cuộc trò chuyện này".
@@ -201,7 +210,8 @@ export type CxCard = {
 
 // ---- bản tiếng Anh cho từ điển giao diện ----
 /** Chữ tiếng Việt → tiếng Anh của mọi động từ và công cụ meta (gộp vào VI2EN). Động từ + danh từ dịch bằng CX_RULE_EN. */
-export const CX_VI2EN: Record<string, string> = Object.fromEntries([...VERBS.map(([, vi, en]) => [vi, en] as const), ...Object.values(META)]);
+export const CX_VI2EN: Record<string, string> = Object.fromEntries([...VERBS.map(([, vi, en]) => [vi, en] as const), ...Object.values(META),
+  ...ZAP_META.map(([, vi, en]) => [vi, en] as const)]);
 const VERB_EN = new Map(VERBS.map(([, vi, en]) => [vi, en] as const));
 const NOUN_EN = new Map(NOUNS.map(([, vi, en]) => [vi, en] as const));
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

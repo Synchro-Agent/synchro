@@ -6,7 +6,7 @@ import { audit, getUser } from "../authstore";
 import type { ChatTool } from "../connectors";
 import { cxCard, cxHints, cxLabel } from "../composio";
 import { appLogo, composioAppOf } from "../connlogos";
-import { zapAppOf, zapCard } from "../zapier";
+import { zapAppOf, zapCard, zapLabel } from "../zapier";
 import { currentRun, inboxWaiting, onInbox, progress, runSignal } from "../runs";
 import { resolveRefs, validateArgs } from "../../shared/connschema";
 import { BRIDGE_CALL_MAX, destructiveLike } from "../mcp";
@@ -51,10 +51,11 @@ export function callLogo(ct: ChatTool, input: unknown, uid: string | undefined):
   if (own.logo || own.icon) return own;
   return { logo: ct.logo, color: ct.color, ...(ct.icon ? { icon: ct.icon } : {}), ...(ct.site ? { site: ct.site } : {}) };
 }
-// Tên công cụ trong chat. Composio theo thao tác thật bên trong, bằng lời thường ("Google Docs · Tạo tài liệu", "Composio · Tìm công cụ"),
+// Tên công cụ trong chat. Composio và Zapier theo thao tác thật bên trong, bằng lời thường ("Google Docs · Tạo tài liệu", "Composio · Tìm công cụ"),
 // không phải tên công cụ bọc ngoài ("Composio: Multi Execute Composio Tools"); connector khác: "<connector>: <công cụ>".
 export const toolTitle = (ct: ChatTool) => ct.tool.title || ct.tool.annotations?.title || ct.tool.name;
-export const cxOf = (ct: ChatTool, input: unknown, uid: string | undefined) => (ct.composio ? cxLabel(ct.tool.name, input, uid) : null);
+export const cxOf = (ct: ChatTool, input: unknown, uid: string | undefined) =>
+  (ct.composio ? cxLabel(ct.tool.name, input, uid) : ct.zapier ? zapLabel(ct.tool.name, input) : null);
 export const usedName = (ct: ChatTool, input: unknown, uid: string | undefined) => { const l = cxOf(ct, input, uid); return l ? `${l.app} · ${l.act}` : `${ct.cname}: ${toolTitle(ct)}`; };
 /** Thẻ nói bằng thao tác thật bên trong lời gọi, cho công cụ bọc ngoài của Composio và Zapier; null: thẻ chung. */
 export const cardOf = (ct: ChatTool, input: unknown, uid: string | undefined) =>

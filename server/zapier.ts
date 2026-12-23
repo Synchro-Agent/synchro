@@ -5,7 +5,7 @@
 import "server-only";
 import { argsOf, mainOf, paramsOf } from "./composio";
 import type { McpTool } from "./mcp";
-import { actionWords, appName, type CxCard } from "../shared/cxactions";
+import { actionWords, appName, zapWords, type CxCard } from "../shared/cxactions";
 import { DIRECTORY } from "../shared/connectordir";
 
 export const ZAPIER = "zapier";
@@ -33,6 +33,15 @@ export const zapAppOf = (tool: string, input: unknown) => {
   const app = /^execute_zapier_(read|write)_action$/.test(tool) ? argsOf(input).app : null;
   return typeof app === "string" ? appKey(app) : "";
 };
+const actOf = (action: string) =>
+  actionWords(action.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean)) || action.slice(0, 80);
+/** Nhãn của lời gọi cho dòng công cụ trong chat: "Google Sheets · Tìm hàng", "Zapier · Tìm thao tác". null: tên công cụ. */
+export function zapLabel(tool: string, input: unknown): { app: string; act: string } | null {
+  const app = zapAppOf(tool, input), { action } = argsOf(input);
+  if (app && typeof action === "string" && action.trim()) return { app: appName(app), act: actOf(action) };
+  const act = zapWords(tool);
+  return act ? { app: app ? appName(app) : "Zapier", act } : null;
+}
 /**
  * Thẻ duyệt của thao tác ghi: ứng dụng nào, làm gì, với dữ liệu nào. Mọi thao tác ghi đi qua cùng một công cụ và mỗi
  * lần cho phép là một lần duy nhất, nên tên công cụ không nói được gì để quyết. null: thẻ chung kèm dữ liệu gửi đi.
@@ -41,9 +50,8 @@ export function zapCard(tool: string, input: unknown): CxCard | null {
   const app = tool === "execute_zapier_write_action" ? zapAppOf(tool, input) : "";
   const { action, params, instructions } = argsOf(input);
   if (!app || typeof action !== "string" || !action.trim()) return null;
-  const words = action.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
   const args = argsOf(params), told = paramsOf({ instructions });
-  return { app, name: appName(app), via: "Zapier", act: actionWords(words) || action.slice(0, 80), main: mainOf(args),
+  return { app, name: appName(app), via: "Zapier", act: actOf(action), main: mainOf(args),
     params: [...paramsOf(args), ...told] };
 }
 

@@ -32,8 +32,8 @@ delete process.env.APP_URL;
 fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
 const { authstore: AS, connectors: C, catalog: CAT, "api/connectors/route": LIST, "api/connectors/[id]/route": ONE,
   "api/connectors/[id]/connect/route": CONNECT, "api/connectors/oauth/callback/route": BACK, "chat/approvals": AP,
-  connlogos: LG } = await loadTs([
-  "chat/approvals", "connlogos",
+  connlogos: LG, cxactions: CX } = await loadTs([
+  "chat/approvals", "connlogos", "cxactions",
   "authstore", "connectors", "catalog", "api/connectors/route", "api/connectors/[id]/route",
   "api/connectors/[id]/connect/route", "api/connectors/oauth/callback/route"]);
 
@@ -114,6 +114,19 @@ try {
     "mã ứng dụng dài, tham số dạng chuỗi JSON", long);
   ok(card(W, { app: "slack" }) === null && card(W, {}) === null && card(EN, row) === null,
     "thiếu thao tác, hay công cụ bật ứng dụng: thẻ chung kèm dữ liệu gửi đi, không đoán");
+  // Dòng công cụ và viên "Đã dùng" trong chat nói việc bằng lời, không hiện tên mã của công cụ chung.
+  const used = (n, input) => AP.usedName({ tool: { name: n }, zapier: true, cname: "Zapier" }, input, A.id);
+  for (const [n, input, vi, en] of [
+    [RD, args, "Google Sheets · Tìm hàng", "Find row"], [W, row, "Google Sheets · Thêm hàng", "Add row"],
+    [W, { app: "slack" }, "Slack · Chạy thao tác", "Run actions"], [RD, {}, "Zapier · Chạy thao tác", "Run actions"],
+    ["discover_zapier_actions", { query: "x" }, "Zapier · Tìm thao tác", "Find actions"],
+    ["inspect_zapier_actions", row, "Zapier · Xem cách dùng thao tác", "View action details"],
+    [EN, row, "Zapier · Bật thao tác", "Turn on an action"], ["cong_cu_la", {}, "Zapier: cong_cu_la", ""],
+  ]) {
+    const act = used(n, input).split(" · ")[1];
+    ok(used(n, input) === vi && (!en || CX.cxActEn(act, (s) => CX.CX_VI2EN[s] ?? s) === en), `nhãn: ${vi}`,
+      used(n, input));
+  }
   const logo = (n, input) => JSON.stringify(AP.callLogo(s.tools.find((t) => t.tool.name === n), input, A.id));
   ok(logo(W, row) !== logo(W, {}) && logo(W, row) === JSON.stringify(LG.appLogo("google_sheets")),
     "biểu tượng trên thẻ là của ứng dụng", logo(W, row));
