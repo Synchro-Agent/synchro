@@ -17,8 +17,8 @@ root.append(
       role: "status",
       style:
         "position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#eb6834;color:#fff;" +
-        "font-size:13px;font-weight:540;padding:6px 14px;border-radius:999px;box-shadow:0 4px 16px rgba(0,0,0,.25);" +
-        "white-space:nowrap",
+        "font-size:var(--fs-label);font-weight:var(--fw-label);padding:6px 14px;border-radius:999px;" +
+        "box-shadow:0 4px 16px rgba(0,0,0,.25);white-space:nowrap",
     },
     t("Synchro đang điều khiển máy · ⌃⌘Esc để dừng"),
   ),

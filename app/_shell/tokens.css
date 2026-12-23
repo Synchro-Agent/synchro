@@ -10,6 +10,16 @@
   --fs-1:12px;--fs-2:14px;--fs-3:14px;--fs-4:16px;--fs-5:20px;--fs-6:24px;--fs-7:28px;
   --fs-label:13px;--fs-chat:14px;--fs-ui:var(--fs-3);   /* chữ phụ, danh sách chat, chữ điều hướng */
 
+  /* Độ đậm (trục wght), chỉnh theo bề dày thân chữ L đo trên Chrome (thân / cỡ chữ): đoạn văn và hàng danh sách 0,0845
+     · nút, mục thanh bên 0,089 · nhãn nhỏ, mục đang chọn 0,096 · tên và tiêu đề nhỏ 0,104 · tiêu đề đậm nhất 0,107.
+     Không dùng số đậm hơn. */
+  --fw-body:396;--fw-ui:416;--fw-label:446;--fw-strong:478;--fw-title:492;
+
+  /* Bề dày nét icon theo cỡ chữ đứng cạnh (em của khối chứa icon): 1,1 lần thân chữ, nên mọi icon trong một hàng dày
+     như nhau dù vẽ ở cỡ nào: 1,3px cạnh chữ 14px, 1,12px cạnh chữ 12px. Chặn hai đầu để icon cạnh chữ rất nhỏ / tiêu
+     đề lớn không quá mảnh / quá dày. */
+  --icon-line:clamp(1.1px,.093em,1.6px);
+
   /* Khoảng cách (padding, margin, gap). --space-N, không phải --sp-N: --sp-r / --sp-soft / --sp-line là biến của màn Speech. */
   --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-7:32px;--space-8:48px;
 

@@ -63,9 +63,9 @@ export function icon(name: IconName, size = 16): SVGSVGElement {
   s.setAttribute("viewBox", "0 0 256 256");
   s.setAttribute("width", String(size));
   s.setAttribute("height", String(size));
-  s.setAttribute("fill", "currentColor");
+  s.style.setProperty("--ic", String(size));
   s.setAttribute("aria-hidden", "true");
-  s.classList.add("k-ic");
+  s.classList.add("ph");
   for (const [tag, attrs] of PH[NAMES[name]] ?? []) {
     const e = document.createElementNS(SVG, tag);
     for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);

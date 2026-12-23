@@ -1,6 +1,6 @@
 // Bộ mảnh giao diện cho các trang cục bộ của mcpcu (khung Màn hình, viền điều khiển). Cùng tên biến màu, bán kính,
-// cỡ chữ với web (globals.css, synchro-ds.css, tokens.css); giá
-// trị dự phòng nằm trong lớp CSS thấp nhất nên token thật của bộ thành phần cục bộ luôn thắng khi có.
+// cỡ chữ với web (globals.css, synchro-ds.css). Cỡ và độ đậm chữ ở tokens.css, phông và nét icon ở approval/font.css:
+// mỗi index.html nạp hai tệp đó trước.
 import { NAMES, PH } from "../../../../ui/phosphor-data";
 import { VI2EN } from "../../i18n/mcpcu";
 
@@ -58,7 +58,8 @@ export function icon(name: keyof typeof NAMES, size = 16): SVGSVGElement {
   svg.setAttribute("viewBox", "0 0 256 256");
   svg.setAttribute("width", String(size));
   svg.setAttribute("height", String(size));
-  svg.setAttribute("fill", "currentColor");
+  svg.classList.add("ph");
+  svg.style.setProperty("--ic", String(size));
   svg.setAttribute("aria-hidden", "true");
   for (const [tag, a] of PH[NAMES[name]] ?? []) {
     const node = document.createElementNS(SVG, tag);
@@ -118,9 +119,7 @@ const CSS = `
     --btn-dark: #111210; --btn-dark-text: #EEECE5; --toggle-on: #111210;
     --ds-plate: #F6F5F0; --ds-line: #DCD9CF; --ds-ok: #2A7048; --ds-warn: #8F5208; --ds-bad: #B8412F;
     --shadow: 0 4px 24px rgba(17,18,16,.08), 0 0 0 .5px rgba(17,18,16,.09);
-    --font-sans: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-    --fs-1: 12px; --fs-2: 13px; --fs-3: 14px; --fs-4: 16px; --fs-5: 20px;
     --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px;
     --r-key: 5px; --r-plate: 12px; --r-card: 16px; --r-pill: 999px;
   }
@@ -143,12 +142,12 @@ const CSS = `
 }
 @layer mcpcu {
   * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg); color: var(--text); font: 400 var(--fs-3)/1.5 var(--font-sans);
-    -webkit-font-smoothing: antialiased; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); 
+    font: var(--fw-body) var(--fs-3)/1.5 var(--font-sans); -webkit-font-smoothing: antialiased; }
   html:has(body.transparent), body.transparent { background: transparent; }
   main { max-width: 760px; margin: 0 auto; padding: var(--space-6) var(--space-5); }
-  h1 { font-size: var(--fs-5); font-weight: 560; margin: 0 0 var(--space-1); letter-spacing: -.01em; }
-  h2 { font-size: var(--fs-3); font-weight: 560; margin: var(--space-6) 0 var(--space-2); }
+  h1 { font-size: var(--fs-5); font-weight: var(--fw-title); margin: 0 0 var(--space-1); letter-spacing: -.01em; }
+  h2 { font-size: var(--fs-3); font-weight: var(--fw-strong); margin: var(--space-6) 0 var(--space-2); }
   p.lead { color: var(--text-2); margin: 0 0 var(--space-5); }
   .muted { color: var(--text-3); font-size: var(--fs-2); }
   .k-card { background: var(--ds-plate); border: 1px solid var(--ds-line); border-radius: var(--r-card);
@@ -157,12 +156,12 @@ const CSS = `
   .k-row .grow { flex: 1 1 240px; min-width: 0; }
   ul.k-list .grow { flex: 1 1 200px; min-width: 0; }
   ul.k-list li.k-pair { display: grid; grid-template-columns: 140px 1fr; align-items: baseline; }
-  .k-title { font-weight: 540; overflow-wrap: anywhere; }
+  .k-title { font-weight: var(--fw-strong); overflow-wrap: anywhere; }
   .k-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-3); }
   .k-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px;
     border-radius: var(--r-pill);
     border: 1px solid var(--border-strong); background: transparent; color: var(--text); font: inherit;
-    font-size: var(--fs-2); font-weight: 460; cursor: pointer; }
+    font-size: var(--fs-2); font-weight: var(--fw-ui); cursor: pointer; }
   .k-btn:hover { background: var(--hover); }
   .k-btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
     outline: 2px solid var(--text); outline-offset: 2px; }
@@ -171,7 +170,8 @@ const CSS = `
   .k-btn.danger { color: var(--ds-bad); }
   .k-btn[disabled] { opacity: .5; cursor: default; }
   .k-badge { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--r-pill);
-    font-size: var(--fs-1); font-weight: 480; background: var(--hover); color: var(--text-2); white-space: nowrap; }
+    font-size: var(--fs-1); font-weight: var(--fw-label); background: var(--hover); color: var(--text-2);
+    white-space: nowrap; }
   .k-badge.ok { color: var(--ds-ok); } .k-badge.warn { color: var(--ds-warn); } .k-badge.bad { color: var(--ds-bad); }
   .k-switch { position: relative; display: inline-flex; width: 36px; height: 22px; flex: none; cursor: pointer; }
   .k-switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }

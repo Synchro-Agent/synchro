@@ -109,7 +109,7 @@
   --font-sans: "Google Sans Flex", system-ui, "Segoe UI", Roboto, Helvetica, Arial, "PingFang SC", "PingFang TC", "Hiragino Sans", "Apple SD Gothic Neo", sans-serif;
   --font-display: "Unbounded Variable", "Google Sans Flex", ui-sans-serif, system-ui, sans-serif;
   --font-serif: Georgia, "Noto Serif", "Source Serif 4", "DejaVu Serif", Cambria, "Times New Roman", Times, serif;
-  /* Lớp tiện ích của Tailwind (màn đăng nhập) theo cùng thang độ đậm --fw-* bên dưới. */
+  /* Lớp tiện ích của Tailwind (màn đăng nhập) theo cùng thang độ đậm --fw-* (tokens.css). */
   --font-weight-normal: var(--fw-body);
   --font-weight-medium: var(--fw-ui);
   --font-weight-semibold: var(--fw-strong);
@@ -126,15 +126,9 @@
 *{box-sizing:border-box}
 /* ===================== Biến thiết kế: chữ, độ đậm, nhịp hàng, icon. Chỉnh giao diện lõi ở đây, đừng ghi đè ở cuối tệp. ===================== */
 :root{
-  /* cỡ chữ --fs-ui / --fs-chat / --fs-label và các thang token khác: app/_shell/tokens.css */
-  /* Độ đậm (trục wght), chỉnh theo bề dày thân chữ L đo trên Chrome (thân / cỡ chữ): đoạn văn và hàng danh sách 0,0845 · nút, mục thanh
-     bên 0,089 · nhãn nhỏ, mục đang chọn 0,096 · tên và tiêu đề nhỏ 0,104 · tiêu đề đậm nhất 0,107. Không dùng số đậm hơn. */
-  --fw-body:396;--fw-ui:416;--fw-label:446;--fw-strong:478;--fw-title:492;
+  /* cỡ chữ --fs-*, độ đậm --fw-*, nét icon --icon-line và các thang token khác: app/_shell/tokens.css */
   --row:32px;--row-chat:30px;--row-menu:34px;--row-set:34px; /* chiều cao hàng: thanh bên, chat, menu, Cài đặt */
   --icon:20px;--gap-nav:10px;
-  /* Bề dày nét icon theo cỡ chữ đứng cạnh (em của khối chứa icon): 1,1 lần thân chữ, nên mọi icon trong một hàng dày như nhau dù vẽ ở cỡ
-     nào: 1,3px cạnh chữ 14px, 1,12px cạnh chữ 12px. Chặn hai đầu để icon cạnh chữ rất nhỏ / tiêu đề lớn không quá mảnh / quá dày. */
-  --icon-line:clamp(1.1px,.093em,1.6px);
   --ink:#2E2F2A;--ink-strong:#111210;                       /* mực chữ điều hướng: dịu hơn chữ nội dung */
 }
 [data-theme="dark"]{--ink:#D9D7CF;--ink-strong:#EEECE5}

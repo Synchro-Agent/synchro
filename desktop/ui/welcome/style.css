@@ -1,5 +1,5 @@
 body{display:grid;place-items:center;overflow:auto}
-.wl{width:min(520px,100% - 48px);padding:36px 0}
+.wl{width:min(520px,100vw - 48px);padding:36px 0}
 .wl-mark{width:40px;height:40px;display:block;margin-bottom:22px}
 .wl h1{font-size:var(--fs-6);margin:0 0 10px;line-height:1.2}
 .wl-lead{margin:0 0 22px;font-size:var(--fs-3);color:var(--ds-ink-2)}
@@ -7,7 +7,7 @@ body{display:grid;place-items:center;overflow:auto}
   border:1px solid var(--ds-line);
   border-radius:var(--r-card);padding:16px}
 .wl-points li{display:flex;gap:12px;align-items:flex-start}
-.wl-points b{display:block;font-weight:600;margin-bottom:1px}
+.wl-points b{display:block;margin-bottom:1px}
 .wl-points span:not(.wl-ic){color:var(--ds-muted);font-size:var(--fs-2)}
 .wl-ic{flex:none;width:30px;height:30px;border-radius:25%;display:grid;place-items:center;background:var(--ds-sunken);
   color:var(--ds-ink-2)}

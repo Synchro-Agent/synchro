@@ -15,8 +15,8 @@ html,body{background:transparent}
 .qe-chips{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px;padding-left:32px}
 .qe-chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:var(--r-pill);
   font-size:var(--fs-1);
-  font-weight:500;color:var(--ds-ink-2);border:1px solid var(--ds-line-2);background:var(--ds-plate);max-width:220px;
-    -webkit-app-region:no-drag}
+  font-weight:var(--fw-ui);color:var(--ds-ink-2);border:1px solid var(--ds-line-2);background:var(--ds-plate);
+  max-width:220px;-webkit-app-region:no-drag}
 .qe-chip:hover{background:var(--ds-hover)}
 .qe-chip.ghost{border-style:dashed;color:var(--ds-muted)}
 .qe-chip.on{padding-right:2px;background:var(--ds-sunken)}
