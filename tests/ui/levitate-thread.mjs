@@ -120,6 +120,9 @@ try {
   await P("Page.navigate", { url: B + "/code" });
   await until(`!!${editor}`, 60000, "ô soạn của Levitate");
   await sleep(800);
+  // Chế độ đi theo tài khoản: bộ kiểm khác chạy trước có thể đã để ở Debug.
+  await click(tid("cs-mode-trigger"), "nút chế độ");
+  await click(tid("cs-mode-auto"), "chế độ Tự động");
 
   console.log("— lượt đầu: giai đoạn, code block, chép, thử lại");
   await typeBox("Viết hàm greet bằng typescript");
