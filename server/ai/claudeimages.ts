@@ -23,7 +23,8 @@ type Body = Record<string, unknown>;
 /**
  * Cạnh dài an toàn: đúng cỡ lớn nhất model Claude đời mới xem mà không tự thu nhỏ, và dưới mốc 3000 px của yêu cầu
  * nhiều ảnh. Không đặt thấp hơn: model đọc tọa độ trên ảnh chụp trình duyệt rồi bấm thẳng theo đó, nên ảnh của màn hình
- * 2560×1440 mà bị thu nhỏ thì bấm lệch vài trăm điểm ảnh.
+ * 2560×1440 mà bị thu nhỏ ở bước gửi thì bấm lệch vài trăm điểm ảnh. Màn hình rộng hơn nữa: fitShot thu nhỏ trước và
+ * cho biết tỉ lệ để đổi tọa độ lại.
  */
 export const LONG_EDGE = 2576;
 /** Mốc của hãng khi yêu cầu có hơn 20 ảnh: ảnh quá mốc này mà không thu nhỏ được thì không gửi. */
@@ -103,6 +104,18 @@ async function shrink(s: Source, edge: number, force = false): Promise<Fit> {
   // Không giải được: chỉ còn kích thước đọc từ đầu tệp. Trong mốc thì vẫn gửi, để hãng tự xét.
   if (force || !mime) return BROKEN;
   return long > MANY_EDGE || s.data!.length > 2 * B64_MAX ? HUGE : null;
+}
+/**
+ * Ảnh chụp trình duyệt (JPEG base64) thu về đúng cỡ model sẽ xem. k: cỡ ảnh trả về chia cỡ trang; tọa độ model đọc trên
+ * ảnh chia cho k ra điểm trên trang. page: bề rộng trang trước khi thu nhỏ.
+ */
+export async function fitShot(data: string): Promise<{ data: string; k: number; page: number; size?: string }> {
+  const was = imageSize(Buffer.from(data, "base64")), page = was?.w ?? 0;
+  if (!was || Math.max(was.w, was.h) <= LONG_EDGE) return { data, k: 1, page };
+  const fit = await shrink({ type: "base64", media_type: "image/jpeg", data }, LONG_EDGE);
+  const out = fit && typeof fit === "object" ? fit.data! : null, now = out && imageSize(Buffer.from(out, "base64"));
+  if (!out || !now) return { data, k: 1, page };
+  return { data: out, k: now.w >= now.h ? now.w / was.w : now.h / was.h, page, size: `${now.w}×${now.h}` };
 }
 /** Ảnh giải được trọn vẹn không (đầu tệp đọc được mà phần sau cụt thì hãng vẫn từ chối). */
 async function decodes(s: Source): Promise<boolean> {

@@ -20,6 +20,26 @@ for (const m of ["API error 403: spending-limit", "HTTP 403 personal-team-blocke
 ok(X.classify("spending limit reached", 403) === "quota", "có mã 403 kèm chữ giới hạn chi tiêu vẫn là hạn mức");
 ok(X.classify("API error 403: forbidden") === "auth" && X.classify("xyz", 403) === "auth", "403 khác vẫn là đăng nhập");
 
+console.log("1a. Hãng không còn model này: loại lỗi riêng, không lẫn với gói, đăng nhập hay lỗi khác");
+for (const m of [
+  "not_found_error: model: claude-sonnet-5-5",
+  "model_not_found: The model `gpt-6.2-sol` does not exist or you do not have access to it.",
+  "invalid_request_error: Model Not Exist",
+  "models/gemini-3-flash is not found for API version v1beta",
+  "The model grok-3 has been deprecated",
+  "Unknown model 'grok-3'",
+  'invalid model selection (--model "gemini-3"): model "gemini-3" not found',
+  "There's an issue with the selected model (claude-opus-5-5). It may not exist or you may not have access to it.",
+  "The 'gpt-9-sol' model requires a newer version of Codex. Please upgrade to the latest app or CLI and try again.",
+]) ok(X.classify(m) === "model", m.slice(0, 80), X.classify(m));
+for (const [m, want] of [
+  ["The 'gpt-7-sol' model is not supported when using Codex with a ChatGPT account.", "plan"],
+  ["not_found_error: file not found: file_123", "other"],
+  ["The model is overloaded, try again later", "rate"],
+  ["error: unknown option --effort for this model", "other"],
+  ["Session not found while loading model settings", "other"],
+]) ok(X.classify(m) === want, `không phải model bị gỡ: ${m.slice(0, 70)}`, X.classify(m));
+
 console.log("2. Grok lỗi sau một phần câu trả lời");
 const U = "clierr", tok = path.join(HOME, "logins", "grok", U, ".grok/auth.json");
 fs.mkdirSync(path.dirname(tok), { recursive: true, mode: 0o700 }); fs.writeFileSync(tok, "{}"); fs.writeFileSync(path.join(DATA, "engine-tokens", `grok-${U}.login`), "1");

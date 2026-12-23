@@ -8,10 +8,11 @@
 // Dùng ở khung chat (chatengine.ts) và ở Synchro Code (agentcore.ts, mặc định trình duyệt của workspace).
 import "server-only";
 import { AuthError } from "./authstore";
+import { fitShot } from "./ai/claudeimages";
 import { needsRenderEscalation } from "./ai/webescalate";
 import { processFile, storedFile } from "./fileproc";
 import { mimeOf, readOutput } from "./outputs";
-import { cancelRun, currentRun } from "./runs";
+import { cancelRun, currentRun, turnSignal } from "./runs";
 import { SIGNIN_STOP, signInRefusal, signInService, urlsOf } from "./signinguard";
 import { agent as wsAgent } from "./workspace";
 import { chromeOffAt } from "./browserext";
@@ -182,7 +183,11 @@ function format(name: string, r: R): BrowserOut {
     case "browser_screenshot": return { content: join(`Ảnh chụp ${r.url} — "${q(r.title, 100)}"`, notes(r)), is_error: false, image: String(r.image ?? ""), summary: q(r.title || r.url, 80) };
     case "browser_tabs": {
       const tabs = (r.tabs as { i: number; id: string; title: string; url: string; active: boolean }[] | undefined) ?? [];
-      return { content: join(page(r), "Các tab:", ...tabs.map((t) => `${t.active ? "▶" : " "} ${t.i}. ${q(t.title || "(chưa có tiêu đề)", 80)} — ${t.url} (id ${t.id})`)), is_error: false, summary: `${tabs.length} tab` };
+      const list = tabs.map((t) =>
+        `${t.active ? "▶" : " "} ${t.i}. ${q(t.title || "(chưa có tiêu đề)", 80)} — ${t.url} (id ${t.id})`);
+      // Mở tab mới kèm địa chỉ: trang không mở được, hay địa chỉ là tệp tải về, thì nói như browser_navigate.
+      return { content: join(err, notes(r), page(r), "Các tab:", ...list), is_error: !!err,
+        summary: err ? q(err, 80) : `${tabs.length} tab` };
     }
     case "browser_eval": return { content: join(String(r.value ?? "null"), notes(r)), is_error: false, summary: q(r.value, 80) };
     case "browser_downloads": {
@@ -208,7 +213,8 @@ function format(name: string, r: R): BrowserOut {
     }
     default: {
       if (err) return { content: join(err, page(r)), is_error: true, summary: q(err, 80) };
-      const head = name === "browser_navigate" ? `Đã mở trang.` : name === "browser_select" ? `Đã đặt giá trị${r.value !== undefined ? `: ${q(r.value, 80)}` : ""}.` : name === "browser_upload" ? `Đã chọn tệp: ${((r.uploaded as string[]) ?? []).join(", ")}.` : r.timeout ? "" : "Xong.";
+      const head = r.saved ? `Đã tải tệp về: ${q(r.saved, 120)}.`
+        : name === "browser_navigate" ? `Đã mở trang.` : name === "browser_select" ? `Đã đặt giá trị${r.value !== undefined ? `: ${q(r.value, 80)}` : ""}.` : name === "browser_upload" ? `Đã chọn tệp: ${((r.uploaded as string[]) ?? []).join(", ")}.` : r.timeout ? "" : "Xong.";
       const scroll = r.scroll ? `Vị trí cuộn: ${r.scroll}` : "";
       return { content: join(head, notes(r), scroll, page(r), name === "browser_navigate" || name === "browser_click" ? "Dùng browser_read để xem trang và lấy ref." : ""), is_error: false, summary: q(r.title || r.url, 80) };
     }
@@ -227,10 +233,30 @@ export type ChatFile = { name: string; mime: string; data: Buffer };
 // không thấy; gặp trang đăng nhập ở lần xem kế tiếp thì coi là do model mở và đóng trang đó (không phải trang người dùng tự mở đầu lượt).
 // surface: đoạn chat ở web, ở Synchro Desktop, hay việc tự động (task): tiện ích Chrome làm mỗi bên trên tab riêng.
 export type BrowserCtx = {
-  def?: BrowserTarget; target?: BrowserTarget; used?: boolean; synchro?: boolean; user?: boolean; turn?: string;
+  def?: BrowserTarget; target?: BrowserTarget; synchro?: boolean; user?: boolean; turn?: string;
   scope?: string; cookies?: "keep" | "until-stop" | "session"; files?: () => Promise<ChatFile[]>; signin?: string;
   pageKnown?: boolean; moved?: boolean; surface?: Lane;
+  /** Lượt này đã gửi việc tới Chrome của người dùng: hết lượt phải trả lại, kể cả khi sau đó đổi trình duyệt. */
+  chrome?: boolean;
+  /** Tín hiệu và lệnh dừng của lượt Code (lượt chat lấy ở ngữ cảnh lượt đang chạy, server/runs/live.ts). */
+  signal?: AbortSignal; cancel?: () => void;
+  /** Tỉ lệ của ảnh chụp Chrome gần nhất so với trang (cửa sổ rất rộng thì ảnh được thu nhỏ); chưa chụp là 1. */
+  shot?: number;
 };
+
+/** Tọa độ model đọc trên ảnh chụp → điểm trên trang: bấm, rê, cuộn, hai đầu kéo thả, từng bước trong lô. */
+function onPage(a: R, k: number): R {
+  const out = { ...a };
+  for (const p of ["x", "y", "to_x", "to_y"]) {
+    const n = out[p] == null || out[p] === "" ? NaN : Number(out[p]);
+    if (Number.isFinite(n)) out[p] = Math.round(n / k);
+  }
+  for (const p of ["from", "to"]) if (out[p] && typeof out[p] === "object") out[p] = onPage(out[p] as R, k);
+  if (Array.isArray(out.actions)) {
+    out.actions = out.actions.map((x) => (x && typeof x === "object" ? onPage(x as R, k) : x));
+  }
+  return out;
+}
 
 /** Tệp của đoạn chat cho browser_upload: tệp người dùng đính kèm (ảnh, PDF giữ nguyên trong tin nhắn; tệp khác lấy bản gốc theo id trong <file … id>)
  *  và tệp Synchro tạo ra (outs của lượt, liên kết /api/outputs/… trong các câu trả lời trước). Tệp mới hơn đứng trước khi trùng tên. */
@@ -343,7 +369,7 @@ const PAUSE_MAX = 15 * 60_000;
 export async function runBrowserTool(u: string, name: string, input: R, ctx?: BrowserCtx): Promise<BrowserOut> {
   const action = name.slice("browser_".length);
   const target = browserTargetOf(input, ctx);
-  if (ctx) { ctx.target = target; ctx.used = true; }
+  if (ctx) ctx.target = target;
   const args = { ...input };
   delete args.browser;
   // Đọc lại lựa chọn bật / tắt trước mỗi thao tác, không giữ từ đầu lượt: tắt giữa chừng là thao tác kế tiếp thôi ngay.
@@ -394,26 +420,50 @@ export async function runBrowserTool(u: string, name: string, input: R, ctx?: Br
   if (action === "batch" && Array.isArray(args.actions)) for (const x of args.actions as R[]) if (x?.action === "upload" && x.file != null) { const e = await attachFiles(x, ctx); if (e) return { content: e, is_error: true, summary: "Không thấy tệp" }; }
   if (bad) return { content: bad, is_error: true, summary: "Không thấy tệp" };
   const ms = action === "batch" ? 240_000 : 90_000;
-  // Mỗi lượt một mã: người dùng bấm Dừng trong Chrome thì tiện ích từ chối mọi thao tác còn lại của đúng lượt đó.
-  const turn = ctx ? (ctx.turn ??= currentRun() ?? crypto.randomUUID()) : currentRun() ?? crypto.randomUUID();
+  // Mỗi lần một model nhận việc là một mã: người dùng bấm Dừng trong Chrome thì tiện ích từ chối mọi thao tác còn lại
+  // của mã đó. Không lấy mã của lượt chat: lượt đổi model giữa chừng hay có nhiều model cùng làm, model này xong (trả
+  // Chrome) thì không được cắt việc của model kia.
+  const turn = ctx ? (ctx.turn ??= crypto.randomUUID()) : crypto.randomUUID();
+  // Người dùng bấm Dừng ở khung chat: báo tiện ích thôi ngay thao tác đang chạy của lượt này. Chỉ thôi chờ kết quả thì
+  // một lô 40 bước vẫn bấm tiếp trong Chrome của họ sau khi khung chat đã ghi "Đã dừng".
+  const quit = target === "user" ? ctx?.signal ?? turnSignal() : undefined;
+  const stoppedNow: BrowserOut = { content: "Người dùng đã dừng.", is_error: true, summary: "Đã dừng" };
+  if (quit?.aborted) return stoppedNow;
+  const halt = () => chromeTurn(u, "stop", ctx?.surface, turn);
+  quit?.addEventListener("abort", halt, { once: true });
+  if (target === "user" && ctx) ctx.chrome = true;
   try {
     // Người dùng bấm Tạm dừng trên Chrome: tiện ích giữ thao tác tối đa 60 giây rồi trả { paused } (thao tác chưa chạy) — hỏi lại,
     // tối đa 15 phút; quá thì báo model.
     const t0 = Date.now();
+    // Chỉ Chrome của người dùng: trình duyệt của Synchro không rộng quá 2560 px (workspace/browser-core.mjs) nên ảnh
+    // chụp của nó luôn đúng cỡ trang.
+    const sent = target === "user" && ctx?.shot && ctx.shot !== 1 ? onPage(args, ctx.shot) : args;
     const mine = () => wsAgent<R>("/ext", {
-      u, op: "call", a: { ...args, action }, turn, timeout: ms - 5_000,
+      u, op: "call", a: { ...sent, action }, turn, timeout: ms - 5_000,
       ...(ctx?.surface ? { s: ctx.surface } : {}),
     }, ms);
     let r = target === "user"
       ? await mine()
       : await wsAgent<R>("/browser", { ...args, u, action, ...(ctx?.scope ? { scope: ctx.scope } : {}), ...(ctx?.cookies ? { cookies: ctx.cookies } : {}) }, ms);
-    while (target === "user" && r?.paused === true && Date.now() - t0 < PAUSE_MAX) {
+    // ctx.chrome đã tắt: Chrome được trả lại trong lúc chờ (model này hỏng), không hỏi thay cho nó nữa.
+    while (target === "user" && r?.paused === true && !quit?.aborted && ctx?.chrome !== false
+      && Date.now() - t0 < PAUSE_MAX) {
       const now = off();
       if (now) return now;
       r = await mine();
     }
     if (r?.paused === true) return { content: "Người dùng đã tạm dừng Synchro trên Chrome hơn 15 phút nên thao tác này chưa chạy. Hỏi người dùng có muốn làm tiếp không.", is_error: true, summary: "Đang tạm dừng trên Chrome" };
     if (name === "browser_downloads" && typeof r.data === "string") return await downloaded(r, u);
+    if (target === "user" && ctx && action === "screenshot" && typeof r.image === "string") {
+      const f = await fitShot(r.image);
+      ctx.shot = f.k;
+      if (f.k !== 1) {
+        const note = `Trang rộng ${f.page} px, ảnh thu nhỏ còn ${f.size}: x, y vẫn lấy theo ảnh, Synchro tự đổi ra vị trí `
+          + "thật.";
+        r = { ...r, image: f.data, note: [r.note, note].filter(Boolean).join(" ") };
+      }
+    }
     if (target === "synchro") {
       const at = pageOf(r), svc = signInService(at);
       const moved = !!ctx?.moved;
@@ -433,6 +483,7 @@ export async function runBrowserTool(u: string, name: string, input: R, ctx?: Br
     }
     return { ...format(name, r), url: typeof r.url === "string" ? r.url : undefined };
   } catch (e) {
+    if (quit?.aborted) return stoppedNow;
     const m = (e as Error).message || String(e);
     const st = e instanceof AuthError ? e.status : 0;
     if (target === "user" && st === 409) return { content: NOT_LINKED, is_error: true, summary: "Chrome chưa kết nối" };
@@ -443,18 +494,25 @@ export async function runBrowserTool(u: string, name: string, input: R, ctx?: Br
     if (target === "user" && st === 499) {
       const run = currentRun();
       if (run) cancelRun(run, u);
+      else ctx?.cancel?.();
       return { content: "Người dùng đã bấm Dừng trong Chrome. Dừng mọi việc trên trình duyệt, không thử lại; hỏi người dùng muốn làm tiếp thế nào.", is_error: true, summary: "Đã dừng" };
     }
     // Lỗi thường gặp (trang đổi, phần tử bị che, mạng chậm): nhắc model tự thử cách khác thay vì dừng lại hỏi người dùng.
     return { content: `Lỗi trình duyệt${target === "user" ? " (Chrome của người dùng)" : ""}: ${m}\nTự thử cách khác trước khi báo không làm được: đọc lại trang (browser_read) lấy ref mới, tìm bằng browser_find, cuộn tới phần tử, đóng hộp đang che, dùng phím, hoặc bấm theo tọa độ trên ảnh chụp.`, is_error: true, summary: q(m, 80) };
-  }
+  } finally { quit?.removeEventListener("abort", halt); }
 }
+
+/** Báo tiện ích về đúng một lượt: "stop" thôi ngay thao tác đang chạy, "release" lượt đã xong. */
+const chromeTurn = (u: string, op: "stop" | "release", s?: Lane, turn?: string) => {
+  wsAgent("/ext", { u, op, ...(s ? { s, ...(turn ? { turn } : {}) } : {}) }, 8_000).catch((e) => {
+    // Tiện ích tự gỡ dải điều khiển sau hai phút rảnh, nên không báo được thì lượt vẫn kết thúc bình thường.
+    console.warn(`[browser] báo tiện ích (${op}):`, (e as Error).message);
+  });
+};
 
 /** Hết lượt: Synchro thôi điều khiển Chrome của người dùng (gỡ dải "Synchro đang điều khiển", ngắt chrome.debugger). */
 export function releaseBrowser(u: string, ctx?: BrowserCtx) {
-  if (!ctx?.used || ctx.target !== "user") return;
-  const lane = ctx.surface ? { s: ctx.surface, ...(ctx.turn ? { turn: ctx.turn } : {}) } : {};
-  wsAgent("/ext", { u, op: "release", ...lane }, 8_000).catch(() => {
-    // Không báo được thì thôi: tiện ích tự gỡ dải điều khiển sau hai phút rảnh.
-  });
+  if (!ctx?.chrome) return;
+  ctx.chrome = false;
+  chromeTurn(u, "release", ctx.surface, ctx.turn);
 }

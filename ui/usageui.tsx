@@ -25,8 +25,13 @@ const LIMIT_DESC: Record<Limit["key"], string> = {
   weekly: "Đặt lại vào cùng giờ mỗi tuần.",
   daily: "Đặt lại lúc 0 giờ UTC. Chỉ tính các lượt chạy bằng khóa API.",
 };
+// Giá của yêu cầu dài (server/usage.ts Price.long). Mốc "trên 100.000" của hãng lưu là 100.001 nên làm tròn khi hiện.
+type Long = { from: number; in: number; out: number; cache: number };
+const longFrom = (l: Long) => (Math.floor(l.from / 1000) * 1000).toLocaleString(locale());
+const longPrice = (l?: Long) => l
+  ? ` · ${tf("yêu cầu dài từ {from} token: ${in} / ${out}", { from: longFrom(l), in: l.in, out: l.out })}` : "";
 type Details = {
-  byModel: { model: string; calls: number; input: number; output: number; cacheRead: number; cacheWrite: number; cost: number; price: { in: number; out: number; cache: number; src: string } }[];
+  byModel: { model: string; calls: number; input: number; output: number; cacheRead: number; cacheWrite: number; cost: number; price: { in: number; out: number; cache: number; long?: Long; src: string } }[];
   byPlan: { model: string; cli: SubUsage["cli"]; name: string; turns: number; last: number }[];
   byFeature: { feature: string; calls: number; cost: number }[];
   days: { day: number; cost: number; input: number; output: number; calls: Partial<Record<VendorUsage["vendor"] | "other", number>> }[];
@@ -156,7 +161,7 @@ export function UsageSettings({ go }: { go?: (t: string) => void }) {
     const vc = VENDOR_COLOR[vendorKey(m.model)];
     return (
       <div key={m.model} className="us-li">
-        <div className="us-li-t"><b data-notr><i className="us-dot" style={{ background: vc }} /><ModelLogo k={m.model} size={14} className="us-ml" />{modelName(m.model)}</b><span>{tf("Khóa API · {n} lần gọi · vào {in} · ra {out} · ${pin} / ${pout} mỗi 1 triệu token", { n: num(m.calls), in: kTok(m.input + m.cacheRead + m.cacheWrite), out: kTok(m.output), pin: m.price.in, pout: m.price.out })}{m.price.src === "estimate" ? ` ${tr("(giá ước tính)")}` : ""}</span></div>
+        <div className="us-li-t"><b data-notr><i className="us-dot" style={{ background: vc }} /><ModelLogo k={m.model} size={14} className="us-ml" />{modelName(m.model)}</b><span>{tf("Khóa API · {n} lần gọi · vào {in} · ra {out} · ${pin} / ${pout} mỗi 1 triệu token", { n: num(m.calls), in: kTok(m.input + m.cacheRead + m.cacheWrite), out: kTok(m.output), pin: m.price.in, pout: m.price.out })}{longPrice(m.price.long)}{m.price.src === "estimate" ? ` ${tr("(giá ước tính)")}` : ""}</span></div>
         <em>{money(m.cost)}</em>
         <div className="us-li-bar"><i style={{ width: `${(m.cost / top) * 100}%`, background: vc }} /></div>
       </div>
@@ -240,7 +245,8 @@ type AdminData = { apiKeys?: boolean; owner?: boolean;
   config: { session: number | null; weekly: number | null; daily?: number | null; admins: boolean; sharedKey?: boolean; sharedTop?: Tier; prices: Record<string, { in: number; out: number; cache: number }> };
   users: { id: string; email: string; name: string; admin: boolean; override: Override; limits: Limit[]; month: { cost: number; input: number; output: number };
     effective: { session: number | null; weekly: number | null; daily?: number | null }; shared?: { shared: boolean; top: Tier } | null }[];
-  prices: { model: string; in: number; out: number; cache: number; src: "official" | "estimate" | "custom" }[];
+  prices: { model: string; in: number; out: number; cache: number; long?: Long;
+    src: "official" | "estimate" | "custom" }[];
 };
 async function adm(method: string, body?: unknown): Promise<AdminData> {
   const r = await apiFetch("/api/admin/usage", { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -333,9 +339,13 @@ export function UsageAdmin({ say, Toggle }: { say: (m: string) => void; Toggle: 
           <div className="us-pr h"><span>Model</span><span>Input</span><span>Output</span><span>Cache read</span><span /></div>
           {pgPr.items.map((p) => (
             <div key={p.model} className="us-pr">
-              <span data-notr><ModelLogo k={p.model} size={14} className="us-ml" />{modelName(p.model)} <i className={`us-src ${p.src}`}>{p.src === "official" ? "Official" : p.src === "custom" ? "Custom" : "Estimate"}</i></span>
+              <span data-notr><ModelLogo k={p.model} size={14} className="us-ml" />{modelName(p.model)} <i className={`us-src ${p.src}`}>{tr(p.src === "official" ? "Official" : p.src === "custom" ? "Custom" : "Estimate")}</i></span>
               {(["in", "out", "cache"] as const).map((k) => <Money key={k} disabled={!owner} label={{ in: "Input", out: "Output", cache: "Cache read" }[k]} value={p[k]} placeholder="" onSave={(v) => v !== null && patch({ config: { prices: { [p.model]: { in: p.in, out: p.out, cache: p.cache, [k]: v } } } }, "Price saved")} />)}
               {p.src === "custom" && owner ? <button className="icon-btn" aria-label="Reset price" data-tip="Reset price" onClick={() => patch({ config: { prices: { [p.model]: null } } }, "Price reset")}><I.Retry size={14} /></button> : <span />}
+              {p.long && <span className="us-long" data-notr>
+                {tf("Prompts from {from} tokens: ${in} input, ${out} output, ${cache} cache read", {
+                  from: longFrom(p.long), in: p.long.in, out: p.long.out, cache: p.long.cache })}
+              </span>}
             </div>
           ))}
         </div>

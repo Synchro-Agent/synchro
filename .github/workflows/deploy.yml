@@ -17,10 +17,10 @@ jobs:
       group: verify-${{ github.ref_name }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
-    # 30 phút không đủ: lần chạy ngày 1/11 bị cắt ở 30 phút 28 giây (blueprint H2.6). Build CI + build bản giả lập + bộ API ≈ 35–45 phút
-    # trên máy 2 nhân của GitHub. Bộ giao diện (60–90 phút) KHÔNG nằm ở đây mà ở ui-qa.yml, không chặn deploy (xem chú thích trong tệp đó).
-    # Phút Actions (repo riêng tư, gói Free 2.000 phút / tháng): ≈ 40 phút mỗi lần đẩy → khoảng 40 lần đẩy main / staging mỗi tháng.
-    timeout-minutes: 60
+    # Bộ API chạy hai hàng song song (tests/run-all.mjs): cả job ≈ 40–45 phút trên máy 2 nhân của GitHub. Trần để dư, vì chạm
+    # trần là mất trắng cả lượt (đã xảy ra ở 30 phút ngày 1/11 và 60 phút ngày 23/12). Bộ giao diện nằm ở ui-qa.yml, không chặn deploy.
+    # Phút Actions (repo riêng tư, gói Free 2.000 phút / tháng): mỗi bản lên web tốn hai lượt, ở Pull Request và ở main.
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
 

@@ -4,6 +4,8 @@ import "server-only";
 import { cleanPath, exec, fsop, WORK } from "./workspace";
 import { runSkillTool, skillTools } from "./skillruntime";
 import type { Skill } from "./skillstore";
+import { classify } from "./ai/errors";
+import type { Refused } from "./modelreg";
 import {
   type ABlock, anthropicCall, browserEdits, compatBody, compatImages, compatRetry, CONTEXT_BETA, effortParams, HttpErr,
   respInput, respParse, respTools, serverEdits,
@@ -190,7 +192,10 @@ type Step = {
   text: string; calls: Call[]; assistant: unknown; usage?: { input: number; output: number }; think?: string; cut?: string;
 };
 export type Adapter = { step: (msgs: unknown[], last: boolean) => Promise<Step>; results: (calls: Call[], res: Out[]) => unknown[] };
-export class ModelError extends Error { constructor(public status: number, m: string) { super(m); } }
+/** gone: hãng không còn model này (bên gọi chạy lại bằng model thay nó). */
+export class ModelError extends Error {
+  constructor(public status: number, m: string, public gone = classify(m, status) === "model") { super(m); }
+}
 
 const OLD_SHOT = { type: "text", text: "[ảnh cũ đã lược bỏ]" };
 type Blk = { type: string; content?: unknown };
@@ -233,7 +238,7 @@ export function anthropicAgent(o: AnthropicIn): Adapter {
         ...(edits ? { context_management: browserEdits(own) } : {}),
       }, o.signal, undefined, undefined, edits ? [CONTEXT_BETA] : []).catch((e: Error) => {
         // Nơi gọi (route, việc tự động) đọc mã lỗi của hãng qua ModelError.
-        throw e instanceof HttpErr ? new ModelError(e.status, e.message) : e;
+        throw e instanceof HttpErr ? new ModelError(e.status, e.message, e.info.kind === "modelGone") : e;
       });
       const blocks: ABlock[] = j.content ?? [], u = j.usage, end = blocks[blocks.length - 1];
       return {
@@ -508,9 +513,15 @@ công cụ skill) nằm trong máy chủ MCP "synchro"${PLAN_NAMES[cli] ?? ""}. 
 Máy bạn đang chạy chỉ là chỗ trung gian (không có mã nguồn, không ghi được): không dùng công cụ sẵn có của bạn để đọc \
 hay sửa tệp.${cli === "agy" ? AGY_PLAN_NOTE : ""}
 </synchro_tools>`;
-/** Gói từ chối vì không gồm agent viết code / model này, trước khi làm gì: bên gọi chạy lại lượt bằng model thường. */
+/**
+ * Gói từ chối vì không gồm agent viết code / model này, trước khi làm gì: bên gọi chạy lại lượt bằng model thường.
+ * said: riêng model này bị từ chối vì sao (gói không gồm nó, hãng không còn nó, CLI quá cũ): gói vẫn có thể có model
+ * thay nó.
+ */
 export class PlanRefused extends Error {
-  constructor(message: string, public scope: "model" | "agent") { super(message); }
+  constructor(message: string, public scope: "model" | "agent", public said: Refused = "plan") {
+    super(message);
+  }
 }
 export async function runPlanAgent(o: {
   user: UserRow; model: string; effort?: string; conv: string; system: string; messages: { role: string; content: unknown }[];
@@ -598,12 +609,15 @@ export async function runPlanAgent(o: {
     const j = r.json as J;
     if (r.status === 200 && j.denied?.length && !n && (!String(j.text ?? "").trim() || stalled(String(j.text))))
       throw new Error(deniedError(j.denied));
-    const refused = (r.json as { notInPlan?: string; scope?: "model" | "agent" });
+    const refused = r.json as {
+      notInPlan?: string; modelGone?: boolean; cliBehind?: boolean; scope?: "model" | "agent";
+    };
     // Chỉ chạy lại bằng model thường khi gói chưa làm gì: chưa gọi công cụ nào (n), chưa viết chữ nào. Đã chạy công cụ
     // thì chạy lại sẽ lặp việc đó (ghi tệp, chạy lệnh) nên báo lỗi như thường.
     const said = pending.trim() || String(j.text ?? "").trim();
-    if (r.status !== 200 && refused.notInPlan && !n && !said) {
-      throw new PlanRefused(j.error ?? "", refused.scope ?? "agent");
+    if (r.status !== 200 && (refused.notInPlan || refused.modelGone) && !n && !said) {
+      const said = refused.cliBehind ? "cli" : refused.modelGone ? "gone" : "plan";
+      throw new PlanRefused(j.error ?? "", refused.scope ?? "agent", said);
     }
     if (r.status !== 200) throw new Error(j.error ?? "Gói subscription báo lỗi.");
     if (!pending.trim() && j.text) pending = j.text;

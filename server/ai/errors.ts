@@ -1,11 +1,11 @@
 // Phân loại lỗi của engine: quota (hết hạn mức thật của gói), rate (giới hạn tốc độ / quá tải ngắn hạn, chờ chút là hết),
 // auth (chưa đăng nhập, phiên hết hạn, 401/403), plan (gói không gồm agent / model này: hãng từ chối trước khi chạy,
-// không tốn hạn mức), refusal (hãng từ chối nội dung của yêu cầu; đăng nhập và gói vẫn tốt), other. Engine chuyển sang
-// khóa API dự phòng khi gặp quota; gặp auth thì báo người dùng đăng nhập lại.
+// không tốn hạn mức), model (hãng không còn model này, hay bản CLI quá cũ so với nó), refusal (hãng từ chối nội dung
+// của yêu cầu; đăng nhập và gói vẫn tốt), other. Engine chuyển sang khóa API dự phòng khi gặp quota; gặp auth thì báo người dùng đăng nhập lại.
 // Giới hạn tốc độ không được coi là hết gói: "rate limit" thoáng qua từng khóa cả gói 30 phút và báo sai "Gói của bạn đã hết hạn mức".
 
 import "server-only";
-export type ErrKind = "quota" | "rate" | "auth" | "plan" | "refusal" | "other";
+export type ErrKind = "quota" | "rate" | "auth" | "plan" | "model" | "refusal" | "other";
 
 const QUOTA = /usage[ _-]?limit|quota|resource[ _-]?exhausted|(hit|reached) your ([\w-]+ ){0,3}limit|weekly limit|subscription_sharing_usage_limit|credit balance (is )?too low|insufficient[ _-]?(quota|balance)|out of credits?/i;
 // Giới hạn chi tiêu của gói (Grok trả HTTP 403 với chữ này): là hết hạn mức, không phải mất đăng nhập. Xét trước mã 401 / 403: từng khiến Grok biến khỏi Tự động và người dùng bị bảo đăng nhập lại.
@@ -99,11 +99,40 @@ export function retryAfterMs(message: string): number | null {
   return ms || null;
 }
 
+// Hãng nói model không tồn tại (nữa): câu của API Anthropic, OpenAI, xAI, Gemini, DeepSeek và của bốn CLI. Chỉ nhận câu
+// nêu chính model: "not_found_error" trần còn là lỗi của tệp hay phiên.
+const NEWER_CLI = /\bmodel\b[^\n]{0,60}\brequires? a newer version of\b/i;
+// Mã model luôn có số ("Invalid model parameter" không phải); độ dài có trần để chữ dài vô nghĩa không làm chậm.
+const MODEL_ID = String.raw`(?<![\w./:-])[\`'"]?[\w./:-]{0,60}\d[\w./:-]{0,60}[\`'"]?`;
+const MODEL_LOST = String.raw`(?:does not exist|(?:is |was )?not found`
+  + String.raw`|is no longer (?:available|supported|accessible|offered)`
+  // "Đã cũ, sẽ gỡ ngày …" chỉ là lời báo trước: model vẫn chạy.
+  + String.raw`|has been (?:retired|removed|decommissioned|shut ?down|sunset|discontinued)`
+  + String.raw`|has been deprecated(?![^\n]{0,60}\bwill\b)|(?:is|was) deprecated\b[^\n]{0,80}\bno longer\b)`;
+const MODEL_GONE = new RegExp([
+  String.raw`\bmodel_not_found\b|\bmodel not exist\b|issue with the selected model\b|\bunknown model [\`'"]`,
+  String.raw`\b(?:unknown|invalid) model(?: (?:id|name))?:? ${MODEL_ID}(?:[\s.,;]|$)`,
+  String.raw`\bno endpoints found for ${MODEL_ID}|${MODEL_ID} is not a valid model\b|[\`'"] model ${MODEL_LOST}`,
+  String.raw`\bnot_found_error\b[^\n]{0,60}\bmodel: |\bmodel: [\w.:-]+[^\n]{0,80}\bnot_found_error\b`,
+  String.raw`\bmodels?[ /:]{1,2}[\`'"]?[\w.:/-]+[\`'"]? ${MODEL_LOST}`,
+].join("|"), "i");
+/**
+ * Hãng nêu đúng model này trong lời từ chối mà không câu nào ở trên khớp: ghi lại để thêm mẫu, vì người dùng vừa phải
+ * thấy thẻ lỗi thay vì được chuyển model. Chỉ ghi câu của hãng, đã che khóa.
+ */
+export function noteOddRefusal(message: string, model: string | undefined) {
+  if (!model || model.length < 4 || !message.toLowerCase().includes(model.toLowerCase())) return;
+  console.warn(`[models] hãng từ chối ${model} bằng câu chưa nhận ra: ${redact(message).slice(0, 200)}`);
+}
+/** Bản CLI đang cài quá cũ để chạy model này: model vẫn sống, cập nhật CLI là chạy được. */
+export const needsNewerCli = (m: string) => NEWER_CLI.test(m);
+
 export function classify(message: string, status?: number | null): ErrKind {
   if (PLAN_SPENT.test(message)) return "quota";
   const limit = QUOTA.test(message) || RATE.test(message) || LIMIT_HIT.test(message);
   if (notInPlan(message) && !limit) return "plan";
   if (refused(message)) return "refusal";
+  if (!limit && (MODEL_GONE.test(message) || needsNewerCli(message))) return "model";
   if (status === 401 || status === 403) return "auth";
   const wait = retryAfterMs(message);
   if (wait !== null && wait <= SHORT_WAIT && (QUOTA.test(message) || RATE.test(message) || LIMIT_HIT.test(message) || status === 429 || status === 529)) return "rate";
@@ -135,6 +164,10 @@ export function friendlyError(message: string, name: string): string | null {
       + "Hãy chọn model khác hoặc viết lại yêu cầu.";
   }
   if (/prompt is too long|context[ _-]?length|maximum context|too many tokens|input is too long|exceeds? [^\n]{0,40}context/i.test(message)) return "Đoạn chat đã quá dài với model này. Hãy nén đoạn chat, mở đoạn chat mới hoặc chọn model có ngữ cảnh lớn hơn.";
+  if (needsNewerCli(message)) {
+    return `Model này cần bản CLI ${name} mới hơn bản đang cài. Synchro sẽ tự cập nhật CLI, trong lúc chờ `
+      + "hãy chọn model khác.";
+  }
   if (/(unknown|invalid|unsupported) model|model[^\n]{0,40}(not found|not available|not supported|does not exist)|not_found_error/i.test(message)) return `Gói ${name} hiện không có model này. Hãy chọn model khác.`;
   if (NETWORK.test(message)) return `Mất kết nối tới ${name}. Hãy thử lại sau ít phút.`;
   if (VENDOR_DOWN.test(message))

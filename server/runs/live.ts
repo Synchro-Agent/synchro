@@ -13,6 +13,8 @@ export type Live = { store: "sqlite"; at?: number; s: number; text: string; ctl:
   // Tin nhắn thêm đã đưa cho model trong lượt (takenInbox).
   taken?: string[];
   tools?: number; toolsTaken?: number; toolWaiters?: (() => void)[];
+  // Lần ghi gần nhất của chữ đang viết xuống đĩa (keepPartials).
+  kept?: { at: number; s: number; n: number };
   // Lọc dòng ghi chú "Đã áp dụng …" kiểu cũ ngay trên luồng trực tiếp của lượt chat: raw = chữ thô model đã viết ở bước này; applied = đã gặp từ khóa
   // ("áp dụng" / "applied") nên bắt đầu lọc; text giữ bản đã lọc (đúng cái liveNow/liveText trả về). kind = loại lượt (chỉ chat mới lọc).
   kind?: string; raw?: string; applied?: boolean };

@@ -10,12 +10,13 @@
 // - Chọn kết nối: kết nối lượt này đã dùng → kết nối của đúng nơi đang chat → kết nối nào khác của cùng tài khoản (dùng
 //   chung, không bắt người dùng ghép nối lại). not: các nơi không được mượn, chỉ máy chủ Next bản trước còn gửi.
 // Giao thức trên WebSocket (JSON):
-//   máy chủ → tiện ích: { t: "call", id, a, turn, s } · { t: "stop", s } · { t: "release", s, turn } · { t: "bye",
+//   máy chủ → tiện ích: { t: "call", id, a, turn, s } · { t: "stop", s, turn? } · { t: "release", s, turn } · { t: "bye",
 //   reason } tiện ích → máy chủ: { t: "hello", name, browser, version, ext, scope, lanes } · { t: "status", s, … }
 //                       { t: "res", id, r } hoặc { t: "res", id, error, status } · { t: "act", s, kind, label } (đang
 //                       làm gì)
 //                       { t: "stopped", s } (người dùng bấm Dừng trong Chrome) · { t: "ka" } (giữ kết nối)
-//   lanes: tiện ích biết tách làn. Bản cũ không gửi lanes và s: mọi việc của nó tính cho làn của lệnh gần nhất.
+//   lanes: tiện ích biết tách làn (1), dừng đúng một lượt (2). Bản cũ không gửi lanes và s: mọi việc của nó tính cho
+//   làn của lệnh gần nhất.
 // Tiện ích mất kết nối giữa chừng (Chrome tắt service worker của tiện ích, mạng chập chờn): thao tác đang chờ báo lỗi
 // rõ để model kiểm tra lại trang; thao tác mới trong lúc đó đợi tiện ích nối lại (tối đa RECONNECT_MS) thay vì báo
 // "chưa kết nối".
@@ -28,22 +29,32 @@ const RECONNECT_MS = 40_000, RECENT_MS = 3 * 60_000;
 // kia. Hai kết nối cùng rớt khi service worker ngủ, không đợi thì lượt nhảy qua nhảy lại tùy cái nào nối lại trước; và
 // hai kết nối có thể ở hai máy, mượn vội là mở trang trên Chrome của máy kia.
 const STICKY_WAIT_MS = 5_000, STICKY_MS = 10 * 60_000;
+// Tiện ích báo { t: "ka" } mỗi 20 giây. Im lâu hơn chừng này là máy đã ngủ hay mất mạng mà cổng chưa kịp đóng: coi như
+// đã rớt. Để nguyên thì thao tác chờ hết giờ mới biết, còn giao diện vẫn ghi "Đã kết nối".
+const SILENT_MS = 65_000;
 const LANES = new Set(["web", "desktop", "task"]);
 const laneOf = (v) => (LANES.has(v) ? v : "");
 const surfaceOf = (v) => (v === "desktop" ? "desktop" : "web");
 const byUser = () => new BrowserError(STOPPED, "Người dùng đã bấm Dừng trong Chrome.");
 const bySynchro = () => new BrowserError(STOPPED, "Đã dừng theo yêu cầu từ Synchro.");
+const byEnd = () => new BrowserError(410, "Lượt giao thao tác này đã kết thúc.");
 const LOST = "Tiện ích Synchro trong Chrome vừa mất kết nối giữa chừng (Chrome tạm tắt tiện ích hoặc mạng chập chờn), "
   + "thao tác này có thể đã xong hoặc chưa. Synchro tự nối lại: đọc lại trang (browser_read hoặc browser_screenshot) "
   + "rồi làm tiếp từ chỗ đang dở.";
 
-export function createRelay({ log = () => {}, stickyWait = STICKY_WAIT_MS } = {}) {
+export function createRelay({ log = () => {}, stickyWait = STICKY_WAIT_MS, silent = SILENT_MS } = {}) {
   const users = new Map(); // u -> Map<d, conn>
-  const gone = new Map(); // u -> Map<d, { at, s }>: kết nối vừa mất, có thể sắp nối lại
+  const gone = new Map(); // u -> Map<d, { at, s, c }>: kết nối vừa mất, có thể sắp nối lại
   const waiting = new Map(); // u -> Set<{ s, test, done, stop }>: thao tác đang đợi một kết nối nối lại
   const sticky = new Map(); // "u|s|turn" -> { d, at }: kết nối lượt này đang dùng
   let seq = 0;
-  const conns = (u) => [...(users.get(u)?.values() ?? [])];
+  // Kết nối im quá lâu: bỏ ngay ở đây, sự kiện close của một cổng đã chết có khi nửa phút sau mới tới.
+  function sweep(u) {
+    for (const c of users.get(u)?.values() ?? []) if (Date.now() - c.seen > silent) lose(c, c.seen, 4002, "silent");
+  }
+  const conns = (u) => { sweep(u); return [...(users.get(u)?.values() ?? [])]; };
+  // Lô nhiều bước chờ tới bốn phút: máy ngủ giữa chừng thì báo gián đoạn sớm, không đợi có lệnh mới.
+  setInterval(() => { for (const u of [...users.keys()]) sweep(u); }, Math.min(silent, 15_000)).unref?.();
   const newest = (list) => [...list].sort((a, b) => b.at - a.at || b.n - a.n)[0] ?? null;
   const send = (c, o) => {
     // Kết nối vừa đóng giữa lúc gửi: sự kiện close báo lỗi cho mọi thao tác đang chờ của nó.
@@ -69,38 +80,51 @@ export function createRelay({ log = () => {}, stickyWait = STICKY_WAIT_MS } = {}
     return list.find((c) => c.d === held?.d) ?? newest(list.filter((c) => c.s === want.s)) ?? newest(list);
   }
 
+  /** Bỏ kết nối c: thao tác đang chờ báo gián đoạn. at: lúc còn thấy nó lần cuối. */
+  function lose(c, at, code, why) {
+    const map = users.get(c.u);
+    if (map?.get(c.d) === c) {
+      map.delete(c.d);
+      // Thiết bị bị gỡ thì không bao giờ nối lại: đừng để thao tác sau đợi nó.
+      if (!c.kicked) {
+        if (!gone.has(c.u)) gone.set(c.u, new Map());
+        gone.get(c.u).set(c.d, { at, s: c.s, c });
+      }
+      if (!map.size) users.delete(c.u);
+    }
+    reject(c, () => true, () => new BrowserError(503, LOST));
+    if (code) c.ws.close(code, why);
+  }
+
   function attach(ws, u, d, { s = "web" } = {}) {
     if (!users.has(u)) users.set(u, new Map());
     const map = users.get(u);
     const old = map.get(d);
-    if (old) { send(old, { t: "bye", reason: "replaced" }); old.ws.close(4000, "replaced"); }
+    // Nối lại sau khi máy ngủ: thao tác gửi vào cổng cũ không bao giờ có kết quả, báo ngay để model đọc lại trang.
+    if (old) {
+      send(old, { t: "bye", reason: "replaced" });
+      reject(old, () => true, () => new BrowserError(503, LOST));
+      old.ws.close(4000, "replaced");
+    }
     const c = {
       ws, u, d, s: surfaceOf(s), n: ++seq, at: Date.now(), seen: Date.now(), hello: {}, status: {}, last: null,
       lane: {}, lastCall: null, pending: new Map(),
+      owed: [], // Dừng / hết lượt đã gửi mà tiện ích chưa lên tiếng lại: có thể đã rơi vào cổng chết
     };
     map.set(d, c);
+    // Trước mọi thao tác đang đợi: người dùng đã bấm Dừng lúc Chrome mất mạng thì việc cũ phải thôi trước đã.
+    for (const m of (old ?? gone.get(u)?.get(d)?.c)?.owed ?? []) send(c, m);
     gone.get(u)?.delete(d);
     for (const w of [...(waiting.get(u) ?? [])]) if (w.test(c)) w.done(true);
     ws.on("message", (m) => {
       c.seen = Date.now();
+      c.owed.length = 0;
       let j;
       // Tin không phải JSON: không phải tiện ích của Synchro gửi, bỏ qua.
       try { j = JSON.parse(m.toString()); } catch { return; }
       onMessage(c, j);
     });
-    ws.on("close", () => {
-      if (map.get(d) === c) {
-        map.delete(d);
-        // Thiết bị bị gỡ thì không bao giờ nối lại: đừng để thao tác sau đợi nó.
-        if (!c.kicked) {
-          if (!gone.has(u)) gone.set(u, new Map());
-          gone.get(u).set(d, { at: Date.now(), s: c.s });
-        }
-      }
-      if (!map.size && users.get(u) === map) users.delete(u);
-      for (const p of c.pending.values()) p.no(new BrowserError(503, LOST));
-      c.pending.clear();
-    });
+    ws.on("close", () => lose(c, Date.now()));
     // Sự kiện close luôn tới sau error và làm hết phần dọn dẹp.
     ws.on("error", (e) => log(`kết nối tiện ích của ${u} lỗi: ${e?.message ?? e}`));
     log(`tiện ích Chrome của ${u} đã kết nối (${d}, ${c.s})`);
@@ -116,7 +140,7 @@ export function createRelay({ log = () => {}, stickyWait = STICKY_WAIT_MS } = {}
           name: String(j.name ?? "").slice(0, 80), browser: String(j.browser ?? "").slice(0, 40),
           version: String(j.version ?? "").slice(0, 40), ext: String(j.ext ?? "").slice(0, 20),
         };
-        c.lanes = Number(j.lanes) >= 1;
+        c.lanes = Number(j.lanes) >= 1; c.oneTurn = Number(j.lanes) >= 2;
         c.status = { ...c.status, scope: j.scope === "group" ? "group" : "all" };
         break;
       case "status": {
@@ -179,11 +203,11 @@ export function createRelay({ log = () => {}, stickyWait = STICKY_WAIT_MS } = {}
 
   // Đợi một kết nối thỏa test nối lại (service worker được Chrome đánh thức, kết nối lại sau vài giây). true: đã có;
   // false: hết giờ. Người dùng bấm Dừng làn này trong lúc đợi thì thôi ngay.
-  const waitFor = (u, s, test, ms) => new Promise((ok, no) => {
+  const waitFor = (u, { s, turn }, test, ms) => new Promise((ok, no) => {
     const set = waiting.get(u) ?? new Set();
     waiting.set(u, set);
     const end = () => { clearTimeout(t); set.delete(w); if (!set.size) waiting.delete(u); };
-    const w = { s, test, done: (v) => { end(); ok(v); }, stop: () => { end(); no(bySynchro()); } };
+    const w = { s, turn, test, done: (v) => { end(); ok(v); }, stop: (e = bySynchro()) => { end(); no(e); } };
     const t = setTimeout(() => w.done(false), ms);
     set.add(w);
   });
@@ -200,11 +224,11 @@ export function createRelay({ log = () => {}, stickyWait = STICKY_WAIT_MS } = {}
     const key = stickyKey(u, want.s, want.turn), held = stuck(key);
     const lost = held && !users.get(u)?.has(held.d) ? gone.get(u)?.get(held.d) : null;
     const wait = Math.min(stickyWait, timeout);
-    if (lost && usable(lost, want)) await waitFor(u, want.s, (c) => c.d === held.d, wait);
-    else if (!held && conns(u).length && ownLost(u, want)) await waitFor(u, want.s, (c) => c.s === want.s, wait);
+    if (lost && usable(lost, want)) await waitFor(u, want, (c) => c.d === held.d, wait);
+    else if (!held && conns(u).length && ownLost(u, want)) await waitFor(u, want, (c) => c.s === want.s, wait);
     let c = pick(u, want);
     if (!c && mayReturn(u, want)
-      && (await waitFor(u, want.s, (x) => usable(x, want), Math.min(RECONNECT_MS, timeout)))) c = pick(u, want);
+      && (await waitFor(u, want, (x) => usable(x, want), Math.min(RECONNECT_MS, timeout)))) c = pick(u, want);
     if (!c) throw new BrowserError(409, "Chrome của người dùng chưa kết nối với Synchro.");
     hold(key, c.d);
     const lane = want.s || c.s, id = ++seq;
@@ -234,24 +258,37 @@ export function createRelay({ log = () => {}, stickyWait = STICKY_WAIT_MS } = {}
   // nó đúng là của làn này, nếu không nút Dừng ở web lại dừng việc đang làm cho Desktop. Riêng Dừng thì bản cũ còn nhận
   // khi nó đang chạy dở thao tác của làn này: thà dừng luôn cả bên kia còn hơn báo "đã dừng" mà Chrome vẫn bị bấm tiếp.
   // Vừa nối lại mà chưa có lệnh nào: việc còn dở trong Chrome có thể là của bất kỳ làn nào, nên vẫn gửi.
-  function toLane(u, o, s, turn = "") {
-    for (const c of conns(u)) {
+  // Kết nối vừa rớt thì ghi lại, nối lại là gửi (attach).
+  function toLane(u, o, s, turn = "", take = () => true) {
+    const now = conns(u);
+    const away = [...(gone.get(u)?.values() ?? [])].filter((g) => Date.now() - g.at <= RECENT_MS).map((g) => g.c);
+    for (const c of [...now, ...away].filter(take)) {
       const mine = !c.lastCall || (c.lastCall.s === s && (!turn || c.lastCall.turn === turn))
         || (o.t === "stop" && [...c.pending.values()].some((p) => p.s === s));
-      if (!s || c.lanes || mine) send(c, { ...o, ...(s ? { s } : {}), ...(turn ? { turn } : {}) });
+      if (s && !c.lanes && !mine) continue;
+      const m = { ...o, ...(s ? { s } : {}), ...(turn ? { turn } : {}) };
+      c.owed.push(m);
+      send(c, m);
     }
   }
   const notify = (u, o) => toLane(u, o, "");
-  function stop(u, s = "") {
-    toLane(u, { t: "stop" }, s);
-    for (const w of [...(waiting.get(u) ?? [])]) if (!s || w.s === s) w.stop();
-    for (const c of conns(u)) reject(c, (p) => !s || p.s === s, bySynchro);
+  // turn: chỉ lượt đó (nút Dừng của một đoạn chat). Tiện ích trước bản 1.2 không đọc turn mà dừng cả làn, nên khi làn
+  // đó còn lượt khác đang dở thì không báo nó: thà thao tác cuối chạy nốt còn hơn cắt ngang đoạn chat khác.
+  function stop(u, s = "", turn = "") {
+    const mine = (x) => (!s || x.s === s) && (!turn || x.turn === turn);
+    const shared = turn && [...sticky].some(([k, v]) =>
+      k.startsWith(`${u}|${s}|`) && k !== stickyKey(u, s, turn) && Date.now() - v.at < STICKY_MS);
+    toLane(u, { t: "stop" }, s, turn, (c) => c.oneTurn || !shared);
+    for (const w of [...(waiting.get(u) ?? [])]) if (mine(w)) w.stop();
+    for (const c of conns(u)) reject(c, mine, bySynchro);
   }
   function release(u, s = "", turn = "") {
     for (const k of [...sticky.keys()]) {
       if (s && turn ? k === stickyKey(u, s, turn) : !s && k.startsWith(`${u}|`)) sticky.delete(k);
     }
     toLane(u, { t: "release" }, s, turn);
+    // Lượt đã hết trong lúc thao tác của nó còn đợi Chrome nối lại: nối lại rồi cũng không được chạy.
+    for (const w of [...(waiting.get(u) ?? [])]) if (turn && w.turn === turn && (!s || w.s === s)) w.stop(byEnd());
   }
   // Gỡ thiết bị: đóng kết nối của thiết bị đó (vé cũ hết hạn sau một phút, tiện ích không lấy được vé mới).
   const kick = (u, d) => {
@@ -270,7 +307,7 @@ export function createRelay({ log = () => {}, stickyWait = STICKY_WAIT_MS } = {}
           turn, s, not: b.not, timeout: Math.min(Number(b.timeout) || 90_000, 300_000),
         });
       case "status": return info(u);
-      case "stop": stop(u, s); return { ok: true };
+      case "stop": stop(u, s, turn); return { ok: true };
       case "release": release(u, s, turn); return { ok: true };
       case "kick": kick(u, String(b.d ?? "")); return { ok: true };
       default: throw new BrowserError(400, "Thao tác không hợp lệ.");

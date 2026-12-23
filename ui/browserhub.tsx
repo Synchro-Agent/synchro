@@ -9,6 +9,7 @@ import { BrowserPane } from "./codepanes";
 import { loadCaps, useCaps } from "./capsclient";
 import { ExtLinks, hereOf, isPaired, liveHere, type ExtState } from "./extlinks";
 import { Spinner } from "./spinner";
+import { toastBelow } from "./toastplace";
 import type { Lane, Surface } from "../shared/surface";
 
 type Say = (m: string) => void;
@@ -201,7 +202,7 @@ export function BrowserHub({ ticket, synchro, prefer, visible, say, onClose, onE
   const live = liveHere(ext.st);
   return (
     <div className="bh">
-      <div className="bh-h">
+      <div className="bh-h" ref={toastBelow}>
         <div className="seg bh-seg" role="tablist">
           <button role="tab" aria-selected={view === "synchro"} className={view === "synchro" ? "on" : ""} onClick={() => choose("synchro")} disabled={!synchro.available} data-tip={synchro.available ? "Synchro làm việc trong trình duyệt riêng của nó, bạn xem trực tiếp ở đây" : synchro.reason}>
             <I.Globe size={13} />Trình duyệt của Synchro

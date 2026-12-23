@@ -176,9 +176,9 @@ R.getRun(""); // tạo bảng runs
     lang: "en",
   });
   const at = Date.now() - 60_000;
-  const sources = [{ url: "https://sjc.com.vn", title: "SJC" }];
+  const webSources = [{ url: "https://sjc.com.vn", title: "SJC" }];
   const text = "Giá vàng **tăng** 1%.\n\nNguồn: sjc.com.vn";
-  run("r1", u.id, "done", { text, model: "mock/a", auto: true, sources }, at);
+  run("r1", u.id, "done", { text, model: "mock/a", auto: true, webSources }, at);
   row("r1", t.id, u.id, at, "Giá vàng");
   T.archiveInbox();
   const it = T.inbox(u.id).items.find((x) => x.run === "r1");

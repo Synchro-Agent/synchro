@@ -5,7 +5,8 @@ import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, readdirSync, statSync, writeFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
-const B = "http://localhost:3200";
+const B = process.env.BASE ?? "http://localhost:3200", M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
+const CDP = process.env.CDP_PORT ?? 9334;
 const SCR = (await import("node:os")).tmpdir() + "/synchro-ui/";
 (await import("node:fs")).mkdirSync(SCR, { recursive: true });
 const DL = SCR + "dl", PROF = SCR + "chrome-prof";
@@ -28,9 +29,9 @@ await api("/api/auth/login", { email, password });
   db.prepare("DELETE FROM usage_events WHERE user_id = (SELECT id FROM users WHERE email = ?)").run(email); db.close(); }
 if (!cookie) throw new Error("login failed");
 
-const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"), ["--headless=new", "--remote-debugging-port=9334", `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
+const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"), ["--headless=new", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch("http://127.0.0.1:9334/json/version").then((r) => r.json()).catch(() => null); }
+let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
 
 const ws = new WebSocket(ver.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener("open", r));
@@ -112,6 +113,8 @@ try {
   await P("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
   await until(`document.querySelectorAll(".art-card:not(.busy)").length > 0 && !document.querySelector(".thinking")`, 60000, "reply");
   ok(await waitFor(() => ev(`!!document.querySelector('.art-acts [aria-label="Chỉ và sửa"]')`), 10000), "khung artifact có nút Chỉ và sửa");
+  // Nút khóa tới khi câu trả lời viết xong hẳn (chữ sau thẻ artifact còn chạy), bấm sớm hơn thì không có gì xảy ra.
+  await until(`!!document.querySelector('.art-acts [aria-label="Chỉ và sửa"]:not(:disabled)')`, 30000, "pick enabled");
   await click(`document.querySelector('.art-acts [aria-label="Chỉ và sửa"]')`, "pick"); await sleep(600);
   ok(await ev(`!!document.querySelector(".pe-hint")`), "bật chế độ chọn: hiện hướng dẫn bấm vào phần muốn sửa");
   // Tiêu đề lớn của trang mẫu nằm ở phía trên khung xem trước.
@@ -148,6 +151,9 @@ try {
     const fo = await ev(`(() => { const b = document.querySelector(".art-panel .art-frame").getBoundingClientRect(); return [b.x, b.y]; })()`);
     for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await P("Input.dispatchMouseEvent", { type, x: fo[0] + r[0], y: fo[1] + r[1], button: "left", clickCount: 1, modifiers: 1 });
     await until(`!!document.querySelector(".pe-bar .pe-loc")`, 8000, "alt-picked " + what);
+    // Chip vừa hiện đè lên khung artifact: trước khung hình kế tiếp, Chrome vẫn đưa cú bấm vào khung ở dưới nên bấm
+    // ngay là trượt. Người thật không bấm nhanh vậy, nên bài thử chờ hai khung hình.
+    await ev(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))`);
   };
   const sendEdit = async (text, ver) => {
     await click(`document.querySelector(".pe-in input")`, "req"); await P("Input.insertText", { text });
@@ -170,7 +176,8 @@ try {
   await click(byText(".art-tabs button", "Mã"), "code tab"); await sleep(600);
   const code3 = await ev(`document.querySelector(".art-code").textContent`);
   ok(code3.includes('<h3 style="color:#dc2626">Pha thủ công</h3>') && code3.includes("<h3>Rang trong ngày</h3>") && code3.includes("<h3>Không gian yên tĩnh</h3>"), "sửa đúng phần tử ở dòng đó, hai thẻ cùng dòng mẫu giữ nguyên");
-  const texts = ((await fetch("http://127.0.0.1:4010/_debug/last").then((r) => r.json())).anthropic?.messages ?? []).flatMap((m) => (typeof m.content === "string" ? [m.content] : (m.content ?? []).map((x) => x.text ?? "")));
+  // Đọc lịch sử chứ không đọc yêu cầu gần nhất: việc chạy nền sau lượt chat (rút bộ nhớ…) có thể vừa đè lên.
+  const texts = ((await fetch(`${M}/_debug/hist`).then((r) => r.json())).anthropic ?? []).flatMap((q) => q.messages ?? []).flatMap((m) => (typeof m.content === "string" ? [m.content] : (m.content ?? []).map((x) => x.text ?? "")));
   const pe = /<point_edit>([\s\S]*?)<\/point_edit>/.exec(texts.findLast((t) => t.includes("<point_edit>")) ?? "")?.[1] ?? "";
   ok(/dòng: \d+-\d+/.test(pe) && /mã nguồn quanh đó/.test(pe) && !/<meta charset/.test(pe) && pe.split("\n").length < 15, "yêu cầu gửi model: số dòng và vài dòng mã quanh phần tử, không kèm cả trang", pe);
   const bubble = await ev(`(() => { const u = [...document.querySelectorAll(".user-msg")].at(-1); return u ? [!!u.querySelector(".pe-msg"), u.textContent] : [false, ""]; })()`);
@@ -182,6 +189,20 @@ try {
   await P("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
   await until(`document.querySelectorAll(".art-card:not(.busy)").length > 0 && !document.querySelector(".thinking") && /Danh sách việc cần làm/.test(document.querySelector(".art-panel .art-head-t")?.textContent ?? "")`, 60000, "todo reply");
   await sleep(2500);
+  // Nhắn tiếp trong lúc đang dùng ứng dụng: khung không được nạp lại (mất những gì vừa nhập) và vẫn còn dấu dòng mã.
+  const inApp = (expr) => inFrame(`(() => /Việc cần làm/.test(document.body.textContent) ? (${expr}) : null)()`);
+  ok(await waitFor(() => inApp(`document.querySelectorAll("[data-sx-loc]").length > 0`), 20000),
+    "React: khung có dấu dòng mã");
+  await inApp(`(window.__dangDung = 1)`);
+  await click(`document.querySelector("textarea")`, "composer"); await P("Input.insertText", { text: "Cảm ơn bạn" });
+  await P("Input.dispatchKeyEvent",
+    { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
+  await until(`document.querySelectorAll(".user-msg").length === 2`, 10000, "tin nhắn thứ hai");
+  await sleep(500);
+  await until(`!document.querySelector(".thinking")`, 60000, "reply 2");
+  await sleep(1500);
+  ok(await inApp(`window.__dangDung === 1 && document.querySelectorAll("[data-sx-loc]").length > 0`),
+    "nhắn tiếp: ứng dụng đang mở không bị nạp lại");
   await altPick(`[...document.querySelectorAll("span")].find((e) => e.textContent === "Gửi email cho nhóm thiết kế")`, "todo item");
   await click(`document.querySelector(".pe-loc")`, "loc chip"); await sleep(700);
   hi = await ev(hlInfo);

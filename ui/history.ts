@@ -4,11 +4,19 @@
 import type { Chat, Msg } from "./store";
 import type { LLMMsg } from "./llm";
 import { artBase } from "../shared/vfs";
+import { gapNote } from "../shared/gap";
 import { stripAppliedNotes } from "../shared/turnctx";
 
 const STOPPED = { id: "stop", name: "(dừng)", label: "Câu trả lời", input: "", status: "cancelled_by_user" as const, summary: "Người dùng đã bấm Dừng giữa chừng; câu trả lời trên chưa hoàn chỉnh." };
 
 const CUT = { id: "cut", name: "(ngắt)", label: "Câu trả lời", input: "", status: "error" as const, summary: "Câu trả lời trên bị ngắt giữa chừng vì lỗi của model; chưa hoàn chỉnh." };
+
+// Synchro đã báo cho người dùng câu trả lời này thiếu gì: model cũng phải biết, để "tạo lại tệp" không nhận câu
+// "đã có rồi".
+const short = (m: Msg) => (m.notice?.gap ? [{
+  id: "gap", name: "(kiểm tra)", label: "Câu trả lời", input: "", status: "error" as const,
+  summary: gapNote(m.notice.gap),
+}] : []);
 
 export function chatHistory(msgs: Msg[], compact?: Chat["compact"]): LLMMsg[] {
   const from = compact ? Math.min(Math.max(0, compact.upto), msgs.length) : 0;
@@ -23,7 +31,7 @@ export function chatHistory(msgs: Msg[], compact?: Chat["compact"]): LLMMsg[] {
   return msgs.slice(from).filter((m) => cutWork(m) || (!m.notice?.failed && (!m.failed || m.notice?.partial) && (said(m) || m.stopped || (m.role === "user" && m.files?.length)))).map((m): LLMMsg => (cutWork(m)
     ? { role: "assistant", content: "", trace: [...(m.trace ?? []), CUT] }
     : m.role === "ai"
-    ? { role: "assistant", content: said(m), ...(m.trace?.length || m.stopped || m.notice?.partial ? { trace: [...(m.trace ?? []), ...(m.stopped ? [STOPPED] : []), ...(m.notice?.partial ? [CUT] : [])] } : {}) }
+    ? { role: "assistant", content: said(m), ...(m.trace?.length || m.stopped || m.notice?.partial || m.notice?.gap ? { trace: [...(m.trace ?? []), ...(m.stopped ? [STOPPED] : []), ...(m.notice?.partial ? [CUT] : []), ...short(m)] } : {}) }
     : { role: "user", content: refs(m) }));
 }
 /** Lượt lỗi đã làm được một phần (đã viết dở, đã chạy công cụ, đã tạo tệp): "Thử lại" làm tiếp từ đó thay vì gửi lại câu hỏi từ đầu. */

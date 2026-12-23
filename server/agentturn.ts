@@ -3,15 +3,16 @@
 import "server-only";
 import { askedBack, AUTO, autoEffort, routeModel, type RouteInput } from "./router";
 import { can, canModel, modelDeniedMsg, permsOf, type UserRow } from "./authstore";
-import { agentSystem, agentTools, anthropicAgent, mockAgent, openaiAgent, PlanRefused, responsesAgent, runAgent,
-  runPlanAgent, type AgentEvent, type ExtraTool, type InboxWake } from "./agentcore";
+import { agentSystem, agentTools, anthropicAgent, mockAgent, ModelError, openaiAgent, PlanRefused, responsesAgent,
+  runAgent, runPlanAgent, type AgentEvent, type ExtraTool, type InboxWake } from "./agentcore";
 import { clampEffort, effortCap, isEffort, legacyModel, splitKey } from "../shared/catalog";
-import { catalog, mainModels, pickDefault, resolveModel } from "./providers";
+import { catalog, shownModels, pickDefault, resolveModel } from "./providers";
 import { agentBlock, apiModelName, planModelName, SUB, subCli } from "./ai/subs";
 import { CODE_AGENT } from "../shared/codemodels";
 import { codeFallback, codeModels } from "./codemodels";
-import { usableModels } from "./ai/anymodel";
-import { quickCall } from "./ai/anymodel";
+import { quickCall, usableModels } from "./ai/anymodel";
+import { movedModel, MOVES, rereadModels, type Moved } from "./ai/modelnow";
+import type { Refused } from "./modelreg";
 import { enabledSkills, recordUse } from "./skillstore";
 import { skillsPrompt } from "./skillruntime";
 import { exec, sdir } from "./workspace";
@@ -22,7 +23,7 @@ import type { Ask } from "./approvals";
 import { buildContext } from "./fileproc";
 import { toAnthropic, toOpenAI, toResponses, withPages } from "./llmcall";
 import { placeUploads, type Upload } from "./uploads";
-import { runBrowserTool } from "./browsertools";
+import { releaseBrowser, runBrowserTool, type BrowserCtx } from "./browsertools";
 import { getPrefs, patchSession, type PermMode } from "./codestore";
 import { topRule } from "./brain";
 import { gitOp } from "./codegit";
@@ -80,12 +81,18 @@ export async function pickAgentModel(user: UserRow, picked: unknown, messages: M
     const { allowed, usable } = o.code ? await codeModels(user) : await usableModels(user);
     chosen = routeModel(ask, usable.length ? usable : allowed, { code: o.code })?.model ?? null;
   }
-  let model = chosen || pickDefault(await catalog(), mainModels());
+  let swapped: Picked["swapped"];
+  // Phiên ghim model mà hãng đã gỡ: chạy bằng model thay nó (ai/modelnow.ts) và báo ở phiên.
+  const moved = chosen && !auto ? await movedModel(user, chosen, ask) : null;
+  if (moved?.to) {
+    swapped = movedSwap(moved, moved.to);
+    chosen = moved.to;
+  }
+  let model = chosen || pickDefault(await catalog(), shownModels());
   if (!model) return { error: "Synchro chưa được kết nối với model nào. Đăng nhập gói ở Cài đặt → Providers, hoặc quản trị viên nhập khóa API.", status: 503 };
   // Gói của tài khoản đã bị hãng từ chối vì chưa gồm agent viết code / model này (hay Claude Free): đi thẳng tới model
   // thường của hãng, không thử lại gói cho tới khi gói đổi, đăng nhập lại hoặc sau một ngày (ai/subs.ts agentBlock).
   const cli = subCli(model);
-  let swapped: Picked["swapped"];
   if (cli) {
     const b = await agentBlock(cli, user.id), id = splitKey(model).id;
     if (b === "all" || b.includes(id)) {
@@ -102,6 +109,13 @@ export async function pickAgentModel(user: UserRow, picked: unknown, messages: M
   const out = await finishPick(user, model, want);
   return "error" in out ? out : { ...out, ...(auto ? { auto } : {}), ...(swapped ? { swapped } : {}) };
 }
+
+/** Lời báo lượt chạy bằng model thay cho model đã chọn. */
+const movedSwap = (m: Moved, to: string): Extract<AgentEvent, { t: "swap" }> => ({
+  t: "swap", model: to, name: m.name, missing: m.was, plan: m.why === "plan" || m.why === "off" ? planNameOf(to) : "",
+  ...(m.why === "gone" ? { gone: true } : m.why === "cli" ? { behind: true } : {}),
+});
+const planNameOf = (key: string) => { const cli = subCli(key); return cli ? SUB[cli].name : ""; };
 
 /** Kiểm tra quyền, khóa API và hạn mức chi phí của model đã chọn rồi dựng Picked. */
 async function finishPick(user: UserRow, model: string, want: unknown): Promise<Picked | PickErr> {
@@ -181,6 +195,8 @@ export async function runAgentTurn(o: {
   unattended?: boolean;
   /** Phiên Code gửi từ web hay Synchro Desktop: chọn kết nối Chrome của đúng nơi đó. Việc nền luôn là làn "task". */
   surface?: Surface;
+  /** Người dùng bấm Dừng ngay trên Chrome: dừng cả lượt Code, như nút Dừng của khung Code. */
+  onStop?: () => void;
 }) {
   const { user } = o;
   let pick = o.pick;
@@ -189,7 +205,7 @@ export async function runAgentTurn(o: {
   // Trạng thái phiên chỉ lưu ở máy chủ khi bật đồng bộ (tắt đồng bộ thì mọi thứ của phiên ở lại thiết bị).
   const mark = (p: Parameters<typeof patchSession>[2]) => { if (prefs.sync && !o.quiet) patchSession(user.id, sidNum, p); };
   mark({ running: true });
-  let teamEnd: ((ok: boolean) => Promise<void>) | null = null, leadOk = false;
+  let teamEnd: ((ok: boolean) => Promise<void>) | null = null, leadOk = false, bctx: BrowserCtx | undefined;
   try {
     const info = await exec(user.id, d, { cmd: "git rev-parse --abbrev-ref HEAD 2>/dev/null; git remote get-url origin 2>/dev/null | sed -E 's#https://[^@/]*@#https://#'", timeout: 20 });
     const [branch, remote] = info.out.split("\n");
@@ -203,8 +219,8 @@ export async function runAgentTurn(o: {
     const tools = [...agentTools(list.length, scripts), ...more.map((x) => x.def)];
     const extra: ExtraTool[] = more.map((x) => ({ name: x.def.name, run: x.run }));
     const surface: Lane = o.task ? "task" : o.surface ?? "web";
-    const bctx = { target: "synchro" as const, def: "synchro" as const, scope: `code:${o.sid}`, cookies: prefs.cookies,
-      surface };
+    bctx = { target: "synchro", def: "synchro", scope: `code:${o.sid}`, cookies: prefs.cookies, surface,
+      signal: o.signal, cancel: o.onStop };
     // Bản riêng của lượt: kết quả nhóm mang chữ trang web thì lượt này hạ chế độ quyền (dưới) mà không đổi lựa chọn
     // của phiên; danh sách "luôn cho phép" vẫn dùng chung để khóa mới được lưu như cũ.
     const perm = { ...o.perm, allow: o.perm.allow };
@@ -280,7 +296,7 @@ export async function runAgentTurn(o: {
         t.report(s);
       };
     }
-    const viaApi = (p: Picked) => {
+    const viaApi = (p: Picked, emit = o.emit) => {
       const t = p.target!;
       // Máy chủ chạy chế độ thử nghiệm (LLM_PROVIDER=mock): dùng kịch bản mô phỏng.
       const adapter = t.kind === "mock" ? mockAgent()
@@ -295,7 +311,7 @@ export async function runAgentTurn(o: {
         : t.kind === "anthropic" ? msgs.map((m) => ({ ...m, content: toAnthropic(m.content) }))
         : t.kind === "openai" ? msgs.map((m) => ({ ...m, content: toResponses(m.content) }))
         : msgs.map((m) => ({ ...m, content: toOpenAI(withPages(m.content)) }));
-      return runAgent({ adapter, messages: conv, u: user.id, d, skills: list, scripts, emit: o.emit, signal: o.signal,
+      return runAgent({ adapter, messages: conv, u: user.id, d, skills: list, scripts, emit, signal: o.signal,
         inbox: o.inbox, gate, bctx, extra, maxSteps: o.maxSteps });
     };
     // Gói từ chối agent viết code / model của trưởng nhóm: chạy lượt này bằng model thường của hãng, chỉ kèm một dòng
@@ -314,28 +330,51 @@ export async function runAgentTurn(o: {
       writer = { key: p2.model, name };
       return viaApi(p2);
     };
+    // Hãng từ chối đúng model này ngay bước đầu vì không còn nó: đọc lại danh sách rồi chạy lượt bằng model thay nó.
+    const heir = async (p: Picked, said: Refused): Promise<Picked | null> => {
+      await rereadModels(user, p.model, said);
+      const m = await movedModel(user, pick.model, ask);
+      const p2 = m?.to && m.to !== p.model ? await finishPick(user, m.to, pick.effort) : null;
+      if (!m || !p2 || "error" in p2) return null;
+      o.emit(movedSwap(m, p2.model));
+      writer = { key: p2.model, name: m.name };
+      return p2;
+    };
+    const viaPlan = (p: Picked) => runPlanAgent({ user, model: p.model, effort: p.effort,
+      conv: `code-${String(o.sid)}`.slice(0, 64), system: sys, messages: msgs, u: user.id, d, skills: list,
+      scripts, tools, emit: o.emit, signal: o.signal, inbox: o.inbox, wake: o.wake, gate, bctx, extra });
     // Thành viên của nhóm vừa chạy trên cùng gói có thể đã bị từ chối (lời từ chối đã ghi): không mở CLI cho trưởng
     // nhóm chỉ để chờ gói từ chối lần nữa.
     const leadCli = team && pick.plan ? subCli(pick.model) : null;
     const block = leadCli ? await agentBlock(leadCli, user.id) : [];
     if (block === "all" || block.includes(splitKey(pick.model).id)) out = await swapLead(block === "all");
-    else if (pick.plan) {
-      try {
-        out = await runPlanAgent({ user, model: pick.model, effort: pick.effort,
-          conv: `code-${String(o.sid)}`.slice(0, 64), system: sys, messages: msgs, u: user.id, d, skills: list,
-          scripts, tools, emit: o.emit, signal: o.signal, inbox: o.inbox, wake: o.wake, gate, bctx, extra });
-      } catch (e) {
-        // Hãng từ chối trước khi làm gì, không tốn hạn mức; lời từ chối đã được ghi nhớ (ai/subs.ts noteNoAgent).
-        if (!(e instanceof PlanRefused) || o.signal.aborted) throw e;
-        out = await swapLead(e.scope === "agent", e.message);
-      }
-    } else out = await viaApi(pick);
+    else {
+      // acted: model đã viết hay gọi công cụ trước khi bị từ chối thì không chạy lại, việc đó sẽ làm hai lần.
+      let acted = false;
+      const watch = (e: AgentEvent) => { acted ||= e.t === "text" || e.t === "tool"; o.emit(e); };
+      // Bản thay thế cũng bị từ chối thì thử bản kế, tối đa left lần nữa.
+      const run = async (p: Picked, left: number): Promise<Awaited<ReturnType<typeof runPlanAgent>>> => {
+        try { return p.plan ? await viaPlan(p) : await viaApi(p, watch); } catch (e) {
+          if (o.signal.aborted || acted) throw e;
+          // Gói từ chối trước khi làm gì, không tốn hạn mức; lời từ chối đã được ghi nhớ (ai/subs.ts noteNoAgent).
+          const refused = e instanceof PlanRefused, one = refused && e.scope === "model";
+          const said = one ? e.said : e instanceof ModelError && e.gone ? "gone" as const : null;
+          const p2 = said && left ? await heir(p, said) : null;
+          if (p2) return run(p2, left - 1);
+          if (!refused) throw e;
+          return swapLead(!one, e.message);
+        }
+      };
+      out = await run(pick, MOVES);
+    }
     leadOk = !o.signal.aborted;
     if (out.skills.length) recordUse(user.id, out.skills);
     // Model thật sự viết câu trả lời: Tự động chia nhóm thì là trưởng nhóm, gói từ chối thì là model thay.
     return { ...out, d, model: writer.key };
   } finally {
     await teamEnd?.(leadOk).catch((e: Error) => console.warn("[orchestra] bản chụp cuối của nhóm lỗi:", e.message));
+    // Như lượt chat: xong thì trả Chrome lại cho người dùng (gỡ dải điều khiển, thôi giữ tab).
+    releaseBrowser(user.id, bctx);
     mark({ running: false });
   }
 }

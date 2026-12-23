@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { cpSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
+import { isMainThread, parentPort, threadId, Worker, workerData } from "node:worker_threads";
 
 export const SPEED = 20;
 const real = { setTimeout: globalThis.setTimeout };
@@ -72,7 +72,8 @@ if (!isMainThread && workerData?.uid) {
   const { fakeIDB } = await import("./fakeidb.mjs");
   let copies = 0;
   const loadPage = async () => {
-    const to = `${dir}-${process.hrtime.bigint()}-${++copies}`;
+    // Các thiết bị chạy song song dùng chung thư mục gốc: tên phải khác nhau giữa các luồng, không chỉ trong một luồng.
+    const to = `${dir}-${threadId}-${++copies}`;
     cpSync(dir, to, { recursive: true });
     const mods = {};
     try {
@@ -264,7 +265,9 @@ if (!isMainThread && workerData?.uid) {
       st(n).setBusy(id, true);
     },
     finish(n, id, reply) {
-      st(n).patch(id, (m) => [...m.slice(0, -1), { role: "ai", text: reply, time: Date.now(), done: true }]);
+      const now = Date.now();
+      st(n).patch(id, (m) => [...m.slice(0, -1),
+        { role: "ai", text: reply, time: now, dur: now - m.at(-1).time, done: true }]);
       st(n).setBusy(id, false);
     },
     async ask(n, id, text) {
@@ -279,6 +282,25 @@ if (!isMainThread && workerData?.uid) {
         { role: "user", text, time: Date.now() },
         { role: "ai", text: `đáp ${text}`, time: Date.now(), done: true },
       ]);
+    },
+    /** Thử lại tin cuối (home.tsx retry): giữ tin đó, câu trả lời chạy lại từ đầu. */
+    retry(n, id, run = "r-lại") {
+      st(n).patch(id, (m) => [
+        ...m.slice(0, m.findLastIndex((x) => x.role === "user") + 1),
+        { role: "ai", text: "", time: Date.now(), run },
+      ]);
+      st(n).setBusy(id, true);
+    },
+    /** Hoàn tác lần sửa: các tin của đoạn chat trở về như lúc keep() (home.tsx undoLost). */
+    keep(n, id) {
+      T(n).kept = st(n).chats.find((c) => c.id === id).msgs;
+    },
+    undo(n, id) {
+      st(n).patch(id, () => T(n).kept);
+    },
+    /** Người dùng chuyển lại cửa sổ này: trang hỏi máy chủ ngay. */
+    focus() {
+      window.dispatchEvent(new Event("focus"));
     },
     rename(n, id, title) {
       st(n).patchChat(id, { title });

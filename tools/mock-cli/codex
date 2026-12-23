@@ -33,6 +33,10 @@ function mcpConfig() {
 // Lõi một lượt chat, dùng chung cho `exec` (sự kiện JSONL) và `app-server` (thông báo JSON-RPC): E là bộ phát sự kiện của từng đường.
 // o = { prompt, tid, effort, web, nativeOn, mcp: { url, approved } | null, images: [đường dẫn], argvNote,
 //       steered: () => tin nhận qua turn/steer trong lượt này (chỉ app-server) }
+// mock-cli.json models.codex: danh sách của gói (kiểm thử hãng thay model), [] là không đọc được danh sách. Đọc lại mỗi
+// lần: app-server sống qua nhiều lượt mà danh sách của hãng đổi giữa chừng.
+// models.codexServes: model vẫn chạy được dù danh sách đọc về bị cụt.
+function lineup() { return readJ(path.join(__dirname, "mock-cli.json")).models?.codex; }
 async function chatTurn(o, E) {
   let prompt = o.prompt;
   // Đăng nhập bị hãng thu hồi (auth.json có revoked): codex vẫn báo "Logged in" nhưng lượt nào cũng hỏng như sau.
@@ -47,8 +51,16 @@ async function chatTurn(o, E) {
     await E.message("item_1", o.nativeOn ? `Saved ${f}` : "NATIVE_OFF");
     return E.done({ input_tokens: 1, cached_input_tokens: 0, output_tokens: 1 });
   }
-  // Như Codex thật: lời từ chối đến như lỗi "sẽ thử lại", Codex kết nối lại tới hết lượt; Synchro phải tự dừng.
-  if (prompt.includes("[mock:notinplan]")) {
+  // mock-cli.json models.codexNewer: model có trong danh sách nhưng bản Codex đang cài quá cũ để chạy.
+  if (o.model && readJ(path.join(__dirname, "mock-cli.json")).models?.codexNewer?.includes(o.model)) {
+    return E.failed(`The '${o.model}' model requires a newer version of Codex. Please upgrade to the latest app or CLI `
+      + "and try again.");
+  }
+  // Như Codex thật: lời từ chối đến như lỗi "sẽ thử lại", Codex kết nối lại tới hết lượt; Synchro phải tự dừng. Model
+  // hãng đã gỡ (mock-cli.json models.codex không có nó) cũng bị từ chối bằng đúng câu này.
+  const serves = readJ(path.join(__dirname, "mock-cli.json")).models?.codexServes ?? lineup();
+  const gone = o.model && serves && !serves.includes(o.model);
+  if (gone || prompt.includes("[mock:notinplan]")) {
     E.retry(`The '${o.model ?? "gpt-6.1-sol"}' model is not supported when using Codex with a ChatGPT account.`);
     await C.sleep(60_000);
     return E.failed("stream disconnected before completion");
@@ -227,7 +239,7 @@ const appLog = (method, extra = {}) => { try { fs.appendFileSync(path.join(dir, 
           if (!li()) return E.failed("unexpected status 401 Unauthorized: Missing bearer or basic authentication in header");
           const text = (p.input ?? []).filter((x) => x.type === "text").map((x) => x.text).join("\n");
           const images = (p.input ?? []).filter((x) => x.type === "localImage").map((x) => x.path);
-          await chatTurn({ prompt: text, tid,
+          await chatTurn({ prompt: text, tid, model: p.model ?? t.model,
             model: p.model ?? t.model, effort: p.effort ?? c.model_reasoning_effort,
             web: c["tools.web_search"] === true, nativeOn: c["features.image_generation"] !== false,
             mcp: typeof c["mcp_servers.synchro.url"] === "string" ? { url: c["mcp_servers.synchro.url"], approved: c["mcp_servers.synchro.default_tools_approval_mode"] === "approve" } : null,
@@ -252,6 +264,8 @@ const appLog = (method, extra = {}) => { try { fs.appendFileSync(path.join(dir, 
         appLog("turn/steer", { thread: p.threadId, at: Date.now() });
         return reply(m.id, { turnId: cur });
       }
+      if (m.method === "model/list" && lineup()) return reply(m.id, {
+        data: lineup().map((id) => ({ id, model: id, displayName: id.toUpperCase(), hidden: false })) });
       if (m.method === "model/list") return reply(m.id, { data: [
         // Như codex thật: mỗi model một bộ mức effort hỗ trợ.
         { id: "gpt-6.1-sol", model: "gpt-6.1-sol", displayName: "GPT-6.1-Sol", hidden: false, supportedReasoningEfforts: ["low", "medium", "high", "xhigh", "max", "ultra"].map((e) => ({ reasoningEffort: e })) },
@@ -319,7 +333,7 @@ const appLog = (method, extra = {}) => { try { fs.appendFileSync(path.join(dir, 
     appLog("exec", { thread: tid });
     const imgs = a.flatMap((x, i) => (x.startsWith("--image=") ? [x.slice(8)] : x === "-i" || x === "--image" ? [a[i + 1]] : []));
     const effRaw = cfgArg("model_reasoning_effort");
-    return chatTurn({ prompt, tid, effort: effRaw ? effRaw.replace(/"/g, "") : undefined, web: a.includes("tools.web_search=true"), nativeOn: !a.includes("features.image_generation=false"),
+    return chatTurn({ prompt, tid, model: C.flag(a, "-m") ?? C.flag(a, "--model"), effort: effRaw ? effRaw.replace(/"/g, "") : undefined, web: a.includes("tools.web_search=true"), nativeOn: !a.includes("features.image_generation=false"),
       mcp: typeof mc.url === "string" ? { url: mc.url, approved: mc.default_tools_approval_mode === "approve" } : null, images: imgs, argvNote: ` [argv ${JSON.stringify(a)}] [home ${path.basename(home)}]` }, E);
   }
   console.error(`mock codex: không hỗ trợ "${a.join(" ")}"`);

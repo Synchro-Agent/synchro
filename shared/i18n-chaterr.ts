@@ -12,6 +12,10 @@ export const ERR_VI2EN: Record<string, string> = {
     + "policy. Your connection is fine. Pick another model or reword the request.",
   "Hãng của model này đang quá tải. Hãy thử lại sau ít phút hoặc chọn model khác.":
     "This model's provider is overloaded. Try again in a few minutes or pick another model.",
+  "Hãng không còn cung cấp model này. Hãy chọn model khác.":
+    "The provider no longer offers this model. Pick another model.",
+  "Hãng trả về danh sách model trống nên Synchro giữ danh sách cũ.":
+    "The provider returned an empty model list, so Synchro kept the previous one.",
   "Hãng của model này đang gặp sự cố. Hãy thử lại sau ít phút hoặc chọn model khác.":
     "This model's provider is having problems. Try again in a few minutes or pick another model.",
   "Máy chủ vừa khởi động lại, Synchro đang chạy lại lượt này":
@@ -25,7 +29,9 @@ const WHY: Record<string, string> = {
   "không có trong gói của bạn": "isn't included in your plan", "đã hết hạn mức": "hit its limit",
   "đang giới hạn tốc độ": "is rate limiting", "cần đăng nhập lại": "needs you to sign in again",
   "đang chạy lượt khác": "is busy with another reply", "không phản hồi": "didn't respond",
-  "đang gặp lỗi": "is having problems",
+  "đang gặp lỗi": "is having problems", "không còn được hãng cung cấp": "is no longer offered by its provider",
+  "cần bản CLI mới hơn": "needs a newer CLI version",
+  "hiện không chạy được bằng gói của bạn": "can't run on your plan right now",
 };
 const why = `(${Object.keys(WHY).join("|")})`;
 type Rule = [RegExp, (m: RegExpMatchArray) => string];
@@ -36,15 +42,27 @@ export const ERR_RULES_EN: Rule[] = [
   // Ghi chú của một lần chạy Autopilot (server/tasks.ts).
   [/^Lần này đã bắt đầu: (.+)\. Synchro không tự chạy lại để tránh làm hai lần\.$/,
     (m) => `This run had already started: ${m[1]}. Synchro won't rerun it by itself, to avoid doing it twice.`],
+  [/^Model nói đã có (.+) nhưng Synchro không nhận được tệp đó\. Nhắn “tạo lại tệp” hoặc đổi model\.$/,
+    (m) => `The model says ${m[1]} is ready, but Synchro received no such file. Reply “create the file again” or switch `
+      + "models."],
+  [/^“(.+)” chưa viết xong\. Nhắn “làm nốt” để model hoàn thành\.$/,
+    (m) => `“${m[1]}” isn't finished. Reply “finish it” and the model will complete it.`],
   [/^Hãng đã gỡ (.+), lần này Tự động chọn model\.$/,
     (m) => `The provider removed ${m[1]}, so Auto picked the model this time.`],
   [/^Hãng đã gỡ (.+), lần này chạy bằng (.+)\.$/,
     (m) => `The provider removed ${m[1]}, so this run used ${m[2]}.`],
+  [/^Gói của bạn chưa chạy được (.+), lần này Tự động chọn model\.$/,
+    (m) => `Your plan can't run ${m[1]} yet, so Auto picked the model this time.`],
+  [/^Gói của bạn chưa chạy được (.+), lần này chạy bằng (.+)\.$/,
+    (m) => `Your plan can't run ${m[1]} yet, so this run used ${m[2]}.`],
   [new RegExp(`^(.+) ${why}, chuyển phần còn lại sang (.+)$`),
     (m) => `${m[1]} ${WHY[m[2]]}, handing the rest over to ${m[3]}`],
   [new RegExp(`^(.+) ${why}, chuyển sang (.+)$`), (m) => `${m[1]} ${WHY[m[2]]}, switching to ${m[3]}`],
   [new RegExp(`^(.+) ${why}, nên Synchro đã trả lời bằng (.+)\\.$`),
     (m) => `${m[1]} ${WHY[m[2]]}, so Synchro answered with ${m[3]}.`],
+  [/^Model này cần bản CLI (.+) mới hơn bản đang cài\. Synchro sẽ tự cập nhật CLI, trong lúc chờ hãy chọn model khác/,
+    (m) => `This model needs a newer ${m[1]} CLI than the one installed. Synchro will update the CLI by itself; pick `
+      + "another model in the meantime."],
   [/^Antigravity chặn công cụ của Synchro \((.+)\) nên lượt này chưa làm được gì\. Hãy chọn model khác/,
     (m) => `Antigravity blocked Synchro's tools (${m[1]}), so this turn couldn't do anything. Pick another model `
       + "(with Auto, Synchro switches models for you)."],

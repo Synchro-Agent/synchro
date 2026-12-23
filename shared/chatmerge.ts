@@ -4,7 +4,7 @@
 // nay không còn (seen).
 
 export type MergeMsg = {
-  role?: string; text?: string; time?: number; steer?: boolean; seq?: number; files?: unknown[];
+  role?: string; text?: string; time?: number; dur?: number; steer?: boolean; seq?: number; files?: unknown[];
   run?: string; failed?: boolean; parts?: unknown[]; outs?: unknown[];
 };
 type Compact = { upto: number } & Record<string, unknown>;
@@ -55,6 +55,27 @@ export function withoutTurns<M extends MergeMsg>(msgs: readonly M[], keys: Reado
   return [...pre, ...turns.filter((t) => !keys.has(t.key)).flatMap((t) => t.msgs)] as M[];
 }
 
+// Lúc câu trả lời của lượt bắt đầu chạy: time là lúc xong (hoặc lúc bắt đầu khi còn đang chạy), dur là chạy trong bao
+// lâu.
+const began = (t: Turn) => {
+  const m = t.msgs[t.msgs.length - 1];
+  return m.role === "user" ? 0 : (m.time ?? 0) - (m.dur ?? 0);
+};
+/**
+ * Lượt đã bị bỏ ở nơi khác (cut: khóa → lúc bỏ) mà ở đây người dùng cho chạy lại SAU lúc bỏ: câu trả lời đó là thứ vừa
+ * được hỏi, không phải bản cũ còn sót. Đóng dấu giờ mới cho tin người dùng để nó thành một lượt mới, như vừa gửi lại:
+ * lần bỏ chỉ còn nói về bản cũ. Trả lại đúng msgs khi không có lượt nào như thế.
+ */
+export function renewTurns<M extends MergeMsg>(
+  msgs: readonly M[], cut: Readonly<Record<string, number>>,
+): readonly M[] {
+  const { pre, turns } = turnsOf(msgs);
+  const again = (t: Turn) => t.key in cut && began(t) > cut[t.key];
+  if (!turns.some(again)) return msgs;
+  const fresh = (t: Turn) => (again(t) ? [{ ...t.msgs[0], time: began(t) }, ...t.msgs.slice(1)] : t.msgs);
+  return [...pre, ...turns.flatMap(fresh)] as M[];
+}
+
 // Câu trả lời nào đầy đủ hơn: xong hẳn > lỗi > đang chạy dở / trống; cùng mức thì bản mới hơn, rồi dài hơn.
 function rank(t: Turn): number[] {
   const m = t.msgs[t.msgs.length - 1];
@@ -82,11 +103,18 @@ function pickTurn(a: Turn, b: Turn, seen: ReadonlySet<string>, cut: ReadonlySet<
  * chat riêng. live: lượt cuối ở đây đang chạy (trang ghi chữ vào tin cuối), nên nó phải nằm cuối cùng.
  */
 export function mergeChats<T extends MergeChat>(
-  local: T, remote: T, base: Pick<EditBase, "users" | "cut" | "fields">,
+  mine: T, remote: T, base: Pick<EditBase, "users" | "cut" | "fields">,
   o: { localNewer?: boolean; live?: boolean } = {},
 ): T | null {
   const seen = new Set(base.users), cut = new Set(base.cut), newer = o.localNewer !== false;
-  const L = turnsOf(local.msgs), R = turnsOf(remote.msgs);
+  const R = turnsOf(remote.msgs), theirs = new Set(R.turns.map((t) => t.key));
+  // Bên kia bỏ tin lúc nào: sớm nhất là lúc nhắn tin đầu tiên mà bản gốc chưa có (sửa tin là bỏ tin cũ ngay lúc gửi
+  // tin mới).
+  const when = Math.min(...R.turns.filter((t) => !seen.has(t.key)).map((t) => t.time));
+  const lost = userKeys(mine.msgs).filter((k) => !theirs.has(k) && seen.has(k));
+  const renewed = renewTurns(mine.msgs, Object.fromEntries(lost.map((k) => [k, when])));
+  const local = renewed === mine.msgs ? mine : { ...mine, msgs: [...renewed] };
+  const L = turnsOf(local.msgs);
   const inL = new Map(L.turns.map((t) => [t.key, t])), inR = new Map(R.turns.map((t) => [t.key, t]));
   const localCut = R.turns.some((t) => !inL.has(t.key) && cut.has(t.key));
   const remoteCut = L.turns.some((t) => !inR.has(t.key) && seen.has(t.key));
