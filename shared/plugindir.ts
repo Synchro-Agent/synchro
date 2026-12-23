@@ -1,11 +1,14 @@
 // Danh mục plugin dựng sẵn (dùng ở cả trình duyệt và máy chủ). Mỗi plugin gom skill từ một hoặc nhiều repo GitHub công khai;
 // chỉ lấy skill có giấy phép mở (MIT / Apache-2.0). Ba plugin "studio" gắn với nút Thiết kế / Trình bày / Tài liệu ở trang Artifacts.
 import type { PluginDef } from "./types/plugins";
+import type * as Icons from "../ui/icons";
 
 // Mục ngành nghề của Khám phá: cùng cách chia với thư mục skill của Claude (Customize → Skills → Categories), bỏ hai mục riêng của Claude
 // (Claude history, Claude settings). Thư viện có một mục chính (category) và có thể nằm thêm ở mục khác (cats), như nhãn "+3" của Claude.
-// Mục chưa có thư viện nào thì không hiện. icon: tên biểu tượng trong icons.tsx.
-export const PLUGIN_CATS: { key: string; label: string; icon: string }[] = [
+// Mục chưa có thư viện nào thì không hiện. icon: tên biểu tượng trong
+// icons.tsx, có kiểu, nên gỡ một icon còn dùng ở đây là lỗi biên dịch.
+export type CatIcon = keyof typeof Icons;
+export const PLUGIN_CATS: { key: string; label: string; icon: CatIcon }[] = [
   { key: "studio", label: "Studios", icon: "Sparkles" }, { key: "engineering", label: "Engineering", icon: "Code" }, { key: "code", label: "Code", icon: "Terminal" },
   { key: "docs", label: "Files & documents", icon: "FileDoc" }, { key: "media", label: "Designs & media", icon: "Image" }, { key: "tasks", label: "Tickets & tasks", icon: "ListChecks" },
   { key: "pipelines", label: "Pipelines & jobs", icon: "Flow" }, { key: "apis", label: "APIs", icon: "Plug" }, { key: "notes", label: "Notes & memory", icon: "Article" },

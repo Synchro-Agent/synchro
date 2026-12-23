@@ -162,3 +162,5 @@ export const ListChecks = A.ListChecks;
 export const Power = A.Power;
 export const Restore = A.Restore;
 export const FolderPlus = A.FolderPlus;
+export const Card = A.Card;
+export const Coffee = A.Coffee;

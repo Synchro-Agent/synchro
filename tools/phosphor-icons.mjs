@@ -21,10 +21,10 @@ export const NAMES = {
   Users: "users", FileUp: "file-arrow-up", Sparkles: "magic-wand", Library: "books", Expand: "arrows-out-simple", Collapse: "arrows-in-simple",
   Speech: "user-sound", Play: "play", Pause: "pause", Upload: "upload-simple", Heart: "heart", Bars: "equalizer", Chat2: "chat-circle", Key: "key",
   Gauge: "gauge", Sparkle: "sparkle", Pulse: "pulse", Swap: "arrows-left-right", Subtitle: "subtitles", Book: "book-open", VoicePlus: "user-plus",
-  Film: "film-strip", ShieldCheck: "shield-check", SetGeneral: "gear-six", SetAdmin: "users-three", SetAccount: "user-circle", SetPrivacy: "lock-key",
+  Film: "film-strip", ShieldCheck: "shield-check", SetGeneral: "gear-six", SetAdmin: "crown-simple", SetAccount: "user-circle", SetPrivacy: "lock-simple",
   SetCapabilities: "toolbox", SetMemory: "brain", SetKey: "key", SetChip: "cpu", GetApps: "download-simple", Keyboard: "keyboard", SetPlug: "plug",
   // Đích của chuyển động biến hình khi rê chuột ở thanh bên.
-  NotePencil: "note-pencil", FolderOpen: "folder-open", Cube: "cube", 
+  NotePencil: "note-pencil", FolderOpen: "folder-open", Cube: "cube",
   // Thêm cho tiện ích Chrome / chỗ khác.
   ArrowRight: "arrow-right", Browser: "browser", SignOut: "sign-out", WarningCircle: "warning-circle",
   Archive: "archive", TextIn: "text-align-left", FileText: "file-text", Flow: "flow-arrow", FileDoc: "file-text", CheckCircle: "check-circle",
@@ -38,6 +38,8 @@ export const NAMES = {
   ListChecks: "list-checks", Power: "power", Restore: "arrow-counter-clockwise", FolderPlus: "folder-simple-plus",
   // Thẻ (tag) của đoạn chat; nút Sửa tham số trên thẻ duyệt công cụ.
   Tag: "tag", BracesCode: "brackets-curly",
+  // Mục Dịch vụ tài chính và Ẩm thực của Kho kỹ năng (shared/plugindir.ts); nút Chia sẻ thu gọn trên điện thoại.
+  Card: "credit-card", Coffee: "coffee", Share: "export",
   // Khung của máy Mac trên thanh công cụ (ui/workbar.tsx): hình khác Terminal / Tệp của workspace trên đám mây (Code).
   MacTerminal: "terminal", MacFolder: "folder-user",
 };

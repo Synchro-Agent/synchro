@@ -11,7 +11,7 @@ import { artifactComplete, type OutFile } from "./llm";
 import { parseVbhc, vbhcHtml } from "../shared/vbhc";
 import { ArtIcon } from "./artifactcard";
 import { Menu } from "./ui";
-import { ART_LABEL, artFileName, artKindLabel, type ArtBlock, type ArtType } from "../shared/artifacts";
+import { ART_LABEL, artFileName, artIsDeck, artKindLabel, type ArtBlock, type ArtType } from "../shared/artifacts";
 import { TokLine, useHighlight } from "./highlight";
 import { instrumentHtml, LOC_ATTR, parseLoc, snippet } from "../shared/srcloc";
 import { fixPatch, hashOf, important, type CriticEntry, type Finding } from "../shared/critic";
@@ -412,7 +412,8 @@ function useDeckFit(box: React.RefObject<HTMLElement | null>): React.CSSProperti
   return { transform: `translate(${fit.x}px, ${fit.y}px) scale(${fit.k})`, visibility: fit.k ? undefined : "hidden" };
 }
 // Một slide đứng yên (fixed) trong khung 16:9 thu nhỏ: cột "So sánh với bản trước" khi phiên bản là bản trình bày.
-function DeckFitFrame({ art, ai, slide = 0 }: { art: ArtVersion; ai: boolean; slide?: number }) {
+type DeckArt = Pick<ArtVersion, "content" | "title">;
+function DeckFitFrame({ art, ai, slide = 0 }: { art: DeckArt; ai: boolean; slide?: number }) {
   const box = useRef<HTMLDivElement>(null);
   const style = useDeckFit(box);
   return <div className="deck-fit" ref={box}><ArtifactFrame type="html" content={art.content} ai={ai} title={art.title} className="deck-frame" deck={{ fixed: slide }} style={style} /></div>;
@@ -737,7 +738,7 @@ Yêu cầu: ${req.trim()}`);
   return (
     <aside className={`art-panel ${expanded ? "full" : ""}`} aria-label={art.title}>
       <header className="art-head" ref={toastBelow}>
-        <span className="art-head-ic"><ArtIcon type={art.type} /></span>
+        <span className="art-head-ic"><ArtIcon type={art.type} deck={artIsDeck(art)} /></span>
         <div className="art-head-t">
           <b title={art.title} data-notr>{art.title}</b>
           <span>{tr(artKindLabel(art))}{art.type === "code" && art.lang ? ` · ${art.lang}` : ""}</span>
@@ -830,6 +831,8 @@ type Summary = { id: string; conv: string; ident: string; title: string; type: A
 // Danh sách chỉ kèm phần đầu của artifact: trang web dài bị cắt mất thân trang và script (ảnh thu nhỏ trống / đen), nên khi thẻ hiện ra
 // thì tải bản đầy đủ rồi mới chạy. Trong lúc tải, ô hiện vệt chờ thay vì nền trắng (trang tối nháy trắng trên giao diện tối), khung chạy xong
 // (sự kiện load của iframe, bắt ở pha capture vì load không nổi bọt) mới hiện dần; quá 5 giây thì hiện luôn.
+/** Danh sách chỉ kèm phần đầu của trang dài: nhận bộ slide như lúc đang viết. */
+const deckOf = (a: Summary) => artIsDeck({ type: a.type, content: a.preview, complete: a.full !== false });
 function Thumb({ a }: { a: Summary }) {
   const [vis, setVis] = useState(false);
   const [doc, setDoc] = useState<string | null>(null);
@@ -860,6 +863,7 @@ function Thumb({ a }: { a: Summary }) {
   return (
     <div className={`art-thumb t-${a.type}${(vb || live) && !ok ? " wait" : ""}`} ref={ref} inert aria-hidden="true">
       {vb ? (vis && <div className="art-thumb-scale"><iframe className="art-thumb-frame" title={a.title} srcDoc={vbhcHtml(vb, a.title)} sandbox="" /></div>)
+        : deckOf(a) ? (vis && content !== null && <DeckFitFrame art={{ content, title: a.title }} ai={false} />)
         : live ? (vis && content !== null && <div className="art-thumb-scale"><ArtifactFrame type={a.type} content={content} ai={false} title={a.title} className="art-thumb-frame" /></div>)
         : a.type === "markdown" ? <div className="art-thumb-doc mdx"><Markdown text={a.preview.split("\n").slice(0, 24).join("\n")} say={() => {}} /></div>
         : <pre>{a.preview.split("\n").slice(0, 14).join("\n")}</pre>}
@@ -917,7 +921,7 @@ export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, refreshKey }: { 
       {loadErr && list === null ? <div className="err-box" role="alert"><b>{tr("Chưa tải được danh sách artifact")}</b><button className="btn" onClick={load}>{tr("Thử lại")}</button></div>
         : list === null ? <div className="art-grid">{[0, 1, 2].map((i) => <div key={i} className="art-tile sk" />)}</div>
         : shown.length === 0 ? (
-          <div className="empty"><I.Shapes size={64} /><b>{q ? tr("Không tìm thấy artifact nào")
+          <div className="empty"><I.Shapes size={24} /><b>{q ? tr("Không tìm thấy artifact nào")
             : tr("Các artifact của bạn nằm ở đây")}</b>
             <span>
               {tr("Bắt đầu từ một mẫu ở trên, hoặc yêu cầu Synchro tạo thứ gì đó trong bất kỳ đoạn chat nào.")}
@@ -931,8 +935,8 @@ export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, refreshKey }: { 
                 {bk.on && <BulkCheck on={bk.has(a)} />}
                 <Thumb a={a} />
                 <div className="art-tile-meta">
-                  <span className="art-tile-ic"><ArtIcon type={a.type} size={15} /></span>
-                  <div><b data-notr><button type="button" className="art-tile-open">{a.title}</button></b><span>{tr(ART_LABEL[a.type])} · {when(a.updated_at)}{a.count > 1 ? ` · ${a.count} ${tr("phiên bản")}` : ""}</span></div>
+                  <span className="art-tile-ic"><ArtIcon type={a.type} deck={deckOf(a)} size={16} /></span>
+                  <div><b data-notr><button type="button" className="art-tile-open">{a.title}</button></b><span>{tr(deckOf(a) ? "Bản trình bày" : ART_LABEL[a.type])} · {when(a.updated_at)}{a.count > 1 ? ` · ${a.count} ${tr("phiên bản")}` : ""}</span></div>
                   {!bk.on && <button className="icon-btn" aria-label={tr("Xóa artifact")} onClick={(e) => { e.stopPropagation(); del(a.id, a.title); }}><I.Trash size={16} /></button>}
                 </div>
               </div>

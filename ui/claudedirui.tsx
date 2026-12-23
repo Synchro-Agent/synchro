@@ -8,7 +8,7 @@ import * as I from "./icons";
 import { useApp } from "./store";
 import { locale, tr } from "./i18n";
 import { apiFetch, statusText } from "./apierr";
-import { PLUGIN_CATS } from "../shared/plugindir";
+import { PLUGIN_CATS, type CatIcon } from "../shared/plugindir";
 import { Pager } from "./pager";
 import { Spinner } from "./spinner";
 
@@ -20,7 +20,7 @@ type Data = { totals: { plugins: number; skills: number; installed: number; clos
 
 const PER = 24;
 const n = (x: number) => x.toLocaleString(locale());
-const Icon = ({ name, size = 16 }: { name: string; size?: number }) => { const C = (I as unknown as Record<string, (p: { size?: number }) => React.ReactElement>)[name] ?? I.Plugins; return <C size={size} />; };
+const Icon = ({ name, size = 16 }: { name: CatIcon; size?: number }) => { const C = I[name] as (p: { size?: number }) => React.ReactElement; return <C size={size} />; };
 const CAT = new Map(PLUGIN_CATS.map((c) => [c.key, c]));
 
 export function ClaudeDirectory({ q, onOpen, onChanged }: { q: string; onOpen: (pluginId: string) => void; onChanged: () => void }) {

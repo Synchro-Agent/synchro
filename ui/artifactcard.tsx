@@ -7,11 +7,13 @@ import { noteGenPending, noteGenSettled, pendingRetryMs } from "../shared/artgen
 import type { OutFile } from "./llm";
 import { FILE_KIND as KIND, fileKind, fmtSize } from "./fileicon";
 import { genVerdict, imgVerdict } from "./outimg";
-import { artKindLabel, type ArtBlock, type ArtType } from "../shared/artifacts";
+import { artIsDeck, artKindLabel, type ArtBlock, type ArtType } from "../shared/artifacts";
 import { Spinner } from "./spinner";
 
 // ---------------------------------------------------------------- biểu tượng theo loại
-export function ArtIcon({ type, size = 18 }: { type: ArtType; size?: number }) {
+/** deck: trang HTML là bộ slide (artIsDeck): cùng hình với nút Trang trình bày, không phải quả địa cầu. */
+export function ArtIcon({ type, deck, size = 18 }: { type: ArtType; deck?: boolean; size?: number }) {
+  if (deck) return <I.Slides size={size} />;
   if (type === "react") return <I.AppWindow size={size} />;
   if (type === "html") return <I.Globe size={size} />;
   if (type === "svg") return <I.Image size={size} />;
@@ -29,7 +31,7 @@ export function ArtifactCard({ art, version, total, active, onOpen, fix, onRedo,
   return (
     <div className="art-card-wrap">
       <button className={`art-card ${active ? "on" : ""} ${art.complete || !live ? "" : "busy"} ${bad ? "warn" : ""}`} onClick={onOpen}>
-        <span className="art-card-ic"><ArtIcon type={art.type} size={20} />{!art.complete && live
+        <span className="art-card-ic"><ArtIcon type={art.type} deck={artIsDeck(art)} size={20} />{!art.complete && live
           && <Spinner className="art-spin sm" />}</span>
         <span className="art-card-txt">
           <b>{art.title}</b>
