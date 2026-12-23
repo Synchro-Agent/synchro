@@ -1,7 +1,7 @@
 // Bộ não tổng hợp (npm run dev:mock): mạng ghi chú nối bằng [[liên kết]] mà Synchro tự xây và tự chăm sóc — trung tâm, ba bán cầu,
 // nhánh đoạn chat, trang chủ đề / tên riêng có điều đã biết kèm nguồn, hồ sơ Về bạn, tự nối, tự gộp, bản đồ, mục lục, hoạt động,
 // Hướng dẫn cho Synchro tự cập nhật (có lịch sử); model nào cũng nhận trung tâm và ghi chú liên quan, tự tra / đọc / ghi bộ não.
-const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = "http://127.0.0.1:4010";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 600)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

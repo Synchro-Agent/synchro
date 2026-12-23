@@ -1,7 +1,7 @@
 // Bộ nhớ thật và tìm web (npm run dev:mock): bộ nhớ lưu ở máy chủ theo từng người, tự rút từ cuộc trò chuyện, luôn
 // đưa vào lượt chat (không còn nút tắt), không dùng / không học khi ẩn danh; tìm web luôn bật công cụ tìm web phía
 // máy chủ của hãng.
-const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = "http://127.0.0.1:4010";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 500)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

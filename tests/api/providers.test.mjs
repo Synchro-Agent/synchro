@@ -1,7 +1,7 @@
 // Cài đặt → Providers qua API web (npm run dev:mock, CLI giả lập trong data-mock/engine): đăng nhập gói subscription theo từng
 // tài khoản (Claude setup-token, Codex mã thiết bị, Antigravity), model của gói trong /api/models, chat bằng gói (nối tiếp phiên),
 // vòng tròn mức dùng theo hạn mức của gói, số dư API đã nạp, quyền: chỉ quản trị viên cài CLI và quản lý khóa API dùng chung.
-const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = "http://127.0.0.1:4010";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 500)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

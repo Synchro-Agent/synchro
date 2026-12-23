@@ -5,7 +5,7 @@
 //   Synchro qua cầu nối MCP, công cụ dựng sẵn bị tắt, tìm web, effort, ảnh / PDF, hết hạn mức → hỏi dùng khóa API, mức dùng, đăng xuất.
 // - DeepSeek không có gói đăng nhập: chỉ có khóa API.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = "http://127.0.0.1:4010";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(typeof x === "string" ? x : JSON.stringify(x)).slice(0, 600)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
