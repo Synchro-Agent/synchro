@@ -19,7 +19,7 @@ import { useState } from "react";
 import { SettingsBody } from "./ui/settings";
 import { BrainWorkspace } from "./ui/brainui";
 import { SpeechView } from "./ui/speech/view";
-import { Avatar, AvatarButton } from "./ui/avatar";
+import { Avatar, AvatarButton } from "./ui/avataredit";
 import { AppCtx } from "./ui/store";
 import VerifyEmail from "./app/verify/page";
 import { setUserScope } from "./ui/userscope";

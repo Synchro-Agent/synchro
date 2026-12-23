@@ -8,7 +8,7 @@ import { rowKeys } from "./a11y";
 import { createPortal } from "react-dom";
 import { Fade, Menu } from "./ui";
 import { Dropdown } from "./listbox";
-import { AvatarButton } from "./avatar";
+import { AvatarButton } from "./avataredit";
 import { chatFont, usePref, useApp, initials, resetPrefs } from "./store";
 import { useChats } from "./chatstore.client";
 import * as I from "./icons";
