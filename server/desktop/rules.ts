@@ -35,6 +35,10 @@ const XCODE = [
   "- Dự án Xcode, gói Swift: xcode_info xem scheme và nơi chạy; xcode_build, xcode_test, xcode_run thay cho gõ",
   "  xcodebuild. Lỗi trả về theo tệp:dòng:cột: sửa đúng chỗ rồi dựng lại cho tới khi hết lỗi mới báo xong.",
 ];
+const SIM = [
+  "- App chạy trên máy giả lập: tự xem và thử trước khi báo xong bằng sim_screenshot, sim_tap, sim_swipe, sim_type",
+  "  (tọa độ lấy thẳng từ ảnh), thử cả giao diện tối bằng sim_appearance; lỗi lúc chạy đọc ở sim_log.",
+];
 const APPS = [
   "- Ứng dụng: ưu tiên app_ui hoặc applescript_run (đáng tin hơn), computer (chụp màn hình, click, gõ) là cách cuối.",
 ];
@@ -82,6 +86,7 @@ export function DESKTOP_RULES(d: DeskRulesIn): string {
     ...FILES,
     ...(has("shell_") ? SHELL : []),
     ...(has("xcode_build") ? XCODE : []),
+    ...(has("sim_tap") ? SIM : []),
     ...(has("computer") || has("app_ui") || has("applescript") ? APPS : []),
     ...(has("mac_") ? MACAPPS : []),
     ...ALWAYS,

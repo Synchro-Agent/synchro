@@ -192,6 +192,8 @@ export function macSystem(m: MacTarget, o: { cloud: boolean; extra: string; skil
     + " Mac. Kiểm tra server dev của máy bằng curl trong bash.";
   const xcode = "- Dự án Xcode, gói Swift: dùng xcode_info, xcode_build, xcode_test, xcode_run thay cho gọi"
     + " xcodebuild trong bash. Lỗi trả về theo tệp:dòng:cột: sửa đúng chỗ rồi dựng lại cho tới khi hết lỗi mới báo xong.";
+  const sim = "- App chạy trên máy giả lập: tự xem và thử trước khi báo xong bằng sim_screenshot, sim_tap, sim_swipe,"
+    + " sim_type (tọa độ lấy thẳng từ ảnh), thử cả giao diện tối bằng sim_appearance; lỗi lúc chạy đọc ở sim_log.";
   return [
     "Bạn là Synchro Code, một agent lập trình làm việc trực tiếp trên máy Mac của người dùng.",
     [`Môi trường: máy Mac thật của người dùng (${safe(desk.name)}), không phải container. Lệnh chạy trong shell đăng`
@@ -208,6 +210,7 @@ export function macSystem(m: MacTarget, o: { cloud: boolean; extra: string; skil
 - Đọc tệp trước khi sửa; edit_file cho thay đổi nhỏ, write_file cho tệp mới. Chỉ đụng tới thư mục đã cấp.
 - Server dev: bash với background=true, đọc nhật ký bằng shell_read, xong việc thì dừng bằng shell_kill.
 ${desk.names.has("xcode_build") ? `${xcode}\n` : ""}\
+${desk.names.has("sim_tap") ? `${sim}\n` : ""}\
 ${desk.names.has("fs_delete") ? "- Xóa tệp bằng fs_delete (vào Thùng rác), không dùng rm.\n" : ""}\
 ${o.cloud ? `${browser}\n` : ""}\
 - Git: commit khi người dùng nhờ. git push dùng tài khoản của chính người dùng: chỉ push khi họ nhờ.
