@@ -2,7 +2,7 @@ import { getSkill, publicSkill, readSkillRaw, removeSkill, restoreVersion, setEn
 import { setManual, userKey } from "../../../../server/skillstudio";
 import { STUDIO_KINDS } from "../../../../server/studiorules";
 import { dropPatches, hashText, listPatches, setPatch } from "../../../../server/skillheal";
-import { current, featureGate } from "../../../../server/authstore";
+import { bodyOf, current, featureGate } from "../../../../server/authstore";
 import { route } from "../../../../server/route";
 import { timed } from "../../../../server/servertiming";
 
@@ -32,8 +32,8 @@ async function patchesOf(uid: string, s: Skill) {
 // { studios: ["docs" | "slides" | "design", …] } tự chọn mục ở trang Artifacts; { studios: null } để Synchro tự nhận diện lại.
 export const PATCH = route<{ name: string }>({ feature: "skills", json: true }, async ({ req, user, params }) => {
   const uid = user.id;
+  const { enabled, project, restore, patch, action, studios } = await bodyOf(req);
   try {
-    const { enabled, project, restore, patch, action, studios } = await req.json();
     const name = params.name;
     if (studios !== undefined) {
       const sk = await getSkill(uid, name);

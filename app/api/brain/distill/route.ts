@@ -1,4 +1,4 @@
-import { handle, limit, requireUser, sameOrigin } from "../../../../server/authstore";
+import { bodyOf, handle, limit, requireUser, sameOrigin } from "../../../../server/authstore";
 import { brainGraph, distillPending, retryLearning } from "../../../../server/brain";
 import { memCfg } from "../../../../server/memory";
 
@@ -12,7 +12,7 @@ export const POST = handle(async (req) => {
   const { user } = requireUser(req);
   limit("braindistill:" + user.id, 30, 60 * 60_000);
   // Nút Học lại ở Bộ não: gồm cả đoạn chat đã dừng thử vì lỗi.
-  if ((await req.json().catch(() => ({})))?.retry === true) retryLearning(user.id);
+  if ((await bodyOf(req))?.retry === true) retryLearning(user.id);
   const done = await distillPending({ uid: user.id, now: true, max: 10 });
   return Response.json({ done: Math.max(done, 0), busy: done < 0, ...brainGraph(user), cfg: memCfg(user.id) });
 });

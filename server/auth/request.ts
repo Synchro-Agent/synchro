@@ -104,4 +104,18 @@ export function handle<A extends unknown[]>(fn: (req: Request, ...a: A) => Promi
     }
   });
 }
+/**
+ * Thân JSON của yêu cầu ghi: phải là một đối tượng. null, mảng, chữ trơn hay JSON hỏng trả 400 có lời giải thích;
+ * để handler tự đọc thì chúng nổ ở chỗ lấy trường đầu tiên và thành lỗi 500 của máy chủ. Không có thân thì coi như {}
+ * (nhiều nút gửi POST không kèm gì).
+ */
+export async function bodyOf(req: Request): ReturnType<Request["json"]> {
+  const text = await req.text();
+  if (!text.trim()) return {};
+  let v: unknown;
+  try { v = JSON.parse(text); } catch { throw new AuthError(BAD_BODY, 400); }
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new AuthError(BAD_BODY, 400);
+  return v;
+}
+const BAD_BODY = "Dữ liệu gửi lên không đúng định dạng.";
 export const withCookies = (res: Response, ...cookies: string[]) => { cookies.forEach((c) => res.headers.append("Set-Cookie", c)); return res; };

@@ -1,4 +1,6 @@
-import { audit, clientIp, handle, isOwner, ownerOnly, requireAdmin, sameOrigin } from "../../../../server/authstore";
+import {
+  audit, bodyOf, clientIp, handle, isOwner, ownerOnly, requireAdmin, sameOrigin,
+} from "../../../../server/authstore";
 import { CLIS, type Cli } from "../../../../server/ai/cli_runtime";
 import { cliUpdateView, envOff, rollback, runUpdate, setAutoUpdate } from "../../../../server/ai/cliupdate";
 
@@ -14,7 +16,7 @@ export const POST = handle(async (req) => {
   sameOrigin(req);
   const { user } = requireAdmin(req);
   ownerOnly(user);
-  const b = (await req.json().catch(() => ({}))) as { action?: string; on?: unknown; cli?: unknown };
+  const b = (await bodyOf(req)) as { action?: string; on?: unknown; cli?: unknown };
   const cli = CLIS.includes(b.cli as Cli) ? (b.cli as Cli) : undefined;
   if (b.action === "auto") {
     setAutoUpdate(!!b.on);

@@ -1,4 +1,4 @@
-import { handle, requireUser, sameOrigin } from "../../../server/authstore";
+import { bodyOf, handle, requireUser, sameOrigin } from "../../../server/authstore";
 import { capsState, setUserCaps } from "../../../server/caps";
 
 export const runtime = "nodejs";
@@ -10,7 +10,7 @@ export const GET = handle(async (req: Request) => Response.json(capsState(requir
 export const PATCH = handle(async (req: Request) => {
   sameOrigin(req);
   const { user } = requireUser(req);
-  const body = await req.json().catch(() => ({}));
+  const body = await bodyOf(req);
   setUserCaps(user.id, body && typeof body === "object" ? body : {});
   return Response.json(capsState(user));
 });

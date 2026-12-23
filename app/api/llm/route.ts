@@ -1,4 +1,4 @@
-import { limit, verifyLocked } from "../../../server/authstore";
+import { bodyOf, limit, verifyLocked } from "../../../server/authstore";
 import { route } from "../../../server/route";
 import { overLimit, usageScope } from "../../../server/usage";
 import { chatPost } from "../../../server/chatengine";
@@ -21,7 +21,7 @@ export const POST = route({ auth: "user", json: true }, async ({ req, user, sess
   const authMs = 0;
   // Mỗi lượt là một CLI chạy trên máy chủ: chặn gửi dồn trước khi đọc nội dung.
   try { limit("llm:" + c.user.id, verifyLocked(c.user) ? 60 : 240, 10 * 60_000); } catch { return Response.json({ error: "Bạn gửi quá nhiều yêu cầu. Hãy thử lại sau ít phút." }, { status: 429 }); }
-  const body = await req.json();
+  const body = await bodyOf(req);
   // Thông tin việc tự động chỉ do bộ hẹn giờ của máy chủ đặt (tasks.ts), không nhận từ trình duyệt.
   if (body && typeof body === "object") delete body.task;
   // Nguồn của lượt cho Synchro Desktop theo phiên đăng nhập, không theo trình duyệt khai: chỉ phiên tạo qua app

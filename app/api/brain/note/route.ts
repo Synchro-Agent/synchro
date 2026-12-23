@@ -1,4 +1,4 @@
-import { handle, requireUser, sameOrigin } from "../../../../server/authstore";
+import { bodyOf, handle, requireUser, sameOrigin } from "../../../../server/authstore";
 import { brainNote, deleteNote, saveNote } from "../../../../server/brain";
 
 export const runtime = "nodejs";
@@ -14,7 +14,7 @@ export const GET = handle(async (req) => {
 export const PUT = handle(async (req) => {
   sameOrigin(req);
   const { user } = requireUser(req);
-  const b = (await req.json().catch(() => ({}))) as { title?: unknown; body?: unknown; userNote?: unknown; newTitle?: unknown; aliases?: unknown; tags?: unknown; pinned?: unknown };
+  const b = (await bodyOf(req)) as { title?: unknown; body?: unknown; userNote?: unknown; newTitle?: unknown; aliases?: unknown; tags?: unknown; pinned?: unknown };
   const strList = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").map((x) => x.slice(0, 80)) : undefined);
   const title = typeof b.title === "string" ? b.title.slice(0, 200) : "";
   if (!title) return Response.json({ error: "Thiếu tên ghi chú." }, { status: 400 });

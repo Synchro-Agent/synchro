@@ -1,4 +1,4 @@
-import { can, handle, requireUser, sameOrigin } from "../../../server/authstore";
+import { bodyOf, can, handle, requireUser, sameOrigin } from "../../../server/authstore";
 import { getLink, gh, removeLink, updateScopes } from "../../../server/github";
 import { handoffState } from "../../../server/ghlink";
 import { cachedListing, fixUrlFor, missingScopes, pageOf, tokenKind } from "../../../server/ghrepos";
@@ -62,7 +62,7 @@ export const POST = handle(async (req) => {
   const { user } = requireUser(req);
   const l = getLink(user.id);
   if (!l) return Response.json({ error: "Chưa kết nối GitHub." }, { status: 400 });
-  const b = (await req.json().catch(() => ({}))) as { repo?: string; ref?: string; paths?: unknown };
+  const b = (await bodyOf(req)) as { repo?: string; ref?: string; paths?: unknown };
   const repo = String(b.repo ?? "");
   if (!repoOk(repo)) return Response.json({ error: "Tên repo không hợp lệ." }, { status: 400 });
   const paths = (Array.isArray(b.paths) ? b.paths : []).filter((x): x is string => typeof x === "string" && TEXT_RE.test(x) && !x.includes("..")).slice(0, 80);

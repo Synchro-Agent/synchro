@@ -1,4 +1,6 @@
-import { audit, clientIp, handle, isOwner, ownerOnly, requireAdmin, sameOrigin, type UserRow } from "../../../../server/authstore";
+import {
+  audit, bodyOf, clientIp, handle, isOwner, ownerOnly, requireAdmin, sameOrigin, type UserRow,
+} from "../../../../server/authstore";
 import { adminList } from "../../../../server/providers";
 import { activate, autoSettings, discoverModels, forget, listRegistry, queueRetest, setAutoSettings, setHidden, setPinned } from "../../../../server/modelreg";
 
@@ -20,7 +22,7 @@ export const GET = handle(async (req) => { const { user } = requireAdmin(req); r
 export const POST = handle(async (req) => {
   sameOrigin(req);
   const { user } = requireAdmin(req);
-  const b = await req.json().catch(() => ({}));
+  const b = await bodyOf(req);
   const key = typeof b.key === "string" ? b.key.slice(0, 200) : "";
   if (SPENDS.has(b.action)) ownerOnly(user);
   try {

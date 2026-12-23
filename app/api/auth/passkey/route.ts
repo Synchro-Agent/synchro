@@ -1,4 +1,6 @@
-import { AuthError, handle, publicUser, requireUser, sameOrigin, stepUp, withCookies } from "../../../../server/authstore";
+import {
+  AuthError, bodyOf, handle, publicUser, requireUser, sameOrigin, stepUp, withCookies,
+} from "../../../../server/authstore";
 import { authenticationOptions, deletePasskey, listPasskeys, loginWithPasskey, reauthOptions, reauthWithPasskey, registerPasskey, registrationOptions, renamePasskey } from "../../../../server/passkeys";
 
 export const runtime = "nodejs";
@@ -10,7 +12,7 @@ export const GET = handle(async (req) => Response.json({ passkeys: listPasskeys(
 // login-options, login: trang đăng nhập (chưa có phiên). reg-options, register, rename, delete: tài khoản đang đăng nhập.
 export const POST = handle(async (req) => {
   sameOrigin(req);
-  const b = (await req.json().catch(() => ({}))) as { op?: unknown; response?: unknown; id?: unknown; name?: unknown; password?: unknown };
+  const b = (await bodyOf(req)) as { op?: unknown; response?: unknown; id?: unknown; name?: unknown; password?: unknown };
   if (b.op === "login-options") return Response.json(await authenticationOptions(req));
   if (b.op === "login") {
     const { user, cookie, mfa } = await loginWithPasskey(req, b.response);

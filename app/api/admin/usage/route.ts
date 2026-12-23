@@ -1,4 +1,6 @@
-import { adminRole, db, getUser, handle, isOwner, ownerOnly, requireAdmin, sameOrigin, type UserRow } from "../../../../server/authstore";
+import {
+  adminRole, bodyOf, db, getUser, handle, isOwner, ownerOnly, requireAdmin, sameOrigin, type UserRow,
+} from "../../../../server/authstore";
 import { adminList, catalog, isService } from "../../../../server/providers";
 import { adminUsage, getConfig, priceTable, setConfig, setOverride, totalState } from "../../../../server/usage";
 
@@ -26,7 +28,7 @@ export const GET = handle(async (req: Request) => { const { user } = requireAdmi
 export const PATCH = handle(async (req: Request) => {
   sameOrigin(req);
   const { user } = requireAdmin(req);
-  const b = await req.json().catch(() => ({}));
+  const b = await bodyOf(req);
   const c = b.config && typeof b.config === "object" ? b.config : null;
   const binds = !!c && ["session", "weekly", "daily", "total"].some((k) => k in c);
   if (c && ("prices" in c || "admins" in c || (binds && getConfig().admins))) ownerOnly(user);

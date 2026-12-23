@@ -1,5 +1,5 @@
 import { AppError } from "../../../../../server/appstore";
-import { handle, requireUser, sameOrigin } from "../../../../../server/authstore";
+import { bodyOf, handle, requireUser, sameOrigin } from "../../../../../server/authstore";
 import { updateComment } from "../../../../../server/collab";
 
 export const runtime = "nodejs";
@@ -10,7 +10,7 @@ const err = (e: unknown) => { if (e instanceof AppError) return Response.json({ 
 export const PATCH = handle(async (req: Request, ctx: { params: Promise<{ cid: string }> }) => {
   sameOrigin(req);
   const { user } = requireUser(req);
-  const b = await req.json().catch(() => ({}));
+  const b = await bodyOf(req);
   try { return Response.json({ comment: updateComment(user, (await ctx.params).cid, { resolved: b.resolved }) }); } catch (e) { return err(e); }
 });
 export const DELETE = handle(async (req: Request, ctx: { params: Promise<{ cid: string }> }) => {

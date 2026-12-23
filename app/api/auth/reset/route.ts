@@ -1,4 +1,4 @@
-import { checkResetLink, handle, sameOrigin, redeemResetLink } from "../../../../server/authstore";
+import { bodyOf, checkResetLink, handle, redeemResetLink, sameOrigin } from "../../../../server/authstore";
 import { removeUserDevices } from "../../../../server/browserext";
 import { afterClaim, noticeDropped } from "../../../../server/claim";
 
@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 // { token, check: true }: chỉ kiểm tra đường dẫn còn dùng được không.
 export const POST = handle(async (req) => {
   sameOrigin(req);
-  const { token, password, check, lang, dropFactors } = await req.json();
+  const { token, password, check, lang, dropFactors } = await bodyOf(req);
   // { token, check: true } cũng cho biết tài khoản có khóa truy cập / 2FA không, để trang hỏi có muốn gỡ khi đặt lại mật khẩu.
   if (check === true) { const { factors } = checkResetLink(req, token); return Response.json({ ok: true, factors }); }
   const { user: u, fresh, dropped } = await redeemResetLink(req, token, password, lang, dropFactors === true);

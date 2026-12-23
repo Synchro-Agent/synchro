@@ -1,4 +1,4 @@
-import { AuthError, can, handle, requireUser, sameOrigin } from "../../../server/authstore";
+import { AuthError, bodyOf, can, handle, requireUser, sameOrigin } from "../../../server/authstore";
 import { gitOp } from "../../../server/codegit";
 import { agent, exec, fsop, requireWs, sdir, ticket, wsConfigured, wsDenied } from "../../../server/workspace";
 
@@ -21,7 +21,7 @@ export const POST = handle(async (req) => {
   sameOrigin(req);
   const { user } = requireUser(req);
   requireWs(user);
-  const b = (await req.json()) as Record<string, unknown>;
+  const b = (await bodyOf(req)) as Record<string, unknown>;
   const op = str(b.op, 20);
   if (op === "stop") { await agent("/stop", { u: user.id }); return Response.json({ ok: true }); }
   const d = sdir(b.sid);

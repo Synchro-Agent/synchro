@@ -1,4 +1,4 @@
-import { current, getUser, limit, sameOrigin } from "../../../server/authstore";
+import { bodyOf, current, getUser, handle, limit, sameOrigin } from "../../../server/authstore";
 import { agentInbox, inboxWake, ModelError, type AgentEvent } from "../../../server/agentcore";
 import { effectivePerm, pickAgentModel, runAgentTurn, sessionMeta } from "../../../server/agentturn";
 import { getPrefs, patchSession, type TurnNode } from "../../../server/codestore";
@@ -21,7 +21,7 @@ export const maxDuration = 900;
 // (SSE, server/runs/stream.ts) khi trình duyệt xin text/event-stream; thẻ mở trước bản phát hành này nhận NDJSON kiểu cũ (mỗi dòng một JSON).
 // Gói subscription và khóa API dùng được như nhau: gói chạy CLI chính chủ với cùng bộ công cụ qua cầu nối MCP (runPlanAgent).
 // files: tệp gửi kèm tin nhắn mới nhất. perm: chế độ quyền của phiên ({ mode: "ask" | "edits" | "auto", allow: khóa "luôn cho phép" }); lượt dừng chờ người dùng duyệt qua /api/approve.
-export const POST = timed(async (req: Request) => {
+export const POST = handle(async (req: Request) => {
   const off = drainingResponse(); if (off) return off;
   const c = current(req);
   if (!c) return Response.json({ error: "Bạn cần đăng nhập." }, { status: 401 });
@@ -32,7 +32,7 @@ export const POST = timed(async (req: Request) => {
   const {
     sid: rawSid, system = "", messages = [], model: picked, project, skills: wantSkills, effort: wanted, perm, files,
     node: rawNode, mode: rawMode, team: rawTeam,
-  } = await req.json();
+  } = await bodyOf(req);
   // Chế độ làm việc khung Code chọn (auto / plan / code / debug): nhóm Orchestra theo đúng chế độ đó.
   const mode = typeof rawMode === "string" && /^(auto|plan|code|debug)$/.test(rawMode) ? rawMode : undefined;
   const sid = String(rawSid ?? "");

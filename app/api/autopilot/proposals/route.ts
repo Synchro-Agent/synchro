@@ -1,4 +1,4 @@
-import { handle, limit, requireUser, sameOrigin } from "../../../../server/authstore";
+import { bodyOf, handle, limit, requireUser, sameOrigin } from "../../../../server/authstore";
 import { decideProposal } from "../../../../server/automate";
 import { listProposals, TaskError } from "../../../../server/tasks";
 
@@ -19,7 +19,7 @@ export const POST = handle(async (req: Request) => {
   sameOrigin(req);
   const { user } = requireUser(req);
   limit("proposal:" + user.id, 120, 10 * 60_000);
-  const b = (await req.json().catch(() => ({}))) as { id?: unknown; decision?: unknown; edits?: unknown };
+  const b = (await bodyOf(req)) as { id?: unknown; decision?: unknown; edits?: unknown };
   if (typeof b.id !== "string" || (b.decision !== "approve" && b.decision !== "reject")) {
     return Response.json({ error: "Thiếu mã đề xuất hoặc quyết định (approve | reject)." }, { status: 400 });
   }

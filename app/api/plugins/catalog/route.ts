@@ -1,4 +1,4 @@
-import { AuthError, can, handle, isAdmin, requireUser, sameOrigin } from "../../../../server/authstore";
+import { AuthError, bodyOf, can, handle, isAdmin, requireUser, sameOrigin } from "../../../../server/authstore";
 import { altsOf, CD, dirById, dirCounts, dirEntries, dirPage, dirSynced } from "../../../../server/claudedir";
 import { blockedLibs, failedLibs, getJob, jobRunning, orgInstalled, startJob, stopJob } from "../../../../server/plugjob";
 
@@ -47,7 +47,7 @@ export const POST = handle(async (req: Request) => {
   sameOrigin(req);
   const { user } = requireUser(req);
   if (!isAdmin(user)) throw new AuthError("Chỉ quản trị viên mới cài hàng loạt cho cả tổ chức.", 403);
-  const b = await req.json().catch(() => ({}));
+  const b = await bodyOf(req);
   // retry: thử lại cả các thư viện đã cài lỗi từ nguồn của chúng.
   if (b.action === "install-all") return Response.json({ job: { ...startJob(user.id, typeof b.cat === "string" && b.cat ? b.cat : null, false, 0, b.retry === true), running: jobRunning() } });
   if (b.action === "stop") return Response.json({ job: { ...stopJob(), running: jobRunning() } });

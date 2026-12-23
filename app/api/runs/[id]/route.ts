@@ -1,4 +1,4 @@
-import { AuthError, current, sameOrigin } from "../../../../server/authstore";
+import { AuthError, bodyOf, current, handle, sameOrigin } from "../../../../server/authstore";
 import { addMessage } from "../../../../server/runs/addmsg";
 import { RunService } from "../../../../server/runs/service";
 import { liveText } from "../../../../server/runs/live";
@@ -37,14 +37,14 @@ export const DELETE = timed(async (req: Request, ctx: { params: Promise<{ id: st
 // Nhắn thêm khi lượt đang chạy: không ngắt việc đang làm; model nhận tin ở bước kế tiếp. Lượt đã xong (hoặc đang ở bước
 // trả lời cuối) thì trình duyệt gửi tin thành lượt mới ngay sau đó — trả queued: false để trình duyệt biết. Tin có
 // thể kèm tệp đã tải lên và skill tự chọn (files, fids, pick); why: phần kèm không ghép được vào lượt này.
-export const POST = timed(async (req: Request, ctx: { params: Promise<{ id: string }> }) => {
+export const POST = handle(async (req: Request, ctx: { params: Promise<{ id: string }> }) => {
   const c = current(req);
   if (!c) return Response.json({ error: "Bạn cần đăng nhập." }, { status: 401 });
   try { sameOrigin(req); } catch { return Response.json({ error: "Yêu cầu không hợp lệ." }, { status: 403 }); }
   const { id } = await ctx.params;
   const run = RunService.get(id, c.user.id);
   if (!run) return Response.json({ error: "Không tìm thấy lượt trả lời này." }, { status: 404 });
-  const b = (await req.json().catch(() => ({}))) as { text?: unknown; claim?: unknown };
+  const b = (await bodyOf(req)) as { text?: unknown; claim?: unknown };
   // Gửi thay tin nhắn thêm chưa đọc của lượt đã xong: chỉ một nơi được nhận (claimed: true).
   if (typeof b.claim === "string") return Response.json({ claimed: RunService.claimSteer(id, c.user.id, b.claim) });
   const text = typeof b.text === "string" ? b.text.trim() : "";

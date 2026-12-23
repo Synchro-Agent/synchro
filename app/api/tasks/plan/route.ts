@@ -1,4 +1,4 @@
-import { handle, limit, requireUser, sameOrigin } from "../../../../server/authstore";
+import { bodyOf, handle, limit, requireUser, sameOrigin } from "../../../../server/authstore";
 import { planAutomation } from "../../../../server/automate";
 import { TaskError } from "../../../../server/tasks";
 
@@ -11,7 +11,7 @@ export const POST = handle(async (req: Request) => {
   sameOrigin(req);
   const { user } = requireUser(req);
   limit("task-plan:" + user.id, 40, 10 * 60_000);
-  const b = (await req.json().catch(() => ({}))) as { text?: unknown; tz?: unknown };
+  const b = (await bodyOf(req)) as { text?: unknown; tz?: unknown };
   try { return Response.json(await planAutomation(user, typeof b.text === "string" ? b.text : "", typeof b.tz === "string" ? b.tz : "Asia/Ho_Chi_Minh")); }
   catch (e) { if (e instanceof TaskError) return Response.json({ error: e.message }, { status: e.status }); throw e; }
 });

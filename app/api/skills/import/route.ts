@@ -2,7 +2,7 @@ import { fetchGithubSkill, getSkill, LIMITS, NoSkillError, parseEntries, type Pa
 import { findLinkDup, linkDupMessage, linkKey, type LinkDup } from "../../../../server/plugins";
 import { fetchGitRepo, RepoError } from "../../../../server/repofetch";
 import { GEN, readRepo, skillFromRepo } from "../../../../server/skillgen";
-import { limit } from "../../../../server/authstore";
+import { bodyOf, limit } from "../../../../server/authstore";
 import { route } from "../../../../server/route";
 
 export const runtime = "nodejs";
@@ -28,8 +28,8 @@ const dupRes = (d: LinkDup) => Response.json({ error: linkDupMessage(d), duplica
 // repo, thư mục hoặc file SKILL.md. Repo / thư mục không có SKILL.md: tạo skill từ toàn bộ nội dung repo.
 export const POST = route({ feature: "skills", json: true }, async ({ req, user }) => {
   const uid = user.id;
+  const { url, pick, dry } = await bodyOf(req);
   try {
-    const { url, pick, dry } = await req.json();
     const raw = String(url ?? "");
     // Link đã dùng để thêm skill (của chính mình, hoặc thư viện cho mọi người): báo trùng, không thêm lại.
     const dup = findLinkDup(uid, raw);

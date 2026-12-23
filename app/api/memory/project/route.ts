@@ -1,4 +1,4 @@
-import { handle, limit, requireUser, sameOrigin } from "../../../../server/authstore";
+import { bodyOf, handle, limit, requireUser, sameOrigin } from "../../../../server/authstore";
 import { splitArtifacts } from "../../../../shared/artifacts";
 import { OneShotErr, quickCall } from "../../../../server/ai/anymodel";
 
@@ -14,7 +14,7 @@ export const POST = handle(async (req: Request) => {
   sameOrigin(req);
   const { user } = requireUser(req);
   limit("projmem:" + user.id, 30, 10 * 60_000);
-  const b = await req.json().catch(() => ({}));
+  const b = await bodyOf(req);
   const existing = (Array.isArray(b.existing) ? b.existing : []).filter((x: unknown): x is string => typeof x === "string").slice(0, 200);
   const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-8).filter((m: { text?: unknown }) => typeof m?.text === "string") as { role?: string; text: string }[];
   if (!msgs.length) return Response.json({ items: [] });

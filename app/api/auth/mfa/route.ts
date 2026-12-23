@@ -1,4 +1,7 @@
-import { AuthError, audit, clientIp, clearMfaCookie, createSession, handle, limit, mfaTicketUser, publicUser, requireUser, sameOrigin, stepUp, withCookies } from "../../../../server/authstore";
+import {
+  audit, AuthError, bodyOf, clearMfaCookie, clientIp, createSession, handle, limit, mfaTicketUser, publicUser,
+  requireUser, sameOrigin, stepUp, withCookies,
+} from "../../../../server/authstore";
 import { confirmMfa, disableMfa, mfaStatus, startMfa, verifyMfa } from "../../../../server/mfa";
 
 export const runtime = "nodejs";
@@ -9,7 +12,7 @@ export const GET = handle(async (req) => Response.json(mfaStatus(requireUser(req
 // verify: bước hai của đăng nhập, chưa có phiên, chỉ có vé trong cookie. start, confirm, disable: của tài khoản đang đăng nhập.
 export const POST = handle(async (req) => {
   sameOrigin(req);
-  const b = (await req.json().catch(() => ({}))) as { op?: unknown; code?: unknown; password?: unknown };
+  const b = (await bodyOf(req)) as { op?: unknown; code?: unknown; password?: unknown };
   if (b.op === "verify") {
     limit("mfa-ip:" + clientIp(req), 30, 15 * 60_000);
     const t = mfaTicketUser(req);

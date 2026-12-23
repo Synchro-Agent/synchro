@@ -1,4 +1,4 @@
-import { handle, publicUser, requireUser, sameOrigin, updateProfile } from "../../../../server/authstore";
+import { bodyOf, handle, publicUser, requireUser, sameOrigin, updateProfile } from "../../../../server/authstore";
 import { recordInstructions } from "../../../../server/brain";
 
 export const runtime = "nodejs";
@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const POST = handle(async (req) => {
   sameOrigin(req);
   const { user } = requireUser(req);
-  const { fullName, nickname, birthDate, occupation, avatar, instructions } = await req.json();
+  const { fullName, nickname, birthDate, occupation, avatar, instructions } = await bodyOf(req);
   const u = updateProfile(req, user, { fullName, nickname, birthDate, occupation, avatar, instructions });
   if (instructions !== undefined && (u.instructions ?? "") !== (user.instructions ?? "")) recordInstructions(u.id, "user", u.instructions ?? "");
   return Response.json({ user: publicUser(u) });

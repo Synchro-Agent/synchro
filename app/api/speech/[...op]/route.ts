@@ -1,6 +1,9 @@
 import fs from "node:fs";
 import { Readable } from "node:stream";
-import { audit, can, current, deniedMsg, findByEmail, getUser, isAdmin, isOwner, limit, sameOrigin, type UserRow } from "../../../../server/authstore";
+import {
+  audit, AuthError, bodyOf, can, current, deniedMsg, findByEmail, getUser, isAdmin, isOwner, limit, sameOrigin, type
+  UserRow,
+} from "../../../../server/authstore";
 import {
   SpeechErr, addSpend, audioOf, checkBudget, deleteItem, effectsCatalog, el, elJson, getItem, itemFile, jsonBody, langName, library, listItems, mintRealtime, myVoices, need, plan, saveItem,
   audioSecOf, scribeToken, servedBy, sideRead, sideWrite, speechBudget, spender, spent, spentMeasured, spentToday, speechSharedOut, usageNow, updateItem, voiceOut, backfillVoiceOwners, defaultVoice, forgetVoiceOwner, isPrivateVoice, MAX_OWN_VOICES, ownedVoices, setVoiceOwner, voiceGen, voiceOpenTo, voiceOwner, VOICE_ORPHAN, VOICE_PURGE, VOICE_SHARED, type Feat, type Plan,
@@ -772,11 +775,11 @@ async function POSTrun(req: Request, u: UserRow, op: string[]) {
     try { limit("speech-names:" + u.id, 300, 10 * 60_000); } catch {
       throw new SpeechErr("Bạn sửa quá nhiều lần trong thời gian ngắn. Thử lại sau ít phút.", 429);
     }
-    return saveNames(u, (await req.json().catch(() => ({}))) as Record<string, unknown>);
+    return saveNames(u, (await bodyOf(req)) as Record<string, unknown>);
   }
   const isForm = (req.headers.get("content-type") ?? "").includes("multipart/form-data");
   const form = isForm ? await req.formData().catch(() => { throw new SpeechErr("Không đọc được tệp tải lên (tệp quá lớn hoặc bị ngắt giữa chừng)."); }) : null;
-  const b = isForm ? {} : ((await req.json().catch(() => ({}))) as Record<string, unknown>);
+  const b = isForm ? {} : ((await bodyOf(req)) as Record<string, unknown>);
   await gateVoices(u, voiceIds(b, form));
   if (/^(ivc|voices\/save|pvc\/create)$/.test(key) && !isAdmin(u) && ownedVoices(u.id) >= MAX_OWN_VOICES) throw new SpeechErr(`Mỗi tài khoản giữ tối đa ${MAX_OWN_VOICES} giọng riêng. Hãy xóa bớt một giọng rồi tạo lại.`, 403);
   if (key !== "speak" && key !== "live/token") { try { limit("speech:" + u.id, 120, 10 * 60_000); } catch { throw new SpeechErr("Bạn tạo quá nhiều trong thời gian ngắn. Thử lại sau ít phút.", 429); } }
@@ -854,6 +857,7 @@ async function run(req: Request, ctx: Ctx, method: "GET" | "POST" | "DELETE") {
     });
   } catch (e) {
     if (e instanceof SpeechErr) return Response.json({ error: e.message, code: e.code }, { status: e.status });
+    if (e instanceof AuthError) return Response.json({ error: e.message }, { status: e.status });
     console.error("[speech]", op.join("/"), e);
     return Response.json({ error: "Lỗi máy chủ khi xử lý âm thanh. Thử lại sau." }, { status: 500 });
   }

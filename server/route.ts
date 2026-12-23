@@ -4,7 +4,7 @@
 //   • route JSON: từ chối khi Content-Type không phải application/json (chặn form đơn giản chéo trang);
 //   • giới hạn tần suất theo từng tài khoản;
 //   • header Server-Timing (qua handle() → timed()), và AuthError → JSON lỗi.
-// Wrapper KHÔNG đọc thân yêu cầu: handler tự đọc req.json()/req.formData() như trước (ít thay đổi, một lần đọc).
+// Wrapper KHÔNG đọc thân yêu cầu: handler JSON đọc bằng bodyOf(req) (thân hỏng → 400), handler tệp đọc req.formData().
 // Dùng cho route ghi; GET chỉ đọc vẫn dùng handle()/featureGate() như cũ.
 import "server-only";
 import {

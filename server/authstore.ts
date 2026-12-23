@@ -8,7 +8,7 @@ export { DATA_DIR, db, stmt, stmtCacheSize, healAdminEmails, needDisk } from "./
 export { getSetting, setSetting, signupOpen, audit } from "./db/settings";
 export { limit } from "./ratelimit";
 export { hashPassword, checkPassword, normEmail } from "./auth/passwords";
-export { clientIp, appUrl, allowedOriginHosts, sameOrigin, readCookie, cookie, handle, withCookies } from "./auth/request";
+export { bodyOf, clientIp, appUrl, allowedOriginHosts, sameOrigin, readCookie, cookie, handle, withCookies } from "./auth/request";
 export { sameOriginOrDesktop } from "./auth/request";
 export { getUser, findByEmail, isOwner, isAdmin, roleOf, adminRole, OWNER_ONLY, ownerOnly, createUser, publicUser, defaultPerms, basePerms, permsOf, can, deniedMsg, canModel, modelDeniedMsg, cleanProfile, setInstructions, forgetProfile, updateProfile, VERIFY_FIRST, verifyGateOn, setVerifyGate, needsVerify, verifyLocked } from "./auth/users";
 export type { Role, PublicUser } from "./auth/users";

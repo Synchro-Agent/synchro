@@ -1,4 +1,4 @@
-import { AuthError, can, handle, requireUser, sameOrigin } from "../../../../server/authstore";
+import { AuthError, bodyOf, can, handle, requireUser, sameOrigin } from "../../../../server/authstore";
 import { setStudioOverride, studioOf } from "../../../../server/plugins";
 
 export const runtime = "nodejs";
@@ -8,7 +8,7 @@ export const POST = handle(async (req: Request) => {
   sameOrigin(req);
   const { user } = requireUser(req);
   if (!can(user, "skills")) throw new AuthError("Quản trị viên chưa cho phép tài khoản của bạn dùng Skills và Plugins.", 403);
-  const { studio, name, on } = await req.json();
+  const { studio, name, on } = await bodyOf(req);
   const st = studioOf(studio);
   if (!st || typeof name !== "string" || !name.trim() || name.length > 200 || !(on === true || on === false || on === null)) throw new AuthError("Yêu cầu không hợp lệ.", 400);
   setStudioOverride(user.id, st, name, on);

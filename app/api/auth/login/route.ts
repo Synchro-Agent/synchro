@@ -1,11 +1,13 @@
-import { AuthError, appUrl, clientIp, handle, login, publicUser, sameOrigin, withCookies } from "../../../../server/authstore";
+import {
+  appUrl, AuthError, bodyOf, clientIp, handle, login, publicUser, sameOrigin, withCookies,
+} from "../../../../server/authstore";
 import { loginNeedsCaptcha, noteLoginFailure, requireTurnstile } from "../../../../server/turnstile";
 
 export const runtime = "nodejs";
 
 export const POST = handle(async (req) => {
   sameOrigin(req);
-  const { email, password, turnstile } = await req.json();
+  const { email, password, turnstile } = await bodyOf(req);
   const ip = clientIp(req), em = typeof email === "string" ? email.trim().toLowerCase() : "";
   // Turnstile (khi quản trị viên đã bật): sau vài lần sai mật khẩu mới hỏi, người gõ đúng ngay không thấy gì.
   if (loginNeedsCaptcha(ip, em)) {

@@ -1,4 +1,4 @@
-import { AuthError, handle, isAdmin, requireUser, sameOrigin } from "../../../../server/authstore";
+import { AuthError, bodyOf, handle, isAdmin, requireUser, sameOrigin } from "../../../../server/authstore";
 import { markRemoved } from "../../../../server/plugjob";
 import { addZipToPlugin, checkUpdate, getPlugin, listPlugins, pluginOwner, PluginError, removePlugin, removePluginSkills, setPlugin, setPref, updatePlugin, type StudioMode } from "../../../../server/plugins";
 
@@ -27,7 +27,7 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
 export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   sameOrigin(req);
   const a = await access(req, ctx);
-  const b = await req.json().catch(() => ({}));
+  const b = await bodyOf(req);
   if (b.mine && typeof b.mine === "object") setPref(a.user.id, a.id, { enabled: b.mine.enabled, everywhere: b.mine.everywhere });
   const admin = { enabled: b.enabled, everywhere: b.everywhere, studio: b.studio as StudioMode | null | undefined, skills: b.skills };
   if (Object.values(admin).some((v) => v !== undefined)) {
@@ -61,7 +61,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
       const r = await addZipToPlugin(a.id, Buffer.from(await f.arrayBuffer()));
       return Response.json({ added: r.added, plugin: getPlugin(a.id, a.user.id), plugins: listPlugins(a.user.id) });
     }
-    const b = await req.json().catch(() => ({}));
+    const b = await bodyOf(req);
     if (b.action === "check") return Response.json({ ...(await checkUpdate(a.id)), plugin: getPlugin(a.id, a.user.id) });
     if (b.action === "update") { await updatePlugin(a.id); return Response.json({ plugin: getPlugin(a.id, a.user.id), plugins: listPlugins(a.user.id) }); }
     if (b.action === "remove-skills") {
