@@ -8,7 +8,8 @@ const names: IconSet["names"] = {
   Plus: "plus", Minus: "minus", Merge: "git-merge", Panel: "sidebar-simple", Layers: "stack", Shapes: "shapes",
   Scroll: "scroll", Connectors: "plug", Code: "code", Pencil: "pencil-simple", Bulb: "lightbulb",
   Chevron: "caret-down", ChevronR: "caret-right", Check: "check", X: "x", Search: "magnifying-glass",
-  Sliders: "sliders-horizontal", Connect: "link-simple", Clip: "paperclip", Camera: "camera", Globe: "globe-simple",
+  Sliders: "sliders-horizontal", Connect: "link-simple", Clip: "paperclip", Camera: "camera",
+  Film: "video-camera", Globe: "globe-simple",
   Palette: "palette", Package: "package", Wrench: "wrench", Gear: "gear-six", User: "user", Shield: "shield",
   Lock: "lock-simple", Moon: "moon", Sun: "sun", Monitor: "monitor", Copy: "copy", Retry: "arrow-clockwise",
   Stop: "stop", Arrow: "arrow-up", Clock: "clock", Pin: "push-pin", PinOff: "push-pin-slash", Folder: "folder-simple",
@@ -510,6 +511,11 @@ const glyphs: IconSet["glyphs"] = {
   "slash-key": [
     ["path", { d: "M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32Zm0"
       + ",176H48V48H208V208ZM157.37,79.12l-44,104a8,8,0,0,1-14.74-6.24l44-104a8,8,0,0,1,14.74,6.24Z" }],
+  ],
+  "video-camera": [
+    ["path", { d: "M251.77,73a8,8,0,0,0-8.21.39L208,97.05V72a16,16,0,0,0-16-16H32A16,16,0,0,0,16,72V184a16,16"
+      + ",0,0,0,16,16H192a16,16,0,0,0,16-16V159l35.56,23.71A8,8,0,0,0,248,184a8,8,0,0,0,8-8V80A8,8,0,0,0,251.77,7"
+      + "3ZM192,184H32V72H192V184Zm48-22.95-32-21.33V116.28L240,95Z" }],
   ],
 };
 

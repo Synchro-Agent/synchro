@@ -29,4 +29,6 @@
   ul.k-list li{font-size: var(--fs-2)}
   code,.mono{font-family: var(--font-mono);font-size: var(--fs-1)}
   &{--font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, sans-serif}
+  /* Cỡ icon ghi trong mã khung (icon("Monitor", 28)). */
+  .k-empty > svg{width:28px;height:28px}
 }
