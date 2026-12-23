@@ -59,6 +59,7 @@ const DEFAULT_PRICES: [RegExp, Omit<Price, "src">, Price["src"], string?][] = [
 // ---------------------------------------------------------------- cấu hình của quản trị viên
 // session / weekly / daily: hạn mức USD mặc định cho mọi người (null = không giới hạn; daily: theo ngày UTC). admins: có áp hạn mức cho quản trị viên không.
 // sharedKey / sharedTop: tài khoản thường có được dùng khóa API chung không, và tới hạng model nào (auth/sharedkey.ts; mặc định tới hạng cân bằng, không Opus).
+// daily để trống sẵn: mỗi người chỉ có hạn mức phiên và tuần, quản trị viên đặt thì mới thêm dòng "Hôm nay".
 // total: trần USD mỗi ngày (UTC) của khóa API chung, cộng mọi tài khoản mà hạn mức áp vào. Đăng ký đang mở nên hạn mức
 // từng người không chặn được nhiều tài khoản cùng tiêu.
 type PriceMap = Record<string, { in: number; out: number; cache: number }>;
@@ -67,7 +68,7 @@ export type UsageConfig = {
   admins: boolean; sharedKey: boolean; sharedTop: Tier; prices: PriceMap;
 };
 const DEFAULT_CONFIG: UsageConfig = {
-  session: 2, weekly: 20, daily: 5, total: 25, admins: false,
+  session: 2, weekly: 20, daily: null, total: 25, admins: false,
   sharedKey: DEFAULT_SHARED.shared, sharedTop: DEFAULT_SHARED.top, prices: {},
 };
 type Override = { session?: number | null; weekly?: number | null; daily?: number | null; shared?: boolean; top?: Tier };

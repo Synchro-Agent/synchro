@@ -28,9 +28,11 @@ const member = (i) => AS.createUser({ email: `m${i}@total.test`, name: `M${i}`, 
 
 console.log("1. Mặc định và cấu hình");
 const def = U.getConfig();
-ok(def.daily > 0 && def.total > 0, "có sẵn trần ngày cho từng người và trần tổng", JSON.stringify(def));
+ok(def.daily === null && def.total > 0, "có sẵn trần tổng, không tự đặt trần ngày cho từng người", JSON.stringify(def));
+const rows = U.usageState(member("new")).limits.map((l) => l.key);
+ok(rows.join() === "session,weekly", "chưa ai đặt gì: chỉ có hạn mức phiên và tuần", rows.join());
 U.setConfig({ session: null, weekly: null, daily: null, total: 10 });
-ok(U.getConfig().total === 10 && U.getConfig().daily === null, "quản trị viên đổi được cả hai");
+ok(U.getConfig().total === 10 && U.getConfig().session === null, "quản trị viên đổi được");
 U.setConfig({ total: "abc" });
 ok(U.getConfig().total === 10, "giá trị lạ không đổi trần");
 
