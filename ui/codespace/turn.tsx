@@ -60,8 +60,11 @@ function Tool({ t, live, verbose, sid }: { t: ToolStep; live: boolean; verbose: 
   const more = !!out || (verbose && !!input) || !!t.image;
   const toggle = () => { if (more) setOpen(!open); };
   return (
-    <div className="cs-tool" data-testid="tool-call-row" data-ag-tool-row="1" data-state={running ? "running" : "done"}>
-      <div className="cs-tool-h">
+    <div className="cs-tool">
+      {/* Dòng công cụ theo khuôn của chủ nhà gốc: huy hiệu +/- là con trực tiếp của tool-call-row. Có thêm một khung ở
+          giữa thì Prism coi khung đó là thẻ tệp nằm trong câu chữ và thu nhỏ cả dòng. */}
+      <div className="cs-tool-h" data-testid="tool-call-row" data-ag-tool-row="1"
+        data-state={running ? "running" : "done"}>
         <button type="button" className="cs-tool-b" aria-expanded={open} onClick={toggle}>
           {running && <span data-testid="status-loading-spinner" className="cs-spin" aria-hidden />}
           <b>{VERB[t.name] ? tr(VERB[t.name]) : macName(t)}</b>

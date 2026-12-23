@@ -16,6 +16,8 @@ html:has(.cs-root) body{font-family:var(--font-sans);font-size:14px;line-height:
   letter-spacing:normal;font-variation-settings:"ROND" 0,"slnt" 0,"wdth" 92;font-variant-ligatures:no-contextual;
   text-rendering:auto;-webkit-font-smoothing:auto;-moz-osx-font-smoothing:auto;text-wrap-style:auto}
 html:has(.cs-root) :where(*){scrollbar-width:none;text-wrap-style:auto}
+/* Vòng tiêu điểm xanh như chủ nhà gốc: ở nền tối trình duyệt tự đổi vòng này sang gần trắng. */
+:where(html:has(.cs-root) :focus-visible){outline-color:var(--primary)}
 html:has(.cs-root) :where(h1,h2){font-variation-settings:"ROND" 20,"slnt" 0,"wdth" 100}
 html:has(.cs-root) :where(h3,h4,h5,h6){font-variation-settings:"ROND" 20,"slnt" 0,"wdth" 94}
 html:has(.cs-root) :where(code,pre,kbd,samp){font-variation-settings:normal}
@@ -166,18 +168,21 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
 .cs-agent{display:flex;flex-direction:column;gap:10px;font-size:14.5px;line-height:1.65}
 .cs-md{min-width:0}
 .cs-tool{border-radius:10px;font-size:13px}
-.cs-tool-h{display:flex;align-items:center;gap:8px;padding-right:10px;border-radius:10px;min-width:0;
-  background:var(--secondary);color:var(--secondary-foreground)}
-.cs-tool-b{display:flex;align-items:center;gap:8px;flex:1;min-width:0;padding:7px 0 7px 10px;border:0;
-  border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.cs-tool-h b{font-weight:500;flex:none}
+/* Dòng công cụ theo số đo của chủ nhà gốc: cao 26px, bo 6px, nền và viền mờ, chữ 12px. */
+.cs-tool-h{display:flex;align-items:center;gap:8px;min-height:26px;padding-right:10px;border-radius:6px;min-width:0;
+  background:color-mix(in srgb,var(--muted) 60%,transparent);font-size:12px;line-height:16px;
+  border:1px solid color-mix(in srgb,var(--border) 50%,transparent);color:var(--secondary-foreground)}
+.cs-tool-b{display:flex;align-items:center;gap:8px;flex:1;min-width:0;padding:4px 0 4px 10px;border:0;
+  border-radius:6px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.cs-tool-h b{font-weight:500;flex:none;color:var(--foreground)}
 .cs-tool-arg{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  color:var(--muted-foreground);font-family:var(--font-mono);font-size:12.5px}
+  color:var(--muted-foreground);font-family:var(--font-mono);font-size:12px}
 .cs-tool-err{color:#e5484d;font-style:normal}
 .cs-tool-out{margin:6px 0 0;padding:10px 12px;max-height:320px;overflow:auto;border-radius:10px;font-size:12.5px;
   background:var(--card);border:1px solid var(--border);white-space:pre-wrap;font-family:var(--font-mono)}
 .cs-diffn{flex:none;font-family:var(--font-mono);font-size:12px}
-.cs-diffn[role="button"]{cursor:pointer}
+.cs-diffn[role="button"]{padding:2px 6px;border-radius:4px;cursor:pointer}
+.cs-diffn[role="button"]:hover{background:var(--secondary)}
 .cs-add{color:#3fb950}.cs-del{color:#f85149}
 .cs-think button{border:0;background:none;padding:2px 0;color:var(--muted-foreground);font:inherit;font-size:13px;
   cursor:pointer}
@@ -378,7 +383,8 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
   .cs-head{padding:0 10px}
   .cs-col{padding:14px 14px 32px}
   .cs-dock{padding:0 10px 12px}
-  .cs-home{padding:16px 14px}
+  /* Không lề trên: khối lời chào của Prism đã chừa sẵn 68px, thêm nữa thì đáy ô soạn rớt khỏi màn điện thoại. */
+  .cs-home{padding:0 14px 8px}
 }
 /* Điện thoại: nút Thoát, repo và nhánh chỉ còn icon (tên ở aria-label và gợi ý), để tên phiên ở đầu khung còn chỗ
    đọc được và chữ không xuống dòng. */

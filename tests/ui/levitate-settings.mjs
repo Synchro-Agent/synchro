@@ -99,8 +99,7 @@ const LOOK = (card, seg, sw) => `(() => {
 })()`;
 // Chữ chỉ bản tự viết cũ mang: chủ đề 4 nút, nút mở Dock, khối ghi công, CSS Dock nạp vào shadow root, mặc định riêng.
 const GONE = ["vendor/prism-dock/dock-tokens.css", "Bốn chủ đề của Obsidian Prism", "Mở Prism Dock", "Warm Alabaster",
-  "Giấy phép & ghi công", "cs-credit-row", "cs-open-dock", "LEVITATE_DEFAULTS", "Tìm cài đặt…",
-  "Gợi ý câu nhắn tiếp"];
+  "Giấy phép & ghi công", "cs-credit-row", "cs-open-dock", "LEVITATE_DEFAULTS", "Gợi ý câu nhắn tiếp"];
 const BUNDLES = `(async () => {
   const urls = performance.getEntriesByType('resource').map((e) => e.name)
     .filter((u) => u.startsWith(location.origin + '/_next/') && /\\.js(\\?|$)/.test(u));
@@ -194,6 +193,25 @@ try {
   ok(synLook.thumb?.width === prismLook.thumb?.width && synLook.thumb?.height === prismLook.thumb?.height,
     "núm công tắc cùng cỡ với của Prism", { prism: prismLook.thumb, syn: synLook.thumb });
   ok(!(await ev(`!!${row("Gợi ý câu nhắn tiếp")}`)), "không còn dòng Gợi ý câu nhắn tiếp (Prompt Suggester của Prism)");
+  // Ô tìm và nhóm gấp như trung tâm cài đặt của Prism: tìm thấy cả dòng ở mục khác, xóa chữ thì trở lại mục đang mở.
+  const find = async (v) => {
+    await ev(`(() => { const i = ${tid("cs-set-find")};
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ${J(v)});
+      i.dispatchEvent(new Event('input', { bubbles: true })); return 1; })()`);
+    await sleep(300);
+    return ev(`({ rows: [...${dlg}.querySelectorAll('.cs-setdlg-row')].filter((x) => x.offsetHeight)
+      .map((x) => x.dataset.row), none: ${dlg}.querySelector('.cs-setdlg-none').offsetHeight > 0 })`);
+  };
+  const all = await find(""), hit = await find("tien to nhanh"), miss = await find("zzzz"), back = await find("");
+  ok(J(hit.rows) === J(["Tiền tố nhánh"]) && !hit.none, "tìm không dấu ra dòng ở mục GitHub", hit);
+  ok(!miss.rows.length && miss.none, "không có dòng khớp thì báo", miss);
+  ok(back.rows.length > 1 && J(back) === J(all), "xóa chữ thì trở lại mục đang mở", back);
+  const grp = `${dlg}.querySelector('.cs-setdlg-group-t')`;
+  await click(grp, "gấp nhóm đầu"); await sleep(300);
+  const shut = await ev(`[${grp}.getAttribute('aria-expanded'), ${dlg}.querySelectorAll('.cs-setdlg-row').length]`);
+  await click(grp, "mở lại nhóm đầu"); await sleep(300);
+  ok(shut[0] === "false" && shut[1] < all.rows.length && (await ev(`${grp}.getAttribute('aria-expanded')`)) === "true",
+    "nhóm gấp lại và mở ra được", shut);
   // Ghi đúng chỗ cũ: công tắc / lựa chọn / ô chữ ở máy chủ đi qua PATCH /api/code/prefs.
   await click(tid("cs-set-tab-sessions"), "mục Phiên");
   let n = sent.length;
