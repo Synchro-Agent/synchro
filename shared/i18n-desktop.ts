@@ -27,7 +27,7 @@ export const DESK_VI2EN: Record<string, string> = {
   "Terminal trên máy Mac": "Terminal on this Mac",
   "Tệp trên máy Mac": "Files on this Mac",
   "Màn hình máy Mac": "This Mac's screen",
-  "Simulator trên máy Mac": "Simulator on this Mac",
+  "Xcode trên máy Mac": "Xcode on this Mac",
   "Thay đổi trên máy Mac": "Changes on this Mac",
   "Magic Scan ‹khung›": "Magic Scan",
   // Cài đặt → Máy Mac này: tạm dừng / tiếp tục, máy chủ thử nghiệm (không còn thanh trạng thái trên cửa sổ)

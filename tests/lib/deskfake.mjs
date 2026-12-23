@@ -7,6 +7,7 @@
 // bài thử thêm, sửa, xóa tệp bằng cách đổi files, và đặt window.__deskPick (FolderChip) cho lần "chọn thư mục" kế tiếp.
 // Phiên Levitate: window.__deskCode[chat] là trạng thái git (DeskCode), window.__deskTree(chat, op) trả kết quả của
 // việc tách / nhập / bỏ bản riêng; window.__deskCodeEmit(chat) báo cho trang.
+// window.__deskCompose({ text, send, chat }) đưa nội dung vào ô soạn tin như nhập nhanh, menu gốc và khung Xcode.
 
 /**
  * Mã chạy trước mọi script của trang. o.shell: DeskShell ban đầu (bỏ qua: trang không thấy phần cửa sổ). o.device: id
@@ -20,6 +21,8 @@ export function deskFake(o = {}) {
   let settings = { ask: false, remote: false, rules: 0, tampered: false, openAtLogin: false, hideDock: false,
     hotkeys: { quick: "Alt+Space", pause: "Alt+Command+P", quickOk: true, pauseOk: true } };
   const subs = new Set();
+  const compose = new Set();
+  window.__deskCompose = (c) => { for (const f of compose) f({ files: [], folder: null, ...c }); };
   let status = { phase: "online", device: { id: init.device, name: "MacBook Air" },
     user: { id: "u", email: "admin@synchro.test" }, pending: init.pending, server: location.origin, issue: null };
   if (init.shell) status.shell = init.shell;
@@ -108,7 +111,7 @@ export function deskFake(o = {}) {
       window.__deskSet({ shell: { panel: status.shell.panel === id ? null : id } });
     },
     showApprovals: () => { calls.push(["showApprovals", []]); }, pause: rec("pause", undefined),
-    askResume: rec("askResume", false), onCompose: off,
+    askResume: rec("askResume", false), onCompose: (cb) => { compose.add(cb); return () => compose.delete(cb); },
     turn: rec("turn", () => (init.turn ? { device: init.device } : null)), signIn: rec("signIn", undefined),
     openPrivacy: (k) => calls.push(["openPrivacy", [k]]),
     settings: rec("settings", () => settings),

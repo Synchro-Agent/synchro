@@ -463,7 +463,8 @@ function Space({ me }: { me: BootData["user"] }) {
     <HostStore store={store} browser={w.web.browser}>
     {/* Bố cục hẹp mang mốc mobile-layout của chủ nhà gốc (Prism nhận bố cục điện thoại qua mốc này). */}
     <div className="cs-root" data-cs-desk={desk ? "" : undefined} data-testid={narrow ? "mobile-layout" : undefined}>
-      {desk && <CodeDesk sid={sid} used={s.path.length > 0} busy={s.busy} create={onCreate} say={say} />}
+      {desk && <CodeDesk sid={sid} used={s.path.length > 0} busy={s.busy} create={onCreate} say={say}
+        ask={s.sendOrLater} />}
       <div data-testid="sidebar-split" className="agy-shell cs-split"
         data-collapsed={(!narrow && collapsed) || undefined} data-narrow={narrow || undefined}
         data-drawer={(narrow && drawer) || undefined}>

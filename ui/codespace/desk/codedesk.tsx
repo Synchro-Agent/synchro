@@ -10,6 +10,7 @@ import * as I from "../../icons";
 import { getLang, tf, tr, trc, useLangVer } from "../../i18n";
 import { useClickAway } from "../../clickaway";
 import { desk, useDeskFolders, useDeskStatus } from "../../desktop/bridge";
+import { useDeskCompose } from "../../desktop/compose";
 import { DeskRow } from "../../desktop/deskrow";
 import {
   disconnectFolder, folderState, onFolderState, syncFolders, undrop, type FolderRow, type FolderState,
@@ -24,6 +25,8 @@ type Props = {
   busy: boolean;
   create: (id: number, title: string) => void;
   say: (m: string) => void;
+  /** Gửi một tin vào phiên (đang chạy thì xếp hàng): nút "Sửa lỗi này" ở khung Xcode của app. */
+  ask: (text: string) => void;
 };
 // Lỗi từ app đi qua Electron có thêm một câu tiếng Anh ở đầu: chỉ giữ phần của Synchro.
 const why = (e: unknown) =>
@@ -56,7 +59,7 @@ function useAway(chat: string | null, sig: string): FolderRow | null {
   return st?.rows.find((r) => r.kind === "stale" || r.kind === "other") ?? null;
 }
 
-export function CodeDesk({ sid, used, busy, create, say }: Props) {
+export function CodeDesk({ sid, used, busy, create, say, ask }: Props) {
   const langVer = useLangVer();
   const chat = sid === null ? null : `code-${sid}`;
   const folders = useDeskFolders(chat);
@@ -71,6 +74,8 @@ export function CodeDesk({ sid, used, busy, create, say }: Props) {
     desk()?.setView({ chat, lang: getLang() === "en" ? "en" : "vi", theme: t === "auto" ? "system" : t });
   }, [chat, langVer]);
   useEffect(() => { setOpen(""); }, [chat]);
+  // Chỉ nhận tin dành cho đúng phiên đang mở: người dùng có thể đã sang phiên khác ngay sau khi bấm ở khung.
+  useDeskCompose((c) => { if (c.send && chat && c.chat === chat && c.text) ask(c.text); });
 
   const act = useCallback(async (f: () => Promise<void>, fail: string) => {
     setOpen("");
@@ -197,6 +202,7 @@ export function CodeDesk({ sid, used, busy, create, say }: Props) {
           <span className="cdk-num"><span className="cdk-add">+{code.add}</span>
             <span className="cdk-del">−{code.del}</span></span>))}
         {panel("terminal", <I.Icon name="MacTerminal" size={14} />, "Terminal")}
+        {folder && panel("simulator", <I.Icon name="Cube" size={14} />, "Xcode")}
         {folder && panel("files", <I.Icon name="MacFolder" size={14} />, trc("Tệp", "khung"))}
       </div>
     </>

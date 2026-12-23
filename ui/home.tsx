@@ -2792,6 +2792,11 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       if (c.folder) say(tf("Synchro làm việc được trong thư mục {name}", { name: c.folder }));
       return;
     }
+    // "Sửa lỗi này" ở khung Xcode: gửi vào đúng đoạn chat đang mở, không mở đoạn mới.
+    if (view === "chat" && cur !== null && c.chat === String(cur)) {
+      if (busy) void onSteer(c.text, false); else send(c.text);
+      return;
+    }
     goNew();
     sendFresh.current = { text: c.text || "Xem tệp đính kèm", keys: r?.keys ?? [], draft: c.chat };
   };

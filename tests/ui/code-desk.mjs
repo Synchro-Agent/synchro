@@ -34,12 +34,13 @@ window.turn = async (sid) => {
   catch (e) { return { err: e.message, status: e.status }; }
   return { got };
 };
-window.__say = []; window.__made = [];
+window.__say = []; window.__made = []; window.__ask = [];
 function App() {
   const [o, set] = useState({ sid: null, used: false, busy: false });
   [, window.setLang] = usePref("uilang", "vi");
   window.put = (p) => set((x) => ({ ...x, ...p }));
   return <div className="cs-root"><I18n /><CodeDesk {...o} say={(m) => window.__say.push(m)}
+    ask={(m) => window.__ask.push(m)}
     create={(id, title) => { window.__made.push([id, title]); set((x) => ({ ...x, sid: id, used: false })); }} />
     <div className="cs-split" /></div>;
 }
@@ -134,6 +135,16 @@ try {
   ok((await calls("togglePanel")).at(-1)[0] === "diff", "nút Thay đổi mở đúng khung");
   ok(await t.ev(`document.querySelector('.cdk-side[aria-label="Thay đổi"]').getAttribute("aria-pressed") === "true"`),
     "nút sáng khi khung đang mở");
+
+  // Khung Xcode: nút chỉ có khi app báo thư mục có dự án; "Sửa lỗi này" vào đúng phiên đang mở.
+  ok(!(await bar()).includes("Xcode"), "thư mục không có dự án Xcode thì không có nút");
+  await t.ev(`window.__deskSet({ shell: { panels: ["terminal", "files", "diff", "simulator"] } })`); await sleep(150);
+  ok((await bar()).includes("Xcode") && await press("Xcode"), "có dự án: nút Xcode hiện và bấm được");
+  ok((await calls("togglePanel")).at(-1)[0] === "simulator", "nút mở khung Xcode");
+  await t.ev(`window.__deskCompose({ text: "sửa A", send: true, chat: ${J(chat)} });
+    window.__deskCompose({ text: "phiên khác", send: true, chat: "code-1" });
+    window.__deskCompose({ text: "chưa gửi", send: false, chat: ${J(chat)} })`);
+  ok((await t.ev("window.__ask")).join() === "sửa A", "chỉ gửi tin dành cho phiên đang mở", await t.ev("window.__ask"));
 
   // Bản riêng.
   await t.ev(`window.__deskTree = (chat, op) => {
