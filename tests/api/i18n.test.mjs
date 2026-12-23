@@ -76,8 +76,8 @@ const src = new Map(files.map((f) => [f, rf(f, "utf8")]));
   const badMail = Object.entries(mail).filter(([vi, en]) => K(vi, "loại thư") !== en || !code("healthui.tsx").includes(`trc("${vi}", "loại thư")`));
   ok(!badMail.length, "Sức khỏe hệ thống → thư gửi lỗi: tên loại thư giống main (Password reset, Email verification…)", badMail.map((x) => x[0]).join(", "));
   ok(K("Dùng khóa API", "gói hết hạn mức") === "Use the API key" && code("home.tsx").includes('trc("Dùng khóa API", "gói hết hạn mức")')
-    && K("Bắt đầu khi bạn gửi tin nhắn", "giờ đặt lại") === "Starts with your next message" && code("usagering.tsx").includes('trc("Bắt đầu khi bạn gửi tin nhắn", "giờ đặt lại")'),
-    "nút chuyển sang khóa API và giờ đặt lại giữ chữ tiếng Anh của main");
+    && K("Bắt đầu khi bạn gửi tin nhắn", "giờ đặt lại") === "Starts with your next message" &&
+    code("usagecard.tsx").includes('trc("Bắt đầu khi bạn gửi tin nhắn", "giờ đặt lại")'), "nút chuyển sang khóa API và giờ đặt lại giữ chữ tiếng Anh của main");
 }
 // tf: số nhiều tiếng Anh chỉ áp lên mẫu và giá trị là con số, không sửa tên / tiêu đề người dùng đặt.
 {

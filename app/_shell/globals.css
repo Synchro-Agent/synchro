@@ -2161,7 +2161,6 @@ b,strong{font-weight:var(--fw-strong)}
 .api-credit-b,.api-credit-f{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .api-credit-b .btn,.api-credit-f .btn{height:28px;padding:0 10px;font-size:var(--fs-label)}
 .api-credit-f .us-money{width:150px}
-.us-note{margin:8px 0 0;font-size:var(--fs-1);line-height:1.45;color:var(--text-3)}
 @media (max-width:640px){
   
   
@@ -2634,8 +2633,7 @@ html body .scroll-down.gen{left:50%;translate:-50% 0;width:auto;padding:0 14px 0
 
 /* ---------------------------------------------------------------- mức dùng API (vòng tròn, bảng nhỏ, Cài đặt → Usage) */
 .us-wrap{position:relative;display:inline-flex}
-:is(.us-wrap,.us-card,.adm-card){--us-fill:var(--accent);--us-warn:#c98500;--us-hot:#c4453c}
-[data-theme="dark"] .us-wrap,[data-theme="dark"] .us-card,[data-theme="dark"] .adm-card{--us-warn:#e0a32c;--us-hot:#e2645c}
+:is(.us-wrap,.us-card,.adm-card,.api-credit){--us-fill:var(--accent);--us-warn:var(--ds-warn);--us-hot:var(--ds-bad)}
 /* Có số % cạnh vòng: chỉ vòng tròn dở dang thì giống biểu tượng đang tải. */
 .us-ring{min-width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 5px;border-radius:var(--r-pill);flex:none;transition:background .15s}
 .us-ring-n{font-size:var(--fs-1);font-variant-numeric:tabular-nums;color:var(--text-3)}
@@ -2648,19 +2646,9 @@ html body .scroll-down.gen{left:50%;translate:-50% 0;width:auto;padding:0 14px 0
 .us-ring .api{stroke:var(--accent);transition:stroke-dasharray .5s var(--ease)}.us-ring .api.warn{stroke:var(--us-warn)}.us-ring .api.hot{stroke:var(--us-hot)}
 .menu.us-pop{width:min(380px,calc(100vw - 24px));right:-4px;border-radius:var(--r-menu);cursor:default;transform-origin:bottom right}
 .menu.us-pop.up{bottom:36px}.menu.us-pop.down{top:36px;transform-origin:top right}
-.us-h{display:flex;align-items:center;justify-content:space-between;color:var(--text-3);font-size:var(--fs-chat);margin-bottom:12px}
-.us-h svg{color:var(--text)}
-.us-row{padding:8px 0 4px}
-.us-row+.us-row{border-top:.5px solid var(--border);margin-top:4px;padding-top:12px}
-/* Tên giới hạn là phần chính, không được co: chữ trạng thái dài thì xuống dòng dưới. */
-.us-row-t{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-bottom:8px}
-.us-row-t b{font-weight:400;font-size:var(--fs-3);color:var(--text);flex:1 0 auto;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.us-row-t span{font-size:var(--fs-label);color:var(--text-3);white-space:nowrap;display:flex;gap:8px;margin-left:auto;font-variant-numeric:tabular-nums}
-.us-row-t em{font-style:normal;color:var(--text-2)}
 .us-bar{height:6px;border-radius:999px;background:color-mix(in srgb,var(--text) 9%,transparent);overflow:hidden}
 .us-bar i{display:block;height:100%;border-radius:inherit;background:var(--us-fill);transition:width .6s var(--ease),background .3s}
 .us-bar.warn i{background:var(--us-warn)}.us-bar.hot i{background:var(--us-hot)}
-.us-bar.free{background:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--text) 7%,transparent) 0 6px,transparent 6px 12px)}
 .us-empty{display:grid;place-items:center;padding:18px 0}
 .us-more{display:flex;align-items:center;gap:4px;margin:12px -8px -6px auto;padding:5px 8px;border-radius:var(--r-pill);font-size:var(--fs-label);color:var(--text-2)}
 .us-more:hover{background:var(--hover);color:var(--text)}
@@ -2668,35 +2656,6 @@ html body .scroll-down.gen{left:50%;translate:-50% 0;width:auto;padding:0 14px 0
 .us-sub{font-size:var(--fs-label);color:var(--text-3);padding:0 6px 6px}
 .dock-note .us-wrap{margin-left:-2px}
 .dock-note .us-ring{min-width:24px;height:24px}
-/* Cài đặt → Usage */
-
-
-
-
-.us-big-t b{font-weight:480;font-size:var(--fs-3)}.us-big-t span{font-size:var(--fs-label);color:var(--text-3)}
-
-.us-big-v b{font-size:var(--fs-5);font-weight:540;font-variant-numeric:tabular-nums}.us-big-v span{font-size:var(--fs-1);color:var(--text-3)}
-
-
-
-.us-stats div{border:.5px solid var(--border-strong);border-radius:var(--r-plate);padding:10px 12px;background:var(--card);display:flex;flex-direction:column;gap:2px}
-.us-stats b{font-size:17px;font-weight:540;font-variant-numeric:tabular-nums}.us-stats span{font-size:var(--fs-1);color:var(--text-3)}
-
-.us-chart-h b{font-weight:480;font-size:var(--fs-chat)}.us-chart-h span{font-size:var(--fs-1);color:var(--text-3)}
-
-
-.us-col i{display:block;width:100%;max-width:14px;margin:0 auto;border-radius:4px 4px 0 0;background:var(--accent);opacity:.85;transition:opacity .15s}
-.us-col.on i{opacity:1}
-
-
-
-
-
-.us-li-t b{font-weight:460;font-size:var(--fs-chat);text-transform:none}.us-li-t span{font-size:var(--fs-1);color:var(--text-3)}
-.us-li em{font-style:normal;font-weight:480;font-variant-numeric:tabular-nums}
-
-.us-li-bar i{display:block;height:100%;background:var(--accent);border-radius:inherit}
-
 /* Quản trị viên → Usage limits */
 .us-money{display:inline-flex;align-items:center;height:30px;border:.5px solid var(--border-strong);border-radius:var(--r-pill);background:var(--input);padding:0 8px;width:112px;flex:none}
 .us-money.off{opacity:.55}
@@ -2715,7 +2674,6 @@ html body .scroll-down.gen{left:50%;translate:-50% 0;width:auto;padding:0 14px 0
 
 
 
-[data-theme="dark"] :is(.us-wrap,.us-card){--us-fill:var(--accent)}
 .us-ring.on[data-tip]::after,.us-ring.on[data-tip]::before{display:none}
 /* Plugins */
 
@@ -3491,44 +3449,8 @@ button.tk-pill:hover{color:var(--text)}
 @media(max-width:480px){.sp-credit b{display:none}}
 /* đoạn văn đọc to khi ghi âm mẫu nhân bản giọng */
 .sp-script-h b{display:flex;align-items:center;gap:6px;font-size:var(--fs-2);font-weight:var(--fw-strong);margin-right:auto}
-/* mức dùng theo hãng: gói subscription / khóa API (vòng tròn chế độ Tự động, Cài đặt → Usage) */
-:root{--vc-claude:#eb6834;--vc-gpt:#1baf7a;--vc-gemini:#2a78d6;--vc-grok:#c2185b;--vc-deepseek:#5c3c92;--vc-other:#8a8983}
-[data-theme="dark"]{--vc-claude:#d95926;--vc-gpt:#199e70;--vc-gemini:#3987e5;--vc-grok:#b8245f;--vc-deepseek:#7448b8;--vc-other:#8f8e88}
 .menu.us-pop{max-height:min(600px,calc(100dvh - 120px));display:flex;flex-direction:column;overflow:visible;padding:0}
 .menu.us-pop>.gl-scroll{margin:0;padding:16px 18px 14px}
-.us-v+.us-v{border-top:.5px solid var(--border);margin-top:10px;padding-top:10px}
-.us-v-h{display:flex;align-items:center;gap:8px;min-width:0}
-.us-v-h>i{width:8px;height:8px;border-radius:50%;flex:none}
-.us-v-h>b{font-weight:520;font-size:var(--fs-chat);color:var(--text);flex:1;min-width:0}
-.us-v .us-row{padding-top:6px}
-.us-v .us-row+.us-row{margin-top:2px;padding-top:8px}
-.us-v .us-note{margin-top:6px}
-.us-tag{flex:none;font-size:var(--fs-1);font-weight:500;line-height:1;padding:4px 8px;border-radius:var(--r-pill);white-space:nowrap}
-.us-tag.plan{color:var(--text);background:color-mix(in srgb,var(--text) 8%,transparent)}
-.us-tag.api{color:var(--text-2);box-shadow:inset 0 0 0 .5px var(--border-strong)}
-.us-tag.none{color:var(--text-3);background:transparent;box-shadow:inset 0 0 0 .5px var(--border)}
-
-
-
-
-
-
-
-.us-vc-t b{font-weight:520;font-size:14.5px}
-.us-vc-t span{font-size:var(--fs-1);color:var(--text-3);line-height:1.4}
-.us-vc-h .icon-btn{width:28px;height:28px;flex:none}
-
-
-
-
-.us-col .us-stack i{max-width:none;margin:0;border-radius:0;min-height:2px;flex-basis:0}
-
-.us-legend span{display:inline-flex;align-items:center;gap:6px}
-.us-legend i{width:9px;height:9px;border-radius:3px}
-.us-legend em{font-style:normal;color:var(--text-3);font-variant-numeric:tabular-nums}
-
-
-@media(max-width:600px){.us-row-t{flex-wrap:wrap;gap:2px 10px}.us-row-t b{flex-basis:100%}.us-row-t span{flex:1;min-width:0;justify-content:space-between;white-space:normal}}
 /* tên đoạn chat do Synchro tự đặt hiện dần khi vừa đổi */
 .chat-item .ct-t{animation:fadeIn .45s var(--ease) both}
 @media (prefers-reduced-motion:reduce){.chat-item .ct-t{animation:none}}
@@ -3537,7 +3459,6 @@ button.tk-pill:hover{color:var(--text)}
 
 
 
-.us-old-b[aria-expanded="true"] svg{transform:rotate(180deg)}
 .ins-f{display:flex;justify-content:flex-end;margin-top:4px;font-size:var(--fs-1);color:var(--text-3);font-variant-numeric:tabular-nums}
 .ins-f.over{color:var(--danger,#c4453c);font-weight:var(--fw-label)}
 /* Cài đặt → Bộ não (liên kết thông tin như Obsidian) */
