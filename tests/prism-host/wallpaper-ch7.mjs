@@ -313,6 +313,8 @@ export const WALLPAPER_CHECKS = [
       await tab.until(`!!${inDock('[data-testid="prism-wp-filter-all"]')} && !!${inDock(card("daylight-blinds"))}`,
         45000);
       await tab.ev(`${inDock(SWITCH)}?.scrollIntoView({ block: 'start' })`);
+      // Thẻ Sunlit Blinds bày ảnh thật; ảnh tải hỏng thì Prism gỡ thẻ <img>, chỉ còn dải màu.
+      const photo = await tab.until(`${inDock(card("daylight-blinds") + " img")}?.naturalWidth > 0`, 15000);
       await sleep(1200);
       const same = await tab.ev(`(() => { const R = ${ROOT};
         const ids = (sel, a) => [...R.querySelectorAll(sel)].map((e) => e.getAttribute(a));
@@ -323,7 +325,8 @@ export const WALLPAPER_CHECKS = [
             .filter((t) => R.querySelector('[data-testid="' + t + '"]')) }; })()`);
       await shot(tab, "dock-wallpaper-gallery");
       await closeOverlays(tab);
-      return { ok: same.cards.length >= 5 && same.selected.length === 1, same };
+      same.photo = Boolean(photo);
+      return { ok: same.photo && same.cards.length >= 5 && same.selected.length === 1, same };
     },
   },
   {

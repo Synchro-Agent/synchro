@@ -9,6 +9,7 @@
 import { useEffect } from "react";
 import { trs, useLangVer } from "../i18n";
 import { watch } from "../domwatch";
+import { masterImages } from "./prismhost";
 
 const DOCK = '[data-testid="ag-prism-dock-host"]';
 /** Khóa cấu hình → lý do (chữ giao diện). */
@@ -82,9 +83,10 @@ export function usePrismNa() {
         inDock?.disconnect();
         dock = sr; inDock = null;
         if (sr) {
-          const mark = () => { markNa(sr, why); markDisk(sr, disk); };
+          const mark = () => { markNa(sr, why); markDisk(sr, disk); masterImages(sr); };
           inDock = new MutationObserver(mark);
-          inDock.observe(sr, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-checked"] });
+          inDock.observe(sr, { subtree: true, childList: true, attributes: true,
+            attributeFilter: ["aria-checked", "src"] });
           mark();
         }
       }
