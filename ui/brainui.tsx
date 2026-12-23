@@ -181,6 +181,8 @@ export function BrainGraph({ data, gs, onOpen, focus, height = 420, active, cuto
     if (!el) return;
     const cs = getComputedStyle(el), c: Record<string, string> = {};
     for (const v of ["--bn-node", "--bn-node-ghost", "--bn-node-tag", "--bn-accent", "--bn-line", "--bn-line-hi", "--bn-text", "--bn-bg"]) c[v] = cs.getPropertyValue(v).trim() || "#888";
+    // Canvas không hiểu var() trong font: đọc sẵn tên phông và độ đậm, không thì chữ rơi về phông mặc định của trình duyệt.
+    c.font = cs.fontFamily; c.fw = cs.getPropertyValue("--fw-body").trim() || "400"; c.fwOn = cs.getPropertyValue("--fw-strong").trim() || "500";
     colors.current = c; dirty.current = true;
   }, []);
   const fill = (n: GNode) => {
@@ -301,7 +303,7 @@ export function BrainGraph({ data, gs, onOpen, focus, height = 420, active, cuto
       const la = near1 ? 1 : Math.max(0, Math.min(1, (k - thr) / 0.35)) * (on ? 1 : 1 - 0.8 * t0);
       if (la > 0.02 && !mini) {
         const fs = 11 + (nd.kind === "hub" ? 2 : 0), shownT = noteLabel(nd.title), label = shownT.length > 40 ? `${shownT.slice(0, 39)}…` : shownT;
-        ctx.font = `${nd.id === hv ? 600 : 400} ${fs}px var(--font-sans, system-ui), system-ui, -apple-system, sans-serif`;
+        ctx.font = `${nd.id === hv ? C.fwOn : C.fw} ${fs}px ${C.font || "system-ui"}`;
         ctx.textAlign = "center"; ctx.textBaseline = "top";
         ctx.globalAlpha = la; ctx.fillStyle = C["--bn-text"];
         ctx.fillText(label, p.x, p.y + r + 3);
