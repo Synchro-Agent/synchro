@@ -22,6 +22,7 @@ import { CiteCtx, SourceChips } from "./cites";
 import { Markdown, OutsCtx } from "./md";
 import type { ApprovalAnswer, ApprovalCall, LibUse, OutFile } from "./llm";
 import type { Chat, Msg } from "./store";
+import type { ChatQueued } from "./runlife";
 import { AUTO, autoPickKey, modelName } from "./models";
 import { useCaps } from "./capsclient";
 import {
@@ -241,15 +242,25 @@ function ErrCard({ raw, sw, onRetry, onProviders }: {
 }
 /** Tin của AI không còn dòng ghi chú "đã áp dụng hướng dẫn" kiểu cũ (stripAppliedNotes); tin không đổi thì trả đúng đối tượng cũ. */
 const cleanAiMsg = (m: Msg): Msg => { if (m.role !== "ai") return m; const text = stripAppliedNotes(m.text); return text === m.text ? m : { ...m, text }; };
+/** Tệp đi cùng một tin (đã gửi, hay đang chờ ghép vào việc đang làm). */
+function SentFiles({ m, fm }: { m: Pick<Msg, "files" | "fids">; fm: RowCx["fm"] }) {
+  if (!m.files?.length) return null;
+  return <div className="attach sent">{m.files.map((f, k) => <FileCard key={k} name={f} fid={m.fids?.[f]}
+    onOpen={() => fm.show(f, m.fids?.[f])} onContextMenu={(e) => fm.open(e, f, undefined, m.fids?.[f])} />)}</div>;
+}
+function SentPicks({ pick }: { pick: Msg["pick"] }) {
+  if (!pick?.length) return null;
+  return <div className="u-picks">{pick.map((k) => <span key={k.id} className="skill-chip">
+    {k.id.startsWith("lib-") ? <I.Plugins size={13} /> : <I.Scroll size={13} />}<span data-notr>{k.label}</span>
+  </span>)}</div>;
+}
 // Một tin của đoạn chat. memo: mỗi khung hình chữ đang chảy chỉ vẽ lại tin cuối; đoạn chat dài không phải dựng lại toàn bộ tin nhắn.
 const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fileActive, copied, speaking, chatId, cx,
-  pending, late }: {
+  pending }: {
   // lang: đổi ngôn ngữ thì dòng tin đã memo cũng dịch lại các nút và lời báo.
   m: Msg; i: number; last: boolean; lang: string; busy: boolean; mark: boolean; art?: boolean; inl?: boolean; artSig: string; fileActive?: string; copied: boolean; speaking: boolean; chatId: number; cx: React.RefObject<RowCx | null>;
   /** Tin nhắn thêm chưa được ghép (câu trả lời đang chạy): hiện ngay sau phần đã viết, trên dòng trạng thái. */
-  pending?: { id: number; text: string }[];
-  /** Model đang chạy chỉ đọc tin nhắn thêm khi xong bước của nó (Antigravity, Grok). */
-  late?: boolean;
+  pending?: ChatQueued[];
 }) {
   // W1-08: câu trả lời cũ còn dòng ghi chú "đã áp dụng hướng dẫn" kèm trích dẫn trong chữ (đã lưu, đã đồng bộ): bỏ khi vẽ và khi sao chép,
   // như lịch sử gửi model (history.ts) và bản chia sẻ (sharesnap.ts). Không có dòng đó thì giữ nguyên đối tượng tin.
@@ -276,11 +287,9 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
     {mark && <div className="cx-mark" role="note"><I.Sparkle size={13} /><span>{tr("Các tin phía trên đã được nén thành bản tóm tắt; model nhận bản tóm tắt thay cho chúng.")}</span></div>}
     {m.role === "user" ? (
       <div className="user-wrap" style={est}>
-        {m.files && <div className="attach sent">{m.files.map((f, k) => <FileCard key={k} name={f} fid={m.fids?.[f]}
-          onOpen={() => cx.current!.fm.show(f, m.fids?.[f])}
-          onContextMenu={(e) => cx.current!.fm.open(e, f, undefined, m.fids?.[f])} />)}</div>}
+        <SentFiles m={m} fm={cx.current!.fm} />
         {m.steer && <span className="steer-tag">{tr("Đã thêm vào việc đang làm")}</span>}
-        {m.pick?.length ? <div className="u-picks">{m.pick.map((k) => <span key={k.id} className="skill-chip">{k.id.startsWith("lib-") ? <I.Plugins size={13} /> : <I.Scroll size={13} />}<span data-notr>{k.label}</span></span>)}</div> : null}
+        <SentPicks pick={m.pick} />
         {ed === null ? <div className="user-msg"><UserText text={m.text} /></div> : (
           <div className="u-edit">
             <textarea autoFocus rows={Math.min(10, ed.split("\n").length + 1)} value={ed} aria-label={tr("Sửa tin nhắn")} onChange={(e) => setEd(e.target.value)} onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)}
@@ -331,7 +340,7 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
         {m.failed ? <ErrCard raw={m.err} sw={swap} onRetry={last && !busy ? () => cx.current!.retry() : undefined}
           onProviders={() => cx.current!.openProviders()} /> : null}
         {m.done && last ? <ConnCards parts={m.parts} text={m.text} /> : null}
-        {!m.done && pending?.length ? <PendingSteer items={pending} late={late} /> : null}
+        {!m.done && pending?.length ? <PendingSteer items={pending} fm={cx.current!.fm} /> : null}
         {!m.done && m.plan?.length ? <PlanCard plan={m.plan} live /> : null}
         {!m.done ? <WorkStatus
           label={m.parts?.some((p) => p.k === "ask" && p.state === "wait") ? tr("Đang chờ bạn duyệt") : m.prog}
@@ -410,18 +419,17 @@ export type BrwState = { available: boolean; reason?: string; control?: boolean;
 
 /** Tin nhắn thêm đang chờ ghép, đặt đúng chỗ nó sẽ nằm sau khi máy chủ báo đã ghép (sau phần đã viết, trước phần trả
  *  lời tiếp theo): lúc ghép chỉ dòng trạng thái chuyển xuống dưới tin, chữ không nhảy. */
-function PendingSteer({ items, late }: { items: { id: number; text: string }[]; late?: boolean }) {
+function PendingSteer({ items, fm }: { items: ChatQueued[]; fm: RowCx["fm"] }) {
   return <>{items.map((q) => (
     <div key={q.id} className="user-wrap steer-pending in-turn">
+      <SentFiles m={q} fm={fm} />
       <span className="steer-tag">{tr("Sẽ thêm vào việc đang làm")}</span>
+      <SentPicks pick={q.pick} />
       <div className="user-msg"><UserText text={q.text} /></div>
-      {late && <span className="steer-late">{tr("Sẽ đọc khi xong bước này")}</span>}
+      {q.late && <span className="steer-late">{tr("Sẽ đọc khi xong bước này")}</span>}
     </div>
   ))}</>;
 }
-// Grok chỉ báo mã phiên khi xong lượt: ở lượt đầu của đoạn chat, tin nhắn thêm chờ CLI xong bước (cắt lượt là mất
-// phiên). Antigravity báo mã phiên giữa lượt nên được cắt và làm tiếp như Claude Code.
-const LATE_STEER = /^sub-grok\//;
 
 export const ChatThread = memo(function ChatThread({ busy, copied, speaking, model, altModels, undoFor, approval, brw, dock, hx }: {
   busy: boolean; copied: string | null; speaking: string | null; model: string; altModels: boolean;
@@ -454,7 +462,6 @@ export const ChatThread = memo(function ChatThread({ busy, copied, speaking, mod
   const steers = useMemo(() => queued.filter((q) => q.chat === chat?.id && q.mode === "steer"), [queued, chat?.id]);
   const tail = chat?.msgs[chat.msgs.length - 1];
   const inTurn = !!tail && tail.role === "ai" && !tail.done;
-  const lateSteer = LATE_STEER.test(model);
   const artOpen = !!artVersions?.length;
   // Tự mở khung xem theo artifact đang viết: useLiveArtFollow (Home), chạy cả khi khung này chưa gắn.
   const { lastIdx, liveArt } = liveArtOf(chat, arts);
@@ -600,12 +607,12 @@ export const ChatThread = memo(function ChatThread({ busy, copied, speaking, mod
           {chat.stub && <StubWait key={chat.id} local={!!chat.local} />}
           {chat.msgs.map((m, i) => <Boundary key={`${chat.id}-${i}`} compact resetKey={m.text}><MsgRow m={m} i={i} last={i === chat.msgs.length - 1} lang={getLang()} busy={busy} mark={chat.compact?.upto === i} art={caps.art} inl={caps.inl} artSig={artSig(i)}
             fileActive={m.outs?.length && fileOpen ? fileSel?.file.id : undefined} copied={copied === `${chat.id}-${i}`} speaking={speaking === `${chat.id}-${i}`} chatId={chat.id} cx={rowCx}
-            pending={inTurn && i === chat.msgs.length - 1 ? steers : undefined} late={lateSteer} /></Boundary>)}
+            pending={inTurn && i === chat.msgs.length - 1 ? steers : undefined} /></Boundary>)}
           {undoFor === chat.id && <div className="msg-notice turn-undo" role="status"><p>{tr("Câu trả lời cũ đã được thay bằng lượt mới.")}</p><div className="msg-notice-act"><button className="lnk" onClick={() => x().undoLost()}>{tr("Khôi phục bản cũ")}</button></div></div>}
           {approval && approval.chat === chat.id && <ApprovalCard calls={approval.calls} onDone={(d, inputs) => x().approvalDone({ decisions: d, inputs })} />}
           {/* Tin nhắn thêm khi chưa có câu trả lời nào đang chạy (lượt vừa bắt đầu): cuối đoạn chat. Có câu trả lời
               đang chạy thì tin nằm trong câu đó (PendingSteer trong MsgRow). */}
-          {!inTurn && steers.length ? <PendingSteer items={steers} late={lateSteer} /> : null}
+          {!inTurn && steers.length ? <PendingSteer items={steers} fm={x().fm} /> : null}
           <div ref={endRef} />
         </div>
       </div>

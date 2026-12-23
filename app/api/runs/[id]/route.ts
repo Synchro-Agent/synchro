@@ -1,4 +1,5 @@
-import { current, sameOrigin } from "../../../../server/authstore";
+import { AuthError, current, sameOrigin } from "../../../../server/authstore";
+import { addMessage } from "../../../../server/runs/addmsg";
 import { RunService } from "../../../../server/runs/service";
 import { liveText } from "../../../../server/runs/live";
 import { timed } from "../../../../server/servertiming";
@@ -34,7 +35,8 @@ export const DELETE = timed(async (req: Request, ctx: { params: Promise<{ id: st
 });
 
 // Nhắn thêm khi lượt đang chạy: không ngắt việc đang làm; model nhận tin ở bước kế tiếp. Lượt đã xong (hoặc đang ở bước
-// trả lời cuối) thì trình duyệt gửi tin thành lượt mới ngay sau đó — trả queued: false để trình duyệt biết.
+// trả lời cuối) thì trình duyệt gửi tin thành lượt mới ngay sau đó — trả queued: false để trình duyệt biết. Tin có
+// thể kèm tệp đã tải lên và skill tự chọn (files, fids, pick); why: phần kèm không ghép được vào lượt này.
 export const POST = timed(async (req: Request, ctx: { params: Promise<{ id: string }> }) => {
   const c = current(req);
   if (!c) return Response.json({ error: "Bạn cần đăng nhập." }, { status: 401 });
@@ -47,5 +49,11 @@ export const POST = timed(async (req: Request, ctx: { params: Promise<{ id: stri
   if (typeof b.claim === "string") return Response.json({ claimed: RunService.claimSteer(id, c.user.id, b.claim) });
   const text = typeof b.text === "string" ? b.text.trim() : "";
   if (!text) return Response.json({ error: "Tin nhắn trống." }, { status: 400 });
-  return Response.json({ queued: run.status === "running" && RunService.steer(id, c.user.id, text) });
+  if (run.status !== "running") return Response.json({ queued: false });
+  try {
+    return Response.json(await addMessage(id, c.user, text, b));
+  } catch (e) {
+    if (e instanceof AuthError) return Response.json({ error: e.message }, { status: e.status });
+    throw e;
+  }
 });

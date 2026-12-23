@@ -12,7 +12,8 @@ import { browserDefault, capsState, skillsOn } from "../caps";
 import { overLimit, usageScope } from "../usage";
 import { addSpan, currentTrace, markPrompt, markProviderCall, noteModel, span, spanOn, spanSync } from "../tracing";
 import {
-  type Exec as RunExec, deltaStep, liveNow, progress, registerExec, takeInbox, takenInbox, toolUseSeen, turnSignal,
+  type Exec as RunExec, deltaStep, lateInbox, liveNow, offerSkills, onAdded, progress, registerExec, takeInbox,
+  takenInbox, toolUseSeen, turnSignal,
 } from "../runs";
 import { prepareHistory } from "../transpile";
 import { expandFileRefs } from "../fileproc";
@@ -71,7 +72,7 @@ import { sweep, pending, unparkApproval, type Decision, needsAsk, applyEdit } fr
 import { notePlan } from "./planmerge";
 import { desktopTurn, type DeskTurn } from "../desktop/turn";
 import type { CallOrigin } from "../../shared/desktop/protocol";
-import { cliSteer, followupBlock, followupFor } from "./clisteer";
+import { cliSteer, followupBlock, followupFor, midTurn } from "./clisteer";
 import {
   type Lib, askedMore, execute, reply, toolLoop, type Exec, connTools, PLAN_TOOL, announceOffline, bridgeCall,
   connProxy,
@@ -299,11 +300,25 @@ async function skillSet(user: UserRow, body: Record<string, any>, messages: unkn
     const recentNames = Array.isArray(body.recentSkills) ? [...new Set((body.recentSkills as unknown[]).filter((n): n is string => typeof n === "string"))].slice(0, 6) : [];
     const recent = recentNames.filter((n) => list.some((k) => k.name === n) && !hits.some((h) => h.skill.name === n)).map((n) => ({ name: n, lib: libs[n]?.[0] }));
     // Skill người dùng tự chọn ở menu + (tên skill, hoặc lib-… để mở cả thư viện): chỉ nhận tên có trong kho đang bật.
-    const known = new Set([...list.map((k) => k.name), ...Object.values(libs).flat().map((l) => l.key)]);
+    const known = skillNames({ list, libs });
     const picked = Array.isArray(body.pickedSkills) ? [...new Set((body.pickedSkills as unknown[]).filter((n): n is string => typeof n === "string" && known.has(n)))].slice(0, 8) : [];
     route = routingPrompt(hits, recent, picked, studio ? { lib: libs[`studio-${studio}`][0], skills: studioPicks(typed, st!) } : undefined);
   }
   return { list, visible, libs, prefer, route, ownSuggested };
+}
+
+/** Tên mở được bằng load_skill: skill trong kho đang bật và cả thư viện (lib-…, studio-…). */
+const skillNames = (s: { list: Skill[]; libs: Record<string, Lib[]> }) =>
+  new Set([...s.list.map((k) => k.name), ...Object.values(s.libs).flat().map((l) => l.key)]);
+/** Tệp gửi thêm giữa lượt: run_code, browser_upload thấy như tệp có từ đầu; nội dung ngoài nên máy Mac hỏi lại. */
+function followFiles(x: Exec) {
+  onAdded((ask, typed) => {
+    // Chữ người dùng gõ đứng riêng ở đầu: tên tệp ảnh sắp tạo lấy từ đó (requestSlug), không lấy từ nội dung tệp.
+    const content = [typed, ask].map((text) => ({ type: "text", text }));
+    x.msgs = [...(Array.isArray(x.msgs) ? x.msgs : []), { role: "user", content }];
+    if (x.bctx) x.bctx.files = chatFiles(x.msgs, x.uid, () => x.outs);
+    if (x.desk) taintDesk(x);
+  });
 }
 
 type Who = { user: UserRow };
@@ -851,6 +866,8 @@ async function chatTurn(
           if (hasAttachedFiles(messages)) taintDesk(xx);
         }
         x = xx;
+        followFiles(xx);
+        offerSkills(skillNames(ss));
         announceOffline(xx, messages);
         const trc = currentTrace();
         // conv: địa chỉ sống theo cuộc trò chuyện (G2.2) cho tiến trình dựng sẵn / thread đã nạp; đoạn chat ẩn danh không giữ gì qua lượt.
@@ -886,6 +903,7 @@ async function chatTurn(
       let cont = false;
       // Tin nhắn thêm khi CLI đang làm: tới model ở bước kế tiếp (clisteer.ts), không đợi CLI xong cả lượt.
       steer = am ? null : cliSteer(cli, () => !!bridge?.busy(), (t) => sayOut(x, t));
+      lateInbox(!midTurn(cli));
       const turn = (msgs: unknown, fresh = false) => subTurn({
         job: cont ? CONT_JOB : undefined,
         user: c.user, model, system: am ? ARTIFACT_SYSTEM : [system || (planSys || toolSys ? "Bạn là một trợ lý AI hữu ích." : ""), planSys, toolSys, contextOf(body, c.user), pinnedBlock(body.pinned)].filter(Boolean).join("\n\n"),
@@ -1179,6 +1197,9 @@ async function chatTurn(
         x.deskTaint = deskTainted(c.user.id, convId);
         if (hasAttachedFiles(messages)) taintDesk(x);
       }
+      followFiles(x);
+      lateInbox(false);
+      if (visible.length) offerSkills(skillNames({ list, libs }));
       if (sess) announceOffline(x, messages);
       if (dz?.gate && model) x.design = designState(c.user, model, dz, convId);
       xe = x;

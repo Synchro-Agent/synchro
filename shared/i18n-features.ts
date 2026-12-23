@@ -16,8 +16,14 @@ export const FX_VI2EN: Record<string, string> = {
     "Attach the file again and send.",
   "Trang đóng trước khi câu trả lời kịp bắt đầu. Bấm Thử lại để gửi lại.":
     "The page closed before the reply could start. Press Retry to send it again.",
-  "Câu trả lời này xong thì Synchro gửi tin của bạn kèm tệp và lựa chọn đã thêm.":
-    "Synchro will send your message with its files and selections when this reply finishes.",
+  "Tin có ảnh sẽ được gửi ngay khi câu trả lời này xong":
+    "Your message has an image, so it will be sent as soon as this reply finishes",
+  "Tin dài sẽ được gửi ngay khi câu trả lời này xong":
+    "Your message is long, so it will be sent as soon as this reply finishes",
+  "Skill bạn chọn cần một lượt riêng: tin được gửi ngay khi câu trả lời này xong":
+    "The skill you picked needs its own turn: your message will be sent as soon as this reply finishes",
+  "Chưa ghép được tệp vào việc đang làm: tin được gửi ngay khi câu trả lời này xong":
+    "The file couldn't be added to the current work: your message will be sent as soon as this reply finishes",
   "Model chưa đọc được": "Not readable by models",
   "Không trích được chữ từ tệp này nên model không đọc được": "No text could be extracted from this file, so models can't read it",
   "Chưa đọc được danh sách file.": "Couldn't read the file list.",

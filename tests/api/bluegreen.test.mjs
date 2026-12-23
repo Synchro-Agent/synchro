@@ -201,9 +201,16 @@ console.log("Dừng / nhắn thêm qua cơ sở dữ liệu (tiến trình cũ �
   db.prepare("INSERT INTO runs (id,user_id,conv,kind,status,req,events,created_at,updated_at,cancel_req,partial) VALUES (?,?,?,?, 'running', ?, '[]', ?, ?, 1, ?)").run(p2, u.id, "c-p2", "bgrerun", "{}", Date.now(), Date.now(), "chữ dở");
   RN.resumeInterrupted(); await sleep(50);
   ok(JSON.parse(status(p2).result).text === "chữ dở" && JSON.parse(status(p2).result).cancelled === true && reran === 0, "NODE-1: lượt đã bấm Dừng mà bản cũ chưa kịp thấy: đóng kèm phần chữ đã viết, không trống", status(p2));
-  const fin = fs.readFileSync(path.join(process.cwd(), "server/runs/store-sqlite.ts"), "utf8");
-  const fstart = fin.indexOf("function finish(");
-  ok(/d\.transaction\(\(\) => \{\n\s+const remote = /.test(fin.slice(fstart, fstart + 1500)) && /\}\)\.immediate\(\);/.test(fin.slice(fstart, fstart + 1500)), "NODE-1: finish đọc hàng chờ nhắn thêm và đóng lượt trong một giao dịch IMMEDIATE");
+  // Tin của tiến trình khác tới sau nhịp đọc cuối: lúc đóng lượt vẫn được lấy ra, trả về trình duyệt gửi thành lượt mới.
+  RN.registerExec("bglate", async () => {
+    db.prepare("UPDATE runs SET steer_req = json(?) WHERE id = ?").run(JSON.stringify(["tới sát giờ"]), RN.currentRun());
+    return { http: 200, json: { text: "xong" } };
+  });
+  const z = RN.startRun(u, "bglate", {}, "c-z");
+  await sleep(80);
+  const shut = db.prepare("SELECT result, steer_req FROM runs WHERE id = ?").get(z);
+  ok(JSON.parse(shut.result).steer?.join() === "tới sát giờ" && shut.steer_req === null,
+    "NODE-1: tin tới sát lúc đóng lượt được trả về, không mất", shut);
 
   // Tin nhắn thêm chưa đọc của lượt đã xong: nhiều nơi (thẻ, thiết bị, cả hai tiến trình) cùng xin gửi thay, chỉ
   // một nơi được.

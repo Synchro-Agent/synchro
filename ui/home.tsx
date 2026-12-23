@@ -27,8 +27,9 @@ import { ConnLoginWatcher } from "./connwatch";
 import { readBrowser, stopBrowserRead } from "./browserspeak";
 import { deltaSink } from "./deltasink";
 import { applyEvent, QueueChips, type RunEv } from "./worklog";
-import { addSteer, deadWaits, dropWaits, failBare, holdWait, keepQueue, movedOn, nextQueued, readQueue, runToJoin,
-  steered, steersLater, strayTexts, unreadSteers, type ChatQueued } from "./runlife";
+import { addedOf, addSteer, deadWaits, dropWaits, failBare, holdWait, keepQueue, movedOn, nextQueued, readQueue,
+  runToJoin, steered, steersLater, strayTexts, unreadMeta, unreadSteers, withAdded, type ChatQueued } from "./runlife";
+import type { SteerMeta, SteerWhy } from "../shared/steer";
 import type { Scribe } from "./scribe";
 import { openMic, releaseMics, takeMic } from "./mic";
 import { dictate } from "./dictate";
@@ -259,6 +260,17 @@ const STUDIO_OF: Record<TplKey, "docs" | "slides" | "design"> = { doc: "docs", s
 // (Ngăn kéo điện thoại dưới 640px vẫn giữ nguyên — xem @media trong globals.css.)
 const NARROW = "(max-width: 860px)";
 // Menu + là tấm phủ ở đáy từ bề rộng này trở xuống. PLUS_ROOM: chỗ trống (px) đủ cho cả menu và menu con ngắn nhất.
+// Tin chỉ có tệp, không có chữ.
+const FILES_ONLY = "Xem tệp đính kèm";
+/** Chữ (và skill) đặt sẵn vào ô soạn tin; n tăng mỗi lần đặt. */
+type Prefill = { t: string; n: number; pick?: NonNullable<Msg["pick"]> };
+// Tin nhắn thêm không ghép được vào việc đang làm nên chờ thành lượt riêng.
+const STEER_WHY: Record<SteerWhy, string> = {
+  image: "Tin có ảnh sẽ được gửi ngay khi câu trả lời này xong",
+  long: "Tin dài sẽ được gửi ngay khi câu trả lời này xong",
+  skill: "Skill bạn chọn cần một lượt riêng: tin được gửi ngay khi câu trả lời này xong",
+  file: "Chưa ghép được tệp vào việc đang làm: tin được gửi ngay khi câu trả lời này xong",
+};
 const SHEET = "(max-width: 640px)", PLUS_ROOM = 300;
 const TPLS: { k: TplKey; name: string; label: string; ph: string; desc: string; sys: string }[] = [
   { k: "doc", name: "Tài liệu", label: "Synchro Docs", ph: "Tài liệu này nên nói về chủ đề gì?", desc: "Tài liệu mà nhóm của bạn đọc, bình luận và chỉnh sửa trực tiếp, trong khi Synchro giữ cho tài liệu luôn cập nhật.",
@@ -549,7 +561,7 @@ const REC_ERR: Record<string, string> = { "not-allowed": "Không mở được m
 // Ô soạn tin: memo, mọi prop là giá trị đơn hoặc hàm ổn định (useEvent ở Home), nên không vẽ lại theo từng mẩu chữ đang chảy (blueprint B2).
 const Composer = memo(function Composer(p: {
   onSend: (t: string, f: string[], pick?: { id: string; label: string }[]) => void; busy: boolean; onStop: () => void; dock?: boolean; say: Say;
-  prefill: { t: string; n: number }; files: string[]; setFiles: (f: string[]) => void;
+  prefill: Prefill; files: string[]; setFiles: (f: string[]) => void;
   model: string; setModel: (m: string) => void; goCustom: () => void; goConnectors?: () => void; placeholder?: string; focusPlaceholder?: string; openUpload: () => void;
   onVoice?: () => void; extra?: React.ReactNode;
   projects?: { id: number; name: string }[]; project?: number; onProject?: (id: number | undefined) => void;
@@ -739,7 +751,11 @@ const Composer = memo(function Composer(p: {
   // Rời ô soạn tin (sang mục khác) hay sang đoạn chat khác: người dùng không còn nhìn ô này, micro phải tắt theo.
   useEffect(() => hush, [p.focusKey, hush]);
   useEffect(() => {
-    if (p.prefill.n) { hush(); setV(p.prefill.t); ta.current?.focus(); }
+    if (!p.prefill.n) return;
+    hush();
+    setV(p.prefill.t);
+    if (p.prefill.pick?.length) setPicks(p.prefill.pick);
+    ta.current?.focus();
   }, [p.prefill]);
   // Bấm Mới, mở đoạn chat: gõ được ngay. Bấm Mới khi đang ở trang chủ thì ô nhập không gắn lại nên autoFocus không chạy, chữ gõ từng bị mất.
   // Điện thoại không tự mở bàn phím ảo; đang có hộp thoại thì tiêu điểm thuộc về hộp.
@@ -782,16 +798,16 @@ const Composer = memo(function Composer(p: {
     // Gửi là xong phần đọc: micro còn bật thì câu sau lại đổ chữ đã gửi vào ô soạn.
     if (canSend) hush();
     // Đang chạy: không ngắt — Enter ghép tin vào việc đang làm, ⌘/Ctrl + Enter xếp hàng gửi sau khi xong.
-    const extra = files.length > 0 || picks.length > 0;
-    if (busy && p.onSteer && v.trim() && !extra) { p.onSteer(v.trim(), later); setV(""); return; }
     if (!canSend || (busy && !p.onSteer)) return;
     // Chưa có model nào: đưa tới chỗ kết nối, tin đang gõ vẫn nằm nguyên trong ô (không gửi đi để nhận về một câu lỗi).
-    if (mdl.loaded && !mdl.providers.length) { say("Hãy kết nối một gói AI để gửi tin này"); app.openSettings?.("Providers"); return; }
+    if (!busy && mdl.loaded && !mdl.providers.length) {
+      say("Hãy kết nối một gói AI để gửi tin này");
+      app.openSettings?.("Providers");
+      return;
+    }
     const fire = () => {
-      const text = v.trim() || "Xem tệp đính kèm", pick = picks.length ? picks : undefined;
-      // Đang chạy mà có kèm tệp hay skill đã chọn: cả tin xếp hàng thành lượt riêng, vì việc đang làm chỉ nhận thêm
-      // chữ. Trước đây chỉ chữ được ghép, còn tệp nằm lại ô soạn và đi theo một tin khác.
-      if (busy) { p.onSteer!(text, true, files, pick); setFiles([]); } else onSend(text, files, pick);
+      const text = v.trim() || FILES_ONLY, pick = picks.length ? picks : undefined;
+      if (busy) { p.onSteer!(text, later, files, pick); setFiles([]); } else onSend(text, files, pick);
       setV(""); setPicks([]); setAt(null); setChipsOpen(false);
     };
     // Có thẻ tệp báo lỗi: hỏi trước khi gửi, vì các tệp đó sẽ không gửi được (model chỉ được báo tên và lý do).
@@ -1439,7 +1455,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const [settingsTab, setSettingsTab] = useState("General");
   const [incog, setIncog] = useState(false);
   const [files, setFiles] = useState<string[]>([]);
-  const [prefill, setPrefill] = useState({ t: "", n: 0 });
+  const [prefill, setPrefill] = useState<Prefill>({ t: "", n: 0 });
   const [greet, setGreet] = useState<[string, string]>(["", ""]);
   const [copied, setCopied] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState<string | null>(null);
@@ -1888,40 +1904,51 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const chatId = cur;
     if (chatId === null) return;
     const qid = Date.now() + Math.random();
-    if (files.length || pick?.length) {
-      setQueued((q) => [...q, { id: qid, chat: chatId, text, mode: "later", files, pick, fids: fidsOf(files) }]);
-      say(tr("Câu trả lời này xong thì Synchro gửi tin của bạn kèm tệp và lựa chọn đã thêm."));
+    const mode = later || !runs.current.get(chatId) ? "later" : "steer";
+    const extra = { ...(files.length ? { files, fids: fidsOf(files) } : {}), ...(pick?.length ? { pick } : {}) };
+    const set = (p: Partial<ChatQueued>) => setQueued((q) => q.map((x) => (x.id === qid ? { ...x, ...p } : x)));
+    setQueued((q) => [...q, { id: qid, chat: chatId, text, mode, ...extra }]);
+    let bad = false;
+    if (files.length) {
       // Tệp tải lên xong thì nhớ mã ngay: tải lại trang trước khi gửi vẫn còn đủ tệp.
-      void readyFiles(files).then(() => {
-        setQueued((q) => q.map((x) => (x.id === qid ? { ...x, fids: fidsOf(files) } : x)));
-      });
-      return;
+      bad = (await readyFiles(files)).errors.length > 0;
+      set({ fids: fidsOf(files) });
     }
+    // Trong lúc tệp tải lên, lượt có thể đã xong hay bị dừng: tin đã được gửi hoặc đã về ô soạn, không gửi lần nữa.
+    if (mode === "later" || !useChatStore.getState().queued.some((x) => x.id === qid && x.mode === "steer")) return;
     const run = runs.current.get(chatId);
-    if (later || !run) { setQueued((q) => [...q, { id: qid, chat: chatId, text, mode: "later" }]); return; }
-    setQueued((q) => [...q, { id: qid, chat: chatId, text, mode: "steer" }]);
-    if (!(await steerRun(run, text))) setQueued((q) => q.map((x) => (x.id === qid ? { ...x, mode: "later" } : x)));
+    const meta = files.length || pick?.length ? { ...extra, id: qid, fids: fidsOf(files) } : undefined;
+    const r = bad || !run ? { queued: false, why: bad ? "file" as const : undefined } : await steerRun(run, text, meta);
+    if (r.queued) { if (r.late) set({ late: true }); return; }
+    set({ mode: "later" });
+    if (r.why) say(tr(STEER_WHY[r.why]));
   };
   // Người dùng bấm Dừng khi còn tin nhắn thêm chưa tới model: tin quay về ô soạn tin thành bản nháp, không tự gửi thành
   // lượt mới. Dừng là ý muốn thôi việc đang làm; trước đây tin chờ được gửi đi ngay sau đó và Synchro lại chạy tiếp.
   // Đoạn chat không đang mở lúc máy chủ trả lời (bấm Dừng rồi chuyển đoạn chat): bản nháp chờ tới khi mở lại đoạn đó.
-  const drafts = useRef(new Map<number, string>());
+  type Draft = { t: string; files: string[]; pick: NonNullable<Msg["pick"]> };
+  const drafts = useRef(new Map<number, Draft>());
   // Mọi mã lượt trang này đã theo dõi (đang chạy, đã xong, đã dừng): không nối lại lần hai.
   const known = useRef(new Set<string>());
-  const showDraft = (t: string) => {
-    setPrefill((p) => ({ t, n: p.n + 1 }));
+  const showDraft = (d: Draft) => {
+    setPrefill((p) => ({ t: d.t, n: p.n + 1, pick: d.pick }));
+    if (d.files.length) setFiles((f) => [...new Set([...f, ...d.files])]);
     say(tr("Đã dừng. Tin nhắn thêm chưa gửi được giữ lại trong ô soạn tin."));
   };
-  const toDraft = (id: number, left: string[]) => {
-    const q = useChatStore.getState().queued;
-    const texts = [...q.filter((x) => x.chat === id && x.mode === "steer").map((x) => x.text), ...left]
-      .filter((t, k, all) => t.trim() && all.indexOf(t) === k);
+  const toDraft = (id: number, left: string[], metas: (SteerMeta | null)[] = []) => {
+    const own = useChatStore.getState().queued.filter((x) => x.chat === id && x.mode === "steer");
+    const items = [...own, ...metas], prev = drafts.current.get(id);
+    const texts = [...own.map((x) => x.text), ...left]
+      .filter((t, k, all) => t.trim() && t !== FILES_ONLY && all.indexOf(t) === k);
     setQueued((qs) => qs.filter((x) => !(x.chat === id && x.mode === "steer")));
-    if (!texts.length) return;
-    const prev = drafts.current.get(id);
-    const t = [prev, ...texts].filter(Boolean).join("\n\n");
-    if (id === curRef.current) { drafts.current.delete(id); showDraft(t); }
-    else drafts.current.set(id, t);
+    // Tệp do thiết bị khác tải lên không có thẻ ở trang này để gắn lại.
+    const files = [...(prev?.files ?? []), ...items.flatMap((x) => x?.files ?? [])].filter((n) => getStatus(n));
+    const picks = [...(prev?.pick ?? []), ...items.flatMap((x) => x?.pick ?? [])];
+    if (!texts.length && !files.length) return;
+    const d: Draft = { t: [prev?.t, ...texts].filter(Boolean).join("\n\n"), files,
+      pick: picks.filter((k, i) => picks.findIndex((x) => x.id === k.id) === i) };
+    if (id === curRef.current) { drafts.current.delete(id); showDraft(d); }
+    else drafts.current.set(id, d);
   };
   useEffect(() => {
     const t = cur === null ? undefined : drafts.current.get(cur);
@@ -1932,6 +1959,13 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   }, [cur]);
   // Model đã nhận tin nhắn thêm của đoạn chat này (lượt đang gửi và lượt nối lại đều đi qua đây).
   const onSteered = (id: number, ev: RunEv) => {
+    if (ev.kind === "added") {
+      const a = addedOf(ev);
+      if (!a) return;
+      patch(id, (ms) => withAdded(ms, a));
+      setQueued((q) => q.filter((x) => x.id !== a.id));
+      return;
+    }
     patch(id, (ms) => addSteer(ms, ev));
     setQueued((q) => steered(q, id, ev.text));
   };
@@ -1961,8 +1995,10 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // gửi vào: nơi đó tự gửi nó, nên chờ một lúc rồi chỉ gửi thay nếu nơi đó đã đóng. Nhiều nơi cùng xem thì chỉ nơi
   // xin được máy chủ trước gửi (run: mã lượt vừa xong).
   const STRAY_WAIT = 8000;
-  const steersDone = (id: number, left: string[], stopped: boolean, run?: string) => {
-    if (stopped) { toDraft(id, left); return; }
+  const steersDone = (
+    id: number, left: string[], stopped: boolean, run?: string, metas: (SteerMeta | null)[] = [],
+  ) => {
+    if (stopped) { toDraft(id, left, metas); return; }
     const stray = strayTexts(useChatStore.getState().queued, id, left);
     setQueued((q) => steersLater(q, id));
     // Tin của chính trang này: báo máy chủ là đã có nơi gửi, để nơi khác đang xem khỏi gửi thay.
@@ -1981,7 +2017,9 @@ export default function Home({ boot }: { boot?: BootData | null }) {
         const mineNow = add.filter((_, k) => got[k]);
         if (!mineNow.length || userScope() !== uid) return;
         const late = mineNow
-          .map((text) => ({ id: Date.now() + Math.random(), chat: id, text, mode: "later" as const }));
+          .map((text) => ({
+            ...metas[left.indexOf(text)], id: Date.now() + Math.random(), chat: id, text, mode: "later" as const,
+          }));
         setQueued((q) => [...q, ...late]);
       });
     }), STRAY_WAIT);
@@ -2050,7 +2088,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const onEvent = (ev: RunEv) => {
       if (!mine()) return;
       openBrowser(ev, id);
-      if (ev.kind === "steer") { onSteered(id, ev); return; }
+      if (ev.kind === "steer" || ev.kind === "added") { onSteered(id, ev); return; }
       if (ev.kind === "say") sink.drop();
       patch(id, (ms) => (ms.length && ms[ms.length - 1].role === "ai" ? [...ms.slice(0, -1), { ...ms[ms.length - 1], ...applyEvent(ms[ms.length - 1], ev), ...(ev.kind === "say" ? { text: "" } : {}) }] : ms));
     };
@@ -2093,11 +2131,12 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       cancelled = !!meta.cancelled;
       // Tin nhắn thêm tới khi model đã ở bước trả lời cuối: gửi thành lượt tiếp theo ngay khi xong (không mất tin).
       // Người dùng đã bấm Dừng: tin đó về ô soạn tin, không tự gửi.
-      steersDone(id, meta.steer ?? [], !mine() || cancelled, runs.current.get(id));
+      steersDone(id, meta.steer ?? [], !mine() || cancelled, runs.current.get(id), meta.steerMeta);
     } catch (e) {
       // Lượt lỗi vẫn trả các tin nhắn thêm model chưa đọc: bỏ qua thì tin do thẻ khác hay thiết bị khác gửi vào
       // mất hẳn.
-      steersDone(id, unreadSteers(e instanceof LLMError ? e.data : undefined), !mine(), runs.current.get(id));
+      const lost = e instanceof LLMError ? e.data : undefined;
+      steersDone(id, unreadSteers(lost), !mine(), runs.current.get(id), unreadMeta(lost));
       if (mine() && await answeredElsewhere(id, e)) { sink.cancel(); return; }
       // Máy chủ trả lời kèm lý do (kể cả lỗi của gói / model, mã 5xx): hiện đúng lý do; chỉ khi không có lý do mới báo chung chung.
       failed = true;
@@ -2286,7 +2325,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const onEvent = (ev: RunEv) => {
       if (!mine()) return;
       openBrowser(ev, c.id);
-      if (ev.kind === "steer") { onSteered(c.id, ev); return; }
+      if (ev.kind === "steer" || ev.kind === "added") { onSteered(c.id, ev); return; }
       if (ev.kind === "say") sink.drop();
       set((m) => ({ ...m, ...applyEvent(m, ev), ...(ev.kind === "say" ? { text: "" } : {}) }));
     };
@@ -2298,7 +2337,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       sink.cancel();
       const used = meta.skills ?? [], libs = meta.libs ?? [], outs = meta.files ?? [], trace = meta.trace ?? [];
       const stopped = !!meta.cancelled;
-      steersDone(c.id, meta.steer ?? [], !mine() || stopped, rid);
+      steersDone(c.id, meta.steer ?? [], !mine() || stopped, rid, meta.steerMeta);
       // Người dùng bấm Dừng trong lúc chờ: tin đã đánh dấu dừng, chỉ giữ thêm phần máy chủ trả về. Chữ chưa kịp vẽ
       // (sink.pending(), cancel() không xóa): dự phòng khi tin chưa có chữ và máy chủ không trả lại phần đã viết.
       if (!mine()) {
@@ -2325,7 +2364,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       setTimeout(() => autoTitle(c.id), here ? 300 : STRAY_WAIT);
     }, async (e) => {
       sink.cancel();
-      steersDone(c.id, unreadSteers(e instanceof LLMError ? e.data : undefined), !mine(), rid);
+      const lost = e instanceof LLMError ? e.data : undefined;
+      steersDone(c.id, unreadSteers(lost), !mine(), rid, unreadMeta(lost));
       if (!mine() || (await answeredElsewhere(c.id, e))) return;
       const said = e instanceof LLMError && e.message ? e.message : GENERIC_ERR;
       const d = e instanceof LLMError ? e.data : {};

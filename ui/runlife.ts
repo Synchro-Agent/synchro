@@ -5,11 +5,10 @@ import type { Chat, Msg } from "./store";
 import type { Queued } from "./worklog";
 import { scopedFor } from "./userscope";
 import { userKeys } from "../shared/chatmerge";
+import type { SteerMeta } from "../shared/steer";
 
-/** Tin chờ của đoạn chat. Kèm tệp / skill đã chọn thì luôn gửi thành lượt riêng (model đang chạy chỉ nhận thêm chữ). */
-export type ChatQueued = Queued & {
-  files?: string[]; pick?: { id: string; label: string }[]; fids?: Record<string, string>;
-};
+/** Tin chờ của đoạn chat, có thể kèm tệp và skill đã chọn. */
+export type ChatQueued = Queued & Omit<SteerMeta, "id">;
 
 // ---- Tin nhắn thêm ("steer") ----
 
@@ -28,10 +27,22 @@ export function addSteer(ms: Msg[], ev: { seq: number; text: string }, now = Dat
   return [...ms.slice(0, -1), { ...last, done: true, prog: undefined, run: undefined, seq: ev.seq }, said,
     { role: "ai", text: "", time: now, run: last.run, seq: ev.seq }];
 }
+/** Bước "added", tới ngay sau tin vừa ghép: tệp và skill của tin đó (ref: số bước của tin). null: bước hỏng. */
+export function addedOf(ev: { text: string }): (SteerMeta & { ref: number }) | null {
+  try { return JSON.parse(ev.text) as SteerMeta & { ref: number }; }
+  catch (e) { console.warn("[chat] phần đi kèm của tin nhắn thêm hỏng", e); return null; }
+}
+/** Gắn tệp và skill vào tin đã ghép: để hiện, và để các lượt sau gửi lại tệp. Thiết bị khác đang xem không có tin trong
+ * hàng chờ, chỉ biết tệp qua bước này. */
+export function withAdded(ms: Msg[], a: SteerMeta & { ref: number }): Msg[] {
+  const k = ms.map((m) => (m.steer ? m.seq : 0)).lastIndexOf(a.ref);
+  return k < 0 ? ms : ms.map((m, i) => (i === k ? { ...m, files: a.files, fids: a.fids, pick: a.pick } : m));
+}
 const isSteer = (q: Queued, chat: number) => q.chat === chat && q.mode === "steer";
-/** Bỏ khỏi hàng chờ đúng một tin vừa được ghép (hai tin giống chữ nhau là hai tin). */
-export function steered<Q extends Queued>(q: Q[], chat: number, text: string): Q[] {
-  const k = q.findIndex((x) => isSteer(x, chat) && x.text === text);
+/** Bỏ khỏi hàng chờ đúng một tin vừa được ghép (hai tin giống chữ nhau là hai tin). Tin có tệp hay skill thì nhận theo
+ * mã (withAdded): nhiều tin chỉ có tệp mang cùng một câu mặc định, và tệp tải xong trước thì tin đó tới model trước. */
+export function steered<Q extends ChatQueued>(q: Q[], chat: number, text: string): Q[] {
+  const k = q.findIndex((x) => isSteer(x, chat) && x.text === text && !x.files?.length && !x.pick?.length);
   return k < 0 ? q : q.filter((_, i) => i !== k);
 }
 /** Lượt đã xong mà tin chưa kịp ghép: gửi thành lượt tiếp theo. */
@@ -41,6 +52,9 @@ export const steersLater = <Q extends Queued>(q: Q[], chat: number): Q[] =>
  * finish ghi steer vào kết quả lỗi y như kết quả thường). */
 export const unreadSteers = (data: Record<string, unknown> | undefined): string[] =>
   (Array.isArray(data?.steer) ? data.steer.filter((t): t is string => typeof t === "string") : []);
+/** Tệp và skill của các tin đó, cùng thứ tự. */
+export const unreadMeta = (data: Record<string, unknown> | undefined): (SteerMeta | null)[] =>
+  (Array.isArray(data?.steerMeta) ? data.steerMeta as (SteerMeta | null)[] : []);
 /** Tin máy chủ trả lại chưa dùng (left) mà trang này không có trong hàng chờ: do thẻ khác, thiết bị khác hay chính
  * thẻ này trước khi bị đóng gửi vào lượt. */
 export function strayTexts(q: Queued[], chat: number, left: string[]): string[] {

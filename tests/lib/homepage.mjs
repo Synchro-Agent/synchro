@@ -42,6 +42,7 @@ async function fakeServer(dir, css) {
       end: null,
       subs: new Set(),
       steers: [],
+      metas: [],
       cancelled: false,
     };
     const emit = (f) => r.subs.forEach((w) => w.write(f));
@@ -51,6 +52,12 @@ async function fakeServer(dir, css) {
       r.events.push(ev);
       if (kind === "say" || kind === "steer") r.text = "";
       emit(frame("step", ev, ev.seq));
+    };
+    /** Model đọc tin nhắn thêm thứ n: tin rồi tới phần đi kèm, như máy chủ thật. */
+    r.read = (n) => {
+      const { text, ...meta } = r.metas[n];
+      r.step("steer", text);
+      if (meta.files || meta.pick) r.step("added", s({ ref: r.events.length, ...meta }));
     };
     r.write = (t) => {
       r.text += t;
@@ -125,8 +132,11 @@ async function fakeServer(dir, css) {
         return { claimed: true };
       }
       if (r.end) return { queued: false };
+      const no = S.steerNo?.(j);
+      if (no) return { queued: false, why: no };
       r.steers.push(j.text);
-      return { queued: true };
+      r.metas.push(j);
+      return { queued: true, ...(S.steerLate ? { late: true } : {}) };
     }
     if (p === "/api/files/context") {
       if (S.contextError) return { status: 500, error: S.contextError };

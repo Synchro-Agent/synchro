@@ -385,8 +385,9 @@ export function WorkStatus({ label, since, steps }: { label?: string; since: num
   );
 }
 
-/** Tin nhắn đang chờ: ghép vào việc đang chạy (steer) hoặc gửi sau khi xong (later). */
-export type Queued = { id: number; chat: number; text: string; mode: "steer" | "later" };
+/** Tin nhắn đang chờ: ghép vào việc đang chạy (steer) hoặc gửi sau khi xong (later). late: model đang chạy chỉ đọc
+ * tin khi xong bước đang làm. */
+export type Queued = { id: number; chat: number; text: string; mode: "steer" | "later"; late?: boolean };
 export function QueueChips({ items, onCancel }: { items: Queued[]; onCancel: (id: number) => void }) {
   if (!items.length) return null;
   return (
