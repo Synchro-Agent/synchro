@@ -544,7 +544,7 @@ export class Sims {
   /** Dừng hết khi đóng app hay tạm dừng: không để lại đoạn quay dở hay tiến trình thừa. */
   async stopAll(o: { drivers: boolean }) {
     if (o.drivers) {
-      for (const v of this.drivers.values()) v.drop();
+      for (const v of this.drivers.values()) v.end();
       this.d.live?.stopAll();
     }
     await Promise.all([...this.recs.keys()].map((u) => this.stopRec(u)

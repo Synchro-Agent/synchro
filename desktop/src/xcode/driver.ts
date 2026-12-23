@@ -116,6 +116,7 @@ export class Driver {
   private seq = 0;
   private ping: NodeJS.Timeout | null = null;
   private log = "";
+  private ended = false;
   /** Thư mục của các xcodebuild chưa thoát hẳn. */
   private runs = new Set<string>();
   constructor(private kit: DriverKit, readonly udid: string, private changed: (s: DriverState) => void) {}
@@ -145,6 +146,7 @@ export class Driver {
     return job;
   }
   ready(): Promise<void> {
+    if (this.ended) return Promise.reject(new Error("Trình điều khiển đã tắt."));
     if (this.state === "ready") return Promise.resolve();
     this.starting ??= this.start().catch((e: Error) => {
       this.drop();
@@ -169,6 +171,7 @@ export class Driver {
     const res = path.join(this.kit.d.cache, name);
     this.log = "";
     // xcodebuild chỉ chuyển cho gói những biến có tiền tố TEST_RUNNER_. Không nhân bản máy: chạy đúng máy đang xem.
+    if (this.ended) throw new Error("Trình điều khiển đã tắt.");
     const c = spawn(path.join(x.dev, "usr/bin/xcodebuild"), ["test-without-building", "-xctestrun", run,
       "-destination", `platform=iOS Simulator,id=${this.udid}`, "-parallel-testing-enabled", "NO",
       "-derivedDataPath", res, "-resultBundlePath", path.join(res, "run.xcresult")], {
@@ -262,7 +265,12 @@ export class Driver {
       s.write(`${JSON.stringify({ ...op, id })}\n`);
     });
   }
-  /** Tắt và trả máy giả lập về như cũ (trước khi chạy kiểm thử của dự án, khi đóng app). */
+  /** App đang đóng: thao tác còn dở không được mở lại trình điều khiển. */
+  end() {
+    this.ended = true;
+    this.drop();
+  }
+  /** Tắt và trả máy giả lập về như cũ (trước khi chạy kiểm thử của dự án). */
   drop() {
     if (this.ping) clearInterval(this.ping);
     this.ping = null;

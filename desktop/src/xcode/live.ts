@@ -101,7 +101,7 @@ class Helper {
     if (this.state === "off" && this.crashes.length >= CRASHES) return Promise.reject(new LiveOff(this.why));
     const p = new Promise<void>((ok, fail) => { this.opening.push({ ok, fail }); });
     if (!this.child) this.start(dev);
-    this.arm();
+    if (this.opening.length) this.arm();
     return p;
   }
   private arm() {
