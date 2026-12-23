@@ -2,7 +2,8 @@
 // và theo đoạn chat (formdraft.ts), nên đi chỗ khác rồi về, trang lỗi hay tải lại trang đều không mất, và không lẫn sang
 // đoạn chat khác. Đoạn chat ẩn danh chỉ giữ trong bộ nhớ của trang, không ghi xuống trình duyệt.
 import { draftNames, keepDraft, readDraft } from "./formdraft";
-import { getStatus, keptFile, readyFiles, setHeldCards } from "./filestate";
+import { useChatStore } from "./chatstore.client";
+import { getStatus, keptFile, onFiles, setHeldCards } from "./filestate";
 import type { Msg } from "./store";
 import { userScope } from "./userscope";
 
@@ -10,9 +11,11 @@ export type ChatDraft = { t: string; pick: NonNullable<Msg["pick"]> };
 const TEXT = "chat:", FILES = "chatf:";
 const hidden = new Map<string, ChatDraft>();
 const hid = (key: string) => `${userScope()}:${key}`;
-const cards = new Map<string, string[]>();
+// Thẻ tệp của từng nơi soạn. was: bản đã ghi gần nhất, khỏi ghi lại ở mỗi nhịp của thanh tiến trình.
+type Held = { names: string[]; inc: boolean; uid: string; was?: string };
+const cards = new Map<string, Held>();
 // Trạng thái tệp đi theo tên thẻ: tệp thêm ở đây không được lấy tên một thẻ đang chờ ở đoạn chat khác.
-setHeldCards(() => [...cards.values()].flat());
+setHeldCards(() => [...cards.values()].flatMap((c) => c.names));
 
 export const draftOf = (key: string): ChatDraft =>
   hidden.get(hid(key)) ?? readDraft<ChatDraft>(TEXT + key) ?? { t: "", pick: [] };
@@ -23,25 +26,37 @@ export function keepText(key: string, d: ChatDraft, inc = false) {
   keepDraft(TEXT + key, inc ? null : v);
 }
 
-/** Nhớ các thẻ tệp của một đoạn chat kèm mã ở máy chủ; tệp đang tải lên thì ghi thêm mã khi xong. */
-export function keepFiles(key: string, names: string[], inc = false) {
-  cards.set(key, names);
-  const uid = userScope();
-  const write = () => {
-    if (cards.get(key) !== names || userScope() !== uid) return;
-    keepDraft(FILES + key, inc || !names.length ? null : names.map((n) => [n, getStatus(n)?.id ?? ""]));
-  };
-  write();
-  if (!inc && names.some((n) => !getStatus(n)?.id)) void readyFiles(names).then(write);
+function writeFiles(key: string, c: Held) {
+  if (c.uid !== userScope()) return;
+  const v = c.inc || !c.names.length ? null
+    : c.names.map((n) => { const st = getStatus(n); return [n, st?.id ?? "", st?.error ?? ""]; });
+  const now = JSON.stringify(v);
+  if (now === c.was) return;
+  c.was = now;
+  keepDraft(FILES + key, v);
 }
+// Tải xong, lỗi hay bấm Thử lại đều không đổi danh sách thẻ: ghi lại theo trạng thái của tệp.
+onFiles(() => cards.forEach((c, key) => writeFiles(key, c)));
+
+/** Nhớ các thẻ tệp của một đoạn chat kèm mã ở máy chủ (hay lý do lỗi). */
+export function keepFiles(key: string, names: string[], inc = false) {
+  const c = { names, inc, uid: userScope() };
+  cards.set(key, c);
+  writeFiles(key, c);
+}
+
+/** Thẻ này còn ở bản nháp của nơi khác, hay ở tin đang xếp hàng chờ gửi: bỏ nó ở đây không được hủy lần tải lên. */
+export const heldElsewhere = (name: string, key: string) =>
+  [...cards].some(([k, c]) => k !== key && c.names.includes(name))
+  || useChatStore.getState().queued.some((q) => q.files?.includes(name));
 
 /** Vừa mở trang: thẻ tệp của mọi bản nháp, và tên các tệp chưa kịp lên máy chủ (không lấy lại được). */
 export function keptFiles() {
   const by: Record<string, string[]> = {}, lost: string[] = [];
   for (const name of draftNames(FILES)) {
-    const all = readDraft<[string, string][]>(name) ?? [], ok = all.filter(([, id]) => id);
-    lost.push(...all.filter(([, id]) => !id).map(([n]) => n));
-    for (const [n, id] of ok) keptFile(n, id);
+    const all = readDraft<[string, string, string?][]>(name) ?? [], ok = all.filter(([, id, err]) => id || err);
+    lost.push(...all.filter(([, id, err]) => !id && !err).map(([n]) => n));
+    for (const [n, id, err] of ok) keptFile(n, id, err);
     by[name.slice(FILES.length)] = ok.map(([n]) => n);
   }
   return { by, lost };

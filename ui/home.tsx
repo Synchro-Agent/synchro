@@ -14,7 +14,7 @@ import { UPLOAD_ACCEPT } from "../shared/fileproc/types";
 import { projectBrief, stripAppliedNotes, type Rejected } from "../shared/turnctx";
 import { Boundary, Fade, Menu, Thinking } from "./ui";
 import { chatError, GENERIC_ERR } from "../shared/chaterror";
-import { draftOf, dropChatDrafts, keepFiles, keepText, keptFiles } from "./draft";
+import { draftOf, dropChatDrafts, heldElsewhere, keepFiles, keepText, keptFiles } from "./draft";
 import { dropDrafts } from "./formdraft";
 import { Lockup, Mark, Wordmark } from "./brand";
 import { SideToggle } from "./sidetoggle";
@@ -1205,7 +1205,7 @@ const Composer = memo(function Composer(p: {
   const cards = [
     ...(dchip ? [<DesignChipCard key="sty-chip" chip={dchip} onRemove={() => setDchip(null)} />] : []),
     ...picks.map((k) => <span key={"pk-" + k.id} className="pick-chip">{k.id.startsWith("lib-") ? <I.Plugins size={14} /> : <I.Scroll size={14} />}<span className="cv-ell" data-notr>{k.label}</span><button className="icon-btn" aria-label={`Bỏ skill ${k.label}`} onClick={() => setPicks(picks.filter((x) => x.id !== k.id))}><I.X size={12} /></button></span>),
-    ...files.map((f, i) => <FileCard key={"fc-" + f + i} name={f} fid={getStatus(f)?.id} onOpen={() => fm.show(f, getStatus(f)?.id)} onContextMenu={(e) => fm.open(e, f, undefined, getStatus(f)?.id)} onRemove={() => { abortFile(f); setFiles(files.filter((_, j) => j !== i)); }} />),
+    ...files.map((f, i) => <FileCard key={"fc-" + f + i} name={f} fid={getStatus(f)?.id} onOpen={() => fm.show(f, getStatus(f)?.id)} onContextMenu={(e) => fm.open(e, f, undefined, getStatus(f)?.id)} onRemove={() => { if (!heldElsewhere(f, draftKey)) abortFile(f); setFiles(files.filter((_, j) => j !== i)); }} />),
   ];
   // U2: dải một hàng chỉ dựng những thẻ hiện trọn được rồi "+N" ở mép phải, bấm thì trải lưới (ui/attachstrip.tsx, dùng chung với Synchro Code).
   const strip = cards.length > 0
@@ -1533,8 +1533,15 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const [incog, setIncog] = useState(false);
   // Tệp đang chờ gửi của từng nơi soạn tin (draft.ts); files, setFiles là của nơi đang mở.
   const [filesBy, setFilesBy] = useState<Record<string, string[]>>({});
-  const draftKey = view === "chat" && cur !== null ? String(cur) : view === "project" ? `p${curProj}` : "new";
-  const draftAt = useRef(draftKey);
+  const draftAt = useRef("new");
+  // Trang không có ô soạn (Artifacts…): tệp thả vào thuộc về ô soạn gần nhất, nếu nơi đó còn.
+  const lastDraft = () => {
+    const k = draftAt.current;
+    const there = projects.some((p) => `p${p.id}` === k) || chatsRef.current.some((c) => String(c.id) === k);
+    return there ? k : "new";
+  };
+  const draftKey = view === "chat" && cur !== null ? String(cur) : view === "project" ? `p${curProj}`
+    : view === "new" || view === "chat" ? "new" : lastDraft();
   draftAt.current = draftKey;
   const files = filesBy[draftKey] ?? NO_FILES;
   const setFiles = useCallback((f: React.SetStateAction<string[]>, key = draftAt.current) => setFilesBy((m) =>
@@ -1690,6 +1697,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // Đoạn chat đang xem đã có dòng nói chính model đó được thay (metaNotice): không báo nổi thêm. Lượt đang chạy thì
   // chờ xong mới biết.
   const [moved, setMoved] = useState<{ was: string; text: string } | null>(null);
+  // Đã báo nổi rồi thì thôi: tên các model đã báo gỡ, các dòng dưới câu trả lời đã nói ở nơi khác (doneAway).
+  const told = useRef({ was: [] as string[], lines: [] as string[] });
   useEffect(() => {
     if (!moved || busy) return;
     const msgs = viewRef.current === "chat" ? curChat()?.msgs ?? [] : [];
@@ -1700,8 +1709,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     }
     setMoved(null);
   }, [moved, busy]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Đã báo nổi rồi thì thôi: tên các model đã báo gỡ, các dòng dưới câu trả lời đã nói ở nơi khác (doneAway).
-  const told = useRef({ was: [] as string[], lines: [] as string[] });
   useEffect(() => {
     const need = VIEW_NEEDS[view];
     if (me && need && !me.perms.features[need]) setView("new");
@@ -2047,15 +2054,18 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const texts = [...own.map((x) => x.text), ...left]
       .filter((t, k, all) => t.trim() && t !== FILES_ONLY && all.indexOf(t) === k);
     setQueued((qs) => qs.filter((x) => !(x.chat === id && x.mode === "steer")));
+    // Đoạn chat đã xóa, hay ẩn danh đã đóng: không còn ô soạn nào của nó để giữ lại.
+    const c = chatsRef.current.find((x) => x.id === id);
+    if (!c) return;
     // Tệp do thiết bị khác tải lên không có thẻ ở trang này để gắn lại.
     const files = items.flatMap((x) => x?.files ?? []).filter((n) => getStatus(n));
-    const here = draftAt.current === String(id), was = here ? null : draftOf(String(id));
+    const here = viewRef.current === "chat" && curRef.current === id, was = here ? null : draftOf(String(id));
     const picks = [...(was?.pick ?? []), ...items.flatMap((x) => x?.pick ?? [])];
     if (!texts.length && !files.length) return;
     const t = [was?.t, ...texts].filter(Boolean).join("\n\n");
     const pick = picks.filter((k, i) => picks.findIndex((x) => x.id === k.id) === i);
     if (files.length) setFiles((f) => [...new Set([...f, ...files])], String(id));
-    if (!here) return keepText(String(id), { t, pick }, !!chatsRef.current.find((c) => c.id === id)?.inc);
+    if (!here) return keepText(String(id), { t, pick }, !!c.inc);
     setPrefill((p) => ({ t, n: p.n + 1, pick, add: true }));
     say(tr("Đã dừng. Tin nhắn thêm chưa gửi được giữ lại trong ô soạn tin."));
   };
@@ -2420,6 +2430,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     if (!c || document.hidden) return;
     const what = failed ? tf("Câu trả lời trong “{title}” gặp lỗi", { title: c.title })
       : tf("Synchro đã trả lời xong “{title}”", { title: c.title });
+    if (told.current.was.some((w) => saysGone(note, w))) return say(what);
+    if (note) told.current.lines.push(note);
     say(note ? `${what}. ${tr(note)}` : what);
   };
   // Câu trả lời còn đang chạy ở máy chủ mà trang này không theo dõi (vừa mở lại trang, hay thiết bị khác vừa gửi và
@@ -2430,8 +2442,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const t0 = c.msgs[c.msgs.length - 1].time ?? Date.now();
     const set = (f: (m: Msg) => Msg) => patch(c.id, (ms) =>
       (ms.length && ms[ms.length - 1].run === rid ? [...ms.slice(0, -1), f(ms[ms.length - 1])] : ms));
-    if (told.current.was.some((w) => saysGone(note, w))) return say(what);
-    if (note) told.current.lines.push(note);
     const gen = ++genSeq.current;
     gens.current.set(c.id, gen);
     newRun(c.id, rid, gen);
@@ -2762,6 +2772,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const goNew = () => {
     setFocusN((n) => n + 1);
     stopSpeak(); setSpeaking(null);
+    // Đoạn chat ẩn danh đóng là hết, cả phần đang soạn dở.
+    dropQueued(chatsRef.current.filter((c) => c.inc).map((c) => c.id));
     setChats((cs) => cs.filter((c) => !c.inc));
     setView("new"); setCur(null); setTplMode(null); setPrefill({ t: "", n: 0 });
   };
@@ -2976,7 +2988,9 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   }, [me?.id, say]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     for (const [k, names] of Object.entries(filesBy)) {
-      keepFiles(k, names, k === "new" ? incog : !!chatsRef.current.find((c) => String(c.id) === k)?.inc);
+      // Trang Mới và trang dự án: tin sắp gửi mở đoạn chat mới theo công tắc ẩn danh đang bật.
+      const chat = chatsRef.current.find((c) => String(c.id) === k);
+      keepFiles(k, names, k === "new" || k.startsWith("p") ? incog : !!chat?.inc);
     }
   }, [filesBy, incog, chatsRef]);
   const inDesk = useDesk();
