@@ -980,7 +980,7 @@ html body .cv-card,html[data-theme=dark] body .cv-card{background:var(--gl-fill)
 .md-tbl td.md-nw{white-space:nowrap}
 .md-tbl th{background:var(--hover);font-weight:var(--fw-strong)}
 /* Điện thoại: bảng rộng bằng khung, ô bớt đệm, để chữ ngắn không gãy dòng khi bên cạnh còn trống. */
-@media (max-width:640px){.md-tbl table{min-width:100%}.md-tbl th,.md-tbl td{padding:6px 10px}}
+@media (max-width:640px){.md-tbl table{min-width:100%}.md-tbl th,.md-tbl td{padding:6px 10px;text-wrap:balance}}
 .upl-bar .upl-meta{margin-left:auto}
 .upl-doc{min-height:0}
 

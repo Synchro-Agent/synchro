@@ -129,7 +129,7 @@ export function WorkBar({ page = {}, after = false }: { page?: PageTools; after?
           <Fragment key={x.id}>
             {sep && <span className="wb-sep" aria-hidden />}
             <button type="button" className={`${base}${x.cls ? ` ${x.cls}` : ""}${on ? " on" : ""}`}
-              aria-label={x.text ? undefined : name} aria-pressed={x.active ? on : undefined}
+              aria-label={x.text && n > 0 ? `${name} ${n}` : name} aria-pressed={x.active ? on : undefined}
               aria-keyshortcuts={x.keys?.[1]} data-tip={x.text ? undefined : x.keys ? `${name}  ${x.keys[0]}` : name}
               title={x.hint?.()} data-wb={x.id} onClick={() => x.run(env)}>
               {x.icon && !x.phone && <I.Icon name={x.icon} size={x.text ? 15 : 17} />}
