@@ -32,6 +32,14 @@ function span(ms: number, lang: ResetLang): string {
   return [h ? `${h} ${hr}` : "", m ? `${m} ${min}` : ""].filter(Boolean).join(" ");
 }
 
+/** Tuổi của số đang hiện, chỉ nói khi đã quá một giờ: "Cập nhật 3 giờ trước" / "Updated 3 hr ago". */
+export function ageText(at: number, lang: ResetLang, now = Date.now()): string {
+  const h = Math.floor((now - at) / HOUR), d = Math.floor(h / 24), en = lang === "en";
+  if (h < 1) return "";
+  const n = d ? `${d} ${en ? (d > 1 ? "days" : "day") : "ngày"}` : `${h} ${en ? "hr" : "giờ"}`;
+  return en ? `Updated ${n} ago` : `Cập nhật ${n} trước`;
+}
+
 /**
  * Câu đặt lại của thẻ Mức dùng (thẻ có đồng hồ riêng nên đếm ngược không cũ): dưới một ngày thì đếm ngược, dưới một
  * tuần thì thứ và giờ, xa hơn thì ngày. back: cửa sổ đã chạm giới hạn, câu nói lúc dùng lại được.

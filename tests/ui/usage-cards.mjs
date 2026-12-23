@@ -82,6 +82,13 @@ const STATES = {
   unread: { vendors: [plan("openai", "codex", "ChatGPT", "Plus", []), plan("google", "agy", "Gemini", null, [],
     { setup: true, ranAt: Date.now() }), plan("anthropic", "claude", "Claude", "Max", [win("five_hour", 40, H)],
     { relogin: true })] },
+  reading: { vendors: [claude(42, 18), plan("google", "agy", "Gemini", null, [], { reading: true })] },
+  steps: { vendors: ["trust", "question", "first-run", "none", "signin"].map((step, i) => plan(`v${i}`, "agy",
+    "Gemini", null, [], { step, setup: step === "first-run", ranAt: 1 })) },
+  aged: { vendors: [plan("anthropic", "claude", "Claude", "Max", [win("five_hour", 42, H), win("seven_day", 18, D)],
+    { at: Date.now() - 3 * H - MIN }), { ...gemini(8, 33), sub: { ...gemini(8, 33).sub, at: Date.now() - 2 * D - MIN,
+    } }, plan("openai", "codex", "ChatGPT", "Plus", [win("seven_day", 27, 6 * D)], { at: Date.now() - 50 * MIN }),
+  plan("xai", "agy", "Gemini", null, [win("five_hour", 42, 0)], { step: "trust", at: Date.now() - 5 * H })] },
   nonumbers: { vendors: [plan("xai", "grok", "Grok", null, [])] },
   keyonly: { vendors: [key("anthropic", "Claude", 3.5, 8.76), key("openai", "ChatGPT", 0.004, 1.2),
     key("c-rat-dai", "Nhà cung cấp tương thích OpenAI có tên rất dài của công ty", 128.4)], limits: free,
@@ -211,6 +218,23 @@ try {
   await t.ev(`[...document.querySelectorAll(".us-none .btn")].find((b) => b.innerText === "Đọc lại").click(); 1`);
   await sleep(300);
   ok(asked.some((x) => /fresh=1/.test(x) && /all=1/.test(x)), "bấm Đọc lại: hỏi hãng ngay", asked);
+  v = await show("reading");
+  ok(v.wins.length === 2 && v.cards.length === 2 && /Gemini Đang đọc hạn mức…/.test(v.text),
+    "một gói còn đang đọc: thẻ khác hiện số ngay, gói đó có dòng chờ riêng", v.text);
+  asked.length = 0;
+  STATES.reading.vendors[1] = gemini(8, 33);
+  ok(await t.until(`document.querySelectorAll(".us-win").length === 6`, 6000)
+    && asked.length === 1 && /idle=1/.test(asked[0]), "tự hỏi lại, có số thì thôi hỏi", asked);
+  STATES.reading.vendors[1] = plan("google", "agy", "Gemini", null, [], { reading: true });
+  v = await show("steps");
+  ok(v.text.match(/Cần bạn làm một bước: mở Antigravity CLI và/g)?.length === 3 && /tin cậy thư mục/.test(v.text)
+    && /không báo hạn mức còn lại/.test(v.text) && /cần đăng nhập lại/.test(v.text), "nói việc cần người dùng làm",
+    v.text);
+  v = await show("aged");
+  ok(/Cập nhật 3 giờ trước/.test(v.text) && /Cập nhật 2 ngày trước/.test(v.text)
+    && v.text.match(/Cập nhật/g).length === 2, "số cũ hơn một giờ: nói rõ đọc lúc nào", v.text);
+  ok(v.wins.at(-1).pct === "42%" && v.wins.at(-1).say === "" && /tin cậy thư mục/.test(v.text),
+    "có số cũ mà đang vướng một câu hỏi: giữ số, nói việc cần làm", v.wins.at(-1));
   v = await show("keyonly");
   ok(/còn \$8\.76/i.test(v.text) && /<\$0\.01 tháng này/.test(v.text) && v.wins.length === 3
     && v.wins[2].tone === "warn"

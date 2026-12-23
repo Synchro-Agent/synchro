@@ -20,7 +20,10 @@ const VENDORS = [
 // hãng đang chọn (?provider=anthropic). Model của gói (?provider=sub-claude): kèm hạn mức của gói do hãng báo về.
 // ?all=1: từng hãng tự nhận đang chạy bằng gói đã đăng nhập hay khóa API, kèm hạn mức tương ứng (chế độ Tự động và Cài
 // đặt → Mức dùng), kèm next: nguồn sẽ chạy lượt kế tiếp của chế độ Tự động (null: không còn nguồn nào).
+// Đọc hạn mức gói Gemini phải mở CLI nên có thể lâu: bảng mọi hãng không chờ, một hãng thì chờ ONE_WAIT_MS; chưa xong
+// thì trả số đang có kèm sub.reading, giao diện hỏi lại sau ít giây.
 // ?tz=: độ lệch múi giờ của trình duyệt (phút), để "tháng này" bắt đầu đúng nửa đêm của người xem.
+const ONE_WAIT_MS = 3000;
 export const GET = handle(async (req: Request) => {
   const { user } = requireUser(req);
   const q = new URL(req.url).searchParams, p = q.get("provider");
@@ -45,10 +48,10 @@ export const GET = handle(async (req: Request) => {
     const vendors: VendorRow[] = await Promise.all(own.map(async ({ vendor, cli, g }) => {
       const base = { vendor, cli, name: cli ? SUB[cli].name : "DeepSeek", models: g?.models.length ?? 0 };
       if (g?.source === "plan" && cli)
-        return { ...base, mode: "plan" as const, provider: null, sub: await subUsage(user, cli, o) };
+        return { ...base, mode: "plan" as const, provider: null, sub: await subUsage(user, cli, { ...o, waitMs: 0 }) };
       if (!g) return { ...base, mode: "none" as const, provider: null };
       // Gói đã đăng nhập nhưng người dùng đồng ý tạm dùng khóa API (gói hết hạn mức): báo kèm hạn mức của gói.
-      return { ...base, ...byKey(g.id), sub: g.plan && cli ? await subUsage(user, cli) : undefined };
+      return { ...base, ...byKey(g.id), sub: g.plan && cli ? await subUsage(user, cli, { waitMs: 0 }) : undefined };
     }));
     // Khóa API khác (hãng tương thích OpenAI, khóa thứ hai của cùng một hãng): mỗi khóa một dòng.
     const seen = new Set(own.map((x) => x.g?.id));
@@ -67,7 +70,8 @@ export const GET = handle(async (req: Request) => {
   const provider = p && /^[a-z0-9-]{1,40}$/.test(p) ? p : undefined;
   const cli = provider ? subCli(`${provider}/x`) : null;
   const st = usageState(user, cli ? undefined : provider);
-  const more = cli ? { sub: await subUsage(user, cli, o) } : { cost: provider ? spent[provider] ?? 0 : 0 };
+  const more = cli ? { sub: await subUsage(user, cli, { ...o, waitMs: ONE_WAIT_MS }) }
+    : { cost: provider ? spent[provider] ?? 0 : 0 };
   return Response.json({ ...st, ...more }, { headers: { "cache-control": "no-store" } });
 });
 

@@ -28,10 +28,14 @@ export type PlanWindow = {
   window: string; usedPct?: number; resetsAt?: number; status?: string; label: string;
   kind: "session" | "weekly" | "other"; group?: string; idle?: boolean;
 };
-/** ranAt: lần gần nhất gói chạy được. relogin: hãng từ chối phiên đăng nhập của gói. */
+/**
+ * at: lúc hãng trả các số này. reading: máy chủ đang đọc số mới. ranAt: lần gần nhất gói chạy được. relogin: hãng từ
+ * chối phiên đăng nhập của gói. step: việc CLI đang chờ người dùng làm (server/ai/planstore.ts).
+ */
 export type SubUsage = {
   cli: "claude" | "codex" | "agy" | "grok"; name: string; plan: string | null; windows: PlanWindow[];
   at: number | null; setup?: boolean; relogin?: boolean; ranAt?: number | null;
+  reading?: boolean; step?: "first-run" | "trust" | "signin" | "question" | "none";
 };
 /**
  * Một hãng: chạy bằng gói đã đăng nhập (plan), khóa API (api) hay chưa kết nối (none). vendor là tên hãng, hoặc mã của
@@ -101,6 +105,13 @@ export function useUsage(provider?: string) {
       clearInterval(t);
     };
   }, [load]);
+  // Một gói còn đang đọc số mới ở máy chủ: hỏi lại cho tới khi xong, không bắt cả trang chờ gói đó.
+  const reading = got?.key === key && (got.v.sub?.reading || got.v.vendors?.some((v) => v.sub?.reading));
+  useEffect(() => {
+    if (!reading) return;
+    const t = setTimeout(() => void load(false, true), 1500);
+    return () => clearTimeout(t);
+  }, [reading, got, load]);
   // Vừa đổi model thì số của hãng cũ không được đứng dưới tên hãng mới.
   return { st: got?.key === key ? got.v : null, err, busy, load };
 }

@@ -115,6 +115,14 @@ export const OPS_VI2EN: Record<string, string> = {
   "Gói này cần đăng nhập lại.": "This plan needs you to sign in again.",
   "Cần hoàn tất bước làm quen của Gemini trong Providers.": "Finish Gemini's first-run setup in Providers.",
   "Grok không báo hạn mức còn lại.": "Grok doesn't report how much is left.",
+  "Gói này không báo hạn mức còn lại.": "This plan doesn't report how much is left.",
+  "Cần bạn làm một bước: mở Antigravity CLI và trả lời câu hỏi tin cậy thư mục.":
+    "One step from you: open Antigravity CLI and answer its folder trust question.",
+  "Cần bạn làm một bước: mở Antigravity CLI và hoàn tất phần làm quen.":
+    "One step from you: open Antigravity CLI and finish its first-run setup.",
+  "Cần bạn làm một bước: mở Antigravity CLI và trả lời câu hỏi đang chờ.":
+    "One step from you: open Antigravity CLI and answer the question it shows.",
+  "Đang đọc hạn mức…": "Reading limits…",
   "Gửi một tin nhắn để xem hạn mức.": "Send a message to see the limits.",
   "Chưa đọc được hạn mức.": "Couldn't read the limits yet.",
   "Đọc lại ‹hạn mức›": "Read again",

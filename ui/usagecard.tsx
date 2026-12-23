@@ -6,7 +6,7 @@ import "./styles/usage.css";
 import { BrandLogo, ProviderLogo } from "./brands";
 import { getLang, tf, tr, trc } from "./i18n";
 import * as I from "./icons";
-import { resetSentence } from "./resetfmt";
+import { ageText, resetSentence } from "./resetfmt";
 import type { Credit, Limit, PlanWindow, SubUsage, UsageState, VendorUsage } from "./usagering";
 
 export const money = (v: number) => (v > 0 && v < 0.01 ? "<$0.01" : `$${v.toFixed(v >= 100 ? 0 : 2)}`);
@@ -67,7 +67,7 @@ function Win({ m, now }: { m: Meter; now: number }) {
 }
 const ofPlan = (w: PlanWindow): Meter => ({
   name: windowName(w), pct: w.usedPct, out: w.status === "rejected" || (w.usedPct ?? 0) >= 100,
-  idle: !!w.idle || (w.kind === "session" && !w.resetsAt), resetAt: w.resetsAt ?? null,
+  idle: !!w.idle || (w.kind === "session" && !w.resetsAt && !w.usedPct), resetAt: w.resetsAt ?? null,
 });
 const limitName = (k: Limit["key"]) => (k === "session" ? tr("Phiên 5 giờ") : k === "weekly" ? tr("Hằng tuần")
   : trc("Hằng ngày", "hạn mức"));
@@ -88,15 +88,32 @@ function Windows({ sub, now }: { sub: SubUsage; now: number }) {
   ));
 }
 
+/** Việc Antigravity đang chờ chính người dùng làm: Synchro không trả lời thay. */
+const askText = (step: SubUsage["step"]) => (step === "trust"
+  ? tr("Cần bạn làm một bước: mở Antigravity CLI và trả lời câu hỏi tin cậy thư mục.")
+  : step === "first-run" ? tr("Cần bạn làm một bước: mở Antigravity CLI và hoàn tất phần làm quen.")
+  : step === "question" ? tr("Cần bạn làm một bước: mở Antigravity CLI và trả lời câu hỏi đang chờ.") : "");
+
+/** Dòng nhỏ dưới các con số: đang đọc số mới, việc đang chờ người dùng, hay số đã cũ hơn một giờ. */
+function Foot({ sub, now }: { sub: SubUsage; now: number }) {
+  const text = sub.reading ? tr("Đang đọc hạn mức…")
+    : askText(sub.step) || (sub.at ? ageText(sub.at, getLang(), now) : "");
+  return text ? <p className="us-hint" role={sub.reading ? "status" : undefined}>{text}</p> : null;
+}
+
 /** Gói chưa có số nào để hiện: một câu nói vì sao, kèm việc làm được nếu có. */
 function NoNumbers({ sub, busy, reload, providers }: { sub: SubUsage } & Actions) {
   const open = providers && <button className="btn" onClick={providers}>{trc("Mở Providers", "mức dùng")}</button>;
-  const [text, act] = sub.relogin ? [tr("Gói này cần đăng nhập lại."), open]
+  if (sub.reading) return <p className="us-hint" role="status">{tr("Đang đọc hạn mức…")}</p>;
+  const again = (
+    <button className="btn" disabled={busy} onClick={reload}>{trc("Đọc lại", "hạn mức")}</button>
+  );
+  const [text, act] = sub.relogin || sub.step === "signin" ? [tr("Gói này cần đăng nhập lại."), open]
     : sub.setup && !sub.ranAt ? [tr("Cần hoàn tất bước làm quen của Gemini trong Providers."), open]
     : sub.cli === "grok" ? [tr("Grok không báo hạn mức còn lại."), null]
     : sub.cli === "claude" ? [tr("Gửi một tin nhắn để xem hạn mức."), null]
-    : [tr("Chưa đọc được hạn mức."),
-      <button key="r" className="btn" disabled={busy} onClick={reload}>{trc("Đọc lại", "hạn mức")}</button>];
+    : sub.step === "none" ? [tr("Gói này không báo hạn mức còn lại."), null]
+    : [askText(sub.step) || tr("Chưa đọc được hạn mức."), again];
   return <div className="us-none"><p>{text}</p>{act}</div>;
 }
 
@@ -108,7 +125,8 @@ function PlanCard({ name, vendor, sub, viaKey, now, ...act }: Actions & {
     <section className="us-card" aria-label={name}>
       <header><BrandLogo id={vendor} size={20} /><b data-notr>{name}</b>
         {sub.plan && <span>{tf("Gói {plan}", { plan: sub.plan })}</span>}</header>
-      {sub.windows.length && !sub.relogin ? <Windows sub={sub} now={now} /> : <NoNumbers sub={sub} {...act} />}
+      {sub.windows.length && !sub.relogin ? <><Windows sub={sub} now={now} /><Foot sub={sub} now={now} /></>
+        : <NoNumbers sub={sub} {...act} />}
       {viaKey && <p className="us-hint">{tr("Đang tạm dùng khóa API.")}</p>}
     </section>
   );
