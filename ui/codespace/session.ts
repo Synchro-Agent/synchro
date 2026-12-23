@@ -276,7 +276,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
     if (!codePrefsNow()?.sync || json === pushed.current) return;
     pushed.current = json;
     const at = id;
-    pushSession(id, topicTitle(nodes[0]?.user ?? "") || tr("Phiên code"), data, (merged) => {
+    pushSession(id, topicTitle(nodes[0]?.user ?? ""), data, (merged) => {
       if (loadedSid.current === at && !busyRef.current) apply(merged);
     });
   }, [nodes, sel, ctx, perm, style, view, suggest, loaded]); // eslint-disable-line react-hooks/exhaustive-deps

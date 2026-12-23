@@ -38,6 +38,15 @@ try {
     C.putSession(u.id, 100, { title: "t", data: { nodes: [] }, base: Infinity });
     ok(C.getSession(u.id, 100).archived === false, "trình duyệt lưu phiên (người dùng nhắn tiếp) vẫn bỏ lưu trữ như trước");
   }
+  console.log("1b. Tên người dùng đặt cho phiên");
+  {
+    const save = (title) => { C.putSession(u.id, 300, { title, data: { nodes: [] } });
+      return C.getSession(u.id, 300).title; };
+    ok(save("") === "Phiên code" && save("Sửa nút lưu") === "Sửa nút lưu", "chưa có tên thì lấy theo câu đầu");
+    C.patchSession(u.id, 300, { title: "Trang bán hàng" });
+    const again = save("Sửa nút lưu");
+    ok(again === "Trang bán hàng", "nhắn tiếp không đổi lại tên đã đặt", again);
+  }
   console.log("2. Trần dung lượng");
   {
     const small = { nodes: [node(1)] };

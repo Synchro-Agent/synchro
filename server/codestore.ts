@@ -114,7 +114,9 @@ export function putSession(uid: string, id: number, o: { title?: string; data?: 
     try { old = cur.data ? JSON.parse(cur.data) : null; } catch {}
     if (old) { data = mergeData(old, data, true); merged = true; }
   }
-  const title = (o.title ?? cur?.title ?? "Phiên code").replace(/\s+/g, " ").trim().slice(0, 120) || "Phiên code";
+  // Thiết bị gửi kèm tên theo câu đầu mỗi lần lưu phiên: phiên đã có tên (người dùng đổi tên qua PATCH) thì giữ tên đó.
+  const kept = cur?.title && cur.title !== "Phiên code" ? cur.title : o.title;
+  const title = (kept ?? "").replace(/\s+/g, " ").trim().slice(0, 120) || "Phiên code";
   const touched = o.touch === false ? cur?.touched_at ?? now : now;
   d.prepare(`INSERT INTO code_sessions (user_id, id, title, data, pinned, archived, created_at, updated_at, touched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(user_id, id) DO UPDATE SET title = excluded.title, data = COALESCE(excluded.data, code_sessions.data), pinned = excluded.pinned,
