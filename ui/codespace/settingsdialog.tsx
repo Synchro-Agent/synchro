@@ -16,6 +16,7 @@ import { codeSpaceName } from "./name";
 import type { TView } from "../agentui";
 import { usePref } from "../store";
 import { setHostTheme, useHostTheme, type HostTheme } from "./hosttheme";
+import { SourceRow } from "./sourcerow";
 import { SYN_TABS, SynchroTab, synTabLabel, type SynTab } from "./settings";
 
 const HOST_MODES: { k: HostTheme; label: () => string; icon: React.ReactNode }[] = [
@@ -66,6 +67,7 @@ function Appearance() {
                 onClick={() => flushSync(() => setView(thinking ? "normal" : "thinking"))}><i aria-hidden /></button>
             </div>
           </div>
+          <SourceRow />
         </div>
       </div>
     </div>
