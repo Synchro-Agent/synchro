@@ -72,7 +72,7 @@ export function aiMessage(result: unknown, time: number, dur: number) {
     ...(skills.length ? { skills } : {}), ...(libs.length ? { libs } : {}), ...(tools.length ? { tools } : {}),
     ...(arr(j.files).length ? { outs: j.files } : {}),
     ...(arr(j.trace).length ? { trace: j.trace } : {}), ...(gap ? { notice: { gap } } : {}),
-    ...(arr(j.sources).length ? { webs: j.sources } : {}),
+    ...(arr(j.webSources).length ? { webs: j.webSources } : {}),
   };
 }
 
