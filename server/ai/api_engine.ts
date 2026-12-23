@@ -3,7 +3,7 @@
 // FallbackEngine: CLI báo hết hạn mức (quota) trước khi kịp trả chữ nào thì chuyển sang khóa API của cùng hãng.
 import "server-only";
 import type { Engine, Event, TurnRequest } from "./engine";
-import { catalog, mainModels, resolveModel } from "../providers";
+import { catalog, shownModels, resolveModel } from "../providers";
 import { ALL, splitKey } from "../../shared/catalog";
 import { chatOnce, HttpErr } from "../llmcall";
 import { classify, redact } from "./errors";
@@ -24,7 +24,7 @@ type Opts = {
 /** Chọn model API: đúng khóa "hãng/model" nếu có, không thì model cùng tên của hãng đó, không thì model đầu tiên đang hiện của hãng. */
 async function pickTarget(kind: ApiKind, wanted: string | undefined, allow: (k: string) => boolean) {
   const provs = (await catalog()).filter((p) => p.kind === kind);
-  const main = mainModels(), shown = (k: string) => main.includes(ALL) || main.includes(k);
+  const main = shownModels(), shown = (k: string) => main.includes(ALL) || main.includes(k);
   const keys = provs.flatMap((p) => p.models.map((m) => m.key)).filter((k) => allow(k));
   const id = wanted ? splitKey(wanted).id || wanted : "";
   const key = keys.find((k) => k === wanted) ?? keys.find((k) => splitKey(k).id === id) ?? keys.find(shown) ?? keys[0];
@@ -61,7 +61,8 @@ export class ApiEngine implements Engine {
       .then((text) => { ch.push({ kind: "final", text, via: `api:${t.provider}` }); })
       .catch((e: unknown) => {
         const m = redact((e as Error).message || "Gọi API không thành công."), h = e instanceof HttpErr ? e : null;
-        const code = h?.info.kind === "refused" ? "refusal" : classify(m, h?.status ?? null);
+        const code = h?.info.kind === "refused" ? "refusal" : h?.info.kind === "modelGone" ? "model"
+          : classify(m, h?.status ?? null);
         ch.push(req.signal?.aborted ? { kind: "error", message: "Đã dừng.", code: "aborted" }
           : { kind: "error", message: m, code });
       })

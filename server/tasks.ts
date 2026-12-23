@@ -16,8 +16,7 @@ import { parseOrch, type OrchState } from "../shared/orchestra";
 import crypto from "node:crypto";
 import { can, db, getSetting, getUser, setSetting } from "./authstore";
 import { cancelRun, getRun, runEffects, startRun, type PublicRun } from "./runs";
-import { usableModels } from "./ai/anymodel";
-import { listRegistry, replacementOf, replacements } from "./modelreg";
+import { movedModel } from "./ai/modelnow";
 import { extLive } from "./browserext";
 import { TOO_OLD } from "../shared/taskerr";
 import { checkSchedule, cleanSchedule, localTime, nextRun, scheduleDesc, ScheduleError } from "./schedule";
@@ -289,21 +288,17 @@ type LaunchOpts = {
   chrome: boolean; note?: string; action?: { title: string; instructions: string }; allow?: string[];
 };
 /**
- * Việc ghim một model mà hãng đã gỡ khỏi gói: gửi nguyên tên cũ thì lần nào cũng lỗi tới khi người dùng vào sửa. Chạy
- * bằng bản thay thế như bộ chọn model đã làm, và ghi rõ ở kết quả (không đổi lựa chọn đã lưu). Gói của chính người này
- * vẫn còn model đó thì giữ nguyên: sổ model đọc bằng gói của quản trị viên.
+ * Việc ghim một model mà hãng đã gỡ: gửi nguyên tên cũ thì lần nào cũng lỗi tới khi người dùng vào sửa. Chạy bằng bản
+ * thay thế (ai/modelnow.ts), và ghi rõ ở kết quả (không đổi lựa chọn đã lưu).
  */
 async function modelNow(r: TaskRow): Promise<{ r: TaskRow; note?: string }> {
-  const gone = r.model ? replacements()[r.model] : undefined, user = getUser(r.owner);
-  if (!r.model || gone?.why !== "gone" || !user) return { r };
+  const user = getUser(r.owner);
+  if (!r.model || r.model === AUTO_MODEL || !user) return { r };
   try {
-    const { allowed } = await usableModels(user), to = replacementOf(r.model);
-    if (allowed.includes(r.model)) return { r };
-    if (!to || !allowed.includes(to)) {
-      return { r: { ...r, model: AUTO_MODEL }, note: `Hãng đã gỡ ${gone.name}, lần này Tự động chọn model.` };
-    }
-    const name = listRegistry().find((m) => m.key === to)?.name ?? to;
-    return { r: { ...r, model: to }, note: `Hãng đã gỡ ${gone.name}, lần này chạy bằng ${name}.` };
+    const m = await movedModel(user, r.model);
+    if (!m) return { r };
+    if (!m.to) return { r: { ...r, model: AUTO_MODEL }, note: `Hãng đã gỡ ${m.was}, lần này Tự động chọn model.` };
+    return { r: { ...r, model: m.to }, note: `Hãng đã gỡ ${m.was}, lần này chạy bằng ${m.name}.` };
   } catch (e) {
     console.warn("[tasks] chưa kiểm tra được model của việc, chạy như đã đặt:", (e as Error).message);
     return { r };

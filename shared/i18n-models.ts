@@ -35,6 +35,7 @@ export const MODELS_VI2EN: Record<string, string> = {
   "Đăng nhập gói {plan} có {agent} để dùng agent này.": "Sign in to a {plan} plan that includes {agent} to use it.",
   "Hãng chưa có model riêng cho code, đây là model thường.":
     "This provider has no dedicated coding model; these are its regular models.",
+  "Hãng đã gỡ {missing} nên lượt này dùng {model}.": "The provider removed {missing}, so this turn uses {model}.",
   "Gói {plan} của bạn chưa có {missing} nên lượt này dùng {model}.":
     "Your {plan} plan doesn't include {missing}, so this turn uses {model}.",
 };
@@ -64,6 +65,8 @@ export const MODELS_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
   // Lời báo đổi model ở nhật ký Autopilot / tự sửa PR (shared/codemodels.ts swapNote), xét trước câu "chưa có …" dưới.
   [/^_?Gói (.+?) của bạn chưa có (.+?) nên lượt này dùng (.+)\.(_?)$/,
     (m) => `${m[4]}Your ${m[1]} plan doesn't include ${m[2]}, so this turn uses ${m[3]}.${m[4]}`],
+  [/^_?Hãng đã gỡ (.+?) nên lượt này dùng (.+)\.(_?)$/,
+    (m) => `${m[3]}The provider removed ${m[1]}, so this turn uses ${m[2]}.${m[3]}`],
   [/^(.+) không có trong gói của bạn, nên Synchro đã trả lời bằng (.+)\.$/,
     (m) => `${m[1]} isn't included in your plan, so Synchro answered with ${m[2]}.`],
   [/^(.+) không có trong gói của bạn, chuyển sang (.+)$/,

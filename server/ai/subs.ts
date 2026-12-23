@@ -12,9 +12,9 @@ import { quickLimit, runAge, turnsTotal } from "../runs";
 import { acquire, holdsSlot, noteRefused, queuedOf, queueLimit, withSlot } from "../turngate";
 import { ALL, equivalentModel, splitKey, vendorOf, type ProviderInfo } from "../../shared/catalog";
 import { canModel } from "../authstore";
-import { catalog, mainModels } from "../providers";
+import { catalog, shownModels } from "../providers";
 import { engineFor } from "./selector";
-import { classifyTurn, claudeCli, noteCliOutcome } from "./cliupdate";
+import { classifyTurn, claudeCli, cliBehind, noteCliOutcome } from "./cliupdate";
 import { claudeName, type ClaudeIds, type ClaudeLine } from "./climodels";
 import { notePlan, plansReadBy } from "../modelreg";
 import {
@@ -25,7 +25,7 @@ import { asksUser, screenOf } from "./cli_screen";
 import { prettyGrok } from "../providers";
 import { CLIS, type Cli, engineHome, find, listEngineDir, makeDir, removeDir, removeSessionFiles, spawnCli, stripAnsi, watchSessions, writeEngineFile } from "./cli_runtime";
 import type { Attachment, PlanStep, RateWindow, TurnRequest, WebSource } from "./engine";
-import { friendlyError, redact, retryAfterMs } from "./errors";
+import { friendlyError, needsNewerCli, redact, retryAfterMs } from "./errors";
 import { agyNativeImages, nativeStamp, removeFile, type ImgFile } from "./imagefiles";
 import { stalled as leadIn } from "../stall";
 import { stallOf, waitText, watchLimits, type WatchState } from "./watchdog";
@@ -239,17 +239,33 @@ async function planModels(cli: Cli, u: UserRow, note = false) {
   // sang trả phí) thì cập nhật ngay.
   const src = cli === "agy" || cli === "grok" ? (s.models ?? []).join("\n") : undefined;
   const fresh = hit && Date.now() - hit.at < MODELS_TTL && hit.at > loginTime(cli, u.id) && (src === undefined || hit.src === src);
-  const models = fresh ? hit.v : await detectModels(cli, u.id, s.models);
-  if (!fresh) g.models.set(k, { at: Date.now(), v: models, src });
+  const read = fresh ? hit.v : await detectModels(cli, u.id, s.models);
+  // CLI không trả danh sách (treo, lỗi mạng): giữ danh sách đọc được gần nhất của đúng lần đăng nhập này rồi đọc lại
+  // sau một phút. Thay nó bằng mục "mặc định" thì lựa chọn tay của người dùng bị chuyển đi vĩnh viễn vì một lần đọc hụt.
+  const blank = !fresh && !readable(read), models = blank && hit && hit.at > loginTime(cli, u.id) ? hit.v : read;
+  const soon = Math.max(Date.now() - MODELS_TTL + 60_000, loginTime(cli, u.id) + 1);
+  if (!fresh) g.models.set(k, { at: blank ? soon : Date.now(), v: models, src });
   // Gói của thành viên có thể có model mà gói của quản trị viên không có (GPT-6.3 Astra ở gói cao hơn): ghi vào sổ
   // model từ chính danh sách vừa đọc, không gọi thêm gì. Người mà sổ model tự đọc gói thì lượt dò ghi.
-  if (!fresh && note && !plansReadBy(u.id)) {
+  if (!fresh && !blank && note && !plansReadBy(u.id)) {
     // Hết hạn mức thì hãng có thể bớt model trong danh sách: không kết luận là gói mất chúng.
     try { notePlan(`${SUB_PREFIX}${cli}`, models, u.id, !planBlock(cli, u.id)); } catch (e) {
       console.error(`[models] ghi gói ${cli} của thành viên:`, (e as Error).message);
     }
   }
   return list(models);
+}
+
+/** Danh sách thật của gói, không phải mục "mặc định" dùng khi CLI chưa trả danh sách. */
+const readable = (ms: { id: string }[]) => ms.some((m) => m.id !== "default");
+/**
+ * Danh sách đang nhớ của gói đã đọc được mà không còn model này. Không gọi CLI nào: lượt chat hỏi trước khi chạy. Hết
+ * hạn mức thì hãng có thể bớt model, chưa đăng nhập lại thì danh sách là bản cũ: cả hai không nói gì về việc gỡ model.
+ */
+export function planLacks(uid: string, key: string): boolean {
+  const cli = subCli(key), v = cli ? g.models.get(`${cli}:${uid}`)?.v : undefined;
+  return !!cli && !!v && readable(v) && !v.some((m) => m.id === splitKey(key).id) && !planBlock(cli, uid)
+    && !needsRelogin(cli, uid);
 }
 
 /** Model của gói theo đăng nhập của một người (sổ model đọc bằng đăng nhập của quản trị viên để biết gói có model mới). */
@@ -336,7 +352,7 @@ export async function noteNoAgent(cli: Cli, uid: string, id: string | null) {
 
 /** Model API tương đương để đề nghị khi gói hết hạn mức (model quản trị viên cho hiện và người dùng được dùng). */
 export async function apiEquivalent(u: UserRow, key: string): Promise<string | null> {
-  const vendor = vendorOf(key), main = mainModels();
+  const vendor = vendorOf(key), main = shownModels();
   const cands = (await catalog()).filter((p) => p.kind === vendor).flatMap((p) => p.models)
     .filter((m) => (main.includes(ALL) || main.includes(m.key)) && canModel(u, m.key));
   return equivalentModel(key, cands);
@@ -1192,6 +1208,15 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
       const error = `Gói ${SUB[cli].name} của bạn chưa có ${shown}.`;
       const detail = redact(err.message).slice(0, 300);
       return { status: 403, json: { error, notInPlan: cli, scope, noRetry: true, detail, ...partial } };
+    }
+    // Hãng không còn model này, hay bản CLI quá cũ so với nó: gói và các model khác vẫn tốt, chạy lại cũng vậy.
+    if (err.code === "model") {
+      const detail = redact(err.message).slice(0, 500), behind = needsNewerCli(err.message);
+      if (behind) cliBehind(cli);
+      const error = friendlyError(detail, SUB[cli].name)
+        ?? `Gói ${SUB[cli].name} hiện không có model này. Hãy chọn model khác.`;
+      const why = { modelGone: true, scope: "model", noRetry: true, ...(behind ? { cliBehind: true } : {}) };
+      return { status: 404, json: { error, ...why, detail, ...partial } };
     }
     // Hãng từ chối nội dung của yêu cầu này: đăng nhập và gói vẫn tốt, chỉ model này không làm. Chạy lại cũng vậy.
     if (err.code === "refusal") {

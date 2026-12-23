@@ -97,6 +97,17 @@ function healBad(s: State) {
   if (s.on && s.nextAt) s.nextAt = Math.min(s.nextAt, nextSlot(Date.now()));
   save();
 }
+/**
+ * Một lượt thật vừa bị từ chối vì CLI đang cài quá cũ so với model: cập nhật ngay đêm tới, không chờ hết chu kỳ tuần.
+ * Bản mới chưa đủ tuổi (COOLDOWN_MS) thì lượt bị từ chối kế tiếp lại hẹn đêm sau.
+ */
+export function cliBehind(cli: Cli) {
+  const s = state(), at = nextSlot(Date.now());
+  if (!s.on || !s.nextAt || s.nextAt <= at) return;
+  s.nextAt = at;
+  save();
+  console.log(`[cli-update] ${cli}: model cần bản CLI mới hơn, cập nhật đêm tới`);
+}
 function setBad(c: CliState, list: string[]) {
   c.bad = list;
   c.badInfo = Object.fromEntries(list.flatMap((v) => (c.badInfo?.[v] ? [[v, c.badInfo[v]]] : [])));

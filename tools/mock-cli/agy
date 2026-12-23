@@ -39,7 +39,8 @@ C.gate(a);
 const home = process.env.HOME || "/tmp", gem = path.join(home, ".gemini"), cli = path.join(gem, "antigravity-cli");
 const loginFile = path.join(cli, "antigravity-oauth-token"), onboardFile = path.join(cli, "cache", "onboarding.json"), keysLog = path.join(cli, "onboarding-input.log");
 const usage0 = { input_tokens: 0, output_tokens: 0, thinking_tokens: 0, cache_read_tokens: 0, total_tokens: 0 };
-const MODELS = [
+// mock-cli.json models.agy: danh sách [mã, tên] của gói (kiểm thử hãng thay model).
+const MODELS = C.cfg.models?.agy ?? [
   ["gemini-4-argon-high", "Gemini 4 Argon (High)"], ["gemini-4-argon-medium", "Gemini 4 Argon (Medium)"], ["gemini-4-argon-low", "Gemini 4 Argon (Low)"],
   ["gemini-3.8-flash-high", "Gemini 3.8 Flash (High)"], ["gemini-3.8-flash-medium", "Gemini 3.8 Flash (Medium)"], ["gemini-3.8-flash-low", "Gemini 3.8 Flash (Low)"],
   ["gemini-3.1-flash-lite", "Gemini 3.1 Flash Lite"],
@@ -245,6 +246,12 @@ function printLink(url) {
     // Như agy 1.4.11 thật (nhật ký trên VPS 2026-10-30): model Claude / GPT qua Antigravity không nhận --effort, lượt dừng ngay.
     {
       const m = C.flag(a, "--model"), e = C.flag(a, "--effort");
+      if (m && C.cfg.models?.agy && !MODELS.some(([id]) => id === m)) {
+        const msg = `invalid model selection (--model "${m}"): model "${m}" not found`;
+        console.log(JSON.stringify({ conversation_id: "", status: "ERROR", response: "", error: msg, duration_seconds: 0, num_turns: 0, usage: usage0 }));
+        console.error(`Error: ${msg}`);
+        process.exit(1);
+      }
       // [mock:noeffort]: cả model Gemini này cũng không nhận --effort (Synchro phải tự chạy lại không kèm effort).
       if (m && e && (!/^gemini-/i.test(m) || prompt.includes("[mock:noeffort]"))) {
         const msg = `invalid model selection (--model "${m}" --effort "${e}"): --effort is not supported for model "${m}"`;

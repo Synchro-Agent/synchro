@@ -22,8 +22,9 @@ async function timed(kind: string, f: () => Promise<Response>): Promise<Response
 const paramsOf = (t: { provider?: string; model?: string }) => { try { return modelParams(t.provider, t.model); } catch { return undefined; } };
 
 /** kind: "vendor" hãng trả mã lỗi; "net" đường truyền tới hãng bị rớt; "refused" bộ lọc an toàn của hãng từ chối;
- *  "empty" model trả lời rỗng. detail: chữ thô để xem ở phần chi tiết. wrote: đã có chữ hiện ra trước khi rớt. */
-export type ErrInfo = { kind?: "vendor" | "net" | "refused" | "empty"; detail?: string; wrote?: boolean };
+ *  "empty" model trả lời rỗng; "modelGone" hãng không còn model này. detail: chữ thô để xem ở phần
+ *  chi tiết. wrote: đã có chữ hiện ra trước khi rớt. */
+export type ErrInfo = { kind?: "vendor" | "net" | "refused" | "empty" | "modelGone"; detail?: string; wrote?: boolean };
 export class HttpErr extends Error {
   constructor(public status: number, m: string, public info: ErrInfo = {}) { super(m); }
 }
@@ -114,6 +115,8 @@ export const REFUSED = "Model này từ chối yêu cầu theo chính sách nộ
 // một khóa đang tốt. Trả 502 vì đây không phải lỗi khóa hay quyền của cả hãng.
 const refusal = (raw: string, status: number | null, detail: string) =>
   classify(raw, status) === "refusal" ? new HttpErr(502, REFUSED, { kind: "refused", detail }) : null;
+/** Hãng không còn model này. */
+export const MODEL_GONE_SAY = "Hãng không còn cung cấp model này. Hãy chọn model khác.";
 const HEAD: Record<number, string> = {
   401: "Khóa API bị từ chối (401): ", 403: "Khóa API bị từ chối (403): ",
   402: "Khóa API đã hết số dư, cần nạp thêm ở trang của nhà cung cấp (402): ",
@@ -132,6 +135,10 @@ async function fail(r: Response): Promise<never> {
   } catch { /* thân không phải JSON (trang lỗi của cổng trung gian): dùng nguyên chữ */ }
   const no = refusal(`${msg}\n${code}`, r.status, detail);
   if (no) throw no;
+  // Mã 404 còn có nghĩa là sai địa chỉ API: chỉ khi hãng nêu chính model mới là model đã gỡ. DeepSeek báo bằng mã 400.
+  if ((r.status === 404 || r.status === 400) && classify(`${code}: ${msg}`) === "model") {
+    throw new HttpErr(404, MODEL_GONE_SAY, { kind: "modelGone", detail });
+  }
   // Trang HTML hay JSON lạ không phải một câu: chỉ để ở phần chi tiết.
   const why = plain || !/^\s*[<{[]/.test(msg) ? msg : r.statusText || `HTTP ${r.status}`;
   throw new HttpErr(r.status, HEAD[r.status] ? HEAD[r.status] + why : msg, { kind: "vendor", detail });
