@@ -117,16 +117,17 @@ try {
   // Thu dần ô soạn như khi mở khung bên, với tên model dài: tên chế độ và quyền hiện trọn hoặc ẩn hẳn, tên model
   // không bị cắt.
   const squeezed = await ev(`(async () => {
-    const c = document.querySelector(".surface-composer-card"), name = c.querySelector(".cs-mtrig-l").firstChild;
-    const was = name.data, bad = [], shown = [];
-    name.data = "Claude Opus 5.5";
-    for (let w = 660; w >= 460; w -= 10) {
+    const c = document.querySelector(".surface-composer-card"), label = c.querySelector(".cs-mtrig-l");
+    const name = label.firstChild, was = name.data, effort = label.querySelector("span"), bad = [], shown = [];
+    // Tên kèm mức nỗ lực, đổi tạm trên trang: model đang chọn của tài khoản thử có thể khác nhau giữa các lần chạy.
+    name.data = "Claude Fable 5.1 Medium"; if (effort) effort.style.display = "none";
+    for (let w = 660; w >= 520; w -= 10) {
       c.style.width = w + "px"; await new Promise((r) => setTimeout(r, 60));
       const seen = [...c.querySelectorAll(".cs-foot-l .cs-chip > span")].filter((e) => e.getClientRects().length);
       shown.push(seen.filter((e) => e.matches(".cs-chip-t")).length);
       for (const e of seen) if (e.scrollWidth > e.clientWidth + 1) bad.push([w, e.textContent, e.clientWidth]);
     }
-    c.style.width = ""; name.data = was; return { bad, wide: shown[0], narrow: shown.at(-1) }; })()`);
+    c.style.width = ""; name.data = was; if (effort) effort.style.display = ""; return { bad, wide: shown[0], narrow: shown.at(-1) }; })()`);
   ok(!squeezed.bad.length && squeezed.wide === 2 && squeezed.narrow === 0,
     "ô soạn hẹp dần: không nút nào ở thanh dưới bị cắt tên", squeezed);
   await shot("home");

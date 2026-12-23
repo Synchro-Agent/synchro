@@ -267,7 +267,7 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
    không bao giờ cắt dở: ngưỡng là bề ngang vừa đủ cho cả ba tên. Không nút nào tràn sang nút bên cạnh. */
 .cs-foot-l{container:cs-foot / inline-size}
 .cs-foot-l>.cs-pop-anchor{flex:none}
-@container cs-foot (max-width:450px){
+@container cs-foot (max-width:480px){
   .cs-foot-l .cs-chip:has(>.cs-chip-t){padding:0 8px}
   .cs-foot-l .cs-chip>.cs-chip-t,.cs-foot-l .cs-chip>.cs-chip-t+svg{display:none}
 }
