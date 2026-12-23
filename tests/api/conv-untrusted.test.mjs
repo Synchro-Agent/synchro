@@ -53,7 +53,15 @@ const seeded = "untrusted: !!o.untrusted || convUntrusted(c.user.id, convId)";
 ok(seeds.length === 2 && seeds.every((l) => l.includes(seeded)),
   "cả hai chỗ dựng Exec khởi tạo untrusted từ cuộc trò chuyện", seeds.length);
 ok(/if \(r\.used\.untrusted\) \{ x\.untrusted = true; markConvUntrusted\(x\.uid, x\.conv\); \}/.test(src), "load_skill skill chưa kiểm chứng ghi dấu cho cuộc trò chuyện");
-ok(/const untrustedConnWrite = \(x: Exec, c: Call\) => !!x\.untrusted/.test(src) && /gateExtra: \(_name, input\) => x\.untrusted && browserTargetOf/.test(src), "hạ quyền connector / Chrome của người dùng đọc x.untrusted (gồm dấu từ lượt trước)");
+const { untrustedConnWrite } = (await loadTs(["chat/approvals"]))["chat/approvals"];
+const sess = (perm, writes = true) => ({ get: () => ({}), mutating: () => writes, perm: () => perm });
+const write = { name: "gmail__send", input: {} };
+ok(untrustedConnWrite({ untrusted: true, sess: sess("allow") }, write)
+  && untrustedConnWrite({ untrusted: true, sess: sess("chat") }, write), "có dấu: thao tác ghi đã cho phép sẵn vẫn hỏi lại");
+ok(!untrustedConnWrite({ untrusted: false, sess: sess("allow") }, write), "không có dấu: giữ quyền đã cho");
+ok(!untrustedConnWrite({ untrusted: true, sess: sess("allow", false) }, write), "có dấu nhưng chỉ đọc: không hỏi thêm");
+ok(/gateExtra: \(_name, input\) => \(?x\.untrusted && browserTargetOf/.test(src),
+  "có dấu: thao tác trên Chrome của người dùng hỏi trước");
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${pass}/${pass + fail} đạt`);

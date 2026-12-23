@@ -340,7 +340,10 @@ check("in PDF: canvas WebGL thành ảnh trong trang, không mất nền", (pdf3
 await media([{ name: "prefers-reduced-motion", value: "reduce" }]);
 await open(SHADER_DECK, { deck: true });
 await until(`!!document.querySelector(".sx-shader canvas[data-sx-gl]")`, 30000); await sleep(1500);
-const r1 = await ev(glPx); await sleep(900); const r2 = await ev(glPx);
+// Khung đầu có thể vẽ lại một lần khi canvas nhận cỡ thật: chờ hình yên rồi mới so. Nền còn chạy thì không bao giờ yên.
+let r1 = await ev(glPx), r2 = null;
+for (let i = 0; i < 8; i++) { await sleep(900); r2 = await ev(glPx); if (r1?.sig === r2?.sig) break; r1 = r2; }
+await sleep(900); r2 = await ev(glPx);
 check("giảm chuyển động: nền shader đứng yên (hai khung giống hệt)", r1 && r2 && r1.sig === r2.sig, JSON.stringify([r1?.sig?.slice(0, 40), r2?.sig?.slice(0, 40)]));
 await media();
 // Ảnh thu nhỏ của bản trình bày: không tải gói 3D, không tốn ngữ cảnh WebGL; lớp CSS vẫn hiện.
