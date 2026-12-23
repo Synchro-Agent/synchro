@@ -90,7 +90,12 @@ function menuKey(e: KeyboardEvent) {
   if (e.key === "Escape") {
     e.preventDefault(); e.stopImmediatePropagation();
     const back = box.querySelector<HTMLElement>(":scope > .cm-back");
-    if (back) { const up = box.parentElement?.closest<HTMLElement>(".menu"); back.click(); if (up) raf2(() => (itemsOf(up).find((x) => x.classList.contains("on")) ?? itemsOf(up)[0])?.focus()); return true; }
+    if (back) {
+      const up = box.parentElement?.closest<HTMLElement>(".menu"); back.click();
+      // Menu tự đưa tiêu điểm về đúng mục đã mở menu con thì giữ nguyên.
+      if (up) raf2(() => { if (!up.contains(active())) (itemsOf(up).find((x) => x.classList.contains("on")) ?? itemsOf(up)[0])?.focus(); });
+      return true;
+    }
     const root = menus.find((m) => m.el.contains(box)) ?? top, owner = menus.find((m) => m.opener) ?? root;
     closeMenus();
     // Menu mở bằng chuột: tiêu điểm vẫn về nút mở nhưng không vẽ vòng tiêu điểm (Esc là phím nên trình duyệt sẽ vẽ),
@@ -130,7 +135,12 @@ function menuKey(e: KeyboardEvent) {
     return true;
   }
   // Tab rời menu chỉ có các mục (không có ô nhập): đóng menu, tiêu điểm đi tiếp như thường.
-  if (e.key === "Tab" && known && !top.el.querySelector("input,textarea,select")) { closeMenus(); return false; }
+  // Có ô nhập (tìm skill) thì Tab đi giữa các mục, tới mép mới là rời menu.
+  if (e.key === "Tab" && known) {
+    const l = top.el.querySelector("input,textarea,select") ? focusables(top.el) : [];
+    if (!l.length || a === (e.shiftKey ? l[0] : l[l.length - 1])) closeMenus();
+    return false;
+  }
   return false;
 }
 

@@ -264,7 +264,6 @@ const STUDIO_OF: Record<TplKey, "docs" | "slides" | "design"> = { doc: "docs", s
 // Dưới 860px: thanh bên đóng sẵn, mở ra là bảng nổi đè lên chat kèm lớp phủ tối, chọn chat hoặc bấm lớp phủ thì đóng.
 // (Ngăn kéo điện thoại dưới 640px vẫn giữ nguyên — xem @media trong globals.css.)
 const NARROW = "(max-width: 860px)";
-// Menu + là tấm phủ ở đáy từ bề rộng này trở xuống. PLUS_ROOM: chỗ trống (px) đủ cho cả menu và menu con ngắn nhất.
 const NEED_VERIFY = "Xác minh email để dùng";
 // Tin chỉ có tệp, không có chữ.
 const FILES_ONLY = "Xem tệp đính kèm";
@@ -277,7 +276,9 @@ const STEER_WHY: Record<SteerWhy, string> = {
   skill: "Skill bạn chọn cần một lượt riêng: tin được gửi ngay khi câu trả lời này xong",
   file: "Chưa ghép được tệp vào việc đang làm: tin được gửi ngay khi câu trả lời này xong",
 };
-const SHEET = "(max-width: 640px)", PLUS_ROOM = 300;
+// Menu + là tấm phủ ở đáy khi màn hình hẹp, hoặc thấp tới mức không phía nào của khung soạn chứa đủ menu (điện thoại
+// nằm ngang). PLUS_ROOM: chỗ trống (px) đủ cho cả menu và menu con ngắn nhất.
+const SHEET = "(max-width: 640px), (max-height: 480px)", PLUS_ROOM = 300;
 const TPLS: { k: TplKey; name: string; label: string; ph: string; desc: string; sys: string }[] = [
   { k: "doc", name: "Tài liệu", label: "Synchro Docs", ph: "Tài liệu này nên nói về chủ đề gì?", desc: "Tài liệu mà nhóm của bạn đọc, bình luận và chỉnh sửa trực tiếp, trong khi Synchro giữ cho tài liệu luôn cập nhật.",
     sys: "Tôi tạo một tài liệu soạn thảo bằng công cụ Docs, gồm tiêu đề và nội dung các phần. Tài liệu này có thể xuất ra Word, PDF hoặc Markdown." },
@@ -620,6 +621,20 @@ const Composer = memo(function Composer(p: {
   };
   // Menu + → Kho kỹ năng / Connectors: menu con bên phải (điện thoại: thay chỗ menu chính, có nút quay lại).
   const [sub, setSub] = useState<null | "skills" | "conn" | "access" | "plugins">(null);
+  // Menu con mở ra trong tấm phủ thay cả nội dung tấm, đóng lại thì nó biến mất: mục đang có tiêu điểm mất theo và bàn
+  // phím rơi về đầu trang. Mở thì tiêu điểm vào dòng quay lại, quay lại thì về đúng mục đã mở nó.
+  const subWas = useRef(sub);
+  useEffect(() => {
+    const was = subWas.current;
+    subWas.current = sub;
+    const root = document.querySelector<HTMLElement>(".plus-menu"), at = document.activeElement;
+    if (!menu || was === sub || !root || (at !== document.body && at?.getClientRects().length)) return;
+    const fly = root.querySelector(":scope > .cm-fly");
+    const back = was === "access" ? fly?.querySelector<HTMLElement>(".menu-item[aria-haspopup]")
+      : sub ? place.sheet && fly?.querySelector<HTMLElement>(".cm-back")
+        : [...root.querySelectorAll<HTMLElement>(":scope > .menu-item[aria-haspopup=menu]")].at(was === "plugins" ? 0 : -1);
+    if (back) back.focus({ preventScroll: true });
+  }, [sub, menu, place.sheet]);
   // Synchro Desktop: mục của máy trong menu +, chip thư mục, lệnh gạch chéo của máy (ui/desktop/*).
   const dk = useDesk();
   useEffect(() => {

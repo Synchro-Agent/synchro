@@ -1079,6 +1079,11 @@ html body .plus-sheet .menu.cm-fly{position:static;width:auto;max-height:min(480
 html body .plus-sheet .cm-fly:is(::before,::after){display:none}
 html body .plus-sheet :is(.menu-item,.cm-tabs button,.cm-find){min-height:44px}
 .plus-sheet .kbd-hint{display:none}
+/* Điện thoại nằm ngang: tấm hẹp ở giữa, cao quá màn hình thì cuộn. */
+@media (max-height:480px){
+  html body .menu.plus-sheet{max-width:480px;margin-inline:auto;max-height:calc(100dvh - 16px);overflow-y:auto}
+  html body .plus-sheet .menu.cm-fly{max-height:calc(100dvh - 32px)}
+}
 /* Skill người dùng chọn cho tin nhắn: nhãn viên thuốc trong ô soạn và trên tin nhắn đã gửi. */
 .pick-chip{display:inline-flex;align-items:center;gap:6px;height:28px;max-width:240px;padding:0 4px 0 10px;border-radius:var(--r-pill);background:var(--ds-sunken);
   box-shadow:inset 0 0 0 1px var(--ds-line);font-size:var(--fs-label);font-weight:500;color:var(--ds-ink);flex:none}
@@ -1412,6 +1417,7 @@ html body .cm-find input{border:0;background:transparent;box-shadow:none;padding
 @media (max-width:640px){
 .cm-back{display:flex}
 }
+.plus-sheet .cm-back{display:flex}
 html body textarea.field:not(.auth-root *),html body .sy-settings textarea.field{border-radius:var(--r-card)}
 /* Chặn tận gốc: ô nhiều dòng không bao giờ mang bo viên thuốc. Đợt "một thang hình khối" (55dd84a6) đổi bán kính theo lớp (.sp-input, .field,
    .sy-input…) sang --r-pill vì ô một dòng; biến thể nhiều dòng của cùng lớp (.sp-input.ta: Mô tả bản nhạc, Mô tả âm thanh, Nội dung bài viết)
