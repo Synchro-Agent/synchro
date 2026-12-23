@@ -317,7 +317,8 @@ createRoot(document.getElementById("app")).render(<><Home boot={null} /><I18n />
     };
     t.load = async (hash = "") => {
       await P("Page.navigate", { url: `${S.base}/?${Math.random()}${hash}` });
-      if (!(await t.until(`!!document.querySelector(".composer textarea, textarea")`, 20_000))) {
+      // Mở thẳng Kho kỹ năng (#v=skills) thì trang không có khối soạn tin: chờ chính trang đó.
+      if (!(await t.until(`!!document.querySelector("textarea, .cz-page [role=tab]")`, 20_000))) {
         await t.shot("khong-mo-duoc");
         const seen = await t.ev("document.body.innerText").catch(() => "");
         throw new Error(`trang chat không mở được: ${errors.join(" | ")} ${seen}`.slice(0, 2000));

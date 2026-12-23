@@ -78,6 +78,14 @@ function closedCheck(m, tag, desk) {
 }
 
 const { cookie, uid } = await login(B);
+// Mục 5 đo một tên dài: bài thử tự có đoạn chat của mình, không trông vào dữ liệu bài khác để lại.
+const NOW = Date.now(), LONG_ID = String(NOW);
+const LONG = { id: NOW, title: "Kế hoạch ra mắt chuỗi cà phê mang đi ở ba thành phố lớn trong quý tới", msgs: [
+  { role: "user", text: "Lập kế hoạch", time: NOW, done: true }, { role: "ai", text: "Xong.", time: NOW + 1, done: true }] };
+const putChat = (item) => fetch(`${B}/api/chats`, { method: "PUT",
+  headers: { "content-type": "application/json", origin: B, cookie },
+  body: JSON.stringify({ items: [{ kind: "chat", id: LONG_ID, upd: Date.now(), ...item }] }) });
+await putChat({ data: JSON.stringify(LONG) });
 let t = null;
 try {
   t = await openChrome({ base: B, port: Number(process.env.CDP_PORT ?? 9391), name: "sideglass", shots: SHOTS });
@@ -384,6 +392,7 @@ try {
 } catch (e) {
   ok(false, "chạy hết bài thử", e.stack ?? String(e));
 } finally {
+  await putChat({ deleted: true });
   t?.close();
 }
 console.log(`\n${fail ? "✗" : "✓"} ${pass} đạt, ${fail} lỗi`);
