@@ -46,6 +46,8 @@ export const NAMES = {
   MacTerminal: "terminal", MacFolder: "folder-user",
   // Trang chủ Speech ở bảng bên (đích biến hình của Grid, như thẻ Trang chủ trong trang Speech); lệnh gạch chéo.
   Home: "house-simple", Slash: "slash-key",
+  // Khung máy giả lập của Synchro Desktop: xoay máy, chọn máy, quay màn hình.
+  Rotate: "device-rotate", Phone: "device-mobile", Tablet: "device-tablet", Record: "record",
 };
 
 // Hình Phosphor không có: vẽ cùng kiểu (đường viền dày 16 đơn vị trên lưới 256, đầu tròn) để đứng cạnh các icon khác.
