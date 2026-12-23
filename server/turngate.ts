@@ -4,6 +4,7 @@ import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 import fs from "node:fs";
 import os from "node:os";
+import { devFlag } from "./devflags";
 
 export type Lane = "run" | "quick" | "code";
 export type WaitWhy = "account" | "server";
@@ -12,7 +13,7 @@ type Waiter = { uid: string; lane: Lane; limit: number; total: number; bg?: bool
 type State = { busy: Map<string, number>; total: number; waiting: Waiter[]; timer: ReturnType<typeof setTimeout> | null; peak: number; waited: number; refused: number };
 
 // Dev-mock chạy nhiều bộ kiểm thử song song trên cùng tài khoản: nới như limit() ở authstore.
-const RELAX = process.env.SYNCHRO_RELAX_LIMITS === "1" ? 50 : 1;
+const RELAX = devFlag("SYNCHRO_RELAX_LIMITS") ? 50 : 1;
 const num = (k: string, d: number) => { const v = Number(process.env[k]); return Number.isFinite(v) && v > 0 ? v : d; };
 /** Số lượt chạy cùng lúc của một tài khoản. */
 export const accountLimit = () => num("SYNCHRO_TURNS_PER_ACCOUNT", 4) * RELAX;

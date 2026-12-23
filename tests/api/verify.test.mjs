@@ -139,17 +139,10 @@ try {
   await admin("PATCH", "/api/admin/settings", { verifyGate: false });
 }
 
-console.log("6. Thư lỗi hiện cho quản trị viên");
-const bounced = `nguoi-${tag}@bounce.synchro.test`;
-r = await client()("POST", "/api/auth/signup", { email: bounced, password: "Member-pass-123", profile: prof });
-ok(r.s === 200, "đăng ký bằng địa chỉ thư sẽ bị từ chối", r);
-await sleep(500);
+// Thư bị máy chủ thư từ chối: tests/api/mail-fail.test.mjs (máy chủ SMTP thật trên máy này).
+console.log("6. Trang sức khỏe và gửi thử");
 let h = await admin("GET", "/api/admin/health");
-ok(h.s === 200 && h.j?.mail?.failed24 >= 1, "trang sức khỏe đếm thư lỗi", h.j?.mail);
-ok(h.j?.mail?.failures?.some((f) => /bounce\.synchro\.test/.test(f.detail) && !f.detail.includes(`nguoi-${tag}`)), "chỉ ghi tên miền người nhận", h.j?.mail?.failures);
-ok(Array.isArray(h.j?.problems) && h.j.problems.some((p) => p.code === "mail_failing" || p.code === "watchdog_off"), "có danh sách việc cần xử lý", h.j?.problems);
-const log = await admin("GET", "/api/admin");
-ok(log.j?.audit?.some((l) => l.action === "mail_failed" && l.target_email === bounced), "nhật ký bảo mật có dòng thư lỗi", log.j?.audit?.slice(0, 5));
+ok(Array.isArray(h.j?.problems) && h.j.problems.some((p) => p.code === "watchdog_off"), "có danh sách việc cần xử lý", h.j?.problems);
 r = await admin("POST", "/api/admin/health", { action: "mail_test", lang: "vi" });
 ok(r.s === 200 && r.j?.ok === true && r.j.to === "admin@synchro.test", "gửi thử tới chính quản trị viên, chờ kết quả", r.j);
 await sleep(200);

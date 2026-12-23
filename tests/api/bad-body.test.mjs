@@ -30,7 +30,7 @@ const ROUTES = [
   ["connectors"], ["connectors/composio"], ["tasks"], ["tasks/plan"], ["autopilot"], ["autopilot/proposals"],
   ["memory"], ["memory/project"], ["brain/note"], ["brain/instructions"], ["brain/task"], ["brain/import"],
   ["brain/distill"], ["skills/[name]", "PATCH", { name: "x" }], ["skills/import"], ["skill-scan"],
-  ["plugins"], ["plugins/catalog"], ["plugins/studio"], ["apps"], ["apps/data"], ["caps"], ["feedback"],
+  ["plugins"], ["plugins/catalog"], ["plugins/studio"], ["apps"], ["apps/data"], ["feedback"],
   ["scrape"], ["voice/brief"], ["client-error"],
   ["engines/[cli]/use-api", "POST", { cli: "claude" }], ["engines/[cli]/login/start", "POST", { cli: "claude" }],
   ["engines/[cli]/login/code", "POST", { cli: "claude" }], ["speech/[...op]", "POST", { op: ["items", "names"] }],

@@ -6,7 +6,7 @@ export { AuthError } from "./auth/errors";
 export type { UserRow, SessionRow } from "./auth/types";
 export { DATA_DIR, db, stmt, stmtCacheSize, healAdminEmails, needDisk } from "./db/db";
 export { getSetting, setSetting, signupOpen, audit } from "./db/settings";
-export { limit } from "./ratelimit";
+export { limit, limitKept } from "./ratelimit";
 export { hashPassword, checkPassword, normEmail } from "./auth/passwords";
 export { bodyOf, clientIp, appUrl, allowedOriginHosts, sameOrigin, readCookie, cookie, handle, withCookies } from "./auth/request";
 export { sameOriginOrDesktop } from "./auth/request";

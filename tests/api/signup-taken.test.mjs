@@ -3,11 +3,11 @@
 // theo ngôn ngữ người gửi). Email mới: tạo tài khoản chưa xác minh, gửi thư xác minh; trước khi bấm thư, đăng nhập bằng mật khẩu vừa đặt trả
 // lời y như sai mật khẩu, nên "đăng ký rồi đăng nhập thử" không dò được email nào đã đăng ký. Email dành riêng cho quản trị viên trả lời y hệt.
 // Tự chạy được, không cần dev:mock (thư ghi ra tệp qua MAIL_CAPTURE_DIR).
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { loadTs } from "../lib/ts.mjs";
-import { readAuthStore } from "../lib/srcroots.mjs";
 
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(typeof x === "string" ? x : JSON.stringify(x)).slice(0, 500)); };
@@ -96,8 +96,16 @@ try {
     ok((await login("tat-xm@taken.test", "Mat-khau-moi-456")).s === 200, "yêu cầu xác minh tắt: đăng nhập ngay được, không ai bị kẹt ngoài");
   } finally { AS.setVerifyGate(true); }
   // Giới hạn chỉ riêng đường "email đã có" sẽ thành dấu hiệu dò (429 chỉ với email đã đăng ký): chỉ còn giới hạn chung theo IP.
-  const src = readAuthStore();
-  ok(!/limit\("signup-taken:"/.test(src) && /limit\("signup:" \+ ip/.test(src), "không có giới hạn riêng cho email đã có tài khoản, giới hạn chung theo IP còn nguyên");
+  // Dùng hết hạn mức thư báo trùng của email này và hạn mức đăng ký của một địa chỉ IP.
+  const full = (key) => AS.db().prepare("INSERT OR REPLACE INTO rate_limits (key, n, until) VALUES (?, 100000, ?)")
+    .run(crypto.createHash("sha256").update(key).digest("hex"), Date.now() + 3600_000);
+  full("signup-taken-mail:co-roi@taken.test");
+  const spent = await signup("co-roi@taken.test");
+  ok(spent.s === 200 && spent.j.pending === true, "email đã có tài khoản: hết lượt gửi thư vẫn trả lời y như email mới", spent);
+  for (const [email, next] of [["co-roi@taken.test", ipN + 1], ["moi-tinh@taken.test", ipN + 2]]) {
+    full(`signup:6.6.6.${next}`);
+    ok((await signup(email)).s === 429, `giới hạn chung theo IP áp cho cả hai đường (${email})`);
+  }
 
   console.log("5. Phim giới thiệu: lần đăng nhập đầu, dù đăng ký từ hôm trước");
   // Mở thư xác minh hôm sau rồi mới đăng nhập: tài khoản đã hơn 24 giờ, chưa từng đăng nhập, chưa xem phim.

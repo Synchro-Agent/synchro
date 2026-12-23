@@ -1,5 +1,5 @@
 import {
-  audit, AuthError, bodyOf, clearMfaCookie, clientIp, createSession, handle, limit, mfaTicketUser, publicUser,
+  audit, AuthError, bodyOf, clearMfaCookie, clientIp, createSession, handle, limitKept, mfaTicketUser, publicUser,
   requireUser, sameOrigin, stepUp, withCookies,
 } from "../../../../server/authstore";
 import { confirmMfa, disableMfa, mfaStatus, startMfa, verifyMfa } from "../../../../server/mfa";
@@ -14,7 +14,7 @@ export const POST = handle(async (req) => {
   sameOrigin(req);
   const b = (await bodyOf(req)) as { op?: unknown; code?: unknown; password?: unknown };
   if (b.op === "verify") {
-    limit("mfa-ip:" + clientIp(req), 30, 15 * 60_000);
+    limitKept("mfa-ip:" + clientIp(req), 30, 15 * 60_000);
     const t = mfaTicketUser(req);
     if (!t) throw new AuthError("Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.", 401);
     if (!verifyMfa(t.user.id, b.code)) { audit("login_failed", { target: t.user, ip: clientIp(req), detail: "mfa" }); throw new AuthError("Mã không đúng. Hãy nhập mã đang hiện trong ứng dụng.", 400); }

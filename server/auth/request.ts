@@ -7,7 +7,12 @@ import { timed } from "../servertiming";
 
 // ---- request ----
 export const sha256 = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
-export const clientIp = (req: Request) => ((req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? "").trim() || "local").slice(0, 64);
+// Địa chỉ của người gọi, khóa của mọi giới hạn chống dò mật khẩu. X-Real-IP do nginx của máy chủ đặt. Thiếu nó thì lấy
+// mục CUỐI của X-Forwarded-For: mục đó nginx tự nối vào, các mục đứng trước do người gọi gửi lên và khai gì cũng được.
+export const clientIp = (req: Request) => {
+  const ip = req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",").pop() ?? "";
+  return (ip.trim() || "local").slice(0, 64);
+};
 const host = (req: Request) => req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? new URL(req.url).host;
 const isHttps = (req: Request) => (req.headers.get("x-forwarded-proto") ?? new URL(req.url).protocol.replace(":", "")) === "https";
 

@@ -32,3 +32,5 @@ Một tệp mà mọi thứ nó khai đã có sẵn thì bộ chạy chỉ ghi `
 - `008_code_usage_timing.columns.json`: thời gian của từng lời gọi model trong `code_usage` (`ms`: từ lúc gửi tới lúc có
   đủ câu trả lời; `ttft`: tới chữ đầu tiên khi lời gọi chạy dạng luồng). NULL là không đo được (bản ghi cũ, gói đăng
   nhập). Prism tính tốc độ sinh (token/giây) từ hai số này như từ thời gian chủ nhà gốc báo.
+- `009_rate_limits.sql`: số lần thử đăng nhập, đăng ký, đặt lại mật khẩu (`rate_limits`), dùng chung giữa hai tiến trình
+  lúc đổi bản và còn nguyên sau khi khởi động lại. Khóa được băm, dòng hết hạn tự xóa.
