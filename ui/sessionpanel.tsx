@@ -13,6 +13,7 @@ import { FILE_KIND, fileKind } from "./fileicon";
 import { fileLabel, type Product } from "./filepreview";
 import { OrchestraCard } from "./orchestra";
 import { useOrchFlows, type OrchFlow } from "./orchflows";
+import { maxW } from "./breakpoints";
 import type { Chat } from "./store";
 import { PlanCard, WorkStatus, stepsOf } from "./worklog";
 import { ART_LABEL } from "../shared/artifacts";
@@ -33,15 +34,33 @@ export function SessionPanel(p: Props) {
   // xong (menu trả tiêu điểm về nút của nó).
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (!window.matchMedia("(max-width: 760px)").matches) return;
+    if (!window.matchMedia(maxW("drawer")).matches) return;
     const t = setTimeout(() => ref.current?.focus({ preventScroll: true }), 160);
     return () => clearTimeout(t);
   }, [p.kind]);
+  useEffect(() => coverPage(ref.current!), []);
+  const close = () => {
+    p.onClose();
+    if (!window.matchMedia(maxW("drawer")).matches) return;
+    // Trả tiêu điểm về nút đã mở khung (hàng trên hẹp thì nó nằm trong menu Tùy chọn), sau khi trang bên dưới mở lại.
+    setTimeout(() => {
+      const at = ["more", p.kind === "tasks" ? "tasks" : "chat-files"]
+        .map((id) => document.querySelector<HTMLElement>(`.workbar [data-wb="${id}"]`));
+      (at[1]?.getClientRects().length ? at[1] : at[0])?.focus({ preventScroll: true });
+    }, 60);
+  };
+  // Esc đóng khung phủ kín màn hình; hộp thoại, menu mở bên trên thì tự nhận Esc trước.
+  const onKey = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== "Escape" || e.defaultPrevented || !e.currentTarget.contains(e.target as Node)) return;
+    if (!window.matchMedia(maxW("drawer")).matches) return;
+    e.preventDefault();
+    close();
+  };
   return (
-    <aside ref={ref} tabIndex={-1} className="art-panel ses-panel" aria-label={title} data-notr>
+    <aside ref={ref} tabIndex={-1} className="art-panel ses-panel" aria-label={title} data-notr onKeyDown={onKey}>
       <header className="ses-head">
         <b>{title}</b>
-        <button type="button" className="icon-btn" onClick={p.onClose} aria-label={tr("Đóng")} data-tip={tr("Đóng")}>
+        <button type="button" className="icon-btn" onClick={close} aria-label={tr("Đóng")} data-tip={tr("Đóng")}>
           <I.X size={16} />
         </button>
       </header>
@@ -50,6 +69,34 @@ export function SessionPanel(p: Props) {
       </div>
     </aside>
   );
+}
+
+/**
+ * Khung phủ kín màn hình: phần trang bên dưới ngừng nhận tiêu điểm (Tab, trình đọc màn hình) cho tới khi khung đóng hoặc
+ * cửa sổ rộng ra. Chừa thông báo và hộp thoại, chúng nằm trên khung; thanh bên tự khóa khi đóng (ui/home.tsx).
+ */
+function coverPage(panel: HTMLElement) {
+  const mq = window.matchMedia(maxW("drawer"));
+  let off: HTMLElement[] = [];
+  const sync = () => {
+    for (const e of off) e.inert = false;
+    off = [];
+    if (!mq.matches) return;
+    for (let n = panel; n.parentElement && n !== document.body; n = n.parentElement) {
+      for (const s of Array.from(n.parentElement.children)) {
+        if (s === n || !(s instanceof HTMLElement) || s.inert) continue;
+        if (s.matches(".sidebar,.toast,.overlay,[role=status],[aria-live]")) continue;
+        s.inert = true;
+        off.push(s);
+      }
+    }
+  };
+  sync();
+  mq.addEventListener("change", sync);
+  return () => {
+    mq.removeEventListener("change", sync);
+    for (const e of off) e.inert = false;
+  };
 }
 
 const Empty = ({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) => (

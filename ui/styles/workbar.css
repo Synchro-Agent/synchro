@@ -41,5 +41,18 @@ html body .workbar:is(.fold-1,.fold-2) .share-btn,html body .workbar.fold-2 .wb-
   .workbar .menu-item.wb-over{display:flex}
   .workbar hr.wb-over{display:block}
 }
+/* Có việc đang chạy: chấm ở nút Danh sách việc; nút đó vào menu thì chấm ở nút Tùy chọn và ở dòng của nó trong menu. */
+.wb-more .brw-dot{display:none}
+.workbar.fold-2 .wb-more .brw-dot{display:block}
+.workbar .wb-live{flex:none;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+/* Hàng đã phải gom nút: thẻ của đoạn chat còn một chip gọn, chỗ còn lại cho tên. */
+.topbar:has(.workbar:is(.fold-1,.fold-2)) .tb-tags{flex:none}
+.topbar:has(.workbar:is(.fold-1,.fold-2)) .tag-chip.full{display:none}
+.topbar:has(.workbar:is(.fold-1,.fold-2)) .tag-chip.compact{display:inline-flex}
+@media (max-width:600px){
+  .workbar .wb-more .brw-dot{display:block}
+  /* Dòng của menu trên màn hẹp luôn đủ cỡ ngón tay, kể cả khi máy có chuột (máy tính bảng lai). */
+  html body .workbar .wb-menu .menu-item{min-height:44px}
+}
 /* Danh sách việc / Tệp (ui/sessionpanel.tsx): khung bên hẹp hơn khung xem trước. */
 .main.has-list{--art-w:360px}

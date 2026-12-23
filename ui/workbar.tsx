@@ -114,6 +114,8 @@ export const PAGE_ITEMS: WorkItem[] = [
     name: () => tr("Tùy chọn đoạn chat"),
     available: (e) => !!e.page.more,
     active: (e) => !!e.page.more?.open,
+    // Hàng hẹp: Danh sách việc nằm trong menu này nên chấm "đang có việc chạy" chuyển sang đây (workbar.css).
+    dot: (e) => !!e.page.tasks?.on,
     menu: (e) => e.page.more?.menu,
     run: (e) => e.page.more?.toggle(),
   },
@@ -157,8 +159,9 @@ function useMacKit(d: SynchroDesktopWebApi | null): MacKit | null {
   return kit;
 }
 
-// Bề rộng một nút icon và một viên chữ kể cả khoảng cách; phần chừa cho tên đoạn chat bên trái.
-const ICON_W = 40, TEXT_W = 90, TITLE_W = 110;
+// Bề rộng một nút icon và một viên chữ kể cả khoảng cách; phần chừa cho tên đoạn chat bên trái: nút mở thanh bên (40),
+// lề và mũi tên của tên (43), còn chừng 110px chữ để phân biệt được đoạn chat này với đoạn chat khác.
+const ICON_W = 40, TEXT_W = 90, TITLE_W = 200;
 
 /**
  * Thanh trên chung hẹp (khung bên đang mở, app có thêm nút của máy Mac): 1 là Chia sẻ vào menu Tùy chọn, 2 là cả Danh

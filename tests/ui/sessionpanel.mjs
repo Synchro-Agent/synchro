@@ -56,6 +56,7 @@ const LAYOUT = `(() => {
     wide: document.documentElement.scrollWidth > innerWidth, box,
     cut: p ? [...p.querySelectorAll(".ses-row")].filter((e) => r(e).r > box.r + 1).length : 0 };
 })()`;
+const VI = /[àáâãèéêìíòóôõùúýăđĩũơưạ-ỹ]/i;
 const clean = (m) => !m.hits.length && !m.out.length && !m.over && !m.wide && !m.cut;
 
 try {
@@ -77,6 +78,23 @@ try {
   r.step("plan", plan("completed", "in_progress"));
   r.step("orch", orch("work", ["done", "run"]));
   ok(await t.until(`!!${wb("tasks")}.querySelector(".brw-dot")`), "đang chia việc: chấm trên nút Danh sách việc");
+  // Hàng trên điện thoại không còn nút Danh sách việc: chấm chuyển sang nút Tùy chọn và dòng của nó trong menu.
+  const dot = seen(`${wb("more")}.querySelector(".brw-dot")`);
+  ok(!(await t.ev(dot)), "1440px: chấm chỉ ở nút Danh sách việc");
+  await size(390, 844);
+  await sleep(300);
+  ok(await t.ev(dot), "390px: chấm ở nút Tùy chọn");
+  await t.click(wb("more"));
+  await sleep(250);
+  ok(await t.ev(seen(`${row(".wb-menu .menu-item", "Danh sách việc")}?.querySelector(".wb-live")`)),
+    "390px: và ở dòng Danh sách việc trong menu");
+  const low = await t.ev(`Math.min(...[...document.querySelectorAll(".wb-menu .menu-item")]
+    .map((e) => e.getBoundingClientRect().height).filter((h) => h > 0))`);
+  ok(low >= 44, "390px: dòng nào của menu cũng cao từ 44px", low);
+  await t.shot("390-dang-chay-more");
+  await t.key("Escape", 27);
+  await size(1440, 900);
+  await sleep(300);
   await t.click(wb("tasks"));
   ok(await t.until(seen(`document.querySelector(".ses-panel .orc.live")`)), "khung có thẻ nhóm đang chạy của lượt này");
   ok(await t.ev(`document.querySelectorAll(".ses-panel .wl-pi").length === 2`), "và danh sách bước của lượt");
@@ -171,14 +189,37 @@ try {
         ok(clean(m), `${tag}: không chồng, không tràn`, m);
         if (w <= 600) {
           ok(await t.ev(`!!document.activeElement?.closest(".ses-panel")`), `${tag}: tiêu điểm nằm trong khung`);
+          // Trang bên dưới khung kín: Tab đi hết một vòng cũng không rơi vào nút đang bị che.
+          const under = [];
+          for (let i = 0; i < 14; i++) {
+            await t.key("Tab", 9);
+            const at = await t.ev(`(() => { const a = document.activeElement;
+              return a === document.body || a.closest(".ses-panel") ? "" : a.outerHTML.slice(0, 90); })()`);
+            if (at) under.push(at);
+          }
+          ok(!under.length, `${tag}: Tab không ra phần trang bị che`, under);
+        } else if (w === 768) {
+          // Tên đoạn chat phải đọc được: hàng hẹp thì nút nhường chỗ, không phải tên.
+          const wide = await t.ev(`document.querySelector(".topbar .sel-t").getBoundingClientRect().width`);
+          ok(wide >= 90, `${tag}: tên đoạn chat còn đủ chỗ`, wide);
         }
         if (id === "tasks") {
           ok(await t.ev(seen(`document.querySelector('.ses-panel [data-flow="g1"] .ses-dot.run')`)),
             `${tag}: có dòng của nhóm đang chạy`);
         }
         await t.shot(`${w}-${theme}-${id}`);
-        await t.click(`document.querySelector('.ses-panel button[aria-label="Đóng"]')`);
-        await sleep(200);
+        if (w > 600) await t.click(`document.querySelector('.ses-panel button[aria-label="Đóng"]')`);
+        else {
+          await t.ev(`document.querySelector(".ses-panel").focus(); 1`);
+          await t.key("Escape", 27);
+        }
+        await sleep(250);
+        if (w <= 600) {
+          ok((await panels()).length === 0, `${tag}: Esc đóng khung`);
+          ok(await t.ev(`document.activeElement === ${wb("more")}`), `${tag}: tiêu điểm về nút Tùy chọn`);
+          ok(!(await t.ev(`!!document.querySelector(".thread, .dock").closest("[inert]")`)),
+            `${tag}: trang bên dưới dùng lại được`);
+        }
       }
     }
   }
@@ -201,7 +242,27 @@ try {
   await t.key("Escape", 27);
   await t.click(`document.querySelector('.ses-panel button[aria-label="Đóng"]')`);
 
+  // Menu nằm trong thanh công cụ (data-notr), bộ dịch của trang bỏ qua: từng nhãn phải tự dịch.
+  await t.P("Page.addScriptToEvaluateOnNewDocument", { source: `localStorage.setItem("p:uilang", '"en"')` });
+  S.lang = "en";
+  for (const [w, h, all] of [[1440, 900, 5], [390, 844, 8]]) {
+    await size(w, h);
+    await t.reload();
+    await t.until(seen(wb("more")));
+    await sleep(500);
+    await t.click(wb("more"));
+    ok(await t.until(`${items}.includes("Rename")`), `${w}px tiếng Anh: menu đã dịch`, await t.ev(items));
+    const en = await t.ev(items);
+    ok(en.length >= all && !en.some((x) => VI.test(x)), `${w}px tiếng Anh: không mục nào còn chữ Việt`, en);
+    await t.shot(`en-${w}-more`);
+    await t.key("Escape", 27);
+  }
+  S.lang = "vi";
+  await t.P("Page.addScriptToEvaluateOnNewDocument", { source: `localStorage.setItem("p:uilang", '"vi"')` });
+
   await size(1440, 900);
+  await t.reload();
+  await t.until(seen(wb("tasks")));
   await t.click(wb("tasks"));
   await t.click(`document.querySelector('.ses-panel [data-flow="g1"]')`);
   ok(await t.until(`location.hash === "#v=autopilot"`), "bấm nhóm của Autopilot: mở trang Autopilot");

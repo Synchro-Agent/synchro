@@ -2878,7 +2878,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   };
   const tagsAll = useTagsAll();
   // Menu của đoạn chat: cùng các mục ở tên trên thanh trên và ở nút Tùy chọn của thanh công cụ. Ở nút Tùy chọn có thêm
-  // các nút mà màn hẹp không đủ chỗ (.wb-over, workbar.css chỉ hiện khi nút tương ứng đang ẩn).
+  // các nút mà màn hẹp không đủ chỗ (.wb-over, workbar.css chỉ hiện khi nút tương ứng đang ẩn). Thanh công cụ nằm ngoài
+  // bộ dịch của trang (data-notr) nên từng nhãn dịch bằng tr().
   const chatMenuOf = (at: "title" | "more", c: ChatMeta) => {
     const go = (f: () => void) => () => { setTitleMenu(false); f(); };
     return (
@@ -2888,25 +2889,26 @@ export default function Home({ boot }: { boot?: BootData | null }) {
           onBack={() => setPickTag(false)} /> : <>
           {at === "more" && <>
             <button className="menu-item wb-over" onClick={go(() => togglePanel(c.id, "tasks"))}>
-              <I.ListChecks />Danh sách việc</button>
+              <I.ListChecks />{tr("Danh sách việc")}{tasksOn && <span className="sc wb-live" aria-hidden />}</button>
             <button className="menu-item wb-over" onClick={go(() => togglePanel(c.id, "files"))}>
-              <I.Folder />Tệp trong đoạn chat</button>
+              <I.Folder />{tr("Tệp trong đoạn chat")}</button>
             {prodN > 0 && <button className="menu-item wb-over wb-over-prod" onClick={go(openLastProduct)}>
-              <I.Eye />Sản phẩm<span className="sc">{prodN}</span></button>}
+              <I.Eye />{tr("Sản phẩm")}<span className="sc">{prodN}</span></button>}
             <button className="menu-item wb-over wb-over-share" onClick={go(() => setModal("share"))}>
-              <I.Icon name="Connect" />Chia sẻ</button>
+              <I.Icon name="Connect" />{tr("Chia sẻ")}</button>
             <hr className="wb-over wb-over-share" />
           </>}
           <button className="menu-item" onClick={go(() => togglePin(c.id))}>
-            <I.M icon={c.pinned ? "PinOff" : "Pin"} />{c.pinned ? "Bỏ ghim" : "Ghim"}</button>
+            <I.M icon={c.pinned ? "PinOff" : "Pin"} />{tr(c.pinned ? "Bỏ ghim" : "Ghim")}</button>
           <button className="menu-item" onClick={go(() => { setRenaming(c.id); setOpen(true); })}>
-            <I.Pencil />Đổi tên</button>
-          <button className="menu-item" onClick={() => setPickTag(true)}><I.Icon name="Tag" />Gắn thẻ{c.tags?.length
+            <I.Pencil />{tr("Đổi tên")}</button>
+          <button className="menu-item" onClick={() => setPickTag(true)}><I.Icon name="Tag" />{tr("Gắn thẻ")}{c.tags?.length
             ? <span className="sc tag-n">{c.tags.length}</span>
             : <span className="sc"><I.ChevronR size={16} /></span>}</button>
-          <button className="menu-item" onClick={go(() => autoTitle(c.id, true))}><I.Sparkle />Đặt tên tự động</button>
+          <button className="menu-item" onClick={go(() => autoTitle(c.id, true))}>
+            <I.Sparkle />{tr("Đặt tên tự động")}</button>
           <hr />
-          <button className="menu-item del" onClick={go(() => setDelId(c.id))}><I.Trash />Xóa</button>
+          <button className="menu-item del" onClick={go(() => setDelId(c.id))}><I.Trash />{tr("Xóa")}</button>
         </>}
       </Menu>
     );
