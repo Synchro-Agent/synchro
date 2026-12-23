@@ -14,7 +14,7 @@
 import "server-only";
 import { parseOrch, type OrchState } from "../shared/orchestra";
 import crypto from "node:crypto";
-import { can, db, getSetting, getUser, setSetting } from "./authstore";
+import { can, db, deniedMsg, getSetting, getUser, setSetting } from "./authstore";
 import { cancelRun, getRun, runEffects, startRun, type PublicRun } from "./runs";
 import { usableModels } from "./ai/anymodel";
 import { listRegistry, replacementOf, replacements } from "./modelreg";
@@ -78,7 +78,12 @@ export const cleanEngine = (x: unknown, cur: Engine = "chat"): Engine => (x === 
 /** Mã phiên workspace (số) riêng cho mỗi việc tự động chạy bằng Synchro Code, cố định giữa các lần chạy (repo, tệp giữ lại). */
 export const taskSid = (taskId: string) => "9" + String(parseInt(crypto.createHash("sha1").update(taskId).digest("hex").slice(0, 12), 16) % 1e14).padStart(14, "0");
 // Synchro Code cần quyền của quản trị viên.
-const codeOk = (uid: string, engine: Engine) => { if (engine === "code") { const u = getUser(uid); if (!u || !can(u, "code")) fail("Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Code, nên việc này chưa chạy bằng Synchro Code được.", 403); } };
+const NO_CODE = "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Code, "
+  + "nên việc này chưa chạy bằng Synchro Code được.";
+const codeOk = (uid: string, engine: Engine) => {
+  const u = engine === "code" ? getUser(uid) : null;
+  if (engine === "code" && (!u || !can(u, "code"))) fail(u ? deniedMsg(u, ["code"], NO_CODE) : NO_CODE, 403);
+};
 
 /** Trạng thái của lượt chạy như Autopilot hiện. Lượt người dùng bấm Dừng kết thúc ở "done" kèm cancelled (runs.ts): ghi
  *  riêng là "stopped", vì nó không phải kết quả của việc. */
@@ -330,7 +335,9 @@ function launchWith(r: TaskRow, o: LaunchOpts): string | null {
 }
 // Quản trị viên tắt "Your Chrome" cho tài khoản: không chờ Chrome, việc đặt dùng Chrome chạy bằng trình duyệt của Synchro.
 const chromeLocked = (uid: string) => { const u = getUser(uid); return !!u && !can(u, "chrome"); };
-const LOCKED_NOTE = "Quản trị viên chưa cho phép tài khoản này dùng Chrome của người dùng: làm bằng trình duyệt của Synchro.";
+const LOCKED_NOTE = "Tài khoản này chưa dùng được Chrome của người dùng: làm bằng trình duyệt của Synchro.";
+const NO_CHROME = "Quản trị viên chưa cho phép tài khoản của bạn dùng Chrome của bạn với Synchro. "
+  + "Đổi trình duyệt của việc này sang Tự chọn hoặc Trình duyệt của Synchro.";
 const chromeOn = async (uid: string) => !chromeLocked(uid) && (await extLive(uid).catch(() => ({ connected: false }))).connected;
 
 /** Người dùng đã tự chạy lại (nút "Chạy lại" / "Chạy ngay"): các lần lỗi trước của việc này không được bộ hẹn giờ tự chạy lại nữa,
@@ -343,7 +350,7 @@ export async function runNow(uid: string, id: string) {
   const r = getTask(uid, id);
   if (!r) return fail("Không tìm thấy việc tự động.", 404);
   const chrome = await chromeOn(uid);
-  if (r.browser === "user" && !chrome && chromeLocked(uid)) fail("Quản trị viên chưa cho phép tài khoản của bạn dùng Chrome của bạn với Synchro. Đổi trình duyệt của việc này sang Tự chọn hoặc Trình duyệt của Synchro.", 403);
+  if (r.browser === "user" && !chrome && chromeLocked(uid)) fail(deniedMsg(getUser(uid)!, ["chrome"], NO_CHROME), 403);
   if (r.browser === "user" && !chrome) fail("Việc này đặt chạy bằng Chrome của bạn nhưng Chrome chưa kết nối với Synchro. Mở Chrome có cài tiện ích Synchro rồi thử lại, hoặc đổi trình duyệt của việc thành Tự chọn.", 409);
   const run = await launch(r, { chrome });
   if (!run) return fail("Tài khoản không còn hoạt động.", 403);

@@ -334,8 +334,21 @@ export async function runBrowserTool(u: string, name: string, input: R, ctx?: Br
   if (ctx) { ctx.target = target; ctx.used = true; }
   const args = { ...input };
   delete args.browser;
-  if (target === "synchro" && ctx?.synchro === false) return { content: "Trình duyệt của Synchro chưa dùng được với tài khoản này (quản trị viên chưa bật Synchro Code và Cloud sandbox). Dùng Chrome của người dùng: browser=\"user\".", is_error: true, summary: "Trình duyệt của Synchro bị khóa" };
-  if (target === "user" && ctx?.user === false) return { content: `Quản trị viên chưa cho phép tài khoản này dùng Chrome của người dùng với Synchro.${ctx.synchro === false ? " Trình duyệt của Synchro cũng chưa dùng được: báo người dùng không thao tác trình duyệt được và nhờ quản trị viên." : " Dùng trình duyệt của Synchro: browser=\"synchro\"."}`, is_error: true, summary: "Chrome của bạn bị khóa" };
+  // Hai lý do như nhau với model: nó phải nói cả hai, để người chưa xác minh email không đi hỏi quản trị viên.
+  const why = "(quản trị viên chưa cho phép, hoặc tài khoản chưa xác minh email)";
+  if (target === "synchro" && ctx?.synchro === false) {
+    const content = `Trình duyệt của Synchro chưa dùng được với tài khoản này ${why}. `
+      + `Dùng Chrome của người dùng: browser="user".`;
+    return { content, is_error: true, summary: "Trình duyệt của Synchro bị khóa" };
+  }
+  if (target === "user" && ctx?.user === false) {
+    const next = ctx.synchro === false
+      ? "Trình duyệt của Synchro cũng chưa dùng được: báo người dùng không thao tác trình duyệt được, hãy xác minh "
+        + "email nếu chưa, hoặc nhờ quản trị viên."
+      : `Dùng trình duyệt của Synchro: browser="synchro".`;
+    const content = `Tài khoản này chưa dùng được Chrome của người dùng với Synchro ${why}. ${next}`;
+    return { content, is_error: true, summary: "Chrome của bạn bị khóa" };
+  }
   // Trình duyệt của Synchro (trên máy chủ, giữ cookie) không mở trang đăng nhập của bên thứ ba: chặn trước khi mở (signinguard.ts).
   if (target === "synchro") {
     for (const url of urlsOf(name, args)) {

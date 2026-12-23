@@ -11,7 +11,7 @@ import { AuthError } from "./errors";
 import { verifyPassword } from "./passwords";
 import { clientIp, cookie, readCookie, sha256 } from "./request";
 import type { SessionRow, UserRow } from "./types";
-import { can, getUser, isAdmin, ownerOnly, VERIFY_FIRST, verifyLocked } from "./users";
+import { can, deniedMsg, getUser, isAdmin, ownerOnly, VERIFY_FIRST } from "./users";
 
 // ---- phiên ----
 // ---- xác minh hai bước: mật khẩu hoặc Google đúng rồi mà tài khoản đã bật thì chưa tạo phiên, chỉ cấp vé 10 phút để nhập mã (mfa.ts). Vé ở bộ nhớ: khởi động lại thì đăng nhập lại. ----
@@ -152,7 +152,10 @@ export const sessionsOf = (userId: string) => stmt("SELECT * FROM sessions WHERE
 export function featureGate(req: Request, f: Feature) {
   const c = current(req);
   if (!c) return Response.json({ error: "Bạn cần đăng nhập." }, { status: 401 });
-  if (!can(c.user, f)) return verifyLocked(c.user) ? Response.json({ error: VERIFY_FIRST, verify: true }, { status: 403 }) : Response.json({ error: "Quản trị viên chưa cho phép tài khoản của bạn dùng tính năng này." }, { status: 403 });
+  if (!can(c.user, f)) {
+    const error = deniedMsg(c.user, [f], "Quản trị viên chưa cho phép tài khoản của bạn dùng tính năng này.");
+    return Response.json({ error, ...(error === VERIFY_FIRST ? { verify: true } : {}) }, { status: 403 });
+  }
   return null;
 }
 

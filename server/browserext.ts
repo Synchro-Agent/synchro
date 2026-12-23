@@ -3,7 +3,7 @@
 // (workspace/ext-relay.mjs: tiện ích nối WebSocket /ws-agent/ext, máy chủ này gửi lệnh qua HTTP /ext).
 import "server-only";
 import crypto from "node:crypto";
-import { AuthError, can, db, getUser } from "./authstore";
+import { AuthError, can, db, deniedMsg, getUser, type UserRow } from "./authstore";
 import { agent, wsConfigured } from "./workspace";
 
 // Bảng browser_devices, browser_pair_codes: db/migrations/001_baseline.sql (bộ chạy migration tạo khi mở cơ sở dữ liệu).
@@ -22,7 +22,8 @@ export const CODE_TTL = 10 * 60_000;
 
 export const extAllowed = () => wsConfigured();
 /** Quản trị viên tắt "Your Chrome" (Quyền truy cập) cho tài khoản này: không ghép nối, không kết nối, model không điều khiển Chrome của họ. */
-export const CHROME_LOCKED = "Quản trị viên chưa cho phép tài khoản của bạn dùng Chrome của bạn với Synchro.";
+export const chromeDenied = (u: UserRow) =>
+  deniedMsg(u, ["chrome"], "Quản trị viên chưa cho phép tài khoản của bạn dùng Chrome của bạn với Synchro.");
 export const devicesOf = (uid: string) => (init().prepare("SELECT * FROM browser_devices WHERE user_id = ? ORDER BY created_at").all(uid) as Row[]).map(pub);
 export const hasDevice = (uid: string) => !!init().prepare("SELECT 1 FROM browser_devices WHERE user_id = ? LIMIT 1").get(uid);
 
@@ -47,7 +48,7 @@ export function redeemPairCode(code: unknown, meta: { name?: unknown; browser?: 
   d.prepare("DELETE FROM browser_pair_codes WHERE code_hash = ?").run(sha(c));
   const user = getUser(row.user_id);
   if (!user || user.status !== "active") throw new AuthError("Tài khoản không còn dùng được.", 403);
-  if (!can(user, "chrome")) throw new AuthError(CHROME_LOCKED, 403);
+  if (!can(user, "chrome")) throw new AuthError(chromeDenied(user), 403);
   const first = !hasDevice(user.id);
   const id = crypto.randomBytes(12).toString("base64url");
   const token = "sxt_" + crypto.randomBytes(32).toString("base64url");

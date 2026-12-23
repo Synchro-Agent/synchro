@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { Readable } from "node:stream";
-import { audit, can, current, findByEmail, getUser, isAdmin, isOwner, limit, sameOrigin, VERIFY_FIRST, verifyLocked, type UserRow } from "../../../../server/authstore";
+import { audit, can, current, deniedMsg, findByEmail, getUser, isAdmin, isOwner, limit, sameOrigin, type UserRow } from "../../../../server/authstore";
 import {
   SpeechErr, addSpend, audioOf, checkBudget, deleteItem, effectsCatalog, el, elJson, getItem, itemFile, jsonBody, langName, library, listItems, mintRealtime, myVoices, need, plan, saveItem,
   audioSecOf, scribeToken, servedBy, sideRead, sideWrite, speechBudget, spender, spent, spentMeasured, spentToday, speechSharedOut, usageNow, updateItem, voiceOut, backfillVoiceOwners, defaultVoice, forgetVoiceOwner, isPrivateVoice, MAX_OWN_VOICES, ownedVoices, setVoiceOwner, voiceGen, voiceOpenTo, voiceOwner, VOICE_ORPHAN, VOICE_PURGE, VOICE_SHARED, type Feat, type Plan,
@@ -828,7 +828,10 @@ async function run(req: Request, ctx: Ctx, method: "GET" | "POST" | "DELETE") {
   const c = current(req);
   if (!c) return Response.json({ error: "Bạn cần đăng nhập." }, { status: 401 });
   if (method !== "GET") { try { sameOrigin(req); } catch { return Response.json({ error: "Yêu cầu không hợp lệ." }, { status: 403 }); } }
-  if (!can(c.user, "speech")) return Response.json({ error: verifyLocked(c.user) ? VERIFY_FIRST : "Quản trị viên chưa cho phép tài khoản của bạn dùng Speech." }, { status: 403 });
+  if (!can(c.user, "speech")) {
+    const error = deniedMsg(c.user, ["speech"], "Quản trị viên chưa cho phép tài khoản của bạn dùng Speech.");
+    return Response.json({ error }, { status: 403 });
+  }
   const { op } = await ctx.params;
   // Chạy mọi phương thức trong spender (giữ id người gọi) để ok()/credits luôn hiện hạn mức riêng của đúng người xem, kể cả GET và DELETE.
   try {

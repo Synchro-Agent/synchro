@@ -3,7 +3,7 @@ import "server-only";
 // (gói CLI, khóa API, đường nhanh, đổi model khi lỗi), khởi động sẵn (prewarmChat), chọn skill / studio / thư viện cho lượt (skillSet).
 import { enabledSkills, recordUse, type Skill } from "../skillstore";
 import { skillsPrompt, skillTools, type ToolRun } from "../skillruntime";
-import { can, canModel, limit, modelDeniedMsg, permsOf, type UserRow } from "../authstore";
+import { can, canModel, deniedMsg, limit, modelDeniedMsg, permsOf, type UserRow } from "../authstore";
 import { clampEffort, connPolicy, effortCap, isEffort, legacyModel } from "../../shared/catalog";
 import { catalog, mainModels, pickDefault, resolveModel } from "../providers";
 import { ConnectorSession, connectedApps, connectorsPrompt } from "../connectors";
@@ -808,7 +808,10 @@ async function chatTurn(
   // giọng nói nối tiếp; gói subscription lẫn khóa API. Lời gọi nội bộ (đặt tên, rút bộ nhớ…) và artifact không kèm.
   const system: string = useProfile(body) ? `${topRule(c.user.id)}\n\n${body.system || DEFAULT_SYSTEM}` : body.system;
   scope.feature = feature === "artifact" ? "artifact" : feature === "code" ? "code" : skills ? "chat" : "internal";
-  if (feature === "code" && !can(c.user, "code")) return Response.json({ error: "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Code." }, { status: 403 });
+  if (feature === "code" && !can(c.user, "code")) {
+    const error = deniedMsg(c.user, ["code"], "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Code.");
+    return Response.json({ error }, { status: 403 });
+  }
   const model = (typeof picked === "string" && picked ? legacyModel(picked) : null) || pickDefault(await catalog(), mainModels());
   if (model && skills) noteModel(model);
   // Model của gói subscription (Cài đặt → Providers): chạy CLI chính chủ bằng gói của chính người dùng, không qua khóa API.

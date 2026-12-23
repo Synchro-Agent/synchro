@@ -71,6 +71,10 @@ export function permsOf(u: UserRow): Perms {
   return { ...p, features };
 }
 export const can = (u: UserRow, f: Feature) => permsOf(u).features[f];
+/** Lời từ chối khi can() trả false: chỉ bảo xác minh email khi xác minh xong thì dùng được; phần quản trị viên đã tắt
+ *  thì nói đúng là quản trị viên, để người dùng không xác minh xong vẫn bị chặn. */
+export const deniedMsg = (u: UserRow, features: Feature[], byAdmin: string) =>
+  verifyLocked(u) && features.every((f) => basePerms(u).features[f]) ? VERIFY_FIRST : byAdmin;
 // Quyền dùng một model đi theo bản thay thế của nó (sổ model, server/modelreg.ts: model đã cũ hoặc bị hãng gỡ nhường chỗ cho bản mới nhất cùng dòng),
 // để người chỉ được dùng một model vẫn chat được khi hãng ra bản mới. Sổ model tự đăng ký hàm này khi nạp (không nhập vòng hai module).
 const viaReplacement = (allowed: string[], model: string) => ((globalThis as { __synchroModelAllow?: (a: string[], k: string) => boolean }).__synchroModelAllow?.(allowed, model) ?? false);

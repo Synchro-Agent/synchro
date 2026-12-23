@@ -5,7 +5,7 @@ import { getPrefs, patchSession, type TurnNode } from "../../../server/codestore
 import { liveCount, MAX_LIVE_RUNS } from "../../../server/runs/store-memory";
 import { RunService } from "../../../server/runs/service";
 import { turnsTotal, WAIT_NOTE } from "../../../server/runs/limits";
-import { sdir, wsAllowed } from "../../../server/workspace";
+import { sdir, wsAllowed, wsDenied } from "../../../server/workspace";
 import { acquire, withSlot } from "../../../server/turngate";
 import { withUsage } from "../../../server/usage";
 import { MAX_FILES_PER_MESSAGE } from "../../../shared/fileproc/types";
@@ -26,7 +26,7 @@ export const POST = timed(async (req: Request) => {
   const c = current(req);
   if (!c) return Response.json({ error: "Bạn cần đăng nhập." }, { status: 401 });
   try { sameOrigin(req); } catch { return Response.json({ error: "Yêu cầu không hợp lệ." }, { status: 403 }); }
-  if (!wsAllowed(c.user)) return Response.json({ error: "Quản trị viên chưa cho phép tài khoản của bạn dùng workspace (Cloud sandbox)." }, { status: 403 });
+  if (!wsAllowed(c.user)) return Response.json({ error: wsDenied(c.user) }, { status: 403 });
   try { limit("agent:" + c.user.id, 30, 10 * 60_000); } catch { return Response.json({ error: "Bạn gửi quá nhiều yêu cầu. Hãy thử lại sau ít phút." }, { status: 429 }); }
 
   const {
