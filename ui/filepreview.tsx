@@ -88,11 +88,13 @@ export function FilePanel({ file, onClose, expanded, setExpanded, say, switcher 
         {switcher}
         <div className="art-acts">
           <a className="btn fp-dl" href={url(file)} download={file.name} onClick={() => say(`${tr("Đã tải")} ${file.name}`)}><I.Download size={16} />{tr("Tải về")}</a>
-          <button className="icon-btn" onClick={() => setExpanded(!expanded)} aria-label={expanded ? "Thu nhỏ" : "Toàn màn hình"} data-tip={expanded ? "Thu nhỏ" : "Toàn màn hình"}>
+          <button className="icon-btn art-full-b" onClick={() => setExpanded(!expanded)}
+            aria-label={expanded ? "Thu nhỏ" : "Toàn màn hình"} data-tip={expanded ? "Thu nhỏ" : "Toàn màn hình"}>
             <I.M icon={expanded ? "Collapse" : "Expand"} size={16} />
           </button>
-          <button className="icon-btn" onClick={onClose} aria-label="Đóng" data-tip="Đóng"><I.X size={16} /></button>
         </div>
+        <button className="icon-btn art-x" onClick={onClose} aria-label="Đóng" data-tip="Đóng">
+          <I.X size={16} /></button>
       </header>
       <div className={`art-body fp-body fp-${mode}`}>
         {mode === "image" ? <div className="fp-img"><img src={url(file, true)} alt={file.name} /></div>

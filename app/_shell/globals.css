@@ -2337,7 +2337,9 @@ html body .scroll-down.gen{left:50%;translate:-50% 0;width:auto;padding:0 14px 0
 .art-tabs button.on{background:var(--card);color:var(--text);box-shadow:0 0 0 .5px var(--border-strong)}
 .art-tabs button:disabled{opacity:.45}
 .art-acts{display:flex;align-items:center;gap:2px;flex:none}
-.art-acts .icon-btn{width:30px;height:30px}
+.art-acts .icon-btn,.art-x{width:30px;height:30px}
+/* Đóng nằm ngoài nhóm nút: khung hẹp vẫn giữ nó ở góc trên phải; khung rộng thì cách nhóm 2px như giữa các nút. */
+.art-x{flex:none;margin-left:-8px}
 /* Chỗ giữ sẵn cho nút xuất bản / Tải về: không tạo hộp riêng (khe 2px giữa các nút như cũ); khi artifact chưa xong thì ẩn nhưng vẫn chiếm chỗ. */
 .art-slot{display:contents}
 .art-slot.wait{visibility:hidden}
@@ -2348,6 +2350,18 @@ html body .scroll-down.gen{left:50%;translate:-50% 0;width:auto;padding:0 14px 0
   .art-head::after,.sk-art-head::after{content:"";order:4;flex-basis:100%;height:0}
   .art-head .art-tabs,.sk-art-head .art-tabs{order:5;margin-right:auto}
   .art-head .art-acts,.sk-art-head .art-acts{order:6;margin-left:auto}
+  .art-x{margin:0}
+}
+/* Điện thoại: hàng một là tên, Xem trước / Mã và Đóng; hàng hai là các nút. Có nhiều phiên bản thì số phiên bản đứng
+   cạnh Xem trước / Mã ở hàng riêng, tên giữ cả hàng một. */
+@container (max-width:480px){
+  .art-head-ic,.sk-ic{display:none}
+  :is(.art-head,.sk-art-head):not(:has(.art-ver)) .art-tabs{order:0;margin:0}
+  .art-ver{order:5}
+  .art-head .art-acts,.sk-art-head .art-acts{flex:1 0 100%;justify-content:flex-end}
+  /* Khung tệp chỉ có Tải về: một hàng là đủ. */
+  .fp>header::after{content:none}
+  .fp>header .art-acts{order:0;flex:none;margin:0}
 }
 .art-body{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--card)}
 .art-frame{width:100%;height:100%;border:0;display:block;background:#fff}
@@ -2374,7 +2388,7 @@ html body .scroll-down.gen{left:50%;translate:-50% 0;width:auto;padding:0 14px 0
   .main.has-art .dock{right:0}
   .art-panel,.sk-art{position:fixed;inset:0;width:100%;z-index:var(--z-drawer);border-left:0}
   .art-head,.sk-art-head{padding-left:10px;gap:6px}
-  .art-head-t span{display:none}
+  .art-head-t span,.art-full-b{display:none}
 }
 
 /* ---------------------------------------------------------------- Artifact: trang Artifacts */
@@ -2817,27 +2831,9 @@ html body .menu.art-style-menu{--gl-fill:var(--card);background:var(--card);min-
 .pe-loc span{font-variant-numeric:tabular-nums}
 .art-code>div.hl{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .art-code>div.hl>span{color:var(--accent);font-weight:var(--fw-title)}
-/* Hội đồng phản biện: vạch màu theo mức độ ở các dòng có vấn đề, ghi chú ngay dưới dòng cuối của đoạn đó. */
-.art-code>div.cr{--cr:var(--accent);box-shadow:inset 3px 0 0 var(--cr);background:color-mix(in srgb,var(--cr) 7%,transparent)}
-.art-code>div.cr-high{--cr:#e5484d}.art-code>div.cr-medium{--cr:#e8930c}
-.art-code>.cr-note{--cr:var(--accent);margin:6px 16px 10px 56px;padding:10px 12px;border-radius:var(--r-plate);background:var(--card);box-shadow:inset 3px 0 0 var(--cr),0 0 0 .5px var(--border-strong);white-space:normal;font-family:var(--font-sans);font-size:var(--fs-2);line-height:1.5;color:var(--text)}
-.art-code>.cr-note.high{--cr:#e5484d}.art-code>.cr-note.medium{--cr:#e8930c}
-.cr-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-.cr-h em{flex:none;font-style:normal;font-size:var(--fs-1);font-weight:var(--font-weight-medium);padding:1px 7px;border-radius:99px;color:var(--cr);background:color-mix(in srgb,var(--cr) 13%,transparent)}
-.cr-h b{font-weight:var(--font-weight-semibold);min-width:0}
-.cr-by{margin-left:auto;font-size:var(--fs-1);color:var(--text-3)}
-.cr-note p{margin:4px 0 0;color:var(--text-2)}
-.cr-fix{margin:8px 0 0;padding:8px 10px;border-radius:var(--r-plate);background:color-mix(in srgb,#30a46c 9%,var(--bg));font:var(--fs-1)/1.55 var(--font-mono);white-space:pre-wrap;word-break:break-word;color:var(--text)}
+/* Phản biện: phần còn lại ở ui/styles/artpanel.css. */
 .cr-acts{display:flex;align-items:center;gap:12px;margin-top:8px}
 .cr-acts .btn{height:28px;font-size:var(--fs-label)}
-.cr-pill{flex:none;display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;margin-right:2px;border-radius:99px;border:0;font-family:inherit;font-size:var(--fs-1);color:var(--text-2);background:var(--hover);white-space:nowrap}
-.cr-pill.run .art-spin{width:11px;height:11px}
-.cr-pill.ok{color:#1c7a4a;background:color-mix(in srgb,#30a46c 11%,transparent)}
-[data-theme="dark"] .cr-pill.ok{color:var(--ds-ok)}
-.cr-pill.err{color:var(--text-2);cursor:pointer}
-.cr-pill.has{cursor:pointer;--cr:var(--accent);color:var(--cr);background:color-mix(in srgb,var(--cr) 12%,transparent)}
-.cr-pill.has.high{--cr:#e5484d}.cr-pill.has.medium{--cr:#c57a06}
-.cr-pill.has:hover{background:color-mix(in srgb,var(--cr) 18%,transparent)}
 .pe-in{display:flex;gap:8px}
 .pe-in input{flex:1;min-width:0;height:34px;border:.5px solid var(--border-strong);border-radius:var(--r-pill);padding:0 12px;font:inherit;font-size:var(--fs-chat);background:var(--bg);color:var(--text);outline:none}
 .pe-in input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}

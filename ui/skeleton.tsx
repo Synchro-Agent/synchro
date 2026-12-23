@@ -24,15 +24,19 @@ export function ThreadSkeleton() {
   return <>{user(0, 14)}{ai(1, [96, 88, 58])}{user(2, 9)}{ai(3, [94, 70])}</>;
 }
 
-/** Khung artifact / tệp đang tải phần mã của nó: cùng vị trí, bề rộng, thanh tiêu đề như khung thật (tên đã biết thì hiện luôn). */
+/** Khung artifact / tệp đang tải phần mã của nó: cùng vị trí, bề rộng, thanh tiêu đề như khung thật (tên đã biết thì
+ *  hiện luôn). acts: số nút kể cả Đóng (nằm ngoài nhóm); dưới 4 là khung tệp, chỉ có Tải về và phóng to. */
 export function ArtPanelSkeleton({ title, sub, tabs, expanded, acts = 4 }: { title?: string; sub?: string; tabs?: boolean; expanded?: boolean; acts?: number }) {
   return (
-    <aside className={`sk-art${expanded ? " full" : ""}`} role="status" aria-busy aria-label={title ?? tr("Đang mở")}>
+    <aside className={`sk-art${expanded ? " full" : ""}${acts < 4 ? " fp" : ""}`} role="status" aria-busy
+      aria-label={title ?? tr("Đang mở")}>
       <header className="sk-art-head">
         <span className="sk-blk sk-ic" />
         <div className="art-head-t">{title ? <b data-notr>{title}</b> : <b><SkText w={9} /></b>}<span>{sub ?? <SkText w={5} />}</span></div>
         {tabs && <div className="art-tabs" aria-hidden><span className="sk-tab"><SkText w={4} /></span><span className="sk-tab"><SkText w={2} /></span></div>}
-        <div className="art-acts" aria-hidden>{Array.from({ length: acts }, (_, i) => <span key={i} className="sk-blk sk-act" />)}</div>
+        <div className="art-acts" aria-hidden>
+          {Array.from({ length: acts - 1 }, (_, i) => <span key={i} className="sk-blk sk-act" />)}</div>
+        <span className="sk-blk sk-act art-x" />
       </header>
       <div className="art-body sk-art-body"><div className="sk-sheen" /></div>
     </aside>

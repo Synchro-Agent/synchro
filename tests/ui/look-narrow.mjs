@@ -1,0 +1,121 @@
+// Các thanh và khung ở khổ điện thoại 390px và 360px, cảm ứng (nút 44px), trên trang thật:
+// - Thanh trên artifact: Đóng cùng hàng với tên, không nút nào đứng một mình một hàng, không gì vượt mép.
+// - Thanh trên Synchro Code: đủ nút trong khung, tên phiên không nằm dưới nút.
+// - Trang Kỹ năng: nút Thêm cùng hàng với bộ chọn.
+// - Khung chi tiết thư viện: cuộn bên trong, tên và hàng nút đứng yên (cả ở máy tính).
+// Cần server giả lập (npm run dev:mock). Chạy tay: BASE=http://localhost:3600 node tests/ui/look-narrow.mjs
+import { login, openChrome, sleep } from "../lib/cdp.mjs";
+
+const BASE = process.env.BASE || "http://localhost:3200";
+let pass = 0, fail = 0;
+const ok = (c, n, x = "") => {
+  c ? pass++ : fail++;
+  console.log(c ? "  ✓" : "  ✗", n, c ? "" : JSON.stringify(x ?? null).slice(0, 700));
+};
+const { cookie, uid } = await login(BASE);
+const t = await openChrome({ base: BASE, port: 9764, name: "looknarrow", shots: process.env.SHOTS });
+// Khung của từng phần tử đang thấy: tên, trái, trên, phải, dưới.
+const boxes = (sel) => t.ev(`[...document.querySelectorAll(${JSON.stringify(sel)})].map((e) => {
+  const r = e.getBoundingClientRect(), n = e.getAttribute("aria-label") || e.textContent.trim() || e.className;
+  return { n: String(n).slice(0, 30), l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width };
+}).filter((b) => b.w > 0)`);
+// Gom theo hàng: hai phần tử cùng hàng khi tâm của chúng lệch nhau không quá 12px.
+const rows = (bs) => {
+  const out = [];
+  for (const b of [...bs].sort((x, y) => x.t + x.b - y.t - y.b)) {
+    const c = (b.t + b.b) / 2, row = out.at(-1);
+    if (row && Math.abs(row.c - c) <= 12) row.items.push(b); else out.push({ c, items: [b] });
+  }
+  return out.map((r) => r.items.map((b) => b.n));
+};
+const inside = (bs, w) => bs.every((b) => b.l >= 0 && b.r <= w + 0.5);
+const size = async (w, h = 844, mobile = true) => { await t.size(w, h, mobile); await sleep(500); };
+try {
+  await t.P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: BASE });
+  await t.size(390, 844, true);
+  await t.P("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await t.P("Page.navigate", { url: BASE });
+  await t.until(`!!document.querySelector(".composer textarea")`, 60000);
+  await t.ev(`(async () => {
+    const m = await (await fetch("/api/models")).json();
+    const k = m.providers.flatMap((p) => p.models).find((x) => !x.key.startsWith("sub-"))?.key;
+    localStorage.setItem("u:${uid}:model", k);
+  })()`);
+  await t.P("Page.reload"); await sleep(1000);
+  await t.until(`!!document.querySelector(".composer textarea")`, 60000); await sleep(1500);
+
+  console.log("Thanh trên artifact");
+  await t.ev(`document.querySelector(".composer textarea").focus()`);
+  await t.type("Làm trang web cho quán cà phê"); await t.key("Enter", "Enter", 13);
+  await t.until(`!!document.querySelector(".art-card:not(.busy)")`, 60000); await sleep(2000);
+  if (!await t.ev(`!!document.querySelector(".art-panel")`)) await t.ev(`document.querySelector(".art-card").click()`);
+  await t.until(`!!document.querySelector(".art-head .art-x")`, 15000); await sleep(1500);
+  for (const w of [390, 360]) {
+    await size(w);
+    const btn = await boxes(".art-head button, .art-head a"), title = (await boxes(".art-head-t"))[0];
+    const close = btn.find((b) => b.n === "Đóng"), rs = rows(btn.filter((b) => b.n !== "Đóng"));
+    ok(close && title && close.t < title.b && close.b > title.t, `${w}px: Đóng cùng hàng với tên`, [close, title]);
+    ok(close && close.r >= Math.max(...btn.map((b) => b.r)) - 1, `${w}px: Đóng ở góc phải`, close);
+    ok(rows(btn).every((r) => r.length > 1), `${w}px: không nút nào đứng một mình một hàng`, rows(btn));
+    ok(rs.length <= 2, `${w}px: không quá hai hàng nút`, rs);
+    ok(inside(btn, w), `${w}px: mọi nút nằm trong màn hình`, btn);
+    ok(title.w >= 60, `${w}px: tên còn đọc được`, title);
+    await t.shot(`art-${w}`);
+  }
+
+  console.log("Thanh trên Synchro Code");
+  await t.ev(`location.hash = "#v=code"`);
+  await t.until(`!!document.querySelector(".cv-bar")`, 30000); await sleep(1500);
+  const bar = async (name) => {
+    for (const w of [390, 360]) {
+      await size(w);
+      const btn = await boxes(".cv-bar button"), title = (await boxes(".cv-bar .cv-title"))[0];
+      ok(btn.length > 2 && inside(btn, w), `${name}, ${w}px: mọi nút nằm trong màn hình`, btn);
+      ok(!title || btn.every((b) => b.r <= title.l + 0.5 || b.l >= title.r - 0.5),
+        `${name}, ${w}px: tên không nằm dưới nút`, [title, btn]);
+      await t.shot(`code-${name === "chưa có phiên" ? "trong" : "phien"}-${w}`);
+    }
+  };
+  await bar("chưa có phiên");
+  await t.ev(`document.querySelector(".cv textarea").focus()`);
+  await t.type("Viết hàm cộng hai số bằng Python thật ngắn gọn nhé"); await t.key("Enter", "Enter", 13);
+  await sleep(6000);
+  await bar("có phiên");
+
+  console.log("Trang Kỹ năng");
+  await t.ev(`location.hash = "#v=skills"`);
+  await t.until(`!!document.querySelector(".hub-yours .pl-row2")`, 30000); await sleep(1500);
+  for (const w of [390, 360]) {
+    await size(w);
+    const top = await boxes(".pl-top > :not(.pl-search)");
+    ok(top.length > 1 && rows(top).length === 1, `${w}px: nút Thêm cùng hàng với bộ chọn`, rows(top));
+    ok(inside(top, w), `${w}px: hàng trên không vượt mép`, top);
+    await t.shot(`skills-${w}`);
+  }
+
+  console.log("Khung chi tiết thư viện");
+  await t.ev(`document.querySelector(".hub-yours .pl-row2").click()`);
+  await t.until(`!!document.querySelector(".pl-modal .pl-in")`, 15000); await sleep(1500);
+  for (const [w, h] of [[390, 844], [360, 640], [1280, 800]]) {
+    await size(w, h, w < 500);
+    const m = await t.ev(`(() => {
+      const m = document.querySelector(".pl-modal"), i = m.querySelector(".pl-in");
+      const at = () => [".pl-dh", ".modal-foot"].map((s) => Math.round(m.querySelector(s).getBoundingClientRect().top));
+      const b = m.getBoundingClientRect(), before = at();
+      i.scrollTop = 1e6;
+      const last = [...i.querySelectorAll(".pl-list > *")].at(-1).getBoundingClientRect();
+      const r = { over: m.scrollHeight - m.clientHeight, moved: i.scrollTop, body: i.clientHeight, before, after: at(),
+        lastSeen: last.bottom <= i.getBoundingClientRect().bottom + 1 && last.height > 0,
+        fits: b.top >= 0 && b.bottom <= innerHeight, wide: i.scrollWidth - i.clientWidth };
+      i.scrollTop = 0;
+      return r;
+    })()`);
+    ok(m.over <= 1 && m.fits, `${w}x${h}: nội dung không dài hơn khung, khung nằm trong màn hình`, m);
+    ok(m.moved > 0 && m.body >= 200 && m.lastSeen, `${w}x${h}: phần giữa cuộn được tới kỹ năng cuối`, m);
+    ok(m.before.join() === m.after.join(), `${w}x${h}: tên và hàng nút đứng yên khi cuộn`, m);
+    ok(m.wide <= 0, `${w}x${h}: không có thanh cuộn ngang`, m);
+    await t.shot(`library-${w}`);
+  }
+} finally { t.close(); }
+console.log(`\n${pass} đạt, ${fail} lỗi`);
+process.exit(fail ? 1 : 0);

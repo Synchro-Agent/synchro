@@ -1,4 +1,5 @@
 "use client";
+import "./styles/artpanel.css";
 // Giao diện Artifact: thẻ trong tin nhắn, khung xem bên cạnh cuộc trò chuyện (xem trước / mã / phiên bản),
 // khung chạy cô lập (iframe sandbox, không cùng nguồn gốc với Synchro, CSP chặn gọi mạng) và trang Artifacts.
 import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState,
@@ -772,11 +773,13 @@ Yêu cầu: ${req.trim()}`);
             {extra?.(art)}
             <DownloadMenu items={items} say={say} note={pptxStep ? `PowerPoint ${pptxStep}` : ""} />
           </span>
-          <button className="icon-btn" onClick={() => setExpanded(!expanded)} aria-label={expanded ? "Thu nhỏ" : "Toàn màn hình"} data-tip={expanded ? "Thu nhỏ" : "Toàn màn hình"}>
+          <button className="icon-btn art-full-b" onClick={() => setExpanded(!expanded)}
+            aria-label={expanded ? "Thu nhỏ" : "Toàn màn hình"} data-tip={expanded ? "Thu nhỏ" : "Toàn màn hình"}>
             <I.M icon={expanded ? "Collapse" : "Expand"} size={16} />
           </button>
-          <button className="icon-btn" onClick={onClose} aria-label="Đóng" data-tip="Đóng"><I.X size={16} /></button>
         </div>
+        <button className="icon-btn art-x" onClick={onClose} aria-label="Đóng" data-tip="Đóng">
+          <I.X size={16} /></button>
       </header>
       {err && !showCode && (
         <div className="art-err"><span><b>{tr("Artifact gặp lỗi")}</b>{err}</span>{onFix && <button className="btn" onClick={() => onFix(art, err)}>{tr("Nhờ Synchro sửa")}</button>}</div>
