@@ -12,6 +12,7 @@ import { CODESPACE_RULES_EN, CODESPACE_SAME, CODESPACE_VI2EN } from "./i18n-code
 import { ERR_RULES_EN, ERR_VI2EN } from "./i18n-chaterr";
 import { PLANLOGIN_RULES_EN, PLANLOGIN_VI2EN } from "./i18n-planlogin";
 import { CX_VI2EN, cxActEn } from "./cxactions";
+export { cxActEn };
 import { DESK_VI2EN } from "./i18n-desktop";
 import { DESKB_RULES_EN, DESKB_VI2EN } from "./i18n-desktop-bridge";
 /** Thời gian chờ "2 giờ 5 phút" / "45 phút" / "3 ngày" (limitmsg.ts waitVi) sang tiếng Anh. */

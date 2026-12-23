@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { usePref } from "./store";
 import { watch } from "./domwatch";
-import { cxActEn } from "../shared/cxactions";
+import type { cxActEn } from "../shared/cxactions";
 import { type Dict, type Lang, type Vars, tfWith, trcWith, trWith } from "../shared/i18n-core";
 
 export type { Lang } from "../shared/i18n-core";
@@ -19,6 +19,8 @@ export const isEn = () => cur === "en";
 // Mỗi trình duyệt chỉ tải từ điển của ngôn ngữ đang dùng (từng chiếm một phần ba JS tải đầu). Từ điển về sau khung trang: trang chính giữ khung chờ tới lúc đó (useLangReady),
 // các trang khác dịch ngay khi từ điển về. Hỏng mạng thì vẫn mở được bằng chữ gốc, không kẹt ở khung chờ.
 const dicts: Partial<Record<Lang, Dict>> = {};
+// Luật dịch nhãn thao tác Composio, Zapier đi cùng từ điển tiếng Anh: bản tiếng Việt không cần tới.
+let cxEn: typeof cxActEn | undefined;
 const loads: Partial<Record<Lang, Promise<void>>> = {};
 const settled: Partial<Record<Lang, boolean>> = {};
 const subs = new Set<() => void>();
@@ -26,7 +28,10 @@ let langVer = 0;
 const ping = () => { langVer++; subs.forEach((f) => f()); };
 export function loadDict(l: Lang): Promise<void> {
   return (loads[l] ??= (l === "en"
-    ? import("../shared/i18n-dict").then((m): Dict => ({ map: m.VI2EN, rules: m.RULES_EN }))
+    ? import("../shared/i18n-dict").then((m): Dict => {
+      cxEn = m.cxActEn;
+      return { map: m.VI2EN, rules: m.RULES_EN };
+    })
     : import("../shared/i18n-vi").then((m): Dict => ({ map: m.EN2VI, rules: m.RULES_VI })))
     .then((d) => { dicts[l] = d; })
     // Tab mở từ bản cũ: tệp đã bị thay. Ném lại để ChunkGuard tải lại trang một lần; lần đổi ngôn ngữ sau tải lại từ đầu.
@@ -66,7 +71,7 @@ export function tf(key: string, vars: Vars, lang: Lang = cur): string {
  *  Gọi riêng ở các chỗ hiện nhãn (cxHead, toolChip, worklog); KHÔNG đưa luật "động từ + ASCII" vào RULES_EN chung,
  *  vì bộ dịch DOM sẽ áp cho mọi nút chữ và viết lại nhầm chữ tiếng Việt thường. */
 export function trCx(s: string, lang: Lang = cur): string {
-  return lang === "en" ? cxActEn(s, (x) => tr(x, "en")) : tr(s, lang);
+  return lang === "en" && cxEn ? cxEn(s, (x) => tr(x, "en")) : tr(s, lang);
 }
 /** Chuỗi không có bản dịch ở cả hai chiều: nội dung (tên người, mô tả từ nhà cung cấp…), đánh dấu data-notr để không lẫn với chữ giao diện. */
 export const untranslated = (s: string) => !!s.trim() && tr(s, "en") === s && tr(s, "vi") === s;
