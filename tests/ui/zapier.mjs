@@ -160,8 +160,23 @@ try {
     const l = await t.ev(labels), has = (re) => l.some((x) => re.test(x));
     ok(has(/Cho phép một lần/) && has(/Luôn cho phép/) === !once && has(/trong cuộc trò chuyện/) === !once,
       once ? "thao tác ghi: thẻ chỉ có Cho phép một lần" : "công cụ thường: thẻ vẫn có Luôn cho phép", l);
+    ok(await t.ev(`!!document.querySelector(".ap-in")`) === once,
+      once ? "thẻ chung chỉ cho phép một lần: dữ liệu gửi đi hiện sẵn" : "thẻ thường: dữ liệu gửi đi để thu gọn");
     if (once) await t.shot("duyet-1440");
   }
+  const cx = { app: "google_sheets", name: "Google Sheets", via: "Zapier", act: "Thêm hàng", main: "Tổng tháng 12",
+    params: [["row", "Tổng tháng 12"], ["sheet", "Chi phí 2026"]] };
+  await t.load();
+  const runs = S.runs.length;
+  await t.send("Thêm một dòng vào bảng tính");
+  for (let i = 0; i < 60 && S.runs.length === runs; i++) await sleep(100);
+  S.askApproval(S.runs.at(-1), { ...call, once: true, cx });
+  await t.until(`!!document.querySelector(".ap-card")`);
+  const said = await t.ev(`document.querySelector(".ap-card").innerText`);
+  ok(/Zapier · Google Sheets · Thêm hàng 'Tổng tháng 12'/.test(said) && /qua Zapier của bạn/.test(said)
+    && !/Composio/.test(said) && /Chi phí 2026/.test(said), "thẻ nói rõ: qua Zapier, ứng dụng nào, làm gì, dữ liệu gì", said);
+  ok(!await t.ev(`!!document.querySelector(".ap-in")`), "thẻ đã nói đủ: dữ liệu thô để thu gọn");
+  await t.shot("duyet-ro-1440");
 
   console.log("4. Tắt, token, ngắt liên kết");
   await t.load();

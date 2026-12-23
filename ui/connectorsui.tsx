@@ -821,12 +821,14 @@ const once = (x: ApprovalCall) => !!x.once || !!x.cx?.strict;
 // Thẻ hỏi người dùng có cho model dùng công cụ connector hay không (hiện ngay trong cuộc trò chuyện).
 export function ApprovalCard({ calls, onDone }: { calls: ApprovalCall[]; onDone: (d: Record<string, Decision>, inputs?: Record<string, Record<string, unknown>>) => void }) {
   const [i, setI] = useState(0);
-  const [show, setShow] = useState(false);
+  const [show, setShow] = useState<boolean | null>(null);
   const acc = useRef<Record<string, Decision>>({});
   // Tham số người dùng sửa trước khi cho phép, theo id lời gọi; edit: chữ JSON đang sửa của lời gọi hiện tại.
   const inputs = useRef<Record<string, Record<string, unknown>>>({});
   const [edit, setEdit] = useState<string | null>(null);
   const c = calls[i];
+  // Lần cho phép này chỉ dùng cho đúng dữ liệu đó mà thẻ chưa nói được dữ liệu gì: mở sẵn phần dữ liệu gửi đi.
+  const open = show ?? (!!c && once(c) && !c.cx);
   const input = useMemo(() => { try { return JSON.stringify(c?.input ?? {}, null, 2); } catch { return "{}"; } }, [c]);
   if (!c) return null;
   const es = edit !== null ? readArgs(edit, input, c.schema) : null;
@@ -841,7 +843,7 @@ export function ApprovalCard({ calls, onDone }: { calls: ApprovalCall[]; onDone:
     if ((d === "always" || d === "chat") && scope(c) !== null) for (const x of calls) if (x.connector.id === c.connector.id && x.tool.name === c.tool.name && scope(x) === scope(c)) acc.current[x.id] ??= "allow";
     let n = i + 1;
     while (n < calls.length && acc.current[calls[n].id]) n++;
-    if (n >= calls.length) onDone(acc.current, inputs.current); else { setI(n); setShow(false); setEdit(null); }
+    if (n >= calls.length) onDone(acc.current, inputs.current); else { setI(n); setShow(null); setEdit(null); }
   };
   const empty = input === "{}";
   return (
@@ -850,13 +852,13 @@ export function ApprovalCard({ calls, onDone }: { calls: ApprovalCall[]; onDone:
         <ConnLogo logo={c.connector.logo} color={c.connector.color} icon={c.connector.icon} site={c.connector.site} name={c.cx?.name ?? c.connector.name} size={32} />
         <div className="ap-t">
           {c.cx ? <b data-notr>{cxHead(c.cx)}</b> : <b>{`Cho phép Synchro dùng "${c.tool.title}"?`}</b>}
-          <span>{c.cx ? tr("Cho phép Synchro làm việc này qua Composio của bạn?") : `Công cụ của ${c.connector.name}`}{calls.length > 1 && <span data-notr>{` · ${i + 1}/${calls.length}`}</span>}</span>
+          <span>{c.cx ? tr(c.cx.via ? "Cho phép Synchro làm việc này qua Zapier của bạn?" : "Cho phép Synchro làm việc này qua Composio của bạn?") : `Công cụ của ${c.connector.name}`}{calls.length > 1 && <span data-notr>{` · ${i + 1}/${calls.length}`}</span>}</span>
         </div>
       </div>
       {c.cx ? <CxDetails cx={c.cx} /> : c.tool.description && <p className="ap-d" data-notr>{c.tool.description}</p>}
       {c.tool.destructive && <div className="ap-warn"><I.Alert size={14} /><span>Công cụ này có thể tạo, sửa hoặc xóa dữ liệu trong ứng dụng của bạn.</span></div>}
-      {edit === null && !empty && <button className="api-adv ap-more" aria-expanded={show} onClick={() => setShow(!show)}><I.ChevronR size={13} />Xem dữ liệu gửi đi</button>}
-      {edit === null && show && !empty && <pre className="ap-in" data-notr>{input}</pre>}
+      {edit === null && !empty && <button className="api-adv ap-more" aria-expanded={open} onClick={() => setShow(!open)}><I.ChevronR size={13} />Xem dữ liệu gửi đi</button>}
+      {edit === null && open && !empty && <pre className="ap-in" data-notr>{input}</pre>}
       {edit !== null && es && <ArgsEditor text={edit} onText={setEdit} state={es} />}
       <div className="ap-a">
         {c.editable && (edit === null

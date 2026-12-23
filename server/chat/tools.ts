@@ -9,7 +9,7 @@ import { healScript } from "../skillheal";
 import type { Effort } from "../../shared/catalog";
 import type { Target } from "../providers";
 import { ConnectorSession, RECONNECT_TOOL, type ChatTool, type OfflineConn } from "../connectors";
-import { connectLinks, cxCard } from "../composio";
+import { connectLinks } from "../composio";
 import { appLogo } from "../connlogos";
 import { randomToken } from "../mcpauth";
 import { currentTrace, span } from "../tracing";
@@ -78,7 +78,7 @@ import { INPUTS_MAX, runInputs } from "../runinputs";
 import { browserTargetOf, chatFiles, describeBrowser, isBrowserTool, releaseBrowser, runBrowserTool, type BrowserCtx } from "../browsertools";
 import { deskLabel, runDesktopTool, type DeskTurn } from "../desktop/turn";
 import { withCacheMark, lastUserText } from "./prompt";
-import { type Decision, needsAsk, askConnector, usedName, cxOf, untrustedConnWrite, toolTitle, REFUSED, TOOL_MIN, callLogo, sweep, parkApproval } from "./approvals";
+import { type Decision, needsAsk, askConnector, usedName, cxOf, untrustedConnWrite, toolTitle, REFUSED, TOOL_MIN, callLogo, cardOf, sweep, parkApproval } from "./approvals";
 
 // ---------------------------------------------------------------- vòng lặp tool cho skill
 export type Call = { id: string; name: string; input: Record<string, unknown> };
@@ -1418,7 +1418,7 @@ async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][],
           id, calls: ask.map((c) => {
             const ct = x.sess!.get(c.name)!;
             const input = JSON.stringify(c.input ?? {});
-            const cx = ct.composio ? cxCard(ct.tool.name, c.input, uid) : null;
+            const cx = cardOf(ct, c.input, uid);
             return {
               id: c.id, connector: { id: ct.cid, name: ct.cname, ...callLogo(ct, c.input, uid) },
               tool: { name: ct.tool.name, title: cx?.act ?? toolTitle(ct), description: (ct.tool.description ?? "").slice(0, 400), destructive: destructiveLike(ct.tool) },

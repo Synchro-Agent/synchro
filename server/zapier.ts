@@ -3,7 +3,9 @@
 // (server/connectors.ts). Mọi thao tác đi qua vài công cụ chung cho hàng nghìn ứng dụng, nên không thể đặt quyền theo
 // tên công cụ như connector thường: "Luôn cho phép" ở công cụ ghi là cho ghi ở mọi ứng dụng cùng lúc.
 import "server-only";
+import { argsOf, mainOf, paramsOf } from "./composio";
 import type { McpTool } from "./mcp";
+import { actionWords, appName, type CxCard } from "../shared/cxactions";
 import { DIRECTORY } from "../shared/connectordir";
 
 export const ZAPIER = "zapier";
@@ -22,6 +24,28 @@ export const zapAnnotate = <T extends McpTool>(tools: T[]): T[] => tools.map((t)
   if (!ask && !READ.test(t.name)) return t;
   return { ...t, annotations: { ...t.annotations, readOnlyHint: !ask, ...(ask ? {} : { destructiveHint: false }) } };
 });
+
+// Mã ứng dụng của Zapier: "google_sheets", "GoogleSheetsV2CLIAPI@2.9.1" → google_sheets.
+const appKey = (v: string) => v.replace(/@.*$/, "").replace(/(V\d+)?(CLI)?API$/, "")
+  .replace(/([a-z\d])([A-Z])/g, "$1_$2").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60);
+/** Ứng dụng mà lời gọi chạy thao tác nhắm tới; "" là lời gọi không nói ứng dụng nào. */
+export const zapAppOf = (tool: string, input: unknown) => {
+  const app = /^execute_zapier_(read|write)_action$/.test(tool) ? argsOf(input).app : null;
+  return typeof app === "string" ? appKey(app) : "";
+};
+/**
+ * Thẻ duyệt của thao tác ghi: ứng dụng nào, làm gì, với dữ liệu nào. Mọi thao tác ghi đi qua cùng một công cụ và mỗi lần
+ * cho phép là một lần duy nhất, nên tên công cụ không nói được gì để quyết. null: thẻ chung kèm dữ liệu gửi đi.
+ */
+export function zapCard(tool: string, input: unknown): CxCard | null {
+  const app = tool === "execute_zapier_write_action" ? zapAppOf(tool, input) : "";
+  const { action, params, instructions } = argsOf(input);
+  if (!app || typeof action !== "string" || !action.trim()) return null;
+  const words = action.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+  const args = argsOf(params), told = paramsOf({ instructions });
+  return { app, name: appName(app), via: "Zapier", act: actionWords(words) || action.slice(0, 80), main: mainOf(args),
+    params: [...paramsOf(args), ...told] };
+}
 
 /** Lời dặn kèm lượt chat khi có công cụ Zapier. */
 export const ZAPIER_PROMPT = "Zapier là cổng thứ hai tới các ứng dụng của người dùng. Ứng dụng nào Composio hay một "

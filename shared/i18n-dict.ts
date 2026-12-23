@@ -2155,6 +2155,7 @@ for (const [k, v] of Object.entries({
   "Việc này chạy lệnh hoặc gọi API tùy ý nên Synchro luôn hỏi trước mỗi lần.": "This runs a command or an arbitrary API call, so Synchro always asks first, every time.",
   "Quyền bạn chọn chỉ áp dụng cho thao tác thay đổi dữ liệu trong": "The permission you choose only applies to actions that change data in",
   "Cho phép Synchro làm việc này qua Composio của bạn?": "Allow Synchro to do this through your Composio?",
+  "Cho phép Synchro làm việc này qua Zapier của bạn?": "Allow Synchro to do this through your Zapier?",
   "Công cụ này chạy lệnh hoặc gọi API tùy ý nên luôn hỏi trước mỗi lần, không đặt được Luôn cho phép.": "This tool runs commands or arbitrary API calls, so it always asks first and can't be set to Always allow.",
   "Quyền theo ứng dụng chỉ có ở Composio.": "Per-app permissions are only available for Composio.",
 })) if (!Object.prototype.hasOwnProperty.call(VI2EN, k)) VI2EN[k] = v;

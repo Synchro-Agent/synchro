@@ -124,7 +124,7 @@ const NAMES: Record<string, string> = {
   onedrive: "OneDrive", outlook: "Outlook", sharepoint: "SharePoint", whatsapp: "WhatsApp", paypal: "PayPal", quickbooks: "QuickBooks", zoho: "Zoho", posthog: "PostHog",
   microsoftteams: "Microsoft Teams", one_drive: "OneDrive", share_point: "SharePoint",
 };
-export const appName = (slug: string) => NAMES[slug] ?? slug.split(/[_-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+export const appName = (slug: string) => NAMES[slug] ?? NAMES[slug.replace(/[_-]+/g, "")] ?? slug.split(/[_-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
 
 // ---- nhãn bằng lời thường ----
 // [từ trong tên thao tác, tiếng Việt, tiếng Anh]. Cùng một chữ tiếng Việt thì cùng một bản tiếng Anh.
@@ -192,7 +192,8 @@ export const metaWords = (tool: string): string | undefined => META[tool]?.[0];
  *  apps: ứng dụng có thao tác ghi trong lời gọi (quyền ghi theo từng ứng dụng).
  *  writes: khi lời gọi có nhiều thao tác ghi, liệt kê từng thao tác (ứng dụng · thao tác · tham số chính · tài khoản). */
 export type CxWrite = { name: string; act: string; main?: string; account?: string };
-export type CxCard = { app: string; name: string; act: string; main?: string; account?: string; params?: [string, string][]; more?: number; strict?: boolean; apps?: string[]; writes?: CxWrite[] };
+/** via: cổng kết nối khác Composio mà lời gọi đi qua ("Zapier"), hiện trước tên ứng dụng. */
+export type CxCard = { app: string; name: string; via?: string; act: string; main?: string; account?: string; params?: [string, string][]; more?: number; strict?: boolean; apps?: string[]; writes?: CxWrite[] };
 
 // ---- bản tiếng Anh cho từ điển giao diện ----
 /** Chữ tiếng Việt → tiếng Anh của mọi động từ và công cụ meta (gộp vào VI2EN). Động từ + danh từ dịch bằng CX_RULE_EN. */

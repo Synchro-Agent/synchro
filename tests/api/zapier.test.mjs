@@ -31,8 +31,9 @@ Object.assign(process.env, { DATA_DIR: path.join(tmp, "data"), DATA_KEY: "zap-ke
 delete process.env.APP_URL;
 fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
 const { authstore: AS, connectors: C, catalog: CAT, "api/connectors/route": LIST, "api/connectors/[id]/route": ONE,
-  "api/connectors/[id]/connect/route": CONNECT, "api/connectors/oauth/callback/route": BACK } = await loadTs([
-  "authstore", "connectors", "catalog", "api/connectors/route", "api/connectors/[id]/route",
+  "api/connectors/[id]/connect/route": CONNECT, "api/connectors/oauth/callback/route": BACK, "chat/approvals": AP,
+  connlogos: LG } = await loadTs([
+  "chat/approvals", "connlogos", "authstore", "connectors", "catalog", "api/connectors/route", "api/connectors/[id]/route",
   "api/connectors/[id]/connect/route", "api/connectors/oauth/callback/route"]);
 
 const S = "http://localhost";
@@ -99,6 +100,18 @@ try {
   s.allowAlways(fq(W), args);
   s.allowChat(fq(W), args);
   ok(s.perm(fq(W), args) === "ask", "máy chủ bỏ qua yêu cầu Luôn cho phép / cho phép cả đoạn chat");
+  const card = (n, input) => AP.cardOf(s.tools.find((t) => t.tool.name === n), input, A.id);
+  const row = { app: "google_sheets", action: "add_row", params: { title: "Tổng", row: "42" }, instructions: "vào cuối" };
+  const want = { app: "google_sheets", name: "Google Sheets", via: "Zapier", act: "Thêm hàng", main: "Tổng",
+    params: [["title", "Tổng"], ["row", "42"], ["instructions", "vào cuối"]] };
+  ok(JSON.stringify(card(W, row)) === JSON.stringify(want), "thẻ duyệt nói ứng dụng nào, làm gì, dữ liệu gì", card(W, row));
+  const long = card(W, { app: "LinkedInCLIAPI@1.2.0", action: "send_message", params: JSON.stringify({ text: "Chào" }) });
+  ok(long.name === "LinkedIn" && long.act === "Gửi tin nhắn" && long.main === "Chào", "mã ứng dụng dài, tham số dạng chuỗi JSON", long);
+  ok(card(W, { app: "slack" }) === null && card(W, {}) === null && card(EN, row) === null,
+    "thiếu thao tác, hay công cụ bật ứng dụng: thẻ chung kèm dữ liệu gửi đi, không đoán");
+  const logo = (n, input) => JSON.stringify(AP.callLogo(s.tools.find((t) => t.tool.name === n), input, A.id));
+  ok(logo(W, row) !== logo(W, {}) && logo(W, row) === JSON.stringify(LG.appLogo("google_sheets")),
+    "biểu tượng trên thẻ là của ứng dụng", logo(W, row));
   await s.close();
   r = await patch(A, id, { perms: { [W]: "allow" } });
   ok(r.s === 400 && /luôn hỏi/.test(r.j.error), "Cài đặt cũng không đặt được Luôn cho phép", r);
