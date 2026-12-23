@@ -10,7 +10,7 @@
 .orc-h:hover{background:var(--ds-hover)}
 .orc-h:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--ds-ink-2)}
 .orc-top{display:flex;align-items:center;gap:10px;min-width:0}
-.orc-ti{flex:1;min-width:0;font-size:var(--fs-4);font-weight:500;color:var(--ds-ink-2);white-space:nowrap;
+.orc-ti{flex:1;min-width:0;font-size:var(--fs-4);font-weight:var(--fw-label);color:var(--ds-ink-2);white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis}
 .orc-top>svg{flex:none;color:var(--ds-muted);transition:transform var(--ds-fast) var(--ds-ease)}
 .orc.open .orc-top>svg{transform:rotate(90deg)}
@@ -60,7 +60,7 @@
 .orc-m.failed{border-color:color-mix(in srgb,var(--ds-bad) 55%,transparent)}
 .orc-m-t{display:flex;flex-direction:column;min-width:0;line-height:1.25}
 .orc-m-t small{font-size:var(--fs-1);color:var(--ds-faint)}
-.orc-m-t b{font-weight:500;font-size:var(--fs-2);color:var(--ds-ink);white-space:nowrap;overflow:hidden;
+.orc-m-t b{font-weight:var(--fw-label);font-size:var(--fs-2);color:var(--ds-ink);white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis;max-width:22ch}
 .orc-m em{font-style:normal;font-size:var(--fs-1);color:var(--ds-faint);font-variant-numeric:tabular-nums;
   white-space:nowrap}

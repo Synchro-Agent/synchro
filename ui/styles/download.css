@@ -19,19 +19,19 @@
 }
 .dl-mobile {grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding-top:32px
 }
-.dl-tag {display:inline-flex;align-items:center;height:26px;padding:0 11px;border-radius:999px;font-size:var(--fs-1);font-weight:460;color:var(--accent-deep);background:color-mix(in srgb,var(--accent) 10%,transparent);margin-bottom:20px
+.dl-tag {display:inline-flex;align-items:center;height:26px;padding:0 11px;border-radius:999px;font-size:var(--fs-1);font-weight:var(--fw-ui);color:var(--accent-deep);background:color-mix(in srgb,var(--accent) 10%,transparent);margin-bottom:20px
 }
 [data-theme="dark"] .dl-tag {color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)
 }
-.dl-lead {font-size:18px;line-height:1.55;color:var(--text-2);margin:0 0 30px;max-width:520px
+.dl-lead {font-size:var(--fs-5);line-height:1.55;color:var(--text-2);margin:0 0 30px;max-width:520px
 }
 .dl-btns,.dl-stores {display:flex;gap:10px;flex-wrap:wrap
 }
 .dl-main,.dl-alt,.dl-store {display:inline-flex;align-items:center;gap:10px;border-radius:var(--r-card);transition:transform .15s var(--ease),box-shadow .2s,background .15s
 }
-.dl-main {justify-content:center;height:52px;padding:0 28px;min-width:240px;background:var(--btn-dark);color:var(--btn-dark-text);font-size:var(--fs-4);font-weight:460
+.dl-main {justify-content:center;height:52px;padding:0 28px;min-width:240px;background:var(--btn-dark);color:var(--btn-dark-text);font-size:var(--fs-4);font-weight:var(--fw-ui)
 }
-.dl-alt {height:52px;padding:0 22px;background:var(--card);border:.5px solid var(--border-strong);font-size:15px;color:var(--text)
+.dl-alt {height:52px;padding:0 22px;background:var(--card);border:.5px solid var(--border-strong);font-size:var(--fs-4);color:var(--text)
 }
 .dl-alt:hover {background:var(--hover)
 }
@@ -105,7 +105,7 @@
 }
 .dl-feats {max-width:1180px;margin:0 auto;padding:8px 32px 80px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px
 }
-.dl-foot {max-width:1180px;margin:0 auto;padding:24px 32px 40px;border-top:.5px solid var(--border);display:flex;align-items:center;gap:16px;font-size:var(--fs-2);color:var(--text-3)
+.dl-foot {max-width:1180px;margin:0 auto;padding:24px 32px 40px;border-top:.5px solid var(--border);display:flex;align-items:center;gap:16px;font-size:var(--fs-label);color:var(--text-3)
 }
 .dl-foot nav {margin-left:auto;display:flex;gap:18px
 }

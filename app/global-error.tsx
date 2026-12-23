@@ -4,10 +4,13 @@ import { useEffect } from "react";
 import { reportError } from "../ui/errorreport";
 
 // Lỗi ở chính khung trang (layout): không có CSS và bộ dịch của app nên tự mang kiểu và tự chọn ngôn ngữ.
-const CSS = `body{margin:0;min-height:100vh;display:grid;place-items:center;background:#EEECE5;color:#111210;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+const CSS = `@font-face{font-family:"Google Sans Flex";src:url(/fonts/google-sans-flex-latin-wght-normal.woff2) format("woff2");font-weight:1 1000}
+@font-face{font-family:"Google Sans Flex";src:url(/fonts/google-sans-flex-vietnamese-wght-normal.woff2) format("woff2");font-weight:1 1000;
+unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#EEECE5;color:#111210;font:396 16px/1.5 "Google Sans Flex",system-ui,-apple-system,"Segoe UI",sans-serif}
 @media (prefers-color-scheme:dark){body{background:#111210;color:#EEECE5}a{color:#EEECE5!important;box-shadow:inset 0 0 0 1px #5F6058!important}button{background:#EEECE5!important;color:#111210!important}}
-main{max-width:440px;padding:32px;text-align:center}h1{font-size:20px;font-weight:600;margin:0 0 8px}p{margin:0 0 20px;color:inherit;opacity:.78}
-button,a{display:inline-flex;align-items:center;height:36px;padding:0 16px;margin:0 4px;border-radius:999px;border:0;font:inherit;cursor:pointer;text-decoration:none}
+main{max-width:440px;padding:32px;text-align:center}h1{font-size:20px;font-weight:478;margin:0 0 8px}p{margin:0 0 20px;color:inherit;opacity:.78}
+button,a{display:inline-flex;align-items:center;height:36px;padding:0 16px;margin:0 4px;border-radius:999px;border:0;font:inherit;font-weight:416;cursor:pointer;text-decoration:none}
 button{background:#111210;color:#EEECE5}a{color:#111210;box-shadow:inset 0 0 0 1px #CFCCC1}`;
 
 const isEn = () => {

@@ -36,7 +36,7 @@
 .sp-guide.more .sp-guide-more svg{transform:rotate(180deg)}
 /* Hết phần chuyển từ globals.css. */
 /* Mục Speech và chế độ trò chuyện bằng giọng nói: tách khỏi globals.css để trang chat không phải tải trước. Tệp này nạp sau mọi tệp chung, nên chỉ chứa quy tắc không tranh chấp với quy tắc chung đứng sau nó trong globals.css (cùng độ ưu tiên, cùng thuộc tính); quy tắc tranh chấp vẫn ở globals.css. */
-.sp-crumb {font-size:var(--fs-3);font-weight:460;padding:4px 6px;border-radius:var(--r-pill)
+.sp-crumb {font-size:var(--fs-3);font-weight:var(--fw-ui);padding:4px 6px;border-radius:var(--r-pill)
 }
 .sp-crumb:hover {background:var(--hover)
 }
@@ -52,7 +52,7 @@
 }
 .sp-nav {align-items:center;gap:9px
 }
-.sp-fl {display:flex;justify-content:space-between;gap:8px;font-size:var(--fs-label);color:var(--text-2);font-weight:460
+.sp-fl {display:flex;justify-content:space-between;gap:8px;font-size:var(--fs-label);color:var(--text-2);font-weight:var(--fw-ui)
 }
 .sp-range::-webkit-slider-thumb {-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--ds-thumb);box-shadow:0 0 0 1px var(--ds-thumb-ring),0 1px 3px rgba(0,0,0,.3);cursor:pointer
 }
@@ -106,7 +106,7 @@
 }
 .sp-note {margin:0;font-size:var(--fs-label);line-height:1.5;color:var(--text-2);padding:9px 11px;border-radius:var(--r-plate);background:var(--sp-soft)
 }
-.sp-empty {padding:28px 16px;text-align:center;font-size:var(--fs-2);color:var(--text-3);line-height:1.5
+.sp-empty {padding:28px 16px;text-align:center;font-size:var(--fs-label);color:var(--text-3);line-height:1.5
 }
 .sp-tag:hover {background:var(--hover);color:var(--text)
 }
@@ -158,7 +158,7 @@
 }
 .sp-dot.bad {background:#d0682c
 }
-.sp-vp-head h2 {margin:0;font-size:17px;font-weight:560
+.sp-vp-head h2 {margin:0;font-size:var(--fs-5);font-weight:var(--fw-strong)
 }
 .sp-search:focus-within {box-shadow:0 0 0 .5px var(--border-strong),0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)
 }
@@ -182,7 +182,7 @@
 }
 .sp-vnote {font-size:var(--fs-1);color:var(--text-3);text-align:center;margin:10px 0 4px
 }
-.sp-vp-foot>label {font-size:var(--fs-label);font-weight:460;color:var(--text-2)
+.sp-vp-foot>label {font-size:var(--fs-label);font-weight:var(--fw-ui);color:var(--text-2)
 }
 .sp-vid {display:flex;gap:8px
 }
@@ -198,7 +198,7 @@
 }
 .sp-ts:hover {color:var(--link)
 }
-.sp-who {font-size:var(--fs-label);font-weight:560;white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+.sp-who {font-size:var(--fs-label);font-weight:var(--fw-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis
 }
 .sp-tline p:focus {background:color-mix(in srgb,var(--accent) 6%,transparent)
 }
@@ -214,7 +214,7 @@
 }
 .sp-call.listen .sp-orb {animation:spPulse 2.2s ease-in-out infinite
 }
-.sp-call-n {font-size:var(--fs-4);font-weight:560
+.sp-call-n {font-size:var(--fs-4);font-weight:var(--fw-strong)
 }
 .sp-call-a {display:flex;gap:12px;margin-top:12px
 }
@@ -244,7 +244,7 @@
 }
 .sp-vnew:hover {background:var(--sp-soft)
 }
-.sp-badge {font-size:var(--fs-1);font-weight:460;padding:2px 8px;border-radius:99px;background:var(--sp-soft);color:var(--text-2)
+.sp-badge {font-size:var(--fs-1);font-weight:var(--fw-ui);padding:2px 8px;border-radius:99px;background:var(--sp-soft);color:var(--text-2)
 }
 .sp-badge.k-designed {background:color-mix(in srgb,#cf4a85 13%,transparent);color:#b23a72
 }
@@ -289,7 +289,7 @@
 }
 .sp-chap {display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:.5px solid var(--border)
 }
-.sp-script p b {font-weight:560;white-space:nowrap
+.sp-script p b {font-weight:var(--fw-strong);white-space:nowrap
 }
 .sp-script .sp-av {margin-top:1px
 }
@@ -315,7 +315,7 @@
 }}
 @media (max-width:600px){.sp-dline textarea {flex-basis:100%;order:3
 }}
-.modal .sp-search {display:flex;margin:0;font-size:inherit;font-weight:360
+.modal .sp-search {display:flex;margin:0;font-size:inherit;font-weight:var(--fw-body)
 }
 .vm-top {position:absolute;top:calc(22px + env(safe-area-inset-top));left:0;right:0;display:flex;justify-content:center
 }
@@ -536,7 +536,7 @@
 }
 .sp-guide-col {display:flex;flex-direction:column;gap:10px;min-width:0
 }
-.sp-guide-l {font-size:var(--fs-1);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)
+.sp-guide-l {font-size:var(--fs-1);font-weight:var(--fw-title);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)
 }
 .sp-guide-steps {list-style:none;margin:0;padding:0;display:flex;flex-direction:column
 }
@@ -570,7 +570,7 @@
 }
 .sp-bottom-r {margin-left:auto
 }
-.sp-num {font-weight:560;color:var(--text);font-variant-numeric:tabular-nums
+.sp-num {font-weight:var(--fw-strong);color:var(--text);font-variant-numeric:tabular-nums
 }
 .sp-editor {position:relative;display:flex;flex-direction:column
 }
@@ -604,7 +604,7 @@
 }
 .sp-gcard {display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:var(--r-card);background:var(--card);box-shadow:0 0 0 .5px var(--border-strong);animation:fadeIn .25s both
 }
-.sp-gcard.pending {flex-direction:row;align-items:center;gap:10px;font-size:var(--fs-2);color:var(--text-2)
+.sp-gcard.pending {flex-direction:row;align-items:center;gap:10px;font-size:var(--fs-label);color:var(--text-2)
 }
 .sp-gcard-h {display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:var(--fs-2)
 }
@@ -620,7 +620,7 @@
 }
 .sp-fxrow {display:flex;flex-direction:column;gap:7px;padding:10px;border-radius:var(--r-plate);background:var(--sp-soft)
 }
-.sp-fxrow-h {display:flex;align-items:center;justify-content:space-between;font-size:var(--fs-label);font-weight:460
+.sp-fxrow-h {display:flex;align-items:center;justify-content:space-between;font-size:var(--fs-label);font-weight:var(--fw-ui)
 }
 .sp-fxrow .sp-fpill {height:26px;font-size:var(--fs-1);background:var(--card)
 }
@@ -628,7 +628,7 @@
 }
 .sp-check.sm {font-size:var(--fs-1)
 }
-.sp-badge-r {font-style:normal;font-size:var(--fs-1);font-weight:560;padding:1px 6px;border-radius:var(--r-pill);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)
+.sp-badge-r {font-style:normal;font-size:var(--fs-1);font-weight:var(--fw-strong);padding:1px 6px;border-radius:var(--r-pill);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)
 }
 .sp-mlangs {display:flex;flex-wrap:wrap;gap:4px;margin-top:4px
 }
@@ -803,7 +803,7 @@
 }
 .sp-script-f .sp-hint {flex:1;min-width:200px
 }
-@media (max-width:768px){.sp-script-t {font-size:15px
+@media (max-width:768px){.sp-script-t {font-size:var(--fs-4)
 }}
 /* Gói ElevenLabs còn đang đọc (view.tsx, parts.tsx ToolWait): khối giả đúng chỗ của credit, thẻ công cụ, ô soạn; nền ánh dùng chung .sk-blk (globals.css). */
 .sp-credit-wait {width:168px;height:28px;border-radius:var(--r-pill)

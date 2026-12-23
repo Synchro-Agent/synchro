@@ -5,9 +5,10 @@
 @layer properties, theme, base, components, utilities, syn, syn-over;
 @layer syn {
 :root{
-  /* Cỡ chữ. Thang 7 bậc; 12.5 / 13.5 không làm tròn (352 khai báo đúng hai cỡ này: làm tròn đổi chỗ xuống dòng ở 390px). */
-  --fs-1:12px;--fs-2:13px;--fs-3:14px;--fs-4:16px;--fs-5:20px;--fs-6:24px;--fs-7:28px;
-  --fs-label:12.5px;--fs-chat:13.5px;--fs-ui:var(--fs-3);   /* nhãn nhóm, danh sách chat, chữ điều hướng */
+  /* Cỡ chữ. 12 chú thích, nhãn nhỏ · 13 chữ phụ, ngày giờ · 14 chữ giao diện, hàng, nút · 16 câu trả lời, tiêu đề nhỏ · 20 / 24 / 28 tiêu đề.
+     Google Sans Flex hẹp hơn phông cũ khoảng 8 % ở cùng cỡ: chữ trên nút, mục và danh sách lên 14 mà không rộng hơn trước. */
+  --fs-1:12px;--fs-2:14px;--fs-3:14px;--fs-4:16px;--fs-5:20px;--fs-6:24px;--fs-7:28px;
+  --fs-label:13px;--fs-chat:14px;--fs-ui:var(--fs-3);   /* chữ phụ, danh sách chat, chữ điều hướng */
 
   /* Khoảng cách (padding, margin, gap). --space-N, không phải --sp-N: --sp-r / --sp-soft / --sp-line là biến của màn Speech. */
   --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-7:32px;--space-8:48px;
