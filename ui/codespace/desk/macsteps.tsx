@@ -9,8 +9,10 @@ import { isEn, tr, trc } from "../../i18n";
 
 /** Nhãn máy chủ gửi về ("Đọc tệp a.ts"): giao diện tiếng Anh thì dịch tên việc, giữ nguyên đường dẫn. */
 export const macText = (s: string) => (isEn() ? deskLabelEn(s) ?? s : s);
+/** Nhãn của bước chạy trên máy ("Dựng bằng Xcode"); rỗng khi không phải công cụ trên máy. */
+export const macLabel = (t: ToolStep) => (t.summary && deskLabelEn(t.summary) ? macText(t.summary) : "");
 /** Tên của một bước chưa có tên riêng: nhãn của công cụ trên máy, không có thì tên công cụ. */
-export const macName = (t: ToolStep) => (t.summary && deskLabelEn(t.summary) ? macText(t.summary) : tr(t.name));
+export const macName = (t: ToolStep) => macLabel(t) || tr(t.name);
 
 const LOOK = new Set(["sim_screenshot", "preview_look"]);
 /** Ảnh cuối agent tự xem khi làm xong, kèm ảnh đầu lượt của cùng thứ đó nếu đã khác đi. */

@@ -21,7 +21,7 @@ import { unredact } from "../devtools";
 import { fmtDur, phasesOf } from "./compose";
 import type { CNode } from "./session";
 import { TeamCard, teamStatus } from "./team";
-import { macName, MacShots, macText } from "./desk/macsteps";
+import { macLabel, macName, MacShots, macText } from "./desk/macsteps";
 import { workFileUri } from "../../shared/workroot";
 
 // Tên việc của công cụ (cùng bộ chữ với khung Code cũ, ui/agentui.tsx VERB).
@@ -113,8 +113,9 @@ function groupLabel(ts: ToolStep[]) {
   for (const t of ts.filter((x) => x.name === "load_skill")) {
     parts.push(tf("dùng skill {name}", { name: String(t.input.name ?? "") }));
   }
-  // Không nhóm được việc nào (công cụ lạ, hay mọi lần sửa đều lỗi): chỉ đếm, không viết "Đã …".
-  if (!parts.length) return tf("{n} thao tác", { n: ts.length });
+  // Không nhóm được việc nào (công cụ trên máy, công cụ lạ, hay mọi lần sửa đều lỗi): một bước trên máy thì nói tên
+  // của nó, còn lại chỉ đếm; không viết "Đã …".
+  if (!parts.length) return (ts.length === 1 && macLabel(ts[0])) || tf("{n} thao tác", { n: ts.length });
   // Tiếng Anh không có chữ "Đã" đứng đầu nên viết hoa chữ đầu của phần việc.
   const s = tf("Đã {what}", { what: parts.join(", ") });
   return s.charAt(0).toUpperCase() + s.slice(1);

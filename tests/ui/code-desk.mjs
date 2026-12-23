@@ -65,7 +65,7 @@ window.ready = true;
 `);
 const CSS = ["app/_shell/tokens.css", "app/_shell/globals.css", "app/_shell/glass.css", "app/_shell/synchro-ds.css",
   "ui/styles/toprow.css", "ui/styles/desktop.css", "public/code-space/adapter/structure.css",
-  "public/code-space/prism/style.css", "ui/codespace/desk/codedesk.css", "ui/codespace/desk/macsteps.css"]
+  "vendor/obsidian-prism/style.css", "ui/codespace/desk/codedesk.css", "ui/codespace/desk/macsteps.css"]
   .map((f) => fs.readFileSync(f, "utf8").replace(/^@import .*$/gm, "")).join("\n")
   // Màu của Levitate do Prism đặt lúc chạy; trang này không chạy Prism nên đặt sẵn một bộ sáng và một bộ tối.
   + `html{--background:#fff;--foreground:#1f2328;--popover:#fff;--border:#e5e7eb;--secondary:#eaeef2;
@@ -295,7 +295,15 @@ try {
   ok(await doing() === "Dựng bằng Xcode…|Dựng bằng Xcode", "đang dựng: có tên việc bằng lời", await doing());
   await t.ev(`window.setLang("en")`); await sleep(300);
   ok(await doing() === "Building with Xcode…|Building with Xcode", "tiếng Anh: tên việc đang làm", await doing());
-  await t.ev(`window.setLang("vi"); window.put({ turn: null, live: false })`);
+  // Dựng xong: dòng tóm tắt nói tên việc, không chỉ "1 thao tác"; công cụ lạ thì vẫn chỉ đếm, không lộ tên mã.
+  const group = () => t.ev(`document.querySelector(".cs-group-l")?.innerText`);
+  const past = async (s) => { await t.ev(`window.setLang("vi");
+    window.put({ turn: ${J(node([s]))}, live: false, view: "verbose" })`); await sleep(300); return group(); };
+  r = await past(step(1, "xcode_build", "Dựng bằng Xcode"));
+  ok(r === "Dựng bằng Xcode", "dựng xong: tóm tắt nói tên việc", r);
+  r = await past(step(1, "la_lam", ""));
+  ok(r === "1 thao tác", "công cụ lạ: chỉ đếm", r);
+  await t.ev(`window.put({ turn: null })`);
 
   // Phiên đã có hội thoại: mở thư mục thì sang phiên mới, phiên cũ còn nguyên.
   await t.ev(`window.put({ sid: 500, used: true }); window.__made.length = 0;
