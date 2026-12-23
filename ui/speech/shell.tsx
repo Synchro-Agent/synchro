@@ -43,7 +43,7 @@ export function Head({ tool, title, desc, children }: { tool: Exclude<SpeechTool
         </div>
         <div className="sp-head-a">
           {children}
-          {!open && <button className="btn sp-guide-btn" onClick={() => show(true)}><I.Help size={14} />Xem hướng dẫn</button>}
+          {!open && <button className="btn sp-guide-btn" onClick={() => show(true)}><I.Help size={16} />Xem hướng dẫn</button>}
         </div>
       </div>
       {open && <GuideCard tool={tool} onClose={() => show(false)} />}
@@ -62,7 +62,7 @@ function GuideCard({ tool, onClose }: { tool: Exclude<SpeechTool, "home">; onClo
   return (
     <section className={`sp-guide ${more ? "more" : ""}`} aria-label={`Hướng dẫn: ${t.label}`}>
       <div className="sp-guide-h">
-        <span className="sp-guide-ic"><I.Bulb size={15} /></span>
+        <span className="sp-guide-ic"><I.Bulb size={16} /></span>
         <b>{`${t.label} là gì?`}</b>
         <button className="btn sp-guide-x" title="Mở lại bằng nút Xem hướng dẫn" onClick={onClose}><I.X size={13} />Ẩn hướng dẫn</button>
       </div>
@@ -75,7 +75,7 @@ function GuideCard({ tool, onClose }: { tool: Exclude<SpeechTool, "home">; onClo
         <div className="sp-guide-col side">
           <span className="sp-guide-l">Mẹo hay</span>
           <ul className="sp-guide-tips">{g.tips.map((x) => <li key={x}><I.Check size={13} /><p>{x}</p></li>)}</ul>
-          <div className="sp-guide-cost"><I.Gauge size={15} /><p><b>Chi phí</b>{g.cost}</p></div>
+          <div className="sp-guide-cost"><I.Gauge size={16} /><p><b>Chi phí</b>{g.cost}</p></div>
         </div>
       </div>
       <button className="sp-guide-more" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Ẩn mẹo" : "Xem mẹo và chi phí"}<I.Chevron size={12} /></button>

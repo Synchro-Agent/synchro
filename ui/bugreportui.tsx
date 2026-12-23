@@ -291,7 +291,7 @@ function BugForm({ Toggle, left, build, images, say, onSent }: { Toggle: ToggleT
             {tf("PNG, JPG, WebP hoặc HEIC, mỗi ảnh tới {mb} MB.", { mb: BUG_LIMITS.maxImageBytes / MB })}{" "}
             {tr("Máy chủ xóa thông tin vị trí và thiết bị trong ảnh trước khi lưu.")}
             {picks.length > 0 && ` ${tr("Rời mục này thì phần chữ được giữ, ảnh phải đính kèm lại.")}`}</p>
-        </> : <p className="br-hint br-noimg"><I.InfoCircle size={14} />{tr(IMAGES_VERIFY)}</p>}
+        </> : <p className="br-hint br-noimg"><I.InfoCircle size={16} />{tr(IMAGES_VERIFY)}</p>}
         {note && <p className="br-note" role="status">{note}</p>}
       </div>
 

@@ -65,7 +65,7 @@ export function SkillScan() {
     <>
       <button className={`btn pl-scan ${running ? "busy" : ""}`} aria-label="Scan for junk skills" data-tip={running ? "Scanning skills…" : "Scan for junk skills"} onClick={() => { setOpen(true); setFull(false); load(true).then(() => setFull(true)).catch(() => setFull(true)); }}>
         {running ? <Spinner className="art-spin sm" />
-          : <I.Sparkles size={15} />}<span className="pl-scan-l">Scan for junk skills</span>
+          : <I.Sparkles size={16} />}<span className="pl-scan-l">Scan for junk skills</span>
       </button>
       {open && createPortal(<ScanModal d={full ? d : null} setD={put} reload={load} onClose={() => setOpen(false)} />, document.body)}
     </>
@@ -176,7 +176,7 @@ function ScanModal({ d, setD, reload, onClose }: { d: Data | null; setD: (f: (x:
               <label htmlFor="scan-model">Model</label>
               <Dropdown id="scan-model" className="scan-dd" minWidth={240} value={pick} onChange={setModel} options={[{ value: "", label: "Auto (Synchro chooses)" }, ...d.models.flatMap((g) => g.models.map((m) => ({ value: m.key, label: m.name, group: g.name, notr: true })))]} />
             </div>
-            <p className="scan-note"><I.InfoCircle size={14} /><span>The model reads each skill&apos;s name, description and the start of its instructions. Nothing is turned off or deleted unless you choose to.</span></p>
+            <p className="scan-note"><I.InfoCircle size={16} /><span>The model reads each skill&apos;s name, description and the start of its instructions. Nothing is turned off or deleted unless you choose to.</span></p>
           </>
         ) : job && n && (
           <>
@@ -195,13 +195,13 @@ function ScanModal({ d, setD, reload, onClose }: { d: Data | null; setD: (f: (x:
             </div>
             {(offable.length > 0 || deletable.length > 0 || locked) && cur !== "ok" && (
               <div className="scan-tools">
-                {locked && <span className="scan-lock"><I.Lock size={13} /><span>Only an admin can change libraries for everyone.</span></span>}
+                {locked && <span className="scan-lock"><I.Lock size={14} /><span>Only an admin can change libraries for everyone.</span></span>}
                 <span className="scan-sp" />
                 {offable.length > 0
                   && <button className="btn sm" disabled={!!busy} onClick={() => setOn(offable, false)}>{busy === "all"
                   ? <Spinner className="art-spin sm" />
-                  : <I.M icon="Pause" size={13} />}<span>Turn off all</span><i data-notr>{offable.length}</i></button>}
-                {deletable.length > 0 && (cur === "junk" || cur === "useless") && <button className="btn sm scan-danger" disabled={!!busy} onClick={() => del(deletable)}><I.Trash size={13} /><span>Delete all</span><i data-notr>{deletable.length}</i></button>}
+                  : <I.M icon="Pause" size={14} />}<span>Turn off all</span><i data-notr>{offable.length}</i></button>}
+                {deletable.length > 0 && (cur === "junk" || cur === "useless") && <button className="btn sm scan-danger" disabled={!!busy} onClick={() => del(deletable)}><I.Trash size={14} /><span>Delete all</span><i data-notr>{deletable.length}</i></button>}
               </div>
             )}
             <div className={`scan-list ${cur === "ok" ? "noact" : ""}`} role="tabpanel">
@@ -218,8 +218,8 @@ function ScanModal({ d, setD, reload, onClose }: { d: Data | null; setD: (f: (x:
                         <button className="btn sm" disabled={!!busy} onClick={() => setOn([x], !x.enabled)}>
                           {busy === x.key ? <Spinner className="art-spin sm" /> : null}{x.enabled ? "Turn off"
                           : "Turn on"}</button>
-                        <button className="icon-btn scan-del" disabled={!!busy} onClick={() => del([x])} aria-label="Delete" data-tip="Delete"><I.Trash size={14} /></button>
-                      </> : <span className="scan-ro" data-tip="Only an admin can change libraries for everyone"><I.Lock size={14} /></span>}
+                        <button className="icon-btn scan-del" disabled={!!busy} onClick={() => del([x])} aria-label="Delete" data-tip="Delete"><I.Trash size={16} /></button>
+                      </> : <span className="scan-ro" data-tip="Only an admin can change libraries for everyone"><I.Lock size={16} /></span>}
                     </div>
                   )}
                 </div>
@@ -233,12 +233,12 @@ function ScanModal({ d, setD, reload, onClose }: { d: Data | null; setD: (f: (x:
             <button className="btn" onClick={() => (job ? setIntro(false) : onClose())}>Cancel</button>
             <button className="btn dark" disabled={starting || !d?.count} onClick={start}>{starting
               ? <Spinner className="art-spin sm" />
-              : <I.Sparkles size={14} />}<span>{`Quét ${d?.count ?? 0} skill`}</span></button>
+              : <I.Sparkles size={16} />}<span>{`Quét ${d?.count ?? 0} skill`}</span></button>
           </> : running ? <>
             <span className="scan-bg">Keeps running if you close this window.</span>
             <button className="btn" onClick={stop}>Stop</button>
           </> : <>
-            <button className="btn" onClick={() => setIntro(true)}><I.Retry size={14} />Scan again</button>
+            <button className="btn" onClick={() => setIntro(true)}><I.Retry size={16} />Scan again</button>
             <button className="btn dark" onClick={onClose}>Done</button>
           </>}
         </div>}

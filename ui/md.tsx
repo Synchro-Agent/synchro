@@ -30,7 +30,7 @@ function MdImage({ src, alt }: { src: string; alt: string }) {
   const [bad, setBad] = useState(false);
   const kind = imageKind(src);
   if (kind === "inline" && !bad) return <img className="md-img" src={src} alt={alt} loading="lazy" onError={() => setBad(true)} />;
-  if (kind === "link") { let host = src; try { host = new URL(src).hostname; } catch {} return <a className="md-img-link" href={src} target="_blank" rel="noopener noreferrer" title={tr("Mở ảnh ở tab mới")}><I.Image size={14} /><span>{alt || tr("Ảnh")}</span><em data-notr>{host}</em></a>; }
+  if (kind === "link") { let host = src; try { host = new URL(src).hostname; } catch {} return <a className="md-img-link" href={src} target="_blank" rel="noopener noreferrer" title={tr("Mở ảnh ở tab mới")}><I.Image size={16} /><span>{alt || tr("Ảnh")}</span><em data-notr>{host}</em></a>; }
   return <span>{alt}</span>;
 }
 // Tệp model đã giao trong tin nhắn (thẻ tệp dưới câu trả lời): link sandbox:/outputs/<tên> trong câu trả lời nối tới đúng tệp đó.
@@ -45,7 +45,7 @@ export function findOut(outs: OutRef[] | null | undefined, name: string): OutRef
 function OutLink({ name, children }: { name: string; children: React.ReactNode }) {
   const f = findOut(useContext(OutsCtx), name);
   if (!f) return <>{children}</>;
-  return <a className="md-file" href={`/api/outputs/${f.id}`} download={f.name} title={`${tr("Tải về")} ${f.name}`}><I.Download size={13} />{children}</a>;
+  return <a className="md-file" href={`/api/outputs/${f.id}`} download={f.name} title={`${tr("Tải về")} ${f.name}`}><I.Download size={14} />{children}</a>;
 }
 function inl(ns: Inl[], w?: boolean): React.ReactNode[] {
   return ns.map((n, i) => {
@@ -59,7 +59,7 @@ function inl(ns: Inl[], w?: boolean): React.ReactNode[] {
       case "img": return <MdImage key={i} src={n.src} alt={n.alt} />;
       case "fn": return <sup key={i} className="md-fnref">{n.id}</sup>;
       // Connect Link của Composio model lỡ chép vào câu trả lời: hiện thành nút "Kết nối <Ứng dụng>" như thẻ trong khung chat, không phải link trần.
-      case "a": if (isConnectUrl(n.href, cxLocal())) { const name = connectName(inlineText(n.c)); return <a key={i} className="btn dark md-cxlink" href={n.href} target="_blank" rel="noopener noreferrer" data-notr>{cxSlug(name) ? <ConnLogo icon={`/api/favicon?app=${cxSlug(name)}`} name={name} size={18} /> : <I.SetPlug size={13} />}{name ? tr(`Kết nối ${name}`) : tr("Mở trang kết nối")}<I.External size={12} /></a>; }
+      case "a": if (isConnectUrl(n.href, cxLocal())) { const name = connectName(inlineText(n.c)); return <a key={i} className="btn dark md-cxlink" href={n.href} target="_blank" rel="noopener noreferrer" data-notr>{cxSlug(name) ? <ConnLogo icon={`/api/favicon?app=${cxSlug(name)}`} name={name} size={18} /> : <I.SetPlug size={14} />}{name ? tr(`Kết nối ${name}`) : tr("Mở trang kết nối")}<I.External size={12} /></a>; }
         return <a key={i} href={n.href} {...(/^mailto:/i.test(n.href) ? {} : { target: "_blank", rel: "noopener noreferrer" })}>{inl(n.c, w)}</a>;
       case "span": return <Fragment key={i}>{inl(n.c, w)}</Fragment>;
       case "file": return <OutLink key={i} name={n.name}>{inl(n.c, w)}</OutLink>;
@@ -130,12 +130,12 @@ function Code({ lang, code, say, dev, idx, closed = true }: { lang: string; code
         <div className="cb-tools">
           {dev && <>
             <button className={diff ? "on" : ""} disabled={!prev} title={tr(prev ? "So sánh với phiên bản trước" : "Chưa có phiên bản trước để so sánh")} onClick={() => setDiff(!diff)}><b className="cb-pm">±</b>Diff{rows && <i className="cb-cnt"><em className="a">+{add}</em><em className="d">−{del}</em></i>}</button>
-            {RUNNABLE.test(lang) && <button title={tr("Chạy thử")} onClick={() => dev.onPanel({ lang, code, name, run: true })}><I.Play size={13} />{tr("Chạy")}</button>}
-            <button title={tr("Mở trong khung soạn thảo")} onClick={() => dev.onPanel({ lang, code, name })}><I.AppWindow size={14} />{tr("Mở")}</button>
-            <button title={tr("Tải về")} aria-label={tr("Tải về")} onClick={download}><I.Download size={14} /></button>
-            <button title={tr("Sao chép đường dẫn")} aria-label={tr("Sao chép đường dẫn")} onClick={() => { navigator.clipboard?.writeText(name); say(tr("Đã sao chép đường dẫn:") + " " + name); }}><I.Connect size={14} /></button>
+            {RUNNABLE.test(lang) && <button title={tr("Chạy thử")} onClick={() => dev.onPanel({ lang, code, name, run: true })}><I.Play size={14} />{tr("Chạy")}</button>}
+            <button title={tr("Mở trong khung soạn thảo")} onClick={() => dev.onPanel({ lang, code, name })}><I.AppWindow size={16} />{tr("Mở")}</button>
+            <button title={tr("Tải về")} aria-label={tr("Tải về")} onClick={download}><I.Download size={16} /></button>
+            <button title={tr("Sao chép đường dẫn")} aria-label={tr("Sao chép đường dẫn")} onClick={() => { navigator.clipboard?.writeText(name); say(tr("Đã sao chép đường dẫn:") + " " + name); }}><I.Connect size={16} /></button>
           </>}
-          <button onClick={() => { navigator.clipboard?.writeText(code); setOk(true); say(tr("Đã sao chép mã")); setTimeout(() => setOk(false), 1500); }}>{ok ? <I.M icon="Check" size={14} /> : <I.M icon="Copy" size={14} />}{tr(ok ? "Đã chép" : "Sao chép")}</button>
+          <button onClick={() => { navigator.clipboard?.writeText(code); setOk(true); say(tr("Đã sao chép mã")); setTimeout(() => setOk(false), 1500); }}>{ok ? <I.M icon="Check" size={16} /> : <I.M icon="Copy" size={16} />}{tr(ok ? "Đã chép" : "Sao chép")}</button>
         </div>
       </div>
       {merged !== null && <div className="cb-note">{tr("⚡ Đã tự ghép với tệp gốc · 0 token")}</div>}
@@ -224,7 +224,7 @@ function MermaidCard({ code }: { code: string }) {
   }, [full]);
   return (
     <div className="viz-card viz-mm">
-      <button className="icon-btn viz-zoom" onClick={() => setFull(true)} aria-label={tr("Phóng to sơ đồ")} title={tr("Phóng to sơ đồ")}><I.Expand size={15} /></button>
+      <button className="icon-btn viz-zoom" onClick={() => setFull(true)} aria-label={tr("Phóng to sơ đồ")} title={tr("Phóng to sơ đồ")}><I.Expand size={16} /></button>
       <MermaidSvg code={code} />
       {full && createPortal(
         <div className="overlay viz-full" onMouseDown={(e) => e.target === e.currentTarget && setFull(false)}>
@@ -289,8 +289,8 @@ function MdTable({ head, rows, align, say }: { head: string[]; rows: string[][];
   return (
     <div className="md-tbl">
       <div className="md-tbl-bar">
-        <button className="icon-btn" onClick={copy} aria-label={tr("Chép bảng")} title={tr("Chép bảng (dán vào Excel, Sheets)")}><I.Copy size={14} /></button>
-        <button className="icon-btn" onClick={csv} aria-label={tr("Tải CSV")} title={tr("Tải CSV")}><I.Download size={14} /></button>
+        <button className="icon-btn" onClick={copy} aria-label={tr("Chép bảng")} title={tr("Chép bảng (dán vào Excel, Sheets)")}><I.Copy size={16} /></button>
+        <button className="icon-btn" onClick={csv} aria-label={tr("Tải CSV")} title={tr("Tải CSV")}><I.Download size={16} /></button>
       </div>
       <table><thead><tr>{head.map((c, k) => (
         <th key={k} style={align[k] ? { textAlign: align[k] as "left" | "center" | "right" } : undefined} aria-sort={sort?.col === k ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>

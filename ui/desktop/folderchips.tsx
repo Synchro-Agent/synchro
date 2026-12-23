@@ -20,7 +20,7 @@ export function FolderChips({ chat, list, say }: { chat: string; list: FolderChi
     <div className="desk-folders">
       {list.map((f) => (
         <span key={f.id} className="pick-chip desk-folder" title={f.path}>
-          <I.Icon name="FolderOpen" size={14} />
+          <I.Icon name="FolderOpen" size={16} />
           <span className="cv-ell" data-notr>{f.name}</span>
           {f.mode === "ro" && <span className="desk-ro">{trc("chỉ đọc", "thư mục")}</span>}
           <button className="icon-btn" aria-label={tf("Gỡ thư mục {name}",

@@ -362,7 +362,7 @@ export function AudioPlayer({ src, title, dl, name, seekTo, onTime, noWave, onPl
   return (
     <div className="aud-player">
       <button className="aud-btn" aria-label={play ? "Tạm dừng" : "Phát"} onClick={toggle} disabled={!src}>
-        {play ? <I.M icon="Pause" size={14} /> : <I.M icon="Play" size={14} />}
+        {play ? <I.M icon="Pause" size={16} /> : <I.M icon="Play" size={16} />}
       </button>
       <div className="aud-main">
         {title && <span className="aud-title">{title}</span>}
@@ -371,7 +371,7 @@ export function AudioPlayer({ src, title, dl, name, seekTo, onTime, noWave, onPl
       <span className="aud-time">{clock(t, dur)} / {clock(dur, dur)}</span>
       {dl && (
         <button className="icon-btn" aria-label="Tải xuống" title="Tải xuống" onClick={() => saveAudioUrl(dl, name)}>
-          <I.Download size={17} />
+          <I.Download size={18} />
         </button>
       )}
     </div>

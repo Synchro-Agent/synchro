@@ -1,37 +1,38 @@
-// Bộ icon của Synchro: Phosphor Regular (MIT, @phosphor-icons/core) — outline, lưới 256; ui/icons.tsx viền thêm 2 đơn vị cho dày bằng bộ icon cũ. Script này đọc SVG của các icon Synchro dùng
-// và ghi ui/phosphor-data.ts (các phần tử SVG gốc, giữ nguyên toạ độ) để vẽ icon tĩnh sắc nét; icon cần biến hình được morphicons đọc từ
+// Bộ icon của Synchro: Phosphor Regular (MIT, @phosphor-icons/core) — outline, lưới 256; ui/phicon.tsx viền thêm theo cỡ cho nét dày bằng
+// 1,1 lần thân chữ đứng cạnh. Chọn hình tròn trịa, đầy khung (ngang bằng dọc), tránh hình hẹp hay có chi tiết li ti: người dùng nhìn chúng ở
+// cỡ 16–20. Cùng nghĩa thì cùng hình. Script này đọc SVG của các icon Synchro dùng và ghi ui/phosphor-data.ts (các phần tử SVG gốc, giữ nguyên toạ độ) để vẽ icon tĩnh sắc nét; icon cần biến hình được morphicons đọc từ
 // cùng dữ liệu (ui/morph.tsx). Thêm / đổi icon: sửa NAMES rồi chạy lại: node tools/phosphor-icons.mjs
 import fs from "node:fs";
 
 // Tên trong app (I.Search…) → tên Phosphor. Thêm cả icon đích của các chuyển động biến hình (thanh bên…).
 export const NAMES = {
   Plus: "plus", Minus: "minus", Merge: "git-merge", Calendar: "calendar-blank", Panel: "sidebar-simple", Layers: "stack", Shapes: "shapes",
-  Scroll: "scroll", Connectors: "plugs-connected", Plugins: "puzzle-piece", Code: "code", Brief: "briefcase", Pencil: "pencil-simple",
+  Scroll: "scroll", Connectors: "plugs", Plugins: "puzzle-piece", Code: "code", Brief: "briefcase", Pencil: "pencil-simple",
   Grad: "graduation-cap", Coffee: "coffee", Bulb: "lightbulb", Mic: "microphone", Wave: "waveform", Chevron: "caret-down", ChevronR: "caret-right",
   Check: "check", X: "x", Search: "magnifying-glass", Sliders: "sliders-horizontal", Grid: "squares-four", Connect: "link-simple", Ghost: "ghost",
   Clip: "paperclip", Camera: "camera", Globe: "globe-simple", History: "clock-counter-clockwise", Palette: "palette", Plug: "plug", Gear: "gear-six",
-  User: "user", Shield: "shield", Lock: "lock-simple", Admin: "user-gear", Card: "credit-card", Bell: "bell", Moon: "moon", Sun: "sun",
+  User: "user-circle", Shield: "shield", Lock: "lock-simple", Admin: "users-three", Card: "credit-card", Bell: "bell", Moon: "moon", Sun: "sun",
   Monitor: "monitor", Copy: "copy", Speaker: "speaker-high", ThumbUp: "thumbs-up", ThumbDown: "thumbs-down", Retry: "arrow-clockwise", Stop: "stop",
   Arrow: "arrow-up", Sort: "arrows-down-up", List: "list-bullets", Brain: "brain", Clock: "clock", Pin: "push-pin", PinOff: "push-pin-slash",
   Folder: "folder-simple", Trash: "trash", Help: "question", Out: "sign-out", Cog: "gear-six", UpCircle: "arrow-circle-up", AppsPlus: "squares-four",
-  InfoCircle: "info", Alert: "warning-circle", Enter: "arrow-elbow-down-left", Image: "image", Eye: "eye", Download: "download-simple",
+  InfoCircle: "info", Alert: "warning-circle", Enter: "arrow-elbow-down-left", Image: "image-square", Eye: "eye", Download: "download-simple",
   Terminal: "terminal-window", PanelR: "sidebar-simple", Dots: "dots-three-vertical", Branch: "git-branch", External: "arrow-square-out",
   Back: "arrow-left", File: "file", GitHub: "github-logo", Inbox: "tray", Pointer: "cursor", Compare: "columns", Rocket: "rocket-launch",
   Users: "users", FileUp: "file-arrow-up", Sparkles: "magic-wand", Library: "books", Expand: "arrows-out-simple", Collapse: "arrows-in-simple",
   Speech: "user-sound", Play: "play", Pause: "pause", Upload: "upload-simple", Heart: "heart", Bars: "equalizer", Chat2: "chat-circle", Key: "key",
   Gauge: "gauge", Sparkle: "sparkle", Pulse: "pulse", Swap: "arrows-left-right", Subtitle: "subtitles", Book: "book-open", VoicePlus: "user-plus",
-  Film: "film-strip", ShieldCheck: "shield-check", SetGeneral: "gear-six", SetAdmin: "users-three", SetAccount: "user-circle", SetPrivacy: "lock-key",
+  Film: "film-strip", ShieldCheck: "shield-check", SetGeneral: "gear-six", SetAdmin: "users-three", SetAccount: "user-circle", SetPrivacy: "lock-simple",
   SetCapabilities: "toolbox", SetMemory: "brain", SetKey: "key", SetChip: "cpu", GetApps: "download-simple", Keyboard: "keyboard", SetPlug: "plugs",
   // Đích của chuyển động biến hình khi rê chuột ở thanh bên.
   NotePencil: "note-pencil", FolderOpen: "folder-open", Cube: "cube", TrayIn: "tray-arrow-down", HeadCircuit: "head-circuit", CodeBlock: "code-block",
   // Thêm cho tiện ích Chrome / chỗ khác.
   ArrowRight: "arrow-right", Browser: "browser", Browsers: "browsers", Eraser: "eraser", SignOut: "sign-out", WarningCircle: "warning-circle",
-  Archive: "archive", TextIn: "text-align-left", FileText: "file-text", Flow: "flow-arrow", FileDoc: "file-doc", CheckCircle: "check-circle",
+  Archive: "archive", TextIn: "text-align-left", FileText: "file-text", Flow: "flow-arrow", FileDoc: "file-text", CheckCircle: "check-circle",
   CircleDashed: "circle-dashed", SquaresFour: "squares-four",
   // Autopilot ở thanh bên: máy bay tự bay, nhẹ hơn tên lửa (tên lửa đã là icon của đề xuất "việc cần làm").
   Autopilot: "airplane-tilt",
   // Giao diện "Instrument": lối tắt ở trang chủ, sân khấu Artifacts, tab của trang dự án.
-  Slides: "presentation-chart", PenNib: "pen-nib", Article: "article", ArrowUpRight: "arrow-up-right", ChatsCircle: "chats-circle",
+  Slides: "presentation", PenNib: "pen-nib", Article: "article", ArrowUpRight: "arrow-up-right", ChatsCircle: "chats-circle",
   ChevronL: "caret-left",
   // Chọn hàng loạt: nút vào chế độ chọn, các thao tác trên thanh hàng loạt.
   ListChecks: "list-checks", Power: "power", Restore: "arrow-counter-clockwise", FolderPlus: "folder-simple-plus",

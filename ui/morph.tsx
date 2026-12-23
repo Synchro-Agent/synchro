@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MorphIcon, type MorphHandle } from "morphicons/react";
 import { svgToIcon } from "morphicons/adapters";
 import { PH } from "./phosphor-data";
-import { PhIcon } from "./phicon";
+import { PhIcon, iconVars } from "./phicon";
 
 type Data = ReturnType<typeof svgToIcon>;
 const cache = new Map<string, Data>();
@@ -44,7 +44,7 @@ const OUT_MS = 120, IN_MS = 260;
 function Flight({ from, to, size }: { from: string; to: string; size: number }) {
   const ref = useRef<MorphHandle>(null);
   useLayoutEffect(() => { ref.current?.morphTo(iconData(to), SPRING); }, [to]);
-  return <MorphIcon ref={ref} icon={iconData(from)} size={size} reducedMotion="user" className="ph mph" />;
+  return <MorphIcon ref={ref} icon={iconData(from)} size={size} reducedMotion="user" className="ph mph" style={iconVars(size)} />;
 }
 
 export function Morph({ name, size = 18 }: { name: string; size?: number }) {

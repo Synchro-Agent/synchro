@@ -120,7 +120,7 @@ const A = ({ children, onClick }: { children: React.ReactNode; onClick?: () => v
 
 // Gắn vào cuối <body>: hộp con mở trong Cài đặt (Duyệt connector…) từng che mất thông báo lỗi.
 function Toasts({ msg }: { msg: string }) {
-  return msg && typeof document !== "undefined" ? createPortal(<div className="toast" role="status"><I.Clock size={14} />{msg}</div>, document.body) : null;
+  return msg && typeof document !== "undefined" ? createPortal(<div className="toast" role="status"><I.Clock size={16} />{msg}</div>, document.body) : null;
 }
 
 function General({ theme, setTheme }: { theme: string; setTheme: (t: string) => void }) {
@@ -290,9 +290,9 @@ function Account() {
       )}
       {ia && (
         <div className="ins-auto">
-          <span className="ins-auto-t"><I.Brain size={14} />{ia.auto ? (ia.lastAuto ? `Synchro updated this from your chats on ${fmtDate(ia.lastAuto)}` : "Synchro keeps this up to date from what it learns in your chats") : "Automatic updates from your chats are off"}</span>
+          <span className="ins-auto-t"><I.Brain size={16} />{ia.auto ? (ia.lastAuto ? `Synchro updated this from your chats on ${fmtDate(ia.lastAuto)}` : "Synchro keeps this up to date from what it learns in your chats") : "Automatic updates from your chats are off"}</span>
           <button role="switch" aria-checked={ia.auto} aria-label="Update automatically from my chats" className={`bg-sw ${ia.auto ? "on" : ""}`} onClick={() => void setAuto(!ia.auto)}><i /></button>
-          {ia.history.length > 0 && <button className="btn sm" onClick={() => setHist(!hist)}><I.History size={13} />{hist ? "Hide history" : "History"}</button>}
+          {ia.history.length > 0 && <button className="btn sm" onClick={() => setHist(!hist)}><I.History size={14} />{hist ? "Hide history" : "History"}</button>}
         </div>
       )}
       {ia && hist && (
@@ -422,7 +422,7 @@ function Billing() {
   return (
     <>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-        <div style={{ display: "flex", gap: 12 }}><Mark size={28} /><div><div style={{ fontWeight: 560 }}>Free plan</div><div className="d">Try Synchro</div></div></div>
+        <div style={{ display: "flex", gap: 12 }}><Mark size={28} /><div><div style={{ fontWeight: "var(--fw-strong)" }}>Free plan</div><div className="d">Try Synchro</div></div></div>
         <button className="btn dark" onClick={app.upgrade}>Upgrade plan</button>
       </div>
       <ul className="perks">{perks.map((p) => <li key={p}><I.Check size={14} />{p}</li>)}</ul>
@@ -550,8 +550,8 @@ function Memory() {
       <Row t="Import memory from other AI providers" d={<>Bring relevant context and data from another AI provider to Synchro. We&apos;ll provide a prompt you can use to fetch the memory from your other account.</>}><button className="btn" onClick={() => setImp(true)}>Start import</button></Row>
       {st === null ? <SettingsSkeleton groups={1} rows={5} /> : mems.length === 0 ? <div className="empty" style={{ marginTop: 100 }}>No memories yet</div> : (
         <>
-          <H>Stored memories <span className="muted" style={{ fontWeight: 360 }}>({mems.length})</span></H>
-          {mems.map((m) => <div key={m.id} className="item-row"><span style={{ flex: 1 }} data-notr>{m.content}</span><button className="icon-btn" style={{ width: 24, height: 24 }} aria-label="Delete memory" onClick={() => void call("DELETE", undefined, `?id=${encodeURIComponent(m.id)}`)}><I.Trash size={14} /></button></div>)}
+          <H>Stored memories <span className="muted" style={{ fontWeight: "var(--fw-body)" }}>({mems.length})</span></H>
+          {mems.map((m) => <div key={m.id} className="item-row"><span style={{ flex: 1 }} data-notr>{m.content}</span><button className="icon-btn" style={{ width: 24, height: 24 }} aria-label="Delete memory" onClick={() => void call("DELETE", undefined, `?id=${encodeURIComponent(m.id)}`)}><I.Trash size={16} /></button></div>)}
           <button className="btn danger" style={{ marginTop: 12 }} onClick={() => app.confirm("Delete all memory?", "Synchro will forget everything it has stored about you.", "Delete", () => { void call("DELETE").then(() => app.say("Memory cleared")); })}>Delete all</button>
         </>
       )}
@@ -692,7 +692,7 @@ function CodeTab() {
   return (
     <>
       <div className="promo">
-        <div><div style={{ fontWeight: 560, fontSize: 15, marginBottom: 6 }}>Synchro Code</div><p className="d" style={{ margin: "0 0 14px" }}>Write, debug and run code with Synchro. Pick a mode, attach files with @, and preview results right in the browser.</p><button className="btn dark" onClick={app.goCode}>Open Synchro Code</button></div>
+        <div><div style={{ fontWeight: "var(--fw-strong)", fontSize: "var(--fs-4)", marginBottom: 6 }}>Synchro Code</div><p className="d" style={{ margin: "0 0 14px" }}>Write, debug and run code with Synchro. Pick a mode, attach files with @, and preview results right in the browser.</p><button className="btn dark" onClick={app.goCode}>Open Synchro Code</button></div>
         <div className="term"><span style={{ color: "#e5604f" }}>●</span> <span style={{ color: "#e8b84a" }}>●</span> <span style={{ color: "#5fb36b" }}>●</span><div style={{ marginTop: 10 }}>&gt; Fix the auth bug in signup flow</div></div>
       </div>
       <H>Defaults</H>

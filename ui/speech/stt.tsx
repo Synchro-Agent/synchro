@@ -108,10 +108,10 @@ export function STT({ say, sub, setSub }: ToolProps) {
   const modes = [...(fileOk ? [{ k: "file", label: "Từ tệp" }] : []), ...(liveOk ? [{ k: "live", label: "Trực tiếp" }] : []), ...(alignOk ? [{ k: "align", label: "Căn lời có sẵn" }] : [])];
   return (
     <Split head={<Head tool="stt">{modes.length > 1 && <Tabs label="Nguồn" value={mode} onChange={(k) => { setSub(k); setOpen(null); }} items={modes} />}</Head>} tab={panel} setTab={setPanel}
-      tabs={[{ k: "set", label: "Cài đặt", icon: <I.Sliders size={14} /> }, { k: "hist", label: "Lịch sử", icon: <I.History size={14} /> }]}
+      tabs={[{ k: "set", label: "Cài đặt", icon: <I.Sliders size={16} /> }, { k: "hist", label: "Lịch sử", icon: <I.History size={16} /> }]}
       side={panel === "hist" ? (
         recent === null ? <div className="sp-empty"><Spin /></div> : !recent.length ? <div className="sp-empty">Chưa có bản chép lời nào.</div> : (
-          <>{recent.map((r) => <button key={r.id} className="sp-hitem" onClick={() => load(r)}><I.Subtitle size={14} /><span><b data-notr>{r.title}</b><small>{r.kind === "live" ? `${KIND_LABEL.live} · ` : ""}{fmtDur(Number(r.meta.dur ?? r.meta.seconds ?? 0))} · {ago(r.createdAt)}</small></span></button>)}</>
+          <>{recent.map((r) => <button key={r.id} className="sp-hitem" onClick={() => load(r)}><I.Subtitle size={16} /><span><b data-notr>{r.title}</b><small>{r.kind === "live" ? `${KIND_LABEL.live} · ` : ""}{fmtDur(Number(r.meta.dur ?? r.meta.seconds ?? 0))} · {ago(r.createdAt)}</small></span></button>)}</>
         )
       ) : mode === "align" ? (
         <p className="sp-hint">Căn lời có sẵn không cần cài đặt: chỉ cần tệp âm thanh và đúng lời nói trong đó. ElevenLabs trả về thời điểm bắt đầu, kết thúc của từng từ.</p>
@@ -163,14 +163,14 @@ export function STT({ say, sub, setSub }: ToolProps) {
             <div className="sp-gen">
               <Recorder say={say} label="Ghi âm để chép" onDone={(f) => { setFile(f); setUrl(""); }} />
               <span className="sp-muted">{STT_MODELS.find((x) => x.id === model)?.name} · tính theo thời lượng âm thanh</span>
-              <button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={(!file && !/^https?:\/\//.test(url.trim())) || busy} onClick={run}>{busy ? <Spin /> : <I.Subtitle size={14} />}{busy ? "Đang chép…" : "Chép lời"}</button>
+              <button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={(!file && !/^https?:\/\//.test(url.trim())) || busy} onClick={run}>{busy ? <Spin /> : <I.Subtitle size={16} />}{busy ? "Đang chép…" : "Chép lời"}</button>
             </div>
             <ErrBox msg={err} />
             <div className="sp-sec-h"><b>Bản chép gần đây</b>{(recent?.length ?? 0) > 1 && <span className="sp-card-r"><BulkButton b={bkS} compact /></span>}</div>
             {recent === null ? <div className="sp-empty"><Spin /></div> : !recent.length ? <div className="sp-empty">Chưa có bản chép lời nào.</div> : (
               <table className="sp-table sp-hist">
                 <thead><tr><th>Tên</th><th>Thời lượng</th><th>Tạo lúc</th></tr></thead>
-                <tbody>{pgS.items.map((r) => <tr key={r.id} onClick={() => load(r)} {...bulkRow(bkS, r)}><td>{bkS.on ? <BulkCheck on={bkS.has(r)} /> : <I.Subtitle size={14} />}<span data-notr>{r.title}</span>{r.kind === "live" && <span className="sp-pill">{KIND_LABEL.live}</span>}</td><td>{fmtDur(Number(r.meta.dur ?? r.meta.seconds ?? 0))}</td><td>{ago(r.createdAt)}</td></tr>)}</tbody>
+                <tbody>{pgS.items.map((r) => <tr key={r.id} onClick={() => load(r)} {...bulkRow(bkS, r)}><td>{bkS.on ? <BulkCheck on={bkS.has(r)} /> : <I.Subtitle size={16} />}<span data-notr>{r.title}</span>{r.kind === "live" && <span className="sp-pill">{KIND_LABEL.live}</span>}</td><td>{fmtDur(Number(r.meta.dur ?? r.meta.seconds ?? 0))}</td><td>{ago(r.createdAt)}</td></tr>)}</tbody>
               </table>
             )}
             <PageBar pg={pgS} />
@@ -220,13 +220,13 @@ function Transcript({ item, data, say, onClose, onDelete }: { item: Item; data: 
       <div className="sp-trans-h">
         <div style={{ minWidth: 0 }}><b data-notr>{item.title}</b><span className="sp-muted">{[m.dur ? fmtDur(m.dur) : "", lname ? `${lname}${m.prob ? ` (${Math.round(m.prob * 100)}%)` : ""}` : "", speakers.length > 1 ? `${speakers.length} người nói` : ""].filter(Boolean).join(" · ")}</span></div>
         <div className="sp-trans-a">
-          <label className="sp-search sm"><I.Search size={14} /><input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Tìm trong bản chép" aria-label="Tìm trong bản chép" /></label>
+          <label className="sp-search sm"><I.Search size={16} /><input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Tìm trong bản chép" aria-label="Tìm trong bản chép" /></label>
           <div style={{ position: "relative" }}>
-            <button className="btn" aria-expanded={exp} onClick={() => setExp(!exp)}><I.Download size={14} />Xuất</button>
+            <button className="btn" aria-expanded={exp} onClick={() => setExp(!exp)}><I.Download size={16} />Xuất</button>
             {exp && <div className="sp-mmenu right" role="menu">{[["txt", "Văn bản (.txt)"], ["srt", "Phụ đề (.srt)"], ["vtt", "WebVTT (.vtt)"], ["json", "JSON từng từ"]].map(([k, l]) => <button key={k} role="menuitem" onClick={() => out(k)}><span><b>{l}</b></span></button>)}</div>}
           </div>
-          <button className="icon-btn" aria-label="Xóa bản chép" title="Xóa bản chép" onClick={onDelete}><I.Trash size={15} /></button>
-          <button className="btn" onClick={onClose}><I.Plus size={14} />Tệp mới</button>
+          <button className="icon-btn" aria-label="Xóa bản chép" title="Xóa bản chép" onClick={onDelete}><I.Trash size={16} /></button>
+          <button className="btn" onClick={onClose}><I.Plus size={16} />Tệp mới</button>
         </div>
       </div>
       {item.url && <Player src={item.url} dl={item.url} seekTo={seek} onTime={setNow} />}
@@ -245,7 +245,7 @@ function Transcript({ item, data, say, onClose, onDelete }: { item: Item; data: 
       {data.edited && showEdit ? (
         <div className="sp-edited">
           <p data-notr>{data.edited}</p>
-          <button className="btn" onClick={() => navigator.clipboard?.writeText(data.edited ?? "").then(() => say("Đã sao chép"))}><I.Copy size={14} />Sao chép</button>
+          <button className="btn" onClick={() => navigator.clipboard?.writeText(data.edited ?? "").then(() => say("Đã sao chép"))}><I.Copy size={16} />Sao chép</button>
         </div>
       ) : <div className="sp-lines">
         {segs.filter((x) => !find || x.text.toLowerCase().includes(find.toLowerCase())).map((x, i) => (
@@ -338,9 +338,9 @@ function Live({ say, lang, keyterms, onSaved }: { say: (m: string) => void; lang
       </div>
       {st === "off" && lines.length > 0 && (
         <div className="sp-gen">
-          <button className="btn" onClick={() => navigator.clipboard?.writeText(lines.join(" ")).then(() => say("Đã sao chép"))}><I.Copy size={14} />Sao chép</button>
-          <button className="btn" onClick={clear}><I.Trash size={14} />Xóa</button>
-          {!d.saved && <button className="btn dark" onClick={save}><I.Download size={14} />Lưu vào lịch sử</button>}
+          <button className="btn" onClick={() => navigator.clipboard?.writeText(lines.join(" ")).then(() => say("Đã sao chép"))}><I.Copy size={16} />Sao chép</button>
+          <button className="btn" onClick={clear}><I.Trash size={16} />Xóa</button>
+          {!d.saved && <button className="btn dark" onClick={save}><I.Download size={16} />Lưu vào lịch sử</button>}
         </div>
       )}
     </div>
@@ -375,11 +375,11 @@ function Align({ say }: { say: (m: string) => void }) {
     <>
       <Drop title="Thả tệp âm thanh hoặc video" sub="Tối đa 40 MB" accept="audio/*,video/*" file={file} onFile={(f) => setFile(f[0])} compact say={say} />
       <Field label="Lời có sẵn" hint="Đúng lời nói trong tệp" htmlFor="al-t"><textarea id="al-t" className="sp-input ta" rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="Dán lời thoại, kịch bản hoặc lời bài hát…" /></Field>
-      <div className="sp-gen"><span className="sp-muted">Dùng làm phụ đề karaoke, đồng bộ lời bài hát, căn kịch bản lồng tiếng</span><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!file || !text.trim() || busy} onClick={go}>{busy ? <Spin /> : <I.Subtitle size={14} />}{busy ? "Đang căn…" : "Căn chỉnh"}</button></div>
+      <div className="sp-gen"><span className="sp-muted">Dùng làm phụ đề karaoke, đồng bộ lời bài hát, căn kịch bản lồng tiếng</span><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!file || !text.trim() || busy} onClick={go}>{busy ? <Spin /> : <I.Subtitle size={16} />}{busy ? "Đang căn…" : "Căn chỉnh"}</button></div>
       <ErrBox msg={err} />
       {words && (
         <div className="sp-card">
-          <div className="sp-card-h">{words.length} từ đã căn<span style={{ display: "flex", gap: 6 }}><button className="btn" onClick={() => exp("srt")}><I.Download size={14} />SRT</button><button className="btn" onClick={() => exp("vtt")}>VTT</button><button className="btn" onClick={() => exp("json")}>JSON</button></span></div>
+          <div className="sp-card-h">{words.length} từ đã căn<span style={{ display: "flex", gap: 6 }}><button className="btn" onClick={() => exp("srt")}><I.Download size={16} />SRT</button><button className="btn" onClick={() => exp("vtt")}>VTT</button><button className="btn" onClick={() => exp("json")}>JSON</button></span></div>
           <table className="sp-table"><thead><tr><th>Từ</th><th>Bắt đầu</th><th>Kết thúc</th></tr></thead><tbody>{words.slice(0, 400).map((w, i) => <tr key={i}><td data-notr>{w.t}</td><td>{w.s.toFixed(2)}s</td><td>{w.e.toFixed(2)}s</td></tr>)}</tbody></table>
         </div>
       )}

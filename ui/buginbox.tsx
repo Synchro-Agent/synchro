@@ -72,7 +72,7 @@ export function BugInbox() {
         ))}
       </div>
       <div className="bi-bar">
-        <div className="s-search"><I.Search size={15} /><input value={q} onChange={(e) => setQ(e.target.value)}
+        <div className="s-search"><I.Search size={16} /><input value={q} onChange={(e) => setQ(e.target.value)}
           placeholder={tr("Tìm theo tiêu đề, nội dung, người gửi")} aria-label={tr("Tìm báo lỗi")} /></div>
         <Dropdown size="sm" minWidth={150} value={cat} onChange={setCat} label={trc("Loại lỗi", "báo lỗi")}
           options={[["", trc("Mọi loại", "báo lỗi")] as const,
@@ -100,7 +100,7 @@ export function BugInbox() {
                     {` · ${when(r.createdAt)} · ${catText(r.category)} · ${sevText(r.severity)}`}</span>
                 </span>
                 {r.imageCount > 0 && <span className="bi-imgs" aria-label={tf("{n} ảnh", { n: r.imageCount })}>
-                  <I.Image size={14} />{r.imageCount}</span>}
+                  <I.Image size={16} />{r.imageCount}</span>}
                 <StatusPill s={r.status} />
               </button>
             </li>
@@ -187,13 +187,13 @@ function Detail({ id, back }: { id: string; back: () => void }) {
               onChange={(s) => void patch({ status: s }, "status")}
               options={BUG_STATUSES.map((s) => [s, statusText(s)] as const)} />
             <button type="button" className="btn sm" onClick={() => void copy()}>
-              <I.Copy size={14} />Sao chép Markdown</button>
+              <I.Copy size={16} />Sao chép Markdown</button>
             <a className="btn sm" href={`/api/bug-reports/${id}/zip`} download>
-              <I.Download size={14} />Tải tất cả (.zip)</a>
+              <I.Download size={16} />Tải tất cả (.zip)</a>
             <button type="button" className="btn sm" disabled={!!busy} onClick={async () => {
               if (await patch({ seen: false }, "unread")) { app.say(tr("Đã đánh dấu chưa đọc")); back(); }
-            }}><I.Eye size={14} />Đánh dấu chưa đọc</button>
-            <button type="button" className="btn sm bi-del" onClick={del}><I.Trash size={14} />Xóa</button>
+            }}><I.Eye size={16} />Đánh dấu chưa đọc</button>
+            <button type="button" className="btn sm bi-del" onClick={del}><I.Trash size={16} />Xóa</button>
           </div>
 
           <div className="br-sub">Chuyện gì đã xảy ra</div>

@@ -33,7 +33,7 @@ type PublicStyle = {
 export function DesignChipCard({ chip, onRemove }: { chip: DesignChip; onRemove: () => void }) {
   return (
     <span className="pick-chip sty-chip">
-      <I.Palette size={14} />
+      <I.Palette size={16} />
       <span className="cv-ell">{trc("Kiểu:", "chip phong cách")} <span data-notr>{chip.name}</span></span>
       <button className="icon-btn" aria-label={tf("Bỏ kiểu {name}", { name: chip.name })} onClick={onRemove}>
         <I.X size={12} />
@@ -292,9 +292,9 @@ export function DesignStylePop({ open, onClose, onPick, files, brief, say, ancho
                         <button className="btn sty-keep" onClick={() => void keep(s)}>{tr("Lưu")}</button>
                       )}
                       <button className="icon-btn" aria-label={tf("Đổi tên {name}", { name: styleName(s) })}
-                        onClick={() => setEdit({ id: s.id, name: styleName(s) })}><I.Pencil size={15} /></button>
+                        onClick={() => setEdit({ id: s.id, name: styleName(s) })}><I.Pencil size={16} /></button>
                       <button className="icon-btn" aria-label={tf("Xóa {name}", { name: styleName(s) })}
-                        onClick={() => remove(s)}><I.Trash size={15} /></button>
+                        onClick={() => remove(s)}><I.Trash size={16} /></button>
                     </>
                   )}
                 </div>

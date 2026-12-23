@@ -1,4 +1,4 @@
-// Icon các công cụ Speech: Phosphor Light như phần còn lại của app (ui/phosphor-data.ts). Rê chuột vào thẻ / mục chứa icon thì icon biến
+// Icon các công cụ Speech: Phosphor Regular như phần còn lại của app (ui/phosphor-data.ts). Rê chuột vào thẻ / mục chứa icon thì icon biến
 // sang một icon cùng nghĩa (morphicons, ui/morph.tsx) — vd. chữ Aa thành loa (đọc văn bản), quả địa cầu thành dịch (lồng tiếng). Dùng chung cho
 // trang chính, tab trên điện thoại và mục con ở thanh bên.
 import React from "react";

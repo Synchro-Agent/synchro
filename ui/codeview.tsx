@@ -66,7 +66,7 @@ const PERMS: { k: PermMode; label: string; short: string; desc: string }[] = [
   { k: "edits", label: "Tự sửa tệp", short: "Tự sửa tệp", desc: "Tự sửa tệp, chỉ hỏi trước khi chạy lệnh có thể thay đổi máy (cài gói, xóa, push…)." },
   { k: "auto", label: "Tự động", short: "Tự động", desc: "Không hỏi gì: Synchro tự sửa tệp và chạy lệnh để làm xong việc." },
 ];
-const permIcon = (k: PermMode, s = 14) => (k === "ask" ? <I.Shield size={s} /> : k === "edits" ? <I.M icon="Pencil" size={s} /> : <I.M icon="Rocket" size={s} />);
+const permIcon = (k: PermMode, s = 16) => (k === "ask" ? <I.Shield size={s} /> : k === "edits" ? <I.M icon="Pencil" size={s} /> : <I.M icon="Rocket" size={s} />);
 export type CodeMeta = { state?: SessionState; reason?: string | null; running?: boolean };
 type Ctx = { id: number; name: string; text: string; size: number; kind: "file" | "doc"; pinned?: boolean; off?: boolean };
 type Say = (m: string) => void;
@@ -1186,8 +1186,8 @@ export function CodeView(
                 <div key={c.id} className="cv-row">
                   <button className={`cv-sw ${c.off ? "" : "on"}`} onClick={() => setCtx((a) => a.map((x) => (x.id === c.id ? { ...x, off: !x.off } : x)))} aria-label="Bật/tắt"><i /></button>
                   <span className="cv-ell">{c.name}</span><em>{fmtK(tok(c.text))}</em>
-                  <button className="icon-btn" onClick={() => setCtx((a) => a.map((x) => (x.id === c.id ? { ...x, pinned: !x.pinned } : x)))} aria-label="Ghim">{c.pinned ? <I.M icon="PinOff" size={14} /> : <I.M icon="Pin" size={14} />}</button>
-                  <button className="icon-btn" onClick={() => setCtx((a) => a.filter((x) => x.id !== c.id))} aria-label="Xóa"><I.Trash size={14} /></button>
+                  <button className="icon-btn" onClick={() => setCtx((a) => a.map((x) => (x.id === c.id ? { ...x, pinned: !x.pinned } : x)))} aria-label="Ghim">{c.pinned ? <I.M icon="PinOff" size={16} /> : <I.M icon="Pin" size={16} />}</button>
+                  <button className="icon-btn" onClick={() => setCtx((a) => a.filter((x) => x.id !== c.id))} aria-label="Xóa"><I.Trash size={16} /></button>
                 </div>
               ))}
               <button className="ctxp-btn" onClick={() => setCtx((a) => a.filter((x) => x.pinned))}>Xóa tệp chưa ghim</button>
@@ -1280,7 +1280,7 @@ export function CodeView(
                       {n.files?.length ? <div className="attach sent">{n.files.map((f) => <FileCard key={f.name}
                         name={f.name} folder={f.folder} count={f.count} fid={f.id} onOpen={() => fm.show(f.name, f.id)}
                         onContextMenu={(e) => fm.open(e, f.name, undefined, f.id)} />)}</div> : null}
-                      {n.atts.length > 0 && <div className="cv-atts end">{n.atts.map((a, k) => <button key={k} className={`cv-att ${a.k}`} onClick={() => setViewer(a)}>{a.k === "error" ? <I.M icon="Alert" size={14} /> : <I.M icon="Code" size={14} />}{a.name}</button>)}</div>}
+                      {n.atts.length > 0 && <div className="cv-atts end">{n.atts.map((a, k) => <button key={k} className={`cv-att ${a.k}`} onClick={() => setViewer(a)}>{a.k === "error" ? <I.M icon="Alert" size={16} /> : <I.M icon="Code" size={16} />}{a.name}</button>)}</div>}
                       {editing?.id === n.id ? (
                         <div className="cv-edit">
                           <textarea autoFocus aria-label="Sửa tin nhắn" value={editing.text} rows={Math.min(6, editing.text.split("\n").length + 1)} onChange={(e) => setEditing({ id: n.id, text: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) branch(n, editing.text); if (e.key === "Escape") setEditing(null); }} />
@@ -1288,7 +1288,7 @@ export function CodeView(
                         </div>
                       ) : (
                         <div className="cv-user-row">
-                          {!busy && <button className="icon-btn cv-edit-btn" onClick={() => setEditing({ id: n.id, text: n.user })} aria-label="Sửa và rẽ nhánh" title="Sửa và rẽ nhánh"><I.Pencil size={15} /></button>}
+                          {!busy && <button className="icon-btn cv-edit-btn" onClick={() => setEditing({ id: n.id, text: n.user })} aria-label="Sửa và rẽ nhánh" title="Sửa và rẽ nhánh"><I.Pencil size={16} /></button>}
                           <div className="user-msg">{unredact(n.user)}</div>
                         </div>
                       )}
@@ -1307,7 +1307,7 @@ export function CodeView(
                         {n.skills?.length ? (
                           <div className="skill-used">{n.skills.map((k) => (
                             <span key={k} className="skill-chip">
-                              <I.Scroll size={13} />{tr("Đang dùng skill")}: {k}
+                              <I.Scroll size={14} />{tr("Đang dùng skill")}: {k}
                             </span>
                           ))}</div>
                         ) : null}
@@ -1330,14 +1330,14 @@ export function CodeView(
                             }} />
                         ) : !n.done ? <Thinking label="Đang suy nghĩ…" /> : null}
                       </div>
-                      {n.noWs && <div className="cv-nows"><I.M icon="Alert" size={13} />Trả lời không có workspace: chưa sửa tệp nào của bạn.</div>}
+                      {n.noWs && <div className="cv-nows"><I.M icon="Alert" size={14} />Trả lời không có workspace: chưa sửa tệp nào của bạn.</div>}
                       {n.wsWait && (
                         <div className="cv-wswait" role="alert">
-                          <div className="cv-wswait-t"><I.M icon="Alert" size={15} /><span><b>Chưa làm gì trong repo của bạn.</b> {n.wsWait}</span></div>
+                          <div className="cv-wswait-t"><I.M icon="Alert" size={16} /><span><b>Chưa làm gì trong repo của bạn.</b> {n.wsWait}</span></div>
                           {n.id === lastId && <div className="cv-wswait-a"><button className="btn dark" disabled={busy} onClick={() => wsRetry(n)}>Thử lại</button><button className="btn" disabled={busy} onClick={() => wsSkip(n)}>Trả lời không cần workspace</button></div>}
                         </div>
                       )}
-                      {n.stopped && <div className="cv-stopped"><I.Stop size={11} />Đã dừng · giữ lại phần đã viết</div>}
+                      {n.stopped && <div className="cv-stopped"><I.Stop size={12} />Đã dừng · giữ lại phần đã viết</div>}
                       {n.done && n.ai && (
                         <div className="actions in">
                           <button className="icon-btn" onClick={() => { navigator.clipboard?.writeText(unredact(n.ai)); say("Đã sao chép"); }} aria-label="Sao chép"><I.Copy size={16} /></button>
@@ -1384,7 +1384,7 @@ export function CodeView(
             <div className="composer cv-composer" data-drag={dragOn ? "1" : undefined} onMouseDown={(e) => { if ((e.target as HTMLElement).closest("button,a,input,textarea,select,label,[role=button],.menu,.attach,.cv-errbox,.cv-mention")) return; e.preventDefault(); ta.current?.focus(); }}>
               {errOpen && (
                 <div className="cv-errbox">
-                  <div className="cv-mh"><I.Alert size={14} />Dán log lỗi / stack trace</div>
+                  <div className="cv-mh"><I.Alert size={16} />Dán log lỗi / stack trace</div>
                   <textarea autoFocus aria-label="Dán log lỗi / stack trace" rows={6} value={errText} onChange={(e) => setErrText(e.target.value)} placeholder={"TypeError: Cannot read properties of undefined\n    at login (src/lib/auth.ts:12:18)"} />
                   <div className="cv-custom-r"><button className="btn" onClick={() => { setErrText(""); setErrOpen(false); }}>Hủy</button><button className="btn dark" onClick={addErr} disabled={!errText.trim()}>Đính kèm</button></div>
                 </div>
@@ -1397,7 +1397,7 @@ export function CodeView(
                   )}
                   {atts.map((a, k) => (
                     <div key={k} className={`cv-pill att ${a.k}`}>
-                      <button className="n" onClick={() => setViewer(a)} title="Xem lại">{a.k === "error" ? <I.M icon="Alert" size={13} /> : <I.M icon="Code" size={13} />}{a.name}</button>
+                      <button className="n" onClick={() => setViewer(a)} title="Xem lại">{a.k === "error" ? <I.M icon="Alert" size={14} /> : <I.M icon="Code" size={14} />}{a.name}</button>
                       <button onClick={() => setAtts((x) => x.filter((_, j) => j !== k))} aria-label="Xóa"><I.X size={12} /></button>
                     </div>
                   ))}
@@ -1486,11 +1486,11 @@ export function CodeView(
         <div className="cv-side-h" hidden={pane === "browser"}>
           {(["terminal", "browser", "files", "block"] as PaneKind[]).filter((k) => mountedP.includes(k) && (k !== "block" || panel)).map((k) => (
             <button key={k} className={`cv-side-tab ${pane === k ? "on" : ""}`} onClick={() => setPane(k)}>
-              {k === "terminal" ? <><I.Terminal size={14} />Terminal</> : k === "browser" ? <><I.Globe size={14} />Trình duyệt</> : k === "files" ? <><I.Folder size={14} />File</> : <><I.Code size={14} /><span className="cv-ell" data-notr>{panel?.name}</span></>}
+              {k === "terminal" ? <><I.Terminal size={16} />Terminal</> : k === "browser" ? <><I.Globe size={16} />Trình duyệt</> : k === "files" ? <><I.Folder size={16} />File</> : <><I.Code size={16} /><span className="cv-ell" data-notr>{panel?.name}</span></>}
             </button>
           ))}
           <div className="cv-sp" />
-          <button className="icon-btn" onClick={() => setPaneMax(!paneMax)} aria-label={paneMax ? "Thu nhỏ" : "Phóng to"} title={paneMax ? "Thu nhỏ" : "Phóng to"}>{paneMax ? <I.M icon="Collapse" size={15} /> : <I.M icon="Expand" size={15} />}</button>
+          <button className="icon-btn" onClick={() => setPaneMax(!paneMax)} aria-label={paneMax ? "Thu nhỏ" : "Phóng to"} title={paneMax ? "Thu nhỏ" : "Phóng to"}>{paneMax ? <I.M icon="Collapse" size={16} /> : <I.M icon="Expand" size={16} />}</button>
           <button className="icon-btn" onClick={() => { setPane(null); setPaneMax(false); }} aria-label="Đóng khung" title="Đóng khung"><I.X size={15} /></button>
         </div>
         <div className="cv-side-b">
@@ -1504,15 +1504,15 @@ export function CodeView(
 
       {selBox && (
         <div className="cv-sel" style={{ left: selBox.x, top: selBox.y }} onMouseDown={(e) => e.preventDefault()}>
-          <button onClick={() => quote("explain")}><I.Bulb size={14} />Giải thích đoạn này</button>
-          <button onClick={() => { setInl({ x: selBox.x - 120, y: selBox.y + 28, text: selBox.text, v: "" }); setSelBox(null); }}><I.Pencil size={14} />Viết lại (Inline Edit)</button>
-          <button onClick={() => quote("bug")}><I.Alert size={14} />Báo lỗi dòng này</button>
+          <button onClick={() => quote("explain")}><I.Bulb size={16} />Giải thích đoạn này</button>
+          <button onClick={() => { setInl({ x: selBox.x - 120, y: selBox.y + 28, text: selBox.text, v: "" }); setSelBox(null); }}><I.Pencil size={16} />Viết lại (Inline Edit)</button>
+          <button onClick={() => quote("bug")}><I.Alert size={16} />Báo lỗi dòng này</button>
         </div>
       )}
       {inl && (
         <div className="cv-inl" style={{ left: inl.x, top: inl.y }}>
           <input autoFocus value={inl.v} placeholder="Bạn muốn sửa đoạn này thế nào?" onChange={(e) => setInl({ ...inl, v: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") submitInline(); if (e.key === "Escape") setInl(null); }} />
-          <button onClick={submitInline}><I.Enter size={14} /></button>
+          <button onClick={submitInline}><I.Enter size={16} /></button>
         </div>
       )}
       {guide && typeof document !== "undefined" && createPortal(
@@ -1680,7 +1680,7 @@ function SidePanel({ panel, setPanel, say, onFix }: { panel: Panel; setPanel: (p
   return (
     <aside className="cv-panel">
       <div className="cv-ph">
-        <div className="cv-pn"><I.Code size={15} /><b>{panel.name}</b></div>
+        <div className="cv-pn"><I.Code size={16} /><b>{panel.name}</b></div>
         {panel.runnable && (
           <div className="cv-tabs">
             <button className={panel.tab === "code" ? "on" : ""} onClick={() => setPanel({ ...panel, tab: "code" })}>Mã</button>

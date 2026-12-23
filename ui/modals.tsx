@@ -31,7 +31,7 @@ export function Confirm({ title, text, ok, onCancel, onOk, children, busy, safe 
   return (
     <div className="overlay cf-top" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onCancel(); }}>
       <div className="modal sm" style={{ width: 420, maxWidth: "calc(100vw - 32px)" }} role="alertdialog" aria-modal="true" aria-labelledby={`${id}-t`} aria-describedby={`${id}-d`}>
-        <h2 id={`${id}-t`} style={{ fontSize: 15, margin: "0 0 6px" }}>{title}</h2>
+        <h2 id={`${id}-t`} style={{ fontSize: "var(--fs-4)", margin: "0 0 6px" }}>{title}</h2>
         <p id={`${id}-d`} style={{ margin: "0 0 20px", fontSize: "var(--fs-3)" }}>{text}</p>
         {children}
         <div className="modal-foot">
@@ -91,7 +91,7 @@ export function AskText({ title, init = "", ok, need, onCancel, onOk }: { title:
   return createPortal(
     <div className="overlay cf-top" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
       <form className="modal sm" style={{ width: 420 }} onSubmit={(e) => { e.preventDefault(); go(); }}>
-        <h2 style={{ fontSize: 15, margin: "0 0 12px" }}>{title}</h2>
+        <h2 style={{ fontSize: "var(--fs-4)", margin: "0 0 12px" }}>{title}</h2>
         <input className="field" autoFocus value={v} aria-label={title} onChange={(e) => setV(e.target.value)} onFocus={(e) => e.target.select()}
           onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); onCancel(); } }} />
         <div className="modal-foot" style={{ marginTop: 20 }}><button type="button" className="btn" onClick={onCancel}>Hủy</button><button className="btn dark" disabled={need && !v.trim()}>{ok}</button></div>
@@ -115,7 +115,7 @@ export function LangModal({ onClose }: { onClose: () => void }) {
           <button className="icon-btn sy-x" onClick={onClose} aria-label="Đóng"><I.X size={15} /></button>
         </div>
         <div className="sy-mb">
-          <label className="sy-search"><I.Search size={15} /><input autoFocus placeholder="Tìm ngôn ngữ" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+          <label className="sy-search"><I.Search size={16} /><input autoFocus placeholder="Tìm ngôn ngữ" value={q} onChange={(e) => setQ(e.target.value)} /></label>
           <div className="sy-langs" data-notr>
             {LANGS.filter(([, n, e]) => (n + e).toLowerCase().includes(q.toLowerCase())).map(([k, n, e, g, code]) => (
               <button key={k} className={lang === k ? "on" : ""} aria-pressed={lang === k} onClick={() => { setLang(k); setVlang(k === "en" ? "English" : "Vietnamese"); onClose(); }}>
@@ -181,7 +181,7 @@ export function UpgradeModal({ onClose, say }: { onClose: () => void; say: (m: s
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal sm" style={{ width: 760 }}>
         <button className="icon-btn" aria-label={tr("Đóng")} onClick={onClose} style={{ position: "absolute", top: 14, right: 14 }}><I.X size={16} /></button>
-        <h2 style={{ fontSize: 18 }}>Chọn gói phù hợp với bạn</h2>
+        <h2 style={{ fontSize: "var(--fs-5)" }}>Chọn gói phù hợp với bạn</h2>
         <div className="plans">
           {plans.map(([n, p, d, b], i) => (
             <div key={n} className={`plan ${i === 1 ? "hl" : ""}`}>
@@ -318,7 +318,7 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
       <div className="modal settings sy-settings" aria-label="Settings">
         <div className="s-nav">
           <div className="sy-snav-h"><b>Settings</b></div>
-          <div className="s-search"><I.Search size={15} /><input placeholder="Search" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <div className="s-search"><I.Search size={16} /><input placeholder="Search" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} /></div>
           <div className="s-group">Settings</div>
           {f(items).map(([n, ic]) => item(n, ic))}
           <div className="s-group">Customize</div>

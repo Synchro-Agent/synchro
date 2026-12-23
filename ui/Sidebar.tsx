@@ -109,25 +109,25 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, codeCur, code
   const chatsOf = (l: SideItem[]) => l.flatMap((it) => (it.k === "chat" ? [it.c] : []));
   const codesOf = (l: SideItem[]) => l.flatMap((it) => (it.k === "code" ? [it.c] : []));
   const sideActs: BulkAct<SideItem>[] = [
-    { id: "pin", label: "Ghim", icon: <I.M icon="Pin" size={15} />, when: (l) => l.some((it) => !it.c.pinned), run: (l) => {
+    { id: "pin", label: "Ghim", icon: <I.M icon="Pin" size={16} />, when: (l) => l.some((it) => !it.c.pinned), run: (l) => {
       const ids = new Set(chatsOf(l).map((c) => c.id)); setChats((cs) => cs.map((c) => (ids.has(c.id) ? { ...c, pinned: true } : c)));
       for (const c of codesOf(l)) if (!c.pinned) x().codePatch(c.id, { pinned: true });
       x().say(`Đã ghim ${l.length} mục`);
     } },
-    { id: "unpin", label: "Bỏ ghim", icon: <I.M icon="PinOff" size={15} />, when: (l) => l.some((it) => it.c.pinned), run: (l) => {
+    { id: "unpin", label: "Bỏ ghim", icon: <I.M icon="PinOff" size={16} />, when: (l) => l.some((it) => it.c.pinned), run: (l) => {
       const ids = new Set(chatsOf(l).map((c) => c.id)); setChats((cs) => cs.map((c) => (ids.has(c.id) ? { ...c, pinned: false } : c)));
       for (const c of codesOf(l)) if (c.pinned) x().codePatch(c.id, { pinned: false });
       x().say(`Đã bỏ ghim ${l.length} mục`);
     } },
-    { id: "proj", label: "Thêm vào dự án", icon: <I.FolderPlus size={15} />, when: (l) => chatsOf(l).length > 0 && projects.some((p) => !p.archived),
+    { id: "proj", label: "Thêm vào dự án", icon: <I.FolderPlus size={16} />, when: (l) => chatsOf(l).length > 0 && projects.some((p) => !p.archived),
       choices: () => projects.filter((p) => !p.archived).map((p) => ({ id: String(p.id), label: p.name })),
       run: (l, pid) => { const ids = new Set(chatsOf(l).map((c) => c.id)); const pr = projects.find((p) => String(p.id) === pid); if (!pr) return; setChats((cs) => cs.map((c) => (ids.has(c.id) ? { ...c, project: pr.id } : c))); x().say(`Đã thêm ${ids.size} đoạn chat vào "${pr.name}"`); } },
-    { id: "unproj", label: "Gỡ khỏi dự án", icon: <I.Layers size={15} />, when: (l) => chatsOf(l).some((c) => c.project !== undefined), run: (l) => {
+    { id: "unproj", label: "Gỡ khỏi dự án", icon: <I.Layers size={16} />, when: (l) => chatsOf(l).some((c) => c.project !== undefined), run: (l) => {
       const ids = new Set(chatsOf(l).map((c) => c.id)); setChats((cs) => cs.map((c) => (ids.has(c.id) ? { ...c, project: undefined } : c))); x().say("Đã gỡ khỏi dự án");
     } },
-    { id: "arch", label: "Lưu trữ", icon: <I.Archive size={15} />, when: (l) => codesOf(l).some((c) => !c.archived), run: (l) => { for (const c of codesOf(l)) if (!c.archived) x().codePatch(c.id, { archived: true }); x().say("Đã lưu trữ các phiên code đã chọn"); } },
-    { id: "unarch", label: "Khôi phục", icon: <I.Restore size={15} />, when: (l) => codesOf(l).some((c) => c.archived), run: (l) => { for (const c of codesOf(l)) if (c.archived) x().codePatch(c.id, { archived: false }); x().say("Đã khôi phục các phiên code đã chọn"); } },
-    { id: "del", label: "Xóa", icon: <I.Trash size={15} />, danger: true,
+    { id: "arch", label: "Lưu trữ", icon: <I.Archive size={16} />, when: (l) => codesOf(l).some((c) => !c.archived), run: (l) => { for (const c of codesOf(l)) if (!c.archived) x().codePatch(c.id, { archived: true }); x().say("Đã lưu trữ các phiên code đã chọn"); } },
+    { id: "unarch", label: "Khôi phục", icon: <I.Restore size={16} />, when: (l) => codesOf(l).some((c) => c.archived), run: (l) => { for (const c of codesOf(l)) if (c.archived) x().codePatch(c.id, { archived: false }); x().say("Đã khôi phục các phiên code đã chọn"); } },
+    { id: "del", label: "Xóa", icon: <I.Trash size={16} />, danger: true,
       confirm: (l) => { const a = chatsOf(l).length, b = codesOf(l).length; return { title: `Xóa ${l.length} mục?`, text: `${[a ? `${a} đoạn chat` : "", b ? `${b} phiên code` : ""].filter(Boolean).join(" và ")} sẽ bị xóa khỏi mọi thiết bị, cùng với ghi chú trong Bộ não và liên kết chia sẻ. Không hoàn tác được.`, ok: "Xóa" }; },
       run: (l) => {
         const ids = new Set(chatsOf(l).map((c) => c.id)), cids = new Set(codesOf(l).map((c) => c.id));
@@ -199,7 +199,7 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, codeCur, code
       <div key={p.id}>
         <div className="chat-wrap" ref={sideProj === p.id ? sideRef : undefined}>
           <button className={`chat-item pj-row ${view === "project" && curProj === p.id ? "active" : ""}`} onClick={() => { x().setCurProj(p.id); pickView("project"); }}>
-            <span className="pj-ic"><I.Layers size={15} /></span>
+            <span className="pj-ic"><I.Layers size={16} /></span>
             <span>{p.name}</span>
           </button>
           {/* Nút riêng đặt đè lên biểu tượng, không lồng trong nút của dòng: nút lồng nút thì bàn phím không tới được. */}
@@ -251,7 +251,7 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, codeCur, code
             <div className={`fold ${archOpen ? "open" : ""}`}><div><div className="chat-list code-arch">{pgArch.items.map(codeRow)}</div>{sidePager(pgArch)}</div></div>
           </>
         )}
-        <div className="section-label sec-toggle"><button className="sec-btn" onClick={() => setRecentOpen(!recentOpen)}><span>Đoạn chat và tác vụ</span><span className={`sec-chev ${recentOpen ? "open" : ""}`}><I.Chevron size={14} /></span></button>{sideItems.length > 0 && <button className={`icon-btn bk-side${sb.on ? " on" : ""}`} style={{ width: 24, height: 24 }} aria-pressed={sb.on} aria-label={sb.on ? "Xong" : "Chọn hàng loạt"} data-tip={sb.on ? "Xong" : "Chọn hàng loạt"} onClick={() => (sb.on ? sb.exit() : sb.start())}>{sb.on ? <I.X size={14} /> : <I.ListChecks size={16} />}</button>}<button className="icon-btn" style={{ width: 24, height: 24 }} aria-label="Tìm kiếm đoạn chat" data-tip="Tìm kiếm đoạn chat" onClick={() => x().openSearch()}><I.Search size={15} /></button></div>
+        <div className="section-label sec-toggle"><button className="sec-btn" onClick={() => setRecentOpen(!recentOpen)}><span>Đoạn chat và tác vụ</span><span className={`sec-chev ${recentOpen ? "open" : ""}`}><I.Chevron size={14} /></span></button>{sideItems.length > 0 && <button className={`icon-btn bk-side${sb.on ? " on" : ""}`} style={{ width: 24, height: 24 }} aria-pressed={sb.on} aria-label={sb.on ? "Xong" : "Chọn hàng loạt"} data-tip={sb.on ? "Xong" : "Chọn hàng loạt"} onClick={() => (sb.on ? sb.exit() : sb.start())}>{sb.on ? <I.X size={14} /> : <I.ListChecks size={16} />}</button>}<button className="icon-btn" style={{ width: 24, height: 24 }} aria-label="Tìm kiếm đoạn chat" data-tip="Tìm kiếm đoạn chat" onClick={() => x().openSearch()}><I.Search size={16} /></button></div>
         {/* Danh sách VÀ thanh phân trang nằm trong MỘT div là con duy nhất của .fold (như các khối .fold ở trên): .fold dùng grid-template-rows 0fr chỉ co được một hàng, để hai con thì khi gập, thanh phân trang "1-20/30" vẫn còn. */}
         <div className={`fold ${recentOpen ? "open" : ""}`}>
           <div>
@@ -274,7 +274,7 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, codeCur, code
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- onClick chặn điều hướng và gọi goNew(); href chỉ để mở tab mới / chép liên kết */}
         <a className="side-brand" href="/" onClick={(e) => { e.preventDefault(); x().goNew(); }} aria-label="Synchro"><Wordmark height={17} /></a>
       </div>
-      <button className="side-search" onClick={() => x().openSearch()}><I.Search size={15} /><span>Tìm đoạn chat, tệp, lệnh…</span><kbd>⌘K</kbd></button>
+      <button className="side-search" onClick={() => x().openSearch()}><I.Search size={16} /><span>Tìm đoạn chat, tệp, lệnh…</span><kbd>⌘K</kbd></button>
       {speech && (
         <div className="side-tools">
           <div className="section-label">Công cụ Speech</div>

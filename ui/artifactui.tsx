@@ -458,7 +458,7 @@ function DeckView({ art, ai, onError, onMsg, ctl, store, loc }: { art: ArtVersio
           <span className="deck-count">{tr("Slide")} {st.cur + 1} / {st.n}</span>
           <button type="button" className="icon-btn" disabled={st.cur >= st.n - 1} onClick={() => step(1)} aria-label="Slide sau"><I.ChevronR size={16} /></button>
           <span style={{ flex: 1 }} />
-          <button className="btn deck-play" onClick={() => stage.current?.requestFullscreen?.().catch(() => {})}><I.Play size={13} />{tr("Trình chiếu")}</button>
+          <button className="btn deck-play" onClick={() => stage.current?.requestFullscreen?.().catch(() => {})}><I.Play size={14} />{tr("Trình chiếu")}</button>
         </div>
         <div className="deck-thumbs" ref={thumbs}>
           {Array.from({ length: Math.min(st.n, 40) }, (_, k) => (
@@ -748,7 +748,7 @@ Yêu cầu: ${req.trim()}`);
             <button className="icon-btn" disabled={index <= 0} onClick={() => setIndex(index - 1)} aria-label="Phiên bản trước"><span className="flip"><I.ChevronR size={14} /></span></button>
             <span title={`${tr("Phiên bản")} ${index + 1}/${versions.length}`}>{index + 1}/{versions.length}</span>
             <button className="icon-btn" disabled={index >= versions.length - 1} onClick={() => setIndex(index + 1)} aria-label="Phiên bản sau"><I.ChevronR size={14} /></button>
-            {art.complete && index > 0 && <button className={`icon-btn ${compare ? "on" : ""}`} onClick={() => setCompare(!compare)} aria-label="So sánh với bản trước" data-tip="So sánh với bản trước" aria-pressed={compare}><I.Compare size={15} /></button>}
+            {art.complete && index > 0 && <button className={`icon-btn ${compare ? "on" : ""}`} onClick={() => setCompare(!compare)} aria-label="So sánh với bản trước" data-tip="So sánh với bản trước" aria-pressed={compare}><I.Compare size={16} /></button>}
           </div>
         )}
         {runnable && <div className="art-tabs"><button className={!showCode ? "on" : ""} disabled={!art.complete} onClick={() => setTab("preview")}>{tr("Xem trước")}</button><button className={showCode ? "on" : ""} onClick={() => setTab("code")}>{tr("Mã")}</button></div>}
@@ -762,9 +762,9 @@ Yêu cầu: ${req.trim()}`);
             save={conv ? { conv, ident: art.ident, title: art.title, content: art.content } : undefined} />}
           {canPick && <button className={`icon-btn ${picking ? "on" : ""}`} onClick={togglePick} disabled={busy}
             data-tip={busy ? "Chờ trả lời xong rồi sửa" : "Chỉ vào phần muốn sửa (hoặc giữ Alt rồi bấm)"}
-            aria-label="Chỉ và sửa" aria-pressed={picking}><I.Pointer size={15} /></button>}
-          {runnable && art.type !== "markdown" && art.type !== "mermaid" && art.type !== "d2" && !showCode && <button className="icon-btn" onClick={() => setReload((x) => x + 1)} aria-label="Chạy lại" data-tip="Chạy lại"><I.Retry size={15} /></button>}
-          <button className="icon-btn" onClick={copy} aria-label="Sao chép" data-tip="Sao chép">{copied ? <I.M icon="Check" size={15} /> : <I.M icon="Copy" size={15} />}</button>
+            aria-label="Chỉ và sửa" aria-pressed={picking}><I.Pointer size={16} /></button>}
+          {runnable && art.type !== "markdown" && art.type !== "mermaid" && art.type !== "d2" && !showCode && <button className="icon-btn" onClick={() => setReload((x) => x + 1)} aria-label="Chạy lại" data-tip="Chạy lại"><I.Retry size={16} /></button>}
+          <button className="icon-btn" onClick={copy} aria-label="Sao chép" data-tip="Sao chép">{copied ? <I.M icon="Check" size={16} /> : <I.M icon="Copy" size={16} />}</button>
           {/* Nút xuất bản / Tải về chỉ dùng được khi artifact viết xong, nhưng giữ sẵn chỗ (ẩn, không bấm được) từ đầu: trước đây chúng hiện ra
               bên phải Chỉ và sửa / Chạy lại / Sao chép lúc artifact xong nên ba nút này nhảy ngang 32px ngay dưới con trỏ (nhóm canh phải). */}
           <span className={`art-slot${art.complete ? "" : " wait"}`} inert={!art.complete} aria-hidden={art.complete ? undefined : true}>
@@ -772,7 +772,7 @@ Yêu cầu: ${req.trim()}`);
             <DownloadMenu items={items} say={say} note={pptxStep ? `PowerPoint ${pptxStep}` : ""} />
           </span>
           <button className="icon-btn" onClick={() => setExpanded(!expanded)} aria-label={expanded ? "Thu nhỏ" : "Toàn màn hình"} data-tip={expanded ? "Thu nhỏ" : "Toàn màn hình"}>
-            <I.M icon={expanded ? "Collapse" : "Expand"} size={15} />
+            <I.M icon={expanded ? "Collapse" : "Expand"} size={16} />
           </button>
           <button className="icon-btn" onClick={onClose} aria-label="Đóng" data-tip="Đóng"><I.X size={16} /></button>
         </div>
@@ -805,7 +805,7 @@ Yêu cầu: ${req.trim()}`);
           <ArtifactFrame key={reload} type={art.type} content={art.content} ai={ai} onError={setErr} title={art.title} className="art-frame" onMsg={onMsg} ctl={(s) => { send.current = s; }} store={conv ? { art: { conv, ident: art.ident } } : undefined} loc={!!onAsk} />
         )}
       </div>
-      {picking && <div className="pe-bar pe-hint"><I.Pointer size={15} /><span>{tr("Bấm vào phần muốn sửa trong khung xem trước. Lần sau chỉ cần giữ Alt (⌥) rồi bấm.")}</span><button className="btn" onClick={togglePick}>{tr("Thoát")}</button></div>}
+      {picking && <div className="pe-bar pe-hint"><I.Pointer size={16} /><span>{tr("Bấm vào phần muốn sửa trong khung xem trước. Lần sau chỉ cần giữ Alt (⌥) rồi bấm.")}</span><button className="btn" onClick={togglePick}>{tr("Thoát")}</button></div>}
       {picked && (
         <form className="pe-bar" onSubmit={(e) => { e.preventDefault(); askEdit(); }}>
           <div className="pe-what"><code data-notr>{`<${picked.tag}>`}</code><span data-notr>{picked.text || picked.sel}</span>
@@ -907,7 +907,7 @@ export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, refreshKey }: { 
   const bk = useBulk(shown, (a) => a.id);
   const pg = usePage(shown, 24, `${tab}|${q}`);
   const acts: BulkAct<Summary>[] = [
-    { id: "del", label: tr("Xóa"), icon: <I.Trash size={14} />, danger: true,
+    { id: "del", label: tr("Xóa"), icon: <I.Trash size={16} />, danger: true,
       confirm: (l) => ({ title: `${tr("Xóa")} ${l.length} artifact?`, text: tr("Mọi phiên bản của các artifact này sẽ bị xóa, không hoàn tác được."), ok: tr("Xóa") }),
       run: async (l) => { const gone = new Set<string>(); await each(l, async (a) => { const r = await fetch(`/api/artifacts/${a.id}`, { method: "DELETE" }); if (r.ok) gone.add(a.id); }); setList((x) => x?.filter((a) => !gone.has(a.id)) ?? null); say(`${tr("Đã xóa")} ${gone.size} artifact`); } },
   ];
@@ -933,7 +933,7 @@ export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, refreshKey }: { 
                 <div className="art-tile-meta">
                   <span className="art-tile-ic"><ArtIcon type={a.type} size={15} /></span>
                   <div><b data-notr><button type="button" className="art-tile-open">{a.title}</button></b><span>{tr(ART_LABEL[a.type])} · {when(a.updated_at)}{a.count > 1 ? ` · ${a.count} ${tr("phiên bản")}` : ""}</span></div>
-                  {!bk.on && <button className="icon-btn" aria-label={tr("Xóa artifact")} onClick={(e) => { e.stopPropagation(); del(a.id, a.title); }}><I.Trash size={14} /></button>}
+                  {!bk.on && <button className="icon-btn" aria-label={tr("Xóa artifact")} onClick={(e) => { e.stopPropagation(); del(a.id, a.title); }}><I.Trash size={16} /></button>}
                 </div>
               </div>
             ))}

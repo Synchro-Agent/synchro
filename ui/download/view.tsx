@@ -36,9 +36,9 @@ function DesktopArt() {
         <div className="dl-win-body">
           <div className="dl-win-side">
             <div className="dl-win-brand"><Lockup height={11} /></div>
-            <span className="on"><I.Plus size={11} />Mới</span>
-            <span><I.Folder size={11} />Dự án</span>
-            <span><I.Code size={11} />Code</span>
+            <span className="on"><I.Plus size={12} />Mới</span>
+            <span><I.Folder size={12} />Dự án</span>
+            <span><I.Code size={12} />Code</span>
             <em>Gần đây</em>
             <span className="r">Lịch trình Đà Lạt 3 ngày</span>
             <span className="r">Tóm tắt báo cáo quý III</span>
@@ -49,7 +49,7 @@ function DesktopArt() {
             <div className="dl-win-hi">Tối rồi, mọi thứ thế nào?</div>
             <div className="dl-win-box">
               <span>Hôm nay tôi có thể giúp gì cho bạn?</span>
-              <div><I.Plus size={11} /><small>Claude Opus 5.5</small><b><I.Arrow size={10} /></b></div>
+              <div><I.Plus size={12} /><small>Claude Opus 5.5</small><b><I.Arrow size={10} /></b></div>
             </div>
           </div>
         </div>
@@ -65,7 +65,7 @@ function PhoneArt() {
     <div className="dl-stage dl-stage-phone" aria-hidden>
       <div className="dl-phone">
         <div className="dl-phone-status"><b>9:41</b><span><i /><i /><i /></span></div>
-        <div className="dl-phone-head"><I.Back size={14} /><span>Claude Opus 5.5 <I.Chevron size={10} /></span><I.Plus size={14} /></div>
+        <div className="dl-phone-head"><I.Back size={16} /><span>Claude Opus 5.5 <I.Chevron size={10} /></span><I.Plus size={16} /></div>
         <div className="dl-phone-chat">
           <div className="u">Gợi ý cho tôi lịch trình 3 ngày ở Đà Lạt</div>
           <div className="a">
@@ -146,7 +146,7 @@ export function DownloadView() {
         <nav><Link href="/privacy">Quyền riêng tư</Link><Link href="/terms">Điều khoản sử dụng</Link><Link href="/">Về trang chủ</Link></nav>
       </footer>
 
-      {toast && <div className="toast dl-toast" role="status"><I.InfoCircle size={15} /><span>{toast}</span></div>}
+      {toast && <div className="toast dl-toast" role="status"><I.InfoCircle size={16} /><span>{toast}</span></div>}
     </div>
   );
 }

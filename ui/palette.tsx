@@ -208,7 +208,7 @@ export function CommandPalette({ chats, projects, codes, cmds, go, seed, onClose
                   <span className="pal-i">{r.icon}</span>
                   <span className="pal-t"><span data-notr={r.group === "Lệnh" || r.more ? undefined : true}>{r.label}</span>{r.sub && <span className="muted" data-notr> — {r.sub}</span>}</span>
                   {r.keys && <kbd className="pal-k">{r.keys}</kbd>}
-                  {i === sel && <I.Enter size={14} />}
+                  {i === sel && <I.Enter size={16} />}
                 </button>
                 {cuts[r.group] && rows[i + 1]?.group !== r.group ? <div className="pal-cut" role="presentation">{tr("Đang hiện")} {MAX_SHOWN} / {cuts[r.group]} {tr("kết quả")}. {tr("Gõ thêm để thu hẹp.")}</div> : null}
               </div>

@@ -118,8 +118,8 @@ export function ScopeChoice({ value, onChange, admin, disabled }: { value: Scope
   return (
     <div className="pub-vis sk-scope" role="radiogroup" aria-label="Who can use this skill?">
       <div className="sk-scope-l">Who can use this skill?</div>
-      <button type="button" role="radio" aria-checked={value === "me"} className={value === "me" ? "on" : ""} disabled={disabled} onClick={() => onChange("me")}><I.Lock size={15} /><span><b>Only me</b><em>Goes to Your skills. Only your account uses it.</em></span></button>
-      <button type="button" role="radio" aria-checked={value === "org"} className={value === "org" ? "on" : ""} disabled={disabled} onClick={() => onChange("org")}><I.Users size={15} /><span><b>Everyone</b><em>Goes to the Library for everyone. Every account can use it.</em></span></button>
+      <button type="button" role="radio" aria-checked={value === "me"} className={value === "me" ? "on" : ""} disabled={disabled} onClick={() => onChange("me")}><I.Lock size={16} /><span><b>Only me</b><em>Goes to Your skills. Only your account uses it.</em></span></button>
+      <button type="button" role="radio" aria-checked={value === "org"} className={value === "org" ? "on" : ""} disabled={disabled} onClick={() => onChange("org")}><I.Users size={16} /><span><b>Everyone</b><em>Goes to the Library for everyone. Every account can use it.</em></span></button>
     </div>
   );
 }
@@ -192,7 +192,7 @@ export function ScoreBadge({ s }: { s?: SkillScore }) {
   if (!s || s.up + s.down === 0) return null;
   return (
     <span className={`pl-b sk-score ${s.low ? "high" : ""}`} title={s.low ? LOW_NOTE : undefined}>
-      <I.ThumbUp size={11} />{s.up}<I.ThumbDown size={11} />{s.down}{s.low && <em>Often unhelpful</em>}
+      <I.ThumbUp size={12} />{s.up}<I.ThumbDown size={12} />{s.down}{s.low && <em>Often unhelpful</em>}
     </span>
   );
 }
@@ -276,10 +276,10 @@ export function SkillsPanel({ q, Toggle }: { q: string; Toggle: ComponentType<{ 
   const bs = useBulk(shown, (x) => x.name);
   const pgS = usePage(shown, 10, q);
   const skActs: BulkAct<Item>[] = [
-    { id: "on", label: "Bật", icon: <I.M icon="Play" size={14} />, when: (l) => l.some((x) => !x.enabled), run: (l) => each(l.filter((x) => !x.enabled), (x) => toggle(x.name, true)) },
-    { id: "off", label: "Tắt", icon: <I.M icon="Pause" size={14} />, when: (l) => l.some((x) => x.enabled), run: (l) => each(l.filter((x) => x.enabled), (x) => toggle(x.name, false)) },
-    { id: "export", label: "Xuất .zip", icon: <I.Download size={14} />, stay: true, run: (l) => each(l, (x) => exportZip(x.name)) },
-    { id: "del", label: "Xóa", icon: <I.Trash size={14} />, danger: true,
+    { id: "on", label: "Bật", icon: <I.M icon="Play" size={16} />, when: (l) => l.some((x) => !x.enabled), run: (l) => each(l.filter((x) => !x.enabled), (x) => toggle(x.name, true)) },
+    { id: "off", label: "Tắt", icon: <I.M icon="Pause" size={16} />, when: (l) => l.some((x) => x.enabled), run: (l) => each(l.filter((x) => x.enabled), (x) => toggle(x.name, false)) },
+    { id: "export", label: "Xuất .zip", icon: <I.Download size={16} />, stay: true, run: (l) => each(l, (x) => exportZip(x.name)) },
+    { id: "del", label: "Xóa", icon: <I.Trash size={16} />, danger: true,
       confirm: (l) => ({ title: `${tr("Xóa")} ${l.length} skill?`, text: tr("Mọi phiên bản và tệp của các skill này sẽ bị xóa, không hoàn tác được."), ok: "Xóa" }),
       run: async (l) => { await each(l, (x) => api(`/api/skills/${x.name}`, { method: "DELETE" })); app.say(`${tr("Đã xóa")} ${l.length} skill`); setDetail(null); await load(); window.dispatchEvent(new Event(SKILLS_CHANGED)); } },
   ];
@@ -296,7 +296,7 @@ export function SkillsPanel({ q, Toggle }: { q: string; Toggle: ComponentType<{ 
         {pgS.items.map((s) => (
           <div key={s.name} className={`pl-row2 ${s.enabled ? "" : "off"}`} onClick={() => open(s.name)} {...bulkRow(bs, s)}>
             {bs.on && <BulkCheck on={bs.has(s)} />}
-            <span className="pl-mark" style={{ width: 36, height: 36 }}><I.Scroll size={17} /></span>
+            <span className="pl-mark" style={{ width: 36, height: 36 }}><I.Scroll size={18} /></span>
             <div className="pl-row2-t">
               <div className="pl-row2-h"><b data-notr><button type="button" className="art-tile-open">{s.name}</button></b><span className="pl-b" data-notr>v{s.version}</span>{s.scripts > 0 && <span className="pl-b">Scripts</span>}{s.warnings.length > 0 && <span className="pl-b mid" title={s.warnings.join("\n")}>{s.warnings.length} warning{s.warnings.length > 1 ? "s" : ""}</span>}<ScoreBadge s={sc[s.name]} />{!s.enabled && <span className="pl-b">Off</span>}{s.studio?.studios.map((k) => <span key={k} className="pl-b st" data-tip="In this section of Artifacts">{KIND_NAME[k]}</span>)}</div>
               <span data-notr>{s.description}</span>
@@ -363,7 +363,7 @@ export function SkillsPanel({ q, Toggle }: { q: string; Toggle: ComponentType<{ 
               <button className="btn danger" onClick={() => del(detail.name)}>Delete</button>
               <span style={{ flex: 1 }} />
               <button className="btn" disabled={exporting} onClick={() => exportZip(detail.name)}>{exporting
-                ? <Spinner className="art-spin sm" /> : <I.Download size={14} />}Export .zip</button>
+                ? <Spinner className="art-spin sm" /> : <I.Download size={16} />}Export .zip</button>
               <button className="btn" onClick={() => verRef.current?.click()}>Upload new version</button>
               <button className="btn dark" onClick={() => { toggle(detail.name, !detail.enabled); setDetail({ ...detail, enabled: !detail.enabled }); }}>{detail.enabled ? "Disable" : "Enable"}</button>
             </div>

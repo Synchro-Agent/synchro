@@ -74,7 +74,7 @@ function KeyForm({ p, busy, err, ws, onCancel, onSave }: { p: ApiProvider; busy:
           )}
         </>
       )}
-      {err && <div className="api-err" role="alert"><I.Alert size={14} /><span>{err}</span></div>}
+      {err && <div className="api-err" role="alert"><I.Alert size={16} /><span>{err}</span></div>}
       <div className="api-actions">
         <button type="button" className="btn" onClick={onCancel} disabled={busy}>Cancel</button>
         <button type="submit" className="btn dark" disabled={!can}>{busy
@@ -183,7 +183,7 @@ export function ProviderCard({ p, onChange, credit, bare = false }: { p: ApiProv
           )}
         </div>
       </div>
-      {p.status === "error" && p.error && !edit && <div className="api-err in"><I.Alert size={14} /><span>{p.error}</span></div>}
+      {p.status === "error" && p.error && !edit && <div className="api-err in"><I.Alert size={16} /><span>{p.error}</span></div>}
       {!owner && !p.configured && !bare && <p className="api-own"><I.Lock size={12} /><span>Only the Owner can add, change or remove API keys.</span></p>}
       {edit && <KeyForm p={p} busy={busy} err={err} ws={ws} onCancel={() => setEdit(false)} onSave={save} />}
       {!edit && p.configured && !SERVICE.has(p.id) && credit !== undefined && <CreditRow p={p} credit={credit} onChange={onChange} owner={owner} />}
@@ -222,7 +222,7 @@ export function TestBox({ catalog }: { catalog: ProviderInfo[] }) {
           ? <><Spinner className="api-spin" />Sending…</> : "Send test"}</button>
       </div>
       {out && (out.error
-        ? <div className="api-err" role="alert"><I.Alert size={14} /><span>{out.error}</span></div>
+        ? <div className="api-err" role="alert"><I.Alert size={16} /><span>{out.error}</span></div>
         : <div className="api-reply"><div className="api-reply-h"><span className="api-badge ok"><i />Works</span><span className="d">{(out.ms! / 1000).toFixed(1)} s</span></div><p data-notr>{out.text}</p></div>)}
     </div>
   );
@@ -254,9 +254,9 @@ export function ApiPanel({ embedded = false }: { embedded?: boolean }) {
       <div className="api-sum">
         <div><b data-notr>{nConn}</b><span>Providers connected</span></div>
         <div><b data-notr>{nModels}</b><span>Chat models available</span></div>
-        <p><I.Lock size={13} />Keys are encrypted on the server and never sent back to the browser.</p>
+        <p><I.Lock size={14} />Keys are encrypted on the server and never sent back to the browser.</p>
       </div>
-      {!s.owner && <p className="api-own top"><I.Lock size={13} /><span>Only the Owner can add, change or remove shared API keys and prepaid balances. As an administrator you can refresh model lists and send test messages.</span></p>}
+      {!s.owner && <p className="api-own top"><I.Lock size={14} /><span>Only the Owner can add, change or remove shared API keys and prepaid balances. As an administrator you can refresh model lists and send test messages.</span></p>}
 
       <h3 className="sec">Chat models</h3>
       <div className="api-list">{chat.map((p) => <ProviderCard key={p.id} p={p} onChange={setS} credit={s.credits?.find((c) => c.provider === p.id) ?? null} />)}</div>

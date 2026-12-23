@@ -163,7 +163,7 @@ function ToolGroup({ items, all, live, failed, stopped }: { items: ToolItem[]; a
     <div className={`wl-tools ${open ? "open" : ""}`}>
       <button className="wl-tools-h" aria-expanded={open} onClick={() => setOpen(!open)}>
         {running ? <Spinner className="wl-spin" /> : note ? (note.tone === "soft" && !live && !stopped
-          ? <I.Retry size={13} /> : <I.Alert size={13} />) : null}
+          ? <I.Retry size={14} /> : <I.Alert size={14} />) : null}
         {heads.length > 0 && <span className="wl-clogos">{heads.map((c) => <ConnLogo key={c.name} logo={c.logo} color={c.color} icon={c.icon} site={c.site} name={c.name} size={16} />)}</span>}
         <span data-notr={items.length === 1 ? true : undefined}>{label}</span>
         {note && <em className={note.tone === "soft" ? "soft" : undefined}>{tr(note.text)}</em>}
@@ -212,7 +212,7 @@ function PlansCard({ why, tried }: { why: string; tried: string[] }) {
   if (!models.loaded || models.providers.some((p) => p.plan && IMAGE_PLANS.has(p.plan.cli) && !p.plan.relogin && !tried.includes(p.plan.cli))) return null;
   return (
     <div className="wl-plans" role="status">
-      <I.Alert size={14} /><span>{tr(why === "noplan" ? "Đăng nhập gói tạo được ảnh ở Providers" : why === "auth" ? "Đăng nhập lại gói ở Providers để tạo ảnh" : "Các gói đã đăng nhập chưa tạo được ảnh lúc này. Có thể đăng nhập thêm gói khác ở Providers")}</span>
+      <I.Alert size={16} /><span>{tr(why === "noplan" ? "Đăng nhập gói tạo được ảnh ở Providers" : why === "auth" ? "Đăng nhập lại gói ở Providers để tạo ảnh" : "Các gói đã đăng nhập chưa tạo được ảnh lúc này. Có thể đăng nhập thêm gói khác ở Providers")}</span>
       <button className="btn" onClick={() => window.dispatchEvent(new Event("synchro:providers"))}>{tr("Mở Providers")}</button>
     </div>
   );
@@ -222,7 +222,7 @@ function LinkCard({ l }: { l: LinkPart }) {
   const [opened, setOpened] = useState(false);
   return (
     <div className="wl-plans wl-link" role="group" aria-label={l.name}>
-      {l.logo || l.icon || /^[a-z0-9_-]{1,60}$/.test(l.app) ? <ConnLogo logo={l.logo} icon={l.icon} name={l.name} size={20} /> : <I.SetPlug size={14} />}<span>{tr(opened ? "Đăng nhập xong thì nhắn lại yêu cầu để Synchro làm tiếp." : `Kết nối ${l.name} qua Composio để Synchro dùng được ứng dụng này.`)}</span>
+      {l.logo || l.icon || /^[a-z0-9_-]{1,60}$/.test(l.app) ? <ConnLogo logo={l.logo} icon={l.icon} name={l.name} size={20} /> : <I.SetPlug size={16} />}<span>{tr(opened ? "Đăng nhập xong thì nhắn lại yêu cầu để Synchro làm tiếp." : `Kết nối ${l.name} qua Composio để Synchro dùng được ứng dụng này.`)}</span>
       <a className="btn dark" href={l.url} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)}>{tr(opened ? "Mở lại trang kết nối" : `Kết nối ${l.name}`)}<I.External size={12} /></a>
     </div>
   );
@@ -232,7 +232,7 @@ function RateCard({ r }: { r: RatePart }) {
   const now = useNow(true), left = r.until - now;
   return (
     <div className="wl-plans wl-rate" role="status">
-      <I.Clock size={14} />
+      <I.Clock size={16} />
       <span data-notr>{left > 0 ? tf("{name} đang giới hạn tốc độ. Thử lại được sau {wait}.", { name: r.name, wait: secs(left) }) : tf("{name} đã dùng lại được.", { name: r.name })}</span>
       {left <= 0 && <button className="btn" onClick={() => window.dispatchEvent(new Event("synchro:retry"))}>{tr("Thử lại ngay")}</button>}
     </div>

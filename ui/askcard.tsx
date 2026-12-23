@@ -47,7 +47,7 @@ export function AskCard({ code, closed, live }: { code: string; closed: boolean;
   };
   return (
     <div className={`ask-card ${off ? "off" : ""}`} role="group" aria-label={tr("Synchro cần bạn chọn")}>
-      <div className="ask-h"><I.Help size={15} /><span>{off ? tr(sent ? "Đã gửi lựa chọn" : "Câu hỏi của Synchro") : tr("Synchro cần bạn chọn")}</span></div>
+      <div className="ask-h"><I.Help size={16} /><span>{off ? tr(sent ? "Đã gửi lựa chọn" : "Câu hỏi của Synchro") : tr("Synchro cần bạn chọn")}</span></div>
       {qs.map((q, i) => (
         <div key={i} className="ask-q">
           <div className="ask-qt" data-notr>{q.q}{q.multi && <em>{tr("chọn được nhiều")}</em>}</div>
@@ -66,7 +66,7 @@ export function AskCard({ code, closed, live }: { code: string; closed: boolean;
         <div className="ask-f">
           <button className="lnk" onClick={() => fire(tr(SKIP_TEXT))}>{tr("Bỏ qua, cứ làm đi")}</button>
           <span style={{ flex: 1 }} />
-          {!one || other[0]?.trim() ? <button className="btn dark" disabled={!ready} onClick={() => fire(askAnswer(qs, qs.map((_, k) => answer(k))))}>{tr("Gửi")}<I.Arrow size={14} /></button> : null}
+          {!one || other[0]?.trim() ? <button className="btn dark" disabled={!ready} onClick={() => fire(askAnswer(qs, qs.map((_, k) => answer(k))))}>{tr("Gửi")}<I.Arrow size={16} /></button> : null}
         </div>
       )}
     </div>

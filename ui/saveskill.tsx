@@ -69,7 +69,7 @@ export function SaveSkillChip({ chat, all, say }: { chat: ChatLike; all: ChatLik
   return (
     <>
       <div className="ss-chip">
-        <I.Sparkle size={14} />
+        <I.Sparkle size={16} />
         <span>{sug.repeated > 1 ? tr(`Bạn đã dặn điều này ${sug.repeated} lần.`) : tr("Đây là một lời dặn lâu dài.")}</span>
         <button className="lnk" onClick={() => setOpen(true)}>{tr("Lưu thành skill")}</button>
         <button className="icon-btn" style={{ width: 22, height: 22 }} onClick={close} aria-label="Bỏ qua gợi ý"><I.X size={13} /></button>
