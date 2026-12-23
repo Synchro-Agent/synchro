@@ -6,6 +6,7 @@
 //   ([{ title, options, cur, right, foot, below, wait, before } | { press }]); wait → chọn xong đứng im chừng ấy ms,
 //   phím gõ trong lúc đó nằm chờ rồi vào màn hình kế tiếp; before → các dòng in trước menu;
 //   agyLoseKeys → bỏ mất chừng ấy phím đầu; agyFail → in câu này rồi thoát;
+//   agyVersion, agyUsage, agyPanel → số bản, cách trả hạn mức, màn hình sau khi đã đăng nhập (mock-agy-usage.cjs);
 //   agyLink "wrap" | "osc8" | "slow" → link bị ngắt dòng | nằm trong siêu liên kết | in hai khúc cách 1,2 giây.
 //   Phím và mục đã chọn ghi vào menu-input.log.
 // - lần mở tương tác đầu tiên sau đăng nhập hiện màn hình làm quen (bảng màu, điều khoản, chia sẻ dữ liệu) — mọi phím gõ vào
@@ -193,8 +194,13 @@ function printLink(url) {
 }
 
 (async () => {
-  if (a[0] === "--version") return console.log(C.version(C.cfg.agyMenu === "1.5" ? "1.5.27 [mock]" : "1.6.0 [mock]"));
+  if (a[0] === "--version") return console.log(C.version(C.cfg.agyVersion
+    ? `${C.cfg.agyVersion} [mock]` : C.cfg.agyMenu === "1.5" ? "1.5.27 [mock]" : "1.6.0 [mock]"));
   const li = fs.existsSync(loginFile);
+  // Hạn mức: nạp khi cần, vì có kiểm thử chỉ chép tệp này và phần dùng chung.
+  const quota = () => require(path.join(__dirname, "mock-agy-usage.cjs"));
+  if (a[0] === "usage") return quota().report(gem, li && onboarded(), false);
+  if (C.flag(a, "-p") === "/usage") return quota().report(gem, li && onboarded(), true);
   if (a[0] === "models") {
     console.log("Fetching available models...");
     if (!li) { console.log("Error: Please sign in to view available models. Launch the CLI without arguments to sign in."); process.exit(1); }
@@ -381,6 +387,7 @@ function printLink(url) {
   if (a.length === 0) {
     if (!process.stdin.isTTY) { console.error("Error: interactive mode requires a terminal."); process.exit(1); }
     if (!li) await signInMenus();
+    else if (C.cfg.agyPanel) return quota().panel(gem, C.cfg.agyPanel);
     const rl = require("readline").createInterface({ input: process.stdin });
     const lines = [];
     let waiting = null;
