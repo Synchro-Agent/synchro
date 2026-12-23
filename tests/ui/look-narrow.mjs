@@ -1,5 +1,6 @@
 // Các thanh và khung ở khổ điện thoại 390px và 360px, cảm ứng (nút 44px), trên trang thật:
 // - Thanh trên artifact: Đóng cùng hàng với tên, không nút nào đứng một mình một hàng, không gì vượt mép.
+//   Hai phiên bản và khung xem tệp cũng vậy.
 // - Thanh trên Synchro Code: đủ nút trong khung, tên phiên không nằm dưới nút.
 // - Trang Kỹ năng: nút Thêm cùng hàng với bộ chọn.
 // - Khung chi tiết thư viện: cuộn bên trong, tên và hàng nút đứng yên (cả ở máy tính).
@@ -7,7 +8,7 @@
 import { login, openChrome, sleep } from "../lib/cdp.mjs";
 
 const BASE = process.env.BASE || "http://localhost:3200";
-let pass = 0, fail = 0;
+let pass = 0, fail = 0, seeded = "";
 const ok = (c, n, x = "") => {
   c ? pass++ : fail++;
   console.log(c ? "  ✓" : "  ✗", n, c ? "" : JSON.stringify(x ?? null).slice(0, 700));
@@ -63,6 +64,49 @@ try {
     await t.shot(`art-${w}`);
   }
 
+  console.log("Khung xem tệp và artifact có hai phiên bản");
+  // Đoạn chat mẫu: một artifact có bản sửa, một tệp Excel (tệp không cần có thật, chỉ đo thanh tiêu đề của khung).
+  const id = Date.now(), page = (x) => `<!doctype html><html><body><h1>Thực đơn ${x}</h1></body></html>`;
+  const seed = { id, title: "Mẫu thanh tiêu đề", msgs: [{ role: "user", text: "Làm thực đơn", time: id },
+    { role: "ai", done: true, time: id + 1, outs: [{ id: `ln${id}`, name: "thuc_don_mua_he_day_du_ca_do_uong.xlsx",
+      size: 8123, mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }],
+    text: ["Bản đầu:", "<artifact identifier=\"menu\" type=\"text/html\" title=\"Thực đơn mùa hè của quán\">",
+      page(1), "</artifact>", "Bản sửa:",
+      "<artifact identifier=\"menu\" type=\"text/html\" title=\"Thực đơn mùa hè của quán\">", page(2),
+      "</artifact>", "Xong."].join("\n\n") }] };
+  seeded = String(id);
+  await size(390);
+  await t.ev(`(() => { const k = "u:${uid}:chats", cur = JSON.parse(localStorage.getItem(k) || "[]");
+    localStorage.setItem(k, JSON.stringify([${JSON.stringify(seed)}, ...cur])); })()`);
+  await t.P("Page.navigate", { url: "about:blank" }); await sleep(200);
+  await t.P("Page.navigate", { url: `${BASE}/?ln=1#c=${id}` });
+  await t.until(`!!document.querySelector(".ai-msg .art-card") && !!document.querySelector(".ai-msg .out-card")`,
+    40000);
+  await sleep(1500);
+  await t.ev(`document.querySelector(".ai-msg .art-card").click()`);
+  ok(await t.until(`document.querySelector(".art-ver")?.textContent.includes("2/2")`, 15000), "artifact mở ở bản 2/2");
+  for (const w of [390, 360]) {
+    await size(w);
+    const btn = await boxes(".art-head button, .art-head a"), title = (await boxes(".art-head-t"))[0];
+    const close = btn.find((b) => b.n === "Đóng");
+    ok(close && title && close.t < title.b && close.b > title.t && close.r >= Math.max(...btn.map((b) => b.r)) - 1,
+      `hai phiên bản, ${w}px: Đóng ở góc phải hàng tên`, [close, title]);
+    ok(inside(btn, w) && rows(btn).length <= 3 && rows(btn).slice(1).every((r) => r.length > 1),
+      `hai phiên bản, ${w}px: không quá ba hàng, hàng nút nào cũng đủ nút, không vượt mép`, rows(btn));
+    await t.shot(`art2-${w}`);
+  }
+  await t.ev(`document.querySelector(".art-x").click()`); await sleep(600);
+  await t.ev(`document.querySelector(".ai-msg .out-card button, .ai-msg button.out-card, .ai-msg .out-card").click()`);
+  ok(await t.until(`!!document.querySelector(".fp .art-head .art-x")`, 15000), "bấm thẻ tệp thì khung xem tệp mở");
+  await sleep(1000);
+  for (const w of [390, 360]) {
+    await size(w);
+    const btn = await boxes(".fp .art-head button, .fp .art-head a"), title = (await boxes(".fp .art-head-t"))[0];
+    ok(btn.length >= 2 && rows([...btn, title]).length === 1 && inside(btn, w),
+      `khung xem tệp, ${w}px: tên, Tải về và Đóng trên một hàng`, rows([...btn, title]));
+    await t.shot(`file-${w}`);
+  }
+
   console.log("Thanh trên Synchro Code");
   await t.ev(`location.hash = "#v=code"`);
   await t.until(`!!document.querySelector(".cv-bar")`, 30000); await sleep(1500);
@@ -116,6 +160,13 @@ try {
     ok(m.wide <= 0, `${w}x${h}: không có thanh cuộn ngang`, m);
     await t.shot(`library-${w}`);
   }
-} finally { t.close(); }
+} finally {
+  t.close();
+  // Xóa đoạn chat mẫu khỏi máy chủ giả lập để các bài sau không thấy nó.
+  if (seeded) await fetch(BASE + "/api/chats", { method: "PUT",
+    headers: { cookie, origin: BASE, "content-type": "application/json" },
+    body: JSON.stringify({ items: [{ kind: "chat", id: seeded, upd: Date.now(), deleted: true }] }) })
+    .then((r) => r.ok || console.log(`  (chưa xóa được đoạn chat mẫu: ${r.status})`));
+}
 console.log(`\n${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);
