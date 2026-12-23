@@ -10,7 +10,7 @@ import { tr, useLangReady } from "./i18n";
 import { localizeNote } from "../shared/agentfold";
 import { ConnLogo } from "./connlogo";
 import { ASK_GONE } from "./codesync";
-import { ArgsEditor, readArgs } from "./argsedit";
+import { ArgsEditor, useArgs } from "./argsedit";
 import { CxDetails, cxHead } from "./cxcard";
 import type { CxCard } from "../shared/cxactions";
 import { useCodeUi, type GitState, type PlanItem } from "./wsclient";
@@ -147,7 +147,7 @@ export function AskCard({ a, onAnswer }: { a: Omit<AskStep, "k">; onAnswer?: OnA
   // Sửa tham số trước khi cho phép (công cụ connector, tham số hiện đủ): chữ JSON đang sửa; null là không sửa.
   const [edit, setEdit] = useState<string | null>(null);
   const editable = a.kind === "connector" && !!onAnswer && (() => { try { const v = JSON.parse(a.detail || "{}"); return !!v && typeof v === "object" && !Array.isArray(v); } catch { return false; } })();
-  const es = edit !== null ? readArgs(edit, a.detail, a.schema) : null;
+  const es = useArgs(edit, a.detail, a.schema);
   const blocked = !!es && (es.errors.length > 0 || !es.value);
   const go = (ok: boolean, o?: { always?: boolean; chat?: boolean; note?: string; input?: Record<string, unknown> }) => {
     if (!onAnswer || sending) return;

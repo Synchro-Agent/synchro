@@ -11,7 +11,7 @@ import * as I from "./icons";
 import { Dropdown } from "./listbox";
 import { useApp } from "./store";
 import { ConnLogo } from "./connlogo";
-import { ArgsEditor, readArgs } from "./argsedit";
+import { ArgsEditor, useArgs } from "./argsedit";
 import { CxDetails, cxHead } from "./cxcard";
 export { ConnLogo };
 import type { ApprovalCall, Decision } from "./llm";
@@ -830,8 +830,8 @@ export function ApprovalCard({ calls, onDone }: { calls: ApprovalCall[]; onDone:
   // Lần cho phép này chỉ dùng cho đúng dữ liệu đó mà thẻ chưa nói được dữ liệu gì: mở sẵn phần dữ liệu gửi đi.
   const open = show ?? (!!c && once(c) && !c.cx);
   const input = useMemo(() => { try { return JSON.stringify(c?.input ?? {}, null, 2); } catch { return "{}"; } }, [c]);
+  const es = useArgs(edit, input, c?.schema);
   if (!c) return null;
-  const es = edit !== null ? readArgs(edit, input, c.schema) : null;
   const blocked = !!es && (es.errors.length > 0 || !es.value);
   const pick = (d: Decision) => {
     if (d !== "deny" && blocked) return;

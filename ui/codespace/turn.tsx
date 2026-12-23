@@ -12,7 +12,7 @@ import { stripPhases } from "../agentui";
 import { Markdown, MdHost, type DevCtx } from "../md";
 import { localizeNote } from "../../shared/agentfold";
 import { ASK_GONE } from "../codesync";
-import { readArgs } from "../argsedit";
+import { useArgs } from "../argsedit";
 import { cxHead } from "../cxcard";
 import { appName, type CxCard, type CxWrite } from "../../shared/cxactions";
 import { MODES, guessMode } from "../codeconst";
@@ -223,7 +223,7 @@ function Ask({ a, onAnswer }: { a: AskStep; onAnswer?: OnAnswer }) {
   const [err, setErr] = useState("");
   const [gone, setGone] = useState(false);
   const [edit, setEdit] = useState<string | null>(null);
-  const es = edit !== null ? readArgs(edit, a.detail, a.schema) : null;
+  const es = useArgs(edit, a.detail, a.schema);
   const blocked = !!es && (es.errors.length > 0 || !es.value);
   const state = gone ? "gone" : a.state;
   const cx = a.kind === "connector" ? a.cx : undefined;
