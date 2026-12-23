@@ -360,7 +360,8 @@ test("trang biết khung nào có, khung nào mở, toàn màn hình; chỉ xin 
   assert.equal((await shell()).panel, "terminal", "trang không đóng khung người dùng tự mở");
   await menuClick("Terminal");
   await waitFor(async () => (await shell()).panel === null, "menu Xem đóng Terminal");
-  // id lạ hay khung chưa đăng ký (Simulator chưa có ở bản này): tiến trình chính bỏ qua.
+  // id lạ hay khung đang ẩn (Xcode khi đoạn chat không có thư mục dự án): tiến trình chính bỏ qua.
+  assert.ok(!s0.panels.includes("simulator") && s0.panels.includes("preview"), s0.panels.join(","));
   await web.evaluate(() => {
     window.synchroDesktop.togglePanel("không-có");
     window.synchroDesktop.openPanel("simulator");

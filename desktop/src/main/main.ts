@@ -544,11 +544,12 @@ class Shell {
       return this.mcpcu.setPlugin(chatOf(p), p.id, p.on);
     });
     ipc.handleDefault("desk:capture", W, () => this.mcpcu.capture());
-    // Thanh công cụ khung của trang chỉ xin mở / đóng một khung đã đăng ký; id kiểm ở đây, khung chưa có thì bỏ qua.
+    // Thanh công cụ khung của trang chỉ xin mở / đóng khung app đang báo là có (status); id lạ hay khung đang ẩn vì
+    // không hợp đoạn chat (Xcode khi thư mục không có dự án) thì bỏ qua.
     // Đóng chỉ khung chính trang đã mở (webasks.ts): trang không giấu được khung người dùng tự mở để theo dõi.
     ipc.handleDefault("desk:openPanel", W, (p) => {
       const id = isObj(p) ? p.id : null;
-      if (!isPanelId(id) || !this.panels.get(id)) return;
+      if (!isPanelId(id) || !this.panels.list(this.main.panelOpen()).some((x) => x.id === id)) return;
       const act = this.webPanels.decide(id, isObj(p) && p.toggle === true, this.main.panelOpen());
       if (act === "hide") this.main.hidePanel(id);
       else if (act === "show" && this.main.showPanel(id, this.view)) this.webPanels.openedByWeb(id);
