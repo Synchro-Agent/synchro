@@ -78,7 +78,9 @@ export class Worktrees {
     const own = (await this.git.text(["rev-list", "--count", `${t.base}..HEAD`], { cwd: t.dir })).trim() !== "0";
     const files = await this.paths(t);
     if (files.length) {
+      // Cờ hiện rõ đè lên cấu hình git của người dùng (diff.noprefix, color.ui…): bản vá luôn đúng một dạng để áp lại.
       const patch = (await this.git.run(["diff", "--binary", "--no-renames", "--no-ext-diff", "--no-textconv",
+        "--no-color", "--src-prefix=a/", "--dst-prefix=b/", "-U3", "--submodule=short", "--no-relative",
         "--full-index", "--cached", t.base], { cwd: t.dir })).out;
       const args = ["apply", "--whitespace=nowarn"];
       const test = await this.git.run([...args, "--check", "-"], { cwd: t.top, input: patch });

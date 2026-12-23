@@ -29,7 +29,7 @@ function setup() {
     git(repo, "add", "-A");
     git(repo, "commit", "-qm", "đầu");
   };
-  return { repo, w, git, first, trashed };
+  return { repo, home, w, git, first, trashed };
 }
 const read = (...p: string[]) => fs.readFileSync(path.join(...p), "utf8");
 
@@ -108,4 +108,22 @@ test("thư mục con của repo, thư mục không tách được", async () => 
   fs.mkdirSync(path.join(repo, "chưa commit"));
   await assert.rejects(w.create(path.join(repo, "chưa commit"), "7"), /chưa được commit/);
   assert.equal(git(repo, "worktree", "list").trim().split("\n").length, 1, "lần lỗi không để lại bản riêng");
+});
+
+test("cấu hình diff riêng của người dùng không làm tệp nhập về sai chỗ", async () => {
+  for (const conf of ["[diff]\n\tnoprefix = true\n", "[color]\n\tui = always\n\tdiff = always\n",
+    "[diff]\n\tmnemonicPrefix = true\n\tcontext = 0\n\trelative = true\n\tsrcPrefix = x/\n\tdstPrefix = y/\n"]) {
+    const { repo, home, w, first } = setup();
+    first();
+    fs.writeFileSync(path.join(home, ".gitconfig"), conf);
+    const { tree, root } = await w.create(repo, "8");
+    fs.writeFileSync(path.join(root, "app", "b.txt"), "B\n");
+    fs.mkdirSync(path.join(root, "src"));
+    fs.writeFileSync(path.join(root, "src", "mới.ts"), "mới\n");
+    const r = await w.merge(tree);
+    assert.deepEqual([r.files.length, r.clash, r.kept], [2, [], null], conf);
+    assert.equal(read(repo, "app", "b.txt"), "B\n");
+    assert.equal(read(repo, "src", "mới.ts"), "mới\n");
+    assert.deepEqual(fs.readdirSync(repo).sort(), [".git", "a.txt", "app", "src"], conf);
+  }
 });
