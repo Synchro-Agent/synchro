@@ -163,13 +163,18 @@ static Json *entry(NSAccessibilityElement *e) {
 
 - (Json *)outline:(NSUInteger)max budget:(double)ms screen:(CGSize)screen {
   _end = nowMs() + ms;
+  // App đang bận hay vừa đổi thì trả lời trống: hỏi lại một lúc, để model không tưởng màn hình không có gì.
+  double patience = nowMs() + MIN(ms, 2500);
+  Json *r = [self read:max screen:screen];
+  while ((r ? ![r[@"list"] count] && nowMs() < patience : YES) && nowMs() + 250 < _end) {
+    usleep(200000);
+    r = [self read:max screen:screen] ?: r;
+  }
+  return r;
+}
+- (Json *)read:(NSUInteger)max screen:(CGSize)screen {
   int pid = 0;
   NSAccessibilityElement *app = [self front:&pid];
-  // App đang mở hay vừa đổi: máy chưa biết ai ở trước, hỏi lại tới hết thời gian cho phép.
-  while (!app && nowMs() + 250 < _end) {
-    usleep(200000);
-    app = [self front:&pid];
-  }
   if (!app) return nil;
   NSMutableArray *list = [NSMutableArray new];
   CGSize size = app.accessibilityFrame.size;

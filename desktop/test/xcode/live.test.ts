@@ -152,7 +152,9 @@ test("máy giả lập thật: đường sống từ đầu tới cuối", { ski
     assert.equal(seen.out, some.length, "bộ giải nén không giữ lại hình nào");
     assert.equal(seen.size, "1206x2622");
     assert.ok(seen.lit > 10, "hình không trống");
-    console.log(`  giải nén trong trang: ${mid(seen.ms).toFixed(1)} ms một hình (${some.length}), chưa tính lúc vẽ`);
+    // Mấy hình đầu còn phải chờ bộ giải nén mở xong: tách riêng để số đo không lẫn vào nhau.
+    console.log(`  giải nén trong trang (${some.length} hình): hình đầu ${seen.ms[0].toFixed(0)} ms, `
+      + `một phần ba cuối ${mid(seen.ms.slice(-Math.ceil(some.length / 3))).toFixed(1)} ms, chưa tính lúc vẽ`);
 
     // ---- Chạm, gõ, xoay như model làm
     let bundle = process.env.SIM_LIVE_APP ?? "";
