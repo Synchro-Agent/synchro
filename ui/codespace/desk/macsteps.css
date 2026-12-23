@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Ảnh trước / sau của lượt: đứng cạnh nhau, cùng cao, màn hẹp thì vẫn hai cột nhỏ lại. */
 .cdk-shots{display:flex;gap:12px;margin-top:12px}
 .cdk-shots figure{min-width:0;margin:0}

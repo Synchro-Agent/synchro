@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Các "đơn vị dịch" của upstream: mảng 9 chuỗi theo thứ tự ngôn ngữ của Prism (zh-CN, zh-TW, en, ja, ko, es, fr, de,
 // tr), đối tượng có cả khóa en và tr, và chuỗi 9 cột ngăn bằng "|" (cột đầu chữ Hán). Mỗi đơn vị có một id ổn định
 // theo đường khóa, để bản dịch tiếng Việt (data/*.json) gắn đúng chỗ.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Đường truyền thay CDP của Levitate. Trên PC, daemon của Obsidian Prism nối vào cửa sổ Antigravity bằng Chrome
 // DevTools Protocol: chạy biểu thức trong trang (Runtime.evaluate), đặt hàm binding để trang gọi ngược
 // (Runtime.addBinding → Runtime.bindingCalled), đặt script chạy đầu mỗi lần tải trang

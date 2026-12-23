@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Thể hiện daemon Obsidian Prism của mỗi tài khoản đang mở Levitate (/code): một tiến trình Node riêng chạy
 // server/prismdaemon.mjs (PrismDaemon của cây vendored, không sửa), như trên PC mỗi người dùng có một daemon Prism chạy
 // dưới tài khoản của mình. Tiến trình riêng vì daemon upstream dùng thư mục nhà (os.homedir()) cho dữ liệu của người

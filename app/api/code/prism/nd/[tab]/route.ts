@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Đầu tài liệu của tab /code khi tải lại (Page.addScriptToEvaluateOnNewDocument của đường truyền): app/layout.tsx nạp
 // script này đồng bộ trong <head> khi tab đã có id, để các binding và script "new document" mà daemon Prism đặt chạy
 // trước mọi script của trang, như Chrome chạy chúng. Trước chúng là phần chủ nhà mà Prism đọc: ngôn ngữ

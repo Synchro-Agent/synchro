@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Bộ đệm mức dùng mà Home Studio của Obsidian Prism giữ trong trình duyệt (home-studio-storage.js: localStorage
 // "ag-prism:trajRollup.v1…" và IndexedDB "ag-prism-usage-v1") không mang tên tài khoản: trên máy của chủ nhà gốc mỗi
 // người dùng có trình duyệt / hồ sơ máy riêng. Trên web, hai tài khoản Synchro có thể dùng chung một trình duyệt, và

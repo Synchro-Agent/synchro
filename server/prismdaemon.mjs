@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Tiến trình daemon Obsidian Prism của MỘT tài khoản (máy chủ Synchro, server/codeprism.ts mở tiến trình này).
 //
 // Trên PC, daemon của Prism là một tiến trình Node chạy dưới tài khoản người dùng: thư mục nhà của người đó

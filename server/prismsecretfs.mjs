@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Ổ đĩa mã hóa của tiến trình daemon Prism, chỉ cho các tệp cài đặt có thể chứa khóa nhà cung cấp AI.
 //
 // Trên PC, Prism ghi khóa của người dùng vào tệp JSON trong thư mục nhà của họ (quyền 600). Ở đây thư mục đó nằm trên

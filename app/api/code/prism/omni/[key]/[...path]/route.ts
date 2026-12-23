@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Route cùng origin trước cổng xem tệp Omni của Obsidian Prism (omni-server.mjs, chạy nguyên trong daemon của tài
 // khoản, nghe ở cổng loopback của máy chủ). Trên PC trang mở thẳng http://127.0.0.1:<cổng>; trang web không tới được
 // cổng đó, nên địa chỉ omni-server báo cho trang là /api/code/prism/omni/<khóa> và mọi yêu cầu GET / HEAD được chuyển

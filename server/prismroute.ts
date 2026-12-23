@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Phần chung của các route đường truyền Prism (app/api/code/prism/**): ai được dùng, thư mục của tài khoản.
 import "server-only";
 import { AuthError, can, requireUser } from "./authstore";

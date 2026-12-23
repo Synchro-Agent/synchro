@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Gốc ghép builder của Obsidian Prism theo tài khoản. Levitate là chủ nhà; Prism dựng biểu thức tiêm bằng chính các
 // factory của nó (vendor/obsidian-prism, nguyên văn). cdp.js của upstream ghép các factory này một lần, gắn với
 // config.json nằm cạnh cdp.js (cdp.js:40) và với ngôn ngữ hệ thống của máy chạy daemon (cdp.js:42). Trên PC đó là máy

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Một biểu thức daemon Prism gửi tab /code (Runtime.evaluate của đường truyền): trang nạp đúng một lần bằng <script
 // src>
 // ngay sau khi nhận id qua SSE. Chỉ chủ tài khoản lấy được; lấy rồi thì hết.
