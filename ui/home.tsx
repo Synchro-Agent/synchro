@@ -1652,9 +1652,24 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     // Model đã chọn tay bị hãng gỡ, hoặc dòng của nó đã có bản mới hơn (không còn ở bộ chọn): báo một lần đã chuyển sang bản mới nhất cùng dòng
     // (lựa chọn mới được lưu nên không báo lại).
     const rep = models.replaced?.[model];
-    if (rep && rep.to === f) say(rep.why === "old" ? `${rep.name} đã có bản mới hơn nên Synchro đã chuyển sang ${modelName(f)}` : `${rep.name} không còn dùng được nên Synchro đã chuyển sang ${modelName(f)}`);
+    if (rep && rep.to === f) {
+      const to = modelName(f);
+      setMoved({ was: rep.name, text: rep.why === "old"
+        ? `${rep.name} đã có bản mới hơn nên Synchro đã chuyển sang ${to}`
+        : `${rep.name} không còn dùng được nên Synchro đã chuyển sang ${to}` });
+    }
     setModel(f);
-  }, [models, model]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [models, model]);
+  // Đoạn chat đang xem đã có dòng nói chính model đó được thay (metaNotice): không báo nổi thêm. Lượt đang chạy thì
+  // chờ xong mới biết.
+  const [moved, setMoved] = useState<{ was: string; text: string } | null>(null);
+  useEffect(() => {
+    if (!moved || busy) return;
+    const msgs = viewRef.current === "chat" ? curChat()?.msgs ?? [] : [];
+    const last = [...msgs].reverse().find((m) => m.role === "ai");
+    if (!last?.notice?.text?.startsWith(`${moved.was} `)) say(moved.text);
+    setMoved(null);
+  }, [moved, busy]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const need = VIEW_NEEDS[view];
     if (me && need && !me.perms.features[need]) setView("new");
@@ -2253,7 +2268,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const pjApplied = !cancelled && !!pr && !!(projectBrief(pr) || pr.mem?.[0] || getRelevantContext(pr, text).length);
     // Câu trả lời đã đầy đủ thì hiện ngay (trước đây câu không truyền theo thời gian thực phải chờ 1,6 giây rồi mới gõ dần từng chữ).
     patch(id, (m) => [...m.slice(0, -1), { ...workOf(m[m.length - 1]), role: "ai", text: reply, done: true, ...(insApplied ? { insApplied } : {}), ...(pjApplied ? { pjApplied } : {}), time: Date.now(), dur: Date.now() - t0, skills: usedSk.length ? usedSk : undefined, libs: libs.length ? libs : undefined, tools: usedTl.length ? usedTl : undefined, outs: outs?.length ? outs : undefined, ...(notice ? { notice } : {}), via: via ?? undefined, viaTask: via ? viaTask : undefined, webs: webs?.length ? webs : undefined, trace: trace?.length ? trace : undefined, stopped: cancelled || undefined }]);
-    finishReply(id, reply, pr, history, via);
+    finishReply(id, reply, pr, history, via, notice?.text);
   };
   // Hỏi Có / Không trước khi dùng khóa API dùng chung thay cho gói đã hết hạn mức. Đồng ý: nhóm model của hãng đó chuyển sang model API
   // (tới khi gói hồi lại), chọn model tương đương và gửi lại lượt vừa lỗi. Không đồng ý: giữ nguyên gói.
@@ -2353,9 +2368,10 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       })
       .finally(() => titling.current.delete(id));
   };
-  const finishReply = (id: number, reply: string, pr: Project | undefined, history: LLMMsg[], via?: string | null) => {
+  const finishReply = (id: number, reply: string, pr: Project | undefined, history: LLMMsg[], via?: string | null,
+    note?: string) => {
     stop(false, id);
-    doneAway(id);
+    doneAway(id, false, note);
     setTimeout(() => autoTitle(id), 300);
     const q = [...history].reverse().find((m) => m.role === "user");
     afterArtifacts(id, reply, via || (model !== AUTO ? model : ""), typeof q?.content === "string" ? q.content : "");
@@ -2376,10 +2392,14 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     if (n && /^\/(apps\/[\w-]{1,40}|desktop\/signin\?h=[\w-]{10,40})$/.test(n)) location.replace(n);
   }, [me]);
   // Câu trả lời xong khi người dùng đang ở mục khác hoặc đoạn chat khác: báo một dòng để họ biết quay lại xem.
-  const doneAway = (id: number, failed = false) => {
+  // note: dòng dưới câu trả lời (đã đổi model…) mà họ chưa thấy.
+  const doneAway = (id: number, failed = false, note = "") => {
     if (viewRef.current === "chat" && curRef.current === id) return;
     const c = chatsRef.current.find((x) => x.id === id);
-    if (c && !document.hidden) say(failed ? tf("Câu trả lời trong “{title}” gặp lỗi", { title: c.title }) : tf("Synchro đã trả lời xong “{title}”", { title: c.title }));
+    if (!c || document.hidden) return;
+    const what = failed ? tf("Câu trả lời trong “{title}” gặp lỗi", { title: c.title })
+      : tf("Synchro đã trả lời xong “{title}”", { title: c.title });
+    say(note ? `${what}. ${tr(note)}` : what);
   };
   // Câu trả lời còn đang chạy ở máy chủ mà trang này không theo dõi (vừa mở lại trang, hay thiết bị khác vừa gửi và
   // đồng bộ về): nối vào lượt đó, hiện bước đang làm, nhận kết quả khi xong. here: lượt có từ lúc mở trang (của chính
@@ -2436,7 +2456,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
         via: via ?? undefined, viaTask: via ? meta.routeTask : undefined, stopped: stopped || undefined }));
       stop(false, c.id);
       // Lượt của thiết bị khác: nơi gửi tự báo và tự đặt tên, ở đây chỉ đặt tên thay khi nơi đó đã đóng.
-      if (here) doneAway(c.id);
+      if (here) doneAway(c.id, false, metaNotice(meta)?.text);
       setTimeout(() => autoTitle(c.id), here ? 300 : STRAY_WAIT);
     }, async (e) => {
       sink.cancel();

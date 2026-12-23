@@ -228,9 +228,13 @@ async function absorb(j: Record<string, any>, cb: RunCb = {}): Promise<string> {
   lastSources = Array.isArray(j.sources) ? j.sources : [];
   if (cb.meta) Object.assign(cb.meta, { gap: parseGap(j.gap), switched: typeof j.switched === "string" ? j.switched : undefined, keyNote: typeof j.keyNote === "string" ? j.keyNote : undefined, skills: lastSkills, libs: lastLibs, files: lastFiles, trace: lastTrace, steer: lastSteer, steerMeta: Array.isArray(j.steerMeta) ? j.steerMeta : undefined, cancelled: lastCancelled, route: lastRoute, routeTask: lastRoute && typeof j.auto?.task === "string" ? j.auto.task : undefined, sources: lastSources, webs: Array.isArray(j.webSources) ? j.webSources : [] });
   // Vòng tròn mức dùng cập nhật ngay sau mỗi lượt gọi model; lời nhắn của máy chủ (notice) hiện thành thông báo.
+  // Nơi gọi nhận meta tự đặt câu đó dưới câu trả lời: không báo cùng một câu lần nữa.
+  const shown = !!cb.meta && (j.notice === j.switched || j.notice === j.keyNote);
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event("synchro:usage"));
-    if (typeof j.notice === "string" && j.notice) window.dispatchEvent(new CustomEvent("synchro:notice", { detail: j.notice }));
+    if (typeof j.notice === "string" && j.notice && !shown) {
+      window.dispatchEvent(new CustomEvent("synchro:notice", { detail: j.notice }));
+    }
   }
   return String(j.text ?? j.reply ?? "");
 }
