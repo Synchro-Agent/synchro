@@ -22,6 +22,8 @@ const bundle = await bundleUi(`
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
 import { CodeDesk } from "./ui/codespace/desk/codedesk";
+import { useMacPanes } from "./ui/codespace/desk/macpanes";
+import { AgentTurn } from "./ui/codespace/turn";
 import { streamAgent, wsStatus } from "./ui/wsclient";
 import { I18n } from "./ui/i18n";
 import { usePref } from "./ui/store";
@@ -35,6 +37,14 @@ window.turn = async (sid) => {
   return { got };
 };
 window.__say = []; window.__made = []; window.__ask = [];
+window.__cloud = [];
+// Nút ở đầu khung Levitate (ui/codespace/panes.tsx): chỉ cần khung đang mở và hai hàm của workspace đám mây.
+function Head({ sid }) {
+  const { w, folder } = useMacPanes({ pane: window.__pane ?? null, close: () => window.__cloud.push("close"),
+    toggle: (k) => window.__cloud.push(k) }, sid);
+  window.__toggle = w.toggle; window.__folder = folder;
+  return null;
+}
 function App() {
   const [o, set] = useState({ sid: null, used: false, busy: false });
   [, window.setLang] = usePref("uilang", "vi");
@@ -42,15 +52,23 @@ function App() {
   return <div className="cs-root"><I18n /><CodeDesk {...o} say={(m) => window.__say.push(m)}
     ask={(m) => window.__ask.push(m)}
     create={(id, title) => { window.__made.push([id, title]); set((x) => ({ ...x, sid: id, used: false })); }} />
-    <div className="cs-split" /></div>;
+    <Head sid={o.sid} />
+    <div className="cs-split" />
+    {o.turn && <div className="cs-turn-test"><AgentTurn n={o.turn} live={!!o.live} onAnswer={async () => ""}
+      say={() => {}} view={o.view ?? "normal"} sid={o.sid} /></div>}</div>;
 }
 createRoot(document.getElementById("app")).render(<App />);
 window.ready = true;
 `);
 const CSS = ["app/_shell/tokens.css", "app/_shell/globals.css", "app/_shell/glass.css", "app/_shell/synchro-ds.css",
   "ui/styles/toprow.css", "ui/styles/desktop.css", "public/code-space/adapter/structure.css",
-  "public/code-space/prism/style.css", "ui/codespace/desk/codedesk.css"]
-  .map((f) => fs.readFileSync(f, "utf8").replace(/^@import .*$/gm, "")).join("\n");
+  "public/code-space/prism/style.css", "ui/codespace/desk/codedesk.css", "ui/codespace/desk/macsteps.css"]
+  .map((f) => fs.readFileSync(f, "utf8").replace(/^@import .*$/gm, "")).join("\n")
+  // Màu của Levitate do Prism đặt lúc chạy; trang này không chạy Prism nên đặt sẵn một bộ sáng và một bộ tối.
+  + `html{--background:#fff;--foreground:#1f2328;--popover:#fff;--border:#e5e7eb;--secondary:#eaeef2;
+    --muted-foreground:#656d76}
+  html[data-theme="dark"]{--background:#101010;--foreground:#ccc;--popover:#191919;--border:#222;
+    --secondary:#272727;--muted-foreground:#8c8c8c}`;
 
 const sent = [];
 let known = [];
@@ -199,9 +217,24 @@ try {
   ok((await said()).join().includes("4 tệp về, chưa commit"), "nhập về xong thì báo số tệp");
   await t.ev(`document.querySelector(".cdk-main").click()`); await sleep(150);
   ok(await t.ev(`!!document.querySelector(".cdk-menu")`), "bảng thư mục mở");
-  await t.ev(`document.querySelector(".cdk-menu button").focus()`);
+  // Bàn phím: mở ra thì mục đầu nhận phím, mũi tên đi vòng, Escape về lại nút, Tab ra ngoài thì đóng.
+  const at = () => t.ev(`document.activeElement?.innerText?.trim() ?? ""`);
+  ok((await at()) === "Mở trong Finder", "mở bảng thì mục đầu nhận phím", await at());
+  await t.key("ArrowDown", "ArrowDown", 40);
+  ok((await at()) === "Ngắt kết nối", "mũi tên xuống mục kế", await at());
+  await t.key("ArrowDown", "ArrowDown", 40);
+  ok((await at()) === "Mở trong Finder", "cuối bảng thì vòng về đầu", await at());
   await t.key("Escape", "Escape", 27); await sleep(150);
-  ok(await t.ev(`!document.querySelector(".cdk-menu")`), "Escape đóng bảng");
+  ok(await t.ev(`!document.querySelector(".cdk-menu") && document.activeElement?.classList.contains("cdk-main")`),
+    "Escape đóng bảng, về lại nút đã mở");
+  await t.ev(`document.activeElement.click()`); await sleep(100);
+  await t.ev(`document.querySelector('.cdk-side[aria-label="Terminal"]').focus()`); await sleep(150);
+  ok(await t.ev(`!document.querySelector(".cdk-menu")`), "đi sang nút khác thì bảng đóng");
+
+  // Nút ở đầu khung Levitate: phiên có thư mục trên máy thì mở khung của app, không mở workspace đám mây.
+  await t.ev(`["terminal", "browser", "files"].forEach((k) => window.__toggle(k))`);
+  ok((await calls("togglePanel")).slice(-3).join() === "terminal,preview,files" && !(await t.ev("window.__cloud.length"))
+    && (await t.ev("window.__folder")) === "ung-dung", "nút Terminal, Trình duyệt, Tệp ở đầu khung mở khung của app");
 
   // Gửi lượt.
   sent.length = 0;
@@ -218,6 +251,32 @@ try {
   r = await t.ev(`window.turn(${id})`);
   ok(r.status === 503 && !sent.some((x) => x.p === "/api/agent"),
     "app chưa nối máy chủ: báo lỗi, không lặng lẽ chạy trên đám mây", { r, sent });
+
+  // Lượt trên máy: tên việc theo ngôn ngữ, ảnh trước / sau nằm ngay dưới câu trả lời khi đã xong.
+  const PIX = (c) => t.ev(`(() => { const c = document.createElement("canvas"); c.width = 390; c.height = 700;
+    const x = c.getContext("2d"); x.fillStyle = ${J(c)}; x.fillRect(0, 0, 390, 700);
+    return c.toDataURL("image/jpeg").split(",")[1]; })()`);
+  const [a1, a2] = [await PIX("#c9d4e5"), await PIX("#3f5f4b")];
+  const step = (n, name, summary, image) => ({ k: "tool", id: `t${n}`, name, input: {}, done: true, ok: true, summary,
+    ...(image ? { image } : {}) });
+  const node = (steps) => ({ id: 1, parent: 0, user: "x", atts: [], ai: "Đã sửa màu nền.", mode: "code", done: true,
+    time: Date.now(), took: 9000, steps });
+  const lap = [step(1, "sim_screenshot", "Xem màn hình máy giả lập", a1), step(2, "sim_tap", "Chạm màn hình máy giả lập"),
+    step(3, "sim_screenshot", "Xem màn hình máy giả lập", a2), { k: "text", text: "Đã sửa màu nền." }];
+  await t.ev(`window.put({ turn: ${J(node(lap))}, view: "normal" })`); await sleep(400);
+  const shots = () => t.ev(`[...document.querySelectorAll(".cdk-shots figure")].map((f) => f.innerText.trim())`);
+  ok((await shots()).join() === "Lúc đầu,Sau khi sửa", "ảnh trước và sau hiện ngay trong lượt", await shots());
+  if (process.env.SHOTS) await t.shot("turn-vi-light-1440");
+  await t.ev(`window.put({ view: "verbose" }); window.setLang("en")`); await sleep(400);
+  b = await t.ev(`[...document.querySelectorAll(".cs-tool-h b")].map((e) => e.innerText).join("|")`);
+  ok(b === "Viewing the simulator screen|Tapping the simulator screen|Viewing the simulator screen",
+    "tiếng Anh: bước trên máy có tên dễ hiểu", b);
+  ok((await shots()).join() === "Before,After", "tiếng Anh: chú thích ảnh", await shots());
+  await t.ev(`window.setLang("vi"); window.put({ turn: ${J(node(lap.slice(2)))} })`); await sleep(300);
+  ok((await shots()).length === 1 && !(await shots())[0], "chỉ một ảnh thì không ghi trước / sau", await shots());
+  await t.ev(`window.put({ turn: ${J({ ...node(lap), done: false })}, live: true })`); await sleep(300);
+  ok((await shots()).length === 0, "đang làm thì chưa hiện");
+  await t.ev(`window.put({ turn: null, live: false })`);
 
   // Phiên đã có hội thoại: mở thư mục thì sang phiên mới, phiên cũ còn nguyên.
   await t.ev(`window.put({ sid: 500, used: true }); window.__made.length = 0;
@@ -260,6 +319,10 @@ try {
       bar: b.scrollWidth > b.clientWidth + 1, hit: r.some((x, i) => i && x.left < r[i - 1].right - 1),
       cut: [...b.querySelectorAll(".cdk-side")].filter((e) => e.scrollWidth > e.clientWidth + 1).length }; })()`);
     ok(!over.page && !over.bar && !over.hit && !over.cut, `không tràn, không đè: ${lang} ${theme} ${w}`, over);
+    const [bg, menu] = await t.ev(`["--background", "--popover"].map((v) => { const e = document.createElement("i");
+      e.style.color = "var(" + v + ")"; document.querySelector(".cdk-bar").append(e);
+      const c = getComputedStyle(e).color.match(/\\d+/g).map(Number); e.remove(); return (c[0] + c[1] + c[2]) / 3; })`);
+    ok(theme === "light" ? bg > 200 && menu > 200 : bg < 60 && menu < 60, `đúng giao diện ${theme}`, { bg, menu });
     if (lang === "en") ok(!/[ăâđêôơưạảấầậếềệịọốồộớợụứừựỳ]/i.test(await t.ev(`[...document.querySelectorAll(
       ".cdk-bar button:not(.cdk-main):not(.cdk-branch)")].map((e) => e.getAttribute("aria-label") + e.innerText).join(" ")`)),
     "tiếng Anh không sót chữ Việt");

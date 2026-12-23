@@ -18,6 +18,7 @@ import {
 import type { DeskCode, FolderChip, PanelId } from "../../../shared/desktop/webapi";
 import { hostTheme } from "../hosttheme";
 import { MacMenu } from "./macmenu";
+import { DeskMenu } from "./menu";
 
 type Props = {
   sid: number | null;
@@ -142,7 +143,7 @@ export function CodeDesk({ sid, used, busy, create, say, ask }: Props) {
               <I.Folder size={14} /><span className="cdk-t" data-notr>{folder.name}</span><I.Chevron size={11} />
             </button>
             {open === "folder" && (
-              <div className="cdk-menu" role="menu">
+              <DeskMenu close={() => setOpen("")}>
                 <div className="cdk-info" data-notr>{folder.tree?.from ?? folder.path}</div>
                 <button type="button" role="menuitem" className="cdk-item"
                   onClick={() => act(async () => desk()?.revealFolder?.(chat!, folder.id),
@@ -150,7 +151,7 @@ export function CodeDesk({ sid, used, busy, create, say, ask }: Props) {
                   <I.Icon name="FolderOpen" size={15} />{tr("Mở trong Finder")}</button>
                 <button type="button" role="menuitem" className="cdk-item" disabled={lock} onClick={cut}>
                   <I.X size={15} />{tr("Ngắt kết nối")}</button>
-              </div>
+              </DeskMenu>
             )}
           </div>
         ) : (
@@ -172,7 +173,7 @@ export function CodeDesk({ sid, used, busy, create, say, ask }: Props) {
                 {folder.tree ? trc("Bản riêng", "phiên") : code.branch || "HEAD"}</span><I.Chevron size={11} />
             </button>
             {open === "branch" && (
-              <div className="cdk-menu" role="menu">
+              <DeskMenu close={() => setOpen("")}>
                 <div className="cdk-info">{folder.tree
                   ? tf("Đang sửa trong bản riêng, nhánh {b}. Thư mục gốc chưa đổi.", { b: folder.tree.branch })
                   : tr("Tách một bản riêng để Levitate sửa mà không đụng tới thư mục gốc.")}</div>
@@ -187,7 +188,7 @@ export function CodeDesk({ sid, used, busy, create, say, ask }: Props) {
                   <button type="button" role="menuitem" className="cdk-item" disabled={lock}
                     onClick={() => tree("on")}><I.Branch size={15} />{tr("Tách bản riêng")}</button>
                 )}
-              </div>
+              </DeskMenu>
             )}
           </div>
         )}

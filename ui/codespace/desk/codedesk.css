@@ -30,6 +30,7 @@
   width:max-content;min-width:232px;max-width:min(340px,calc(100vw - 24px));padding:5px;border-radius:12px;
   background:var(--popover,var(--background));color:var(--foreground);border:1px solid var(--border,#80808040);
   box-shadow:0 10px 32px rgba(0,0,0,.18)}
+.cdk-menu:focus{outline:0}
 .cdk-info{padding:6px 9px 7px;color:var(--muted-foreground,#8c8c8c);font-size:12px;line-height:1.45;
   overflow-wrap:anywhere}
 .cdk-item{display:flex;align-items:center;gap:8px;min-height:32px;padding:5px 9px;border:0;border-radius:8px;

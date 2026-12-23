@@ -16,11 +16,12 @@ import { readArgs } from "../argsedit";
 import { cxHead } from "../cxcard";
 import { appName, type CxCard, type CxWrite } from "../../shared/cxactions";
 import { MODES, guessMode } from "../codeconst";
-import { tf, tr, trCx } from "../i18n";
+import { tf, tr, trCx, useLangVer } from "../i18n";
 import { unredact } from "../devtools";
 import { fmtDur, phasesOf } from "./compose";
 import type { CNode } from "./session";
 import { TeamCard, teamStatus } from "./team";
+import { macName, MacShots, macText } from "./desk/macsteps";
 import { workFileUri } from "../../shared/workroot";
 
 // Tên việc của công cụ (cùng bộ chữ với khung Code cũ, ui/agentui.tsx VERB).
@@ -53,7 +54,7 @@ type Say = (m: string) => void;
 function Tool({ t, live, verbose, sid }: { t: ToolStep; live: boolean; verbose: boolean; sid: number | null }) {
   const [open, setOpen] = useState(verbose);
   useEffect(() => { setOpen(verbose); }, [verbose]);
-  const out = (t.output ?? t.summary ?? "").trim();
+  const out = (t.output ?? macText(t.summary ?? "")).trim();
   const input = Object.keys(t.input).length ? JSON.stringify(t.input, null, 2).slice(0, 4000) : "";
   const running = !t.done && live;
   const more = !!out || (verbose && !!input) || !!t.image;
@@ -61,7 +62,7 @@ function Tool({ t, live, verbose, sid }: { t: ToolStep; live: boolean; verbose: 
     <div className="cs-tool" data-testid="tool-call-row" data-ag-tool-row="1" data-state={running ? "running" : "done"}>
       <button type="button" className="cs-tool-h" aria-expanded={open} onClick={() => more && setOpen(!open)}>
         {running && <span data-testid="status-loading-spinner" className="cs-spin" aria-hidden />}
-        <b>{tr(VERB[t.name] ?? t.name)}</b>
+        <b>{VERB[t.name] ? tr(VERB[t.name]) : macName(t)}</b>
         <span className="cs-tool-arg" data-notr>{argOf(t)}</span>
         {t.ok === false && <em className="cs-tool-err">{tr("lỗi")}</em>}
         {t.diff && (
@@ -213,7 +214,7 @@ function Ask({ a, onAnswer }: { a: AskStep; onAnswer?: OnAnswer }) {
   const state = gone ? "gone" : a.state;
   const cx = a.kind === "connector" ? a.cx : undefined;
   const conn = a.kind === "connector" ? a.conn : undefined;
-  const head = cx ? cxHead(cx) : conn ? `${conn.name} · ${a.title}` : a.title;
+  const head = cx ? cxHead(cx) : conn ? `${conn.name} · ${a.title}` : macText(a.title);
   const go = (ok: boolean, o: { always?: boolean; chat?: boolean; note?: string } = {}) => {
     if (!onAnswer || sending || (ok && blocked)) return;
     // Cho phép khi đang sửa và tham số khác bản đầu: gửi tham số đã sửa (máy chủ kiểm tra lại theo schema).
@@ -411,6 +412,8 @@ export function AgentTurn({ n, live, onAnswer, say, ws, view, dev, sid }: {
   n: CNode; live: boolean; onAnswer: OnAnswer; say: Say; ws?: { retry: () => void; skip: () => void }; view: TView;
   dev?: DevCtx; sid: number | null;
 }) {
+  // Tên bước có đường dẫn xen giữa nên bộ dịch của trang không đổi giúp: đổi ngôn ngữ thì vẽ lại.
+  useLangVer();
   const steps = useMemo(() => n.steps ?? [], [n.steps]);
   const running = live && !n.done;
   const blocks = useMemo(() => blocksOf(steps, view), [steps, view]);
@@ -473,6 +476,7 @@ export function AgentTurn({ n, live, onAnswer, say, ws, view, dev, sid }: {
         </div>
       )}
       <Changed steps={steps} />
+      {!running && <MacShots steps={steps} />}
       {running && (steps.length > 0 || !!n.orch) && (
         <Status steps={steps} start={n.time} tokens={n.usage ? n.usage.input + n.usage.output : 0}
           idle={teamStatus(n.orch)} />

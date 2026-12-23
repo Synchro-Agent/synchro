@@ -7,6 +7,7 @@ import * as I from "../../icons";
 import { tf, tr } from "../../i18n";
 import { desk } from "../../desktop/bridge";
 import type { DeskPlugin } from "../../../shared/desktop/protocol";
+import { DeskMenu } from "./menu";
 
 export function MacMenu({ chat, screen, say, close }: { chat: string | null; screen: boolean;
   say: (m: string) => void; close: () => void }) {
@@ -32,7 +33,7 @@ export function MacMenu({ chat, screen, say, close }: { chat: string | null; scr
     });
   };
   return (
-    <div className="cdk-menu cdk-right" role="menu">
+    <DeskMenu close={close} right>
       {screen && (
         <button type="button" role="menuitem" className="cdk-item"
           onClick={() => { close(); desk()?.togglePanel("computer"); }}>
@@ -47,6 +48,6 @@ export function MacMenu({ chat, screen, say, close }: { chat: string | null; scr
           <span className="cdk-note">{p.error ? tr("Lỗi") : tf("{n} công cụ", { n: p.tools })}</span>
           <span className="cdk-sw" aria-hidden /></button>
       ))}
-    </div>
+    </DeskMenu>
   );
 }

@@ -31,6 +31,7 @@ import { usePrismProjects } from "./prismprojects";
 import { Popper, type PalItem } from "./menus";
 import { Dialog } from "./attach";
 import { PaneHost, PaneToggles, useWorkspace } from "./panes";
+import { useMacPanes } from "./desk/macpanes";
 import { Overview } from "./review";
 import { AskLine, ProjectHeader } from "./repo";
 import { SettingsDialog } from "./settingsdialog";
@@ -331,7 +332,7 @@ function Space({ me }: { me: BootData["user"] }) {
     onCreate(id, tr("Phiên code"));
     return id;
   }, [onCreate]);
-  const w = useWorkspace({ sid, ensureSid, say });
+  const { w, folder: macFolder } = useMacPanes(useWorkspace({ sid, ensureSid, say }), sid);
   useEffect(() => {
     ask.current = (a) => {
       if (a.op === "reveal") { w.reveal(a.path); return; }
@@ -597,8 +598,10 @@ function Space({ me }: { me: BootData["user"] }) {
                     ))}
                   </div>
                   <p className="cs-hint">
-                    {tf("{name} làm việc trong workspace riêng của bạn: đọc, sửa tệp và chạy lệnh.",
-                      { name: codeSpaceName() })}{" "}
+                    {macFolder ? tf("{name} làm việc trong {folder} trên máy Mac này: đọc, sửa tệp và chạy lệnh.",
+                      { name: codeSpaceName(), folder: macFolder })
+                      : tf("{name} làm việc trong workspace riêng của bạn: đọc, sửa tệp và chạy lệnh.",
+                        { name: codeSpaceName() })}{" "}
                     {/* Prism thay chữ mờ của ô soạn (mặc định của nó) nên lời nhắc hai phím này nằm ở đây. */}
                     {tr("Gõ @ để chọn tệp, / để chọn lệnh.")}
                   </p>
