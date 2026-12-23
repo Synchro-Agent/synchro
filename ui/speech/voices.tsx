@@ -57,7 +57,10 @@ export function VoicesTool({ say, sub, setSub, go, voice, setVoice, admin, area 
     el.current?.pause();
     if (!v.preview) return;
     const a = new Audio(v.preview); el.current = a; a.onended = () => setPlaying(null);
-    void a.play().then(() => setPlaying(v.id)).catch(() => setPlaying(null));
+    void a.play().then(() => setPlaying(v.id)).catch((e: Error) => {
+      setPlaying(null);
+      if (e.name !== "AbortError") say("Không phát được bản này");
+    });
   };
   const slots = plan?.voices;
   const own = (mine ?? []).filter((v) => v.category !== "premade");

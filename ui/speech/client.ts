@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { NO_SERVER } from "../apierr";
 import { locale, tf } from "../i18n";
-import { fmtClockOf, fmtDurOf, itemTitleKey, langLabelOf, micErrorOf } from "../../shared/speech/fmt";
+import { fmtDurOf, itemTitleKey, langLabelOf, micErrorOf } from "../../shared/speech/fmt";
 
 // Kiểu dùng chung với phía bên kia: shared/types/speech.ts.
 import type { Feat, ModelOut, Plan } from "../../shared/types/speech";
@@ -127,7 +127,6 @@ export function useDicts(enabled: boolean) {
 export const fmtNum = (n: number) => Math.round(n).toLocaleString(locale());
 export const fmtDur = fmtDurOf;
 /** Đồng hồ của trình phát (shared/speech/fmt.ts): bản dưới 10 giây có một chữ số thập phân, không còn “0:00 / 0:00”. */
-export const fmtClock = (t: number, total: number) => fmtClockOf(t, total, locale());
 /** Tên ngôn ngữ theo ngôn ngữ giao diện từ mã ISO (vi, en, vie…). */
 export const langLabel = (code: unknown, fallback = "") => langLabelOf(code, locale(), fallback);
 /** Tiêu đề hiển thị của một sản phẩm: tiêu đề do Synchro đặt dựng lại theo ngôn ngữ giao diện; tiêu đề từ nội dung người dùng giữ nguyên. */
