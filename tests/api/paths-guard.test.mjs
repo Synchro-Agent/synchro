@@ -47,6 +47,10 @@ const ALLOW = [
   // đường dẫn tính từ gốc repo đó.
   [/^tests\/(api\/code-prism-[\w-]+\.test\.mjs|prism-[\w-]+\/.+\.mjs)$/,
     /^(tools\/install-plugin\.cjs|scripts\/(build-[\w-]+|profile-live-perf)\.mjs)$/],
+  // Tệp giả bài thử đặt vào bản xuất, và lệnh chạy trong repo công khai (gốc của repo đó là tools/levitate/public).
+  [/^tests\/api\/levitate-boundary\.test\.mjs$/,
+    /^(ui|ui\/codespace|server|app\/code|app\/_shell)\/(prism)?thu\.(tsx?|css)$/],
+  [/^tools\/levitate\/public\/scripts\//, /^scripts\/build-payload\.mjs$/],
   [/^tools\/gen-chart-presets\.mjs$/, /^(app\/design-engine\/charts\/echarts-presets\.ts|scripts\/gen-chart-presets\.mjs)$/],
 ];
 const missing = [];

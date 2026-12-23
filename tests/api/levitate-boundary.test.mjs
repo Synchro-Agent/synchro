@@ -57,7 +57,8 @@ for (const [man, dir] of MANIFESTS) {
   const diff = [...want].filter(([f, h]) => !fs.existsSync(path.join(dir, f))
     || createHash("sha256").update(fs.readFileSync(path.join(dir, f))).digest("hex") !== h).map(([f]) => f);
   ok(want.size > 0 && !diff.length, `${dir}: ${want.size} tệp đúng mã băm`, diff);
-  ok(!real.filter((f) => !want.has(f)).length, `${dir}: không có tệp ngoài danh sách`, real.filter((f) => !want.has(f)));
+  const extra = real.filter((f) => !want.has(f));
+  ok(!extra.length, `${dir}: không có tệp ngoài danh sách`, extra);
 }
 
 console.log("— Bản xuất —");

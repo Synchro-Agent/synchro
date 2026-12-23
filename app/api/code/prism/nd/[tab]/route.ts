@@ -2,8 +2,8 @@
 // Đầu tài liệu của tab /code khi tải lại (Page.addScriptToEvaluateOnNewDocument của đường truyền): app/layout.tsx nạp
 // script này đồng bộ trong <head> khi tab đã có id, để các binding và script "new document" mà daemon Prism đặt chạy
 // trước mọi script của trang, như Chrome chạy chúng. Trước chúng là phần chủ nhà mà Prism đọc: ngôn ngữ
-// (ui/codespace/hostlocale.ts) và chữ của vài mục nói đúng việc web làm (ui/codespace/hostwords.ts). Tab mở lần đầu chưa
-// có id: ui/codespace/prismhost.ts đặt hai phần đó trước khi nối đường truyền.
+// (ui/codespace/hostlocale.ts) và chữ của vài mục nói đúng việc web làm (ui/codespace/hostwords.ts). Tab mở lần đầu
+// chưa có id: ui/codespace/prismhost.ts đặt hai phần đó trước khi nối đường truyền.
 import { handle } from "../../../../../../server/authstore";
 import { newDocument } from "../../../../../../server/prismtransport";
 import { codeUser, ID, JS_HEADERS } from "../../../../../../server/prismroute";

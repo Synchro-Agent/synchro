@@ -38,7 +38,7 @@ The adapter is written for Synchro, whose other parts are not free software and 
 therefore do not compile by themselves. The two sides meet in these places:
 
 - **Adapter to host.** The adapter imports modules of its host: icons, translation, the store, sign-in, usage records
-  and so on. [HOST_INTERFACES.md](HOST_INTERFACES.md) lists every one with the names used. Another host can supply its own.
+  and so on. [HOST_INTERFACES.md](HOST_INTERFACES.md) lists all of them. Another host can supply its own.
 - **Host to adapter.** No other file of Synchro imports a file from this repository. The host gives the page its name
   (`shared/spacename.ts`), and calls whatever the adapter registered in `server/spacehooks.ts` when an account is
   deleted.
