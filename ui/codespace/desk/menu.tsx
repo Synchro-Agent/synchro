@@ -1,7 +1,7 @@
 "use client";
 // SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
-// Bảng chọn của thanh thư mục, dùng được bằng bàn phím: mở ra thì mục đầu nhận phím, mũi tên để đi, Escape hay chọn xong
-// thì về lại nút đã mở nó, Tab ra ngoài thì đóng. Đặt ngay sau nút mở, trong cùng một .cdk-wrap.
+// Bảng chọn của thanh thư mục, dùng được bằng bàn phím: mở ra thì mục đầu nhận phím, mũi tên để đi, Escape hay chọn
+// xong thì về lại nút đã mở nó, Tab ra ngoài thì đóng. Đặt ngay sau nút mở, trong cùng một .cdk-wrap.
 import { type KeyboardEvent, type ReactNode, useLayoutEffect, useRef } from "react";
 
 export function DeskMenu({ close, right, children }: { close: () => void; right?: boolean; children: ReactNode }) {

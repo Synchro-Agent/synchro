@@ -1,5 +1,5 @@
-// Mọi công cụ của máy Mac có tên việc bằng tiếng Anh, ở cả hai dạng máy chủ gửi về: "Đang … · tên máy" trong chat và nhãn
-// đứng một mình ở phiên Levitate. Công cụ mới mà quên tên tiếng Anh thì bài này báo.
+// Mọi công cụ của máy Mac có tên việc bằng tiếng Anh, ở cả hai dạng máy chủ gửi về: "Đang … · tên máy" trong chat và
+// nhãn đứng một mình ở phiên Levitate. Công cụ mới mà quên tên tiếng Anh thì bài này báo.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { deskLabelEn } from "../../../shared/desktop/steps";

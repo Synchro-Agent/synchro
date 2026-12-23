@@ -1,6 +1,6 @@
 // Khung Tệp (view cục bộ app://local/panels/files/): cây thư mục đã cấp cho đoạn chat đang mở và ô sửa mã trên tệp
-// thật. Tệp đổi ở chỗ khác thì khung theo kịp: chưa sửa gì thì tự tải bản mới, đang sửa dở thì hỏi. Chữ chưa lưu nằm lại
-// trong trình duyệt của khung, nên đổi đoạn chat, đổi ngôn ngữ hay thoát app không làm mất.
+// thật. Tệp đổi ở chỗ khác thì khung theo kịp: chưa sửa gì thì tự tải bản mới, đang sửa dở thì hỏi. Chữ chưa lưu nằm
+// lại trong trình duyệt của khung, nên đổi đoạn chat, đổi ngôn ngữ hay thoát app không làm mất.
 import type { GrantView } from "../../../src/contracts";
 import type { BackupEntry } from "../../../src/agent/fs/backup";
 import type { FileEntry, FileList, FileText, SaveResult } from "../../../src/agent/fs/filepanel";

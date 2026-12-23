@@ -233,7 +233,8 @@ try {
 
   // Nút ở đầu khung Levitate: phiên có thư mục trên máy thì mở khung của app, không mở workspace đám mây.
   await t.ev(`["terminal", "browser", "files"].forEach((k) => window.__toggle(k))`);
-  ok((await calls("togglePanel")).slice(-3).join() === "terminal,preview,files" && !(await t.ev("window.__cloud.length"))
+  ok((await calls("togglePanel")).slice(-3).join() === "terminal,preview,files"
+    && !(await t.ev("window.__cloud.length"))
     && (await t.ev("window.__folder")) === "ung-dung", "nút Terminal, Trình duyệt, Tệp ở đầu khung mở khung của app");
 
   // Gửi lượt.
@@ -261,7 +262,8 @@ try {
     ...(image ? { image } : {}) });
   const node = (steps) => ({ id: 1, parent: 0, user: "x", atts: [], ai: "Đã sửa màu nền.", mode: "code", done: true,
     time: Date.now(), took: 9000, steps });
-  const lap = [step(1, "sim_screenshot", "Xem màn hình máy giả lập", a1), step(2, "sim_tap", "Chạm màn hình máy giả lập"),
+  const lap = [step(1, "sim_screenshot", "Xem màn hình máy giả lập", a1),
+    step(2, "sim_tap", "Chạm màn hình máy giả lập"),
     step(3, "sim_screenshot", "Xem màn hình máy giả lập", a2), { k: "text", text: "Đã sửa màu nền." }];
   await t.ev(`window.put({ turn: ${J(node(lap))}, view: "normal" })`); await sleep(400);
   const shots = () => t.ev(`[...document.querySelectorAll(".cdk-shots figure")].map((f) => f.innerText.trim())`);

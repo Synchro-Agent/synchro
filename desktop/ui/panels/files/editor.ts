@@ -20,7 +20,8 @@ monaco.languages.register({ id: "json", extensions: [".json", ".jsonc", ".webman
 monaco.languages.setLanguageConfiguration("json", { comments: { lineComment: "//" }, brackets: [["{", "}"], ["[", "]"]],
   autoClosingPairs: [{ open: "{", close: "}" }, { open: "[", close: "]" }, { open: '"', close: '"' }] });
 monaco.languages.setMonarchTokensProvider("json", { tokenizer: { root: [
-  [/"(?:[^"\\]|\\.)*"(?=\s*:)/, "type"], [/"(?:[^"\\]|\\.)*"/, "string"], [/-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?/, "number"],
+  [/"(?:[^"\\]|\\.)*"(?=\s*:)/, "type"], [/"(?:[^"\\]|\\.)*"/, "string"],
+  [/-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?/, "number"],
   [/\b(?:true|false|null)\b/, "keyword"], [/\/\/.*$/, "comment"], [/[{}[\],:]/, "delimiter"]] } });
 
 export type Model = monaco.editor.ITextModel;

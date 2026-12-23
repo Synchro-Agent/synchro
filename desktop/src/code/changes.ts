@@ -92,7 +92,8 @@ export class Changes {
   private async snap(t: Target): Promise<string> {
     await this.g(t, ["add", "-A", "--", "."]);
     const now = (await this.g(t, ["write-tree"])).trim();
-    const seen = await this.git.run(["rev-parse", "-q", "--verify", `${PREFIX}seen`], { cwd: t.root, env: this.env(t) });
+    const seen = await this.git.run(["rev-parse", "-q", "--verify", `${PREFIX}seen`],
+      { cwd: t.root, env: this.env(t) });
     const last = seen.code ? "" : seen.out.toString("utf8").trim();
     if (last === now) return now;
     // Ghi tệp own trước, rồi mới dời mốc: app tắt giữa chừng thì lần sau vẫn so lại với mốc cũ.
@@ -134,7 +135,8 @@ export class Changes {
     }
   }
   private async own(t: Target): Promise<(p: string) => boolean> {
-    const raw = await fs.promises.readFile(path.join(this.store(t), "own"), "utf8").catch((e: NodeJS.ErrnoException) => {
+    const own = path.join(this.store(t), "own");
+    const raw = await fs.promises.readFile(own, "utf8").catch((e: NodeJS.ErrnoException) => {
       if (e.code === "ENOENT") return "";
       throw e;
     });

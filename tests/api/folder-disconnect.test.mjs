@@ -21,7 +21,8 @@ reset();
 globalThis.window = { synchroDesktop: { api: 1,
   status: async () => ({ device: { id: "d1" } }),
   folders: async () => [...grants],
-  scanFolders: async () => grants.map((g) => ({ id: g.id, entries: [{ p: "a", s: 1, m: 1 }], truncated: false, at: 1 })),
+  scanFolders: async () => grants.map((g) => ({
+    id: g.id, entries: [{ p: "a", s: 1, m: 1 }], truncated: false, at: 1 })),
   removeFolder: async (_c, id) => {
     if (stuck) throw new Error("app bận");
     grants = grants.filter((g) => g.id !== id);
@@ -56,7 +57,8 @@ ok(names() === "other:g2", "không hiện lại thành cần chọn lại", name
 
 offline = true;
 const other = await L.disconnectFolder(CHAT, row("g2")).then(() => "", (e) => e.message);
-ok(other === "offline" && names() === "other:g2", "thư mục ở máy khác: báo lỗi và chip còn để bấm lại", [other, names()]);
+ok(other === "offline" && names() === "other:g2", "thư mục ở máy khác: báo lỗi và chip còn để bấm lại",
+  [other, names()]);
 offline = false;
 await L.disconnectFolder(CHAT, row("g2"));
 ok(names() === "" && !server.length, "bấm lại thì xong", names());
