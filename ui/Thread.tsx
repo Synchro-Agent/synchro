@@ -26,7 +26,7 @@ import type { ChatQueued } from "./runlife";
 import { AUTO, autoPickKey, modelName } from "./models";
 import { useCaps } from "./capsclient";
 import {
-  artKindLabel, artifactsAsCode, hasArtifacts, PUBLISHABLE, splitArtifacts, type ArtBlock,
+  artKindLabel, artifactsAsCode, dropOpenTag, hasArtifacts, PUBLISHABLE, splitArtifacts, type ArtBlock,
 } from "../shared/artifacts";
 import { ArtPanelSkeleton, ThreadSkeleton } from "./skeleton";
 import { resolveArt, type ArtVersion } from "../shared/vfs";
@@ -336,7 +336,8 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
           const active = c.artOpen && c.artIdent === sg.art.ident && c.artIndex === v;
           const full = arts.map.get(sg.art.ident)?.[v];
           return <ArtifactCard key={k} live={!m.done} art={full ?? sg.art} version={v + 1} total={total} active={active} fix={full?.fix} onRedo={last && !busy ? () => cx.current!.send(`${tr("Bản sửa")} “${full?.title ?? sg.art.ident}” ${tr("không áp được. Hãy viết lại toàn bộ artifact này (không dùng mode=\"patch\"), giữ các thay đổi tôi vừa yêu cầu.")}`) : undefined} onOpen={() => cx.current!.openArt({ chat: chatId, ident: sg.art.ident, v, follow: false })} />;
-        })()) : <Markdown text={hasArtifacts(m.text) ? artifactsAsCode(m.text) : m.text} say={say} viz={inl}
+        })()) : <Markdown text={hasArtifacts(m.text) ? artifactsAsCode(m.text)
+          : m.done ? m.text : dropOpenTag(m.text)} say={say} viz={inl}
           live={m.done && last && !busy} streaming={!m.done} />) : null}
         {m.failed ? <ErrCard raw={m.err} sw={swap} onRetry={last && !busy ? () => cx.current!.retry() : undefined}
           onProviders={() => cx.current!.openProviders()} /> : null}

@@ -58,6 +58,9 @@ const unfence = (s: string) => {
   return m ? m[1] : t;
 };
 
+/** Bỏ thẻ mở artifact đang gõ dở ("<", "<arti…") ở cuối chữ đang chảy, cho khỏi nháy ra trước khi thẻ hiện. */
+export const dropOpenTag = (text: string) => text.replace(/<(a(r(t(i(f(a(c(t[^>]*)?)?)?)?)?)?)?)?$/i, "");
+
 // Tách câu trả lời thành đoạn chữ và artifact. Artifact chưa có thẻ đóng (đang được viết) có complete = false.
 export function splitArtifacts(text: string): Seg[] {
   const out: Seg[] = [];
@@ -80,9 +83,8 @@ export function splitArtifacts(text: string): Seg[] {
     re.lastIndex = pos;
   }
   if (pos < text.length) out.push({ kind: "text", text: text.slice(pos) });
-  // Đang gõ dở thẻ mở ("<arti…") ở cuối: ẩn đi cho khỏi nháy chữ.
   const last = out[out.length - 1];
-  if (last?.kind === "text") last.text = last.text.replace(/<a(r(t(i(f(a(c(t[^>]*)?)?)?)?)?)?)?$/i, "");
+  if (last?.kind === "text") last.text = dropOpenTag(last.text);
   return out.filter((s) => s.kind === "art" || s.text);
 }
 

@@ -552,6 +552,32 @@ await part("12", "Hai nơi cùng xem, tin nhắn thêm của nơi đã đóng: c
   await d3.close();
 });
 
+await part("13", "Thẻ mở artifact đang gõ dở không nháy ra thành chữ", async (d, t) => {
+  await t.load();
+  await t.send("Viết giúp tài liệu");
+  const r = await run(0);
+  r.write("Đây là tài liệu, 3 < 5. ");
+  await t.sees("3 < 5.");
+  const said = () => t.ev(`document.querySelector(".ai-msg.ai-streaming")?.innerText ?? ""`);
+  for (const bit of ["<", "arti", `fact identifier="ghi-chu" ty`]) {
+    r.write(bit);
+    await sleep(500);
+    const s = await said();
+    ok(s.includes("3 < 5.") && !/<$|<a|arti/.test(s.trim()), `sau "${bit}": không thấy thẻ`, s);
+  }
+  r.write(`pe="text/markdown" title="Ghi chú"># Xong</artifact>`);
+  await sleep(300);
+  r.done();
+  await t.busy(false);
+  ok(await t.until(`!!document.querySelector(".art-card")`), "thẻ tài liệu hiện");
+  await t.send("Câu hai");
+  const q = await run(1);
+  q.write("So sánh a <");
+  q.done();
+  await t.busy(false);
+  ok((await t.text()).includes("So sánh a <"), "câu trả lời xong giữ nguyên chữ", await last(t));
+});
+
 if (H.errors.length) console.log("Lỗi script trên trang:", [...new Set(H.errors)].slice(0, 5));
 ok(!H.errors.length, "trang không có lỗi script");
 await H.close();
