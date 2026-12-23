@@ -65,7 +65,15 @@ test("khung Xcode: thiếu Xcode, dựng hỏng, sửa lỗi, dừng, cảnh bá
   };
   try {
     assert.equal(spec!.when?.(), false, "chưa mở đoạn chat nào: không có nút Xcode");
+    // Khung vừa mở, app chưa kịp nói đang ở đoạn chat nào: nói đang đọc, không báo nhầm là chưa có thư mục.
+    const now = rig.handlers.get("panel:view")!;
+    let answer = () => {};
+    rig.handlers.set("panel:view", () => new Promise((r) => { answer = () => r({ chat: CHAT }); }));
     const p = await rig.open(chrome, "vi", "light", 420);
+    await p.getByText("Đang đọc dự án").first().waitFor();
+    assert.equal(await p.getByText("Chưa mở thư mục").count(), 0);
+    answer();
+    rig.handlers.set("panel:view", now);
     rig.pages.push(p);
     await p.getByText("Chưa có dự án Xcode").or(p.getByText("Cần có Xcode")).first().waitFor();
     await grant(t.core, dir, "rw", CHAT);
@@ -111,7 +119,7 @@ test("khung Xcode: thiếu Xcode, dựng hỏng, sửa lỗi, dừng, cảnh bá
     await btn(p, /^Sửa lỗi này: Value of type/).click();
     await p.getByText("Đã gửi vào đoạn chat").waitFor();
     assert.deepEqual([sent[0].chat, sent[0].send], [CHAT, true]);
-    assert.match(sent[0].text, /`Mau\/ContentView\.swift:10:30` Value of type 'Counter' has no member 'm'/);
+    assert.match(sent[0].text, /^- Mau\/ContentView\.swift:10:30: Value of type 'Counter' has no member 'm'$/m);
     assert.ok(!sent[0].text.includes("Khac"), "chỉ gửi đúng lỗi đã bấm");
     await btn(p, "Sửa hết").click();
     await p.waitForFunction(() => !document.querySelector(".xc-head .btn"));

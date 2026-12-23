@@ -26,7 +26,8 @@ let error = "";
 let sent = -1;
 // Lần tải mới nhất thắng: trả lời của đoạn chat trước tới muộn không vẽ đè.
 let seq = 0;
-let loading = false;
+// Mới mở khung: còn hỏi đang ở đoạn chat nào, chưa biết có thư mục hay không.
+let loading = true;
 let starting = false;
 let logOpen = false;
 let bridge: XcodeBridge | null = null;
@@ -468,6 +469,7 @@ setInterval(() => {
   if (s && job && live() && !starting && !loading) s.lastChild!.textContent = String(status()[1]);
 }, 1000);
 void invoke("panel:view").then(follow, (e: unknown) => {
+  loading = false;
   error = said(e);
   draw();
 });
