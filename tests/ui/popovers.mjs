@@ -315,7 +315,9 @@ const runSize = async (size, theme) => {
     // Nút trên thanh công cụ không nhảy chỗ khi hội đồng phản biện chạy xong (viên phản biện đổi rộng / hẹp).
     const btnPos = () => ev(`[...document.querySelectorAll(".art-panel .art-acts > button[data-tip]")].map((e) => e.getAttribute("aria-label") + "@" + Math.round(e.getBoundingClientRect().left))`);
     const pos0 = await btnPos();
-    await until(`!document.querySelector(".art-panel .cr-pill.run")`, 30000, "critic done").catch(() => {});
+    // Máy bận thì phản biện bắt đầu muộn: chờ cả viên kết quả, không thì nút Phản biện đổi thành viên giữa lúc đo gợi ý.
+    await until(`!!document.querySelector(".art-panel .cr-pill:not(.run)")`, 30000, "critic done")
+      .catch((e) => console.log(`  ○ phản biện chưa xong sau 30 giây, đo tiếp với nút hiện có: ${e.message ?? e}`));
     await sleep(600);
     const pos1 = await btnPos(), moved = pos0.filter((p) => !pos1.includes(p));
     checked++; if (moved.length) fails++;
