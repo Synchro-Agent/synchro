@@ -107,6 +107,7 @@ export const XCODE_RULES: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Ổ đĩa chỉ còn ([\d.]+) GB trống, cần ít nhất 5 GB để dựng\.$/,
     (m) => `Only ${m[1]} GB free on the disk; building needs at least 5 GB.`],
   [/^App thoát với mã (-?\d+)\. Xem nhật ký\.$/, (m) => `The app quit with code ${m[1]}. See the log.`],
+  [/^App dừng đột ngột \((SIG[A-Z]+)\)\. Xem nhật ký\.$/, (m) => `The app crashed (${m[1]}). See the log.`],
   ...SIM_RULES,
   [/^Không cài được app vào máy giả lập: (.*)$/s, (m) => `Couldn't install the app on the simulator: ${m[1]}`],
   [/^Xcode không đọc được dự án: (.*)$/s, (m) => `Xcode couldn't read the project: ${m[1]}`],

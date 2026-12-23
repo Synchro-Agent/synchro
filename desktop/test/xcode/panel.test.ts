@@ -229,7 +229,7 @@ const lit = (p: Page) => p.locator(".dv-stage.lit").waitFor();
 const boxOf = async (p: Page) => (await p.locator(".dv-holder").boundingBox())!;
 type Op = Record<string, unknown> & { op: string; p?: number[]; text?: string };
 
-test("thẻ Thiết bị sống: chạm từng điểm, chụm, cuộn, gõ, bộ gõ, nút cứng, xoay, nối lại", { skip: noChrome }, async () => {
+test("thẻ Thiết bị sống: chạm từng điểm, chụm, cuộn, gõ, bộ gõ, nút cứng, nối lại", { skip: noChrome }, async () => {
   const { f, rig, chrome, parts, close } = await deviceRig("jpeg");
   const ops = (op: string) => (f.ops() as Op[]).filter((o) => o.op === op);
   try {
@@ -357,8 +357,8 @@ test("thẻ Thiết bị sống: chạm từng điểm, chụm, cuộn, gõ, b�
   }
 });
 
-test("thẻ Thiết bị: ảnh chụp, xoay, quay, vẽ rồi gửi, tắt bật, máy thật, máy thiếu iOS", { skip: noChrome }, async () => {
-  const { t, f, rig, chrome, sent, close } = await deviceRig("");
+test("thẻ Thiết bị: ảnh chụp, xoay, quay, vẽ rồi gửi, tắt bật, máy thật, thiếu iOS", { skip: noChrome }, async () => {
+  const { t, f, rig, chrome, sent, parts, close } = await deviceRig("");
   const shot = async (name: string, prep: (p: Page) => Promise<unknown>) => {
     if (!SHOTS) return;
     for (const [l, th, w] of [["vi", "light", 420], ["vi", "dark", 420], ["en", "light", 320],
@@ -471,9 +471,12 @@ test("thẻ Thiết bị: ảnh chụp, xoay, quay, vẽ rồi gửi, tắt bậ
     await p.getByText("Máy đang tắt").waitFor();
     assert.equal(await btn(p, "Xoay máy").count(), 0, "máy tắt chỉ còn chọn máy và một nút Bật máy");
     await shot("thiet-bi-tat", (q) => q.getByRole("button", { name: /^(Bật máy|Start)$/ }).waitFor());
+    const steps: number[] = [];
+    parts.x.onBoot((_, n) => void steps.push(n));
     await btn(p, "Bật máy").click();
-    await p.getByRole("progressbar").waitFor();
+    await p.locator('[role="progressbar"][aria-valuenow="34"]').waitFor();
     await lit(p);
+    assert.deepEqual(steps, [1, 4], "mỗi cụm chữ báo bước sau cùng");
     await assert.rejects(async () => rig.handlers.get("sim:reveal")!({ chat: CHAT, file: "/etc/passwd" }), /không còn/);
 
     // Chưa có máy giả lập nào: một nút tải iOS, tiến độ ở Terminal.

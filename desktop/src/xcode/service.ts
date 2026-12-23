@@ -126,7 +126,8 @@ export class Xcode {
   /** Bật một máy giả lập và chờ tới khi dùng được; mỗi bước của máy được báo ra để khung vẽ thanh tiến độ. */
   boot(udid: string, signal?: AbortSignal) {
     return this.tool("simctl", ["bootstatus", udid, "-b"], { timeout: 300_000, signal, onOut: (s) => {
-      const at = Number(/Status=(\d+)/.exec(s)?.[1]);
+      // Một cụm chữ có thể chứa vài bước liền nhau: lấy bước sau cùng.
+      const at = Number([...s.matchAll(/Status=(\d+)/g)].at(-1)?.[1]);
       if (Number.isFinite(at)) for (const f of this.boots) f(udid, Math.min(at, 5));
     } });
   }
@@ -507,14 +508,36 @@ export class Xcode {
     if (j.asked) return this.set_(j, { state: "stopped" });
     this.set_(j, { state: "running" });
     this.write(j, `$ ${path.basename(t.app || t.exe)}\n`);
+    const from = Date.now();
     const r = await this.tabs.exec(j.tab, line, (s) => this.write(j, s));
     if (!r.done) return this.set_(j, { state: "ok", note: "App chạy đã quá một ngày, Synchro thôi theo dõi." });
     // Ctrl-C gửi thẳng tới app: thoát vì bị dừng không phải là app hỏng.
     if (j.asked || r.code === 130 || r.code === 143) return this.set_(j, { state: "stopped" });
+    if (j.dest.kind === "sim" && r.code === 0) {
+      const sig = await this.killer(j.dest.udid!, t.bundle, from, j.ac.signal);
+      if (j.asked) return this.set_(j, { state: "stopped" });
+      if (sig) return this.set_(j, { state: "failed", crashed: true,
+        note: `App dừng đột ngột (${sig}). Xem nhật ký.` });
+    }
     // Máy thật khóa màn hình hay chưa tin cậy tài khoản: devicectl thoát ngay kèm lý do ở cuối nhật ký.
     this.set_(j, r.code === 0 ? { state: "ok" }
-      : { state: "failed", crashed: j.dest.kind === "sim", note: `App thoát với mã ${r.code}. Xem nhật ký.`,
-        ...this.hint(j, j.log.slice(-3000)) });
+      : { state: "failed", note: `App thoát với mã ${r.code}. Xem nhật ký.`, ...this.hint(j, j.log.slice(-3000)) });
+  }
+
+  /**
+   * Tín hiệu đã làm app trên máy giả lập dừng, rỗng nếu app tự thoát hay bị đóng. simctl luôn trả mã 0 kể cả khi app
+   * hỏng, nên phải hỏi nhật ký của chính máy đó.
+   */
+  private async killer(udid: string, bundle: string, from: number, signal: AbortSignal): Promise<string> {
+    // Mốc cố định, không phải "mấy giây vừa qua": máy bận thì lệnh này mở chậm, tính lùi sẽ lọt mất dòng cần tìm.
+    const since = Math.floor(Math.max(from, Date.now() - 60_000) / 1000);
+    const r = await this.tool("simctl", ["spawn", udid, "log", "show", "--style", "compact", "--start", `@${since}`,
+      "--predicate", 'process == "launchd_sim" AND eventMessage CONTAINS "exited due to"'], { timeout: 60_000, signal });
+    if (r.code !== 0) console.warn("[xcode] không rõ vì sao app dừng:", reason(r));
+    const last = r.out.split("\n").filter((l) => l.includes(`UIKitApplication:${bundle}[`)).at(-1);
+    const sig = /exited due to (SIG[A-Z]+)/.exec(last ?? "")?.[1] ?? "";
+    // Vuốt bỏ app, mở app khác đè lên hay tắt máy cũng dừng app bằng hai tín hiệu này: không phải app hỏng.
+    return sig === "SIGTERM" || sig === "SIGKILL" ? "" : sig;
   }
 
   async stop(project: string): Promise<boolean> {

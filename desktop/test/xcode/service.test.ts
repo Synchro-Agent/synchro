@@ -174,6 +174,21 @@ test("chạy trên máy giả lập: bật, cài, mở; nhật ký của app; d�
     const again = await r.x.start(CHAT, "build", {}, "model");
     await again.done;
     assert.equal(r.x.job(job.project)!.state, "ok");
+    // simctl trả mã 0 cả khi app hỏng: lý do nằm trong nhật ký của máy, đúng app, dòng sau cùng.
+    const died = (app: string, why: string) =>
+      `launchd_sim[1:2] [user/501/UIKitApplication:${app}[1f][rb-legacy] [77]:] `
+        + `exited due to ${why}, ran for 9ms\n`;
+    for (const [log, state, crashed] of [
+      [died("vn.mau.app", "SIGKILL | sent by a[1]") + died("vn.mau.app", "SIGTRAP | sent by exc handler[77]"),
+        "failed", true],
+      [died("vn.mau.app", "SIGTERM | sent by a[1]") + died("vn.khac", "SIGSEGV | sent by a[1]"), "ok", undefined],
+      [died("vn.mau.app", "exit(0)"), "ok", undefined],
+    ] as const) {
+      r.f.set("sig", log);
+      const end = await finish(r, "run", { dest: "iPhone 18 Pro" });
+      assert.deepEqual([end.state, end.crashed], [state, crashed], log);
+    }
+    r.f.set("sig", "");
     r.f.set("boot", "1");
     const bad = await finish(r, "run", { dest: "iPhone 18 Pro" });
     assert.match(bad.note ?? "", /Không bật được máy giả lập/);
