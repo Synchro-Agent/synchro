@@ -584,7 +584,7 @@ html body .pj-desk .pj-gname b{font-weight:var(--fw-label);color:var(--ds-ink)}
 
 
 
-html body .pj-desk .pj-empty h2{font:600 var(--fs-4)/22px var(--font-sans);letter-spacing:-.01em;color:var(--ds-ink)}
+html body .pj-desk .pj-empty h2{font:var(--fw-title) var(--fs-4)/22px var(--font-sans);letter-spacing:-.01em;color:var(--ds-ink)}
 html body .pj-desk .pj-empty p{color:var(--ds-muted);opacity:1;font-size:var(--fs-3);line-height:20px}
 
 html body .sy-projpage .pj-crumb button{opacity:1;color:var(--ds-muted);border-radius:var(--r-pill);padding:0 4px;margin:0 -4px}
