@@ -106,7 +106,13 @@ for (const v of VIEWS) {
   };
   // Menu +.
   await click(`document.querySelector(".pj-compose [aria-label='Thêm']")`); await sleep(500);
-  check("menu +", await ev(box(".pj-compose .plus-menu")));
+  if (v.mobile) {
+    // Điện thoại: menu + là tấm phủ ở đáy màn hình, không neo vào ô soạn tin.
+    const sheet = await ev(`(() => { const b = document.querySelector(".plus-sheet")?.getBoundingClientRect();
+      return b && { h: b.height, l: b.left, r: innerWidth - b.right, b: innerHeight - b.bottom }; })()`);
+    ok(sheet && sheet.h > 200 && [sheet.l, sheet.r, sheet.b].every((x) => x >= 0 && x <= 12),
+      "menu +: tấm phủ sát đáy màn hình", JSON.stringify(sheet));
+  } else check("menu +", await ev(box(".pj-compose .plus-menu")));
   await esc(); await sleep(300);
   // Menu model → Mức độ nỗ lực.
   await click(`document.querySelector(".pj-compose .model-btn")`); await sleep(600);
