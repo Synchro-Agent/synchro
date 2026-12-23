@@ -803,14 +803,30 @@ export type OfflineConn = { id: string; name: string; base?: string; logo?: stri
 // Tên công cụ gửi cho model: "<connector>__<công cụ>", chỉ chữ, số, _ và -. Các hãng giới hạn tên công cụ 64 ký tự và CLI còn thêm tiền tố của nó trước tên
 // (mcp__synchro__ dài 14 ký tự trên Claude Code và Codex, mcp_synchro_ trên Antigravity), nên chỉ dùng 50 ký tự. Dài hơn thì cắt và thêm mã băm ngắn, ổn định giữa các lượt.
 export const FQ_MAX = 50;
-export function fqName(prefix: string, tool: string, used: Set<string>) {
-  const clean = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").replace(/[^a-zA-Z0-9_-]+/g, "_").replace(/^_+|_+$/g, "");
-  const raw = `${clean(prefix).toLowerCase().slice(0, 20) || "mcp"}__${clean(tool) || "tool"}`;
-  const base = raw.length <= FQ_MAX ? raw : `${raw.slice(0, FQ_MAX - 7)}_${crypto.createHash("sha1").update(`${prefix}\n${tool}`).digest("hex").slice(0, 6)}`;
+const fqClean = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d")
+  .replace(/[^a-zA-Z0-9_-]+/g, "_").replace(/^_+|_+$/g, "");
+const fqPrefix = (name: string) => fqClean(name).toLowerCase().slice(0, 20) || "mcp";
+/** twin: mã của connector trùng tên với một connector gắn trước nó (twinIds); tên công cụ mang đuôi băm từ mã đó. */
+export function fqName(prefix: string, tool: string, used: Set<string>, twin = "") {
+  const tail = (s: string) => `_${crypto.createHash("sha1").update(s).digest("hex").slice(0, 6)}`;
+  const fit = (s: string, end: string) => s.slice(0, FQ_MAX - end.length) + end;
+  const raw = `${fqPrefix(prefix)}__${fqClean(tool) || "tool"}`;
+  const base = twin ? fit(raw, tail(`${twin}\n${tool}`)) : raw.length <= FQ_MAX ? raw : fit(raw, tail(`${prefix}\n${tool}`));
   let name = base;
-  for (let i = 2; used.has(name); i++) name = `${base.slice(0, FQ_MAX - 4)}_${i}`;
+  // Hai công cụ của cùng một connector rút về cùng một tên: đuôi theo tên gốc, không theo thứ tự hãng liệt kê.
+  for (let i = 0; used.has(name); i++) name = fit(base, tail(`${twin}\n${tool}\n${i}`));
   used.add(name);
   return name;
+}
+/**
+ * Connector trùng tên (hai tài khoản Notion): cái gắn trước giữ tên gọn, các cái sau luôn mang đuôi riêng. Xét cả
+ * connector đang tắt hoặc mất kết nối. Đánh số theo thứ tự đang dùng được thì cái đầu mất kết nối là tên của nó chuyển
+ * sang cái thứ hai: model gọi tiếp theo lịch sử đoạn chat sẽ ghi nhầm vào tài khoản kia.
+ */
+function twinIds(rows: { id: string; name: string }[]): Set<string> {
+  const seen = new Set<string>(), out = new Set<string>();
+  for (const r of rows) { const p = fqPrefix(r.name); if (seen.has(p)) out.add(r.id); else seen.add(p); }
+  return out;
 }
 
 // Phiên dùng connector trong một lượt chat: công cụ đang bật (theo quyền quản trị viên và cài đặt của connector),
@@ -828,7 +844,8 @@ export class ConnectorSession {
   constructor(public uid: string, private ctx: { conv?: string; project?: boolean; pol: ConnPolicy }) {
     // Composio của bạn có sẵn (chưa liên kết thì model được dặn mời người dùng liên kết khi cần ứng dụng bên ngoài).
     ensureCx(uid, ctx.pol);
-    const rows = table().prepare("SELECT * FROM connectors WHERE user_id = ? AND enabled = 1 ORDER BY created_at").all(uid) as Row[];
+    const all = table().prepare("SELECT * FROM connectors WHERE user_id = ? ORDER BY created_at, id").all(uid) as Row[];
+    const rows = all.filter((r) => r.enabled), twins = twinIds(all);
     const used = new Set<string>();
     // Hai connector trùng tên (hai tài khoản Notion, hai máy chủ nội bộ): kèm địa chỉ để thẻ duyệt và model phân biệt được đang đụng tới đâu.
     const label = (r: Row) => {
@@ -857,8 +874,10 @@ export class ConnectorSession {
       const perms = json<Record<string, Perm>>(r.perms, {});
       const lg = logoOfRow(r);
       for (const tool of toolsOf(r)) {
+        // Đặt tên trước khi lọc: công cụ đang bị chặn vẫn giữ chỗ tên của nó.
+        const fq = fqName(r.name, tool.name, used, twins.has(r.id) ? r.id : "");
         if (permOf(r, perms, tool) === "block" || lockOf(tool, st, ctx.pol)) continue;
-        const ct: ChatTool = { fq: fqName(r.name, tool.name, used), cid: r.id, cname, ...lg, tool,
+        const ct: ChatTool = { fq, cid: r.id, cname, ...lg, tool,
           ...(cx ? { composio: true } : r.dir === ZAPIER ? { zapier: true } : {}) };
         this.tools.push(ct);
         this.by.set(ct.fq, ct);
