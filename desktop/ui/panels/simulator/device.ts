@@ -213,7 +213,7 @@ export function devicePane(d: DeviceDeps): DevicePane {
       finger.lift();
       stage.set((s && bodies.get(s.type)) || PLAIN, 0);
     }
-    if (s && !s.booted && busy !== "boot") bootAt = -1;
+    if (s && !s.booted && busy !== "boot" && mine()?.state !== "booting") bootAt = -1;
     screen.open(s && !gate ? { chat, udid: s.udid } : null);
     // Máy vừa bật lại: đường ảnh chụp đã nghỉ từ lúc máy tắt, gọi nó dậy.
     if (s?.booted && mode === "off") screen.send({ t: "retry" });
@@ -350,8 +350,7 @@ export function devicePane(d: DeviceDeps): DevicePane {
     else if (screen.has && !lost) say = null;
     else if (booting) {
       say = [h("b", {}, t("Đang bật {name}", { name })), h("div", { class: "dv-prog", role: "progressbar",
-        "aria-label": t("Đang bật máy…"), "aria-valuemin": "0", "aria-valuemax": "100",
-        "aria-valuenow": String(Math.round(part * 100)) }, h("i", {}))];
+        "aria-label": t("Đang bật máy…"), "aria-valuemin": "0", "aria-valuemax": "100" }, h("i", {}))];
     } else if (lost) {
       over = screen.has;
       say = face({ title: t("Mất kết nối với máy"), text: t("Đang nối lại…"),
@@ -365,8 +364,9 @@ export function devicePane(d: DeviceDeps): DevicePane {
     const now = stage.el.querySelector<HTMLElement>(".dv-prog");
     const next = say?.at(-1) as HTMLElement | undefined;
     if (!(now && next?.classList?.contains("dv-prog"))) stage.say(say, over);
-    const prog = stage.el.querySelector<HTMLElement>(".dv-prog>i");
-    if (prog) requestAnimationFrame(() => prog.style.setProperty("--at", String(part)));
+    const prog = stage.el.querySelector<HTMLElement>(".dv-prog");
+    prog?.setAttribute("aria-valuenow", String(Math.round(part * 100)));
+    if (prog) requestAnimationFrame(() => (prog.firstChild as HTMLElement).style.setProperty("--at", String(part)));
     screen.canvas.setAttribute("aria-label", t("Màn hình {name}", { name }));
     stage.keys.setAttribute("aria-label", t("Gõ vào {name}", { name }));
     stage.keys.disabled = !screen.has || !!marks;

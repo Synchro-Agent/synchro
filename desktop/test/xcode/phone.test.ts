@@ -1,4 +1,4 @@
-// Hình học của chiếc máy trong khung "Thiết bị": cỡ nào cũng thấy trọn máy, hình trùng điểm ảnh thật; chọn máy mới nhất.
+// Hình học của chiếc máy trong khung "Thiết bị": luôn thấy trọn máy, hình trùng điểm ảnh thật; chọn máy mới nhất.
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Body } from "../../src/xcode/body";

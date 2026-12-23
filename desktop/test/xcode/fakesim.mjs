@@ -1,5 +1,6 @@
 // synchro-sim giả: cùng giao thức với native/sim, không đụng máy giả lập nào. Tham số đầu là thư mục trạng thái: tệp
-// "sim" chọn kịch bản (ready, off, crash, nokit, nokeys, jpeg: hình là ảnh trong tệp "screen"), "ops" ghi lại lệnh đã nhận, "sim-pid" các lần mở.
+// "sim" chọn kịch bản (ready, off, crash, nokit, nokeys, jpeg: hình là ảnh trong tệp "screen"),
+// "ops" ghi lại lệnh đã nhận, "sim-pid" các lần mở.
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
