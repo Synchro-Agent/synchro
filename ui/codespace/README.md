@@ -43,6 +43,10 @@ Files:
   reads to leave a host with its own translation alone.
 - `hostlocale.ts`: the host language Prism reads (`navigator.language` in the `/code` tab follows Synchro's interface
   language), so Prism's "auto" language is Vietnamese when Synchro is in Vietnamese.
+- `public/code-space/adapter/type.css`: Levitate's own type (family, size, weight, spacing) for the components it shares
+  with the chat page. It undoes the chat page's type and sets Levitate's back, so a new look of the chat page does not
+  reach this route. The icons do the same through `ui/levitateicons.ts` (Synchro's file, handed down by `space.tsx`).
+  `tests/ui/levitate-look.mjs` and `desktop/test/levitate/look.test.ts` compare every kind of element with a baseline.
 - `space.tsx`, `session.ts`, `turn.tsx`, `composer.tsx`: sessions list (rename / delete menu), conversation, composer;
   data and runs come from Synchro Code's existing APIs.
 - `thread.tsx`: the conversation thread (sent files, edit into a new branch and the branch pager, copy / retry, code
