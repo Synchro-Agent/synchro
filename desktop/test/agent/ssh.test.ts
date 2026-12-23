@@ -123,8 +123,9 @@ test("khung Terminal: chọn máy chủ hay gõ địa chỉ thì ssh chạy tro
   rig.handlers.set("terminal:input", (p) => pty.call({ op: "input", tab: str(p, "tab"), data: str(p, "data") }));
   rig.handlers.set("terminal:scrollback", (p) => pty.call({ op: "scrollback", tab: str(p, "tab") }));
   pty.on((e) => {
-    if (e.ev === "data") void rig.push("pty:data", { tab: e.tab, data: e.data });
-    else if (e.ev === "tabs") void rig.push("pty:tabs", e.list);
+    // Như app: chữ của Terminal tới đúng lúc trang đang tải lại thì rơi, trang mới tự đọc lại từ đầu.
+    if (e.ev === "data") rig.ipc().send("terminal", "pty:data", { tab: e.tab, data: e.data });
+    else if (e.ev === "tabs") rig.ipc().send("terminal", "pty:tabs", e.list);
   });
   await rig.serve();
   const chrome = await chromium.launch({ executablePath: CHROME, headless: true });
