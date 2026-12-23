@@ -263,10 +263,12 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
 .cs-foot-l,.cs-foot-l .flex{display:flex;align-items:center;min-width:0}
 .cs-foot-l{flex:1;gap:6px}
 /* Ô trái hẹp (khung bên phải mở, điện thoại): nút chế độ và quyền chỉ còn biểu tượng (tên đầy đủ ở aria-label và menu)
-   để tên model hiện trọn; tên model quá dài mới cắt bằng dấu ba chấm. Không nút nào tràn sang nút bên cạnh. */
+   để tên model hiện trọn; tên model quá dài mới cắt bằng dấu ba chấm. Hai nút ấy hiện trọn tên hoặc chỉ biểu tượng,
+   không bao giờ cắt dở: ngưỡng là bề ngang vừa đủ cho cả ba tên. Không nút nào tràn sang nút bên cạnh. */
 .cs-foot-l{container:cs-foot / inline-size}
-@container cs-foot (max-width:350px){
-  .cs-foot-l .cs-chip:has(>.cs-chip-t){padding:0 8px;flex:none}
+.cs-foot-l>.cs-pop-anchor{flex:none}
+@container cs-foot (max-width:450px){
+  .cs-foot-l .cs-chip:has(>.cs-chip-t){padding:0 8px}
   .cs-foot-l .cs-chip>.cs-chip-t,.cs-foot-l .cs-chip>.cs-chip-t+svg{display:none}
 }
 /* Thanh rất hẹp (điện thoại): Prism thu nút model còn mỗi biểu tượng. Model không có logo hãng (Tự động, Orchestra)

@@ -114,6 +114,17 @@ try {
   })()`);
   ok(foot.plus && !foot.ids.length, "thanh dưới: nút + ở ô đầu, model, chế độ, quyền, ngữ cảnh, mức dùng, ⋮, gửi",
     foot);
+  // Thu dần ô soạn như khi mở khung bên: tên chế độ và quyền hiện trọn hoặc ẩn hẳn, tên model không bị cắt.
+  const squeezed = await ev(`(async () => {
+    const c = document.querySelector(".surface-composer-card"), bad = [];
+    for (let w = 660; w >= 440; w -= 10) {
+      c.style.width = w + "px"; await new Promise((r) => setTimeout(r, 60));
+      for (const e of c.querySelectorAll(".cs-foot-l .cs-chip > span"))
+        if (e.getClientRects().length && e.scrollWidth > e.clientWidth + 1) bad.push([w, e.textContent,
+          e.clientWidth, e.scrollWidth]);
+    }
+    c.style.width = ""; return bad; })()`);
+  ok(!squeezed.length, "ô soạn hẹp dần: không nút nào ở thanh dưới bị cắt tên", squeezed);
   await shot("home");
 
   console.log("— nút +");
