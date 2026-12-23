@@ -621,7 +621,8 @@ RULES_EN.push(
   [/^(.+) credit hôm nay$/, (m) => `${m[1]} credits today`],
 );
 Object.assign(VI2EN, {
-  "Dùng Chrome của bạn trong khi đang chạy skill chưa kiểm chứng từ danh mục": "Use your Chrome while an unverified catalog skill is running",
+  "Dùng Chrome của bạn khi lượt này có nội dung chưa kiểm chứng":
+    "Use your Chrome while this turn contains unverified content",
   "Nhà cung cấp dự phòng": "Backup provider",
   "Synchro đang chuyển sang phiên bản mới. Lượt này sẽ được gửi lại sau vài giây.": "Synchro is switching to a new version. This turn will be sent again in a few seconds.",
   "Workspace ngắt kết nối giữa chừng.": "The workspace disconnected midway.",

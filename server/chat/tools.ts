@@ -1052,8 +1052,12 @@ async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
       // Autopilot và làm tiếp bằng nguồn khác.
       ask: (a) => { if (x.task && a.kind === "site") { queueSite(x.uid, x.task, a.host ?? "", a.detail ?? ""); answerAsk(x.uid, a.id, { ok: false, note: QUEUED }); } else if (currentRun()) { progress("ask", JSON.stringify(a)); x.park?.(); } else answerAsk(x.uid, a.id, { ok: false, note: NO_UI }); },
       asked: (id, a) => { if (currentRun()) progress("asked", JSON.stringify({ id, ok: a.ok, always: !!a.always })); },
-      // D6: đang mở skill của danh mục (chưa kiểm chứng) và thao tác trên Chrome của người dùng → hỏi một lần trong lượt trước khi dùng.
-      gateExtra: (_name, input) => x.untrusted && browserTargetOf(input, x.bctx) === "user" ? { kind: "site", tool: "browser", key: "untrusted:user-chrome", host: "", title: "Dùng Chrome của bạn trong khi đang chạy skill chưa kiểm chứng từ danh mục", detail: "" } : null });
+      // Lượt mang nội dung chưa kiểm chứng (skill của danh mục, phần model trước bàn giao, kết quả nhóm có chữ trang
+      // web) mà thao tác trên Chrome của người dùng → hỏi một lần trong lượt trước khi dùng.
+      gateExtra: (_name, input) => (x.untrusted && browserTargetOf(input, x.bctx) === "user" ? {
+        kind: "site", tool: "browser", key: "untrusted:user-chrome", host: "", detail: "",
+        title: "Dùng Chrome của bạn khi lượt này có nội dung chưa kiểm chứng",
+      } : null) });
     const no = await x.gate.check(c.name, c.input ?? {});
     if (no) return { content: no, is_error: true, used: { kind: "search", name: c.name } };
     // Trình duyệt của Synchro: chạy trong hàng đợi của đoạn chat (cùng hàng với lần máy chủ tự mở trang), không xen với thao tác khác.
