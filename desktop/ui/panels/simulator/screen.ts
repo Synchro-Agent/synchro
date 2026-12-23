@@ -23,6 +23,9 @@ export class Screen {
   private life = 0;
   private fails = 0;
   private max = 0;
+  // Cỡ khung cần, và cỡ lớn hơn đang chờ để chụp. Để riêng: khung co lại giữa lúc chờ không được đè lên cỡ chụp.
+  private asked = 0;
+  private need = 0;
   private dec: VideoDecoder | null = null;
   private codec = "";
   private heads = new Map<number, FrameHead>();
@@ -82,6 +85,11 @@ export class Screen {
   send(m: ToSim) { this.port?.postMessage(m); }
   /** Cạnh dài của màn hình, điểm ảnh thật. 0: đang bị che, helper thôi gửi hình. */
   size(max: number) {
+    this.asked = max;
+    this.resize();
+  }
+  private resize() {
+    const max = this.need || this.asked;
     if (max === this.max) return;
     this.max = max;
     this.exact();
@@ -98,7 +106,6 @@ export class Screen {
   /** Chờ một hình có cạnh dài ít nhất chừng này rồi giữ lại; quá giờ thì dùng hình đang có. */
   async sharp(max: number) {
     if (Math.max(this.canvas.width, this.canvas.height) < max - 2) {
-      const was = this.max;
       await new Promise<void>((ok) => {
         const end = () => {
           clearTimeout(timer);
@@ -108,10 +115,12 @@ export class Screen {
         const look = (c: HTMLCanvasElement) => { if (Math.max(c.width, c.height) >= max - 2) end(); };
         const timer = setTimeout(end, 900);
         this.waits.add(look);
-        this.size(max);
+        this.need = max;
+        this.resize();
       });
       this.hold(true);
-      this.size(was);
+      this.need = 0;
+      this.resize();
     } else this.hold(true);
   }
 
