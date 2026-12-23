@@ -1,0 +1,35 @@
+/* Chữ và icon của đầu khay khung (tên khung, nút đóng) khi nằm cạnh Levitate: giữ nguyên cả khi phông, cỡ, độ đậm hay
+   nét icon của Synchro đổi (kit/space.ts đặt data-space="levitate"). Chỉ có luật về chữ; màu và khoảng cách theo tệp
+   CSS của khung. #levitate không có thật: nó nâng độ ưu tiên lên trên mọi luật theo lớp của khung.
+   test/levitate/look.test.ts giữ cho kết quả không trôi. */
+@font-face{font-family:"Be Vietnam Pro";src:url(/kit/levitate/BeVietnamPro-Regular.woff2) format("woff2");
+  font-weight:400;font-display:swap}
+@font-face{font-family:"Be Vietnam Pro";src:url(/kit/levitate/BeVietnamPro-Medium.woff2) format("woff2");
+  font-weight:500;font-display:swap}
+@font-face{font-family:"Be Vietnam Pro";src:url(/kit/levitate/BeVietnamPro-SemiBold.woff2) format("woff2");
+  font-weight:600;font-display:swap}
+:is(html[data-space="levitate"],#levitate){
+  /* Trả chữ về mặc định của trình duyệt trước: khung chung thêm luật mới thì khung trong Levitate không đổi theo. */
+  :where(:not(svg,svg *,.monaco-editor,.monaco-editor *,.xterm,.xterm *)),:where(::before,::after,::placeholder){
+    font:revert;font-variation-settings:revert;font-feature-settings:revert;letter-spacing:revert;word-spacing:revert;
+    line-height:revert;text-transform:revert;text-rendering:revert;-webkit-font-smoothing:revert}
+  :where(svg[data-icon]){fill:currentColor;stroke:none;stroke-width:1}
+  &{--fs-1:12px;--fs-2:13px;--fs-3:14px;--fs-4:16px;--fs-5:20px;--fs-6:24px;--fs-7:28px;--fs-label:12.5px;
+    --fs-chat:13.5px;--fs-ui:var(--fs-3)}
+  body{font-family:"Be Vietnam Pro",-apple-system,BlinkMacSystemFont,sans-serif;font-size:var(--fs-2);
+    -webkit-font-smoothing:antialiased;line-height:1.45}
+  button{font:inherit}
+  input,textarea,select{font:inherit}
+  .k-title{font-family:"Unbounded","Be Vietnam Pro",sans-serif;font-weight:500;letter-spacing:-.01em}
+  .k-btn{font-size:var(--fs-2);font-weight:500}
+  .k-btn.sm{font-size:var(--fs-1)}
+  .k-dot-badge{font-size:10px;font-weight:600;line-height:15px}
+  .k-badge{font-size:11.5px;font-weight:500}
+  .k-seg button{font-size:var(--fs-1);font-weight:500}
+  .k-field{font-size:var(--fs-2)}
+  .k-row-l{font-weight:500}
+  .k-row-d{font-size:var(--fs-1)}
+  .k-kbd{font-size:var(--fs-1);font-weight:500}
+  .k-toast{font-size:var(--fs-2)}
+  .dk-title{font-size:var(--fs-2);font-weight:600}
+}

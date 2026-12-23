@@ -6,6 +6,7 @@ import type { Action, Job, JobState, View } from "../../../src/xcode/service";
 import type { XcodeBridge } from "../../../src/mcpcu/mcp/xcodebridge";
 import type { Problem } from "../../../src/xcode/xcresult";
 import { applyTheme, h, icon, invoke, mount, on, said, t } from "../../approval/local";
+import { followSpace } from "../../kit/space";
 import { devicePane } from "./device";
 import { btn, card, option, tool } from "./kit";
 
@@ -395,6 +396,7 @@ function drawTabs() {
 }
 
 applyTheme();
+followSpace("/panels/levitate.css");
 mount(logBox, h("div", { class: "xc-logh" }, logBtn,
   h("button", { class: "xc-ib", type: "button", title: t("Mở trong Terminal"), "aria-label": t("Mở trong Terminal"),
     onclick: () => void act("xcode:terminal") }, icon("MacTerminal", 15))), pre);

@@ -2,7 +2,7 @@
 // ra, chỉ có ở app://local/), dịch chuỗi tiếng Việt sang tiếng Anh theo ngôn ngữ của app, theo giao diện sáng/tối.
 import { bridgeEn } from "../../src/i18n/bridge";
 import type { SynchroLocal } from "../../src/preload/localapi";
-import { NAMES, PH } from "../../../ui/phosphor-data";
+import { drawGlyph } from "../kit/space";
 
 type LocalApi = SynchroLocal;
 
@@ -84,11 +84,6 @@ export function icon(name: string, size = 16): SVGSVGElement {
   s.setAttribute("height", String(size));
   s.setAttribute("fill", "currentColor");
   s.setAttribute("aria-hidden", "true");
-  const key = (NAMES as Record<string, string>)[name];
-  for (const [tag, attrs] of (key && PH[key]) || []) {
-    const e = document.createElementNS(SVG_NS, tag);
-    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-    s.append(e);
-  }
+  drawGlyph(s, name);
   return s;
 }

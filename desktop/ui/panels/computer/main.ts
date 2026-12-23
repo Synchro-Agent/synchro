@@ -1,6 +1,7 @@
 // Khung Màn hình: ảnh chụp gần nhất Synchro nhìn thấy, con trỏ ảo ở thao tác gần nhất, dòng thao tác, nút Dừng và
 // "Tiếp tục điều khiển" sau khi người dùng giành lại quyền. Báo rõ khi thiếu quyền Ghi màn hình hay Trợ năng.
 import { badge, button, el, fill, guard, icon, invoke, mount, on, t } from "../../../src/mcpcu/ui/kit";
+import { followSpace } from "../../kit/space";
 
 type Item = { at: number; action: string; text: string; ok: boolean; x?: number; y?: number };
 type Shot = { url: string; width: number; height: number; chat: string | null; at: number } | null;
@@ -8,6 +9,7 @@ type CuState = { active: boolean; stopped: "user_input" | "hotkey" | "paused" | 
 type Feed = { items: Item[]; shot: Shot; state: CuState };
 
 const root = mount(t("Màn hình"));
+followSpace("/panels/computer/levitate.css");
 root.style.maxWidth = "none";
 root.style.padding = "12px";
 

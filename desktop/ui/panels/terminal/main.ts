@@ -6,6 +6,7 @@ import "@xterm/xterm/css/xterm.css";
 import type { TabInfo } from "../../../src/agent/shell/pty";
 import type { SshHost } from "../../../src/agent/shell/ssh";
 import { applyTheme, fail, h, icon, invoke, on, t } from "../../approval/local";
+import { followSpace } from "../../kit/space";
 
 const css = (n: string, d: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || d;
 const palette = () => ({
@@ -170,6 +171,7 @@ function resize() {
 }
 
 applyTheme();
+followSpace("/panels/levitate.css");
 term.open(document.getElementById("term")!);
 term.onData((data) => {
   if (cur) void invoke("terminal:input", { tab: cur, data }).catch(fail);

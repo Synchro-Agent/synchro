@@ -38,6 +38,8 @@ app.setName("Synchro");
 const CHAT_KEY = /^[\w:-]{1,64}$/;
 // Khung theo đoạn chat đang mở (sự kiện và kênh panel:view).
 const PANEL_VIEWS = ["terminal", "files", "diff", "simulator", "preview"];
+// Đầu khay và mọi khung giữ chữ, icon của Levitate khi nằm cạnh nó (ui/kit/space.ts).
+const SPACE_VIEWS = [...PANEL_VIEWS, "computer", "dock"];
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const chatOf = (p: unknown): string => {
   const c = isObj(p) ? p.chat : undefined;
@@ -100,6 +102,7 @@ class Shell {
   agent!: AgentExtra;
   mcpcu!: McpcuExtra;
   private view: { chat: string | null } = { chat: null };
+  private space: "chat" | "levitate" = "chat";
   private composeQueue: ComposeRequest[] = [];
   private hk: HotkeyResult = { quick: true, pause: true };
   // Giao diện trang web báo qua setView; chỉ dùng khi Cài đặt → Chung để "Theo trang Synchro".
@@ -261,12 +264,16 @@ class Shell {
     this.broadcast();
   }
 
+  /** Đường dẫn trang Synchro đang mở: /code là Levitate. */
+  private webPath(): string {
+    return new URL(this.main.web?.webContents.getURL() || "about:blank").pathname;
+  }
+
   private composeToWeb(c: ComposeRequest): void {
     this.main.show();
     const wc = this.main.web?.webContents;
     // Nhập nhanh mở đoạn chat mới, việc mà trang Levitate không làm được: về trang chính, trang tự lấy tin đang giữ.
-    const at = new URL(wc?.getURL() || "about:blank").pathname;
-    if (wc && c.send && c.chat !== this.view.chat && at.startsWith("/code")) {
+    if (wc && c.send && c.chat !== this.view.chat && this.webPath().startsWith("/code")) {
       this.composeQueue.push(c);
       wc.loadURL(this.server.origin + "/").catch((e: unknown) => console.warn("[shell] về trang chính:", e));
       return;
@@ -503,6 +510,11 @@ class Shell {
         for (const v of PANEL_VIEWS) ipc.send(v, "panel:view", { chat });
         this.agent.view(chat);
       }
+      const space = this.webPath().startsWith("/code") ? "levitate" : "chat";
+      if (space !== this.space) {
+        this.space = space;
+        for (const v of SPACE_VIEWS) ipc.send(v, "panel:space", space);
+      }
       if ((p.lang === "vi" || p.lang === "en") && !this.prefs.get().lang) setLang(p.lang);
       // Giao diện có một chủ: Cài đặt → Chung khi người dùng chọn Sáng / Tối ở đó, còn lại theo trang web.
       if (p.theme === "light" || p.theme === "dark" || p.theme === "system") {
@@ -512,6 +524,7 @@ class Shell {
     });
     // Khung vừa mở lần đầu chưa nghe được sự kiện ở trên: tự hỏi đang ở đoạn chat nào.
     ipc.handle("panel:view", PANEL_VIEWS, () => this.view);
+    ipc.handle("panel:space", SPACE_VIEWS, () => this.space);
     ipc.handleDefault("desk:pickFiles", W, (p) => pickFiles(this.main.win, { images: isObj(p) && p.images === true }));
     ipc.handleDefault("desk:addFolder", W, (p) => this.grantFolder(chatOf(p)));
     ipc.handleDefault("desk:folders", W, (p) => this.agent.grants.list(chatOf(p)));

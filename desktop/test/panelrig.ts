@@ -22,8 +22,13 @@ export class PanelRig {
   /** Trang nhận sự kiện của tiến trình chính (push). */
   readonly pages: Page[] = [];
   private srv: http.Server | null = null;
+  /** name: tên khung trong ui/panels, hay đường dẫn từ ui ("/dock"). */
   constructor(private name: string, chat: string) {
     this.handlers.set("panel:view", () => ({ chat }));
+    this.handlers.set("panel:space", () => (chat.startsWith("code-") ? "levitate" : "chat"));
+  }
+  private get base() {
+    return this.name.startsWith("/") ? this.name : `/panels/${this.name}`;
   }
   /** Phần ipc của ShellHooks: giữ hàm đã đăng ký, sự kiện đẩy tới mọi trang đang mở. */
   ipc(): ShellHooks["ipc"] {
@@ -36,7 +41,7 @@ export class PanelRig {
   }
   async serve() {
     const js = tmpDir("panel");
-    const base = `/panels/${this.name}`;
+    const { base } = this;
     await build({ entryPoints: [path.join(ROOT, `ui${base}/main.ts`)], outfile: path.join(js, "main.js"), bundle: true,
       format: "esm", platform: "browser", target: "chrome140", logLevel: "warning" });
     const fileOf = (p: string) => p === `${base}/main.js` || p === `${base}/main.css` ? path.join(js, path.basename(p))
@@ -90,7 +95,7 @@ export class PanelRig {
           return () => s.delete(f);
         } };
     }, { lang, theme });
-    await page.goto(`http://127.0.0.1:${(this.srv!.address() as AddressInfo).port}/panels/${this.name}/index.html`);
+    await page.goto(`http://127.0.0.1:${(this.srv!.address() as AddressInfo).port}${this.base}/index.html`);
     return page;
   }
   close() {

@@ -4,6 +4,7 @@
 import type { DeskCode } from "../../../../shared/desktop/webapi";
 import type { FileChange, FilePatch, Hunk, Point } from "../../../src/code/changes";
 import { applyTheme, h, icon, invoke, lang, mount, on, said, t } from "../../approval/local";
+import { followSpace } from "../../kit/space";
 
 const root = document.getElementById("root")!;
 let chat = "";
@@ -178,6 +179,7 @@ function draw() {
 }
 
 applyTheme();
+followSpace("/panels/levitate.css");
 const follow = (p: unknown) => {
   chat = (p as { chat?: string | null } | null)?.chat ?? "";
   open.clear();

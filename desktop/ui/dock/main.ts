@@ -2,6 +2,7 @@
 // Nội dung khung là view riêng của nhóm sở hữu khung, đặt chồng lên phần thân của trang này (tiến trình chính lo bố
 // cục).
 import { boot, h, icon, iconButton, local, tr, type IconName } from "../kit";
+import { followSpace } from "../kit/space";
 import type { ShellState } from "../../src/shellstate";
 // Lời gọi kênh cục bộ hiếm khi lỗi (app đang thoát, view vừa bị thay); ghi lại để không thành lỗi Promise trôi nổi.
 const logErr = (e: unknown) => console.error("[dock]", e);
@@ -53,4 +54,5 @@ function render(s: ShellState): void {
   app.replaceChildren(grip(), h("div", { class: "dk-main" }, head, h("div", { class: "dk-body" })));
 }
 
+followSpace("/dock/levitate.css");
 boot(render);

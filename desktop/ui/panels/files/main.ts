@@ -5,6 +5,7 @@ import type { GrantView } from "../../../src/contracts";
 import type { BackupEntry } from "../../../src/agent/fs/backup";
 import type { FileEntry, FileList, FileText, SaveResult } from "../../../src/agent/fs/filepanel";
 import { applyTheme, h, icon, invoke, mount, on, said, t } from "../../approval/local";
+import { followSpace } from "../../kit/space";
 import { Editor, makeModel, type Model, paint, replaceText, textOf } from "./editor";
 import "./files.css";
 
@@ -526,6 +527,7 @@ async function follow(v: unknown) {
 }
 
 applyTheme();
+followSpace("/panels/levitate.css");
 paint();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => paint());
 root.className = "fp";

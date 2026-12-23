@@ -1,0 +1,70 @@
+/* Chữ và icon của khung Terminal, Tệp, Thay đổi, Xem trước, Xcode khi nằm cạnh Levitate: giữ nguyên cả khi phông, cỡ, độ đậm hay
+   nét icon của Synchro đổi (kit/space.ts đặt data-space="levitate"). Chỉ có luật về chữ; màu và khoảng cách theo tệp
+   CSS của khung. #levitate không có thật: nó nâng độ ưu tiên lên trên mọi luật theo lớp của khung.
+   test/levitate/look.test.ts giữ cho kết quả không trôi. */
+@font-face{font-family:"Be Vietnam Pro";src:url(/kit/levitate/BeVietnamPro-Regular.woff2) format("woff2");
+  font-weight:400;font-display:swap}
+@font-face{font-family:"Be Vietnam Pro";src:url(/kit/levitate/BeVietnamPro-Medium.woff2) format("woff2");
+  font-weight:500;font-display:swap}
+:is(html[data-space="levitate"],#levitate){
+  /* Trả chữ về mặc định của trình duyệt trước: khung chung thêm luật mới thì khung trong Levitate không đổi theo. */
+  :where(:not(svg,svg *,.monaco-editor,.monaco-editor *,.xterm,.xterm *)),:where(::before,::after,::placeholder){
+    font:revert;font-variation-settings:revert;font-feature-settings:revert;letter-spacing:revert;word-spacing:revert;
+    line-height:revert;text-transform:revert;text-rendering:revert;-webkit-font-smoothing:revert}
+  :where(svg[data-icon]){fill:currentColor;stroke:none;stroke-width:1}
+  &{--fs-1:12px;--fs-2:13px;--fs-3:14px;--fs-4:16px;--fs-5:20px;--fs-6:24px;--fs-7:28px;--fs-label:12.5px;
+    --fs-chat:13.5px;--fs-ui:var(--fs-3)}
+  &{--font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, sans-serif}
+  &{--fs-1: 11px;--fs-2: 12px;--fs-3: 13px;--fs-4: 15px;--font-mono: ui-monospace, SFMono-Regular, Menlo, monospace}
+  body{font: var(--fs-3) / 1.45 var(--font-sans);-webkit-font-smoothing: antialiased}
+  button{font: inherit}
+  .mono{font-family: var(--font-mono);font-size: var(--fs-2)}
+  .badge{font-size: var(--fs-1)}
+  .page h1{font-size: var(--fs-4)}
+  .page h2{font-size: var(--fs-3)}
+  .df-sum{font-weight:500}
+  .df-add{font-variant-numeric:tabular-nums;font-weight:400}
+  .df-del{font-variant-numeric:tabular-nums;font-weight:400}
+  .df .btn{font-size:var(--fs-2);line-height:1}
+  .df-where{font-size:var(--fs-2)}
+  .df-num{font-size:var(--fs-1)}
+  .df-tag{font-size:var(--fs-1)}
+  .df-hh{font-size:var(--fs-1)}
+  .df-code{font:var(--fs-1)/1.6 var(--font-mono)}
+  .df-note{font-size:var(--fs-2)}
+  .df-empty b{font-weight:500}
+  .df-points time{font-variant-numeric:tabular-nums}
+  .fp-err:not(:empty){font-size:var(--fs-2)}
+  .fp-root b,.fp-title b{font-weight:500}
+  .fp-sub{font-size:var(--fs-1)}
+  .fp input{font:inherit}
+  .fp-none{font-size:var(--fs-2)}
+  .fp .btn{font-size:var(--fs-2);line-height:1}
+  .fp-n{font-size:var(--fs-2);font-variant-numeric:tabular-nums}
+  .xc-name{font-weight:500}
+  .xc-sel{font:inherit;font-size:var(--fs-2)}
+  .xc .btn{font-size:var(--fs-2);line-height:1}
+  .xc-state{font-size:var(--fs-2);font-variant-numeric:tabular-nums}
+  .xc-head{font-weight:500}
+  .xc-at{font-size:var(--fs-1)}
+  .xc-code{font:var(--fs-1)/1.65 var(--font-mono)}
+  .xc-note{font-size:var(--fs-2)}
+  .xc-fail .xc-msg{font-size:var(--fs-2)}
+  .xc-log{font:var(--fs-1)/1.6 var(--font-mono)}
+  .xc-err,.xc-tip{font-size:var(--fs-2)}
+  .xc-link{font-size:var(--fs-2)}
+  .xc-link ol{line-height:1.7}
+  .xc-empty b{font-weight:500}
+  .xc-tabs button{font:inherit;font-size:var(--fs-2)}
+  .dv-more label{font-size:var(--fs-2)}
+  .dv-in{font:inherit;font-size:var(--fs-2)}
+  textarea.dv-in{line-height:1.5}
+  .dv-done{font-size:var(--fs-2)}
+  .pv-run button{font-size:var(--fs-2)}
+  .pv-bad{font-size:var(--fs-2)}
+  .pv-errs li{font-size:var(--fs-2)}
+  .pv-note{font-size:var(--fs-2)}
+  .tm-in{font: inherit}
+  .tm-hosts .muted{font-size: var(--fs-2)}
+  .tm-err{font-size: var(--fs-2)}
+}

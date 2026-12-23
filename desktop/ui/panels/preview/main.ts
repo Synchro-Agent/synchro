@@ -3,6 +3,7 @@
 // trang này chỉ báo chỗ trống.
 import type { PreviewServers, PreviewView } from "../../../src/preview";
 import { applyTheme, h, icon, invoke, mount, on, said, t } from "../../approval/local";
+import { followSpace } from "../../kit/space";
 import { btn, card, option, tool } from "../simulator/kit";
 import { type Mark, spot, strokes } from "../simulator/marks";
 
@@ -230,6 +231,7 @@ function follow(c: string | null) {
   void load();
 }
 applyTheme();
+followSpace("/panels/levitate.css");
 document.getElementById("root")!.append(bar, note, stage, errs, foot);
 new ResizeObserver(place).observe(stage);
 on("panel:view", (p) => follow((p as { chat: string | null }).chat));

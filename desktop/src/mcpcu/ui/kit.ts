@@ -1,7 +1,8 @@
 // Bộ mảnh giao diện cho các trang cục bộ của mcpcu (khung Màn hình, viền điều khiển). Cùng tên biến màu, bán kính,
 // cỡ chữ với web (globals.css, synchro-ds.css, tokens.css); giá
 // trị dự phòng nằm trong lớp CSS thấp nhất nên token thật của bộ thành phần cục bộ luôn thắng khi có.
-import { NAMES, PH } from "../../../../ui/phosphor-data";
+import type { IconName } from "../../../../ui/phosphor-data";
+import { drawGlyph } from "../../../ui/kit/space";
 import { VI2EN } from "../../i18n/mcpcu";
 
 
@@ -53,22 +54,18 @@ export function fill(n: HTMLElement, ...kids: Child[]): void {
 
 const SVG = "http://www.w3.org/2000/svg";
 
-export function icon(name: keyof typeof NAMES, size = 16): SVGSVGElement {
+export function icon(name: IconName, size = 16): SVGSVGElement {
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("viewBox", "0 0 256 256");
   svg.setAttribute("width", String(size));
   svg.setAttribute("height", String(size));
   svg.setAttribute("fill", "currentColor");
   svg.setAttribute("aria-hidden", "true");
-  for (const [tag, a] of PH[NAMES[name]] ?? []) {
-    const node = document.createElementNS(SVG, tag);
-    for (const [k, v] of Object.entries(a)) node.setAttribute(k, v);
-    svg.append(node);
-  }
+  drawGlyph(svg, name);
   return svg;
 }
 
-type ButtonOpts = { kind?: "primary" | "ghost" | "danger"; icon?: keyof typeof NAMES };
+type ButtonOpts = { kind?: "primary" | "ghost" | "danger"; icon?: IconName };
 
 export function button(label: string, onClick: () => void, o: ButtonOpts = {}) {
   return el(
