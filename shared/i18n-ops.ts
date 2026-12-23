@@ -158,6 +158,10 @@ export const OPS_VI2EN: Record<string, string> = {
   "{n} lần gọi": "{n} call|{n} calls",
   // Hạn mức theo ngày, vòng trong cho khóa API chung, việc nền trên gói, trạng thái Gemini đã chạy được (gói w10-quota).
   "Hôm nay · chi phí API": "Today · API cost",
+  "Tổng mỗi ngày của khóa chung": "Shared key total per day",
+  "Cộng mọi tài khoản thường. Chạm mức này thì khóa API chung nghỉ tới 0 giờ UTC, gói riêng của từng người vẫn chạy.":
+    "All regular accounts together. When it is reached, the shared API key pauses until 00:00 UTC; people's own plans keep working.",
+  "Hôm nay đã dùng {n}.": "Used today: {n}.", "Đã lưu tổng mỗi ngày": "Daily total saved",
   "Đặt lại lúc 0 giờ UTC. Chỉ tính các lượt chạy bằng khóa API.": "Resets at 00:00 UTC. Only API key calls count.",
   "khóa API chung {pct}%": "shared API key {pct}%",
   // Vòng mức dùng theo nguồn sẽ chạy lượt kế tiếp (ui/usagering.tsx).

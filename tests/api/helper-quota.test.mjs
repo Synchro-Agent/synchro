@@ -71,14 +71,15 @@ ok(!AS.canModel(other, HAIKU) && AS.canModel(free, HAIKU), "chặn riêng một 
 U.setOverride(other.id, null);
 ok(AS.canModel(other, HAIKU) && !AS.canModel(other, OPUS), "bỏ hạn mức riêng: về mặc định (tới hạng cân bằng)");
 const cfgNow = U.getConfig();
-ok(cfgNow.sharedKey === true && cfgNow.sharedTop === "balanced" && cfgNow.daily === null, "cấu hình lưu đúng", JSON.stringify(cfgNow));
+ok(cfgNow.sharedKey === true && cfgNow.sharedTop === "balanced" && cfgNow.daily > 0, "cấu hình lưu đúng", JSON.stringify(cfgNow));
 U.setConfig({ sharedTop: "bogus" });
 ok(U.getConfig().sharedTop === "balanced", "giá trị lạ không ghi đè");
 const row = U.adminUsage([free, owner]);
 ok(row[0].shared?.top === "balanced" && row[1].shared === null, "danh sách quản trị: quy tắc khóa chung của từng người (quản trị viên: không áp)", JSON.stringify(row.map((r) => r.shared)));
 
 console.log("4. Hạn mức tiền theo ngày (UTC)");
-ok(!U.usageState(free).limits.some((l) => l.key === "daily"), "chưa đặt: không có dòng hạn mức ngày");
+U.setConfig({ daily: null });
+ok(!U.usageState(free).limits.some((l) => l.key === "daily"), "để trống: không có dòng hạn mức ngày");
 U.setConfig({ daily: 0.01 });
 ok(U.usageState(free).limits.some((l) => l.key === "daily" && l.limit === 0.01), "đặt $0.01 mỗi ngày: có dòng hạn mức ngày");
 U.withUsage(free.id, "chat", () => U.recordUsage(OPUS, { input_tokens: 10_000, output_tokens: 1_000 }));

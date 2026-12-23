@@ -17,6 +17,7 @@ import { cancelUserRuns } from "./runs";
 import { stopUserAgentRuns } from "./agentruns";
 import { purgeUserVoices, removeUserSpeech } from "./speechapi";
 import { destroyWorkspace } from "./workspace";
+import { keepDaySpend } from "./usage";
 import { releaseUserFiles } from "./fileproc/owners";
 import { logout, safeScope } from "./ai/cli_auth";
 import { removeUserPrism } from "./prismroute";
@@ -91,5 +92,7 @@ export async function purgeUser(uid: string) {
   await step("uploads", () => releaseUserFiles(uid));
   await step("engine", () => purgeEngine(uid));
   await step("workspace", () => destroyWorkspace(uid));
+  // Trước bước rows: bước đó xóa mất mức dùng của người này, trần chi chung của ngày phải giữ phần đã tiêu.
+  await step("day spend", () => keepDaySpend(uid));
   await step("rows", () => purgeRows(uid));
 }
