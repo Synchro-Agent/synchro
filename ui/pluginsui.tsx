@@ -174,6 +174,7 @@ function Detail({ p: sum, admin, onClose, onChange: up }: { p: PluginSummary; ad
           <PlugMark id={p.catalogId} size={44} />
           <div><h2 data-notr>{p.name}</h2><div className="pl-tags">{p.scope === "org" ? <Badge kind="ok">Everyone</Badge> : <Badge kind="">Personal</Badge>}{p.studio && <Badge kind="studio">{STUDIO[p.studio]} studio</Badge>}<Badge kind={RISK[p.risk][1]}>{RISK[p.risk][0]}</Badge>{p.licenses.map((l) => <Badge key={l} kind="">{l}</Badge>)}</div></div>
         </div>
+        <div className="pl-in">
         <p className="d" data-notr={untranslated(p.description) || undefined}>{p.description}</p>
         <div className="pl-rows">
           <div className="pl-row"><div><b>Turned on</b><span>{p.scope === "org" && !admin ? "Turn it off just for you." : "Off: no skill of this plugin is used anywhere."}</span></div>
@@ -193,6 +194,7 @@ function Detail({ p: sum, admin, onClose, onChange: up }: { p: PluginSummary; ad
             className="pl-use">{s.useCount}×</span>}{manage && <button className={`toggle ${s.enabled ? "on" : ""}`}
             role="switch" aria-checked={s.enabled} aria-label={s.name}
             onClick={() => patch({ skills: { [s.name]: !s.enabled } })} />}</>} />)}
+        </div>
         </div>
         <div className="modal-foot pl-acts">
           {manage && <button className="btn danger" onClick={remove}>Uninstall</button>}
