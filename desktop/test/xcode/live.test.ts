@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { chromium } from "playwright-core";
@@ -96,8 +97,9 @@ test("máy giả lập thật: đường sống từ đầu tới cuối", { ski
       st.hear({ t: "touch", phase: "up", p: [0.5, y1] });
       await until(() => frames.length > from, "hình sau khi kéo");
       const mine = frames.slice(from).filter((f) => f.at - at < ms + 100);
-      const span = mine.length > 1 ? mine.at(-1)!.at - mine[0].at : NaN;
-      return { first: frames[from].at - at, fps: ((mine.length - 1) / span) * 1000 };
+      // Máy Mac quá tải có thể không vẽ kịp hình nào trong lúc kéo: ghi là 0, không bỏ khỏi trung vị.
+      const fps = mine.length > 1 ? ((mine.length - 1) / (mine.at(-1)!.at - mine[0].at)) * 1000 : 0;
+      return { first: frames[from].at - at, fps };
     };
     const runs = [];
     const c0 = usage(pid).cpu;
@@ -107,6 +109,7 @@ test("máy giả lập thật: đường sống từ đầu tới cuối", { ski
       await pause(400);
     }
     const busy = (usage(pid).cpu - c0) / ((performance.now() - w0) / 1000) * 100;
+    console.log(`  tải của máy Mac lúc đo: ${os.loadavg()[0].toFixed(0)} trên ${os.cpus().length} lõi`);
     console.log(`  từng lần kéo: ${runs.map((r) => `${r.first.toFixed(0)} ms/${r.fps.toFixed(0)} hình`).join(", ")}`);
     console.log(`  kéo: từ chạm tới hình ${mid(runs.map((r) => r.first)).toFixed(0)} ms (tệ nhất `
       + `${Math.max(...runs.map((r) => r.first)).toFixed(0)}), ${mid(runs.map((r) => r.fps)).toFixed(0)} hình/giây, `
@@ -170,6 +173,9 @@ test("máy giả lập thật: đường sống từ đầu tới cuối", { ski
       await s.settle(d);
       await find(`Số đếm: ${n}`);
     };
+    // App báo đã chạy trước khi vẽ xong màn hình đầu; máy bận thì lâu.
+    for (const end = Date.now() + 90_000; !(await s.tree(d)).list.some((q) => q.i === "up"); await pause(500))
+      assert.ok(Date.now() < end, "app mẫu chưa hiện");
     const was = Number((await s.tree(d)).list.map((q) => /^Số đếm: (\d+)$/.exec(q.l)?.[1]).find(Boolean));
     const up = await step("đọc cây giao diện", () => find("up"));
     await step("chạm rồi chờ đứng yên", async () => {
