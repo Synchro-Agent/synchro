@@ -71,6 +71,11 @@ import { IMAGE_MAX_MB, imageKind, type ImgFile, scrubServerPaths } from "../ai/i
 import { escalateText, searchNeedsEscalation, withBrowserLock } from "../ai/webescalate";
 import { checkUrl } from "../safefetch";
 import { runBrainTool } from "../brain";
+import {
+  attachedNames, cappedNote, deliveryAsk, deliveryGap, isDeliverable, joinCont, settleClaim, stopNote,
+  type DeliveryCtx,
+} from "./delivery";
+import type { Gap } from "../../shared/gap";
 import { DROP_NOTE, EMPTY_ERR, EMPTY_NUDGE, MAX_NUDGE, NUDGE, stalled } from "../stall";
 import { makeGate, NO_UI, QUEUED, type Gate } from "../agentgate";
 import { queueSite, queueTool, runPropose, TASK_TOOL } from "../tasktools";
@@ -294,6 +299,12 @@ export type Exec = {
   design?: DesignState;
   /** Lời gọi công cụ bị cắt giữa chừng vì chạm trần đầu ra: không chạy, trả lời model cách chia nhỏ. */
   cut?: Set<string>;
+  /** Kiểm việc giao hàng (delivery.ts): đã nhắc model một lần; câu trả lời đang chờ model tạo nốt tệp nó nói là đã có;
+   *  model xác nhận câu đó không báo giao tệp; câu trả lời cuối vẫn bị cắt vì quá dài. */
+  gapAsked?: boolean;
+  claim?: string;
+  claimOk?: boolean;
+  short?: boolean;
 };
 // user, model: người dùng và model dựng (người chấm phải khác model này). shared: model dựng chạy trên khóa API của
 // máy chủ (không phải gói của người dùng): chỉ sửa lỗi cứng, một vòng, không gọi người chấm. rounds: số vòng đã nhắc
@@ -335,8 +346,10 @@ const recalcNote = (rc: RecalcReport | undefined) => {
 };
 // Chỉ lần chạy thành công mới thành tệp của người dùng: video dở của lần quá giờ không phát được, tệp của lần lỗi có thể sai. Sửa rồi chạy lại cùng đường dẫn
 // thì bản mới thay bản cũ của lượt này: từng hiện hai ba thẻ cùng tên, người dùng có thể tải nhầm bản hỏng. Tệp của các lượt trước giữ nguyên.
+// Tài liệu, ảnh, video 0 byte (code mở tệp rồi không ghi gì) là thẻ tệp bấm vào không mở được: không giao, báo model.
+const hollow = (f: { path: string; data: Buffer }) => !f.data.length && isDeliverable(f.path);
 function deliver(x: Exec, r: RunOutput) {
-  const kept = r.files.filter((f) => !f.path.startsWith("_preview/"));
+  const kept = r.files.filter((f) => !f.path.startsWith("_preview/") && !hollow(f));
   if (r.exit !== 0 || r.timedOut || (kept.length && outputsFull())) return { saved: [] as OutFile[], held: kept.map((f) => f.path), full: [] as string[] };
   // Hạn mức dung lượng tệp đã tạo của tài khoản: tệp không còn chỗ thì báo như tệp quá cỡ, không xóa tệp cũ nào của người dùng.
   let room = outputRoom(x.uid);
@@ -384,11 +397,14 @@ async function runCode(x: Exec, input: Record<string, unknown>): Promise<Run> {
     const files = saved.length ? `\n<files>\n${saved.map((f) => `outputs/${f.name} (${fmtSize(f.size)}) — đã gửi cho người dùng`).join("\n")}\n</files>` : "";
     const hold = held.length ? (r.exit === 0 && !r.timedOut ? `\n<not_delivered>\nMáy chủ sắp hết dung lượng đĩa nên các tệp này CHƯA tới người dùng: ${held.join(", ")}. Hãy nói rõ điều này với người dùng và đề nghị thử lại sau; đừng nói là đã gửi tệp.\n</not_delivered>` : `\n<not_delivered>\n${r.timedOut ? "Lần chạy quá giờ" : "Lần chạy lỗi"} nên các tệp này CHƯA tới người dùng, có thể dở dang: ${held.join(", ")}. Chúng nằm ở .last_outputs/. Sửa rồi chạy lại; tệp nào dùng được thì chép sang outputs/ ở lần chạy sau.\n</not_delivered>`) : "";
     // Tệp vượt giới hạn dung lượng: chỉ thẻ này báo được, người dùng không có thẻ tệp nào để biết là thiếu. Tệp _preview/ chỉ để model xem, không cần báo.
+    const none = r.files.filter(hollow).map((f) => f.path);
+    const blank = none.length ? `\n<not_delivered>\nCác tệp này rỗng (0 byte) nên KHÔNG tới người dùng: `
+      + `${none.join(", ")}. Kiểm tra phần ghi tệp (đóng tệp, đường dẫn, dữ liệu vào) rồi chạy lại.\n</not_delivered>` : "";
     const over = [...(r.skipped ?? []).filter((s) => !s.startsWith("_preview/")), ...full];
     if (r.exit === 0 && !r.timedOut) noteSkipped(x, over);
     const skip = over.length ? `\n<not_delivered>\nCác tệp này KHÔNG tới người dùng và không có thẻ tải về: ${over.join("; ")}. Giới hạn ${RUN_LIMITS.fileSize / 1048576} MB mỗi tệp, ${RUN_LIMITS.total / 1048576} MB mỗi lần chạy. Nén lại (video: -crf cao hơn, hạ bitrate âm thanh) hoặc chia nhỏ rồi chạy lại; không làm được thì phải nói rõ với người dùng là tệp chưa giao được (thẻ tệp hiện "chưa giao được").\n</not_delivered>` : "";
     // Thẻ trạng thái đứng trước log: log dài cỡ nào model vẫn thấy đã giao tệp gì, ô Excel nào lỗi, đã xem ảnh nào.
-    return { ...runBlocks({ open: `<run_result language="${lang}" exit_code="${r.exit}">`, close: "</run_result>", tags: `${inputsNote(inp)}${files}${hold}${skip}${recalcNote(r.recalc)}${totals}${docx}${motion}${previewNote(pv)}`, stdout: r.stdout, stderr: r.stderr }), is_error: r.exit !== 0, used, ...(pv ? { image: pv.image } : {}) };
+    return { ...runBlocks({ open: `<run_result language="${lang}" exit_code="${r.exit}">`, close: "</run_result>", tags: `${inputsNote(inp)}${files}${hold}${blank}${skip}${recalcNote(r.recalc)}${totals}${docx}${motion}${previewNote(pv)}`, stdout: r.stdout, stderr: r.stderr }), is_error: r.exit !== 0, used, ...(pv ? { image: pv.image } : {}) };
   } catch (e) {
     return { content: `Không chạy được code: ${(e as Error).message}`, is_error: true, used };
   }
@@ -459,6 +475,14 @@ export function turnLive(x: Exec, tail: string): string {
 /** Cuối lượt có câu trả lời đang giữ: câu trả lời người dùng nhận là câu gốc, bản sửa của model gộp vào artifact trong đó (shared/turnfold.ts).
  *  stop: dừng giữa chừng / lỗi khi đang sửa → giao câu gốc, bỏ phần sửa dở. */
 export function settleGate(x: Exec | null | undefined, text: string, stop = false): string {
+  const out = settleHeld(x, text, stop);
+  if (!x || x.claim === undefined) return out;
+  const r = settleClaim(x.claim, out);
+  x.claim = undefined;
+  x.claimOk = r.ok;
+  return r.text;
+}
+function settleHeld(x: Exec | null | undefined, text: string, stop: boolean): string {
   const h = x?.held;
   if (!x || !h) return text;
   x.held = undefined;
@@ -1263,10 +1287,9 @@ function overNow(uid: string): string | null {
   const u = getUser(uid);
   return u ? overLimit(u) : null;
 }
-const MAX_CAPPED = 2;
-const CAPPED_NOTE = "<synchro_continue>\nCâu trả lời vừa rồi bị cắt vì chạm giới hạn độ dài đầu ra. Viết tiếp từ"
-  + " chỗ bị cắt, không lặp lại phần đã viết. Nội dung dài (báo cáo, dữ liệu, tài liệu) thì ghi ra tệp bằng nhiều"
-  + " lần gọi công cụ nhỏ thay vì viết hết trong một câu trả lời.\n</synchro_continue>";
+// Chạm trần đầu ra: chỉ suy nghĩ mà chưa ra chữ thì nhắc hai lần; đang viết dở thì cho viết tiếp nhiều hơn (model có
+// trần 8k token cần vài lần mới xong một trang web hay bộ slide dài).
+const MAX_CAPPED = 2, MAX_PARTS = 5;
 // Thao tác trình duyệt dài (làm cả bài kiểm tra, điền nhiều trang biểu mẫu) cần nhiều bước hơn một lượt chat thường.
 const BROWSE_STEPS = 200;
 // Giữ nguyên hai kết quả đọc trang / ảnh chụp gần nhất; bản cũ hơn thay bằng một dòng ngắn (model đọc lại trang khi cần).
@@ -1291,7 +1314,29 @@ const refusedMsg = (why: string) =>
 // Rớt mạng khi model đang viết: nối lại tối đa chừng này lần một lượt. Phần đã viết ngắn hơn mốc (vài câu đầu) thì viết
 // lại bước đó từ đầu, gọn hơn là chắp giữa câu; bước chưa xong nên chưa có công cụ nào của nó chạy.
 const MAX_REJOIN = 3, REJOIN_MIN = 400;
-const delivered = (x: Exec) => x.outs.length > 0 || !!x.turnArts?.length || !!x.held;
+const delivered = (x: Exec) => x.outs.length > 0 || !!x.turnArts?.length || !!x.held || x.claim !== undefined;
+// Chạy code, tạo ảnh để lại tệp ngay trong Synchro; việc ghi khác (connector, máy Mac, trình duyệt) có thể đặt tệp ở
+// nơi Synchro không thấy.
+const HERE = new Set(["run_code", "run_skill_script", IMAGE_TOOL_NAME]);
+/** Ngữ cảnh kiểm việc giao hàng của lượt. */
+export const deliveryCtx = (x: Exec): DeliveryCtx => ({
+  outs: x.outs, attached: attachedNames(x.msgs), had: (n) => !!outputByName(x.uid, n),
+  outside: !!x.effects?.some((e) => !HERE.has(e)),
+});
+/** Lời nhắc làm nốt thứ câu trả lời đang thiếu (một lần mỗi lượt), hoặc null. */
+export function gapAsk(x: Exec, text: string) {
+  if (x.gapAsked || runSignal()?.aborted) return null;
+  const a = deliveryAsk(text, x.turnArts ?? [], deliveryCtx(x));
+  if (a) x.gapAsked = true;
+  return a;
+}
+/** Chỗ còn thiếu trong câu trả lời người dùng nhận (sau withTurnArts), kèm kết quả lượt để khung chat nói thật. */
+export function gapOf(x: Exec, text: string): { gap?: Gap } {
+  const g = deliveryGap(text, deliveryCtx(x));
+  const gap: Gap = { ...(g?.art ? { art: g.art } : {}), ...(g?.files && !x.claimOk ? { files: g.files } : {}),
+    ...(x.short && !g?.art ? { cut: true } : {}) };
+  return Object.keys(gap).length ? { gap } : {};
+}
 async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][], uid: string, model: string, start = 0): Promise<Out> {
   // Việc tự động chạy nền: không ai ngồi chờ nên cho nhiều bước hơn (tra nhiều nguồn, nhiều connector, nhiều trang).
   const steps = x.task ? (x.browse ? 300 : 150) : x.browse ? BROWSE_STEPS : MAX_STEPS;
@@ -1306,7 +1351,7 @@ async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][],
     const over = i > start ? overNow(uid) : null;
     if (over) {
       console.log(`[timing] ${model} dừng ở bước ${i}: hết hạn mức chi phí API giữa lượt`);
-      return { text: settleGate(x, `${STOP_OVER} ${over}`, true), used };
+      return { text: settleGate(x, stopNote(lead, `${STOP_OVER} ${over}`), true), used };
     }
     if (x.browse && !ad.edits) pruneBrowser(m, x);
     let r: Awaited<ReturnType<Adapter["step"]>>;
@@ -1331,11 +1376,11 @@ async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][],
         }
         continue;
       }
-      if (x.held && !isAbort(e)) return { text: settleGate(x, "", true), used };
+      if ((x.held || x.claim !== undefined) && !isAbort(e)) return { text: settleGate(x, "", true), used };
       throw e;
     }
     m.push(r.assistant);
-    if (lead) { r.text = lead + r.text; lead = ""; }
+    if (lead) { r.text = joinCont(lead, r.text); lead = ""; }
     if (r.web) taintDesk(x);
     // Bộ lọc an toàn của hãng từ chối: báo lỗi thật (Tự động chuyển model khác), không trả một câu "Xong" rỗng.
     if (r.refusal) {
@@ -1350,15 +1395,24 @@ async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][],
       if (r.pause) continue;
       // Chạm trần đầu ra khi đang nghĩ / đang viết: nhắc viết tiếp (tối đa hai lần) thay vì giao câu trả lời rỗng
       // hay cụt.
-      if (r.stop === "max_tokens" && capped < MAX_CAPPED && i < steps - 1) {
+      // Phần đã viết nối thẳng với phần sau: trước đây nó nằm lại trong nhật ký, người dùng chỉ nhận nửa sau.
+      x.short = r.stop === "max_tokens";
+      if (x.short && capped < (r.text.trim() ? MAX_PARTS : MAX_CAPPED) && i < steps - 1) {
         capped++;
-        sayOut(x, r.text);
-        m.push({ role: "user", content: CAPPED_NOTE });
+        lead = r.text;
+        m.push({ role: "user", content: cappedNote(r.text) });
         continue;
       }
       // Tin nhắn thêm tới khi model đã viết xong câu trả lời: làm tiếp trong cùng lượt với tin mới, không chờ lượt sau.
       if (i < steps - 1 && inboxWaiting()) { sayOut(x, r.text); takeFollowups(m); continue; }
       if (!acted && nudged < MAX_NUDGE && i < steps - 1 && stalled(r.text)) { nudged++; sayOut(x, r.text); m.push({ role: "user", content: NUDGE }); continue; }
+      const miss = i < steps - 1 && !x.held ? gapAsk(x, r.text) : null;
+      if (miss) {
+        if (miss.open) lead = r.text;
+        else x.claim = r.text;
+        m.push({ role: "user", content: miss.note });
+        continue;
+      }
       // Bộ slide trong câu trả lời: tự kiểm bản cuối (tràn khung 1280×720, đánh số lệch), có lỗi thì cho model sửa trước khi giao.
       // Câu trả lời đã viết được giữ cho người dùng; lượt sau lời nhắc chỉ để sửa, cuối lượt gộp lại (settleGate).
       // Sản phẩm thiết kế: tự kiểm bộ slide trước (một lần), rồi so với mẫu tham chiếu. Câu trả lời đầu tiên được giữ
@@ -1424,7 +1478,7 @@ async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][],
     await execute(ad, m, x, r.calls, used, {});
   }
   // Hết bước khi đang sửa theo lời nhắc <auto_check>: giao câu trả lời đã viết xong trước đó.
-  if (x.held) return { text: settleGate(x, "", true), used };
+  if (x.held || x.claim !== undefined) return { text: settleGate(x, "", true), used };
   return { text: "Đã đạt giới hạn số bước gọi công cụ trong một lượt. Hãy hỏi lại cụ thể hơn để Synchro làm tiếp.", used };
 }
 
@@ -1516,7 +1570,8 @@ export function reply(c: { user: { id: string } }, model: string, out: Out, x: E
   const usedNames = out.used.filter((u) => u.kind === "skill").map((u) => u.name);
   recordUse(c.user.id, usedNames);
   recordPluginUse(x.list.filter((k) => k.user_id.startsWith("pl_") && usedNames.includes(k.name)).map((k) => k.id));
-  return Response.json({ model, text: withTurnArts(x, out.text), skills: out.used, files: x.outs, libs: usedLibs(x, usedNames), ...(x.trace.length ? { trace: x.trace } : {}), ...(out.cancelled ? { cancelled: true } : {}), ...(x.webs?.size ? { webSources: [...x.webs.values()] } : {}) });
+  const text = withTurnArts(x, out.text);
+  return Response.json({ model, text, ...(out.cancelled ? {} : gapOf(x, text)), skills: out.used, files: x.outs, libs: usedLibs(x, usedNames), ...(x.trace.length ? { trace: x.trace } : {}), ...(out.cancelled ? { cancelled: true } : {}), ...(x.webs?.size ? { webSources: [...x.webs.values()] } : {}) });
 }
 
 // Bản sửa artifact (mode="patch") phải áp được vào bản hiện tại. Còn khối không khớp khi model định trả lời xong thì

@@ -41,6 +41,11 @@ export const ERR_RULES_EN: Rule[] = [
   // Ghi chú của một lần chạy Autopilot (server/tasks.ts).
   [/^Lần này đã bắt đầu: (.+)\. Synchro không tự chạy lại để tránh làm hai lần\.$/,
     (m) => `This run had already started: ${m[1]}. Synchro won't rerun it by itself, to avoid doing it twice.`],
+  [/^Model nói đã có (.+) nhưng Synchro không nhận được tệp đó\. Nhắn “tạo lại tệp” hoặc đổi model\.$/,
+    (m) => `The model says ${m[1]} is ready, but Synchro received no such file. Reply “create the file again” or switch `
+      + "models."],
+  [/^“(.+)” chưa viết xong\. Nhắn “làm nốt” để model hoàn thành\.$/,
+    (m) => `“${m[1]}” isn't finished. Reply “finish it” and the model will complete it.`],
   [/^Hãng đã gỡ (.+), lần này Tự động chọn model\.$/,
     (m) => `The provider removed ${m[1]}, so Auto picked the model this time.`],
   [/^Hãng đã gỡ (.+), lần này chạy bằng (.+)\.$/,

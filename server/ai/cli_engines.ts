@@ -263,6 +263,9 @@ export class ClaudeCodeEngine implements Engine {
   private async *events(src: AsyncIterable<Json>, kill: () => void): AsyncGenerator<Event, ClaudeEnd, unknown> {
     // gap: model bắt đầu một tin mới trong lượt (sau công cụ dựng sẵn như tìm web) — chữ của tin mới cách chữ trước một dòng trống,
     // không dính liền "…dựng deck.Đã đọc 4 skill…".
+    // cut: tin vừa rồi chạm trần đầu ra; CLI tự gọi model viết tiếp ở tin sau, nên hai tin là một câu trả lời liền nhau
+    // (from: chỗ bắt đầu). Kết quả của CLI chỉ có tin cuối: không ghép lại thì người dùng mất nửa đầu.
+    let cut = false, chained = false, from = 0;
     let text = "", done = false, gap = false, failed = false, acted = false, session: string | null = null;
     // Công cụ dựng sẵn của CLI (tìm, đọc web) đang chạy: báo cho bên gọi để tin nhắn thêm không cắt ngang lần tìm.
     let native = false;
@@ -305,7 +308,15 @@ export class ClaudeCodeEngine implements Engine {
         if (hits.length) { const items = webSources([hits, o.tool_use_result]); if (items.length) yield { kind: "sources", items }; }
       }
       if (o.type === "system" && o.subtype === "init" && typeof o.session_id === "string") { session = o.session_id; yield { kind: "session", id: o.session_id, ...(typeof o.model === "string" ? { model: o.model } : {}) }; }
-      else if (o.type === "stream_event" && o.event?.type === "message_start") gap = !!text;
+      else if (o.type === "stream_event" && o.event?.type === "message_start") {
+        gap = !!text && !cut;
+        chained = cut;
+        if (!cut) from = text.length;
+        cut = false;
+      }
+      else if (o.type === "stream_event" && o.event?.type === "message_delta") {
+        cut = o.event.delta?.stop_reason === "max_tokens";
+      }
       else if (o.type === "stream_event" && o.event?.type === "content_block_start" && (o.event.content_block?.type === "tool_use" || o.event.content_block?.type === "server_tool_use")) {
         acted = true;
         if (String(o.event.content_block.name ?? "").startsWith("mcp__")) yield { kind: "tooluse" };
@@ -348,7 +359,11 @@ export class ClaudeCodeEngine implements Engine {
           failed = true;
           const m = String(o.result || o.error || o.subtype || "Claude Code báo lỗi.");
           yield err(m, classify(m, num(o.api_error_status)));
-        } else yield { kind: "final", text: typeof o.result === "string" && o.result ? o.result : text, via: "claude" };
+        } else {
+          const whole = chained ? text.slice(from).trimStart() : "";
+          const said = typeof o.result === "string" && o.result ? o.result : text;
+          yield { kind: "final", text: whole || said, via: "claude" };
+        }
       }
     }
     return { done, failed, session, spoke: !!text, acted };

@@ -19,6 +19,7 @@ import { cancelRun, getRun, runEffects, startRun, type PublicRun } from "./runs"
 import { movedModel } from "./ai/modelnow";
 import { extLive } from "./browserext";
 import { TOO_OLD } from "../shared/taskerr";
+import { gapText, parseGap } from "../shared/gap";
 import { checkSchedule, cleanSchedule, localTime, nextRun, scheduleDesc, ScheduleError } from "./schedule";
 import type { Schedule } from "./schedule";
 import { deliverResult, storedOf } from "./autopilot";
@@ -610,8 +611,11 @@ function keepResult(uid: string, r: Pick<RunRow, "run_id">): Kept | null {
   const limited = !!(res as { usageLimit?: boolean }).usageLimit;
   const did = run?.status === "error" && !limited && !/không tự chạy lại/.test(res.error ?? "")
     ? runEffects(r.run_id).slice(0, 3).join("; ") : "";
+  // Lần chạy "xong" mà thiếu tệp hay artifact dở: Autopilot nói ra, người dùng không ngồi xem lượt chạy.
+  const gap = run?.status === "done" ? parseGap((res as { gap?: unknown }).gap) : undefined;
   let k: Kept = run
     ? {
+      ...(gap ? { note: gapText(gap) } : {}),
       status: runStatus(run)!, text: String(res.text ?? "").slice(0, 60_000),
       ...(res.error ? { error: String(res.error) } : {}),
       ...(did ? { note: `Lần này đã bắt đầu: ${did}. Synchro không tự chạy lại để tránh làm hai lần.` } : {}),

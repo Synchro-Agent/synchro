@@ -486,6 +486,12 @@ const noticeOf = (d: Record<string, unknown>, text: string): Msg["notice"] => ({
   ...(Array.isArray(d.tried) ? { tried: d.tried as string[] } : {}),
 });
 
+/** Lượt xong mà có điều cần nói dưới câu trả lời: Tự động đã đổi model, tính vào khóa API, còn thiếu tệp / phần cuối. */
+const metaNotice = (m: Partial<RunMeta>): Msg["notice"] => {
+  const text = m.switched ?? m.keyNote;
+  return text || m.gap ? { ...(text ? { text } : {}), ...(m.gap ? { gap: m.gap } : {}) } : undefined;
+};
+
 function PlanNote({ pv }: { pv: ProviderInfo }) {
   const p = pv.plan!;
   const at = (t: number) => resetClock(t, getLang());
@@ -1938,7 +1944,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       webs = meta.webs ?? [];
       // Tự động đã chuyển sang model khác vì model đầu lỗi / quá tải: giữ lời báo dưới câu trả lời (thanh thông báo chỉ hiện một lúc).
       // Tự động chạy bằng khóa API chung (có gói mà không dùng gói): giữ dòng nói lượt này tính vào hạn mức chi phí API.
-      if (meta.switched || meta.keyNote) notice = { text: (meta.switched ?? meta.keyNote)! };
+      notice = metaNotice(meta);
       const used = meta.skills ?? [];
       libs = meta.libs ?? [];
       // Skill nằm trong thư viện đã hiện ở chip thư viện; mục "studio-…" / "lib-…" chỉ là mục lục, không hiện riêng.
@@ -2176,7 +2182,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       const some = <T,>(l?: T[]) => (l?.length ? l : undefined);
       set((m) => ({ ...m, text, done: true, prog: undefined, run: undefined, time: Date.now(), dur: Date.now() - t0,
         skills: some(sk), libs: some(libs), tools: some(tl), outs: some(outs), trace: some(trace),
-        webs: some(meta.webs),
+        webs: some(meta.webs), notice: metaNotice(meta),
         via: via ?? undefined, viaTask: via ? meta.routeTask : undefined, stopped: stopped || undefined }));
       stop(false, c.id);
       // Lượt của thiết bị khác: nơi gửi tự báo và tự đặt tên, ở đây chỉ đặt tên thay khi nơi đó đã đóng.

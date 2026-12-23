@@ -34,7 +34,7 @@ import { dirCats } from "../claudedir";
 import { embeddingsConfigured, nearestSkills } from "../vecstore";
 import { convUntrusted, deskTainted, markDeskTaint } from "../convtrust";
 import { CODE_RULES, runCodeTool, runner } from "../coderun";
-import type { OutFile } from "../outputs";
+import { outputByName, type OutFile } from "../outputs";
 import { anthropicWebSearch } from "../../shared/modelrules";
 import { untested } from "../modelreg";
 import { chatOnce, HttpErr, vendorSay, toAnthropic, toOpenAI, toResponses, withPages } from "../llmcall";
@@ -46,6 +46,7 @@ import { turnPulse } from "../../shared/turnpulse";
 import { IMAGE_RULES, imageTool } from "../ai/imagegen";
 import { scrubServerPaths } from "../ai/imagefiles";
 import { BRIDGE_HOLD, openBridge } from "../mcpbridge";
+import { attachedNames, deliveryGap, joinCont } from "./delivery";
 import { clearStall, noteStall, stalledModels, usableModels } from "../ai/anymodel";
 import { knownGone, movedModel, rereadModels } from "../ai/modelnow";
 import { learnFromTurn } from "../memory";
@@ -81,6 +82,7 @@ import {
   type Lib, askedMore, execute, reply, toolLoop, type Exec, connTools, PLAN_TOOL, announceOffline, bridgeCall,
   connProxy,
   CONN_CALL, live, keepImages, sayOut, deckGate, holdAnswer, settleGate, withTurnArts, usedLibs, GEMINI_WEB_TOOL,
+  gapAsk, gapOf,
   WEB_DESC, mockAdapter, anthropicAdapter, citeOf, responsesAdapter, openaiAdapter, healPatch, isAbort, patchHealAsk,
   patchHealMerge, priorArts, taintDesk, hasAttachedFiles, designGate, designState,
 } from "./tools";
@@ -1032,9 +1034,14 @@ async function chatTurn(
       // Không chữ, không tệp: lượt "xong" mà người dùng không nhận được gì.
       const blank = (v: typeof r) => v.status === 200 && !(v.json as J).cancelled
         && !String((v.json as J).text ?? "").trim() && !natOuts.length
-        && !x?.outs.length && !x?.turnArts?.length && !x?.held;
+        && !x?.outs.length && !x?.turnArts?.length && !x?.held && x?.claim === undefined;
+      // Đường nhanh không có công cụ: nói đã tạo tệp thì chắc chắn là không có, chạy lại ở lượt đầy đủ.
+      const looseGap = (v: typeof r) => deliveryGap(String((v.json as J).text ?? ""), {
+        outs: natOuts, attached: attachedNames(messages), had: (n) => !!outputByName(c.user.id, n),
+      });
       const needFull = () => fast && !turnSignal()?.aborted
-        && ((r.status === 200 && (fastNeedsTools(String((r.json as J).text ?? "")) || blank(r)))
+        && ((r.status === 200 && (fastNeedsTools(String((r.json as J).text ?? "")) || blank(r)
+          || !!looseGap(r)?.files))
           || (r.status >= 500 && r.status !== 504 && !(r.json as { noRetry?: boolean }).noRetry));
       if (needFull()) { deltaStep(); return chatTurn({ ...body, noFast: true }, c, scope, o); }
       // good: câu trả lời tốt gần nhất — lượt nhắc / tin nhắn thêm sau đó có lỗi thì vẫn giữ phần đã trả lời.
@@ -1047,6 +1054,8 @@ async function chatTurn(
       let priorSt: ArtState | undefined;
       const art = x?.art, prior = art ? () => (priorSt ??= priorArts(art.messages, cleanBase(art.base))) : null;
       let healing: string | null = null, healAsked = false;
+      // joining: câu trả lời có artifact viết dở, chữ của lần nhắc sau nối thẳng vào nó.
+      let joining: string | null = null, miss: ReturnType<typeof gapAsk> = null;
       // Hai giới hạn riêng: vòng Synchro tự nhắc / tự kiểm (gates) và vòng đọc tin người dùng nhắn thêm (asks). Trước đây
       // chung một trần 6 vòng nên vài lời nhắc là hết chỗ cho tin nhắn thêm của việc dài.
       let emptied = false;
@@ -1073,6 +1082,11 @@ async function chatTurn(
           next = NUDGE;
         }
         else if (!emptied && blank(r)) { emptied = true; next = EMPTY_NUDGE; }
+        else if (x && !x.held && (miss = gapAsk(x, said))) {
+          if (miss.open) joining = said;
+          else x.claim = said;
+          next = miss.note;
+        }
         // Bộ slide trong câu trả lời: Synchro tự kiểm bản cuối (tràn khung 1280×720, đánh số lệch), có lỗi thì CLI sửa trước khi giao (một lần mỗi lượt).
         // Câu trả lời đã viết được giữ cho người dùng (không đưa vào nhật ký); cuối lượt gộp phần sửa vào đó (settleGate).
         else if (x && prior && !x.held && !healAsked && (gate = patchHealAsk(prior, x, said))) {
@@ -1089,7 +1103,9 @@ async function chatTurn(
         }
         else break;
         if (more.length) asks++; else gates++;
-        if (!more.length && healing === null && x?.held?.text !== said) sayOut(x, said);
+        if (!more.length && healing === null && joining === null && x?.claim !== said && x?.held?.text !== said) {
+          sayOut(x, said);
+        }
         hist = [...hist, { role: "assistant", content: said }, { role: "user", content: next }];
         // Tin người dùng nhắn thêm là lượt của họ; nhắc làm tiếp / chờ kết quả công cụ thì không.
         cont = !more.length;
@@ -1098,10 +1114,20 @@ async function chatTurn(
         // Bước ẩn (bản sửa artifact, sửa bộ slide, so với mẫu thiết kế): kết quả của nó được ghép vào câu trả lời, nên
         // không được cắt giữa chừng vì tin nhắn thêm (ghép nửa bản sửa làm hỏng artifact). Tin chờ bước đó xong rồi
         // được đọc ở vòng sau.
-        const hidden = !more.length && (healing !== null || !!x?.held);
+        const hidden = !more.length && (healing !== null || joining !== null || !!x?.held);
         steer?.hold(hidden);
         if (x) x.steerHold = hidden;
         r = await tryOnce(hist).finally(() => { steer?.hold(false); if (x) x.steerHold = false; });
+        if (joining !== null) {
+          const more2 = String((r.json as J).text ?? ""), wrote = r.status === 200;
+          // Lần viết tiếp hỏng (hết hạn mức, CLI lỗi): giao phần đã có, lời báo dưới câu trả lời nói rõ là chưa xong.
+          // Bị Dừng giữa chừng: chữ trả về là cả phần đang hiện, đã gồm phần viết trước.
+          const both = more2.startsWith(joining) ? more2 : joinCont(joining, more2);
+          const now = { ...((wrote ? r.json : good.json) as J), text: wrote ? both : joining };
+          r = { status: 200, json: now };
+          joining = null;
+          if (!wrote) break;
+        }
         if (healing !== null && prior) {
           // Bị cắt (không xảy ra khi đang hold, phòng hờ): nửa bản sửa không được ghép, giao câu trả lời gốc; tin nhắn
           // thêm còn trong hộp thư, trả về trình duyệt gửi thành lượt mới.
@@ -1137,16 +1163,25 @@ async function chatTurn(
       else if (r.status === 200 && left) r = { ...r, json: { ...(r.json as Record<string, unknown>), denied: undefined } };
       const sources = webs.size ? { webSources: [...webs.values()] } : {};
       if (!am && typeof (r.json as J).text === "string") r = { ...r, json: { ...(r.json as Record<string, unknown>), text: scrubServerPaths(String((r.json as J).text)) } };
-      if (!x && r.status === 200) return Response.json({ ...(r.json as Record<string, unknown>), ...sources, ...(natOuts.length ? { files: natOuts } : {}) });
+      if (!x && r.status === 200) {
+        const gap = am || !skills || (r.json as J).cancelled ? null : looseGap(r);
+        return Response.json({
+          ...(r.json as Record<string, unknown>), ...sources, ...(natOuts.length ? { files: natOuts } : {}),
+          ...(gap ? { gap } : {}),
+        });
+      }
       // Như lượt khóa API: skill / thư viện đã dùng, tệp đã tạo, dấu vết công cụ (lượt sau model nào cũng biết đã làm gì).
       const names = usedAll.filter((u) => u.kind === "skill").map((u) => u.name);
       if (x && r.status === 200) recordUse(c.user.id, names);
       // Lỗi giữa chừng (hết hạn mức, treo…): phần đã viết, tệp đã tạo, dấu vết công cụ không bị bỏ; partialWork: đã làm việc không chạy lại được.
       if (r.status !== 200) {
-        const partial = am ? "" : scrubServerPaths(x?.held ? settleGate(x, "", true) : liveNow() || String((r.json as J).text ?? ""));
+        const partial = am ? "" : scrubServerPaths(x?.held || x?.claim !== undefined ? settleGate(x, "", true) : liveNow() || String((r.json as J).text ?? ""));
         return Response.json({ ...(r.json as Record<string, unknown>), ...sources, ...(partial.trim() ? { text: withTurnArts(x, partial) } : { text: undefined }), ...(x?.outs.length || natOuts.length ? { files: x?.outs ?? natOuts } : {}), ...(x?.trace.length ? { trace: x.trace } : {}), ...(usedAll.length ? { skills: usedAll, libs: usedLibs(x!, names) } : {}), ...(x?.effects?.length ? { partialWork: true } : {}) }, { status: r.status });
       }
-      return Response.json({ ...(r.json as Record<string, unknown>), ...sources, text: withTurnArts(x, scrubServerPaths(settleGate(x, String((r.json as J).text ?? ""), !!(r.json as J).cancelled))), skills: usedAll, files: x!.outs, libs: usedLibs(x!, names), ...(x!.trace.length ? { trace: x!.trace } : {}) });
+      const cancelled = !!(r.json as J).cancelled;
+      const final = withTurnArts(x, scrubServerPaths(settleGate(x, String((r.json as J).text ?? ""), cancelled)));
+      const gap = cancelled ? {} : gapOf(x!, final);
+      return Response.json({ ...(r.json as Record<string, unknown>), ...sources, text: final, ...gap, skills: usedAll, files: x!.outs, libs: usedLibs(x!, names), ...(x!.trace.length ? { trace: x!.trace } : {}) });
     } finally { steer?.close(); bridge?.close(); sess?.close(); if (x) releaseBrowser(c.user.id, x.bctx); }
   }
   if (!model) return Response.json({ error: "Synchro chưa được kết nối với model nào. Quản trị viên cần nhập khóa API ở Cài đặt → Providers." }, { status: 503 });
@@ -1271,7 +1306,10 @@ async function chatTurn(
       cancelled = true;
     }
     if (skills && !text.trim() && !cancelled) throw new HttpErr(502, EMPTY_ERR, { kind: "empty" });
-    return Response.json({ model, text, effort, ...(cancelled ? { cancelled: true } : {}) });
+    const gap = skills && !cancelled ? deliveryGap(text, {
+      outs: [], attached: attachedNames(messages), had: (n) => !!outputByName(c.user.id, n),
+    }) : null;
+    return Response.json({ model, text, effort, ...(cancelled ? { cancelled: true } : {}), ...(gap ? { gap } : {}) });
   } catch (e) {
     sess?.close();
     return failedTurn(e, xe, usedRuns);
