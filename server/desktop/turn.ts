@@ -10,6 +10,7 @@ import type {
 import { DESK_LIMITS, isConvId, isDeskPerm } from "../../shared/desktop/protocol";
 import type { UserRow } from "../authstore";
 import { callKeyFor, desktopAllowed, deviceRow, noteRemote } from "./devices";
+import { takeFolderChanges, type FolderChanges } from "./folders";
 import { relayCall, relayManifest, relayStatus } from "./relay";
 import { DESKTOP_RULES } from "./rules";
 
@@ -21,11 +22,18 @@ export type DeskTurn = {
   origin: CallOrigin;
   turn: string;
   tools: DeskTool[];
+  /** Coi phần đổi thư mục đã báo trong lời nhắc của lượt này là model đã thấy: chỉ gọi khi lượt trả lời xong. */
+  seen: () => void;
   names: Set<string>;
   readOnly: Set<string>;
   labels: Map<string, string>;
   rules: string;
   paused: boolean;
+  /** Phần của manifest để nơi gọi tự viết lời nhắc riêng (lượt của Levitate, server/desktop/codeturn.ts). */
+  folders: DeskManifest["folders"];
+  draft: string;
+  tree: string;
+  changes: string;
 };
 
 /**
@@ -58,11 +66,37 @@ export async function desktopTurn(
   if (!!row.remote !== pick.remote) noteRemote(u.id, row.id, pick.remote);
   const [m, viaExt] = await Promise.all([relayManifest(u.id, row.id, conv ?? null, origin), chrome()]);
   if (!m) return null;
-  return fromManifest(u.id, row.id, row.name, origin, m, viaExt);
+  // Thư mục đã kết nối có gì mới từ lượt trước: chỉ báo khi lượt này đọc được máy, để máy tạm dừng không làm model lỡ
+  // mất phần đổi. Coi như đã thấy thì để tới lúc lượt trả lời xong (DeskTurn.seen).
+  const changes = m.state === "online" ? folderChanges(u.id, conv, row.id) : NO_FOLDER_CHANGES;
+  return fromManifest(u.id, row.id, row.name, origin, m, viaExt, changes);
+}
+
+const NO_FOLDER_CHANGES: FolderChanges = { text: "", commit: () => undefined };
+function folderChanges(uid: string, conv: string | undefined, device: string): FolderChanges {
+  try {
+    const c = takeFolderChanges(uid, conv, device);
+    return {
+      text: c.text,
+      commit: () => {
+        try {
+          c.commit();
+        } catch (e) {
+          // Không ghi được: lượt sau báo lại cùng phần đổi, không mất gì.
+          console.error("[desktop] ghi phần đổi thư mục đã báo:", e);
+        }
+      },
+    };
+  } catch (e) {
+    // Bảng thư mục lỗi không được làm hỏng cả lượt: model vẫn tự xem thư mục bằng fs_list.
+    console.error("[desktop] phần đổi của thư mục:", e);
+    return NO_FOLDER_CHANGES;
+  }
 }
 
 function fromManifest(
   uid: string, device: string, name: string, origin: CallOrigin, m: DeskManifest, chrome: boolean,
+  changes: FolderChanges = NO_FOLDER_CHANGES,
 ): DeskTurn {
   const paused = m.state !== "online";
   const defs = paused ? [] : m.tools.slice(0, DESK_LIMITS.directTools);
@@ -71,15 +105,17 @@ function fromManifest(
     description: t.description.slice(0, 4000),
     input_schema: t.input_schema,
   }));
+  const tree = m.tree.slice(0, 8 * 1024);
   const rules = DESKTOP_RULES({
     name: m.device.name || name,
-    tree: m.tree.slice(0, 8 * 1024),
+    tree,
     draft: m.draft,
     paused,
     origin,
     chrome,
     folders: m.folders.map((f) => ({ name: f.name, path: f.path, mode: f.mode })),
     tools: defs.map((t) => t.name),
+    changes: changes.text,
   });
   return {
     uid,
@@ -88,8 +124,13 @@ function fromManifest(
     origin,
     turn: crypto.randomBytes(8).toString("base64url"),
     tools,
+    seen: changes.commit,
     rules,
     paused,
+    folders: m.folders,
+    draft: m.draft,
+    tree,
+    changes: changes.text,
     names: new Set(defs.map((t) => t.name)),
     readOnly: new Set(defs.filter((t) => t.readOnly).map((t) => t.name)),
     labels: new Map(defs.map((t) => [t.name, t.label])),

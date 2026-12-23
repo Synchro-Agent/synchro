@@ -4,6 +4,7 @@ import { create } from "zustand";
 import type { AgentEvent, PlanItem } from "../shared/types/agent";
 import { readCodeStream } from "../shared/runstream";
 import { postTurn } from "./turnretry";
+import { desk, deskAfterTurn, deskSync, deskTurn } from "./desktop/bridge";
 
 export type { AgentEvent, PlanItem };
 export type WsStatus = { available: boolean; reason?: string; running?: boolean; idleMin?: number };
@@ -49,7 +50,19 @@ export async function json<T>(r: Response): Promise<T> {
   }
   return j as T;
 }
-export const wsStatus = () => fetch("/api/ws", { cache: "no-store" }).then((r) => json<WsStatus>(r));
+/** Phiên làm trên thư mục của máy Mac này (chỉ trong Synchro Desktop): khóa quyền thư mục, hoặc null. */
+async function macKey(sid: unknown): Promise<string | null> {
+  const chat = `code-${String(sid)}`;
+  const list = await desk()?.folders(chat).catch((e: unknown) => {
+    console.warn("[desk] thư mục của phiên:", e);
+    return [];
+  });
+  return list?.length ? chat : null;
+}
+/** sid: phiên trên thư mục của máy thì chạy được cả khi workspace đám mây đang tắt. */
+export const wsStatus = async (sid?: number): Promise<WsStatus> =>
+  (sid !== undefined && (await macKey(sid)) ? { available: true }
+    : json<WsStatus>(await fetch("/api/ws", { cache: "no-store" })));
 export const wsOp = <T = Record<string, unknown>>(op: string, sid: number | null, body: Record<string, unknown> = {}) =>
   fetch("/api/ws", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op, sid: sid === null ? undefined : String(sid), ...body }) }).then((r) => json<T>(r));
 export const gitOp = (sid: number, action: string, body: Record<string, unknown> = {}) => wsOp<GitState>("git", sid, { action, ...body });
@@ -79,9 +92,18 @@ async function follow(sid: string, on: (e: AgentLine) => void, signal: AbortSign
 export const GONE = "Máy chủ vừa khởi động lại hoặc mất kết nối quá lâu nên không theo dõi tiếp được lượt này. Phần đã làm vẫn còn trong workspace.";
 
 // Chạy agent: đọc luồng của lượt từ /api/agent. Lượt chạy ở máy chủ độc lập với kết nối: signal chỉ ngừng nghe, muốn dừng lượt thì gọi stopAgent.
+const MAC_AWAY = "Synchro Desktop chưa nối được với máy chủ. Đợi vài giây rồi gửi lại.";
 export async function streamAgent(body: Record<string, unknown>, on: (e: AgentLine) => void, signal: AbortSignal) {
   const st = { seq: 0, ended: false, started: false };
   const seen = (e: AgentLine) => { if (e.s) st.seq = e.s; if (e.t === "run") st.started = true; if (e.t === "end") st.ended = true; on(e); };
+  // Phiên trên thư mục của máy: quét lại thư mục rồi gửi kèm máy nào, để máy chủ chạy lượt ở đúng máy đó.
+  const mac = await macKey(body.sid);
+  if (mac) {
+    await deskSync(mac);
+    const desktop = await deskTurn(mac);
+    if (!desktop) throw new WsError(MAC_AWAY, 503);
+    body = { ...body, desktop };
+  }
   try {
     const r = await postTurn("/api/agent", { method: "POST", headers: { "content-type": "application/json", ...STREAM }, body: JSON.stringify(body), signal });
     if (!r.ok || !r.body) { const j = await r.json().catch(() => ({})); throw new WsError((j as { error?: string }).error || `Lỗi ${r.status}`, r.status); }
@@ -90,6 +112,7 @@ export async function streamAgent(body: Record<string, unknown>, on: (e: AgentLi
     if (signal.aborted || e instanceof WsError || !st.started) throw e;
   }
   if (!st.ended && !signal.aborted && !(await follow(String(body.sid), seen, signal, st))) on({ t: "error", error: GONE });
+  if (mac) deskAfterTurn(mac);
 }
 /** Mở lại phiên: lượt của phiên còn ở máy chủ không. gone: máy chủ trả lời chắc chắn là không có lượt nào; null: chưa biết (mất mạng, hết phiên đăng nhập). */
 // 202: lượt đang chạy nốt ở bản cũ trong lúc deploy: coi là đang chạy (hiện bận, nút Dừng), nối vào thì follow() chờ tới khi xong.

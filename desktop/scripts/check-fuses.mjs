@@ -1,6 +1,7 @@
 // Kiểm bản đã dựng: đọc dây fuse của từng out/mac*/Synchro.app và báo lỗi (thoát 1) nếu fuse nào lệch bảng REQUIRED
-// của fuses.cjs, hay chữ ký không còn hợp lệ sau khi lật fuse. build-dmg.sh chạy sau electron-builder; chạy tay:
-// node scripts/check-fuses.mjs [đường dẫn .app …].
+// của fuses.cjs, chữ ký không còn hợp lệ sau khi lật fuse, hay thiếu app-update.yml (thiếu nó thì electron-updater
+// báo lỗi ở lần tải bản mới đầu tiên, khi app đã nằm trên máy người dùng). build-dmg.sh chạy sau electron-builder;
+// chạy tay: node scripts/check-fuses.mjs [đường dẫn .app …].
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -34,11 +35,12 @@ for (const app of apps) {
   } catch (e) {
     problems.push(`chữ ký hỏng: ${String(e.stderr || e.message).trim()}`);
   }
+  if (!existsSync(join(app, "Contents", "Resources", "app-update.yml"))) problems.push("thiếu app-update.yml");
   if (problems.length) {
     bad++;
     console.error(`✗ ${app}\n  ${problems.join("\n  ")}`);
   } else {
-    console.log(`✓ ${app}: fuse đúng, chữ ký hợp lệ`);
+    console.log(`✓ ${app}: fuse đúng, chữ ký hợp lệ, có app-update.yml`);
   }
 }
 process.exit(bad ? 1 : 0);

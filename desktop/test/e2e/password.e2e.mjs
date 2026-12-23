@@ -162,7 +162,7 @@ test("email và mật khẩu trong cửa sổ app: máy tự nối, phiên thàn
     await web.waitForSelector(".composer textarea", { timeout: 90_000 });
     await web.locator(".composer button[aria-label='Thêm']").first().click();
     await web.locator(".plus-menu .menu-item", { hasText: "Thêm thư mục" }).click();
-    await web.locator(".desk-folder").first().waitFor();
+    await web.locator(".fbar .fchip").first().waitFor();
     // Lượt đầu tiên sau khi đăng nhập: model thấy và dùng được công cụ của máy.
     const msgs = web.locator(".ai-msg");
     const ta = web.locator(".composer textarea").first();

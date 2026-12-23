@@ -1,5 +1,5 @@
-// Hook afterSign của electron-builder. Có chứng chỉ Developer ID: electron-builder đã ký, chỉ công chứng khi
-// build-dmg.sh bật.
+// Hook afterSign của electron-builder. build-dmg.sh --sign / --notarize: electron-builder đã ký Developer ID, hook này
+// không làm gì; công chứng là bước riêng sau đó (scripts/notarize.sh).
 // Không có chứng chỉ: ký ad-hoc (codesign --sign -) để app chạy được trên Apple Silicon, vì sửa Info.plist làm mất chữ
 // ký gốc của Electron. Bản ad-hoc: macOS gắn quyền Screen Recording / Accessibility theo mã băm của bản dựng, dựng lại
 // phải cấp lại.

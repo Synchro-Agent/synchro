@@ -20,6 +20,7 @@ thoát.
 ```sh
 export PATH=~/.tools/node-v22.11.0-darwin-arm64/bin:$PATH
 cd desktop
+(cd .. && npm ci)                             # ô sửa mã của khung Tệp (Monaco) lấy từ node_modules của web
 npm ci
 node --experimental-require-module node_modules/electron/install.js   # chỉ khi Node < 22.12 và chưa có Electron
 npm run dev                                   # máy chủ chính thức
@@ -40,8 +41,10 @@ hỏi xác nhận bằng hộp thoại gốc trước khi tải bất cứ gì.
 ## Dựng dmg
 
 ```sh
-npm run dist:mac            # arm64 và x64: out/Synchro-<phiên bản>-<arch>.dmg (+ zip, latest-mac.yml cho cập nhật)
-ARCH=arm64 npm run dist:mac # chỉ một kiến trúc (máy 8 GB: nhanh hơn)
+npm run dist:mac                 # bản thử, ký ad-hoc: out/Synchro-<phiên bản>-<arch>.dmg (+ zip), arm64 và x64
+ARCH=arm64 npm run dist:mac      # chỉ một kiến trúc (nhanh hơn, ít RAM hơn)
+npm run dist:mac -- --sign       # ký Developer ID, chưa công chứng: máy khác vẫn chặn
+npm run dist:mac -- --notarize   # bản phát hành: ký, gửi Apple công chứng, đóng dấu, xếp vào out/release/
 ```
 
 `scripts/fuses.cjs` (afterPack) lật fuse của Electron trước khi ký: tắt RunAsNode, `NODE_OPTIONS`, `--inspect`; bật
@@ -52,23 +55,40 @@ Kiểm bản đóng gói trên máy dựng mà không chạm máy chủ chính t
 `prefs.json` đặt `"server": "http://127.0.0.1:<cổng>"`; app hỏi xác nhận máy chủ trước khi tải gì, nguồn cập nhật cũng
 nằm trên máy chủ đó.
 
-Không có chứng chỉ thì app được ký ad-hoc: chạy được trên máy dựng; máy khác mở bằng chuột phải → Mở, hoặc
+Bản ad-hoc chạy được trên máy dựng; máy khác mở bằng chuột phải → Mở, hoặc
 `xattr -dr com.apple.quarantine /Applications/Synchro.app`. Với bản ad-hoc, macOS gắn quyền Screen Recording và
 Accessibility theo mã băm của bản dựng, nên mỗi lần dựng lại phải cấp lại quyền.
 
-### Các bước chủ dự án làm để có bản ký và công chứng
+## Phát hành
 
-1. Đăng ký Apple Developer Program (99 USD/năm).
-2. Xcode → Settings → Accounts → Manage Certificates → tạo "Developer ID Application", xuất ra tệp `.p12`.
-3. App Store Connect → Users and Access → Integrations → Keys: tạo khóa API quyền Developer, tải tệp `.p8`.
-4. Trên máy dựng đặt biến môi trường: `CSC_LINK=/đường/dẫn.p12`, `CSC_KEY_PASSWORD`, `APPLE_API_KEY=/đường/dẫn.p8`,
-   `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` (hoặc `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`).
-5. Chạy `npm run dist:mac`. Có `CSC_LINK` thì ký Developer ID; có thêm khóa API thì công chứng và đóng dấu.
+Máy dựng cần: chứng chỉ "Developer ID Application" của đội `K5C4WXPPPG` trong chuỗi khóa, và Xcode đã đăng nhập tài
+khoản của đội (Settings → Accounts). Không cần mật khẩu Apple, khóa API hay biến môi trường nào. Đội khai ở một chỗ:
+`scripts/notary-export-options.plist`.
 
-Cập nhật tự động (electron-updater) chỉ thay được app đã ký Developer ID; đưa `latest-mac.yml`, zip và dmg lên
-`<máy chủ>/desktop/releases/stable/` (bản beta: `…/beta/`). Bản chưa ký chỉ báo có bản mới và mở trang tải.
-Trước khi phát bản đầu tiên, máy chủ chính thức phải phục vụ đường `/desktop/releases/` (nhánh này chưa có route hay
-chỗ chứa nào cho nó); thiếu thì mục Cập nhật (Cài đặt → This Mac) báo lỗi HTTP 404 ở mỗi lần kiểm.
+1. Tăng `version` trong `package.json`. electron-updater so số này, và không phát hai nội dung khác nhau dưới một số:
+   tệp dmg, zip được giữ trong bộ đệm theo tên.
+2. `npm run dist:mac -- --notarize`. Với từng kiến trúc, script làm theo thứ tự:
+   ký app bằng mã SHA-1 của chứng chỉ (chuỗi khóa có nhiều mục trùng tên) → `check-fuses.mjs` → `check-signing.sh` (mọi
+   tệp chạy được đều ký đúng đội, có dấu thời gian) → `notarize.sh` → kiểm lại bản Xcode trả về → dmg và zip từ app đã
+   đóng dấu → ký dmg → giải nén thử zip → `check-gatekeeper.sh` (gắn cờ quarantine như tệp tải về rồi hỏi Gatekeeper)
+   → `release-files.mjs` (`latest-mac.yml`, `release.json`). Bước nào sai thì dừng, không có bản nửa vời.
+3. Chép `out/release/` vào `data/desktop-releases/stable/` trên máy chủ web (bản thử nghiệm: `beta/`), dmg và zip trước,
+   hai tệp mô tả sau cùng, để không ai thấy bản mới khi tệp còn chép dở:
+
+   ```sh
+   D=<máy chủ>:<app>/data/desktop-releases/stable/   # thư mục thuộc user chạy web
+   rsync -t --partial out/release/*.dmg out/release/*.zip "$D"
+   rsync -t out/release/latest-mac.yml out/release/release.json "$D"
+   ```
+
+Không phải deploy hay khởi động lại web: `server/releases.ts` đọc thư mục này ở mỗi yêu cầu. Trang `/download` hiện nút
+tải khi `release.json` hợp lệ và các dmg đủ cỡ; app đã cài hỏi `/desktop/releases/<kênh>/latest-mac.yml` lúc mở và mỗi 6
+giờ. Chưa có bản nào thì trang không có nút tải và app coi như không có bản mới. Gỡ một bản: bỏ hai tệp mô tả, hoặc chép
+lại hai tệp mô tả của bản trước (giữ dmg, zip cũ trên máy chủ). App đã cập nhật thì không tự lùi: sửa lỗi bằng bản có số
+cao hơn.
+
+Cập nhật tự động chỉ thay được app đã ký Developer ID; bản chưa ký chỉ báo có bản mới và mở trang tải. App chạy thẳng
+từ dmg đề nghị chuyển vào Applications (`src/main/moveapp.ts`), vì trên ổ chỉ đọc thì không tự cập nhật được.
 
 ## Cấu trúc
 
@@ -81,7 +101,8 @@ chỗ chứa nào cho nó); thiếu thì mục Cập nhật (Cài đặt → Thi
 - `ui/`: trang cục bộ: mỗi trang là `ui/<đường>/index.html` + `main.ts` (+ `style.css`); bộ thành phần ở `ui/kit/`.
 - `build/`: biểu tượng (`npm run icons`), entitlements, lời xin quyền tiếng Việt / tiếng Anh.
 - `scripts/`: `bundle.mjs` (esbuild; chép token, màu, phông của web), `build-dmg.sh`, `after-sign.cjs` và `fuses.cjs`
-  (hook đóng gói), `check-fuses.mjs`, `make-icons.mjs`.
+  (hook đóng gói), `check-fuses.mjs`, `check-signing.sh`, `notarize.sh`, `check-gatekeeper.sh`, `release-files.mjs`,
+  `make-icons.mjs`.
 
 ## Quy ước cho trang cục bộ và kênh IPC
 

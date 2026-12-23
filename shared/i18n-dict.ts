@@ -1173,7 +1173,7 @@ RULES_EN.push(
 // Chuỗi chỉ gồm các từ này (cùng số, chữ viết tắt, phím tắt) không cần bản dịch; bộ kiểm thử i18n dựa vào đây.
 export const SAME_WORDS = new Set([
   "Synchro", "Claude", "ChatGPT", "Gemini", "Opus", "Sonnet", "Haiku", "Fable", "GPT", "Codex", "Antigravity", "OSS", "Flash", "Pro", "Mini", "Nano", "Lite", "Turbo",
-  "Anthropic", "OpenAI", "Google", "GitHub", "GitLab", "Apple", "Microsoft", "ElevenLabs", "Eleven", "Multilingual", "Scribe", "Notion", "Linear", "Jira", "Confluence",
+  "Anthropic", "OpenAI", "Google", "GitHub", "GitLab", "Apple", "Xcode", "Intel", "Microsoft", "ElevenLabs", "Eleven", "Multilingual", "Scribe", "Notion", "Linear", "Jira", "Confluence",
   "Figma", "Canva", "Miro", "Sentry", "Vercel", "Supabase", "Hugging", "Face", "Cloudflare", "Stripe", "Shopify", "Intercom", "Slack", "Gmail", "Drive", "Asana", "Airtable",
   "Todoist", "Monday", "Fireflies", "Context7", "DeepWiki", "PayPal", "Square", "Zapier", "Obsidian", "Docs", "Sheets", "Word", "Excel", "PowerPoint", "Markdown",
   "Next", "js", "React", "Vite", "TypeScript", "JavaScript", "Python", "FastAPI", "Node", "Express", "Go", "Tailwind", "Vue", "Svelte", "Monaco", "WebContainer", "E2B",

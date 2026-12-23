@@ -1,0 +1,66 @@
+/* Thanh thư mục của phiên Levitate trong Synchro Desktop. Cửa sổ rộng: nằm ngay trong hàng trên cùng của app (cạnh đèn
+   giao thông và Lùi / Tới), không chiếm thêm chỗ của hội thoại. Hẹp hay toàn màn hình: một hàng riêng ở đầu. Màu theo
+   biến của Levitate (Prism đổi được), nên sáng / tối và mọi giao diện của Prism đều theo. */
+.cdk-bar{position:relative;z-index:19;flex:none;display:flex;align-items:center;gap:2px;
+  height:36px;padding:0 10px;min-width:0;font-size:12.5px;font-weight:400;color:var(--muted-foreground,#8c8c8c)}
+.cdk-menu{-webkit-app-region:no-drag}
+@media (min-width:761px){
+  html[data-desktop]:not([data-fullscreen]) .cdk-bar{position:absolute;top:0;right:0;height:var(--top-row);
+    left:calc(var(--nav-end) + 6px);pointer-events:none}
+  html[data-desktop]:not([data-fullscreen]) .cdk-bar>*{pointer-events:auto}
+  html[data-desktop]:not([data-fullscreen]) .cdk-gap{pointer-events:none}
+}
+.cdk-gap{flex:1;min-width:0}
+.cdk-wrap{position:relative;display:flex;min-width:0}
+.cdk-btn{display:flex;align-items:center;gap:6px;height:26px;min-width:0;padding:0 9px;border:0;border-radius:999px;
+  background:none;color:inherit;font:inherit;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s}
+.cdk-btn:hover,.cdk-btn[aria-expanded="true"],.cdk-btn[aria-pressed="true"]{background:var(--secondary,#80808022);
+  color:var(--foreground)}
+.cdk-btn:disabled{opacity:.45;cursor:default}
+.cdk-btn:focus-visible,.cdk-item:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+.cdk-btn>svg{flex:none}
+.cdk-main{color:var(--foreground)}
+.cdk-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.cdk-main .cdk-t{max-width:260px}
+.cdk-note{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px}
+.cdk-side{flex:none}
+.cdk-num{display:flex;flex:none;gap:5px;font-variant-numeric:tabular-nums}
+.cdk-add{color:var(--ds-ok)}.cdk-del{color:var(--ds-bad)}
+.cdk-menu{position:absolute;top:calc(100% + 5px);left:0;z-index:1;display:flex;flex-direction:column;gap:1px;
+  width:max-content;min-width:232px;max-width:min(340px,calc(100vw - 24px));padding:5px;border-radius:12px;
+  background:var(--popover,var(--background));color:var(--foreground);border:1px solid var(--border,#80808040);
+  box-shadow:0 10px 32px rgba(0,0,0,.18)}
+.cdk-menu:focus{outline:0}
+.cdk-info{padding:6px 9px 7px;color:var(--muted-foreground,#8c8c8c);font-size:12px;line-height:1.45;
+  overflow-wrap:anywhere}
+.cdk-item{display:flex;align-items:center;gap:8px;min-height:32px;padding:5px 9px;border:0;border-radius:8px;
+  background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.cdk-item:hover{background:var(--secondary,#80808022)}
+.cdk-right{left:auto;right:0}
+.cdk-wrap:has(>.cdk-more){flex:none}
+.cdk-more{justify-content:center;width:26px;padding:0}
+.cdk-plug .cdk-t{flex:1}
+.cdk-plug .cdk-note{flex:none;font-size:12px;color:var(--muted-foreground,#8c8c8c)}
+/* Công tắc tô bằng màu chữ của menu: rõ trên mọi nền của Levitate. */
+.cdk-sw{position:relative;flex:none;width:26px;height:15px;border:1px solid currentColor;border-radius:999px;
+  opacity:.55;transition:opacity .15s}
+.cdk-sw::after{content:"";position:absolute;top:2px;left:2px;width:9px;height:9px;border-radius:50%;
+  background:currentColor;transition:transform .15s}
+[aria-checked="true"] .cdk-sw{opacity:1}
+[aria-checked="true"] .cdk-sw::after{transform:translateX(11px)}
+.cdk-item:disabled{opacity:.45;cursor:default}
+.cdk-item>svg{flex:none;opacity:.75}
+@media (max-width:1100px){
+  .cdk-side .cdk-t{display:none}
+  .cdk-main .cdk-t,.cdk-branch .cdk-t{max-width:24vw}
+}
+@media (max-width:480px){
+  /* Bảng tính từ mép thanh, không từ nút: nút ở giữa màn hẹp thì bảng tràn mép phải. */
+  .cdk-wrap{position:static}
+  .cdk-menu{left:8px}
+  .cdk-right{left:auto;right:8px}
+  .cdk-bar{padding:0 4px}
+  .cdk-side .cdk-add,.cdk-side .cdk-del{display:none}
+  .cdk-main .cdk-t,.cdk-branch .cdk-t{max-width:16vw}
+}
+@media (prefers-reduced-motion:reduce){.cdk-btn{transition:none}}

@@ -39,3 +39,5 @@ Một tệp mà mọi thứ nó khai đã có sẵn thì bộ chạy chỉ ghi `
   nhập). Prism tính tốc độ sinh (token/giây) từ hai số này như từ thời gian chủ nhà gốc báo.
 - `011_rate_limits.sql`: số lần thử đăng nhập, đăng ký, đặt lại mật khẩu (`rate_limits`), dùng chung giữa hai tiến trình
   lúc đổi bản và còn nguyên sau khi khởi động lại. Khóa được băm, dòng hết hạn tự xóa.
+- `012_chat_folders.sql`: thư mục trên máy Mac kết nối với một đoạn chat (Synchro Desktop): bản quét tên tệp đi theo
+  đoạn chat, phần đổi giữa hai lượt đưa cho model.

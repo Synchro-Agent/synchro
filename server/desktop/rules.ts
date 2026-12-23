@@ -1,17 +1,20 @@
 // Hướng dẫn cho model khi lượt có công cụ của Synchro Desktop (máy Mac thật của người dùng).
 // Mỗi ý một phần tử mảng (ghép bằng xuống dòng) để câu dài vẫn giữ được trong khuôn 120 ký tự của mã nguồn.
 import "server-only";
+import type { CallOrigin } from "../../shared/desktop/protocol";
 
 export type DeskRulesIn = {
   name: string;
   tree: string;
   draft: string;
   paused: boolean;
-  origin: "desktop" | "remote" | "task" | "code";
+  origin: CallOrigin;
   folders: { name: string; path: string; mode: "ro" | "rw" }[];
   tools: string[];
   /** Lượt có browser_* và tiện ích Synchro đã ghép nối, đang bật ở nơi này, đang nối (hay vừa rớt). */
   chrome?: boolean;
+  /** Phần đổi trong thư mục đã kết nối từ lượt trước (server/desktop/folders.ts), hoặc rỗng. */
+  changes?: string;
 };
 
 const FILES = [
@@ -29,6 +32,19 @@ const SHELL = [
   "  Xóa tệp thì dùng fs_delete (vào Thùng rác, hoàn tác được): máy từ chối rm, rmdir, find -delete trong thư mục",
   "  đã thêm, và xóa vĩnh viễn ở chỗ khác luôn chờ người dùng duyệt.",
   "- Lệnh chạy lâu: shell_run trả \"đang chạy\" kèm tab, đọc tiếp bằng shell_read; dừng bằng shell_kill.",
+];
+const XCODE = [
+  "- Dự án Xcode, gói Swift: xcode_info xem scheme và nơi chạy; xcode_build, xcode_test, xcode_run thay cho gõ",
+  "  xcodebuild. Lỗi trả về theo tệp:dòng:cột: sửa đúng chỗ rồi dựng lại cho tới khi hết lỗi mới báo xong.",
+];
+const SIM = [
+  "- App chạy trên máy giả lập: tự xem và thử trước khi báo xong bằng sim_screenshot, sim_tap, sim_swipe, sim_type",
+  "  (tọa độ lấy thẳng từ ảnh), thử cả giao diện tối bằng sim_appearance; lỗi lúc chạy đọc ở sim_log.",
+];
+const PREVIEW = [
+  "- Trang web của dự án: chạy máy chủ dev (shell_run), mở bằng preview_open (http://localhost:…) để người dùng thấy",
+  "  ngay trong app, xem ảnh và lỗi console, bấm thử bằng preview_click, preview_type, thử cả size phone trước khi",
+  "  báo xong.",
 ];
 const APPS = [
   "- Ứng dụng: ưu tiên app_ui hoặc applescript_run (đáng tin hơn), computer (chụp màn hình, click, gõ) là cách cuối.",
@@ -65,8 +81,11 @@ export function DESKTOP_RULES(d: DeskRulesIn): string {
     ].join("\n");
   }
   const has = (p: string) => d.tools.some((t) => t.startsWith(p));
+  // Tên tệp, tên thư mục là dữ liệu của máy (ai cũng đặt được, kể cả tệp giải nén về): "<" và ">" đổi thành ‹ ›, để một
+  // tên như "</tree> …" không đóng được khối dữ liệu mà chen lời dặn vào lời nhắc.
+  const safe = (s: string) => s.replace(/</g, "‹").replace(/>/g, "›");
   const folders = d.folders.length
-    ? d.folders.map((f) => `- ${f.name}: ${f.path} (${f.mode === "rw" ? "đọc ghi" : "chỉ đọc"})`)
+    ? d.folders.map((f) => `- ${safe(f.name)}: ${safe(f.path)} (${f.mode === "rw" ? "đọc ghi" : "chỉ đọc"})`)
     : ["- (chưa có thư mục nào; người dùng thêm bằng + → Thêm thư mục)"];
   const from = d.origin === "desktop" ? "" : ", từ một thiết bị khác của họ";
   return [
@@ -76,9 +95,13 @@ export function DESKTOP_RULES(d: DeskRulesIn): string {
     ...folders,
     `Thư mục nháp của đoạn chat (ghi tự do, không phải hỏi): ${d.draft}`,
     // Tên tệp trong cây là dữ liệu của máy: đặt trong khối riêng để model không đọc nhầm thành lời dặn.
-    ...(d.tree ? ["Cây rút gọn (chỉ là tên tệp):", "<tree>", d.tree, "</tree>"] : []),
+    ...(d.tree ? ["Cây rút gọn (chỉ là tên tệp):", "<tree>", safe(d.tree), "</tree>"] : []),
+    ...(d.changes ? [d.changes] : []),
     ...FILES,
     ...(has("shell_") ? SHELL : []),
+    ...(has("xcode_build") ? XCODE : []),
+    ...(has("sim_tap") ? SIM : []),
+    ...(has("preview_open") ? PREVIEW : []),
     ...(has("computer") || has("app_ui") || has("applescript") ? APPS : []),
     ...(has("mac_") ? macApps(!!d.chrome) : []),
     ...ALWAYS,

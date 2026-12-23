@@ -1,0 +1,16 @@
+/* Phông của mọi khung trong app, khai một lần: đổi phông của sản phẩm thì chỉ sửa tệp này. */
+@font-face {
+  font-family: "Be Vietnam Pro";
+  src: url(/_shared/fonts/BeVietnamPro-Regular.woff2) format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Be Vietnam Pro";
+  src: url(/_shared/fonts/BeVietnamPro-Medium.woff2) format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+:root {
+  --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, sans-serif;
+}

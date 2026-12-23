@@ -5,10 +5,11 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import type { SynchroLocal } from "./localapi";
 
 const CHANNEL_RE = /^[a-z][\w.:-]{0,63}$/i;
-// Ngôn ngữ lúc mở do tiến trình chính truyền qua đối số (trang vẽ ngay đúng tiếng), sau đó theo sự kiện shell:look.
+// Ngôn ngữ lúc mở do tiến trình chính truyền qua đối số (trang vẽ ngay đúng tiếng), sau đó theo sự kiện shell:look. Đối
+// số không đổi theo khi trang tải lại vì đổi ngôn ngữ, nên lần tải đó mang ngôn ngữ mới trên địa chỉ (?lang=).
 const LANG_ARG = "--synchro-lang=";
 const langArg = process.argv.find((a) => a.startsWith(LANG_ARG))?.slice(LANG_ARG.length);
-let curLang: "vi" | "en" = langArg === "en" ? "en" : "vi";
+let curLang: "vi" | "en" = (new URLSearchParams(location.search).get("lang") ?? langArg) === "en" ? "en" : "vi";
 ipcRenderer.on("shell:look", (_e: IpcRendererEvent, l: unknown) => {
   if (l === "vi" || l === "en") curLang = l;
 });

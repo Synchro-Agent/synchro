@@ -1,0 +1,20 @@
+/* Khung Xem trước: thanh địa chỉ, chỗ trống cho trang web (view riêng nằm đè lên), lỗi console. Nút, ô nhập, thẻ dùng
+   chung với khung Xcode. */
+.pv-nav{gap:2px}
+.pv-nav .dv-in{margin:0 5px}
+.pv-stage{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
+.pv-fit{flex:1;min-height:0;display:grid;place-items:center;padding:12px;container-type:size}
+.pv-pic{display:block;width:min(100cqw,100cqh * var(--ratio,1));height:auto;cursor:crosshair;touch-action:none;
+  box-shadow:0 0 0 .5px var(--border-strong)}
+.pv-run{display:flex;flex-direction:column;gap:6px;width:100%;max-width:340px;margin:-34px auto 0;padding:0 16px 24px}
+.pv-run button{display:flex;align-items:center;gap:10px;min-height:40px;padding:6px 12px;text-align:left;
+  background:var(--card);border:.5px solid var(--border);border-radius:var(--r-2);font-size:var(--fs-2)}
+.pv-run button:hover{background:var(--hover)}
+.pv-run .grow{flex:none;max-width:70%}
+.pv-run .muted{flex:1;min-width:0;text-align:right}
+.pv-bad{display:flex;align-items:center;gap:5px;height:27px;padding:0 9px;border:0;background:none;
+  color:var(--danger);border-radius:var(--r-2);font-size:var(--fs-2)}
+.pv-bad:hover,.pv-bad[aria-expanded="true"]{background:var(--hover)}
+.pv-errs{flex:none;max-height:42%;overflow:auto;border-top:.5px solid var(--border);padding-bottom:6px}
+.pv-errs li{padding:6px 12px;font-size:var(--fs-2)}
+.pv-note{margin:0;padding:7px 12px;color:var(--text-2);font-size:var(--fs-2);border-bottom:.5px solid var(--border)}

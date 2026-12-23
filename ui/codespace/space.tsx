@@ -4,6 +4,7 @@
 // đặt của chủ nhà. Khung trang theo cấu trúc mà lớp áo Obsidian Prism nhận ra (data-testid của thanh bên, khung hội
 // thoại, ô soạn tin); dữ liệu và việc chạy là của Synchro Code (ui/codespace/session.ts). Đoạn chat của Synchro không
 // xuất hiện ở đây.
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as I from "../icons";
 import { getLang, tf, tr, trc, trs } from "../i18n";
@@ -16,7 +17,6 @@ import { setActiveModel } from "../llm";
 import { reloadPrefs, usePref } from "../store";
 import { ls, setUserScope } from "../userscope";
 import { useDesk } from "../desktop/bridge";
-import { DeskRow } from "../desktop/deskrow";
 import type { CodeItem } from "../hometypes";
 import type { BootData } from "../../server/bootdata";
 import { codeSpaceName } from "./name";
@@ -31,6 +31,7 @@ import { usePrismProjects } from "./prismprojects";
 import { Popper, type PalItem } from "./menus";
 import { Dialog } from "./attach";
 import { PaneHost, PaneToggles, useWorkspace } from "./panes";
+import { useMacPanes } from "./desk/macpanes";
 import { Overview } from "./review";
 import { AskLine, ProjectHeader } from "./repo";
 import { SettingsDialog } from "./settingsdialog";
@@ -52,6 +53,8 @@ const SUGGEST = [
   { t: "Lập kế hoạch kiến trúc", d: "Chia module, luồng dữ liệu",
     q: "Lập kế hoạch kiến trúc cho app quản lý công việc" },
 ];
+// Chỉ Synchro Desktop tải phần này: trang trên web không mang mã và CSS của nó.
+const CodeDesk = dynamic(() => import("./desk/codedesk").then((m) => m.CodeDesk), { ssr: false });
 const NARROW = "(max-width: 860px)";
 function useNarrow() {
   const [n, setN] = useState(() => typeof window !== "undefined" && matchMedia(NARROW).matches);
@@ -329,7 +332,7 @@ function Space({ me }: { me: BootData["user"] }) {
     onCreate(id, tr("Phiên code"));
     return id;
   }, [onCreate]);
-  const w = useWorkspace({ sid, ensureSid, say });
+  const { w, folder: macFolder } = useMacPanes(useWorkspace({ sid, ensureSid, say }), sid);
   useEffect(() => {
     ask.current = (a) => {
       if (a.op === "reveal") { w.reveal(a.path); return; }
@@ -461,7 +464,8 @@ function Space({ me }: { me: BootData["user"] }) {
     <HostStore store={store} browser={w.web.browser}>
     {/* Bố cục hẹp mang mốc mobile-layout của chủ nhà gốc (Prism nhận bố cục điện thoại qua mốc này). */}
     <div className="cs-root" data-cs-desk={desk ? "" : undefined} data-testid={narrow ? "mobile-layout" : undefined}>
-      {desk && <DeskRow />}
+      {desk && <CodeDesk sid={sid} used={s.path.length > 0} busy={s.busy} create={onCreate} say={say}
+        ask={s.sendOrLater} />}
       <div data-testid="sidebar-split" className="agy-shell cs-split"
         data-collapsed={(!narrow && collapsed) || undefined} data-narrow={narrow || undefined}
         data-drawer={(narrow && drawer) || undefined}>
@@ -594,8 +598,10 @@ function Space({ me }: { me: BootData["user"] }) {
                     ))}
                   </div>
                   <p className="cs-hint">
-                    {tf("{name} làm việc trong workspace riêng của bạn: đọc, sửa tệp và chạy lệnh.",
-                      { name: codeSpaceName() })}{" "}
+                    {macFolder ? tf("{name} làm việc trong {folder} trên máy Mac này: đọc, sửa tệp và chạy lệnh.",
+                      { name: codeSpaceName(), folder: macFolder })
+                      : tf("{name} làm việc trong workspace riêng của bạn: đọc, sửa tệp và chạy lệnh.",
+                        { name: codeSpaceName() })}{" "}
                     {/* Prism thay chữ mờ của ô soạn (mặc định của nó) nên lời nhắc hai phím này nằm ở đây. */}
                     {tr("Gõ @ để chọn tệp, / để chọn lệnh.")}
                   </p>

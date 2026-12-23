@@ -190,6 +190,10 @@ const DANGER = new Set([
   "ftp",
   "scp",
   "sftp",
+  // Mở phiên trên máy khác mà không thấy trước được lệnh (ssh có phân loại riêng: sshParts).
+  "mosh",
+  "autossh",
+  "sshpass",
 ]);
 // Xóa tệp: trong thư mục đã cấp thì dùng fs_delete (Thùng rác); ngoài đó là xóa vĩnh viễn.
 const ERASERS = new Set(["rm", "rmdir", "unlink"]);
@@ -781,6 +785,10 @@ function classifySeg(s: Seg, c: ShellCtx, depth: number): Part[] {
     return danger("Lệnh chạy chữ đưa vào qua ống như mã.", key);
   if ([...paths, ...operands, ...writes, ...ins, ...lexical].some((p) => isSecretPath(p)))
     return danger("Lệnh chạm vào tệp bí mật (khóa, mật khẩu).", key);
+  if (prog === "ssh") {
+    const local = writes.length ? writeLevel(writes, c, [part("exec", key)]) : [];
+    return floor([...sshParts(args, s, c, depth), ...local]);
+  }
   const autoWrite = writes.map(autoExecPath).find(Boolean);
   if (autoWrite) return danger(`Lệnh ghi vào chỗ máy tự chạy. ${autoWrite}`, key);
   if (SHELL_STATE.has(prog)) {
@@ -877,6 +885,80 @@ function classifySeg(s: Seg, c: ShellCtx, depth: number): Part[] {
     return writeLevel(writes, c, floor([part("exec-read", key, "", [...ps, ...ins, ...(implicit ? [s.cwd] : [])])]));
   }
   return writeLevel(writes, c, base);
+}
+
+// Tùy chọn của ssh. Có giá trị đi kèm: -p 22, -p22, -Tp 22. Chỉ những tùy chọn dưới đây là chắc không chạy chương trình
+// trên máy này, không mở đường hầm và không cho máy chủ dùng khóa của người dùng.
+const SSH_VALUE = "BbcDEeFIiJLlmOoPpQRSWw";
+const SSH_SAFE = "46CTtnqvxaNybceilmpJ";
+const SSH_SAFE_O = new RegExp(
+  "^(batchmode|connecttimeout|connectionattempts|serveralive(interval|countmax)|loglevel|requesttty|compression|" +
+    "identitiesonly|stricthostkeychecking(=|\\s+)(yes|ask|accept-new)$)",
+  "i",
+);
+// Lệnh xem tình trạng máy chủ, ngoài các lệnh chỉ đọc quen thuộc của máy này.
+const REMOTE_READ = new RegExp(
+  `^(${[
+    "systemctl( --no-pager)? (status|is-active|is-enabled|list-units)( [\\w@.-]+)*",
+    "docker( compose)? (ps|images)( -a)?",
+    "docker( compose)? logs( --tail[ =]\\d+| -n ?\\d+)*( [\\w][\\w.-]*)?",
+    "journalctl( -u [\\w@.-]+| -n ?\\d+| --no-pager)*",
+    "ps( aux| -ef)?|free( -[a-z]+)?|nproc|lscpu|lsblk",
+  ].join("|")})$`,
+);
+// Lệnh chạy trên máy chủ chỉ đọc: cả câu chỉ đọc, hay từng lệnh nối bằng && ; | đều chỉ đọc.
+function remoteRead(cmd: string, c: ShellCtx, depth: number): boolean {
+  const reads = (x: string) => {
+    const t = classifyText(x, c, depth);
+    return !t.odd && t.parts.length > 0 && t.parts.every((p) => p.level === "exec-read");
+  };
+  return reads(cmd) || cmd.split(/&&|\|\||;|\|/).every((x) => REMOTE_READ.test(x.trim()) || reads(x));
+}
+// ssh: cho phép tính theo từng máy chủ, và chỉ lệnh xem mới nhớ được. Lệnh khác trên máy chủ (cài, sửa, khởi động lại)
+// hỏi mỗi lần: không có Thùng rác hay bản sao nào ở bên kia để hoàn tác.
+function sshParts(args: string[], s: Seg, c: ShellCtx, depth: number): Part[] {
+  let host = "";
+  let risky = "";
+  const seen: string[] = [];
+  let i = 0;
+  for (; i < args.length; i++) {
+    const a = args[i];
+    if (a === "--") {
+      if (!host) host = args[++i] ?? "";
+      i++;
+      break;
+    }
+    if (!isOpt(a)) {
+      // ssh còn nhận tùy chọn đứng sau tên máy; chữ thường tiếp theo mới là lệnh trên máy chủ.
+      if (host) break;
+      host = a;
+      continue;
+    }
+    for (let j = 1; j < a.length; j++) {
+      const f = a[j];
+      const value = SSH_VALUE.includes(f) ? a.slice(j + 1) || (args[++i] ?? "") : undefined;
+      if (f === "o" ? !SSH_SAFE_O.test(value ?? "") : !SSH_SAFE.includes(f)) risky ||= `-${f}`;
+      if ("lpJ".includes(f)) seen.push(`-${f} ${value}`);
+      if (value !== undefined) break;
+    }
+  }
+  const remote = args.slice(i).join(" ").trim();
+  const key = `exec:ssh ${[host, ...seen].join(" ")}`;
+  const danger = (why: string) => [part("exec-danger", key, why, [], true)];
+  const unknown = (x: string) => x.includes("$") || x.includes("\u0000");
+  if (!host || unknown(host)) return danger("Tên máy chủ chỉ biết lúc chạy.");
+  if (risky) return danger(`Tùy chọn ${risky} của ssh mở đường hầm, chạy chương trình hay đổi cách kết nối.`);
+  if (!remote) {
+    if (s.afterPipe || s.ins.length) return danger(`Lệnh chạy chữ đưa vào như mã trên máy chủ ${host}.`);
+    return [part("exec", key, "", [], true)];
+  }
+  if (depth >= 3 || args.slice(i).some((a) => a.includes("\u0000") || a.includes(SUBST)))
+    return danger(`Lệnh trên máy chủ ${host} chỉ biết lúc chạy.`);
+  const there = { ...c, cwd: "/", roots: [], deny: [] };
+  if (remoteRead(remote, there, depth + 1)) return [part("exec", key, "", [], true)];
+  if (classifyText(remote, there, depth + 1).parts.some((p) => p.level === "gone"))
+    return [part("gone", key, `Lệnh xóa vĩnh viễn trên máy chủ ${host}.`, [], true)];
+  return danger(`Lệnh có thể thay đổi máy chủ ${host}.`);
 }
 
 // Lệnh "chỉ đọc" nhưng có tùy chọn ghi tệp hay chạy chương trình khác: không còn tự chạy.

@@ -37,6 +37,13 @@ export function ymlVersion(yml: string): string | null {
   return m ? m[1] : null;
 }
 
+/**
+ * Máy chủ trả 404 cho tệp mô tả khi kênh chưa có bản nào (beta chưa từng phát, máy chủ thử nghiệm): đó là "không có
+ * bản mới", không phải lỗi để báo đỏ trong Cài đặt.
+ */
+export const noRelease = (e: unknown): boolean =>
+  (e as { code?: unknown } | null)?.code === "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND";
+
 function bundlePath(): string {
   // …/Synchro.app/Contents/MacOS/Synchro → …/Synchro.app
   return dirname(dirname(dirname(process.execPath)));
@@ -95,6 +102,8 @@ export class Updater {
     autoUpdater.setFeedURL({ provider: "generic", url: feedUrl(this.origin, this.channel()), channel: "latest" });
     autoUpdater.autoDownload = true;
     autoUpdater.autoInstallOnAppQuit = true;
+    // Bản phát hành không kèm tệp .blockmap: tải trọn zip, không thử tải từng phần rồi mới quay lại.
+    autoUpdater.disableDifferentialDownload = true;
     autoUpdater.on("checking-for-update", () => this.set({ status: "checking", error: null }));
     autoUpdater.on("update-not-available", () => this.set({ status: "none" }));
     autoUpdater.on("update-available", (i) => this.set({ status: "downloading", version: i.version }));
@@ -102,7 +111,10 @@ export class Updater {
       this.set({ status: "ready", version: i.version });
       this.ask(i.version);
     });
-    autoUpdater.on("error", (e) => this.set({ status: "error", error: e.message }));
+    autoUpdater.on("error", (e) => {
+      if (noRelease(e)) this.set({ status: "none", version: null });
+      else this.set({ status: "error", error: e.message });
+    });
     this.native = autoUpdater;
   }
 
@@ -113,13 +125,18 @@ export class Updater {
       try {
         await this.native.checkForUpdates();
       } catch (e) {
-        this.set({ status: "error", error: (e as Error).message });
+        if (noRelease(e)) this.set({ status: "none", version: null });
+        else this.set({ status: "error", error: (e as Error).message });
       }
       return this.st;
     }
     this.set({ status: "checking", error: null });
     try {
       const r = await net.fetch(feedUrl(this.origin, this.channel()) + "latest-mac.yml", { cache: "no-store" });
+      if (r.status === 404) {
+        this.set({ status: "none", version: null });
+        return this.st;
+      }
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const v = ymlVersion(await r.text());
       if (v && newer(v, app.getVersion())) this.set({ status: "available", version: v });

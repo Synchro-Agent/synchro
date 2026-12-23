@@ -1,8 +1,8 @@
 // Preload của view web: chỉ lộ window.synchroDesktop (shared/desktop/webapi.ts) cho đúng trang của máy chủ đã cấu hình.
 // Không có hàm đọc tệp, gõ vào terminal, trả lời thẻ duyệt hay bỏ tạm dừng: những việc đó chỉ làm được ở view cục bộ.
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
-import type { ComposeRequest, DeskActivity, DeskGrant, DeskMcpApi, DeskMcpImport, DeskMcpOffer, DeskMcpServer,
-  DeskPermKind, DeskSettings, DeskStatus, DeskUpdate, FolderChip, PanelId,
+import type { ComposeRequest, DeskActivity, DeskCode, DeskGrant, DeskMcpApi, DeskMcpImport, DeskMcpOffer, DeskMcpServer,
+  DeskPermKind, DeskSettings, DeskStatus, DeskTreeResult, DeskUpdate, FolderChip, FolderScan, PanelId,
   SynchroDesktopWebApi } from "../../../shared/desktop/webapi";
 
 const arg = (k: string): string | undefined => {
@@ -61,6 +61,14 @@ const api: SynchroDesktopWebApi = {
   removeFolder: (chat, id) => call<void>("desk:removeFolder", { chat, id }),
   rebindChat: (from, to) => call<void>("desk:rebindChat", { from, to }),
   onFolders: (cb) => listen<[string, FolderChip[]]>("desk:onFolders", cb),
+  scanFolders: (chat) => call<FolderScan[]>("desk:folders.scan", { chat }),
+  revealFolder: (chat, id) => call<void>("desk:folders.reveal", { chat, id }),
+  setFolderSecrets: (chat, id, on) => call<boolean>("desk:folders.secrets", { chat, id, on }),
+  code: {
+    status: (chat) => call<DeskCode>("desk:code.status", { chat }),
+    onChange: (cb) => listen<[string, DeskCode]>("desk:onCode", cb),
+    tree: (chat, op) => call<DeskTreeResult>("desk:code.tree", { chat, op }),
+  },
   plugins: (chat) => call("desk:plugins", { chat }),
   setPlugin: (chat, id, on) => call<void>("desk:setPlugin", { chat, id, on }),
   capture: () => call("desk:capture"),

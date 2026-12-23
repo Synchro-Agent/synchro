@@ -82,7 +82,8 @@ export function gate(env: CallEnvelope, c: GateCtx): GateFail | null {
     !!c.whoami && !!c.device && env.uid === c.whoami.uid && c.whoami.uid === c.device.uid && env.device === c.device.id;
   if (!ok) return { code: "wrong_account", message: "Lời gọi không thuộc tài khoản đang đăng nhập trên máy Mac này." };
   if (!validConv(env.conv)) return { code: "bad_input", message: "Mã đoạn chat không hợp lệ." };
-  if ((env.origin === "remote" || env.origin === "task") && !c.remote) {
+  // Danh sách cho phép: chỉ lượt gửi từ chính cửa sổ này đi thẳng, mọi nguồn khác cần người dùng đã bật.
+  if (env.origin !== "desktop" && !c.remote) {
     return {
       code: "blocked",
       message:
@@ -196,7 +197,7 @@ export class Policy {
     const taint = env.taint || this.tainted.has(chat);
     // Lượt từ thiết bị khác hay việc tự động: không ai ngồi trước máy để thấy việc nguy hiểm, và ai có cookie phiên bị
     // lộ cũng gửi được lượt "remote". Lớp nguy hiểm đi như sau nội dung lạ: hỏi trên máy Mac, việc tự động thì bị chặn.
-    const away = env.origin === "remote" || env.origin === "task";
+    const away = env.origin !== "desktop";
     const task = env.origin === "task";
     let label: "auto" | "rule" | "session" = "auto";
     const hasSession = (m: Map<string, Set<string>>, s: PermSpec) => s.session && !!m.get(chat)?.has(s.key);

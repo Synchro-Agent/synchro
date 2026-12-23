@@ -1,0 +1,15 @@
+// !$*UTF8*$!
+{ archiveVersion = 1; classes = {}; objectVersion = 77; objects = {
+ A1 = {isa = PBXProject; buildConfigurationList = A2; compatibilityVersion = "Xcode 16.0"; mainGroup = A3; productRefGroup = A4; targets = (C1); };
+ A2 = {isa = XCConfigurationList; buildConfigurations = (A5); defaultConfigurationName = Debug; };
+ A3 = {isa = PBXGroup; children = (C2, A4); sourceTree = "<group>"; };
+ A4 = {isa = PBXGroup; children = (C3); name = Products; sourceTree = "<group>"; };
+ A5 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SWIFT_VERSION = 5.0; GENERATE_INFOPLIST_FILE = YES; CODE_SIGN_IDENTITY = "-"; CODE_SIGN_STYLE = Manual; ALWAYS_SEARCH_USER_PATHS = NO; TARGETED_DEVICE_FAMILY = "1,2"; }; };
+ C1 = {isa = PBXNativeTarget; name = Driver; productName = Driver; productType = "com.apple.product-type.bundle.ui-testing"; productReference = C3; buildConfigurationList = C4; buildPhases = (C5, C6); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (C2); };
+ C2 = {isa = PBXFileSystemSynchronizedRootGroup; path = Sources; sourceTree = "<group>"; };
+ C3 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = SynchroDriver.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+ C4 = {isa = XCConfigurationList; buildConfigurations = (C7); defaultConfigurationName = Debug; };
+ C5 = {isa = PBXSourcesBuildPhase; files = (); };
+ C6 = {isa = PBXFrameworksBuildPhase; files = (); };
+ C7 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {PRODUCT_NAME = SynchroDriver; PRODUCT_BUNDLE_IDENTIFIER = nz.net.synchro.desktop.simdriver; }; };
+}; rootObject = A1; }

@@ -28,6 +28,7 @@ import { McpConfigStore } from "./mcp/config";
 import { launchSpec, viaLauncher } from "./mcp/install";
 import { McpManager } from "./mcp/manager";
 import { McpToolBridge } from "./mcp/tools";
+import { guardXcodeBridge, registerXcodeBridge } from "./mcp/xcodebridge";
 import { FileVault, migrateVault, type SecretBox } from "./mcp/vault";
 
 // Tạm dừng lâu hơn 30 phút thì tắt máy chủ MCP cho đỡ tốn tài nguyên; bỏ tạm dừng thì chạy lại.
@@ -178,6 +179,7 @@ export function initMcpcu(a: AgentHandle, h: ShellHooks): McpcuExtra {
     logDir: path.join(data, "mcp", "logs"),
     // Mọi máy chủ chạy qua synchro-helper --exec-disclaimed để không thừa hưởng quyền macOS của Synchro.
     launch: async (c) => {
+      await guardXcodeBridge(c);
       const spec = launchSpec(c, vault, await a.loginEnv(), bundledNode());
       const launcher = process.platform === "darwin" && helper.available() ? helperPath() : null;
       if (!launcher) log(`chạy ${c.id} không qua trình khởi chạy (thiếu synchro-helper)`);
@@ -197,6 +199,10 @@ export function initMcpcu(a: AgentHandle, h: ShellHooks): McpcuExtra {
     });
   offs.push(mgr.onChange(() => bridge.sync()));
   offs.push(store.onChange(() => bridge.sync()));
+  if (process.platform === "darwin") {
+    const env = async () => (await a.loginEnv()) as Record<string, string>;
+    offs.push(registerXcodeBridge({ ipc: h.ipc, store, mgr, env }));
+  }
   void mgr.startAll();
 
   // Tạm dừng hoặc khóa máy: dừng computer use ngay (cả việc helper đang làm); máy chủ MCP sống thêm 30 phút rồi tắt.

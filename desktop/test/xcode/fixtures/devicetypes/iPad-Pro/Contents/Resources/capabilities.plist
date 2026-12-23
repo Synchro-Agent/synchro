@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>capabilities</key><dict><key>ScreenDimensionsCapability</key><dict>
+<key>main-screen-height</key><integer>2752</integer>
+<key>main-screen-scale</key><integer>2</integer>
+<key>main-screen-width</key><integer>2064</integer>
+</dict></dict></dict></plist>

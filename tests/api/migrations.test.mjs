@@ -223,8 +223,9 @@ try {
     d.pragma("user_version = 8");
     const cols = (t) => d.prepare(`PRAGMA table_info("${t}")`).all().map((c) => c.name);
     const r = migrate(d, quiet);
-    ok(r.from === 8 && ["ms", "ttft"].every((c) => cols("code_usage").includes(c)) && cols("rate_limits").length > 0,
-      "từ 008 đi lên: có code_usage (kèm thời gian) và rate_limits", { r, code: cols("code_usage") });
+    ok(r.from === 8 && ["ms", "ttft"].every((c) => cols("code_usage").includes(c))
+      && ["rate_limits", "chat_folders"].every((t) => cols(t).length > 0),
+    "từ 008 đi lên: có code_usage (kèm thời gian), rate_limits và chat_folders", { r, code: cols("code_usage") });
     ok(cols("browser_surface").length > 0 && cols("browser_devices").includes("surface"),
       "bảng và cột của 007, 008 còn nguyên");
     const dd = diff(shape(d), want);

@@ -1,0 +1,16 @@
+{ "result": { "devices": [
+  { "properties": { "hardware": { "fidelity": "simulated", "udid": "31C01942-5E44-4B9E-BB6D-40DFBF4BDA96",
+    "marketingName": "iPhone 18 Pro" }, "state": { "name": "iPhone 18 Pro" } } },
+  { "properties": { "connection": { "pairingState": "paired", "state": "unavailable" },
+    "hardware": { "fidelity": "physical", "udid": "00008140-000000000000001C", "marketingName": "iPhone 16 Pro" },
+    "software": { "osVersionNumber": { "stringValue": "27.3" } },
+    "state": { "name": "iPhone của Lan", "developerModeStatus": { "enabled": { "mode": 1 } } } } },
+  { "properties": { "connection": { "pairingState": "paired", "state": "connected" },
+    "hardware": { "fidelity": "physical", "udid": "00008140-000000000000002C", "marketingName": "iPhone 17" },
+    "software": { "osVersionNumber": { "stringValue": "27.2" } },
+    "state": { "name": "Máy thử", "developerModeStatus": { "enabled": { "mode": 1 } } } } },
+  { "properties": { "connection": { "pairingState": "paired", "state": "connected" },
+    "hardware": { "fidelity": "physical", "udid": "00008140-000000000000003C", "marketingName": "iPad Air" },
+    "software": { "osVersionNumber": { "stringValue": "27.2" } },
+    "state": { "name": "iPad ở nhà", "developerModeStatus": { "disabled": {} } } } }
+] } }

@@ -7,11 +7,13 @@
 import os from "node:os";
 import path from "node:path";
 import type { DeskToolDef } from "../../../../shared/desktop/protocol";
+import { isCodeKey } from "../../chatkeys";
 import type { LocalTool, PermSpec, ToolCtx } from "../../contracts";
 import { expandHome, type Root } from "../fs/pathguard";
 import { classifyCommand, commandTaints, controlChar } from "./classify";
 import type { TabInfo } from "./pty";
 import type { PtyClient } from "./ptyclient";
+import { sshHosts } from "./ssh";
 
 // client: PtyHost mở lười lần đầu cần (và mở lại nếu tiến trình đó chết), nên lấy qua hàm.
 // deny: vùng cấm dù nằm trong thư mục đã cấp (dữ liệu của app, ~/Library).
@@ -22,6 +24,7 @@ export type ShellDeps = {
   scripts: string;
   deny: string[];
   sudoReset(): Promise<void>;
+  home?: string;
 };
 
 const KEYS: Record<string, string> = {
@@ -103,7 +106,7 @@ export function shellTools(d: ShellDeps): LocalTool[] {
     if (cur && !fresh) return cur;
     const t = await d.client().open({
       cwd,
-      title: `Synchro · ${chat ? chat.slice(0, 12) : "lượt"}`,
+      title: isCodeKey(chat) ? "Levitate" : `Synchro · ${chat ? chat.slice(0, 12) : "lượt"}`,
       chat,
       env: await d.env(),
       scripts: d.scripts,
@@ -370,7 +373,40 @@ export function shellTools(d: ShellDeps): LocalTool[] {
       return { content: await d.client().call<string>({ op: "kill", tab: t.id }) };
     },
   };
-  return [run, read, send, tabs, kill];
+
+  const hosts: LocalTool = {
+    def: def({
+      name: "shell_hosts",
+      label: "Xem danh sách máy chủ SSH",
+      readOnly: true,
+      description:
+        "Tên các máy chủ người dùng đã đặt trong ~/.ssh/config (tên, địa chỉ, người dùng, cổng; không có khóa). Chạy " +
+        "việc trên máy chủ bằng lệnh ssh <tên> '<lệnh>' trong Terminal. Lệnh xem được nhớ theo từng máy chủ; lệnh " +
+        "thay đổi máy chủ luôn hỏi người dùng. Khóa có mật khẩu hay máy chủ lạ: người dùng tự trả lời trong khung " +
+        "Terminal.",
+      input_schema: { type: "object", properties: {} },
+    }),
+    classify: async () => [
+      {
+        cls: "exec",
+        target: { kind: "command", id: "ssh-hosts", label: "~/.ssh/config" },
+        key: "ssh-hosts",
+        title: "Cho Synchro xem tên các máy chủ SSH của bạn?",
+        detail: "~/.ssh/config",
+        session: true,
+        always: true,
+      },
+    ],
+    async run() {
+      const list = sshHosts(d.home);
+      if (!list.length)
+        return { content: "Chưa có máy chủ nào trong ~/.ssh/config. Hỏi người dùng địa chỉ máy chủ." };
+      const line = (x: (typeof list)[number]) =>
+        `${x.name} · ${x.user ? `${x.user}@` : ""}${x.host || x.name}${x.port ? `:${x.port}` : ""}`;
+      return { content: list.map(line).join("\n") };
+    },
+  };
+  return [run, read, send, tabs, kill, hosts];
 }
 
 const quote = (s: string) => `'${s.replace(/'/g, "'\\''")}'`;

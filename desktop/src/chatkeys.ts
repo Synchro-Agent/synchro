@@ -8,9 +8,17 @@ import type { GrantStore } from "./contracts";
 export const DRAFT_KEY = /^new:[\w-]{1,40}$/;
 // Id đoạn chat thật của máy chủ (số, như #c=<id> của web).
 export const CHAT_ID = /^\d{1,16}$/;
+// Phiên Levitate: "code-" + mã phiên. Mã phiên cũng là số như mã đoạn chat, nên có tiền tố riêng: thư mục của phiên 12
+// không bao giờ thành thư mục của đoạn chat 12.
+export const CODE_KEY = /^code-\d{1,16}$/;
 
 export const isDraftKey = (v: unknown): v is string => typeof v === "string" && DRAFT_KEY.test(v);
 export const isChatId = (v: unknown): v is string => typeof v === "string" && CHAT_ID.test(v);
+export const isCodeKey = (v: unknown): boolean => typeof v === "string" && CODE_KEY.test(v);
+
+/** Phần sau dấu máy chủ của trang mở đúng đoạn chat hay phiên Levitate này (liên kết sâu, bấm thông báo). */
+export const pageOf = (key: string): string =>
+  isCodeKey(key) ? `/code#s=${key.slice(5)}` : `/#c=${encodeURIComponent(key)}`;
 
 /**
  * Lý do từ chối đổi khóa from → to, null nếu được. Chỉ từ khóa nháp sang id thật chưa có quyền nào: đoạn chat thật

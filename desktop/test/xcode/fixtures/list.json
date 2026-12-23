@@ -1,0 +1,16 @@
+{
+  "project" : {
+    "configurations" : [
+      "Debug",
+      "Release"
+    ],
+    "name" : "Mau",
+    "schemes" : [
+      "Mau"
+    ],
+    "targets" : [
+      "Mau",
+      "MauTests"
+    ]
+  }
+}

@@ -84,6 +84,7 @@ export function testCore(
   const trashDir = path.join(dir, "Trash");
   const core = new Core({
     dataDir: path.join(dir, "data"),
+    home: dir,
     server: "http://test.invalid",
     cipher: fakeCipher(),
     http: async () => ({ status: 503, json: null }),

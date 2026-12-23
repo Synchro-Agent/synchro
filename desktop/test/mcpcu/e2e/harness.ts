@@ -56,6 +56,7 @@ function ctx(e: CallEnvelope): ToolCtx {
 }
 
 const agent: AgentHandle = {
+  view: () => {},
   snapshot: () => state,
   onState: (cb) => {
     stateCbs.add(cb);
@@ -121,10 +122,13 @@ function open(url: string): void {
 }
 
 const hooks: ShellHooks = {
+  compose: () => {},
   panels: {
     register: (p) => void panels.push(`${p.id}:${p.url}`),
     open: () => undefined,
     close: () => undefined,
+    current: () => null,
+    guest: () => undefined,
   },
   settings: { open: (page) => void settings.push(page ?? "") },
   ipc: {

@@ -409,7 +409,26 @@ export const rewarmAfterMemory = (user: UserRow) => prewarmChat(user, { force: t
 /** Một lượt gọi model: body là JSON trình duyệt gửi lên /api/llm. scope.feature được đặt lại theo loại lượt (tính mức dùng).
  *  model = "auto": Synchro chọn model theo độ khó của yêu cầu (router.ts) trong các model tài khoản được dùng, rồi chạy như bình thường. */
 export async function chatPost(body: Record<string, any>, c: Who, scope: { feature: string }): Promise<Response> { // eslint-disable-line @typescript-eslint/no-explicit-any
-  return scrubApplied(await chatPostTurn(body, c, scope));
+  const res = await scrubApplied(await chatPostTurn(body, c, scope));
+  await deskSeenAfter(res, scope);
+  return res;
+}
+// Lượt có công cụ máy Mac mang phần đổi của thư mục đã kết nối (<folder_changes>). Mọi lần thử của một lượt (đổi
+// model khi lỗi, chạy lại đủ công cụ) dùng chung đối tượng scope; lần thử sau báo lại phần đổi vì chưa lần nào được
+// coi là đã thấy.
+const deskSeen = new WeakMap<object, () => void>();
+/** Lượt trả lời xong (không lỗi, không bị dừng trước chữ đầu): phần đổi đã báo mới tính là model đã thấy. */
+async function deskSeenAfter(res: Response, scope: object) {
+  const seen = deskSeen.get(scope);
+  if (!seen) return;
+  deskSeen.delete(scope);
+  if (res.status !== 200) return;
+  const j = (await res.clone().json().catch((e: unknown) => {
+    console.warn("[desktop] đọc kết quả lượt để ghi phần đổi thư mục:", e);
+    return null;
+  })) as Record<string, unknown> | null;
+  if (!j || j.error || (j.cancelled && !j.text)) return;
+  seen();
 }
 /** Lọc đầu ra: model bắt chước dòng "_Đã áp dụng hướng dẫn của bạn: “…”_" kiểu cũ (trích lại hướng dẫn cá nhân) thì bỏ dòng đó khỏi câu trả lời cuối. */
 async function scrubApplied(res: Response): Promise<Response> {
@@ -813,11 +832,14 @@ async function deskOf(
   user: UserRow,
   body: Record<string, any>, // eslint-disable-line @typescript-eslint/no-explicit-any
   conv: string | undefined,
+  scope: object,
   chrome: () => Promise<boolean>,
 ): Promise<DeskTurn | null> {
   const origin: CallOrigin = taskOf(body) ? "task" : body.deskOrigin === "desktop" ? "desktop" : "remote";
   try {
-    return await desktopTurn(user, body, conv, origin, chrome);
+    const d = await desktopTurn(user, body, conv, origin, chrome);
+    if (d) deskSeen.set(scope, d.seen);
+    return d;
   } catch (e) {
     console.error("[desktop] công cụ của lượt:", e);
     return null;
@@ -941,7 +963,7 @@ async function chatTurn(
         // Tạo ảnh: lượt chat thường của mọi model, gói nào đăng nhập thì công cụ tự chọn (Synchro Code có cách làm việc riêng).
         const image = feature !== "code";
         const pdocs = feature !== "code" && !!project && projectDocsLong(c.user.id, project);
-        const desk = await deskOf(c.user, body, convId, chromeHere(c.user.id, body, browse, bst));
+        const desk = await deskOf(c.user, body, convId, scope, chromeHere(c.user.id, body, browse, bst));
         const tools = [...(pdocs ? [PROJECT_DOC_TOOL] : []), ...(task ? [TASK_TOOL] : []), ...(code ? [runCodeTool(pc.net, !!pc.web)] : []), ...(arts ? [READ_ARTIFACT_TOOL] : []), ...(check ? [CHECK_ARTIFACT_TOOL] : []), ...(ss.visible.length ? skillTools(ss.visible.length, code) : []), ...(sess ? connTools(sess, cli === "agy") : []), ...(refs ? [READ_REF_TOOL] : []), ...(brainOn(body, c.user) ? BRAIN_TOOLS : []), ...(browse ? BROWSER_TOOLS : []), ...(image ? [imageTool()] : []), PLAN_TOOL];
         const xx: Exec = { project: pdocs ? project : undefined, image, msgs: messages, toolSync: subCli(model) === "claude", list: [...ss.visible, ...ss.list.filter((k) => !ss.visible.includes(k))], scripts: code, sess, uid: c.user.id, code, net: pc.net, web: !!pc.web, art: arts ? { messages, base: body.artBase } : undefined, outs: [], libs: ss.libs, studio: studio ? ss.libs[`studio-${studio}`][0] : undefined, prefer: ss.prefer, trace: [], conv: convId, untrusted: !!o.untrusted || convUntrusted(c.user.id, convId), browse, task, bctx: browse ? browserCtx(c.user.id, body, bst, convId, chatFiles(messages, c.user.id, () => xx.outs)) : undefined };
         if (desk) {
@@ -1311,7 +1333,7 @@ async function chatTurn(
     // Đọc lại / tự kiểm tra artifact (Artifacts bật): kiểm tra hiển thị cần Chromium của workspace.
     const arts = !!skills && t.kind !== "mock" && !!cs?.caps.art, check = arts && runner() === "workspace";
     const desk = skills && t.kind !== "mock"
-      ? await deskOf(c.user, body, convId, chromeHere(c.user.id, body, browse, cs)) : null;
+      ? await deskOf(c.user, body, convId, scope, chromeHere(c.user.id, body, browse, cs)) : null;
     if (visible.length || sess || code || refs || web || brain || browse || task || arts || image || desk) {
       // Chạy script của skill chỉ khi máy chủ có nơi chạy code và người dùng bật "Chạy code và tạo tệp".
       const scripts = code;

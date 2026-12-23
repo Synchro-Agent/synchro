@@ -7,9 +7,9 @@ export const CONV_ID = /^[A-Za-z0-9_-]{1,64}$/;
 export const isConvId = (c: unknown): c is string => typeof c === "string" && CONV_ID.test(c);
 
 export type DeskState = "online" | "paused" | "locked";
-// desktop: lượt gửi từ chính cửa sổ desktop · remote: từ thiết bị khác · task: việc tự động
-// · code: Synchro Code (phần B).
-export type CallOrigin = "desktop" | "remote" | "task" | "code";
+// desktop: lượt gửi từ chính cửa sổ desktop · remote: từ thiết bị khác · task: việc tự động. Máy Mac chỉ tin đúng
+// "desktop"; giá trị khác (kể cả giá trị bản app chưa biết) đi theo luật của lượt từ thiết bị khác.
+export type CallOrigin = "desktop" | "remote" | "task";
 export type ToolFamily =
   | "fs" | "shell" | "computer" | "apps" | "clipboard" | "notify" | "localmcp" | "sim" | "code" | "scan"
   // Công cụ có sẵn cho ứng dụng macOS phổ biến (Ghi chú, Lịch, Lời nhắc, Mail, Finder, Ảnh, Nhạc, trình duyệt,

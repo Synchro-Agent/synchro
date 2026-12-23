@@ -25,6 +25,7 @@ import { cmdlineRefusal } from "./cmdguard";
 import { chooseServer, sealMatches, type ServerChoice } from "./server";
 import { TrayIcon } from "./tray";
 import { APPROVALS_GAP_MS, ResumeAsk, Throttle, WebPanels } from "./webasks";
+import { offerMove } from "./moveapp";
 import { Updater } from "./updater";
 import { distDir, WEB_PARTITION } from "./views";
 import { guardSession } from "./webguard";
@@ -35,6 +36,8 @@ registerLocalScheme();
 app.setName("Synchro");
 
 const CHAT_KEY = /^[\w:-]{1,64}$/;
+// Khung theo đoạn chat đang mở (sự kiện và kênh panel:view).
+const PANEL_VIEWS = ["terminal", "files", "diff", "simulator", "preview"];
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const chatOf = (p: unknown): string => {
   const c = isObj(p) ? p.chat : undefined;
@@ -116,7 +119,12 @@ class Shell {
 
   hooks(): ShellHooks {
     return {
-      panels: panelHost(this.panels, (id, arg) => this.main.showPanel(id, arg), (id) => this.main.hidePanel(id)),
+      panels: panelHost(this.panels, {
+        open: (id, arg) => void this.main.showPanel(id, arg),
+        close: (id) => this.main.hidePanel(id),
+        current: () => this.main.panelOpen(),
+        guest: (id, v, r, gone) => this.main.guest(id, v, r, gone),
+      }),
       settings: this.settings,
       ipc: this.ipc,
       links: this.links,
@@ -124,6 +132,7 @@ class Shell {
       web: () => this.main.web?.webContents ?? null,
       showApproval: (chat) => this.approvals.show(chat),
       notify: (o) => this.notify(o),
+      compose: (c) => this.composeToWeb(c),
       t: (s, vars) => t(s, vars),
       lang: () => lang(),
       server: () => this.server.origin,
@@ -148,7 +157,7 @@ class Shell {
       ...s,
       server: s.server || this.server.origin,
       shell: {
-        panels: this.panels.list().map((x) => x.id),
+        panels: this.panels.list(this.main.panelOpen()).map((x) => x.id),
         panel: this.main.panelOpen(),
         fullscreen: this.main.fullscreen(),
         testServer: !this.server.isDefault,
@@ -165,7 +174,7 @@ class Shell {
       phase: s.phase,
       server: this.server.origin,
       testServer: !this.server.isDefault,
-      panels: this.panels.list().map((x) => ({ id: x.id, title: t(x.title), icon: x.icon })),
+      panels: this.panels.list(this.main.panelOpen()).map((x) => ({ id: x.id, title: t(x.title), icon: x.icon })),
       panel: this.main.panelOpen(),
       hotkeys: { quick: p.hotkeys.quick, pause: p.hotkeys.pause, quickOk: this.hk.quick, pauseOk: this.hk.pause },
     };
@@ -255,6 +264,13 @@ class Shell {
   private composeToWeb(c: ComposeRequest): void {
     this.main.show();
     const wc = this.main.web?.webContents;
+    // Nhập nhanh mở đoạn chat mới, việc mà trang Levitate không làm được: về trang chính, trang tự lấy tin đang giữ.
+    const at = new URL(wc?.getURL() || "about:blank").pathname;
+    if (wc && c.send && c.chat !== this.view.chat && at.startsWith("/code")) {
+      this.composeQueue.push(c);
+      wc.loadURL(this.server.origin + "/").catch((e: unknown) => console.warn("[shell] về trang chính:", e));
+      return;
+    }
     // Trang chưa tải xong thì giữ lại; preload hỏi lại (desk:composePull) khi trang bắt đầu nghe.
     if (wc && this.main.loaded()) wc.send("desk:onCompose", c);
     else this.composeQueue.push(c);
@@ -481,7 +497,12 @@ class Shell {
       if (!isObj(p)) return;
       const chat = typeof p.chat === "string" && CHAT_KEY.test(p.chat) ? p.chat : null;
       if (chat !== this.view.chat && this.main.approvalVisible()) this.main.hideApprovalSheet();
-      this.view = { chat };
+      if (chat !== this.view.chat) {
+        this.view = { chat };
+        // Khung Terminal, Tệp, Thay đổi đi theo đoạn chat (phiên) đang mở ở trang.
+        for (const v of PANEL_VIEWS) ipc.send(v, "panel:view", { chat });
+        this.agent.view(chat);
+      }
       if ((p.lang === "vi" || p.lang === "en") && !this.prefs.get().lang) setLang(p.lang);
       // Giao diện có một chủ: Cài đặt → Chung khi người dùng chọn Sáng / Tối ở đó, còn lại theo trang web.
       if (p.theme === "light" || p.theme === "dark" || p.theme === "system") {
@@ -489,6 +510,8 @@ class Shell {
         if (this.prefs.get().theme === "system") nativeTheme.themeSource = p.theme;
       }
     });
+    // Khung vừa mở lần đầu chưa nghe được sự kiện ở trên: tự hỏi đang ở đoạn chat nào.
+    ipc.handle("panel:view", PANEL_VIEWS, () => this.view);
     ipc.handleDefault("desk:pickFiles", W, (p) => pickFiles(this.main.win, { images: isObj(p) && p.images === true }));
     ipc.handleDefault("desk:addFolder", W, (p) => this.grantFolder(chatOf(p)));
     ipc.handleDefault("desk:folders", W, (p) => this.agent.grants.list(chatOf(p)));
@@ -522,14 +545,15 @@ class Shell {
       return this.mcpcu.setPlugin(chatOf(p), p.id, p.on);
     });
     ipc.handleDefault("desk:capture", W, () => this.mcpcu.capture());
-    // Thanh công cụ khung của trang chỉ xin mở / đóng một khung đã đăng ký; id kiểm ở đây, khung chưa có thì bỏ qua.
+    // Thanh công cụ khung của trang chỉ xin mở / đóng khung app đang báo là có (status); id lạ hay khung đang ẩn vì
+    // không hợp đoạn chat (Xcode khi thư mục không có dự án) thì bỏ qua.
     // Đóng chỉ khung chính trang đã mở (webasks.ts): trang không giấu được khung người dùng tự mở để theo dõi.
     ipc.handleDefault("desk:openPanel", W, (p) => {
       const id = isObj(p) ? p.id : null;
-      if (!isPanelId(id) || !this.panels.get(id)) return;
+      if (!isPanelId(id) || !this.panels.list(this.main.panelOpen()).some((x) => x.id === id)) return;
       const act = this.webPanels.decide(id, isObj(p) && p.toggle === true, this.main.panelOpen());
       if (act === "hide") this.main.hidePanel(id);
-      else if (act === "show" && this.main.showPanel(id)) this.webPanels.openedByWeb(id);
+      else if (act === "show" && this.main.showPanel(id, this.view)) this.webPanels.openedByWeb(id);
     });
     ipc.handleDefault("desk:showApprovals", W, () => this.webShowApprovals());
     // Trang web tạm dừng được ngay; tiếp tục phải qua hộp thoại gốc (askResume).
@@ -641,6 +665,9 @@ if (refused) {
       });
     });
   }
+  // Model xem và thử trang của dự án trong lúc người dùng làm việc ở cửa sổ khác: cửa sổ bị che vẫn phải vẽ, nếu không
+  // macOS cho Chromium ngừng vẽ và ảnh chụp trang thành trống.
+  app.commandLine.appendSwitch("disable-backgrounding-occluded-windows");
   const pendingLinks: string[] = [];
   app.on("open-url", (e, url) => {
     e.preventDefault();
@@ -664,6 +691,8 @@ if (refused) {
   });
   app.whenReady().then(async () => {
     const prefs = new PrefStore(app.getPath("userData"));
+    setLang(prefs.get().lang ?? pickLang(app.getPreferredSystemLanguages()));
+    if (await offerMove()) return;
     shell = new Shell(prefs, await resolveServer(prefs));
     shell.start();
     for (const l of pendingLinks.splice(0)) void shell.links.dispatch(l);

@@ -41,6 +41,15 @@
 }
 .dl-req {margin:14px 0 0;font-size:var(--fs-label);color:var(--text-3)
 }
+.dl-main,.dl-alt {text-decoration:none
+}
+.dl-steps {margin:22px 0 0;padding:18px 0 0;border-top:.5px solid var(--border);list-style:none;counter-reset:dl-step;
+  display:flex;flex-direction:column;gap:9px;font-size:var(--fs-3);color:var(--text-2);max-width:520px
+}
+.dl-steps li {counter-increment:dl-step;display:flex;gap:12px
+}
+.dl-steps li::before {content:counter(dl-step);min-width:1ch;color:var(--text-3);font-variant-numeric:tabular-nums
+}
 .dl-stage {position:relative;aspect-ratio:1.18;border-radius:28px;overflow:hidden;display:grid;place-items:center;
   background:radial-gradient(110% 90% at 12% 8%,rgba(255,255,255,.16) 0%,rgba(255,255,255,0) 55%),radial-gradient(90%
     80% at 96% 100%,rgba(128,128,128,.22) 0%,rgba(128,128,128,0) 60%),linear-gradient(145deg,#2B2B2B,#161616 55%,

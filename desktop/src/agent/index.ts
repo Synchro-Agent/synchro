@@ -19,10 +19,16 @@ import type { CardView } from "./approvals";
 import type { Http, WsLike } from "./channel";
 import { Core, deviceName } from "./core";
 import { loginEnv } from "./loginenv";
+import { FilePanel, registerFilePanel } from "./fs/filepanel";
 import { screenLockedNow } from "./screenlock";
 import { bridgeEn } from "../i18n/bridge";
+import { registerCodeChannels } from "../code/channels";
+import { registerPreview } from "../preview";
+import { makeXcode, registerXcode } from "../xcode";
+import { isChatId, isCodeKey, isDraftKey } from "../chatkeys";
 import type { Mode } from "./policy";
 import type { Transport } from "./shell/ptyclient";
+import { openSsh, sshHosts, sshTarget } from "./shell/ssh";
 
 export { localGesture, pickedPath, trustMinters } from "./brands";
 
@@ -230,6 +236,11 @@ export function createAgent(h: ShellHooks): AgentExtra {
   });
 
   registerChannels(h, core);
+  registerFolderChannels(h, core);
+  registerCodeChannels(h, core);
+  const xcode = makeXcode(core, app.getPath("userData"), installScripts());
+  const viewXcode = registerXcode(h, core, xcode);
+  const preview = registerPreview(h, core);
   registerPanels(h);
 
   const policyView = () => ({
@@ -293,11 +304,20 @@ export function createAgent(h: ShellHooks): AgentExtra {
     resume: (g) => {
       core.pause.resume(g);
     },
+    view: (chat) => {
+      core.code.follow(chat);
+      viewXcode(chat);
+      preview.view(chat);
+    },
     tools: core.registry,
     grants: core.grants,
     loginEnv: () => loginEnv(),
     haltSignal: () => core.pause.signal(),
-    shutdown: () => core.shutdown(),
+    shutdown: async () => {
+      preview.close();
+      await xcode.sims.stopAll({ drivers: true });
+      await core.shutdown();
+    },
   };
   return handle;
 }
@@ -318,10 +338,71 @@ function registerPanels(h: ShellHooks) {
     url: "app://local/panels/files/index.html",
     order: 20,
   });
+  h.panels.register({
+    id: "diff",
+    title: tr("Thay đổi"),
+    icon: "diff",
+    url: "app://local/panels/diff/index.html",
+    order: 15,
+  });
 }
 
 const str = (v: unknown, n = 200) => (typeof v === "string" ? v.slice(0, n) : "");
 const obj = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
+
+/**
+ * Thư mục kết nối với đoạn chat (trang web): quét lại trước mỗi lượt, mở trong Finder, cho thấy tệp bí mật. Chỉ trên
+ * thư mục đã cấp cho đúng đoạn chat đó; bật tệp bí mật là nới quyền nên phải qua hộp gốc mà trang không bấm thay được.
+ */
+function registerFolderChannels(h: ShellHooks, core: Core) {
+  const tr = (s: string) => (h.lang() === "en" ? bridgeEn(s) : s);
+  const chatKey = (p: unknown) => {
+    const c = str(obj(p).chat, 80);
+    if (!isDraftKey(c) && !isChatId(c) && !isCodeKey(c)) throw new Error("Mã đoạn chat không hợp lệ");
+    return c;
+  };
+  h.ipc.handle("desk:folders.scan", ["web"], (p) => core.scanFolders(chatKey(p)));
+  h.ipc.handle("desk:folders.reveal", ["web"], async (p) => {
+    const g = core.grants.find(chatKey(p), str(obj(p).id, 40));
+    if (!g) return;
+    // openPath trên một gói (.app, thư mục macOS coi là tệp) là chạy nó: chỉ mở thẳng thư mục thường, còn lại thì
+    // chỉ cho thấy trong Finder.
+    const plain = await fs.promises.stat(g.root).then((s) => s.isDirectory(), (e: NodeJS.ErrnoException) => {
+      console.warn("[agent] thư mục không còn:", g.root, e.code);
+      return false;
+    });
+    if (!plain || /\.(?:app|bundle|framework|plugin|kext|pkg|mpkg|prefPane|appex|workflow)$/i.test(g.root)) {
+      shell.showItemInFolder(g.root);
+      return;
+    }
+    const err = await shell.openPath(g.root);
+    if (err) console.warn("[agent] không mở được thư mục trong Finder:", err);
+  });
+  h.ipc.handle("desk:folders.secrets", ["web"], async (p) => {
+    const chat = chatKey(p);
+    const id = str(obj(p).id, 40);
+    const on = obj(p).on === true;
+    const g = core.grants.find(chat, id);
+    if (!g) return false;
+    if (on && !g.secrets) {
+      const win = h.mainWindow();
+      const o = {
+        type: "warning" as const,
+        buttons: [tr("Hủy"), tr("Cho phép")],
+        defaultId: 0,
+        cancelId: 0,
+        message: tr("Cho Synchro thấy tệp bí mật trong {name}?").replace("{name}", g.name),
+        detail: tr(
+          "Tệp .env, khóa riêng và tín chỉ trong thư mục này sẽ có trong danh sách tệp của đoạn chat. Mỗi lần đọc "
+            + "một tệp như vậy, máy vẫn hỏi bạn trước.",
+        ),
+      };
+      const r = win ? await dialog.showMessageBox(win, o) : await dialog.showMessageBox(o);
+      if (r.response !== 1) return false;
+    }
+    return core.grants.setSecrets(chat, id, on);
+  });
+}
 
 function registerChannels(h: ShellHooks, core: Core) {
   const tr = (s: string) => (h.lang() === "en" ? bridgeEn(s) : s);
@@ -356,9 +437,17 @@ function registerChannels(h: ShellHooks, core: Core) {
   });
   h.ipc.handle("terminal:tabs", ["terminal"], () => pty().call({ op: "tabs" }));
   h.ipc.handle("terminal:open", ["terminal"], async (p) => {
-    const cwd = str(obj(p).cwd, 1000) || os.homedir();
+    // Tab mới mở ngay trong thư mục của đoạn chat (phiên) đang mở; chưa có thư mục thì thư mục nhà như Terminal.
+    const cwd = core.grants.views(str(obj(p).chat, 80))[0]?.root ?? os.homedir();
     return pty().open({ cwd, title: tr("Terminal"), chat: null, env: await core.env(), scripts: installScripts() });
   });
+  h.ipc.handle("terminal:hosts", ["terminal"], () => sshHosts());
+  h.ipc.handle("terminal:ssh", ["terminal"], async (p) => {
+    const t = sshTarget(str(obj(p).target, 200));
+    if (!t) throw new Error(tr("Địa chỉ không hợp lệ. Ví dụ: ten@may-chu.com:22"));
+    return openSsh(pty(), { cwd: os.homedir(), env: await core.env(), scripts: installScripts() }, t);
+  });
+  h.ipc.handle("terminal:folder", ["terminal"], (p) => core.grants.views(str(obj(p).chat, 80))[0]?.root ?? null);
   h.ipc.handle("terminal:input", ["terminal"], (p) =>
     pty().call({ op: "input", tab: str(obj(p).tab, 20), data: str(obj(p).data, 100_000) }),
   );
@@ -369,40 +458,14 @@ function registerChannels(h: ShellHooks, core: Core) {
   h.ipc.handle("terminal:scrollback", ["terminal"], (p) => pty().call({ op: "scrollback", tab: str(obj(p).tab, 20) }));
   h.ipc.handle("terminal:close", ["terminal"], (p) => pty().call({ op: "close", tab: str(obj(p).tab, 20) }));
 
-  // Khung Tệp: thư mục đã cấp và thư mục nháp, mở bằng app, hiện trong Finder, hoàn tác từ bản sao, gỡ quyền.
-  const allowed = (p: string, chat: string) => {
-    const roots = [...core.grants.views(chat).map((g) => g.root), core.draftDir(chat || null)];
-    const real = (() => {
-      try {
-        return fs.realpathSync.native(p);
-      } catch (e) {
-        console.error("[agent] khung Tệp:", (e as Error).message);
-        return "";
-      }
-    })();
-    return !!real && roots.some((r) => real === r || real.startsWith(r + path.sep)) ? real : "";
-  };
+  // Khung Tệp: thư mục đã cấp và thư mục nháp, sửa tệp, hoàn tác từ bản sao, gỡ quyền.
+  const files = new FilePanel({ backups: core.backups, deny: core.deny, trash: (p) => shell.trashItem(p),
+    roots: (chat) => [...core.grants.views(chat).map((g) => ({ root: g.root, mode: g.mode })),
+      { root: core.draftDir(chat || null), mode: "rw" }] });
+  registerFilePanel(h.ipc, files, { open: (p) => shell.openPath(p), reveal: (p) => shell.showItemInFolder(p) });
   h.ipc.handle("files:roots", ["files"], (p) => {
     const chat = str(obj(p).chat, 80);
     return { grants: core.grants.views(chat), draft: core.draftDir(chat || null) };
-  });
-  h.ipc.handle("files:list", ["files"], async (p) => {
-    const o = obj(p);
-    const dir = allowed(str(o.path, 4000), str(o.chat, 80));
-    if (!dir) return [];
-    const ents = await fs.promises.readdir(dir, { withFileTypes: true });
-    return ents
-      .filter((e) => !e.name.startsWith("."))
-      .slice(0, 2000)
-      .map((e) => ({ name: e.name, dir: e.isDirectory(), path: path.join(dir, e.name) }));
-  });
-  h.ipc.handle("files:open", ["files"], (p) => {
-    const f = allowed(str(obj(p).path, 4000), str(obj(p).chat, 80));
-    return f ? shell.openPath(f) : "";
-  });
-  h.ipc.handle("files:reveal", ["files"], (p) => {
-    const f = allowed(str(obj(p).path, 4000), str(obj(p).chat, 80));
-    if (f) shell.showItemInFolder(f);
   });
   h.ipc.handle("files:backups", ["files"], () => core.backups.list(100));
   h.ipc.handle("files:restore", ["files"], (p) => core.backups.restore(str(obj(p).id, 40)));

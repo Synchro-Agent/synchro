@@ -214,7 +214,12 @@ const CSS = `
 
 export function mount(title: string): HTMLElement {
   document.title = title;
-  document.documentElement.lang = lang();
+  const born = lang();
+  document.documentElement.lang = born;
+  // Trang dịch chữ một lần lúc vẽ: đổi ngôn ngữ thì tải lại với ngôn ngữ mới.
+  window.synchroLocal?.on("shell:look", (l) => {
+    if ((l === "vi" || l === "en") && l !== born) location.search = `?lang=${l}`;
+  });
   const style = document.createElement("style");
   style.textContent = CSS;
   document.head.append(style);

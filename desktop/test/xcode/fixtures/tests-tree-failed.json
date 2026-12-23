@@ -1,0 +1,114 @@
+{
+  "devices" : [
+    {
+      "architecture" : "arm64",
+      "deviceId" : "31C01942-5E44-4B9E-BB6D-40DFBF4BDA96",
+      "deviceName" : "iPhone 18 Pro",
+      "modelName" : "iPhone 18 Pro",
+      "osBuildNumber" : "24C5049d",
+      "osVersion" : "27.3",
+      "platform" : "iOS Simulator"
+    }
+  ],
+  "testNodes" : [
+    {
+      "children" : [
+        {
+          "children" : [
+            {
+              "children" : [
+                {
+                  "duration" : "1m 35s",
+                  "durationInSeconds" : 95.81521999835968,
+                  "name" : "test08ApprovalAndImages()",
+                  "nodeIdentifier" : "SynchroTour/test08ApprovalAndImages()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Synchro/SynchroUITests/SynchroTour/test08ApprovalAndImages",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "children" : [
+                    {
+                      "name" : "XCTAssertTrue failed",
+                      "nodeType" : "Failure Message",
+                      "sourceLocation" : {
+                        "filePath" : "/Users/me/du-an/SynchroUITests/SynchroTour.swift",
+                        "lineNumber" : 630
+                      }
+                    }
+                  ],
+                  "duration" : "51s",
+                  "durationInSeconds" : 51.065508008003235,
+                  "name" : "test09List()",
+                  "nodeIdentifier" : "SynchroTour/test09List()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Synchro/SynchroUITests/SynchroTour/test09List",
+                  "nodeType" : "Test Case",
+                  "result" : "Failed"
+                },
+                {
+                  "children" : [
+                    {
+                      "name" : "This method can lead to UI unresponsiveness if called on the main thread. Consider using the asynchronous activate/deactivate API instead for calls from the main thread.",
+                      "nodeType" : "Runtime Warning"
+                    }
+                  ],
+                  "duration" : "1m 50s",
+                  "durationInSeconds" : 110.04629600048065,
+                  "name" : "test10Speech()",
+                  "nodeIdentifier" : "SynchroTour/test10Speech()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Synchro/SynchroUITests/SynchroTour/test10Speech",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "1m 48s",
+                  "durationInSeconds" : 108.35620403289795,
+                  "name" : "test11Autopilot()",
+                  "nodeIdentifier" : "SynchroTour/test11Autopilot()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Synchro/SynchroUITests/SynchroTour/test11Autopilot",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "53s",
+                  "durationInSeconds" : 53.979095101356506,
+                  "name" : "test12Settings()",
+                  "nodeIdentifier" : "SynchroTour/test12Settings()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Synchro/SynchroUITests/SynchroTour/test12Settings",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "21s",
+                  "durationInSeconds" : 21.486882090568542,
+                  "name" : "test13UpdateRequired()",
+                  "nodeIdentifier" : "SynchroTour/test13UpdateRequired()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Synchro/SynchroUITests/SynchroTour/test13UpdateRequired",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                }
+              ],
+              "name" : "SynchroTour",
+              "nodeIdentifierURL" : "test://com.apple.xcode/Synchro/SynchroUITests/SynchroTour",
+              "nodeType" : "Test Suite",
+              "result" : "Failed"
+            }
+          ],
+          "name" : "SynchroUITests",
+          "nodeIdentifierURL" : "test://com.apple.xcode/Synchro/SynchroUITests",
+          "nodeType" : "UI test bundle",
+          "result" : "Failed"
+        }
+      ],
+      "name" : "Synchro",
+      "nodeType" : "Test Plan",
+      "result" : "Failed"
+    }
+  ],
+  "testPlanConfigurations" : [
+    {
+      "configurationId" : "1",
+      "configurationName" : "Test Scheme Action"
+    }
+  ]
+}
