@@ -50,6 +50,11 @@ const THEMES = {
   light: { background: "#fcfcfa", foreground: "#1f1e1d", cursor: "#1f1e1d", selectionBackground: "#c9d9f7", black: "#1f1e1d", brightBlack: "#87867f", blue: "#2f6fd6", cyan: "#0f8a9a", green: "#2f8a3e", yellow: "#a26a00", red: "#c63c2f", magenta: "#9a3fb5", white: "#ebeae6" },
   dark: { background: "#141414", foreground: "#ecebe6", cursor: "#ecebe6", selectionBackground: "#35507a", black: "#141414", brightBlack: "#87867f", blue: "#6aa6ff", cyan: "#4cc7d6", green: "#6ccf7a", yellow: "#e6c45c", red: "#ff7a6b", magenta: "#d38cf0", white: "#ecebe6" },
 };
+// Nền trong suốt: terminal nằm trên nền của khung (bảng màu hay ảnh nền của Prism). Chữ dưới con trỏ vẫn cần màu đặc.
+const termTheme = () => {
+  const t = isDark() ? THEMES.dark : THEMES.light;
+  return { ...t, background: "#00000000", cursorAccent: t.background };
+};
 
 // Các terminal đang mở của trang, ở chỗ Obsidian Prism tìm thể hiện xterm của chủ nhà (window.__agXtermInstances,
 // vendor/custom-assets/terminal-font-sync.js): phông terminal chọn trong Prism đặt thẳng vào options.fontFamily của
@@ -72,7 +77,11 @@ function Term({ sid, kind, visible }: { sid: number; kind: "log" | "term"; visib
     (async () => {
       const [{ Terminal }, { FitAddon }] = await Promise.all([import("@xterm/xterm"), import("@xterm/addon-fit")]);
       if (disposed || !host.current) return;
-      const t = new Terminal({ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 12.5, lineHeight: 1.25, cursorBlink: kind === "term", disableStdin: kind === "log", scrollback: 8000, theme: isDark() ? THEMES.dark : THEMES.light, allowProposedApi: false });
+      const t = new Terminal({
+        fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 12.5, lineHeight: 1.25,
+        cursorBlink: kind === "term", disableStdin: kind === "log", scrollback: 8000, theme: termTheme(),
+        allowTransparency: true, allowProposedApi: false,
+      });
       term = t;
       const fit = new FitAddon();
       t.loadAddon(fit);
@@ -118,7 +127,7 @@ function Term({ sid, kind, visible }: { sid: number; kind: "log" | "term"; visib
       refit();
       connect();
     })();
-    const theme = new MutationObserver(() => { if (term) term.options.theme = isDark() ? THEMES.dark : THEMES.light; });
+    const theme = new MutationObserver(() => { if (term) term.options.theme = termTheme(); });
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     return () => {
       disposed = true; stopRetry(); theme.disconnect(); ro?.disconnect(); const s = ws; ws = null; s?.close();

@@ -228,16 +228,16 @@ export function MoreMenu(p: {
   );
 }
 
-/** Menu lệnh / và @ ngay trên ô soạn, chọn bằng ↑ ↓ rồi Tab hay ↵. */
+/** Bảng lệnh / ngay trên ô soạn, chọn bằng ↑ ↓ rồi Tab hay ↵: một danh sách phẳng rộng 390px không tiêu đề như bảng
+ *  lệnh của chủ nhà gốc (replica.css .ag-slash-popover). */
 export function SlashMenu({ anchor, items, at, onPick, onHover }: {
   anchor: RefObject<HTMLElement | null>; items: SlashItem[]; at: number; onPick: (cmd: string) => void;
   onHover: (i: number) => void;
 }) {
   return (
     <Popper anchor={anchor}>
-      <div id="cs-cmd" data-testid="slash-command-menu" role="listbox" className="cs-menu"
+      <div id="cs-cmd" data-testid="slash-command-menu" role="listbox" className="cs-menu cs-menu-slash"
         aria-label={tr("Lệnh nhanh")}>
-        <div className="cs-mgroup-h">{tr("Lệnh nhanh")}</div>
         {items.map((x, k) => (
           <div key={x.cmd} role="option" tabIndex={-1} aria-selected={k === at} data-highlighted={k === at || undefined}
             className="agy-overlay-item cs-mi" onMouseEnter={() => onHover(k)}

@@ -392,7 +392,8 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
                 <PlusMenu onFiles={(f, dir) => void a.onFiles(f, dir)} onUpload={() => setUpload(true)}
                   onErr={() => setErrOpen(true)} />
                 <div className="flex">
-                  <div className="flex"><ModelMenu model={model} setModel={setModel} say={say} sid={sid} /></div>
+                  <div className="flex"><ModelMenu model={model} setModel={setModel} say={say} sid={sid}
+                    over={card} /></div>
                 </div>
                 <ModeMenu mode={s.mode} setMode={s.setMode} say={say} over={card} />
                 <PermMenu mode={s.perm.mode} allow={s.perm.allow} setMode={s.setPermMode} resetAllow={s.resetAllow}
