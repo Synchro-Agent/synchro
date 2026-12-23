@@ -96,6 +96,20 @@ console.log("3. Sửa và bỏ tin");
   );
 }
 
+console.log("3b. Chạy lại một tin mà bên kia đã sửa đi");
+{
+  const there = chat([u(1), a(2), u(30), a(31)]);
+  const run = (at, done, o = {}) => chat([u(1), a(2), u(3), a(done, "lại", { dur: done - at, ...o })]);
+  const m = M.mergeChats(run(40, 50), there, base([1, 3]));
+  ok(line(m) === "u1 a2 u30 a31 u3 lại" && m.msgs[4].time === 40, "chạy lại sau lúc sửa: thành lượt mới, không mất", m);
+  const both = chat([u(1), a(2), u(30), a(31), ...run(40, 50).msgs.slice(2)]);
+  ok(line(M.mergeChats(both, there, base([1, 3]))) === "u1 a2 u30 a31 u3 lại",
+    "ở đây đã thấy bản sửa lúc đang chạy: cũng giữ");
+  ok(line(M.mergeChats(run(20, 50), there, base([1, 3]))) === "u1 a2 u30 a31",
+    "đang chạy từ trước lúc sửa: theo bản sửa");
+  ok(line(M.mergeChats(run(40, 50), chat([u(1), a(2)]), base([1, 3]))) === "u1 a2", "bên kia chỉ bỏ tin: theo bên kia");
+}
+
 console.log("4. Tin nhắn thêm giữa lượt, tóm tắt, phản biện, tên");
 {
   const st = (time, seq) => u(time, { text: "thêm", steer: true, seq });

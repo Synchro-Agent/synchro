@@ -31,13 +31,15 @@ export type DeskTurn = {
 /**
  * Công cụ desktop cho lượt này, hoặc null. origin: "desktop" khi lượt gửi từ chính cửa sổ desktop (phiên đăng nhập tạo
  * qua Synchro Desktop), "remote" từ thiết bị khác, "task" việc tự động. Lượt không do desktop gửi chỉ dùng máy đã bật
- * "Cho phép từ thiết bị khác" (máy tự báo, máy cũng tự kiểm lại).
+ * "Cho phép từ thiết bị khác" (máy tự báo, máy cũng tự kiểm lại). chrome(): lượt có công cụ browser_* và tiện ích
+ * Synchro đang dùng được, để hướng dẫn chỉ đúng công cụ cho việc trong Chrome; chỉ hỏi khi có máy Mac để dùng.
  */
 export async function desktopTurn(
   u: UserRow,
   body: { desktop?: unknown },
   conv: string | undefined,
   origin: CallOrigin,
+  chrome: () => Promise<boolean> = async () => false,
 ): Promise<DeskTurn | null> {
   if (!desktopAllowed(u)) return null;
   // Mã đoạn chat dựng thư mục nháp và khóa quyền trên máy Mac: mã lạ ("..", "/") không bao giờ được gửi đi.
@@ -54,12 +56,14 @@ export async function desktopTurn(
   const row = deviceRow(u.id, pick.id);
   if (!row || !callKeyFor(row)) return null;
   if (!!row.remote !== pick.remote) noteRemote(u.id, row.id, pick.remote);
-  const m = await relayManifest(u.id, row.id, conv ?? null, origin);
+  const [m, viaExt] = await Promise.all([relayManifest(u.id, row.id, conv ?? null, origin), chrome()]);
   if (!m) return null;
-  return fromManifest(u.id, row.id, row.name, origin, m);
+  return fromManifest(u.id, row.id, row.name, origin, m, viaExt);
 }
 
-function fromManifest(uid: string, device: string, name: string, origin: CallOrigin, m: DeskManifest): DeskTurn {
+function fromManifest(
+  uid: string, device: string, name: string, origin: CallOrigin, m: DeskManifest, chrome: boolean,
+): DeskTurn {
   const paused = m.state !== "online";
   const defs = paused ? [] : m.tools.slice(0, DESK_LIMITS.directTools);
   const tools = defs.map((t) => ({
@@ -73,6 +77,7 @@ function fromManifest(uid: string, device: string, name: string, origin: CallOri
     draft: m.draft,
     paused,
     origin,
+    chrome,
     folders: m.folders.map((f) => ({ name: f.name, path: f.path, mode: f.mode })),
     tools: defs.map((t) => t.name),
   });

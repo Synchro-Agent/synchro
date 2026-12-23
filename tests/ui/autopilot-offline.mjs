@@ -8,6 +8,7 @@
 // - Kết quả của hành động đã duyệt không có nút "Chạy lại" (nút đó chạy cả việc mẹ); kết quả thường thì có.
 // - Cho phép một công cụ mà công cụ lỗi: thông báo nói lỗi, không nói "Đã cho phép" trống không.
 // - Đăng nhập Composio bị từ chối: thẻ Composio ghi lý do khi mở lại trang.
+// - Việc chạy lỗi: dòng kín ghi lý do kèm nút "Chạy lại"; mở ra thì mỗi thứ chỉ hiện một lần, ở phần mở ra.
 // Chạy tay: node tests/ui/autopilot-offline.mjs   SHOTS=<thư mục>: giữ ảnh.
 import fs from "node:fs";
 import http from "node:http";
@@ -267,6 +268,74 @@ part("6. Thẻ Composio sau khi từ chối cấp quyền", async () => {
   ok(await t.until(`${card}.innerText.includes(${s(DENIED)})`, 5000), "thẻ ghi lý do chưa liên kết được",
     await t.ev(`${card}?.innerText ?? ""`));
   await t.shot("7-composio");
+});
+
+part("7. Việc chạy lỗi: lý do và nút Chạy lại chỉ hiện một lần", async () => {
+  // [mã việc, tên, lỗi máy chủ ghi lại, câu đầu của lý do tiếng Việt].
+  const errs = [
+    ["mang", "Bản tin AI", "fetch failed", "Mất kết nối tới model."],
+    ["quota", "Giá cổ phiếu", "Gói Claude của bạn đã hết hạn mức. Hạn mức hồi lúc 14:00.",
+      "Gói Claude của bạn đã hết hạn mức."],
+    ["trong", "Việc không ghi lý do", "", "Lần chạy này không hoàn thành nhưng không ghi lại lý do."],
+  ];
+  for (const [k, title, error] of errs) {
+    tasks.push(task(`t-${k}`, title));
+    items.push(item(`r-${k}`, title, { task: `t-${k}`, status: "error", text: "", error }));
+  }
+  items.push(item("r-cu", "Kết quả năm ngoái", { task: "t-mang", status: "expired", text: "" }));
+  const count = (el, x) => t.ev(`(${el}).innerText.split(${s(x)}).length - 1`);
+  const again = (el, x) => t.ev(`[...(${el}).querySelectorAll("button")]
+    .filter((b) => b.innerText.trim() === ${s(x)} && b.getBoundingClientRect().width > 0).length`);
+  for (const [lang, btn, theme] of [["vi", "Chạy lại", "light"], ["en", "Run again", "dark"]]) {
+    await t.ev(`localStorage.setItem("p:uilang", ${s(s(lang))}); 1`);
+    await load("ap");
+    await t.theme(theme);
+    for (const [k, title, , vi] of errs) {
+      const row = byText(".tk-item", title);
+      await t.until(`!!${row}?.querySelector(".tk-rerun")`, 8000);
+      const line = (await t.ev(`${row}.querySelector(".tk-why").innerText`)).replace(/^[^:]+: /, "");
+      if (lang === "vi") ok(line === vi, `${k}: dòng kín ghi đúng lý do`, line);
+      ok((await count(row, line)) === 1 && (await again(row, btn)) === 1 && (lang === "vi" || !/[ăâđêôơư]/i.test(line)),
+        `${lang}, ${k}: dòng kín ghi lý do và có một nút ${btn}`, await t.ev(`${row}.innerText`));
+      await click(`${row}?.querySelector(".tk-row")`, title);
+      await t.until(`!!${row}?.querySelector(".tk-err")`, 5000);
+      ok((await count(row, line)) === 1 && (await again(row, btn)) === 1,
+        `${lang}, ${k}: mở ra vẫn chỉ một câu lý do, một nút ${btn}`, await t.ev(`${row}.innerText`));
+      await t.shot(`8-loi-${lang}-${k}`);
+      if (k === "trong") continue;
+      await click(`${row}?.querySelector(".tk-row")`, title);
+      ok(await t.until(`!!${row}?.querySelector(".tk-line .tk-rerun")`, 3000), `${lang}, ${k}: đóng lại thì như cũ`);
+    }
+  }
+  const last = byText(".tk-item", errs[2][1]);
+  const bulk = `document.querySelector(".tk-tabs .bk-btn, .tk-tabs [aria-pressed]")`;
+  if (await t.ev(`!!${bulk}`)) {
+    await click(bulk, "chọn nhiều");
+    ok(await t.until(`/: ./.test(${last}?.querySelector(".tk-why")?.innerText ?? "")`, 3000),
+      "chọn hàng loạt đóng phần mở ra: dòng ghi lại lý do", await t.ev(`${last}?.innerText`));
+  } else ok(false, "không thấy nút chọn nhiều");
+  await t.ev(`localStorage.setItem("p:uilang", '"vi"'); 1`);
+
+  await t.size(390, 844, false);
+  await load("ap");
+  await t.theme("light");
+  const row = byText(".tk-item", errs[0][1]);
+  await t.until(`!!${row}?.querySelector(".tk-rerun")`, 8000);
+  const m = await t.ev(`(() => { const r = ${row}, b = r.querySelector(".tk-rerun"), q = b.getBoundingClientRect(),
+    x = r.getBoundingClientRect(); return { label: getComputedStyle(b.querySelector("span")).display, w: q.width,
+    inside: q.right <= x.right && q.left >= x.left, nested: !!r.querySelector(".tk-row button"),
+    wide: document.documentElement.scrollWidth > innerWidth }; })()`);
+  ok(m.label === "none" && m.inside && !m.nested && !m.wide, "điện thoại: nút Chạy lại chỉ còn biểu tượng, không tràn", m);
+  await click(`${row}?.querySelector(".tk-row")`, errs[0][1]);
+  await t.until(`!!${row}?.querySelector(".tk-err")`, 5000);
+  ok((await count(row, errs[0][3])) === 1 && (await again(row, "Chạy lại")) === 1, "điện thoại: mở ra cũng chỉ một lần",
+    await t.ev(`${row}.innerText`));
+  await t.shot("9-loi-390");
+  const old = byText(".tk-item", "Kết quả năm ngoái");
+  await click(`${old}?.querySelector(".tk-row")`, "kết quả quá cũ");
+  await t.until(`!!${old}?.querySelector(".tk-body .tk-note")`, 5000);
+  ok(await t.ev(`!${old}.querySelector(".tk-why, .tk-err, .tk-rerun")`), "kết quả quá cũ: không phải lỗi, không chữ đỏ");
+  await t.size(1280, 900, false);
 });
 
 try {

@@ -1,0 +1,5 @@
+[
+  { "table": "browser_devices", "column": "surface", "def": "TEXT" },
+  { "table": "browser_devices", "column": "install", "def": "TEXT" },
+  { "table": "browser_pair_codes", "column": "surface", "def": "TEXT" }
+]

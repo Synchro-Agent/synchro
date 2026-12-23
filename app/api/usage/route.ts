@@ -5,7 +5,7 @@ import { nextAutoModel } from "../../../server/ai/anymodel";
 import { vendorOf } from "../../../server/router";
 import { AGY_GROUPS, apiPct, planPct, type NextSource, type WinLite } from "../../../shared/usagenext";
 import { ALL } from "../../../shared/catalog";
-import { catalog, mainModels } from "../../../server/providers";
+import { catalog, shownModels } from "../../../server/providers";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ export const GET = handle(async (req: Request) => {
   const { user } = requireUser(req);
   const q = new URL(req.url).searchParams, p = q.get("provider"), fresh = q.get("fresh") === "1", idle = q.get("idle") === "1";
   if (q.get("all") === "1") {
-    const main = mainModels();
+    const main = shownModels();
     const api = (await catalog()).map((x) => ({ ...x, models: main.includes(ALL) ? x.models : x.models.filter((m) => main.includes(m.key)) })).filter((x) => x.models.length);
     const merged = await mergedProviders(user, api).catch(() => api);
     const vendors = await Promise.all(VENDORS.map(async ([vendor, cli]) => {

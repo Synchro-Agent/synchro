@@ -13,6 +13,7 @@ import { Mark } from "./brand";
 import { AskText } from "./modals";
 import { gitOp, isLocalUrl, useCodeUi, wsOp, type GitState, type PrInfo, type WsStatus } from "./wsclient";
 import { Spinner } from "./spinner";
+import { toastBelow } from "./toastplace";
 import { createScreenView, type ScreenState, type ScreenView } from "./screenview";
 
 const Monaco = dynamic(() => import("@monaco-editor/react"), { ssr: false, loading: () => <div className="cv-ed-load">Đang tải Monaco…</div> });
@@ -383,7 +384,7 @@ export function BrowserPane({
           <input ref={htmlIn} type="file" accept=".html,.htm,text/html" hidden onChange={(e) => { openHtml(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
       </div>
-      <form className="bp-bar" onSubmit={(e) => { e.preventDefault(); go(addr); }}>
+      <form className="bp-bar" ref={toastBelow} onSubmit={(e) => { e.preventDefault(); go(addr); }}>
         <button type="button" className="icon-btn" onClick={() => send({ t: "back" })} aria-label="Quay lại"><I.Back size={15} /></button>
         <button type="button" className="icon-btn" onClick={() => send({ t: "forward" })} aria-label="Tiến tới"><span style={{ display: "inline-flex", transform: "scaleX(-1)" }}><I.Back size={15} /></span></button>
         <button type="button" className="icon-btn" onClick={() => send({ t: "reload" })} aria-label="Tải lại">{loading

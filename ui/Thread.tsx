@@ -29,6 +29,7 @@ import {
 } from "../shared/artifacts";
 import { ArtPanelSkeleton, ThreadSkeleton } from "./skeleton";
 import { resolveArt, type ArtVersion } from "../shared/vfs";
+import { gapSay } from "../shared/gap";
 import { criticKey, type Finding } from "../shared/critic";
 import { ArtifactCard, OutputFiles } from "./artifactcard";
 import type { Product } from "./filepreview";
@@ -323,7 +324,7 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
           const v = pos?.v ?? 0;
           const active = c.artOpen && c.artIdent === sg.art.ident && c.artIndex === v;
           const full = arts.map.get(sg.art.ident)?.[v];
-          return <ArtifactCard key={k} art={full ?? sg.art} version={v + 1} total={total} active={active} fix={full?.fix} onRedo={last && !busy ? () => cx.current!.send(`${tr("Bản sửa")} “${full?.title ?? sg.art.ident}” ${tr("không áp được. Hãy viết lại toàn bộ artifact này (không dùng mode=\"patch\"), giữ các thay đổi tôi vừa yêu cầu.")}`) : undefined} onOpen={() => cx.current!.openArt({ chat: chatId, ident: sg.art.ident, v, follow: false })} />;
+          return <ArtifactCard key={k} live={!m.done} art={full ?? sg.art} version={v + 1} total={total} active={active} fix={full?.fix} onRedo={last && !busy ? () => cx.current!.send(`${tr("Bản sửa")} “${full?.title ?? sg.art.ident}” ${tr("không áp được. Hãy viết lại toàn bộ artifact này (không dùng mode=\"patch\"), giữ các thay đổi tôi vừa yêu cầu.")}`) : undefined} onOpen={() => cx.current!.openArt({ chat: chatId, ident: sg.art.ident, v, follow: false })} />;
         })()) : <Markdown text={hasArtifacts(m.text) ? artifactsAsCode(m.text) : m.text} say={say} viz={inl}
           live={m.done && last && !busy} streaming={!m.done} />) : null}
         {m.failed ? <ErrCard raw={m.err} sw={swap} onRetry={last && !busy ? () => cx.current!.retry() : undefined}
@@ -339,10 +340,11 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
         {m.done && m.stopped && <div className="msg-stopped"><I.Stop size={11} />{tr("Đã dừng · giữ lại phần đã viết")}</div>}
         {m.done && !m.failed && (m.pjApplied || m.insApplied) ? <div className="msg-applied">{m.pjApplied && <span className="skill-chip"><I.Folder size={13} />{tr("Đã áp dụng ngữ cảnh dự án")}</span>}{m.insApplied && <span className="skill-chip"><I.User size={13} />{tr("Đã áp dụng hướng dẫn cá nhân")}</span>}</div> : null}
         {m.done && m.webs?.length ? <SourceChips webs={m.webs} id={citeId} /> : null}
-        {m.done && m.notice && ((m.notice.text && !m.failed) || m.notice.work || m.notice.at || m.notice.tried?.length
+        {m.done && m.notice && ((m.notice.text && !m.failed) || m.notice.gap || m.notice.work || m.notice.at || m.notice.tried?.length
           || (m.notice.switchTo && !m.failed)) ? (
           <div className="msg-notice" role="status">
             {m.notice.text && !m.failed && <p>{tr(m.notice.text)}</p>}
+            {m.notice.gap && gapSay(m.notice.gap).map(({ key, vars }) => <p key={key} data-notr>{tf(key, vars)}</p>)}
             {m.notice.work && <p>{tr("Model đã làm một phần việc nên Synchro không tự chạy lại, để tránh làm hai lần.")}</p>}
             {m.notice.at && m.notice.at > Date.now() ? <p data-notr>{resetAt(m.notice.at, getLang())}</p> : null}
             {m.notice.tried?.length ? <p data-notr>{tf("Đã thử: {list}", { list: m.notice.tried.join(", ") })}</p> : null}
@@ -591,7 +593,7 @@ export const ChatThread = memo(function ChatThread({ busy, copied, speaking, mod
         <ArtifactPanel versions={artVersions} index={artIndex} setIndex={(v) => setArtSel({ chat: chat.id, ident: artSel!.ident, v, follow: false })} ai={caps.ai} onClose={closeArt}
           expanded={artFull} setExpanded={setArtFull} say={say} switcher={<ProductSwitcher items={products} active={activeProduct} />}
           conv={chat.inc ? undefined : String(chat.id)} extra={(a) => (!chat.inc && PUBLISHABLE.has(a.type) ? <PublishButton conv={String(chat.id)} art={a} say={say} /> : null)}
-          onAsk={busy ? undefined : (text) => x().send(text)}
+          onAsk={(text) => x().send(text)} busy={busy}
           criticOf={(a) => chat.critic?.[criticKey(a.ident, a.content)]} onCritic={chat.inc ? undefined : (a) => x().runCritic(chat.id, a)}
           onApplyFix={busy || chat.inc ? undefined : (a, f) => x().applyFix(chat.id, a, f)}
           onRestyle={busy || chat.inc ? undefined : (a, preset) => { x().restyle(chat.id, a, preset).catch(() => {}); }}

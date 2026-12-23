@@ -22,18 +22,19 @@ export function ArtIcon({ type, size = 18 }: { type: ArtType; size?: number }) {
 }
 
 // ---------------------------------------------------------------- thẻ trong tin nhắn
+// live: câu trả lời còn đang viết. Đã xong mà artifact chưa đóng (bị cắt, bấm Dừng) thì nói chưa xong, không quay mãi.
 // fix: phiên bản là bản sửa (SEARCH/REPLACE) — số chỗ đã sửa, hoặc các chỗ không khớp (onRedo: nhờ model viết lại toàn bộ).
-export function ArtifactCard({ art, version, total, active, onOpen, fix, onRedo }: { art: ArtBlock; version: number; total: number; active: boolean; onOpen: () => void; fix?: { applied: number; failed: string[] }; onRedo?: () => void }) {
+export function ArtifactCard({ art, version, total, active, onOpen, fix, onRedo, live }: { live: boolean; art: ArtBlock; version: number; total: number; active: boolean; onOpen: () => void; fix?: { applied: number; failed: string[] }; onRedo?: () => void }) {
   const bad = !!fix?.failed.length && art.complete;
   return (
     <div className="art-card-wrap">
-      <button className={`art-card ${active ? "on" : ""} ${art.complete ? "" : "busy"} ${bad ? "warn" : ""}`}
+      <button className={`art-card ${active ? "on" : ""} ${art.complete || !live ? "" : "busy"} ${bad ? "warn" : ""}`}
         onClick={onOpen}>
-        <span className="art-card-ic"><ArtIcon type={art.type} size={20} />{!art.complete
+        <span className="art-card-ic"><ArtIcon type={art.type} size={20} />{!art.complete && live
           && <Spinner className="art-spin sm" />}</span>
         <span className="art-card-txt">
           <b>{art.title}</b>
-          <span>{tr(!art.complete ? (fix ? "Đang sửa…" : "Đang tạo…") : artKindLabel(art))}
+          <span>{tr(art.complete ? artKindLabel(art) : !live ? "Chưa viết xong" : fix ? "Đang sửa…" : "Đang tạo…")}
             {total > 1 && <> · {tr("Phiên bản")} {version}</>}
             {fix && art.complete && !bad && <> · {tr("Đã sửa")} {fix.applied} {tr("chỗ")}</>}
             {art.complete && !bad && <> · <em>{tr(active ? "Đang mở" : "Nhấn để mở")}</em></>}

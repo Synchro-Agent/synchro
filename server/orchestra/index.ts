@@ -7,9 +7,9 @@ import "server-only";
 import type { UserRow } from "../authstore";
 import { permsOf } from "../authstore";
 import { clampEffort, effortCap, splitKey } from "../../shared/catalog";
-import { codeOnly, isFrontier } from "../../shared/modelrules";
+import { codeOnly, orchestratorOnly } from "../../shared/modelrules";
 import { vendorOf } from "../../shared/vendor";
-import { billsCredit, tierOf, type RouteInput } from "../router";
+import { billsCredit, type RouteInput } from "../router";
 import { resolveModel } from "../providers";
 import { chatOnce } from "../llmcall";
 import { overLimit, priceOf, usageScope } from "../usage";
@@ -17,11 +17,11 @@ import { agentBlock, BG_MAX, BUSY, helperRoom, subCli, subTurn } from "../ai/sub
 import { progress, quickLimit, turnSignal, turnsTotal } from "../runs";
 import { acquire, runningOf, withSlot } from "../turngate";
 import { getSetting, setSetting } from "../db/settings";
-import { capsOf, noteStat, type Learned, type Skill } from "./profile";
+import { baseCaps, capsOf, levelOf, noteStat, type Learned, type Skill } from "./profile";
 import { pickTeam, type Member } from "./assign";
 import { contextOf, estTokens, orchestrate, teamBlock, type Budget, type CallIn, type CallOut } from "./engine";
 export { finishState, pauseState, resumeState, stopState, withTeam } from "./engine";
-import { shouldSplit } from "./decide";
+import { leadLevel, shouldSplit } from "./decide";
 export { orchOk, shouldSplit } from "./decide";
 import { lineupFor, type CodeSet } from "./lineup";
 import { patchOf, type PatchCheck } from "./patches";
@@ -69,7 +69,6 @@ export const budgetOf = (autopilot: boolean): Budget => ({
   parallel: num(process.env.SYNCHRO_ORCH_PARALLEL, 3),
 });
 
-const LEVEL = { fast: 0, balanced: 1, strong: 2 } as const;
 /** Tiền ước tính mỗi 1.000 token của một model (gói subscription 0; đầu ra thường ngắn hơn đầu vào). */
 function usdPer1kOf(key: string): number {
   const price = subCli(key) ? null : priceOf(key);
@@ -87,7 +86,7 @@ export function memberOf(user: UserRow, key: string, l: Learned = learned(), aut
   // ngân sách đó như mọi việc nền.
   const room = cli ? helperRoom(user.id, cli) : null;
   return {
-    key, vendor: vendorOf(key), cli, level: isFrontier(key) ? 3 : LEVEL[tierOf(key)], caps: capsOf(key, l),
+    key, vendor: vendorOf(key), cli, level: levelOf(key), caps: capsOf(key, l), base: baseCaps(key),
     usdPer1k: usdPer1kOf(key),
     low: !!room && !room.ok && (autopilot || room.why !== "budget"),
     credit: billsCredit(key), codeOnly: codeOnly(key), steady: !/^sub-agy\//.test(key), sees: seesImages(key),
@@ -260,7 +259,7 @@ export type TurnIn = {
   code?: CodeSet;
   /** Mã việc chạy nền (Autopilot, tự sửa pull request): trần số lần chia mỗi ngày, thành viên vào hàng việc nền. */
   task?: string;
-  /** Model của lượt (bộ định tuyến chọn, hay người dùng chọn tay): làm trưởng nhóm khi đủ mạnh. */
+  /** Model của lượt: bộ định tuyến chọn (thắng khi ngang hạng, assign.ts pickTeam), hay người dùng chọn tay (lock). */
   routed?: string;
   /** Người dùng chọn tay model: model đó luôn là trưởng nhóm. */
   lock?: boolean;
@@ -303,18 +302,24 @@ export async function orchestraTurn(o: TurnIn): Promise<OrchTurn | "cancelled" |
   // Luật chia chạy trước khi đọc gì thêm: câu đơn giản không chờ đọc đội hình.
   if (!shouldSplit(o.q, { pool: 2, autopilot }).split) return null;
   const lineupOf = o.lineup ?? surface;
-  const lineup = await lineupFor(o.user, lineupOf, o.pool, o.lock ? o.routed : undefined, o.code);
-  const pool = lineup.filter((k) => (!o.keep || o.keep(k)) && (!o.plansOnly || !!subCli(k) || k === o.routed));
+  const picked = o.lock ? o.routed : undefined;
+  const lineup = await lineupFor(o.user, lineupOf, o.pool, picked, o.code);
+  const pool = lineup.filter((k) => (!o.keep || o.keep(k)) && (!o.plansOnly || !!subCli(k) || k === o.routed)
+    && (!orchestratorOnly(k) || k === picked));
   // Chọn tay model (hay model của lượt Code): model đó phải ở trong đội hình, không thì lượt chạy đúng nó như trước.
   if (o.lock && o.routed && !pool.includes(o.routed)) return null;
   const dec = shouldSplit(o.q, { pool: pool.length, autopilot });
   if (!dec.split) return null;
   const l = learned();
   const members = pool.map((k) => memberOf(o.user, k, l, autopilot));
-  const team = pickTeam(members, o.routed, o.lock, { surface, images: images > 0 });
+  const level = leadLevel(o.q, autopilot);
+  const team = pickTeam(members, o.routed, o.lock, { surface, images: images > 0, level });
   if (!team) return null;
   if (o.task && !taskRoom(o.user.id, o.task)) return null;
-  const why = { branches: dec.branches, boss: team.boss, manager: team.manager, pool: pool.length, surface, images };
+  const why = {
+    branches: dec.branches, level, routed: o.routed, boss: team.boss, manager: team.manager, pool: pool.length,
+    surface, images,
+  };
   console.log(`[orchestra] ${JSON.stringify(why)}`);
   // Số nhánh chạy cùng lúc không quá số chỗ việc phụ tài khoản còn trống (cổng lượt vẫn giữ mức thật, đây chỉ để
   // không xếp hàng chờ chỗ vô ích).

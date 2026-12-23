@@ -6,12 +6,14 @@ import "./styles/codeview.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as I from "./icons";
 import { BrowserPane } from "./codepanes";
-import { loadCaps, setCaps, useCaps } from "./capsclient";
+import { loadCaps, useCaps } from "./capsclient";
+import { ExtLinks, hereOf, isPaired, liveHere, type ExtState } from "./extlinks";
 import { Spinner } from "./spinner";
+import { toastBelow } from "./toastplace";
+import type { Lane, Surface } from "../shared/surface";
 
 type Say = (m: string) => void;
-export type ExtDevice = { id: string; name: string; browser: string | null; createdAt: number; lastSeen: number | null; connected: boolean; active: boolean; scope: "all" | "group" | null; tab: { title: string; url: string } | null; acting: boolean; paused?: boolean; last: { kind: string; label: string; at: number } | null; version: string | null };
-export type ExtState = { allowed: boolean; connected: boolean; devices: ExtDevice[]; target: "synchro" | "user"; mine: boolean };
+export type { ExtDevice, ExtState } from "./extlinks";
 type Where = "synchro" | "user";
 
 const post = async (body: Record<string, unknown>) => {
@@ -20,7 +22,6 @@ const post = async (body: Record<string, unknown>) => {
   if (!r.ok) throw new Error(j.error || "Không kết nối được máy chủ.");
   return j;
 };
-const hostOf = (u: string) => { try { return new URL(u).host || u; } catch { return u; } };
 
 /** Trình duyệt của bạn: các trình duyệt đã ghép nối, đang kết nối, Synchro đang làm gì (hỏi lại định kỳ khi live). */
 export function useExt(live: boolean, every = 2500) {
@@ -44,7 +45,9 @@ export function ExtSetup({ st, reload, say, pairOnly }: { st: ExtState | null; r
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
   const before = useRef<string[]>([]);
-  const fresh = code && st?.devices.find((d) => !before.current.includes(d.id));
+  // Mã lấy ở đây thì trình duyệt mới thuộc nơi này; trình duyệt vừa ghép ở nơi kia cùng lúc không phải của mã này.
+  const here = hereOf(st);
+  const fresh = code && st?.devices.find((d) => (d.surface ?? "web") === here && !before.current.includes(d.id));
   useEffect(() => {
     if (!code || fresh) return;
     const i = setInterval(() => { setNow(Date.now()); reload(); }, 1500);
@@ -106,10 +109,45 @@ export function ExtSetup({ st, reload, say, pairOnly }: { st: ExtState | null; r
   );
 }
 
-/** Chrome của bạn trong khung trình duyệt: trạng thái, Synchro đang làm gì, Dừng; chưa có trình duyệt nào thì hướng dẫn cài. */
-function ChromePanel({ ext, say, busy, onStop }: { ext: ReturnType<typeof useExt>; say: Say; busy?: boolean; onStop?: () => void }) {
+/** Việc làm được với hai kết nối. onStop: dừng luôn lượt chat đang chạy ở đây (khung trình duyệt cạnh chat). */
+function useLinkOps(ext: ReturnType<typeof useExt>, say: Say, pair: () => void, onStop?: () => void) {
   const { st, reload, setSt } = ext;
-  const [more, setMore] = useState(false);
+  const run = async (body: Record<string, unknown>, done?: string) => {
+    try {
+      const j = await post(body);
+      if (j.devices) setSt((s) => (s ? { ...s, ...j } : j));
+      if (done) say(done);
+    } catch (e) { say((e as Error).message); }
+    reload();
+  };
+  return {
+    pair,
+    stop: (s: Lane) => { if (s === hereOf(st)) onStop?.(); run({ op: "stop", surface: s }); },
+    off: (s: Surface, off: boolean) => { run({ op: "off", surface: s, off }); },
+    remove: (id: string, name: string) => { run({ op: "remove", id }, `Đã gỡ ${name}`).then(() => loadCaps(true)); },
+  };
+}
+/** Dòng dưới hai kết nối: ghép thêm trình duyệt (tải, cài, lấy mã) mở ngay tại chỗ. */
+function AddBrowser({ ext, say, add, setAdd }: {
+  ext: ReturnType<typeof useExt>; say: Say; add: Add; setAdd: (v: Add) => void;
+}) {
+  return <>
+    <div className="ext-list-h ext-add">
+      <a className="btn sm" href="/api/browser/ext/download" download><I.Download size={13} />Tải tiện ích (.zip)</a>
+      <button className="btn sm" onClick={() => setAdd(add ? "" : "all")}>{add ? "Đóng" : "Thêm trình duyệt"}</button>
+    </div>
+    {add && <ExtSetup st={ext.st} reload={ext.reload} say={say} pairOnly={add === "pair"} />}
+  </>;
+}
+type Add = "" | "pair" | "all";
+
+/** Chrome của bạn trong khung trình duyệt: hai kết nối, đang làm gì, Dừng; chưa có trình duyệt nào thì hướng dẫn cài. */
+function ChromePanel({ ext, say, busy, onStop }: {
+  ext: ReturnType<typeof useExt>; say: Say; busy?: boolean; onStop?: () => void;
+}) {
+  const { st, reload } = ext;
+  const [add, setAdd] = useState<Add>("");
+  const ops = useLinkOps(ext, say, () => setAdd("pair"), onStop);
   if (!st) return <div className="bp-empty"><Spinner className="ag-spin" />Đang kiểm tra…</div>;
   if (!st.allowed) return <div className="brw-off"><I.Globe size={28} /><b>Chrome của bạn</b><span>Máy chủ chưa bật dịch vụ workspace nên chưa nối được trình duyệt của bạn.</span></div>;
   if (!st.devices.length) return (
@@ -118,43 +156,15 @@ function ChromePanel({ ext, say, busy, onStop }: { ext: ReturnType<typeof useExt
       <ExtSetup st={st} reload={reload} say={say} />
     </div>
   );
-  const d = st.devices.find((x) => x.active) ?? st.devices.find((x) => x.connected) ?? st.devices[0];
-  const acting = d.acting || (busy && d.connected && !!d.last && Date.now() - d.last.at < 30_000);
-  const stop = async () => { onStop?.(); try { await post({ op: "stop" }); } catch (e) { say((e as Error).message); } reload(); };
-  const remove = async (id: string, name: string) => {
-    try { const j = await post({ op: "remove", id }); setSt((s) => (s ? { ...s, ...j } : s)); say(`Đã gỡ ${name}`); reload(); } catch (e) { say((e as Error).message); }
-  };
   return (
     <div className="ext-panel">
-      <div className={`ext-card ${d.connected ? "on" : ""} ${acting ? "acting" : ""}`}>
-        <div className="ext-dev">
-          <span className="ext-dot" />
-          <div><b data-notr>{d.name}</b><span>{d.paused ? "Đã tạm dừng trên Chrome" : acting ? "Synchro đang điều khiển" : d.connected ? "Đã kết nối" : "Chưa kết nối: mở trình duyệt có cài tiện ích Synchro, tiện ích tự kết nối."}</span></div>
-          {d.connected && <span className="ext-scope" data-tip="Đổi trong cửa sổ tiện ích Synchro trên Chrome">{d.scope === "group" ? "Nhóm tab Synchro" : "Toàn quyền · mọi tab"}</span>}
-        </div>
-        {d.connected && (d.tab || d.last) && (
-          <div className="ext-now">
-            {d.tab && <div className="ext-tab"><I.Globe size={14} /><span className="cv-ell" data-notr>{d.tab.title || hostOf(d.tab.url)}</span><code data-notr>{hostOf(d.tab.url)}</code></div>}
-            {d.last && <div className="ext-last"><span>Thao tác gần nhất</span><span className="cv-ell" data-notr>{d.last.kind === "navigate" ? hostOf(d.last.label) : d.last.label}</span></div>}
-          </div>
-        )}
-        {acting && <button className="btn dark ext-stop" onClick={stop}><I.Stop size={12} />Dừng</button>}
-      </div>
-      <p className="ext-note">Bạn xem trực tiếp ngay trên trình duyệt của mình. Tab Synchro đang làm có viền đậm quanh trang và dải “Synchro đang điều khiển tab này” với nút Dừng; Synchro tự mở trang ở tab riêng (nhóm tab “Synchro”), không đè lên tab bạn đang xem.</p>
+      <ExtLinks st={st} ops={ops} busy={busy} />
+      {!st.connected && <p className="ext-note">Chưa kết nối: mở trình duyệt có cài tiện ích Synchro, tiện ích tự kết nối.</p>}
+      <AddBrowser ext={ext} say={say} add={add} setAdd={setAdd} />
+      <p className="ext-note">Bạn xem trực tiếp ngay trên trình duyệt của mình. Tab Synchro đang làm có viền đậm quanh trang và dải cho biết Web, Desktop hay Autopilot đang điều khiển, với nút Dừng. Mỗi bên làm ở nhóm tab riêng, không đè lên tab bạn đang xem.</p>
       <div className="ext-try">
         <span>Thử nhờ trong khung chat</span>
         {["Mở Gmail trên Chrome của tôi và tóm tắt các thư chưa đọc", "Đọc trang tôi đang mở trên Chrome rồi tóm tắt", "Điền biểu mẫu đang mở trong tab của tôi bằng thông tin của tôi"].map((t) => <code key={t}>{t}</code>)}
-      </div>
-      <div className="ext-list">
-        <div className="ext-list-h"><b>Trình duyệt đã ghép nối</b><button className="btn sm" onClick={() => setMore(!more)}>{more ? "Đóng" : "Thêm trình duyệt"}</button></div>
-        {st.devices.map((x) => (
-          <div key={x.id} className="ext-row">
-            <span className={`ext-dot ${x.connected ? "on" : ""}`} /><span className="cv-ell" data-notr>{x.name}</span>
-            <span className="ext-row-s">{x.connected ? "Đã kết nối" : "Ngoại tuyến"}</span>
-            <button className="icon-btn" onClick={() => remove(x.id, x.name)} aria-label="Gỡ trình duyệt này" data-tip="Gỡ trình duyệt này"><I.Trash size={14} /></button>
-          </div>
-        ))}
-        {more && <ExtSetup st={st} reload={reload} say={say} />}
       </div>
     </div>
   );
@@ -167,26 +177,38 @@ export function BrowserHub({ ticket, synchro, prefer, visible, say, onClose, onE
 }) {
   const caps = useCaps();
   const ext = useExt(visible);
-  const paired = !!ext.st?.devices.length;
+  const paired = isPaired(ext.st);
   const [view, setView] = useState<Where>(() => (caps.caps.mine || !synchro.available ? "user" : "synchro"));
+  const picked = useRef(false); // người dùng đã tự chọn: danh sách nạp xong sau đó không được giật khung về chỗ khác
   // Synchro vừa bắt đầu làm ở trình duyệt nào thì khung chuyển sang trình duyệt đó.
   useEffect(() => { if (prefer) setView(prefer.v); }, [prefer?.n]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (ext.st && !prefer) setView(ext.st.target === "user" || !synchro.available ? "user" : "synchro"); }, [ext.st?.target]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (ext.st && !prefer && !picked.current) {
+      setView(ext.st.target === "user" || !synchro.available ? "user" : "synchro");
+    }
+  }, [ext.st?.target]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Lựa chọn này chỉ của nơi đang mở (web hay Desktop): xem trình duyệt của Synchro ở web không đổi thói quen ở
+  // Desktop.
   const choose = async (v: Where) => {
     setView(v);
-    if (v === "synchro" && caps.caps.mine) { const e = await setCaps({ mine: false }); if (e) say(e); ext.reload(); }
-    if (v === "user" && paired && !caps.caps.mine) { const e = await setCaps({ mine: true }); if (e) say(e); ext.reload(); }
+    picked.current = true;
+    if (!ext.st || v === ext.st.target || (v === "user" && !paired)) return;
+    try {
+      const j = await post({ op: "prefer", mine: v === "user" });
+      ext.setSt((s) => (s ? { ...s, ...j } : j));
+      loadCaps(true);
+    } catch (e) { say((e as Error).message); }
   };
-  const live = ext.st?.devices.find((d) => d.active) ?? ext.st?.devices.find((d) => d.connected);
+  const live = liveHere(ext.st);
   return (
     <div className="bh">
-      <div className="bh-h">
+      <div className="bh-h" ref={toastBelow}>
         <div className="seg bh-seg" role="tablist">
           <button role="tab" aria-selected={view === "synchro"} className={view === "synchro" ? "on" : ""} onClick={() => choose("synchro")} disabled={!synchro.available} data-tip={synchro.available ? "Synchro làm việc trong trình duyệt riêng của nó, bạn xem trực tiếp ở đây" : synchro.reason}>
             <I.Globe size={13} />Trình duyệt của Synchro
           </button>
           <button role="tab" aria-selected={view === "user"} className={view === "user" ? "on" : ""} onClick={() => choose("user")} data-tip="Synchro làm việc ngay trên Chrome / Edge / Brave của bạn, với các tài khoản bạn đã đăng nhập">
-            <span className={`ext-dot ${live ? "on" : ""} ${live?.acting ? "acting" : ""}`} />Chrome của bạn
+            <span className={`ext-dot ${live.via ? "on" : ""} ${live.acting ? "acting" : ""}`} />Chrome của bạn
           </button>
         </div>
         <div className="bh-acts">
@@ -202,33 +224,18 @@ export function BrowserHub({ ticket, synchro, prefer, visible, say, onClose, onE
   );
 }
 
-/** Cài đặt → Khả năng → Trình duyệt của bạn: các trình duyệt đã ghép nối (gỡ được), tải tiện ích, hướng dẫn cài, ghép nối thêm. */
+/** Cài đặt → Khả năng → Trình duyệt của bạn: hai kết nối (bật / tắt, gỡ trình duyệt), tải tiện ích, ghép nối thêm. */
 export function ExtSettings({ say }: { say: Say }) {
   const ext = useExt(true, 5000);
-  const { st, reload, setSt } = ext;
-  const [add, setAdd] = useState(false);
-  if (!st) return null;
-  if (!st.allowed) return null;
-  const remove = async (id: string, name: string) => {
-    try { const j = await post({ op: "remove", id }); setSt((s) => (s ? { ...s, ...j } : s)); say(`Đã gỡ ${name}`); reload(); } catch (e) { say((e as Error).message); }
-  };
+  const { st, reload } = ext;
+  const [add, setAdd] = useState<Add>("");
+  const ops = useLinkOps(ext, say, () => setAdd("pair"));
+  if (!st?.allowed) return null;
   return (
-    <div className="cap-ext">
+    <div className="cap-ext cap-links">
       {st.devices.length ? <>
-        <div className="ext-list">
-          {st.devices.map((x) => (
-            <div key={x.id} className="ext-row">
-              <span className={`ext-dot ${x.connected ? "on" : ""} ${x.acting ? "acting" : ""}`} /><span className="cv-ell" data-notr>{x.name}</span>
-              <span className="ext-row-s">{x.paused ? "Đã tạm dừng trên Chrome" : x.acting ? "Synchro đang điều khiển" : x.connected ? (x.scope === "group" ? "Đã kết nối · nhóm tab Synchro" : "Đã kết nối · toàn quyền") : "Ngoại tuyến"}</span>
-              <button className="icon-btn" onClick={() => remove(x.id, x.name)} aria-label="Gỡ trình duyệt này" data-tip="Gỡ trình duyệt này"><I.Trash size={14} /></button>
-            </div>
-          ))}
-        </div>
-        <div className="ext-list-h" style={{ margin: "6px 0" }}>
-          <a className="btn sm" href="/api/browser/ext/download" download><I.Download size={13} />Tải tiện ích (.zip)</a>
-          <button className="btn sm" onClick={() => setAdd(!add)}>{add ? "Đóng" : "Thêm trình duyệt"}</button>
-        </div>
-        {add && <ExtSetup st={st} reload={reload} say={say} />}
+        <ExtLinks st={st} ops={ops} />
+        <AddBrowser ext={ext} say={say} add={add} setAdd={setAdd} />
       </> : <ExtSetup st={st} reload={reload} say={say} />}
     </div>
   );

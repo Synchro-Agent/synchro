@@ -41,16 +41,16 @@
     "mammoth": "^1.13.0",
     "mermaid": "^11.17.2",
     "morphicons": "2.0.0",
-    "next": "15.5.28",
+    "next": "15.5.31",
     "nodemailer": "^10.3.1",
-    "pdfjs-dist": "^5.6.205",
+    "pdfjs-dist": "^6.5.438",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "sharp": "^0.35.5",
     "tailwind-merge": "^3.7.0",
     "tree-sitter-wasms": "^0.1.13",
     "web-tree-sitter": "^0.27.1",
-    "ws": "^8.22.0",
+    "ws": "^8.23.4",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "yaml": "^2.9.1",
     "zustand": "^5.0.15"
@@ -67,9 +67,15 @@
     "@types/react-dom": "^19",
     "@types/ws": "^8.18.2",
     "eslint": "^9.39.5",
-    "eslint-config-next": "15.5.28",
+    "eslint-config-next": "15.5.31",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "overrides": {
+    "dompurify": "^3.5.1",
+    "next": {
+      "postcss": "^8.5.30"
+    }
   }
 }

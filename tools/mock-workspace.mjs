@@ -222,7 +222,9 @@ export function startMockWs(port, root, secret) {
   server.on("upgrade", (req, sock, head) => {
     const url = new URL(req.url ?? "/", "http://x");
     const t = verifyTicket(secret, url.searchParams.get("t"), (u) => /^[\w-]{1,80}$/.test(String(u)), (d) => /^[\w-]{1,64}$/.test(String(d)));
-    if (t?.k === "ext" && url.pathname.replace(/^\/ws-agent/, "") === "/ext") return wssExt.handleUpgrade(req, sock, head, (ws) => relay.attach(ws, String(t.u), String(t.d)));
+    if (t?.k === "ext" && url.pathname.replace(/^\/ws-agent/, "") === "/ext") {
+      return wssExt.handleUpgrade(req, sock, head, (ws) => relay.attach(ws, String(t.u), String(t.d), { s: t.s }));
+    }
     if (t?.k === "desk" && url.pathname.replace(/^\/ws-agent/, "") === "/desk") {
       return wssDesk.handleUpgrade(req, sock, head, (ws) => desk.attach(ws, String(t.u), String(t.d)));
     }

@@ -2,7 +2,7 @@
 // (tests/api/chatidb.test.mjs). Kho thật và bản dự phòng localStorage ở ui/chatidb.ts.
 // Mỗi đoạn chat là một bản ghi thân (chuỗi serialChat) kèm một dòng chỉ mục nhỏ: thanh bên chỉ đọc chỉ mục, thân đọc khi mở.
 import type { Chat } from "./store";
-import { mergeChats, userKeys, withoutTurns, type MergeChat } from "../shared/chatmerge";
+import { mergeChats, renewTurns, userKeys, withoutTurns, type MergeChat } from "../shared/chatmerge";
 import { hashOf, lastTime, serialChat } from "./chatsynccore";
 
 /** Tên cơ sở dữ liệu IndexedDB của một tài khoản (đăng xuất kèm xóa thiết bị thì xóa đúng cơ sở này, userscope.ts). */
@@ -22,6 +22,9 @@ export type IdxRow = {
   /** Dấu của lần ghi thân gần nhất (ngẫu nhiên): khác dấu trang này biết nghĩa là thẻ khác của trình duyệt đã ghi đè
    * từ lúc đó. */
   ver?: string;
+  /** Tin người dùng đã bị bỏ khỏi đoạn chat ở máy này (sửa lại tin, thử lại từ tin trước): khóa → lúc bỏ. Thẻ chưa thấy
+   * lần sửa vẫn còn tin cũ; nó ghi sau thì tin cũ không được quay lại. */
+  cut?: Record<string, number>;
 };
 
 /** Tin người dùng của bản trước (khóa keys) mà bản now không còn: người viết now đã bỏ chúng. */
@@ -31,13 +34,63 @@ export function cutSince(keys: readonly string[] | undefined, now: Chat): string
   return keys.filter((k) => !left.has(k));
 }
 
+// Khóa của lượt cuối (tin người dùng mở đầu lượt; tin nhắn thêm giữa lượt không mở lượt mới).
+const lastTurn = (c: Chat) => userKeys(c.msgs.filter((m) => !m.steer)).at(-1);
+// Bỏ các lượt keys khỏi đoạn chat. Bản tóm tắt nói về N tin đầu: một tin trong số đó mất đi thì nó không còn đúng.
+function strip(c: Chat, keys: readonly string[]): Chat {
+  if (!keys.length) return c;
+  const msgs = withoutTurns(c.msgs, new Set(keys));
+  const holds = c.compact && c.msgs.slice(0, c.compact.upto).every((m, i) => m === msgs[i]);
+  return { ...c, msgs, compact: holds ? c.compact : undefined };
+}
+
+/**
+ * Các lượt trong s mà máy này đã bỏ từ trước (cut của dòng chỉ mục): người viết s chưa thấy lần bỏ đó. Lượt có tin
+ * người dùng nhắn thêm sau lúc bỏ thì giữ: đó là chữ vừa gõ, không phải bản cũ còn sót.
+ */
+export function staleTurns(s: string, cut: IdxRow["cut"]): string[] {
+  if (!cut) return [];
+  const newest = new Map<string, number>();
+  let key = "";
+  for (const m of (JSON.parse(s) as Chat).msgs) {
+    if (m.role !== "user") continue;
+    if (!m.steer || !key) key = userKeys([m])[0];
+    newest.set(key, Math.max(newest.get(key) ?? 0, m.time ?? 0));
+  }
+  return [...newest].filter(([k, time]) => k in cut && time <= cut[k]).map(([k]) => k);
+}
+/**
+ * Lượt máy này đã bỏ mà trang viết s cho chạy lại sau lúc bỏ thì thành lượt mới (renewTurns). keep: khóa thôi tính là
+ * đã bỏ (hoàn tác). live: lượt cuối còn đang chạy, để yên tới khi chạy xong. old: khóa cũ của các lượt vừa đổi.
+ */
+export function renewCut(s: string, cut: IdxRow["cut"], keep: readonly string[] = [], live = false) {
+  if (!cut) return { s, old: [] };
+  const c = JSON.parse(s) as Chat, skip = new Set([...keep, live ? lastTurn(c) : undefined]);
+  const msgs = renewTurns(c.msgs, Object.fromEntries(Object.entries(cut).filter(([k]) => !skip.has(k))));
+  if (msgs === c.msgs) return { s, old: [] };
+  const next = { ...c, msgs: [...msgs] };
+  return { s: serialChat(next), old: cutSince(userKeys(c.msgs), next) };
+}
+/** Danh sách tin đã bỏ sau khi ghi thân s: thêm tin vừa bỏ (more), quên tin đã quay lại (hoàn tác), trừ lượt đang chạy
+ * dở (rescue để yên nó, chạy xong mới bỏ). Giữ 40 tin gần nhất: chỉ cần cho thẻ chưa kịp đồng bộ. */
+export function cutAfter(old: IdxRow["cut"], more: readonly string[], s: string, live: boolean, now = Date.now()) {
+  if (!old && !more.length) return undefined;
+  const c = JSON.parse(s) as Chat, here = new Set(userKeys(c.msgs));
+  const flowing = live ? lastTurn(c) : undefined;
+  if (flowing) here.delete(flowing);
+  const all = { ...Object.fromEntries(more.map((k) => [k, now])), ...old };
+  const left = Object.entries(all).filter(([k]) => !here.has(k)).sort((a, b) => a[1] - b[1]).slice(-40);
+  return left.length ? Object.fromEntries(left) : undefined;
+}
+
 /**
  * Trang sắp ghi bản s đè lên bản stored mà thẻ khác vừa ghi. Bản stored có tin người dùng mà s không có thì trả bản
  * gộp (thẻ kia có thể đã đóng trước khi đẩy lên máy chủ, đây là nơi duy nhất còn tin đó); null: ghi s như thường.
  * live: câu trả lời cuối của s đang chạy.
  * cut: tin người viết s đã bỏ (sửa lại tin, thử lại từ tin trước); otherCut: tin người viết stored đã bỏ. Bên kia còn
  * giữ những tin đó không có nghĩa là cần cứu (nó chỉ chưa thấy lần sửa), nên không bao giờ đưa chúng trở lại: không
- * mất tin, cũng không làm tin đã sửa sống lại.
+ * mất tin, cũng không làm tin đã sửa sống lại. Lượt đang chạy của s thì để yên tới khi chạy xong: trang đang ghi chữ
+ * vào nó.
  */
 export function rescue(
   s: string, stored: string, live = false, cut: readonly string[] = [], otherCut: readonly string[] = [],
@@ -45,8 +98,8 @@ export function rescue(
   try {
     const a = JSON.parse(s) as Chat, b = JSON.parse(stored) as Chat;
     if (!Array.isArray(a.msgs) || !Array.isArray(b.msgs)) return null;
-    const mine = otherCut.length ? { ...a, msgs: withoutTurns(a.msgs, new Set(otherCut)) } : a;
-    const other = cut.length ? { ...b, msgs: withoutTurns(b.msgs, new Set(cut)) } : b;
+    const flowing = live ? lastTurn(a) : undefined;
+    const mine = strip(a, otherCut.filter((k) => k !== flowing)), other = strip(b, cut);
     const have = new Set(userKeys(mine.msgs));
     if (mine.msgs.length === a.msgs.length && !userKeys(other.msgs).some((k) => !have.has(k))) return null;
     const both = mergeChats(mine as MergeChat, other as MergeChat, { users: [], cut: [] }, { live });

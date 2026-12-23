@@ -12,6 +12,8 @@ import { inboxCount } from "./tasks";
 import { studioSummary, studioSummaryCached } from "./plugins";
 import { getPrefs } from "./codestore";
 import { modelsFor, prewarmLater } from "./modelslist";
+import { surfaceOf } from "./surface";
+import type { Surface } from "../shared/surface";
 
 /** Phần của /api/auth/me (không cần đăng nhập). */
 export const authPart = (user: UserRow | null) => ({
@@ -36,7 +38,8 @@ export function within<T>(p: Promise<T>, ms: number): Promise<T | typeof TIMED_O
 
 /** fast (trang chủ dựng HTML ở máy chủ): không bao giờ chặn HTML. Danh sách model có hạn BOOT_DEADLINE_MS; số skill của studio chỉ lấy khi
  *  đã tính sẵn (studioSummaryCached). Phần nào chưa có thì là null và trình duyệt tự hỏi phần đó. /api/bootstrap dựng đủ (không fast). */
-export async function bootOf(user: UserRow | null, o: { fast?: boolean; deadlineMs?: number } = {}) {
+type BootOpts = { fast?: boolean; deadlineMs?: number; here?: Surface };
+export async function bootOf(user: UserRow | null, o: BootOpts = {}) {
   const base = authPart(user);
   if (!user) return { ...base, models: null, caps: null, studios: null, inboxCount: null, codePrefs: null };
   const skills = can(user, "skills");
@@ -51,7 +54,7 @@ export async function bootOf(user: UserRow | null, o: { fast?: boolean; deadline
   };
   return {
     ...base, models,
-    caps: safe(() => capsState(user)),
+    caps: safe(() => capsState(user, o.here)),
     // Cùng nội dung với /api/plugins?view=meta (nút studio, quyền cài skill).
     studios: safe(studioPart),
     inboxCount: safe(() => inboxCount(user.id)),
@@ -64,9 +67,9 @@ export type BootData = Awaited<ReturnType<typeof bootOf>>;
 
 /** Gói khởi động của yêu cầu (đọc cookie phiên synchro_session). Có người dùng thì khởi động sẵn tiến trình chat như /api/models vẫn làm
  *  (models null vì quá hạn: /api/models của trình duyệt sẽ làm việc đó). */
-export async function bootFor(req: Request, o: { fast?: boolean; deadlineMs?: number } = {}): Promise<BootData> {
+export async function bootFor(req: Request, o: BootOpts = {}): Promise<BootData> {
   const c = current(req);
-  const b = await bootOf(c?.user ?? null, o);
+  const b = await bootOf(c?.user ?? null, { here: surfaceOf(req, c?.session), ...o });
   if (c && b.models) prewarmLater(c.user);
   return b;
 }

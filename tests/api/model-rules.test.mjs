@@ -45,7 +45,7 @@ ok(R.datedDuplicate("grok-2-1212", new Set(["grok-2", "grok-2-1212"])), "hậu t
 
 console.log("4. Hạng model theo chữ, không theo chuỗi con");
 const T = (k) => `${RT.tierOf(k)}${RT.profileOf(k).frontier ? "+" : ""}`;
-const TIERS = [["google/gemini-5", "balanced"], ["google/gemini-4.5-pro", "strong"], ["google/gemini-4-argon", "strong+"], ["google/gemini-3.5-flash-lite", "fast"],
+const TIERS = [["google/gemini-5", "balanced"], ["google/gemini-4.5-pro", "strong"], ["google/gemini-4-argon", "strong"], ["google/gemini-3.5-flash-lite", "fast"],
   ["anthropic/claude-opus-6", "strong"], ["anthropic/claude-fable-5-1", "strong+"], ["anthropic/claude-mythos-6", "strong+"], ["anthropic/claude-haiku-6", "fast"], ["anthropic/claude-sonnet-6", "balanced"],
   ["openai/gpt-7-sol", "balanced"], ["openai/gpt-6-astra", "strong+"], ["openai/gpt-6-luna", "fast"], ["openai/gpt-5.4-nano", "fast"], ["openai/o5", "balanced"], ["openai/o5-pro", "strong"],
   ["xai/grok-4.7", "strong"], ["xai/grok-10", "strong"], ["xai/grok-4.3", "balanced"], ["xai/grok-5-fast", "fast"], ["deepseek/deepseek-v4-pro", "strong"], ["deepseek/deepseek-flash", "fast"],

@@ -125,6 +125,41 @@ if (!chrome) {
     ok(/Đã làm xong trên Chrome của bạn/.test(r.j?.text ?? "") && st.tabs.some((t) => t.url.includes("ro=1")), "nói “Chrome của tôi” → vẫn làm trên Chrome của bạn", JSON.stringify(r.j).slice(0, 200));
     await me("PATCH", "/api/caps", { mine: true });
 
+    console.log("4b. Cùng tài khoản, chat trong Synchro Desktop: dùng ngay kết nối đang có, tab riêng của Desktop");
+    {
+      const DESK = { "user-agent": "Mozilla/5.0 Chrome/140 SynchroDesktop/1.2.0" };
+      const seen = (await me("GET", "/api/browser/ext", undefined, DESK)).j;
+      ok(seen.here === "desktop" && seen.surfaces.desktop.via === "web" && !seen.surfaces.desktop.paired,
+        "Desktop chưa ghép: dùng chung kết nối Web", JSON.stringify(seen.surfaces));
+      const body = { model: "anthropic/claude-haiku-5-5", system: "", skills: true, surface: "web",
+        messages: [{ role: "user", content: `#browser mở ${PAGE}?noi=desktop trên Chrome của tôi rồi làm bài` }] };
+      r = await me("POST", "/api/llm", body, DESK);
+      st = await ctl("/state");
+      const mine = st.tabs.find((t) => t.url.includes("noi=desktop")), web = st.tabs.find((t) => t.url.includes("ro=1"));
+      ok(r.s === 200 && mine?.groupId > 0 && mine.groupId !== web?.groupId,
+        "tab của Desktop ở nhóm khác nhóm của Web (nơi chat do máy chủ xác định)", JSON.stringify(st.tabs));
+      await me("POST", "/api/browser/ext", { op: "off", surface: "desktop", off: true });
+      r = await me("POST", "/api/llm", body, DESK);
+      ok(/đã tắt Chrome cho Synchro Desktop/.test(r.j?.text ?? ""), "tắt Desktop: model báo đang tắt",
+        JSON.stringify(r.j).slice(0, 300));
+      r = await ask("anthropic/claude-haiku-5-5", `#browser mở ${PAGE}?noi=web trên Chrome của tôi rồi làm bài`);
+      ok(/Đã làm xong trên Chrome của bạn/.test(r.j?.text ?? ""), "chat ở web không bị ảnh hưởng",
+        JSON.stringify(r.j).slice(0, 300));
+      // Synchro Code cũng theo đúng nơi đang gọi: tab ở nhóm của nơi đó, và nơi đã tắt thì không đụng tới Chrome.
+      const code = async (tag, headers) => {
+        const x = await me("POST", "/api/agent", { sid: `${Date.now()}`, model: "anthropic/claude-haiku-5-5",
+          perm: { mode: "auto", allow: [] },
+          messages: [{ role: "user", content: `#browser mở ${PAGE}?noi=${tag} trên Chrome của tôi rồi làm bài` }],
+        }, headers);
+        return { x, tab: (await ctl("/state")).tabs.find((t) => t.url.includes(`noi=${tag}`)) };
+      };
+      const cw = await code("code-web"), cd = await code("code-desktop", DESK);
+      ok(cw.tab?.groupId === web?.groupId, "Code ở web: làm trong nhóm tab của Web", JSON.stringify(cw).slice(0, 500));
+      ok(cd.x.s === 200 && !cd.tab, "Code ở Desktop đang tắt: không mở gì trong Chrome",
+        JSON.stringify(cd).slice(0, 500));
+      await me("POST", "/api/browser/ext", { op: "off", surface: "desktop", off: false });
+    }
+
     console.log("5. Gói subscription (Claude Code) qua cầu nối MCP; phạm vi tab; không bao giờ điều khiển chính Synchro");
     const mcode = async () => /id="code"[^>]*>([^<]+)</.exec(await fetch(`${MOCK}/mock-login/claude`).then((x) => x.text()))?.[1];
     await me("POST", "/api/engines/claude/login/start", {});

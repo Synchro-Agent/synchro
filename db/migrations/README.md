@@ -27,8 +27,11 @@ Một tệp mà mọi thứ nó khai đã có sẵn thì bộ chạy chỉ ghi `
 - `005_desk_taint.sql`: đoạn chat đã đọc nội dung bên ngoài; máy Mac hỏi lại cả việc đã cho phép trong phiên.
 - `006_bug_reports.sql`: báo lỗi người dùng gửi cho chủ sở hữu (`bug_reports`) và ảnh đính kèm đã bỏ EXIF
   (`bug_report_images`).
-- `007_code_usage.sql`: token của từng lời gọi model trong một phiên Levitate, gắn với phiên và agent con
+- `007_ext_surface.columns.json`: trình duyệt đã ghép nối và mã ghép nối thuộc Web hay Desktop (`surface`, trống là
+  web), và mã của bản tiện ích (`install`) để ghép lại thì thay dòng cũ.
+- `008_browser_surface.sql`: lựa chọn dùng Chrome của người dùng theo từng nơi, Web và Desktop (`browser_surface`).
+- `009_code_usage.sql`: token của từng lời gọi model trong một phiên Levitate, gắn với phiên và agent con
   (`code_usage`), nguồn bản ghi mà Home Studio của Prism đọc theo phiên.
-- `008_code_usage_timing.columns.json`: thời gian của từng lời gọi model trong `code_usage` (`ms`: từ lúc gửi tới lúc có
+- `010_code_usage_timing.columns.json`: thời gian của từng lời gọi model trong `code_usage` (`ms`: từ lúc gửi tới lúc có
   đủ câu trả lời; `ttft`: tới chữ đầu tiên khi lời gọi chạy dạng luồng). NULL là không đo được (bản ghi cũ, gói đăng
   nhập). Prism tính tốc độ sinh (token/giây) từ hai số này như từ thời gian chủ nhà gốc báo.

@@ -150,13 +150,15 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
       if (e.suggest) setSuggest(e.suggest);
       metaRef.current(s, { state: e.state as SessionState, reason: e.reason, running: false });
     } else if (e.t === "swap") {
-      // Gói của tài khoản chưa có agent viết code / model đã chọn: lượt chạy bằng model thường. Lựa chọn của người
-      // dùng giữ nguyên (máy chủ tự quay lại agent khi gói có); chỉ báo ngắn một lần mỗi phiên.
+      // Gói chưa có agent viết code / model đã chọn, hay hãng đã gỡ model: lượt chạy bằng model thường. Lựa chọn của
+      // người dùng giữ nguyên (máy chủ tự quay lại agent khi gói có); chỉ báo ngắn một lần mỗi phiên.
       const told = `${s}:${e.plan}:${e.missing}:${e.model}`;
       if (old || swapTold.current.has(told)) return;
       swapTold.current.add(told);
-      say(tf("Gói {plan} của bạn chưa có {missing} nên lượt này dùng {model}.",
-        { plan: e.plan, missing: e.missing, model: e.name }));
+      const vars = { plan: e.plan, missing: e.missing, model: e.name };
+      say(e.gone ? tf("Hãng đã gỡ {missing} nên lượt này dùng {model}.", vars)
+        : e.behind ? tf("{missing} cần bản CLI mới hơn nên lượt này dùng {model}.", vars)
+        : tf("Gói {plan} của bạn chưa có {missing} nên lượt này dùng {model}.", vars));
       void refreshModels();
     } else if (e.t === "ui") {
       // Sự kiện cũ phát lại khi nối vào lượt (tải lại trang) không mở lại khung người dùng đã đóng.

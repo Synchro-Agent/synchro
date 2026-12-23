@@ -18,28 +18,43 @@ export const WEEK_MS = 7 * 86_400_000;
 
 // ---------------------------------------------------------------- bảng giá (USD / 1 triệu token)
 // official: theo trang giá của hãng; estimate: chưa có giá chính thức, quản trị viên nên kiểm tra và sửa.
-export type Price = { in: number; out: number; cache: number; src: "official" | "estimate" | "custom" };
+// long: giá của yêu cầu dài. Prompt (gồm cả phần đọc và ghi cache) từ `from` token trở lên thì cả yêu cầu tính theo giá
+// này, không chỉ phần vượt.
+type Rates = { in: number; out: number; cache: number };
+export type Price = Rates & { long?: Rates & { from: number }; src: "official" | "estimate" | "custom" };
 // Mã mẫu (cột cuối): một model cụ thể của dòng, để model mới cùng dòng mà chưa có giá chính thức kế thừa giá của bản gần nhất (ước tính).
 const DEFAULT_PRICES: [RegExp, Omit<Price, "src">, Price["src"], string?][] = [
+  // Bản nhỏ ra sau (Opus 5.7, Fable 5.3…) chưa có dòng ở đây thì lấy giá bản gần nhất cùng dòng (priceOf), ghi là ước
+  // tính: giá hãng có đổi giữa hai bản nhỏ (Fable 5.1 → 5.2), không ghi "official" cho bản chưa biết giá.
+  [/^anthropic\/claude-fable-5-2/, { in: 8, out: 40, cache: 0.2 }, "official", "anthropic/claude-fable-5-2"],
   [/^anthropic\/claude-fable-5-1/, { in: 10, out: 50, cache: 0.25 }, "official", "anthropic/claude-fable-5-1"],
-  [/^anthropic\/claude-opus-5-5/, { in: 4, out: 20, cache: 0.2 }, "official", "anthropic/claude-opus-5-5"],
-  [/^anthropic\/claude-sonnet-5-5/, { in: 2, out: 10, cache: 0.2 }, "official", "anthropic/claude-sonnet-5-5"],
-  [/^anthropic\/claude-haiku-5-5/, { in: 0.1, out: 0.5, cache: 0.01 }, "official", "anthropic/claude-haiku-5-5"],
+  [/^anthropic\/claude-opus-5-[56]/, { in: 4, out: 20, cache: 0.2 }, "official", "anthropic/claude-opus-5-5"],
+  [/^anthropic\/claude-sonnet-5-[56]/, { in: 2, out: 10, cache: 0.1 }, "official", "anthropic/claude-sonnet-5-5"],
+  // Hãng ghi "prompts over 100,000 tokens": đúng 100.000 vẫn là giá thường.
+  [/^anthropic\/claude-haiku-5-5/, { in: 0.1, out: 0.5, cache: 0.01,
+    long: { from: 100_001, in: 0.5, out: 2.5, cache: 0.05 } }, "official", "anthropic/claude-haiku-5-5"],
   [/^anthropic\/claude-fable/, { in: 10, out: 50, cache: 1 }, "estimate"],
   [/^anthropic\/claude-opus/, { in: 5, out: 25, cache: 0.5 }, "estimate"],
   [/^anthropic\/claude-sonnet/, { in: 3, out: 15, cache: 0.3 }, "estimate"],
   [/^anthropic\/claude-haiku/, { in: 1, out: 5, cache: 0.1 }, "estimate"],
-  [/^openai\/gpt-6-astra/, { in: 10, out: 50, cache: 1 }, "estimate", "openai/gpt-6-astra"],
-  [/^openai\/gpt-6(\.\d)?-sol/, { in: 2, out: 10, cache: 0.2 }, "estimate", "openai/gpt-6.1-sol"],
-  [/^openai\/gpt-6(\.\d)?-luna/, { in: 0.1, out: 0.5, cache: 0.01 }, "estimate", "openai/gpt-6-luna"],
+  [/^openai\/gpt-6(\.\d+)?-astra/, { in: 10, out: 50, cache: 1 }, "estimate", "openai/gpt-6-astra"],
+  [/^openai\/gpt-6(\.\d+)?-sol/, { in: 2, out: 10, cache: 0.2 }, "estimate", "openai/gpt-6.1-sol"],
+  [/^openai\/gpt-6(\.\d+)?-luna/, { in: 0.1, out: 0.5, cache: 0.01 }, "estimate", "openai/gpt-6-luna"],
+  // Mã của Helium không có số phiên bản ("gemini-helium"), nên phải đứng trước và không đòi số.
+  [/^google\/gemini-([\d.]+-)?(hydrogen|helium)/, { in: 1.5, out: 7.5, cache: 0.075 }, "official"],
+  [/^google\/gemini-4-carbon/, { in: 4, out: 20, cache: 0.2 }, "official", "google/gemini-4-carbon"],
+  [/^google\/gemini-4-neon/, { in: 3, out: 15, cache: 0.15 }, "official", "google/gemini-4-neon"],
   [/^google\/gemini-4/, { in: 2.5, out: 15, cache: 0.25 }, "estimate", "google/gemini-4-argon"],
   [/^google\/gemini-[\d.]+-pro/, { in: 2, out: 12, cache: 0.2 }, "estimate", "google/gemini-3.1-pro-preview"],
   [/^google\/gemini-[\d.]+-flash-lite/, { in: 0.25, out: 1.5, cache: 0.025 }, "estimate", "google/gemini-3.5-flash-lite"],
   [/^google\/gemini-[\d.]+-flash/, { in: 1.5, out: 9, cache: 0.15 }, "estimate", "google/gemini-3.8-flash"],
-  // xAI (docs.x.ai, giá cho prompt dưới 200 nghìn token; từ 200 nghìn token cả yêu cầu tính gấp đôi).
-  [/^xai\/grok-4\.[67]\b/, { in: 2, out: 6, cache: 0.5 }, "official", "xai/grok-4.7"],
-  [/^xai\/grok-4\.5\b/, { in: 2, out: 6, cache: 0.3 }, "official", "xai/grok-4.5"],
-  [/^xai\/grok-4\.(3|20)\b/, { in: 1.25, out: 2.5, cache: 0.2 }, "official"],
+  // xAI (docs.x.ai): từ đúng 200 nghìn token cả yêu cầu tính gấp đôi.
+  [/^xai\/grok-4\.[67]\b/, { in: 2, out: 6, cache: 0.5, long: { from: 200_000, in: 4, out: 12, cache: 1 } },
+    "official", "xai/grok-4.7"],
+  [/^xai\/grok-4\.5\b/, { in: 2, out: 6, cache: 0.3, long: { from: 200_000, in: 4, out: 12, cache: 0.6 } },
+    "official", "xai/grok-4.5"],
+  [/^xai\/grok-4\.(3|20)\b/, { in: 1.25, out: 2.5, cache: 0.2,
+    long: { from: 200_000, in: 2.5, out: 5, cache: 0.4 } }, "official"],
   // Đời cũ: danh sách model hiện tại của xAI (docs.x.ai/docs/models, 2026-11-27) không còn grok-build-0.1. Giữ giá
   // cho khóa API nào còn liệt kê nó và cho lượt đã ghi trước đây; mã mẫu ở đây và trong bài thử là mã đời cũ đó.
   [/^xai\/grok-build/, { in: 1, out: 2, cache: 0.2 }, "official", "xai/grok-build-0.1"],
@@ -157,7 +172,11 @@ export function readTokens(u: Record<string, unknown> | undefined | null): Tok |
   }
   return null;
 }
-export const costOf = (t: Tok, p: Price) => (t.input * p.in + t.cacheWrite * p.in * 1.25 + t.cacheRead * p.cache + t.output * p.out) / 1e6;
+/** Tiền của một yêu cầu. Bậc giá tính theo từng yêu cầu, nên không gọi với số token cộng dồn của nhiều yêu cầu. */
+export function costOf(t: Tok, p: Price) {
+  const r = p.long && t.input + t.cacheRead + t.cacheWrite >= p.long.from ? p.long : p;
+  return (t.input * r.in + t.cacheWrite * r.in * 1.25 + t.cacheRead * r.cache + t.output * r.out) / 1e6;
+}
 
 function windows(uid: string, now: number) {
   const d = init();
@@ -206,8 +225,8 @@ function thinkTokens(u: Record<string, unknown> | null | undefined): number {
 }
 
 /**
- * Ghi lời gọi vào code_usage khi nó thuộc một phiên Levitate (bảng: db/migrations/007_code_usage.sql, thời gian:
- * 008_code_usage_timing.columns.json). Không đo được thời gian thì để NULL, không đoán.
+ * Ghi lời gọi vào code_usage khi nó thuộc một phiên Levitate (bảng: db/migrations/009_code_usage.sql, thời gian:
+ * 010_code_usage_timing.columns.json). Không đo được thời gian thì để NULL, không đoán.
  */
 function recordCodeTokens(s: UsageCtx, at: number, model: string, t: Tok, think: number, plan: boolean,
   time?: CallTime) {

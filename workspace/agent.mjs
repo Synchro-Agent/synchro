@@ -905,7 +905,7 @@ server.on("upgrade", (req, sock, head) => {
     return wssDesk.handleUpgrade(req, sock, head, (ws) => XD.attach(ws, t.u, t.d));
   }
   if (!t || !kind) { sock.write("HTTP/1.1 401 Unauthorized\r\n\r\n"); return sock.destroy(); }
-  if (kind === "ext") return wssExt.handleUpgrade(req, sock, head, (ws) => X.attach(ws, t.u, t.d));
+  if (kind === "ext") return wssExt.handleUpgrade(req, sock, head, (ws) => X.attach(ws, t.u, t.d, { s: t.s }));
   wss.handleUpgrade(req, sock, head, (ws) => {
     const fail = (e) => { try { ws.send(JSON.stringify({ t: "error", error: e.message || String(e) })); } catch {} ws.close(1011, "error"); };
     (kind === "screen" ? B.screen(ws, t.u) : terminal(ws, t, url.searchParams)).catch(fail);

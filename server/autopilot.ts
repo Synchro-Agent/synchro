@@ -7,6 +7,7 @@
 //   được tự chạy lại thì keepResult không gọi tới đây, nên mỗi lần đến hạn chỉ có một email.
 // Lỗi ở đây chỉ ghi nhật ký: kết quả vẫn nằm trong danh sách Kết quả của Autopilot và vẫn có thông báo trong app.
 import "server-only";
+import { parseGap } from "../shared/gap";
 import { db, getUser, limit } from "./authstore";
 import { pushItems, SYNC_LIMITS } from "./chatstore";
 import { sendMail } from "./mailer";
@@ -64,14 +65,14 @@ export function aiMessage(result: unknown, time: number, dur: number) {
     const hit = used.filter((u) => u.kind === k && typeof u.name === "string" && !inLib.has(u.name));
     return [...new Set(hit.map((u) => u.name!))];
   };
-  const skills = names("skill"), tools = names("tool");
+  const skills = names("skill"), tools = names("tool"), gap = parseGap(j.gap);
   return {
     role: "ai", text: String(j.text ?? ""), done: true, time, dur,
     ...(j.auto && typeof j.model === "string" ? { via: j.model } : {}),
     ...(skills.length ? { skills } : {}), ...(libs.length ? { libs } : {}), ...(tools.length ? { tools } : {}),
     ...(arr(j.files).length ? { outs: j.files } : {}),
-    ...(arr(j.trace).length ? { trace: j.trace } : {}),
-    ...(arr(j.sources).length ? { webs: j.sources } : {}),
+    ...(arr(j.trace).length ? { trace: j.trace } : {}), ...(gap ? { notice: { gap } } : {}),
+    ...(arr(j.webSources).length ? { webs: j.webSources } : {}),
   };
 }
 

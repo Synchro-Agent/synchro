@@ -1,6 +1,6 @@
-import { createReadStream, statSync } from "node:fs";
-import { Readable } from "node:stream";
+import { statSync } from "node:fs";
 import { handle, requireUser, sameOrigin } from "../../../../server/authstore";
+import { fileStream } from "../../../../server/filestream";
 import { fileBin, myFiles, releaseFile } from "../../../../server/fileproc/owners";
 
 export const runtime = "nodejs";
@@ -14,7 +14,7 @@ export const GET = handle(async (req) => {
   if (id === null) return Response.json(myFiles(user.id));
   const f = fileBin(user.id, id);
   if (!f) return Response.json({ error: "Không tìm thấy tệp." }, { status: 404 });
-  return new Response(Readable.toWeb(createReadStream(f.path)) as ReadableStream, { headers: {
+  return new Response(fileStream(f.path), { headers: {
     "content-type": "application/octet-stream", "content-length": String(statSync(f.path).size), "cache-control": "private, no-store", "x-content-type-options": "nosniff",
     "content-security-policy": "default-src 'none'; sandbox", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(f.name || `tep-${id.slice(0, 8)}`)}`,
   } });

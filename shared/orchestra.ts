@@ -85,6 +85,11 @@ export type OrchState = {
   id?: string;
   /** Trưởng nhóm thấy việc không có nhánh độc lập (hay không lập được kế hoạch): lượt chạy một model, thẻ ẩn đi. */
   off?: boolean;
+  /**
+   * Trưởng nhóm là model đã định sẵn cho lượt (người dùng chọn tay, model của phiên Code) và nhóm có thành viên mạnh
+   * hơn nó: sơ đồ nói rõ lý do, vì bình thường không ai trong nhóm mạnh hơn trưởng nhóm.
+   */
+  picked?: boolean;
   /** Lúc câu trả lời cuối dừng chờ người dùng duyệt (phase "approval"): đồng hồ của thẻ đứng ở mốc này. */
   paused?: number;
 };

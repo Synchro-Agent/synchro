@@ -10,6 +10,7 @@ import { ORCH_RULES_EN, ORCH_VI2EN } from "./i18n-orchestra";
 import { BUG_RULES_EN, BUG_VI2EN } from "./i18n-bugreport";
 import { CODESPACE_RULES_EN, CODESPACE_SAME, CODESPACE_VI2EN } from "./i18n-codespace";
 import { ERR_RULES_EN, ERR_VI2EN } from "./i18n-chaterr";
+import { PLANLOGIN_RULES_EN, PLANLOGIN_VI2EN } from "./i18n-planlogin";
 import { CX_VI2EN, cxActEn } from "./cxactions";
 import { DESK_VI2EN } from "./i18n-desktop";
 import { DESKB_RULES_EN, DESKB_VI2EN } from "./i18n-desktop-bridge";
@@ -621,7 +622,8 @@ RULES_EN.push(
   [/^(.+) credit hôm nay$/, (m) => `${m[1]} credits today`],
 );
 Object.assign(VI2EN, {
-  "Dùng Chrome của bạn trong khi đang chạy skill chưa kiểm chứng từ danh mục": "Use your Chrome while an unverified catalog skill is running",
+  "Dùng Chrome của bạn khi lượt này có nội dung chưa kiểm chứng":
+    "Use your Chrome while this turn contains unverified content",
   "Nhà cung cấp dự phòng": "Backup provider",
   "Synchro đang chuyển sang phiên bản mới. Lượt này sẽ được gửi lại sau vài giây.": "Synchro is switching to a new version. This turn will be sent again in a few seconds.",
   "Workspace ngắt kết nối giữa chừng.": "The workspace disconnected midway.",
@@ -732,9 +734,6 @@ RULES_EN.push(
   [/^Cho phép Synchro dùng "(.+)"\?$/, (m) => `Allow Synchro to use "${m[1]}"?`],
   [/^Công cụ của (.+)$/, (m) => `A tool from ${m[1]}`],
   [/^Mỗi tài khoản có tối đa (\d+) connector\.$/, (m) => `Each account can have at most ${m[1]} connectors.`],
-  [/^([\s\S]*) — mã không đúng, đã hết hạn hoặc là mã của một lần đăng nhập trước\. Bấm Đăng nhập .*$/, (m) => `${m[1]}`
-    + " — the code is wrong, has expired or belongs to an earlier sign-in."
-    + " Click Sign in to get a new link, then paste the code from that page."],
   [/^Đăng nhập không thành công: ([\s\S]+)$/, (m) => `Sign-in failed: ${m[1]}`],
   [/^Không lấy được mã truy cập: ([\s\S]+)$/, (m) => `Couldn't get an access token: ${m[1]}`],
   [/^Đã đăng nhập nhưng chưa lấy được danh sách công cụ: ([\s\S]+)$/, (m) => `Signed in, but couldn't load the tool list: ${m[1]}`],
@@ -828,6 +827,7 @@ Object.assign(VI2EN, {
   "Song song": "Side by side", "Mã thay đổi": "Code changes", "đang xem": "viewing", "Hai phiên bản giống hệt nhau": "The two versions are identical",
   "Sửa artifact": "Edit artifact", "chỉ thay đổi đúng phần tử tôi chỉ vào, giữ nguyên mọi phần khác.": "change only the element I pointed at and keep everything else.",
   "Bấm vào phần muốn sửa trong khung xem trước": "Click the part you want to change in the preview", "Thoát": "Exit", "Muốn sửa gì ở phần này?": "What should change here?", "Sửa phần này": "Edit this part",
+  "Chờ trả lời xong rồi sửa": "Edit once the reply finishes",
 });
 // Văn bản hành chính
 Object.assign(VI2EN, { "Văn bản hành chính": "Official document", "Văn bản chưa đúng định dạng": "The document is not in the right format" });
@@ -1231,14 +1231,13 @@ Object.assign(VI2EN, {
   "Synchro chưa được kết nối với model nào (chưa đăng nhập gói hoặc chưa có khóa API).": "Synchro isn't connected to any model yet (no plan signed in and no API key).",
   "Synchro chưa được kết nối với model nào.": "Synchro isn't connected to any model yet.",
   "Synchro chưa được kết nối với model nào. Đăng nhập gói ở Cài đặt → Providers, hoặc quản trị viên nhập khóa API.": "Synchro isn't connected to any model yet. Sign in to a plan in Settings → Providers, or ask an administrator to add an API key.",
-  "CLI chưa được cài trên máy chủ.": "The CLI isn't installed on the server.", "CLI không in link đăng nhập.": "The CLI didn't print a sign-in link.", "Đăng nhập không thành công.": "Sign-in failed.",
+  "CLI chưa được cài trên máy chủ.": "The CLI isn't installed on the server.",
+  "Đăng nhập không thành công.": "Sign-in failed.",
   "Hết thời gian đăng nhập (15 phút). Bắt đầu lại nhé.": "Sign-in timed out (15 minutes). Please start again.",
   "Lượt đăng nhập này đã bị hủy hoặc được bắt đầu lại ở nơi khác.":
     "This sign-in was cancelled or started again somewhere else.",
   "CLI không phản hồi sau khi dán mã. Bấm Đăng nhập để thử lại với link mới.":
     "The CLI didn't respond to the code. Click Sign in to try again with a new link.",
-  "Antigravity chưa lưu được phiên đăng nhập. Kiểm tra mã rồi thử lại.":
-    "Antigravity couldn't save the sign-in. Check the code and try again.",
   "Không có lượt đăng nhập nào đang chờ mã. Bắt đầu lại nhé.": "No sign-in is waiting for a code. Please start again.", "Mã không hợp lệ.": "Invalid code.",
   "Thiếu tin nhắn của người dùng.": "The user's message is missing.", "Lượt này chạy quá 30 phút nên đã dừng.": "This turn ran for over 30 minutes and was stopped.",
   "Hạn mức model Claude / GPT trong gói Google (Antigravity) đã hết. Model Gemini của gói vẫn dùng được.": "The Claude / GPT quota in your Google (Antigravity) plan is used up. The plan's Gemini models still work.",
@@ -1408,7 +1407,7 @@ Object.assign(VI2EN, {
   "xem các tab": "listed tabs", "trả lời hộp thoại của trang": "answered a page dialog", "chạy JavaScript trên trang": "ran JavaScript on the page", "xem log của trang": "read the page log",
   "quay lại trang trước": "went back", "tới trang sau": "went forward", "tải lại trang": "reloaded the page", "chờ trang": "waited for the page", "dùng trình duyệt": "used the browser",
 });
-for (const w of ["YouTube", "Wikipedia", "Google"]) SAME_WORDS.add(w);
+for (const w of ["YouTube", "Wikipedia", "Google", "Desktop"]) SAME_WORDS.add(w);
 RULES_EN.push(
   [/^(Đang )?mở (\S+)$/, (m) => `${m[1] ? "Opening" : "Opened"} ${m[2]}`],
   [/^(Đang )?bấm (phần tử \[(\d+)\]|vị trí (.+))$/, (m) => `${m[1] ? "Clicking" : "Clicked"} ${m[3] ? `element [${m[3]}]` : `at ${m[4]}`}`],
@@ -1454,14 +1453,34 @@ Object.assign(VI2EN, {
   "Synchro đang điều khiển": "Synchro is in control", "Chưa kết nối: mở trình duyệt có cài tiện ích Synchro, tiện ích tự kết nối.": "Not connected: open the browser that has the Synchro extension, and it connects by itself.",
   "Đổi trong cửa sổ tiện ích Synchro trên Chrome": "Change it in the Synchro extension window in Chrome", "Nhóm tab Synchro": "Synchro tab group", "Toàn quyền · mọi tab": "Full control · all tabs",
   "Thao tác gần nhất": "Last action",
-  "Bạn xem trực tiếp ngay trên trình duyệt của mình. Tab Synchro đang làm có viền đậm quanh trang và dải “Synchro đang điều khiển tab này” với nút Dừng; Synchro tự mở trang ở tab riêng (nhóm tab “Synchro”), không đè lên tab bạn đang xem.":
-    "You watch it live in your own browser. The tab Synchro is working in has a bold border around the page and a “Synchro is controlling this tab” bar with a Stop button; Synchro opens pages in its own tabs (the “Synchro” tab group), never over the tab you're looking at.",
+  "Bạn xem trực tiếp ngay trên trình duyệt của mình. Tab Synchro đang làm có viền đậm quanh trang và dải cho biết Web, Desktop hay Autopilot đang điều khiển, với nút Dừng. Mỗi bên làm ở nhóm tab riêng, không đè lên tab bạn đang xem.":
+    "You watch it live in your own browser. The tab Synchro is working in has a bold border and a bar that says whether Web, Desktop or Autopilot is in control, with a Stop button. Each one works in its own tab group, never over the tab you're looking at.",
   "Thử nhờ trong khung chat": "Try asking in the chat", "Mở Gmail trên Chrome của tôi và tóm tắt các thư chưa đọc": "Open Gmail in my Chrome and summarize my unread emails",
   "Đọc trang tôi đang mở trên Chrome rồi tóm tắt": "Read the page I have open in Chrome and summarize it", "Điền biểu mẫu đang mở trong tab của tôi bằng thông tin của tôi": "Fill in the form open in my tab with my details",
   "Trình duyệt đã ghép nối": "Paired browsers", "Thêm trình duyệt": "Add a browser", "Ngoại tuyến": "Offline", "Gỡ trình duyệt này": "Remove this browser",
   "Synchro làm việc trong trình duyệt riêng của nó, bạn xem trực tiếp ở đây": "Synchro works in its own browser and you watch it live here",
   "Synchro làm việc ngay trên Chrome / Edge / Brave của bạn, với các tài khoản bạn đã đăng nhập": "Synchro works right in your Chrome / Edge / Brave, with the accounts you're signed in to",
-  "Đã kết nối · toàn quyền": "Connected · full control", "Đã kết nối · nhóm tab Synchro": "Connected · Synchro tab group",
+  "Tại đây ‹tiện ích Chrome›": "This one",
+  "Dùng chung kết nối Web": "Sharing the Web connection",
+  "Dùng chung kết nối Desktop": "Sharing the Desktop connection",
+  "Chưa ghép nối": "Not paired",
+  "Đoạn chat ở web dùng Chrome của bạn": "Web chats use your Chrome",
+  "Đoạn chat ở Desktop dùng Chrome của bạn": "Desktop chats use your Chrome",
+  "Ghép nối ‹tiện ích Chrome›": "Pair",
+  "Ghép nối từ Synchro Web": "Pair from Synchro Web",
+  "Ghép nối từ Synchro Desktop": "Pair from Synchro Desktop",
+  "Không cần ghép thêm: Synchro dùng chung kết nối đang có.":
+    "No need to pair again: Synchro shares the current connection.",
+  "Tắt thì đoạn chat ở web không dùng Chrome của bạn. Autopilot không đổi.":
+    "When off, web chats don't use your Chrome. Autopilot is unaffected.",
+  "Tắt thì đoạn chat ở Desktop không dùng Chrome của bạn. Autopilot không đổi.":
+    "When off, Desktop chats don't use your Chrome. Autopilot is unaffected.",
+  "Tiện ích có bản mới: tải về, chép đè vào thư mục cũ rồi bấm tải lại.":
+    "Extension update: download it, overwrite the old folder, then press reload.",
+  "Tài khoản đã ghép nối 20 trình duyệt. Gỡ bớt trong Cài đặt → Khả năng.":
+    "This account has 20 paired browsers. Remove some in Settings → Capabilities.",
+  "Chrome đang tắt ở đây": "Chrome is off here",
+  "Tab đang được dùng": "Tab in use",
   "Chrome chưa kết nối": "Chrome not connected", "Trình duyệt của Synchro bị khóa": "Synchro's browser is locked", "Không thấy tệp": "File not found", "Tên tệp đính kèm trong chat": "Name of a file attached in the chat",
   "Mã ghép nối gồm 8 ký tự, ví dụ ABCD-EFGH.": "The pairing code has 8 characters, like ABCD-EFGH.",
   "Mã ghép nối không đúng hoặc đã hết hạn. Lấy mã mới trong Synchro: Cài đặt → Khả năng → Trình duyệt của bạn.": "That pairing code is wrong or has expired. Get a new one in Synchro: Settings → Capabilities → Your browser.",
@@ -1497,6 +1516,9 @@ RULES_EN.push(...BUG_RULES_EN);
 // Lỗi của lượt chat và dòng báo đổi model.
 addNew(VI2EN, ERR_VI2EN);
 RULES_EN.push(...ERR_RULES_EN);
+// Đăng nhập một gói không xong.
+addNew(VI2EN, PLANLOGIN_VI2EN);
+RULES_EN.push(...PLANLOGIN_RULES_EN);
 // Tên tính năng nhiều model cùng làm một việc: giữ nguyên ở cả hai ngôn ngữ. Thẻ của nhóm ghi "Workflow · 3 agent"
 // như chủ sản phẩm chọn (thuật ngữ giữ nguyên); mục VI2EN của "{n} agent" chỉ để tiếng Anh có số nhiều.
 SAME_WORDS.add("Orchestra");
@@ -1959,6 +1981,7 @@ Object.assign(VI2EN, { "Ẩn/hiện bảng phiên": "Show or hide the session pa
 Object.assign(VI2EN, {
   "Tìm lệnh, đoạn chat, skill…": "Search commands, chats, skills…", "Tìm kiếm…": "Search…",
   "Nhắn thêm vào việc đang làm…": "Add to the current task…", "Đang tải danh sách model…": "Loading models…",
+  "npm không trả lời": "npm did not respond",
   "Địa chỉ ảnh không hợp lệ.": "Invalid image address.", "Không tải được ảnh.": "Couldn't load the image.", "Thư mục giữ lại không hợp lệ.": "Invalid kept folder.", "Viết tin nhắn… gõ @ để chọn tệp": "Write a message… type @ to pick files", "Viết tin nhắn…": "Write a message…",
 });
 

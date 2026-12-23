@@ -371,11 +371,16 @@ input,textarea{font:inherit;color:inherit;outline:0}
 
 .lnk{text-decoration:underline;cursor:pointer;color:inherit}
 /* Thông báo chỉ để đọc: pointer-events:none để không chặn cú bấm vào nút nằm dưới nó; isolation + --z-toast giữ nó trên bảng artifact (luật kính
-   của glass.css không còn kéo .toast về --z-sticky). Điện thoại / máy tính bảng: hiện ở trên (dưới thanh trên) thay vì góc dưới, nơi nó phủ đúng
-   nút +, micro, chọn model của khối soạn tin vài giây sau mỗi câu trả lời (vd. "GPT-6 Luna chạy bằng khóa API chung…"; tests/ui/popovers.mjs).
+   của glass.css không còn kéo .toast về --z-sticky). Hiện ở trên, dưới thanh trên, ở mọi bề rộng: góc dưới là chỗ của
+   khối soạn tin (vòng mức dùng, micro, chọn model, nút gửi), thông báo ở đó phủ mất chúng vài giây sau mỗi câu trả lời
+   (tests/ui/toast-place.mjs). Có dải nhắc hay đang mở bảng artifact / tệp / trình duyệt thì hiện dưới dải nhắc
+   và đầu bảng đó (--toast-top, ui/toastplace.ts).
    Trang Tải ứng dụng giữ thông báo ở đáy (.dl-toast, không có khối soạn tin). */
-.toast{position:fixed;right:24px;bottom:24px;isolation:isolate;pointer-events:none;display:flex;gap:8px;align-items:center;background:var(--card);box-shadow:var(--shadow);border-radius:var(--r-menu);padding:10px 14px;font-size:var(--fs-2);z-index:var(--z-toast);max-width:min(560px,calc(100vw - 48px));animation:pop .2s backwards}
-@media (max-width:860px){.toast:not(.dl-toast){top:calc(64px + env(safe-area-inset-top));bottom:auto;left:16px;right:16px;margin-inline:auto;width:max-content;max-width:calc(100vw - 32px)}}
+.toast{position:fixed;isolation:isolate;pointer-events:none;display:flex;gap:8px;align-items:center;
+  background:var(--card);box-shadow:var(--shadow);border-radius:var(--r-menu);padding:10px 14px;font-size:var(--fs-2);
+  z-index:var(--z-toast);animation:pop .2s backwards}
+.toast:not(.dl-toast){top:max(calc(64px + env(safe-area-inset-top)),var(--toast-top,0px));left:16px;right:16px;
+  margin-inline:auto;width:max-content;max-width:min(560px,calc(100vw - 32px))}
 /* Thông báo có nút (Autopilot xong: "Mở đoạn chat"): nhận cú bấm, chữ co lại để nút không tràn ra ngoài. */
 .toast.act{pointer-events:auto;padding-block:6px;padding-inline-end:6px}
 .toast.act>span{min-width:0}
@@ -1175,6 +1180,7 @@ table{font-variant-numeric:tabular-nums}h1,h2,h3{text-wrap:balance}
 .sk-gh{display:flex;align-items:center}
 .sk-gh input{flex:1;min-width:0;border:0;background:transparent;font:inherit;color:var(--text);outline:none}
 .sk-err span{white-space:pre-line}
+[data-theme="dark"] .sk-err{color:var(--ds-bad);background:rgba(239,138,122,.1)}
 .sk-choices{display:flex;flex-direction:column;max-height:46vh;overflow:auto;border:.5px solid var(--border);border-radius:var(--r-plate)}
 .sk-choice{display:flex;align-items:center;gap:12px;padding:9px 12px;border-top:.5px solid var(--border);font-size:var(--fs-2)}
 .sk-choice b{font-weight:460}
@@ -1686,7 +1692,6 @@ b,strong{font-weight:560}
   .sp-tline{grid-template-columns:44px minmax(0,1fr)}
   .sp-who{grid-column:2}
   .sp-dline{flex-wrap:wrap}
-  .sp-editor textarea{min-height:220px}
 }
 .modal .sp-vp-foot>label{margin:0;font-size:var(--fs-label)}
 .nav-sub{position:relative;display:flex;flex-direction:column;gap:1px;padding:1px 0 3px 21px}
@@ -2343,7 +2348,7 @@ html body .scroll-down.gen{left:50%;translate:-50% 0;width:auto;padding:0 14px 0
 .art-head-t span{font-size:var(--fs-1);color:var(--text-3)}
 .art-ver{display:flex;align-items:center;gap:0;font-size:var(--fs-1);color:var(--text-2);white-space:nowrap;font-variant-numeric:tabular-nums}
 .art-ver .icon-btn{width:24px;height:24px}
-.art-ver .icon-btn:disabled{opacity:.3}
+:is(.art-ver,.art-acts) .icon-btn:disabled{opacity:.3}
 .art-tabs{display:flex;padding:2px;border-radius:var(--r-pill);background:var(--hover);flex:none}
 .art-tabs button{height:26px;padding:0 10px;border-radius:var(--r-pill);font-size:var(--fs-label);color:var(--text-2)}
 .art-tabs button.on{background:var(--card);color:var(--text);box-shadow:0 0 0 .5px var(--border-strong)}
@@ -3125,12 +3130,14 @@ button.tk-pill:hover{color:var(--text)}
 
 
 /* ===================== Bàn trộn ngữ cảnh (mixer.tsx) ===================== */
-.cx-w{position:relative;display:flex;align-items:center;flex:none}
+/* Không đặt position: bảng neo vào cả ô soạn tin (.composer), nên luôn nằm trên ô nhập dù ô một dòng, nhiều dòng
+   hay xếp hai hàng. */
+.cx-w{display:flex;align-items:center;flex:none}
 .cx-pill{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 9px;border-radius:var(--r-pill);font-size:var(--fs-1);font-variant-numeric:tabular-nums;color:var(--text-2);border:.5px solid var(--border);background:transparent;transition:background .15s,color .15s,border-color .15s}
 .cx-pill:hover{background:var(--hover);color:var(--text)}
 .cx-pill.hot{color:#b45309;border-color:color-mix(in srgb,#d97706 55%,transparent);background:color-mix(in srgb,#f59e0b 10%,transparent)}
 [data-theme="dark"] .cx-pill.hot{color:var(--ds-warn)}
-.cx-pop{position:absolute;right:0;bottom:calc(100% + 10px);width:min(380px,calc(100vw - 32px));max-height:min(560px,70vh);overflow:auto;background:var(--card);border-radius:var(--r-menu);box-shadow:var(--shadow);border:.5px solid var(--border);padding:12px 14px 10px;z-index:var(--z-menu);animation:pop .16s var(--ease) backwards;transform-origin:bottom right;text-align:left}
+.cx-pop{position:absolute;right:0;bottom:calc(100% + 10px);width:min(380px,100%);max-height:min(560px,calc(100dvh - var(--dock-h,140px) - 44px));overflow:auto;background:var(--card);border-radius:var(--r-menu);box-shadow:var(--shadow);border:.5px solid var(--border);padding:12px 14px 10px;z-index:var(--z-menu);animation:pop .16s var(--ease) backwards;transform-origin:bottom right;text-align:left}
 .cx-h{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}
 .cx-h b{font-size:var(--fs-chat);color:var(--text)}
 .cx-h span{font-size:var(--fs-1);color:var(--text-3)}
@@ -3209,8 +3216,9 @@ button.tk-pill:hover{color:var(--text)}
   .overlay{z-index:var(--z-overlay)}
 }
 @media (max-width:760px){
-  /* Bàn trộn ngữ cảnh: bảng mở ra nằm trọn trong màn hình (canh theo mép màn hình, không theo nút). */
-  .cx-pop{position:fixed;left:12px;right:12px;bottom:calc(112px + env(safe-area-inset-bottom));width:auto;max-height:calc(100vh - 190px)}
+  /* Bàn trộn ngữ cảnh: bảng canh theo mép màn hình, đứng ngay trên khối soạn tin. --dock-h là chiều cao thật của khối
+     (Thread.tsx), đã gồm 28px đệm trên: trừ 20px thì bảng cách ô soạn tin 8px. */
+  .cx-pop{position:fixed;left:12px;right:12px;bottom:calc(var(--dock-h,140px) - 20px);width:auto;max-height:calc(100dvh - var(--dock-h,140px) - 44px)}
   /* Menu chọn model: rộng vừa màn hình (canh theo nút ở mép phải). */
   .model-menu{width:min(420px,calc(100vw - 24px))}
   /* Tên đoạn chat cắt gọn để không đè nút Sản phẩm; dòng nhắc "Synchro là AI…" ẩn, chỉ giữ bộ chọn model. */

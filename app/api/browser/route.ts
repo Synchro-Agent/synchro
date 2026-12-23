@@ -1,6 +1,7 @@
 import { AuthError, can, handle, requireUser, sameOrigin } from "../../../server/authstore";
-import { extAllowed, hasDevice } from "../../../server/browserext";
+import { extAllowed, hasDevice, surfacePrefs } from "../../../server/browserext";
 import { browserDefault, capsState } from "../../../server/caps";
+import { surfaceOf } from "../../../server/surface";
 import { agent, ticket } from "../../../server/workspace";
 
 export const runtime = "nodejs";
@@ -12,10 +13,12 @@ export const dynamic = "force-dynamic";
 const lockReason = (k?: string) => k === "admin" ? "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Code và Cloud sandbox, nên chưa dùng được trình duyệt." : k === "server" ? "Máy chủ chưa bật dịch vụ workspace nên chưa có trình duyệt." : undefined;
 
 export const GET = handle(async (req) => {
-  const { user } = requireUser(req);
+  const { user, session } = requireUser(req);
   const st = capsState(user);
   const reason = lockReason(st.locks.browse);
-  return Response.json({ available: !reason, reason, control: st.caps.browse, ext: { allowed: extAllowed() && can(user, "chrome"), paired: hasDevice(user.id) && can(user, "chrome") }, target: browserDefault(st) });
+  const target = browserDefault(st, surfacePrefs(user.id)[surfaceOf(req, session)]);
+  return Response.json({ available: !reason, reason, control: st.caps.browse,
+    ext: { allowed: extAllowed() && can(user, "chrome"), paired: hasDevice(user.id) && can(user, "chrome") }, target });
 });
 
 export const POST = handle(async (req) => {

@@ -259,6 +259,7 @@ export const EN2VI: Record<string, string> = {
   "Only the Owner can add, change or remove API keys.": "Chỉ chủ sở hữu mới thêm, đổi hoặc gỡ được khóa API.",
   "Updated plan CLIs": "Đã cập nhật CLI của các gói", "Changed weekly CLI updates": "Đổi việc cập nhật CLI hằng tuần", "Rolled back a plan CLI": "Đã trả CLI của gói về bản trước",
   "CLI updates": "Cập nhật CLI", "Up to date": "Đã mới nhất", "Update failed": "Chưa cập nhật được", "New version failed its check": "Bản mới không qua kiểm tra",
+  "Update scheduled": "Chờ cập nhật",
   "Skipped": "Bỏ qua", "Rolled back": "Đã trả về bản trước", "Watching first chats": "Đang theo dõi các lượt đầu", "Not checked yet": "Chưa kiểm tra",
   "Checked": "Kiểm tra", "Previous": "Bản trước", "First chats on this version:": "Các lượt đầu với bản này:", "Roll back": "Trả về bản trước",
   "CLI update finished. Results are below and in Autopilot": "Đã cập nhật CLI xong. Kết quả ở dưới và trong Autopilot",
@@ -271,6 +272,8 @@ export const EN2VI: Record<string, string> = {
   "Around 04:00 server time, Synchro installs the newest Claude Code, Codex, Antigravity and Grok CLI next to the current ones and checks each new version with an administrator's existing sign-in (no chat, no plan usage). It switches only if the check passes and keeps the previous version. If the first real chats fail, Synchro switches back on its own. Plan sign-ins are never touched.": "Khoảng 04:00 giờ máy chủ, Synchro cài bản mới nhất của Claude Code, Codex, Antigravity và Grok CLI cạnh bản đang chạy rồi kiểm tra từng bản mới bằng đăng nhập sẵn có của quản trị viên (không chat, không tốn hạn mức gói). Chỉ đổi sang bản mới khi đạt kiểm tra, và giữ bản trước. Nếu các lượt chat thật đầu tiên lỗi, Synchro tự trả về bản trước. Đăng nhập gói không bao giờ bị đụng tới.",
   "Installing and checking new versions…": "Đang cài và kiểm tra bản mới…", "Last run": "Lần chạy gần nhất", "Not run yet.": "Chưa chạy lần nào.", "Next run": "Lần tới",
   "Update now": "Cập nhật ngay", "Updating…": "Đang cập nhật…",
+  "Early update on {at} to get {models}.": "Cập nhật sớm lúc {at} để có {models}.",
+  "Early update within 15 minutes to get {models}.": "Cập nhật sớm trong 15 phút tới để có {models}.",
   "Turned off on this server (SYNCHRO_CLI_AUTOUPDATE=0).": "Máy chủ này đã tắt (SYNCHRO_CLI_AUTOUPDATE=0).",
   "Only the Owner can turn weekly updates on or off, update now or roll back, since this installs software on the server for everyone.": "Chỉ chủ sở hữu mới bật / tắt cập nhật hằng tuần, cập nhật ngay hay trả về bản trước, vì việc này cài phần mềm lên máy chủ cho mọi người.",
   "Only the Owner can change bot protection keys and disposable email blocking.": "Chỉ chủ sở hữu mới đổi được khóa chống bot và việc chặn email dùng một lần.",
@@ -612,6 +615,8 @@ Object.assign(EN2VI, {
   "30 days": "30 ngày", "Session": "Phiên", "Week": "Tuần", "Use default limits": "Dùng hạn mức mặc định",
   "Model prices": "Bảng giá model", "USD per 1 million tokens, used to turn tokens into cost. Claude prices are official; others are estimates you should check against each provider's pricing page.": "USD cho mỗi 1 triệu token, dùng để quy token ra chi phí. Giá Claude là giá chính thức; các hãng khác là giá ước tính, bạn nên đối chiếu với trang giá của từng hãng.",
   "Model": "Model", "Input": "Đầu vào", "Output": "Đầu ra", "Cache read": "Đọc cache", "Official": "Chính thức", "Custom": "Tùy chỉnh", "Estimate": "Ước tính", "Reset price": "Đặt lại giá",
+  "Prompts from {from} tokens: ${in} input, ${out} output, ${cache} cache read":
+    "Yêu cầu dài từ {from} token: ${in} đầu vào, ${out} đầu ra, ${cache} đọc cache",
   "Session limit saved": "Đã lưu hạn mức phiên", "Weekly limit saved": "Đã lưu hạn mức tuần", "Limits now apply to administrators": "Hạn mức giờ áp dụng cả cho quản trị viên",
   "Administrators have no limit": "Quản trị viên không bị giới hạn", "Limit saved": "Đã lưu hạn mức", "Using default limits": "Đang dùng hạn mức mặc định", "Price saved": "Đã lưu giá", "Price reset": "Đã đặt lại giá",
 });
@@ -892,10 +897,18 @@ Object.assign(EN2VI, {
   "Your administrator has not enabled Synchro Code and Cloud sandbox for your account, so Synchro's own browser is off. Your own Chrome still works through the extension.":
     "Quản trị viên chưa bật Synchro Code và Cloud sandbox cho tài khoản của bạn nên trình duyệt của Synchro đang tắt. Chrome của bạn vẫn dùng được qua tiện ích.",
   "Your browser": "Trình duyệt của bạn",
-  "Install the Synchro extension in Chrome, Edge or Brave and pair it with your account. Synchro then works right in your browser, with the sites you are already signed in to. It has full control of every tab by default; you can limit it to the Synchro tab group in the extension. Each Synchro account pairs its own browsers, on any computer.":
-    "Cài tiện ích Synchro vào Chrome, Edge hoặc Brave rồi ghép nối với tài khoản của bạn. Từ đó Synchro làm việc ngay trên trình duyệt của bạn, với các trang bạn đã đăng nhập sẵn. Mặc định Synchro có toàn quyền trên mọi tab; bạn có thể giới hạn chỉ nhóm tab Synchro trong cửa sổ tiện ích. Mỗi tài khoản Synchro ghép nối trình duyệt của mình, trên bất kỳ máy nào.",
-  "When this is on, Synchro works in your browser unless you ask for its own browser. You can also just say “on my Chrome” in a message.":
-    "Khi bật, Synchro làm trên trình duyệt của bạn trừ khi bạn nhờ dùng trình duyệt của Synchro. Bạn cũng có thể chỉ cần nói “trên Chrome của tôi” trong tin nhắn.",
+  ["Install the Synchro extension in Chrome, Edge or Brave and pair it with your account. Synchro then works "
+    + "right in your browser, with the sites you are already signed in to. By default it only uses tabs it opens "
+    + "and tabs you share; you can allow every tab in the extension. Web and Desktop connect separately and work "
+    + "side by side. Each Synchro account pairs its own browsers, on any computer."]:
+    "Cài tiện ích Synchro vào Chrome, Edge hoặc Brave rồi ghép nối với tài khoản của bạn. Từ đó Synchro làm việc ngay "
+    + "trên trình duyệt của bạn, với các trang bạn đã đăng nhập sẵn. Mặc định Synchro chỉ dùng tab nó tự mở và tab bạn "
+    + "chia sẻ; muốn nó dùng mọi tab thì chọn trong cửa sổ tiện ích. Web và Desktop kết nối riêng, dùng song song "
+    + "được. Mỗi tài khoản Synchro ghép nối trình duyệt của mình, trên bất kỳ máy nào.",
+  ["When this is on, Synchro works in your browser unless you ask for its own browser. Web and Desktop each keep "
+    + "their own choice. You can also just say “on my Chrome” in a message."]:
+    "Khi bật, Synchro làm trên trình duyệt của bạn trừ khi bạn nhờ dùng trình duyệt của Synchro. Web và Desktop mỗi "
+    + "nơi nhớ lựa chọn riêng. Bạn cũng có thể chỉ cần nói “trên Chrome của tôi” trong tin nhắn.",
 });
 // Nhật ký quản trị: ghép nối trình duyệt qua tiện ích Synchro.
 EN2VI["Paired a browser (Synchro extension)"] = "Ghép nối trình duyệt (tiện ích Synchro)";

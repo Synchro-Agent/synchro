@@ -10,6 +10,8 @@
  */
 export type ModelInfo = {
   key: string; id: string; name: string; blockedUntil?: number; isNew?: boolean; since?: number;
+  /** Hãng ra sau danh sách nền của sổ model (server/modelreg.ts regMark), không hết hạn như isNew. */
+  late?: boolean;
 };
 // Gói subscription của người dùng trong một nhóm hãng (bộ chọn model gộp gói và khóa API theo hãng, xem server/ai/subs.ts):
 // blockedUntil: gói đang hết hạn mức tới lúc nào; usingApiUntil: người dùng đã đồng ý dùng khóa API thay gói tới lúc nào.
@@ -69,7 +71,8 @@ export const allowsModel = (models: string[], key: string) => models.includes(AL
 // Model tương đương giữa gói subscription và khóa API của cùng hãng ("sub-claude/sonnet" ↔ "anthropic/claude-sonnet-5-5",
 // "sub-codex/gpt-6.1-sol" ↔ "openai/gpt-6.1-sol", "sub-agy/gemini-3-pro" ↔ "google/gemini-3-pro-preview", "sub-grok/grok-4.7" ↔ "xai/grok-4.7"):
 // trùng mã, rồi mã chứa nhau, rồi cùng dòng model (opus, sonnet, pro, flash, build…). Danh sách ứng viên xếp mới nhất trước nên hòa điểm thì lấy bản mới nhất.
-const FAMILY = /\b(fable|opus|sonnet|haiku|astra|sol|luna|mini|nano|pro|ultra|flash|lite|build|reasoning)\b/g;
+const FAMILY = new RegExp(String.raw`\b(fable|opus|sonnet|haiku|astra|sol|luna|mini|nano|pro|ultra|flash|lite|build`
+  + String.raw`|reasoning|helium|hydrogen|neon|carbon|argon)\b`, "g");
 export function equivalentModel(from: string, candidates: { key: string; id: string }[]): string | null {
   if (!candidates.length) return null;
   const id = (splitKey(from).id || from).toLowerCase();

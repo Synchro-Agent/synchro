@@ -64,9 +64,11 @@ export type RateWindow = { window: string; usedPct?: number; resetsAt?: number; 
 export type Usage = { input: number; output: number; cacheRead?: number; cacheWrite?: number; costUsd?: number; limits?: RateWindow[] };
 
 /** Mã lỗi: quota (hết hạn mức), rate (giới hạn tốc độ, quá tải ngắn hạn), auth (cần đăng nhập lại),
- *  refusal (hãng từ chối nội dung của yêu cầu, gói vẫn tốt), other, aborted (người dùng bấm Dừng),
+ *  model (hãng không còn model này), refusal (hãng từ chối nội dung của yêu cầu, gói vẫn tốt), other,
+ *  aborted (người dùng bấm Dừng),
  *  timeout (CLI im lặng quá lâu hoặc chạm mức trần của lượt), busy (lượt khác của cùng tài khoản đang giữ CLI quá lâu). */
-export type ErrorCode = "quota" | "rate" | "auth" | "plan" | "refusal" | "other" | "aborted" | "timeout" | "busy";
+export type ErrorCode = "quota" | "rate" | "auth" | "plan" | "model" | "refusal" | "other" | "aborted" | "timeout"
+  | "busy";
 
 export type Inject = (text: string, atEdge: () => void) => Promise<boolean>;
 
@@ -77,7 +79,8 @@ export type Event =
   | { kind: "usage"; usage: Usage }
   /** via: engine thực sự trả lời (vd. "api:anthropic" khi đã chuyển sang khóa API dự phòng). */
   /** denied: công cụ CLI tự chặn trong lượt (agy -p) — lượt dừng sớm; bên gọi nhắc model làm tiếp bằng công cụ được phép. */
-  | { kind: "final"; text: string; via?: string; denied?: string[] }
+  /** cut: câu trả lời dừng giữa chừng vì chạm trần đầu ra, CLI không viết tiếp nữa. */
+  | { kind: "final"; text: string; via?: string; denied?: string[]; cut?: boolean }
   | { kind: "error"; message: string; code?: ErrorCode }
   /** Luồng đầu ra tới một khối gọi công cụ (Claude Code): chữ viết trước lời gọi đã nhận đủ. */
   | { kind: "tooluse" }

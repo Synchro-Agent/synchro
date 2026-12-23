@@ -90,6 +90,11 @@ type CodeTeamIn = {
   sid?: string | number;
   /** Người dùng chọn Orchestra ở bộ chọn model: việc có từ một bước nối trở lên thì chia như việc nền (Autopilot). */
   team?: boolean;
+  /**
+   * model do người dùng chọn: dẫn nhóm dù yếu hơn thành viên. Không thì model chỉ là lựa chọn rẻ của Tự động, nhóm lấy
+   * trưởng nhóm đủ sức cho việc và nơi gọi chạy lượt bằng model đó (team.boss).
+   */
+  lock: boolean;
 };
 /** Chế độ chỉ phân tích của khung Code: thành viên không viết bản vá. */
 export const readOnlyMode = (mode?: string) => mode === "plan" || mode === "debug";
@@ -108,7 +113,7 @@ export async function codeTeam(o: CodeTeamIn): Promise<{ messages: Msg[]; team: 
   const name = (k: string) => code.names.get(k) ?? k.split("/").pop() ?? k;
   const patches = !readOnlyMode(o.mode);
   const team = await orchestraTurn({
-    user: o.user, q: o.q, messages: o.messages, name, routed: o.model, lock: true, surface: "code", code,
+    user: o.user, q: o.q, messages: o.messages, name, routed: o.model, lock: o.lock, surface: "code", code,
     // Mã nguồn chỉ đọc khi nhóm thật sự chạy (đã có đội, còn lượt chia trong ngày).
     src: () => codeContext(o.user.id, o.d, o.q.text), patches, web: o.web, plansOnly: o.plansOnly,
     rules: o.rules, task: o.task, signal: o.signal, where: o.sid !== undefined ? `code:${o.sid}` : undefined,

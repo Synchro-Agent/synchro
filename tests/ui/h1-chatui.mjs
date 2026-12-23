@@ -23,7 +23,9 @@ let codexIn = false;
 const ONLY = new Set(process.argv.slice(2).map((s) => s.toUpperCase()));
 const VIEW = {
   desktop: { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false },
-  mobile: { width: 390, height: 844, deviceScaleFactor: 2, mobile: true },
+  // Mật độ điểm ảnh để 1: từ Chrome 159.0.8154.113, giả lập mật độ 2 làm khung con khác nguồn báo viewport còn một nửa
+  // (640×360 thay vì 1280×720). Màn hình mật độ 2 thật không bị.
+  mobile: { width: 390, height: 844, deviceScaleFactor: 1, mobile: true },
 };
 
 let pass = 0, fail = 0;

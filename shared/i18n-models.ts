@@ -35,11 +35,19 @@ export const MODELS_VI2EN: Record<string, string> = {
   "Đăng nhập gói {plan} có {agent} để dùng agent này.": "Sign in to a {plan} plan that includes {agent} to use it.",
   "Hãng chưa có model riêng cho code, đây là model thường.":
     "This provider has no dedicated coding model; these are its regular models.",
+  "Hãng đã gỡ {missing} nên lượt này dùng {model}.": "The provider removed {missing}, so this turn uses {model}.",
+  "{missing} cần bản CLI mới hơn nên lượt này dùng {model}.":
+    "{missing} needs a newer CLI version, so this turn uses {model}.",
   "Gói {plan} của bạn chưa có {missing} nên lượt này dùng {model}.":
     "Your {plan} plan doesn't include {missing}, so this turn uses {model}.",
 };
 const STEP_EN: Record<string, string> = { "chữ": "text", "công cụ": "tools", "ảnh": "images" };
-const stepsEn = (s: string) => s.replace(/(chữ|công cụ|ảnh) (✓|✗)/g, (_, w, k) => `${STEP_EN[w]} ${k}`).replace(/model của gói, CLI chính chủ chạy/g, "plan model, run by the provider's own CLI");
+const stepsEn = (s: string) => s.replace(/(chữ|công cụ|ảnh) (✓|✗)/g, (_, w, k) => `${STEP_EN[w]} ${k}`)
+  .replaceAll("model của gói, CLI chính chủ chạy", "plan model, run by the provider's own CLI")
+  .replaceAll("chỉ có ở gói của thành viên khác, gói của bạn chưa có", "only in another member's plan, not in yours")
+  .replaceAll("chỉ hiện ở Synchro Code", "shown only in Synchro Code")
+  .replaceAll("chưa hiện: màn hình chính đang giới hạn model (Cài đặt → Providers)",
+    "not shown yet: the main screen is limited to chosen models (Settings → Providers)");
 export const MODELS_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Synchro đã thêm model mới: (.+)$/, (m) => `Synchro added new models: ${m[1]}`],
   [/^Model mới chưa dùng được: (.+)$/, (m) => `New models not ready yet: ${m[1]}`],
@@ -59,6 +67,10 @@ export const MODELS_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
   // Lời báo đổi model ở nhật ký Autopilot / tự sửa PR (shared/codemodels.ts swapNote), xét trước câu "chưa có …" dưới.
   [/^_?Gói (.+?) của bạn chưa có (.+?) nên lượt này dùng (.+)\.(_?)$/,
     (m) => `${m[4]}Your ${m[1]} plan doesn't include ${m[2]}, so this turn uses ${m[3]}.${m[4]}`],
+  [/^_?Hãng đã gỡ (.+?) nên lượt này dùng (.+)\.(_?)$/,
+    (m) => `${m[3]}The provider removed ${m[1]}, so this turn uses ${m[2]}.${m[3]}`],
+  [/^_?(.+?) cần bản CLI mới hơn nên lượt này dùng (.+)\.(_?)$/,
+    (m) => `${m[3]}${m[1]} needs a newer CLI version, so this turn uses ${m[2]}.${m[3]}`],
   [/^(.+) không có trong gói của bạn, nên Synchro đã trả lời bằng (.+)\.$/,
     (m) => `${m[1]} isn't included in your plan, so Synchro answered with ${m[2]}.`],
   [/^(.+) không có trong gói của bạn, chuyển sang (.+)$/,

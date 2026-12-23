@@ -12,6 +12,7 @@ import { MAX_FILES_PER_MESSAGE } from "../../../shared/fileproc/types";
 import type { Upload } from "../../../server/uploads";
 import { timed } from "../../../server/servertiming";
 import { drainingResponse } from "../../../server/drain";
+import { surfaceOf } from "../../../server/surface";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,7 +68,8 @@ export const POST = timed(async (req: Request) => {
       if (typeof slot === "string") { agentInbox.delete(ibox); return; }
       try {
         const out = await withSlot(slot, () => runAgentTurn({ user: c.user, sid, pick, system: String(system), messages: msgs, project, skills: !!wantSkills, emit, signal,
-          inbox: () => box.splice(0), wake: inboxWake(box), perm: p, files: ups, mode, team: rawTeam === true }));
+          inbox: () => box.splice(0), wake: inboxWake(box), perm: p, files: ups, mode, team: rawTeam === true,
+          surface: surfaceOf(req, c.session), onStop: () => { RunService.stopCode(c.user.id, sid); } }));
         text = out.text; d = out.d;
         const left = box.splice(0);
         emit({ t: "done", text: out.text, skills: out.skills, ...(left.length ? { steer: left } : {}) });

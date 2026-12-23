@@ -28,7 +28,11 @@ export function parseId(raw: string): Parsed {
     const num = /^v?(\d{1,3}(?:\.\d{1,3})*)(o?)$/.exec(tok);
     const oser = /^([a-z])(\d{1,2})$/.exec(tok);
     // Số sau phần tên ("gemini-2.0-flash-001", "grok-4.20-0309-…") là số bản sửa hoặc ngày, không phải phiên bản và không phải tên dòng.
-    if ((num && done) || /^0\d{3}$/.test(tok)) { if (version.length) done = true; continue; }
+    // Số sau chữ chỉ bản xem trước là ngày ("gemini-helium-preview-12-2026"); "-001" là số bản dựng dù tên chưa có số.
+    if ((num && done) || /^0\d{2,3}$/.test(tok) || (preview && /^\d+$/.test(tok))) {
+      if (version.length) done = true;
+      continue;
+    }
     if (num) {
       version.push(...num[1].split(".").map(Number));
       if (num[2]) words.push(num[2]);
@@ -87,19 +91,27 @@ export function datedDuplicate(id: string, all: Set<string>): boolean {
 export const OPEN_WEIGHT = /(gpt-oss|llama|qwen|mistral|mixtral|gemma|phi-\d)/i;
 const FAST_WORDS = new Set(["haiku", "flash", "lite", "mini", "nano", "luna", "small", "tiny", "micro", "instant", "fast"]);
 const STRONG_WORDS = new Set(["opus", "fable", "mythos", "astra", "argon", "ultra", "pro", "max"]);
-const FRONTIER_WORDS = new Set(["fable", "mythos", "astra", "argon", "ultra"]);
+// Argon không ở đây: Gemini 4 Neon đã thay nó, và Carbon là model mạnh nhất của đời 4.
+const FRONTIER_WORDS = new Set(["fable", "mythos", "astra", "ultra"]);
 // Dòng chính không có chữ chỉ hạng nhưng từ một phiên bản trở lên là hạng mạnh nhất của hãng (so theo số, nên Grok 10 vẫn là hạng mạnh).
 // Grok: cả bản -reasoning / -non-reasoning / -multi-agent ("grok-4.5-reasoning"); bản "-fast" / "-mini" là hạng nhanh (khớp chữ chỉ hạng trước).
 const STRONG_FROM: { family: RegExp; from: number }[] = [{ family: /^grok(-(reasoning|non-reasoning|multi-agent))?$/, from: 4.5 }];
+// Gemini từ đời 4 đặt tên theo nguyên tố, tên không nói lên hạng: Hydrogen rồi Helium (hãng cho thay Hydrogen, cùng
+// giá) là model nhẹ, Neon chuẩn, Carbon mạnh. Chỉ xét ở mã "gemini-…": các chữ này là tên thường ở hãng khác.
+const GEMINI_TIER: Record<string, Tier> = { hydrogen: "fast", helium: "fast", neon: "balanced", carbon: "strong" };
 const words = (key: string) => key.toLowerCase().split("/").pop()!.split(/[-_./\s]/).filter(Boolean);
-export function tierOf(key: string): Tier {
+/** Hạng khi mã model thật sự cho biết (chữ chỉ hạng, tên dòng đã biết); null: không biết, tierOf coi là cân bằng. */
+export function knownTier(key: string): Tier | null {
   const w = words(key);
   if (w.some((x) => STRONG_WORDS.has(x))) return "strong";
   if (OPEN_WEIGHT.test(key) || w.some((x) => FAST_WORDS.has(x))) return "fast";
+  const element = w[0] === "gemini" ? w.find((x) => x in GEMINI_TIER) : undefined;
+  if (element) return GEMINI_TIER[element];
   const p = parseId(key);
   if (STRONG_FROM.some((r) => r.family.test(p.family) && p.version.length && versionNum(p.version) >= r.from)) return "strong";
-  return "balanced";
+  return null;
 }
+export const tierOf = (key: string): Tier => knownTier(key) ?? "balanced";
 export const isFrontier = (key: string) => tierOf(key) === "strong" && words(key).some((x) => FRONTIER_WORDS.has(x));
 
 // Model chỉ dùng để viết code (không hợp cho việc chung): tên dòng chứa build / codex / coder / code-. Xét phần tên model
@@ -108,6 +120,11 @@ export const isFrontier = (key: string) => tierOf(key) === "strong" && words(key
 // Codestral, Devstral (Mistral) là model riêng cho code dù tên không có chữ "code" tách rời: không nhận ra thì bộ chọn
 // của Code ghi sai "hãng chưa có model riêng cho code".
 const CODE_ONLY_RE = /(?:^|[-_])(?:build|codex|coder|codestral|devstral)(?:[-_]|$)|(?:^|[-_])code-/;
+/**
+ * Model điều phối của gói Gemini ("gemini-pro-orchestrator"): chia việc cho model khác chứ không phải một bậc trả lời,
+ * dù mã có chữ "pro". Không vào đội hình ở bộ chọn, Tự động và Orchestra; người dùng vẫn chọn tay được.
+ */
+export const orchestratorOnly = (idOrName: string): boolean => /orchestrator/i.test(idOrName);
 export const codeOnly = (key: string): boolean => CODE_ONLY_RE.test(key.toLowerCase().split("/").pop() ?? "");
 
 /**
@@ -117,6 +134,17 @@ export const codeOnly = (key: string): boolean => CODE_ONLY_RE.test(key.toLowerC
 export const modelFamily = (id: string) => { const parts = id.toLowerCase().replace(/^models\//, "").split("/"); parts.pop(); return `${parts.length ? `${parts.join("/")}/` : ""}${parseId(id).family}`; };
 /** Khóa dòng model để so model cùng dòng ("anthropic/claude-opus-6" và "anthropic/claude-opus-5-5" cùng dòng "anthropic/claude-opus"). */
 export const familyKey = (key: string) => { const i = key.indexOf("/"); return `${i < 0 ? "" : key.slice(0, i)}/${modelFamily(i < 0 ? key : key.slice(i + 1))}`; };
+// Hãng cho một dòng tên khác thay hẳn một dòng cũ. Mã của dòng mới có thể không ghi số ("gemini-helium") nên so phiên
+// bản không thấy được điều này. upto: đời cuối cùng của dòng cũ mà lời hãng nói tới (Hydrogen đời 5 nếu có thì không).
+const SUCCESSOR: Record<string, { by: string; upto: number }> = {
+  "gemini-hydrogen": { by: "gemini-helium", upto: 4 },
+  "gemini-argon": { by: "gemini-neon", upto: 4 },
+};
+/** Dòng mà hãng cho thay dòng của model này ("gemini-4-hydrogen" → "gemini-helium"), không có thì null. */
+export function successorLine(id: string): string | null {
+  const s = SUCCESSOR[modelFamily(id)];
+  return s && (parseId(id).version[0] ?? 0) <= s.upto ? s.by : null;
+}
 /**
  * Model có bản mới hơn cùng dòng trong danh sách: chế độ Tự động ưu tiên bản mới nhất của dòng, bản cũ vẫn là dự phòng.
  * created: ngày ra mắt hãng báo (nếu có) để so khi hai model không có số phiên bản.
@@ -129,6 +157,10 @@ export function supersededSet(keys: string[], created: (k: string) => number | n
     if (ks.length < 2) continue;
     const best = newestOf(ks, created);
     for (const k of ks) if (k !== best && compareModels(k, best, created) < 0) out.add(k);
+  }
+  for (const k of keys) {
+    const i = k.indexOf("/"), next = successorLine(k.slice(i + 1));
+    if (next && by.has(`${i < 0 ? "" : k.slice(0, i)}/${next}`)) out.add(k);
   }
   return out;
 }
