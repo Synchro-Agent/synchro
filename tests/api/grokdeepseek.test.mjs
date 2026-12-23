@@ -5,6 +5,8 @@
 //   Synchro qua cầu nối MCP, công cụ dựng sẵn bị tắt, tìm web, effort, ảnh / PDF, hết hạn mức → hỏi dùng khóa API, mức dùng, đăng xuất.
 // - DeepSeek không có gói đăng nhập: chỉ có khóa API.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(typeof x === "string" ? x : JSON.stringify(x)).slice(0, 600)); };
@@ -199,15 +201,22 @@ console.log("7. Hết hạn mức gói Grok, mức dùng");
   ok(mg?.source === "api" && mg.models.some((m) => m.key === "xai/grok-4.7"), "đồng ý dùng khóa API → nhóm Grok hiện model của khóa API", mg);
   await api("POST", "/api/engines/grok/use-api", { on: false });
   const us = (await api("GET", "/api/usage?provider=sub-grok")).j;
-  ok(us.sub?.cli === "grok" && us.sub.plan === "SuperGrok" && Array.isArray(us.sub.windows) && /Grok CLI doesn't report/.test(us.sub.note ?? "") && us.sub.turnsToday >= 2, "vòng tròn mức dùng của gói Grok: tên gói, số tin nhắn hôm nay, ghi chú hạn mức", us.sub);
+  ok(us.sub?.cli === "grok" && us.sub.plan === "SuperGrok" && Array.isArray(us.sub.windows) && us.sub.ranAt > 0,
+    "vòng tròn mức dùng của gói Grok: tên gói, đã chạy được", us.sub);
   const all = (await api("GET", "/api/usage?all=1")).j;
   const v = Object.fromEntries((all.vendors ?? []).map((x) => [x.vendor, x]));
   ok(all.vendors?.length === 5 && v.xai?.cli === "grok" && v.deepseek?.cli === null && v.deepseek.mode === "api" && v.deepseek.name === "DeepSeek", "chế độ Tự động: đủ 5 hãng; DeepSeek chạy bằng khóa API", all.vendors?.map((x) => [x.vendor, x.mode, x.cli]));
-  const det = (await api("GET", "/api/usage/details?tz=0")).j;
-  const today = det.days.at(-1).calls;
-  const dsm = det.byModel.find((m) => m.model === "deepseek/deepseek-v4-pro"), xm = det.byModel.find((m) => m.model === "xai/grok-4.7");
-  ok((today.xai ?? 0) >= 3 && (today.deepseek ?? 0) >= 2 && det.byPlan.some((m) => m.model === "sub-grok/grok-4.7" && m.turns >= 2), "Cài đặt → Usage: lượt của Grok (gói + khóa API) và DeepSeek theo ngày", { today, plan: det.byPlan.filter((m) => m.cli === "grok") });
-  ok(dsm?.cost > 0 && dsm.cacheRead > 0 && xm?.cost > 0 && xm.output > 40, "chi phí theo bảng giá của hãng: DeepSeek đọc phần cache (prompt_cache_hit_tokens), Grok tính cả token suy nghĩ", { dsm, xm });
+  // Chi phí từng lượt ghi ở usage_events: không có trên giao diện nhưng là nguồn của "tháng này" và của hạn mức chi
+  // tiêu.
+  ok(v.deepseek.cost > 0, "DeepSeek: chi phí khóa API tháng này > 0", v.deepseek);
+  const Db = createRequire(path.join(process.cwd(), "package.json"))("better-sqlite3");
+  const db = new Db(path.join(process.cwd(), "data-mock", "synchro.db"), { readonly: true });
+  const paid = db.prepare(`SELECT model, SUM(cost) AS cost, SUM(cache_read) AS cacheRead, SUM(output) AS output
+    FROM usage_events WHERE model IN ('deepseek/deepseek-v4-pro', 'xai/grok-4.7') GROUP BY model`).all();
+  db.close();
+  const dsm = paid.find((m) => m.model.startsWith("deepseek/")), xm = paid.find((m) => m.model.startsWith("xai/"));
+  ok(dsm?.cost > 0 && dsm.cacheRead > 0 && xm?.cost > 0 && xm.output > 40,
+    "chi phí theo bảng giá của hãng: DeepSeek đọc phần cache (prompt_cache_hit_tokens), Grok tính cả token suy nghĩ", paid);
   const pr = (await api("GET", "/api/admin/usage")).j?.prices ?? (await api("GET", "/api/usage/admin")).j?.prices;
   const rowsP = Array.isArray(pr) ? pr : Object.entries(pr ?? {}).map(([model, p]) => ({ model, ...p }));
   ok(rowsP.some((p) => p.model === "deepseek/deepseek-v4-pro" && p.src === "official" && p.in === 1.32) && rowsP.some((p) => p.model === "xai/grok-4.7" && p.src === "official" && p.out === 6), "bảng giá: Grok 4.7 và DeepSeek V4 Pro theo giá chính thức của hãng", rowsP.filter((p) => /xai|deepseek/.test(p.model)));

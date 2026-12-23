@@ -98,7 +98,7 @@ type G = {
    * sách CLI vừa trả. thin: danh sách mất quá nửa một lúc từ lúc nào; v khi đó còn kèm các model vừa vắng.
    */
   models: Map<string, { at: number; v: PlanModel[]; src?: string; raw: PlanModel[]; thin?: number }>;
-  limits: Map<string, { at: number; plan?: string; credits?: string | null; setup?: boolean; windows: (RateWindow | PlanWindow)[] }>;
+  limits: Map<string, { at: number; plan?: string; setup?: boolean; windows: (RateWindow | PlanWindow)[] }>;
   /** Gói báo hết hạn mức mà không kèm mốc đặt lại: tạm coi là hết tới thời điểm này. */
   quota: Map<string, number>;
   /** Model thật mà tên gọi tắt của Claude Code đang trỏ tới, theo từng tài khoản ("opus" → "claude-opus-5-5"). */
@@ -406,8 +406,9 @@ function forgetLists(cli: Cli) {
 // Cách các hãng đặt lại hạn mức (theo tài liệu của hãng và dữ liệu chính CLI báo về):
 // - Claude (Pro, Max): phiên 5 giờ bắt đầu từ tin nhắn đầu tiên khi phiên trước đã hết; hạn mức tuần đặt lại vào một mốc cố định
 //   mỗi tuần riêng cho từng tài khoản (Max có thêm hạn mức tuần riêng theo model). Claude Code báo utilization và resetsAt từng cửa sổ.
-// - ChatGPT (Codex): Plus có phiên 5 giờ cuốn chiếu và hạn mức tuần; các gói Pro chỉ có hạn mức tuần. codex app-server báo
-//   primary / secondary { usedPercent, windowDurationMins, resetsAt }.
+// - ChatGPT (Codex): Plus có phiên 5 giờ cuốn chiếu và hạn mức tuần; các gói Pro chỉ có hạn mức tuần; gói khác có thể
+//   tính theo tháng. codex app-server báo primary / secondary { usedPercent, windowDurationMins, resetsAt }; model có
+//   hạn mức riêng nằm ở rateLimitsByLimitId, cùng dạng, kèm limitName.
 // - Gemini (Antigravity): Pro và Ultra hồi quota mỗi 5 giờ cho tới khi chạm hạn mức tuần; gói khác chỉ có hạn mức tuần.
 //   Quota tách hai nhóm: model Gemini, và model Claude / GPT; agy hiện trong bảng /usage (/quota).
 // - Grok (SuperGrok, X Premium+): hạn mức cuốn chiếu nhưng Grok CLI không báo còn bao nhiêu; chỉ biết khi hãng báo đã chạm giới hạn.
@@ -415,14 +416,20 @@ function forgetLists(cli: Cli) {
 // hạn mức tuần về 0% và mốc kế tiếp là đúng một tuần sau mốc cũ.
 export type WindowKind = "session" | "weekly" | "other";
 export type PlanWindow = RateWindow & { label: string; kind: WindowKind; group?: string; idle?: boolean };
-/** setup: CLI đang chờ người dùng hoàn tất bước làm quen (agy) nên chưa đọc được hạn mức. */
-/** turnsToday: tin nhắn của chính người dùng hôm nay; helpersToday: việc phụ chạy trên gói hôm nay (đặt tên, ghi nhớ, phản biện tự động…).
- *  ranAt: lần gần nhất gói chạy được một lượt (agy đã chạy được thì "chờ bước làm quen" chỉ còn là chuyện chưa đọc được bảng hạn mức). */
-export type SubUsage = { cli: Cli; name: string; plan: string | null; windows: PlanWindow[]; turnsToday: number; helpersToday: number; note: string | null; credits: string | null; at: number | null; setup?: boolean; ranAt?: number | null };
+/**
+ * setup: CLI đang chờ người dùng hoàn tất bước làm quen (agy) nên chưa đọc được hạn mức.
+ * ranAt: lần gần nhất gói chạy được một lượt (agy đã chạy được thì "chờ bước làm quen" chỉ còn là chuyện chưa đọc được
+ * bảng hạn mức). relogin: hãng từ chối phiên đăng nhập của gói, phải đăng nhập lại mới đọc được.
+ */
+export type SubUsage = {
+  cli: Cli; name: string; plan: string | null; windows: PlanWindow[]; at: number | null;
+  setup: boolean; relogin: boolean; ranAt: number | null;
+};
 
 const WINDOW_NAME: Record<string, string> = {
   five_hour: "Current session", seven_day: "Weekly · all models", seven_day_opus: "Weekly · Opus", seven_day_sonnet: "Weekly · Sonnet",
   seven_day_overage_included: "Weekly · model limit", overage: "Usage credits",
+  month: "Monthly",
 };
 export const kindOf = (window: string): WindowKind => (/five_hour|5h|session/.test(window) ? "session" : /seven_day|weekly|week/.test(window) ? "weekly" : "other");
 const WEEK = 7 * 86_400_000;
@@ -435,29 +442,45 @@ export function project(w: PlanWindow, now = Date.now()): PlanWindow {
   return { ...w, usedPct: 0, resetsAt: undefined, status: "allowed" };
 }
 
-function saveLimits(cli: Cli, uid: string, windows: PlanWindow[] | RateWindow[], extra: { plan?: string; credits?: string | null; setup?: boolean } = {}) {
+/** full: hãng vừa trả cả bảng hạn mức, cửa sổ không còn trong bảng (đổi gói, model đã gỡ) thì bỏ, không giữ số cũ. */
+function saveLimits(
+  cli: Cli, uid: string, windows: PlanWindow[] | RateWindow[],
+  extra: { plan?: string; setup?: boolean; full?: boolean } = {},
+) {
   const k = `${cli}:${uid}`, old = g.limits.get(k);
-  const merged = new Map((old?.windows ?? []).map((w) => [w.window, w]));
+  const keep = extra.full && windows.length ? [] : old?.windows ?? [];
+  const merged = new Map(keep.map((w) => [w.window, w]));
   for (const w of windows) merged.set(w.window, w);
-  g.limits.set(k, { at: Date.now(), plan: extra.plan ?? old?.plan, credits: extra.credits !== undefined ? extra.credits : old?.credits, setup: extra.setup ?? old?.setup, windows: [...merged.values()] });
+  g.limits.set(k, {
+    at: Date.now(), plan: extra.plan ?? old?.plan, setup: extra.setup ?? old?.setup, windows: [...merged.values()],
+  });
 }
 
-/** codex: cửa sổ ≤ 1 ngày là phiên (5 giờ), dài hơn là tuần. Pro không có phiên 5 giờ nên chỉ còn cửa sổ tuần. */
-export function codexWindows(r: Json | null): { windows: RateWindow[]; plan?: string; credits: string | null } {
+const DAY_MINS = 24 * 60;
+/**
+ * codex: cửa sổ tới 1 ngày là phiên (5 giờ), tới khoảng một tuần là tuần, dài hơn là tháng. Pro không có phiên 5 giờ
+ * nên chỉ còn cửa sổ tuần. Model có hạn mức riêng (rateLimitsByLimitId) thành nhóm mang tên hãng đặt.
+ */
+export function codexWindows(r: Json | null): { windows: (RateWindow & { group?: string })[]; plan?: string } {
   const rl = (r?.rateLimits ?? r ?? {}) as Json;
-  const reached = typeof rl.rateLimitReachedType === "string";
-  const one = (x: Json | null | undefined): RateWindow | null => {
-    if (!x || typeof x.usedPercent !== "number") return null;
-    const mins = Number(x.windowDurationMins ?? 0);
-    const window = mins && mins <= 24 * 60 ? "five_hour" : "seven_day";
-    const t = Number(x.resetsAt ?? 0);
-    return { window, usedPct: Math.min(100, x.usedPercent), resetsAt: t ? (t < 1e12 ? t * 1000 : t) : undefined, status: x.usedPercent >= 100 || (reached && x.usedPercent >= 99) ? "rejected" : x.usedPercent >= 80 ? "allowed_warning" : "allowed" };
-  };
-  const c = rl.credits as Json | null | undefined;
+  const read = (l: Json, id?: string) => [l.primary, l.secondary].flatMap((x: Json | null | undefined) => {
+    if (!x || typeof x.usedPercent !== "number") return [];
+    const mins = Number(x.windowDurationMins ?? 0), t = Number(x.resetsAt ?? 0);
+    const window = !mins ? "seven_day" : mins <= DAY_MINS ? "five_hour" : mins <= 8 * DAY_MINS ? "seven_day" : "month";
+    const out = x.usedPercent >= 100 || (typeof l.rateLimitReachedType === "string" && x.usedPercent >= 99);
+    return [{
+      window: id ? `${id}:${window}` : window, usedPct: Math.min(100, x.usedPercent),
+      resetsAt: t ? (t < 1e12 ? t * 1000 : t) : undefined,
+      status: out ? "rejected" : x.usedPercent >= 80 ? "allowed_warning" : "allowed",
+      ...(id ? { group: String(l.limitName || id) } : {}),
+    }];
+  });
+  const main = rl.limitId ?? "codex";
+  const own = Object.entries((r?.rateLimitsByLimitId ?? {}) as Record<string, Json | null>)
+    .flatMap(([id, l]) => (l && id !== main ? read(l, id) : []));
   return {
-    windows: [one(rl.primary), one(rl.secondary)].filter((w): w is RateWindow => !!w),
+    windows: [...read(rl), ...own],
     plan: typeof rl.planType === "string" && rl.planType !== "unknown" ? rl.planType : undefined,
-    credits: c?.unlimited ? "Unlimited credits" : c?.hasCredits && c.balance ? `Credits: ${c.balance}` : null,
   };
 }
 
@@ -541,15 +564,17 @@ function agyUsage(scope: string): Promise<AgyUsage> {
 const CLAUDE_PLAN_WINDOW = /^(five_hour|seven_day)$/;
 const CLAUDE_MODEL_WINDOW = /^(?:five_hour|seven_day)_(opus|sonnet|haiku|fable)$/;
 const exhausted = (w: RateWindow, now: number) => (w.status === "rejected" || (w.usedPct ?? 0) >= 100) && !!w.resetsAt && w.resetsAt > now;
+/** Cửa sổ tính cho cả gói, hết là gói dừng; còn lại là của riêng một nhóm model (agy: nhóm Gemini mới chặn gói). */
+function wholePlan(cli: Cli, w: RateWindow & { group?: string }): boolean {
+  if (cli === "claude") return CLAUDE_PLAN_WINDOW.test(w.window);
+  return !w.group || (cli === "agy" && /gemini/i.test(w.group));
+}
 /** Cả gói đang hết hạn mức tới lúc nào (cửa sổ của cả gói bị từ chối hoặc đã dùng 100% mà chưa tới mốc đặt lại), hoặc null. */
 export function planBlock(cli: Cli, uid: string): number | null {
   const k = `${cli}:${uid}`, now = Date.now();
   let until = 0;
   for (const w of g.limits.get(k)?.windows ?? []) {
-    // agy: nhóm Gemini mới chặn model Gemini của gói.
-    if (cli === "agy" && (w as PlanWindow).group && !/gemini/i.test((w as PlanWindow).group!)) continue;
-    if (cli === "claude" && !CLAUDE_PLAN_WINDOW.test(w.window)) continue;
-    if (exhausted(w, now)) until = Math.max(until, w.resetsAt!);
+    if (wholePlan(cli, w) && exhausted(w, now)) until = Math.max(until, w.resetsAt!);
   }
   const q = g.quota.get(k);
   if (q && q > now) until = Math.max(until, q);
@@ -619,16 +644,11 @@ export function forgetPlan(cli: Cli, uid: string) {
   sessDb().prepare("DELETE FROM engine_api_optin WHERE user_id = ? AND cli = ?").run(uid, cli);
 }
 
-// "Tin nhắn hôm nay" chỉ đếm lượt của chính người dùng (lỗi 12 của ma trận H1: 61 "tin nhắn" sau 9 tin người dùng gửi, phần còn lại là việc phụ).
-// Việc phụ ghi via = "job:<tên>", lượt làm ấm phiên ghi "warm" (helperquota.ts); đếm riêng thành helpersToday.
 const dayStart = () => { const since = new Date(); since.setHours(0, 0, 0, 0); return since.getTime(); };
+// Lượt của chính người dùng, không phải việc phụ (via = "job:<tên>") hay lượt làm ấm phiên ("warm", helperquota.ts).
 const USER_TURN = "via <> 'warm' AND via NOT LIKE 'job:%'";
-const turnsToday = (uid: string, cli: Cli) =>
-  (sessDb().prepare(`SELECT COUNT(*) AS n FROM engine_turns WHERE user_id = ? AND cli = ? AND at >= ? AND ${USER_TURN}`).get(uid, cli, dayStart()) as { n: number }).n;
-const helpersToday = (uid: string, cli: Cli) =>
-  (sessDb().prepare(`SELECT COUNT(*) AS n FROM engine_turns WHERE user_id = ? AND cli = ? AND at >= ? AND NOT (${USER_TURN})`).get(uid, cli, dayStart()) as { n: number }).n;
 // Ngân sách việc phụ chỉ tính việc tự động (THROTTLED_JOBS) và lượt làm ấm: việc người dùng tự bấm (quét skill, phản biện tay, nén ngữ cảnh,
-// đọc to…) và lượt làm tiếp trong cùng một tin nhắn (CONT_JOB) vẫn hiện trong "việc nền" nhưng không tiêu ngân sách của việc tự động: một lần
+// đọc to…) và lượt làm tiếp trong cùng một tin nhắn (CONT_JOB) không tiêu ngân sách của việc tự động: một lần
 // quét skill nhiều đợt không được làm tên đoạn chat và bộ nhớ dừng cả ngày.
 const THROTTLED_VIA = `via = 'warm' OR via IN (${[...THROTTLED_JOBS].map((j) => `'${JOB_VIA}${j}'`).join(", ")})`;
 const throttledToday = (uid: string, cli: Cli) =>
@@ -636,25 +656,19 @@ const throttledToday = (uid: string, cli: Cli) =>
 /** Lượt của chính người dùng hôm nay trên mọi gói (ngân sách việc phụ tính theo đây). */
 const userTurnsAll = (uid: string) =>
   (sessDb().prepare(`SELECT COUNT(*) AS n FROM engine_turns WHERE user_id = ? AND at >= ? AND ${USER_TURN}`).get(uid, dayStart()) as { n: number }).n;
-/** Hôm nay trên gói này: tin nhắn của người dùng và việc phụ (Cài đặt → Usage, kiểm thử helper-quota). */
-export const todayCounts = (uid: string, cli: Cli) => ({ turns: turnsToday(uid, cli), helpers: helpersToday(uid, cli) });
 /** Lượt gần nhất chạy xong bằng gói này (mọi loại), hoặc null: Gemini đã chạy được thì không còn là "đang chờ bước làm quen". */
 const lastRun = (uid: string, cli: Cli) => (sessDb().prepare("SELECT MAX(at) AS at FROM engine_turns WHERE user_id = ? AND cli = ?").get(uid, cli) as { at: number | null }).at ?? null;
 
 /** Việc phụ tự động (helperquota.ts THROTTLED_JOBS) còn chạy được trên gói này hôm nay không: chưa gần chạm hạn mức, chưa hết ngân sách việc phụ. */
 export function helperRoom(uid: string, cli: Cli, now = Date.now()) {
-  const windows = (g.limits.get(`${cli}:${uid}`)?.windows ?? []).map((w) => project({ ...w, label: "", kind: "kind" in w ? (w as PlanWindow).kind : kindOf(w.window) } as PlanWindow, now));
+  // Model có hạn mức riêng trong gói ChatGPT không liên quan tới việc phụ: gần hết cũng không dừng việc phụ của cả gói.
+  const windows = (g.limits.get(`${cli}:${uid}`)?.windows ?? [])
+    .filter((w) => cli !== "codex" || wholePlan(cli, w))
+    .map((w) => project({ ...w, label: "", kind: "kind" in w ? w.kind : kindOf(w.window) }, now));
   return helperVerdict({ helpers: throttledToday(uid, cli), userTurns: userTurnsAll(uid), windows, blockedUntil: planBlock(cli, uid) }, now);
 }
 
 const label = (w: RateWindow) => WINDOW_NAME[w.window] ?? w.window.replace(/_/g, " ");
-const NOTE: Record<Cli, string> = {
-  claude: "The session starts with your first message and lasts 5 hours. Weekly limits reset at a fixed time each week.",
-  codex: "Limits depend on your ChatGPT plan. Plus has a rolling 5-hour window and a weekly limit; Pro only has a weekly limit.",
-  agy: "Limits depend on your Google account's plan and refresh over time. Gemini and Claude/GPT models have separate quotas.",
-  grok: "Limits depend on your Grok plan and refresh over time. The Grok CLI doesn't report how much is left, so Synchro counts your messages and tells you when Grok says the limit is reached.",
-};
-
 /** Antigravity đang chờ người dùng hoàn tất bước làm quen (đã thấy ở lần đọc hạn mức gần nhất). */
 export const agySetupPending = (uid: string) => !!g.limits.get(`agy:${uid}`)?.setup;
 /** Lần gần nhất gói này chạy xong một lượt (mọi loại), hoặc null (Cài đặt → Providers: Gemini đã chạy được thì nói đúng như vậy). */
@@ -670,13 +684,14 @@ export async function subUsage(u: UserRow, cli: Cli, o: { fresh?: boolean; idle?
   if (cli === "codex" && (o.fresh || age > 60_000)) {
     const [acc, rl] = await codexRpc(u.id, [{ method: "account/read" }, { method: "account/rateLimits/read" }]).catch(() => [null, null]);
     const c = codexWindows(rl);
-    saveLimits(cli, u.id, c.windows, { plan: (typeof acc?.account?.planType === "string" ? acc.account.planType : undefined) ?? c.plan, credits: c.credits });
+    const planType = typeof acc?.account?.planType === "string" ? acc.account.planType : undefined;
+    saveLimits(cli, u.id, c.windows, { plan: planType ?? c.plan, full: true });
     hit = g.limits.get(k);
   // Còn màn hình làm quen mà Gemini chưa chạy được lượt nào: đọc lại sau 20 giây (người dùng có thể vừa xong bước đó). Đã chạy được rồi thì
   // bước làm quen không chặn gì: đọc thưa như thường (mỗi lần đọc là mở cả CLI trong terminal giả).
   } else if (cli === "agy" && (o.fresh || age > (hit?.setup && !lastRun(u.id, cli) ? 20_000 : 5 * 60_000))) {
     const r = await agyUsage(u.id).catch(() => ({ windows: [] as PlanWindow[], setup: false }));
-    saveLimits(cli, u.id, r.windows, { setup: r.setup });
+    saveLimits(cli, u.id, r.windows, { setup: r.setup, full: true });
     hit = g.limits.get(k);
   } else if ((cli === "claude" || cli === "grok") && !hit?.plan) {
     const s = await status(cli, u.id).catch(() => null);
@@ -692,14 +707,14 @@ export async function subUsage(u: UserRow, cli: Cli, o: { fresh?: boolean; idle?
   // Codex / Antigravity chưa đọc lại): thêm một dòng "Hạn mức gói" đã chạm kèm giờ hồi, để vòng mức dùng và Cài đặt → Usage nói đúng
   // là gói đang bị chặn tới lúc nào thay vì chỉ ghi chú chung (H1.2).
   const block = planBlock(cli, u.id);
-  if (block && block > now && !windows.some((w) => w.status === "rejected" || (w.usedPct ?? 0) >= 100))
+  const shown = windows.some((w) => wholePlan(cli, w) && (w.status === "rejected" || (w.usedPct ?? 0) >= 100));
+  if (block && block > now && !shown)
     windows.unshift({ window: "plan_limit", label: "Plan limit", kind: "session", usedPct: 100, resetsAt: block, status: "rejected" });
   const plan = hit?.plan ? hit.plan.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()) : null;
-  const ranAt = lastRun(u.id, cli);
-  return { cli, name: SUB[cli].name, plan, windows, ...(({ turns, helpers }) => ({ turnsToday: turns, helpersToday: helpers }))(todayCounts(u.id, cli)), credits: hit?.credits ?? null, at: hit?.at ?? null, setup: !!hit?.setup, ranAt,
-    note: hit?.setup ? (ranAt ? "Gemini is working normally. Synchro can't show its plan limits yet because Antigravity's limits panel isn't available on this account; chat isn't affected, and if the plan hits its limit Synchro still notices and tells you."
-      : "Antigravity is waiting for you to finish its first-run setup (color scheme, terms and data sharing) before it shows plan limits.")
-      : windows.length || cli === "grok" ? NOTE[cli] : cli === "agy" ? `${NOTE.agy} Synchro could not read the quota panel yet.` : `Send a message with this plan to see its limits. ${NOTE[cli]}` };
+  return {
+    cli, name: SUB[cli].name, plan, windows, at: hit?.at ?? null, setup: !!hit?.setup,
+    relogin: needsRelogin(cli, u.id), ranAt: lastRun(u.id, cli),
+  };
 }
 
 // ---------------------------------------------------------------- phiên CLI theo đoạn chat
@@ -708,7 +723,7 @@ function sessDb() {
   const d = db();
   if (!ready) {
     // Bảng engine_sessions, engine_turns, engine_api_optin, engine_session_log: db/migrations/001_baseline.sql, 002_reconcile.columns.json (engine_turns.model: model của
-    // từng lượt cho Cài đặt → Usage theo model; engine_sessions.tooled: phiên đã có lời gọi công cụ, NULL với phiên cũ: chưa biết, coi như có;
+    // từng lượt; engine_sessions.tooled: phiên đã có lời gọi công cụ, NULL với phiên cũ: chưa biết, coi như có;
     // engine_sessions.sys_parts: dấu của các đoạn hướng dẫn phiên đã nhận, Codex, Antigravity). Lần đầu dùng trong tiến trình thì dọn dòng cũ.
     d.prepare("DELETE FROM engine_sessions WHERE updated_at < ?").run(Date.now() - 90 * 86_400_000);
     d.prepare("DELETE FROM engine_session_log WHERE at < ?").run(Date.now() - 90 * 86_400_000);
@@ -717,9 +732,6 @@ function sessDb() {
   }
   return d;
 }
-/** Các lượt chạy bằng gói từ mốc since (Cài đặt → Usage: theo ngày, theo model). model trống: lượt ghi trước khi có cột model. */
-export const planTurns = (uid: string, since: number) =>
-  sessDb().prepare("SELECT cli, COALESCE(model, '') AS model, at FROM engine_turns WHERE user_id = ? AND at >= ?").all(uid, since) as { cli: Cli; model: string; at: number }[];
 /** Tên model của gói đã đọc được ("sub-claude/opus" → "Claude Opus 5.5"), hoặc null khi chưa đọc danh sách model. */
 export function planModelName(uid: string, key: string): string | null {
   const cli = subCli(key);

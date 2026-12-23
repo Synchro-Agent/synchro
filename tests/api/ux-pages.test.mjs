@@ -27,7 +27,7 @@ ok(html.includes("rel=\"preload\"") && home.includes(FONT) && home.includes(FONT
 ok(home.includes('class="boot"'), "trang đầu có khung app, không phải khung trắng");
 
 // Chưa đăng nhập: Mức dùng trả lỗi JSON, không làm sập gì; đăng nhập được kiểm ở tests/ui/ux-states.mjs.
-const u = await fetch(`${B}/api/usage/details?tz=0`);
+const u = await fetch(`${B}/api/usage?all=1`);
 ok(u.status === 401 && typeof (await u.json()).error === "string", "lỗi của Mức dùng là JSON có error");
 
 console.log(`\n${pass} đạt, ${fail} hỏng`);

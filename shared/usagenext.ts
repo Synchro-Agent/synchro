@@ -11,19 +11,21 @@ export type NextSource = { model: string; vendor: string; mode: "plan" | "api"; 
 export const AGY_GROUPS = { gemini: "Gemini models", other: "Claude and GPT models" } as const;
 
 /**
- * Phần trăm đã dùng của gói cho một nhóm model: cửa sổ gần chạm nhất của nhóm, cửa sổ đã bị từ chối là 100. group: nhóm
- * của model sẽ chạy (gói Google); cửa sổ không ghi nhóm của gói Google là dòng "Hạn mức gói" khi Gemini bị chặn, nên
- * chỉ tính cho nhóm Gemini. Không có group: mọi cửa sổ.
+ * Phần trăm đã dùng của gói: cửa sổ gần chạm nhất, cửa sổ đã bị từ chối là 100. group: nhóm của model sẽ chạy (gói
+ * Google); cửa sổ không ghi nhóm của gói Google là dòng "Hạn mức gói" khi Gemini bị chặn, nên chỉ tính cho nhóm Gemini.
+ * Không có group: chỉ các cửa sổ của cả gói (model có hạn mức riêng trong gói ChatGPT không làm vòng tròn đỏ).
  */
 export function planPct(windows: WinLite[], group?: string): number {
-  const own = group ? windows.filter((w) => (w.group ? w.group === group : group === AGY_GROUPS.gemini)) : windows;
+  const own = windows.filter((w) => {
+    if (!group) return !w.group;
+    return w.group ? w.group === group : group === AGY_GROUPS.gemini;
+  });
   return Math.max(0, ...own.map((w) => (w.status === "rejected" ? 100 : w.usedPct ?? 0)));
 }
 
 /**
- * Phần trăm đã dùng khi chạy bằng khóa API: hạn mức chi phí của Synchro (phiên, tuần, ngày), hạn mức gọi và số dư của
- * hãng.
+ * Phần trăm đã dùng khi chạy bằng khóa API: hạn mức chi phí của Synchro (phiên, tuần, ngày) và số dư đã nạp cho hãng.
  */
-export function apiPct(limits: LimitLite[], rate?: { pct: number } | null, credit?: { pct: number } | null): number {
-  return Math.max(0, ...limits.filter((l) => l.limit !== null).map((l) => l.pct), rate?.pct ?? 0, credit?.pct ?? 0);
+export function apiPct(limits: LimitLite[], credit?: { pct: number } | null): number {
+  return Math.max(0, ...limits.filter((l) => l.limit !== null).map((l) => l.pct), credit?.pct ?? 0);
 }

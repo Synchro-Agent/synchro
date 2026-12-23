@@ -79,20 +79,16 @@ const byVia = {};
 for (const r of rows) byVia[r.via] = (byVia[r.via] ?? 0) + 1;
 const helperRows = rows.filter((r) => r.via === "warm" || r.via.startsWith("job:")).length;
 const helperLog = lines.filter((l) => /\bjob=/.test(l)).length;
-const usage = (await u.api("GET", "/api/usage?all=1")).j;
-const codex = usage?.vendors?.find((v) => v.cli === "codex")?.sub ?? usage?.sub;
 // Việc phụ chạy bằng khóa API (feature "internal": đặt tên, rút bộ nhớ… trên khóa chung của máy chủ) cũng là việc phụ: tính vào tổng.
 const apiHelpers = api.filter((a) => a.feature === "internal").reduce((n, a) => n + a.n, 0);
 const report = { oldUi: OLD_UI, userTurns: turns, planUserTurns: planTurns, planRows: rows.length, byVia, helperRows, apiHelpers, timingLines: lines.length, jobsFromLog: jobs, helperLog,
-  helpersPerTurn: Math.round(((Math.max(helperRows, helperLog) + apiHelpers) / turns) * 100) / 100, apiEvents: api, messagesToday: codex?.turnsToday ?? null, helpersToday: codex?.helpersToday ?? null };
+  helpersPerTurn: Math.round(((Math.max(helperRows, helperLog) + apiHelpers) / turns) * 100) / 100, apiEvents: api };
 console.log(JSON.stringify(report, null, 1));
 if (OUT) fs.writeFileSync(OUT, JSON.stringify(report, null, 1));
 if (!OLD_UI && !process.env.MEASURE_ONLY) {
   ok(report.helpersPerTurn <= 2, `tối đa 2 việc phụ cho mỗi tin nhắn, gồm cả việc phụ trên khóa API (đo được ${report.helpersPerTurn})`, report);
   // Rút bộ nhớ cho câu không tự mô tả mình bỏ qua trên gói (bộ não chưng cất sau): không chuyển sang khóa API chung của máy chủ.
   ok(!api.some((a) => a.feature === "internal" && a.n > 0), "không có việc phụ nào chạy bằng khóa API chung (tài khoản có gói)", api);
-  // Tự động gửi một số tin sang model khóa API: "tin nhắn hôm nay" của gói ChatGPT là số tin người dùng chạy bằng gói đó.
-  ok(codex?.turnsToday === planTurns && codex?.helpersToday === helperRows, `"tin nhắn hôm nay" của gói = ${planTurns} tin người dùng chạy bằng gói (đo được ${codex?.turnsToday}), việc nền đếm riêng (${codex?.helpersToday})`, codex);
 }
 await u.remove();
 console.log(`\n${pass}/${pass + fail} đạt`);

@@ -92,20 +92,18 @@ U.setOverride(free.id, { daily: null });
 ok(U.overLimit(free) === null, "hạn mức riêng 'không giới hạn' thay mặc định");
 ok(U.overLimit(owner) === null, "quản trị viên không bị hạn mức ngày khi hạn mức không áp cho quản trị viên");
 
-console.log("5. Đếm lượt của gói: tin nhắn của người dùng tách khỏi việc phụ (lỗi 12), ngân sách việc phụ theo số đếm thật");
+console.log("5. Ngân sách việc phụ của gói theo số đếm thật: tin nhắn của người dùng tách khỏi việc phụ");
 const { "server/ai/subs": S } = await loadTs(["server/ai/subs"]);
 const put = (via, n, at = Date.now()) => { for (let i = 0; i < n; i++) AS.db().prepare("INSERT INTO engine_turns (user_id, cli, at, via, model) VALUES (?, 'codex', ?, ?, 'sub-codex/gpt-6-luna')").run(free.id, at, via); };
 put("job:title", 1); put("job:memory", 2); put("warm", 1);
-ok(JSON.stringify(S.todayCounts(free.id, "codex")) === JSON.stringify({ turns: 0, helpers: 4 }), "4 việc phụ, 0 tin nhắn: hôm nay 0 tin nhắn", JSON.stringify(S.todayCounts(free.id, "codex")));
 ok(!S.helperRoom(free.id, "codex").ok, "chưa có tin nhắn nào mà đã 4 việc phụ: việc phụ tự động dừng");
 put("codex", 3);
 put("codex", 5, Date.now() - 3 * 86_400_000);
-ok(JSON.stringify(S.todayCounts(free.id, "codex")) === JSON.stringify({ turns: 3, helpers: 4 }), "3 tin nhắn hôm nay (lượt hôm trước không tính), 4 việc phụ", JSON.stringify(S.todayCounts(free.id, "codex")));
 const room = S.helperRoom(free.id, "codex");
 ok(room.ok && room.cap === 10, "3 tin nhắn: được tới 4 + 2×3 = 10 việc phụ", JSON.stringify(room));
-// Việc người dùng tự bấm (quét skill nhiều đợt, phản biện tay) và lượt làm tiếp trong cùng tin nhắn: hiện trong "việc nền", không tiêu ngân sách việc tự động.
+// Việc người dùng tự bấm (quét skill nhiều đợt, phản biện tay) và lượt làm tiếp trong cùng tin nhắn: không tiêu ngân
+// sách việc tự động.
 put("job:skill-scan", 20); put("job:critic", 2); put("job:cont", 3);
-ok(JSON.stringify(S.todayCounts(free.id, "codex")) === JSON.stringify({ turns: 3, helpers: 29 }), "quét skill, phản biện tay, lượt làm tiếp: đếm vào việc nền (29), không thành tin nhắn", JSON.stringify(S.todayCounts(free.id, "codex")));
 ok(S.helperRoom(free.id, "codex").ok, "20 đợt quét skill người dùng tự bấm không làm việc tự động (đặt tên, bộ nhớ) dừng cả ngày", JSON.stringify(S.helperRoom(free.id, "codex")));
 put("job:brain", 6);
 ok(!S.helperRoom(free.id, "codex").ok, "đủ 10 việc phụ tự động: dừng tới khi người dùng nhắn thêm");
@@ -131,10 +129,21 @@ ok(ls.filter((l) => l.active).every((l) => l.turn > 0 && l.turn <= l.used), "m�
 U.setOverride(bg.id, { daily: 5 });
 const dl = U.usageState(bg).limits.find((l) => l.key === "daily");
 ok(!!dl && dl.turn > 0 && dl.limit === 5, "hạn mức ngày riêng: có dòng daily kèm phần lượt người dùng", JSON.stringify(dl));
-const ui = src("ui/usageui.tsx");
-ok(/daily: "Hôm nay · chi phí API"/.test(ui) && /daily: "Đặt lại lúc 0 giờ UTC\./.test(ui) && !/l\.key === "session" \? tr\("Phiên hiện tại"\) : tr\("Hằng tuần · mọi model"\)/.test(ui),
-  "Cài đặt → Usage: dòng hạn mức ngày có tên và cách đặt lại riêng (không còn mượn chữ hằng tuần)");
-ok(D.OPS_VI2EN?.["Đặt lại lúc 0 giờ UTC. Chỉ tính các lượt chạy bằng khóa API."] || en("Đặt lại lúc 0 giờ UTC. Chỉ tính các lượt chạy bằng khóa API."), "có bản tiếng Anh");
+
+console.log("8. Chi phí khóa API tháng này: đúng người, đúng khóa, từ 0 giờ ngày 1 theo giờ của người xem");
+const VN = -420, at = Date.UTC(2026, 11, 31, 20); // 03:00 ngày 1 tháng 1 ở Việt Nam, còn là tháng 12 theo UTC
+ok(U.monthStart(at, VN) === Date.UTC(2026, 11, 31, 17) && U.monthStart(at, 0) === Date.UTC(2026, 11, 1),
+  "mốc đầu tháng theo múi giờ", [U.monthStart(at, VN), U.monthStart(at, 0)].join());
+const pay = AS.createUser({ email: "pay@quota.test", name: "Pay", verified: true });
+const spend = (uid, model, cost, when) => AS.db().prepare(`INSERT INTO usage_events
+  (user_id, at, model, feature, input, output, cache_read, cache_write, cost) VALUES (?, ?, ?, 'chat', 1, 1, 0, 0, ?)`)
+  .run(uid, when, model, cost);
+spend(pay.id, SONNET, 1.5, Date.now()); spend(pay.id, OPUS, 0.5, Date.now());
+spend(pay.id, "c-kho/meta/llama-4", 0.25, Date.now());
+spend(pay.id, SONNET, 9, U.monthStart(Date.now(), VN) - 1000); spend(free.id, SONNET, 7, Date.now());
+const paid = U.monthCosts(pay.id, VN);
+ok(paid.anthropic === 2 && paid["c-kho"] === 0.25 && Object.keys(paid).length === 2,
+  "cộng theo khóa, không tính tháng trước và người khác", JSON.stringify(paid));
 
 console.log(`\n${pass}/${pass + fail} đạt`);
 fs.rmSync(tmp, { recursive: true, force: true });

@@ -153,7 +153,7 @@ if (!fs.existsSync(SEEDED)) {
 }
 const caps = (await call("GET", "/api/caps")).j;
 // Mức dùng: lần chạy đầu nạp lịch sử dùng mẫu 30 ngày cho tài khoản quản trị (đặt hạn mức riêng $5 / phiên, $40 / tuần)
-// để vòng tròn usage và Cài đặt → Usage có dữ liệu như đang dùng thật. Lượt chat mới vẫn được tính thật từ API giả lập.
+// để vòng tròn và thẻ mức dùng có dữ liệu như đang dùng thật. Lượt chat mới vẫn được tính thật từ API giả lập.
 const USAGE_SEEDED = path.join(DATA, ".usage-seeded");
 if (!fs.existsSync(USAGE_SEEDED) && (await call("GET", "/api/usage")).status === 200) {
   const { default: Database } = await import("better-sqlite3");
