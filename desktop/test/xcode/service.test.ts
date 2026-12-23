@@ -100,7 +100,7 @@ test("dựng: hỏng thì có đúng lỗi, sửa xong thì xanh; lựa chọn �
     assert.ok(!log.includes("-resultBundlePath"), `dòng lệnh dài không nằm trong nhật ký của khung:\n${log}`);
     const x = await r.x.excerpt(CHAT, e[0].file!, 10);
     assert.deepEqual([x.from, x.lines[4]], [6, "      Text(\"Số đếm: \\(c.m)\")"]);
-    assert.match(fixText(bad, e, r.dir, "vi"), /`Mau\/ContentView\.swift:10:30` Value of type/);
+    assert.match(fixText(bad, e, r.dir, "vi"), /^- Mau\/ContentView\.swift:10:30: Value of type/m);
     assert.match(report(bad), /Lỗi \(1\):\n- .+ContentView\.swift:10:30/);
 
     r.f.set("next", "ok");

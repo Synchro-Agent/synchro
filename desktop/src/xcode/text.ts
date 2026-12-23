@@ -62,12 +62,13 @@ export function about(v: View): string {
   ].join("\n");
 }
 
-/** Tin gửi vào đoạn chat khi người dùng bấm "Sửa lỗi này": đọc được như chính họ viết. */
+/** Tin gửi vào đoạn chat khi người dùng bấm "Sửa lỗi này": đọc được như chính họ viết. Tin của người
+ *  dùng hiện nguyên chữ, không dựng Markdown, nên không dùng dấu ` ở đây. */
 export function fixText(j: Job, list: Problem[], root: string, lang: "vi" | "en"): string {
   const items = list.slice(0, 20).map((p) => {
     const where = at(p, root);
     const test = p.kind === "test" && p.where ? `${p.where}: ` : "";
-    return `- ${where ? `\`${where}\` ` : ""}${test}${p.message}`;
+    return `- ${where ? `${where}: ` : ""}${test}${p.message}`;
   });
   const one = list.length === 1;
   const test = j.action === "test";
@@ -76,6 +77,5 @@ export function fixText(j: Job, list: Problem[], root: string, lang: "vi" | "en"
       one ? "this problem" : "these problems"}, then ${test ? "test" : "build"} again until it passes:`
     : `${test ? "Kiểm thử" : "Dựng"} ${j.scheme} bằng Xcode bị lỗi. Sửa ${one ? "lỗi này" : "các lỗi này"} rồi ${
       test ? "kiểm thử" : "dựng"} lại cho tới khi hết lỗi:`;
-  const note = !list.length && j.note ? ["```", j.note, "```"] : [];
-  return [head, "", ...items, ...note].join("\n");
+  return [head, "", ...items, ...(!list.length && j.note ? [j.note] : [])].join("\n");
 }
