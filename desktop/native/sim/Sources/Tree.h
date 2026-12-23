@@ -7,7 +7,8 @@
 @property(readonly) BOOL ready;
 - (instancetype)initWithDevice:(SimDevice *)d;
 /// {app, pid, list:[{r, s, l, v, i, on, f:[x,y,w,h]}], cut}; nil: app chưa trả lời.
-- (Json *)outline:(NSUInteger)max budget:(double)ms;
+/// screen: cỡ màn hình theo điểm, cho màn hình chính (nó không tự cho biết cỡ).
+- (Json *)outline:(NSUInteger)max budget:(double)ms screen:(CGSize)screen;
 /// {r, s, l, v} của ô đang nhận phím; {} khi không có.
 - (Json *)focused;
 @end

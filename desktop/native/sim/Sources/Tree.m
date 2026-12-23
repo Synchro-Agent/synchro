@@ -79,26 +79,63 @@ static NSString *text(id v) {
   return [_ax macPlatformElementFromTranslation:t];
 }
 
+/// Một phần tử để gửi đi; nil khi nó không nói gì với người dùng.
+static Json *entry(NSAccessibilityElement *e) {
+  NSRect f = e.accessibilityFrame;
+  NSString *l = text(e.accessibilityLabel), *i = text(e.accessibilityIdentifier), *role = text(e.accessibilityRole);
+  NSString *s = text(e.accessibilitySubrole);
+  // Ô mật khẩu: không đọc giá trị, kể cả dấu chấm (lộ độ dài).
+  BOOL secret = [s isEqual:NSAccessibilitySecureTextFieldSubrole];
+  NSString *v = secret ? @"" : text(e.accessibilityValue);
+  if (!(l.length || i.length || v.length) || f.size.width <= 0 || f.size.height <= 0) return nil;
+  return @{@"r": role, @"s": s, @"l": l, @"v": v, @"i": i, @"on": @(e.isAccessibilityEnabled),
+    @"f": @[@(round(f.origin.x)), @(round(f.origin.y)), @(round(f.size.width)), @(round(f.size.height))]};
+}
 - (void)walk:(NSAccessibilityElement *)el depth:(int)depth max:(NSUInteger)max into:(NSMutableArray *)list {
   if (depth > 40) return;
   for (id c in el.accessibilityChildren) {
     if (list.count >= max || nowMs() > _end) return;
     own(c);
-    NSAccessibilityElement *e = c;
-    NSRect f = e.accessibilityFrame;
-    NSString *l = text(e.accessibilityLabel), *i = text(e.accessibilityIdentifier), *role = text(e.accessibilityRole);
-    NSString *s = text(e.accessibilitySubrole);
-    // Ô mật khẩu: không đọc giá trị, kể cả dấu chấm (lộ độ dài).
-    BOOL secret = [s isEqual:NSAccessibilitySecureTextFieldSubrole];
-    NSString *v = secret ? @"" : text(e.accessibilityValue);
-    if ((l.length || i.length || v.length) && f.size.width > 0 && f.size.height > 0)
-      [list addObject:@{@"r": role, @"s": s, @"l": l, @"v": v, @"i": i, @"on": @(e.isAccessibilityEnabled),
-        @"f": @[@(round(f.origin.x)), @(round(f.origin.y)), @(round(f.size.width)), @(round(f.size.height))]}];
-    [self walk:e depth:depth + 1 max:max into:list];
+    Json *j = entry(c);
+    if (j) [list addObject:j];
+    [self walk:c depth:depth + 1 max:max into:list];
   }
 }
 
-- (Json *)outline:(NSUInteger)max budget:(double)ms {
+/// Phần tử của tiến trình khác vẽ ở điểm này (trang web trong app); nil khi điểm ấy thuộc về chính app.
+- (NSAccessibilityElement *)guest:(CGPoint)p host:(int)pid {
+  AXTranslation *t = [_ax objectAtPoint:p displayId:0 bridgeDelegateToken:TOKEN];
+  if (!t || t.pid == pid) return nil;
+  t.bridgeDelegateToken = TOKEN;
+  return [_ax macPlatformElementFromTranslation:t];
+}
+/// Trang web nằm ở tiến trình riêng và không có trong cây của app: dò theo lưới điểm, mỗi điểm hỏi máy một lần. Chỉ dò
+/// khi thật sự có trang web, và bỏ qua chỗ đã biết.
+- (BOOL)web:(CGSize)size host:(int)pid max:(NSUInteger)max into:(NSMutableArray *)list {
+  if (![_ax respondsToSelector:@selector(objectAtPoint:displayId:bridgeDelegateToken:)]) return NO;
+  BOOL any = NO;
+  for (int k = 1; k < 4 && !any; k++) any = [self guest:CGPointMake(size.width / 2, size.height * k / 4) host:pid] != nil;
+  if (!any) return NO;
+  NSMutableArray<NSValue *> *known = [NSMutableArray new];
+  double end = MIN(_end, nowMs() + 3000);
+  static const double AT[4] = {0.12, 0.38, 0.62, 0.88};
+  for (double y = 12; y < size.height && nowMs() < end; y += 24) {
+    for (int k = 0; k < 4 && list.count < max && nowMs() < end; k++) {
+      CGPoint p = {size.width * AT[k], y};
+      BOOL seen = NO;
+      for (NSValue *r in known) seen = seen || NSPointInRect(p, r.rectValue);
+      if (seen) continue;
+      NSAccessibilityElement *e = [self guest:p host:pid];
+      Json *j = e ? entry(e) : nil;
+      if (!j) continue;
+      [known addObject:[NSValue valueWithRect:NSInsetRect(e.accessibilityFrame, -1, -1)]];
+      if (![list containsObject:j]) [list addObject:j];
+    }
+  }
+  return YES;
+}
+
+- (Json *)outline:(NSUInteger)max budget:(double)ms screen:(CGSize)screen {
   _end = nowMs() + ms;
   int pid = 0;
   NSAccessibilityElement *app = [self front:&pid];
@@ -109,10 +146,15 @@ static NSString *text(id v) {
   }
   if (!app) return nil;
   NSMutableArray *list = [NSMutableArray new];
-  NSRect f = app.accessibilityFrame;
+  CGSize size = app.accessibilityFrame.size;
+  // Màn hình chính không có cây: mọi thứ trên đó phải dò theo điểm.
+  BOOL bare = size.width <= 0 || size.height <= 0;
+  if (bare) size = screen;
   [self walk:app depth:0 max:max into:list];
+  BOOL web = [self web:size host:bare ? -1 : pid max:max into:list];
   return @{@"app": text(app.accessibilityLabel), @"pid": @(pid), @"list": list,
-           @"size": @[@(f.size.width), @(f.size.height)], @"cut": @(list.count >= max || nowMs() > _end)};
+           @"size": @[@(size.width), @(size.height)], @"web": @(web),
+           @"cut": @(list.count >= max || nowMs() > _end)};
 }
 
 - (Json *)focused {

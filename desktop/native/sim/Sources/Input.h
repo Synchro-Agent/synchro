@@ -12,9 +12,9 @@
 /// Màn hình nhận chạm.
 @property uint32_t screenID;
 - (instancetype)initWithDevice:(SimDevice *)d;
-- (NSString *)touch:(NSString *)phase points:(NSArray *)p edge:(NSUInteger)edge;
+- (NSString *)touch:(NSString *)phase points:(NSArray *)p;
 /// Cử chỉ soạn sẵn: [[ms, x, y] hoặc [ms, x, y, x2, y2], …]; mỗi điểm được báo ra để khung vẽ chấm chạm theo.
-- (void)gesture:(NSArray *)steps edge:(NSUInteger)edge done:(void (^)(NSString *error))done;
+- (void)gesture:(NSArray *)steps done:(void (^)(NSString *error))done;
 /// Cuộn bằng bàn di: một ngón ảo đặt ở chỗ con trỏ, kéo theo, tự nhấc khi ngừng cuộn.
 - (void)scroll:(CGPoint)at by:(CGPoint)d;
 - (NSString *)key:(uint32_t)usage down:(BOOL)down;

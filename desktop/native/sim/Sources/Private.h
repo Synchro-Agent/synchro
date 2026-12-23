@@ -79,6 +79,7 @@
 - (void)setSupportsDelegateTokens:(BOOL)on;
 - (void)setAccessibilityEnabled:(BOOL)on;
 - (AXTranslation *)frontmostApplicationWithDisplayId:(uint32_t)d bridgeDelegateToken:(NSString *)t;
+- (AXTranslation *)objectAtPoint:(CGPoint)p displayId:(uint32_t)d bridgeDelegateToken:(NSString *)t;
 - (id)macPlatformElementFromTranslation:(AXTranslation *)t;
 @end
 

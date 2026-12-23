@@ -366,7 +366,12 @@ export class Sims {
     const all = text + (o.submit ? "\n" : "");
     if (!all && !o.erase) return;
     // Không hỏi được ô nào đang chọn thì không gõ mù: trình điều khiển tự kiểm trước khi gõ.
-    const f = o.secure ? null : await this.focus(d);
+    let f = o.secure ? null : await this.focus(d);
+    // Vừa chạm vào ô: app cần một nhịp mới nhận ô ấy.
+    for (let i = 0; f?.kind === "none" && i < 4; i++) {
+      await new Promise((ok) => setTimeout(ok, 400));
+      f = await this.focus(d);
+    }
     if (!o.secure) {
       if (f?.kind === "none") throw new Error(NO_FOCUS);
       if (f?.kind === "secure") throw new Error(SECURE);
@@ -388,7 +393,8 @@ export class Sims {
   }
   /** Nút, chữ, ô nhập đang hiện; tọa độ theo điểm của màn hình đang hiện, như trong ảnh. */
   async tree(d: SimDevice): Promise<Tree> {
-    const t = await this.direct(d.udid, (l) => l.ask<AxTree>(d.udid, { op: "tree" }), true);
+    const { w, h } = await this.body(d);
+    const t = await this.direct(d.udid, (l) => l.ask<AxTree>(d.udid, { op: "tree", w, h }), true);
     if (!t) {
       const r = await this.act(d, { op: "tree", apps: await this.apps(d.udid) }, null);
       return { app: r.app, list: r.list ?? [] };

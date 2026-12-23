@@ -249,7 +249,28 @@ static const size_t CELL_W = 96, CELL_H = 208;
   double w = points.width > 0 ? points.width : _surface.width, h = points.height > 0 ? points.height : _surface.height;
   double k = max ? MIN(1, max / MAX(w, h)) : 1;
   size_t a = (size_t)lround(w * k), b = (size_t)lround(h * k);
-  return _turn % 180 ? stillImage(_px, _turn, b, a, png, 0.8) : stillImage(_px, _turn, a, b, png, 0.8);
+  CVPixelBufferRef copy = [self snapshot];
+  if (!copy) return nil;
+  NSData *out = _turn % 180 ? stillImage(copy, _turn, b, a, png, 0.8) : stillImage(copy, _turn, a, b, png, 0.8);
+  CVPixelBufferRelease(copy);
+  return out;
+}
+/// Bản riêng của hình đang hiện. Máy có thể vẽ đè đúng lúc đang chép (hình bị cắt ngang giữa hai khung): số hiệu của
+/// bề mặt đổi trong lúc chép thì chép lại.
+- (CVPixelBufferRef)snapshot CF_RETURNS_RETAINED {
+  if (!_shrink && VTPixelTransferSessionCreate(NULL, &_shrink) != noErr) return NULL;
+  CVPixelBufferRef out = NULL;
+  if (CVPixelBufferCreate(NULL, _surface.width, _surface.height, kCVPixelFormatType_32BGRA,
+      (__bridge CFDictionaryRef)@{(id)kCVPixelBufferIOSurfacePropertiesKey: @{}}, &out) != kCVReturnSuccess) return NULL;
+  for (int i = 0; i < 4; i++) {
+    uint32_t seed = _surface.seed;
+    if (VTPixelTransferSessionTransferImage(_shrink, _px, out) != noErr) {
+      CVPixelBufferRelease(out);
+      return NULL;
+    }
+    if (_surface.seed == seed) break;
+  }
+  return out;
 }
 
 // ---- Chờ màn hình lặng: so bản thu nhỏ của độ sáng. Con trỏ nhấp nháy hay vòng quay chờ chỉ đổi vài ô, không tính.

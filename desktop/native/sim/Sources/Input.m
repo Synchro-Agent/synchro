@@ -32,6 +32,13 @@ static uint32_t usageOf(unichar c, BOOL *shift) {
   return 0;
 }
 
+/// Cú vuốt bắt đầu sát mép là của hệ thống (về màn hình chính, trung tâm điều khiển): máy cần biết là mép nào.
+/// 1 trên, 2 trái, 3 dưới, 4 phải, tính theo màn hình cầm dọc.
+static NSUInteger edgeOf(CGPoint p) {
+  const double e = 0.015;
+  return p.y >= 1 - e ? 3 : p.y <= e ? 1 : p.x <= e ? 2 : p.x >= 1 - e ? 4 : 0;
+}
+
 @implementation Input {
   SimDevice *_dev;
   SimHID *_hid;
@@ -46,6 +53,7 @@ static uint32_t usageOf(unichar c, BOOL *shift) {
   BOOL _down, _two;
   CGPoint _a, _b;
   uint64_t _run;
+  NSUInteger _edge;
   // Ngón ảo của bàn di.
   BOOL _scrolling;
   uint64_t _scrollTick;
@@ -108,12 +116,13 @@ static uint32_t usageOf(unichar c, BOOL *shift) {
 
 // ---- Chạm
 - (uint32_t)digitizer { return _screenID == 1 ? MAIN_DIGITIZER : (0x40000000 | _screenID); }
-- (NSString *)put:(NSUInteger)type a:(CGPoint)a b:(CGPoint *)b edge:(NSUInteger)edge {
+- (NSString *)put:(NSUInteger)type a:(CGPoint)a b:(CGPoint *)b {
   _a = a;
   if (b) _b = *b;
   _two = b != NULL;
+  if (!_down) _edge = edgeOf(a);
   _down = type != UP;
-  return [self send:_touch(&a, b, [self digitizer], type, edge, CGSizeMake(1, 1))];
+  return [self send:_touch(&a, b, [self digitizer], type, _edge, CGSizeMake(1, 1))];
 }
 static BOOL inside(CGPoint p) { return p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1; }
 static BOOL readPoints(NSArray *list, NSUInteger from, CGPoint *a, CGPoint *b, BOOL *two) {
@@ -125,7 +134,7 @@ static BOOL readPoints(NSArray *list, NSUInteger from, CGPoint *a, CGPoint *b, B
   return inside(*a) && (!*two || inside(*b));
 }
 
-- (NSString *)touch:(NSString *)phase points:(NSArray *)p edge:(NSUInteger)edge {
+- (NSString *)touch:(NSString *)phase points:(NSArray *)p {
   if (!_touches) return @"no_touch";
   CGPoint a, b;
   BOOL two;
@@ -137,10 +146,10 @@ static BOOL readPoints(NSArray *list, NSUInteger from, CGPoint *a, CGPoint *b, B
     // Ngón đã được nhấc giúp (mất quyền điều khiển, vừa hủy): phần còn lại của cú kéo bỏ qua.
     return nil;
   }
-  return [self put:type a:a b:two ? &b : NULL edge:edge];
+  return [self put:type a:a b:two ? &b : NULL];
 }
 
-- (void)gesture:(NSArray *)steps edge:(NSUInteger)edge done:(void (^)(NSString *))done {
+- (void)gesture:(NSArray *)steps done:(void (^)(NSString *))done {
   if (!_touches) return done(@"no_touch");
   CGPoint a, b;
   BOOL two;
@@ -148,10 +157,10 @@ static BOOL readPoints(NSArray *list, NSUInteger from, CGPoint *a, CGPoint *b, B
     if (![s isKindOfClass:NSArray.class] || !readPoints(s, 1, &a, &b, &two)) return done(@"bad_point");
   if (steps.count < 2) return done(@"bad_point");
   [self cancel];
-  [self step:0 of:steps at:0 start:nowMs() edge:edge run:_run done:done];
+  [self step:0 of:steps at:0 start:nowMs() run:_run done:done];
 }
 /// Giữa hai mốc thì chèn điểm theo nhịp 60 Hz để máy thấy một đường kéo liền, không phải một cú nhảy.
-- (void)step:(NSUInteger)i of:(NSArray *)s at:(double)t start:(double)t0 edge:(NSUInteger)edge run:(uint64_t)run
+- (void)step:(NSUInteger)i of:(NSArray *)s at:(double)t start:(double)t0 run:(uint64_t)run
         done:(void (^)(NSString *))done {
   if (run != _run) return done(@"cancelled");
   NSUInteger last = s.count - 1;
@@ -167,7 +176,7 @@ static BOOL readPoints(NSArray *list, NSUInteger from, CGPoint *a, CGPoint *b, B
     if (two && two2) b = CGPointMake(b.x + (b2.x - b.x) * k, b.y + (b2.y - b.y) * k);
   }
   NSUInteger type = t <= 0 ? DOWN : i == last ? UP : DRAG;
-  [self put:type a:a b:two ? &b : NULL edge:edge];
+  [self put:type a:a b:two ? &b : NULL];
   NSString *phase = type == DOWN ? @"down" : type == UP ? @"up" : @"move";
   emitEvent(@"touch", @{@"phase": phase, @"p": two ? @[@(a.x), @(a.y), @(b.x), @(b.y)] : @[@(a.x), @(a.y)]});
   if (type == UP) return done(nil);
@@ -176,7 +185,7 @@ static BOOL readPoints(NSArray *list, NSUInteger from, CGPoint *a, CGPoint *b, B
   if (i < last && CGPointEqualToPoint(a, a2) && (!two || CGPointEqualToPoint(b, b2))) next = [s[i + 1][0] doubleValue];
   double wait = MAX(0, t0 + next - nowMs());
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(wait * 1e6)), _q, ^{
-    [self step:i of:s at:next start:t0 edge:edge run:run done:done];
+    [self step:i of:s at:next start:t0 run:run done:done];
   });
 }
 
@@ -186,21 +195,21 @@ static BOOL readPoints(NSArray *list, NSUInteger from, CGPoint *a, CGPoint *b, B
     [self cancel];
     _from = at;
     _scrolling = YES;
-    [self put:DOWN a:at b:NULL edge:0];
+    [self put:DOWN a:at b:NULL];
   }
   CGPoint p = {_a.x + d.x, _a.y + d.y};
   // Ngón ảo tới mép màn hình: nhấc lên và đặt lại chỗ con trỏ, như người ta vuốt thêm một lần nữa.
   if (!inside(p)) {
-    [self put:UP a:_a b:NULL edge:0];
-    [self put:DOWN a:_from b:NULL edge:0];
+    [self put:UP a:_a b:NULL];
+    [self put:DOWN a:_from b:NULL];
     p = CGPointMake(MIN(MAX(_from.x + d.x, 0), 1), MIN(MAX(_from.y + d.y, 0), 1));
   }
-  [self put:DRAG a:p b:NULL edge:0];
+  [self put:DRAG a:p b:NULL];
   uint64_t tick = ++_scrollTick;
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 90 * NSEC_PER_MSEC), _q, ^{
     if (!self->_scrolling || tick != self->_scrollTick) return;
     self->_scrolling = NO;
-    [self put:UP a:self->_a b:NULL edge:0];
+    [self put:UP a:self->_a b:NULL];
   });
 }
 
@@ -209,7 +218,7 @@ static BOOL readPoints(NSArray *list, NSUInteger from, CGPoint *a, CGPoint *b, B
   _scrolling = NO;
   if (_down) {
     CGPoint b = _b;
-    [self put:UP a:_a b:_two ? &b : NULL edge:0];
+    [self put:UP a:_a b:_two ? &b : NULL];
   }
   for (NSNumber *k in [_held copy]) [self key:k.unsignedIntValue down:NO];
 }
@@ -289,7 +298,7 @@ static NSArray *copyItems(NSPasteboard *b) {
   [_board clearContents];
   [_board setString:s forType:NSPasteboardTypeString];
   [_pb push];
-  if (![self pull:1500 until:s]) return @"no_paste";
+  if (![self pull:5000 until:s]) return @"no_paste";
   [self press:0x19 with:COMMAND];
   // Trả lại bảng nhớ tạm khi app đã kịp đọc và không còn chữ nào đang gõ tiếp.
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1200 * NSEC_PER_MSEC), _q, ^{

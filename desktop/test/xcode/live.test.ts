@@ -43,6 +43,7 @@ test("máy giả lập thật: đường sống từ đầu tới cuối", { ski
   const live = new Live({ bin: path.join(process.env.SYNCHRO_DESKTOP_ROOT!, "native/sim/build/synchro-sim"),
     xcode: () => x.now() });
   const hands = new Hands();
+  let shut = () => {};
   const s: Sims = new Sims({ x, run, live, env: () => t.core.env(), xcode: () => x.now(), cache,
     source: path.join(process.env.SYNCHRO_DESKTOP_ROOT!, "src/xcode/simdriver") });
   const step = async <T>(name: string, f: () => Promise<T>): Promise<T> => {
@@ -61,6 +62,7 @@ test("máy giả lập thật: đường sống từ đầu tới cuối", { ski
 
     // ---- Hình chạy và độ trễ, đo trên một danh sách dài
     await s.launch(d, { bundle: "com.apple.Preferences" });
+    await pause(5000);
     const frames: { at: number; key: boolean; bytes: Uint8Array }[] = [];
     const said: FromSim[] = [];
     const st: Stream = new Stream(live, s, hands, d, (m) => {
@@ -68,6 +70,7 @@ test("máy giả lập thật: đường sống từ đầu tới cuối", { ski
       frames.push({ at: performance.now(), key: frameHead(m).key, bytes: m });
       st.hear({ t: "ack", seq: frameHead(m).seq });
     });
+    shut = () => st.close();
     st.hear({ t: "size", max: 2622 });
     await step("có hình đầu tiên", () => until(() => frames.length > 0, "hình đầu"));
     const mode = said.findLast((m) => m.t === "mode");
@@ -85,13 +88,14 @@ test("máy giả lập thật: đường sống từ đầu tới cuối", { ski
       const at = performance.now();
       st.hear({ t: "touch", phase: "down", p: [0.5, y0] });
       for (let k = 1; k * 16 < ms; k++) {
-        await pause(at + k * 16 - performance.now());
+        await pause(Math.max(0, at + k * 16 - performance.now()));
         st.hear({ t: "touch", phase: "move", p: [0.5, y0 + ((y1 - y0) * k * 16) / ms] });
       }
       st.hear({ t: "touch", phase: "up", p: [0.5, y1] });
       await until(() => frames.length > from, "hình sau khi kéo");
-      const mine = frames.slice(from).filter((f) => f.at - at < ms);
-      return { first: mine[0]?.at - at, fps: mine.length / ((mine.at(-1)!.at - mine[0].at) / 1000) };
+      const mine = frames.slice(from).filter((f) => f.at - at < ms + 100);
+      const span = mine.length > 1 ? mine.at(-1)!.at - mine[0].at : NaN;
+      return { first: frames[from].at - at, fps: ((mine.length - 1) / span) * 1000 };
     };
     const runs = [];
     const c0 = usage(pid).cpu;
@@ -101,6 +105,7 @@ test("máy giả lập thật: đường sống từ đầu tới cuối", { ski
       await pause(400);
     }
     const busy = (usage(pid).cpu - c0) / ((performance.now() - w0) / 1000) * 100;
+    console.log(`  từng lần kéo: ${runs.map((r) => `${r.first.toFixed(0)} ms/${r.fps.toFixed(0)} hình`).join(", ")}`);
     console.log(`  kéo: từ chạm tới hình ${mid(runs.map((r) => r.first)).toFixed(0)} ms (tệ nhất `
       + `${Math.max(...runs.map((r) => r.first)).toFixed(0)}), ${mid(runs.map((r) => r.fps)).toFixed(0)} hình một giây, `
       + `helper ${busy.toFixed(0)}% CPU`);
@@ -110,6 +115,9 @@ test("máy giả lập thật: đường sống từ đầu tới cuối", { ski
     const some = frames.slice(k, k + 60);
     const chrome = await chromium.launch({ executablePath: CHROME, headless: true });
     const page = await chrome.newPage();
+    // Bộ giải nén của trình duyệt chỉ có trên trang an toàn, như app://local của app.
+    await page.route("https://may.test/", (q) => q.fulfill({ body: "<p>", contentType: "text/html" }));
+    await page.goto("https://may.test/");
     const seen = await page.evaluate(async ({ list, codec, head }) => {
       const at: number[] = [];
       let lit = 0;
@@ -130,8 +138,8 @@ test("máy giả lập thật: đường sống từ đầu tới cuối", { ski
       }
       await dec.flush();
       return { ms: at, lit, size };
-    }, { list: some.map((f) => Buffer.from(f.bytes).toString("base64")), codec: codecOf(some[0].bytes)!, head: HEAD });
-    await chrome.close();
+    }, { list: some.map((f) => Buffer.from(f.bytes).toString("base64")), codec: codecOf(some[0].bytes)!, head: HEAD })
+      .finally(() => chrome.close());
     assert.equal(seen.ms.length, some.length, "mọi hình đều giải nén được");
     assert.equal(seen.size, "1206x2622");
     assert.ok(seen.lit > 10, "hình không trống");
@@ -227,6 +235,7 @@ test("máy giả lập thật: đường sống từ đầu tới cuối", { ski
       "không phải dựng trình điều khiển");
     if (project) await x.stop(project);
   } finally {
+    shut();
     await s.stopAll({ drivers: true });
     await t.close();
     fs.rmSync(dir, { recursive: true, force: true });

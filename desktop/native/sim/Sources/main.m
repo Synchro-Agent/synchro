@@ -109,7 +109,7 @@ static void answer(id rid, NSString *error) {
 static void run(Json *j) {
   NSString *op = str(j, @"op");
   id rid = [j[@"id"] isKindOfClass:NSNumber.class] ? j[@"id"] : nil;
-  if ([op isEqual:@"ping"]) return reply(rid, @{@"at": @(nowMs())});
+  if ([op isEqual:@"ping"]) return reply(rid, @{@"at": @(nowMs()), @"pid": @(getpid())});
   Screen *s = screen;
   Input *in = input;
   Tree *t = tree;
@@ -126,11 +126,11 @@ static void run(Json *j) {
     dispatch_async(s.q, ^{ [s requestKey]; });
   } else if ([op isEqual:@"touch"]) {
     dispatch_async(in.q, ^{
-      answer(rid, [in touch:str(j, @"phase") points:arr(j, @"p") edge:(NSUInteger)num(j, @"edge", 0)]);
+      answer(rid, [in touch:str(j, @"phase") points:arr(j, @"p")]);
     });
   } else if ([op isEqual:@"gesture"]) {
     dispatch_async(in.q, ^{
-      [in gesture:arr(j, @"steps") edge:(NSUInteger)num(j, @"edge", 0) done:^(NSString *e) { answer(rid, e); }];
+      [in gesture:arr(j, @"steps") done:^(NSString *e) { answer(rid, e); }];
     });
   } else if ([op isEqual:@"scroll"]) {
     CGPoint at = CGPointMake(num(j, @"x", -1), num(j, @"y", -1)), by = CGPointMake(num(j, @"dx", 0), num(j, @"dy", 0));
@@ -196,7 +196,8 @@ static void run(Json *j) {
     BOOL whole = [op isEqual:@"tree"];
     if (!t.ready) return replyError(rid, @"no_tree", @"");
     dispatch_async(t.q, ^{
-      Json *r = whole ? [t outline:(NSUInteger)num(j, @"max", 400) budget:num(j, @"budget", 6000)] : [t focused];
+      Json *r = whole ? [t outline:(NSUInteger)num(j, @"max", 400) budget:num(j, @"budget", 6000)
+                                 screen:CGSizeMake(num(j, @"w", 0), num(j, @"h", 0))] : [t focused];
       if (r) reply(rid, r);
       else replyError(rid, @"no_answer", @"");
     });
