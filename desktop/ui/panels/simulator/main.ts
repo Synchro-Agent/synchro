@@ -5,8 +5,12 @@ import type { Dest } from "../../../src/xcode/dest";
 import type { Action, Job, JobState, View } from "../../../src/xcode/service";
 import type { Problem } from "../../../src/xcode/xcresult";
 import { applyTheme, h, icon, invoke, mount, on, t } from "../../approval/local";
+import { devicePane } from "./device";
+import { btn, card, option, said } from "./kit";
 
 const root = document.getElementById("root")!;
+const tabs = h("div", { class: "xc-tabs", role: "tablist" });
+const page = h("div", { class: "xc-page" });
 const bar = h("div", { class: "xc-bar" });
 const body = h("div", { class: "xc-body" });
 const pre = h("pre", { class: "xc-log", id: "log", tabindex: "0" });
@@ -29,14 +33,6 @@ const code = new Map<number, { from: number; lines: string[] } | string>();
 
 const LIVE: readonly JobState[] = ["building", "testing", "booting", "installing", "running"];
 const live = () => starting || (!!job && LIVE.includes(job.state));
-const said = (e: unknown) => {
-  console.error("[xcode]", e);
-  // Electron bọc lỗi của tiến trình chính trong một câu tiếng Anh: chỉ giữ phần của mình.
-  return t(((e as Error)?.message ?? String(e)).replace(/^Error invoking remote method '[^']+': (?:\w*Error: )?/, ""));
-};
-const btn = (label: string, cls: string, f: () => void, o: { off?: boolean; icon?: string; name?: string } = {}) =>
-  h("button", { class: `btn ${cls}`, type: "button", disabled: o.off, "aria-label": o.name ?? label, onclick: f },
-    o.icon ? icon(o.icon, 13) : null, label);
 
 function destName(d: Dest): string {
   if (d.kind === "any") return t("Chỉ dựng ({p})", { p: d.platform });
@@ -46,6 +42,7 @@ function destName(d: Dest): string {
 function group(d: Dest): string {
   if (d.kind === "any") return t("Chỉ dựng");
   if (d.kind === "mac") return "Mac";
+  if (d.kind === "device") return t("Máy thật");
   return /^(iPhone|iPad)/.exec(d.name)?.[1] ?? d.platform.replace(" Simulator", "");
 }
 
@@ -165,7 +162,6 @@ const select = (label: string, cls: string, now: string, kids: (Node | null)[], 
   s.value = now;
   return s;
 };
-const option = (value: string, label: string) => h("option", { value }, label);
 function dests(list: Dest[]): Node[] {
   const by = new Map<string, Dest[]>();
   // Máy đang bật đứng riêng ở đầu: gần như luôn là máy muốn chạy.
@@ -173,7 +169,7 @@ function dests(list: Dest[]): Node[] {
     const g = d.booted ? t("Đang bật") : group(d);
     by.set(g, [...(by.get(g) ?? []), d]);
   }
-  const rank = (g: string) => [t("Đang bật"), "Mac", "iPhone", "iPad"].indexOf(g);
+  const rank = (g: string) => [t("Đang bật"), t("Máy thật"), "Mac", "iPhone", "iPad"].indexOf(g);
   return [...by].sort((a, b) => ((rank(a[0]) + 9) % 9) - ((rank(b[0]) + 9) % 9))
     .map(([g, l]) => h("optgroup", { label: g }, ...l.map((d) => option(d.id, destName(d)))));
 }
@@ -275,10 +271,6 @@ function results(j: Job): (Node | null)[] {
   ];
 }
 
-function card(name: string, title: string, sub: string, ...acts: Node[]) {
-  return h("div", { class: "xc-empty" }, icon(name, 24), h("b", {}, title), h("p", {}, sub),
-    acts.length ? h("div", { class: "xc-do" }, ...acts) : null);
-}
 const again = () => btn(t("Kiểm tra lại"), "", () => void load(true), { off: loading });
 function drawBody() {
   const keep = body.querySelector<HTMLDetailsElement>(".xc-warns")?.open ?? false;
@@ -309,6 +301,8 @@ function drawBody() {
       t("Máy chưa tải iOS cho máy giả lập. Bản tải nặng vài GB, tiến độ hiện trong Terminal.")),
     btn(t("Tải iOS"), "", () => void act("xcode:runtime"))) : null,
     v.old ? h("div", { class: "xc-tip" }, t("Xcode cũ hơn bản 16 nên lỗi được đọc từ nhật ký, có thể thiếu.")) : null,
+    job?.hint && !starting ? h("div", { class: "xc-tip" }, h("span", { class: "grow" }, t(job.hint)),
+      btn(t("Mở trong Xcode"), "", () => void act("xcode:open"))) : null,
     ...(job && !starting ? results(job) : []),
     !job && !starting && !loading && v.schemes.length
       ? h("div", { class: "xc-wait" }, t("Dựng hay chạy xong, lỗi và nhật ký hiện ở đây.")) : null);
@@ -319,6 +313,7 @@ const bottom = () => { pre.scrollTop = pre.scrollHeight; };
 function draw() {
   const at = document.activeElement as HTMLElement | null;
   const name = at?.getAttribute("aria-label");
+  drawTabs();
   drawBar();
   drawBody();
   logBox.hidden = !job && !starting;
@@ -326,18 +321,45 @@ function draw() {
   const was = pre.hidden;
   pre.hidden = !logOpen;
   // Không có lỗi nào để xem thì nhật ký dùng hết chỗ của khung.
-  root.classList.toggle("solo", logOpen && !logBox.hidden && !body.childElementCount);
+  page.classList.toggle("solo", logOpen && !logBox.hidden && !body.childElementCount);
   if (was && logOpen) bottom();
   // Vẽ lại thay các nút: trả tiêu điểm về nút cùng tên để bàn phím không bị đẩy về đầu trang.
   if (name && !at?.isConnected)
     root.querySelector<HTMLElement>(`[aria-label="${CSS.escape(name)}"]`)?.focus({ preventScroll: true });
 }
 
+// ---- Hai thẻ: Dựng và Thiết bị
+const device = devicePane((udid) => {
+  const d = v?.dests.find((x) => x.udid === udid);
+  turnTo("build");
+  if (d) void pick({ dest: d.id });
+  else error = t("Scheme này chưa chạy được trên máy đó. Chọn scheme của app iPhone rồi thử lại.");
+  draw();
+});
+let tab: "build" | "device" = "build";
+function turnTo(x: "build" | "device") {
+  tab = x;
+  page.hidden = x !== "build";
+  device.el.hidden = x !== "device";
+  device.show(x === "device");
+  drawTabs();
+}
+function drawTabs() {
+  const ok = v?.env.state === "ok" && v.projects.length > 0;
+  tabs.hidden = !ok;
+  if (!ok && tab === "device" && v) return turnTo("build");
+  const one = (id: "build" | "device", label: string) => h("button", { type: "button", role: "tab", id: `tab-${id}`,
+    "aria-selected": String(tab === id), "aria-label": label, onclick: () => turnTo(id) }, label);
+  mount(tabs, one("build", t("Dự án")), one("device", t("Thiết bị")));
+}
+
 applyTheme();
 mount(logBox, h("div", { class: "xc-logh" }, logBtn,
   h("button", { class: "xc-ib", type: "button", title: t("Mở trong Terminal"), "aria-label": t("Mở trong Terminal"),
     onclick: () => void act("xcode:terminal") }, icon("MacTerminal", 15))), pre);
-mount(root, bar, body, logBox);
+mount(page, bar, body, logBox);
+mount(root, tabs, page, device.el);
+turnTo("build");
 draw();
 
 const follow = (p: unknown) => {
@@ -345,6 +367,7 @@ const follow = (p: unknown) => {
   v = null;
   job = null;
   pre.textContent = "";
+  device.follow(chat);
   void load();
 };
 on("panel:view", follow);
@@ -357,6 +380,11 @@ on("xcode:job", (p) => {
     if (project !== v?.project) return;
     const fresh = j?.id !== job?.id;
     const ended = !!j?.ended && !job?.ended;
+    // Chính người dùng bấm Chạy trên máy giả lập: sang xem app ngay khi nó được cài.
+    if (j?.by === "user" && j.dest.kind === "sim" && j.state === "running" && job?.state !== "running") {
+      turnTo("device");
+      void device.pick(j.dest.udid!);
+    }
     job = j;
     if (fresh) {
       open.clear();
@@ -374,6 +402,7 @@ on("xcode:job", (p) => {
     draw();
   }, (e: unknown) => { error = said(e); draw(); });
 });
+on("sim:changed", (p) => device.changed((p as { udid?: string } | null)?.udid ?? ""));
 // Nhật ký dồn dập khi dựng: gom lại, mỗi khung hình chỉ chạm vào trang một lần, và giữ phần cuối.
 const MAX_LOG = 300_000;
 let pend = "";

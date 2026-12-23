@@ -235,7 +235,8 @@ export function createAgent(h: ShellHooks): AgentExtra {
   registerChannels(h, core);
   registerFolderChannels(h, core);
   registerCodeChannels(h, core);
-  const viewXcode = registerXcode(h, core, makeXcode(core, app.getPath("userData"), installScripts()));
+  const xcode = makeXcode(core, app.getPath("userData"), installScripts());
+  const viewXcode = registerXcode(h, core, xcode);
   registerPanels(h);
 
   const policyView = () => ({
@@ -307,7 +308,10 @@ export function createAgent(h: ShellHooks): AgentExtra {
     grants: core.grants,
     loginEnv: () => loginEnv(),
     haltSignal: () => core.pause.signal(),
-    shutdown: () => core.shutdown(),
+    shutdown: async () => {
+      await xcode.sims.stopAll({ drivers: true });
+      await core.shutdown();
+    },
   };
   return handle;
 }

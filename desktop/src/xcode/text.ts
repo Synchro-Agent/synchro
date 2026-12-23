@@ -33,6 +33,7 @@ export function report(j: Job, log = ""): string {
     ...list("Lỗi", bad),
     ...list("Cảnh báo", warn),
     ...(j.note ? [j.note] : []),
+    ...(j.hint ? [`Người dùng cần làm: ${j.hint}`] : []),
     ...(j.app ? [`App: ${j.app.path}${j.app.bundle ? ` · ${j.app.bundle}` : ""}`] : []),
     ...(log ? ["Nhật ký mới nhất:", log] : []),
     ...(j.tab ? [`[tab ${j.tab}: nhật ký đầy đủ đọc bằng shell_read, dừng bằng shell_kill]`] : []),

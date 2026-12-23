@@ -14,21 +14,21 @@ import { type FakeXcode, fakeXcode, fixture, sampleProject } from "./fake";
 
 const CHAT = "code-1733300000009";
 const IPHONE = "platform=iOS Simulator,id=31C01942-5E44-4B9E-BB6D-40DFBF4BDA96";
-type Rig = { t: TestCore; f: FakeXcode; x: Xcode; dir: string; shown: string[] };
+type Rig = { t: TestCore; f: FakeXcode; x: Xcode; dir: string; freed: string[] };
 
 async function rig(o: { mode?: "ask" | "auto"; f?: FakeXcode; over?: Partial<XcodeDeps> } = {}): Promise<Rig> {
   const t = testCore({ mode: o.mode ?? "auto" });
   const f = o.f ?? fakeXcode();
   const dir = sampleProject();
   await grant(t.core, dir, "rw", CHAT);
-  const shown: string[] = [];
+  const freed: string[] = [];
   const x = new Xcode({ run, env: () => t.core.env(), pty: () => t.core.pty(), events: t.core.ptyEvents,
     scripts: SCRIPTS(),
     roots: (c) => t.core.grants.views(c).map((g) => ({ root: g.root, mode: g.mode })), deny: t.core.deny,
     memo: path.join(t.dir, "xcode.json"), cache: path.join(t.dir, "cache"), halt: () => t.core.pause.signal(),
-    xcode: { places: [f.dev], select: f.select }, showSim: async (_e, id) => void shown.push(id), ...o.over });
+    xcode: { places: [f.dev], select: f.select }, releaseSim: (id) => void freed.push(id), ...o.over });
   for (const q of xcodeTools(x, (c) => t.core.grants.list(c).length > 0)) t.core.registry.register(q);
-  return { t, f, x, dir, shown };
+  return { t, f, x, dir, freed };
 }
 const until = async (f: () => boolean, what: string, ms = 15_000) => {
   const end = Date.now() + ms;
@@ -152,6 +152,7 @@ test("kiểm thử: số đạt, số hỏng và chỗ hỏng", async () => {
     assert.deepEqual(j.problems.filter((p) => p.kind === "test").map((p) => [p.where, p.line]),
       [["SynchroTour/test09List()", 630]]);
     assert.ok(r.f.calls().some((c) => c.includes("-only-testing:MauTests/CounterTests")));
+    assert.deepEqual(r.freed, ["31C01942-5E44-4B9E-BB6D-40DFBF4BDA96"], "nhường máy cho kiểm thử của dự án");
   } finally {
     await r.t.close();
   }
@@ -169,13 +170,43 @@ test("chạy trên máy giả lập: bật, cài, mở; nhật ký của app; d�
     const sim = r.f.calls().filter((c) => c.startsWith("simctl") && !c.includes("list")).map((c) => c.split(" ")[1]);
     assert.deepEqual(sim, ["bootstatus", "install", "launch"]);
     assert.ok(r.f.calls().some((c) => c.endsWith("31C01942-5E44-4B9E-BB6D-40DFBF4BDA96 vn.mau.app")));
-    assert.deepEqual(r.shown, ["31C01942-5E44-4B9E-BB6D-40DFBF4BDA96"], "người dùng bấm Chạy: mở cửa sổ máy giả lập");
+    assert.deepEqual(r.freed, [], "chạy app không động tới trình điều khiển đang xem máy");
     const again = await r.x.start(CHAT, "build", {}, "model");
     await again.done;
     assert.equal(r.x.job(job.project)!.state, "ok");
     r.f.set("boot", "1");
     const bad = await finish(r, "run", { dest: "iPhone 18 Pro" });
     assert.match(bad.note ?? "", /Không bật được máy giả lập/);
+  } finally {
+    await r.t.close();
+  }
+});
+
+test("máy thật: có trong nơi chạy khi đã nối, cài rồi mở; lỗi ký và khóa máy nói rõ việc cần bấm", async () => {
+  const r = await rig();
+  const id = "00008140-000000000000002C";
+  try {
+    r.f.set("dests", fixture("showdestinations.txt").replace(/(\t\t\{ platform:iOS,[^\n]*\n)/,
+      `$1\t\t{ platform:iOS, arch:arm64, id:${id}, name:Máy thử }\n`));
+    r.f.set("settings", JSON.stringify([{ target: "Mau", buildSettings: { TARGET_BUILD_DIR: "/dd/Debug-iphoneos",
+      WRAPPER_NAME: "Mau.app", PRODUCT_BUNDLE_IDENTIFIER: "vn.mau.app", EXECUTABLE_PATH: "Mau.app/Mau",
+      PRODUCT_TYPE: "com.apple.product-type.application" } }], null, 1));
+    const dest = `platform=iOS,id=${id}`;
+    assert.ok((await r.x.view(CHAT)).dests.some((d) => d.id === dest && d.kind === "device"));
+    const j = await finish(r, "run", { dest });
+    assert.equal(j.state, "ok", j.note);
+    assert.match(r.x.log(j.project), /Xin chào từ máy thật/);
+    assert.ok(r.f.calls().includes(`devicectl device install app -q -d ${id} /dd/Debug-iphoneos/Mau.app`));
+    r.f.set("install", "error: The device was not, or could not be, unlocked.");
+    const locked = await finish(r, "run", { dest });
+    assert.match(locked.hint ?? "", /Mở khóa màn hình/);
+    r.f.set("next", "fail");
+    r.f.set("failed", fixture("build-failed.json").replace(/"message" ?: ?"[^"]*"/,
+      "\"message\": \"Signing for Mau requires a development team.\""));
+    const sign = await finish(r, "build", { dest });
+    assert.match(sign.hint ?? "", /Signing & Capabilities/);
+    assert.match(report(sign), /Người dùng cần làm: Mở dự án trong Xcode/);
+    assert.equal((await finish(r, "build", { dest: IPHONE })).hint, undefined, "máy giả lập không cần ký");
   } finally {
     await r.t.close();
   }

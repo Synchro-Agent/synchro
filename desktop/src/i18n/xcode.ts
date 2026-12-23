@@ -1,5 +1,8 @@
 // Chữ của khung Xcode, thẻ duyệt và câu báo lỗi của phần Xcode: khóa tiếng Việt, giá trị tiếng Anh.
+import { SIM_EN, SIM_RULES } from "./sim";
+
 export const XCODE_EN: Record<string, string> = {
+  ...SIM_EN,
   "Chỉ dựng": "Build only",
   "Chỉ dựng ({p})": "Build only ({p})",
   "Máy Mac này": "This Mac",
@@ -89,7 +92,7 @@ export const XCODE_RULES: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Ổ đĩa chỉ còn ([\d.]+) GB trống, cần ít nhất 5 GB để dựng\.$/,
     (m) => `Only ${m[1]} GB free on the disk; building needs at least 5 GB.`],
   [/^App thoát với mã (-?\d+)\. Xem nhật ký\.$/, (m) => `The app quit with code ${m[1]}. See the log.`],
-  [/^Không bật được máy giả lập: (.*)$/s, (m) => `Couldn't start the simulator: ${m[1]}`],
+  ...SIM_RULES,
   [/^Không cài được app vào máy giả lập: (.*)$/s, (m) => `Couldn't install the app on the simulator: ${m[1]}`],
   [/^Xcode không đọc được dự án: (.*)$/s, (m) => `Xcode couldn't read the project: ${m[1]}`],
   [/^Xcode không đưa ra nơi chạy nào cho (.+): (.*)$/s, (m) => `Xcode offers no destination for ${m[1]}: ${m[2]}`],

@@ -46,7 +46,7 @@ test("chọn sẵn: máy đang bật trước, không có thì iPhone đời m�
   const sims = parseSims(fixture("simctl-list.json"));
   assert.ok(sims.length > 5 && sims.some((s) => s.os === "27.0"));
   const duo = list.find((d) => d.name === "iPhone 17e" && d.os === "27.0")!;
-  const on = withState(list, [{ udid: duo.udid!, name: duo.name, os: duo.os, booted: true }]);
+  const on = withState(list, [{ udid: duo.udid!, name: duo.name, os: duo.os, booted: true, type: "" }]);
   assert.equal(pickDest(on, false)?.udid, duo.udid);
 });
 

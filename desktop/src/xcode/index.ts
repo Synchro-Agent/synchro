@@ -12,6 +12,9 @@ import { bridgeEn } from "../i18n/bridge";
 import { xcodeApp, type XcodeEnv } from "./env";
 import { run } from "./run";
 import { type Action, type Ask, Xcode } from "./service";
+import { Sims } from "./sim";
+import { registerSims } from "./simpanel";
+import { simTools } from "./simtools";
 import { fixText } from "./text";
 import { xcodeTools } from "./tools";
 
@@ -21,9 +24,11 @@ const text = (v: unknown, n = 1000) => (typeof v === "string" && v && v.length <
 // Thư mục đổi liên tục khi model ghi tệp: tìm dự án mới tối đa vài giây một lần.
 const LOOK_MS = 5000;
 
-/** Xcode của máy, nối với Terminal và quyền thư mục của cầu nối. */
-export function makeXcode(core: Core, dataDir: string, scripts: string): Xcode {
-  return new Xcode({
+const CACHE = path.join(os.homedir(), "Library/Caches/nz.net.synchro.desktop/xcode");
+
+/** Xcode của máy và máy giả lập, nối với Terminal và quyền thư mục của cầu nối. */
+export function makeXcode(core: Core, dataDir: string, scripts: string): { x: Xcode; sims: Sims } {
+  const x = new Xcode({
     run,
     env: () => core.env(),
     pty: () => core.pty(),
@@ -32,10 +37,21 @@ export function makeXcode(core: Core, dataDir: string, scripts: string): Xcode {
     roots: (chat) => core.grants.views(chat).map((g) => ({ root: g.root, mode: g.mode })),
     deny: core.deny,
     memo: path.join(dataDir, "xcode.json"),
-    cache: path.join(os.homedir(), "Library/Caches/nz.net.synchro.desktop/xcode"),
+    cache: CACHE,
     halt: () => core.pause.signal(),
-    showSim: openViewer,
+    releaseSim: (udid) => sims.release(udid),
   });
+  const sims: Sims = new Sims({ x, run, env: () => core.env(), xcode: () => x.now(), cache: CACHE,
+    // bundle.mjs chép mã nguồn của trình điều khiển theo đúng đường dẫn này.
+    source: path.join(__dirname, "xcode/simdriver"), idb: () => findIdb(core) });
+  return { x, sims };
+}
+// idb là công cụ nguồn mở nhiều người làm app đã cài sẵn. Tìm một lần trong PATH của họ, không tự cài.
+let idb: Promise<string | null> | null = null;
+function findIdb(core: Core) {
+  idb ??= core.env().then((e) => (e.PATH ?? "").split(":").filter((d) => path.isAbsolute(d))
+    .map((d) => path.join(d, "idb")).find((f) => fs.existsSync(f)) ?? null);
+  return idb;
 }
 // Xcode 27 thay Simulator.app bằng Device Hub; bản cũ hơn vẫn có Simulator.app.
 async function openViewer(env: XcodeEnv, udid: string) {
@@ -48,8 +64,10 @@ async function openViewer(env: XcodeEnv, udid: string) {
 }
 
 /** Đăng ký công cụ, khung và kênh. Trả hàm báo đoạn chat trang vừa mở. */
-export function registerXcode(h: ShellHooks, core: Core, x: Xcode): (chat: string | null) => void {
-  for (const t of xcodeTools(x, (chat) => core.grants.list(chat).length > 0)) core.registry.register(t);
+export function registerXcode(h: ShellHooks, core: Core, { x, sims }: { x: Xcode; sims: Sims }):
+  (chat: string | null) => void {
+  const folders = (chat: string) => core.grants.list(chat).length > 0;
+  for (const t of [...xcodeTools(x, folders), ...simTools(x, sims, folders)]) core.registry.register(t);
 
   let viewed: string | null = null;
   h.panels.register({ id: "simulator", title: h.lang() === "en" ? bridgeEn("Xcode") : "Xcode", icon: "cube",
@@ -75,7 +93,14 @@ export function registerXcode(h: ShellHooks, core: Core, x: Xcode): (chat: strin
   core.code.onChange((chat) => {
     if (chat === viewed && !x.has(chat) && Date.now() - looked > LOOK_MS) look(chat);
   });
-  x.onChange((project) => h.ipc.send("simulator", "xcode:job", { project }));
+  x.onChange((project) => {
+    h.ipc.send("simulator", "xcode:job", { project });
+    const j = x.job(project);
+    if (j?.state !== "running" || j.dest.kind !== "sim" || !j.app) return;
+    // App vừa mở trên máy giả lập: gõ chữ và xem màn hình sau đó là của máy này.
+    sims.note(j.dest.udid!, j.app.bundle);
+    sims.choose(j.chat, j.dest.udid!);
+  });
   x.onLog((project, s) => h.ipc.send("simulator", "xcode:log", { project, text: s }));
 
   // Kênh của khung Xcode. Khung là trang cục bộ của app; trang web không gọi được kênh nào ở đây.
@@ -128,6 +153,7 @@ export function registerXcode(h: ShellHooks, core: Core, x: Xcode): (chat: strin
     const root = core.grants.views(chat).map((g) => g.root).find((r) => j.project.startsWith(r + path.sep)) ?? "";
     h.compose({ text: fixText(j, list, root, h.lang()), files: [], folder: null, send: true, chat });
   });
+  registerSims(h, core, x, sims, key, openViewer);
   void x.env().then(() => x.prune()).catch((e: Error) => console.warn("[xcode] khởi động:", e.message));
   return view;
 }

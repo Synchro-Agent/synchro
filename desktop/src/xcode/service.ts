@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { guard, type Root } from "../agent/fs/pathguard";
 import { type Dest, parseDestinations, parseSims, pickDest, withState } from "./dest";
+import { deviceHint, parsePhones, type Phone } from "./device";
 import { findXcode, major, NO_XCODE, xcodeApp, type XcodeEnv } from "./env";
 import { findProjects, parseList, type Schemes, stampOf, where, type XcodeProject } from "./project";
 import { reason, type Runner, sh } from "./run";
@@ -28,8 +29,11 @@ export type Job = {
   tests?: { passed: number; failed: number; skipped: number };
   /** Một câu nói vì sao dừng ở đây khi không có lỗi nào chỉ được tệp và dòng. */
   note?: string;
+  /** Việc người dùng cần bấm khi máy thật chưa chịu nhận app. */
+  hint?: string;
   app?: { path: string; bundle: string };
   by: "user" | "model";
+  chat: string;
 };
 export type Pick = { scheme: string; config: string; dest: string };
 export type Ask = Partial<Pick> & { project?: string; only?: string[]; clean?: boolean };
@@ -61,8 +65,8 @@ export type XcodeDeps = TabDeps & {
   halt(): AbortSignal;
   xcode?: { places?: string[]; select?: string };
   free?(dir: string): Promise<number>;
-  /** Mở cửa sổ xem máy giả lập khi chính người dùng bấm Chạy. */
-  showSim(env: XcodeEnv, udid: string): Promise<void>;
+  /** Sắp chạy kiểm thử trên máy giả lập này: trình điều khiển của Synchro phải nhường máy. */
+  releaseSim(udid: string): void;
 };
 type Live = Job & { log: string; ac: AbortController; asked: boolean; done: Promise<void> };
 
@@ -76,9 +80,9 @@ const EMPTY = { root: "", projects: [], project: null, schemes: [], configs: [],
 const names = (l: string[]) => l.slice(0, 20).join(", ") + (l.length > 20 ? "…" : "");
 
 /** Lệnh gõ trong Terminal: ngắn khi Xcode này đang là bản được chọn, còn không thì chỉ rõ bản. */
-const cli = (env: XcodeEnv, tool: "xcodebuild" | "simctl") =>
+const cli = (env: XcodeEnv, tool: "xcodebuild" | "simctl" | "devicectl") =>
   !env.selected ? ["env", `DEVELOPER_DIR=${env.dev}`, path.join(env.dev, "usr/bin", tool)]
-    : tool === "simctl" ? ["xcrun", tool] : [tool];
+    : tool === "xcodebuild" ? [tool] : ["xcrun", tool];
 
 export class Xcode {
   private env_: XcodeEnv = NO_XCODE;
@@ -106,6 +110,7 @@ export class Xcode {
 
   // ---- Xcode trên máy
   /** Bản đã biết, trả ngay: công cụ có được khai cho lượt này không. */
+  now() { return this.env_; }
   ready() { return this.env_.state === "ok"; }
   present() { return this.env_.state !== "none"; }
   env(fresh = false): Promise<XcodeEnv> {
@@ -115,12 +120,13 @@ export class Xcode {
       .finally(() => { this.checking = null; });
     return this.checking;
   }
-  private async tool(name: string, args: string[], o: { cwd?: string; timeout?: number; signal?: AbortSignal } = {}) {
+  /** Một công cụ của đúng bản Xcode đang dùng (phần máy giả lập và máy thật dùng chung). */
+  async tool(name: string, args: string[], o: { cwd?: string; timeout?: number; signal?: AbortSignal } = {}) {
     const e = this.env_;
     return this.d.run(path.join(e.dev, "usr/bin", name), args,
       { ...o, env: { ...(await this.d.env()), DEVELOPER_DIR: e.dev } });
   }
-  private async need(): Promise<XcodeEnv> {
+  async need(): Promise<XcodeEnv> {
     const e = await this.env();
     if (e.state === "none")
       throw new Error("Máy này chưa có Xcode. Người dùng cài Xcode từ App Store, mở một lần, rồi thử lại.");
@@ -130,6 +136,8 @@ export class Xcode {
   }
 
   // ---- Dự án trong thư mục đã cấp
+  /** Chưa tìm xong dự án thì coi như có: lượt đầu của phiên không bị thiếu công cụ. */
+  maybe(chat: string) { return this.has_.get(chat) !== false; }
   has(chat: string | null) { return !!chat && this.has_.get(chat) === true; }
   async projects(chat: string): Promise<XcodeProject[]> {
     const list = (await Promise.all(this.d.roots(chat).map((r) => findProjects(r.root)))).flat();
@@ -175,8 +183,9 @@ export class Xcode {
       // Dịch vụ máy giả lập đang khởi động lại: vẫn còn máy Mac và mục "chỉ dựng".
       console.warn("[xcode] danh sách máy giả lập:", (e as Error).message, reason(sims));
     }
+    const phones = await this.phones();
     const key = `${p.path}\n${scheme}`;
-    const stamp = `${stampOf(p)}|${list.map((s) => s.udid).join()}`;
+    const stamp = `${stampOf(p)}|${[...list, ...phones.filter((q) => q.ready)].map((s) => s.udid).join()}`;
     let c = this.dests.get(key);
     if (!c || c.stamp !== stamp) {
       const w = where(p);
@@ -188,7 +197,19 @@ export class Xcode {
       c = { stamp, v };
       this.dests.set(key, c);
     }
-    return withState(c.v.filter((x) => x.kind !== "device"), list);
+    return withState(c.v, list);
+  }
+  /** iPhone, iPad thật mà máy này biết, kể cả máy đang tắt hay chưa cắm. */
+  async phones(): Promise<Phone[]> {
+    const r = await this.tool("devicectl",
+      ["list", "devices", "-q", "--omit-deprecated-fields-in-json", "-j", "-"], { timeout: 20_000 });
+    try {
+      return parsePhones(r.out);
+    } catch (e) {
+      // Xcode 14 trở xuống không có devicectl: coi như không có máy thật nào.
+      console.warn("[xcode] danh sách máy thật:", (e as Error).message, reason(r));
+      return [];
+    }
   }
 
   /** Mọi thứ khung cần vẽ. Lỗi đọc dự án nằm trong error để khung vẫn hiện được phần còn lại. */
@@ -293,6 +314,7 @@ export class Xcode {
       throw new Error(`${dest.name} chỉ dùng để dựng. Chọn một máy cụ thể để ${
         action === "test" ? "kiểm thử" : "chạy"}.`);
     }
+    if (action === "test" && dest.kind === "sim") this.d.releaseSim(dest.udid!);
     if (action === "run" && p.kind === "package" && dest.kind !== "mac")
       throw new Error("Gói Swift chỉ chạy được trên máy Mac này: chọn máy Mac làm nơi chạy.");
     for (const t of ask.only ?? [])
@@ -312,7 +334,7 @@ export class Xcode {
     const j: Live = { id: crypto.randomBytes(5).toString("hex"), action,
       state: action === "test" ? "testing" : "building",
       project: p.path, scheme: o.pick.scheme, config: o.pick.config, dest, tab: "", at: Date.now(), problems: [], by,
-      log: "", ac: new AbortController(), asked: false, done: Promise.resolve() };
+      chat, log: "", ac: new AbortController(), asked: false, done: Promise.resolve() };
     this.jobs.set(p.path, j);
     this.set_(j, {});
     const halt = this.d.halt();
@@ -321,7 +343,8 @@ export class Xcode {
     j.done = this.work(env, p, j, chat, ask)
       .catch((e: Error) => {
         console.error("[xcode]", action, e.message);
-        this.set_(j, j.asked ? { state: "stopped" } : { state: "failed", note: e.message });
+        this.set_(j, j.asked ? { state: "stopped" }
+          : { state: "failed", note: e.message, ...this.hint(j, e.message) });
       })
       .finally(() => halt.removeEventListener("abort", onHalt));
     return { job: this.job(p.path)!, done: j.done };
@@ -348,10 +371,18 @@ export class Xcode {
     const cut = j.asked || r.code === 130 || r.code === 143 || /\*\* \w+ INTERRUPTED \*\*/.test(j.log.slice(-4000));
     if (cut) return this.set_(j, { state: "stopped" });
     const got = await this.results(env, j, res, r.code);
-    if (!got.ok) return this.set_(j, { ...got.set, state: "failed" });
+    if (!got.ok) {
+      const why = (got.set.problems ?? []).filter((x) => x.kind !== "warning").map((x) => x.message).join("\n");
+      return this.set_(j, { ...got.set, ...this.hint(j, why || (got.set.note ?? "")), state: "failed" });
+    }
     if (j.action !== "run") return this.set_(j, { ...got.set, state: "ok" });
     this.set_(j, got.set);
     await this.launch(env, p, j, common, w.cwd);
+  }
+
+  private hint(j: Live, text: string): Partial<Job> {
+    const hint = j.dest.platform.endsWith("Simulator") || j.dest.kind === "mac" ? "" : deviceHint(text);
+    return hint ? { hint } : {};
   }
 
   /** Lỗi, cảnh báo, kết quả kiểm thử; gói kết quả không đọc được thì lấy từ nhật ký. */
@@ -437,23 +468,26 @@ export class Xcode {
     const t = await this.product(p, j, common, cwd);
     if (t.app) j.app = { path: t.app, bundle: t.bundle };
     let line = sh([t.exe]);
+    const step = async (state: JobState, name: "simctl" | "devicectl", args: string[], ms: number, fail: string) => {
+      if (j.asked) return;
+      this.set_(j, { state });
+      this.write(j, `$ ${name} ${args.slice(0, name === "simctl" ? 2 : 3).join(" ")}\n`);
+      const r = await this.tool(name, args, { timeout: ms, signal: j.ac.signal });
+      if (r.code !== 0 && !j.asked) throw new Error(`${fail}: ${reason(r)}`);
+    };
     if (j.dest.kind === "sim") {
       const id = j.dest.udid!;
-      const step = async (state: JobState, args: string[], timeout: number, fail: string) => {
-        if (j.asked) return;
-        this.set_(j, { state });
-        this.write(j, `$ simctl ${args.slice(0, 2).join(" ")}\n`);
-        const r = await this.tool("simctl", args, { timeout, signal: j.ac.signal });
-        if (r.code !== 0 && !j.asked) throw new Error(`${fail}: ${reason(r)}`);
-      };
-      await step("booting", ["bootstatus", id, "-b"], 300_000, "Không bật được máy giả lập");
-      if (j.by === "user" && !j.asked) {
-        await this.d.showSim(env, id).catch((e: Error) =>
-          console.warn("[xcode] không mở được cửa sổ máy giả lập:", e.message));
-      }
-      await step("installing", ["install", id, t.app], 180_000, "Không cài được app vào máy giả lập");
+      await step("booting", "simctl", ["bootstatus", id, "-b"], 300_000, "Không bật được máy giả lập");
+      await step("installing", "simctl", ["install", id, t.app], 180_000, "Không cài được app vào máy giả lập");
       const sim = cli(env, "simctl");
       line = sh([...sim, "launch", "--console-pty", "--terminate-running-process", id, t.bundle]);
+    }
+    if (j.dest.kind === "device") {
+      const id = j.dest.udid!;
+      await step("installing", "devicectl", ["device", "install", "app", "-q", "-d", id, t.app], 300_000,
+        "Không cài được app vào máy");
+      line = sh([...cli(env, "devicectl"), "device", "process", "launch", "-q", "-d", id, "--console",
+        "--terminate-existing", t.bundle]);
     }
     if (j.asked) return this.set_(j, { state: "stopped" });
     this.set_(j, { state: "running" });
@@ -462,8 +496,9 @@ export class Xcode {
     if (!r.done) return this.set_(j, { state: "ok", note: "App chạy đã quá một ngày, Synchro thôi theo dõi." });
     // Ctrl-C gửi thẳng tới app: thoát vì bị dừng không phải là app hỏng.
     if (j.asked || r.code === 130 || r.code === 143) return this.set_(j, { state: "stopped" });
+    // Máy thật khóa màn hình hay chưa tin cậy tài khoản: devicectl thoát ngay kèm lý do ở cuối nhật ký.
     this.set_(j, r.code === 0 ? { state: "ok" }
-      : { state: "failed", note: `App thoát với mã ${r.code}. Xem nhật ký.` });
+      : { state: "failed", note: `App thoát với mã ${r.code}. Xem nhật ký.`, ...this.hint(j, j.log.slice(-3000)) });
   }
 
   async stop(project: string): Promise<boolean> {

@@ -5,85 +5,99 @@
     "udid": "31C01942-5E44-4B9E-BB6D-40DFBF4BDA96",
     "name": "iPhone 18 Pro",
     "state": "Booted",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro"
    },
    {
     "udid": "8E17D6E3-0F5D-4ED0-AD2E-4EA31A4D1014",
     "name": "iPhone 18 Pro Max",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro"
    },
    {
     "udid": "C8355CD0-732E-4FF4-9C7B-71E60A455CE6",
     "name": "iPhone Duo",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro"
    },
    {
     "udid": "46EE77C6-319A-4811-BE6E-E6956A9A834C",
     "name": "iPhone Duo",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro"
    },
    {
     "udid": "02CDEDE0-024B-4FF4-BA21-B67E4614586B",
     "name": "iPhone 17e",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro"
    },
    {
     "udid": "DDD87443-C631-4E6A-9B86-1D0CD88D56F2",
     "name": "iPhone Air",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro"
    },
    {
     "udid": "8D0EC5A8-6D72-4108-BC71-A74DB0F3CD5E",
     "name": "iPhone 17",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro"
    },
    {
     "udid": "AF57DC6D-8ACA-435A-87FA-7E59340D5F9C",
     "name": "iPhone 13 Pro",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro"
    },
    {
     "udid": "5B903991-5050-4C53-82BD-1A6C6E94966B",
     "name": "iPad mini (A20 Pro)",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro"
    },
    {
     "udid": "D06D4516-48BD-4FEE-B131-D589AFA079A8",
     "name": "iPad Pro 13-inch (M5)",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro"
    },
    {
     "udid": "ADA3B4D3-5B96-444D-A3A8-5FDFDE6D5F12",
     "name": "iPad Pro 11-inch (M5)",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro"
    },
    {
     "udid": "F4576A10-5B46-4C4F-AE8A-042FC7CAFB53",
     "name": "iPad Air 13-inch (M4)",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro"
    },
    {
     "udid": "8D5FB920-963C-4970-8B25-8058183FBD74",
     "name": "iPad Air 11-inch (M4)",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro"
    },
    {
     "udid": "8B24E520-DA32-489E-8F92-2B531423936A",
     "name": "iPad (A16)",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro"
    }
   ],
   "com.apple.CoreSimulator.SimRuntime.iOS-27-0": [
@@ -91,55 +105,64 @@
     "udid": "1D58C814-B6C4-4BA2-9109-DB1B18C8D521",
     "name": "iPhone 18 Pro Max",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro"
    },
    {
     "udid": "368F02AC-FB64-4BCE-8612-973F1BE645CD",
     "name": "iPhone 17e",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro"
    },
    {
     "udid": "CCA11D5C-E60A-47C9-AF6E-C6A4AE3B2F62",
     "name": "iPhone Air",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro"
    },
    {
     "udid": "7CB6A031-B448-4F82-83AC-C64B5CA4CB61",
     "name": "iPad Pro 13-inch (M5)",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro"
    },
    {
     "udid": "8DA7AAF7-CE98-439E-B840-8BCC840BC6D1",
     "name": "iPad Pro 11-inch (M5)",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro"
    },
    {
     "udid": "E600F545-4033-45B0-9940-19C3B4D7927C",
     "name": "iPad mini (A17 Pro)",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro"
    },
    {
     "udid": "B4FB7A2D-8FFC-49D2-B7E6-94ED711B8F3E",
     "name": "iPad Air 13-inch (M4)",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro"
    },
    {
     "udid": "343BCDC3-4D0E-464B-922B-22D1E1EDE6EC",
     "name": "iPad Air 11-inch (M4)",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro"
    },
    {
     "udid": "5C6ABF95-0410-4D27-822D-EE402E5DB0F7",
     "name": "iPad (A16)",
     "state": "Shutdown",
-    "isAvailable": true
+    "isAvailable": true,
+    "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro"
    }
   ]
  }

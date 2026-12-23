@@ -58,14 +58,16 @@ export function parseDestinations(out: string): Dest[] {
   return keep.length ? keep : all.filter((d) => d.platform.endsWith("Simulator") || d.platform === "macOS");
 }
 
-export type SimDevice = { udid: string; name: string; os: string; booted: boolean };
+/** type: mã loại máy của Xcode (cỡ màn hình). */
+export type SimDevice = { udid: string; name: string; os: string; booted: boolean; type: string };
 /** `simctl list -j devices`: chỉ máy còn dùng được. */
 export function parseSims(json: string): SimDevice[] {
   const j = JSON.parse(json) as { devices?: Record<string, Record<string, unknown>[]> };
   return Object.entries(j.devices ?? {}).flatMap(([rt, list]) => {
     const os = (/SimRuntime\.\w+?-([\d-]+)$/.exec(rt)?.[1] ?? "").replace(/-/g, ".");
     return list.filter((d) => d.isAvailable !== false && typeof d.udid === "string").map((d) =>
-      ({ udid: String(d.udid), name: String(d.name ?? ""), os, booted: d.state === "Booted" }));
+      ({ udid: String(d.udid), name: String(d.name ?? ""), os, booted: d.state === "Booted",
+        type: String(d.deviceTypeIdentifier ?? "") }));
   });
 }
 

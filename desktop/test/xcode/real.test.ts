@@ -25,7 +25,7 @@ async function rig(dir: string) {
     scripts: SCRIPTS(),
     roots: (c) => t.core.grants.views(c).map((g) => ({ root: g.root, mode: g.mode })), deny: t.core.deny,
     memo: path.join(t.dir, "xcode.json"), cache: path.join(t.dir, "cache"), halt: () => t.core.pause.signal(),
-    showSim: async () => assert.fail("bài thử này không mở máy giả lập") });
+    releaseSim: () => assert.fail("bài thử này không dùng máy giả lập") });
   const go = async (a: Action, ask: Ask = {}) => {
     const { job, done } = await x.start(CHAT, a, ask, "user");
     await done;
