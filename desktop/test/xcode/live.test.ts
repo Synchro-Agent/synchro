@@ -141,11 +141,15 @@ test("máy giả lập thật: đường sống từ đầu tới cuối", { ski
         dec.decode(new EncodedVideoChunk({ type: i ? "delta" : "key", timestamp: performance.now() * 1000, data }));
         await new Promise((ok) => setTimeout(ok, 16));
       }
+      // Chưa flush: hình nào còn nằm trong bộ giải nén lúc này là hình người dùng không thấy khi màn hình dừng.
+      await new Promise((ok) => setTimeout(ok, 1500));
+      const out = at.length;
       await dec.flush();
-      return { ms: at, lit, size };
+      return { ms: at, lit, size, out };
     }, { list: some.map((f) => Buffer.from(f.bytes).toString("base64")), codec: codecOf(some[0].bytes)!, head: HEAD })
       .finally(() => chrome.close());
     assert.equal(seen.ms.length, some.length, "mọi hình đều giải nén được");
+    assert.equal(seen.out, some.length, "bộ giải nén không giữ lại hình nào");
     assert.equal(seen.size, "1206x2622");
     assert.ok(seen.lit > 10, "hình không trống");
     console.log(`  giải nén trong trang: ${mid(seen.ms).toFixed(1)} ms một hình (${some.length}), chưa tính lúc vẽ`);

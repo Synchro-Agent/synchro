@@ -2,6 +2,7 @@
 // trước rồi mới nén, để khung sau vẽ đè không làm rách khung đang nén. Chất lượng giữ đều thay vì giữ băng thông: hình
 // chỉ đi trong máy nên chữ luôn nét, màn hình đứng yên thì không gửi gì.
 #import "Encoder.h"
+#import "Sps.h"
 #import <CoreGraphics/CoreGraphics.h>
 #import <ImageIO/ImageIO.h>
 #import <VideoToolbox/VideoToolbox.h>
@@ -23,7 +24,8 @@ static NSData *annexB(CMSampleBufferRef sb, BOOL key) {
       size_t n = 0;
       if (CMVideoFormatDescriptionGetH264ParameterSetAtIndex(f, i, &p, &n, NULL, NULL) != noErr) return nil;
       [out appendBytes:START length:4];
-      [out appendBytes:p length:n];
+      if (n && (p[0] & 31) == 7) [out appendData:inOrderSps(p, n)];
+      else [out appendBytes:p length:n];
     }
   }
   size_t from = out.length, n = CMBlockBufferGetDataLength(block);
