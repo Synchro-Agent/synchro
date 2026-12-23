@@ -274,6 +274,42 @@ test("chế độ hỏi trước: dựng hỏi một lần cho cả dự án, xe
   }
 });
 
+test("hai dự án cùng thư mục: thẻ duyệt nói đúng dự án sẽ dựng", async () => {
+  const r = await rig({ mode: "ask" });
+  const call = (tool: string, input: Record<string, unknown> = {}) =>
+    r.t.core.invoke(env({ tool, conv: CHAT, input }), new AbortController().signal, noop);
+  try {
+    const at = (n: string) => {
+      const p = path.join(r.dir, n, "Mau.xcodeproj");
+      fs.mkdirSync(p, { recursive: true });
+      fs.writeFileSync(path.join(p, "project.pbxproj"), "// !$*UTF8*$!\n");
+      return p;
+    };
+    fs.rmSync(path.join(r.dir, "Mau.xcodeproj"), { recursive: true });
+    const [a, b] = [at("A"), at("B")];
+    await r.x.env();
+    assert.ok((await call("xcode_info", { project: b })).ok);
+    const first = call("xcode_build");
+    await until(() => r.t.cards.length === 1, "thẻ duyệt");
+    assert.equal(r.t.cards[0].items[0].detail, path.dirname(b));
+    // Trong lúc thẻ còn chờ, khung Xcode chuyển sang dự án khác: vẫn dựng đúng dự án đã duyệt.
+    await r.x.set(CHAT, { project: a });
+    await answer(r.t, "session");
+    assert.ok((await first).ok);
+    const built = () => r.f.calls().filter((c) => c.startsWith("xcodebuild build"));
+    assert.ok(built().length === 1 && built()[0].includes(b), built().join("\n"));
+    const other = call("xcode_build", { project: path.dirname(a) });
+    await until(() => r.t.cards.length > 0 && r.t.cards.at(-1)!.items[0].detail === path.dirname(a), "thẻ cho A");
+    await answer(r.t, "deny");
+    assert.ok(!(await other).ok, "đồng ý cho B không dùng được cho A");
+    const wrong = await call("xcode_build", { project: "/khac.xcodeproj" });
+    assert.ok(!wrong.ok && /Không có dự án/.test(wrong.message), JSON.stringify(wrong));
+    assert.equal(built().length, 1);
+  } finally {
+    await r.t.close();
+  }
+});
+
 test("dọn sản phẩm dựng lâu không dùng, chỉ thư mục của app", async () => {
   const r = await rig();
   try {

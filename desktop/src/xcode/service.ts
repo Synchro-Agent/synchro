@@ -147,7 +147,8 @@ export class Xcode {
     return list;
   }
   forget(chat: string) { this.has_.delete(chat); }
-  private async project(chat: string, want?: string): Promise<XcodeProject> {
+  /** Dự án của lời gọi: theo tên hay đường dẫn, bỏ trống thì dự án đang chọn. Thẻ duyệt và lúc dựng dùng chung. */
+  async project(chat: string, want?: string): Promise<XcodeProject> {
     const list = await this.projects(chat);
     if (!list.length) throw new Error("Chưa thấy dự án Xcode (.xcodeproj, .xcworkspace, Package.swift) trong thư mục.");
     const key = want ?? this.chosen.get(chat);

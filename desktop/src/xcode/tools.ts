@@ -31,11 +31,11 @@ export function xcodeTools(x: Xcode, folders: (chat: string) => boolean): LocalT
     ...(i.clean === true ? { clean: true } : {}),
     ...(Array.isArray(i.only) ? { only: i.only.map(String).slice(0, 50) } : {}),
   });
+  // Dự án đã hiện trên thẻ của lời gọi: dựng đúng nó, dù trong lúc chờ duyệt dự án đang chọn đã đổi.
+  const agreed = new WeakMap<ToolCtx, string>();
   const classify = (a: Action) => async (i: Record<string, unknown>, ctx: ToolCtx): Promise<PermSpec[]> => {
-    const list = await x.projects(chatOf(ctx));
-    const want = str(i.project, 4000);
-    const p = list.find((q) => q.path === want || q.name === want) ?? list[0];
-    if (!p) throw new Error("Chưa thấy dự án Xcode (.xcodeproj, .xcworkspace, Package.swift) trong thư mục.");
+    const p = await x.project(chatOf(ctx), str(i.project, 4000));
+    agreed.set(ctx, p.path);
     const key = `xcodebuild@${p.path}`;
     return [{ cls: "exec", target: { kind: "command", id: key, label: p.name }, key,
       title: `${TITLE[a]} ${p.name} bằng Xcode?`,
@@ -45,7 +45,7 @@ export function xcodeTools(x: Xcode, folders: (chat: string) => boolean): LocalT
   const go = (a: Action) => async (i: Record<string, unknown>, ctx: ToolCtx): Promise<ToolResult> => {
     const chat = chatOf(ctx);
     const wait = Math.max(1000, Math.min(Number(i.wait_ms) || 600_000, 600_000));
-    const { job, done } = await x.start(chat, a, askOf(i), "model");
+    const { job, done } = await x.start(chat, a, { ...askOf(i), project: agreed.get(ctx) }, "model");
     ctx.progress(`${TITLE[a]} ${job.scheme} · ${job.dest.name}`);
     const stop = () => void x.stop(job.project).catch((e: Error) => console.error("[xcode] dừng:", e.message));
     ctx.signal.addEventListener("abort", stop, { once: true });
