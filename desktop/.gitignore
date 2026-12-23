@@ -3,3 +3,4 @@ dist-test/
 out/
 node_modules/
 native/helper/build/
+native/sim/build/
