@@ -1159,16 +1159,15 @@ async function chatTurn(
         // Tin nhắn thêm trong lúc đi đường nhanh mà cần công cụ: chạy lượt đầy đủ với cả tin nhắn đó.
         if (needFull()) { deltaStep(); return chatTurn({ ...body, messages: hist, noFast: true }, c, scope, o); }
       }
-      if (r.status !== 200 && good && x?.claim !== undefined) {
-        // Lời nhắc ẩn về tệp hỏng (hết hạn mức, CLI lỗi): câu trả lời đã viết xong trước đó là câu người dùng nhận, kèm
-        // lời báo thiếu tệp. Trả lỗi thì Tự động đổi model rồi trả lời lại từ đầu một câu đã xong.
-        console.warn(`[delivery] lời nhắc về tệp hỏng (${r.status}), giao câu trả lời đã có`);
+      // Lời nhắc ẩn (thiếu tệp, tự kiểm bộ slide) hỏng vì hết hạn mức hay CLI lỗi: câu trả lời đã viết xong trước đó là
+      // câu người dùng nhận. Trả lỗi thì Tự động đổi model rồi trả lời lại từ đầu một câu đã xong.
+      const whole = x?.held && String((good?.json as J | undefined)?.text ?? "").trim() === x.held.text.trim();
+      if (r.status !== 200 && r.status !== 499 && good && x && (x.claim !== undefined || whole)) {
+        console.warn(`[delivery] lời nhắc ẩn hỏng (${r.status}), giao câu trả lời đã có`);
         r = { status: 200, json: { ...(good.json as Record<string, unknown>), text: settleGate(x, "", true) } };
       }
       if (r.status !== 200 && good && r.status !== 499) {
-        // Lượt sửa theo lời nhắc <auto_check> lỗi: câu trả lời tốt gần nhất chính là câu đang giữ, giao nguyên câu đó.
         const g = good.json as J, gt = String(g.text ?? "").trim();
-        if (x?.held && gt === x.held.text) settleGate(x, "", true);
         // Lượt làm tiếp hỏng (treo, hết hạn mức…) giữa việc dài: trả lỗi thật kèm phần đã làm (partial), không đóng gói
         // thành "xong" có ghi chú lỗi. Tự động nhờ vậy chuyển model / ghi nhận model treo; chọn tay thì người dùng thấy rõ
         // việc chưa xong và nhắn "tiếp tục" được.
@@ -1347,7 +1346,8 @@ function failedTurn(e: unknown, x: Exec | null, used: ToolRun["used"][]): Respon
   const h = e instanceof HttpErr ? e : null, info = h?.info ?? {};
   if (!h) console.error("[chat] lượt lỗi:", e);
   const status = !h || h.status >= 500 ? 502 : h.status;
-  const text = scrubServerPaths(x?.held ? settleGate(x, "", true) : liveNow());
+  const kept = x?.held || x?.claim !== undefined;
+  const text = scrubServerPaths(kept ? settleGate(x, "", true) : liveNow());
   const shown = text.trim() ? withTurnArts(x, text) : "";
   const names = used.filter((u) => u.kind === "skill").map((u) => u.name);
   return Response.json({

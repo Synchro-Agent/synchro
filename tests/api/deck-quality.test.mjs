@@ -132,8 +132,20 @@ console.log("1b. read_artifact báo đánh số lệch (không cần Chromium)")
   ok(asked.length === 1 && !says.length && out.text === wrote,
     "vòng công cụ (khóa API): bộ slide lỗi → giữ câu trả lời đã viết, nhắc model sửa, cuối lượt gộp lại",
     JSON.stringify({ n: asked.length, text: out.text?.slice(0, 200) }));
-  ok(/else if \(x && !x\.deckGated && \(gate = await deckGate\(x, said\)\)\) \{ holdAnswer\(x, said\); next = gate; \}/.test(routing) && /settleGate\(x, String\(\(r\.json as J\)\.text \?\? ""\), !!\(r\.json as J\)\.cancelled\)/.test(routing), "lượt của gói CLI (cầu nối): cũng giữ câu trả lời và gộp phần sửa");
-  ok(/return \{ text: settleGate\(x, liveNow\(\), true\), used, cancelled: true \}/.test(tools) && /if \(x\.held\) return \{ text: settleGate\(x, "", true\), used \}/.test(tools) && /x\?\.held \? settleGate\(x, "", true\)/.test(routing), "dừng / lỗi / hết bước khi đang sửa → giao câu trả lời gốc");
+  // Gói đăng ký (CLI) đi cùng đường này: tests/api/delivery-cli.test.mjs mục 9.
+  const broken = async (fail) => {
+    let n = 0;
+    const m2 = { results: () => [], step: async () => {
+      if (n++) throw fail;
+      return { text: wrote, calls: [], assistant: { role: "assistant", content: wrote } };
+    } };
+    const x2 = { list: [], uid: "u1", outs: [], trace: [], art: { messages: [], base: undefined } };
+    const r = await T.toolLoop(m2, [{ role: "user", content: "làm bộ slide" }], x2, [], "u1", "m");
+    return { n, text: r.text };
+  };
+  const hit = await broken(new Error("hãng lỗi 500"));
+  ok(hit.n > 1 && hit.text === wrote, "lỗi khi đang sửa → giao câu trả lời gốc",
+    JSON.stringify({ n: hit.n, text: hit.text?.slice(0, 200) }));
   ok(/live: turnLive\(x, liveNow\(\)\)/.test(tools), "read_artifact / check_artifact sau lời nhắc vẫn thấy bộ slide trong câu trả lời đang giữ");
   ok(/x\.deckGated = true;/.test(tools) && /\[\.\.\.\(x\.turnArts \?\? \[\]\), text\]/.test(tools), "một lần mỗi lượt; xét cả bộ slide viết giữa lượt");
 }

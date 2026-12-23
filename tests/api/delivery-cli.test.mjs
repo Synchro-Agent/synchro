@@ -165,6 +165,19 @@ try {
       { text: body.slice(mid), tool: true, stop: "tool_use" }, { text: "Kết luận: ổn." }]]);
     ok(r2.text === `${body}\n\nKết luận: ổn.`, "phân tích dài viết trước công cụ không mất", r2.text);
   }
+  console.log("9. Bộ slide đánh số lệch: nhắc sửa, câu trả lời đã viết không mất");
+  {
+    const at = ["", "01 / 04", "02 / 04", "04 / 04"];
+    const slides = at.map((n, i) => `<section class="slide"><h2>Phần ${i}</h2><div class="page">${n}</div></section>`);
+    const deck = `<!doctype html><html><body>${slides.join("")}</body></html>`;
+    const open = '<artifact identifier="pitch" type="text/html" title="Pitch">';
+    const text = `Bộ slide đây.\n\n${open}${deck}</artifact>\n\nXong.`;
+    const kept = await turn([[{ text }], [{ text: "<keep/>" }]]);
+    ok(kept.calls === 2 && kept.text === text && !kept.gap, "model thấy không cần sửa: giữ nguyên câu trả lời", kept);
+    const err = { error: "invalid_request: x" };
+    const bad = await turn([[{ text }], err, err]);
+    ok(bad.status === 200 && bad.calls > 1 && bad.text === text, "lần sửa hỏng: vẫn giao câu trả lời gốc", bad);
+  }
 } catch (e) {
   fail++;
   console.log("  ✗", e.stack ?? e.message);
