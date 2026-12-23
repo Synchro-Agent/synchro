@@ -27,6 +27,7 @@ import { makeXcode, registerXcode } from "../xcode";
 import { isChatId, isCodeKey, isDraftKey } from "../chatkeys";
 import type { Mode } from "./policy";
 import type { Transport } from "./shell/ptyclient";
+import { openSsh, sshHosts, sshTarget } from "./shell/ssh";
 
 export { localGesture, pickedPath, trustMinters } from "./brands";
 
@@ -438,6 +439,12 @@ function registerChannels(h: ShellHooks, core: Core) {
     // Tab mới mở ngay trong thư mục của đoạn chat (phiên) đang mở; chưa có thư mục thì thư mục nhà như Terminal.
     const cwd = core.grants.views(str(obj(p).chat, 80))[0]?.root ?? os.homedir();
     return pty().open({ cwd, title: tr("Terminal"), chat: null, env: await core.env(), scripts: installScripts() });
+  });
+  h.ipc.handle("terminal:hosts", ["terminal"], () => sshHosts());
+  h.ipc.handle("terminal:ssh", ["terminal"], async (p) => {
+    const t = sshTarget(str(obj(p).target, 200));
+    if (!t) throw new Error(tr("Địa chỉ không hợp lệ. Ví dụ: ten@may-chu.com:22"));
+    return openSsh(pty(), { cwd: os.homedir(), env: await core.env(), scripts: installScripts() }, t);
   });
   h.ipc.handle("terminal:folder", ["terminal"], (p) => core.grants.views(str(obj(p).chat, 80))[0]?.root ?? null);
   h.ipc.handle("terminal:input", ["terminal"], (p) =>

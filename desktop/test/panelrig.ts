@@ -39,7 +39,7 @@ export class PanelRig {
     const base = `/panels/${this.name}`;
     await build({ entryPoints: [path.join(ROOT, `ui${base}/main.ts`)], outfile: path.join(js, "main.js"), bundle: true,
       format: "esm", platform: "browser", target: "chrome140", logLevel: "warning" });
-    const fileOf = (p: string) => p === `${base}/main.js` ? path.join(js, "main.js")
+    const fileOf = (p: string) => p === `${base}/main.js` || p === `${base}/main.css` ? path.join(js, path.basename(p))
       : p === "/_shared/tokens.css" ? path.join(ROOT, "../app/_shell/tokens.css")
         : p.startsWith("/_shared/fonts/") ? path.join(ROOT, "../public/fonts", path.basename(p))
           : path.join(ROOT, "ui", p);

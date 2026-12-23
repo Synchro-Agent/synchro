@@ -4,7 +4,8 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import type { TabInfo } from "../../../src/agent/shell/pty";
-import { applyTheme, fail, h, invoke, on, t } from "../../approval/local";
+import type { SshHost } from "../../../src/agent/shell/ssh";
+import { applyTheme, fail, h, icon, invoke, on, t } from "../../approval/local";
 
 const css = (n: string, d: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || d;
 const palette = () => ({
@@ -56,6 +57,7 @@ function renderTabs() {
       "+",
     ),
   );
+  bar.querySelector(".on")?.scrollIntoView({ inline: "nearest", block: "nearest" });
 }
 async function select(id: string) {
   cur = id;
@@ -69,9 +71,10 @@ async function select(id: string) {
     fail(e);
   }
 }
-async function openTab() {
+async function openTab(target?: string) {
   try {
-    const x = await invoke<TabInfo>("terminal:open", { chat });
+    document.getElementById("err")!.textContent = "";
+    const x = await (target ? invoke<TabInfo>("terminal:ssh", { target }) : invoke<TabInfo>("terminal:open", { chat }));
     mine.set(chat, x.id);
     tabs = await invoke<TabInfo[]>("terminal:tabs");
     await select(x.id);
@@ -79,6 +82,65 @@ async function openTab() {
     fail(e);
   }
 }
+
+// Menu SSH: máy chủ đặt sẵn trong ~/.ssh/config, hoặc gõ địa chỉ. Khóa và mật khẩu do ssh hỏi ngay trong tab.
+const ssh = document.getElementById("ssh")!;
+const sshBtn = h("button", { class: "tm-new", title: "SSH", "aria-label": "SSH", "aria-haspopup": "dialog",
+  "aria-expanded": "false", onclick: () => (ssh.childElementCount > 1 ? closeSsh() : openSsh()) },
+icon("Connect", 15), "SSH");
+ssh.append(sshBtn);
+function closeSsh() {
+  while (ssh.childElementCount > 1) ssh.lastElementChild!.remove();
+  sshBtn.setAttribute("aria-expanded", "false");
+}
+function openSsh() {
+  let hosts: SshHost[] | null = null;
+  const go = (target: string) => {
+    closeSsh();
+    void openTab(target);
+  };
+  const list = h("div", { class: "tm-hosts" });
+  const input = h("input", { class: "tm-in", placeholder: t("Tìm, hoặc ten@may-chu"), spellcheck: "false",
+    "aria-label": t("Máy chủ SSH"), autocapitalize: "off" });
+  const shown = () => {
+    const q = input.value.trim().toLowerCase();
+    return (hosts ?? []).filter((x) => `${x.name} ${x.host}`.toLowerCase().includes(q));
+  };
+  const draw = () => {
+    const now = shown();
+    const typed = input.value.trim();
+    const where = (x: SshHost) => `${x.user ? `${x.user}@` : ""}${x.host || x.name}${x.port ? `:${x.port}` : ""}`;
+    list.replaceChildren(...now.map((x) => h("button", { onclick: () => go(x.name) },
+      h("span", { class: "ell" }, x.name), h("span", { class: "muted ell" }, where(x)))));
+    if (typed && !hosts?.some((x) => x.name === typed))
+      list.append(h("button", { onclick: () => go(typed) },
+        h("span", { class: "ell" }, t("Kết nối {s}", { s: typed }))));
+    if (hosts && !hosts.length && !typed)
+      list.append(h("p", { class: "muted" }, t("Chưa có máy chủ trong ~/.ssh/config.")));
+  };
+  input.addEventListener("input", draw);
+  input.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing || !input.value.trim()) return;
+    const now = shown();
+    go(now.length === 1 ? now[0].name : input.value.trim());
+  });
+  ssh.append(h("div", { class: "tm-pop", role: "dialog", "aria-label": "SSH" }, input, list));
+  sshBtn.setAttribute("aria-expanded", "true");
+  // Ô gõ có ngay khi bấm, danh sách tới sau: chữ gõ sớm không rơi vào shell đang mở.
+  input.focus();
+  invoke<SshHost[]>("terminal:hosts").then((l) => {
+    hosts = l;
+    draw();
+  }, fail);
+}
+document.addEventListener("pointerdown", (e) => {
+  if (!ssh.contains(e.target as Node)) closeSsh();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || ssh.childElementCount < 2) return;
+  closeSsh();
+  sshBtn.focus();
+});
 /**
  * Đoạn chat (phiên) đang mở đổi: hiện tab của nó. open: người dùng vừa bấm mở khung, chưa có tab nào cho thư mục của
  * phiên thì mở một shell ở đó; chỉ lướt qua các phiên thì không mở thêm shell.

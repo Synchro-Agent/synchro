@@ -105,6 +105,13 @@ export const VI2EN: Record<string, string> = {
   "View này chỉ chạy trong Synchro Desktop.": "This view only runs inside Synchro Desktop.",
   // Khung Terminal và khung Tệp.
   "Tab mới": "New tab",
+  "Máy chủ SSH": "SSH server",
+  "Tìm, hoặc ten@may-chu": "Search, or user@server",
+  "Kết nối {s}": "Connect to {s}",
+  "Chưa có máy chủ trong ~/.ssh/config.": "No servers in ~/.ssh/config yet.",
+  "Địa chỉ không hợp lệ. Ví dụ: ten@may-chu.com:22": "That address isn't valid. Example: user@server.com:22",
+  "Xem danh sách máy chủ SSH": "See your SSH servers",
+  "Cho Synchro xem tên các máy chủ SSH của bạn?": "Let Synchro see the names of your SSH servers?",
   "Hiện trong Finder": "Show in Finder",
   "(trống)": "(empty)",
   "Thư mục nháp của đoạn chat": "This chat's draft folder",
