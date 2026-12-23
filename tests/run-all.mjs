@@ -1,7 +1,7 @@
 // Chạy mọi bộ kiểm thử API trên Synchro giả lập (npm run dev:mock phải đang chạy ở http://localhost:3200).
 // Dùng: node tests/run-all.mjs [tên bộ…]   — ví dụ: node tests/run-all.mjs runs plugins
 // CI (GitHub Actions) chạy tệp này trước mỗi lần deploy; bộ nào lỗi thì không deploy.
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -53,36 +53,67 @@ if (!adminCookie) { console.error(`Không đăng nhập được tài khoản qu
 const SUITE_MS = 15 * 60_000;
 /** Vì sao bộ kiểm dừng: hết giờ / bị giết / mã thoát, kèm dòng lỗi đầu tiên của stderr
  *  và chỗ ném lỗi (dòng "at …" kế tiếp). */
-function why(r, err) {
-  const head = r.error?.code === "ETIMEDOUT" ? `hết ${SUITE_MS / 60_000} phút, bị dừng`
+function why(r) {
+  const head = r.late ? `hết ${SUITE_MS / 60_000} phút, bị dừng`
     : r.error ? `${r.error.code ?? r.error.message}` : r.signal ? `bị giết (${r.signal})` : `mã thoát ${r.status}`;
-  const lines = err.split("\n").map((l) => l.trim()).filter(Boolean);
+  const lines = r.err.split("\n").map((l) => l.trim()).filter(Boolean);
   const i = lines.findIndex((l) => /^(?:[A-Za-z]*Error|AssertionError|Uncaught)\b/.test(l));
   const msg = i >= 0 ? [lines[i], lines.slice(i + 1).find((l) => l.startsWith("at "))].filter(Boolean)
     : lines.filter((l) => !/^Node\.js v/.test(l)).slice(-2);
   return [head, ...msg].join(" · ").slice(0, 500);
 }
 
-const rows = [];
-for (const f of suites) {
-  const t = Date.now();
-  console.log(`\n━━ ${f}`);
-  // maxBuffer: mặc định 1 MB; bộ in nhiều hơn bị giết giữa chừng (ENOBUFS) và trông như tự sập.
-  const r = spawnSync(process.execPath, [path.join(dir, f)], { stdio: ["ignore", "pipe", "pipe"], encoding: "utf8",
-    timeout: SUITE_MS, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, SYNCHRO_ADMIN_COOKIE: adminCookie } });
-  const out = r.stdout ?? "", err = r.stderr ?? "";
-  process.stdout.write(out); process.stderr.write(err);
-  // Dòng tổng kết: "N đạt, M lỗi|hỏng", "N/T đạt", hoặc "N passed, M failed" (vài bộ Speech in tiếng Anh; trước đây không khớp nên luôn bị tính là lỗi).
+const live = new Set();
+process.on("exit", () => { for (const p of live) p.kill("SIGKILL"); });
+/** Một bộ kiểm trong tiến trình riêng. Không dùng spawnSync: nó chặn vòng lặp sự kiện, nên khi ống ra đầy thì mọi dòng
+ *  của các bộ sau nằm lại trong bộ nhớ và mất hết nếu CI hủy giữa chừng. */
+const exec = (f) => new Promise((done) => {
+  const r = { out: "", err: "", late: false };
+  const p = spawn(process.execPath, [path.join(dir, f)],
+    { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, SYNCHRO_ADMIN_COOKIE: adminCookie } });
+  live.add(p);
+  const timer = setTimeout(() => { r.late = true; p.kill("SIGKILL"); }, SUITE_MS);
+  p.stdout.setEncoding("utf8").on("data", (d) => { r.out += d; });
+  p.stderr.setEncoding("utf8").on("data", (d) => { r.err += d; });
+  p.on("error", (error) => { r.error = error; });
+  p.on("close", (status, signal) => { clearTimeout(timer); live.delete(p); done({ ...r, status, signal }); });
+});
+
+async function run(f, note = "") {
+  const t = Date.now(), r = await exec(f);
+  console.log(`\n━━ ${f}${note}`);
+  process.stdout.write(r.out); process.stderr.write(r.err);
+  // Dòng tổng kết: "N đạt, M lỗi|hỏng", "N/T đạt", hoặc "N passed, M failed" (vài bộ Speech in tiếng Anh).
   const SUM = /(\d+) (?:đạt|passed), (\d+) (?:lỗi|hỏng|failed)|(\d+)\/(\d+) đạt/;
-  const m = SUM.exec(out.split("\n").reverse().join("\n"));
+  const m = SUM.exec(r.out.split("\n").reverse().join("\n"));
   const pass = m ? Number(m[1] ?? m[3]) : 0, fail = m ? Number(m[2] ?? Number(m[4]) - Number(m[3])) : 1;
   // Bộ hỏng mà không có dòng ✗ nào giải thích (sập giữa chừng, hết giờ, bị giết): in lý do trên MỘT dòng ✗, vì ci.txt
   // của CI chỉ giữ các dòng ✗ và đuôi nhật ký, vết ngăn xếp nằm giữa nhật ký sẽ mất.
-  if (r.status !== 0 && (!m || !fail)) console.log(`  ✗ ${f} dừng không có tổng kết: ${why(r, err)}`);
-  rows.push({ f, pass, fail: r.status === 0 ? fail : Math.max(fail, 1), s: ((Date.now() - t) / 1000).toFixed(0) });
+  if (r.status !== 0 && (!m || !fail)) console.log(`  ✗ ${f} dừng không có tổng kết: ${why(r)}`);
+  return { f, pass, fail: r.status === 0 ? fail : Math.max(fail, 1), s: ((Date.now() - t) / 1000).toFixed(0) };
 }
+
+// Hai hàng chạy cùng lúc, mỗi hàng lần lượt từng bộ. Bộ dùng máy chủ giả lập chung (địa chỉ, cơ sở dữ liệu data-mock,
+// phiên quản trị, máy chủ model giả) phải nối đuôi nhau vì chúng đọc và sửa cùng một dữ liệu. Các bộ còn lại tự dựng mọi
+// thứ trong thư mục tạm. Một hàng duy nhất đã vượt trần 60 phút của CI (23/12/2026).
+const SHARED = /SYNCHRO_URL|SYNCHRO_ADMIN|:3200|data-mock|_debug|:401\d|MOCK_/;
+const read = (f) => fs.readFileSync(f, "utf8");
+const shared = (f) => {
+  const src = read(path.join(dir, f));
+  const libs = [...src.matchAll(/["'](?:\.\.?\/)*lib\/([\w.-]+\.mjs)["']/g)].map((m) => path.join(dir, "../lib", m[1]));
+  return SHARED.test(src) || libs.some((l) => fs.existsSync(l) && SHARED.test(read(l)));
+};
+const lane = async (list) => { const out = []; for (const f of list) out.push(await run(f)); return out; };
+const own = suites.filter((f) => !shared(f));
+const [first, alone] = await Promise.all([lane(suites.filter(shared)), lane(own)]);
+// Bộ tự dựng mà lỗi có thể chỉ vì máy bận do chạy song song: chạy lại một mình, kết quả đó mới tính, và tổng kết ghi rõ.
+for (const [i, r] of alone.entries()) {
+  if (r.fail) alone[i] = { ...await run(r.f, " (chạy lại một mình)"), again: r.fail };
+}
+const rows = [...first, ...alone].sort((a, b) => suites.indexOf(a.f) - suites.indexOf(b.f));
 console.log("\n━━ Tổng kết");
-for (const r of rows) console.log(`${r.fail ? "✗" : "✓"} ${r.f.padEnd(34)} ${r.pass} đạt, ${r.fail} lỗi  (${r.s}s)`);
+for (const r of rows) console.log(`${r.fail ? "✗" : "✓"} ${r.f.padEnd(34)} ${r.pass} đạt, ${r.fail} lỗi  (${r.s}s)`
+  + (r.again ? ` — chạy song song có ${r.again} lỗi, chạy một mình thì ${r.fail ? "vẫn lỗi" : "đạt"}` : ""));
 const bad = rows.filter((r) => r.fail).length;
 console.log(bad ? `\n${bad}/${rows.length} bộ có lỗi` : `\nTất cả ${rows.length} bộ đều đạt`);
 // exitCode thay cho process.exit(): khi đầu ra là ống (npm run qa đọc qua pipe), Node ghi không đồng bộ và process.exit() cắt mất phần tổng kết.
