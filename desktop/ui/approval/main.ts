@@ -95,7 +95,8 @@ function render() {
   const canSession = c.items.every((i) => i.session);
   const canAlways = c.items.every((i) => i.always);
   const title = n > 1 ? t("{n} việc cần duyệt", { n }) : t(c.items[0].title);
-  const left = Math.max(0, Math.round((c.expires - Date.now()) / 60_000));
+  // Thẻ không kèm giờ hết hạn (bản app và trang duyệt lệch nhau): bỏ dòng đếm ngược, không hiện "còn NaN phút".
+  const left = Number.isFinite(c.expires) ? Math.max(0, Math.round((c.expires - Date.now()) / 60_000)) : null;
   const items = c.items.map((i) =>
     h(
       "section",
@@ -149,7 +150,7 @@ function render() {
         h("span", { class: `ap-ico${danger ? " danger" : ""}` }, icon(ICON[c.items[0].cls] ?? "Shield", 18)),
         h("span", { class: "ap-title grow" }, title),
         cards.length > 1 ? h("span", { class: "badge" }, t("còn {n} thẻ", { n: cards.length - 1 })) : null,
-        h("span", { class: "ap-time" }, t("còn {m} phút", { m: left })),
+        left === null ? null : h("span", { class: "ap-time" }, t("còn {m} phút", { m: left })),
       ),
       testHost
         ? h("div", { class: "ap-test", role: "note" }, `${t("Máy chủ thử nghiệm")}: ${testHost}`)
