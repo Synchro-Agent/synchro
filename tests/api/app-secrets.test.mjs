@@ -42,6 +42,15 @@ const old = "APP_URL=https://x.test\nWS_AGENT_URL=http://127.0.0.1:3555\nWS_AGEN
 fs.writeFileSync(have, old);
 run(have);
 ok(fs.readFileSync(have, "utf8") === old, "khóa đã có: giữ nguyên tệp");
+const bad = path.join(tmp, "bad.env");
+fs.writeFileSync(bad, "APP_URL=https://x.test\n");
+for (const [what, body] of [["không có dòng khóa", "KHAC=1\n"], ["dòng khóa trống", "WS_AGENT_SECRET=\n"]]) {
+  fs.writeFileSync(wsOf(bad), body);
+  r = run(bad);
+  ok(r.status === 1 && /thiếu dòng WS_AGENT_SECRET/.test(r.stderr)
+    && fs.readFileSync(bad, "utf8") === "APP_URL=https://x.test\n",
+    `tệp của dịch vụ workspace ${what}: dừng, nói rõ, không ghi dở`, [r.status, r.stderr]);
+}
 const nonl = path.join(tmp, "nonl.env");
 fs.writeFileSync(nonl, "APP_URL=https://x.test");
 run(nonl);

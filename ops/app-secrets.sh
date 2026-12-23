@@ -25,8 +25,11 @@ if [ -n "$WSENV" ]; then
     echo "WS_AGENT_SECRET=$(openssl rand -hex 32)" > "$WSENV"
   fi
   if ! grep -q '^WS_AGENT_SECRET=' "$APPENV"; then
+    # Tệp của dịch vụ có mà không có khóa: dừng deploy và nói rõ. Ghi tiếp thì app chạy với một nửa cấu hình.
+    line="$(grep -m1 '^WS_AGENT_SECRET=.' "$WSENV" || true)"
+    [ -n "$line" ] || { echo "LỖI: $WSENV thiếu dòng WS_AGENT_SECRET=<khóa>" >&2; exit 1; }
     grep -q '^WS_AGENT_URL=' "$APPENV" || add "WS_AGENT_URL=http://127.0.0.1:3555"
-    add "$(grep '^WS_AGENT_SECRET=' "$WSENV" | head -1)"
+    add "$line"
   fi
 fi
 # Khóa ký callKey của Synchro Desktop (chỉ máy chủ Next dùng).
