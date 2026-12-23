@@ -1,5 +1,5 @@
 // synchro-sim giả: cùng giao thức với native/sim, không đụng máy giả lập nào. Tham số đầu là thư mục trạng thái: tệp
-// "sim" chọn kịch bản (ready, off, crash, nokit, nokeys), "ops" ghi lại lệnh đã nhận, "sim-pid" các lần mở.
+// "sim" chọn kịch bản (ready, off, crash, nokit, nokeys, jpeg: hình là ảnh trong tệp "screen"), "ops" ghi lại lệnh đã nhận, "sim-pid" các lần mở.
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
@@ -25,8 +25,10 @@ const ready = () => json({ ev: "ready", api: 1, screen: { w: 1206, h: 2622, turn
   touch: mode !== "nokeys", keys: mode !== "nokeys", paste: true, tree: mode !== "nokeys" });
 const frame = () => {
   if (!on || seq - acked >= 4) return;
-  const b = Buffer.alloc(40);
+  const jpeg = mode === "jpeg";
+  const b = jpeg ? Buffer.concat([Buffer.alloc(28), JPG]) : Buffer.alloc(40);
   b[0] = key ? 1 : 0;
+  b[1] = jpeg ? 1 : 0;
   b.writeUInt16BE(turn, 2);
   b.writeUInt32BE(++seq, 4);
   b.writeUInt32BE(1206, 16);

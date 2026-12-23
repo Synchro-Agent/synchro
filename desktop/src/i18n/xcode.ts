@@ -65,16 +65,16 @@ export const XCODE_EN: Record<string, string> = {
   "Mở một thư mục có dự án Xcode trong đoạn chat để dựng ở đây.":
     "Open a folder with an Xcode project in the chat to build it here.",
   "Cần có Xcode": "Xcode is needed",
-  "Xcode là ứng dụng miễn phí của Apple để làm app iPhone và Mac. Cài xong, mở Xcode một lần rồi quay lại đây.":
-    "Xcode is Apple's free app for making iPhone and Mac apps. Install it, open it once, then come back here.",
+  "Ứng dụng miễn phí của Apple để làm app iPhone. Cài xong, mở Xcode một lần rồi quay lại đây.":
+    "Apple's free app for making iPhone apps. Install it, open it once, then come back here.",
   "Mở App Store": "Open App Store",
   "Mở Xcode một lần": "Open Xcode once",
   "Xcode cần bạn đồng ý giấy phép và cài nốt vài thành phần trước khi dựng được.":
     "Xcode needs you to accept its license and finish installing a few parts before it can build.",
   "Mở Xcode": "Open Xcode",
   "Chưa có dự án Xcode": "No Xcode project yet",
-  "Thư mục này chưa có tệp .xcodeproj, .xcworkspace hay Package.swift. Nhờ Synchro tạo một app mới cũng được.":
-    "This folder has no .xcodeproj, .xcworkspace or Package.swift. You can also ask Synchro to make a new app.",
+  "Thư mục này chưa có dự án nào. Nhờ Synchro tạo một app mới cũng được.":
+    "This folder has no project yet. You can also ask Synchro to make a new app.",
   "Máy chưa tải iOS cho máy giả lập. Bản tải nặng vài GB, tiến độ hiện trong Terminal.":
     "This Mac has no iOS for the simulator yet. It is a download of several GB; progress shows in the Terminal.",
   "Tải iOS": "Get iOS",
