@@ -46,7 +46,8 @@ export const CAPTURE = `(async () => {
       g.push(k.tagName + GEO.map((a) => k.getAttribute(a) ?? "").join(",") + c.strokeWidth + (c.fill === "none")
         + (c.stroke === "none")); }
     return [parseFloat(cs.width).toFixed(1) + "x" + parseFloat(cs.height).toFixed(1), el.getAttribute("viewBox") ?? "",
-      hash(g.join(";")), cs.strokeWidth, cs.stroke === "none" ? "" : "viền", cs.strokeLinejoin, cs.strokeLinecap,
+      hash(g.join(";")),
+      ...(cs.stroke === "none" ? ["không viền"] : [cs.strokeWidth, cs.strokeLinejoin, cs.strokeLinecap]),
       // Prism phóng icon khi rê chuột: phần dư lúc hiệu ứng vừa dứt (0.9999) không phải khác biệt.
       cs.transform.replace(/-?[\\d.]+(e-?\\d+)?/g, (n) => String(Math.round(n * 10) / 10 || 0)), cs.scale].join("|"); };
   // Phần của Prism: nó tự gắn vào trang với id hay lớp bắt đầu bằng ag- / prism-. Phần tử do React dựng (Levitate) cũng
@@ -58,7 +59,9 @@ export const CAPTURE = `(async () => {
     && el.getClientRects().length > 0;
   const walk = (el) => {
     if (prism(el) || !shown(el)) { if (prism(el) || getComputedStyle(el).display === "none") return; }
-    if (el instanceof SVGSVGElement) { put("icon " + path(el, 4), icon(el)); return; }
+    if (el instanceof SVGSVGElement) { 
+      // ph, mph, k-ic chỉ nói icon vẽ bằng bộ nào, không phải một chỗ khác trên màn hình.
+      put("icon " + path(el, 4).replace(/(\\.(ph|mph|k-ic))+$/, ""), icon(el)); return; }
     if (/^(SCRIPT|STYLE|TEMPLATE|IFRAME|CANVAS)$/.test(el.tagName) || el.classList.contains("monaco-editor")
       || el.classList.contains("xterm") || el.classList.contains("katex")) return;
     if (shown(el)) {
