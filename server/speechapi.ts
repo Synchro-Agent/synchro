@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { audit, DATA_DIR, db, getSetting, getUser, isAdmin, setSetting, type UserRow } from "./authstore";
+import { onCut } from "./drain";
 import { elevenMissing, serviceKey } from "./providers";
 import { speechLimitMsg, type SpeechUse } from "./limitmsg";
 
@@ -489,6 +490,12 @@ const ALERT_AT = 0.8;
 let alerted = "";
 export function addSpend(uid: string, n: number) {
   if (!(n > 0)) return;
+  // Trừ ngay khi hãng nhận việc; đổi bản cắt việc trước khi có sản phẩm thì hoàn lại.
+  const at = day();
+  onCut(() => {
+    const back = db().prepare("UPDATE speech_budget SET credits = MAX(0, credits - ?) WHERE day = ? AND user_id = ?");
+    for (const who of [uid, ALL_USERS]) back.run(Math.ceil(n), at, who);
+  });
   const d = budgetDb(), today = day(), st = d.prepare("INSERT INTO speech_budget (day, user_id, credits) VALUES (?, ?, ?) ON CONFLICT(day, user_id) DO UPDATE SET credits = credits + excluded.credits");
   st.run(today, uid, Math.ceil(n));
   st.run(today, ALL_USERS, Math.ceil(n));

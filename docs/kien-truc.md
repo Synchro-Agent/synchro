@@ -52,7 +52,7 @@ lượt theo lịch và đi lại đúng các bước trên.
 | Chữ trên giao diện | Viết tiếng Việt trong mã, bản tiếng Anh trong `shared/i18n-*.ts` |
 | Cờ, hạn mức chỉnh được | Cài đặt của quản trị viên; chỉ dùng biến môi trường cho việc của máy chủ |
 | Việc chạy nền | `instrumentation-node.ts`, chỉ ở tiến trình chính |
-| Việc kéo dài trong một yêu cầu | Bọc `longJob()` (`server/drain.ts`): đổi bản chờ việc đó tối đa 25 giây, dài hơn thì bị cắt |
+| Việc kéo dài trong một yêu cầu | Bọc `longJob()` (`server/drain.ts`): đổi bản chờ việc đó tối đa 5 phút; phần đã trừ của người dùng đăng ký hoàn lại bằng `onCut()` |
 
 ## Quy tắc viết mã
 

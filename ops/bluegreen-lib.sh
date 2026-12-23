@@ -44,7 +44,8 @@ bg_pm2_has() { bg_pm2 jlist 2>/dev/null | grep -q "\"name\":\"$1\""; }  # app pm
 bg_start() { # bg_start <app> <màu>: bật (hoặc bật lại) màu theo ecosystem.config.cjs, môi trường lấy lại từ tệp đó.
   bg_pm2 startOrRestart "$1/ecosystem.config.cjs" --only "$(bg_pm2_name "$2")" --update-env
 }
-# pm2 stop gửi SIGTERM rồi chờ tiến trình thoát (tối đa kill_timeout 30 giây): bản cũ chạy nốt lượt đang dở (server/drain.ts).
+# pm2 stop gửi SIGTERM rồi chờ tiến trình thoát (tối đa kill_timeout): bản cũ chạy nốt lượt và yêu cầu dài đang dở
+# (server/drain.ts), thường dưới 30 giây, tối đa hơn 5 phút.
 # Không bao giờ dừng màu mà nginx đang trỏ tới (tệp upstream là nguồn sự thật): trả mã lỗi, người gọi quyết định.
 bg_stop() {
   bg_nginx_settle

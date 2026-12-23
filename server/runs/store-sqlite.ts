@@ -112,7 +112,7 @@ function legacySnapshot(d: ReturnType<typeof init>, id: string) {
 /** Ghi một bước của lượt đang chạy (lưu để mở lại trang vẫn thấy đủ) và gửi cho người đang theo dõi. Trả về số thứ tự bước. */
 export function progress(kind: RunEvent["kind"], text: string): number {
   const s = scope.getStore();
-  if (!s) return 0;
+  if (!s || live.get(s.id)?.moved) return 0;
   const d = init();
   // Lượt phải còn tồn tại (giữ đúng hành vi cũ: không ghi cho lượt đã bị xóa).
   if (!d.prepare("SELECT 1 FROM runs WHERE id = ?").get(s.id)) return 0;
@@ -209,6 +209,14 @@ export function persistPartials(): number {
   } catch (e) { console.error("[runs]", e); }
   return n;
 }
+/** Tắt êm hết giờ chờ mà tiến trình còn sống để chờ yêu cầu dài: lượt dở thuộc về bản mới (resumeInterrupted). Dừng hẳn
+ *  ở đây trước khi bỏ khóa primary, không thì hai tiến trình cùng làm một lượt. */
+export async function handOver(waitMs = 2000) {
+  persistPartials();
+  for (const [id, l] of live) { l.moved = true; l.ctl.abort(); notify(id, { moved: true }); }
+  const end = Date.now() + waitMs;
+  while (live.size && Date.now() < end) await new Promise((ok) => { setTimeout(ok, 25); });
+}
 const PARTIAL_MS = Number(process.env.SYNCHRO_PARTIAL_MS) || 15_000;
 /** Máy chủ chết đột ngột (hết RAM, mất điện) thì persistPartials không kịp chạy: ghi chữ đang viết xuống đĩa đều đặn.
  *  Đoạn chat ẩn danh thì không, chữ của nó chỉ chạm đĩa khi tắt máy chủ buộc phải giữ. */
@@ -216,7 +224,7 @@ function keepPartials(d: ReturnType<typeof init>) {
   const now = Date.now();
   for (const [id, l] of live) {
     const k = l.kept;
-    if (!l.text || (k && (now - k.at < PARTIAL_MS || (k.s === l.s && k.n === l.text.length)))) continue;
+    if (l.moved || !l.text || (k && (now - k.at < PARTIAL_MS || (k.s === l.s && k.n === l.text.length)))) continue;
     l.kept = { at: now, s: l.s, n: l.text.length };
     d.prepare("UPDATE runs SET partial = ? WHERE id = ? AND status = 'running' AND ephemeral IS NULL")
       .run(l.text.slice(0, 200_000), id);
@@ -233,7 +241,7 @@ export function applyRemote(): number {
   const rows = d.prepare("SELECT id, cancel_req, steer_req FROM runs WHERE status = 'running' AND (cancel_req = 1 OR steer_req IS NOT NULL)").all() as Pick<Row, "id" | "cancel_req" | "steer_req">[];
   for (const r of rows) {
     const l = live.get(r.id);
-    if (!l) continue;
+    if (!l || l.moved) continue;
     n++;
     if (r.cancel_req) { l.ctl.abort(); continue; }
     const taken = d.transaction(() => {
@@ -250,6 +258,7 @@ onRemote("chat", "sqlite", applyRemote);
 gs.__synchroLegacyFlush = () => { for (const id of live.keys()) { try { legacySnapshot(init(), id); } catch { /* bỏ */ } } };
 
 function finish(id: string, http: number, json: unknown) {
+  if (live.get(id)?.moved) { live.delete(id); return; }
   // Bản chụp cuối cho cột cũ (R9), kể cả khi đang tắt (lượt giữ "đang chạy" để chạy lại).
   try { legacySnapshot(init(), id); } catch { /* dự phòng quay lui */ }
   if (isStopping() && http >= 500) return;
@@ -436,7 +445,12 @@ export function chatSource(id: string): RunSource {
   const fin = (r: PublicRun) => ({ status: r.status, http: r.http, result: r.result });
   const end = (r: PublicRun) => (r.status !== "running" ? fin(r) : null);
   return {
-    subscribe: (k) => watch(id, (m) => { if (m.event) k.step({ seq: m.event.seq, data: m.event }); if (m.delta) k.delta(m.delta); if (m.done) k.done(fin(m.done)); }),
+    subscribe: (k) => watch(id, (m) => {
+      if (m.event) k.step({ seq: m.event.seq, data: m.event });
+      if (m.delta) k.delta(m.delta);
+      if (m.done) k.done(fin(m.done));
+      if (m.moved) k.close();
+    }),
     head: () => { const r = read(); return { id, kind: r?.kind ?? "chat", status: r?.status ?? "error", running: r?.status === "running", count: r?.events.at(-1)?.seq ?? 0 }; },
     replay: () => (read() ? steps(read()!) : []),
     snapshot: () => liveText(id),
