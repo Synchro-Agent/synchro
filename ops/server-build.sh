@@ -96,7 +96,11 @@ sync_code() { # mã mới từ $SRC sang thư mục app (chỉ khi deploy từ t
 }
 # Khóa trong .env.production phải có trước khi build (bản build chép .env*) và trước khi bản mới khởi động: Next chỉ đọc
 # tệp này lúc bật. Bản của $SRC: thư mục app có thể còn mã cũ chưa có script này.
-bash "$SRC/ops/app-secrets.sh" "$APP/.env.production" /etc/synchro-ws.env
+# Staging không được nối vào dịch vụ workspace: đó là dịch vụ của production, workspace đặt theo mã tài khoản, nên một
+# bản sao dữ liệu ở staging có thể mở hay xóa workspace của người dùng thật.
+WSENV=/etc/synchro-ws.env
+[ "$PM2" != synchro-staging ] || WSENV=""
+bash "$SRC/ops/app-secrets.sh" "$APP/.env.production" "$WSENV"
 harden
 # Blueprint G3.3: 4 GB swap cho máy chủ (container có --memory-swap lớn hơn --memory chỉ tràn sang swap được khi máy có swap). Chạy lại không đổi gì
 # khi đã có; đĩa thiếu hay lỗi thì bỏ qua, không chặn deploy. Chạy bản trong thư mục app (ops/ thuộc root sau harden), không giữ khóa deploy (9>&-).

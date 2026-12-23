@@ -5,10 +5,10 @@
 # Chạy lại nhiều lần vẫn an toàn: khóa đã có thì giữ nguyên (đổi khóa là mọi máy Mac phải kết nối lại, dịch vụ
 # workspace phải khởi động lại). Không bao giờ in khóa ra màn hình hay nhật ký deploy.
 # Dùng: bash ops/app-secrets.sh <đường dẫn .env.production> [tệp khóa của dịch vụ workspace, mặc định
-# /etc/synchro-ws.env]
+# /etc/synchro-ws.env; "" là không nối vào dịch vụ workspace]
 set -euo pipefail
 APPENV="${1:?cần đường dẫn .env.production}"
-WSENV="${2:-/etc/synchro-ws.env}"
+WSENV="${2-/etc/synchro-ws.env}"
 umask 077
 # Tệp mới: chỉ chủ sở hữu đọc được (umask 077); tệp đã có giữ nguyên quyền và chủ (harden của server-build.sh đặt chủ).
 [ -f "$APPENV" ] || : > "$APPENV"
@@ -20,12 +20,14 @@ add() {
 }
 # Khóa dùng chung giữa máy chủ Next và dịch vụ workspace: tệp của dịch vụ là bản gốc (setup.sh đọc lại để gọi dịch
 # vụ), .env.production nhận một bản sao.
-if [ ! -f "$WSENV" ]; then
-  echo "WS_AGENT_SECRET=$(openssl rand -hex 32)" > "$WSENV"
-fi
-if ! grep -q '^WS_AGENT_SECRET=' "$APPENV"; then
-  grep -q '^WS_AGENT_URL=' "$APPENV" || add "WS_AGENT_URL=http://127.0.0.1:3555"
-  add "$(grep '^WS_AGENT_SECRET=' "$WSENV" | head -1)"
+if [ -n "$WSENV" ]; then
+  if [ ! -f "$WSENV" ]; then
+    echo "WS_AGENT_SECRET=$(openssl rand -hex 32)" > "$WSENV"
+  fi
+  if ! grep -q '^WS_AGENT_SECRET=' "$APPENV"; then
+    grep -q '^WS_AGENT_URL=' "$APPENV" || add "WS_AGENT_URL=http://127.0.0.1:3555"
+    add "$(grep '^WS_AGENT_SECRET=' "$WSENV" | head -1)"
+  fi
 fi
 # Khóa ký callKey của Synchro Desktop (chỉ máy chủ Next dùng).
 if ! grep -q '^DESKTOP_SECRET=' "$APPENV"; then

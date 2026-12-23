@@ -46,6 +46,10 @@ const nonl = path.join(tmp, "nonl.env");
 fs.writeFileSync(nonl, "APP_URL=https://x.test");
 run(nonl);
 const nl = fs.readFileSync(nonl, "utf8").split("\n");
+const stg = path.join(tmp, "stg.env");
+r = spawnSync("bash", [path.join(root, "ops/app-secrets.sh"), stg, ""], { encoding: "utf8", timeout: 30_000 });
+ok(r.status === 0 && lines(stg).length === 1 && !/WS_AGENT/.test(fs.readFileSync(stg, "utf8")),
+  "staging: có khóa Synchro Desktop, không nối vào dịch vụ workspace của production", r.stderr);
 const KEYS = /^(WS_AGENT_URL|WS_AGENT_SECRET|DESKTOP_SECRET)=/;
 ok(nl[0] === "APP_URL=https://x.test" && nl.slice(1, -1).every((l) => KEYS.test(l))
   && nl.some((l) => /^DESKTOP_SECRET=[0-9a-f]{64}$/.test(l)), "tệp thiếu xuống dòng cuối: mỗi khóa ở dòng riêng",
