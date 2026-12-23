@@ -333,10 +333,16 @@ export function resumeInterrupted() {
     // Người dùng đã bấm Dừng trong lúc tiến trình cũ chạy nốt lượt này: kết thúc là đã dừng, không chạy lại.
     if (r.cancel_req) { finish(r.id, 200, { text: r.partial ?? "", cancelled: true }); continue; }
     const user = getUser(r.user_id);
-    if (!r.req || !user || r.attempts >= MAX_ATTEMPTS) { finish(r.id, 503, { error: "Lượt trả lời bị gián đoạn khi máy chủ khởi động lại. Hãy gửi lại tin nhắn." }); continue; }
+    // Không chạy lại được thì phần đã viết (persistPartials) vẫn tới người dùng, "Thử lại" làm tiếp từ đó.
+    const kept = r.partial?.trim() ? { text: r.partial } : {};
+    if (!r.req || !user || r.attempts >= MAX_ATTEMPTS) {
+      const error = "Lượt trả lời bị gián đoạn khi máy chủ khởi động lại. Hãy gửi lại tin nhắn.";
+      finish(r.id, 503, { error, ...kept });
+      continue;
+    }
     // Chạy lại từ đầu có thể gửi thư, tạo hóa đơn lần hai: dừng ở đây, nói rõ đã làm gì để người dùng kiểm tra.
     const done = r.effects ? (JSON.parse(r.effects) as string[]) : [];
-    if (done.length) { finish(r.id, 503, { error: `Máy chủ khởi động lại khi lượt này đang chạy. Lượt đã bắt đầu: ${done.slice(0, 3).join("; ")}. Synchro không tự chạy lại để tránh làm hai lần. Hãy kiểm tra kết quả rồi nhắn tiếp nếu cần.`, partialWork: true }); continue; }
+    if (done.length) { finish(r.id, 503, { error: `Máy chủ khởi động lại khi lượt này đang chạy. Lượt đã bắt đầu: ${done.slice(0, 3).join("; ")}. Synchro không tự chạy lại để tránh làm hai lần. Hãy kiểm tra kết quả rồi nhắn tiếp nếu cần.`, partialWork: true, ...kept }); continue; }
     d.prepare("UPDATE runs SET attempts = attempts + 1, updated_at = ? WHERE id = ?").run(Date.now(), r.id);
     scope.run({ id: r.id }, () => progress("note", "Máy chủ vừa khởi động lại, Synchro đang chạy lại lượt này"));
     launch(r.id, r.kind, JSON.parse(r.req), user, r.conv);
