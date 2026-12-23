@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 
-const B = "http://localhost:3200", M = "http://127.0.0.1:4010";
+const B = process.env.BASE ?? "http://localhost:3200", M = process.env.MOCK ?? "http://127.0.0.1:4010";
 const SCR = `${tmpdir()}/synchro-ui/`;
 const SHOTS = process.env.SHOTS ?? "";
 mkdirSync(SCR, { recursive: true });

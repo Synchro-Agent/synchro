@@ -64,6 +64,37 @@ ok(run?.status === "done" && !run.result.steer && st2?.text === "Thêm một câ
 const H2 = await (await fetch(`${process.env.MOCK_URL ?? "http://127.0.0.1:4010"}/_debug/hist`)).json();
 ok([...(H2.anthropic ?? [])].some((b) => /<user_followup>\\nThêm một câu cảm ơn nữa/.test(JSON.stringify(b.messages ?? ""))), "lần gọi model tiếp theo có tin nhắn thêm của người dùng");
 
+// Tải tệp lên bằng phiên của client như khung soạn tin.
+const upload = async (cookie, name, text) => {
+  const fd = new FormData();
+  fd.set("file", new Blob([text], { type: "text/plain" }), name);
+  const u = await fetch(`${B}/api/files`, { method: "POST", headers: { origin: B, cookie }, body: fd });
+  return (await u.json()).id;
+};
+console.log("2a. Tin nhắn thêm kèm tệp, và tin 5.000 ký tự: vào đúng lượt đang chạy, đủ chữ, một lần");
+{
+  const hist = async () => (await (await fetch(`${process.env.MOCK_URL ?? "http://127.0.0.1:4010"}/_debug/hist`)).json())
+    .anthropic.map((b) => JSON.stringify(b.messages ?? ""));
+  const fact = `Doanh thu quý ba là ${Date.now()} đồng.`, fid = await upload(login.cookie(), "so-lieu.txt", fact);
+  const rf = await ask("Viết một câu chào nữa #slow");
+  await new Promise((x) => setTimeout(x, 500));
+  const pf = await me("POST", `/api/runs/${rf.j?.run}`, { text: "Xem cả tệp này", id: 5, files: ["so-lieu.txt"],
+    fids: { "so-lieu.txt": fid } });
+  const runF = await wait(rf.j?.run);
+  const sf = runF?.events.find((e) => e.kind === "steer"), af = runF?.events.find((e) => e.kind === "added");
+  ok(pf.j?.queued === true && (await hist()).some((m) => m.includes("Xem cả tệp này") && m.includes(fact)),
+    "model đọc nội dung tệp ngay trong lượt đang chạy", JSON.stringify(pf.j));
+  ok(sf?.text === "Xem cả tệp này" && JSON.parse(af?.text ?? "{}").fids?.["so-lieu.txt"] === fid && !runF.result.steer,
+    "nhật ký ghi chữ người dùng và tệp đi kèm", JSON.stringify([sf, af]));
+  const long = `Dòng dài. ${"có dấu ".repeat(710)}`.slice(0, 4999) + "!";
+  const rl = await ask("Viết một câu chào dài #slow");
+  await new Promise((x) => setTimeout(x, 500));
+  const pl = await me("POST", `/api/runs/${rl.j?.run}`, { text: long });
+  const runL = await wait(rl.j?.run), sl = runL?.events.filter((e) => e.kind === "steer") ?? [];
+  ok(pl.j?.queued === true && sl.length === 1 && sl[0].text === long && !runL.result.steer,
+    "tin 5.000 ký tự: một lần, đủ chữ, không trả lại để gửi lần nữa", JSON.stringify([pl.j, sl.length, sl[0]?.text.length]));
+}
+
 console.log("2b. Gói Claude Code: tin tới khi CLI đang trả lời → làm tiếp ngay khi CLI xong, cùng phiên, cùng lượt");
 {
   const M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
