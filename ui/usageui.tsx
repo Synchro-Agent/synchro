@@ -21,7 +21,7 @@ export function UsageSettings({ go }: { go?: (t: string) => void }) {
   const providers = go && (() => go("Providers"));
   if (!live.length) return (
     <div className="us-page us-none"><p>{tr("Chưa kết nối hãng AI nào.")}</p>
-      {providers && <button className="btn" onClick={providers}>{trc("Kết nối", "mức dùng")}</button>}</div>
+      {providers && <button className="btn" onClick={providers}>{tr("Kết nối hãng")}</button>}</div>
   );
   return (
     <div className="us-page">
@@ -142,7 +142,7 @@ export function UsageAdmin({ say, Toggle }: { say: (m: string) => void; Toggle: 
       </div>
       <PageBar pg={pgP} />
 
-      <div className="adm-card-h" style={{ marginTop: 14, cursor: "pointer" }} onClick={() => setShowPrices(!showPrices)}><b>Model prices {showPrices ? "▴" : "▾"}</b><span className="d">USD per 1 million tokens, used to turn tokens into cost. Claude prices are official; others are estimates you should check against each provider&apos;s pricing page.</span></div>
+      <div className="adm-card-h" style={{ marginTop: 14, cursor: "pointer" }} onClick={() => setShowPrices(!showPrices)}><b className="us-fold">Model prices<I.M icon={showPrices ? "Chevron" : "ChevronR"} size={14} /></b><span className="d">USD per 1 million tokens, used to turn tokens into cost. Claude prices are official; others are estimates you should check against each provider&apos;s pricing page.</span></div>
       {showPrices && (
         <div className="us-prices">
           <div className="us-pr h"><span>Model</span><span>Input</span><span>Output</span><span>Cache read</span><span /></div>

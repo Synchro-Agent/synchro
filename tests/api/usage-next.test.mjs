@@ -26,6 +26,13 @@ ok(U.planPct([{ usedPct: 20 }, { usedPct: 70, status: "allowed_warning" }]) === 
 ok(U.planPct([]) === 0, "chưa đọc được hạn mức: 0");
 ok(U.planPct([{ usedPct: 30 }, { group: "GPT-6 Spark", usedPct: 100, status: "rejected" }]) === 30,
   "gói ChatGPT: model có hạn mức riêng đã hết không làm cả gói thành 100%");
+const spark = [{ window: "seven_day", usedPct: 30 },
+  { window: "x:seven_day", group: "GPT-6 Spark", usedPct: 100, status: "rejected" }];
+ok(U.planPct(spark, undefined, "openai/gpt-6-spark") === 100, "… nhưng chọn đúng model đó thì là 100%");
+ok(U.planPct(spark, undefined, "openai/gpt-6") === 30, "model khác trong gói: vẫn 30%");
+const opus = [{ window: "seven_day", usedPct: 20 }, { window: "seven_day_opus", usedPct: 100, status: "rejected" }];
+ok(U.planPct(opus, undefined, "sub-claude/opus") === 100 && U.planPct(opus, undefined, "sub-claude/sonnet") === 20
+  && U.planPct(opus) === 20, "gói Claude: tuần của riêng Opus chỉ tính khi chọn Opus");
 
 console.log("2. Khóa API: hạn mức chi phí của Synchro và số dư");
 const limits = [{ pct: 2, limit: 2 }, { pct: 1.5, limit: 20 }, { pct: 90, limit: null }];

@@ -120,7 +120,7 @@ export const OPS_VI2EN: Record<string, string> = {
   "Đọc lại ‹hạn mức›": "Read again",
   "Mở Providers ‹mức dùng›": "Open Providers",
   "Kết nối ‹mức dùng›": "Connect",
-  "Kết nối thêm hãng": "Connect another provider",
+  "Kết nối thêm hãng": "Connect another provider", "Kết nối hãng": "Connect provider",
   "Hạn mức chi tiêu và bảng giá": "Spending limits and prices",
   "Chưa kết nối hãng AI nào.": "No AI provider is connected yet.",
   "Mọi gói và khóa API đều đã chạm giới hạn.": "Every plan and API key has hit its limit.",

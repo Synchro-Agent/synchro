@@ -86,7 +86,7 @@ function nextSource(model: string | null, vendors: VendorRow[], limits: LimitRow
   if (cli) {
     const v = vendors.find((x) => x.cli === cli);
     const group = cli === "agy" ? (isGeminiId(id) ? AGY_GROUPS.gemini : AGY_GROUPS.other) : undefined;
-    const pct = planPct(v?.sub?.windows ?? [], group);
+    const pct = planPct(v?.sub?.windows ?? [], group, id);
     return { model, vendor: v?.vendor ?? vendorOf(model), mode: "plan", pct, ...(group ? { group } : {}) };
   }
   const provider = model.split("/")[0];

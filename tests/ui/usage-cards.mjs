@@ -15,6 +15,7 @@ const ok = (c, n, x = "") => {
   console.log(c ? "  ✓" : "  ✗", n, c ? "" : JSON.stringify(x ?? null).slice(0, 700));
 };
 const bundle = await bundleUi(`
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { UsageRing, UsageSettings } from "./ui/usageui";
 import { I18n, useLangReady } from "./ui/i18n";
@@ -25,10 +26,14 @@ const app = { say(m) { window.went.push("say:" + m); }, me: { id: "U1" }, openSe
 const Settings = () => <div className="modal settings sy-settings"><div className="s-body">
   <div className="sy-sbody-h"><h2>Mức dùng</h2></div><UsageSettings go={(t) => window.went.push(t)} /></div></div>;
 // Hàng dưới ô soạn tin như ui/home.tsx: vòng tròn ở mép phải của hàng.
-const Ring = () => <div className="dock" style={{ position: "fixed", left: 0, right: 0, bottom: 12,
+const Ring = () => {
+  const [model, setModel] = useState(q.get("model") ?? undefined);
+  window.pick = setModel;
+  return <div className="dock" style={{ position: "fixed", left: 0, right: 0, bottom: 12,
   padding: "0 12px" }}>
   <div className="disclaimer dock-note" style={{ margin: "0 auto" }}><span>Synchro là AI và có thể mắc lỗi.</span>
-    <UsageRing model={q.get("model") ?? undefined} onDetails={() => window.went.push("Usage")} /></div></div>;
+    <UsageRing model={model} onDetails={() => window.went.push("Usage")} /></div></div>;
+};
 const Page = () => useLangReady() ? <main className="sy-main">{q.has("ring") ? <Ring /> : <Settings />}</main> : null;
 createRoot(document.getElementById("app")).render(<AppCtx.Provider value={app}><I18n /><Page /></AppCtx.Provider>);
 `);
@@ -65,6 +70,8 @@ const STATES = {
     { group: "GPT-6 Codex" })]),
   gemini(8, 33), plan("xai", "grok", "Grok", null, []), key("deepseek", "DeepSeek", 1.24)],
   next: { mode: "plan", vendor: "google", provider: null, group: G, pct: 12 } },
+  ownlimit: { vendors: [plan("openai", "codex", "ChatGPT", "Plus", [win("five_hour", 3, 4 * H),
+    win("seven_day", 27, 6 * D), win("codex_x:seven_day", 100, 6 * D, { group: "GPT-6 Spark" })])] },
   near: { vendors: [claude(86, 80)], next: { mode: "plan", vendor: "anthropic", provider: null, pct: 86 } },
   reached: { vendors: [claude(100, 55), plan("xai", "grok", "Grok", null, [win("plan_limit", 100, 26 * H)])],
   next: null },
@@ -85,7 +92,7 @@ const STATES = {
   none: { vendors: [{ vendor: "anthropic", cli: "claude", name: "Claude", models: 0, mode: "none", provider: null }] },
   loading: null, error: null,
 };
-let state = "normal", broken = false;
+let state = "normal", broken = false, slowAll = 0;
 const asked = [];
 const server = http.createServer((q, r) => {
   const u = new URL(q.url, "http://x"), p = u.pathname;
@@ -101,9 +108,9 @@ const server = http.createServer((q, r) => {
     const st = { limits: open, admin: false, credit: null, ...STATES[state] };
     const one = u.searchParams.get("provider"), v = one && st.vendors.find((x) => `sub-${x.cli}` === one
       || x.vendor === one);
-    return send(200, "application/json", JSON.stringify(v ? { limits: st.limits, admin: st.admin, sub: v.sub,
-      cost: v.cost,
-      credit: v.credit } : st));
+    const reply = JSON.stringify(v ? { limits: st.limits, admin: st.admin, sub: v.sub, cost: v.cost,
+      credit: v.credit } : st);
+    return setTimeout(() => send(200, "application/json", reply), one ? 0 : slowAll);
   }
   if (p.startsWith("/api/")) return send(200, "application/json", "{}");
   return send(200, "text/html; charset=utf-8", `<!doctype html><html lang="vi" data-theme="light"><head>
@@ -132,13 +139,19 @@ const READ = `(() => {
   const hit = box.flatMap(([a, p], i) => box.slice(i + 1).filter(([, q]) => Math.min(p.right,
     q.right) - Math.max(p.left, q.left) > 1
     && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 3).map(([b]) => a + " × " + b));
+  // Tên hãng dùng khóa API hiện đủ; số thẳng cột (tabular-nums) chỉ cho số đứng riêng: phông nới cả dấu cách và dấu câu,
+  // đặt cho cả câu thì chữ thưa ra.
+  const names = [...root.querySelectorAll(".us-key b")].filter((e) => e.scrollWidth > e.clientWidth
+    && innerWidth <= 390 && text(e).length < 20).map(text);
+  const spread = leaf.filter((e) => /tabular/.test(getComputedStyle(e).fontVariantNumeric)
+    && /\\p{L}\\s+\\p{L}/u.test(text(e))).map(text);
   const f = root.getBoundingClientRect(), pop = root.classList.contains("us-pop");
   const out = pop && (f.left < 0 || f.right > innerWidth || f.top < 0 || f.bottom > innerHeight)
     ? [f.left, f.top, f.right, f.bottom].map(Math.round) : null;
   const heavy = leaf.filter((e) => Number(getComputedStyle(e).fontWeight) > 500).map(text);
   return { wins, cards: [...root.querySelectorAll(".us-card")].map((c) => text(c.querySelector("header"))),
   text: text(root),
-    bad: { cut, hit, heavy, out, wide: document.documentElement.scrollWidth - innerWidth } };
+    bad: { cut, hit, heavy, names, spread, out, wide: document.documentElement.scrollWidth - innerWidth } };
 })()`;
 const show = async (s, { w = 1440, lang = "vi", theme = "light", ring = false, model = "" } = {}) => {
   state = s; broken = false;
@@ -158,7 +171,8 @@ const show = async (s, { w = 1440, lang = "vi", theme = "light", ring = false, m
   await sleep(500);
   return t.ev(READ);
 };
-const clean = (v) => v && !v.bad.cut.length && !v.bad.hit.length && !v.bad.heavy.length && !v.bad.out
+const clean = (v) => v && !v.bad.cut.length && !v.bad.hit.length && !v.bad.heavy.length && !v.bad.names.length
+  && !v.bad.spread.length && !v.bad.out
   && v.bad.wide <= 0;
 const want = (s) => !process.env.ONLY || process.env.ONLY.split(",").includes(s);
 
@@ -247,6 +261,29 @@ try {
   v = await show("keyonly", { ring: true, model: "openai/gpt-6" });
   ok(v.cards.join() === "Khóa API" && /ChatGPT|OpenAI/.test(v.text) && /còn \$1\.20/i.test(v.text),
     "model khóa API: chi phí và số dư", v);
+  v = await show("normal", { ring: true });
+  ok(await t.ev(`(() => { const s = document.querySelector(".us-pop .gl-scroll"), p = s.parentElement
+    .getBoundingClientRect(), b = document.querySelector(".us-more").getBoundingClientRect();
+    return s.scrollHeight > s.clientHeight && b.bottom <= p.bottom
+      && b.top >= s.getBoundingClientRect().bottom - 1; })()`),
+  "danh sách dài: Xem chi tiết luôn hiện dưới phần cuộn");
+  slowAll = 1500;
+  await t.P("Page.navigate", { url: `${B}/?s=normal&ring` });
+  state = "normal";
+  await t.until(`!!document.querySelector(".us-ring")`, 8000);
+  await t.ev(`window.pick("sub-claude/opus"); 1`);
+  await t.until(`document.querySelector(".us-ring-n")?.innerText === "64%"`, 1200);
+  await sleep(2200);
+  ok((await t.ev(`document.querySelector(".us-ring-n")?.innerText`)) === "64%",
+    "đổi từ Tự động sang một model: câu trả lời cũ về muộn không đè số mới");
+  slowAll = 0;
+  v = await show("ownlimit", { ring: true, model: "sub-codex/gpt-6-spark" });
+  ok((await t.ev(`document.querySelector(".us-ring-n")?.innerText`)) === "100%",
+    "model có hạn mức riêng đã hết: vòng báo hết");
+  await show("ownlimit", { ring: true, model: "sub-codex/gpt-6" });
+  ok((await t.ev(`document.querySelector(".us-ring-n")?.innerText`)) === "27%",
+    "model khác trong gói đó: theo hạn mức chung");
+  await show("keyonly", { ring: true, model: "openai/gpt-6" });
   await t.ev(`document.querySelector(".us-more").click(); 1`);
   ok((await t.ev("window.went.at(-1)")) === "Usage", "Xem chi tiết mở Cài đặt → Mức dùng");
 

@@ -15,22 +15,23 @@
 .us-wins+.us-wins,.us-key+.us-wins{padding-top:14px;border-top:1px solid var(--ds-line)}
 .us-wins h4{grid-column:1/-1;margin:0 0 -6px;font-size:var(--fs-2);font-weight:var(--fw-body);color:var(--ds-muted)}
 .us-wins h4::first-letter{text-transform:uppercase}
-.us-win{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:8px 12px;min-width:0}
+.us-win{display:grid;align-content:start;
+  grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:8px 12px;min-width:0}
 .us-win-n{font-size:var(--fs-2);color:var(--ds-ink-2)}
 .us-win-p{color:var(--ds-ink);white-space:nowrap}
-.us-win-p b{font-size:var(--fs-4);font-weight:var(--fw-body)}
+.us-win-p b{font-size:22px;line-height:1.15;font-weight:var(--fw-body)}
 .us-win-p small{margin-left:5px;font-size:var(--fs-1);color:var(--ds-muted)}
 .us-win .us-bar{grid-column:1/-1}
-.us-win-r{grid-column:1/-1;font-size:var(--fs-1);line-height:1.45;color:var(--ds-muted);
-  font-variant-numeric:tabular-nums}
+.us-win-r{grid-column:1/-1;font-size:var(--fs-1);line-height:1.45;color:var(--ds-muted)}
 .us-win.warn .us-bar i{background:var(--us-warn)}
 .us-win.hot .us-bar i{background:var(--us-hot)}
 .us-win.warn .us-win-p b,.us-key .warn{color:var(--us-warn)}
 .us-win.hot :is(.us-win-p b,.us-win-r),.us-key .hot{color:var(--us-hot)}
 .us-key{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px;font-size:var(--fs-2);color:var(--ds-ink-2)}
-.us-key b{flex:1;min-width:0;font-weight:var(--fw-body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.us-key :is(span:not(.vlogo),small){font-size:var(--fs-2);font-variant-numeric:tabular-nums;white-space:nowrap}
-.us-key small{color:var(--ds-muted)}
+/* Tên hãng luôn hiện đủ; thẻ hẹp thì hai số tiền xuống hàng riêng, thẳng mép với tên. */
+.us-key b{flex:1 1 auto;min-width:max-content;font-weight:var(--fw-body)}
+.us-key p{display:flex;justify-content:space-between;gap:2px 14px;flex:1 0 100%;margin:0;padding-left:26px}
+.us-key small{font-size:inherit;color:var(--ds-muted)}
 .us-none{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px}
 :is(.us-none p,.us-hint){margin:0;font-size:var(--fs-2);line-height:1.5;color:var(--ds-muted)}
 .us-wait i{height:10px;border-radius:999px;background:var(--ds-line);width:34%}
@@ -45,6 +46,7 @@
   .us-win-p small{font-size:var(--fs-2)}
   .us-win .us-bar{margin:4px 0 2px}
   .us-win-r{font-size:var(--fs-2)}
+  .us-key p{flex:none;padding-left:0}
 }
 /* Đúng ba cửa sổ (phiên, tuần, và tuần của một model hoặc hạn mức ngày): cả ba trên một hàng, không để trống nửa hàng.
    */
@@ -58,5 +60,8 @@
 .us-pop .us-card{padding:0;border-radius:0;background:none;box-shadow:none}
 .us-pop .us-card+.us-card{padding-top:16px;border-top:1px solid var(--ds-line)}
 .us-pop .us-hint{margin-bottom:12px}
+/* Danh sách dài hơn bảng: mờ dần ở đáy (đệm bằng vùng mờ, cuộn hết thì dòng cuối rõ), nút xem chi tiết luôn hiện. */
+.menu.us-pop>.gl-scroll{padding-bottom:24px;mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}
+.menu.us-pop>.us-more{flex:none;margin:0 10px 8px auto}
 .us-card .us-hint{margin:0}
 }

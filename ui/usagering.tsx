@@ -2,7 +2,7 @@
 // Mức dùng, phần luôn có trên trang chủ: vòng tròn cạnh bộ chọn model (UsageRing), bấm vào hiện thẻ mức dùng của nguồn
 // đang dùng (usagecard.tsx); dữ liệu dùng chung (useUsage), biểu tượng Mức dùng. Trang Cài đặt → Mức dùng và phần quản
 // trị nằm ở usageui.tsx, chỉ tải khi mở Cài đặt.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AGY_GROUPS, apiPct, planPct, type NextSource } from "../shared/usagenext";
 import { inFloating } from "./clickaway";
 import { getLang, tf, tr, trc } from "./i18n";
@@ -64,6 +64,8 @@ export function useUsage(provider?: string) {
   const [got, setGot] = useState<{ key: string; v: UsageState } | null>(cache);
   const [err, setErr] = useState(false);
   const [busy, setBusy] = useState(false);
+  const want = useRef(key);
+  useEffect(() => { want.current = key; }, [key]);
   // idle: lượt hỏi định kỳ, không ai vừa yêu cầu số mới: máy chủ trả số đã có, không mở CLI (codex, agy) chỉ để đọc hạn
   // mức.
   const load = useCallback(async (fresh = false, idle = false) => {
@@ -75,12 +77,14 @@ export function useUsage(provider?: string) {
       const r = await fetch(`/api/usage?${q}`, { cache: "no-store" });
       const j = r.ok ? await r.json() : null;
       if (!j?.limits) throw new Error(`/api/usage: ${r.status}`);
+      // Đổi model trong lúc câu trả lời chậm hơn của lựa chọn trước còn trên đường: bỏ, không để nó đè số vừa có.
+      if (want.current !== key) return;
       cache = { key, v: j };
       setGot(cache); setErr(false);
     } catch (e) {
       // Lượt hỏi định kỳ hỏng thì số cũ vẫn đứng đó; người dùng thấy lỗi khi chưa có số nào hoặc khi tự bấm đọc lại.
       console.warn("[usage]", e);
-      if (!idle) setErr(true);
+      if (!idle && want.current === key) setErr(true);
     } finally { if (fresh) setBusy(false); }
   }, [provider, key]);
   useEffect(() => {
@@ -149,7 +153,7 @@ function sourceName(n: NextSource, v?: VendorUsage) {
 // Gói Google chia hạn mức theo nhóm model: tính nhóm của model đang chọn, không biết model thì nhóm gần chạm nhất.
 function subPct(sub: SubUsage, model?: string) {
   if (sub.relogin) return 0;
-  if (sub.cli !== "agy") return planPct(sub.windows);
+  if (sub.cli !== "agy") return planPct(sub.windows, undefined, model);
   if (model) return planPct(sub.windows, /gemini/i.test(model) ? AGY_GROUPS.gemini : AGY_GROUPS.other);
   return Math.max(planPct(sub.windows, AGY_GROUPS.gemini), planPct(sub.windows, AGY_GROUPS.other));
 }
@@ -240,12 +244,12 @@ export function UsageRing({ model, extra, onDetails, up = true }: {
               logo: prov?.logo }} {...act} />
               : live.length ? <UsageCards st={st} first={next?.vendor} {...act} />
               : <div className="us-none"><p>{tr("Chưa kết nối hãng AI nào.")}</p>
-                <button className="btn" onClick={act.providers}>{trc("Kết nối", "mức dùng")}</button></div>}
+                <button className="btn" onClick={act.providers}>{tr("Kết nối hãng")}</button></div>}
           </>}
           {extra}
-          {onDetails && <button className="us-more" onClick={leave(onDetails)}>
-            {tr("Xem chi tiết mức dùng")}<I.ChevronR size={13} /></button>}
         </div>
+        {onDetails && <button className="us-more" onClick={leave(onDetails)}>
+          {tr("Xem chi tiết mức dùng")}<I.ChevronR size={14} /></button>}
       </Menu>
     </div>
   );

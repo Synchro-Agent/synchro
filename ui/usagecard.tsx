@@ -128,9 +128,9 @@ function KeyCard({ rows, limits, now }: { rows: KeyRow[]; limits: Limit[]; now: 
         <div key={r.vendor} className="us-key">
           <ProviderLogo p={{ id: r.vendor, kind: r.vendor, name: r.name, logo: r.logo }} size={16} />
           <b data-notr>{r.name}</b>
-          <span>{tf("{cost} tháng này", { cost: money(r.cost ?? 0) })}</span>
-          {r.credit && <small className={creditTone(r.credit)}>
-            {tf("Còn {left}", { left: money(r.credit.remaining) })}</small>}
+          <p><span>{tf("{cost} tháng này", { cost: money(r.cost ?? 0) })}</span>
+            {r.credit && <small className={creditTone(r.credit)}>
+              {tf("Còn {left}", { left: money(r.credit.remaining) })}</small>}</p>
         </div>
       ))}
       {capped.length > 0 && <div className="us-wins"><h4>{tr("Hạn mức chi tiêu của bạn")}</h4>
