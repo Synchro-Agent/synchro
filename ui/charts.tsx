@@ -55,6 +55,13 @@ function useWidth() {
   return [ref, w] as const;
 }
 
+/** Khối ```chart: vẽ biểu đồ, hoặc báo lý do và hiện nguyên chữ model viết (raw) khi JSON không dùng được. */
+export function ChartBlock({ src, raw }: { src: string; raw: React.ReactNode }) {
+  const spec = parseChart(src);
+  if (typeof spec !== "string") return <ChartView spec={spec} />;
+  return <><div className="viz-note">{tr("Không vẽ được biểu đồ")}: {spec}</div>{raw}</>;
+}
+
 type Tip = { x: number; y: number; title: string; rows: { i: number; name: string; v: number | null }[] } | null;
 
 export function ChartView({ spec }: { spec: ChartSpec }) {

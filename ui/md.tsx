@@ -6,7 +6,6 @@ import { unredact, filepathOf, autoMerge, hasHidden, splitMeta, parsePackages, c
 import * as I from "./icons";
 import { locale, tr, trc, useLangReady } from "./i18n";
 import { codeWraps, imageKind, inlineText, keepWhole, parseInline, parseMarkdown, streamSafe, type Align, type Block, type Inl, type Top } from "../shared/mdparse";
-import { ChartView, parseChart } from "./charts";
 import { lazyView } from "./lazy";
 import { AskCard } from "./askcard";
 import { CiteText, hasCite } from "./cites";
@@ -29,6 +28,9 @@ const words = (p: string, w?: boolean) => (w ? p.split(/(\s+)/).map((x, k) => (/
 // + thân, bảng md-table-host, checklist task-list-item). Chỉ khung Levitate bật cờ này; chat của Synchro giữ cấu trúc riêng.
 const MdHostCtx = createContext(false);
 export const MdHost = MdHostCtx.Provider;
+// Khung chờ cao gần bằng biểu đồ thật, để đoạn chat cũ có biểu đồ không xô lệch lúc phần vẽ tải về.
+const ChartBlock = lazyView(() => import("./charts").then((m) => m.ChartBlock), () => <div className="viz-wait"
+  style={{ minHeight: 320 }}><Spinner className="art-spin sm" />{tr("Đang vẽ biểu đồ…")}</div>);
 const MathView = lazyView(() => import("./mathview").then((m) => m.MathView), null);
 function MdImage({ src, alt }: { src: string; alt: string }) {
   const [bad, setBad] = useState(false);
@@ -292,11 +294,13 @@ function MermaidCard({ code }: { code: string }) {
 function Visual({ lang, code, closed, say }: { lang: string; code: string; closed: boolean; say: (m: string) => void }) {
   const [h, setH] = useState(120);
   const [err, setErr] = useState("");
+  // Khối đang viết: tải sẵn phần vẽ để biểu đồ hiện ngay khi viết xong.
+  const drawing = lang === "chart" && !closed;
+  useEffect(() => { if (drawing) ChartBlock.preload(); }, [drawing]);
   if (!closed) return <div className="viz-wait"><Spinner className="art-spin sm" />{tr(lang === "chart"
     ? "Đang vẽ biểu đồ…" : lang === "mermaid" || lang === "d2" ? "Đang vẽ sơ đồ…" : "Đang tạo hình minh họa…")}</div>;
   if (lang === "chart") {
-    const spec = parseChart(code);
-    return typeof spec === "string" ? <><div className="viz-note">{tr("Không vẽ được biểu đồ")}: {spec}</div><Code lang="json" code={code} say={say} idx={0} /></> : <ChartView spec={spec} />;
+    return <ChartBlock src={code} raw={<Code lang="json" code={code} say={say} idx={0} />} />;
   }
   if (lang === "mermaid") return <MermaidCard code={code} />;
   if (lang === "d2") return <div className="viz-card"><D2Svg code={code} /></div>;
