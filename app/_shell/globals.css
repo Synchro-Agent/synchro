@@ -977,7 +977,7 @@ html body .cv-card,html[data-theme=dark] body .cv-card{background:var(--gl-fill)
 /* .ai-msg để overflow-wrap:anywhere cho đoạn văn; anywhere làm giảm min-content nên bảng tự ép cột tới mức vỡ từng ký tự và không bao giờ cuộn ngang. Trong bảng dùng break-word: giữ nguyên độ rộng tối thiểu của từ, bảng rộng thì khung .md-tbl cuộn. */
 .md-tbl th,.md-tbl td,.md-tbl a[href]{overflow-wrap:break-word}
 /* Ô đầu là tên tệp / mã ngắn không khoảng trắng (keepWhole trong mdparse.ts): không ngắt "hoa-" / "don.png". */
-.md-tbl td.md-nw{white-space:nowrap}
+.md-tbl .md-nw{white-space:nowrap}
 .md-tbl th{background:var(--hover);font-weight:var(--fw-strong)}
 /* Điện thoại: bảng rộng bằng khung, ô bớt đệm, để chữ ngắn không gãy dòng khi bên cạnh còn trống. */
 @media (max-width:640px){.md-tbl table{min-width:100%}.md-tbl th,.md-tbl td{padding:6px 10px;text-wrap:balance}}
