@@ -62,7 +62,9 @@ test("dự án iOS: xanh, làm hỏng một chỗ thì báo đúng một lỗi �
     assert.deepEqual(errors.map((p) => [p.file, p.line]), [[view, line]], JSON.stringify(b.problems));
     assert.match(errors[0].message, /has no member 'm'/);
     const col = errors[0].col!;
-    assert.equal(good.split("\n")[line - 1].slice(col - 1, col), "n", "cột chỉ đúng chữ bị sai");
+    // Trình biên dịch đếm cột theo byte UTF-8, không theo chữ: dòng này có tiếng Việt đứng trước chỗ sai.
+    const at = Buffer.from(good.split("\n")[line - 1]).subarray(col - 1, col).toString();
+    assert.equal(at, "n", "cột chỉ đúng chữ bị sai");
     fs.writeFileSync(view, good);
     assert.equal((await r.go("build", ask)).state, "ok");
   } finally {

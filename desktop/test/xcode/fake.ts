@@ -16,6 +16,7 @@ const XCODEBUILD = `${HEAD}
 case "$*" in
   -version) cat "$S/version"; exit "$(cat "$S/version-code")";;
   -checkFirstLaunchStatus) exit "$(cat "$S/first")";;
+  -list*-derivedDataPath*) echo "xcodebuild: error: The flag -scheme is required" >&2; exit 64;;
   -list*) cat "${FIX}/list.json"; exit 0;;
   -showdestinations*) cat "$S/dests"; exit 0;;
   -showBuildSettings*) cat "$S/settings"; exit 0;;

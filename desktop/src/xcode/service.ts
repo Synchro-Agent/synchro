@@ -158,8 +158,8 @@ export class Xcode {
     const c = this.lists.get(p.path);
     if (c && c.stamp === stamp) return c.v;
     const w = where(p);
-    const r = await this.tool("xcodebuild", ["-list", "-json", ...w.args, "-derivedDataPath", this.dd(p)],
-      { cwd: w.cwd, timeout: 180_000 });
+    // -list không nhận -derivedDataPath (chỉ dùng được khi đã có -scheme).
+    const r = await this.tool("xcodebuild", ["-list", "-json", ...w.args], { cwd: w.cwd, timeout: 180_000 });
     const v = parseList(r);
     if (!v) throw new Error(`Xcode không đọc được dự án: ${reason(r) || "không rõ lý do"}`);
     if (!v.schemes.length) throw new Error("Dự án chưa có scheme nào. Mở bằng Xcode một lần để Xcode tạo scheme.");
