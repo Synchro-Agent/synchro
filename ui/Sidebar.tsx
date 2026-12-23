@@ -14,7 +14,7 @@ import { Pager, usePage } from "./pager";
 import { lazyView } from "./lazy";
 import { usePref, type Project } from "./store";
 import type { SpeechTool } from "../shared/speech/data";
-import { usePlan as useSpeechPlan } from "./speech/client";
+import { usePlan as useSpeechPlan } from "./speech/plan";
 import { allTags, cleanTags, hasTag, tagKey } from "./chattags";
 import { TagFilter, TagPicker } from "./tagsui";
 import { ChatListSkeleton } from "./skeleton";
