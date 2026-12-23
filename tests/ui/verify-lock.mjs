@@ -40,7 +40,7 @@ const shut = async (t) => {
   await t.until(`!document.querySelector("[role=alertdialog]")`);
 };
 const toast = (t, x) => t.until(`document.body.innerText.includes(${JSON.stringify(x)})`, 5000);
-const chips = (t) => t.ev(`document.querySelectorAll(".composer .attach, .att-strip .attach").length`);
+const chips = (t) => t.ev(`document.querySelectorAll(".composer .ft").length`);
 const fileEvent = (type, make) => `(() => { const d = new DataTransfer();
   d.items.add(new File(["x"], "${type}.txt", { type: "text/plain" }));
   (${type === "paste" ? `document.querySelector("textarea")` : "window"}).dispatchEvent(${make}); return 1; })()`;
@@ -152,10 +152,10 @@ await part("5. Thành viên dùng đủ tính năng, máy chủ chưa có khóa 
   ok(await t.until(`document.body.innerText.includes("Chưa kết nối ElevenLabs")`), "mở thẳng #v=speech cũng vậy");
   await t.load();
   await WAYS["dán"](t);
-  ok(await t.until(`document.querySelectorAll(".composer .attach, .att-strip .attach").length === 1`), "dán tệp như thường");
+  ok(await t.until(`document.querySelectorAll(".composer .ft").length === 1`), "dán tệp như thường");
   await sleep(200);
   await WAYS["kéo thả"](t);
-  ok(await toast(t, "Đã thêm 1 tệp") && await t.until(`document.querySelectorAll(".composer .attach").length === 2`),
+  ok(await toast(t, "Đã thêm 1 tệp") && await t.until(`document.querySelectorAll(".composer .ft").length === 2`),
     "kéo thả như thường", await chips(t));
   await t.shot("5-dinh-kem");
 });

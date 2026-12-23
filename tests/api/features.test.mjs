@@ -97,7 +97,7 @@ if (lib) {
 } else console.log("  (danh mục giả lập không có thư viện chưa cài: bỏ qua)");
 
 console.log("4. Trạng thái Speech trả về cho giao diện");
-ok(typeof (await a("GET", "/api/auth/me")).j.speechReady === "boolean", "giao diện biết máy chủ có khóa ElevenLabs hay chưa (ẩn Speech khỏi thành viên khi chưa có)");
+ok(typeof (await a("GET", "/api/auth/me")).j.speechReady === "boolean", "máy khách biết máy chủ có khóa ElevenLabs hay chưa");
 
 db.close();
 console.log(`\n${pass} đạt, ${fail} lỗi`);
