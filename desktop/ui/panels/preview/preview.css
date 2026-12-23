@@ -1,7 +1,17 @@
 /* Khung Xem trước: thanh địa chỉ, chỗ trống cho trang web (view riêng nằm đè lên), lỗi console. Nút, ô nhập, thẻ dùng
    chung với khung Xcode. */
 .pv-nav{gap:2px}
-.pv-nav .dv-in{margin:0 5px}
+.pv-nav .pv-in{margin:0 5px}
+.pv-foot{flex:none;display:flex;flex-direction:column;gap:7px;padding:9px 12px;border-top:.5px solid var(--border)}
+.pv-foot[hidden]{display:none}
+.pv-in{min-width:0;height:28px;padding:0 10px;font:inherit;font-size:var(--fs-2);color:var(--text);
+  background:var(--card);border:.5px solid var(--border);border-radius:var(--r-2);outline:0}
+textarea.pv-in{height:auto;padding:7px 10px;resize:none;line-height:1.5}
+.pv-in:focus{border-color:var(--text-2)}
+.pv-in::placeholder{color:var(--text-3)}
+.pv-ask{align-items:stretch}
+.pv-col{display:flex;flex-direction:column;gap:6px}
+.pv-col .btn{justify-content:center}
 .pv-stage{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
 .pv-fit{flex:1;min-height:0;display:grid;place-items:center;padding:12px;container-type:size}
 .pv-pic{display:block;width:min(100cqw,100cqh * var(--ratio,1));height:auto;cursor:crosshair;touch-action:none;

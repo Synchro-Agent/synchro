@@ -13,10 +13,10 @@ const bar = h("div", { class: "xc-bar" });
 const note = h("p", { class: "pv-note", role: "status" });
 const stage = h("div", { class: "pv-stage" });
 const errs = h("div", { class: "pv-errs" });
-const foot = h("div", { class: "dv-foot" });
-const url = h("input", { class: "dv-in grow", type: "text", maxlength: "4000", autocomplete: "off",
+const foot = h("div", { class: "pv-foot" });
+const url = h("input", { class: "pv-in grow", type: "text", maxlength: "4000", autocomplete: "off",
   spellcheck: "false", placeholder: "localhost:3000", "aria-label": t("Địa chỉ trang") });
-const ask = h("textarea", { class: "dv-in grow", rows: "2", maxlength: "4000", placeholder: t("Cần sửa gì ở đây?"),
+const ask = h("textarea", { class: "pv-in grow", rows: "2", maxlength: "4000", placeholder: t("Cần sửa gì ở đây?"),
   "aria-label": t("Cần sửa gì ở đây?") });
 const cv = h("canvas", { class: "pv-pic", role: "img" });
 const g = cv.getContext("2d")!;
@@ -187,8 +187,8 @@ function drawRest() {
     h("ul", { class: "xc-list" }, ...v!.errors.map((l) => h("li", {}, h("div", { class: "xc-msg" }, l.text),
       l.at ? h("div", { class: "xc-at" }, l.at) : null))));
   }
-  mount(foot, pic ? h("div", { class: "xc-line dv-note" }, ask,
-    h("div", { class: "dv-col" }, btn(t("Gửi"), "dark", () => void share(), { off: busy }))) : null);
+  mount(foot, pic ? h("div", { class: "xc-line pv-ask" }, ask,
+    h("div", { class: "pv-col" }, btn(t("Gửi"), "dark", () => void share(), { off: busy }))) : null);
   foot.hidden = !pic;
 }
 let sent = "";
