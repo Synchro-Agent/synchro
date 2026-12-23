@@ -366,7 +366,7 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
       <div className="row">
         <div><div className="t">Require a verified email</div><div className="d">
           New accounts that sign up with a password must confirm their email before using uploads, connectors,
-          Autopilot, voice and Synchro Code. Chat always works. Turn this off if email is failing. Accounts from before
+          voice and Levitate. Chat always works. Turn this off if email is failing. Accounts from before
           this setting aren&apos;t affected.
         </div></div>
         <Toggle on={d.settings.verifyGate !== false} label="Require a verified email" set={(v) => act(() => call("PATCH", "/api/admin/settings", { verifyGate: v }), "Saved")} />
