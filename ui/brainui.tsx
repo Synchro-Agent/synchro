@@ -302,7 +302,7 @@ export function BrainGraph({ data, gs, onOpen, focus, height = 420, active, cuto
       const near1 = !!hv && on;
       const la = near1 ? 1 : Math.max(0, Math.min(1, (k - thr) / 0.35)) * (on ? 1 : 1 - 0.8 * t0);
       if (la > 0.02 && !mini) {
-        const fs = 11 + (nd.kind === "hub" ? 2 : 0), shownT = noteLabel(nd.title), label = shownT.length > 40 ? `${shownT.slice(0, 39)}…` : shownT;
+        const fs = 10 + (nd.kind === "hub" ? 2 : 0), shownT = noteLabel(nd.title), label = shownT.length > 40 ? `${shownT.slice(0, 39)}…` : shownT;
         ctx.font = `${nd.id === hv ? C.fwOn : C.fw} ${fs}px ${C.font || "system-ui"}`;
         ctx.textAlign = "center"; ctx.textBaseline = "top";
         ctx.globalAlpha = la; ctx.fillStyle = C["--bn-text"];
