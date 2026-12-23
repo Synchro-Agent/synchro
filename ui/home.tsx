@@ -555,6 +555,10 @@ const metaNotice = (m: Partial<RunMeta>): Msg["notice"] => {
   return text || m.gap ? { ...(text ? { text } : {}), ...(m.gap ? { gap: m.gap } : {}) } : undefined;
 };
 
+/** Dòng dưới câu trả lời nói model `was` không còn chạy được (không phải lúc đó hết hạn mức, bận hay lỗi). */
+const saysGone = (line: string | undefined, was: string) => !!line?.startsWith(`${was} `)
+  && /^(không còn|không có trong|hiện không chạy|cần bản)/.test(line.slice(was.length + 1));
+
 function PlanNote({ pv }: { pv: ProviderInfo }) {
   const p = pv.plan!;
   const at = (t: number) => resetClock(t, getLang());
@@ -1690,9 +1694,14 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     if (!moved || busy) return;
     const msgs = viewRef.current === "chat" ? curChat()?.msgs ?? [] : [];
     const last = [...msgs].reverse().find((m) => m.role === "ai");
-    if (!last?.notice?.text?.startsWith(`${moved.was} `)) say(moved.text);
+    if (![last?.notice?.text, ...told.current.lines].some((l) => saysGone(l, moved.was))) {
+      say(moved.text);
+      told.current.was.push(moved.was);
+    }
     setMoved(null);
   }, [moved, busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Đã báo nổi rồi thì thôi: tên các model đã báo gỡ, các dòng dưới câu trả lời đã nói ở nơi khác (doneAway).
+  const told = useRef({ was: [] as string[], lines: [] as string[] });
   useEffect(() => {
     const need = VIEW_NEEDS[view];
     if (me && need && !me.perms.features[need]) setView("new");
@@ -2421,6 +2430,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const t0 = c.msgs[c.msgs.length - 1].time ?? Date.now();
     const set = (f: (m: Msg) => Msg) => patch(c.id, (ms) =>
       (ms.length && ms[ms.length - 1].run === rid ? [...ms.slice(0, -1), f(ms[ms.length - 1])] : ms));
+    if (told.current.was.some((w) => saysGone(note, w))) return say(what);
+    if (note) told.current.lines.push(note);
     const gen = ++genSeq.current;
     gens.current.set(c.id, gen);
     newRun(c.id, rid, gen);

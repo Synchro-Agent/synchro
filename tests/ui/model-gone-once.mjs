@@ -21,6 +21,7 @@ const PICK = "Claude Cũ không còn dùng được nên Synchro đã chuyển s
 const list = (...ms) => ({ ...S.models, default: `anthropic/${ms[0][0]}`,
   providers: [{ ...S.models.providers[0], models: ms.map(([id, name]) => ({ key: `anthropic/${id}`, id, name })) }] });
 const NEWCHAT = 'document.querySelector(".side-brand")', PICKER = 'document.querySelector(".model-btn")';
+const GONE = { "anthropic/cu": { to: "anthropic/moi", name: "Claude Cũ", why: "gone" } };
 const OLD = ["cu", "Claude Cũ"], NEW = ["moi", "Claude Mới"];
 /** Ghi lại mọi thông báo nổi đã hiện, kể cả cái đã tắt hay bị cái sau thay. */
 const spy = (t) => t.ev(`(() => { window.__said = []; const see = () => {
@@ -57,7 +58,32 @@ try {
   const both = `window.__said.some((x) => x.includes("đã trả lời xong") && x.includes(${JSON.stringify(LINE)}))`;
   ok(await t.until(both, 8000), "ở chỗ khác: thông báo nổi nói đã xong và đã đổi model", await said(t));
   ok(!(await lines(t)).length, "ở chỗ khác: trang đang mở không có dòng đó", await lines(t));
+  S.models = { ...list(NEW), replaced: GONE };
+  await t.click(PICKER);
+  await t.until(`(${PICKER})?.innerText.includes("Claude Mới")`);
+  await sleep(600);
+  ok(!(await said(t)).some((x) => x.includes(PICK)), "sau đó danh sách model mới về: không báo lần hai", await said(t));
   await d.close();
+
+  // Hết hạn mức không phải là bị gỡ: đã nói chuyện đó thì lúc model bị gỡ thật vẫn phải báo.
+  const FULL = "Claude Cũ đã hết hạn mức, nên Synchro đã trả lời bằng Claude Mới.";
+  S.models = list(OLD, NEW);
+  const d3 = await H.device(), q = await d3.tab();
+  await q.load();
+  await spy(q);
+  const k = S.runs.length;
+  await q.send("Câu hạn mức");
+  r = await next(k);
+  await q.click(NEWCHAT);
+  await sleep(300);
+  r.write("Trả lời.");
+  r.done({ switched: FULL, notice: FULL });
+  await q.until(`window.__said.some((x) => x.includes("đã hết hạn mức"))`, 8000);
+  S.models = { ...list(NEW), replaced: GONE };
+  await q.click(PICKER);
+  ok(await q.until(`window.__said.some((x) => x.includes(${JSON.stringify(PICK)}))`, 8000),
+    "trước đó chỉ hết hạn mức: model bị gỡ thật vẫn được báo", await said(q));
+  await d3.close();
 
   // Danh sách model về giữa lượt, trước khi dòng dưới câu trả lời hiện.
   for (const away of [false, true]) {
@@ -68,13 +94,18 @@ try {
     const n = S.runs.length;
     await u.send("Câu ba");
     r = await next(n);
-    S.models = { ...list(NEW), replaced: { "anthropic/cu": { to: "anthropic/moi", name: "Claude Cũ", why: "gone" } } };
+    S.models = { ...list(NEW), replaced: GONE };
     if (away) { await u.click(NEWCHAT); await sleep(300); }
     // Mở bộ chọn model: trang đọc lại danh sách.
     await u.click(PICKER);
     const has = `window.__said.some((x) => x.includes(${JSON.stringify(PICK)}))`;
     if (away) {
       ok(await u.until(has, 8000), "model đã chọn bị thay lúc ở chỗ khác: thông báo nổi", await said(u));
+      r.write("Trả lời ba.");
+      r.done({ switched: LINE, notice: LINE });
+      const end = await u.until(`window.__said.some((x) => x.includes("đã trả lời xong"))`, 8000);
+      ok(end && !(await said(u)).some((x) => x.includes("không còn được hãng cung cấp")),
+        "rồi lượt đó xong: chỉ báo đã trả lời xong, không nói lại chuyện model", await said(u));
     } else {
       await sleep(1000);
       r.write("Trả lời ba.");
