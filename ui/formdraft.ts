@@ -6,11 +6,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { userScope } from "./userscope";
 
 const pre = (uid: string) => `u:${uid}:fd:`;
+// Bản nháp trình duyệt không chịu giữ (quá dài, hết chỗ, bị chặn): còn trong bộ nhớ của trang tới khi tải lại.
+const mem = new Map<string, string>();
 
 /** Bản nháp đã giữ của một ô, hoặc null. */
 export function readDraft<T>(name: string): T | null {
+  const k = pre(userScope()) + name;
   try {
-    const s = sessionStorage.getItem(pre(userScope()) + name);
+    const s = mem.get(k) ?? sessionStorage.getItem(k);
     return s === null ? null : (JSON.parse(s) as T);
   } catch { return null; /* bộ nhớ bị chặn hoặc chữ hỏng: coi như không có nháp */ }
 }
@@ -19,13 +22,17 @@ export function readDraft<T>(name: string): T | null {
 export function keepDraft(name: string, v: unknown) {
   const uid = userScope();
   if (uid === "anon") return;
+  const k = pre(uid) + name, s = v === null || v === undefined ? null : JSON.stringify(v);
+  mem.delete(k);
   try {
-    if (v === null || v === undefined) sessionStorage.removeItem(pre(uid) + name);
-    else sessionStorage.setItem(pre(uid) + name, JSON.stringify(v));
-  } catch (e) { console.warn("[draft] trình duyệt không cho giữ bản nháp", e); }
+    if (s === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, s);
+  } catch (e) {
+    if (s !== null) mem.set(k, s);
+    console.warn("[draft] trình duyệt không cho giữ bản nháp", e);
+  }
 }
 
-/** Tên các bản nháp của tài khoản có tiền tố này. Bộ nhớ bị chặn: cũng không có bản nháp nào được giữ. */
+/** Tên các bản nháp của tài khoản có tiền tố này. Bộ nhớ bị chặn: không có bản nháp nào từ lần mở trước. */
 export function draftNames(prefix = "", uid = userScope()): string[] {
   try {
     const keys = Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i) ?? "");
@@ -36,6 +43,7 @@ export function draftNames(prefix = "", uid = userScope()): string[] {
 /** Đăng xuất: bỏ mọi bản nháp của tài khoản đó, người dùng máy kế tiếp không thấy. */
 export function dropDrafts(uid: string) {
   for (const n of draftNames("", uid)) sessionStorage.removeItem(pre(uid) + n);
+  for (const k of [...mem.keys()]) if (k.startsWith(pre(uid))) mem.delete(k);
 }
 
 /** Chữ hiện trong ô khi bản đã lưu đổi (vừa lưu, tải về, nơi khác sửa): chỉ theo bản mới nếu người dùng chưa sửa gì. */
