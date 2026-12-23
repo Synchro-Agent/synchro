@@ -1158,7 +1158,7 @@ html body .sy-settings .s-item{padding:0;height:44px}
 .sy-sbody-h{padding:0 12px 0 16px}
 .sy-sbody-h h2{font-size:var(--fs-5)}
 .sy-settings .s-body .row>.field{width:100%}
-.sy-settings .s-body .row>:is(.group,.pl-seg)>button{padding:0 8px!important}
+.sy-settings .s-body .row>:is(.group,.pl-seg)>button{padding:0 var(--seg-x,8px)!important}
 }
 .sy-mh h2{margin:0;font:var(--fw-title) var(--fs-4)/22px var(--font-sans)}
 .sy-fieldrow label{margin:0 0 2px;font-size:var(--fs-chat);font-weight:var(--fw-strong)}
@@ -1176,6 +1176,10 @@ html body :is(.pj-gcard,.art-tile,.sp-vcard,.cn-card,.tk-job)[data-bk=on]{box-sh
 .cm-back{display:none}
 html body .cm-find input{border:0;background:transparent;box-shadow:none;padding:0}
 @media (max-width:640px){
+/* Nhóm nút ở điện thoại: bốn mục vừa một hàng ở 390px; máy hẹp hơn thì cuộn ngang trong khung, không tràn ra ngoài. */
+.sy-settings .s-body{--seg-x:6px}
+.sy-settings .s-body .row>:is(.group,.pl-seg)>button{font-size:var(--fs-label)}
+.sy-settings .s-body :is(.group,.pl-seg){max-width:100%;overflow-x:auto;scrollbar-width:none}
 .cm-back{display:flex}
 }
 html body textarea.field:not(.auth-root *),html body .sy-settings textarea.field{border-radius:var(--r-card)}
