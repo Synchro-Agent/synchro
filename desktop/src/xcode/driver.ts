@@ -116,6 +116,8 @@ export class Driver {
   private seq = 0;
   private ping: NodeJS.Timeout | null = null;
   private log = "";
+  /** Thư mục của các xcodebuild chưa thoát hẳn. */
+  private runs = new Set<string>();
   constructor(private kit: DriverKit, readonly udid: string, private changed: (s: DriverState) => void) {}
 
   private set(s: DriverState) {
@@ -158,8 +160,13 @@ export class Driver {
     const port = await freePort();
     const token = crypto.randomBytes(24).toString("hex");
     const x = this.kit.d.xcode();
-    const res = path.join(this.kit.d.cache, `driver-run-${this.udid}`);
-    await fs.promises.rm(res, { recursive: true, force: true });
+    // Mỗi lần chạy một thư mục riêng: xcodebuild cũ còn đang thoát thì chỉ dọn thư mục của chính nó.
+    const mine = `driver-run-${this.udid}`;
+    for (const n of await fs.promises.readdir(this.kit.d.cache).catch(none))
+      if (n.startsWith(mine) && !this.runs.has(n))
+        await fs.promises.rm(path.join(this.kit.d.cache, n), { recursive: true, force: true });
+    const name = `${mine}-${crypto.randomBytes(4).toString("hex")}`;
+    const res = path.join(this.kit.d.cache, name);
     this.log = "";
     // xcodebuild chỉ chuyển cho gói những biến có tiền tố TEST_RUNNER_. Không nhân bản máy: chạy đúng máy đang xem.
     const c = spawn(path.join(x.dev, "usr/bin/xcodebuild"), ["test-without-building", "-xctestrun", run,
@@ -169,14 +176,16 @@ export class Driver {
         TEST_RUNNER_SYNCHRO_SIM_TOKEN: token },
       stdio: ["ignore", "pipe", "pipe"] });
     this.child = c;
+    this.runs.add(name);
     const note = (b: Buffer) => { this.log = (this.log + String(b)).slice(-8000); };
     c.stdout.on("data", note);
     c.stderr.on("data", note);
     let gone = false;
-    c.on("error", (e) => { gone = true; note(Buffer.from(`error: ${e.message}\n`)); });
+    c.on("error", (e) => { gone = true; this.runs.delete(name); note(Buffer.from(`error: ${e.message}\n`)); });
     c.on("exit", () => {
       gone = true;
       if (this.child === c) this.drop();
+      this.runs.delete(name);
       fs.promises.rm(res, { recursive: true, force: true })
         .catch((e: Error) => console.warn("[sim] dọn kết quả của trình điều khiển:", e.message));
     });

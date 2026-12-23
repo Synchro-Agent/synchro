@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { parsePhones } from "../../src/xcode/device";
+import { Driver, DriverKit } from "../../src/xcode/driver";
 import { run } from "../../src/xcode/run";
 import { Xcode } from "../../src/xcode/service";
 import { jpegSize, nextOrient, parseApps, Sims, toNative } from "../../src/xcode/sim";
@@ -133,6 +134,30 @@ test("chạm, vuốt, gõ: dựng gói một lần, đúng tọa độ khi máy 
     const kit = fs.readdirSync(r.cache).find((n) => n.startsWith("driver-27C47-"))!;
     assert.deepEqual(fs.readdirSync(path.join(r.cache, kit)).sort(), [".ok", "Build"], "không giữ mã nguồn và bộ đệm");
   } finally {
+    await r.close();
+  }
+});
+
+test("mở lại khi xcodebuild cũ còn đang thoát: mỗi lần chạy một thư mục, không xóa của nhau", async () => {
+  const r = await rig();
+  const d = new Driver(new DriverKit({ run, env: () => r.t.core.env(), xcode: () => r.x.now(), cache: r.cache,
+    source: SOURCE }), ID, () => {});
+  const runs = () => fs.readdirSync(r.cache).filter((n) => n.startsWith("driver-run-"));
+  try {
+    fs.mkdirSync(path.join(r.cache, `driver-run-${ID}-cu`), { recursive: true });
+    r.f.set("linger", "700");
+    await d.ready();
+    assert.equal(runs().length, 1, "bản sót của lần mở app trước được dọn");
+    d.drop();
+    await d.ready();
+    assert.equal(runs().length, 2, "bản cũ chưa thoát hẳn");
+    const end = Date.now() + 10_000;
+    while (runs().length > 1 && Date.now() < end) await new Promise((f) => setTimeout(f, 30));
+    assert.deepEqual(runs().map((n) => fs.readdirSync(path.join(r.cache, n))), [["run.xcresult"]]);
+    assert.equal(d.state, "ready");
+    await d.call({ op: "tap", x: 1, y: 1 });
+  } finally {
+    d.drop();
     await r.close();
   }
 });

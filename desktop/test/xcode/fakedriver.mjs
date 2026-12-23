@@ -9,7 +9,7 @@ const read = (n) => (fs.existsSync(file(n)) ? fs.readFileSync(file(n), "utf8") :
 const srv = net.createServer((s) => {
   let buf = "";
   let ok = false;
-  s.on("error", () => process.exit(0));
+  s.on("error", () => { if (!read("linger")) process.exit(0); });
   s.on("data", (d) => {
     buf += d;
     for (let i = buf.indexOf("\n"); i >= 0; i = buf.indexOf("\n")) {
@@ -32,4 +32,8 @@ const srv = net.createServer((s) => {
   });
 });
 srv.listen(Number(process.env.TEST_RUNNER_SYNCHRO_SIM_PORT), "127.0.0.1");
-process.on("SIGINT", () => process.exit(0));
+// "linger": xcodebuild thật cần một lúc mới thoát sau khi bị ngắt.
+process.on("SIGINT", () => {
+  srv.close();
+  setTimeout(() => process.exit(0), Number(read("linger")) || 0);
+});

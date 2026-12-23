@@ -25,6 +25,7 @@ case "$*" in
     [ -s "$S/kit" ] && cat "$S/kit" && exit 65
     mkdir -p "$D/Build/Products"; echo x > "$D/Build/Products/Driver.xctestrun"; exit 0;;
   test-without-building*) [ -s "$S/nodriver" ] && cat "$S/nodriver" && exit 65
+    while [ $# -gt 0 ]; do [ "$1" = -resultBundlePath ] && mkdir -p "$2"; shift; done
     exec "${process.execPath}" "${ROOT}/test/xcode/fakedriver.mjs" "$S";;
 esac
 while [ $# -gt 0 ]; do [ "$1" = -resultBundlePath ] && R="$2"; shift; done
