@@ -246,11 +246,10 @@ export const OMNI_CHECKS = [
     await tab.until(`!!${MENU}`, 5000);
     const menu = await tab.ev(MENU_STATE);
     await shot(tab, "omni-link-menu");
-    // /code nói việc web làm thật (hiện trong cây tệp, tải về); replica mở trình quản lý tệp và ứng dụng của máy.
+    // Cùng chữ của Prism ở hai bên; /code báo việc web đã làm (hiện trong cây tệp, tải về) sau khi bấm.
     const says = await tab.ev(`['reveal-folder', 'open-external'].map((a) =>
       ${MENU}.querySelector('[data-omni-action="' + a + '"]')?.textContent.trim())`);
-    const words = tab.side === "code" ? [["Hiện trong cây tệp", "Tải tệp về"]]
-      : [["Reveal in Folder", "Open in Default App"], ["Hiện trong thư mục", "Mở bằng ứng dụng mặc định"]];
+    const words = [["Reveal in Folder", "Open in Default App"], ["Hiện trong thư mục", "Mở bằng ứng dụng mặc định"]];
     const named = words.some((w) => J(w) === J(says));
     await tab.key("ArrowDown", "ArrowDown", 40);
     const down = await tab.ev(`${MENU_STATE}?.active`);
@@ -262,14 +261,14 @@ export const OMNI_CHECKS = [
     await press(tab, ed[0], ed[1], { button: "right" }); await sleep(400);
     const own = await tab.ev(`!${MENU}`);
     await tab.key(...ESC);
-    // /code: "Hiện trong cây tệp" đưa tệp ra trước trong cây thư mục của khung Tệp. Trên replica mục này mở trình quản
+    // /code: "Hiện trong thư mục" đưa tệp ra trước trong cây thư mục của khung Tệp. Trên replica mục này mở trình quản
     // lý tệp của máy thật nên không bấm.
     let tree = null;
     if (tab.side === "code") {
       const again = await tokenAt(tab, "trang/index.html");
       await press(tab, again[0], again[1], { button: "right" });
       await tab.until(`!!${MENU}`, 5000);
-      await clickOn(tab, `${MENU}.querySelector('[data-omni-action="reveal-folder"]')`, "Hiện trong cây tệp");
+      await clickOn(tab, `${MENU}.querySelector('[data-omni-action="reveal-folder"]')`, "Hiện trong thư mục");
       tree = await tab.until(`document.querySelector('.fp-row[aria-current="true"]')?.title`, 15000);
       await sleep(900);
       await shot(tab, "omni-reveal-in-tree", { narrow: true });
@@ -371,26 +370,20 @@ export const OMNI_CHECKS = [
       const han = await tab.ev(`(${SIDE}.match(/[\\u4e00-\\u9fff]/g) || []).length`);
       const errors = tab.errors.length;
       const settings = await tab.ev(`${SIDE}.includes('设置')`);
-      // /code: chọn tiếng Trung trong Prism thì Synchro sang bản tiếng Anh, là chữ mà từ điển của Prism tra.
-      const uiNow = () => tab.ev(`JSON.parse(localStorage.getItem('p:uilang') ?? '"vi"')`);
+      // /code: chọn tiếng Trung trong Prism thì trang đang mở sang bản tiếng Anh, là chữ mà từ điển của Prism tra; lựa
+      // chọn ngôn ngữ đã lưu của Synchro không bị ghi.
+      const uiNow = () => tab.ev(`[document.documentElement.lang,
+        JSON.parse(localStorage.getItem('p:uilang') ?? '"vi"')].join()`);
       const ui = tab.side === "code" ? await uiNow() : "";
       await shot(tab, "host-i18n-zh", { narrow: true });
       await setPrism(tab, "hostLocalization", "off");
-      let follow = true;
-      if (tab.side === "code") {
-        // Đổi Synchro về tiếng Việt ở nơi khác rồi mở lại /code: Prism trở về "auto", tức là theo tiếng Việt.
-        const other = await tab.fresh(`localStorage.setItem('p:uilang', '"vi"')`);
-        follow = Boolean(await other.until(`window.__agPrism?.getState?.().cfg?.language === 'auto'
-          && document.documentElement.getAttribute('data-ag-cs-lang') === 'vi'`, 60000)) && (await uiNow()) === "vi";
-        await tab.closeTab(other);
-        // Chọn tiếng Việt trong Prism ở tab này: Synchro của tab cũng về tiếng Việt.
-        await setPrism(tab, "language", "vi"); await sleep(1500);
-      }
       await setPrism(tab, "language", "auto");
       await sleep(2500);
+      // Prism về "auto" thì trang trở lại đúng ngôn ngữ đã chọn trong Synchro.
+      const follow = tab.side !== "code" || (await uiNow()) === "vi,vi";
       const back = (await tab.ev(PROSE)) === was.prose;
       await setPrism(tab, "hostLocalization", "auto");
-      const moved = tab.side !== "code" || (ui === "en" && whole && settings && follow);
+      const moved = tab.side !== "code" || (ui === "en,vi" && whole && settings && follow);
       return { ok: Boolean(lang && on && attr && prose && back && moved), ui, whole, follow, han, settings, errors,
         same: { lang, on, attr, prose, back } };
     } },
@@ -403,7 +396,7 @@ export const OMNI_NA = [
     + " server/prismdaemon.mjs nên thanh bên luôn là của Levitate, kể cả với tài khoản chưa có phiên nào" },
   { upstream: "omni-client", why: "Mở trình quản lý tệp và ứng dụng của máy: web không mở được. Hai mục menu nối sang"
     + " việc web làm được: hiện tệp trong cây thư mục của khung Tệp, và tải tệp về cho ứng dụng trên máy mở" },
-  { upstream: "host-i18n", why: "từ điển của upstream nhắm chữ tiếng Anh của chủ nhà gốc: Synchro sang bản tiếng Anh"
+  { upstream: "host-i18n", why: "từ điển của upstream nhắm chữ tiếng Anh của chủ nhà gốc: /code hiện bản tiếng Anh"
     + " khi Prism đặt ngôn ngữ khác tiếng Việt, chữ nào của Levitate không có trong từ điển thì giữ tiếng Anh."
     + " Để Tự động thì Prism nhường bản tiếng Anh của Synchro; chỉ dịch khi người dùng chọn Bật" },
   { upstream: "omni-viewer", why: "replica của upstream không có khung bên phải, gốc workspace hay hàm mở thẻ trang"

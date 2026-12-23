@@ -71,7 +71,15 @@ export function trCx(s: string, lang: Lang = cur): string {
 /** Chuỗi không có bản dịch ở cả hai chiều: nội dung (tên người, mô tả từ nhà cung cấp…), đánh dấu data-notr để không lẫn với chữ giao diện. */
 export const untranslated = (s: string) => !!s.trim() && tr(s, "en") === s && tr(s, "vi") === s;
 
-const SKIP = "script,style,textarea,input,code,pre,[data-notr],.ai-msg,.user-msg,.mdx,.title-edit";
+// Phần của Obsidian Prism trên /code: Prism tự dịch theo ngôn ngữ của nó. Bộ dịch trang mà đụng vào thì cùng một chữ
+// thành hai kiểu ("Max" / "Tối đa"). Mốc là chính các dấu Prism đặt lên phần nó vẽ (PRISM_OWNED_* trong
+// vendor/obsidian-prism/vendor/host-i18n/host-i18n-runtime.js).
+const PRISM_OWN = ["#ag-cs-settings-sec", "#ag-prism-pulse-bar", "#ag-prism-periodic-picker-root",
+  "#ag-prism-overlay-portal", "[data-ag-prism-ui]", "[data-ag-cs-ui]", "[data-ag-no-i18n]", "[data-ag-owned]",
+  "[data-ces-part]", "[data-ag-prism-pulse-bar]", "[data-ag-prism-overlay]", "[data-ag-prism-omni-owned]",
+  ".ces-root", ".ces-set", ".ces-inline", ...["ag-cs-", "ag-v2-", "ag-omni-", "ag-ss-", "ag-pp-", "ag-pe-"]
+    .map((p) => `[class^="${p}"],[class*=" ${p}"]`)].join(",");
+const SKIP = `script,style,textarea,input,code,pre,[data-notr],.ai-msg,.user-msg,.mdx,.title-edit,${PRISM_OWN}`;
 const ATTRS = ["placeholder", "title", "aria-label", "data-tip"];
 type Rec = { o: string; t: string };
 const texts = new WeakMap<Text, Rec>();
@@ -119,9 +127,21 @@ function walk(root: Node, lang: Lang) {
   el.querySelectorAll("[placeholder],[title],[aria-label],[data-tip]").forEach((x) => doAttrs(x, lang));
 }
 
+// Trang có phần giao diện chọn ngôn ngữ riêng (/code theo ngôn ngữ của Prism) hiện một ngôn ngữ khác trong lúc nó mở;
+// lựa chọn đã lưu của người dùng (uilang) giữ nguyên.
+let pageLang: Lang | null = null;
+const pageSubs = new Set<() => void>();
+export function setPageLang(l: Lang | null) {
+  if (l === pageLang) return;
+  pageLang = l;
+  pageSubs.forEach((f) => f());
+}
+const onPageLang = (f: () => void) => { pageSubs.add(f); return () => { pageSubs.delete(f); }; };
+
 let titleSrc: string | null = null, titleTr = "";
 export function I18n() {
-  const [lang] = usePref<Lang>("uilang", "vi");
+  const [pref] = usePref<Lang>("uilang", "vi");
+  const lang = useSyncExternalStore(onPageLang, () => pageLang, () => null) ?? pref;
   useEffect(() => {
     const html = document.documentElement;
     html.lang = lang;

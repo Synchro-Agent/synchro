@@ -3,7 +3,7 @@ import { I18n } from "./_shell/i18n";
 import { ChunkGuard } from "./_shell/chunkguard";
 import { langScript } from "../server/langdetect";
 import { HOST_LOCALE_BOOT } from "../ui/codespace/hostlocale";
-import { HOST_WORDS_BOOT } from "../ui/codespace/hostwords";
+import { HOST_PAGE_BOOT } from "../ui/codespace/hostpage";
 import type { Metadata, Viewport } from "next";
 // Unbounded của bộ nhận diện (tự lưu trên máy chủ, đủ dấu tiếng Việt): chỉ cho logo và tiêu đề; chữ thường là Be Vietnam Pro (globals.css).
 import "@fontsource-variable/unbounded/wght.css";
@@ -32,8 +32,8 @@ import "./_shell/features.css";
 
 // sessionStorage bị chặn (chế độ riêng tư chặt) thì chỉ ghi cảnh báo: trang vẫn mở, Prism giao lại khi tab nối.
 // Ngôn ngữ chủ nhà mà Prism đọc (navigator.language) đặt trước mọi script Prism (ui/codespace/hostlocale.ts), và
-// chữ của vài mục Prism nói đúng việc web làm (ui/codespace/hostwords.ts).
-const PRISM_NEW_DOCUMENT = `try{if(/^\\/code(?:\\/|$)/.test(location.pathname)){${HOST_LOCALE_BOOT}${HOST_WORDS_BOOT}`
+// dấu trang đã có bản dịch riêng (ui/codespace/hostpage.ts).
+const PRISM_NEW_DOCUMENT = `try{if(/^\\/code(?:\\/|$)/.test(location.pathname)){${HOST_LOCALE_BOOT}${HOST_PAGE_BOOT}`
   + `var t=sessionStorage.getItem("synPrismTab");`
   + `if(t&&/^[A-Za-z0-9_-]{8,40}$/.test(t)){var d=Array.from(crypto.getRandomValues(new Uint8Array(12)),`
   + `function(b){return(b+256).toString(16).slice(1)}).join("");`
