@@ -4003,7 +4003,7 @@ body{text-wrap-style:pretty}
 [data-theme="dark"] .msg-err-h{color:var(--ds-bad)}
 .msg-err-h b{font-weight:inherit}
 .msg-err p{margin:4px 0 0;overflow-wrap:anywhere}
-.msg-err details{margin-top:6px;font-size:var(--fs-label);color:var(--text-2)}
+.msg-err details,.msg-err .msg-err-n{margin-top:6px;font-size:var(--fs-label);color:var(--text-2)}
 .msg-err summary{cursor:pointer}
 .msg-err code{display:block;margin-top:4px;max-height:140px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:var(--fs-1)}
 .msg-err-a{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}

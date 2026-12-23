@@ -540,7 +540,7 @@ function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m:
 const noticeOf = (d: Record<string, unknown>, text: string): Msg["notice"] => ({
   ...(text ? { text, partial: true } : { failed: true }),
   ...(typeof d.resetsAt === "number" ? { at: d.resetsAt } : {}),
-  ...(d.switchTo && typeof (d.switchTo as { model?: unknown }).model === "string" ? { switchTo: d.switchTo as { model: string; name: string } } : {}),
+  ...(d.switchTo && typeof (d.switchTo as { model?: unknown }).model === "string" ? { switchTo: d.switchTo as NonNullable<Msg["notice"]>["switchTo"] } : {}),
   ...(d.partialWork ? { work: true } : {}),
   ...(Array.isArray(d.tried) ? { tried: d.tried as string[] } : {}),
 });
