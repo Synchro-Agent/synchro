@@ -98,6 +98,8 @@ async function api<T>(method: string, q: string, body?: unknown): Promise<T> {
   if (!r.ok || !j) throw new ApiError(j?.error ?? `HTTP ${r.status}`, r.status, j?.code);
   return j;
 }
+const forgetFolder = (chat: string, dev: string, id: string) =>
+  api("DELETE", `?conv=${chat}&device=${encodeURIComponent(dev)}&id=${encodeURIComponent(id)}`);
 const isDropped = (dev: string, id: string) => dropped.has(`${dev}/${id}`);
 
 async function deviceId(): Promise<string | null> {
@@ -172,11 +174,17 @@ async function withServer(
       return null;
     }
   }));
+  const mine = new Set(local.map((c) => c.id));
+  // Đã ngắt trên máy mà lúc đó máy chủ không trả lời: xóa nốt.
+  await Promise.all(folders.filter((v) => v.device === dev && !mine.has(v.id) && isDropped(dev, v.id))
+    .map((v) => forgetFolder(chat, dev, v.id).catch((e: unknown) => {
+      early = true;
+      console.warn("[folders] xóa thư mục đã ngắt", v.name, e);
+    })));
   if (early) retryLater(chat);
   else retries.delete(chat);
   // Quyền trên máy này đã mất (gỡ trong Cài đặt của app, cài lại app): máy chủ bỏ danh sách tệp, chỉ giữ tên để hiện
   // "cần chọn lại". Thư mục vừa ngắt kết nối đã bị xóa hẳn, không đụng tới.
-  const mine = new Set(local.map((c) => c.id));
   await Promise.all(folders.filter((v) => v.device === dev && !mine.has(v.id) && v.at !== null
     && !isDropped(dev, v.id)).map(async (v) => {
     try {
@@ -289,11 +297,27 @@ export async function disconnectFolder(chat: string, row: FolderRow): Promise<vo
   if (s0) put(chat, visible(s0));
   // Lần đồng bộ đang chạy có thể đã gửi POST / PUT cho thư mục này: chờ nó xong rồi mới xóa, để lệnh xóa là lệnh cuối.
   await settle(chat);
-  // Máy chủ trước, rồi mới gỡ quyền trên máy: gỡ quyền làm hàng thư mục đồng bộ lại ngay, lúc đó máy chủ đã quên.
-  if (isChat(chat) && dev && !localOnly.has(chat)) {
-    await api("DELETE", `?conv=${chat}&device=${encodeURIComponent(dev)}&id=${encodeURIComponent(row.id)}`);
+  try {
+    // Quyền trên máy trước: chính nó cho model đọc và ghi thư mục, nên phải mất ngay cả khi máy chủ không trả lời.
+    // Hàng thư mục đồng bộ lại ngay sau đó không vẽ lại chip vì thư mục đang nằm trong dropped.
+    if (row.kind === "here") await d?.removeFolder(chat, row.id);
+    if (isChat(chat) && dev && !localOnly.has(chat)) {
+      await forgetFolder(chat, dev, row.id).catch((e: unknown) => {
+        if (row.kind !== "here") throw e;
+        // Máy đã thôi cấp quyền, máy chủ còn nhớ tên: lần đồng bộ sau xóa nốt (withServer).
+        console.warn("[folders] máy chủ chưa xóa được thư mục", row.name, e);
+        retryLater(chat);
+      });
+    }
+  } catch (e) {
+    // Chưa ngắt được thì chip phải quay lại để người dùng bấm lần nữa.
+    dropped.delete(`${dev}/${row.id}`);
+    const now = states.get(chat);
+    if (now && !now.rows.some((r) => r.id === row.id && r.device === dev)) {
+      put(chat, { ...now, rows: [...now.rows, { ...row, device: dev }] });
+    }
+    throw e;
   }
-  if (row.kind === "here") await d?.removeFolder(chat, row.id);
   const s = states.get(chat);
   if (s) put(chat, { ...s, rows: s.rows.filter((r) => !(r.id === row.id && r.device === dev)) });
 }
