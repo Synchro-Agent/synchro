@@ -279,6 +279,21 @@ await part("5c", "Hai tin chỉ có tệp: tin tải xong trước tới trướ
   ok(S.runs.length === from + 1, "không tin nào bị gửi lần nữa", S.runs.length - from);
 });
 
+await part("5d", "Nói phải chờ khi đúng model đang chạy chỉ đọc tin lúc xong bước", async (d, t) => {
+  await t.load();
+  await t.send("Câu một");
+  const r = await run(0);
+  r.step("say", "Đang xem");
+  await t.sees("Đang xem");
+  await t.send("Tin thường");
+  ok(await poll(() => r.steers.length === 1) && await t.sees("Sẽ thêm vào việc đang làm"), "model đọc ngay: không nói phải chờ");
+  S.steerLate = true;
+  await t.send("Tin phải chờ");
+  ok(await t.sees("Sẽ đọc khi xong bước này"), "model đọc muộn: nói rõ", await last(t));
+  await t.shot("5d-doc-muon");
+  S.steerLate = false;
+});
+
 await part("6", "Thiết bị thứ hai mở đoạn chat giữa lượt", async (d, t) => {
   await t.load();
   await t.send("Câu hỏi từ máy một");
