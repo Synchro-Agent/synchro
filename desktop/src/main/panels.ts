@@ -29,8 +29,10 @@ export class PanelRegistry {
     return this.specs.get(id);
   }
 
-  list(): PanelSpec[] {
-    return [...this.specs.values()].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+  /** Khung đang có mặt. Khung có điều kiện (Xcode) ẩn khi không hợp đoạn chat, trừ khi nó đang mở (keep). */
+  list(keep: PanelId | null = null): PanelSpec[] {
+    return [...this.specs.values()].filter((p) => p.id === keep || p.when?.() !== false)
+      .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
   }
 
   onChange(f: () => void): () => void {

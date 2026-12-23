@@ -2,7 +2,7 @@
 // tệp, shell) và mcpcu (MCP cục bộ, computer use, ứng dụng). Đổi tệp này phải qua đề xuất hợp đồng.
 import type { BaseWindow, WebContents } from "electron";
 import type { CallEnvelope, DeskImage, DeskPerm, DeskPlugin, DeskToolDef } from "../../shared/desktop/protocol";
-import type { DeskStatus, FolderChip, PanelId, PickedFile } from "../../shared/desktop/webapi";
+import type { ComposeRequest, DeskStatus, FolderChip, PanelId, PickedFile } from "../../shared/desktop/webapi";
 
 export type RiskClass =
   | "fs-read" | "fs-secret" | "fs-write" | "fs-overwrite" | "fs-delete"
@@ -101,7 +101,8 @@ export interface McpcuHandle {
   capture(): Promise<PickedFile | null>;
   shutdown(): Promise<void>;
 }
-export type PanelSpec = { id: PanelId; title: string; icon: string; url: string; order: number };
+// when: khung chỉ có mặt (nút trên thanh công cụ, menu) khi trả true; nơi đăng ký tự báo trạng thái đổi.
+export type PanelSpec = { id: PanelId; title: string; icon: string; url: string; order: number; when?(): boolean };
 export interface PanelHost {
   register(p: PanelSpec): void;
   open(id: PanelId, arg?: unknown): void;
@@ -129,6 +130,8 @@ export type ShellHooks = {
   // Đưa tấm duyệt lên (đúng đoạn chat) hoặc cửa sổ duyệt nổi khi cửa sổ chính đang ẩn.
   showApproval(chat: string | null): void;
   notify(o: { title: string; body: string; chat?: string }): void;
+  // Đưa nội dung vào ô soạn tin của trang (send: gửi luôn vào đúng đoạn chat trong chat nếu nó đang mở).
+  compose(c: ComposeRequest): void;
   t(s: string, vars?: Record<string, string | number>): string;
   lang(): "vi" | "en";
   // Máy chủ của lần chạy này do shell chọn (bản đóng gói bỏ qua SYNCHRO_URL, máy chủ tự chọn phải có dấu xác nhận):

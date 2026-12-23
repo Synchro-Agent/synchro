@@ -247,6 +247,7 @@ export class MainWindow {
     const win = this.create();
     if (!spec) return false;
     let v = this.panelViews.get(id);
+    const fresh = !v;
     if (!v) {
       // Nội dung khung sống suốt phiên (terminal, phiên đang chạy không mất khi đóng khay).
       const page = spec.url.replace(/^app:\/\/local\//, "");
@@ -257,7 +258,12 @@ export class MainWindow {
     for (const [k, pv] of this.panelViews) pv.setVisible(k === id);
     this.openPanel = id;
     this.dock?.setVisible(true);
-    if (arg !== undefined) v.webContents.send("panel:arg", arg);
+    if (arg !== undefined) {
+      const wc = v.webContents;
+      // Khung vừa tạo chưa nghe được: gửi khi trang của nó tải xong.
+      if (fresh) wc.once("did-finish-load", () => wc.send("panel:arg", arg));
+      else wc.send("panel:arg", arg);
+    }
     this.raiseFloating();
     this.relayout();
     this.changed();

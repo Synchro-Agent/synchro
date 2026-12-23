@@ -36,7 +36,7 @@ app.setName("Synchro");
 
 const CHAT_KEY = /^[\w:-]{1,64}$/;
 // Khung theo đoạn chat đang mở (sự kiện và kênh panel:view).
-const PANEL_VIEWS = ["terminal", "files", "diff"];
+const PANEL_VIEWS = ["terminal", "files", "diff", "simulator"];
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const chatOf = (p: unknown): string => {
   const c = isObj(p) ? p.chat : undefined;
@@ -126,6 +126,7 @@ class Shell {
       web: () => this.main.web?.webContents ?? null,
       showApproval: (chat) => this.approvals.show(chat),
       notify: (o) => this.notify(o),
+      compose: (c) => this.composeToWeb(c),
       t: (s, vars) => t(s, vars),
       lang: () => lang(),
       server: () => this.server.origin,
@@ -150,7 +151,7 @@ class Shell {
       ...s,
       server: s.server || this.server.origin,
       shell: {
-        panels: this.panels.list().map((x) => x.id),
+        panels: this.panels.list(this.main.panelOpen()).map((x) => x.id),
         panel: this.main.panelOpen(),
         fullscreen: this.main.fullscreen(),
         testServer: !this.server.isDefault,
@@ -167,7 +168,7 @@ class Shell {
       phase: s.phase,
       server: this.server.origin,
       testServer: !this.server.isDefault,
-      panels: this.panels.list().map((x) => ({ id: x.id, title: t(x.title), icon: x.icon })),
+      panels: this.panels.list(this.main.panelOpen()).map((x) => ({ id: x.id, title: t(x.title), icon: x.icon })),
       panel: this.main.panelOpen(),
       hotkeys: { quick: p.hotkeys.quick, pause: p.hotkeys.pause, quickOk: this.hk.quick, pauseOk: this.hk.pause },
     };
@@ -257,6 +258,13 @@ class Shell {
   private composeToWeb(c: ComposeRequest): void {
     this.main.show();
     const wc = this.main.web?.webContents;
+    // Nhập nhanh mở đoạn chat mới, việc mà trang Levitate không làm được: về trang chính, trang tự lấy tin đang giữ.
+    const at = new URL(wc?.getURL() || "about:blank").pathname;
+    if (wc && c.send && c.chat !== this.view.chat && at.startsWith("/code")) {
+      this.composeQueue.push(c);
+      wc.loadURL(this.server.origin + "/").catch((e: unknown) => console.warn("[shell] về trang chính:", e));
+      return;
+    }
     // Trang chưa tải xong thì giữ lại; preload hỏi lại (desk:composePull) khi trang bắt đầu nghe.
     if (wc && this.main.loaded()) wc.send("desk:onCompose", c);
     else this.composeQueue.push(c);

@@ -122,6 +122,7 @@ function open(url: string): void {
 }
 
 const hooks: ShellHooks = {
+  compose: () => {},
   panels: {
     register: (p) => void panels.push(`${p.id}:${p.url}`),
     open: () => undefined,
