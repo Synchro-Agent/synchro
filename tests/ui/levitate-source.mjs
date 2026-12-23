@@ -47,8 +47,10 @@ const srv = http.createServer((req, res) => {
 await new Promise((r) => srv.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${srv.address().port}`;
 const t = await openChrome({ base, port: 9731, name: "levitate-source", shots: process.env.SHOTS });
-const WORDS = { vi: { link: "Mã nguồn", title: `Giấy phép ${CODE_SPACE_LICENSE}` },
-  en: { link: "Source code", title: `License ${CODE_SPACE_LICENSE}` } };
+const WORDS = {
+  vi: { link: "Mã nguồn", base: "dựa trên Obsidian Prism của RMvdesi", title: `Giấy phép ${CODE_SPACE_LICENSE}` },
+  en: { link: "Source code", base: "is based on Obsidian Prism by RMvdesi", title: `License ${CODE_SPACE_LICENSE}` },
+};
 try {
   for (const lang of ["vi", "en"]) {
     for (const [w, h] of [[1440, 900], [768, 1024], [390, 844]]) {
@@ -73,7 +75,7 @@ try {
             wide: row.scrollWidth - row.clientWidth, deco: s.textDecorationLine, fw: s.fontWeight };
         })()`);
         const v = WORDS[lang];
-        ok(r.link === v.link && r.title === v.title && /Obsidian Prism/.test(r.desc) && /RMvdesi/.test(r.desc),
+        ok(r.link === v.link && r.title === v.title && r.desc.includes(v.base),
           `${lang} ${w} ${th}: tên giấy phép, tác giả gốc, nút ${v.link}`, r);
         ok(r.href === CODE_SPACE_SOURCE && r.target === "_blank" && /noreferrer/.test(r.rel),
           `${lang} ${w} ${th}: mở đúng địa chỉ trong tab mới`, r);

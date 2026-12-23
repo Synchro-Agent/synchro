@@ -12,7 +12,7 @@ export function SourceRow() {
     <div className="cs-setdlg-row" data-testid="cs-source-row">
       <div className="cs-setdlg-row-t">
         <span data-k="t">{tf("Giấy phép {license}", { license: CODE_SPACE_LICENSE })}</span>
-        <span data-k="d">{tf("Giao diện {name} là Obsidian Prism của RMvdesi, phần mềm tự do, không kèm bảo hành.",
+        <span data-k="d">{tf("Giao diện {name} dựa trên Obsidian Prism của RMvdesi: phần mềm tự do, không bảo hành.",
           { name: codeSpaceName() })}</span>
       </div>
       <div className="cs-setdlg-ctl">

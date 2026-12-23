@@ -357,8 +357,8 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Theo hệ thống": "System",
   "Đóng cài đặt (Esc)": "Close settings (Esc)",
   "Giấy phép {license}": "License {license}", "Mã nguồn ‹codeSpace›": "Source code",
-  "Giao diện {name} là Obsidian Prism của RMvdesi, phần mềm tự do, không kèm bảo hành.":
-    "The {name} interface is Obsidian Prism by RMvdesi: free software, with no warranty.",
+  "Giao diện {name} dựa trên Obsidian Prism của RMvdesi: phần mềm tự do, không bảo hành.":
+    "The {name} interface is based on Obsidian Prism by RMvdesi: free software, with no warranty.",
   "Chế độ sáng tối": "Light or dark",
   "Dùng chung cài đặt giao diện của Synchro": "Shared with Synchro's appearance setting",
   "Hiện suy nghĩ của model": "Show thinking",
