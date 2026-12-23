@@ -394,8 +394,10 @@ function Phases({ n }: { n: CNode }) {
   );
 }
 
-/** Tệp agent đã sửa trong lượt: gộp theo đường dẫn, mỗi tệp một dòng có số dòng thêm / bớt. */
-function Changed({ steps }: { steps: AStep[] }) {
+/** Tệp agent đã sửa trong lượt: gộp theo đường dẫn, mỗi tệp một dòng có số dòng thêm / bớt. Bấm đầu thẻ để gấp danh
+ *  sách; nút Xem lại và từng dòng tệp mở khung Tệp ở chế độ so sánh. */
+function Changed({ steps, onReview }: { steps: AStep[]; onReview?: (path: string) => void }) {
+  const [open, setOpen] = useState(true);
   const files = new Map<string, { add: number; del: number }>();
   for (const s of steps) if (s.k === "tool" && s.diff) {
     const f = files.get(s.diff.path) ?? { add: 0, del: 0 };
@@ -406,12 +408,20 @@ function Changed({ steps }: { steps: AStep[] }) {
   return (
     <div data-testid="changed-files-card" className="cs-changed">
       <div data-testid="changed-files-card-header" className="cs-changed-h">
-        {tf("{n} tệp đã đổi", { n: files.size })}
-        <span className="cs-add">+{sum.add}</span> <span className="cs-del">−{sum.del}</span>
+        <button type="button" className="cs-changed-f" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {tf("{n} tệp đã đổi", { n: files.size })}
+          <span className="cs-add">+{sum.add}</span> <span className="cs-del">−{sum.del}</span>
+          <span className="cs-chev"><I.ChevronR size={13} /></span>
+        </button>
+        {onReview && (
+          <button type="button" data-testid="changed-files-card-review" className="cs-changed-v review-button"
+            onClick={() => onReview([...files.keys()][0])}>{tr("Xem lại")}</button>
+        )}
       </div>
-      {[...files].map(([p, f]) => (
-        <div key={p} className="cs-changed-row" data-notr><span>{p}</span>
-          <span className="cs-add">+{f.add}</span> <span className="cs-del">−{f.del}</span></div>
+      {open && [...files].map(([p, f]) => (
+        <button key={p} type="button" className="cs-changed-row" data-notr disabled={!onReview}
+          onClick={() => onReview?.(p)}><span>{p}</span>
+          <span className="cs-add">+{f.add}</span> <span className="cs-del">−{f.del}</span></button>
       ))}
     </div>
   );
@@ -419,9 +429,9 @@ function Changed({ steps }: { steps: AStep[] }) {
 
 /** Phần trả lời của agent cho một lượt. ws: chỉ lượt cuối, khi workspace chưa dùng được (thử lại / trả lời không cần
  *  workspace). dev: công cụ của code block (Diff với lượt trước, chấp nhận vào tệp ngữ cảnh, bung đoạn bị ẩn…). */
-export function AgentTurn({ n, live, onAnswer, say, ws, view, thinking, dev, sid }: {
+export function AgentTurn({ n, live, onAnswer, say, ws, view, thinking, dev, sid, onReview }: {
   n: CNode; live: boolean; onAnswer: OnAnswer; say: Say; ws?: { retry: () => void; skip: () => void }; view: TView;
-  thinking: boolean; dev?: DevCtx; sid: number | null;
+  thinking: boolean; dev?: DevCtx; sid: number | null; onReview?: (path: string) => void;
 }) {
   const steps = useMemo(() => n.steps ?? [], [n.steps]);
   const running = live && !n.done;
@@ -484,7 +494,7 @@ export function AgentTurn({ n, live, onAnswer, say, ws, view, thinking, dev, sid
           ))}
         </div>
       )}
-      <Changed steps={steps} />
+      <Changed steps={steps} onReview={onReview} />
       {running && (steps.length > 0 || !!n.orch) && (
         <Status steps={steps} start={n.time} tokens={n.usage ? n.usage.input + n.usage.output : 0}
           idle={teamStatus(n.orch)} />

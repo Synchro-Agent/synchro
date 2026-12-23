@@ -38,6 +38,7 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Giao diện ‹codeSpace›": "Appearance",
   "Synchro đang làm…": "Synchro is working…",
   "{n} tệp đã đổi": "{n} file changed|{n} files changed",
+  "{n} phút": "{n}m", "{n} giờ": "{n}h", "{n} ngày": "{n}d",
   "Cập nhật danh sách việc": "Update task list",
   "Đã trả lời": "Answered",
   "Không còn chờ": "No longer waiting",

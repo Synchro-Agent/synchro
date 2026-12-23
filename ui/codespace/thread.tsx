@@ -255,10 +255,12 @@ function codeSelection(col: HTMLElement | null): Sel | null {
     x: r.left + r.width / 2, y: r.top, bottom: r.bottom, text: text.replace(/\n$/, ""), full: pre.textContent ?? "",
   };
 }
-export function Thread({ s, sid, say, kRef, onQuote, onPanel }: {
+export function Thread({ s, sid, say, kRef, onQuote, onPanel, onReview }: {
   s: CodeSession; sid: number | null; say: Say;
   /** Mở một code block trong khung soạn / chạy thử bên phải (run: mở thẳng thẻ Xem trước / Chạy). */
   onPanel?: DevCtx["onPanel"];
+  /** Mở một tệp đã đổi ở khung Tệp, chế độ so sánh. */
+  onReview?: (path: string) => void;
   /** ⌘K: đang bôi chọn trong luồng thì mở Inline Edit (trả về true), không thì để ô soạn mở bảng lệnh. */
   kRef: MutableRefObject<(() => boolean) | null>;
   /** Đưa một đoạn trích (kèm câu hỏi) vào ô soạn, chưa gửi. */
@@ -342,7 +344,7 @@ export function Thread({ s, sid, say, kRef, onQuote, onPanel }: {
           <div key={n.id} className="cs-turn" id={"cs-n" + n.id}>
             <UserStep n={n} s={s} say={say} onView={setView} />
             <AgentTurn n={n} live={s.busy} onAnswer={s.answer} say={say} view={s.view}
-              thinking={s.thinking} dev={devs[i]} sid={sid}
+              thinking={s.thinking} dev={devs[i]} sid={sid} onReview={onReview}
               ws={last && !s.busy ? { retry: () => s.wsRetry(n), skip: () => s.wsSkip(n) } : undefined} />
             {n.done && !!n.ai && (
               <div data-testid="cascade-system-message-toolbar" className="cs-acts cs-acts-ai">

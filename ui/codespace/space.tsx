@@ -118,6 +118,13 @@ function useSessionSync(list: CodeItem[], setList: (f: (l: CodeItem[]) => CodeIt
   }, [on, setList]);
 }
 
+/** Tuổi của phiên, ngắn như hàng hội thoại của chủ nhà gốc ("3m", "5h"). */
+function age(ts: number) {
+  const m = Math.floor((Date.now() - ts) / 60000);
+  if (m < 1) return tr("vừa xong");
+  if (m < 60) return tf("{n} phút", { n: m });
+  return m < 1440 ? tf("{n} giờ", { n: Math.floor(m / 60) }) : tf("{n} ngày", { n: Math.floor(m / 1440) });
+}
 function Row({ c, cur, open, patch, remove }: {
   c: CodeItem; cur: boolean; open: (id: number) => void; patch: (id: number, p: Partial<CodeItem>) => void;
   remove: (id: number) => void;
@@ -145,7 +152,11 @@ function Row({ c, cur, open, patch, remove }: {
       onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && open(c.id)}>
       {c.running && <span data-testid="status-loading-spinner" className="cs-spin" aria-label={tr("Đang chạy")} />}
       {!c.running && c.state === "blocked" && <span className="cs-dot" aria-label={tr("Cần bạn")} />}
-      <span className="cs-row-t" data-notr>{c.title}</span>
+      <span className="cs-row-m">
+        <span className="cs-row-t" data-notr>{c.title}</span>
+        {c.branch && <span className="cs-row-b" data-notr><I.Branch size={11} /><span>{c.branch}</span></span>}
+      </span>
+      {!c.running && <span className="cs-row-age" data-notr>{age(c.upd ?? c.id)}</span>}
       <span className="agy-row-actions cs-row-acts" data-open={menu || undefined} onClick={(e) => e.stopPropagation()}>
         <button type="button" data-testid="conversation-pin-button" aria-label={c.pinned ? tr("Bỏ ghim") : tr("Ghim")}
           title={c.pinned ? tr("Bỏ ghim") : tr("Ghim")} onClick={() => patch(c.id, { pinned: !c.pinned })}>
@@ -328,6 +339,13 @@ function Space({ me }: { me: BootData["user"] }) {
     return id;
   }, [onCreate]);
   const w = useWorkspace({ sid, ensureSid, say });
+  // Nhánh git của phiên ghi vào hàng của nó ở thanh bên khi workspace báo, để phiên khác đang mở vẫn thấy.
+  const branch = w.git?.git ? w.git.branch : "";
+  useEffect(() => {
+    if (sid === null || !branch) return;
+    setList((l) => (l.some((x) => x.id === sid && x.branch !== branch)
+      ? l.map((x) => (x.id === sid ? { ...x, branch } : x)) : l));
+  }, [sid, branch, setList]);
   useEffect(() => {
     ask.current = (a) => {
       if (a.op === "reveal") {
@@ -494,7 +512,7 @@ function Space({ me }: { me: BootData["user"] }) {
           <div data-testid="conversation-list-sidebar" className="cs-list">
             {!!shown.pinned.length && <div data-testid="pinned-section-header" className="cs-sec">{tr("Đã ghim")}</div>}
             {rows(shown.pinned)}
-            {!!shown.pinned.length && !!shown.rest.length && <div data-testid="section-header" className="cs-sec">
+            {!!shown.rest.length && <div data-testid="section-header" className="cs-sec">
               {showArch ? tr("Đã lưu trữ") : tr("Gần đây")}</div>}
             {rows(shown.rest)}
             {!shown.pinned.length && !shown.rest.length && (
@@ -569,7 +587,7 @@ function Space({ me }: { me: BootData["user"] }) {
                 className="cs-conv">
                 <TurnRail ids={s.path.map((n) => n.id)} scroller={scroller} />
                 <div data-testid="autoscroll-viewport" className="cs-scroll" ref={scroller}>
-                  <Thread s={s} sid={sid} say={say} kRef={kRef} onPanel={w.openPanel}
+                  <Thread s={s} sid={sid} say={say} kRef={kRef} onPanel={w.openPanel} onReview={w.viewFile}
                     onQuote={(text, att) => setSeed({ text, atts: [att], n: Date.now() })} />
                 </div>
                 {/* Ô soạn phải là con đầu của dock: Prism dời đúng con đầu đó cùng cột chữ khi thu thanh bên. */}
