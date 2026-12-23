@@ -37,6 +37,7 @@ import { cleanLocaleHint, PRISM_TREE } from "./prismbuild.mjs";
 import { guardForPage } from "./prismguard";
 import { claimPrismUsageCache } from "../shared/prismusage";
 import { inWork, omniRoot, omniTarget, readInlineDiffInWorkspace } from "./prismworkspace";
+import { onSpacePurge } from "./spacehooks";
 
 type Json = Record<string, unknown>;
 /** Lỗi trả về cho phiên CDP, cùng mã Chrome dùng. */
@@ -802,6 +803,7 @@ export async function dropHost(uid: string) {
   // Daemon không khởi động được thì không có gì để dừng; lỗi đó đã được ghi lúc khởi động.
   await (await p?.catch(() => null))?.stop();
 }
+onSpacePurge("prism", dropHost);
 
 /** Dừng mọi daemon (kiểm thử, tắt máy chủ). */
 export async function stopAllHosts() {

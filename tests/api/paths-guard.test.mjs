@@ -116,10 +116,8 @@ ok([...LAYOUT_SHELL, ...FIRST_CSS].every((f) => fs.existsSync(f)), "ranh giới 
   [...LAYOUT_SHELL, ...FIRST_CSS].filter((f) => !fs.existsSync(f)).join(", "));
 const layout = fs.readFileSync("app/layout.tsx", "utf8");
 const layoutImports = [...layout.matchAll(/^import\s+(?:[^"';]*?\s+from\s+)?["']([^"']+)["'];/gm)].map((m) => m[1]);
-// hostlocale / hostwords: đoạn mã chép vào <script> đầu tài liệu của /code (chỉ chuỗi, không có CSS), không đổi
-// thứ tự CSS.
 const WANT_IMPORTS = ["./_shell/glass", "./_shell/i18n", "./_shell/chunkguard", "../server/langdetect",
-  "../ui/codespace/hostlocale", "../ui/codespace/hostwords", "next", "@fontsource-variable/unbounded/wght.css",
+  "next", "@fontsource-variable/unbounded/wght.css",
   "./_shell/unbounded-preload.css", "./_shell/globals.css", "./_shell/glass.css", "./_shell/synchro-ds.css", "./_shell/features.css"];
 ok(JSON.stringify(layoutImports) === JSON.stringify(WANT_IMPORTS), "app/layout.tsx nhập đúng các tệp đó theo đúng thứ tự (thứ tự nạp CSS ở next dev)", layoutImports.join("\n"));
 const thin = LAYOUT_SHELL.filter((f) => {

@@ -1,9 +1,6 @@
 // Phần chung của các route đường truyền Prism (app/api/code/prism/**): ai được dùng, thư mục của tài khoản.
 import "server-only";
-import fs from "node:fs";
-import path from "node:path";
-import { AuthError, can, DATA_DIR, requireUser } from "./authstore";
-import { dropHost } from "./prismtransport";
+import { AuthError, can, requireUser } from "./authstore";
 
 /** Người dùng đã đăng nhập và được dùng Levitate (/code). */
 export function codeUser(req: Request) {
@@ -13,13 +10,7 @@ export function codeUser(req: Request) {
 }
 
 /** Thư mục Prism của tài khoản: thư mục nhà (trong đó có thư mục cài, installDir) và thư mục tạm của daemon. */
-export const acctDir = (uid: string) => path.join(DATA_DIR, "code-prism", uid);
-
-/** Xóa tài khoản: dừng daemon của nó rồi xóa cả thư mục (cấu hình, khóa nhà cung cấp AI, bản nháp, bộ đệm). */
-export async function removeUserPrism(uid: string) {
-  await dropHost(uid);
-  fs.rmSync(acctDir(uid), { recursive: true, force: true });
-}
+export { spaceDir as acctDir } from "./spacehooks";
 
 /** Tên máy trang đang mở (như sameOrigin đọc): bước chặn của Prism chỉ nhận tên nằm trong danh sách của Synchro. */
 export const pageHost = (req: Request) =>

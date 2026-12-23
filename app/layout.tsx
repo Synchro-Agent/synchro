@@ -2,8 +2,6 @@ import GlassFX from "./_shell/glass";
 import { I18n } from "./_shell/i18n";
 import { ChunkGuard } from "./_shell/chunkguard";
 import { langScript } from "../server/langdetect";
-import { HOST_LOCALE_BOOT } from "../ui/codespace/hostlocale";
-import { HOST_WORDS_BOOT } from "../ui/codespace/hostwords";
 import type { Metadata, Viewport } from "next";
 // Unbounded của bộ nhận diện (tự lưu trên máy chủ, đủ dấu tiếng Việt): chỉ cho logo và tiêu đề; chữ thường là Be Vietnam Pro (globals.css).
 import "@fontsource-variable/unbounded/wght.css";
@@ -30,15 +28,16 @@ import "./_shell/glass.css";
 import "./_shell/synchro-ds.css";
 import "./_shell/features.css";
 
-// sessionStorage bị chặn (chế độ riêng tư chặt) thì chỉ ghi cảnh báo: trang vẫn mở, Prism giao lại khi tab nối.
-// Ngôn ngữ chủ nhà mà Prism đọc (navigator.language) đặt trước mọi script Prism (ui/codespace/hostlocale.ts), và
-// chữ của vài mục Prism nói đúng việc web làm (ui/codespace/hostwords.ts).
-const PRISM_NEW_DOCUMENT = `try{if(/^\\/code(?:\\/|$)/.test(location.pathname)){${HOST_LOCALE_BOOT}${HOST_WORDS_BOOT}`
+// Tab /code tải lại: nạp đồng bộ một script riêng theo id của tab (sessionStorage), trước mọi script khác của trang.
+// Script đó là của phần Levitate (GPL-3.0, repo công khai riêng); ở đây chỉ có địa chỉ, không có mã của nó
+// (tests/api/levitate-boundary.test.mjs). sessionStorage bị chặn (chế độ riêng tư chặt) thì chỉ ghi cảnh báo: trang vẫn
+// mở, Levitate tự đặt lại khi tab nối.
+const SPACE_NEW_DOCUMENT = `try{if(/^\\/code(?:\\/|$)/.test(location.pathname)){`
   + `var t=sessionStorage.getItem("synPrismTab");`
   + `if(t&&/^[A-Za-z0-9_-]{8,40}$/.test(t)){var d=Array.from(crypto.getRandomValues(new Uint8Array(12)),`
   + `function(b){return(b+256).toString(16).slice(1)}).join("");`
   + `document.write('<script src="/api/code/prism/nd/'+t+'?d='+d+'"><\\/script>')}}}`
-  + `catch(e){console.warn("[prism-host]",e)}`;
+  + `catch(e){console.warn("[code-space]",e)}`;
 
 const DESC = "Synchro: chat với mọi model AI, viết code, giọng nói và tự động hoá công việc, tất cả đồng bộ một nhịp.";
 
@@ -76,10 +75,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
         {/* Mở thẳng một đoạn chat (#c=…): màn chờ trong HTML dựng ở máy chủ hiện dạng tin nhắn ngay, trước khi trang chạy mã (globals.css, BootSkeleton). */}
         <script dangerouslySetInnerHTML={{ __html: `try{if(/^#c=/.test(location.hash))document.documentElement.setAttribute("data-boot-chat","")}catch(e){}` }} />
-        {/* Levitate (/code) tải lại: binding và script "đầu tài liệu" mà daemon Prism đã đặt cho tab này (id trong
-            sessionStorage) chạy trước mọi script của trang, như Chrome chạy Page.addScriptToEvaluateOnNewDocument
-            (server/prismtransport.ts). */}
-        <script dangerouslySetInnerHTML={{ __html: PRISM_NEW_DOCUMENT }} />
+        {/* Không gian lập trình (/code) tải lại: xem SPACE_NEW_DOCUMENT. */}
+        <script dangerouslySetInnerHTML={{ __html: SPACE_NEW_DOCUMENT }} />
       </head>
       <body>{children}<GlassFX /><I18n /><ChunkGuard /></body>
     </html>

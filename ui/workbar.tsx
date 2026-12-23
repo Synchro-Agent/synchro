@@ -10,7 +10,7 @@
 import "./styles/workbar.css";
 import { Fragment, useEffect, useState } from "react";
 import { useLangVer, tf, tr } from "./i18n";
-import { codeSpaceName } from "./codespace/name";
+import { codeSpaceName } from "./spacename";
 import * as I from "./icons";
 import type { IconName } from "./phosphor-data";
 import type { DeskStatus, SynchroDesktopWebApi } from "../shared/desktop/webapi";
