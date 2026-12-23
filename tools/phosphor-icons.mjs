@@ -83,5 +83,5 @@ export const EXT = { arrow: "arrow-right", open: "arrow-square-out", leave: "sig
   // Hai mục kết nối: Web (globe) và Desktop (monitor); Autopilot chỉ hiện khi đang làm.
   monitor: "monitor", autopilot: NAMES.Autopilot ?? "robot" };
 const ext = Object.fromEntries(Object.entries(EXT).map(([k, ph]) => [k, data[ph] ?? read(ph)]));
-fs.writeFileSync("extension/phosphor.js", `// Sinh bởi tools/phosphor-icons.mjs từ @phosphor-icons/core (Phosphor Regular, MIT) — đừng sửa tay.\n// Icon của cửa sổ tiện ích: các phần tử SVG gốc trên lưới 256 (tô bằng currentColor, viền 2 đơn vị như app).\nexport const PH = ${JSON.stringify(ext)};\n`);
+fs.writeFileSync("extension/phosphor.js", `// Sinh bởi tools/phosphor-icons.mjs từ @phosphor-icons/core (Phosphor Regular, MIT) — đừng sửa tay.\n// Icon của cửa sổ tiện ích: các phần tử SVG gốc trên lưới 256 (tô bằng currentColor, viền thêm ở popup.css, overlay.js).\nexport const PH = ${JSON.stringify(ext)};\n`);
 console.log(`Đã ghi ${Object.keys(data).length} icon Phosphor Regular vào ui/phosphor-data.ts (${(out.length / 1024).toFixed(0)} KB)`);

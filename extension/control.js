@@ -142,17 +142,19 @@ export function createControl(chrome, o = {}) {
     if (reason !== "canceled_by_user") return;
     stopLanes("user", new Set([s.L, ...[...sessions.values()].map((x) => x.L)]));
   });
-  // Phông chữ của tiện ích (Be Vietnam Pro Medium, fonts/, chép khi đóng gói) gửi kèm dải điều khiển dạng base64: trang nạp bằng FontFace từ dữ liệu.
+  // Phông chữ của tiện ích (Google Sans Flex, fonts/, chép khi đóng gói: tệp latin và tệp tiếng Việt) gửi kèm dải điều khiển dạng base64: trang nạp bằng FontFace từ dữ liệu.
   // Không đọc được (vd. tiện ích giả lập không có chrome.runtime.getURL) thì dải dùng phông hệ thống, không bao giờ làm hỏng việc gắn vào tab.
   let fontP = null;
   const overlayFont = () => fontP ??= (async () => {
     try {
-      const r = await fetch(chrome.runtime.getURL("fonts/BeVietnamPro-Medium.woff2"));
-      if (!r.ok) return "";
-      const u = new Uint8Array(await r.arrayBuffer()); let bin = "";
-      for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode(...u.subarray(i, i + 0x8000));
-      return btoa(bin);
-    } catch { return ""; }
+      return await Promise.all(["latin", "vietnamese"].map(async (sub) => {
+        const r = await fetch(chrome.runtime.getURL(`fonts/google-sans-flex-${sub}.woff2`));
+        if (!r.ok) throw new Error(`phông ${sub}: HTTP ${r.status}`);
+        const u = new Uint8Array(await r.arrayBuffer()); let bin = "";
+        for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode(...u.subarray(i, i + 0x8000));
+        return btoa(bin);
+      }));
+    } catch (e) { console.warn("[synchro] dải điều khiển dùng phông hệ thống:", e); return []; }
   })();
   const opens = []; // trang đang điều khiển vừa gọi mở tab: { tab, url, at }
   const openers = new Map(); // tab mới -> tab đã mở ra nó
