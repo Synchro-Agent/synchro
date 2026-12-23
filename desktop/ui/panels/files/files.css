@@ -1,0 +1,44 @@
+/* Khung Tệp: hàng tệp có mũi tên mở thư mục, icon loại và tên; nút mở trong Finder là nút icon không viền. */
+h2:has(> svg) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fl-act {
+  margin: 8px 0;
+}
+.fl-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.fl-name > svg {
+  color: var(--text-2);
+}
+.fl-tw {
+  flex: none;
+  width: 14px;
+  color: var(--text-3);
+}
+.row:has(> .fl-name) {
+  padding: 4px 0;
+}
+.icon-btn {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text-2);
+}
+.icon-btn:hover {
+  background: var(--hover);
+}

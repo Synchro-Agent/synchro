@@ -22,7 +22,8 @@ let feed: Feed = { items: [], shot: null, state: { active: false, stopped: null 
 let perms: { screen: boolean; ax: boolean; asked: string[] } = { screen: true, ax: true, asked: [] };
 
 function time(ms: number): string {
-  return new Date(ms).toLocaleTimeString(document.documentElement.lang === "vi" ? "vi-VN" : "en-US");
+  const lang = document.documentElement.lang === "vi" ? "vi-VN" : "en-US";
+  return new Date(ms).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 function render(): void {
@@ -66,7 +67,7 @@ function render(): void {
             })
           : null,
       )
-    : el("div", { class: "k-empty" }, icon("Monitor", 28), el("div", {}, noShot));
+    : el("div", { class: "k-empty" }, icon("Monitor", 22), el("div", {}, noShot));
   const items = [...feed.items].reverse().slice(0, 40).map((i) =>
     el(
       "li",

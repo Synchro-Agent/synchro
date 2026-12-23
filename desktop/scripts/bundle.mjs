@@ -67,7 +67,8 @@ function sharedCss() {
   writeFileSync(join(out, "tokens.css"), tokens);
   const fonts = join(WEB, "public", "fonts");
   for (const f of readdirSync(fonts)) {
-    if (f.endsWith(".woff2")) cpSync(join(fonts, f), join(out, "fonts", f));
+    // Giấy phép OFL phải đi cùng tệp phông.
+    if (f.endsWith(".woff2") || /^OFL-.*\.txt$/.test(f)) cpSync(join(fonts, f), join(out, "fonts", f));
   }
   cpSync(join(WEB, "public", "brand", "synchro-mark-adaptive.svg"), join(out, "mark.svg"));
 }

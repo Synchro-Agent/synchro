@@ -2,15 +2,17 @@
 // trong Finder, gỡ quyền; danh sách bản sao trước khi ghi đè / chuyển vào Thùng rác, bấm Hoàn tác để chép lại.
 import type { GrantView } from "../../../src/contracts";
 import type { BackupEntry } from "../../../src/agent/fs/backup";
-import { applyTheme, fail, h, icon, invoke, mount, on, t } from "../../approval/local";
+import { applyTheme, fail, h, icon, invoke, lang, mount, on, t } from "../../approval/local";
 
 type Entry = { name: string; dir: boolean; path: string };
 let chat = "";
 const root = document.getElementById("root")!;
 const open = new Set<string>();
+const clock = (at: number) =>
+  new Date(at).toLocaleTimeString(lang() === "vi" ? "vi-VN" : "en-US", { hour: "2-digit", minute: "2-digit" });
 
 async function list(dir: string, depth: number): Promise<HTMLElement> {
-  const box = h("div", { style: `padding-left:${depth ? 14 : 0}px` });
+  const box = h("div", { style: `padding-left:${depth ? 18 : 0}px` });
   let ents: Entry[] = [];
   try {
     ents = await invoke<Entry[]>("files:list", { chat, path: dir });
@@ -25,9 +27,9 @@ async function list(dir: string, depth: number): Promise<HTMLElement> {
       h(
         "button",
         {
-          class: "grow ell",
-          style: "border:0;background:none;text-align:left;padding:0",
+          class: "grow fl-name",
           title: e.path,
+          "aria-expanded": e.dir ? String(open.has(e.path)) : undefined,
           onclick: async () => {
             if (!e.dir) return void invoke("files:open", { chat, path: e.path }).catch(fail);
             if (open.has(e.path)) open.delete(e.path);
@@ -35,16 +37,20 @@ async function list(dir: string, depth: number): Promise<HTMLElement> {
             await render();
           },
         },
-        `${e.dir ? (open.has(e.path) ? "▾ " : "▸ ") : "· "}${e.name}`,
+        h("span", { class: "fl-tw" }, e.dir ? icon(open.has(e.path) ? "Chevron" : "ChevronR", 14) : null),
+        icon(e.dir ? "Folder" : "File", 16),
+        // Tên tệp trên máy Mac có thể ghi dấu rời: ghép lại để cả tên vẽ bằng một phông.
+        h("span", { class: "grow ell" }, e.name.normalize("NFC")),
       ),
       h(
         "button",
         {
-          class: "btn",
+          class: "icon-btn",
           title: t("Hiện trong Finder"),
+          "aria-label": `${t("Hiện trong Finder")}: ${e.name}`,
           onclick: () => void invoke("files:reveal", { chat, path: e.path }).catch(fail),
         },
-        "↗",
+        icon("External", 16),
       ),
     );
     box.append(row);
@@ -70,7 +76,7 @@ async function render() {
       h("div", { class: "muted ell", title: g.root }, g.root),
       h(
         "div",
-        {},
+        { class: "fl-act" },
         h(
           "button",
           {
@@ -87,7 +93,7 @@ async function render() {
     h("h2", {}, t("Thư mục nháp của đoạn chat")),
     h(
       "div",
-      {},
+      { class: "fl-act" },
       h(
         "button",
         { class: "btn", onclick: () => void invoke("files:reveal", { chat, path: r.draft }).catch(fail) },
@@ -106,7 +112,7 @@ async function render() {
           { class: "row" },
           h("span", { class: "badge" }, b.op === "trash" ? t("Thùng rác") : t("ghi đè")),
           h("span", { class: "grow ell", title: b.orig }, b.orig),
-          h("span", { class: "muted" }, new Date(b.at).toLocaleTimeString()),
+          h("span", { class: "muted" }, clock(b.at)),
           h(
             "button",
             { class: "btn", onclick: () => void invoke("files:restore", { id: b.id }).then(render, fail) },

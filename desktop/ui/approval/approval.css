@@ -41,6 +41,9 @@
   display: grid;
   place-items: center;
   background: var(--hover);
+  /* Nét icon theo tiêu đề 16px đậm đứng cạnh, không theo chữ thường 14px. */
+  font-size: var(--fs-4);
+  --icon-line: 0.106em;
 }
 .ap-ico.danger {
   color: var(--danger);
