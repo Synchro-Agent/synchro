@@ -12,7 +12,7 @@ export async function registerNode() {
   // Tắt êm (NEXT_MANUAL_SIG_HANDLE, ecosystem.config.cjs): SIGTERM → lượt mới nhận 503 + Retry-After, chờ tối đa 25
   // giây cho lượt đang chạy, dừng litestream, nhường vai cho bản mới, chờ nốt yêu cầu dài, thoát.
   const { installShutdown, longJobs, onDrain } = await import("./server/drain");
-  const { releasePrimary, startRole } = await import("./server/role");
+  const { releasePrimary, startRole, takenOver } = await import("./server/role");
   // Lượt chat và lượt Code đang chạy (RunService, server/runs/): một bản đồ lượt sống dùng chung qua globalThis giữa các gói route.
   let busy = () => 0, describe = () => "0 lượt", handOver = async () => {};
   void import("./server/runs/service").then(({ RunService: rs }) => {
@@ -24,6 +24,7 @@ export async function registerNode() {
     busy: () => busy(),
     describe: () => describe() + (longJobs() ? `, ${longJobs()} yêu cầu dài` : ""),
     timeoutMs: Number(process.env.SYNCHRO_DRAIN_MS) || undefined,
+    takenOver,
     stop: async () => {
       const { stopLitestream } = await import("./server/litestream");
       try { await Promise.all([handOver(), stopLitestream()]); } finally { releasePrimary(); }

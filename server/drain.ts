@@ -5,7 +5,8 @@
 // 3. Dừng litestream, bỏ khóa primary. Lượt chưa xong vẫn ở trạng thái "đang chạy" trong cơ sở dữ liệu: bản mới chạy
 //    lại khi nhận vai primary.
 // 4. Yêu cầu dài không chạy lại được (longJob: Speech, đổi tệp sang chữ) thì chờ tiếp tới JOBS_MS, lúc này bản mới đã
-//    làm mọi việc khác. Quá hạn: trả lỗi nói rõ và hoàn phần đã trừ. Rồi thoát, trước kill_timeout của pm2.
+//    làm mọi việc khác. Khởi động lại chính màu đang sống thì không ai làm thay, chờ thêm là người dùng mất Synchro:
+//    chỉ chờ trong 25 giây ở bước 2. Quá hạn: trả lỗi nói rõ và hoàn phần đã trừ. Rồi thoát, trước kill_timeout của pm2.
 // Chỉ khi NEXT_MANUAL_SIG_HANDLE được đặt (ecosystem.config.cjs): không có thì Next tự đóng máy chủ khi nhận tín hiệu như trước.
 
 import "server-only";
@@ -117,6 +118,8 @@ export type ShutdownOpts = {
 export async function shutdown(o: ShutdownOpts): Promise<{ left: number; waitedMs: number }> {
   const log = o.log ?? ((s: string) => console.log(s));
   const what = () => (o.describe ? o.describe() : `${o.busy()} lượt`);
+  /** Màu khác đã nhận người dùng chưa (role.ts); không thì yêu cầu dài chỉ được chờ tới timeoutMs. */
+  takenOver?: () => boolean;
   log(`[deploy] nhận tín hiệu tắt: ngừng nhận lượt mới, chờ ${what()} đang chạy (tối đa ${Math.round((o.timeoutMs ?? DRAIN_MS) / 1000)} giây)`);
   const r = await drain(o);
   // Để sự kiện "done" cuối cùng của luồng SSE kịp ra khỏi máy chủ trước khi thoát.
@@ -127,8 +130,8 @@ export async function shutdown(o: ShutdownOpts): Promise<{ left: number; waitedM
   else log(`[deploy] các lượt đã xong sau ${Math.round(r.waitedMs / 100) / 10} giây`);
   if (o.stop) await Promise.race([o.stop().catch((e) => console.error("[deploy]", e)), sleep(o.stopMs ?? 3000)]);
   if (longJobs()) {
-    const end = st.since + (o.jobsMs ?? JOBS_MS);
-    log(`[deploy] đã nhường vai cho bản mới, chờ ${longJobs()} yêu cầu dài`);
+    const wait = o.takenOver?.() ? o.jobsMs ?? JOBS_MS : o.timeoutMs ?? DRAIN_MS, end = st.since + wait;
+    log(`[deploy] chờ ${longJobs()} yêu cầu dài (tối đa ${Math.round(wait / 1000)} giây từ lúc nhận tín hiệu)`);
     while (longJobs() && Date.now() < end) await sleep(o.pollMs ?? 250);
     if (longJobs()) console.error(`[deploy] hết giờ chờ, cắt ${longJobs()} yêu cầu dài và hoàn phần đã trừ`);
     cutJobs();

@@ -22,7 +22,7 @@ Quản trị viên xem ở **Cài đặt → Sức khỏe hệ thống**: lỗi 
 nghiêm trọng (đĩa, thư, sao lưu, từ 3 người mất đăng nhập gói) còn được báo vào Autopilot và email của quản trị viên,
 mỗi loại tối đa một lần mỗi ngày.
 
-`ops/setup.sh` (deploy chạy mỗi lần) cài `synchro-watchdog.timer`: mỗi phút gọi `/api/health` ở máy chủ. Web không trả lời hoặc `db` sai 3 lần liên tiếp thì `pm2 restart`; tối thiểu 10 phút giữa hai lần, tối đa 3 lần mỗi giờ. Đang deploy thì bỏ qua (khóa `/run/synchro-deploy.lock`). Báo 503 vì đĩa hay dịch vụ workspace thì chỉ ghi lại, khởi động lại web không chữa được.
+`ops/setup.sh` (deploy chạy mỗi lần) cài `synchro-watchdog.timer`: mỗi phút gọi `/api/health` ở máy chủ. Web không trả lời hoặc `db` sai 3 lần liên tiếp thì `pm2 restart`; tối thiểu 10 phút giữa hai lần, tối đa 3 lần mỗi giờ. Tiến trình treo không nghe tín hiệu dừng thì watchdog SIGKILL đúng pid đó sau 35 giây (`WATCHDOG_KILL_SEC`, sự kiện `killed`), không chờ `kill_timeout` hơn 5 phút của pm2. Đang deploy thì bỏ qua (khóa `/run/synchro-deploy.lock`). Báo 503 vì đĩa hay dịch vụ workspace thì chỉ ghi lại, khởi động lại web không chữa được.
 
 ```bash
 systemctl status synchro-watchdog.timer
@@ -71,6 +71,9 @@ Production chạy hai màu trong cùng thư mục `/var/www/synchro` (chung `dat
     kể cả âm thanh đang phát dần. Sau 25 giây dành cho các lượt, bản cũ nhường vai primary cho bản mới (lượt chat dở
     chuyển hẳn sang bản mới) rồi chỉ còn sống để chờ các yêu cầu này, tối đa 5 phút kể từ SIGTERM (`JOBS_MS`, dài hơn hạn
     290 giây của lời gọi hãng). Quá hạn thì người dùng nhận lỗi nói rõ lý do, phần hạn mức đã trừ được hoàn lại.
+    5 phút chỉ áp dụng khi `live-color` ghi màu khác. Khởi động lại chính màu đang sống (`pm2 restart`, watchdog) thì
+    không có bản nào nhận thay, nên yêu cầu dài cũng chỉ được chờ tới mốc 25 giây rồi dừng như trên. Gõ tay
+    `pm2 restart` lên một tiến trình đã treo thì pm2 chờ hết `kill_timeout`: mở cửa sổ khác, `kill -9 $(pm2 pid synchro-<màu>)`.
     Lệnh deploy chờ bản cũ thoát nên lâu hơn đúng chừng đó, chỉ khi có việc như vậy đang chạy. `kill_timeout` là của lần
     pm2 bật tiến trình: lần đổi bản đầu tiên sau thay đổi này vẫn theo mốc cũ (30 giây).
   - **Lượt Code** (Synchro Code) chỉ nằm trong bộ nhớ, không chạy lại được. Trong 25 giây đó bản mới biết lượt đang chạy ở bản cũ (bảng `agent_owner`): trình duyệt nối lại hay mở lại phiên nhận 202 (hiện đang chạy, có nút Dừng) và chờ, nút Dừng được chuyển sang bản cũ; dòng ghi pid kèm boot_id + starttime, dòng của tiến trình đã chết (hoặc cũ hơn 2 giờ 10 phút) bị xóa. **Lượt Code còn chạy sau 25 giây bị dừng hẳn** khi bản cũ thoát (phần đã làm vẫn ở workspace, phiên hiện "Đã dừng"); nhật ký ghi `[deploy] hết giờ chờ, còn N lượt chat, M lượt Code`. Tránh deploy khi có lượt Code dài đang chạy.

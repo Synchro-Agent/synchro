@@ -3,8 +3,10 @@
 // Hai màu dùng chung thư mục app, data/ và .cache/; mỗi màu một thư mục build (NEXT_DIST_DIR) và một cổng. 3001 là staging, không dùng ở đây.
 // - Chạy thẳng node + bin của next, không qua npm: tín hiệu dừng tới đúng tiến trình Next, không bị npm nuốt hay giết trước.
 // - NEXT_MANUAL_SIG_HANDLE: Next không tự đóng máy chủ khi nhận SIGTERM; server/drain.ts chờ lượt đang chạy (tối đa
-//   25 giây) và yêu cầu dài như Speech (tối đa 5 phút) rồi mới thoát.
-// - kill_timeout: pm2 chờ chừng đó trước khi SIGKILL, phải dài hơn JOBS_MS của server/drain.ts. treekill false: pm2
+//   25 giây) và yêu cầu dài như Speech (tối đa 5 phút khi màu kia đã nhận người dùng, không thì cũng 25 giây)
+//   rồi thoát.
+// - kill_timeout: pm2 chờ chừng đó trước khi SIGKILL, phải dài hơn JOBS_MS của server/drain.ts. Tiến trình treo không
+//   nghe SIGTERM thì ops/watchdog.sh tự kết liễu sớm hơn nhiều. treekill false: pm2
 //   không gửi tín hiệu cho CLI con đang trả lời (claude, codex…), để lượt chạy xong trong lúc chờ.
 // - SYNCHRO_ROLE=secondary: bật lên chỉ phục vụ yêu cầu; nhận vai primary (việc nền, litestream) khi tệp màu sống chỉ tới màu này và bản cũ
 //   đã thoát (server/role.ts).
