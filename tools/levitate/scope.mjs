@@ -35,6 +35,15 @@ export const isGpl = (f) => GPL_PATHS.some(([p]) => under(f, p));
 export const isUpstream = (f) =>
   /^(vendor\/obsidian-prism|public\/code-space\/prism|tests\/prism-vendor\/ported)\//.test(f);
 
+/**
+ * Tệp không phải mã (không mang được dòng SPDX) đã xem và biết là của phần GPL. Tệp khác loại này nằm trong một thư mục
+ * GPL có thể là ghi chép nội bộ đặt nhầm chỗ, nên bản xuất dừng lại cho tới khi có người thêm nó vào đây.
+ */
+export const isPlain = (f) => ["vendor/README.md", "vendor/PRISM.sha256", "public/code-space/README.md",
+  "public/code-space/PRISM.sha256", "ui/codespace/README.md"].includes(f)
+  || /^public\/code-space\/fonts\/(OFL-\w+\.txt|[\w-]+\.woff2)$/.test(f)
+  || /^tools\/prism-vi\/data\/[\w.-]+\.(json|txt)$/.test(f);
+
 /** Hai cây chép từ upstream và danh sách mã băm của chúng: [danh sách, thư mục]. */
 export const MANIFESTS = [
   ["vendor/PRISM.sha256", "vendor/obsidian-prism"],

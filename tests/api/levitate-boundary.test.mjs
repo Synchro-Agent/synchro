@@ -62,15 +62,17 @@ for (const [man, dir] of MANIFESTS) {
 }
 
 console.log("— Bản xuất —");
+/** Người viết các commit thử, cũng là người giữ bản quyền: tên đó chỉ được có trong NOTICE. */
+const PERSON = "Đỗ Văn Thử Nghiệm";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "levitate-export-"));
 const objects = path.resolve(git(["rev-parse", "--git-path", "objects"]));
 fs.mkdirSync(path.join(tmp, "objects"));
 Object.assign(process.env, { GIT_OBJECT_DIRECTORY: path.join(tmp, "objects"),
   GIT_ALTERNATE_OBJECT_DIRECTORIES: objects, GIT_INDEX_FILE: path.join(tmp, "index"),
-  GIT_AUTHOR_NAME: "Bài thử", GIT_AUTHOR_EMAIL: "noreply@example.com", GIT_AUTHOR_DATE: "2026-01-02T03:04:05Z",
-  GIT_COMMITTER_NAME: "Bài thử", GIT_COMMITTER_EMAIL: "noreply@example.com",
+  GIT_AUTHOR_NAME: PERSON, GIT_AUTHOR_EMAIL: "noreply@example.com", GIT_AUTHOR_DATE: "2026-01-02T03:04:05Z",
+  GIT_COMMITTER_NAME: PERSON, GIT_COMMITTER_EMAIL: "noreply@example.com",
   GIT_COMMITTER_DATE: "2026-01-02T03:04:05Z" });
-const HOLDER = "Người giữ bản quyền (bài thử)";
+const HOLDER = PERSON;
 git(["read-tree", "HEAD"]);
 git(["add", "-A", "--", ...GPL_PATHS.map(([p]) => p), "tools/levitate", "shared/spacename.ts"]);
 const base = git(["write-tree"]);
@@ -94,6 +96,11 @@ try {
     "SOURCE.json", "package.json", ".gitignore"].filter((f) => !one.files.get(f)?.length);
   ok(!need.length, "có đủ giấy phép, ghi công, README và mã băm", need);
   ok(one.files.get("NOTICE").toString().includes(HOLDER), "NOTICE ghi người giữ bản quyền");
+  const readme = one.files.get("README.md").toString();
+  const named = [...readme.slice(readme.indexOf("## What we changed"), readme.indexOf("## What is here"))
+    .matchAll(/`((?:server|ui|app|shared|vendor)\/[^`<]+)`/g)].map((m) => m[1]);
+  const gone = named.filter((f) => !one.files.has(f));
+  ok(named.length > 8 && !gone.length, "README kể các chỗ đổi Prism bằng những tệp có thật trong bản xuất", gone);
   const { CODE_SPACE_SOURCE } = (await loadTs(["shared/spacename"]))["shared/spacename"];
   ok(JSON.parse(one.files.get("package.json")).repository.url === `git+${CODE_SPACE_SOURCE}.git`,
     "package.json trỏ về đúng địa chỉ mà link trong Cài đặt mở");
@@ -116,7 +123,11 @@ try {
     ["tên kế hoạch", { "server/prismthu.ts": `${HEAD}// theo Blueprint A3\n` }, /tên kế hoạch nội bộ/],
     ["địa chỉ thư", { "app/code/thu.ts": `${HEAD}// hỏi ${mail}\n` }, /địa chỉ thư/],
     ["địa chỉ máy chủ", { "app/code/thu.ts": `${HEAD}// http://203.0.114.9/x\n` }, /địa chỉ máy chủ/],
-    ["loại tệp lạ", { "ui/codespace/ghi.sqlite": "x" }, /loại tệp lạ/],
+    ["họ tên người làm, viết không dấu", { "app/code/thu.ts": `${HEAD}// Do Van Thu Nghiem sửa\n` },
+      /thông tin cá nhân/],
+    ["tệp lạ không phải mã", { "ui/codespace/ghi.sqlite": "x" }, /không phải mã.*ghi\.sqlite/],
+    ["ghi chép nội bộ trong thư mục GPL", { "ui/codespace/noi-bo.md": "việc cần làm\n" }, /không phải mã.*noi-bo\.md/],
+    ["dữ liệu JSON lạ trong thư mục GPL", { "ui/codespace/x.json": "{}\n" }, /không phải mã.*x\.json/],
     ["liên kết mềm", { "ui/codespace/thu.ts": ["120000", "../../server/config.ts"] }, /không phải tệp thường/],
     ["tệp Prism bị sửa", { "vendor/obsidian-prism/LICENSE": "khác\n" }, /khác mã băm.*LICENSE/],
     ["tệp thêm vào cây Prism", { "vendor/obsidian-prism/them.js": "1\n" }, /không có trong vendor\/PRISM.sha256/],
@@ -126,6 +137,20 @@ try {
     const { problems } = buildExport({ ref: commitOf(extra), holder: HOLDER });
     ok(problems.some((p) => re.test(p)) && !problems.some((p) => p.includes(key)), `dừng khi có ${name}`, problems);
   }
+
+  // Mọi dạng khóa thường gặp, mỗi dòng một dạng; ghép chuỗi để bài này không tự mang một chuỗi giống khóa thật.
+  const hex = "0123456789abcdef".repeat(4), mix = "aB3dE5gH".repeat(4);
+  const leaks = [`WS_AGENT_SECRET=${hex}`, `const DESKTOP_SECRET = "${hex}";`, `apiKey: "${hex}"`, `API_KEY='${mix}'`,
+    `elevenApiKey = "${mix}"`, `"password": "${mix}"`, `DATA_KEY=${hex}`, `sk_${hex.slice(0, 48)}`, `sk_live_${mix}`,
+    `rk_live_${mix}`, `GOCSPX-${mix}`, `gsk_${mix}`, `xai-${mix}`, `hf_${mix}`, `Authorization: Bearer ${hex}`,
+    `authorization: bearer ${mix}`];
+  const calm = ["const token = randomBytes(24).toString(\"hex\");", "type Secret = { apiKey: string; token?: string };",
+    "headers: { authorization: `Bearer ${key}` }", "const key = e.key === \"Enter\" ? next : null;"];
+  const { problems: found } = buildExport({ holder: HOLDER,
+    ref: commitOf({ "ui/codespace/thu.ts": HEAD + [...leaks, ...calm].join("\n") + "\n" }) });
+  const slipped = leaks.filter((_, i) => !found.includes(`giống khóa bí mật: ui/codespace/thu.ts:${i + 2}`));
+  ok(!slipped.length, `nhận ra cả ${leaks.length} dạng khóa bí mật`, slipped);
+  ok(found.length === leaks.length, "mã thường có chữ token, secret, key không bị coi là khóa", found);
 
   const run = (dir) => spawnSync(process.execPath, ["tools/export-levitate.mjs", dir, "--ref", commitOf({
     "ui/codespace/thu.ts": "export const a = 1;\n" })], { encoding: "utf8" });

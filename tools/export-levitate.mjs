@@ -12,26 +12,30 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { importsOf, resolveIn } from "./levitate/imports.mjs";
-import { COPYRIGHT_HOLDER, GPL_PATHS, MANIFESTS, isGpl, isUpstream, under } from "./levitate/scope.mjs";
+import { COPYRIGHT_HOLDER, GPL_PATHS, MANIFESTS, isGpl, isPlain, isUpstream, under } from "./levitate/scope.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /** Tệp chỉ có ở repo công khai (README, NOTICE, package.json, hai lệnh thử). */
 const OWN = "tools/levitate/public/";
 const OFL = "public/code-space/fonts/";
 const CODE = /\.(tsx?|[mc]?js|css)$/;
-const KINDS = /\.(tsx?|[mc]?js|css|json|md|txt|woff2|sha256)$/;
 const SPDX = /SPDX-License-Identifier: GPL-3\.0-only/;
 const hash = (algo, b) => createHash(algo).update(b).digest("hex");
 const text = (b) => b.toString("utf8");
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-const SECRET = new RegExp([/\bsk-[\w-]{16}/, /\bgh[pousr]_\w{16}/, /\bgithub_pat_\w{16}/, /\bAIza[\w-]{30}/,
-  /\bAKIA[A-Z0-9]{12}/, /\bxox[abp]-\w/, /\bya29\.[\w-]{16}/, /\beyJ[\w-]{20,}\.[\w-]{10}/, /\br8_\w{20}/,
-  /BEGIN [A-Z ]*PRIVATE KEY/, /\b(?:api_?key|secret|token|passw(?:or)?d)\b["']?\s*[:=]\s*["'][\w+/=-]{24,}["']/i]
-  .map((r) => `(?:${r.source})`).join("|"));
+// Giữ từng mẫu riêng (không ghép .source thành một): mỗi mẫu có cờ của nó. Tên biến không cần đứng riêng một từ
+// (DESKTOP_SECRET, elevenApiKey) và giá trị không cần dấu nháy (dòng kiểu .env).
+const SECRET = [/\bsk[-_][\w-]{16}/, /\b(?:gsk|hf|rk_live|pk_live)_\w{16}/, /\bxai-\w{16}/, /\bGOCSPX-[\w-]{16}/,
+  /\bBearer\s+[\w.+/=-]{24}/i, /\bgh[pousr]_\w{16}/, /\bgithub_pat_\w{16}/,
+  /\bAIza[\w-]{30}/, /\bAKIA[A-Z0-9]{12}/,
+  /\bxox[abp]-\w/, /\bya29\.[\w-]{16}/, /\beyJ[\w-]{20,}\.[\w-]{10}/, /\br8_\w{20}/,
+  /BEGIN [A-Z ]*PRIVATE KEY/, /(?:api_?key|secret|token|passw(?:or)?d)["']?\s*[:=]\s*["'`]?[\w+/=-]{24}/i,
+  /key["']?\s*[:=]\s*["'`]?[0-9a-f]{32}/i];
 // Lịch sử làm việc nội bộ: không phải bí mật, nhưng người ngoài đọc không hiểu và không nên ra ngoài.
 const PLAN = new RegExp(["blueprint", "\\bplan mục", "khác biệt [A-Z]\\d", "\\bbước [A-Z]\\d", "\\bPROGRESS\\.md",
-  "\\b(?:feat|fix|chore|int|lv)/[a-z]+-\\d{4}\\b", "\\bw\\d{1,2}-(?:shell|polish|look|mini|audit)", "\\bw1223\\b"]
+  "\\b(?:feat|fix|chore|int|lv)/[a-z]+-\\d{4}\\b", "\\bapproved by\\b.{0,40}\\bowner\\b",
+  "chủ sở hữu (?:đã )?duyệt", "\\bw\\d{1,2}-(?:shell|polish|look|mini|audit)", "\\bw1223\\b"]
   .join("|"), "i");
 const PLACE = new RegExp("/Users/\\w|/home/(?!user/)\\w|[A-Z]:\\\\+Users\\\\+\\w|synchro-work|\\.copilot|/private/"
   + "|/(?:opt|srv|var/www)/\\w");
@@ -58,15 +62,29 @@ function gitIn(from) {
   };
 }
 
-/** Tên máy, tên đăng nhập, địa chỉ thư của người làm: lấy lúc chạy, để tệp này không tự ghi chúng ra. */
-function personal(git) {
+/** Bỏ dấu: tên người có thể ghi có dấu ở chỗ này, không dấu ở chỗ kia. */
+const plain = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/Đ/g, "D");
+
+/**
+ * Phép thử một dòng có tên máy, tên đăng nhập, địa chỉ thư hay họ tên của người làm. Lấy từ máy và lịch sử git lúc
+ * chạy, để tệp này không tự ghi chúng ra.
+ */
+function personal(git, commit) {
+  // Cả lịch sử của commit được xuất lẫn của nhánh đang mở.
+  const log = (fmt) => git.line("log", `--format=${fmt}`, "-n", "5000", "HEAD", commit).split("\n");
   const skip = /^(root|runner|ubuntu|admin|user|node|build|localhost|.{0,3})$/i;
-  const mails = git.line("log", "--format=%ae%n%ce", "-n", "5000").split("\n")
+  const mails = log("%ae%n%ce")
     .filter((m) => m && !/^noreply@|@users\.noreply\./.test(m));
   const names = [os.userInfo().username, os.hostname().split(".")[0], ...mails.map((m) => m.split("@")[0])]
     .filter((n) => !skip.test(n));
-  const all = [...new Set([...mails, ...names])];
-  return all.length ? new RegExp(all.map(esc).join("|"), "i") : /$^/;
+  // Họ tên: từ hai chữ trở lên (một chữ như "Claude", "GitHub" là từ thường). So không dấu chỉ với tên từ ba chữ: tên
+  // hai chữ bỏ dấu rồi thì trùng với chữ thường gặp.
+  const people = log("%an%n%cn").map((n) => n.trim().normalize("NFC"))
+    .filter((n) => /\s/.test(n) && !/\[bot\]$/.test(n));
+  const any = (list) => (list.length ? new RegExp([...new Set(list)].map(esc).join("|"), "i") : /$^/);
+  const exact = any([...mails, ...names, ...people]);
+  const bare = any(people.map(plain).filter((n) => n.split(/\s+/).length > 2));
+  return (l) => exact.test(l.normalize("NFC")) || bare.test(plain(l));
 }
 
 /** Bảng các mô-đun của Synchro mà phần nối nhập: người dựng một chủ nhà khác phải tự có chúng. */
@@ -107,10 +125,11 @@ export function buildExport({ from = ROOT, ref = "HEAD", holder = COPYRIGHT_HOLD
   // ── Tệp đóng lọt vào một thư mục của phần GPL ──
   const closed = new Map(tree.filter((e) => !isGpl(e.file) && !e.file.startsWith(OWN)).map((e) => [e.id, e.file]));
   for (const e of picked) {
-    if (isUpstream(e.file) || e.file.startsWith(OFL)) continue;
+    if (isUpstream(e.file) || e.file === `${OFL}fonts.css`) continue;
     const b = files.get(e.file);
-    if (!KINDS.test(e.file)) problems.push(`loại tệp lạ, xem lại trước khi công khai: ${e.file}`);
-    if (CODE.test(e.file) && !SPDX.test(text(b.subarray(0, 600)))) {
+    if (!CODE.test(e.file)) {
+      if (!isPlain(e.file)) problems.push(`không phải mã và chưa có trong isPlain của scope.mjs: ${e.file}`);
+    } else if (!SPDX.test(text(b.subarray(0, 600)))) {
       problems.push(`thiếu dòng SPDX GPL-3.0-only ở đầu tệp (mã đóng đặt nhầm chỗ?): ${e.file}`);
     }
     if (b.length && closed.has(e.id)) problems.push(`trùng từng byte với tệp đóng ${closed.get(e.id)}: ${e.file}`);
@@ -172,15 +191,17 @@ Everything under these paths is a byte-for-byte copy of the running application 
   null, 2) + "\n"));
 
   // ── Bí mật, thông tin cá nhân, đường dẫn nội bộ, tên kế hoạch ──
-  const me = personal(git);
+  const me = personal(git, commit);
   for (const [f, b] of files) {
-    if (me.test(f) || PLACE.test("/" + f)) problems.push(`tên tệp mang thông tin riêng: ${f}`);
+    if (me(f) || PLACE.test("/" + f)) problems.push(`tên tệp mang thông tin riêng: ${f}`);
     if (b.includes(0)) continue; // ảnh và phông
     // Tệp upstream đã công khai sẵn và khớp mã băm (hoặc là bài thử của họ, có khóa giả): chỉ soát thông tin của ta.
     const theirs = isUpstream(f) || f === "LICENSE", copied = isGpl(f);
     for (const [i, l] of text(b).split("\n").entries()) {
-      const hit = me.test(l) ? "thông tin cá nhân" : theirs ? null
-        : SECRET.test(l) ? "giống khóa bí mật"
+      // Người giữ bản quyền được nêu tên trong NOTICE một cách có chủ ý, kể cả khi đó là người làm.
+      const ours = f === "NOTICE" && holder.trim() ? l.replaceAll(holder.trim(), "") : l;
+      const hit = me(ours) ? "thông tin cá nhân" : theirs ? null
+        : SECRET.some((r) => r.test(l)) ? "giống khóa bí mật"
           : PLACE.test(l) ? "đường dẫn nội bộ"
             : PLAN.test(l) ? "tên kế hoạch nội bộ"
               // README của repo này nêu trang công khai của sản phẩm một cách có chủ ý.
