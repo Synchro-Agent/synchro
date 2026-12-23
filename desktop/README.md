@@ -20,6 +20,7 @@ thoát.
 ```sh
 export PATH=~/.tools/node-v22.11.0-darwin-arm64/bin:$PATH
 cd desktop
+(cd .. && npm ci)                             # ô sửa mã của khung Tệp (Monaco) lấy từ node_modules của web
 npm ci
 node --experimental-require-module node_modules/electron/install.js   # chỉ khi Node < 22.12 và chưa có Electron
 npm run dev                                   # máy chủ chính thức

@@ -19,6 +19,7 @@ import type { CardView } from "./approvals";
 import type { Http, WsLike } from "./channel";
 import { Core, deviceName } from "./core";
 import { loginEnv } from "./loginenv";
+import { FilePanel, registerFilePanel } from "./fs/filepanel";
 import { screenLockedNow } from "./screenlock";
 import { bridgeEn } from "../i18n/bridge";
 import { registerCodeChannels } from "../code/channels";
@@ -457,40 +458,14 @@ function registerChannels(h: ShellHooks, core: Core) {
   h.ipc.handle("terminal:scrollback", ["terminal"], (p) => pty().call({ op: "scrollback", tab: str(obj(p).tab, 20) }));
   h.ipc.handle("terminal:close", ["terminal"], (p) => pty().call({ op: "close", tab: str(obj(p).tab, 20) }));
 
-  // Khung Tệp: thư mục đã cấp và thư mục nháp, mở bằng app, hiện trong Finder, hoàn tác từ bản sao, gỡ quyền.
-  const allowed = (p: string, chat: string) => {
-    const roots = [...core.grants.views(chat).map((g) => g.root), core.draftDir(chat || null)];
-    const real = (() => {
-      try {
-        return fs.realpathSync.native(p);
-      } catch (e) {
-        console.error("[agent] khung Tệp:", (e as Error).message);
-        return "";
-      }
-    })();
-    return !!real && roots.some((r) => real === r || real.startsWith(r + path.sep)) ? real : "";
-  };
+  // Khung Tệp: thư mục đã cấp và thư mục nháp, sửa tệp, hoàn tác từ bản sao, gỡ quyền.
+  const files = new FilePanel({ backups: core.backups, deny: core.deny, trash: (p) => shell.trashItem(p),
+    roots: (chat) => [...core.grants.views(chat).map((g) => ({ root: g.root, mode: g.mode })),
+      { root: core.draftDir(chat || null), mode: "rw" }] });
+  registerFilePanel(h.ipc, files, { open: (p) => shell.openPath(p), reveal: (p) => shell.showItemInFolder(p) });
   h.ipc.handle("files:roots", ["files"], (p) => {
     const chat = str(obj(p).chat, 80);
     return { grants: core.grants.views(chat), draft: core.draftDir(chat || null) };
-  });
-  h.ipc.handle("files:list", ["files"], async (p) => {
-    const o = obj(p);
-    const dir = allowed(str(o.path, 4000), str(o.chat, 80));
-    if (!dir) return [];
-    const ents = await fs.promises.readdir(dir, { withFileTypes: true });
-    return ents
-      .filter((e) => !e.name.startsWith("."))
-      .slice(0, 2000)
-      .map((e) => ({ name: e.name, dir: e.isDirectory(), path: path.join(dir, e.name) }));
-  });
-  h.ipc.handle("files:open", ["files"], (p) => {
-    const f = allowed(str(obj(p).path, 4000), str(obj(p).chat, 80));
-    return f ? shell.openPath(f) : "";
-  });
-  h.ipc.handle("files:reveal", ["files"], (p) => {
-    const f = allowed(str(obj(p).path, 4000), str(obj(p).chat, 80));
-    if (f) shell.showItemInFolder(f);
   });
   h.ipc.handle("files:backups", ["files"], () => core.backups.list(100));
   h.ipc.handle("files:restore", ["files"], (p) => core.backups.restore(str(obj(p).id, 40)));

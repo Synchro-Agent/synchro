@@ -116,10 +116,14 @@ async function main() {
       format: "esm",
       target: "chrome140",
       loader: { ".woff2": "file", ".svg": "text" },
+      minify: prod,
     });
   }
   copyStatic(ui, join(DIST, "ui"), (f) => f.endsWith(".ts"));
   sharedCss();
+  // Ô sửa mã (Monaco, MIT) gộp vào khung Tệp nên giấy phép phải đi cùng app.
+  for (const f of ["LICENSE", "ThirdPartyNotices.txt"])
+    cpSync(join(WEB, "node_modules", "monaco-editor", f), join(DIST, "licenses", "monaco-editor", f));
   mkdirSync(join(DIST, "assets"), { recursive: true });
   for (const f of ["trayTemplate.png", "trayTemplate@2x.png"]) {
     const p = join(ROOT, "build", f);
