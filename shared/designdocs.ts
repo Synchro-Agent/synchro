@@ -4,7 +4,7 @@
 // Muốn đúng Typst thì cần tệp chạy typst và các gói @preview tải sẵn trong image workspace (workspace/Dockerfile); chưa có.
 // Tệp thuần; designtemplates.ts gắn các mẫu này vào sổ mẫu.
 import { money } from "./designemails";
-import { arr, bullets, esc, nid, num, obj, paras, rich, str, u, type Ctx, type Props } from "./tplkit";
+import { arr, bullets, esc, nid, num, obj, paras, rich, str, type Ctx, type Props } from "./tplkit";
 
 // Chữ trong @page (đầu trang) là chuỗi CSS: thoát \, ", xuống dòng và dấu < để không đóng được thẻ <style>.
 const cssStr = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\n\r]+/g, " ").replace(/</g, "\\3C ")}"`;
@@ -84,42 +84,6 @@ ${str(p.thanks) ? `<p class="sx-doc-thanks" ${nid(c, "thanks")}>${rich(p.thanks,
   },
 };
 export const DOC_ALIASES: Record<string, string> = { "doc-basic-report": "doc-report", "doc-ilm": "doc-proposal", "doc-booklet": "doc-proposal", "doc-charged-ieee": "doc-paper", "doc-ieee": "doc-paper", "doc-research": "doc-paper", "doc-quote": "doc-invoice", "doc-weasyprint-invoice": "doc-invoice" };
-
-export const DOC_TPL_CSS = `.sx-doc{display:flex;flex-direction:column;gap:${u(32)};padding:${u(24)} 0}
-.sx-doc .sx-page{background-color:var(--sx-surface);box-shadow:0 1px 3px rgba(15,23,42,.08);border-radius:${u("var(--sx-ri)")}}
-.sx-doc-cover{min-height:${u(1000)};justify-content:flex-end;position:relative;overflow:hidden;padding:${u(72)} ${u(64)}!important;gap:${u(20)}!important}
-.sx-doc-band{position:absolute;left:0;right:0;top:0;height:${u(12)};background:var(--sx-vivid)}
-.sx-doc-title{max-width:${u(640)}}.sx-doc-sub{font-size:${u(21)};max-width:${u(600)}}
-.sx-doc-meta{display:flex;flex-wrap:wrap;gap:${u(24)};padding-top:${u(16)};border-top:${u(1)} solid var(--sx-line);font-size:${u(14)};color:var(--sx-muted)}
-.sx-doc-body{gap:${u(28)}!important}.sx-doc-toc ol{margin:${u(12)} 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:${u(8)}}
-.sx-doc-toc a{color:inherit;text-decoration:none;display:flex;gap:${u(8)};padding-bottom:${u(6)};border-bottom:${u(1)} dotted var(--sx-line)}
-.sx-doc-sec{display:flex;flex-direction:column;gap:${u(14)}}.sx-doc-h{display:flex;gap:${u(12)};align-items:baseline;font-size:${u(25)}}
-.sx-doc-n{color:var(--sx-accent);font-family:var(--sx-mono);font-size:${u(16)};font-weight:600}
-.sx-doc-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(${u(150)},1fr));gap:${u(12)}}.sx-doc-kpis .sx-card{padding:${u(14)} ${u(16)};gap:${u(2)}}
-.sx-doc-kpi{margin:0;font-family:var(--sx-head);font-size:${u(28)};font-weight:800;line-height:1.2;letter-spacing:-.02em}
-.sx-doc-fig{margin:0;display:flex;flex-direction:column;gap:${u(8)}}
-.sx-doc-pull{margin:${u(8)} 0;padding:${u(8)} 0 ${u(8)} ${u(24)};border-left:${u(3)} solid var(--sx-vivid);font-family:var(--sx-head);font-size:${u(24)};line-height:var(--sx-lh,1.3);font-style:italic;text-wrap:balance}
-.sx-doc-src ol{margin:0;padding-left:1.4em}
-.sx-doc-proposal .sx-doc-cover{min-height:${u(1060)}}.sx-doc-proposal .sx-doc-title{font-size:${u(64)};max-width:${u(620)}}
-.sx-doc-chapter{display:flex;flex-direction:column;gap:${u(14)};padding-top:${u(8)}}.sx-doc-chapter+.sx-doc-chapter{border-top:${u(1)} solid var(--sx-line);padding-top:${u(28)}}
-.sx-doc-chno{margin:0;font-family:var(--sx-head);font-size:${u(56)};font-weight:700;line-height:1;color:var(--sx-accent)}
-.sx-doc-close{padding:${u(24)};background:var(--sx-raised);border-radius:${u("var(--sx-ri)")};display:flex;flex-direction:column;gap:${u(8)}}
-.sx-doc-paper .sx-page{gap:${u(20)}}.sx-doc-paper-head{text-align:center;display:flex;flex-direction:column;gap:${u(14)}}.sx-doc-paper-head .sx-title{font-size:${u(25)}}
-.sx-doc-authors{display:flex;flex-wrap:wrap;justify-content:center;gap:${u(12)} ${u(32)};margin:0;font-size:${u(14)};line-height:1.4}
-.sx-doc-cols{columns:2;column-gap:${u(24)};font-size:${u(13.5)};line-height:1.5;text-align:justify;hyphens:auto}.sx-doc-cols .sx-text{font-size:${u(13.5)};margin:0 0 ${u(8)}}
-.sx-doc-cols .sx-doc-fig,.sx-doc-cols .sx-callout,.sx-doc-cols .sx-doc-kpis{break-inside:avoid;margin:${u(8)} 0}.sx-doc-cols .sx-tpl-list{gap:${u(4)};margin:0 0 ${u(8)}}
-.sx-doc-abs{margin:0 0 ${u(10)};font-size:${u(13)};font-weight:500}.sx-doc-ph{margin:${u(14)} 0 ${u(6)};text-align:center;font-family:var(--sx-body);font-size:${u(13)};font-weight:600;letter-spacing:.06em;text-transform:uppercase;break-after:avoid}
-.sx-doc-psh{margin:${u(8)} 0 ${u(4)};font-size:${u(13.5)};font-weight:500;break-after:avoid}.sx-doc-refs{margin:0;padding-left:1.6em;font-size:${u(12)};line-height:1.45}
-.sx-doc-inv-head{display:flex;justify-content:space-between;align-items:flex-start;gap:${u(24)}}.sx-doc-invoice .sx-display{font-size:${u(48)}}
-.sx-doc-inv-info{margin:0;display:grid;gap:${u(4)};text-align:right;font-size:${u(14)}}.sx-doc-inv-info div{display:flex;gap:${u(8)};justify-content:flex-end}.sx-doc-inv-info dt{color:var(--sx-muted)}.sx-doc-inv-info dd{margin:0;font-weight:600}
-.sx-doc-parties{display:grid;grid-template-columns:1fr 1fr;gap:${u(24)}}.sx-doc-party{font-style:normal;display:flex;flex-direction:column;gap:${u(2)};font-size:${u(14)};line-height:1.5}.sx-doc-party+.sx-doc-party{text-align:right}
-.sx-doc-items td{vertical-align:top}.sx-doc-inv-foot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,${u(300)});gap:${u(32)};align-items:start}
-.sx-doc-pay{display:flex;flex-direction:column;gap:${u(4)}}.sx-doc-pay .sx-small span{color:var(--sx-muted)}.sx-doc-notes{margin-top:${u(12)}}
-.sx-doc-sum td{border-bottom:0;padding:${u(4)} 0}.sx-doc-grand td{font-size:${u(18)};padding-top:${u(10)};color:var(--sx-accent)}
-.sx-doc-thanks{margin:0;font-family:var(--sx-head);font-size:${u(21)};font-style:italic;color:var(--sx-accent)}
-@media (max-width:640px){.sx-doc-cols{columns:1}.sx-doc-parties,.sx-doc-inv-foot{grid-template-columns:1fr}.sx-doc-party+.sx-doc-party{text-align:left}.sx-doc-inv-head{flex-direction:column}.sx-doc-inv-info{text-align:left}.sx-doc-inv-info div{justify-content:flex-start}.sx-doc-cover{min-height:${u(560)}}}
-@page sx-cover{size:A4;margin:0}
-@media print{.sx-doc{padding:0;gap:0}.sx-doc .sx-page{box-shadow:none;border-radius:0;background-color:transparent}.sx-doc .sx-doc-cover{page:sx-cover;min-height:100vh;break-after:page;padding:28mm 22mm!important}.sx-doc-proposal .sx-doc-cover{min-height:100vh}.sx-doc .sx-doc-toc{break-after:page}.sx-doc .sx-doc-cols{font-size:9.5pt}.sx-doc .sx-doc-cols .sx-text{font-size:9.5pt}}`;
 
 export const DOC_TPL_GUIDE = `Mẫu tài liệu A4 điền sẵn (nên dùng: bìa, mục lục, số trang, luật in có sẵn; in PDF bằng Tải về › PDF): trang text/html chỉ cần <script type="application/json" data-sx-template>{"styleArchetype":"<phong cách>","pages":[{"templateId":"…","props":{…}}]}</script>. Chữ thường, **chữ** để nhấn, dòng trống tách đoạn.
 Phần (section): {heading,kicker?,body,bullets?[],kpis?:[{label,value,delta}],table?:{columns[],rows[][],total?[],caption?},chart?,callout?,pullQuote?}.

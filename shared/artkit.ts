@@ -9,8 +9,7 @@ import { kitFont, type KitFontId } from "./designrefs";
 import { KIT_FONT_CSS2, kitFaceUrl } from "./kitfonts";
 import { chartKitJs } from "./design-engine/charts/echarts-presets";
 import { CHART_CSS } from "./designcharts";
-import { DOC_TPL_CSS } from "./designdocs";
-import { SLIDE_TPL_CSS } from "./designtemplates";
+import { DOC_TPL_CSS, SLIDE_TPL_CSS } from "./designtplcss";
 import { TITLE_FLOOR, TITLE_SEL, TYPE_ELS_JS, TYPE_RATIO } from "./deckfit";
 
 // Không đụng data-sx-loc, data-sx-on… của Synchro (đứng sau dấu "-"), chỉ nhận lớp thật, biến thật, và thuộc tính preset.
