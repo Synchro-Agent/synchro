@@ -17,6 +17,7 @@ export const FX_VI2EN: Record<string, string> = {
   "Trang đóng trước khi câu trả lời kịp bắt đầu. Bấm Thử lại để gửi lại.":
     "The page closed before the reply could start. Press Retry to send it again.",
   "Xác minh email để dùng": "Verify your email to use this",
+  "Xác minh email để dùng {name}": "Verify your email to use {name}",
   "Mở thư Synchro đã gửi tới email của bạn rồi bấm nút xác minh. Chưa thấy thư thì gửi lại.":
     "Open the email Synchro sent you and press the verify button. If you can't find it, resend it.",
   "Tin có ảnh sẽ được gửi ngay khi câu trả lời này xong":

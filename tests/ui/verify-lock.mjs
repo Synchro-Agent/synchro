@@ -70,6 +70,8 @@ await part("1. Chưa xác minh: mục còn đó, có ổ khóa, bấm thì mời
   await t.shot("1-khoa-1440");
   await t.click(speech);
   ok(await dialog(t), "bấm Speech: hộp mời xác minh");
+  const head = () => t.ev(`document.querySelector("[role=alertdialog]").innerText.split("\\n")[0]`);
+  ok(await head() === `${ASK} Speech`, "tiêu đề nói đúng phần đang khóa", await head());
   await t.shot("1-hop");
   await theme(t, "dark");
   await t.shot("1-hop-toi");

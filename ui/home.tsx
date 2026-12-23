@@ -112,6 +112,7 @@ import { adoptLegacyData, clearAccountData, ls, setUserScope, userScope } from "
 import { useChatSync, useSyncStatus } from "./chatsync";
 import { chatsForExport, closeChats, hydrateAll, loadChats, needChats, wipeChats, writeJournal } from "./chatload";
 import { callName, shortName, topicTitle } from "../shared/names";
+import { codeSpaceName } from "./codespace/name";
 import { loadCaps, seedCaps, useCaps } from "./capsclient";
 import { hasArtifacts, splitArtifacts, type ArtBlock } from "../shared/artifacts";
 import { BootSkeleton } from "./skeleton";
@@ -276,6 +277,9 @@ const STUDIO_OF: Record<TplKey, "docs" | "slides" | "design"> = { doc: "docs", s
 // (Ngăn kéo điện thoại dưới 640px vẫn giữ nguyên — xem @media trong globals.css.)
 const NARROW = "(max-width: 860px)";
 const NEED_VERIFY = "Xác minh email để dùng";
+/** Tên của phần đang khóa, cho tiêu đề hộp mời xác minh. */
+const gatedName = (f: Feature) => (f === "code" ? codeSpaceName() : f === "speech" ? "Speech"
+  : f === "connectors" ? "Connectors" : tr("tệp đính kèm"));
 // Tin chỉ có tệp, không có chữ.
 const FILES_ONLY = "Xem tệp đính kèm";
 /** Chữ (và skill) đặt sẵn vào ô soạn tin; n tăng mỗi lần đặt. */
@@ -1666,7 +1670,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     if (!me || me.perms.features[f] !== false) return true;
     if (!gated(f)) say("Quản trị viên chưa cho phép tài khoản của bạn dùng tính năng này.");
     else setGc({
-      title: NEED_VERIFY, safe: true, ok: "Gửi lại thư",
+      title: tf("Xác minh email để dùng {name}", { name: gatedName(f) }), safe: true, ok: "Gửi lại thư",
       text: "Mở thư Synchro đã gửi tới email của bạn rồi bấm nút xác minh. Chưa thấy thư thì gửi lại.",
       fn: () => void resendVerify().then((sent) => say(sent ? "Đã gửi. Hãy xem hộp thư và mục Spam."
         : "Chưa gửi được. Hãy thử lại sau, hoặc nhờ quản trị viên.")),
