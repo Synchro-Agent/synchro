@@ -29,7 +29,8 @@ async function fakeServer(dir, css) {
   const user = A.createUser({ email: "an@x.test", name: "An", verified: true });
   const own = A.publicUser(A.getUser(user.id));
   const me = { ...own, needsProfile: false, profile: { ...own.profile, fullName: "An", instructions: "" } };
-  const S = { runs: [], uploads: [], asks: [], files: new Map(), holdUploads: false, contextError: "", lang: "vi",
+  // me: tài khoản trả cho trang; bài kiểm sửa quyền của nó trước khi mở trang.
+  const S = { me, runs: [], uploads: [], asks: [], files: new Map(), holdUploads: false, contextError: "", lang: "vi",
     // Nhóm Orchestra của tài khoản (/api/orchestra) và trình duyệt của Synchro (/api/browser).
     flows: [], browser: { available: false } };
   const frame = (event, data, id) => `${id !== undefined ? `id: ${id}\n` : ""}event: ${event}\ndata: ${s(data)}\n\n`;

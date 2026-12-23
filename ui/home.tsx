@@ -8,7 +8,8 @@ import { getLang, locale, tf, tr, trc, trKey, useLangReady, useLangVer } from ".
 import { resetClock } from "./resetfmt";
 import { FileCard } from "./fileicon";
 import { useFileMenu, saveDoc, fileContext } from "./filemenu";
-import { addKeys, attachFiles, getStatus, abortFile, readyFiles } from "./filestate";
+import { addKeys, attachFiles, getStatus, abortFile, readyFiles, setAttachGate } from "./filestate";
+import { resendVerify } from "./verify";
 import { UPLOAD_ACCEPT } from "../shared/fileproc/types";
 import { projectBrief, stripAppliedNotes, type Rejected } from "../shared/turnctx";
 import { Boundary, Fade, Menu, Thinking } from "./ui";
@@ -86,6 +87,10 @@ const HASH_VIEW: Partial<Record<View, string>> = {
 // Synchro Code có không gian riêng (/code, ui/codespace/): mọi lối vào Code từ trang chat (bảng lệnh, địa chỉ #v=code
 // cũ, Cài đặt) chuyển hẳn sang trang đó.
 const toCode = (id?: number | null) => location.assign(id ? `/code#s=${id}` : "/code");
+/** Tính năng mà tài khoản phải được dùng thì mới mở được trang. */
+const VIEW_NEEDS: Partial<Record<View, Feature>> = {
+  code: "code", speech: "speech", customize: "skills", projects: "projects", project: "projects",
+};
 const VIEW_OF_HASH: Record<string, View> = {
   projects: "projects", artifacts: "artifacts", autopilot: "autopilot", inbox: "autopilot", brain: "brain",
   code: "code", speech: "speech", skills: "customize",
@@ -99,7 +104,7 @@ import type { BootData } from "../server/bootdata";
 import { INBOX_CHANGED, seedInboxCount, useInboxCount, type Fresh } from "./inboxcount";
 import { pageBehind } from "./errorreport";
 import { useFitPlaceholder } from "./phfit";
-import type { ProviderInfo } from "../shared/catalog";
+import type { Feature, ProviderInfo } from "../shared/catalog";
 import { adoptLegacyData, clearAccountData, ls, setUserScope, userScope } from "./userscope";
 import { useChatSync, useSyncStatus } from "./chatsync";
 import { chatsForExport, closeChats, hydrateAll, loadChats, needChats, wipeChats, writeJournal } from "./chatload";
@@ -260,6 +265,7 @@ const STUDIO_OF: Record<TplKey, "docs" | "slides" | "design"> = { doc: "docs", s
 // (Ngăn kéo điện thoại dưới 640px vẫn giữ nguyên — xem @media trong globals.css.)
 const NARROW = "(max-width: 860px)";
 // Menu + là tấm phủ ở đáy từ bề rộng này trở xuống. PLUS_ROOM: chỗ trống (px) đủ cho cả menu và menu con ngắn nhất.
+const NEED_VERIFY = "Xác minh email để dùng";
 // Tin chỉ có tệp, không có chữ.
 const FILES_ONLY = "Xem tệp đính kèm";
 /** Chữ (và skill) đặt sẵn vào ô soạn tin; n tăng mỗi lần đặt. */
@@ -689,6 +695,8 @@ const Composer = memo(function Composer(p: {
   // Kỹ năng và Connectors chung một mục (một menu con có hai tab); tài khoản chỉ được dùng một trong hai thì chỉ
   // có tab đó.
   const canSkills = perms?.features.skills !== false, canConn = perms?.features.connectors !== false;
+  const waits = (f: Feature) => !!app.me?.verifyGated?.includes(f);
+  const lockSc = <span className="sc"><I.Lock size={14} /></span>;
   const hubTab = !canConn ? "skills" : !canSkills ? "conn" : plusTab;
   const pickTab = (k: "skills" | "conn") => { setPlusTab(k); showSub(k); };
   const hubOpen = sub === "skills" || sub === "conn" || sub === "access";
@@ -783,6 +791,7 @@ const Composer = memo(function Composer(p: {
     const h = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.key?.toLowerCase() !== "u" || document.querySelector(".app[inert]")) return;
       e.preventDefault();
+      if (!app.allow("files")) return;
       if (desk()) {
         deskItems().then((m) => m.pickDeskFiles((f) => attachRef.current(f), say))
           .catch((x: unknown) => { console.warn("[desk] pickFiles:", x); say("Không mở được hộp chọn tệp"); });
@@ -950,6 +959,7 @@ const Composer = memo(function Composer(p: {
   // Chụp màn hình thật: trình duyệt hỏi chọn màn hình / cửa sổ / tab, chụp một khung hình rồi đính kèm như ảnh tải lên.
   const shot = async () => {
     setMenu(false);
+    if (!app.allow("files")) return;
     if (!navigator.mediaDevices?.getDisplayMedia) return say("Trình duyệt này không hỗ trợ chụp màn hình");
     let stream: MediaStream | null = null;
     // Lỗi ở bước nào cũng phải thôi chia sẻ màn hình, không để trình duyệt báo "đang chia sẻ" mãi.
@@ -982,8 +992,13 @@ const Composer = memo(function Composer(p: {
             plugins={sub === "plugins"} hasPlugins={deskPlugins > 0}
             onSlash={() => { setV("/"); setSl(""); ta.current?.focus(); }}
             onPlugins={() => setSub(sub === "plugins" ? null : "plugins")} /> : <>
-          {perms?.features.files !== false && <button className="menu-item" onClick={() => { setMenu(false); openUpload(); }}><I.Clip />Tải lên hoặc thêm tệp<span className="sc kbd-hint">⌘U</span></button>}
-          {perms?.features.files !== false && <button className="menu-item" onClick={shot}><I.Camera />Chụp ảnh màn hình</button>}
+          {(perms?.features.files !== false || waits("files")) && <>
+            <button className="menu-item" title={waits("files") ? NEED_VERIFY : undefined}
+              onClick={() => { setMenu(false); openUpload(); }}><I.Clip />Tải lên hoặc thêm tệp
+              {waits("files") ? lockSc : <span className="sc kbd-hint">⌘U</span>}</button>
+            <button className="menu-item" title={waits("files") ? NEED_VERIFY : undefined} onClick={shot}>
+              <I.Camera />Chụp ảnh màn hình{waits("files") && lockSc}</button>
+          </>}
           </>}
           <button className="menu-item" aria-haspopup="dialog" onClick={openDs}><I.Palette />Làm theo kiểu này…</button>
           {p.onProject && perms?.features.projects !== false && (p.projects?.length ? (
@@ -1006,6 +1021,8 @@ const Composer = memo(function Composer(p: {
               <span className="sc"><I.ChevronR size={16} /></span>
             </button>
           </>}
+          {waits("connectors") && <button className="menu-item" title={NEED_VERIFY}
+            onClick={() => { setMenu(false); app.allow("connectors"); }}><I.Connectors />Connectors{lockSc}</button>}
           {sub === "plugins" && deskChat
             && <PluginMenu chat={deskChat} say={say} onBack={() => setSub(null)} onClose={() => setMenu(false)} />}
           {sub && sub !== "plugins" && (
@@ -1471,7 +1488,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const [providers, setProviders] = useState<Providers>();
   const [signupOpen, setSignupOpen] = useState(true);
   // Máy chủ chưa có khóa ElevenLabs: thành viên không thấy mục Speech (không có gì để dùng, và họ không thêm khóa được); quản trị viên vẫn thấy để biết phải thêm khóa.
-  const [speechReady, setSpeechReady] = useState(true);
   const [authLeaving, setAuthLeaving] = useState(false);
   // Phim giới thiệu cho tài khoản mới (ui/introfilm.tsx): giữ màn đăng nhập tới khi phim phủ kín màn hình. Vào app (từ phim hoặc từ lời
   // chào khi đăng nhập lại): logo bay về chỗ, trang chủ lắp lại quanh đó (ui/handoff.ts); reveal giấu logo thật của app tới khi bản sao
@@ -1531,7 +1547,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   };
   // Mở app: gói khởi động hoặc /api/auth/me, tự thử lại khi chưa kết nối được; phiên hết hạn khi đang mở (homehooks.ts useBoot).
   const { bootErr, retry: bootRetry, expired, setExpired } = useBoot({ boot: bootRef.current, me, setMe, apply: (j, b) => {
-    setProviders(j.providers); setSignupOpen(j.signupOpen !== false); setSpeechReady(j.speechReady !== false);
+    setProviders(j.providers); setSignupOpen(j.signupOpen !== false);
     if (j.user) {
       enterAccount(j.user);
       // Gieo các kho của trang từ gói khởi động (sau enterAccount: kho nào cũng theo vùng dữ liệu của tài khoản đang mở).
@@ -1600,11 +1616,24 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     setModel(f);
   }, [models, model]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (me && view === "code" && !me.perms.features.code) setView("new");
-    if (me && view === "speech" && (!me.perms.features.speech || (!speechReady && !me.isAdmin))) setView("new");
-    if (me && view === "customize" && !me.perms.features.skills) setView("new");
-    if (me && (view === "projects" || view === "project") && !me.perms.features.projects) setView("new");
-  }, [me, model, view, speechReady]);
+    const need = VIEW_NEEDS[view];
+    if (me && need && !me.perms.features[need]) setView("new");
+  }, [me, view]);
+  /** Tính năng đang khóa chỉ vì chưa xác minh email: mục của nó vẫn hiện, kèm ổ khóa. */
+  const gated = (f: Feature) => !!me?.verifyGated?.includes(f);
+  /** Được dùng tính năng f không. Không thì nói lý do: mời xác minh email, hoặc quản trị viên đã tắt. */
+  const allow = useEvent((f: Feature): boolean => {
+    if (!me || me.perms.features[f] !== false) return true;
+    if (!gated(f)) say("Quản trị viên chưa cho phép tài khoản của bạn dùng tính năng này.");
+    else setGc({
+      title: NEED_VERIFY, safe: true, ok: "Gửi lại thư",
+      text: "Mở thư Synchro đã gửi tới email của bạn rồi bấm nút xác minh. Chưa thấy thư thì gửi lại.",
+      fn: () => void resendVerify().then((sent) => say(sent ? "Đã gửi. Hãy xem hộp thư và mục Spam."
+        : "Chưa gửi được. Hãy thử lại sau, hoặc nhờ quản trị viên.")),
+    });
+    return false;
+  });
+  useEffect(() => setAttachGate(() => allow("files")), [allow]);
   // Xóa bộ não (Cài đặt → Bộ não): quên luôn bộ nhớ của các dự án (lưu trong trình duyệt).
   useEffect(() => {
     const forget = () => setProjects((ps) => ps.map((p) => (p.mem?.length ? { ...p, mem: [] } : p)));
@@ -1740,14 +1769,9 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // U6: mục bị tắt theo quyền (feature flags) coi như địa chỉ lạ — không ghi vào #v= và không mở khi gặp link #v= đó.
   const viewAllowed = useCallback((v: View): boolean => {
     if (!me) return true; // chưa biết quyền: cho qua, lớp bảo vệ ở trên sẽ chỉnh lại khi biết
-    const f = me.perms.features;
-    if (v === "code") return f.code !== false;
-    if (v === "speech") return f.speech !== false && (speechReady || !!me.isAdmin);
-    if (v === "customize") return f.skills !== false;
-    if (v === "projects" || v === "project") return f.projects !== false;
-    if (v === "artifacts") return caps.art !== false;
-    return true; // autopilot, brain, new, chat
-  }, [me, speechReady, caps.art]);
+    const need = VIEW_NEEDS[v];
+    return v === "artifacts" ? caps.art !== false : !need || me.perms.features[need] !== false;
+  }, [me, caps.art]);
   // Địa chỉ mà trạng thái hiện tại nên có: Cài đặt (#s=) ưu tiên, rồi đoạn chat không ẩn danh (#c=), rồi mục (#v=).
   const curHash = (): string => {
     if (modal === "settings") return settingsHash(settingsTab);
@@ -1769,6 +1793,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       if (!me) return; // chờ biết quyền
       const v = VIEW_OF_HASH[mv[1]];
       if (v && viewAllowed(v)) { setView(v); if (v === "projects") setCurProj(null); }
+      else if (v && VIEW_NEEDS[v]) allow(VIEW_NEEDS[v]);
       setBootDone(true); return;
     }
     setBootDone(true);
@@ -1790,7 +1815,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     if (want.startsWith("#s=") && !cur.startsWith("#s=")) pageBehind.hash = cur;
     if (step === "push") { if (want.startsWith("#s=")) settingsFrom.current = cur; history.pushState(null, "", url); }
     else history.replaceState(null, "", url);
-  }, [view, cur, meta?.inc, modal, settingsTab, loaded, bootDone, me, speechReady, caps.art]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [view, cur, meta?.inc, modal, settingsTab, loaded, bootDone, me, caps.art]); // eslint-disable-line react-hooks/exhaustive-deps
   // Địa chỉ → trạng thái: nút Back / Forward (popstate). Đóng Cài đặt khi địa chỉ không còn là #s=.
   useEffect(() => {
     const onPop = () => {
@@ -1805,6 +1830,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       if (mv) {
         const v = VIEW_OF_HASH[mv[1]];
         if (v && viewAllowed(v)) { setCur(null); setCurProj(null); setView(v); }
+        else if (v && VIEW_NEEDS[v]) allow(VIEW_NEEDS[v]);
         // Địa chỉ cũ (#v=inbox) bấm khi đang ở đúng trang đó: view không đổi nên hiệu ứng ghi địa chỉ không chạy lại,
         // phải tự đổi sang địa chỉ mới ở đây.
         const canon = v && HASH_VIEW[v];
@@ -2682,12 +2708,18 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const nav = ({ v, icon, label, badge, onPick, on }: {
     v: View; icon: React.ReactNode; label: string; badge?: number; onPick?: () => void; on?: boolean;
   }) => {
+    const need = VIEW_NEEDS[v], locked = !!need && gated(need);
     const act = on ?? (view === v || (v === "projects" && view === "project"));
     return (
       <button key={v} data-nav={v} onPointerEnter={() => PRELOAD[v]?.()} onFocus={() => PRELOAD[v]?.()}
         aria-current={act ? "page" : undefined} className={`nav-item ${act ? "active" : ""}`}
-        onClick={() => { setView(v); if (v === "projects") setCurProj(null); onPick?.(); }}>
+        title={locked ? NEED_VERIFY : undefined}
+        onClick={() => {
+          if (need && !allow(need)) return;
+          setView(v); if (v === "projects") setCurProj(null); onPick?.();
+        }}>
         {icon}<span className="nav-l">{label}</span>
+        {locked && <span className="nav-lock"><I.Lock size={14} /></span>}
         {badge
           ? <span className="nav-badge" aria-label={`${badge} kết quả chưa đọc`}>{badge > 99 ? "99+" : badge}</span>
           : null}
@@ -2727,13 +2759,16 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const chat = x.chat !== undefined && x.status === "done" && !x.proposals;
     say(msg, { label: chat ? tr("Mở đoạn chat") : trc("Mở Autopilot", "autopilot"), run: () => openFresh(x) });
   }, (x) => openFresh(x));
+  const goConnectors = useEvent(() => {
+    if (allow("connectors")) { setCzTab("connectors"); setView("customize"); }
+  });
   // Bảng lệnh ⌘K: lệnh nhanh và cách mở từng loại kết quả.
   const paletteCmds: PaletteCmd[] = [
     { id: "new", label: "Đoạn chat mới", icon: <I.Plus size={16} />, keys: "⇧⌘O", hay: "new chat tao moi", run: goNew },
     { id: "autopilot", label: "Autopilot", icon: <I.Autopilot size={16} />, run: () => setView("autopilot"),
       hay: "autopilot hop thu inbox tac vu nen lich hen cron ket qua tu dong" },
     { id: "hub", label: "Kho kỹ năng", icon: <I.Plugins size={16} />, hay: "skill hub plugin thu vien", run: goCustom },
-    { id: "connectors", label: "Connectors", icon: <I.Connectors size={16} />, hay: "connectors mcp ket noi", run: () => { setCzTab("connectors"); setView("customize"); } },
+    { id: "connectors", label: "Connectors", icon: <I.Connectors size={16} />, hay: "connectors mcp ket noi", run: goConnectors },
     ...(caps.art !== false ? [{ id: "artifacts", label: "Artifacts", icon: <I.Shapes size={16} />, hay: "ung dung apps", run: () => setView("artifacts") }] : []),
     // Cùng icon với mục Dự án ở thanh bên và menu "+".
     { id: "projects", label: "Dự án", icon: <I.Layers size={16} />, hay: "projects",
@@ -2811,7 +2846,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const projPick = useMemo(() => projects.filter((x) => !x.archived).map((x) => ({ id: x.id, name: x.name })), [projects]);
   const onSend = useEvent(send), onSteerE = useEvent(onSteer), onStop = useEvent(stop), goCustomE = useEvent(goCustom);
   const goNewE = useEvent(() => goNew());
-  const goConnectors = useEvent(() => { setCzTab("connectors"); setView("customize"); }), openUpload = useEvent(() => setModal("upload"));
+  const openUpload = useEvent(() => { if (allow("files")) setModal("upload"); });
   const onVoice = useEvent(() => { stopSpeak(); setSpeaking(null); setVoiceOn(true); });
   const onProject = useEvent((pid: number | undefined) => {
     if (!projects.length) { setModal("proj"); return; }
@@ -2894,7 +2929,9 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     more: view === "chat" && meta ? { open: titleMenu === "more", toggle: () => toggleChatMenu("more"),
       menu: chatMenuOf("more", meta) } : undefined,
     share: view === "chat" ? () => setModal("share") : undefined,
-    code: me && me.perms.features.code !== false ? () => toCode() : undefined,
+    code: me && (me.perms.features.code !== false || gated("code")) ? () => { if (allow("code")) toCode(); }
+      : undefined,
+    codeLocked: gated("code"),
   };
   // Speech và Bộ não tự vẽ thanh trên nhưng vẫn có viên Levitate ở góc phải như mọi trang khác của Synchro.
   const workbar = <WorkBar after={!!inDesk} page={{ code: pageTools.code }} />;
@@ -2909,6 +2946,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // đoạn chat mới rồi gửi.
   const onDeskCompose = (c: Composed) => {
     const r = c.files.length ? attachFiles(c.send ? [] : files, c.files, say) : null;
+    // Chưa được dùng tệp (lý do đã báo): chữ nằm lại ô soạn, không gửi tin thiếu tệp.
+    if (r && !r.keys.length) { if (c.text) setPrefill((p) => ({ t: c.text, n: p.n + 1 })); return; }
     if (!c.send) {
       if (r) setFiles((o) => addKeys(o, r.keys, say));
       if (c.folder) say(tf("Synchro làm việc được trong thư mục {name}", { name: c.folder }));
@@ -2997,7 +3036,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     ask: (t: string) => { setModal(null); setTimeout(() => { goNewRef.current(); setPrefill((p) => ({ t: tr(t), n: p.n + 1 })); }, 180); },
     confirm: (title: string, text: string, ok: string, fn: () => void, o?: { safe?: boolean }) =>
       setGc({ title, text, ok, fn, safe: o?.safe }),
-    wipe, me: me ?? null, setMe, logout: logoutEv,
+    wipe, allow, me: me ?? null, setMe, logout: logoutEv,
   }), [me]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Thanh bên và khung đoạn chat là component memo (Sidebar.tsx, Thread.tsx): nhận một ref hàm luôn trỏ tới bản mới nhất của Home
@@ -3107,7 +3146,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
           </div>}
           {caps.art !== false && nav({ v: "artifacts", icon: <I.Shapes />, label: "Artifacts" })}
           {nav({ v: "autopilot", icon: <I.Autopilot />, label: "Autopilot", badge: inboxN })}
-          {me?.perms.features.speech !== false && (speechReady || me?.isAdmin) && <>
+          {gated("speech") && nav({ v: "speech", icon: <I.Speech />, label: "Speech" })}
+          {me?.perms.features.speech !== false && <>
             <div className="nav-row">
               {nav({
                 v: "speech", icon: <I.Speech />, label: "Speech",

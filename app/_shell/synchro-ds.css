@@ -367,6 +367,8 @@ html body .sidebar .nav-row>.nav-item{flex:1;min-width:0;padding-right:36px}
 .sidebar .nav-row:hover .nav-chev,.sidebar .nav-chev:focus-visible,.sidebar .nav-chev.open{opacity:1}
 .sidebar .nav-chev svg{transition:transform var(--ds-mid) var(--ds-ease)}
 .sidebar .nav-chev.open svg{transform:rotate(90deg)}
+/* Mục đang khóa chờ xác minh email. */
+.sidebar .nav-lock{margin-left:auto;display:grid;color:var(--text-3)}
 /* Số chưa đọc của Autopilot: nét chữ vừa (500), không đậm, trên viên thuốc mực. */
 html body .sidebar .nav-badge{margin-left:auto;min-width:18px;height:18px;padding:0 5px;border-radius:999px;
   display:inline-grid;

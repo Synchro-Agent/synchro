@@ -1,7 +1,7 @@
 "use client";
 // Dải nhắc xác minh email cho tài khoản mới: không chặn chat. Gửi lại thư ngay tại đây; xác minh ở tab khác thì quay lại trang này là tự biến mất và mở đủ tính năng.
 import { useEffect, useState } from "react";
-import { getLang } from "./i18n";
+import { resendVerify } from "./verify";
 import type { AuthUser } from "./auth";
 import * as I from "./icons";
 import { Spinner } from "./spinner";
@@ -20,10 +20,7 @@ export function VerifyBanner({ me, onChange }: { me: AuthUser | null; onChange: 
   if (!pending || hidden) return null;
   const resend = async () => {
     setState("busy");
-    try {
-      const r = await fetch("/api/auth/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ resend: true, lang: getLang() }) });
-      setState(r.ok ? "sent" : "limit");
-    } catch { setState("limit"); }
+    setState(await resendVerify() ? "sent" : "limit");
   };
   return (
     <div className="verify-banner" role="status">

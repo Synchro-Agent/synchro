@@ -24,7 +24,9 @@ export default async function Page() {
     try { boot = await bootFor(req, { fast: true }); }
     catch (e) { console.error("[code boot]", e); }
   }
-  if (!boot?.user || boot.user.perms.features.code === false) redirect("/");
+  // Có tài khoản mà chưa được dùng Code: trang chủ đọc địa chỉ này rồi nói lý do.
+  if (boot?.user && boot.user.perms.features.code === false) redirect("/#v=code");
+  if (!boot?.user) redirect("/");
   return <>
     {/* Màu sáng / tối đúng ngay lần vẽ đầu (ui/codespace/hostthemeboot.ts). */}
     <script dangerouslySetInnerHTML={{ __html: HOST_THEME_BOOT }} />

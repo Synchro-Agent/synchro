@@ -33,6 +33,7 @@ export type PageTools = {
   share?: () => void;
   /** Sang không gian Code riêng (/code). */
   code?: () => void;
+  codeLocked?: boolean;
 };
 
 /** Những gì một nút cần biết để quyết định có hiện không, đang bật không, bấm thì làm gì. */
@@ -47,7 +48,9 @@ export type WorkItem = {
   /** Nút có chữ (viên thuốc) thay cho nút icon. */
   text?: boolean;
   /** Gợi ý khi rê chuột cho nút có chữ. */
-  hint?: () => string;
+  hint?: (env: WorkEnv) => string;
+  /** Nút còn đó nhưng đang khóa: thêm hình ổ khóa, gợi ý nói cách mở. */
+  locked?: (env: WorkEnv) => boolean;
   /** Phím tắt: [hiện trong gợi ý (đúng phím của menu gốc trong app), giá trị cho aria-keyshortcuts]. */
   keys?: [glyph: string, aria: string];
   available: (env: WorkEnv) => boolean;
@@ -126,8 +129,10 @@ export const PAGE_ITEMS: WorkItem[] = [
   {
     id: "code", group: "page", text: true, cls: "code-btn",
     name: () => codeSpaceName(),
-    hint: () => tf("Mở {name}: phiên code, agent và workspace của bạn", { name: codeSpaceName() }),
+    hint: (e) => e.page.codeLocked ? tr("Xác minh email để dùng")
+      : tf("Mở {name}: phiên code, agent và workspace của bạn", { name: codeSpaceName() }),
     available: (e) => !!e.page.code,
+    locked: (e) => !!e.page.codeLocked,
     run: (e) => e.page.code?.(),
   },
 ];
@@ -206,9 +211,10 @@ export function WorkBar({ page = {}, after = false }: { page?: PageTools; after?
             aria-pressed={x.active && !menu ? on : undefined} aria-haspopup={menu ? "menu" : undefined}
             aria-expanded={menu ? on : undefined}
             aria-keyshortcuts={x.keys?.[1]} data-tip={x.text ? undefined : x.keys ? `${name}  ${x.keys[0]}` : name}
-            title={x.hint?.()} data-wb={x.id} onClick={() => x.run(env)}>
+            title={x.hint?.(env)} data-wb={x.id} onClick={() => x.run(env)}>
             {x.icon && <I.Icon name={x.icon} size={x.text ? 15 : 17} />}
             {x.text && <span className="wb-tx">{name}</span>}
+            {x.locked?.(env) && <I.Icon name="Lock" size={13} />}
             {x.text && n > 0 && <span className="prod-n">{n}</span>}
             {!x.text && n > 0 && <span className="wb-n">{n > 99 ? "99+" : n}</span>}
             {x.dot?.(env) && <span className="brw-dot" aria-hidden />}

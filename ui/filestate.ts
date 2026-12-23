@@ -161,6 +161,10 @@ export function addKeys(cur: readonly string[], keys: readonly string[], say?: S
   return capFiles([...cur], fresh, say);
 }
 
+// Mọi lối đính kèm (dán, kéo thả, ⌘U, menu +, ứng dụng máy tính) đều qua attachFiles: tài khoản chưa được dùng tệp thì
+// chặn ở đây một lần. Hàm do trang chủ đặt, tự nói lý do cho người dùng.
+let mayAttach = () => true;
+export const setAttachGate = (f: () => boolean) => { mayAttach = f; };
 /**
  * Bắt đầu tải các tệp lên dưới tên thẻ riêng (attachKeys, tính theo danh sách thẻ cur) và trả tên thẻ của từng tệp.
  * Người gọi tự thêm keys vào danh sách thẻ bằng addKeys, nên dùng được trong setState dạng hàm khi danh sách có thể
@@ -169,6 +173,7 @@ export function addKeys(cur: readonly string[], keys: readonly string[], say?: S
  * model sẽ nhận cả hai bản, nên nói rõ để họ bỏ thẻ cũ nếu muốn.
  */
 export function attachFiles(cur: readonly string[], list: readonly File[], say?: Say, o: { raw?: boolean } = {}) {
+  if (!mayAttach()) return { keys: [], note: undefined };
   const keys = attachKeys(list, cur);
   list.forEach((f, i) => ingestFile(f, say, { ...o, key: keys[i] }));
   // Chỉ thẻ mới thêm: kéo lại đúng tệp đã mang tên "x (2).txt" thì trả lại thẻ đó, không có gì để báo.
