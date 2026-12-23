@@ -88,6 +88,17 @@ function masterBlob(file: string): Promise<string> {
   return p;
 }
 
+/** URL ảnh master ở máy chủ studio (cổng loopback của máy chạy daemon) mà thư viện ảnh nền của Dock đặt cho <img>. */
+const STUDIO_MASTER = /^http:\/\/127\.0\.0\.1:\d{1,5}\/masters\/([^/?#]+)(?:\?|$)/;
+/** Trỏ ảnh xem trước trong Dock về đúng tệp đó ở bản vendored cùng origin. Thư viện chỉ nhận URL loopback nên không đổi
+ *  được từ dữ liệu gửi xuống; phải đổi ngay khi src vừa đặt, vì tải hỏng thì Prism gỡ luôn thẻ ảnh. */
+export function masterImages(dock: ParentNode) {
+  for (const im of dock.querySelectorAll<HTMLImageElement>("img.wp-card-canvas")) {
+    const file = STUDIO_MASTER.exec(im.getAttribute("src") ?? "")?.[1];
+    if (file && MASTER_FILE.test(file)) im.src = MASTERS + file;
+  }
+}
+
 let started = false;
 /** Phiên đang mở trong tab; undefined: trang chưa báo. */
 let session: number | null | undefined;
