@@ -1538,7 +1538,8 @@ addNew(VI2EN, {
   "Không hỏi gì: Synchro tự sửa tệp và chạy lệnh để làm xong việc.": "Never asks: Synchro edits files and runs commands on its own to finish the job.",
   "Kiểu xem": "Transcript view", "Kiểu trả lời": "Output style", "Gợi ý: bấm Tab để dùng": "Suggestion: press Tab to use it",
   "Chế độ quyền": "Permission mode", "Quyền của Synchro trong phiên này": "Synchro's permissions in this session",
-  "Đang tắt ở Cài đặt → Synchro Code (Cho phép chế độ Tự động).": "Turned off in Settings → Synchro Code (Allow auto mode).",
+  "Đang tắt ở Cài đặt → Quyền và an toàn (Cho phép chế độ Tự động).":
+    "Turned off in Settings → Permissions and safety (Allow auto mode).",
   "Đã bỏ các quyền \"luôn cho phép\" của phiên": "Cleared this session's \"always allow\" permissions", "quyền \"luôn cho phép\"": "\"always allow\" permissions",
   "Đang chạy": "Running", "Cần bạn": "Needs you", "Chờ xem lại": "Ready for review", "Xong": "Done",
   "Đã khôi phục phiên code": "Code session restored", "Đã lưu trữ phiên code": "Code session archived", "Khôi phục": "Restore", "Code đã lưu trữ ·": "Archived code ·",

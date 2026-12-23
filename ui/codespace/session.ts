@@ -34,6 +34,7 @@ import {
   afterDone, nextLater, ruleText, sentNote, steerDelivered, steerRefused, summaryText, systemFor, userContent,
   type Att, type Ctx, type Queued, type Rules, type Sent,
 } from "./compose";
+import { useViewPref } from "./viewpref";
 import { getCodeTeam } from "./teampref";
 
 export type CNode = {
@@ -77,7 +78,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
   // Chế độ làm việc và luật dự án dùng chung mọi phiên, như khung Code cũ (cùng khóa lưu).
   const [mode, setMode] = usePref("codeMode", "auto");
   const [rules, setRules] = usePref<Rules>("codeRules", RULES0);
-  const [viewDef] = usePref<TView>("codeView", "normal");
+  const viewDef = useViewPref();
   const permNow: Perm = perm ?? {
     mode: cp ? (cp.permMode === "auto" && !cp.allowBypass ? "edits" : cp.permMode) : "auto", allow: [],
   };
@@ -622,7 +623,8 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
   return {
     path, busy, loaded, hasSession: sid !== null, perm: permNow, setPermMode, resetAllow, send, stop, steer, answer,
     wsRetry, wsSkip, queue: mine, unqueue, mode, setMode, rules, setRules, style: styleNow, setStyle,
-    view: view ?? viewDef, setView: (v: TView) => setView(v === viewDef ? null : v), suggest, ctx, setCtx, addCtx,
+    view: view ?? viewDef.view, thinking: view ? view !== "normal" : viewDef.thinking,
+    setView: (v: TView) => setView(v === viewDef.view ? null : v), suggest, ctx, setCtx, addCtx,
     summarize, wsOk, sendOrLater, kids, branch, retry, pickBranch, acceptFile, expandHidden,
     copyText: (n: CNode) => unredact(n.ai),
   };

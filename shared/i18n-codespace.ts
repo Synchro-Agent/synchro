@@ -305,7 +305,9 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Cách Synchro viết câu trả lời ở phiên mới.": "How Synchro writes replies in new sessions.",
   "Menu ⋮ của phiên đổi riêng cho phiên đó.": "A session's ⋮ menu changes it for that session only.",
   "Bình thường gấp các bước công cụ.": "Normal folds tool steps.",
-  "Suy nghĩ hiện cả phần suy luận khi model gửi.": "Thinking also shows reasoning when the model sends it.",
+  "Suy nghĩ của model bật riêng ở mục Giao diện.": "Model thinking has its own switch in Appearance.",
+  "Tìm cài đặt…": "Search settings…", "Xóa chữ đang tìm": "Clear search",
+  "Không có cài đặt nào khớp.": "No matching settings.",
   "Chi tiết mở mọi bước kèm đầu vào và kết quả.": "Verbose opens every step with its input and result.",
   "Sau mỗi lượt, một model nhanh đánh dấu phiên ở thanh bên: cần bạn, chờ xem lại, hay đã xong.":
     "After each turn, a fast model marks the session in the sidebar: needs you, ready for review, or done.",
@@ -360,8 +362,7 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Dùng chung cài đặt giao diện của Synchro": "Shared with Synchro's appearance setting",
   "Hiện suy nghĩ của model": "Show thinking",
   "Phần suy luận hiện trong câu trả lời khi model gửi": "Show the model's reasoning in replies when it sends it",
-  "Nền sáng hay tối của {name}. Cài đặt của Obsidian Prism nằm ngay bên dưới.":
-    "Light or dark background for {name}. Obsidian Prism settings are right below.",
+  "Nền sáng hay tối của {name}.": "Light or dark background for {name}.",
   "Nhảy giữa các tin nhắn của bạn": "Jump between your messages",
   "Mặc định của phiên mới, đồng bộ và dữ liệu phiên Code.": "Defaults for new sessions, sync and Code session data.",
   "Agent được tự làm gì, và thông tin nào được che trước khi gửi đi.":
@@ -412,6 +413,9 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Không áp dụng ở Levitate: chế độ Trò chuyện cần dịch vụ chạy trong ứng dụng máy tính gốc.":
     "Not available in Levitate: chat mode needs a service that runs inside the original desktop app.",
   "Để trò chuyện, dùng khung chat của Synchro.": "To chat, use Synchro chat.",
+  "Không áp dụng trên web: Synchro không đọc được tệp và thư viện game trên máy của bạn.":
+    "Not available on the web: Synchro can't read files or game libraries on your computer.",
+  "Đã mở thư mục chứa tệp trong khung Tệp": "Opened the file's folder in the Files pane",
   "Đã tải tệp về để mở bằng ứng dụng trên máy của bạn":
     "File downloaded so you can open it with an app on your computer",
   "tệp không thuộc phiên đang mở": "the file doesn't belong to the open session",
@@ -442,7 +446,7 @@ export const CODESPACE_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
 ];
 // Chữ giữ nguyên ở cả hai ngôn ngữ. Các câu lỗi CDP là văn bản của giao thức mà đường truyền thay CDP trả cho daemon
 // Prism đúng như Chrome trả (mã upstream so khớp nguyên chữ), nên không dịch.
-export const CODESPACE_SAME = ["Workspace, git, pull request", "Push ({n})",
+export const CODESPACE_SAME = ["Extra High", "Workspace, git, pull request", "Push ({n})",
   "socket closed", "Invalid parameters", "Cannot find context with specified id",
   "Cannot find default execution context",
   "Execution context was destroyed.", "Target closed", "Uncaught", "Invalid arguments: should be exactly one string."];

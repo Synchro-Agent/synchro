@@ -57,23 +57,33 @@ function Tool({ t, live, verbose, sid }: { t: ToolStep; live: boolean; verbose: 
   const input = Object.keys(t.input).length ? JSON.stringify(t.input, null, 2).slice(0, 4000) : "";
   const running = !t.done && live;
   const more = !!out || (verbose && !!input) || !!t.image;
+  const toggle = () => { if (more) setOpen(!open); };
   return (
     <div className="cs-tool" data-testid="tool-call-row" data-ag-tool-row="1" data-state={running ? "running" : "done"}>
-      <button type="button" className="cs-tool-h" aria-expanded={open} onClick={() => more && setOpen(!open)}>
-        {running && <span data-testid="status-loading-spinner" className="cs-spin" aria-hidden />}
-        <b>{tr(VERB[t.name] ?? t.name)}</b>
-        <span className="cs-tool-arg" data-notr>{argOf(t)}</span>
-        {t.ok === false && <em className="cs-tool-err">{tr("lỗi")}</em>}
+      <div className="cs-tool-h">
+        <button type="button" className="cs-tool-b" aria-expanded={open} onClick={toggle}>
+          {running && <span data-testid="status-loading-spinner" className="cs-spin" aria-hidden />}
+          <b>{tr(VERB[t.name] ?? t.name)}</b>
+          <span className="cs-tool-arg" data-notr>{argOf(t)}</span>
+          {t.ok === false && <em className="cs-tool-err">{tr("lỗi")}</em>}
+        </button>
         {t.diff && (
+          // Huy hiệu +/- là một nút riêng cạnh dòng, như ở chủ nhà gốc: tiêu điểm nằm ở huy hiệu chứ không ở cả dòng,
+          // và Prism giành cú bấm vào nó để mở diff. Dấu trừ là "-" của bàn phím vì Prism nhận số dòng xóa theo dấu đó.
           // Đường dẫn tuyệt đối của tệp trong máy của người dùng (workspace của phiên), như chủ nhà gốc đưa đường dẫn
           // trên máy: Prism hỏi daemon diff của đúng tệp đó.
-          <span data-testid="diff-line-count" className="cs-diffn" data-ag-diff-uri={uriOf(t.diff.path, sid)}
+          <span role="button" tabIndex={0} data-testid="diff-line-count" className="cs-diffn"
+            data-ag-diff-uri={uriOf(t.diff.path, sid)}
             data-ag-diff-json={JSON.stringify({ uri: uriOf(t.diff.path, sid), additions: t.diff.add,
-              deletions: t.diff.del })}>
-            <span className="cs-add">+{t.diff.add}</span> <span className="cs-del">−{t.diff.del}</span>
+              deletions: t.diff.del })} onClick={toggle}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" && e.key !== " ") return;
+              e.preventDefault(); e.currentTarget.click();
+            }}>
+            <span className="cs-add">+{t.diff.add}</span> <span className="cs-del">-{t.diff.del}</span>
           </span>
         )}
-      </button>
+      </div>
       {open && verbose && input && <pre className="cs-tool-out" data-testid="cs-tool-input" data-notr>{input}</pre>}
       {open && t.image && <img className="cs-shot" src={`data:image/jpeg;base64,${t.image}`}
         alt={tr("Ảnh chụp màn hình")} />}
@@ -319,12 +329,11 @@ function Text({ text, live, say, dev }: { text: string; live: boolean; say: Say;
 }
 
 type Block = AStep | { k: "tools"; ts: ToolStep[] };
-/** Bước của lượt theo kiểu xem: công cụ liền nhau gộp một nhóm; suy nghĩ chỉ hiện khi kiểu xem không phải Bình
- *  thường; danh sách việc nằm ở thẻ riêng. */
-function blocksOf(steps: AStep[], view: TView): Block[] {
+/** Bước của lượt: công cụ liền nhau gộp một nhóm; suy nghĩ chỉ hiện khi được bật; danh sách việc nằm ở thẻ riêng. */
+function blocksOf(steps: AStep[], thinking: boolean): Block[] {
   const out: Block[] = [];
   for (const s of steps) {
-    if (s.k === "think") { if (view !== "normal") out.push(s); continue; }
+    if (s.k === "think") { if (thinking) out.push(s); continue; }
     if (s.k !== "tool") { out.push(s); continue; }
     if (s.name === "update_plan") continue;
     const last = out[out.length - 1];
@@ -407,13 +416,13 @@ function Changed({ steps }: { steps: AStep[] }) {
 
 /** Phần trả lời của agent cho một lượt. ws: chỉ lượt cuối, khi workspace chưa dùng được (thử lại / trả lời không cần
  *  workspace). dev: công cụ của code block (Diff với lượt trước, chấp nhận vào tệp ngữ cảnh, bung đoạn bị ẩn…). */
-export function AgentTurn({ n, live, onAnswer, say, ws, view, dev, sid }: {
+export function AgentTurn({ n, live, onAnswer, say, ws, view, thinking, dev, sid }: {
   n: CNode; live: boolean; onAnswer: OnAnswer; say: Say; ws?: { retry: () => void; skip: () => void }; view: TView;
-  dev?: DevCtx; sid: number | null;
+  thinking: boolean; dev?: DevCtx; sid: number | null;
 }) {
   const steps = useMemo(() => n.steps ?? [], [n.steps]);
   const running = live && !n.done;
-  const blocks = useMemo(() => blocksOf(steps, view), [steps, view]);
+  const blocks = useMemo(() => blocksOf(steps, thinking), [steps, thinking]);
   // "Đã làm trong …" của lượt đã xong: như khung hội thoại gốc, kiểu xem Bình thường thu phần công cụ và suy nghĩ
   // vào dòng này (mở ra thì Prism tự mở luôn các nhóm công cụ bên trong); Suy nghĩ và Chi tiết để mở sẵn. Người dùng
   // bấm thì giữ lựa chọn đó tới khi đổi kiểu xem.
