@@ -46,10 +46,13 @@ export function surfacesOf(st: ExtState): Record<Surface, ExtSurface> {
   };
   return { web, desktop: { ...NONE, via: web.via } };
 }
-/** Bản tiện ích trước 1.1 chỉ giữ một kết nối: ghép nơi này thì mất nơi kia, nên cần nhắc cập nhật. */
+/**
+ * Cần nhắc cập nhật: trước 1.1 tiện ích chỉ giữ một kết nối, ghép nơi này thì mất nơi kia; bản 1.1 bấm Dừng ở khung chat
+ * mà các bước còn lại vẫn chạy trong Chrome, và hai bên có khi lấy nhầm tab hay tệp của nhau.
+ */
 const outdated = (v: string | null) => {
   const m = /^(\d+)\.(\d+)/.exec(v ?? "");
-  return !!m && (Number(m[1]) < 1 || (Number(m[1]) === 1 && Number(m[2]) < 1));
+  return !!m && (Number(m[1]) < 1 || (Number(m[1]) === 1 && Number(m[2]) < 2));
 };
 
 const NAME = { web: "Web", desktop: "Desktop", task: "Autopilot" } as const;

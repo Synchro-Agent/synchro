@@ -85,7 +85,10 @@ export function createControl(chrome, o = {}) {
       turns: new Map(), // lượt đã làm trên làn này -> lần gần nhất
       via: "", // kết nối đã giao lệnh gần nhất: trạng thái của làn gửi về đúng kết nối đó
       halts: new Map(), haltAt: 0, // lượt đã bị bấm Dừng -> lúc bấm
-      running: new Set(), // { no, turn } của các thao tác đang chạy (hai đoạn chat cùng nơi dùng chung một làn)
+      // { turn, no, halt } của các thao tác đang chạy (hai đoạn chat cùng nơi dùng chung một làn). halt: lý do thao tác
+      // đó bị dừng, lô nhiều bước xem trước mỗi bước.
+      running: new Set(),
+      went: "", // địa chỉ làn vừa mở: tệp tải từ đúng địa chỉ đó là của làn này
       paused: false, waiters: [], // Tạm dừng: các thao tác đang chờ người dùng bấm Tiếp tục
     };
     lanes.set(L.k, L);
@@ -196,6 +199,9 @@ export function createControl(chrome, o = {}) {
     }
     const bad = refusal(tab);
     if (bad) throw bad;
+    // Lượt trước vừa xong và đang gỡ khỏi tab này: gắn chen vào thì Chrome báo "đã gắn", rồi lệnh gỡ mới tới và mọi
+    // thao tác của lượt mới hỏng.
+    await detaching.get(tab.id);
     try { await chrome.debugger.attach({ tabId: tab.id }, "1.3"); }
     catch (e) {
       const m = String(e?.message ?? e);
@@ -228,13 +234,20 @@ export function createControl(chrome, o = {}) {
       { expression: "window.__synOverlay && window.__synOverlay.paused(true)" }).catch(() => {});
     return s;
   }
-  async function detachTab(tabId, s) {
+  const detaching = new Map(); // tab đang gỡ dở -> lời hứa gỡ xong
+  function detachTab(tabId, s) {
     sessions.delete(tabId);
     s.closed = true;
     const expression = "window.__synOverlay && window.__synOverlay.remove()";
-    // Tab vừa đóng hay Chrome đã tự gỡ: không còn dải để bỏ.
-    await chrome.debugger.sendCommand({ tabId }, "Runtime.evaluate", { expression }).catch(() => {});
-    await chrome.debugger.detach({ tabId }).catch(() => {});
+    const p = (async () => {
+      // Tab vừa đóng hay Chrome đã tự gỡ: không còn dải để bỏ. Trang đang treo thì không đợi mãi.
+      await withTimeout(chrome.debugger.sendCommand({ tabId }, "Runtime.evaluate", { expression }), 3000, "treo")
+        .catch(() => {});
+      await chrome.debugger.detach({ tabId }).catch(() => {});
+      if (detaching.get(tabId) === p) detaching.delete(tabId);
+    })();
+    detaching.set(tabId, p);
+    return p;
   }
   async function detachAll(L) {
     for (const [tabId, s] of [...sessions]) if (s.L === L) await detachTab(tabId, s);
@@ -529,12 +542,13 @@ export function createControl(chrome, o = {}) {
     }
     L.hint = hintOf(a);
     let r;
-    const run = { turn, no: () => {} };
+    const run = { turn, no: () => {}, halt: "" };
     L.running.add(run);
     try {
       r = await new Promise((ok, no) => {
         run.no = no;
-        const go = () => checkTabs(L, a).then(() => A.tool(L.k, a)).then(ok, no);
+        // Bị dừng trong lúc chờ người dùng bấm Tiếp tục thì không chạy nữa.
+        const go = () => { if (!run.halt) checkTabs(L, a).then(() => A.tool(L.k, a, run)).then(ok, no); };
         if (!L.paused) return go();
         // Đang tạm dừng: giữ thao tác tới khi người dùng bấm Tiếp tục; quá HOLD_MS thì báo máy chủ để hỏi lại (thao tác chưa chạy).
         const t = setTimeout(() => { L.waiters = L.waiters.filter((f) => f !== resume); ok({ paused: true }); },
@@ -581,20 +595,42 @@ export function createControl(chrome, o = {}) {
       L.turns.clear();
       L.haltAt = at; L.busyAt = 0;
       L.S.halt = BY_USER;
-      for (const x of runs) x.no(new BrowserError(STOPPED,
-        by === "user" ? BY_USER : "Đã dừng theo yêu cầu từ Synchro."));
-      L.running.clear();
+      for (const x of runs) cut(L, x, by === "user" ? BY_USER : BY_CHAT);
       if (by === "user") tell(L, { t: "stopped" });
       await detachAll(L);
       report(L).catch(() => {});
     }));
+  // Thao tác bị dừng: báo người chờ ngay, và để bước đang dở là bước cuối.
+  function cut(L, run, why) {
+    run.halt = why;
+    L.running.delete(run);
+    run.no(new BrowserError(STOPPED, why));
   }
-  // Không ghi làn: dừng mọi làn. via: lệnh tới từ kết nối này, chỉ dừng việc của tài khoản đó.
-  const stop = (by = "user", laneId, via) => stopLanes(by, pickLanes(laneId, via));
+  const BY_CHAT = "Đã dừng theo yêu cầu từ Synchro.";
+  }
+  // Dừng đúng một lượt (nút Dừng của một đoạn chat): đoạn chat khác đang chung làn thì làm tiếp.
+  async function stopTurn(L, turn) {
+    L.turns.delete(turn);
+    L.halts.set(turn, Date.now());
+    for (const x of [...L.running]) if (x.turn === turn) cut(L, x, BY_CHAT);
+    if (L.running.size || L.turns.size) return;
+    L.S.halt = BY_CHAT; L.busyAt = 0;
+    L.paused = false; L.waiters = [];
+    await detachAll(L);
+    report(L).catch(() => {});
+  }
+  // Không ghi làn: dừng mọi làn. via: lệnh tới từ kết nối này, chỉ dừng việc của tài khoản đó. turn: chỉ lượt đó.
+  const stop = (by = "user", laneId, via, turn = "") => (turn
+    ? Promise.all(pickLanes(laneId, via).filter((L) => inTurn(L, turn)).map((L) => stopTurn(L, turn)))
+    : stopLanes(by, pickLanes(laneId, via)));
+  /** Lượt này đang có thao tác chạy, hay còn dở, trên làn L. */
+  const inTurn = (L, turn) => L.turns.has(turn) || [...L.running].some((x) => x.turn === turn);
   // Hết lượt: thôi điều khiển (gỡ dải, ngắt chrome.debugger); giữ tab đang dùng để lượt sau làm tiếp.
   async function releaseLane(L) {
     clearTimeout(L.idleT);
-    if (L.S.acting > 0 || L.waiters.length) return;
+    if (L.running.size || L.waiters.length) return;
+    // Bước cuối của thao tác vừa bị dừng còn đang làm dở: không cho nó gắn lại vào tab.
+    if (L.S.acting > 0) L.S.halt = BY_CHAT;
     L.paused = false; L.lastTurn = ""; L.busyAt = 0;
     await detachAll(L);
     report(L).catch(() => {});
@@ -621,6 +657,9 @@ export function createControl(chrome, o = {}) {
     if (ss) { ss.closed = true; ss.emit("close"); }
     shared.delete(id); sessions.delete(id);
     for (const L of lanes.values()) {
+      // Lượt đã hết mà thao tác của nó còn chạy (khung chat bị dừng, máy chủ thôi chờ): không ai cần kết quả nữa, để
+      // chạy nốt là vẫn bấm trong Chrome của người dùng sau khi Synchro đã báo xong.
+      if (turn && [...L.running].some((x) => x.turn === turn)) { await stopTurn(L, turn); continue; }
       L.mine.delete(id);
       if (Number(L.S.tab) === id) L.S.tab = [...(L.S.hist ?? [])].reverse().find((x) => Number(x) !== id) ?? "";
     }

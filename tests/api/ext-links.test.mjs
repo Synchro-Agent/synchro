@@ -75,7 +75,7 @@ function world({ codes = {}, keys = {}, down = false } = {}) {
 const control = () => {
   const c = { calls: [], scope: () => "all", resend: async (s) => { c.calls.push(["resend", s]); } };
   c.call = async (a, turn, lane, via) => { c.calls.push(["call", lane, via, turn]); return { ok: lane }; };
-  c.stop = (by, lane) => c.calls.push(["stop", by, lane]);
+  c.stop = (by, lane, _via, turn) => c.calls.push(["stop", by, lane, turn]);
   c.release = (lane, turn) => c.calls.push(["release", lane, turn]);
   return c;
 };
@@ -131,7 +131,7 @@ try {
     const kv = store({ "link.web": cfg("w"), "link.desktop": cfg("d", B) });
     const { L, c } = await boot(kv, w);
     ok(S(L) === "online/online" && w.open() === "d,w", "hai WebSocket mở song song", S(L));
-    ok(w.sock("w").sent[0].t === "hello" && w.sock("w").sent[0].lanes === 1, "báo máy chủ là biết tách làn",
+    ok(w.sock("w").sent[0].t === "hello" && w.sock("w").sent[0].lanes === 2, "báo máy chủ là biết tách làn",
       w.sock("w").sent[0]);
     w.sock("d").say({ t: "call", id: 1, a: {}, turn: "t1" });
     w.sock("w").say({ t: "call", id: 2, a: {}, turn: "t2", s: "desktop" });
@@ -141,8 +141,8 @@ try {
       "không ghi làn thì là làn của kết nối; ghi làn thì theo lệnh", c.calls);
     ok(w.sock("d").sent.some((x) => x.t === "res" && x.id === 1) &&
       w.sock("w").sent.some((x) => x.t === "res" && x.id === 2), "trả lời về đúng kết nối");
-    w.sock("w").say({ t: "stop", s: "web" });
-    ok(JSON.stringify(c.calls.at(-1)) === JSON.stringify(["stop", "synchro", "web"]), "Dừng đúng làn", c.calls.at(-1));
+    w.sock("w").say({ t: "stop", s: "web", turn: "t1" });
+    ok(c.calls.at(-1).join() === "stop,synchro,web,t1", "Dừng đúng làn, đúng lượt", c.calls.at(-1));
     ok(L.origins().join() === `${A},${B}`, "biết địa chỉ của cả hai máy chủ", L.origins());
     w.sock("w").close(1006); await sleep(10);
     ok(S(L) === "offline/online" && !L.allOnline() && L.anyOnline(), "Web mất mạng: Desktop vẫn nối", S(L));

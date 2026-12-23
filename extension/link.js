@@ -3,7 +3,7 @@
 // - Kết nối: POST /api/browser/ext/connect (Authorization: Bearer khóa) → vé WebSocket một phút → WebSocket tới
 //   /ws-agent/ext.
 // - Lệnh: { t: "call", id, a, turn, s } → control.call() → { t: "res", id, r } hoặc { t: "res", id, error, status };
-//   { t: "stop", s }; { t: "release", s, turn }. s là làn (web / desktop / task): máy chủ cũ không gửi thì là làn của
+//   { t: "stop", s, turn? }; { t: "release", s, turn }. s là làn (web / desktop / task): máy chủ cũ không gửi thì là làn của
 //   chính kết nối này. Lệnh của Desktop có thể tới qua kết nối của web khi Desktop chưa ghép nối riêng. Dừng và hết
 //   lượt chỉ đụng việc của tài khoản đang dùng kết nối này.
 // - Giữ kết nối: { t: "ka" } mỗi 20 giây (service worker của tiện ích không bị Chrome tắt khi WebSocket còn trao đổi);
@@ -122,7 +122,7 @@ export function createLink({
       if (ws !== s) return;
       tries = 0;
       set("online", "");
-      send({ t: "hello", ...meta(), lanes: 1, scope: control.scope() });
+      send({ t: "hello", ...meta(), lanes: 2, scope: control.scope() });
       control.resend(slot).catch((e) => console.debug("Synchro:", e?.message));
       clearInterval(ka);
       ka = setInterval(() => send({ t: "ka" }), 20_000);
@@ -150,7 +150,7 @@ export function createLink({
     if (j.t === "call") {
       try { send({ t: "res", id: j.id, r: await control.call(j.a ?? {}, j.turn ?? "", j.s ?? slot, slot) }); }
       catch (e) { send({ t: "res", id: j.id, error: e?.message || String(e), status: e?.status ?? 500 }); }
-    } else if (j.t === "stop") control.stop("synchro", j.s, slot);
+    } else if (j.t === "stop") control.stop("synchro", j.s, slot, j.turn);
     else if (j.t === "release") control.release(j.s, j.turn, slot);
   }
 

@@ -22,7 +22,7 @@ import type { Ask } from "./approvals";
 import { buildContext } from "./fileproc";
 import { toAnthropic, toOpenAI, toResponses, withPages } from "./llmcall";
 import { placeUploads, type Upload } from "./uploads";
-import { runBrowserTool } from "./browsertools";
+import { releaseBrowser, runBrowserTool, type BrowserCtx } from "./browsertools";
 import { getPrefs, patchSession, type PermMode } from "./codestore";
 import { topRule } from "./brain";
 import { gitOp } from "./codegit";
@@ -187,6 +187,8 @@ export async function runAgentTurn(o: {
   unattended?: boolean;
   /** Phiên Code gửi từ web hay Synchro Desktop: chọn kết nối Chrome của đúng nơi đó. Việc nền luôn là làn "task". */
   surface?: Surface;
+  /** Người dùng bấm Dừng ngay trên Chrome: dừng cả lượt Code, như nút Dừng của khung Code. */
+  onStop?: () => void;
 }) {
   const { user } = o;
   let pick = o.pick;
@@ -195,7 +197,7 @@ export async function runAgentTurn(o: {
   // Trạng thái phiên chỉ lưu ở máy chủ khi bật đồng bộ (tắt đồng bộ thì mọi thứ của phiên ở lại thiết bị).
   const mark = (p: Parameters<typeof patchSession>[2]) => { if (prefs.sync && !o.quiet) patchSession(user.id, sidNum, p); };
   mark({ running: true });
-  let teamEnd: ((ok: boolean) => Promise<void>) | null = null, leadOk = false;
+  let teamEnd: ((ok: boolean) => Promise<void>) | null = null, leadOk = false, bctx: BrowserCtx | undefined;
   try {
     const info = await exec(user.id, d, { cmd: "git rev-parse --abbrev-ref HEAD 2>/dev/null; git remote get-url origin 2>/dev/null | sed -E 's#https://[^@/]*@#https://#'", timeout: 20 });
     const [branch, remote] = info.out.split("\n");
@@ -209,8 +211,8 @@ export async function runAgentTurn(o: {
     const tools = [...agentTools(list.length, scripts), ...more.map((x) => x.def)];
     const extra: ExtraTool[] = more.map((x) => ({ name: x.def.name, run: x.run }));
     const surface: Lane = o.task ? "task" : o.surface ?? "web";
-    const bctx = { target: "synchro" as const, def: "synchro" as const, scope: `code:${o.sid}`, cookies: prefs.cookies,
-      surface };
+    bctx = { target: "synchro", def: "synchro", scope: `code:${o.sid}`, cookies: prefs.cookies, surface,
+      signal: o.signal, cancel: o.onStop };
     // Bản riêng của lượt: kết quả nhóm mang chữ trang web thì lượt này hạ chế độ quyền (dưới) mà không đổi lựa chọn
     // của phiên; danh sách "luôn cho phép" vẫn dùng chung để khóa mới được lưu như cũ.
     const perm = { ...o.perm, allow: o.perm.allow };
@@ -363,6 +365,8 @@ export async function runAgentTurn(o: {
     return { ...out, d, model: writer.key };
   } finally {
     await teamEnd?.(leadOk).catch((e: Error) => console.warn("[orchestra] bản chụp cuối của nhóm lỗi:", e.message));
+    // Như lượt chat: xong thì trả Chrome lại cho người dùng (gỡ dải điều khiển, thôi giữ tab).
+    releaseBrowser(user.id, bctx);
     mark({ running: false });
   }
 }

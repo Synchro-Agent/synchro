@@ -61,7 +61,7 @@ const NOW = Date.now();
 const dev = (id, surface, o = {}) =>
   ({ id, name: `Google Chrome · macOS ${id}`, browser: "Google Chrome", createdAt: NOW,
   lastSeen: NOW, connected: true, active: true, scope: "all", tab: null, acting: false, paused: false, last: null,
-  version: "1.1.0", surface, ...o });
+  version: "1.2.0", surface, ...o });
 const none = { paired: false, connected: false, via: null, off: false, mine: true, acting: false, paused: false,
   tab: null, last: null };
 const own = (s, o = {}) => ({ ...none, paired: true, connected: true, via: s, ...o });
@@ -184,7 +184,7 @@ try {
     "nhận đúng trình duyệt");
 
   console.log("4. Khung cạnh chat");
-  r = await show("hub", state("web", [dev("a", "web", { version: "1.0.0" })],
+  r = await show("hub", state("web", [dev("a", "web", { version: "1.1.0" })],
     own("web", { acting: true, tab: TAB }), { ...none, via: "web" }), "hub");
   ok(r[0].stop && await t.ev(`/Tiện ích có bản mới/.test(document.body.textContent)`), "bản cũ: nhắc cập nhật", r);
   await click("[aria-label=Web] .ext-lnk-stop");

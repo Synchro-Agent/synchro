@@ -1055,7 +1055,8 @@ export function createActor(env) {
   }
 
   // Nhiều thao tác liền nhau trong một lần gọi (gõ cả biểu mẫu, chọn đáp án nhiều câu): chạy lần lượt, dừng ở thao tác lỗi đầu tiên.
-  async function tool(u, a) {
+  // run.halt: riêng lời gọi này bị dừng. s.halt của cả làn được xóa khi lượt sau bắt đầu, lúc đó bước cũ có thể còn dở.
+  async function tool(u, a, run) {
     const s = st(u);
     s.acting++;
     emit(u, { t: "agent", kind: "start" });
@@ -1077,7 +1078,8 @@ export function createActor(env) {
       const results = [];
       for (const [i, x] of list.entries()) {
         if (!x || typeof x !== "object" || x.action === "batch") { results.push({ i: i + 1, error: "Thao tác không hợp lệ" }); break; }
-        if (s.halt) { results.push({ i: i + 1, action: x.action, error: s.halt }); break; }
+        const halt = s.halt || run?.halt;
+        if (halt) { results.push({ i: i + 1, action: x.action, error: halt }); break; }
         try {
           const g = await guard(x);
           if (g) { results.push({ i: i + 1, action: x.action, error: SIGNIN_HALT }); break; }
