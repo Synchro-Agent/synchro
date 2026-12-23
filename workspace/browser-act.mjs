@@ -521,6 +521,8 @@ export function createActor(env) {
   const remap = (txt, n) => String(txt ?? "").replace(/^\[(\d+)\]/gm, (_, x) => `[${n * FRAME + Number(x)}]`);
   // Góc trên trái của vùng nội dung khung f theo khung nhìn của trang chính (cộng dồn khung lồng nhau).
   async function frameOffset(c, f, depth = 0) {
+    // Khung có khi chưa được đánh số: model lấy ref bằng browser_find mà chưa đọc trang lần nào.
+    await markFrames(c);
     const b = await evaluate(c, call(`frameBox(${f.n})`), 5000, f.parent).catch(() => null);
     if (!b) return null;
     if (!f.parent || depth > 5) return b;
@@ -679,7 +681,9 @@ export function createActor(env) {
     const s = st(u);
     await sleep(250);
     const now = await pages(u).catch(() => []);
-    const fresh = now.find((x) => !before.includes(x.id));
+    // Trình duyệt nói được tab nào mở ra tab mới thì chỉ theo tab do trang này mở: người dùng (hay bên kia của tiện ích)
+    // có khi mở tab đúng lúc đó, nhảy sang là các bước sau bấm nhầm trang.
+    const fresh = now.find((x) => !before.includes(x.id) && (x.opener === undefined || x.opener === s.tab));
     if (!fresh) return null;
     remember(s, fresh.id);
     s.tab = fresh.id;
@@ -716,6 +720,28 @@ export function createActor(env) {
     return out;
   };
 
+  /** Địa chỉ model đưa → địa chỉ mở được: thêm http(s) khi thiếu, chữ thường thì tìm Google. */
+  function pageUrl(raw) {
+    let url = String(raw ?? "").trim();
+    if (!url) throw new BrowserError(400, "Thiếu địa chỉ trang.");
+    // "vidu.vn:8080", "localhost:3000": phần trước dấu hai chấm là tên máy, không phải giao thức.
+    if (/^(([\w-]+\.)*localhost|127\.[\d.]+|0\.0\.0\.0|\[::1\])([:/?#]|$)/i.test(url)) url = "http://" + url;
+    else if (!/^[a-z][a-z0-9+.-]*:/i.test(url) || /^[\w-]+(\.[\w-]+)+:\d/.test(url)) url = /\s/.test(url) || !/\./.test(url)
+      ? `https://www.google.com/search?q=${encodeURIComponent(url)}` : "https://" + url;
+    if (!/^(https?|about|data|file):/i.test(url)) throw new BrowserError(400, "Chỉ mở được địa chỉ http(s).");
+    if (/^file:/i.test(url) && !env.allowFile) throw new BrowserError(400, "Không mở được tệp trên máy chủ.");
+    return url;
+  }
+  // Địa chỉ là tệp tải về (bảng xuất, hóa đơn): Chrome báo ERR_ABORTED vì trang không đổi, nhưng tệp vẫn được tải.
+  // Trả tệp vừa bắt đầu tải (đợi nó tải xong một lát), hoặc null khi trang hỏng thật.
+  async function savedFile(u, before) {
+    const s = st(u);
+    let d;
+    for (let i = 0; i < 10 && !(d = s.downloads.find((x) => !before.has(x.id))); i++) await nap(u, 200);
+    for (let i = 0; i < 25 && d?.state === "inProgress"; i++) await nap(u, 200);
+    return d ?? null;
+  }
+
   // Thao tác chạm vào trang (gõ, bấm, chạy mã, cấp quyền…): không làm khi trang đang mở là trang đăng nhập của bên thứ ba (stopAt).
   // Không gồm hộp thoại (đọc địa chỉ trang lúc hộp thoại còn mở thì treo tới hết giờ) và các thao tác chỉ xem / rời trang.
   const SIGNIN_GUARDED = new Set(["click", "hover", "type", "key", "select", "drag", "upload", "eval", "permission"]);
@@ -732,10 +758,13 @@ export function createActor(env) {
       await env.ready?.(u);
       const op = String(a.op ?? a.tab_action ?? "list");
       if (op === "new") {
-        const id = await env.newTab(u, String(a.url || "about:blank"));
-        await switchTab(u, id);
-        const c = await env.session(u); if (a.url) await settle(c, 300);
-        return { ...(await info(c)), tabs: await tabsNow(u) };
+        // Mở tab trắng rồi đi tới địa chỉ bằng đúng thao tác mở trang: đưa thẳng địa chỉ cho trình duyệt thì địa chỉ
+        // thiếu https:// mở nhầm trang của chính tiện ích, và trang không mở được lại báo "không có tab này".
+        const url = a.url ? pageUrl(a.url) : "";
+        await switchTab(u, await env.newTab(u, "about:blank"));
+        const c = await env.session(u);
+        const at = url ? await act0(u, { action: "navigate", url }) : await info(c);
+        return { ...at, tabs: await tabsNow(u) };
       }
       if (op === "switch") { await switchTab(u, String(a.id ?? a.index ?? "")); const c = await env.session(u); return { ...(await info(c)), tabs: await tabsNow(u) }; }
       if (op === "close") {
@@ -794,20 +823,23 @@ export function createActor(env) {
           return { ...(await here(c)), ...extra(u) };
         }
         if (to === "reload") { await c.send("Page.reload"); await settle(c, 300); return { ...(await here(c)), ...extra(u) }; }
-        let url = to;
-        if (!url) throw new BrowserError(400, "Thiếu địa chỉ trang.");
-        if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = /^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(url) ? "http://" + url : /\s/.test(url) || !/\./.test(url) ? `https://www.google.com/search?q=${encodeURIComponent(url)}` : "https://" + url;
-        if (!/^(https?|about|data|file):/i.test(url)) throw new BrowserError(400, "Chỉ mở được địa chỉ http(s).");
-        if (/^file:/i.test(url) && !env.allowFile) throw new BrowserError(400, "Không mở được tệp trên máy chủ.");
+        const url = pageUrl(to), files = new Set(s.downloads.map((d) => d.id));
         // Người dùng tự mở trang (thanh địa chỉ): không báo "Synchro đang điều khiển".
         if (!a.user) emit(u, { t: "agent", kind: "navigate", label: url.slice(0, 200) });
         const load = c.once("Page.loadEventFired", 20_000);
         const r = await c.send("Page.navigate", { url }, 30_000);
+        const file = /ERR_ABORTED/.test(r.errorText ?? "") ? await savedFile(u, files) : null;
+        if (file) {
+          const note = "Địa chỉ này là tệp tải về nên trang đang mở không đổi. "
+            + "Đọc nội dung tệp bằng browser_downloads op=\"read\".";
+          return { saved: file.name, note, ...(await here(c)), ...extra(u) };
+        }
         if (r.errorText) return { error: `Không mở được ${url}: ${r.errorText}`, ...(await here(c)) };
         // Chuyển trong cùng trang (đổi #…) không có sự kiện tải trang.
         if (r.loaderId) await load;
         await settle(c, 200);
-        return { ...(await here(c)), ...extra(u) };
+        const at = await here(c), why = env.refuse?.(at);
+        return { ...at, ...(why ? { note: why } : {}), ...extra(u) };
       }
       case "read": {
         const max = Math.max(2000, Math.min(Number(a.max_chars) || 40_000, 80_000));

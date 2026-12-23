@@ -316,6 +316,46 @@ try {
     ok(tabOf(C, "web") !== 101 && !W.scripts.some((s) => s.tabId === 101),
       "không bao giờ điều khiển chính trang Synchro");
   }
+
+  console.log("5. Dừng một đoạn chat, hai lượt nối đuôi, trang mở tab");
+  {
+    const W = fake(), C = make(W), js = (expression, t) => C.call({ action: "eval", expression }, t, "web", "web");
+    await open(C, "web", "https://a.test/", "t1");
+    const click = { action: "key", key: "Enter" }, id = tabOf(C, "web"), keys = () => W.keys.length;
+    const lot = err(C.call({ action: "batch", actions: Array(30).fill(click) }, "t1", "web", "web"));
+    await js("1+1", "t2");
+    while (!keys()) await sleep(5);
+    await C.stop("synchro", "web", "web", "t1");
+    ok(await lot === 499, "đoạn bị dừng báo ngay");
+    await sleep(700);
+    const n = keys(); await sleep(1500);
+    ok(keys() === n, "không còn phím nào gõ vào trang", [n, keys()]);
+    ok(await err(js("1+1", "t2")) === 0 && W.attached.has(id), "đoạn kia làm tiếp, Chrome không bị gỡ");
+    ok(await err(js("1+1", "t1")) === 499, "lệnh tới muộn của đoạn đã dừng bị từ chối");
+    await C.stop("synchro", "web", "web", "t2");
+    ok(!W.attached.size, "không còn đoạn nào: gỡ dải ngay");
+  }
+  {
+    const W = fake(), C = make(W);
+    await open(C, "web", "https://a.test/", "t1");
+    const off = W.chrome.debugger.detach;
+    W.chrome.debugger.detach = async (t) => { await sleep(60); return off(t); };
+    const end = C.release("web", "t1");
+    ok(await err(C.call({ action: "eval", expression: "1+1" }, "t2", "web", "web")) === 0, "lượt sau vào ngay");
+    await end;
+    ok(W.attached.has(tabOf(C, "web")), "lệnh gỡ của lượt trước không gỡ mất tab của lượt sau", [...W.attached]);
+  }
+  {
+    const W = fake(), C = make(W, { scope: "group" });
+    await open(C, "web", "https://a.test/"); await open(C, "desktop", "https://b.test/");
+    const w = tabOf(C, "web"), d = tabOf(C, "desktop");
+    // Tab của Web đang hiện nên Chrome ghi nó là nơi mở, dù chính trang của Desktop mở tab này.
+    W.chrome.debugger.onEvent.fire({ tabId: d }, "Page.windowOpen", { url: "https://b.test/moi" });
+    const t = await W.chrome.tabs.create({ url: "https://b.test/moi", openerTabId: w });
+    await sleep(10);
+    ok(C.openedBy(t.id) === "desktop" && W.titles(t.id) === "Synchro · Desktop", "tab mới về đúng bên đã mở nó",
+      [C.openedBy(t.id), W.titles(t.id)]);
+  }
 } catch (e) { ok(false, "chạy hết bài", e.stack); }
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${pass} đạt, ${fail} lỗi`);
