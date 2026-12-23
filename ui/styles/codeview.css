@@ -624,6 +624,9 @@ html[data-tw="wide"] .cv-wrap {width:min(1160px,100%)
 }
 .cv-composer textarea.cv-sugg-on::placeholder {color:color-mix(in srgb,var(--text-2) 70%,transparent);font-style:italic
 }
+/* Mức dùng ngữ cảnh trong bảng nhỏ của vòng tròn ở Code. */
+.us-ctx{margin:12px -6px 0;padding-top:10px;border-top:.5px solid var(--border)}
+.us-sub{font-size:var(--fs-label);color:var(--text-3);padding:0 6px 6px}
 }
 @layer syn-over{
 /* Chuyển từ globals.css (B5 bước 10, tools/css-move.mjs): luật chỉ trúng phần tử của màn này, giữ thứ tự cũ (đứng trước luật riêng của tệp). */

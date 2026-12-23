@@ -360,6 +360,7 @@ html body .pl-top .pl-scan{flex:none;height:var(--ds-h);padding:0 14px 0 12px;ga
 @media (max-width:640px){html body .pl-top .pl-scan .pl-scan-l{display:none}}
 @media (max-width:640px){html body .pl-top .pl-scan+.pl-addw{margin-left:0}}
 @media (max-width:640px){.scan-pick .scan-dd{flex:1 1 100%}}
+.st-opt{--icon-line:clamp(1.1px,.109em,1.7px)}
 }
 @layer syn-over{
 /* Chuyển từ synchro-ds.css (B5 bước 10, tools/css-move.mjs): luật chỉ trúng phần tử của màn này, giữ thứ tự cũ (đứng trước luật riêng của tệp). */

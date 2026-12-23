@@ -358,6 +358,8 @@ html body .hero .composer{width:100%}
 .hero-chip{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 14px 0 11px;border-radius:var(--r-pill);font-size:var(--fs-2);font-weight:var(--fw-ui);color:var(--ds-ink-2);
   box-shadow:inset 0 0 0 1px var(--ds-line-2);background:color-mix(in srgb,var(--ds-plate) 55%,transparent);
   transition:background-color var(--ds-fast),color var(--ds-fast),box-shadow var(--ds-fast),transform var(--ds-mid) var(--ds-ease)}
+/* Ba nút đầu vừa một hàng ở máy 375px, như khung chờ lúc mở app. */
+@media (max-width:480px){.hero-quick{gap:6px}.hero-chip{gap:6px;padding:0 11px 0 10px}}
 .hero-chip svg{color:var(--ds-muted);transition:color var(--ds-fast)}
 .hero-chip:hover{color:var(--ds-ink);background:var(--ds-plate);box-shadow:inset 0 0 0 1px var(--ds-ink);transform:translateY(-1px)}
 .hero-chip:hover svg{color:var(--ds-ink)}

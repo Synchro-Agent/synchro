@@ -389,6 +389,15 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 }}
 .bn label.bn-auto {display:flex
 }
+.bw-grp-h button{--icon-line:clamp(1.1px,.115em,1.7px)}
+.bw-item>svg{font-size:var(--fs-2)}
+.bw-grp-h>button:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:6px;height:100%;padding:0 6px;border-radius:var(--r-pill);font-size:var(--fs-1);font-weight:var(--fw-title);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);text-align:left}
+.bw-grp-h>button:first-child>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bw-ki svg{font-size:var(--fs-2)}
+.bw-grp-h svg{flex:none;transition:transform .15s;--icon-line:clamp(1.1px,.12em,1.7px)}
+.bw-grp-h [aria-expanded="true"]>svg{transform:rotate(90deg)}
+.bw-grp-h em{min-width:18px;text-align:right;font-style:normal;font-size:var(--fs-1);font-weight:var(--fw-label);color:var(--text-3);font-variant-numeric:tabular-nums}
+.bw-item>svg{flex:none;color:var(--text-3)}
 }
 @layer syn-over{
 /* Chuyển từ synchro-ds.css (B5 bước 10, tools/css-move.mjs): luật chỉ trúng phần tử của màn này, giữ thứ tự cũ (đứng trước luật riêng của tệp). */
@@ -398,4 +407,6 @@ html body .sy-settings .bn-stats>span{display:flex;padding:12px 16px;border:0;bo
 /* Hết phần chuyển từ synchro-ds.css. */
 /* B5: khai báo trước đây mang !important chỉ để thắng thứ tự. Lớp syn-over đứng sau syn nên các luật này thắng mọi luật thường của syn bất kể specificity; giữa chúng với nhau vẫn theo specificity rồi thứ tự. Sửa một luật ở trên thì tìm cùng selector ở đây. */
 .bw-graph .bn-graph{height:100%}
+/* Bộ não đang tải. */
+.us-empty{display:grid;place-items:center;padding:18px 0}
 }

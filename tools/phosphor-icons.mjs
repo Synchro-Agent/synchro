@@ -22,17 +22,17 @@ export const NAMES = {
   Speech: "user-sound", Play: "play", Pause: "pause", Upload: "upload-simple", Heart: "heart", Bars: "equalizer", Chat2: "chat-circle", Key: "key",
   Gauge: "gauge", Sparkle: "sparkle", Pulse: "pulse", Swap: "arrows-left-right", Subtitle: "subtitles", Book: "book-open", VoicePlus: "user-plus",
   Film: "film-strip", ShieldCheck: "shield-check", SetGeneral: "gear-six", SetAdmin: "crown-simple", SetAccount: "user-circle", SetPrivacy: "lock-simple",
-  SetCapabilities: "toolbox", SetMemory: "brain", SetKey: "key", SetChip: "cpu", GetApps: "download-simple", Keyboard: "keyboard", SetPlug: "plug",
+  SetCapabilities: "toolbox", SetKey: "key", SetChip: "cpu", GetApps: "download-simple", Keyboard: "keyboard", SetPlug: "plug",
   // Đích của chuyển động biến hình khi rê chuột ở thanh bên.
   NotePencil: "note-pencil", FolderOpen: "folder-open", Cube: "cube",
   // Thêm cho tiện ích Chrome / chỗ khác.
-  ArrowRight: "arrow-right", Browser: "browser", SignOut: "sign-out", WarningCircle: "warning-circle",
+  ArrowRight: "arrow-right", Browser: "browser", WarningCircle: "warning-circle",
   Archive: "archive", TextIn: "text-align-left", FileText: "file-text", Flow: "flow-arrow", FileDoc: "file-text", CheckCircle: "check-circle",
   CircleDashed: "circle-dashed", SquaresFour: "squares-four",
   // Autopilot ở thanh bên: máy bay tự bay, nhẹ hơn tên lửa (tên lửa đã là icon của đề xuất "việc cần làm").
   Autopilot: "airplane-tilt",
   // Giao diện "Instrument": lối tắt ở trang chủ, sân khấu Artifacts, tab của trang dự án.
-  Slides: "presentation", PenNib: "pen-nib", Article: "article", ArrowUpRight: "arrow-up-right", ChatsCircle: "chats-circle",
+  Slides: "presentation", PenNib: "pen-nib", Article: "article", ArrowUpRight: "arrow-up-right",
   ChevronL: "caret-left",
   // Chọn hàng loạt: nút vào chế độ chọn, các thao tác trên thanh hàng loạt.
   ListChecks: "list-checks", Power: "power", Restore: "arrow-counter-clockwise", FolderPlus: "folder-simple-plus",

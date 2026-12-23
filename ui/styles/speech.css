@@ -843,6 +843,8 @@
 }
 @media (max-width:600px){.sp-credit-wait {width:96px
 }}
+/* Thẻ có tên --fs-chat đậm: nét icon theo cỡ và độ đậm của tên. */
+:is(.sp-qcard,.sp-tcard) svg{font-size:var(--fs-3);--icon-line:clamp(1.1px,.109em,1.7px)}
 }
 @layer syn-over{
 /* Chuyển từ globals.css (B5 bước 10, tools/css-move.mjs): luật chỉ trúng phần tử của màn này, giữ thứ tự cũ (đứng trước luật riêng của tệp). */

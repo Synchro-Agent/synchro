@@ -330,6 +330,17 @@ html body .adm-perm-row .field.adm-num{width:112px;min-width:112px;flex:none;mar
 .cap-dk-dot{width:7px;height:7px;border-radius:50%;background:var(--border-strong);flex:none}
 .cap-dk-dot.on{background:#16a34a}
 .cap-dk-s{margin-left:auto;font-size:var(--fs-1);color:var(--text-3);white-space:nowrap}
+/* Quản trị viên → bảng giá và hạn mức chi tiêu; ba chấm của mẫu cửa sổ dòng lệnh. */
+.term-dots{display:flex;gap:6px;padding-top:4px}.term-dots i{width:8px;height:8px;border-radius:50%;background:#e5604f}
+.term-dots i:nth-child(2){background:#e8b84a}.term-dots i:nth-child(3){background:#5fb36b}
+.us-money{display:inline-flex;align-items:center;height:30px;border:.5px solid var(--border-strong);border-radius:var(--r-pill);background:var(--input);padding:0 8px;width:112px;flex:none}
+.us-money.off{opacity:.55}
+.us-fold{display:inline-flex;align-items:center;gap:4px}
+.us-money i{font-style:normal;color:var(--text-3);margin-right:4px;font-size:var(--fs-2)}
+.us-money input{border:0;outline:0;background:transparent;font:inherit;font-size:var(--fs-2);width:100%;color:var(--text);font-variant-numeric:tabular-nums}
+.us-p-t b{font-weight:var(--fw-label);font-size:var(--fs-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.us-p-t span{font-size:var(--fs-1);color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.us-p-m span{font-weight:var(--fw-strong);font-variant-numeric:tabular-nums;font-size:var(--fs-2)}.us-p-m small,.us-p-l small{font-size:var(--fs-1);color:var(--text-3)}
+.us-p .icon-btn{width:28px;height:28px}
 }
 @layer syn-over{
 /* Chuyển từ globals.css (B5 bước 10, tools/css-move.mjs): luật chỉ trúng phần tử của màn này, giữ thứ tự cũ (đứng trước luật riêng của tệp). */
