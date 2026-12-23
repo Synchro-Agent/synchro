@@ -128,6 +128,10 @@ try {
   ok(env.tool === "xcode_build" && env.input.scheme === "Mau" && env.conv === CONV,
     "dựng bằng Xcode đi thẳng tới máy", env);
   ok(o.is_error && /10:30/.test(o.content), "lỗi dựng về tới model kèm tệp và dòng", o);
+  const said = (n) => t.extra.find((x) => x.name === n).label?.({ path: "Mau" });
+  ok(said("xcode_build") === "xcode_build Mau",
+    "lúc đang chạy đã có tên việc của máy gửi lên", said("xcode_build"));
+  ok(said("bash") === undefined, "công cụ quen của Levitate giữ tên của giao diện");
   live.reply = () => ({ ok: true, content: "xong" });
   await run("read_file", { path: "src/a.ts", offset: 5 });
   env = live.calls.at(-1);

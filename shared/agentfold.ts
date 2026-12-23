@@ -22,7 +22,8 @@ export function foldAgentEvent<T extends FoldNode>(n: T, e: AgentEvent): T {
     case "think": return { ...n, steps: [...steps, { k: "think", text: e.text }] };
     case "ask": return { ...n, steps: [...steps, { k: "ask", id: e.id, kind: e.kind, title: e.title, detail: e.detail, host: e.host, state: "wait" }] };
     case "asked": return { ...n, steps: steps.map((x) => (x.k === "ask" && x.id === e.id ? { ...x, state: e.ok ? (e.always ? "always" : "ok") : "no" } : x)) };
-    case "tool": return { ...n, steps: [...steps, { k: "tool", id: e.id, name: e.name, input: e.input }] };
+    case "tool": return { ...n, steps: [...steps, { k: "tool", id: e.id, name: e.name, input: e.input,
+      ...(e.label ? { summary: e.label } : {}) }] };
     case "result": return { ...n, steps: steps.map((x) => (x.k === "tool" && x.id === e.id ? { ...x, done: true, ok: e.ok, summary: e.summary, output: e.output, diff: e.diff, image: e.image } : x)) };
     case "plan": return { ...n, plan: e.items };
     case "orch": return { ...n, orch: e.state };

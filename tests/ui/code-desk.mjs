@@ -11,7 +11,10 @@ import http from "node:http";
 import path from "node:path";
 import { openChrome, sleep } from "../lib/cdp.mjs";
 import { deskFake } from "../lib/deskfake.mjs";
+import { loadTs } from "../lib/ts.mjs";
 import { bundleUi } from "../lib/uibundle.mjs";
+
+const { agentfold: { foldAgentEvent } } = await loadTs(["agentfold"]);
 
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => {
@@ -283,7 +286,16 @@ try {
   ok((await shots()).length === 1 && !(await shots())[0], "chỉ một ảnh thì không ghi trước / sau", await shots());
   await t.ev(`window.put({ turn: ${J({ ...node(lap), done: false })}, live: true })`); await sleep(300);
   ok((await shots()).length === 0, "đang làm thì chưa hiện");
-  await t.ev(`window.put({ turn: null, live: false })`);
+  // Đang dựng: dòng của bước và dòng trạng thái nói việc bằng lời, không hiện tên mã của công cụ.
+  const building = foldAgentEvent({ ...node([]), done: false },
+    { t: "tool", id: "x1", name: "xcode_build", input: { why: "Kiểm tra lại" }, label: "Dựng bằng Xcode" });
+  await t.ev(`window.put({ turn: ${J(building)}, view: "normal" })`); await sleep(300);
+  const doing = () => t.ev(`[document.querySelector(".cs-group-l"), document.querySelector(".cs-status-l")]
+    .map((e) => e?.innerText).join("|")`);
+  ok(await doing() === "Dựng bằng Xcode…|Dựng bằng Xcode", "đang dựng: có tên việc bằng lời", await doing());
+  await t.ev(`window.setLang("en")`); await sleep(300);
+  ok(await doing() === "Building with Xcode…|Building with Xcode", "tiếng Anh: tên việc đang làm", await doing());
+  await t.ev(`window.setLang("vi"); window.put({ turn: null, live: false })`);
 
   // Phiên đã có hội thoại: mở thư mục thì sang phiên mới, phiên cũ còn nguyên.
   await t.ev(`window.put({ sid: 500, used: true }); window.__made.length = 0;

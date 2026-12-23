@@ -58,8 +58,10 @@ type Out = { content: string; is_error: boolean; summary: string; output?: strin
 // extra: công cụ thêm của nơi gọi (vd. autopilot_propose của việc tự động chạy nền), chạy sau chốt chặn như công cụ
 // thường.
 // Trùng tên công cụ của workspace thì bản này chạy thay (lượt trên thư mục máy Mac, server/desktop/codeturn.ts).
+// label: tên việc bằng lời, hiện ngay lúc đang chạy.
 export type ExtraTool = {
   name: string;
+  label?: (input: Record<string, unknown>) => string;
   run: (input: Record<string, unknown>) => Promise<Omit<Out, "summary" | "url"> & { summary?: string }>;
 };
 type Ctx = { u: string; d: string; emit: Emit; skills: Skill[]; scripts: boolean; usedSkills: string[]; opened: Set<Pane>; bctx?: BrowserCtx; extra?: ExtraTool[] };
@@ -189,6 +191,13 @@ async function gatedRun(c: Ctx, gate: Gate | undefined, name: string, input: Rec
   if (out.url) gate?.seen(out.url);
   return out;
 }
+
+/** Sự kiện bắt đầu một công cụ. Nội dung tệp sắp ghi không gửi kèm. */
+const started = (c: Ctx, id: string, name: string, input: Record<string, unknown>): AgentEvent => {
+  const label = c.extra?.find((t) => t.name === name)?.label?.(input ?? {});
+  return { t: "tool", id, name, input: name === "write_file" ? { path: input.path } : input,
+    ...(label ? { label } : {}) };
+};
 
 // ------------------------------------------------------------------ bộ chuyển đổi nhà cung cấp model
 type Call = { id: string; name: string; input: Record<string, unknown> };
@@ -480,7 +489,7 @@ export async function runAgent(o: { adapter: Adapter; messages: unknown[]; u: st
     const res: Out[] = [];
     for (const call of r.calls) {
       if (o.signal.aborted) break;
-      o.emit({ t: "tool", id: call.id, name: call.name, input: call.name === "write_file" ? { path: call.input.path } : call.input });
+      o.emit(started(c, call.id, call.name, call.input));
       const out: Out = r.cut && call.id === r.cut
         ? { content: CUT_CALL, is_error: true, summary: String(call.input.path ?? call.name) }
         : await gatedRun(c, o.gate, call.name, call.input);
@@ -548,7 +557,7 @@ export async function runPlanAgent(o: {
       if (o.signal.aborted) return { content: "Người dùng đã dừng.", is_error: true };
       flush();
       const id = `plan_${++n}_${Date.now().toString(36)}`;
-      o.emit({ t: "tool", id, name, input: name === "write_file" ? { path: input.path } : input });
+      o.emit(started(c, id, name, input));
       const out = await gatedRun(c, o.gate, name, input);
       o.emit({ t: "result", id, ok: !out.is_error, summary: out.summary, output: (out.output ?? out.content).slice(0, 20_000), image: out.image, diff: out.diff });
       // Người dùng nhắn thêm khi đang làm: ghép vào kết quả công cụ này để model đọc ngay ở bước kế tiếp, không ngắt việc.

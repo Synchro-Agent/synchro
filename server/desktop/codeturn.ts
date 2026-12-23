@@ -138,9 +138,8 @@ export function macTools(user: UserRow, m: MacTarget, emit: (e: AgentEvent) => v
     },
   };
   const others = desk.tools.filter((t) => !HIDDEN.has(t.name));
-  for (const t of others) {
-    run[t.name] = async (a) => out(await call(t.name, a), oneLine(deskLabel(desk, t.name, a)));
-  }
+  const label = (name: string) => (a: Record<string, unknown>) => oneLine(deskLabel(desk, name, a));
+  for (const t of others) run[t.name] = async (a) => out(await call(t.name, a), label(t.name)(a));
   // Trình duyệt đám mây chỉ có khi tài khoản dùng được workspace; open_pane mở khung của workspace nên không dùng ở đây.
   const cloud = wsAllowed(user);
   const own = AGENT_TOOLS.filter((t) => MAPPED.has(t.name) || t.name === "update_plan"
@@ -148,7 +147,8 @@ export function macTools(user: UserRow, m: MacTarget, emit: (e: AgentEvent) => v
   return {
     cloud,
     defs: [...own.map((t) => (t.name === "bash" ? { ...t, description: BASH } : t)), ...others],
-    extra: Object.entries(run).map(([name, f]) => ({ name, run: f })),
+    extra: Object.entries(run).map(([name, f]) => ({ name, run: f,
+      ...(MAPPED.has(name) ? {} : { label: label(name) }) })),
     // Chế độ quyền của phiên áp cho cả công cụ riêng của máy (chuyển tệp, điều khiển ứng dụng…): hỏi như một lệnh, khóa
     // "luôn cho phép" theo tên công cụ. Máy Mac vẫn tự xét lại theo luật của nó.
     gate: (base) => ({

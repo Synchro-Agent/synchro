@@ -18,7 +18,8 @@ export type PlanItem = { content: string; status: "pending" | "in_progress" | "c
 export type Pane = "terminal" | "browser" | "files";
 export type AgentEvent =
   | { t: "text"; text: string }
-  | { t: "tool"; id: string; name: string; input: Record<string, unknown> }
+  // label: tên việc bằng lời của công cụ thêm (công cụ trên máy Mac), để đang chạy đã đọc được, không hiện tên mã.
+  | { t: "tool"; id: string; name: string; input: Record<string, unknown>; label?: string }
   | { t: "result"; id: string; ok: boolean; summary: string; output?: string; image?: string; diff?: { path: string; add: number; del: number } }
   | { t: "plan"; items: PlanItem[] }
   | { t: "ui"; open: Pane; path?: string; tab?: "log" | "term" }

@@ -54,7 +54,7 @@ type Say = (m: string) => void;
 function Tool({ t, live, verbose, sid }: { t: ToolStep; live: boolean; verbose: boolean; sid: number | null }) {
   const [open, setOpen] = useState(verbose);
   useEffect(() => { setOpen(verbose); }, [verbose]);
-  const out = (t.output ?? macText(t.summary ?? "")).trim();
+  const out = (t.output ?? (t.done ? macText(t.summary ?? "") : "")).trim();
   const input = Object.keys(t.input).length ? JSON.stringify(t.input, null, 2).slice(0, 4000) : "";
   const running = !t.done && live;
   const more = !!out || (verbose && !!input) || !!t.image;
@@ -114,7 +114,7 @@ function Tools({ ts, live, verbose, sid }: { ts: ToolStep[]; live: boolean; verb
   const [open, setOpen] = useState(verbose);
   useEffect(() => { setOpen(verbose); }, [verbose]);
   const run = live ? ts.find((t) => !t.done) : undefined;
-  const label = run ? desc(run) || `${tr(VERB[run.name] ?? run.name)}…`
+  const label = run ? desc(run) || `${VERB[run.name] ? tr(VERB[run.name]) : macName(run)}…`
     : ts.length === 1 && desc(ts[0]) ? desc(ts[0]) : groupLabel(ts);
   return (
     // Như khung hội thoại gốc: tool-group-collapsible là nút mở, phần thân là khối ngay sau nó (Prism trang trí
@@ -348,10 +348,11 @@ function Status({ steps, start, tokens, idle }: { steps: AStep[]; start: number;
     for (let i = steps.length - 1; i >= 0; i--) {
       const x = steps[i];
       if (x.k !== "tool") break;
-      const d = DOING[x.name] ?? x.name;
+      const name = macName(x);
+      const d = DOING[x.name] ? tr(DOING[x.name]) : name.charAt(0).toLowerCase() + name.slice(1);
       if (!tail.includes(d)) tail.unshift(d);
     }
-    const last = tail.slice(-3).map((d) => tr(d)).join(", ");
+    const last = tail.slice(-3).join(", ");
     label = last.charAt(0).toUpperCase() + last.slice(1);
   }
   const tk = tokens >= 1000 ? `${(tokens / 1000).toFixed(1)}k` : String(tokens);
