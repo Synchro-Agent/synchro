@@ -25,6 +25,7 @@ import { cmdlineRefusal } from "./cmdguard";
 import { chooseServer, sealMatches, type ServerChoice } from "./server";
 import { TrayIcon } from "./tray";
 import { APPROVALS_GAP_MS, ResumeAsk, Throttle, WebPanels } from "./webasks";
+import { offerMove } from "./moveapp";
 import { Updater } from "./updater";
 import { distDir, WEB_PARTITION } from "./views";
 import { guardSession } from "./webguard";
@@ -690,6 +691,8 @@ if (refused) {
   });
   app.whenReady().then(async () => {
     const prefs = new PrefStore(app.getPath("userData"));
+    setLang(prefs.get().lang ?? pickLang(app.getPreferredSystemLanguages()));
+    if (await offerMove()) return;
     shell = new Shell(prefs, await resolveServer(prefs));
     shell.start();
     for (const l of pendingLinks.splice(0)) void shell.links.dispatch(l);

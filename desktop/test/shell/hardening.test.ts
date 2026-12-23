@@ -129,6 +129,7 @@ test("cmdlineRefusal: cờ gỡ lỗi / đổi mạng của Chromium bị từ c
   assert.equal(cmdlineRefusal([exe, "--inspect"]), "inspect");
   assert.equal(cmdlineRefusal([exe, "-inspect-brk=0"]), "inspect-brk");
   assert.equal(cmdlineRefusal([exe, "--host-resolver-rules=MAP synchro.net.nz 1.2.3.4"]), "host-resolver-rules");
+  assert.equal(cmdlineRefusal([exe, "--use-mock-keychain"]), "use-mock-keychain");
   assert.equal(cmdlineRefusal([exe, "--IGNORE-CERTIFICATE-ERRORS"]), "IGNORE-CERTIFICATE-ERRORS");
   // Chính tệp chạy (argv[0]) không bị xét, kể cả khi đường dẫn trông giống cờ.
   assert.equal(cmdlineRefusal(["--inspect"]), null);
