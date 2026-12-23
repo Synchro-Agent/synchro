@@ -115,21 +115,24 @@ export function progress(kind: RunEvent["kind"], text: string): number {
   const d = init();
   // Lượt phải còn tồn tại (giữ đúng hành vi cũ: không ghi cho lượt đã bị xóa).
   if (!d.prepare("SELECT 1 FROM runs WHERE id = ?").get(s.id)) return 0;
-  // Ghi nối thêm một dòng: lấy số thứ tự tiếp theo qua MAX(seq) (dùng khóa chính nên nhanh, không đọc lại cả danh sách).
-  const seq = ((d.prepare("SELECT MAX(seq) AS m FROM run_events WHERE run_id = ?").get(s.id) as { m: number | null }).m ?? 0) + 1;
   // Tin nhắn thêm ghi đủ từng chữ: trình duyệt bỏ tin khỏi hàng chờ khi thấy đúng chữ đó, và đây là bản duy nhất thiết
   // bị khác nhận được. Từng cắt còn 4.000: tin dài ở lại hàng chờ rồi bị gửi lần nữa thành lượt mới.
   const l = kind === "steer" ? live.get(s.id) : undefined, ask = text, own = l ? takeAdded(l, ask) : null;
   if (own) text = own.text;
   const max = kind === "steer" ? STEER_MAX : kind === "say" ? 4000 : kind === "plan" || kind === "ask" ? 6000
     : kind === "orch" ? 12_000 : kind === "added" ? 20_000 : kind === "res" ? 1000 : 300;
-  const ev: RunEvent = { seq, at: Date.now(), kind, text: text.slice(0, max) };
-  d.transaction(() => {
+  // Số thứ tự kế tiếp (MAX(seq) theo khóa chính nên nhanh) đọc và ghi trong cùng một giao dịch giữ khóa ghi ngay từ đầu:
+  // lúc đổi bản có hai tiến trình cùng mở cơ sở dữ liệu, đọc trước rồi mới ghi thì trùng số và mất bước.
+  const ev = d.transaction((): RunEvent => {
+    const last = d.prepare("SELECT MAX(seq) AS m FROM run_events WHERE run_id = ?").get(s.id) as { m: number | null };
+    const seq = (last.m ?? 0) + 1, ev: RunEvent = { seq, at: Date.now(), kind, text: text.slice(0, max) };
     d.prepare("INSERT INTO run_events (run_id, seq, at, kind, text) VALUES (?, ?, ?, ?, ?)").run(s.id, ev.seq, ev.at, ev.kind, ev.text);
     d.prepare("UPDATE runs SET updated_at = ? WHERE id = ?").run(ev.at, s.id);
     // Bản chụp cho cột cũ runs.events thêm một bản phát hành để quay lui được (bản cũ đọc cột này, lấy seq tiếp theo từ phần tử cuối).
     if (seq % LEGACY_EVERY === 0) legacySnapshot(d, s.id);
-  })();
+    return ev;
+  }).immediate();
+  const { seq } = ev;
   notify(s.id, { event: ev });
   if (own?.meta) {
     progress("added", JSON.stringify({ ref: seq, ...own.meta }));
