@@ -294,6 +294,49 @@ await part("5d", "Nói phải chờ khi đúng model đang chạy chỉ đọc t
   S.steerLate = false;
 });
 
+await part("5e", "Bấm Dừng khi có tin bị từ chối ghép", async (d, t) => {
+  await t.load();
+  await t.send("Câu một");
+  const r = await run(0);
+  r.step("say", "Đang xem");
+  await t.sees("Đang xem");
+  await t.send("Tin một");
+  ok(await poll(() => r.steers.length === 1), "tin một chờ ghép vào lượt", r.steers);
+  S.steerNo = () => "long";
+  await t.send("Tin hai rất dài");
+  ok(await t.until(`document.body.innerText.includes("Tin dài sẽ được gửi ngay khi câu trả lời này xong")`),
+    "tin hai không ghép được: chờ thành lượt riêng");
+  S.steerNo = null;
+  await t.send("Tự hẹn gửi sau", true);
+  await sleep(300);
+  await t.stop();
+  ok(await t.until(`document.querySelector("textarea").value === "Tin một\\n\\nTin hai rất dài"`),
+    "bấm Dừng: cả hai tin về ô soạn, đúng thứ tự", await t.ev(`document.querySelector("textarea").value`));
+  const r2 = await run(1);
+  ok(asked(r2) === "Tự hẹn gửi sau", "tin người dùng tự hẹn gửi sau thì vẫn gửi", asked(r2));
+  await sleep(700);
+  ok(S.runs.length === from + 2, "tin bị từ chối không tự gửi", S.runs.length - from);
+  r2.write("Xong");
+  r2.done();
+  await t.busy(false);
+});
+
+await part("5f", "Bấm Dừng khi lượt chưa kịp bắt đầu mà đã nhắn thêm", async (d, t) => {
+  await t.load();
+  S.holdUploads = true;
+  await t.attach("lon.txt", "tệp lớn");
+  await t.until(`document.body.innerText.includes("lon.txt")`);
+  await t.send("Đọc tệp này");
+  ok(await t.busy(), "đang tải tệp, chưa có lượt nào ở máy chủ");
+  await t.send("Nhắn thêm sớm");
+  await sleep(300);
+  await t.stop();
+  ok(await t.until(`document.querySelector("textarea").value === "Nhắn thêm sớm"`), "tin nhắn thêm về ô soạn",
+    await t.ev(`document.querySelector("textarea").value`));
+  await sleep(900);
+  ok(S.runs.length === from, "không tự gửi thành lượt mới", S.runs.length - from);
+});
+
 await part("6", "Thiết bị thứ hai mở đoạn chat giữa lượt", async (d, t) => {
   await t.load();
   await t.send("Câu hỏi từ máy một");

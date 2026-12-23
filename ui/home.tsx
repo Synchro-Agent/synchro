@@ -28,7 +28,7 @@ import { ConnLoginWatcher } from "./connwatch";
 import { readBrowser, stopBrowserRead } from "./browserspeak";
 import { deltaSink } from "./deltasink";
 import { applyEvent, QueueChips, type RunEv } from "./worklog";
-import { addedOf, addSteer, deadWaits, dropWaits, failBare, holdWait, keepQueue, movedOn, nextQueued, readQueue,
+import { addedOf, addSteer, deadWaits, dropWaits, failBare, holdLater, holdWait, keepQueue, movedOn, nextQueued, readQueue,
   runToJoin, steered, steersLater, strayTexts, unreadMeta, unreadSteers, withAdded, type ChatQueued } from "./runlife";
 import type { SteerMeta, SteerWhy } from "../shared/steer";
 import type { Scribe } from "./scribe";
@@ -1948,7 +1948,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const mode = later || !runs.current.get(chatId) ? "later" : "steer";
     const extra = { ...(files.length ? { files, fids: fidsOf(files) } : {}), ...(pick?.length ? { pick } : {}) };
     const set = (p: Partial<ChatQueued>) => setQueued((q) => q.map((x) => (x.id === qid ? { ...x, ...p } : x)));
-    setQueued((q) => [...q, { id: qid, chat: chatId, text, mode, ...extra }]);
+    setQueued((q) => [...q, { id: qid, chat: chatId, text, mode, ...extra, ...(later ? { meant: true } : {}) }]);
     let bad = false;
     if (files.length) {
       // Tệp tải lên xong thì nhớ mã ngay: tải lại trang trước khi gửi vẫn còn đủ tệp.
@@ -2074,7 +2074,12 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     gens.current.delete(id);
     setBusyOf(id, false);
     const run = runs.current.get(id);
-    if (user !== false && run) cancelRun(run);
+    if (user !== false) {
+      setQueued((q) => holdLater(q, id));
+      // Máy chủ trả lời việc hủy kèm các tin model chưa đọc (steersDone gom hết về ô soạn). Lượt chưa kịp bắt đầu thì
+      // không có câu trả lời đó.
+      if (run) cancelRun(run); else toDraft(id, []);
+    }
     runs.current.delete(id);
     patch(id, (ms) => ms.map((m) => (m.done ? m : { ...m, done: true, prog: undefined, ...(user !== false && m.role === "ai" ? { stopped: true, run: undefined, dur: Date.now() - m.time } : {}) })));
   };

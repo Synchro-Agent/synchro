@@ -48,6 +48,10 @@ export function steered<Q extends ChatQueued>(q: Q[], chat: number, text: string
 /** Lượt đã xong mà tin chưa kịp ghép: gửi thành lượt tiếp theo. */
 export const steersLater = <Q extends Queued>(q: Q[], chat: number): Q[] =>
   (q.some((x) => isSteer(x, chat)) ? q.map((x) => (isSteer(x, chat) ? { ...x, mode: "later" as const } : x)) : q);
+/** Người dùng bấm Dừng: tin họ muốn ghép vào việc đang làm mà phải chờ thành lượt riêng cũng thôi gửi, về ô soạn cùng
+ * các tin đang chờ ghép. Tin họ tự chọn gửi sau khi xong thì giữ nguyên. */
+export const holdLater = <Q extends Queued>(q: Q[], chat: number): Q[] =>
+  q.map((x) => (x.chat === chat && x.mode === "later" && !x.meant ? { ...x, mode: "steer" as const } : x));
 /** Tin nhắn thêm model chưa kịp đọc mà máy chủ trả kèm kết quả của lượt, kể cả lượt lỗi (server/runs/store-sqlite.ts
  * finish ghi steer vào kết quả lỗi y như kết quả thường). */
 export const unreadSteers = (data: Record<string, unknown> | undefined): string[] =>
