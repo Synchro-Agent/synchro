@@ -7,7 +7,7 @@ import fs from "node:fs";
 // Tên trong app (I.Search…) → tên Phosphor. Thêm cả icon đích của các chuyển động biến hình (thanh bên…).
 export const NAMES = {
   Plus: "plus", Minus: "minus", Merge: "git-merge", Calendar: "calendar-blank", Panel: "sidebar-simple", Layers: "stack", Shapes: "shapes",
-  Scroll: "scroll", Connectors: "plugs", Plugins: "puzzle-piece", Code: "code", Brief: "briefcase", Pencil: "pencil-simple",
+  Scroll: "scroll", Connectors: "plug", Plugins: "puzzle-piece", Code: "code", Brief: "briefcase", Pencil: "pencil-simple",
   Grad: "graduation-cap", Coffee: "coffee", Bulb: "lightbulb", Mic: "microphone", Wave: "waveform", Chevron: "caret-down", ChevronR: "caret-right",
   Check: "check", X: "x", Search: "magnifying-glass", Sliders: "sliders-horizontal", Grid: "squares-four", Connect: "link-simple", Ghost: "ghost",
   Clip: "paperclip", Camera: "camera", Globe: "globe-simple", History: "clock-counter-clockwise", Palette: "palette", Plug: "plug", Gear: "gear-six",
@@ -22,7 +22,7 @@ export const NAMES = {
   Speech: "user-sound", Play: "play", Pause: "pause", Upload: "upload-simple", Heart: "heart", Bars: "equalizer", Chat2: "chat-circle", Key: "key",
   Gauge: "gauge", Sparkle: "sparkle", Pulse: "pulse", Swap: "arrows-left-right", Subtitle: "subtitles", Book: "book-open", VoicePlus: "user-plus",
   Film: "film-strip", ShieldCheck: "shield-check", SetGeneral: "gear-six", SetAdmin: "users-three", SetAccount: "user-circle", SetPrivacy: "lock-simple",
-  SetCapabilities: "toolbox", SetMemory: "brain", SetKey: "key", SetChip: "cpu", GetApps: "download-simple", Keyboard: "keyboard", SetPlug: "plugs",
+  SetCapabilities: "toolbox", SetMemory: "brain", SetKey: "key", SetChip: "cpu", GetApps: "download-simple", Keyboard: "keyboard", SetPlug: "plug",
   // Đích của chuyển động biến hình khi rê chuột ở thanh bên.
   NotePencil: "note-pencil", FolderOpen: "folder-open", Cube: "cube", TrayIn: "tray-arrow-down", HeadCircuit: "head-circuit", CodeBlock: "code-block",
   // Thêm cho tiện ích Chrome / chỗ khác.

@@ -53,7 +53,7 @@ export function DeskPlusItems(p: {
       {p.hasPlugins && (
         <button className={`menu-item${p.plugins ? " on" : ""}`} aria-haspopup="menu" aria-expanded={p.plugins}
           onClick={p.onPlugins}>
-          <I.Plug />{tr("Plugin trên máy")}<span className="sc"><I.ChevronR size={16} /></span>
+          <I.Plugins />{tr("Plugin trên máy")}<span className="sc"><I.ChevronR size={16} /></span>
         </button>
       )}
     </>

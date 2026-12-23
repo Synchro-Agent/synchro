@@ -4,7 +4,7 @@ import React from "react";
 import { PH } from "./phosphor-data";
 
 /** Bề dày nét so với cỡ chữ đứng cạnh (em); --icon-line trong app/_shell/globals.css dùng cùng số. */
-const LINE_EM = 0.095;
+const LINE_EM = 0.093;
 
 /** Viền thêm (đơn vị trên lưới 256) cho icon vẽ ở cỡ size px cạnh chữ cỡ text px. Nét gốc của Phosphor Regular là 16. Trong app, CSS tính
  *  lại theo cỡ chữ thật; số này dùng khi không có CSS đó. */
