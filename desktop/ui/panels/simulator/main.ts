@@ -1,0 +1,401 @@
+// Khung Xcode (view cục bộ app://local/panels/simulator/): chọn scheme và nơi chạy, dựng, chạy, kiểm thử, xem lỗi
+// đúng tệp đúng dòng, gửi lỗi vào đoạn chat cho Synchro sửa. Việc do model khởi động cũng hiện ở đây. Bốn phần vẽ
+// riêng: nhật ký chạy từng dòng không làm mất chỗ đang chọn trên thanh lựa chọn hay đoạn mã đang xem.
+import type { Dest } from "../../../src/xcode/dest";
+import type { Action, Job, JobState, View } from "../../../src/xcode/service";
+import type { Problem } from "../../../src/xcode/xcresult";
+import { applyTheme, h, icon, invoke, mount, on, t } from "../../approval/local";
+
+const root = document.getElementById("root")!;
+const bar = h("div", { class: "xc-bar" });
+const body = h("div", { class: "xc-body" });
+const pre = h("pre", { class: "xc-log", id: "log", tabindex: "0" });
+const logBtn = h("button", { class: "xc-fold grow", type: "button", "aria-controls": "log",
+  onclick: () => { logOpen = !logOpen; draw(); } }, t("Nhật ký"));
+const logBox = h("section", { class: "xc-logbox" });
+
+let chat = "";
+let v: View | null = null;
+let job: Job | null = null;
+let error = "";
+let sent = -1;
+// Lần tải mới nhất thắng: trả lời của đoạn chat trước tới muộn không vẽ đè.
+let seq = 0;
+let loading = false;
+let starting = false;
+let logOpen = false;
+const open = new Set<number>();
+const code = new Map<number, { from: number; lines: string[] } | string>();
+
+const LIVE: readonly JobState[] = ["building", "testing", "booting", "installing", "running"];
+const live = () => starting || (!!job && LIVE.includes(job.state));
+const said = (e: unknown) => {
+  console.error("[xcode]", e);
+  // Electron bọc lỗi của tiến trình chính trong một câu tiếng Anh: chỉ giữ phần của mình.
+  return t(((e as Error)?.message ?? String(e)).replace(/^Error invoking remote method '[^']+': (?:\w*Error: )?/, ""));
+};
+const btn = (label: string, cls: string, f: () => void, o: { off?: boolean; icon?: string; name?: string } = {}) =>
+  h("button", { class: `btn ${cls}`, type: "button", disabled: o.off, "aria-label": o.name ?? label, onclick: f },
+    o.icon ? icon(o.icon, 13) : null, label);
+
+function destName(d: Dest): string {
+  if (d.kind === "any") return t("Chỉ dựng ({p})", { p: d.platform });
+  if (d.kind === "mac") return d.platform === "macOS" ? t("Máy Mac này") : t("Máy Mac này ({p})", { p: d.platform });
+  return d.os ? `${d.name} · ${d.platform.replace(" Simulator", "")} ${d.os}` : d.name;
+}
+function group(d: Dest): string {
+  if (d.kind === "any") return t("Chỉ dựng");
+  if (d.kind === "mac") return "Mac";
+  return /^(iPhone|iPad)/.exec(d.name)?.[1] ?? d.platform.replace(" Simulator", "");
+}
+
+async function load(fresh = false) {
+  const my = ++seq;
+  open.clear();
+  code.clear();
+  sent = -1;
+  error = "";
+  loading = true;
+  draw();
+  try {
+    const got = chat ? await invoke<View>("xcode:view", { chat, fresh }) : null;
+    if (my !== seq) return;
+    v = got;
+    job = got?.job ?? null;
+    error = got?.error ? t(got.error) : "";
+    logOpen = !!job && !job.problems.some((p) => p.kind !== "warning");
+    await readLog();
+  } catch (e) {
+    if (my !== seq) return;
+    v = null;
+    error = said(e);
+  }
+  if (my !== seq) return;
+  loading = false;
+  firstOpen();
+  draw();
+}
+async function readLog() {
+  const text = v?.project && job ? await invoke<string>("xcode:log", { chat, project: v.project }) : "";
+  pre.textContent = text;
+  bottom();
+}
+/** Lỗi đầu tiên mở sẵn: hầu hết lần dựng hỏng chỉ có một chỗ cần xem. */
+function firstOpen() {
+  const i = job?.problems.findIndex((p) => p.kind !== "warning") ?? -1;
+  if (i >= 0 && job?.problems[i].file) void toggle(i, true);
+}
+async function pick(p: Record<string, string>) {
+  const my = ++seq;
+  error = "";
+  loading = true;
+  drawBar();
+  try {
+    const got = await invoke<View>("xcode:set", { chat, project: v?.project, ...p });
+    if (my !== seq) return;
+    v = got;
+    job = got.job;
+    error = got.error ? t(got.error) : "";
+    if (p.project) await readLog();
+  } catch (e) {
+    if (my !== seq) return;
+    error = said(e);
+  }
+  loading = false;
+  draw();
+}
+async function start(action: Action) {
+  if (!v || live()) return;
+  starting = true;
+  error = "";
+  open.clear();
+  code.clear();
+  sent = -1;
+  pre.textContent = "";
+  draw();
+  try {
+    job = await invoke<Job>("xcode:start", { chat, action, project: v.project, ...v.pick });
+    logOpen = true;
+  } catch (e) {
+    error = said(e);
+  }
+  starting = false;
+  draw();
+}
+const act = (channel: string, p: Record<string, unknown> = {}) =>
+  invoke(channel, { chat, project: v?.project, ...p }).catch((e: unknown) => {
+    error = said(e);
+    draw();
+  });
+async function fix(n: number | null) {
+  if (!job) return;
+  try {
+    await invoke("xcode:fix", { chat, project: job.project, id: job.id, ...(n === null ? {} : { n }) });
+    sent = n ?? -2;
+  } catch (e) {
+    error = said(e);
+  }
+  draw();
+}
+async function toggle(i: number, only = false) {
+  const p = job?.problems[i];
+  if (!p?.file) return;
+  if (open.has(i) && !only) {
+    open.delete(i);
+    return draw();
+  }
+  open.add(i);
+  const id = job?.id;
+  if (!code.has(i)) {
+    const got = await invoke<{ from: number; lines: string[] }>("xcode:code", { chat, file: p.file, line: p.line ?? 1 })
+      .catch((e: unknown) => {
+        console.warn("[xcode] đoạn mã:", e);
+        return t("Tệp này nằm ngoài thư mục đã mở nên không xem được ở đây.");
+      });
+    if (id !== job?.id) return;
+    code.set(i, got);
+  }
+  draw();
+}
+
+// ---- Thanh lựa chọn và nút
+const select = (label: string, cls: string, now: string, kids: (Node | null)[], f: (x: string) => void) => {
+  const s = h("select", { class: `xc-sel ${cls}`, "aria-label": label, title: label, disabled: live() || loading,
+    onchange: () => f(s.value) }, ...kids);
+  s.value = now;
+  return s;
+};
+const option = (value: string, label: string) => h("option", { value }, label);
+function dests(list: Dest[]): Node[] {
+  const by = new Map<string, Dest[]>();
+  // Máy đang bật đứng riêng ở đầu: gần như luôn là máy muốn chạy.
+  for (const d of list) {
+    const g = d.booted ? t("Đang bật") : group(d);
+    by.set(g, [...(by.get(g) ?? []), d]);
+  }
+  const rank = (g: string) => [t("Đang bật"), "Mac", "iPhone", "iPad"].indexOf(g);
+  return [...by].sort((a, b) => ((rank(a[0]) + 9) % 9) - ((rank(b[0]) + 9) % 9))
+    .map(([g, l]) => h("optgroup", { label: g }, ...l.map((d) => option(d.id, destName(d)))));
+}
+function drawBar() {
+  if (!v || v.env.state !== "ok" || !v.projects.length) return mount(bar);
+  const off = live() || loading || !v.schemes.length;
+  const now = v.dests.find((d) => d.id === v!.pick.dest);
+  const only = now?.kind === "any";
+  const short = (p: string) => (v!.root && p.startsWith(`${v!.root}/`) ? p.slice(v!.root.length + 1) : p);
+  mount(bar,
+    h("div", { class: "xc-line" },
+      v.projects.length > 1
+        ? select(t("Dự án"), "grow", v.project ?? "", v.projects.map((p) => option(p.path, short(p.path))),
+          (x) => void pick({ project: x }))
+        : h("span", { class: "xc-name ell grow", title: v.project ?? "" }, v.projects[0].name),
+      h("button", { class: "xc-ib", type: "button", title: t("Mở trong Xcode"), "aria-label": t("Mở trong Xcode"),
+        onclick: () => void act("xcode:open") }, icon("External", 15))),
+    v.schemes.length ? h("div", { class: "xc-line" },
+      select("Scheme", "grow", v.pick.scheme, v.schemes.map((s) => option(s, s)), (x) => void pick({ scheme: x })),
+      select(t("Cấu hình"), "", v.pick.config, v.configs.map((s) => option(s, s)), (x) => void pick({ config: x })))
+      : null,
+    v.dests.length ? h("div", { class: "xc-line" },
+      select(t("Nơi chạy"), "grow", v.pick.dest, dests(v.dests), (x) => void pick({ dest: x }))) : null,
+    v.schemes.length ? h("div", { class: "xc-line xc-acts" },
+      live() ? btn(t("Dừng"), "dark", () => void act("xcode:stop"), { icon: "Stop", off: starting })
+        : btn(t("Chạy"), "dark", () => void start("run"), { icon: "Play", off: off || only }),
+      btn(t("Dựng"), "", () => void start("build"), { off }),
+      btn(t("Kiểm thử"), "", () => void start("test"), { off: off || only }),
+      h("span", { class: "xc-state ell", role: "status" }, ...status())) : null);
+}
+const seconds = () => (job ? Math.max(0, Math.round(((job.ended ?? Date.now()) - job.at) / 1000)) : 0);
+const time = () => {
+  const s = seconds();
+  return s < 60 ? t("{n} giây", { n: s }) : t("{m} phút {s} giây", { m: Math.floor(s / 60), s: s % 60 });
+};
+function status(): (Node | string)[] {
+  if (loading) return [t("Đang đọc dự án…")];
+  if (starting) return [t("Đang chuẩn bị…")];
+  if (!job) return [];
+  const word: Record<JobState, string> = { building: t("Đang dựng"), testing: t("Đang kiểm thử"),
+    booting: t("Đang bật máy"), installing: t("Đang cài app"), running: t("App đang chạy"),
+    ok: job.action === "run" ? t("App đã đóng") : job.action === "test" ? t("Đạt hết") : t("Dựng xong"),
+    failed: t("Có lỗi"), stopped: t("Đã dừng") };
+  const tone = job.state === "failed" ? "bad" : job.state === "ok" ? "ok" : live() ? "on" : "";
+  const dot = h("i", { class: `xc-dot ${tone}` });
+  return [dot, `${word[job.state]} · ${time()}`];
+}
+
+// ---- Lỗi
+function where(p: Problem): string {
+  if (!p.file) return "";
+  const f = v?.root && p.file.startsWith(`${v.root}/`) ? p.file.slice(v.root.length + 1) : p.file;
+  return p.line ? `${f}:${p.line}` : f;
+}
+function excerpt(i: number, p: Problem) {
+  const c = code.get(i);
+  if (!c) return null;
+  if (typeof c === "string") return h("div", { class: "xc-note" }, c);
+  return h("div", { class: "xc-code", tabindex: "0" }, ...c.lines.map((l, k) => {
+    const n = c.from + k;
+    return h("div", { class: n === p.line ? "hit" : "" }, h("span", { class: "n" }, String(n)), l || " ");
+  }));
+}
+function problem(p: Problem, i: number) {
+  const isOpen = open.has(i);
+  const at = where(p);
+  const warn = p.kind === "warning";
+  const row = [icon(warn ? "InfoCircle" : "Alert", 15), h("span", { class: "xc-txt" },
+    h("span", { class: "xc-msg" }, p.kind === "test" && p.where ? `${p.where}: ${p.message}` : p.message),
+    at ? h("span", { class: "xc-at" }, at) : null)];
+  return h("li", { class: `xc-pb ${warn ? "warn" : "err"}` },
+    p.file ? h("button", { class: "xc-row", type: "button", "aria-expanded": String(isOpen), title: p.file,
+      onclick: () => void toggle(i) }, ...row) : h("div", { class: "xc-row" }, ...row),
+    isOpen ? excerpt(i, p) : null,
+    isOpen || (!p.file && !warn) ? h("div", { class: "xc-do" },
+      sent === i ? h("span", { class: "muted" }, t("Đã gửi vào đoạn chat"))
+        : btn(t("Sửa lỗi này"), "dark", () => void fix(i), { name: `${t("Sửa lỗi này")}: ${p.message}` }),
+      p.file ? btn(t("Mở trong Xcode"), "", () => void act("xcode:open", { file: p.file, line: p.line }))
+        : null) : null);
+}
+function results(j: Job): (Node | null)[] {
+  const all = j.problems.map((p, i) => [p, i] as const);
+  const bad = all.filter(([p]) => p.kind !== "warning");
+  const warn = all.filter(([p]) => p.kind === "warning");
+  const count = j.tests ? [t("{n} đạt", { n: j.tests.passed }), t("{n} hỏng", { n: j.tests.failed }),
+    ...(j.tests.skipped ? [t("{n} bỏ qua", { n: j.tests.skipped })] : [])].join(" · ") : "";
+  return [
+    count || bad.length ? h("div", { class: "xc-head" },
+      h("span", { class: "grow" }, count || t("{n} lỗi", { n: bad.length })),
+      bad.length > 1 ? (sent === -2 ? h("span", { class: "muted" }, t("Đã gửi vào đoạn chat"))
+        : btn(t("Sửa hết"), "", () => void fix(null))) : null) : null,
+    bad.length ? h("ul", { class: "xc-list" }, ...bad.map(([p, i]) => problem(p, i))) : null,
+    j.state === "failed" && !bad.length ? h("div", { class: "xc-fail" },
+      h("div", { class: "xc-msg" }, j.note ? t(j.note) : t("Xem nhật ký bên dưới để biết lý do.")),
+      h("div", { class: "xc-do" }, sent === -2 ? h("span", { class: "muted" }, t("Đã gửi vào đoạn chat"))
+        : btn(t("Sửa lỗi này"), "dark", () => void fix(null)))) : null,
+    warn.length ? h("details", { class: "xc-warns" }, h("summary", {}, t("{n} cảnh báo", { n: warn.length })),
+      h("ul", { class: "xc-list" }, ...warn.map(([p, i]) => problem(p, i)))) : null,
+  ];
+}
+
+function card(name: string, title: string, sub: string, ...acts: Node[]) {
+  return h("div", { class: "xc-empty" }, icon(name, 24), h("b", {}, title), h("p", {}, sub),
+    acts.length ? h("div", { class: "xc-do" }, ...acts) : null);
+}
+const again = () => btn(t("Kiểm tra lại"), "", () => void load(true), { off: loading });
+function drawBody() {
+  const keep = body.querySelector<HTMLDetailsElement>(".xc-warns")?.open ?? false;
+  const err = error ? h("div", { class: "xc-err", role: "alert" }, h("span", { class: "grow" }, error),
+    v && !v.schemes.length && v.env.state === "ok" ? btn(t("Thử lại"), "", () => void load(true)) : null) : null;
+  if (!v) {
+    return mount(body, err, loading ? h("div", { class: "xc-wait" }, t("Đang đọc dự án…"))
+      : error ? null : card("Cube", t("Chưa mở thư mục"),
+        t("Mở một thư mục có dự án Xcode trong đoạn chat để dựng ở đây.")));
+  }
+  if (v.env.state === "none") {
+    return mount(body, err, card("Cube", t("Cần có Xcode"),
+      t("Xcode là ứng dụng miễn phí của Apple để làm app iPhone và Mac. Cài xong, mở Xcode một lần rồi quay lại đây."),
+      btn(t("Mở App Store"), "dark", () => void act("xcode:store")), again()));
+  }
+  if (v.env.state === "setup") {
+    return mount(body, err, card("Cube", t("Mở Xcode một lần"),
+      t("Xcode cần bạn đồng ý giấy phép và cài nốt vài thành phần trước khi dựng được."),
+      btn(t("Mở Xcode"), "dark", () => void act("xcode:open")), again()));
+  }
+  if (!v.projects.length) {
+    return mount(body, err, card("Cube", t("Chưa có dự án Xcode"),
+      t("Thư mục này chưa có tệp .xcodeproj, .xcworkspace hay Package.swift. Nhờ Synchro tạo một app mới cũng được."),
+      again()));
+  }
+  mount(body, err,
+    v.noRuntime ? h("div", { class: "xc-tip" }, h("span", { class: "grow" },
+      t("Máy chưa tải iOS cho máy giả lập. Bản tải nặng vài GB, tiến độ hiện trong Terminal.")),
+    btn(t("Tải iOS"), "", () => void act("xcode:runtime"))) : null,
+    v.old ? h("div", { class: "xc-tip" }, t("Xcode cũ hơn bản 16 nên lỗi được đọc từ nhật ký, có thể thiếu.")) : null,
+    ...(job && !starting ? results(job) : []),
+    !job && !starting && !loading && v.schemes.length
+      ? h("div", { class: "xc-wait" }, t("Dựng hay chạy xong, lỗi và nhật ký hiện ở đây.")) : null);
+  const w = body.querySelector<HTMLDetailsElement>(".xc-warns");
+  if (w) w.open = keep;
+}
+const bottom = () => { pre.scrollTop = pre.scrollHeight; };
+function draw() {
+  const at = document.activeElement as HTMLElement | null;
+  const name = at?.getAttribute("aria-label");
+  drawBar();
+  drawBody();
+  logBox.hidden = !job && !starting;
+  logBtn.setAttribute("aria-expanded", String(logOpen));
+  const was = pre.hidden;
+  pre.hidden = !logOpen;
+  // Không có lỗi nào để xem thì nhật ký dùng hết chỗ của khung.
+  root.classList.toggle("solo", logOpen && !logBox.hidden && !body.childElementCount);
+  if (was && logOpen) bottom();
+  // Vẽ lại thay các nút: trả tiêu điểm về nút cùng tên để bàn phím không bị đẩy về đầu trang.
+  if (name && !at?.isConnected)
+    root.querySelector<HTMLElement>(`[aria-label="${CSS.escape(name)}"]`)?.focus({ preventScroll: true });
+}
+
+applyTheme();
+mount(logBox, h("div", { class: "xc-logh" }, logBtn,
+  h("button", { class: "xc-ib", type: "button", title: t("Mở trong Terminal"), "aria-label": t("Mở trong Terminal"),
+    onclick: () => void act("xcode:terminal") }, icon("MacTerminal", 15))), pre);
+mount(root, bar, body, logBox);
+draw();
+
+const follow = (p: unknown) => {
+  chat = (p as { chat?: string | null } | null)?.chat ?? "";
+  v = null;
+  job = null;
+  pre.textContent = "";
+  void load();
+};
+on("panel:view", follow);
+on("xcode:changed", (p) => { if ((p as { chat?: string } | null)?.chat === chat) void load(); });
+on("xcode:job", (p) => {
+  const project = (p as { project?: string } | null)?.project;
+  if (project === "") return void load(true);
+  if (!project || project !== v?.project || starting) return;
+  void invoke<Job | null>("xcode:job", { chat, project }).then((j) => {
+    if (project !== v?.project) return;
+    const fresh = j?.id !== job?.id;
+    const ended = !!j?.ended && !job?.ended;
+    job = j;
+    if (fresh) {
+      open.clear();
+      code.clear();
+      sent = -1;
+      pre.textContent = "";
+      logOpen = true;
+      void readLog();
+    }
+    // Dựng xong có lỗi: gấp nhật ký lại để lỗi và nút sửa là thứ thấy trước.
+    if (ended && j.problems.some((x) => x.kind !== "warning")) {
+      logOpen = false;
+      firstOpen();
+    }
+    draw();
+  }, (e: unknown) => { error = said(e); draw(); });
+});
+// Nhật ký dồn dập khi dựng: gom lại, mỗi khung hình chỉ chạm vào trang một lần, và giữ phần cuối.
+const MAX_LOG = 300_000;
+let pend = "";
+let raf = 0;
+on("xcode:log", (p) => {
+  const o = p as { project?: string; text?: string } | null;
+  if (!o?.text || o.project !== v?.project) return;
+  pend += o.text;
+  raf ||= requestAnimationFrame(() => {
+    raf = 0;
+    const stick = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40;
+    const all = (pre.textContent ?? "") + pend;
+    pend = "";
+    pre.textContent = all.length > MAX_LOG ? all.slice(-MAX_LOG) : all;
+    if (stick) bottom();
+  });
+});
+setInterval(() => {
+  const s = bar.querySelector(".xc-state");
+  if (s && job && live() && !starting && !loading) s.lastChild!.textContent = String(status()[1]);
+}, 1000);
+void invoke("panel:view").then(follow, (e: unknown) => {
+  error = said(e);
+  draw();
+});

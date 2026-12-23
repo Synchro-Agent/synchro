@@ -22,6 +22,7 @@ import { loginEnv } from "./loginenv";
 import { screenLockedNow } from "./screenlock";
 import { bridgeEn } from "../i18n/bridge";
 import { registerCodeChannels } from "../code/channels";
+import { makeXcode, registerXcode } from "../xcode";
 import { isChatId, isCodeKey, isDraftKey } from "../chatkeys";
 import type { Mode } from "./policy";
 import type { Transport } from "./shell/ptyclient";
@@ -234,6 +235,7 @@ export function createAgent(h: ShellHooks): AgentExtra {
   registerChannels(h, core);
   registerFolderChannels(h, core);
   registerCodeChannels(h, core);
+  const viewXcode = registerXcode(h, core, makeXcode(core, app.getPath("userData"), installScripts()));
   registerPanels(h);
 
   const policyView = () => ({
@@ -297,7 +299,10 @@ export function createAgent(h: ShellHooks): AgentExtra {
     resume: (g) => {
       core.pause.resume(g);
     },
-    view: (chat) => core.code.follow(chat),
+    view: (chat) => {
+      core.code.follow(chat);
+      viewXcode(chat);
+    },
     tools: core.registry,
     grants: core.grants,
     loginEnv: () => loginEnv(),
