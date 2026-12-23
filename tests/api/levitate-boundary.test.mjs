@@ -127,7 +127,7 @@ try {
       /thông tin cá nhân/],
     ["tệp lạ không phải mã", { "ui/codespace/ghi.sqlite": "x" }, /không phải mã.*ghi\.sqlite/],
     ["ghi chép nội bộ trong thư mục GPL", { "ui/codespace/noi-bo.md": "việc cần làm\n" }, /không phải mã.*noi-bo\.md/],
-    ["dữ liệu JSON lạ trong thư mục GPL", { "ui/codespace/x.json": "{}\n" }, /không phải mã.*x\.json/],
+    ["dữ liệu JSON lạ trong thư mục GPL", { "ui/codespace/thu.json": "{}\n" }, /không phải mã.*thu\.json/],
     ["liên kết mềm", { "ui/codespace/thu.ts": ["120000", "../../server/config.ts"] }, /không phải tệp thường/],
     ["tệp Prism bị sửa", { "vendor/obsidian-prism/LICENSE": "khác\n" }, /khác mã băm.*LICENSE/],
     ["tệp thêm vào cây Prism", { "vendor/obsidian-prism/them.js": "1\n" }, /không có trong vendor\/PRISM.sha256/],
