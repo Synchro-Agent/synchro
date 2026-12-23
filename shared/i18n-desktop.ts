@@ -132,6 +132,22 @@ export const DESK_VI2EN: Record<string, string> = {
   "{n} công cụ": "{n} tools",
   "macOS 12.3 trở lên (Apple Silicon và Intel) · Windows: sau bản macOS":
     "macOS 12.3 or later (Apple Silicon and Intel) · Windows: after macOS",
+  // Trang tải (/download)
+  "Chưa có bản phát hành này.": "This release isn't available.",
+  "Tải cho macOS": "Download for macOS",
+  "Máy chip {chip}": "Mac with {chip} chip",
+  "Bản {v} cho máy chip {chip}, {size}. Cần macOS {min} trở lên.":
+    "Version {v} for Macs with an {chip} chip, {size}. Requires macOS {min} or later.",
+  "Mở tệp vừa tải.": "Open the downloaded file.",
+  "Kéo Synchro vào thư mục Applications.": "Drag Synchro into the Applications folder.",
+  "Mở Synchro và đăng nhập.": "Open Synchro and sign in.",
+  "Mở Synchro bằng một phím tắt từ bất kỳ đâu.": "Open Synchro with a shortcut from anywhere.",
+  "Cho Synchro làm việc thẳng trên thư mục, Terminal, Xcode và ứng dụng của máy.":
+    "Let Synchro work directly in your folders, Terminal, Xcode and apps.",
+  "Ứng dụng cho máy tính đang được hoàn thiện; hiện bạn dùng Synchro ngay trên trình duyệt.":
+    "The desktop app is being finished; for now, use Synchro in your browser.",
+  "Khi ra mắt, Synchro mở bằng một phím tắt và làm việc được trên tệp, Terminal và ứng dụng của máy.":
+    "Once it's out, Synchro opens with a shortcut and can work with your files, Terminal and apps.",
   "Thư mục, Terminal và ứng dụng trên máy": "Folders, Terminal and apps on your computer",
   "Synchro sửa tệp, chạy lệnh trong Terminal thật và dùng Ghi chú, Lịch, Mail cùng mọi ứng dụng trên máy.":
     "Synchro edits files, runs commands in your real Terminal and uses Notes, Calendar, Mail and every app.",

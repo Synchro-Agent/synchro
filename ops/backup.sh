@@ -111,8 +111,9 @@ fi
 if [ "$(id -u)" = 0 ]; then chown -h root "$TMP/synchro.db"; fi
 
 # 2. Tệp dữ liệu. Skill riêng của người dùng nằm trong data/skills/<mã người dùng>, kho dựng sẵn ở data/skills/_plugins: chỉ bỏ kho dựng sẵn.
+# Bản cài Synchro Desktop (data/desktop-releases, mấy trăm MB mỗi bản) dựng lại được từ máy dựng nên cũng bỏ.
 STEP="không chép được tệp dữ liệu"
-RS -a --delete $(LD data) --exclude '/synchro.db*' --exclude '/.backup-work-*' --exclude '/skills/_plugins/' --exclude '/engine/.local/' --exclude '/engine/.npm/' --exclude '/engine/.cache/' --exclude '/engine/work/' "$DATA/" "$TMP/data/"
+RS -a --delete $(LD data) --exclude '/synchro.db*' --exclude '/.backup-work-*' --exclude '/skills/_plugins/' --exclude '/desktop-releases/' --exclude '/engine/.local/' --exclude '/engine/.npm/' --exclude '/engine/.cache/' --exclude '/engine/work/' "$DATA/" "$TMP/data/"
 # Tệp tải lên.
 if [ -d "$APP/.cache/files" ]; then RS -a --delete $(LD uploads) "$APP/.cache/files/" "$TMP/uploads/"; fi
 # Đăng nhập CLI của từng người dùng (nhà engine thường nằm ngoài data/): mất thì mọi người phải đăng nhập lại. Không chép bản cài CLI, thư mục làm việc.
