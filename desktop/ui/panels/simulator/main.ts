@@ -3,10 +3,11 @@
 // riêng: nhật ký chạy từng dòng không làm mất chỗ đang chọn trên thanh lựa chọn hay đoạn mã đang xem.
 import type { Dest } from "../../../src/xcode/dest";
 import type { Action, Job, JobState, View } from "../../../src/xcode/service";
+import type { XcodeBridge } from "../../../src/mcpcu/mcp/xcodebridge";
 import type { Problem } from "../../../src/xcode/xcresult";
 import { applyTheme, h, icon, invoke, mount, on, t } from "../../approval/local";
 import { devicePane } from "./device";
-import { btn, card, option, said } from "./kit";
+import { btn, card, option, said, tool } from "./kit";
 
 const root = document.getElementById("root")!;
 const tabs = h("div", { class: "xc-tabs", role: "tablist" });
@@ -28,6 +29,9 @@ let seq = 0;
 let loading = false;
 let starting = false;
 let logOpen = false;
+let bridge: XcodeBridge | null = null;
+let bridgeOpen = false;
+let linking = false;
 const open = new Set<number>();
 const code = new Map<number, { from: number; lines: string[] } | string>();
 
@@ -185,8 +189,12 @@ function drawBar() {
         ? select(t("Dự án"), "grow", v.project ?? "", v.projects.map((p) => option(p.path, short(p.path))),
           (x) => void pick({ project: x }))
         : h("span", { class: "xc-name ell grow", title: v.project ?? "" }, v.projects[0].name),
-      h("button", { class: "xc-ib", type: "button", title: t("Mở trong Xcode"), "aria-label": t("Mở trong Xcode"),
-        onclick: () => void act("xcode:open") }, icon("External", 15))),
+      bridge && bridge.phase !== "none" ? tool("Connectors", t("Nối với Xcode"), () => {
+        bridgeOpen = !bridgeOpen;
+        draw();
+        if (bridgeOpen) void link("");
+      }, { on: bridgeOpen }) : null,
+      tool("External", t("Mở trong Xcode"), () => void act("xcode:open"))),
     v.schemes.length ? h("div", { class: "xc-line" },
       select("Scheme", "grow", v.pick.scheme, v.schemes.map((s) => option(s, s)), (x) => void pick({ scheme: x })),
       select(t("Cấu hình"), "", v.pick.config, v.configs.map((s) => option(s, s)), (x) => void pick({ config: x })))
@@ -216,6 +224,37 @@ function status(): (Node | string)[] {
   const tone = job.state === "failed" ? "bad" : job.state === "ok" ? "ok" : live() ? "on" : "";
   const dot = h("i", { class: `xc-dot ${tone}` });
   return [dot, `${word[job.state]} · ${time()}`];
+}
+
+// ---- Nối thẳng với Xcode đang mở
+async function link(what: "" | ".on" | ".off") {
+  const my = chat;
+  linking = !!what;
+  if (what) draw();
+  try {
+    const got = chat ? await invoke<XcodeBridge>(`xcode:bridge${what}`, { chat }) : null;
+    if (my === chat) bridge = got;
+  } catch (e) {
+    if (what) error = said(e);
+    else console.warn("[xcode] cầu nối:", e);
+  }
+  linking = false;
+  draw();
+}
+function linkCard(b: XcodeBridge) {
+  const on = b.phase === "ready";
+  const wait = linking || b.phase === "starting";
+  return h("section", { class: "xc-link" },
+    h("p", {}, on ? t("Đã nối, Synchro dùng được {n} công cụ của Xcode trong đoạn chat này.", { n: b.tools })
+      : t("Nối với Xcode đang mở để Synchro xem trước giao diện SwiftUI, tra tài liệu Apple và đọc lỗi của Xcode.")),
+    on ? null : h("ol", {}, h("li", {}, t("Mở dự án này trong Xcode.")),
+      h("li", {}, t("Xcode → Settings → Intelligence: bật Allow External Agents to Use Xcode Tools.")),
+      h("li", {}, t("Bấm Nối, rồi bấm Allow trong hộp hỏi của Xcode."))),
+    b.error ? h("p", { class: "bad" }, t(b.error)) : null,
+    h("div", { class: "xc-do" }, on ? btn(t("Ngắt"), "", () => void link(".off"), { off: linking })
+      : btn(wait ? t("Đang nối…") : t("Nối"), "dark", () => void link(".on"), { off: wait || b.phase === "closed" }),
+    b.phase === "closed" ? btn(t("Mở trong Xcode"), "", () => void act("xcode:open")) : null,
+    b.phase === "closed" ? btn(t("Kiểm tra lại"), "", () => void link("")) : null));
 }
 
 // ---- Lỗi
@@ -297,6 +336,7 @@ function drawBody() {
       again()));
   }
   mount(body, err,
+    bridgeOpen && bridge ? linkCard(bridge) : null,
     v.noRuntime ? h("div", { class: "xc-tip" }, h("span", { class: "grow" },
       t("Máy chưa tải iOS cho máy giả lập. Bản tải nặng vài GB, tiến độ hiện trong Terminal.")),
     btn(t("Tải iOS"), "", () => void act("xcode:runtime"))) : null,
@@ -368,6 +408,8 @@ const follow = (p: unknown) => {
   job = null;
   pre.textContent = "";
   device.follow(chat);
+  bridge = null;
+  void link("");
   void load();
 };
 on("panel:view", follow);
@@ -402,6 +444,7 @@ on("xcode:job", (p) => {
     draw();
   }, (e: unknown) => { error = said(e); draw(); });
 });
+on("xcode:bridge.changed", () => void link(""));
 on("sim:changed", (p) => device.changed((p as { udid?: string } | null)?.udid ?? ""));
 // Nhật ký dồn dập khi dựng: gom lại, mỗi khung hình chỉ chạm vào trang một lần, và giữ phần cuối.
 const MAX_LOG = 300_000;

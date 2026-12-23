@@ -72,6 +72,12 @@ button.xc-row:hover{background:var(--hover)}
 .xc-err,.xc-tip{display:flex;align-items:center;gap:10px;margin:10px 12px 4px;padding:9px 12px;
   border-radius:var(--r-2);background:var(--card);border:.5px solid var(--border);font-size:var(--fs-2)}
 .xc-err{color:var(--danger);overflow-wrap:anywhere}
+.xc-link{margin:10px 12px 4px;padding:11px 13px 0;border:.5px solid var(--border);border-radius:var(--r-2);
+  background:var(--card);font-size:var(--fs-2)}
+.xc-link p{margin:0 0 8px}
+.xc-link .bad{color:var(--danger);overflow-wrap:anywhere}
+.xc-link ol{margin:0 0 10px;padding-left:18px;color:var(--text-2);line-height:1.7}
+.xc-link .xc-do{padding:0 0 11px}
 .xc-wait{padding:40px 24px;text-align:center;color:var(--text-3)}
 .xc-empty{max-width:380px;margin:0 auto;padding:56px 24px;text-align:center;color:var(--text-3)}
 .xc-empty b{display:block;margin:12px 0 4px;color:var(--text);font-weight:500}

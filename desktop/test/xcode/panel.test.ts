@@ -50,12 +50,13 @@ test("khung Xcode: thiếu Xcode, dựng hỏng, sửa lỗi, dừng, cảnh bá
   t.core.onState(() => told++);
   await rig.serve();
   const chrome = await chromium.launch({ executablePath: CHROME, headless: true });
-  const shot = async (name: string) => {
+  const shot = async (name: string, prep?: (q: Page) => Promise<unknown>) => {
     if (!SHOTS) return;
     for (const [l, th, w] of [["vi", "light", 420], ["vi", "dark", 420], ["en", "light", 320],
       ["en", "dark", 760]] as const) {
       const q = await rig.open(chrome, l, th, w);
       await q.waitForFunction(() => !/Đang đọc dự án|Reading the project/.test(document.body.innerText));
+      await prep?.(q);
       await q.waitForTimeout(300);
       assert.ok(await fits(q), `${name} ${l} ${w}: không cuộn ngang`);
       await q.screenshot({ path: path.join(SHOTS, `${name}-${l}-${th}-${w}.png`) });
@@ -119,6 +120,18 @@ test("khung Xcode: thiếu Xcode, dựng hỏng, sửa lỗi, dừng, cảnh bá
     await p.getByText("nằm ngoài thư mục đã mở").waitFor();
     await p.getByText("1 cảnh báo").click();
     await p.getByText("Traditional headermap").waitFor();
+
+    // Nối với Xcode đang mở: hướng dẫn ba bước, nối xong nói rõ có bao nhiêu công cụ.
+    let state: Record<string, unknown> = { phase: "off", tools: 0 };
+    rig.handlers.set("xcode:bridge", () => state);
+    rig.handlers.set("xcode:bridge.on", () => (state = { phase: "ready", tools: 9 }));
+    await rig.push("xcode:bridge.changed", null);
+    await btn(p, "Nối với Xcode").click();
+    await p.getByText("bật Allow External Agents").waitFor();
+    await shot("noi-xcode", (q) => q.getByRole("button", { name: /^(Nối với Xcode|Connect to Xcode)$/ }).click());
+    await btn(p, "Nối").click();
+    await p.getByText("dùng được 9 công cụ của Xcode").waitFor();
+    await btn(p, "Nối với Xcode").click();
 
     // Đang dựng: nhật ký sống, nút Dừng; dừng rồi thì nói đã dừng, không phải lỗi.
     f.set("next", "slow");
