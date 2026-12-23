@@ -149,7 +149,10 @@ const ProjectsPage = lazyView(() => import("./projects").then((m) => m.ProjectsP
 const ModelsLoading = () => <div className="mload" role="status"><Spinner className="art-spin sm" />
   <span>Đang tải danh sách model…</span></div>;
 const ProviderSub = lazyView(() => import("./modellist").then((m) => m.ProviderSub), <ModelsLoading />);
-const EffortTrack = lazyView(() => import("./efforttrack").then((m) => m.EffortTrack), null);
+// Mạng chậm: giữ sẵn chỗ cao bằng thanh (46px, efforttrack.css), không thì thanh về làm menu cao thêm, các hãng trượt đi
+// dưới con trỏ và menu con đang mở đổi sang hãng khác.
+const EffortTrack = lazyView(() => import("./efforttrack").then((m) => m.EffortTrack),
+  <div style={{ height: 46 }} aria-hidden />);
 // Hộp chia sẻ chỉ cần khi bấm Chia sẻ. Bàn trộn ngữ cảnh (cả bảng chọn, ước tính token) chỉ có khi đã mở một đoạn chat:
 // cả hai nằm ngoài tải đầu của trang chủ, nếu không JS tải đầu vượt ngân sách 350 KB gzip (tools/budget.mjs). Trong
 // lúc nạp, bàn trộn hiện đúng nút của nó lúc chưa có ước tính ("…"), nên ô soạn tin không xô lệch.

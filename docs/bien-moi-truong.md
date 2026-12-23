@@ -95,6 +95,7 @@ Khóa API nên nhập ở Cài đặt → Providers (được mã hóa). Các bi
 | `SYNCHRO_ASK_WAIT_MS` | 30 phút | Lượt chờ người dùng trả lời câu hỏi. |
 | `SYNCHRO_AGENT_KEEP_MS`, `SYNCHRO_AGENT_SAVED_KEEP_MS` | 1 giờ, 5 phút | Giữ kết quả lượt Levitate trong bộ nhớ khi chưa lưu và đã lưu. |
 | `SYNCHRO_EPHEMERAL_MS` | 10 phút | Thời gian giữ lượt của đoạn chat tạm. |
+| `SYNCHRO_PARTIAL_MS` | 15000 | Nhịp ghi phần chữ đang viết xuống đĩa, để máy chủ chết đột ngột không làm mất. |
 | `SYNCHRO_REMOTE_POLL_MS` | 1500 | Nhịp đọc lệnh Dừng từ tiến trình kia lúc đổi bản. |
 | `SYNCHRO_ENGINE_HOME` | `<DATA_DIR>/engine` | Nhà của các CLI. |
 | `SYNCHRO_CLI_TURN_HOME` | bật | `0`: các lượt dùng chung một thư mục nhà. |

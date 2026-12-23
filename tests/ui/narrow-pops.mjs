@@ -40,7 +40,8 @@ createRoot(document.getElementById("app")).render(sub
 window.ready = true;
 `);
 const CSS = ["app/_shell/tokens.css", "app/_shell/globals.css", "app/_shell/glass.css", "app/_shell/synchro-ds.css",
-  "app/_shell/features.css", "ui/styles/speech.css"]
+  "app/_shell/features.css", "ui/backdrop/backdrop.css", "ui/styles/toprow.css", "ui/styles/efforttrack.css",
+  "ui/styles/speech.css"]
   .map((f) => fs.readFileSync(f, "utf8").replace(/^@import .*$/gm, "")).join("\n");
 const IDS = { anthropic: ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"],
   openai: ["gpt-6.3-sol", "gpt-6.3-astra", "gpt-6-luna"], google: ["gemini-4-pro", "gemini-4-flash"] };
@@ -108,8 +109,8 @@ const openChat = async (w, h, theme) => {
   await t.ev(`(() => { const at = Date.now(); store.getState().setChats([{ id: 5, title: "Kế hoạch tuần", msgs: [
     { role: "user", text: "Lập kế hoạch tuần", time: at },
     { role: "ai", text: "Đây là kế hoạch.", time: at }] }]); })()`);
-  await wait(`!!document.querySelector(".shell-side .chat-item .ct-t")`, "đoạn chat ở thanh bên");
-  await t.ev(`document.querySelector(".shell-side .chat-item .ct-t").closest("button").click()`);
+  await wait(`!!document.querySelector(".sidebar .chat-item .ct-t")`, "đoạn chat ở thanh bên");
+  await t.ev(`document.querySelector(".sidebar .chat-item .ct-t").closest("button").click()`);
   await wait(`(document.querySelector(".cx-pill")?.textContent.trim() ?? "…") !== "…"`, "bàn trộn");
   await sleep(500);
 };
@@ -206,6 +207,8 @@ try {
       if (how === "mouse") await t.shot(`models-${w}-loading`);
       await wait(`${PANEL}?.querySelectorAll(".msub-scroll .menu-item").length === 3`, "danh sách khi tệp về", 12000);
     }
+    // Bảng phóng to dần khi mở: đo khi hoạt ảnh của nó đã xong, không đo giữa chừng.
+    await wait(`${PANEL}?.getAnimations().every((x) => x.playState === "finished")`, `${what}: bảng mở xong`, 3000);
     await sleep(late ? 300 : 0);
     const b = await panel();
     ok(b?.rows === 3 && !b.load && fits(b), `${what}: có đủ model, không phải bấm lần hai`, b);

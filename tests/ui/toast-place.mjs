@@ -40,7 +40,7 @@ const HIT = `(() => {
   const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
   for (const s of [".verify-banner", ".sync-warn",
     ".us-ring", ".dock .composer", ".topbar button", ".topbar a", ".art-head", ".art-head button",
-    ".rail", ".shell-side:not(.closed) .side-search"])
+    ".sidebar:not(.closed) .side-mark", ".sidebar:not(.closed) .side-search"])
     for (const e of document.querySelectorAll(s)) {
       const b = box(e);
       if (!seen(e) || b[2] <= b[0] || b[2] <= 0) continue;
@@ -87,10 +87,10 @@ try {
       await sleep(500);
       if ((await shown(".art-panel")) !== art) throw new Error(`${w}px: bảng artifact không ở trạng thái cần đo`);
       for (const side of w === 390 ? [false] : [true, false]) {
-        if ((await shown(".shell-side:not(.closed)")) !== side && w !== 390) {
-          await click(`document.querySelector(".rail-mark")`, "nút thu / mở thanh bên");
+        if ((await shown(".app>aside.sidebar:not(.closed)")) !== side && w !== 390) {
+          await click(`document.querySelector("${side ? ".side-toggle" : ".side-mark"}")`, "nút thu / mở thanh bên");
           await sleep(700);
-          if ((await shown(".shell-side:not(.closed)")) !== side) throw new Error(`${w}px: thanh bên không đổi`);
+          if ((await shown(".app>aside.sidebar:not(.closed)")) !== side) throw new Error(`${w}px: thanh bên không đổi`);
         }
         for (const theme of ["light", "dark"]) {
           await t.theme(theme);
