@@ -90,8 +90,9 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
 /* Nút chép bảng nằm đè góc trên khi rê vào: để trôi như khung chat thì bảng rộng hết khung bị đẩy xuống dưới nó. */
 .cs-turn .md-tbl>.md-tbl-bar{position:absolute;float:none;top:4px;left:auto;right:5px;z-index:1;margin:0;
   border-radius:var(--ag-cs-r-sm,6px);background:var(--secondary)}
-/* Màn cảm ứng không có rê chuột nên nút luôn hiện: xếp thành một hàng trên bảng, không đè tên cột. */
-@media (hover:none){.cs-turn .md-tbl>.md-tbl-bar{position:static;justify-content:flex-end;margin:0 0 4px;
+/* Màn cảm ứng không có rê chuột nên nút luôn hiện, còn cửa sổ hẹp thì cột cuối không đủ chỗ: nút xếp thành một hàng
+   trên bảng, không đè tên cột. */
+@media (hover:none),(max-width:640px){.cs-turn .md-tbl>.md-tbl-bar{position:static;justify-content:flex-end;margin:0 0 4px;
   background:none}}
 .cs-turn .md-table-el :is(th,td){border:0;border-top:1px solid var(--border,#80808026)}
 .cs-turn .md-table-el tr:first-child>th{border-top:0}
