@@ -4,7 +4,7 @@
 // điều khiển ở hai theme, hai ngôn ngữ. Ảnh chụp lưu ở SHOTS (mặc định thư mục tạm).
 import { build } from "esbuild";
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
@@ -12,6 +12,7 @@ import { _electron, type ElectronApplication, type Page } from "playwright-core"
 import { FIX, tmp } from "./util";
 
 const ROOT = path.resolve(".");
+const HELPER = "native/helper/build/synchro-helper";
 const PAGES = ["panels/computer", "overlay"];
 const SHOTS = process.env.MCPCU_SHOTS ?? tmp("mcpcu-shots-");
 const VI_CHARS = /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i;
@@ -62,8 +63,7 @@ async function bundle(): Promise<string> {
   });
   // initMcpcu tìm helper ở <app>/native/helper/build/ khi chưa đóng gói: trỏ tới bản đã dựng.
   mkdirSync(path.join(out, "native/helper/build"), { recursive: true });
-  const helper = "native/helper/build/synchro-helper";
-  symlinkSync(path.join(ROOT, helper), path.join(out, helper));
+  symlinkSync(path.join(ROOT, HELPER), path.join(out, HELPER));
   return out;
 }
 
@@ -243,6 +243,9 @@ test("Nhập cấu hình MCP: tệp JSON người dùng chọn, hộp gốc li�
 });
 
 test("khung Màn hình không có thẻ cấp quyền; app nhạy cảm bị chặn sẵn; viền điều khiển; hai theme", async () => {
+  // Tên app chỉ macOS (qua helper) mới tra ra bundleId: bản sao mã nguồn chưa dựng helper thì báo rõ, không rơi vào một
+  // so khớp khó hiểu ở dưới.
+  assert.ok(existsSync(path.join(ROOT, HELPER)), `thiếu ${HELPER}: chạy bash native/helper/build.sh trước`);
   const { app, page } = await launch(out, "vi");
   const h = bind(app);
   try {
