@@ -386,8 +386,11 @@ export function WorkStatus({ label, since, steps }: { label?: string; since: num
 }
 
 /** Tin nhắn đang chờ: ghép vào việc đang chạy (steer) hoặc gửi sau khi xong (later). late: model đang chạy chỉ đọc
- * tin khi xong bước đang làm. meant: người dùng tự chọn gửi sau khi xong, không phải tin muốn ghép mà không ghép được. */
-export type Queued = { id: number; chat: number; text: string; mode: "steer" | "later"; late?: boolean; meant?: boolean };
+ * tin khi xong bước đang làm. meant: người dùng tự chọn gửi sau khi xong, không phải tin muốn ghép mà không ghép
+ * được. */
+export type Queued = {
+  id: number; chat: number; text: string; mode: "steer" | "later"; late?: boolean; meant?: boolean;
+};
 export function QueueChips({ items, onCancel }: { items: Queued[]; onCancel: (id: number) => void }) {
   if (!items.length) return null;
   return (

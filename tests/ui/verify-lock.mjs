@@ -127,8 +127,9 @@ await part("1b. Chưa xác minh: Connectors ở Kho kỹ năng và Cài đặt c
     "390px: mục đủ cỡ, không tràn");
   await size(t, 1440, 900);
   await t.load("#s=Connectors");
-  ok(await t.until(`document.querySelector(".sy-settings h2")?.innerText.trim() === "Chung"`), "mở thẳng #s=Connectors: về mục chung",
-  await t.ev(`document.querySelector(".sy-settings h2")?.innerText`));
+  ok(await t.until(`document.querySelector(".sy-settings h2")?.innerText.trim() === "Chung"`),
+    "mở thẳng #s=Connectors: về mục chung",
+    await t.ev(`document.querySelector(".sy-settings h2")?.innerText`));
 });
 
 await part("2. Chưa xác minh: mọi lối đính kèm theo cùng một quyền", async (t) => {

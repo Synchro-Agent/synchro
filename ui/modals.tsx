@@ -291,7 +291,8 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
   const waits = !!me?.verifyGated?.includes("connectors");
   const custom: [string, React.ReactNode][] = [
     ...(feat?.skills !== false ? [["Skill Hub", <I.Plugins key="pl" />] as [string, React.ReactNode]] : []),
-    ...(feat?.connectors !== false || waits ? [["Connectors", <I.Connectors key="cn" />] as [string, React.ReactNode]] : []),
+    ...(feat?.connectors !== false || waits
+      ? [["Connectors", <I.Connectors key="cn" />] as [string, React.ReactNode]] : []),
   ];
   // Tìm theo tên mục và từng dòng cài đặt (settingsindex.ts), cả chữ gốc lẫn chữ đang hiện. Dòng khớp hiện ngay dưới mục, bấm là tới đúng chỗ.
   const names = [...items, ...custom].map(([n]) => n);
@@ -312,12 +313,16 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
     }, 120);
     return () => clearInterval(t);
   }, [goRow]);
-  const item = (n: string, ic: React.ReactNode) => { const locked = waits && n === "Connectors"; return <Fragment key={n}>
+  const item = (n: string, ic: React.ReactNode) => {
+    const locked = waits && n === "Connectors";
+    return <Fragment key={n}>
     <button className={`s-item ${tab === n ? "on" : ""}`} aria-current={tab === n ? "page" : undefined}
       onClick={() => { if (!locked || allow("connectors")) setTab(n); }}
       title={locked ? "Xác minh email để dùng" : n}>{ic}<span className="s-lbl">{n}</span>
       {locked && <span className="s-lock"><I.Lock size={14} /></span>}</button>
-    {found.find((x) => x.tab === n)?.rows.slice(0, 6).map((r) => <button key={r} className="s-found" onClick={() => { setTab(n); setGoRow({ row: r, n: Date.now() }); }}>{r}</button>)}</Fragment>; };
+    {found.find((x) => x.tab === n)?.rows.slice(0, 6).map((r) => <button key={r} className="s-found"
+      onClick={() => { setTab(n); setGoRow({ row: r, n: Date.now() }); }}>{r}</button>)}</Fragment>;
+  };
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       {/* Tên cố định: phần thân vẽ lại khi đổi mục nên tiêu đề bên trong không dùng làm tên hộp thoại được. */}

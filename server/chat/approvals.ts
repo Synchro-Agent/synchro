@@ -61,7 +61,8 @@ export const cardOf = (ct: ChatTool, input: unknown, uid: string | undefined) =>
   (ct.composio ? cxCard(ct.tool.name, input, uid) : ct.zapier ? zapCard(ct.tool.name, input) : null);
 const askOf = (x: Exec, c: Call, id: string): Ask => {
   const ct = x.sess!.get(c.name)!;
-  // Composio, Zapier: thẻ nói ứng dụng (logo), tài khoản nếu biết, thao tác bằng lời thường và tham số chính; strict thì thẻ chỉ có "Cho phép một lần".
+  // Composio, Zapier: thẻ nói ứng dụng (logo), tài khoản nếu biết, thao tác bằng lời thường
+  // và tham số chính; strict thì thẻ chỉ có "Cho phép một lần".
   const cx = cardOf(ct, c.input, x.sess!.uid);
   const a: Ask = {
     id, kind: "connector", tool: ct.tool.name, key: `conn:${ct.fq}`, title: cx?.act ?? toolTitle(ct), detail: "",

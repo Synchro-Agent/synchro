@@ -429,7 +429,10 @@ const ACCOUNT_KEYS = ["account", "account_email", "connected_account", "connecte
 const short = (v: string, n: number) => (v.length > n ? `${v.slice(0, n - 1)}…` : v);
 const prim = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : typeof v === "number" || typeof v === "boolean" ? String(v) : Array.isArray(v) && v.every((x) => typeof x === "string") ? v.join(", ") : "");
 // Tham số thao tác có thể là chuỗi JSON (Gemini): đọc ra để thẻ hiện đúng tham số chính.
-export const argsOf = (v: unknown): Rec => { if (typeof v === "string") { try { return obj(JSON.parse(v)); } catch { return {}; } } return obj(v); };
+export const argsOf = (v: unknown): Rec => {
+  if (typeof v !== "string") return obj(v);
+  try { return obj(JSON.parse(v)); } catch { return {}; } // không phải JSON: thẻ chỉ bớt tham số
+};
 export function mainOf(args: Rec) {
   for (const k of MAIN_KEYS) { const v = prim(args[k]); if (v) return short(v, 60); }
   return undefined;

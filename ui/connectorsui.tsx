@@ -852,12 +852,14 @@ export function ApprovalCard({ calls, onDone }: { calls: ApprovalCall[]; onDone:
         <ConnLogo logo={c.connector.logo} color={c.connector.color} icon={c.connector.icon} site={c.connector.site} name={c.cx?.name ?? c.connector.name} size={32} />
         <div className="ap-t">
           {c.cx ? <b data-notr>{cxHead(c.cx)}</b> : <b>{`Cho phép Synchro dùng "${c.tool.title}"?`}</b>}
-          <span>{c.cx ? tr(c.cx.via ? "Cho phép Synchro làm việc này qua Zapier của bạn?" : "Cho phép Synchro làm việc này qua Composio của bạn?") : `Công cụ của ${c.connector.name}`}{calls.length > 1 && <span data-notr>{` · ${i + 1}/${calls.length}`}</span>}</span>
+          <span>{c.cx ? tr(c.cx.via ? "Cho phép Synchro làm việc này qua Zapier của bạn?"
+            : "Cho phép Synchro làm việc này qua Composio của bạn?") : `Công cụ của ${c.connector.name}`}{calls.length > 1 && <span data-notr>{` · ${i + 1}/${calls.length}`}</span>}</span>
         </div>
       </div>
       {c.cx ? <CxDetails cx={c.cx} /> : c.tool.description && <p className="ap-d" data-notr>{c.tool.description}</p>}
       {c.tool.destructive && <div className="ap-warn"><I.Alert size={14} /><span>Công cụ này có thể tạo, sửa hoặc xóa dữ liệu trong ứng dụng của bạn.</span></div>}
-      {edit === null && !empty && <button className="api-adv ap-more" aria-expanded={open} onClick={() => setShow(!open)}><I.ChevronR size={13} />Xem dữ liệu gửi đi</button>}
+      {edit === null && !empty && <button className="api-adv ap-more" aria-expanded={open}
+        onClick={() => setShow(!open)}><I.ChevronR size={13} />Xem dữ liệu gửi đi</button>}
       {edit === null && open && !empty && <pre className="ap-in" data-notr>{input}</pre>}
       {edit !== null && es && <ArgsEditor text={edit} onText={setEdit} state={es} />}
       <div className="ap-a">

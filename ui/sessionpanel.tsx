@@ -72,8 +72,8 @@ export function SessionPanel(p: Props) {
 }
 
 /**
- * Khung phủ kín màn hình: phần trang bên dưới ngừng nhận tiêu điểm (Tab, trình đọc màn hình) cho tới khi khung đóng hoặc
- * cửa sổ rộng ra. Chừa thông báo và hộp thoại, chúng nằm trên khung; thanh bên tự khóa khi đóng (ui/home.tsx).
+ * Khung phủ kín màn hình: phần trang bên dưới ngừng nhận tiêu điểm (Tab, trình đọc màn hình) cho tới khi khung đóng
+ * hoặc cửa sổ rộng ra. Chừa thông báo và hộp thoại, chúng nằm trên khung; thanh bên tự khóa khi đóng (ui/home.tsx).
  */
 function coverPage(panel: HTMLElement) {
   const mq = window.matchMedia(maxW("drawer"));

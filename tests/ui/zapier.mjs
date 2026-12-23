@@ -174,7 +174,8 @@ try {
   await t.until(`!!document.querySelector(".ap-card")`);
   const said = await t.ev(`document.querySelector(".ap-card").innerText`);
   ok(/Zapier · Google Sheets · Thêm hàng 'Tổng tháng 12'/.test(said) && /qua Zapier của bạn/.test(said)
-    && !/Composio/.test(said) && /Chi phí 2026/.test(said), "thẻ nói rõ: qua Zapier, ứng dụng nào, làm gì, dữ liệu gì", said);
+    && !/Composio/.test(said) && /Chi phí 2026/.test(said),
+  "thẻ nói rõ: qua Zapier, ứng dụng nào, làm gì, dữ liệu gì", said);
   ok(!await t.ev(`!!document.querySelector(".ap-in")`), "thẻ đã nói đủ: dữ liệu thô để thu gọn");
   await t.shot("duyet-ro-1440");
 

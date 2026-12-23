@@ -93,7 +93,10 @@ function menuKey(e: KeyboardEvent) {
     if (back) {
       const up = box.parentElement?.closest<HTMLElement>(".menu"); back.click();
       // Menu tự đưa tiêu điểm về đúng mục đã mở menu con thì giữ nguyên.
-      if (up) raf2(() => { if (!up.contains(active())) (itemsOf(up).find((x) => x.classList.contains("on")) ?? itemsOf(up)[0])?.focus(); });
+      if (up) raf2(() => {
+        const l = itemsOf(up);
+        if (!up.contains(active())) (l.find((x) => x.classList.contains("on")) ?? l[0])?.focus();
+      });
       return true;
     }
     const root = menus.find((m) => m.el.contains(box)) ?? top, owner = menus.find((m) => m.opener) ?? root;

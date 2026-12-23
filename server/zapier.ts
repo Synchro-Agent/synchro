@@ -34,8 +34,8 @@ export const zapAppOf = (tool: string, input: unknown) => {
   return typeof app === "string" ? appKey(app) : "";
 };
 /**
- * Thẻ duyệt của thao tác ghi: ứng dụng nào, làm gì, với dữ liệu nào. Mọi thao tác ghi đi qua cùng một công cụ và mỗi lần
- * cho phép là một lần duy nhất, nên tên công cụ không nói được gì để quyết. null: thẻ chung kèm dữ liệu gửi đi.
+ * Thẻ duyệt của thao tác ghi: ứng dụng nào, làm gì, với dữ liệu nào. Mọi thao tác ghi đi qua cùng một công cụ và mỗi
+ * lần cho phép là một lần duy nhất, nên tên công cụ không nói được gì để quyết. null: thẻ chung kèm dữ liệu gửi đi.
  */
 export function zapCard(tool: string, input: unknown): CxCard | null {
   const app = tool === "execute_zapier_write_action" ? zapAppOf(tool, input) : "";

@@ -78,7 +78,8 @@ import { INPUTS_MAX, runInputs } from "../runinputs";
 import { browserTargetOf, chatFiles, describeBrowser, isBrowserTool, releaseBrowser, runBrowserTool, type BrowserCtx } from "../browsertools";
 import { deskLabel, runDesktopTool, type DeskTurn } from "../desktop/turn";
 import { withCacheMark, lastUserText } from "./prompt";
-import { type Decision, needsAsk, askConnector, usedName, cxOf, untrustedConnWrite, toolTitle, REFUSED, TOOL_MIN, callLogo, cardOf, sweep, parkApproval } from "./approvals";
+import { type Decision, needsAsk, askConnector, usedName, cxOf, untrustedConnWrite, toolTitle, REFUSED, TOOL_MIN,
+  callLogo, cardOf, sweep, parkApproval } from "./approvals";
 
 // ---------------------------------------------------------------- vòng lặp tool cho skill
 export type Call = { id: string; name: string; input: Record<string, unknown> };

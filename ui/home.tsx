@@ -28,7 +28,8 @@ import { ConnLoginWatcher } from "./connwatch";
 import { readBrowser, stopBrowserRead } from "./browserspeak";
 import { deltaSink } from "./deltasink";
 import { applyEvent, QueueChips, type RunEv } from "./worklog";
-import { addedOf, addSteer, deadWaits, dropWaits, failBare, holdLater, holdWait, keepQueue, movedOn, nextQueued, readQueue,
+import { addedOf, addSteer, deadWaits, dropWaits, failBare, holdLater, holdWait, keepQueue, movedOn, nextQueued,
+  readQueue,
   runToJoin, steered, steersLater, strayTexts, unreadMeta, unreadSteers, withAdded, type ChatQueued } from "./runlife";
 import type { SteerMeta, SteerWhy } from "../shared/steer";
 import type { Scribe } from "./scribe";
@@ -632,7 +633,8 @@ const Composer = memo(function Composer(p: {
     const fly = root.querySelector(":scope > .cm-fly");
     const back = was === "access" ? fly?.querySelector<HTMLElement>(".menu-item[aria-haspopup]")
       : sub ? place.sheet && fly?.querySelector<HTMLElement>(".cm-back")
-        : [...root.querySelectorAll<HTMLElement>(":scope > .menu-item[aria-haspopup=menu]")].at(was === "plugins" ? 0 : -1);
+        : [...root.querySelectorAll<HTMLElement>(":scope > .menu-item[aria-haspopup=menu]")]
+          .at(was === "plugins" ? 0 : -1);
     if (back) back.focus({ preventScroll: true });
   }, [sub, menu, place.sheet]);
   // Synchro Desktop: mục của máy trong menu +, chip thư mục, lệnh gạch chéo của máy (ui/desktop/*).
@@ -2922,7 +2924,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
             <I.M icon={c.pinned ? "PinOff" : "Pin"} />{tr(c.pinned ? "Bỏ ghim" : "Ghim")}</button>
           <button className="menu-item" onClick={go(() => { setRenaming(c.id); setOpen(true); })}>
             <I.Pencil />{tr("Đổi tên")}</button>
-          <button className="menu-item" onClick={() => setPickTag(true)}><I.Icon name="Tag" />{tr("Gắn thẻ")}{c.tags?.length
+          <button className="menu-item" onClick={() => setPickTag(true)}>
+            <I.Icon name="Tag" />{tr("Gắn thẻ")}{c.tags?.length
             ? <span className="sc tag-n">{c.tags.length}</span>
             : <span className="sc"><I.ChevronR size={16} /></span>}</button>
           <button className="menu-item" onClick={go(() => autoTitle(c.id, true))}>
