@@ -82,7 +82,7 @@ export class DriverKit {
   }
   private async build(dir: string, name: string): Promise<string> {
     const x = this.d.xcode();
-    // Bản của Xcode cũ hay của Synchro cũ: mỗi bản hơn trăm MB, chỉ giữ bản đang dùng.
+    // Bản của Xcode cũ hay của Synchro cũ: chỉ giữ bản đang dùng.
     for (const n of await fs.promises.readdir(this.d.cache).catch(none))
       if (/^driver-(?!run-)/.test(n) && n !== name)
         await fs.promises.rm(path.join(this.d.cache, n), { recursive: true, force: true });
@@ -95,8 +95,10 @@ export class DriverKit {
     { env: { ...(await this.d.env()), DEVELOPER_DIR: x.dev }, timeout: 600_000 });
     if (r.code !== 0) throw new Error(`Không dựng được phần điều khiển máy giả lập: ${reason(r)}`);
     await fs.promises.writeFile(path.join(dir, ".ok"), "");
-    for (const n of ["Build/Intermediates.noindex", "ModuleCache.noindex", "SDKStatCaches.noindex", "Index.noindex",
-      "Logs"]) await fs.promises.rm(path.join(dir, n), { recursive: true, force: true });
+    // Chỉ giữ sản phẩm (dưới 2 MB); bộ đệm biên dịch của Xcode nặng gấp mấy chục lần.
+    const waste = (await fs.promises.readdir(dir)).filter((n) => n !== "Build" && n !== ".ok");
+    for (const n of [...waste, "Build/Intermediates.noindex"])
+      await fs.promises.rm(path.join(dir, n), { recursive: true, force: true });
     const f = await this.find(dir);
     if (!f) throw new Error("Không dựng được phần điều khiển máy giả lập: Xcode không tạo tệp chạy.");
     return f;

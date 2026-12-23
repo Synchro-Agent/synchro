@@ -130,7 +130,8 @@ test("chạm, vuốt, gõ: dựng gói một lần, đúng tọa độ khi máy 
     r.f.set("die", "1");
     await r.s.tap(d, { x: 1, y: 2 });
     assert.deepEqual([r.f.ops().at(-1)!.x, built()], [1, 1]);
-    assert.ok(!fs.existsSync(path.join(r.cache, "driver-27C47", "Build/Intermediates.noindex")));
+    const kit = fs.readdirSync(r.cache).find((n) => n.startsWith("driver-27C47-"))!;
+    assert.deepEqual(fs.readdirSync(path.join(r.cache, kit)).sort(), [".ok", "Build"], "không giữ mã nguồn và bộ đệm");
   } finally {
     await r.close();
   }
