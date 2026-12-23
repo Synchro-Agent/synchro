@@ -9,7 +9,7 @@ const LINE_EM = 0.093;
 /** Viền thêm (đơn vị trên lưới 256) cho icon vẽ ở cỡ size px cạnh chữ cỡ text px. Nét gốc của Phosphor Regular là 16. Trong app, CSS tính
  *  lại theo cỡ chữ thật; số này dùng khi không có CSS đó. */
 export const iconStroke = (size: number, text = 14) =>
-  +Math.min(10, Math.max(0, (LINE_EM * text * 256) / size - 16)).toFixed(2);
+  +Math.min(13, Math.max(0, (LINE_EM * text * 256) / size - 16)).toFixed(2);
 
 /** --ic: cỡ vẽ của icon, để CSS tính viền thêm (svg.ph, svg.mph). */
 export const iconVars = (size: number) => ({ "--ic": size }) as React.CSSProperties;

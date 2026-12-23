@@ -27,4 +27,4 @@ b,strong{font-weight:var(--fw-strong)}
 /* Phosphor Regular có sẵn nét 16 trên lưới 256; viền thêm phần còn thiếu để nét bằng 1,1 lần thân chữ đứng cạnh, như
    web. --ic là cỡ vẽ (px), hàm icon() đặt. Icon nằm giữa dòng chữ (tiêu đề có tên thư mục) thì ngang tâm chữ. */
 svg.ph{flex:none;display:inline-block;vertical-align:-.18em;fill:currentColor;stroke:currentColor;stroke-linejoin:round;
-  stroke-width:clamp(0px,var(--icon-line)*256/var(--ic,16) - 16px,10px)}
+  stroke-width:clamp(0px,var(--icon-line)*256/var(--ic,16) - 16px,13px)}

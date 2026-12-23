@@ -39,6 +39,14 @@ const PAIRS = {
   "thanh trên bảng": <div className="md-tbl-bar"><button className="icon-btn"><I.Panel size={16} /></button>
     <span style={{ fontSize: "var(--fs-chat)" }}>{L}</span></div>,
   "mục menu": <button className="menu-item"><I.Panel size={18} /><span>{L}</span></button>,
+  // Icon nhỏ (11–14px): viền thêm từng bị chặn quá sớm nên nét mảnh hơn chữ.
+  "thẻ nhanh Speech, mũi tên": <button className="sp-qcard"><I.Panel size={14} /><span><b>{L}</b></span></button>,
+  "thẻ nhanh Speech, icon công cụ": <button className="sp-qcard"><span className="sp-tic"><I.Panel size={20} /></span>
+    <span><b>{L}</b></span></button>,
+  "dòng Đã xong, dấu tích": <div className="wl-sum"><button className="wl-sum-h"><span className="wl-sum-ic">
+    <I.Panel size={11} /></span><span>{L}</span></button></div>,
+  "dòng Đã xong, mũi tên": <div className="wl-sum"><button className="wl-sum-h"><I.Panel size={13} />
+    <span>{L}</span></button></div>,
 };
 function App() {
   return <><Row fs={12} /><Row fs={13} /><Row fs={14} /><Row fs={16} />
@@ -49,9 +57,11 @@ function App() {
 createRoot(document.getElementById("app")).render(<App />);
 `);
 const CSS = ["app/_shell/tokens.css", "app/_shell/globals.css", "app/_shell/glass.css", "app/_shell/synchro-ds.css",
-  "app/_shell/features.css"].map((f) => fs.readFileSync(f, "utf8").replace(/^@import .*$/gm, "")).join("\n");
+  "app/_shell/features.css", "ui/styles/speech.css"]
+  .map((f) => fs.readFileSync(f, "utf8").replace(/^@import .*$/gm, "")).join("\n");
 const PAGE = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/app.css"><style>
-body{background:#fff!important;color:#000!important}.row{display:flex;height:40px}
+body{background:#fff!important;color:#000!important}body::before,body::after{content:none!important}
+.row{display:flex;height:40px}
 .cell{width:40px;height:40px;display:grid;place-items:center;flex:none}b.cell{font-weight:var(--fw-body)}
 .nav{padding:0!important;color:#000!important}.nav svg{color:#000!important}
 .pair{height:60px;display:flex;align-items:center}.pair *{position:static!important;color:#000!important;background:none!important;box-shadow:none!important;
@@ -75,7 +85,7 @@ try {
     await t.P("Emulation.setDeviceMetricsOverride", { width: 400, height: 900, deviceScaleFactor: dpr, mobile: false });
     await t.P("Page.navigate", { url: base + "/" });
     await t.until(`document.querySelectorAll(".cell svg").length === 13
-      && document.querySelectorAll(".pair svg").length === 8`);
+      && document.querySelectorAll(".pair svg").length === 12`);
     await t.ev(`document.fonts.ready.then(() => 1)`);
     await sleep(300);
     const loaded = await t.ev(`[...document.fonts].filter((f) => f.status === "loaded" && f.family.includes("Google Sans Flex")).length`);
@@ -105,7 +115,8 @@ try {
         return { x: b.x - 1, y: b.y, w: b.width + 2, h: b.height }; })])`);
     for (const [k, i, l] of pairs) {
       const v = +(ink(i, 3) / ink(l, 1)).toFixed(2);
-      ok(v >= 0.98 && v <= 1.18, `${dpr}x, ${k}: nét icon gấp ${v} thân chữ của nhãn`, v);
+      ok(v >= (/Speech|Đã xong/.test(k) ? 1 : 0.98) && v <= 1.18,
+        `${dpr}x, ${k}: nét icon gấp ${v} thân chữ của nhãn`, v);
     }
     const nav = await t.ev(`(() => { const b = document.querySelector(".nav svg").getBoundingClientRect(); return [b.width, b.height]; })()`);
     ok(nav.join() === "20,20", `${dpr}x: icon điều hướng 20px`, nav);

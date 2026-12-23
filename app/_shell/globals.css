@@ -3714,11 +3714,12 @@ html[data-tw="wide"]{--thread-w:1040px}
 
 /* ===== Icon Phosphor Regular (ui/icons.tsx) và chuyển động biến hình (ui/morph.tsx, morphicons) =====
    Hình gốc đã có nét 16 trên lưới 256 (1/16 cỡ icon); viền thêm phần còn thiếu để nét vẽ ra đúng bằng --icon-line. --ic là cỡ vẽ (px),
-   ui/phicon.tsx đặt theo size; luật nào đổi cỡ icon bằng CSS thì đặt thêm --ics. Viền quá 10 đơn vị làm bít khe của icon rất nhỏ. */
-svg.ph{flex:none;display:block;stroke-width:clamp(0px,var(--icon-line)*256/var(--ics,var(--ic,18)) - 16px,10px)}
+   ui/phicon.tsx đặt theo size; luật nào đổi cỡ icon bằng CSS thì đặt thêm --ics. Viền quá 13 đơn vị làm bít khe của
+   icon rất nhỏ; dưới 13 thì icon 11–14px cạnh chữ đậm không dày bằng chữ. */
+svg.ph{flex:none;display:block;stroke-width:clamp(0px,var(--icon-line)*256/var(--ics,var(--ic,18)) - 16px,13px)}
 /* Icon biến hình vẽ trên lưới 24 của morphicons. */
 svg.mph path{stroke:currentColor;stroke-linejoin:round;
-  stroke-width:clamp(0px,var(--icon-line)*24/var(--ics,var(--ic,18)) - 1.5px,.94px)}
+  stroke-width:clamp(0px,var(--icon-line)*24/var(--ics,var(--ic,18)) - 1.5px,1.2px)}
 .ph-hover{display:inline-grid;place-items:center;flex:none}
 .ph-flip{display:inline-grid;flex:none}
 .ph-flip svg{transform:scaleX(-1)}
