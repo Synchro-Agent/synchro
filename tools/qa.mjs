@@ -3,6 +3,7 @@
 // (audit.mjs) không trả mã lỗi nên đọc dòng "━━ Vấn đề (N)". Mọi tệp tests/ui/*.mjs đều chạy (glob), trừ tệp nằm trong SKIP kèm lý do:
 // bộ kiểm mới tự vào QA, không thể bị bỏ sót như 27 tệp trước đây. SUITES chỉ đặt tên / biến môi trường riêng và thứ tự cho các bộ đã biết.
 // Dùng: node tools/qa.mjs [đoạn tên tệp…]   --no-api: bỏ bộ API (CI chạy nó ở bước trước)   --list: in danh sách sẽ chạy rồi thoát.
+//      --smoke: bộ ngắn (SMOKE), chạy sau mỗi thay đổi; không thay cho lần chạy đủ trước khi deploy.
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 
@@ -60,6 +61,14 @@ const SUITES = [
   // B6: đi qua mọi màn hình ở tiếng Việt rồi tiếng Anh; STRICT=1 thì còn chữ sai ngôn ngữ hay chữ tiếng Việt nháy khi tải trang là lỗi.
   ["Chữ sai ngôn ngữ ở mọi màn hình (tiếng Việt, tiếng Anh) và chữ nháy khi tải trang", "tests/ui/lang.mjs", { STRICT: "1" }],
 ];
+// Bộ ngắn: các đường mà hỏng là người dùng dừng hẳn (đăng nhập, gửi tin, chữ chạy ra, tải lại, tệp, tài khoản miễn phí,
+// hộp thoại, lần tải đầu). Bộ API chỉ chạy các bộ có tên bắt đầu như trong API_SMOKE.
+const SMOKE = [
+  "tools/budget.mjs", "tools/css-metrics.mjs", "tests/run-all.mjs", "tests/ui/free-account.mjs",
+  "tests/ui/chat-lifecycle.mjs", "tests/ui/stream.mjs", "tests/ui/states.mjs", "tests/ui/chat-files.mjs",
+  "tests/ui/dialogs.mjs",
+];
+const API_SMOKE = ["core", "runs.", "verify.", "usage-next", "shared-key-total", "login-limits", "i18n"];
 // Tệp trong tests/ui/ KHÔNG chạy trong QA, mỗi tệp một lý do. Thêm vào đây thay vì để tệp nằm ngoài danh sách mà không ai biết.
 const SKIP = {
   "tests/ui/snapshots.mjs": "công cụ chụp ảnh cho tests/ui/diff.py (so ảnh bằng mắt), luôn thoát mã 0, không có phép kiểm đạt / lỗi",
@@ -89,8 +98,9 @@ function chromePath() {
 
 const args = process.argv.slice(2);
 const only = args.filter((a) => !a.startsWith("--"));
-const noApi = args.includes("--no-api");
-const suites = plan().filter(([, file]) => !(noApi && file === "tests/run-all.mjs")).filter(([, file]) => !only.length || only.some((o) => file.includes(o)));
+const noApi = args.includes("--no-api"), smoke = args.includes("--smoke");
+const suites = plan().filter(([, file]) => !(noApi && file === "tests/run-all.mjs")).filter(([, file]) => !only.length || only.some((o) => file.includes(o)))
+  .filter(([, file]) => !smoke || SMOKE.includes(file));
 for (const f of Object.keys(SKIP)) if (!existsSync(f)) console.warn(`(SKIP có ${f} nhưng tệp không còn: xóa khỏi SKIP)`);
 if (args.includes("--list")) {
   for (const [name, file, env] of suites) console.log(`${file}${env ? ` ${JSON.stringify(env)}` : ""} — ${name}`);
@@ -101,7 +111,8 @@ if (args.includes("--list")) {
 const CHROME = chromePath();
 
 const run = (file, env = {}) => new Promise((ok) => {
-  const p = spawn(process.execPath, [file], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...(CHROME ? { CHROME_PATH: CHROME } : {}), ...env } });
+  const pick = smoke && file === "tests/run-all.mjs" ? API_SMOKE : [];
+  const p = spawn(process.execPath, [file, ...pick], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...(CHROME ? { CHROME_PATH: CHROME } : {}), ...env } });
   let out = "";
   p.stdout.on("data", (d) => { out += d; process.stdout.write(d); });
   p.stderr.on("data", (d) => { out += d; process.stderr.write(d); });

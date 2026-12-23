@@ -246,6 +246,9 @@ try {
     const box = await t.ev(`(() => { const r = document.querySelector("textarea").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
     await t.click(box[0], box[1]);
     await t.type(`Xin chào ${label}`);
+    // Trang vừa mở xong chưa đầy một khung hình thì chữ chưa kịp vào ô: người thật không bấm Enter nhanh tới thế.
+    await t.until(`document.querySelector("textarea")?.value.startsWith("Xin chào")`, 5000);
+    await sleep(100);
     await t.key("Enter", "Enter", 13);
     // Lượt đầu tiên gọi /api/llm: chế độ dev biên dịch route lần đầu (đo được 86 giây khi máy bận) nên chờ tới 3 phút.
     const shown = await waitFor(() => t.ev(`(() => { const e = [...document.querySelectorAll(".msg-err")].at(-1); return e ? e.innerText : ""; })()`), 180_000, { every: 250 });

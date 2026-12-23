@@ -86,6 +86,7 @@ node tests/run-all.mjs                  # toàn bộ bộ API
 node tests/run-all.mjs runs plugins     # chỉ các bộ có tên bắt đầu như vậy
 node tests/ui/audit.mjs                 # một bộ giao diện
 npm run qa                              # mọi thứ trước khi deploy: ngân sách tải đầu, chỉ số CSS, bộ API, mọi tests/ui/*.mjs
+node tools/qa.mjs --smoke               # bộ ngắn, khoảng 6 phút, chạy sau mỗi thay đổi (không thay cho npm run qa)
 node tools/qa.mjs --list                # danh sách bộ sẽ chạy
 ```
 
