@@ -2,13 +2,15 @@
 // - Tệp 404 hay không phải âm thanh: nói "Không phát được bản này", nút Phát tắt, không còn đồng hồ 0:00 / 0:00.
 // - Chưa biết độ dài: hiện --:--, không hiện 0:00.
 // - Bản ghi webm không có thời lượng: ra đúng độ dài, dạng sóng chạy theo khi phát.
+// Mọi chỗ chờ đều chờ đúng điều kiện, không theo giờ đồng hồ: máy bận thì chậm hơn chứ không đổi kết quả.
 // Chạy tay: node tests/ui/audio-states.mjs   SHOTS=<thư mục>: giữ ảnh.
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { openChrome, sleep } from "../lib/cdp.mjs";
+import { openChrome } from "../lib/cdp.mjs";
 import { CSS } from "../lib/homepage.mjs";
 import { bundleUi } from "../lib/uibundle.mjs";
+import { waitFor } from "../lib/wait.mjs";
 
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => {
@@ -17,19 +19,18 @@ const ok = (c, n, x = "") => {
 };
 const bundle = await bundleUi(`
 import { createRoot } from "react-dom/client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Dock, Player } from "./ui/speech/parts";
 import { I18n } from "./ui/i18n";
 function App() {
   const [list, set] = useState([]);
-  window.show = set;
+  useEffect(() => { window.show = set; }, []);
   return <div style={{ display: "grid", gap: 12, padding: 16 }}>
     {list.map((x) => <div key={x.id} id={x.id}><Player src={x.src} title={x.title} dl={x.src} /></div>)}
     <Dock />
   </div>;
 }
 createRoot(document.getElementById("app")).render(<><App /><I18n /></>);
-window.ready = true;
 `);
 const css = CSS + fs.readFileSync("ui/styles/speech.css", "utf8");
 // Yêu cầu tới /slow chờ bài kiểm cho đi tiếp: trạng thái chưa biết độ dài đứng yên để đọc.
@@ -61,7 +62,8 @@ const open = async (lang) => {
     source: `try { localStorage.setItem("p:uilang", ${s(s(lang))}) } catch {}`,
   });
   await t.P("Page.navigate", { url: `${base}/?${lang}` });
-  await t.until("window.ready === true");
+  // React dựng xong mới có window.show, và phải là của trang mới chứ không phải trang vừa rời.
+  await t.until(`location.search === "?${lang}" && typeof window.show === "function"`);
 };
 const show = (list) => t.ev(`window.show(${s(list)}); 1`);
 const card = (id) => t.ev(`(() => { const p = document.querySelector("#${id} .aud-player");
@@ -74,7 +76,7 @@ try {
   console.log("1. Tệp không phát được");
   await show([{ id: "mat", src: "/khong-co.mp3", title: "Bản đã xóa" }, { id: "hong", src: "/hong.mp3", title: "Tệp hỏng" }]);
   for (const [id, what] of [["mat", "404"], ["hong", "không phải âm thanh"]]) {
-    ok(await t.until(`document.querySelector("#${id}").innerText.includes("Không phát được bản này")`, 8000), `${what}: nói rõ`);
+    ok(await t.until(`document.querySelector("#${id}").innerText.includes("Không phát được bản này")`), `${what}: nói rõ`);
     const c = await card(id);
     ok(c.off && !c.wave && c.time === null, `${what}: nút Phát tắt, không còn đồng hồ và thanh tua`, c);
   }
@@ -90,7 +92,8 @@ try {
   console.log("2. Chưa biết độ dài, rồi tải lại được");
   await show([{ id: "cho", src: "/slow", title: "Đang tải" }]);
   await t.until(`!!document.querySelector("#cho .aud-time")`);
-  await sleep(300);
+  // Yêu cầu đã tới máy chủ mà chưa có trả lời: trạng thái này đứng yên tới hết bài.
+  await waitFor(() => held.length);
   const wait = await card("cho");
   ok(wait.time === "0:00 / --:--" && !wait.off, "hiện gạch thay cho độ dài", wait);
   await t.shot("cho");
@@ -102,9 +105,12 @@ try {
     g.gain.setValueAtTime(0.8, c.currentTime); g.gain.setValueAtTime(0.02, c.currentTime + 1);
     const r = new MediaRecorder(d.stream, { mimeType: "audio/webm;codecs=opus" }), parts = [];
     r.ondataavailable = (e) => parts.push(e.data);
-    r.start(100); await new Promise((y) => setTimeout(y, 3000));
+    const from = c.currentTime;
+    r.start(100); while (c.currentTime - from < 3) await new Promise((y) => setTimeout(y, 50));
     await new Promise((y) => { r.onstop = y; r.stop(); });
-    window.rec = URL.createObjectURL(new Blob(parts, { type: "audio/webm" }));
+    const blob = new Blob(parts, { type: "audio/webm" });
+    window.rec = URL.createObjectURL(blob);
+    window.len = (await c.decodeAudioData(await blob.arrayBuffer())).duration;
     const a = new Audio(window.rec); await new Promise((y) => { a.onloadedmetadata = y; });
     window.meta = String(a.duration);
   })()`);
@@ -113,23 +119,32 @@ try {
   await show([{ id: "ghi", src: "/khong-co.mp3", title: "Bản ghi" }]);
   await t.until(`!!document.querySelector("#ghi .aud-bad")`);
   await show([{ id: "ghi", src: await t.ev("window.rec"), title: "Bản ghi" }]);
-  ok(await t.until(`/ 0:0[23],\\d$/.test(document.querySelector("#ghi .aud-time")?.textContent ?? "")`, 10_000),
-    "ra đúng độ dài khoảng 3 giây", await card("ghi"));
+  // Máy bận thì bản ghi dài ngắn khác nhau: so với độ dài thật của chính nó.
+  const total = (sel) => `Math.abs(Number(/ 0:(\\d+,\\d)$/.exec(document.querySelector("${sel}")?.textContent)?.[1]
+    .replace(",", ".")) - window.len) < 0.3`;
+  ok(await t.until(total("#ghi .aud-time")), "ra đúng độ dài của bản ghi", [await card("ghi"), await t.ev("window.len")]);
   ok(await t.until(`new Set([...document.querySelectorAll("#ghi .aud-wave-row:first-child i")]
-    .map((i) => i.style.height)).size > 3`, 8000), "dạng sóng vẽ từ âm thanh thật");
+    .map((i) => i.style.height)).size > 3`), "dạng sóng vẽ từ âm thanh thật");
   const clip = `document.querySelector("#ghi .aud-wave-row.on").style.clipPath`;
-  const c0 = await t.ev(clip);
-  await t.ev(`document.querySelector("#ghi .aud-btn").click(); 1`);
-  ok(await t.until(`${clip} !== ${s(c0)} && /^0:0[1-3]/.test(document.querySelector("#ghi .aud-time").textContent)`, 6000),
-    "phát: vệt tiến độ và đồng hồ chạy", await t.ev(clip));
-  ok(await t.until(`/ 0:0[23],\\d$/.test(document.querySelector(".sp-dock .aud-time")?.textContent ?? "")`),
-    "trình phát ở đáy trang có cùng độ dài");
+  // Bản ghi chỉ dài vài giây, phát xong là đồng hồ và vệt về 0. Hỏi từ ngoài vào mà thưa thì lỡ mất cả lần phát, nên
+  // trang tự ghi lại mọi lần đổi.
+  await t.ev(`(() => {
+    window.seen = [];
+    new MutationObserver(() => window.seen.push([${clip}, document.querySelector("#ghi .aud-time").textContent]))
+      .observe(document.querySelector("#ghi"), { subtree: true, childList: true, characterData: true, attributes: true });
+    window.from = ${clip};
+    document.querySelector("#ghi .aud-btn").click();
+  })()`);
+  ok(await t.until(`window.seen.some(([c]) => c !== window.from) && window.seen.some(([, x]) => /^0:0[1-9]/.test(x))`),
+    "phát: vệt tiến độ và đồng hồ chạy", await t.ev("window.seen.slice(-5)"));
+  ok(await t.until(total(".sp-dock .aud-time")), "trình phát ở đáy trang có cùng độ dài",
+    await t.ev(`document.querySelector(".sp-dock")?.innerText`));
   await t.shot("webm");
 
   console.log("4. Tiếng Anh");
   await open("en");
   await show([{ id: "mat", src: "/khong-co.mp3", title: "x" }]);
-  ok(await t.until(`document.querySelector("#mat").innerText.includes("This clip can't be played")`, 8000),
+  ok(await t.until(`document.querySelector("#mat").innerText.includes("This clip can't be played")`),
     "lời báo có bản tiếng Anh", await card("mat"));
   ok(!t.logs.length, "trang không có lỗi script", t.logs);
 } catch (e) {
