@@ -193,7 +193,7 @@ const ZAP_META: [RegExp, string, string][] = [
   [/^(list|discover)_/, "Tìm thao tác", "Find actions"], [/^inspect_/, "Xem cách dùng thao tác", "View action details"],
   [/^get_/, "Xem thông tin", "View info"], [/^enable_/, "Bật thao tác", "Turn on an action"],
   [/^disable_/, "Tắt thao tác", "Turn off an action"], [/^(manage|auto_provision)_/, "Chỉnh thao tác", "Change actions"],
-  [/^write_code_action$/, "Viết code", "Write code"],
+  [/^write_code_action$/, "Viết đoạn code", "Write code"],
 ];
 export const zapWords = (tool: string): string | undefined => ZAP_META.find(([re]) => re.test(tool))?.[1];
 
