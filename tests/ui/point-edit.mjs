@@ -113,6 +113,8 @@ try {
   await P("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
   await until(`document.querySelectorAll(".art-card:not(.busy)").length > 0 && !document.querySelector(".thinking")`, 60000, "reply");
   ok(await waitFor(() => ev(`!!document.querySelector('.art-acts [aria-label="Chỉ và sửa"]')`), 10000), "khung artifact có nút Chỉ và sửa");
+  // Nút khóa tới khi câu trả lời viết xong hẳn (chữ sau thẻ artifact còn chạy), bấm sớm hơn thì không có gì xảy ra.
+  await until(`!!document.querySelector('.art-acts [aria-label="Chỉ và sửa"]:not(:disabled)')`, 30000, "pick enabled");
   await click(`document.querySelector('.art-acts [aria-label="Chỉ và sửa"]')`, "pick"); await sleep(600);
   ok(await ev(`!!document.querySelector(".pe-hint")`), "bật chế độ chọn: hiện hướng dẫn bấm vào phần muốn sửa");
   // Tiêu đề lớn của trang mẫu nằm ở phía trên khung xem trước.
@@ -174,7 +176,8 @@ try {
   await click(byText(".art-tabs button", "Mã"), "code tab"); await sleep(600);
   const code3 = await ev(`document.querySelector(".art-code").textContent`);
   ok(code3.includes('<h3 style="color:#dc2626">Pha thủ công</h3>') && code3.includes("<h3>Rang trong ngày</h3>") && code3.includes("<h3>Không gian yên tĩnh</h3>"), "sửa đúng phần tử ở dòng đó, hai thẻ cùng dòng mẫu giữ nguyên");
-  const texts = ((await fetch(`${M}/_debug/last`).then((r) => r.json())).anthropic?.messages ?? []).flatMap((m) => (typeof m.content === "string" ? [m.content] : (m.content ?? []).map((x) => x.text ?? "")));
+  // Đọc lịch sử chứ không đọc yêu cầu gần nhất: việc chạy nền sau lượt chat (rút bộ nhớ…) có thể vừa đè lên.
+  const texts = ((await fetch(`${M}/_debug/hist`).then((r) => r.json())).anthropic ?? []).flatMap((q) => q.messages ?? []).flatMap((m) => (typeof m.content === "string" ? [m.content] : (m.content ?? []).map((x) => x.text ?? "")));
   const pe = /<point_edit>([\s\S]*?)<\/point_edit>/.exec(texts.findLast((t) => t.includes("<point_edit>")) ?? "")?.[1] ?? "";
   ok(/dòng: \d+-\d+/.test(pe) && /mã nguồn quanh đó/.test(pe) && !/<meta charset/.test(pe) && pe.split("\n").length < 15, "yêu cầu gửi model: số dòng và vài dòng mã quanh phần tử, không kèm cả trang", pe);
   const bubble = await ev(`(() => { const u = [...document.querySelectorAll(".user-msg")].at(-1); return u ? [!!u.querySelector(".pe-msg"), u.textContent] : [false, ""]; })()`);
