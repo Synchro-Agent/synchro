@@ -103,12 +103,27 @@ const shared = (f) => {
   const libs = [...src.matchAll(/["'](?:\.\.?\/)*lib\/([\w.-]+\.mjs)["']/g)].map((m) => path.join(dir, "../lib", m[1]));
   return SHARED.test(src) || libs.some((l) => fs.existsSync(l) && SHARED.test(read(l)));
 };
-const lane = async (list) => { const out = []; for (const f of list) out.push(await run(f)); return out; };
+let busy = 0;
+/** Mỗi kết quả ghi thêm: lúc bộ đó chạy, hàng kia có đang chạy cùng không. */
+const lane = async (list) => {
+  const out = [];
+  busy++;
+  for (const f of list) {
+    const before = busy > 1;
+    const r = await run(f);
+    out.push({ ...r, crowded: before || busy > 1 });
+  }
+  busy--;
+  return out;
+};
 const own = suites.filter((f) => !shared(f));
 const [first, alone] = await Promise.all([lane(suites.filter(shared)), lane(own)]);
-// Bộ tự dựng mà lỗi có thể chỉ vì máy bận do chạy song song: chạy lại một mình, kết quả đó mới tính, và tổng kết ghi rõ.
-for (const [i, r] of alone.entries()) {
-  if (r.fail) alone[i] = { ...await run(r.f, " (chạy lại một mình)"), again: r.fail };
+// Bộ hỏng trong lúc hàng kia cũng chạy có thể chỉ vì máy bận (bài đo khung hình của trình duyệt đã hỏng như vậy trên CI):
+// chạy lại một mình, kết quả đó mới tính, và tổng kết ghi rõ. Hỏng khi đang chạy một mình thì là hỏng.
+for (const list of [first, alone]) {
+  for (const [i, r] of list.entries()) {
+    if (r.fail && r.crowded) list[i] = { ...await run(r.f, " (chạy lại một mình)"), again: r.fail };
+  }
 }
 const rows = [...first, ...alone].sort((a, b) => suites.indexOf(a.f) - suites.indexOf(b.f));
 console.log("\n━━ Tổng kết");
