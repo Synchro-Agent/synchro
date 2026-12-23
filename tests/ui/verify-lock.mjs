@@ -101,6 +101,36 @@ await part("1. Chưa xác minh: mục còn đó, có ổ khóa, bấm thì mời
   await shut(t);
 });
 
+await part("1b. Chưa xác minh: Connectors ở Kho kỹ năng và Cài đặt cũng có ổ khóa", async (t) => {
+  await size(t, 1440, 900);
+  await t.load("#v=skills");
+  const tab = `[...document.querySelectorAll(".cz-page [role=tab]")].find((b) => b.innerText.includes("Connectors"))`;
+  ok(await t.until(lockOf(tab)), "Kho kỹ năng: tab Connectors có ổ khóa");
+  await t.shot("1b-kho");
+  await t.click(tab);
+  ok(await dialog(t), "bấm tab: hộp mời xác minh");
+  await shut(t);
+  ok(await t.ev(`${tab}.getAttribute("aria-selected") === "false"`), "vẫn ở Kho kỹ năng");
+  await t.load("#s=General");
+  const nav = `[...document.querySelectorAll(".sy-settings .s-item")].find((b) => b.innerText.includes("Connectors")
+    || (b.title === "${ASK}"))`;
+  ok(await t.until(lockOf(nav)), "Cài đặt: mục Connectors có ổ khóa");
+  await t.shot("1b-cai-dat");
+  await t.click(nav);
+  ok(await dialog(t), "bấm mục đó: hộp mời xác minh, nằm trên hộp Cài đặt");
+  await t.shot("1b-cai-dat-hop");
+  await shut(t);
+  await size(t, 390, 844, true);
+  await sleep(300);
+  await t.shot("1b-cai-dat-390");
+  ok(await t.ev(`${nav}.getBoundingClientRect().height >= 44 && document.documentElement.scrollWidth <= innerWidth`),
+    "390px: mục đủ cỡ, không tràn");
+  await size(t, 1440, 900);
+  await t.load("#s=Connectors");
+  ok(await t.until(`document.querySelector(".sy-settings h2")?.innerText.trim() === "Chung"`), "mở thẳng #s=Connectors: về mục chung",
+  await t.ev(`document.querySelector(".sy-settings h2")?.innerText`));
+});
+
 await part("2. Chưa xác minh: mọi lối đính kèm theo cùng một quyền", async (t) => {
   await t.load();
   for (const [name, go] of Object.entries(WAYS)) {
@@ -128,6 +158,10 @@ await part("4. Quản trị viên đã tắt: nói là quản trị viên, khôn
   await t.shot("4-quan-tri-vien");
   ok(await t.ev(`!document.querySelector('.sidebar [data-nav="speech"], [data-wb="code"], [role=alertdialog]')`),
     "mục đã tắt thì không bày ra");
+  await t.load("#s=General");
+  await t.until(`!!document.querySelector(".sy-settings .s-item")`);
+  ok(await t.ev(`![...document.querySelectorAll(".sy-settings .s-item")].some((b) => /Connectors/.test(b.title))
+    && !document.querySelector(".s-lock")`), "Cài đặt cũng không có mục Connectors");
   for (const [name, go] of Object.entries(WAYS)) {
     await t.load();
     await go(t);

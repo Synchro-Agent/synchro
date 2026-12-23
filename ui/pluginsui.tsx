@@ -483,7 +483,11 @@ export function SkillHub() {
 // ---------------------------------------------------------------- trang Tùy chỉnh (Skills / Connectors / Plugins)
 export type CzTab = "hub" | "connectors";
 export function CustomizePage({ tab, setTab, connectors, feats }: { tab: CzTab; setTab: (t: CzTab) => void; connectors: React.ReactNode; feats: { skills: boolean; connectors: boolean } }) {
-  const items: [CzTab, string, React.ReactNode, boolean][] = [["hub", "Skill Hub", <I.Plugins key="h" />, feats.skills], ["connectors", "Connectors", <I.Connectors key="c" />, feats.connectors]];
+  const { me, allow } = useApp();
+  // Chưa xác minh email: tab Connectors vẫn còn đó kèm ổ khóa, bấm thì mời xác minh.
+  const waits = !!me?.verifyGated?.includes("connectors");
+  const items: [CzTab, string, React.ReactNode, boolean][] = [["hub", "Skill Hub", <I.Plugins key="h" />, feats.skills],
+    ["connectors", "Connectors", <I.Connectors key="c" />, feats.connectors || waits]];
   const shown = items.filter((x) => x[3]);
   const cur: CzTab = tab === "connectors" && feats.connectors ? "connectors" : "hub";
   return (
@@ -492,7 +496,13 @@ export function CustomizePage({ tab, setTab, connectors, feats }: { tab: CzTab; 
         <div className="ds-head-t"><h1>{cur === "connectors" ? "Connectors" : "Skill Hub"}</h1>
           <p>{cur === "connectors" ? "Let Synchro use your other apps and services for more context, and take actions in them for you." : "Libraries and skills Synchro uses when it works for you: add one from a repository link, upload one, or browse the license-checked directory."}</p></div>
       </header>
-      {shown.length > 1 && <nav className="ds-tabs" role="tablist">{shown.map(([k, label, ic]) => <button key={k} role="tab" aria-selected={cur === k} className={cur === k ? "on" : ""} onClick={() => setTab(k)}>{ic}<span>{label}</span></button>)}</nav>}
+      {shown.length > 1 && <nav className="ds-tabs" role="tablist">{shown.map(([k, label, ic]) => {
+        const locked = waits && k === "connectors";
+        return <button key={k} role="tab" aria-selected={cur === k} className={cur === k ? "on" : ""}
+          title={locked ? "Xác minh email để dùng" : undefined}
+          onClick={() => { if (!locked || allow("connectors")) setTab(k); }}>{ic}<span>{label}</span>
+          {locked && <I.Lock size={14} />}</button>;
+      })}</nav>}
       <div className="cz-body">{cur === "connectors" ? connectors : <SkillHub />}</div>
     </div></div>
   );
