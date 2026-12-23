@@ -63,7 +63,7 @@ npm run dev:mock:fast   # như trên nhưng build bản production một lần r
 | `extension/` | Tiện ích trình duyệt "Chrome của bạn" (Manifest V3). `build.mjs` đóng gói tiện ích cho `/api/browser/ext/download`. |
 | `catalog/` | Danh mục skill Claude (`claude-directory.json`) và các lựa chọn thay thế. |
 | `public/` | Tệp tĩnh: vendor JS (`public/vendor/`, có README ghi giấy phép), tree-sitter wasm, logo connector, phim giới thiệu. |
-| `docs/` | `van-hanh.md` (vận hành, deploy, sao lưu, khôi phục), `backup-r2.md`, `adr/`, `score-rubric.md`. |
+| `docs/` | `kien-truc.md` (một việc chạy qua tệp nào, mã mới đặt ở đâu), `bien-moi-truong.md` (mọi biến môi trường), `van-hanh.md` (vận hành, deploy, sao lưu, khôi phục), `backup-r2.md`, `adr/`, `score-rubric.md`. |
 
 Ranh giới giữa các thư mục do test kiểm, không chỉ dựa vào quy ước:
 
