@@ -12,6 +12,7 @@ const mp3Sec = (bytes: number) => (bytes * 8) / 128_000;
 // Độ tăng credit của gói quanh lần gọi được nhận tới cap × ước lượng (spentMeasured): Nhạc đã đo trên bản thật (12,5 credit/giây) nên chỉ chừa 50%;
 // Tách stem mới có giá tạm nên chừa rộng hơn; Nhạc cho video chưa có giá nào đo được nên không chặn.
 const MEASURE_CAP = { music: 1.5, stems: 4, video: Infinity };
+import { longJob } from "../../../../server/drain";
 import { quickCall } from "../../../../server/ai/anymodel";
 import { timed } from "../../../../server/servertiming";
 
@@ -858,5 +859,5 @@ async function run(req: Request, ctx: Ctx, method: "GET" | "POST" | "DELETE") {
   }
 }
 export const GET = timed((req: Request, ctx: Ctx) => run(req, ctx, "GET"));
-export const POST = timed((req: Request, ctx: Ctx) => run(req, ctx, "POST"));
+export const POST = timed((req: Request, ctx: Ctx) => longJob(() => run(req, ctx, "POST")));
 export const DELETE = timed((req: Request, ctx: Ctx) => run(req, ctx, "DELETE"));

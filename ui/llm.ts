@@ -305,7 +305,7 @@ export async function artifactComplete(prompt: unknown): Promise<string> {
 export async function serverExtract(file: File): Promise<string> {
   try {
     const fd = new FormData(); fd.append("file", file);
-    const r = await fetch("/api/markitdown", { method: "POST", body: fd });
+    const r = await postTurn("/api/markitdown", { method: "POST", body: fd });
     if (!r.ok) return "";
     return String((await r.json()).markdown ?? "");
   } catch { return ""; }

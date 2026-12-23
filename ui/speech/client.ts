@@ -2,6 +2,7 @@
 // Phía trình duyệt của Speech: gọi /api/speech, giữ gói ElevenLabs (credit, tính năng) dùng chung cho mọi công cụ và thanh bên.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { NO_SERVER } from "../apierr";
+import { postTurn } from "../turnretry";
 import { locale, tf } from "../i18n";
 import { fmtDurOf, itemTitleKey, langLabelOf, micErrorOf } from "../../shared/speech/fmt";
 
@@ -22,7 +23,9 @@ export type Effects = { filters: { id: string; name: string }[]; spaces: { id: s
 export class SpeechError extends Error { constructor(msg: string, public code?: string, public status = 0) { super(msg); } }
 
 export async function api<T = Record<string, unknown>>(path: string, init: RequestInit = {}): Promise<T> {
-  const r = await fetch(`/api/speech/${path}`, init).catch(() => { throw new SpeechError(NO_SERVER); });
+  // Lời gọi tạo âm thanh rơi đúng lúc máy chủ đổi bản: chờ rồi gửi lại, người dùng không phải bấm lần nữa.
+  const send = init.method === "POST" ? postTurn : fetch;
+  const r = await send(`/api/speech/${path}`, init).catch(() => { throw new SpeechError(NO_SERVER); });
   const j = (await r.json().catch(() => ({}))) as T & { error?: string; code?: string; credits?: Credits };
   if (!r.ok) {
     // budget: vừa chạm hạn mức (của riêng mình hoặc chung của máy chủ): đọc lại để số credit ở đầu trang về đúng, không còn hiện số cũ.

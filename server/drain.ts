@@ -8,9 +8,9 @@
 import "server-only";
 export const RETRY_AFTER_S = 5;
 export const DRAIN_MS = 25_000;
-type State = { draining: boolean; since: number; installed: boolean; hooks: (() => void)[] };
+type State = { draining: boolean; since: number; installed: boolean; hooks: (() => void)[]; jobs: number };
 const g = globalThis as unknown as { __synchroDrain?: State; __synchroStopping?: boolean };
-const st = (g.__synchroDrain ??= { draining: false, since: 0, installed: false, hooks: [] });
+const st = (g.__synchroDrain ??= { draining: false, since: 0, installed: false, hooks: [], jobs: 0 });
 
 export const isDraining = () => st.draining;
 /** Từ đây lỗi 5xx của lượt là do máy chủ tắt: giữ lượt ở "đang chạy" để tiến trình sau chạy lại (runs.ts đọc cờ này). */
@@ -26,6 +26,20 @@ export function drainingResponse(): Response | null {
   return Response.json({ error: "Synchro đang chuyển sang phiên bản mới. Lượt này sẽ được gửi lại sau vài giây.", draining: true, retryAfter: RETRY_AFTER_S },
     { status: 503, headers: { "Retry-After": String(RETRY_AFTER_S), "Cache-Control": "no-store" } });
 }
+
+/**
+ * Yêu cầu dài chạy trong chính route (Speech, đổi tệp sang chữ), không phải một lượt có lưu: đang tắt thì từ chối để
+ * trình duyệt gửi lại tới bản mới, đang chạy dở thì tính vào số việc phải chờ (longJobs) để không bị cắt giữa chừng.
+ */
+export async function longJob(run: () => Promise<Response>): Promise<Response> {
+  if (st.draining) {
+    return Response.json({ error: "Synchro đang khởi động lại để cập nhật. Thử lại sau vài giây.", draining: true },
+      { status: 503, headers: { "Retry-After": String(RETRY_AFTER_S), "Cache-Control": "no-store" } });
+  }
+  st.jobs++;
+  try { return await run(); } finally { st.jobs--; }
+}
+export const longJobs = () => st.jobs;
 
 const sleep = (ms: number) => new Promise<void>((ok) => { setTimeout(ok, ms); });
 
@@ -82,4 +96,4 @@ export function installShutdown(o: ShutdownOpts, env: NodeJS.ProcessEnv = proces
 }
 
 /** Chỉ cho kiểm thử. */
-export function resetDrainForTest() { st.draining = false; st.since = 0; st.installed = false; st.hooks = []; g.__synchroStopping = false; }
+export function resetDrainForTest() { st.draining = false; st.since = 0; st.installed = false; st.hooks = []; st.jobs = 0; g.__synchroStopping = false; }

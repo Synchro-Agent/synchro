@@ -148,6 +148,22 @@ console.log("Tắt êm khi nhận SIGTERM");
   ok(r.left === 1 && exitCode === 0 && ms >= 150 && ms < 1000, "lượt quá dài: chờ đúng hạn (25 giây ở production) rồi vẫn thoát, litestream treo cũng không giữ lại", { r, ms, exitCode });
 }
 {
+  // Yêu cầu dài nằm ngay trong route (Speech, đổi tệp sang chữ).
+  D.resetDrainForTest();
+  let finish, exitCode = null;
+  const inFlight = D.longJob(() => new Promise((r) => { finish = () => r(Response.json({ ok: true })); }));
+  const bad = await D.longJob(async () => { throw new Error("hãng lỗi"); }).catch((e) => e.message);
+  ok(bad === "hãng lỗi" && D.longJobs() === 1, "yêu cầu lỗi không ở lại trong số việc đang chạy", D.longJobs());
+  const p = D.shutdown({ busy: D.longJobs, timeoutMs: 2000, pollMs: 10, graceMs: 0, log: () => {}, exit: (c) => { exitCode = c; } });
+  await sleep(30);
+  let ran = false;
+  const late = await D.longJob(async () => { ran = true; return Response.json({}); });
+  ok(late.status === 503 && late.headers.get("retry-after") === "5" && !ran, "đang tắt: yêu cầu dài mới nhận 503 + Retry-After, không chạy");
+  ok(exitCode === null, "chưa thoát khi yêu cầu dài đang chạy dở");
+  finish();
+  ok((await inFlight).status === 200 && (await p).left === 0 && exitCode === 0, "yêu cầu dài xong rồi mới thoát");
+}
+{
   D.resetDrainForTest();
   ok(D.installShutdown({ busy: () => 0 }, {}) === false, "không có NEXT_MANUAL_SIG_HANDLE (staging, npm start): để Next tự xử lý tín hiệu như trước");
   ok(D.DRAIN_MS === 25_000 && D.RETRY_AFTER_S === 5, "mặc định: chờ 25 giây, Retry-After 5 (pm2 kill_timeout 30 giây)");
