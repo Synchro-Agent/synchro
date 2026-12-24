@@ -61,6 +61,9 @@ export async function openChrome({ home, profile, log, extraArgs = [] }) {
   const ver = await waitFor(() => fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.json()), 10000);
   if (!ver) { await proc.stop(); throw new Error("Chrome không trả /json/version"); }
   const browser = await connect(ver.webSocketDebuggerUrl);
+  // Tệp trang tải về (như Xuất cài đặt của Prism) nằm trong hồ sơ thử, không rơi vào thư mục Tải về của người chạy.
+  await browser.send("Browser.setDownloadBehavior",
+    { behavior: "allow", downloadPath: path.join(profile, "downloads"), eventsEnabled: false });
   const newTab = async (url = "about:blank") => {
     const { targetId } = await browser.send("Target.createTarget", { url });
     const { sessionId } = await browser.send("Target.attachToTarget", { targetId, flatten: true });
