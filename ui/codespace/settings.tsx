@@ -54,8 +54,8 @@ const RUNNER: Record<string, string> = {
 };
 
 // ---- Dòng cài đặt: nhóm có tiêu đề nhỏ trên một thẻ chia vạch, mỗi dòng chữ bên trái (tiêu đề + mô tả) và điều khiển
-// bên phải, xuống dòng khi hẹp như dòng của settings-panel.js; dòng "stacked" luôn đặt điều khiển dưới chữ (nhóm lựa
-// chọn dài, mô tả nhiều câu). Nhóm gấp / mở được và cả hộp có ô tìm như trung tâm cài đặt của Prism: đang tìm thì mọi
+// bên phải, xuống dòng khi hẹp như dòng của settings-panel.js; dòng "stacked" luôn đặt điều khiển dưới chữ (dòng có
+// thêm ô nhập). Nhóm gấp / mở được và cả hộp có ô tìm như trung tâm cài đặt của Prism: đang tìm thì mọi
 // mục cùng hiện, chỉ còn dòng khớp, nhóm đang gấp cũng mở ra.
 const Finding = createContext({ q: "", tab: "" });
 function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -147,7 +147,7 @@ function SessionsTab({ cp, save, nSessions, onClearAll }: {
   const [wiping, setWiping] = useState(false);
   return <>
     <Card title={tr("Mặc định")}>
-      <Line stacked t={tr("Chế độ mặc định")}
+      <Line t={tr("Chế độ mặc định")}
         d={tr("Chế độ của phiên mới. Plan chỉ lập kế hoạch, Code viết code hoàn chỉnh, Debug truy nguyên nhân lỗi.")}>
         <Choice label={tr("Chế độ mặc định")} value={mode} set={setMode}
           options={MODES.map((m) => [m.k, tr(m.short)] as [string, string])} /></Line>
@@ -163,12 +163,12 @@ function SessionsTab({ cp, save, nSessions, onClearAll }: {
             onChange={(e) => setRules({ ...rules, custom: e.target.value })} />
         )}
       </Line>
-      <Line stacked t={tr("Kiểu trả lời")} d={trs(
+      <Line t={tr("Kiểu trả lời")} d={trs(
         "Cách Synchro viết câu trả lời ở phiên mới.",
         "Menu ⋮ của phiên đổi riêng cho phiên đó.")}>
         <Choice label={tr("Kiểu trả lời")} value={cp.style} set={(k) => save({ style: k as CodeStyle })}
           options={(Object.keys(STYLE_LABEL) as CodeStyle[]).map((k) => [k, tr(STYLE_LABEL[k])])} /></Line>
-      <Line stacked t={tr("Kiểu xem mặc định")}
+      <Line t={tr("Kiểu xem mặc định")}
         d={trs(
           "Bình thường gấp các bước công cụ.",
           "Chi tiết mở mọi bước kèm đầu vào và kết quả.",
@@ -187,7 +187,7 @@ function SessionsTab({ cp, save, nSessions, onClearAll }: {
           "Giữ phiên Code trên máy chủ Synchro để làm tiếp ở máy khác hay điện thoại.",
           "Việc Synchro làm nền (sửa pull request) cũng hiện trong phiên.")}>
         <Toggle label={tr("Đồng bộ phiên giữa các thiết bị")} on={cp.sync} set={(v) => save({ sync: v })} /></Line>
-      <Line stacked t={tr("Lưu trữ phiên không hoạt động")}
+      <Line t={tr("Lưu trữ phiên không hoạt động")}
         d={tr("Chuyển phiên lâu không dùng vào Đã lưu trữ. Phiên đang chạy và phiên đã ghim không bị lưu trữ.")}>
         <Choice label={tr("Lưu trữ phiên không hoạt động")} value={String(cp.archiveAfter)}
           set={(k) => save({ archiveAfter: Number(k) })}
@@ -223,7 +223,7 @@ function PermTab({ cp, save }: { cp: CodePrefs; save: (p: Partial<CodePrefs>) =>
           "Cần cho việc tự sửa pull request khi bạn vắng mặt.")}>
         <Toggle label={tr("Cho phép chế độ Tự động")} on={cp.allowBypass} set={(v) => save({ allowBypass: v })} />
       </Line>
-      <Line stacked t={tr("Quyền mặc định")}
+      <Line t={tr("Quyền mặc định")}
         d={trs(
           "Hỏi trước: hỏi trước mỗi lần sửa tệp và mỗi lệnh có thể thay đổi gì đó.",
           "Tự sửa tệp: sửa thoải mái, hỏi trước các lệnh đó.",
@@ -266,7 +266,7 @@ function BrowserTab({ cp, save, say }: { cp: CodePrefs; save: (p: Partial<CodePr
       <Line t={tr("Tự mở khung trình duyệt")}
         d={tr("Khi agent dùng trình duyệt, khung Trình duyệt tự mở cạnh hội thoại.")}>
         <Toggle label={tr("Tự mở khung trình duyệt")} on={auto} set={setAuto} /></Line>
-      <Line stacked t={trc("Giữ cookie", "codeSpace")}
+      <Line t={trc("Giữ cookie", "codeSpace")}
         d={trs(
           "Luôn giữ: tới khi bạn xóa.",
           "Tới khi trình duyệt dừng: xóa mỗi lần trình duyệt chạy lại.",
@@ -328,7 +328,7 @@ function EditorTab() {
   const [edTheme, setEdTheme] = usePref("codeEdTheme", "Auto");
   return (
     <Card title={tr("Trình soạn mã")}>
-      <Line stacked t={tr("Giao diện trình soạn")} d={trs(
+      <Line t={tr("Giao diện trình soạn")} d={trs(
         "Giao diện của khung soạn mã.",
         "Tự động theo giao diện đang dùng.")}>
         <Choice label={tr("Giao diện trình soạn")} value={edTheme} set={setEdTheme}

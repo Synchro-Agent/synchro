@@ -5,7 +5,8 @@
 // nằm trong shadow root của Dock) và thẻ cài đặt trong hộp thoại Cài đặt. Dòng lý do mang lớp chữ phụ của chính Prism.
 // Đang bật từ trước thì công tắc vẫn bấm được để tắt.
 // Trong thư viện ảnh nền của Dock cũng vậy: nút chọn tệp, ô đường dẫn và thư mục Steam đều trỏ vào ổ đĩa của máy chạy
-// daemon. Trên web máy đó là máy chủ Synchro, không phải máy người dùng, nên các nút khóa lại kèm lý do.
+// daemon. Trên web máy đó là máy chủ Synchro, không phải máy người dùng, nên các nút khóa lại kèm lý do. Ngoài phần
+// khóa, tệp này còn gọi masterImages (prismhost.ts) để ảnh xem trước trong thư viện đó trỏ về cùng origin.
 import { useEffect } from "react";
 import { trs, useLangVer } from "../i18n";
 import { watch } from "../domwatch";

@@ -144,8 +144,9 @@ function useSub() {
 
 type Row = { x: ModelInfo; p: ProviderInfo };
 
-export function ModelMenu({ model, setModel, say, sid }: {
+export function ModelMenu({ model, setModel, say, sid, over }: {
   model: string; setModel: (k: string) => void; say: (m: string) => void; sid: number | null;
+  over?: RefObject<HTMLElement | null>;
 }) {
   const [open, setOpen] = useState(false);
   const [effort, setEffort] = usePref("codeEffort", "auto");
@@ -252,7 +253,8 @@ export function ModelMenu({ model, setModel, say, sid }: {
         <I.Chevron size={14} />
       </button>
       {open && (
-        <Popper anchor={ref}><div role="menu" aria-label={tr("Chọn model")} className="agy-overlay cs-overlay">
+        <Popper anchor={ref} over={over}>
+          <div role="menu" aria-label={tr("Chọn model")} className="agy-overlay cs-overlay">
           <div data-testid="model-selector-panel" className="cs-mpanel">
             <div ref={list} className="cs-mlist">
               {!loaded && <div className="cs-menu-note" role="status">{tr("Đang tải danh sách model…")}</div>}
