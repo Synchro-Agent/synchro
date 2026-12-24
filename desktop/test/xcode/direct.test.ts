@@ -355,6 +355,16 @@ test("app vừa mở chưa khai phần tử nào: chờ thêm rồi mới trả 
   }
 });
 
+test("app mới khai một phần: chờ nút cần chạm hiện ra rồi chạm, không báo thiếu ngay", async () => {
+  const r = await rig("ready");
+  r.f.set("sim-bare", "2");
+  r.f.set("sim-half", "1");
+  const hit = await r.call("sim_tap", { label: "Tăng", look: false });
+  assert.ok(hit.ok);
+  assert.equal(r.f.ops().filter((o) => o.op === "tree").length, 3);
+  await r.close();
+});
+
 test("người dùng chạm giữa lúc model làm: model chờ tới khi được trả máy, Dừng thì thôi chờ", async () => {
   const r = await rig("ready");
   const a = r.watch();

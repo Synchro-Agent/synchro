@@ -47,10 +47,10 @@ export const outline = (list: Node[]) => list.map((n) => {
 
 /** Lỗi có trích chữ đang hiện trên máy: chữ ấy có thể từ mạng, nên lỗi cũng mang dấu nội dung lạ. */
 const quoted = (m: string) => Object.assign(new Error(m), { taint: true });
+const names = (n: Node) => [n.l, n.i, n.v].filter(Boolean).map((v) => v.toLowerCase());
 /** Phần tử có nhãn này: trùng khớp trước, rồi mới tới chứa chữ. Nhiều phần tử giống nhau thì hỏi lại chứ không đoán. */
 export function byLabel(list: Node[], want: string): Node {
   const k = want.trim().toLowerCase();
-  const names = (n: Node) => [n.l, n.i, n.v].filter(Boolean).map((v) => v.toLowerCase());
   const same = list.filter((n) => names(n).includes(k));
   const some = same.length ? same : list.filter((n) => names(n).some((v) => v.includes(k)));
   // Cùng một nút thường hiện hai lần (nút và chữ nằm trong nó): một chỗ chạm là một phần tử.
@@ -89,11 +89,14 @@ export function simTools(x: Xcode, s: Sims, folders: (chat: string) => boolean, 
     return { content: `${say} Màn hình ${p.size.w}×${p.size.h} điểm, một điểm ảnh là một điểm chạm.`,
       images: [{ data: p.data, mime: "image/jpeg" }], taint: true };
   };
-  /** App vừa mở thì vài giây đầu chưa khai phần tử nào: chờ thêm một chút, để model không tưởng màn hình trống. */
-  const seen = async (d: SimDevice, signal: AbortSignal) => {
+  /** App vừa mở thì vài giây đầu chưa khai phần tử nào, hoặc mới khai vài cái: chờ thêm một chút, để model không tưởng
+   *  màn hình trống hay thiếu nút đang tìm. */
+  const seen = async (d: SimDevice, signal: AbortSignal, want?: string) => {
+    const k = want?.trim().toLowerCase();
     for (let i = 0; ; i++) {
       const t = await s.tree(d);
-      if (t.list.length || i === 6 || signal.aborted) return t;
+      const there = k ? t.list.some((n) => names(n).some((v) => v.includes(k))) : t.list.length > 0;
+      if (there || i === 6 || signal.aborted) return t;
       await new Promise((r) => setTimeout(r, 500));
     }
   };
@@ -180,7 +183,7 @@ export function simTools(x: Xcode, s: Sims, folders: (chat: string) => boolean, 
       run: async (i, ctx, chat, gate) => {
         const d = await s.pick(chat, str(i.device));
         const want = str(i.label, 200);
-        const n = want ? byLabel((await seen(d, ctx.signal)).list, want) : null;
+        const n = want ? byLabel((await seen(d, ctx.signal, want)).list, want) : null;
         const p = n ? { x: Math.round(n.f[0] + n.f[2] / 2), y: Math.round(n.f[1] + n.f[3] / 2) }
           : { x: num(i.x, "tọa độ x (hoặc label)"), y: num(i.y, "tọa độ y") };
         await s.tap(d, p, { hold: i.hold_ms === undefined ? 0 : num(i.hold_ms, "hold_ms") / 1000,

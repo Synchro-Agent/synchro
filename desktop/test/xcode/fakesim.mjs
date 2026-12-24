@@ -21,7 +21,7 @@ let seq = 0;
 let acked = 0;
 let on = false;
 let key = true;
-// Số lần hỏi đầu tiên mà app chưa khai phần tử nào (tệp "sim-bare").
+// Số lần hỏi đầu tiên mà app chưa khai phần tử nào (tệp "sim-bare"); có thêm tệp "sim-half" thì mới khai một phần.
 let bare = fs.existsSync(path.join(dir, "sim-bare")) ? Number(fs.readFileSync(path.join(dir, "sim-bare"), "utf8")) : 0;
 // Thao tác đang chạy dở (tệp "sim-slow": số mili giây mỗi thao tác); bị hủy thì trả lời cancelled như bản thật.
 let going = null;
@@ -51,6 +51,7 @@ const TREE = [{ r: "AXButton", s: "", l: "Tăng", v: "", i: "", on: true, f: [10
   { r: "AXStaticText", s: "", l: "Tăng", v: "", i: "", on: true, f: [110, 205, 40, 30] },
   { r: "AXButton", s: "", l: "Xóa", v: "", i: "a", on: true, f: [0, 0, 20, 20] },
   { r: "AXButton", s: "", l: "Xóa", v: "", i: "b", on: true, f: [0, 100, 20, 20] }];
+const early = fs.existsSync(path.join(dir, "sim-half")) ? TREE.filter((n) => n.l !== "Tăng") : [];
 const JPG = fs.readFileSync(path.join(dir, "screen"));
 
 const run = (m) => {
@@ -63,7 +64,7 @@ const run = (m) => {
     case "tree":
       if (fs.existsSync(path.join(dir, "sim-lag"))) return void setTimeout(() => ok({ app: "Mẫu", pid: 1, list: TREE,
         size: [402, 874], cut: false }), 400);
-      return ok({ app: "Mẫu", pid: 1, list: bare-- > 0 ? [] : TREE, size: [402, 874], cut: false });
+      return ok({ app: "Mẫu", pid: 1, list: bare-- > 0 ? early : TREE, size: [402, 874], cut: false });
     case "focus":
       if (fs.existsSync(path.join(dir, "sim-nofocus"))) return ok();
       return ok(fs.existsSync(path.join(dir, "sim-secure")) ? { ...field, s: "AXSecureTextField", v: "" } : field);
