@@ -238,7 +238,8 @@ class Helper {
     if (this.child?.stdin?.writable) this.child.stdin.write(`${JSON.stringify(op)}\n`);
   }
   async ask(op: Reply, limit?: number): Promise<Reply | Buffer> {
-    const ms = limit ?? (this.d.opMs ?? OP_MS) + (typeof op.text === "string" ? PASTE_MS + op.text.length * CHAR_MS : 0);
+    const ms = limit ?? (this.d.opMs ?? OP_MS)
+      + (typeof op.text === "string" ? PASTE_MS + op.text.length * CHAR_MS : 0);
     await this.open();
     const id = ++this.seq;
     return new Promise((ok, fail) => {

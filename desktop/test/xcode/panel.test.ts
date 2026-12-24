@@ -61,7 +61,8 @@ test("khung Xcode: thiếu Xcode, dựng hỏng, sửa lỗi, dừng, cảnh bá
     for (const [l, th, w] of [["vi", "light", 420], ["vi", "dark", 420], ["en", "light", 320],
       ["en", "dark", 760]] as const) {
       const q = await rig.open(chrome, l, th, w);
-      await q.waitForFunction(() => !/Đang tìm máy|Đang đọc dự án|Finding devices|Reading the project/.test(document.body.innerText));
+      await q.waitForFunction(() => !/Đang tìm máy|Đang đọc dự án|Finding devices|Reading the project/
+        .test(document.body.innerText));
       // Khung mở ra ở thẻ Thiết bị; các ảnh này là của thẻ Dự án.
       const tab = q.getByRole("tab", { name: /^(Dự án|Project)$/ });
       if (await tab.count()) await tab.click();

@@ -1,5 +1,6 @@
-// Bước ký của electron-builder (mac.sign). synchro-sim nạp mã của Xcode và điều khiển máy giả lập, không cần quyền nào của
-// Electron: ký riêng với danh sách quyền rỗng, để macOS chỉ cho nó nạp thư viện do Apple ký. Phần còn lại ký như thường.
+// Bước ký của electron-builder (mac.sign). synchro-sim nạp mã của Xcode và điều khiển máy giả lập, không cần quyền nào
+// của Electron: ký riêng với danh sách quyền rỗng, để macOS chỉ cho nó nạp thư viện do Apple ký. Phần còn lại ký như
+// thường.
 const { join } = require("node:path");
 
 const SIM = join("Contents", "MacOS", "synchro-sim");
