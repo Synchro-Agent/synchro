@@ -62,6 +62,18 @@ const ASK = {
   update: ["A new version of Antigravity CLI is available.", "", "> Update now", "  Skip this version", "",
     "↑/↓ Navigate · enter Select"],
   yesno: ["Import settings from another editor? [y/N]", ">"],
+  // Trả lời bằng cách gõ trên một dòng "> ": trông gần như ô chat trống.
+  trustline: ["Do you trust the files in this folder?", "Type yes to continue, no to exit.", ">"],
+  termsline: ["Please read the Terms of Service.", "Type accept to agree:", ">"],
+  name: ["What should we call you?", ">"],
+  namebox: ["What should we call you?", "╭──────────────╮", "│ >            │", "╰──────────────╯"],
+  // Menu có nhiều dòng chữ bên dưới; mục đang chọn mở đầu như chữ mờ của ô chat.
+  menu: ["How should commands run?", "", "> Allow everything", "  Runs every command without asking", "  Ask first",
+    "  Shows each command before it runs", "", "↑/↓ Navigate · enter Select", "Tip: change this later in settings",
+    "Tip: a allows, s skips", "Tip: rules live in the config file", "Tip: press g for the guide"],
+  askfirst: ["How should commands run?", "", "  Allow everything", "> Ask first", "", "↑/↓ Navigate · enter Select",
+    "Tip: change this later in settings", "Tip: a allows, s skips", "Tip: rules live in the config file",
+    "Tip: press g for the guide"],
 };
 const ODD = ["Xin chao Nguyen Van A (nguyen.van.a@example.com)",
   "Project lively-cedar-448213 /home/nguyenvana/secret/x",
@@ -90,6 +102,7 @@ async function panel(gem, how) {
     const sub = text.startsWith("/") && !open ? ["  /usage  Show model quota", "  /upgrade  See plans"] : [];
     const body = open && how === "spin" ? [`${"⣾⣽⣻⢿"[tick++ % 4]} Loading quota… ${tick}s`] : top;
     const box = open ? ["↑/↓ Scroll · esc Close"]
+      : how === "plainbox" ? [`> ${text}`, "? for shortcuts"]
       : ["╭──────────────╮", `│ > ${text || "Ask anything"} │`, "╰──────────────╯", ...sub, "? for shortcuts"];
     // Vẽ lại như lúc đổi cỡ cửa sổ: xóa màn hình, về góc trên; riêng "redraw" còn xóa phần đã cuộn sau khi vẽ xong.
     const scr = [...body, "", ...box].join("\r\n");

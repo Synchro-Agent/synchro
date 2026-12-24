@@ -1,13 +1,16 @@
 // Các thanh và khung ở khổ điện thoại 390px và 360px, cảm ứng (nút 44px), trên trang thật:
 // - Thanh trên artifact: Đóng cùng hàng với tên, không nút nào đứng một mình một hàng, không gì vượt mép.
 //   Hai phiên bản và khung xem tệp cũng vậy.
+// - Máy tính bảng 768 và 820px (khung chỉ rộng khoảng 340px), nút cảm ứng và nút chuột, tiếng Việt và tiếng Anh, lúc
+//   phản biện lỗi: như trên, và Toàn màn hình đứng cạnh Đóng.
 // - Trang Kỹ năng: nút Thêm cùng hàng với bộ chọn.
 // - Khung chi tiết thư viện: cuộn bên trong, tên và hàng nút đứng yên (cả ở máy tính).
 // Cần server giả lập (npm run dev:mock). Chạy tay: BASE=http://localhost:3600 node tests/ui/look-narrow.mjs
 import { login, openChrome, sleep } from "../lib/cdp.mjs";
 
 const BASE = process.env.BASE || "http://localhost:3200";
-let pass = 0, fail = 0, seeded = "";
+let pass = 0, fail = 0;
+const seeded = [];
 const ok = (c, n, x = "") => {
   c ? pass++ : fail++;
   console.log(c ? "  ✓" : "  ✗", n, c ? "" : JSON.stringify(x ?? null).slice(0, 700));
@@ -65,23 +68,27 @@ try {
 
   console.log("Khung xem tệp và artifact có hai phiên bản");
   // Đoạn chat mẫu: một artifact có bản sửa, một tệp Excel (tệp không cần có thật, chỉ đo thanh tiêu đề của khung).
-  const id = Date.now(), page = (x) => `<!doctype html><html><body><h1>Thực đơn ${x}</h1></body></html>`;
-  const seed = { id, title: "Mẫu thanh tiêu đề", msgs: [{ role: "user", text: "Làm thực đơn", time: id },
-    { role: "ai", done: true, time: id + 1, outs: [{ id: `ln${id}`, name: "thuc_don_mua_he_day_du_ca_do_uong.xlsx",
-      size: 8123, mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }],
-    text: ["Bản đầu:", "<artifact identifier=\"menu\" type=\"text/html\" title=\"Thực đơn mùa hè của quán\">",
-      page(1), "</artifact>", "Bản sửa:",
-      "<artifact identifier=\"menu\" type=\"text/html\" title=\"Thực đơn mùa hè của quán\">", page(2),
-      "</artifact>", "Xong."].join("\n\n") }] };
-  seeded = String(id);
+  const page = (x) => ["<!doctype html><html><body>", `<h1>Thực đơn ${x}</h1>`,
+    ...Array(40).fill("<p>Cà phê</p>"), "</body></html>"].join("\n");
+  const open = `<artifact identifier="menu" type="text/html" title="Thực đơn mùa hè của quán">`;
+  const art = (x) => [open, page(x), "</artifact>"].join("\n");
+  const openChat = async (title, text, outs = []) => {
+    const id = Date.now(), seed = { id, title, msgs: [{ role: "user", text: "Làm thực đơn", time: id },
+      { role: "ai", done: true, time: id + 1, outs, text }] };
+    seeded.push(String(id));
+    await t.ev(`(() => { const k = "u:${uid}:chats", cur = JSON.parse(localStorage.getItem(k) || "[]");
+      localStorage.setItem(k, JSON.stringify([${JSON.stringify(seed).replaceAll("</", "<\\/")}, ...cur])); })()`);
+    await t.P("Page.navigate", { url: "about:blank" }); await sleep(200);
+    await t.P("Page.navigate", { url: `${BASE}/?ln=${id}#c=${id}` });
+    for (const c of [".art-card", ...(outs.length ? [".out-card"] : [])]) {
+      await t.until(`!!document.querySelector(".ai-msg ${c}")`, 40000);
+    }
+    await sleep(1500);
+  };
+  const XLSX = { id: `ln${Date.now()}`, name: "thuc_don_mua_he_day_du_ca_do_uong.xlsx", size: 8123,
+    mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
   await size(390);
-  await t.ev(`(() => { const k = "u:${uid}:chats", cur = JSON.parse(localStorage.getItem(k) || "[]");
-    localStorage.setItem(k, JSON.stringify([${JSON.stringify(seed)}, ...cur])); })()`);
-  await t.P("Page.navigate", { url: "about:blank" }); await sleep(200);
-  await t.P("Page.navigate", { url: `${BASE}/?ln=1#c=${id}` });
-  await t.until(`!!document.querySelector(".ai-msg .art-card") && !!document.querySelector(".ai-msg .out-card")`,
-    40000);
-  await sleep(1500);
+  await openChat("Mẫu thanh tiêu đề", ["Bản đầu:", art(1), "Bản sửa:", art(2), "Xong."].join("\n\n"), [XLSX]);
   await t.ev(`document.querySelector(".ai-msg .art-card").click()`);
   ok(await t.until(`document.querySelector(".art-ver")?.textContent.includes("2/2")`, 15000), "artifact mở ở bản 2/2");
   for (const w of [390, 360]) {
@@ -105,6 +112,45 @@ try {
       `khung xem tệp, ${w}px: tên, Tải về và Đóng trên một hàng`, rows([...btn, title]));
     await t.shot(`file-${w}`);
   }
+
+  console.log("Máy tính bảng");
+  const coarse = (on) => t.P("Emulation.setTouchEmulationEnabled", { enabled: on, maxTouchPoints: on ? 5 : 1 });
+  // Mỗi khổ, nút cảm ứng rồi nút chuột: mọi nút trong màn hình, Toàn màn hình và Đóng ở góc phải hàng tên, không hàng
+  // nào chỉ có một nút, không quá `max` hàng.
+  const tablet = async (name, shot, max, scope = "") => {
+    for (const w of [768, 820]) for (const touch of [true, false]) {
+      await coarse(touch); await size(w, 1024, touch);
+      const btn = await boxes(`${scope} .art-head button, ${scope} .art-head a, ${scope} .art-head .cr-pill`);
+      const title = (await boxes(`${scope} .art-head-t`))[0], all = rows([...btn, { ...title, n: "tên" }]);
+      const n = `${name}, ${w}px, nút ${touch ? "cảm ứng" : "chuột"}`;
+      ok(/^(Toàn màn hình|Full screen)$/.test(all[0].at(-2) ?? "") && /^(Đóng|Close)$/.test(all[0].at(-1) ?? "")
+        && all[0].includes("tên"), `${n}: Toàn màn hình và Đóng ở góc phải hàng tên`, all);
+      ok(inside(btn, w) && all.length <= max && all.every((x) => x.length > 1) && title.w >= 60,
+        `${n}: không quá ${max} hàng, không nút nào đứng một mình hay vượt mép, tên còn đọc được`, [all, title.w]);
+      await t.shot(`tablet-${shot}-${w}-${touch ? "cham" : "chuot"}`);
+    }
+  };
+  await tablet("khung xem tệp", "tep", 1, ".fp");
+  await t.ev(`document.querySelector(".art-x").click()`); await sleep(600);
+  await t.ev(`document.querySelector(".ai-msg .art-card").click()`);
+  await t.until(`document.querySelector(".art-ver")?.textContent.includes("2/2")`, 15000); await sleep(800);
+  await tablet("hai phiên bản", "hai", 3);
+  for (const lang of ["vi", "en"]) {
+    await t.ev(`localStorage.setItem("p:uilang", '"${lang}"')`);
+    await openChat("Mẫu phản biện lỗi", ["Đây:", art(3), "Xong."].join("\n\n"));
+    // Máy chủ phản biện trả lỗi: viên trạng thái dài nhất ("Phản biện lỗi, thử lại").
+    await t.ev(`(() => { const f = window.fetch;
+      window.fetch = (u, o) => (String(u).includes("/api/critic")
+        ? Promise.resolve(new Response('{"error":"thử lỗi"}', { status: 500 })) : f(u, o)); })()`);
+    await t.ev(`document.querySelector(".ai-msg .art-card").click()`);
+    await t.until(`!!document.querySelector(".art-head .art-x")`, 15000); await sleep(1000);
+    await t.ev(`document.querySelector(".art-acts [aria-label='Phản biện'],.art-acts [aria-label='Review']")?.click()`);
+    ok(await t.until(`!!document.querySelector(".art-acts .cr-pill.err")`, 10000), `${lang}: phản biện đang báo lỗi`);
+    await tablet(`phản biện lỗi, ${lang}`, `loi-${lang}`, 2);
+  }
+  await t.ev(`localStorage.setItem("p:uilang", '"vi"')`);
+  await coarse(true); await size(390);
+  await t.P("Page.reload"); await sleep(1500);
 
   console.log("Trang Kỹ năng");
   await t.ev(`location.hash = "#v=skills"`);
@@ -143,9 +189,9 @@ try {
 } finally {
   t.close();
   // Xóa đoạn chat mẫu khỏi máy chủ giả lập để các bài sau không thấy nó.
-  if (seeded) await fetch(BASE + "/api/chats", { method: "PUT",
+  if (seeded.length) await fetch(BASE + "/api/chats", { method: "PUT",
     headers: { cookie, origin: BASE, "content-type": "application/json" },
-    body: JSON.stringify({ items: [{ kind: "chat", id: seeded, upd: Date.now(), deleted: true }] }) })
+    body: JSON.stringify({ items: seeded.map((id) => ({ kind: "chat", id, upd: Date.now(), deleted: true })) }) })
     .then((r) => r.ok || console.log(`  (chưa xóa được đoạn chat mẫu: ${r.status})`));
 }
 console.log(`\n${pass} đạt, ${fail} lỗi`);

@@ -13,14 +13,16 @@ const acts = coarse.match(/html body \.art-acts:not\(\.auth-root \*\)\{([^}]*)\}
 ok(/flex-wrap:wrap/.test(acts) && /min-width:0/.test(acts) && /max-width:100%/.test(acts) && /flex:0 1 auto/.test(acts), "thanh công cụ artifact co theo khung và xuống dòng thay vì tràn", acts);
 ok(/justify-content:flex-end/.test(acts), "xuống dòng vẫn canh phải");
 ok(/\.rp-pw \.icon-btn[^{]*\{min-width:0;min-height:0\}/.test(coarse) && /\.rp-pw \.icon-btn::after\{[^}]*inset:-7px/.test(coarse), "nút hiện mật khẩu không cao hơn ô nhập, vùng bấm bằng lớp giả");
-// Nút Đóng nằm ngoài nhóm nút: nhóm xuống hàng thì Đóng vẫn ở hàng tên (đo trên trang thật: tests/ui/look-narrow.mjs).
+// Toàn màn hình và Đóng nằm ngoài nhóm nút: nhóm xuống hàng thì hai nút vẫn ở hàng tên (đo trên trang thật: tests/ui/look-narrow.mjs).
 const group = ui.match(/<div className="art-acts">([\s\S]*?)\n        <\/div>/)?.[1] ?? "";
 ok(group && !group.includes('aria-label="Đóng"'), "nút Đóng không nằm trong nhóm nút", group.slice(-200));
+ok(!group.includes("art-full-b") && /<\/div>\s*<button className="icon-btn art-full-b"/.test(ui),
+  "Toàn màn hình đứng ngay sau nhóm nút, cạnh Đóng");
 // LIVE-7: không còn nút nào chỉ hiện ra bên phải các nút cố định khi artifact xong.
 ok(!/\{art\.complete && (extra|<DownloadMenu)/.test(group), "xuất bản / Tải về không mọc ra lúc artifact xong");
 ok(/<span className=\{`art-slot\$\{art\.complete \? "" : " wait"\}`\} inert=\{!art\.complete\}/.test(group), "chỗ giữ sẵn: ẩn và không bấm được khi chưa xong");
 ok(/\.art-slot\{display:contents\}/.test(g) && /\.art-slot\.wait\{visibility:hidden\}/.test(g), "chỗ giữ sẵn vẫn chiếm chỗ khi ẩn, khe giữa các nút như cũ");
-const order = ["Chỉ và sửa", "Sao chép", "art-slot", "Toàn màn hình"].map((k) => group.indexOf(k));
+const order = ["Chỉ và sửa", "Sao chép", "art-slot"].map((k) => group.indexOf(k));
 ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), "thứ tự nút giữ nguyên", order);
 
 console.log(`\n${pass} đạt, ${fail} hỏng`);

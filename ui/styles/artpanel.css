@@ -21,10 +21,26 @@
 .cr-pill.has{cursor:pointer;--cr:var(--accent);color:var(--cr);background:color-mix(in srgb,var(--cr) 12%,transparent)}
 .cr-pill.has.high{--cr:#e5484d}.cr-pill.has.medium{--cr:#c57a06}
 .cr-pill.has:hover{background:color-mix(in srgb,var(--cr) 18%,transparent)}
-/* Điện thoại: viên phản biện chỉ còn icon và số, đủ chỗ cho mọi nút 44px trên một hàng. Chữ vẫn có cho trình đọc màn
-   hình. */
-@media (max-width:480px){
+/* Khung hẹp (điện thoại, hay cột cạnh đoạn chat trên máy tính bảng): viên phản biện chỉ còn icon và số, đủ chỗ cho mọi
+   nút 44px trên một hàng. Chữ vẫn có cho trình đọc màn hình. */
+@container (max-width:480px){
   .cr-w{position:absolute;font-size:0}
-  .art-acts>.cr-pill{margin-right:auto}
+  .art-acts>.cr-pill{margin-right:auto;padding:0 7px}
+}
+/* Cửa sổ rộng hơn điện thoại thì khung hẹp còn có Toàn màn hình (điện thoại vốn đã đầy màn), khung có thể chỉ 340px:
+   dòng dưới tên đã nói loại tệp nên bỏ nhãn; nút 44px thì Tải về chỉ còn icon, Xem trước / Mã nhường hàng tên khi có
+   thêm nút chọn sản phẩm. */
+@media (min-width:761px){
+  @container (max-width:480px){
+    .fp>header>.out-badge{display:none}
+  }
+}
+@media (min-width:761px) and (pointer:coarse){
+  @container (max-width:480px){
+    .art-acts{gap:0}
+    .fp-dl{width:44px;padding:0;justify-content:center}
+    .fp-dl>span{position:absolute;font-size:0}
+    .art-head:has(.prod-sw) .art-tabs{order:5;margin-right:auto}
+  }
 }
 }
