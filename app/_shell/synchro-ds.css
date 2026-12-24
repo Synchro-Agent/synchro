@@ -156,37 +156,39 @@ html[data-theme=dark] body .toggle:not(.on):not(.auth-root *)::after{background:
 .toggle.sm:not(.auth-root *)::after{top:3px;left:3px;width:12px;height:12px}
 .toggle.sm.on:not(.auth-root *)::after{transform:translateX(14px)}
 .toggle:not(.auth-root *):disabled{opacity:.45}
-/* Trang /code nằm ngoài: ở đó ô nhập gốc thuộc giao diện của Prism, được đo với kiểu sẵn có của trình duyệt. */
+/* Trang /code nằm ngoài: ở đó ô nhập gốc thuộc giao diện của Prism, được đo với kiểu sẵn có của trình duyệt. Nhận trang
+   bằng cờ html[data-code-space] (ui/codespace/hostthemeboot.ts), không dùng html:has(…): với :has() trên <html>, mỗi
+   chữ của câu trả lời đang viết ở trang chat làm trình duyệt tính lại kiểu của cả trang. */
 /* Ô đánh dấu, nút radio, thanh trượt gốc: cùng một kiểu trên mọi trình duyệt (Windows vẽ ô vuông xanh / thanh trượt xanh của hệ điều hành).
    :where = độ ưu tiên 0: kích thước / lề riêng của từng chỗ (.sp-check input, .ss-rule input…) vẫn thắng. Ô chọn: vuông bo 5 (thang phím
    tắt), đánh dấu là tấm mực có dấu tích giấy; radio: tròn, chấm giữa; thanh trượt: rãnh 4px tròn, phần đã kéo màu mực theo --p (nếu chỗ
    dùng đặt), núm tròn 16px nền tấm. */
-:where(input[type=checkbox],input[type=radio]):not(:where(.auth-root *,html:has(.cs-root) *)){-webkit-appearance:none;appearance:none;flex:none;width:16px;height:16px;margin:0;
+:where(input[type=checkbox],input[type=radio]):not(:where(.auth-root *,html[data-code-space] *)){-webkit-appearance:none;appearance:none;flex:none;width:16px;height:16px;margin:0;
   display:inline-grid;place-content:center;vertical-align:-3px;border-radius:var(--r-key);background:var(--ds-plate);cursor:pointer;
   box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ds-ink) 34%,var(--ds-line-2));transition:background-color var(--ds-fast),box-shadow var(--ds-fast)}
-:where(input[type=radio]):not(:where(.auth-root *,html:has(.cs-root) *)){border-radius:50%}
-:where(input[type=checkbox],input[type=radio]):not(:where(.auth-root *,html:has(.cs-root) *))::before{content:"";width:10px;height:10px;background:var(--ds-inv-fg);transform:scale(0);transition:transform var(--ds-fast) var(--ds-ease)}
-:where(input[type=checkbox]):not(:where(.auth-root *,html:has(.cs-root) *))::before{-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.6 5.2l2.2 2.2 4.6-4.8' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
+:where(input[type=radio]):not(:where(.auth-root *,html[data-code-space] *)){border-radius:50%}
+:where(input[type=checkbox],input[type=radio]):not(:where(.auth-root *,html[data-code-space] *))::before{content:"";width:10px;height:10px;background:var(--ds-inv-fg);transform:scale(0);transition:transform var(--ds-fast) var(--ds-ease)}
+:where(input[type=checkbox]):not(:where(.auth-root *,html[data-code-space] *))::before{-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.6 5.2l2.2 2.2 4.6-4.8' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.6 5.2l2.2 2.2 4.6-4.8' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
-:where(input[type=radio]):not(:where(.auth-root *,html:has(.cs-root) *))::before{width:6px;height:6px;border-radius:50%}
-:where(input[type=checkbox]:checked,input[type=checkbox]:indeterminate,input[type=radio]:checked):not(:where(.auth-root *,html:has(.cs-root) *)){background:var(--ds-inv);box-shadow:inset 0 0 0 1.5px var(--ds-inv)}
-:where(input[type=checkbox]:checked,input[type=radio]:checked):not(:where(.auth-root *,html:has(.cs-root) *))::before{transform:scale(1)}
-:where(input[type=checkbox]:indeterminate):not(:where(.auth-root *,html:has(.cs-root) *))::before{transform:scale(1);height:2px;border-radius:1px;-webkit-mask:none;mask:none}
-:where(input[type=checkbox],input[type=radio]):not(:where(.auth-root *,html:has(.cs-root) *)):hover:not(:disabled){box-shadow:inset 0 0 0 1.5px var(--ds-ink)}
-:where(input[type=checkbox],input[type=radio]):not(:where(.auth-root *,html:has(.cs-root) *)):focus-visible{outline:0;box-shadow:inset 0 0 0 1.5px var(--ds-ink),var(--ds-ring)}
-:where(input[type=checkbox],input[type=radio]):not(:where(.auth-root *,html:has(.cs-root) *)):disabled{opacity:.45;cursor:default}
-:where(input[type=range]):not(:where(.auth-root *,html:has(.cs-root) *)){-webkit-appearance:none;appearance:none;height:4px;margin:8px 0;border-radius:var(--r-pill);cursor:pointer;
+:where(input[type=radio]):not(:where(.auth-root *,html[data-code-space] *))::before{width:6px;height:6px;border-radius:50%}
+:where(input[type=checkbox]:checked,input[type=checkbox]:indeterminate,input[type=radio]:checked):not(:where(.auth-root *,html[data-code-space] *)){background:var(--ds-inv);box-shadow:inset 0 0 0 1.5px var(--ds-inv)}
+:where(input[type=checkbox]:checked,input[type=radio]:checked):not(:where(.auth-root *,html[data-code-space] *))::before{transform:scale(1)}
+:where(input[type=checkbox]:indeterminate):not(:where(.auth-root *,html[data-code-space] *))::before{transform:scale(1);height:2px;border-radius:1px;-webkit-mask:none;mask:none}
+:where(input[type=checkbox],input[type=radio]):not(:where(.auth-root *,html[data-code-space] *)):hover:not(:disabled){box-shadow:inset 0 0 0 1.5px var(--ds-ink)}
+:where(input[type=checkbox],input[type=radio]):not(:where(.auth-root *,html[data-code-space] *)):focus-visible{outline:0;box-shadow:inset 0 0 0 1.5px var(--ds-ink),var(--ds-ring)}
+:where(input[type=checkbox],input[type=radio]):not(:where(.auth-root *,html[data-code-space] *)):disabled{opacity:.45;cursor:default}
+:where(input[type=range]):not(:where(.auth-root *,html[data-code-space] *)){-webkit-appearance:none;appearance:none;height:4px;margin:8px 0;border-radius:var(--r-pill);cursor:pointer;
   background:linear-gradient(90deg,var(--ds-ink) var(--p,0%),var(--ds-line-2) var(--p,0%));accent-color:var(--ds-ink)}
-:where(input[type=range]):not(:where(.auth-root *,html:has(.cs-root) *))::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--ds-thumb);
+:where(input[type=range]):not(:where(.auth-root *,html[data-code-space] *))::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--ds-thumb);
   box-shadow:0 0 0 1px var(--ds-thumb-ring),0 1px 3px rgba(0,0,0,.3);
   transition:box-shadow var(--ds-fast) var(--ds-ease)}
-:where(input[type=range]):not(:where(.auth-root *,html:has(.cs-root) *))::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--ds-thumb);box-shadow:0 0 0 1px var(--ds-thumb-ring),0 1px 3px rgba(0,0,0,.3)}
+:where(input[type=range]):not(:where(.auth-root *,html[data-code-space] *))::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--ds-thumb);box-shadow:0 0 0 1px var(--ds-thumb-ring),0 1px 3px rgba(0,0,0,.3)}
 /* Kéo: núm không phóng to (một ngôn ngữ rê / bấm cho cả app), chỉ hiện quầng mực mờ quanh núm. */
-:where(input[type=range]):not(:where(.auth-root *,html:has(.cs-root) *)):active::-webkit-slider-thumb{
+:where(input[type=range]):not(:where(.auth-root *,html[data-code-space] *)):active::-webkit-slider-thumb{
   box-shadow:0 0 0 1px var(--ds-thumb-ring),0 0 0 4px color-mix(in srgb,var(--ds-ink) 16%,transparent),
     0 1px 3px rgba(0,0,0,.3)}
-:where(input[type=range]):not(:where(.auth-root *,html:has(.cs-root) *)):focus-visible{outline:0}
-:where(input[type=range]):not(:where(.auth-root *,html:has(.cs-root) *)):focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 1px var(--ds-thumb-ring),0 0 0 4px color-mix(in srgb,var(--ds-ink) 28%,transparent),0 1px 3px rgba(0,0,0,.3)}
+:where(input[type=range]):not(:where(.auth-root *,html[data-code-space] *)):focus-visible{outline:0}
+:where(input[type=range]):not(:where(.auth-root *,html[data-code-space] *)):focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 1px var(--ds-thumb-ring),0 0 0 4px color-mix(in srgb,var(--ds-ink) 28%,transparent),0 1px 3px rgba(0,0,0,.3)}
 /* Bộ chọn đoạn (Cài đặt, Kho kỹ năng…): rãnh trũng, mục chọn là tấm mực. */
 html body :is(.group,.pl-seg):not(.auth-root *){display:inline-flex;align-items:center;gap:2px;height:var(--ds-h);padding:3px;border-radius:var(--ds-r);box-shadow:inset 0 0 0 1px var(--ds-line)}
 html body :is(.group,.pl-seg):not(.auth-root *)>button{height:28px!important;padding:0 13px;font-size:var(--fs-2);font-weight:var(--fw-ui);
@@ -1268,7 +1270,7 @@ html body .scan-modal .scan-tabs>button{display:inline-flex;align-items:center;g
 /* Ô nhập nhiều dòng không bo kiểu viên thuốc: bán kính 999px cắt mất chữ ở bốn góc (ô Hướng dẫn của việc tự động). */
 /* Lưới an toàn: app không còn <select> gốc (ui/listbox.tsx; tests/api/ui-controls.test.mjs chặn thêm mới). <select> nào lọt vào sau này
    vẫn có mũi tên tự vẽ căn giữa theo chiều dọc, cách viền phải 12px, không dùng mũi tên mặc định nằm sát phần bo. */
-:where(select:not(.auth-root *,html:has(.cs-root) *)){-webkit-appearance:none;appearance:none;cursor:pointer;text-overflow:ellipsis;padding-right:32px;
+:where(select:not(.auth-root *,html[data-code-space] *)){-webkit-appearance:none;appearance:none;cursor:pointer;text-overflow:ellipsis;padding-right:32px;
   background-image:var(--sel-arrow);background-position:right 12px center;background-size:12px 12px;background-repeat:no-repeat}
 :root{--sel-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5l3 3 3-3' stroke='%235F5F5F' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 [data-theme="dark"]{

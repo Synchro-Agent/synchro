@@ -46,6 +46,8 @@ test("đoạn khởi động đặt đúng màu cho từng lựa chọn, cả b�
       vm.runInNewContext(HOST_THEME_BOOT, { document, console,
         localStorage: { getItem: (k) => k === "theme" ? saved : null }, matchMedia: () => ({ matches: systemDark }) });
       assert.equal(document.documentElement.dataset.theme, want, `${saved}, hệ thống ${systemDark ? "tối" : "sáng"}`);
+      // Cờ này giữ kiểu nút, ô nhập của trang chat ở ngoài /code.
+      assert.equal(document.documentElement.dataset.codeSpace, "");
     }
   }
 });
