@@ -124,8 +124,10 @@ try {
       const btn = await boxes(`${scope} .art-head button, ${scope} .art-head a, ${scope} .art-head .cr-pill`);
       const title = (await boxes(`${scope} .art-head-t`))[0], all = rows([...btn, { ...title, n: "tên" }]);
       const n = `${name}, ${w}px, nút ${touch ? "cảm ứng" : "chuột"}`;
-      ok(/^(Toàn màn hình|Full screen)$/.test(all[0].at(-2) ?? "") && /^(Đóng|Close)$/.test(all[0].at(-1) ?? "")
-        && all[0].includes("tên"), `${n}: Toàn màn hình và Đóng ở góc phải hàng tên`, all);
+      const named = btn.filter((b) => b.t < title.b && b.b > title.t).sort((a, b) => a.r - b.r);
+      ok(/^(Toàn màn hình,Đóng|Full screen,Close)$/.test(named.slice(-2).map((b) => b.n).join())
+        && named.at(-1).r >= Math.max(...btn.map((b) => b.r)) - 1,
+      `${n}: Toàn màn hình và Đóng ở góc phải hàng tên`, all);
       ok(inside(btn, w) && all.length <= max && all.every((x) => x.length > 1) && title.w >= 60,
         `${n}: không quá ${max} hàng, không nút nào đứng một mình hay vượt mép, tên còn đọc được`, [all, title.w]);
       await t.shot(`tablet-${shot}-${w}-${touch ? "cham" : "chuot"}`);
