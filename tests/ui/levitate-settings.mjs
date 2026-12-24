@@ -126,7 +126,8 @@ try {
   const cfgStart = JSON.parse(await ev(PRISM_CFG));
   const cfgDiff = async () => {
     const now = JSON.parse(await ev(PRISM_CFG));
-    return Object.keys({ ...cfgStart, ...now }).filter((k) => J(cfgStart[k]) !== J(now[k]))
+    // themeOverride: chọn sáng tối ở Cài đặt trả Prism về theo chủ nhà, đó là chủ ý (setHostTheme).
+    return Object.keys({ ...cfgStart, ...now }).filter((k) => k !== "themeOverride" && J(cfgStart[k]) !== J(now[k]))
       .map((k) => `${k}: ${J(cfgStart[k])} → ${J(now[k])}`);
   };
   console.log("— kiểm kê lúc chạy");
@@ -265,7 +266,7 @@ try {
   console.log("— dòng Chế độ sáng tối sau khi bấm nút sáng / tối ở đầu trang");
   // Nút của Prism ghim chế độ ở phía nó; chọn ở Cài đặt sau đó phải thắng, cả sau khi tải lại trang.
   const look1 = () => ev(`JSON.stringify([document.documentElement.getAttribute("data-ag-cs-theme"),
-    document.body.classList.contains("dark"), getComputedStyle(document.body).backgroundColor])`);
+    document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor])`);
   const pick = async (name) => {
     await ev(`location.hash = "#settings"`);
     await until(`!!${dlg} && !!${tid("settings-nav-item-Appearance")}`, 10000, "Cài đặt");
