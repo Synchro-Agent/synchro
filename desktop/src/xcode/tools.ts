@@ -15,8 +15,8 @@ const TITLE: Record<Action, string> = { build: "Dựng", run: "Chạy", test: "K
 /** Bước đang làm, báo cho người dùng ở đoạn chat trong lúc chờ. */
 const DOING: Partial<Record<JobState, string>> = { booting: "Đang bật máy…", installing: "Đang cài app…" };
 // Dựng được chưa phải là chạy đúng: model thử luôn trên chính chiếc máy người dùng đang nhìn.
-const NEXT = "App đang mở trên máy giả lập ở cạnh đoạn chat. Kiểm tra ngay trên máy đó: sim_screenshot với elements=true "
-  + "để thấy màn hình và nhãn, rồi sim_tap theo label, sim_type.";
+const NEXT = "App đang mở trên máy giả lập ở cạnh đoạn chat. Kiểm tra ngay trên máy đó: sim_screenshot với "
+  + "elements=true để thấy màn hình và nhãn, rồi sim_tap theo label, sim_type.";
 const onSim = (d: Dest) => d.kind === "sim" || (d.kind === "any" && d.platform.endsWith("Simulator"));
 const COMMON = {
   scheme: { type: "string", description: "Scheme (từ xcode_info); bỏ trống thì dùng scheme đang chọn" },

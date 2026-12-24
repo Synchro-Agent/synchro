@@ -354,7 +354,7 @@ export class Sims {
     return { wide: see.w > see.h, native: ps.map((p) => toNative(p, pt, turn)),
       raw: ps.map((p) => toRaw({ x: p.x / see.w, y: p.y / see.h }, turn)) };
   }
-  // signal: tín hiệu dừng của bước do model làm. Người dùng bấm Dừng trong lúc còn đang tìm chỗ chạm thì không chạm nữa.
+  // signal: tín hiệu dừng của bước do model làm. Bấm Dừng trong lúc còn đang tìm chỗ chạm thì không chạm nữa.
   async tap(d: SimDevice, p: Point, o: { hold?: number; count?: number; signal?: AbortSignal } = {}) {
     const { wide, native: [n], raw: [q] } = await this.at(d, p);
     go(o.signal);

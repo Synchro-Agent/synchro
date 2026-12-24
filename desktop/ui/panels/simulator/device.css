@@ -182,4 +182,5 @@ textarea.dv-in{display:block;width:100%;height:auto;padding:8px 12px;border-radi
 }
 @keyframes dv-in{from{opacity:0}}
 @keyframes dv-pop{from{opacity:0;transform:translateY(4px) scale(.985)}}
-@media (prefers-reduced-motion:reduce){.dv *,.xc-tabs *{transition:none!important;animation:none!important}}
+@media (prefers-reduced-motion:reduce){
+  .dv *,.dv *::after,.xc-tabs *{transition:none!important;animation:none!important}}
