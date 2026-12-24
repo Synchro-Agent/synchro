@@ -42,12 +42,17 @@ const STEP_PLANNER = 15, STEP_DONE = 3;
  */
 const modelEnum = (key: string) => 1000 + (crypto.createHash("sha1").update(key).digest().readUInt32BE(0) % 1_000_000);
 
-const rowsOf = (uid: string, sid?: number) => (sid === undefined
-  ? db().prepare("SELECT * FROM code_usage WHERE user_id = ? ORDER BY id").all(uid)
-  : db().prepare("SELECT * FROM code_usage WHERE user_id = ? AND sid = ? ORDER BY id").all(uid, sid)) as Row[];
+const rowsOf = (uid: string, sid: number) =>
+  db().prepare("SELECT * FROM code_usage WHERE user_id = ? AND sid = ? ORDER BY id").all(uid, sid) as Row[];
+
+/** Số bước, mốc đầu và mốc cuối của từng agent trong mọi phiên: danh sách hội thoại chỉ cần chừng đó, không đọc cả
+ *  bảng (tài khoản dùng lâu có hàng trăm nghìn dòng). Theo thứ tự xuất hiện đầu tiên như rowsOf. */
+type Tally = { sid: number; sub: string; steps: number; first: number; last: number };
+const talliesOf = (uid: string) => db().prepare(`SELECT sid, sub, COUNT(*) AS steps, MIN(at) AS first, MAX(at) AS last
+  FROM code_usage WHERE user_id = ? GROUP BY sid, sub ORDER BY MIN(id)`).all(uid) as Tally[];
 
 /** Số agent con (1…) của từng khóa sub trong một phiên, theo thứ tự xuất hiện đầu tiên; quá MAX_SUB thì bỏ. */
-function subIndex(rows: Row[]): Map<string, number> {
+function subIndex(rows: { sub: string }[]): Map<string, number> {
   const out = new Map<string, number>();
   for (const r of rows) if (r.sub && !out.has(r.sub) && out.size < MAX_SUB) out.set(r.sub, out.size + 1);
   return out;
@@ -136,9 +141,8 @@ export async function userStatus(user: UserRow) {
  * token theo phiên không có quỹ đạo nào để đọc.
  */
 export function allTrajectories(user: UserRow, o: { excludeSubtrajectories?: boolean } = {}) {
-  const rows = rowsOf(user.id);
-  const bySid = new Map<number, Row[]>();
-  for (const r of rows) (bySid.get(r.sid) ?? bySid.set(r.sid, []).get(r.sid)!).push(r);
+  const bySid = new Map<number, Tally[]>();
+  for (const r of talliesOf(user.id)) (bySid.get(r.sid) ?? bySid.set(r.sid, []).get(r.sid)!).push(r);
   const out: Record<string, unknown> = {};
   const sessions = listSessions(user.id).filter((s) => !s.deleted && Number.isSafeInteger(s.id) && s.id >= 0);
   const folders = folderNames(sessions);
@@ -146,19 +150,18 @@ export function allTrajectories(user: UserRow, o: { excludeSubtrajectories?: boo
     const workspaces = workspaceOf(s.id, folders.get(s.id) ?? `s${s.id}`);
     const own = bySid.get(s.id) ?? [];
     if (!own.length && !s.running) continue;
-    const main = own.filter((r) => !r.sub);
     const id = cascadeOf(s.id);
-    const last = Math.max(s.updated, s.touched, ...own.map((r) => r.at));
+    const last = Math.max(s.updated, s.touched, ...own.map((r) => r.last));
     out[id] = {
-      summary: s.title || undefined, stepCount: main.length, createdTime: tsOf(s.id), lastModifiedTime: tsOf(last),
-      status: s.running ? RUNNING : IDLE, workspaces,
+      summary: s.title || undefined, stepCount: own.find((r) => !r.sub)?.steps ?? 0, createdTime: tsOf(s.id),
+      lastModifiedTime: tsOf(last), status: s.running ? RUNNING : IDLE, workspaces,
     };
     if (o.excludeSubtrajectories) continue;
     for (const [sub, n] of subIndex(own)) {
-      const mine = own.filter((r) => r.sub === sub);
+      const mine = own.find((r) => r.sub === sub)!;
       out[cascadeOf(s.id, n)] = {
-        summary: undefined, stepCount: mine.length, createdTime: tsOf(mine[0].at),
-        lastModifiedTime: tsOf(mine[mine.length - 1].at), status: IDLE, workspaces,
+        summary: undefined, stepCount: mine.steps, createdTime: tsOf(mine.first),
+        lastModifiedTime: tsOf(mine.last), status: IDLE, workspaces,
         parentConversationId: id,
         trajectoryMetadata: { parentConversationId: id, rootConversationId: id, nestingDepth: 1, isSubagent: true },
       };
