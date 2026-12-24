@@ -428,6 +428,18 @@ function Changed({ steps, onReview }: { steps: AStep[]; onReview?: (path: string
   );
 }
 
+/** Dấu của một việc trong danh sách; việc đang làm mang vòng quay để Prism biết danh sách còn chạy. */
+function planMark(status: string, running: boolean) {
+  if (status === "completed") return <I.Check size={12} />;
+  if (status === "in_progress" && running) {
+    return (
+      <svg data-testid="status-loading-spinner" width="16" height="16" viewBox="0 0 16 16" className="cs-plan-spin">
+        <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="26 12" /></svg>
+    );
+  }
+  return <I.CircleDashed size={14} />;
+}
+
 /** Phần trả lời của agent cho một lượt. ws: chỉ lượt cuối, khi workspace chưa dùng được (thử lại / trả lời không cần
  *  workspace). dev: công cụ của code block (Diff với lượt trước, chấp nhận vào tệp ngữ cảnh, bung đoạn bị ẩn…). */
 export function AgentTurn({ n, live, onAnswer, say, ws, view, thinking, dev, sid, onReview }: {
@@ -486,12 +498,12 @@ export function AgentTurn({ n, live, onAnswer, say, ws, view, thinking, dev, sid
       {!!n.plan?.length && (
         <div data-testid="step-plan" className="cs-plan" id={"cs-plan" + n.id}>
           {n.plan.map((p, i) => (
-            <div key={i} data-testid="step-plan-item" data-status={p.status} data-notr>
-              {/* Việc đang làm mang vòng quay như danh sách việc của chủ nhà gốc (Prism nhận việc đang chạy qua
-                  đó). */}
-              {running && p.status === "in_progress" && (
-                <span data-testid="status-loading-spinner" className="cs-spin" aria-hidden />)}
-              {p.content}</div>
+            <div key={i} data-testid="step-plan-item" className="cs-plan-i" data-notr
+              data-status={p.status === "completed" ? "done" : p.status}>
+              {/* Mỗi việc là một ô dấu 16px rồi tới chữ, như danh sách việc của chủ nhà gốc: Prism vẽ dấu xong / đang
+                  làm / chờ vào đúng ô đầu và tô chữ ở phần tử cuối, nên cột chữ thẳng hàng ở mọi trạng thái. */}
+              <span className="cs-plan-m" aria-hidden>{planMark(p.status, running)}</span>
+              <span>{p.content}</span></div>
           ))}
         </div>
       )}

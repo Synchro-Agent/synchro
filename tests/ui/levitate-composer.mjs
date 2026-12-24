@@ -321,12 +321,19 @@ try {
   await sleep(300);
   ok(!(await has(".agy-fastpick")) && (await ev(`${tid("cs-mode-trigger")}.dataset.mode`)) === "debug",
     "⌘K chạy lệnh đổi chế độ");
-  await click(tid("cs-ctx-button"));
+  // Cụm số đo của Prism đang hiện: hai vòng nhường chỗ cho tên model và thành hai dòng trong menu ⋮.
+  const ring = async (btn, item) => {
+    if (await ev(`!!${tid(btn)}?.offsetWidth`)) { await click(tid(btn)); return; }
+    await click(tid("cs-more-button")); await sleep(200);
+    await click(tid(item), "dòng trong menu ⋮");
+  };
+  await ring("cs-ctx-button", "cs-ctx-item");
+  await sleep(200);
   ok(await has('[data-testid="agy-context-popup"]'), "mở bảng ngữ cảnh");
   await shot("context-popup");
   await esc(); await sleep(200);
   ok(!(await has('[data-testid="agy-context-popup"]')), "Esc đóng bảng ngữ cảnh");
-  await click(tid("cs-usage-button"));
+  await ring("cs-usage-button", "cs-usage-item");
   await until(`!!document.querySelector('[data-testid="agy-stats-popup"]')`, 5000, "bảng mức dùng");
   await sleep(800);
   await shot("usage-popup");

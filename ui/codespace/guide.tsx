@@ -8,6 +8,7 @@ import * as I from "../icons";
 import { tf, tr, trc, trs } from "../i18n";
 import { SLASH } from "../devtools";
 import { Dialog } from "./attach";
+import { toMiddle } from "./strip";
 import { codeSpaceName } from "./name";
 
 type Tab = "start" | "modes" | "cmd" | "keys" | "run" | "ctx" | "safe";
@@ -92,11 +93,14 @@ const CARDS: Partial<Record<Tab, CardDef[]>> = {
   ],
 };
 
+// Bộ chuyển nhánh ‹ 1/2 › trong câu là một cụm: dấu cách không ngắt dòng để không rơi dấu › xuống dòng dưới.
+const whole = (s: string) => s.replace(/‹ (\S+) ›/g, "‹\u00a0$1\u00a0›");
+
 function Card({ c, name }: { c: CardDef; name: string }) {
   return (
     <div className="agy-tip-card cs-g-card">
       <b className="cs-g-t">{c.i}{c.raw ? c.t : tr(c.t)}</b>
-      <p className="cs-muted">{Array.isArray(c.d) ? trs(...c.d) : c.n ? tf(c.d, { name }) : tr(c.d)}</p>
+      <p className="cs-muted">{Array.isArray(c.d) ? trs(...c.d) : c.n ? tf(c.d, { name }) : whole(tr(c.d))}</p>
     </div>
   );
 }
@@ -111,10 +115,11 @@ export function Guide({ onClose }: { onClose: () => void }) {
   return (
     <Dialog label={tf("Hướng dẫn dùng {name}", { name })} onClose={onClose} wide>
       <div className="cs-g" data-testid="cs-guide">
-        <div className="cs-g-tabs" role="tablist">
+        <div className="cs-g-tabs cs-strip" role="tablist">
           {TABS.map((x) => (
             <button key={x.k} type="button" role="tab" aria-selected={t === x.k} className="agy-aux-tab cs-aux"
-              data-testid={`cs-guide-${x.k}`} onClick={() => setT(x.k)}>{x.i}{tr(x.l)}</button>
+              data-testid={`cs-guide-${x.k}`}
+              onClick={(e) => { setT(x.k); toMiddle(e.currentTarget); }}>{x.i}{tr(x.l)}</button>
           ))}
         </div>
         <div className="cs-g-body" role="tabpanel" key={t}>
@@ -122,16 +127,16 @@ export function Guide({ onClose }: { onClose: () => void }) {
           {t === "cmd" && <>
             <div className="agy-tip-card cs-g-card">
               <b className="cs-g-t"><I.Slash size={15} />{trc("Lệnh /", "codeSpace")}</b>
-              {SLASH.map((x) => <div key={x.cmd} className="cs-g-line"><code>{x.cmd}</code>
+              {SLASH.map((x) => <div key={x.cmd} className="cs-g-line cs-g-cmd"><code>{x.cmd}</code>
                 <span className="cs-muted">{tr(x.desc)}</span></div>)}
             </div>
             <div className="agy-tip-card cs-g-card">
               <b className="cs-g-t"><I.Search size={15} />{tr("Nhắc đến @")}</b>
-              <div className="cs-g-line"><code>@Codebase</code><span className="cs-muted">
+              <div className="cs-g-line cs-g-cmd"><code>@Codebase</code><span className="cs-muted">
                 {tr("Tự chọn các hàm, lớp liên quan nhất trong tệp đã đính kèm.")}</span></div>
-              <div className="cs-g-line"><code>@Docs</code><span className="cs-muted">
+              <div className="cs-g-line cs-g-cmd"><code>@Docs</code><span className="cs-muted">
                 {tr("Dán URL tài liệu, Synchro tải nội dung về làm ngữ cảnh.")}</span></div>
-              <div className="cs-g-line"><code>@tệp</code><span className="cs-muted">
+              <div className="cs-g-line cs-g-cmd"><code>@tệp</code><span className="cs-muted">
                 {tr("Nhắc đến một tệp, thư mục hay hàm trong ngữ cảnh.")}</span></div>
             </div>
             <p className="cs-muted cs-small">{tr("↑ ↓ để chọn, Tab hoặc ↵ để chèn vào ô soạn.")}</p>

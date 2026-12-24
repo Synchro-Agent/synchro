@@ -5,7 +5,7 @@
 // ngắt kết nối, lối "Không thấy repo của tổ chức?"), bấm nhánh mở "Nhánh mới" (tạo, hoặc chuyển sang nhánh đã có: cùng
 // một lệnh của máy chủ). Hộp thoại theo khung của Prism (.agy-dialog), nội dung là của Synchro Code
 // (ui/ghrepomodal.tsx).
-import { useEffect, useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import * as I from "../icons";
 import { tr } from "../i18n";
@@ -64,16 +64,20 @@ function useRailMode() {
   return on;
 }
 
+export type ProjectApi = { repo: () => void; branch: () => void };
 /** Đầu khung: repo và nhánh của phiên, hoặc nút "GitHub" khi phiên chưa gắn repo. */
-export function ProjectHeader({ git, available, reason, ensureSid, say, onCloned, onBranch }: {
+export function ProjectHeader({ git, available, reason, ensureSid, say, onCloned, onBranch, api }: {
   git?: GitState; available: boolean; reason?: string; ensureSid: () => number; say: Say;
   onCloned: (g: GitState, sid: number) => void; onBranch: (b: string) => void;
+  /** Mở hộp thoại repo / nhánh từ nơi khác: đầu khung hẹp ẩn hai nút này và đưa chúng vào menu Thêm. */
+  api?: RefObject<ProjectApi | null>;
 }) {
   const [open, setOpen] = useState(false);
   const [branch, setBranch] = useState(false);
   const rail = useRailMode();
   const repo = git?.git ? git.repo : null;
   const pick = () => (available ? setOpen(true) : say(reason ?? tr("Workspace chưa sẵn sàng")));
+  useEffect(() => { if (api) api.current = { repo: pick, branch: () => setBranch(true) }; });
   return (
     <div className="cs-proj">
       <button type="button" data-testid={rail ? "cs-project" : "project-header"} className="cs-proj-b" onClick={pick}

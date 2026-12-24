@@ -266,7 +266,7 @@ function BrowserTab({ cp, save, say }: { cp: CodePrefs; save: (p: Partial<CodePr
       <Line t={tr("Tự mở khung trình duyệt")}
         d={tr("Khi agent dùng trình duyệt, khung Trình duyệt tự mở cạnh hội thoại.")}>
         <Toggle label={tr("Tự mở khung trình duyệt")} on={auto} set={setAuto} /></Line>
-      <Line t={trc("Giữ cookie", "codeSpace")}
+      <Line stacked t={trc("Giữ cookie", "codeSpace")}
         d={trs(
           "Luôn giữ: tới khi bạn xóa.",
           "Tới khi trình duyệt dừng: xóa mỗi lần trình duyệt chạy lại.",

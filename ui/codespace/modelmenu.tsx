@@ -244,11 +244,14 @@ export function ModelMenu({ model, setModel, say, sid, over }: {
         {!isTeam && <ModelIcon k={model === AUTO ? "" : model} p={cur?.p} name={cur?.x.name} />}
         <i className="cs-mtrig-i" aria-hidden="true"><I.Sparkle size={15} /></i>
         {isTeam ? (
-          <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap cs-mtrig-l" data-notr>Orchestra
-            <span className="opacity-70"> {name}{showEff ? ` ${effLabel(model)}` : ""}</span></span>
+          <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap cs-mtrig-l" data-notr>
+            <span className="cs-mtrig-n">Orchestra</span>{" "}
+            <span className="opacity-70">{name}{showEff ? ` ${effLabel(model)}` : ""}</span></span>
         ) : (
-          <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap cs-mtrig-l" data-notr>{name}
-            {showEff && <span className="opacity-70"> {effLabel(model)}</span>}</span>
+          <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap cs-mtrig-l" data-notr>
+            {/* Tên và mức là hai phần tử: hết chỗ thì mức rời đi nguyên chữ, tên giữ lại và cắt bằng dấu ba chấm. */}
+            <span className="cs-mtrig-n">{name}</span>{" "}
+            {showEff && <span className="opacity-70">{effLabel(model)}</span>}</span>
         )}
         <I.Chevron size={14} />
       </button>

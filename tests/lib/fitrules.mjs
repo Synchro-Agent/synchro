@@ -166,7 +166,9 @@ function measure(opts) {
   };
   const stackAt = (e, x, y) => {
     const root = e.getRootNode();
-    return (root.elementsFromPoint ? root : document).elementsFromPoint(x, y);
+    // Linh vật của Prism đi lại trên mép ô soạn, đè lên phần luồng đang cuộn qua đó rồi đi chỗ khác: không tính là che.
+    return (root.elementsFromPoint ? root : document).elementsFromPoint(x, y)
+      .filter((h) => !h.closest('[class*="mascot"]'));
   };
 
   // ── overlap ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -454,6 +456,11 @@ function measure(opts) {
   // hiện ra mới là lỗi (lề âm chỉ để nới vùng kéo, không tạo khoảng cách), nên giá trị do Prism đặt hay do em / canh
   // giữa sinh ra không bị tính nhầm.
   const onScale = (v) => { const a = Math.abs(v); return a <= 1 || (a % 2 === 0 && a <= 16) || a % 4 === 0; };
+  // Mục cài đặt riêng của Levitate phải đứng cạnh thẻ cài đặt của Prism như một: dòng, nhóm nút và ô nhập giữ đúng số
+  // đo Prism ghi trong settings-panel.js (.py-2 đệm 12px 15px; nhóm nút đệm 2.5px; ô nhập 0 9px; ô nhiều dòng 7px 9px;
+  // chip cách 5px), dù chúng lệch thang của chủ nhà. Chỉ đúng cặp luật và giá trị này được miễn.
+  const FROM_PRISM = { ".cs-setdlg-row": [15], ".cs-setdlg-sites": [15], ".cs-setdlg-seg": [2.5],
+    ".cs-setdlg-input": [9], ".cs-setdlg-ta": [7, 9], ".cs-setdlg-chips": [5] };
   const PROPS = ["padding-top", "padding-right", "padding-bottom", "padding-left", "margin-top", "margin-right",
     "margin-bottom", "margin-left", "row-gap", "column-gap"];
   if (opts.scale) {
@@ -463,7 +470,8 @@ function measure(opts) {
       if (!sh.href || !sh.href.includes(opts.scale)) continue;
       eachRule(sh.cssRules, (r) => {
         const bad = PROPS.map((p) => [p, r.style.getPropertyValue(p)])
-          .filter(([, v]) => /^[\d.]+px$/.test(v) && !onScale(parseFloat(v)));
+          .filter(([, v]) => /^[\d.]+px$/.test(v) && !onScale(parseFloat(v))
+            && !FROM_PRISM[r.selectorText]?.includes(parseFloat(v)));
         if (!bad.length || /::(before|after|placeholder)/.test(r.selectorText)) return;
         for (const e of live) {
           if (!inScope(e) || !e.matches(r.selectorText)) continue;
@@ -545,13 +553,16 @@ function measure(opts) {
     const near = lines.filter((L) => within(rowEl, L.e) && L.r.bottom > r.top - 8 && L.r.top < r.bottom + 8)
       .map((L) => ({ L, dx: Math.max(L.r.left - r.right, r.left - L.r.right, 0) })).sort((a, b) => a.dx - b.dx);
     if (!near.length || near[0].dx > 24) continue;
-    const owner = near[0].L.e, own = lines.filter((L) => L.e === owner), mid = (x) => (x.top + x.bottom) / 2;
-    const c = mid(r), top = Math.min(...own.map((L) => L.r.top)), bot = Math.max(...own.map((L) => L.r.bottom));
+    const mid = (x) => (x.top + x.bottom) / 2, c = mid(r);
+    // Dấu chọn ở cuối một mục hai dòng (tên, mô tả) thuộc về dòng ngang với nó, không phải dòng mô tả dài sát nó hơn.
+    const beside = near.find((x) => x.L.r.top < c && x.L.r.bottom > c) ?? near[0];
+    const owner = beside.L.e, own = lines.filter((L) => L.e === owner);
+    const top = Math.min(...own.map((L) => L.r.top)), bot = Math.max(...own.map((L) => L.r.bottom));
     // Canh theo dòng gần nhất, theo cả khối chữ nhiều dòng, hoặc theo hàng: đúng một trong ba là canh chủ ý.
     const off = [...own.map((L) => mid(L.r)), (top + bot) / 2, near.length > 1 && own.length === 1
       ? (Math.min(...near.map((x) => x.L.r.top)) + Math.max(...near.map((x) => x.L.r.bottom))) / 2 : mid(own[0].r)]
       .map((m) => c - m).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
-    if (Math.abs(off) > 1.25) add("align", e, r, `icon lệch tâm dòng chữ ${r1(off)}px`, near[0].L.t);
+    if (Math.abs(off) > 1.25) add("align", e, r, `icon lệch tâm dòng chữ ${r1(off)}px`, beside.L.t);
   }
 
   // ── heights ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -589,7 +600,8 @@ function measure(opts) {
       const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
       const hit = (x, y) => {
         const h = stackAt(e, Math.min(W - 1, Math.max(0, x)), Math.min(H - 1, Math.max(0, y)))[0];
-        return !!h && within(e, h);
+        // Chạm vào nhãn (label) bọc một nút là bấm chính nút đó.
+        return !!h && (within(e, h) || h.closest("label")?.control === e);
       };
       if (!hit(cx, cy)) continue;
       // Vùng chạm có thể rộng hơn khung vẽ (::after nới ra): dò điểm cách tâm 19,5px.

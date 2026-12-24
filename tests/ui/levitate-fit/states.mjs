@@ -127,9 +127,24 @@ async function liveRun(c, key, steps, ready, perm) {
     : "Chạy bộ kiểm thử dài" });
 }
 
+// Chỗ hẹp thì vài nút lui vào một menu: đầu khung vào •••, hai vòng số đo vào ⋮ của ô soạn.
+const HEAD = "cs-head-more", MORE = "cs-more-button";
+const MOVED = {
+  "toggle-aux-sidebar": [HEAD, "cs-head-terminal"], "cs-pane-files": [HEAD, "cs-head-files"],
+  "cs-pane-browser": [HEAD, "cs-head-browser"], "toggle-overview-panel": [HEAD, "cs-head-overview"],
+  "project-header": [HEAD, "cs-head-github"], "cs-ctx-button": [MORE, "cs-ctx-item"],
+  "cs-usage-button": [MORE, "cs-usage-item"],
+};
+/** Bấm một nút như người dùng: thấy nút thì bấm thẳng, nút đang ẩn thì đi qua menu chứa nó. */
+const press = async (c, id, what = id) => {
+  const to = MOVED[id];
+  if (!to || await c.t.ev(`!!${tid(id)}?.offsetWidth`)) { await c.click(tid(id), what); return; }
+  await c.click(tid(to[0]), "menu chứa " + what);
+  await c.click(tid(to[1]), what);
+};
 /** Mở menu bằng một nút rồi chỉ đo menu. */
 const menu = (id, btn, more = {}) => ({ id, open: async (c) => {
-  await c.click(tid(btn), btn); await c.must(`!!${q(more.scope ?? POP)}`, "menu"); await c.park();
+  await press(c, btn); await c.must(`!!${q(more.scope ?? POP)}`, "menu"); await c.park();
 }, close: (c) => c.esc(), opts: { scope: more.scope ?? POP }, ...more.extra });
 const openSide = async (c, w) => {
   if (narrow(w) && !(await c.t.ev(`!!${q(".cs-split[data-drawer]")}`))) await c.click(tid("cs-open-side"),
@@ -143,12 +158,15 @@ const shutSide = async (c, w) => {
 const SIDE = { scope: ".cs-side" };
 const PANE_ON = q('[data-testid="toggle-aux-sidebar"][aria-pressed="true"],'
   + '[data-testid^="cs-pane-"][aria-pressed="true"]');
-const shutPane = async (c) => { if (await c.t.ev(`!!${PANE_ON}`)) await c.click(PANE_ON, "đóng khung");
-  await sleep(300); };
+const shutPane = async (c) => {
+  const id = await c.t.ev(`${PANE_ON}?.dataset.testid ?? ""`);
+  if (id) await press(c, id, "đóng khung");
+  await sleep(300);
+};
 // Màn hẹp: khung phủ kín hội thoại nên chỉ đo khung và thanh đầu, không đo phần nằm khuất phía sau.
 const overPane = (w) => (narrow(w) ? { scope: '[data-testid="cs-pane"],.cs-head' } : {});
 const pane = (id, btn, ready, more = {}) => ({ id, open: async (c) => {
-  await c.click(tid(btn), btn); await c.must(ready, "khung " + id, 45000); await c.park(); await sleep(500);
+  await press(c, btn); await c.must(ready, "khung " + id, 45000); await c.park(); await sleep(500);
 }, close: shutPane, opts: overPane, ...more });
 const lastRow = `[...document.querySelectorAll('[data-testid="conversation-row-sidebar"]')]
   .find((r) => r.textContent.includes("Đăng nhập bằng khóa"))`;
@@ -291,9 +309,9 @@ export const SCENES = [
   ] },
   { name: "work", open: (c) => c.goto(`#s=${c.sid.rich}`, `document.querySelectorAll(".cs-turn").length === 2`),
     states: [
-    { id: "overview", open: async (c) => { await c.click(tid("toggle-overview-panel"), "tổng quan");
+    { id: "overview", open: async (c) => { await press(c, "toggle-overview-panel", "tổng quan");
       await c.must(`!!${tid("overview-panel")}`, "tổng quan"); await c.park(); await sleep(2500); },
-    close: (c) => c.click(tid("toggle-overview-panel"), "đóng tổng quan"),
+    close: (c) => press(c, "toggle-overview-panel", "đóng tổng quan"),
     opts: (w) => (narrow(w) ? { scope: '[data-testid="overview-panel-host-sibling"]' } : {}) },
     pane("pane-terminal", "toggle-aux-sidebar",
       `(${TERM}?.querySelector(".xterm-rows")?.textContent ?? "").includes("user@")`),
@@ -315,7 +333,7 @@ export const SCENES = [
       await c.must(`!!${q('[data-testid="artifact-view"] .monaco-editor .view-line')}`, "trình soạn mã", 60000);
       await c.park(); },
     close: shutPane, opts: overPane },
-    { id: "github", open: async (c) => { await c.click(tid("project-header"), "GitHub");
+    { id: "github", open: async (c) => { await press(c, "project-header", "GitHub");
       await c.must(`!!${q(".gh-modal")} && ![...document.querySelectorAll(".gh-modal .gh-note")]
         .some((e) => /Đang tải/.test(e.textContent))`, "hộp repo"); }, close: (c) => c.esc(),
     opts: { scope: ".gh-modal" } },
