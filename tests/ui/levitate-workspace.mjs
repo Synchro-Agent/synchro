@@ -263,7 +263,11 @@ try {
   await P("Page.navigate", { url: `${B}/code#s=${sid}` });
   await until(`!!document.querySelector(".cs-split")`, 30000, "trang Levitate");
   await until(`document.querySelectorAll(".cs-turn").length === 1`, 30000, "phiên demo");
-  await click(`document.querySelector('.cs-turn [data-cb] button[title="Chạy thử"]')`, "Chạy thử");
+  // Trang vừa mở còn dồn chỗ trong vài phần mười giây (phông chữ, Prism): bấm ngay thì trượt khỏi nút.
+  const RUN = `document.querySelector('.cs-turn [data-cb] button[title="Chạy thử"]')`;
+  await until(`(async () => { const y = () => ${RUN}?.getBoundingClientRect().top, a = y();
+    await new Promise((r) => setTimeout(r, 400)); return !!a && a === y(); })()`, 15000, "trang đứng yên");
+  await click(RUN, "Chạy thử");
   await until(`!!${tid("artifact-view")} && !!${tid("sidecar-iframe")}`, 10000, "khung chạy thử");
   ok(await ev(`${tid("cs-art-run")}.getAttribute("aria-selected") === "true"`), "Chạy thử mở thẳng thẻ Xem trước");
   await until(`!!${tid("cs-autofix")}`, 10000, "thanh Auto-Fix");
