@@ -16,6 +16,7 @@ export type PermTarget = { kind: "path" | "command" | "app" | "server" | "url" |
 // session / always: thẻ có được đưa hai lựa chọn này không. blocked: lý do từ chối ngay, không hỏi.
 // irreversible: xóa vĩnh viễn, không qua Thùng rác (rm ngoài thư mục đã cấp, xóa ổ đĩa, dọn Thùng rác): không chế độ
 // nào cho chạy mà không hỏi, vì lời hứa "xóa luôn vào Thùng rác" không còn đúng với việc này.
+// Tắt máy giả lập đang có việc dở của người dùng cũng vậy: mất là không lấy lại được.
 // guard: việc không đọc trước được hậu quả (gõ vào tab của người dùng, vào chương trình không phải shell): như lớp
 // nguy hiểm, hỏi mỗi lần khi đoạn chat vừa đọc nội dung lạ hay lượt không đến từ chính máy này.
 export type PermSpec = {

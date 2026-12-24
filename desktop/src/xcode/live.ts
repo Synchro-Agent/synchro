@@ -57,6 +57,10 @@ const START_MS = 45_000;
 // Không ai xem, không ai dùng: đóng helper để trả bộ nhớ.
 const IDLE_MS = 3 * 60_000;
 const OP_MS = 20_000;
+// Chữ gõ từng phím: máy đang bận thì mỗi ký tự có khi mất hơn chục mili giây.
+const CHAR_MS = 15;
+// Helper không chịu thoát khi được bảo thì giết, để app đóng xong là không còn tiến trình nào.
+const EXIT_MS = 1000;
 // Khung xem chậm hơn khung khác chừng này gói thì tạm thôi nhận, chờ tới khung trọn vẹn sau.
 const BEHIND = 8;
 // Hỏng nhiều lần liền: thôi thử, để đường dự phòng làm việc cho tới khi người dùng bấm thử lại hay đổi Xcode.
@@ -94,7 +98,7 @@ class Helper {
     // Người dùng vừa đổi sang Xcode khác: helper đang giữ khung của bản cũ.
     if (this.dev && dev && dev !== this.dev) {
       this.crashes = [];
-      this.stop("idle");
+      void this.stop("idle");
     }
     this.rest();
     if (this.state === "ready") return Promise.resolve();
@@ -231,12 +235,15 @@ class Helper {
   post(op: Reply) {
     if (this.child?.stdin?.writable) this.child.stdin.write(`${JSON.stringify(op)}\n`);
   }
-  async ask(op: Reply, ms = this.d.opMs ?? OP_MS): Promise<Reply | Buffer> {
+  async ask(op: Reply, limit?: number): Promise<Reply | Buffer> {
+    const ms = limit ?? (this.d.opMs ?? OP_MS) + (typeof op.text === "string" ? op.text.length * CHAR_MS : 0);
     await this.open();
     const id = ++this.seq;
     return new Promise((ok, fail) => {
       const timer = setTimeout(() => {
         this.wait.delete(id);
+        // Cử chỉ hay chữ còn đang chạy nốt sẽ lẫn vào thao tác sau: dừng nó trước.
+        if (op.op === "gesture" || op.op === "text") this.post({ op: "cancel" });
         fail(new LiveLost("Máy giả lập không phản hồi."));
       }, ms);
       this.wait.set(id, { ok, fail, timer });
@@ -314,7 +321,7 @@ class Helper {
     this.idle = null;
     if (this.seats.size) return;
     this.idle = setTimeout(() => {
-      if (!this.seats.size && !this.wait.size) this.stop("idle");
+      if (!this.seats.size && !this.wait.size) void this.stop("idle");
     }, this.d.idleMs ?? IDLE_MS);
     this.idle.unref();
   }
@@ -328,7 +335,7 @@ class Helper {
     if (this.state === "off") this.set("idle");
   }
   /** Đóng helper: stdin đóng thì nó tự nhấc ngón và thoát; quá giờ mới phải giết. */
-  stop(state: LiveState = "idle") {
+  stop(state: LiveState = "idle"): Promise<void> {
     const c = this.child;
     this.child = null;
     this.info = null;
@@ -338,11 +345,15 @@ class Helper {
     this.drain(new LiveLost("Đã dừng."));
     this.settle(new LiveOff("Đã dừng."));
     this.set(state);
-    if (!c || c.exitCode !== null) return;
+    if (!c || c.exitCode !== null || c.signalCode !== null || !c.pid) return Promise.resolve();
     c.stdin?.end();
-    const t = setTimeout(() => c.kill("SIGKILL"), 1500);
-    t.unref();
-    c.once("exit", () => clearTimeout(t));
+    return new Promise((ok) => {
+      const t = setTimeout(() => c.kill("SIGKILL"), EXIT_MS);
+      c.once("exit", () => {
+        clearTimeout(t);
+        ok();
+      });
+    });
   }
 }
 
@@ -380,6 +391,5 @@ export class Live {
   /** Người dùng bấm thử lại, hay Xcode vừa đổi. */
   retry(udid?: string) { for (const [k, h] of this.all) if (!udid || k === udid) h.retry(); }
   refresh() { for (const h of this.all.values()) h.refresh(); }
-  stop(udid: string) { this.all.get(udid)?.stop(); }
-  stopAll() { for (const h of this.all.values()) h.stop(); }
+  async stopAll() { await Promise.all([...this.all.values()].map((h) => h.stop())); }
 }

@@ -23,6 +23,14 @@ let on = false;
 let key = true;
 // Số lần hỏi đầu tiên mà app chưa khai phần tử nào (tệp "sim-bare").
 let bare = fs.existsSync(path.join(dir, "sim-bare")) ? Number(fs.readFileSync(path.join(dir, "sim-bare"), "utf8")) : 0;
+// Thao tác đang chạy dở (tệp "sim-slow": số mili giây mỗi thao tác); bị hủy thì trả lời cancelled như bản thật.
+let going = null;
+const cut = () => {
+  if (!going) return;
+  clearTimeout(going.timer);
+  json({ id: going.id, error: "cancelled" });
+  going = null;
+};
 let field = { r: "AXTextField", s: "", l: "Tên", v: "" };
 const ready = () => json({ ev: "ready", api: 1, screen: { w: 1206, h: 2622, turn, source: "screen", id: 1 },
   touch: mode !== "nokeys", keys: mode !== "nokeys", paste: true, tree: mode !== "nokeys" });
@@ -52,16 +60,29 @@ const run = (m) => {
     case "ack": acked = m.seq; return;
     case "key_frame": key = true; return frame();
     case "shot": { const b = Buffer.alloc(4); b.writeUInt32BE(m.id); return say(3, Buffer.concat([b, JPG])); }
-    case "tree": return ok({ app: "Mẫu", pid: 1, list: bare-- > 0 ? [] : TREE, size: [402, 874], cut: false });
+    case "tree":
+      if (fs.existsSync(path.join(dir, "sim-lag"))) return void setTimeout(() => ok({ app: "Mẫu", pid: 1, list: TREE,
+        size: [402, 874], cut: false }), 400);
+      return ok({ app: "Mẫu", pid: 1, list: bare-- > 0 ? [] : TREE, size: [402, 874], cut: false });
     case "focus":
+      if (fs.existsSync(path.join(dir, "sim-nofocus"))) return ok();
       return ok(fs.existsSync(path.join(dir, "sim-secure")) ? { ...field, s: "AXSecureTextField", v: "" } : field);
     case "text": field = { ...field, v: field.v + m.text }; return ok();
     case "rotate": turn = [0, 0, 180, 270, 90][m.to]; json({ ev: "turn", turn }); return ok();
     case "gesture":
       if (fs.existsSync(path.join(dir, "sim-hang"))) return;
       json({ ev: "touch", phase: "down", p: m.steps[0].slice(1) });
+      if (fs.existsSync(path.join(dir, "sim-slow"))) {
+        going = { id: m.id, timer: setTimeout(() => {
+          going = null;
+          ok();
+        }, Number(fs.readFileSync(path.join(dir, "sim-slow"), "utf8"))) };
+        return;
+      }
       json({ ev: "touch", phase: "up", p: m.steps.at(-1).slice(1) });
       return ok();
+    case "cancel": cut(); return ok();
+    case "touch": if (m.phase === "down") cut(); return ok();
     case "settle": return ok({ calm: true, ms: 10 });
     default: ok();
   }

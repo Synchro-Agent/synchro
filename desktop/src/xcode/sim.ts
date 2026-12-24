@@ -10,6 +10,7 @@ import path from "node:path";
 import { parseSims, type SimDevice } from "./dest";
 import { type Body, readBody } from "./body";
 import { Driver, DriverKit, type DriverDeps, type DriverOut, type DriverState, type Node } from "./driver";
+import { type Gate, pass, Taken } from "./hands";
 import { type Live, LiveLost, LiveOff, LiveRefused } from "./live";
 import { reason, type RunOut } from "./run";
 import type { Xcode } from "./service";
@@ -50,7 +51,6 @@ const HARD: Partial<Record<Button, [number, number]>> = { home: [12, 0x40], lock
 const MISSING = new Set(["off", "no_touch", "no_keys", "no_button", "no_rotate", "no_tree", "no_paste", "no_shake",
   "no_answer", "no_picture"]);
 const REFUSED: Record<string, string> = {
-  cancelled: "Người dùng vừa chạm vào máy giữa chừng. Xem lại màn hình rồi làm tiếp.",
   bad_point: "Điểm chạm nằm ngoài màn hình." };
 // Vai trò trợ năng của macOS → loại phần tử của trình điều khiển, để hai đường cho ra cùng một danh sách.
 const ROLE: Record<string, number> = { AXButton: 9, AXPopUpButton: 9, AXMenuButton: 9, AXStaticText: 48, AXHeading: 48,
@@ -60,13 +60,15 @@ type AxNode = { r: string; s: string; l: string; v: string; i: string; on: boole
 type AxTree = { app: string; list: AxNode[]; size: [number, number]; cut: boolean };
 const kind = (n: { r: string; s: string }) => (n.s === "AXSecureTextField" ? 50 : n.s === "AXSearchField" ? 45
   : n.s === "AXSwitch" ? 40 : ROLE[n.r] ?? 0);
+// Dài hơn chừng này thì dán cả đoạn thay vì gõ từng phím.
+const PASTE_FROM = 200;
 const NO_FOCUS = "Chưa có ô nhập nào đang chọn trên máy giả lập. Chạm vào ô cần gõ trước.";
 const SECURE = "Đây là ô mật khẩu: người dùng tự gõ trong khung Xcode.";
 export type Tree = { app?: string; list: Node[]; cut?: boolean };
 /** Chấm chạm của model khi đường sống không tự báo (chạm qua trình điều khiển). */
 export type Tip = { phase: "down" | "move" | "up"; p: number[] };
-const go = (signal?: AbortSignal) => { if (signal?.aborted) throw new Error("Đã dừng."); };
-export type Focus = { kind: "none" | "field" | "secure"; label: string; value: string };
+/** role: vai trò của phần tử đang nhận phím, "" khi không có phần tử nào. */
+export type Focus = { kind: "none" | "field" | "secure"; role: string; label: string; value: string };
 
 /** Cỡ ảnh JPEG từ đầu tệp, không giải mã. */
 export function jpegSize(b: Buffer): Size {
@@ -118,6 +120,9 @@ export class Sims {
 
   constructor(private d: SimsDeps) { this.kit = new DriverKit(d); }
 
+  /** Danh sách đọc gần nhất: đủ để biết một máy là máy nào mà không phải hỏi lại simctl (một phần mười giây). */
+  private known: SimDevice[] = [];
+
   /** Trạng thái của một máy đổi: đang chuẩn bị trình điều khiển, đang quay, vừa xoay. */
   onChange(f: (udid: string) => void) { this.subs.add(f); }
   private emit(udid: string) { for (const f of this.subs) f(udid); }
@@ -141,10 +146,16 @@ export class Sims {
     await this.d.x.need();
     const r = await this.d.x.tool("simctl", ["list", "-j", "devices"], { timeout: 30_000 });
     try {
-      return parseSims(r.out);
+      return this.known = parseSims(r.out);
     } catch (e) {
       throw new Error(`Không đọc được danh sách máy giả lập: ${reason(r) || (e as Error).message}`, { cause: e });
     }
+  }
+  async device(udid: string | undefined): Promise<SimDevice> {
+    const find = (list: SimDevice[]) => list.find((q) => q.udid === udid);
+    const d = find(this.known) ?? find(await this.list());
+    if (!d) throw new Error("Máy giả lập này không còn. Chọn máy khác.");
+    return d;
   }
   choose(chat: string, udid: string) { this.picked.set(chat, udid); }
   chosen(chat: string) { return this.picked.get(chat) ?? null; }
@@ -178,15 +189,17 @@ export class Sims {
       throw new Error("Máy giả lập chưa bật.");
     throw new Error(`${what}: ${reason(r)}`);
   }
-  async boot(udid: string, signal?: AbortSignal) {
-    this.fine(await this.d.x.boot(udid, signal), "Không bật được máy giả lập", signal);
+  async boot(udid: string, signal?: AbortSignal, chat?: string) {
+    this.fine(await this.d.x.boot(udid, signal, chat), "Không bật được máy giả lập", signal);
     this.emit(udid);
   }
-  async shutdown(udid: string) {
+  async shutdown(udid: string, gate?: Gate) {
+    pass(gate);
     this.release(udid);
     await this.stopRec(udid);
     await this.ctl(["shutdown", udid], "Không tắt được máy giả lập", { timeout: 60_000 });
     this.orients.delete(udid);
+    this.d.x.dark(udid);
     this.emit(udid);
   }
 
@@ -198,6 +211,7 @@ export class Sims {
     try {
       return await f(l);
     } catch (e) {
+      if (e instanceof LiveRefused && e.code === "cancelled") throw new Taken(true);
       const off = e instanceof LiveOff || (e instanceof LiveRefused && MISSING.has(e.code))
         || (read && e instanceof LiveLost);
       if (!off && e instanceof LiveRefused)
@@ -322,13 +336,18 @@ export class Sims {
   release(udid: string) { this.drivers.get(udid)?.drop(); }
 
   /** Chạy một thao tác; trình điều khiển không lên được mà máy có idb thì đi đường idb. */
-  private async act(d: SimDevice, op: Parameters<Driver["call"]>[0], idb: string[] | null): Promise<DriverOut> {
+  private async act(d: SimDevice, op: Parameters<Driver["call"]>[0], idb: string[] | null,
+    gate?: Gate): Promise<DriverOut> {
     let r: DriverOut;
     try {
+      // Lần đầu phải dựng trình điều khiển, có khi cả phút: xong rồi mới hỏi còn được làm không.
+      await this.driver(d.udid).ready();
+      pass(gate);
       r = await this.driver(d.udid).call(op);
     } catch (e) {
-      const bin = idb && (await this.d.idb?.());
+      const bin = !(e instanceof Taken) && idb && (await this.d.idb?.());
       if (!bin) throw e;
+      pass(gate);
       console.warn("[sim] dùng idb thay trình điều khiển:", (e as Error).message);
       return this.idb(bin, d.udid, idb);
     }
@@ -354,37 +373,37 @@ export class Sims {
     return { wide: see.w > see.h, native: ps.map((p) => toNative(p, pt, turn)),
       raw: ps.map((p) => toRaw({ x: p.x / see.w, y: p.y / see.h }, turn)) };
   }
-  // signal: tín hiệu dừng của bước do model làm. Bấm Dừng trong lúc còn đang tìm chỗ chạm thì không chạm nữa.
-  async tap(d: SimDevice, p: Point, o: { hold?: number; count?: number; signal?: AbortSignal } = {}) {
+  // gate: có khi bước do model làm. Bấm Dừng hay người dùng chạm vào máy trong lúc còn đang tìm chỗ thì không gửi nữa.
+  async tap(d: SimDevice, p: Point, o: { hold?: number; count?: number; gate?: Gate } = {}) {
     const { wide, native: [n], raw: [q] } = await this.at(d, p);
-    go(o.signal);
     const hold = Math.min(Math.max(o.hold ?? 0, 0), 10);
     const once = [[0, q.x, q.y], [Math.max(60, hold * 1000), q.x, q.y]];
     const done = await this.direct(d.udid, async (l) => {
       for (let i = 0; i < (o.count === 2 ? 2 : 1); i++) {
-        go(o.signal);
+        await l.open(d.udid);
+        pass(o.gate, i > 0);
         await l.ask(d.udid, { op: "gesture", steps: once });
       }
       return true;
     });
     if (done) return;
-    go(o.signal);
     const xy = [n.x, n.y].map((v) => String(Math.round(v)));
-    await this.point(d.udid, !!o.signal, [q], () => this.act(d,
+    await this.point(d.udid, !!o.gate, [q], () => this.act(d,
       { op: "tap", ...p, nx: n.x, ny: n.y, wide, hold, count: o.count === 2 ? 2 : 1 },
-      o.count === 2 ? null : ["tap", ...(hold ? ["--duration", String(hold)] : []), ...xy]));
+      o.count === 2 ? null : ["tap", ...(hold ? ["--duration", String(hold)] : []), ...xy], o.gate));
   }
-  async swipe(d: SimDevice, a: Point, b: Point, ms = 300, signal?: AbortSignal) {
+  async swipe(d: SimDevice, a: Point, b: Point, ms = 300, gate?: Gate) {
     const { wide, native: [n, m], raw: [p, q] } = await this.at(d, a, b);
-    go(signal);
     const secs = Math.min(Math.max(ms, 50), 5000) / 1000;
-    if (await this.direct(d.udid, (l) => l.ask(d.udid, { op: "gesture",
-      steps: [[0, p.x, p.y], [secs * 1000, q.x, q.y]] }))) return;
-    go(signal);
+    if (await this.direct(d.udid, async (l) => {
+      await l.open(d.udid);
+      pass(gate);
+      return l.ask(d.udid, { op: "gesture", steps: [[0, p.x, p.y], [secs * 1000, q.x, q.y]] });
+    })) return;
     const speed = Math.max(50, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / secs));
-    await this.point(d.udid, !!signal, [p, q], () => this.act(d,
+    await this.point(d.udid, !!gate, [p, q], () => this.act(d,
       { op: "swipe", ...a, nx: n.x, ny: n.y, x2: b.x, y2: b.y, nx2: m.x, ny2: m.y, wide, speed },
-      ["swipe", "--duration", String(secs), ...[n.x, n.y, m.x, m.y].map((v) => String(Math.round(v)))]));
+      ["swipe", "--duration", String(secs), ...[n.x, n.y, m.x, m.y].map((v) => String(Math.round(v)))], gate));
   }
   /** App có thể đang ở trước: app Synchro vừa mở, app người dùng cài, rồi vài app hệ thống hay gặp. */
   private async apps(udid: string): Promise<string[]> {
@@ -393,7 +412,7 @@ export class Sims {
   }
   /** secure: chính người dùng gõ trong khung thì được gõ vào ô mật khẩu, model thì không. */
   async type(d: SimDevice, text: string,
-    o: { submit?: boolean; secure?: boolean; erase?: number; signal?: AbortSignal } = {}) {
+    o: { submit?: boolean; secure?: boolean; erase?: number; gate?: Gate } = {}) {
     const all = text + (o.submit ? "\n" : "");
     if (!all && !o.erase) return;
     // Không hỏi được ô nào đang chọn thì không gõ mù: trình điều khiển tự kiểm trước khi gõ.
@@ -407,22 +426,24 @@ export class Sims {
       if (f?.kind === "none") throw new Error(NO_FOCUS);
       if (f?.kind === "secure") throw new Error(SECURE);
     }
-    go(o.signal);
-    if ((o.secure || f)
-      && await this.direct(d.udid, (l) => l.ask(d.udid, { op: "text", text: all, erase: o.erase ?? 0 }))) return;
+    if ((o.secure || f) && await this.direct(d.udid, async (l) => {
+      await l.open(d.udid);
+      pass(o.gate);
+      // Chữ dài thì dán một lần: gõ từng phím mất hàng chục giây, và app tự sửa chữ giữa chừng.
+      return l.ask(d.udid, { op: "text", text: all, erase: o.erase ?? 0, paste: all.length > PASTE_FROM });
+    })) return;
     if (!all) throw new Error("Chưa xóa được chữ trên máy này.");
-    go(o.signal);
     await this.act(d, { op: "type", text: all, apps: await this.apps(d.udid), secure: o.secure === true },
       // idb không cho biết ô đang chọn có phải ô mật khẩu không: chỉ dùng khi chính người dùng gõ.
-      o.secure ? ["text", all] : null);
+      o.secure ? ["text", all] : null, o.gate);
   }
   /** Ô đang nhận phím; null khi không hỏi được máy. */
   async focus(d: SimDevice): Promise<Focus | null> {
     const f = await this.direct(d.udid, (l) => l.ask<AxNode>(d.udid, { op: "focus" }), true);
     if (!f) return null;
     const k = f.r ? kind(f) : 0;
-    return { kind: k === 50 ? "secure" : k === 49 || k === 52 || k === 45 ? "field" : "none", label: f.l ?? "",
-      value: f.v ?? "" };
+    return { kind: k === 50 ? "secure" : k === 49 || k === 52 || k === 45 ? "field" : "none", role: f.r ?? "",
+      label: f.l ?? "", value: f.v ?? "" };
   }
   /** Nút, chữ, ô nhập đang hiện; tọa độ theo điểm của màn hình đang hiện, như trong ảnh. */
   async tree(d: SimDevice): Promise<Tree> {
@@ -450,7 +471,8 @@ export class Sims {
     const l = this.d.live;
     return l && l.bin() ? Promise.resolve("live") : this.d.idb?.() ?? Promise.resolve(null);
   }
-  async button(d: SimDevice, b: Button) {
+  async button(d: SimDevice, b: Button, gate?: Gate) {
+    pass(gate);
     const hard = HARD[b === "switcher" ? "home" : b];
     if (hard) {
       const [page, usage] = hard;
@@ -484,7 +506,9 @@ export class Sims {
   }
 
   // ---- App, liên kết, giao diện
-  async launch(d: SimDevice, o: { app?: string; bundle?: string; args?: string[] }, signal?: AbortSignal) {
+  async launch(d: SimDevice, o: { app?: string; bundle?: string; args?: string[] }, gate?: Gate) {
+    pass(gate);
+    const signal = gate?.signal;
     let id = o.bundle ?? "";
     if (o.app) {
       await this.ctl(["install", d.udid, o.app], "Không cài được app vào máy giả lập", { timeout: 180_000, signal });
@@ -493,6 +517,7 @@ export class Sims {
       id ||= r.out.trim();
     }
     if (!/^[\w.-]{3,200}$/.test(id)) throw new Error("Thiếu mã gói (bundle id) hợp lệ của app.");
+    pass(gate);
     const r = await this.ctl(["launch", "--terminate-running-process", d.udid, id, ...(o.args ?? [])],
       "Không mở được app", { timeout: 60_000, signal });
     this.note(d.udid, id);
@@ -502,7 +527,8 @@ export class Sims {
   note(udid: string, bundle: string) {
     this.opened.set(udid, [bundle, ...(this.opened.get(udid) ?? []).filter((b) => b !== bundle)].slice(0, 10));
   }
-  async openUrl(d: SimDevice, url: string) {
+  async openUrl(d: SimDevice, url: string, gate?: Gate) {
+    pass(gate);
     if (!/^[a-z][a-z0-9+.-]*:\S+$/i.test(url) || /^(?:file|javascript|data):/i.test(url))
       throw new Error("Liên kết không hợp lệ. Ví dụ: https://… hoặc tenapp://…");
     await this.ctl(["openurl", d.udid, url], "Không mở được liên kết");
@@ -512,7 +538,8 @@ export class Sims {
     return { appearance: await get("appearance"), contrast: await get("increase_contrast"),
       text: await get("content_size") };
   }
-  async setLook(udid: string, s: Partial<Look>) {
+  async setLook(udid: string, s: Partial<Look>, gate?: Gate) {
+    pass(gate);
     const set = (k: string, v: string) => this.ctl(["ui", udid, k, v], "Không đổi được giao diện");
     if (s.appearance) await set("appearance", s.appearance);
     if (s.contrast) await set("increase_contrast", s.contrast);
@@ -582,11 +609,8 @@ export class Sims {
 
   /** Dừng hết khi đóng app hay tạm dừng: không để lại đoạn quay dở hay tiến trình thừa. */
   async stopAll(o: { drivers: boolean }) {
-    if (o.drivers) {
-      for (const v of this.drivers.values()) v.end();
-      this.d.live?.stopAll();
-    }
-    await Promise.all([...this.recs.keys()].map((u) => this.stopRec(u)
-      .catch((e: Error) => console.warn("[sim] dừng quay:", e.message))));
+    if (o.drivers) for (const v of this.drivers.values()) v.end();
+    await Promise.all([o.drivers ? this.d.live?.stopAll() : null, ...[...this.recs.keys()].map((u) => this.stopRec(u)
+      .catch((e: Error) => console.warn("[sim] dừng quay:", e.message)))]);
   }
 }

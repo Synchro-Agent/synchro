@@ -102,6 +102,8 @@ export class Xcode {
   private logs = new Set<(project: string, text: string) => void>();
   private seen = new Set<(chat: string) => void>();
   private boots = new Set<(udid: string, at: number) => void>();
+  /** Máy nào do model của đoạn chat nào bật. */
+  private lit = new Map<string, string>();
 
   constructor(private d: XcodeDeps) {
     this.tabs = new XcodeTabs(d);
@@ -126,13 +128,19 @@ export class Xcode {
     return this.checking;
   }
   /** Bật một máy giả lập và chờ tới khi dùng được; mỗi bước của máy được báo ra để khung vẽ thanh tiến độ. */
-  boot(udid: string, signal?: AbortSignal) {
-    return this.tool("simctl", ["bootstatus", udid, "-b"], { timeout: 300_000, signal, onOut: (s) => {
+  async boot(udid: string, signal?: AbortSignal, chat?: string) {
+    const r = await this.tool("simctl", ["bootstatus", udid, "-b"], { timeout: 300_000, signal, onOut: (s) => {
       // Một cụm chữ có thể chứa vài bước liền nhau: lấy bước sau cùng.
       const at = Number([...s.matchAll(/Status=(\d+)/g)].at(-1)?.[1]);
       if (Number.isFinite(at)) for (const f of this.boots) f(udid, Math.min(at, 5));
     } });
+    if (chat && r.code === 0 && !/already booted/i.test(r.out + r.err)) this.lit.set(udid, chat);
+    return r;
   }
+  /** Máy này do model của đoạn chat ấy bật và chưa ai tắt từ lúc đó. */
+  mine(udid: string, chat: string) { return this.lit.get(udid) === chat; }
+  /** Máy đã tắt, dù ai tắt: lần bật sau có thể là của người khác. */
+  dark(udid: string) { this.lit.delete(udid); }
   /** at: 0 vừa bật, 1 chờ màn hình, 2 chuyển dữ liệu, 4 mở màn hình chính, 5 xong. */
   onBoot(f: (udid: string, at: number) => void) { this.boots.add(f); }
   /** Một công cụ của đúng bản Xcode đang dùng (phần máy giả lập và máy thật dùng chung). */
@@ -380,6 +388,13 @@ export class Xcode {
     const common = [...w.args, "-scheme", j.scheme, "-configuration", j.config, "-destination", j.dest.id,
       "-derivedDataPath", dd];
     const verb = [...(ask.clean ? ["clean"] : []), j.action === "test" ? "test" : "build"];
+    // Máy bật song song với lúc dựng: dựng xong là mở app được ngay, và người dùng thấy máy đang lên.
+    const chatOf = j.by === "model" ? chat : undefined;
+    const boot = j.action === "run" && j.dest.kind === "sim"
+      ? this.boot(j.dest.udid!, j.ac.signal, chatOf).catch((e: Error) => {
+        // Lúc mở app còn bật lại một lần nữa và báo lỗi cho người dùng ở đó.
+        console.warn("[xcode] bật máy trước:", e.message);
+      }) : Promise.resolve();
     const only = j.action === "test" ? (ask.only ?? []).map((t) => `-only-testing:${t}`) : [];
     const bin = cli(env, "xcodebuild");
     const cmd = sh([...bin, ...verb, ...common, ...only, "-resultBundlePath", res]);
@@ -396,7 +411,7 @@ export class Xcode {
     }
     if (j.action !== "run") return this.set_(j, { ...got.set, state: "ok" });
     this.set_(j, got.set);
-    await this.launch(env, p, j, common, w.cwd, chat);
+    await this.launch(env, p, j, common, w.cwd, chat, boot);
   }
 
   private hint(j: Live, text: string): Partial<Job> {
@@ -483,7 +498,8 @@ export class Xcode {
       bundle: s.PRODUCT_BUNDLE_IDENTIFIER ?? "",
       exe: path.join(s.TARGET_BUILD_DIR, s.EXECUTABLE_PATH) };
   }
-  private async launch(env: XcodeEnv, p: XcodeProject, j: Live, common: string[], cwd: string, chat: string) {
+  private async launch(env: XcodeEnv, p: XcodeProject, j: Live, common: string[], cwd: string, chat: string,
+    boot: Promise<unknown>) {
     const t = await this.product(p, j, common, cwd);
     if (t.app) j.app = { path: t.app, bundle: t.bundle };
     let line = sh([t.exe]);
@@ -498,7 +514,11 @@ export class Xcode {
     if (j.dest.kind === "sim") {
       const id = j.dest.udid!;
       await step("booting", "simctl", ["bootstatus", id, "-b"], 300_000, "Không bật được máy giả lập",
-        () => this.boot(id, j.ac.signal));
+        async () => {
+          await boot;
+          // Người dùng có thể đã tắt máy trong lúc dựng.
+          return this.boot(id, j.ac.signal, j.by === "model" ? chat : undefined);
+        });
       const put = () => this.tool("simctl", ["install", id, t.app], { timeout: 180_000, signal: j.ac.signal });
       await step("installing", "simctl", ["install", id, t.app], 180_000, "Không cài được app vào máy giả lập",
         () => (j.by === "model" && this.d.asStep ? this.d.asStep(id, chat, j.ac.signal, put) : put()));
@@ -539,7 +559,8 @@ export class Xcode {
     // Mốc cố định, không phải "mấy giây vừa qua": máy bận thì lệnh này mở chậm, tính lùi sẽ lọt mất dòng cần tìm.
     const since = Math.floor(Math.max(from, Date.now() - 60_000) / 1000);
     const r = await this.tool("simctl", ["spawn", udid, "log", "show", "--style", "compact", "--start", `@${since}`,
-      "--predicate", 'process == "launchd_sim" AND eventMessage CONTAINS "exited due to"'], { timeout: 60_000, signal });
+      "--predicate", 'process == "launchd_sim" AND eventMessage CONTAINS "exited due to"'],
+      { timeout: 60_000, signal });
     if (r.code !== 0) console.warn("[xcode] không rõ vì sao app dừng:", reason(r));
     const last = r.out.split("\n").filter((l) => l.includes(`UIKitApplication:${bundle}[`)).at(-1);
     const sig = /exited due to (SIG[A-Z]+)/.exec(last ?? "")?.[1] ?? "";

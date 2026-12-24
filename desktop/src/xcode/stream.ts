@@ -3,7 +3,7 @@
 // câu nói rõ vì sao chậm. Trang chỉ cần biết một dạng khung hình và một bộ lệnh.
 import crypto from "node:crypto";
 import type { SimDevice } from "./dest";
-import { type Hand, Hands } from "./hands";
+import { type Hand, Hands, Taken } from "./hands";
 import { Live, LiveOff, type Viewer } from "./live";
 import { type Button, type Shot, Sims, type Size, shown } from "./sim";
 import { type Frac, jpegPacket, toSeen } from "./wire";
@@ -20,6 +20,7 @@ export type ToSim =
   | { t: "key"; usage: number; down: boolean }
   | { t: "text"; text: string; erase?: number }
   | { t: "button"; page: number; usage: number; down: boolean }
+  | { t: "back" }
   | { t: "retry" };
 /** Tiến trình chính → khung. Khung hình là Uint8Array riêng (wire.ts), không nằm ở đây. */
 export type FromSim =
@@ -33,6 +34,8 @@ const SLOW = "Bản Xcode này chưa cho xem trực tiếp, nên màn hình hi�
 // Ảnh chụp: màn hình đứng yên thì hỏi thưa dần tới nửa giây một lần.
 const REST_MAX = 500;
 const TAP = 0.02;
+// Vừa chạm vào ô chữ: máy đang bận cần tới hơn một giây mới nhận ô ấy.
+const FIELD_MS = 1800;
 const between = (v: unknown, a: number, b: number) => typeof v === "number" && v >= a && v <= b;
 const fracs = (v: unknown, n: number[]): v is number[] =>
   Array.isArray(v) && n.includes(v.length) && v.every((q) => between(q, 0, 1));
@@ -51,6 +54,14 @@ export class Stream {
   /** Cú chạm đang gom lại, khi không gửi được từng điểm. */
   private down: { p: Frac; at: number; last: Frac } | null = null;
   private turn = 0;
+  /** Ngón, phím, nút mà chính khung này đang giữ: đóng khung thì nhả đúng những thứ đó. */
+  private finger: number[] | null = null;
+  private keys = new Set<number>();
+  private pressed = new Map<string, { page: number; usage: number }>();
+  /** Chữ đang vào máy: phím và chạm gõ sau nó phải đợi, nếu không sẽ chen lên trước. */
+  private tail: Promise<unknown> | null = null;
+  /** Đã biết ô đang nhận chữ; chạm hay bấm nút thì phải hỏi lại. */
+  private landed = false;
   private size: Size | null = null;
 
   constructor(private live: Live, private sims: Sims, private hands: Hands, private d: SimDevice,
@@ -110,11 +121,31 @@ export class Stream {
         this.wake?.();
         return;
       case "restart": return this.viewer?.restart();
+      // Trả máy cho model sau khi người dùng đã cầm.
+      case "back": return this.hands.back(this.d.udid);
       case "retry":
         this.live.retry(this.d.udid);
         return this.open();
-      default:
-        this.input(o as ToSim).catch((e: Error) => this.send({ t: "error", text: e.message }));
+      default: return this.line(o as ToSim);
+    }
+  }
+  private line(m: ToSim) {
+    const run = () => this.input(m).catch((e: Error) => {
+      // Người dùng tự ngắt chữ của mình (bấm Dừng, chạm chỗ khác): không phải lỗi để báo.
+      if (!(e instanceof Taken)) this.send({ t: "error", text: e.message });
+    });
+    if (!this.tail && m.t !== "text") return void run();
+    const mine = this.tail = (this.tail ?? Promise.resolve()).then(() => (this.closed ? undefined : run()))
+      .finally(() => { if (this.tail === mine) this.tail = null; });
+  }
+  /** Chờ tới khi có ô nhận chữ. false: chưa có ô nào. Không hỏi được máy thì cứ gõ. */
+  private async field(): Promise<boolean> {
+    if (this.landed || !this.live.info(this.d.udid)?.tree) return true;
+    for (const end = Date.now() + FIELD_MS; ;) {
+      const f = await this.sims.focus(this.d);
+      if (!f || f.role) return this.landed = true;
+      if (Date.now() > end || this.closed) return false;
+      await new Promise((ok) => setTimeout(ok, 80));
     }
   }
 
@@ -128,6 +159,8 @@ export class Stream {
     switch (m.t) {
       case "touch":
         if (!fracs(m.p, [2, 4]) || !["down", "move", "up"].includes(m.phase)) return;
+        this.landed = false;
+        this.finger = m.phase === "up" ? null : m.p;
         if (info?.touch) return this.live.post(id, { op: "touch", phase: m.phase, p: m.p });
         return this.gather(m.phase, { x: m.p[0], y: m.p[1] });
       case "scroll":
@@ -136,6 +169,10 @@ export class Stream {
         return;
       case "key":
         if (!between(m.usage, 1, 0xe7)) return;
+        // Return, Tab có thể chuyển sang ô khác hay đóng ô.
+        if (m.usage === 0x28 || m.usage === 0x2b) this.landed = false;
+        if (m.down) this.keys.add(m.usage);
+        else this.keys.delete(m.usage);
         if (info?.keys) return this.live.post(id, { op: "key", usage: m.usage, down: m.down === true });
         // Trình điều khiển gõ được chữ và Return; phím khác phải có đường sống.
         if (m.down && m.usage === 0x28) return this.sims.type(this.d, "\n", { secure: true });
@@ -143,11 +180,19 @@ export class Stream {
       case "text": {
         const text = typeof m.text === "string" ? m.text.slice(0, 5000) : "";
         const erase = between(m.erase, 0, 200) ? m.erase : 0;
-        if (text || erase) await this.sims.type(this.d, text, { secure: true, erase });
+        if (!text && !erase) return;
+        const ok = await this.field();
+        if (!ok) this.send({ t: "error", text: "Chưa có ô chữ nào đang chọn trên máy." });
+        // Trò chơi và app nghe phím thẳng thì không có ô nào cả: phím thường vẫn gửi, chữ phải dán thì không có chỗ.
+        if (ok || /^[ -~\n]*$/.test(text)) await this.sims.type(this.d, text, { secure: true, erase });
+        this.landed ||= !ok;
         return;
       }
       case "button": {
         if (!between(m.page, 1, 0xffff) || !between(m.usage, 1, 0xffff)) return;
+        this.landed = false;
+        if (m.down) this.pressed.set(`${m.page}:${m.usage}`, { page: m.page, usage: m.usage });
+        else this.pressed.delete(`${m.page}:${m.usage}`);
         if (info) {
           await this.live.ask(id, { op: "button", page: m.page, usage: m.usage, down: m.down === true });
           return;
@@ -224,7 +269,10 @@ export class Stream {
     this.seen?.();
     for (const f of this.offs) f();
     this.viewer?.close();
-    // Khung đóng giữa một cú kéo: nhấc ngón lên.
-    this.live.post(this.d.udid, { op: "cancel" });
+    // Khung đóng giữa một cú kéo: nhấc ngón lên. Thao tác của model (hay của khung khác) vẫn chạy tiếp.
+    const post = (op: Record<string, unknown>) => this.live.post(this.d.udid, op);
+    if (this.finger) post({ op: "touch", phase: "up", p: this.finger });
+    for (const usage of this.keys) post({ op: "key", usage, down: false });
+    for (const b of this.pressed.values()) post({ op: "button", ...b, down: false });
   }
 }

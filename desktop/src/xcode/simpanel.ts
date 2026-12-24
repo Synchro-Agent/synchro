@@ -44,12 +44,13 @@ export function registerSims(h: ShellHooks, core: Core, { x, sims: s, live, hand
   // Tạm dừng, khóa máy: đoạn đang quay phải được đóng lại cho xem được; trình điều khiển giữ nguyên để lần sau nhanh.
   core.pause.onHalt(() => void s.stopAll({ drivers: false }));
 
-  const device = async (p: unknown) => {
-    const udid = text(obj(p).udid, 60);
-    const d = (await s.list()).find((q) => q.udid === udid);
-    if (!d) throw new Error("Máy giả lập này không còn. Chọn máy khác.");
-    return d;
-  };
+  const device = (p: unknown) => s.device(text(obj(p).udid, 60));
+  // Máy tắt (từ đâu cũng vậy): không còn gì để cầm.
+  live.on((e) => {
+    if (e.type !== "state" || (e.state !== "waiting" && e.state !== "off")) return;
+    hands.gone(e.udid);
+    if (e.state === "waiting") x.dark(e.udid);
+  });
   const view = async (p: unknown): Promise<SimView> => {
     const chat = key(p);
     const [list, phones] = await Promise.all([s.list(), x.phones()]);
@@ -98,8 +99,6 @@ export function registerSims(h: ShellHooks, core: Core, { x, sims: s, live, hand
     });
   });
   h.ipc.handle("sim:body", V, async (p): Promise<Body> => s.body(await device(p)));
-  // Trả máy cho model sau khi người dùng đã cầm.
-  h.ipc.handle("sim:back", V, async (p) => hands.back((await device(p)).udid));
   h.ipc.handle("sim:button", V, async (p) => {
     const b = obj(p).button;
     if (typeof b !== "string" || !(BUTTONS as string[]).includes(b)) throw new Error("Không có nút này.");

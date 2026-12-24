@@ -5,7 +5,7 @@ import type { DeskToolDef } from "../../../shared/desktop/protocol";
 import type { LocalTool, PermSpec, ToolCtx, ToolResult } from "../contracts";
 import { newestPhone, type SimDevice } from "./dest";
 import type { Node } from "./driver";
-import type { Hands } from "./hands";
+import type { Again, Gate, Hands } from "./hands";
 import type { Xcode } from "./service";
 import type { Show } from "./show";
 import type { Button, Sims } from "./sim";
@@ -45,6 +45,8 @@ export const outline = (list: Node[]) => list.map((n) => {
     .filter(Boolean).join(" ")} @ ${Math.round(x + w / 2)},${Math.round(y + h / 2)}`;
 }).join("\n");
 
+/** Lỗi có trích chữ đang hiện trên máy: chữ ấy có thể từ mạng, nên lỗi cũng mang dấu nội dung lạ. */
+const quoted = (m: string) => Object.assign(new Error(m), { taint: true });
 /** Phần tử có nhãn này: trùng khớp trước, rồi mới tới chứa chữ. Nhiều phần tử giống nhau thì hỏi lại chứ không đoán. */
 export function byLabel(list: Node[], want: string): Node {
   const k = want.trim().toLowerCase();
@@ -55,25 +57,28 @@ export function byLabel(list: Node[], want: string): Node {
   const press = some.filter((n) => n.t !== 48);
   const hits = press.length ? press : some;
   if (hits.length === 1) return hits[0];
-  if (!hits.length) throw new Error(`Không thấy "${want}" trên màn hình. Đang có:\n${outline(list.slice(0, 40))}`);
-  throw new Error(`Có ${hits.length} chỗ tên "${want}", hãy chạm bằng tọa độ:\n${outline(hits.slice(0, 20))}`);
+  if (!hits.length) throw quoted(`Không thấy "${want}" trên màn hình. Đang có:\n${outline(list.slice(0, 40))}`);
+  throw quoted(`Có ${hits.length} chỗ tên "${want}", hãy chạm bằng tọa độ:\n${outline(hits.slice(0, 20))}`);
 }
 
 const STALE = "CHƯA làm thao tác này: người dùng vừa tự dùng máy rồi trả lại, màn hình có thể đã khác. "
   + "Xem ảnh mới dưới đây rồi quyết định bước tiếp theo.";
+const HALF = "Thao tác này mới làm được một phần thì người dùng chạm vào máy; họ đã trả máy. "
+  + "Xem ảnh mới dưới đây rồi quyết định bước tiếp theo, đừng cho là đã xong.";
 type Input = Record<string, unknown>;
 type Spec = {
   name: string; label: string; description: string; readOnly?: boolean; props: Input; required?: string[];
   title: (i: Input, d: string) => string;
   /** Thao tác lên máy: chờ người dùng trả máy rồi mới làm, và khung hiện câu ngắn này trong lúc làm. */
-  step?: (i: Input) => string;
+  step?: (i: Input) => string | undefined;
   /** Chọn chỗ theo màn hình đã thấy: người dùng vừa dùng máy xong thì xem lại màn hình, không làm theo chỗ cũ. */
   aims?: boolean;
   /** Không cần đưa khung máy lên cho việc này. */
   quiet?: boolean;
   /** Mở liên kết chạy được mã của app khác: hỏi khi đoạn chat vừa đọc nội dung lạ. */
   guard?: boolean;
-  run(i: Input, ctx: ToolCtx, chat: string): Promise<ToolResult>;
+  /** gate: hỏi ngay trước khi gửi lệnh vào máy; người dùng vừa chạm vào thì thôi. */
+  run(i: Input, ctx: ToolCtx, chat: string, gate: Gate): Promise<ToolResult>;
 };
 
 export function simTools(x: Xcode, s: Sims, folders: (chat: string) => boolean, hands: Hands,
@@ -113,22 +118,23 @@ export function simTools(x: Xcode, s: Sims, folders: (chat: string) => boolean, 
             ...phones.map((p) => `- ${p.name} · ${p.model} · iOS ${p.os} · ${p.ready ? "sẵn sàng" : p.todo}`)] : []),
         ].join("\n") };
       } },
-    { name: "sim_boot", quiet: true, label: "Bật máy giả lập", props: { device: DEVICE,
+    { name: "sim_boot", quiet: true, step: (i) => (i.off === true ? "Tắt máy" : undefined),
+      label: "Bật máy giả lập", props: { device: DEVICE,
       off: { type: "boolean", description: "true: tắt máy này" } },
       description: "Bật (hoặc tắt) một máy giả lập. Không cần mở cửa sổ nào. xcode_run đã tự bật máy.",
       title: (i, d) => `${i.off === true ? "Tắt" : "Bật"} máy giả lập ${d}?`,
-      run: async (i, ctx, chat) => {
+      run: async (i, ctx, chat, gate) => {
         const list = await s.list();
         const d = str(i.device) || i.off === true ? await s.pick(chat, str(i.device))
           : list.find((q) => q.booted) ?? newestPhone(list) ?? list.at(-1);
         if (!d) throw new Error("Chưa có máy giả lập nào. Mở Xcode → Settings → Components để tải iOS.");
         if (i.off === true) {
-          await s.shutdown(d.udid);
+          await s.shutdown(d.udid, gate);
           return { content: `Đã tắt ${name(d)}.` };
         }
         ctx.progress(`Đang bật ${d.name}`);
         show.step(chat, ctx.env.turn, d.udid);
-        await s.boot(d.udid, ctx.signal);
+        await s.boot(d.udid, ctx.signal, chat);
         s.choose(chat, d.udid);
         return look(d, `${name(d)} đã bật.`);
       } },
@@ -139,10 +145,10 @@ export function simTools(x: Xcode, s: Sims, folders: (chat: string) => boolean, 
         bundle_id: { type: "string", description: "Mã gói của app đã cài, ví dụ com.apple.mobilesafari" } },
       description: "Mở lại (hoặc cài rồi mở) một app trên máy giả lập. App của dự án thì dùng xcode_run.",
       title: (i, d) => `Mở ${str(i.bundle_id) ?? str(i.app) ?? "app"} trên ${d}?`,
-      run: async (i, ctx, chat) => {
+      run: async (i, ctx, chat, gate) => {
         const d = await s.pick(chat, str(i.device));
         const app = str(i.app, 4096);
-        const r = await s.launch(d, { app: app && await ctx.resolve(app, "ro"), bundle: str(i.bundle_id) }, ctx.signal);
+        const r = await s.launch(d, { app: app && await ctx.resolve(app, "ro"), bundle: str(i.bundle_id) }, gate);
         return after(d, i, `Đã mở ${r.bundle}${r.pid ? ` (pid ${r.pid})` : ""}.`);
       } },
     { name: "sim_screenshot", label: "Xem màn hình máy giả lập", readOnly: true,
@@ -153,6 +159,7 @@ export function simTools(x: Xcode, s: Sims, folders: (chat: string) => boolean, 
       title: (_i, d) => `Xem màn hình ${d}`,
       run: async (i, ctx, chat) => {
         const d = await s.pick(chat, str(i.device));
+        hands.saw(d.udid);
         const t = i.elements === true ? await seen(d, ctx.signal) : null;
         const r = await look(d, `${name(d)}.`);
         if (!t) return r;
@@ -170,14 +177,14 @@ export function simTools(x: Xcode, s: Sims, folders: (chat: string) => boolean, 
       description: "Chạm vào một phần tử theo nhãn (nên dùng), hoặc vào một điểm, chờ màn hình đứng yên rồi trả ảnh. "
         + "Người dùng thấy chấm chạm và có thể giành máy: khi đó công cụ chờ họ trả máy rồi trả ảnh mới.",
       title: (i, d) => (str(i.label) ? `Chạm "${str(i.label, 80)}" trên ${d}?` : `Chạm vào màn hình ${d}?`),
-      run: async (i, ctx, chat) => {
+      run: async (i, ctx, chat, gate) => {
         const d = await s.pick(chat, str(i.device));
         const want = str(i.label, 200);
         const n = want ? byLabel((await seen(d, ctx.signal)).list, want) : null;
         const p = n ? { x: Math.round(n.f[0] + n.f[2] / 2), y: Math.round(n.f[1] + n.f[3] / 2) }
           : { x: num(i.x, "tọa độ x (hoặc label)"), y: num(i.y, "tọa độ y") };
         await s.tap(d, p, { hold: i.hold_ms === undefined ? 0 : num(i.hold_ms, "hold_ms") / 1000,
-          count: i.double === true ? 2 : 1, signal: ctx.signal });
+          count: i.double === true ? 2 : 1, gate });
         return after(d, i, `Đã chạm ${want ? `"${want}" ở ` : ""}(${p.x}, ${p.y}).`);
       } },
     { name: "sim_swipe", aims: true, step: () => "Vuốt",
@@ -186,10 +193,10 @@ export function simTools(x: Xcode, s: Sims, folders: (chat: string) => boolean, 
         ms: { type: "number", description: "Thời gian vuốt (mặc định 300)" } },
       description: "Vuốt hay kéo từ điểm này tới điểm kia: cuộn danh sách, lật trang, kéo thanh trượt.",
       title: (_i, d) => `Vuốt màn hình ${d}?`,
-      run: async (i, ctx, chat) => {
+      run: async (i, _c, chat, gate) => {
         const d = await s.pick(chat, str(i.device));
         await s.swipe(d, { x: num(i.x1, "x1"), y: num(i.y1, "y1") }, { x: num(i.x2, "x2"), y: num(i.y2, "y2") },
-          i.ms === undefined ? 300 : num(i.ms, "ms"), ctx.signal);
+          i.ms === undefined ? 300 : num(i.ms, "ms"), gate);
         return after(d, i, "Đã vuốt.");
       } },
     { name: "sim_type", aims: true, step: (i) => (str(i.text) ? `Gõ "${brief(str(i.text)!)}"` : "Gõ chữ"),
@@ -198,11 +205,11 @@ export function simTools(x: Xcode, s: Sims, folders: (chat: string) => boolean, 
         submit: { type: "boolean", description: "true: bấm Return sau khi gõ" } },
       description: "Gõ chữ vào ô đang chọn trên máy giả lập (chạm vào ô trước). Không gõ được vào ô mật khẩu.",
       title: (_i, d) => `Gõ chữ vào ${d}?`,
-      run: async (i, ctx, chat) => {
+      run: async (i, _c, chat, gate) => {
         const d = await s.pick(chat, str(i.device));
         const text = typeof i.text === "string" ? i.text.slice(0, 5000) : "";
         if (!text && i.submit !== true) throw new Error("Thiếu chữ cần gõ.");
-        await s.type(d, text, { submit: i.submit === true, signal: ctx.signal });
+        await s.type(d, text, { submit: i.submit === true, gate });
         await s.settle(d);
         // Đọc lại ô vừa gõ: app có thể tự sửa chữ, cắt bớt hoặc bỏ qua.
         const now = await s.focus(d);
@@ -216,11 +223,11 @@ export function simTools(x: Xcode, s: Sims, folders: (chat: string) => boolean, 
         button: { type: "string", enum: BUTTONS } },
       description: "Về màn hình chính, khóa máy, xoay, âm lượng, nút tác vụ, xem các app đang mở, lắc máy.",
       title: (_i, d) => `Bấm nút trên ${d}?`,
-      run: async (i, _c, chat) => {
+      run: async (i, _c, chat, gate) => {
         const b = String(i.button);
         if (!(BUTTONS as string[]).includes(b)) throw new Error("Không có nút này.");
         const d = await s.pick(chat, str(i.device));
-        await s.button(d, b as Button);
+        await s.button(d, b as Button, gate);
         return after(d, i, "Đã bấm.");
       } },
     { name: "sim_openurl", step: () => "Mở liên kết",
@@ -229,9 +236,9 @@ export function simTools(x: Xcode, s: Sims, folders: (chat: string) => boolean, 
         url: { type: "string", description: "https://… hoặc deep link tenapp://…" } },
       description: "Mở một địa chỉ web hay deep link trên máy giả lập, để thử liên kết sâu của app.",
       title: (i, d) => `Mở ${str(i.url, 200) ?? ""} trên ${d}?`,
-      run: async (i, _c, chat) => {
+      run: async (i, _c, chat, gate) => {
         const d = await s.pick(chat, str(i.device));
-        await s.openUrl(d, str(i.url, 4096) ?? "");
+        await s.openUrl(d, str(i.url, 4096) ?? "", gate);
         return after(d, i, "Đã mở liên kết.");
       } },
     { name: "sim_appearance", step: () => "Đổi giao diện",
@@ -241,7 +248,7 @@ export function simTools(x: Xcode, s: Sims, folders: (chat: string) => boolean, 
         text_size: { type: "string", enum: SIZES, description: "Cỡ chữ của hệ thống" } },
       description: "Đổi sáng/tối, độ tương phản, cỡ chữ của máy giả lập, để kiểm app ở từng giao diện.",
       title: (_i, d) => `Đổi giao diện của ${d}?`,
-      run: async (i, _c, chat) => {
+      run: async (i, _c, chat, gate) => {
         const a = str(i.appearance);
         const size = str(i.text_size);
         if (a && !(a in LOOKS)) throw new Error("appearance chỉ nhận light hoặc dark.");
@@ -249,7 +256,7 @@ export function simTools(x: Xcode, s: Sims, folders: (chat: string) => boolean, 
         if (!a && !size && typeof i.contrast !== "boolean") throw new Error("Chưa nói đổi gì.");
         const d = await s.pick(chat, str(i.device));
         await s.setLook(d.udid, { appearance: a, text: size,
-          ...(typeof i.contrast === "boolean" ? { contrast: i.contrast ? "enabled" : "disabled" } : {}) });
+          ...(typeof i.contrast === "boolean" ? { contrast: i.contrast ? "enabled" : "disabled" } : {}) }, gate);
         return after(d, i, "Đã đổi giao diện.");
       } },
     { name: "sim_record", label: "Quay màn hình máy giả lập", required: ["action"],
@@ -295,31 +302,37 @@ export function simTools(x: Xcode, s: Sims, folders: (chat: string) => boolean, 
       available: (conv) => x.ready() && !!conv && folders(conv) && x.maybe(conv),
       classify: async (i, ctx): Promise<PermSpec[]> => {
         const chat = chatOf(ctx);
-        const free = q.name === "sim_devices" || (q.name === "sim_boot" && !str(i.device));
+        const free = q.name === "sim_devices" || (q.name === "sim_boot" && !str(i.device) && i.off !== true);
         const d = free ? null : await s.pick(chat, str(i.device));
         const label = d ? name(d) : "";
-        const key = `sim:${d?.udid ?? "list"}`;
+        // Tắt máy do người dùng (hay đoạn chat khác) đang dùng là mất việc đang dở trên đó: luôn hỏi, quyền đã cho với
+        // máy này không tính. Máy do chính đoạn chat này bật thì dọn được.
+        const off = q.name === "sim_boot" && i.off === true && !!d && !x.mine(d.udid, chat);
+        const key = `${off ? "simoff" : "sim"}:${d?.udid ?? "list"}`;
         return [{ cls: q.name === "sim_devices" ? "exec-read" : "simulator",
           target: { kind: d ? "app" : "none", id: key, label: label || "Máy giả lập" }, key,
           title: q.title(i, label).replace(/ {2,}/g, " ").replace(/ \?/, "?"), detail: str(i.text, 300) ?? "",
-          session: true, always: true, ...(q.guard ? { guard: true } : {}) }];
+          session: !off, always: !off, ...(off ? { irreversible: true } : {}), ...(q.guard ? { guard: true } : {}) }];
       },
       run: async (i, ctx) => {
         const chat = chatOf(ctx);
-        if (q.quiet) return q.run(i, ctx, chat);
+        const doing = q.step?.(i);
+        const gate: Gate = { signal: ctx.signal, free: () => true };
+        if (q.quiet && !doing) return q.run(i, ctx, chat, gate);
         const d = await s.pick(chat, str(i.device));
-        show.step(chat, ctx.env.turn, d.udid);
-        if (!q.step) return q.run(i, ctx, chat);
-        return hands.step(d.udid, chat, q.step(i), {
+        if (!q.quiet) show.step(chat, ctx.env.turn, d.udid);
+        if (!doing) return q.run(i, ctx, chat, gate);
+        return hands.step(d.udid, chat, doing, {
           signal: ctx.signal,
           onWait: () => ctx.progress("Người dùng đang cầm máy giả lập. Chờ được trả máy…"),
-        }, async (waited) => {
-          if (waited && q.aims) return look(d, STALE);
+        }, async (again: Again, mine) => {
+          if (again === "cut") return look(d, HALF);
+          if (again && q.aims) return look(d, STALE);
           // Chỉ nhấc ngón tay của chính bước này; lúc còn đang chờ thì ngón trên máy là của người dùng.
           const stop = () => s.cancel(d.udid);
           ctx.signal.addEventListener("abort", stop);
           try {
-            return await q.run(i, ctx, chat);
+            return await q.run(i, ctx, chat, mine);
           } finally {
             ctx.signal.removeEventListener("abort", stop);
           }

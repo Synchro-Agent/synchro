@@ -47,7 +47,7 @@ export function makeXcode(core: Core, dataDir: string, scripts: string): SimPart
     cache: CACHE,
     halt: () => core.pause.signal(),
     releaseSim: (udid) => sims.release(udid),
-    asStep: (udid, chat, signal, f) => hands.step(udid, chat, "Cài app", { signal, onWait: () => {} }, f),
+    asStep: (udid, chat, signal, f) => hands.step(udid, chat, "Cài app", { signal, onWait: () => {} }, () => f()),
   });
   const hands = new Hands();
   const live = new Live({ bin: simBin(), xcode: () => x.now() });

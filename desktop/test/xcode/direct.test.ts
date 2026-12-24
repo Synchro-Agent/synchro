@@ -66,7 +66,7 @@ async function rig(sim: string, o: { idleMs?: number; opMs?: number } = {}) {
     await s.stopAll({ drivers: true });
     await t.close();
   };
-  return { t, f, s, d, live, hands, call, watch, pids, close };
+  return { t, f, x, s, d, live, hands, call, watch, pids, close };
 }
 const alive = (pid: number) => {
   try {
@@ -148,9 +148,106 @@ test("chạm, cuộn, phím, chữ, nút của người dùng tới thẳng máy
   assert.deepEqual(ops().map((o) => o.op).sort(), [...want].sort());
   assert.deepEqual(ops().filter((o) => o.op === "touch").map((o) => o.phase), ["down", "move", "up"]);
   assert.equal(ops().find((o) => o.op === "text")!.text, "xin chào ươ");
-  // Khung đóng giữa một cú kéo: ngón được nhấc.
+  // Khung đóng giữa một cú kéo: chỉ thứ khung này đang giữ được nhả, không hủy việc của ai khác.
+  a.st.hear({ t: "touch", phase: "down", p: [0.3, 0.3] });
   a.st.close();
-  await until(() => r.f.ops().some((o) => o.op === "cancel"), "nhấc ngón");
+  await until(() => ops().at(-1)?.phase === "up" || ops().at(-2)?.phase === "up"
+    || ops().at(-3)?.phase === "up", "nhấc ngón");
+  await until(() => ops().filter((o) => o.op === "key" && !o.down).length === 2
+    || ops().some((o) => o.op === "button" && !o.down), "nhả nút");
+  assert.ok(!r.f.ops().some((o) => o.op === "cancel"));
+  await r.close();
+});
+
+test("chưa có ô chữ nào: chữ có dấu không bị nuốt lặng lẽ, phím sau chữ không chen lên trước", async () => {
+  const r = await rig("ready");
+  const a = r.watch();
+  await until(() => a.mode()?.mode === "live", "đường sống");
+  const sent = () => r.f.ops().filter((o) => ["text", "key"].includes(o.op as string));
+  r.f.set("sim-nofocus", "");
+  a.st.hear({ t: "text", text: "chào" });
+  await until(() => a.said.some((m) => m.t === "error" && /Chưa có ô chữ nào/.test(m.text)), "nói rõ");
+  assert.equal(sent().length, 0);
+  // Ô hiện ra muộn sau cú chạm: chữ chờ ô, và Return theo sau chữ.
+  a.st.hear({ t: "touch", phase: "down", p: [0.5, 0.5] });
+  a.st.hear({ t: "touch", phase: "up", p: [0.5, 0.5] });
+  a.st.hear({ t: "text", text: "xin chào" });
+  a.st.hear({ t: "key", usage: 0x28, down: true });
+  await new Promise((ok) => setTimeout(ok, 200));
+  assert.equal(sent().length, 0, "còn đang chờ ô");
+  fs.rmSync(path.join(r.f.state, "sim-nofocus"));
+  await until(() => sent().length === 2, "chữ rồi Return");
+  assert.deepEqual(sent().map((o) => o.op), ["text", "key"]);
+  a.st.close();
+  await r.close();
+});
+
+test("người dùng chạm lúc model còn đang tìm nút hay đang làm dở: model không chạm đè lên", async () => {
+  const r = await rig("ready");
+  const a = r.watch();
+  await until(() => a.mode()?.mode === "live", "đường sống");
+  const did = () => r.f.ops().filter((o) => o.op === "gesture").length;
+  // Đang đọc cây giao diện để tìm nút: người dùng chạm vào thì cú chạm của model không được gửi.
+  r.f.set("sim-lag", "");
+  const one = r.call("sim_tap", { label: "Tăng" });
+  await until(() => r.f.ops().some((o) => o.op === "tree"), "đang tìm nút");
+  a.st.hear({ t: "touch", phase: "down", p: [0.5, 0.5] });
+  a.st.hear({ t: "touch", phase: "up", p: [0.5, 0.5] });
+  await until(() => r.hands.view(ID).waiting, "model nhường máy");
+  assert.equal(did(), 0);
+  fs.rmSync(path.join(r.f.state, "sim-lag"));
+  a.st.hear({ t: "back" });
+  assert.ok((await one).ok);
+  // Đang vuốt dở: thao tác bị cắt, model được báo là mới làm một phần.
+  r.f.set("sim-slow", "4000");
+  const n = did();
+  const two = r.call("sim_swipe", { x1: 200, y1: 700, x2: 200, y2: 200 });
+  await until(() => did() > n, "model đang vuốt");
+  a.st.hear({ t: "touch", phase: "down", p: [0.5, 0.5] });
+  await until(() => r.hands.view(ID).waiting, "nhường máy giữa chừng");
+  a.st.hear({ t: "touch", phase: "up", p: [0.5, 0.5] });
+  a.st.hear({ t: "back" });
+  const cut = await two;
+  assert.ok(cut.ok && /một phần|giữa chừng|dở/.test(cut.content), JSON.stringify(cut).slice(0, 300));
+  assert.equal(did(), n + 1, "không vuốt lại lần nữa");
+  // Đóng khung lúc model đang làm: việc của model chạy tới cùng.
+  r.f.set("sim-slow", "300");
+  const three = r.call("sim_tap", { x: 9, y: 9 });
+  await until(() => did() > n + 1, "model đang chạm");
+  a.st.close();
+  assert.ok((await three).ok);
+  assert.ok(!r.f.ops().some((o) => o.op === "cancel"));
+  await r.close();
+});
+
+test("lời báo lỗi trích chữ trên màn hình: đoạn chat bị đánh dấu có nội dung lạ", async () => {
+  const r = await rig("ready");
+  await r.call("sim_boot");
+  const bad = await r.call("sim_tap", { label: "không có" });
+  assert.ok(bad.ok && bad.isError && bad.taint, JSON.stringify(bad).slice(0, 200));
+  await r.close();
+});
+
+test("tắt máy: máy đang bật sẵn thì hỏi lại dù đã cho dùng, máy do chính đoạn chat bật thì dọn được", async () => {
+  const r = await rig("ready");
+  const boot = simTools(r.x, r.s, () => true, r.hands, HIDDEN).find((q) => q.def.name === "sim_boot")!;
+  const ask = async () => (await boot.classify({ off: true },
+    { env: env({ tool: "sim_boot", conv: CHAT, input: {} }), signal: new AbortController().signal } as never))[0];
+  const q = await ask();
+  assert.deepEqual([q.irreversible, q.session, q.always], [true, false, false]);
+  await r.s.shutdown(ID);
+  await r.s.boot(ID, new AbortController().signal, CHAT);
+  assert.equal((await ask()).irreversible, undefined);
+  await r.close();
+});
+
+test("đóng app: chờ tới khi helper đứng im thật sự tắt", async () => {
+  const r = await rig("ready");
+  await r.live.open(ID);
+  const [pid] = r.pids();
+  process.kill(pid, "SIGSTOP");
+  await r.live.stopAll();
+  assert.ok(!alive(pid), "tiến trình đứng im bị tắt trước khi app thoát");
   await r.close();
 });
 
@@ -208,7 +305,7 @@ test("đổi Xcode: mở lại helper theo bản mới", async () => {
   await two.open(ID);
   assert.equal(r.pids().length, n + 1);
   await until(() => !alive(r.pids()[n - 1]), "helper của bản cũ");
-  two.stopAll();
+  await two.stopAll();
   await r.close();
 });
 
@@ -302,6 +399,13 @@ test("quyền cầm máy: chỉ giành khi model đang làm, cầm rồi bỏ đ
   now += 100_000;
   h.touch("u");
   assert.equal(h.view("u").held, false, "model đã xong từ lâu");
+  // Không ai làm gì nữa: khung tự về lúc bình thường, không đòi trả máy mãi.
+  const q = new Hands(Date.now, 60);
+  await q.step("u", CHAT, "Chạm", o, async () => 1);
+  assert.equal(q.view("u").busy, true, "giữa hai bước vẫn nói model đang dùng");
+  q.touch("u");
+  assert.equal(q.view("u").held, true);
+  await until(() => !q.view("u").held && !q.view("u").busy, "tự nhả");
   now += 10_000;
   await assert.rejects(h.step("u", CHAT, "Chạm", o, async () => { throw new Error("hỏng"); }), /hỏng/);
   assert.equal(seen.at(-1)!.step!.state, "error");
@@ -336,12 +440,12 @@ test("người dùng vừa chạm hay đang đóng khung: model chờ, và khôn
   const o = { signal: new AbortController().signal, onWait: () => {} };
   h.touch("u");
   now += 1000;
-  let was: boolean | null = null;
+  let was = "";
   const a = h.step("u", CHAT, "Chạm", o, async (waited) => { was = waited; });
   await until(() => h.view("u").waiting, "chờ người đang dùng dở");
   seen = false;
   await a;
-  assert.equal(was, true, "biết là đã phải chờ");
+  assert.equal(was, "waited", "biết là đã phải chờ");
   assert.equal(h.view("u").held, false);
   seen = true;
   h.touch("u");
