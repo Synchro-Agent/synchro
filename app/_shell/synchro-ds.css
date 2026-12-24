@@ -349,7 +349,7 @@ html body .sidebar :is(.nav-item,.chat-item).active{box-shadow:none}
 .sidebar .nav-l{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Mới: dấu + luôn trong vòng tròn mực 20px, ở trang chủ (hàng đang chọn) lẫn mọi trang khác: một hình duy nhất cho
    việc mở đoạn chat mới. Phím tắt hiện dần khi rê chuột. */
-html body .sidebar .nav-item .plus{flex:none;width:20px;height:20px;margin:0 -1px;border-radius:50%;display:grid;
+html body .sidebar .nav-item .plus{flex:none;width:20px;height:20px;margin:0;border-radius:50%;display:grid;
   place-items:center;background:var(--ds-inv);color:var(--ds-inv-fg)}
 .sidebar .sc-hint{margin-left:auto;font-size:var(--fs-1);font-weight:var(--fw-ui);color:var(--text-3);opacity:0;
   transition:opacity var(--ds-fast) var(--ds-ease)}

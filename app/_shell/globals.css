@@ -3200,6 +3200,8 @@ button.tk-pill:hover{color:var(--text)}
 .wl-pi.completed span:last-child{color:var(--text-3)}
 .wl-status{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:var(--fs-label);color:var(--text-3)}
 .wl-st-t{color:var(--text-2);animation:rise .25s var(--ease) backwards}
+/* Màn hẹp, tên việc dài hai dòng: thời gian đứng nguyên một dòng, không gãy giữa số và "s". */
+.main .wl-st-m{flex:none;white-space:nowrap}
 .wl-queue{display:flex;flex-direction:column;gap:4px;margin:0 auto 6px;width:min(var(--thread-w,768px),calc(100% - 48px))}
 .wl-q{display:flex;align-items:center;gap:8px;font-size:var(--fs-label);padding:6px 10px;border-radius:var(--r-pill);background:var(--hover);color:var(--text-2)}
 .wl-q-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
