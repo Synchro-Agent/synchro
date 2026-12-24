@@ -14,6 +14,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { START_LOOK } from "../../server/prismlook.mjs";
 import { launch, openChrome, sleep, waitHttp, writeHostPortFile } from "../prism-ref/lib.mjs";
 import { PRISM_READY, settlePrism } from "../prism-ref/states.mjs";
 import { CHECKS } from "./checks.mjs";
@@ -112,7 +113,8 @@ async function tabOf(chrome, url, ready, cookie, { settle = true, preScript = ""
   await t.navigate(url, ready, 180000);
   await t.P("Page.bringToFront");
   if (!settle) return t;
-  if (!(await t.until(PRISM_READY, 90000))) throw new Error("Prism không gắn vào " + url);
+  // Máy quá tải thì cả bản gốc cũng gắn chậm hơn một phút rưỡi.
+  if (!(await t.until(PRISM_READY, 300000))) throw new Error("Prism không gắn vào " + url);
   await settlePrism(t);
   // Đợi daemon giao xong các kênh sau Ch1 (theo bậc, lô): tập thẻ <style> của kênh đứng yên 5 giây, khi tab ở trước.
   let last = "", since = Date.now();
@@ -134,7 +136,8 @@ try {
   cpSync(TREE, COPY, { recursive: true,
     filter: (src) => !/^[/\\](\.bundle-cache(\.json)?|config\.json|daemon\.log)$/.test(src.slice(TREE.length)) });
   const { createFreshInstallConfig } = createRequire(path.join(COPY, "cdp.js"))("./src/config/schema.cjs");
-  writeFileSync(path.join(COPY, "config.json"), JSON.stringify(createFreshInstallConfig(), null, 2) + "\n");
+  // Cùng các hiệu ứng mở sẵn như tài khoản mới của Levitate, để hai bên so cùng một cấu hình.
+  writeFileSync(path.join(COPY, "config.json"), JSON.stringify(createFreshInstallConfig(START_LOOK), null, 2) + "\n");
   if (!existsSync(path.join(UP, ".antigravity/host-mirror/native.css"))) {
     throw new Error("thiếu host mirror: chạy node tests/prism-ref/host-mirror.mjs trước");
   }

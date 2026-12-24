@@ -179,6 +179,19 @@ async function migrateLegacy(tab: string, doc: string) {
 export type HostAsk = { op: "reveal"; path: string } | { op: "download"; path: string; url: string }
   | { op: "na"; what: "wallpaper" | "chat" };
 
+let scripts: ShadowRoot | null = null;
+/** Chỗ chạy biểu thức của daemon. Bản gốc chạy chúng qua CDP nên DOM của trang không đổi; Prism theo dõi con của head và
+ *  xếp lại thẻ số đo mỗi lần head đổi (cả lúc thẻ còn đang trượt, thành ra thẻ trôi ngang). Thẻ script nằm trong một
+ *  shadow root thì vẫn chạy, còn các bộ theo dõi của trang không thấy. */
+function scriptRoot() {
+  if (scripts?.host.isConnected) return scripts;
+  const host = document.createElement("div");
+  host.hidden = true;
+  document.documentElement.appendChild(host);
+  scripts = host.attachShadow({ mode: "open" });
+  return scripts;
+}
+
 /** Bật đường truyền cho tab /code này (gọi một lần; gọi lại không làm gì). onRefused: máy chủ từ chối mở, kèm lý do;
  *  chuỗi rỗng khi đã nối được. */
 export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a: HostAsk) => void) {
@@ -279,7 +292,7 @@ export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a:
         s.remove();
         void post({ k: "ret", id, s: "err", e: "Không tải được biểu thức từ máy chủ" }).catch(logPost);
       };
-      document.head.appendChild(s);
+      scriptRoot().appendChild(s);
     });
     // Trình duyệt tự nối lại; máy chủ nhận ra tài liệu này qua doc và báo daemon một ngữ cảnh mới như khi nối lại.
     es.onerror = () => {

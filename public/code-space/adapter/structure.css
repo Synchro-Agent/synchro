@@ -369,17 +369,27 @@ html:is([data-ag-cs-theme="light"],[data-theme="light"]:not([data-ag-cs-theme]))
 .cs-foot-l .cs-chip{min-width:0;overflow:hidden}
 .cs-foot-l .cs-chip>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cs-foot-l .cs-chip>svg{flex:none}
+.cs-foot-l [data-testid="cs-plus-button"]{flex:none}
 .cs-foot-r{display:flex;align-items:center;gap:6px;flex:none}
 /* Prism thêm nút Khôi phục và dòng trạng thái vào cuối thanh này sau khi viết lại câu nhắn. Các nút phụ của chủ nhà
    (vòng ngữ cảnh, mức dùng, ⋮) nhường chỗ trong lúc đó để nút + và tên model không bị đẩy ra khỏi ô soạn. Màn hẹp thì
    hai vòng nhường ngay khi có nút Cải thiện, và chế độ, quyền nhường khi có nút Khôi phục. */
 .agy-composer-footer:has([data-testid="prism-prompt-enhancer-restore"]:not([hidden])) .cs-foot-r>
   :has(>:is([data-testid="cs-ctx-button"],[data-testid="cs-usage-button"],[data-testid="cs-more-button"])){display:none}
+/* Nút Cải thiện đứng cùng cụm số đo: hai vòng lặp lại số của cụm đó nên nhường chỗ, nút quyền còn biểu tượng. Lúc có
+   thêm nút Khôi phục và dòng trạng thái thì chế độ và quyền nhường nốt. */
+.agy-composer-footer:has(>#ag-prism-pulse-bar):has([data-testid="prism-prompt-enhancer-btn"]) .cs-foot-r>
+  :has(>:is([data-testid="cs-ctx-button"],[data-testid="cs-usage-button"])){display:none}
+.agy-composer-footer:has(>#ag-prism-pulse-bar):has([data-testid="prism-prompt-enhancer-btn"]) .cs-foot-r
+  .cs-chip>:is(.cs-chip-t,.cs-chip-t+svg){display:none}
+.agy-composer-footer:has(>#ag-prism-pulse-bar):has([data-testid="prism-prompt-enhancer-restore"]:not([hidden]))
+  .cs-foot-r>:has(.cs-chip){display:none}
 @media (max-width:600px){
   .agy-composer-footer:has([data-testid="prism-prompt-enhancer-btn"]) .cs-foot-r>
     :has([data-testid="cs-ctx-button"],[data-testid="cs-usage-button"]),
   .agy-composer-footer:has([data-testid="prism-prompt-enhancer-restore"]:not([hidden])) .cs-foot-r>
     :not(.cs-send){display:none}
+  .agy-composer-footer:has([data-testid="prism-prompt-enhancer-restore"]:not([hidden])){column-gap:2px!important}
 }
 .cs-menu{width:340px;max-height:min(460px,70vh);overflow-y:auto;padding:6px;border-radius:14px;
   background:var(--card);border:1px solid var(--border);box-shadow:0 18px 48px -12px #0008;font-size:13.5px}
@@ -460,15 +470,18 @@ html:is([data-ag-cs-theme="light"],[data-theme="light"]:not([data-ag-cs-theme]))
    đáy nên thông báo nằm ngay dưới thanh đầu. */
 .cs-toast{position:fixed;right:18px;bottom:132px;z-index:130;max-width:min(360px,90vw);padding:10px 14px;
   border-radius:12px;background:var(--card);border:1px solid var(--card-border,var(--border));
-  color:var(--foreground);font-size:12px;line-height:18px;box-shadow:0 12px 32px -8px #0008}
+  color:var(--foreground);font-family:var(--font-sans);font-size:12px;line-height:18px;
+  box-shadow:0 12px 32px -8px #0008}
 @media (max-width:1100px){
   .cs-toast{right:auto;bottom:auto;left:50%;top:64px;translate:-50% 0;width:max-content}
 }
 /* App máy tính có thêm thanh thư mục trên đầu khung: thông báo đứng dưới cả hai thanh. */
-@media (max-width:1100px){ .cs-root:has(>.cdk-bar) .cs-toast{top:136px} }
+@media (max-width:1100px){ body:has(.cs-root>.cdk-bar) .cs-toast{top:136px} }
 /* Prism Dock (420px bên phải, lớp 9992) đang mở: thông báo đứng cạnh Dock; màn hẹp Dock phủ kín thì nằm trên Dock. */
-html[data-ag-dock-open="1"] .cs-toast{z-index:9993}
-@media (min-width:1101px){ html[data-ag-dock-open="1"] .cs-toast{right:438px} }
+body:has([data-testid="ag-prism-dock-host"][data-dock-open="1"]) .cs-toast{z-index:9993}
+@media (min-width:1101px){
+  body:has([data-testid="ag-prism-dock-host"][data-dock-open="1"]) .cs-toast{right:438px}
+}
 
 /* Màn hẹp: thanh bên là ngăn kéo phủ lên khung hội thoại (như thanh bên của trang chat), mặc định đóng. */
 .cs-scrim{display:none}
@@ -759,6 +772,9 @@ html .cs-setdlg .cs-setdlg-body #ag-cs-settings-sec{margin-top:12px}
 
 /* Ba gợi ý ở màn phiên mới; khung hội thoại hẹp thì gợi ý xuống hàng thay vì bẻ chữ từng từ. */
 .cs-tips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}
+/* Thanh hình nền của Prism (cố định góc dưới phải) đang mở thì đè lên các gợi ý; ở chủ nhà gốc chỗ đó trống. Giữ chỗ
+   để ô soạn không nhảy. */
+body:has(> #ag-prism-wp-hud:not([hidden])) .cs-tips{visibility:hidden}
 .cs-tip{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 14px;border-radius:14px;
   border:1px solid var(--border);background:none;color:inherit;font:inherit;font-size:13.5px;text-align:left;
   cursor:pointer}

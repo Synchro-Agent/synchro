@@ -6,6 +6,7 @@
 // xuất hiện ở đây.
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import * as I from "../icons";
 import { IconSetContext } from "../iconset";
 import { LEVITATE_ICONS } from "../levitateicons";
@@ -687,12 +688,12 @@ function Space({ me }: { me: BootData["user"] }) {
         <SettingsDialog onClose={closeOverlay} say={say} nSessions={list.length} onClearAll={clearAll} />
       )}
       {overlay === "guide" && <Guide onClose={closeOverlay} />}
-      {prismErr && (
+      {/* Gắn vào body: cs-root là một lớp xếp chồng riêng, thông báo nằm trong đó không nổi lên trên Prism Dock được. */}
+      {prismErr && createPortal(
         <div className="agy-toast cs-toast" role="alert">
           {prismErr}
-        </div>
-      )}
-      {msg && <div className="agy-toast cs-toast" role="status">{msg}</div>}
+        </div>, document.body)}
+      {msg && createPortal(<div className="agy-toast cs-toast" role="status">{msg}</div>, document.body)}
       {cover !== "gone" && (
         <div className="cs-cover" data-testid="cs-cover" data-off={cover === "off" || undefined} aria-hidden>
           <span>{tf("Đang mở {name}…", { name: codeSpaceName() })}</span></div>

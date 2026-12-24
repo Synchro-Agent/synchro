@@ -8,7 +8,7 @@
 // Tiến trình được cấp đúng phần máy của tài khoản:
 //   - thư mục của tài khoản <DATA>/code-prism/<userId>/: nhà = …/home, tạm = …/tmp, thư mục cài = chỗ bộ cài upstream
 //     đặt trong thư mục nhà (installDir; config.json thật, mã là liên kết tới cây vendored); config.json lần đầu =
-//     createFreshInstallConfig() của upstream (do tiến trình tạo);
+//     createFreshInstallConfig() của upstream cộng các hiệu ứng mở sẵn (do tiến trình tạo);
 //   - môi trường tối thiểu: không khóa bí mật, không đường dẫn dữ liệu của Synchro;
 //   - không mở tiến trình, không tự gọi mạng ra ngoài: prismdaemon.mjs từ chối các lệnh đó như hệ điều hành từ chối (lý
 //     do ở đầu tệp đó); chỉ các tính năng AI gọi mạng, bằng khóa nhà cung cấp của chính người dùng;
