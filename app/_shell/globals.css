@@ -612,7 +612,7 @@ html[data-chat-font="System"] .ai-msg,html[data-chat-font="System"] .sk-ai{font-
 .lib-chip b{font-weight:var(--fw-label);color:var(--text)}
 .lib-sk{color:var(--text-3);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lib-sk::before{content:"· ";}
-@media (max-width:600px){.starters{grid-template-columns:1fr;width:calc(100% - 32px)}.lib-sk{max-width:140px}}
+@media (max-width:640px){.starters{grid-template-columns:1fr;width:calc(100% - 32px)}.lib-sk{max-width:140px}}
 .mode-sys:hover{background:var(--hover)}
 .modebar{position:relative;z-index:var(--z-pop)}
 .tpl .cur em{background:var(--accent)}
@@ -1014,7 +1014,7 @@ html body .btn.dark{color:var(--btn-dark-text)}
 .auth-bg::before{left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,var(--auth-border) 0 14%,transparent 26% 74%,var(--auth-border) 86% 100%)}
 .auth-bg::after{top:0;bottom:0;left:50%;width:1px;background:linear-gradient(180deg,var(--auth-border) 0 10%,transparent 22% 78%,var(--auth-border) 90% 100%)}
 /* Màn hẹp: nút rộng gần hết màn, đường kẻ nền chạy cắt ngang nút. */
-@media (max-width:600px){.auth-bg::before,.auth-bg::after{display:none}}
+@media (max-width:640px){.auth-bg::before,.auth-bg::after{display:none}}
 @keyframes ab1{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(6vmax,-4vmax,0)}}
 @keyframes ab2{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(-6vmax,5vmax,0)}}
 @media (prefers-reduced-motion:reduce){.auth-bg i{animation:none}}
@@ -1730,7 +1730,7 @@ b,strong,th{font-weight:var(--fw-strong)}
 .vm-cap p.me{color:rgba(255,255,255,.7)}
 .vm-cap p.hint{color:rgba(255,255,255,.45);font-size:var(--fs-4)}
 .vm-btn{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.16);color:#fff;transition:background .15s,transform .15s var(--ease)}
-@media (max-width:600px){.vm-cap p{font-size:var(--fs-4)}.vm-wave{height:36vh}}
+@media (max-width:640px){.vm-cap p{font-size:var(--fs-4)}.vm-wave{height:36vh}}
 @media (prefers-reduced-motion:reduce){.vm,.vm-wave{animation:none}}
 
 /* ===== Speech v2: bố cục đồng nhất ===== */
@@ -2489,7 +2489,7 @@ html body .scroll-down.gen{left:50%;translate:-50% 0;width:auto;padding:0 14px 0
 .viz-full-b .art-mermaid{width:100%}
 .viz-full-b .art-mermaid svg{max-height:calc(100dvh - 120px)}
 .viz-full-x{position:absolute;top:10px;right:10px}
-@media (max-width:600px){.viz-full{padding:8px}.viz-full-b{padding:44px 8px 8px}}
+@media (max-width:640px){.viz-full{padding:8px}.viz-full-b{padding:44px 8px 8px}}
 .viz-frame{width:100%;border:0;display:block;background:#fff;transition:height .2s}
 .viz-wait{display:flex;align-items:center;gap:10px;margin:12px 0;padding:14px;border-radius:var(--r-card);border:.5px dashed var(--border-strong);font-size:var(--fs-label);color:var(--text-3)}
 .viz-note{font-size:var(--fs-label);color:var(--text-3);margin:8px 0}
