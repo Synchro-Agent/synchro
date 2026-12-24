@@ -32,7 +32,8 @@ export default async function Page() {
   return <>
     {/* Màu sáng / tối đúng ngay lần vẽ đầu (ui/codespace/hostthemeboot.ts). */}
     <script dangerouslySetInnerHTML={{ __html: HOST_THEME_BOOT }} />
-    {/* Phông chữ của Levitate (bản riêng, có thêm trục độ rộng và độ tròn) tải trước, để chữ không nhảy khi phông về. */}
+    {/* Phông chữ của Levitate (bản riêng, có thêm trục độ rộng và độ tròn) tải trước, để chữ không nhảy
+        khi phông về. */}
     {["GoogleSansFlex-latin.woff2", "GoogleSansFlex-vietnamese.woff2"].map((f) => <link key={f} rel="preload" as="font"
       type="font/woff2" crossOrigin="" href={`/code-space/fonts/${f}`} />)}
     {/* Chữ và cỡ icon riêng của Levitate: thắng CSS của trang chat, thua khung và Prism ở hai dòng dưới. */}

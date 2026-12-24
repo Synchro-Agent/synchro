@@ -184,7 +184,8 @@ vec3 rampLab(float x){
 float footCalm(vec2 p){
   if (uFoot.z <= 0.0) return 1.0;
   vec2 d = abs(p - (uFoot.xy + uFoot.zw * 0.5)) - uFoot.zw * 0.5;
-  // Khoảng cách tới khung bo tròn và quãng mờ dài: dải ngắn theo max(x, y) hiện thành một hình chữ nhật xám dưới ô soạn.
+  // Khoảng cách tới khung bo tròn và quãng mờ dài: dải ngắn theo max(x, y) hiện thành một hình chữ nhật xám dưới ô
+  // soạn.
   float away = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
   return mix(1.0, 0.28, 1.0 - smoothstep(-8.0, 130.0, away));
 }

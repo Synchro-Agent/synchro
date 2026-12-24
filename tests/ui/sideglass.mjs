@@ -376,12 +376,14 @@ try {
     await t.click(370, 600); await sleep(150);
     const fading = await t.ev(`(() => { const s = document.querySelector(".side-scrim-out");
       const c = s && getComputedStyle(s);
-      return c && { hit: c.pointerEvents, moving: Number(c.opacity) < 1 || s.getAnimations().some((a) => a.playState === "running") };
+      return c && { hit: c.pointerEvents, moving: Number(c.opacity) < 1
+        || s.getAnimations().some((a) => a.playState === "running") };
     })()`);
     await sleep(600);
     const closed = await t.ev(`!!document.querySelector(".app>aside.sidebar.closed")
       && !document.querySelector(".side-scrim, .side-scrim-out")`);
-    ok(fading?.hit === "none" && fading.moving && closed, `điện thoại ${theme}: bấm ra ngoài thì đóng, lớp phủ mờ dần rồi gỡ`,
+    ok(fading?.hit === "none" && fading.moving && closed,
+      `điện thoại ${theme}: bấm ra ngoài thì đóng, lớp phủ mờ dần rồi gỡ`,
       { fading, closed });
   }
   await t.theme("light");

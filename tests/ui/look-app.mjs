@@ -1,6 +1,7 @@
 // Các chi tiết giao diện chỉ thấy được trên trang thật (npm run dev:mock đang chạy, Chrome ẩn):
 // - Trang đăng nhập: tiêu đề mảnh, icon cùng một bộ, khoảng cách đều, màn hẹp không có đường kẻ cắt ngang nút.
-// - Cài đặt: thẻ chống bot cách hàng dưới như các nhóm khác, mô tả trong thẻ là chữ nhỏ, một kiểu công tắc, nhãn trung tính.
+// - Cài đặt: thẻ chống bot cách hàng dưới như các nhóm khác, mô tả trong thẻ là chữ nhỏ, một kiểu công tắc, nhãn trung
+// tính.
 // - Autopilot trên điện thoại: nút cuối hộp xếp dọc, không rớt lẻ; ô giờ cao bằng ô ngày.
 // - Levitate: tiêu đề lớn hơn chữ thường, danh sách có dấu, vòng quay cạnh việc đang làm, thẻ tệp có đủ lề, nút model
 //   không trống, tên phiên trên điện thoại còn đọc được, trang chỉ tải trước phông nó dùng.
@@ -17,7 +18,8 @@ const ok = (c, n, x = "") => {
   console.log(c ? "  ✓" : "  ✗", n, c ? "" : JSON.stringify(x ?? null).slice(0, 500));
 };
 const J = JSON.stringify;
-const t = await openChrome({ base: B, port: Number(process.env.CDP_PORT ?? 9765), name: "lookapp", shots: process.env.SHOTS });
+const t = await openChrome({ base: B, port: Number(process.env.CDP_PORT ?? 9765), name: "lookapp",
+  shots: process.env.SHOTS });
 const { P, ev } = t;
 const need = async (expr, what, ms = 60000) => { if (!(await t.until(expr, ms))) throw new Error("quá giờ: " + what); };
 const click = async (expr, what) => {
@@ -26,7 +28,8 @@ const click = async (expr, what) => {
   if (!r) throw new Error("không thấy: " + what);
   await t.click(r[0], r[1]); await sleep(400);
 };
-const byText = (sel, text) => `[...document.querySelectorAll(${J(sel)})].find((e) => e.textContent.trim().startsWith(${J(text)}))`;
+const byText = (sel, text) => `[...document.querySelectorAll(${J(sel)})]
+  .find((e) => e.textContent.trim().startsWith(${J(text)}))`;
 const users = [];
 
 async function signIn() {
@@ -41,18 +44,21 @@ async function signIn() {
     await sleep(2500);
     await t.shot(`auth-${w}`);
     const a = await ev(`(() => {
-      const box = (e) => { const b = e?.getBoundingClientRect(); return b && [Math.round(b.top), Math.round(b.bottom)]; };
+      const box = (e) => { const b = e?.getBoundingClientRect(); 
+        return b && [Math.round(b.top), Math.round(b.bottom)]; };
       const one = (s) => document.querySelector(s), or = [...document.querySelectorAll("span.text-xs")]
         .find((e) => /^(or|hoặc)$/i.test(e.textContent.trim()));
       return { weight: getComputedStyle(one(".auth-title")).fontWeight,
-        line: getComputedStyle(one(".auth-bg"), "::before").display, other: document.querySelectorAll("svg.lucide").length,
+        line: getComputedStyle(one(".auth-bg"), "::before").display,
+        other: document.querySelectorAll("svg.lucide").length,
         rows: [one(".auth-socials"), one(".auth-passkey"), or, one(".glass-input-wrap")].map(box) }; })()`);
     ok(a.weight === "300", `${w}px: tiêu đề nét mảnh`, a);
     ok(a.other === 0, `${w}px: mọi icon từ bộ icon chung`, a);
     if (w < 700) ok(a.line === "none", `${w}px: không có đường kẻ nền cắt ngang nút`, a);
     const [so, pk, or, field] = a.rows;
     const gaps = so && pk && or && field ? [pk[0] - so[1], or[0] - pk[1], field[0] - or[1]] : [];
-    ok(gaps.length === 3 && Math.max(...gaps) - Math.min(...gaps) <= 4, `${w}px: khoảng cách giữa các hàng đều nhau`, [gaps, a]);
+    ok(gaps.length === 3 && Math.max(...gaps) - Math.min(...gaps) <= 4, `${w}px: khoảng cách giữa các hàng đều nhau`,
+      [gaps, a]);
   }
 }
 
@@ -64,7 +70,8 @@ async function settings() {
   const open = async (names) => {
     await P("Page.navigate", { url: "about:blank" });
     await P("Page.navigate", { url: B + "/" });
-    await need(`!!document.querySelector("textarea") && !!document.querySelector(".sidebar .user")`, "app"); await sleep(1000);
+    await need(`!!document.querySelector("textarea") && !!document.querySelector(".sidebar .user")`, "app");
+      await sleep(1000);
     await click(`document.querySelector(".sidebar .user")`, "tên người dùng");
     await need(`!!${byText(".menu-item", "Cài đặt")}`, "menu người dùng");
     await click(byText(".menu-item", "Cài đặt"), "Cài đặt");
@@ -80,7 +87,8 @@ async function settings() {
   const bot = await ev(`(() => { const c = document.querySelector(".bot-card"), d = c.querySelector(":scope>p.d");
     return { gap: Math.round(c.nextElementSibling.getBoundingClientRect().top - c.getBoundingClientRect().bottom),
       size: getComputedStyle(d).fontSize, tag: [...document.querySelectorAll(".new-tag")].map((e) => {
-        const m = getComputedStyle(e).color.match(/[\\d.]+/g).map(Number); return Math.max(...m.slice(0, 3)) - Math.min(...m.slice(0, 3)); }) }; })()`);
+        const m = getComputedStyle(e).color.match(/[\\d.]+/g).map(Number).slice(0, 3);
+        return Math.max(...m) - Math.min(...m); }) }; })()`);
   ok(bot.gap >= 12, "thẻ chống bot không dính hàng bên dưới", bot);
   ok(bot.size === "12px", "mô tả trong thẻ là chữ nhỏ", bot);
   ok(bot.tag.length > 0 && bot.tag.every((x) => x <= 12), "nhãn mục hiện tại màu trung tính", bot);
@@ -119,13 +127,16 @@ async function autopilot() {
   ok(h.length >= 2 && new Set(h).size === 1, "ô loại lịch, ngày và giờ cao bằng nhau", h);
 }
 
-const MD = "# Tiêu đề một\n\n## Tiêu đề hai\n\n### Tiêu đề ba\n\nĐoạn văn thứ nhất.\n\nĐoạn văn thứ hai.\n\n- mục một\n- mục hai\n  - mục con"
+const MD = "# Tiêu đề một\n\n## Tiêu đề hai\n\n### Tiêu đề ba\n\n"
+  + "Đoạn văn thứ nhất.\n\nĐoạn văn thứ hai.\n\n- mục một\n- mục hai\n  - mục con"
   + "\n\n1. bước một\n2. bước hai\n\n- [x] việc đã xong\n- [ ] việc chưa xong\n\n> Câu trích dẫn.";
 const SID = 1_700_000_002_000;
-const node = (id, parent, more) => ({ id, parent, user: "Sửa hàm cộng", atts: [], ai: "", done: true, mode: "auto", time: SID, ...more });
+const node = (id, parent, more) => ({ id, parent, user: "Sửa hàm cộng", atts: [], ai: "", done: true, mode: "auto",
+  time: SID, ...more });
 const TALK = { ws: true, sel: {}, view: "verbose", ctx: [], nodes: [
   node(1, 0, { ai: MD, files: [{ name: "ghi-chu.txt" }, { name: "anh", folder: true, count: 3 }] }),
-  node(2, 1, { ai: "Xong.", plan: [{ content: "Đọc mã", status: "completed" }, { content: "Sửa mã", status: "in_progress" }] })] };
+  node(2, 1, { ai: "Xong.", plan: [{ content: "Đọc mã", status: "completed" },
+    { content: "Sửa mã", status: "in_progress" }] })] };
 
 async function levitate() {
   console.log("Levitate");
@@ -140,7 +151,8 @@ async function levitate() {
   };
   await P("Page.navigate", { url: B + "/privacy" }); await need(`document.readyState === "complete"`, "trang mở");
   await ev(`(() => { const p = "u:${u.uid}:"; localStorage.setItem(p + "codeS:${SID}", ${J(J(TALK))});
-    localStorage.setItem(p + "p:codeList", ${J(J([{ id: SID, title: "Sửa hàm cộng trong bảng tính", upd: SID }]))}); return 1; })()`);
+    localStorage.setItem(p + "p:codeList", ${J(J([{ id: SID, title: "Sửa hàm cộng trong bảng tính", upd: SID }]))});
+    return 1; })()`);
   for (const [w, theme] of [[1440, "light"], [390, "dark"]]) {
     await t.theme(theme);
     await open(w);
@@ -149,34 +161,46 @@ async function levitate() {
     const r = await ev(`(() => { const m = document.querySelector(".cs-md"), q = (s) => m.querySelector(s);
       const cs = (e) => getComputedStyle(e), px = (e) => parseFloat(cs(e).fontSize), p = m.querySelectorAll("p");
       const chip = document.querySelector('[data-testid="user-message-document-chip"]').getBoundingClientRect();
-      const inner = [...document.querySelector('[data-testid="user-message-document-chip"]').children].map((e) => e.getBoundingClientRect());
+      const inner = [...document.querySelector('[data-testid="user-message-document-chip"]').children]
+        .map((e) => e.getBoundingClientRect());
       const crumb = document.querySelector(".cs-crumb");
       return { sizes: [px(q("h1")), px(q("h2")), px(q("h3")), px(p[0])], weight: cs(q("h1")).fontWeight,
         para: Math.round(p[1].getBoundingClientRect().top - p[0].getBoundingClientRect().bottom),
         ul: cs(q("ul")).listStyleType, ol: cs(q("ol")).listStyleType, task: cs(q(".contains-task-list")).listStyleType,
-        pad: [Math.round(Math.min(...inner.map((b) => b.left)) - chip.left), Math.round(chip.right - Math.max(...inner.map((b) => b.right)))],
+        pad: [Math.round(Math.min(...inner.map((b) => b.left)) - chip.left),
+          Math.round(chip.right - Math.max(...inner.map((b) => b.right)))],
         quote: (() => { const b = q("blockquote").getBoundingClientRect(), g = document.createRange();
-          g.selectNodeContents(q("blockquote")); const x = g.getClientRects(), top = Math.min(...[...x].map((k) => k.top));
+          g.selectNodeContents(q("blockquote")); const x = g.getClientRects();
+          const top = Math.min(...[...x].map((k) => k.top));
           return Math.round((b.bottom - Math.max(...[...x].map((k) => k.bottom))) - (top - b.top)); })(),
-        crumb: Math.round(crumb.getBoundingClientRect().width), over: document.documentElement.scrollWidth - innerWidth }; })()`);
-    ok(r.sizes[0] > r.sizes[1] && r.sizes[1] > r.sizes[2] && r.sizes[2] > r.sizes[3], `${w}px: tiêu đề lớn dần theo cấp`, r);
+        crumb: Math.round(crumb.getBoundingClientRect().width),
+        over: document.documentElement.scrollWidth - innerWidth }; })()`);
+    ok(r.sizes[0] > r.sizes[1] && r.sizes[1] > r.sizes[2] && r.sizes[2] > r.sizes[3],
+      `${w}px: tiêu đề lớn dần theo cấp`, r);
     ok(Number(r.weight) <= 500, `${w}px: tiêu đề không quá đậm`, r.weight);
     ok(r.para >= 8, `${w}px: hai đoạn văn cách nhau`, r.para);
-    ok(r.ul === "disc" && r.ol === "decimal" && r.task === "none", `${w}px: danh sách có dấu và số, danh sách việc thì không`, r);
+    ok(r.ul === "disc" && r.ol === "decimal" && r.task === "none",
+      `${w}px: danh sách có dấu và số, danh sách việc thì không`, r);
     ok(r.pad[0] >= 6 && r.pad[1] >= 6, `${w}px: thẻ tệp có lề hai bên`, r.pad);
     ok(Math.abs(r.quote) <= 3, `${w}px: trích dẫn có khoảng trên và dưới bằng nhau`, r.quote);
     ok(r.over <= 0, `${w}px: không cuộn ngang`, r.over);
     if (w < 700) ok(r.crumb >= 110, `${w}px: tên phiên còn đọc được`, r.crumb);
     const plan = await ev(`(() => { const row = [...document.querySelectorAll('[data-testid="step-plan-item"]')][1];
       row.insertAdjacentHTML("afterbegin", '<span class="cs-spin"></span>');
-      const s = row.firstElementChild.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(row.lastChild);
-      const x = g.getBoundingClientRect(); return [Math.round(x.left - s.right), Math.round(Math.abs((x.top + x.bottom - s.top - s.bottom) / 2))]; })()`);
+      const s = row.firstElementChild.getBoundingClientRect(), g = document.createRange();
+      g.selectNodeContents(row.lastChild);
+      const x = g.getBoundingClientRect();
+      return [Math.round(x.left - s.right),
+        Math.round(Math.abs((x.top + x.bottom - s.top - s.bottom) / 2))]; })()`);
     ok(plan[0] >= 6 && plan[1] <= 3, `${w}px: vòng quay cách chữ của việc đang làm và ngang hàng`, plan);
   }
-  const fonts = await ev(`[...document.querySelectorAll('link[rel="preload"][as="font"]')].map((l) => l.getAttribute("href"))
+  const fonts = await ev(`[...document.querySelectorAll('link[rel="preload"][as="font"]')]
+    .map((l) => l.getAttribute("href"))
     .filter((h) => h.startsWith("/code-space/"))`);
-  const used = await ev(`[...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.replace(/["']/g, ""))`);
-  ok(fonts.length > 0 && fonts.every((h) => used.some((f) => h.includes(f.replace(/ /g, "")))), "chỉ tải trước phông trang này dùng",
+  const used = await ev(`[...document.fonts].filter((f) => f.status === "loaded")
+    .map((f) => f.family.replace(/["']/g, ""))`);
+  ok(fonts.length > 0 && fonts.every((h) => used.some((f) => h.includes(f.replace(/ /g, "")))),
+    "chỉ tải trước phông trang này dùng",
     [fonts, [...new Set(used)]]);
   // Khung bên mở ở màn 1024: ô soạn hẹp, Prism thu nút model còn biểu tượng.
   await t.theme("light"); await open(1024);
@@ -184,7 +208,8 @@ async function levitate() {
   await t.shot("code-1024-khung");
   const pill = await ev(`(() => { const b = document.querySelector('[data-testid="model-selector-trigger"]');
     const seen = [...b.children].filter((e) => e.getBoundingClientRect().width > 4 && e.checkVisibility()
-      && getComputedStyle(e).opacity !== "0"); return seen.map((e) => e.tagName + "." + (e.getAttribute("class") ?? "")); })()`);
+      && getComputedStyle(e).opacity !== "0");
+      return seen.map((e) => e.tagName + "." + (e.getAttribute("class") ?? "")); })()`);
   ok(pill.length >= 2, "1024px mở khung bên: nút model có tên hoặc biểu tượng, không chỉ mũi tên", pill);
   await t.key("P", "KeyP", 80, 1 | 8);
   await need("!!window.__agPrismDock?.getState().open", "Prism Dock mở"); await sleep(1200);
@@ -201,7 +226,8 @@ async function levitate() {
     await P("Page.navigate", { url: B + "/code" });
     await need(`!!document.querySelector(".cdk-bar .cdk-pick")`, "thanh thư mục", 90000);
     await need(PRISM_READY, "Prism gắn vào /code", 120000); await sleep(2000);
-    const cut = await ev(`(() => { const e = document.querySelector(".cdk-pick .cdk-t") ?? document.querySelector(".cdk-pick");
+    const cut = await ev(`(() => {
+      const e = document.querySelector(".cdk-pick .cdk-t") ?? document.querySelector(".cdk-pick");
       return e.scrollWidth - e.clientWidth; })()`);
     ok(cut <= 1, `${w}px: nút Mở thư mục không bị cắt chữ`, cut);
     await ev(`window.__deskPick = { id: "f1", name: "ung-dung", path: "/Users/demo/ung-dung", mode: "rw" }; 1`);
@@ -209,14 +235,18 @@ async function levitate() {
     await need(`!!document.querySelector(".cs-toast")`, "thông báo đã mở thư mục", 20000); await sleep(400);
     await t.shot(`desk-toast-${w}`);
     const gap = await ev(`(() => { const s = document.querySelector(".cs-toast"), top = s.getBoundingClientRect().top;
-      return [".cdk-bar", ".cs-head"].map((x) => Math.round(top - document.querySelector(x).getBoundingClientRect().bottom)); })()`);
+      return [".cdk-bar", ".cs-head"].map((x) =>
+        Math.round(top - document.querySelector(x).getBoundingClientRect().bottom)); })()`);
     ok(gap.every((x) => x >= 0), `${w}px: thông báo không đè thanh thư mục và đầu khung`, gap);
   }
 }
 
 try {
   for (const f of [signIn, settings, autopilot, levitate]) {
-    try { await f(); } catch (e) { ok(false, f.name + ": chạy hết", e.stack ?? String(e)); await t.shot("dừng-" + f.name); }
+    try { await f(); } catch (e) {
+      ok(false, f.name + ": chạy hết", e.stack ?? String(e));
+      await t.shot("dừng-" + f.name);
+    }
   }
 } finally {
   await t.close();

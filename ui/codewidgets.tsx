@@ -27,7 +27,8 @@ function MermaidView({ code }: { code: string }) {
   };
   const save = async (kind: "svg" | "png") => {
     try {
-      const file = kind === "png" ? await mermaidPng(code) : new Blob([await mermaidFile(code)], { type: "image/svg+xml" });
+      const file = kind === "png" ? await mermaidPng(code)
+        : new Blob([await mermaidFile(code)], { type: "image/svg+xml" });
       const a = document.createElement("a"), url = URL.createObjectURL(file);
       a.href = url; a.download = "so-do." + kind; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 500);

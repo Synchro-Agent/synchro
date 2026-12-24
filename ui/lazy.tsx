@@ -27,7 +27,7 @@ function styleReady(href: string): Promise<void> {
     if (old?.sheet) return ok();
     const l = old ?? document.createElement("link");
     l.addEventListener("load", () => ok());
-    l.addEventListener("error", () => { styles.delete(href); l.remove(); bad(new Error(`không tải được ${href}`)); });
+    l.addEventListener("error", () => { styles.delete(href); l.remove(); bad(new Error(`stylesheet: ${href}`)); });
     if (old) return;
     l.rel = "stylesheet"; l.href = href; l.dataset.precedence = "next";
     const last = links.at(-1);

@@ -25,8 +25,8 @@ html:has(.cs-root) :where(.md-table-scroll,[data-native-scrollbar]){scrollbar-wi
 html:has(.cs-root) :where(h1,h2){font-variation-settings:"ROND" 20,"slnt" 0,"wdth" 100}
 html:has(.cs-root) :where(h3,h4,h5,h6){font-variation-settings:"ROND" 20,"slnt" 0,"wdth" 94}
 html:has(.cs-root) :where(code,pre,kbd,samp){font-variation-settings:normal}
-/* Dock của Prism (shadow DOM) đặt --font-sans ở :host là phông của Windows và phông tiếng Trung: trên máy Mac chữ có dấu
-   rơi về phông tiếng Trung, dấu lệch. Luật ngoài shadow thắng :host: cho biến này lấy lại phông của cả trang. */
+/* Dock của Prism (shadow DOM) đặt --font-sans ở :host là phông của Windows và phông tiếng Trung: trên máy Mac chữ có
+   dấu rơi về phông tiếng Trung, dấu lệch. Luật ngoài shadow thắng :host: cho biến này lấy lại phông của cả trang. */
 [data-testid="ag-prism-dock-host"]{--font-sans:inherit}
 /* Nét của icon (bộ riêng ở ui/levitateicons.ts): CSS của trang chat không được vẽ dày hay mảnh thêm. */
 :where(html:has(.cs-root)) :where(svg.ph){stroke-width:2}

@@ -342,7 +342,8 @@ function BlockView({ b, x }: { b: Block; x: Ctx }): React.ReactNode {
     case "hr": return <hr />;
     case "quote": {
       // Thẻ cảnh báo kiểu GitHub ("> [!TIP]"…): chủ nhà gốc vẽ div.markdown-alert.markdown-alert-<loại> có dòng tiêu
-      // đề .markdown-alert-title, Prism tô viền và màu theo loại. Chat của Synchro: một ô lưu ý màu trung tính, có icon.
+      // đề .markdown-alert-title, Prism tô viền và màu theo loại. Chat của Synchro: một ô lưu ý màu trung tính, có
+      // icon.
       const head = b.c[0];
       const m = head?.t === "p" ? ALERT_RE.exec(head.s) : null;
       if (!m || head?.t !== "p") return <blockquote>{renderBlocks(b.c, x)}</blockquote>;

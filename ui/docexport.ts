@@ -68,7 +68,8 @@ export async function drawMermaid(
   const mm = (await import("mermaid")).default, file = o.file || o.plain, dark = !!o.dark;
   const fontFamily = file ? FILE_FONT : getComputedStyle(document.body).fontFamily;
   mm.initialize({ startOnLoad: false, securityLevel: "strict", theme: "base", fontFamily,
-    themeVariables: { ...mermaidColors(dark, file ? filePage(dark) : PAINTS[dark ? "dark" : "light"].page), fontFamily },
+    themeVariables: { ...mermaidColors(dark, file ? filePage(dark) : PAINTS[dark ? "dark" : "light"].page),
+      fontFamily },
     // Cột ngày của gantt lấy theo bề rộng cửa sổ rồi bị thu nhỏ theo cột chữ, chữ còn 6px: vẽ đúng bề rộng cột.
     gantt: { useWidth: 720 },
     ...(o.plain ? { htmlLabels: false, flowchart: { htmlLabels: false } } : {}) });
