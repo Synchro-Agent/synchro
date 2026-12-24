@@ -440,9 +440,13 @@ for (const theme of THEMES) for (const size of SIZES) {
     await go("customize"); await until(`!!document.querySelector(".pl-row2, .pl-dcard, .hub-yours")`, 15000, "hub").catch(() => {}); await ready(); await check("skill");
     await tabs("skill-loc", ".hub-seg button");
     await tabs("skill", ".main [role=tablist] [role=tab], main [role=tablist] [role=tab]");
-    await go("customize");
-    if (await ev(`!!document.querySelector(".hub-yours .pl-row2")`)) { await click(`document.querySelector(".hub-yours .pl-row2")`, "library"); await ready(); await check("skill-thu-vien"); await esc(); }
-    if (await ev(`!!document.querySelector(".pl-scan")`)) { await click(`document.querySelector(".pl-scan")`, "scan"); await until(`!!document.querySelector(".scan-modal .modal-foot")`, 15000, "scan").catch(() => {}); await ready(); await check("skill-quet"); await esc(); }
+    // Vòng qua các thẻ dừng ở thẻ cuối (Kết nối), nơi không có thư viện hay nút quét: mở lại trang để về thẻ Skill. Thiếu
+    // một trong hai thì step0 báo lỗi, không lặng lẽ bỏ qua.
+    await home(); await go("customize"); await until(`!!document.querySelector(".hub-yours .pl-row2")`, 15000, "thư viện");
+    await click(`document.querySelector(".hub-yours .pl-row2")`, "library"); await ready(); await check("skill-thu-vien"); await esc();
+    await click(`document.querySelector(".pl-scan")`, "scan");
+    await until(`!!document.querySelector(".scan-modal .modal-foot")`, 15000, "bảng quét"); await ready();
+    await check("skill-quet"); await esc();
   });
   await step0("cai-dat", async () => {
     if (!(await ev(`!!document.querySelector("[data-nav]")`))) await home();
