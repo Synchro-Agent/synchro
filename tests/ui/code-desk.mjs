@@ -245,6 +245,22 @@ try {
     && !(await t.ev("window.__cloud.length"))
     && (await t.ev("window.__folder")) === "ung-dung", "nút Terminal, Trình duyệt, Tệp ở đầu khung mở khung của app");
 
+  // App bản cũ chưa có khung Xem trước và chưa có lệnh mở Finder: nút Trình duyệt mở khung đám mây thay vì không làm
+  // gì, mục Mở trong Finder không hiện.
+  const nPanel = (await calls("togglePanel")).length;
+  await t.ev(`window.__deskSet({ shell: { panels: ["terminal", "files", "computer"] } }),
+    window.__reveal = window.synchroDesktop.revealFolder, delete window.synchroDesktop.revealFolder, 1`);
+  await sleep(200);
+  await t.ev(`["terminal", "browser"].forEach((k) => window.__toggle(k))`);
+  ok((await calls("togglePanel")).slice(nPanel).join() === "terminal"
+    && (await t.ev("window.__cloud.splice(0).join()")) === "browser", "app bản cũ: nút Trình duyệt mở khung đám mây");
+  await t.ev(`document.querySelector(".cdk-main").click()`); await sleep(150);
+  const oldMenu = await t.ev(`[...document.querySelectorAll(".cdk-menu button")].map((e) => e.innerText.trim())`);
+  ok(oldMenu.join() === "Ngắt kết nối", "app bản cũ: không có mục Mở trong Finder", oldMenu);
+  await t.key("Escape", "Escape", 27); await sleep(150);
+  await t.ev(`window.synchroDesktop.revealFolder = window.__reveal,
+    window.__deskSet({ shell: { panels: ["terminal", "files", "diff", "simulator", "preview", "computer"] } }), 1`);
+
   // Gửi lượt.
   sent.length = 0;
   let r = await t.ev(`window.turn(${id})`);

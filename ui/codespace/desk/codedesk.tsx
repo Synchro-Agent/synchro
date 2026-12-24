@@ -147,10 +147,13 @@ export function CodeDesk({ sid, used, busy, create, say, ask }: Props) {
             {open === "folder" && (
               <DeskMenu close={() => setOpen("")}>
                 <div className="cdk-info" data-notr>{folder.tree?.from ?? folder.path}</div>
-                <button type="button" role="menuitem" className="cdk-item"
-                  onClick={() => act(async () => desk()?.revealFolder?.(chat!, folder.id),
-                    "Không mở được thư mục trong Finder")}>
-                  <I.Icon name="FolderOpen" size={15} />{tr("Mở trong Finder")}</button>
+                {/* App bản cũ chưa có lệnh mở Finder: không hiện mục bấm vào không làm gì. */}
+                {!!desk()?.revealFolder && (
+                  <button type="button" role="menuitem" className="cdk-item"
+                    onClick={() => act(async () => desk()?.revealFolder?.(chat!, folder.id),
+                      "Không mở được thư mục trong Finder")}>
+                    <I.Icon name="FolderOpen" size={15} />{tr("Mở trong Finder")}</button>
+                )}
                 <button type="button" role="menuitem" className="cdk-item" disabled={lock} onClick={cut}>
                   <I.X size={15} />{tr("Ngắt kết nối")}</button>
               </DeskMenu>

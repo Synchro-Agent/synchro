@@ -228,7 +228,7 @@ export function FolderBar(
               ) : (
                 <>
                   {canScan && <button className="menu-item" onClick={refresh}><I.Retry />{tr("Làm mới")}</button>}
-                  {canScan && (
+                  {canScan && !!desk()?.revealFolder && (
                     <button className="menu-item" onClick={() => reveal(r)}>
                       <I.Icon name="FolderOpen" />{tr("Mở trong Finder")}
                     </button>
