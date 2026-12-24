@@ -411,6 +411,12 @@ html body .hero .greeting{font-size:26px}
 .composer textarea{font-size:var(--fs-4)}
 html body .user-msg{font-size:15px;line-height:1.55}
 .sw{stroke-width:1}
+html body :is(.btn):not(.auth-root *){font-size:var(--fs-2);font-weight:500;letter-spacing:-.003em;line-height:1}
+html body [data-tip]:not(.auth-root *):hover::after{font-size:var(--fs-1);font-weight:460;letter-spacing:0}
+html body .field:not(.auth-root *){font-size:var(--fs-3)}
+html body :is(.group,.pl-seg):not(.auth-root *)>button{font-size:var(--fs-2);font-weight:460}
+html body .menu-item:not(.auth-root *){font-size:var(--fs-2);font-weight:430}
+html body .menu-item:not(.auth-root *) .sc{font-size:var(--fs-1)}
 html body .modal.sm h2{font-size:var(--fs-4)!important;line-height:22px}
 html body .modal.sm p{line-height:21px}
 html body .sk-mh{font-size:var(--fs-4);font-weight:560}
