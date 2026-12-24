@@ -359,7 +359,11 @@ test("thẻ Thiết bị sống: chạm từng điểm, chụm, cuộn, gõ, b�
     await hand.waitFor();
     const say = q.locator(".dv-line .dv-say");
     assert.ok(await say.evaluate((e) => e.scrollHeight <= e.clientHeight + 1), await say.innerText());
-    const at320 = (await hand.boundingBox())!;
+    // Dòng chữ được vẽ lại mỗi khi có tin mới: đo ngay trong trang để không trúng nút vừa bị thay.
+    const at320 = await hand.evaluate((e) => {
+      const { x, width } = e.getBoundingClientRect();
+      return { x, width };
+    });
     assert.ok(at320.x >= 0 && at320.x + at320.width <= 320 && await fits(q), JSON.stringify(at320));
     if (SHOTS) await q.screenshot({ path: path.join(SHOTS, "tra-may-en-320.png") });
     await q.context().close();
