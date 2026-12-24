@@ -43,14 +43,17 @@ try {
   await t.size(1440, 900);
   await t.P("Page.navigate", { url: B + "/code" });
   await must(DONE, 60000, "màn che mở ra lần đầu");
-  await sleep(6000);
+  // Lần đầu daemon của tài khoản còn khởi động; các lần tải lại sau mới là cảnh người dùng gặp hằng ngày.
+  await must(`!!document.querySelector("#ag-prism-theme-toggle")`, 180000, "Prism gắn vào trang");
+  await sleep(4000);
   for (const [w, theme] of [[1440, "light"], [1440, "dark"], [390, "light"]]) {
     await t.size(w, w < 600 ? 844 : 900, w < 600); await t.theme(theme);
     await t.P("Page.reload", {});
     await sleep(500);
     await must(DONE, 60000, "màn che mở ra");
     await sleep(2500);
-    const l = await seen(), open = l.findIndex((x) => x.cover !== "on");
+    // Trước khi khung có ô soạn chỉ là nền trống cùng màu với màn che.
+    const l = (await seen()).filter((x) => x.y !== null), open = l.findIndex((x) => x.cover !== "on");
     ok(l[0].cover === "on", `${w} ${theme}: khung hiện ra là có màn che ngay`, l.slice(0, 4));
     ok(open > 0 && l[open].style && l[open].toggle, `${w} ${theme}: chỉ mở khi Prism đã tô xong`, l);
     const ys = l.slice(open).map((x) => x.y).filter((y) => y !== null);
@@ -65,7 +68,7 @@ try {
   await t.P("Page.reload", {});
   await sleep(500);
   await must(DONE, 20000, "màn che tự mở");
-  const l = await seen(), open = l.find((x) => x.cover !== "on");
+  const l = (await seen()).filter((x) => x.y !== null), open = l.find((x) => x.cover !== "on");
   ok(open.t - l[0].t <= 7500, "màn che không giữ quá lâu", open.t - l[0].t);
   const e = await t.ev(`(() => { const b = document.querySelector('[data-testid="cs-editor"]').getBoundingClientRect();
     return [b.x + 20, b.y + b.height / 2]; })()`);

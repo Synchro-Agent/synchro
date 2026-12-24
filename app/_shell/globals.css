@@ -890,8 +890,9 @@ html body .btn.dark{color:var(--btn-dark-text)}
 @media (hover:none){.md-tbl-bar{opacity:1}}
 /* Khung hẹp (điện thoại, bảng artifact cạnh đoạn chat): hai nút có hàng riêng phía trên. Để chúng trôi bên phải thì
    bảng mất một cột bằng đúng bề ngang của nút. */
-@media (max-width:640px){.md-tbl-bar{float:none;left:0;width:max-content;margin:0 0 2px auto}}
-@media (max-width:1000px){.art-panel .md-tbl-bar{float:none;left:0;width:max-content;margin:0 0 2px auto}}
+@media (max-width:640px){.md-tbl-bar{float:none;left:0;width:max-content;margin:0 0 2px auto;opacity:1}}
+@media (max-width:1000px){.art-panel .md-tbl-bar{float:none;left:0;width:max-content;margin:0 0 2px auto;
+  opacity:1}}
 .ask-card{margin:10px 0;padding:14px 16px;border:.5px solid var(--border-strong);border-radius:var(--r-card);background:var(--bg);display:flex;flex-direction:column;gap:12px;max-width:620px}
 .ask-card.off{opacity:.7}
 .ask-h{display:flex;align-items:center;gap:7px;font-size:var(--fs-label);color:var(--text-3)}

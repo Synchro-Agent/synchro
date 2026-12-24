@@ -401,11 +401,13 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
   .cs-proj{max-width:none;flex:none}
   .cs-crumb{min-width:64px}
   /* Prism thêm hai nút nữa vào thanh này: các nút đứng sát nhau để tên phiên không bị cắt còn một chữ. */
+  .cs-head{padding:0 6px}
   .cs-head,.cs-head-lead{gap:2px}
   .cs-tools{gap:0}
+  .cs-tools .cs-icon{width:28px}
 }
 @media (prefers-reduced-motion:reduce){.cs-split .cs-side{transition:none}}
-/* Màn che lúc mở trang (useDressed trong space.tsx): đúng nền trang, không nhận chuột, mờ đi khi Prism đã trang trí
+/* Màn che lúc mở trang (useCover trong space.tsx): đúng nền trang, không nhận chuột, mờ đi khi Prism đã trang trí
    xong. */
 .cs-cover{position:absolute;inset:0;z-index:200;pointer-events:none;background:var(--background);
   display:grid;place-items:center;font-size:13px;color:var(--muted-foreground);transition:opacity .16s ease}

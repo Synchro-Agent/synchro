@@ -184,6 +184,16 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
    của nó. Để cả câu thì nó đè lên ô tìm và các tab. */
 @container bwtop (max-width:900px){.bw-failed>span {display:none
 }}
+/* Một hàng mà chật (thanh bên mở trên máy tính bảng): ô tìm thu thành nút kính lúp như trên điện thoại. */
+@media (min-width:861px){@container bwtop (max-width:680px){
+  .bw-find:not(.open,:focus-within,:has(input:not(:placeholder-shown))) {position:relative;flex:none;width:34px;
+    padding:0;justify-content:center}
+  .bw-find:not(.open,:focus-within,:has(input:not(:placeholder-shown))) input {position:absolute;inset:0;
+    width:100%;opacity:0;cursor:pointer}
+  .bw-find:not(.open,:focus-within,:has(input:not(:placeholder-shown))) kbd {display:none}
+  .bw-find:is(.open,:focus-within,:has(input:not(:placeholder-shown))) {position:absolute;left:16px;right:16px;
+    width:auto;z-index:1}
+}}
 .bw-dot {width:6px;height:6px;border-radius:50%;flex:none;background:color-mix(in srgb,#4f9a6a 75%,var(--text-3))
 }
 .bw-left {grid-area:left;display:flex;flex-direction:column;gap:16px;min-width:0;padding:12px 8px 24px 16px;border-right:.5px solid var(--border);overflow:auto;scrollbar-width:thin
