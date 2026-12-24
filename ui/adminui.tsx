@@ -546,7 +546,13 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
         return (
           <div key={l.id} className="adm-log">
             <span className="tm" data-notr>{fmtDate(l.at)}</span>
-            <span><span className={kind === "bad" ? "bad" : kind === "adm" ? "adm" : ""}>{label}</span>{l.detail && (METHOD[l.detail] ? <span className="adm-chip" style={{ marginLeft: 6 }}>{METHOD[l.detail]}</span> : <span className="adm-chip" style={{ marginLeft: 6 }} data-notr>{l.detail}</span>)}<br /><span className="muted" data-notr>{who}</span></span>
+            <span>
+              <span className={kind === "bad" ? "bad" : kind === "adm" ? "adm" : ""}
+                style={{ marginRight: 6 }}>{label}</span>
+              {l.detail && (METHOD[l.detail] ? <span className="adm-chip">{METHOD[l.detail]}</span>
+                : <span className="adm-chip" data-notr>{l.detail}</span>)}
+              <br /><span className="muted" data-notr>{who}</span>
+            </span>
             <span className="ip" data-notr>{l.ip ?? ""}</span>
           </div>
         );

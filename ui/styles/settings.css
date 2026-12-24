@@ -105,7 +105,11 @@
 .adm-log .ip{color:var(--text-3);font-family:var(--font-mono,ui-monospace,monospace);font-size:var(--fs-1)}
 .adm-log .adm{color:var(--accent-deep)}
 @media (max-width:640px){.adm-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:640px){.adm-log{grid-template-columns:1fr auto}}
+/* Chi tiết dài (tên model, lỗi gửi thư tới 200 ký tự) xuống dòng trong thẻ thay vì đẩy hàng ra ngoài khung. Thẻ một
+   dòng cao 18px nên bo 9px vẫn là viên thuốc; thẻ nhiều dòng thì góc không ăn vào chữ. */
+.adm-log>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
+.adm-log .adm-chip{box-sizing:border-box;max-width:calc(100% - 4px);border-radius:9px;white-space:normal}
+@media (max-width:640px){.adm-log{grid-template-columns:minmax(0,1fr) auto}}
 @media (max-width:640px){.adm-log .tm{grid-column:1/-1}}
 .adm-privacy{display:flex;gap:8px;align-items:flex-start;margin:-4px 0 12px;line-height:1.5}
 .adm-card{border:.5px solid var(--border);border-radius:var(--r-card);background:var(--card);padding:14px 16px}
