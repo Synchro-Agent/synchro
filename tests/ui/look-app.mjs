@@ -118,7 +118,7 @@ async function auditLog() {
       ["2001:0db8:85a3:0000:0000:8a2e:0370:7334", "203.113.174.255"].forEach((ip, i) => {
         rows[i].querySelector(".ip").textContent = ip;
         rows[i].children[1].innerHTML = '<span class="bad">Đăng nhập thất bại</span> '
-          + '<span class="adm-chip">google: access_denied</span><br><span class="muted">nguyen.van.an@synchro.test</span>';
+          + '<span class="adm-chip">google: access_denied</span><br><span class="muted">an.nguyen@synchro.test</span>';
       });
       rows[0].scrollIntoView({ block: "center" }); await new Promise((y) => setTimeout(y, 150));
       return rows.map((e) => { const b = e.getBoundingClientRect(), [, text, ip] = [...e.children];
