@@ -106,6 +106,8 @@ if (args.includes("--list")) {
   for (const [name, file, env] of suites) console.log(`${file}${env ? ` ${JSON.stringify(env)}` : ""} — ${name}`);
   console.log(`\n${suites.length} bộ sẽ chạy; bỏ qua có lý do:`);
   for (const [f, why] of Object.entries(SKIP)) console.log(`  ${f}: ${why}`);
+  // Trên macOS, ống ra ghi không đồng bộ: thoát ngay thì nơi đọc danh sách (qa-plan.test) chỉ nhận được phần đầu.
+  await new Promise((done) => process.stdout.write("", done));
   process.exit(0);
 }
 const CHROME = chromePath();
