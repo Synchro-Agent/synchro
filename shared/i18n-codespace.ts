@@ -32,6 +32,10 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Đã bảo vệ {n} thông tin nhạy cảm tại trình duyệt":
     "Protected {n} sensitive value in your browser|Protected {n} sensitive values in your browser",
   "Không tải được giao diện Prism. Khung Code vẫn dùng được.": "Couldn't load the Prism look. Code still works.",
+  "Levitate đang có nhiều người dùng nên giao diện đầy đủ chưa mở được.":
+    "Levitate is busy, so the full look can't open yet.",
+  "Synchro sẽ tự thử lại.": "Synchro will try again by itself.",
+  "Đang mở {name}…": "Opening {name}…",
   "Ưu tiên agent và model viết code: việc dễ dùng model nhanh, việc khó dùng model mạnh nhất":
     "Coding agents and models first: quick models for easy tasks, the strongest fitting model for hard ones",
   "Mức nỗ lực": "Effort",

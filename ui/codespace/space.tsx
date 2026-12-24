@@ -83,6 +83,36 @@ function useToast() {
   return { msg, say };
 }
 
+// Prism đến sau trang vài trăm mili giây rồi mới tô màu, đổi icon, thêm nút đầu trang và thẻ thống kê (đẩy ô soạn
+// xuống): để lộ thì mỗi lần tải lại chớp một màn hình khác. Màn che cùng nền giữ tới khi các phần đó đã vào chỗ.
+// Người dùng tắt phần nào trong Prism thì phần đó không bao giờ tới: sau khi đã có màu chỉ đợi thêm một nhịp. Prism
+// không tới (mất mạng, daemon chậm) thì cũng mở ra, khung vẫn dùng được.
+const COVER_MAX_MS = 6_000, COVER_PARTS_MS = 1_200;
+const dressed = () => {
+  const has = (sel: string) => !!document.querySelector(sel);
+  const stats = !has('[data-testid="home-greeting"]') || (has("[data-stat]") && !has("[data-stat][data-skeleton]"));
+  return stats && has("#ag-prism-theme-toggle") && has('[data-testid="ag-prism-dock-trigger"]');
+};
+function useCover(lift: boolean): "on" | "off" | "gone" {
+  const [st, setSt] = useState<"on" | "off" | "gone">("on");
+  useEffect(() => {
+    if (st === "gone") return;
+    if (st === "off") {
+      const t = setTimeout(() => setSt("gone"), 200);
+      return () => clearTimeout(t);
+    }
+    if (lift) { setSt("off"); return; }
+    let painted = 0;
+    const check = () => {
+      if (!painted && document.documentElement.getAttribute("data-ag-cs-style") === "1") painted = performance.now();
+      if (painted && (dressed() || performance.now() - painted > COVER_PARTS_MS)) setSt("off");
+    };
+    const t = setInterval(check, 50), end = setTimeout(() => setSt("off"), COVER_MAX_MS);
+    return () => { clearInterval(t); clearTimeout(end); };
+  }, [st, lift]);
+  return st;
+}
+
 // Danh sách phiên đồng bộ với máy chủ khi bật "Đồng bộ phiên": phiên mở ở thiết bị khác, trạng thái mới, phiên đã xóa.
 function useSessionSync(list: CodeItem[], setList: (f: (l: CodeItem[]) => CodeItem[]) => void, on: boolean) {
   const listRef = useRef(list); listRef.current = list;
@@ -291,10 +321,11 @@ function Space({ me }: { me: BootData["user"] }) {
   const closeOverlay = useCallback(() => setOverlay(null), []);
   const [wsNote, setWsNote] = useState(false);
   const desk = useDesk();
-  const [prismErr, setPrismErr] = useState(false);
+  const [prismErr, setPrismErr] = useState("");
+  const cover = useCover(!!prismErr);
   // Đường truyền để daemon Prism (chạy ở máy chủ) giao Prism vào tab này, như vào một cửa sổ Antigravity.
   const ask = useRef<(a: HostAsk) => void>(() => {});
-  useEffect(() => { startPrismHost(() => setPrismErr(true), (a) => ask.current(a)); }, []);
+  useEffect(() => { startPrismHost(setPrismErr, (a) => ask.current(a)); }, []);
   usePrismLang();
   usePrismNa();
   useEffect(() => { setPrismSession(sid); }, [sid]);
@@ -634,10 +665,14 @@ function Space({ me }: { me: BootData["user"] }) {
       {overlay === "guide" && <Guide onClose={closeOverlay} />}
       {prismErr && (
         <div className="agy-toast cs-toast" role="alert">
-          {tr("Không tải được giao diện Prism. Khung Code vẫn dùng được.")}
+          {prismErr}
         </div>
       )}
       {msg && <div className="agy-toast cs-toast" role="status">{msg}</div>}
+      {cover !== "gone" && (
+        <div className="cs-cover" data-testid="cs-cover" data-off={cover === "off" || undefined} aria-hidden>
+          <span>{tf("Đang mở {name}…", { name: codeSpaceName() })}</span></div>
+      )}
     </div>
     </HostStore>
   );

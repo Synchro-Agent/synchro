@@ -204,6 +204,8 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
 .cs-ask-b button:first-child{background:var(--primary);color:var(--primary-foreground);
   border-color:transparent}
 .cs-ask-s,.cs-note{font-size:13px;color:var(--muted-foreground)}
+/* Prism vẽ viền cho dòng thông báo của hệ thống: chữ cần lề để không chạm viền. */
+.cs-note{padding:6px 12px}
 .cs-wswait{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;
   border:1px solid var(--border);font-size:13px;color:var(--secondary-foreground)}
 .cs-wswait b{font-weight:500}
@@ -277,7 +279,7 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
 /* Thanh rất hẹp (điện thoại): Prism thu nút model còn mỗi biểu tượng. Model không có logo hãng (Tự động, Orchestra)
    thì hiện biểu tượng này thay vì một nút tròn trống. */
 .cs-mtrig-i{display:none}
-.agy-composer-footer[data-t~="2"] .cs-mtrig:not(:has(>[data-testid="model-selector-icon"])) .cs-mtrig-i{display:flex}
+.agy-composer-footer[data-t~="1"] .cs-mtrig:not(:has(>[data-testid="model-selector-icon"])) .cs-mtrig-i{display:flex}
 .cs-foot-l .cs-pop-anchor{display:flex;min-width:0}
 .cs-foot-l .cs-chip{min-width:0;overflow:hidden}
 .cs-foot-l .cs-chip>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -398,8 +400,19 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
   .cs-exit .cs-exit-t,.cs-proj-b .cs-ell{display:none}
   .cs-proj{max-width:none;flex:none}
   .cs-crumb{min-width:64px}
+  /* Prism thêm hai nút nữa vào thanh này: các nút đứng sát nhau để tên phiên không bị cắt còn một chữ. */
+  .cs-head,.cs-head-lead{gap:2px}
+  .cs-tools{gap:0}
 }
 @media (prefers-reduced-motion:reduce){.cs-split .cs-side{transition:none}}
+/* Màn che lúc mở trang (useDressed trong space.tsx): đúng nền trang, không nhận chuột, mờ đi khi Prism đã trang trí
+   xong. */
+.cs-cover{position:absolute;inset:0;z-index:200;pointer-events:none;background:var(--background);
+  display:grid;place-items:center;font-size:13px;color:var(--muted-foreground);transition:opacity .16s ease}
+.cs-cover[data-off]{opacity:0}
+/* Chỉ khi phải chờ lâu (daemon của tài khoản vừa khởi động) mới nói đang mở. */
+.cs-cover>span{opacity:0;animation:cs-cover-t .3s ease 1.2s forwards}
+@keyframes cs-cover-t{to{opacity:1}}
 
 /* Ô soạn: đính kèm, menu +, chế độ, ⋮, lệnh / và @, bảng lệnh ⌘K, bảng ngữ cảnh, mức dùng, tin chờ. Chỉ bố cục; màu
    lấy từ biến của Prism, bề mặt (kính, nền bảng) do luật data-testid / agy-* của Prism vẽ. */
@@ -582,8 +595,14 @@ a.cs-setdlg-btn{display:inline-flex;align-items:center;gap:5px;text-decoration:n
 .cs-setdlg-chip button{display:grid;place-items:center;width:18px;height:18px;padding:0;border:0;border-radius:4px;
   background:none;color:inherit;cursor:pointer}
 .cs-setdlg-chip button:hover{color:var(--foreground);background:var(--ag-cs-hover-wash,var(--secondary))}
-/* Màn hẹp: cột điều hướng thu còn 120px; nút sáng / tối của chủ nhà chỉ còn biểu tượng. */
+/* Thẻ của Prism là khối riêng ngay sau khối của chủ nhà: cách ra như các khối khác của hộp thoại. */
+html .cs-setdlg .cs-setdlg-body #ag-cs-settings-sec{margin-top:12px}
+/* Màn hẹp: cột điều hướng thu còn 120px; nút sáng / tối của chủ nhà chỉ còn biểu tượng; đầu thẻ của Prism xuống dòng
+   thay vì đẩy số phiên bản và mũi tên ra ngoài khung. */
 @media (max-width:600px){
+  html .cs-setdlg .cs-setdlg-body #ag-cs-settings-sec .ag-cs-settings-fold-left{flex:1 1 0;min-width:0;flex-wrap:wrap}
+  html .cs-setdlg .cs-setdlg-body #ag-cs-settings-sec .ag-cs-settings-fold-right{flex:none}
+  html .cs-setdlg .cs-setdlg-body #ag-cs-settings-sec .ag-cs-settings-fold-summary{display:none}
   .cs-setdlg{max-width:calc(100vw - 24px);max-height:calc(100vh - 48px)}
   .cs-setdlg-nav{width:120px;padding:10px 8px}
   .cs-setdlg-body .p-6{padding:16px}
@@ -594,7 +613,7 @@ a.cs-setdlg-btn{display:inline-flex;align-items:center;gap:5px;text-decoration:n
 
 /* Hộp thoại (Tải lên, xem lại đoạn dán) và bảng lệnh ⌘K: lớp mờ phủ trang, hộp ở giữa / gần đỉnh. */
 .cs-veil{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:16px;
-  background:color-mix(in srgb,var(--background) 55%,transparent)}
+  background:var(--scrim)}
 .cs-veil-top{place-items:start center;padding-top:14vh}
 .cs-dialog{width:min(520px,100%);max-height:84vh;overflow:auto;display:flex;flex-direction:column;gap:12px;
   padding:16px;border-radius:16px;border:1px solid var(--border)}

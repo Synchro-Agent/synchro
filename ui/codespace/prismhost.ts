@@ -16,6 +16,7 @@
 // Không có mã nào của Prism ở đây: mọi thứ Prism vẽ đều đến từ biểu thức daemon dựng bằng builder upstream.
 
 import { claimPrismUsageCache } from "../../shared/prismusage";
+import { tr, trs } from "../i18n";
 import { ls, userScope } from "../userscope";
 import { installHostLocale } from "./hostlocale";
 import { installHostPage } from "./hostpage";
@@ -101,6 +102,9 @@ export function masterImages(dock: ParentNode) {
 }
 
 let started = false;
+// Máy chủ đang đổi bản hay chưa tới được (EventSource không tự nối lại khi nhận trạng thái lỗi) thì thử lại sớm; đủ
+// chỗ cho người khác rồi thì đợi lâu hơn.
+const RETRY_MS = 4_000, RETRY_MAX_MS = 60_000, FULL_RETRY_MS = 30_000;
 /** Phiên đang mở trong tab; undefined: trang chưa báo. */
 let session: number | null | undefined;
 let sendSession: (() => void) | null = null;
@@ -137,7 +141,8 @@ async function migrateLegacy(tab: string, doc: string) {
 /** Việc của chủ nhà mà menu tệp của Prism xin: đưa tệp ra trước trong cây thư mục, hoặc tải tệp về máy người dùng. */
 export type HostAsk = { op: "reveal"; path: string } | { op: "download"; path: string; url: string };
 
-/** Bật đường truyền cho tab /code này (gọi một lần; gọi lại không làm gì). onRefused: máy chủ từ chối mở. */
+/** Bật đường truyền cho tab /code này (gọi một lần; gọi lại không làm gì). onRefused: máy chủ từ chối mở, kèm lý do;
+ *  chuỗi rỗng khi đã nối được. */
 export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a: HostAsk) => void) {
   if (started || typeof window === "undefined") return;
   started = true;
@@ -187,57 +192,72 @@ export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a:
     settle(id, thenable ? {} : v);
   };
 
-  const q = new URLSearchParams({
-    tab: H.tab, doc: H.doc, lang: navigator.language || "",
-    url: location.origin + location.pathname + location.search, title: document.title,
-  });
-  const es = new EventSource(`${API}?${q}`);
-  es.addEventListener("hello", (ev) => {
-    const d = JSON.parse((ev as MessageEvent<string>).data) as { tab: string; bindings: string[] };
-    if (ID.test(d.tab) && d.tab !== H.tab) {
-      H.tab = d.tab;
-      sessionStorage.setItem(TAB_KEY, d.tab);
-    }
-    for (const n of d.bindings) define(n);
-    H.send = sendBinding;
-    for (const [n, p] of H.q.splice(0)) sendBinding(n, p);
-    sendSession = () => {
-      if (session === undefined) return;
-      void post({ k: "ctx", tab: H.tab, doc: H.doc, session }).catch(logPost);
+  let wait = RETRY_MS;
+  const connect = () => {
+    const q = new URLSearchParams({
+      tab: H.tab, doc: H.doc, lang: navigator.language || "",
+      url: location.origin + location.pathname + location.search, title: document.title,
+    });
+    const es = new EventSource(`${API}?${q}`);
+    es.addEventListener("hello", (ev) => {
+      wait = RETRY_MS;
+      onRefused?.("");
+      const d = JSON.parse((ev as MessageEvent<string>).data) as { tab: string; bindings: string[] };
+      if (ID.test(d.tab) && d.tab !== H.tab) {
+        H.tab = d.tab;
+        sessionStorage.setItem(TAB_KEY, d.tab);
+      }
+      for (const n of d.bindings) define(n);
+      H.send = sendBinding;
+      for (const [n, p] of H.q.splice(0)) sendBinding(n, p);
+      sendSession = () => {
+        if (session === undefined) return;
+        void post({ k: "ctx", tab: H.tab, doc: H.doc, session }).catch(logPost);
+      };
+      sendSession();
+      migrateLegacy(H.tab, H.doc).catch(logPost);
+    });
+    es.addEventListener("masters", (ev) => {
+      const { req, files } = JSON.parse((ev as MessageEvent<string>).data) as { req: string; files: string[] };
+      const want = files.filter((f) => MASTER_FILE.test(f));
+      void Promise.allSettled(want.map(masterBlob)).then((rs) => {
+        const urls: Record<string, string> = {};
+        rs.forEach((r, i) => { if (r.status === "fulfilled") urls[want[i]] = r.value; });
+        return post({ k: "masters", tab: H.tab, doc: H.doc, req, urls });
+      }).catch(logPost);
+    });
+    es.addEventListener("bind", (ev) =>
+      define((JSON.parse((ev as MessageEvent<string>).data) as { name: string }).name));
+    es.addEventListener("host", (ev) => onAsk?.(JSON.parse((ev as MessageEvent<string>).data) as HostAsk));
+    es.addEventListener("ev", (ev) => {
+      const { id } = JSON.parse((ev as MessageEvent<string>).data) as { id: string };
+      const s = document.createElement("script");
+      s.src = `${API}/x/${id}`;
+      // Chạy theo đúng thứ tự daemon gửi, như các lệnh trên một phiên CDP.
+      s.async = false;
+      s.onload = () => s.remove();
+      s.onerror = () => {
+        s.remove();
+        void post({ k: "ret", id, s: "err", e: "Không tải được biểu thức từ máy chủ" }).catch(logPost);
+      };
+      document.head.appendChild(s);
+    });
+    // Trình duyệt tự nối lại; máy chủ nhận ra tài liệu này qua doc và báo daemon một ngữ cảnh mới như khi nối lại.
+    es.onerror = () => {
+      console.warn("[prism-host] đường truyền Prism mất kết nối, đang nối lại", es.readyState);
+      if (es.readyState !== EventSource.CLOSED) return;
+      setTimeout(connect, wait);
+      wait = Math.min(wait * 2, RETRY_MAX_MS);
     };
-    sendSession();
-    migrateLegacy(H.tab, H.doc).catch(logPost);
-  });
-  es.addEventListener("masters", (ev) => {
-    const { req, files } = JSON.parse((ev as MessageEvent<string>).data) as { req: string; files: string[] };
-    const want = files.filter((f) => MASTER_FILE.test(f));
-    void Promise.allSettled(want.map(masterBlob)).then((rs) => {
-      const urls: Record<string, string> = {};
-      rs.forEach((r, i) => { if (r.status === "fulfilled") urls[want[i]] = r.value; });
-      return post({ k: "masters", tab: H.tab, doc: H.doc, req, urls });
-    }).catch(logPost);
-  });
-  es.addEventListener("bind", (ev) => define((JSON.parse((ev as MessageEvent<string>).data) as { name: string }).name));
-  es.addEventListener("host", (ev) => onAsk?.(JSON.parse((ev as MessageEvent<string>).data) as HostAsk));
-  es.addEventListener("ev", (ev) => {
-    const { id } = JSON.parse((ev as MessageEvent<string>).data) as { id: string };
-    const s = document.createElement("script");
-    s.src = `${API}/x/${id}`;
-    // Chạy theo đúng thứ tự daemon gửi, như các lệnh trên một phiên CDP.
-    s.async = false;
-    s.onload = () => s.remove();
-    s.onerror = () => {
-      s.remove();
-      void post({ k: "ret", id, s: "err", e: "Không tải được biểu thức từ máy chủ" }).catch(logPost);
-    };
-    document.head.appendChild(s);
-  });
-  // Trình duyệt tự nối lại; máy chủ nhận ra tài liệu này qua doc và báo daemon một ngữ cảnh mới như khi nối lại.
-  es.onerror = () => console.warn("[prism-host] đường truyền Prism mất kết nối, đang nối lại", es.readyState);
-  es.addEventListener("refused", (ev) => {
-    es.close();
-    const reason = (JSON.parse((ev as MessageEvent<string>).data) as { reason?: string }).reason ?? "";
-    console.error("[prism-host] máy chủ không mở đường truyền:", reason);
-    onRefused?.(reason);
-  });
+    es.addEventListener("refused", (ev) => {
+      es.close();
+      const { reason, full } = JSON.parse((ev as MessageEvent<string>).data) as { reason?: string; full?: boolean };
+      console.error("[prism-host] máy chủ không mở đường truyền:", reason);
+      onRefused?.(full
+        ? trs("Levitate đang có nhiều người dùng nên giao diện đầy đủ chưa mở được.", "Synchro sẽ tự thử lại.")
+        : tr("Không tải được giao diện Prism. Khung Code vẫn dùng được."));
+      if (full) setTimeout(connect, FULL_RETRY_MS);
+    });
+  };
+  connect();
 }
