@@ -6,8 +6,16 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import * as I from "../icons";
 import { Lockup, Mark } from "../brand";
-import { tf, tr, useLangVer } from "../i18n";
+import { tf as tfNow, tr as trNow, useLangVer } from "../i18n";
+import { CODE_SPACE_NAME } from "../../shared/spacename";
 import type { DesktopDmg, DesktopRelease } from "../../shared/desktop/release";
+
+// Trang dựng ở máy chủ luôn là tiếng Việt. Từ điển tiếng Anh về trước lúc React gắn vào trang thì lần vẽ đầu ra tiếng
+// Anh, lệch với bản đó (lỗi hydrate): lần vẽ đầu giữ tiếng Việt, từ điển báo về (useLangVer) mới dịch.
+function useWords() {
+  const l = useLangVer() ? undefined : "vi";
+  return { tr: (s: string) => trNow(s, l), tf: (s: string, v: Parameters<typeof tfNow>[1]) => tfNow(s, v, l) };
+}
 
 type Phone = "ios" | "android";
 const NAME: Record<Phone, string> = { ios: "iPhone", android: "Android" };
@@ -27,7 +35,7 @@ function DesktopArt() {
             <div className="dl-win-brand"><Lockup height={11} /></div>
             <span className="on"><I.Plus size={11} />Mới</span>
             <span><I.Folder size={11} />Dự án</span>
-            <span><I.Code size={11} />Code</span>
+            <span><I.Code size={11} />{CODE_SPACE_NAME}</span>
             <em>Gần đây</em>
             <span className="r">Lịch trình Đà Lạt 3 ngày</span>
             <span className="r">Tóm tắt báo cáo quý III</span>
@@ -90,7 +98,7 @@ const MAC_D = [
 
 /** Nút tải bản macOS: bản hợp với máy đang xem đứng trước, bản cho loại chip kia là nút phụ. */
 function MacDownload({ mac }: { mac: DesktopRelease }) {
-  useLangVer();
+  const { tr, tf } = useWords();
   const [arch, setArch] = useState<DesktopDmg["arch"]>("arm64");
   useEffect(() => {
     intelMac().then((x) => { if (x) setArch("x64"); },
@@ -118,7 +126,7 @@ function MacDownload({ mac }: { mac: DesktopRelease }) {
 }
 
 export function DownloadView({ mac }: { mac: DesktopRelease | null }) {
-  useLangVer();
+  const { tr } = useWords();
   const [android, setAndroid] = useState(false);
   const [toast, setToast] = useState("");
   useEffect(() => { setAndroid(/android/i.test(navigator.userAgent)); }, []);
