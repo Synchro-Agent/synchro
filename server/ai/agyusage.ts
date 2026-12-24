@@ -156,20 +156,47 @@ const PRESS_KEY =
   /[[(][yn]\/[yn][\])]|\(y\)es|\bupdate now\b|\bpress (?:any key|(?:enter|return|y|n)\b(?! to (?:send|submit)))/i;
 const FIRST_RUN = /colou?r scheme|\btheme\b|\bterms\b|privacy|help improve|data use|telemetry|\bconsent\b/i;
 const LOADING = /loading|fetching|signing in|connecting|initiali[sz]ing|please wait/i;
-// Ô nhập của phiên chat đang trống: màn hình là phiên chat, chữ "theme" hay "terms" phía trên chỉ là mẹo hoặc tin báo.
-const EMPTY_BOX = /^\s*[│┃║]?\s*[>❯›]\s*(?:(?:ask|type)\b.*)?[│┃║]?\s*$/i;
-const PROMPT = /^\s*[│┃║]?\s*[>❯›]\s*(\S.*)?$|ask anything|type (?:your|a) message|\/ for commands/i;
+// Dòng có dấu nhắc, kèm chữ đứng sau dấu. Một câu hỏi trả lời bằng cách gõ, một mục menu đang chọn và ô chat trông gần
+// như nhau: chỉ coi là ô chat khi có bằng chứng (chữ mờ của ô chat, dòng nhắc phím tắt, khung viền quanh ô).
+const LINE = /^\s*[│┃║]?\s*[>❯›]\s*(.*?)[\s█▌▏▎_]*[│┃║]?\s*$/;
+const CHAT_EMPTY = /^(?:ask anything|type (?:your|a) (?:message|prompt|question|request))\b/i;
+const CHAT_HINT = /\? for shortcuts|\/ for commands/i;
+const RULE = /^\s*[╭┌┏╔├]?[─━═╌]{3,}[╮┐┓╗┤╯┘┛╝]?\s*$|^\s*[╰└┗╚][─━═╌]{3,}[╯┘┛╝]\s*$/;
+// Câu hỏi hay lời dặn gõ ngay trên dấu nhắc. "Type /help to…" là mẹo của ô chat, "Enter to send" là chú thích phím.
+const ASKING = /[?:]\s*[│┃║]?\s*$|\b(?:type|enter|press|input)\b.*\bto\b(?! (?:send|submit))/i;
+const TIP = /\b(?:type|use|try|run|enter|with)\s+[/@?]/i;
+type Input = "chat" | "asked" | "picked" | null;
+/** Dòng có dấu nhắc thấp nhất là gì. null: không có, hoặc không đủ bằng chứng để gõ vào. */
+function inputOf(rows: string[]): Input {
+  const at = rows.findLastIndex((l) => LINE.test(l));
+  if (at < 0) return null;
+  const text = LINE.exec(rows[at])![1];
+  if (CHAT_EMPTY.test(text)) return "chat";
+  if (text) return text.startsWith("/") ? null : "picked";
+  const above = rows.slice(0, at).filter((l) => !RULE.test(l)).slice(-3);
+  if (above.some((l) => ASKING.test(l) && !TIP.test(l))) return "asked";
+  const framed = RULE.test(rows[at - 1] ?? "") && RULE.test(rows[at + 1] ?? "");
+  return framed || rows.some((l) => CHAT_HINT.test(l)) ? "chat" : null;
+}
+/** Phiên chat đang mở, ô nhập trống: chỗ duy nhất được gõ lệnh. Menu mở phía trên ô chat thì phím rơi vào menu. */
+function chatReady(screen: string[]): boolean {
+  const rows = screen.filter((l) => l.trim());
+  const picked = rows.slice(-20).some((l) => /[>❯›]\s/.test(l) && inputOf([l]) === "picked");
+  return inputOf(rows) === "chat" && !PRESS_KEY.test(rows.slice(-6).join("\n")) && !(picked && asksUser(screen));
+}
 /** Câu hỏi của người dùng đang hiện, hoặc null. Không chắc thì coi là câu hỏi: thà không đọc được hơn là đáp thay. */
 export function waitsFor(screen: string[]): PlanStep | null {
-  const rows = screen.filter((l) => l.trim()), tail = rows.slice(-6), all = rows.slice(-20).join("\n");
-  const chat = tail.some((l) => EMPTY_BOX.test(l));
-  if (!PRESS_KEY.test(tail.join("\n")) && (chat || !asksUser(screen))) return null;
+  if (chatReady(screen)) return null;
+  const rows = screen.filter((l) => l.trim()), all = rows.slice(-20).join("\n"), input = inputOf(rows);
+  const asks = input === "asked" || input === "picked" || PRESS_KEY.test(rows.slice(-6).join("\n"));
+  if (!asks && !asksUser(screen)) return null;
   if (/login method|\bsign in with\b|continue with google/i.test(all)) return "signin";
   return /\btrust\b/i.test(all) ? "trust" : FIRST_RUN.test(all) ? "first-run" : "question";
 }
 
-// Bản phác màn hình cho nhật ký: chỉ giữ những từ nằm trong danh sách này; mọi từ khác thành "x" kèm số chữ. Email, tên
-// tài khoản, đường dẫn, mã dự án vì vậy không bao giờ lọt vào nhật ký, kể cả ở một màn hình chưa ai thấy.
+// Bản phác màn hình cho nhật ký: chỉ giữ những từ nằm trong danh sách này; mọi từ khác thành "x" kèm số chữ. Số chỉ
+// giữ khi là phần trăm, thời lượng hay số lượt; số khác thành "#", các cụm số liền nhau gộp làm một. Email, tên tài
+// khoản, đường dẫn, số điện thoại, mã đăng nhập, địa chỉ máy vì vậy không lọt vào nhật ký, kể cả ở màn hình lạ.
 const WORDS = new Set((`
   a about accept account agree agy ai all allow always and antigravity any anything api apply argon ask at auth
   authentication authorization auto available back balance browser buckets by cancel card change check choose
@@ -188,10 +215,17 @@ const WORDS = new Set((`
   try two type ultra unable unavailable unknown up update updates upgrade usage use used using v version wait
   waiting want warning week weekly welcome what will window with within work workspace
   yes you your`).trim().split(/\s+/));
+const LETTER = String.raw`[\p{L}\p{N}_]`;
+const TOKEN = new RegExp([
+  String.raw`(?<!${LETTER}|\d[ .-])(?<kept>\d{1,3}(?:\.\d{1,2})?(?:\s*%|[ -]?(?:d|h|m|s|days?|hrs?|hours?`
+    + String.raw`|mins?|minutes?)(?!${LETTER})|\s+(?:remaining|left|used|requests?|credits?)(?!${LETTER})))`,
+  String.raw`(?<!${LETTER})(?<digits>\d+(?:[ .-]+\d+)*)(?!${LETTER})`, `${LETTER}+`,
+].join("|"), "gu");
 export function outline(text: string, max: number): string {
   const rows = text.split("\n").map((l) => l
     .replace(/\S*@\S*|\S*:\/\/\S*|(?:~|\b[A-Za-z]:)?[\\/][^\s"',]*[\\/][^\s"',]*/g, "…")
-    .replace(/[\p{L}\p{N}_]+/gu, (w) => (/^\d{1,4}[a-z]?$/i.test(w) || WORDS.has(w.toLowerCase()) ? w : `x${w.length}`))
+    .replace(TOKEN, (w, kept?: string, digits?: string) =>
+      (kept || WORDS.has(w.toLowerCase()) ? w : digits ? "#" : `x${w.length}`))
     .replace(/([^\p{L}\p{N}\s])\1{2,}/gu, "$1").replace(/\s+/g, " ").trim()).filter(Boolean);
   const all = rows.join(" | ");
   return all.length <= max ? all : `${all.slice(0, Math.floor(max / 3))}…${all.slice(1 + Math.floor(max / 3) - max)}`;
@@ -255,7 +289,7 @@ async function byScreen(bin: string, env: Record<string, string>, cwd: string): 
       // Danh sách gợi ý lệnh hiện ra sau khi gõ cũng là một menu: chỉ xét câu hỏi trước lúc gõ hoặc khi bảng không ra.
       if (step && (!sent || still > 3000)) return fail("chờ người dùng", step);
     }
-    if (!sent && still > 1200 && Date.now() - t0 > 2000 && screen.some((l) => PROMPT.test(l)) && !agySignedOut(now)) {
+    if (!sent && still > 1200 && Date.now() - t0 > 2000 && chatReady(screen) && !agySignedOut(now)) {
       // Gõ lệnh, thấy lệnh hiện trong ô nhập rồi mới Enter: Enter không bao giờ rơi vào một màn hình không nhận chữ.
       p.write("/usage");
       const typed = () => screenOf(raw).some((l) => /(?:[>❯›].*|^[\s│┃║]*)\/usage\b/.test(l));
@@ -265,7 +299,7 @@ async function byScreen(bin: string, env: Record<string, string>, cwd: string): 
       p.write("\r");
       await sleep(1200);
       // Enter đầu chỉ chọn gợi ý, lệnh vẫn nằm trong ô nhập: Enter lần nữa để chạy.
-      const box = screenOf(raw).filter((l) => l.trim()).findLast((l) => PROMPT.test(l)) ?? "";
+      const box = screenOf(raw).filter((l) => l.trim()).findLast((l) => LINE.test(l)) ?? "";
       if (/[>❯›]\s*\/usage\s*[│┃║]?\s*$/.test(box) && !agyWindows(screenOf(raw).join("\n")).length) p.write("\r");
       sent = since = Date.now();
       continue;
@@ -288,7 +322,8 @@ export async function agyUsage(scope: string): Promise<AgyUsage> {
   if (!tries[0] || (!tries[0].windows.length && !tries[0].stop)) tries.push(await byScreen(bin, env, cwd));
   const r = tries.at(-1)!;
   if (!r.windows.length) {
-    const line = `[agy-usage] chưa đọc được hạn mức: bản ${outline(s.version ?? "?", 40)}, `
+    const ver = /\d+(?:\.\d+){1,3}/.exec(s.version ?? "")?.[0] ?? "?";
+    const line = `[agy-usage] chưa đọc được hạn mức: bản ${ver}, `
       + `việc chờ ${r.step ?? "không rõ"}; ${tries.map((x) => x.note).join("; ")}`;
     // Trang tự đọc lại vài phút một lần: cùng một màn hình thì ghi một lần là đủ.
     if (line !== logged) console.warn(logged = line);
