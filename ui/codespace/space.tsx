@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as I from "../icons";
 import { IconSetContext } from "../iconset";
 import { LEVITATE_ICONS } from "../levitateicons";
-import { getLang, tf, tr, trc, trs } from "../i18n";
+import { getLang, tf, tr, trc, trs, useLangVer } from "../i18n";
 import { AUTO, seedModels } from "../models";
 import { seedCaps } from "../capsclient";
 import {
@@ -26,9 +26,8 @@ import { Composer } from "./composer";
 import { ScrollBottom, Thread, TurnRail } from "./thread";
 import { blocksOf, type Att } from "./compose";
 import { useCodeSession, type Meta } from "./session";
-import { type HostAsk, setPrismSession, startPrismHost } from "./prismhost";
+import { type HostAsk, letScriptClicks, setPrismSession, startPrismHost } from "./prismhost";
 import { usePrismLang } from "./hostlang";
-import { usePrismNa } from "./prismna";
 import { Popper, type PalItem } from "./menus";
 import { Dialog } from "./attach";
 import { PaneHost, PaneToggles, useWorkspace } from "./panes";
@@ -57,6 +56,7 @@ const SUGGEST = [
 // Chỉ Synchro Desktop tải phần này: trang trên web không mang mã và CSS của nó.
 const CodeDesk = dynamic(() => import("./desk/codedesk").then((m) => m.CodeDesk), { ssr: false });
 const NARROW = "(max-width: 860px)";
+const NA_CHAT = "synPrismNaChat";
 function useNarrow() {
   const [n, setN] = useState(() => typeof window !== "undefined" && matchMedia(NARROW).matches);
   useEffect(() => {
@@ -338,7 +338,8 @@ function Space({ me }: { me: BootData["user"] }) {
   const ask = useRef<(a: HostAsk) => void>(() => {});
   useEffect(() => { startPrismHost(setPrismErr, (a) => ask.current(a)); }, []);
   usePrismLang();
-  usePrismNa();
+  // Đổi ngôn ngữ thì vẽ lại: câu có biến ("Thoát Levitate", "4 giờ") dựng lúc vẽ, bộ dịch trang không đổi được.
+  useLangVer();
   useEffect(() => { setPrismSession(sid); }, [sid]);
   // Sáng / tối của chủ nhà theo cài đặt giao diện của Synchro (class trên <body>); Prism với themeOverride "auto" theo.
   useHostTheme();
@@ -384,6 +385,18 @@ function Space({ me }: { me: BootData["user"] }) {
   }, [sid, branch, setList]);
   useEffect(() => {
     ask.current = (a) => {
+      if (a.op === "na") {
+        if (a.what === "wallpaper") {
+          say(trs("Không áp dụng trên web: Synchro không đọc được tệp và thư viện game trên máy của bạn."));
+          return;
+        }
+        // Prism hỏi dịch vụ Trò chuyện mỗi lần trang mở khi công tắc đang bật: nói một lần cho mỗi tab.
+        if (sessionStorage.getItem(NA_CHAT)) return;
+        sessionStorage.setItem(NA_CHAT, "1");
+        say(trs("Không áp dụng ở Levitate: chế độ Trò chuyện cần dịch vụ chạy trong ứng dụng máy tính gốc.",
+          "Để trò chuyện, dùng khung chat của Synchro."));
+        return;
+      }
       if (a.op === "reveal") {
         w.reveal(a.path);
         say(tr("Đã mở thư mục chứa tệp trong khung Tệp"));
@@ -430,17 +443,7 @@ function Space({ me }: { me: BootData["user"] }) {
     say(tr("Đã xóa mọi phiên Code"));
   };
   const openSettings = () => setOverlay("settings");
-  // Nút "Giao diện gốc" trong Prism Dock mở cài đặt bằng cách tự bấm settings-button, nhưng Dock đang mở lại chặn mọi
-  // lần bấm ngoài nó (chỉ để đóng Dock), kể cả lần bấm của chính Prism. Nghe ở window, trước chỗ Dock chặn.
-  useEffect(() => {
-    const on = (e: MouseEvent) => {
-      const el = e.target;
-      if (e.isTrusted || !(el instanceof Element) || !el.closest('[data-testid="settings-button"]')) return;
-      setOverlay("settings");
-    };
-    window.addEventListener("click", on, true);
-    return () => window.removeEventListener("click", on, true);
-  }, []);
+  useEffect(() => letScriptClicks(() => setOverlay("settings")), []);
   const pal = (): PalItem[] => [
     { t: tr("Cài đặt"), d: tf("Cài đặt của {name}", { name: codeSpaceName() }), f: () => openSettings() },
     { t: tr("Hướng dẫn"), d: tr("Chế độ, lệnh, phím tắt, chạy thử, ngữ cảnh, bảo mật"), f: () => setOverlay("guide") },
@@ -527,7 +530,7 @@ function Space({ me }: { me: BootData["user"] }) {
             {/* Ô biểu tượng của chủ nhà (bấm để mở phiên mới): Levitate không có logo nên chỉ đặt một khung SVG trống,
                 Prism vẽ dấu của Prism vào đó như vào biểu tượng của cửa sổ chủ nhà gốc. */}
             <button type="button" className="cs-brand" data-testid="app-icon-new-conversation-button"
-              onClick={() => go(null)} aria-label={tr("Phiên mới")} title={tr("Phiên mới")}>
+              onClick={() => go(null)} aria-label={trc("Phiên mới", "codeSpace")} title={trc("Phiên mới", "codeSpace")}>
               <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden /></button>
             <span className="cs-name" data-notr>{codeSpaceName()}</span>
             <span className="cs-flex" />
@@ -539,7 +542,7 @@ function Space({ me }: { me: BootData["user"] }) {
           </div>
           <nav data-testid="sidebar-navigation-items" className="cs-nav">
             <button type="button" data-testid="new-conversation-button" className="cs-new" onClick={() => go(null)}>
-              <I.Plus size={15} />{tr("Phiên mới")}</button>
+              <I.Plus size={15} />{trc("Phiên mới", "codeSpace")}</button>
           </nav>
           {q !== null && (
             <input className="cs-search agy-fastpick" autoFocus value={q} placeholder={trc("Tìm phiên…", "codeSpace")}
@@ -561,7 +564,9 @@ function Space({ me }: { me: BootData["user"] }) {
             {(nArch > 0 || showArch) && (
               <button type="button" className="cs-foot-btn" aria-pressed={showArch}
                 onClick={() => setShowArch(!showArch)}>
-                <I.Archive size={15} />{showArch ? tr("Phiên đang dùng") : `${tr("Đã lưu trữ")} (${nArch})`}</button>
+                <I.Archive size={15} />{showArch ? tr("Phiên đang dùng")
+                  // Chữ và số là hai nút văn bản: bản dịch của Prism tra nguyên câu, có số đi kèm thì không khớp.
+                  : <>{tr("Đã lưu trữ")}<span>({nArch})</span></>}</button>
             )}
             <button type="button" data-testid="settings-button" className="cs-foot-btn"
               aria-expanded={overlay === "settings"} onClick={openSettings}><I.Gear size={15} />
@@ -582,7 +587,7 @@ function Space({ me }: { me: BootData["user"] }) {
                   title={tr("Mở thanh bên")} onClick={showSide}><I.Panel size={16} /></button>
               )}
               <span data-testid="breadcrumb-segment" className="cs-crumb" data-notr={!!title || undefined}>
-                {title ?? tr("Phiên mới")}</span>
+                {title ?? trc("Phiên mới", "codeSpace")}</span>
               <ProjectHeader git={w.git} available={w.status?.available !== false} reason={w.status?.reason}
                 ensureSid={ensureSid} say={say} onCloned={(g, id) => { w.setGitOf(id, g); w.open("files"); }}
                 onBranch={(b) => {
@@ -632,15 +637,16 @@ function Space({ me }: { me: BootData["user"] }) {
               </div>
             ) : (
               <div className="agy-home cs-home">
-                {/* Cột giữa như trang chủ của replica: nhóm lời chào (biểu tượng, tiêu đề) canh giữa, rồi tới ô soạn.
-                    Home Studio của Prism chèn thẻ ngay sau home-greeting nên cũng nằm giữa, chữ cũng canh giữa.
-                    Chữ đặt thẳng trong h1: lớp .home-greeting-title làm style.css của Prism đổi tiêu đề sang phông có
-                    chân. */}
+                {/* Cột giữa như trang chủ của replica: nhóm lời chào canh giữa, rồi ô soạn. Home Studio của Prism chèn
+                    thẻ ngay sau home-greeting. Dấu nằm trong home-greeting với lớp home-greeting-mark để cỡ và màu
+                    (Logo trong cài đặt của Prism) do style.css của Prism quyết. Chữ đặt thẳng trong h1 như replica: lớp
+                    home-greeting-title đổi tiêu đề sang phông có chân, trái với phông của Levitate. */}
                 <div className="cs-home-col">
                   <div className="cs-hello">
-                    <svg className="cs-hello-mark" width="18" height="18" viewBox="0 0 24 24" aria-hidden>
-                      <path fill="currentColor" d={HELLO_MARK} /></svg>
-                    <h1 data-testid="home-greeting" className="cs-greet">{tr("Hôm nay bạn muốn xây gì?")}</h1>
+                    <h1 data-testid="home-greeting" className="cs-greet">
+                      <svg className="home-greeting-mark" width="18" height="18" viewBox="0 0 24 24" aria-hidden>
+                        <path fill="currentColor" d={HELLO_MARK} /></svg>
+                      {tr("Hôm nay bạn muốn xây gì?")}</h1>
                   </div>
                   {composer(true)}
                   <div className="cs-tips">

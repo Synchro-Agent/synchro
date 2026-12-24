@@ -532,6 +532,10 @@ class Host {
         socks.delete(m.sid);
       } else if (m.t === "omni") {
         this.omniPort = Number.isInteger(m.port) && m.port > 0 && m.port < 65536 ? m.port : 0;
+      } else if (m.t === "na") {
+        // Trang nói lý do bằng thông báo của chủ nhà; câu trả lời trong mặt Prism là của chính upstream.
+        const t = [...this.targets.values()].find((x) => x.wsUrl === m.wsUrl && !x.closed);
+        t?.push("host", { op: "na", what: m.what });
       } else if (m.t === "ws") {
         void this.workspaceCall(m).then((v) => d.post({ t: "wsret", id: m.id, ok: true, v }), (e: unknown) => {
           console.warn("[prism] việc của daemon trong workspace hỏng", m.op, (e as Error)?.message ?? e);

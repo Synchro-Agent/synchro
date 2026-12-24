@@ -324,7 +324,8 @@ function Ask({ a, onAnswer }: { a: AskStep; onAnswer?: OnAnswer }) {
 
 function Text({ text, live, say, dev }: { text: string; live: boolean; say: Say; dev?: DevCtx }) {
   return (
-    <div data-testid="planner-response-text" data-markdown-root="" className="cs-md">
+    // Chữ của model, không phải chữ giao diện: bộ dịch trang của Synchro bỏ qua (nút trong khối code tự dịch).
+    <div data-testid="planner-response-text" data-markdown-root="" className="cs-md" data-notr>
       {/* Markdown theo cấu trúc của chủ nhà gốc (khối code, bảng, checklist) để Prism trang trí như của chính nó. */}
       <MdHost value>
         <Markdown text={unredact(localizeNote(stripPhases(text), tr))} say={say} streaming={live} dev={dev} />

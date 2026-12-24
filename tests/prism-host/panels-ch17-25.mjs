@@ -441,7 +441,7 @@ export const PANELS_CHECKS = [
       const residue = await tab.ev(VTABS_RESIDUE);
       if (tab.side === "replica") await tab.ev(`document.querySelector('[data-test-side-panel]')?.remove()`);
       else {
-        await clickOn(tab, `document.querySelector('.cs-pane-tools [data-testid="toggle-aux-sidebar"]')`, "đóng khung");
+        await clickOn(tab, `document.querySelector('[data-testid="cs-pane-close"]')`, "đóng khung");
       }
       return { ok: off && Boolean(clean), same: { off, residue } };
     },

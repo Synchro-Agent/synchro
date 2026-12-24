@@ -50,8 +50,8 @@ const click = async (expr, what = expr) => {
 };
 const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
 const tid = (id) => q(`[data-testid="${id}"]`);
-// Nút đóng ở cụm nút của khung (cùng mốc toggle-aux-sidebar với nút Terminal trên đầu trang).
-const PANE_CLOSE = q('.cs-pane-tools [data-testid="toggle-aux-sidebar"]');
+// Nút đóng khung nằm ở thanh đầu trang, sau các nút mở khung.
+const PANE_CLOSE = tid("cs-pane-close");
 const has = (sel) => ev(`!!${q(sel)}`);
 const enter = () => t.key("Enter", "Enter", 13);
 const esc = () => t.key("Escape", "Escape", 27);

@@ -175,7 +175,7 @@ export function MoreMenu(p: {
       {m.open && !sub && (
         <Popper anchor={m.ref} right>
           <div data-testid="context-menu-popup" role="menu" className="cs-menu">
-            <Item icon={<I.Plus size={15} />} label={tr("Phiên mới")} onPick={done(onNew)} />
+            <Item icon={<I.Plus size={15} />} label={trc("Phiên mới", "codeSpace")} onPick={done(onNew)} />
             <button type="button" role="menuitem" aria-haspopup="menu" className="agy-overlay-item cs-mi"
               data-testid="cs-rules-item" onClick={() => setSub(true)}>
               <span className="cs-mi-l"><I.Sliders size={15} />{tr("Luật dự án")}</span>

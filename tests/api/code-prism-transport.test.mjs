@@ -176,6 +176,8 @@ try {
     payload: JSON.stringify({ id: 8, action: "get-state", payload: {} }) });
   ok(await until(async () => (await T.transportState(uid)).heldBindings.includes("__agPrismSidebarCall")),
     "lần gọi chế độ Chat hai cực bị giữ và được ghi lại");
+  ok(await until(async () => page.events.some((e) => e.event === "host" && e.data.what === "chat")),
+    "trang được báo chế độ Trò chuyện không áp dụng");
   // Ba cầu AI đi vào phần xử lý của upstream (tests/api/code-prism-ai.test.mjs kiểm khóa và mạng của chúng).
   await sess.send("Runtime.addBinding", { name: "__agPrismThoughtCall" });
   await T.bindingCall(uid, { tab: page.tab, doc: page.doc, name: "__agPrismThoughtCall",
@@ -334,6 +336,8 @@ try {
     payload: JSON.stringify({ id: 2, action: "set-config", payload: { source: { mediaPath: "/etc/hosts" } } }) });
   ok(await until(async () => (await T.transportState(uid)).heldBindings.includes("__agPrismWallpaperCall")),
     "lời gọi ảnh nền mang đường dẫn trên máy bị giữ");
+  ok(await until(async () => page.events.some((e) => e.event === "host" && e.data.what === "wallpaper")),
+    "trang được báo ảnh nền từ ổ đĩa không áp dụng");
   sess.close();
 } catch (e) {
   fail++;

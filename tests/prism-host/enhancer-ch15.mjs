@@ -85,9 +85,9 @@ async function altJump(tab) {
   await toMiddle(tab);
   await sleep(300);
   // Đặt con trỏ chuột và vùng chọn trong thân một khối code đang thấy trên màn.
-  const code = `[...document.querySelectorAll('[data-testid="conversation-view"] pre code')].find((c) => {
+  const code = `[...document.querySelectorAll('[data-testid="conversation-view"] pre .ag-code-body')].find((c) => {
     const b = c.getBoundingClientRect(); return b.height > 20 && b.top > 60 && b.bottom < innerHeight - 160; })
-    || document.querySelector('[data-testid="conversation-view"] pre code')`;
+    || document.querySelector('[data-testid="conversation-view"] pre .ag-code-body')`;
   const c = await centerOf(tab, code, "center");
   await press(tab, c[0], c[1]);
   const inCode = await tab.ev(`!!getSelection().anchorNode?.parentElement?.closest('pre')

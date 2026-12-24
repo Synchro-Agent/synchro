@@ -39,7 +39,7 @@ it runs, without touching its files, so what you see in Levitate is a modified O
   (`server/prismsecretfs.mjs`), and does not pass on calls for features that cannot work here: sidebar chat and
   wallpapers from a local path. It also hides the server's free memory from Prism, and asks Prism to return
   an exported configuration to the page instead of writing a file on the server.
-- `ui/codespace/prismna.ts` locks the switch of a feature that cannot work here and writes the reason beside it.
+- `ui/codespace/prismhost.ts` tells the user, in a message of the host, why such a call was held.
 
 ## What is here
 

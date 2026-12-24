@@ -316,15 +316,18 @@ export const OMNI_CHECKS = [
       const list = `(() => { const b = document.querySelector('[data-testid="conversation-list-sidebar"]')
         .getBoundingClientRect(); return [b.x, b.y, b.width].map(Math.round); })()`;
       const before = [await tab.ev(rows), await tab.ev(list)];
-      // Công tắc trong Dock: /code khóa và nói lý do (không áp dụng), replica để nguyên.
+      // Công tắc trong Dock là của Prism, để nguyên ở cả hai bên; trên /code chủ nhà nói lý do bằng thông báo của mình
+      // khi Prism gọi dịch vụ Trò chuyện (một lần cho mỗi tab).
       await openDock(tab); await railTo(tab, "workspace");
       await clickDock(tab, '[data-testid="prism-ws-subtab-sidebar"]'); await sleep(700);
       const sw = await tab.ev(`(() => { const r = ${inDock('.prism-row[data-prism-key="sidebarStudio"]')};
-        return { off: r.querySelector('[role="switch"]').disabled, why: !!r.querySelector('[data-syn-na]') }; })()`);
+        return { off: r.querySelector('[role="switch"]').disabled }; })()`);
       await shot(tab, "sidebar-studio-setting");
       await closeDock(tab);
-      const told = tab.side === "code" ? sw.off && sw.why : !sw.off && !sw.why;
+      if (tab.side === "code") await tab.ev(`sessionStorage.removeItem("synPrismNaChat")`);
       const on = await setPrism(tab, "sidebarStudio", "on");
+      const told = !sw.off && (tab.side !== "code"
+        || Boolean(await tab.until(`/Trò chuyện/.test(document.querySelector('.cs-toast')?.textContent ?? "")`, 9000)));
       const mounted = Boolean(await tab.until("!!window.__agPrismSidebar?.getState", 20000));
       await sleep(4000);
       const st = await tab.ev(`(() => { const s = window.__agPrismSidebar.getState(); return { engaged: s.engaged,

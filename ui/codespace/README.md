@@ -19,7 +19,12 @@ Files:
 - `brand.ts`, `name.ts`: the space name, set by the host (`shared/spacename.ts`, `ui/spacename.ts`).
   Levitate has no logo: the top-right switch, the sidebar header and the tab title show the name in text only.
 - `prismhost.ts`: the page end of the transport that replaces CDP: the Prism daemon (running on the server) delivers
-  Prism's own payload into the tab, and the page forwards Prism's bindings back to it.
+  Prism's own payload into the tab, and the page forwards Prism's bindings back to it. Prism's surfaces are left as
+  Prism draws them: when it calls something that needs the user's own computer (Sidebar Studio's chat, wallpapers from
+  a local path or a game library), Prism's own error reply shows and the host says why in its own toast. Two things
+  touch what Prism puts on the page: the `src` of the Dock's wallpaper previews is pointed at the same-origin copy of
+  the same file, and clicks Prism makes from script (a download link, the settings button) pass the open Dock's
+  outside-click guard.
 - `hosttheme.ts`, `hostthemeboot.ts`, `hoststore.tsx`: the host's light / dark classes and the store shapes Prism reads,
   including the conversation service (getUserStatus, getAllCascadeTrajectories, getCascadeTrajectory,
   retrieveUserQuotaSummary) on a React Provider, where Prism's Home Studio reads usage.
@@ -37,8 +42,6 @@ Files:
 - `hostlang.ts`: the language `/code` shows follows the language picked in Prism (Vietnamese, or English for every
   language Synchro does not have) without touching Synchro's own saved choice or Prism's settings; Prism on "auto"
   leaves Synchro's choice in charge.
-- `prismna.ts`: the settings of Prism that need the user's own computer (Sidebar Studio, wallpapers from a local path
-  or from a game library) do not apply on the web: the control is locked and the reason is written next to it.
 - `hostpage.ts`: marks the document as already translated (`data-translated`), the signal Prism's host translation
   reads to leave a host with its own translation alone.
 - `hostlocale.ts`: the host language Prism reads (`navigator.language` in the `/code` tab follows Synchro's interface
@@ -65,11 +68,13 @@ Files:
   request, open pull requests, context files).
 - `repo.tsx`: the GitHub repo button and branch chip in the header, and the one-line question dialog.
 - `settingsdialog.tsx`: the host's native Settings dialog. Prism mounts its own settings card under Appearance; the
-  host draws nothing of Prism's.
+  rest of the dialog (frame, tabs, the thinking switch) is the host's.
 - `sourcerow.tsx`: the licence row in that dialog, with the link to this source.
 - `settings.tsx`: Synchro's own setting tabs in that dialog (sessions, permissions, browser, GitHub, editor, running
-  code), built from the host's native controls that Prism's style.css skins inside the dialog (`.agy-card.divide-y`,
-  `[data-slot=toggle-group]`, `.agy-field`), so they look like Prism's settings center. No editor font rows (Prism's
+  code). Cards, choice groups and fields carry the host classes Prism's style.css skins inside the dialog
+  (`.agy-card.divide-y`, `[data-slot=toggle-group]`, `.agy-field`). The switch and the row layout (`cs-setdlg-*` in
+  `structure.css`) are written by hand to the look of Prism's settings card, because Prism scopes its own rules for
+  them to the id of its card (`#ag-cs-settings-sec`), which the host must not reuse. No editor font rows (Prism's
   font-customizer owns `.monaco-editor .view-lines`) and no next-message suggestion (Prism's Prompt Suggester).
 - `viewpref.ts`: the default view of a session, as two separate choices: tool steps folded or open, and model thinking
   shown or hidden (the host switch Prism Dock also reads and presses).

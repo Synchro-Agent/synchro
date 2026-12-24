@@ -189,7 +189,7 @@ export const AI_CHECKS = [
         // Levitate ẩn suy nghĩ ở kiểu xem Bình thường; người dùng chọn kiểu xem Suy nghĩ để thấy chúng.
         await viewAs(tab, "Suy nghĩ");
         // Khung Terminal tự mở khi agent chạy lệnh, và ở khung điện thoại nó phủ cả hội thoại.
-        const close = `document.querySelector('.cs-pane-tools [data-testid="toggle-aux-sidebar"]')`;
+        const close = `document.querySelector('[data-testid="cs-pane-close"]')`;
         if (await tab.ev(`!!${close}`)) await clickOn(tab, close, "đóng khung bên phải");
       } else {
         await conversation(tab);

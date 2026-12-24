@@ -35,6 +35,7 @@ export type DaemonMsg =
   | { t: "ret"; id: number; ok: boolean; v?: unknown; e?: string }
   | { t: "ws"; id: number; op: string; args: Json }
   | { t: "omni"; port: number }
+  | { t: "na"; wsUrl: string; what: string }
   | { t: "fatal"; error: string };
 
 const READY_MS = 30_000;

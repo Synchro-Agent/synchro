@@ -152,7 +152,8 @@ const mayUseNet = (route, payload) => NET_BINDINGS.has(route.key)
 // tệp trên máy nhập tay, thư viện Steam) thì bị giữ: trên PC đó là ổ đĩa của chính người dùng, còn ở đây máy của daemon
 // là máy chủ Synchro dùng chung, và upstream đọc rồi trả nội dung tệp đó cho trang (get-media-blob). Trên web mục này
 // không áp dụng; hộp chọn tệp (pick-media) vẫn đi vào upstream vì nó chỉ mở hộp chọn của hệ điều hành, mà
-// máy này từ chối mở tiến trình, nên trang nhận câu báo của chính upstream.
+// máy này từ chối mở tiến trình, nên trang nhận câu báo của chính upstream. Lần gọi bị giữ thì cầu của upstream trong
+// trang tự báo hết giờ (rpc-timeout); chủ nhà nói lý do ngay bằng thông báo của mình (tin "na").
 const PATH_KEYS = new Set(["path", "mediaPath", "authorizedRoot"]);
 /** Payload có một khóa đường dẫn mang giá trị khác rỗng (ở mọi độ sâu). */
 function carriesMachinePath(v, depth = 0) {
@@ -169,6 +170,13 @@ const HELD_WHEN = new Map([
     test: (req) => carriesMachinePath(req),
   }],
 ]);
+
+// Việc của ảnh nền không bị giữ nhưng chỉ chạy được trên máy của chính người dùng: hộp chọn tệp, tìm thư viện Steam.
+const LOCAL_ONLY = new Set(["pick-media", "detect-steam"]);
+/** Lần gọi này là một việc không áp dụng trên web: tên việc để chủ nhà nói lý do, hay "". */
+const notHere = (route, payload, held) => (route?.key === "SIDEBAR_BINDING" ? "chat"
+  : route?.key === "WALLPAPER_BINDING" && (held || LOCAL_ONLY.has(bindingAction(bindingRequest(payload)))) ? "wallpaper"
+    : "");
 
 let daemon = null;
 let routes = new Map();
@@ -254,6 +262,8 @@ function deliver(sid, data) {
     const held = isHeld(route, m?.params?.payload);
     const seen = held ? heldSeen : forwardedSeen;
     seen.set(name, (seen.get(name) ?? 0) + 1);
+    const what = notHere(route, m?.params?.payload, held);
+    if (what) post({ t: "na", wsUrl: s.wsUrl, what });
     if (!route || held) return;
     // Bộ xử lý của upstream chạy trong ngữ cảnh này (cả phần bất đồng bộ), nên mô-đun cầu biết tab nào gọi.
     callerOf.run({ wsUrl: s.wsUrl, net: mayUseNet(route, m?.params?.payload) },

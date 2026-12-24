@@ -147,7 +147,7 @@ const TABS: { k: PaneKind; label: string; icon: (s: number) => React.ReactNode }
   { k: "browser", label: "Trình duyệt", icon: (s) => <I.Globe size={s} /> },
   { k: "files", label: "Tệp", icon: (s) => <I.Folder size={s} /> },
 ];
-/** Ba nút mở khung workspace ở thanh đầu khung (cùng chỗ nút của ứng dụng gốc trong pane-titlebar-toolbar). Nút
+/** Các nút của khung workspace ở thanh đầu khung (cùng chỗ nút của ứng dụng gốc trong pane-titlebar-toolbar). Nút
  *  Terminal mang mốc toggle-aux-sidebar như nút Terminal của chủ nhà gốc. */
 export function PaneToggles({ w }: { w: Workspace }) {
   return <>
@@ -157,6 +157,16 @@ export function PaneToggles({ w }: { w: Workspace }) {
         aria-pressed={w.pane === t.k}
         aria-label={tr(t.label)} title={tr(t.label)} onClick={() => w.toggle(t.k)}>{t.icon(16)}</button>
     ))}
+    {/* Khung đang mở: phóng to và đóng nằm ở đây, trong khung chỉ có thẻ như bản gốc (side-panel-vtabs của Prism xếp
+        nút đặt trong khung thành từng hàng trên dải thẻ dọc). Khung trình duyệt có hai nút này trên thanh địa chỉ. */}
+    {w.pane && w.pane !== "browser" && <>
+      <button type="button" className="cs-icon cs-pane-max" data-testid="toggle-maximize-pane"
+        onClick={() => w.setMax(!w.max)} aria-label={w.max ? tr("Thu nhỏ") : tr("Phóng to")}
+        title={w.max ? tr("Thu nhỏ") : tr("Phóng to")}>
+        {w.max ? <I.Collapse size={15} /> : <I.Expand size={15} />}</button>
+      <button type="button" className="cs-icon" data-testid="cs-pane-close" onClick={w.close}
+        aria-label={tr("Đóng khung")} title={tr("Đóng khung")}><I.X size={15} /></button>
+    </>}
   </>;
 }
 
@@ -190,26 +200,11 @@ export function PaneHost({ w, sid, say, onFix }: {
     <div data-testid="tiling-splitter" className="cs-splitter" role="separator" aria-orientation="vertical"
       aria-label={tr("Kéo để đổi độ rộng")} onPointerDown={startDrag} onDoubleClick={() => w.setWidth(PANE_W)}
       hidden={w.max} />
-    {/* Khung mang hình của chủ nhà gốc: vỏ agy-inset-shell chứa cụm nút góc trên phải (toggle-maximize-pane) và, tách
-        khỏi cụm nút, khối có thanh thẻ (data-side-panel-strip, mỗi thẻ một data-tab-id) cùng thân khung
-        (data-side-panel-body). side-panel-vtabs của Prism chỉ dựng thanh thẻ dọc từ thanh thẻ và xếp cụm nút lên trên
-        nó; nút đặt chung thanh thẻ sẽ bị Prism xếp thành hàng như thẻ. */}
+    {/* Khung mang hình của chủ nhà gốc: vỏ agy-inset-shell chứa khối có thanh thẻ (data-side-panel-strip, mỗi thẻ một
+        data-tab-id) cùng thân khung (data-side-panel-body); side-panel-vtabs của Prism dựng thanh thẻ dọc từ đó. */}
     <section className="cs-pane agy-inset-shell" data-testid="cs-pane" data-kind={w.pane}
       data-max={w.max || undefined} data-side-panel-maximized={w.max || undefined}
       style={w.max ? undefined : { width: drag ?? w.width }} aria-label={trc("Khung workspace", "codeSpace")}>
-      {/* Khung trình duyệt có sẵn nút phóng to / đóng trên thanh địa chỉ: thanh thẻ vẫn hiện để chuyển khung. */}
-      {w.pane !== "browser" && (
-        <div className="cs-pane-tools">
-          <button type="button" className="cs-icon" data-testid="toggle-maximize-pane"
-            onClick={() => w.setMax(!w.max)} aria-label={w.max ? tr("Thu nhỏ") : tr("Phóng to")}
-            title={w.max ? tr("Thu nhỏ") : tr("Phóng to")}>
-            {w.max ? <I.Collapse size={15} /> : <I.Expand size={15} />}</button>
-          {/* Mang mốc toggle-aux-sidebar như nút bật / tắt khung này ở cụm nút của chủ nhà gốc: Prism đếm nút qua hai
-              mốc này để chừa đủ chỗ khi xếp cụm nút thành cột trên dải thẻ dọc thu gọn. */}
-          <button type="button" className="cs-icon" data-testid="toggle-aux-sidebar" onClick={close}
-            aria-label={tr("Đóng khung")} title={tr("Đóng khung")}><I.X size={15} /></button>
-        </div>
-      )}
       <div className="cs-pane-host">
       {(w.pane !== "browser" || nTabs > 1) && (
         <div className="cs-pane-h" data-side-panel-strip="true">

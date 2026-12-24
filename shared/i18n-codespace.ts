@@ -17,6 +17,8 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Thu gọn thanh bên": "Collapse sidebar",
   "Mở thanh bên": "Open sidebar",
   "Phiên mới": "New session",
+  // Đúng chữ của chủ nhà gốc: bản dịch của Prism cho các ngôn ngữ khác tra theo nguyên câu này.
+  "Phiên mới ‹codeSpace›": "New conversation",
   "Phiên code": "Code session",
   "Phiên đang dùng": "Active sessions",
   "Chưa có phiên Code nào": "No Code sessions yet",

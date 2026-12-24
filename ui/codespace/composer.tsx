@@ -305,7 +305,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
       f: () => { s.setRules({ ...s.rules, preset: x.k }); say(tf("Đã áp dụng: {name}", { name: x.label })); },
     })),
     { t: tr("Xuất cuộc trò chuyện (.md)"), d: tr("Tải về toàn bộ hội thoại"), f: exportMd },
-    { t: tr("Phiên mới"), d: tr("Bắt đầu phiên code mới"), f: onNew },
+    { t: trc("Phiên mới", "codeSpace"), d: tr("Bắt đầu phiên code mới"), f: onNew },
     ...(palExtra?.() ?? []),
     ...s.path.filter((n) => n.user).map((n) => ({
       t: `${tr("Tìm")}: ${unredact(n.user).slice(0, 60)}`, d: tr("Nhảy tới tin nhắn này"),
@@ -395,11 +395,12 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
                   <div className="flex"><ModelMenu model={model} setModel={setModel} say={say} sid={sid}
                     over={card} /></div>
                 </div>
+              </div>
+              {/* Con cuối của thanh: Prism chèn cụm số đo ngay trước nó, tức ngay sau tên model như ở chủ nhà gốc. */}
+              <div className="cs-foot-r">
                 <ModeMenu mode={s.mode} setMode={s.setMode} say={say} over={card} />
                 <PermMenu mode={s.perm.mode} allow={s.perm.allow} setMode={s.setPermMode} resetAllow={s.resetAllow}
                   bypass={bypass} say={say} over={card} />
-              </div>
-              <div className="cs-foot-r">
                 <CtxRing use={use} ctx={s.ctx} setCtx={s.setCtx} tok={tok} onSummarize={summarize}
                   canSum={s.path.length > 1 && !s.busy} />
                 <UsageRing model={model} />
