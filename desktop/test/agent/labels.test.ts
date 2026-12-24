@@ -41,7 +41,7 @@ test("mọi công cụ của máy có tên việc bằng tiếng Anh", async () 
     } } as never, { state: () => ({ status: "ready", tools: many }) } as never,
     { list: () => [{ id: "kho", name: "Kho" }] } as never).sync();
     const defs = [...t.core.registry.list(), ...[
-      ...xcodeTools(none, () => true), ...simTools(none, none, () => true, none),
+      ...xcodeTools(none, () => true, none), ...simTools(none, none, () => true, none, none),
       ...previewTools({ get: () => undefined, open: () => none, folders: () => true } as never),
       ...macAppTools({ helper: none, denyRead: [], finder: none, deny: [] }), ...mcp,
       new ComputerTool({ helper: none, tiers: none, control: none, feed: none, skipWindows: () => [] }),

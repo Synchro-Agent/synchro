@@ -63,6 +63,9 @@ const kind = (n: { r: string; s: string }) => (n.s === "AXSecureTextField" ? 50 
 const NO_FOCUS = "Chưa có ô nhập nào đang chọn trên máy giả lập. Chạm vào ô cần gõ trước.";
 const SECURE = "Đây là ô mật khẩu: người dùng tự gõ trong khung Xcode.";
 export type Tree = { app?: string; list: Node[]; cut?: boolean };
+/** Chấm chạm của model khi đường sống không tự báo (chạm qua trình điều khiển). */
+export type Tip = { phase: "down" | "move" | "up"; p: number[] };
+const go = (signal?: AbortSignal) => { if (signal?.aborted) throw new Error("Đã dừng."); };
 export type Focus = { kind: "none" | "field" | "secure"; label: string; value: string };
 
 /** Cỡ ảnh JPEG từ đầu tệp, không giải mã. */
@@ -110,6 +113,7 @@ export class Sims {
     timer: NodeJS.Timeout }>();
   private picked = new Map<string, string>();
   private subs = new Set<(udid: string) => void>();
+  private tips = new Set<(udid: string, t: Tip) => void>();
   readonly states = new Map<string, DriverState>();
 
   constructor(private d: SimsDeps) { this.kit = new DriverKit(d); }
@@ -117,6 +121,20 @@ export class Sims {
   /** Trạng thái của một máy đổi: đang chuẩn bị trình điều khiển, đang quay, vừa xoay. */
   onChange(f: (udid: string) => void) { this.subs.add(f); }
   private emit(udid: string) { for (const f of this.subs) f(udid); }
+  onTip(f: (udid: string, t: Tip) => void) { this.tips.add(f); return () => this.tips.delete(f); }
+  /** Làm một cú chạm qua trình điều khiển; của model (on) thì khung thấy chấm ở đúng chỗ trong lúc ấy. */
+  private async point(udid: string, on: boolean, ps: Point[], f: () => Promise<unknown>) {
+    const say = (phase: Tip["phase"], q: Point) => {
+      if (on) for (const g of this.tips) g(udid, { phase, p: [q.x, q.y] });
+    };
+    say("down", ps[0]);
+    try {
+      await f();
+      if (ps.length > 1) say("move", ps.at(-1)!);
+    } finally {
+      say("up", ps.at(-1)!);
+    }
+  }
 
   // ---- Danh sách, chọn máy
   async list(): Promise<SimDevice[]> {
@@ -336,27 +354,37 @@ export class Sims {
     return { wide: see.w > see.h, native: ps.map((p) => toNative(p, pt, turn)),
       raw: ps.map((p) => toRaw({ x: p.x / see.w, y: p.y / see.h }, turn)) };
   }
-  async tap(d: SimDevice, p: Point, o: { hold?: number; count?: number } = {}) {
+  // signal: tín hiệu dừng của bước do model làm. Người dùng bấm Dừng trong lúc còn đang tìm chỗ chạm thì không chạm nữa.
+  async tap(d: SimDevice, p: Point, o: { hold?: number; count?: number; signal?: AbortSignal } = {}) {
     const { wide, native: [n], raw: [q] } = await this.at(d, p);
+    go(o.signal);
     const hold = Math.min(Math.max(o.hold ?? 0, 0), 10);
     const once = [[0, q.x, q.y], [Math.max(60, hold * 1000), q.x, q.y]];
     const done = await this.direct(d.udid, async (l) => {
-      for (let i = 0; i < (o.count === 2 ? 2 : 1); i++) await l.ask(d.udid, { op: "gesture", steps: once });
+      for (let i = 0; i < (o.count === 2 ? 2 : 1); i++) {
+        go(o.signal);
+        await l.ask(d.udid, { op: "gesture", steps: once });
+      }
       return true;
     });
     if (done) return;
+    go(o.signal);
     const xy = [n.x, n.y].map((v) => String(Math.round(v)));
-    await this.act(d, { op: "tap", ...p, nx: n.x, ny: n.y, wide, hold, count: o.count === 2 ? 2 : 1 },
-      o.count === 2 ? null : ["tap", ...(hold ? ["--duration", String(hold)] : []), ...xy]);
+    await this.point(d.udid, !!o.signal, [q], () => this.act(d,
+      { op: "tap", ...p, nx: n.x, ny: n.y, wide, hold, count: o.count === 2 ? 2 : 1 },
+      o.count === 2 ? null : ["tap", ...(hold ? ["--duration", String(hold)] : []), ...xy]));
   }
-  async swipe(d: SimDevice, a: Point, b: Point, ms = 300) {
+  async swipe(d: SimDevice, a: Point, b: Point, ms = 300, signal?: AbortSignal) {
     const { wide, native: [n, m], raw: [p, q] } = await this.at(d, a, b);
+    go(signal);
     const secs = Math.min(Math.max(ms, 50), 5000) / 1000;
     if (await this.direct(d.udid, (l) => l.ask(d.udid, { op: "gesture",
       steps: [[0, p.x, p.y], [secs * 1000, q.x, q.y]] }))) return;
+    go(signal);
     const speed = Math.max(50, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / secs));
-    await this.act(d, { op: "swipe", ...a, nx: n.x, ny: n.y, x2: b.x, y2: b.y, nx2: m.x, ny2: m.y, wide, speed },
-      ["swipe", "--duration", String(secs), ...[n.x, n.y, m.x, m.y].map((v) => String(Math.round(v)))]);
+    await this.point(d.udid, !!signal, [p, q], () => this.act(d,
+      { op: "swipe", ...a, nx: n.x, ny: n.y, x2: b.x, y2: b.y, nx2: m.x, ny2: m.y, wide, speed },
+      ["swipe", "--duration", String(secs), ...[n.x, n.y, m.x, m.y].map((v) => String(Math.round(v)))]));
   }
   /** App có thể đang ở trước: app Synchro vừa mở, app người dùng cài, rồi vài app hệ thống hay gặp. */
   private async apps(udid: string): Promise<string[]> {
@@ -364,7 +392,8 @@ export class Sims {
     return [...new Set([...(this.opened.get(udid) ?? []), ...parseApps(r.out), ...SYSTEM_APPS])].slice(0, 60);
   }
   /** secure: chính người dùng gõ trong khung thì được gõ vào ô mật khẩu, model thì không. */
-  async type(d: SimDevice, text: string, o: { submit?: boolean; secure?: boolean; erase?: number } = {}) {
+  async type(d: SimDevice, text: string,
+    o: { submit?: boolean; secure?: boolean; erase?: number; signal?: AbortSignal } = {}) {
     const all = text + (o.submit ? "\n" : "");
     if (!all && !o.erase) return;
     // Không hỏi được ô nào đang chọn thì không gõ mù: trình điều khiển tự kiểm trước khi gõ.
@@ -378,9 +407,11 @@ export class Sims {
       if (f?.kind === "none") throw new Error(NO_FOCUS);
       if (f?.kind === "secure") throw new Error(SECURE);
     }
+    go(o.signal);
     if ((o.secure || f)
       && await this.direct(d.udid, (l) => l.ask(d.udid, { op: "text", text: all, erase: o.erase ?? 0 }))) return;
     if (!all) throw new Error("Chưa xóa được chữ trên máy này.");
+    go(o.signal);
     await this.act(d, { op: "type", text: all, apps: await this.apps(d.udid), secure: o.secure === true },
       // idb không cho biết ô đang chọn có phải ô mật khẩu không: chỉ dùng khi chính người dùng gõ.
       o.secure ? ["text", all] : null);

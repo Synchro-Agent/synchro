@@ -61,7 +61,8 @@ export class Stream {
       if (e.type === "state") this.follow();
       else if (e.type === "turn") this.send({ t: "turn", turn: e.turn });
       else this.send({ t: "touch", phase: e.phase, p: e.p });
-    }), hands.on((h) => { if (h.udid === udid) this.send({ t: "hand", ...h }); }));
+    }), sims.onTip((u, t) => { if (u === udid) this.send({ t: "touch", ...t }); }),
+    hands.on((h) => { if (h.udid === udid) this.send({ t: "hand", ...h }); }));
     this.send({ t: "hand", ...hands.view(udid) });
     this.viewer = live.watch(udid, 0, (b) => this.send(b));
     this.open();

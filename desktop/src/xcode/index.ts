@@ -14,6 +14,7 @@ import { Hands } from "./hands";
 import { Live } from "./live";
 import { run } from "./run";
 import { type Action, type Ask, Xcode } from "./service";
+import { Show } from "./show";
 import { Sims } from "./sim";
 import { registerSims, type SimParts } from "./simpanel";
 import { simTools } from "./simtools";
@@ -46,12 +47,14 @@ export function makeXcode(core: Core, dataDir: string, scripts: string): SimPart
     cache: CACHE,
     halt: () => core.pause.signal(),
     releaseSim: (udid) => sims.release(udid),
+    asStep: (udid, chat, signal, f) => hands.step(udid, chat, "Cài app", { signal, onWait: () => {} }, f),
   });
+  const hands = new Hands();
   const live = new Live({ bin: simBin(), xcode: () => x.now() });
   const sims: Sims = new Sims({ x, run, live, env: () => core.env(), xcode: () => x.now(), cache: CACHE,
     // bundle.mjs chép mã nguồn của trình điều khiển theo đúng đường dẫn này.
     source: path.join(__dirname, "xcode/simdriver"), idb: () => findIdb(core) });
-  return { x, sims, live, hands: new Hands() };
+  return { x, sims, live, hands };
 }
 // idb là công cụ nguồn mở nhiều người làm app đã cài sẵn. Tìm một lần trong PATH của họ, không tự cài.
 let idb: Promise<string | null> | null = null;
@@ -74,9 +77,20 @@ async function openViewer(env: XcodeEnv, udid: string) {
 export function registerXcode(h: ShellHooks, core: Core, parts: SimParts): (chat: string | null) => void {
   const { x, sims, hands } = parts;
   const folders = (chat: string) => core.grants.list(chat).length > 0;
-  for (const t of [...xcodeTools(x, folders), ...simTools(x, sims, folders, hands)]) core.registry.register(t);
-
   let viewed: string | null = null;
+  const show = new Show({
+    viewed: () => viewed,
+    open: (udid) => h.panels.open("simulator", { udid }),
+    choose: (chat, udid) => {
+      if (sims.chosen(chat) === udid) return;
+      sims.choose(chat, udid);
+      h.ipc.send("simulator", "sim:changed", { udid: "" });
+    },
+  });
+  hands.visible = () => h.panels.current() === "simulator";
+  for (const t of [...xcodeTools(x, folders, show), ...simTools(x, sims, folders, hands, show)])
+    core.registry.register(t);
+
   h.panels.register({ id: "simulator", title: h.lang() === "en" ? bridgeEn("Xcode") : "Xcode", icon: "cube",
     url: "app://local/panels/simulator/index.html", order: 17, width: 480, when: () => x.has(viewed) });
 
@@ -107,17 +121,6 @@ export function registerXcode(h: ShellHooks, core: Core, parts: SimParts): (chat
     // App vừa mở trên máy giả lập: gõ chữ và xem màn hình sau đó là của máy này.
     sims.note(j.dest.udid!, j.app.bundle);
     sims.choose(j.chat, j.dest.udid!);
-  });
-  // Model vừa bắt đầu dùng máy trong đoạn chat đang mở: đưa khung lên để người dùng xem nó làm. Chỉ một lần cho mỗi
-  // đợt, nên người dùng đóng khung giữa chừng thì khung không bật lại ở từng bước.
-  let shownAt = 0;
-  hands.on(({ udid, step }) => {
-    if (step?.state !== "doing" || step.chat !== viewed) return;
-    const again = Date.now() - shownAt < 90_000;
-    shownAt = Date.now();
-    if (again) return;
-    sims.choose(step.chat, udid);
-    h.panels.open("simulator", { udid });
   });
   x.onLog((project, s) => h.ipc.send("simulator", "xcode:log", { project, text: s }));
 

@@ -212,7 +212,7 @@ async function deviceRig(sim: string) {
   const rig = new PanelRig("simulator", CHAT);
   const sent: ComposeRequest[] = [];
   registerXcode({ lang: () => "vi", mainWindow: () => null, web: () => null, ipc: rig.ipc(),
-    panels: { register: () => {}, open: () => {}, close: () => {} },
+    panels: { register: () => {}, open: () => {}, close: () => {}, current: () => "simulator" },
     compose: (c: ComposeRequest) => void sent.push(c) } as unknown as ShellHooks, t.core, parts);
   await rig.serve();
   const chrome = await chromium.launch({ executablePath: CHROME, headless: true });
@@ -343,12 +343,14 @@ test("thẻ Thiết bị sống: chạm từng điểm, chụm, cuộn, gõ, b�
     await until(() => f.ops().some((o) => o.op === "ack"));
     // Model đang chạm: chấm hiện đúng chỗ, một dòng nói đang làm gì, người dùng giành máy rồi trả lại.
     const id = "31C01942-5E44-4B9E-BB6D-40DFBF4BDA96";
+    // Người thử vừa chạm máy ở trên: coi như đã buông.
+    parts.hands.back(id);
     let done = () => {};
     const step = parts.hands.step(id, CHAT, "Chạm", { signal: new AbortController().signal, onWait: () => {} },
       () => new Promise<void>((r) => { done = r; }));
     await p.getByText("Synchro: Chạm").waitFor();
     await p.mouse.click(...at(0.5, 0.5));
-    await btn(p, "Trả máy").click();
+    await btn(p, "Trả lại cho Synchro").click();
     done();
     await step;
     await p.waitForFunction(() => !document.querySelector(".dv-line")!.textContent);

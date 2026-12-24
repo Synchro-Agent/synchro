@@ -69,6 +69,8 @@ export type XcodeDeps = TabDeps & {
   free?(dir: string): Promise<number>;
   /** Sắp chạy kiểm thử trên máy giả lập này: trình điều khiển của Synchro phải nhường máy. */
   releaseSim(udid: string): void;
+  /** Cài app do model chạy là một bước của model trên máy: chờ người dùng trả máy, khung hiện đang làm gì. */
+  asStep?<T>(udid: string, chat: string, signal: AbortSignal, f: () => Promise<T>): Promise<T>;
 };
 type Live = Job & { log: string; ac: AbortController; asked: boolean; done: Promise<void> };
 
@@ -319,7 +321,8 @@ export class Xcode {
   }
 
   /** Kiểm mọi lựa chọn trước, chạy sau: gõ sai scheme thì báo ngay tên đúng chứ không mở Terminal. */
-  async start(chat: string, action: Action, ask: Ask, by: Job["by"]): Promise<{ job: Job; done: Promise<void> }> {
+  async start(chat: string, action: Action, ask: Ask, by: Job["by"],
+    signal?: AbortSignal): Promise<{ job: Job; done: Promise<void> }> {
     const env = await this.need();
     const p = await this.project(chat, ask.project);
     const o = await this.options(p, ask);
@@ -343,6 +346,8 @@ export class Xcode {
       throw new Error(`Ổ đĩa chỉ còn ${(free / 1024 ** 3).toFixed(1)} GB trống, cần ít nhất 5 GB để dựng.`);
     this.choose(chat, p.path);
     this.remember(p.path, o.pick);
+    // Đọc dự án lần đầu có thể mất hàng chục giây: người dùng bấm Dừng trong lúc ấy thì không dựng nữa.
+    if (signal?.aborted) throw new Error("Đã dừng.");
     // Hai lời gọi tới cùng lúc: lời gọi sau thấy việc vừa giữ chỗ ở đây.
     if (this.live(p.path)) throw new Error("Dự án này đang dựng dở. Đợi xong hoặc dừng trước đã.");
     const j: Live = { id: crypto.randomBytes(5).toString("hex"), action,
@@ -391,7 +396,7 @@ export class Xcode {
     }
     if (j.action !== "run") return this.set_(j, { ...got.set, state: "ok" });
     this.set_(j, got.set);
-    await this.launch(env, p, j, common, w.cwd);
+    await this.launch(env, p, j, common, w.cwd, chat);
   }
 
   private hint(j: Live, text: string): Partial<Job> {
@@ -478,7 +483,7 @@ export class Xcode {
       bundle: s.PRODUCT_BUNDLE_IDENTIFIER ?? "",
       exe: path.join(s.TARGET_BUILD_DIR, s.EXECUTABLE_PATH) };
   }
-  private async launch(env: XcodeEnv, p: XcodeProject, j: Live, common: string[], cwd: string) {
+  private async launch(env: XcodeEnv, p: XcodeProject, j: Live, common: string[], cwd: string, chat: string) {
     const t = await this.product(p, j, common, cwd);
     if (t.app) j.app = { path: t.app, bundle: t.bundle };
     let line = sh([t.exe]);
@@ -494,7 +499,9 @@ export class Xcode {
       const id = j.dest.udid!;
       await step("booting", "simctl", ["bootstatus", id, "-b"], 300_000, "Không bật được máy giả lập",
         () => this.boot(id, j.ac.signal));
-      await step("installing", "simctl", ["install", id, t.app], 180_000, "Không cài được app vào máy giả lập");
+      const put = () => this.tool("simctl", ["install", id, t.app], { timeout: 180_000, signal: j.ac.signal });
+      await step("installing", "simctl", ["install", id, t.app], 180_000, "Không cài được app vào máy giả lập",
+        () => (j.by === "model" && this.d.asStep ? this.d.asStep(id, chat, j.ac.signal, put) : put()));
       const sim = cli(env, "simctl");
       line = sh([...sim, "launch", "--console-pty", "--terminate-running-process", id, t.bundle]);
     }

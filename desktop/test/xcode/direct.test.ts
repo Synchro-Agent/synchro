@@ -10,6 +10,7 @@ import { Live, LiveOff } from "../../src/xcode/live";
 import { run } from "../../src/xcode/run";
 import { Xcode } from "../../src/xcode/service";
 import { Sims } from "../../src/xcode/sim";
+import { Show } from "../../src/xcode/show";
 import { byLabel, simTools } from "../../src/xcode/simtools";
 import { type FromSim, Stream } from "../../src/xcode/stream";
 import { codecOf, frameHead, HEAD, jpegPacket, type Packet, toRaw, toSeen, Unpacker } from "../../src/xcode/wire";
@@ -18,6 +19,7 @@ import { FIX, fakeXcode, sampleProject } from "./fake";
 
 const CHAT = "code-1733300000013";
 const ID = "31C01942-5E44-4B9E-BB6D-40DFBF4BDA96";
+const HIDDEN = new Show({ viewed: () => null, open: () => {}, choose: () => {} });
 const ROOT = process.env.SYNCHRO_DESKTOP_ROOT!;
 const until = async (f: () => boolean, what: string, ms = 8000) => {
   for (const end = Date.now() + ms; !f(); await new Promise((r) => setTimeout(r, 10)))
@@ -42,7 +44,8 @@ async function rig(sim: string, o: { idleMs?: number; opMs?: number } = {}) {
   const hands = new Hands();
   const s = new Sims({ x, run, live, env: () => t.core.env(), xcode: () => x.now(), cache: path.join(t.dir, "cache"),
     source: path.join(ROOT, "src/xcode/simdriver"), idb: async () => null });
-  for (const q of simTools(x, s, (c) => t.core.grants.list(c).length > 0, hands)) t.core.registry.register(q);
+  for (const q of simTools(x, s, (c) => t.core.grants.list(c).length > 0, hands, HIDDEN))
+    t.core.registry.register(q);
   const call = (tool: string, input: Record<string, unknown> = {}, signal = new AbortController().signal) =>
     t.core.invoke(env({ tool, conv: CHAT, input }), signal, noop);
   const d = (await s.list()).find((q) => q.udid === ID)!;
@@ -250,8 +253,14 @@ test("người dùng chạm giữa lúc model làm: model chờ tới khi đư�
   await until(() => a.said.some((m) => m.t === "hand" && m.waiting), "model chờ");
   assert.equal(taps(), 1);
   r.hands.back(ID);
-  assert.ok((await next).ok);
+  const late = await next;
+  assert.ok(late.ok && /CHƯA làm/.test(late.content) && late.images?.length === 1, "màn hình đã khác: xem lại đã");
+  assert.equal(taps(), 1, "không chạm theo chỗ của màn hình cũ");
+  assert.ok((await r.call("sim_tap", { label: "Tăng" })).ok);
   assert.equal(taps(), 2);
+  assert.equal(r.hands.view(ID).step?.text, "Chạm Tăng");
+  await r.call("sim_type", { text: "Một câu dài hơn hai mươi bốn chữ cái", look: false });
+  assert.equal(r.hands.view(ID).step?.text, 'Gõ "Một câu dài hơn hai mươ…"');
   a.st.hear({ t: "touch", phase: "down", p: [0.5, 0.5] });
   const stop = new AbortController();
   const third = r.call("sim_tap", { x: 30, y: 30 }, stop.signal);
@@ -259,6 +268,8 @@ test("người dùng chạm giữa lúc model làm: model chờ tới khi đư�
   stop.abort();
   await third.catch(() => undefined);
   assert.equal(taps(), 2);
+  assert.equal(r.hands.view(ID).held, false, "lượt đã dừng thì không còn gì để trả lại");
+  assert.ok(!r.f.ops().some((o) => o.op === "cancel"), "Dừng lúc đang chờ không nhấc ngón tay của người dùng");
   a.st.close();
   await r.close();
 });
@@ -271,6 +282,7 @@ test("quyền cầm máy: chỉ giành khi model đang làm, cầm rồi bỏ đ
   const o = { signal: new AbortController().signal, onWait: () => {} };
   h.touch("u");
   assert.equal(h.view("u").held, false, "model chưa làm gì");
+  now += 10_000;
   await h.step("u", CHAT, "Chạm", o, async () => 1);
   h.touch("u");
   assert.equal(h.view("u").held, true);
@@ -279,8 +291,73 @@ test("quyền cầm máy: chỉ giành khi model đang làm, cầm rồi bỏ đ
   now += 100_000;
   h.touch("u");
   assert.equal(h.view("u").held, false, "model đã xong từ lâu");
+  now += 10_000;
   await assert.rejects(h.step("u", CHAT, "Chạm", o, async () => { throw new Error("hỏng"); }), /hỏng/);
   assert.equal(seen.at(-1)!.step!.state, "error");
+});
+
+test("Dừng: bước đang chạy và bước xếp hàng thôi ngay, bước mới chỉ vào khi việc cũ đã xong hẳn", async () => {
+  const h = new Hands();
+  const ac = new AbortController();
+  const o = { signal: ac.signal, onWait: () => {} };
+  let done = () => {};
+  const ran: string[] = [];
+  const a = h.step("u", CHAT, "Vuốt", o, () => new Promise<void>((r) => { done = r; }));
+  const b = h.step("u", CHAT, "Chạm", o, async () => void ran.push("b"));
+  await until(() => h.view("u").step?.state === "doing", "bước đầu chạy");
+  ac.abort();
+  await assert.rejects(a, /Đã dừng/);
+  await assert.rejects(b, /Đã dừng/);
+  assert.equal(h.view("u").step?.state, "error");
+  const c = h.step("u", CHAT, "Chạm", { ...o, signal: new AbortController().signal }, async () => void ran.push("c"));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(ran, [], "việc cũ còn đang chạy nốt");
+  done();
+  await c;
+  assert.deepEqual(ran, ["c"]);
+});
+
+test("người dùng vừa chạm hay đang đóng khung: model chờ, và không chờ một nút không ai thấy", async () => {
+  let now = 1000;
+  let seen = true;
+  const h = new Hands(() => now);
+  h.visible = () => seen;
+  const o = { signal: new AbortController().signal, onWait: () => {} };
+  h.touch("u");
+  now += 1000;
+  let was: boolean | null = null;
+  const a = h.step("u", CHAT, "Chạm", o, async (waited) => { was = waited; });
+  await until(() => h.view("u").waiting, "chờ người đang dùng dở");
+  seen = false;
+  await a;
+  assert.equal(was, true, "biết là đã phải chờ");
+  assert.equal(h.view("u").held, false);
+  seen = true;
+  h.touch("u");
+  const b = h.step("u", CHAT, "Chạm", o, async () => 2);
+  await until(() => h.view("u").waiting, "người dùng cầm lại");
+  now += 6 * 60_000;
+  assert.equal(await b, 2, "cầm rồi bỏ đi trong lúc model đang chờ");
+});
+
+test("khung tự hiện một lần mỗi lượt, đóng rồi thì thôi; đổi máy thì theo máy mới", () => {
+  let viewed: string | null = "a";
+  const log: string[] = [];
+  const s = new Show({ viewed: () => viewed, open: (u) => void log.push(`mở ${u}`),
+    choose: (c, u) => void log.push(`${c} xem ${u}`) });
+  s.step("a", "t1", "m1");
+  s.step("a", "t1", "m1");
+  assert.deepEqual(log.splice(0), ["a xem m1", "mở m1"]);
+  s.step("a", "t1", "m2");
+  assert.deepEqual(log.splice(0), ["a xem m2"], "cùng lượt: không bật lại khung");
+  s.step("a", "t2", "m2");
+  assert.deepEqual(log.splice(0), ["a xem m2", "mở m2"], "lượt mới");
+  viewed = "b";
+  s.step("a", "t3", "m2");
+  assert.deepEqual(log.splice(0), [], "đang ở đoạn chat khác");
+  viewed = "a";
+  s.step("a", "t3", "m2");
+  assert.deepEqual(log.splice(0), ["a xem m2", "mở m2"], "quay lại giữa lượt");
 });
 
 test("hình dáng máy đọc từ hồ sơ của Xcode; thiếu số đo viền vẫn có cỡ màn hình", async () => {
