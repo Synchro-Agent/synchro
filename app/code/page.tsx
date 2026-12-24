@@ -33,8 +33,8 @@ export default async function Page() {
     {/* Màu sáng / tối đúng ngay lần vẽ đầu (ui/codespace/hostthemeboot.ts). */}
     <script dangerouslySetInnerHTML={{ __html: HOST_THEME_BOOT }} />
     {/* Phông chữ thường của Levitate tải trước hai độ đậm hay gặp nhất, để chữ không nhảy khi phông về. */}
-    {["Regular", "Medium"].map((w) => <link key={w} rel="preload" as="font" type="font/woff2" crossOrigin=""
-      href={`/code-space/fonts/BeVietnamPro-${w}.woff2`} />)}
+    {["BeVietnamPro-Regular.woff2", "BeVietnamPro-Medium.woff2"].map((f) => <link key={f} rel="preload" as="font"
+      type="font/woff2" crossOrigin="" href={`/code-space/fonts/${f}`} />)}
     {/* Chữ và cỡ icon riêng của Levitate: thắng CSS của trang chat, thua khung và Prism ở hai dòng dưới. */}
     <link rel="stylesheet" href="/code-space/adapter/type.css" precedence="default" />
     {/* Bố cục khung (của Synchro) nạp trước style.css của Prism, để màu và chữ của Prism thắng ở chỗ trùng. */}
