@@ -24,7 +24,7 @@ const alive = (pid) => {
   catch (e) { return e.code === "EPERM"; }
 };
 
-const { "server/prismtransport": T } = await loadTs(["server/prismtransport"]);
+const { "server/prismtransport": T, "server/drain": D } = await loadTs(["server/prismtransport", "server/drain"]);
 const TREE = path.resolve("vendor/obsidian-prism");
 const { createFreshInstallConfig } = createRequire(path.join(TREE, "cdp.js"))("./src/config/schema.cjs");
 const vendorBefore = fs.readdirSync(TREE).sort().join();
@@ -72,14 +72,42 @@ try {
   ok(sb?.daemon?.home === path.join(b.acctDir, "home"), "thư mục nhà riêng của tài khoản thứ hai", sb?.daemon?.home);
   const cfgB = JSON.parse(fs.readFileSync(path.join(inst(b), "config.json"), "utf8"));
   ok(cfgB.palette === createFreshInstallConfig().palette, "cấu hình của tài khoản này không đổi theo tài khoản kia");
+
+  console.log("4. trần số daemon của cả máy chủ");
+  ok(T.maxHosts(1 << 30) === 4 && T.maxHosts(8 * 2 ** 30) === 17, "trần theo bộ nhớ, ít nhất 4",
+    [T.maxHosts(1 << 30), T.maxHosts(8 * 2 ** 30)].join());
+  const c = { uid: "u-daemon-c", acctDir: path.join(tmp, "c") };
+  const tab = (h, doc, writer = () => {}) => h.open({ tab: "", doc, url: "http://localhost/code", title: "Levitate",
+    pageHost: "localhost", writer });
+  const hA = await T.hostFor({ ...a, localeHint: "en-US", tree: TREE });
+  const hB = await T.hostFor({ ...b, localeHint: "vi-VN", tree: TREE });
+  const tA = tab(hA, "doc-aaaaaaaa1").target;
+  const daemonLives = () => alive(sb.daemon.pid);
+  const ends = [];
+  tab(hB, "doc-bbbbbbbb1", Object.assign(() => {}, { end: () => ends.push(daemonLives()) }));
+  const full = await T.hostFor({ ...c, localeHint: "en-US", tree: TREE, max: 2 }).then(() => null, (e) => e);
+  ok(full instanceof T.HostsFull, "đủ trần, ai cũng đang mở tab: người mới phải chờ",
+    String(full));
+  ok(alive(st.daemon.pid) && alive(sb.daemon.pid), "daemon đang có tab không bị dừng");
+  hA.closeTarget(tA);
+  await T.hostFor({ ...c, localeHint: "en-US", tree: TREE, max: 2 });
+  pids.push((await T.transportState(c.uid))?.daemon?.pid);
+  ok(!alive(st.daemon.pid) && (await T.existingHost(a.uid)) === null, "có daemon rảnh thì dừng nó để nhường chỗ");
+  ok(alive(sb.daemon.pid) && alive(pids[2]), "daemon đang có tab và daemon mới cùng chạy");
+
+  console.log("5. đổi bản (tắt êm): daemon thoát rồi trang mới được nối lại");
+  await D.drain({ busy: () => 0 });
+  for (let i = 0; i < 150 && !ends.length; i++) await new Promise((r) => setTimeout(r, 100));
+  ok(ends.length === 1 && ends[0] === false, "SSE đóng một lần, sau khi daemon của tài khoản đã thoát",
+    JSON.stringify(ends));
 } catch (e) {
   ok(false, "lỗi", e?.stack ?? e);
 } finally {
-  console.log("4. dừng");
+  console.log("6. dừng");
   await T.stopAllHosts();
   const t0 = Date.now();
   while (pids.some((p) => p && alive(p)) && Date.now() - t0 < 10000) await new Promise((r) => setTimeout(r, 100));
-  ok(pids.length === 2 && pids.every((p) => p && !alive(p)), "các tiến trình daemon đã thoát", JSON.stringify(pids));
+  ok(pids.length === 3 && pids.every((p) => p && !alive(p)), "các tiến trình daemon đã thoát", JSON.stringify(pids));
   ok(fs.readdirSync(TREE).sort().join() === vendorBefore, "cây vendored không có tệp mới");
   fs.rmSync(tmp, { recursive: true, force: true });
 }
