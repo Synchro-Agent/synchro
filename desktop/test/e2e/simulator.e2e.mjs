@@ -143,11 +143,17 @@ before(async () => {
   app = await _electron.launch({ args: [ROOT, `--user-data-dir=${ud}`, "--use-mock-keychain"],
     env: { ...process.env, SYNCHRO_URL: origin } });
   app.process().stderr?.on("data", (d) => { if (process.env.LOUD) process.stderr.write(d); });
-  await app.evaluate(({ BaseWindow, dialog }, dir) => {
-    for (const w of BaseWindow.getAllWindows()) {
-      w.setOpacity(0);
-      w.setIgnoreMouseEvents(true);
-    }
+  // Máy bận thì cửa sổ mở sau lúc này: ẩn lại mỗi khi có trang mới, để không cản người đang dùng máy.
+  await app.evaluate(({ app: a, BaseWindow, dialog }, dir) => {
+    const hide = () => {
+      for (const w of BaseWindow.getAllWindows()) {
+        w.setOpacity(0);
+        w.setIgnoreMouseEvents(true);
+        w.setFocusable(false);
+      }
+    };
+    hide();
+    a.on("web-contents-created", () => setTimeout(hide, 0));
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
   }, proj);
   web = await waitFor(() => app.windows().find((w) => w.url().startsWith(origin)), "view web", 60_000);
