@@ -73,6 +73,12 @@ function roomIn(cli: Cli, windows: StoredWindow[]): string[] {
     ...(cli === "agy" && free(windows.filter((w) => w.group === AGY_GROUPS.other)) ? [OTHER_GROUP] : [])];
 }
 
+/**
+ * Bảng của hãng cập nhật chậm hơn lần từ chối: ngay sau đó bảng vẫn có thể còn chỗ, tin ngay thì Synchro lại thử đúng
+ * gói vừa hết. Chỉ bảng hỏi sau lần từ chối ít nhất chừng này mới gỡ chặn.
+ */
+const TABLE_LAG_MS = 5 * 60_000;
+
 /** login: loginTime lúc bắt đầu lượt hay lần đọc. Đã đăng xuất hay đăng nhập lại từ đó thì số là của phiên cũ. */
 export const sameLogin = (cli: Cli, uid: string, login?: number) =>
   login === undefined || loginTime(cli, uid) === login;
@@ -81,7 +87,7 @@ export const sameLogin = (cli: Cli, uid: string, login?: number) =>
  * Ghi số hãng vừa trả. full: hãng trả cả bảng, cửa sổ không còn trong bảng (đổi gói, model đã gỡ) thì bỏ. Không có cửa
  * sổ nào thì giữ số cũ, trừ khi hãng trả lời rằng gói không báo hạn mức (full, step "none"): số cũ không còn đúng.
  * at: lúc đọc được; tiến trình kia đã ghi số mới hơn thì số này bỏ. step: null là hết việc chờ.
- * from: lúc bắt đầu hỏi hãng (bỏ trống: at). Bảng hỏi sau lần bị từ chối mà còn hạn mức thì lần từ chối đó hết hiệu lực:
+ * from: lúc bắt đầu hỏi hãng (bỏ trống: at). Bảng hỏi sau lần bị từ chối (TABLE_LAG_MS) mà còn hạn mức thì gỡ chặn:
  * người dùng nâng gói hay được đặt lại sớm không phải chờ tới mốc cũ. login: xem sameLogin.
  */
 export function saveLimits(
@@ -103,7 +109,7 @@ export function saveLimits(
         JSON.stringify([...merged.values()]), now);
     if (o.full && fresh) for (const scope of roomIn(cli, windows)) {
       d.prepare("DELETE FROM plan_blocks WHERE user_id = ? AND cli = ? AND scope = ? AND at <= ?")
-        .run(uid, cli, scope, o.from ?? at);
+        .run(uid, cli, scope, (o.from ?? at) - TABLE_LAG_MS);
     }
   }).immediate();
 }

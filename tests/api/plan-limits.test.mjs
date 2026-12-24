@@ -190,14 +190,16 @@ try {
     signIn("codex", "f1");
     P.saveLimits("codex", "f1", [wk(40)], { full: true });
     S.noteQuota("codex", "f1", "x", "You've hit your usage limit. Try again in 3 days 2 hours.");
-    const at = Date.now();
+    const at = Date.now(), later = at + 6 * 60_000;
     P.saveLimits("codex", "f1", [wk(41)], { full: true, from: at - 5000 });
     ok(S.planBlock("codex", "f1") > at + 2 * D, "bảng hỏi trước lần bị từ chối: vẫn chặn");
-    P.saveLimits("codex", "f1", [wk(100, { status: "rejected" })], { full: true });
+    P.saveLimits("codex", "f1", [wk(0)], { full: true });
+    ok(S.planBlock("codex", "f1") > at + 2 * D, "vừa bị từ chối mà bảng của hãng chưa kịp đổi: vẫn chặn");
+    P.saveLimits("codex", "f1", [wk(100, { status: "rejected" })], { full: true, from: later });
     P.saveLimits("codex", "f1", [wk(1)]);
     ok(S.planBlock("codex", "f1") > at + 2 * D, "bảng còn chạm hạn mức, hay chỉ một cửa sổ lẻ: vẫn chặn");
     P.saveLimits("codex", "f1", [wk(1), wk(100, { window: "own:seven_day", group: "Own", status: "rejected" })],
-      { full: true, plan: "pro" });
+      { full: true, plan: "pro", from: later });
     ok(!(await other(`S.planBlock("codex", "f1")`)), "hãng nói gói còn hạn mức (nâng gói, đặt lại sớm): hết chặn");
 
     const g = (gid, group, p) => ({ window: `${gid}_weekly`, group, usedPct: p, resetsAt: Date.now() + 5 * D,
@@ -205,9 +207,9 @@ try {
     const both = (gem, oth) => [g("gemini", "Gemini models", gem), g("other", "Claude and GPT models", oth)];
     signIn("agy", "f2");
     P.saveBlock("agy", "f2", P.OTHER_GROUP, Date.now() + H);
-    P.saveLimits("agy", "f2", both(5, 100), { full: true });
+    P.saveLimits("agy", "f2", both(5, 100), { full: true, from: later });
     ok(near(P.readBlock("agy", "f2", P.OTHER_GROUP), H), "nhóm Claude / GPT còn hết: vẫn chặn nhóm đó");
-    P.saveLimits("agy", "f2", both(100, 5), { full: true });
+    P.saveLimits("agy", "f2", both(100, 5), { full: true, from: later });
     ok(!S.agyOtherBlock("f2") && S.planBlock("agy", "f2"),
       "nhóm Claude / GPT còn hạn mức: hết chặn, nhóm Gemini thì không");
     P.saveLimits("agy", "f2", [], { step: null, full: true });
