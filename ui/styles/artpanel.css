@@ -24,7 +24,7 @@
 /* Điện thoại: viên phản biện chỉ còn icon và số, đủ chỗ cho mọi nút 44px trên một hàng. Chữ vẫn có cho trình đọc màn
    hình. */
 @media (max-width:480px){
-  .cr-w{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .cr-w{position:absolute;font-size:0}
   .art-acts>.cr-pill{margin-right:auto}
 }
 }
