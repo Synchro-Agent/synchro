@@ -120,9 +120,9 @@ asks = [];
 let permEv = null;
 r = await turn(seq([{ tool: "write_file", args: { path: "c.txt", content: "c" } }, { tool: "bash", args: { command: "echo 1 > d.txt", description: "Ghi d" } }]), S3, {
   perm: { mode: "edits", allow: [] }, onEvent: async (e) => { if (e.t === "ask") { asks.push(e); await approve(e.id, true, { always: true }); } if (e.t === "perm") permEv = e; } });
-ok(asks.length === 1 && asks[0].kind === "bash" && JSON.stringify(permEv?.allow) === '["bash:echo"]', "Tự sửa tệp: sửa tệp không hỏi, lệnh ghi thì hỏi; luôn cho phép lưu khóa lệnh vào phiên", { asks, permEv });
+ok(asks.length === 1 && asks[0].kind === "bash" && JSON.stringify(permEv?.allow) === '["bash:=echo 1 > d.txt"]', "Tự sửa tệp: sửa tệp không hỏi, lệnh ghi thì hỏi; luôn cho phép lưu khóa lệnh vào phiên", { asks, permEv });
 asks = [];
-r = await turn(seq([{ tool: "bash", args: { command: "echo 2 > e.txt", description: "Ghi e" } }]), S3, { perm: { mode: "edits", allow: ["bash:echo"] }, onEvent: async (e) => { if (e.t === "ask") { asks.push(e); await approve(e.id, true); } } });
+r = await turn(seq([{ tool: "bash", args: { command: "echo 1 > d.txt", description: "Ghi d" } }]), S3, { perm: { mode: "edits", allow: permEv?.allow ?? [] }, onEvent: async (e) => { if (e.t === "ask") { asks.push(e); await approve(e.id, true); } } });
 ok(asks.length === 0 && r.events.some((e) => e.t === "result" && e.ok), "lượt sau của phiên: lệnh đã luôn cho phép không hỏi lại");
 asks = [];
 r = await turn(seq([{ tool: "bash", args: { command: "echo 3 > f.txt", description: "Ghi f" } }]), S3, { perm: { mode: "auto", allow: [] }, onEvent: async (e) => { if (e.t === "ask") asks.push(e); } });

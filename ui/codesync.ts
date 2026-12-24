@@ -2,7 +2,7 @@
 // Synchro Code ở trình duyệt: cài đặt (lưu ở máy chủ), đồng bộ phiên giữa các thiết bị, trả lời câu hỏi duyệt của lượt đang chạy.
 import { useSyncExternalStore } from "react";
 import type { CodePrefs } from "../shared/types/code";
-import { mergeData, mergeOpen } from "../shared/codemerge";
+import { mergeData, mergeOpen, newestPerm } from "../shared/codemerge";
 import { TIMED_OUT, withDeadline } from "./chatsynccore";
 import { userScope } from "./userscope";
 
@@ -124,8 +124,17 @@ if (typeof window !== "undefined") window.addEventListener("pagehide", flushAll)
 
 /** Gộp bản trên máy chủ vào bản đang mở trên trang này; mine: các mục người dùng đã chọn ở đây. */
 export const mergeSession = mergeOpen;
+export { newestPerm };
 
 // ------------------------------------------------------------------ duyệt
+/** Siết quyền của lượt đang chạy theo lựa chọn vừa đổi. false: máy chủ không thấy lượt nào, hay không gọi được. */
+export async function tightenRun(sid: number, perm: { mode: string; allow: string[] }): Promise<boolean> {
+  try {
+    const r = await fetch("/api/agent", { method: "PATCH", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ sid: String(sid), perm }) });
+    return r.ok && ((await r.json()) as { applied?: boolean }).applied === true;
+  } catch (e) { console.warn("[code] chưa đổi được quyền của lượt đang chạy", e); return false; }
+}
 export const ASK_GONE = "Câu hỏi này không còn chờ trả lời.";
 export async function answerAsk(id: string, ok: boolean, o: { always?: boolean; chat?: boolean; note?: string; input?: Record<string, unknown> } = {}): Promise<string | null> {
   const r = await fetch("/api/approve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, ok, always: !!o.always, chat: !!o.chat, note: o.note ?? "", ...(o.input ? { input: o.input } : {}) }) }).catch(() => null);

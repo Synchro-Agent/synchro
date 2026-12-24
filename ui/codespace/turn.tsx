@@ -300,7 +300,7 @@ function Ask({ a, onAnswer }: { a: AskStep; onAnswer?: OnAnswer }) {
             <button type="button" data-testid="ask-question-option" data-ask="chat" disabled={off || blocked}
               onClick={() => go(true, { chat: true })}>{tr("Cho phép trong đoạn chat này")}</button>
           )}
-          {!cx?.strict && (
+          {!cx?.strict && !a.once && (
             <button type="button" data-testid="ask-question-option" data-ask="always" disabled={off || blocked}
               onClick={() => go(true, { always: true })} data-notr={a.kind === "site" ? true : undefined}>
               {always}</button>

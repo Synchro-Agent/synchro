@@ -1,5 +1,6 @@
 import { bodyOf, current, getUser, handle, limit, sameOrigin } from "../../../server/authstore";
 import { agentInbox, inboxWake, ModelError, type AgentEvent } from "../../../server/agentcore";
+import { livePerms, tightenPerm } from "../../../server/approvals";
 import { effectivePerm, pickAgentModel, runAgentTurn, sessionMeta } from "../../../server/agentturn";
 import { getPrefs, patchSession, type TurnNode } from "../../../server/codestore";
 import { liveCount, MAX_LIVE_RUNS } from "../../../server/runs/store-memory";
@@ -69,11 +70,16 @@ export const POST = handle(async (req: Request) => {
       const ibox = `${c.user.id}:${sid}`;
       const box: string[] = [];
       agentInbox.set(ibox, box);
+      livePerms.set(ibox, p);
       const ask = String(msgs.filter((m) => m.role === "user").at(-1)?.content ?? "");
       let text = "", d: string | undefined, error = "";
       // Số phiên Code của một tài khoản đã có chặn ở trên (MAX_LIVE_RUNS); ở đây tính chung với lượt chat của tài khoản, và để cả máy không quá tải.
       const slot = await acquire({ uid: c.user.id, lane: "code", limit: MAX_LIVE_RUNS, total: turnsTotal(c.user), signal, onWait: (w) => emit({ t: "think", text: WAIT_NOTE[w] }) });
-      if (typeof slot === "string") { agentInbox.delete(ibox); return; }
+      if (typeof slot === "string") {
+        agentInbox.delete(ibox);
+        if (livePerms.get(ibox) === p) livePerms.delete(ibox);
+        return;
+      }
       try {
         const out = await withSlot(slot, () => runAgentTurn({ user: c.user, sid, pick, system: String(system), messages: msgs, project, skills: !!wantSkills, emit, signal,
           inbox: () => box.splice(0), wake: inboxWake(box), perm: p, files: ups, mode, team: rawTeam === true, mac,
@@ -87,6 +93,7 @@ export const POST = handle(async (req: Request) => {
       } finally {
         // Lượt mới của phiên có thể đã mở hộp thư riêng (bấm Dừng rồi gửi tiếp): chỉ xóa hộp của lượt này.
         if (agentInbox.get(ibox) === box) agentInbox.delete(ibox);
+        if (livePerms.get(ibox) === p) livePerms.delete(ibox);
       }
       // Tài khoản vừa xóa khi lượt đang chạy: không gọi model để đánh giá phiên nữa.
       if (!getUser(c.user.id)) return;
@@ -117,6 +124,16 @@ export const GET = timed(async (req: Request) => {
   if (!run) return new Response(null, { status: 204 });
   if (u.searchParams.get("json")) return Response.json({ running: !run.ended, node: run.node?.id ?? null, ended: run.ended || null });
   return RunService.streamCode(run, req);
+});
+
+// Đổi chế độ quyền khi lượt đang chạy: { sid, perm }. Chỉ siết lại lượt đó; applied = false thì lượt không chạy ở đây.
+export const PATCH = handle(async (req: Request) => {
+  const c = current(req);
+  if (!c) return Response.json({ error: "Bạn cần đăng nhập." }, { status: 401 });
+  try { sameOrigin(req); } catch { return Response.json({ error: "Yêu cầu không hợp lệ." }, { status: 403 }); }
+  const b = (await bodyOf(req)) as { sid?: unknown; perm?: unknown };
+  const applied = tightenPerm(`${c.user.id}:${String(b.sid ?? "")}`, effectivePerm(c.user.id, b.perm));
+  return Response.json({ applied });
 });
 
 // Nút Dừng: cách duy nhất dừng lượt đang chạy.

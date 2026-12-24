@@ -49,13 +49,30 @@ export function answer(uid: string, id: string, a: Answer): boolean | string {
 
 // ------------------------------------------------------------------ chế độ quyền của Synchro Code
 export type Perm = { mode: PermMode; allow: string[] };
+const LEVEL: Record<PermMode, number> = { ask: 0, edits: 1, auto: 2 };
+// Quyền của các lượt đang chạy (`uid:sid`): chính đối tượng mà chốt chặn của lượt đọc trước mỗi công cụ.
+const gp = globalThis as unknown as { __synchroLivePerms?: Map<string, Perm> };
+export const livePerms = (gp.__synchroLivePerms ??= new Map<string, Perm>());
+/** Người dùng đổi quyền khi lượt đang chạy: áp ngay phần chặt hơn (chế độ thấp hơn, khóa "luôn cho phép" đã bỏ). Phần
+ *  nới ra chờ lượt sau, vì lượt có thể đã tự hạ quyền do đọc chữ từ trang web. false: lượt không ở đây. */
+export function tightenPerm(key: string, p: Perm): boolean {
+  const cur = livePerms.get(key);
+  if (!cur) return false;
+  if (LEVEL[p.mode] < LEVEL[cur.mode]) cur.mode = p.mode;
+  cur.allow = cur.allow.filter((k) => p.allow.includes(k));
+  return true;
+}
+// Tệp trong .git (và tệp .git của worktree) chỉ định được chương trình cho git chạy: ghi vào đó rồi gọi "git status",
+// lệnh không cần hỏi, là chạy được lệnh bất kỳ. Tệp HEAD cũng vậy: có nó thì git coi chính thư mục đó là một kho.
+const GIT_PATH = /(^|[\\/])\s*(\.git\s*([\\/]|$)|HEAD\s*$)/i;
 /** Việc này có cần hỏi ở chế độ hiện tại không (null: làm luôn). */
 export function needAsk(perm: Perm, name: string, input: Record<string, unknown>): Omit<Ask, "id"> | null {
   if (perm.mode === "auto") return null;
   if (name === "write_file" || name === "edit_file") {
-    if (perm.mode === "edits" || perm.allow.includes("edit")) return null;
-    const p = String(input.path ?? "");
-    return { kind: "edit", tool: name, key: "edit", title: name === "write_file" ? `Ghi tệp ${p}` : `Sửa tệp ${p}`,
+    const p = String(input.path ?? ""), git = GIT_PATH.test(p), key = git ? `edit:${p}` : "edit";
+    if (perm.allow.includes(key) || (perm.mode === "edits" && !git)) return null;
+    return { kind: "edit", tool: name, key, ...(git ? { once: true } : {}),
+      title: name === "write_file" ? `Ghi tệp ${p}` : `Sửa tệp ${p}`,
       detail: name === "write_file" ? String(input.content ?? "").slice(0, 4000) : `- ${String(input.old_str ?? "").slice(0, 1800)}\n+ ${String(input.new_str ?? "").slice(0, 1800)}` };
   }
   if (name === "git_push" || name === "create_pull_request") {
@@ -66,7 +83,8 @@ export function needAsk(perm: Perm, name: string, input: Record<string, unknown>
   if (name === "bash" || name === "run_skill_script") {
     const cmd = name === "bash" ? String(input.command ?? "") : `${String(input.skill ?? input.name ?? "")} ${String(input.script ?? input.path ?? "")}`.trim();
     if (name === "bash" && readOnlyCmd(cmd)) return null;
-    const key = name === "bash" ? cmdKey(cmd) : "script";
+    // Mỗi script một khóa: cho phép một script không phải là cho phép mọi script của mọi skill.
+    const key = name === "bash" ? cmdKey(cmd) : `script:${cmd}`;
     if (perm.allow.includes(key)) return null;
     const why = typeof input.description === "string" && input.description.trim() ? input.description.trim() : "";
     return { kind: "bash", tool: name, key, title: why || (name === "bash" ? "Chạy lệnh" : "Chạy script của skill"), detail: cmd.slice(0, 4000) };

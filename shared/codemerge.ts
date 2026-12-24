@@ -1,5 +1,12 @@
 // Gộp hai bản của cùng một phiên Synchro Code (thiết bị này / máy chủ / thiết bị khác). Dùng ở cả trình duyệt và máy chủ.
 export type CodeNode = { id: number; parent: number; user?: string; ai?: string; done?: boolean; steps?: unknown[]; [k: string]: unknown };
+/** Quyền của phiên trong hai bản: lần người dùng chọn gần nhất (at) thắng, không theo bản nào được lưu sau. Thiết bị
+ *  còn mở phiên với quyền cũ vẫn lưu cả phiên khi ghim một tệp, và không được đổi "Hỏi trước" về "Tự động". Hai lần
+ *  chọn bằng nhau thì lấy tie. */
+export function newestPerm(a: unknown, b: unknown, tie: unknown = b) {
+  const at = (x: unknown) => Number((x as { at?: number } | null | undefined)?.at) || 0;
+  return at(a) === at(b) ? tie ?? a ?? b : at(a) > at(b) ? a : b;
+}
 /** Gộp dữ liệu hai bản của cùng một phiên: lấy hợp các lượt (theo id); lượt có ở cả hai thì giữ bản đã xong / dài hơn. */
 export function mergeData(a: Record<string, unknown> | null, b: Record<string, unknown> | null, bNewer: boolean) {
   if (!a) return b; if (!b) return a;
@@ -12,14 +19,14 @@ export function mergeData(a: Record<string, unknown> | null, b: Record<string, u
     const score = (x: CodeNode) => (x.done ? 1e9 : 0) + String(x.ai ?? "").length + (x.steps?.length ?? 0) * 10;
     map.set(n.id, score(n) > score(o) || (score(n) === score(o) && bNewer) ? n : o);
   }
-  const newer = bNewer ? b : a;
-  return { ...a, ...b, ...newer, nodes: [...map.values()].sort((x, y) => x.id - y.id) };
+  const newer = bNewer ? b : a, perm = newestPerm(a.perm, b.perm, newer.perm);
+  return { ...a, ...b, ...newer, ...(perm ? { perm } : {}), nodes: [...map.values()].sort((x, y) => x.id - y.id) };
 }
 
 /**
  * Bản máy chủ vừa về (hỏi định kỳ, hay trả lời một lần lưu) gộp vào bản đang mở. Nhánh đang xem và các mục trong mine
- * (quyền, kiểu trả lời, kiểu xem mà người dùng vừa chọn ở trang này) là của trang này: bản máy chủ có thể được ghi
- * trước lúc chọn, lấy theo nó thì "Hỏi trước" tự nhảy về "Tự động" và lượt kế chạy lệnh không hỏi.
+ * (kiểu trả lời, kiểu xem mà người dùng vừa chọn ở trang này) là của trang này: bản máy chủ có thể được ghi trước lúc
+ * chọn. Quyền thì theo giờ chọn (newestPerm).
  */
 export function mergeOpen(
   cur: Record<string, unknown> | null, remote: Record<string, unknown> | null, mine: Iterable<string> = [],

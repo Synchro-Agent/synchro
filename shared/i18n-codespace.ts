@@ -88,6 +88,8 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Chưa kết nối hãng AI nào. Đăng nhập gói hoặc thêm khóa API ở Cài đặt → Providers.":
     "No AI provider is connected yet. Sign in to a plan or add an API key in Settings → Providers.",
   "Tin chờ gửi": "Queued messages",
+  "Lượt đang chạy vẫn theo quyền cũ. Bấm Dừng nếu bạn không muốn nó làm tiếp.":
+    "The running task still uses the old permission. Press Stop if you don't want it to continue.",
   "Gửi sau ‹codeSpace›": "Send later",
   "Bỏ tin này": "Remove this message",
   // Luồng hội thoại: tin đã gửi, nhánh, bôi chọn trong code block, nhóm công cụ, thẻ duyệt, nhóm Orchestra.

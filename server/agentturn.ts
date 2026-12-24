@@ -233,9 +233,9 @@ export async function runAgentTurn(o: {
     const surface: Lane = o.task ? "task" : o.surface ?? "web";
     bctx = { target: "synchro", def: "synchro", scope: `code:${o.sid}`, cookies: prefs.cookies, surface,
       signal: o.signal, cancel: o.onStop };
-    // Bản riêng của lượt: kết quả nhóm mang chữ trang web thì lượt này hạ chế độ quyền (dưới) mà không đổi lựa chọn
-    // của phiên; danh sách "luôn cho phép" vẫn dùng chung để khóa mới được lưu như cũ.
-    const perm = { ...o.perm, allow: o.perm.allow };
+    // Đối tượng riêng của lượt này, không phải lựa chọn của phiên: chốt chặn đọc nó trước mỗi công cụ, nên người dùng
+    // siết quyền giữa lượt (tightenPerm) hay kết quả nhóm mang chữ trang web (dưới) có hiệu lực ngay.
+    const perm = o.perm;
     const gate0 = makeGate({
       uid: user.id, perm, signal: o.signal,
       probe: async () => (await runBrowserTool(user.id, "browser_tabs", { op: "list" }, bctx)).url,

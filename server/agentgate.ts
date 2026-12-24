@@ -89,7 +89,7 @@ export function makeGate(o: {
           + "không cần duyệt và ghi rõ trong kết quả.";
       }
       if (!r.ok) return `Người dùng không cho phép: ${q.title}.${note(r)} Đừng thử lại cách này; làm theo lời nhắn nếu có, hoặc dừng và hỏi người dùng muốn làm thế nào.`;
-      if (r.always && !o.perm.allow.includes(q.key)) { o.perm.allow.push(q.key); o.allowed?.(q.key); }
+      if (r.always && !q.once && !o.perm.allow.includes(q.key)) { o.perm.allow.push(q.key); o.allowed?.(q.key); }
       return null;
     },
   };

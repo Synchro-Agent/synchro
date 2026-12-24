@@ -9,8 +9,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AStep, OnAnswer, TView } from "../agentui";
 import { workLog } from "../codeconst";
 import {
-  answerAsk, codePrefsNow, getServerSession, mergeSession, pushSession, pushWaiting, sessionBase, setSessionBase,
-  useCodePrefs, type SessionState,
+  answerAsk, codePrefsNow, getServerSession, mergeSession, newestPerm, pushSession, pushWaiting, sessionBase,
+  setSessionBase, tightenRun, useCodePrefs, type SessionState,
 } from "../codesync";
 import { isStyle, type CodeStyle } from "../../shared/codestyle";
 import type { PermMode } from "../../shared/types/code";
@@ -46,7 +46,8 @@ export type CNode = {
   took?: number;
 };
 export type Meta = { state?: SessionState; reason?: string | null; running?: boolean };
-export type Perm = { mode: PermMode; allow: string[] };
+/** at: lúc người dùng chọn chế độ (hay bỏ các khóa đã cho phép), để so với bản của thiết bị khác. */
+export type Perm = { mode: PermMode; allow: string[]; at?: number };
 /** Tin chờ gửi của một phiên (sid): hàng chờ thuộc phiên, đổi phiên không gửi nhầm sang phiên khác. */
 export type QItem = Queued & { sid: number };
 export type SendOpts = { atts?: Att[]; files?: Sent[]; hid?: string; strict?: boolean };
@@ -85,6 +86,8 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
   };
   const styleNow: CodeStyle = style ?? cp?.style ?? "default";
   const permRef = useRef(permNow); permRef.current = permNow;
+  // Chưa chọn ở phiên này và cài đặt tài khoản chưa tải xong: chế độ đang hiện chỉ là đoán, không gửi như lựa chọn.
+  const permSure = useRef(false); permSure.current = !!perm || !!cp;
   const styleRef = useRef(styleNow); styleRef.current = styleNow;
   const rulesRef = useRef(rules); rulesRef.current = rules;
   const metaRef = useRef(onMeta); metaRef.current = onMeta;
@@ -99,7 +102,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
   const rawRef = useRef<Record<string, unknown> | null>(null);
   const skipPush = useRef(false), pushed = useRef("");
   // Mục của phiên người dùng đã chọn ở trang này từ lúc mở phiên: bản máy chủ tới sau không được đổi lại.
-  const picked = useRef(new Set<"perm" | "style" | "view">());
+  const picked = useRef(new Set<"style" | "view">());
   const busyRef = useRef(false); busyRef.current = busy;
   const strictRef = useRef(false);
   const joinTried = useRef(false);
@@ -133,17 +136,19 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
     setSel((s?.sel as Record<number, number>) ?? {});
     setCtx((s?.ctx as Ctx[] | undefined) ?? []);
     const pm = s?.perm as Partial<Perm> | undefined;
-    setPerm(pm?.mode ? { mode: pm.mode, allow: pm.allow ?? [] } : null);
+    setPerm(pm?.mode ? { mode: pm.mode, allow: pm.allow ?? [], at: pm.at } : null);
     setStyle(isStyle(s?.style) ? s.style : null);
     setView(s?.view === "normal" || s?.view === "thinking" || s?.view === "verbose" ? s.view : null);
     setSuggest(typeof s?.suggest === "string" ? s.suggest : "");
   };
 
-  // Bản máy chủ của phiên đang mở (bản lưu trên máy luôn theo kịp trạng thái trang: ghi ngay mỗi lần đổi).
+  // Bản máy chủ của phiên đang mở (bản lưu trên máy theo kịp trạng thái trang: ghi ngay mỗi lần đổi). Riêng quyền so
+  // với chính trang này: bộ nhớ trình duyệt đầy hay tab khác ghi đè thì bản lưu trên máy có thể là quyền cũ.
   const absorb = (id: number, remote: Record<string, unknown>) => {
     let cur: Record<string, unknown> | null = null;
     try { cur = JSON.parse(ls.get("codeS:" + id) ?? "null"); }
     catch (e) { console.warn("[code-space] phiên lưu trên máy hỏng", e); }
+    if (cur && permRef.current.at) cur = { ...cur, perm: newestPerm(cur.perm, permRef.current) };
     apply(mergeSession(cur, remote, picked.current));
   };
 
@@ -156,7 +161,8 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
       metaRef.current(s, { running: true, state: "blocked", reason: `Chờ bạn duyệt: ${e.title}` });
       if (!old) say(tr("Synchro đang chờ bạn duyệt"));
     } else if (e.t === "asked") metaRef.current(s, { running: true, state: null, reason: null });
-    else if (e.t === "perm") setPerm({ mode: permRef.current.mode, allow: e.allow });
+    // Chưa biết chế độ thật thì không ghi chế độ đang đoán thành lựa chọn của phiên: lượt sau hỏi lại lệnh đó.
+    else if (e.t === "perm") { if (permSure.current) setPerm({ ...permRef.current, allow: e.allow }); }
     else if (e.t === "orch") noteFlow(`code-${s}-${id}`, { chat: `code:${s}`, state: e.state, live: true });
     else if (e.t === "meta") {
       if (e.suggest) setSuggest(e.suggest);
@@ -288,7 +294,12 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
     pushed.current = json;
     const at = id;
     pushSession(id, topicTitle(nodes[0]?.user ?? ""), data, (merged) => {
-      if (loadedSid.current === at && !busyRef.current) absorb(at, merged);
+      if (loadedSid.current !== at) return;
+      if (!busyRef.current) { absorb(at, merged); return; }
+      // Đang có lượt nên chưa nhận cả bản gộp, nhưng quyền vừa chọn ở nơi khác thì nhận ngay: lần lưu sau của trang này
+      // không ghi lại quyền cũ lên máy chủ.
+      const p = newestPerm(permRef.current, merged.perm, permRef.current) as Perm;
+      if (p !== permRef.current) setPerm(p);
     });
   }, [nodes, sel, ctx, perm, style, view, suggest, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -375,7 +386,9 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
         const node = { ...cur, ai: "", steps: undefined, done: false };
         await streamAgent({
           sid: String(s), system, messages, model, skills: true, effort: getActiveEffort(), files: up.ok,
-          perm: permRef.current, node, mode: cur.mode, team: getCodeTeam() || undefined,
+          // Không gửi chế độ thì máy chủ dùng quyền mặc định của tài khoản.
+          perm: permSure.current ? permRef.current : { allow: [] }, node, mode: cur.mode,
+          team: getCodeTeam() || undefined,
         }, onLine(id, s, g, () => 0), ac.signal);
         joinTried.current = false;
       } catch (e) {
@@ -598,7 +611,24 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
 
   // Trả lời câu hỏi duyệt; lỗi trả về cho thẻ để thẻ mở lại các nút và hiện lý do ngay tại chỗ.
   const answer: OnAnswer = (id, ok, o = {}) => answerAsk(id, ok, o);
-  const pickPerm = (p: Perm) => { picked.current.add("perm"); setPerm(p); };
+  const pickPerm = (p: Perm) => {
+    // Đồng hồ các thiết bị lệch nhau: lần chọn này luôn mới hơn lần đã thấy.
+    const next = { ...p, at: Math.max(Date.now(), (permRef.current.at ?? 0) + 1) };
+    permRef.current = next; setPerm(next);
+    void tighten(next);
+  };
+  // Lượt đang chạy giữ quyền từ lúc gửi: báo máy chủ siết lại ngay. Lượt vừa gửi có thể chưa kịp bắt đầu ở máy chủ nên
+  // thử lại; mãi không được (máy chủ vừa đổi bản, mất mạng) thì nói rõ để người dùng tự bấm Dừng.
+  const tighten = async (p: Perm) => {
+    const s = live.current ?? loadedSid.current;
+    if (s == null) return;
+    for (let i = 0; i < 30; i++) {
+      if (await tightenRun(s, p)) return;
+      if (!agentOn.current || (live.current ?? loadedSid.current) !== s || permRef.current.at !== p.at) return;
+      if (i === 4) say(tr("Lượt đang chạy vẫn theo quyền cũ. Bấm Dừng nếu bạn không muốn nó làm tiếp."));
+      await new Promise((r) => setTimeout(r, 600));
+    }
+  };
   const setPermMode = (m: PermMode) => pickPerm({ mode: m, allow: permRef.current.allow });
   const resetAllow = () => pickPerm({ mode: permRef.current.mode, allow: [] });
   /** Thêm tệp / tài liệu vào ngữ cảnh của phiên (cùng tên thì thay nội dung, giữ ghim). */
