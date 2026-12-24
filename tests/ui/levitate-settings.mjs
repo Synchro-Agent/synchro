@@ -262,6 +262,31 @@ try {
   await t.key("Escape", "Escape", 27);
   await until(`!${dlg}`, 5000, "Esc đóng");
 
+  console.log("— dòng Chế độ sáng tối sau khi bấm nút sáng / tối ở đầu trang");
+  // Nút của Prism ghim chế độ ở phía nó; chọn ở Cài đặt sau đó phải thắng, cả sau khi tải lại trang.
+  const look1 = () => ev(`JSON.stringify([document.documentElement.getAttribute("data-ag-cs-theme"),
+    document.body.classList.contains("dark"), getComputedStyle(document.body).backgroundColor])`);
+  const pick = async (name) => {
+    await ev(`location.hash = "#settings"`);
+    await until(`!!${dlg} && !!${tid("settings-nav-item-Appearance")}`, 10000, "Cài đặt");
+    await click(`[...${dlg}.querySelectorAll("button")].find((b) => b.textContent.trim() === ${J(name)})`, name);
+    await sleep(1500);
+    await t.key("Escape", "Escape", 27);
+    await until(`!${dlg}`, 5000, "Esc đóng");
+    return look1();
+  };
+  const dark0 = await pick("Tối"), light0 = await pick("Sáng");
+  ok(dark0 !== light0, "chọn Sáng / Tối đổi giao diện", { dark0, light0 });
+  await click(q("#ag-prism-theme-toggle"), "nút sáng / tối ở đầu trang");
+  await sleep(1500);
+  ok((await look1()) === dark0, "nút đầu trang đổi sang tối", await look1());
+  ok((await pick("Sáng")) === light0, "chọn Sáng ở Cài đặt: về sáng", await look1());
+  await click(q("#ag-prism-theme-toggle"), "nút sáng / tối ở đầu trang");
+  await sleep(1500);
+  await click(q("#ag-prism-theme-toggle"), "nút sáng / tối lần hai");
+  await sleep(1500);
+  ok((await pick("Tối")) === dark0, "chọn Tối ở Cài đặt: sang tối", await look1());
+
   if (process.env.DEBUG_CFG) console.log("   cfg đổi:", await cfgDiff());
   console.log("— phông và cỡ chữ trình soạn: phần tử font-customizer trang trí");
   // Khóa cũ của dòng phông đã bỏ: còn trong trình duyệt cũng không được dùng.
@@ -330,6 +355,23 @@ try {
       await t.until(`window.__agPrism.getState().cfg[${J(k)}] === ${J(v)}`, 20000);
     }
   }
+  ok((await look1()) === dark0, "tải lại trang vẫn giữ chế độ đã chọn", await look1());
+
+  console.log("— thẻ Prism trong Cài đặt ở màn hẹp");
+  await t.size(390, 844);
+  await ev(`location.hash = "#settings"`);
+  await until(`!!${q(CARD)}`, 20000, "thẻ Prism");
+  await sleep(800);
+  const cut = await ev(`(() => { const c = ${q(CARD)}, r = c.getBoundingClientRect(), up = c.previousElementSibling;
+    const h = c.querySelector(".ag-cs-settings-fold-head"), k = [...h.querySelectorAll("svg")].at(-1);
+    const b = k.getBoundingClientRect(), hb = h.getBoundingClientRect();
+    return { gap: up ? Math.round(r.top - up.getBoundingClientRect().bottom) : null,
+      right: Math.round(hb.right - b.right),
+      wide: h.scrollWidth - h.clientWidth, off: Math.round(r.right - innerWidth) }; })()`);
+  ok(cut.right >= 4 && cut.wide <= 0 && cut.off <= 0, "390: mũi tên ở đầu thẻ nằm trọn trong thẻ", cut);
+  ok(cut.gap === null || cut.gap >= 8, "390: thẻ cách phần phía trên", cut);
+  await shot("the-prism-390");
+  await t.key("Escape", "Escape", 27);
   const changed = await cfgDiff();
   ok(!changed.length, "cấu hình Prism của tài khoản không đổi sau mọi thao tác của chủ nhà", changed);
   ok(!(t.logs ?? []).length, "không có lỗi trong trang", t.logs);

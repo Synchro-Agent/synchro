@@ -9,6 +9,17 @@ import { DARK, KEY, LIGHT, SCHEME } from "./hostthemeboot";
 
 export type HostTheme = "auto" | "light" | "dark";
 const EVT = "syn-host-theme";
+/** Prism phát sự kiện này mỗi khi nút sáng / tối của nó đổi nền (theme-toggle.js). */
+const PRISM_EVT = "ag-prism-theme-switch";
+type PrismWin = Window & {
+  __agPrism?: { getState?: () => { cfg?: { themeOverride?: string } } };
+  __agPrismToggleTheme?: (mode: HostTheme) => unknown;
+};
+/** Nền người dùng ép trong Prism (nút sáng / tối ở đầu trang, Dock); "auto" khi Prism theo chủ nhà hay chưa chạy. */
+const prismPin = (): HostTheme => {
+  const v = (window as PrismWin).__agPrism?.getState?.().cfg?.themeOverride;
+  return v === "light" || v === "dark" ? v : "auto";
+};
 
 /** Cài đặt giao diện của Synchro (mặc định sáng, như trang chat). */
 export function hostTheme(): HostTheme {
@@ -47,35 +58,44 @@ export function applyHostTheme(t: HostTheme = hostTheme()) {
   paintTheme(dark);
 }
 
-/** Đổi cài đặt giao diện của Synchro (như nút giao diện ở Cài đặt của trang chat) rồi áp ngay. */
+/** Đổi cài đặt giao diện của Synchro (như nút giao diện ở Cài đặt của trang chat) rồi áp ngay. Prism đang ép một nền
+ *  thì trả nó về theo chủ nhà, không thì lựa chọn ở đây không đổi gì trên màn hình. */
 export function setHostTheme(t: HostTheme) {
   try { localStorage.setItem(KEY, t); }
   catch (e) { console.warn("[code-space] không lưu được cài đặt giao diện", e); }
-  applyHostTheme(t);
+  if (prismPin() === "auto") applyHostTheme(t);
+  else (window as PrismWin).__agPrismToggleTheme?.("auto");
   window.dispatchEvent(new Event(EVT));
 }
 
 /** Giữ <body> theo cài đặt giao diện: lúc mở trang, khi hệ điều hành đổi sáng / tối (chế độ auto), khi tab khác đổi
- *  cài đặt. Trả về cài đặt hiện tại để hàng sáng / tối của hộp thoại Cài đặt hiện đúng. */
+ *  cài đặt. Trả về chế độ đang có hiệu lực (nền ép trong Prism thắng cài đặt) để hàng sáng / tối của hộp thoại Cài đặt
+ *  hiện đúng. */
 export function useHostTheme(): HostTheme {
   const [t, setT] = useState<HostTheme>("light");
   // Ghi trước lần vẽ đầu sau khi hydrate, trước các effect khởi động Prism của trang.
   useLayoutEffect(() => {
-    const sync = () => { const v = hostTheme(); setT(v); applyHostTheme(v); };
+    const show = () => { const pin = prismPin(); setT(pin === "auto" ? hostTheme() : pin); };
+    // Prism đang ép một nền thì class trên <body> là của nó: chờ nó trả lại (onPrism) rồi mới ghi.
+    const sync = () => { show(); if (prismPin() === "auto") applyHostTheme(); };
+    // Prism thôi ép nền thì trả lại class chủ nhà có lúc bắt đầu ép; cài đặt có thể đã đổi từ đó, nên ghi lại.
+    const onPrism = () => { if (prismPin() === "auto") applied = null; sync(); };
     sync();
     const mq = matchMedia(SCHEME);
     const onStore = (e: StorageEvent) => { if (e.key === KEY) sync(); };
     mq.addEventListener("change", sync);
     window.addEventListener("storage", onStore);
     window.addEventListener(EVT, sync);
-    // Prism đổi nền thì data-theme đi theo.
-    const o = new MutationObserver(() => paintTheme(resolve(hostTheme()) === "dark"));
+    window.addEventListener(PRISM_EVT, onPrism);
+    // Prism đổi nền thì data-theme đi theo; lúc Prism vừa gắn cũng là lúc biết nó có đang ép nền không.
+    const o = new MutationObserver(() => { show(); paintTheme(resolve(hostTheme()) === "dark"); });
     o.observe(document.documentElement, { attributes: true, attributeFilter: ["data-ag-cs-theme"] });
     return () => {
       o.disconnect();
       mq.removeEventListener("change", sync);
       window.removeEventListener("storage", onStore);
       window.removeEventListener(EVT, sync);
+      window.removeEventListener(PRISM_EVT, onPrism);
     };
   }, []);
   return t;
