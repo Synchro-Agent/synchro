@@ -1560,7 +1560,7 @@ export function wipeBrain(uid: string) {
 }
 
 // ---------------------------------------------------------------- tải về thành thư mục Markdown
-const FOLDER: Record<NoteKind, string> = { hub: "", about: "", index: "", log: "", rule: "", model: "Bán cầu", chat: "Đoạn chat", code: "Synchro Code", topic: "Chủ đề", entity: "Tên riêng", map: "Bản đồ", skill: "Skill", connector: "Connector", note: "Ghi chú", daily: "Nhật ký" };
+const FOLDER: Record<NoteKind, string> = { hub: "", about: "", index: "", log: "", rule: "", model: "Bán cầu", chat: "Đoạn chat", code: "Levitate", topic: "Chủ đề", entity: "Tên riêng", map: "Bản đồ", skill: "Skill", connector: "Connector", note: "Ghi chú", daily: "Nhật ký" };
 export async function exportBrain(user: UserRow): Promise<ArrayBuffer> {
   ensureBase(user);
   const JSZip = (await import("jszip")).default;

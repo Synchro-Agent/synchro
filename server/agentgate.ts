@@ -65,7 +65,7 @@ export function makeGate(o: {
           if (p.siteAsk || p.blocked.length) { const u = await o.probe().catch(() => undefined); if (u) h = site.current = siteOf("browser_navigate", { url: u }, null); }
         }
         const rule = siteRule(o.uid, h, site.once);
-        if (rule === "blocked") return `Trang ${h} nằm trong danh sách chặn của người dùng (Cài đặt → Synchro Code → Trình duyệt). Không mở hay thao tác trên trang này; báo người dùng nếu việc cần tới nó.`;
+        if (rule === "blocked") return `Trang ${h} nằm trong danh sách chặn của người dùng (Cài đặt của Levitate → Trình duyệt). Không mở hay thao tác trên trang này; báo người dùng nếu việc cần tới nó.`;
         if (rule === "ask") {
           const r = await askUser({ kind: "site", tool: name, key: `site:${h}`, host: h!, title: `Dùng trình duyệt trên ${h}`, detail: name === "browser_navigate" ? String(input.url ?? "") : "" });
           if (!r.ok && r.note === QUEUED) {
@@ -73,7 +73,7 @@ export function makeGate(o: {
               + "trang này vào mục Cần duyệt của Autopilot (người dùng duyệt thì các lần chạy sau dùng được). Không "
               + "thử lại trang này ở lượt này; dùng nguồn khác và ghi rõ trong kết quả.";
           }
-          if (!r.ok && r.note === NO_UI) return `Trang ${h} chưa có trong danh sách trang được phép (Cài đặt → Synchro Code → Trình duyệt) và lượt này không hỏi được người dùng. Báo người dùng thêm trang này vào danh sách, hoặc nhờ lại trong khung chat để Synchro hỏi.`;
+          if (!r.ok && r.note === NO_UI) return `Trang ${h} chưa có trong danh sách trang được phép (Cài đặt của Levitate → Trình duyệt) và lượt này không hỏi được người dùng. Báo người dùng thêm trang này vào danh sách, hoặc nhờ lại trong khung chat để Synchro hỏi.`;
           if (!r.ok) return `Người dùng không cho phép dùng trình duyệt trên ${h}.${note(r)} Không thử lại trang này; hỏi người dùng muốn làm thế nào.`;
           if (r.always) rememberSite(o.uid, h!); else site.once.add(h!);
         }

@@ -34,7 +34,7 @@ type Health = {
   loop?: (LoopSample & { live: boolean }) | null;
 };
 // Bộ đệm lớn trong bộ nhớ máy chủ (server/memstat.ts): tên dễ hiểu cho quản trị viên.
-const CACHE: Record<string, string> = { skillIndex: "Skill index", brainRecall: "Brain recall index", codeRuns: "Synchro Code runs kept", pluginZips: "Downloaded plugin packages", artImages: "Artifact images", d2Svgs: "D2 diagrams", approvals: "Replies waiting for approval", vectors: "Semantic search vectors" };
+const CACHE: Record<string, string> = { skillIndex: "Skill index", brainRecall: "Brain recall index", codeRuns: "Levitate runs kept", pluginZips: "Downloaded plugin packages", artImages: "Artifact images", d2Svgs: "D2 diagrams", approvals: "Replies waiting for approval", vectors: "Semantic search vectors" };
 // Đơn vị của từng số đếm trong bộ nhớ đệm: mẫu "{n} …" dịch bằng tf (MB, KB giữ nguyên).
 const UNIT: Record<string, string> = { skills: "{n} skill", words: "{n} từ", vocab: "{n} từ", building: "{n} đang dựng", n: "{n} mục", users: "{n} người", docs: "{n} ghi chú", pending: "{n} đang chờ", runs: "{n} lượt", sets: "{n} bộ đang nạp", vectors: "{n} vector", embedded: "{n} mục đã embed", calls: "{n} lần gọi API", skippedCap: "{n} lần dừng vì hạn mức", errors: "{n} lỗi", rejected: "{n} mục bị hãng từ chối", queryTimeouts: "{n} câu hỏi quá thời gian", queued: "{n} đang xếp hàng" };
 const UNIT_SAME: Record<string, string> = { MB: "MB", kb: "KB" };
@@ -196,7 +196,7 @@ export function HealthPanel({ Toggle }: { Toggle: (p: { on: boolean; set: (v: bo
           <span className={`s-badge ${d.freeMB >= 5000 ? "ok" : ""}`} data-notr>{tf("{free} trống trên {total}", { free: gb(d.freeMB), total: gb(d.totalMB) })}</span>
         </div>
       ))}
-      {h.agent !== null && <div className="row"><div><div className="t">Workspace service</div><div className="d">Runs code and Synchro Code workspaces.</div></div><span className={`s-badge ${h.agent ? "ok" : ""}`}>{h.agent ? "Running" : "Not answering"}</span></div>}
+      {h.agent !== null && <div className="row"><div><div className="t">Workspace service</div><div className="d">Runs code and Levitate workspaces.</div></div><span className={`s-badge ${h.agent ? "ok" : ""}`}>{h.agent ? "Running" : "Not answering"}</span></div>}
       {h.media && <>
         <h3 className="sec" data-notr>{tr("Đọc tệp đặc biệt")}</h3>
         <p className="d adm-privacy" data-notr>

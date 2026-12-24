@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const noCode = (u: UserRow) =>
-  deniedMsg(u, ["code"], "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Code.");
+  deniedMsg(u, ["code"], "Quản trị viên chưa cho phép tài khoản của bạn dùng Levitate.");
 const STALE = "Đường dẫn kết nối GitHub này đã hết hạn hoặc đã được dùng. Bấm Kết nối GitHub lại trong ứng dụng"
   + " Synchro.";
 

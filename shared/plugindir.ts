@@ -78,7 +78,7 @@ export const PLUGIN_DIR: DirPlugin[] = [
   {
     catalogId: "web-dev-qa", slug: "web-dev-qa", name: "Web Dev & QA", category: "code", cats: ["websites", "engineering"], color: "#0f766e", license: "MIT · Apache-2.0", skillCount: 7,
     tagline: "Kiểm thử giao diện bằng trình duyệt thật, xây máy chủ MCP, tối ưu React.",
-    description: "playwright-cli của Microsoft, webapp-testing, mcp-builder và skill-creator của Anthropic, react-best-practices và composition-patterns của Vercel. Hợp với Synchro Code.",
+    description: "playwright-cli của Microsoft, webapp-testing, mcp-builder và skill-creator của Anthropic, react-best-practices và composition-patterns của Vercel. Hợp với Levitate.",
     author: "Microsoft, Anthropic, Vercel", homepage: "https://github.com/microsoft/playwright-cli",
     sources: [
       { repo: "microsoft/playwright-cli", path: "skills" },

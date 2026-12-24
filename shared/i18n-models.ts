@@ -45,7 +45,7 @@ const STEP_EN: Record<string, string> = { "chữ": "text", "công cụ": "tools"
 const stepsEn = (s: string) => s.replace(/(chữ|công cụ|ảnh) (✓|✗)/g, (_, w, k) => `${STEP_EN[w]} ${k}`)
   .replaceAll("model của gói, CLI chính chủ chạy", "plan model, run by the provider's own CLI")
   .replaceAll("chỉ có ở gói của thành viên khác, gói của bạn chưa có", "only in another member's plan, not in yours")
-  .replaceAll("chỉ hiện ở Synchro Code", "shown only in Synchro Code")
+  .replaceAll("chỉ hiện ở Levitate", "shown only in Levitate")
   .replaceAll("chưa hiện: màn hình chính đang giới hạn model (Cài đặt → Providers)",
     "not shown yet: the main screen is limited to chosen models (Settings → Providers)");
 export const MODELS_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [

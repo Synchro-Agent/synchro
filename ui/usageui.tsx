@@ -36,7 +36,7 @@ type Details = {
   byFeature: { feature: string; calls: number; cost: number }[];
   days: { day: number; cost: number; input: number; output: number; calls: Partial<Record<VendorUsage["vendor"] | "other", number>> }[];
 };
-const FEATURE: Record<string, string> = { chat: "Chat", code: "Synchro Code", artifact: "Artifact có AI", internal: "Bộ nhớ và đặt tên đoạn chat", test: "Thử khóa API", embed: "Tìm kiếm theo nghĩa (bộ não, tài liệu)", "brain-rerank": "Xếp lại kết quả gọi lại" };
+const FEATURE: Record<string, string> = { chat: "Chat", code: "Levitate", artifact: "Artifact có AI", internal: "Bộ nhớ và đặt tên đoạn chat", test: "Thử khóa API", embed: "Tìm kiếm theo nghĩa (bộ não, tài liệu)", "brain-rerank": "Xếp lại kết quả gọi lại" };
 // "anthropic/claude-sonnet-5-5" → "Claude Sonnet 5.5", "openai/gpt-6-astra" → "GPT-6 Astra", "google/gemini-3.8-flash" → "Gemini 3.8 Flash",
 // "xai/grok-4.7" → "Grok 4.7", "deepseek/deepseek-v4-pro" → "DeepSeek V4 Pro".
 const modelName = (k: string) => {

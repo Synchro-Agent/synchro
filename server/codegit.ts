@@ -62,7 +62,7 @@ async function ensurePr(user: UserRow, d: string, sid: number, repo: string, bra
     const [subj, list = ""] = log.out.split("\n---\n");
     pr = await gh<Pr>(token, `/repos/${repo}/pulls`, { method: "POST", body: JSON.stringify({
       title: title || subj.trim() || branch, head: branch, base,
-      body: body || `${list.trim() ? `Thay đổi:\n${list.trim()}\n\n` : ""}Tạo từ Synchro Code.`,
+      body: body || `${list.trim() ? `Thay đổi:\n${list.trim()}\n\n` : ""}Tạo từ Levitate.`,
     }) });
     created = true;
   }

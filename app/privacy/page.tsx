@@ -11,7 +11,7 @@ export default function Privacy() {
       <h2>Dữ liệu lưu trên máy chủ của Synchro</h2>
       <ul>
         <li><b>Tài khoản:</b> email, tên, ảnh đại diện, hồ sơ bạn điền (họ tên, ngày sinh, nghề nghiệp), hướng dẫn tùy chỉnh. Mật khẩu chỉ được lưu dưới dạng băm (scrypt), không ai đọc được mật khẩu gốc. Giữ tới khi bạn xóa tài khoản.</li>
-        <li><b>Đăng nhập bằng Google, GitHub hoặc Apple:</b> chúng tôi chỉ nhận email đã xác minh, tên và ảnh đại diện công khai. Không truy cập Gmail, Drive hay dữ liệu nào khác, trừ khi bạn tự kết nối GitHub cho Synchro Code.</li>
+        <li><b>Đăng nhập bằng Google, GitHub hoặc Apple:</b> chúng tôi chỉ nhận email đã xác minh, tên và ảnh đại diện công khai. Không truy cập Gmail, Drive hay dữ liệu nào khác, trừ khi bạn tự kết nối GitHub cho Levitate.</li>
         <li><b>Xác minh hai bước:</b> khóa của ứng dụng tạo mã (được mã hóa) và mã băm của các mã dự phòng, nếu bạn bật. Xóa khi bạn tắt hoặc xóa tài khoản.</li>
         <li><b>Phiên đăng nhập:</b> thời điểm đăng nhập, địa chỉ IP và loại trình duyệt, để bạn xem và đăng xuất các thiết bị trong Cài đặt → Tài khoản. Hết hạn sau 30 ngày không dùng.</li>
         <li><b>Lượt trả lời đang chạy và vừa xong:</b> tin nhắn, câu trả lời, các bước công cụ, để câu trả lời vẫn chạy khi bạn đóng trang. Tự xóa sau 7 ngày; lượt của đoạn chat ẩn danh xóa khoảng 10 phút sau khi xong.</li>
@@ -21,7 +21,7 @@ export default function Privacy() {
         <li><b>Sản phẩm và tệp tạo ra:</b> tệp do model tạo (giữ 30 ngày hoặc tới khi xóa đoạn chat; mỗi tài khoản tối đa 5 GB, đầy thì tệp mới không được lưu cho tới khi bạn xóa bớt hoặc tệp cũ hết hạn), giọng nói đã tạo, artifact, ứng dụng đã xuất bản và dữ liệu của chúng, kết quả công cụ (giữ 30 ngày hoặc tới khi xóa đoạn chat).</li>
         <li><b>Skill, plugin, connector, Autopilot và thông báo:</b> của riêng tài khoản bạn. Token kết nối được mã hóa
           trước khi lưu.</li>
-        <li><b>Synchro Code:</b> phiên làm việc khi bật đồng bộ và tệp trong workspace (container riêng của bạn). Workspace không nằm trong bản sao lưu của máy chủ: hãy đẩy phần quan trọng lên GitHub hoặc tải về. Thư mục làm việc của code chạy trong chat tự xóa sau 24 giờ không dùng.</li>
+        <li><b>Levitate:</b> phiên làm việc khi bật đồng bộ và tệp trong workspace (container riêng của bạn). Workspace không nằm trong bản sao lưu của máy chủ: hãy đẩy phần quan trọng lên GitHub hoặc tải về. Thư mục làm việc của code chạy trong chat tự xóa sau 24 giờ không dùng.</li>
         <li><b>Mức dùng:</b> số token, model, thời điểm từng lượt, để tính hạn mức.</li>
         <li><b>Nhật ký lỗi:</b> thông báo lỗi kỹ thuật của trang và máy chủ, đã bỏ email và mã bí mật, không chứa tin nhắn. Lỗi đăng nhập gói AI gắn với tài khoản để quản trị viên giúp đăng nhập lại; các lỗi khác không gắn với tài khoản. Chỉ quản trị viên xem, giữ tối đa 30 ngày và 20.000 dòng, để sửa lỗi.</li>
         <li><b>Nhật ký bảo mật:</b> đăng ký, đăng nhập, thao tác quản trị, kèm email và IP, để phát hiện truy cập trái phép. Giữ 50.000 sự kiện gần nhất.</li>
@@ -44,9 +44,9 @@ export default function Privacy() {
       </ul>
       <h2>Xóa dữ liệu</h2>
       <p>Ở Cài đặt → Quyền riêng tư, bạn có thể tải về một tệp gồm hồ sơ, đoạn chat, dự án, artifact, bộ não và bộ nhớ,
-        việc và kết quả của Autopilot, liên kết chia sẻ, connector, phiên Synchro Code, ứng dụng và dữ liệu của chúng,
+        việc và kết quả của Autopilot, liên kết chia sẻ, connector, phiên Levitate, ứng dụng và dữ liệu của chúng,
         bình luận, skill và plugin, cùng danh sách tệp. Nội dung tệp tải lên và tệp tạo ra tải riêng từng tệp, ngay ở
-        đó; tệp trong workspace tải ở Synchro Code. Tệp không gồm mật khẩu băm, khóa và token, mức dùng chi tiết, nhật
+        đó; tệp trong workspace tải ở Levitate. Tệp không gồm mật khẩu băm, khóa và token, mức dùng chi tiết, nhật
         ký bảo mật. Bạn cũng xóa được từng tệp đã tải lên ở đó.</p>
       <p>Bạn có thể xóa tài khoản bất cứ lúc nào trong Cài đặt → Tài khoản → Xóa tài khoản. Synchro xóa mọi dữ liệu nêu trên của bạn, đăng xuất các gói AI và xóa workspace. Nhật ký bảo mật giữ lại sự kiện nhưng bỏ email và IP, trừ dòng ghi nhận việc xóa tài khoản. Dữ liệu còn trong bản sao lưu của máy chủ (nếu có) mất đi theo vòng xoay, tối đa khoảng 5 tuần. Dữ liệu đã gửi cho nhà cung cấp AI hoặc dịch vụ bạn kết nối do họ giữ theo chính sách của họ.</p>
       <h2>Liên hệ</h2>
