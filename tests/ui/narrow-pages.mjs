@@ -88,19 +88,28 @@ try {
   }
 
   console.log("3. Cài đặt");
+  await t.P("Page.addScriptToEvaluateOnNewDocument", { source: `(() => { const l = window.__mem = [];
+    const f = () => { const m = document.querySelector(".bn-mem"), p = document.querySelector(".bn>p.d");
+      if (m && p) { const y = Math.round(m.getBoundingClientRect().top - p.getBoundingClientRect().top);
+        if (l.at(-1) !== y) l.push(y); }
+      requestAnimationFrame(f); }; requestAnimationFrame(f); })()` });
   await t.size(1440, 900);
   await go("/#s=Brain");
   await must(`!!document.querySelector(".bn .bn-mem")`, 60000, "Cài đặt → Bộ não");
-  const top0 = await t.ev(`Math.round(document.querySelector(".bn-mem").getBoundingClientRect().top)`);
   await must(`!!document.querySelector(".bn-mini canvas")`, 30000, "đồ thị");
   await sleep(800);
-  const top1 = await t.ev(`Math.round(document.querySelector(".bn-mem").getBoundingClientRect().top)`);
-  ok(Math.abs(top1 - top0) <= 70, "mục Ký ức không bị đẩy xuống khi số liệu và đồ thị về", { top0, top1 });
+  // So với đầu trang Cài đặt: cả hộp thoại còn trượt vài px lúc mở.
+  const tops = await t.ev("window.__mem");
+  ok(Math.max(...tops) - Math.min(...tops) <= 4, "mục Ký ức không bị đẩy xuống khi số liệu và đồ thị về", tops);
   const icons = await t.ev(`(async () => { const out = [];
     for (const b of document.querySelectorAll(".sy-settings .s-item")) {
       b.click(); await new Promise((ok) => setTimeout(ok, 350));
       const svg = b.querySelector("svg"), l = b.querySelector(".s-lbl");
-      if (b.classList.contains("on") && svg && l && getComputedStyle(svg).color !== getComputedStyle(l).color)
+      const off = () => b.classList.contains("on") && svg && l
+        && getComputedStyle(svg).color !== getComputedStyle(l).color;
+      // Màu đổi dần; máy bận thì hiệu ứng kéo dài hơn 350 ms, nên chờ tới khi đứng yên rồi mới so.
+      for (let i = 0; i < 20 && off(); i++) await new Promise((ok) => setTimeout(ok, 150));
+      if (off())
         out.push([l.textContent, getComputedStyle(svg).color, getComputedStyle(l).color]);
     } return out; })()`);
   ok(!icons.length, "mục đang chọn: icon cùng màu với chữ", icons);

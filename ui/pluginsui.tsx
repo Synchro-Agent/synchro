@@ -2,6 +2,7 @@
 import "./styles/skills.css";
 // Kho kỹ năng (gộp Skills và Plugins; ở thanh bên, Tùy chỉnh và Cài đặt) và trang Tùy chỉnh có hai mục Kho kỹ năng / Connectors.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { isAway } from "./clickaway";
 import { apiFetch, statusText } from "./apierr";
 import * as I from "./icons";
@@ -78,7 +79,8 @@ export function PreviewModal({ target, admin, note, onClose, onDone }: { target:
   };
   const ok = pv?.skills.filter((s) => !s.blocked && !s.duplicateOf) ?? [];
   const n = ok.filter((s) => !skip.has(s.name)).length;
-  return (
+  // Gắn vào <body>: khối trang đang chạy hiệu ứng vào thì hộp fixed bên trong nó canh theo khối, lệch khỏi màn hình.
+  return createPortal(
     <div className="overlay" style={{ zIndex: "var(--z-overlay)" }} onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
       <div className="modal pl-modal">
         <button className="icon-btn" style={{ position: "absolute", top: 12, right: 12 }} onClick={onClose} disabled={busy} aria-label="Close"><I.X size={16} /></button>
@@ -111,8 +113,8 @@ export function PreviewModal({ target, admin, note, onClose, onDone }: { target:
           <button className="btn dark" disabled={!pv || !n || busy} onClick={install}>{busy
           ? <><Spinner className="art-spin sm" />Installing…</> : `${tr("Cài")} ${n} skill`}</button></div>
       </div>
-    </div>
-  );
+    </div>,
+    document.body);
 }
 
 function SkillLine({ s, checked, disabled, onToggle, right }: { s: SkillReport; checked?: boolean; disabled?: boolean; onToggle?: () => void; right?: React.ReactNode }) {
@@ -169,7 +171,8 @@ function Detail({ p: sum, admin, onClose, onChange: up }: { p: PluginSummary; ad
     () => api<{ plugins: PluginSummary[] }>("DELETE", `/api/plugins/${p.id}`).then((r) => { onChange(r); fire(); onClose(); app.say(tr("Plugin uninstalled")); }).catch((e) => app.say(e.message)));
   const on = p.enabled && p.mine.enabled;
   const mode: StudioMode = p.studioMode ?? p.studio ?? "auto";
-  return (
+  // Gắn vào <body>: khối trang đang chạy hiệu ứng vào thì hộp fixed bên trong nó canh theo khối, lệch khỏi màn hình.
+  return createPortal(
     <div className="overlay" style={{ zIndex: "var(--z-overlay)" }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal pl-modal">
         <button className="icon-btn" style={{ position: "absolute", top: 12, right: 12 }} onClick={onClose} aria-label="Close"><I.X size={16} /></button>
@@ -217,8 +220,8 @@ function Detail({ p: sum, admin, onClose, onChange: up }: { p: PluginSummary; ad
           </>}
         </div>
       </div>
-    </div>
-  );
+    </div>,
+    document.body);
 }
 
 // ---------------------------------------------------------------- trang Kho kỹ năng
