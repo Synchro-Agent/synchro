@@ -251,6 +251,8 @@ export class Sims {
     const known = this.bodies.get(d.type);
     if (known) return known;
     const r = await this.d.x.tool("simctl", ["list", "-j", "devicetypes"], { timeout: 30_000 });
+    // Máy Mac quá tải thì simctl hết giờ và không in gì.
+    if (r.code !== 0) throw new Error(`Không đọc được cỡ màn hình của ${d.name}: ${reason(r)}`);
     const types = (JSON.parse(r.out) as { devicetypes: { identifier: string; bundlePath: string }[] }).devicetypes;
     const dir = types.find((t) => t.identifier === d.type)?.bundlePath;
     const b = dir ? await readBody(this.d.run, dir) : null;

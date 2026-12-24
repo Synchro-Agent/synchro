@@ -78,6 +78,8 @@ test("máy giả lập thật: đường sống từ đầu tới cuối", { ski
     const mode = said.findLast((m) => m.t === "mode");
     assert.deepEqual(mode, { t: "mode", mode: "live", why: "" });
     const { pid } = await live.ask<{ pid: number }>(ID, { op: "ping" });
+    // Lần chạy trước hỏng giữa chừng có thể để máy nằm ngang.
+    await live.ask(ID, { op: "rotate", to: 1 });
     await s.settle(d);
     await pause(3000);
     const [n0, u0] = [frames.length, usage(pid)];
@@ -142,7 +144,8 @@ test("máy giả lập thật: đường sống từ đầu tới cuối", { ski
         await new Promise((ok) => setTimeout(ok, 16));
       }
       // Chưa flush: hình nào còn nằm trong bộ giải nén lúc này là hình người dùng không thấy khi màn hình dừng.
-      await new Promise((ok) => setTimeout(ok, 1500));
+      // Máy bận thì bộ giải nén chậm chứ không giữ hình: chờ nó, nhưng không gọi flush.
+      for (let k = 0; k < 150 && at.length < list.length; k++) await new Promise((ok) => setTimeout(ok, 100));
       const out = at.length;
       await dec.flush();
       return { ms: at, lit, size, out };
@@ -170,8 +173,11 @@ test("máy giả lập thật: đường sống từ đầu tới cuối", { ski
     });
     s.note(ID, bundle);
     const find = async (label: string) => {
-      const { list } = await s.tree(d);
-      const e = list.find((q) => q.l === label || q.i === label);
+      // Máy Mac bận thì app trả lời cây giao diện trống trong lúc còn đang vẽ lại.
+      let { list } = await s.tree(d);
+      const seen = () => list.find((q) => q.l === label || q.i === label);
+      for (const end = Date.now() + 20_000; !seen() && Date.now() < end; ({ list } = await s.tree(d))) await pause(300);
+      const e = seen();
       assert.ok(e, `không thấy "${label}": ${JSON.stringify(list.map((q) => q.l || q.i))}`);
       return { ...e, at: { x: e.f[0] + e.f[2] / 2, y: e.f[1] + e.f[3] / 2 } };
     };
@@ -208,7 +214,11 @@ test("máy giả lập thật: đường sống từ đầu tới cuối", { ski
     await pause(1000);
     const wide = await s.picture(d);
     assert.ok(wide.size.w > wide.size.h, "máy đã nằm ngang");
-    await s.tap(d, (await find("up")).at);
+    // Máy bận thì app xếp lại chỗ muộn hơn hình: chờ nút đứng yên rồi mới chạm.
+    let up2 = await find("up");
+    for (let q = up2; await pause(700), q = await find("up"), q.f.join() !== up2.f.join();) up2 = q;
+    console.log(`  nút khi nằm ngang: ${up2.f.map(Math.round)} trong ${wide.size.w}x${wide.size.h}`);
+    await s.tap(d, up2.at);
     await count(was + 4);
     await s.button(d, "rotate_right");
     await s.settle(d);
