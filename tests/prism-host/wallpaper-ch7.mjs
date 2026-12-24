@@ -296,12 +296,18 @@ export const WALLPAPER_CHECKS = [
       const ui = await tab.ev(`(() => { const h = document.getElementById('ag-prism-wp-hud');
         return { chips: h.querySelectorAll('.ag-wp-hud-chip').length, moods: !!h.querySelector('.ag-wp-hud-moods'),
           api: Object.keys(window.__agPrismWallpaperHud || {}).filter((k) => !k.startsWith('__')).sort() }; })()`);
+      // Thanh nằm đúng chỗ các gợi ý của Levitate: đang mở thì gợi ý nhường chỗ, đóng thì hiện lại.
+      const TIPS = `[...document.querySelectorAll('.cs-tip')].filter((e) => e.checkVisibility({ visibilityProperty:
+        true })).length`;
+      const tips = await tab.ev(TIPS);
       await shot(tab, "wallpaper-hud");
       const c = await tab.ev(`window.__agPrismWallpaper.openHud(false)`);
       await sleep(800);
+      const tipsAfter = await tab.ev(TIPS);
       const same = { opened: r?.ok === true && r?.open === true, shown: Boolean(shown), ...ui,
         closed: c?.open === false };
-      return { ok: same.opened && same.shown && same.closed, same };
+      return { ok: same.opened && same.shown && same.closed && tips === 0
+        && (tab.side !== "code" || tipsAfter > 0), same, info: { tips, tipsAfter } };
     },
   },
   {

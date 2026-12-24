@@ -112,7 +112,8 @@ async function tabOf(chrome, url, ready, cookie, { settle = true, preScript = ""
   await t.navigate(url, ready, 180000);
   await t.P("Page.bringToFront");
   if (!settle) return t;
-  if (!(await t.until(PRISM_READY, 90000))) throw new Error("Prism không gắn vào " + url);
+  // Máy quá tải thì cả bản gốc cũng gắn chậm hơn một phút rưỡi.
+  if (!(await t.until(PRISM_READY, 300000))) throw new Error("Prism không gắn vào " + url);
   await settlePrism(t);
   // Đợi daemon giao xong các kênh sau Ch1 (theo bậc, lô): tập thẻ <style> của kênh đứng yên 5 giây, khi tab ở trước.
   let last = "", since = Date.now();

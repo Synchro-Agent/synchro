@@ -142,15 +142,16 @@ async function sidePanel(tab) {
 }
 
 // Những gì nằm trong dải thẻ dọc: thẻ (theo data-tab-id) và nút của chủ nhà bị xếp lẫn vào đó (phải không có); thân
-// khung chỉ có một cột; cụm nút góc phải của chủ nhà nằm ngoài dải, ngay trên đầu nó.
+// khung chỉ có một cột. Bản gốc không có cụm nút nào trên dải (cluster null); ở /code nút phóng to và đóng khung nằm
+// trên thanh đầu trang, ngoài khung (header).
 const VT_STRIP = `(() => { const s = document.querySelector('[data-side-panel-strip]');
   const b = document.querySelector('[data-side-panel-body]').getBoundingClientRect(), r = s.getBoundingClientRect();
-  const c = document.querySelector('[data-ag-vtabs-top-cluster="1"]'), cr = c?.getBoundingClientRect();
+  const top = ['toggle-maximize-pane', 'cs-pane-close'].map((t) => document.querySelector('[data-testid="' + t + '"]'));
   return { tabs: [...s.querySelectorAll('[role="tab"]')].map((t) => t.getAttribute('data-tab-id')),
     strayButtons: [...s.querySelectorAll('button')].filter((x) => !x.closest('[role="tab"],[class*="ag-cs-vtabs"]'))
       .length, beside: Math.abs(b.right - r.left) <= 1, body: Math.round(b.width),
-    cluster: c ? { above: cr.right === r.right && cr.top === r.top,
-      clear: cr.bottom <= document.querySelector('.ag-cs-vtabs-head').getBoundingClientRect().top + 1 } : null,
+    cluster: !!document.querySelector('[data-ag-vtabs-top-cluster="1"]'),
+    header: top.every((x) => x && !x.closest('.agy-inset-shell') && x.getBoundingClientRect().bottom <= r.top + 1),
     trees: document.querySelectorAll('.fp-tree').length }; })()`;
 
 // ── Ch17 projectPartitions ───────────────────────────────────────────────────────────────────────────────────────
@@ -420,11 +421,12 @@ export const PANELS_CHECKS = [
         drag = { wider: w1 > w0, stored: stored.some(([, v]) => v === String(w1)) };
       }
       const same = { panel: Boolean(panel), on, mounted: Boolean(mounted), docs: strip.tabs.length >= 2,
-        strayButtons: strip.strayButtons, beside: strip.beside,
+        strayButtons: strip.strayButtons, cluster: strip.cluster, beside: strip.beside,
         collapsed0: s0?.collapsed ?? null, collapsed: Boolean(collapsed), width: s1?.effectiveWidth ?? null, aria1,
         expanded: Boolean(expanded), drag };
       return { ok: on && Boolean(mounted) && s0.tabCount >= 2 && !strip.strayButtons && strip.beside
-        && (tab.side !== "code" || (strip.trees === 0 && strip.cluster?.above && strip.cluster.clear))
+        && (tab.side !== "code" || (strip.trees === 0 && strip.header))
+        && !strip.cluster
         && Boolean(collapsed) && same.width === 42
         && Boolean(expanded) && Boolean(drag?.wider && drag?.stored), same, info: { synced, strip } };
     },

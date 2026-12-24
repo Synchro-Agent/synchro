@@ -5,6 +5,7 @@
 // thoại, ô soạn tin); dữ liệu và việc chạy là của Synchro Code (ui/codespace/session.ts). Đoạn chat của Synchro không
 // xuất hiện ở đây.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import * as I from "../icons";
 import { getLang, tf, tr, trc, trs, useLangVer } from "../i18n";
 import { AUTO, seedModels } from "../models";
@@ -648,12 +649,12 @@ function Space({ me }: { me: BootData["user"] }) {
         <SettingsDialog onClose={closeOverlay} say={say} nSessions={list.length} onClearAll={clearAll} />
       )}
       {overlay === "guide" && <Guide onClose={closeOverlay} />}
-      {prismErr && (
+      {/* Gắn vào body: cs-root là một lớp xếp chồng riêng, thông báo nằm trong đó không nổi lên trên Prism Dock được. */}
+      {prismErr && createPortal(
         <div className="agy-toast cs-toast" role="alert">
           {tr("Không tải được giao diện Prism. Khung Code vẫn dùng được.")}
-        </div>
-      )}
-      {msg && <div className="agy-toast cs-toast" role="status">{msg}</div>}
+        </div>, document.body)}
+      {msg && createPortal(<div className="agy-toast cs-toast" role="status">{msg}</div>, document.body)}
     </div>
     </HostStore>
   );
