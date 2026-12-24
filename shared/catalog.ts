@@ -100,7 +100,7 @@ const LEGACY: Record<string, string | null> = {
 export const legacyModel = (m: string) => (m in LEGACY ? LEGACY[m] : m);
 
 export const FEATURES = [
-  { key: "code", label: "Synchro Code", desc: "Code workspace with file editing and previews." },
+  { key: "code", label: "Levitate", desc: "Code workspace with file editing and previews." },
   { key: "speech", label: "Speech", desc: "Text to speech, transcription and voice tools (ElevenLabs)." },
   { key: "projects", label: "Projects", desc: "Projects with their own instructions, memory and context." },
   { key: "skills", label: "Skills", desc: "Upload skills and let the model use them." },

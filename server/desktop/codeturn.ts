@@ -32,7 +32,7 @@ export async function macTarget(user: UserRow, sid: string, desktop: unknown, or
   const want = String(obj(desktop).device ?? "") || known?.device;
   if (!want) return null;
   if (!can(user, "code")) {
-    return { error: deniedMsg(user, ["code"], "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Code.") };
+    return { error: deniedMsg(user, ["code"], "Quản trị viên chưa cho phép tài khoản của bạn dùng Levitate.") };
   }
   const desk = await desktopTurn(user, { desktop: { device: want } }, conv, origin);
   const name = known?.name || "máy Mac";

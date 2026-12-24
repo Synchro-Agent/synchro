@@ -916,7 +916,7 @@ async function chatTurn(
   const system: string = useProfile(body) ? `${topRule(c.user.id)}\n\n${body.system || DEFAULT_SYSTEM}` : body.system;
   scope.feature = feature === "artifact" ? "artifact" : feature === "code" ? "code" : skills ? "chat" : "internal";
   if (feature === "code" && !can(c.user, "code")) {
-    const error = deniedMsg(c.user, ["code"], "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Code.");
+    const error = deniedMsg(c.user, ["code"], "Quản trị viên chưa cho phép tài khoản của bạn dùng Levitate.");
     return Response.json({ error }, { status: 403 });
   }
   const model = (typeof picked === "string" && picked ? legacyModel(picked) : null)

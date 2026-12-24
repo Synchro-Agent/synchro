@@ -192,6 +192,12 @@ table{font-variant-numeric:tabular-nums}
 .gh-lnk,.gh-note{font-size:var(--fs-label)}
 .gh-note{line-height:1.45}
 .gh-search input,.gh-url input{font-size:var(--fs-chat)}
+.gh-grp-t,.gh-more{font-size:var(--fs-label)}
+.gh-hint{font-size:var(--fs-1);line-height:1.4}
+.gh-grp-t b{font-weight:460}
+.gh-grp-n{font-variant-numeric:tabular-nums}
+.gh-grp-b,.gh-fix{font-size:var(--fs-1)}
+.gh-grp-b>span{line-height:1.4}
 .gh-repo-n{font-size:var(--fs-chat)}
 .gh-repo-n b{font-weight:460}
 .gh-repo-n em{font-style:normal}

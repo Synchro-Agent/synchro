@@ -142,7 +142,7 @@ const BROWSERS: { id: BrowserPref; label: string; hint: string }[] = [
 // Cách làm: lượt chat đủ công cụ, hay Synchro Code trong workspace riêng của việc (repo, lệnh, pull request).
 const ENGINES: { id: Engine; label: string; hint: string }[] = [
   { id: "chat", label: "Tra cứu & xử lý", hint: "Tìm web, trình duyệt, Chrome của bạn, connector, skill, chạy code. Hợp với báo cáo, phân tích, theo dõi, soạn nội dung." },
-  { id: "code", label: "Synchro Code", hint: "Làm trong workspace riêng, giữ lại giữa các lần chạy: sửa tệp, chạy lệnh, git, mở pull request trên repo của bạn." },
+  { id: "code", label: "Levitate", hint: "Làm trong workspace riêng, giữ lại giữa các lần chạy: sửa tệp, chạy lệnh, git, mở pull request trên repo của bạn." },
 ];
 // Khả năng việc tự động hay cần (tên như ở Cài đặt → Khả năng).
 const CAPS: [string, string][] = [["browse", "Browser control"], ["code", "Code execution and file creation"], ["net", "Allow network egress"]];
@@ -279,8 +279,8 @@ function TaskEditor({ init, plan, onClose, onSaved, say }: { init?: Task | null;
           ))}</div>
           {!chromeOk && <p className="tk-tz">{tr(browser === "user" ? "Quản trị viên chưa cho phép tài khoản của bạn dùng Chrome của bạn: việc này sẽ chạy bằng trình duyệt của Synchro." : "Quản trị viên chưa cho phép tài khoản của bạn dùng Chrome của bạn.")}</p>}
         </div> : <p className="tk-tz">{trs(
-          "Synchro Code dùng trình duyệt của Synchro trên máy chủ khi cần mở web.",
-          "Lệnh cần duyệt (khi tắt chế độ Tự động trong Cài đặt → Synchro Code) thành đề xuất ở mục Cần duyệt.",
+          "Levitate dùng trình duyệt của Synchro trên máy chủ khi cần mở web.",
+          "Lệnh cần duyệt (khi tắt chế độ Tự động trong Cài đặt của Levitate) thành đề xuất ở mục Cần duyệt.",
         )}</p>}
         <label className="tk-l">{tr("Model")}<ModelPick value={model} onChange={setModel} /></label>
         <label className="tk-l">{tr("Hướng dẫn chi tiết cho Synchro")}
@@ -814,7 +814,7 @@ export function AutopilotPage({ say, onOpenChat }: { say: (m: string) => void; m
                 data-tip={isOn(t) ? "Tạm dừng" : "Chạy tiếp theo lịch"} onClick={() => setOn(t)} />
             </div>
             <div className="tk-job-m">
-              {t.engine === "code" ? <span className="tk-chip"><I.Code size={12} />Synchro Code</span> : <span className="tk-chip"><I.Globe size={12} />{tr(BROWSERS.find((b) => b.id === t.browser)?.label ?? "Tự chọn")}</span>}
+              {t.engine === "code" ? <span className="tk-chip"><I.Code size={12} />Levitate</span> : <span className="tk-chip"><I.Globe size={12} />{tr(BROWSERS.find((b) => b.id === t.browser)?.label ?? "Tự chọn")}</span>}
               <span className="tk-chip" data-notr>{modelName(t.model ?? AUTO)}</span>
               <span className="tk-chip">{t.runs} {tr("lần chạy")}</span>
               {t.last && <span className={`tk-chip ${t.last.status === "error" ? "bad" : ""}`}>{t.last.status === "running" ? tr("Đang chạy") : t.last.status === "error" ? tr("Lần gần nhất lỗi") : `${tr("Lần gần nhất")} ${when(t.last.at)}`}</span>}

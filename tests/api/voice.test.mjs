@@ -72,6 +72,8 @@ const api = async (method, p, body) => {
   return { s: r.status, j };
 };
 if (!cookie) await api("POST", "/api/auth/login", { email: "admin@synchro.test", password: "synchro-mock-123" });
+// Gói CLI còn đăng nhập từ bộ kiểm trước thì lời tóm tắt đi qua CLI giả lập, không tới máy chủ model giả ở dưới.
+for (const cli of ["claude", "codex", "agy"]) await api("POST", `/api/engines/${cli}/logout`);
 const ANS = `Mình đã làm trang giới thiệu quán cà phê Lumen với ba phần: giới thiệu, điểm nổi bật và đặt bàn.\n\n<artifact identifier="lumen" type="text/html" title="Trang Lumen">\n<!doctype html><h1>Lumen</h1>${"<p>nội dung dài</p>".repeat(300)}\n</artifact>\n\n\`\`\`css\nh1{color:red}\n\`\`\``;
 let r = await api("POST", "/api/voice/brief", { question: "Làm trang web cho quán cà phê", answer: ANS });
 ok(r.s === 200 && /khung chat/.test(r.j?.brief ?? "") && r.j.brief.length < 300 && !/[<#*`]/.test(r.j.brief), `tóm tắt ngắn, không ký hiệu, nhắc xem chi tiết: “${r.j?.brief}”`, JSON.stringify(r.j));

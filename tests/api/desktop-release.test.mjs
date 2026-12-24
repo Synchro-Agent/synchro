@@ -38,10 +38,11 @@ try {
   console.log("2. Đã phát hành");
   const dir = path.join(data, "desktop-releases", "stable");
   fs.mkdirSync(dir, { recursive: true });
-  const DMG = "Synchro-0.3.0-arm64.dmg";
+  const DMG = "Synchro-0.3.0-arm64.dmg", ZIP = "Synchro-0.3.0-arm64-mac.zip";
   const bytes = randomBytes(300_000);
   for (const n of [DMG, "Synchro-0.3.0-x64.dmg", "Synchro-0.3.0-arm64-mac.zip", "Synchro-0.3.0-x64-mac.zip"]) {
-    fs.writeFileSync(path.join(dir, n), n === DMG ? bytes : randomBytes(1000));
+    // Zip dài 5 MB: bỏ tải ở mục 2b phải rơi vào lúc đoạn kế tiếp còn đang đọc.
+    fs.writeFileSync(path.join(dir, n), n === DMG ? bytes : randomBytes(n === ZIP ? 5_000_000 : 1000));
   }
   await writeReleaseFiles(dir, "0.3.0", { minMacos: "12.3" });
   const rel = desktopRelease();
@@ -77,6 +78,24 @@ try {
   const zip = createHash("sha512").update(zipBytes).digest("base64");
   ok(r.headers.get("cache-control") === "no-cache" && yml.includes("version: 0.3.0") && yml.includes(zip),
     "latest-mac.yml luôn hỏi lại máy chủ, có mã băm của zip", yml);
+
+  console.log("2b. Người dùng bỏ tải giữa chừng: không lỗi nào rơi ra ngoài tiến trình");
+  const loose = [];
+  const note = (e) => loose.push(String(e?.message ?? e));
+  process.on("uncaughtException", note);
+  process.on("unhandledRejection", note);
+  for (let i = 0; i < 60; i++) {
+    const rd = (await call(ZIP)).body.getReader();
+    await rd.read();
+    await new Promise((ok2) => setTimeout(ok2, 4));
+    const rest = [rd.read(), rd.read()];
+    rd.cancel().catch(note);
+    await Promise.allSettled(rest);
+  }
+  await new Promise((ok2) => setTimeout(ok2, 150));
+  process.off("uncaughtException", note);
+  process.off("unhandledRejection", note);
+  ok(loose.length === 0, "60 lần bỏ tải", loose.slice(0, 2));
 
   console.log("3. Không phục vụ thứ khác");
   fs.writeFileSync(path.join(data, "secret.key"), "bí mật");

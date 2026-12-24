@@ -119,11 +119,11 @@ try {
 
   console.log("Khung chi tiết thư viện");
   await t.ev(`document.querySelector(".hub-yours .pl-row2").click()`);
-  await t.until(`!!document.querySelector(".pl-modal .pl-in")`, 15000); await sleep(1500);
+  await t.until(`!!document.querySelector(".pl-modal .pl-body")`, 15000); await sleep(1500);
   for (const [w, h] of [[390, 844], [360, 640], [1280, 800]]) {
     await size(w, h, w < 500);
     const m = await t.ev(`(() => {
-      const m = document.querySelector(".pl-modal"), i = m.querySelector(".pl-in");
+      const m = document.querySelector(".pl-modal"), i = m.querySelector(".pl-body");
       const at = () => [".pl-dh", ".modal-foot"].map((s) => Math.round(m.querySelector(s).getBoundingClientRect().top));
       const b = m.getBoundingClientRect(), before = at();
       i.scrollTop = 1e6;

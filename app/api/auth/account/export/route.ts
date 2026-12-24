@@ -19,7 +19,7 @@ const tick = () => new Promise((ok) => setImmediate(ok));
 // Bảng có thể chưa tồn tại (tính năng người này chưa dùng lần nào): khi đó không có gì để xuất.
 const rows = (sql: string, ...args: unknown[]) => { try { return db().prepare(sql).all(...args); } catch { return []; } };
 // Những gì không nằm trong tệp: trang quyền riêng tư cũng ghi đúng danh sách này.
-const LEFT_OUT = ["Mật khẩu băm, khóa và token kết nối", "Nội dung tệp tải lên, tệp tạo ra và âm thanh (tệp này chỉ liệt kê; tải từng tệp ở Cài đặt → Quyền riêng tư)", "Tệp trong workspace Synchro Code", "Mức dùng chi tiết từng lượt, nhật ký bảo mật", "Lượt trả lời đang chạy hoặc vừa xong (đã nằm trong đoạn chat khi xong)"];
+const LEFT_OUT = ["Mật khẩu băm, khóa và token kết nối", "Nội dung tệp tải lên, tệp tạo ra và âm thanh (tệp này chỉ liệt kê; tải từng tệp ở Cài đặt → Quyền riêng tư)", "Tệp trong workspace Levitate", "Mức dùng chi tiết từng lượt, nhật ký bảo mật", "Lượt trả lời đang chạy hoặc vừa xong (đã nằm trong đoạn chat khi xong)"];
 
 // Tải về mọi thứ máy chủ giữ theo tài khoản, không phụ thuộc trình duyệt đang dùng (đổi máy, mất dữ liệu trình duyệt): một tệp JSON viết dần, đoạn chat đọc theo từng trang để
 // tài khoản lớn không làm đầy bộ nhớ hay chặn người khác. Không có khóa, token, mật khẩu băm. Tệp đã tải lên chỉ liệt kê (tải từng tệp ở Cài đặt → Quyền riêng tư).

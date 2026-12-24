@@ -21,8 +21,8 @@ export const DESKB_VI2EN: Record<string, string> = {
   "Yêu cầu này đã được dùng.": "This request was already used.",
   "Hãy đặt tên cho máy.": "Give this Mac a name.",
   // Phiên Levitate trên thư mục của máy (server/desktop/codeturn.ts, server/agentturn.ts).
-  "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Code.":
-    "Your admin hasn't allowed your account to use Synchro Code.",
+  "Quản trị viên chưa cho phép tài khoản của bạn dùng Levitate.":
+    "Your admin hasn't allowed your account to use Levitate.",
   "Synchro Desktop chưa nối được với máy chủ. Đợi vài giây rồi gửi lại.":
     "Synchro Desktop isn't connected to the server yet. Wait a few seconds, then send again.",
   "Phiên trên máy Mac do một model làm, chưa chia cho nhóm được.":

@@ -119,6 +119,22 @@ try {
   }
   await t.ev(`document.querySelector("#act").remove()`);
 
+  // Menu mở đúng chỗ của thông báo (menu Tải về của bảng artifact ở máy tính bảng): thông báo đợi menu đóng mới hiện.
+  await t.size(768, 1024);
+  await sleep(500);
+  await must(`!document.querySelector(".toast")`, 12000, "thông báo trước tắt");
+  await t.ev(`(() => { const m = document.createElement("div"); m.className = "menu"; m.id = "mn";
+    m.style.cssText = "position:fixed;left:380px;top:70px;width:240px;height:200px"; document.body.append(m);
+    [...document.querySelectorAll('.main [aria-label="Sao chép"]')].at(-1).click(); })()`);
+  await must(`!!document.querySelector(".toast")`, 3000, "thông báo");
+  const vis = () => t.ev(`(() => { const e = document.querySelector(".toast:not(.out)");
+    return !!e && e.checkVisibility({ visibilityProperty: true }); })()`);
+  await sleep(3500);
+  ok(!(await vis()), "menu đang mở ngay chỗ đó: thông báo không phủ lên menu");
+  await t.ev(`document.querySelector("#mn").remove()`);
+  await sleep(300);
+  ok(await vis(), "menu đóng: thông báo hiện ra, còn nguyên thời gian đọc");
+
   // Trang Tải ứng dụng: không có khối soạn tin, thông báo ở đáy như cũ.
   await t.size(1280, 900);
   await t.P("Page.navigate", { url: B + "/download" });

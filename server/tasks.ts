@@ -78,8 +78,8 @@ export const cleanEngine = (x: unknown, cur: Engine = "chat"): Engine => (x === 
 /** Mã phiên workspace (số) riêng cho mỗi việc tự động chạy bằng Synchro Code, cố định giữa các lần chạy (repo, tệp giữ lại). */
 export const taskSid = (taskId: string) => "9" + String(parseInt(crypto.createHash("sha1").update(taskId).digest("hex").slice(0, 12), 16) % 1e14).padStart(14, "0");
 // Synchro Code cần quyền của quản trị viên.
-const NO_CODE = "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Code, "
-  + "nên việc này chưa chạy bằng Synchro Code được.";
+const NO_CODE = "Quản trị viên chưa cho phép tài khoản của bạn dùng Levitate, "
+  + "nên việc này chưa chạy bằng Levitate được.";
 const codeOk = (uid: string, engine: Engine) => {
   const u = engine === "code" ? getUser(uid) : null;
   if (engine === "code" && (!u || !can(u, "code"))) fail(u ? deniedMsg(u, ["code"], NO_CODE) : NO_CODE, 403);
@@ -270,7 +270,7 @@ function taskBody(r: TaskRow, o: { chrome: boolean; note?: string; action?: { ti
   const s = scheduleOf(r);
   const now = Date.now();
   const n = (init().prepare("SELECT COUNT(*) AS n FROM task_runs WHERE task_id = ? AND kind = 'run'").get(r.id) as { n: number }).n;
-  const ctx = `<automation>\nViệc: ${r.title}\nLịch: ${scheduleDesc(s)}\nBây giờ: ${localTime(s.tz, now)} (${s.tz})${o.action ? "" : `\nLần chạy thứ ${n + 1}`}${o.note ? `\nGhi chú: ${o.note}` : ""}${r.engine === "code" ? "\nNơi làm: workspace riêng của việc này trong Synchro Code, giữ nguyên giữa các lần chạy (repo đã clone, tệp đã tạo lần trước vẫn còn). Làm việc với repo GitHub của người dùng bằng git / gh như trong Synchro Code; thay đổi lớn thì làm trên nhánh mới và mở pull request để người dùng duyệt." : ""}\n</automation>`;
+  const ctx = `<automation>\nViệc: ${r.title}\nLịch: ${scheduleDesc(s)}\nBây giờ: ${localTime(s.tz, now)} (${s.tz})${o.action ? "" : `\nLần chạy thứ ${n + 1}`}${o.note ? `\nGhi chú: ${o.note}` : ""}${r.engine === "code" ? "\nNơi làm: workspace riêng của việc này trong Levitate, giữ nguyên giữa các lần chạy (repo đã clone, tệp đã tạo lần trước vẫn còn). Làm việc với repo GitHub của người dùng bằng git / gh như trong Levitate; thay đổi lớn thì làm trên nhánh mới và mở pull request để người dùng duyệt." : ""}\n</automation>`;
   const content = o.action
     ? `Người dùng đã duyệt đề xuất "${o.action.title}" của việc tự động này. Hãy làm đúng việc đã được duyệt dưới đây, rồi báo lại ngắn gọn đã làm gì và kết quả ra sao.\n\n${o.action.instructions}`
     : `${r.memory ? previous(r) : ""}${r.prompt}`;

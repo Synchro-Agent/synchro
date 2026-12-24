@@ -11,15 +11,18 @@
 //   POST { k: "masters", tab, doc, req, urls }   URL blob: của ảnh master trang vừa tạo theo sự kiện SSE "masters"
 //        { req, files } (ảnh nền: thay URL loopback của máy chủ studio, xem server/prismtransport.ts).
 import { AuthError, handle, sameOrigin } from "../../../../server/authstore";
+import { drainingResponse } from "../../../../server/drain";
 import {
-  bindingCall, hostFor, mastersReady, MAX_POST_BYTES, migrateLegacy, setTargetSession, settleEval, transportState,
-  type EvalResult,
+  bindingCall, hostFor, HostsFull, mastersReady, MAX_POST_BYTES, migrateLegacy, setTargetSession, settleEval,
+  transportState, type EvalResult,
 } from "../../../../server/prismtransport";
 import { acctDir, codeUser, ID, pageHost } from "../../../../server/prismroute";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const SSE = { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache, no-transform",
+  "x-accel-buffering": "no", connection: "keep-alive" };
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
 
 export const GET = handle(async (req) => {
@@ -38,8 +41,18 @@ export const GET = handle(async (req) => {
     }
   } catch (e) { console.warn("[prism] địa chỉ tab không hợp lệ", e); }
   if (!url) throw new AuthError("Yêu cầu không hợp lệ.", 400);
-  const host = await hostFor({ uid: user.id, acctDir: acctDir(user.id), localeHint: q.get("lang") ?? "", origin });
+  // Đang tắt để đổi bản: không mở daemon mới ở tiến trình cũ, trang thử lại sau vài giây (ui/codespace/prismhost.ts).
+  const off = drainingResponse();
+  if (off) return off;
   const enc = new TextEncoder();
+  let host: Awaited<ReturnType<typeof hostFor>>;
+  try { host = await hostFor({ uid: user.id, acctDir: acctDir(user.id), localeHint: q.get("lang") ?? "", origin }); }
+  catch (e) {
+    if (!(e instanceof HostsFull)) throw e;
+    console.warn("[prism] đủ số daemon, một tab phải chờ");
+    const data = JSON.stringify({ reason: e.message, full: true });
+    return new Response(`event: refused\ndata: ${data}\n\n`, { headers: SSE });
+  }
   let stop = () => {};
   const stream = new ReadableStream({
     start(ctl) {
@@ -80,8 +93,7 @@ export const GET = handle(async (req) => {
     },
     cancel() { stop(); },
   });
-  return new Response(stream, { headers: { "content-type": "text/event-stream; charset=utf-8",
-    "cache-control": "no-cache, no-transform", "x-accel-buffering": "no", connection: "keep-alive" } });
+  return new Response(stream, { headers: SSE });
 });
 
 export const POST = handle(async (req) => {

@@ -1,6 +1,5 @@
-import fs from "node:fs";
-import { Readable } from "node:stream";
 import { handle } from "../../../../../server/authstore";
+import { fileStream } from "../../../../../server/filestream";
 import { releaseFile } from "../../../../../server/releases";
 
 export const runtime = "nodejs";
@@ -42,8 +41,7 @@ async function serve(req: Request, ctx: Ctx, body: boolean): Promise<Response> {
   }
   headers["content-length"] = String(end - start + 1);
   if (!body || !f.size) return new Response(null, { status, headers });
-  const stream = Readable.toWeb(fs.createReadStream(f.path, { start, end })) as ReadableStream<Uint8Array>;
-  return new Response(stream, { status, headers });
+  return new Response(fileStream(f.path, { start, end }), { status, headers });
 }
 
 const NO_STORE = { "cache-control": "no-store" };

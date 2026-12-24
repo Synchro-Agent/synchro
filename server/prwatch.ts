@@ -190,7 +190,7 @@ Bạn đang ở nhánh ${branch} của pull request ${info.html_url}. Hãy:
   updateNode(user.id, pr.sid, nid, (n) => ({ ...n, done: true, ai: out.text || n.ai }));
   patchSession(user.id, pr.sid, { state: pushed ? "review" : "done", reason: pushed ? `Đã tự sửa PR #${pr.number}, chờ CI` : `Đã xem PR #${pr.number}, không cần đổi code` });
   const commits = pushed ? (await exec(user.id, d, { cmd: `git log --format="- %h %s" -${Math.min(ahead, 10)}`, timeout: 20 })).out.trim() : "";
-  const body = `${MARK}\n🤖 **Synchro Code** ${pushed ? `đã đẩy ${ahead} commit để xử lý ${ci ? "CI lỗi" : "góp ý"}` : "đã xem"}:\n\n${out.text.trim().slice(0, 6000) || "(không có tóm tắt)"}${commits ? `\n\n${commits}` : ""}`;
+  const body = `${MARK}\n🤖 **Levitate** ${pushed ? `đã đẩy ${ahead} commit để xử lý ${ci ? "CI lỗi" : "góp ý"}` : "đã xem"}:\n\n${out.text.trim().slice(0, 6000) || "(không có tóm tắt)"}${commits ? `\n\n${commits}` : ""}`;
   await gh(token, `/repos/${pr.repo}/issues/${pr.number}/comments`, { method: "POST", body: JSON.stringify({ body }) }).catch((e) => console.warn("[prwatch] bình luận", (e as Error).message));
   patchPr(user.id, pr.repo, pr.number, { fixes: pr.fixes + 1, ci_fixes: pr.ci_fixes + (ci ? 1 : 0), note: pushed ? `Đã tự sửa và đẩy ${ahead} commit lúc ${hhmm()}` : `Đã xem, không cần đổi code lúc ${hhmm()}` });
   // Gợi ý câu nhắn tiếp cho lần bạn mở lại phiên.

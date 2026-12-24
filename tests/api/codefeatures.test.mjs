@@ -227,7 +227,7 @@ console.log("9. Tự sửa PR: CI lỗi, góp ý review");
 await prefs({ autoFix: true, autoArchivePr: true });
 r = await turn(seq([{ tool: "write_file", args: { path: "BROKEN", content: "x" } }, { tool: "bash", args: { command: "git add -A && git commit -qm 'Thay đổi làm hỏng CI'", description: "Commit" } }]), S8, { perm: { mode: "auto", allow: [] } });
 await ws({ op: "git", action: "push", sid: S8 });
-const fixed = await until(async () => { const s = await gh("/_mock/state"); const c = s.comments[`${REPO}#1`]?.issue ?? []; return c.find((x) => /Synchro Code/.test(x.body) && /CI lỗi/.test(x.body)) ? s : null; }, 90_000, 1000);
+const fixed = await until(async () => { const s = await gh("/_mock/state"); const c = s.comments[`${REPO}#1`]?.issue ?? []; return c.find((x) => /Levitate/.test(x.body) && /CI lỗi/.test(x.body)) ? s : null; }, 90_000, 1000);
 ok(!!fixed, "CI lỗi: Synchro tự sửa trong phiên, đẩy commit và trả lời trên PR", fixed?.comments);
 ok(!(await gh(`/_mock/file?repo=${REPO}&ref=${encodeURIComponent(branch)}&path=BROKEN`))?.content && !!(await gh(`/_mock/file?repo=${REPO}&ref=${encodeURIComponent(branch)}&path=feature.txt`))?.content, "nhánh của PR đã hết tệp gây lỗi, giữ thay đổi cũ");
 r = await api("GET", `/api/code/sessions?id=${S8}`);
@@ -237,9 +237,9 @@ await gh("/_mock/comment", { repo: REPO, number: 1, body: "Hãy thêm tệp CHAN
 const replied = await until(async () => (await gh(`/_mock/file?repo=${REPO}&ref=${encodeURIComponent(branch)}&path=CHANGELOG.md`))?.content, 90_000, 1000);
 ok(!!replied, "góp ý review: Synchro tự làm theo và đẩy commit", replied);
 // Lời trả lời trên PR được đăng ngay sau khi đẩy commit: chờ thêm một chút rồi mới đếm.
-const mine = (s) => (s.comments[`${REPO}#1`]?.issue ?? []).filter((x) => /Synchro Code/.test(x.body)).length;
+const mine = (s) => (s.comments[`${REPO}#1`]?.issue ?? []).filter((x) => /Levitate/.test(x.body)).length;
 st = (await until(async () => { const s = await gh("/_mock/state"); return mine(s) >= 2 ? s : null; }, 20_000, 500)) ?? await gh("/_mock/state");
-ok((st.comments[`${REPO}#1`]?.issue ?? []).filter((x) => /Synchro Code/.test(x.body)).length === 2, "trả lời góp ý trên PR; lời của chính Synchro không bị coi là góp ý mới", st.comments[`${REPO}#1`]?.issue?.map((x) => x.body.slice(0, 60)));
+ok((st.comments[`${REPO}#1`]?.issue ?? []).filter((x) => /Levitate/.test(x.body)).length === 2, "trả lời góp ý trên PR; lời của chính Synchro không bị coi là góp ý mới", st.comments[`${REPO}#1`]?.issue?.map((x) => x.body.slice(0, 60)));
 
 console.log("10. PR được gộp: tự lưu trữ phiên, xóa nhánh");
 await gh("/_mock/merge", { repo: REPO, number: 1 });

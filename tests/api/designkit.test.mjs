@@ -410,7 +410,10 @@ else {
   const M = "anthropic/claude-sonnet-5-5";
   const send = async (content, extra = {}) => {
     const r = await api("POST", "/api/llm", { system: "", max_tokens: 800, skills: true, model: M, noFast: true, messages: [{ role: "user", content }], ...extra });
-    const last = (await fetch(`${LLM}/_debug/last`).then((x) => x.json())).anthropic;
+    // Lời gọi của chính lượt này: việc nền sau lượt trước (bộ não, trí nhớ) có thể tới sau và đè lên "gần nhất".
+    const hist = (await fetch(`${LLM}/_debug/hist`).then((x) => x.json())).anthropic ?? [];
+    const mine = (b) => `anthropic/${b.model}` === M && JSON.stringify(b.messages?.[0] ?? "").includes(content);
+    const last = hist.findLast(mine);
     return { s: r.s, sys: JSON.stringify(last?.system ?? ""), msgs: JSON.stringify(last?.messages ?? "") };
   };
   const chat = await send("Hôm nay trời đẹp nhỉ");

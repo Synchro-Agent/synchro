@@ -388,6 +388,7 @@ input,textarea{font:inherit;color:inherit;outline:0}
   z-index:var(--z-toast);animation:pop .2s backwards}
 .toast:not(.dl-toast){top:max(calc(64px + env(safe-area-inset-top)),var(--toast-top,0px));left:16px;right:16px;
   margin-inline:auto;width:max-content;max-width:min(560px,calc(100vw - 32px))}
+.toast.wait{visibility:hidden}
 /* Thông báo có nút (Autopilot xong: "Mở đoạn chat"): nhận cú bấm, chữ co lại để nút không tràn ra ngoài. */
 .toast.act{pointer-events:auto;padding-block:6px;padding-inline-end:6px}
 .toast.act>span{min-width:0}
@@ -872,6 +873,11 @@ html body .btn.dark{color:var(--btn-dark-text)}
 .md-sort{font-size:var(--fs-1);color:var(--text-3);opacity:0;transition:opacity .15s}
 .md-th:hover .md-sort,.md-sort.on{opacity:1}.md-sort.on{color:var(--text)}
 @media (hover:none){.md-tbl-bar{opacity:1}}
+/* Khung hẹp (điện thoại, bảng artifact cạnh đoạn chat): hai nút có hàng riêng phía trên. Để chúng trôi bên phải thì
+   bảng mất một cột bằng đúng bề ngang của nút. */
+@media (max-width:640px){.md-tbl-bar{float:none;left:0;width:max-content;margin:0 0 2px auto;opacity:1}}
+@media (max-width:1000px){.art-panel .md-tbl-bar{float:none;left:0;width:max-content;margin:0 0 2px auto;
+  opacity:1}}
 .ask-card{margin:10px 0;padding:14px 16px;border:.5px solid var(--border-strong);border-radius:var(--r-card);background:var(--bg);display:flex;flex-direction:column;gap:12px;max-width:620px}
 .ask-card.off{opacity:.7}
 .ask-h{display:flex;align-items:center;gap:7px;font-size:var(--fs-label);color:var(--text-3)}
@@ -3949,6 +3955,11 @@ main#main:focus{outline:0}
 .ob-row .btn{display:inline-flex;align-items:center;gap:6px}
 /* Đổi ngôn ngữ ở màn hình đăng nhập */
 .auth-lang{position:fixed;top:14px;right:16px;z-index:var(--z-pop);display:flex;gap:2px;padding:2px;border-radius:999px;background:var(--card);font-size:var(--fs-label)}
+/* Trang pháp lý trên màn hẹp: logo và nút ngôn ngữ cùng một hàng, cùng cuộn theo trang (giữa hàng ở 29px). */
+@media (max-width:900px){
+  .legal{padding-top:19px}
+  .legal>.auth-lang{position:absolute}
+}
 .auth-lang button{height:26px;padding:0 10px;border-radius:999px;color:var(--text-2);cursor:pointer}
 .auth-lang button.on{background:var(--text);color:var(--bg)}
 .auth-notice{max-width:380px;margin:0 0 4px;padding:10px 14px;border-radius:14px;background:color-mix(in srgb,#d64545 9%,var(--card));font-size:var(--fs-chat);line-height:1.45;text-align:center;color:var(--text)}

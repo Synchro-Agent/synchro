@@ -2,6 +2,7 @@
 import "./styles/skills.css";
 // Kho kỹ năng (gộp Skills và Plugins; ở thanh bên, Tùy chỉnh và Cài đặt) và trang Tùy chỉnh có hai mục Kho kỹ năng / Connectors.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { isAway } from "./clickaway";
 import { apiFetch, statusText } from "./apierr";
 import * as I from "./icons";
@@ -78,7 +79,8 @@ export function PreviewModal({ target, admin, note, onClose, onDone }: { target:
   };
   const ok = pv?.skills.filter((s) => !s.blocked && !s.duplicateOf) ?? [];
   const n = ok.filter((s) => !skip.has(s.name)).length;
-  return (
+  // Gắn vào <body>: khối trang đang chạy hiệu ứng vào thì hộp fixed bên trong nó canh theo khối, lệch khỏi màn hình.
+  return createPortal(
     <div className="overlay" style={{ zIndex: "var(--z-overlay)" }} onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
       <div className="modal pl-modal">
         <button className="icon-btn" style={{ position: "absolute", top: 12, right: 12 }} onClick={onClose} disabled={busy} aria-label="Close"><I.X size={16} /></button>
@@ -87,6 +89,7 @@ export function PreviewModal({ target, admin, note, onClose, onDone }: { target:
           ? <div className="pl-load"><Spinner className="art-spin" />
           <span>Reading the repository and checking every skill…</span></div> : (
           <>
+            <div className="pl-body">
             <p className="d">{pv.def.description}</p>
             {note && <div className="pl-note"><I.InfoCircle size={16} /><span>{note}</span></div>}
             <div className="pl-sum">
@@ -96,6 +99,7 @@ export function PreviewModal({ target, admin, note, onClose, onDone }: { target:
             <div className="pl-list">
               {pv.skills.map((s) => <SkillLine key={`${s.repo}/${s.dir}`} s={s} checked={!s.blocked && !s.duplicateOf && !skip.has(s.name)} disabled={!!s.blocked || !!s.duplicateOf}
                 onToggle={() => setSkip((x) => { const y = new Set(x); if (y.has(s.name)) y.delete(s.name); else y.add(s.name); return y; })} />)}
+            </div>
             </div>
             {admin && (
               <div className="pl-scope">
@@ -109,8 +113,8 @@ export function PreviewModal({ target, admin, note, onClose, onDone }: { target:
           <button className="btn dark" disabled={!pv || !n || busy} onClick={install}>{busy
           ? <><Spinner className="art-spin sm" />Installing…</> : `${tr("Cài")} ${n} skill`}</button></div>
       </div>
-    </div>
-  );
+    </div>,
+    document.body);
 }
 
 function SkillLine({ s, checked, disabled, onToggle, right }: { s: SkillReport; checked?: boolean; disabled?: boolean; onToggle?: () => void; right?: React.ReactNode }) {
@@ -167,7 +171,8 @@ function Detail({ p: sum, admin, onClose, onChange: up }: { p: PluginSummary; ad
     () => api<{ plugins: PluginSummary[] }>("DELETE", `/api/plugins/${p.id}`).then((r) => { onChange(r); fire(); onClose(); app.say(tr("Plugin uninstalled")); }).catch((e) => app.say(e.message)));
   const on = p.enabled && p.mine.enabled;
   const mode: StudioMode = p.studioMode ?? p.studio ?? "auto";
-  return (
+  // Gắn vào <body>: khối trang đang chạy hiệu ứng vào thì hộp fixed bên trong nó canh theo khối, lệch khỏi màn hình.
+  return createPortal(
     <div className="overlay" style={{ zIndex: "var(--z-overlay)" }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal pl-modal">
         <button className="icon-btn" style={{ position: "absolute", top: 12, right: 12 }} onClick={onClose} aria-label="Close"><I.X size={16} /></button>
@@ -175,7 +180,7 @@ function Detail({ p: sum, admin, onClose, onChange: up }: { p: PluginSummary; ad
           <PlugMark id={p.catalogId} size={44} />
           <div><h2 data-notr>{p.name}</h2><div className="pl-tags">{p.scope === "org" ? <Badge kind="ok">Everyone</Badge> : <Badge kind="">Personal</Badge>}{p.studio && <Badge kind="studio">{STUDIO[p.studio]} studio</Badge>}<Badge kind={RISK[p.risk][1]}>{RISK[p.risk][0]}</Badge>{p.licenses.map((l) => <Badge key={l} kind="">{l}</Badge>)}</div></div>
         </div>
-        <div className="pl-in">
+        <div className="pl-body">
         <p className="d" data-notr={untranslated(p.description) || undefined}>{p.description}</p>
         <div className="pl-rows">
           <div className="pl-row"><div><b>Turned on</b><span>{p.scope === "org" && !admin ? "Turn it off just for you." : "Off: no skill of this plugin is used anywhere."}</span></div>
@@ -215,8 +220,8 @@ function Detail({ p: sum, admin, onClose, onChange: up }: { p: PluginSummary; ad
           </>}
         </div>
       </div>
-    </div>
-  );
+    </div>,
+    document.body);
 }
 
 // ---------------------------------------------------------------- trang Kho kỹ năng
@@ -376,7 +381,9 @@ export function SkillHub() {
     return (
     <div key={x.catalogId} className={`pl-dcard${inst ? " click" : ""}`} onClick={inst ? (e) => { if (!(e.target as Element).closest("button")) setOpen(inst.id); } : undefined}>
       <PlugMark id={x.catalogId} size={44} />
-      <div className="pl-dcard-t"><b data-notr>{x.name}</b><span>{x.tagline}</span><em><span><span data-notr={untranslated(x.author ?? "") || undefined}>{x.author}</span> ·</span> <span>{x.skillCount} skill ·</span> <span>{x.license}</span></em></div>
+      <div className="pl-dcard-t"><b data-notr>{x.name}</b><span>{x.tagline}</span>
+        <em><span><span data-notr={untranslated(x.author ?? "") || undefined}>{x.author}</span> ·</span>{" "}
+          <span>{inst?.skills.length ?? x.skillCount} skill ·</span> <span>{x.license}</span></em></div>
       {plusBtn(x)}
     </div>
     );

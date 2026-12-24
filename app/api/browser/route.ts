@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 // Trình duyệt của Synchro ở khung chat và trang Trình duyệt: Chromium thật trong workspace của người dùng (cùng trình duyệt
 // mà model điều khiển qua công cụ browser_*). GET: dùng được không (kèm lý do), có dùng được Chrome của người dùng (tiện ích Synchro)
 // không và model mặc định làm ở trình duyệt nào; POST { op: "ticket" }: vé màn hình trực tiếp; { op: "wipe" }: xóa dữ liệu duyệt web.
-const NO_BROWSER = "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Code và Cloud sandbox, "
+const NO_BROWSER = "Quản trị viên chưa cho phép tài khoản của bạn dùng Levitate và Cloud sandbox, "
   + "nên chưa dùng được trình duyệt.";
 const lockReason = (u: UserRow, k?: string) => k === "admin" ? deniedMsg(u, ["code", "sandbox"], NO_BROWSER)
   : k === "server" ? "Máy chủ chưa bật dịch vụ workspace nên chưa có trình duyệt." : undefined;

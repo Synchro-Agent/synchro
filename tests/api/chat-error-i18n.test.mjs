@@ -63,7 +63,7 @@ const ERRS = [
   "Model này không còn dùng được (khóa API của nhà cung cấp đã bị gỡ). Hãy chọn model khác.",
   "Tài khoản của bạn chưa được dùng model nào. Hãy liên hệ quản trị viên.", "Thiếu tin nhắn của người dùng.",
   "Nội dung gửi tới model không hợp lệ.", "Artifact dùng AI đang tắt. Bật trong Cài đặt → Khả năng.",
-  "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Code.", E.GENERIC_ERR, E.FOREIGN_ERR,
+  "Quản trị viên chưa cho phép tài khoản của bạn dùng Levitate.", E.GENERIC_ERR, E.FOREIGN_ERR,
 ];
 console.log("1. Câu lỗi: giao diện tiếng Anh thấy lý do thật, không còn chữ Việt, không thành câu chung");
 const hidden = en(E.FOREIGN_ERR);

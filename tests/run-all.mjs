@@ -47,9 +47,26 @@ for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => process.exit(130)
 
 // Đăng nhập quản trị một lần, chia phiên cho các bộ kiểm thử.
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
-const lg = await fetch(`${B}/api/auth/login`, { method: "POST", headers: { "content-type": "application/json", origin: B }, body: JSON.stringify({ email: "admin@synchro.test", password: "synchro-mock-123" }) });
-const adminCookie = (lg.headers.getSetCookie?.() ?? []).find((c) => c.startsWith("synchro_session="))?.split(";")[0];
-if (!adminCookie) { console.error(`Không đăng nhập được tài khoản quản trị thử nghiệm (${lg.status}): ${(await lg.text()).slice(0, 200)}`); process.exit(1); }
+const ADMIN = JSON.stringify({ email: "admin@synchro.test", password: "synchro-mock-123" });
+let adminCookie = "";
+/** Phiên quản trị còn dùng được. Mỗi tài khoản chỉ giữ 20 phiên gần nhất, mà cả lượt có hơn 50 lần đăng nhập quản trị
+ *  (nhiều bộ tự đăng nhập): phiên chia chung bị đẩy ra giữa chừng thì mọi bộ sau đó hỏng với 401. */
+async function adminSession() {
+  if (adminCookie) {
+    const me = await fetch(`${B}/api/auth/me`, { headers: { cookie: adminCookie } })
+      .then((r) => r.json()).catch(() => null);
+    if (me?.user) return adminCookie;
+  }
+  const headers = { "content-type": "application/json", origin: B };
+  const lg = await fetch(`${B}/api/auth/login`, { method: "POST", headers, body: ADMIN });
+  const got = (lg.headers.getSetCookie?.() ?? []).find((c) => c.startsWith("synchro_session="))?.split(";")[0];
+  if (!got) throw new Error(`(${lg.status}) ${(await lg.text()).slice(0, 200)}`);
+  return (adminCookie = got);
+}
+try { await adminSession(); } catch (e) {
+  console.error(`Không đăng nhập được tài khoản quản trị thử nghiệm: ${e.message}`);
+  process.exit(1);
+}
 
 const SUITE_MS = 15 * 60_000;
 /** Vì sao bộ kiểm dừng: hết giờ / bị giết / mã thoát, kèm dòng lỗi đầu tiên của stderr
@@ -81,6 +98,8 @@ const exec = (f) => new Promise((done) => {
 });
 
 async function run(f, note = "") {
+  // Máy chủ giả lập không trả lời: vẫn chạy bộ này với phiên cũ để chính nó báo lỗi, không làm sập cả lượt.
+  if (shared(f)) await adminSession().catch(() => {});
   const t = Date.now(), r = await exec(f);
   console.log(`\n━━ ${f}${note}`);
   process.stdout.write(r.out); process.stderr.write(r.err);

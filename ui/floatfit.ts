@@ -5,7 +5,8 @@
 // translate (không đụng transform của animation mở menu). Cao hơn cả màn hình thì giới hạn chiều cao và cho cuộn.
 import { watch as domWatch } from "./domwatch";
 
-const SEL = ".menu, .model-menu, .model-sub, .usermenu";
+/** Mọi loại menu nổi của trang. */
+export const MENU_SEL = ".menu, .model-menu, .model-sub, .usermenu";
 const M = 8;
 
 export function fit(el: HTMLElement) {
@@ -18,7 +19,7 @@ export function fit(el: HTMLElement) {
   const W = innerWidth, H = innerHeight;
   // Không giới hạn khung có menu con nằm ngoài nó (menu con sẽ bị cắt theo).
   // Khung có phần cuộn bên trong thì chỉ cần giới hạn chiều cao; khung còn lại tự cuộn nên bỏ lớp kính (fl-flat), không thì nền và viền trôi theo nội dung.
-  if (r.height > H - 2 * M && !el.querySelector(SEL)) {
+  if (r.height > H - 2 * M && !el.querySelector(MENU_SEL)) {
     el.style.maxHeight = `${H - 2 * M}px`;
     if (!el.querySelector(":scope > .menu-scroll")) { el.style.overflowY = "auto"; el.classList.add("fl-flat"); }
   }
@@ -49,12 +50,12 @@ export function installFloatFit() {
   const unwatch = domWatch((recs) => {
     for (const r of recs) for (const n of r.addedNodes) {
       if (!(n instanceof Element)) continue;
-      if (n.matches(SEL)) watch(n);
-      n.querySelectorAll(SEL).forEach(watch);
+      if (n.matches(MENU_SEL)) watch(n);
+      n.querySelectorAll(MENU_SEL).forEach(watch);
     }
   }, { types: ["childList"] });
-  document.querySelectorAll(SEL).forEach(watch);
-  const re = () => document.querySelectorAll<HTMLElement>(SEL).forEach(fit);
+  document.querySelectorAll(MENU_SEL).forEach(watch);
+  const re = () => document.querySelectorAll<HTMLElement>(MENU_SEL).forEach(fit);
   addEventListener("resize", re);
   return () => { unwatch(); ro.disconnect(); removeEventListener("resize", re); };
 }

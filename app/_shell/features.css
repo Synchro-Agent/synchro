@@ -62,6 +62,12 @@ html:has(.sh-page),html:has(.sh-page) body{height:auto;overflow:auto}
 /* Đổi ngôn ngữ ở trang chia sẻ, đặt lại mật khẩu, pháp lý */
 .sh-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 .auth-lang.inline{position:static}
+/* Điện thoại: logo và nút ngôn ngữ một hàng, nhãn "chỉ đọc" xuống hàng dưới. */
+@media (max-width:520px){
+  .sh-head{flex-wrap:wrap;row-gap:14px}
+  .sh-tools{display:contents}
+  .sh-tag{order:3}
+}
 /* Hộp xem ảnh dùng cơ chế hộp thoại chung (.overlay); synchro-ds.css đổi nền của .overlay nên phải giữ lại nền tối ở đây */
 html body .overlay.ft-lightbox:not(.auth-root *){background:rgba(0,0,0,.72)}
 /* Ô số trong Quản trị (credit giọng AI mỗi ngày) */

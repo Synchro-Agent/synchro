@@ -175,7 +175,7 @@ export function ProjectModal({ onClose, onCreate, init, title = "Tạo dự án"
 export function UpgradeModal({ onClose, say }: { onClose: () => void; say: (m: string) => void }) {
   const plans = [
     ["Free", "$0", "Trò chuyện trên web, iOS, Android và máy tính", "Gói hiện tại"],
-    ["Pro", "$17", "Nhiều lượt dùng hơn, Synchro Code, Projects, nghiên cứu", "Nâng cấp lên Pro"],
+    ["Pro", "$17", "Nhiều lượt dùng hơn, Levitate, Projects, nghiên cứu", "Nâng cấp lên Pro"],
     ["Max", "$100", "Gấp 5–20 lần Pro, truy cập sớm tính năng mới", "Nâng cấp lên Max"],
   ];
   return (

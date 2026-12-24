@@ -31,6 +31,7 @@
 // Chỉ đổi đúng các URL ảnh master; mọi thứ khác của biểu thức giữ nguyên, thứ tự giao giữ nguyên.
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
+import os from "node:os";
 import path from "node:path";
 import { Script } from "node:vm";
 import { AccountDaemon, type DaemonMsg } from "./codeprism";
@@ -38,6 +39,7 @@ import { cleanLocaleHint, PRISM_TREE } from "./prismbuild.mjs";
 import { guardForPage } from "./prismguard";
 import { claimPrismUsageCache } from "../shared/prismusage";
 import { inWork, omniRoot, omniTarget, readInlineDiffInWorkspace } from "./prismworkspace";
+import { onDrain } from "./drain";
 import { onSpacePurge } from "./spacehooks";
 
 type Json = Record<string, unknown>;
@@ -56,6 +58,16 @@ const MAX_TABS_PER_USER = 12;
 const NAV_GRACE_MS = 20_000;
 // Không còn tab nào thì dừng tiến trình daemon của tài khoản sau khoảng này.
 const IDLE_RELEASE_MS = 10 * 60_000;
+// Mỗi daemon là một tiến trình Node cỡ 60 tới 120 MB. Cả máy chủ chỉ mở số daemon vừa với một phần tư bộ nhớ: đủ rồi
+// thì dừng daemon rảnh lâu nhất (không còn tab), không có cái nào rảnh thì người mới chờ, không kéo sập máy chủ.
+const HOST_MB = 120;
+export const maxHosts = (bytes = os.totalmem()) => Math.max(4, Math.floor(bytes / 4 / (HOST_MB * 1024 * 1024)));
+/** Đã đủ daemon và cái nào cũng có tab đang mở. */
+export class HostsFull extends Error {
+  constructor() {
+    super("Đã đủ số daemon Prism của máy chủ.");
+  }
+}
 // Tiến trình daemon chết bất thường khi còn tab: mở lại, tối đa chừng này lần trong RESTART_WINDOW_MS (tránh vòng
 // chết liên tục).
 const MAX_RESTARTS = 3;
@@ -430,7 +442,7 @@ class Target {
   /** SSE của tài liệu doc đóng (tải lại, đóng tab, mất mạng). writer: chỉ khi đó vẫn là kết nối hiện tại (SSE nối lại
    *  có thể mở trước khi kết nối cũ báo đóng). */
   disconnectDoc(doc: string, writer: Writer) {
-    if (this.doc !== doc || this.writer !== writer) return;
+    if (this.closed || this.doc !== doc || this.writer !== writer) return;
     const old = this.ctx;
     this.doc = null;
     this.writer = null;
@@ -452,6 +464,9 @@ class Target {
     this.emit("runtime", "Runtime.bindingCalled", { name, payload, executionContextId: this.ctx });
   }
 
+  /** Đóng SSE của trang: EventSource tự nối lại, sau khi deploy thì tới tiến trình mới. */
+  endStream() { this.writer?.end?.(); }
+
   close() {
     if (this.closed) return;
     this.closed = true;
@@ -470,6 +485,8 @@ class Host {
   unknownMethods = new Set<string>();
   private ctxSeq = 0;
   private idleTimer: NodeJS.Timeout | null = null;
+  /** Lúc tab cuối cùng đóng; 0 khi còn tab, hay daemon vừa mở và tab đầu tiên chưa kịp vào. */
+  idleSince = 0;
   private stopped = false;
   private restarts: number[] = [];
   /** Cổng loopback của Omni trong tiến trình daemon (0: chưa chạy). */
@@ -597,6 +614,7 @@ class Host {
    *  đang có một tài liệu khác sống (tab nhân bản mang cùng sessionStorage). */
   open(o: { tab: string; doc: string; url: string; title: string; pageHost: string; writer: Writer }) {
     if (this.idleTimer) { clearTimeout(this.idleTimer); this.idleTimer = null; }
+    this.idleSince = 0;
     // EventSource tự nối lại bằng đúng địa chỉ lần đầu (có thể chưa có tab): nhận ra tài liệu qua doc.
     let t = TAB_ID.test(o.tab) ? this.targets.get(o.tab) : undefined;
     t ??= [...this.targets.values()].find((x) => !x.closed && x.lastDoc === o.doc);
@@ -617,6 +635,7 @@ class Host {
     if (this.targets.get(t.id) === t) this.targets.delete(t.id);
     this.syncTargets();
     if (this.liveTabs() === 0 && !this.idleTimer && !this.stopped) {
+      this.idleSince = Date.now();
       this.idleTimer = setTimeout(() => void releaseHost(this), IDLE_RELEASE_MS);
       this.idleTimer.unref?.();
     }
@@ -655,9 +674,22 @@ async function createHost(o: { uid: string; acctDir: string; localeHint: string;
   return h;
 }
 
+/** Còn chỗ cho một daemon nữa: đủ trần thì dừng daemon rảnh lâu nhất; không có cái nào rảnh thì ném HostsFull. */
+async function makeRoom(max: number) {
+  if (S.hosts.size < max) return;
+  // Daemon còn đang khởi động (promise chưa xong) tính là bận, không chờ nó.
+  const later = () => new Promise<null>((ok) => { setImmediate(ok, null); });
+  const hosts = await Promise.all([...S.hosts.values()].map((p) => Promise.race([p.catch(() => null), later()])));
+  const idle = hosts.filter((h): h is Host => !!h?.idleSince).sort((a, b) => a.idleSince - b.idleSince)[0];
+  if (!idle) throw new HostsFull();
+  console.info("[prism] đủ số daemon, dừng daemon rảnh lâu nhất", idle.uid.slice(0, 8));
+  S.hosts.delete(idle.uid);
+  await idle.stop().catch((e: unknown) => console.error("[prism] dừng daemon hỏng", e));
+}
+
 /** Thể hiện daemon của tài khoản (tạo khi tab đầu tiên mở). Ngôn ngữ gợi ý và origin chỉ đổi khi chưa tab nào mở. */
 export async function hostFor(o: {
-  uid: string; acctDir: string; localeHint?: string; tree?: string; origin?: string;
+  uid: string; acctDir: string; localeHint?: string; tree?: string; origin?: string; max?: number;
 }): Promise<Host> {
   const tree = path.resolve(o.tree ?? PRISM_TREE());
   const localeHint = cleanLocaleHint(o.localeHint), origin = o.origin ?? "";
@@ -670,6 +702,10 @@ export async function hostFor(o: {
       await h.stop().catch((e: unknown) => console.error("[prism] dừng daemon hỏng", e));
     }
   }
+  await makeRoom(o.max ?? maxHosts());
+  // Trong lúc chờ dừng daemon khác, một tab khác của chính tài khoản này có thể đã mở xong.
+  const other = S.hosts.get(o.uid);
+  if (other) return other;
   const p = createHost({ uid: o.uid, acctDir: o.acctDir, localeHint, tree, origin });
   S.hosts.set(o.uid, p);
   p.catch(() => { if (S.hosts.get(o.uid) === p) S.hosts.delete(o.uid); });
@@ -791,7 +827,6 @@ export async function transportState(uid: string) {
     // Biểu thức đang chờ trang: đã nạp script chưa, chờ bao lâu (thấy được biểu thức treo).
     pending: [...S.jobs.values()].filter((j) => j.uid === uid)
       .map((j) => ({ served: j.served, ageMs: Date.now() - j.at, bytes: j.script.length })),
-    configFile: h.daemon.ready?.configFile ?? "",
     localeHint: h.localeHint,
     daemon,
   };
@@ -806,11 +841,20 @@ export async function dropHost(uid: string) {
 }
 onSpacePurge("prism", dropHost);
 
-/** Dừng mọi daemon (kiểm thử, tắt máy chủ). */
+/**
+ * Dừng mọi daemon (kiểm thử, tắt máy chủ). Mỗi tài khoản: daemon thoát hẳn rồi mới đóng SSE của các tab, để tab nối lại
+ * tới tiến trình mới khi không còn ai ghi config.json của tài khoản đó.
+ */
 export async function stopAllHosts() {
   const all = await Promise.all([...S.hosts.values()].map((p) => p.catch(() => null)));
   S.hosts.clear();
-  await Promise.all(all.map((h) => h?.stop().catch((e: unknown) => console.error("[prism] dừng daemon hỏng", e))));
+  await Promise.all(all.map(async (h) => {
+    if (!h) return;
+    const tabs = [...h.targets.values()];
+    await h.stop().catch((e: unknown) => console.error("[prism] dừng daemon hỏng", e));
+    for (const t of tabs) t.endStream();
+  }));
 }
+onDrain(() => void stopAllHosts());
 
 export type { Host, Target };

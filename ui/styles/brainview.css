@@ -180,6 +180,26 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 }
 .bw-status.busy {color:var(--text-2)
 }
+/* Thanh trên chật (thanh bên mở, máy tính bảng, điện thoại): lời báo chỉ còn icon và nút Học lại, chữ đầy đủ ở gợi ý
+   của nó. Để cả câu thì nó đè lên ô tìm và các tab. */
+@container bwtop (max-width:900px){.bw-failed>span {display:none
+}}
+/* Một hàng mà chật (thanh bên mở trên máy tính bảng): ô tìm thu thành nút kính lúp như trên điện thoại. */
+@media (min-width:861px){@container bwtop (max-width:680px){
+  .bw-find:not(.open,:focus-within,:has(input:not(:placeholder-shown))) {position:relative;flex:none;width:34px;
+    padding:0;justify-content:center}
+  .bw-find:not(.open,:focus-within,:has(input:not(:placeholder-shown))) input {position:absolute;inset:0;
+    width:100%;opacity:0;cursor:pointer}
+  .bw-find:not(.open,:focus-within,:has(input:not(:placeholder-shown))) kbd {display:none}
+  .bw-find:is(.open,:focus-within,:has(input:not(:placeholder-shown))) {position:absolute;left:16px;right:16px;
+    width:auto;z-index:1}
+  /* Biểu tượng trang nhường chỗ cho các tab: tên trang đã có ở thanh bên. */
+  .bw-brand,.bw-nav::before {display:none}
+  .bw-nav {padding-left:0}
+  .bw-top-l {margin-left:-8px}
+  .bw-top-r {gap:6px}
+  .bw-views button {padding:0 9px}
+}}
 .bw-dot {width:6px;height:6px;border-radius:50%;flex:none;background:color-mix(in srgb,#4f9a6a 75%,var(--text-3))
 }
 .bw-left {grid-area:left;display:flex;flex-direction:column;gap:16px;min-width:0;padding:12px 8px 24px 16px;border-right:.5px solid var(--border);overflow:auto;scrollbar-width:thin
@@ -236,7 +256,9 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 }
 .bw-gear.on {color:var(--text);box-shadow:0 0 0 .5px var(--border-strong),0 0 0 3px var(--bw-ring)
 }
-.bw-count {position:absolute;left:12px;bottom:12px;display:flex;gap:14px;padding:6px 11px;border-radius:var(--r-pill);font-size:var(--fs-1);color:var(--text-3);background:var(--card);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 0 0 .5px var(--border);pointer-events:none
+/* Chừa cột nút phóng ở góc phải: khung hẹp thì các số xuống hàng chứ không đè lên nút. */
+.bw-count {position:absolute;left:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:2px 14px;
+  max-width:calc(100% - 68px);padding:6px 11px;border-radius:var(--r-pill);font-size:var(--fs-1);color:var(--text-3);background:var(--card);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 0 0 .5px var(--border);pointer-events:none
 }
 .bw-graph>.bg-panel {top:50px;right:12px
 }
@@ -339,6 +361,8 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 .bw-act-t {padding-top:2px;min-width:0;overflow-wrap:anywhere
 }
 .bn-mini {border-radius:var(--r-card);overflow:hidden;box-shadow:0 0 0 .5px var(--border-strong)
+}
+.bn-mini-wait {height:220px;display:grid;place-items:center
 }
 .bn-mini .bn-graph {box-shadow:none;border-radius:0
 }
