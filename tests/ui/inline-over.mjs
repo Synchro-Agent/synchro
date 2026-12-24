@@ -155,7 +155,7 @@ for (const v of VIEWS) {
     ok(m.h3.length > 0 && m.h3.every((x) => (x.mt === 28 || x.mt === 0) && x.mb === 10), `Cài đặt ${tab}: h3 margin 28 (hoặc 0 khi đứng đầu) / 10`, JSON.stringify(m.h3));
     if (v.w <= 860) {
       ok(m.fields.every((x) => Math.abs(x.w - x.row) <= 1), `Cài đặt ${tab}: ô trong hàng rộng 100% (≤860px)`, JSON.stringify(m.fields));
-      if (tab === "General") ok(m.seg.length > 0 && m.seg.every((x) => x === "8px 8px"), "Cài đặt General: nút chủ đề đệm 8px (≤860px)", JSON.stringify(m.seg));
+      if (tab === "General") ok(m.seg.length > 0 && m.seg.every((x) => x === (v.w <= 640 ? "6px 6px" : "8px 8px")), "Cài đặt General: nút chủ đề đệm 8px (≤860px), 6px trên điện thoại", JSON.stringify(m.seg));
     } else if (tab === "Account") ok(m.fields.length > 0 && m.fields.every((x) => x.w === 280), "Cài đặt Account: ô hồ sơ rộng 280px ở màn rộng (style nội dòng)", JSON.stringify(m.fields));
   }
   await esc(); await sleep(300);

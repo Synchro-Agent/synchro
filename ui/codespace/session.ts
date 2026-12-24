@@ -30,6 +30,7 @@ import { orchTag, watchOrch } from "../orchwatch";
 import { noteFlow } from "../orchflows";
 import { usePref } from "../store";
 import { ls } from "../userscope";
+import { keepDraft, readDraft } from "../formdraft";
 import { tf, tr } from "../i18n";
 import {
   afterDone, nextLater, ruleText, sentNote, steerDelivered, steerRefused, summaryText, systemFor, userContent,
@@ -61,6 +62,15 @@ type Opts = {
 // Lượt đã lưu mà chưa xong: coi là xong để hiện, nhưng nhớ lại để hỏi máy chủ phần còn thiếu.
 const settle = (n: CNode): CNode => (n.auto && !n.done ? n : closeFolded({ ...n, done: true }));
 const RULES0: Rules = { preset: "next", custom: "" };
+const PERM_DRAFT = "codePerm";
+
+/** Phiên mới vừa có mã (tin đầu tiên, Terminal, thư mục trên máy): quyền đã chọn trước đó theo sang phiên. */
+export function movePermDraft(id: number) {
+  const perm = readDraft<Perm>(PERM_DRAFT);
+  if (!perm) return;
+  keepDraft(PERM_DRAFT, null);
+  ls.set("codeS:" + id, JSON.stringify({ perm }));
+}
 
 export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts) {
   const cp = useCodePrefs();
@@ -242,8 +252,9 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
     picked.current.clear();
     gen.current++; abort.current?.abort(); abort.current = null; live.current = null; agentOn.current = false;
     setBusy(false);
-    let s: Record<string, unknown> | null = null;
-    try { s = sid === null ? null : JSON.parse(ls.get("codeS:" + sid) ?? "null"); }
+    // Phiên mới chưa có mã nên chưa có chỗ lưu: quyền đã chọn nằm ở bản nháp của tab, tải lại trang không về mặc định.
+    let s: Record<string, unknown> | null = sid === null ? { perm: readDraft(PERM_DRAFT) } : null;
+    try { if (sid !== null) s = JSON.parse(ls.get("codeS:" + sid) ?? "null"); }
     catch (e) { console.warn("[code-space] phiên lưu trên máy hỏng", e); }
     const undone = new Set(((s?.nodes as CNode[] | undefined) ?? []).filter((n) => !n.done).map((n) => n.id));
     apply(s);
@@ -615,6 +626,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
     // Đồng hồ các thiết bị lệch nhau: lần chọn này luôn mới hơn lần đã thấy.
     const next = { ...p, at: Math.max(Date.now(), (permRef.current.at ?? 0) + 1) };
     permRef.current = next; setPerm(next);
+    if (loadedSid.current === null) keepDraft(PERM_DRAFT, next);
     void tighten(next);
   };
   // Lượt đang chạy giữ quyền từ lúc gửi: báo máy chủ siết lại ngay. Lượt vừa gửi có thể chưa kịp bắt đầu ở máy chủ nên

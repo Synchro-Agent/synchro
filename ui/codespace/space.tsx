@@ -26,7 +26,7 @@ import { codeSpaceName } from "./name";
 import { Composer } from "./composer";
 import { ScrollBottom, Thread, TurnRail } from "./thread";
 import { blocksOf, type Att } from "./compose";
-import { useCodeSession, type Meta } from "./session";
+import { movePermDraft, useCodeSession, type Meta } from "./session";
 import { type HostAsk, letScriptClicks, setPrismSession, startPrismHost } from "./prismhost";
 import { usePrismLang } from "./hostlang";
 import { Popper, type PalItem } from "./menus";
@@ -364,6 +364,7 @@ function Space({ me }: { me: BootData["user"] }) {
     } : x)));
   }, [setList]);
   const onCreate = useCallback((id: number, title: string) => {
+    movePermDraft(id);
     setList((l) => (l.some((x) => x.id === id) ? l : [{ id, title, upd: Date.now() }, ...l]));
     setSid(id);
   }, [setList]);

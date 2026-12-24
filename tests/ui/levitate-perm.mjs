@@ -102,6 +102,33 @@ try {
   await must(`!!${tid("permissions-selector-trigger")}`, 60000, "mở lại");
   await sleep(3000);
   ok((await label()) === ask, "tải lại trang vẫn là Hỏi trước", await label());
+
+  console.log("4. Phiên mới chưa gửi tin nào");
+  const home = async () => {
+    await t.P("Page.navigate", { url: "about:blank" });
+    await t.P("Page.navigate", { url: B + "/code" });
+    await must(`!!${tid("permissions-selector-trigger")}`, 60000, "màn phiên mới");
+    await sleep(2500);
+  };
+  const pick = async (id) => { await click("permissions-selector-trigger"); await click(id); };
+  await home();
+  ok((await label()) === auto, "phiên mới theo mặc định của tài khoản, không theo phiên trước", await label());
+  await pick("permissions-preset-option-ask");
+  await t.P("Page.reload", {});
+  await must(`!!${tid("permissions-selector-trigger")}`, 60000, "mở lại màn phiên mới");
+  await sleep(2500);
+  ok((await label()) === ask, "tải lại trang trước tin đầu tiên vẫn là Hỏi trước", await label());
+  // Mở Terminal ở màn phiên mới thì phiên ra đời ngay, trước cả tin đầu tiên.
+  await click("toggle-aux-sidebar");
+  await must(`/^#s=\\d+$/.test(location.hash)`, 15000, "phiên trống");
+  await sleep(1500);
+  ok((await label()) === ask, "mở Terminal tạo phiên trống: vẫn là Hỏi trước", await label());
+  const n4 = turns.length;
+  await send("tin đầu của phiên này");
+  ok(await waitFor(() => turns.length > n4, 15000) && turns.at(-1) === "ask", "lượt đầu gửi Hỏi trước", turns);
+  await must(`!${tid("input-cancel-button")}`, 90000, "lượt đầu xong");
+  await home();
+  ok((await label()) === auto, "phiên kế tiếp lại theo mặc định", await label());
   ok(!(t.logs ?? []).length, "không có lỗi trong trang", t.logs);
 } catch (e) {
   ok(false, "lỗi khi chạy " + e.message);
