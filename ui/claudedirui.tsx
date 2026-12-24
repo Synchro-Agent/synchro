@@ -169,7 +169,10 @@ export function ClaudeDirectory({ q, onOpen, onChanged }: { q: string; onOpen: (
                 {x.closed && <div className="cd-alt" title={x.closedWhy ?? undefined}><I.Lock size={12} /><span>{tr("Closed license, not installed.")}{x.alt.length ? <> {x.altAuto ? tr("Similar open libraries:") : tr("Open alternatives:")} {altNames(x)}</> : <> {tr("No open alternative yet.")}{browse(x)}</>}</span></div>}
                 {x.github && x.altFor.length > 0 && <div className="cd-alt"><I.GitHub size={12} /><span>{tr("Open alternative to")} <span data-notr>{x.altFor.join(", ")}</span></span></div>}
                 {/* Thư mục của Claude không ghi giấy phép cho mọi thư viện (vd. của Anthropic): khi đó không đoán, giấy phép thật được đọc từ repo lúc cài. */}
-                <em><span><span data-notr>{x.author}</span> ·</span> <span>{x.github ? "GitHub" : `${x.skillCount} skill`}</span>{x.license ? <> <span>· <span data-notr>{x.license}</span></span></> : !x.github ? <> <span>· <span>No license stated</span></span></> : null}{x.verified === "anthropic" ? <> <span>· Anthropic</span></> : x.verified === "partner" ? <> <span>· {tr("Partner")}</span></> : null}</em>
+                <em><span data-notr>{x.author}</span><span>{x.github ? "GitHub" : `${x.skillCount} skill`}</span>
+                  {x.license ? <span data-notr>{x.license}</span> : !x.github && <span>No license stated</span>}
+                  {x.verified === "anthropic" ? <span>Anthropic</span>
+                    : x.verified === "partner" && <span>{tr("Partner")}</span>}</em>
               </div>
               {x.closed ? <span className="pl-plus done" aria-label="Closed license" data-tip="Closed license"><I.Lock size={16} /></span>
                 : x.installed ? <button className="pl-plus done" aria-label="Installed" data-tip="Installed" onClick={() => onOpen(x.installed!)}><I.Check size={15} /></button>

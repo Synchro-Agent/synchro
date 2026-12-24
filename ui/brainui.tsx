@@ -289,6 +289,8 @@ export function BrainGraph({ data, gs, onOpen, focus, height = 420, active, cuto
     }
     // Chấm: xám trầm; chấm đang rê / đang mở là màu nhấn.
     const thr = 0.35 + gs.fade * 1.5;
+    const names: { nd: GNode; p: { x: number; y: number }; r: number; la: number; near1: boolean; focusNode: boolean }[]
+      = [];
     for (const nd of nodes) {
       const p = P0.get(nd.id);
       if (!p) continue;
@@ -301,13 +303,23 @@ export function BrainGraph({ data, gs, onOpen, focus, height = 420, active, cuto
       // Chữ: hiện dần theo mức phóng (ngưỡng mờ chữ); chấm đang rê và lân cận luôn có chữ.
       const near1 = !!hv && on;
       const la = near1 ? 1 : Math.max(0, Math.min(1, (k - thr) / 0.35)) * (on ? 1 : 1 - 0.8 * t0);
-      if (la > 0.02 && !mini) {
-        const fs = 10 + (nd.kind === "hub" ? 2 : 0), shownT = noteLabel(nd.title), label = shownT.length > 40 ? `${shownT.slice(0, 39)}…` : shownT;
-        ctx.font = `${nd.id === hv ? C.fwOn : C.fw} ${fs}px ${C.font || "system-ui"}`;
-        ctx.textAlign = "center"; ctx.textBaseline = "top";
-        ctx.globalAlpha = la; ctx.fillStyle = C["--bn-text"];
-        ctx.fillText(label, p.x, p.y + r + 3);
-      }
+      if (la > 0.02 && !mini) names.push({ nd, p, r, la, near1, focusNode });
+    }
+    // Tên không chồng lên nhau: chấm đang rê, đang mở và lân cận trước, rồi chấm to; tên nào đụng tên đã ghi thì bỏ
+    // (phóng to hay rê vào chấm là thấy).
+    names.sort((a, b) => +b.focusNode - +a.focusNode || +b.near1 - +a.near1 || b.r - a.r);
+    const taken: [number, number, number, number][] = [];
+    for (const { nd, p, r, la } of names) {
+      const fs = 10 + (nd.kind === "hub" ? 2 : 0), full = noteLabel(nd.title);
+      const label = full.length > 40 ? `${full.slice(0, 39)}…` : full;
+      ctx.font = `${nd.id === hv ? C.fwOn : C.fw} ${fs}px ${C.font || "system-ui"}`;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      const half = ctx.measureText(label).width / 2 + 2, top = p.y + r + 3;
+      const box: [number, number, number, number] = [p.x - half, top, p.x + half, top + fs + 2];
+      if (taken.some((b) => box[0] < b[2] && b[0] < box[2] && box[1] < b[3] && b[1] < box[3])) continue;
+      taken.push(box);
+      ctx.globalAlpha = la; ctx.fillStyle = C["--bn-text"];
+      ctx.fillText(label, p.x, top);
     }
     ctx.globalAlpha = 1;
   }, [nodes, edges, nbr, byId, active, mini, groups, gs.arrows, gs.thick, gs.fade, radius]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -418,7 +430,7 @@ function GraphPanel({ gs, set, local, onAnimate, onClose }: { gs: GS; set: (p: P
     </div>
   );
   const tog = (k: "tags" | "orphans" | "existing" | "arrows" | "inc" | "out" | "nbr", t: string) => (
-    <label className="bg-row" key={k}><span>{t}</span><button role="switch" aria-checked={gs[k]} className={`bg-sw ${gs[k] ? "on" : ""}`} onClick={() => set({ [k]: !gs[k] })}><i /></button></label>
+    <label className="bg-row" key={k}><span>{t}</span><button role="switch" aria-checked={gs[k]} className={`toggle sm ${gs[k] ? "on" : ""}`} onClick={() => set({ [k]: !gs[k] })} /></label>
   );
   const sl = (k: "fade" | "size" | "thick" | "center" | "repel" | "link" | "dist" | "depth", t: string, min: number, max: number, st: number) => (
     <label className="bg-row col" key={k}><span>{t}</span><input type="range" min={min} max={max} step={st} value={gs[k]} style={{ "--p": `${((gs[k] - min) / (max - min)) * 100}%` } as React.CSSProperties} onChange={(e) => set({ [k]: Number(e.target.value) })} /></label>
@@ -1186,9 +1198,9 @@ export function BrainSettings({ memory }: { memory: React.ReactNode }) {
       </div>
       {(g || wait) && <label className="bn-auto">
         <span><b>{tr("Tự cập nhật Hướng dẫn cho Synchro")}</b><small>{tr("Từ những gì bộ não biết về bạn (thói quen, chuyên ngành, cách bạn muốn được trả lời), Synchro tự viết lại phần hướng dẫn ở Cài đặt → Tài khoản. Bản bạn tự viết luôn được giữ ý; các bản cũ nằm trong lịch sử để quay lại.")}</small></span>
-        <button role="switch" aria-checked={!!g?.cfg.autoIns} className={`bg-sw ${g?.cfg.autoIns ? "on" : ""}`}
+        <button role="switch" aria-checked={!!g?.cfg.autoIns} className={`toggle ${g?.cfg.autoIns ? "on" : ""}`}
           style={wait ? { visibility: "hidden" } : undefined} disabled={wait}
-          onClick={() => g && setAuto(!g.cfg.autoIns)}><i /></button>
+          onClick={() => g && setAuto(!g.cfg.autoIns)} />
       </label>}
       <div className="bn-mem">{memory}</div>
     </div>

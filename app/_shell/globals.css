@@ -115,7 +115,7 @@
   --font-sans: "Google Sans Flex", system-ui, "Segoe UI", Roboto, Helvetica, Arial, "PingFang SC", "PingFang TC", "Hiragino Sans", "Apple SD Gothic Neo", sans-serif;
   --font-display: "Unbounded Variable", "Google Sans Flex", ui-sans-serif, system-ui, sans-serif;
   --font-serif: Georgia, "Noto Serif", "Source Serif 4", "DejaVu Serif", Cambria, "Times New Roman", Times, serif;
-  /* Thang độ đậm của Claude (trục wght): thường 360, điều khiển 395, vừa 460, nhãn 480, đậm 560 */
+  /* Bốn mức độ đậm có tên của CSS, lấy từ thang --fw-* bên dưới. */
   --font-weight-normal: var(--fw-body);
   --font-weight-medium: var(--fw-ui);
   --font-weight-semibold: var(--fw-strong);
@@ -412,6 +412,7 @@ input,textarea{font:inherit;color:inherit;outline:0}
 .langs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;max-height:360px;overflow:auto}
 .lang{display:flex;justify-content:space-between;align-items:center;text-align:left;padding:10px 12px;border-radius:var(--r-pill);font-size:var(--fs-3)}.lang:hover{background:var(--hover)}.lang.on{background:rgba(74,127,212,.15)}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes fadeOut{to{opacity:0}}
 /* rise / pop chỉ giữ trạng thái đầu (backwards), không giữ trạng thái cuối: hiệu ứng opacity còn bám trên khung soạn tin làm Chrome coi khung đó là
    gốc của lớp mờ, menu kính bên trong không làm mờ được chữ phía sau (menu chọn model nhìn xuyên thấy dòng chào). */
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -568,8 +569,7 @@ html[data-chat-font="System"] .ai-msg,html[data-chat-font="System"] .sk-ai{font-
 .ta.sl .h{left:calc(50% - 50px);top:calc(50% - 20px);width:50px;height:10px;border-radius:5px;background:var(--ta)}
 .ta.sl .p1{left:calc(50% - 50px);top:calc(50% - 2px);width:38px}.ta.sl .p2{left:calc(50% - 50px);top:calc(50% + 9px);width:26px}
 .ta.sl .img{width:24px;height:22px;border-radius:6px;background:var(--tb);right:calc(50% - 50px);top:calc(50% - 4px)}
-.new-tag{font-size:var(--fs-1);font-weight:var(--fw-body);white-space:nowrap;padding:2px 7px;border-radius:var(--r-pill);background:#dbe5f7;color:#2c5aa8}
-[data-theme="dark"] .new-tag{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+.new-tag{font-size:var(--fs-1);font-weight:var(--fw-body);white-space:nowrap;padding:2px 7px;border-radius:var(--r-pill);background:var(--hover);color:var(--text-2)}
 [data-theme="dark"] .ta.sl:before{background:rgba(220,180,110,.12)}
 
 /* template hover + mode tag */
@@ -2197,7 +2197,7 @@ b,strong,th{font-weight:var(--fw-strong)}
 
 .cpo-card .api-err.in{margin:0 16px 12px}
 .cpo-perm{margin:0 16px 12px}
-.cpo-sec-d{margin:-4px 0 12px;font-size:var(--fs-label);color:var(--text-3);line-height:1.5}
+.cpo-sec-d{margin:0 0 12px;font-size:var(--fs-label);color:var(--text-3);line-height:1.5}
 /* Nút Connect Link Composio trong khung chat, và Connect Link model lỡ chép vào câu trả lời (md.tsx): nút, không phải link trần. */
 .wl-link .btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
 .md-cxlink{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;margin:2px 0;border-radius:9px;font-size:var(--fs-2);vertical-align:middle;max-width:100%}
@@ -2347,7 +2347,8 @@ html body .scroll-down.gen{left:50%;translate:-50% 0;width:auto;padding:0 14px 0
 :is(.art-ver,.art-acts) .icon-btn:disabled{opacity:.3}
 .art-tabs{display:flex;padding:2px;border-radius:var(--r-pill);background:var(--hover);flex:none}
 .art-tabs button{height:26px;padding:0 10px;border-radius:var(--r-pill);font-size:var(--fs-label);color:var(--text-2)}
-.art-tabs button.on{background:var(--card);color:var(--text);box-shadow:0 0 0 .5px var(--border-strong)}
+/* Mục đang chọn là tấm mực như mọi thanh chuyển thẻ khác (.ds-seg). */
+.art-tabs button.on{background:var(--ds-inv);color:var(--ds-inv-fg)}
 .art-tabs button:disabled{opacity:.45}
 .art-acts{display:flex;align-items:center;gap:2px;flex:none}
 .art-acts .icon-btn,.art-full-b,.art-x{width:30px;height:30px}
@@ -2934,7 +2935,7 @@ html body .menu.art-style-menu{--gl-fill:var(--card);background:var(--card);min-
 .tk-sch{display:flex;flex-wrap:wrap;gap:10px}
 .tk-sch>.tk-l{flex:1 1 140px;min-width:0}.tk-sch>.tk-l:first-child{flex-basis:190px}
 /* Chọn giờ (ui/timepick.tsx): ô nhập gõ được + đồng hồ; bảng kính hai cột Giờ / Phút, ô đang chọn màu mực, hàng mốc nhanh. */
-.field.tpk{display:flex;align-items:center;gap:6px;padding:0 5px 0 11px;height:38px;cursor:text}
+.field.tpk{display:flex;align-items:center;gap:6px;padding:0 5px 0 11px;height:34px;cursor:text}
 .tpk input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;padding:0;font:inherit;font-size:var(--fs-3);font-variant-numeric:tabular-nums;letter-spacing:.01em;color:var(--text)}
 .tpk-ic{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:25%;color:var(--text-3);transition:background .15s,color .15s}
 .tpk-ic:hover,.tpk.open .tpk-ic{background:var(--hover);color:var(--text)}
@@ -3350,7 +3351,7 @@ button.bn-box{display:grid;place-items:center;padding:0;cursor:pointer;color:#ff
 .bw-brand b{font-size:var(--fs-3);font-weight:var(--fw-title);letter-spacing:-.01em}
 .bw-nav .icon-btn{width:28px;height:28px}
 .bw-views button{height:26px;padding:0 13px;border-radius:var(--r-pill);font-size:var(--fs-label);font-weight:var(--fw-label);color:var(--text-2);white-space:nowrap;transition:background .15s,color .15s,box-shadow .15s}
-.bw-views button.on{background:var(--card);color:var(--text);box-shadow:0 0 0 .5px var(--border-strong),0 1px 2px rgba(0,0,0,.06)}
+.bw-views button.on{background:var(--ds-inv);color:var(--ds-inv-fg)}
 .bw-views button:disabled{opacity:.38;cursor:default}
 .bw-find input{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;font:inherit;font-size:var(--fs-2);color:var(--text)}
 .bw-find input::placeholder{color:var(--text-3)}
@@ -3494,12 +3495,6 @@ button.bn-box{display:grid;place-items:center;padding:0;cursor:pointer;color:#ff
 .bg-b{display:flex;flex-direction:column;gap:9px;padding:2px 4px 12px}
 .bg-row{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--text-2)}
 .bg-q{margin:0;height:30px;font-size:var(--fs-label)}
-.bg-sw{position:relative;width:30px;height:18px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--text) 18%,transparent);flex:none;transition:background .15s}
-.bg-sw i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;
-  box-shadow:0 1px 2px rgba(0,0,0,.2);
-  transition:transform var(--sy-dur-3) var(--sy-ease-soft)}
-.bg-sw.on{background:var(--bn-accent)}
-.bg-sw.on i{transform:translateX(12px)}
 .bg-grp{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:center}
 .bg-grp .field{margin:0;height:28px;font-size:var(--fs-1)}
 /* Cài đặt → Bộ não */
@@ -3575,7 +3570,7 @@ button.bn-box{display:grid;place-items:center;padding:0;cursor:pointer;color:#ff
 .ext-ok svg{flex:none;margin-top:3px}
 .ext-try code{display:block;color:var(--text-2);font-family:inherit;font-size:var(--fs-label);padding:6px 9px}
 .ext-list-h b{font-size:var(--fs-2);font-weight:var(--fw-title)}
-.cap-ext{margin-top:10px;border:.5px solid var(--border);border-radius:var(--r-card);padding:6px 14px}
+.cap-ext{margin:10px 0;border:.5px solid var(--border);border-radius:var(--r-card);padding:6px 14px}
 @media (max-width:480px){.bh-seg button{padding:0 8px;font-size:var(--fs-1)}.ext-code code{font-size:var(--fs-5)}}
 
 @media (prefers-reduced-motion:reduce){.bp-agent,.bp-ripple,.bp-dialog,.brw-panel{animation:none}}
@@ -4039,13 +4034,17 @@ main#main:focus{outline:0}
 .bk-grid label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:var(--fs-label);font-weight:var(--fw-label);color:var(--text-2)}
 .bk-grid .field{width:100%;margin:0}
 .bk-warn{margin:0 0 10px;padding:8px 10px;border-radius:var(--r-plate,10px);background:var(--hover);color:var(--text-2)}
-.bk-old>summary{cursor:pointer;padding:6px 0;min-height:32px;list-style-position:inside}
+.bk-old>summary{padding:6px 0;min-height:32px}
 .bk-drill{margin-top:8px;padding:10px 12px;border-radius:var(--r-plate,10px);background:var(--hover);box-shadow:0 0 0 .5px var(--border-strong)}
 .bk-drill p{margin:0 0 6px;font-size:var(--fs-2)}
 /* Sức khỏe hệ thống → Độ trễ từng chặng (latencyui.tsx) */
 .lat-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:4px 0 8px}
 .lat-tbl td.lat-slow{color:#c6422f}
-.lat-last summary{cursor:pointer;color:var(--text-2);padding:4px 0}
+.lat-last summary,.bk-old>summary{display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none}
+:is(.lat-last,.bk-old)>summary::-webkit-details-marker{display:none}
+:is(.lat-last,.bk-old)>summary>svg{flex:none;transition:transform .15s}
+:is(.lat-last,.bk-old)[open]>summary>svg{transform:rotate(90deg)}
+.lat-last summary{color:var(--text-2);padding:4px 0}
 /* Ba nút khoảng thời gian: cột theo độ dài chữ (không chia đều theo nhãn dài nhất), vừa 375px. */
 html body .lat-bar .group{grid-auto-columns:auto;max-width:100%;min-width:0}
 @media (max-width:560px){.bk-grid{grid-template-columns:minmax(0,1fr)}.bk-foot{flex-wrap:wrap}html body .lat-bar .group{display:flex;flex:1 1 100%}html body .lat-bar .group>button{flex:1 1 auto;justify-content:center}.lat-bar .lat-sel,.lat-bar .lat-sel select{width:100%}}

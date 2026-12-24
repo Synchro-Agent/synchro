@@ -50,7 +50,7 @@
 .pk-name>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .pk-meta{font-size:var(--fs-1);color:var(--text-3);margin-top:1px}
 /* Quản trị viên → chống bot (botadmin.tsx) */
-.bot-card{margin:6px 0 4px}
+.bot-card{margin:0 0 16px}
 .bot-l{display:block;font-size:var(--fs-label);font-weight:var(--fw-label);color:var(--text-2);margin:2px 0 4px}
 .bk-foot{margin:10px 0 4px}
 .bk-errs{margin-top:6px}

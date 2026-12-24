@@ -382,8 +382,8 @@ export function SkillHub() {
     <div key={x.catalogId} className={`pl-dcard${inst ? " click" : ""}`} onClick={inst ? (e) => { if (!(e.target as Element).closest("button")) setOpen(inst.id); } : undefined}>
       <PlugMark id={x.catalogId} size={44} />
       <div className="pl-dcard-t"><b data-notr>{x.name}</b><span>{x.tagline}</span>
-        <em><span><span data-notr={untranslated(x.author ?? "") || undefined}>{x.author}</span> ·</span>{" "}
-          <span>{inst?.skills.length ?? x.skillCount} skill ·</span> <span>{x.license}</span></em></div>
+        <em><span data-notr={untranslated(x.author ?? "") || undefined}>{x.author}</span>
+          <span>{inst?.skills.length ?? x.skillCount} skill</span><span>{x.license}</span></em></div>
       {plusBtn(x)}
     </div>
     );

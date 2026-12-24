@@ -343,7 +343,7 @@ function Account() {
       {ia && (
         <div className="ins-auto">
           <span className="ins-auto-t"><I.Brain size={16} />{ia.auto ? (ia.lastAuto ? `Synchro updated this from your chats on ${fmtDate(ia.lastAuto)}` : "Synchro keeps this up to date from what it learns in your chats") : "Automatic updates from your chats are off"}</span>
-          <button role="switch" aria-checked={ia.auto} aria-label="Update automatically from my chats" className={`bg-sw ${ia.auto ? "on" : ""}`} onClick={() => void setAuto(!ia.auto)}><i /></button>
+          <button role="switch" aria-checked={ia.auto} aria-label="Update automatically from my chats" className={`toggle ${ia.auto ? "on" : ""}`} onClick={() => void setAuto(!ia.auto)} />
           {ia.history.length > 0 && <button className="btn sm" onClick={() => setHist(!hist)}><I.History size={14} />{hist ? "Hide history" : "History"}</button>}
         </div>
       )}

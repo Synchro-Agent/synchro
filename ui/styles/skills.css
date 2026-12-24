@@ -304,8 +304,11 @@ html body .scan-modal .btn.scan-danger{color:var(--ds-bad);background:transparen
 .sk-bad{color:#c6422f}
 .cz-body{min-width:0}
 .pl-scope button.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
-/* Ngắt dòng ở giữa các phần, dấu "·" ở cuối dòng chứ không trôi xuống đầu dòng sau. */
-.pl-dcard-t em>span{white-space:nowrap}
+/* Các phần ngăn bằng dấu "·" nằm trong khe trước mỗi phần: phần nào xuống dòng thì dấu của nó rơi ra ngoài mép và bị cắt,
+   nên không dòng nào mở đầu hay kết thúc bằng một dấu chấm lẻ. */
+.pl-dcard-t em{display:flex;flex-wrap:wrap;column-gap:14px;overflow:hidden}
+.pl-dcard-t em>span{position:relative;white-space:nowrap}
+.pl-dcard-t em>span+span::before{content:"·";position:absolute;left:-9px}
 .cd-cat>span{overflow:hidden;text-overflow:ellipsis}
 .cd-cat>svg{flex:none}
 .cd-tools .btn>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -348,6 +351,9 @@ html body div.menu.tpk-pop{position:fixed;z-index:calc(var(--z-overlay) + 20);wi
 .tk-prop-s{font-size:var(--fs-chat)}
 .tk-job .tk-acts .icon-btn{margin-left:auto}
 .tk-modal .modal-foot{flex-wrap:wrap}
+/* Điện thoại: ba nút không vừa một hàng; xếp dọc, nút chính ở trên, thay vì rớt lẻ một nút. */
+@media (max-width:520px){.tk-modal .modal-foot{flex-direction:column-reverse;align-items:stretch}
+  .tk-modal .modal-foot .btn{justify-content:center}}
 @media (max-width:640px){
   .tk-comp-bar .btn.dark{margin-left:auto}
   .tk-rerun.btn.sm>span:not(.art-spin){display:none}
