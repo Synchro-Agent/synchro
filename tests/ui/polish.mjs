@@ -14,7 +14,7 @@
 // Giao diện sáng chạy bằng tiếng Việt, tối bằng tiếng Anh (nhãn tiếng Anh thường dài hơn: hai ngôn ngữ đều được đo mà không gấp đôi thời gian).
 // Lỗi được phép bỏ qua chỉ khi nằm trong ALLOW kèm lý do viết rõ. Ảnh chụp từng trạng thái ở <tmp>/synchro-ui/polish/.
 import { settle, waitFor } from "../lib/wait.mjs";
-import { spawn } from "node:child_process";
+import { ownChrome } from "../lib/cdp.mjs";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
@@ -23,8 +23,6 @@ const B = process.env.BASE ?? "http://localhost:3200";
 const M = process.env.MOCK_PROVIDER ?? "http://127.0.0.1:4010";
 const OUT = process.env.POLISH_OUT ?? os.tmpdir() + "/synchro-ui/polish/";
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
-const PROF = os.tmpdir() + "/synchro-ui/chrome-prof-polish";
-const PORT = 9396;
 const argv = process.argv.slice(2);
 const THEMES = argv[0] && /^(light|dark)$/.test(argv[0]) ? [argv[0]] : ["light", "dark"];
 const SIZES = argv[1] && /^(desktop|tablet|mobile)$/.test(argv[1]) ? [argv[1]] : ["desktop", "tablet", "mobile"];
@@ -234,11 +232,8 @@ let states = 0;
 for (const theme of THEMES) for (const size of SIZES) {
   const tag = `${theme}-${size}`, mobile = size === "mobile", tablet = size === "tablet", en = LANG[theme] === "en";
   console.log(`\n━━ ${tag} (${en ? "tiếng Anh" : "tiếng Việt"})`);
-  rmSync(PROF, { recursive: true, force: true });
-  const chrome = spawn(process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
-  let ver; for (let i = 0; i < 60 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${PORT}/json/version`).then((r) => r.json()).catch(() => null); }
-  const ws = new WebSocket(ver.webSocketDebuggerUrl);
+  const chrome = await ownChrome("polish");
+  const ws = new WebSocket(chrome.url);
   await new Promise((r) => ws.addEventListener("open", r));
   let seq = 0, fakeProfile = false; const waits = new Map(), inflight = new Map(), errs = [];
   const send = (method, params = {}, sessionId) => new Promise((ok, no) => { const id = ++seq; const tm = setTimeout(() => { waits.delete(id); no(new Error("Chrome không trả lời: " + method)); }, 90_000); waits.set(id, [(v) => { clearTimeout(tm); ok(v); }, (e) => { clearTimeout(tm); no(e); }]); ws.send(JSON.stringify({ id, method, params, sessionId })); });
@@ -469,8 +464,7 @@ for (const theme of THEMES) for (const size of SIZES) {
   });
 
   ws.close();
-  await new Promise((ok) => { if (chrome.exitCode !== null) return ok(); chrome.once("exit", ok); chrome.kill(); setTimeout(() => { chrome.kill("SIGKILL"); ok(); }, 5000); });
-  for (let i = 0; i < 25 && (await fetch(`http://127.0.0.1:${PORT}/json/version`).then(() => true).catch(() => false)); i++) await sleep(200);
+  await chrome.quit();
 }
 
 // Cùng một lỗi ở nhiều cỡ / giao diện: gộp lại, ghi các nơi gặp.
