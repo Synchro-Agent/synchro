@@ -76,13 +76,15 @@ try {
       if (!j?.stats) return r;
       j.stats.failed = 2; j.stats.learnError = "Gói đã hết hạn mức";
       return new Response(JSON.stringify(j), { status: r.status, headers: { "content-type": "application/json" } }); }; })()` });
-  for (const w of [390, 430, 768, 900, 1100, 1440]) {
+  for (const w of [390, 430, 768, 862, 900, 1100, 1440]) {
     await t.size(w, 844, w < 500);
     await go("/#v=brain");
     await must(`!!document.querySelector(".bw-failed")`, 60000, "lời báo");
     await sleep(700);
     const r = await t.ev(OVERLAP(".bw-top button, .bw-top .bw-find, .bw-top .bw-failed, .bw-top .bw-status, .bw-brand"));
     ok(r.n > 5 && !r.out.length, `${w}px: thanh trên không đè nhau`, r);
+    const g = await t.ev(OVERLAP(".bw-graph .bn-zoom button, .bw-count"));
+    ok(g.n > 2 && !g.out.length, `${w}px: ô số liệu không đè nút phóng`, g);
     ok(await t.ev(`/2/.test(document.querySelector(".bw-failed").dataset.tip)`), `${w}px: gợi ý nói đủ số đoạn chat`);
     await t.shot(`bo-nao-${w}`);
   }
