@@ -188,7 +188,10 @@ export function useShortcuts(o: {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       // Trình duyệt tự điền ô nhập có khi phát keydown không kèm tên phím: không phải phím người dùng bấm.
-      if (!e.key || document.querySelector(".app[inert]")) return;
+      if (!e.key) return;
+      // Hộp thoại gắn vào <body> khóa cả trang bên dưới: phím tắt của trang nghỉ, riêng Esc vẫn đóng hộp trên cùng.
+      const locked = !!document.querySelector(".app[inert]");
+      if (locked && e.key !== "Escape") return;
       const x = live.current;
       const mod = e.metaKey || e.ctrlKey;
       const k = e.key.toLowerCase();
@@ -204,7 +207,7 @@ export function useShortcuts(o: {
         const ov = [...document.querySelectorAll(".overlay")].filter((o) => !o.closest(".closing"));
         const z = (o: Element) => Number(getComputedStyle(o).zIndex) || 0;
         if (ov.length) ov.reduce((a, o) => (z(o) >= z(a) ? o : a)).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-        if (ov.length > 1) return;
+        if (ov.length > 1 || locked) return;
         // Màn hẹp (≤ 860px): bảng đoạn chat nổi / ngăn kéo điện thoại nằm trên lớp phủ tối như một hộp thoại, Esc đóng nó khi không còn lớp nào
         // trên nó (menu đã tự đóng ở a11y.ts, hộp thoại ở trên). Đang gõ trong bảng (đổi tên, tìm) thì Esc là của ô đó. Tiêu điểm về nút đã mở bảng.
         const tgt = e.target as HTMLElement | null;

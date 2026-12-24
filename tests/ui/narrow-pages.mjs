@@ -65,6 +65,8 @@ try {
     ok(r.reach && r.above, `${w}×${h}: cuộn tới được skill cuối, không bị hàng nút che`, r);
     ok(r.box[0] >= 0 && r.box[1] <= h, `${w}×${h}: hộp nằm trọn trong màn`, r);
     await t.shot(`thu-vien-${w}`);
+    await t.key("Escape", "Escape", 27);
+    ok(await t.until(`!document.querySelector(".pl-modal")`, 3000), `${w}×${h}: Esc đóng hộp`);
   }
 
   console.log("2. Bộ não có đoạn chat chưa học được");
