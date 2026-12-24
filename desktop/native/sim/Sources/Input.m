@@ -384,7 +384,7 @@ static NSArray *copyItems(NSPasteboard *b) {
     return YES;
   }
   double from = nowMs();
-  for (; nowMs() < from + 6000 && run == _run; usleep(8000)) {
+  for (; nowMs() < from + 12000 && run == _run; usleep(8000)) {
     id now = self.typed();
     if (![now isKindOfClass:NSString.class]) continue;
     BOOL in = [now localizedStandardContainsString:s];

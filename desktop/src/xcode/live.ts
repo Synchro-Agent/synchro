@@ -59,6 +59,8 @@ const IDLE_MS = 3 * 60_000;
 const OP_MS = 20_000;
 // Chữ gõ từng phím: máy đang bận thì mỗi ký tự có khi mất hơn chục mili giây.
 const CHAR_MS = 15;
+// Dán chữ chờ được app đang bận: 5 giây đọc ô, 8 giây đặt bảng nhớ tạm, 12 giây cho chữ vào.
+const PASTE_MS = 10_000;
 // Helper không chịu thoát khi được bảo thì giết, để app đóng xong là không còn tiến trình nào.
 const EXIT_MS = 1000;
 // Khung xem chậm hơn khung khác chừng này gói thì tạm thôi nhận, chờ tới khung trọn vẹn sau.
@@ -236,7 +238,7 @@ class Helper {
     if (this.child?.stdin?.writable) this.child.stdin.write(`${JSON.stringify(op)}\n`);
   }
   async ask(op: Reply, limit?: number): Promise<Reply | Buffer> {
-    const ms = limit ?? (this.d.opMs ?? OP_MS) + (typeof op.text === "string" ? op.text.length * CHAR_MS : 0);
+    const ms = limit ?? (this.d.opMs ?? OP_MS) + (typeof op.text === "string" ? PASTE_MS + op.text.length * CHAR_MS : 0);
     await this.open();
     const id = ++this.seq;
     return new Promise((ok, fail) => {
