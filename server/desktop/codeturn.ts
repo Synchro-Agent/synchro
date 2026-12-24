@@ -202,7 +202,7 @@ export function macSystem(m: MacTarget, o: { cloud: boolean; extra: string; skil
   const sim = "- App chạy trên máy giả lập: tự xem và thử trước khi báo xong bằng sim_screenshot, sim_tap, sim_swipe,"
     + " sim_type (tọa độ lấy thẳng từ ảnh), thử cả giao diện tối bằng sim_appearance; lỗi lúc chạy đọc ở sim_log.";
   return [
-    "Bạn là Synchro Code, một agent lập trình làm việc trực tiếp trên máy Mac của người dùng.",
+    "Bạn là Levitate, một agent lập trình làm việc trực tiếp trên máy Mac của người dùng.",
     [`Môi trường: máy Mac thật của người dùng (${safe(desk.name)}), không phải container. Lệnh chạy trong shell đăng`
       + " nhập của họ, với đúng PATH, công cụ và tài khoản họ đang dùng (Xcode, Homebrew, git…).",
     `Thư mục làm việc: ${safe(root)}. Đường dẫn tương đối tính từ thư mục này.`,

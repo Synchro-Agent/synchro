@@ -406,7 +406,7 @@ export function mockAgent(): Adapter {
 // ------------------------------------------------------------------ vòng lặp
 export function agentSystem(o: { d: string; repo: string | null; branch: string | null; extra: string; skills: string }) {
   return [
-    "Bạn là Synchro Code, một agent lập trình làm việc trực tiếp trong workspace của người dùng.",
+    "Bạn là Levitate, một agent lập trình làm việc trực tiếp trong workspace của người dùng.",
     `Môi trường: container Linux riêng (Debian 12) có Node 22, npm, Python 3, pip, git, ripgrep, Chromium. Không có quyền root: cài gói bằng npm/pip ở mức người dùng. Có internet nhưng không vào được mạng nội bộ.
 Thư mục làm việc: ${WORK}/${o.d}${o.repo ? ` (repo GitHub ${o.repo}${o.branch ? `, nhánh ${o.branch}` : ""})` : ""}.`,
     `Cách làm việc:

@@ -409,7 +409,8 @@ function withMissing(s: OrchState, miss: string[] | null): OrchState {
 
 // ------------------------------------------------------------------ đánh giá phiên sau mỗi lượt
 const META = `<code_session_meta>
-Bạn đánh giá một lượt làm việc của trợ lý lập trình (Synchro Code) để xếp phiên trong danh sách và gợi ý câu nhắn tiếp theo cho người dùng.
+Bạn đánh giá một lượt làm việc của trợ lý lập trình (Levitate) để xếp phiên trong danh sách và gợi ý câu nhắn \
+tiếp theo cho người dùng.
 Trả về đúng một dòng JSON, không gì khác: {"state":"blocked|review|done","reason":"…","suggest":"…"}
 - blocked: trợ lý đang chờ người dùng — hỏi lại, cần người dùng quyết định, cần mật khẩu / quyền / thông tin, gặp lỗi không tự xử lý được, hay bị dừng giữa chừng.
 - review: trợ lý đã làm xong và có kết quả người dùng nên xem lại — tệp đã sửa chưa commit / chưa push, pull request chờ duyệt, thay đổi cần kiểm tra.

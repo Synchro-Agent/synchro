@@ -80,7 +80,11 @@ const CAPS: [number, number, [string, string], boolean?][] = [
     "Chạy cả khi bạn ngủ: giao cho Autopilot một lần, Synchro chạy theo lịch trên máy chủ của nó, kể cả khi bạn gập máy.",
     "Runs while you sleep. Give Autopilot a job once. Synchro runs it on schedule on its own server, even with your laptop closed.",
   ]],
-  [23.6, 25.8, ["Synchro Code: không gian làm việc thật với terminal, trình duyệt, git và pull request.", "Synchro Code. A real workspace: terminal, browser, git and pull requests."]],
+  // Dòng tiếng Anh giữ đúng chữ trong phim: phim dựng lúc không gian này còn mang tên cũ.
+  [23.6, 25.8, [
+    "Levitate: không gian làm việc thật với terminal, trình duyệt, git và pull request.",
+    "Synchro Code. A real workspace: terminal, browser, git and pull requests.",
+  ]],
   [26.0, 28.2, ["Skills & Connectors: kết nối ứng dụng của bạn, Synchro tự chọn skill hợp với việc.", "Skills & Connectors. Plug in your apps. Synchro picks the right skill for the job."]],
   [28.4, 30.9, ["Speech: giọng đọc, đổi giọng và trợ lý giọng nói, chạy bằng ElevenLabs.", "Speech. Voices, voice changer and voice agents, powered by ElevenLabs."]],
   [31.6, 33.0, ["Bộ não: một trí nhớ dùng chung cho mọi model bạn kết nối.", "The Brain. One memory, shared by every model you connect."]],

@@ -28,7 +28,7 @@ export const RULES_SYS = [
 ].join("\n");
 export const STRICT_SYS = "CHỈ trả về code block, không giải thích, không lời dẫn.";
 export const SECRET_NOTE = "Các giá trị dạng <REDACTED_KEY_N> là bí mật đã được che; giữ nguyên, không đoán giá trị.";
-const NO_WS = "Bạn là Synchro Code, trợ lý lập trình. Lượt này không có workspace: bạn không đọc hay sửa được tệp nào "
+const NO_WS = "Bạn là Levitate, trợ lý lập trình. Lượt này không có workspace: bạn không đọc hay sửa được tệp nào "
   + "của người dùng, đừng nói như đã làm.";
 
 /** Luật dự án đang áp dụng (bộ có sẵn, luật tự viết, hay không có luật). */

@@ -868,7 +868,7 @@ const DECK = process.env.MOCK_DECK_FILE ? process.getBuiltinModule("fs").readFil
   .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2vw}.card{background:#1e293b;border-radius:1.4vw;padding:2.2vw}.card b{display:block;font-size:2.2vw;margin-bottom:.6vw}.card p{font-size:1.5vw;margin:0}
 </style></head><body>
 <section class="slide"><p class="k">Báo cáo quý III</p><h1>Synchro tăng trưởng<br>nhờ AI có kỷ luật</h1><p>Ba con số, một câu chuyện, một quyết định.</p></section>
-<section class="slide"><h2>Người dùng hoạt động</h2><div class="big">+38%</div><p>so với quý trước, chủ yếu từ Artifacts và Synchro Code.</p></section>
+<section class="slide"><h2>Người dùng hoạt động</h2><div class="big">+38%</div><p>so với quý trước, chủ yếu từ Artifacts và Levitate.</p></section>
 <section class="slide"><h2>Ba động lực</h2><div class="grid"><div class="card"><b>Artifacts</b><p>Ứng dụng chạy ngay trong chat.</p></div><div class="card"><b>Plugins</b><p>Thư viện skill cài một lần.</p></div><div class="card"><b>Mức dùng</b><p>Chi phí API minh bạch.</p></div></div></section>
 <section class="slide"><h2>Đề xuất</h2><ul><li>Mở Plugins cho mọi nhóm</li><li>Đặt hạn mức theo phòng ban</li><li>Đo hiệu quả theo tuần</li></ul></section>
 </body></html>`;
