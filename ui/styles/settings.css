@@ -109,8 +109,12 @@
    dòng cao 18px nên bo 9px vẫn là viên thuốc; thẻ nhiều dòng thì góc không ăn vào chữ. */
 .adm-log>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
 .adm-log .adm-chip{box-sizing:border-box;max-width:calc(100% - 4px);border-radius:9px;white-space:normal}
-@media (max-width:640px){.adm-log{grid-template-columns:minmax(0,1fr) auto}}
-@media (max-width:640px){.adm-log .tm{grid-column:1/-1}}
+/* Khung hẹp (điện thoại, cửa sổ nhỏ): ngày giờ một dòng; địa chỉ IPv4 nằm cạnh chữ, IPv6 dài thì xuống dòng riêng thay vì
+   ép chữ còn một ký tự mỗi dòng. */
+@media (max-width:860px){.adm-log{display:flex;flex-wrap:wrap;gap:0 12px}
+.adm-log .tm{flex-basis:100%}
+.adm-log>span:nth-child(2){flex:1 1 45%}
+.adm-log .ip{max-width:100%;overflow-wrap:anywhere}}
 .adm-privacy{display:flex;gap:8px;align-items:flex-start;margin:-4px 0 12px;line-height:1.5}
 .adm-card{border:.5px solid var(--border);border-radius:var(--r-card);background:var(--card);padding:14px 16px}
 .adm-card-in{margin-top:12px}

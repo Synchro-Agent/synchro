@@ -83,6 +83,10 @@ async function settings() {
   };
   await open(["Quản trị viên", "Admin"]);
   await need(`!!document.querySelector(".bot-card")`, "thẻ chống bot");
+  // Danh sách chia trang 10 người: tìm đúng tài khoản đang dùng để thấy nhãn của nó, không trông vào trang đầu.
+  await click(`document.querySelector(".adm-bar .s-search input")`, "ô tìm người dùng");
+  await t.type("admin@synchro.test");
+  await need(`!!document.querySelector(".new-tag")`, "nhãn tài khoản đang dùng", 10000);
   await ev(`document.querySelector(".bot-card").scrollIntoView({ block: "start" }); 1`); await sleep(400);
   await t.shot("bot-card");
   const bot = await ev(`(() => { const c = document.querySelector(".bot-card"), d = c.querySelector(":scope>p.d");
@@ -93,6 +97,7 @@ async function settings() {
   ok(bot.gap >= 12, "thẻ chống bot không dính hàng bên dưới", bot);
   ok(bot.size === "12px", "mô tả trong thẻ là chữ nhỏ", bot);
   ok(bot.tag.length > 0 && bot.tag.every((x) => x <= 12), "nhãn mục hiện tại màu trung tính", bot);
+  await auditLog();
   for (const names of [["Tài khoản", "Account"], ["Bộ não", "Brain"]]) {
     await open(names);
     await t.shot("switch-" + names[1]);
@@ -100,6 +105,32 @@ async function settings() {
       .map((e) => { const b = e.getBoundingClientRect(); return Math.round(b.width) + "x" + Math.round(b.height); })`);
     ok(sw.length > 0 && sw.every((x) => x === "38x22"), `${names[0]}: mọi công tắc cùng một cỡ`, sw);
   }
+}
+
+// Nhật ký hoạt động: địa chỉ IPv6 đủ 39 ký tự không được ép cột chữ còn một chữ mỗi dòng, IPv4 vẫn nằm cùng hàng. Bản
+// giả lập chỉ có địa chỉ của chính máy này nên thay địa chỉ ngay trong hai hàng đầu đang hiện.
+async function auditLog() {
+  for (const w of [360, 390, 430, 540, 640, 700, 768, 1280]) {
+    await t.size(w, 844, w < 700); await sleep(500);
+    const r = await ev(`(async () => {
+      const rows = [...document.querySelectorAll(".adm-log")].filter((e) => e.querySelector(".ip")).slice(0, 2);
+      if (rows.length < 2) return null;
+      ["2001:0db8:85a3:0000:0000:8a2e:0370:7334", "203.113.174.255"].forEach((ip, i) => {
+        rows[i].querySelector(".ip").textContent = ip;
+        rows[i].children[1].innerHTML = '<span class="bad">Đăng nhập thất bại</span> '
+          + '<span class="adm-chip">google: access_denied</span><br><span class="muted">nguyen.van.an@synchro.test</span>';
+      });
+      rows[0].scrollIntoView({ block: "center" }); await new Promise((y) => setTimeout(y, 150));
+      return rows.map((e) => { const b = e.getBoundingClientRect(), [, text, ip] = [...e.children];
+        const t = text.getBoundingClientRect(), p = ip.getBoundingClientRect(), g = document.createRange();
+        g.selectNodeContents(ip); const lines = new Set([...g.getClientRects()].map((x) => Math.round(x.top)));
+        return { h: Math.round(b.height), row: Math.round(b.width), text: Math.round(t.width),
+          out: Math.round(p.right - b.right), beside: p.top < t.bottom, lines: lines.size }; }); })()`);
+    await t.shot("audit-log-" + w);
+    ok(r && r[0].text >= 140 && r[0].h <= 130 && r[0].out <= 0, `${w}px: hàng nhật ký có địa chỉ IPv6 đọc được`, r);
+    ok(r && r[1].beside && r[1].lines === 1 && r[1].out <= 0, `${w}px: địa chỉ IPv4 cùng hàng với chữ`, r);
+  }
+  await t.size(1280, 900);
 }
 
 async function tips() {
