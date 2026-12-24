@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { openChrome, sleep } from "../lib/cdp.mjs";
+import { openChrome, sleep, waitFor } from "../lib/cdp.mjs";
 import { bundleUi } from "../lib/uibundle.mjs";
 
 let pass = 0, fail = 0;
@@ -108,6 +108,8 @@ try {
   await t.ev(`document.querySelectorAll(".md-tbl-bar button")[1].click()`);
   const csv = await t.ev(`window.__csv.text()`);
   ok(!/[\u00a0\u202f]/.test(csv) && csv.includes("650.000 đ,12 km,30 %"), "bản CSV giữ nguyên chữ", csv);
+  ok(await waitFor(() => fs.readdirSync(t.downloads).some((f) => f.endsWith(".csv")), 10000),
+    "tệp CSV vào hồ sơ thử, không vào Downloads", fs.readdirSync(t.downloads));
 
   console.log("Cài đặt đọc sớm");
   ok((await t.ev(`window.early`)) === true, "đọc trước khi có khai báo: trả mặc định của nơi đọc");

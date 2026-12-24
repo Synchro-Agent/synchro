@@ -74,6 +74,10 @@ export async function openChrome({ base, port = 9360, name = "r9", shots, args =
     for (const f of hooks.get(m.method) ?? []) f(m.params);
   });
   const send = (method, params = {}, sessionId) => new Promise((y, n) => { const id = ++seq; waits.set(id, [y, n]); ws.send(JSON.stringify({ id, method, params, sessionId })); });
+  // Nút tải trong trang lưu tệp thật: để vào hồ sơ thử, không bao giờ vào Downloads của người chạy bài thử.
+  const downloads = `${PROF}/downloads`;
+  mkdirSync(downloads, { recursive: true });
+  await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
   const { targetId } = await send("Target.createTarget", { url: "about:blank" });
   const { sessionId: S } = await send("Target.attachToTarget", { targetId, flatten: true });
   const P = (m, p) => send(m, p, S);
@@ -94,5 +98,5 @@ export async function openChrome({ base, port = 9360, name = "r9", shots, args =
   const close = () => { try { ws.close(); } catch {} chrome.kill(); };
   // Sự kiện CDP của tab (Fetch.requestPaused…): on("Fetch.requestPaused", (p) => …).
   const on = (method, f) => { if (!hooks.has(method)) hooks.set(method, []); hooks.get(method).push(f); };
-  return { P, ev, until, size, theme, shot, click, hover, key, type, close, on, reqs, logs };
+  return { P, ev, until, size, theme, shot, click, hover, key, type, close, on, reqs, logs, downloads };
 }
