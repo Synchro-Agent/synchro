@@ -90,6 +90,35 @@ test("chương trình in chuỗi OSC 633 giả (sai nonce) không đánh lừa �
   });
 });
 
+test("Dừng ngay lúc lệnh vừa gửi: lệnh kết thúc ngay, không nằm lại ở dấu nhắc, tab dùng tiếp được", async () => {
+  // Dòng dài: shell đọc từng phần, nên Ctrl-C có lúc xóa mất đúng phím Enter còn đang chờ đọc.
+  const long = `/bin/sleep 20 # ${"a".repeat(300)}`;
+  for (const shell of ["/bin/zsh", "/bin/bash"]) {
+    await withTab(shell, async (c, tab, data) => {
+      for (let ms = 0; ms < 30; ms++) {
+        // Lệnh trước vừa xong thì shell còn đang dựng dấu nhắc.
+        await c.exec(tab, "true", 10_000);
+        const run = c.exec(tab, ms % 3 ? long : "sleep 20", 60_000);
+        await new Promise((ok) => setTimeout(ok, ms % 15));
+        await c.call({ op: "cancel", tab });
+        const late = new Promise<null>((ok) => setTimeout(() => ok(null), 3000).unref());
+        const r = await Promise.race([run, late]);
+        if (!r && shell === "/bin/bash") {
+          // bash 3.2 của macOS có lúc kẹt khi Ctrl-C rơi vào bẫy DEBUG: bước dừng mạnh hơn phải gỡ được.
+          await c.call({ op: "kill", tab });
+          assert.ok((await run).done);
+          return;
+        }
+        // zsh bị ngắt đúng lúc sắp chạy lệnh thì báo mã 0, nên chỉ đòi lệnh đã kết thúc.
+        assert.ok(r?.done, `${shell} ${ms}: ${JSON.stringify(data().slice(-900))}`);
+        assert.ok(await c.call<boolean>({ op: "ready", tab, ms: 5000 }), `${shell} ${ms}: về dấu nhắc`);
+      }
+      const next = await c.exec(tab, "echo xong", 10_000);
+      assert.ok(next.done && next.code === 0 && next.output.includes("xong"));
+    });
+  }
+});
+
 test("người dùng đang gõ dở thì tab không nhận lệnh của model", async () => {
   await withTab("/bin/zsh", async (c, tab) => {
     await c.call({ op: "input", tab, data: "ech" });
