@@ -226,7 +226,10 @@ async function states(snap, { narrow, desk }) {
   await snap("xem đính kèm"); await esc();
   await click(tid("toggle-overview-panel"), "tổng quan"); await until(`!!${tid("overview-panel")}`, 45000, "tổng quan");
   await sleep(1500); await snap("tổng quan"); await click(tid("toggle-overview-panel"), "đóng tổng quan");
-  await click(`document.querySelector('.cs-turn [data-cb] button[title="Chạy thử"]')`, "chạy thử");
+  // Linh vật của Prism đứng trên mép ô soạn và nhận bấm: đưa nút ra giữa màn trước khi bấm.
+  const run = `document.querySelector('.cs-turn [data-cb] button[title="Chạy thử"]')`;
+  await ev(`${run}.scrollIntoView({ block: "center" })`); await sleep(500);
+  await click(run, "chạy thử");
   await until(`!!${tid("cs-art-code")}`, 45000, "khung chạy thử"); await sleep(800); await snap("khung chạy thử");
   await click(tid("cs-art-code"), "thẻ mã"); await sleep(2500); await snap("khung soạn mã");
   await closePane();

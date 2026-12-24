@@ -162,6 +162,8 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
 .cs-turn .markdown-alert>p{margin:0}
 .cs-turn .markdown-alert>.markdown-alert-title{margin-bottom:4px;font-size:.92em;letter-spacing:.01em}
 .cs-scroll{flex:1;min-height:0;overflow-y:auto;padding-left:16px}
+/* Linh vật của Prism đứng trên mép ô soạn: cuối hội thoại chừa chỗ, không thì chúng che nút của câu trả lời cuối. */
+.cs-conv:has(.ag-cs-dual-stage)>.cs-scroll::after{content:"";display:block;height:36px}
 .cs-col{max-width:768px;margin:0 auto;padding:8px 20px 32px;display:flex;flex-direction:column;gap:14px}
 .cs-turn{display:flex;flex-direction:column;gap:14px}
 /* Khoảng thở quanh câu hỏi và câu trả lời như chủ nhà gốc (pt-6, pt-2, px-2, px-1). */

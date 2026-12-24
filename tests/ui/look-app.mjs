@@ -224,6 +224,20 @@ async function levitate() {
   ok(fonts.length > 0 && fonts.every((h) => used.some((f) => h.includes(f.replace(/ /g, "")))),
     "chỉ tải trước phông trang này dùng",
     [fonts, [...new Set(used)]]);
+  // Linh vật đứng trên mép ô soạn: cuộn tới cuối thì hàng nút của câu trả lời cuối vẫn bấm được.
+  for (const w of [1440, 390]) {
+    await open(w);
+    await need(`!!document.querySelector(".ag-cs-dual-stage .ag-v2-mascot-actor")`, "linh vật", 30000);
+    await ev(`(() => { const s = document.querySelector(".cs-scroll"); s.scrollTo(0, s.scrollHeight); })()`);
+      await sleep(1500);
+    await t.shot(`code-${w}-cuoi`);
+    const hid = await ev(`(() => { const last = [...document.querySelectorAll(".cs-turn")].at(-1), out = [];
+      const top = Math.min(...[...document.querySelectorAll(".ag-v2-mascot-actor")].map((e) => e.getBoundingClientRect().top));
+      for (const b of last.querySelectorAll("button")) { const r = b.getBoundingClientRect();
+        if (r.width && r.bottom > top) out.push([b.title || b.textContent, Math.round(r.bottom - top)]); }
+      return out; })()`);
+    ok(!hid.length, `${w}px: linh vật không che nút của câu trả lời cuối`, hid);
+  }
   // Khung bên mở ở màn 1024: ô soạn hẹp, Prism thu nút model còn biểu tượng.
   await t.theme("light"); await open(1024);
   await click(`document.querySelector('[data-testid="cs-pane-files"]')`, "khung Tệp"); await sleep(2500);
