@@ -5,6 +5,7 @@
 import "server-only";
 import { stmt } from "../db/db";
 import { db } from "../authstore";
+import { AGY_GROUPS } from "../../shared/usagenext";
 import { loginTime } from "./cli_auth";
 import type { Cli } from "./cli_runtime";
 import type { RateWindow } from "./engine";
@@ -51,17 +52,47 @@ export function readLimits(cli: Cli, uid: string): PlanLimits | undefined {
   return { at: r.at, plan: r.plan ?? undefined, step: (r.step as PlanStep | null) ?? undefined, windows };
 }
 
+/** Nhóm model Claude / GPT của gói Google: hạn mức riêng với nhóm Gemini. */
+export const OTHER_GROUP = "group:other";
+export const isGeminiId = (id: string) => /^gemini-/i.test(id);
+// Claude: chỉ phiên 5 giờ và tuần chung mới là hạn mức của cả gói. seven_day_opus, seven_day_sonnet… là của riêng một
+// dòng model: hết tuần của Opus từng làm cả gói biến mất khỏi chế độ Tự động 3 ngày trong khi Sonnet, Haiku vẫn còn.
+// Cửa sổ khác (usage credits, "model limit") không nói rõ model nào: không chặn gói, chỉ chặn đúng model vừa bị hãng
+// từ chối (noteQuota).
+export const CLAUDE_PLAN_WINDOW = /^(five_hour|seven_day)$/;
+/** Cửa sổ tính cho cả gói, hết là gói dừng; còn lại là của riêng một nhóm model (agy: nhóm Gemini mới chặn gói). */
+export function wholePlan(cli: Cli, w: RateWindow & { group?: string }): boolean {
+  if (cli === "claude") return CLAUDE_PLAN_WINDOW.test(w.window);
+  return !w.group || (cli === "agy" && w.group === AGY_GROUPS.gemini);
+}
+const spent = (w: StoredWindow) => w.status === "rejected" || (w.usedPct ?? 0) >= 100;
+/** Các phạm vi mà bảng đầy đủ của hãng nói là còn hạn mức. */
+function roomIn(cli: Cli, windows: StoredWindow[]): string[] {
+  const free = (ws: StoredWindow[]) => ws.length > 0 && !ws.some(spent);
+  return [...(free(windows.filter((w) => wholePlan(cli, w))) ? [""] : []),
+    ...(cli === "agy" && free(windows.filter((w) => w.group === AGY_GROUPS.other)) ? [OTHER_GROUP] : [])];
+}
+
+/** login: loginTime lúc bắt đầu lượt hay lần đọc. Đã đăng xuất hay đăng nhập lại từ đó thì số là của phiên cũ. */
+export const sameLogin = (cli: Cli, uid: string, login?: number) =>
+  login === undefined || loginTime(cli, uid) === login;
+
 /**
  * Ghi số hãng vừa trả. full: hãng trả cả bảng, cửa sổ không còn trong bảng (đổi gói, model đã gỡ) thì bỏ. Không có cửa
- * sổ nào thì giữ số cũ. at: lúc đọc được; tiến trình kia đã ghi số mới hơn thì số này bỏ. step: null là hết việc chờ.
+ * sổ nào thì giữ số cũ, trừ khi hãng trả lời rằng gói không báo hạn mức (full, step "none"): số cũ không còn đúng.
+ * at: lúc đọc được; tiến trình kia đã ghi số mới hơn thì số này bỏ. step: null là hết việc chờ.
+ * from: lúc bắt đầu hỏi hãng (bỏ trống: at). Bảng hỏi sau lần bị từ chối mà còn hạn mức thì lần từ chối đó hết hiệu lực:
+ * người dùng nâng gói hay được đặt lại sớm không phải chờ tới mốc cũ. login: xem sameLogin.
  */
 export function saveLimits(
   cli: Cli, uid: string, windows: StoredWindow[],
-  o: { plan?: string; step?: PlanStep | null; full?: boolean; at?: number } = {},
+  o: { plan?: string; step?: PlanStep | null; full?: boolean; at?: number; from?: number; login?: number } = {},
 ) {
-  const d = store(), at = o.at ?? Date.now();
+  const d = store(), now = Date.now(), at = o.at ?? now;
   d.transaction(() => {
-    const old = readLimits(cli, uid), late = (old?.at ?? 0) > at, fresh = windows.length > 0 && !late;
+    if (!sameLogin(cli, uid, o.login)) return;
+    const old = readLimits(cli, uid), late = (old?.at ?? 0) > at;
+    const fresh = !late && (windows.length > 0 || (!!o.full && o.step === "none"));
     const merged = new Map((o.full && fresh ? [] : old?.windows ?? []).map((w) => [w.window, w]));
     if (fresh) for (const w of windows) merged.set(w.window, slim(w));
     const step = late || o.step === undefined ? old?.step : o.step;
@@ -69,12 +100,14 @@ export function saveLimits(
       ON CONFLICT(user_id, cli) DO UPDATE SET at = excluded.at, plan = excluded.plan, step = excluded.step,
       windows = excluded.windows, updated_at = excluded.updated_at`)
       .run(uid, cli, fresh ? at : old?.at ?? null, o.plan ?? old?.plan ?? null, step ?? null,
-        JSON.stringify([...merged.values()]), Date.now());
+        JSON.stringify([...merged.values()]), now);
+    if (o.full && fresh) for (const scope of roomIn(cli, windows)) {
+      d.prepare("DELETE FROM plan_blocks WHERE user_id = ? AND cli = ? AND scope = ? AND at <= ?")
+        .run(uid, cli, scope, o.from ?? at);
+    }
   }).immediate();
 }
 
-/** Nhóm model Claude / GPT của gói Google: hạn mức riêng với nhóm Gemini. */
-export const OTHER_GROUP = "group:other";
 /** Hãng đã từ chối phạm vi này tới lúc nào ("" là cả gói), 0 khi không bị chặn. */
 export function readBlock(cli: Cli, uid: string, scope = ""): number {
   store();
@@ -83,14 +116,19 @@ export function readBlock(cli: Cli, uid: string, scope = ""): number {
     .get(uid, cli, scope, Date.now(), since(cli, uid)) as { until: number } | undefined;
   return r?.until ?? 0;
 }
-export function saveBlock(cli: Cli, uid: string, scope: string, until: number) {
-  store().prepare(`INSERT INTO plan_blocks (user_id, cli, scope, until, at) VALUES (?, ?, ?, ?, ?)
+export function saveBlock(cli: Cli, uid: string, scope: string, until: number, login?: number) {
+  const d = store(), now = Date.now();
+  if (!sameLogin(cli, uid, login)) return;
+  d.prepare(`INSERT INTO plan_blocks (user_id, cli, scope, until, at) VALUES (?, ?, ?, ?, ?)
     ON CONFLICT(user_id, cli, scope) DO UPDATE SET until = excluded.until, at = excluded.at
-    WHERE excluded.at >= plan_blocks.at`).run(uid, cli, scope, Math.round(until), Date.now());
+    WHERE excluded.at >= plan_blocks.at`).run(uid, cli, scope, Math.round(until), now);
 }
-/** Lượt chạy được: gói và model đó không còn bị chặn. */
-export function clearBlocks(cli: Cli, uid: string, id: string) {
-  store().prepare("DELETE FROM plan_blocks WHERE user_id = ? AND cli = ? AND scope IN ('', ?)").run(uid, cli, id);
+/** Lượt chạy được: gói, model đó và nhóm của nó (gói Google) không còn bị chặn. */
+export function clearBlocks(cli: Cli, uid: string, id: string, login?: number) {
+  const d = store();
+  if (!sameLogin(cli, uid, login)) return;
+  const group = cli === "agy" && !isGeminiId(id) ? OTHER_GROUP : "";
+  d.prepare("DELETE FROM plan_blocks WHERE user_id = ? AND cli = ? AND scope IN ('', ?, ?)").run(uid, cli, id, group);
 }
 /** Đăng xuất gói: quên mọi số của gói đó. */
 export function forgetLimits(cli: Cli, uid: string) {

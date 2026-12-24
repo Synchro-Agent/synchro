@@ -23,7 +23,8 @@ import {
 } from "./cli_auth";
 import { agyUsage } from "./agyusage";
 import {
-  clearBlocks, forgetLimits, OTHER_GROUP, readBlock, readLimits, saveBlock, saveLimits, type PlanStep as WaitStep,
+  CLAUDE_PLAN_WINDOW, clearBlocks, forgetLimits, isGeminiId, OTHER_GROUP, readBlock, readLimits, sameLogin, saveBlock,
+  saveLimits, wholePlan, type PlanStep as WaitStep,
 } from "./planstore";
 import { prettyGrok } from "../providers";
 import {
@@ -151,7 +152,7 @@ export function agyModels(lines: string[]): PlanModel[] {
   return [...list.filter((x) => isGeminiId(x.id)), ...list.filter((x) => !isGeminiId(x.id))];
 }
 /** Model Gemini của gói Google (khác nhóm Claude / GPT mà Antigravity cung cấp kèm, có hạn mức riêng). */
-export const isGeminiId = (id: string) => /^gemini-/i.test(id);
+export { isGeminiId };
 
 async function detectModels(cli: Cli, scope: string, agyLines?: string[]): Promise<PlanModel[]> {
   if (cli === "agy") {
@@ -485,29 +486,20 @@ export function codexWindows(r: Json | null): { windows: (RateWindow & { group?:
 function readAgy(uid: string): Promise<void> {
   const busy = g.agyBusy.get(uid);
   if (busy) return busy;
-  const login = loginTime("agy", uid);
+  const login = loginTime("agy", uid), from = Date.now();
   const run = agyUsage(uid).then((r) => {
-    if (loginTime("agy", uid) !== login) return;
-    saveLimits("agy", uid, r.windows, { step: r.step, full: true, at: r.at });
+    saveLimits("agy", uid, r.windows, { step: r.step, full: true, at: r.at, from, login });
   }).catch((e) => console.warn("[agy-usage] lỗi khi đọc hạn mức:", (e as Error).message)).finally(() => {
-    g.asked.set(`agy:${uid}`, Date.now());
+    // Tài khoản vừa đăng nhập chưa được đọc lần nào: đừng ghi là đã hỏi.
+    if (sameLogin("agy", uid, login)) g.asked.set(`agy:${uid}`, Date.now());
     g.agyBusy.delete(uid);
   });
   g.agyBusy.set(uid, run);
   return run;
 }
 
-// Claude: chỉ phiên 5 giờ và tuần chung mới là hạn mức của cả gói. seven_day_opus, seven_day_sonnet… là của riêng một dòng model: hết tuần của
-// Opus từng làm cả gói biến mất khỏi chế độ Tự động 3 ngày trong khi Sonnet, Haiku vẫn còn. Cửa sổ khác (usage credits, "model limit") không
-// nói rõ model nào: không chặn gói, chỉ chặn đúng model vừa bị hãng từ chối (xem subTurn).
-const CLAUDE_PLAN_WINDOW = /^(five_hour|seven_day)$/;
 const CLAUDE_MODEL_WINDOW = /^(?:five_hour|seven_day)_(opus|sonnet|haiku|fable)$/;
 const exhausted = (w: RateWindow, now: number) => (w.status === "rejected" || (w.usedPct ?? 0) >= 100) && !!w.resetsAt && w.resetsAt > now;
-/** Cửa sổ tính cho cả gói, hết là gói dừng; còn lại là của riêng một nhóm model (agy: nhóm Gemini mới chặn gói). */
-function wholePlan(cli: Cli, w: RateWindow & { group?: string }): boolean {
-  if (cli === "claude") return CLAUDE_PLAN_WINDOW.test(w.window);
-  return !w.group || (cli === "agy" && w.group === AGY_GROUPS.gemini);
-}
 /** Cả gói đang hết hạn mức tới lúc nào (cửa sổ của cả gói bị từ chối hoặc đã dùng 100% mà chưa tới mốc đặt lại), hoặc null. */
 export function planBlock(cli: Cli, uid: string): number | null {
   const now = Date.now();
@@ -529,11 +521,14 @@ export function modelBlock(cli: Cli, uid: string, id: string): number | null {
   }
   return until || null;
 }
-/** Hãng báo hết hạn mức: ghi nhận phạm vi đúng và trả về "plan" (cả gói) hoặc "model" (riêng model này). */
-export function noteQuota(cli: Cli, uid: string, id: string, message: string): "plan" | "model" {
-  const now = Date.now(), wins = readLimits(cli, uid)?.windows ?? [];
-  if (planBlock(cli, uid)) return "plan";
-  if (modelBlock(cli, uid, id)) return "model";
+/**
+ * Hãng báo hết hạn mức: ghi nhận phạm vi đúng và trả về "plan" (cả gói) hoặc "model" (riêng model này).
+ * login: loginTime lúc lượt bắt đầu; đã đăng nhập lại từ đó thì chỉ trả về phạm vi, không ghi gì cho tài khoản mới.
+ */
+export function noteQuota(cli: Cli, uid: string, id: string, message: string, login?: number): "plan" | "model" {
+  const now = Date.now(), ours = sameLogin(cli, uid, login), wins = ours ? readLimits(cli, uid)?.windows ?? [] : [];
+  if (ours && planBlock(cli, uid)) return "plan";
+  if (ours && modelBlock(cli, uid, id)) return "model";
   // Mốc đặt lại trong câu báo lỗi ("… limit reached|1730000000", "try again in 2 hours"), hoặc tạm 30 phút khi hãng không nói.
   const epoch = /\|(\d{10})\b/.exec(message), wait = retryAfterMs(message);
   const until = epoch ? Number(epoch[1]) * 1000 : wait ? now + wait : now + 30 * 60_000;
@@ -541,9 +536,9 @@ export function noteQuota(cli: Cli, uid: string, id: string, message: string): "
   // "weekly limit" trần là hạn tuần chung của gói; "Opus weekly limit" thì chỉ model đó.
   const whole = /session|5[- ]hour|five[ _-]hour/i.test(message)
     || (/week|seven[ _-]day/i.test(message) && !/opus|sonnet|haiku|fable/i.test(message));
-  if (cli !== "claude" || whole) { saveBlock(cli, uid, "", until); return "plan"; }
+  if (cli !== "claude" || whole) { saveBlock(cli, uid, "", until, login); return "plan"; }
   const unnamed = wins.filter((w) => exhausted(w, now) && !CLAUDE_PLAN_WINDOW.test(w.window) && !CLAUDE_MODEL_WINDOW.test(w.window)).map((w) => w.resetsAt!);
-  saveBlock(cli, uid, id, unnamed.length ? Math.max(...unnamed) : until);
+  saveBlock(cli, uid, id, unnamed.length ? Math.max(...unnamed) : until, login);
   return "model";
 }
 
@@ -624,12 +619,14 @@ export async function subUsage(
   // agy đọc tối đa 5 phút một lần vì phải mở cả CLI.
   const asked = g.asked.get(k) ?? hit?.at ?? null;
   const age = asked === null ? Infinity : o.idle ? 0 : Date.now() - asked;
+  // Người dùng có thể đăng xuất hay đăng nhập tài khoản khác trong lúc chờ hãng trả lời: số về muộn là của phiên cũ.
+  const login = loginTime(cli, u.id), from = Date.now();
   if (cli === "codex" && (o.fresh || age > 60_000)) {
     const [acc, rl] = await codexRpc(u.id, [{ method: "account/read" }, { method: "account/rateLimits/read" }]).catch(() => [null, null]);
     const c = codexWindows(rl);
     const planType = typeof acc?.account?.planType === "string" ? acc.account.planType : undefined;
-    saveLimits(cli, u.id, c.windows, { plan: planType ?? c.plan, full: true });
-    g.asked.set(k, Date.now());
+    saveLimits(cli, u.id, c.windows, { plan: planType ?? c.plan, full: true, from, login });
+    if (sameLogin(cli, u.id, login)) g.asked.set(k, Date.now());
     hit = readLimits(cli, u.id);
   // Còn màn hình làm quen mà Gemini chưa chạy được lượt nào: đọc lại sau 20 giây (người dùng có thể vừa xong bước đó).
   // Đã chạy được rồi thì bước làm quen không chặn gì: đọc thưa như thường (mỗi lần đọc là mở cả CLI).
@@ -647,7 +644,7 @@ export async function subUsage(
     // Tên gói lấy từ CLI mỗi lần (đã nhớ sẵn một phút): số lưu lâu dài không được giữ mãi tên của gói đã đổi.
     const s = await status(cli, u.id, { stale: true }).catch(() => null);
     if (s?.plan && s.plan !== hit?.plan) {
-      saveLimits(cli, u.id, [], { plan: s.plan });
+      saveLimits(cli, u.id, [], { plan: s.plan, login });
       hit = readLimits(cli, u.id);
     }
   }
@@ -1009,6 +1006,8 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
   // Đo thời gian từng chặng của lượt (ghi vào nhật ký máy chủ, không ghi nội dung): kiểm tra đăng nhập → khởi động CLI → sự kiện đầu → chữ đầu → xong.
   // wait: từ lúc lượt được tạo tới đây (xếp hàng, chọn model, skill, gọi lại bộ não, cả lần thử đường nhanh trước đó): cộng với text là thời gian người dùng thật sự chờ phía máy chủ.
   const T0 = Date.now(), tm: Record<string, number> = {}, wait = runAge();
+  // Lượt dài có thể xong sau khi người dùng đã đăng nhập tài khoản khác: hạn mức của lượt không thuộc tài khoản đó.
+  const login = loginTime(cli, o.user.id);
   const cliVer = g.resolvedVer;
   let chunks = 0;
   // Trạng thái đăng nhập đã biết dùng ngay, kiểm tra lại ở nền (stale): trước đây quá 60 giây là lượt chat phải chờ chạy CLI kiểm tra
@@ -1134,7 +1133,10 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
       }
     }
     else if (e.kind === "final") { final = e.text; via = e.via ?? cli; denied = e.denied ?? []; short = !!e.cut; }
-    else if (e.kind === "usage" && e.usage.limits?.length) { saveLimits(cli, o.user.id, e.usage.limits); if (e.usage.limits.some((w) => w.status === "rejected")) rejected = true; }
+    else if (e.kind === "usage" && e.usage.limits?.length) {
+      saveLimits(cli, o.user.id, e.usage.limits, { login });
+      if (e.usage.limits.some((w) => w.status === "rejected")) rejected = true;
+    }
     else if (e.kind === "error") err = { message: e.message, code: e.code };
   }
   } finally { clearInterval(watch); }
@@ -1227,10 +1229,10 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
     if (err.code === "quota") {
       // Gói Google: model Claude / GPT qua Antigravity có hạn mức riêng; hết nhóm đó thì model Gemini của gói vẫn dùng được.
       if (cli === "agy" && !isGeminiId(id) && !agyOtherBlock(o.user.id)) {
-        saveBlock("agy", o.user.id, OTHER_GROUP, Date.now() + 30 * 60_000);
+        saveBlock("agy", o.user.id, OTHER_GROUP, Date.now() + 30 * 60_000, login);
       }
       if (cli === "agy" && !isGeminiId(id)) return { status: 429, json: { error: "Hạn mức model Claude / GPT trong gói Google (Antigravity) đã hết. Model Gemini của gói vẫn dùng được.", quota: "model", resetsAt: agyOtherBlock(o.user.id), detail: redact(err.message).slice(0, 200), ...partial } };
-      const scope = noteQuota(cli, o.user.id, id, err.message);
+      const scope = noteQuota(cli, o.user.id, id, err.message, login);
       if (cli === "codex") g.asked.set(`${cli}:${o.user.id}`, 0);
       const shown = g.models.get(`${cli}:${o.user.id}`)?.v.find((m) => m.id === id)?.name ?? SUB[cli].fallback.find((m) => m.id === id)?.name ?? id;
       return { status: 429, json: { error: scope === "plan" ? `Gói ${SUB[cli].name} của bạn đã hết hạn mức.` : `${shown} đã hết hạn mức. Các model khác của gói ${SUB[cli].name} vẫn dùng được.`, planLimit: cli, quota: scope, resetsAt: modelBlock(cli, o.user.id, id), apiModel, apiModelName: apiName, detail: redact(err.message).slice(0, 200), ...partial } };
@@ -1242,7 +1244,7 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
     return { status: 502, json: { error, detail: raw.slice(0, 500), ...back, ...partial } };
   }
   // Lượt chạy được: hạn mức tạm ghi nhận không còn đúng; hãng đã nhận đăng nhập nên báo động "cần đăng nhập lại" (nếu có) cũng không còn đúng.
-  clearBlocks(cli, o.user.id, splitKey(o.model).id);
+  clearBlocks(cli, o.user.id, splitKey(o.model).id, login);
   clearRelogin(cli, o.user.id);
   // Câu trả lời ghi link mà CLI không báo nguồn có cấu trúc (Antigravity, Codex): lấy nguồn từ chính câu trả lời.
   if (o.web && (searched || cli === "agy") && !seenSrc.size) addSources(linksIn(final ?? text));

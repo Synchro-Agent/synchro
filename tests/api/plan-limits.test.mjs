@@ -151,7 +151,78 @@ try {
     ok(n("plan_limits") === 0 && n("plan_blocks") === 0, "xóa tài khoản: không còn dòng nào");
   }
 
-  console.log("4. Đọc bảng: JSON, chữ, đã dùng, còn lại, đổi tên");
+  console.log("4. Đổi tài khoản giữa lượt, hãng nói còn hạn mức, gói không báo hạn mức");
+  {
+    const enter = (cli, u) => {
+      signIn(cli, u);
+      const dir = A.scopeDir(cli, u);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, ".mock-login"), "1");
+    };
+    const again = async (cli, u) => {
+      await A.logout(cli, u); S.forgetPlan(cli, u);
+      await new Promise((r) => setTimeout(r, 20));
+      enter(cli, u);
+    };
+    const ask = (u, text) => S.subTurn({ user: user(u), model: "sub-claude/sonnet", system: "",
+      messages: [{ role: "user", content: text }] });
+    for (const [u, text, code] of [["m1", "[mock:quota] chào", 429], ["m2", "chào", 200]]) {
+      cfg({ startMs: 6000 }); enter("claude", u);
+      await A.status("claude", u);
+      const going = ask(u, text);
+      await new Promise((r) => setTimeout(r, 2500));
+      await again("claude", u); P.saveBlock("claude", u, "", Date.now() + H);
+      const r = await going, left = P.readLimits("claude", u);
+      ok(r.status === code && !left?.windows.length && near(S.planBlock("claude", u), H),
+        `lượt của tài khoản cũ xong (${code}): không ghi hạn mức, không chặn hay bỏ chặn tài khoản mới`, { r, left });
+    }
+    cfg();
+    signIn("codex", "m3");
+    const login = A.loginTime("codex", "m3");
+    await again("codex", "m3");
+    P.saveLimits("codex", "m3", [{ window: "seven_day", usedPct: 100 }], { full: true, login });
+    ok(S.noteQuota("codex", "m3", "x", "usage limit reached", login) === "plan" && !S.planBlock("codex", "m3")
+      && !P.readLimits("codex", "m3"), "số và lần từ chối về muộn sau khi đăng nhập lại: bỏ");
+  }
+  {
+    const wk = (p, more = {}) => (
+      { window: "seven_day", usedPct: p, resetsAt: Date.now() + 5 * D, status: "allowed", ...more });
+    signIn("codex", "f1");
+    P.saveLimits("codex", "f1", [wk(40)], { full: true });
+    S.noteQuota("codex", "f1", "x", "You've hit your usage limit. Try again in 3 days 2 hours.");
+    const at = Date.now();
+    P.saveLimits("codex", "f1", [wk(41)], { full: true, from: at - 5000 });
+    ok(S.planBlock("codex", "f1") > at + 2 * D, "bảng hỏi trước lần bị từ chối: vẫn chặn");
+    P.saveLimits("codex", "f1", [wk(100, { status: "rejected" })], { full: true });
+    P.saveLimits("codex", "f1", [wk(1)]);
+    ok(S.planBlock("codex", "f1") > at + 2 * D, "bảng còn chạm hạn mức, hay chỉ một cửa sổ lẻ: vẫn chặn");
+    P.saveLimits("codex", "f1", [wk(1), wk(100, { window: "own:seven_day", group: "Own", status: "rejected" })],
+      { full: true, plan: "pro" });
+    ok(!(await other(`S.planBlock("codex", "f1")`)), "hãng nói gói còn hạn mức (nâng gói, đặt lại sớm): hết chặn");
+
+    const g = (gid, group, p) => ({ window: `${gid}_weekly`, group, usedPct: p, resetsAt: Date.now() + 5 * D,
+      status: p >= 100 ? "rejected" : "allowed" });
+    const both = (gem, oth) => [g("gemini", "Gemini models", gem), g("other", "Claude and GPT models", oth)];
+    signIn("agy", "f2");
+    P.saveBlock("agy", "f2", P.OTHER_GROUP, Date.now() + H);
+    P.saveLimits("agy", "f2", both(5, 100), { full: true });
+    ok(near(P.readBlock("agy", "f2", P.OTHER_GROUP), H), "nhóm Claude / GPT còn hết: vẫn chặn nhóm đó");
+    P.saveLimits("agy", "f2", both(100, 5), { full: true });
+    ok(!S.agyOtherBlock("f2") && S.planBlock("agy", "f2"),
+      "nhóm Claude / GPT còn hạn mức: hết chặn, nhóm Gemini thì không");
+    P.saveLimits("agy", "f2", [], { step: null, full: true });
+    ok(S.planBlock("agy", "f2"), "lần đọc hỏng: giữ số cũ");
+    P.saveLimits("agy", "f2", [], { step: "none", full: true });
+    const l = P.readLimits("agy", "f2");
+    ok(!l.windows.length && l.step === "none" && !S.planBlock("agy", "f2"), "gói không còn báo hạn mức: bỏ số cũ", l);
+    P.saveBlock("agy", "f2", P.OTHER_GROUP, Date.now() + H);
+    P.clearBlocks("agy", "f2", "gemini-3.8-flash");
+    ok(near(S.agyOtherBlock("f2"), H), "lượt Gemini chạy được: nhóm Claude / GPT vẫn nghỉ");
+    P.clearBlocks("agy", "f2", "claude-opus-4-6");
+    ok(!S.agyOtherBlock("f2"), "lượt Claude qua gói Google chạy được: cả nhóm hết chặn");
+  }
+
+  console.log("5. Đọc bảng: JSON, chữ, đã dùng, còn lại, đổi tên");
   {
     const line = JSON.stringify({ quota: { "gemini-weekly": { remaining_fraction: 0.9378, reset_in_seconds: 7200 },
       "3p-5h": { used_percentage: 12 } } });
@@ -166,7 +237,7 @@ try {
       && t.find((w) => w.group === "Warp pool")?.status === "rejected", "chữ: đã dùng, cửa sổ ngày, nhóm tên lạ", t);
   }
 
-  console.log("5. Lệnh agy usage");
+  console.log("6. Lệnh agy usage");
   const read = async (id, o, ready = true) => {
     cfg(o); google(id, ready); warned.length = 0;
     const extra = lag(), t0 = Date.now(), u = await S.subUsage(user(id), "agy", { fresh: true });
@@ -197,9 +268,9 @@ try {
     ok(four(r.u), "lệnh hỏng: đọc bằng màn hình", r);
   }
 
-  console.log("6. Màn hình tương tác của bản cũ và bản không có lệnh");
+  console.log("7. Màn hình tương tác của bản cũ và bản không có lệnh");
   const old = { agyVersion: "1.4.7", agyUsage: "unknown" };
-  for (const how of ["v16", "redraw", "slow", "suggest"]) {
+  for (const how of ["v16", "redraw", "slow", "suggest", "plainbox"]) {
     const r = await read(`p-${how}`, { ...old, agyVersion: "1.1.0", agyPanel: how });
     ok(four(r.u) && !r.log.length, `${how}: đọc được (${r.ms} ms)`, r);
   }
@@ -210,7 +281,17 @@ try {
     ok(four(v.u) && v.u.windows.some((w) => w.group === "Nano pool" && w.status === "rejected")
       && by(v.u.windows, "other_weekly")?.usedPct === 0, "nhóm và cửa sổ đổi tên, số là phần đã dùng", v);
   }
-  const asks = { trust: "trust", terms: "first-run", update: "question", yesno: "question" };
+  {
+    const box = ["╭────╮", "│ >  │", "╰────╯"], tip = "New: read the updated terms and pick a theme";
+    const chats = { "khung viền": [tip, ...box], "dòng nhắc phím": [tip, ">", "? for shortcuts"],
+      "chữ mờ": [tip, "> Ask anything"], "mẹo đánh số": ["Tips", "1. Ask questions", "2. Edit files", ...box],
+      "mẹo ngay trên ô": ["Need help? Type /help to see commands", ...box] };
+    for (const [n, rows] of Object.entries(chats)) ok(Q.waitsFor(rows) === null, `ô chat, ${n}: không phải câu hỏi`);
+    ok(Q.waitsFor(["Do you trust the files in this folder?", "> 1. Yes", "  2. No", ...box, "? for shortcuts"])
+      === "trust", "menu mở phía trên ô chat: vẫn là câu hỏi");
+  }
+  const asks = { trust: "trust", terms: "first-run", update: "question", yesno: "question", trustline: "trust",
+    termsline: "first-run", name: "question", namebox: "question", menu: "question", askfirst: "question" };
   for (const [how, step] of Object.entries(asks)) {
     const r = await read(`q-${how}`, { agyUsage: "unknown", agyPanel: how });
     ok(r.u.step === step && !r.keys && r.ms < 12_000 + r.extra,
@@ -228,7 +309,17 @@ try {
     if (process.env.SHOW) console.log("     ", l);
   }
 
-  console.log("7. Giữ số cũ, đăng xuất giữa chừng, trang không phải chờ");
+  {
+    const o = (x) => Q.outline(x, 400);
+    const hide = { "Signed in as +84 912 345 678": /^Signed in x2 \+#$/, "server 192.168.1.5": /^server #$/,
+      "Enter code 4821 9930 on your phone": /^Enter code # on your x5$/,
+      "key sk-1234-5678-9012-3456": /^key x2-#$/, "call 912 345 678 left": /^x4 # left$/ };
+    for (const [text, want] of Object.entries(hide)) ok(want.test(o(text)), `nhật ký che số: ${text}`, o(text));
+    const keep = "Weekly limit 36.5% used resets in 5d 2h 12 minutes 3 requests left";
+    ok(o(keep) === keep, "nhật ký giữ phần trăm, thời lượng, số lượt", o(keep));
+  }
+
+  console.log("8. Giữ số cũ, đăng xuất giữa chừng, trang không phải chờ");
   {
     await read("k1", {});
     const r = await read("k1", { agyUsage: "unknown", agyPanel: "trust" });
