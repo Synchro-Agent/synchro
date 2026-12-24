@@ -1,4 +1,5 @@
-/* Chữ và icon của khung Terminal, Tệp, Thay đổi, Xem trước, Xcode khi nằm cạnh Levitate: giữ nguyên cả khi phông, cỡ, độ đậm hay
+/* Chữ và icon của khung Terminal, Tệp, Thay đổi, Xem trước, Xcode khi nằm cạnh Levitate: giữ nguyên cả khi
+   phông, cỡ, độ đậm hay
    nét icon của Synchro đổi (kit/space.ts đặt data-space="levitate"). Chỉ có luật về chữ; màu và khoảng cách theo tệp
    CSS của khung. #levitate không có thật: nó nâng độ ưu tiên lên trên mọi luật theo lớp của khung.
    test/levitate/look.test.ts giữ cho kết quả không trôi. */

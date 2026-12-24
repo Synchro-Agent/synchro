@@ -1,6 +1,6 @@
 "use client";
-// Đổi ảnh đại diện (Cài đặt): chọn ảnh, cắt tròn, lưu lên tài khoản. Tách khỏi avatar.tsx để thanh bên, nằm trong gói JS
-// tải đầu, không mang theo phần cắt ảnh.
+// Đổi ảnh đại diện (Cài đặt): chọn ảnh, cắt tròn, lưu lên tài khoản. Tách khỏi avatar.tsx để thanh bên, nằm
+// trong gói JS tải đầu, không mang theo phần cắt ảnh.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import * as I from "./icons";
