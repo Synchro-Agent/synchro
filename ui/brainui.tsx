@@ -1171,7 +1171,8 @@ export function BrainSettings({ memory }: { memory: React.ReactNode }) {
         <span><b>{s?.chats ?? "–"}</b>{tr("đoạn chat đã học")}</span>
         <span><b>{s?.topics ?? "–"}</b>{trc("chủ đề", "số đếm bộ não")}</span>
         <span><b>{s?.entities ?? "–"}</b>{trc("tên riêng", "số đếm bộ não")}</span>
-        {s && s.pending > 0 && <span className="wait"><b>{s.pending}</b>{trc("đang học", "số đếm bộ não")}</span>}
+        {/* Luôn có ô này, kể cả bằng 0: thêm bớt một ô thì cả hàng đổi bề ngang, chữ xuống dòng và đẩy phần dưới. */}
+        <span className={s?.pending ? "wait" : ""}><b>{s?.pending ?? "–"}</b>{trc("đang học", "số đếm bộ não")}</span>
       </div>}
       {g ? <div className="bn-mini" role="button" tabIndex={0} aria-label={tr("Mở bộ não")} onKeyDown={rowKeys(() => openBrain())}>
         <BrainGraph data={g} gs={gs} mini height={220} onOpen={(t) => openBrain(t)} onBg={() => openBrain()} />

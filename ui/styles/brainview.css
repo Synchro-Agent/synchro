@@ -7,8 +7,8 @@ button.bn-box:disabled{cursor:default}
 /* Hết phần chuyển từ globals.css. */
 /* Chuyển từ synchro-ds.css (B5 bước 10, tools/css-move.mjs): luật chỉ trúng phần tử của màn này, giữ thứ tự cũ (đứng trước luật riêng của tệp). */
 /* Thẻ trong các mục (Providers, Mức dùng, Quản trị, Connectors…): tấm phẳng, viền mảnh. Thẻ "bare" nằm trong thẻ khác: không viền, không đệm. */
-html body .sy-settings .bn-stats{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:0;border-radius:var(--r-card);background:var(--ds-plate);box-shadow:inset 0 0 0 1px var(--ds-line);overflow:hidden}
-html body .sy-settings .bn-stats>span{flex-direction:column;gap:2px}
+html body .sy-settings .bn-stats{grid-template-columns:repeat(6,minmax(0,1fr));gap:0;border-radius:var(--r-card);background:var(--ds-plate);box-shadow:inset 0 0 0 1px var(--ds-line);overflow:hidden}
+html body .sy-settings .bn-stats>span{flex-direction:column;gap:2px;white-space:nowrap}
 html body .sy-settings .bn-stats>span+span{box-shadow:inset 1px 0 0 var(--ds-line)}
 html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-variant-numeric:tabular-nums}
 
@@ -436,7 +436,9 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 @layer syn-over{
 /* Chuyển từ synchro-ds.css (B5 bước 10, tools/css-move.mjs): luật chỉ trúng phần tử của màn này, giữ thứ tự cũ (đứng trước luật riêng của tệp). */
 .sy-settings .bn-stats{display:grid;margin:14px 0}
-html body .sy-settings .bn-stats>span{display:flex;padding:12px 16px;border:0;border-radius:0;background:transparent;font-size:var(--fs-1);color:var(--ds-muted)}
+@media (max-width:1040px){html body .sy-settings .bn-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:480px){html body .sy-settings .bn-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+html body .sy-settings .bn-stats>span{display:flex;padding:12px 9px 12px 11px;border:0;border-radius:0;background:transparent;font-size:var(--fs-1);color:var(--ds-muted)}
 .sy-settings .bn-stats b{font-size:18px;font-weight:500}
 /* Hết phần chuyển từ synchro-ds.css. */
 /* B5: khai báo trước đây mang !important chỉ để thắng thứ tự. Lớp syn-over đứng sau syn nên các luật này thắng mọi luật thường của syn bất kể specificity; giữa chúng với nhau vẫn theo specificity rồi thứ tự. Sửa một luật ở trên thì tìm cùng selector ở đây. */

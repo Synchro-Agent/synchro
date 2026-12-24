@@ -105,6 +105,13 @@ try {
   // So với đầu trang Cài đặt: cả hộp thoại còn trượt vài px lúc mở.
   const tops = await t.ev("window.__mem");
   ok(Math.max(...tops) - Math.min(...tops) <= 4, "mục Ký ức không bị đẩy xuống khi số liệu và đồ thị về", tops);
+  for (const w of [390, 520, 900, 1041, 1440]) {
+    await t.size(w, 900);
+    await sleep(400);
+    const cut = await t.ev(`[...document.querySelectorAll(".bn-stats>span")]
+      .filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)`);
+    ok(!cut.length, `${w}px: chữ của hàng số liệu nằm trọn trong ô`, cut);
+  }
   const icons = await t.ev(`(async () => { const out = [];
     for (const b of document.querySelectorAll(".sy-settings .s-item")) {
       b.click(); await new Promise((ok) => setTimeout(ok, 350));
