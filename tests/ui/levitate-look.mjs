@@ -148,8 +148,13 @@ async function states(snap, { narrow, desk }) {
       window.__deskCodeEmit(chat); window.__deskSet({ pending: 2 }); })()`);
     await sleep(500);
     await snap("thanh thư mục");
+    // Thông báo "đã mở thư mục" nằm đè lên thanh này ở khung hẹp và nhận mất cú bấm: chờ nó tắt.
+    await until(`!${q(".cs-toast")}`, 15000, "thông báo tắt");
     for (const [n, c] of [["menu thư mục", ".cdk-main"], ["menu nhánh", ".cdk-branch"], ["menu thêm", ".cdk-more"]]) {
-      await click(q(c), n); await snap(n); await esc();
+      await click(q(c), n);
+      // Menu chưa mở mà đã đo thì bản mẫu thiếu icon và không ai biết: chờ nó có mục.
+      await until(`!!${q(".cdk-menu .cdk-item svg")}`, 15000, `${n} hiện đủ`);
+      await snap(n); await esc();
     }
     return;
   }

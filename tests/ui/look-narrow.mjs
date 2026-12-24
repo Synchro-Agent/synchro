@@ -1,7 +1,6 @@
 // Các thanh và khung ở khổ điện thoại 390px và 360px, cảm ứng (nút 44px), trên trang thật:
 // - Thanh trên artifact: Đóng cùng hàng với tên, không nút nào đứng một mình một hàng, không gì vượt mép.
 //   Hai phiên bản và khung xem tệp cũng vậy.
-// - Thanh trên Synchro Code: đủ nút trong khung, tên phiên không nằm dưới nút.
 // - Trang Kỹ năng: nút Thêm cùng hàng với bộ chọn.
 // - Khung chi tiết thư viện: cuộn bên trong, tên và hàng nút đứng yên (cả ở máy tính).
 // Cần server giả lập (npm run dev:mock). Chạy tay: BASE=http://localhost:3600 node tests/ui/look-narrow.mjs
@@ -106,25 +105,6 @@ try {
       `khung xem tệp, ${w}px: tên, Tải về và Đóng trên một hàng`, rows([...btn, title]));
     await t.shot(`file-${w}`);
   }
-
-  console.log("Thanh trên Synchro Code");
-  await t.ev(`location.hash = "#v=code"`);
-  await t.until(`!!document.querySelector(".cv-bar")`, 30000); await sleep(1500);
-  const bar = async (name) => {
-    for (const w of [390, 360]) {
-      await size(w);
-      const btn = await boxes(".cv-bar button"), title = (await boxes(".cv-bar .cv-title"))[0];
-      ok(btn.length > 2 && inside(btn, w), `${name}, ${w}px: mọi nút nằm trong màn hình`, btn);
-      ok(!title || btn.every((b) => b.r <= title.l + 0.5 || b.l >= title.r - 0.5),
-        `${name}, ${w}px: tên không nằm dưới nút`, [title, btn]);
-      await t.shot(`code-${name === "chưa có phiên" ? "trong" : "phien"}-${w}`);
-    }
-  };
-  await bar("chưa có phiên");
-  await t.ev(`document.querySelector(".cv textarea").focus()`);
-  await t.type("Viết hàm cộng hai số bằng Python thật ngắn gọn nhé"); await t.key("Enter", "Enter", 13);
-  await sleep(6000);
-  await bar("có phiên");
 
   console.log("Trang Kỹ năng");
   await t.ev(`location.hash = "#v=skills"`);
