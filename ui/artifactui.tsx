@@ -773,11 +773,11 @@ Yêu cầu: ${req.trim()}`);
             {extra?.(art)}
             <DownloadMenu items={items} say={say} note={pptxStep ? `PowerPoint ${pptxStep}` : ""} />
           </span>
-          <button className="icon-btn art-full-b" onClick={() => setExpanded(!expanded)}
-            aria-label={expanded ? "Thu nhỏ" : "Toàn màn hình"} data-tip={expanded ? "Thu nhỏ" : "Toàn màn hình"}>
-            <I.M icon={expanded ? "Collapse" : "Expand"} size={16} />
-          </button>
         </div>
+        <button className="icon-btn art-full-b" onClick={() => setExpanded(!expanded)}
+          aria-label={expanded ? "Thu nhỏ" : "Toàn màn hình"} data-tip={expanded ? "Thu nhỏ" : "Toàn màn hình"}>
+          <I.M icon={expanded ? "Collapse" : "Expand"} size={16} />
+        </button>
         <button className="icon-btn art-x" onClick={onClose} aria-label="Đóng" data-tip="Đóng">
           <I.X size={16} /></button>
       </header>
