@@ -140,7 +140,7 @@ try {
   await t.P("Page.navigate", { url: B + "/download" });
   await must(`!!document.querySelector(".dl-top")`, 60000, "trang Tải ứng dụng");
   await t.ev(`(() => { const e = document.createElement("div"); e.className = "toast dl-toast";
-    e.innerHTML = "<span>Đang tải</span>"; document.querySelector(".dl-top").parentElement.append(e); })()`);
+    e.innerHTML = "<span>Đang tải</span>"; document.body.append(e); })()`);
   await sleep(500);
   const d = await t.ev(`(() => { const b = document.querySelector(".dl-toast").getBoundingClientRect();
     return { gap: innerHeight - b.bottom, mid: (b.left + b.right) / 2, h: b.height }; })()`);

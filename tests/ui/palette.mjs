@@ -216,7 +216,9 @@ try {
   ok(bd?.low && /Hay bị chê|Often unhelpful/.test(bd.t) && /0.*3/.test(bd.t), "skill bị chê 3 lần → điểm đỏ \"Hay bị chê\"", JSON.stringify(bd));
   bd = await badge(SAVED);
   ok(bd && !bd.low && /1.*0/.test(bd.t), "skill được khen → điểm thường", JSON.stringify(bd));
-  await click(`[...document.querySelectorAll(".pl-row2")].find((x) => x.querySelector("b")?.textContent === ${JSON.stringify(SK)})`, "open skill"); await sleep(700);
+  await click(`[...document.querySelectorAll(".pl-row2")].find((x) => x.querySelector("b")?.textContent === ${JSON.stringify(SK)})`, "open skill");
+  // Nội dung skill hỏi máy chủ khi mở hộp: chờ lời khuyên hiện ra, không đếm giây.
+  await until(`!!document.querySelector(".sk-modal .sk-note.bad")`, 10000, "lời khuyên").catch(() => {});
   ok(await ev(`!!document.querySelector(".sk-modal .sk-note.bad")`), "mở skill: có lời khuyên cập nhật hoặc tắt");
   await shot("5-hub");
 } catch (e) { ok(false, "lỗi khi chạy", e.stack); await shot("fail"); }

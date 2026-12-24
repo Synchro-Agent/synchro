@@ -65,6 +65,8 @@ try {
     ok(r.reach && r.above, `${w}×${h}: cuộn tới được skill cuối, không bị hàng nút che`, r);
     ok(r.box[0] >= 0 && r.box[1] <= h, `${w}×${h}: hộp nằm trọn trong màn`, r);
     await t.shot(`thu-vien-${w}`);
+    await t.key("Escape", "Escape", 27);
+    ok(await t.until(`!document.querySelector(".pl-modal")`, 3000), `${w}×${h}: Esc đóng hộp`);
   }
 
   console.log("2. Bộ não có đoạn chat chưa học được");
@@ -103,6 +105,13 @@ try {
   // So với đầu trang Cài đặt: cả hộp thoại còn trượt vài px lúc mở.
   const tops = await t.ev("window.__mem");
   ok(Math.max(...tops) - Math.min(...tops) <= 4, "mục Ký ức không bị đẩy xuống khi số liệu và đồ thị về", tops);
+  for (const w of [390, 520, 900, 1041, 1440]) {
+    await t.size(w, 900);
+    await sleep(400);
+    const cut = await t.ev(`[...document.querySelectorAll(".bn-stats>span")]
+      .filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)`);
+    ok(!cut.length, `${w}px: chữ của hàng số liệu nằm trọn trong ô`, cut);
+  }
   const icons = await t.ev(`(async () => { const out = [];
     for (const b of document.querySelectorAll(".sy-settings .s-item")) {
       b.click(); await new Promise((ok) => setTimeout(ok, 350));
