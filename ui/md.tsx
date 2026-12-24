@@ -5,7 +5,10 @@ import { createPortal } from "react-dom";
 import { unredact, filepathOf, autoMerge, hasHidden, splitMeta } from "./devtools";
 import * as I from "./icons";
 import { tr, trc, useLangReady } from "./i18n";
-import { codeWraps, imageKind, inlineText, keepWhole, parseInline, parseMarkdown, streamSafe, type Align, type Block, type Inl, type Top } from "../shared/mdparse";
+import {
+  codeWraps, imageKind, inlineText, keepWhole, liveWords, parseInline, parseMarkdown, splitMoney, streamSafe,
+  type Align, type Block, type Inl, type Top,
+} from "../shared/mdparse";
 import { lazyView } from "./lazy";
 import { AskCard } from "./askcard";
 import { CiteText, hasCite } from "./cites";
@@ -29,9 +32,15 @@ const Widgets = lazyView(() => import("./codewidgets").then((m) => m.Widgets), n
 // xuống dòng. Chỉ là khung bao không ngắt dòng, chữ giữ nguyên nên chép ra vẫn là dấu cách thường.
 const QTY = /(\d(?:[\d.,]|\s\d{3}\b)*\s(?:(?:nghìn|triệu|t[ỷỉ])\s)?[^\s\d]\S{0,5}(?!\S))/;
 type W = boolean | "u";
+const nowrap = (xs: string[]) => (xs.length < 2 ? xs[0]
+  : xs.map((x, k) => (k % 2 ? <span key={k} className="md-nw">{x}</span> : x)));
+/** Chữ thường: số tiền không rời đơn vị khi xuống dòng (chữ không đổi, chép ra vẫn như cũ). */
+export const keepMoney = (p: string) => nowrap(splitMoney(p));
 const words = (p: string, w?: W) => (
-  w === "u" ? p.split(QTY).map((x, k) => (k % 2 ? <span key={k} className="md-nw">{x}</span> : x))
-  : w ? p.split(/(\s+)/).map((x, k) => (/^\s*$/.test(x) ? x : <span key={k} className="w">{x}</span>)) : p);
+  w === "u" ? nowrap(p.split(QTY))
+  : w ? liveWords(p).map((x, k) => (/^\s/.test(x) ? x
+    : <span key={k} className={/\s/.test(x) ? "w md-nw" : "w"}>{x}</span>))
+  : keepMoney(p));
 // Khung Levitate dựng markdown theo cấu trúc của chủ nhà gốc mà Obsidian Prism nhận ra (khối code pre > thẻ > đầu
 // + thân, bảng md-table-host, checklist task-list-item). Chỉ khung Levitate bật cờ này; chat của Synchro giữ cấu trúc riêng.
 const MdHostCtx = createContext(false);
@@ -65,7 +74,7 @@ function inl(ns: Inl[], w?: W): React.ReactNode[] {
   return ns.map((n, i) => {
     // Số trích dẫn [n] của câu trả lời có tìm web: thành nút trỏ tới nguồn (chỉ khi câu trả lời có danh sách nguồn, xem cites.tsx).
     if (typeof n === "string" && hasCite(n)) return <CiteText key={i} s={n} plain={(t) => words(t, w)} />;
-    if (typeof n === "string") return w ? <Fragment key={i}>{words(n, w)}</Fragment> : n;
+    if (typeof n === "string") return <Fragment key={i}>{words(n, w)}</Fragment>;
     switch (n.t) {
       case "br": return <br key={i} />;
       case "code": return <code key={i} className="ic">{n.v}</code>;

@@ -19,7 +19,7 @@ import { lazyView } from "./lazy";
 import { answerAsk } from "./codesync";
 import { ConnCards, PlanCard, stepsOf, Tick, WorkParts, WorkStatus, WorkSummary } from "./worklog";
 import { CiteCtx, SourceChips } from "./cites";
-import { Markdown, OutsCtx } from "./md";
+import { keepMoney, Markdown, OutsCtx } from "./md";
 import type { ApprovalAnswer, ApprovalCall, LibUse, OutFile } from "./llm";
 import type { Chat, Msg } from "./store";
 import type { ChatQueued } from "./runlife";
@@ -100,7 +100,7 @@ const fmt = (t: number) => new Date(t).toLocaleTimeString(locale(), { hour: "2-d
 const PE_RE = /^([\s\S]*?)<point_edit>([\s\S]*?)<\/point_edit>\s*(?:Yêu cầu:\s*)?([\s\S]*)$/;
 function UserText({ text }: { text: string }) {
   const m = PE_RE.exec(text);
-  if (!m) return <>{text}</>;
+  if (!m) return <>{keepMoney(text)}</>;
   const get = (k: string) => new RegExp(`^${k}:[ \\t]*(.*)$`, "m").exec(m[2])?.[1]?.trim() ?? "";
   const tag = /^<([a-zA-Z][\w-]*)/.exec(get("mã của phần tử"))?.[1];
   const line = /^(\d+)-(\d+)$/.exec(get("dòng"));
@@ -111,7 +111,7 @@ function UserText({ text }: { text: string }) {
         <I.Pointer size={12} />{tag && <code data-notr>{`<${tag}>`}</code>}<span data-notr>{get("nội dung đang hiện") || get("vị trí")}</span>
         {line && <em>{tr("Dòng")} <span data-notr>{line[1] === line[2] ? line[1] : `${line[1]}–${line[2]}`}</span></em>}
       </span>
-      {m[3].trim()}
+      {keepMoney(m[3].trim())}
     </>
   );
 }

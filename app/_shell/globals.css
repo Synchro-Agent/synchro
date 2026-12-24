@@ -902,6 +902,8 @@ html body .btn.dark{color:var(--btn-dark-text)}
 .md-tbl th,.md-tbl td,.md-tbl a[href]{overflow-wrap:break-word}
 /* Ô đầu là tên tệp / mã ngắn không khoảng trắng (keepWhole trong mdparse.ts): không ngắt "hoa-" / "don.png". */
 .md-tbl .md-nw{white-space:nowrap}
+/* Chữ thường: số tiền và đơn vị ("650.000 đ") cùng dòng. Levitate giữ cách ngắt dòng của chủ nhà gốc. */
+:is(.ai-msg,.mdx,.sh-doc,.user-msg) .md-nw{white-space:nowrap}
 .md-tbl th{background:var(--hover);font-weight:var(--fw-strong)}
 /* Điện thoại: bảng rộng bằng khung, ô bớt đệm, để chữ ngắn không gãy dòng khi bên cạnh còn trống. */
 @media (max-width:640px){.md-tbl table{min-width:100%}.md-tbl th,.md-tbl td{padding:6px 10px;text-wrap:balance}}
