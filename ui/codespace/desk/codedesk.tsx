@@ -158,7 +158,7 @@ export function CodeDesk({ sid, used, busy, create, say, ask }: Props) {
           </div>
         ) : (
           <>
-            <button type="button" className="cdk-btn cdk-main" disabled={lock} onClick={pick}>
+            <button type="button" className="cdk-btn cdk-main cdk-pick" disabled={lock} onClick={pick}>
               <I.FolderPlus size={14} />
               <span className="cdk-t">{away ? tr("Chọn lại thư mục") : trc("Mở thư mục", "phiên")}</span></button>
             <span className="cdk-note">{away

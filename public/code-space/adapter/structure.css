@@ -25,6 +25,9 @@ html:has(.cs-root) :where(.md-table-scroll,[data-native-scrollbar]){scrollbar-wi
 html:has(.cs-root) :where(h1,h2){font-variation-settings:"ROND" 20,"slnt" 0,"wdth" 100}
 html:has(.cs-root) :where(h3,h4,h5,h6){font-variation-settings:"ROND" 20,"slnt" 0,"wdth" 94}
 html:has(.cs-root) :where(code,pre,kbd,samp){font-variation-settings:normal}
+/* Dock của Prism (shadow DOM) tự đặt chồng phông của máy ở :host; phần tử chủ nằm ngoài shadow nên luật ở đây thắng. Cho
+   Dock theo đúng phông của cả trang, thay vì để nó vô tình thừa hưởng từ phần xóa kiểu ở type.css. */
+[data-testid="ag-prism-dock-host"]{font-family:var(--font-sans)}
 /* Nét của icon (bộ riêng ở ui/levitateicons.ts): CSS của trang chat không được vẽ dày hay mảnh thêm. */
 :where(html:has(.cs-root)) :where(svg.ph){stroke-width:2}
 :where(html:has(.cs-root)) :where(svg.mph path){stroke-width:.19}
@@ -188,6 +191,23 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
   background:var(--secondary);white-space:pre-wrap;line-height:1.55;font-size:14.5px}
 .cs-agent{display:flex;flex-direction:column;gap:10px;font-size:14.5px;line-height:1.65}
 .cs-md{min-width:0}
+/* Câu trả lời: khoảng cách giữa các khối, cỡ tiêu đề, dấu đầu dòng (lớp chữ nền ở type.css đã xóa hết giá trị sẵn của
+   trình duyệt). :where để luật của Prism cho cùng khối luôn thắng. */
+:where(.cs-md) :where(p,ul,ol){margin:0 0 10px}
+:where(.cs-md) :where(h1,h2,h3,h4){margin:18px 0 8px;font-weight:500;line-height:1.35;color:var(--foreground)}
+:where(.cs-md) :where(h1){font-size:20px}
+:where(.cs-md) :where(h2){font-size:18px}
+:where(.cs-md) :where(h3){font-size:16px}
+:where(.cs-md) :where(h4){font-size:14.5px}
+:where(.cs-md) :where(ul,ol){padding-left:1.5em}
+:where(.cs-md) :where(ul){list-style:disc}
+:where(.cs-md) :where(ol){list-style:decimal}
+:where(.cs-md) :where(ul.contains-task-list){list-style:none;padding-left:0}
+:where(.cs-md) :where(li+li){margin-top:4px}
+:where(.cs-md) :where(li)>:where(ul,ol){margin:4px 0 0}
+:where(.cs-md) :where(li)::marker{color:var(--muted-foreground)}
+:where(.cs-md)>:where(:first-child){margin-top:0}
+:where(.cs-md)>:where(:last-child){margin-bottom:0}
 .cs-tool{border-radius:10px;font-size:13px}
 /* Dòng công cụ theo số đo của chủ nhà gốc: cao 26px, bo 6px, nền và viền mờ, chữ 12px. */
 .cs-tool-h{display:flex;align-items:center;gap:8px;min-height:26px;padding-right:10px;border-radius:6px;min-width:0;
@@ -229,6 +249,7 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
 .cs-wswait b{font-weight:500}
 .cs-plan{display:flex;flex-direction:column;gap:4px;font-size:13px;padding:10px 12px;border-radius:10px;
   border:1px solid var(--border)}
+.cs-plan>div{display:flex;align-items:center;gap:8px}
 .cs-plan [data-status="completed"]{text-decoration:line-through;color:var(--muted-foreground)}
 .cs-changed{border-radius:12px;border:1px solid var(--card-border);background:var(--card);overflow:hidden;
   font-size:13px}
@@ -536,12 +557,15 @@ button.cs-mi,a.cs-mi{width:100%;border:0;background:none;color:inherit;font:inhe
 .cs-att-s{flex:none;font-size:11.5px}
 .cs-att-x,.cs-att-open{display:flex;align-items:center;gap:6px;border:0;background:none;color:inherit;font:inherit;
   cursor:pointer;padding:0;min-width:0}
+/* Thẻ tệp trong câu hỏi đã gửi: cả thẻ là một nút, không có nút xóa, nên hai lề bằng nhau. */
+.cs-att.cs-att-open{padding:0 10px}
 .cs-att-x{display:grid;place-items:center;width:22px;height:22px;flex:none;border-radius:6px;
   color:var(--muted-foreground)}
 .cs-att-x:hover{background:var(--secondary);color:var(--foreground)}
 .cs-pills{display:flex;flex-wrap:wrap;gap:4px}
 .cs-pills .cs-chip{height:26px;font-size:12.5px;border:1px solid var(--border)}
 .cs-errbox{display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:12px;border:1px solid var(--border)}
+.cs-errbox>.cs-mgroup-h{display:flex;align-items:center;gap:6px;padding:4px 6px 0}
 .cs-trace{margin:0;max-height:60vh;overflow:auto;font-family:var(--font-mono);font-size:12.5px;line-height:1.5;
   white-space:pre-wrap}
 .cs-trace [data-bad]{color:var(--destructive,inherit)}

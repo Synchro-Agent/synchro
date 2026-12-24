@@ -64,4 +64,7 @@
   .cdk-side .cdk-add,.cdk-side .cdk-del{display:none}
   .cdk-main .cdk-t,.cdk-branch .cdk-t{max-width:16vw}
 }
+/* Chưa mở thư mục nào: hàng chỉ có nút này và một dòng chú thích, nên tên nút luôn đủ chữ, chú thích mới bị rút. */
+.cdk-pick{flex:none}
+.cdk-pick .cdk-t{max-width:none}
 @media (prefers-reduced-motion:reduce){.cdk-btn{transition:none}}
