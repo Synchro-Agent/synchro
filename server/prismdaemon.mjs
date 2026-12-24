@@ -52,6 +52,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { installNetGate, localPorts } from "./prismnet.mjs";
 import { installSecretFs } from "./prismsecretfs.mjs";
+import { START_LOOK } from "./prismlook.mjs";
 
 /** Ngữ cảnh của lần giao binding đang xử lý: wsUrl là tab gọi, net cho biết việc này được gọi mạng. */
 const callerOf = new AsyncLocalStorage();
@@ -347,12 +348,13 @@ async function heal() {
 }
 
 // ── Khởi động ────────────────────────────────────────────────────────────────────────────────────────────────────
-/** config.json của tài khoản: chưa có thì tạo như bộ cài upstream tạo cho bản cài mới (tools/install-plugin.cjs). */
+/** config.json của tài khoản: chưa có thì tạo như bộ cài upstream tạo cho bản cài mới (tools/install-plugin.cjs),
+ *  cộng các hiệu ứng mở sẵn. Đã có thì không đụng tới: người dùng tắt gì thì giữ tắt. */
 function ensureAccountConfig(rootDir, fresh) {
   const file = path.join(rootDir, "config.json");
   if (!fs.existsSync(file)) {
     const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(fresh(), null, 2) + "\n", { mode: 0o600 });
+    fs.writeFileSync(tmp, JSON.stringify(fresh(START_LOOK), null, 2) + "\n", { mode: 0o600 });
     fs.renameSync(tmp, file);
   }
   return file;

@@ -1,6 +1,7 @@
 // Tiến trình daemon Prism của một tài khoản (server/codeprism.ts + server/prismdaemon.mjs), không cần trang:
-//   1. bản cài của tài khoản: config.json lần đầu đúng bằng createFreshInstallConfig() của upstream; thư mục nhà của
-//      tiến trình là <thư mục cài>/home (dữ liệu upstream ghi theo os.homedir() là của riêng tài khoản);
+//   1. bản cài của tài khoản: config.json lần đầu = createFreshInstallConfig() của upstream + hiệu ứng mở sẵn, đã tắt
+//      thì giữ tắt; thư mục nhà của tiến trình là <thư mục cài>/home (dữ liệu upstream ghi theo os.homedir() là của
+//      riêng tài khoản);
 //   2. chuyển cấu hình cũ trong trình duyệt: chỉ khóa hợp lệ theo validateConfigEntry của upstream được ghi, khóa lạ /
 //      giá trị sai bị từ chối và báo lại;
 //   3. hai tài khoản có hai tiến trình, hai thư mục nhà;
@@ -26,7 +27,8 @@ const alive = (pid) => {
 
 const { "server/prismtransport": T } = await loadTs(["server/prismtransport"]);
 const TREE = path.resolve("vendor/obsidian-prism");
-const { createFreshInstallConfig } = createRequire(path.join(TREE, "cdp.js"))("./src/config/schema.cjs");
+const { createFreshInstallConfig, validateConfigEntry } =
+  createRequire(path.join(TREE, "cdp.js"))("./src/config/schema.cjs");
 const vendorBefore = fs.readdirSync(TREE).sort().join();
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "prism-daemon-")));
 const pids = [];
@@ -44,10 +46,16 @@ try {
   ok(st?.daemon?.home === path.join(a.acctDir, "home"), "thư mục nhà của tiến trình là <thư mục tài khoản>/home",
     st?.daemon?.home);
   const cfg = JSON.parse(fs.readFileSync(path.join(inst(a), "config.json"), "utf8"));
+  // Mở lần đầu phải thấy hiệu ứng: bốn linh vật, quầng sáng, gợn sóng. Mọi khóa khác đúng như bản cài mới của upstream.
+  const fresh = createFreshInstallConfig();
+  const look = { homeGlow: true, homeRipple: true, ripple: "on", mascot: "quad-minis", cornerStyle: "soft",
+    darkAura: "balanced", hiddenDockTabs: "wallpaper,ai", features: { ...fresh.features, mascot: true } };
   let same = true;
-  try { assert.deepEqual(cfg, createFreshInstallConfig()); }
+  try { assert.deepEqual(cfg, { ...fresh, ...look }); }
   catch (e) { same = false; console.log(String(e.message).slice(0, 600)); }
-  ok(same, "config.json lần đầu = createFreshInstallConfig()");
+  ok(same, "config.json lần đầu = createFreshInstallConfig() + các hiệu ứng mở sẵn");
+  ok(["homeGlow", "homeRipple", "mascot", "cornerStyle", "darkAura", "hiddenDockTabs"]
+    .every((k) => validateConfigEntry(k, cfg[k])), "giá trị mở sẵn hợp lệ theo schema upstream");
   ok(fs.lstatSync(path.join(inst(a), "src")).isSymbolicLink(), "mã của bản cài là liên kết tới cây vendored");
   ok(st?.daemon?.refused?.exec === 0 && st?.daemon?.refused?.net === 0, "khởi động không mở tiến trình hay gọi mạng",
     JSON.stringify(st?.daemon?.refused));
@@ -62,6 +70,15 @@ try {
   const r2 = await T.migrateLegacy(a.uid, { chiCoKhoaLa: true });
   ok(r2.ok && r2.applied.length === 0 && r2.rejected.join() === "chiCoKhoaLa", "không có khóa hợp lệ: không ghi gì",
     JSON.stringify(r2));
+
+  console.log("2b. người dùng tắt hiệu ứng thì mở lại vẫn tắt");
+  await T.migrateLegacy(a.uid, { homeGlow: false, mascot: "off" });
+  await T.stopAllHosts();
+  await T.hostFor({ ...a, localeHint: "en-US", tree: TREE });
+  pids.push((await T.transportState(a.uid))?.daemon?.pid);
+  const cfg3 = JSON.parse(fs.readFileSync(path.join(inst(a), "config.json"), "utf8"));
+  ok(cfg3.homeGlow === false && cfg3.mascot === "off" && cfg3.homeRipple === true, "lựa chọn được giữ",
+    JSON.stringify({ g: cfg3.homeGlow, m: cfg3.mascot, r: cfg3.homeRipple }));
 
   console.log("3. hai tài khoản");
   const b = { uid: "u-daemon-b", acctDir: path.join(tmp, "b") };
@@ -79,7 +96,7 @@ try {
   await T.stopAllHosts();
   const t0 = Date.now();
   while (pids.some((p) => p && alive(p)) && Date.now() - t0 < 10000) await new Promise((r) => setTimeout(r, 100));
-  ok(pids.length === 2 && pids.every((p) => p && !alive(p)), "các tiến trình daemon đã thoát", JSON.stringify(pids));
+  ok(pids.length === 3 && pids.every((p) => p && !alive(p)), "các tiến trình daemon đã thoát", JSON.stringify(pids));
   ok(fs.readdirSync(TREE).sort().join() === vendorBefore, "cây vendored không có tệp mới");
   fs.rmSync(tmp, { recursive: true, force: true });
 }
