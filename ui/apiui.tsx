@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import * as I from "./icons";
 import { Dropdown } from "./listbox";
+import { usd } from "./i18n";
 import { useApp } from "./store";
 import { call, ago } from "./adminui";
 import { refreshModels } from "./models";
@@ -85,7 +86,6 @@ function KeyForm({ p, busy, err, ws, onCancel, onSave }: { p: ApiProvider; busy:
   );
 }
 
-const usd = (v: number) => `$${v.toFixed(2)}`;
 // Số dư API đã nạp: hãng không báo số dư cho khóa, nên quản trị viên nhập số tiền đã nạp; Synchro trừ dần theo chi phí thật.
 function CreditRow({ p, credit, onChange, owner }: { p: ApiProvider; credit: Credit | null; onChange: (s: ApiState) => void; owner: boolean }) {
   const app = useApp();

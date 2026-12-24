@@ -23,8 +23,8 @@ import { PageBar, usePage } from "./pager";
 import { buildPptx, PPTX_FRAME_JS, type DeckSlide } from "./deckpptx";
 import { fontEmbedCss, svgDownload } from "./artfonts";
 import { toastBelow } from "./toastplace";
-import { drawMermaid, exportDoc, mermaidPng, printPage, svgToPng } from "./docexport";
-import { htmlToBlocks, svgText } from "./htmlblocks";
+import { drawMermaid, exportDoc, mermaidFile, mermaidPng, printPage, svgToPng } from "./docexport";
+import { htmlToBlocks } from "./htmlblocks";
 
 export type ArtVersion = ArtBlock & { at?: number };
 
@@ -726,15 +726,12 @@ Yêu cầu: ${req.trim()}`);
       { label: "PNG", sub: "Ảnh sơ đồ", run: () => withPreview(async () => {
         saveBlob((await svgToPng(drawn())).blob, `${name}.png`); done(`${name}.png`);
       }, 4000) }, { label: "D2", sub: "Mã nguồn sơ đồ", run: source });
-  } else if (art.type === "mermaid") items.push({ label: "SVG", sub: "Sơ đồ dạng vector", run: () => withPreview(() => {
-    const n = `${name}.svg`, svg = svgText(shown(".art-mermaid svg"));
-    saveBlob(new Blob([svg], { type: "image/svg+xml" }), n); done(n);
-  }, 1200) },
-    { label: "PNG", sub: "Ảnh sơ đồ", run: () => withPreview(async () => {
-      const el = shown(".art-mermaid svg");
-      const bg = getComputedStyle(el.closest(".art-md") ?? el).backgroundColor;
-      saveBlob(await mermaidPng(el, art.content, bg), `${name}.png`); done(`${name}.png`);
-    }, 1200) }, { label: "Mermaid", sub: "Mã nguồn sơ đồ", run: source });
+  } else if (art.type === "mermaid") items.push({ label: "SVG", sub: "Sơ đồ dạng vector", run: async () => {
+    saveBlob(new Blob([await mermaidFile(art.content)], { type: "image/svg+xml" }), `${name}.svg`); done(`${name}.svg`);
+  } },
+    { label: "PNG", sub: "Ảnh sơ đồ", run: async () => {
+      saveBlob(await mermaidPng(art.content), `${name}.png`); done(`${name}.png`);
+    } }, { label: "Mermaid", sub: "Mã nguồn sơ đồ", run: source });
   else items.push({ label: tr("Tệp mã nguồn"), sub: artFileName(art), run: source });
   const lines = art.content.split("\n");
   return (

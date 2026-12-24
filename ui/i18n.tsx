@@ -46,6 +46,9 @@ export const useLangReady = () => useLangVer() > 0;
 export const useLangVer = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => (settled[cur] ? langVer + 1 : 0), () => 0);
 /** Định dạng ngày giờ, con số theo ngôn ngữ giao diện (không theo ngôn ngữ của trình duyệt). */
 export const locale = () => (cur === "en" ? "en-US" : "vi-VN");
+/** Số tiền đô la theo cách viết số của ngôn ngữ đang dùng: $1,23 (tiếng Việt), $1.23 (tiếng Anh). */
+export const usd = (v: number, digits = 2) =>
+  `$${v.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 export const LANG_NAMES: Record<Lang, string> = { vi: "Tiếng Việt", en: "English" };
 
 export function tr(s: string, lang: Lang = cur): string {

@@ -2,17 +2,17 @@
 // TypeScript của dự án, nên bài kiểm bấm đúng nút, chạy đúng mã của ứng dụng, chỉ có các API là do bài kiểm đóng vai.
 // Dùng: const b = await bundleUi(`import { X } from "./ui/x"; …`); phát b.dir ở /b/ rồi nạp /b/main.js;
 // xong gọi b.remove().
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import os from "node:os";
 import path from "node:path";
 
 const root = process.cwd();
 const R = createRequire(path.join(root, "package.json"));
 
 export async function bundleUi(entry) {
-  const cache = path.join(root, "node_modules", ".cache");
-  mkdirSync(cache, { recursive: true });
-  const dir = mkdtempSync(path.join(cache, "synchro-uib-"));
+  // Ngoài repo: node_modules có thể là liên kết tới bản dùng chung của một thư mục làm việc khác.
+  const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "synchro-uib-")));
   // Tệp vào nằm trong thư mục tạm; đường dẫn "./ui/…" của nó tính từ gốc repo.
   const file = path.join(dir, "entry.tsx");
   writeFileSync(

@@ -4,12 +4,12 @@
 import { useEffect, useState } from "react";
 import "./styles/usage.css";
 import { BrandLogo, ProviderLogo } from "./brands";
-import { getLang, tf, tr, trc } from "./i18n";
+import { getLang, tf, tr, trc, usd } from "./i18n";
 import * as I from "./icons";
 import { ageText, resetSentence } from "./resetfmt";
 import type { Credit, Limit, PlanWindow, SubUsage, UsageState, VendorUsage } from "./usagering";
 
-export const money = (v: number) => (v > 0 && v < 0.01 ? "<$0.01" : `$${v.toFixed(v >= 100 ? 0 : 2)}`);
+export const money = (v: number) => (v > 0 && v < 0.01 ? `<${usd(0.01)}` : usd(v, v >= 100 ? 0 : 2));
 /** Màu chỉ đổi khi gần hết (từ 80%) và khi đã hết. */
 export const level = (p: number) => (p >= 100 ? "hot" : p >= 80 ? "warn" : "");
 /** Chưa dùng mới ghi 0%, đã hết mới ghi 100%: 0,3% không phải là chưa dùng, 99,7% vẫn còn gửi được. */
@@ -141,7 +141,7 @@ function KeyCard({ rows, limits, now }: { rows: KeyRow[]; limits: Limit[]; now: 
   const capped = limits.filter((l) => l.limit !== null);
   return (
     <section className="us-card" aria-label={trc("Khóa API", "mức dùng")}>
-      <header><I.Key size={20} /><b>{trc("Khóa API", "mức dùng")}</b></header>
+      <header><I.Key size={16} /><b>{trc("Khóa API", "mức dùng")}</b></header>
       {rows.map((r) => (
         <div key={r.vendor} className="us-key">
           <ProviderLogo p={{ id: r.vendor, kind: r.vendor, name: r.name, logo: r.logo }} size={16} />

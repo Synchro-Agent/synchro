@@ -3,6 +3,7 @@
 // Tách khỏi ui/md.tsx vì chỉ Synchro Code dùng; trang chat không phải tải trước.
 import { useEffect, useState } from "react";
 import { checkPkg, cronInfo, findCron, parsePackages, type Pkg } from "./devtools";
+import { drawMermaid, mermaidFile, mermaidPng } from "./docexport";
 import * as I from "./icons";
 import { locale, tr } from "./i18n";
 
@@ -21,28 +22,22 @@ function MermaidView({ code }: { code: string }) {
   const draw = async () => {
     setOpen(true); setErr("");
     try {
-      const mm = (await import("mermaid")).default;
-      mm.initialize({ startOnLoad: false, securityLevel: "strict", theme: document.documentElement.dataset.theme === "dark" ? "dark" : "default" });
-      const r = await mm.render("mm" + Date.now(), code);
-      setSvg(r.svg);
+      setSvg(await drawMermaid(code, { dark: document.documentElement.dataset.theme === "dark" }));
     } catch (e) { setErr(String((e as Error).message ?? e).slice(0, 200)); }
   };
-  const save = (kind: "svg" | "png") => {
-    const dl = (url: string, ext: string) => { const a = document.createElement("a"); a.href = url; a.download = "so-do." + ext; a.click(); };
-    if (kind === "svg") { const u = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })); dl(u, "svg"); setTimeout(() => URL.revokeObjectURL(u), 500); return; }
-    const el = document.createElement("div"); el.innerHTML = svg;
-    const s = el.querySelector("svg"); if (!s) return;
-    const vb = s.viewBox.baseVal; const w = (vb?.width || 800) * 2, h = (vb?.height || 600) * 2;
-    s.setAttribute("width", String(w)); s.setAttribute("height", String(h));
-    const img = new Image();
-    img.onload = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d")!; x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0); dl(c.toDataURL("image/png"), "png"); };
-    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(s));
+  const save = async (kind: "svg" | "png") => {
+    try {
+      const file = kind === "png" ? await mermaidPng(code) : new Blob([await mermaidFile(code)], { type: "image/svg+xml" });
+      const a = document.createElement("a"), url = URL.createObjectURL(file);
+      a.href = url; a.download = "so-do." + kind; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 500);
+    } catch (e) { setErr(String((e as Error).message ?? e).slice(0, 200)); }
   };
   return (
     <div className="cb-w col">
       {!open ? <button className="cb-btn" onClick={draw}>{tr("📊 Vẽ sơ đồ")}</button> : (
         <>
-          <div className="cb-w"><b>{tr("Sơ đồ")}</b><button className="cb-btn" onClick={() => setZ((x) => Math.max(0.4, x - 0.2))} aria-label={tr("Thu nhỏ hình")}><I.Minus size={14} /></button><span>{Math.round(z * 100)}%</span><button className="cb-btn" onClick={() => setZ((x) => Math.min(3, x + 0.2))} aria-label={tr("Phóng to hình")}><I.Plus size={14} /></button><button className="cb-btn" onClick={() => setZ(1)}>{tr("Đặt lại")}</button><button className="cb-btn" onClick={() => save("svg")}>SVG</button><button className="cb-btn" onClick={() => save("png")}>PNG</button></div>
+          <div className="cb-w"><b>{tr("Sơ đồ")}</b><button className="cb-btn" onClick={() => setZ((x) => Math.max(0.4, x - 0.2))} aria-label={tr("Thu nhỏ hình")}><I.Minus size={14} /></button><span>{Math.round(z * 100)}%</span><button className="cb-btn" onClick={() => setZ((x) => Math.min(3, x + 0.2))} aria-label={tr("Phóng to hình")}><I.Plus size={14} /></button><button className="cb-btn" onClick={() => setZ(1)}>{tr("Đặt lại")}</button><button className="cb-btn" onClick={() => void save("svg")}>SVG</button><button className="cb-btn" onClick={() => void save("png")}>PNG</button></div>
           {err ? <em>{tr("Không vẽ được:")} {err}</em> : <div className="cb-mm"><div style={{ transform: `scale(${z})`, transformOrigin: "top left" }} dangerouslySetInnerHTML={{ __html: svg }} /></div>}
         </>
       )}

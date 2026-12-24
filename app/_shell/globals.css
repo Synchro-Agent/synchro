@@ -2468,10 +2468,11 @@ html body .scroll-down.gen{left:50%;translate:-50% 0;width:auto;padding:0 14px 0
 /* ---------------------------------------------------------------- hình minh họa trong chat */
 .viz-card{margin:12px 0;border-radius:var(--r-card);border:.5px solid var(--border);background:var(--card);padding:14px;overflow:auto}
 .viz-widget{padding:0;overflow:hidden}
-/* Sơ đồ Mermaid (md.tsx MermaidCard): không cao quá min(70vh, 520px); nút phóng to ở góc mở cả màn hình. */
-.viz-mm{position:relative}
+/* Sơ đồ Mermaid (md.tsx MermaidCard): không cao quá min(70vh, 520px); nút phóng to có hàng riêng ở góc trên, không đè
+   lên ô nào của sơ đồ, và mở cả màn hình. */
+.viz-mm{display:flex;flex-direction:column;padding-top:8px}
 .viz-mm .art-mermaid svg{max-height:min(70vh,520px)}
-.viz-zoom{position:absolute;top:8px;right:8px;z-index:1;width:30px;height:30px;background:var(--card);box-shadow:0 0 0 .5px var(--border-strong)}
+.viz-zoom{align-self:flex-end;flex:none;width:30px;height:30px;margin:0 -6px 4px 0}
 .viz-full{z-index:calc(var(--z-full) + 220);padding:24px}
 .viz-full-b{position:relative;display:flex;align-items:center;justify-content:center;width:min(1200px,100%);height:100%;box-sizing:border-box;overflow:auto;padding:48px 24px 24px;border-radius:var(--r-card);background:var(--card);box-shadow:0 20px 60px rgba(0,0,0,.3)}
 .viz-full-b .art-mermaid{width:100%}
@@ -3803,7 +3804,14 @@ body{text-wrap-style:pretty}
 
 /* Markdown: trích dẫn, đường kẻ, ô đánh dấu của checklist (md.tsx). */
 :where(.ai-msg,.mdx) blockquote{margin:10px 0;padding:6px 14px;border-left:3px solid var(--border-strong);color:var(--text-2);background:color-mix(in srgb,var(--hover) 45%,transparent);border-radius:0 8px 8px 0}
-:where(.ai-msg,.mdx) blockquote p{margin:4px 0}
+/* Không dùng :where: lề đoạn văn của câu trả lời (.ai-msg p) sẽ thắng và khối trích dẫn thừa một dòng trống ở đáy. */
+:is(.ai-msg,.mdx) blockquote :is(p,ul,ol){margin:4px 0}
+/* Ô lưu ý ("> [!TIP]"…): nền phẳng, icon và tên loại; không tô màu theo loại. */
+:is(.ai-msg,.mdx) .markdown-alert{margin:10px 0;padding:10px 14px;border-radius:var(--r-plate);background:var(--hover)}
+:is(.ai-msg,.mdx) .markdown-alert :is(p,ul,ol){margin:4px 0}
+:is(.ai-msg,.mdx) .markdown-alert>.markdown-alert-title{display:flex;align-items:center;gap:8px;margin-top:0;color:var(--text-2);
+  font-size:var(--fs-label);font-weight:var(--fw-label)}
+:is(.ai-msg,.mdx) .markdown-alert>:last-child{margin-bottom:0}
 :where(.ai-msg,.mdx) hr{border:0;border-top:1px solid var(--border);margin:18px 0}
 :where(.ai-msg,.mdx) li.task{list-style:none;margin-left:-1.2em;display:flex;gap:8px;align-items:baseline}
 :where(.ai-msg,.mdx) li.task .tick{flex:none;width:13px;height:13px;border:1.5px solid var(--text-3);border-radius:3px;transform:translateY(2px)}

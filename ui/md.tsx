@@ -342,15 +342,16 @@ function BlockView({ b, x }: { b: Block; x: Ctx }): React.ReactNode {
     case "hr": return <hr />;
     case "quote": {
       // Thẻ cảnh báo kiểu GitHub ("> [!TIP]"…): chủ nhà gốc vẽ div.markdown-alert.markdown-alert-<loại> có dòng tiêu
-      // đề .markdown-alert-title, Prism tô viền và màu theo loại. Chat của Synchro giữ trích dẫn thường.
+      // đề .markdown-alert-title, Prism tô viền và màu theo loại. Chat của Synchro: một ô lưu ý màu trung tính, có icon.
       const head = b.c[0];
-      const m = x.host && head?.t === "p" ? ALERT_RE.exec(head.s) : null;
+      const m = head?.t === "p" ? ALERT_RE.exec(head.s) : null;
       if (!m || head?.t !== "p") return <blockquote>{renderBlocks(b.c, x)}</blockquote>;
       const kind = m[1].toLowerCase();
       const rest = head.s.slice(m[0].length);
+      const AlertIcon = kind === "tip" ? I.Bulb : kind === "note" ? I.InfoCircle : I.Alert;
       return (
         <div className={`markdown-alert markdown-alert-${kind}`}>
-          <p className="markdown-alert-title">{alertTitle(kind)}</p>
+          <p className="markdown-alert-title">{!x.host && <AlertIcon size={16} />}{alertTitle(kind)}</p>
           {rest.trim() && <p><Inline t={rest} w={head.end >= x.tail} open={head.end >= x.last} /></p>}
           {renderBlocks(b.c.slice(1), x)}
         </div>
