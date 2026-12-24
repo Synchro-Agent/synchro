@@ -126,7 +126,8 @@ try {
     name.data = "Claude Fable 5.1 Medium"; if (effort) effort.style.display = "none";
     for (let w = 660; w >= 520; w -= 10) {
       c.style.width = w + "px"; await new Promise((r) => setTimeout(r, 60));
-      const seen = [...c.querySelectorAll(".cs-foot-l .cs-chip > span")].filter((e) => e.getClientRects().length);
+      const seen = [...c.querySelectorAll(".cs-foot-l .cs-chip > span, .cs-foot-r .cs-chip > .cs-chip-t")]
+        .filter((e) => e.getClientRects().length);
       shown.push(seen.filter((e) => e.matches(".cs-chip-t")).length);
       for (const e of seen) if (e.scrollWidth > e.clientWidth + 1) bad.push([w, e.textContent, e.clientWidth]);
     }
@@ -144,6 +145,12 @@ try {
   await shot("plus-menu");
   await esc(); await sleep(200);
   ok(!(await has('[data-testid="context-menu-popup"]')), "Esc đóng menu +");
+  await click(tid("cs-usage-button"));
+  await until(`!!document.querySelector('[data-testid="agy-stats-popup"]')`, 5000, "bảng mức dùng");
+  await sleep(800);
+  await shot("usage-popup");
+  await esc(); await sleep(200);
+  ok(!(await has('[data-testid="agy-stats-popup"]')), "Esc đóng bảng mức dùng");
   await click(tid("cs-plus-button"));
   await click(tid("cs-upload"));
   await until(`!!${tid("cs-upload-zone")}`, 5000, "hộp tải lên");
@@ -185,6 +192,21 @@ try {
   await idle();
   const sid = await sidNow();
   ok(!!sid, "phiên mới đã có mã", sid);
+  // Trong hội thoại Prism chèn cụm số đo cạnh tên model: tên vẫn phải đọc được trọn (mức nỗ lực theo sau cắt được).
+  await until(`!!document.querySelector("#ag-prism-pulse-bar")?.offsetWidth`, 20000, "cụm số đo của Prism");
+  for (const w of [1440, 1024, 900, 768]) {
+    await t.size(w, 900); await sleep(900);
+    const m = await ev(`(async () => {
+      const l = document.querySelector(".cs-mtrig-l"), name = l.firstChild, was = name.data;
+      name.data = "Claude Haiku 5.5"; await new Promise((r) => setTimeout(r, 60));
+      const r = document.createRange(); r.selectNodeContents(name);
+      const over = r.getBoundingClientRect().right - l.getBoundingClientRect().right;
+      const out = [...document.querySelectorAll(".cs-foot-r > *")].at(-1).getBoundingClientRect().right
+        - document.querySelector(".surface-composer-card").getBoundingClientRect().right;
+      const shown = l.clientWidth; name.data = was; return { over, shown, out }; })()`);
+    ok(m.over <= 1 && m.out <= 0, `${w}px: tên model đọc được cạnh cụm số đo`, m);
+  }
+  await t.size(1440, 900); await sleep(600);
 
   console.log("— lệnh / và @");
   await typeBox("/re");
@@ -366,12 +388,13 @@ try {
   await shot("context-popup");
   await esc(); await sleep(200);
   ok(!(await has('[data-testid="agy-context-popup"]')), "Esc đóng bảng ngữ cảnh");
-  await click(tid("cs-usage-button"));
-  await until(`!!document.querySelector('[data-testid="agy-stats-popup"]')`, 5000, "bảng mức dùng");
-  await sleep(800);
-  await shot("usage-popup");
-  await esc(); await sleep(200);
-  ok(!(await has('[data-testid="agy-stats-popup"]')), "Esc đóng bảng mức dùng");
+  // Cụm số đo đã có mức dùng nên vòng mức dùng nhường chỗ; bảng đầy đủ vẫn mở được từ bảng chọn model.
+  ok(!(await ev(`${tid("cs-usage-button")}.offsetWidth`)), "vòng mức dùng nhường chỗ cho tên model");
+  await click(tid("model-selector-trigger"));
+  await t.hover(...(await at(tid("model-selector-view-usage"), "Xem mức dùng")));
+  await until(`!!document.querySelector(".cs-musage")?.offsetWidth`, 5000, "mức dùng trong bảng model");
+  await shot("usage-in-models");
+  await esc(); await esc(); await sleep(200);
   const turns0 = await ev(`document.querySelectorAll(".cs-turn").length`);
   await click(tid("cs-more-button"));
   await shot("more-menu");

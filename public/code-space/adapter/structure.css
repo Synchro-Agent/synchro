@@ -348,11 +348,14 @@ html:is([data-ag-cs-theme="light"],[data-theme="light"]:not([data-ag-cs-theme]))
 .cs-foot-l,.cs-foot-l .flex{display:flex;align-items:center;min-width:0}
 .cs-foot-l{flex:1;gap:6px}
 /* Như chủ nhà gốc: bên trái là nút + và model, bên phải là quyền và nút gửi; Prism chèn cụm số đo vào giữa hai bên. Tên
-   model quá dài mới cắt bằng dấu ba chấm. Có cụm số đo thì nút chế độ còn biểu tượng (tên đầy đủ ở aria-label và menu),
-   nút quyền giữ tên; thanh hẹp (khung bên phải mở, điện thoại) thì cả hai còn biểu tượng. */
+   model quá dài mới cắt bằng dấu ba chấm. Có cụm số đo thì chỗ còn lại dành cho tên model: nút chế độ, nút quyền còn
+   biểu tượng (tên ở lời nhắc khi rê chuột và trong menu), vòng mức dùng lặp lại số đầu cụm nên nhường chỗ (bảng mức
+   dùng vẫn mở được từ bảng chọn model). Thanh hẹp (khung bên phải mở, điện thoại) thì chế độ và quyền cũng còn biểu
+   tượng. */
 .agy-composer-footer{container:cs-foot / inline-size}
-.agy-composer-footer:has(>#ag-prism-pulse-bar) .cs-chip[data-testid="cs-mode-trigger"]{padding:0 8px}
-.agy-composer-footer:has(>#ag-prism-pulse-bar) .cs-chip[data-testid="cs-mode-trigger"]>:is(.cs-chip-t,.cs-chip-t+svg){
+.agy-composer-footer:has(>#ag-prism-pulse-bar) .cs-foot-r .cs-chip{padding:0 8px}
+.agy-composer-footer:has(>#ag-prism-pulse-bar) .cs-foot-r .cs-chip>:is(.cs-chip-t,.cs-chip-t+svg),
+.agy-composer-footer>#ag-prism-pulse-bar:not([data-no-q="1"])~.cs-foot-r>:has(>[data-testid="cs-usage-button"]){
   display:none}
 @container cs-foot (max-width:600px){
   .cs-foot-r .cs-chip:has(>.cs-chip-t){padding:0 8px}
@@ -378,12 +381,10 @@ html:is([data-ag-cs-theme="light"],[data-theme="light"]:not([data-ag-cs-theme]))
    hai vòng nhường ngay khi có nút Cải thiện, và chế độ, quyền nhường khi có nút Khôi phục. */
 .agy-composer-footer:has([data-testid="prism-prompt-enhancer-restore"]:not([hidden])) .cs-foot-r>
   :has(>:is([data-testid="cs-ctx-button"],[data-testid="cs-usage-button"],[data-testid="cs-more-button"])){display:none}
-/* Nút Cải thiện đứng cùng cụm số đo: hai vòng lặp lại số của cụm đó nên nhường chỗ, nút quyền còn biểu tượng. Lúc có
-   thêm nút Khôi phục và dòng trạng thái thì chế độ và quyền nhường nốt. */
+/* Nút Cải thiện đứng cùng cụm số đo: hai vòng lặp lại số của cụm đó nên nhường chỗ. Lúc có thêm nút Khôi phục và dòng
+   trạng thái thì chế độ và quyền nhường nốt. */
 .agy-composer-footer:has(>#ag-prism-pulse-bar):has([data-testid="prism-prompt-enhancer-btn"]) .cs-foot-r>
   :has(>:is([data-testid="cs-ctx-button"],[data-testid="cs-usage-button"])){display:none}
-.agy-composer-footer:has(>#ag-prism-pulse-bar):has([data-testid="prism-prompt-enhancer-btn"]) .cs-foot-r
-  .cs-chip>:is(.cs-chip-t,.cs-chip-t+svg){display:none}
 .agy-composer-footer:has(>#ag-prism-pulse-bar):has([data-testid="prism-prompt-enhancer-restore"]:not([hidden]))
   .cs-foot-r>:has(.cs-chip){display:none}
 @media (max-width:600px){

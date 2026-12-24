@@ -53,6 +53,7 @@ function PermMenu({ mode, allow, setMode, resetAllow, bypass, say, over }: {
     <div ref={ref} className="cs-pop-anchor">
       <button type="button" data-testid="permissions-selector-trigger" data-ag-perm-mode={cur.tone} className="cs-chip"
         aria-haspopup="menu" aria-expanded={open} aria-label={`${tr("Quyền")}: ${tr(cur.label)}`}
+        title={`${tr("Quyền")}: ${tr(cur.label)}`}
         onClick={() => setOpen(!open)}>
         {permIcon(mode)}
         <span className="cs-chip-t">{tr(cur.label)}</span><I.Chevron size={13} />
