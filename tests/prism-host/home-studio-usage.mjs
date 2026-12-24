@@ -7,9 +7,12 @@
 //   2. hạn mức: mỗi bucket qua chuẩn hóa nguyên văn của Prism (normalizeRendererQuotaSummary rồi quotaMetrics của
 //      pulse-dashboard) giữ đúng phần còn lại và giờ đặt lại;
 //   3. tài khoản khác không thấy gì của tài khoản này (danh sách rỗng, quỹ đạo theo mã của người khác rỗng);
-//   4. ảnh chụp của tests/prism-ref (run.json của lần chụp S11, nếu có): ô số trên replica gốc và trên /code trùng
-//      nhau và trùng số tính ở (1); tài khoản trống hiện 0.
-// Chạy: node --test tests/prism-host/home-studio-usage.mjs   (SYNCHRO_URL, SYNCHRO_DB, PRISM_HOME_RUN tùy chọn)
+//   4. lần chụp mới nhất của tests/prism-ref (run.json, nếu có): ô số trên replica gốc và trên /code trùng nhau và
+//      trùng số tính ở (1); tài khoản trống hiện 0. Chụp lại sau mỗi lần đổi giao diện:
+//        PRISM_TREE=vendor/obsidian-prism PRISM_CODE=transport node tests/prism-ref/run.mjs
+//      Bộ chụp ghi vào <PRISM_RUN>/inventory; bài này đọc đúng chỗ đó, nên không chấm nhầm một lần chụp cũ.
+// Chạy: node --test tests/prism-host/home-studio-usage.mjs   (SYNCHRO_URL, SYNCHRO_DB, PRISM_RUN tùy chọn;
+//   PRISM_HOME_RUN=<run.json>: chấm một lần chụp cụ thể)
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -26,7 +29,8 @@ const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, "../..");
 const BASE = process.env.SYNCHRO_URL ?? "http://localhost:3300";
 const DB = process.env.SYNCHRO_DB ?? path.join(ROOT, "data-mock/synchro.db");
-const RUN_JSON = process.env.PRISM_HOME_RUN ?? path.join(ROOT, "../../s11/refs-run/inventory/run.json");
+const RUN_JSON = process.env.PRISM_HOME_RUN
+  ?? path.join(process.env.PRISM_RUN ?? path.join(ROOT, "../../refs-run"), "inventory/run.json");
 const usageCore = createRequire(import.meta.url)(path.join(ROOT, "vendor/obsidian-prism/usage-core.js"));
 
 // Mã số model như dịch vụ hội thoại của Levitate cấp (server/prismls.ts): 1000 + sha1(khóa) mod 1e6.
@@ -152,7 +156,8 @@ test("tài khoản khác không thấy phiên hay quỹ đạo của tài khoả
 });
 
 const SNAP_JSON = path.join(path.dirname(RUN_JSON), "home-snapshot.json");
-const shots = existsSync(RUN_JSON) ? JSON.parse(readFileSync(RUN_JSON, "utf8")).states ?? {} : null;
+const run = existsSync(RUN_JSON) ? JSON.parse(readFileSync(RUN_JSON, "utf8")) : null;
+const shots = run?.states ?? null;
 const shotSkip = !shots?.["home-studio-overview"] || !existsSync(SNAP_JSON)
   ? `chưa có lần chụp Home Studio (${RUN_JSON})` : false;
 
@@ -182,7 +187,10 @@ test("ảnh chụp: replica gốc và /code hiện cùng số, đúng số tính
     assert.equal(empty?.[side]?.step?.home?.stats?.sessions?.value, "0", `${side}: tài khoản trống có 0 phiên`);
   }
   assert.equal(shots["home-studio-expanded"]?.levitate?.step?.home?.expanded, "true", "chế độ mở rộng bật");
-  assert.equal(shots["home-studio-expanded"].levitate.step.titleReachable, true, "mở rộng rồi vẫn cuộn tới tiêu đề");
+  const { titleReachable } = shots["home-studio-expanded"].levitate.step;
+  // Lần chụp có trước khi bộ chụp biết đo tiêu đề thì không nói được gì: báo phải chụp lại, đừng báo giao diện hỏng.
+  assert.notEqual(titleReachable, undefined, `lần chụp ${run.at} chưa đo tiêu đề, cần chụp lại (${RUN_JSON})`);
+  assert.equal(titleReachable, true, "mở rộng rồi vẫn cuộn tới tiêu đề");
   assert.equal(shots["home-studio-quotas"]?.levitate?.step?.home?.tab, "quotas", "thẻ Quotas đang chọn");
   assert.equal(shots["home-studio-models"]?.levitate?.step?.home?.tab, "models", "thẻ Models đang chọn");
 });
