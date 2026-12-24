@@ -486,7 +486,7 @@ on("sim:boot", (p) => {
 });
 // Model vừa đưa khung lên để làm việc trên một máy: hiện chiếc máy ấy.
 on("panel:arg", (p) => {
-  if (!(p as { udid?: string } | null)?.udid) return;
+  if (typeof (p as { udid?: string } | null)?.udid !== "string") return;
   turnTo("device");
   device.changed("");
 });

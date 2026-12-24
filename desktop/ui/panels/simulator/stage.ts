@@ -12,6 +12,8 @@ const KEY_NAME: Record<string, string> = { action: "Nút tác vụ", "volume-up"
   "volume-down": "Giảm âm lượng", power: "Nút nguồn", home: "Màn hình chính" };
 // Mặt kính nhỏ hơn thế này thì chữ không nằm gọn: lời nói đứng riêng thay cho chiếc máy.
 const FACE_MIN = { w: 196, h: 250 };
+// Cú chạm của model chỉ dài vài chục mili giây: chấm ở lại lâu hơn cho mắt người kịp thấy.
+const SEEN_MS = 520;
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 export class Stage {
@@ -35,6 +37,8 @@ export class Stage {
   private silkKey = "";
   private silkTimer = 0;
   private said = false;
+  private tapped = 0;
+  private lift = 0;
 
   constructor(readonly canvas: HTMLCanvasElement, private onFit: () => void,
     private press: (k: HardKey, down: boolean) => void) {
@@ -165,6 +169,7 @@ export class Stage {
   }
   /** Chấm dưới các ngón, tọa độ phần trăm trên màn hình đang thấy. */
   touch(ps: Frac[], kind: "me" | "ghost" | "model") {
+    clearTimeout(this.lift);
     while (this.dots.childElementCount < ps.length) this.dots.append(h("i", {}));
     [...this.dots.children].forEach((e, i) => {
       const p = ps[i];
@@ -173,9 +178,19 @@ export class Stage {
     });
   }
   model(phase: string, raw: number[]) {
+    if (phase === "up") {
+      clearTimeout(this.lift);
+      this.lift = window.setTimeout(() => this.touch([], "model"), Math.max(80, this.tapped + SEEN_MS - Date.now()));
+      return;
+    }
+    // Mỗi cú chạm là một chấm mới, để vòng loang chạy lại từ đầu kể cả khi chạm hai lần liền một chỗ.
+    if (phase === "down") {
+      this.tapped = Date.now();
+      this.dots.replaceChildren();
+    }
     const ps: Frac[] = [];
     for (let i = 0; i + 1 < raw.length; i += 2) ps.push(toSeen({ x: raw[i], y: raw[i + 1] }, this.turn));
-    this.touch(phase === "up" ? [] : ps, "model");
+    this.touch(ps, "model");
   }
 
   private paintSilk() {

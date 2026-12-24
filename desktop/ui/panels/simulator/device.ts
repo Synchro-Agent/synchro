@@ -397,7 +397,7 @@ export function devicePane(d: DeviceDeps): DevicePane {
       kids = words(error, tool("X", t("Đóng"), () => { error = ""; drawLine(); }));
     } else if (hand?.held) {
       kids = words(hand.waiting ? t("Synchro đang chờ bạn trả máy") : t("Bạn đang cầm máy"),
-        btn(t("Trả máy"), "", () => void act(() => call("sim:back"))));
+        btn(t("Trả lại cho Synchro"), "", () => void act(() => call("sim:back"))));
     } else if (draft) kids = words(draft);
     else if (v.rec) kids = [h("i", { class: "xc-dot bad" }), h("span", { class: "dv-say dv-clock" }, clock())];
     else if (doing) kids = [h("i", { class: "xc-dot on" }), ...words(t("Synchro: {text}", { text: t(doing.text) }))];

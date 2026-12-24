@@ -80,7 +80,11 @@
   transition:opacity .2s ease,transform .24s var(--dv-ease)}
 .dv-dots i.on{opacity:1;transform:none}
 .dv-dots i.ghost{opacity:.55;transform:scale(.8)}
-.dv-dots i.model{width:38px;height:38px;margin:-19px 0 0 -19px}
+.dv-dots i.model{width:38px;height:38px;margin:-19px 0 0 -19px;animation:dv-tap .22s var(--dv-ease)}
+.dv-dots i.model::after{content:"";position:absolute;inset:0;border-radius:50%;opacity:0;
+  box-shadow:0 0 0 1px rgba(0,0,0,.12),inset 0 0 0 1.5px rgba(255,255,255,.7);animation:dv-wave .5s ease-out}
+@keyframes dv-tap{from{opacity:0;transform:scale(1.45)}}
+@keyframes dv-wave{from{opacity:.9;transform:none}to{opacity:0;transform:scale(1.9)}}
 .dv-pen{cursor:crosshair;touch-action:none}
 
 /* Lời trên mặt kính. Máy quá nhỏ thì lời đứng riêng trên nền (.bare). */
