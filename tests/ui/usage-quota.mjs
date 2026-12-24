@@ -107,7 +107,7 @@ try {
   await t.until(`!!document.querySelector("textarea")`, 120_000);
   await t.ev(`location.hash = "#s=Usage"`);
   const cost = await waitFor(() => t.ev(`[...document.querySelectorAll(".us-page .us-key")].map((e) => e.innerText
-    .replace(/\\s+/g, " ")).find((x) => /\\$0\\.5\\d (tháng này|this month)/.test(x)) ?? null`), 30_000, { every: 400 });
+    .replace(/\\s+/g, " ")).find((x) => /\\$0[.,]5\\d (tháng này|this month)/.test(x)) ?? null`), 30_000, { every: 400 });
   ok(!!cost, "Cài đặt → Mức dùng: chi phí tháng này của khóa API chung", cost);
   await t.shot("settings-usage");
   // Hạn mức ngày (quản trị viên đặt riêng cho người này) thành một cửa sổ riêng, không thêm dòng "Hằng tuần" thứ hai.

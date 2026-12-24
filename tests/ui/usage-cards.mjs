@@ -196,7 +196,7 @@ try {
   v.wins[3]);
   ok(/Model Gemini/.test(v.text) && /Model Claude và GPT/.test(v.text) && v.wins.every((x) => !x.tone),
     "gói Google chia hai nhóm, không màu cảnh báo khi còn nhiều", v.text);
-  ok(/Grok không báo hạn mức còn lại\./.test(v.text) && /DeepSeek \$1\.24 tháng này/.test(v.text),
+  ok(/Grok không báo hạn mức còn lại\./.test(v.text) && /DeepSeek \$1,24 tháng này/.test(v.text),
     "hãng không báo số: một câu; khóa API: chi phí tháng này", v.text);
   v = await show("near");
   ok(v.wins.every((x) => x.tone === "warn") && !/Đã chạm/.test(v.text), "từ 80% đổi màu cảnh báo", v.wins);
@@ -236,7 +236,7 @@ try {
   ok(v.wins.at(-1).pct === "42%" && v.wins.at(-1).say === "" && /tin cậy thư mục/.test(v.text),
     "có số cũ mà đang vướng một câu hỏi: giữ số, nói việc cần làm", v.wins.at(-1));
   v = await show("keyonly");
-  ok(/còn \$8\.76/i.test(v.text) && /<\$0\.01 tháng này/.test(v.text) && v.wins.length === 3
+  ok(/còn \$8,76/i.test(v.text) && /<\$0,01 tháng này/.test(v.text) && v.wins.length === 3
     && v.wins[2].tone === "warn"
     && /Hạn mức chi tiêu của bạn/.test(v.text), "tài khoản miễn phí dùng khóa chung: chi phí, số dư, hạn mức chi tiêu",
     v);
@@ -283,7 +283,7 @@ try {
   ok((await t.ev(`document.querySelector(".us-ring-n").innerText`)) === "12%",
     "gói Google: vòng theo nhóm của model đang chọn");
   v = await show("keyonly", { ring: true, model: "openai/gpt-6" });
-  ok(v.cards.join() === "Khóa API" && /ChatGPT|OpenAI/.test(v.text) && /còn \$1\.20/i.test(v.text),
+  ok(v.cards.join() === "Khóa API" && /ChatGPT|OpenAI/.test(v.text) && /còn \$1,20/i.test(v.text),
     "model khóa API: chi phí và số dư", v);
   v = await show("normal", { ring: true });
   ok(await t.ev(`(() => { const s = document.querySelector(".us-pop .gl-scroll"), p = s.parentElement
