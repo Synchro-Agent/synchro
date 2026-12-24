@@ -167,7 +167,7 @@ export function HealthPanel({ Toggle }: { Toggle: (p: { on: boolean; set: (v: bo
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="s-title">System health</div>
           <div className="d">What is happening on this server right now. It contains no chat content; error lines have email addresses and tokens removed.</div>
-          <div className="d" style={{ marginTop: 4 }} data-notr>{`build ${h.build} · ${h.uptimeSec >= 86400 ? tf("chạy được {n} ngày", { n: Math.floor(h.uptimeSec / 86400) }) : h.uptimeSec >= 3600 ? tf("chạy được {n} giờ", { n: Math.floor(h.uptimeSec / 3600) }) : tf("chạy được {n} phút", { n: Math.floor(h.uptimeSec / 60) })}`}</div>
+          <div className="d" style={{ marginTop: 4 }} data-notr>{`build ${h.build}\u00a0· ${h.uptimeSec >= 86400 ? tf("chạy được {n} ngày", { n: Math.floor(h.uptimeSec / 86400) }) : h.uptimeSec >= 3600 ? tf("chạy được {n} giờ", { n: Math.floor(h.uptimeSec / 3600) }) : tf("chạy được {n} phút", { n: Math.floor(h.uptimeSec / 60) })}`}</div>
         </div>
         <button className="icon-btn" aria-label="Refresh" title="Refresh" onClick={load}><I.Retry size={16} /></button>
       </div>
