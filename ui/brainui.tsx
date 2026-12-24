@@ -71,7 +71,7 @@ const KIND_ICON: Partial<Record<Kind, (p: { size?: number }) => React.ReactNode>
   hub: I.Brain, about: I.User, model: I.Sparkle, chat: I.Chat2, code: I.Code, topic: I.Bulb, entity: I.Book, map: I.Layers, index: I.List, log: I.History,
   skill: I.Scroll, connector: I.Connectors, note: I.Pencil, daily: I.Calendar, rule: I.ShieldCheck, ghost: I.Ghost,
 };
-const KindIcon = ({ k, size = 14 }: { k: Kind; size?: number }) => { const Ic = KIND_ICON[k]; return Ic ? <span className="bw-ki" aria-hidden><Ic size={size} /></span> : <span className="bw-ki" aria-hidden>#</span>; };
+const KindIcon = ({ k, size = 16 }: { k: Kind; size?: number }) => { const Ic = KIND_ICON[k]; return Ic ? <span className="bw-ki" aria-hidden><Ic size={size} /></span> : <span className="bw-ki" aria-hidden>#</span>; };
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase().trim();
 const dateStr = (ms: number) => new Date(ms).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
 const timeStr = (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
@@ -181,6 +181,8 @@ export function BrainGraph({ data, gs, onOpen, focus, height = 420, active, cuto
     if (!el) return;
     const cs = getComputedStyle(el), c: Record<string, string> = {};
     for (const v of ["--bn-node", "--bn-node-ghost", "--bn-node-tag", "--bn-accent", "--bn-line", "--bn-line-hi", "--bn-text", "--bn-bg"]) c[v] = cs.getPropertyValue(v).trim() || "#888";
+    // Canvas không hiểu var() trong font: đọc sẵn tên phông và độ đậm, không thì chữ rơi về phông mặc định của trình duyệt.
+    c.font = cs.fontFamily; c.fw = cs.getPropertyValue("--fw-body").trim() || "400"; c.fwOn = cs.getPropertyValue("--fw-strong").trim() || "500";
     colors.current = c; dirty.current = true;
   }, []);
   const fill = (n: GNode) => {
@@ -300,8 +302,8 @@ export function BrainGraph({ data, gs, onOpen, focus, height = 420, active, cuto
       const near1 = !!hv && on;
       const la = near1 ? 1 : Math.max(0, Math.min(1, (k - thr) / 0.35)) * (on ? 1 : 1 - 0.8 * t0);
       if (la > 0.02 && !mini) {
-        const fs = 11 + (nd.kind === "hub" ? 2 : 0), shownT = noteLabel(nd.title), label = shownT.length > 40 ? `${shownT.slice(0, 39)}…` : shownT;
-        ctx.font = `${nd.id === hv ? 600 : 400} ${fs}px var(--font-sans, system-ui), system-ui, -apple-system, sans-serif`;
+        const fs = 10 + (nd.kind === "hub" ? 2 : 0), shownT = noteLabel(nd.title), label = shownT.length > 40 ? `${shownT.slice(0, 39)}…` : shownT;
+        ctx.font = `${nd.id === hv ? C.fwOn : C.fw} ${fs}px ${C.font || "system-ui"}`;
         ctx.textAlign = "center"; ctx.textBaseline = "top";
         ctx.globalAlpha = la; ctx.fillStyle = C["--bn-text"];
         ctx.fillText(label, p.x, p.y + r + 3);
@@ -396,9 +398,9 @@ export function BrainGraph({ data, gs, onOpen, focus, height = 420, active, cuto
       <canvas ref={cv} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={() => { if (!drag.current) { hover.current = null; dirty.current = true; } }}
         role="img" aria-label={tf("Đồ thị bộ não: {notes} ghi chú, {links} liên kết", { notes: nodes.length, links: edges.length })} />
       {!mini && <div className="bn-zoom">
-        <button className="icon-btn" aria-label={tr("Phóng to đồ thị")} onClick={() => zoom(1.3)}><I.Plus size={14} /></button>
-        <button className="icon-btn" aria-label={tr("Thu nhỏ đồ thị")} onClick={() => zoom(1 / 1.3)}><I.Minus size={14} /></button>
-        <button className="icon-btn" aria-label={trc("Vừa khung", "đồ thị")} onClick={() => { touched.current = false; fit(true); }}><I.Expand size={13} /></button>
+        <button className="icon-btn" aria-label={tr("Phóng to đồ thị")} onClick={() => zoom(1.3)}><I.Plus size={16} /></button>
+        <button className="icon-btn" aria-label={tr("Thu nhỏ đồ thị")} onClick={() => zoom(1 / 1.3)}><I.Minus size={16} /></button>
+        <button className="icon-btn" aria-label={trc("Vừa khung", "đồ thị")} onClick={() => { touched.current = false; fit(true); }}><I.Expand size={14} /></button>
       </div>}
     </div>
   );
@@ -425,7 +427,7 @@ function GraphPanel({ gs, set, local, onAnimate, onClose }: { gs: GS; set: (p: P
     <div className="bg-panel" role="dialog" aria-label={tr("Cài đặt đồ thị")}>
       <div className="bg-top">
         <b>{local ? tr("Đồ thị cục bộ") : trc("Đồ thị", "khung đồ thị")}</b>
-        <button className="icon-btn" aria-label={tr("Đặt lại mặc định")} data-tip={tr("Đặt lại mặc định")} onClick={() => set(null)}><I.Retry size={13} /></button>
+        <button className="icon-btn" aria-label={tr("Đặt lại mặc định")} data-tip={tr("Đặt lại mặc định")} onClick={() => set(null)}><I.Retry size={14} /></button>
         {onClose && <button className="icon-btn" aria-label={tr("Đóng")} onClick={onClose}><I.X size={14} /></button>}
       </div>
       {sec("filter", trc("Lọc", "đồ thị"), <>
@@ -451,7 +453,7 @@ function GraphPanel({ gs, set, local, onAnimate, onClose }: { gs: GS; set: (p: P
         {sl("fade", tr("Ngưỡng mờ chữ"), 0, 1, 0.05)}
         {sl("size", trc("Cỡ nút", "đồ thị"), 0.4, 2.5, 0.05)}
         {sl("thick", tr("Độ dày liên kết"), 0.3, 3, 0.05)}
-        {onAnimate && <button className="btn sm" onClick={onAnimate}><I.Play size={11} />{tr("Tua lại quá trình hình thành")}</button>}
+        {onAnimate && <button className="btn sm" onClick={onAnimate}><I.Play size={12} />{tr("Tua lại quá trình hình thành")}</button>}
       </>)}
       {sec("forces", trc("Lực", "đồ thị"), <>
         {sl("center", trc("Hút tâm", "đồ thị"), 0, 1, 0.02)}
@@ -667,15 +669,15 @@ function NoteView({ title, sub, exists, onOpen, onChanged, onLoaded }: { title: 
         </nav>
         {(n || missing) && !edit && (
           <div className="bn-tools">
-            <button className="btn sm" onClick={() => setEdit(missing ? { title, body: "" } : { title: n!.title, body: n!.generated ? n!.props.userNote ?? "" : n!.body })}><I.Pencil size={13} />{missing ? tr("Tạo ghi chú") : n!.generated ? trc("Ghi chú của bạn", "loại ghi chú") : tr("Sửa")}</button>
-            {n && n.kind !== "rule" && <button className={`icon-btn ${n.props.pinned ? "on" : ""}`} aria-label={n.props.pinned ? tr("Bỏ ghim") : tr("Ghim lên đầu")} data-tip={n.props.pinned ? tr("Bỏ ghim") : tr("Ghim lên đầu")} onClick={() => void call("PUT", "/api/brain/note", { title: n.title, pinned: !n.props.pinned })}>{n.props.pinned ? <I.M icon="PinOff" size={15} /> : <I.M icon="Pin" size={15} />}</button>}
+            <button className="btn sm" onClick={() => setEdit(missing ? { title, body: "" } : { title: n!.title, body: n!.generated ? n!.props.userNote ?? "" : n!.body })}><I.Pencil size={14} />{missing ? tr("Tạo ghi chú") : n!.generated ? trc("Ghi chú của bạn", "loại ghi chú") : tr("Sửa")}</button>
+            {n && n.kind !== "rule" && <button className={`icon-btn ${n.props.pinned ? "on" : ""}`} aria-label={n.props.pinned ? tr("Bỏ ghim") : tr("Ghim lên đầu")} data-tip={n.props.pinned ? tr("Bỏ ghim") : tr("Ghim lên đầu")} onClick={() => void call("PUT", "/api/brain/note", { title: n.title, pinned: !n.props.pinned })}>{n.props.pinned ? <I.M icon="PinOff" size={16} /> : <I.M icon="Pin" size={16} />}</button>}
             {n && (
               <div className="bn-more-w" ref={moreRef}>
-                <button className={`icon-btn ${more ? "on" : ""}`} aria-label={tr("Thêm thao tác")} aria-expanded={more} onClick={() => setMore(!more)}><I.Dots size={15} /></button>
+                <button className={`icon-btn ${more ? "on" : ""}`} aria-label={tr("Thêm thao tác")} aria-expanded={more} onClick={() => setMore(!more)}><I.Dots size={16} /></button>
                 {more && (
                   <div className="bn-more" role="menu">
-                    <button role="menuitem" onClick={() => { setMore(false); setProp({ aliases: (n.props.aliases ?? []).join(", "), tags: (n.props.tags ?? []).join(" ") }); }}><I.Pencil size={14} />{tr("Sửa tên khác và thẻ")}</button>
-                    {n.editable && <button role="menuitem" className="danger" onClick={() => { setMore(false); del(); }}><I.Trash size={14} />{tr("Xóa ghi chú")}</button>}
+                    <button role="menuitem" onClick={() => { setMore(false); setProp({ aliases: (n.props.aliases ?? []).join(", "), tags: (n.props.tags ?? []).join(" ") }); }}><I.Pencil size={16} />{tr("Sửa tên khác và thẻ")}</button>
+                    {n.editable && <button role="menuitem" className="danger" onClick={() => { setMore(false); del(); }}><I.Trash size={16} />{tr("Xóa ghi chú")}</button>}
                   </div>
                 )}
               </div>
@@ -753,7 +755,7 @@ function NoteSide({ d, graph, exists, onOpen }: { d: NoteData; graph: Graph; exi
           <BrainGraph data={graph} gs={gs} focus={d.note.title} active={d.note.title} height={220} onOpen={(t) => onOpen(t)} />
           {panel && <GraphPanel gs={gs} set={setGs} local onClose={() => setPanel(false)} />}
         </div>
-      ), <button className={`icon-btn bw-sec-x ${panel ? "on" : ""}`} aria-label={tr("Cài đặt đồ thị cục bộ")} data-tip={tr("Cài đặt")} onClick={() => setPanel(!panel)}><I.Sliders size={13} /></button>)}
+      ), <button className={`icon-btn bw-sec-x ${panel ? "on" : ""}`} aria-label={tr("Cài đặt đồ thị cục bộ")} data-tip={tr("Cài đặt")} onClick={() => setPanel(!panel)}><I.Sliders size={14} /></button>)}
       {sec("back", tr("Liên kết đến đây"), d.backlinks.length, d.backlinks.length
         ? d.backlinks.map((b) => row(b.title, b.kind, b.context ? <span data-notr>{b.context.replace(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (_m, x, y) => y || x).replace(/\*\*/g, "")}</span> : undefined))
         : none(tr("Chưa có ghi chú nào trỏ tới đây.")))}
@@ -933,9 +935,9 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
   // Mỗi nhóm ở cột trái chia trang gọn 15 mục (thay cho cắt ở 60 mục "tìm để mở").
   const [gpg, setGpg] = useState<Record<string, number>>({});
   const noteActs: BulkAct<GNode>[] = [
-    { id: "pin", label: tr("Ghim"), icon: <I.M icon="Pin" size={15} />, when: (l) => l.some((n) => !n.pinned), run: async (l) => { await each(l.filter((n) => !n.pinned), (n) => api("PUT", "/api/brain/note", { title: n.title, pinned: true })); await load(); } },
-    { id: "unpin", label: tr("Bỏ ghim"), icon: <I.M icon="PinOff" size={15} />, when: (l) => l.some((n) => n.pinned), run: async (l) => { await each(l.filter((n) => n.pinned), (n) => api("PUT", "/api/brain/note", { title: n.title, pinned: false })); await load(); } },
-    { id: "del", label: tr("Xóa"), icon: <I.Trash size={15} />, danger: true,
+    { id: "pin", label: tr("Ghim"), icon: <I.M icon="Pin" size={16} />, when: (l) => l.some((n) => !n.pinned), run: async (l) => { await each(l.filter((n) => !n.pinned), (n) => api("PUT", "/api/brain/note", { title: n.title, pinned: true })); await load(); } },
+    { id: "unpin", label: tr("Bỏ ghim"), icon: <I.M icon="PinOff" size={16} />, when: (l) => l.some((n) => n.pinned), run: async (l) => { await each(l.filter((n) => n.pinned), (n) => api("PUT", "/api/brain/note", { title: n.title, pinned: false })); await load(); } },
+    { id: "del", label: tr("Xóa"), icon: <I.Trash size={16} />, danger: true,
       confirm: (l) => ({ title: tf("Xóa {n} ghi chú?", { n: l.length }), text: tr("Các liên kết tới chúng sẽ thành ghi chú chưa có. Synchro có thể viết lại các trang này khi học thêm."), ok: tr("Xóa") }),
       run: async (l) => { await each(l, (n) => api("DELETE", `/api/brain/note?title=${encodeURIComponent(n.title)}`)); if (at && l.some((n) => n.title === at.title)) setTab("graph"); await load(); app.say(tf("Đã xóa {n} ghi chú", { n: l.length })); } },
   ];
@@ -1004,7 +1006,7 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
       </div>
       {!fold0[k] && <div className="bw-grp-b">{list.slice((pageOf(k, list) - 1) * GRP, pageOf(k, list) * GRP).map((n) => (
         <button key={n.id} className={`bw-item ${at?.title === n.title && tab === "note" ? "on" : ""}`} onClick={() => open(n.title)} title={n.title} {...(n.kind === "rule" ? {} : bulkRow(bkN, n))}>
-          {bkN.on && n.kind !== "rule" ? <BulkCheck on={bkN.has(n)} /> : <KindIcon k={n.kind} size={13} />}<span data-notr>{n.title}</span>{n.pinned && k !== "pin" && <I.Pin size={11} />}
+          {bkN.on && n.kind !== "rule" ? <BulkCheck on={bkN.has(n)} /> : <KindIcon k={n.kind} size={13} />}<span data-notr>{n.title}</span>{n.pinned && k !== "pin" && <I.Pin size={12} />}
         </button>))}
         {list.length > GRP && <Pager compact page={pageOf(k, list)} pages={Math.ceil(list.length / GRP)} from={(pageOf(k, list) - 1) * GRP + 1} to={Math.min(pageOf(k, list) * GRP, list.length)} total={list.length} onPage={(n) => setGpg({ ...gpg, [k]: n })} />}
       </div>}
@@ -1040,10 +1042,10 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
           {lead}
           {!sideOpen && onSide && <SideToggle onClick={onSide} />}
           <button className="icon-btn bw-only-m" aria-label={tr("Danh sách ghi chú")} onClick={() => setSide(side === "left" ? "" : "left")}><I.List size={16} /></button>
-          <span className="bw-brand"><I.Brain size={17} /><b>{tr("Bộ não")}</b></span>
+          <span className="bw-brand"><I.Brain size={18} /><b>{tr("Bộ não")}</b></span>
           <span className="bw-nav">
-            <button className="icon-btn" aria-label={trc("Lùi", "lịch sử ghi chú")} data-tip={trc("Lùi (⌘[)", "lịch sử ghi chú")} disabled={hist.i <= 0} onClick={() => { setHist((h) => ({ ...h, i: h.i - 1 })); setTab("note"); }}><I.Back size={15} /></button>
-            <button className="icon-btn bw-fwd" aria-label={trc("Tiến", "lịch sử ghi chú")} data-tip={trc("Tiến (⌘])", "lịch sử ghi chú")} disabled={hist.i >= hist.list.length - 1} onClick={() => { setHist((h) => ({ ...h, i: h.i + 1 })); setTab("note"); }}><I.Back size={15} /></button>
+            <button className="icon-btn" aria-label={trc("Lùi", "lịch sử ghi chú")} data-tip={trc("Lùi (⌘[)", "lịch sử ghi chú")} disabled={hist.i <= 0} onClick={() => { setHist((h) => ({ ...h, i: h.i - 1 })); setTab("note"); }}><I.Back size={16} /></button>
+            <button className="icon-btn bw-fwd" aria-label={trc("Tiến", "lịch sử ghi chú")} data-tip={trc("Tiến (⌘])", "lịch sử ghi chú")} disabled={hist.i >= hist.list.length - 1} onClick={() => { setHist((h) => ({ ...h, i: h.i + 1 })); setTab("note"); }}><I.Back size={16} /></button>
           </span>
         </div>
         <div className="bw-views" role="tablist" aria-label={tr("Chế độ xem")}>
@@ -1051,7 +1053,7 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
         </div>
         <div className="bw-top-r">
           <div className={`bw-find ${findOpen ? "open" : ""}`} ref={findRef}>
-            <I.Search size={14} />
+            <I.Search size={16} />
             <input ref={search} value={q} onChange={(e) => { setQ(e.target.value); setSel(0); setFindOpen(true); }} onFocus={() => setFindOpen(true)} onKeyDown={findKey}
               placeholder={tr("Tìm trong bộ não")} aria-label={tr("Tìm trong bộ não")} role="combobox" aria-expanded={findOpen} aria-controls="bw-find-list" />
             {!q && <kbd>/</kbd>}
@@ -1073,7 +1075,7 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
             <span className={busy ? "bw-pulse" : "bw-dot"} /><span className="bw-status-t">{status}</span>
           </span>
           {/* Học lỗi (gói hết hạn, hết hạn mức): nói ra thay vì để "Đã học lúc…" trông như đã cập nhật đủ. */}
-          {failed > 0 && <span className="bw-failed" data-tip={s?.learnError ? tf("Lỗi gần nhất: {learnError}", { learnError: s.learnError }) : undefined}><I.Alert size={13} /><span>{tf("Chưa học được {n} đoạn chat", { n: failed })}</span><button className="lnk" disabled={relearning} onClick={relearn}>{relearning ? trc("Đang học…", "bộ não") : trc("Học lại", "bộ não")}</button></span>}
+          {failed > 0 && <span className="bw-failed" data-tip={s?.learnError ? tf("Lỗi gần nhất: {learnError}", { learnError: s.learnError }) : undefined}><I.Alert size={14} /><span>{tf("Chưa học được {n} đoạn chat", { n: failed })}</span><button className="lnk" disabled={relearning} onClick={relearn}>{relearning ? trc("Đang học…", "bộ não") : trc("Học lại", "bộ não")}</button></span>}
           {tab === "note" && <button className={`icon-btn bw-rt ${narrow() ? (side === "right" ? "on" : "") : rightOff ? "" : "on"}`} aria-label={tr("Liên kết của ghi chú")} data-tip={narrow() ? undefined : rightOff ? tr("Hiện liên kết của ghi chú") : tr("Ẩn liên kết của ghi chú")}
             aria-pressed={narrow() ? side === "right" : !rightOff} onClick={() => narrow() ? setSide(side === "right" ? "" : "right") : setRight(!rightOff)}><I.PanelR size={16} /></button>}
           {workbar}
@@ -1081,7 +1083,7 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
       </header>
       {(notice || off) && <div className="bw-note">
         {off && <div className="verify-banner" role="status" ref={toastBelow}>
-          <I.Alert size={15} />
+          <I.Alert size={16} />
           <span style={{ flex: "1 1 240px", minWidth: 0 }}>{off.halted
             ? tf(
              "Phiên đăng nhập gói {name} đã hết hiệu lực nên bộ não tạm dừng học và sẽ học tiếp khi bạn đăng nhập lại.",
@@ -1100,7 +1102,7 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
           <>
             {pickable.length > 0 && <div className="bk-head bw-bk"><BulkButton b={bkN} compact /></div>}
             <nav className="bw-entry">
-              {ENTRY.map((t) => { const n = g.nodes.find((x) => x.title === t); return n ? <button key={t} className={`bw-item ${at?.title === t && tab === "note" ? "on" : ""}`} onClick={() => open(t)}><KindIcon k={n.kind} size={14} /><span>{entryName(t)}</span>{n.pinned && <I.Pin size={11} />}</button> : null; })}
+              {ENTRY.map((t) => { const n = g.nodes.find((x) => x.title === t); return n ? <button key={t} className={`bw-item ${at?.title === t && tab === "note" ? "on" : ""}`} onClick={() => open(t)}><KindIcon k={n.kind} size={14} /><span>{entryName(t)}</span>{n.pinned && <I.Pin size={12} />}</button> : null; })}
               {g.nodes.some((n) => n.title === today()) && <button className={`bw-item ${at?.title === today() && tab === "note" ? "on" : ""}`} onClick={() => open(today())}><KindIcon k="daily" size={14} /><span>{tr("Hôm nay")}</span></button>}
             </nav>
             {grp("pin", tr("Đã ghim"), (g.nodes ?? []).filter((n) => n.pinned && n.kind !== "rule"))}
@@ -1108,7 +1110,7 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
             {grp("topic", trc("Chủ đề", "nhóm ghi chú"), byKind(["topic"]).sort(byLinks))}
             {grp("entity", trc("Tên riêng", "nhóm ghi chú"), byKind(["entity"]).sort(byLinks))}
             {grp("note", trc("Ghi chú của bạn", "nhóm ghi chú"), byKind(["note"]).sort((a, b) => b.created - a.created), 60,
-              <button className="bw-grp-add" aria-label={tr("Ghi chú mới")} data-tip={tr("Ghi chú mới")} onClick={() => open(tr("Ghi chú mới"))}><I.Plus size={13} /></button>)}
+              <button className="bw-grp-add" aria-label={tr("Ghi chú mới")} data-tip={tr("Ghi chú mới")} onClick={() => open(tr("Ghi chú mới"))}><I.Plus size={14} /></button>)}
             {grp("chat", trc("Đoạn chat", "nhóm ghi chú"), byKind(["chat", "code"]).sort((a, b) => b.created - a.created), 80)}
             {grp("daily", trc("Nhật ký", "nhóm ghi chú"), byKind(["daily"]).sort((a, b) => b.title.localeCompare(a.title)), 30)}
             {tags.length > 0 && <section className="bw-grp">
@@ -1126,7 +1128,7 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
           {/* Đồ thị luôn chạy (ẩn khi xem tab khác) để quay lại vẫn y nguyên như lúc rời đi. */}
           <div className="bw-graph" hidden={tab !== "graph"}>
             <BrainGraph data={g} gs={gs} cutoff={cut} active={null} height="100%" onOpen={(t) => open(t)} onBg={() => setPanel(false)} />
-            <button className={`bw-gear ${panel ? "on" : ""}`} aria-expanded={panel} onClick={() => setPanel(!panel)}><I.Sliders size={14} />{tr("Tùy chỉnh")}</button>
+            <button className={`bw-gear ${panel ? "on" : ""}`} aria-expanded={panel} onClick={() => setPanel(!panel)}><I.Sliders size={16} />{tr("Tùy chỉnh")}</button>
             {panel && <GraphPanel gs={gs} set={setGs} onAnimate={animate} onClose={() => setPanel(false)} />}
             {s && <div className="bw-count"><span><b>{s.notes}</b>{tr("ghi chú")}</span><span><b>{s.links}</b>{trc("liên kết", "số đếm bộ não")}</span><span><b>{s.topics}</b>{trc("chủ đề", "số đếm bộ não")}</span><span><b>{s.entities}</b>{trc("tên riêng", "số đếm bộ não")}</span></div>}
           </div>
@@ -1167,9 +1169,9 @@ export function BrainSettings({ memory }: { memory: React.ReactNode }) {
       </div> : err ? <LoadRetry err={err} retry={() => void load()} />
         : <div className="us-empty"><Spinner className="art-spin sm" /></div>}
       <div className="bn-acts" style={{ margin: "12px 0 18px" }}>
-        <button className="btn dark" onClick={() => openBrain()}><I.Brain size={14} />{tr("Mở bộ não")}</button>
-        <a className="btn" href="/api/brain/export" download><I.Download size={13} />{tr("Tải bộ não về (.zip Markdown)")}</a>
-        <button className="btn danger-t" onClick={wipe}><I.Trash size={13} />{tr("Xóa bộ não")}</button>
+        <button className="btn dark" onClick={() => openBrain()}><I.Brain size={16} />{tr("Mở bộ não")}</button>
+        <a className="btn" href="/api/brain/export" download><I.Download size={14} />{tr("Tải bộ não về (.zip Markdown)")}</a>
+        <button className="btn danger-t" onClick={wipe}><I.Trash size={14} />{tr("Xóa bộ não")}</button>
       </div>
       {g && <label className="bn-auto">
         <span><b>{tr("Tự cập nhật Hướng dẫn cho Synchro")}</b><small>{tr("Từ những gì bộ não biết về bạn (thói quen, chuyên ngành, cách bạn muốn được trả lời), Synchro tự viết lại phần hướng dẫn ở Cài đặt → Tài khoản. Bản bạn tự viết luôn được giữ ý; các bản cũ nằm trong lịch sử để quay lại.")}</small></span>

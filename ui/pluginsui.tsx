@@ -88,7 +88,7 @@ export function PreviewModal({ target, admin, note, onClose, onDone }: { target:
           <span>Reading the repository and checking every skill…</span></div> : (
           <>
             <p className="d">{pv.def.description}</p>
-            {note && <div className="pl-note"><I.InfoCircle size={14} /><span>{note}</span></div>}
+            {note && <div className="pl-note"><I.InfoCircle size={16} /><span>{note}</span></div>}
             <div className="pl-sum">
               <span><b>{ok.length}</b> skill</span><span><b>{mb(pv.size)}</b></span>
               {Object.entries(pv.commits).map(([r, c]) => <a key={r} href={`https://github.com/${r}/tree/${c}`} target="_blank" rel="noreferrer" data-notr>{r}@{c.slice(0, 7)}</a>)}
@@ -175,6 +175,7 @@ function Detail({ p: sum, admin, onClose, onChange: up }: { p: PluginSummary; ad
           <PlugMark id={p.catalogId} size={44} />
           <div><h2 data-notr>{p.name}</h2><div className="pl-tags">{p.scope === "org" ? <Badge kind="ok">Everyone</Badge> : <Badge kind="">Personal</Badge>}{p.studio && <Badge kind="studio">{STUDIO[p.studio]} studio</Badge>}<Badge kind={RISK[p.risk][1]}>{RISK[p.risk][0]}</Badge>{p.licenses.map((l) => <Badge key={l} kind="">{l}</Badge>)}</div></div>
         </div>
+        <div className="pl-in">
         <p className="d" data-notr={untranslated(p.description) || undefined}>{p.description}</p>
         <div className="pl-rows">
           <div className="pl-row"><div><b>Turned on</b><span>{p.scope === "org" && !admin ? "Turn it off just for you." : "Off: no skill of this plugin is used anywhere."}</span></div>
@@ -185,7 +186,7 @@ function Detail({ p: sum, admin, onClose, onChange: up }: { p: PluginSummary; ad
             <Dropdown label="Studio button" className="pl-sel" align="end" minWidth={170} value={mode} onChange={(studio) => patch({ studio })} options={[["auto", "Auto-detect"], ["none", "None"], ["design", "Design"], ["slides", "Slides"], ["docs", "Docs"]]} /></div>}
         </div>
         <div className="pl-src">
-          {Object.entries(p.commits).map(([r, c]) => <a key={r} href={`https://github.com/${r}/tree/${c}`} target="_blank" rel="noreferrer" data-notr><I.GitHub size={13} />{r}<em>{c.slice(0, 7)}</em></a>)}
+          {Object.entries(p.commits).map(([r, c]) => <a key={r} href={`https://github.com/${r}/tree/${c}`} target="_blank" rel="noreferrer" data-notr><I.GitHub size={14} />{r}<em>{c.slice(0, 7)}</em></a>)}
           <span className="d">{tr("Updated")} {new Date(p.updatedAt).toLocaleDateString(locale())}</span>
         </div>
         <div className="pl-list">
@@ -194,6 +195,7 @@ function Detail({ p: sum, admin, onClose, onChange: up }: { p: PluginSummary; ad
             className="pl-use">{s.useCount}×</span>}{manage && <button className={`toggle ${s.enabled ? "on" : ""}`}
             role="switch" aria-checked={s.enabled} aria-label={s.name}
             onClick={() => patch({ skills: { [s.name]: !s.enabled } })} />}</>} />)}
+        </div>
         </div>
         <div className="modal-foot pl-acts">
           {manage && <button className="btn danger" onClick={remove}>Uninstall</button>}
@@ -204,7 +206,7 @@ function Detail({ p: sum, admin, onClose, onChange: up }: { p: PluginSummary; ad
           {manage && <>
             <input ref={file} type="file" accept=".zip" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
             <button className="btn" disabled={!!busy} onClick={() => file.current?.click()}>{busy === "upload"
-              ? <Spinner className="art-spin sm" /> : <I.Plus size={14} />}Add skills from zip</button>
+              ? <Spinner className="art-spin sm" /> : <I.Plus size={16} />}Add skills from zip</button>
             {p.updateAvailable
               ? <button className="btn dark" disabled={!!busy} onClick={() => act("update")}>{busy === "update"
               ? <Spinner className="art-spin sm" /> : null}Update</button>
@@ -240,11 +242,11 @@ function RowMenu({ p, manage, onOpen, onAct }: { p: PluginSummary; manage: boole
       <button className="icon-btn" aria-label="More" onClick={() => setOpen(!open)}><I.Dots size={16} /></button>
       {open && (
         <div className="menu pl-menu">
-          <button className="menu-item" onClick={() => { setOpen(false); onOpen(); }}><I.Sliders size={15} />Manage</button>
-          {manage && <button className="menu-item" onClick={() => { setOpen(false); onAct("check"); }}><I.Retry size={15} />Check for updates</button>}
-          <button className="menu-item" onClick={() => { setOpen(false); void exportLib(p, app.say); }}><I.Download size={15} />Export .zip</button>
-          <button className="menu-item" onClick={() => { setOpen(false); onAct("toggle"); }}>{on ? <I.M icon="Pause" size={15} /> : <I.M icon="Play" size={15} />}{on ? (p.scope === "org" && !manage ? "Turn off for me" : "Turn off") : "Turn on"}</button>
-          {manage && <><hr /><button className="menu-item del" onClick={() => { setOpen(false); onAct("remove"); }}><I.Trash size={15} />Uninstall</button></>}
+          <button className="menu-item" onClick={() => { setOpen(false); onOpen(); }}><I.Sliders size={16} />Manage</button>
+          {manage && <button className="menu-item" onClick={() => { setOpen(false); onAct("check"); }}><I.Retry size={16} />Check for updates</button>}
+          <button className="menu-item" onClick={() => { setOpen(false); void exportLib(p, app.say); }}><I.Download size={16} />Export .zip</button>
+          <button className="menu-item" onClick={() => { setOpen(false); onAct("toggle"); }}>{on ? <I.M icon="Pause" size={16} /> : <I.M icon="Play" size={16} />}{on ? (p.scope === "org" && !manage ? "Turn off for me" : "Turn off") : "Turn on"}</button>
+          {manage && <><hr /><button className="menu-item del" onClick={() => { setOpen(false); onAct("remove"); }}><I.Trash size={16} />Uninstall</button></>}
         </div>
       )}
     </div>
@@ -312,7 +314,7 @@ export function SkillHub() {
     const h = (e: MouseEvent) => { if (isAway(addRef.current, e.target)) setAddMenu(false); };
     document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h);
   }, [addMenu]);
-  if (err) return <div className="empty" style={{ marginTop: 40 }}><I.Alert size={28} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div>;
+  if (err) return <div className="empty" style={{ marginTop: 40 }}><I.Alert size={24} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div>;
   if (!d) return <div className="empty" style={{ marginTop: 40 }}><Spinner className="art-spin" /></div>;
   const view = tab ?? (d.plugins.length || ownSkills ? "yours" : "discover");
   const merge = (r: { plugins: PluginSummary[]; plugin?: PluginSummary | PublicPlugin }) => setD((x) => (x ? { ...x, plugins: r.plugins.length ? r.plugins : x.plugins.map((p) => (r.plugin && p.id === r.plugin.id ? r.plugin : p)) } : x));
@@ -345,15 +347,15 @@ export function SkillHub() {
     fire(); app.say(on ? tr("Đã bật các thư viện đã chọn") : tr("Đã tắt các thư viện đã chọn"));
   };
   const libActs: BulkAct<PluginSummary>[] = [
-    { id: "on", label: "Bật", icon: <I.M icon="Play" size={14} />, when: (l) => l.some((p) => !isOn(p)), run: (l) => setOnAll(l, true) },
-    { id: "off", label: "Tắt", icon: <I.M icon="Pause" size={14} />, when: (l) => l.some(isOn), run: (l) => setOnAll(l, false) },
-    { id: "check", label: "Kiểm tra cập nhật", icon: <I.Retry size={14} />, when: (l) => l.some(canManage), run: async (l) => {
+    { id: "on", label: "Bật", icon: <I.M icon="Play" size={16} />, when: (l) => l.some((p) => !isOn(p)), run: (l) => setOnAll(l, true) },
+    { id: "off", label: "Tắt", icon: <I.M icon="Pause" size={16} />, when: (l) => l.some(isOn), run: (l) => setOnAll(l, false) },
+    { id: "check", label: "Kiểm tra cập nhật", icon: <I.Retry size={16} />, when: (l) => l.some(canManage), run: async (l) => {
       let n = 0;
       await each(l.filter(canManage), async (p) => { const r = await api<{ changed: string[]; plugin: PublicPlugin }>("POST", `/api/plugins/${p.id}`, { action: "check" }); merge({ plugins: [], plugin: r.plugin }); if (r.changed.length) n++; });
       app.say(n ? `${n} ${tr("thư viện có bản cập nhật")}` : tr("Already up to date"));
     } },
-    { id: "export", label: "Xuất .zip", icon: <I.Download size={14} />, stay: true, run: (l) => each(l, (p) => exportLib(p, app.say)) },
-    { id: "remove", label: "Gỡ", icon: <I.Trash size={14} />, danger: true, when: (l) => l.some(canManage),
+    { id: "export", label: "Xuất .zip", icon: <I.Download size={16} />, stay: true, run: (l) => each(l, (p) => exportLib(p, app.say)) },
+    { id: "remove", label: "Gỡ", icon: <I.Trash size={16} />, danger: true, when: (l) => l.some(canManage),
       confirm: (l) => { const m = l.filter(canManage); return { title: `${tr("Gỡ")} ${m.length} ${tr("thư viện")}?`, text: `${m.reduce((n, p) => n + p.skills.length, 0)} ${tr("skill sẽ bị gỡ")}${m.some((p) => p.scope === "org") ? tr(" (thư viện cho mọi người: gỡ cho cả nhóm)") : ""}.${m.length < l.length ? ` ${l.length - m.length} ${tr("thư viện không thuộc quyền bạn được giữ nguyên.")}` : ""}`, ok: "Gỡ" }; },
       run: async (l) => { let last: PluginSummary[] | null = null; await each(l.filter(canManage), async (p) => { last = (await api<{ plugins: PluginSummary[] }>("DELETE", `/api/plugins/${p.id}`)).plugins; }); if (last) setD((x) => (x ? { ...x, plugins: last! } : x)); fire(); app.say(tr("Đã gỡ các thư viện đã chọn")); } },
   ];
@@ -404,18 +406,18 @@ export function SkillHub() {
         <h1 className="pl-title">Skill Hub</h1>
         <div className="pl-seg" role="tablist"><button role="tab" aria-selected={view === "yours"} className={view === "yours" ? "on" : ""} onClick={() => setTab("yours")}>Yours</button><button role="tab" aria-selected={view === "discover"} className={view === "discover" ? "on" : ""} onClick={() => setTab("discover")}>Discover</button></div>
         <span style={{ flex: 1 }} />
-        <span className="s-search pl-search"><I.Search size={14} /><input placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} /></span>
+        <span className="s-search pl-search"><I.Search size={16} /><input placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} /></span>
         {(d.plugins.length > 0 || !!ownSkills) && <SkillScan />}
         {d.canInstall && (
           <div className="pl-addw" ref={addRef}>
-            <button className="btn dark pl-add" onClick={toggleAdd}><I.Plus size={14} />Add<I.Chevron size={13} /></button>
+            <button className="btn dark pl-add" onClick={toggleAdd}><I.Plus size={16} />Add<I.Chevron size={13} /></button>
             {addMenu && (
               <div className="menu pl-menu right" style={menuPos ? { left: menuPos.left, right: "auto", width: menuPos.width, minWidth: 0 } : undefined}>
-                <button className="menu-item" onClick={() => { setAddMenu(false); setTab("yours"); setGhFocus(Date.now()); }}><span className="pl-mic"><I.GitHub size={15} /></span><span className="pl-mi"><b>Add from a repository link</b><em>GitHub, GitLab… One skill or any repository, detected for you</em></span></button>
-                <button className="menu-item" onClick={() => { setAddMenu(false); setTab("yours"); setTimeout(() => window.dispatchEvent(new Event(SKILLS_UPLOAD)), 50); }}><span className="pl-mic"><I.FileUp size={17} /></span><span className="pl-mi"><b>Upload a skill</b><em>A .zip skill folder or a SKILL.md file</em></span></button>
-                <button className="menu-item" onClick={() => { setAddMenu(false); app.close(); app.ask("Hãy giúp tôi tạo một skill mới."); }}><span className="pl-mic"><I.Sparkles size={17} /></span><span className="pl-mi"><b>Create with Synchro</b><em>Describe what you need, Synchro writes the skill</em></span></button>
+                <button className="menu-item" onClick={() => { setAddMenu(false); setTab("yours"); setGhFocus(Date.now()); }}><span className="pl-mic"><I.GitHub size={16} /></span><span className="pl-mi"><b>Add from a repository link</b><em>GitHub, GitLab… One skill or any repository, detected for you</em></span></button>
+                <button className="menu-item" onClick={() => { setAddMenu(false); setTab("yours"); setTimeout(() => window.dispatchEvent(new Event(SKILLS_UPLOAD)), 50); }}><span className="pl-mic"><I.FileUp size={18} /></span><span className="pl-mi"><b>Upload a skill</b><em>A .zip skill folder or a SKILL.md file</em></span></button>
+                <button className="menu-item" onClick={() => { setAddMenu(false); app.close(); app.ask("Hãy giúp tôi tạo một skill mới."); }}><span className="pl-mic"><I.Sparkles size={18} /></span><span className="pl-mi"><b>Create with Synchro</b><em>Describe what you need, Synchro writes the skill</em></span></button>
                 <hr />
-                <button className="menu-item" onClick={() => { setAddMenu(false); setTab("discover"); }}><span className="pl-mic"><I.Library size={17} /></span><span className="pl-mi"><b>Browse Synchro directory</b><em>Curated libraries with checked licenses</em></span></button>
+                <button className="menu-item" onClick={() => { setAddMenu(false); setTab("discover"); }}><span className="pl-mic"><I.Library size={18} /></span><span className="pl-mi"><b>Browse Synchro directory</b><em>Curated libraries with checked licenses</em></span></button>
               </div>
             )}
           </div>
@@ -429,7 +431,7 @@ export function SkillHub() {
           {!d.plugins.length && (
             <div className="pl-hero">
               <div><b>Add your first plugins</b><span>Give Synchro role-level expertise with plugins. Add them from Discover.</span><button className="btn dark" onClick={() => setTab("discover")}>Discover plugins</button></div>
-              <I.Plugins size={64} />
+              <I.Plugins size={24} />
             </div>
           )}
           {org.length > 0 && <>
@@ -439,7 +441,7 @@ export function SkillHub() {
           </>}
           {!!d.catalogInstalled?.libraries && !qlib && (
             <button className="pl-row2 cd-sum" onClick={() => setTab("discover")}>
-              <span className="pl-mark" style={{ width: 36, height: 36 }}><I.Grid size={17} /></span>
+              <span className="pl-mark" style={{ width: 36, height: 36 }}><I.Grid size={18} /></span>
               <div className="pl-row2-t"><div className="pl-row2-h"><b>Claude skill directory</b></div>
                 <span><span data-notr>{d.catalogInstalled.libraries.toLocaleString(locale())}</span> {tr("libraries")} · <span data-notr>{d.catalogInstalled.skills.toLocaleString(locale())}</span> skill · {tr("installed for everyone, sorted by category in Discover")}</span></div>
               <I.ChevronR size={16} />
@@ -452,7 +454,7 @@ export function SkillHub() {
           </>}
           <BulkBar b={bk} acts={libActs} noun="thư viện" />
           <SkillsPanel q={q} Toggle={Toggle} />
-          <p className="d pl-tip"><I.InfoCircle size={14} />Just chat: Synchro looks through every library and skill here and picks the ones that fit your request. A library is a set of skills installed together; a single skill is one you added on its own.</p>
+          <p className="d pl-tip"><I.InfoCircle size={16} />Just chat: Synchro looks through every library and skill here and picks the ones that fit your request. A library is a set of skills installed together; a single skill is one you added on its own.</p>
           {drop && <div className="hub-drop"><I.Upload size={22} /><b>Drop to add the skill</b><span>.zip skill folder or SKILL.md</span></div>}
         </div>
       ) : (
@@ -465,12 +467,12 @@ export function SkillHub() {
                     ? <button className="btn dark" disabled={!!busy} onClick={() => quick(featured)}>
                     {busy === featured.catalogId ? <Spinner className="art-spin sm" /> : null}Add</button> : null}
               </div>
-              <I.Palette size={72} />
+              <I.Palette size={24} />
             </div>
           )}
           {cats.map(([c, list]) => <div key={c}><div className="pl-sec">{c}</div><div className="pl-dgrid">{list.map(card)}</div></div>)}
           <ClaudeDirectory q={q} onOpen={setOpen} onChanged={() => { load(); fire(); }} />
-          <p className="d pl-tip"><I.ShieldCheck size={14} />Only skills whose license allows copying are installed. Skills with a closed license are skipped.</p>
+          <p className="d pl-tip"><I.ShieldCheck size={16} />Only skills whose license allows copying are installed. Skills with a closed license are skipped.</p>
         </>
       )}
 

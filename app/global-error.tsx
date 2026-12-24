@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect } from "react";
+import { PAGE_CSS } from "../shared/pagefont";
 import { reportError } from "../ui/errorreport";
 
 // Lỗi ở chính khung trang (layout): không có CSS và bộ dịch của app nên tự mang kiểu và tự chọn ngôn ngữ.
-const CSS = `body{margin:0;min-height:100vh;display:grid;place-items:center;background:#FFFFFF;color:#111111;
-font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+const CSS = `${PAGE_CSS}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#FFFFFF;color:#111111}
 @media (prefers-color-scheme:dark){body{background:#121212;color:#EDEDED}a{color:#EDEDED!important;
 box-shadow:inset 0 0 0 1px #5F5F5F!important}button{background:#EDEDED!important;color:#111111!important}}
-main{max-width:440px;padding:32px;text-align:center}h1{font-size:20px;font-weight:600;margin:0 0 8px}p{margin:0 0 20px;color:inherit;opacity:.78}
-button,a{display:inline-flex;align-items:center;height:36px;padding:0 16px;margin:0 4px;border-radius:999px;border:0;font:inherit;cursor:pointer;text-decoration:none}
+main{max-width:440px;padding:32px;text-align:center}h1{font-size:20px;font-weight:478;margin:0 0 8px}
+p{margin:0 0 20px;color:inherit;opacity:.78}
+button,a{display:inline-flex;align-items:center;height:36px;padding:0 16px;margin:0 4px;border-radius:999px;border:0;
+font:inherit;font-weight:416;cursor:pointer;text-decoration:none}
 button{background:#111111;color:#EDEDED}a{color:#111111;box-shadow:inset 0 0 0 1px #D4D4D4}`;
 
 const isEn = () => {

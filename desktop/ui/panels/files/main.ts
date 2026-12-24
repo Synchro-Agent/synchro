@@ -4,7 +4,7 @@
 import type { GrantView } from "../../../src/contracts";
 import type { BackupEntry } from "../../../src/agent/fs/backup";
 import type { FileEntry, FileList, FileText, SaveResult } from "../../../src/agent/fs/filepanel";
-import { applyTheme, h, icon, invoke, mount, on, said, t } from "../../approval/local";
+import { applyTheme, h, icon, invoke, lang, mount, on, said, t } from "../../approval/local";
 import { followSpace } from "../../kit/space";
 import { Editor, makeModel, type Model, paint, replaceText, textOf } from "./editor";
 import "./files.css";
@@ -353,7 +353,9 @@ function row(e: FileEntry, depth: number, rw: boolean): HTMLElement {
     "aria-expanded": e.dir ? String(isOpen) : undefined, "aria-current": on ? "true" : undefined,
     onclick: () => act(() => (e.dir ? toggle(e.path) : show(e.path))) },
   e.dir ? icon("ChevronR", 12) : h("span", { class: "fp-gap" }),
-  icon(e.dir ? (isOpen ? "FolderOpen" : "Folder") : "FileText", 14), h("span", { class: "ell" }, e.name),
+  icon(e.dir ? (isOpen ? "FolderOpen" : "Folder") : "FileText", 14),
+  // Tên tệp trên máy Mac có thể ghi dấu rời: ghép lại để cả tên vẽ bằng một phông.
+  h("span", { class: "ell" }, e.name.normalize("NFC")),
   !e.dir && unsaved(e.path) ? h("span", { class: "fp-dot", title: t("Chưa lưu"), role: "img",
     "aria-label": t("Chưa lưu") }) : null);
   return h("div", { class: `fp-row${on ? " on" : ""}`, style: `--d:${depth}` }, name,
@@ -389,7 +391,8 @@ function drawTree() {
     } }, h("summary", {}, icon("ChevronR", 12), t("Bản sao để hoàn tác")),
   ...recent.map((b) => h("div", { class: "fp-copy" }, h("span", { class: "ell", title: b.orig }, base(b.orig)),
     h("span", { class: "fp-sub" }, b.op === "trash" ? t("Thùng rác") : t("ghi đè"), " ",
-      new Date(b.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })),
+      new Date(b.at).toLocaleTimeString(lang() === "vi" ? "vi-VN" : "en-US",
+        { hour: "2-digit", minute: "2-digit" })),
     h("button", { class: "btn", type: "button", onclick: () => act(async () => {
       await invoke("files:restore", { id: b.id });
       await refresh();

@@ -18,6 +18,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /** Tệp chỉ có ở repo công khai (README, NOTICE, package.json, hai lệnh thử). */
 const OWN = "tools/levitate/public/";
 const OFL = "public/code-space/fonts/";
+/** Giấy phép OFL đi kèm phông trong thư mục phông của Levitate. */
+const OFL_TEXT = /^public\/code-space\/fonts\/OFL-\w+\.txt$/;
 const CODE = /\.(tsx?|[mc]?js|css)$/;
 const SPDX = /SPDX-License-Identifier: GPL-3\.0-only/;
 const hash = (algo, b) => createHash(algo).update(b).digest("hex");
@@ -132,6 +134,8 @@ export function buildExport({ from = ROOT, ref = "HEAD", holder = COPYRIGHT_HOLD
     } else if (!SPDX.test(text(b.subarray(0, 600)))) {
       problems.push(`thiếu dòng SPDX GPL-3.0-only ở đầu tệp (mã đóng đặt nhầm chỗ?): ${e.file}`);
     }
+    // Giấy phép của phông là văn bản của tác giả phông: trang chat dùng cùng phông thì có cùng tệp, không phải mã đóng.
+    if (OFL_TEXT.test(e.file)) continue;
     if (b.length && closed.has(e.id)) problems.push(`trùng từng byte với tệp đóng ${closed.get(e.id)}: ${e.file}`);
   }
 

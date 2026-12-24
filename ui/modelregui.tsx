@@ -56,7 +56,7 @@ function Row({ m, busy, act, owner }: { m: RegModel; busy: boolean; act: (action
             <span className="d">Tested <span data-notr>{ago(m.test.at)}</span></span>
           </div>
         )}
-        {m.test && !m.test.ok && m.test.error && <div className="api-err in mr-err"><I.Alert size={14} /><span>{m.test.error}</span></div>}
+        {m.test && !m.test.ok && m.test.error && <div className="api-err in mr-err"><I.Alert size={16} /><span>{m.test.error}</span></div>}
       </div>
       {!m.plan && m.status === "retired" && <div className="mr-acts"><button className="btn" disabled={busy} onClick={() => act("forget", m.key)}>Remove from list</button></div>}
       {!m.plan && m.status !== "retired" && (
@@ -92,7 +92,7 @@ export function ModelRegistry() {
   };
   const act = (action: string, key: string, on?: boolean) => { void post({ action, key, on }); };
   const providers = useMemo(() => [...new Set((r?.models ?? []).filter((m) => !m.plan).map((m) => m.provider))], [r]);
-  if (err) return <div className="api-err" role="alert"><I.Alert size={14} /><span>{err}</span></div>;
+  if (err) return <div className="api-err" role="alert"><I.Alert size={16} /><span>{err}</span></div>;
   if (!r) return <p className="pv-note">Loading…</p>;
   const recent = r.models.filter((m) => !m.baseline || m.status === "new" || m.status === "testing" || m.pinned || m.hidden || m.status === "retired");
   const list = all ? r.models : recent;
@@ -120,10 +120,10 @@ export function ModelRegistry() {
         <div className="mr-check">
           <span className="d">{s.lastCheck ? <>Last check <span data-notr>{ago(s.lastCheck)}</span>. Synchro checks every 6 hours.</> : "Synchro checks every 6 hours."}</span>
           <button className="btn dark" disabled={busy || !owner} onClick={check}>{busy
-            ? <><Spinner className="api-spin" />Checking…</> : <><I.Retry size={14} />Check now</>}</button>
+            ? <><Spinner className="api-spin" />Checking…</> : <><I.Retry size={16} />Check now</>}</button>
         </div>
         {!owner && <p className="api-own"><I.Lock size={12} /><span>Only the Owner can turn automatic model updates on or off, check now or test a model again, since these use the Owner&apos;s API keys. You can still pin, hide or switch to a model.</span></p>}
-        {s.lastError && <div className="api-err in"><I.Alert size={14} /><span>{s.lastError}</span></div>}
+        {s.lastError && <div className="api-err in"><I.Alert size={16} /><span>{s.lastError}</span></div>}
       </div>
       <div className="mr-tabs" role="tablist">
         <button role="tab" aria-selected={!all} className={!all ? "on" : ""} onClick={() => setAll(false)}>Recent changes</button>

@@ -82,3 +82,48 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+
+/* Be Vietnam Pro: typeface of the parts Levitate draws itself (markdown, code blocks, approval cards, repository
+   dialog; see adapter/type.css). Unmodified static cuts, SIL Open Font License 1.1 (OFL-BeVietnamPro.txt). */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 100 349;
+  font-display: swap;
+  src: url("./BeVietnamPro-Light.woff2") format("woff2");
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 350 469;
+  font-display: swap;
+  src: url("./BeVietnamPro-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 470 579;
+  font-display: swap;
+  src: url("./BeVietnamPro-Medium.woff2") format("woff2");
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 580 679;
+  font-display: swap;
+  src: url("./BeVietnamPro-SemiBold.woff2") format("woff2");
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 680 1000;
+  font-display: swap;
+  src: url("./BeVietnamPro-Bold.woff2") format("woff2");
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: italic;
+  font-weight: 100 549;
+  font-display: swap;
+  src: url("./BeVietnamPro-Italic.woff2") format("woff2");
+}

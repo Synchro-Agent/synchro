@@ -1,24 +1,26 @@
-// Bộ icon của Synchro: Phosphor Regular (MIT, @phosphor-icons/core) — outline, lưới 256; ui/icons.tsx viền thêm 2 đơn vị cho dày bằng bộ icon cũ. Script này đọc SVG của các icon Synchro dùng
-// và ghi ui/phosphor-data.ts (các phần tử SVG gốc, giữ nguyên toạ độ) để vẽ icon tĩnh sắc nét; icon cần biến hình được morphicons đọc từ
+// Bộ icon của Synchro: Phosphor Regular (MIT, @phosphor-icons/core) — outline, lưới 256; ui/phicon.tsx viền thêm theo cỡ cho nét dày bằng
+// 1,1 lần thân chữ đứng cạnh. Chọn hình tròn trịa, đầy khung (ngang bằng dọc), tránh hình hẹp hay có chi tiết li ti: người dùng nhìn chúng ở
+// cỡ 16–20. Cùng nghĩa thì cùng hình. Script này đọc SVG của các icon Synchro dùng và ghi ui/phosphor-data.ts (các phần tử SVG gốc, giữ nguyên toạ độ) để vẽ icon tĩnh sắc nét; icon cần biến hình được morphicons đọc từ
 // cùng dữ liệu (ui/morph.tsx). Thêm / đổi icon: sửa NAMES rồi chạy lại: node tools/phosphor-icons.mjs
 import fs from "node:fs";
 
 // Tên trong app (I.Search…) → tên Phosphor. Thêm cả icon đích của các chuyển động biến hình (thanh bên…). Một hình
 // cho một nghĩa, một tên cho một hình: nét ngoài, đầu nét tròn; ở cỡ 18 tránh hình nhiều chi tiết (tia, lỗ, nhiều
-// đầu người, ghim, bản đồ). Cỡ: 18 ở thanh điều hướng và thanh công cụ, 16 trong menu và danh sách, 14 trên chip.
+// đầu người, ghim, bản đồ). Cỡ: 20 ở thanh điều hướng, 18 trong menu, 16 cạnh chữ và trên nút,
+// 14 trên chip.
 export const NAMES = {
   Plus: "plus", Minus: "minus", Merge: "git-merge", Calendar: "calendar-blank", Panel: "sidebar-simple",
   Layers: "stack", Shapes: "shapes", Scroll: "scroll", Connectors: "plug", Plugins: "puzzle-piece", Code: "code",
-  Brief: "briefcase", Pencil: "pencil-simple", Grad: "graduation-cap", Coffee: "coffee", Bulb: "lightbulb",
+  Brief: "briefcase", Pencil: "pencil-simple", Grad: "graduation-cap", Bulb: "lightbulb",
   Mic: "microphone", Wave: "waveform", Chevron: "caret-down", ChevronR: "caret-right", Check: "check", X: "x",
   Search: "magnifying-glass", Sliders: "sliders-horizontal", Grid: "squares-four", Connect: "link-simple",
   Ghost: "ghost", Clip: "paperclip", Camera: "camera", Globe: "globe-simple", History: "clock-counter-clockwise",
-  Palette: "palette", Package: "package", Wrench: "wrench", Gear: "gear-six", User: "user", Shield: "shield",
-  Lock: "lock-simple", Admin: "user-gear", Card: "credit-card", Moon: "moon", Sun: "sun", Monitor: "monitor",
+  Palette: "palette", Package: "package", Wrench: "wrench", Gear: "gear-six", User: "user-circle", Shield: "shield",
+  Lock: "lock-simple", Admin: "users-three", Moon: "moon", Sun: "sun", Monitor: "monitor",
   Copy: "copy", Speaker: "speaker-high", ThumbUp: "thumbs-up", ThumbDown: "thumbs-down", Retry: "arrow-clockwise",
   Stop: "stop", Arrow: "arrow-up", Sort: "arrows-down-up", List: "list-bullets", Brain: "brain", Clock: "clock",
   Pin: "push-pin", PinOff: "push-pin-slash", Folder: "folder-simple", Trash: "trash", Help: "question", Out: "sign-out",
-  AppsPlus: "storefront", InfoCircle: "info", Alert: "warning-circle", Enter: "arrow-elbow-down-left", Image: "image",
+  AppsPlus: "storefront", InfoCircle: "info", Alert: "warning-circle", Enter: "arrow-elbow-down-left", Image: "image-square",
   Eye: "eye", Download: "download-simple", Terminal: "terminal-window", Dots: "dots-three-vertical",
   Branch: "git-branch", External: "arrow-square-out", Back: "arrow-left", File: "file", GitHub: "github-logo",
   Inbox: "tray", Pointer: "cursor", Compare: "columns", Rocket: "rocket", Users: "users", FileUp: "file-arrow-up",
@@ -26,22 +28,24 @@ export const NAMES = {
   Speech: "user-sound", Play: "play", Pause: "pause", Upload: "upload-simple", Heart: "heart", Bars: "equalizer",
   Chat2: "chat-circle", Key: "key", Gauge: "gauge", Sparkle: "sparkle", Pulse: "pulse", Swap: "arrows-left-right",
   Subtitle: "subtitles", Book: "book-open", VoicePlus: "user-plus", Film: "video-camera", ShieldCheck: "shield-check",
-  SetAccount: "user-circle", SetPrivacy: "lock-key", SetCapabilities: "toolbox", Keyboard: "keyboard",
+  SetAccount: "user-circle", SetPrivacy: "lock-simple", SetCapabilities: "toolbox", Keyboard: "keyboard",
   // Hộp duyệt thao tác và ô nhập nhanh của Synchro Desktop (desktop/ui): ghi tệp, thông báo, gửi đi.
   NotePencil: "note-pencil", Bell: "bell", ArrowUpRight: "arrow-up-right",
   // Đích của chuyển động biến hình khi rê chuột ở thanh bên.
   FolderOpen: "folder-open", Cube: "cube",
   // Thêm cho tiện ích Chrome / chỗ khác.
   ArrowRight: "arrow-right", AppWindow: "browser", Archive: "archive", TextIn: "text-align-left", FileText: "file-text",
-  Flow: "flow-arrow", FileDoc: "file-doc", CheckCircle: "check-circle", CircleDashed: "circle-dashed",
+  Flow: "flow-arrow", FileDoc: "file-text", CheckCircle: "check-circle", CircleDashed: "circle-dashed",
   // Autopilot ở thanh bên: máy bay tự bay, nhẹ hơn tên lửa (tên lửa đã là icon của đề xuất "việc cần làm").
   Autopilot: "airplane-tilt",
   // Giao diện "Instrument": lối tắt ở trang chủ, sân khấu Artifacts, tab của trang dự án.
-  Slides: "presentation-chart", PenNib: "pen-nib", Article: "article", ChevronL: "caret-left",
+  Slides: "presentation", PenNib: "pen-nib", Article: "article", ChevronL: "caret-left",
   // Chọn hàng loạt: nút vào chế độ chọn, các thao tác trên thanh hàng loạt.
   ListChecks: "list-checks", Power: "power", Restore: "arrow-counter-clockwise", FolderPlus: "folder-simple-plus",
   // Thẻ (tag) của đoạn chat; nút Sửa tham số trên thẻ duyệt công cụ.
   Tag: "tag", BracesCode: "brackets-curly",
+  // Mục Dịch vụ tài chính và Ẩm thực của Kho kỹ năng (shared/plugindir.ts); nút Chia sẻ thu gọn trên điện thoại.
+  Card: "credit-card", Coffee: "coffee", Share: "export",
   // Khung của máy Mac trên thanh công cụ (ui/workbar.tsx): hình khác Terminal / Tệp của workspace trên đám mây (Code).
   MacTerminal: "terminal", MacFolder: "folder-user",
   // Trang chủ Speech ở bảng bên (đích biến hình của Grid, như thẻ Trang chủ trong trang Speech); lệnh gạch chéo.
@@ -99,5 +103,5 @@ export const EXT = { arrow: "arrow-right", open: "arrow-square-out", leave: "sig
   // Hai mục kết nối: Web (globe) và Desktop (monitor); Autopilot chỉ hiện khi đang làm.
   monitor: "monitor", autopilot: NAMES.Autopilot ?? "robot" };
 const ext = Object.fromEntries(Object.entries(EXT).map(([k, ph]) => [k, data[ph] ?? read(ph)]));
-fs.writeFileSync("extension/phosphor.js", `// Sinh bởi tools/phosphor-icons.mjs từ @phosphor-icons/core (Phosphor Regular, MIT) — đừng sửa tay.\n// Icon của cửa sổ tiện ích: các phần tử SVG gốc trên lưới 256 (tô bằng currentColor, viền 2 đơn vị như app).\nexport const PH = ${JSON.stringify(ext)};\n`);
+fs.writeFileSync("extension/phosphor.js", `// Sinh bởi tools/phosphor-icons.mjs từ @phosphor-icons/core (Phosphor Regular, MIT) — đừng sửa tay.\n// Icon của cửa sổ tiện ích: các phần tử SVG gốc trên lưới 256 (tô bằng currentColor, viền thêm ở popup.css, overlay.js).\nexport const PH = ${JSON.stringify(ext)};\n`);
 console.log(`Đã ghi ${Object.keys(data).length} icon Phosphor Regular vào ui/phosphor-data.ts (${(out.length / 1024).toFixed(0)} KB)`);

@@ -15,11 +15,12 @@ rewriting anything. Each changed source file starts with a line saying so. `pris
 built and checked.
 
 `adapter/structure.css` and `ui/codespace/` are the adapter that renders Levitate into the page structure Prism
-decorates, published under GPL-3.0-only (see `ui/codespace/README.md`). The adapter adds no font of its own: Levitate
-uses Prism's own font stacks and weights. Levitate has no logo: the space is named in text only, and `/code` keeps
-Synchro's normal favicon. Synchro is not Obsidian Prism and is not endorsed by its author.
+decorates, published under GPL-3.0-only (see `ui/codespace/README.md`). Inside Prism's own panels the adapter keeps
+Prism's font stacks and weights. Levitate has no logo: the space is named in text only, and `/code` keeps Synchro's
+normal favicon. Synchro is not Obsidian Prism and is not endorsed by its author.
 
 `fonts/` self-hosts the three typefaces Prism's `style.css` names (Google Sans Flex, Google Sans Code, Newsreader), so
 the page needs no third-party font host. The woff2 files are Google Fonts' latin, latin-ext and vietnamese subsets
 (variable weight), unmodified; each family is SIL Open Font License 1.1 (`fonts/OFL-*.txt`). `fonts/fonts.css`
-declares them under Prism's exact family names.
+declares them under Prism's exact family names. It also declares Be Vietnam Pro (unmodified static cuts, same license),
+the typeface of the parts Levitate draws itself in `adapter/type.css`.

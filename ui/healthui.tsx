@@ -141,7 +141,7 @@ export function HealthPanel({ Toggle }: { Toggle: (p: { on: boolean; set: (v: bo
     try { setTest(await call("POST", "/api/admin/health", { action: "mail_test", lang: getLang() })); await load(); } catch (e) { app.say((e as Error).message); } finally { setSending(false); }
   };
 
-  if (err) return <div className="empty" style={{ marginTop: 80 }}><I.Alert size={28} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div>;
+  if (err) return <div className="empty" style={{ marginTop: 80 }}><I.Alert size={24} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div>;
   if (!h) return <SettingsSkeleton />;
 
   const low = Math.min(...h.disks.map((d) => d.freeMB), Infinity);
@@ -167,7 +167,7 @@ export function HealthPanel({ Toggle }: { Toggle: (p: { on: boolean; set: (v: bo
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="s-title">System health</div>
           <div className="d">What is happening on this server right now. It contains no chat content; error lines have email addresses and tokens removed.</div>
-          <div className="d" style={{ marginTop: 4 }} data-notr>{`build ${h.build} · ${h.uptimeSec >= 86400 ? tf("chạy được {n} ngày", { n: Math.floor(h.uptimeSec / 86400) }) : h.uptimeSec >= 3600 ? tf("chạy được {n} giờ", { n: Math.floor(h.uptimeSec / 3600) }) : tf("chạy được {n} phút", { n: Math.floor(h.uptimeSec / 60) })}`}</div>
+          <div className="d" style={{ marginTop: 4 }} data-notr>{`build ${h.build}\u00a0· ${h.uptimeSec >= 86400 ? tf("chạy được {n} ngày", { n: Math.floor(h.uptimeSec / 86400) }) : h.uptimeSec >= 3600 ? tf("chạy được {n} giờ", { n: Math.floor(h.uptimeSec / 3600) }) : tf("chạy được {n} phút", { n: Math.floor(h.uptimeSec / 60) })}`}</div>
         </div>
         <button className="icon-btn" aria-label="Refresh" title="Refresh" onClick={load}><I.Retry size={16} /></button>
       </div>
@@ -185,7 +185,7 @@ export function HealthPanel({ Toggle }: { Toggle: (p: { on: boolean; set: (v: bo
 
       {h.latency && <>
         <h3 className="sec">Reply latency by stage</h3>
-        <p className="d adm-privacy"><I.Retry size={14} />How long each part of a chat reply takes on this server, from the sign-in check to the last word. Measured on every reply; no chat content is kept. Each reply is also written to the server log as an OpenTelemetry span, ready to export later.</p>
+        <p className="d adm-privacy"><I.Retry size={16} />How long each part of a chat reply takes on this server, from the sign-in check to the last word. Measured on every reply; no chat content is kept. Each reply is also written to the server log as an OpenTelemetry span, ready to export later.</p>
         <LatencyTable data={h.latency} />
       </>}
 
@@ -200,7 +200,7 @@ export function HealthPanel({ Toggle }: { Toggle: (p: { on: boolean; set: (v: bo
       {h.media && <>
         <h3 className="sec" data-notr>{tr("Đọc tệp đặc biệt")}</h3>
         <p className="d adm-privacy" data-notr>
-          <I.Alert size={14} />
+          <I.Alert size={16} />
           {tr("Cần chương trình cài trên máy chủ: sudo bash ops/install-media-deps.sh, rồi bấm Làm mới.")}
         </p>
         {mediaRows().map((r) => <MediaRow key={r.k} t={r.t} d={r.d} cap={h.media![r.k]} />)}
@@ -210,7 +210,7 @@ export function HealthPanel({ Toggle }: { Toggle: (p: { on: boolean; set: (v: bo
         const m = h.mem, first = m.history[0], hours = first ? (m.now.at - first.at) / 3_600_000 : 0, grew = first ? m.now.heapUsed - first.heapUsed : 0;
         return <>
           <h3 className="sec">Server memory</h3>
-          <p className="d adm-privacy"><I.Alert size={14} />Measured every 30 minutes and written to the server log as a [timing] mem line, so slow growth shows up before the server runs out.</p>
+          <p className="d adm-privacy"><I.Alert size={16} />Measured every 30 minutes and written to the server log as a [timing] mem line, so slow growth shows up before the server runs out.</p>
           <div className="adm-card">
             <Kv wrap k="Heap used / limit" v={`${gb(m.now.heapUsed)} / ${gb(m.heapLimit)}`} bad={m.now.heapUsed > m.heapLimit * 0.75} />
             <Kv wrap k="Process memory (RSS)" v={gb(m.now.rss)} />
@@ -227,7 +227,7 @@ export function HealthPanel({ Toggle }: { Toggle: (p: { on: boolean; set: (v: bo
       </>}
 
       <h3 className="sec">Email</h3>
-      <p className="d adm-privacy"><I.Alert size={14} />Synchro can only see failures that happen while sending, when the receiving server refuses outright. A message that is accepted and later bounced or sent to Spam shows as sent, because no inbox receives replies for the no-reply address.</p>
+      <p className="d adm-privacy"><I.Alert size={16} />Synchro can only see failures that happen while sending, when the receiving server refuses outright. A message that is accepted and later bounced or sent to Spam shows as sent, because no inbox receives replies for the no-reply address.</p>
       <div className="adm-card">
         <Kv k="Sent (24h / 7 days)" v={`${h.mail.sent24} / ${h.mail.sent7}`} />
         <Kv k="Failed (24h / 7 days)" v={`${h.mail.failed24} / ${h.mail.failed7}`} bad={h.mail.failed24 > 0} />
@@ -249,7 +249,7 @@ export function HealthPanel({ Toggle }: { Toggle: (p: { on: boolean; set: (v: bo
       ))}
 
       <h3 className="sec">AI plan sign-in</h3>
-      <p className="d adm-privacy"><I.Lock size={14} />Times a vendor refused someone&apos;s plan sign-in during a chat. Several people on the same plan at once usually means the CLI or the vendor changed something, not that each person needs to act.</p>
+      <p className="d adm-privacy"><I.Lock size={16} />Times a vendor refused someone&apos;s plan sign-in during a chat. Several people on the same plan at once usually means the CLI or the vendor changed something, not that each person needs to act.</p>
       {h.cli.length === 0 ? <div className="d" style={{ padding: "8px 0" }}>No refusals in the last 7 days.</div> : h.cli.map((c) => (
         <div key={c.source} className="row">
           <div><div className="t" data-notr>{CLI[c.source] ?? c.source}</div><div className="d" data-notr>{tf("{users24} người trong 24 giờ, {users7} người trong 7 ngày. Lần cuối {ago}.", { users24: c.users24, users7: c.users7, ago: ago(c.last) })}</div></div>
@@ -259,7 +259,7 @@ export function HealthPanel({ Toggle }: { Toggle: (p: { on: boolean; set: (v: bo
       {h.cliRecent.map((c, i) => <div key={i} className="adm-log"><span className="tm" data-notr>{fmtDate(c.at)}</span><span><span data-notr>{CLI[c.source] ?? c.source}{c.n > 1 ? ` × ${c.n}` : ""}</span><br /><span className="muted" data-notr>{c.email ?? "—"}</span></span><span /></div>)}
 
       <h3 className="sec">Backups</h3>
-      <p className="d adm-privacy"><I.Alert size={14} />{b?.offsite ? "Copies are also pushed off this server." : "Copies are on the same disk as the data. A failed disk or a lost server takes them too, until an off-site destination is set."}</p>
+      <p className="d adm-privacy"><I.Alert size={16} />{b?.offsite ? "Copies are also pushed off this server." : "Copies are on the same disk as the data. A failed disk or a lost server takes them too, until an off-site destination is set."}</p>
       {!b ? <div className="d" style={{ padding: "8px 0" }}>No backup report yet.</div> : (
         <div className="adm-card">
           <Kv k="Last good backup" v={b.lastOkAt ? `${ago(b.lastOkAt)} (${fmtDate(b.lastOkAt)})` : "—"} bad={!b.lastOkAt || h.now - b.lastOkAt > 36 * 3_600_000} />
@@ -280,7 +280,7 @@ export function HealthPanel({ Toggle }: { Toggle: (p: { on: boolean; set: (v: bo
       <ContinuousBackup Toggle={Toggle} />
 
       <h3 className="sec">Watchdog</h3>
-      <p className="d adm-privacy"><I.Retry size={14} />Checks the web app every minute and restarts it after three failed checks in a row. It can&apos;t tell you if the whole server is down: that takes a monitor outside this server.</p>
+      <p className="d adm-privacy"><I.Retry size={16} />Checks the web app every minute and restarts it after three failed checks in a row. It can&apos;t tell you if the whole server is down: that takes a monitor outside this server.</p>
       <div className="adm-card">
         <Kv k="Last check" v={w ? ago(w.at) : "—"} bad={!w || h.now - w.at > 5 * 60_000} />
         <Kv k="Restarts (24h)" v={w?.restarts24 ?? 0} bad={!!w?.restarts24} />
@@ -290,7 +290,7 @@ export function HealthPanel({ Toggle }: { Toggle: (p: { on: boolean; set: (v: bo
 
       {h.csp.length > 0 && <>
         <h3 className="sec">Script policy reports</h3>
-        <p className="d adm-privacy"><I.Lock size={14} />Trial run: nothing is blocked. Each line is a script source the browser would have refused under the planned policy. Anyone can send these reports, so treat them as a hint, not proof.</p>
+        <p className="d adm-privacy"><I.Lock size={16} />Trial run: nothing is blocked. Each line is a script source the browser would have refused under the planned policy. Anyone can send these reports, so treat them as a hint, not proof.</p>
         {h.csp.map((e, i) => <div key={i} className="adm-log"><span className="tm" data-notr>{fmtDate(e.at)}</span><span style={{ minWidth: 0, overflowWrap: "anywhere" }} data-notr><span className="adm-chip">{e.source}</span>{e.n > 1 && <span className="adm-chip">× {e.n}</span>} {e.detail}</span></div>)}
       </>}
 
@@ -301,7 +301,7 @@ export function HealthPanel({ Toggle }: { Toggle: (p: { on: boolean; set: (v: bo
 
       {h.clientErrors.length > 0 && <>
         <h3 className="sec">Browser reports</h3>
-        <p className="d adm-privacy"><I.Lock size={14} />Sent by browsers, and anyone can send one, so these are a hint and do not count as server errors.</p>
+        <p className="d adm-privacy"><I.Lock size={16} />Sent by browsers, and anyone can send one, so these are a hint and do not count as server errors.</p>
         {h.clientErrors.map((e) => <div key={e.id} className="adm-log"><span className="tm" data-notr>{fmtDate(e.at)}</span><span style={{ minWidth: 0, overflowWrap: "anywhere" }} data-notr>{e.n > 1 && <span className="adm-chip">× {e.n}</span>} <span className="muted">{e.detail}</span></span><span /></div>)}
       </>}
     </>

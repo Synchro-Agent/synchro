@@ -92,7 +92,7 @@ export function SpeechView({ say, tool: raw, setTool, sideOpen, onSide, workbar,
         {waiting && [64, 88, 72, 96, 60, 80].map((w, i) => <span key={i} className="sk-blk sp-tab-wait" style={{ width: w }} aria-hidden />)}
       </nav>
       <div className="sp-body" key={tool}>
-        {plan?.connected && plan.note && <div className="sp-note sp-planote"><I.Alert size={14} />{plan.note}</div>}
+        {plan?.connected && plan.note && <div className="sp-note sp-planote"><I.Alert size={16} />{plan.note}</div>}
         {tool === "home" && <Home {...p} onDraft={(t, run) => { setDraft(t); setAuto(run ? Date.now() : 0); go("tts", "single"); }} />}
         {tool !== "home" && !ready && <NotReady admin={admin} />}
         {ready && tool === "tts" && <TTS {...p} />}
@@ -176,7 +176,7 @@ function Home({ go, onDraft, say, voice, setVoice, admin }: ToolProps & { onDraf
             <VoiceChip v={voice} onClick={() => setPick(true)} />
             {model && <span className="sp-pill">{model.name}</span>}
             <span className={`sp-muted${text.length ? "" : " kbd-hint"}`} style={{ marginLeft: "auto" }}>{text.length ? `${fmtNum(text.length)} ký tự ≈ ${fmtNum(estCredits(model, text))} credit` : "⌘ Enter để tạo"}</span>
-            <button className="btn dark sp-go" disabled={!text.trim()} onClick={() => onDraft(text, true)}><I.Play size={13} />Tạo giọng nói</button>
+            <button className="btn dark sp-go" disabled={!text.trim()} onClick={() => onDraft(text, true)}><I.Play size={14} />Tạo giọng nói</button>
           </div>
         </div>
       )}

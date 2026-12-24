@@ -45,8 +45,9 @@ export type WorkItem = {
   icon?: IconName;
   /** Tên nút đã dịch: nhãn cho trình đọc màn hình và gợi ý khi rê chuột. */
   name: (env: WorkEnv) => string;
-  /** Nút có chữ (viên thuốc) thay cho nút icon. */
+  /** Nút có chữ (viên thuốc) thay cho nút icon. Dưới 480px chữ ẩn đi, chỉ còn icon, để tên đoạn chat có chỗ. phone: icon chỉ hiện lúc đó. */
   text?: boolean;
+  phone?: boolean;
   /** Gợi ý khi rê chuột cho nút có chữ. */
   hint?: (env: WorkEnv) => string;
   /** Nút còn đó nhưng đang khóa: thêm hình ổ khóa, gợi ý nói cách mở. */
@@ -210,7 +211,7 @@ export function WorkBar({ page = {}, after = false }: { page?: PageTools; after?
           <button type="button"
             className={`${base}${x.cls ? ` ${x.cls}` : ""}${on && !menu ? " on" : ""}${gone ? " gone" : ""}`}
             aria-hidden={gone || undefined} tabIndex={gone ? -1 : undefined}
-            aria-label={!x.text || x.icon ? name : undefined}
+            aria-label={x.text && n > 0 ? `${name} ${n}` : name}
             aria-pressed={x.active && !menu ? on : undefined} aria-haspopup={menu ? "menu" : undefined}
             aria-expanded={menu ? on : undefined}
             aria-keyshortcuts={x.keys?.[1]} data-tip={x.text ? undefined : x.keys ? `${name}  ${x.keys[0]}` : name}

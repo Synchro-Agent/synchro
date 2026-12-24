@@ -5,7 +5,7 @@ import "./styles/bugreport.css";
 // người dùng thấy số trả lời chưa đọc. Tách riêng (tải chậm, chỉ khi mở Cài đặt) để trang chat không phải tải thêm
 // hình con bọ hay lời hỏi số đếm.
 import { useEffect, useState } from "react";
-import { STROKE } from "./phicon";
+import { PhSvg } from "./phicon";
 
 export const BUGS_CHANGED = "synchro:bugs";
 
@@ -17,15 +17,8 @@ const BUG_D = "M144,92a12,12,0,1,1,12,12A12,12,0,0,1,144,92ZM100,80a12,12,0,1,0,
   + "a72,72,0,0,0-144,0Zm64,95.54V136H56v8A72.08,72.08,0,0,0,120,215.54ZM200,144v-8H136v79.54A72.08,72.08,0,0,0"
   + ",200,144Z";
 
-/** Con bọ (Phosphor Regular "bug", MIT): cùng lưới 256 và nét STROKE như mọi icon khác của app. */
-export function BugIcon({ size = 18 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill="currentColor" stroke="currentColor" strokeWidth={STROKE}
-      strokeLinejoin="round" aria-hidden className="ph">
-      <path d={BUG_D} />
-    </svg>
-  );
-}
+/** Con bọ (Phosphor Regular "bug", MIT): cùng lưới 256 và độ dày nét như mọi icon khác của app. */
+export const BugIcon = ({ size }: { size?: number }) => <PhSvg size={size}><path d={BUG_D} /></PhSvg>;
 
 /** Số đếm cho chấm: hỏi khi mở Cài đặt và mỗi khi hộp thư / danh sách báo lỗi đổi (sự kiện BUGS_CHANGED). */
 export function useBugCount(owner: boolean) {

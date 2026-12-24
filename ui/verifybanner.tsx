@@ -25,7 +25,7 @@ export function VerifyBanner({ me, onChange }: { me: AuthUser | null; onChange: 
   };
   return (
     <div className="verify-banner" role="status" ref={toastBelow}>
-      <span style={{ flex: "none", display: "grid" }}><I.Alert size={15} /></span>
+      <span style={{ flex: "none", display: "grid" }}><I.Alert size={16} /></span>
       <span style={{ flex: "1 1 240px", minWidth: 0 }}>
         {/* Chỉ kể tính năng bị khóa khi chúng thật sự bị khóa (quản trị viên có thể tắt yêu cầu xác minh). */}
         <span>{me?.verifyLocked

@@ -2,9 +2,9 @@
 
 import { createContext, Fragment, memo, useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { unredact, filepathOf, autoMerge, hasHidden, splitMeta, parsePackages, checkPkg, findCron, cronInfo, type Pkg } from "./devtools";
+import { unredact, filepathOf, autoMerge, hasHidden, splitMeta } from "./devtools";
 import * as I from "./icons";
-import { locale, tr, trc, useLangReady } from "./i18n";
+import { tr, trc, useLangReady } from "./i18n";
 import { codeWraps, imageKind, inlineText, keepWhole, parseInline, parseMarkdown, streamSafe, type Align, type Block, type Inl, type Top } from "../shared/mdparse";
 import { lazyView } from "./lazy";
 import { AskCard } from "./askcard";
@@ -22,8 +22,16 @@ const cxLocal = () => typeof location !== "undefined" && /^(localhost|127\.0\.0\
 const ArtifactFrame = lazyView(() => import("./artifactui").then((m) => m.ArtifactFrame), null);
 const MermaidSvg = lazyView(() => import("./artifactui").then((m) => m.MermaidSvg), null);
 const D2Svg = lazyView(() => import("./artifactui").then((m) => m.D2Svg), null);
+// Phần dưới khối mã của Synchro Code (kiểm gói, cron, regex, sơ đồ): trang chat không dùng nên không tải trước.
+const Widgets = lazyView(() => import("./codewidgets").then((m) => m.Widgets), null);
 // Bọc từng chữ để hiện dần: chỉ ở các dòng cuối của câu trả lời đang viết. Tin đã xong là chữ thường: đoạn chat 120 tin từng giữ gần 20.000 thẻ <span> chỉ để phục vụ hiệu ứng đã chạy xong.
-const words = (p: string, w?: boolean) => (w ? p.split(/(\s+)/).map((x, k) => (/^\s*$/.test(x) ? x : <span key={k} className="w">{x}</span>)) : p);
+// Trong ô bảng (w = "u"): số và đơn vị cách nhau một dấu cách ("650.000 đ", "1,5 triệu đồng") không rời nhau khi
+// xuống dòng. Chỉ là khung bao không ngắt dòng, chữ giữ nguyên nên chép ra vẫn là dấu cách thường.
+const QTY = /(\d(?:[\d.,]|\s\d{3}\b)*\s(?:(?:nghìn|triệu|t[ỷỉ])\s)?[^\s\d]\S{0,5}(?!\S))/;
+type W = boolean | "u";
+const words = (p: string, w?: W) => (
+  w === "u" ? p.split(QTY).map((x, k) => (k % 2 ? <span key={k} className="md-nw">{x}</span> : x))
+  : w ? p.split(/(\s+)/).map((x, k) => (/^\s*$/.test(x) ? x : <span key={k} className="w">{x}</span>)) : p);
 // Khung Levitate dựng markdown theo cấu trúc của chủ nhà gốc mà Obsidian Prism nhận ra (khối code pre > thẻ > đầu
 // + thân, bảng md-table-host, checklist task-list-item). Chỉ khung Levitate bật cờ này; chat của Synchro giữ cấu trúc riêng.
 const MdHostCtx = createContext(false);
@@ -36,7 +44,7 @@ function MdImage({ src, alt }: { src: string; alt: string }) {
   const [bad, setBad] = useState(false);
   const kind = imageKind(src);
   if (kind === "inline" && !bad) return <img className="md-img" src={src} alt={alt} loading="lazy" onError={() => setBad(true)} />;
-  if (kind === "link") { let host = src; try { host = new URL(src).hostname; } catch {} return <a className="md-img-link" href={src} target="_blank" rel="noopener noreferrer" title={tr("Mở ảnh ở tab mới")}><I.Image size={14} /><span>{alt || tr("Ảnh")}</span><em data-notr>{host}</em></a>; }
+  if (kind === "link") { let host = src; try { host = new URL(src).hostname; } catch {} return <a className="md-img-link" href={src} target="_blank" rel="noopener noreferrer" title={tr("Mở ảnh ở tab mới")}><I.Image size={16} /><span>{alt || tr("Ảnh")}</span><em data-notr>{host}</em></a>; }
   return <span>{alt}</span>;
 }
 // Tệp model đã giao trong tin nhắn (thẻ tệp dưới câu trả lời): link sandbox:/outputs/<tên> trong câu trả lời nối tới đúng tệp đó.
@@ -51,9 +59,9 @@ export function findOut(outs: OutRef[] | null | undefined, name: string): OutRef
 function OutLink({ name, children }: { name: string; children: React.ReactNode }) {
   const f = findOut(useContext(OutsCtx), name);
   if (!f) return <>{children}</>;
-  return <a className="md-file" href={`/api/outputs/${f.id}`} download={f.name} title={`${tr("Tải về")} ${f.name}`}><I.Download size={13} />{children}</a>;
+  return <a className="md-file" href={`/api/outputs/${f.id}`} download={f.name} title={`${tr("Tải về")} ${f.name}`}><I.Download size={14} />{children}</a>;
 }
-function inl(ns: Inl[], w?: boolean): React.ReactNode[] {
+function inl(ns: Inl[], w?: W): React.ReactNode[] {
   return ns.map((n, i) => {
     // Số trích dẫn [n] của câu trả lời có tìm web: thành nút trỏ tới nguồn (chỉ khi câu trả lời có danh sách nguồn, xem cites.tsx).
     if (typeof n === "string" && hasCite(n)) return <CiteText key={i} s={n} plain={(t) => words(t, w)} />;
@@ -70,7 +78,7 @@ function inl(ns: Inl[], w?: boolean): React.ReactNode[] {
         return <a key={i} className="btn dark md-cxlink" href={n.href} target="_blank" rel="noopener noreferrer"
           data-notr>
           {cxSlug(name) ? <ConnLogo icon={`/api/favicon?app=${cxSlug(name)}`} name={name} size={18} />
-            : <I.Connectors size={13} />}
+            : <I.Connectors size={14} />}
           {name ? tr(`Kết nối ${name}`) : tr("Mở trang kết nối")}<I.External size={12} /></a>;
       }
         return <a key={i} href={n.href} {...(/^mailto:/i.test(n.href) ? {} : { target: "_blank", rel: "noopener noreferrer" })}>{inl(n.c, w)}</a>;
@@ -81,7 +89,7 @@ function inl(ns: Inl[], w?: boolean): React.ReactNode[] {
   });
 }
 // memo: chữ đang chảy chỉ dài thêm ở dòng cuối, các dòng trước không phải dựng lại từng chữ mỗi khung hình. open: đoạn cuối đang viết dở, dấu ** chưa đóng vẫn hiện đậm.
-const Inline = memo(function Inline({ t, w, open }: { t: string; w?: boolean; open?: boolean }) {
+const Inline = memo(function Inline({ t, w, open }: { t: string; w?: W; open?: boolean }) {
   return <>{inl(parseInline(t, { open }), w)}</>;
 });
 
@@ -152,16 +160,16 @@ function Code({ lang, code, say, dev, idx, closed = true }: { lang: string; code
             <button className={diff ? "on" : ""} disabled={!prev} title={tr(prev ? "So sánh với phiên bản trước" : "Chưa có phiên bản trước để so sánh")} onClick={() => setDiff(!diff)}><b className="cb-pm">±</b>Diff{rows && <i className="cb-cnt"><em className="a">+{add}</em><em className="d">−{del}</em></i>}</button>
             {dev.onPanel && RUNNABLE.test(lang) && (
               <button title={tr("Chạy thử")} onClick={() => dev.onPanel?.({ lang, code, name, run: true })}>
-                <I.Play size={13} />{tr("Chạy")}</button>
+                <I.Play size={14} />{tr("Chạy")}</button>
             )}
             {dev.onPanel && (
               <button title={tr("Mở trong khung soạn thảo")} onClick={() => dev.onPanel?.({ lang, code, name })}>
-                <I.AppWindow size={14} />{tr("Mở")}</button>
+                <I.AppWindow size={16} />{tr("Mở")}</button>
             )}
-            <button title={tr("Tải về")} aria-label={tr("Tải về")} onClick={download}><I.Download size={14} /></button>
-            <button title={tr("Sao chép đường dẫn")} aria-label={tr("Sao chép đường dẫn")} onClick={() => { navigator.clipboard?.writeText(name); say(tr("Đã sao chép đường dẫn:") + " " + name); }}><I.Connect size={14} /></button>
+            <button title={tr("Tải về")} aria-label={tr("Tải về")} onClick={download}><I.Download size={16} /></button>
+            <button title={tr("Sao chép đường dẫn")} aria-label={tr("Sao chép đường dẫn")} onClick={() => { navigator.clipboard?.writeText(name); say(tr("Đã sao chép đường dẫn:") + " " + name); }}><I.Connect size={16} /></button>
           </>}
-          <button onClick={() => { navigator.clipboard?.writeText(code); setOk(true); say(tr("Đã sao chép mã")); setTimeout(() => setOk(false), 1500); }}>{ok ? <I.M icon="Check" size={14} /> : <I.M icon="Copy" size={14} />}{tr(ok ? "Đã chép" : "Sao chép")}</button>
+          <button onClick={() => { navigator.clipboard?.writeText(code); setOk(true); say(tr("Đã sao chép mã")); setTimeout(() => setOk(false), 1500); }}>{ok ? <I.M icon="Check" size={16} /> : <I.M icon="Copy" size={16} />}{tr(ok ? "Đã chép" : "Sao chép")}</button>
         </div>
       </div>
   );
@@ -202,71 +210,6 @@ function Code({ lang, code, say, dev, idx, closed = true }: { lang: string; code
   );
 }
 
-function PkgBadge({ p }: { p: Pkg }) {
-  const [st, setSt] = useState<string>("...");
-  useEffect(() => { let on = true; const t = setTimeout(() => checkPkg(p).then((r) => on && setSt(r)), 900); return () => { on = false; clearTimeout(t); }; }, [p.eco, p.name]); // eslint-disable-line react-hooks/exhaustive-deps
-  const m: Record<string, [string, string]> = { "...": ["⏳", tr("đang kiểm tra")], ok: ["🟢", tr("đã xác minh")], deprecated: ["🟡", tr("đã lỗi thời")], missing: ["🔴", tr("không tồn tại — có thể AI bịa ra")], unknown: ["⚪", tr("không kiểm tra được")] };
-  return <span className={`cb-pkg s-${st}`} title={p.eco}>{m[st][0]} {p.name}<em>{m[st][1]}</em></span>;
-}
-
-function MermaidView({ code }: { code: string }) {
-  const [svg, setSvg] = useState("");
-  const [err, setErr] = useState("");
-  const [open, setOpen] = useState(false);
-  const [z, setZ] = useState(1);
-  const draw = async () => {
-    setOpen(true); setErr("");
-    try {
-      const mm = (await import("mermaid")).default;
-      mm.initialize({ startOnLoad: false, securityLevel: "strict", theme: document.documentElement.dataset.theme === "dark" ? "dark" : "default" });
-      const r = await mm.render("mm" + Date.now(), code);
-      setSvg(r.svg);
-    } catch (e) { setErr(String((e as Error).message ?? e).slice(0, 200)); }
-  };
-  const save = (kind: "svg" | "png") => {
-    const dl = (url: string, ext: string) => { const a = document.createElement("a"); a.href = url; a.download = "so-do." + ext; a.click(); };
-    if (kind === "svg") { const u = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })); dl(u, "svg"); setTimeout(() => URL.revokeObjectURL(u), 500); return; }
-    const el = document.createElement("div"); el.innerHTML = svg;
-    const s = el.querySelector("svg"); if (!s) return;
-    const vb = s.viewBox.baseVal; const w = (vb?.width || 800) * 2, h = (vb?.height || 600) * 2;
-    s.setAttribute("width", String(w)); s.setAttribute("height", String(h));
-    const img = new Image();
-    img.onload = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d")!; x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0); dl(c.toDataURL("image/png"), "png"); };
-    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(s));
-  };
-  return (
-    <div className="cb-w col">
-      {!open ? <button className="cb-btn" onClick={draw}>{tr("📊 Vẽ sơ đồ")}</button> : (
-        <>
-          <div className="cb-w"><b>{tr("Sơ đồ")}</b><button className="cb-btn" onClick={() => setZ((x) => Math.max(0.4, x - 0.2))}>−</button><span>{Math.round(z * 100)}%</span><button className="cb-btn" onClick={() => setZ((x) => Math.min(3, x + 0.2))}>+</button><button className="cb-btn" onClick={() => setZ(1)}>{tr("Đặt lại")}</button><button className="cb-btn" onClick={() => save("svg")}>SVG</button><button className="cb-btn" onClick={() => save("png")}>PNG</button></div>
-          {err ? <em>{tr("Không vẽ được:")} {err}</em> : <div className="cb-mm"><div style={{ transform: `scale(${z})`, transformOrigin: "top left" }} dangerouslySetInnerHTML={{ __html: svg }} /></div>}
-        </>
-      )}
-    </div>
-  );
-}
-
-function Widgets({ lang, code }: { lang: string; code: string }) {
-  const pk = /^(bash|sh|shell|zsh|console|)$/i.test(lang) ? parsePackages(code) : [];
-  const cron = findCron(code);
-  const ci = cron ? cronInfo(cron) : null;
-  const [rx, setRx] = useState("");
-  const [sample, setSample] = useState("");
-  const isRx = /^(regex|regexp)$/i.test(lang);
-  let hits: string[] = [], bad = false;
-  if (isRx && rx.trim()) { try { const src = rx.trim().match(/^\/(.*)\/([a-z]*)$/); const r = new RegExp(src ? src[1] : rx.trim(), (src ? src[2] : "g").includes("g") ? src?.[2] ?? "g" : (src?.[2] ?? "") + "g"); hits = Array.from(sample.matchAll(r)).map((m) => m[0]); } catch { bad = true; } }
-  const isMm = /^mermaid$/i.test(lang);
-  if (!pk.length && !ci && !isRx && !isMm) return null;
-  return (
-    <div className="cb-widgets">
-      {isMm && <MermaidView code={code} />}
-      {pk.length > 0 && <div className="cb-w"><b>{tr("Kiểm tra gói")}</b>{pk.map((p) => <PkgBadge key={p.eco + p.name} p={p} />)}</div>}
-      {ci && <div className="cb-w"><b>Cron</b><span>{ci.text}</span><em>{tr("Lần chạy kế:")} {ci.next.map((d) => d.toLocaleString(locale(), { dateStyle: "short", timeStyle: "short" })).join(" · ")}</em></div>}
-      {isRx && <div className="cb-w col"><b>{tr("Thử regex")}</b><input aria-label={tr("Thử regex")} value={rx} placeholder={code.trim().split("\n")[0]} onChange={(e) => setRx(e.target.value)} /><input value={sample} aria-label={tr("Chuỗi mẫu để kiểm tra…")} placeholder={tr("Chuỗi mẫu để kiểm tra…")} onChange={(e) => setSample(e.target.value)} />{bad ? <em>{tr("Regex không hợp lệ")}</em> : sample && <em>{hits.length} {tr("kết quả")}{hits.length ? ": " + hits.slice(0, 8).join(" · ") : ""}</em>}</div>}
-    </div>
-  );
-}
-
 // Sơ đồ Mermaid trong câu trả lời: khung giới hạn chiều cao min(70vh, 520px) (sơ đồ dọc 5 nút từng cao hơn cả màn hình vì SVG giãn theo bề rộng cột),
 // nút phóng to mở sơ đồ cả màn hình; Esc, nút Đóng hoặc bấm ra ngoài để đóng.
 function MermaidCard({ code }: { code: string }) {
@@ -278,7 +221,7 @@ function MermaidCard({ code }: { code: string }) {
   }, [full]);
   return (
     <div className="viz-card viz-mm">
-      <button className="icon-btn viz-zoom" onClick={() => setFull(true)} aria-label={tr("Phóng to sơ đồ")} title={tr("Phóng to sơ đồ")}><I.Expand size={15} /></button>
+      <button className="icon-btn viz-zoom" onClick={() => setFull(true)} aria-label={tr("Phóng to sơ đồ")} title={tr("Phóng to sơ đồ")}><I.Expand size={16} /></button>
       <MermaidSvg code={code} />
       {full && createPortal(
         <div className="overlay viz-full" onMouseDown={(e) => e.target === e.currentTarget && setFull(false)}>
@@ -325,6 +268,8 @@ function num(c: string): number | null {
   const n = Number(x);
   return Number.isFinite(n) ? n : null;
 }
+// Ô chỉ có số (kèm dấu, đơn vị viết liền như % hay $) trong cột canh phải: chữ số thẳng cột.
+const lone = (c: string) => /^[^\p{L}\s]*\d[^\p{L}\s]*$/u.test(plain(c));
 function MdTable({ head, rows, align, say }: { head: string[]; rows: string[][]; align: Align[]; say: (m: string) => void }) {
   useLangReady();
   const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null);
@@ -341,7 +286,10 @@ function MdTable({ head, rows, align, say }: { head: string[]; rows: string[][];
     const url = URL.createObjectURL(new Blob(["\ufeff" + grid.map((r) => r.map(q).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a"); a.href = url; a.download = "bang.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+  const al = (k: number) => ({ textAlign: align[k] || undefined });
   const by = (k: number) => setSort((s) => (s?.col !== k ? { col: k, dir: 1 } : s.dir === 1 ? { col: k, dir: -1 } : null));
+  // Bảng của Levitate giữ cách ngắt dòng và kiểu chữ số của chủ nhà gốc: không giữ số với đơn vị,
+  // không canh cột số.
   const host = useContext(MdHostCtx);
   // Chủ nhà gốc bọc bảng trong md-table-bleed > md-table-host > md-table-scroll > table.md-table-el: Prism đặt độ
   // rộng, cuộn ngang và viền bảng theo các lớp đó.
@@ -350,16 +298,18 @@ function MdTable({ head, rows, align, say }: { head: string[]; rows: string[][];
   return (
     <div className="md-tbl">
       <div className="md-tbl-bar">
-        <button className="icon-btn" onClick={copy} aria-label={tr("Chép bảng")} title={tr("Chép bảng (dán vào Excel, Sheets)")}><I.Copy size={14} /></button>
-        <button className="icon-btn" onClick={csv} aria-label={tr("Tải CSV")} title={tr("Tải CSV")}><I.Download size={14} /></button>
+        <button className="icon-btn" onClick={copy} aria-label={tr("Chép bảng")} title={tr("Chép bảng (dán vào Excel, Sheets)")}><I.Copy size={16} /></button>
+        <button className="icon-btn" onClick={csv} aria-label={tr("Tải CSV")} title={tr("Tải CSV")}><I.Download size={16} /></button>
       </div>
       {wrap(<table className={host ? "md-table-el" : undefined}><thead><tr>{head.map((c, k) => (
-        <th key={k} style={align[k] ? { textAlign: align[k] as "left" | "center" | "right" } : undefined} aria-sort={sort?.col === k ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
+        <th key={k} style={al(k)}
+          aria-sort={sort?.col === k ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
           <button className="md-th" onClick={() => by(k)} title={tr("Bấm để sắp xếp")}><Inline t={c} /><span className={`md-sort ${sort?.col === k ? "on" : ""}`}>{sort?.col === k && sort.dir === -1 ? "↓" : "↑"}</span></button>
         </th>
       ))}</tr></thead><tbody>{shown.map((r, k) => <tr key={k}>{r.map((c, j) => (
-        <td key={j} className={j === 0 && keepWhole(c) ? "md-nw" : undefined}
-          style={align[j] ? { textAlign: align[j] as "left" | "center" | "right" } : undefined}><Inline t={c} /></td>
+        <td key={j} style={al(j)} className={j === 0 && keepWhole(c) ? "md-nw"
+          : !host && align[j] === "right" && lone(c) ? "md-num" : undefined}>
+          <Inline t={c} w={host ? undefined : "u"} /></td>
       ))}</tr>)}</tbody></table>)}
     </div>
   );

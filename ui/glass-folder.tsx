@@ -928,7 +928,7 @@ const GF_CSS = `@layer properties, theme, base, components, utilities, syn, syn-
   display: inline-block;
   flex: none;
   vertical-align: top;
-  font-family: ui-sans-serif, system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   isolation: isolate;
@@ -1094,8 +1094,8 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
 .gf-sheet-name {
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 12.5px;
-  font-weight: 560;
+  font-size: var(--fs-label);
+  font-weight: var(--fw-strong);
   letter-spacing: -.005em;
   color: #18181b;
 }
@@ -1204,8 +1204,8 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
 .gf-root[data-place="top-left"] .gf-label { left: 28px; top: 34px; }
 .gf-root[data-place="top-right"] .gf-label { right: 32px; top: 52px; align-items: flex-start; }
 .gf-title {
-  font-size: 18px;
-  font-weight: 500;
+  font-size: var(--fs-5);
+  font-weight: var(--fw-label);
   line-height: 1.15;
   letter-spacing: -.012em;
   overflow: hidden;
@@ -1331,8 +1331,8 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
   box-sizing: border-box;
   padding: 9px 12px;
   border-radius: 10px;
-  font-size: 13.5px;
-  font-weight: 450;
+  font-size: var(--fs-3);
+  font-weight: var(--fw-ui);
   color: #18181b;
   cursor: pointer;
 }

@@ -168,7 +168,7 @@ const A = ({ children, onClick }: { children: React.ReactNode; onClick?: () => v
 
 // Gắn vào cuối <body>: hộp con mở trong Cài đặt (Duyệt connector…) từng che mất thông báo lỗi.
 function Toasts({ msg }: { msg: string }) {
-  return msg && typeof document !== "undefined" ? createPortal(<div className="toast" role="status"><I.Clock size={14} />{msg}</div>, document.body) : null;
+  return msg && typeof document !== "undefined" ? createPortal(<div className="toast" role="status"><I.Clock size={16} />{msg}</div>, document.body) : null;
 }
 
 function General({ theme, setTheme }: { theme: string; setTheme: (t: string) => void }) {
@@ -342,9 +342,9 @@ function Account() {
       )}
       {ia && (
         <div className="ins-auto">
-          <span className="ins-auto-t"><I.Brain size={14} />{ia.auto ? (ia.lastAuto ? `Synchro updated this from your chats on ${fmtDate(ia.lastAuto)}` : "Synchro keeps this up to date from what it learns in your chats") : "Automatic updates from your chats are off"}</span>
+          <span className="ins-auto-t"><I.Brain size={16} />{ia.auto ? (ia.lastAuto ? `Synchro updated this from your chats on ${fmtDate(ia.lastAuto)}` : "Synchro keeps this up to date from what it learns in your chats") : "Automatic updates from your chats are off"}</span>
           <button role="switch" aria-checked={ia.auto} aria-label="Update automatically from my chats" className={`bg-sw ${ia.auto ? "on" : ""}`} onClick={() => void setAuto(!ia.auto)}><i /></button>
-          {ia.history.length > 0 && <button className="btn sm" onClick={() => setHist(!hist)}><I.History size={13} />{hist ? "Hide history" : "History"}</button>}
+          {ia.history.length > 0 && <button className="btn sm" onClick={() => setHist(!hist)}><I.History size={14} />{hist ? "Hide history" : "History"}</button>}
         </div>
       )}
       {ia && hist && (
@@ -450,9 +450,9 @@ function Privacy({ go }: { go: (t: string) => void }) {
       <Row t="Shared chats"><button className="btn" onClick={() => setPanel("shared")}>Manage</button></Row>
       <Row t="Uploaded files" d="Files attached to your chats. They are deleted with your account."><button className="btn" onClick={() => setPanel("files")}>View</button></Row>
       <Row t="Your feedback" d="Replies you rated. Press the thumb again on a reply to take the rating back."><button className="btn" onClick={() => setPanel("feedback")}>View</button></Row>
-      <Row t="Memory preferences"><button className="btn" onClick={() => go("Brain")}>Manage ↗</button></Row>
-      <Row t="Privacy policy"><a className="btn" href="/privacy" target="_blank" rel="noopener noreferrer">Open ↗</a></Row>
-      <Row t="Terms of Service"><a className="btn" href="/terms" target="_blank" rel="noopener noreferrer">Open ↗</a></Row>
+      <Row t="Memory preferences"><button className="btn" onClick={() => go("Brain")}>Manage<I.ArrowUpRight size={14} /></button></Row>
+      <Row t="Privacy policy"><a className="btn" href="/privacy" target="_blank" rel="noopener noreferrer">Open<I.ArrowUpRight size={14} /></a></Row>
+      <Row t="Terms of Service"><a className="btn" href="/terms" target="_blank" rel="noopener noreferrer">Open<I.ArrowUpRight size={14} /></a></Row>
       <Fade show={!!panel}>
         <div className="overlay" style={{ zIndex: "var(--z-drawer)" }} onMouseDown={(e) => e.target === e.currentTarget && setPanel("")}>
           <div className="modal sm" style={{ width: 460, maxHeight: "70vh", overflow: "auto" }}>
@@ -474,7 +474,7 @@ function Billing() {
   return (
     <>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-        <div style={{ display: "flex", gap: 12 }}><Mark size={28} /><div><div style={{ fontWeight: 560 }}>Free plan</div><div className="d">Try Synchro</div></div></div>
+        <div style={{ display: "flex", gap: 12 }}><Mark size={28} /><div><div style={{ fontWeight: "var(--fw-strong)" }}>Free plan</div><div className="d">Try Synchro</div></div></div>
         <button className="btn dark" onClick={app.upgrade}>Upgrade plan</button>
       </div>
       <ul className="perks">{perks.map((p) => <li key={p}><I.Check size={14} />{p}</li>)}</ul>
@@ -606,8 +606,8 @@ function Memory() {
       <Row t="Import memory from other AI providers" d={<>Bring relevant context and data from another AI provider to Synchro. We&apos;ll provide a prompt you can use to fetch the memory from your other account.</>}><button className="btn" onClick={() => setImp(true)}>Start import</button></Row>
       {st === null ? <SettingsSkeleton groups={1} rows={5} /> : mems.length === 0 ? <div className="empty" style={{ marginTop: 100 }}>No memories yet</div> : (
         <>
-          <H>Stored memories <span className="muted" style={{ fontWeight: 360 }}>({mems.length})</span></H>
-          {mems.map((m) => <div key={m.id} className="item-row"><span style={{ flex: 1 }} data-notr>{m.content}</span><button className="icon-btn" style={{ width: 24, height: 24 }} aria-label="Delete memory" onClick={() => void call("DELETE", undefined, `?id=${encodeURIComponent(m.id)}`)}><I.Trash size={14} /></button></div>)}
+          <H>Stored memories <span className="muted" style={{ fontWeight: "var(--fw-body)" }}>({mems.length})</span></H>
+          {mems.map((m) => <div key={m.id} className="item-row"><span style={{ flex: 1 }} data-notr>{m.content}</span><button className="icon-btn" style={{ width: 24, height: 24 }} aria-label="Delete memory" onClick={() => void call("DELETE", undefined, `?id=${encodeURIComponent(m.id)}`)}><I.Trash size={16} /></button></div>)}
           <button className="btn danger" style={{ marginTop: 12 }} onClick={() => app.confirm("Delete all memory?", "Synchro will forget everything it has stored about you.", "Delete", () => { void call("DELETE").then(() => app.say("Memory cleared")); })}>Delete all</button>
         </>
       )}
@@ -656,7 +656,7 @@ function Reflect() {
         <div style={{ display: "flex", gap: 4 }}><Select width={160} value={r} onChange={setR} options={["Past month", "Past 3 months", "Past 6 months", "Past year"]} label={(o) => tr(o)} /><button className="icon-btn" aria-label={tr("Refresh")} onClick={run} disabled={loading}><span className={loading ? "s-twirl" : undefined} style={{ display: "inline-flex" }}><I.Retry size={16} /></span></button></div>
       </div>
       {loading || !gen ? (
-        <div className="empty" style={{ marginTop: 90 }}><I.Layers size={72} /><span style={{ marginTop: 8 }}>{loading ? "Surfacing themes and patterns." : "No reflection yet."}</span>{loading ? <span className="muted" style={{ fontSize: "var(--fs-1)" }}>This should only take a minute or so.</span> : <button className="btn dark" style={{ marginTop: 8 }} onClick={run}>Generate</button>}</div>
+        <div className="empty" style={{ marginTop: 90 }}><I.Layers size={24} /><span style={{ marginTop: 8 }}>{loading ? "Surfacing themes and patterns." : "No reflection yet."}</span>{loading ? <span className="muted" style={{ fontSize: "var(--fs-1)" }}>This should only take a minute or so.</span> : <button className="btn dark" style={{ marginTop: 8 }} onClick={run}>Generate</button>}</div>
       ) : chats.length === 0 ? (
         <div className="empty" style={{ marginTop: 90 }}>Start a few conversations and come back for a reflection.</div>
       ) : (

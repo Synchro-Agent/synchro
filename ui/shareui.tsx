@@ -55,12 +55,12 @@ export function ShareModal({ chat, onClose, say }: { chat: Chat; onClose: () => 
           <p className="sy-sub" data-notr>{chat.title}</p>
           {chat.inc ? <p className="sh-hint">Đoạn chat ẩn danh không chia sẻ được.</p> : cur === undefined
             ? <p className="sh-hint"><Spinner className="art-spin sm" /></p> : cur ? (<>
-            <p className="sh-hint"><I.Globe size={14} /> Bất kỳ ai có liên kết đều xem được bản chụp này, không cần đăng nhập. Tin nhắn sau thời điểm chụp không tự thêm vào.</p>
+            <p className="sh-hint"><I.Globe size={16} /> Bất kỳ ai có liên kết đều xem được bản chụp này, không cần đăng nhập. Tin nhắn sau thời điểm chụp không tự thêm vào.</p>
             <div className="sh-link"><input readOnly aria-label="Liên kết chia sẻ" value={urlOf(cur.token)} onFocus={(e) => e.target.select()} data-notr />
               <button className="btn" onClick={() => copyText(urlOf(cur.token)).then((ok) => say(ok ? "Đã sao chép liên kết" : "Không sao chép được, hãy chép tay"))}>Sao chép</button></div>
             <p className="sh-at">Bản chụp lúc <span data-notr>{new Date(cur.updatedAt).toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" })}</span></p>
           </>) : (
-            <p className="sh-hint"><I.Lock size={14} /> Đoạn chat này đang riêng tư. Tạo liên kết sẽ lưu một bản chụp trên máy chủ: chữ và artifact bản mới nhất. Tệp đính kèm, công cụ đã dùng và thông tin tài khoản của bạn không đi kèm.</p>
+            <p className="sh-hint"><I.Lock size={16} /> Đoạn chat này đang riêng tư. Tạo liên kết sẽ lưu một bản chụp trên máy chủ: chữ và artifact bản mới nhất. Tệp đính kèm, công cụ đã dùng và thông tin tài khoản của bạn không đi kèm.</p>
           )}
           {err && <p className="sh-err" role="alert">{tr(err)}</p>}
         </div>

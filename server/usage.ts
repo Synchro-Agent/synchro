@@ -2,11 +2,9 @@
 // mỗi lần gọi, đọc số token nhà cung cấp trả về (input, output, cache) rồi nhân với giá của model đó.
 // Giới hạn giống Claude: "phiên" 5 giờ tính từ tin nhắn đầu tiên, và "hằng tuần" đặt lại vào cùng giờ mỗi tuần.
 // Quản trị viên đặt hạn mức (USD) cho mọi người, từng người, và sửa bảng giá nếu nhà cung cấp đổi giá.
-// Ngoài ra ghi lại hạn mức gọi API mà nhà cung cấp báo trong header (Anthropic, OpenAI) để biết API còn bao nhiêu.
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { adminRole, db, getSetting, getUser, isAdmin, setSetting, type UserRow } from "./authstore";
-import { vendorOf } from "./router";
 import { familyKey, parseId, versionCmp } from "../shared/modelrules";
 import { providerPriceOf } from "./modelreg";
 import { nextUtcDay, usageLimitMsg, type UsageAlt } from "./limitmsg";
@@ -278,34 +276,9 @@ export function recordPlanTokens(model: string, u: PlanUsage) {
 export const featureCost = (uid: string, feature: string, since: number) =>
   (init().prepare("SELECT COALESCE(SUM(cost), 0) AS c FROM usage_events WHERE user_id = ? AND feature = ? AND at >= ?").get(uid, feature, since) as { c: number }).c;
 
-// ---------------------------------------------------------------- hạn mức gọi API của nhà cung cấp (từ header)
-export type RateInfo = { provider: string; limit: number; remaining: number; resetAt: number; at: number };
-const g = globalThis as { __synchroRate?: Map<string, RateInfo> };
-const rates = (g.__synchroRate ??= new Map());
-// "6m0s", "1.5s", "120ms" (OpenAI) hoặc thời điểm RFC 3339 (Anthropic) → mốc thời gian.
-function resetTime(v: string | null, now: number) {
-  if (!v) return now + 60_000;
-  const t = Date.parse(v);
-  if (!isNaN(t) && /\d{4}-\d\d-\d\d/.test(v)) return t;
-  let ms = 0;
-  for (const [, n, u] of v.matchAll(/([\d.]+)(ms|h|m|s)/g)) ms += Number(n) * (u === "ms" ? 1 : u === "s" ? 1000 : u === "m" ? 60_000 : 3_600_000);
-  return now + (ms || 60_000);
-}
-export function recordRate(provider: string, h: Headers) {
-  const now = Date.now();
-  const pick = (...k: string[]) => k.map((x) => h.get(x)).find((x) => x !== null) ?? null;
-  const limit = Number(pick("anthropic-ratelimit-tokens-limit", "anthropic-ratelimit-input-tokens-limit", "x-ratelimit-limit-tokens"));
-  const remaining = Number(pick("anthropic-ratelimit-tokens-remaining", "anthropic-ratelimit-input-tokens-remaining", "x-ratelimit-remaining-tokens"));
-  if (!limit || !isFinite(limit) || !isFinite(remaining)) return;
-  rates.set(provider, { provider, limit, remaining, resetAt: resetTime(pick("anthropic-ratelimit-tokens-reset", "anthropic-ratelimit-input-tokens-reset", "x-ratelimit-reset-tokens"), now), at: now });
-}
 // Gọi sau mỗi phản hồi thành công của nhà cung cấp. time: lúc gửi (và lúc có chữ đầu tiên) của lời gọi, khi nơi gọi đo.
-export function noteResponse(provider: string, model: string, body: { usage?: unknown } | null, headers: Headers,
-  time?: CallTime) {
-  try {
-    recordRate(provider, headers);
-    recordUsage(`${provider}/${model}`, body?.usage, time);
-  } catch (e) { console.error("[usage]", e); }
+export function noteResponse(provider: string, model: string, body: { usage?: unknown } | null, time?: CallTime) {
+  try { recordUsage(`${provider}/${model}`, body?.usage, time); } catch (e) { console.error("[usage]", e); }
 }
 
 // ---------------------------------------------------------------- số dư API đã nạp (quản trị viên nhập)
@@ -340,7 +313,7 @@ export function setCredit(provider: string, o: { amount?: number | null; add?: n
 /** turn: phần chi phí của chính lượt người dùng (chat, code, artifact…) trong cửa sổ này, không gồm việc nền (BACKGROUND_FEATURES): vòng trong
  *  "khóa API chung" chỉ hiện khi có lượt người dùng thật sự chạy bằng khóa API, không phải khi chỉ có rút bộ nhớ / embedding chạy nền. */
 export type Limit = { key: "session" | "weekly" | "daily"; used: number; turn: number; limit: number | null; pct: number; resetAt: number | null; active: boolean };
-export type UsageState = { limits: Limit[]; rate: (RateInfo & { pct: number }) | null; admin: boolean; plan: string; credit: Credit | null };
+export type UsageState = { limits: Limit[]; admin: boolean; credit: Credit | null };
 
 function limitsFor(u: UserRow, cfg: UsageConfig, ov: Override) {
   const exempt = isAdmin(u) && !cfg.admins;
@@ -367,12 +340,10 @@ export function usageState(u: UserRow, provider?: string): UsageState {
   const r4 = (v: number) => Math.round(v * 10000) / 10000;
   const mk = (key: Limit["key"], used: number, since: number | null, limit: number | null, resetAt: number | null, active: boolean): Limit =>
     ({ key, used: r4(used), turn: since !== null && used > 0 ? r4(turnSince(u.id, since)) : 0, limit, pct: limit ? Math.min(100, (used / limit) * 100) : 0, resetAt, active });
-  const r = provider ? rates.get(provider) : undefined;
-  const rate = r && now - r.at < 10 * 60_000 && r.resetAt > now ? { ...r, pct: Math.min(100, Math.max(0, (1 - r.remaining / r.limit) * 100)) } : null;
   return {
     limits: [mk("session", sUsed, w.sessionStart || null, lim.session, w.sessionStart ? w.sessionStart + SESSION_MS : null, !!w.sessionStart), mk("weekly", wUsed, w.weekStart, lim.weekly, w.weekStart !== null ? w.weekStart + WEEK_MS : null, w.weekStart !== null),
       ...(lim.daily !== null ? [mk("daily", dUsed, utcDay(now), lim.daily, nextUtcDay(now), true)] : [])],
-    rate, admin: isAdmin(u), plan: "API", credit: provider ? creditOf(provider) : null,
+    admin: isAdmin(u), credit: provider ? creditOf(provider) : null,
   };
 }
 
@@ -445,25 +416,16 @@ export function adminUsage(users: UserRow[]) {
 // Bảng giá đang áp dụng cho các model đang bật.
 export const priceTable = (models: string[]) => { const cfg = getConfig(); return models.map((m) => ({ model: m, ...priceOf(m, cfg) })); };
 
-// Chi tiết 30 ngày cho trang Cài đặt → Usage: theo model, theo tính năng, theo ngày (múi giờ của người xem do client gửi).
-export function usageDetails(uid: string, tzOffsetMin = 0) {
-  const d = init();
-  const since = Date.now() - 30 * 86_400_000;
-  const byModel = d.prepare(`SELECT model, COUNT(*) AS calls, SUM(input) AS input, SUM(output) AS output, SUM(cache_read) AS cacheRead, SUM(cache_write) AS cacheWrite, SUM(cost) AS cost
-    FROM usage_events WHERE user_id = ? AND at >= ? GROUP BY model ORDER BY cost DESC`).all(uid, since) as { model: string; calls: number; input: number; output: number; cacheRead: number; cacheWrite: number; cost: number }[];
-  const byFeature = d.prepare("SELECT feature, COUNT(*) AS calls, SUM(cost) AS cost FROM usage_events WHERE user_id = ? AND at >= ? GROUP BY feature ORDER BY cost DESC").all(uid, since) as { feature: string; calls: number; cost: number }[];
-  const off = Math.max(-840, Math.min(840, Math.round(tzOffsetMin))) * 60_000;
-  const rows = d.prepare("SELECT at, model, feature, cost, input + cache_read + cache_write AS i, output AS o FROM usage_events WHERE user_id = ? AND at >= ?").all(uid, since) as { at: number; model: string; feature: string; cost: number; i: number; o: number }[];
-  const day = (t: number) => Math.floor((t - off) / 86_400_000);
-  const today = day(Date.now());
-  // calls: lượt gọi model theo hãng (không tính lời gọi nội bộ như đặt tên đoạn chat, rút bộ nhớ, thử khóa).
-  const days = Array.from({ length: 30 }, (_, k) => ({ day: (today - 29 + k) * 86_400_000 + off, cost: 0, input: 0, output: 0, calls: {} as Record<string, number> }));
-  for (const r of rows) {
-    const k = day(r.at) - (today - 29);
-    if (k < 0 || k >= 30) continue;
-    days[k].cost += r.cost; days[k].input += r.i; days[k].output += r.o;
-    if (r.feature !== "internal" && r.feature !== "test") { const v = vendorOf(r.model); days[k].calls[v] = (days[k].calls[v] ?? 0) + 1; }
-  }
-  const cfg = getConfig();
-  return { byModel: byModel.map((m) => ({ ...m, price: priceOf(m.model, cfg) })), byFeature, days, dayOf: (t: number) => day(t) - (today - 29) };
+/** 0 giờ ngày đầu tháng này theo đồng hồ của người xem. tzOffsetMin: Date.getTimezoneOffset() của trình duyệt. */
+export function monthStart(now: number, tzOffsetMin = 0): number {
+  const off = Math.max(-840, Math.min(840, Math.round(tzOffsetMin) || 0)) * 60_000;
+  const d = new Date(now - off);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) + off;
+}
+/** Chi phí tháng này của một người (USD) theo từng khóa API: trang Mức dùng và bảng nhỏ của vòng tròn. */
+export function monthCosts(uid: string, tzOffsetMin = 0): Record<string, number> {
+  const rows = init().prepare(`SELECT substr(model, 1, instr(model, '/') - 1) AS provider, SUM(cost) AS cost
+    FROM usage_events WHERE user_id = ? AND at >= ? GROUP BY provider`)
+    .all(uid, monthStart(Date.now(), tzOffsetMin)) as { provider: string; cost: number }[];
+  return Object.fromEntries(rows.map((r) => [r.provider, r.cost]));
 }

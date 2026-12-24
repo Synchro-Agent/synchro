@@ -161,21 +161,21 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
   const sidePager = (pg: { page: number; pages: number; from: number; to: number; total: number; setPage: (n: number) => void }) => <Pager compact page={pg.page} pages={pg.pages} from={pg.from} to={pg.to} total={pg.total} onPage={pg.setPage} />;
   const chatsOf = (l: SideItem[]) => l.map((it) => it.c);
   const sideActs: BulkAct<SideItem>[] = [
-    { id: "pin", label: "Ghim", icon: <I.M icon="Pin" size={15} />, when: (l) => l.some((it) => !it.c.pinned), run: (l) => {
+    { id: "pin", label: "Ghim", icon: <I.M icon="Pin" size={16} />, when: (l) => l.some((it) => !it.c.pinned), run: (l) => {
       const ids = new Set(chatsOf(l).map((c) => c.id)); setChats((cs) => cs.map((c) => (ids.has(c.id) ? { ...c, pinned: true } : c)));
       x().say(`Đã ghim ${l.length} mục`);
     } },
-    { id: "unpin", label: "Bỏ ghim", icon: <I.M icon="PinOff" size={15} />, when: (l) => l.some((it) => it.c.pinned), run: (l) => {
+    { id: "unpin", label: "Bỏ ghim", icon: <I.M icon="PinOff" size={16} />, when: (l) => l.some((it) => it.c.pinned), run: (l) => {
       const ids = new Set(chatsOf(l).map((c) => c.id)); setChats((cs) => cs.map((c) => (ids.has(c.id) ? { ...c, pinned: false } : c)));
       x().say(`Đã bỏ ghim ${l.length} mục`);
     } },
-    { id: "proj", label: "Thêm vào dự án", icon: <I.FolderPlus size={15} />, when: (l) => chatsOf(l).length > 0 && projects.some((p) => !p.archived),
+    { id: "proj", label: "Thêm vào dự án", icon: <I.FolderPlus size={16} />, when: (l) => chatsOf(l).length > 0 && projects.some((p) => !p.archived),
       choices: () => projects.filter((p) => !p.archived).map((p) => ({ id: String(p.id), label: p.name })),
       run: (l, pid) => { const ids = new Set(chatsOf(l).map((c) => c.id)); const pr = projects.find((p) => String(p.id) === pid); if (!pr) return; setChats((cs) => cs.map((c) => (ids.has(c.id) ? { ...c, project: pr.id } : c))); x().say(`Đã thêm ${ids.size} đoạn chat vào "${pr.name}"`); } },
-    { id: "unproj", label: "Gỡ khỏi dự án", icon: <I.Layers size={15} />, when: (l) => chatsOf(l).some((c) => c.project !== undefined), run: (l) => {
+    { id: "unproj", label: "Gỡ khỏi dự án", icon: <I.Layers size={16} />, when: (l) => chatsOf(l).some((c) => c.project !== undefined), run: (l) => {
       const ids = new Set(chatsOf(l).map((c) => c.id)); setChats((cs) => cs.map((c) => (ids.has(c.id) ? { ...c, project: undefined } : c))); x().say("Đã gỡ khỏi dự án");
     } },
-    { id: "del", label: "Xóa", icon: <I.Trash size={15} />, danger: true,
+    { id: "del", label: "Xóa", icon: <I.Trash size={16} />, danger: true,
       confirm: (l) => ({
         title: `Xóa ${l.length} mục?`, ok: "Xóa",
         text: "Sẽ bị xóa khỏi mọi thiết bị, cùng với ghi chú trong Bộ não và liên kết chia sẻ. Không hoàn tác được.",
@@ -209,7 +209,7 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
         onClick={(e) => {
           setMenuUp(opensUp(e.currentTarget)); setChatMenu(chatMenu === c.id ? null : c.id);
           setPickProj(false); setPickTag(false); setTitleMenu(false);
-        }}>⋮</button>}
+        }}><I.Dots size={16} /></button>}
         <Menu open={!!(chatMenu === c.id)} className={menuUp ? "up" : "down"}
           style={{ ...(menuUp ? { bottom: 34 } : { top: 34 }), right: 0, width: pickTag ? 240 : 220 }}>
           {pickTag ? (
@@ -242,12 +242,12 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
       <div key={p.id}>
         <div className="chat-wrap" style={rowStyle()} ref={sideProj === p.id ? sideRef : undefined}>
           <button className={`chat-item pj-row ${view === "project" && curProj === p.id ? "active" : ""}`} onClick={() => { x().setCurProj(p.id); pickView("project"); }}>
-            <span className="pj-ic"><I.Layers size={15} /></span>
+            <span className="pj-ic"><I.Layers size={16} /></span>
             <span>{p.name}</span>
           </button>
           {/* Nút riêng đặt đè lên biểu tượng, không lồng trong nút của dòng: nút lồng nút thì bàn phím không tới được. */}
           <button className="pj-tg" aria-label={open ? "Thu gọn" : "Mở rộng"} aria-expanded={open} onClick={() => setPjClosed({ ...pjClosed, [p.id]: open })}><span className={`sec-chev ${open ? "open" : ""}`}><I.Chevron size={14} /></span></button>
-          <button className="dots" aria-label="Tùy chọn" aria-haspopup="menu" aria-expanded={sideProj === p.id} onClick={() => setSideProj(sideProj === p.id ? null : p.id)}>⋮</button>
+          <button className="dots" aria-label="Tùy chọn" aria-haspopup="menu" aria-expanded={sideProj === p.id} onClick={() => setSideProj(sideProj === p.id ? null : p.id)}><I.Dots size={16} /></button>
           {sideProj === p.id && <ProjMenu p={p} open pin style={{ top: 34, right: 0, width: 240 }}
             onPin={() => { x().patchProj(p.id, { pinned: false }); setSideProj(null); }}
             onEdit={() => { setSideProj(null); x().setEditProj(p.id); }}

@@ -107,7 +107,9 @@ function AvatarFlow({ onClose }: { onClose: () => void }) {
             onSave={(d) => { void setAvatar(d); onClose(); }} />
         )}
       </div>
-      {drag && <div className="drop"><div className="drop-in"><div className="drop-ic"><I.Image size={30} /><I.Copy size={30} /><I.Folder size={30} /></div><span>Thả ảnh vào đây</span></div></div>}
+      {drag && <div className="drop"><div className="drop-in">
+        <div className="drop-ic"><I.Image size={24} /><I.Copy size={24} /><I.Folder size={24} /></div>
+        <span>Thả ảnh vào đây</span></div></div>}
     </>
   );
 }
@@ -148,7 +150,11 @@ function Cropper({ src, onBack, onClose, onSave }: { src: { url: string; w: numb
         <img src={src.url} alt="" draggable={false} style={{ width: src.w * sc, height: src.h * sc, transform: `translate(calc(-50% + ${pos.x}px), calc(-50% + ${pos.y}px))` }} />
         <div className="crop-mask" style={{ width: D, height: D }} />
       </div>
-      <div className="crop-zoom"><I.Image size={14} /><input type="range" aria-label="Thu phóng ảnh" min={1} max={4} step={0.01} value={zoom} style={{ "--p": `${((zoom - 1) / 3) * 100}%` } as React.CSSProperties} onChange={(e) => setZ(+e.target.value)} /><I.Image size={20} /></div>
+      <div className="crop-zoom"><I.Image size={16} />
+        <input type="range" aria-label="Thu phóng ảnh" min={1} max={4} step={0.01} value={zoom}
+          style={{ "--p": `${((zoom - 1) / 3) * 100}%` } as React.CSSProperties}
+          onChange={(e) => setZ(+e.target.value)} />
+        <I.Image size={20} /></div>
       <div className="crop-foot"><button className="btn" onClick={onBack}>Chọn ảnh khác</button><button className="btn dark" onClick={save}>Lưu</button></div>
     </div>
   );

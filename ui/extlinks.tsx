@@ -77,7 +77,7 @@ function statusOf(s: Surface, v: ExtSurface, here: Surface) {
 const Icon = ({ s }: { s: Lane }) => s === "web" ? <I.Globe size={16} />
   : s === "desktop" ? <I.Monitor size={16} /> : <I.Autopilot size={16} />;
 const StopBtn = ({ on }: { on: () => void }) =>
-  <button className="btn dark sm ext-lnk-stop" onClick={on}><I.Stop size={11} />Dừng</button>;
+  <button className="btn dark sm ext-lnk-stop" onClick={on}><I.Stop size={12} />Dừng</button>;
 const OnTab = ({ tab }: { tab: Tab }) => tab && (
   <div className="ext-lnk-tab">
     <span className="cv-ell" data-notr>{tab.title || hostOf(tab.url)}</span><code data-notr>{hostOf(tab.url)}</code>
@@ -131,7 +131,7 @@ export function ExtLinks({ st, ops, busy }: { st: ExtState; ops: Ops; busy?: boo
                 <span className="ext-row-s">{!d.connected ? "Ngoại tuyến"
                   : d.scope === "group" ? "Nhóm tab Synchro" : "Toàn quyền · mọi tab"}</span>
                 <button className="icon-btn" onClick={() => ops.remove(d.id, d.name)} aria-label="Gỡ trình duyệt này"
-                  data-tip="Gỡ trình duyệt này"><I.Trash size={14} /></button>
+                  data-tip="Gỡ trình duyệt này"><I.Trash size={16} /></button>
               </div>
             ))}
           </section>

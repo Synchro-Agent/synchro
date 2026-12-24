@@ -231,7 +231,7 @@ function PlanPane({ v, admin, plan }: { v: PlanVendor; admin: boolean; plan: Ret
       {st?.refused && !login && <p className="pv-note">
         {`${v.vendor} rejected this sign-in the last time it was used. Sign in again to keep using your plan.`}</p>}
       {busy === "install" && <p className="pv-note">{`Downloading the official ${v.via}. This can take a minute.`}</p>}
-      {err && <div className="api-err in" role="alert"><I.Alert size={14} /><span>{err}</span></div>}
+      {err && <div className="api-err in" role="alert"><I.Alert size={16} /><span>{err}</span></div>}
       {/* Gemini đã chạy được (ran): màn hình làm quen của Antigravity chỉ còn chặn việc đọc bảng hạn mức, không chặn chat (lỗi 11 của ma trận H1). */}
       {st?.loggedIn && !login && st.setup && st.ran && (
         <div className="pv-mode"><span>Gemini is working normally. Synchro can&apos;t show its plan limits yet because Antigravity&apos;s limits panel isn&apos;t available on this account; chat isn&apos;t affected, and if the plan hits its limit Synchro still notices and tells you.</span></div>
@@ -258,7 +258,7 @@ function PlanPane({ v, admin, plan }: { v: PlanVendor; admin: boolean; plan: Ret
               <li>
                 <b>{v.cli === "grok" ? "Check this code" : "Enter this code"}</b>
                 <span>{v.cli === "grok" ? "The sign-in page should show the same code. It expires in 10 minutes. Never share it with anyone." : "It expires in 15 minutes. Never share it with anyone."}</span>
-                <div className="pv-code"><code data-notr>{login.userCode}</code><button className="icon-btn" aria-label="Copy code" data-tip={copied ? "Copied" : "Copy code"} onClick={() => copy(login.userCode!)}>{copied ? <I.M icon="Check" size={15} /> : <I.M icon="Copy" size={15} />}</button></div>
+                <div className="pv-code"><code data-notr>{login.userCode}</code><button className="icon-btn" aria-label="Copy code" data-tip={copied ? "Copied" : "Copy code"} onClick={() => copy(login.userCode!)}>{copied ? <I.M icon="Check" size={16} /> : <I.M icon="Copy" size={16} />}</button></div>
                 <span className="pv-wait"><Spinner className="api-spin" />Waiting for you to approve…</span>
               </li>
             )}
@@ -365,8 +365,8 @@ export function ProvidersPanel() {
           <div className="d">{admin && shared ? "Connect Claude, ChatGPT, Gemini, Grok and DeepSeek with your own plan or with an API key shared by everyone." : admin ? "Connect Claude, ChatGPT, Gemini and Grok with your own plan. No shared API key is linked right now, so each person signs in with their own plan." : "Use your own AI accounts. ChatGPT, Gemini and Grok work on a free account; Claude needs a Pro or Max plan. Sign in once and every model your account allows shows up in the model picker, only for you."}</div>
         </div>
       </div>
-      {apiErr && <div className="api-err" role="alert"><I.Alert size={14} /><span>{apiErr}</span></div>}
-      {admin && api && !api.owner && <p className="api-own top"><I.Lock size={13} /><span>Only the Owner can add, change or remove shared API keys and prepaid balances. As an administrator you can refresh model lists and send test messages.</span></p>}
+      {apiErr && <div className="api-err" role="alert"><I.Alert size={16} /><span>{apiErr}</span></div>}
+      {admin && api && !api.owner && <p className="api-own top"><I.Lock size={14} /><span>Only the Owner can add, change or remove shared API keys and prepaid balances. As an administrator you can refresh model lists and send test messages.</span></p>}
       {/* Hãng chỉ có khóa API (DeepSeek): chỉ quản trị viên nối được nên chỉ hiện cho quản trị viên. */}
       <div className="api-list">{VENDORS.filter((v) => admin || v.cli).map((v) => <VendorItem key={v.id} v={v} admin={admin} api={api?.providers.find((p) => p.id === v.id)} apiState={api} setApi={update} />)}</div>
       {admin && api && others.length > 0 && (

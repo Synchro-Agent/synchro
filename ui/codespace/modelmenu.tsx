@@ -422,7 +422,7 @@ function Foot({ model, kind, cur, sub }: {
   model: string; kind?: string; cur?: ProviderInfo; sub: ReturnType<typeof useSub>;
 }) {
   const auto = !model.includes("/");
-  const st = useUsage(auto ? "*" : model.split("/")[0]);
+  const { st } = useUsage(auto ? "*" : model.split("/")[0]);
   const row = useRef<HTMLDivElement>(null);
   const id = useId();
   const open = sub.open === "usage";

@@ -41,3 +41,5 @@ Một tệp mà mọi thứ nó khai đã có sẵn thì bộ chạy chỉ ghi `
   lúc đổi bản và còn nguyên sau khi khởi động lại. Khóa được băm, dòng hết hạn tự xóa.
 - `012_chat_folders.sql`: thư mục trên máy Mac kết nối với một đoạn chat (Synchro Desktop): bản quét tên tệp đi theo
   đoạn chat, phần đổi giữa hai lượt đưa cho model.
+- `013_plan_limits.sql`: hạn mức của gói đăng nhập (`plan_limits`) và lần hãng từ chối vì hết hạn mức (`plan_blocks`),
+  theo người dùng và hãng, để khởi động lại không mất số và không thử lại gói đang bị chặn.

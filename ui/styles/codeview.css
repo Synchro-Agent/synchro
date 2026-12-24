@@ -1,7 +1,9 @@
 @layer properties, theme, base, components, utilities, syn, syn-over;
+@keyframes bpLoad{to{left:100%}}
+@keyframes bpPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 45%,transparent)}100%{box-shadow:0 0 0 7px color-mix(in srgb,var(--accent) 0%,transparent)}}
 @layer syn {
 /* Chuyển từ globals.css (B5 bước 10, tools/css-move.mjs): luật chỉ trúng phần tử của màn này, giữ thứ tự cũ (đứng trước luật riêng của tệp). */
-.sr h4{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;font-size:var(--fs-label);font-weight:560}
+.sr h4{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;font-size:var(--fs-label);font-weight:var(--fw-strong)}
 .bp-addr-w input{flex:1;width:100%}
 .bh-seg button:disabled{opacity:.45;cursor:default}
 /* Session rail: pull request của phiên */
@@ -24,7 +26,7 @@
 .bh .bp{border-top:0}
 /* Hết phần chuyển từ globals.css. */
 /* Synchro Code: tách khỏi globals.css để trang chat không phải tải trước. Tệp này nạp sau mọi tệp chung, nên chỉ chứa quy tắc không tranh chấp với quy tắc chung đứng sau nó trong globals.css (cùng độ ưu tiên, cùng thuộc tính); quy tắc tranh chấp vẫn ở globals.css. */
-.cv-mh {padding:6px 12px 4px;font-size:var(--fs-1);font-weight:560;letter-spacing:.02em;color:var(--text-3);text-transform:none
+.cv-mh {padding:6px 12px 4px;font-size:var(--fs-1);font-weight:var(--fw-strong);letter-spacing:.02em;color:var(--text-3);text-transform:none
 }
 .cv-mh.big {display:flex;align-items:center;gap:8px;font-size:var(--fs-3);color:var(--text);padding:2px 2px 10px
 }
@@ -53,6 +55,8 @@
 }
 /* Nhãn ba nút Chế độ / Quyền / Model: tiền tố phân loại nhạt hơn giá trị, cả cụm trên một dòng. */
 /* Dưới 1100px: ba nút này chỉ còn icon (đỡ chật hàng nút); aria-label của nút vẫn mô tả đầy đủ. */
+/* Điện thoại: năm nút của thanh giữ vùng bấm 44px, tên phiên nhường chỗ và rút gọn bằng dấu …, không nằm đè dưới nút
+   hay đẩy nút ra khỏi màn hình. Màn chưa có phiên nào (code-view) chỉ còn icon Code. */
 .sr-acts .ctxp-btn {margin:0;width:100%
 }
 .ctxp-btn:hover:not(:disabled) {background:var(--hover);color:var(--text)
@@ -92,7 +96,7 @@
 }
 .bp-view.fixed canvas {margin:0 auto;max-width:100%
 }
-.bp-nt-note {display:flex;align-items:center;gap:8px;justify-content:center;text-align:center;font-size:var(--fs-2);color:var(--text-2);margin:0 0 4px;line-height:1.55
+.bp-nt-note {display:flex;align-items:center;gap:8px;justify-content:center;text-align:center;font-size:var(--fs-label);color:var(--text-2);margin:0 0 4px;line-height:1.55
 }
 .bp-nt-row {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px 8px 12px;border:.5px solid var(--border-strong);border-radius:var(--r-pill);background:var(--bg)
 }
@@ -130,9 +134,9 @@
 }
 .ext-step:first-child {border-top:0
 }
-.ext-n {width:24px;height:24px;border-radius:50%;background:var(--hover);display:grid;place-items:center;font-size:var(--fs-1);font-weight:500;color:var(--text-2)
+.ext-n {width:24px;height:24px;border-radius:50%;background:var(--hover);display:grid;place-items:center;font-size:var(--fs-1);font-weight:var(--fw-title);color:var(--text-2)
 }
-.ext-step ol b {font-weight:560;font-size:var(--fs-2)
+.ext-step ol b {font-weight:var(--fw-strong);font-size:var(--fs-2)
 }
 .ext-step li>code {white-space:nowrap
 }
@@ -179,13 +183,13 @@
 }
 .ext-lnk-t {flex:1;min-width:0;display:flex;flex-direction:column;gap:1px
 }
-.ext-lnk-t>b {display:flex;align-items:center;gap:8px;font-weight:460;font-size:var(--fs-2)
+.ext-lnk-t>b {display:flex;align-items:center;gap:8px;font-weight:var(--fw-ui);font-size:var(--fs-2)
 }
 .ext-lnk-s {display:flex;align-items:center;gap:7px;min-width:0;font-size:var(--fs-label);line-height:1.45;
   color:var(--text-3)
 }
 .ext-here {padding:1px 7px;border-radius:var(--r-pill);background:var(--hover);color:var(--text-2);
-  font-size:var(--fs-1);font-weight:400
+  font-size:var(--fs-1);font-weight:var(--fw-body)
 }
 .ext-lnk-stop {display:inline-flex;align-items:center;gap:6px
 }
@@ -207,6 +211,7 @@
 }
 /* Hẹp (điện thoại, khung bên thu nhỏ): nút Dừng xuống hàng riêng, quyền xuống dưới tên trình duyệt, để không chữ nào
    bị cắt. */
+/* Mức dùng ngữ cảnh trong bảng nhỏ của vòng tròn ở Code. */
 @container extlinks (max-width:380px){
   .ext-lnk-h {flex-wrap:wrap;row-gap:8px}
   .ext-lnk-stop {order:1;margin-left:44px;flex:1 0 calc(100% - 44px);justify-content:center}

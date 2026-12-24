@@ -4,8 +4,10 @@ import type { PluginDef } from "./types/plugins";
 
 // Mục ngành nghề của Khám phá: cùng cách chia với thư mục skill của Claude (Customize → Skills → Categories), bỏ hai mục riêng của Claude
 // (Claude history, Claude settings). Thư viện có một mục chính (category) và có thể nằm thêm ở mục khác (cats), như nhãn "+3" của Claude.
-// Mục chưa có thư viện nào thì không hiện. icon: tên biểu tượng trong icons.tsx.
-export const PLUGIN_CATS: { key: string; label: string; icon: string }[] = [
+// Mục chưa có thư viện nào thì không hiện. icon: tên biểu tượng trong
+// icons.tsx. Tên giữ nguyên kiểu chữ (as const) và claudedirui.tsx tra thẳng vào icons.tsx, nên gỡ một icon còn dùng
+// ở đây là lỗi biên dịch mà tệp dùng chung này không phải nhập mã giao diện.
+const CATS = [
   { key: "studio", label: "Studios", icon: "Sparkles" }, { key: "engineering", label: "Engineering", icon: "Code" }, { key: "code", label: "Code", icon: "Terminal" },
   { key: "docs", label: "Files & documents", icon: "FileDoc" }, { key: "media", label: "Designs & media", icon: "Image" }, { key: "tasks", label: "Tickets & tasks", icon: "ListChecks" },
   { key: "pipelines", label: "Pipelines & jobs", icon: "Flow" }, { key: "apis", label: "APIs", icon: "BracesCode" },
@@ -28,7 +30,9 @@ export const PLUGIN_CATS: { key: string; label: string; icon: string }[] = [
   { key: "education", label: "Education", icon: "Grad" }, { key: "food", label: "Food", icon: "Coffee" }, { key: "sports", label: "Sports", icon: "Clock" },
   { key: "faith", label: "Faith", icon: "Sparkle" }, { key: "home", label: "Home & living", icon: "Folder" }, { key: "hospitality", label: "Travel & hospitality", icon: "Globe" },
   { key: "books", label: "Books", icon: "Book" }, { key: "nonprofit", label: "Nonprofit", icon: "Heart" },
-];
+] as const satisfies readonly { key: string; label: string; icon: string }[];
+export type CatIcon = (typeof CATS)[number]["icon"];
+export const PLUGIN_CATS: readonly { key: string; label: string; icon: CatIcon }[] = CATS;
 export type DirPlugin = PluginDef & { catalogId: string; category: string; cats?: string[]; tagline: string; skillCount: number; license: string };
 /** Mọi mục của một thư viện (mục chính trước). */
 export const catsOf = (p: Pick<DirPlugin, "category" | "cats">) => [p.category, ...(p.cats ?? []).filter((c) => c !== p.category)];

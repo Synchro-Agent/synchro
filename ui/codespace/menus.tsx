@@ -449,14 +449,13 @@ function usagePct(st: UsageState, auto: boolean) {
   const live = st.vendors?.filter((v) => v.mode !== "none") ?? [];
   if (auto) return Math.max(0, ...live.map(vendorPct));
   if (st.sub) return Math.max(0, ...st.sub.windows.map((w) => (w.status === "rejected" ? 100 : w.usedPct ?? 0)));
-  return Math.max(0, ...st.limits.filter((l) => l.limit !== null).map((l) => l.pct), st.rate?.pct ?? 0,
-    st.credit?.pct ?? 0);
+  return Math.max(0, ...st.limits.filter((l) => l.limit !== null).map((l) => l.pct), st.credit?.pct ?? 0);
 }
-/** Bảng mức dùng: gói đã đăng nhập (cửa sổ phiên / tuần), hạn mức chi phí khóa API, hạn mức gọi, số dư. */
+/** Bảng mức dùng: gói đã đăng nhập (cửa sổ phiên / tuần), hạn mức chi phí khóa API, số dư. */
 export function UsageRing({ model }: { model: string }) {
   const m = useMenu();
   const auto = !model.includes("/");
-  const st = useUsage(auto ? "*" : model.split("/")[0]);
+  const { st } = useUsage(auto ? "*" : model.split("/")[0]);
   const pct = st ? usagePct(st, auto) : 0;
   const label = st ? `${tr("Mức dùng")}: ${Math.round(pct)}%` : tr("Mức dùng");
   const live = st?.vendors?.filter((v) => v.mode !== "none") ?? [];
@@ -482,8 +481,6 @@ export function UsageRing({ model }: { model: string }) {
               <StatRow key={l.key} label={tr(LIMIT[l.key])} pct={l.limit === null ? 0 : l.pct}
                 note={l.limit === null ? tr("Không giới hạn") : resetText(l.resetAt, l.active)} />
             ))}
-            {st && !auto && st.rate && <StatRow label={tr("Hạn mức gọi")} pct={st.rate.pct}
-              note={resetText(st.rate.resetAt)} />}
             {st && !auto && st.credit && <StatRow label={tr("Số dư API")} pct={st.credit.pct} />}
             {st && auto && !live.length && (
               <div className="cs-menu-note">

@@ -29,13 +29,16 @@ const SLIDE_SIZE = new RegExp("\\.slide(?![\\w-])[^{}]*\\{[^}]*(?:\\b1280px|\\b7
   + "|aspect-ratio\\s*:\\s*16\\s*\\/\\s*9"
   + "|width\\s*:\\s*100vw[^}]*height\\s*:\\s*100vh|height\\s*:\\s*100vh[^}]*width\\s*:\\s*100vw)", "i");
 const deckHint = (html: string) => DECK_TAG.test(html) || SLIDE_SIZE.test(html);
+/** Trang HTML là bộ slide, kể cả khi đang viết dở. */
+export const artIsDeck = (a: { type: ArtType; content: string; complete?: boolean }) =>
+  isDeck(a) || (a.complete === false && a.type === "html" && deckHint(a.content));
 /**
  * Tên loại hiện trên khung / thẻ artifact (chữ gốc tiếng Việt, dịch khi hiện): bộ slide là "Bản trình bày", kể cả khi
  * đang viết.
  */
 export function artKindLabel(a: { type: ArtType; content: string; complete?: boolean }): string {
   const building = a.complete === false && a.type === "html";
-  if (isDeck(a) || (building && deckHint(a.content))) return "Bản trình bày";
+  if (artIsDeck(a)) return "Bản trình bày";
   // Mới có phần đầu tệp, chưa tới <body>: chưa biết là trang web hay bộ slide, không đoán.
   if (building && !/<body\b/i.test(a.content)) return "Đang tạo…";
   return ART_LABEL[a.type];

@@ -83,7 +83,7 @@ function StubWait({ local }: { local: boolean }) {
 function LibChips({ libs, onOpen }: { libs: LibUse[]; onOpen: () => void }) {
   return <div className="skill-used">{libs.map((l) => (
     <button key={l.key} className="skill-chip lib-chip" onClick={onOpen} title={l.skills.join(", ")}>
-      <I.Plugins size={13} /><span>{tr(l.forced ? "Chế độ" : "Thư viện")} <b data-notr={l.key.startsWith("lib-") || undefined}>{l.key.startsWith("lib-") ? l.label : tr(l.label)}</b></span>
+      <I.Plugins size={14} /><span>{tr(l.forced ? "Chế độ" : "Thư viện")} <b data-notr={l.key.startsWith("lib-") || undefined}>{l.key.startsWith("lib-") ? l.label : tr(l.label)}</b></span>
       {l.skills.length > 0 && <span className="lib-sk" data-notr>{l.skills.slice(0, 3).join(", ")}{l.skills.length > 3 ? ` +${l.skills.length - 3}` : ""}</span>}
     </button>))}</div>;
 }
@@ -237,7 +237,7 @@ function ErrCard({ raw, sw, onRetry, onProviders }: {
             </button>
           )}
           {onRetry && !sw?.auto && (
-            <button className={sw ? "btn" : "btn dark"} onClick={onRetry}><I.Retry size={14} />{tr("Thử lại")}</button>
+            <button className={sw ? "btn" : "btn dark"} onClick={onRetry}><I.Retry size={16} />{tr("Thử lại")}</button>
           )}
           {sw && !sw.auto && <button className="lnk" onClick={sw.useAuto}>{tr("Dùng Tự động")}</button>}
           {e.act === "providers" && <button className="btn" onClick={onProviders}>{tr("Mở Providers")}</button>}
@@ -258,7 +258,7 @@ function SentFiles({ m, fm }: { m: Pick<Msg, "files" | "fids">; fm: RowCx["fm"] 
 function SentPicks({ pick }: { pick: Msg["pick"] }) {
   if (!pick?.length) return null;
   return <div className="u-picks">{pick.map((k) => <span key={k.id} className="skill-chip">
-    {k.id.startsWith("lib-") ? <I.Plugins size={13} /> : <I.Scroll size={13} />}<span data-notr>{k.label}</span>
+    {k.id.startsWith("lib-") ? <I.Plugins size={14} /> : <I.Scroll size={14} />}<span data-notr>{k.label}</span>
   </span>)}</div>;
 }
 // Một tin của đoạn chat. memo: mỗi khung hình chữ đang chảy chỉ vẽ lại tin cuối; đoạn chat dài không phải dựng lại toàn bộ tin nhắn.
@@ -292,7 +292,7 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
     heavy: to.heavy ? to.model.startsWith("sub-") ? "plan" : "api" : undefined,
   };
   return (<>
-    {mark && <div className="cx-mark" role="note"><I.Sparkle size={13} /><span>{tr("Các tin phía trên đã được nén thành bản tóm tắt; model nhận bản tóm tắt thay cho chúng.")}</span></div>}
+    {mark && <div className="cx-mark" role="note"><I.Sparkle size={14} /><span>{tr("Các tin phía trên đã được nén thành bản tóm tắt; model nhận bản tóm tắt thay cho chúng.")}</span></div>}
     {m.role === "user" ? (
       <div className="user-wrap" style={est}>
         <SentFiles m={m} fm={cx.current!.fm} />
@@ -310,8 +310,8 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
           <div className="u-actions">
             <button className="icon-btn" onClick={() => cx.current!.copy(key, m.text)} aria-label={tr("Sao chép")}
               data-tip={tr("Sao chép")}>
-              <CopyGlyph on={copied} size={15} /></button>
-            {!busy && !m.steer && !PE_RE.test(m.text) && <button className="icon-btn" onClick={() => setEd(m.text)} aria-label={tr("Sửa tin nhắn")} data-tip={tr("Sửa tin nhắn")}><I.Pencil size={15} /></button>}
+              <CopyGlyph on={copied} size={16} /></button>
+            {!busy && !m.steer && !PE_RE.test(m.text) && <button className="icon-btn" onClick={() => setEd(m.text)} aria-label={tr("Sửa tin nhắn")} data-tip={tr("Sửa tin nhắn")}><I.Pencil size={16} /></button>}
           </div>
         )}
       </div>
@@ -321,11 +321,11 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
         <div className={`ai-msg${m.done ? "" : " ai-streaming"}`}>
         {m.tools?.length ? <div className="skill-used">{m.tools.map((n) => (
           <span key={n} className="skill-chip tool-chip">
-            <I.Connectors size={13} /><span>{tr("Đã dùng")}</span><span data-notr>{toolChip(n)}</span></span>))}
+            <I.Connectors size={14} /><span>{tr("Đã dùng")}</span><span data-notr>{toolChip(n)}</span></span>))}
         </div> : null}
         {m.libs?.length ? <LibChips libs={m.libs} onOpen={() => cx.current!.openPlugins()} /> : null}
         {m.skills?.length ? <div className="skill-used">{m.skills.map((n) => <span key={n} className="skill-chip">
-          <I.Scroll size={13} />{tr("Đang dùng skill")}: {n}</span>)}</div> : null}
+          <I.Scroll size={14} />{tr("Đang dùng skill")}: {n}</span>)}</div> : null}
           {m.orch ? <OrchestraCard s={m.orch} live={!m.done} /> : null}
           {m.done ? <WorkSummary parts={m.parts} plan={m.plan} ms={m.dur} stopped={m.stopped}
             failed={m.failed || !!m.notice?.partial} fresh={wasLive} render={(t) => <Markdown text={t} say={say} />} />
@@ -356,8 +356,8 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
           since={m.time} steps={stepsOf(m.parts)} /> : null}
         {m.outs?.length ? <OutputFiles files={m.outs} onOpen={(f) => cx.current!.openFile(f)} active={fileActive} />
           : null}</div></OutsCtx.Provider></CiteCtx.Provider>
-        {m.done && m.stopped && <div className="msg-stopped"><I.Stop size={11} />{tr("Đã dừng · giữ lại phần đã viết")}</div>}
-        {m.done && !m.failed && (m.pjApplied || m.insApplied) ? <div className="msg-applied">{m.pjApplied && <span className="skill-chip"><I.Folder size={13} />{tr("Đã áp dụng ngữ cảnh dự án")}</span>}{m.insApplied && <span className="skill-chip"><I.User size={13} />{tr("Đã áp dụng hướng dẫn cá nhân")}</span>}</div> : null}
+        {m.done && m.stopped && <div className="msg-stopped"><I.Stop size={12} />{tr("Đã dừng · giữ lại phần đã viết")}</div>}
+        {m.done && !m.failed && (m.pjApplied || m.insApplied) ? <div className="msg-applied">{m.pjApplied && <span className="skill-chip"><I.Folder size={14} />{tr("Đã áp dụng ngữ cảnh dự án")}</span>}{m.insApplied && <span className="skill-chip"><I.User size={14} />{tr("Đã áp dụng hướng dẫn cá nhân")}</span>}</div> : null}
         {m.done && m.webs?.length ? <SourceChips webs={m.webs} id={citeId} /> : null}
         {m.done && m.notice && ((m.notice.text && !m.failed) || m.notice.gap || m.notice.work || m.notice.at || m.notice.tried?.length
           || (m.notice.switchTo && !m.failed)) ? (
@@ -383,7 +383,7 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
             <button className={`icon-btn ${m.like === 1 ? "like-on" : ""}`} onClick={() => cx.current!.like(i, 1)} aria-label="Hữu ích" aria-pressed={m.like === 1}><I.ThumbUp size={16} /></button>
             <button className={`icon-btn ${m.like === -1 ? "like-on" : ""}`} onClick={() => cx.current!.like(i, -1)} aria-label="Không hữu ích" aria-pressed={m.like === -1}><I.ThumbDown size={16} /></button>
             {last && <button className="icon-btn" onClick={() => cx.current!.retry()} aria-label="Thử lại"><I.Retry size={16} /></button>}
-            {!c.chat.inc && <button className="icon-btn" onClick={() => cx.current!.fork(i)} aria-label={tr("Rẽ nhánh từ đây")} data-tip={tr("Rẽ nhánh từ đây")}><I.Branch size={15} /></button>}
+            {!c.chat.inc && <button className="icon-btn" onClick={() => cx.current!.fork(i)} aria-label={tr("Rẽ nhánh từ đây")} data-tip={tr("Rẽ nhánh từ đây")}><I.Branch size={16} /></button>}
             {m.via && <span className="via" title={tr("Chế độ Tự động đã chọn model này")} data-notr><ModelLogo k={m.via} size={14} /><span className="via-t">{m.viaTask && autoPickKey(m.viaTask) ? tf(autoPickKey(m.viaTask), { model: modelName(m.via) }) : modelName(m.via)}</span></span>}
             {m.via && last && !busy && c.altModels && <button className="via via-alt" onClick={() => cx.current!.retry(m.via)} title={tr("Vẫn để Tự động, chỉ không dùng model vừa trả lời")}><I.Retry size={12} />{tr("Chạy lại bằng model khác")}</button>}
             <When t={m.time} />

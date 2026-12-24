@@ -27,7 +27,7 @@ export const KEEP = [
   ["app/_shell/synchro-ds.css", "html body .sk-mh .icon-btn", "height", "đè height nội dòng 22–24px của nút trong đầu hộp thoại skill (saveskill.tsx, skillsui.tsx)"],
   // Nền tấm của thẻ trong Cài đặt đang thắng hoạt ảnh nháy sHit (features.css, .adm-card.s-hit khi tìm kiếm trong Cài đặt nhảy tới): hoạt ảnh
   // CSS thắng khai báo thường ở mọi lớp nhưng thua !important, nên bỏ !important thì thẻ .adm-card bắt đầu nháy nền.
-  ["ui/styles/settings.css", "html body .sy-settings :is(.api-card:not(.bare),.us-card,.inset,.promo,.dcard,.adm-stat,.adm-card,.cn-row,.cn-card,.us-vc,.pl-hero)", "background", "thắng hoạt ảnh sHit (nháy nền khi tìm kiếm) trên .adm-card"],
+  ["ui/styles/settings.css", "html body .sy-settings :is(.api-card:not(.bare),.inset,.promo,.dcard,.adm-stat,.adm-card,.cn-row,.cn-card,.pl-hero)", "background", "thắng hoạt ảnh sHit (nháy nền khi tìm kiếm) trên .adm-card"],
   ["app/_shell/synchro-ds.css", "html body :is(.group,.pl-seg):not(.auth-root *)>button.on", "background", "thắng nền tấm thẻ Cài đặt (giữ ở trên) theo specificity"],
   // Bốn khai báo dưới đây không đè style nội dòng, nhưng đang thắng một khai báo giữ !important ở trên (cùng thuộc tính, phần tử mà công cụ
   // so tĩnh không loại được là trúng cả hai); bỏ !important thì đổi bên thắng. Gỡ được cùng lúc với khai báo kia khi bỏ style nội dòng.

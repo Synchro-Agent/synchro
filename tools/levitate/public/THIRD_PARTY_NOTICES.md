@@ -19,11 +19,13 @@ projects that inspired its design.
 
 ## Fonts
 
-Unmodified Google Fonts subsets (latin, latin-ext, vietnamese) in `public/code-space/fonts/`, SIL Open Font License 1.1.
+Unmodified Google Fonts files in `public/code-space/fonts/` (latin, latin-ext and vietnamese subsets; Be Vietnam Pro as
+static cuts), SIL Open Font License 1.1.
 The license text is next to each family.
 
 | Family | Copyright | License text |
 | --- | --- | --- |
+| Be Vietnam Pro | Copyright 2021 The Be Vietnam Pro Project Authors | [OFL](public/code-space/fonts/OFL-BeVietnamPro.txt) |
 | Google Sans Code | Copyright 2025 The Google Sans Code Project Authors | [OFL](public/code-space/fonts/OFL-GoogleSansCode.txt) |
 | Google Sans Flex | Copyright 2015 The Google Sans Flex Authors | [OFL](public/code-space/fonts/OFL-GoogleSansFlex.txt) |
 | Newsreader | Copyright 2020 The Newsreader Project Authors | [OFL](public/code-space/fonts/OFL-Newsreader.txt) |

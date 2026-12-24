@@ -77,5 +77,5 @@ html[data-desktop] :is(.modal,.toast){-webkit-app-region:no-drag}
    là chấm số như số chưa đọc của Autopilot trên thanh điều hướng. */
 .wb-sep{flex:none;width:1px;height:18px;margin:0 1px;background:var(--ds-line)}
 .wb-n{position:absolute;top:-1px;right:-2px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;display:grid;
-  place-items:center;font-size:var(--fs-1);font-weight:600;line-height:1;background:var(--ds-ink);
+  place-items:center;font-size:var(--fs-1);font-weight:var(--fw-title);line-height:1;background:var(--ds-ink);
   color:var(--ds-inv-fg);box-shadow:0 0 0 2px var(--bg)}

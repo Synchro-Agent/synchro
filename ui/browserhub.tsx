@@ -65,12 +65,12 @@ export function ExtSetup({ st, reload, say, pairOnly }: { st: ExtState | null; r
   const copy = (t: string, m: string) => { navigator.clipboard?.writeText(t).then(() => say(m), () => {}); };
   const pairStep = (
     <div className="ext-step">
-      <span className="ext-n">{pairOnly ? <I.Connect size={13} /> : "3"}</span>
+      <span className="ext-n">{pairOnly ? <I.Connect size={14} /> : "3"}</span>
       <div>
         <b>Ghép nối với tài khoản của bạn</b>
         {fresh ? <p className="ext-ok"><I.Check size={14} /><span>Đã kết nối <b data-notr>{fresh.name}</b><br />Từ giờ cứ nhờ Synchro trong khung chat, ví dụ “mở Gmail trên Chrome của tôi”.</span></p>
           : code && left > 0 ? <>
-            <div className="ext-code"><code data-notr>{code.code}</code><button className="icon-btn" onClick={() => copy(code.code, "Đã sao chép mã")} aria-label="Sao chép mã" data-tip="Sao chép mã"><I.Copy size={15} /></button></div>
+            <div className="ext-code"><code data-notr>{code.code}</code><button className="icon-btn" onClick={() => copy(code.code, "Đã sao chép mã")} aria-label="Sao chép mã" data-tip="Sao chép mã"><I.Copy size={16} /></button></div>
             <p>Bấm biểu tượng Synchro trên thanh công cụ của Chrome, nhập mã này rồi bấm Kết nối. Mã dùng một lần, hết hạn sau <span data-notr>{Math.floor(left / 60000)}:{String(Math.floor((left % 60000) / 1000)).padStart(2, "0")}</span>.</p>
             <p className="ext-wait"><Spinner className="ag-spin" />Đang chờ trình duyệt kết nối…</p>
           </> : <>
@@ -88,7 +88,7 @@ export function ExtSetup({ st, reload, say, pairOnly }: { st: ExtState | null; r
         <div>
           <b>Tải tiện ích Synchro</b>
           <p>Dùng cho Chrome, Microsoft Edge, Brave và các trình duyệt nhân Chromium khác.</p>
-          <a className="btn" href="/api/browser/ext/download" download><I.Download size={14} />Tải tiện ích (.zip)</a>
+          <a className="btn" href="/api/browser/ext/download" download><I.Download size={16} />Tải tiện ích (.zip)</a>
         </div>
       </div>
       <div className="ext-step">
@@ -133,7 +133,7 @@ function AddBrowser({ ext, say, add, setAdd }: {
 }) {
   return <>
     <div className="ext-list-h ext-add">
-      <a className="btn sm" href="/api/browser/ext/download" download><I.Download size={13} />Tải tiện ích (.zip)</a>
+      <a className="btn sm" href="/api/browser/ext/download" download><I.Download size={14} />Tải tiện ích (.zip)</a>
       <button className="btn sm" onClick={() => setAdd(add ? "" : "all")}>{add ? "Đóng" : "Thêm trình duyệt"}</button>
     </div>
     {add && <ExtSetup st={ext.st} reload={ext.reload} say={say} pairOnly={add === "pair"} />}
@@ -149,7 +149,7 @@ function ChromePanel({ ext, say, busy, onStop }: {
   const [add, setAdd] = useState<Add>("");
   const ops = useLinkOps(ext, say, () => setAdd("pair"), onStop);
   if (!st) return <div className="bp-empty"><Spinner className="ag-spin" />Đang kiểm tra…</div>;
-  if (!st.allowed) return <div className="brw-off"><I.Globe size={28} /><b>Chrome của bạn</b><span>Máy chủ chưa bật dịch vụ workspace nên chưa nối được trình duyệt của bạn.</span></div>;
+  if (!st.allowed) return <div className="brw-off"><I.Globe size={24} /><b>Chrome của bạn</b><span>Máy chủ chưa bật dịch vụ workspace nên chưa nối được trình duyệt của bạn.</span></div>;
   if (!st.devices.length) return (
     <div className="ext-panel">
       <div className="ext-hero"><b>Cho Synchro làm việc trên Chrome của bạn</b><span>Cài tiện ích Synchro một lần, rồi cứ nhờ trong khung chat. Synchro tự mở trang, bấm, gõ, điền biểu mẫu ngay trên trình duyệt của bạn, với các tài khoản bạn đã đăng nhập sẵn, với mọi model.</span></div>
@@ -205,20 +205,20 @@ export function BrowserHub({ ticket, synchro, prefer, visible, say, onClose, onE
       <div className="bh-h" ref={toastBelow}>
         <div className="seg bh-seg" role="tablist">
           <button role="tab" aria-selected={view === "synchro"} className={view === "synchro" ? "on" : ""} onClick={() => choose("synchro")} disabled={!synchro.available} data-tip={synchro.available ? "Synchro làm việc trong trình duyệt riêng của nó, bạn xem trực tiếp ở đây" : synchro.reason}>
-            <I.Globe size={13} />Trình duyệt của Synchro
+            <I.Globe size={14} />Trình duyệt của Synchro
           </button>
           <button role="tab" aria-selected={view === "user"} className={view === "user" ? "on" : ""} onClick={() => choose("user")} data-tip="Synchro làm việc ngay trên Chrome / Edge / Brave của bạn, với các tài khoản bạn đã đăng nhập">
             <span className={`ext-dot ${live.via ? "on" : ""} ${live.acting ? "acting" : ""}`} />Chrome của bạn
           </button>
         </div>
         <div className="bh-acts">
-          {onExpand && <button className="icon-btn" onClick={onExpand} aria-label={expanded ? "Thu nhỏ" : "Phóng to"} data-tip={expanded ? "Thu nhỏ" : "Phóng to"}>{expanded ? <I.M icon="Collapse" size={15} /> : <I.M icon="Expand" size={15} />}</button>}
+          {onExpand && <button className="icon-btn" onClick={onExpand} aria-label={expanded ? "Thu nhỏ" : "Phóng to"} data-tip={expanded ? "Thu nhỏ" : "Phóng to"}>{expanded ? <I.M icon="Collapse" size={16} /> : <I.M icon="Expand" size={16} />}</button>}
           {onClose && <button className="icon-btn" onClick={onClose} aria-label="Đóng trình duyệt" data-tip="Đóng"><I.X size={15} /></button>}
         </div>
       </div>
       {view === "synchro" && synchro.available
         ? <BrowserPane ticket={ticket} visible={visible} say={say} autoOpen={autoOpen} setAutoOpen={setAutoOpen} onStop={onStop} />
-        : view === "synchro" ? <div className="brw-off"><I.Globe size={28} /><b>Trình duyệt của Synchro</b><span>{synchro.reason ?? "Đang kiểm tra…"}</span></div>
+        : view === "synchro" ? <div className="brw-off"><I.Globe size={24} /><b>Trình duyệt của Synchro</b><span>{synchro.reason ?? "Đang kiểm tra…"}</span></div>
         : <ChromePanel ext={ext} say={say} busy={busy} onStop={onStop} />}
     </div>
   );

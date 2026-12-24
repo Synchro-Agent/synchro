@@ -98,7 +98,7 @@ function KeyField({ value, ok, onSet }: { value: string; ok: boolean; onSet: (v:
       }}>
       {rec ? tr("Nhấn tổ hợp phím…") : <span className="dk-key-t" data-notr>{keyLabel(value)}</span>}
       {!ok && !rec && (
-        <span className="dk-warn" title={tr("Ứng dụng khác đang dùng phím này")}><I.Alert size={13} /></span>
+        <span className="dk-warn" title={tr("Ứng dụng khác đang dùng phím này")}><I.Alert size={14} /></span>
       )}
     </button>
   );
@@ -127,13 +127,13 @@ function Device({ d, st, say, pauseKey }: {
       {(st.phase === "online" || st.phase === "connecting" || st.phase === "offline") && (
         <button className="btn" data-tip={tr("Dừng ngay mọi việc Synchro đang làm trên máy này") + keyTip}
           onClick={() => d.pause().then(() => say("Đã tạm dừng Synchro trên máy này"), fail(say, "pause"))}>
-          <I.Pause size={14} />{tr("Tạm dừng")}</button>
+          <I.Pause size={16} />{tr("Tạm dừng")}</button>
       )}
       {/* Tiếp tục: app hỏi lại bằng hộp thoại gốc của macOS (trang không tự bỏ tạm dừng được). */}
       {st.phase === "paused" && (
         <button className="btn dark" data-tip={tr("Tiếp tục Synchro trên máy này") + keyTip}
           onClick={() => d.askResume().then((ok) => { if (ok) say("Synchro đã tiếp tục trên máy này"); },
-            fail(say, "askResume"))}><I.Play size={14} />{trc("Tiếp tục", "tạm dừng")}</button>
+            fail(say, "askResume"))}><I.Play size={16} />{trc("Tiếp tục", "tạm dừng")}</button>
       )}
     </div>
   );
@@ -198,7 +198,7 @@ function Activity({ d, say }: { d: SynchroDesktopWebApi; say: Say }) {
             )}
             {a.day && (
               <button className="btn" onClick={() => d.exportActivity(a.day!).catch(fail(say, "exportActivity"))}>
-                <I.Download size={14} />{trc("Xuất CSV", "hoạt động")}</button>
+                <I.Download size={16} />{trc("Xuất CSV", "hoạt động")}</button>
             )}
           </div>
           {a.broken !== null && (

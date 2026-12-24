@@ -9,7 +9,7 @@
   flex-direction:column;gap:6px}
 .gh-grp+.gh-grp,.gh-repo+.gh-grp,.gh-grp-b+.gh-grp{margin-top:6px;border-top:.5px solid var(--border)}
 .gh-grp-t{display:flex;align-items:center;gap:6px;font-size:var(--fs-label);color:var(--text-3);min-width:0}
-.gh-grp-t b{font-weight:560;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gh-grp-t b{font-weight:var(--fw-strong);color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gh-grp-t svg{flex:none}
 .gh-grp-n{margin-left:auto;font-variant-numeric:tabular-nums}
 .gh-grp-b{display:flex;align-items:center;gap:8px;font-size:var(--fs-1);color:var(--text-2);padding:6px 8px;

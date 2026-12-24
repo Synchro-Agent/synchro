@@ -33,7 +33,7 @@ export function ProviderModels({ pv, lu, model, ok, pick, all }: Props) {
         ? <span className="mtag" title={resetClock(m.blockedUntil, getLang())}>{tr("Hết hạn mức")}</span> : null}
       {m.key === model
         ? <span className="ck"><I.Check /></span>
-        : !ok(m.key) && <span className="sc"><I.Lock size={14} /></span>}
+        : !ok(m.key) && <span className="sc"><I.Lock size={16} /></span>}
     </button>
   );
   return (

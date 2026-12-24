@@ -157,7 +157,7 @@ export function AgentTool({ say, sub, setSub, voice: shared }: ToolProps) {
   const tpl = AGENT_TEMPLATES.find((t) => (t.prompt === c.prompt || tr(t.prompt) === c.prompt) && (t.first === c.first || tr(t.first) === c.first))?.label;
   return (
     <Split head={<Head tool="agent" />} tab={tab} setTab={setSub} wide
-      tabs={[{ k: "agent", label: "Agent", icon: <I.Sliders size={14} /> }, { k: "hist", label: "Lịch sử", icon: <I.History size={14} /> }]}
+      tabs={[{ k: "agent", label: "Agent", icon: <I.Sliders size={16} /> }, { k: "hist", label: "Lịch sử", icon: <I.History size={16} /> }]}
       side={<>
           {tab === "agent" ? (
             <>
@@ -176,7 +176,7 @@ export function AgentTool({ say, sub, setSub, voice: shared }: ToolProps) {
             </>
           ) : open ? (
             <>
-              <button className="sp-back" onClick={() => setOpen(null)}><I.Back size={15} />Lịch sử</button>
+              <button className="sp-back" onClick={() => setOpen(null)}><I.Back size={16} />Lịch sử</button>
               <b data-notr>{open.item.title}</b>
               {open.lines.map((l, i) => <div key={i} className={`sp-bub ${l.who}`}><p data-notr>{l.text}</p></div>)}
             </>
@@ -188,7 +188,7 @@ export function AgentTool({ say, sub, setSub, voice: shared }: ToolProps) {
                 <div key={h.id} className="sp-hrow">
                   <div className="sp-hrow-t"><b data-notr>{h.title}</b><span className="sp-muted">{fmtDur(Number(h.meta.seconds ?? 0))} · {ago(h.createdAt)}</span></div>
                   <p data-notr>{String(h.meta.preview ?? "")}</p>
-                  <div className="sp-hrow-a"><button className="sp-link" onClick={() => view(h)}>Xem lời thoại</button><button className="icon-btn" aria-label="Xóa" onClick={() => del("items", h.id).then(() => setHist((x) => x?.filter((y) => y.id !== h.id) ?? null))}><I.Trash size={14} /></button></div>
+                  <div className="sp-hrow-a"><button className="sp-link" onClick={() => view(h)}>Xem lời thoại</button><button className="icon-btn" aria-label="Xóa" onClick={() => del("items", h.id).then(() => setHist((x) => x?.filter((y) => y.id !== h.id) ?? null))}><I.Trash size={16} /></button></div>
                 </div>
               ))}
             </>
@@ -207,7 +207,7 @@ export function AgentTool({ say, sub, setSub, voice: shared }: ToolProps) {
           <span className="sp-muted">{!live ? `${rt ? model.name : "Scribe + Synchro + ElevenLabs"} · giọng ${voiceName} · ${LANGS.find((x) => x[0] === c.lang)?.[1] ?? langLabel(c.lang, c.lang)}` : phase === "connecting" ? "Đang kết nối…" : `${phase === "speak" ? "Đang nói" : phase === "think" ? "Đang nghĩ" : "Đang nghe"} · ${fmtDur(sec)}`}</span>
           <div className="sp-call-a">
             {!live ? (
-              <button className="btn dark sp-go" onClick={start}><I.Mic size={15} />Gọi thử</button>
+              <button className="btn dark sp-go" onClick={start}><I.Mic size={16} />Gọi thử</button>
             ) : (
               <>
                 <button className={`sp-round ${muted ? "on" : ""}`} aria-pressed={muted} aria-label={muted ? "Bật micro" : "Tắt micro"} onClick={() => setMuted(!muted)}><I.Mic size={18} /></button>

@@ -49,7 +49,7 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 }
 .bn-note {border-radius:var(--r-card);box-shadow:0 0 0 .5px var(--border-strong);background:var(--card);padding:12px 14px 14px;min-width:0;max-height:640px;overflow:auto;display:flex;flex-direction:column;gap:8px
 }
-.bn-kind {font-size:var(--fs-1);font-weight:550;padding:3px 8px;border-radius:99px;color:var(--k);background:color-mix(in srgb,var(--k) 12%,transparent)
+.bn-kind {font-size:var(--fs-1);font-weight:var(--fw-strong);padding:3px 8px;border-radius:99px;color:var(--k);background:color-mix(in srgb,var(--k) 12%,transparent)
 }
 .bn-title {margin:0;font-family:var(--font-display);font-weight:400;font-size:16.8px;line-height:1.25;letter-spacing:-.025em
 }
@@ -59,11 +59,11 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 }
 .bn-p {margin:0
 }
-.bn-h {font-weight:560;margin-top:8px
+.bn-h {font-weight:var(--fw-strong);margin-top:8px
 }
-.bn-h.h1 {font-size:17px
+.bn-h.h1 {font-size:var(--fs-5)
 }
-.bn-h.h2 {font-size:14.5px
+.bn-h.h2 {font-size:var(--fs-3)
 }
 .bn-h.h3 {font-size:var(--fs-chat);color:var(--text-2)
 }
@@ -166,7 +166,7 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 }
 .bw-find-x:hover {background:var(--hover);color:var(--text)
 }
-.bw-find-h {padding:6px 8px 5px;font-size:var(--fs-1);font-weight:600;letter-spacing:.02em;color:var(--text-3)
+.bw-find-h {padding:6px 8px 5px;font-size:var(--fs-1);font-weight:var(--fw-title);letter-spacing:.02em;color:var(--text-3)
 }
 .bw-find-it {display:flex;align-items:flex-start;gap:10px;width:100%;padding:7px 8px;border-radius:var(--r-pill);text-align:left;min-width:0;color:var(--text)
 }
@@ -200,7 +200,7 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 }
 .bw-grp-b {display:flex;flex-direction:column;gap:1px;padding-top:2px
 }
-.bw-item {flex:none;display:flex;align-items:center;gap:9px;width:100%;height:30px;padding:0 8px;border-radius:var(--r-pill);font-size:var(--fs-2);color:var(--text-2);text-align:left;min-width:0;transition:background .12s,color .12s
+.bw-item {flex:none;display:flex;align-items:center;gap:9px;width:100%;height:30px;padding:0 8px;border-radius:var(--r-pill);font-size:var(--fs-label);color:var(--text-2);text-align:left;min-width:0;transition:background .12s,color .12s
 }
 .bw-item>span:not(.bw-ki) {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
 }
@@ -230,7 +230,7 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 }
 .bw-graph .bn-zoom {right:12px;bottom:12px
 }
-.bw-gear {position:absolute;top:12px;right:12px;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:var(--r-pill);font-size:var(--fs-label);font-weight:500;color:var(--text-2);background:var(--card);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 0 0 .5px var(--border-strong),0 1px 3px rgba(0,0,0,.06);transition:color .15s,box-shadow .15s
+.bw-gear {position:absolute;top:12px;right:12px;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:var(--r-pill);font-size:var(--fs-label);font-weight:var(--fw-label);color:var(--text-2);background:var(--card);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 0 0 .5px var(--border-strong),0 1px 3px rgba(0,0,0,.06);transition:color .15s,box-shadow .15s
 }
 .bw-gear:hover {color:var(--text)
 }
@@ -280,7 +280,7 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 }
 .bn-hr {border:0;border-top:.5px solid var(--border);margin:8px 0
 }
-.bn-peek-h {display:flex;align-items:center;gap:4px;margin-bottom:6px;font-weight:600;font-size:var(--fs-3);color:var(--text)
+.bn-peek-h {display:flex;align-items:center;gap:4px;margin-bottom:6px;font-weight:var(--fw-title);font-size:var(--fs-3);color:var(--text)
 }
 .bn-peek-h:hover {color:var(--bn-accent)
 }
@@ -306,7 +306,7 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 }
 .bw-row>span:last-child {flex:1;min-width:0;display:flex;flex-direction:column;gap:2px
 }
-.bw-row.ghost b {font-weight:400;color:var(--text-3)
+.bw-row.ghost b {font-weight:var(--fw-body);color:var(--text-3)
 }
 .bw-row.ghost small {font-style:italic
 }
@@ -408,13 +408,24 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 }}
 .bn label.bn-auto {display:flex
 }
+.bw-grp-h button{--icon-line:clamp(1.1px,.115em,1.7px)}
+.bw-item>svg{font-size:var(--fs-2)}
+.bw-grp-h>button:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:6px;height:100%;padding:0 6px;border-radius:var(--r-pill);font-size:var(--fs-1);font-weight:var(--fw-title);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);text-align:left}
+.bw-grp-h>button:first-child>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bw-ki svg{font-size:var(--fs-2)}
+.bw-grp-h svg{flex:none;transition:transform .15s;--icon-line:clamp(1.1px,.12em,1.7px)}
+.bw-grp-h [aria-expanded="true"]>svg{transform:rotate(90deg)}
+.bw-grp-h em{min-width:18px;text-align:right;font-style:normal;font-size:var(--fs-1);font-weight:var(--fw-label);color:var(--text-3);font-variant-numeric:tabular-nums}
+.bw-item>svg{flex:none;color:var(--text-3)}
 }
 @layer syn-over{
 /* Chuyển từ synchro-ds.css (B5 bước 10, tools/css-move.mjs): luật chỉ trúng phần tử của màn này, giữ thứ tự cũ (đứng trước luật riêng của tệp). */
 .sy-settings .bn-stats{display:grid;margin:14px 0}
 html body .sy-settings .bn-stats>span{display:flex;padding:12px 16px;border:0;border-radius:0;background:transparent;font-size:var(--fs-1);color:var(--ds-muted)}
-.sy-settings .bn-stats b{font-size:18px;font-weight:500}
+.sy-settings .bn-stats b{font-size:var(--fs-5);font-weight:var(--fw-strong)}
 /* Hết phần chuyển từ synchro-ds.css. */
 /* B5: khai báo trước đây mang !important chỉ để thắng thứ tự. Lớp syn-over đứng sau syn nên các luật này thắng mọi luật thường của syn bất kể specificity; giữa chúng với nhau vẫn theo specificity rồi thứ tự. Sửa một luật ở trên thì tìm cùng selector ở đây. */
 .bw-graph .bn-graph{height:100%}
+/* Bộ não đang tải. */
+.us-empty{display:grid;place-items:center;padding:18px 0}
 }

@@ -161,15 +161,15 @@ export function Recorder({ onDone, say, label = "Ghi âm", max = 300 }: { onDone
       <i className="sp-recdot" />Dừng · {fmtDur(sec)}</button>;
   }
   if (st === "opening") {
-    return <button type="button" className="btn" onClick={stop}><I.Mic size={14} />Đang mở micro…</button>;
+    return <button type="button" className="btn" onClick={stop}><I.Mic size={16} />Đang mở micro…</button>;
   }
   return (
     <>
-      <button type="button" className="btn" onClick={start}><I.Mic size={14} />{label}</button>
+      <button type="button" className="btn" onClick={start}><I.Mic size={16} />{label}</button>
       {kept && (
         <span className="sp-kept">
           <button type="button" className="btn" onClick={() => { dropRec(label); onDone(kept.file); }}>
-            <I.History size={14} />{tf("Dùng bản ghi dở · {time}", { time: fmtDur(kept.sec) })}
+            <I.History size={16} />{tf("Dùng bản ghi dở · {time}", { time: fmtDur(kept.sec) })}
           </button>
           <button type="button" className="icon-btn" aria-label="Bỏ bản ghi dở" onClick={() => dropRec(label)}>
             <I.X size={14} />
@@ -222,7 +222,7 @@ export function Dock() {
   return (
     <div className="sp-dock" role="region" aria-label="Trình phát">
       <button className="aud-btn" aria-label={a.paused ? "Phát" : "Tạm dừng"} onClick={toggle} disabled={bad}>
-        {a.paused ? <I.M icon="Play" size={14} /> : <I.M icon="Pause" size={14} />}
+        {a.paused ? <I.M icon="Play" size={16} /> : <I.M icon="Pause" size={16} />}
       </button>
       <span className="sp-dock-t" data-notr>{now.title}</span>
       {bad ? <span className="aud-bad sp-dock-bad" role="status">Không phát được bản này</span> : (<>
@@ -314,12 +314,12 @@ export function OrbStage({ hue, active, progress, min, best, size = 168, onPlay,
 
 /** Nút đang làm việc / thông báo lỗi dùng chung. */
 export const Spin = () => <Spinner className="sp-spin" />;
-export function ErrBox({ msg }: { msg: string }) { return msg ? <div className="api-err" role="alert"><I.Alert size={14} /><span>{msg}</span></div> : null; }
+export function ErrBox({ msg }: { msg: string }) { return msg ? <div className="api-err" role="alert"><I.Alert size={16} /><span>{msg}</span></div> : null; }
 
 function Sec({ title, open, onToggle, children }: { title: string; open: boolean; onToggle: () => void; children: React.ReactNode }) {
   return (
     <div className="sp-fsec">
-      <button className="sp-fsec-h" aria-expanded={open} onClick={onToggle}>{title}<span className={`sec-chev ${open ? "open" : ""}`}>{open ? <I.M icon="Chevron" size={14} /> : <I.M icon="ChevronR" size={14} />}</span></button>
+      <button className="sp-fsec-h" aria-expanded={open} onClick={onToggle}>{title}<span className={`sec-chev ${open ? "open" : ""}`}>{open ? <I.M icon="Chevron" size={16} /> : <I.M icon="ChevronR" size={16} />}</span></button>
       {open && <div className="sp-fsec-b">{children}</div>}
     </div>
   );
@@ -423,8 +423,8 @@ export function VoicePicker({ value, onPick, onClose, say }: { value?: string; o
         <div className="sp-pm">
           <div className="sp-pm-h">
             {plan?.library && <Seg label="Nguồn giọng" value={tab} onChange={setTab} items={[{ k: "mine", label: "Giọng của tôi" }, { k: "lib", label: "Thư viện" }]} />}
-            <label className="sp-search"><I.Search size={15} /><input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm giọng: tên, “ấm áp”, “kể chuyện”…" aria-label="Tìm giọng" /></label>
-            <button className={`icon-btn sp-pf-t ${nFilters ? "on" : ""}`} onClick={() => setFilters(true)} aria-label="Bộ lọc"><I.Sliders size={17} />{nFilters > 0 && <i>{nFilters}</i>}</button>
+            <label className="sp-search"><I.Search size={16} /><input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm giọng: tên, “ấm áp”, “kể chuyện”…" aria-label="Tìm giọng" /></label>
+            <button className={`icon-btn sp-pf-t ${nFilters ? "on" : ""}`} onClick={() => setFilters(true)} aria-label="Bộ lọc"><I.Sliders size={18} />{nFilters > 0 && <i>{nFilters}</i>}</button>
             <button className="icon-btn" onClick={onClose} aria-label="Đóng"><I.X size={18} /></button>
           </div>
           <div className="sp-vlist" role="listbox" aria-label="Danh sách giọng">
@@ -437,12 +437,12 @@ export function VoicePicker({ value, onPick, onClose, say }: { value?: string; o
                 </button>
                 <div className="sp-vmeta"><b><span data-notr>{v.name}</span>{v.desc ? ` · ${tr(v.desc)}` : ""}</b><span>{v.mine ? CAT_LABEL[v.category] ?? v.category : [v.use, v.gender, v.age].filter(Boolean).join(" · ")}</span></div>
                 <span className="sp-vlang"><span className="sp-flag">{flag(v.langCode)}</span>{v.lang || "Đa ngôn ngữ"}{v.accent && <em>{v.accent}</em>}</span>
-                {!v.mine && <span className="sp-vnum" title="Lượt nhân bản"><I.User size={13} />{fmtNum(v.uses ?? 0)}</span>}
+                {!v.mine && <span className="sp-vnum" title="Lượt nhân bản"><I.User size={14} />{fmtNum(v.uses ?? 0)}</span>}
                 <span className="sp-vact">
                   {v.mine
                     ? <button className="btn dark sp-use" onClick={() => { onPick(v); onClose(); }}>{value === v.id ? "Đang dùng" : "Dùng"}</button>
                     : v.added ? <span className="sp-muted">Đã thêm</span>
-                    : <button className="btn dark sp-use" disabled={!!busy || (!!slots && slots.limit > 0 && slots.used >= slots.limit)} title={slots && slots.used >= slots.limit ? "Đã dùng hết chỗ lưu giọng của gói" : undefined} onClick={() => add(v)}>{busy === v.id ? <Spin /> : <I.Plus size={13} />}Thêm và dùng</button>}
+                    : <button className="btn dark sp-use" disabled={!!busy || (!!slots && slots.limit > 0 && slots.used >= slots.limit)} title={slots && slots.used >= slots.limit ? "Đã dùng hết chỗ lưu giọng của gói" : undefined} onClick={() => add(v)}>{busy === v.id ? <Spin /> : <I.Plus size={14} />}Thêm và dùng</button>}
                 </span>
               </div>
             ))}
@@ -480,17 +480,17 @@ export function NotReady({ admin }: { admin: boolean }) {
   const failed = usePlanFailed();
   const app = useApp();
   if (!plan) return failed
-    ? <div className="sp-card sp-detect"><span className="sp-tic big"><I.Speaker size={26} /></span><b>Chưa đọc được gói ElevenLabs</b><p>Kiểm tra kết nối mạng rồi thử lại.</p><button className="btn" onClick={() => { void refreshPlan(true); }}><I.Retry size={14} />Thử lại</button></div>
+    ? <div className="sp-card sp-detect"><span className="sp-tic big"><I.Speaker size={24} /></span><b>Chưa đọc được gói ElevenLabs</b><p>Kiểm tra kết nối mạng rồi thử lại.</p><button className="btn" onClick={() => { void refreshPlan(true); }}><I.Retry size={16} />Thử lại</button></div>
     : <ToolWait />;
   return (
     <>
       <div className="sp-card sp-detect">
-        <span className="sp-tic big"><I.Speaker size={26} /></span>
+        <span className="sp-tic big"><I.Speaker size={24} /></span>
         <b>{plan.connected ? "Gói ElevenLabs hiện tại chưa có tính năng này" : "Chưa kết nối ElevenLabs"}</b>
         <p>{plan.note ?? (plan.connected ? "Tính năng sẽ tự hiện khi gói được nâng." : admin ? "Thêm khóa API ElevenLabs ở Cài đặt → Providers để dùng giọng nói thật." : "Nhờ quản trị viên thêm khóa API ElevenLabs ở Cài đặt → Providers.")}</p>
         {!plan.connected && <p>Không có khóa vẫn dùng được: đọc to câu trả lời, nhập và trò chuyện bằng giọng nói trong khung chat đều chạy bằng giọng của trình duyệt. Tạo giọng, nhạc, lồng tiếng thì cần khóa.</p>}
         {!plan.connected && admin && <button className="btn" onClick={() => app.openSettings?.("Providers")}>
-          <I.Gear size={14} />Mở Cài đặt → Providers</button>}
+          <I.Gear size={16} />Mở Cài đặt → Providers</button>}
       </div>
       {!plan.connected && <BrowserVoice />}
     </>
@@ -514,7 +514,7 @@ function BrowserVoice() {
     <div className="sp-card sp-bv">
       <div className="sp-card-h">Nghe bằng giọng của trình duyệt</div>
       <textarea className="sp-input ta" rows={4} value={text} aria-label="Văn bản cần đọc" onChange={(e) => setText(e.target.value)} placeholder="Dán một đoạn văn để nghe thử" />
-      <div className="sp-gen"><span className="sp-muted">Chỉ nghe, không tải về được</span><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!reading && !text.trim()} onClick={go}>{reading ? <I.Stop size={13} /> : <I.Play size={13} />}{reading ? "Dừng" : "Đọc"}</button></div>
+      <div className="sp-gen"><span className="sp-muted">Chỉ nghe, không tải về được</span><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!reading && !text.trim()} onClick={go}>{reading ? <I.Stop size={14} /> : <I.Play size={14} />}{reading ? "Dừng" : "Đọc"}</button></div>
     </div>
   );
 }

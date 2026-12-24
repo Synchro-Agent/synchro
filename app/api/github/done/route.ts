@@ -1,4 +1,5 @@
 import { timed } from "../../../../server/servertiming";
+import { PAGE_CSS } from "../../../../shared/pagefont";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -10,9 +11,9 @@ export const GET = timed(async (req: Request) => {
   const error = sp.get("error") ?? "", app = sp.get("app") === "1";
   const data = JSON.stringify({ at: Date.now(), error, app }).replace(/</g, "\\u003c");
   const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GitHub</title>
-<style>body{font:15px system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0;background:#FFFFFF;
-color:#111111}@media(prefers-color-scheme:dark){body{background:#121212;color:#EDEDED}}p{max-width:420px;
-text-align:center;line-height:1.5}a{color:inherit}</style></head>
+<style>${PAGE_CSS}body{display:grid;place-items:center;height:100vh;margin:0;background:#FFFFFF;color:#111111}
+@media(prefers-color-scheme:dark){body{background:#121212;color:#EDEDED}}
+p{max-width:420px;padding:0 24px;text-align:center}a{color:inherit}</style></head>
 <body><p id="m"></p><script>
 const d=${data};
 // Lượt của app không báo cho tab Synchro nào ở trình duyệt này: tab đó có thể đang chờ lượt kết nối của chính nó.

@@ -175,7 +175,7 @@ export function Dropdown<V extends string | number>({ value, options, onChange, 
         <div ref={pop} className={`menu dd-pop ${size}`} data-floating style={{ position: "fixed", zIndex: "var(--z-top)", ...pos }}>
           {searchable && (
             <div className="dd-search">
-              <I.Search size={14} />
+              <I.Search size={16} />
               <input ref={inp} role="combobox" aria-expanded aria-controls={lid} aria-autocomplete="list" aria-activedescendant={act >= 0 && shown[act] ? optId(act) : undefined}
                 aria-label={tr("Tìm")} placeholder={tr("Tìm kiếm…")} value={q} onChange={(e) => { setQ(e.target.value); setAct(0); }} onKeyDown={onKey} />
             </div>

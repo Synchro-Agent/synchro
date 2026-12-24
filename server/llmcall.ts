@@ -371,7 +371,7 @@ export async function anthropicCall(
     if (r.ok) keep?.();
     if (!r.ok) await fail(r, t.model);
     const j = say ? await anthropicStream(r, firstChunk(time, say), signal, onBlock) : await r.json();
-    noteResponse(t.provider ?? "unknown", t.model, j, r.headers, time);
+    noteResponse(t.provider ?? "unknown", t.model, j, time);
     return j;
   });
 }
@@ -530,7 +530,7 @@ export async function responsesCall(t: { base: string; key: string; model: strin
     }));
     if (!r.ok) await fail(r, t.model);
     const j = say ? await responsesStream(r, firstChunk(time, say), signal, onItem) : await r.json();
-    noteResponse(t.provider ?? "unknown", t.model, j, r.headers, time);
+    noteResponse(t.provider ?? "unknown", t.model, j, time);
     return j;
   });
 }
@@ -587,7 +587,7 @@ export async function openaiCall(t: Target, body: Record<string, unknown>, signa
     }));
     if (!r.ok) await fail(r, t.model);
     const j = say ? await chatStream(r, firstChunk(time, say), signal) : await r.json();
-    noteResponse(t.provider ?? "unknown", t.model, j, r.headers, time);
+    noteResponse(t.provider ?? "unknown", t.model, j, time);
     return j;
   });
   const b = await compatImages(t, compatBody(t, body));

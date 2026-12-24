@@ -1053,14 +1053,11 @@ Object.assign(VI2EN, {
   "Tệp này không còn trong phiên làm việc. Hãy đính kèm lại rồi ghim.": "This file is no longer in the session. Attach it again and pin it.", "Tài liệu ghim đã gần đầy (tối đa khoảng 200.000 ký tự). Hãy bỏ ghim bớt.": "Pinned documents are almost full (about 200,000 characters max). Unpin some.",
   "Đã ghim tài liệu vào ngữ cảnh của đoạn chat": "Pinned the document to the chat's context",
   // Mức dùng
-  "Phiên hiện tại": "Current session", "Hằng tuần · Opus": "Weekly · Opus", "Hằng tuần · Sonnet": "Weekly · Sonnet", "Hằng tuần · giới hạn theo model": "Weekly · model limit", "Tín dụng sử dụng": "Usage credits", "model Claude và GPT": "Claude and GPT models", "Hằng tuần": "Weekly",
-  "Phiên 5 giờ bắt đầu từ tin nhắn đầu tiên. Hạn mức tuần đặt lại vào một giờ cố định mỗi tuần.": "The 5-hour session starts with your first message. Weekly limits reset at a fixed time each week.",
-  "Hạn mức tùy gói của tài khoản ChatGPT: gói Plus có phiên 5 giờ cuốn chiếu và hạn mức tuần, gói Pro chỉ có hạn mức tuần.": "Limits depend on your ChatGPT plan. Plus has a rolling 5-hour window and a weekly limit; Pro only has a weekly limit.",
-  "Hạn mức tùy gói của tài khoản Google và hồi theo chu kỳ. Model Gemini và model Claude/GPT tính riêng.": "Limits depend on your Google account's plan and refresh over time. Gemini and Claude/GPT models are counted separately.",
-  "Đã chạm giới hạn ·": "Limit reached ·", "Mức dùng": "Usage", "Giới hạn gói": "Plan limits", "Hạn mức gói": "Plan limit", "Giới hạn sử dụng": "Usage limits",
-  "Antigravity đang chờ bạn hoàn tất bước làm quen lần đầu (bảng màu, điều khoản, chia sẻ dữ liệu). Xem Cài đặt → Providers → Gemini.": "Antigravity is waiting for you to finish its first-run setup (color scheme, terms and data sharing). See Settings → Providers → Gemini.",
-  "Synchro chưa đọc được hạn mức của gói.": "Synchro could not read the plan's quota yet.", "Gửi một tin nhắn bằng gói này để xem hạn mức.": "Send a message with this plan to see its limits.", "Xem chi tiết mức dùng": "View usage details",
-  "(giá ước tính)": "(estimated price)", "Bắt đầu khi bạn gửi tin nhắn": "Starts when you send a message", "Giới hạn phiên": "Session limit", "Hằng tuần · mọi model": "Weekly · all models", "Không giới hạn": "Unlimited",
+  "Hằng tuần · giới hạn theo model": "Weekly · model limit",
+  "Tín dụng sử dụng": "Usage credits", "model Claude và GPT": "Claude and GPT models", "Hằng tuần": "Weekly",
+  "Mức dùng": "Usage", "Hạn mức gói": "Plan limit",
+  "Xem chi tiết mức dùng": "View usage details",
+  "Bắt đầu khi bạn gửi tin nhắn": "Starts when you send a message", "Không giới hạn": "Unlimited",
   // Trình duyệt, terminal, git của workspace
   "Tự co giãn": "Responsive", "Máy tính · 1280×800": "Desktop · 1280×800", "Máy tính bảng · 768×1024": "Tablet · 768×1024", "Điện thoại · 390×844": "Phone · 390×844", "Đã xóa dữ liệu duyệt web": "Browsing data cleared",
   "Chưa có hình để lưu": "Nothing to save yet", "Tab mới": "New tab", "Đóng tab": "Close tab", "Tùy chọn trình duyệt": "Browser options", "Đóng trình duyệt": "Close browser", "Mở trong trình duyệt của bạn": "Open in your browser",
@@ -1713,6 +1710,8 @@ addNew(VI2EN, {
   "Nhớ kết quả các lần trước": "Remember previous results", "So sánh với lần trước, không báo hay đề xuất lại điều đã có.": "Compares with the last run and doesn't repeat what was already reported or proposed.",
   "Tạo và chạy thử ngay": "Create and test now", "Tạo việc tự động": "Create automation",
   "Giao việc cho Synchro, ví dụ: mỗi sáng 8h tra giá cổ phiếu FPT, phân tích và gợi ý giao dịch": "Give Synchro a job, e.g. every morning at 8 check the FPT stock price, analyse it and suggest a trade",
+  "Ví dụ: 8h sáng tra giá cổ phiếu FPT": "For example: check the FPT stock price at 8 am",
+  "Thu nhỏ hình": "Zoom out", "Phóng to hình": "Zoom in",
   "Giao việc cho Synchro": "Give Synchro a job", "Tự đặt": "Set up manually", "Đang lên kế hoạch…": "Planning…", "Lên kế hoạch": "Plan it",
   "Đã bỏ qua đề xuất": "Proposal dismissed", "Đã tạo skill": "Skill created",
   "Synchro đang làm việc đã duyệt, kết quả vào Autopilot":
@@ -1858,7 +1857,7 @@ RULES_EN.push(
   [/^Workspace đã vượt xa hạn mức (\d+) MB nên không bật được\. Hãy liên hệ quản trị viên để dọn bớt\.$/, (m) => `This workspace is far over its ${m[1]} MB limit and cannot start. Ask an administrator to clear some space.`],
 );
 Object.assign(VI2EN, {
-  "Điều hướng": "Navigation", "Tìm đoạn chat, tệp, lệnh…": "Search chats, files, commands…", "Trang chủ Speech": "Speech home",
+  "Điều hướng": "Navigation", "Tìm đoạn chat, tệp, lệnh…": "Search or run a command", "Trang chủ Speech": "Speech home",
   "Tài liệu, trang trình bày, thiết kế và ứng dụng bạn làm cùng Synchro.": "Documents, slides, designs and apps you make with Synchro.",
   "Mỗi dự án giữ hướng dẫn, tệp và bộ nhớ riêng cho mọi đoạn chat bên trong.": "Each project keeps its own instructions, files and memory for every chat inside it.",
   "đoạn chat": "chats", "tệp ngữ cảnh": "context files", "mục ghi nhớ": "memories",

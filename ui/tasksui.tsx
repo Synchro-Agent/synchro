@@ -30,6 +30,7 @@ import { lazyView } from "./lazy";
 import { parseOrch, type OrchState } from "../shared/orchestra";
 import { noteFlow } from "./orchflows";
 import { Tick } from "./worklog";
+import { maxW } from "./breakpoints";
 // Sơ đồ tổ chức của Orchestra: chỉ lần chạy chia việc cho nhiều model mới cần.
 const OrchestraCard = lazyView(() => import("./orchestra").then((m) => m.OrchestraCard), null);
 
@@ -303,7 +304,7 @@ function TaskEditor({ init, plan, onClose, onSaved, say }: { init?: Task | null;
           {!init && kind !== "once" && kind !== "at" && (
             <button type="button" className="btn" disabled={!!busy || !title.trim() || !prompt.trim()}
               onClick={() => save(true)}>
-              {busy === "run" ? <Spinner className="art-spin sm" /> : <I.Play size={13} />}{tr("Tạo và chạy thử ngay")}
+              {busy === "run" ? <Spinner className="art-spin sm" /> : <I.Play size={14} />}{tr("Tạo và chạy thử ngay")}
             </button>
           )}
           <button className="btn dark" disabled={!!busy || !title.trim() || !prompt.trim()}>
@@ -339,12 +340,13 @@ function Composer({ onPlan, onManual, say }: { onPlan: (p: Plan) => void; onManu
   return (
     <div className="tk-comp">
       <textarea value={text} rows={2} maxLength={4000} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); go(); } }}
-        placeholder={tr("Giao việc cho Synchro, ví dụ: mỗi sáng 8h tra giá cổ phiếu FPT, phân tích và gợi ý giao dịch")} aria-label={tr("Giao việc cho Synchro")} data-notr />
+        placeholder={tr(matchMedia(maxW("sm")).matches ? "Ví dụ: 8h sáng tra giá cổ phiếu FPT"
+          : "Giao việc cho Synchro, ví dụ: mỗi sáng 8h tra giá cổ phiếu FPT, phân tích và gợi ý giao dịch")} aria-label={tr("Giao việc cho Synchro")} data-notr />
       <div className="tk-comp-bar">
         <div className="tk-ex">{EXAMPLES.map((x) => <button key={x.label} type="button" className="chip" onClick={() => setText(tr(x.text))}>{tr(x.label)}</button>)}</div>
         <button type="button" className="btn ghost" onClick={onManual}>{tr("Tự đặt")}</button>
         <button type="button" className="btn dark" disabled={!text.trim() || busy} onClick={go}>{busy
-          ? <Spinner className="art-spin sm" /> : <I.Sparkle size={14} />}{busy ? tr("Đang lên kế hoạch…")
+          ? <Spinner className="art-spin sm" /> : <I.Sparkle size={16} />}{busy ? tr("Đang lên kế hoạch…")
           : tr("Lên kế hoạch")}</button>
       </div>
     </div>
@@ -428,7 +430,7 @@ function RunSteer({ run, say, onSent }: { run: string; say: (m: string) => void;
         placeholder={tr("Thêm thông tin cho việc đang làm…")} aria-label={tr("Thêm thông tin cho việc đang làm")}
         data-notr />
       <button className="btn" type="submit" disabled={!text.trim() || busy} aria-busy={busy}>
-        {busy ? <Spinner className="art-spin sm" /> : <I.Plus size={14} />}{tr("Thêm vào việc")}
+        {busy ? <Spinner className="art-spin sm" /> : <I.Plus size={16} />}{tr("Thêm vào việc")}
       </button>
     </form>
   );
@@ -437,7 +439,7 @@ function StopButton({ run, onStop }: { run: string; onStop: (run: string) => Pro
   const [busy, setBusy] = useState(false);
   const stop = () => { setBusy(true); void onStop(run).finally(() => setBusy(false)); };
   return <button type="button" className="btn" disabled={busy} aria-busy={busy} onClick={stop}>
-    {busy ? <Spinner className="art-spin sm" /> : <I.Stop size={13} />}{tr("Dừng")}</button>;
+    {busy ? <Spinner className="art-spin sm" /> : <I.Stop size={14} />}{tr("Dừng")}</button>;
 }
 // Lỗi nguyên văn tiếng Anh của hãng trên giao diện tiếng Việt (hay ngược lại): câu chung, nguyên văn để ở phần chi tiết (như thẻ lỗi của chat).
 const foreign = (s: string) => isForeign(s, tr(s), getLang());
@@ -493,18 +495,18 @@ function ResultBody({ x, task, say, onOpenChat, onRetry, reload, onStop }: BodyP
   }, [orch, x.run, live]);
   return (
     <div className="tk-body">
-      {x.note && <p className="tk-note"><I.InfoCircle size={13} />
+      {x.note && <p className="tk-note"><I.InfoCircle size={14} />
         <span data-notr>{x.note.split("\n").map((t) => tr(t)).join(" ")}</span></p>}
       {orch && <OrchestraCard s={orch} live={x.status === "running"} />}
-      {x.status === "waiting" ? <div className="tk-run"><I.Clock size={14} />{tr("Đến giờ chạy nhưng Chrome của bạn đang tắt. Synchro chạy ngay khi Chrome kết nối lại, hoặc sau 12 giờ thì chạy bằng trình duyệt của Synchro.")}</div>
+      {x.status === "waiting" ? <div className="tk-run"><I.Clock size={16} />{tr("Đến giờ chạy nhưng Chrome của bạn đang tắt. Synchro chạy ngay khi Chrome kết nối lại, hoặc sau 12 giờ thì chạy bằng trình duyệt của Synchro.")}</div>
         : x.status === "running" ? <div className="tk-run"><Spinner className="art-spin sm" />{lastStep
           ? <span data-notr>{tr(lastStep.text)}</span>
           : <span>{tr("Synchro đang chạy việc này trên máy chủ")}</span>}</div>
-        : isExpired(x) ? <p className="tk-note"><I.Clock size={13} /><span>{tr(TOO_OLD)}</span></p>
+        : isExpired(x) ? <p className="tk-note"><I.Clock size={14} /><span>{tr(TOO_OLD)}</span></p>
         : x.status === "error" || x.error ? ((e) => <div className="sk-err tk-err"><span data-notr>{tr(e.text)}</span>{e.detail && <details><summary>{tr("Chi tiết kỹ thuật")}</summary><code data-notr>{e.detail}</code></details>}</div>)(failInfo(x.error, foreign))
         : <>
           {x.status === "stopped"
-            && <p className="tk-note"><I.Stop size={13} /><span>{tr("Bạn đã dừng việc này.")}</span></p>}
+            && <p className="tk-note"><I.Stop size={14} /><span>{tr("Bạn đã dừng việc này.")}</span></p>}
           {x.text && <div className="mdx"><Markdown text={readable(noticeText(x, x.text))} say={say} /></div>}
         </>}
       {real && x.status === "running" && <RunSteer run={x.run} say={say} onSent={() => setLog(true)} />}
@@ -519,22 +521,22 @@ function ResultBody({ x, task, say, onOpenChat, onRetry, reload, onStop }: BodyP
       {x.kind !== "notice" && x.status !== "waiting" && <div className="tk-acts">
         {x.status === "done" && <button className={`btn ${x.chat ? "dark" : ""}`}
           onClick={() => onOpenChat(x.title, x.text, x.chat)}>
-          <I.Chat2 size={14} />{tr(x.chat ? "Mở đoạn chat để hỏi tiếp" : "Mở thành đoạn chat")}
+          <I.Chat2 size={16} />{tr(x.chat ? "Mở đoạn chat để hỏi tiếp" : "Mở thành đoạn chat")}
         </button>}
         {decks.map((d) => <button key={d.ident} className="btn" disabled={!!pptx} aria-busy={pptx === d.ident} title={d.title} onClick={() => getPptx(d.ident)}>
           {pptx === d.ident ? <Spinner className="art-spin sm" />
-            : <I.Download size={14} />}{tr("Tải PowerPoint")}{decks.length > 1
+            : <I.Download size={16} />}{tr("Tải PowerPoint")}{decks.length > 1
             && <span className="tk-deck" data-notr>{d.title}</span>}</button>)}
         {x.status === "running" && <StopButton run={x.run} onStop={onStop} />}
         {task && canRunAgain(x)
-          && <button className="btn" onClick={() => onRetry(task)}><I.Retry size={14} />{tr("Chạy lại")}</button>}
-        {steps.length > 0 && <button className="btn ghost" onClick={() => setLog(!log)}><I.List size={14} />{log ? tr("Ẩn nhật ký") : `${tr("Nhật ký")} (${steps.length})`}</button>}
+          && <button className="btn" onClick={() => onRetry(task)}><I.Retry size={16} />{tr("Chạy lại")}</button>}
+        {steps.length > 0 && <button className="btn ghost" onClick={() => setLog(!log)}><I.List size={16} />{log ? tr("Ẩn nhật ký") : `${tr("Nhật ký")} (${steps.length})`}</button>}
         {x.model && <span className="tk-model" data-notr>{modelName(x.model)}</span>}
       </div>}
       {x.kind === "notice" && x.link?.startsWith("settings:") && <div className="tk-acts">
         <button className="btn" onClick={() => openSettings?.(x.link!.slice(9))}>
-          <I.Gear size={14} />{tr("Mở Cài đặt")}</button></div>}
-      {x.kind === "notice" && x.link?.startsWith("app:") && <div className="tk-acts"><a className="btn" href={`/apps/${encodeURIComponent(x.link.slice(4))}#comments`} target="_blank" rel="noopener"><I.Chat2 size={14} />{tr("Mở bình luận")}</a></div>}
+          <I.Gear size={16} />{tr("Mở Cài đặt")}</button></div>}
+      {x.kind === "notice" && x.link?.startsWith("app:") && <div className="tk-acts"><a className="btn" href={`/apps/${encodeURIComponent(x.link.slice(4))}#comments`} target="_blank" rel="noopener"><I.Chat2 size={16} />{tr("Mở bình luận")}</a></div>}
     </div>
   );
 }
@@ -665,13 +667,13 @@ export function AutopilotPage({ say, onOpenChat }: { say: (m: string) => void; m
   const bkJ = useBulk(tasks ?? [], (t) => t.id);
   const resActs: BulkAct<Item>[] = [
     { id: "read", label: tr("Đánh dấu đã đọc"), icon: <I.Check size={14} />, when: (l) => l.some((x) => !x.read && !live(x)), run: (l) => read(l.filter((x) => !live(x)).map((x) => x.run)) },
-    { id: "unread", label: tr("Đánh dấu chưa đọc"), icon: <I.Inbox size={14} />, when: (l) => l.some((x) => x.read),
+    { id: "unread", label: tr("Đánh dấu chưa đọc"), icon: <I.Inbox size={16} />, when: (l) => l.some((x) => x.read),
       run: async (l) => {
         await api("POST", "/api/autopilot", { unread: l.map((x) => x.run) });
         const ids = new Set(l.map((x) => x.run));
         setOlder((o) => o.map((x) => (ids.has(x.run) ? { ...x, read: false } : x))); changed(); load();
       } },
-    { id: "rm", label: tr("Gỡ khỏi Autopilot"), icon: <I.Trash size={14} />, danger: true,
+    { id: "rm", label: tr("Gỡ khỏi Autopilot"), icon: <I.Trash size={16} />, danger: true,
       when: (l) => l.some((x) => !live(x)),
       confirm: (l) => ({
         title: `${tr("Gỡ")} ${l.filter((x) => !live(x)).length} ${tr("kết quả khỏi Autopilot?")}`, ok: tr("Gỡ"),
@@ -687,19 +689,19 @@ export function AutopilotPage({ say, onOpenChat }: { say: (m: string) => void; m
       } },
   ];
   const jobActs: BulkAct<Task>[] = [
-    { id: "run", label: tr("Chạy ngay"), icon: <I.Play size={13} />, run: async (l) => {
+    { id: "run", label: tr("Chạy ngay"), icon: <I.Play size={14} />, run: async (l) => {
       await each(l, (t) => api("POST", `/api/tasks/${t.id}/run`));
       say(tr("Đang chạy trên máy chủ, xong sẽ có thông báo")); setTab("results"); load();
     } },
-    { id: "on", label: tr("Chạy tiếp theo lịch"), icon: <I.Power size={14} />, when: (l) => l.some((t) => !isOn(t)),
+    { id: "on", label: tr("Chạy tiếp theo lịch"), icon: <I.Power size={16} />, when: (l) => l.some((t) => !isOn(t)),
       run: async (l) => {
         await each(l.filter((t) => !isOn(t)), (t) => api("PATCH", `/api/tasks/${t.id}`, { enabled: true })); load();
       } },
-    { id: "off", label: tr("Tạm dừng"), icon: <I.Pause size={13} />, when: (l) => l.some(isOn),
+    { id: "off", label: tr("Tạm dừng"), icon: <I.Pause size={14} />, when: (l) => l.some(isOn),
       run: async (l) => {
         await each(l.filter(isOn), (t) => api("PATCH", `/api/tasks/${t.id}`, { enabled: false })); load();
       } },
-    { id: "del", label: tr("Xóa"), icon: <I.Trash size={14} />, danger: true,
+    { id: "del", label: tr("Xóa"), icon: <I.Trash size={16} />, danger: true,
       confirm: (l) => ({
         title: `${tr("Xóa")} ${l.length} ${tr("việc tự động?")}`, ok: tr("Xóa"),
         text: tr("Kết quả cũ của các việc này trong Autopilot cũng bị xóa. Đoạn chat kết quả vẫn giữ."),
@@ -772,7 +774,7 @@ export function AutopilotPage({ say, onOpenChat }: { say: (m: string) => void; m
                 </button>
                 {!bkR.on && !unfolded(x) && canRerun(x, all, byId.has(x.task)) && <button type="button" className="btn sm tk-rerun" disabled={rerun === x.run} aria-busy={rerun === x.run} onClick={() => rerunRow(x)} aria-label={`${tr("Chạy lại")}: ${x.title}`} data-tip="Chạy lại">
                   {rerun === x.run ? <Spinner className="art-spin sm" />
-                    : <I.Retry size={13} />}<span>{tr("Chạy lại")}</span></button>}
+                    : <I.Retry size={14} />}<span>{tr("Chạy lại")}</span></button>}
                 </div>
                 {unfolded(x) && <ResultBody x={x} task={byId.get(x.task)} say={say}
                   onOpenChat={onOpenChat} onRetry={runNow} reload={load} onStop={stop} />}
@@ -821,13 +823,13 @@ export function AutopilotPage({ say, onOpenChat }: { say: (m: string) => void; m
             <p className="tk-job-p" data-notr>{t.prompt.slice(0, 220)}{t.prompt.length > 220 ? "…" : ""}</p>
             {!bkJ.on && <div className="tk-acts">
               {t.last?.status === "running" ? <StopButton run={t.last.run} onStop={stop} />
-                : <button className="btn" onClick={() => runNow(t)}><I.Play size={13} />{tr("Chạy ngay")}</button>}
+                : <button className="btn" onClick={() => runNow(t)}><I.Play size={14} />{tr("Chạy ngay")}</button>}
               {t.last?.chat ? <button className="btn" onClick={() => onOpenChat(t.title, "", t.last!.chat)}>
-                <I.Chat2 size={14} />{tr("Mở kết quả gần nhất")}
+                <I.Chat2 size={16} />{tr("Mở kết quả gần nhất")}
               </button> : null}
-              <button className="btn" onClick={() => { setFilter(t.id); setTab("results"); }}><I.Inbox size={14} />{tr("Xem kết quả")}</button>
-              <button className="btn ghost" onClick={() => setEdit({ task: t })}><I.Pencil size={14} />{tr("Sửa")}</button>
-              <button className="icon-btn" aria-label="Xóa việc tự động" data-tip="Xóa việc tự động" onClick={() => del(t)}><I.Trash size={15} /></button>
+              <button className="btn" onClick={() => { setFilter(t.id); setTab("results"); }}><I.Inbox size={16} />{tr("Xem kết quả")}</button>
+              <button className="btn ghost" onClick={() => setEdit({ task: t })}><I.Pencil size={16} />{tr("Sửa")}</button>
+              <button className="icon-btn" aria-label="Xóa việc tự động" data-tip="Xóa việc tự động" onClick={() => del(t)}><I.Trash size={16} /></button>
             </div>}
           </div>
         ))}<PageBar pg={pgJ} /><BulkBar b={bkJ} acts={jobActs} noun="việc" /></div>

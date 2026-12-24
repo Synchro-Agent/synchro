@@ -86,7 +86,7 @@ try {
     // Khung của biểu tượng cắt phần thừa: khung co lại thì hình bị xén dù svg vẫn đủ cỡ, nên đo khung.
     const all = await t.ev(ROWS), icon = await t.ev(`document.querySelector(".pj-ic").getBoundingClientRect().width`);
     check(all, theme);
-    ok(all[0].left >= 20 && icon === 15, `${theme}: trong dự án, chấm đầu hàng không đè chữ, biểu tượng dự án đủ cỡ`,
+    ok(all[0].left >= 20 && icon === 16, `${theme}: trong dự án, chấm đầu hàng không đè chữ, biểu tượng dự án đủ cỡ`,
       [all[0].left, icon]);
     await t.shot(`side-${theme}`);
     for (const [i, name] of [[0, "hàng trong dự án"], [1, "hàng thường"], [3, "hàng đang chạy"], [4, "hàng chờ duyệt"]]) {

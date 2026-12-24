@@ -76,13 +76,14 @@ export function mount(el: HTMLElement, ...kids: (Node | string | null | undefine
 }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-/** Biểu tượng Phosphor của web (cùng bộ với giao diện Synchro), tô bằng currentColor. */
+/** Biểu tượng Phosphor của web (cùng bộ với giao diện Synchro), tô bằng currentColor, nét theo chữ bên cạnh (font.css). */
 export function icon(name: string, size = 16): SVGSVGElement {
   const s = document.createElementNS(SVG_NS, "svg");
   s.setAttribute("viewBox", "0 0 256 256");
   s.setAttribute("width", String(size));
   s.setAttribute("height", String(size));
-  s.setAttribute("fill", "currentColor");
+  s.classList.add("ph");
+  s.style.setProperty("--ic", String(size));
   s.setAttribute("aria-hidden", "true");
   drawGlyph(s, name);
   return s;

@@ -5,7 +5,7 @@ on a web page instead of inside a desktop editor. This repository holds the free
 Synchro ships it, and the adapter that lets Prism run on a server and draw into a browser page.
 
 License: **GPL-3.0-only** ([LICENSE](LICENSE), [NOTICE](NOTICE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
-Three fonts in `public/code-space/fonts/` are under the SIL Open Font License 1.1.
+Four fonts in `public/code-space/fonts/` are under the SIL Open Font License 1.1.
 
 ## Credit
 

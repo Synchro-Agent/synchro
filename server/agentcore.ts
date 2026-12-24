@@ -284,7 +284,7 @@ export function responsesAgent(o: { provider?: string; key: string; base: string
       });
       if (!r.ok) throw new ModelError(r.status, await r.text());
       const j = await r.json();
-      noteResponse(o.provider ?? "openai", o.model, j, r.headers, { start });
+      noteResponse(o.provider ?? "openai", o.model, j, { start });
       const p = respParse(j);
       // Tóm tắt suy nghĩ (mục reasoning) nếu model trả về.
       const think = (p.items as { type?: string; summary?: { text?: string }[] }[]).filter((x) => x.type === "reasoning").flatMap((x) => (x.summary ?? []).map((y) => y.text ?? "")).filter(Boolean).join("\n\n");
@@ -327,7 +327,7 @@ export function openaiAgent(o: { provider?: string; key: string; base: string; m
       }
       if (!r.ok) throw new ModelError(r.status, await r.text());
       const j = await r.json();
-      noteResponse(o.provider ?? "compatible", o.model, j, r.headers, { start });
+      noteResponse(o.provider ?? "compatible", o.model, j, { start });
       const m = j.choices?.[0]?.message ?? {};
       const calls: Call[] = (m.tool_calls ?? []).map((c: { id: string; function: { name: string; arguments: string } }) => {
         let input: Record<string, unknown> = {};

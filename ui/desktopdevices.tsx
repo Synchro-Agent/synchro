@@ -64,7 +64,7 @@ export function DesktopDevices({ say }: { say: Say }) {
           {st.devices.map((d) => (
             <div key={d.id} className="cap-dk-row">
               <span className={`cap-dk-dot ${d.connected && d.state === "online" ? "on" : ""}`} />
-              <I.Monitor size={14} />
+              <I.Monitor size={16} />
               <span className="cv-ell" data-notr>
                 {d.name}
               </span>
@@ -76,7 +76,7 @@ export function DesktopDevices({ say }: { say: Say }) {
                   aria-label="Dừng mọi việc trên máy này"
                   data-tip="Dừng mọi việc trên máy này"
                 >
-                  <I.Stop size={14} />
+                  <I.Stop size={16} />
                 </button>
               )}
               <button
@@ -85,7 +85,7 @@ export function DesktopDevices({ say }: { say: Say }) {
                 aria-label="Gỡ máy này"
                 data-tip="Gỡ máy này"
               >
-                <I.Trash size={14} />
+                <I.Trash size={16} />
               </button>
             </div>
           ))}

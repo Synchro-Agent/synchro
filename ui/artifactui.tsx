@@ -1,4 +1,5 @@
 "use client";
+import "./styles/artpanel.css";
 // Giao diện Artifact: thẻ trong tin nhắn, khung xem bên cạnh cuộc trò chuyện (xem trước / mã / phiên bản),
 // khung chạy cô lập (iframe sandbox, không cùng nguồn gốc với Synchro, CSP chặn gọi mạng) và trang Artifacts.
 import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState,
@@ -11,7 +12,7 @@ import { artifactComplete, type OutFile } from "./llm";
 import { parseVbhc, vbhcHtml } from "../shared/vbhc";
 import { ArtIcon } from "./artifactcard";
 import { Menu } from "./ui";
-import { ART_LABEL, artFileName, artKindLabel, type ArtBlock, type ArtType } from "../shared/artifacts";
+import { ART_LABEL, artFileName, artIsDeck, artKindLabel, type ArtBlock, type ArtType } from "../shared/artifacts";
 import { TokLine, useHighlight } from "./highlight";
 import { instrumentHtml, LOC_ATTR, parseLoc, snippet } from "../shared/srcloc";
 import { fixPatch, hashOf, important, type CriticEntry, type Finding } from "../shared/critic";
@@ -413,7 +414,8 @@ function useDeckFit(box: React.RefObject<HTMLElement | null>): React.CSSProperti
   return { transform: `translate(${fit.x}px, ${fit.y}px) scale(${fit.k})`, visibility: fit.k ? undefined : "hidden" };
 }
 // Một slide đứng yên (fixed) trong khung 16:9 thu nhỏ: cột "So sánh với bản trước" khi phiên bản là bản trình bày.
-function DeckFitFrame({ art, ai, slide = 0 }: { art: ArtVersion; ai: boolean; slide?: number }) {
+type DeckArt = Pick<ArtVersion, "content" | "title">;
+function DeckFitFrame({ art, ai, slide = 0 }: { art: DeckArt; ai: boolean; slide?: number }) {
   const box = useRef<HTMLDivElement>(null);
   const style = useDeckFit(box);
   return <div className="deck-fit" ref={box}><ArtifactFrame type="html" content={art.content} ai={ai} title={art.title} className="deck-frame" deck={{ fixed: slide }} style={style} /></div>;
@@ -459,7 +461,7 @@ function DeckView({ art, ai, onError, onMsg, ctl, store, loc }: { art: ArtVersio
           <span className="deck-count">{tr("Slide")} {st.cur + 1} / {st.n}</span>
           <button type="button" className="icon-btn" disabled={st.cur >= st.n - 1} onClick={() => step(1)} aria-label="Slide sau"><I.ChevronR size={16} /></button>
           <span style={{ flex: 1 }} />
-          <button className="btn deck-play" onClick={() => stage.current?.requestFullscreen?.().catch(() => {})}><I.Play size={13} />{tr("Trình chiếu")}</button>
+          <button className="btn deck-play" onClick={() => stage.current?.requestFullscreen?.().catch(() => {})}><I.Play size={14} />{tr("Trình chiếu")}</button>
         </div>
         <div className="deck-thumbs" ref={thumbs}>
           {Array.from({ length: Math.min(st.n, 40) }, (_, k) => (
@@ -738,7 +740,7 @@ Yêu cầu: ${req.trim()}`);
   return (
     <aside className={`art-panel ${expanded ? "full" : ""}`} aria-label={art.title}>
       <header className="art-head" ref={toastBelow}>
-        <span className="art-head-ic"><ArtIcon type={art.type} /></span>
+        <span className="art-head-ic"><ArtIcon type={art.type} deck={artIsDeck(art)} /></span>
         <div className="art-head-t">
           <b title={art.title} data-notr>{art.title}</b>
           <span>{tr(artKindLabel(art))}{art.type === "code" && art.lang ? ` · ${art.lang}` : ""}</span>
@@ -749,7 +751,7 @@ Yêu cầu: ${req.trim()}`);
             <button className="icon-btn" disabled={index <= 0} onClick={() => setIndex(index - 1)} aria-label="Phiên bản trước"><span className="flip"><I.ChevronR size={14} /></span></button>
             <span title={`${tr("Phiên bản")} ${index + 1}/${versions.length}`}>{index + 1}/{versions.length}</span>
             <button className="icon-btn" disabled={index >= versions.length - 1} onClick={() => setIndex(index + 1)} aria-label="Phiên bản sau"><I.ChevronR size={14} /></button>
-            {art.complete && index > 0 && <button className={`icon-btn ${compare ? "on" : ""}`} onClick={() => setCompare(!compare)} aria-label="So sánh với bản trước" data-tip="So sánh với bản trước" aria-pressed={compare}><I.Compare size={15} /></button>}
+            {art.complete && index > 0 && <button className={`icon-btn ${compare ? "on" : ""}`} onClick={() => setCompare(!compare)} aria-label="So sánh với bản trước" data-tip="So sánh với bản trước" aria-pressed={compare}><I.Compare size={16} /></button>}
           </div>
         )}
         {runnable && <div className="art-tabs"><button className={!showCode ? "on" : ""} disabled={!art.complete} onClick={() => setTab("preview")}>{tr("Xem trước")}</button><button className={showCode ? "on" : ""} onClick={() => setTab("code")}>{tr("Mã")}</button></div>}
@@ -763,22 +765,22 @@ Yêu cầu: ${req.trim()}`);
             save={conv ? { conv, ident: art.ident, title: art.title, content: art.content } : undefined} />}
           {canPick && <button className={`icon-btn ${picking ? "on" : ""}`} onClick={togglePick} disabled={busy}
             data-tip={busy ? "Chờ trả lời xong rồi sửa" : "Chỉ vào phần muốn sửa (hoặc giữ Alt rồi bấm)"}
-            aria-label="Chỉ và sửa" aria-pressed={picking}><I.Pointer size={15} /></button>}
-          {runnable && art.type !== "markdown" && art.type !== "mermaid" && art.type !== "d2" && !showCode && <button className="icon-btn" onClick={() => setReload((x) => x + 1)} aria-label="Chạy lại" data-tip="Chạy lại"><I.Retry size={15} /></button>}
-          <button className="icon-btn" onClick={copy} aria-label="Sao chép" data-tip="Sao chép">{copied ? <I.M icon="Check" size={15} /> : <I.M icon="Copy" size={15} />}</button>
+            aria-label="Chỉ và sửa" aria-pressed={picking}><I.Pointer size={16} /></button>}
+          {runnable && art.type !== "markdown" && art.type !== "mermaid" && art.type !== "d2" && !showCode && <button className="icon-btn" onClick={() => setReload((x) => x + 1)} aria-label="Chạy lại" data-tip="Chạy lại"><I.Retry size={16} /></button>}
+          <button className="icon-btn" onClick={copy} aria-label="Sao chép" data-tip="Sao chép">{copied ? <I.M icon="Check" size={16} /> : <I.M icon="Copy" size={16} />}</button>
           {/* Nút xuất bản / Tải về chỉ dùng được khi artifact viết xong, nhưng giữ sẵn chỗ (ẩn, không bấm được) từ đầu: trước đây chúng hiện ra
               bên phải Chỉ và sửa / Chạy lại / Sao chép lúc artifact xong nên ba nút này nhảy ngang 32px ngay dưới con trỏ (nhóm canh phải). */}
           <span className={`art-slot${art.complete ? "" : " wait"}`} inert={!art.complete} aria-hidden={art.complete ? undefined : true}>
             {extra?.(art)}
             <DownloadMenu items={items} say={say} note={pptxStep ? `PowerPoint ${pptxStep}` : ""} />
           </span>
-          <button className="icon-btn art-expand" onClick={() => setExpanded(!expanded)}
+          <button className="icon-btn art-full-b" onClick={() => setExpanded(!expanded)}
             aria-label={expanded ? "Thu nhỏ" : "Toàn màn hình"} data-tip={expanded ? "Thu nhỏ" : "Toàn màn hình"}>
-            <I.M icon={expanded ? "Collapse" : "Expand"} size={15} />
+            <I.M icon={expanded ? "Collapse" : "Expand"} size={16} />
           </button>
-          <button className="icon-btn art-close" onClick={onClose}
-            data-tip="Đóng" aria-label="Đóng"><I.X size={16} /></button>
         </div>
+        <button className="icon-btn art-x" onClick={onClose} aria-label="Đóng" data-tip="Đóng">
+          <I.X size={16} /></button>
       </header>
       {err && !showCode && (
         <div className="art-err"><span><b>{tr("Artifact gặp lỗi")}</b>{err}</span>{onFix && <button className="btn" onClick={() => onFix(art, err)}>{tr("Nhờ Synchro sửa")}</button>}</div>
@@ -808,7 +810,7 @@ Yêu cầu: ${req.trim()}`);
           <ArtifactFrame key={reload} type={art.type} content={art.content} ai={ai} onError={setErr} title={art.title} className="art-frame" onMsg={onMsg} ctl={(s) => { send.current = s; }} store={conv ? { art: { conv, ident: art.ident } } : undefined} loc={!!onAsk} />
         )}
       </div>
-      {picking && <div className="pe-bar pe-hint"><I.Pointer size={15} /><span>{tr("Bấm vào phần muốn sửa trong khung xem trước. Lần sau chỉ cần giữ Alt (⌥) rồi bấm.")}</span><button className="btn" onClick={togglePick}>{tr("Thoát")}</button></div>}
+      {picking && <div className="pe-bar pe-hint"><I.Pointer size={16} /><span>{tr("Bấm vào phần muốn sửa trong khung xem trước. Lần sau chỉ cần giữ Alt (⌥) rồi bấm.")}</span><button className="btn" onClick={togglePick}>{tr("Thoát")}</button></div>}
       {picked && (
         <form className="pe-bar" onSubmit={(e) => { e.preventDefault(); askEdit(); }}>
           <div className="pe-what"><code data-notr>{`<${picked.tag}>`}</code><span data-notr>{picked.text || picked.sel}</span>
@@ -833,6 +835,8 @@ type Summary = { id: string; conv: string; ident: string; title: string; type: A
 // Danh sách chỉ kèm phần đầu của artifact: trang web dài bị cắt mất thân trang và script (ảnh thu nhỏ trống / đen), nên khi thẻ hiện ra
 // thì tải bản đầy đủ rồi mới chạy. Trong lúc tải, ô hiện vệt chờ thay vì nền trắng (trang tối nháy trắng trên giao diện tối), khung chạy xong
 // (sự kiện load của iframe, bắt ở pha capture vì load không nổi bọt) mới hiện dần; quá 5 giây thì hiện luôn.
+/** Danh sách chỉ kèm phần đầu của trang dài: nhận bộ slide như lúc đang viết. */
+const deckOf = (a: Summary) => artIsDeck({ type: a.type, content: a.preview, complete: a.full !== false });
 function Thumb({ a }: { a: Summary }) {
   const [vis, setVis] = useState(false);
   const [doc, setDoc] = useState<string | null>(null);
@@ -863,6 +867,7 @@ function Thumb({ a }: { a: Summary }) {
   return (
     <div className={`art-thumb t-${a.type}${(vb || live) && !ok ? " wait" : ""}`} ref={ref} inert aria-hidden="true">
       {vb ? (vis && <div className="art-thumb-scale"><iframe className="art-thumb-frame" title={a.title} srcDoc={vbhcHtml(vb, a.title)} sandbox="" /></div>)
+        : deckOf(a) ? (vis && content !== null && <DeckFitFrame art={{ content, title: a.title }} ai={false} />)
         : live ? (vis && content !== null && <div className="art-thumb-scale"><ArtifactFrame type={a.type} content={content} ai={false} title={a.title} className="art-thumb-frame" /></div>)
         : a.type === "markdown" ? <div className="art-thumb-doc mdx"><Markdown text={a.preview.split("\n").slice(0, 24).join("\n")} say={() => {}} /></div>
         : <pre>{a.preview.split("\n").slice(0, 14).join("\n")}</pre>}
@@ -911,7 +916,7 @@ export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, refreshKey }: { 
   const bk = useBulk(shown, (a) => a.id);
   const pg = usePage(shown, 24, `${tab}|${q}`);
   const acts: BulkAct<Summary>[] = [
-    { id: "del", label: tr("Xóa"), icon: <I.Trash size={14} />, danger: true,
+    { id: "del", label: tr("Xóa"), icon: <I.Trash size={16} />, danger: true,
       confirm: (l) => ({ title: `${tr("Xóa")} ${l.length} artifact?`, text: tr("Mọi phiên bản của các artifact này sẽ bị xóa, không hoàn tác được."), ok: tr("Xóa") }),
       run: async (l) => { const gone = new Set<string>(); await each(l, async (a) => { const r = await fetch(`/api/artifacts/${a.id}`, { method: "DELETE" }); if (r.ok) gone.add(a.id); }); setList((x) => x?.filter((a) => !gone.has(a.id)) ?? null); say(`${tr("Đã xóa")} ${gone.size} artifact`); } },
   ];
@@ -921,7 +926,7 @@ export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, refreshKey }: { 
       {loadErr && list === null ? <div className="err-box" role="alert"><b>{tr("Chưa tải được danh sách artifact")}</b><button className="btn" onClick={load}>{tr("Thử lại")}</button></div>
         : list === null ? <div className="art-grid">{[0, 1, 2].map((i) => <div key={i} className="art-tile sk" />)}</div>
         : shown.length === 0 ? (
-          <div className="empty"><I.Shapes size={64} /><b>{q ? tr("Không tìm thấy artifact nào")
+          <div className="empty"><I.Shapes size={24} /><b>{q ? tr("Không tìm thấy artifact nào")
             : tr("Các artifact của bạn nằm ở đây")}</b>
             <span>
               {tr("Bắt đầu từ một mẫu ở trên, hoặc yêu cầu Synchro tạo thứ gì đó trong bất kỳ đoạn chat nào.")}
@@ -935,9 +940,9 @@ export function ArtifactsGallery({ tab, q, ai, say, onOpenChat, refreshKey }: { 
                 {bk.on && <BulkCheck on={bk.has(a)} />}
                 <Thumb a={a} />
                 <div className="art-tile-meta">
-                  <span className="art-tile-ic"><ArtIcon type={a.type} size={15} /></span>
-                  <div><b data-notr><button type="button" className="art-tile-open">{a.title}</button></b><span>{tr(ART_LABEL[a.type])} · {when(a.updated_at)}{a.count > 1 ? ` · ${a.count} ${tr("phiên bản")}` : ""}</span></div>
-                  {!bk.on && <button className="icon-btn" aria-label={tr("Xóa artifact")} onClick={(e) => { e.stopPropagation(); del(a.id, a.title); }}><I.Trash size={14} /></button>}
+                  <span className="art-tile-ic"><ArtIcon type={a.type} deck={deckOf(a)} size={16} /></span>
+                  <div><b data-notr><button type="button" className="art-tile-open">{a.title}</button></b><span>{tr(deckOf(a) ? "Bản trình bày" : ART_LABEL[a.type])} · {when(a.updated_at)}{a.count > 1 ? ` · ${a.count} ${tr("phiên bản")}` : ""}</span></div>
+                  {!bk.on && <button className="icon-btn" aria-label={tr("Xóa artifact")} onClick={(e) => { e.stopPropagation(); del(a.id, a.title); }}><I.Trash size={16} /></button>}
                 </div>
               </div>
             ))}

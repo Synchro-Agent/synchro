@@ -206,7 +206,7 @@ html body :is(.modal,.toast){--sy-dy:12px;animation-duration:var(--sy-dur-pop)}
 .mic-meter .bar i{display:block;height:100%;width:100%;transform-origin:left;background:#2f6fdc;border-radius:3px;transition:transform .06s linear}
 .mic-item{height:38px}
 .mic-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:250px}
-.mic-empty{padding:10px;font-size:var(--fs-2);color:var(--text-3)}
+.mic-empty{padding:10px;font-size:var(--fs-label);color:var(--text-3)}
 .model .icon-btn{border-radius:var(--r-pill);transition:background-color .2s,color .2s}
 .model>.icon-btn:hover{background:var(--hover)}
 
@@ -269,7 +269,7 @@ html body :is(.menu-item.del):hover{background:#c6422f}
 :root:not([data-theme="dark"]) .seg{--gl-fill:rgba(60,60,90,.09)}
 :root:not([data-theme="dark"]) .seg .thumb{background:#fff;box-shadow:0 0 0 .5px rgba(30,30,60,.18),0 2px 6px rgba(30,30,70,.18),inset 0 1px 0 #fff}
 :root:not([data-theme="dark"]) .seg button{color:var(--text-3)}
-:root:not([data-theme="dark"]) .seg button.on{color:#111;font-weight:460}
+:root:not([data-theme="dark"]) .seg button.on{color:#111;font-weight:var(--fw-ui)}
 :root:not([data-theme="dark"]) .seg button:not(.on):hover{color:var(--text-2)}
 :root:not([data-theme="dark"]) .seg button:not(.on):active{color:var(--text-2)}
 

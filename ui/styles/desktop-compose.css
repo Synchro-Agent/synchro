@@ -15,7 +15,7 @@
 .fchip>svg:first-child{color:var(--ds-ok)}
 .fchip.bad>svg:first-child{color:var(--ds-warn)}
 .fchip-n{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.fb-ro{flex:none;font-size:11px;color:var(--ds-muted)}
+.fb-ro{flex:none;font-size:var(--fs-1);color:var(--ds-muted)}
 .fb-add{color:var(--ds-muted)}
 .fb-more{background:var(--ds-sunken);font-variant-numeric:tabular-nums}
 .fb-note{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ds-ok);
@@ -23,7 +23,7 @@
 @keyframes fbIn{from{opacity:0;transform:translateY(2px)}}
 .fb-menu{bottom:calc(100% + 6px);left:0;min-width:260px;max-width:min(340px,calc(100vw - 32px))}
 .fb-head{display:flex;flex-direction:column;gap:2px;padding:6px 10px 4px;min-width:0}
-.fb-head b{font-size:var(--fs-ui);font-weight:600;color:var(--ds-ink)}
+.fb-head b{font-size:var(--fs-ui);font-weight:var(--fw-strong);color:var(--ds-ink)}
 .fb-path{font-size:var(--fs-1);color:var(--ds-muted);overflow-wrap:anywhere}
 .fb-meta{font-size:var(--fs-1);color:var(--ds-muted);font-weight:400}
 .fb-dis{cursor:default}

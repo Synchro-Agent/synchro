@@ -205,7 +205,7 @@ export function ReconnectCard({ c, done }: { c: { id: string; name: string; logo
       <div className="ag-ask-h"><ConnLogo logo={c.logo ?? info?.logo} color={c.color ?? info?.color} icon={info?.icon} site={c.site ?? info?.site} name={c.name} size={28} />
         <div><b data-notr>{c.name}</b><span>{tr(line)}</span></div>
       </div>
-      {err && <div className="api-err" role="alert"><I.Alert size={14} /><span data-notr>{tr(err)}</span></div>}
+      {err && <div className="api-err" role="alert"><I.Alert size={16} /><span data-notr>{tr(err)}</span></div>}
       {f.blocked && <div className="cn-pop"><I.External size={14} /><span>{tr("Trình duyệt đã chặn cửa sổ đăng nhập.")}</span><button className="btn" onClick={f.reopen}>{tr("Mở cửa sổ đăng nhập")}</button></div>}
       {state !== "ok" && isToken && !f.blocked && <form className="ag-ask-note" onSubmit={(e) => { e.preventDefault(); if (token.trim() && state !== "busy") go(); }}>
         <input type="password" autoComplete="off" spellCheck={false} aria-label={tr("Token mới")} placeholder={tr("Token mới")} value={token} onChange={(e) => setToken(e.target.value)} />
@@ -365,11 +365,11 @@ function ConnectorCard({ c, policy, open, busy, waiting, stale, onDismissScope, 
               size={16} />}</button>
             {menu && (
               <div className="cn-menu" role="menu">
-                {c.status === "ok" && <button role="menuitem" onClick={() => { setMenu(false); onRefresh(); }}><I.Retry size={15} />Refresh tools</button>}
-                {c.auth === "oauth" && c.status === "ok" && <button role="menuitem" onClick={() => { setMenu(false); onReauth(); }}><I.Key size={15} />Reconnect account</button>}
-                {c.auth === "token" && <button role="menuitem" onClick={() => { setMenu(false); onCreds("token"); }}><I.Key size={15} />Update token</button>}
-                {c.ownClient && <button role="menuitem" onClick={() => { setMenu(false); onCreds("client"); }}><I.Key size={15} />Update OAuth client</button>}
-                <button role="menuitem" className="danger" onClick={() => { setMenu(false); onRemove(); }}><I.Trash size={15} />Disconnect</button>
+                {c.status === "ok" && <button role="menuitem" onClick={() => { setMenu(false); onRefresh(); }}><I.Retry size={16} />Refresh tools</button>}
+                {c.auth === "oauth" && c.status === "ok" && <button role="menuitem" onClick={() => { setMenu(false); onReauth(); }}><I.Key size={16} />Reconnect account</button>}
+                {c.auth === "token" && <button role="menuitem" onClick={() => { setMenu(false); onCreds("token"); }}><I.Key size={16} />Update token</button>}
+                {c.ownClient && <button role="menuitem" onClick={() => { setMenu(false); onCreds("client"); }}><I.Key size={16} />Update OAuth client</button>}
+                <button role="menuitem" className="danger" onClick={() => { setMenu(false); onRemove(); }}><I.Trash size={16} />Disconnect</button>
               </div>
             )}
           </div>
@@ -382,14 +382,14 @@ function ConnectorCard({ c, policy, open, busy, waiting, stale, onDismissScope, 
           <div className="cn-vendor-a"><button className="cn-link" onClick={() => onCreds("token")}>Use a token instead</button><button className="cn-link" onClick={() => onCreds("client")}>Use my OAuth client</button></div>
         </div>
       )}
-      {c.status !== "ok" && c.error && <div className="api-err in" role="alert"><I.Alert size={14} /><span>{c.error}</span>
+      {c.status !== "ok" && c.error && <div className="api-err in" role="alert"><I.Alert size={16} /><span>{c.error}</span>
         {c.status === "error" && <span className="api-err-recheck">{c.checkedAt
           ? <span className="cn-lastok">{lastOk(c.checkedAt)}</span>
           : null}<button className="btn cn-recheck" onClick={onRefresh} disabled={busy}>{busy
           ? <Spinner className="api-spin" /> : null}Check again</button></span>}
       </div>}
-      {c.status === "ok" && c.needsScope && <div className="cn-pop in"><I.Key size={14} /><span>{c.auth === "token" ? "A tool needs more access than this token allows. Other tools keep working." : "A tool needs more access than this sign-in allows. Other tools keep working."}</span>{c.auth === "token" ? <button className="btn" disabled={busy} onClick={() => onCreds("token")}>Update token</button> : <button className="btn" disabled={busy} onClick={onReauth}>Grant more access</button>}<button className="icon-btn" aria-label="Dismiss" onClick={onDismissScope}><I.X size={13} /></button></div>}
-      {c.status === "ok" && c.lastError && <div className="cn-warnline"><I.Alert size={13} /><span>Last check failed. Tools keep working with the list from the last good check. </span><span>{c.lastError}</span>
+      {c.status === "ok" && c.needsScope && <div className="cn-pop in"><I.Key size={16} /><span>{c.auth === "token" ? "A tool needs more access than this token allows. Other tools keep working." : "A tool needs more access than this sign-in allows. Other tools keep working."}</span>{c.auth === "token" ? <button className="btn" disabled={busy} onClick={() => onCreds("token")}>Update token</button> : <button className="btn" disabled={busy} onClick={onReauth}>Grant more access</button>}<button className="icon-btn" aria-label="Dismiss" onClick={onDismissScope}><I.X size={13} /></button></div>}
+      {c.status === "ok" && c.lastError && <div className="cn-warnline"><I.Alert size={14} /><span>Last check failed. Tools keep working with the list from the last good check. </span><span>{c.lastError}</span>
         <span className="api-err-recheck">{c.checkedAt ? <span className="cn-lastok">{lastOk(c.checkedAt)}</span>
           : null}<button className="btn cn-recheck" onClick={onRefresh} disabled={busy}>{busy
           ? <Spinner className="api-spin" /> : null}Check again</button></span>
@@ -397,7 +397,7 @@ function ConnectorCard({ c, policy, open, busy, waiting, stale, onDismissScope, 
       {open && !bk.on && c.status === "ok" && (
         <div className="cn-body">
           <ConnSettings c={c} policy={policy} onSettings={onSettings} />
-          {c.tools.length > 8 && <div className="s-search cn-search"><I.Search size={14} /><input placeholder="Search tools" value={q} onChange={(e) => setQ(e.target.value)} /></div>}
+          {c.tools.length > 8 && <div className="s-search cn-search"><I.Search size={16} /><input placeholder="Search tools" value={q} onChange={(e) => setQ(e.target.value)} /></div>}
           {c.tools.length === 0 ? <p className="d cn-empty-tools">This server doesn&apos;t offer any tools yet.</p> : <>
             <ToolGroup title="Read-only tools" hint="Look things up without changing anything." kind="read" tools={shown.filter((t) => t.readOnly)} onPerm={onPerm} onGroup={onGroup} />
             <ToolGroup title="Tools that can make changes" hint="May create, change or delete data, or the server doesn't say they're read-only." kind="write" tools={shown.filter((t) => !t.readOnly)} onPerm={onPerm} onGroup={onGroup} />
@@ -463,8 +463,8 @@ function Custom({ init, onClose, onAdd }: { init: CustomInit; onClose: () => voi
           <input id="cn-sec" className="field" data-notr type="password" spellCheck={false} autoComplete="off" value={sec} onChange={(e) => setSec(e.target.value)} />
           <p className="cn-hint">Only needed when the server doesn&apos;t let apps register themselves. Use this callback URL in that app&apos;s settings: <span className="mono-s" data-notr>{`${location.origin}/api/connectors/oauth/callback`}</span></p>
         </>}
-        {!init.locked && <div className="cn-warn"><I.Alert size={15} /><span>Only use connectors from developers you trust. Synchro doesn&apos;t review custom connectors, and a connector can read what you share with it and act in that service on your behalf.</span></div>}
-        {err && <div className="api-err" role="alert"><I.Alert size={14} /><span>{err}</span></div>}
+        {!init.locked && <div className="cn-warn"><I.Alert size={16} /><span>Only use connectors from developers you trust. Synchro doesn&apos;t review custom connectors, and a connector can read what you share with it and act in that service on your behalf.</span></div>}
+        {err && <div className="api-err" role="alert"><I.Alert size={16} /><span>{err}</span></div>}
         <div className="api-actions">
           <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
           <button type="submit" className="btn dark" disabled={!can}>{busy
@@ -544,8 +544,8 @@ function ComposioSection({ info, onInfo, login }: { info: ComposioInfo; onInfo: 
         {/* Cả khi chưa liên kết: người dùng từ chối ở trang Composio rồi tải lại trang thì đây là nơi duy nhất còn nói
             vì sao. Đang chờ đăng nhập lần mới thì lý do của lần trước không còn đúng. */}
         {!waiting && c?.status !== "ok" && c?.error
-          && <div className="api-err in" role="alert"><I.Alert size={14} /><span>{tr(c.error)}</span></div>}
-        {linked && c?.status === "ok" && c.lastError && <div className="cn-pop"><I.Alert size={14} /><span>{c.lastError}</span></div>}
+          && <div className="api-err in" role="alert"><I.Alert size={16} /><span>{tr(c.error)}</span></div>}
+        {linked && c?.status === "ok" && c.lastError && <div className="cn-pop"><I.Alert size={16} /><span>{c.lastError}</span></div>}
         <div className="cpo-links">
           {manage}
           {linked && info.keyHint && <span className="cpo-key" data-notr>{info.keyHint}</span>}
@@ -562,7 +562,7 @@ function ComposioSection({ info, onInfo, login }: { info: ComposioInfo; onInfo: 
                 ? <Spinner className="api-spin" /> : null}Save key</button>
             </div>
             <span className="d">Find it in Composio → Settings → Sessions &amp; API Key. Synchro checks the key with Composio, then stores it encrypted.</span>
-            {keyErr && <div className="api-err in" role="alert"><I.Alert size={14} /><span>{tr(keyErr)}</span></div>}
+            {keyErr && <div className="api-err in" role="alert"><I.Alert size={16} /><span>{tr(keyErr)}</span></div>}
           </form>}
         </>}
       </>}
@@ -758,10 +758,10 @@ export function ConnectorsPanel() {
   const pgC = usePage(conns, 10);
   const ok = (c: Conn) => c.status === "ok" && !c.adminBlocked;
   const acts: BulkAct<Conn>[] = [
-    { id: "on", label: "Bật", icon: <I.Power size={14} />, when: (l) => l.some((c) => ok(c) && !c.enabled), run: (l) => each(l.filter((c) => ok(c) && !c.enabled), (c) => patch(c, { enabled: true }, (x) => ({ ...x, enabled: true }))) },
-    { id: "off", label: "Tắt", icon: <I.M icon="Pause" size={14} />, when: (l) => l.some((c) => ok(c) && c.enabled), run: (l) => each(l.filter((c) => ok(c) && c.enabled), (c) => patch(c, { enabled: false }, (x) => ({ ...x, enabled: false }))) },
-    { id: "refresh", label: "Làm mới công cụ", icon: <I.Retry size={14} />, when: (l) => l.some(ok), run: async (l) => { await each(l.filter(ok), async (c) => apply(await api("POST", `/api/connectors/${c.id}/refresh`))); app.say("Tools refreshed"); } },
-    { id: "del", label: "Ngắt kết nối", icon: <I.Trash size={14} />, danger: true,
+    { id: "on", label: "Bật", icon: <I.Power size={16} />, when: (l) => l.some((c) => ok(c) && !c.enabled), run: (l) => each(l.filter((c) => ok(c) && !c.enabled), (c) => patch(c, { enabled: true }, (x) => ({ ...x, enabled: true }))) },
+    { id: "off", label: "Tắt", icon: <I.M icon="Pause" size={16} />, when: (l) => l.some((c) => ok(c) && c.enabled), run: (l) => each(l.filter((c) => ok(c) && c.enabled), (c) => patch(c, { enabled: false }, (x) => ({ ...x, enabled: false }))) },
+    { id: "refresh", label: "Làm mới công cụ", icon: <I.Retry size={16} />, when: (l) => l.some(ok), run: async (l) => { await each(l.filter(ok), async (c) => apply(await api("POST", `/api/connectors/${c.id}/refresh`))); app.say("Tools refreshed"); } },
+    { id: "del", label: "Ngắt kết nối", icon: <I.Trash size={16} />, danger: true,
       confirm: (l) => ({ title: `Ngắt kết nối ${l.length} connector?`, text: "Synchro sẽ thôi dùng các connector này và quên đăng nhập của chúng. Bạn có thể kết nối lại sau.", ok: "Ngắt kết nối" }),
       run: async (l) => { await each(l, async (c) => apply(await api("DELETE", `/api/connectors/${c.id}`))); app.say(`Đã ngắt kết nối ${l.length} connector`); } },
   ];
@@ -774,7 +774,7 @@ export function ConnectorsPanel() {
       </div>
     </div>
   );
-  if (err) return <>{head}<div className="empty" style={{ marginTop: 40 }}><I.Alert size={28} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div></>;
+  if (err) return <>{head}<div className="empty" style={{ marginTop: 40 }}><I.Alert size={24} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div></>;
   if (!data) return <>{head}<SettingsSkeleton /></>;
   return (
     <>
@@ -785,7 +785,7 @@ export function ConnectorsPanel() {
       <h3 className="sec cpo-sec">Your own connectors</h3>
       <p className="d cpo-sec-d">For people who run their own MCP server or want to connect a service themselves, with its URL and OAuth sign-in, a token or their own OAuth client.</p>
       <div className="cn-bar">
-        {data.policy.custom && <button className="btn" onClick={() => setCustom({})}><I.Plus size={14} />Add custom connector</button>}
+        {data.policy.custom && <button className="btn" onClick={() => setCustom({})}><I.Plus size={16} />Add custom connector</button>}
         {conns.length > 0 && <><span style={{ flex: 1 }} /><BulkButton b={bk} /></>}
       </div>
       {login.blocked && ![data.composio?.connector?.id, zap?.id].includes(login.blocked.id)
@@ -857,14 +857,14 @@ export function ApprovalCard({ calls, onDone }: { calls: ApprovalCall[]; onDone:
         </div>
       </div>
       {c.cx ? <CxDetails cx={c.cx} /> : c.tool.description && <p className="ap-d" data-notr>{c.tool.description}</p>}
-      {c.tool.destructive && <div className="ap-warn"><I.Alert size={14} /><span>Công cụ này có thể tạo, sửa hoặc xóa dữ liệu trong ứng dụng của bạn.</span></div>}
+      {c.tool.destructive && <div className="ap-warn"><I.Alert size={16} /><span>Công cụ này có thể tạo, sửa hoặc xóa dữ liệu trong ứng dụng của bạn.</span></div>}
       {edit === null && !empty && <button className="api-adv ap-more" aria-expanded={open}
         onClick={() => setShow(!open)}><I.ChevronR size={13} />Xem dữ liệu gửi đi</button>}
       {edit === null && open && !empty && <pre className="ap-in" data-notr>{input}</pre>}
       {edit !== null && es && <ArgsEditor text={edit} onText={setEdit} state={es} />}
       <div className="ap-a">
         {c.editable && (edit === null
-          ? <button className="btn ap-edit" onClick={() => setEdit(input)} aria-label="Sửa tham số trước khi cho phép"><I.Icon name="BracesCode" size={14} />Sửa</button>
+          ? <button className="btn ap-edit" onClick={() => setEdit(input)} aria-label="Sửa tham số trước khi cho phép"><I.Icon name="BracesCode" size={16} />Sửa</button>
           : <button className="btn ap-edit" onClick={() => setEdit(null)}>Hủy sửa</button>)}
         <button className="btn" onClick={() => pick("deny")}>Từ chối</button>
         {/* Nút chính (và tiêu điểm sẵn) là cho phép một lần: Enter không bao giờ cấp quyền vĩnh viễn; "Luôn cho phép" là lựa chọn phụ, phải bấm có chủ đích. */}

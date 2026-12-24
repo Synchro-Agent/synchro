@@ -1,6 +1,6 @@
 "use client";
 // Chuyển động khi icon đổi — nhẹ nhàng, không chói mắt. Lúc đứng yên luôn vẽ icon Phosphor gốc (ui/phicon.tsx, sắc nét).
-// - Cặp icon cùng dáng (CLEAN: khay → khay có thư rơi vào, phát ↔ tạm dừng, sáng ↔ tối, ghim ↔ bỏ ghim…): biến hình bằng morphicons (MIT),
+// - Cặp icon cùng dáng (CLEAN: phát ↔ tạm dừng, sáng ↔ tối, ghim ↔ bỏ ghim…): biến hình bằng morphicons (MIT),
 //   lò xo tắt dần không vọt quá (ui/morphfly.tsx).
 // - Cặp khác dáng: nếu biến hình, phần lòng hình bị tô kín thành mảng đen giữa chừng (đã soi từng khung — chói mắt), nên đổi kiểu mềm trên
 //   chính thẻ <svg>: icon cũ thu nhỏ một chút, nhoè và mờ đi (OUT), rồi icon mới nở ra rõ dần (IN). Không thêm phần tử nào nên bố cục không đổi.
@@ -25,7 +25,7 @@ const reduced = () => typeof document !== "undefined" && (document.documentEleme
 
 // Cặp biến hình sạch (tên Phosphor, hai chiều) — giữ nét viền suốt quá trình.
 const CLEAN = new Set([
-  "tray|tray-arrow-down", "play|pause", "sun|moon", "push-pin|push-pin-slash", "arrows-out-simple|arrows-in-simple", "caret-right|caret-down",
+  "play|pause", "sun|moon", "push-pin|push-pin-slash", "arrows-out-simple|arrows-in-simple", "caret-right|caret-down",
   "arrow-clockwise|check", "file|folder-simple", "terminal-window|pencil-simple", "arrow-up|arrow-elbow-down-left",
   "text-aa|speaker-high", "user-sound|users", "squares-four|house-simple", "speaker-simple-high|sparkle",
 ]);

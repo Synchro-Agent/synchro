@@ -160,7 +160,7 @@ const EffortTrack = lazyView(() => import("./efforttrack").then((m) => m.EffortT
 const ShareModal = lazyView(() => import("./shareui").then((m) => m.ShareModal), null);
 const DockMixer = lazyView(() => import("./mixer").then((m) => m.DockMixer), () => <div className="cx-w">
   <button className="cx-pill" aria-label={tr("Bàn trộn ngữ cảnh")} data-tip={tr("Ngữ cảnh gửi cho model")}>
-    <I.Gauge size={15} /><span data-notr>…</span></button></div>);
+    <I.Gauge size={16} /><span data-notr>…</span></button></div>);
 const ProjectPage = lazyView(() => import("./projects").then((m) => m.ProjectPage));
 // Khung chờ đúng cỡ sân khấu Tạo mới (section.st-wait, synchro-ds.css): không có nó thì hàng lọc bên dưới hiện ngay
 // dưới tiêu đề rồi tụt xuống chừng 430px khi sân khấu tải xong.
@@ -255,7 +255,7 @@ function MicPicker({ say, rec, onMic }: { say: Say; rec: boolean; onMic: () => v
       <button className={`icon-btn mic-main ${rec ? "ghost-on" : ""}`} data-tip="Đọc chính tả" onClick={onMic} aria-label="Nhập bằng giọng nói"><I.Mic /></button>
       <button className="chev" aria-label="Chọn micro" aria-expanded={open} onClick={() => setOpen(!open)}><I.Chevron size={12} /></button>
       <Menu open={open} className="mic-menu" style={{ bottom: "calc(100% + 8px)", right: 0, width: 320 }}>
-        <div className="mic-meter"><I.Mic size={14} /><div className="bar"><i style={{ transform: `scaleX(${Math.max(0.04, lvl)})` }} /></div></div>
+        <div className="mic-meter"><I.Mic size={16} /><div className="bar"><i style={{ transform: `scaleX(${Math.max(0.04, lvl)})` }} /></div></div>
         {devs.length === 0 && <div className="mic-empty">Đang tìm micro...</div>}
         {devs.map((d, i) => (
           <button key={d.deviceId + i} className="menu-item mic-item" onClick={() => { setSel(d.deviceId); setOpen(false); say("Đã chọn micro: " + (d.label || "Micro")); }}>
@@ -471,7 +471,7 @@ function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m:
         aria-haspopup="menu" aria-expanded={mm}
         onPointerEnter={() => { if (!mm) { refreshModels(); ProviderSub.preload(); EffortTrack.preload(); } }}
         onClick={() => { setMm(!mm); setSub(null); }}>{!none && model ? (
-          model === AUTO ? <span className="vlogo" style={LOGO16} aria-hidden><I.Sparkle size={15} /></span>
+          model === AUTO ? <span className="vlogo" style={LOGO16} aria-hidden><I.Sparkle size={16} /></span>
             : <ModelLogo k={model} />) : null}{prefix ? (
         // Trong Synchro Code: thêm tiền tố "Model:" để phân biệt với hai nút "Chế độ"/"Quyền" bên cạnh; dưới 1100px CSS ẩn nhãn, chỉ còn icon.
         <span className="mp-lbl"><span className="mp-k">{prefix}</span>: {none ? "Chưa có model" : model ? modelName(model) : "Chọn model"}{!(model === AUTO && autoEff) && <> <span className="muted">{eLabel}</span></>}</span>
@@ -487,7 +487,7 @@ function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m:
         {!none && (
           <button className="menu-item mline mauto" onClick={() => pick(AUTO)} onMouseEnter={() => setSub(null)}>
             <span className="vlogo mauto-ic" style={{ width: 16, height: 16 }} aria-hidden>
-              <I.Sparkle size={15} /></span>
+              <I.Sparkle size={16} /></span>
             <span className="mauto-t"><b>Tự động</b><em>{autoDesc(autoKind, names)}</em></span>
             {model === AUTO && <span className="ck"><I.Check /></span>}
           </button>
@@ -522,7 +522,7 @@ function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m:
               <button key={k} className={`menu-item mline ${locked ? "locked" : ""}`} aria-disabled={locked} title={locked ? "Quản trị viên đã khóa mức này" : undefined}
                 onClick={() => { if (locked) { lockedSay(); return; } pickEff(k); close(); }}>
                 {l}
-                {!autoEff && eff === k ? <span className="ck"><I.Check /></span> : locked && <span className="sc"><I.Lock size={14} /></span>}
+                {!autoEff && eff === k ? <span className="ck"><I.Check /></span> : locked && <span className="sc"><I.Lock size={16} /></span>}
               </button>
             );
           })}
@@ -1101,7 +1101,7 @@ const Composer = memo(function Composer(p: {
                 </div>)}
               {sub === "skills" && (<>
                 {/* Như Claude: ô tìm ở đầu danh sách. Chưa gõ: skill và thư viện bạn tự cài; gõ: tìm cả thư viện của danh mục skill (vài nghìn). */}
-                {skl && skl.length > 8 && <div className="cm-find"><I.Search size={14} />
+                {skl && skl.length > 8 && <div className="cm-find"><I.Search size={16} />
                   <input autoFocus={!place.sheet} value={skq} onChange={(e) => setSkq(e.target.value)}
                     placeholder="Tìm skill hoặc thư viện" aria-label="Tìm skill hoặc thư viện" /></div>}
                 <div className="cm-list">
@@ -1208,7 +1208,7 @@ const Composer = memo(function Composer(p: {
   // Thẻ = chip skill đã chọn + tệp đính kèm, theo đúng thứ tự đó. Quá CHIP_LIMIT thẻ: dải một hàng chỉ hiện CHIP_LIMIT thẻ rồi "+N".
   const cards = [
     ...(dchip ? [<DesignChipCard key="sty-chip" chip={dchip} onRemove={() => setDchip(null)} />] : []),
-    ...picks.map((k) => <span key={"pk-" + k.id} className="pick-chip">{k.id.startsWith("lib-") ? <I.Plugins size={14} /> : <I.Scroll size={14} />}<span className="cv-ell" data-notr>{k.label}</span><button className="icon-btn" aria-label={`Bỏ skill ${k.label}`} onClick={() => setPicks(picks.filter((x) => x.id !== k.id))}><I.X size={12} /></button></span>),
+    ...picks.map((k) => <span key={"pk-" + k.id} className="pick-chip">{k.id.startsWith("lib-") ? <I.Plugins size={16} /> : <I.Scroll size={16} />}<span className="cv-ell" data-notr>{k.label}</span><button className="icon-btn" aria-label={`Bỏ skill ${k.label}`} onClick={() => setPicks(picks.filter((x) => x.id !== k.id))}><I.X size={12} /></button></span>),
     ...files.map((f, i) => <FileCard key={"fc-" + f + i} name={f} fid={getStatus(f)?.id} onOpen={() => fm.show(f, getStatus(f)?.id)} onContextMenu={(e) => fm.open(e, f, undefined, getStatus(f)?.id)} onRemove={() => { if (!heldElsewhere(f, draftKey)) abortFile(f); setFiles(files.filter((_, j) => j !== i)); }} />),
   ];
   // U2: dải một hàng chỉ dựng những thẻ hiện trọn được rồi "+N" ở mép phải, bấm thì trải lưới (ui/attachstrip.tsx, dùng chung với Synchro Code).
@@ -3465,7 +3465,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
         </Boundary>
       </main>
 
-      {drag && <div className="drop"><div className="drop-in"><div className="drop-ic"><I.Image size={30} /><I.Copy size={30} /><I.Folder size={30} /></div><span>Thả tệp vào đây</span></div></div>}
+      {drag && <div className="drop"><div className="drop-in"><div className="drop-ic"><I.Image size={24} /><I.Copy size={24} /><I.Folder size={24} /></div><span>Thả tệp vào đây</span></div></div>}
       <Toast msg={toast} onDone={hideToast} />
       {voiceOn && <VoiceFor onClose={() => setVoiceOn(false)} onAsk={(t) => send(t)} onTurn={voiceTurn} busy={busy} rate={VOICE_RATE[vspeed] ?? 1} voice={vvoice} say={say} />}
       <Fade show={!!(modal === "settings")}><Settings initial={settingsTab} onTab={setSettingsTab} onClose={() => setModal(null)} theme={theme} setTheme={setTheme} /></Fade>

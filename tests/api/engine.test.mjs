@@ -27,9 +27,9 @@ const PORT = 4300 + Math.floor(Math.random() * 500);
 await startMock(PORT);
 const M = `http://127.0.0.1:${PORT}`;
 
-const mods = await loadTs(["ai/engine", "ai/selector", "ai/errors", "ai/cli_runtime", "ai/cli_auth", "ai/cli_engines", "ai/api_engine", "ai/subs", "providers", "authstore"]);
+const mods = await loadTs(["ai/engine", "ai/selector", "ai/errors", "ai/cli_runtime", "ai/cli_auth", "ai/cli_engines", "ai/api_engine", "ai/subs", "ai/agyusage", "providers", "authstore"]);
 const AS0 = mods.authstore;
-const { "ai/engine": E, "ai/selector": S, "ai/errors": X, "ai/cli_runtime": R, "ai/cli_auth": A, "ai/cli_engines": CE, "ai/api_engine": API, "ai/subs": SUBS, providers: P } = mods;
+const { "ai/engine": E, "ai/selector": S, "ai/errors": X, "ai/cli_runtime": R, "ai/cli_auth": A, "ai/cli_engines": CE, "ai/api_engine": API, "ai/subs": SUBS, "ai/agyusage": AGYU, providers: P } = mods;
 const all = async (it) => { const a = []; for await (const e of it) a.push(e); return a; };
 
 try {
@@ -350,12 +350,21 @@ try {
     ok(wk.usedPct === 0 && wk.resetsAt === now - 3600e3 + 7 * 86400e3, "tuần đã qua mốc → 0%, mốc kế tiếp đúng 7 ngày sau mốc cũ (giờ cố định)", JSON.stringify(wk));
     const keep = SUBS.project({ window: "seven_day", kind: "weekly", label: "", usedPct: 70, resetsAt: now + 3600e3 }, now);
     ok(keep.usedPct === 70, "chưa tới mốc → giữ nguyên số hãng báo");
-    const plus = SUBS.codexWindows({ rateLimits: { primary: { usedPercent: 42, windowDurationMins: 300, resetsAt: sec(now + 3600e3) }, secondary: { usedPercent: 12, windowDurationMins: 10080, resetsAt: sec(now + 5 * 86400e3) }, planType: "plus", credits: { hasCredits: true, unlimited: false, balance: "12.50" } } });
-    ok(plus.windows.map((w) => w.window).join() === "five_hour,seven_day" && plus.windows[0].usedPct === 42 && plus.plan === "plus" && plus.credits === "Credits: 12.50", "Codex Plus: phiên 5 giờ + tuần, gói, credits", JSON.stringify(plus));
+    const plus = SUBS.codexWindows({ rateLimits: { primary: { usedPercent: 42, windowDurationMins: 300, resetsAt: sec(now + 3600e3) }, secondary: { usedPercent: 12, windowDurationMins: 10080, resetsAt: sec(now + 5 * 86400e3) }, planType: "plus" } });
+    ok(plus.windows.map((w) => w.window).join() === "five_hour,seven_day" && plus.windows[0].usedPct === 42 && plus.plan === "plus", "Codex Plus: phiên 5 giờ + tuần, tên gói", JSON.stringify(plus));
     const pro = SUBS.codexWindows({ rateLimits: { primary: null, secondary: { usedPercent: 5, windowDurationMins: 10080, resetsAt: sec(now + 6 * 86400e3) }, planType: "pro" } });
     ok(pro.windows.length === 1 && pro.windows[0].window === "seven_day", "Codex Pro: chỉ có hạn mức tuần", JSON.stringify(pro));
-    const ag = SUBS.agyWindows(" Model quota\n Gemini Models\n   Five Hour Limit Remaining  64%  resets in 3h 12m\n   Weekly Limit Remaining  90%  resets in 5d 2h\n Claude and GPT Models\n   Five Hour Limit Remaining  100%\n   Weekly Limit Remaining  0%\n");
-    const real = SUBS.agyWindows("└ Models & Quota\n  Account: [email]\nGEMINI MODELS\n  Models within this group: Gemini Flash, Gemini Pro\n  Weekly Limit Remaining\n[██████████░] 99.98%\nRefreshes in 166h 28m\n  Five Hour Limit Remaining\n[██████████] 99.94%\nRefreshes in 3h 28m\nCLAUDE AND GPT MODELS\n  Models within this group: Claude Opus, Claude Sonnet, GPT-OSS\n  Weekly Limit Remaining\n[█████████] 99.38%\nRefreshes in 150h 1m\n  Five Hour Limit Remaining\n[████████░] 98.75%\nRefreshes in 2h 5m\n");
+    const spark = { limitId: "codex_spark", limitName: "GPT-6 Spark",
+      primary: { usedPercent: 100, windowDurationMins: 10080, resetsAt: sec(now + 86400e3) } };
+    const main = { limitId: "codex",
+      primary: { usedPercent: 30, windowDurationMins: 43200, resetsAt: sec(now + 9 * 86400e3) } };
+    const own = SUBS.codexWindows({ rateLimits: main, rateLimitsByLimitId: { codex: main, codex_spark: spark } });
+    ok(own.windows.length === 2 && own.windows[0].window === "month" && !own.windows[0].group
+      && own.windows[1].group === "GPT-6 Spark" && own.windows[1].window === "codex_spark:seven_day"
+      && own.windows[1].status === "rejected",
+    "Codex: hạn mức tháng không gọi là tuần; model có hạn mức riêng thành nhóm mang tên hãng đặt", JSON.stringify(own));
+    const ag = AGYU.agyWindows(" Model quota\n Gemini Models\n   Five Hour Limit Remaining  64%  resets in 3h 12m\n   Weekly Limit Remaining  90%  resets in 5d 2h\n Claude and GPT Models\n   Five Hour Limit Remaining  100%\n   Weekly Limit Remaining  0%\n");
+    const real = AGYU.agyWindows("└ Models & Quota\n  Account: [email]\nGEMINI MODELS\n  Models within this group: Gemini Flash, Gemini Pro\n  Weekly Limit Remaining\n[██████████░] 99.98%\nRefreshes in 166h 28m\n  Five Hour Limit Remaining\n[██████████] 99.94%\nRefreshes in 3h 28m\nCLAUDE AND GPT MODELS\n  Models within this group: Claude Opus, Claude Sonnet, GPT-OSS\n  Weekly Limit Remaining\n[█████████] 99.38%\nRefreshes in 150h 1m\n  Five Hour Limit Remaining\n[████████░] 98.75%\nRefreshes in 2h 5m\n");
     const rs = real.find((w) => w.window === "gemini_session"), rw = real.find((w) => w.window === "gemini_weekly"), ow2 = real.find((w) => w.window === "other_session");
     ok(real.length === 4 && rs.usedPct === 0.06 && Math.abs(rs.resetsAt - (Date.now() + (3 * 60 + 28) * 60e3)) < 5000 && Math.abs(rw.resetsAt - (Date.now() + (166 * 60 + 28) * 60e3)) < 5000 && ow2.usedPct === 1.25,
       "Antigravity: đọc đúng bố cục thật của bảng /usage (nhãn, thanh %, dòng Refreshes in… trên các dòng riêng)", JSON.stringify(real));

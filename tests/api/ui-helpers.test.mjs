@@ -103,10 +103,22 @@ ok(/đang tắt/.test(E.termDown({ available: true, running: false }, true)) && 
   const soon = new Date(2026, 10, 12, 11, 5).getTime(); // cùng ngày 11:05 — vẫn tuyệt đối, không đếm ngược (thẻ memo không có đồng hồ nên không cũ đi)
   ok(R.resetAt(soon, "en") === "Resets Thu 11:05 AM" && R.resetAt(soon, "vi") === "Đặt lại T5 11:05", "dưới 24 giờ vẫn tuyệt đối, không đếm ngược", `${R.resetAt(soon, "en")} | ${R.resetAt(soon, "vi")}`);
   ok(R.resetClock(far, "en") === "Thu 9:55 PM" && R.resetClock(far, "vi") === "T5 21:55", "thứ và giờ dùng chung", R.resetClock(far, "en"));
+  // Câu của thẻ Mức dùng: dưới một ngày đếm ngược, dưới một tuần thứ và giờ, xa hơn thì ngày; đã hết thì nói lúc mở
+  // lại.
+  const now = new Date(2026, 10, 16, 9, 0).getTime(), MIN = 60_000, H = 60 * MIN, DAY = 24 * H; // thứ Hai 9:00
+  const says = (left, back) => ["vi", "en"].map((l) => R.resetSentence(now + left, l, now, back)).join(" | ");
+  for (const [left, back, want] of [
+    [2 * H + 14.2 * MIN, false, "Đặt lại sau 2 giờ 15 phút | Resets in 2 hr 15 min"],
+    [3 * H, false, "Đặt lại sau 3 giờ | Resets in 3 hr"], [10_000, false, "Đặt lại sau 1 phút | Resets in 1 min"],
+    [-5000, false, "Đặt lại sau 1 phút | Resets in 1 min"],
+    [20 * H, true, "Mở lại sau 20 giờ | Back in 20 hr"],
+    [DAY - 4 * H + DAY, false, "Đặt lại thứ Tư, 05:00 | Resets Wednesday, 5:00 AM"],
+    [6 * DAY, true, "Mở lại Chủ Nhật, 09:00 | Back Sunday, 9:00 AM"],
+    [20 * DAY, false, "Đặt lại ngày 6 tháng 12, 09:00 | Resets Dec 6, 9:00 AM"],
+  ]) ok(says(left, back) === want, `câu đặt lại: ${want}`, says(left, back));
   const rd = (f) => fs.readFileSync(f, "utf8");
   // Thẻ hết hạn mức, thẻ lỗi lượt chat (đang ở home.tsx) tìm trong mọi tệp app/: tách home.tsx sang tệp khác không làm hỏng phép kiểm.
-  const usage = rd("ui/usageui.tsx") + rd("ui/usagering.tsx");
-  ok(/return resetAt\(t, getLang\(\)\);/.test(usage) && anySource(/m\.notice\.at > Date\.now\(\) \? <p data-notr>\{resetAt\(m\.notice\.at, getLang\(\)\)\}<\/p>/), "bảng Mức dùng và thẻ hết hạn mức cùng gọi resetAt (tuyệt đối, một nguồn)");
+  ok(anySource(/m\.notice\.at > Date\.now\(\) \? <p data-notr>\{resetAt\(m\.notice\.at, getLang\(\)\)\}<\/p>/), "thẻ hết hạn mức gọi resetAt (tuyệt đối)");
   ok(!anySource(/weekday: "short", hour: "2-d/), "không còn nơi tự định dạng giờ đặt lại kiểu khác (Thu 09:55 PM)", filesMatching(/weekday: "short", hour: "2-d/).join(", "));
   ok(/aria-label=\{tr\("Giao việc cho Synchro"\)\}/.test(rd("ui/tasksui.tsx")), "ô Giao việc: aria-label dịch được (ô mang data-notr nên bộ dịch trang bỏ qua)");
   ok(anySource(/function ErrCard[^]*?useLangReady\(\);/), "thẻ lỗi lượt chat vẽ lại khi từ điển về");

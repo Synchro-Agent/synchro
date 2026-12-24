@@ -34,11 +34,11 @@ export function TerminalPane({ sid, visible }: { sid: number; visible: boolean }
       <div className="tp-tabs">
         {tabs.map((t) => (
           <div key={t.id} className={`tp-tab ${act === t.id ? "on" : ""}`}>
-            <button onClick={() => setAct(t.id)}>{t.kind === "log" ? <Mark size={13} /> : <I.Terminal size={13} />}{t.title}</button>
+            <button onClick={() => setAct(t.id)}>{t.kind === "log" ? <Mark size={13} /> : <I.Terminal size={14} />}{t.title}</button>
             {t.kind === "term" && tabs.filter((x) => x.kind === "term").length > 1 && <button className="tp-x" onClick={() => close(t.id)} aria-label="Đóng terminal"><I.X size={11} /></button>}
           </div>
         ))}
-        <button className="icon-btn tp-add" onClick={add} aria-label="Terminal mới" title="Terminal mới"><I.Plus size={14} /></button>
+        <button className="icon-btn tp-add" onClick={add} aria-label="Terminal mới" title="Terminal mới"><I.Plus size={16} /></button>
       </div>
       <div className="tp-body">
         {tabs.map((t) => <Term key={`${sid}-${t.id}`} sid={sid} kind={t.kind} visible={visible && act === t.id} />)}
@@ -140,7 +140,7 @@ function Term({ sid, kind, visible }: { sid: number; kind: "log" | "term"; visib
   return (
     <div className="tp-term" style={{ display: visible ? "flex" : "none" }}>
       <div ref={host} className="tp-xterm" />
-      {st === "closed" && <button className="tp-re btn" onClick={() => api.current?.connect()}><I.Retry size={14} />Kết nối lại</button>}
+      {st === "closed" && <button className="tp-re btn" onClick={() => api.current?.connect()}><I.Retry size={16} />Kết nối lại</button>}
       {st === "connecting" && <div className="tp-wait"><Spinner className="ag-spin" />Đang bật workspace…</div>}
     </div>
   );
@@ -164,7 +164,7 @@ const hostOf = (u: string) => { try { const x = new URL(u); return x.host || u; 
 // Biểu tượng trang trên tab (Chrome của Synchro đã tải); không tải được thì dùng quả địa cầu.
 function TabIcon({ src }: { src: string }) {
   const [ok, setOk] = useState(true);
-  return ok ? <img className="bp-fav" src={src} width={14} height={14} alt="" referrerPolicy="no-referrer" onError={() => setOk(false)} /> : <I.Globe size={13} />;
+  return ok ? <img className="bp-fav" src={src} width={14} height={14} alt="" referrerPolicy="no-referrer" onError={() => setOk(false)} /> : <I.Globe size={14} />;
 }
 
 // Trình duyệt của workspace (giống trình duyệt tích hợp của Claude): hàng tab, thanh địa chỉ, trang tab mới (gợi ý server đang chạy
@@ -366,22 +366,22 @@ export function BrowserPane({
         <div className="bp-tablist">
           {tabs.map((t) => (
             <div key={t.id} className={`bp-tab ${t.id === active ? "on" : ""}`} title={t.url}>
-              <button onClick={() => send({ t: "tab", id: t.id })}>{t.icon ? <TabIcon src={t.icon} /> : <I.Globe size={13} />}<span className="cv-ell" data-notr>{blankUrl(t.url) ? "Tab mới" : unesc(t.title || "") || hostOf(t.url)}</span></button>
+              <button onClick={() => send({ t: "tab", id: t.id })}>{t.icon ? <TabIcon src={t.icon} /> : <I.Globe size={14} />}<span className="cv-ell" data-notr>{blankUrl(t.url) ? "Tab mới" : unesc(t.title || "") || hostOf(t.url)}</span></button>
               <button className="tp-x" onClick={() => send({ t: "closetab", id: t.id })} aria-label="Đóng tab"><I.X size={11} /></button>
             </div>
           ))}
-          <button className="icon-btn bp-new" onClick={() => send({ t: "newtab" })} aria-label="Tab mới" title="Tab mới"><I.Plus size={15} /></button>
+          <button className="icon-btn bp-new" onClick={() => send({ t: "newtab" })} aria-label="Tab mới" title="Tab mới"><I.Plus size={16} /></button>
         </div>
         <div className="bp-acts" ref={menuRef}>
           <button className={`icon-btn ${menu ? "on" : ""}`} onClick={() => setMenu(!menu)} aria-label="Tùy chọn trình duyệt" title="Tùy chọn"><I.Dots size={16} /></button>
-          {onExpand && <button className="icon-btn" onClick={onExpand} aria-label={expanded ? "Thu nhỏ" : "Phóng to"} title={expanded ? "Thu nhỏ" : "Phóng to"}>{expanded ? <I.M icon="Collapse" size={15} /> : <I.M icon="Expand" size={15} />}</button>}
+          {onExpand && <button className="icon-btn" onClick={onExpand} aria-label={expanded ? "Thu nhỏ" : "Phóng to"} title={expanded ? "Thu nhỏ" : "Phóng to"}>{expanded ? <I.M icon="Collapse" size={16} /> : <I.M icon="Expand" size={16} />}</button>}
           {onClose && <button className="icon-btn" onClick={onClose} aria-label="Đóng trình duyệt" title="Đóng"><I.X size={15} /></button>}
           {menu && (
             <div className="menu bp-menu">
               {item("Mở trong trình duyệt của bạn", () => window.open(url, "_blank", "noopener"), { disabled: local, icon: <I.External size={15} /> })}
-              {item("Sao chép URL", () => { navigator.clipboard?.writeText(url); say("Đã sao chép URL"); }, { disabled: blankUrl(url), icon: <I.Copy size={15} /> })}
-              {item("Lưu ảnh chụp màn hình", shot, { icon: <I.Camera size={15} /> })}
-              {item("Mở file HTML…", () => htmlIn.current?.click(), { icon: <I.File size={15} /> })}
+              {item("Sao chép URL", () => { navigator.clipboard?.writeText(url); say("Đã sao chép URL"); }, { disabled: blankUrl(url), icon: <I.Copy size={16} /> })}
+              {item("Lưu ảnh chụp màn hình", shot, { icon: <I.Camera size={16} /> })}
+              {item("Mở file HTML…", () => htmlIn.current?.click(), { icon: <I.File size={16} /> })}
               <hr />
               <div className="cv-mh">Khung nhìn</div>
               {VIEWPORTS.map((v) => <div key={v.k}>{item(v.label, () => setVp(v.k), { check: vp === v.k })}</div>)}
@@ -394,10 +394,10 @@ export function BrowserPane({
         </div>
       </div>
       <form className="bp-bar" ref={toastBelow} onSubmit={(e) => { e.preventDefault(); go(addr); }}>
-        <button type="button" className="icon-btn" onClick={() => send({ t: "back" })} aria-label="Quay lại"><I.Back size={15} /></button>
-        <button type="button" className="icon-btn" onClick={() => send({ t: "forward" })} aria-label="Tiến tới"><span style={{ display: "inline-flex", transform: "scaleX(-1)" }}><I.Back size={15} /></span></button>
+        <button type="button" className="icon-btn" onClick={() => send({ t: "back" })} aria-label="Quay lại"><I.Back size={16} /></button>
+        <button type="button" className="icon-btn" onClick={() => send({ t: "forward" })} aria-label="Tiến tới"><span style={{ display: "inline-flex", transform: "scaleX(-1)" }}><I.Back size={16} /></span></button>
         <button type="button" className="icon-btn" onClick={() => send({ t: "reload" })} aria-label="Tải lại">{loading
-          ? <Spinner className="ag-spin" /> : <I.Retry size={15} />}</button>
+          ? <Spinner className="ag-spin" /> : <I.Retry size={16} />}</button>
         {/* Không gõ: tên miền nổi, đường dẫn mờ (như thanh địa chỉ của trình duyệt thường); bấm vào thì sửa cả địa chỉ. */}
         <span className="bp-addr-w">
           <input ref={addrIn} className={focus || !addr ? "" : "rest"} value={addr}
@@ -484,7 +484,7 @@ export function BrowserPane({
         {st === "closed" && (downWhy || blank) && (
           <div className="bp-empty">
             <span>Đã ngắt kết nối trình duyệt.</span>{downWhy && <span>{tr(downWhy)}</span>}
-            <button className="btn" onClick={connect}><I.Retry size={14} />Kết nối lại</button>
+            <button className="btn" onClick={connect}><I.Retry size={16} />Kết nối lại</button>
           </div>
         )}
       </div>
@@ -742,7 +742,7 @@ export function SessionRail({ sid, status, git, onGit, say, context }: { sid: nu
             {status.running ? <button className="sr-link" disabled={busy === "stop"} onClick={stop}>Dừng</button> : <em>đang tắt</em>}</div>
           <div className="sr-row"><I.Folder size={16} /><span className="cv-ell" data-notr>{git?.git && git.repo ? git.repo.split("/")[1] : "work"}<i className="sr-dim"> · {sid !== null ? `s${sid}` : "chưa có phiên"}</i></span></div>
           {git?.git && <div className="sr-row"><I.Branch size={16} /><span className="cv-ell" data-notr>{git.branch}</span>{git.ahead ? <em>{git.ahead} chưa push</em> : null}</div>}
-          {git?.git && git.repo && <div className="sr-row"><I.GitHub size={15} /><a className="cv-ell" href={`https://github.com/${git.repo}`} target="_blank" rel="noreferrer" data-notr>{git.repo}</a></div>}
+          {git?.git && git.repo && <div className="sr-row"><I.GitHub size={16} /><a className="cv-ell" href={`https://github.com/${git.repo}`} target="_blank" rel="noreferrer" data-notr>{git.repo}</a></div>}
         </>}
       </Sec>
       {prs.length > 0 && (
@@ -759,7 +759,7 @@ export function SessionRail({ sid, status, git, onGit, say, context }: { sid: nu
       )}
       <Sec id="ctx" title="Ngữ cảnh" open={!closed.includes("ctx")} onToggle={toggle}>{context}</Sec>
       <Sec id="chg" title="Thay đổi" open={!closed.includes("chg")} onToggle={toggle}
-        right={ready && git?.git ? <button className="icon-btn sr-mini" onClick={() => run("status")} aria-label="Làm mới" title="Làm mới"><I.Retry size={13} /></button> : undefined}>
+        right={ready && git?.git ? <button className="icon-btn sr-mini" onClick={() => run("status")} aria-label="Làm mới" title="Làm mới"><I.Retry size={14} /></button> : undefined}>
         {!ready ? <p className="sr-note">Chưa có workspace cho phiên này.</p>
           : !git ? (!status?.running ? <p className="sr-note">Workspace đang tắt. Thay đổi sẽ hiện khi nó chạy.</p>
             : gitBad ? <div className="sr-row"><span className="sr-dim">Chưa đọc được trạng thái git.</span><button className="ctxp-btn" disabled={!!busy} onClick={() => run("status")}>Thử lại</button></div>

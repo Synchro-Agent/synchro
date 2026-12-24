@@ -75,8 +75,12 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Bật/tắt {name}": "Toggle {name}",
   "Còn {n} trước khi đầy": "{n} left before full",
   "gói ‹codeSpace›": "plan",
-  "Hạn mức gọi": "Rate limit",
   "Số dư API": "API balance",
+  "Giới hạn phiên": "Session limit",
+  "Hằng tuần · mọi model": "Weekly · all models",
+  "Mức dùng · Tự động chọn hãng": "Usage · Auto picks the provider",
+  "Chưa kết nối hãng AI nào. Đăng nhập gói hoặc thêm khóa API ở Cài đặt → Providers.":
+    "No AI provider is connected yet. Sign in to a plan or add an API key in Settings → Providers.",
   "Tin chờ gửi": "Queued messages",
   "Gửi sau ‹codeSpace›": "Send later",
   "Bỏ tin này": "Remove this message",

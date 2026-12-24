@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef } from "react";
 import { MorphIcon, type MorphHandle } from "morphicons/react";
 import { svgToIcon } from "morphicons/adapters";
 import { type Glyph, useIconSet } from "./iconset";
+import { iconVars } from "./phicon";
 import { PH } from "./phosphor-data";
 
 type Data = ReturnType<typeof svgToIcon>;
@@ -33,5 +34,8 @@ export function Flight({ from, to, size }: { from: string; to: string; size: num
   const ref = useRef<MorphHandle>(null);
   const end = glyph(to);
   useLayoutEffect(() => { ref.current?.morphTo(iconData(end), SPRING); }, [end]);
-  return <MorphIcon ref={ref} icon={iconData(glyph(from))} size={size} reducedMotion="user" className="ph mph" />;
+  return (
+    <MorphIcon ref={ref} icon={iconData(glyph(from))} size={size} reducedMotion="user" className="ph mph"
+      style={iconVars(size)} />
+  );
 }

@@ -141,7 +141,7 @@ export function RepoList({ pick, login, busy = "", connect, reloadKey = 0, onBac
   const head = (g: GhGroup) => [
     <div className={`gh-grp${g.block ? " blocked" : ""}`} key={`h-${g.owner}`}>
       <div className="gh-grp-t">
-        {g.type === "org" ? <I.Users size={14} /> : <I.User size={14} />}
+        {g.type === "org" ? <I.Users size={16} /> : <I.User size={16} />}
         <b data-notr>{g.owner}</b><span>{kindLabel(g)}</span>
         {g.block && g.count > 0 && g.fixUrl && (
           <span className="gh-grp-k" data-tip={tr(BLOCK_NOTE[g.block])}>
@@ -153,7 +153,7 @@ export function RepoList({ pick, login, busy = "", connect, reloadKey = 0, onBac
     </div>,
     g.block && g.count === 0 ? (
       <div className="gh-grp-b" key={`b-${g.owner}`}>
-        <I.Lock size={13} /><span>{tr(BLOCK_NOTE[g.block])}</span>
+        <I.Lock size={14} /><span>{tr(BLOCK_NOTE[g.block])}</span>
         {g.fixUrl && <FixLink url={g.fixUrl} label={blockBtn(g.block)} onOpen={opened} />}
       </div>
     ) : null,
@@ -181,11 +181,11 @@ export function RepoList({ pick, login, busy = "", connect, reloadKey = 0, onBac
     }
   }
   return <>
-    <div className="gh-search"><I.Search size={15} />
+    <div className="gh-search"><I.Search size={16} />
       <input value={q} onChange={(e) => setQ(e.target.value)} autoFocus={autoFocus}
         placeholder="Tìm trong mọi repo bạn truy cập được" />
       <button className="icon-btn" onClick={() => reload()} disabled={!list} aria-label={tr("Tải lại danh sách repo")}
-        title={tr("Tải lại danh sách repo")}><I.Retry size={15} /></button>
+        title={tr("Tải lại danh sách repo")}><I.Retry size={16} /></button>
     </div>
     <div className="gh-list">
       {/* Lỗi khi tải trang đầu: chỉ lời báo (danh sách rỗng). Lỗi khi Xem thêm: lời báo ở trên,
@@ -303,7 +303,7 @@ export function RepoModal({ git, ensureSid, say, onClose, onCloned, prism }: {
           <button className="icon-btn" onClick={onClose} aria-label={tr("Đóng")}><I.X size={18} /></button></div>
         {has ? (
           <div className="gh-cur">
-            <div><b data-notr>{git.repo}</b><span><I.Branch size={13} />{git.branch}</span></div>
+            <div><b data-notr>{git.repo}</b><span><I.Branch size={14} />{git.branch}</span></div>
             <a className="btn" href={`https://github.com/${git.repo}`} target="_blank" rel="noreferrer">
               <I.External size={14} />Mở trên GitHub
             </a>
@@ -321,7 +321,7 @@ export function RepoModal({ git, ensureSid, say, onClose, onCloned, prism }: {
               : st.configured ? <>
                 <span className="gh-note">Kết nối tài khoản GitHub để clone repo riêng tư và push code.</span>
                 <button className="btn dark" disabled={gh.waiting} onClick={connect}>
-                  <I.GitHub size={15} />{waitLabel ?? "Kết nối GitHub"}
+                  <I.GitHub size={16} />{waitLabel ?? "Kết nối GitHub"}
                 </button>
               </>
               : <span className="gh-note">Máy chủ chưa bật đăng nhập GitHub nên chỉ clone được repo công khai.</span>}

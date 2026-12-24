@@ -49,8 +49,8 @@ function Projects({ items, setItems, say, kind }: { items: Item[] | null; setIte
         const st = String(d.meta.status);
         return (
           <div key={d.id} className="sp-proj">
-            <div className="sp-proj-t"><I.Film size={16} /><b data-notr>{d.title}</b>{d.meta.target ? <span className="sp-pill">{langLabel(d.meta.target, String(d.meta.targetName ?? ""))}</span> : null}<span className="sp-muted">{ago(d.createdAt)}</span><button className="icon-btn" aria-label="Xóa" onClick={() => remove(d)}><I.Trash size={14} /></button></div>
-            {st === "failed" ? <div className="api-err in"><I.Alert size={14} /><span>{String(d.meta.error ?? "ElevenLabs không hoàn thành được dự án này.")}</span></div>
+            <div className="sp-proj-t"><I.Film size={16} /><b data-notr>{d.title}</b>{d.meta.target ? <span className="sp-pill">{langLabel(d.meta.target, String(d.meta.targetName ?? ""))}</span> : null}<span className="sp-muted">{ago(d.createdAt)}</span><button className="icon-btn" aria-label="Xóa" onClick={() => remove(d)}><I.Trash size={16} /></button></div>
+            {st === "failed" ? <div className="api-err in"><I.Alert size={16} /><span>{String(d.meta.error ?? "ElevenLabs không hoàn thành được dự án này.")}</span></div>
               : d.url ? <Player src={d.url} dl={d.url} />
               : <Progress kind={kind} it={d} now={now} />}
           </div>
@@ -113,7 +113,7 @@ function Dub({ say }: { say: (m: string) => void }) {
         <Select id="db-n" label="Số người nói" value={nsp} options={[["", "Tự động"], ...["1", "2", "3", "4", "5", "6", "8", "10"].map((x) => [x, x] as [string, string])]} onChange={setNsp} inline />
         <Toggle checked={bg} onChange={setBg} label="Giữ nhạc nền và tiếng động" />
         {clean ? <Toggle checked={wm} onChange={setWm} label="Gắn watermark" /> : <p className="sp-note">Gói {plan?.tierName} lồng tiếng có watermark (ElevenLabs bắt buộc). Gói Starter trở lên tắt được.</p>}
-        <button className="sp-fsec-h sp-adv" aria-expanded={adv} onClick={() => setAdv(!adv)}>Tùy chọn nâng cao<span className={`sec-chev ${adv ? "open" : ""}`}>{adv ? <I.M icon="Chevron" size={14} /> : <I.M icon="ChevronR" size={14} />}</span></button>
+        <button className="sp-fsec-h sp-adv" aria-expanded={adv} onClick={() => setAdv(!adv)}>Tùy chọn nâng cao<span className={`sec-chev ${adv ? "open" : ""}`}>{adv ? <I.M icon="Chevron" size={16} /> : <I.M icon="ChevronR" size={16} />}</span></button>
         {adv && (
           <>
             <div className="sp-two flat">
@@ -124,7 +124,7 @@ function Dub({ say }: { say: (m: string) => void }) {
             <Toggle checked={noClone} onChange={setNoClone} label="Không nhân bản giọng gốc" hint="Dùng giọng có sẵn thay vì giọng người nói trong video" />
           </>
         )}
-        <div className="sp-gen"><span className="sp-muted">Tính theo phút</span><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={(!file && !/^https?:\/\//.test(url.trim())) || busy} onClick={go}>{busy ? <Spin /> : <I.Globe size={14} />}Lồng tiếng</button></div>
+        <div className="sp-gen"><span className="sp-muted">Tính theo phút</span><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={(!file && !/^https?:\/\//.test(url.trim())) || busy} onClick={go}>{busy ? <Spin /> : <I.Globe size={16} />}Lồng tiếng</button></div>
         <ErrBox msg={err} />
       </div>
       <Projects items={items} setItems={setItems} say={say} kind="dub" />
@@ -172,7 +172,7 @@ function Podcast({ say }: { say: (m: string) => void }) {
         <Field label="Độ dài"><Seg small label="Độ dài" value={len} onChange={setLen} items={[{ k: "short", label: "Ngắn" }, { k: "default", label: "Vừa" }, { k: "long", label: "Dài" }]} /></Field>
         <Select id="pc-l" label="Ngôn ngữ" value={lang} options={LANGS.filter(([c]) => c)} onChange={setLang} inline />
         <Field label="Hướng nội dung" hint="Không bắt buộc" htmlFor="pc-f"><input id="pc-f" className="sp-input" value={focus} onChange={(e) => setFocus(e.target.value)} placeholder="vd. Tập trung vào lợi ích cho sinh viên" /></Field>
-        <div className="sp-gen"><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!src.trim() || !h || busy} onClick={go}>{busy ? <Spin /> : <I.Bars size={14} />}Tạo podcast</button></div>
+        <div className="sp-gen"><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!src.trim() || !h || busy} onClick={go}>{busy ? <Spin /> : <I.Bars size={16} />}Tạo podcast</button></div>
         <ErrBox msg={err} />
       </div>
       <Projects items={items} setItems={setItems} say={say} kind="podcast" />
@@ -205,7 +205,7 @@ function Book({ say }: { say: (m: string) => void }) {
         <Drop title="Thả sách hoặc tài liệu" sub="EPUB, PDF, DOCX, TXT, HTML · tối đa 40 MB" accept=".epub,.pdf,.docx,.txt,.html" file={file} onFile={(f) => setFile(f[0])} compact say={say} />
         <Field label="Người đọc"><VoiceChip v={v} onClick={() => setPick(true)} /></Field>
         <Select id="bk-q" label="Chất lượng" value={q} options={[["standard", "Chuẩn"], ["high", "Cao"], ["ultra", "Siêu cao"], ["ultra_lossless", "Không nén"]]} onChange={setQ} inline />
-        <div className="sp-gen"><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!file || !v || busy} onClick={go}>{busy ? <Spin /> : <I.Book size={14} />}Chuyển cả sách</button></div>
+        <div className="sp-gen"><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!file || !v || busy} onClick={go}>{busy ? <Spin /> : <I.Book size={16} />}Chuyển cả sách</button></div>
         <ErrBox msg={err} />
       </div>
       <Projects items={items} setItems={setItems} say={say} kind="book" />
