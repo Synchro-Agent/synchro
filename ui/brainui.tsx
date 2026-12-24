@@ -51,7 +51,7 @@ const kindName = (k: Kind): string => {
     case "about": return trc("Về bạn", "loại ghi chú");
     case "model": return trc("Bán cầu", "loại ghi chú");
     case "chat": return trc("Đoạn chat", "loại ghi chú");
-    case "code": return "Synchro Code";
+    case "code": return "Levitate";
     case "topic": return trc("Chủ đề", "loại ghi chú");
     case "entity": return trc("Tên riêng", "loại ghi chú");
     case "map": return trc("Bản đồ", "loại ghi chú");
@@ -701,7 +701,7 @@ function NoteView({ title, sub, exists, onOpen, onChanged, onLoaded }: { title: 
         </div>
       )}
       {!d && !missing && <div className="us-empty"><Spinner className="art-spin sm" /></div>}
-      {n?.kind === "rule" && !edit && <p className="bn-empty">{tr("Synchro đặt quy tắc này lên đầu lời nhắc của mọi model, ở mọi nơi bạn trò chuyện: chat, Synchro Code, Autopilot và giọng nói. Quy tắc luôn được ghim và không bị xóa, kể cả khi xóa bộ não.")}</p>}
+      {n?.kind === "rule" && !edit && <p className="bn-empty">{tr("Synchro đặt quy tắc này lên đầu lời nhắc của mọi model, ở mọi nơi bạn trò chuyện: chat, Levitate, Autopilot và giọng nói. Quy tắc luôn được ghim và không bị xóa, kể cả khi xóa bộ não.")}</p>}
       {missing && !edit && <p className="bn-empty">{tr("Ghi chú này chưa có: các ghi chú khác đang trỏ tới nó. Synchro sẽ viết trang này khi biết thêm về nó, hoặc bạn tự tạo.")}</p>}
       {edit ? (
         <div className="bn-edit">
@@ -1073,7 +1073,13 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
             <span className={busy ? "bw-pulse" : "bw-dot"} /><span className="bw-status-t">{status}</span>
           </span>
           {/* Học lỗi (gói hết hạn, hết hạn mức): nói ra thay vì để "Đã học lúc…" trông như đã cập nhật đủ. */}
-          {failed > 0 && <span className="bw-failed" data-tip={s?.learnError ? tf("Lỗi gần nhất: {learnError}", { learnError: s.learnError }) : undefined}><I.Alert size={13} /><span>{tf("Chưa học được {n} đoạn chat", { n: failed })}</span><button className="lnk" disabled={relearning} onClick={relearn}>{relearning ? trc("Đang học…", "bộ não") : trc("Học lại", "bộ não")}</button></span>}
+          {failed > 0 && <span className="bw-failed" data-tip={[
+            tf("Chưa học được {n} đoạn chat", { n: failed }),
+            s?.learnError && tf("Lỗi gần nhất: {learnError}", { learnError: s.learnError }),
+          ].filter(Boolean).join(". ")}><I.Alert size={13} />
+            <span>{tf("Chưa học được {n} đoạn chat", { n: failed })}</span>
+            <button className="lnk" disabled={relearning} onClick={relearn}>
+              {relearning ? trc("Đang học…", "bộ não") : trc("Học lại", "bộ não")}</button></span>}
           {tab === "note" && <button className={`icon-btn bw-rt ${narrow() ? (side === "right" ? "on" : "") : rightOff ? "" : "on"}`} aria-label={tr("Liên kết của ghi chú")} data-tip={narrow() ? undefined : rightOff ? tr("Hiện liên kết của ghi chú") : tr("Ẩn liên kết của ghi chú")}
             aria-pressed={narrow() ? side === "right" : !rightOff} onClick={() => narrow() ? setSide(side === "right" ? "" : "right") : setRight(!rightOff)}><I.PanelR size={16} /></button>}
           {workbar}
@@ -1153,27 +1159,34 @@ export function BrainSettings({ memory }: { memory: React.ReactNode }) {
   const wipe = () => app.confirm(tr("Xóa toàn bộ bộ não?"), tr("Synchro quên sạch mọi điều về bạn: ghi chú, liên kết, chủ đề, hoạt động, ký ức dài hạn, bộ nhớ dự án, phần tự giới thiệu và hướng dẫn (cả lịch sử), tên gọi. Chỉ giữ Quy tắc hàng đầu và những gì có lúc tạo tài khoản (họ tên, lĩnh vực). Các đoạn chat vẫn còn."), tr("Xóa"),
     () => { void api<Graph>("DELETE", "/api/brain").then((j) => { setG({ ...j, cfg: g?.cfg ?? j.cfg }); window.dispatchEvent(new Event("synchro:forget")); app.say(tr("Đã xóa bộ não")); }).catch((e) => app.say(e.message)); });
   const s = g?.stats;
+  // Đang tải: giữ sẵn đúng chỗ của hàng số liệu và đồ thị, để mục Ký ức bên dưới không bị đẩy xuống khi chúng hiện ra.
+  const wait = !g && !err;
   return (
     <div className="bn">
       <h3 style={{ marginTop: 0 }}>{tr("Bộ não")}</h3>
       <p className="d" style={{ margin: "-4px 0 12px" }}>{tr("Sau mỗi đoạn chat, Synchro tự rút ra phần tinh túy và nối nó vào bộ não chung: trang chủ đề, tên riêng, chân dung của bạn, các đoạn chat liên quan. Định kỳ nó tự gộp điều trùng, tự nối liên kết, xếp chủ đề vào bản đồ và tự cập nhật Hướng dẫn cho Synchro. Claude, ChatGPT, Gemini, Grok và DeepSeek là các bán cầu dùng chung bộ não này. Bộ não lưu trên máy chủ của bạn.")}</p>
-      {s && <div className="bn-stats">
-        <span><b>{s.notes}</b>{tr("ghi chú")}</span><span><b>{s.links}</b>{trc("liên kết", "số đếm bộ não")}</span><span><b>{s.chats}</b>{tr("đoạn chat đã học")}</span>
-        <span><b>{s.topics}</b>{trc("chủ đề", "số đếm bộ não")}</span><span><b>{s.entities}</b>{trc("tên riêng", "số đếm bộ não")}</span>
-        {s.pending > 0 && <span className="wait"><b>{s.pending}</b>{trc("đang học", "số đếm bộ não")}</span>}
+      {(s || wait) && <div className="bn-stats" aria-busy={wait}>
+        <span><b>{s?.notes ?? "–"}</b>{tr("ghi chú")}</span>
+        <span><b>{s?.links ?? "–"}</b>{trc("liên kết", "số đếm bộ não")}</span>
+        <span><b>{s?.chats ?? "–"}</b>{tr("đoạn chat đã học")}</span>
+        <span><b>{s?.topics ?? "–"}</b>{trc("chủ đề", "số đếm bộ não")}</span>
+        <span><b>{s?.entities ?? "–"}</b>{trc("tên riêng", "số đếm bộ não")}</span>
+        {s && s.pending > 0 && <span className="wait"><b>{s.pending}</b>{trc("đang học", "số đếm bộ não")}</span>}
       </div>}
       {g ? <div className="bn-mini" role="button" tabIndex={0} aria-label={tr("Mở bộ não")} onKeyDown={rowKeys(() => openBrain())}>
         <BrainGraph data={g} gs={gs} mini height={220} onOpen={(t) => openBrain(t)} onBg={() => openBrain()} />
       </div> : err ? <LoadRetry err={err} retry={() => void load()} />
-        : <div className="us-empty"><Spinner className="art-spin sm" /></div>}
+        : <div className="bn-mini bn-mini-wait"><Spinner className="art-spin sm" /></div>}
       <div className="bn-acts" style={{ margin: "12px 0 18px" }}>
         <button className="btn dark" onClick={() => openBrain()}><I.Brain size={14} />{tr("Mở bộ não")}</button>
         <a className="btn" href="/api/brain/export" download><I.Download size={13} />{tr("Tải bộ não về (.zip Markdown)")}</a>
         <button className="btn danger-t" onClick={wipe}><I.Trash size={13} />{tr("Xóa bộ não")}</button>
       </div>
-      {g && <label className="bn-auto">
+      {(g || wait) && <label className="bn-auto">
         <span><b>{tr("Tự cập nhật Hướng dẫn cho Synchro")}</b><small>{tr("Từ những gì bộ não biết về bạn (thói quen, chuyên ngành, cách bạn muốn được trả lời), Synchro tự viết lại phần hướng dẫn ở Cài đặt → Tài khoản. Bản bạn tự viết luôn được giữ ý; các bản cũ nằm trong lịch sử để quay lại.")}</small></span>
-        <button role="switch" aria-checked={g.cfg.autoIns} className={`bg-sw ${g.cfg.autoIns ? "on" : ""}`} onClick={() => setAuto(!g.cfg.autoIns)}><i /></button>
+        <button role="switch" aria-checked={!!g?.cfg.autoIns} className={`bg-sw ${g?.cfg.autoIns ? "on" : ""}`}
+          style={wait ? { visibility: "hidden" } : undefined} disabled={wait}
+          onClick={() => g && setAuto(!g.cfg.autoIns)}><i /></button>
       </label>}
       <div className="bn-mem">{memory}</div>
     </div>

@@ -180,6 +180,10 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 }
 .bw-status.busy {color:var(--text-2)
 }
+/* Thanh trên chật (thanh bên mở, máy tính bảng, điện thoại): lời báo chỉ còn icon và nút Học lại, chữ đầy đủ ở gợi ý
+   của nó. Để cả câu thì nó đè lên ô tìm và các tab. */
+@container bwtop (max-width:900px){.bw-failed>span {display:none
+}}
 .bw-dot {width:6px;height:6px;border-radius:50%;flex:none;background:color-mix(in srgb,#4f9a6a 75%,var(--text-3))
 }
 .bw-left {grid-area:left;display:flex;flex-direction:column;gap:16px;min-width:0;padding:12px 8px 24px 16px;border-right:.5px solid var(--border);overflow:auto;scrollbar-width:thin
@@ -339,6 +343,8 @@ html body .sy-settings .bn-stats b{line-height:24px;color:var(--ds-ink);font-var
 .bw-act-t {padding-top:2px;min-width:0;overflow-wrap:anywhere
 }
 .bn-mini {border-radius:var(--r-card);overflow:hidden;box-shadow:0 0 0 .5px var(--border-strong)
+}
+.bn-mini-wait {height:220px;display:grid;place-items:center
 }
 .bn-mini .bn-graph {box-shadow:none;border-radius:0
 }
