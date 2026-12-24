@@ -7,9 +7,9 @@
 import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -46,6 +46,7 @@ let web;
 let origin = "";
 let device = "";
 let proj = "";
+let ud = "";
 const waiting = new Map();
 const said = [];
 
@@ -134,7 +135,7 @@ before(async () => {
       waiting.delete(m.id);
     });
   });
-  const ud = mkdtempSync(join(tmpdir(), "synchro-e2e-ud-"));
+  ud = mkdtempSync(join(tmpdir(), "synchro-e2e-ud-"));
   writeFileSync(join(ud, "prefs.json"), JSON.stringify({ lang: "vi" }));
   mkdirSync(join(ud, "mcpcu"), { recursive: true });
   writeFileSync(join(ud, "mcpcu", "perms.json"), JSON.stringify({ asked: ["screen", "ax"] }));
@@ -163,6 +164,11 @@ after(async () => {
   await app?.close();
   server?.closeAllConnections();
   server?.close();
+  if (!proj) return;
+  // Sản phẩm dựng của dự án thử nằm trong bộ nhớ tạm của app, theo mã băm của đường dẫn (service.ts): dọn đúng nó.
+  const built = crypto.createHash("sha256").update(join(proj, "Mau.xcodeproj")).digest("hex").slice(0, 16);
+  rmSync(join(homedir(), "Library/Caches/nz.net.synchro.desktop/xcode", built), { recursive: true, force: true });
+  for (const d of [proj, ud]) if (d) rmSync(d, { recursive: true, force: true, maxRetries: 5 });
 });
 
 for (const [name, chat] of CHATS) {
