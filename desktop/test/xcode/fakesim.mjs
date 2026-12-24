@@ -57,9 +57,10 @@ const JPG = fs.readFileSync(path.join(dir, "screen"));
 const run = (m) => {
   const ok = (r = {}) => m.id && json({ id: m.id, ...r });
   switch (m.op) {
-    case "view": on = m.on; key = true; return ok();
+    // Như bản thật: người xem mới không bao giờ báo nhận những khung gửi trước đó.
+    case "view": on = m.on; key = true; acked = seq; return ok();
     case "ack": acked = m.seq; return;
-    case "key_frame": key = true; return frame();
+    case "key_frame": key = true; acked = seq; return frame();
     case "shot": { const b = Buffer.alloc(4); b.writeUInt32BE(m.id); return say(3, Buffer.concat([b, JPG])); }
     case "tree":
       if (fs.existsSync(path.join(dir, "sim-lag"))) return void setTimeout(() => ok({ app: "Mẫu", pid: 1, list: TREE,
