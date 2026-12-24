@@ -107,9 +107,9 @@ const click = async (expr, what = expr) => {
   await sleep(350);
 };
 const esc = async () => { await t.key("Escape", "Escape", 27); await sleep(250); };
-// Khung Trình duyệt giữ nút đóng trong thanh địa chỉ của nó: đóng bằng nút của nó trên đầu khung.
+// Nút đóng nằm trên đầu khung; khung Trình duyệt giữ nút đóng trong thanh địa chỉ của nó nên đóng bằng nút bật tắt.
 const closePane = async () => {
-  await ev(`(${q('.cs-pane-tools [data-testid="toggle-aux-sidebar"]')} ?? ${tid("cs-pane-browser")}).click()`);
+  await ev(`(${tid("cs-pane-close")} ?? ${tid("cs-pane-browser")}).click()`);
   await until(`!${tid("cs-pane")}`, 45000, "đóng khung");
   await sleep(300);
 };
@@ -232,11 +232,18 @@ async function states(snap, { narrow, desk }) {
   await closePane();
   for (const [n, k, ok] of [["khung Terminal", "toggle-aux-sidebar", "bottom-terminal-panel"],
     ["khung Tệp", "cs-pane-files", "cs-files"], ["khung Trình duyệt", "cs-pane-browser", "sidecar-iframe-slot"]]) {
-    await click(tid(k), n); await until(`!!${tid(ok)}`, 45000, n);
+    // Điện thoại: Terminal và Tệp mở từ bảng Tổng quan, đầu khung nhường chỗ cho tên phiên.
+    if (narrow && k !== "cs-pane-browser") {
+      if (!(await ev(`!!${tid("overview-panel")}`))) await click(tid("toggle-overview-panel"), "tổng quan");
+      await until(`!!${tid("overview-panel-row-files")}`, 45000, "hàng Tệp ở Tổng quan");
+      await click(tid(k === "cs-pane-files" ? "overview-panel-row-files" : "overview-panel-row-terminal"), n);
+    } else await click(tid(k), n);
+    await until(`!!${tid(ok)}`, 45000, n);
     if (k === "cs-pane-browser") await until(`!!${q(".bp-nt-in")}`, 45000, "thẻ mới của trình duyệt");
     await sleep(3000); await snap(n);
     if (narrow) await closePane();
   }
+  if (narrow && await ev(`!!${tid("overview-panel")}`)) await click(tid("toggle-overview-panel"), "đóng tổng quan");
   if (!narrow) await closePane();
 
   // Bôi chọn trong khối mã: nút nổi, rồi ô viết lại.

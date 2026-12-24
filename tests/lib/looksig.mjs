@@ -58,8 +58,6 @@ export const CAPTURE = `(async () => {
   const shown = (el) => el.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true })
     && el.getClientRects().length > 0;
   const walk = (el) => {
-    // Dock của Prism: bên trong là mã nguyên văn của nó, nhưng phông thì trang chủ cấp qua phần tử chủ.
-    if (el.dataset?.testid === "ag-prism-dock-host") { put("phông Dock của Prism", font(el)); return; }
     if (prism(el) || !shown(el)) { if (prism(el) || getComputedStyle(el).display === "none") return; }
     if (el instanceof SVGSVGElement) { 
       // ph, mph, k-ic chỉ nói icon vẽ bằng bộ nào, không phải một chỗ khác trên màn hình.

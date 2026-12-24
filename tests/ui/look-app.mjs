@@ -6,6 +6,7 @@
 //   không trống, tên phiên trên điện thoại còn đọc được, trang chỉ tải trước phông nó dùng.
 // Chạy tay: BASE=http://localhost:3200 node tests/ui/look-app.mjs   SHOTS=<thư mục>: giữ ảnh.
 import { openChrome, sleep } from "../lib/cdp.mjs";
+import { deskFake } from "../lib/deskfake.mjs";
 import { adminClient, tempUser } from "../lib/tempuser.mjs";
 import { PRISM_READY } from "../prism-ref/states.mjs";
 
@@ -65,6 +66,7 @@ async function settings() {
     await P("Page.navigate", { url: B + "/" });
     await need(`!!document.querySelector("textarea") && !!document.querySelector(".sidebar .user")`, "app"); await sleep(1000);
     await click(`document.querySelector(".sidebar .user")`, "tên người dùng");
+    await need(`!!${byText(".menu-item", "Cài đặt")}`, "menu người dùng");
     await click(byText(".menu-item", "Cài đặt"), "Cài đặt");
     await need(`document.querySelectorAll(".modal.settings .s-item").length > 0`, "Cài đặt");
     await click(`[...document.querySelectorAll(".modal.settings .s-item")]
@@ -118,7 +120,7 @@ async function autopilot() {
 }
 
 const MD = "# Tiêu đề một\n\n## Tiêu đề hai\n\n### Tiêu đề ba\n\nĐoạn văn thứ nhất.\n\nĐoạn văn thứ hai.\n\n- mục một\n- mục hai\n  - mục con"
-  + "\n\n1. bước một\n2. bước hai\n\n- [x] việc đã xong\n- [ ] việc chưa xong";
+  + "\n\n1. bước một\n2. bước hai\n\n- [x] việc đã xong\n- [ ] việc chưa xong\n\n> Câu trích dẫn.";
 const SID = 1_700_000_002_000;
 const node = (id, parent, more) => ({ id, parent, user: "Sửa hàm cộng", atts: [], ai: "", done: true, mode: "auto", time: SID, ...more });
 const TALK = { ws: true, sel: {}, view: "verbose", ctx: [], nodes: [
@@ -153,12 +155,16 @@ async function levitate() {
         para: Math.round(p[1].getBoundingClientRect().top - p[0].getBoundingClientRect().bottom),
         ul: cs(q("ul")).listStyleType, ol: cs(q("ol")).listStyleType, task: cs(q(".contains-task-list")).listStyleType,
         pad: [Math.round(Math.min(...inner.map((b) => b.left)) - chip.left), Math.round(chip.right - Math.max(...inner.map((b) => b.right)))],
+        quote: (() => { const b = q("blockquote").getBoundingClientRect(), g = document.createRange();
+          g.selectNodeContents(q("blockquote")); const x = g.getClientRects(), top = Math.min(...[...x].map((k) => k.top));
+          return Math.round((b.bottom - Math.max(...[...x].map((k) => k.bottom))) - (top - b.top)); })(),
         crumb: Math.round(crumb.getBoundingClientRect().width), over: document.documentElement.scrollWidth - innerWidth }; })()`);
     ok(r.sizes[0] > r.sizes[1] && r.sizes[1] > r.sizes[2] && r.sizes[2] > r.sizes[3], `${w}px: tiêu đề lớn dần theo cấp`, r);
     ok(Number(r.weight) <= 500, `${w}px: tiêu đề không quá đậm`, r.weight);
     ok(r.para >= 8, `${w}px: hai đoạn văn cách nhau`, r.para);
     ok(r.ul === "disc" && r.ol === "decimal" && r.task === "none", `${w}px: danh sách có dấu và số, danh sách việc thì không`, r);
     ok(r.pad[0] >= 6 && r.pad[1] >= 6, `${w}px: thẻ tệp có lề hai bên`, r.pad);
+    ok(Math.abs(r.quote) <= 3, `${w}px: trích dẫn có khoảng trên và dưới bằng nhau`, r.quote);
     ok(r.over <= 0, `${w}px: không cuộn ngang`, r.over);
     if (w < 700) ok(r.crumb >= 110, `${w}px: tên phiên còn đọc được`, r.crumb);
     const plan = await ev(`(() => { const row = [...document.querySelectorAll('[data-testid="step-plan-item"]')][1];
@@ -180,6 +186,32 @@ async function levitate() {
     const seen = [...b.children].filter((e) => e.getBoundingClientRect().width > 4 && e.checkVisibility()
       && getComputedStyle(e).opacity !== "0"); return seen.map((e) => e.tagName + "." + (e.getAttribute("class") ?? "")); })()`);
   ok(pill.length >= 2, "1024px mở khung bên: nút model có tên hoặc biểu tượng, không chỉ mũi tên", pill);
+  await t.key("P", "KeyP", 80, 1 | 8);
+  await need("!!window.__agPrismDock?.getState().open", "Prism Dock mở"); await sleep(1200);
+  await t.shot("code-1024-dock");
+  const dock = await ev(`getComputedStyle(document.querySelector('[data-testid="ag-prism-dock-host"]')).fontFamily`);
+  ok(/^"?Google Sans Flex/.test(dock), "Dock của Prism dùng phông của trang", dock);
+  await t.key("P", "KeyP", 80, 1 | 8);
+
+  // App máy tính (cầu nối giả): thông báo sau khi chọn thư mục đứng dưới thanh thư mục và đầu khung.
+  await P("Page.addScriptToEvaluateOnNewDocument", { source: deskFake({ turn: true, approvals: true }) });
+  for (const w of [1024, 390]) {
+    await t.size(w, 844, w < 700);
+    await P("Page.navigate", { url: "about:blank" });
+    await P("Page.navigate", { url: B + "/code" });
+    await need(`!!document.querySelector(".cdk-bar .cdk-pick")`, "thanh thư mục", 90000);
+    await need(PRISM_READY, "Prism gắn vào /code", 120000); await sleep(2000);
+    const cut = await ev(`(() => { const e = document.querySelector(".cdk-pick .cdk-t") ?? document.querySelector(".cdk-pick");
+      return e.scrollWidth - e.clientWidth; })()`);
+    ok(cut <= 1, `${w}px: nút Mở thư mục không bị cắt chữ`, cut);
+    await ev(`window.__deskPick = { id: "f1", name: "ung-dung", path: "/Users/demo/ung-dung", mode: "rw" }; 1`);
+    await click(`document.querySelector(".cdk-pick")`, "Mở thư mục");
+    await need(`!!document.querySelector(".cs-toast")`, "thông báo đã mở thư mục", 20000); await sleep(400);
+    await t.shot(`desk-toast-${w}`);
+    const gap = await ev(`(() => { const s = document.querySelector(".cs-toast"), top = s.getBoundingClientRect().top;
+      return [".cdk-bar", ".cs-head"].map((x) => Math.round(top - document.querySelector(x).getBoundingClientRect().bottom)); })()`);
+    ok(gap.every((x) => x >= 0), `${w}px: thông báo không đè thanh thư mục và đầu khung`, gap);
+  }
 }
 
 try {

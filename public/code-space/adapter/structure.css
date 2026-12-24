@@ -25,9 +25,9 @@ html:has(.cs-root) :where(.md-table-scroll,[data-native-scrollbar]){scrollbar-wi
 html:has(.cs-root) :where(h1,h2){font-variation-settings:"ROND" 20,"slnt" 0,"wdth" 100}
 html:has(.cs-root) :where(h3,h4,h5,h6){font-variation-settings:"ROND" 20,"slnt" 0,"wdth" 94}
 html:has(.cs-root) :where(code,pre,kbd,samp){font-variation-settings:normal}
-/* Dock của Prism (shadow DOM) tự đặt chồng phông của máy ở :host; phần tử chủ nằm ngoài shadow nên luật ở đây thắng. Cho
-   Dock theo đúng phông của cả trang, thay vì để nó vô tình thừa hưởng từ phần xóa kiểu ở type.css. */
-[data-testid="ag-prism-dock-host"]{font-family:var(--font-sans)}
+/* Dock của Prism (shadow DOM) đặt --font-sans ở :host là phông của Windows và phông tiếng Trung: trên máy Mac chữ có dấu
+   rơi về phông tiếng Trung, dấu lệch. Luật ngoài shadow thắng :host: cho biến này lấy lại phông của cả trang. */
+[data-testid="ag-prism-dock-host"]{--font-sans:inherit}
 /* Nét của icon (bộ riêng ở ui/levitateicons.ts): CSS của trang chat không được vẽ dày hay mảnh thêm. */
 :where(html:has(.cs-root)) :where(svg.ph){stroke-width:2}
 :where(html:has(.cs-root)) :where(svg.mph path){stroke-width:.19}
@@ -207,7 +207,7 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
 :where(.cs-md) :where(li)>:where(ul,ol){margin:4px 0 0}
 :where(.cs-md) :where(li)::marker{color:var(--muted-foreground)}
 :where(.cs-md)>:where(:first-child){margin-top:0}
-:where(.cs-md)>:where(:last-child){margin-bottom:0}
+:where(.cs-md,.cs-md blockquote,.cs-md li)>:where(:last-child){margin-bottom:0}
 .cs-tool{border-radius:10px;font-size:13px}
 /* Dòng công cụ theo số đo của chủ nhà gốc: cao 26px, bo 6px, nền và viền mờ, chữ 12px. */
 .cs-tool-h{display:flex;align-items:center;gap:8px;min-height:26px;padding-right:10px;border-radius:6px;min-width:0;
@@ -464,6 +464,8 @@ html:is([data-ag-cs-theme="light"],[data-theme="light"]:not([data-ag-cs-theme]))
 @media (max-width:1100px){
   .cs-toast{right:auto;bottom:auto;left:50%;top:64px;translate:-50% 0;width:max-content}
 }
+/* App máy tính có thêm thanh thư mục trên đầu khung: thông báo đứng dưới cả hai thanh. */
+@media (max-width:1100px){ .cs-root:has(>.cdk-bar) .cs-toast{top:136px} }
 /* Prism Dock (420px bên phải, lớp 9992) đang mở: thông báo đứng cạnh Dock; màn hẹp Dock phủ kín thì nằm trên Dock. */
 html[data-ag-dock-open="1"] .cs-toast{z-index:9993}
 @media (min-width:1101px){ html[data-ag-dock-open="1"] .cs-toast{right:438px} }
@@ -499,6 +501,10 @@ html[data-ag-dock-open="1"] .cs-toast{z-index:9993}
   .cs-head,.cs-head-lead{gap:2px}
   .cs-tools{gap:0}
   .cs-tools .cs-icon{width:28px}
+  /* Terminal và Tệp mở từ bảng Tổng quan: bớt hai nút, tên phiên dài thêm chừng ba chữ. Khung nào đang mở thì nút
+     Tổng quan không còn, hai nút này hiện lại để chuyển khung. */
+  .cs-tools:not(:has([data-testid="cs-pane-close"],[data-testid="cs-pane-browser"][aria-pressed="true"]))
+    :is([data-testid="toggle-aux-sidebar"],[data-testid="cs-pane-files"]){display:none}
 }
 @media (prefers-reduced-motion:reduce){.cs-split .cs-side{transition:none}}
 /* Màn che lúc mở trang (useCover trong space.tsx): đúng nền trang, không nhận chuột, mờ đi khi Prism đã trang trí
