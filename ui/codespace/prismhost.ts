@@ -7,7 +7,8 @@
 //   - "ev": nạp <script src> của biểu thức daemon gửi (theo đúng thứ tự nhận), script gọi __synPrismRet để trả giá trị;
 //   - "bind": định nghĩa window.<tên>(chuỗi) như Runtime.addBinding (hàm gốc dạng native, chỉ nhận đúng một chuỗi),
 //     mỗi lần gọi gửi lên máy chủ theo thứ tự;
-//   - "host": việc của chủ nhà mà menu tệp của Prism xin (hiện tệp trong cây thư mục, tải tệp về);
+//   - "host": việc của chủ nhà mà menu tệp của Prism xin (hiện tệp trong cây thư mục, tải tệp về), và báo lần gọi của
+//     Prism mà bản web không làm được (chủ nhà nói lý do bằng thông báo của mình, không chạm vào mặt Prism vẽ);
 //   - báo phiên Levitate đang mở trong tab (như daemon trên PC biết workspace của từng cửa sổ);
 //   - "masters": tạo URL blob: cho ảnh master của ảnh nền từ bản vendored cùng origin (trang web không tới được cổng
 //     loopback của máy chủ studio ảnh nền; đường truyền thay URL đó bằng URL blob: này);
@@ -15,6 +16,7 @@
 // Không có mã nào của Prism ở đây: mọi thứ Prism vẽ đều đến từ biểu thức daemon dựng bằng builder upstream.
 
 import { claimPrismUsageCache } from "../../shared/prismusage";
+import { watch } from "../domwatch";
 import { ls, userScope } from "../userscope";
 import { installHostLocale } from "./hostlocale";
 import { installHostPage } from "./hostpage";
@@ -99,6 +101,40 @@ export function masterImages(dock: ParentNode) {
   }
 }
 
+/** Theo dõi Prism Dock (nằm trong shadow root của nó) để đổi src của ảnh xem trước ngay khi Dock đặt. */
+function watchMasterImages() {
+  let dock: ShadowRoot | null = null, inDock: MutationObserver | null = null;
+  const scan = () => {
+    const sr = document.querySelector('[data-testid="ag-prism-dock-host"]')?.shadowRoot ?? null;
+    if (sr === dock) return;
+    inDock?.disconnect();
+    dock = sr; inDock = null;
+    if (!sr) return;
+    inDock = new MutationObserver(() => masterImages(sr));
+    inDock.observe(sr, { subtree: true, childList: true, attributes: true, attributeFilter: ["src"] });
+    masterImages(sr);
+  };
+  watch(scan, { types: ["childList"] });
+  scan();
+}
+
+/**
+ * Prism Dock đang mở chặn mọi lần bấm ngoài nó (document, pha capture) để đóng Dock, kể cả lần bấm do mã Prism
+ * gọi: tải tệp Xuất cấu hình bằng <a download>, và nút "Giao diện gốc" bấm settings-button. Nghe ở window, trước đó:
+ * liên kết tải về vẫn chạy (việc mặc định của trình duyệt) mà Dock không coi là bấm ngoài; settings-button thì mở cài
+ * đặt thay cho lần bấm bị chặn. Lần bấm của người dùng (isTrusted) không bị đụng tới.
+ */
+export function letScriptClicks(openSettings: () => void) {
+  const on = (e: MouseEvent) => {
+    const el = e.target;
+    if (e.isTrusted || !(el instanceof Element)) return;
+    if (el instanceof HTMLAnchorElement && el.download) e.stopPropagation();
+    else if (el.closest('[data-testid="settings-button"]')) openSettings();
+  };
+  window.addEventListener("click", on, true);
+  return () => window.removeEventListener("click", on, true);
+}
+
 let started = false;
 /** Phiên đang mở trong tab; undefined: trang chưa báo. */
 let session: number | null | undefined;
@@ -133,8 +169,10 @@ async function migrateLegacy(tab: string, doc: string) {
   ls.remove(LEGACY);
 }
 
-/** Việc của chủ nhà mà menu tệp của Prism xin: đưa tệp ra trước trong cây thư mục, hoặc tải tệp về máy người dùng. */
-export type HostAsk = { op: "reveal"; path: string } | { op: "download"; path: string; url: string };
+/** Việc của chủ nhà mà menu tệp của Prism xin: đưa tệp ra trước trong cây thư mục, hoặc tải tệp về máy người dùng;
+ *  "na": Prism vừa gọi một việc không áp dụng trên web (ảnh nền từ ổ đĩa, chế độ Trò chuyện của thanh bên). */
+export type HostAsk = { op: "reveal"; path: string } | { op: "download"; path: string; url: string }
+  | { op: "na"; what: "wallpaper" | "chat" };
 
 /** Bật đường truyền cho tab /code này (gọi một lần; gọi lại không làm gì). onRefused: máy chủ từ chối mở. */
 export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a: HostAsk) => void) {
@@ -144,6 +182,7 @@ export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a:
   // đệm mức dùng của Prism cho tài khoản này ở đây (trước khi daemon gửi biểu thức nào).
   installHostLocale(window);
   installHostPage(window);
+  watchMasterImages();
   if (userScope() !== "anon") {
     claimPrismUsageCache(userScope(), localStorage, typeof indexedDB === "undefined" ? undefined : indexedDB);
   }

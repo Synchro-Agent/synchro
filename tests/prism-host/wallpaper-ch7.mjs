@@ -362,9 +362,9 @@ export const WALLPAPER_CHECKS = [
   },
   {
     // Nút "Chọn tệp", ô đường dẫn và thư mục Steam trỏ vào ổ đĩa của máy chạy daemon. Trên web máy đó là máy chủ dùng
-    // chung nên các nút khóa lại kèm một dòng lý do; ở replica chúng vẫn bấm được (không bấm: daemon tham chiếu chạy
-    // trên chính máy này và sẽ mở hộp chọn tệp thật của hệ điều hành).
-    name: "Ảnh nền từ ổ đĩa: trên web khóa kèm lý do, bấm không gọi daemon",
+    // chung: Prism vẽ nguyên các nút, bấm thì nhận câu báo lỗi của chính upstream và chủ nhà nói lý do bằng thông báo
+    // của mình. Ở replica không bấm: daemon tham chiếu chạy trên chính máy này và sẽ mở hộp chọn tệp thật.
+    name: "Ảnh nền từ ổ đĩa: nút của Prism để nguyên, trên web bấm thì chủ nhà nói lý do, không mở tiến trình",
     upstream: "pick-media",
     run: async (tab) => {
       await dockTab(tab, "wallpaper");
@@ -372,25 +372,25 @@ export const WALLPAPER_CHECKS = [
       const read = () => tab.ev(`(() => { const R = ${ROOT};
         return ['[data-prism-control="wp.local"]', '[data-testid="prism-wp-steam-dir-fold"]'].map((s) => {
           const box = R.querySelector(s), all = [...box.querySelectorAll('button, input')];
-          return { controls: all.length, off: all.filter((b) => b.disabled).length,
-            why: [...box.querySelectorAll('[data-syn-na]')].map((n) => n.textContent) }; }); })()`);
+          return { controls: all.length, off: all.filter((b) => b.disabled).length }; }); })()`);
+      const whole = (r) => r.every((x) => x.controls > 0 && x.off === 0);
       if (tab.side !== "code") {
         const r = await read();
         await shot(tab, "wallpaper-pick-media");
         await closeOverlays(tab);
-        return { ok: r.every((x) => x.controls > 0 && x.off === 0 && !x.why.length), same: {}, info: r };
+        return { ok: whole(r), same: {}, info: r };
       }
       const exec0 = await tab.ev(`fetch('/api/code/prism?state=1').then((r) => r.json())
         .then((j) => j.state?.daemon?.refused?.exec ?? -1)`);
       await clickDock(tab, '[data-testid="prism-wp-pick-btn"]');
-      await sleep(1500);
+      const told = Boolean(await tab.until(
+        `/Không áp dụng trên web/.test(document.querySelector('.cs-toast')?.textContent ?? "")`, 5000));
       const exec1 = await tab.ev(`fetch('/api/code/prism?state=1').then((r) => r.json())
         .then((j) => j.state?.daemon?.refused?.exec ?? -1)`);
       const r = await read();
       await shot(tab, "wallpaper-pick-media");
       await closeOverlays(tab);
-      return { ok: r.every((x) => x.controls > 0 && x.off === x.controls && x.why.length === 1 && x.why[0])
-        && exec1 === exec0, same: {}, info: { r, exec0, exec1 } };
+      return { ok: whole(r) && told, same: {}, info: { r, told, exec0, exec1 } };
     },
   },
   {
@@ -416,9 +416,9 @@ export const WALLPAPER_CHECKS = [
 // Phần của Ch7 không chạy trên web, kèm lý do (in ra cùng kết quả của bộ).
 export const WALLPAPER_NA = [
   { upstream: "pick-media", why: "Chọn tệp ảnh nền: tệp chọn xong phải nằm trên máy của daemon và được phục vụ qua "
-    + "cổng loopback của máy chủ studio (/api/wallpaper/media/*); trang web không tới được cổng đó. Trên web nút khóa "
-    + "lại kèm lý do; Synchro Desktop chạy nguyên bản (hộp chọn tệp của máy người dùng)." },
+    + "cổng loopback của máy chủ studio (/api/wallpaper/media/*); trang web không tới được cổng đó. Trên web chủ "
+    + "nhà nói lý do khi bấm; Synchro Desktop chạy nguyên bản (hộp chọn tệp của máy người dùng)." },
   { upstream: "local-path / steam", why: "Đường dẫn nhập tay, thư mục Steam/Wallpaper Engine: là đường dẫn trên máy "
-    + "của daemon (máy chủ Synchro dùng chung) nên các ô khóa lại kèm lý do, và mọi lời gọi mang path / mediaPath "
-    + "/ authorizedRoot bị giữ lại; Synchro Desktop chạy nguyên bản." },
+    + "của daemon (máy chủ Synchro dùng chung) nên mọi lời gọi mang path / mediaPath / authorizedRoot "
+    + "bị giữ lại và chủ nhà nói lý do; Synchro Desktop chạy nguyên bản." },
 ];

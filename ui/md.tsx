@@ -183,7 +183,7 @@ function Code({ lang, code, say, dev, idx, closed = true }: { lang: string; code
         <div className="cb-card border rounded-xl bg-muted">
           {head}
           {rows ? <div className="ag-code-body cb-diff">{diffRows}</div>
-            : <div className="ag-code-body"><code className={cls}>{lines}</code></div>}
+            : <div className={["ag-code-body", cls].filter(Boolean).join(" ")}>{lines}</div>}
           {notes}
           {dev && <Widgets lang={lang} code={code} />}
         </div>
