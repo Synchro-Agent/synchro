@@ -174,7 +174,8 @@ test("chạy trên máy giả lập: bật, cài, mở; nhật ký của app; d�
     const now = () => r.x.job(job.project)!;
     await until(() => now().state === "running" && r.x.log(job.project).includes("Số đếm: 1"), "app chạy");
     const sim = r.f.calls().filter((c) => c.startsWith("simctl") && !c.includes("list")).map((c) => c.split(" ")[1]);
-    assert.deepEqual(sim, ["bootstatus", "install", "launch"]);
+    // Bật ngay lúc bắt đầu dựng, rồi hỏi lại trước khi cài: người dùng có thể đã tắt máy trong lúc dựng.
+    assert.deepEqual(sim, ["bootstatus", "bootstatus", "install", "launch"]);
     assert.ok(r.f.calls().some((c) => c.endsWith("31C01942-5E44-4B9E-BB6D-40DFBF4BDA96 vn.mau.app")));
     assert.deepEqual(r.freed, [], "chạy app không động tới trình điều khiển đang xem máy");
     const again = await r.x.start(CHAT, "build", {}, "model");

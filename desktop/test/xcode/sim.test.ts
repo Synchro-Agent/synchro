@@ -250,7 +250,14 @@ test("công cụ sim_*: ảnh đúng cỡ điểm, chạm xong có ảnh mới, 
     await assert.rejects(r.s.openUrl(await r.phone(), "file:///etc/passwd"), /không hợp lệ/);
     await assert.rejects(r.s.openUrl(await r.phone(), "hong://x"), /Không mở được liên kết/);
 
-    assert.ok((await r.call("sim_boot", { device: ID, off: true })).ok);
+    // Máy người dùng bật từ trước: tắt thì phải hỏi, không cho thì máy vẫn bật.
+    const off = r.call("sim_boot", { device: ID, off: true });
+    assert.ok(await answer(r.t, "deny"));
+    assert.ok(!(await off).ok);
+    assert.ok(!r.f.calls().some((c) => c.includes("shutdown")));
+    const yes = r.call("sim_boot", { device: ID, off: true });
+    assert.ok(await answer(r.t, "once"));
+    assert.ok((await yes).ok);
     assert.match(text(await r.call("sim_screenshot")), /Chưa có máy giả lập nào đang bật|Đang có|nêu rõ/);
   } finally {
     await r.close();

@@ -29,6 +29,9 @@ const COMMON = {
   wait_ms: { type: "number", description: "Chờ tối đa bao lâu (mặc định và tối đa 600000)" },
 };
 
+/** Mã máy giả lập; mã của máy thật và máy Mac có dạng khác. */
+const SIM_ID = /^[\dA-F]{8}(?:-[\dA-F]{4}){3}-[\dA-F]{12}$/i;
+
 export function xcodeTools(x: Xcode, folders: (chat: string) => boolean, show: Show): LocalTool[] {
   const chatOf = (ctx: ToolCtx) => {
     if (!ctx.env.conv) throw new Error("Lượt này không gắn đoạn chat nào nên không có thư mục dự án.");
@@ -53,6 +56,10 @@ export function xcodeTools(x: Xcode, folders: (chat: string) => boolean, show: S
   const go = (a: Action) => async (i: Record<string, unknown>, ctx: ToolCtx): Promise<ToolResult> => {
     const chat = chatOf(ctx);
     const wait = Math.max(1000, Math.min(Number(i.wait_ms) || 600_000, 600_000));
+    // Xcode đọc dự án lần đầu có khi mất cả phút: đã biết máy nào thì cho người dùng thấy máy ngay.
+    ctx.progress("Đang đọc dự án…");
+    const named = str(i.destination);
+    if (named && SIM_ID.test(named)) show.step(chat, ctx.env.turn, named.toUpperCase());
     const { job, done } = await x.start(chat, a, { ...askOf(i), project: agreed.get(ctx) }, "model",
       ctx.signal);
     ctx.progress(`${TITLE[a]} ${job.scheme} · ${job.dest.name}`);
