@@ -7,7 +7,7 @@ import type { Job, JobState } from "../../../src/xcode/service";
 import type { SimView } from "../../../src/xcode/simpanel";
 import type { Mode } from "../../../src/xcode/stream";
 import { h, icon, invoke, mount, said, t } from "../../approval/local";
-import { btn, option, tool } from "./kit";
+import { btn, option, tool, twin } from "./kit";
 import { type Mark, spot, strokes } from "./marks";
 import { PLAIN } from "./phone";
 import { Screen } from "./screen";
@@ -500,17 +500,18 @@ export function devicePane(d: DeviceDeps): DevicePane {
     const s = h("select", { class: "dv-pick", "aria-label": t("Máy"),
       disabled: !!busy || !!v?.rec, onchange: () => void pick(s.value) });
     const group = (label: string, kids: Node[]) => { if (kids.length) s.append(h("optgroup", { label }, ...kids)); };
-    const item = (q: SimView["list"][number]) => option(q.udid, `${q.name} · iOS ${q.os}`);
+    const item = (q: SimView["list"][number]) => option(q.udid, `${q.name} · iOS ${q.os}${twin(v!.list, q)}`);
     const off = v!.list.filter((q) => !q.booted);
     group(t("Đang bật"), v!.list.filter((q) => q.booted).map(item));
     group("iPhone", off.filter((q) => q.name.startsWith("iPhone")).map(item));
     group("iPad", off.filter((q) => q.name.startsWith("iPad")).map(item));
     group(t("Khác"), off.filter((q) => !/^iP(?:hone|ad)/.test(q.name))
-      .map((q) => option(q.udid, `${q.name} · ${q.os}`)));
+      .map((q) => option(q.udid, `${q.name} · ${q.os}${twin(v!.list, q)}`)));
     group(t("Máy thật"), v!.phones.map((p) => option(p.udid, `${p.name} · ${p.model}`)));
     s.value = v!.udid ?? "";
     // Tên hiện trên nút ngắn hơn trong danh sách: chỉ tên máy.
-    const name = sim()?.name ?? phone()?.name ?? t("Chọn máy");
+    const now = sim();
+    const name = now ? now.name + twin(v!.list, now) : phone()?.name ?? t("Chọn máy");
     s.title = name;
     return h("label", { class: "dv-picker" }, icon(/^iPad/.test(name) ? "Tablet" : "Phone", 16),
       h("span", { class: "ell" }, name), icon("Chevron", 11), s);

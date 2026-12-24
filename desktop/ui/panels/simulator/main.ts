@@ -8,7 +8,7 @@ import type { XcodeBridge } from "../../../src/mcpcu/mcp/xcodebridge";
 import type { Problem } from "../../../src/xcode/xcresult";
 import { applyTheme, h, icon, invoke, mount, on, said, t } from "../../approval/local";
 import { devicePane, type Gate } from "./device";
-import { btn, option, tool } from "./kit";
+import { btn, option, tool, twin } from "./kit";
 
 const root = document.getElementById("root")!;
 const tabs = h("div", { class: "xc-tabs", role: "tablist" });
@@ -177,7 +177,7 @@ function dests(list: Dest[]): Node[] {
   }
   const rank = (g: string) => [t("Đang bật"), t("Máy thật"), "Mac", "iPhone", "iPad"].indexOf(g);
   return [...by].sort((a, b) => ((rank(a[0]) + 9) % 9) - ((rank(b[0]) + 9) % 9))
-    .map(([g, l]) => h("optgroup", { label: g }, ...l.map((d) => option(d.id, destName(d)))));
+    .map(([g, l]) => h("optgroup", { label: g }, ...l.map((d) => option(d.id, destName(d) + twin(list, d)))));
 }
 function drawBar() {
   if (!v || v.env.state !== "ok" || !v.projects.length) return mount(bar);
@@ -355,7 +355,9 @@ function draw() {
 
 /** Việc phải xong trước khi có gì để xem; khung nói ngay trên mặt chiếc máy. */
 function gate(): Gate | null {
-  if (!v && loading) return { soft: true, title: t("Đang tìm máy…") };
+  // Vừa đổi thư mục: "chưa có dự án" là chuyện của thư mục trước, đang đọc lại thì chưa kết luận.
+  if (loading && (!v || (v.env.state === "ok" && !v.projects.length)))
+    return { soft: true, title: t("Đang tìm máy…") };
   if (!v) {
     return error ? { soft: true, icon: "Alert", title: error, error: true,
       acts: [btn(t("Thử lại"), "", () => void load(true))] }
