@@ -13,6 +13,8 @@ build_one() {
   clang -O2 -fobjc-arc -fmodules -fmodules-cache-path=build/modules -Wall -Wextra -Werror -target "$t" \
     -framework AppKit -framework CoreMedia -framework CoreVideo -framework ImageIO -framework IOSurface \
     -framework VideoToolbox Sources/*.m -o "build/$a/synchro-sim"
+  # Trình liên kết chỉ tự ký bản arm64. Bản x64 chưa ký thì bước ký cả app dừng giữa chừng.
+  codesign --force --sign - "build/$a/synchro-sim" 2>/dev/null
 }
 case "$ARCH" in
   arm64|x64) build_one "$ARCH"; cp "build/$ARCH/synchro-sim" build/synchro-sim ;;
