@@ -74,7 +74,7 @@ fi
 for a in $ARCHS; do
   ARCH="$a" native/sim/build.sh
 done
-native/sim/build.sh
+env -u ARCH native/sim/build.sh
 
 node scripts/bundle.mjs --prod
 

@@ -29,6 +29,7 @@ mac:
   gatekeeperAssess: false
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
+  sign: scripts/sign.cjs
   notarize: false
   # Kiến trúc do build-dmg.sh chọn (--arm64 / --x64); mặc định cả hai.
   target:
