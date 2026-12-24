@@ -9,8 +9,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AStep, OnAnswer, TView } from "../agentui";
 import { workLog } from "../codeconst";
 import {
-  answerAsk, codePrefsNow, getServerSession, mergeSession, pushSession, sessionBase, setSessionBase, useCodePrefs,
-  type SessionState,
+  answerAsk, codePrefsNow, getServerSession, mergeSession, pushSession, pushWaiting, sessionBase, setSessionBase,
+  useCodePrefs, type SessionState,
 } from "../codesync";
 import { isStyle, type CodeStyle } from "../../shared/codestyle";
 import type { PermMode } from "../../shared/types/code";
@@ -98,6 +98,8 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
   const agentOn = useRef(false);
   const rawRef = useRef<Record<string, unknown> | null>(null);
   const skipPush = useRef(false), pushed = useRef("");
+  // Mục của phiên người dùng đã chọn ở trang này từ lúc mở phiên: bản máy chủ tới sau không được đổi lại.
+  const picked = useRef(new Set<"perm" | "style" | "view">());
   const busyRef = useRef(false); busyRef.current = busy;
   const strictRef = useRef(false);
   const joinTried = useRef(false);
@@ -135,6 +137,14 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
     setStyle(isStyle(s?.style) ? s.style : null);
     setView(s?.view === "normal" || s?.view === "thinking" || s?.view === "verbose" ? s.view : null);
     setSuggest(typeof s?.suggest === "string" ? s.suggest : "");
+  };
+
+  // Bản máy chủ của phiên đang mở (bản lưu trên máy luôn theo kịp trạng thái trang: ghi ngay mỗi lần đổi).
+  const absorb = (id: number, remote: Record<string, unknown>) => {
+    let cur: Record<string, unknown> | null = null;
+    try { cur = JSON.parse(ls.get("codeS:" + id) ?? "null"); }
+    catch (e) { console.warn("[code-space] phiên lưu trên máy hỏng", e); }
+    apply(mergeSession(cur, remote, picked.current));
   };
 
   // Sự kiện của lượt. replay: số sự kiện đã có trước khi nối lại, để không báo lại những gì người dùng đã thấy.
@@ -223,6 +233,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
   useEffect(() => {
     if (loadedSid.current === sid) return;
     loadedSid.current = sid;
+    picked.current.clear();
     gen.current++; abort.current?.abort(); abort.current = null; live.current = null; agentOn.current = false;
     setBusy(false);
     let s: Record<string, unknown> | null = null;
@@ -277,7 +288,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
     pushed.current = json;
     const at = id;
     pushSession(id, topicTitle(nodes[0]?.user ?? ""), data, (merged) => {
-      if (loadedSid.current === at && !busyRef.current) apply(merged);
+      if (loadedSid.current === at && !busyRef.current) absorb(at, merged);
     });
   }, [nodes, sel, ctx, perm, style, view, suggest, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -285,18 +296,12 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
   useEffect(() => {
     if (sid === null || !cp?.sync) return;
     const t = setInterval(async () => {
-      if (busyRef.current || document.hidden || loadedSid.current !== sid) return;
+      const off = () => busyRef.current || loadedSid.current !== sid || pushWaiting(sid);
+      if (document.hidden || off()) return;
       const r = await getServerSession(sid, sessionBase(sid));
-      if (!r || r.same || !r.data || busyRef.current || loadedSid.current !== sid) return;
+      if (!r || r.same || !r.data || off()) return;
       setSessionBase(sid, r.updated);
-      let cur: Record<string, unknown> | null = null;
-      try { cur = JSON.parse(ls.get("codeS:" + sid) ?? "null"); }
-      catch (e) { console.warn("[code-space] phiên lưu trên máy hỏng", e); }
-      // Nhánh đang xem là lựa chọn của người dùng trên trang này: bản của máy chủ (lượt chạy nền tự lưu, ghi nhánh của
-      // lượt đó) chỉ bổ sung chỗ ở đây chưa chọn, không kéo người dùng về nhánh khác vừa lúc họ bấm ‹ ›.
-      const m = mergeSession(cur, r.data);
-      const mine = cur?.sel as Record<string, number> | undefined;
-      apply(m && mine ? { ...m, sel: { ...(r.data.sel as Record<string, number> | undefined), ...mine } } : m);
+      absorb(sid, r.data);
       if (r.suggest) setSuggest(r.suggest);
     }, 5000);
     return () => clearInterval(t);
@@ -593,8 +598,9 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
 
   // Trả lời câu hỏi duyệt; lỗi trả về cho thẻ để thẻ mở lại các nút và hiện lý do ngay tại chỗ.
   const answer: OnAnswer = (id, ok, o = {}) => answerAsk(id, ok, o);
-  const setPermMode = (m: PermMode) => setPerm({ mode: m, allow: permRef.current.allow });
-  const resetAllow = () => setPerm({ mode: permRef.current.mode, allow: [] });
+  const pickPerm = (p: Perm) => { picked.current.add("perm"); setPerm(p); };
+  const setPermMode = (m: PermMode) => pickPerm({ mode: m, allow: permRef.current.allow });
+  const resetAllow = () => pickPerm({ mode: permRef.current.mode, allow: [] });
   /** Thêm tệp / tài liệu vào ngữ cảnh của phiên (cùng tên thì thay nội dung, giữ ghim). */
   const addCtx = (items: { name: string; text: string; size: number; kind?: "file" | "doc"; off?: boolean }[]) => {
     if (!items.length) return;
@@ -625,9 +631,11 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
   };
   return {
     path, busy, loaded, hasSession: sid !== null, perm: permNow, setPermMode, resetAllow, send, stop, steer, answer,
-    wsRetry, wsSkip, queue: mine, unqueue, mode, setMode, rules, setRules, style: styleNow, setStyle,
+    wsRetry, wsSkip, queue: mine, unqueue, mode, setMode, rules, setRules, style: styleNow,
+    setStyle: (v: CodeStyle) => { picked.current.add("style"); setStyle(v); },
     view: view ?? viewDef.view, thinking: view ? view !== "normal" : viewDef.thinking,
-    setView: (v: TView) => setView(v === viewDef.view ? null : v), suggest, ctx, setCtx, addCtx,
+    setView: (v: TView) => { picked.current.add("view"); setView(v === viewDef.view ? null : v); },
+    suggest, ctx, setCtx, addCtx,
     summarize, wsOk, sendOrLater, kids, branch, retry, pickBranch, acceptFile, expandHidden,
     copyText: (n: CNode) => unredact(n.ai),
   };

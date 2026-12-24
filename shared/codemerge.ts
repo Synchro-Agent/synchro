@@ -16,6 +16,22 @@ export function mergeData(a: Record<string, unknown> | null, b: Record<string, u
   return { ...a, ...b, ...newer, nodes: [...map.values()].sort((x, y) => x.id - y.id) };
 }
 
+/**
+ * Bản máy chủ vừa về (hỏi định kỳ, hay trả lời một lần lưu) gộp vào bản đang mở. Nhánh đang xem và các mục trong mine
+ * (quyền, kiểu trả lời, kiểu xem mà người dùng vừa chọn ở trang này) là của trang này: bản máy chủ có thể được ghi
+ * trước lúc chọn, lấy theo nó thì "Hỏi trước" tự nhảy về "Tự động" và lượt kế chạy lệnh không hỏi.
+ */
+export function mergeOpen(
+  cur: Record<string, unknown> | null, remote: Record<string, unknown> | null, mine: Iterable<string> = [],
+) {
+  const m = mergeData(cur, remote, true);
+  if (!m || !cur) return m;
+  const out: Record<string, unknown> = { ...m };
+  if (cur.sel) out.sel = { ...(remote?.sel as Record<string, number> | undefined), ...(cur.sel as object) };
+  for (const k of mine) out[k] = cur[k];
+  return out;
+}
+
 /** Giữ phiên dưới max khi lưu từ máy chủ: bỏ chi tiết công cụ của lượt cũ trước (đầu ra, rồi diff và tham số, rồi cả nhật ký làm việc), lượt keep sau cùng; chữ trả lời của lượt cũ không đụng tới.
  *  Không tự co được (toàn chữ trả lời) thì null, không ghi đè. Không sửa dữ liệu truyền vào: lượt keep còn đang chạy. */
 export function fitSession(data: Record<string, unknown>, max: number, keep?: number): { data: Record<string, unknown>; json: string } | null {

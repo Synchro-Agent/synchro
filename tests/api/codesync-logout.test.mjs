@@ -64,6 +64,35 @@ try {
   const dt = Date.now() - t0;
   ok(n === 2, "không kiểm được danh sách → đếm hết local là chưa đồng bộ (không xóa nhầm)", n);
   ok(dt >= 140 && dt < 1500, "trả về quanh mốc hạn, không chờ mãi", dt);
+
+  console.log("7. Đổi tiếp trong lúc lần lưu trước đang bay, máy chủ gộp thêm lượt của nơi khác");
+  reset();
+  {
+    const N = (id) => ({ id, parent: 0, user: "u" + id, ai: "", done: true });
+    const f0 = globalThis.fetch, puts = [];
+    let go;
+    const gate = new Promise((r) => { go = r; });
+    globalThis.fetch = async (url, o = {}) => {
+      if (o.method !== "PUT") return f0(url, o);
+      const b = JSON.parse(o.body);
+      puts.push(b);
+      serverIds.add(b.id);
+      if (puts.length > 1) return res(true, { updated: 3, merged: false });
+      await gate;
+      return res(true, { updated: 2, merged: true, data: { nodes: [N(1), N(2)], perm: { mode: "auto", allow: [] } } });
+    };
+    pushSession(30, "p", { nodes: [N(1)], perm: { mode: "auto", allow: [] } });
+    const first = CS.flushSession(30);
+    pushSession(30, "p", { nodes: [N(1)], perm: { mode: "ask", allow: [] } });
+    ok(CS.pushWaiting(30), "còn bản chờ gửi: lời hỏi định kỳ phải nhường");
+    go();
+    await first;
+    await CS.flushSession(30);
+    ok(!CS.pushWaiting(30), "gửi xong thì hết chờ");
+    ok(puts[1].data.perm.mode === "ask", "bản sau giữ quyền người dùng vừa chọn", puts[1].data.perm);
+    ok(puts[1].data.nodes.map((n) => n.id).join() === "1,2", "bản sau có cả lượt của nơi khác", puts[1].data.nodes);
+    globalThis.fetch = f0;
+  }
 } finally { /* fetch giả lập, không có gì để dọn */ }
 console.log(`\n${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);
