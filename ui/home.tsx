@@ -133,7 +133,7 @@ import { wantsIntro } from "./introflag";
 import { startWarmPing, warmChoice } from "./warmping";
 import { decodeSettingsTab, hashStep, settingsHash, settingsRedirect } from "./hashnav";
 import { Spinner } from "./spinner";
-import { toastBelow } from "./toastplace";
+import { toastBelow, useUnderMenu } from "./toastplace";
 
 // Trang đầu chỉ tải phần chat; các mục khác, hộp thoại và màn hình đăng nhập tải khi cần (rê chuột vào mục thì tải trước).
 const SpeechView = lazyView(() => import("./speech/view").then((m) => m.SpeechView));
@@ -1326,6 +1326,8 @@ function Toast({ msg, onDone }: { msg: ToastMsg; onDone: () => void }) {
   const [back, setBack] = useState<ToastMsg | null>(null);
   const [out, setOut] = useState(false);
   const [hold, setHold] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const wait = useUnderMenu(box, !!shown.text && !out);
   // Câu mới thay câu đang hiện: câu cũ lùi ra sau (.toast.back) để người đọc thấy có câu mới; cùng câu thì chỉ tính
   // giờ lại. Con trỏ đang nằm trên thông báo cũ không giữ thông báo mới (pointerleave không tới khi phần tử bị gỡ).
   if (msg.text && msg.n !== shown.n) {
@@ -1347,17 +1349,18 @@ function Toast({ msg, onDone }: { msg: ToastMsg; onDone: () => void }) {
   const left = useRef(0);
   useEffect(() => { left.current = shown.ms; }, [shown.n, shown.ms]);
   useEffect(() => {
-    if (!shown.text || out || hold) return;
+    if (!shown.text || out || hold || wait) return;
     const t0 = Date.now(), t = setTimeout(onDone, left.current);
     return () => { clearTimeout(t); left.current -= Date.now() - t0; };
-  }, [shown.n, shown.text, out, hold, onDone]);
+  }, [shown.n, shown.text, out, hold, wait, onDone]);
   if (typeof document === "undefined" || (!shown.text && !back)) return null;
   const a = shown.act;
   // Gắn vào cuối <body>, trên mọi lớp phủ: thông báo (vd. lỗi kết nối connector) không bị hộp đang mở che mất.
   return createPortal(<>
     {back && <div className="toast back" key={`b${back.n}`} aria-hidden><span>{back.text}</span></div>}
     {shown.text && (
-      <div className={`toast ${a ? "act" : ""} ${out ? "out" : ""}`} key={shown.text} role="status"
+      <div ref={box} className={`toast ${a ? "act" : ""} ${out ? "out" : ""} ${wait ? "wait" : ""}`} key={shown.text}
+        role="status"
         onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)}>
         <span>{shown.text}</span>
         {a && <button type="button" className="btn" onClick={() => { a.run(); onDone(); }}>{a.label}</button>}
