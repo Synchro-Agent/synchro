@@ -354,7 +354,6 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDrag(true); } }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false); }}
       onDrop={(e) => { setDrag(false); void a.onDrop(e); }}>
-      <QueueCard items={s.queue} onCancel={s.unqueue} />
       {busyPlan && (
         // Danh sách việc của lượt đang chạy, gọn trên ô soạn: bấm để tới danh sách đầy đủ trong lượt.
         <button type="button" data-testid="step-plan-chip" className="cs-chip cs-plan-chip"
@@ -366,6 +365,8 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
         </button>
       )}
       <div data-testid="agent-input-box">
+        {/* Nằm trong khối này như chủ nhà gốc: linh vật của Prism đứng lên nóc thẻ, không che nút bỏ tin. */}
+        <QueueCard items={s.queue} onCancel={s.unqueue} />
         <div className="surface-composer">
           <div className="surface-composer-card" ref={card}>
             {errOpen && <ErrorBox onClose={() => setErrOpen(false)}
