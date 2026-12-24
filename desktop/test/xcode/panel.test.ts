@@ -61,7 +61,7 @@ test("khung Xcode: thiếu Xcode, dựng hỏng, sửa lỗi, dừng, cảnh bá
     for (const [l, th, w] of [["vi", "light", 420], ["vi", "dark", 420], ["en", "light", 320],
       ["en", "dark", 760]] as const) {
       const q = await rig.open(chrome, l, th, w);
-      await q.waitForFunction(() => !/Đang đọc dự án|Reading the project/.test(document.body.innerText));
+      await q.waitForFunction(() => !/Đang tìm máy|Đang đọc dự án|Finding devices|Reading the project/.test(document.body.innerText));
       // Khung mở ra ở thẻ Thiết bị; các ảnh này là của thẻ Dự án.
       const tab = q.getByRole("tab", { name: /^(Dự án|Project)$/ });
       if (await tab.count()) await tab.click();
@@ -79,7 +79,7 @@ test("khung Xcode: thiếu Xcode, dựng hỏng, sửa lỗi, dừng, cảnh bá
     let answer = () => {};
     rig.handlers.set("panel:view", () => new Promise((r) => { answer = () => r({ chat: CHAT }); }));
     const p = await rig.open(chrome, "vi", "light", 420);
-    await p.getByText("Đang đọc dự án").first().waitFor();
+    await p.getByText("Đang tìm máy").first().waitFor();
     assert.equal(await p.getByText("Chưa mở thư mục").count(), 0);
     answer();
     rig.handlers.set("panel:view", now);
@@ -292,18 +292,36 @@ test("thẻ Thiết bị sống: chạm từng điểm, chụm, cuộn, gõ, b�
     const [a, z] = [ops("touch")[0].p!, ops("touch").at(-1)!.p!];
     assert.ok(a.length === 4 && z[2] - z[0] > a[2] - a[0], "hai ngón xa nhau ra");
 
-    // Gõ thẳng: chữ qua ô nhập, phím điều khiển là mã phím, chữ bộ gõ chỉ đi khi đã xong.
+    // Gõ thẳng: chữ thường đi ngay, xóa trong từ đang gõ là xóa chữ vừa gửi, hết từ rồi thì Xóa là phím của máy.
     f.set("ops", "");
     await p.mouse.click(...at(0.5, 0.5));
     await p.keyboard.type("An");
     await p.keyboard.press("Backspace");
+    await until(() => ops("text").length === 3);
+    assert.deepEqual(ops("text").map((o) => [o.text, o.erase ?? 0]), [["A", 0], ["n", 0], ["", 1]]);
+    await p.keyboard.press("Backspace");
+    await p.keyboard.press("Backspace");
     await until(() => ops("key").length === 2);
     assert.deepEqual(ops("key").map((o) => [o.usage, o.down]), [[0x2a, true], [0x2a, false]]);
-    assert.equal(ops("text").map((o) => o.text).join(""), "An");
+    // Bộ gõ xóa chữ vừa gõ rồi thay bằng chữ có dấu: máy nhận cả từ một lần, không thấy các bước ở giữa.
+    f.set("ops", "");
+    for (const k of ["V", "i", "e", "t"]) await p.keyboard.press(k);
+    await p.keyboard.press("Backspace");
+    await p.keyboard.press("Backspace");
+    await p.keyboard.insertText("ệt");
+    await p.locator(".dv-word", { hasText: "Việt" }).waitFor();
+    await p.keyboard.press("Space");
+    await until(() => ops("text").at(-1)?.text === "Việt ");
+    let field = "";
+    for (const o of ops("text")) field = field.slice(0, field.length - Number(o.erase ?? 0)) + o.text;
+    assert.equal(field, "Việt ");
+    assert.equal(ops("key").length, 0, "không phím Xóa nào chen vào");
+    assert.ok(await p.locator(".dv-word").isHidden());
+    f.set("ops", "");
     const cdp = await p.context().newCDPSession(p);
     await cdp.send("Input.imeSetComposition", { text: "tiê", selectionStart: 3, selectionEnd: 3 });
     await p.getByText("tiê", { exact: true }).waitFor();
-    assert.equal(ops("text").length, 2, "đang soạn thì chưa gửi");
+    assert.equal(ops("text").length, 0, "đang soạn thì chưa gửi");
     await cdp.send("Input.insertText", { text: "tiếng" });
     await until(() => ops("text").at(-1)?.text === "tiếng");
     await p.keyboard.press("Escape");
@@ -370,6 +388,8 @@ test("thẻ Thiết bị sống: chạm từng điểm, chụm, cuộn, gõ, b�
     await btn(p, "Trả lại cho Synchro").click();
     done();
     await step;
+    // Giữa hai bước vẫn nói Synchro đang dùng máy, nghỉ một lúc thì thôi.
+    await p.getByText("Synchro đang dùng máy").waitFor();
     await p.waitForFunction(() => !document.querySelector(".dv-line")!.textContent);
   } finally {
     await close();

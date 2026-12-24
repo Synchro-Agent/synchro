@@ -9,7 +9,7 @@ import {
 import { silk } from "./silk";
 
 const KEY_NAME: Record<string, string> = { action: "Nút tác vụ", "volume-up": "Tăng âm lượng",
-  "volume-down": "Giảm âm lượng", power: "Nút nguồn", home: "Màn hình chính" };
+  "volume-down": "Giảm âm lượng", power: "Nút nguồn", mute: "Nút im lặng", home: "Màn hình chính" };
 // Mặt kính nhỏ hơn thế này thì chữ không nằm gọn: lời nói đứng riêng thay cho chiếc máy.
 const FACE_MIN = { w: 196, h: 250 };
 // Cú chạm của model chỉ dài vài chục mili giây: chấm ở lại lâu hơn cho mắt người kịp thấy.
@@ -39,6 +39,7 @@ export class Stage {
   private said = false;
   private tapped = 0;
   private lift = 0;
+  private word = h("div", { class: "dv-word", hidden: true, "aria-live": "polite" });
 
   constructor(readonly canvas: HTMLCanvasElement, private onFit: () => void,
     private press: (k: HardKey, down: boolean) => void) {
@@ -46,7 +47,7 @@ export class Stage {
     canvas.setAttribute("role", "img");
     this.at = fit(PLAIN, 0, { w: 400, h: 600 });
     this.el = h("div", { class: "dv-stage" }, this.shade, this.phone, this.dots, this.pen, this.face,
-      this.keys);
+      this.word, this.keys);
     this.build();
     new ResizeObserver(() => this.measure()).observe(this.el);
     addEventListener("resize", () => this.measure());
@@ -66,11 +67,22 @@ export class Stage {
     if (other) this.build();
     this.place();
     if (!turned || other || calm.matches) return;
-    const now = `rotate(${this.angle}deg)`;
-    const from = `rotate(${this.angle - step}deg) scale(${was / this.at.k})`;
     const how = { duration: 420, easing: "cubic-bezier(.22,1,.36,1)" };
-    this.phone.animate([{ transform: from }, { transform: now }], how);
+    this.phone.animate(this.spin(this.angle - step, step, was), { duration: how.duration, easing: "linear" });
     this.shade.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], how);
+  }
+
+  /** Các mốc của cú xoay: đang nghiêng thì chiếc máy chiếm chỗ rộng hơn, nên co lại vừa đủ để không bị cắt góc. */
+  private spin(from: number, step: number, was: number): Keyframe[] {
+    const s = shell(this.body);
+    const { k } = this.at;
+    return Array.from({ length: 25 }, (_, i) => {
+      const e = 1 - (1 - i / 24) ** 4;
+      const angle = from + step * e;
+      const [c, n] = [Math.cos, Math.sin].map((f) => Math.abs(f((angle * Math.PI) / 180)));
+      const most = Math.min(this.room.w / (s.w * c + s.h * n), this.room.h / (s.w * n + s.h * c));
+      return { transform: `rotate(${angle}deg) scale(${Math.min(was + (k - was) * e, Math.max(most, 0)) / k})` };
+    });
   }
 
   private build() {
@@ -146,6 +158,8 @@ export class Stage {
       b.outer.map((r) => r + off) as Body["outer"]));
     put(this.pen, f.screen);
     put(this.dots, f.screen);
+    Object.assign(this.word.style, { left: `${f.screen.x + f.screen.w / 2}px`,
+      top: `${f.screen.y + f.screen.h - 14}px`, maxWidth: `${Math.max(120, f.screen.w - 24)}px` });
     // Bảng chọn chữ của bộ gõ hiện cạnh ô nhập ẩn: để nó ở nửa dưới màn hình của máy.
     put(this.keys, { x: f.screen.x + f.screen.w / 2, y: f.screen.y + f.screen.h * 0.62, w: 1, h: 16 });
     const small = f.screen.w < FACE_MIN.w || f.screen.h < FACE_MIN.h;
@@ -161,6 +175,11 @@ export class Stage {
     this.face.replaceChildren(...(kids ?? []));
     this.el.classList.toggle("over", over);
     this.place();
+  }
+  /** Từ đang gõ dở, chưa vào máy. */
+  draft(text: string) {
+    this.word.hidden = !text;
+    this.word.textContent = text;
   }
   /** Hiện hay giấu hình sống. */
   lit(on: boolean, shots: boolean) {

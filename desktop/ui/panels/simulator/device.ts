@@ -25,7 +25,9 @@ const LOST_MS = 900;
 const GIVE_UP_MS = 12_000;
 
 /** Điều phải làm trước khi xem được máy: thiếu Xcode, chưa có dự án… Nói ngay trên mặt máy. */
-export type Gate = { icon?: string; title: string; text?: string; acts?: HTMLElement[]; error?: boolean };
+export type Gate = { icon?: string; title: string; text?: string; acts?: HTMLElement[]; error?: boolean;
+  /** Chỉ là chưa có dự án hay còn đang đọc: máy nào đang bật vẫn hiện và dùng được. */
+  soft?: boolean };
 export type DevicePane = {
   el: HTMLElement;
   /** Thẻ đang hiện hay không: chỉ lấy hình khi đang hiện. */
@@ -52,7 +54,8 @@ export function devicePane(d: DeviceDeps): DevicePane {
   let chat = "";
   let v: SimView | null = null;
   let on = false;
-  let gate: Gate | null = { title: t("Đang đọc dự án…") };
+  let gate: Gate | null = null;
+  let hint: Gate | null = { title: t("Đang tìm máy…") };
   let error = "";
   let busy: "" | "boot" | "off" | "work" = "";
   let file = "";
@@ -63,7 +66,6 @@ export function devicePane(d: DeviceDeps): DevicePane {
   // Đang bật tới bước nào; -1: không bật. Model bật máy thì cũng thấy ở đây.
   let bootAt = -1;
   let hand: Hand | null = null;
-  let draft = "";
   let tip = "";
   let lost: "" | "wait" | "long" = "";
   // Đang vẽ lên ảnh: hình đứng yên, chuột vẽ nét thay cho chạm.
@@ -78,6 +80,8 @@ export function devicePane(d: DeviceDeps): DevicePane {
   const screen = new Screen({
     frame(first) {
       if (!first) return;
+      looks = 0;
+      lookLater();
       lost = "";
       bootAt = -1;
       clearTimeout(wait);
@@ -103,7 +107,11 @@ export function devicePane(d: DeviceDeps): DevicePane {
     other(m) {
       if (m.t === "turn") return stage.set(stage.body, m.turn);
       if (m.t === "touch") return stage.model(m.phase, m.p);
-      if (m.t === "hand") hand = m;
+      if (m.t === "hand") {
+        hand = m;
+        // Model vừa mở app hay đổi giao diện: hỏi lại nếu lúc máy mới bật chưa hỏi được.
+        if (!v?.look) lookLater();
+      }
       if (m.t === "error") error = t(m.text);
       drawLine();
     },
@@ -137,7 +145,7 @@ export function devicePane(d: DeviceDeps): DevicePane {
       return { box: box(), turn: stage.turn, w: side ? hh : w, h: side ? w : hh };
     },
     dots: (ps, ghost) => stage.touch(ps, ghost ? "ghost" : "me"),
-    draft: (s) => { draft = s; drawLine(); } });
+    draft: (s) => stage.draft(s) });
   // Lần đầu bàn phím vào máy: nói một câu cách thoát ra, rồi thôi.
   let told = false;
   stage.keys.addEventListener("focus", () => {
@@ -202,6 +210,14 @@ export function devicePane(d: DeviceDeps): DevicePane {
       draw();
     }, (e: unknown) => console.warn("[xcode] máy giả lập:", e));
   };
+  // Máy vừa bật chưa trả lời câu hỏi về giao diện: hỏi lại, thưa dần, tới khi có.
+  let looks = 0;
+  let looking = 0;
+  const lookLater = () => {
+    clearTimeout(looking);
+    if (!on || !sim()?.booted || v?.look || looks > 7) return;
+    looking = window.setTimeout(refresh, Math.min(8000, 700 * 2 ** looks++));
+  };
   const bodies = new Map<string, Body>();
   function take(got: SimView | null) {
     const other = got?.udid !== v?.udid;
@@ -210,6 +226,7 @@ export function devicePane(d: DeviceDeps): DevicePane {
     if (other) {
       clearTimeout(wait);
       [marks, file, hand, lost, mode, why, bootAt] = [null, "", null, "", "starting", "", -1];
+      looks = 0;
       finger.lift();
       stage.set((s && bodies.get(s.type)) || PLAIN, 0);
     }
@@ -223,6 +240,7 @@ export function devicePane(d: DeviceDeps): DevicePane {
         if (sim()?.type === s.type) stage.set(b, stage.turn);
       }, (e: unknown) => console.warn("[xcode] hình dáng máy:", e));
     }
+    lookLater();
     resize();
   }
   const pick = (udid: string) => act(async () => {
@@ -240,6 +258,19 @@ export function devicePane(d: DeviceDeps): DevicePane {
     }, up ? "boot" : "off");
   };
   const press = (b: string) => () => void act(() => call("sim:button", { button: b }));
+  // Nút Màn hình chính đi thẳng vào máy như nút cứng, không chờ một lượt hỏi đáp.
+  const home = () => {
+    error = "";
+    const b = { t: "button", page: 0x0c, usage: 0x40 } as const;
+    screen.send({ ...b, down: true });
+    setTimeout(() => screen.send({ ...b, down: false }), 90);
+    drawLine();
+  };
+  const handBack = () => {
+    if (hand) hand = { ...hand, held: false, waiting: false };
+    screen.send({ t: "back" });
+    drawLine();
+  };
   const openUrl = () => void act(async () => {
     await call("sim:url", { url: url.value.trim() });
     menu = false;
@@ -249,9 +280,16 @@ export function devicePane(d: DeviceDeps): DevicePane {
   // ---- Quay, chụp, vẽ
   const record = () => act(async () => {
     const stop = !!v?.rec;
-    file = await call<string | null>("sim:record", { on: !stop }) ?? "";
+    saved(await call<string | null>("sim:record", { on: !stop }) ?? "");
     take(await invoke<SimView>("sim:view", { chat }));
   });
+  /** Vừa lưu hay gửi xong một tệp: nói một lúc rồi thôi. */
+  let savedAt = 0;
+  const saved = (f: string) => {
+    file = f;
+    clearTimeout(savedAt);
+    if (f) savedAt = window.setTimeout(() => { file = ""; drawLine(); }, 12_000);
+  };
   const snap = async () => {
     if (!screen.has) return;
     [file, error, menu] = ["", "", false];
@@ -283,13 +321,13 @@ export function devicePane(d: DeviceDeps): DevicePane {
     return out.toDataURL("image/png");
   };
   const keep = () => act(async () => {
-    file = await call<string>("sim:save", { png: png() });
+    saved(await call<string>("sim:save", { png: png() }));
     leave();
   }, "work");
   const share = () => act(async () => {
     await call("sim:send", { png: png(), text: note.value });
     leave();
-    file = "sent";
+    saved("sent");
   }, "work");
   function paintMarks() {
     const { w, h: hh } = stage.at.screen;
@@ -325,16 +363,22 @@ export function devicePane(d: DeviceDeps): DevicePane {
     h("b", { role: g.error ? "alert" : undefined }, g.title), ...(g.text ? [h("p", {}, g.text)] : []),
     ...(g.acts?.length ? [h("div", { class: "dv-acts" }, ...g.acts)] : [])];
   const again = () => btn(t("Thử lại"), "", () => void load());
+  /** Chưa có dự án (hay còn đang đọc): nói điều đó, trừ khi có một máy đang bật để dùng. */
+  const hinting = () => !!hint && !screen.has && !sim()?.booted && !busy && bootAt < 0 && !mine();
   const mine = () => (job && job.dest.udid === v?.udid ? job : null);
   function speak() {
     const p = phone();
     const s = sim();
     const name = s?.name ?? "";
-    const booting = busy === "boot" || mine()?.state === "booting" || (bootAt >= 0 && bootAt < 5);
+    // Dựng app để chạy trên máy này: máy được bật song song, không mời người dùng bật nữa.
+    const j = mine();
+    const coming = j?.state === "booting" || (j?.state === "building" && j.action === "run");
+    const booting = busy === "boot" || coming || (bootAt >= 0 && bootAt < 5);
     const part = BOOT[Math.max(0, bootAt)];
     let say: Node[] | null = null;
     let over = false;
     if (gate) say = face(gate);
+    else if (hinting()) say = face(hint!);
     else if (!v) say = face(error ? { icon: "Alert", title: error, acts: [again()], error: true }
       : { title: t("Đang tìm máy…") });
     else if (p) {
@@ -349,7 +393,9 @@ export function devicePane(d: DeviceDeps): DevicePane {
     } else if (busy === "off") say = face({ title: t("Đang tắt…") });
     else if (screen.has && !lost) say = null;
     else if (booting) {
-      say = [h("b", {}, t("Đang bật {name}", { name })), h("div", { class: "dv-prog", role: "progressbar",
+      const making = j?.state === "building" && !busy;
+      say = [h("b", {}, making ? t("Đang dựng app") : t("Đang bật {name}", { name })),
+        ...(making ? [h("p", {}, t("Máy sẽ tự bật"))] : []), h("div", { class: "dv-prog", role: "progressbar",
         "aria-label": t("Đang bật máy…"), "aria-valuemin": "0", "aria-valuemax": "100" }, h("i", {}))];
     } else if (lost) {
       over = screen.has;
@@ -363,7 +409,14 @@ export function devicePane(d: DeviceDeps): DevicePane {
     // Thanh tiến độ đang chạy dở thì giữ nguyên phần tử, chỉ đổi đích.
     const now = stage.el.querySelector<HTMLElement>(".dv-prog");
     const next = say?.at(-1) as HTMLElement | undefined;
-    if (!(now && next?.classList?.contains("dv-prog"))) stage.say(say, over);
+    if (now && next?.classList?.contains("dv-prog")) {
+      const [a, b] = [now.parentElement!, say!.slice(0, -1).map((e) => (e as HTMLElement).outerHTML).join("")];
+      const was = [...a.children].slice(0, -1).map((e) => e.outerHTML).join("");
+      if (was !== b) {
+        while (a.firstChild !== now) a.firstChild!.remove();
+        now.before(...say!.slice(0, -1));
+      }
+    } else stage.say(say, over);
     const prog = stage.el.querySelector<HTMLElement>(".dv-prog");
     prog?.setAttribute("aria-valuenow", String(Math.round(part * 100)));
     if (prog) requestAnimationFrame(() => (prog.firstChild as HTMLElement).style.setProperty("--at", String(part)));
@@ -380,46 +433,66 @@ export function devicePane(d: DeviceDeps): DevicePane {
     draw();
   };
 
-  // ---- Một dòng dưới máy: chỉ một điều, điều quan trọng nhất
+  // ---- Một dòng dưới máy: chỉ một điều, điều quan trọng nhất. Từ đang gõ và giờ quay có chỗ riêng.
   const clock = () => {
     const s = Math.max(0, Math.round((Date.now() - (v?.rec ?? 0)) / 1000));
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   };
-  const words = (s: string, ...rest: (Node | null)[]) => [h("span", { class: "dv-say" }, s), ...rest];
-  function drawLine() {
+  type Said = { key: string; text: string; dot?: "on"; bad?: boolean; rest?: () => Node[] };
+  function saying(): Said | null {
     const j = mine();
     const doing = hand?.step?.state === "doing" ? hand.step : null;
-    let kids: (Node | null)[] = [];
-    let tone = "";
-    if (gate || !v) kids = [];
-    else if (error) {
-      tone = "bad";
-      kids = words(error, tool("X", t("Đóng"), () => { error = ""; drawLine(); }));
-    } else if (hand?.held) {
-      kids = words(hand.waiting ? t("Synchro đang chờ bạn trả máy") : t("Bạn đang cầm máy"),
-        btn(t("Trả lại cho Synchro"), "", () => void act(() => call("sim:back"))));
-    } else if (draft) kids = words(draft);
-    else if (v.rec) kids = [h("i", { class: "xc-dot bad" }), h("span", { class: "dv-say dv-clock" }, clock())];
-    else if (doing) kids = [h("i", { class: "xc-dot on" }), ...words(t("Synchro: {text}", { text: t(doing.text) }))];
-    else if (busy === "boot" && screen.has) kids = [h("i", { class: "xc-dot on" }), ...words(t(JOB.booting!))];
-    else if (j && JOB[j.state]) kids = [h("i", { class: "xc-dot on" }), ...words(t(JOB[j.state]!))];
-    else if (j?.crashed) {
-      kids = words(t("App vừa dừng đột ngột"), btn(t("Xem lý do"), "", () => d.toBuild()));
-    } else if (j?.state === "failed") kids = words(t("Dựng app chưa được"), btn(t("Xem lỗi"), "", () => d.toBuild()));
-    else if (file) {
-      kids = file === "sent" ? words(t("Đã gửi vào đoạn chat")) : words(file.split("/").at(-1)!,
-        btn(t("Mở trong Finder"), "", () => void act(() => call("sim:reveal", { file }))));
-    } else if (v.driver === "building") kids = words(t("Chuẩn bị chạm lần đầu, khoảng một phút…"));
-    else if (v.driver === "starting") kids = words(t("Đang chuẩn bị chạm…"));
-    else if (tip) kids = words(tip);
-    else if (mode === "shots" && screen.has) {
-      kids = words(t("Đang xem bằng ảnh chụp, chậm hơn"), btn(t("Thử lại"), "", () => retry(), { name:
-        `${t("Thử lại")}: ${t(why)}` }));
+    if (gate || !v || hinting()) return null;
+    if (error) {
+      return { key: "error", text: error, bad: true,
+        rest: () => [tool("X", t("Đóng"), () => { error = ""; drawLine(); })] };
     }
-    line.className = `dv-line ${tone}`;
-    line.setAttribute("role", tone ? "alert" : "status");
+    // Trả máy chỉ có nghĩa khi Synchro đang chờ hay đang làm dở.
+    if (hand?.held && (hand.waiting || hand.busy)) {
+      return { key: "held", text: hand.waiting ? t("Synchro đang chờ bạn trả máy") : t("Bạn đang cầm máy"),
+        rest: () => [btn(t("Trả lại cho Synchro"), "", handBack)] };
+    }
+    if (file === "sent") return { key: "sent", text: t("Đã gửi vào đoạn chat") };
+    if (file) {
+      return { key: file, text: file.split("/").at(-1)!,
+        rest: () => [btn(t("Mở trong Finder"), "", () => void act(() => call("sim:reveal", { file })))] };
+    }
+    if (doing || hand?.busy) {
+      return { key: "model", dot: "on", text: doing ? t("Synchro: {text}", { text: t(doing.text) })
+        : t("Synchro đang dùng máy") };
+    }
+    if (busy === "boot" && screen.has) return { key: "job", dot: "on", text: t(JOB.booting!) };
+    if (j && JOB[j.state] && screen.has) return { key: "job", dot: "on", text: t(JOB[j.state]!) };
+    if (j?.crashed) {
+      return { key: "crashed", text: t("App vừa dừng đột ngột"),
+        rest: () => [btn(t("Xem lý do"), "", () => d.toBuild())] };
+    }
+    if (j?.state === "failed") {
+      return { key: "failed", text: t("Dựng app chưa được"), rest: () => [btn(t("Xem lỗi"), "", () => d.toBuild())] };
+    }
+    if (v.driver === "building") return { key: "driver", text: t("Chuẩn bị chạm lần đầu, khoảng một phút…") };
+    if (v.driver === "starting") return { key: "driver", text: t("Đang chuẩn bị chạm…") };
+    if (tip) return { key: "tip", text: tip };
+    if (mode !== "shots" || !screen.has) return null;
+    return { key: "shots", text: t("Đang xem bằng ảnh chụp, chậm hơn"),
+      rest: () => [btn(t("Thử lại"), "", () => retry(), { name: `${t("Thử lại")}: ${t(why)}` })] };
+  }
+  let spoken = "";
+  function drawLine() {
+    const s = saying();
     line.title = mode === "shots" && !error ? t(why) : error;
-    mount(line, ...kids);
+    // Vẫn là chuyện ấy, chỉ khác chữ: đổi chữ tại chỗ, để dòng lời không nháy và nút không bị thay dưới tay.
+    const at = line.querySelector(".dv-say");
+    if (s && s.key === spoken && at) {
+      if (at.textContent !== s.text) at.textContent = s.text;
+      return;
+    }
+    spoken = s?.key ?? "";
+    line.className = `dv-line ${s?.bad ? "bad" : ""}`;
+    line.setAttribute("role", s?.bad ? "alert" : "status");
+    if (!s) return mount(line);
+    mount(line, s.dot ? h("i", { class: "xc-dot on" }) : null, h("span", { class: "dv-say" }, s.text),
+      ...(s.rest?.() ?? []));
   }
 
   // ---- Hàng nút
@@ -451,7 +524,7 @@ export function devicePane(d: DeviceDeps): DevicePane {
     const off = !!busy || !screen.has;
     const dark = v?.look?.appearance === "dark";
     return [
-      tool("Home", t("Màn hình chính"), press("home"), { off }),
+      tool("Home", t("Màn hình chính"), home, { off }),
       tool("Rotate", t("Xoay máy"), rotate, { off }),
       tool(dark ? "Sun" : "Moon", dark ? t("Giao diện sáng") : t("Giao diện tối"),
         () => void act(async () => {
@@ -461,6 +534,7 @@ export function devicePane(d: DeviceDeps): DevicePane {
       tool("Camera", t("Chụp và vẽ"), () => void snap(), { off }),
       tool(v?.rec ? "Stop" : "Record", v?.rec ? t("Dừng quay") : t("Quay màn hình"), () => void record(),
         { off, on: !!v?.rec }),
+      ...(v?.rec ? [h("span", { class: "dv-clock", role: "timer" }, clock())] : []),
       tool("Dots", t("Thêm"), () => { menu = !menu; drawBar(); }, { off: !!busy, on: menu })];
   }
   function sheet() {
@@ -488,8 +562,8 @@ export function devicePane(d: DeviceDeps): DevicePane {
   }
   function drawBar() {
     const s = sim();
-    const none = !!gate || !v || (!v.list.length && !v.phones.length);
-    bar.hidden = none;
+    // Chỗ của hàng nút luôn được chừa sẵn: máy không nhảy khi nút hiện ra.
+    const none = !!gate || !v || hinting() || (!v.list.length && !v.phones.length);
     el.classList.toggle("marking", !!marks);
     if (none) return mount(bar);
     if (marks) {
@@ -526,7 +600,7 @@ export function devicePane(d: DeviceDeps): DevicePane {
     bar.querySelector<HTMLElement>(`[aria-label="${CSS.escape(t("Thêm"))}"]`)?.focus();
   });
   setInterval(() => {
-    const c = v?.rec ? line.querySelector(".dv-clock") : null;
+    const c = v?.rec ? bar.querySelector(".dv-clock") : null;
     if (c) c.textContent = clock();
   }, 1000);
 
@@ -542,9 +616,9 @@ export function devicePane(d: DeviceDeps): DevicePane {
     },
     gate(g) {
       const was = !!gate;
-      if (!g && !was) return;
-      gate = g;
-      if (g) {
+      gate = g?.soft ? null : g;
+      hint = g?.soft ? g : null;
+      if (gate) {
         ++seq;
         take(null);
       } else if (was && on) void load();
@@ -554,8 +628,9 @@ export function devicePane(d: DeviceDeps): DevicePane {
       ++seq;
       chat = c;
       take(null);
-      [error, menu, job] = ["", false, null];
+      [error, menu, job, hint] = ["", false, null, { title: t("Đang tìm máy…") }];
       draw();
+      if (on && !gate) void load();
     },
     changed(udid) {
       if (!on || !chat || busy || gate) return;
@@ -568,6 +643,10 @@ export function devicePane(d: DeviceDeps): DevicePane {
     },
     job(j) {
       if (j === job) return;
+      if (j?.state === "running" && job?.state !== "running") {
+        looks = 0;
+        lookLater();
+      }
       job = j;
       draw();
     },

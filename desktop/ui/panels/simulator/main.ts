@@ -355,10 +355,11 @@ function draw() {
 
 /** Việc phải xong trước khi có gì để xem; khung nói ngay trên mặt chiếc máy. */
 function gate(): Gate | null {
-  if (!v && loading) return { title: t("Đang đọc dự án…") };
+  if (!v && loading) return { soft: true, title: t("Đang tìm máy…") };
   if (!v) {
-    return error ? { icon: "Alert", title: error, error: true, acts: [btn(t("Thử lại"), "", () => void load(true))] }
-      : { icon: "FolderOpen", title: t("Chưa mở thư mục"),
+    return error ? { soft: true, icon: "Alert", title: error, error: true,
+      acts: [btn(t("Thử lại"), "", () => void load(true))] }
+      : { soft: true, icon: "FolderOpen", title: t("Chưa mở thư mục"),
         text: t("Mở một thư mục có dự án Xcode trong đoạn chat để dựng ở đây.") };
   }
   if (v.env.state === "none") {
@@ -372,7 +373,7 @@ function gate(): Gate | null {
       acts: [btn(t("Mở Xcode"), "dark", () => void act("xcode:open")), again()] };
   }
   if (!v.projects.length) {
-    return { icon: "Cube", title: t("Chưa có dự án Xcode"),
+    return { soft: true, icon: "Cube", title: t("Chưa có dự án Xcode"),
       text: t("Thư mục này chưa có dự án nào. Nhờ Synchro tạo một app mới cũng được."), acts: [again()] };
   }
   return null;
@@ -411,21 +412,21 @@ function turnTo(x: "build" | "device") {
 }
 function drawTabs() {
   const ok = v?.env.state === "ok" && v.projects.length > 0;
-  tabs.hidden = !ok;
-  if (!ok) {
-    if (tab === "build") turnTo("device");
-    return;
-  }
+  // Còn đang đọc dự án thì hai thẻ đã có chỗ, chỉ phần của dự án là chưa bấm được: máy không nhảy khi đọc xong.
+  const soon = !v && loading && !!chat;
+  if (!ok && tab === "build") return turnTo("device");
+  if (!ok && !soon) return mount(tabs);
   const bad = job?.state === "failed" ? "bad" : live() && job?.state !== "running" ? "on" : "";
   const one = (id: "build" | "device", label: string, ...more: Node[]) => h("button", { type: "button", role: "tab",
-    id: `tab-${id}`, "aria-selected": String(tab === id), "aria-label": label, onclick: () => turnTo(id) },
+    id: `tab-${id}`, "aria-selected": String(tab === id), "aria-label": label,
+    disabled: soon && id === "build", onclick: () => turnTo(id) },
   label, ...more);
-  const only = v!.dests.find((d) => d.id === v!.pick.dest)?.kind === "any";
+  const only = v?.dests.find((d) => d.id === v!.pick.dest)?.kind === "any";
   mount(tabs, one("device", t("Thiết bị")),
     one("build", t("Dự án"), ...(bad ? [h("i", { class: `xc-dot ${bad}` })] : [])), h("span", { class: "grow" }),
     tab !== "device" ? null : live() ? btn(t("Dừng"), "", () => void act("xcode:stop"), { icon: "Stop", off: starting })
       : btn(t("Chạy"), "", () => void runHere(), { icon: "Play",
-        off: loading || !v!.schemes.length || (only && !device.udid()) }));
+        off: loading || !v?.schemes.length || (only && !device.udid()) }));
 }
 
 applyTheme();

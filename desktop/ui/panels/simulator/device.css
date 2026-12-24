@@ -4,11 +4,13 @@
   --dv-pill:rgba(255,255,255,.86);--dv-base:#fff}
 :root[data-theme="dark"]{--dv-lift:0 1px 2px rgba(0,0,0,.4),0 12px 30px -14px rgba(0,0,0,.7);
   --dv-pill:rgba(30,30,31,.86);--dv-base:#121212}
-.xc-tabs{flex:none;display:flex;align-items:center;gap:var(--space-1);padding:var(--space-2) var(--space-3)}
+.xc-tabs{flex:none;min-height:44px;display:flex;align-items:center;gap:var(--space-1);
+  padding:var(--space-2) var(--space-3)}
 .xc-tabs>button:not(.btn){display:inline-flex;align-items:center;gap:var(--space-2);height:28px;
   padding:0 var(--space-3);border:0;background:none;color:var(--text-2);border-radius:var(--r-pill);font:inherit;
   font-size:var(--fs-2);transition:background .14s,color .14s}
 .xc-tabs>button:not(.btn):hover{background:var(--hover)}
+.xc-tabs>button:disabled{opacity:.5;cursor:default;background:none}
 .xc-tabs>button[aria-selected="true"]{background:var(--hover);color:var(--text)}
 .xc-tabs .xc-dot{margin:0}
 .xc-page,.dv{flex:1;display:flex;flex-direction:column;min-height:0}
@@ -17,13 +19,14 @@
 
 /* Tấm lụa trải lên tận sau hai thẻ. */
 .xc-tabs{position:relative;z-index:1}
-.xc-tabs:not([hidden])~.dv{margin-top:-44px;padding-top:44px}
+.xc-tabs~:is(.dv,.xc-page){margin-top:-44px;padding-top:44px}
+.xc-page{position:relative;isolation:isolate;background:var(--dv-base)}
 .dv{position:relative;isolation:isolate;overflow:clip;background:var(--dv-base)}
 .dv-stage{position:relative;flex:1;min-height:0}
 .dv-stage>*,.dv-phone>*{position:absolute}
 .dv-silk{position:absolute;inset:0;z-index:-1;width:100%;height:100%;opacity:0;transition:opacity .42s ease}
 .dv-silk.on{opacity:.72}
-.dv::before{content:"";position:absolute;inset:0;z-index:-2;background:
+.dv::before,.xc-page::before{content:"";position:absolute;inset:0;z-index:-2;background:
   radial-gradient(60% 50% at 100% 100%,rgba(151,122,236,.1),transparent 70%),
   radial-gradient(50% 45% at 0 0,rgba(86,186,234,.09),transparent 70%)}
 .dv-shade{box-shadow:0 2px 5px rgba(24,28,44,.2),0 14px 28px -8px rgba(24,28,44,.24),
@@ -75,8 +78,8 @@
 
 .dv-dots{pointer-events:none}
 .dv-dots i{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;opacity:0;
-  transform:scale(1.45);background:rgba(255,255,255,.34);
-  box-shadow:0 0 0 1px rgba(0,0,0,.16),inset 0 0 0 1px rgba(255,255,255,.5),0 2px 8px rgba(0,0,0,.18);
+  transform:scale(1.45);background:radial-gradient(circle,rgba(128,128,134,.12) 30%,rgba(128,128,134,.36));
+  box-shadow:0 0 0 1px rgba(0,0,0,.4),inset 0 0 0 1.5px rgba(255,255,255,.88),0 1px 6px rgba(0,0,0,.2);
   transition:opacity .2s ease,transform .24s var(--dv-ease)}
 .dv-dots i.on{opacity:1;transform:none}
 .dv-dots i.ghost{opacity:.55;transform:scale(.8)}
@@ -105,7 +108,7 @@
 .dv-face :focus-visible{outline-color:#f1f1f2;outline-offset:2px}
 .bare :is(.dv-phone,.dv-shade){visibility:hidden}
 .bare .dv-face{color:var(--text-2)}
-.bare .dv-face :is(b,svg){color:var(--text)}
+.bare .dv-face>:is(b,svg){color:var(--text)}
 .dv .bare .dv-face .btn{color:var(--text);border-color:var(--border-strong)}
 .dv .bare .dv-face .btn:hover:not(:disabled){background:var(--hover)}
 .dv .bare .dv-face .btn.dark{color:var(--on-accent);background:var(--accent);border-color:transparent}
@@ -125,13 +128,18 @@
 .dv-line.bad{color:var(--danger)}
 .dv-say{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
   overflow-wrap:anywhere}
-.dv-clock{font-variant-numeric:tabular-nums}
+.dv-clock{padding-right:var(--space-1);color:var(--text-2);font-size:var(--fs-2);font-variant-numeric:tabular-nums}
+/* Từ đang gõ dở: ngay trong mặt máy, chỗ mắt đang nhìn. */
+.dv-word{translate:-50% -100%;width:max-content;padding:5px 13px;border-radius:var(--r-pill);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;pointer-events:none;color:var(--text);font-size:var(--fs-3);
+  background:var(--dv-pill);backdrop-filter:blur(20px);box-shadow:0 0 0 .5px var(--border),var(--dv-lift)}
 .dv-line .btn{height:26px;background:var(--dv-pill)}
 .dv-line .xc-dot{margin:0}
 .dv-bar{position:relative;display:flex;justify-content:center;width:100%;min-height:40px}
 .dv-pill{display:flex;align-items:center;gap:2px;max-width:100%;height:40px;padding:0 var(--space-1);
   border-radius:var(--r-pill);background:var(--dv-pill);box-shadow:0 0 0 .5px var(--border),var(--dv-lift)}
 .dv-pill .xc-ib{width:32px;height:32px;border-radius:50%}
+.dv-pill .xc-ib:active:not(:disabled){background:var(--border);transition-duration:0s}
 .dv-sep{flex:none;width:1px;height:16px;margin:0 var(--space-1);background:var(--border)}
 .dv-picker{position:relative;display:flex;align-items:center;gap:6px;min-width:0;height:32px;padding:0 10px;
   border-radius:var(--r-pill);color:var(--text);font-size:var(--fs-2);transition:background .14s}
@@ -142,7 +150,8 @@
 .dv-pick:disabled{cursor:default}
 .dv-menu{position:absolute;right:max(0px,50% - 210px);bottom:calc(100% + 8px);z-index:2;width:min(288px,100%);
   max-height:min(420px,calc(100vh - 150px));overflow-y:auto;padding:var(--space-1);border-radius:20px;
-  background:var(--card);box-shadow:0 0 0 .5px var(--border-strong),0 18px 44px -16px rgba(0,0,0,.34);
+  background:var(--dv-pill);backdrop-filter:blur(28px) saturate(1.2);
+  box-shadow:0 0 0 .5px var(--border-strong),0 18px 44px -16px rgba(0,0,0,.34);
   transform-origin:80% 100%;animation:dv-pop .2s var(--dv-ease)}
 .dv-menu hr{height:.5px;margin:var(--space-1) var(--space-3);border:0;background:var(--border)}
 .dv-row{display:flex;align-items:center;gap:10px;width:100%;height:32px;padding:0 var(--space-3);border:0;
@@ -170,7 +179,8 @@ textarea.dv-in{display:block;width:100%;height:auto;padding:8px 12px;border-radi
   .dv:not(.marking){flex-direction:row}
   .dv:not(.marking) .dv-foot{position:relative;flex-direction:row;
     padding:var(--space-2) var(--space-3) var(--space-2) 0}
-  .dv:not(.marking) .dv-line{position:absolute;right:calc(100% + 4px);bottom:var(--space-2);max-width:200px;
+  .dv:not(.marking) .dv-line{position:absolute;right:calc(100% + 4px);bottom:var(--space-2);
+    width:max-content;max-width:min(320px,max(200px,calc(100vw - 380px)));height:auto;min-height:32px;flex-wrap:wrap;
     justify-content:flex-end;text-align:right}
   .dv:not(.marking) .dv-bar{width:40px;align-items:center}
   .dv:not(.marking) .dv-pill{flex-direction:column;width:40px;height:auto;padding:var(--space-1) 0}

@@ -17,7 +17,7 @@ export type TouchDeps = {
   send(m: ToSim): void;
   /** Vẽ chấm dưới ngón; ghost: mới rê, chưa chạm. */
   dots(p: Frac[], ghost: boolean): void;
-  /** Chữ bộ gõ đang soạn, chưa gửi. */
+  /** Chữ đang soạn, chưa vào máy. */
   draft(text: string): void;
 };
 
@@ -28,6 +28,14 @@ const COMBO: Record<string, number> = { a: 0x04, c: 0x06, x: 0x1b, z: 0x1d };
 const MODS: [keyof KeyboardEvent & string, number][] = [["ctrlKey", 0xe0], ["shiftKey", 0xe1], ["altKey", 0xe2],
   ["metaKey", 0xe3]];
 const PINCH_REST = 140;
+// Từ có dấu: chờ tay ngừng chừng này rồi mới đưa cả từ vào máy, vì bộ gõ còn có thể đổi dấu ở chữ sau.
+const WORD_MS = 260;
+// Chuỗi dài không có khoảng trắng (dán địa chỉ web): coi như xong một từ.
+const WORD_MAX = 80;
+const PLAIN = /^[ -~\n]*$/;
+const letters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+/** Từng ký tự như mắt thấy: một lần bấm Xóa là hết một ký tự. */
+const split = (s: string) => [...letters.segment(s)].map((q) => q.segment);
 
 export function hands(d: TouchDeps) {
   const cut = (n: number) => Math.min(1, Math.max(0, n));
@@ -57,6 +65,8 @@ export function hands(d: TouchDeps) {
   };
   d.glass.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || !d.live()) return;
+    // Chữ gõ trước cú chạm này phải vào ô cũ.
+    settle();
     // Giữ tiêu điểm ở ô nhập ẩn: chạm vào ô chữ trên máy là gõ được ngay.
     e.preventDefault();
     d.keys.focus({ preventScroll: true });
@@ -135,11 +145,39 @@ export function hands(d: TouchDeps) {
   // ---- Bàn phím
   const held = new Map<string, number[]>();
   let composing = false;
-  const flush = () => {
-    const text = d.keys.value;
-    d.keys.value = "";
+  // Từ đang gõ nằm nguyên trong ô nhập ẩn; sent là phần của từ ấy đã có trên máy. Nhiều bộ gõ tiếng Việt gõ chữ thường
+  // rồi xóa đi gõ lại chữ có dấu: để chúng sửa ở đây, máy nhận chữ không dấu ngay lập tức, từ có dấu thì cả từ một lần.
+  let sent = "";
+  let timer = 0;
+  const put = (text: string, erase: number) => {
+    if (!text) return d.send({ t: "text", text, erase });
+    for (let i = 0; i < text.length; i += 4000)
+      d.send({ t: "text", text: text.slice(i, i + 4000), ...(erase && !i ? { erase } : {}) });
+  };
+  /** Đưa phần còn thiếu của từ vào máy. Có dấu thì thay cả từ: dán nửa từ vào giữa chữ, iOS tự chèn khoảng trắng. */
+  const sync = (now: boolean) => {
+    clearTimeout(timer);
+    const want = d.keys.value;
+    if (want === sent) return d.draft("");
+    const [a, b] = [split(sent), split(want)];
+    let same = 0;
+    while (same < a.length && a[same] === b[same]) same++;
+    const add = b.slice(same).join("");
+    if (PLAIN.test(add)) put(add, a.length - same);
+    else if (now) put(want, a.length);
+    else {
+      d.draft(want);
+      timer = window.setTimeout(() => sync(true), WORD_MS);
+      return;
+    }
+    sent = want;
     d.draft("");
-    for (let i = 0; i < text.length; i += 4000) d.send({ t: "text", text: text.slice(i, i + 4000) });
+  };
+  /** Xong từ này: đưa nốt vào máy và bắt đầu từ mới. */
+  const settle = () => {
+    if (composing) return;
+    sync(true);
+    sent = d.keys.value = "";
   };
   const free = (code: string) => {
     for (const usage of (held.get(code) ?? []).reverse()) d.send({ t: "key", usage, down: false });
@@ -152,12 +190,15 @@ export function hands(d: TouchDeps) {
       e.preventDefault();
       return d.keys.blur();
     }
+    // Xóa trong từ đang gõ: ô nhập ẩn xóa trước, máy theo sau.
+    if (e.key === "Backspace" && d.keys.value && !e.metaKey && !e.ctrlKey && !e.altKey) return;
     const usage = e.metaKey || e.ctrlKey ? KEYS[e.key] ?? (e.metaKey ? COMBO[e.key.toLowerCase()] : undefined)
       : KEYS[e.key];
     if (!usage) return;
     e.preventDefault();
-    // Giữ phím: máy tự lặp lấy.
-    if (e.repeat || held.has(e.code)) return;
+    // Giữ phím: máy tự lặp lấy. Riêng Xóa có thể đang giữ từ lúc còn chữ trong ô nhập ẩn.
+    if (held.has(e.code) || (e.repeat && e.key !== "Backspace")) return;
+    settle();
     const all = [...MODS.filter(([k]) => e[k]).map(([, m]) => m), usage];
     held.set(e.code, all);
     for (const u of all) d.send({ t: "key", usage: u, down: true });
@@ -168,15 +209,24 @@ export function hands(d: TouchDeps) {
   d.keys.addEventListener("compositionstart", () => { composing = true; });
   d.keys.addEventListener("compositionend", () => {
     composing = false;
-    flush();
+    typed(true);
   });
   d.keys.addEventListener("input", () => {
     if (composing) d.draft(d.keys.value);
-    else flush();
+    else typed(false);
   });
+  const typed = (now: boolean) => {
+    const v = d.keys.value;
+    if (/\s$/.test(v) || v.length > WORD_MAX) return settle();
+    if (!/\s/.test(v)) return sync(now);
+    // Dán một đoạn: các từ trước đã xong, chỉ từ cuối còn sửa được.
+    sync(true);
+    sent = d.keys.value = v.slice(v.search(/\S+$/));
+  };
   d.keys.addEventListener("blur", () => {
     for (const code of [...held.keys()]) free(code);
-    if (d.keys.value) flush();
+    composing = false;
+    settle();
   });
   return { lift: () => { lift(); pinchEnd(); } };
 }
