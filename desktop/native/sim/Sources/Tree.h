@@ -11,4 +11,6 @@
 - (Json *)outline:(NSUInteger)max budget:(double)ms screen:(CGSize)screen;
 /// {r, s, l, v} của ô đang nhận phím; {} khi không có.
 - (Json *)focused;
+/// Toàn bộ chữ trong ô đang nhận phím; nil: không biết, hay là ô mật khẩu.
+- (NSString *)typed;
 @end

@@ -188,8 +188,9 @@ static Json *entry(NSAccessibilityElement *e) {
            @"cut": @(list.count >= max || nowMs() > _end)};
 }
 
-- (Json *)focused {
-  _end = nowMs() + 4000;
+/// Phần tử đang nhận phím; NSNull khi app không có phần tử nào như thế, nil khi máy không trả lời.
+- (id)holder:(double)budget {
+  _end = nowMs() + budget;
   NSAccessibilityElement *app = [self front:NULL];
   if (!app) return nil;
   // Phần tử của cầu nối chỉ trả ô đang nhận phím qua lối hỏi thuộc tính cũ.
@@ -197,11 +198,24 @@ static Json *entry(NSAccessibilityElement *e) {
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
   id e = [app accessibilityAttributeValue:NSAccessibilityFocusedUIElementAttribute];
 #pragma clang diagnostic pop
-  if (![e respondsToSelector:@selector(accessibilityRole)]) return @{};
+  if (![e respondsToSelector:@selector(accessibilityRole)]) return NSNull.null;
   own(e);
+  return e;
+}
+- (Json *)focused {
+  id e = [self holder:4000];
+  if (!e || e == NSNull.null) return e ? @{} : nil;
   NSString *s = text([e accessibilitySubrole]);
   BOOL secret = [s isEqual:NSAccessibilitySecureTextFieldSubrole];
   return @{@"r": text([e accessibilityRole]), @"s": s, @"l": text([e accessibilityLabel]),
            @"v": secret ? @"" : text([e accessibilityValue])};
+}
+- (NSString *)typed {
+  id e = [self holder:600];
+  if (!e || e == NSNull.null) return nil;
+  if ([[e accessibilitySubrole] isEqual:NSAccessibilitySecureTextFieldSubrole]) return nil;
+  id v = [e accessibilityValue];
+  if ([v isKindOfClass:NSAttributedString.class]) v = [(NSAttributedString *)v string];
+  return [v isKindOfClass:NSString.class] ? v : nil;
 }
 @end

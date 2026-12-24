@@ -51,6 +51,7 @@ static NSUInteger edgeOf(CGPoint p) {
   SimPasteboard *_pb;
   NSPasteboard *_board;
   NSMutableSet<NSNumber *> *_held;
+  NSMutableDictionary<NSNumber *, NSArray<NSNumber *> *> *_pressed;
   BOOL _down, _two;
   CGPoint _a, _b;
   uint64_t _run;
@@ -62,15 +63,20 @@ static NSUInteger edgeOf(CGPoint p) {
   // Bảng nhớ tạm của máy trước khi dán, và lượt dán mới nhất.
   NSArray<NSPasteboardItem *> *_before;
   uint64_t _paste;
+  // Mọi việc với bảng nhớ tạm chạy ở đây: máy có khi trả lời sau vài giây, lệnh dừng không được chờ theo.
+  dispatch_queue_t _clip;
 }
 
 - (instancetype)initWithDevice:(SimDevice *)d {
   if (!(self = [super init])) return nil;
   _dev = d;
   _held = [NSMutableSet new];
+  _pressed = [NSMutableDictionary new];
   _screenID = 1;
   _q = dispatch_queue_create("synchro.sim.input",
     dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0));
+  _clip = dispatch_queue_create("synchro.sim.clip",
+    dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0));
   _touch = (TouchMessage)dlsym(RTLD_DEFAULT, "IndigoHIDMessageForMouseNSEvent");
   _key = (KeyMessage)dlsym(RTLD_DEFAULT, "IndigoHIDMessageForKeyboardArbitrary");
   _button = (ButtonMessage)dlsym(RTLD_DEFAULT, "IndigoHIDMessageForButton");
@@ -85,6 +91,8 @@ static NSUInteger edgeOf(CGPoint p) {
   _touches = _hid && [self probe];
   _keys = _hid && _key != NULL;
   [self openBoard];
+  // Lần hỏi đầu tiên có khi mất vài giây khi máy đang bận: hỏi ngay lúc mở, đừng để người dùng chờ ở chữ đầu tiên.
+  dispatch_async(_clip, ^{ [self pull:8000 until:nil]; });
   return self;
 }
 
@@ -222,6 +230,8 @@ static BOOL readPoints(NSArray *list, NSUInteger from, CGPoint *a, CGPoint *b, B
     [self put:UP a:_a b:_two ? &b : NULL];
   }
   for (NSNumber *k in [_held copy]) [self key:k.unsignedIntValue down:NO];
+  for (NSArray<NSNumber *> *b in _pressed.allValues)
+    [self button:b[0].unsignedIntValue usage:b[1].unsignedIntValue down:NO];
 }
 
 // ---- Phím, chữ
@@ -242,7 +252,8 @@ static BOOL readPoints(NSArray *list, NSUInteger from, CGPoint *a, CGPoint *b, B
 - (void)openBoard {
   Class listener = NSClassFromString(@"SimPasteboardPlus.SimPasteboardInterfaceListener");
   Class c = NSClassFromString(@"SimPasteboardPlus.SimPasteboardInterface");
-  if (![listener respondsToSelector:@selector(machServiceName)] || ![c instancesRespondToSelector:@selector(push)]
+  if (![_dev respondsToSelector:@selector(lookup:error:)] ||
+      ![listener respondsToSelector:@selector(machServiceName)] || ![c instancesRespondToSelector:@selector(push)]
       || ![c instancesRespondToSelector:@selector(pull)]
       || ![c instancesRespondToSelector:@selector(initWithConnectingToPort:managingPasteboard:delegate:delegateQueue:)])
     return;
@@ -260,7 +271,7 @@ static BOOL readPoints(NSArray *list, NSUInteger from, CGPoint *a, CGPoint *b, B
   _pasteboard = _pb != nil;
 }
 - (void)simPasteboardDidLoseConnection:(__unused id)b {
-  dispatch_async(_q, ^{
+  dispatch_async(_clip, ^{
     self->_pb = nil;
     self->_before = nil;
   });
@@ -275,7 +286,8 @@ static BOOL readPoints(NSArray *list, NSUInteger from, CGPoint *a, CGPoint *b, B
     NSInteger was = _board.changeCount;
     [_pb pull];
     while (_board.changeCount == was && nowMs() < end) usleep(1000);
-    if (!want || [[_board stringForType:NSPasteboardTypeString] isEqual:want]) return _board.changeCount != was;
+    if (_board.changeCount == was) return NO;
+    if (!want || [[_board stringForType:NSPasteboardTypeString] isEqual:want]) return YES;
   }
   return NO;
 }
@@ -291,18 +303,23 @@ static NSArray *copyItems(NSPasteboard *b) {
   }
   return out;
 }
-- (NSString *)paste:(NSString *)s {
+/// Đặt chữ vào bảng nhớ tạm của máy. Chạy trên _clip.
+- (BOOL)load:(NSString *)s {
   if (!_pb) [self openBoard];
-  if (!_pb) return @"no_paste";
+  if (!_pb) return NO;
   uint64_t mine = ++_paste;
   if (!_before && [self pull:400 until:nil]) _before = copyItems(_board);
-  [_board clearContents];
-  [_board setString:s forType:NSPasteboardTypeString];
-  [_pb push];
-  if (![self pull:5000 until:s]) return @"no_paste";
-  [self press:0x19 with:COMMAND];
+  // Lần hỏi trước trả lời muộn sẽ ghi đè lên chữ vừa đặt, và máy nhận nhầm chữ cũ: thấy không phải chữ của mình thì
+  // đẩy lại.
+  BOOL ok = NO;
+  for (double end = nowMs() + 8000; !ok && nowMs() < end;) {
+    [_board clearContents];
+    [_board setString:s forType:NSPasteboardTypeString];
+    [_pb push];
+    ok = [self pull:700 until:s];
+  }
   // Trả lại bảng nhớ tạm khi app đã kịp đọc và không còn chữ nào đang gõ tiếp.
-  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1200 * NSEC_PER_MSEC), _q, ^{
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1200 * NSEC_PER_MSEC), _clip, ^{
     if (mine != self->_paste || !self->_pb) return;
     NSArray *old = self->_before;
     self->_before = nil;
@@ -310,7 +327,7 @@ static NSArray *copyItems(NSPasteboard *b) {
     if (old.count) [self->_board writeObjects:old];
     [self->_pb push];
   });
-  return nil;
+  return ok;
 }
 
 - (void)text:(NSString *)s paste:(BOOL)paste erase:(NSUInteger)erase done:(void (^)(NSString *))done {
@@ -318,19 +335,42 @@ static NSArray *copyItems(NSPasteboard *b) {
   for (NSUInteger i = 0; i < MIN(erase, 200u); i++) [self press:0x2A with:0];
   BOOL shift;
   for (NSUInteger i = 0; i < s.length && !paste; i++) paste = !usageOf([s characterAtIndex:i], &shift);
-  if (!paste) {
-    [self keysFor:s from:0 run:_run done:done];
-    return;
-  }
+  uint64_t run = _run;
+  if (!paste) return [self keysFor:s from:0 run:run done:done];
   // Dòng cuối là phím Return: người dùng muốn gửi đi, không phải chèn thêm một dòng.
   BOOL enter = [s hasSuffix:@"\n"];
   NSString *body = enter ? [s substringToIndex:s.length - 1] : s;
-  NSString *bad = body.length ? [self paste:body] : nil;
-  if (bad || !enter) return done(bad);
-  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 120 * NSEC_PER_MSEC), _q, ^{
-    [self press:0x28 with:0];
-    done(nil);
+  dispatch_async(_clip, ^{
+    NSString *was = self.typed ? self.typed() : nil;
+    BOOL ok = [self load:body];
+    dispatch_async(self->_q, ^{
+      // Bấm Dừng hay chạm vào máy trong lúc chờ: chữ chưa vào ô nào, và không được bấm gửi.
+      if (run != self->_run) return done(@"cancelled");
+      if (!ok) return done(@"no_paste");
+      [self press:0x19 with:COMMAND];
+      dispatch_async(self->_clip, ^{
+        [self landed:body after:was];
+        dispatch_async(self->_q, ^{
+          if (!enter) return done(nil);
+          if (run != self->_run) return done(@"cancelled");
+          [self press:0x28 with:0];
+          done(nil);
+        });
+      });
+    });
   });
+}
+/// App đọc bảng nhớ tạm ở nhịp của nó: chờ chữ hiện trong ô rồi mới cho lần dán sau thay bảng, nếu không hai lần dán liền
+/// nhau ra cùng một chữ.
+- (void)landed:(NSString *)s after:(NSString *)was {
+  if (!was) {
+    usleep(250000);
+    return;
+  }
+  for (double end = nowMs() + 900; nowMs() < end; usleep(8000)) {
+    NSString *now = self.typed();
+    if (now && ![now isEqual:was] && [now localizedStandardContainsString:s]) return;
+  }
 }
 /// Từng cụm phím, nghỉ giữa chừng: app kịp nhận, và lệnh dừng chen vào được.
 - (void)keysFor:(NSString *)s from:(NSUInteger)i run:(uint64_t)run done:(void (^)(NSString *))done {
@@ -349,6 +389,8 @@ static NSArray *copyItems(NSPasteboard *b) {
 // ---- Nút cứng, xoay
 - (NSString *)button:(uint32_t)page usage:(uint32_t)usage down:(BOOL)down {
   if (!_hid) return @"no_button";
+  NSNumber *which = @((uint64_t)page << 32 | usage);
+  _pressed[which] = down ? @[@(page), @(usage)] : nil;
   uint32_t dir = down ? 1 : 2;
   // Ba nút hệ thống có mã riêng từ trước; các nút còn lại đi theo mã HID ghi trong hồ sơ của loại máy.
   int own = page == 0x0C ? (usage == 0x40 ? 0 : usage == 0x30 ? 1 : usage == 0x95 ? 0xBB8 : -1) : -1;

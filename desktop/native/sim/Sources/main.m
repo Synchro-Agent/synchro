@@ -24,6 +24,15 @@ static _Noreturn void die(NSString *code, NSString *message) {
   exit(3);
 }
 
+/// Khung riêng của Xcode ném lỗi khi kiểu dữ liệu đã đổi: báo rõ để tiến trình chính đi đường dự phòng, không sập.
+static void guarded(NSString *what, void (^f)(void)) {
+  @try {
+    f();
+  } @catch (NSException *e) {
+    die(@"no_api", [NSString stringWithFormat:@"%@: %@", what, e.reason]);
+  }
+}
+
 static BOOL load(NSArray<NSString *> *paths) {
   for (NSString *p in paths)
     if (dlopen(p.fileSystemRepresentation, RTLD_NOW | RTLD_GLOBAL)) return YES;
@@ -60,8 +69,10 @@ static void start(int tries) {
   __block BOOL ok = NO;
   __block Json *info = nil;
   dispatch_sync(s.q, ^{
-    ok = [s attach];
-    if (ok) info = s.info;
+    guarded(@"Screen", ^{
+      ok = [s attach];
+      if (ok) info = s.info;
+    });
   });
   if (!ok) {
     if (tries <= 0) die(@"no_screen", @"");
@@ -69,9 +80,17 @@ static void start(int tries) {
     return;
   }
   screen = s;
-  input = [[Input alloc] initWithDevice:device];
-  input.screenID = s.screenID;
-  tree = [[Tree alloc] initWithDevice:device];
+  guarded(@"Input", ^{
+    input = [[Input alloc] initWithDevice:device];
+    input.screenID = s.screenID;
+    tree = [[Tree alloc] initWithDevice:device];
+    Tree *t = tree;
+    if (t.ready) input.typed = ^{
+      __block NSString *v = nil;
+      dispatch_sync(t.q, ^{ v = [t typed]; });
+      return v;
+    };
+  });
   emitEvent(@"ready", @{@"api": @(API), @"screen": info, @"touch": @(input.touches), @"keys": @(input.keys),
     @"paste": @(input.pasteboard), @"tree": @(tree.ready), @"pid": @(getpid()), @"at": @(nowMs())});
 }
@@ -125,9 +144,8 @@ static void run(Json *j) {
   } else if ([op isEqual:@"key_frame"]) {
     dispatch_async(s.q, ^{ [s requestKey]; });
   } else if ([op isEqual:@"touch"]) {
-    dispatch_async(in.q, ^{
-      answer(rid, [in touch:str(j, @"phase") points:arr(j, @"p")]);
-    });
+    dispatch_async(in.q, ^{ answer(rid, [in touch:str(j, @"phase") points:arr(j, @"p")]); });
+    dispatch_async(s.q, ^{ [s handsOn]; });
   } else if ([op isEqual:@"gesture"]) {
     dispatch_async(in.q, ^{
       [in gesture:arr(j, @"steps") done:^(NSString *e) { answer(rid, e); }];
@@ -135,12 +153,14 @@ static void run(Json *j) {
   } else if ([op isEqual:@"scroll"]) {
     CGPoint at = CGPointMake(num(j, @"x", -1), num(j, @"y", -1)), by = CGPointMake(num(j, @"dx", 0), num(j, @"dy", 0));
     dispatch_async(in.q, ^{ [in scroll:at by:by]; });
+    dispatch_async(s.q, ^{ [s handsOn]; });
   } else if ([op isEqual:@"cancel"]) {
     dispatch_async(in.q, ^{
       [in cancel];
       reply(rid, nil);
     });
   } else if ([op isEqual:@"key"]) {
+    dispatch_async(s.q, ^{ [s handsOn]; });
     dispatch_async(in.q, ^{ answer(rid, [in key:(uint32_t)num(j, @"usage", 0) down:[j[@"down"] boolValue]]); });
   } else if ([op isEqual:@"text"]) {
     NSString *text = str(j, @"text") ?: @"";
@@ -224,14 +244,20 @@ int main(int argc, const char *argv[]) {
         @autoreleasepool {
           NSData *b = [NSData dataWithBytes:line length:(NSUInteger)n];
           Json *j = [NSJSONSerialization JSONObjectWithData:b options:0 error:nil];
-          if ([j isKindOfClass:NSDictionary.class]) dispatch_sync(life, ^{ run(j); });
+          // Không chờ: lúc nối vào máy bị kẹt thì luồng này vẫn phải thấy được stdin đóng.
+          if ([j isKindOfClass:NSDictionary.class]) dispatch_async(life, ^{ run(j); });
           else emitEvent(@"note", @{@"what": @"bad_line"});
         }
       }
       // Synchro đã đóng hay bị tắt ngang: nhấc ngón còn đang chạm rồi thoát.
-      Input *in = input;
-      if (in) dispatch_sync(in.q, ^{ [in cancel]; });
-      usleep(20000);
+      dispatch_async(life, ^{
+        Input *in = input;
+        if (in) dispatch_sync(in.q, ^{ [in cancel]; });
+        usleep(20000);
+        _exit(0);
+      });
+      // Phần nào đó của máy giả lập không trả lời: vẫn phải thoát.
+      usleep(500000);
       _exit(0);
     }];
     dispatch_async(life, ^{

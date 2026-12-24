@@ -32,6 +32,14 @@ static const size_t CELL_W = 96, CELL_H = 208;
   VTPixelTransferSessionRef _shrink;
   CVPixelBufferRef _small;
   uint8_t *_ref;
+  double _handsUntil;
+  BOOL _guarding;
+}
+- (void)dealloc {
+  if (_px) CVPixelBufferRelease(_px);
+  if (_small) CVPixelBufferRelease(_small);
+  if (_shrink) CFRelease(_shrink);
+  free(_ref);
 }
 
 - (instancetype)initWithDevice:(SimDevice *)d {
@@ -66,8 +74,8 @@ static const size_t CELL_W = 96, CELL_H = 208;
     id<SimScreenProps> s = known ? d.screenProperties : nil;
     // Loại 0 là màn hình gắn liền máy; màn hình ngoài, CarPlay không phải cái người dùng đang cầm.
     if (s && [s respondsToSelector:@selector(screenType)] && s.screenType != 0) continue;
-    uint32_t sid = s ? s.screenID : 1;
-    BOOL lit = !s || s.powerState != 0;
+    uint32_t sid = [s respondsToSelector:@selector(screenID)] ? s.screenID : 1;
+    BOOL lit = ![s respondsToSelector:@selector(powerState)] || s.powerState != 0;
     if (!best || (lit && !bestLit) || (lit == bestLit && sid < bestId)) {
       best = d;
       bestId = sid;
@@ -78,6 +86,9 @@ static const size_t CELL_W = 96, CELL_H = 208;
   return best;
 }
 
+static uint32_t uiOf(id<SimScreenProps> p) {
+  return [p respondsToSelector:@selector(uiOrientation)] ? p.uiOrientation : 1;
+}
 - (BOOL)attach {
   _scr = [self find];
   if (!_scr) return NO;
@@ -92,9 +103,9 @@ static const size_t CELL_W = 96, CELL_H = 208;
   if ([_scr respondsToSelector:@selector(registerScreenCallbacksWithUUID:callbackQueue:frameCallback:
                                          surfacesChangedCallback:propertiesChangedCallback:)]) {
     _source = @"screen";
-    [self setUi:_scr.screenProperties.uiOrientation];
+    [self setUi:[_scr respondsToSelector:@selector(screenProperties)] ? uiOf(_scr.screenProperties) : 1];
     [_scr registerScreenCallbacksWithUUID:_uuid callbackQueue:_q frameCallback:frame surfacesChangedCallback:surfaces
-                propertiesChangedCallback:^(id<SimScreenProps> p) { [me turned:p.uiOrientation]; }];
+                propertiesChangedCallback:^(id<SimScreenProps> p) { [me turned:uiOf(p)]; }];
   } else if ([_scr respondsToSelector:@selector(registerCallbackWithUUID:damageRectanglesCallback:)]) {
     _source = @"damage";
     dispatch_queue_t q = _q;
@@ -203,6 +214,7 @@ static const size_t CELL_W = 96, CELL_H = 208;
   if (wait > 0) return [self later:wait];
   _dirty = NO;
   _last = _sent = now;
+  _seed = _surface.seed;
   BOOL key = _key;
   _key = NO;
   if (![_enc encode:_px turn:_turn seq:++_seq key:key]) {
@@ -222,6 +234,40 @@ static const size_t CELL_W = 96, CELL_H = 208;
   });
 }
 
+/// Tay đang chạm mà lâu không có hình: so số hiệu của bề mặt, lời báo khung bị lỡ thì tự lấy khung mới.
+- (void)handsOn {
+  _handsUntil = nowMs() + 1000;
+  if (_guarding || !_on) return;
+  _guarding = YES;
+  [self guard];
+}
+- (void)guard {
+  __weak Screen *me = self;
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), _q, ^{
+    Screen *s = me;
+    if (!s) return;
+    if (!s->_on || !s->_scr || nowMs() > s->_handsUntil) {
+      s->_guarding = NO;
+      return;
+    }
+    double quiet = nowMs() - s->_last;
+    if (quiet > 300 && !s->_dirty && [s fresh]) {
+      emitEvent(@"note", @{@"what": @"frame_missed", @"ms": @(round(quiet))});
+      [s painted];
+    }
+    [s guard];
+  });
+}
+/// Bề mặt đang hiện khác với khung gửi gần nhất.
+- (BOOL)fresh {
+  IOSurface *now = _scr.framebufferSurface;
+  if (!now) return NO;
+  if (IOSurfaceGetID((__bridge IOSurfaceRef)now) != IOSurfaceGetID((__bridge IOSurfaceRef)_surface)) [self take:now];
+  else if (now.seed == _seed) return NO;
+  _seed = now.seed;
+  return YES;
+}
+
 // Xcode lạ không báo khung nào: xem số hiệu của bề mặt, chỉ tốn một lần đọc bộ nhớ mỗi nhịp.
 - (void)startPoll {
   if (_poll) return;
@@ -230,12 +276,7 @@ static const size_t CELL_W = 96, CELL_H = 208;
   __weak Screen *me = self;
   dispatch_source_set_event_handler(_poll, ^{
     Screen *s = me;
-    if (!s) return;
-    IOSurface *now = s->_scr.framebufferSurface;
-    if (now.seed == s->_seed) return;
-    s->_seed = now.seed;
-    if (IOSurfaceGetID((__bridge IOSurfaceRef)now) != IOSurfaceGetID((__bridge IOSurfaceRef)s->_surface)) [s take:now];
-    [s painted];
+    if (s && [s fresh]) [s painted];
   });
   dispatch_resume(_poll);
 }

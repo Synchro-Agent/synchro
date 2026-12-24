@@ -18,6 +18,8 @@
 - (void)view:(BOOL)on max:(uint32_t)max fps:(double)fps;
 - (void)requestKey;
 - (void)ack:(uint32_t)seq;
+/// Người dùng hay model vừa chạm: trong một giây tới, khung nào bị lỡ thì tự bù.
+- (void)handsOn;
 - (NSData *)still:(size_t)max points:(CGSize)points png:(BOOL)png;
 - (void)settle:(double)quiet timeout:(double)timeout done:(void (^)(BOOL calm, double ms))done;
 @end

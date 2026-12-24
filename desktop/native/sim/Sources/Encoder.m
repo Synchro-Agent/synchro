@@ -7,6 +7,8 @@
 #import <ImageIO/ImageIO.h>
 #import <VideoToolbox/VideoToolbox.h>
 
+// Phiên nén không mở được thường là tạm thời (máy vừa thức, bộ nén đang bận): đi ảnh JPEG một lúc rồi thử lại.
+static const double RETRY_MS = 5000;
 static const uint8_t START[4] = {0, 0, 0, 1};
 
 /// Mẫu AVCC (độ dài đứng trước) → Annex B (mã bắt đầu đứng trước). Khung khóa kèm SPS, PPS để vào giữa chừng cũng
@@ -45,6 +47,7 @@ static NSData *annexB(CMSampleBufferRef sb, BOOL key) {
   VTPixelTransferSessionRef _copy;
   CVPixelBufferPoolRef _pool;
   size_t _w, _h;
+  double _retry;
 }
 
 - (instancetype)init {
@@ -96,6 +99,7 @@ static NSData *annexB(CMSampleBufferRef sb, BOOL key) {
     emitEvent(@"note", @{@"what": @"encoder", @"code": @(st)});
   }
   _codec = _vt ? 0 : 1;
+  _retry = _vt ? INFINITY : nowMs() + RETRY_MS;
   NSDictionary *px = @{
     (id)kCVPixelBufferPixelFormatTypeKey: @(_vt ? kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
                                                 : kCVPixelFormatType_32BGRA),
@@ -114,7 +118,7 @@ static NSData *annexB(CMSampleBufferRef sb, BOOL key) {
   // H.264 cần cạnh chẵn.
   size_t w = MAX((size_t)2, (size_t)lround(sw * k) & ~(size_t)1);
   size_t h = MAX((size_t)2, (size_t)lround(sh * k) & ~(size_t)1);
-  if (w != _w || h != _h) {
+  if (w != _w || h != _h || (!_vt && nowMs() > _retry)) {
     if (![self open:w height:h]) return NO;
     key = YES;
   }
