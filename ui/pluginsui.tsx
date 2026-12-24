@@ -87,6 +87,7 @@ export function PreviewModal({ target, admin, note, onClose, onDone }: { target:
           ? <div className="pl-load"><Spinner className="art-spin" />
           <span>Reading the repository and checking every skill…</span></div> : (
           <>
+            <div className="pl-body">
             <p className="d">{pv.def.description}</p>
             {note && <div className="pl-note"><I.InfoCircle size={14} /><span>{note}</span></div>}
             <div className="pl-sum">
@@ -96,6 +97,7 @@ export function PreviewModal({ target, admin, note, onClose, onDone }: { target:
             <div className="pl-list">
               {pv.skills.map((s) => <SkillLine key={`${s.repo}/${s.dir}`} s={s} checked={!s.blocked && !s.duplicateOf && !skip.has(s.name)} disabled={!!s.blocked || !!s.duplicateOf}
                 onToggle={() => setSkip((x) => { const y = new Set(x); if (y.has(s.name)) y.delete(s.name); else y.add(s.name); return y; })} />)}
+            </div>
             </div>
             {admin && (
               <div className="pl-scope">
@@ -175,6 +177,7 @@ function Detail({ p: sum, admin, onClose, onChange: up }: { p: PluginSummary; ad
           <PlugMark id={p.catalogId} size={44} />
           <div><h2 data-notr>{p.name}</h2><div className="pl-tags">{p.scope === "org" ? <Badge kind="ok">Everyone</Badge> : <Badge kind="">Personal</Badge>}{p.studio && <Badge kind="studio">{STUDIO[p.studio]} studio</Badge>}<Badge kind={RISK[p.risk][1]}>{RISK[p.risk][0]}</Badge>{p.licenses.map((l) => <Badge key={l} kind="">{l}</Badge>)}</div></div>
         </div>
+        <div className="pl-body">
         <p className="d" data-notr={untranslated(p.description) || undefined}>{p.description}</p>
         <div className="pl-rows">
           <div className="pl-row"><div><b>Turned on</b><span>{p.scope === "org" && !admin ? "Turn it off just for you." : "Off: no skill of this plugin is used anywhere."}</span></div>
@@ -194,6 +197,7 @@ function Detail({ p: sum, admin, onClose, onChange: up }: { p: PluginSummary; ad
             className="pl-use">{s.useCount}×</span>}{manage && <button className={`toggle ${s.enabled ? "on" : ""}`}
             role="switch" aria-checked={s.enabled} aria-label={s.name}
             onClick={() => patch({ skills: { [s.name]: !s.enabled } })} />}</>} />)}
+        </div>
         </div>
         <div className="modal-foot pl-acts">
           {manage && <button className="btn danger" onClick={remove}>Uninstall</button>}
@@ -374,7 +378,9 @@ export function SkillHub() {
     return (
     <div key={x.catalogId} className={`pl-dcard${inst ? " click" : ""}`} onClick={inst ? (e) => { if (!(e.target as Element).closest("button")) setOpen(inst.id); } : undefined}>
       <PlugMark id={x.catalogId} size={44} />
-      <div className="pl-dcard-t"><b data-notr>{x.name}</b><span>{x.tagline}</span><em><span><span data-notr={untranslated(x.author ?? "") || undefined}>{x.author}</span> ·</span> <span>{x.skillCount} skill ·</span> <span>{x.license}</span></em></div>
+      <div className="pl-dcard-t"><b data-notr>{x.name}</b><span>{x.tagline}</span>
+        <em><span><span data-notr={untranslated(x.author ?? "") || undefined}>{x.author}</span> ·</span>{" "}
+          <span>{inst?.skills.length ?? x.skillCount} skill ·</span> <span>{x.license}</span></em></div>
       {plusBtn(x)}
     </div>
     );
