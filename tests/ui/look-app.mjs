@@ -2,6 +2,7 @@
 // - Trang đăng nhập: tiêu đề mảnh, icon cùng một bộ, khoảng cách đều, màn hẹp không có đường kẻ cắt ngang nút.
 // - Cài đặt: thẻ chống bot cách hàng dưới như các nhóm khác, mô tả trong thẻ là chữ nhỏ, một kiểu công tắc, nhãn trung
 // tính.
+// - Gợi ý khi rê chuột không biến mất khi một vùng khác cuộn.
 // - Autopilot trên điện thoại: nút cuối hộp xếp dọc, không rớt lẻ; ô giờ cao bằng ô ngày.
 // - Levitate: tiêu đề lớn hơn chữ thường, danh sách có dấu, vòng quay cạnh việc đang làm, thẻ tệp có đủ lề, nút model
 //   không trống, tên phiên trên điện thoại còn đọc được, trang chỉ tải trước phông nó dùng.
@@ -99,6 +100,27 @@ async function settings() {
       .map((e) => { const b = e.getBoundingClientRect(); return Math.round(b.width) + "x" + Math.round(b.height); })`);
     ok(sw.length > 0 && sw.every((x) => x === "38x22"), `${names[0]}: mọi công tắc cùng một cỡ`, sw);
   }
+}
+
+async function tips() {
+  console.log("Gợi ý khi rê chuột");
+  await t.size(1280, 900); await P("Page.navigate", { url: B + "/" });
+  const at = `document.querySelector(".head [data-tip], header [data-tip], .top [data-tip]")
+    ?? [...document.querySelectorAll("[data-tip]")].find((e) => e.getBoundingClientRect().width > 0)`;
+  await need(`!!document.querySelector("textarea") && !!(${at})`, "trang chủ"); await sleep(1500);
+  const box = await ev(`(() => { const b = (${at}).getBoundingClientRect(); return [b.x + b.width / 2,
+    b.y + b.height / 2]; })()`);
+  await t.hover(box[0], box[1]);
+  await need(`!!document.querySelector(".tip-float.on")`, "gợi ý hiện", 5000);
+  const scroll = (into) => ev(`(async () => { const d = document.createElement("div");
+    d.innerHTML = "<p style='height:900px'></p>";
+    d.style.cssText = "position:fixed;left:0;bottom:0;width:20px;height:20px;overflow:auto;opacity:0";
+      document.body.append(d);
+    ${into ? `document.dispatchEvent(new Event("scroll"));` : "d.scrollTop = 50;"}
+    await new Promise((y) => setTimeout(y, 300)); d.remove();
+    return !!document.querySelector(".tip-float.on"); })()`);
+  ok(await scroll(false), "vùng khác cuộn: gợi ý đứng yên");
+  ok(!(await scroll(true)), "vùng chứa nút cuộn: gợi ý ẩn");
 }
 
 async function autopilot() {
@@ -242,7 +264,7 @@ async function levitate() {
 }
 
 try {
-  for (const f of [signIn, settings, autopilot, levitate]) {
+  for (const f of [signIn, settings, tips, autopilot, levitate]) {
     try { await f(); } catch (e) {
       ok(false, f.name + ": chạy hết", e.stack ?? String(e));
       await t.shot("dừng-" + f.name);

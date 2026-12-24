@@ -83,12 +83,15 @@ export function installTips() {
     cur = target; show(target);
   };
   const off = () => hide();
+  // Chỉ vùng cuộn chứa phần tử đang rê mới làm nó chạy khỏi gợi ý: cột chat tự cuộn thì gợi ý của thanh công cụ artifact
+  // ở cột bên vẫn đúng chỗ, ẩn đi là mất hẳn vì con trỏ không rời nút.
+  const scrolled = (e: Event) => { if (cur && (!cur.isConnected || (e.target as Node).contains(cur))) hide(); };
   document.addEventListener("pointerover", over, true);
   document.addEventListener("focusin", focus, true);
   document.addEventListener("focusout", off, true);
   document.addEventListener("pointerdown", off, true);
   document.addEventListener("keydown", off, true);
-  addEventListener("scroll", off, true);
+  addEventListener("scroll", scrolled, true);
   addEventListener("blur", off);
   return () => {
     delete document.documentElement.dataset.tips;
@@ -97,7 +100,7 @@ export function installTips() {
     document.removeEventListener("focusout", off, true);
     document.removeEventListener("pointerdown", off, true);
     document.removeEventListener("keydown", off, true);
-    removeEventListener("scroll", off, true);
+    removeEventListener("scroll", scrolled, true);
     removeEventListener("blur", off);
     hide(); tip?.remove(); tip = null;
   };

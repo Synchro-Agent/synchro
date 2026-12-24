@@ -94,7 +94,7 @@ try {
   console.log("3. Cài đặt");
   await t.P("Page.addScriptToEvaluateOnNewDocument", { source: `(() => { const l = window.__mem = [];
     const f = () => { const m = document.querySelector(".bn-mem"), p = document.querySelector(".bn>p.d");
-      if (m && p) { const y = Math.round(m.getBoundingClientRect().top - p.getBoundingClientRect().top);
+      if (m && p) { const y = m.offsetTop - p.offsetTop;
         if (l.at(-1) !== y) l.push(y); }
       requestAnimationFrame(f); }; requestAnimationFrame(f); })()` });
   await t.size(1440, 900);
@@ -102,7 +102,7 @@ try {
   await must(`!!document.querySelector(".bn .bn-mem")`, 60000, "Cài đặt → Bộ não");
   await must(`!!document.querySelector(".bn-mini canvas")`, 30000, "đồ thị");
   await sleep(800);
-  // So với đầu trang Cài đặt: cả hộp thoại còn trượt vài px lúc mở.
+  // So với đầu trang Cài đặt và đo theo bố cục: hộp thoại phóng nhẹ lúc mở làm mọi khoảng cách trên màn hình đổi theo.
   const tops = await t.ev("window.__mem");
   ok(Math.max(...tops) - Math.min(...tops) <= 4, "mục Ký ức không bị đẩy xuống khi số liệu và đồ thị về", tops);
   for (const w of [390, 520, 900, 1041, 1440]) {

@@ -187,7 +187,15 @@ const runSize = async (size, theme) => {
     for (let i = 0; i < n; i++) {
       const c = await ev(`(() => { const el = document.querySelector('[data-tipcheck="${i}"]'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, tip: el.getAttribute("data-tip") }; })()`);
       if (!c) continue;
-      await P("Input.dispatchMouseEvent", { type: "mouseMoved", x: c.x, y: c.y }); await sleep(650);
+      await P("Input.dispatchMouseEvent", { type: "mouseMoved", x: c.x, y: c.y });
+      // Gợi ý hiện sau 400 ms; máy bận thì chậm hơn: chờ đúng chữ của nó, quá 3 giây mới coi là không hiện.
+      await sleep(400);
+      for (let w = 0; w < 26; w++) {
+        if (await ev(`document.querySelector(".tip-float.on")?.textContent === ${JSON.stringify(c.tip)}`)) break;
+        await sleep(100);
+      }
+      // Khung nổi trượt vào chỗ trong một nhịp ngắn: chờ nó đứng yên rồi mới đo mép.
+      await sleep(150);
       checked++;
       // Gợi ý nổi (tips.ts): khung .tip-float gắn vào body; phải hiện đúng chữ và nằm trọn trong màn hình.
       const fl = await ev(`(() => { const t = document.querySelector(".tip-float.on"); if (!t) return null; const r = t.getBoundingClientRect(); return { text: t.textContent, left: r.left, top: r.top, right: r.right, bottom: r.bottom, cut: t.scrollWidth > t.clientWidth + 1 }; })()`);
