@@ -45,8 +45,9 @@ const sendMsg = async (text) => {
   await t.key("Enter", "Enter", 13);
 };
 const sidNow = () => ev(`Number(/^#s=(\\d+)$/.exec(location.hash)?.[1] ?? 0) || null`);
+// Tên phiên viết hoa chữ đầu của câu người dùng gõ: so không phân biệt hoa thường.
 const row = (title) => `[...document.querySelectorAll('[data-testid="conversation-row-sidebar"]')]
-  .find((r) => r.textContent.includes(${JSON.stringify(title)}))`;
+  .find((r) => r.textContent.toLowerCase().includes(${JSON.stringify(title.toLowerCase())}))`;
 
 try {
   await t.size(1440, 900);
