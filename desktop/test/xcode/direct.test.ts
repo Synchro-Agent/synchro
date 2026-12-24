@@ -148,6 +148,10 @@ test("chạm, cuộn, phím, chữ, nút của người dùng tới thẳng máy
   assert.deepEqual(ops().map((o) => o.op).sort(), [...want].sort());
   assert.deepEqual(ops().filter((o) => o.op === "touch").map((o) => o.phase), ["down", "move", "up"]);
   assert.equal(ops().find((o) => o.op === "text")!.text, "xin chào ươ");
+  // Nút Màn hình chính: một lệnh trọn vẹn, helper tự giữ nhịp.
+  a.st.hear({ t: "button", page: 12, usage: 0x40, tap: true });
+  await until(() => ops().at(-1)?.usage === 0x40, "bấm Màn hình chính");
+  assert.deepEqual([ops().at(-1)!.ms, ops().filter((o) => o.usage === 0x40).length], [80, 1]);
   // Khung đóng giữa một cú kéo: chỉ thứ khung này đang giữ được nhả, không hủy việc của ai khác.
   a.st.hear({ t: "touch", phase: "down", p: [0.3, 0.3] });
   a.st.close();

@@ -19,7 +19,8 @@ export type ToSim =
   | { t: "scroll"; at: [number, number]; by: [number, number] }
   | { t: "key"; usage: number; down: boolean }
   | { t: "text"; text: string; erase?: number }
-  | { t: "button"; page: number; usage: number; down: boolean }
+  // tap: bấm rồi nhả ngay; helper tự giữ đúng nhịp nên khung hay app có khựng cũng không thành nhấn giữ.
+  | { t: "button"; page: number; usage: number; down?: boolean; tap?: true }
   | { t: "back" }
   | { t: "retry" };
 /** Tiến trình chính → khung. Khung hình là Uint8Array riêng (wire.ts), không nằm ở đây. */
@@ -191,6 +192,7 @@ export class Stream {
       case "button": {
         if (!between(m.page, 1, 0xffff) || !between(m.usage, 1, 0xffff)) return;
         this.landed = false;
+        if (m.tap && info) return void await this.live.ask(id, { op: "button", page: m.page, usage: m.usage, ms: 80 });
         if (m.down) this.pressed.set(`${m.page}:${m.usage}`, { page: m.page, usage: m.usage });
         else this.pressed.delete(`${m.page}:${m.usage}`);
         if (info) {
@@ -198,7 +200,7 @@ export class Stream {
           return;
         }
         const b = m.page === 12 ? ({ 0x40: "home", 0x30: "lock" } as Record<number, Button>)[m.usage] : undefined;
-        if (m.down && b) await this.sims.button(this.d, b);
+        if ((m.down || m.tap) && b) await this.sims.button(this.d, b);
       }
     }
   }

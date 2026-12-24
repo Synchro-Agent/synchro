@@ -261,9 +261,7 @@ export function devicePane(d: DeviceDeps): DevicePane {
   // Nút Màn hình chính đi thẳng vào máy như nút cứng, không chờ một lượt hỏi đáp.
   const home = () => {
     error = "";
-    const b = { t: "button", page: 0x0c, usage: 0x40 } as const;
-    screen.send({ ...b, down: true });
-    setTimeout(() => screen.send({ ...b, down: false }), 90);
+    screen.send({ t: "button", page: 0x0c, usage: 0x40, tap: true });
     drawLine();
   };
   const handBack = () => {
