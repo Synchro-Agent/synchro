@@ -90,7 +90,8 @@ try {
     "390px: và ở dòng Danh sách việc trong menu");
   const low = await t.ev(`Math.min(...[...document.querySelectorAll(".wb-menu .menu-item")]
     .map((e) => e.getBoundingClientRect().height).filter((h) => h > 0))`);
-  ok(low >= 44, "390px: dòng nào của menu cũng cao từ 44px", low);
+  // Trình duyệt trả số lẻ (43,99998) khi menu nằm ở tọa độ lẻ: so tới phần trăm px.
+  ok(low >= 43.99, "390px: dòng nào của menu cũng cao từ 44px", low);
   await t.shot("390-dang-chay-more");
   await t.key("Escape", 27);
   await size(1440, 900);
