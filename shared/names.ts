@@ -120,7 +120,9 @@ function productTitle(flat: string): string {
   const about = link ? words(untilLink(after.slice(link[0].length)).replace(FILLER, "")) : [];
   const quoted = QUOTED.exec(after)?.[1].trim();
   const tail = quoted || (own.length >= 2 ? own.join(" ") : about.length >= 2 ? about.join(" ") : "");
-  return tail ? fitWords(`${capFirst(m[0])} ${tail}`, 48) : "";
+  if (!tail) return "";
+  const full = words(`${capFirst(m[0])} ${tail}`).join(" "), cut = fitWords(full, 48);
+  return cut === full ? cut : `${cut}…`;
 }
 /**
  * Tên đoạn chat đoán từ tin đầu, không gọi model. Tin mở bằng câu đóng vai hoặc brief dài: theo sản phẩm
