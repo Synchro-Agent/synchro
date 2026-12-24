@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 const R = createRequire(path.join(process.cwd(), "package.json"));
 const JSZip = R("jszip");
-const B = "http://localhost:3200";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 500)); };
 let cookie = process.env.SYNCHRO_ADMIN_COOKIE ?? "";

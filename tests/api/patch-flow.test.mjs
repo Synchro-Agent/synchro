@@ -5,7 +5,7 @@
 // Chạy trên npm run dev:mock (web 3200, LLM giả 4010).
 import { loadTs } from "../lib/ts.mjs";
 
-const B = "http://localhost:3200";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => {
   if (c) pass++;

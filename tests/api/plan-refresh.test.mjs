@@ -1,5 +1,5 @@
 // Làm mới gói ở Cài đặt → Providers: đọc lại với CLI, không mất đăng nhập, không ảnh hưởng tài khoản khác. Cần dev:mock đang chạy.
-const B = "http://localhost:3200";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 300)); };
 let cookie = "";

@@ -1,5 +1,5 @@
 // Khóa Anthropic không gắn với workspace: tự dùng khi chỉ có một, hỏi khi có nhiều, gửi đúng header khi gọi model. Cần dev:mock đang chạy ở :3200.
-const B = "http://localhost:3200";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 400)); };
 let cookie = "";

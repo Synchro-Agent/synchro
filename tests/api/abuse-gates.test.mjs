@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { loadTs } from "../lib/ts.mjs";
 
-const B = process.env.SYNCHRO_TEST_URL || "http://localhost:3200";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 400)); };
 

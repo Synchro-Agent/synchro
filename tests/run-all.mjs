@@ -1,4 +1,5 @@
 // Chạy mọi bộ kiểm thử API trên Synchro giả lập (npm run dev:mock phải đang chạy ở http://localhost:3200).
+// Máy chủ thử ở cổng khác: đặt SYNCHRO_URL, MOCK_URL, MCP_URL, GH_URL, MOCK_WS_URL, mọi bộ đọc cùng năm biến này.
 // Dùng: node tests/run-all.mjs [tên bộ…]   — ví dụ: node tests/run-all.mjs runs plugins
 // CI (GitHub Actions) chạy tệp này trước mỗi lần deploy; bộ nào lỗi thì không deploy.
 import { spawn } from "node:child_process";

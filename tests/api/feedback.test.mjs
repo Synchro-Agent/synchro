@@ -1,5 +1,5 @@
 // Điểm chất lượng skill (👍 / 👎 dưới câu trả lời) và "lưu cách làm thành skill" (tải SKILL.md tạo từ lời dặn).
-const B = "http://localhost:3200";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 400)); };
 function client(init = "") {

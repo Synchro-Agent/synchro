@@ -1,6 +1,6 @@
 // Autopilot: lịch theo múi giờ, tác vụ một lần tự chạy, chạy ngay, kết quả chưa đọc / đã đọc, đoạn chat kết quả,
 // địa chỉ cũ của Hộp thư, bật tắt, quyền, xóa.
-const B = "http://localhost:3200";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 400)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

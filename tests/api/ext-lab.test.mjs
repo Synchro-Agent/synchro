@@ -20,7 +20,7 @@ import { writeExtension } from "../../extension/build.mjs";
 import { findChrome } from "../../tools/mock-workspace.mjs";
 
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", MOCK = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
-const WS = process.env.WS_AGENT_URL ?? "http://127.0.0.1:4012", WS_SECRET = process.env.WS_AGENT_SECRET ?? "mock-workspace-secret-for-dev-only-0123456789";
+const WS = process.env.MOCK_WS_URL ?? "http://127.0.0.1:4012", WS_SECRET = process.env.WS_AGENT_SECRET ?? "mock-workspace-secret-for-dev-only-0123456789";
 const LAB = `${MOCK}/_fixture/browser-lab`;
 const TARGETS = (process.env.LAB_TARGETS ?? "ext-mock,ext-real,synchro").split(",").map((s) => s.trim()).filter(Boolean);
 let pass = 0, fail = 0;

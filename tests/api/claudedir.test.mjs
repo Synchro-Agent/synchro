@@ -1,7 +1,7 @@
 // Danh mục skill của Claude trong Skill Hub — npm run dev:mock (cần mạng tới GitHub: cài thật một mục nhỏ của danh mục).
 // Từng thiếu: Synchro chỉ có ~12 thư viện chọn lọc, không có các mục ngành nghề và ~18.000 skill của thư mục Claude; mỗi lượt chat đọc lại
 // toàn bộ nội dung mọi skill (không chịu được kho lớn); mỗi tài khoản tối đa 200 thư viện.
-const B = "http://localhost:3200";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 600)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

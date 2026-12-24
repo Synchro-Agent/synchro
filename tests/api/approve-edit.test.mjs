@@ -2,7 +2,9 @@
 // chạy với tham số đã sửa, model được báo, nhật ký bảo mật ghi lại việc sửa. Hai đường: thẻ duyệt của lượt CLI (/api/approve) và thẻ duyệt
 // của lượt khóa API (resume + inputs). Cần npm run dev:mock. Chạy tay: BASE=http://localhost:3500 MCP=http://127.0.0.1:4311 MOCK=http://127.0.0.1:4310 node tests/api/approve-edit.test.mjs
 import { loadTs } from "../lib/ts.mjs";
-const B = process.env.BASE ?? "http://localhost:3200", MCP = process.env.MCP ?? "http://127.0.0.1:4011", M = process.env.MOCK ?? "http://127.0.0.1:4010";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
+const MCP = process.env.MCP_URL ?? "http://127.0.0.1:4011";
+const M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(typeof x === "string" ? x : JSON.stringify(x)).slice(0, 500)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

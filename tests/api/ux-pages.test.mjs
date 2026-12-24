@@ -1,5 +1,5 @@
 // Trang 404 có thương hiệu, bộ nhớ đệm của phông chữ và biểu tượng, lượt hỏi định kỳ của Mức dùng. Cần npm run dev:mock đang chạy.
-const B = process.env.BASE ?? "http://localhost:3200";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 400)); };
 

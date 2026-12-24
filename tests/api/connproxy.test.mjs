@@ -1,7 +1,9 @@
 // Connector có hàng trăm công cụ (Vercel, Higgsfield…): model không nhận đủ định nghĩa mỗi lượt (trên máy chủ thật 530 công cụ ≈ 465.000
 // token, câu đầu của đoạn chat mới chờ ~18 giây) mà nhận danh mục tên + connector_tools / connector_call; gọi qua connector_call chạy đúng
 // công cụ thật. Connector ít công cụ vẫn gửi trực tiếp như cũ.
-const B = "http://localhost:3200", LLM = "http://127.0.0.1:4010", MCP = "http://127.0.0.1:4011";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
+const LLM = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
+const MCP = process.env.MCP_URL ?? "http://127.0.0.1:4011";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 500)); };
 let cookie = process.env.SYNCHRO_ADMIN_COOKIE ?? "";
