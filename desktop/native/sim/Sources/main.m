@@ -86,7 +86,7 @@ static void start(int tries) {
     tree = [[Tree alloc] initWithDevice:device];
     Tree *t = tree;
     if (t.ready) input.typed = ^{
-      __block NSString *v = nil;
+      __block id v = nil;
       dispatch_sync(t.q, ^{ v = [t typed]; });
       return v;
     };

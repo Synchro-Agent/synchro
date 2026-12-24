@@ -67,7 +67,10 @@ const run = (m) => {
     case "focus":
       if (fs.existsSync(path.join(dir, "sim-nofocus"))) return ok();
       return ok(fs.existsSync(path.join(dir, "sim-secure")) ? { ...field, s: "AXSecureTextField", v: "" } : field);
-    case "text": field = { ...field, v: field.v + m.text }; return ok();
+    case "text":
+      // App không nhận chữ dán.
+      if (fs.existsSync(path.join(dir, "sim-refuse"))) return ok({ error: "not_typed" });
+      field = { ...field, v: field.v + m.text }; return ok();
     case "rotate": turn = [0, 0, 180, 270, 90][m.to]; json({ ev: "turn", turn }); return ok();
     case "gesture":
       if (fs.existsSync(path.join(dir, "sim-hang"))) return;

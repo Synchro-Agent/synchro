@@ -321,6 +321,10 @@ test("model: chạm theo nhãn, gõ rồi đọc lại ô, từ chối ô mật 
   assert.match(await text("sim_tap", { label: "Xóa" }), /LỖI .*2 chỗ tên "Xóa"/s);
   assert.match(await text("sim_tap", { label: "không có" }), /LỖI .*Không thấy/s);
   assert.match(await text("sim_type", { text: "Hà Nội" }), /Trong ô đang là: "Hà Nội"/);
+  // App không nhận chữ: model phải biết, không được tưởng đã gõ xong.
+  r.f.set("sim-refuse", "");
+  assert.match(await text("sim_type", { text: "món mới", submit: true }), /LỖI .*Chữ chưa vào ô/);
+  fs.rmSync(path.join(r.f.state, "sim-refuse"));
   assert.match(await text("sim_screenshot", { elements: true }), /nút "Tăng" @ 130,220/);
   // Xoay bằng nút rồi chạm: điểm trong ảnh nằm ngang về đúng điểm gốc.
   await r.call("sim_button", { button: "rotate_left" });

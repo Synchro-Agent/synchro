@@ -51,7 +51,8 @@ const HARD: Partial<Record<Button, [number, number]>> = { home: [12, 0x40], lock
 const MISSING = new Set(["off", "no_touch", "no_keys", "no_button", "no_rotate", "no_tree", "no_paste", "no_shake",
   "no_answer", "no_picture"]);
 const REFUSED: Record<string, string> = {
-  bad_point: "Điểm chạm nằm ngoài màn hình." };
+  bad_point: "Điểm chạm nằm ngoài màn hình.",
+  not_typed: "Chữ chưa vào ô: app không nhận chữ dán, hoặc đang bận. Xem lại màn hình rồi gõ lại." };
 // Vai trò trợ năng của macOS → loại phần tử của trình điều khiển, để hai đường cho ra cùng một danh sách.
 const ROLE: Record<string, number> = { AXButton: 9, AXPopUpButton: 9, AXMenuButton: 9, AXStaticText: 48, AXHeading: 48,
   AXTextField: 49, AXTextArea: 52, AXCheckBox: 40, AXSwitch: 40, AXSlider: 33, AXLink: 42, AXImage: 43, AXCell: 75,

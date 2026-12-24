@@ -307,7 +307,7 @@ static NSArray *copyItems(NSPasteboard *b) {
 - (BOOL)load:(NSString *)s {
   if (!_pb) [self openBoard];
   if (!_pb) return NO;
-  uint64_t mine = ++_paste;
+  _paste++;
   if (!_before && [self pull:400 until:nil]) _before = copyItems(_board);
   // Lần hỏi trước trả lời muộn sẽ ghi đè lên chữ vừa đặt, và máy nhận nhầm chữ cũ: thấy không phải chữ của mình thì
   // đẩy lại.
@@ -318,7 +318,12 @@ static NSArray *copyItems(NSPasteboard *b) {
     [_pb push];
     ok = [self pull:700 until:s];
   }
-  // Trả lại bảng nhớ tạm khi app đã kịp đọc và không còn chữ nào đang gõ tiếp.
+  return ok;
+}
+
+/// Trả lại bảng nhớ tạm khi app đã đọc xong và không còn chữ nào đang gõ tiếp. Chạy trên _clip.
+- (void)giveBack {
+  uint64_t mine = _paste;
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1200 * NSEC_PER_MSEC), _clip, ^{
     if (mine != self->_paste || !self->_pb) return;
     NSArray *old = self->_before;
@@ -327,7 +332,6 @@ static NSArray *copyItems(NSPasteboard *b) {
     if (old.count) [self->_board writeObjects:old];
     [self->_pb push];
   });
-  return ok;
 }
 
 - (void)text:(NSString *)s paste:(BOOL)paste erase:(NSUInteger)erase done:(void (^)(NSString *))done {
@@ -341,18 +345,29 @@ static NSArray *copyItems(NSPasteboard *b) {
   BOOL enter = [s hasSuffix:@"\n"];
   NSString *body = enter ? [s substringToIndex:s.length - 1] : s;
   dispatch_async(_clip, ^{
-    NSString *was = self.typed ? self.typed() : nil;
+    id was = self.typed ? self.typed() : NSNull.null;
+    // App đang bận chưa trả lời: chưa biết ô đang có gì thì không biết được chữ đã vào hay chưa.
+    for (double end = nowMs() + 5000; !was && nowMs() < end && run == self->_run; usleep(50000)) was = self.typed();
+    if (!was) {
+      dispatch_async(self->_q, ^{ done(run == self->_run ? @"not_typed" : @"cancelled"); });
+      return;
+    }
     BOOL ok = [self load:body];
     dispatch_async(self->_q, ^{
       // Bấm Dừng hay chạm vào máy trong lúc chờ: chữ chưa vào ô nào, và không được bấm gửi.
-      if (run != self->_run) return done(@"cancelled");
-      if (!ok) return done(@"no_paste");
+      if (run != self->_run || !ok) {
+        dispatch_async(self->_clip, ^{ [self giveBack]; });
+        return done(ok ? @"cancelled" : @"no_paste");
+      }
       [self press:0x19 with:COMMAND];
       dispatch_async(self->_clip, ^{
-        [self landed:body after:was];
+        BOOL in = [self landed:body after:was run:run];
+        [self giveBack];
         dispatch_async(self->_q, ^{
-          if (!enter) return done(nil);
           if (run != self->_run) return done(@"cancelled");
+          // Bấm gửi khi chữ chưa vào là gửi đi một ô trống.
+          if (!in) return done(@"not_typed");
+          if (!enter) return done(nil);
           [self press:0x28 with:0];
           done(nil);
         });
@@ -360,17 +375,24 @@ static NSArray *copyItems(NSPasteboard *b) {
     });
   });
 }
-/// App đọc bảng nhớ tạm ở nhịp của nó: chờ chữ hiện trong ô rồi mới cho lần dán sau thay bảng, nếu không hai lần dán liền
-/// nhau ra cùng một chữ.
-- (void)landed:(NSString *)s after:(NSString *)was {
-  if (!was) {
+/// App đọc bảng nhớ tạm ở nhịp của nó, máy Mac bận thì mất vài giây: chờ chữ hiện trong ô rồi mới cho lần dán sau thay
+/// bảng, nếu không hai lần dán liền nhau ra cùng một chữ. NO: ô không hề đổi.
+- (BOOL)landed:(NSString *)s after:(id)was run:(uint64_t)run {
+  // Ô mật khẩu hay ô không cho đọc: không có gì để đối chiếu.
+  if (![was isKindOfClass:NSString.class]) {
     usleep(250000);
-    return;
+    return YES;
   }
-  for (double end = nowMs() + 900; nowMs() < end; usleep(8000)) {
-    NSString *now = self.typed();
-    if (now && ![now isEqual:was] && [now localizedStandardContainsString:s]) return;
+  double from = nowMs();
+  for (; nowMs() < from + 6000 && run == _run; usleep(8000)) {
+    id now = self.typed();
+    if (![now isKindOfClass:NSString.class]) continue;
+    BOOL in = [now localizedStandardContainsString:s];
+    if (in && ![now isEqual:was]) return YES;
+    // App có thể tự sửa chữ vừa dán, hoặc chữ mới trùng chữ cũ: quá một nhịp thì một trong hai dấu hiệu là đủ.
+    if (nowMs() > from + 900 && (in || ![now isEqual:was])) return YES;
   }
+  return NO;
 }
 /// Từng cụm phím, nghỉ giữa chừng: app kịp nhận, và lệnh dừng chen vào được.
 - (void)keysFor:(NSString *)s from:(NSUInteger)i run:(uint64_t)run done:(void (^)(NSString *))done {

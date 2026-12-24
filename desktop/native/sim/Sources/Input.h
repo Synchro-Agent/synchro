@@ -11,8 +11,8 @@
 @property(readonly) BOOL pasteboard;
 /// Màn hình nhận chạm.
 @property uint32_t screenID;
-/// Đọc chữ trong ô đang nhận phím (có chờ), nil khi không biết: để biết chữ vừa dán đã vào.
-@property(copy) NSString * (^typed)(void);
+/// Đọc chữ trong ô đang nhận phím (có chờ), như Tree -typed: để biết chữ vừa dán đã vào.
+@property(copy) id (^typed)(void);
 - (instancetype)initWithDevice:(SimDevice *)d;
 - (NSString *)touch:(NSString *)phase points:(NSArray *)p;
 /// Cử chỉ soạn sẵn: [[ms, x, y] hoặc [ms, x, y, x2, y2], …]; mỗi điểm được báo ra để khung vẽ chấm chạm theo.

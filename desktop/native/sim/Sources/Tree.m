@@ -210,12 +210,17 @@ static Json *entry(NSAccessibilityElement *e) {
   return @{@"r": text([e accessibilityRole]), @"s": s, @"l": text([e accessibilityLabel]),
            @"v": secret ? @"" : text([e accessibilityValue])};
 }
-- (NSString *)typed {
+- (id)typed {
   id e = [self holder:600];
+  // Nơi gọi đã thấy có ô đang nhận phím: giờ không thấy nữa là app đang bận nên trả lời trống.
   if (!e || e == NSNull.null) return nil;
-  if ([[e accessibilitySubrole] isEqual:NSAccessibilitySecureTextFieldSubrole]) return nil;
+  if ([[e accessibilitySubrole] isEqual:NSAccessibilitySecureTextFieldSubrole]) return NSNull.null;
   id v = [e accessibilityValue];
   if ([v isKindOfClass:NSAttributedString.class]) v = [(NSAttributedString *)v string];
-  return [v isKindOfClass:NSString.class] ? v : nil;
+  if ([v isKindOfClass:NSString.class]) return v;
+  if (v) return NSNull.null;
+  // Ô trống, hay app vừa bận giữa hai câu hỏi? App còn chỉ ra được ô thì ô trống thật.
+  id again = [self holder:600];
+  return again && again != NSNull.null ? @"" : nil;
 }
 @end

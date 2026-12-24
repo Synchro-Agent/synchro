@@ -120,6 +120,8 @@ export const SIM_EN: Record<string, string> = {
   "Chưa có ô chữ nào đang chọn trên máy.": "No text field is selected on the device.",
   "Người dùng vừa chạm vào máy giữa chừng.": "You touched the device partway through.",
   "Điểm chạm nằm ngoài màn hình.": "That point is off the screen.",
+  "Chữ chưa vào ô: app không nhận chữ dán, hoặc đang bận. Xem lại màn hình rồi gõ lại.":
+    "The text did not reach the field: the app refused the paste or is busy. Check the screen, then type again.",
   "Nút im lặng": "Ring/Silent switch",
   "Trả lại cho Synchro": "Hand back to Synchro",
   "App vừa dừng đột ngột": "The app just crashed",
