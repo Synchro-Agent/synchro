@@ -1044,7 +1044,7 @@ const Composer = memo(function Composer(p: {
 
   const plusMenu = (
         <Menu open={menu} opener={plusBtn}
-          className={place.sheet ? "plus-menu plus-sheet" : `plus-menu${place.up ? "" : " down"}`}
+          className={place.sheet ? `plus-menu plus-sheet${sub ? " has-fly" : ""}` : `plus-menu${place.up ? "" : " down"}`}
           style={place.sheet ? undefined : {
             bottom: place.up ? "calc(100% + 8px)" : "auto", top: place.up ? "auto" : "calc(100% + 8px)", left: 0,
             width: 264, transformOrigin: place.up ? "bottom left" : "top left", "--plus-room": `${place.room}px`,

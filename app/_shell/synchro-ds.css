@@ -1080,7 +1080,9 @@ html body .menu-item.cm-conn:hover{background:transparent}
 .closing .plus-scrim{animation:sy-fade-out var(--sy-dur-out) var(--sy-ease-in) both}
 html body .menu.plus-sheet{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));
   --plus-room:100vh;--sy-dy:16px;padding:8px;border-radius:20px;transform-origin:bottom center}
-.plus-sheet:has(>.cm-fly)>:not(.cm-fly){display:none}
+/* Lớp has-fly do ui/home.tsx đặt, không dùng :has(>.cm-fly)>:not(…): luật đó làm mỗi chữ của câu trả lời đang viết
+   khiến trình duyệt tính lại kiểu cả trang, dù menu + đang đóng. */
+.plus-sheet.has-fly>:not(.cm-fly){display:none}
 html body .plus-sheet .menu.cm-fly{position:static;width:auto;max-height:min(480px,calc(100dvh - 96px));padding:0;
   box-shadow:none;animation:none}
 html body .plus-sheet .cm-fly:is(::before,::after){display:none}
