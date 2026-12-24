@@ -239,6 +239,17 @@ test("model: chạm theo nhãn, gõ rồi đọc lại ô, từ chối ô mật 
   await r.close();
 });
 
+test("app vừa mở chưa khai phần tử nào: chờ thêm rồi mới trả lời; chờ mãi không có thì nói rõ", async () => {
+  for (const [bare, want] of [["2", /"Tăng"/], ["99", /chưa khai nút hay chữ nào/]] as const) {
+    const r = await rig("ready");
+    r.f.set("sim-bare", bare);
+    const see = await r.call("sim_screenshot", { elements: true });
+    assert.ok(see.ok && see.images?.length === 1);
+    assert.match(see.content, want);
+    await r.close();
+  }
+});
+
 test("người dùng chạm giữa lúc model làm: model chờ tới khi được trả máy, Dừng thì thôi chờ", async () => {
   const r = await rig("ready");
   const a = r.watch();

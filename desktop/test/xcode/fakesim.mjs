@@ -21,6 +21,8 @@ let seq = 0;
 let acked = 0;
 let on = false;
 let key = true;
+// Số lần hỏi đầu tiên mà app chưa khai phần tử nào (tệp "sim-bare").
+let bare = fs.existsSync(path.join(dir, "sim-bare")) ? Number(fs.readFileSync(path.join(dir, "sim-bare"), "utf8")) : 0;
 let field = { r: "AXTextField", s: "", l: "Tên", v: "" };
 const ready = () => json({ ev: "ready", api: 1, screen: { w: 1206, h: 2622, turn, source: "screen", id: 1 },
   touch: mode !== "nokeys", keys: mode !== "nokeys", paste: true, tree: mode !== "nokeys" });
@@ -50,7 +52,7 @@ const run = (m) => {
     case "ack": acked = m.seq; return;
     case "key_frame": key = true; return frame();
     case "shot": { const b = Buffer.alloc(4); b.writeUInt32BE(m.id); return say(3, Buffer.concat([b, JPG])); }
-    case "tree": return ok({ app: "Mẫu", pid: 1, list: TREE, size: [402, 874], cut: false });
+    case "tree": return ok({ app: "Mẫu", pid: 1, list: bare-- > 0 ? [] : TREE, size: [402, 874], cut: false });
     case "focus":
       return ok(fs.existsSync(path.join(dir, "sim-secure")) ? { ...field, s: "AXSecureTextField", v: "" } : field);
     case "text": field = { ...field, v: field.v + m.text }; return ok();

@@ -84,6 +84,14 @@ export function simTools(x: Xcode, s: Sims, folders: (chat: string) => boolean, 
     return { content: `${say} Màn hình ${p.size.w}×${p.size.h} điểm, một điểm ảnh là một điểm chạm.`,
       images: [{ data: p.data, mime: "image/jpeg" }], taint: true };
   };
+  /** App vừa mở thì vài giây đầu chưa khai phần tử nào: chờ thêm một chút, để model không tưởng màn hình trống. */
+  const seen = async (d: SimDevice, signal: AbortSignal) => {
+    for (let i = 0; ; i++) {
+      const t = await s.tree(d);
+      if (t.list.length || i === 6 || signal.aborted) return t;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  };
   /** Sau một thao tác: chờ app vẽ xong rồi chụp, để model khỏi phải gọi thêm một lần. */
   const after = async (d: SimDevice, i: Input, say: string) => {
     if (i.look === false) return { content: say };
@@ -143,12 +151,13 @@ export function simTools(x: Xcode, s: Sims, folders: (chat: string) => boolean, 
       description: "Chụp chiếc máy giả lập người dùng đang thấy cạnh đoạn chat. elements=true cho nhãn để chạm bằng "
         + "sim_tap; tọa độ trong ảnh dùng thẳng cho sim_tap, sim_swipe. Dùng sau xcode_run để kiểm app thật.",
       title: (_i, d) => `Xem màn hình ${d}`,
-      run: async (i, _c, chat) => {
+      run: async (i, ctx, chat) => {
         const d = await s.pick(chat, str(i.device));
+        const t = i.elements === true ? await seen(d, ctx.signal) : null;
         const r = await look(d, `${name(d)}.`);
-        if (i.elements !== true) return r;
-        const t = await s.tree(d);
-        return { ...r, content: `${r.content}\n${t.app ? `App: ${t.app}\n` : ""}${outline(t.list)}${
+        if (!t) return r;
+        return { ...r, content: `${r.content}\n${t.app ? `App: ${t.app}\n` : ""}${
+          outline(t.list) || "(App chưa khai nút hay chữ nào trên màn hình này: xem ảnh, chạm bằng tọa độ)"}${
           t.cut ? "\n(Màn hình có nhiều phần tử hơn, mới đọc một phần)" : ""}` };
       } },
     { name: "sim_tap", aims: true, step: (i) => (str(i.label) ? `Chạm ${brief(str(i.label)!)}` : "Chạm"),
@@ -164,7 +173,7 @@ export function simTools(x: Xcode, s: Sims, folders: (chat: string) => boolean, 
       run: async (i, ctx, chat) => {
         const d = await s.pick(chat, str(i.device));
         const want = str(i.label, 200);
-        const n = want ? byLabel((await s.tree(d)).list, want) : null;
+        const n = want ? byLabel((await seen(d, ctx.signal)).list, want) : null;
         const p = n ? { x: Math.round(n.f[0] + n.f[2] / 2), y: Math.round(n.f[1] + n.f[3] / 2) }
           : { x: num(i.x, "tọa độ x (hoặc label)"), y: num(i.y, "tọa độ y") };
         await s.tap(d, p, { hold: i.hold_ms === undefined ? 0 : num(i.hold_ms, "hold_ms") / 1000,
