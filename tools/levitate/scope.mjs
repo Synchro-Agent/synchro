@@ -4,10 +4,10 @@
 // đã có ở đây, hoặc thêm một dòng.
 
 /**
- * Người giữ bản quyền phần nối, in trong NOTICE của repo công khai. Chủ sở hữu CHƯA CHỌN tên này: để trống thì xuất
- * dừng lại. Điền tên người hoặc tên công ty thật, đúng như muốn mọi người đọc thấy.
+ * Người giữ bản quyền phần nối, in trong NOTICE của repo công khai. Tên do chủ sở hữu chọn (24/12/2026), đừng tự đổi:
+ * bản đã công khai mang tên này. Để trống thì xuất dừng lại.
  */
-export const COPYRIGHT_HOLDER = "";
+export const COPYRIGHT_HOLDER = "Synchro";
 
 /** [đường dẫn, mô tả cho FILES.md]. Kết thúc bằng "/" là cả thư mục, bằng "*" là mọi tệp bắt đầu như vậy. */
 export const GPL_PATHS = [
