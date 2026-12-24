@@ -231,16 +231,16 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
     if (!url.trim()) return;
     const name = docName(url);
     say(tr("Đang tải tài liệu…"));
-    let body = `(Tài liệu liên kết) ${url.trim()}`;
+    let body = `(Tài liệu liên kết) ${url.trim()}`, done = tr("Đã thêm tài liệu vào ngữ cảnh");
     try { body = redact(await scrapeDoc(url)).text; }
     catch (e) {
       console.warn("[code-space] không tải được tài liệu", e);
-      say(tr("Không tải được nội dung, chỉ lưu liên kết"));
+      done = tr("Không tải được nội dung, chỉ lưu liên kết");
     }
     s.addCtx([{ name, text: body, size: body.length, kind: "doc" }]);
     if (mention) put(insertMention(text, mention, caret, "docs:" + name.slice(0, 30)).text);
     setDoc(false); setMention(null);
-    say(tr("Đã thêm tài liệu vào ngữ cảnh"));
+    say(done);
   };
   const onKey = (e: React.KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;

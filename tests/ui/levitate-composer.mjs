@@ -74,6 +74,9 @@ t.on("Network.requestWillBeSent", (p) => {
   catch (e) { body = String(p.request.postData); void e; }
   sentReqs.push({ u: u.pathname, m: p.request.method, body });
 });
+// Trả lời thay cho /api/scrape khi bài thử đang cần (addDoc).
+let onScrape = null;
+t.on("Fetch.requestPaused", (p) => { if (p.request.url.includes("/api/scrape")) void onScrape?.(p); });
 const reqs = async (m, path) => sentReqs.filter((r) => r.m === m && r.u === path);
 const countReq = (m, path) => sentReqs.filter((r) => r.m === m && r.u === path).length;
 const waitReq = async (m, path, n, ms, what) => {
@@ -203,6 +206,27 @@ try {
   ok(mg.includes("File") && mg.includes("Codebase") && mg.includes("Docs"), "@ gợi ý tệp, codebase, tài liệu", mg);
   await shot("mention-menu");
   await esc(); await clearBox();
+  // Liên kết không đọc được: phải nói rõ, vì người dùng sẽ tưởng agent đã có nội dung tài liệu.
+  const addDoc = async (code, body) => {
+    await P("Fetch.enable", { patterns: [{ urlPattern: "*/api/scrape*", requestStage: "Request" }] });
+    const answer = (p) => P("Fetch.fulfillRequest", { requestId: p.requestId, responseCode: code,
+      responseHeaders: [{ name: "content-type", value: "application/json" }],
+      body: Buffer.from(JSON.stringify(body)).toString("base64") })
+      .catch((e) => console.log("không trả lời thay được:", e.message));
+    onScrape = answer;
+    await typeBox("@");
+    await until(`!!document.querySelector('[data-group="Docs"] [role="option"]')`, 5000, "mục tài liệu");
+    await click(`document.querySelector('[data-group="Docs"] [role="option"]')`, "Tài liệu");
+    await until(`!!document.querySelector("#cs-cmd input")`, 5000, "ô dán liên kết");
+    await t.type(`docs.example.com/${code}`); await enter();
+    await until(`!document.querySelector("#cs-cmd")`, 10000, "thêm tài liệu xong"); await sleep(300);
+    onScrape = null; await P("Fetch.disable"); await clearBox();
+    return toast();
+  };
+  const bad = await addDoc(502, { error: "không đọc được" });
+  ok(bad.includes("chỉ lưu liên kết") && !bad.includes("Đã thêm tài liệu"), "liên kết không đọc được: báo đúng", bad);
+  const good = await addDoc(200, { text: "Nội dung tài liệu" });
+  ok(good.includes("Đã thêm tài liệu"), "liên kết đọc được: báo đã thêm", good);
 
   console.log("— chế độ, nghiêm ngặt");
   await click(tid("cs-mode-trigger"));
@@ -258,7 +282,7 @@ try {
     responseHeaders: [{ name: "content-type", value: "application/json" }],
     body: Buffer.from(JSON.stringify({ queued: false })).toString("base64") })
     .catch((e) => console.log("không trả lời thay được:", e.message));
-  t.on("Fetch.requestPaused", refuse);
+  t.on("Fetch.requestPaused", (p) => { if (p.request.url.includes("/api/agent/steer")) void refuse(p); });
   await typeBox(longRun(8));
   await sendTurn(() => enter()); await busy();
   await sleep(800);
