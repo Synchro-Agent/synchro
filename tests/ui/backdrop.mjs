@@ -117,10 +117,23 @@ try {
   await t.shot("chat-silk");
 
   console.log("━━ 2. Thu rồi mở lại thanh bên: bản tĩnh hiện lại");
+  // Đổi cỡ canvas là xóa hình: phải có lần vẽ trước khung hình kế tiếp, không thì màn chớp đen.
+  await t.ev(`(() => {
+    const c = document.querySelector("canvas.sy-bd"), g = c.getContext("webgl2"), arrays = g.drawArrays.bind(g);
+    const w = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "width");
+    let clear = false; window.__blank = 0;
+    Object.defineProperty(c, "width", { configurable: true, get() { return w.get.call(this); },
+      set(v) { w.set.call(this, v); clear = true; } });
+    g.drawArrays = (...a) => { arrays(...a); if (!g.getParameter(g.FRAMEBUFFER_BINDING)) clear = false; };
+    // Vào khung mới mà vẫn chưa vẽ lại: khung trước đã tô ra màn với bộ đệm trống.
+    const loop = () => { if (clear) window.__blank++; requestAnimationFrame(loop); }; loop();
+  })()`);
   await clickSel(".side-mark"); await sleep(1200);
   ok(!(await st()).plate, "thu thanh bên: bản tĩnh ẩn", await st());
   await clickSel(".side-toggle"); await sleep(1500);
   ok((await st()).plate, "mở lại thanh bên: bản tĩnh hiện lại", await st());
+  const blank = await t.ev("window.__blank");
+  ok(blank === 0, "thu và mở thanh bên: không khung hình nào trống", blank);
 
   console.log("━━ 3. Dừng đúng lúc");
   await openSettings(); await sleep(800);

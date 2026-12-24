@@ -335,7 +335,14 @@ async function runGL(kind: string, load: () => Promise<VariantModule>, fallback:
 
   // ---- phản ứng với trang
   let parts: Element[] = [];
-  const ro = new ResizeObserver(() => { layout(); refreshPlate(); redraw(); });
+  // Đổi cỡ canvas xóa bộ đệm, mà hai lời gọi này đến sau nhịp vẽ của khung hình: vẽ ngay, không thì màn chớp đen một
+  // khung (thấy rõ ở nền tối lúc thu thanh bên).
+  const relayout = () => {
+    const w = canvas.width, h = canvas.height;
+    layout();
+    if (!isLost && (canvas.width !== w || canvas.height !== h)) draw();
+  };
+  const ro = new ResizeObserver(() => { relayout(); refreshPlate(); redraw(); });
   // Khối soạn tin cao lên khi gõ nhiều dòng, cột chat hẹp lại khi mở khung artifact: vùng đọc chữ theo kịp.
   const watchParts = () => {
     const now = [document.body, document.querySelector(".app>aside.sidebar"), document.querySelector(".app>main"),
@@ -351,7 +358,7 @@ async function runGL(kind: string, load: () => Promise<VariantModule>, fallback:
       requestAnimationFrame(() => { if (disposed) return; pal = readPalette(); refreshPlate(true); redraw(); });
       return;
     }
-    if (k === "scene" || k === "state") requestAnimationFrame(() => { if (!disposed) { layout(); kick(); } });
+    if (k === "scene" || k === "state") requestAnimationFrame(() => { if (!disposed) { relayout(); kick(); } });
     // Chỉ lần đổi trang mới hẹn lại lần chụp: "state" đến ngay sau "scene" (khối soạn tin của trang mới) và trước đây
     // xóa mất hẹn giờ này, nên bản tĩnh giữ hình của trang cũ.
     if (k === "scene") {
