@@ -18,32 +18,39 @@ const scrollTop = (tab) => tab.ev(`${VP}.scrollTop`);
 const toMiddle = (tab) => tab.ev(`(() => { const v = ${VP}; v.scrollTop = (v.scrollHeight - v.clientHeight) / 2;
   return v.scrollTop; })()`);
 
+/** Bấm nút gập khi chính nó nằm trên cùng tại tâm (trang vừa mở hay vừa đổi cỡ còn vẽ lại khối code); trả những gì đã
+ *  che nó. */
+async function clickFold(tab) {
+  const over = [];
+  for (let i = 0; i < 20; i++) {
+    const [x, y] = await centerOf(tab, FOLD);
+    const top = await tab.ev(`(() => { const e = document.elementFromPoint(${x}, ${y});
+      return e?.closest('.ag-cs-code-fold-btn') === ${FOLD} ? 'fold'
+        : (e?.id || '') + '.' + String(e?.getAttribute('class') ?? '') + '@${Math.round(x)},${Math.round(y)}'; })()`);
+    if (over.at(-1) !== top) over.push(top);
+    if (top === "fold") { await tab.click(x, y); break; }
+    await sleep(250);
+  }
+  return over;
+}
+
 async function codeFold(tab) {
   await conversation(tab);
   const lines = await tab.ev(`+(${FOLD}.textContent.match(/\\d+/) || [0])[0]`);
   const card = `${FOLD}.closest('pre').querySelector(':scope > div')`;
   const sticky = await tab.ev(`document.querySelectorAll('[data-ag-cs-code-sticky="1"]').length`);
   const autoFolded = await tab.ev(`document.querySelectorAll('[data-ag-cs-code-folded]').length`);
-  // Bấm khi đúng nút gập đang ở trên cùng tại tâm của nó (trang vừa mở còn vẽ lại khối code).
-  let c = null, top = "";
-  for (let i = 0; i < 20; i++) {
-    c = await centerOf(tab, FOLD);
-    top = await tab.ev(`document.elementFromPoint(${c[0]}, ${c[1]})?.closest('.ag-cs-code-fold-btn') === ${FOLD}
-      ? 'fold' : String(document.elementFromPoint(${c[0]}, ${c[1]})?.className ?? '')`);
-    if (top === "fold") break;
-    await sleep(250);
-  }
-  await tab.click(c[0], c[1]);
+  const on1 = await clickFold(tab);
   const folded = Boolean(await tab.until(`${card}.getAttribute('data-ag-cs-code-folded') === '1'`, 3000));
   const aria = await tab.ev(`${FOLD}.getAttribute('aria-expanded')`);
   const center = () => tab.ev(`${FOLD}.closest('pre').scrollIntoView({ block: 'center' })`);
   await sleep(500);
   await shot(tab, "code-fold", { narrow: true, prep: center });
-  await clickOn(tab, FOLD, "nút mở code");
+  const on2 = await clickFold(tab);
   const opened = Boolean(await tab.until(`!${card}.hasAttribute('data-ag-cs-code-folded')`, 3000));
   return { ok: lines >= 48 && sticky > 0 && autoFolded === 0 && folded && aria === "false" && opened,
     same: { foldButton: lines >= 48, sticky: sticky > 0, autoFolded, folded, ariaExpanded: aria, opened },
-    info: { lines, label: await tab.ev(`${FOLD}.textContent`), stickyHeaders: sticky, onTop: top } };
+    info: { lines, label: await tab.ev(`${FOLD}.textContent`), stickyHeaders: sticky, onTop: [on1, on2] } };
 }
 
 async function navOutline(tab) {
