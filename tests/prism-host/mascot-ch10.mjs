@@ -32,8 +32,8 @@ const P = (tab, type, x, y, buttons = 0) => tab.P("Input.dispatchMouseEvent",
 
 export const MASCOT_CHECKS = [
   {
-    // Bản cài mới: mascot "off", features.mascot false, thẻ Linh vật ẩn khỏi rail. Bật mô-đun (lời gọi module-enable
-    // của Dock) thì rig gắn sân khấu vào thẻ ô soạn: cua + mèo, mỗi con một canvas 96x84 (PX=3), đèn môi trường.
+    // Tài khoản mới mở sẵn đội bốn; mục này tắt mô-đun trước, rồi bật lại (lời gọi module-enable của Dock) thì rig gắn
+    // sân khấu vào thẻ ô soạn: cua + mèo, mỗi con một canvas 96x84 (PX=3), đèn môi trường.
     name: "Bật mô-đun linh vật: cặp đôi cua + mèo đứng trên ô soạn",
     upstream: "dual-mascot-rig",
     run: async (tab) => {
