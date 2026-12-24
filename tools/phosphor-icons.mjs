@@ -50,6 +50,8 @@ export const NAMES = {
   MacTerminal: "terminal", MacFolder: "folder-user",
   // Trang chủ Speech ở bảng bên (đích biến hình của Grid, như thẻ Trang chủ trong trang Speech); lệnh gạch chéo.
   Home: "house-simple", Slash: "slash-key",
+  // Trang đăng nhập, đặt lại mật khẩu, xác minh email.
+  Mail: "envelope-simple", EyeOff: "eye-slash", Smile: "smiley", Laptop: "laptop",
 };
 
 // Hình Phosphor không có: vẽ cùng kiểu (đường viền dày 16 đơn vị trên lưới 256, đầu tròn) để đứng cạnh các icon khác.

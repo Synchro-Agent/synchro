@@ -1005,6 +1005,8 @@ html body .btn.dark{color:var(--btn-dark-text)}
 .auth-bg::before,.auth-bg::after{content:"";position:absolute;opacity:.7}
 .auth-bg::before{left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,var(--auth-border) 0 14%,transparent 26% 74%,var(--auth-border) 86% 100%)}
 .auth-bg::after{top:0;bottom:0;left:50%;width:1px;background:linear-gradient(180deg,var(--auth-border) 0 10%,transparent 22% 78%,var(--auth-border) 90% 100%)}
+/* Màn hẹp: nút rộng gần hết màn, đường kẻ nền chạy cắt ngang nút. */
+@media (max-width:600px){.auth-bg::before,.auth-bg::after{display:none}}
 @keyframes ab1{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(6vmax,-4vmax,0)}}
 @keyframes ab2{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(-6vmax,5vmax,0)}}
 @media (prefers-reduced-motion:reduce){.auth-bg i{animation:none}}
@@ -1113,14 +1115,14 @@ html body .btn.dark{color:var(--btn-dark-text)}
 .auth-orb-ring{position:absolute;inset:0;border-radius:50%;pointer-events:none;box-shadow:0 0 0 1.5px oklch(from var(--foreground) l c h / 30%),0 0 24px 2px oklch(from var(--foreground) l c h / 12%)}
 .auth-mark{display:grid;place-items:center;color:var(--foreground)}
 /* Tiêu đề trang đăng nhập: Unbounded như tiêu đề của bộ nhận diện (rộng, nên nhỏ hơn chữ serif cũ và được xuống dòng trên màn hẹp). */
-.auth-title{margin:0;font-family:var(--font-display);font-weight:400;font-size:clamp(26px,4.4vw,44px);line-height:1.12;letter-spacing:-.035em;text-wrap:balance}
+.auth-title{margin:0;font-family:var(--font-display);font-weight:300;font-size:clamp(26px,4.4vw,44px);line-height:1.12;letter-spacing:-.035em;text-wrap:balance}
 .auth-alert{width:42px;height:42px;stroke:#e5484d;fill:#e5484d}
 .auth-stage-text{min-height:96px;display:flex;align-items:flex-start;justify-content:center}
 .auth-status p{margin:0;font-size:var(--fs-4);font-weight:var(--fw-ui);letter-spacing:-.01em}
 .auth-shimmer{background:linear-gradient(100deg,oklch(from var(--foreground) l c h / 42%) 30%,var(--foreground) 50%,oklch(from var(--foreground) l c h / 42%) 70%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:auth-shine 1.8s linear infinite}
 .auth-welcome{display:flex;flex-direction:column;align-items:center;gap:2px}
 .auth-welcome-pre{margin:0;font-size:var(--fs-4);color:var(--muted-foreground)}
-.auth-welcome-name{margin:0;font-family:var(--font-display);font-weight:400;font-size:36.8px;line-height:1.15;letter-spacing:-.035em;color:var(--foreground);white-space:nowrap}
+.auth-welcome-name{margin:0;font-family:var(--font-display);font-weight:300;font-size:36.8px;line-height:1.15;letter-spacing:-.035em;color:var(--foreground);white-space:nowrap}
 .auth-welcome-name span{display:inline-block}
 .auth-error{display:flex;flex-direction:column;align-items:center;gap:18px;max-width:320px}
 .auth-error-msg{margin:0;font-size:var(--fs-4);line-height:1.5;color:var(--foreground)}
@@ -4019,7 +4021,9 @@ main#main:focus{outline:0}
 .pk-act{flex:none;display:flex;gap:6px}
 @media (max-width:520px){.pk-item{flex-wrap:wrap}.pk-act{width:100%;justify-content:flex-end}}
 /* Đăng nhập: nút khóa truy cập dưới ba nút hãng, cùng bề ngang. */
-.auth-passkey{width:300px;margin-top:8px}
+.auth-passkey{width:300px;margin-top:16px}
+/* Hàng "hoặc": 16px trên và dưới như giữa các nút (khối trên cách ô email 32px). */
+.auth-or{width:300px;margin-bottom:-16px}
 .auth-passkey .glass-button-wrap,.auth-passkey .glass-button{width:100%}
 .auth-passkey svg{flex:none;width:18px;height:18px}
 /* Ô kiểm tra Turnstile (turnstilebox.tsx): ẩn khi Cloudflare không cần hỏi; hiện trong khung nền đặc khi cần. */

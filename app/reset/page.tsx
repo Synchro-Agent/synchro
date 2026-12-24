@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Lockup } from "../../ui/brand";
 import { getLang, tr } from "../../ui/i18n";
 import { LangSwitch } from "../../ui/langswitch";
-import { AlertCircle, Check, Eye, EyeOff, Mail } from "lucide-react";
+import * as I from "../../ui/icons";
 import { TurnstileBox, useTurnstileKey } from "../../ui/turnstilebox";
 import { Spinner } from "../../ui/spinner";
 
@@ -94,7 +94,7 @@ export default function ResetPassword() {
           <Link className="rp-back" href="/">Quay lại đăng nhập</Link>
         </>}
         {stage === "sent" && <>
-          <div className="rp-ico"><Mail size={20} /></div>
+          <div className="rp-ico"><I.Mail size={20} /></div>
           <h1>Hãy kiểm tra email</h1>
           <p className="rp-lead">Nếu <b data-notr>{email.trim()}</b> có tài khoản Synchro, Synchro đã gửi một đường dẫn đặt lại mật khẩu tới địa chỉ này. Thư thường tới trong vài phút, nhưng Synchro không kiểm soát được hộp thư của bạn. Đường dẫn có hiệu lực 60 phút.</p>
           <p className="rp-hint">Chưa thấy email? Hãy xem mục Spam, hoặc <button className="lnk" onClick={again2}>gửi lại</button>. Tài khoản đăng nhập bằng Google, GitHub hoặc Apple có thể đăng nhập bằng các nút đó mà không cần mật khẩu. Vẫn không có thư sau 10 phút? {support ? <>Hãy viết cho <a href={`mailto:${support}`} data-notr>{support}</a>.</> : "Nếu tài khoản do tổ chức của bạn cấp, hãy nhờ quản trị viên tạo đường dẫn đặt lại."}</p>
@@ -107,13 +107,13 @@ export default function ResetPassword() {
             <label className="rp-l" htmlFor="rp-new">Mật khẩu mới</label>
             <div className="rp-pw">
               <input id="rp-new" className="field" type={show ? "text" : "password"} autoComplete="new-password" autoFocus value={pw} onChange={(ev) => { setPw(ev.target.value); setErr(""); }} aria-describedby="rp-rule" />
-              <button type="button" className="icon-btn" aria-label={tr(show ? "Ẩn mật khẩu" : "Hiện mật khẩu")} aria-pressed={show} onClick={() => setShow(!show)}>{show ? <EyeOff size={16} /> : <Eye size={16} />}</button>
+              <button type="button" className="icon-btn" aria-label={tr(show ? "Ẩn mật khẩu" : "Hiện mật khẩu")} aria-pressed={show} onClick={() => setShow(!show)}>{show ? <I.EyeOff size={16} /> : <I.Eye size={16} />}</button>
             </div>
             <p className="rp-hint" id="rp-rule">Ít nhất 8 ký tự.</p>
             <label className="rp-l" htmlFor="rp-again">Nhập lại mật khẩu mới</label>
             <div className="rp-pw">
               <input id="rp-again" className="field" type={show ? "text" : "password"} autoComplete="new-password" value={again} onChange={(ev) => { setAgain(ev.target.value); setErr(""); }} />
-              <button type="button" className="icon-btn" aria-label={tr(show ? "Ẩn mật khẩu" : "Hiện mật khẩu")} aria-pressed={show} onClick={() => setShow(!show)}>{show ? <EyeOff size={16} /> : <Eye size={16} />}</button>
+              <button type="button" className="icon-btn" aria-label={tr(show ? "Ẩn mật khẩu" : "Hiện mật khẩu")} aria-pressed={show} onClick={() => setShow(!show)}>{show ? <I.EyeOff size={16} /> : <I.Eye size={16} />}</button>
             </div>
             {factors && <label className="rp-check"><input type="checkbox" checked={dropFactors} onChange={(ev) => setDropFactors(ev.target.checked)} /><span>{tr("Xóa cả passkey và xác thực 2 bước cũ (nên chọn nếu bạn mất thiết bị)")}</span></label>}
             {e}
@@ -122,21 +122,21 @@ export default function ResetPassword() {
           </form>
         </>}
         {stage === "retry" && <>
-          <div className="rp-ico"><AlertCircle size={20} /></div>
+          <div className="rp-ico"><I.Alert size={20} /></div>
           <h1>Chưa kiểm tra được đường dẫn</h1>
           <p className="rp-lead">Đường dẫn của bạn vẫn còn nguyên. {tr(err)}</p>
           <button className="btn dark rp-go" onClick={() => check(token)}>Thử lại</button>
           <Link className="rp-back" href="/">Quay lại đăng nhập</Link>
         </>}
         {stage === "bad" && <>
-          <div className="rp-ico"><AlertCircle size={20} /></div>
+          <div className="rp-ico"><I.Alert size={20} /></div>
           <h1>Đường dẫn đã hết hiệu lực</h1>
           <p className="rp-lead">Đường dẫn đặt lại mật khẩu chỉ dùng được một lần và có thời hạn. Hãy yêu cầu đường dẫn mới.</p>
           <button className="btn dark rp-go" onClick={again2}>Gửi đường dẫn mới</button>
           <Link className="rp-back" href="/">Quay lại đăng nhập</Link>
         </>}
         {stage === "done" && <>
-          <div className="rp-ico ok"><Check size={20} /></div>
+          <div className="rp-ico ok"><I.Check size={20} /></div>
           <h1>Đã đặt mật khẩu mới</h1>
           <p className="rp-lead">Mọi thiết bị đã được đăng xuất. Hãy đăng nhập bằng mật khẩu mới.</p>
           <Link className="btn dark rp-go" href="/">Đăng nhập</Link>

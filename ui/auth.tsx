@@ -4,12 +4,11 @@ import { cn } from "./cn";
 import React, { useState, useRef, useEffect, useLayoutEffect } from "react";
 // Importing class-variance-authority for the built-in button component
 import { cva, type VariantProps } from "class-variance-authority";
-// Importing icons from lucide-react
-import { ArrowRight, Mail, Gem, Lock, Eye, EyeOff, ArrowLeft, User, Smile, CalendarDays, KeyRound } from "lucide-react";
 // Importing animation components from framer-motion
 import { AnimatePresence, motion, Variants } from "framer-motion";
 import type { Feature, Perms } from "../shared/catalog";
 import { Mark } from "./brand";
+import * as I from "./icons";
 import { Spinner } from "./spinner";
 import { usePref } from "./store";
 import { OCCUPATIONS, callName as defaultCall } from "../shared/names";
@@ -86,7 +85,6 @@ const AppleIcon = () => ( <svg xmlns="http://www.w3.org/2000/svg" viewBox="-143 
 const PW_MIN = 8;
 const SUCCESS_HOLD = 1900; // thời gian giữ màn hình chúc mừng trước khi vào app
 
-const DefaultLogo = () => ( <div className="bg-primary text-primary-foreground rounded-md p-1.5"> <Gem className="h-4 w-4" /> </div> );
 
 // --- TYPES + API ---
 export type AuthProfile = { fullName: string | null; nickname: string | null; birthDate: string | null; occupation: string | null; instructions?: string };
@@ -277,7 +275,7 @@ const authDiag = (): AuthDiag | null => {
 };
 const diagLog = (s: string) => { const d = authDiag(); if (!d) return; d.log.push(`${Math.round(performance.now())} ${s}`); if (d.log.length > 60) d.log.shift(); };
 
-export const AuthComponent = ({ logo = <DefaultLogo />, brandName = "EaseMize", providers, mode = "auth", user = null, leaving = false, onReveal, toFilm = false, onDone, onLeft, onSignOut, notice, again, signupOpen = true }: AuthComponentProps) => {
+export const AuthComponent = ({ logo, brandName = "Synchro", providers, mode = "auth", user = null, leaving = false, onReveal, toFilm = false, onDone, onLeft, onSignOut, notice, again, signupOpen = true }: AuthComponentProps) => {
   const [isLogin, setIsLogin] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -628,8 +626,8 @@ export const AuthComponent = ({ logo = <DefaultLogo />, brandName = "EaseMize", 
                             <GlassButton type="button" onClick={() => social("github")} contentClassName="flex items-center justify-center gap-1.5" size="sm"><GitHubIcon /><span className="font-semibold text-foreground">GitHub</span></GlassButton>
                             <GlassButton type="button" onClick={() => social("apple")} contentClassName="flex items-center justify-center gap-1.5" size="sm"><AppleIcon /><span className="font-semibold text-foreground">Apple</span></GlassButton>
                         </div>
-                        {pkOk && <div className="auth-passkey"><GlassButton type="button" onClick={passkeyButton} contentClassName="flex items-center justify-center gap-1.5" size="sm"><KeyRound aria-hidden /><span className="font-semibold text-foreground">Sign in with a passkey</span></GlassButton></div>}</BlurFade>
-                        <BlurFade delay={BASE + STEP * 3} className="w-[300px]"><div className="flex items-center w-full gap-2 py-2"><hr className="w-full border-border"/><span className="text-xs font-semibold text-muted-foreground">OR</span><hr className="w-full border-border"/></div></BlurFade>
+                        {pkOk && <div className="auth-passkey"><GlassButton type="button" onClick={passkeyButton} contentClassName="flex items-center justify-center gap-1.5" size="sm"><I.Key size={18} /><span className="font-semibold text-foreground">Sign in with a passkey</span></GlassButton></div>}</BlurFade>
+                        <BlurFade delay={BASE + STEP * 3} className="auth-or"><div className="flex items-center w-full gap-2"><hr className="w-full border-border"/><span className="text-xs font-semibold text-muted-foreground">OR</span><hr className="w-full border-border"/></div></BlurFade>
                     </motion.div>}
                     {authStep !== "email" && <motion.div key={`${authStep}-title`} exit={stepExit} className="w-full flex flex-col items-center text-center gap-4">
                         <BlurFade className="w-full"><div className="text-center"><p className="auth-title text-foreground">{titles[authStep][0]}</p></div></BlurFade>
@@ -648,9 +646,9 @@ export const AuthComponent = ({ logo = <DefaultLogo />, brandName = "EaseMize", 
                                     </AnimatePresence>
                                     <div className="glass-input-wrap w-full"><div className="glass-input">
                                         <span className="glass-input-text-area"></span>
-                                        <div className={cn( "relative z-10 flex-shrink-0 flex items-center justify-center overflow-hidden transition-all duration-300 ease-in-out", email.length > 20 && authStep === "email" ? "w-0 px-0" : "w-10 pl-2" )}><Mail className="h-5 w-5 text-foreground/80 flex-shrink-0" /></div>
+                                        <div className={cn( "relative z-10 flex-shrink-0 flex items-center justify-center overflow-hidden transition-all duration-300 ease-in-out", email.length > 20 && authStep === "email" ? "w-0 px-0" : "w-10 pl-2", "text-foreground/80" )}><I.Mail size={20} /></div>
                                         <input type="email" autoComplete="username webauthn" autoFocus={!!again} readOnly={authStep !== "email"} aria-label="Email" placeholder="Email" value={email} aria-invalid={!!emailErr || undefined} aria-describedby={emailErr ? "auth-email-err" : undefined} onChange={(e) => { setEmail(e.target.value); if (emailErr) setEmailErr(""); }} onKeyDown={handleKeyDown} className={cn("relative z-10 h-full w-0 flex-grow bg-transparent text-foreground placeholder:text-foreground/60 focus:outline-none transition-[padding-right] duration-300 ease-in-out delay-300", isEmailValid && authStep === "email" ? "pr-2" : "pr-0")} />
-                                        <div className={cn( "relative z-10 flex-shrink-0 overflow-hidden transition-all duration-300 ease-in-out", isEmailValid && authStep === "email" ? "w-10 pr-1" : "w-0" )}><GlassButton type="button" onClick={handleProgressStep} size="icon" aria-label="Continue with email" tabIndex={isEmailValid && authStep === "email" ? undefined : -1} contentClassName="text-foreground/80 hover:text-foreground"><ArrowRight className="w-5 h-5" /></GlassButton></div>
+                                        <div className={cn( "relative z-10 flex-shrink-0 overflow-hidden transition-all duration-300 ease-in-out", isEmailValid && authStep === "email" ? "w-10 pr-1" : "w-0" )}><GlassButton type="button" onClick={handleProgressStep} size="icon" aria-label="Continue with email" tabIndex={isEmailValid && authStep === "email" ? undefined : -1} contentClassName="text-foreground/80 hover:text-foreground"><I.ArrowRight size={20} /></GlassButton></div>
                                     </div></div>
                                     {emailErr && authStep === "email" && <p id="auth-email-err" className="auth-field-err" role="alert">{emailErr}</p>}
                                 </div>
@@ -663,14 +661,14 @@ export const AuthComponent = ({ logo = <DefaultLogo />, brandName = "EaseMize", 
                                         </AnimatePresence>
                                         <div className="glass-input-wrap w-full"><div className="glass-input">
                                             <span className="glass-input-text-area"></span>
-                                            <div className="relative z-10 flex-shrink-0 flex items-center justify-center w-10 pl-2">
-                                                {isPasswordValid ? <button type="button" aria-label="Toggle password visibility" onClick={() => setShowPassword(!showPassword)} className="text-foreground/80 hover:text-foreground transition-colors p-2 rounded-full">{showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}</button> : <Lock className="h-5 w-5 text-foreground/80 flex-shrink-0" />}
+                                            <div className="relative z-10 flex-shrink-0 flex items-center justify-center w-10 pl-2 text-foreground/80">
+                                                {isPasswordValid ? <button type="button" aria-label="Toggle password visibility" onClick={() => setShowPassword(!showPassword)} className="text-foreground/80 hover:text-foreground transition-colors p-2 rounded-full">{showPassword ? <I.EyeOff size={20} /> : <I.Eye size={20} />}</button> : <I.Lock size={20} />}
                                             </div>
                                             <input ref={passwordInputRef} type={showPassword ? "text" : "password"} autoComplete={isLogin ? "current-password" : "new-password"} aria-label="Password" placeholder="Password" aria-invalid={!!notice || undefined} aria-describedby={notice ? "auth-notice" : undefined} value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (isLogin) handleFinalSubmit(e as unknown as React.FormEvent); else handleProgressStep(); } }} className="relative z-10 h-full w-0 flex-grow bg-transparent text-foreground placeholder:text-foreground/60 focus:outline-none" />
-                                            <div className={cn( "relative z-10 flex-shrink-0 overflow-hidden transition-all duration-300 ease-in-out", isPasswordValid ? "w-10 pr-1" : "w-0" )}><GlassButton type={isLogin ? "submit" : "button"} onClick={isLogin ? undefined : handleProgressStep} size="icon" aria-label="Submit password" contentClassName="text-foreground/80 hover:text-foreground"><ArrowRight className="w-5 h-5" /></GlassButton></div>
+                                            <div className={cn( "relative z-10 flex-shrink-0 overflow-hidden transition-all duration-300 ease-in-out", isPasswordValid ? "w-10 pr-1" : "w-0" )}><GlassButton type={isLogin ? "submit" : "button"} onClick={isLogin ? undefined : handleProgressStep} size="icon" aria-label="Submit password" contentClassName="text-foreground/80 hover:text-foreground"><I.ArrowRight size={20} /></GlassButton></div>
                                         </div></div>
                                     </div>
-                                    <BlurFade delay={OUT + STEP * 3}><button type="button" onClick={handleGoBack} className="mt-4 flex items-center gap-2 text-sm text-foreground/70 hover:text-foreground transition-colors"><ArrowLeft className="w-4 h-4" /> Go back</button></BlurFade>
+                                    <BlurFade delay={OUT + STEP * 3}><button type="button" onClick={handleGoBack} className="mt-4 flex items-center gap-2 text-sm text-foreground/70 hover:text-foreground transition-colors"><I.Back size={16} /> Go back</button></BlurFade>
                                     {isLogin && <BlurFade delay={OUT + STEP * 3}><a className="auth-forgot" href="/reset" onClick={() => { try { sessionStorage.setItem("forgot-email", email); } catch {} }}>Forgot your password?</a></BlurFade>}
                                     <BlurFade delay={OUT + STEP * 3}>{isLogin
                                       ? signupOpen && <GlassButton type="button" className="w-full mt-4 [&>button]:w-full" contentClassName="flex items-center justify-center w-full" onClick={() => { setIsLogin(false); setPassword(""); }}><span className="font-semibold text-foreground">Create an account</span></GlassButton>
@@ -682,11 +680,11 @@ export const AuthComponent = ({ logo = <DefaultLogo />, brandName = "EaseMize", 
                     {authStep === "mfa" && <BlurFade delay={OUT + STEP * 2} className="w-full">
                         <div className="glass-input-wrap w-full"><div className="glass-input">
                             <span className="glass-input-text-area"></span>
-                            <div className="relative z-10 flex-shrink-0 flex items-center justify-center w-10 pl-2"><Lock className="w-5 h-5 text-foreground/80 flex-shrink-0" /></div>
+                            <div className="relative z-10 flex-shrink-0 flex items-center justify-center w-10 pl-2 text-foreground/80"><I.Lock size={20} /></div>
                             <input autoFocus type="text" inputMode="text" autoComplete="one-time-code" aria-label="Verification code" placeholder="Verification code" aria-invalid={!!notice || undefined} aria-describedby={notice ? "auth-notice" : undefined} value={mfaCode} onChange={(e) => setMfaCode(e.target.value.slice(0, 20))} className="relative z-10 h-full w-0 flex-grow bg-transparent px-4 text-foreground placeholder:text-foreground/60 focus:outline-none" />
-                            <div className={cn("relative z-10 flex-shrink-0 overflow-hidden transition-all duration-300 ease-in-out", mfaCode.trim() ? "w-10 pr-1" : "w-0")}><GlassButton type="submit" size="icon" aria-label="Submit code" contentClassName="text-foreground/80 hover:text-foreground"><ArrowRight className="w-5 h-5" /></GlassButton></div>
+                            <div className={cn("relative z-10 flex-shrink-0 overflow-hidden transition-all duration-300 ease-in-out", mfaCode.trim() ? "w-10 pr-1" : "w-0")}><GlassButton type="submit" size="icon" aria-label="Submit code" contentClassName="text-foreground/80 hover:text-foreground"><I.ArrowRight size={20} /></GlassButton></div>
                         </div></div>
-                        <button type="button" onClick={handleGoBack} className="mt-4 flex items-center gap-2 text-sm text-foreground/70 hover:text-foreground transition-colors"><ArrowLeft className="w-4 h-4" /> Go back</button>
+                        <button type="button" onClick={handleGoBack} className="mt-4 flex items-center gap-2 text-sm text-foreground/70 hover:text-foreground transition-colors"><I.Back size={16} /> Go back</button>
                     </BlurFade>}
                     {authStep === "pending" && <BlurFade delay={OUT + STEP * 2} className="w-full">
                         <p className="auth-signed-as" data-notr><b>{email}</b></p>
@@ -696,7 +694,7 @@ export const AuthComponent = ({ logo = <DefaultLogo />, brandName = "EaseMize", 
                         <a className="auth-forgot" href="/reset" onClick={() => {
                           try { sessionStorage.setItem("forgot-email", email); } catch { /* bị chặn: gõ lại email */ }
                         }}>Didn&apos;t get the email? Reset your password to get a new one</a>
-                        <button type="button" onClick={handleGoBack} className="mt-4 flex items-center gap-2 text-sm text-foreground/70 hover:text-foreground transition-colors"><ArrowLeft className="w-4 h-4" /> Go back</button>
+                        <button type="button" onClick={handleGoBack} className="mt-4 flex items-center gap-2 text-sm text-foreground/70 hover:text-foreground transition-colors"><I.Back size={16} /> Go back</button>
                     </BlurFade>}
                     <AnimatePresence>
                         {authStep === "confirmPassword" && <BlurFade key="confirm-password-field" delay={OUT + STEP * 2} className="w-full">
@@ -706,30 +704,30 @@ export const AuthComponent = ({ logo = <DefaultLogo />, brandName = "EaseMize", 
                                 </AnimatePresence>
                                 <div className="glass-input-wrap w-[300px]"><div className="glass-input">
                                     <span className="glass-input-text-area"></span>
-                                    <div className="relative z-10 flex-shrink-0 flex items-center justify-center w-10 pl-2">
-                                        {isConfirmPasswordValid ? <button type="button" aria-label="Toggle confirm password visibility" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="text-foreground/80 hover:text-foreground transition-colors p-2 rounded-full">{showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}</button> : <Lock className="h-5 w-5 text-foreground/80 flex-shrink-0" />}
+                                    <div className="relative z-10 flex-shrink-0 flex items-center justify-center w-10 pl-2 text-foreground/80">
+                                        {isConfirmPasswordValid ? <button type="button" aria-label="Toggle confirm password visibility" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="text-foreground/80 hover:text-foreground transition-colors p-2 rounded-full">{showConfirmPassword ? <I.EyeOff size={20} /> : <I.Eye size={20} />}</button> : <I.Lock size={20} />}
                                     </div>
                                     <input ref={confirmPasswordInputRef} type={showConfirmPassword ? "text" : "password"} autoComplete="new-password" aria-label="Confirm Password" placeholder="Confirm Password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="relative z-10 h-full w-0 flex-grow bg-transparent text-foreground placeholder:text-foreground/60 focus:outline-none" />
-                                    <div className={cn( "relative z-10 flex-shrink-0 overflow-hidden transition-all duration-300 ease-in-out", isConfirmPasswordValid ? "w-10 pr-1" : "w-0" )}><GlassButton type="submit" size="icon" aria-label="Continue" contentClassName="text-foreground/80 hover:text-foreground"><ArrowRight className="w-5 h-5" /></GlassButton></div>
+                                    <div className={cn( "relative z-10 flex-shrink-0 overflow-hidden transition-all duration-300 ease-in-out", isConfirmPasswordValid ? "w-10 pr-1" : "w-0" )}><GlassButton type="submit" size="icon" aria-label="Continue" contentClassName="text-foreground/80 hover:text-foreground"><I.ArrowRight size={20} /></GlassButton></div>
                                 </div></div>
                             </div>
-                            <BlurFade delay={OUT + STEP * 3}><button type="button" onClick={handleGoBack} className="mt-4 flex items-center gap-2 text-sm text-foreground/70 hover:text-foreground transition-colors"><ArrowLeft className="w-4 h-4" /> Go back</button></BlurFade>
+                            <BlurFade delay={OUT + STEP * 3}><button type="button" onClick={handleGoBack} className="mt-4 flex items-center gap-2 text-sm text-foreground/70 hover:text-foreground transition-colors"><I.Back size={16} /> Go back</button></BlurFade>
                         </BlurFade>}
                     </AnimatePresence>
                     <AnimatePresence>
                         {authStep === "profile" && <motion.div key="profile-fields" exit={stepExit} className="w-full space-y-7 pt-1">
                             <BlurFade delay={OUT + STEP * 2} className="w-full">
-                                <GlassField icon={<User className="h-5 w-5" />} label="Full name" show={fullName.length > 0}>
+                                <GlassField icon={<I.User size={20} />} label="Full name" show={fullName.length > 0}>
                                     <input ref={fullNameRef} autoComplete="name" aria-label="Full name" placeholder="Full name" value={fullName} maxLength={80} onChange={(e) => { const v = e.target.value; setFullName(v); if (!nickTouched) setNickname(lastWord(v)); }} className={fieldInput} />
                                 </GlassField>
                             </BlurFade>
                             <BlurFade delay={OUT + STEP * 3} className="w-full">
-                                <GlassField icon={<Smile className="h-5 w-5" />} label="What should Synchro call you?" show={nickname.length > 0}>
+                                <GlassField icon={<I.Smile size={20} />} label="What should Synchro call you?" show={nickname.length > 0}>
                                     <input autoComplete="nickname" aria-label="What should Synchro call you?" placeholder="What should Synchro call you?" value={nickname} maxLength={40} onChange={(e) => { setNickname(e.target.value); setNickTouched(true); }} className={fieldInput} />
                                 </GlassField>
                             </BlurFade>
                             <BlurFade delay={OUT + STEP * 4} className="w-full">
-                                <GlassField icon={<CalendarDays className="h-5 w-5" />} label="Date of birth" show={dob.length > 0}>
+                                <GlassField icon={<I.Calendar size={20} />} label="Date of birth" show={dob.length > 0}>
                                     <input inputMode="numeric" autoComplete="bday" aria-label="Date of birth (DD/MM/YYYY)" placeholder="Date of birth (DD/MM/YYYY)" value={dob} onChange={(e) => setDob(maskDob(e.target.value))} className={fieldInput} />
                                 </GlassField>
                             </BlurFade>
@@ -741,10 +739,10 @@ export const AuthComponent = ({ logo = <DefaultLogo />, brandName = "EaseMize", 
                             </BlurFade>
                             <BlurFade delay={OUT + STEP * 6} className="w-full">
                                 <AnimatePresence>{profileErr && <motion.p key="perr" className="auth-field-err" role="alert" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{profileErr}</motion.p>}</AnimatePresence>
-                                <GlassButton type="submit" className="w-full [&>button]:w-full" contentClassName="flex items-center justify-center gap-2 w-full"><span className="font-semibold text-foreground">{mode === "profile" ? "Continue" : "Create account"}</span><ArrowRight className="w-4 h-4" /></GlassButton>
+                                <GlassButton type="submit" className="w-full [&>button]:w-full" contentClassName="flex items-center justify-center gap-2 w-full"><span className="font-semibold text-foreground">{mode === "profile" ? "Continue" : "Create account"}</span><I.ArrowRight size={16} /></GlassButton>
                                 {mode === "profile"
-                                  ? <button type="button" onClick={onSignOut} className="mt-4 flex items-center gap-2 text-sm text-foreground/70 hover:text-foreground transition-colors"><ArrowLeft className="w-4 h-4" /> Use a different account</button>
-                                  : <button type="button" onClick={handleGoBack} className="mt-4 flex items-center gap-2 text-sm text-foreground/70 hover:text-foreground transition-colors"><ArrowLeft className="w-4 h-4" /> Go back</button>}
+                                  ? <button type="button" onClick={onSignOut} className="mt-4 flex items-center gap-2 text-sm text-foreground/70 hover:text-foreground transition-colors"><I.Back size={16} /> Use a different account</button>
+                                  : <button type="button" onClick={handleGoBack} className="mt-4 flex items-center gap-2 text-sm text-foreground/70 hover:text-foreground transition-colors"><I.Back size={16} /> Go back</button>}
                             </BlurFade>
                         </motion.div>}
                     </AnimatePresence>
