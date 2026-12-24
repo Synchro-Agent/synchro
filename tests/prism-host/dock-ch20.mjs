@@ -5,6 +5,7 @@
 // chuột thật của Chrome (Input.*), đọc DOM, trạng thái Dock và cấu hình mà Dock để lại. Phần `same` không chứa chữ
 // hiển thị (replica chạy tiếng Anh, /code chạy tiếng Việt), chỉ cấu trúc và giá trị cấu hình. Mục nào đổi cấu hình
 // thì tự trả lại.
+import { START_LOOK } from "../../server/prismlook.mjs";
 import { sleep } from "../prism-ref/lib.mjs";
 
 const J = JSON.stringify;
@@ -135,7 +136,8 @@ export const DOCK_CHECKS = [
   {
     // dock-shell.js: Alt+Shift+P bật / tắt, Esc đóng, sự kiện ag-prism-open-dock mở; "/" (không phím bổ trợ) đưa
     // tiêu điểm vào ô tìm của Dock; Ctrl+/ và Cmd+/ không phải phím của Dock (strict-input-focus.js để chủ nhà dùng)
-    // nên đi tới window và không đụng ô tìm; phím số 1-6 đổi thẻ khi tiêu điểm ở trong Dock.
+    // nên đi tới window và không đụng ô tìm; phím số 1-6 đổi thẻ khi tiêu điểm ở trong Dock,
+    // đếm theo các thẻ đang hiện (thẻ Hệ thống luôn đứng cuối).
     name: "Phím của Dock: Alt+Shift+P, Esc, /, Ctrl/Cmd+/, số đổi thẻ",
     upstream: "prism-dock-ui",
     run: async (tab) => {
@@ -157,8 +159,11 @@ export const DOCK_CHECKS = [
       await tab.key("/", "Slash", 191);
       r.slashFocusesSearch = Boolean(await tab.until(searchFocused, 3000));
       await tab.ev(`${ROOT}.activeElement?.blur?.(); ${inDock('.rail-btn[data-tab="appearance"]')}?.focus()`);
-      await tab.key("3", "Digit3", 51);
-      r.digit3 = await tab.until("window.__agPrismDock.getState().activeTab === 'system' && 'system'", 3000) || null;
+      r.rail = await tab.ev(`[...${ROOT}.querySelectorAll('.rail-btn[data-tab]')]
+        .filter((b) => !b.hidden && b.getClientRects().length).map((b) => b.getAttribute('data-tab'))`);
+      const last = r.rail.length;
+      await tab.key(String(last), "Digit" + last, 48 + last);
+      r.digitLast = await tab.until("window.__agPrismDock.getState().activeTab === 'system' && 'system'", 3000) || null;
       await tab.key("1", "Digit1", 49);
       r.digit1 = await tab.until("window.__agPrismDock.getState().activeTab === 'appearance' && 'appearance'", 3000)
         || null;
@@ -171,7 +176,8 @@ export const DOCK_CHECKS = [
       r.altShiftPCloses = Boolean(await tab.until("window.__agPrismDock.getState().open === false", 5000));
       const ok = r.altShiftPOpens && r.ctrlCmdSlashLeaveSearch
         && J(r.ctrlCmdSlashReachWindow) === J(["cmd+/", "ctrl+/"]) && r.slashFocusesSearch
-        && r.digit3 === "system" && r.digit1 === "appearance" && r.escapeCloses && r.eventOpens && r.altShiftPCloses;
+        && r.rail.at(-1) === "system" && r.digitLast === "system" && r.digit1 === "appearance" && r.escapeCloses
+        && r.eventOpens && r.altShiftPCloses;
       return { ok, same: r };
     },
   },
@@ -249,7 +255,7 @@ export const DOCK_CHECKS = [
     },
   },
   {
-    // dock-shell.js + dock-tab-system-modules.js: thẻ của mô-đun tắt (hiddenDockTabs của bản cài mới) ẩn khỏi rail;
+    // dock-shell.js + dock-tab-system-modules.js: thẻ của mô-đun tắt (hiddenDockTabs lúc khởi đầu) ẩn khỏi rail;
     // tìm "opacity" khớp điều khiển của mô-đun hình nền đang tắt và hiện nút bật lại [data-reenable-module]; bấm nút đó
     // gọi module-enable. Rồi thanh trượt "bóng mờ" của hình nền: kéo quá 4px và giữ 120ms thì Dock vào is-ghosting,
     // nhả chuột thì thôi. Cuối cùng tắt mô-đun bằng module-disable và trả cấu hình.
@@ -300,8 +306,9 @@ export const DOCK_CHECKS = [
       const restored = await restoreCfg(tab, saved);
       const same = { hiddenRail, reenableButton: Boolean(reenable), enabledByButton: Boolean(enabled), ghost,
         disabled: off?.ok === true };
-      const ok = J(hiddenRail) === J(["ai", "mascot", "wallpaper"]) && same.reenableButton && same.enabledByButton
-        && ghost.has && !ghost.insideDeadzone && ghost.afterMove && !ghost.afterRelease && same.disabled && restored;
+      const ok = J(hiddenRail) === J(START_LOOK.hiddenDockTabs.split(",").sort()) && same.reenableButton
+        && same.enabledByButton && ghost.has && !ghost.insideDeadzone && ghost.afterMove
+        && !ghost.afterRelease && same.disabled && restored;
       return { ok, same, info: { restored } };
     },
   },
