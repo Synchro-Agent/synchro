@@ -60,6 +60,8 @@ const PANELS: Panel[] = [
     "files:list": (p) => ent((p as { path: string }).path, ["src", true], ["ghi-chu.md", false]),
     "files:backups": () => [{ id: "b1", orig: `${ROOT}/a.ts`, copy: "/x", at: AT, op: "overwrite", chat: CHAT }],
     "files:watch": () => null,
+    // Khung soát đĩa mỗi 2 giây; thiếu lời đáp này thì máy chậm chụp phải dòng báo lỗi.
+    "files:stat": (p) => (p as { paths: string[] }).paths.map(() => AT),
     "files:read": (p) => ({ path: (p as { path: string }).path, text: "Chào\n", rev: "r1", at: AT, writable: true,
       secret: false }),
   }, steps: [["mở bản sao", click(".fp-copies summary")], ["menu của tệp", click(".fp-row .fp-more")],
