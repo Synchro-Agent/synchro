@@ -102,7 +102,7 @@ try {
   await must(`!!document.querySelector(".bn .bn-mem")`, 60000, "Cài đặt → Bộ não");
   await must(`!!document.querySelector(".bn-mini canvas")`, 30000, "đồ thị");
   await sleep(800);
-  // So với đầu trang Cài đặt và đo theo bố cục: hộp thoại phóng nhẹ lúc mở làm mọi khoảng cách trên màn hình đổi theo.
+  // Đo theo bố cục (offsetTop): hộp thoại phóng to dần lúc mở, đo trên màn thì khoảng cách nào cũng đổi vài px.
   const tops = await t.ev("window.__mem");
   ok(Math.max(...tops) - Math.min(...tops) <= 4, "mục Ký ức không bị đẩy xuống khi số liệu và đồ thị về", tops);
   for (const w of [390, 520, 900, 1041, 1440]) {
