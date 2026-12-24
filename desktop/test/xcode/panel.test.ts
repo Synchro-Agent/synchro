@@ -62,6 +62,9 @@ test("khung Xcode: thiếu Xcode, dựng hỏng, sửa lỗi, dừng, cảnh bá
       ["en", "dark", 760]] as const) {
       const q = await rig.open(chrome, l, th, w);
       await q.waitForFunction(() => !/Đang đọc dự án|Reading the project/.test(document.body.innerText));
+      // Khung mở ra ở thẻ Thiết bị; các ảnh này là của thẻ Dự án.
+      const tab = q.getByRole("tab", { name: /^(Dự án|Project)$/ });
+      if (await tab.count()) await tab.click();
       await prep?.(q);
       await q.waitForTimeout(300);
       assert.ok(await fits(q), `${name} ${l} ${w}: không cuộn ngang`);
@@ -350,6 +353,16 @@ test("thẻ Thiết bị sống: chạm từng điểm, chụm, cuộn, gõ, b�
       () => new Promise<void>((r) => { done = r; }));
     await p.getByText("Synchro: Chạm").waitFor();
     await p.mouse.click(...at(0.5, 0.5));
+    // Khung hẹp nhất, tiếng Anh dài hơn: câu và nút trả máy vẫn nằm gọn.
+    const q = await rig.open(chrome, "en", "light", 320);
+    const hand = btn(q, "Hand back to Synchro");
+    await hand.waitFor();
+    const say = q.locator(".dv-line .dv-say");
+    assert.ok(await say.evaluate((e) => e.scrollHeight <= e.clientHeight + 1), await say.innerText());
+    const at320 = (await hand.boundingBox())!;
+    assert.ok(at320.x >= 0 && at320.x + at320.width <= 320 && await fits(q), JSON.stringify(at320));
+    if (SHOTS) await q.screenshot({ path: path.join(SHOTS, "tra-may-en-320.png") });
+    await q.context().close();
     await btn(p, "Trả lại cho Synchro").click();
     done();
     await step;
