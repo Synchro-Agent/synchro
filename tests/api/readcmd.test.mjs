@@ -128,8 +128,8 @@ ok(needAsk({ mode: "auto", allow: [] }, "bash", { command: "rm x" }) === null, "
 
 // Script của skill: mỗi script một khóa.
 const script = (allow, name, path) => needAsk({ mode: "ask", allow }, "run_skill_script", { name, path });
-const one = script([], "a", "scripts/x.py").key;
-ok(!script([one], "a", "scripts/x.py") && script([one], "a", "scripts/y.py") && script([one], "b", "scripts/x.py"),
+const one = script([], "a", "x.py").key;
+ok(!script([one], "a", "x.py") && script([one], "a", "y.py") && script([one], "b", "x.py"),
   "luôn cho phép một script không mở đường cho script khác");
 
 // Cấu hình của git chỉ định được chương trình để chạy: "được sửa tệp" không bao gồm nó.

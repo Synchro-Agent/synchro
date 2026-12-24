@@ -277,6 +277,9 @@ console.log("7. Tệp bản trước đọc theo đường dẫn lúc chạy cò
     "scripts/ocr.py", "scripts/pdf_extract.py",           // app/fileproc/extractors.ts, app/api/markitdown/route.ts
     "scripts/extract-worker.mjs", "scripts/zipguard.mjs", // app/fileproc/sandbox.ts (worker nhập ./zipguard.mjs)
     "extension/build.mjs", "workspace/browser-act.mjs",   // app/api/browser/ext/download/route.ts (extensionFiles đọc extension/, workspace/)
+    // Chữ thường của bản trước (app/_shell/globals.css, app/layout.tsx): trả lại bản đó bằng tay không trả public/ về,
+    // thiếu các tệp này thì trang chạy bằng phông của máy. Không chỗ nào của bản này tải chúng.
+    ...["Bold", "Italic", "Light", "Medium", "Regular", "SemiBold"].map((w) => `public/fonts/BeVietnamPro-${w}.woff2`),
   ];
   const lost = PREV_READS.filter((f) => !fs.existsSync(f));
   ok(!lost.length, `${PREV_READS.length} tệp bản trước đọc lúc chạy đều còn`, lost.join(", "));

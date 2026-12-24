@@ -130,6 +130,8 @@ printf 'blue 3000 /var/www/synchro\n' > /var/lib/synchro-ops/live-color
 su - synchro -c "pm2 stop synchro-green && pm2 save"
 ```
 
+Lệnh trên không trả `public/` về: màu cũ chạy với tệp tĩnh của bản mới. Tệp nào bản cũ còn tải (phông, ảnh) thì phải giữ trong `public/` thêm một lần phát hành (`tests/api/paths-guard.test.mjs`, mục 7). Muốn chắc chắn thì hoàn tác commit gộp rồi deploy lại thay vì trả bằng tay.
+
 Mỗi màu dùng thư viện của chính nó (`.next-<màu>/node_modules` → `/var/www/.synchro-mods/<băm>/node_modules`, `ecosystem.config.cjs` chạy `next` từ đó), nên trả về màu cũ không cần đụng liên kết thư viện. `$APP/node_modules` (cho script chạy từ thư mục app) chỉ đổi sau khi bản cũ đã thoát; trả lại bằng tay thì trỏ nó theo màu cũ: `ln -sfn "$(readlink /var/www/synchro/.next-blue/node_modules)" /var/www/synchro/.nm && mv -T /var/www/synchro/.nm /var/www/synchro/node_modules`.
 
 Bỏ hẳn xanh/lam (về một tiến trình): trả site nginx từ bản sao lưu, `nginx -t && nginx -s reload`, `rm /var/lib/synchro-ops/live-color`, `cp -a .next-<màu sống> .next`, `pm2 start npm --name synchro -- start -- -p 3000`, dừng và xóa `synchro-blue`/`synchro-green`, `pm2 save`.
