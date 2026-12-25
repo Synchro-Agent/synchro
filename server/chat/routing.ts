@@ -35,7 +35,7 @@ import { dirCats } from "../claudedir";
 import { embeddingsConfigured, nearestSkills } from "../vecstore";
 import { convUntrusted, deskTainted, markDeskTaint } from "../convtrust";
 import { CODE_RULES, runCodeTool, runner } from "../coderun";
-import { buildRules, buildTools, picturesOn, type BuildTurn } from "./buildtools";
+import { buildNote, buildRules, buildTools, picturesOn, type BuildTurn } from "./buildtools";
 import type { OutFile } from "../outputs";
 import { anthropicWebSearch, isFrontier } from "../../shared/modelrules";
 import { untested } from "../modelreg";
@@ -1047,7 +1047,7 @@ async function chatTurn(
       const dctx = { uid: c.user.id, sees: seesImages(model), agy: cli === "agy", signal: turnSignal() };
       const dz = am || fast || !pc ? null : await designOf(body, dcaps, dstudio, convId, dctx);
       if (x && dz?.gate) x.design = designState(c.user, model, dz, convId);
-      const dyn = [route, dz?.text ?? "", nowBlock(body), crisisBlock(body)].filter(Boolean).join("\n\n");
+      const dyn = [route, buildNote(x?.build), dz?.text ?? "", nowBlock(body), crisisBlock(body)].filter(Boolean).join("\n\n");
       const recalled = withRecall(withRecall(messages, await recallOf(body, c.user, convId)), dyn);
       const turnMsgs = am ?? withDesignImages(recalled, dz?.images ?? []);
       // cont: lượt làm tiếp trong cùng tin nhắn (nhắc làm tiếp, chờ kết quả công cụ): ghi "job:cont", không đếm thành tin nhắn mới (helperquota.ts CONT_JOB).
@@ -1355,7 +1355,8 @@ async function chatTurn(
     const dctx = { uid: c.user.id, sees: seesImages(model ?? ""), agy: false, signal: turnSignal() };
     const dcaps = cs ? { art: !!cs.caps.art, code: !!cs.caps.code, image, find: picturesOn(build) } : null;
     const dz = dcaps ? await designOf(body, dcaps, studio, convId, dctx) : null;
-    const dyn = [route, dz?.text ?? "", await recallOf(body, c.user, convId), nowBlock(body), crisisBlock(body)];
+    const recall = await recallOf(body, c.user, convId);
+    const dyn = [route, buildNote(build), dz?.text ?? "", recall, nowBlock(body), crisisBlock(body)];
     const prep = spanSync("history", "history", () => prepareHistory(messages, dyn, mix));
     // Ảnh mẫu tham chiếu: nối sau khi dựng lịch sử, vào đúng tin nhắn mới nhất của bản gửi (lịch sử đã lưu không có).
     if (dz?.images.length) prep.messages = withDesignImages(prep.messages, dz.images) as typeof prep.messages;

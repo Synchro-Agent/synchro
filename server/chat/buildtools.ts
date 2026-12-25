@@ -58,8 +58,10 @@ Không tự viết script tìm ảnh, không tự nhớ hay đoán địa chỉ 
 </real_pictures>`;
 
 export const buildTools = (o: BuildTurn) => [...(picturesOn(o) ? [FIND_TOOL] : []), ...(o.team ? [TEAM_TOOL] : [])];
-export const buildRules = (o: BuildTurn) => [picturesOn(o) ? PICTURE_RULES : "", teamRules(o.team)]
-  .filter(Boolean).join("\n\n");
+export const buildRules = (o: BuildTurn) => (picturesOn(o) ? PICTURE_RULES : "");
+/** Lời dặn về nhóm chỉ có ở lượt có nhóm: đi cạnh tin nhắn, không vào hướng dẫn hệ thống (phần đó giữ nguyên từng chữ
+ *  giữa các lượt để model đọc lại từ bộ nhớ đệm). */
+export const buildNote = (o?: BuildTurn | null) => teamRules(o?.team);
 
 /** Lời gọi có phải công cụ ở đây và đang bật trong lượt không. */
 export const isBuildTool = (name: string, o?: BuildTurn | null) =>

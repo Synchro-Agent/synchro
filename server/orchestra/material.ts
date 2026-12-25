@@ -40,7 +40,7 @@ export const TEAM_TOOL = {
 /** Luật cho trưởng nhóm khi có nhóm chạy cùng; rỗng khi lượt không có nhóm. */
 export const teamRules = (team?: LiveTeam | null) => (team ? [
   "<team>",
-  "Một nhóm đang tìm chất liệu cho sản phẩm này, cùng lúc với bạn: "
+  "Riêng lượt này có một nhóm đang tìm chất liệu cho sản phẩm, cùng lúc với bạn: "
     + `${team.state.tasks.map((t) => t.title.toLowerCase()).join("; ")}. Bạn là trưởng nhóm: tự quyết dàn ý, thiết kế`
     + " và viết toàn bộ sản phẩm.",
   "- Đọc skill và chốt hướng thiết kế trước, rồi gọi team_results để lấy chất liệu.",
