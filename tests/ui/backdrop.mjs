@@ -8,6 +8,8 @@
 //    sang đoạn chat thì bản tĩnh dưới thanh bên được chụp lại theo trang mới.
 // 5. Dự phòng: không có WebGL2 thì Sương lưới và không tải phần mã của phông WebGL; chế độ nhẹ bật lúc đang chạy thì
 //    sang Sương lưới, tắt thì về lại; không có bộ đếm thời GPU thì vẫn đo được thời gian vẽ (hàng rào GPU).
+//    Máy không theo kịp (mỗi khung hình bị chiếm 45ms): tự xuống tới một hình đứng yên, nhớ khi tải lại; máy khoẻ vẽ
+//    theo nhịp màn hình, không có khoảng dừng thấy được.
 // 6. Tắt: không còn lớp nào, không để lại --bd-left. Điện thoại 390px: phông chạy, ngăn kéo mở thì dừng.
 //    Không có phông ở không gian Code (/code).
 // Chạy: node tests/ui/backdrop.mjs   (CDP_PORT mặc định 9440)
@@ -116,6 +118,15 @@ try {
   if (glass.scroll) ok(glass.scroll.bf === "none", "nút cuộn xuống không làm mờ phông", glass.scroll);
   await t.shot("chat-silk");
 
+  await t.ev(`new Promise((y) => setTimeout(y, 1500))`);
+  const pacing = await t.ev(`new Promise((y) => { const a = [window.__bdStats.frames]; const t0 = performance.now();
+    const step = () => { a.push(window.__bdStats.frames);
+      if (performance.now() - t0 < 2000) requestAnimationFrame(step); else y({ fps: window.__bdStats.fps,
+        shown: a.length - 1, drawn: a.at(-1) - a[0], tier: window.__bdStats.degrade }); };
+    requestAnimationFrame(step); })`);
+  ok(pacing.fps === 60 && pacing.tier === 0 && pacing.drawn > 40 && pacing.drawn >= pacing.shown * 0.45,
+    "máy khoẻ: phông vẽ theo nhịp màn hình", pacing);
+
   console.log("━━ 2. Thu rồi mở lại thanh bên: bản tĩnh hiện lại");
   // Đổi cỡ canvas là xóa hình: phải có lần vẽ trước khung hình kế tiếp, không thì màn chớp đen.
   await t.ev(`(() => {
@@ -223,6 +234,23 @@ try {
   await t.ev(`delete document.documentElement.dataset.perf`);
   ok(await until(`s.bg === "silk" && s.kind === "silk" && s.live`, 20_000), "tắt chế độ nhẹ: về Lụa ngọc trai",
     await st());
+
+  const PACE = `localStorage.getItem("sy:bd-pace")`;
+  await t.ev(`(() => { const burn = () => { const t0 = performance.now(); while (performance.now() - t0 < 45);
+    if (!window.__fast) requestAnimationFrame(burn); }; requestAnimationFrame(burn); })()`);
+  ok(await until(`s.degrade === 3 && s.state === "still"`, 60_000), "máy không theo kịp: xuống tới một hình đứng yên",
+    await st());
+  ok(await t.ev(`document.documentElement.hasAttribute("data-slow")`), "lớp che của hộp thoại thôi làm mờ");
+  await t.ev("window.__fast = true"); await sleep(300);
+  ok(await framesOver(1500) === 0, "đứng yên: 0 khung hình", await st());
+  await open();
+  ok(await until(`s.kind === "silk" && s.live && s.degrade === 3`), "tải lại: máy này vẫn ở bậc đã chọn", await st());
+  const saved = JSON.parse(await t.ev(PACE));
+  await t.ev(`localStorage.setItem("sy:bd-pace", ${JSON.stringify(JSON.stringify({ ...saved, at: 0 }))})`);
+  await open();
+  await until(`s.kind === "silk" && s.live`);
+  ok((await st()).degrade === 2 && await framesOver(1500) > 0, "đã lâu: thử lên lại một bậc", await st());
+  await t.ev(`localStorage.removeItem("sy:bd-pace")`);
 
   console.log("━━ 6. Tắt, điện thoại, /code");
   await setBg("off");
