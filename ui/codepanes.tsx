@@ -48,7 +48,14 @@ export function TerminalPane({ sid, visible }: { sid: number; visible: boolean }
 }
 
 const THEMES = {
-  light: { background: "#fcfcfa", foreground: "#1f1e1d", cursor: "#1f1e1d", selectionBackground: "#c9d9f7", black: "#1f1e1d", brightBlack: "#87867f", blue: "#2f6fd6", cyan: "#0f8a9a", green: "#2f8a3e", yellow: "#a26a00", red: "#c63c2f", magenta: "#9a3fb5", white: "#ebeae6" },
+  light: {
+    background: "#fcfcfa", foreground: "#1f1e1d", cursor: "#1f1e1d", selectionBackground: "#c9d9f7",
+    black: "#1f1e1d", brightBlack: "#87867f", blue: "#2f6fd6", cyan: "#0f8a9a", green: "#2f8a3e", yellow: "#a26a00",
+    red: "#c63c2f", magenta: "#9a3fb5", white: "#ebeae6",
+    // Màu "sáng" của terminal (dòng "$ lệnh" của agent in bằng xanh lơ sáng): bộ mặc định của xterm dành cho nền tối,
+    // trên nền sáng gần như không đọc được.
+    brightBlue: "#1f5fc4", brightCyan: "#0b7280", brightGreen: "#237a33", brightYellow: "#8a5a00",
+    brightRed: "#b3261e", brightMagenta: "#8431a0", brightWhite: "#4b4a46" },
   dark: { background: "#141414", foreground: "#ecebe6", cursor: "#ecebe6", selectionBackground: "#35507a", black: "#141414", brightBlack: "#87867f", blue: "#6aa6ff", cyan: "#4cc7d6", green: "#6ccf7a", yellow: "#e6c45c", red: "#ff7a6b", magenta: "#d38cf0", white: "#ecebe6" },
 };
 // Nền trong suốt: terminal nằm trên nền của khung (bảng màu hay ảnh nền của Prism). Chữ dưới con trỏ vẫn cần màu đặc.

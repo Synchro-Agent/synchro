@@ -23,7 +23,7 @@ import { AttachRow, ErrorBox, UploadDialog, useAttach } from "./attach";
 import { ModelMenu } from "./modelmenu";
 import {
   CtxRing, MentionMenu, ModeMenu, MoreMenu, Palette, PlusMenu, Popper, QueueCard, SlashMenu, UsageRing, useMenu,
-  type PalItem,
+  type PalItem, type RingApi,
 } from "./menus";
 
 const PERMS: { k: PermMode; label: string; desc: string; tone: string }[] = [
@@ -152,6 +152,7 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
 }) {
   const box = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
+  const ctxRing = useRef<RingApi>(null), usageRing = useRef<RingApi>(null);
   const [text, setText] = useState("");
   const [caret, setCaret] = useState(0);
   const [si, setSi] = useState(0);
@@ -355,21 +356,22 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDrag(true); } }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false); }}
       onDrop={(e) => { setDrag(false); void a.onDrop(e); }}>
-      {busyPlan && (
-        // Danh sách việc của lượt đang chạy, gọn trên ô soạn: bấm để tới danh sách đầy đủ trong lượt.
-        <button type="button" data-testid="step-plan-chip" className="cs-chip cs-plan-chip"
-          onClick={() => document.getElementById("cs-plan" + busyPlan.id)?.scrollIntoView({
-            behavior: "smooth", block: "center" })}>
-          <I.CheckCircle size={14} />
-          <span>{tf("{done}/{total} việc", { done: busyPlan.done, total: busyPlan.total })}</span>
-          {busyPlan.now && <span className="cs-muted cs-chip-t" data-notr>{busyPlan.now}</span>}
-        </button>
-      )}
       <div data-testid="agent-input-box">
         {/* Nằm trong khối này như chủ nhà gốc: linh vật của Prism đứng lên nóc thẻ, không che nút bỏ tin. */}
         <QueueCard items={s.queue} onCancel={s.unqueue} />
         <div className="surface-composer">
           <div className="surface-composer-card" ref={card}>
+            {busyPlan && (
+              // Danh sách việc của lượt đang chạy: bấm để tới danh sách đầy đủ trong lượt. Nằm trong thẻ ô soạn vì dải
+              // ngay trên thẻ là chỗ linh vật của Prism đứng, đặt ở đó thì chữ bị linh vật che.
+              <button type="button" data-testid="step-plan-chip" className="cs-chip cs-plan-chip"
+                onClick={() => document.getElementById("cs-plan" + busyPlan.id)?.scrollIntoView({
+                  behavior: "smooth", block: "center" })}>
+                <I.CheckCircle size={14} />
+                <span>{tf("{done}/{total} việc", { done: busyPlan.done, total: busyPlan.total })}</span>
+                {busyPlan.now && <span className="cs-muted cs-chip-t" data-notr>{busyPlan.now}</span>}
+              </button>
+            )}
             {errOpen && <ErrorBox onClose={() => setErrOpen(false)}
               onAdd={(x) => {
                 a.setAtts((v) => [...v, { ...x, text: redact(x.text).text }]);
@@ -404,11 +406,12 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
                 <PermMenu mode={s.perm.mode} allow={s.perm.allow} setMode={s.setPermMode} resetAllow={s.resetAllow}
                   bypass={bypass} say={say} over={card} />
                 <CtxRing use={use} ctx={s.ctx} setCtx={s.setCtx} tok={tok} onSummarize={summarize}
-                  canSum={s.path.length > 1 && !s.busy} />
-                <UsageRing model={model} />
+                  canSum={s.path.length > 1 && !s.busy} api={ctxRing} alt={card} />
+                <UsageRing model={model} api={usageRing} alt={card} />
                 <MoreMenu rules={s.rules} setRules={s.setRules} view={s.view} setView={s.setView} style={s.style}
                   setStyle={s.setStyle} onNew={onNew} onExport={exportMd} onSummarize={summarize}
-                  canSum={s.path.length > 1 && !s.busy} say={say} onGuide={onGuide} onSettings={onSettings} />
+                  canSum={s.path.length > 1 && !s.busy} say={say} onGuide={onGuide} onSettings={onSettings}
+                  rings={{ ctx: ctxRing, usage: usageRing }} />
                 {s.busy && can && (
                   <button type="button" data-testid="cs-steer-button" className="cs-send"
                     aria-label={trc("Nhắn thêm", "codeSpace")}
@@ -416,11 +419,12 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
                     onClick={() => submit()}><I.Arrow size={16} /></button>
                 )}
                 {s.busy ? (
-                  <button type="button" data-testid="input-cancel-button" className="cs-send cs-stop"
-                    aria-label={tr("Dừng")} title={tr("Dừng & giữ lại")} onClick={s.stop}>
-                    {/* Ô vuông dừng là một span như ở chủ nhà gốc: Prism vẽ vòng quay trên nền nút và tô đúng span này
-                        nổi lên trên; một svg trần sẽ nằm khuất dưới vòng. */}
-                    <span className="cs-stop-i" aria-hidden /></button>
+                  <label className="cs-stop-w">
+                    <button type="button" data-testid="input-cancel-button" className="cs-send cs-stop"
+                      aria-label={tr("Dừng")} title={tr("Dừng & giữ lại")} onClick={s.stop}>
+                      {/* Ô vuông dừng là một span như ở chủ nhà gốc: Prism vẽ vòng quay trên nền nút và tô đúng span
+                          này nổi lên trên; một svg trần sẽ nằm khuất dưới vòng. */}
+                      <span className="cs-stop-i" aria-hidden /></button></label>
                 ) : (
                   <button type="button" data-testid="send-button" className="cs-send" aria-label={tr("Gửi")}
                     title={tr("Gửi · ⌘↵ chỉ trả về code")} disabled={!can} onClick={() => submit()}>

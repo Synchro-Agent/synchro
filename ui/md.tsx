@@ -178,7 +178,10 @@ function Code({ lang, code, say, dev, idx, closed = true }: { lang: string; code
             <button title={tr("Tải về")} aria-label={tr("Tải về")} onClick={download}><I.Download size={16} /></button>
             <button title={tr("Sao chép đường dẫn")} aria-label={tr("Sao chép đường dẫn")} onClick={() => { navigator.clipboard?.writeText(name); say(tr("Đã sao chép đường dẫn:") + " " + name); }}><I.Connect size={16} /></button>
           </>}
-          <button onClick={() => { navigator.clipboard?.writeText(code); setOk(true); say(tr("Đã sao chép mã")); setTimeout(() => setOk(false), 1500); }}>{ok ? <I.M icon="Check" size={16} /> : <I.M icon="Copy" size={16} />}{tr(ok ? "Đã chép" : "Sao chép")}</button>
+          <button title={tr(ok ? "Đã chép" : "Sao chép")} onClick={() => {
+            navigator.clipboard?.writeText(code); setOk(true); say(tr("Đã sao chép mã"));
+            setTimeout(() => setOk(false), 1500);
+          }}><I.M icon={ok ? "Check" : "Copy"} size={16} />{tr(ok ? "Đã chép" : "Sao chép")}</button>
         </div>
       </div>
   );

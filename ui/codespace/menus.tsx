@@ -18,15 +18,18 @@ import { fmtK, MAX_TOK, ruleLabel, type Ctx, type MentionItem, type Queued, type
 
 // Khung nổi gắn vào <body> như popper của bản gốc (thanh dưới của ô soạn cắt phần tràn), đặt ngay trên nút mở, mang
 // FLOATING để cú bấm vào khung không bị tính là bấm ra ngoài. right: canh mép phải của khung theo mép phải của nút.
-// over: khung mở lên trên phần tử này (thẻ ô soạn) thay vì ngay trên nút, để không che chữ đang gõ.
-export function Popper({ anchor, children, right, over }: {
+// over: khung mở lên trên phần tử này (thẻ ô soạn) thay vì ngay trên nút, để không che chữ đang gõ. alt: đặt theo phần
+// tử này khi nút mở đang ẩn (hai vòng số đo nằm trong menu ⋮ lúc thanh dưới hẹp).
+export function Popper({ anchor, children, right, over, alt }: {
   anchor: RefObject<HTMLElement | null>; children: ReactNode; right?: boolean; over?: RefObject<HTMLElement | null>;
+  alt?: RefObject<HTMLElement | null>;
 }) {
   const [at, setAt] = useState<{ left: number; top?: number; bottom?: number; avail: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const place = () => {
-      const r = anchor.current?.getBoundingClientRect();
+      const own = anchor.current?.getBoundingClientRect();
+      const r = own?.width ? own : alt?.current?.getBoundingClientRect() ?? own;
       if (!r) return;
       const w = box.current?.offsetWidth ?? 340;
       const x = right ? r.right - w : r.left;
@@ -45,7 +48,7 @@ export function Popper({ anchor, children, right, over }: {
     return () => {
       cancelAnimationFrame(t); removeEventListener("resize", place); removeEventListener("scroll", place, true);
     };
-  }, [anchor, right, over]);
+  }, [anchor, right, over, alt]);
   return createPortal(
     <div ref={box} data-radix-popper-content-wrapper="" {...{ [FLOATING]: "" }} className="cs-pop"
       style={at ? { left: at.left, top: at.top, bottom: at.bottom, ["--cs-avail" as string]: `${at.avail}px` }
@@ -65,7 +68,7 @@ export function useMenu() {
   }, [open]);
   return { open, setOpen, ref };
 }
-function Item({ icon, label, desc, onPick, checked, testid }: {
+export function Item({ icon, label, desc, onPick, checked, testid }: {
   icon?: ReactNode; label: string; desc?: string; onPick: () => void; checked?: boolean; testid?: string;
 }) {
   return (
@@ -155,11 +158,16 @@ export function ModeMenu({ mode, setMode, say, over }: {
   );
 }
 
+/** Mở bảng của một vòng số đo từ menu ⋮; shown: vòng đang có chỗ trên thanh dưới. */
+export type RingApi = { open: () => void; shown: () => boolean };
+type RingRef = RefObject<RingApi | null>;
 /** Menu ⋮: phiên mới, luật dự án, kiểu xem, kiểu trả lời, xuất .md, làm gọn phiên. */
 export function MoreMenu(p: {
   rules: Rules; setRules: (r: Rules) => void; view: TView; setView: (v: TView) => void; style: CodeStyle;
   setStyle: (s: CodeStyle) => void; onNew: () => void; onExport: () => void; onSummarize: () => void; canSum: boolean;
   say: (m: string) => void; onGuide?: () => void; onSettings?: () => void;
+  /** Vòng ngữ cảnh và mức dùng: không còn chỗ trên thanh dưới thì thành hai dòng trong menu này. */
+  rings: { ctx: RingRef; usage: RingRef };
 }) {
   const { rules, setRules, view, setView, style, setStyle, onNew, onExport, onSummarize, canSum, say } = p;
   const m = useMenu();
@@ -168,6 +176,7 @@ export function MoreMenu(p: {
   // Mở lại menu thì về trang đầu và lấy luật riêng đang lưu (bỏ phần gõ dở chưa Lưu).
   useEffect(() => { if (!m.open) setSub(false); else setCustom(rules.custom); }, [m.open]); // eslint-disable-line
   const done = (f: () => void) => () => { f(); m.setOpen(false); };
+  const { ctx, usage } = p.rings;
   return (
     <div ref={m.ref} className="cs-pop-anchor">
       <button type="button" className="cs-icon" data-testid="cs-more-button" aria-haspopup="menu" aria-expanded={m.open}
@@ -181,6 +190,10 @@ export function MoreMenu(p: {
               <span className="cs-mi-l"><I.Sliders size={15} />{tr("Luật dự án")}</span>
               <em data-notr>{tr(ruleLabel(rules))}</em><I.ChevronR size={13} /></button>
             <Item icon={<I.Download size={15} />} label={tr("Xuất cuộc trò chuyện (.md)")} onPick={done(onExport)} />
+            {ctx.current && !ctx.current.shown() && <Item icon={<I.Gauge size={15} />} label={tr("Ngữ cảnh")}
+              testid="cs-ctx-item" onPick={done(ctx.current.open)} />}
+            {usage.current && !usage.current.shown() && <Item icon={<I.CircleDashed size={15} />}
+              label={tr("Mức dùng")} testid="cs-usage-item" onPick={done(usage.current.open)} />}
             {canSum && <Item icon={<I.Layers size={15} />} label={tr("Làm gọn phiên")} onPick={done(onSummarize)} />}
             {p.onGuide && <Item icon={<I.Book size={15} />} label={tr("Hướng dẫn")} testid="cs-guide-item"
               onPick={done(p.onGuide)} />}
@@ -358,14 +371,22 @@ function Bar({ parts }: { parts: number[] }) {
   );
 }
 
+function useRingApi(api: RingRef, m: ReturnType<typeof useMenu>) {
+  const { setOpen, ref } = m;
+  useEffect(() => {
+    api.current = { open: () => setOpen(true), shown: () => !!ref.current?.offsetWidth };
+  }, [api, setOpen, ref]);
+}
+
 export type CtxUse = { hist: number; files: number; sys: number; draft: number; total: number; free: number;
   pct: number };
 /** Bảng ngữ cảnh: phần đã dùng theo nhóm, tệp trong ngữ cảnh (bật / tắt, ghim, xóa), làm gọn phiên. */
-export function CtxRing({ use, ctx, setCtx, tok, onSummarize, canSum }: {
+export function CtxRing({ use, ctx, setCtx, tok, onSummarize, canSum, api, alt }: {
   use: CtxUse; ctx: Ctx[]; setCtx: (f: (c: Ctx[]) => Ctx[]) => void; tok: (s: string) => number;
-  onSummarize: () => void; canSum: boolean;
+  onSummarize: () => void; canSum: boolean; api: RingRef; alt: RefObject<HTMLElement | null>;
 }) {
   const m = useMenu();
+  useRingApi(api, m);
   const [list, setList] = useState(false);
   const pc = (x: number) => `${((x / MAX_TOK) * 100).toFixed(1)}%`;
   const segs = [
@@ -380,7 +401,7 @@ export function CtxRing({ use, ctx, setCtx, tok, onSummarize, canSum }: {
         aria-expanded={m.open}
         aria-label={label} title={label} onClick={() => m.setOpen(!m.open)}><Ring pct={use.pct} /></button>
       {m.open && (
-        <Popper anchor={m.ref} right>
+        <Popper anchor={m.ref} right alt={alt}>
           <div data-testid="agy-context-popup" role="dialog" aria-label={tr("Ngữ cảnh")} className="cs-menu cs-menu-w">
             <div className="cs-stat-h"><b>{tf("{pct}% đã dùng", { pct: Math.round(use.pct) })}</b>
               <span className="cs-muted" data-notr>{fmtK(use.total)} / {fmtK(MAX_TOK)}</span></div>
@@ -452,8 +473,11 @@ function usagePct(st: UsageState, auto: boolean) {
   return Math.max(0, ...st.limits.filter((l) => l.limit !== null).map((l) => l.pct), st.credit?.pct ?? 0);
 }
 /** Bảng mức dùng: gói đã đăng nhập (cửa sổ phiên / tuần), hạn mức chi phí khóa API, số dư. */
-export function UsageRing({ model }: { model: string }) {
+export function UsageRing({ model, api, alt }: {
+  model: string; api: RingRef; alt: RefObject<HTMLElement | null>;
+}) {
   const m = useMenu();
+  useRingApi(api, m);
   const auto = !model.includes("/");
   const { st } = useUsage(auto ? "*" : model.split("/")[0]);
   const pct = st ? usagePct(st, auto) : 0;
@@ -465,7 +489,7 @@ export function UsageRing({ model }: { model: string }) {
         aria-expanded={m.open}
         aria-label={label} title={label} onClick={() => m.setOpen(!m.open)}><Ring pct={pct} /></button>
       {m.open && (
-        <Popper anchor={m.ref} right>
+        <Popper anchor={m.ref} right alt={alt}>
           <div data-testid="agy-stats-popup" role="dialog" aria-label={tr("Mức dùng")} className="cs-menu cs-menu-w">
             <div className="cs-stat-h"><b>{auto ? tr("Mức dùng · Tự động chọn hãng") : tr("Mức dùng")}</b></div>
             {!st && <div className="cs-menu-note" role="status">{tr("Đang tải…")}</div>}

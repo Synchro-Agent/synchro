@@ -14,6 +14,7 @@ import * as I from "../icons";
 import { tf, tr, trc } from "../i18n";
 import { codeSpaceName } from "./name";
 import { useViewPref } from "./viewpref";
+import { toMiddle } from "./strip";
 import { setHostTheme, useHostTheme, type HostTheme } from "./hosttheme";
 import { SourceRow } from "./sourcerow";
 import { SYN_TABS, SynchroTab, synTabLabel, type SynTab } from "./settings";
@@ -86,8 +87,9 @@ export function SettingsDialog({ onClose, say, nSessions, onClearAll }: {
     return () => document.removeEventListener("keydown", k);
   }, [onClose]);
   const navBtn = (k: SetTab, label: string, testid: string) => (
-    <button key={k} type="button" className="cs-setdlg-tab" data-testid={testid} data-active={String(tab === k)}
-      aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}>{label}</button>
+    <button key={k} type="button" role="tab" className="cs-setdlg-tab" data-testid={testid}
+      data-active={String(tab === k)} aria-selected={tab === k}
+      onClick={(e) => { setTab(k); toMiddle(e.currentTarget); }}>{label}</button>
   );
   return createPortal(
     <div className="cs-setdlg-scrim" role="presentation" data-testid="cs-settings-scrim"
@@ -95,11 +97,13 @@ export function SettingsDialog({ onClose, say, nSessions, onClearAll }: {
       <div role="dialog" aria-modal="true" aria-label={tr("Cài đặt")} className="cs-setdlg">
         <nav className="cs-setdlg-nav" aria-label={tr("Mục cài đặt")}>
           <div className="cs-setdlg-title">{tr("Cài đặt")}</div>
-          {navBtn("appearance", trc("Giao diện", "codeSpace"), "settings-nav-item-Appearance")}
-          {SYN_TABS.map((k) => navBtn(k, synTabLabel(k), `cs-set-tab-${k}`))}
-          <div className="cs-flex" />
-          <button type="button" className="cs-setdlg-tab cs-setdlg-close" onClick={onClose}>
-            {tr("Đóng cài đặt (Esc)")}</button>
+          {/* Cột dọc ở màn rộng; điện thoại thì cùng dải thẻ này nằm ngang trên đầu, thân hộp thoại rộng hết màn. */}
+          <div className="cs-setdlg-tabs cs-strip" role="tablist" aria-label={tr("Mục cài đặt")}>
+            {navBtn("appearance", trc("Giao diện", "codeSpace"), "settings-nav-item-Appearance")}
+            {SYN_TABS.map((k) => navBtn(k, synTabLabel(k), `cs-set-tab-${k}`))}
+          </div>
+          <button type="button" className="cs-setdlg-tab cs-setdlg-close" aria-label={tr("Đóng cài đặt (Esc)")}
+            onClick={onClose}><span>{tr("Đóng cài đặt (Esc)")}</span><I.X size={16} /></button>
         </nav>
         {/* Mỗi mục là một thân mới (key): thẻ Prism gắn vào thân Giao diện đi cùng thân đó khi đổi mục, và Prism gắn
             lại khi mốc Giao diện trở lại, như khi chủ nhà gốc thay nội dung thân. */}

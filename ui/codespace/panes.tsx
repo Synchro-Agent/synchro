@@ -8,7 +8,7 @@
 // (status.available).
 // Kiểu của khung trình duyệt (bp-*) và bảng ngữ cảnh dùng chung với trang Trình duyệt của chat.
 import "../styles/codeview.css";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import * as I from "../icons";
 import { tf, tr, trc } from "../i18n";
@@ -142,7 +142,7 @@ export function useWorkspace({ sid, ensureSid, say }: { sid: number | null; ensu
 }
 export type Workspace = ReturnType<typeof useWorkspace>;
 
-const TABS: { k: PaneKind; label: string; icon: (s: number) => React.ReactNode }[] = [
+export const TABS: { k: PaneKind; label: string; icon: (s: number) => React.ReactNode }[] = [
   { k: "terminal", label: "Terminal", icon: (s) => <I.Terminal size={s} /> },
   { k: "browser", label: "Trình duyệt", icon: (s) => <I.Globe size={s} /> },
   { k: "files", label: "Tệp", icon: (s) => <I.Folder size={s} /> },
@@ -158,8 +158,8 @@ export function PaneToggles({ w }: { w: Workspace }) {
         aria-label={tr(t.label)} title={tr(t.label)} onClick={() => w.toggle(t.k)}>{t.icon(16)}</button>
     ))}
     {/* Khung đang mở: phóng to và đóng nằm ở đây, trong khung chỉ có thẻ như bản gốc (side-panel-vtabs của Prism xếp
-        nút đặt trong khung thành từng hàng trên dải thẻ dọc). Khung trình duyệt có hai nút này trên thanh địa chỉ. */}
-    {w.pane && w.pane !== "browser" && <>
+        nút đặt trong khung thành từng hàng trên dải thẻ dọc). Khung nào cũng cùng một chỗ, kể cả Trình duyệt. */}
+    {w.pane && <>
       <button type="button" className="cs-icon cs-pane-max" data-testid="toggle-maximize-pane"
         onClick={() => w.setMax(!w.max)} aria-label={w.max ? tr("Thu nhỏ") : tr("Phóng to")}
         title={w.max ? tr("Thu nhỏ") : tr("Phóng to")}>
@@ -171,15 +171,17 @@ export function PaneToggles({ w }: { w: Workspace }) {
 }
 
 /** Khung bên phải: thanh thẻ, kéo đổi độ rộng (nhớ lại), phóng to, đóng; khung đã mở giữ nguyên khi chuyển thẻ. */
-export function PaneHost({ w, sid, say, onFix }: {
+export function PaneHost({ w, sid, say, onFix, rail }: {
   w: Workspace; sid: number | null; say: Say; onFix: (err: string, code: string, name: string) => void;
+  /** Bảng tổng quan đang hiện cạnh khung (chiếm chỗ khi kéo đổi độ rộng). */
+  rail: boolean;
 }) {
   const [drag, setDrag] = useState<number | null>(null);
   const files = useFileDocs(sid, say);
   if (!w.pane) return null;
   const startDrag = (e: React.PointerEvent) => {
     e.preventDefault();
-    const railW = w.rail ? 300 : 0;
+    const railW = rail ? 300 : 0;
     let x = w.width;
     const move = (ev: PointerEvent) => { x = clampPaneW(innerWidth - ev.clientX, innerWidth, railW); setDrag(x); };
     const up = () => {
@@ -190,7 +192,6 @@ export function PaneHost({ w, sid, say, onFix }: {
     addEventListener("pointerup", up);
   };
   const tabs = TABS.filter((t) => w.mounted.includes(t.k));
-  const close = () => w.close();
   const nTabs = tabs.length + files.docs.length + w.web.tabs.length + (w.panel ? 1 : 0);
   // Thẻ Tệp là cây thư mục; mỗi tệp đang mở có thẻ riêng của nó.
   const on = (k: PaneKind) => w.pane === k && (k !== "files" || !files.act);
@@ -254,9 +255,8 @@ export function PaneHost({ w, sid, say, onFix }: {
         )}
         {sid !== null && w.mounted.includes("browser") && (
           <div data-testid="sidecar-iframe-slot" className="cs-pane-in" hidden={w.pane !== "browser"}>
-            <BrowserPane sid={sid} visible={w.pane === "browser"} say={say} onClose={close}
-              onExpand={() => w.setMax(!w.max)} expanded={w.max} autoOpen={w.autoBrowser}
-              setAutoOpen={w.setAutoBrowser} goto={w.goto}
+            <BrowserPane sid={sid} visible={w.pane === "browser"} say={say}
+              autoOpen={w.autoBrowser} setAutoOpen={w.setAutoBrowser} goto={w.goto}
               onGoto={() => w.setGoto("")} /></div>
         )}
         {/* Trang xem của Omni chạy cùng bộ quyền khung mà Prism đặt cho trang xem trong khung tệp; nội dung tệp của
@@ -301,7 +301,9 @@ export function CodePanel({ panel, setPanel, say, onFix }: {
   const tier = tierOf(panel.lang, code);
   const [edTheme] = usePref("codeEdTheme", "Auto");
   const dark = edTheme === "Dark" || (edTheme === "Auto" && document.documentElement.dataset.theme === "dark");
-  useEffect(() => {
+  // Hai hiệu ứng dưới chạy ngay trong lần gắn khung (layout effect): trang xem trước chạy và báo lỗi chỉ sau vài mili
+  // giây, hiệu ứng thường có khi chạy sau tin báo đó nên bỏ lỡ hoặc xóa mất lỗi, thanh Auto-Fix không hiện.
+  useLayoutEffect(() => {
     const h = (e: MessageEvent) => {
       const d = e.data as { nx?: string; m?: unknown } | null;
       if (d?.nx === "err") setErr((x) => x || String(d.m).slice(0, 400));
@@ -311,7 +313,7 @@ export function CodePanel({ panel, setPanel, say, onFix }: {
   }, []);
   // Khối đang trong vòng Auto-Fix lại lỗi: tự nhờ sửa tiếp (tối đa 3 lần), không chờ người dùng bấm.
   useEffect(() => { if (err && autoFixAgain(panel.fix)) onFix(err, code, panel.name); }, [err]); // eslint-disable-line
-  useEffect(() => { setErr(""); setRes(null); }, [nonce, code]);
+  useLayoutEffect(() => { setErr(""); setRes(null); }, [nonce, code]);
   const execute = async (server = false) => {
     setRunning(true); setErr(""); setRes(null);
     const r = server ? await runServer(panel.lang, code)
