@@ -25,7 +25,11 @@ const RETRY = [10 * MIN, DAY, 4 * DAY, 16 * DAY];
 const TRIAL = 3 * DAY;
 const LONG_AGO = 7 * DAY;
 /** Hạ nấc khi bấy nhiêu lần trong các lần đo gần nhất bị trễ. Tắt hẳn hiệu ứng động thì cần bằng chứng dài hơn. */
-const BAD = [{ need: 3, of: 4, fps: 45 }, { need: 8, of: 10, fps: 28 }];
+const BAD = [{ need: 3, of: 4 }, { need: 8, of: 10 }];
+/** Lần đo này có đáng hạ từ nấc lv không. Trình duyệt tiết kiệm pin khóa ở 30 khung mỗi giây: đáng xuống nấc 1, không
+ *  đáng tắt gợn sóng. Nên từ nấc 1 phải dưới 28 khung, hoặc luồng chính làm không kịp một khung: sóng của Prism tính
+ *  trên luồng chính, tắt đi là phần đó rảnh ngay. */
+const slow = (lv: Level, x: Sample) => x.fps < (lv ? 28 : 45) || (lv > 0 && x.fps < 45 && x.work > 20);
 const NEED_GOOD = 12;
 
 export const FRESH: Smooth = { lv: 0, at: 0, next: 0, fails: 0 };
@@ -43,10 +47,8 @@ export function sampleOf(frames: number[], works: number[]): Sample {
 /** Nấc mới theo các lần đo kể từ lần đổi nấc trước (cũ trước, mới sau); null: giữ nguyên. */
 export function decide(s: Smooth, seen: Sample[], now: number): Smooth | null {
   if (s.own) return null;
-  // Trình duyệt tiết kiệm pin khóa ở 30 khung mỗi giây: đáng xuống nấc 1, không đáng tắt hiệu ứng. Nên nấc 2 chỉ dành
-  // cho máy còn dưới 28 khung.
   const bad = BAD[s.lv];
-  if (bad && seen.slice(-bad.of).filter((x) => x.fps < bad.fps).length >= bad.need) {
+  if (bad && seen.slice(-bad.of).filter((x) => slow(s.lv, x)).length >= bad.need) {
     const fails = s.up && now - s.at < TRIAL ? s.fails + 1 : s.fails;
     return { lv: (s.lv + 1) as Level, at: now, next: now + RETRY[Math.min(fails, RETRY.length - 1)], fails };
   }
@@ -119,8 +121,10 @@ export function sawPrismCall(name: string, payload: string) {
 }
 
 export function watchSmooth(): () => void {
+  // on: nấc đang áp trong trang; st.lv: nấc đã nhớ, áp từ lần mở trang sau nếu thấp hơn.
   const w = window as PrismWin, html = document.documentElement;
-  let st = load(), seen: Sample[] = [], quietTo = performance.now() + WARM, lastEnd = 0, measuring = false, off = false;
+  let st = load(), on: Level = st?.lv ?? 0;
+  let seen: Sample[] = [], quietTo = performance.now() + WARM, lastEnd = 0, measuring = false, off = false;
   const save = (n: Smooth) => { st = n; ls.set(KEY, JSON.stringify(n)); };
   const push = (want: PrismCfg) => {
     const cur = w.__agPrism?.getState?.().cfg;
@@ -139,16 +143,17 @@ export function watchSmooth(): () => void {
     // Máy chưa đo bao giờ mà chính Prism nhận là yếu: bắt đầu từ nấc 1, dư sức thì tự lên.
     if (!st) {
       const low = !!w.__agPrismDomBus?.detectLowEndHardware?.(), now = Date.now();
+      on = low ? 1 : 0;
       save(low ? { ...FRESH, lv: 1, at: now, next: now + RETRY[0] } : FRESH);
     }
-    if (st?.lv) push(patchOf(st.lv, fileCfg()));
+    if (on) push(patchOf(on, fileCfg()));
   };
   onPick = (p) => {
     // Tắt bớt hiệu ứng thì không trái với việc hạ nấc; chọn mức hay bật lại thì người dùng tự quyết từ đây.
     if (!("performanceMode" in p) && Object.values(p).every((v) => v === false || v === "off")) return;
-    const lv = st?.lv ?? 0;
     save({ ...FRESH, own: true });
-    if (lv) push({ ...patchOf(0, fileCfg()), ...p });
+    if (on) push({ ...patchOf(0, fileCfg()), ...p });
+    on = 0;
   };
 
   const measure = () => {
@@ -173,14 +178,18 @@ export function watchSmooth(): () => void {
       const n = decide(st ?? FRESH, seen, Date.now());
       if (!n) return;
       console.info(`[code-space] mức hiệu ứng ở máy này: ${st?.lv ?? 0} → ${n.lv}`, seen.slice(-4));
-      save(n); push(patchOf(n.lv, fileCfg()));
+      save(n);
       seen = [];
+      // Lên nấc thì để lần mở trang sau: bật lại gợn sóng giữa chừng, Prism vẽ nó trên luồng chính chứ không trong
+      // worker nữa.
+      if (n.lv > on) { on = n.lv; push(patchOf(on, fileCfg())); }
     };
     requestAnimationFrame(tick);
   };
   const onUse = () => {
     const now = performance.now();
-    if (measuring || now < quietTo || now - lastEnd < GAP || document.hidden || !w.__agPrism || chosen()) return;
+    if (measuring || now < quietTo || now - lastEnd < GAP || document.hidden || !w.__agPrism) return;
+    if (chosen() || on > (st?.lv ?? 0)) return; // người dùng đã quyết, hoặc đang chờ lần mở sau để lên nấc
     measure();
   };
   const onShow = () => { quietTo = Math.max(quietTo, performance.now() + SETTLE); };

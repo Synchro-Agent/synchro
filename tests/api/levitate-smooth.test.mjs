@@ -40,8 +40,12 @@ test("vẫn rất chậm ở nấc 1 thì mới tắt hiệu ứng động", () 
   assert.deepEqual(use(S.FRESH, T0, 8 * MIN, at(50)).steps, [1, 2]);
 });
 
+test("30 khung mỗi giây vì luồng chính làm không kịp thì tắt gợn sóng", () => {
+  assert.deepEqual(use(S.FRESH, T0, 8 * MIN, (s) => (s.lv < 2 ? at(33.3, 30) : at(16.7, 9))).steps, [1, 2]);
+});
+
 test("trình duyệt tiết kiệm pin khóa 30 khung mỗi giây không làm mất hiệu ứng", () => {
-  assert.deepEqual(use(S.FRESH, T0, 60 * MIN, at(33.3)).steps, [1]);
+  assert.deepEqual(use(S.FRESH, T0, 60 * MIN, at(33.3, 8)).steps, [1]);
 });
 
 test("chậm do một việc khác đã xong thì máy lên lại đủ hiệu ứng", () => {
