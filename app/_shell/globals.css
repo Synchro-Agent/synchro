@@ -3187,13 +3187,15 @@ button.tk-pill:hover{color:var(--text)}
 .wl-say{margin:0 0 6px}
 .wl-say>*:last-child{margin-bottom:0}
 .wl-tools{margin:2px 0 10px}
-.wl-tools-h{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-chat);color:var(--text-3);padding:2px 0;border-radius:var(--r-pill);transition:color .15s}
+.wl-tools-h{text-align:left;display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-chat);color:var(--text-3);padding:2px 0;border-radius:var(--r-pill);transition:color .15s}
 .wl-tools-h:hover{color:var(--text-2)}
 .wl-tools-h svg:last-child{transition:transform var(--sy-dur-3) var(--sy-ease-soft)}
 .wl-tools.open .wl-tools-h svg:last-child{transform:rotate(90deg)}
-.wl-tools-h em{font-style:normal;color:#c4452e;font-size:var(--fs-1)}
+/* Số lỗi giữ trên một dòng: ở điện thoại nó từng bị ép còn một chữ mỗi dòng. Lý do lỗi co lại trước. */
+.wl-tools-h em{flex:none;white-space:nowrap;font-style:normal;color:#c4452e;font-size:var(--fs-1)}
 .wl-tools-h em.soft{color:inherit}
-.wl-fail{max-width:min(46ch,60vw);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:var(--fs-1);color:var(--text-3)}
+.wl-fail{flex-shrink:9;min-width:8ch;max-width:min(46ch,60vw);overflow:hidden;white-space:nowrap;
+  text-overflow:ellipsis;font-size:var(--fs-1);color:var(--text-3)}
 /* Đồng hồ giây của công cụ đang chạy / thời gian đã chạy; lời nhắn khi công cụ chạy quá 8 giây. */
 .wl-tsec{font-size:var(--fs-1);font-variant-numeric:tabular-nums;color:var(--text-3);opacity:.85}
 .wl-tool .wl-tsec{margin-left:6px}
