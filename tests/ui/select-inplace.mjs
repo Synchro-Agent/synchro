@@ -27,12 +27,12 @@ import { setUserScope } from "./ui/userscope";
 setUserScope("U1");
 useChatStore.getState().setChats([1, 2, 3, 4, 5, 6].map((id) => ({ id, title: "Đoạn " + id,
   msgs: [{ role: "user", text: "a", time: id }] })));
+useChatStore.getState().setCur(6);
 const Pick = ({ box, item, n }) => { const [on, set] = useState(0);
   return <div className={box}>{Array.from({ length: n }, (_, i) =>
     <button key={i} className={item + (i === on ? " on" : "")} onClick={() => set(i)}>Mục {i}</button>)}</div>; };
-const App = () => { const [cur, setCur] = useState(6);
-  const hx = { current: new Proxy({}, { get: (_, k) => (...a) => {
-    if (typeof a[0] === "number" || typeof a[0]?.id === "number") setCur(typeof a[0] === "number" ? a[0] : a[0].id); } }) };
+const hx = { current: new Proxy({}, { get: () => () => {} }) };
+const App = () => { const cur = useChatStore((s) => s.cur);
   return <div className="app"><aside className="sidebar"><Sidebar view="chat" cur={cur} curProj={null}
     approvalChat={null} hx={hx} /></aside>
     <main className="main" style={{ padding: 40 }}><Pick box="ds-seg" item="" n={4} /><br /><br />
