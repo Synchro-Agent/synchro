@@ -15,13 +15,13 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-same-"));
 Object.assign(process.env, { DATA_DIR: tmp, DATA_KEY: "k", SKILLS_DIR: path.join(tmp, "skills") });
 
 try {
-  const m = await loadTs(["server/chat/routing", "authstore", "skillstudio", "skillstore"]);
-  const { skillSet } = m["server/chat/routing"], A = m.authstore;
+  const m = await loadTs(["server/chat/skillset", "authstore", "skillstudio", "skillstore"]);
+  const { skillSet } = m["server/chat/skillset"], A = m.authstore;
   const user = (n) => A.createUser({ email: `${n}@same.test`, name: n, verified: true });
   const u = user("a");
   seedSkills(A.db(), { every: 9 });
   const ask = async (text, body = {}, who = u) => {
-    const r = await skillSet(who, { skills: true, ...body }, [{ role: "user", content: text }], null, null);
+    const r = await skillSet(who, { skills: true, ...body }, [{ role: "user", content: text }], null);
     return JSON.stringify([r.route, r.prefer, r.ownSuggested]);
   };
 

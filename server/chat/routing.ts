@@ -1,7 +1,7 @@
 import "server-only";
 // Phần định tuyến của bộ xử lý chat (tách từ chatengine.ts, H3 bước 6a): điểm vào chatPost / chatExec, chọn model và đường chạy của lượt
 // (gói CLI, khóa API, đường nhanh, đổi model khi lỗi), khởi động sẵn (prewarmChat), chọn skill / studio / thư viện cho lượt (skillSet).
-import { enabledSkills, recordUse, type Skill } from "../skillstore";
+import { enabledSkills, recordUse } from "../skillstore";
 import { skillsPrompt, skillTools, type ToolRun } from "../skillruntime";
 import { can, canModel, deniedMsg, limit, modelDeniedMsg, permsOf, type UserRow } from "../authstore";
 import {
@@ -25,14 +25,9 @@ import { validateArgs } from "../../shared/connschema";
 import { ARTCHECK_RULES, CHECK_ARTIFACT_TOOL, READ_ARTIFACT_TOOL } from "../artcheck";
 import { cleanBase, type ArtState } from "../../shared/vfs";
 import { ARTIFACT_RULES, ASK_RULES, VIZ_RULES } from "../../shared/artifacts";
-import { AUTO, autoEffort, effortLabel, inputOfChat, needsNoTools, typedText, routeModel, taskLabel, taskOf as routeTask, type RouteInput } from "../router";
-import { everywhereSkills, libraryPlugins, skillsStamp, STUDIOS, studioOf, studioSkills, type Studio } from "../plugins";
-// descHash lấy từ skillroute (cùng cách tính với skillscan): skillscan nhập i18n-server, kéo cả từ điển VI→EN vào mọi lượt chat.
-import { rank, candidateKey, descHash, ownSkillFits, prepareCandidates, suggestSemantic, type Hit } from "../skillroute";
-import { ruleStudios } from "../studiorules";
-import { PLUGIN_CATS, STUDIO_LABEL } from "../../shared/plugindir";
-import { dirCats } from "../claudedir";
-import { embeddingsConfigured, nearestSkills } from "../vecstore";
+import { AUTO, autoEffort, effortLabel, inputOfChat, needsNoTools, routeModel, taskLabel, taskOf as routeTask, type RouteInput } from "../router";
+import { everywhereSkills, studioOf } from "../plugins";
+import { ownSkillFits } from "../skillroute";
 import { convUntrusted, deskTainted, markDeskTaint } from "../convtrust";
 import { CODE_RULES, runCodeTool, runner } from "../coderun";
 import type { OutFile } from "../outputs";
@@ -79,9 +74,10 @@ import { sweep, pending, unparkApproval, type Decision, needsAsk, applyEdit } fr
 import { notePlan } from "./planmerge";
 import { desktopTurn, type DeskTurn } from "../desktop/turn";
 import type { CallOrigin } from "../../shared/desktop/protocol";
+import { skillSet, STUDIO_RULES, warmSkillSet } from "./skillset";
 import { cliSteer, followupBlock, followupFor, midTurn } from "./clisteer";
 import {
-  type Lib, askedMore, execute, reply, toolLoop, type Exec, connTools, PLAN_TOOL, announceOffline, bridgeCall,
+  askedMore, execute, reply, toolLoop, type Exec, connTools, PLAN_TOOL, announceOffline, bridgeCall,
   connProxy,
   CONN_CALL, live, keepImages, sayOut, deckGate, holdAnswer, settleGate, withTurnArts, usedLibs, GEMINI_WEB_TOOL,
   closeClaim, gapAsk, gapOf, hadBefore,
@@ -89,239 +85,6 @@ import {
   patchHealMerge, priorArts, taintDesk, hasAttachedFiles, designGate, designState,
 } from "./tools";
 
-// Gợi ý định tuyến cho lượt này: skill hợp nhất với yêu cầu (tìm trong toàn bộ kho, cả skill bên trong thư viện)
-// và skill các lượt trước đã dùng. Model đọc thẳng skill bằng tên, không phải mở thư viện trước; không hợp thì bỏ qua.
-function routingPrompt(hits: Hit[], recent: { name: string; lib?: Lib }[], picked: string[] = [], open?: { lib: Lib; skills: Skill[] }) {
-  const picks = (open?.skills ?? []).filter((k) => !hits.some((h) => h.skill.name === k.name));
-  if (!hits.length && !recent.length && !picked.length && !picks.length) return "";
-  const where = (l?: Lib) => (l ? ` (thư viện ${l.label} · ${l.key})` : "");
-  return `<skill_routing>
-${picked.length ? `Người dùng đã tự chọn skill cho tin nhắn này (menu + ở ô chat): ${picked.join(", ")}. Bắt buộc đọc các skill này bằng load_skill trước khi trả lời và làm theo hướng dẫn trong đó.` : ""}
-${hits.length ? `Hệ thống đã đối chiếu yêu cầu mới nhất với toàn bộ kho skill. Các skill có vẻ liên quan nhất (gợi ý tự động, có thể chưa đúng):
-${hits.map((h) => `- ${h.skill.name}${where(h.lib)}: ${h.skill.description.replace(/\s+/g, " ").slice(0, 180)}`).join("\n")}` : ""}
-${picks.length ? `Trong thư viện ${open!.lib.label} đang mở (${open!.lib.key}), các skill hợp yêu cầu này nhất:
-${picks.map((k) => `- ${k.name}: ${k.description.replace(/\s+/g, " ").slice(0, 140)}`).join("\n")}` : ""}
-${recent.length ? `Các lượt trước trong đoạn chat này đã dùng: ${recent.map((r) => `${r.name}${where(r.lib)}`).join(", ")}. Nếu yêu cầu mới sửa hoặc tiếp tục sản phẩm đó, hãy đọc lại các skill này để giữ cùng phong cách và nguyên tắc.` : ""}
-Bạn tự quyết định: đọc ngay các skill hợp bằng load_skill (gọi thẳng tên skill, không cần mở thư viện), bỏ qua skill không hợp, hoặc dùng search_skills để tìm thêm.
-</skill_routing>`.replace(/\n{2,}/g, "\n");
-}
-
-// Chế độ studio: model là chuyên gia của lĩnh vực, tự chọn skill trong thư viện và làm luôn, không hỏi lại những gì tự quyết được.
-const STUDIO_TASK: Record<Studio, string> = {
-  design: "Thiết kế (giao diện, trang web, ứng dụng, logo, banner, minh họa, chuyển động). Kết quả là artifact chạy được ngay (HTML, React hoặc SVG); ảnh chụp hay tranh đặt trong thiết kế thì tạo bằng generate_image rồi dùng đúng địa chỉ công cụ đó trả về trong src hay url(...), không để ảnh giữ chỗ.",
-  slides: "Trình bày (bản trình bày, pitch deck, slide báo cáo). Kết quả mặc định là artifact HTML, mỗi slide một <section class=\"slide\"> 16:9 (Synchro tự lo chuyển slide, trình chiếu, xuất PDF), ảnh minh họa tạo bằng generate_image rồi dùng đúng địa chỉ công cụ đó trả về; khi người dùng cần tệp PowerPoint thì tạo .pptx bằng run_code, ảnh đã tạo nằm ở inputs/.",
-  docs: "Tài liệu (báo cáo, đề xuất, kế hoạch, thư, quy trình). Kết quả mặc định là artifact Markdown trình bày đẹp; khi người dùng cần Word hoặc PDF thì tạo tệp bằng run_code. Markdown không hiện ảnh: tài liệu cần ảnh do AI tạo thì làm Word / PDF bằng run_code (ảnh đã tạo nằm ở inputs/) hoặc artifact HTML.",
-};
-// Thư viện lớn hơn số này thì available_skills chỉ có skill chọn lọc đầu thư viện (studioListed), skill hợp yêu cầu của từng lượt đi ở skill_routing (studioPicks), phần còn lại tìm bằng search_skills.
-const STUDIO_DIRECT = 20;
-const STUDIO_RULES = (s: Studio, plugins: string[], n: number) => `<studio name="${s}">
-Người dùng đang ở chế độ ${STUDIO_TASK[s]}
-${n ? `Bạn có thư viện ${n} skill chuyên môn${plugins.length ? ` (từ ${plugins.slice(0, 6).join(", ")})` : ""}${n > STUDIO_DIRECT ? `: available_skills chỉ có một phần thư viện, skill hợp nhất với yêu cầu mới nhất (nếu có) nằm trong skill_routing cạnh tin nhắn. Chưa thấy skill hợp thì gọi search_skills với từ khóa và library="studio-${s}" để tìm trong cả thư viện` : " trong available_skills"}. Trước khi làm, tự chọn 1-3 skill hợp nhất với yêu cầu và gọi load_skill để đọc (đọc thêm tài liệu tham khảo nếu skill chỉ dẫn), rồi áp dụng đúng nguyên tắc của skill.` : "Chưa có thư viện skill cho studio này: dùng kiến thức chuyên môn tốt nhất của bạn."}
-Đừng hỏi lại người dùng về phong cách, màu sắc, bố cục hay giọng văn: hãy tự đưa ra lựa chọn có chủ đích, nhất quán và đẹp, rồi làm luôn bản hoàn chỉnh. Chỉ hỏi khi thiếu thông tin không thể tự đoán (ví dụ tên thương hiệu thật).
-Sau sản phẩm, nêu ngắn gọn 2-3 quyết định chính bạn đã chọn và gợi ý hướng chỉnh sửa.
-</studio>`;
-
-// Mục "studio-…" trong available_skills của chat thường: mở ra là danh sách skill của thư viện kèm cách dùng.
-const STUDIO_WHEN: Record<Studio, string> = {
-  design: "thiết kế giao diện, trang web, landing page, ứng dụng, logo, banner, poster, minh họa, bảng màu, font, chuyển động / animation, UX",
-  slides: "bản trình bày, slide, pitch deck, thuyết trình, báo cáo dạng slide",
-  docs: "viết tài liệu, đề xuất, báo cáo, kế hoạch, thư, thông báo nội bộ, quy trình, văn bản cần trình bày đẹp",
-};
-// Nội dung chỉ dựng khi model mở thư viện. Cả thư viện dài quá CAT_BODY_MAX thì chỉ liệt kê skill chọn lọc: skill của danh mục Claude đứng sau theo tên thư viện,
-// không theo độ hợp với yêu cầu, liệt kê tới hết giới hạn chỉ là ~10.000 token phần lớn không liên quan. Phần còn lại tìm bằng search_skills.
-function studioIndex(s: Studio, plugins: string[], lib: Skill[], curated = lib.length): Skill {
-  const body = () => {
-    const line = (k: Skill) => `- ${k.name}: ${k.description.slice(0, 220)}`;
-    const fits = lib.reduce((n, k) => n + line(k).length, 0) <= CAT_BODY_MAX;
-    const lines: string[] = [];
-    let size = 0;
-    for (const k of fits ? lib : lib.slice(0, curated)) {
-      const l = line(k);
-      if (size + l.length > CAT_BODY_MAX) break;
-      lines.push(l); size += l.length;
-    }
-    if (lines.length < lib.length) lines.push(`- … và ${lib.length - lines.length} skill nữa: gọi search_skills với từ khóa của việc cần làm và library="studio-${s}" để tìm trong cả thư viện.`);
-    return `${STUDIO_RULES(s, plugins, lib.length)}
-
-Thư viện gồm ${lib.length} skill (gọi load_skill với đúng tên để đọc skill bạn chọn):
-${lines.join("\n")}`;
-  };
-  return indexSkill(`studio-${s}`, `Thư viện ${lib.length} skill chuyên môn cho ${STUDIO_WHEN[s]}. Khi yêu cầu thuộc loại này, gọi load_skill("studio-${s}") trước để chọn skill phù hợp trong thư viện.`, body);
-}
-// Bấm nút studio mà thư viện lớn: phần liệt kê trong prompt cố định, không phụ thuộc tin nhắn. Phần này nằm ở đầu prompt: đổi theo từng câu là mất bộ đệm của cả prompt lẫn lịch sử phía sau,
-// đoạn chat mới không dùng lại được phần đầu của đoạn chat khác, và gói qua CLI phải gửi lại cả khối skill mỗi lượt. Không sắp theo số lần dùng vì số đó đổi theo từng lượt.
-const studioListed = (st: ReturnType<typeof studioSkills>) => (st.skills.length <= STUDIO_DIRECT ? st.skills : st.skills.slice(0, Math.min(st.curated, STUDIO_DIRECT)));
-// Skill hợp nhất với yêu cầu mới nhất (cùng cách chấm với định tuyến), đi ở skill_routing cạnh tin nhắn. Luôn chừa chỗ cho skill khớp trong danh mục Claude,
-// để việc mà thư viện chọn lọc không có vẫn thấy skill đúng. Không có skill khớp thì không thêm gì: mỗi dòng ở đây còn lại trong lịch sử của đoạn chat.
-const STUDIO_PICKS = 8, CATALOG_SLOTS = 4;
-function studioPicks(typed: string, st: ReturnType<typeof studioSkills>): Skill[] {
-  if (st.skills.length <= STUDIO_DIRECT) return [];
-  const own = new Set(st.skills.slice(0, st.curated));
-  const hits = rank(typed, st.skills.map((skill) => ({ skill, weight: own.has(skill) ? 1 : 0.5 })), STUDIO_PICKS * 3).map((h) => h.skill);
-  const cat = hits.filter((k) => !own.has(k)).slice(0, CATALOG_SLOTS);
-  return [...hits.filter((k) => own.has(k)).slice(0, STUDIO_PICKS - cat.length), ...cat];
-}
-// Plugin không gắn studio: một mục "lib-…" mô tả plugin và tên các skill bên trong. Plugin nhỏ (≤ 2 skill) hiện thẳng từng skill.
-function libIndex(l: { slug: string; name: string; description: string; skills: Skill[] }): Skill {
-  const names = l.skills.map((k) => k.name);
-  // Nội dung chỉ dựng khi model mở thư viện: thư viện chung có thể có hàng nghìn thư viện, phần lớn không được mở trong một lượt.
-  const body = () => `<library name="${l.slug}">
-Thư viện skill của plugin ${l.name}. Chọn 1-3 skill hợp nhất với yêu cầu, gọi load_skill với đúng tên để đọc (đọc thêm tài liệu tham khảo nếu skill chỉ dẫn), rồi áp dụng đúng nguyên tắc của skill.
-</library>
-
-Thư viện gồm ${l.skills.length} skill:
-${l.skills.map((k) => `- ${k.name}: ${k.description.slice(0, 220)}`).join("\n")}`;
-  return indexSkill(`lib-${l.slug}`, `${l.description.slice(0, 240)} Thư viện ${names.length} skill: ${names.slice(0, 14).join(", ")}${names.length > 14 ? "…" : ""}. Khi yêu cầu liên quan, gọi load_skill("lib-${l.slug}") trước để chọn skill phù hợp.`, body);
-}
-// Thư viện cài từ danh mục skill của Claude: gom theo mục ngành nghề như thư mục của Claude, mỗi mục một dòng "cat-…" trong prompt
-// (cả danh mục ~3.100 thư viện, liệt kê từng thư viện là hàng trăm nghìn token). Mở mục → danh sách thư viện của mục; mở thư viện → skill.
-const CAT_BODY_MAX = 30_000;
-function catIndex(key: string, label: string, ls: { slug: string; name: string; description: string; skills: Skill[] }[]): Skill {
-  const n = ls.reduce((a, l) => a + l.skills.length, 0);
-  const body = () => {
-    const lines: string[] = [];
-    let size = 0;
-    for (const l of ls) {
-      const line = l.skills.length <= 3 ? `- ${l.name}: ${l.description.slice(0, 140)} — skill: ${l.skills.map((k) => k.name).join(", ")}` : `- lib-${l.slug} (${l.name}, ${l.skills.length} skill): ${l.description.slice(0, 140)}`;
-      if (size + line.length > CAT_BODY_MAX) { lines.push(`- … và ${ls.length - lines.length} thư viện nữa: gọi search_skills với từ khóa của việc cần làm để tìm trong cả mục.`); break; }
-      lines.push(line); size += line.length;
-    }
-    return `<category name="${key}">
-Mục ${label}: ${ls.length} thư viện, ${n} skill (danh mục skill của Claude). Chọn thư viện hoặc skill hợp nhất với yêu cầu: gọi load_skill("lib-…") để xem skill trong thư viện, hoặc load_skill với tên skill để đọc thẳng. Không thấy thứ phù hợp thì gọi search_skills.
-</category>
-
-${lines.join("\n")}`;
-  };
-  // Mô tả ngắn: cả 55 mục cùng nằm trong prompt (Claude cũng chỉ dành ~1% ngữ cảnh cho phần liệt kê skill).
-  const top = ls.slice(0, 3).map((l) => l.name.slice(0, 24));
-  return indexSkill(`cat-${key}`, `${label}: ${ls.length} thư viện, ${n} skill (${top.join(", ")}${ls.length > 3 ? "…" : ""})`, body);
-}
-const indexSkill = (name: string, description: string, body: string | (() => string)): Skill => {
-  let b = typeof body === "string" ? body : null;
-  return { id: name, user_id: "studio", name, description, get body() { return (b ??= (body as () => string)()); },
-    storage_path: "", enabled: true, version: 1, versions: [1], created_at: "", updated_at: "", files: [], warnings: [], projects: [], use_count: 0, last_used_at: null, source: null };
-};
-
-// Bộ skill của một lượt: skill đã bật (dự án, mọi nơi), thư viện studio và plugin (mục lục, mở khi cần), gợi ý định tuyến theo yêu cầu mới nhất.
-// Dùng chung cho model khóa API (vòng lặp công cụ) và gói subscription (cầu nối MCP).
-export async function skillSet(user: UserRow, body: Record<string, any>, messages: unknown, studio: Studio | null, st: ReturnType<typeof studioSkills> | null) { // eslint-disable-line @typescript-eslint/no-explicit-any
-  const c = { user };
-  const { skills, project } = body;
-  const list = skills && can(c.user, "skills") && skillsOn(c.user) ? [...await enabledSkills(c.user.id, project ? String(project) : null), ...everywhereSkills(c.user.id)] : [];
-  // Chỉ chữ người dùng gõ: từ khóa nằm trong tệp đính kèm không được kéo theo skill và studio không liên quan.
-  const typed = typedText((Array.isArray(messages) ? (messages as { role?: string; content?: unknown }[]) : []).filter((m) => m?.role === "user").pop());
-  // Skill của studio luôn có khi người dùng chủ động bấm nút studio. Skill cá nhân trùng tên được ưu tiên.
-  // Thư viện lớn: prompt chỉ có phần cố định; cả thư viện vẫn nằm trong list (ẩn) để load_skill và search_skills dùng được.
-  const direct = st ? studioListed(st) : [];
-  const names = new Set<string>();
-  for (let i = 0; i < list.length; i++) { if (names.has(list[i].name)) list.splice(i--, 1); else names.add(list[i].name); }
-  // Skill người dùng tự bật / dùng ở mọi nơi (kể cả skill tự xếp vào một studio): không bao giờ bị bộ lọc studio bên dưới bỏ khỏi gợi ý.
-  const own = new Set(list.map((k) => k.name));
-  for (const k of direct) if (!names.has(k.name)) { names.add(k.name); list.push(k); }
-  // Mọi thư viện đã cài đều tự dùng được: mỗi studio là một mục "studio-…", mỗi plugin khác là một mục "lib-…" trong available_skills.
-  // Model tự mở thư viện khi việc cần tới (load_skill), rồi chọn skill cụ thể bên trong. Prompt chỉ thêm một dòng mỗi thư viện,
-  // các skill trong thư viện không chiếm chỗ cho tới khi được mở. Khi bấm nút studio, thư viện của studio đó đã mở sẵn.
-  const visible = [...list];
-  const hidden = (ks: Skill[]) => { for (const k of ks) if (!names.has(k.name)) { names.add(k.name); list.push(k); } };
-  // Một skill có thể nằm trong nhiều thư viện (theme-factory ở cả Thiết kế và Trình bày): giữ đủ để gán đúng thư viện đã mở.
-  const libs: Record<string, Lib[]> = {};
-  // Skill của danh mục Claude: lớp dự phòng rộng; khi cùng hợp, skill người dùng tự cài / studio được ưu tiên trong gợi ý định tuyến.
-  // Nhớ theo id, không theo đối tượng: mục lục "lib-…" là đối tượng mới ở mỗi lượt, còn tập ứng viên nhớ đệm giữ đối
-  // tượng của lượt đầu, nên từ lượt thứ hai mục lục của danh mục từng được tính đủ điểm và gợi ý khác lượt đầu.
-  const catIds = new Set<string>(), isCat = (k: Skill) => catIds.has(k.id);
-  const tag = (lib: Lib, ks: Skill[]) => { libs[lib.key] = [lib]; for (const k of ks) (libs[k.name] ??= []).push(lib); };
-  if (studio) {
-    tag({ key: `studio-${studio}`, label: STUDIO_LABEL[studio] }, st!.skills);
-    // Thư viện đang bấm không có mục lục riêng trong prompt: mọi yêu cầu đều thuộc thư viện này nên mô tả "mở trước" sẽ khiến model đọc mục lục ở mọi lượt. Lối xem phần chưa liệt kê là search_skills (STUDIO_RULES).
-    if (direct.length < st!.skills.length) hidden(st!.skills);
-  }
-  if (skills && can(c.user, "skills") && skillsOn(c.user)) {
-    for (const s of STUDIOS) {
-      const lib = s === studio ? null : studioSkills(c.user.id, s);
-      if (!lib?.skills.length) continue;
-      visible.push(studioIndex(s, lib.plugins, lib.skills, lib.curated));
-      hidden(lib.skills);
-      tag({ key: `studio-${s}`, label: STUDIO_LABEL[s] }, lib.skills);
-    }
-    const cats = new Map<string, { slug: string; name: string; description: string; skills: Skill[] }[]>();
-    for (const l of libraryPlugins(c.user.id)) {
-      const fresh = l.skills.filter((k) => !names.has(k.name));
-      // Như thư mục của Claude, một thư viện nằm ở mọi mục của nó (mục chính trước), với đủ skill — kể cả skill Synchro đã xếp thêm
-      // vào một studio (Tài liệu / Trình bày / Thiết kế).
-      const lc = dirCats(l.catalogId);
-      if (lc.length) {
-        tag({ key: `lib-${l.slug}`, label: l.name }, l.skills);
-        const idx = libIndex(l);
-        // Mọi skill của danh mục đều tính nhẹ trong định tuyến, kể cả skill đã xếp vào một studio (nằm ngoài fresh): không để hàng trăm skill của danh mục chen trước thư viện chọn lọc.
-        for (const k of [idx, ...l.skills]) catIds.add(k.id);
-        for (const cat of lc) { const g = cats.get(cat) ?? []; cats.set(cat, g); g.push(l); }
-        hidden([idx]); hidden(fresh); continue;
-      }
-      if (!fresh.length) continue;
-      tag({ key: `lib-${l.slug}`, label: l.name }, fresh);
-      if (fresh.length <= 2) { visible.push(...fresh); hidden(fresh); continue; }
-      visible.push(libIndex({ ...l, skills: fresh }));
-      hidden(fresh);
-    }
-    const label = new Map(PLUGIN_CATS.map((x) => [x.key, x.label]));
-    for (const [key, ls] of [...cats].sort((a, b) => b[1].length - a[1].length)) {
-      const idx = catIndex(key, label.get(key) ?? key, ls);
-      visible.push(idx); names.add(idx.name);
-      libs[idx.name] = [{ key: idx.name, label: label.get(key) ?? key }];
-    }
-  }
-  // Không có gì để liệt kê thì không có công cụ skill: giữ một mục để model vẫn tìm được trong thư viện đang bấm.
-  if (studio && !visible.length && st!.skills.length) visible.push(studioIndex(studio, st!.plugins, st!.skills, st!.curated));
-  // Định tuyến: chấm điểm toàn bộ kho skill theo yêu cầu mới nhất. Skill có ở nhiều thư viện được gán vào thư viện
-  // mà các gợi ý khác cùng thuộc về (đề xuất dự án → Tài liệu, không phải Trình bày).
-  let route = "";
-  let ownSuggested = false;
-  const prefer: Record<string, string> = {};
-  if (list.length) {
-    // Yêu cầu thuộc rõ một studio ("làm slide thuyết trình" → Trình bày): skill của studio đó được cộng thêm, skill của danh mục Claude
-    // giảm bớt, để thư viện chọn lọc đứng trước hàng nghìn skill na ná của danh mục.
-    const want = ruleStudios("", typed).scores;
-    const inStudio = (k: Skill) => (libs[k.name] ?? []).some((l) => l.key.startsWith("studio-") && want[l.key.slice(7) as Studio] > 0);
-    // D4: nhớ đệm tập ứng viên theo (người dùng, thế hệ bộ đệm plugin) để không dựng lại cả kho mỗi lượt; trọng số phụ thuộc câu hỏi nên áp lên trên.
-    // Khóa có đủ thứ làm nên tập đó: kho đã dựng (thư viện, nhãn mục), lựa chọn và skill riêng của người dùng, dự án, studio.
-    const gen = [skillsStamp(c.user.id, project ? String(project) : null), studio ?? ""].join("|");
-    const prep = prepareCandidates(candidateKey(c.user.id, gen), list.map((k) => ({ skill: k })), descHash);
-    // Câu chỉ thuộc một studio ("Soạn kế hoạch ra mắt sản phẩm mới" → Tài liệu): skill chỉ nằm trong thư viện của studio khác không được gợi ý,
-    // dù trùng chữ — "product" trong mô tả UI/UX Pro Max từng đưa skill Thiết kế lên đầu và model trả trang web thay cho tài liệu.
-    // Chỉ bỏ khỏi gợi ý: thư viện studio kia vẫn có trong available_skills, model tự mở được (load_skill / search_skills).
-    // Không lọc: skill riêng của người dùng (own), skill của studio đang bấm, skill của plugin khác và của danh mục Claude;
-    // câu thuộc nhiều studio (hoặc không rõ) thì không lọc.
-    const asked = STUDIOS.filter((k) => want[k] > 0);
-    const offStudio = (k: Skill) => asked.length === 1 && !own.has(k.name) && !!libs[k.name]?.length
-      && libs[k.name]!.every((l) => l.key.startsWith("studio-") && l.key !== `studio-${asked[0]}` && l.key !== `studio-${studio}`);
-    const cands = prep.names.map((n) => prep.byName.get(n)!).filter((b) => !offStudio(b.skill)).map((b) => ({ skill: b.skill, weight: (isCat(b.skill) ? 0.5 : 1) * (inStudio(b.skill) ? 1.3 : 1) }));
-    // Có provider embedding: lấy ~50 skill gần nhất theo nghĩa rồi chấm lại; không có thì suggestSemantic tự lùi về bộ chấm từ khóa. Skill riêng (không thuộc danh mục) luôn được giữ.
-    const keep = new Set(cands.filter((x) => !isCat(x.skill)).map((x) => x.skill.name));
-    const raw = await suggestSemantic(typed, cands, { keep, nearest: embeddingsConfigured() ? (q, _names, k) => nearestSkills(c.user.id, q, k) : undefined });
-    // Có gợi ý từ skill riêng (không thuộc danh mục Claude): skillsPrompt bỏ mục lục ngành nghề cat-… cho lượt này.
-    ownSuggested = raw.some((h) => !isCat(h.skill));
-    const votes = new Map<string, number>();
-    for (const h of raw) for (const l of libs[h.skill.name] ?? []) votes.set(l.key, (votes.get(l.key) ?? 0) + h.score / (libs[h.skill.name]!.length));
-    // Skill ở nhiều thư viện (Synchro tự xếp một skill vào 2–3 mục) mà phiếu ngang nhau: nghiêng về mục chính câu yêu cầu nói tới
-    // ("làm slide thuyết trình" → Trình bày). Điểm nhỏ, chỉ để phân định khi gần bằng nhau.
-    const intent = want;
-    for (const k of STUDIOS) if (intent[k] > 0) votes.set(`studio-${k}`, (votes.get(`studio-${k}`) ?? 0) + intent[k] * 0.01);
-    const pick = (n: string) => (libs[n] ?? []).slice().sort((a, b) => (votes.get(b.key) ?? 0) - (votes.get(a.key) ?? 0))[0];
-    const hits = raw.map((h) => ({ ...h, lib: pick(h.skill.name) }));
-    for (const h of hits) if (h.lib) prefer[h.skill.name] = h.lib.key;
-    const recentNames = Array.isArray(body.recentSkills) ? [...new Set((body.recentSkills as unknown[]).filter((n): n is string => typeof n === "string"))].slice(0, 6) : [];
-    const recent = recentNames.filter((n) => list.some((k) => k.name === n) && !hits.some((h) => h.skill.name === n)).map((n) => ({ name: n, lib: libs[n]?.[0] }));
-    // Skill người dùng tự chọn ở menu + (tên skill, hoặc lib-… để mở cả thư viện): chỉ nhận tên có trong kho đang bật.
-    const known = skillNames({ list, libs });
-    const picked = Array.isArray(body.pickedSkills) ? [...new Set((body.pickedSkills as unknown[]).filter((n): n is string => typeof n === "string" && known.has(n)))].slice(0, 8) : [];
-    route = routingPrompt(hits, recent, picked, studio ? { lib: libs[`studio-${studio}`][0], skills: studioPicks(typed, st!) } : undefined);
-  }
-  return { list, visible, libs, prefer, route, ownSuggested };
-}
-
-/** Tên mở được bằng load_skill: skill trong kho đang bật và cả thư viện (lib-…, studio-…). */
-const skillNames = (s: { list: Skill[]; libs: Record<string, Lib[]> }) =>
-  new Set([...s.list.map((k) => k.name), ...Object.values(s.libs).flat().map((l) => l.key)]);
 /** Tệp gửi thêm giữa lượt: run_code, browser_upload thấy như tệp có từ đầu; nội dung ngoài nên máy Mac hỏi lại. */
 function followFiles(x: Exec) {
   onAdded((ask, typed) => {
@@ -386,6 +149,7 @@ export async function prewarmChat(user: UserRow, o: WarmPick & { force?: boolean
   if (prewarmed.size > 2000) prewarmed.clear();
   prewarmed.set(user.id, { at: now, sig, pick });
   try { warmRecall(user.id); } catch {}
+  void warmSkillSet(user).catch((e: Error) => { console.warn("[chat] dựng sẵn bộ skill:", e.message); });
   const { usable } = await usableModels(user);
   const body = { skills: true, feature: "chat" };
   const pc = capsState(user).caps;
@@ -954,8 +718,7 @@ async function chatTurn(
     try {
       if (pc && !am && !fast && BRIDGE_CLIS.has(cli)) {
         const studio = can(c.user, "skills") ? studioOf(body.studio) : null;
-        const st = studio ? studioSkills(c.user.id, studio) : null;
-        const ss = await span("skills", "retrieval", () => skillSet(c.user, body, messages, studio, st));
+        const ss = await span("skills", "retrieval", () => skillSet(c.user, body, messages, studio));
         route = ss.route;
         markPrompt();
         if (can(c.user, "connectors")) { sess = new ConnectorSession(c.user.id, { conv: convId, project: !!project, pol: connPolicy(permsOf(c.user)) }); if (!sess.tools.length && !sess.offline.length) sess = null; }
@@ -972,7 +735,7 @@ async function chatTurn(
         const pdocs = feature !== "code" && !!project && projectDocsLong(c.user.id, project);
         const desk = await deskOf(c.user, body, convId, scope, chromeHere(c.user.id, body, browse, bst));
         const tools = [...(pdocs ? [PROJECT_DOC_TOOL] : []), ...(task ? [TASK_TOOL] : []), ...(code ? [runCodeTool(pc.net, !!pc.web)] : []), ...(arts ? [READ_ARTIFACT_TOOL] : []), ...(check ? [CHECK_ARTIFACT_TOOL] : []), ...(ss.visible.length ? skillTools(ss.visible.length, code) : []), ...(sess ? connTools(sess, cli === "agy") : []), ...(refs ? [READ_REF_TOOL] : []), ...(brainOn(body, c.user) ? BRAIN_TOOLS : []), ...(browse ? BROWSER_TOOLS : []), ...(image ? [imageTool()] : []), PLAN_TOOL];
-        const xx: Exec = { project: pdocs ? project : undefined, image, msgs: messages, toolSync: subCli(model) === "claude", list: [...ss.visible, ...ss.list.filter((k) => !ss.visible.includes(k))], scripts: code, sess, uid: c.user.id, code, net: pc.net, web: !!pc.web, art: arts ? { messages, base: body.artBase } : undefined, outs: [], libs: ss.libs, studio: studio ? ss.libs[`studio-${studio}`][0] : undefined, prefer: ss.prefer, trace: [], conv: convId, untrusted: !!o.untrusted || convUntrusted(c.user.id, convId), browse, task, bctx: browse ? browserCtx(c.user.id, body, bst, convId, chatFiles(messages, c.user.id, () => xx.outs)) : undefined };
+        const xx: Exec = { project: pdocs ? project : undefined, image, msgs: messages, toolSync: subCli(model) === "claude", list: ss.all, scripts: code, sess, uid: c.user.id, code, net: pc.net, web: !!pc.web, art: arts ? { messages, base: body.artBase } : undefined, outs: [], libs: ss.libs, studio: studio ? ss.libs[`studio-${studio}`][0] : undefined, prefer: ss.prefer, trace: [], conv: convId, untrusted: !!o.untrusted || convUntrusted(c.user.id, convId), browse, task, bctx: browse ? browserCtx(c.user.id, body, bst, convId, chatFiles(messages, c.user.id, () => xx.outs)) : undefined };
         if (desk) {
           tools.unshift(...desk.tools);
           xx.desk = desk;
@@ -982,7 +745,7 @@ async function chatTurn(
         }
         x = xx;
         followFiles(xx);
-        offerSkills(skillNames(ss));
+        offerSkills(ss.known);
         announceOffline(xx, messages);
         const trc = currentTrace();
         // conv: địa chỉ sống theo cuộc trò chuyện (G2.2) cho tiến trình dựng sẵn / thread đã nạp; đoạn chat ẩn danh không giữ gì qua lượt.
@@ -990,7 +753,7 @@ async function chatTurn(
         xx.park = bridge.park;
         // Tìm web luôn bật như đường API (không còn nút tắt ở khung soạn); quản trị viên vẫn chặn được bằng quyền web.
         toolSys = [
-          studio ? STUDIO_RULES(studio, st!.plugins, st!.skills.length) : "", code ? CODE_RULES(pc.net, !!pc.web) : "",
+          studio ? STUDIO_RULES(studio, ss.st!.plugins, ss.st!.skills.length) : "", code ? CODE_RULES(pc.net, !!pc.web) : "",
           image ? IMAGE_RULES : "", pdocs ? PROJECT_DOC_RULES : "", arts ? ARTCHECK_RULES(check) : "",
           skillsPrompt(ss.visible, code, ss.ownSuggested), sess ? connectorsPrompt(sess, connProxy(sess)) : "",
           CLI_TOOLS_NOTE(cli, can(c.user, "web"), image), NARRATE_RULES, brainOn(body, c.user) ? BRAIN_RULES : "",
@@ -1297,10 +1060,8 @@ async function chatTurn(
   const cs = skills ? capsState(c.user) : null;
   // Nút Thiết kế / Trình bày / Tài liệu (studio): nạp thư viện skill của plugin gắn với studio đó.
   const studio = skills && can(c.user, "skills") ? studioOf(body.studio) : null;
-  const st = studio ? studioSkills(c.user.id, studio) : null;
   const image = !!skills && t.kind !== "mock" && feature !== "code";
   const pdocs = !!skills && t.kind !== "mock" && feature !== "code" && !!project && projectDocsLong(c.user.id, project);
-  const capSys = cs ? [QUALITY_RULES, feature !== "code" ? ASK_RULES : "", cs.caps.art ? ARTIFACT_RULES(cs.caps.ai) : "", cs.caps.inl ? VIZ_RULES : "", cs.caps.code ? CODE_RULES(cs.caps.net, cs.caps.web) : "", image ? IMAGE_RULES : "", pdocs ? PROJECT_DOC_RULES : "", studio ? STUDIO_RULES(studio, st!.plugins, st!.skills.length) : ""].filter(Boolean).join("\n\n") : "";
   // Bàn trộn ngữ cảnh (trình duyệt gửi): tắt khối tầng động, chỉ gửi N tin gần nhất, tóm tắt các lượt cũ đã nén.
   const mixer = (body.mixer && typeof body.mixer === "object" ? body.mixer : {}) as { artifacts?: unknown; tools?: unknown; recent?: unknown };
   const base = cleanBase(body.artBase);
@@ -1311,7 +1072,9 @@ async function chatTurn(
   let sess: ConnectorSession | null = null, xe: Exec | null = null;
   const usedRuns: ToolRun["used"][] = [];
   try {
-    const { list, visible, libs, prefer, route, ownSuggested } = await span("skills", "retrieval", () => skillSet(c.user, body, messages, studio, st));
+    const ss = await span("skills", "retrieval", () => skillSet(c.user, body, messages, studio));
+    const { list, visible, libs, all, known, prefer, route, ownSuggested } = ss;
+    const capSys = cs ? [QUALITY_RULES, feature !== "code" ? ASK_RULES : "", cs.caps.art ? ARTIFACT_RULES(cs.caps.ai) : "", cs.caps.inl ? VIZ_RULES : "", cs.caps.code ? CODE_RULES(cs.caps.net, cs.caps.web) : "", image ? IMAGE_RULES : "", pdocs ? PROJECT_DOC_RULES : "", studio ? STUDIO_RULES(studio, ss.st!.plugins, ss.st!.skills.length) : ""].filter(Boolean).join("\n\n") : "";
     // Lịch sử theo chuẩn Synchro → tin nhắn sẵn sàng cho mọi hãng. Gợi ý skill theo câu hỏi mới nhất đổi mỗi lượt nên ở tầng động
     // (cuối prompt), không ở phần đầu: phần đầu (hướng dẫn, danh mục skill, tài liệu ghim) giữ nguyên để đọc từ bộ đệm.
     const dctx = { uid: c.user.id, sees: seesImages(model ?? ""), agy: false, signal: turnSignal() };
@@ -1354,7 +1117,7 @@ async function chatTurn(
       // Phiên bản công cụ tìm web theo model (bản có lọc động cho dòng mới; model cũ dùng bản cơ bản).
       const webTool = { type: anthropicWebSearch(t.model), name: "web_search", max_uses: 5 };
       if (body.estimate === true) { sess?.close(); return estimate([system, capSys], [skillsPrompt(visible, scripts, ownSuggested), sess ? connectorsPrompt(sess, connProxy(sess)) : "", JSON.stringify(tools)], pinned, prep); }
-      const x: Exec = { project: pdocs ? project : undefined, image, msgs: messages, list: [...visible, ...list.filter((k) => !visible.includes(k))], scripts, sess, uid: c.user.id, code, net: !!cs?.caps.net, web: !!cs?.caps.web, art: arts ? { messages, base: body.artBase } : undefined, outs: [], libs, studio: studio ? libs[`studio-${studio}`][0] : undefined, prefer, trace: [], conv: convId, untrusted: !!o.untrusted || convUntrusted(c.user.id, convId), heal: scripts ? t : undefined, search: web && synWeb ? t : undefined, browse, task, bctx: browse && cs ? browserCtx(c.user.id, body, cs, convId, chatFiles(messages, c.user.id, () => x.outs)) : undefined };
+      const x: Exec = { project: pdocs ? project : undefined, image, msgs: messages, list: all, scripts, sess, uid: c.user.id, code, net: !!cs?.caps.net, web: !!cs?.caps.web, art: arts ? { messages, base: body.artBase } : undefined, outs: [], libs, studio: studio ? libs[`studio-${studio}`][0] : undefined, prefer, trace: [], conv: convId, untrusted: !!o.untrusted || convUntrusted(c.user.id, convId), heal: scripts ? t : undefined, search: web && synWeb ? t : undefined, browse, task, bctx: browse && cs ? browserCtx(c.user.id, body, cs, convId, chatFiles(messages, c.user.id, () => x.outs)) : undefined };
       if (desk) {
         x.desk = desk;
         x.deskTaint = deskTainted(c.user.id, convId);
@@ -1362,7 +1125,7 @@ async function chatTurn(
       }
       followFiles(x);
       lateInbox(false);
-      if (visible.length) offerSkills(skillNames({ list, libs }));
+      if (visible.length) offerSkills(known);
       if (sess) announceOffline(x, messages);
       if (dz?.gate && model) x.design = designState(c.user, model, dz, convId);
       xe = x;
