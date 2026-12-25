@@ -22,7 +22,8 @@ export type Shot = {
   slide: number; label: string; jpeg: Buffer; issues: CheckIssue[]; errors: string[]; fit: SlideFit | null;
   key: string; mark: string;
 };
-/** missing: tệp ngoài chưa tải kịp lúc dựng. ran: số slide phải mở lại trong lần dựng này. sheet: ảnh ghép mọi khung. */
+/** missing: tệp ngoài chưa tải kịp lúc dựng. ran: số slide phải mở lại trong lần dựng này. sheet: ảnh ghép mọi khung.
+ * */
 export type Render = {
   slides: number; views: string[]; shots: Shot[]; first: Buffer[]; errors: string[]; missing: string[]; ran: number;
   design: { facts: DesignFacts | null; probe: Probe | null } | null; sheet: () => Promise<Buffer | null>;
@@ -117,7 +118,8 @@ function slideKeys(uid: string, a: Doc): string[] {
 /** Slide đã dựng ở một bản trước của cùng người dùng, theo khóa. */
 function reusable(uid: string): Map<string, Shot> {
   const m = new Map<string, Shot>();
-  for (const v of kept.values()) if (v.uid === uid && !stale(v) && !v.r.missing.length) for (const s of v.r.shots) if (s.key) m.set(s.key, s);
+  for (const v of kept.values()) if (v.uid === uid && !stale(v) &&
+    !v.r.missing.length) for (const s of v.r.shots) if (s.key) m.set(s.key, s);
   return m;
 }
 
@@ -176,7 +178,8 @@ async function build(uid: string, a: Doc, origin: string, signal: AbortSignal, o
   const t1 = Date.now();
   const r = await execRun({ uid, net: true, web: true, timeout: 150, signal, argv: ["node", "check.js"], files: [
     { path: "page.html", data: page }, { path: "check.js", data: Buffer.from(CHECK_JS) },
-    { path: "check.json", data: Buffer.from(JSON.stringify(cfg)) }, ...pics.map((p) => ({ path: p.name, data: p.data })),
+    { path: "check.json", data: Buffer.from(JSON.stringify(cfg)) }, ...pics.map((p) => ({ path: p.name,
+      data: p.data })),
   ], onQueue: () => { queued = true; onQueue(); } });
   const file = (n: string) => r.files.find((f) => f.path === n)?.data;
   const rep = file("report.json"), bin = file("shots.bin");
@@ -196,7 +199,8 @@ async function build(uid: string, a: Doc, origin: string, signal: AbortSignal, o
   const design = (j.design as Render["design"]) ?? (deck ? designOf(uid, keys[0]) : null);
   const t = j.timing, s = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
   // Phần nằm ngoài script (bật container, chờ chỗ, gửi trang) là hiệu số: chỗ chậm của máy chủ thật hiện ra ở đây.
-  const mb = (page.length + pics.reduce((n, p) => n + p.data.length, 0)) / 1048576, inside = t.launch + t.load + t.measure + t.shots, run = Date.now() - t1;
+  const mb = (page.length + pics.reduce((n, p) => n + p.data.length, 0)) / 1048576,
+    inside = t.launch + t.load + t.measure + t.shots, run = Date.now() - t1;
   console.log(`[artcheck] ${a.ident} dựng ${deck ? `${made.length}/${j.slides} slide` : `${shots.length} khung`} `
     + `trong ${s(Date.now() - t0)}: ảnh ${s(inlined)}, trang ${mb.toFixed(1)} MB, máy ${s(run)}`
     + ` (mở ${s(t.launch)}, tải ${s(t.load)}, đo ${s(t.measure)}, chụp ${s(t.shots)}, ngoài ${s(run - inside)}`
@@ -209,7 +213,8 @@ async function build(uid: string, a: Doc, origin: string, signal: AbortSignal, o
 }
 /** Số đo thiết kế của slide đầu khi slide đó không phải dựng lại. */
 const designOf = (uid: string, key: string | undefined) => {
-  for (const v of [...kept.values()].reverse()) if (v.uid === uid && key && v.r.shots[0]?.key === key) return v.r.design;
+  for (const v of [...kept.values()].reverse()) if (v.uid === uid && key &&
+    v.r.shots[0]?.key === key) return v.r.design;
   return null;
 };
 
@@ -225,7 +230,8 @@ async function sheetOf(shots: Shot[], deck: boolean): Promise<Buffer | null> {
   if (!sharp) return shots[0].jpeg;
   const cols = deck ? (shots.length > 9 ? 4 : 3) : 2, w = deck ? 420 : 520, GAP = 12, CAP = 22;
   const cells = await Promise.all(shots.map(async (s) => {
-    const { data, info } = await sharp(s.jpeg).resize({ width: w }).jpeg({ quality: 86 }).toBuffer({ resolveWithObject: true });
+    const { data, info } = await sharp(s.jpeg).resize({ width: w }).jpeg({ quality: 86 }).toBuffer({
+      resolveWithObject: true });
     return { data, h: info.height, label: s.label };
   }));
   const layers: { input: Buffer; left: number; top: number }[] = [];

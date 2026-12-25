@@ -17,7 +17,8 @@ export async function fakeRender(tall = []) {
   const { default: sharp } = await import("sharp");
   const dot = await sharp({ create: { width: 64, height: 36, channels: 3, background: "#246" } }).jpeg().toBuffer();
   return (files) => {
-    const get = (n) => files.find((f) => f.path === n).text(), cfg = JSON.parse(get("check.json")), html = get("page.html");
+    const get = (n) => files.find((f) => f.path === n).text(), cfg = JSON.parse(get("check.json")),
+      html = get("page.html");
     const n = (html.match(/<section class="slide/g) ?? []).length, all = Array.from({ length: n }, (_, i) => i + 1);
     const views = [{ slide: 0, label: "Máy tính" }, { slide: 0, label: "Điện thoại" }];
     const rows = cfg.deck ? (cfg.only ?? all).map((k) => ({ slide: k, label: `Slide ${k}` })) : views;
@@ -76,7 +77,8 @@ export async function openCheckbox({ cpu = 1, fake } = {}) {
       res.writeHead(200, { "content-type": "application/x-ndjson" });
       res.write(`${JSON.stringify({ t: "queue", kind: "run", pos: 1 })}\n`);
     }
-    if (box.delay) await new Promise((r) => { const t = setTimeout(r, box.delay); stop = () => { clearTimeout(t); r(); }; });
+    if (box.delay) await new Promise((r) => { const t = setTimeout(r, box.delay); stop = () => { clearTimeout(t); r();
+      }; });
     const files = b.files.map((f) => ({ ...f, text: () => Buffer.from(f.b64, "base64").toString("utf8") }));
     const r = cut ? null : box.fake ? { code: 0, out: "", err: "", ...(await box.fake(files, b)) }
       : await real(b.files, (f) => { stop = f; });

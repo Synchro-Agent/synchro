@@ -49,7 +49,8 @@ setInterval(look,200);addEventListener('scroll',look,true);
 export function bigDeck({ n = 24, bad = true, edit = 0, css = "", script = true, pics = n } = {}) {
   const slide = (i) => `<section class="slide sx-slide">
   <p class="sx-eyebrow">${String(i).padStart(2, "0")} · Chương ${Math.ceil(i / 4)}</p>
-  <h2 class="sx-title sx-rise">${i === edit ? "Tiêu đề vừa sửa lại cho gọn" : `Câu chuyện thứ ${i} trong một đời người`}</h2>
+  <h2 class="sx-title sx-rise">${i === edit ?
+    "Tiêu đề vừa sửa lại cho gọn" : `Câu chuyện thứ ${i} trong một đời người`}</h2>
   ${bad && BAD[i] ? BAD[i] : `<div class="sx-grid-6040 sx-grow"><div class="sx-stack"><p class="sx-text sx-fade">Năm
   ${1890 + i * 3}, nhân vật rời làng quê để tìm một con đường khác. Ghi chép còn lại cho thấy ông đi qua nhiều cảng.</p>
   <p class="sx-small sx-muted">Theo tư liệu lưu trữ, số ${i}</p></div>

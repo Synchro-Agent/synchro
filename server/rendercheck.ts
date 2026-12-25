@@ -62,19 +62,27 @@ var api={complete:function(){return Promise.resolve("")},storage:storage};window
 
 // Đo lỗi hiển thị trong một vùng (slide đang hiện, hoặc cả trang). Chạy trong Chromium.
 export const PROBE = String.raw`(root, deck) => {
-  // Đo ở trạng thái cuối: chữ đang hiện dần (stagger chưa tới lượt) không phải lỗi tương phản, và vẫn phải đo chồng lấn. Lặp vô hạn thì về trạng thái gốc.
+  // Đo ở trạng thái cuối: chữ đang hiện dần (stagger chưa tới lượt) không phải lỗi tương phản, và vẫn phải đo chồng
+  // lấn. Lặp vô hạn thì về trạng thái gốc.
   for (const a of document.getAnimations()) { try { a.finish(); } catch { a.cancel(); } }
   const out = [], seen = new Set();
-  const add = (kind, detail) => { const k = kind + detail; if (!seen.has(k) && out.length < 30) { seen.add(k); out.push({ kind, detail }); } };
-  const vis = (el) => { const cs = getComputedStyle(el); return cs.display !== "none" && cs.visibility !== "hidden" && +cs.opacity > 0.05; };
-  const say = (el) => (el.innerText || el.textContent || el.getAttribute("alt") || el.tagName).replace(/\s+/g, " ").trim().slice(0, 60);
+  const add = (kind, detail) => { const k = kind + detail; if (!seen.has(k) && out.length < 30) { seen.add(k);
+    out.push({ kind, detail }); } };
+  const vis = (el) => { const cs = getComputedStyle(el); return cs.display !== "none" && cs.visibility !== "hidden" &&
+    +cs.opacity > 0.05; };
+  const say = (el) => (el.innerText || el.textContent || el.getAttribute("alt") || el.tagName).replace(/\s+/g,
+    " ").trim().slice(0, 60);
   const R = root.getBoundingClientRect();
-  const clipped = (el, r) => { for (let p = el.parentElement; p && p !== root.parentElement; p = p.parentElement) { const cs = getComputedStyle(p); if (/(hidden|clip)/.test(cs.overflowX + cs.overflowY) && p !== root) { const b = p.getBoundingClientRect(); if (r.bottom <= b.top + 1 || r.top >= b.bottom - 1 || r.right <= b.left + 1 || r.left >= b.right - 1) return true; } } return false; };
+  const clipped = (el, r) => { for (let p = el.parentElement; p && p !== root.parentElement; p = p.parentElement) {
+    const cs = getComputedStyle(p); if (/(hidden|clip)/.test(cs.overflowX + cs.overflowY) && p !== root) {
+      const b = p.getBoundingClientRect(); if (r.bottom <= b.top + 1 || r.top >= b.bottom - 1 ||
+        r.right <= b.left + 1 || r.left >= b.right - 1) return true; } } return false; };
   // Khối chữ: mỗi nút chữ một hộp (theo từng dòng).
   const boxes = [];
   const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let t; (t = tw.nextNode());) {
-    const el = t.parentElement; if (!t.nodeValue.trim() || !el || !vis(el) || el.closest("script,style,noscript,[aria-hidden=true]")) continue;
+    const el = t.parentElement; if (!t.nodeValue.trim() || !el || !vis(el) ||
+      el.closest("script,style,noscript,[aria-hidden=true]")) continue;
     const rg = document.createRange(); rg.selectNodeContents(t);
     for (const r of rg.getClientRects()) if (r.width > 2 && r.height > 2) boxes.push({ el, r });
     if (boxes.length > 600) break;
@@ -82,60 +90,90 @@ export const PROBE = String.raw`(root, deck) => {
   // Chữ đè chữ: hai dòng chữ của hai phần tử khác nhau chồng lên nhau quá 25% dòng nhỏ hơn.
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
     const a = boxes[i], b = boxes[j]; if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue;
-    const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
-    if (w > 4 && h > 4 && w * h > 0.25 * Math.min(a.r.width * a.r.height, b.r.width * b.r.height)) add("chữ đè chữ", "“" + say(a.el) + "” chồng lên “" + say(b.el) + "”");
+    const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom,
+      b.r.bottom) - Math.max(a.r.top, b.r.top);
+    if (w > 4 && h > 4 && w * h > 0.25 * Math.min(a.r.width * a.r.height, b.r.width * b.r.height)) add("chữ đè chữ",
+      "“" + say(a.el) + "” chồng lên “" + say(b.el) + "”");
   }
-  // Khung của một slide là cửa sổ 1280×720: slide cao theo nội dung (min-height:100vh rồi dài ra 869px, H1 T8) vẫn có scrollHeight = clientHeight
-  // và mọi chữ vẫn nằm trong hộp của slide, nhưng người xem chỉ thấy 720px đầu. Đo theo khung đó, không theo hộp của slide.
-  const F = { left: R.left, top: R.top, right: Math.min(R.right, R.left + innerWidth), bottom: Math.min(R.bottom, R.top + innerHeight) };
+  // Khung của một slide là cửa sổ 1280×720: slide cao theo nội dung (min-height:100vh rồi dài ra 869px, H1 T8) vẫn có
+  // scrollHeight = clientHeight
+  // và mọi chữ vẫn nằm trong hộp của slide, nhưng người xem chỉ thấy 720px đầu. Đo theo khung đó, không theo hộp của
+  // slide.
+  const F = { left: R.left, top: R.top, right: Math.min(R.right, R.left + innerWidth), bottom: Math.min(R.bottom,
+    R.top + innerHeight) };
   // Chữ / ảnh ra ngoài vùng (slide hoặc chiều ngang màn hình): bị cắt hoặc phải cuộn ngang.
   const W = deck ? F : { left: 0, right: innerWidth, top: -1e9, bottom: 1e9 };
   // Slide cao hơn khung: phần dưới báo một lần ở mục "phần tử tràn khỏi slide" bên dưới, không liệt kê từng dòng chữ.
   const tallSlide = deck && R.height > innerHeight + 4;
-  for (const { el, r } of boxes) if (r.right > W.right + 3 || r.left < W.left - 3 || (deck && !tallSlide && (r.bottom > W.bottom + 3 || r.top < W.top - 3))) { if (!clipped(el, r)) add(deck ? "chữ tràn ra ngoài slide" : "chữ tràn ra ngoài màn hình", "“" + say(el) + "”"); }
+  for (const { el, r } of boxes) if (r.right > W.right + 3 || r.left < W.left - 3 || (deck && !tallSlide &&
+    (r.bottom > W.bottom + 3 || r.top < W.top - 3))) { if (!clipped(el, r)) add(deck ?
+      "chữ tràn ra ngoài slide" : "chữ tràn ra ngoài màn hình", "“" + say(el) + "”"); }
   // Khung cắt mất chữ (overflow hidden mà nội dung dài hơn), trừ cắt có chủ ý bằng dấu … hay line-clamp.
   for (const el of root.querySelectorAll("*")) {
     if (!vis(el)) continue; const cs = getComputedStyle(el);
-    if (!/(hidden|clip)/.test(cs.overflowX + cs.overflowY) || cs.textOverflow === "ellipsis" || cs.webkitLineClamp !== "none" && cs.webkitLineClamp) continue;
-    if ((el.scrollHeight > el.clientHeight + 4 || el.scrollWidth > el.clientWidth + 4) && el.innerText && el.innerText.trim() && el.clientHeight > 0) add("chữ bị khung cắt mất", "“" + say(el) + "”");
+    if (!/(hidden|clip)/.test(cs.overflowX + cs.overflowY) || cs.textOverflow === "ellipsis" ||
+      cs.webkitLineClamp !== "none" && cs.webkitLineClamp) continue;
+    if ((el.scrollHeight > el.clientHeight + 4 || el.scrollWidth > el.clientWidth + 4) && el.innerText &&
+      el.innerText.trim() && el.clientHeight > 0) add("chữ bị khung cắt mất", "“" + say(el) + "”");
   }
-  for (const img of root.querySelectorAll("img")) if (vis(img) && img.complete && !img.naturalWidth) add("ảnh không tải được", (img.getAttribute("src") || "").slice(0, 120) + " (khung artifact chỉ hiện ảnh nhúng sẵn hoặc ảnh từ URL https công khai)");
-  // Slide, poster, ảnh chia sẻ của bộ thiết kế là hình co theo khung: đo ở cỡ thật (rộng 1280, 1080, 1200), ở khung điện thoại chữ co theo là đúng.
+  for (const img of root.querySelectorAll("img")) if (vis(img) && img.complete &&
+    !img.naturalWidth) add("ảnh không tải được", (img.getAttribute("src") || "").slice(0,
+      120) + " (khung artifact chỉ hiện ảnh nhúng sẵn hoặc ảnh từ URL https công khai)");
+  // Slide, poster, ảnh chia sẻ của bộ thiết kế là hình co theo khung: đo ở cỡ thật (rộng 1280, 1080, 1200), ở khung
+  // điện thoại chữ co theo là đúng.
   for (const { el, r } of boxes) {
     const fs = parseFloat(getComputedStyle(el).fontSize), art = el.closest(".sx-poster,.sx-og,.sx-slide");
-    if (art) { const full = art.matches(".sx-poster") ? 1080 : art.matches(".sx-og") ? 1200 : 1280, px = fs * full / art.getBoundingClientRect().width; if (px < 12 * (full === 1080 ? 4 / 3 : 1) && r.width > 8) add("chữ quá nhỏ", Math.round(px) + "px ở cỡ thật rộng " + full + ": “" + say(el) + "”"); continue; }
+    if (art) { const full = art.matches(".sx-poster") ? 1080 : art.matches(".sx-og") ? 1200 : 1280,
+      px = fs * full / art.getBoundingClientRect().width; if (px < 12 * (full === 1080 ? 4 / 3 : 1) &&
+        r.width > 8) add("chữ quá nhỏ", Math.round(px) + "px ở cỡ thật rộng " + full + ": “" + say(el) + "”");
+          continue; }
     if (fs < (deck ? 12 : 10) && r.width > 8) add("chữ quá nhỏ", Math.round(fs) + "px: “" + say(el) + "”");
   }
-  // Slide tràn nội dung: so chiều cao / rộng thật của slide với khung (scrollHeight vs clientHeight). Bắt được cả khi khung slide cắt mất (overflow hidden)
-  // mà vẫn còn phần tử thò ra — khó thấy bằng mắt trên ảnh chụp. Trả về các phần tử ngoài cùng tràn ra để model biết chỗ nào phải thu gọn hoặc chia slide.
-  // Một hệ tọa độ: slide thu nhỏ bằng transform (khung 1920×1080 co về 1280×720) có scrollHeight theo cỡ chưa co, nhân với tỉ lệ co để so với khung.
-  const sx = root.offsetWidth ? R.width / root.offsetWidth : 1, sy = root.offsetHeight ? R.height / root.offsetHeight : 1;
+  // Slide tràn nội dung: so chiều cao / rộng thật của slide với khung (scrollHeight vs clientHeight). Bắt được cả khi
+  // khung slide cắt mất (overflow hidden)
+  // mà vẫn còn phần tử thò ra — khó thấy bằng mắt trên ảnh chụp. Trả về các phần tử ngoài cùng tràn ra để model biết
+  // chỗ nào phải thu gọn hoặc chia slide.
+  // Một hệ tọa độ: slide thu nhỏ bằng transform (khung 1920×1080 co về 1280×720) có scrollHeight theo cỡ chưa co, nhân
+  // với tỉ lệ co để so với khung.
+  const sx = root.offsetWidth ? R.width / root.offsetWidth : 1, sy = root.offsetHeight ?
+    R.height / root.offsetHeight : 1;
   const tallH = Math.max(root.scrollHeight * sy, R.height), tallW = Math.max(root.scrollWidth * sx, R.width);
-  if (deck && (root.scrollHeight > root.clientHeight + 4 || root.scrollWidth > root.clientWidth + 4 || R.height > innerHeight + 4 || R.width > innerWidth + 4)) {
+  if (deck && (root.scrollHeight > root.clientHeight + 4 || root.scrollWidth > root.clientWidth + 4 ||
+    R.height > innerHeight + 4 || R.width > innerWidth + 4)) {
     const over = [];
     for (const el of root.querySelectorAll("*")) {
       if (!vis(el) || el.closest("script,style,noscript,[aria-hidden=true]")) continue;
       const r = el.getBoundingClientRect();
-      if (r.width > 4 && r.height > 4 && (r.bottom > F.bottom + 2 || r.right > F.right + 2 || r.top < F.top - 2 || r.left < F.left - 2) && !clipped(el, r)) over.push({ el, r });
+      if (r.width > 4 && r.height > 4 && (r.bottom > F.bottom + 2 || r.right > F.right + 2 || r.top < F.top - 2 ||
+        r.left < F.left - 2) && !clipped(el, r)) over.push({ el, r });
     }
     const outer = over.filter(({ el }) => !over.some((o) => o.el !== el && o.el.contains(el)));
-    const frameH = Math.round(Math.min(root.clientHeight * sy, innerHeight)), frameW = Math.round(Math.min(root.clientWidth * sx, innerWidth));
+    const frameH = Math.round(Math.min(root.clientHeight * sy, innerHeight)),
+      frameW = Math.round(Math.min(root.clientWidth * sx, innerWidth));
     const extent = "slide " + Math.round(tallH) + "×" + Math.round(tallW) + "px > khung " + frameH + "×" + frameW + "px";
-    // Không thấy phần tử nào thò ra mà slide tự cắt (overflow hidden / clip): phần cuộn thừa chỉ là hình trang trí (aria-hidden) hay phần đã bị cắt có chủ ý,
-    // người xem không mất gì (review W10: hình tròn trang trí thò mép phải từng bị báo "slide tràn nội dung" ở mọi slide).
+    // Không thấy phần tử nào thò ra mà slide tự cắt (overflow hidden / clip): phần cuộn thừa chỉ là hình trang trí
+    // (aria-hidden) hay phần đã bị cắt có chủ ý,
+    // người xem không mất gì (review W10: hình tròn trang trí thò mép phải từng bị báo "slide tràn nội dung" ở mọi
+    // slide).
     const rcs = getComputedStyle(root);
-    if (outer.length) for (const { el } of outer.slice(0, 6)) add("phần tử tràn khỏi slide", "“" + say(el) + "” (" + extent + ")");
-    else if (!/(hidden|clip)/.test(rcs.overflowX + rcs.overflowY)) add("slide tràn nội dung", "nội dung vượt khung (" + extent + "); thu gọn chữ hoặc chia slide");
+    if (outer.length) for (const { el } of outer.slice(0, 6)) add("phần tử tràn khỏi slide",
+      "“" + say(el) + "” (" + extent + ")");
+    else if (!/(hidden|clip)/.test(rcs.overflowX + rcs.overflowY)) add("slide tràn nội dung",
+      "nội dung vượt khung (" + extent + "); thu gọn chữ hoặc chia slide");
   }
   if (deck && !boxes.length && !root.querySelector("img,svg,canvas,video")) add("slide trống", "không có chữ hay hình");
-  if (!deck && document.documentElement.scrollWidth > innerWidth + 2) add("trang tràn ngang", "rộng " + document.documentElement.scrollWidth + "px trên màn " + innerWidth + "px");
+  if (!deck && document.documentElement.scrollWidth > innerWidth + 2) add("trang tràn ngang",
+    "rộng " + document.documentElement.scrollWidth + "px trên màn " + innerWidth + "px");
   (${DESIGN_PROBE})(root, deck, boxes, add, say);
   return out;
 }`;
 
-// Số đo khung của một slide (chạy trong Chromium): cao / rộng thật so với cửa sổ 1280×720, kể cả khi slide tự dài ra theo nội dung (H1 T8).
-// Một hệ tọa độ (review W10): hộp đã co theo transform (getBoundingClientRect) và scrollHeight / scrollWidth chưa co nhân với tỉ lệ co, không lấy
-// max của hai cỡ khác hệ (khung 1920×1080 co về 1280×720 từng bị báo "TRÀN 1080px" ở mọi slide). Slide tự cắt (overflow hidden / clip, vd. hình
+// Số đo khung của một slide (chạy trong Chromium): cao / rộng thật so với cửa sổ 1280×720, kể cả khi slide tự dài ra
+// theo nội dung (H1 T8).
+// Một hệ tọa độ (review W10): hộp đã co theo transform (getBoundingClientRect) và scrollHeight / scrollWidth chưa co
+// nhân với tỉ lệ co, không lấy
+// max của hai cỡ khác hệ (khung 1920×1080 co về 1280×720 từng bị báo "TRÀN 1080px" ở mọi slide). Slide tự cắt
+// (overflow hidden / clip, vd. hình
 // trang trí thò ra mép) thì người xem chỉ thấy đúng hộp của slide: lấy hộp, không lấy phần cuộn bị cắt.
 export const FIT = String.raw`(el) => {
   const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
@@ -147,8 +185,10 @@ export const FIT = String.raw`(el) => {
   return { h, w, vh: innerHeight, vw: innerWidth, over };
 }`;
 
-// Cách đo mỗi lần chạy. only: chỉ các slide này (rendercache.ts đã có kết quả của slide khác). known: dấu của slide đã đo
-// lần trước, cho bộ slide có script riêng: script có thể làm slide không sửa cũng đổi theo, nên vẫn mở slide đó, so dấu,
+// Cách đo mỗi lần chạy. only: chỉ các slide này (rendercache.ts đã có kết quả của slide khác). known: dấu của slide đã
+// đo
+// lần trước, cho bộ slide có script riêng: script có thể làm slide không sửa cũng đổi theo, nên vẫn mở slide đó, so
+// dấu,
 // giống thì khỏi đo và chụp lại. react: trang tự dịch mã và tải thư viện sau sự kiện load, giữ cách chờ mạng yên.
 // loadMs: trần cho phần tải trang. gl: trang có WebGL. pics: ảnh của trang nằm ở tệp riêng cạnh page.html; trong trang,
 // chỗ của mỗi ảnh là PIC_AT + tên tệp.
@@ -186,13 +226,18 @@ const MARK = (el) => {
 };
 (async () => {
   const timing = { launch: 0, load: 0, measure: 0, shots: 0 };
-  const timed = async (k, f) => { const t = Date.now(); try { return await f(); } finally { timing[k] += Date.now() - t; } };
+  const timed = async (k, f) => { const t = Date.now(); try { return await f(); } finally {
+    timing[k] += Date.now() - t; } };
   const px = process.env.HTTPS_PROXY ? new URL(process.env.HTTPS_PROXY) : null;
-  const browser = await timed("launch", () => puppeteer.launch({ executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || "/usr/bin/chromium", headless: true,
+  const browser = await timed("launch", () => puppeteer.launch({
+    executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || "/usr/bin/chromium", headless: true,
     // Các cờ này bật cho đúng trang cần: chúng đưa cả việc vẽ trang thường qua đồ họa phần mềm, chậm hơn nhiều.
-    // Trang có nền shader / cảnh 3D: Chromium không còn tự rơi về WebGL phần mềm (từ khoảng bản 137), phải bật SwiftShader thì mới đo, chụp được canvas WebGL.
+    // Trang có nền shader / cảnh 3D: Chromium không còn tự rơi về WebGL phần mềm (từ khoảng bản 137), phải bật
+    // SwiftShader thì mới đo, chụp được canvas WebGL.
     // Chỉ cho trang của chính người dùng, chạy trong container sandbox.
-    args: ["--no-sandbox", "--disable-dev-shm-usage", "--font-render-hinting=none", "--hide-scrollbars", ...(cfg.gl ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] : []), ...(px ? ["--proxy-server=" + px.protocol + "//" + px.host] : [])] }));
+    args: ["--no-sandbox", "--disable-dev-shm-usage", "--font-render-hinting=none", "--hide-scrollbars", ...(cfg.gl ?
+      ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] : []), ...(px ?
+        ["--proxy-server=" + px.protocol + "//" + px.host] : [])] }));
   const report = { slides: 0, views: [], errors: [], missing: [], shots: [], extra: [], design: null, timing };
   const bin = [];
   let size = 0;
@@ -232,7 +277,8 @@ const MARK = (el) => {
     return timed("load", () => load(page, w, h, mobile));
   };
   const load = async (page, w, h, mobile) => {
-    if (px && px.username) await page.authenticate({ username: decodeURIComponent(px.username), password: decodeURIComponent(px.password) });
+    if (px && px.username) await page.authenticate({ username: decodeURIComponent(px.username),
+      password: decodeURIComponent(px.password) });
     page.on("pageerror", (e) => report.errors.push(String(e.message || e).slice(0, 300)));
     page.on("console", (m) => { if (m.type() === "error") report.errors.push(m.text().slice(0, 300)); });
     await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, isMobile: !!mobile, hasTouch: !!mobile });
@@ -257,7 +303,8 @@ const MARK = (el) => {
     return page;
   };
   // puppeteer-core 23 trả Uint8Array: đổi sang Buffer.
-  const snap = (page, full) => timed("shots", async () => put(Buffer.from(await page.screenshot({ type: "jpeg", quality: 80, fullPage: !!full }))));
+  const snap = (page, full) => timed("shots", async () => put(Buffer.from(await page.screenshot({ type: "jpeg",
+    quality: 80, fullPage: !!full }))));
   if (cfg.deck) {
     const page = await open(1280, 720);
     const n = await page.evaluate(() => (window.__sxAll ? window.__sxAll().length : 0));
@@ -268,7 +315,8 @@ const MARK = (el) => {
       const seen = report.errors.length, where = "Slide " + (i + 1);
       const m = await timed("measure", async () => {
         await page.evaluate((k) => window.__sxGo(k), i);
-        const markOf = () => page.evaluate((src) => { const el = window.__sxCur && window.__sxCur(); return el ? (0, eval)("(" + src + ")")(el) : ""; }, MARK.toString());
+        const markOf = () => page.evaluate((src) => { const el = window.__sxCur && window.__sxCur(); return el ? (0,
+          eval)("(" + src + ")")(el) : ""; }, MARK.toString());
         // Slide đã đo lần trước: vừa mở ra đã giống trạng thái cuối của lần đó thì không phải chờ script chạy hết.
         const known = cfg.known[i + 1];
         if (known) await calm(page, 0);
@@ -282,23 +330,27 @@ const MARK = (el) => {
           const found = f(probe)(el, true);
           let box = null, bad = "";
           try { box = f(fit)(el); } catch (e) { bad = "fit probe: " + e; }
-          // Không đo được cỡ chữ: mục thứ bậc bỏ qua slide này (weakType cần cả tiêu đề lẫn chữ thân), số đo khung vẫn ghi.
+          // Không đo được cỡ chữ: mục thứ bậc bỏ qua slide này (weakType cần cả tiêu đề lẫn chữ thân), số đo khung vẫn
+          // ghi.
           try { if (box) Object.assign(box, f(type)(el)); } catch (e) { bad = "type probe: " + e; }
           return { found, fit: box, bad };
         }, PROBE.toString(), FIT.toString(), TYPE.toString());
         if (r.bad) console.error(where, r.bad.slice(0, 200));
         return { mark, issues: r.found.map((f) => ({ where, ...f })), fit: r.fit && { slide: i + 1, ...r.fit } };
       });
-      if (m.same) { report.shots.push({ slide: i + 1, label: where, at: 0, len: 0, issues: [], errors: [], ...m }); continue; }
+      if (m.same) { report.shots.push({ slide: i + 1, label: where, at: 0, len: 0, issues: [], errors: [], ...m });
+        continue; }
       if (i === 0) await facts(page, true);
       const pos = await snap(page);
       report.shots.push({ slide: i + 1, label: where, ...pos, ...m, errors: report.errors.splice(seen) });
     }
     report.views.push("1280×720");
   } else {
-    for (const v of [{ w: 1366, h: 768, name: "Máy tính 1366×768" }, { w: 390, h: 844, name: "Điện thoại 390×844", m: true }]) {
+    for (const v of [{ w: 1366, h: 768, name: "Máy tính 1366×768" }, { w: 390, h: 844, name: "Điện thoại 390×844",
+      m: true }]) {
       const page = await open(v.w, v.h, v.m);
-      const found = await timed("measure", () => page.evaluate((src) => (0, eval)("(" + src + ")")(document.body, false), PROBE.toString()));
+      const found = await timed("measure", () => page.evaluate((src) => (0, eval)("(" + src + ")")(document.body,
+        false), PROBE.toString()));
       const tall = await page.evaluate(() => document.documentElement.scrollHeight);
       if (!v.m) {
         await facts(page, false);

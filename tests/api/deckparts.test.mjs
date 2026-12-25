@@ -19,7 +19,8 @@ const { decknum: D } = await loadTs(["decknum"]);
     && a.slides[2] === b.slides[2], "đổi chữ một slide: chỉ phần của slide đó khác", [a, b]);
   ok(D.deckParts(page(S(1), S(2, "<style>p{color:red}</style>"), S(3))).frame !== a.frame,
     "CSS nằm trong một slide là phần chung");
-  ok(D.deckParts(page(S(1), S(2), S(3)).replace("<footer>x", "<footer>y")).frame !== a.frame, "đuôi trang là phần chung");
+  ok(D.deckParts(page(S(1), S(2), S(3)).replace("<footer>x", "<footer>y")).frame !== a.frame,
+    "đuôi trang là phần chung");
   ok(D.deckParts(page(S(1), "<!-- <section class=\"slide\">nháp</section> -->", S(2))).slides.length === 2,
     "slide trong chú thích không tính");
   ok(D.deckParts("<p>trang thường</p>").slides.length === 0, "không phải bộ slide: không có phần nào");

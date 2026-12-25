@@ -17,7 +17,8 @@ const ok = (c, n, x = "") => {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Chờ điều kiện đúng, tối đa ms: máy đang bận thì mọi thứ chậm hơn, không phải lỗi. */
-const until = async (f, ms = 8000) => { for (const end = Date.now() + ms; !f() && Date.now() < end;) await sleep(20); return f(); };
+const until = async (f, ms = 8000) => { for (const end = Date.now() + ms; !f() && Date.now() < end;) await sleep(20);
+  return f(); };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-rendercache-"));
 const tall = [];
 const box = await openCheckbox({ fake: await fakeRender(tall) });
@@ -26,12 +27,14 @@ Object.assign(process.env, {
   WS_AGENT_SECRET: "x".repeat(40), APP_URL: box.url,
 });
 fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
-const M = await loadTs(["artcheck", "rendercache", "checkbudget", "artimg", "chat/tools", "authstore", "runs", "designcritic",
+const M = await loadTs(["artcheck", "rendercache", "checkbudget", "artimg", "chat/tools", "authstore", "runs",
+  "designcritic",
   "server/runs/addmsg"]);
 const { artcheck: A, rendercache: R, checkbudget: B, artimg: I, "chat/tools": T, authstore: AS, runs: L } = M;
 const me = AS.createUser({ email: "a@rendercache.test", name: "A", verified: true });
 let seq = 0;
-const art = (content, v = 1) => ({ ident: "d", title: "Đời người", type: "html", lang: null, content, complete: true, v });
+const art = (content, v = 1) => ({ ident: "d", title: "Đời người", type: "html", lang: null, content, complete: true,
+  v });
 /** Bộ slide chưa ai dựng: mỗi bài một dấu riêng. */
 const deck = (o = {}) => bigDeck({ bad: false, script: false, pics: 0, css: `.k${++seq}{color:red}`, ...o });
 const runsOf = async (f) => { const n = box.runs; const r = await f(); return [box.runs - n, r]; };
@@ -59,7 +62,8 @@ console.log("1. Dùng chung một lần dựng");
   await until(() => box.runs > n0);
   all.abort();
   await gone;
-  ok(await until(() => box.aborted === cut + 1), "không còn ai chờ thì lần dựng bị dừng, trả chỗ cho người khác", box.aborted - cut);
+  ok(await until(() => box.aborted === cut + 1), "không còn ai chờ thì lần dựng bị dừng, trả chỗ cho người khác",
+    box.aborted - cut);
   box.delay = 0;
   const [redo, back] = await runsOf(() => R.renderOf("u", c, o));
   ok(redo === 1 && back.shots.length === 24, "bản bị dừng không để lại kết quả hỏng", redo);
@@ -214,7 +218,8 @@ console.log("5. Vòng so với mẫu dùng lại bản dựng; model viết xong
   await asRun(async () => {
     L.onArtDone((text) => T.renderEarly(x, text));
     for (const part of wrote.match(/[\s\S]{1,4000}/g)) L.delta(part);
-    ok(await until(() => box.runs - before === 1), "thẻ đóng của bộ slide vừa tới là bắt đầu dựng, không đợi hết câu", box.runs - before);
+    ok(await until(() => box.runs - before === 1), "thẻ đóng của bộ slide vừa tới là bắt đầu dựng, không đợi hết câu",
+      box.runs - before);
     await T.checkAnswer(x, wrote);
   });
   ok(box.runs - before === 1, "bước soát dùng bản đã dựng sẵn", box.runs - before);
@@ -227,10 +232,12 @@ else {
   const photo = await bigPhoto(1), o = { origin: box.url };
   for (let i = 1; i <= 24; i++) await I.cachedImage(PIC(i), async () => ({ mime: "image/jpeg", data: photo }));
   const a = art(bigDeck());
-  const r = await A.checkArtifact("thật", a, {}, box.url), found = (n) => r.issues.filter((x) => x.where === `Slide ${n}`);
+  const r = await A.checkArtifact("thật", a, {}, box.url), found = (n) => r.issues.filter((x) =>
+    x.where === `Slide ${n}`);
   const kinds = { 5: /tràn/, 8: /đè/, 11: /cắt/, 14: /nhỏ/, 17: /tương phản/, 19: /tràn/, 21: /tràn/, 23: /tràn/ };
   const miss = Object.entries(kinds).filter(([n, k]) => !found(+n).some((x) => k.test(x.kind)));
-  ok(!r.is_error && !miss.length, "thấy đủ lỗi ở 8 slide, kể cả lỗi chỉ hiện sau khi chữ chạy xong", { miss, c: r.content });
+  ok(!r.is_error && !miss.length, "thấy đủ lỗi ở 8 slide, kể cả lỗi chỉ hiện sau khi chữ chạy xong", { miss,
+    c: r.content });
   const clean = r.issues.filter((x) => !kinds[+x.where.slice(6)]);
   ok(!clean.length && /^CẦN SỬA \d+ chỗ ở slide 5, 8, 11, 14, 17, 19, 21, 23\.\n/.test(r.content),
     "slide tốt không bị báo nhầm, dòng đầu nêu đúng slide phải sửa", r.content.slice(0, 200));
