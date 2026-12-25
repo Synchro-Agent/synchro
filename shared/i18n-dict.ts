@@ -2220,3 +2220,5 @@ RULES_EN.push(
   [/^Chưa xuất được PowerPoint \(trình dựng lỗi\): ([\s\S]+)$/, (m) => `Couldn't export PowerPoint (renderer error): ${m[1]}`],
   [/^Chưa xuất được PowerPoint: ([\s\S]+)$/, (m) => `Couldn't export PowerPoint: ${m[1]}`],
 );
+// Câu trả lời có artifact đã xong, Synchro còn soát hiển thị (worklog.tsx, sự kiện ready).
+Object.assign(VI2EN, { "Đã xong · đang soát thêm": "Done · still checking" });

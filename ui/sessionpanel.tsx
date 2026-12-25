@@ -15,7 +15,7 @@ import { OrchestraCard } from "./orchestra";
 import { useOrchFlows, type OrchFlow } from "./orchflows";
 import { maxW } from "./breakpoints";
 import type { Chat } from "./store";
-import { PlanCard, WorkStatus, stepsOf } from "./worklog";
+import { doing, PlanCard, WorkStatus, stepsOf } from "./worklog";
 import { ART_LABEL } from "../shared/artifacts";
 import { PHASE_LABEL } from "../shared/orchestra";
 
@@ -127,7 +127,7 @@ function Tasks({ chat, openWhere }: Props) {
       <Section title={tr("Đoạn chat này")}>
         {turn.orch && <OrchestraCard s={turn.orch} live={!!busy} />}
         {turn.plan?.length ? <PlanCard plan={turn.plan} live={!!busy} /> : null}
-        {busy && <WorkStatus label={turn.prog} since={turn.time} steps={stepsOf(turn.parts)} />}
+        {busy && <WorkStatus label={doing(turn)} since={turn.time} steps={stepsOf(turn.parts)} />}
       </Section>
     )}
     {active.length + others.length > 0 && (

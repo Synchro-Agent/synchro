@@ -15,8 +15,8 @@ import { browserDefault, capsState, skillsOn } from "../caps";
 import { overLimit, usageScope } from "../usage";
 import { addSpan, currentTrace, markPrompt, markProviderCall, noteModel, span, spanOn, spanSync } from "../tracing";
 import {
-  type Exec as RunExec, deltaStep, lateInbox, liveNow, offerSkills, onAdded, progress, registerExec, takeInbox,
-  takenInbox, toolUseSeen, turnSignal,
+  type Exec as RunExec, deltaStep, inboxWaiting, lateInbox, liveNow, offerSkills, onAdded, onArtDone, onArtOpen,
+  pinLive, progress, registerExec, takeInbox, takenInbox, toolUseSeen, turnSignal,
 } from "../runs";
 import { prepareHistory } from "../transpile";
 import { expandFileRefs } from "../fileproc";
@@ -84,10 +84,11 @@ import { cliSteer, followupBlock, followupFor, midTurn } from "./clisteer";
 import {
   type Lib, askedMore, execute, reply, toolLoop, type Exec, connTools, PLAN_TOOL, announceOffline, bridgeCall,
   connProxy,
-  CONN_CALL, live, keepImages, sayOut, deckGate, holdAnswer, settleGate, withTurnArts, usedLibs, GEMINI_WEB_TOOL,
+  CONN_CALL, live, keepImages, sayOut, checkAnswer, renderEarly, holdAnswer, settleGate, withTurnArts, usedLibs,
+  GEMINI_WEB_TOOL,
   closeClaim, gapAsk, gapOf, hadBefore,
   WEB_DESC, mockAdapter, anthropicAdapter, citeOf, responsesAdapter, openaiAdapter, healPatch, isAbort, patchHealAsk,
-  patchHealMerge, priorArts, taintDesk, hasAttachedFiles, designGate, designState,
+  patchHealMerge, priorArts, taintDesk, hasAttachedFiles, designState,
 } from "./tools";
 
 // Gợi ý định tuyến cho lượt này: skill hợp nhất với yêu cầu (tìm trong toàn bộ kho, cả skill bên trong thư viện)
@@ -1013,6 +1014,7 @@ async function chatTurn(
       const recalled = withRecall(withRecall(messages, await recallOf(body, c.user, convId)), dyn);
       const turnMsgs = am ?? withDesignImages(recalled, dz?.images ?? []);
       // cont: lượt làm tiếp trong cùng tin nhắn (nhắc làm tiếp, chờ kết quả công cụ): ghi "job:cont", không đếm thành tin nhắn mới (helperquota.ts CONT_JOB).
+        onArtDone((text) => renderEarly(xx, text));
       let cont = false;
       // Tin nhắn thêm khi CLI đang làm: tới model ở bước kế tiếp (clisteer.ts), không đợi CLI xong cả lượt.
       steer = am ? null : cliSteer(cli, () => !!bridge?.busy(), (t) => sayOut(x, t));
@@ -1125,7 +1127,7 @@ async function chatTurn(
       let good: typeof r | null = null;
       // Lượt của CLI xong mà còn tin nhắn thêm chưa đọc: làm tiếp ngay trong cùng phiên của CLI (không chờ lượt sau). Gói mới báo
       // "Mình sẽ…" mà chưa gọi công cụ nào của Synchro: nhắc làm tiếp (stall.ts). agy tự chặn công cụ: nhắc dùng công cụ được phép.
-      let gate: string | null = null, review: Awaited<ReturnType<typeof designGate>> = null;
+      let gate: string | null = null, fix: Awaited<ReturnType<typeof checkAnswer>> = null;
       // Bản sửa artifact còn khối không khớp khi CLI định trả lời xong: nhắc gửi lại đúng các khối đó (một lần), rồi
       // ghép vào câu trả lời. healing: câu trả lời đang chờ ghép; câu đó vẫn là câu người dùng nhận.
       let priorSt: ArtState | undefined;
@@ -1163,19 +1165,17 @@ async function chatTurn(
           if (miss.open) joining = said;
           next = miss.note;
         }
-        // Bộ slide trong câu trả lời: Synchro tự kiểm bản cuối (tràn khung 1280×720, đánh số lệch), có lỗi thì CLI sửa trước khi giao (một lần mỗi lượt).
-        // Câu trả lời đã viết được giữ cho người dùng (không đưa vào nhật ký); cuối lượt gộp phần sửa vào đó (settleGate).
         else if (x && prior && !x.held && !healAsked && (gate = patchHealAsk(prior, x, said))) {
           healAsked = true;
           healing = said;
           next = gate;
         }
-        else if (x && !x.deckGated && (gate = await deckGate(x, said))) { holdAnswer(x, said); next = gate; }
-        // Sản phẩm thiết kế: so với mẫu tham chiếu, lời nhắc kèm bảng so sánh (ảnh). Câu đầu được giữ cho người dùng;
-        // lần sửa sau (đã có câu giữ) đi qua sayOut bên dưới nên artifact của nó vào turnArts.
-        else if (x?.design && (review = await designGate(x, said))) {
+        // Câu trả lời đã xong và đã hiện: tự kiểm bộ slide, so với mẫu tham chiếu (checkAnswer), có lỗi thì CLI sửa.
+        // Câu đầu được giữ cho người dùng (không đưa vào nhật ký), cuối lượt gộp phần sửa vào đó (settleGate); lần sửa
+        // sau, đã có câu giữ, đi qua sayOut bên dưới nên artifact của nó vào turnArts.
+        else if (x && (fix = await checkAnswer(x, said))) {
           if (!x.held) holdAnswer(x, said);
-          next = review.blocks;
+          next = fix.blocks ?? fix.text;
         }
         else break;
         if (more.length) asks++; else gates++;
@@ -1213,6 +1213,8 @@ async function chatTurn(
           // ghi chú lỗi của bước người dùng không thấy; trình duyệt hiện bản sửa hỏng kèm nút viết lại toàn bộ.
           const text = healed ? patchHealMerge(prior, x, healing, String(j.text ?? "")) : healing;
           const back = { ...(good.json as Record<string, unknown>), ...(j.cancelled ? { cancelled: true } : {}), text };
+        // Người dùng nhắn thêm trong lúc soát: vòng sau đưa câu trả lời vào khung chat rồi đọc tin.
+        else if (x && inboxWaiting()) { gates++; continue; }
           r = healed ? { ...r, json: { ...(r.json as Record<string, unknown>), text } } : { status: 200, json: back };
           healing = null;
           if (!healed) break;

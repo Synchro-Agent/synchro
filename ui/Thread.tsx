@@ -17,7 +17,7 @@ import { chatError, isForeign } from "../shared/chaterror";
 import { ModelLogo } from "./brands";
 import { lazyView } from "./lazy";
 import { answerAsk } from "./codesync";
-import { ConnCards, PlanCard, stepsOf, Tick, WorkParts, WorkStatus, WorkSummary } from "./worklog";
+import { ConnCards, doing, PlanCard, stepsOf, Tick, WorkParts, WorkStatus, WorkSummary } from "./worklog";
 import { CiteCtx, SourceChips } from "./cites";
 import { keepMoney, Markdown, OutsCtx } from "./md";
 import type { ApprovalAnswer, ApprovalCall, LibUse, OutFile } from "./llm";
@@ -352,7 +352,7 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
         {!m.done && pending?.length ? <PendingSteer items={pending} fm={cx.current!.fm} /> : null}
         {!m.done && m.plan?.length ? <PlanCard plan={m.plan} live /> : null}
         {!m.done ? <WorkStatus
-          label={m.parts?.some((p) => p.k === "ask" && p.state === "wait") ? tr("Đang chờ bạn duyệt") : m.prog}
+          label={m.parts?.some((p) => p.k === "ask" && p.state === "wait") ? tr("Đang chờ bạn duyệt") : doing(m)}
           since={m.time} steps={stepsOf(m.parts)} /> : null}
         {m.outs?.length ? <OutputFiles files={m.outs} onOpen={(f) => cx.current!.openFile(f)} active={fileActive} />
           : null}</div></OutsCtx.Provider></CiteCtx.Provider>
