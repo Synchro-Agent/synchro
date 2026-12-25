@@ -60,34 +60,52 @@ const WORD = "(?![\\p{L}\\p{N}])", START = "(?<![\\p{L}\\p{N}])";
 // Động từ rồi tới sản phẩm trong cùng một câu, hoặc sản phẩm đứng ngay đầu câu ("slide về…", "10 slide về…").
 const MAKES = new RegExp(`${START}(?:${MAKE})${WORD}[^.?!\\n]{0,60}?${START}${PRODUCT}${WORD}`
   + `|^\\W*(?:(?:mot|bo|cai|a|an|the|\\d+)\\s+){0,3}${PRODUCT}${WORD}`, "iu");
-// Chủ đề đứng sau sản phẩm: "… về X", "… giới thiệu X", "… on X".
+// Chủ đề đứng sau sản phẩm: "… về X", "… giới thiệu X", "… chủ đề: X", "… on X".
 const ABOUT = new RegExp(`${START}${PRODUCT}${WORD}[^.?!\\n]{0,60}?${START}(?:ve|gioi thieu|noi ve|trinh bay|phan tich`
-  + `|about|on|covering|introducing|exploring|explaining|of)\\s+(\\S[^\\n]{2,})`, "iu");
+  + `|chu de|de tai|about|on|covering|introducing|exploring|explaining|of|topic)(?:\\s*:)?\\s+(\\S[^\\n]{2,})`, "iu");
+// Không có chữ nối: "bộ slide Marie Curie", "slide thuyết trình lịch sử Việt Nam".
+const BARE = new RegExp(`${START}(?:${DECK})(?:\\s+(?:thuyet trinh|trinh bay|bai giang|\\d+\\s+(?:trang|slides?)))*`
+  + "\\s+(\\S[^\\n]{3,})", "iu");
 const TOPIC = F([
   "cuoc doi|tieu su|su nghiep|lich su|nguon goc|trieu dai|chien tranh|chien dich|cach mang|khang chien|di san|van hoa",
   "am thuc|le hoi|kien truc|hoi hoa|van hoc|am nhac|ton giao|du lich|danh lam|thang canh|pho co|vuon quoc gia",
   "bien doi khi hau|moi truong|nang luong|dien mat troi|dien gio|o nhiem|he sinh thai|dai duong|dong vat|loai vat",
   "vu tru|he mat troi|hanh tinh|mat trang|thien van|sinh hoc|vat ly|hoa hoc|y hoc|vac ?xin|vaccine|dich benh|benh",
   "thi truong|kinh te|nganh|cong nghiep|xuat khau|nhap khau|lam phat|dan so|do thi hoa|giao thong|nong nghiep|giao duc",
+  "the chien|quang hop|the ky|thoi ky|giai doan|dan toc|tac gia|tac pham|danh nhan|nhan vat|bai giang",
+  "hoc sinh|lop \\d+",
+  // Gõ không dấu, không hoa thì tên nơi chốn không còn nhận ra là tên riêng.
+  "viet nam|ha noi|sai gon|ho chi minh|bac ho|hue|da nang|hoi an|ha long|da lat|sa pa|phu quoc|nhat ban|han quoc",
+  "trung quoc|thai lan|an do|chau (?:a|au|phi|my)|nuoc (?:my|anh|phap|duc|nga|uc)|singapore|japan|korea|vietnam",
   "tri tue nhan tao|chuyen doi so|ban dan|xe dien|xu huong|thuc trang|tinh hinh|tac dong|anh huong|nguyen nhan",
   "life|biography|history|origins?|dynasty|war|revolution|heritage|culture|cuisine|architecture|art|literature|music",
   "religion|tourism|climate|environment|energy|solar|pollution|ecosystems?|oceans?|animals?|species|wildlife|space",
   "planets?|astronomy|biology|physics|chemistry|medicine|vaccines?|diseases?|market|economy|industry|trade|inflation",
   "population|agriculture|education|artificial intelligence|semiconductors?|electric vehicles?|trends?|impact|causes?",
 ].join("|"));
+// Hỏi cách làm, hay chỉ xin một mẩu nhỏ, một công cụ cho bộ slide: không phải làm ra sản phẩm.
+const ASIDE = new RegExp("^\\W*(?:cach|lam (?:sao|the nao)|huong dan|how|what|why|which|tai sao|vi sao|co nen|mo lai)"
+  + `${WORD}|${START}(?:viet|tao|lam|soan|dat|write|make|create|build)\\s+(?:(?:mot|a|an|the|cho)\\s+)?(?:caption`
+  + "|tieu de|ten|loi (?:thoai|noi|dan|binh)|kich ban|ghi chu|bai dang|email|mail|thu|code|ham|script|app|ung dung"
+  + "|tool|cong cu|speaker notes?|titles?|captions?|emails?|functions?|outlines?|dan y|doan|cau|phan"
+  + "|introductions?|paragraphs?|ideas?|y tuong|anh|hinh|images?|pictures?|photos?|poster|logo|covers?|icon)"
+  + `${WORD}|${START}(?:nen lam|(?:chu de|de tai) (?:gi|nao))${WORD}`, "iu");
 // Sửa, dịch, tóm tắt, nhận xét thứ đã có: không phải việc làm mới.
 const REWORK = new RegExp("^\\W*(?:(?:hay|giup|gium|ho|cho|minh|toi|em|ban|lam on|nho|vui long|please|can you|could you"
   + "|help me)[\\s,]+)*(?:sua|chinh|doi|them|xoa|bo|thay|cap nhat|rut gon|dich|tom tat|kiem tra|nhan xet|gop y|cham"
-  + "|danh gia|chuyen|noi dung|translate|edit|fix|change|update|shorten|summari[sz]e|review|proofread|convert|remove|add"
-  + `|replace|improve|polish|rewrite|restyle|explain|giai thich)${WORD}`, "iu");
+  + "|danh gia|chuyen|noi dung|translate|edit|fix|change|update|shorten|summari[sz]e|review|proofread|convert|remove"
+  + `|add|replace|improve|polish|rewrite|restyle|explain|giai thich)${WORD}`, "iu");
 const POINTS = new RegExp([
   `${START}${PRODUCT}\\s+(?:nay|do|tren|vua roi|cu|truoc|so \\d+)${WORD}`,
   `${START}(?:this|that|these|those|my|our)\\s+(?:existing\\s+|current\\s+)?${PRODUCT}${WORD}`,
-  `${START}(?:slide|trang|page)\\s+\\d+${WORD}`,
+  // "slide 3" là chỉ một slide đã có; "slide 10 trang" là số trang của bộ slide mới.
+  `${START}(?:slide|trang|page)\\s+\\d+${WORD}(?!\\s*(?:(?:-|den|toi|to)\\s*\\d+)?\\s*(?:trang|slides?|pages?)${WORD})`,
+  `${START}(?:o tren|ben tren|hom qua|hom truoc|vua nay|luc nay|above|earlier|yesterday)${WORD}`,
 ].join("|"), "iu");
 // Người dùng đưa sẵn nội dung: model chỉ trình bày lại, không cần ai đi tìm.
 const GIVEN = F([
-  "duoi day|sau day|noi dung (?:sau|nay|tren|kem)|dan y (?:sau|nay|kem)|so lieu (?:sau|nay|kem)|du lieu (?:sau|nay|kem)",
+  "duoi day|sau day|noi dung (?:sau|nay|tren|kem)|dan y (?:sau|nay|kem)",
+  "so lieu (?:sau|nay|kem)|du lieu (?:sau|nay|kem)",
   "van ban (?:sau|nay)|bai (?:sau|nay)|tep (?:nay|kem|dinh kem)|file (?:nay|kem|dinh kem)|dinh kem",
   "the following|below|attached|this (?:text|content|outline|data|file|article|document|pdf)|from my notes",
 ].join("|"));
@@ -115,7 +133,10 @@ const APPLIKE = F([
   "component|react|vue|next|dang nhap|login|gio hang|ban hang|thanh toan|dat (?:ban|phong|lich|hang)|quan ly|chatbot",
   "extension|checkout|cart|e-?commerce|booking|crud|database|tracker|quiz",
 ].join("|"));
-const SITE_RE = F(SITE);
+const SITE_RE = F(SITE), DECK_RE = F(DECK);
+// "giới thiệu về X", "of 10 slides on X": chữ nối còn sót trước chủ đề.
+const PAGES = /\s+(?:voi|gom|khoang|dai|co|with|in|of)\s+(?:khoang\s+|about\s+)?\d+\s*(?:trang|slides?|pages?).*$/;
+const LEAD_IN = /^(?:(?:\d+\s+)?(?:slides?|pages?|trang)\s+)?(?:ve|about|on)\s+/;
 /** Tên riêng trong phần chủ đề ("Marie Curie", "Hội An"), hoặc năm. */
 const PROPER = /(?:^|\s)["“]?\p{Lu}[\p{L}\p{N}]+/u;
 const YEAR = /(?<!\d)(?:1\d{3}|20\d{2})(?!\d)/;
@@ -124,21 +145,29 @@ const GIVEN_MAX = 300, BRIEF_MAX = 1500;
 
 /**
  * Bộ slide, báo cáo, trang web, tài liệu về một chủ đề có thật, cần dữ kiện hay ảnh từ bên ngoài. Chủ đề có thật nhận
- * qua tên riêng, năm, hay loại chủ đề (lịch sử, thị trường, khí hậu…), so trên chữ đã bỏ dấu nên gõ không dấu cũng nhận.
+ * qua tên riêng, năm, hay loại chủ đề (lịch sử, thị trường, khí hậu…), so trên chữ đã bỏ dấu nên gõ không dấu cũng
+ * nhận.
  */
-export function needsMaterial(q: RouteInput): boolean {
-  if (q.docChars || q.files || q.images || q.attachments) return false;
+export const needsMaterial = (q: RouteInput) => !!subjectOf(q);
+/** Chủ đề của sản phẩm (đúng chữ người dùng gõ); rỗng khi lượt không cần nhóm chuẩn bị chất liệu. */
+export function subjectOf(q: RouteInput): string {
+  if (q.docChars || q.files || q.images || q.attachments) return "";
   const a = splitAsk(q.text);
-  if (a.content >= GIVEN_MAX || a.code || a.trace || a.ins.length > BRIEF_MAX) return false;
+  if (a.content >= GIVEN_MAX || a.code || a.trace || a.ins.length > BRIEF_MAX) return "";
   const ins = fold(a.ins).toLowerCase();
-  if (difficulty(q).score < 3 || !MAKES.test(ins)) return false;
-  if ([REWORK, POINTS, GIVEN, OWN, MADE_UP].some((re) => re.test(ins)) || MADE_UP_VI.test(a.ins)) return false;
-  if (SITE_RE.test(ins) && APPLIKE.test(ins)) return false;
-  const subject = ABOUT.exec(ins)?.[1];
-  if (!subject) return false;
-  if (TOPIC.test(subject) || YEAR.test(subject)) return true;
-  // Bỏ dấu không đổi số ký tự của chữ dựng sẵn (NFC): cắt đúng phần chủ đề ở bản còn chữ hoa.
-  return PROPER.test(a.ins.normalize("NFC").slice(-subject.length));
+  if (difficulty(q).score < 3 || !MAKES.test(ins)) return "";
+  if ([ASIDE, REWORK, POINTS, GIVEN, OWN, MADE_UP].some((re) => re.test(ins)) || MADE_UP_VI.test(a.ins)) return "";
+  if (SITE_RE.test(ins) && APPLIKE.test(ins)) return "";
+  const about = ABOUT.exec(ins), subject = (about ?? BARE.exec(ins))?.[1].replace(LEAD_IN, "").replace(PAGES, "");
+  if (!subject) return "";
+  // Bỏ dấu không đổi số ký tự của chữ dựng sẵn (NFC): cắt đúng phần chủ đề ở bản còn dấu, còn chữ hoa.
+  const said = a.ins.normalize("NFC").slice(ins.indexOf(subject), ins.indexOf(subject) + subject.length);
+  // Bộ slide "về X" mà không phải chuyện riêng hay chủ đề bịa (đã loại ở trên) thì gần như luôn cần dữ kiện và ảnh:
+  // không đòi X nằm trong danh sách ("cá voi xanh", "black holes"). Báo cáo, trang web thì vẫn đòi.
+  const deck = !!about && DECK_RE.test(about[0].slice(0, -about[1].length)) && /\S\s+\S/.test(subject);
+  if (!deck && !TOPIC.test(subject) && !YEAR.test(subject) && !PROPER.test(said)) return "";
+  // Phần sau dấu phẩy, dấu chấm là yêu cầu về hình thức ("…, có ảnh các tác phẩm"), không thuộc chủ đề.
+  return said.split(/[,.;:!?\n(]/)[0].trim().slice(0, 120) || said.trim().slice(0, 120);
 }
 
 /** Loại việc tự nó chỉ có một nhánh (trả lời một lần là xong). */
@@ -160,9 +189,11 @@ export function shouldSplit(
   q: RouteInput, o: { pool: number; autopilot?: boolean; material?: boolean },
 ): Split {
   if (o.pool < 2 || q.answeredAsk) return NO;
-  if (needsNoTools(q) || isFollowUp(q) || isCrisis(q.text) || wantsImage(q.text)) return NO;
+  if (needsNoTools(q) || isFollowUp(q) || isCrisis(q.text)) return NO;
   // Xét trước mốc độ dài: "Làm slide về cuộc đời Marie Curie" chỉ 34 ký tự mà là việc dài nhất người dùng hay nhờ.
   if (o.material && !o.autopilot && needsMaterial(q)) return { split: true, branches: ["material"], material: true };
+  // Sau luật trên: "tạo bài thuyết trình về lịch sử điện ảnh" có đủ chữ "tạo … ảnh" mà không phải xin vẽ ảnh.
+  if (wantsImage(q.text)) return NO;
   const a = splitAsk(q.text);
   const ins = fold(a.ins).toLowerCase();
   if (ins.length < 40) return NO;
