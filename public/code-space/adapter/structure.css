@@ -451,8 +451,11 @@ html:is([data-ag-cs-theme="light"],[data-theme="light"]:not([data-ag-cs-theme]))
   .agy-composer-footer:has([data-testid="prism-prompt-enhancer-btn"]) .cs-foot-r>
     .cs-pop-anchor:has([data-testid="cs-ctx-button"],[data-testid="cs-usage-button"]),
   .agy-composer-footer:has([data-testid="prism-prompt-enhancer-restore"]:not([hidden])) .cs-foot-r>
-    :is(.cs-pop-anchor,.cs-stop-w){display:none}
+    .cs-pop-anchor{display:none}
   .agy-composer-footer:has([data-testid="prism-prompt-enhancer-restore"]:not([hidden])){column-gap:2px!important}
+  /* Đang chạy thì nút Dừng phải còn: lấy chỗ của nút Cải thiện, việc của nó vừa xong. */
+  .agy-composer-footer:has(.cs-stop-w):has([data-testid="prism-prompt-enhancer-restore"]:not([hidden]))
+    .ag-pe-b{display:none!important}
 }
 .cs-menu{width:340px;max-height:min(460px,70vh);overflow-y:auto;padding:6px;border-radius:14px;
   background:var(--card);border:1px solid var(--border);box-shadow:0 18px 48px -12px #0008;font-size:13.5px}
