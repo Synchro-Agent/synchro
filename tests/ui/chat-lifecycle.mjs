@@ -578,6 +578,79 @@ await part("13", "Thẻ mở artifact đang gõ dở không nháy ra thành ch�
   ok((await t.text()).includes("So sánh a <"), "câu trả lời xong giữ nguyên chữ", await last(t));
 });
 
+const wide = (t, w, h = 844) =>
+  t.P("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 800 });
+
+await part("14", "Ô soạn tin trống cao đúng một hàng sau khi gửi, mọi cỡ màn hình", async (d, t) => {
+  const box = () => t.ev(`document.querySelector(".dock textarea")?.offsetHeight ?? 0`);
+  const long = Array(6).fill("Một dòng khá dài để ô soạn tin phải cao lên nhiều hàng").join("\n");
+  let n = 0;
+  for (const [w, first] of [[390, "Chào"], [390, long], [768, "Chào"], [1440, long]]) {
+    const name = `${w}px, ${first === long ? "tin nhiều dòng" : "tin ngắn"}`;
+    await wide(t, w);
+    await t.load();
+    await t.send(first);
+    const r = await run(n++);
+    r.write("Đang viết");
+    await t.sees("Đang viết");
+    ok(await poll(async () => (await box()) <= 26, 2000) && await box() > 0, `${name}: đang trả lời`, await box());
+    r.done();
+    await t.busy(false);
+    await sleep(300);
+    ok(await box() <= 26, `${name}: trả lời xong`, await box());
+    await t.type(long);
+    const tall = await box();
+    await t.type("");
+    ok(tall > 100 && await box() <= 26, `${name}: cao lên theo chữ rồi về một hàng`, [tall, await box()]);
+  }
+  // Xoay máy, kéo cửa sổ: chữ đang soạn xuống dòng khác đi thì ô cao theo, không cắt mất dòng cuối.
+  await t.type(long);
+  await wide(t, 390);
+  const cut = `(() => { const e = document.querySelector(".dock textarea");
+    return e.offsetHeight < 240 && e.scrollHeight > e.offsetHeight + 1; })()`;
+  await sleep(400);
+  ok(!(await t.ev(cut)), "thu hẹp khi đang soạn: ô cao theo chữ");
+});
+
+await part("15", "Điện thoại: số lỗi của các bước nằm trên một dòng", async (d, t) => {
+  await wide(t, 390);
+  await t.load();
+  await t.send("Đọc tệp chi phí");
+  const r = await run(0);
+  r.step("tool", "Đang dùng công cụ read_ref");
+  r.step("res", JSON.stringify({ ref: 1, ok: false,
+    sum: "Không tìm thấy dữ liệu chi-phi.txt (mã sai hoặc đã quá 30 ngày)." }));
+  r.write("Không đọc được tệp.");
+  r.done();
+  await t.busy(false);
+  await t.click(`document.querySelector(".ai-msg button[aria-expanded=false]")`);
+  await t.until(`!!document.querySelector(".wl-tools-h em")`);
+  await sleep(500);
+  await t.shot("buoc-loi-390");
+  const m = await t.ev(`(() => { const e = document.querySelector(".wl-tools-h em"), g = document.createRange();
+    g.selectNodeContents(e); const h = e.closest(".wl-tools-h").getBoundingClientRect();
+    return { chữ: e.textContent, dòng: new Set([...g.getClientRects()].map((x) => Math.round(x.top))).size,
+      phải: h.right, lýDo: document.querySelector(".wl-fail")?.getBoundingClientRect().width ?? 0 }; })()`);
+  ok(m.chữ === "1 lỗi" && m.dòng === 1, "“1 lỗi” trên một dòng", m);
+  ok(m.phải <= 390 && m.lýDo > 40, "hàng không tràn khỏi màn, lý do lỗi vẫn thấy", m);
+});
+
+await part("16", "Bấm Dừng khi artifact đang viết: thẻ và khung bên nói giống nhau", async (d, t) => {
+  await t.load();
+  await t.send("Làm trang web");
+  const r = await run(0);
+  r.write(`Đây ạ. <artifact identifier="quan" type="text/html" title="Quán"><!doctype html>\n<html><head>`);
+  const kind = `document.querySelector(".art-head-t span")?.textContent`;
+  ok(await t.until(`${kind} === "Đang tạo…" && !!document.querySelector(".art-caret")`),
+    "đang viết: khung bên nói Đang tạo…", await t.ev(kind));
+  await t.stop();
+  await t.busy(false);
+  ok(await t.until(`${kind} === "Chưa viết xong" && !document.querySelector(".art-caret")`, 4000),
+    "đã dừng: khung bên nói Chưa viết xong, hết dấu đang gõ", await t.ev(kind));
+  ok(await t.ev(`document.querySelector(".art-card-txt > span").textContent.trim()`) === "Chưa viết xong",
+    "thẻ trong tin nhắn cũng vậy");
+});
+
 if (H.errors.length) console.log("Lỗi script trên trang:", [...new Set(H.errors)].slice(0, 5));
 ok(!H.errors.length, "trang không có lỗi script");
 await H.close();
