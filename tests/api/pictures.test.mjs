@@ -172,6 +172,25 @@ try {
     ok(m2.count("openverse") === 0, "đủ ảnh từ Commons thì không gọi Openverse");
   }
 
+  console.log("5b. Tệp ảnh nhỏ mà giải nén ra hàng trăm triệu điểm ảnh, tệp hỏng, trang lỗi giả làm ảnh");
+  {
+    const bomb = await sharp({ create: { width: 14_000, height: 14_000, channels: 3, background: "#fff" },
+      limitInputPixels: false }).png().toBuffer();
+    const bad = { "Bomb.jpg": bomb, "Broken.jpg": Buffer.from("\xff\xd8\xff khong phai anh", "latin1"),
+      "Page.jpg": Buffer.from("<html>Too many requests</html>") };
+    const m = await kho({
+      files: [...Object.keys(bad), "Good.jpg"].map((n) => file(n)),
+      articles: { "vi:Huế": { files: [...Object.keys(bad), "Good.jpg"], lead: "Good.jpg" } },
+      hook: (kind, u) => {
+        const n = Object.keys(bad).find((k) => kind === "file" && u.pathname.includes(k));
+        return n ? { status: 200, headers: { "content-type": "image/png" }, body: bad[n] } : null;
+      },
+    });
+    const mem = process.memoryUsage().rss, r = await find(m, { queries: [{ q: "Huế", article: "Huế", count: 4 }] });
+    const grew = (process.memoryUsage().rss - mem) / 1e6;
+    ok(/Good/.test(urls(r)) && !/Bomb|Broken|Page/.test(urls(r)), "chỉ giao ảnh mở được, không sập", urls(r));
+    ok(bomb.length < 3e6 && grew < 300, "không giải nén ảnh quá lớn", { bytes: bomb.length, grew });
+  }
   console.log("6. Gọi lại y hệt: không hỏi mạng; bản lớn để nhúng đã tải sẵn cho khung xem");
   {
     const m = await kho({ files: names(6).map((n) => file(n)), search: { cat: names(6) } }),

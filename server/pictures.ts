@@ -517,6 +517,8 @@ const fetchOne = (url: string, c: Ctx) =>
 const order = (s: State, g: Got) => s.order.indexOf(g.m.file);
 class Broken extends Error {}
 const CELL_W = 520, CELL_H = 416;
+// Tệp vài trăm KB giải nén ra được hàng trăm triệu điểm ảnh, ăn cả GB bộ nhớ của máy chủ: từ chối trước khi giải mã.
+const MAX_PX = 60_000_000;
 /** Ảnh thu vừa một ô của tấm xem trước. Broken: tệp hỏng hay không phải ảnh; lỗi khác là chưa tải được lúc này. */
 const cellOf = (url: string, c: Ctx) => once(url, async () => {
   // Bản xem trước của Openverse là chính ảnh sẽ nhúng: giữ luôn vào bộ đệm ảnh.
@@ -527,7 +529,7 @@ const cellOf = (url: string, c: Ctx) => once(url, async () => {
     : await cachedImage(url, () => fetchOne(url, c));
   if (!img || !/^image\/(?:jpeg|png|webp)$/.test(img.mime)) throw new Broken("Tệp này không phải ảnh");
   const { default: sharp } = await import("sharp");
-  return sharp(img.data).rotate().resize({ width: CELL_W, height: CELL_H, fit: "inside", withoutEnlargement: true })
+  return sharp(img.data, { limitInputPixels: MAX_PX }).rotate().resize({ width: CELL_W, height: CELL_H, fit: "inside", withoutEnlargement: true })
     .flatten({ background: "#ffffff" }).jpeg({ quality: 85 }).toBuffer()
     .catch(() => { throw new Broken("Tệp ảnh bị hỏng"); });
 }, cells);
