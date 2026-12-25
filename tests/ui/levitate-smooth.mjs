@@ -141,7 +141,7 @@ try {
   await open();
   await ev(`localStorage.setItem(${KEY}, ${J(J({ lv: 0, at: 0, next: 0, fails: 0, own: true }))}); 0`);
   await useSlow(60, async () => false, 20000);
-  ok((await kept())?.own === true && await cfg() === "balanced true", "tự chọn mức ở tab khác: tab này giữ lựa chọn đó");
+  ok((await kept())?.own === true && await cfg() === "balanced true", "tự chọn mức ở tab khác: tab này giữ nguyên");
 
   // Máy không có chip đồ họa: mỗi khung hình hơn nửa giây vẫn phải được tính là chậm.
   await ev(`localStorage.setItem(${KEY}, ${J(J({ lv: 0, at: 0, next: 0, fails: 0 }))}); 0`);
