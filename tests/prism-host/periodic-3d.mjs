@@ -101,7 +101,8 @@ export const PERIODIC_3D_CHECKS = [
       await closeAll(tab);
       const closed = !(await tab.ev(OPEN));
       const same = { open: lp.open, renderer: st?.rendererMode, status: st?.status, keys: keys.keys, aux: keys.aux,
-        canvas: keys.canvas, drawer: keys.inFlow, tier: keys.tier, width: keys.width, hasModels: keys.avail > 0, full, turned, reset, inFlow, closed };
+        canvas: keys.canvas, drawer: keys.inFlow, tier: keys.tier, width: keys.width, hasModels: keys.avail > 0,
+        full, turned, reset, inFlow, closed };
       return { ok: lp.open && /webgl/i.test(st?.rendererMode ?? "") && keys.canvas && same.hasModels && full && reset
         && inFlow && closed && pace.fps >= 10, same, pace, st };
     },
@@ -123,8 +124,8 @@ export const PERIODIC_3D_CHECKS = [
       const inConv = await tab.ev(`!!${ROOT}?.closest('[data-testid="conversation-view"]')`);
       await shot(tab, "periodic-3d-hoi-thoai");
       const m = await hostMark(tab);
-      // Phím nằm trong hình WebGL. Lần nhấn Tab đầu Prism mới đặt nút bấm được (trợ năng) đúng lên từng phím; lấy chỗ đó
-      // làm chỗ bấm chuột thật.
+      // Phím nằm trong hình WebGL. Lần nhấn Tab đầu Prism mới đặt nút bấm được (trợ năng) đúng lên từng phím; lấy chỗ
+      // đó làm chỗ bấm chuột thật.
       await tab.key("Tab", "Tab", 9);
       await sleep(500);
       await clickOn(tab, inRoot('.ag-pp-aux-key[data-aux-id="claude-opus"]'), "phím phụ Opus");
