@@ -383,18 +383,18 @@ html:is([data-ag-cs-theme="light"],[data-theme="light"]:not([data-ag-cs-theme]))
 .cs-foot-l{flex:1;gap:6px}
 /* Như chủ nhà gốc: bên trái là nút + và model, bên phải là quyền và nút gửi; Prism chèn cụm số đo vào giữa hai bên. Tên
    model quá dài mới cắt bằng dấu ba chấm. Có cụm số đo thì nút chế độ còn biểu tượng (tên đầy đủ ở aria-label và menu),
-   nút quyền giữ tên; thanh hẹp (khung bên phải mở, điện thoại) thì cả hai còn biểu tượng. */
+   nút quyền giữ tên, bỏ mũi tên để tên model đủ chỗ; thanh hẹp (điện thoại) thì cả hai còn biểu tượng. */
 .agy-composer-footer{container:cs-foot / inline-size}
-.agy-composer-footer:has(>#ag-prism-pulse-bar) .cs-chip[data-testid="cs-mode-trigger"]{padding:0 8px}
-.agy-composer-footer:has(>#ag-prism-pulse-bar) .cs-chip[data-testid="cs-mode-trigger"]>:is(.cs-chip-t,.cs-chip-t+svg){
-  display:none}
+.agy-composer-footer:has(>#ag-prism-pulse-bar) .cs-foot-r .cs-chip:has(>.cs-chip-t){padding:0 8px}
+.agy-composer-footer:has(>#ag-prism-pulse-bar) .cs-foot-r .cs-chip>.cs-chip-t+svg,
+.agy-composer-footer:has(>#ag-prism-pulse-bar) .cs-chip[data-testid="cs-mode-trigger"]>.cs-chip-t{display:none}
 @container cs-foot (max-width:420px){
   /* Hãng có biểu tượng thì nút model chỉ còn biểu tượng và phím tắt, như Prism tự thu khi thanh hẹp: phần chữ còn lại
      không đủ một từ. */
   .cs-mtrig:has(>[data-testid="model-selector-icon"])>.cs-mtrig-l{display:none}
   .cs-foot-r>:has(>:is([data-testid="cs-ctx-button"],[data-testid="cs-usage-button"])){display:none}
 }
-@container cs-foot (max-width:600px){
+@container cs-foot (max-width:540px){
   .cs-foot-r .cs-chip:has(>.cs-chip-t){padding:0 8px}
   .cs-foot-r .cs-chip>.cs-chip-t,.cs-foot-r .cs-chip>.cs-chip-t+svg{display:none}
 }
@@ -738,7 +738,7 @@ html[data-ag-cs-theme="light"] .cs-setdlg-switch .ag-cs-switch-thumb{background:
 .cs-setdlg-sites{display:flex;flex-direction:column;gap:6px;padding:12px 15px}
 .cs-setdlg-sites>div:first-child{font-size:13.5px}
 .cs-setdlg-inline{display:flex;align-items:center;gap:6px}
-a.cs-setdlg-btn{display:inline-flex;align-items:center;gap:5px;text-decoration:none}
+a.cs-setdlg-btn{display:inline-flex;align-items:center;gap:4px;text-decoration:none}
 .cs-setdlg-chips{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:12px;color:var(--muted-foreground)}
 .cs-setdlg-chip{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 6px 0 10px;
   border-radius:var(--ag-cs-r-sm,6px);border:1px solid var(--ag-cs-border-1,var(--border));
@@ -836,7 +836,6 @@ body:has(> #ag-prism-wp-hud:not([hidden])) .cs-tips{visibility:hidden}
   .cs-tip{justify-content:center;min-height:48px;padding:4px 10px;line-height:18px}
 }
 @media (max-width:860px){
-  .agy-composer-footer .cs-chip-t{display:none}
   .cs-menu-w{width:min(360px,calc(100vw - 16px))}
 }
 

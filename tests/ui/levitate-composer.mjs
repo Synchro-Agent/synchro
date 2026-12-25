@@ -192,19 +192,23 @@ try {
   await idle();
   const sid = await sidNow();
   ok(!!sid, "phiên mới đã có mã", sid);
-  // Trong hội thoại Prism chèn cụm số đo cạnh tên model: tên vẫn phải đọc được trọn (mức nỗ lực theo sau cắt được).
+  // Trong hội thoại Prism chèn cụm số đo cạnh tên model: tên vẫn phải đọc được trọn (mức nỗ lực theo sau cắt được), nút
+  // quyền vẫn nói bằng chữ "Hỏi trước" hay "Tự động".
   await until(`!!document.querySelector("#ag-prism-pulse-bar")?.offsetWidth`, 20000, "cụm số đo của Prism");
   for (const w of [1440, 1024, 900, 768]) {
     await t.size(w, 900); await sleep(900);
     const m = await ev(`(async () => {
-      const l = document.querySelector(".cs-mtrig-l"), name = l.firstChild, was = name.data;
-      name.data = "Claude Haiku 5.5"; await new Promise((r) => setTimeout(r, 60));
-      const r = document.createRange(); r.selectNodeContents(name);
-      const over = r.getBoundingClientRect().right - l.getBoundingClientRect().right;
+      const name = document.querySelector(".cs-mtrig-n").firstChild, was = name.data;
+      const perm = document.querySelector('[data-testid="permissions-selector-trigger"] .cs-chip-t');
+      const mode = perm.firstChild, had = mode.data;
+      name.data = "Claude Haiku 5.5"; mode.data = "Hỏi trước"; await new Promise((r) => setTimeout(r, 60));
+      const cut = (e) => e.offsetWidth ? e.scrollWidth - e.clientWidth : "ẩn";
       const out = [...document.querySelectorAll(".cs-foot-r > *")].at(-1).getBoundingClientRect().right
         - document.querySelector(".surface-composer-card").getBoundingClientRect().right;
-      const shown = l.clientWidth; name.data = was; return { over, shown, out }; })()`);
-    ok(m.over <= 1 && m.out <= 0, `${w}px: tên model đọc được cạnh cụm số đo`, m);
+      const r = { name: cut(name.parentElement), perm: cut(perm), out };
+      name.data = was; mode.data = had; return r; })()`);
+    ok(m.name <= 1 && m.out <= 0, `${w}px: tên model đọc được cạnh cụm số đo`, m);
+    ok(m.perm <= 1, `${w}px: nút quyền nói bằng chữ`, m);
   }
   await t.size(1440, 900); await sleep(600);
 
