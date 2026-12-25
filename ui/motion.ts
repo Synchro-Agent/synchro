@@ -1,17 +1,18 @@
-// Chuyển động trang trí của khung app, tải lười lúc rảnh (ui/homehooks.ts), không vào gói JS tải đầu: vệt chọn
-// trượt (glide.ts), thu / mở thanh bên kiểu FLIP, chuyển cảnh khi đổi không gian và đổi giao diện (View
-// Transitions), khung bên phải trượt ra khi đóng. Thiếu tệp này app vẫn chạy đủ, chỉ bớt hiệu ứng.
-import { onGlide, still } from "./glide";
+// Chuyển động trang trí của khung app, tải lười lúc rảnh (ui/homehooks.ts), không vào gói JS tải đầu: thu / mở
+// thanh bên kiểu FLIP, chuyển cảnh khi đổi không gian và đổi giao diện (View Transitions), khung bên phải trượt ra khi
+// đóng. Mục đang chọn (thanh bên, Cài đặt, nút chọn đoạn) đổi nền tại chỗ, không có tấm nào trượt giữa các hàng. Thiếu tệp này app vẫn chạy đủ, chỉ bớt hiệu ứng.
 import { motionHook } from "./motionhook";
 
 // Thanh bên, phần chính và các khung bên phải của đoạn chat (con trực tiếp của phần chính).
 const SIDE = ".app>aside.sidebar";
 const MAIN = ".app>main";
 const PANEL = ":scope>:is(.art-panel,.sk-art,.brw-panel)";
+const ROW = ".app>aside.sidebar :is(.nav-item,.chat-item)";
 // Cùng mốc với NARROW của home.tsx: dưới mốc này thanh bên là ngăn kéo, trượt bằng CSS.
 const NARROW = "(max-width: 860px)";
-// Trang mới chưa vẽ xong sau chừng này thì vẫn chuyển cảnh: trong lúc chờ, màn hình đứng ở cảnh cũ.
-const READY_CAP_MS = 500;
+// Trang mới chưa vẽ xong sau chừng này thì vẫn chuyển cảnh: trong lúc chờ, cả màn hình (kể cả phông nền) đứng ở cảnh
+// cũ, lâu hơn nữa thì mắt thấy app khựng lại.
+const READY_CAP_MS = 180;
 // Trang mới còn đang tải phần mã: hỏi lại sau chừng này (trong lúc chờ trình duyệt không vẽ khung nào, nên không có
 // requestAnimationFrame để bám).
 const LOADING = ".app>main .view-load";
@@ -27,6 +28,9 @@ const ms = (name: string, fallback: number) => {
   const v = css(name), n = parseFloat(v);
   return Number.isFinite(n) ? (v.endsWith("ms") ? n : n * 1000) : fallback;
 };
+/** Người dùng đã chọn giảm chuyển động (Cài đặt → Chung, hay của hệ điều hành). */
+const still = () => document.documentElement.dataset.motion === "reduced"
+  || matchMedia("(prefers-reduced-motion: reduce)").matches;
 const hasClass = (v: string | null, c: string) => !!v && v.split(/\s+/).includes(c);
 
 // Thu / mở thanh bên ở máy tính (FLIP): bố cục đổi ngay một lần (synchro-ds.css bỏ chuyển dần lề khi có
@@ -160,9 +164,20 @@ function makePanels() {
 function installSpaces(): () => void {
   if (typeof document.startViewTransition !== "function") return () => {};
   const root = document.documentElement;
-  let release: (() => void) | null = null, px = 0, py = 0, at = -Infinity, typed = -Infinity;
+  let release: (() => void) | null = null, row: HTMLElement | null = null, px = 0, py = 0, at = -Infinity, typed = -Infinity;
   let active: ViewTransition | null = null;
-  const down = (e: PointerEvent) => { px = e.clientX; py = e.clientY; at = performance.now(); };
+  const down = (e: PointerEvent) => {
+    px = e.clientX; py = e.clientY; at = performance.now();
+    row = (e.target as Element | null)?.closest?.<HTMLElement>(ROW) ?? null;
+  };
+  // Hàng vừa bấm trong thanh bên nhận nền chọn ngay, trước khi trang mới vẽ xong: lúc chờ cảnh mới, trình duyệt bỏ
+  // trạng thái rê chuột của trang nên hàng đó tắt nền một nhịp rồi mới sáng lại, thấy như chớp.
+  const pick = (on: boolean) => {
+    const side = document.querySelector<HTMLElement>(SIDE);
+    side?.querySelectorAll<HTMLElement>("[data-picked]").forEach((x) => { delete x.dataset.picked; });
+    side?.toggleAttribute("data-picking", on);
+    if (on && row) row.dataset.picked = "";
+  };
   const key = () => { typed = performance.now(); };
   // Trong lúc chuyển cảnh Chrome dồn mọi cú bấm về <html> (lớp ảnh chụp phủ cả màn hình, pointer-events: none trên
   // ::view-transition không đổi được): bấm Dự án rồi bấm ngay Autopilot thì cú bấm thứ hai mất, bấm vào ô soạn tin
@@ -207,12 +222,13 @@ function installSpaces(): () => void {
       root.style.setProperty("--vy", `${Math.round(y)}px`);
       root.style.setProperty("--vr", `${Math.ceil(r)}px`);
     }
+    if (kind === "space" && row && at > typed) pick(true);
     root.dataset.vt = kind;
     const vt = document.startViewTransition(() => {
       if (kind === "theme") { update(); return; }
       return new Promise<void>((done) => {
         let poll: ReturnType<typeof setTimeout> | undefined;
-        const end = () => { clearTimeout(cap); clearTimeout(poll); if (release === go) release = null; done(); };
+        const end = () => { clearTimeout(cap); clearTimeout(poll); if (release === go) release = null; pick(false); done(); };
         const go = () => {
           clearTimeout(poll);
           if (document.querySelector(LOADING)) poll = setTimeout(go, POLL_MS);
@@ -266,8 +282,8 @@ function installVeil(): () => void {
 export function installMotion(): () => void {
   const root = document.documentElement;
   const collapse = makeCollapse(), panels = makePanels();
-  // Một bộ nghe thuộc tính class cho cả trang: vệt chọn trượt, thu / mở thanh bên.
-  const mo = new MutationObserver((list, obs) => { onGlide(list); collapse.onMut(list, obs); panels.attach(); });
+  // Một bộ nghe thuộc tính class cho cả trang: thu / mở thanh bên, khung bên phải.
+  const mo = new MutationObserver((list, obs) => { collapse.onMut(list, obs); panels.attach(); });
   mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });
   root.dataset.flip = "";
   const stops = [installSpaces(), installVeil()];

@@ -203,9 +203,10 @@ float calm(vec2 p){
 }
 // phủ một màu lên trang: trộn thường ở giao diện sáng, cộng ánh sáng ở giao diện tối
 vec3 over(vec3 base, vec3 col, float a){ return uDark > 0.5 ? base + col * a : mix(base, col, a); }
-// sát thanh bên, hình chậm dần về thời điểm của bản tĩnh, nên hai lớp luôn gặp nhau không thấy đường nối
+// sát thanh bên, hình đang trôi tan dần vào hình lúc chụp bản tĩnh, nên hai lớp gặp nhau không thấy đường nối. Mỗi
+// phông tính hai hình ở hai mốc thời gian rồi trộn kết quả, không trộn thời gian: để yên lâu thì hai mốc cách nhau
+// hàng nghìn giây, dồn quãng đó vào 220px làm nếp vải bị ép thành sọc dọc và đốm sáng.
 float freezeK(float x){ return smoothstep(uArea.x - 2.0, uArea.x + 220.0, x); }
-float localT(float x){ return mix(uPlateT, uT, freezeK(x)); }
 float dither(){ return (h21(gl_FragCoord.xy + 0.5) - 0.5) / 255.0; }
 `;
 

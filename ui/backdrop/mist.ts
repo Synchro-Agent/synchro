@@ -3,6 +3,7 @@
 // có CSS và vài thuộc tính transform; phản ứng (gõ, gửi, đang trả lời, xong, lỗi) là thuộc tính trên <html>.
 import "./mist.css";
 import { clearLeft, geometry, setLeft, type Ev } from "./page";
+import { devicePace } from "./pace";
 
 // Chu kỳ một chặng (giây), điểm đầu / cuối theo x và y (đơn vị: 1% cửa sổ, tối thiểu 9px), tỉ lệ đầu / cuối.
 const LEGS = [[47, 0, 4, 0, -3, 1, 1.08], [59, 0, -3.5, 0, -2, 1.04, 0.92], [71, 0, -3, 0, 4, 0.94, 1.06],
@@ -63,7 +64,7 @@ export function start(E: Ev): () => void {
       slide = setTimeout(layout, Math.max(0, E.collapseUntil - performance.now()) + 30);
     }
   };
-  // Trôi: bước ở nhịp thấp (một hoạt ảnh CSS chạy mãi buộc trình duyệt vẽ lại mọi khung hình của màn hình).
+  // Trôi: bước bằng mã, không bằng hoạt ảnh CSS chạy mãi, để dừng hẳn được khi không ai nhìn và giảm được theo máy.
   const blobs = [...box.querySelectorAll<HTMLElement>(".bl")];
   const stats = { kind: "mist", frames: 0, fps: 0, state: "boot" };
   (window as unknown as { __bdStats?: typeof stats }).__bdStats = stats;
@@ -79,34 +80,35 @@ export function start(E: Ev): () => void {
     const breath = 0.8 + 0.2 * (0.5 + 0.5 * Math.sin((2 * Math.PI * sec) / 3.2));
     blobs[3].style.opacity = E.streaming ? breath.toFixed(3) : "";
   };
-  // -1: một hình tĩnh (giảm chuyển động, máy yếu); 0: dừng (không ai nhìn, dưới lớp che)
-  const fpsNow = () => {
-    if (E.reduced() || H.dataset.perf === "lite") return -1;
-    if (E.off()) return 0;
-    const now = performance.now();
-    if (now - Math.max(E.sendAt, E.doneAt, E.errAt) < 1800 || E.streaming || now - E.typeAt < 1500) return 12;
-    return now - E.inputAt > 60000 ? 4 : 8;
-  };
-  let timer: ReturnType<typeof setTimeout> | 0 = 0, pend = 0;
-  const step = () => {
-    timer = 0; pend = 0;
+  // Đứng yên (một hình) khi giảm chuyển động hay máy yếu; dừng hẳn khi không ai nhìn hay dưới lớp che. Còn lại theo nhịp
+  // của máy (pace.ts), tối đa 30 khung mỗi giây: bốn mảng màu trôi rất chậm nên nhịp đó đã mượt.
+  const pace = devicePace();
+  pace.skip(performance.now(), 4000);
+  const mode = () => (E.reduced() || H.dataset.perf === "lite" || !pace.now.fps ? "still" : E.off() ? "off" : "on");
+  let raf = 0, last = 0;
+  const step = (t: number) => {
+    raf = 0;
     if (gone) return;
-    const f = fpsNow();
-    stats.fps = f; stats.state = f < 0 ? "still" : f === 0 ? "off" : "on";
-    if (f === 0) return;
-    pose(f < 0 ? 37 : (performance.now() - t0) / 1000 + 40);
-    stats.frames++;
-    if (f > 0) timer = setTimeout(() => { pend = requestAnimationFrame(step); }, 1000 / f);
+    const m = mode();
+    stats.state = m; stats.fps = m === "on" ? 30 : 0;
+    if (m === "off") return;
+    if (m === "still") { pose(37); stats.frames++; return; }
+    pace.frame(t);
+    if (t - last >= 1000 / 30 - 4) { last = t; pose((performance.now() - t0) / 1000 + 40); stats.frames++; }
+    raf = requestAnimationFrame(step);
   };
-  // một chuỗi duy nhất: đang có bước chờ (hẹn giờ hay khung hình) thì cú đánh thức không làm gì
-  const kick = () => { if (!timer && !pend) pend = requestAnimationFrame(step); };
+  // Một chuỗi duy nhất: đang có khung hình chờ thì cú đánh thức không làm gì.
+  const kick = () => {
+    if (raf) return;
+    pace.skip(performance.now(), 0); pace.retry();
+    raf = requestAnimationFrame(step);
+  };
   E.listeners.add(onEv); onEv("state");
   E.listeners.add(kick);
   kick();
   return () => {
     gone = true;
-    if (timer) clearTimeout(timer);
-    cancelAnimationFrame(pend); clearTimeout(slide); clearTimeout(sceneT);
+    cancelAnimationFrame(raf); clearTimeout(slide); clearTimeout(sceneT);
     Object.values(timers).forEach(clearTimeout);
     E.dispose(); removeEventListener("resize", layout);
     box.classList.add("out"); plate.classList.add("out");

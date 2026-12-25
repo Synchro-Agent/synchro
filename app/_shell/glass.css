@@ -214,22 +214,28 @@ html body :is(.modal,.toast){--sy-dy:12px;animation-duration:var(--sy-dur-pop)}
 /* Rê chuột nhạt hơn mục đang chọn rõ ràng (rê .058 / chọn .088, tối .045 / .09): hai trạng thái không lẫn vào nhau.
    Giao diện sáng đậm hơn tối một chút: cùng một độ phủ, sắc xám trên tấm thanh bên gần trắng khó thấy hơn hẳn sắc
    sáng trên nền tối, nên rê chuột ở hai giao diện trông như nhau. */
-:root{--row-hover:rgba(0,0,0,.058);--row-press:rgba(0,0,0,.13);--row-active:rgba(0,0,0,.088)}
-[data-theme="dark"]{--row-hover:rgba(255,255,255,.045);--row-press:rgba(255,255,255,.14);
+:root{--row-hover:rgba(0,0,0,.058);--row-press:rgba(0,0,0,.11);--row-active:rgba(0,0,0,.088)}
+[data-theme="dark"]{--row-hover:rgba(255,255,255,.045);--row-press:rgba(255,255,255,.115);
   --row-active:rgba(255,255,255,.09)}
-/* Rê chuột chỉ là sắc trung tính: đến nhanh (--sy-hover-in), đi chậm (--sy-hover-out) nên sắc như lướt theo sau con
-   trỏ; không màu, không quầng, không dịch chuyển. */
-html body :is(.nav-item,.chat-item,.menu-item,.icon-btn,.chev,.seg button,.chip,.btn:not(.dark):not(.danger)){
+/* Rê chuột chỉ là sắc trung tính: không màu, không quầng, không dịch chuyển. */
+html body :is(.menu-item,.icon-btn,.chev,.seg button,.chip,.btn:not(.dark):not(.danger)){
   transition:background-color var(--sy-hover-out) var(--sy-ease-out),color var(--sy-dur-1),box-shadow var(--sy-dur-1)}
+/* Hàng của thanh bên đổi nền ngay, không mờ dần: hàng cũ còn đang nhạt đi trong khi hàng mới đậm lên thì mắt thấy một
+   vùng tối chạy dọc danh sách. Bấm giữ dùng đúng nền của hàng đang chọn, nên bấm rồi chọn không chớp đậm rồi nhạt. */
+html body :is(.nav-item,.chat-item){transition:color var(--sy-dur-1)}
 html body :is(.nav-item,.chat-item,.menu-item):hover{background:var(--row-hover);transition-duration:var(--sy-hover-in)}
 .menu{--sy-hover-in:60ms}
-html body :is(.nav-item,.chat-item,.menu-item):active{background:var(--row-press)}
-html body :is(.nav-item,.chat-item).active{background:var(--row-active);box-shadow:none}
+html body .menu-item:active{background:var(--row-press)}
+html body :is(.nav-item,.chat-item):active,html body :is(.nav-item,.chat-item).active{
+  background:var(--row-active);box-shadow:none}
+/* Hàng vừa bấm, trong lúc chờ trang mới (ui/motion.ts): nền chọn chuyển sang nó ngay, hàng cũ thôi được chọn. */
+html body .sidebar[data-picking] :is(.nav-item,.chat-item).active:not([data-picked]){background:transparent}
+html body .sidebar[data-picking] [data-picked]{background:var(--row-active)}
 html body :is(.icon-btn,.chev):hover{background:var(--row-hover);transition-duration:var(--sy-hover-in)}
 html body :is(.icon-btn,.chev):active{background:var(--row-press)}
 /* Rê lên hàng đang chọn thì vẫn giữ nền chọn: không nhạt đi thành nền rê. */
-html body .chat-wrap:hover .chat-item:not(.active){background:var(--row-hover);transition-duration:var(--sy-hover-in)}
-html body .chat-wrap:active .chat-item{background:var(--row-press)}
+html body .chat-wrap:hover .chat-item:not(.active){background:var(--row-hover)}
+html body .chat-wrap:active .chat-item:not(.active){background:var(--row-active)}
 html body .seg button:not(.on):active{color:var(--text)}
 html body :is(.menu-item.del):hover{background:#c6422f}
 
@@ -385,7 +391,7 @@ html body .topbar .icon-btn:not(.auth-root *){box-shadow:none}
   :is(.overlay,.side-scrim,.side-scrim-out){-webkit-backdrop-filter:none;backdrop-filter:none}
   :is(.dock .composer,.hero .composer)::before{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}
 }
-/* Máy ít bộ nhớ (html[data-perf=lite], ui/homehooks.ts): lớp mờ toàn màn hình là phần tốn nhất, bỏ đi, chỉ giữ
+/* Máy ít bộ nhớ (html[data-perf=lite], ui/homehooks.ts) hay không theo kịp (html[data-slow], ui/backdrop/): lớp mờ toàn màn hình là phần tốn nhất, bỏ đi, chỉ giữ
    lớp tối. */
-html[data-perf="lite"] :is(.overlay,.side-scrim,.side-scrim-out){-webkit-backdrop-filter:none;backdrop-filter:none}
+html:is([data-perf="lite"],[data-slow]) :is(.overlay,.side-scrim,.side-scrim-out){-webkit-backdrop-filter:none;backdrop-filter:none}
 }
