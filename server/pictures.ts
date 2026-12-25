@@ -97,10 +97,15 @@ const detail = (q: string, topic: string) => {
   return words(q).filter((w) => !t.has(w));
 };
 const cover = (file: string, want: string[]) => {
-  if (!want.length) return 0.4;
+  if (!want.length) return 0;
   const t = new Set(words(file));
   return want.filter((w) => t.has(w)).length / want.length;
 };
+
+/** Điểm của ảnh nằm trong bài viết hay thể loại. Câu tìm chính là chủ đề đó: ảnh trong bài mang tên chủ đề đứng trước kết
+ *  quả tìm kiếm, vì tìm kiếm còn trả về phố, trường học đặt theo tên một người. */
+const within = (file: string, want: string[], q: string) =>
+  (want.length ? 0.3 + 0.7 * cover(file, want) : 0.5 + 0.4 * cover(file, words(q)));
 
 /** Chỉ các giấy phép dùng lại và sửa được: phạm vi công cộng, CC0, CC BY, CC BY-SA (không nhận bản NC, ND). */
 export function freeLicence(name: string): boolean {
@@ -357,7 +362,7 @@ async function gather(qs: State[], c: Ctx) {
   const fromArticle = (s: State, a: Article) => {
     const want = detail(s.q, `${s.article} ${a.en}`);
     for (const f of new Set([a.lead, ...a.files])) {
-      if (f) add(s, f, 0.3 + 0.7 * cover(f, want) + (f === a.lead ? 0.3 : 0));
+      if (f) add(s, f, within(f, want, s.q) + (f === a.lead ? 0.3 : 0));
     }
   };
   const wiki = async () => {
@@ -393,7 +398,7 @@ async function gather(qs: State[], c: Ctx) {
         for (const s of qs) {
           if (s.category !== name) continue;
           const want = detail(s.q, name);
-          for (const f of files) add(s, f, 0.3 + 0.7 * cover(f, want));
+          for (const f of files) add(s, f, within(f, want, s.q));
         }
       } catch (e) { stop(e, c); c.notes.push(`Thể loại Commons "${name}": ${why(e)}.`); }
     }
@@ -407,13 +412,15 @@ async function gather(qs: State[], c: Ctx) {
   await Promise.all([wiki(), cats(), ...qs.map(find)]);
 }
 
-/** Xếp theo điểm; ảnh chỉ khác số hiệu (cùng một bộ chụp lại) lùi dần để danh sách có nhiều cảnh khác nhau. */
-function ranked(hits: Hit[]): Hit[] {
-  const seen = new Map<string, number>();
+/** Xếp theo điểm; ảnh chỉ khác số hiệu (cùng một bộ chụp lại) lùi dần để danh sách có nhiều cảnh khác nhau. Tên ảnh chỉ
+ *  gồm chữ của câu tìm thì không coi là một bộ: đó chính là ảnh của chủ đề. */
+function ranked(hits: Hit[], q: string): Hit[] {
+  const seen = new Map<string, number>(), topic = new Set(words(q));
   const by = (list: Hit[]) => list.sort((a, b) => b.score - a.score);
   return by(by([...hits]).map((h) => {
-    const set = words(h.file).filter((w) => !/\d/.test(w)).slice(0, 4).join(" "), n = seen.get(set) ?? 0;
-    seen.set(set, n + 1);
+    const set = words(same(h.file)).filter((w) => !/\d/.test(w) && !topic.has(w)).slice(0, 4).join(" ");
+    const n = seen.get(set) ?? 0;
+    if (set) seen.set(set, n + 1);
     return { ...h, score: h.score - 0.2 * n };
   }));
 }
@@ -423,7 +430,7 @@ const shape = (m: Meta) => { const r = m.width / m.height; return r >= 1.2 ? "wi
 async function choose(qs: State[], p: PicInput, c: Ctx) {
   const looks: string[] = [];
   const taken = new Set<string>();
-  const rest = qs.map((s) => ranked([...s.hits.values()]));
+  const rest = qs.map((s) => ranked([...s.hits.values()], s.q));
   const need = (s: State) => s.count - s.got.length - s.blind.length - s.pool.length;
   for (let round = 0; round < 2; round++) {
     // Mỗi vòng một lời gọi 50 tệp: truy vấn nào cũng có phần, xếp theo điểm.
