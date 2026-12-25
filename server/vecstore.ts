@@ -283,8 +283,13 @@ export type VecHit = { item: string; cos: number };
 /**
  * Top-k mục gần câu hỏi nhất theo cosine. budgetMs: thời gian tối đa cho bước embed câu hỏi (quá hạn thì trả null, lượt chat dùng BM25).
  * Không có khóa, owner chưa có vector, hết hạn mức: null.
+ * others: việc khác mà lượt vẫn đang phải chờ, hỏi lúc hết hạn. Còn việc đó thì bỏ vector cũng không nhanh hơn, nên chờ
+ * cùng nó.
  */
-export async function vecQuery(scope: string, owner: string, uid: string, query: string, k: number, budgetMs: number): Promise<{ hits: VecHit[]; model: string; ms: number } | null> {
+export async function vecQuery(
+  scope: string, owner: string, uid: string, query: string, k: number, budgetMs: number,
+  others?: () => Promise<unknown> | null,
+): Promise<{ hits: VecHit[]; model: string; ms: number } | null> {
   const tg = embedTarget();
   const q = query.replace(/\s+/g, " ").trim().slice(0, TEXT_MAX);
   if (!tg || !q) return null;
@@ -311,7 +316,11 @@ export async function vecQuery(scope: string, owner: string, uid: string, query:
       // thêm một nhịp, không thì câu trả lời mất ghi chú chỉ vì máy bận.
       const wait = (ms: number) => {
         const due = Date.now() + ms;
-        timer = setTimeout(() => { if (Date.now() - due > 20) wait(LAG_GRACE_MS); else ok(late); }, ms);
+        timer = setTimeout(() => {
+          if (Date.now() - due > 20) { wait(LAG_GRACE_MS); return; }
+          const busy = others?.();
+          if (busy) void busy.then(() => wait(LAG_GRACE_MS)); else ok(late);
+        }, ms);
       };
       wait(Math.max(50, budgetMs));
     })]);

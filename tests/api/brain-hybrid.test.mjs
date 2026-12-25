@@ -158,6 +158,24 @@ ok(tg?.model === "text-embedding-3-small" && tg.provider === "openai", "có khó
     globalThis.fetch = fetch0;
     ok(r.tr.mode === "hybrid", "vòng lặp bị giữ quá hạn mà vector đã về: không bỏ", JSON.stringify(r.tr));
   }
+  // Quá hạn mà lượt vẫn đang chờ việc khác: chờ cùng, không bỏ vector; việc đó xong mà vector chưa về thì thôi.
+  {
+    const fetch0 = globalThis.fetch;
+    globalThis.fetch = async (_u, o) => {
+      const b = JSON.parse(o.body), data = b.input.map((t, index) => ({ index, embedding: fakeEmbed(t, 64) }));
+      await new Promise((r) => setTimeout(r, 700));
+      return Response.json({ data, usage: { prompt_tokens: 3, total_tokens: 3 } });
+    };
+    const other = (ms) => { const p = new Promise((r) => setTimeout(r, ms)); return () => p; };
+    const kept = await recall(u, "automobile cùng chờ", { budgetMs: 300, others: other(2500) });
+    ok(kept.tr.mode === "hybrid" && kept.tr.ms < 2400, "việc khác còn chạy: dùng vector về trễ, không chờ hết việc đó",
+      JSON.stringify(kept.tr));
+    let left = 1;
+    const once = other(300), o = { budgetMs: 300, others: () => (left-- > 0 ? once() : null) };
+    const gone = await recall(u, "automobile thôi chờ", o);
+    ok(gone.tr.mode === "bm25", "việc khác xong mà vector chưa về: trả lời ngay bằng từ khóa", JSON.stringify(gone.tr));
+    globalThis.fetch = fetch0;
+  }
   // Hãng vẫn tính tiền lệnh gọi quá hạn: nó chạy xong ở nền, chi phí vào Mức dùng, vector vào bộ đệm; lượt sau không gửi lại.
   const cost0 = US.featureCost(u.id, "embed", 0), calls0 = EMBED_LOG.calls;
   const again = await recall(u, "#embedslow automobile", { budgetMs: 300 });

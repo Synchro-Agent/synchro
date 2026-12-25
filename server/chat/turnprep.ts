@@ -18,6 +18,11 @@ export function once<T>(scope: object, name: string, key: unknown, f: () => Prom
   s.p.catch(() => { if (all.get(name) === s) all.delete(name); });
   return s.p as Promise<T>;
 }
+/** Các bước khác bước name mà lượt này còn đang chờ; không còn bước nào thì null. */
+export function others(scope: object, name: string): Promise<unknown> | null {
+  const left = [...(turns.get(scope) ?? [])].filter(([n, s]) => n !== name && !s.to).map(([, s]) => s.p);
+  return left.length ? Promise.allSettled(left) : null;
+}
 /** Quên vài bước: công cụ của lần thử trước có thể đã đổi thứ các bước đó đọc. */
 export function redo(scope: object, ...names: string[]) {
   for (const n of names) turns.get(scope)?.delete(n);

@@ -18,11 +18,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const srv = await startMock(0), base = `http://127.0.0.1:${srv.address().port}`;
 // Mạng chậm: hỏi máy Mac của người dùng và embedding của bộ nhớ đều mất 1 giây (đủ dài để máy chạy bài thử đang bận
 // vẫn thấy rõ thứ tự). Ghi lại từng khoảng.
+const wait = { mac: 1000, embed: 1000 };
 const spans = [], fetch0 = globalThis.fetch;
 const slow = async (name, f) => {
   const s = { name, from: Date.now(), to: Infinity };
   spans.push(s);
-  try { await sleep(1000); return await f(); } finally { s.to = Date.now(); }
+  try { await sleep(wait[name]); return await f(); } finally { s.to = Date.now(); }
 };
 const ws = http.createServer((q, a) => {
   const send = () => a.end(JSON.stringify({ devices: [] }));
@@ -126,6 +127,16 @@ try {
   }
   r = await run({ model: "auto", text: ASK });
   ok(r.status === "done" && of("mac").length === 2, "đọc lại đúng một lần", { j: r.j, spans });
+
+  console.log("4. Vector về quá hạn của bộ nhớ nhưng lượt vẫn đang chờ máy Mac: ghi chú không bị bỏ");
+  vendor.reset();
+  process.env.SYNCHRO_RECALL_BUDGET_MS = "600";
+  wait.mac = 5000;
+  r = await run({ model: "auto", text: "Lập kế hoạch chi tiết cho việc automobile purchase trong ba tháng tới" });
+  const [m4] = of("mac"), e4 = of("embed").at(-1);
+  ok(r.status === "done" && e4.to - e4.from > 520 && e4.to < m4.to, "đúng cảnh: vector quá hạn, máy Mac xong sau",
+    spans);
+  ok(/Đang tính mua một chiếc ô tô điện/.test(seen(vendor.seen[0].body)), "ghi chú vẫn tới model", lines);
 } catch (e) { ok(false, "bài thử chạy hết", e.stack); }
 console.log(`\n${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);

@@ -47,7 +47,9 @@ import { clearStall, noteStall, stalledModels, usableModels } from "../ai/anymod
 import { knownGone, MOVED_WHY, movedModel, MOVES, rereadModels, type Moved } from "../ai/modelnow";
 import { adoptNow, pendingKeys, regName, type Refused } from "../modelreg";
 import { learnFromTurn } from "../memory";
-import { afterTurn, BRAIN_RULES, BRAIN_TOOLS, brainRecallHybrid, topRule, warmRecall } from "../brain";
+import {
+  afterTurn, BRAIN_RULES, BRAIN_TOOLS, brainRecallHybrid, type RecallTrace, topRule, warmRecall,
+} from "../brain";
 import { agyOwnTool, deniedError, deniedNudge, EMPTY_ERR, EMPTY_NUDGE, MAX_NUDGE, NUDGE, stalled } from "../stall";
 import { CONT_JOB } from "../ai/helperquota";
 import { TASK_TOOL, taskBrowser, taskOf, taskRules } from "../tasktools";
@@ -75,7 +77,7 @@ import { notePlan } from "./planmerge";
 import { desktopTurn, type DeskTurn } from "../desktop/turn";
 import type { CallOrigin } from "../../shared/desktop/protocol";
 import { skillSet, STUDIO_RULES, warmSkillSet } from "./skillset";
-import { once, prepLine, redo } from "./turnprep";
+import { once, others, prepLine, redo } from "./turnprep";
 import { cliSteer, followupBlock, followupFor, midTurn } from "./clisteer";
 import {
   askedMore, execute, reply, toolLoop, type Exec, connTools, PLAN_TOOL, announceOffline, bridgeCall,
@@ -105,11 +107,18 @@ type Who = { user: UserRow };
 // Bước tìm skill từng chạy trước và đã chờ embedding của cùng câu hỏi chừng này; giờ hai bước chạy cùng lúc nên phần
 // nhớ lại được cộng thêm đúng chừng đó, để ghi chú nào trước đây kịp tới thì nay vẫn kịp.
 const SKILL_EMBED_MS = 120;
-const recallOf = async (body: Record<string, any>, u: UserRow, conv?: string) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const recallOf = async (body: Record<string, any>, u: UserRow, conv: string | undefined, scope: object) => {
   if (!useProfile(body) || body.incognito) return "";
   if (routeTask(routeInput(body, u)) === "chat") return "";
   const t0 = Date.now();
-  const out = await span("brain recall", "retrieval", () => brainRecallHybrid(u, lastUserText(body.messages), conv, { overlapMs: SKILL_EMBED_MS, trace: (tr) => { if (tr.ms > 20 || tr.mode === "hybrid") console.log(`[timing] chat recall=${tr.ms}ms mode=${tr.mode}${tr.vecMs !== undefined ? ` vec=${tr.vecMs}ms` : ""}${tr.reranked ? ` rerank=${tr.reranked}` : ""} hits=${tr.ids.length}`); } })).catch(() => "");
+  const trace = (tr: RecallTrace) => {
+    if (tr.ms <= 20 && tr.mode !== "hybrid") return;
+    const vec = tr.vecMs !== undefined ? ` vec=${tr.vecMs}ms` : "", rank = tr.reranked ? ` rerank=${tr.reranked}` : "";
+    console.log(`[timing] chat recall=${tr.ms}ms mode=${tr.mode}${vec}${rank} hits=${tr.ids.length}`);
+  };
+  const out = await span("brain recall", "retrieval", () => brainRecallHybrid(u, lastUserText(body.messages), conv,
+    { overlapMs: SKILL_EMBED_MS, others: () => others(scope, "recall"), trace })).catch(() => "");
   if (Date.now() - t0 > 20) console.log(`[timing] chat recall total=${Date.now() - t0}ms`);
   return out;
 };
@@ -226,7 +235,7 @@ const skillsStep = (body: Body, user: UserRow, scope: object) => {
     () => span("skills", "retrieval", () => skillSet(user, body, body.messages, studio)));
 };
 const recallStep = (body: Body, user: UserRow, scope: object) =>
-  once(scope, "recall", [lastUserText(body.messages), convOf(body)], () => recallOf(body, user, convOf(body)));
+  once(scope, "recall", [lastUserText(body.messages), convOf(body)], () => recallOf(body, user, convOf(body), scope));
 const deskStep = (body: Body, user: UserRow, scope: object) => once(scope, "desk", [body.desktop], () => {
   const st = capsState(user);
   return deskOf(user, body, convOf(body), chromeHere(user.id, body, !!st.caps.browse, st));
