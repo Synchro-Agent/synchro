@@ -24,7 +24,7 @@ export type Live = { store: "sqlite"; at?: number; s: number; text: string; ctl:
   kept?: { at: number; s: number; n: number };
   // Phần đã xong của lượt luôn hiện trước chữ của bước đang viết (pinLive); việc chạy khi một artifact đóng thẻ.
   // skip: số chữ đầu của bước đang viết đã nằm trọn trong phần ghim.
-  pin?: string; skip?: number; onArt?: (text: string) => void;
+  pin?: string; skip?: number; onArt?: (text: string) => void; onArtOpen?: () => void;
   // Đã nhường cho bản mới (handOver): tiến trình này không ghi gì về lượt nữa.
   moved?: boolean;
   // Lọc dòng ghi chú "Đã áp dụng …" kiểu cũ ngay trên luồng trực tiếp của lượt chat: raw = chữ thô model đã viết ở bước này; applied = đã gặp từ khóa
@@ -79,9 +79,19 @@ export function onArtDone(f: (text: string) => void) {
   const s = scope.getStore(), l = s && live.get(s.id);
   if (l) l.onArt = f;
 }
-const ART_END = "</artifact>";
-/** Thẻ đóng artifact nằm trong mẩu chữ vừa thêm (hay vắt qua mép mẩu trước). */
-function artEnds(l: Live, before: number) {
+/** Gọi f một lần, khi model bắt đầu viết artifact đầu tiên. */
+export function onArtOpen(f: () => void) {
+  const s = scope.getStore(), l = s && live.get(s.id);
+  if (l) l.onArtOpen = f;
+}
+const ART_END = "</artifact>", ART_OPEN = "<artifact ";
+/** Thẻ mở / đóng artifact nằm trong mẩu chữ vừa thêm (hay vắt qua mép mẩu trước). */
+function artTags(l: Live, before: number) {
+  if (l.onArtOpen && l.text.indexOf(ART_OPEN, Math.max(0, before - ART_OPEN.length + 1)) >= 0) {
+    const f = l.onArtOpen;
+    l.onArtOpen = undefined;
+    try { f(); } catch (e) { console.warn("[runs] việc chạy khi artifact mở bị lỗi:", (e as Error).message); }
+  }
   if (!l.onArt) return;
   for (let i = l.text.indexOf(ART_END, Math.max(0, before - ART_END.length + 1)); i >= 0;
     i = l.text.indexOf(ART_END, i + 1)) {
@@ -132,17 +142,17 @@ export function delta(t: string) {
       l.text = d.text;
       if (d.reset) notify(s!.id, { delta: { s: l.s, t: lead(l) + d.t, reset: true } });
       else if (d.t) notify(s!.id, { delta: { s: l.s, t: d.t } });
-      artEnds(l, Math.min(before, l.text.length));
+      artTags(l, Math.min(before, l.text.length));
       return;
     }
     l.text = l.raw;
     notify(s!.id, { delta: { s: l.s, t } });
-    artEnds(l, before);
+    artTags(l, before);
     return;
   }
   l.text += t;
   notify(s!.id, { delta: { s: l.s, t } });
-  artEnds(l, before);
+  artTags(l, before);
 }
 // Claude Code: chữ model viết đi qua luồng đầu ra của CLI, còn lời gọi công cụ đi qua cầu nối MCP (HTTP) — hai đường riêng. Đoạn chữ ngắn
 // ngay trước lời gọi (vd. bản sửa mode="patch" rồi check_artifact) có thể chưa đọc xong khi cầu nối nhận lời gọi: công cụ kiểm tra từng

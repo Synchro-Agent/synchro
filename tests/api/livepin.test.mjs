@@ -1,6 +1,6 @@
-// Phần đã làm xong ở lại trên màn hình suốt lượt (server/runs/live.ts pinLive): bộ slide viết xong rồi model gọi công cụ
-// kiểm tra, trước đây bị xóa khỏi khung chat tới tận cuối lượt. Bài này dựng lại đúng chữ mà trình duyệt ghép được từ
-// các mẩu, và chữ người mở lại trang nhận được.
+// Phần đã làm xong ở lại trên màn hình suốt lượt (server/runs/live.ts pinLive): bộ slide viết xong rồi model gọi công
+// cụ kiểm tra, trước đây bị xóa khỏi khung chat tới tận cuối lượt. Bài này dựng lại đúng chữ mà trình duyệt ghép được
+// từ các mẩu, và chữ người mở lại trang nhận được.
 import { loadTs } from "../lib/ts.mjs";
 
 let pass = 0, fail = 0;
@@ -86,6 +86,18 @@ console.log("5. Báo khi artifact vừa đóng thẻ");
   const bad = turn();
   bad.run(() => { L.onArtDone(() => { throw new Error("thử"); }); L.delta(DECK); });
   ok(bad.snap() === DECK, "việc chạy theo bị lỗi không làm hỏng chữ đang viết");
+}
+console.log("6. Báo khi model bắt đầu viết artifact");
+{
+  const t = turn();
+  let opened = 0, at = "";
+  t.run(() => {
+    L.onArtOpen(() => { opened++; at = L.liveNow(); });
+    for (const x of ["Để tôi dựng <b>bộ slide</b>. ", "<arti", "fact ident"]) L.delta(x);
+  });
+  ok(opened === 1 && at.endsWith("<artifact ident"), "thẻ mở bị cắt giữa hai mẩu: vẫn báo, ngay lúc đó", { opened, at });
+  t.run(() => { L.delta(`ifier="d">1</artifact>`); L.deltaStep(); L.delta(DECK); });
+  ok(opened === 1, "artifact sau trong cùng lượt không báo lại", opened);
 }
 console.log(`${pass}/${pass + fail} đạt`);
 process.exit(fail ? 1 : 0);
