@@ -475,7 +475,8 @@ export class ClaudeCodeEngine implements Engine {
     const tmpFiles = [sysFile, mcpFile].filter(Boolean);
     if (tmpFiles.length) void p?.done.finally(() => { for (const f of tmpFiles) void rmEngineFile(req, f).catch(() => {}); });
     if (!p) { for (const f of tmpFiles) await rmEngineFile(req, f).catch(() => {}); yield notInstalled("claude"); return; }
-    const r = yield* this.events(objects(p), p.kill);
+    const r = yield* this.events(req.early ? untilResult(p) : objects(p), p.kill);
+    if (req.early && r.done && !r.failed && r.session) { leave("claude", req, p, r.session); return; }
     const e = await p.done;
     if (!r.done) yield exitError("claude", p, e);
   }
@@ -738,7 +739,7 @@ export async function agyPeek(req: Pick<TurnRequest, "env" | "workdir">, log: st
 }
 async function agyRun(args: string[], req: TurnRequest) {
   // Lệnh ngắn (thêm / gỡ cầu nối): treo thì không được giữ khóa của tài khoản lâu hơn chừng này.
-  const p = await start("agy", args, { ...req, signal: undefined }, "", 60_000);
+  const p = await start("agy", args, { ...req, signal: undefined, ready: undefined, sessionId: undefined }, "", 60_000);
   if (!p) return false;
   for await (const _ of p.lines) { /* bỏ qua */ }
   return (await p.done).code === 0;
@@ -796,25 +797,6 @@ export async function* agyQuiet(req: TurnRequest): AsyncGenerator<Event, (() => 
 const grokImgLocks = new Map<string, Slot>();
 export const grokImageLock = (req: TurnRequest) => turnLock(grokImgLocks, String(req.env?.HOME ?? ""), req, "Grok");
 
-// Antigravity không có định dạng trả chữ dần (--output-format json in một object khi xong). Câu dài hiện từng phần thật nhanh (tối đa 2 giây) để đọc giống các model khác và Dừng còn ý nghĩa.
-// Làm sạch đường dẫn máy chủ trước khi cắt: đường dẫn bị cắt ngang hai đoạn thì làm sạch từng đoạn không bắt được. false: người dùng bấm Dừng giữa chừng.
-export const REVEAL = { min: 240, tick: 30, maxMs: 2000, perSec: 1500 };
-async function* revealText(raw: string, signal?: AbortSignal): AsyncGenerator<Event, boolean, unknown> {
-  const text = scrubServerPaths(raw);
-  if (text.length <= REVEAL.min) { yield { kind: "text", text }; return true; }
-  const steps = Math.max(2, Math.ceil(Math.min(REVEAL.maxMs, (text.length / REVEAL.perSec) * 1000) / REVEAL.tick));
-  const size = Math.ceil(text.length / steps);
-  for (let i = 0; i < text.length;) {
-    if (signal?.aborted) return false;
-    let j = Math.min(text.length, i + size);
-    // Không cắt giữa một ký tự ngoài BMP (emoji).
-    if (j < text.length && /[\uD800-\uDBFF]/.test(text[j - 1])) j++;
-    yield { kind: "text", text: text.slice(i, j) };
-    i = j;
-    if (i < text.length) await new Promise((ok) => setTimeout(ok, REVEAL.tick));
-  }
-  return true;
-}
 /** HOME riêng của lượt (turnhome.ts); null: tắt hoặc dựng lỗi (đã ghi nhật ký), lượt chạy theo cách cũ. */
 async function turnHome(cli: "agy" | "grok", req: TurnRequest, own: Parameters<typeof openTurnHome>[2]): Promise<TurnHome | null> {
   if (!turnHomeOn() || !req.env?.HOME) return null;
@@ -842,8 +824,9 @@ export class AntigravityEngine implements Engine {
       [`.gemini/config/${AGY_CONV_FILE}`]: { mode: "write", text: "" },
     });
     if (th) {
-      try { yield { kind: "status" }; yield* this.turn({ ...req, env: th.env }); }
-      finally { void th.close(); }
+      const gone: Promise<unknown>[] = [];
+      try { yield { kind: "status" }; yield* this.turn({ ...req, env: th.env }, gone); }
+      finally { void th.close(Promise.all(gone)); }
       return;
     }
     yield* this.shared(req);
@@ -872,7 +855,8 @@ export class AntigravityEngine implements Engine {
       free();
     }
   }
-  private async *turn(req: TurnRequest): AsyncIterable<Event> {
+  /** gone: các tiến trình của lượt; HOME của lượt chỉ được dọn khi chúng đã đi hết. */
+  private async *turn(req: TurnRequest, gone: Promise<unknown>[] = []): AsyncIterable<Event> {
     // Print mode của agy chỉ nhận chữ: tệp gửi kèm đã lưu trong thư mục làm việc, model mở bằng công cụ xem tệp (đọc được ảnh, PDF).
     const files = fileList(req.attachments ?? [], "Hãy mở từng tệp bằng công cụ xem tệp để thấy đúng nội dung (ảnh, PDF) trước khi trả lời; không đoán nội dung tệp.");
     // Print mode của agy chỉ nhận prompt qua tham số -p: quá 128 KB thì lược phần đầu lịch sử (giữ hướng dẫn hệ thống và tin mới nhất).
@@ -894,6 +878,7 @@ export class AntigravityEngine implements Engine {
     args.push("-p", prompt);
     const p = await start("agy", args, req, "");
     if (!p) { yield notInstalled("agy"); return; }
+    gone.push(p.done);
     // Print mode không có sự kiện giữa chừng: nói trước để người dùng không tưởng là treo.
     yield { kind: "status", text: "Antigravity đang viết, chữ sẽ hiện một lần khi xong (thường 5 đến 10 giây)" };
     // Mã phiên chỉ báo giữa lượt khi hook ghi (một bước MCP của lượt này đã bắt đầu): mã của lượt nối tiếp có từ đầu
@@ -947,7 +932,8 @@ export class AntigravityEngine implements Engine {
       yield { kind: "final", text: "", via: "agy", denied: cut };
       return;
     }
-    const e = await p.done;
+    // Kết quả đã in đủ: không đợi thêm phần dọn tiến trình con (done) mới đưa câu trả lời ra.
+    const e = await p.exited;
     let o: Json | null = null;
     const t = out.trim();
     try { o = JSON.parse(t.slice(t.indexOf("{"))) as Json; } catch {}
@@ -972,17 +958,24 @@ export class AntigravityEngine implements Engine {
       const m = [o.error, stripAnsi(p.stderr()).trim()].filter(Boolean).join("\n") || "Antigravity báo lỗi.";
       if (log) await agyDenied(req, log).catch(() => []);
       // Model không nhận mức effort (agy kiểm tra trước khi chạy, chưa tốn lượt nào): chạy lại ngay, để model dùng mức mặc định.
-      if (req.effort && /--effort is not supported/i.test(m)) { yield* this.turn({ ...req, effort: undefined }); return; }
+      if (req.effort && /--effort is not supported/i.test(m)) { yield* this.turn({ ...req, effort: undefined }, gone); return; }
       yield err(m, classify(m));
       return;
     }
+    // agy trả cả câu một lần: đưa ra ngay. Trước đây chữ được chia nhỏ hiện dần tới 2 giây, sau khi đã đợi đọc xong nhật
+    // ký. Làm sạch đường dẫn máy chủ trên cả câu.
     const text = typeof o.response === "string" ? o.response : "";
+    if (req.signal?.aborted) {
+      if (log) await rmEngineFile(req, log).catch((x) => console.warn("[agy] xóa nhật ký lượt:", short(x)));
+      yield err("Đã dừng.", "aborted");
+      return;
+    }
+    if (text) yield { kind: "text", text: scrubServerPaths(text) };
     // agy tự chặn công cụ (của nó hoặc của Synchro): lượt dừng sớm. Trả kèm danh sách để bên gọi nhắc model làm tiếp bằng công cụ được
     // phép (chat, Synchro Code); bên gọi hết lượt nhắc mới báo lỗi rõ ràng.
     const denied = log ? await agyDenied(req, log)
       .catch((x) => { console.warn("[agy] đọc nhật ký lượt:", (x as Error).message); return [] as string[]; }) : [];
     if (denied.length) agyDenyNote(denied, Date.now() - T0, p.stderr());
-    if (text && !(yield* revealText(text, req.signal))) { yield err("Đã dừng.", "aborted"); return; }
     yield { kind: "final", text, via: "agy", ...(denied.length ? { denied } : {}) };
   }
 }
@@ -997,8 +990,28 @@ export class AntigravityEngine implements Engine {
 // - Ảnh / PDF gửi kèm: đã lưu trong thư mục làm việc, prompt tham chiếu bằng @<đường dẫn> (cách đính kèm tệp của Grok CLI).
 const grokLocks = new Map<string, Slot>();
 export const GROK_DENY = ["Bash", "Read", "Edit", "Write", "Grep", "Glob", "WebFetch"];
+// `grok mcp add` là cả một lần khởi động CLI, chỉ để ghi thêm một bảng ngắn vào config.toml. Lần đầu của mỗi bản Grok
+// vẫn chạy lệnh đó; bảng nó ghi được giữ làm mẫu, các lượt sau ghi thẳng mẫu (thay địa chỉ) lúc dựng HOME của lượt. Mẫu
+// dùng chung cho mọi tài khoản nên chỉ nhận bảng gồm toàn khóa đơn giản và đúng một địa chỉ, không có gì khác của ai.
+const grokTables = new Map<string, string>(), grokOdd = new Set<string>();
+const GROK_URL = "@@url@@";
+const GROK_LINE = /^(\[mcp_servers\.synchro(\.[\w-]+)?\]|[\w-]+ *= *("[\w-]*"|"@@url@@"|true|false|\d+))$/;
+function grokBuild(): string {
+  const bin = find("grok");
+  if (!bin) return "";
+  try { const f = fs.realpathSync(bin), s = fs.statSync(f); return `${f}|${s.mtimeMs}|${s.size}`; }
+  catch (e) { console.warn("[grok] không đọc được tệp chạy:", (e as Error).message); return ""; }
+}
+async function learnGrok(th: TurnHome, build: string, url: string) {
+  const parts = (await th.learn()).split(url), table = parts.join(GROK_URL);
+  if (parts.length === 2 && table.split("\n").every((l) => GROK_LINE.test(l))) grokTables.set(build, table);
+  else if (!grokOdd.has(build)) {
+    grokOdd.add(build);
+    console.warn("[grok] bảng cầu nối có dạng lạ, vẫn dùng lệnh mcp add");
+  }
+}
 async function grokRun(args: string[], req: TurnRequest) {
-  const p = await start("grok", args, { ...req, signal: undefined }, "", 60_000);
+  const p = await start("grok", args, { ...req, signal: undefined, ready: undefined, sessionId: undefined }, "", 60_000);
   if (!p) return false;
   for await (const _ of p.lines) { /* bỏ qua */ }
   return (await p.done).code === 0;
@@ -1014,17 +1027,23 @@ export class GrokEngine implements Engine {
   async *runTurn(req: TurnRequest): AsyncIterable<Event> {
     if (!req.mcp) { yield* this.turn(req); return; }
     // HOME riêng của lượt: config.toml của tài khoản (bỏ cầu nối cũ) rồi `grok mcp add` ghi cầu nối của lượt vào đó, đúng định dạng của Grok.
-    const th = await turnHome("grok", req, { ".grok/config.toml": { mode: "toml-drop", name: "synchro" } });
+    const url = req.mcp.url, build = grokBuild(), table = grokTables.get(build);
+    const add = table?.replace(GROK_URL, () => url);
+    const th = await turnHome("grok", req, { ".grok/config.toml": { mode: "toml-drop", name: "synchro", add } });
     if (th) {
       let ran = false;
+      const gone: Promise<unknown>[] = [];
       try {
         const treq = { ...req, env: th.env };
-        if (await grokRun(["mcp", "add", "--transport", "http", "synchro", req.mcp.url], treq).catch(() => false)) {
+        if (add || await grokRun(["mcp", "add", "--transport", "http", "synchro", url], treq).catch(() => false)) {
           ran = true;
+          if (!add && build) {
+            void learnGrok(th, build, url).catch((e) => console.warn("[grok] đọc bảng cầu nối:", short(e)));
+          }
           yield { kind: "status" };
-          yield* this.turn(treq);
+          yield* this.turn(treq, false, gone);
         } else console.warn("[turnhome] grok: lắp cầu nối vào HOME riêng không được, thử cách cũ");
-      } finally { void th.close(); }
+      } finally { void th.close(Promise.all(gone)); }
       if (ran) return;
     }
     yield* this.shared(req);
@@ -1048,7 +1067,7 @@ export class GrokEngine implements Engine {
       free();
     }
   }
-  private async *turn(req: TurnRequest, retried = false): AsyncIterable<Event> {
+  private async *turn(req: TurnRequest, retried = false, gone: Promise<unknown>[] = []): AsyncIterable<Event> {
     const cwd = req.workdir ?? path.join(engineHome(), "work");
     await makeDir(cwd);
     const atts = (req.attachments ?? []).filter((a) => a.path);
@@ -1073,8 +1092,9 @@ export class GrokEngine implements Engine {
     if (req.sessionId) args.push("--resume", req.sessionId);
     const p = await start("grok", args, req, "");
     if (!p) { await rmEngineFile(req, file).catch(() => {}); yield notInstalled("grok"); return; }
+    gone.push(p.done);
     // Có dùng công cụ: phần chữ trước công cụ là lời dẫn (đã hiện trong nhật ký làm việc), câu trả lời là đoạn sau công cụ cuối cùng.
-    let all = "", seg = "", tools = false, done = false, lastErr = "";
+    let all = "", seg = "", tools = false, done = false, lastErr = "", session = "";
     const webCalls = new Set<string>();
     for await (const o of objects(p)) {
       // Grok không có sự kiện khởi động: mọi sự kiện (đang nghĩ, gọi công cụ…) đều là model đang làm việc. Trước đây chỉ chữ mới tính,
@@ -1096,12 +1116,18 @@ export class GrokEngine implements Engine {
         if (classify(lastErr) === "auth") { p.kill(); done = true; yield err(lastErr, "auth"); break; }
       } else if (o.type === "end") {
         done = true;
-        if (typeof o.sessionId === "string" && o.sessionId) { if (req.env?.HOME) sessionSeen(turnHomeBase(req.env.HOME), o.sessionId); yield { kind: "session", id: o.sessionId }; }
+        if (typeof o.sessionId === "string" && o.sessionId) { if (req.env?.HOME) sessionSeen(turnHomeBase(req.env.HOME), o.sessionId); yield { kind: "session", id: o.sessionId }; session = o.sessionId; }
         const u = (o.usage ?? {}) as Json;
         yield { kind: "usage", usage: { input: num(u.input_tokens) ?? num(u.prompt_tokens) ?? 0, output: (num(u.output_tokens) ?? num(u.completion_tokens) ?? 0) + (num(u.reasoning_tokens) ?? 0), cacheRead: num(u.cache_read_input_tokens) ?? num(u.cached_tokens), cacheWrite: num(u.cache_creation_input_tokens), costUsd: num(o.total_cost_usd) } };
         // Lỗi là điều cuối cùng CLI nói, kể cả khi đã có chữ: câu trả lời bị cắt ngang, không được hiện như đã xong và không được tính là lượt tốt (Tự động còn chuyển model được).
         if (lastErr) { yield err(lastErr, classify(lastErr)); break; }
         yield { kind: "final", text: tools && seg.trim() ? seg : all, via: "grok" };
+        if (req.early && session) {
+          leave("grok", req, p, session);
+          void p.done.then(() => rmEngineFile(req, file))
+            .catch((e) => console.warn("[grok] xóa tệp tin nhắn:", short(e)));
+          return;
+        }
       }
     }
     const e = await p.done;
@@ -1109,7 +1135,7 @@ export class GrokEngine implements Engine {
     if (done) return;
     const msg = [lastErr, stripAnsi(p.stderr()).trim().split("\n").slice(-6).join("\n")].filter(Boolean).join("\n");
     // Model không nhận mức effort này (CLI kiểm tra trước khi chạy, chưa tốn lượt nào): chạy lại để model dùng mức mặc định.
-    if (!retried && !all && req.effort && /effort/i.test(msg) && !e.aborted && !e.timedOut) { yield* this.turn({ ...req, effort: undefined }, true); return; }
+    if (!retried && !all && req.effort && /effort/i.test(msg) && !e.aborted && !e.timedOut) { yield* this.turn({ ...req, effort: undefined }, true, gone); return; }
     yield exitError("grok", p, e, lastErr);
   }
 }
