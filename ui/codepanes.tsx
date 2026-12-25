@@ -662,8 +662,10 @@ export function FilesPane({ sid, visible, say, files }: { sid: number; visible: 
       {!tree ? (
         // Khung xem một tệp mang lớp, địa chỉ và cỡ tệp như khung xem tệp của chủ nhà gốc: Omni của Prism đặt thanh
         // đổi "Xem trước / Mã nguồn" và trang xem của nó lên đúng khung này. Bản so sánh không phải một tệp.
-        // Khóa riêng: về cây tệp thì phần tử này phải rời trang, không thì Omni coi tệp còn mở, trang xem che cây tệp.
-        <div key="file-view" className="fp-main relative h-full w-full" data-omni-file-size={files.cur?.size}
+        // Khóa riêng: về cây tệp hay sang bản so sánh thì phần tử này phải rời trang, không thì Omni coi tệp còn mở,
+        // trang xem và thanh của nó che cây tệp, che bản so sánh.
+        <div key={files.cur?.diff === undefined ? "file-view" : "diff-view"} className="fp-main relative h-full w-full"
+          data-omni-file-size={files.cur?.size}
           data-active-file-uri={files.cur && files.cur.diff === undefined ? fileUri(sid, files.cur.path) : undefined}>
           <FileDocView files={files} /></div>
       ) : (
