@@ -1220,8 +1220,9 @@ export async function brainRecallHybrid(
   const ambiguous = ranked.length > 4 && (words(query).length <= 2 || (ranked[1].score >= ranked[0].score * 0.97));
   if (ambiguous) {
     const top = ranked.slice(0, 20);
-    // Bước embed đã chờ cùng việc khác quá hạn của nó: bước xếp lại vẫn còn đủ một phần ba như thường.
-    const left = Math.max(Math.round(budget / 3), budget + (o.overlapMs ?? 0) - (Date.now() - t0));
+    // Bước embed đã chờ cùng việc khác quá hạn của nó: bước xếp lại vẫn còn đủ một phần ba như thường. Phần cộng thêm
+    // chỉ dành cho embed: cho cả bước này thì model xếp lại vốn quá chậm lại được gọi, mỗi lượt đợi thêm nửa giây.
+    const left = Math.max(Math.round(budget / 3), budget - (Date.now() - t0));
     const re = await llmRerank(user, query, top, left);
     if (re) { ranked = re; how = "llm"; }
   }

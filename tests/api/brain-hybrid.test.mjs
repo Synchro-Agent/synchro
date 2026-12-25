@@ -295,6 +295,14 @@ ok(tg?.model === "text-embedding-3-small" && tg.provider === "openai", "có khó
   const ms2 = Date.now() - t1;
   process.env.SYNCHRO_LLM_RERANK = "0";
   ok(fast.tr.ids.length === 4 && ms2 < 150, `model xếp lại chậm hơn ngân sách: bỏ qua, không chờ (${ms2} ms)`, JSON.stringify(fast.tr));
+  // Thời gian cộng thêm cho bước embed (chạy cùng lúc với bước khác) không nới ngân sách của bước xếp lại.
+  for (const lat of globalThis.__rerankLat.values()) Object.assign(lat, { ms: 400, probeAt: Date.now() });
+  process.env.SYNCHRO_LLM_RERANK = "1";
+  const t2 = Date.now();
+  await recall(ux, "ô tô", { budgetMs: 320, overlapMs: 120 });
+  const ms3 = Date.now() - t2;
+  process.env.SYNCHRO_LLM_RERANK = "0";
+  ok(ms3 < 150, `cộng thêm thời gian cho embed: model xếp lại quá chậm vẫn bị bỏ qua (${ms3} ms)`);
 }
 
 // ---- 5. Bộ nhớ: vector nạp theo người khi cần, trần dung lượng, bỏ khi rảnh, báo cho memstat.
