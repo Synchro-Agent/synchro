@@ -3,7 +3,7 @@
 // đoạn chat khác. Đoạn chat ẩn danh chỉ giữ trong bộ nhớ của trang, không ghi xuống trình duyệt.
 import { draftNames, keepDraft, readDraft } from "./formdraft";
 import { useChatStore } from "./chatstore.client";
-import { getStatus, keptFile, onFiles, setHeldCards } from "./filestate";
+import { keptFile, onFiles, setHeldCards, toKeep, type KeptFile } from "./filestate";
 import type { Msg } from "./store";
 import { userScope } from "./userscope";
 
@@ -28,8 +28,7 @@ export function keepText(key: string, d: ChatDraft, inc = false) {
 
 function writeFiles(key: string, c: Held) {
   if (c.uid !== userScope()) return;
-  const v = c.inc || !c.names.length ? null
-    : c.names.map((n) => { const st = getStatus(n); return [n, st?.id ?? "", st?.error ?? ""]; });
+  const v = c.inc || !c.names.length ? null : c.names.map(toKeep);
   const now = JSON.stringify(v);
   if (now === c.was) return;
   c.was = now;
@@ -54,9 +53,9 @@ export const heldElsewhere = (name: string, key: string) =>
 export function keptFiles() {
   const by: Record<string, string[]> = {}, lost: string[] = [];
   for (const name of draftNames(FILES)) {
-    const all = readDraft<[string, string, string?][]>(name) ?? [], ok = all.filter(([, id, err]) => id || err);
+    const all = readDraft<KeptFile[]>(name) ?? [], ok = all.filter(([, id, err]) => id || err);
     lost.push(...all.filter(([, id, err]) => !id && !err).map(([n]) => n));
-    for (const [n, id, err] of ok) keptFile(n, id, err);
+    ok.forEach(keptFile);
     by[name.slice(FILES.length)] = ok.map(([n]) => n);
   }
   return { by, lost };
