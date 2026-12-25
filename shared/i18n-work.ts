@@ -30,26 +30,16 @@ export const WORK_VI2EN: Record<string, string> = {
   "Việc này đang chạy rồi": "This automation is already running",
   "Việc này chưa có kết quả nào ở đây": "No results from this automation here yet",
   "Xem mọi việc": "Show all",
-  // Dòng ở trang Hoạt động của Bộ não (câu cố định)
-  "Viết lại chân dung trong [[Về bạn]]": "Rewrote the portrait in [[Về bạn|About you]]",
-  "Tự cập nhật Hướng dẫn cho Synchro từ [[Về bạn]]":
-    "Updated Instructions for Synchro from [[Về bạn|About you]]",
-  "Tổng hợp lại [[Bộ não]]": "Rebuilt [[Bộ não|Brain]]",
-  "Bộ não vừa được tạo và nhận [[Quy tắc hàng đầu]] của người dùng":
-    "The Brain was created with your [[Quy tắc hàng đầu|Top rule]]",
+  // Bộ nhớ
+  "Mục bộ nhớ quá ngắn. Hãy viết rõ hơn, hoặc xóa mục này.": "This memory is too short. Add more detail, or delete it.",
+  "Đã có một mục bộ nhớ giống vậy.": "There's already a memory like this.",
+  "Mục này không còn trong bộ nhớ.": "This memory is no longer stored.",
+  "Đã xóa mục này": "Memory deleted", "Sửa mục bộ nhớ": "Edit memory", "Xóa mục bộ nhớ": "Delete memory",
+  // Dự án
+  "Đã thêm {n}/{all} tệp. Phần còn lại không vừa dung lượng dự án.":
+    "Added {n} of {all} files. The rest didn't fit in this project.",
   // Thẻ Synchro tự gắn cho ghi chú
   "bo-nao ‹thẻ bộ não›": "brain", "ve-ban ‹thẻ bộ não›": "about-you", "quy-tac ‹thẻ bộ não›": "rule",
   "chu-de ‹thẻ bộ não›": "topic", "ten-rieng ‹thẻ bộ não›": "entity", "ban-do ‹thẻ bộ não›": "map",
   "nhat-ky ‹thẻ bộ não›": "daily", "ghi-chu ‹thẻ bộ não›": "note",
 };
-export const WORK_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
-  [/^Học từ (\[\[[^\]]+\]\])(?:: cập nhật (\[\[.+\]\]))?$/,
-    (m) => `Learned from ${m[1]}${m[2] ? `: updated ${m[2]}` : ""}`],
-  [/^Biên soạn lại (\[\[.+\]\])$/, (m) => `Rewrote ${m[1]}`],
-  [/^Gộp “([\s\S]+)” vào (\[\[[^\]]+\]\]) \(cùng một thứ; tên cũ thành tên khác\)$/,
-    (m) => `Merged “${m[1]}” into ${m[2]} (same thing; the old name is now an alias)`],
-  [/^Tự nối (\d+) chỗ nhắc tên thành liên kết$/,
-    (m) => `Turned ${m[1]} mention${m[1] === "1" ? "" : "s"} into ${m[1] === "1" ? "a link" : "links"}`],
-  [/^Xếp chủ đề vào (\d+) bản đồ: (\[\[.+\]\])$/,
-    (m) => `Sorted topics into ${m[1]} map${m[1] === "1" ? "" : "s"}: ${m[2]}`],
-];

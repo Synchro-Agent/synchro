@@ -19,7 +19,9 @@ import * as I from "./icons";
 import { ColorField } from "./colorpick";
 import { type Chat, useApp, usePref } from "./store";
 import { keepDraft, readDraft } from "./formdraft";
-import { locale, tf, tr, trc } from "./i18n";
+import { getLang, locale, tf, tr, trc } from "./i18n";
+import { brainFrameEn } from "../shared/brainframe";
+import { modelName } from "./models";
 import { maxW } from "./breakpoints";
 import { useDesk } from "./desktop/bridge";
 import { setNavStep } from "./navstep";
@@ -42,7 +44,20 @@ type NoteData = {
 };
 
 // Chữ trên đồ thị vẽ bằng canvas, bộ dịch giao diện không chạm tới: tên các ghi chú khung dịch ở đây. Tiêu đề người dùng và Synchro đặt theo nội dung giữ nguyên.
-const noteLabel = (t: string) => (ENTRY.includes(t) ? entryName(t) : /^Nhật ký \d/.test(t) ? tr(t) : /^Bản đồ · /.test(t) ? tf("Bản đồ · {name}", { name: t.replace(/^Bản đồ · /, "") }) : t);
+const noteLabel = (t: string) => (ENTRY.includes(t) ? entryName(t) : /^Nhật ký \d/.test(t) ? tr(t) : /^Bản đồ · /.test(t) ? tf("Bản đồ · {name}", { name: t.replace(/^Bản đồ · /, "") })
+  : t.startsWith("#") ? `#${tagName(t.slice(1))}` : t);
+/** Dòng khung máy chủ viết sẵn bằng tiếng Việt (đề mục, nhãn, câu dẫn, dòng hoạt động): giao diện tiếng Anh dịch lúc
+ *  hiện, phần nội dung học được giữ nguyên. */
+const frame = (line: string) => (getLang() === "en" ? brainFrameEn(line, tr) : line);
+const OWN_PART = "## Ghi chú của bạn";
+/** Thẻ Synchro tự gắn; thẻ người dùng đặt thì giữ nguyên chữ. */
+const TAG_NAME: Record<string, () => string> = {
+  "bo-nao": () => trc("bo-nao", "thẻ bộ não"), "ve-ban": () => trc("ve-ban", "thẻ bộ não"),
+  "quy-tac": () => trc("quy-tac", "thẻ bộ não"), "chu-de": () => trc("chu-de", "thẻ bộ não"),
+  "ten-rieng": () => trc("ten-rieng", "thẻ bộ não"), "ban-do": () => trc("ban-do", "thẻ bộ não"),
+  "nhat-ky": () => trc("nhat-ky", "thẻ bộ não"), "ghi-chu": () => trc("ghi-chu", "thẻ bộ não"),
+};
+const tagName = (t: string) => TAG_NAME[t]?.() ?? t;
 // Loại của một ghi chú (số ít: "Topic", "Your note"), khác tên nhóm số nhiều ở danh sách bên trái ("Topics", "Your notes"):
 // mỗi loại một khóa ngữ cảnh "loại ghi chú" (trc), dịch lúc vẽ.
 const kindName = (k: Kind): string => {
@@ -509,8 +524,8 @@ function Peek({ onOpen }: { onOpen: (t: string) => void }) {
   return (
     <div className="bn-peek" style={{ left, ...(below ? { top: p.rect.bottom + 6 } : { bottom: window.innerHeight - p.rect.top + 6 }) }}
       onMouseEnter={() => peekTimer && clearTimeout(peekTimer)} onMouseLeave={() => peek(null)}>
-      <button className="bn-peek-h" onClick={() => { onOpen(p.title); setP(null); }} data-notr>{p.d?.note.title ?? p.title}<I.ChevronR size={12} /></button>
-      {p.d ? <NoteMd text={p.d.note.body.slice(0, 1400)} exists={new Set()} onOpen={(t) => { onOpen(t); setP(null); }}
+      <button className="bn-peek-h" onClick={() => { onOpen(p.title); setP(null); }} data-notr>{noteLabel(p.d?.note.title ?? p.title)}<I.ChevronR size={12} /></button>
+      {p.d ? <NoteMd text={p.d.note.body.slice(0, 1400)} auto={p.d.note.generated} exists={new Set()} onOpen={(t) => { onOpen(t); setP(null); }}
         depth={2} /> : peekCache.has(fold(p.title)) ? <p className="d">{tr("Chưa có ghi chú này.")}</p> : <Spinner
         className="art-spin sm" />}
     </div>
@@ -527,7 +542,7 @@ function Inline({ t, exists, onOpen }: { t: string; exists: Set<string>; onOpen:
         const m = /^\[\[([^\]|#]*)(#[^\]|]*)?(?:\|([^\]]*))?\]\]$/.exec(p);
         if (m) {
           const title = m[1].trim(), sub = m[2]?.slice(1), ok = !title || !exists.size || exists.has(fold(title));
-          const shown = m[3]?.trim() || (title ? `${title}${sub ? ` › ${sub.replace(/^\^/, "")}` : ""}` : sub?.replace(/^\^/, "") ?? "");
+          const shown = m[3]?.trim() || (title ? `${noteLabel(title)}${sub ? ` › ${sub.replace(/^\^/, "")}` : ""}` : sub?.replace(/^\^/, "") ?? "");
           // Thẻ <a> (không phải nút) để tên dài xuống dòng giữa chừng như chữ thường.
           return <a key={i} href={`#${encodeURIComponent(title)}`} className={`bn-link ${ok ? "" : "ghost"}`} data-notr onClick={(e) => { e.preventDefault(); onOpen(title, sub); }}
             onMouseEnter={(e) => title && peek(title, e.currentTarget)} onMouseLeave={() => peek(null)} onFocus={(e) => title && peek(title, e.currentTarget)} onBlur={() => peek(null)}>{shown}</a>;
@@ -553,38 +568,49 @@ function section(body: string, sub?: string) {
 function Embed({ target, exists, onOpen, depth }: { target: string; exists: Set<string>; onOpen: Open; depth: number }) {
   const [title, ...rest] = target.split("#"), sub = rest.join("#") || undefined;
   const [body, setBody] = useState<string | null>(null);
-  useEffect(() => { void loadNote(title.trim(), true).then((j) => setBody(j ? section(j.note.body, sub).trim() : "")); }, [title, sub]);
+  const [auto, setAuto] = useState(false);
+  useEffect(() => { void loadNote(title.trim(), true).then((j) => {
+    setAuto(!!j?.note.generated); setBody(j ? section(j.note.body, sub).trim() : "");
+  }); }, [title, sub]);
   return (
     <div className="bn-embed">
-      <button className="bn-embed-h" onClick={() => onOpen(title.trim(), sub)} data-notr>{target}<I.ChevronR size={12} /></button>
+      <button className="bn-embed-h" onClick={() => onOpen(title.trim(), sub)} data-notr>{noteLabel(title.trim())}{sub ? ` › ${sub}` : ""}<I.ChevronR size={12} /></button>
       {body === null ? <Spinner className="art-spin sm" /> : body
-        ? <NoteMd text={body} exists={exists} onOpen={onOpen} depth={depth + 1} />
+        ? <NoteMd text={body} auto={auto} exists={exists} onOpen={onOpen} depth={depth + 1} />
         : <p className="d">{tr("Chưa có ghi chú này.")}</p>}
     </div>
   );
 }
-function NoteMd({ text, exists, onOpen, depth = 0, onTask }: { text: string; exists: Set<string>; onOpen: Open; depth?: number; onTask?: (task: string, done: boolean) => void }) {
+/** auto: trang Synchro tự viết, phần khung theo ngôn ngữ giao diện tới mục "Ghi chú của bạn" (chữ của người dùng). */
+function NoteMd({ text, auto, exists, onOpen, depth = 0, onTask }: {
+  text: string; auto?: boolean; exists: Set<string>; onOpen: Open; depth?: number;
+  onTask?: (task: string, done: boolean) => void;
+}) {
   const lines = text.split("\n");
   const out: React.ReactNode[] = [];
-  let list: { box: "" | " " | "x"; t: string; id?: string }[] = [];
+  // o: chữ gốc của dòng, để đánh dấu đúng việc trong ghi chú (t có thể đã dịch phần khung).
+  let list: { box: "" | " " | "x"; t: string; o: string; id?: string }[] = [];
   const blockId = (s: string) => { const m = /\s\^([\w-]+)\s*$/.exec(s); return m ? { t: s.slice(0, m.index), id: m[1] } : { t: s }; };
   const flush = () => {
     if (!list.length) return;
     out.push(<ul key={`u${out.length}`} className="bn-ul">{list.map((x, i) => (
       <li key={i} className={x.box ? "box" : ""} id={x.id && depth === 0 ? `blk-${x.id}` : undefined}>
-        {x.box && <button type="button" className={`bn-box ${x.box === "x" ? "on" : ""}`} aria-label={x.box === "x" ? tr("Đánh dấu chưa xong") : tr("Đánh dấu đã xong")} disabled={!onTask} onClick={() => onTask?.(x.t, x.box !== "x")}>{x.box === "x" && <I.Check size={10} />}</button>}
+        {x.box && <button type="button" className={`bn-box ${x.box === "x" ? "on" : ""}`} aria-label={x.box === "x" ? tr("Đánh dấu chưa xong") : tr("Đánh dấu đã xong")} disabled={!onTask} onClick={() => onTask?.(x.o, x.box !== "x")}>{x.box === "x" && <I.Check size={10} />}</button>}
         <span className={x.box === "x" ? "bn-done" : ""}><Inline t={x.t} exists={exists} onOpen={onOpen} /></span>
       </li>))}</ul>);
     list = [];
   };
-  for (const l of lines) {
+  let framed = auto;
+  for (const raw of lines) {
+    const l = framed ? frame(raw) : raw;
+    if (raw.trim() === OWN_PART) framed = false;
     const li = /^\s*[-*]\s+(?:\[([ xX])\]\s+)?(.*)$/.exec(l);
-    if (li) { const b = blockId(li[2]); list.push({ box: li[1] === undefined ? "" : li[1].toLowerCase() === "x" ? "x" : " ", t: b.t, id: b.id }); continue; }
+    if (li) { const b = blockId(li[2]); list.push({ box: li[1] === undefined ? "" : li[1].toLowerCase() === "x" ? "x" : " ", t: b.t, o: blockId(raw.replace(/^\s*[-*]\s+(?:\[[ xX]\]\s+)?/, "")).t, id: b.id }); continue; }
     flush();
     const em = /^\s*!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]\s*$/.exec(l);
     if (em) { out.push(depth < 1 ? <Embed key={out.length} target={em[1]} exists={exists} onOpen={onOpen} depth={depth} /> : <p key={out.length} className="bn-p"><Inline t={`[[${em[1]}]]`} exists={exists} onOpen={onOpen} /></p>); continue; }
     const h = /^(#{1,6})\s+(.*)$/.exec(l);
-    if (h) out.push(<div key={out.length} id={depth === 0 ? `h-${slug(h[2])}` : undefined} className={`bn-h h${Math.min(3, h[1].length)}`}><Inline t={h[2]} exists={exists} onOpen={onOpen} /></div>);
+    if (h) out.push(<div key={out.length} id={depth === 0 ? `h-${slug(raw.replace(/^#+\s+/, ""))}` : undefined} className={`bn-h h${Math.min(3, h[1].length)}`}><Inline t={h[2]} exists={exists} onOpen={onOpen} /></div>);
     else if (/^\s*>/.test(l)) out.push(<blockquote key={out.length} className="bn-q"><Inline t={l.replace(/^\s*>\s?/, "")} exists={exists} onOpen={onOpen} /></blockquote>);
     else if (/^\s*---+\s*$/.test(l)) out.push(<hr key={out.length} className="bn-hr" />);
     else if (l.trim()) { const b = blockId(l); out.push(<p key={out.length} className="bn-p" id={b.id && depth === 0 ? `blk-${b.id}` : undefined}><Inline t={b.t} exists={exists} onOpen={onOpen} /></p>); }
@@ -666,18 +692,18 @@ function NoteView({ title, sub, exists, onOpen, onChanged, onLoaded }: { title: 
     ...(n.kind === "entity" && n.props.etype ? [[trc("Loại", "ghi chú"), <span key="t" data-notr>{n.props.etype}</span>] as [string, React.ReactNode]] : []),
     ...(n.props.up ? [[trc("Thuộc", "ghi chú"), <Inline key="u" t={`[[${n.props.up}]]`} exists={exists} onOpen={onOpen} />] as [string, React.ReactNode]] : []),
     ...(n.props.aliases?.length ? [[trc("Tên khác", "ghi chú"), <span key="a" className="bn-chips">{n.props.aliases.map((x) => <span key={x} className="bn-alias" data-notr>{x}</span>)}</span>] as [string, React.ReactNode]] : []),
-    ...(n.tags.length ? [[tr("Thẻ"), <span key="g" className="bn-chips">{n.tags.map((x) => <span key={x} className="bn-tag" data-notr>#{x}</span>)}</span>] as [string, React.ReactNode]] : []),
-    ...(n.props.models ? [["Model", <span key="m" data-notr>{Object.keys(n.props.models).map((m) => m.split("/").slice(1).join("/") || m).join(", ")}</span>] as [string, React.ReactNode]] : []),
+    ...(n.tags.length ? [[tr("Thẻ"), <span key="g" className="bn-chips">{n.tags.map((x) => <span key={x} className="bn-tag" data-notr>#{tagName(x)}</span>)}</span>] as [string, React.ReactNode]] : []),
+    ...(n.props.models ? [["Model", <span key="m" data-notr>{Object.keys(n.props.models).map(modelName).join(", ")}</span>] as [string, React.ReactNode]] : []),
     ...(n.props.turns ? [[trc("Tin nhắn", "ghi chú"), <span key="n">{n.props.turns}</span>] as [string, React.ReactNode]] : []),
     ...(sources.length ? [[tr("Nguồn"), <span key="s">{tf("{n} đoạn chat", { n: sources.length })}</span>] as [string, React.ReactNode]] : []),
     [tr("Tạo lúc"), <span key="c">{dateStr(n.createdAt)}</span>],
   ] : [];
   return (
-    <article className="bn-note" aria-label={name} ref={body}>
+    <article className="bn-note" aria-label={noteLabel(name)} ref={body}>
       <div className="bn-note-top">
         <nav className="bn-crumbs" aria-label={trc("Đường dẫn", "ghi chú")}>
-          {crumbs.map((c) => <span key={c} className="bn-crumb"><button onClick={() => onOpen(c)} data-notr>{c}</button><I.ChevronR size={11} /></span>)}
-          <span className="bn-crumb now" data-notr>{name}</span>
+          {crumbs.map((c) => <span key={c} className="bn-crumb"><button onClick={() => onOpen(c)} data-notr>{noteLabel(c)}</button><I.ChevronR size={11} /></span>)}
+          <span className="bn-crumb now" data-notr>{noteLabel(name)}</span>
         </nav>
         {(n || missing) && !edit && (
           <div className="bn-tools">
@@ -697,7 +723,7 @@ function NoteView({ title, sub, exists, onOpen, onChanged, onLoaded }: { title: 
           </div>
         )}
       </div>
-      <h1 className="bn-title" data-notr>{name}</h1>
+      <h1 className="bn-title" data-notr>{noteLabel(name)}</h1>
       <div className="bn-sub">
         {n && <><span className="bn-kind"><KindIcon k={n.kind} size={12} />{kindName(n.kind)}</span><span>{tf("Cập nhật {date}", { date: dateStr(n.updatedAt) })}</span></>}
         {missing && <span className="bn-kind"><KindIcon k="ghost" size={12} />{kindName("ghost")}</span>}
@@ -731,7 +757,7 @@ function NoteView({ title, sub, exists, onOpen, onChanged, onLoaded }: { title: 
             </button><button className="btn dark" onClick={save} disabled={busy || (!d && !missing)}>{busy
             ? <Spinner className="art-spin sm" /> : null}{tr("Lưu")}</button></div>
         </div>
-      ) : n && <div className="bn-body"><NoteMd text={n.body} exists={exists} onOpen={onOpen} onTask={n.kind === "chat" || n.kind === "code" || n.kind === "daily" || n.kind === "note" ? task : undefined} /></div>}
+      ) : n && <div className="bn-body"><NoteMd text={n.body} auto={n.generated} exists={exists} onOpen={onOpen} onTask={n.kind === "chat" || n.kind === "code" || n.kind === "daily" || n.kind === "note" ? task : undefined} /></div>}
     </article>
   );
 }
@@ -755,7 +781,7 @@ function NoteSide({ d, graph, exists, onOpen }: { d: NoteData; graph: Graph; exi
   const row = (title: string, kind: Kind, ctx?: React.ReactNode, ghost = false) => (
     <button key={title} className={`bw-row ${ghost ? "ghost" : ""}`} onClick={() => onOpen(title)} onMouseEnter={(e) => !ghost && peek(title, e.currentTarget)} onMouseLeave={() => peek(null)}>
       <KindIcon k={ghost ? "ghost" : kind} size={13} />
-      <span><b data-notr>{title}</b>{ctx && <small>{ctx}</small>}</span>
+      <span><b data-notr>{noteLabel(title)}</b>{ctx && <small>{ctx}</small>}</span>
     </button>
   );
   const none = (t: string) => <p className="bw-none">{t}</p>;
@@ -779,7 +805,7 @@ function NoteSide({ d, graph, exists, onOpen }: { d: NoteData; graph: Graph; exi
         {d.unlinked.map((b) => row(b.title, b.kind, <span data-notr>{b.context}</span>))}
       </>)}
       {heads.length > 0 && sec("out", trc("Đề mục", "ghi chú"), heads.length, (
-        <div className="bw-outline">{heads.map((h, i) => <button key={i} style={{ paddingLeft: (h.level - 1) * 14 + 10 }} onClick={() => onOpen(d.note.title, h.text)} data-notr>{h.text}</button>)}</div>
+        <div className="bw-outline">{heads.map((h, i) => <button key={i} style={{ paddingLeft: (h.level - 1) * 14 + 10 }} onClick={() => onOpen(d.note.title, h.text)} data-notr>{d.note.generated ? frame(`# ${h.text}`).slice(2) : h.text}</button>)}</div>
       ))}
       {d.similar.length > 0 && sec("sim", trc("Gần nghĩa", "ghi chú"), d.similar.length, d.similar.map((x) => row(x.title, x.kind)))}
     </>
@@ -804,7 +830,7 @@ function Bases({ onOpen, version }: { onOpen: Open; version: number }) {
   const sorted = useMemo(() => [...(rows ?? [])].sort((a, b) => { const x = (a as Record<string, unknown>)[sort.k], y = (b as Record<string, unknown>)[sort.k]; return (typeof x === "number" && typeof y === "number" ? x - y : String(x ?? "").localeCompare(String(y ?? ""))) * sort.dir; }), [rows, sort]);
   const th = (k: string, label: string) => <th><button onClick={() => setSort({ k, dir: sort.k === k ? (sort.dir === 1 ? -1 : 1) : -1 })}>{label}{sort.k === k ? (sort.dir === 1 ? " ↑" : " ↓") : ""}</button></th>;
   const tasks = (sorted as TaskRow[]).filter((r) => showDone || !r.done);
-  const link = (t: string) => <button className="bn-link" onClick={() => onOpen(t)} onMouseEnter={(e) => peek(t, e.currentTarget)} onMouseLeave={() => peek(null)} data-notr>{t}</button>;
+  const link = (t: string) => <button className="bn-link" onClick={() => onOpen(t)} onMouseEnter={(e) => peek(t, e.currentTarget)} onMouseLeave={() => peek(null)} data-notr>{noteLabel(t)}</button>;
   if (err) return <div className="bn-bases"><LoadRetry err={err} retry={() => setAgain((n) => n + 1)} /></div>;
   return (
     <div className="bn-bases">
@@ -872,7 +898,7 @@ function Activity({ onOpen, version }: { onOpen: Open; version: number }) {
                   <li key={i} className="bw-act">
                     <time>{timeStr(r.at)}</time>
                     <span className="bw-act-ic" data-tip={a ? a[2]() : tr("Bộ não")}><Ic size={13} /></span>
-                    <div className="bw-act-t"><Inline t={r.text} exists={new Set()} onOpen={onOpen} /></div>
+                    <div className="bw-act-t"><Inline t={frame(r.text)} exists={new Set()} onOpen={onOpen} /></div>
                   </li>
                 );
               })}
@@ -1018,7 +1044,7 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
       </div>
       {!fold0[k] && <div className="bw-grp-b">{list.slice((pageOf(k, list) - 1) * GRP, pageOf(k, list) * GRP).map((n) => (
         <button key={n.id} className={`bw-item ${at?.title === n.title && tab === "note" ? "on" : ""}`} onClick={() => open(n.title)} title={n.title} {...(n.kind === "rule" ? {} : bulkRow(bkN, n))}>
-          {bkN.on && n.kind !== "rule" ? <BulkCheck on={bkN.has(n)} /> : <KindIcon k={n.kind} size={13} />}<span data-notr>{n.title}</span>{n.pinned && k !== "pin" && <I.Pin size={12} />}
+          {bkN.on && n.kind !== "rule" ? <BulkCheck on={bkN.has(n)} /> : <KindIcon k={n.kind} size={13} />}<span data-notr>{noteLabel(n.title)}</span>{n.pinned && k !== "pin" && <I.Pin size={12} />}
         </button>))}
         {list.length > GRP && <Pager compact page={pageOf(k, list)} pages={Math.ceil(list.length / GRP)} from={(pageOf(k, list) - 1) * GRP + 1} to={Math.min(pageOf(k, list) * GRP, list.length)} total={list.length} onPage={(n) => setGpg({ ...gpg, [k]: n })} />}
       </div>}
@@ -1075,7 +1101,7 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
                 {(q.trim().length >= 2 || items.length > 0) && <div className="bw-find-h">{q.trim().length >= 2 ? (found ? tf("{n} kết quả", { n: found.length }) : trc("Đang tìm…", "tìm ghi chú")) : trc("Vừa mở", "tìm ghi chú")}</div>}
                 {items.map((r, i) => (
                   <button key={r.title} role="option" aria-selected={i === sel} className={`bw-find-it ${i === sel ? "on" : ""}`} onMouseEnter={() => setSel(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => pickAt(i)}>
-                    <KindIcon k={r.kind} size={14} /><span><b data-notr>{r.title}</b>{r.snippet && <small data-notr>{plain(r.snippet)}</small>}</span><em>{kindName(r.kind) || null}</em>
+                    <KindIcon k={r.kind} size={14} /><span><b data-notr>{noteLabel(r.title)}</b>{r.snippet && <small data-notr>{plain(r.snippet)}</small>}</span><em>{kindName(r.kind) || null}</em>
                   </button>
                 ))}
                 {!items.length && !(q.trim().length >= 2 && !found) && <p className="bw-none">{q.trim().length >= 2 ? tr("Không có ghi chú nào khớp.") : tr("Gõ để tìm ghi chú, chủ đề, đoạn chat…")}</p>}
@@ -1133,7 +1159,7 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
             {grp("daily", trc("Nhật ký", "nhóm ghi chú"), byKind(["daily"]).sort((a, b) => b.title.localeCompare(a.title)), 30)}
             {tags.length > 0 && <section className="bw-grp">
               <div className="bw-grp-h"><button aria-expanded={!fold0.tags} onClick={() => setFold0({ ...fold0, tags: !fold0.tags })}><I.ChevronR size={11} /><span>{tr("Thẻ")}</span></button><em>{tags.length}</em></div>
-              {!fold0.tags && <div className="bw-tags">{tags.slice(0, 40).map((t) => <button key={t.tag} className="bn-tag" onClick={() => { setQ(`tag:${t.tag}`); setFindOpen(true); search.current?.focus(); }} data-notr>#{t.tag}<em>{t.count}</em></button>)}</div>}
+              {!fold0.tags && <div className="bw-tags">{tags.slice(0, 40).map((t) => <button key={t.tag} className="bn-tag" onClick={() => { setQ(`tag:${t.tag}`); setFindOpen(true); search.current?.focus(); }} data-notr>#{tagName(t.tag)}<em>{t.count}</em></button>)}</div>}
             </section>}
             <BulkBar b={bkN} acts={noteActs} noun="ghi chú" compact />
             {g.stats.chats === 0 && <p className="bw-hint">{tr("Bộ não tự lớn lên sau mỗi đoạn chat: chủ đề, tên riêng và chân dung của bạn sẽ hiện ở đây.")}</p>}
