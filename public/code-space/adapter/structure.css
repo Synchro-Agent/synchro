@@ -321,7 +321,8 @@ html[data-ag-cs-has-crab="1"] .cs-col{padding-bottom:48px}
 .cs-home-col::after{margin-top:-12px}
 /* Không phần nào co lại: thẻ Home Studio của Prism luôn hiện trọn như trên ứng dụng gốc. Khung thấp hơn nội dung thì cả
    trang cuộn, ô soạn dính ở đáy nên lúc nào cũng gõ được. */
-.cs-home-col>*{flex:none;max-width:min(728px,100%)}
+.cs-home-col>:where(:not(#ag-prism-periodic-picker-root)){flex:none;max-width:min(728px,100%)}
+/* Khay bàn phím 3D của Prism gắn vào cuối cột này: rộng bằng cả cột như trên replica, không theo cột chữ. */
 /* Không đặt chiều rộng: nhóm ôm theo thẻ Home Studio (thẻ canh đầu trong khung của nó) nên thẻ nằm giữa cột. */
 .cs-hello{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
 /* Dấu trên lời chào nằm giữa dòng riêng của nó; cỡ và màu là luật .home-greeting-mark của Prism. */

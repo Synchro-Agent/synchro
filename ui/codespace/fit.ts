@@ -122,11 +122,30 @@ export function useHomeClear(home: RefObject<HTMLElement | null>, on: boolean) {
     // không được chạy khỏi con trỏ.
     const card = new ResizeObserver(() => { if (!held) fit(false); });
     card.observe(hello);
+    // Khay bàn phím 3D của Prism mở ở cuối cột và cao dần lên: cột cuộn theo để thấy trọn khay cùng ô soạn. Khay đóng
+    // thì cột về chỗ cũ.
+    const DRAWER = "#ag-prism-periodic-picker-root";
+    let back = 0;
+    const drawer = new ResizeObserver(() => { h.scrollTop = h.scrollHeight; });
+    const kids = new MutationObserver((ms) => {
+      for (const m of ms) {
+        for (const n of m.addedNodes) if (n instanceof HTMLElement && n.matches(DRAWER)) {
+          back = h.scrollTop;
+          drawer.observe(n);
+        }
+        for (const n of m.removedNodes) if (n instanceof HTMLElement && n.matches(DRAWER)) {
+          drawer.unobserve(n);
+          h.scrollTop = back;
+          last = h.scrollTop;
+        }
+      }
+    });
+    kids.observe(h, { childList: true });
     const hold = () => { held = true; };
     hello.addEventListener("pointerdown", hold);
     hello.addEventListener("keydown", hold);
     return () => {
-      frame.disconnect(); card.disconnect();
+      frame.disconnect(); card.disconnect(); drawer.disconnect(); kids.disconnect();
       hello.removeEventListener("pointerdown", hold); hello.removeEventListener("keydown", hold);
     };
   }, [home, on]);
