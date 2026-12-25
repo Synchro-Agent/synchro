@@ -3,6 +3,7 @@
 // Tải lại trang một lần để lấy bản mới, thay vì để trang vỡ. Lượt trả lời đang chạy vẫn chạy tiếp ở máy chủ. Một phút tối đa một lần: lỗi thật không thành vòng lặp.
 import { useEffect } from "react";
 import { reportError } from "./errorreport";
+import { reachable } from "./online";
 import { installNetError } from "./session";
 
 const CHUNK = /ChunkLoadError|Loading (CSS )?chunk|dynamically imported module|Importing a module script failed/i;
@@ -12,12 +13,16 @@ export function ChunkGuard() {
     const on = (e: ErrorEvent | PromiseRejectionEvent) => {
       const r = "reason" in e ? e.reason : e.error ?? e.message;
       if (!CHUNK.test(`${r?.name ?? ""} ${r?.message ?? r ?? ""}`)) { reportError(r, "window"); return; }
-      try {
-        const k = "synchro:chunk-reload", last = Number(sessionStorage.getItem(k) ?? 0);
-        if (Date.now() - last < 60_000) return;
-        sessionStorage.setItem(k, String(Date.now()));
-      } catch { return; }
-      location.reload();
+      // Mất mạng: tải lại chỉ đổi trang đang mở lấy trang báo lỗi của trình duyệt.
+      void reachable().then((up) => {
+        if (!up) return;
+        try {
+          const k = "synchro:chunk-reload", last = Number(sessionStorage.getItem(k) ?? 0);
+          if (Date.now() - last < 60_000) return;
+          sessionStorage.setItem(k, String(Date.now()));
+        } catch { return; }
+        location.reload();
+      });
     };
     window.addEventListener("error", on);
     window.addEventListener("unhandledrejection", on);

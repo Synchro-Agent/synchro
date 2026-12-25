@@ -254,6 +254,8 @@ type CallOpts = {
   meta?: Partial<RunMeta>;
   // Lời gọi chờ kết quả (không onRun): hủy signal là ngắt kết nối, máy chủ dừng lượt theo kết nối (withStop).
   signal?: AbortSignal;
+  /** Có nó thì mất mạng lúc gửi là chờ có mạng rồi gửi; trả false (người dùng đã bấm Dừng) thì thôi. */
+  live?: () => boolean;
 };
 
 export async function callLLM(system: string, messages: LLMMsg[], maxTokens = 1500,
@@ -265,6 +267,8 @@ export async function callLLM(system: string, messages: LLMMsg[], maxTokens = 15
     method: "POST", signal: opts.signal,
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ system, messages, max_tokens: maxTokens, route, skills, model: activeModel || undefined, effort: activeEffort, feature: opts.feature ?? "chat", project: opts.project, conv: opts.conv === undefined ? undefined : String(opts.conv), studio: opts.studio, recentSkills: opts.recentSkills, pickedSkills: opts.pickedSkills, ...(opts.extra ?? {}), async: opts.onRun ? true : undefined }),
+  }, undefined, opts.live && {
+    live: opts.live, onWait: () => opts.onProgress?.("Mất mạng, chờ có mạng để gửi"),
   });
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw new LLMError(j.error || `LLM ${r.status}`, r.status, j); }
   const j = await r.json();

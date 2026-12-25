@@ -40,6 +40,7 @@ import { openMic, releaseMics, takeMic } from "./mic";
 import { dictate } from "./dictate";
 import type { AuthUser, Providers } from "./auth";
 import { VerifyBanner } from "./verifybanner";
+import { OfflineBar } from "./offlinebar";
 import { WorkBar, type PageTools } from "./workbar";
 // Số đo hàng trên cùng của Synchro Desktop mà màn chờ cần ngay từ lần vẽ đầu (phần còn lại tải cùng phần riêng
 // của app).
@@ -2288,6 +2289,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
           prevModel: [...(chatsRef.current.find((c) => c.id === id)?.msgs ?? [])].reverse()
             .find((m) => m.role === "ai" && m.done && m.via)?.via,
           // histTotal: số tin thật trước khi cắt còn HISTORY_LIMIT (để nối tiếp phiên CLI); tz: múi giờ của người dùng cho dòng giờ hiện tại.
+        live: mine,
           histTotal: hist?.length ?? 1, ...(hist && hist.length > HISTORY_LIMIT ? { olderDigest: olderDigest(hist.slice(0, -HISTORY_LIMIT)) } : {}), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(avoid ? { avoidModel: avoid } : {}), ...(rejected?.length ? { rejected } : {}),
           // Chip "Kiểu: …" của đoạn chat: máy chủ dùng phong cách đó làm mẫu cho sản phẩm thiết kế.
           designStyle: designStyleFor(id),
@@ -2321,7 +2323,9 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       if (mine() && await answeredElsewhere(id, e)) { sink.cancel(); return; }
       // Máy chủ trả lời kèm lý do (kể cả lỗi của gói / model, mã 5xx): hiện đúng lý do; chỉ khi không có lý do mới báo chung chung.
       failed = true;
-      said = e instanceof LLMError && e.message && !/^(LLM|Run|Lỗi) \d+$/.test(e.message) ? e.message : GENERIC_ERR;
+      // Lỗi mạng của trình duyệt (ui/session.ts đã đổi thành câu đọc được): nói là mất kết nối, không đổ cho model.
+      said = e instanceof LLMError && e.message && !/^(LLM|Run|Lỗi) \d+$/.test(e.message) ? e.message
+        : e instanceof TypeError && e.cause ? e.message : GENERIC_ERR;
       // Lỗi giữa chừng (hết hạn mức, treo…): chữ đã viết, tệp đã tạo vẫn giữ; lời báo lỗi hiện riêng bên dưới.
       const d = e instanceof LLMError ? e.data : {};
       const kept = typeof d.text === "string" && d.text.trim() ? d.text : "";
@@ -3147,6 +3151,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const onDeskCompose = (c: Composed) => {
     const r = c.files.length ? attachFiles(c.send ? [] : files, c.files, say) : null;
     // Chưa được dùng tệp (lý do đã báo): chữ nằm lại ô soạn, không gửi tin thiếu tệp.
+    <OfflineBar />
     if (r && !r.keys.length) { if (c.text) setPrefill((p) => ({ t: c.text, n: p.n + 1 })); return; }
     if (!c.send) {
       if (r) setFiles((o) => addKeys(o, r.keys, say));
