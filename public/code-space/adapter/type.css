@@ -1,0 +1,490 @@
+/* SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
+   Chữ và cỡ icon riêng của Levitate. Trang /code dùng chung vài thành phần với trang chat (markdown, khối mã, thẻ
+   duyệt, hộp repo) nên tải cả CSS của trang chat: tệp này đứng sau CSS đó, trả mọi thuộc tính chữ về mặc
+   định của trình duyệt rồi đặt lại đúng giá trị của Levitate. Trang chat đổi phông, cỡ, độ đậm hay biến --fs-* thì
+   Levitate không đổi theo. Màu và khoảng cách không nằm ở đây.
+   Mọi luật ở trong lớp levitate, khai báo sau các lớp của trang chat nên thắng các lớp đó, và vẫn thua structure.css
+   cùng style.css của Prism (không thuộc lớp nào). tests/ui/levitate-look.mjs giữ cho kết quả không trôi. */
+@layer levitate.reset,levitate.theme,levitate.base,levitate.utilities,levitate.syn,levitate.syn-over,levitate.icon;
+@layer levitate.reset{
+*:not(svg,svg *),::before,::after,::placeholder{
+  font-family:revert;font-size:revert;font-weight:revert;font-style:revert;font-stretch:revert;
+  font-variation-settings:revert;font-feature-settings:revert;font-variant:revert;letter-spacing:revert;
+  word-spacing:revert;line-height:revert;text-transform:revert;text-rendering:revert;-webkit-font-smoothing:revert}
+}
+@layer levitate.theme{
+:host,:root{--font-sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue","Noto Sans",Arial,
+  sans-serif,"Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol","Noto Color Emoji";--font-serif:ui-serif,Georgia,
+  Cambria,"Times New Roman",Times,serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,
+  "Liberation Mono","Courier New",monospace;--text-xs:.75rem;--text-xs--line-height:calc(1 / .75);--text-sm:.875rem;
+  --text-sm--line-height:calc(1.25 / .875);--text-base:1rem;--text-base--line-height:calc(1.5 / 1);--text-lg:1.125rem;
+  --text-lg--line-height:calc(1.75 / 1.125);--font-weight-medium:500;--font-weight-semibold:600;
+  --tracking-tighter:-.05em;--default-font-family:var(--font-sans);--default-mono-font-family:var(--font-mono)}
+}
+@layer levitate.base{
+:host,html{line-height:1.5;font-family:var(--default-font-family,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,
+  "Helvetica Neue","Noto Sans",Arial,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol",
+  "Noto Color Emoji");font-feature-settings:var(--default-font-feature-settings,normal);
+  font-variation-settings:var(--default-font-variation-settings,normal)}
+h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}
+b,strong{font-weight:bolder}
+code,kbd,pre,samp{font-family:var(--default-mono-font-family,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,
+  "Liberation Mono","Courier New",monospace);font-feature-settings:var(--default-mono-font-feature-settings,normal);
+  font-variation-settings:var(--default-mono-font-variation-settings,normal);font-size:1em}
+small{font-size:80%}
+sub,sup{font-size:75%;line-height:0}
+button,input,optgroup,select,textarea{font:inherit;font-feature-settings:inherit;font-variation-settings:inherit;
+  letter-spacing:inherit}
+::file-selector-button{font:inherit;font-feature-settings:inherit;font-variation-settings:inherit;
+  letter-spacing:inherit}
+:where(select:is([multiple],[size])) optgroup{font-weight:bolder}
+::-webkit-calendar-picker-indicator{line-height:1}
+}
+@layer levitate.utilities{
+.text-base{font-size:var(--text-base);line-height:var(--tw-leading,var(--text-base--line-height))}
+.text-lg{font-size:var(--text-lg);line-height:var(--tw-leading,var(--text-lg--line-height))}
+.text-sm{font-size:var(--text-sm);line-height:var(--tw-leading,var(--text-sm--line-height))}
+.text-xs{font-size:var(--text-xs);line-height:var(--tw-leading,var(--text-xs--line-height))}
+.font-medium{--tw-font-weight:var(--font-weight-medium);font-weight:var(--font-weight-medium)}
+.font-semibold{--tw-font-weight:var(--font-weight-semibold);font-weight:var(--font-weight-semibold)}
+.tracking-tighter{--tw-tracking:var(--tracking-tighter);letter-spacing:var(--tracking-tighter)}
+}
+@layer levitate.syn{
+.sh-warn{font-size:var(--fs-label)}
+:root{--fs-1:12px;--fs-2:13px;--fs-3:14px;--fs-4:16px;--fs-5:20px;--fs-6:24px;--fs-7:28px;--fs-label:12.5px;
+  --fs-chat:13.5px;--fs-ui:var(--fs-3)}
+:root{--font-sans:"Be Vietnam Pro",system-ui,"Segoe UI",Roboto,Helvetica,Arial,"PingFang SC","PingFang TC",
+  "Hiragino Sans","Apple SD Gothic Neo",sans-serif;--font-display:"Unbounded Variable","Be Vietnam Pro",ui-sans-serif,
+  system-ui,sans-serif;--font-serif:Georgia,"Noto Serif","Source Serif 4","DejaVu Serif",Cambria,"Times New Roman",
+  Times,serif;--font-weight-normal:360;--font-weight-medium:460;--font-weight-semibold:540;--font-weight-bold:560;
+  --font-mono:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:-.025em}
+:root{--fw-body:400;--fw-ui:430;--fw-strong:500;--row-chat:30px;--icon:18px;--icon-set:19px;--icon-stroke:1.34px;
+  --icon-stroke-strong:1.5px}
+body{font-family:var(--font-sans);font-weight:var(--fw-body);font-size:var(--fs-3);-webkit-font-smoothing:antialiased;
+  text-rendering:optimizelegibility}
+button,input,textarea{font:inherit}
+.logo{font-family:var(--font-display);font-size:var(--fs-4);letter-spacing:-.025em;font-weight:400}
+.nav-item{font-size:var(--fs-ui);font-weight:var(--fw-ui)}
+.nav-item>svg{width:var(--icon);height:var(--icon)}
+.nav-item .tag{font-size:var(--fs-1)}
+.user{font-size:var(--fs-2)}
+.avatar{font-size:var(--fs-1);font-weight:560}
+.btn{font-size:var(--fs-2)}
+.greeting{font-family:var(--font-display);font-size:var(--fs-7);letter-spacing:-.035em}
+@media (max-width:640px){
+.greeting{font-size:clamp(20px,6vw,24px)}
+}
+.composer textarea{line-height:1.5}
+.model{font-size:var(--fs-2)}
+.chip{font-size:var(--fs-2)}
+.menu-item{font-size:var(--fs-ui);font-weight:var(--fw-ui)}
+.menu-item .sc{font-size:var(--fs-1)}
+.actions{font-family:var(--font-sans)}
+.actions{font-size:var(--fs-1)}
+.page h1{font-family:var(--font-display);letter-spacing:-.035em;font-size:22.4px}
+.tab{font-size:var(--fs-3)}
+.empty{font-size:var(--fs-2)}
+.empty b{font-weight:460}
+.modal h2{font-size:var(--fs-5);font-weight:560}
+.modal :where(label){font-size:var(--fs-3);font-weight:460}
+.field{font-size:var(--fs-3)}
+.nav-item.active{font-weight:var(--fw-strong)}
+.row .t{font-size:var(--fs-3)}
+.row .d{font-size:var(--fs-2)}
+.sel{font-size:var(--fs-3)}
+.group button{font-size:var(--fs-2)}
+.textarea{font-size:var(--fs-3)}
+.mono{font-family:var(--font-mono);font-size:var(--fs-1)}
+.toast{font-size:var(--fs-2)}
+.day{font-size:var(--fs-1)}
+.term{font-family:var(--font-mono);font-size:var(--fs-1)}
+.lang{font-size:var(--fs-3)}
+.codeblock,.kbd{font-family:var(--font-sans)}
+.cb-head,.cb-head button{font-size:var(--fs-1)}
+.codeblock pre{font-family:ui-monospace,Menlo,monospace;font-size:var(--fs-2);line-height:1.55}
+.art-tl{font:inherit}
+.ic{font-family:ui-monospace,Menlo,monospace;font-size:.85em}
+.ai-msg h3{font-size:1.05em}
+.att{font-size:var(--fs-1)}
+.ai-msg h1,.mdx h1{font-size:1.32em;line-height:1.3}
+.ai-msg h2,.mdx h2{font-size:1.16em;line-height:1.35}
+.mdx h3{font-size:1.05em}
+.ai-msg h4,.mdx h4{font-size:1em}
+.mdx h1,.mdx h2,.mdx h3,.mdx h4{font-weight:560}
+.art-md{font-size:15px;line-height:1.65}
+.art-md h1{font-family:var(--font-serif);letter-spacing:-.01em;font-size:1.75em;font-weight:500}
+html[data-chat-font=System] .ai-msg,html[data-chat-font=System] .user-msg{font-family:system-ui,-apple-system,
+  sans-serif}
+html[data-chat-font=Serif] .ai-msg,html[data-chat-font=Serif] .user-msg{font-family:Georgia,Times New Roman,serif}
+html[data-chat-font=Default] .user-msg{font-family:var(--font-sans)}
+html[data-ui-font=System] body{font-family:system-ui,-apple-system,sans-serif}
+html[data-ui-font=Serif] body{font-family:Georgia,serif}
+[data-tip]:hover:after{font-size:var(--fs-1)}
+.mtag{font-size:var(--fs-1);line-height:18px}
+.mtag.mnew{font-weight:600}
+.mline .sc{font-size:var(--fs-3)}
+.msub-note{line-height:1.4}
+.mline{font-size:14.5px}
+.msub-note{font-size:var(--fs-2)}
+.ai-msg{font-family:var(--font-sans)}
+html[data-chat-font=Serif] .ai-msg{font-family:Georgia,Times New Roman,serif}
+html[data-chat-font=System] .ai-msg{font-family:system-ui,-apple-system,sans-serif}
+.actions .icon-btn svg{width:15px;height:15px}
+.tpl{font-size:var(--fs-3);font-weight:460}
+.ta.doc .A{font:15px/1 Georgia,serif}
+.tpl .cur em{font-style:normal;font-size:var(--fs-1);line-height:1}
+.cb-name{font-family:ui-monospace,Menlo,monospace;font-size:var(--fs-1)}
+.cb-pm{font-size:var(--fs-3);font-weight:660;line-height:1}
+.cb-cnt{font-style:normal;font-size:var(--fs-1)}
+.cb-cnt em{font-style:normal;font-weight:560}
+.cv-mode-item{line-height:1.3}
+.cb-note{font-size:var(--fs-1)}
+.cb-note button{font:inherit;font-weight:560}
+.cb-widgets{font-size:var(--fs-label)}
+.cb-w b{font-weight:560}
+.cb-w em{font-style:normal}
+.cb-w input{font:inherit}
+.cb-pkg{font-family:ui-monospace,Menlo,monospace}
+.cb-pkg,.cb-pkg em{font-size:var(--fs-1)}
+.cb-pkg em{font-family:system-ui}
+.cb-cx{font-size:var(--fs-1)}
+.cb-btn{font:inherit;font-size:var(--fs-1)}
+.md-th{font:inherit}
+.md-sort{font-size:var(--fs-1)}
+.ask-h{font-size:var(--fs-label)}
+.ask-qt{font-weight:var(--fw-strong);font-size:var(--fs-3)}
+.ask-qt em{font-style:normal;font-weight:400;font-size:var(--fs-1)}
+.ask-o{font-size:var(--fs-chat)}
+.ask-other{font-size:var(--fs-chat)}
+.md-tbl table{font-size:var(--fs-chat)}
+table{font-variant-numeric:tabular-nums}
+.md-tbl th{font-weight:560}
+.cv .codeblock pre{font-family:var(--cv-font,ui-monospace,Menlo,monospace);font-size:var(--cv-fs,13px)}
+.tp-tab button:first-child{font-size:var(--fs-1)}
+.tp-wait{font-size:var(--fs-label)}
+.bp-bar input{font-size:var(--fs-label)}
+.bp-kb{font-size:var(--fs-4)}
+.bp-empty{font-size:var(--fs-2)}
+.fp-empty{font-size:var(--fs-label)}
+.fp-empty b{font-weight:460;font-size:var(--fs-chat)}
+.fp-diff{font:var(--fs-1)/1.55 var(--font-mono)}
+.fp-search input{font-size:var(--fs-label)}
+.fp-row{font-size:var(--fs-label)}
+.fp-note{font-size:var(--fs-1)}
+.sr-note{font-size:var(--fs-1);line-height:1.5}
+.sr-file{font-size:var(--fs-1)}
+.sr-st{font:600 var(--fs-1) var(--font-mono)}
+.ag-group-h code,.ag-tool-h code{font:var(--fs-label) var(--font-mono)}
+.ag-tool-h{font-size:var(--fs-label)}
+.ag-err{font-size:var(--fs-1)}
+.ag-out pre{font:var(--fs-1)/1.5 var(--font-mono)}
+.ag-link{font-size:var(--fs-1)}
+.ag-diff{font:500 var(--fs-1) var(--font-mono)}
+.ag-diff b{font-weight:460}
+.ag-diff i{font-style:normal}
+.cv-tasks li{line-height:1.35}
+.tk-ic,.tk-ic svg{width:16px;height:16px}
+.cv-gh{font-size:var(--fs-label)}
+.cv-gh-b{font-size:var(--fs-1)}
+.gh-head h2{font-size:17px;font-weight:560}
+.gh-head p{font-size:var(--fs-2);line-height:1.45}
+.gh-acc{font-size:var(--fs-2)}
+.gh-lnk,.gh-note{font-size:var(--fs-label)}
+.gh-note{line-height:1.45}
+.gh-search input,.gh-url input{font-size:var(--fs-chat)}
+.gh-grp-t,.gh-more{font-size:var(--fs-label)}
+.gh-hint{font-size:var(--fs-1);line-height:1.4}
+.gh-grp-t b{font-weight:460}
+.gh-grp-n{font-variant-numeric:tabular-nums}
+.gh-grp-b,.gh-fix{font-size:var(--fs-1)}
+.gh-grp-b>span{line-height:1.4}
+.gh-repo-n{font-size:var(--fs-chat)}
+.gh-repo-n b{font-weight:460}
+.gh-repo-n em{font-style:normal}
+.gh-repo-d,.gh-repo-n em{font-size:var(--fs-1)}
+.gh-repo-s{font-size:var(--fs-1)}
+.gh-cur>div{font-size:var(--fs-3)}
+.gh-cur>div span{font-size:var(--fs-label)}
+.gh-err{font-size:var(--fs-label)}
+.gh-err>span{line-height:1.45}
+.ai-msg{font-size:var(--fs-3);line-height:1.5}
+html[data-text-size=Small] .ai-msg,html[data-text-size=Small] .user-msg{font-size:var(--fs-2)}
+html[data-text-size=Large] .ai-msg,html[data-text-size=Large] .user-msg{font-size:var(--fs-4)}
+.dock .composer textarea{font-size:var(--fs-3)}
+.ag-group-h,.cv-tasks li{font-size:var(--fs-2)}
+.sr-sec-h>button:first-child{font-size:var(--fs-chat);font-weight:460}
+.sr-row{font-size:var(--fs-chat)}
+.sr-row em{font-style:normal;font-size:var(--fs-label)}
+.sr-link{font-size:var(--fs-2)}
+.sr-commit input{font-size:var(--fs-label)}
+.ctxp-btn{font-size:var(--fs-label)}
+.ag-status{font-size:var(--fs-chat)}
+.ag-list .ag-tool-h{font-size:var(--fs-2)}
+ul.cv-tasks li{font-size:var(--fs-chat)}
+.ai-msg h1,.ai-msg h2,.ai-msg h3,.ai-msg h4,.ai-msg th,b,strong{font-weight:560}
+.bp-tab>button:first-child{font-size:var(--fs-label)}
+.bp-addr{font-size:var(--fs-label)}
+.bp-addr b{font-weight:520}
+.bp-nt-note code{font:var(--fs-1) var(--font-mono)}
+.bp-nt-row span{font-size:var(--fs-1)}
+.bp-nt-row code{font:var(--fs-label) var(--font-mono)}
+.btn,.chip,.sel,.tab{font-weight:var(--fw-ui)}
+.btn.dark{font-weight:460}
+.greeting{font-weight:300}
+.page h1{font-weight:400}
+.greeting,.page h1{line-height:1.2}
+.vlogo{line-height:0}
+.vmono{letter-spacing:0;font-weight:560;line-height:1}
+.api-err{font-size:var(--fs-label);line-height:1.45}
+.msub-plan .lnk{font-size:var(--fs-label)}
+.us-note{font-size:var(--fs-1);line-height:1.45}
+.msub-sec{font-size:var(--fs-1);font-weight:500}
+.mall-n{font-size:var(--fs-1)}
+.dl h1{font-size:clamp(32px,4.16vw,53px);line-height:1.04}
+.dl h1,.dl h2{font-family:var(--font-display);letter-spacing:-.035em;font-weight:400}
+.dl h2{font-size:clamp(26px,3.04vw,38px);line-height:1.08}
+.cn-mono{letter-spacing:-.02em;font-size:15px;font-weight:560}
+.cn-mono.plain{font-weight:460}
+.md-cxlink{font-size:var(--fs-2)}
+.ap-warn{font-size:var(--fs-label)}
+.cxa-card{font-size:var(--fs-label)}
+.cxa-row span{font-family:var(--font-mono);font-size:var(--fs-1)}
+.cxa-row b{font-weight:450}
+.cxa-w b{font-weight:500}
+.cxa-w span{font-family:var(--font-mono);font-size:var(--fs-1)}
+.cxa-note{line-height:1.45}
+.cxa-note b{font-weight:500}
+.art-card .art-bad{font-style:normal}
+.art-redo{font-size:var(--fs-2)}
+.art-card-txt b{font-weight:480;font-size:var(--fs-3)}
+.art-card-txt span{font-size:var(--fs-label)}
+.art-card-txt em{font-style:normal}
+.art-head-t b{font-weight:480;font-size:var(--fs-3)}
+.art-head-t span{font-size:var(--fs-1)}
+.art-ver{font-size:var(--fs-1);font-variant-numeric:tabular-nums}
+.art-tabs button{font-size:var(--fs-label)}
+.art-code{font:var(--fs-label)/1.6 var(--font-mono)}
+.art-mermaid svg{height:auto}
+.art-err{font-size:var(--fs-label)}
+.art-err b{font-weight:540}
+.art-err-inline{font-size:var(--fs-label)}
+.art-thumb pre{font:var(--fs-1)/1.5 var(--font-mono)}
+.art-tile-meta b{font-weight:480;font-size:var(--fs-chat)}
+.art-tile-meta span{font-size:var(--fs-1)}
+.out-img-gone{font-size:var(--fs-2)}
+.out-badge{font-size:var(--fs-1);letter-spacing:.02em;font-weight:600}
+.out-txt b{font-weight:480;font-size:var(--fs-chat)}
+.out-txt span{font-size:var(--fs-1)}
+.viz-wait{font-size:var(--fs-2)}
+.viz-note{font-size:var(--fs-label)}
+.vz-title{font-weight:480;font-size:var(--fs-chat)}
+.vz-title em{font-style:normal;font-weight:360}
+.vz-btn{font-size:var(--fs-1)}
+.vz-legend button{font-size:var(--fs-1)}
+.vz-grid{stroke-width:1px}
+.vz-axis{stroke-width:1px}
+.vz-cross{stroke-width:1px}
+.vz-tick{font-size:var(--fs-1);font-variant-numeric:tabular-nums}
+.vz-lbl{font-size:var(--fs-1)}
+.vz-hero{font-size:var(--fs-5);font-weight:540}
+.vz-tip{font-size:var(--fs-1)}
+.vz-tip b{font-weight:480}
+.vz-tip em{font-variant-numeric:tabular-nums;font-style:normal}
+.us-ring-n{font-size:var(--fs-1);font-variant-numeric:tabular-nums}
+.us-h{font-size:var(--fs-chat)}
+.us-row-t b{font-weight:400;font-size:var(--fs-3)}
+.us-row-t span{font-size:var(--fs-label);font-variant-numeric:tabular-nums}
+.us-row-t em{font-style:normal}
+.us-more{font-size:var(--fs-label)}
+.art-dl-h{font-size:var(--fs-1)}
+.art-dl-t b{font-size:var(--fs-chat)}
+.art-dl-t em{font-style:normal;font-size:var(--fs-1)}
+.art-style-now{font-style:normal;font-size:var(--fs-1)}
+.art-style-acts .btn{font-size:var(--fs-2)}
+.deck-hud{font-size:var(--fs-2);font-variant-numeric:tabular-nums}
+.deck-count{font-size:var(--fs-2);font-variant-numeric:tabular-nums}
+.deck-play{font-size:var(--fs-2)}
+.deck-th em{font-style:normal;font-size:var(--fs-1)}
+.art-head .out-badge{font-size:var(--fs-1);letter-spacing:-.01em}
+.out-badge.sm{letter-spacing:-.02em}
+.out-badge.sm{font-size:var(--fs-1)}
+.art-dl-t b{font-weight:480}
+.icon-btn svg:not(.ph):not(.mph) :is(path,circle,rect,line,polyline,polygon,ellipse),
+  .menu-item svg:not(.ph):not(.mph) :is(path,circle,rect,line,polyline,polygon,ellipse),
+  .nav-item svg:not(.ph):not(.mph) :is(path,circle,rect,line,polyline,polygon,ellipse){
+  stroke-width:var(--icon-stroke)}
+.nav-item.active svg:not(.ph):not(.mph) :is(path,circle,rect,line,polyline,polygon,ellipse){
+  stroke-width:var(--icon-stroke-strong)}
+.thinking-t{font-size:var(--fs-2)}
+.actions .via{font-size:var(--fs-1)}
+.pe-bar.pe-hint{font-size:var(--fs-2)}
+.pe-what{font-size:var(--fs-label)}
+.pe-what code{font-size:var(--fs-1)}
+.pe-loc{font-family:inherit;font-size:var(--fs-1);font-weight:var(--font-weight-medium);line-height:1}
+.pe-loc span{font-variant-numeric:tabular-nums}
+.art-code>div.hl>span{font-weight:600}
+.art-code>.cr-note{font-family:var(--font-sans);font-size:var(--fs-2);line-height:1.5}
+.cr-h em{font-style:normal;font-size:var(--fs-1);font-weight:var(--font-weight-medium)}
+.cr-h b{font-weight:var(--font-weight-semibold)}
+.cr-by{font-size:var(--fs-1)}
+.cr-fix{font:var(--fs-1)/1.55 var(--font-mono)}
+.cr-acts .btn{font-size:var(--fs-label)}
+.cr-pill{font-family:inherit;font-size:var(--fs-1)}
+.pe-in input{font:inherit;font-size:var(--fs-chat)}
+.cmp-n{font-size:var(--fs-label);font-variant-numeric:tabular-nums}
+.cmp-h{font-size:var(--fs-1)}
+.art-thumb-doc{font-size:9.5px;line-height:1.45}
+.art-thumb-doc h1{font-family:var(--font-serif);font-size:1.5em;font-weight:500}
+.art-thumb-doc h2,.art-thumb-doc h3{font-size:1.15em}
+.art-thumb-doc table{font-size:inherit}
+.menu-item.sub{font-size:var(--fs-2)}
+.wl-plans{font-size:var(--fs-2);line-height:1.45}
+.wl-tools-h{font-size:var(--fs-chat)}
+.wl-tools-h em{font-style:normal;font-size:var(--fs-1)}
+.wl-fail,.wl-tsec{font-size:var(--fs-1)}
+.wl-tsec{font-variant-numeric:tabular-nums}
+.wl-slow{font-size:var(--fs-label)}
+.wl-tool{font-size:var(--fs-2)}
+.wl-tool b{font-weight:450}
+.wl-tool small{font-size:var(--fs-1);line-height:1.4}
+.wl-plan-h{font-size:var(--fs-1)}
+.wl-pi{font-size:var(--fs-chat)}
+.wl-status{font-size:var(--fs-2)}
+.wl-st-m{font-variant-numeric:tabular-nums}
+.wl-q{font-size:var(--fs-label)}
+.wl-q em{font-style:normal}
+.ag-steer span{font-size:var(--fs-1)}
+.ag-steer p{font-size:var(--fs-3)}
+.us-v-h>b{font-weight:520;font-size:var(--fs-chat)}
+.us-tag{font-size:var(--fs-1);font-weight:500;line-height:1}
+.btn.sm{font-size:var(--fs-label)}
+.bp-agent-t b{font-weight:600}
+.bp-dialog p{font-size:var(--fs-3);line-height:1.5}
+.ag-ask-h b{font-weight:560;font-size:var(--fs-3)}
+.ag-ask-h span:not(.ag-ask-ic){font-size:var(--fs-2)}
+.ag-ask-d{font:var(--fs-1)/1.5 var(--font-mono)}
+.ag-ask-a .btn{font-size:var(--fs-2)}
+.ag-ask-other{font-size:var(--fs-2)}
+.ag-ask-note input{font:inherit;font-size:var(--fs-chat)}
+.ag-asked{font-size:var(--fs-label)}
+.ag-asked b{font-weight:500}
+.ag-think-h{font-size:var(--fs-label);font-weight:500}
+.ag-think-b{font-size:var(--fs-2);line-height:1.55}
+.ag-think-1{font-size:var(--fs-label)}
+.ag-in{font:var(--fs-1)/1.45 var(--font-mono)}
+.sr-pr-note{font-size:var(--fs-1)}
+.ft-card{font:inherit}
+.ft-name{font-size:var(--fs-2)}
+.ft-name,.ft-sub{line-height:17px}
+.ft-sub{font-size:var(--fs-1)}
+.ft-ext{letter-spacing:.01em;font-weight:540;line-height:14px}
+.ft-ext,.ft-tag{font-size:var(--fs-1)}
+.ft-tag{text-transform:uppercase;font-weight:435;line-height:18px}
+.ft-bad{font-size:var(--fs-1);font-weight:660}
+.ft-err-msg{font-size:var(--fs-1);line-height:1.3}
+.ft-err-act button{font:inherit;font-size:var(--fs-1);line-height:1.4}
+.ft-retry{font-weight:560}
+.intro{font-family:var(--font-sans);-webkit-font-smoothing:antialiased}
+svg.mph path{stroke-width:.19px}
+.nav-item .ph-hover svg{width:var(--icon);height:var(--icon)}
+:where(.ai-msg,.mdx) kbd{font-family:ui-monospace,Menlo,monospace;font-size:.85em}
+.md-img-link em{font-size:.85em;font-style:normal}
+.md-fnref{font-size:.72em}
+.md-fns{font-size:.88em}
+.ag-ask-about{line-height:1.5}
+.ag-ask-about{font-size:var(--fs-label)}
+.err-box{font-family:var(--font-sans);font-size:var(--fs-chat)}
+.err-box b{font-weight:540}
+.args-ed textarea{font:var(--fs-1)/1.55 var(--font-mono,ui-monospace,Menlo,monospace)}
+.args-err{font-size:var(--fs-label);line-height:1.45}
+.args-ok{font-size:var(--fs-label)}
+.ag-asked-ed{font-style:normal}
+.dd{font:inherit;font-size:var(--fs-2);line-height:1}
+.dd.sm{font-size:var(--fs-label)}
+.dd-search input{font-size:var(--fs-2)}
+.dd-list .menu-item.dd-opt.sel{font-weight:520}
+.dd-pop.sm .dd-opt{font-size:var(--fs-label)}
+.dd-ot{line-height:1.35}
+.dd-ot small{font-size:var(--fs-1);font-weight:400}
+.dd-none{font-size:var(--fs-2)}
+.dd-grp{font-size:var(--fs-1);font-weight:560}
+.sidebar .nav-item>svg{width:var(--icon);height:var(--icon)}
+html body .sidebar .user{font-size:var(--fs-2)}
+html body .hero .greeting{font-size:30px;line-height:1.12;letter-spacing:-.045em}
+@media (max-width:640px){
+html body .hero .greeting{font-size:26px}
+}
+.composer textarea{font-size:var(--fs-4)}
+html body .user-msg{font-size:15px;line-height:1.55}
+.sw{stroke-width:1}
+html body :is(.btn):not(.auth-root *){font-size:var(--fs-2);font-weight:500;letter-spacing:-.003em;line-height:1}
+html body [data-tip]:not(.auth-root *):hover::after{font-size:var(--fs-1);font-weight:460;letter-spacing:0}
+html body .field:not(.auth-root *){font-size:var(--fs-3)}
+html body :is(.group,.pl-seg):not(.auth-root *)>button{font-size:var(--fs-2);font-weight:460}
+html body .menu-item:not(.auth-root *){font-size:var(--fs-2);font-weight:430}
+html body .menu-item:not(.auth-root *) .sc{font-size:var(--fs-1)}
+html body .modal.sm h2{font-size:var(--fs-4)!important;line-height:22px}
+html body .modal.sm p{line-height:21px}
+html body .sk-mh{font-size:var(--fs-4);font-weight:560}
+html body .kbd{font-size:var(--fs-1);font-weight:500}
+.adm-pg-n{font-size:var(--fs-label);font-variant-numeric:tabular-nums}
+.adm-pg-n b{font-weight:560}
+.adm-pg{font-size:var(--fs-label);font-weight:500;font-variant-numeric:tabular-nums}
+.bk-head-n{font-size:var(--fs-label)}
+.bk-act,.bk-all{font:inherit;font-size:var(--fs-label);font-weight:500}
+.bk-n{font-variant-numeric:tabular-nums}
+@media (max-width:640px){
+.bk-bar:not(.compact) .bk-n{font-size:var(--fs-1)}
+}
+html body .cm-find input{font-size:var(--fs-2)}
+@media (max-width:640px){
+.cm-back{font-weight:560}
+}
+.adm-pager.compact .adm-pg-n{font-size:var(--fs-1)}
+.msg-sources{font-size:var(--fs-1)}
+.src-n{font-size:var(--fs-1);font-weight:600;line-height:16px;font-variant-numeric:tabular-nums}
+.src-fav-l{font-size:var(--fs-1);font-weight:700;line-height:1}
+.src-h{font-style:normal;font-size:var(--fs-1)}
+.ai-msg a.cite{font-size:var(--fs-1);font-weight:600;line-height:16px;font-variant-numeric:tabular-nums}
+.cite-pop{font-size:var(--fs-label);line-height:1.35}
+.cite-pop b{font-weight:600}
+.cite-pop-h em{font-style:normal;font-size:var(--fs-1)}
+.msg-sources .src-more{font:inherit}
+.wl-sum-h{font-size:var(--fs-2)}
+.wl-sum-h em{font-style:normal;font-size:var(--fs-1)}
+.wl-sum-more{font-size:var(--fs-label)}
+.sy-tick{stroke-width:1.8}
+.art-dl-note{font-size:var(--fs-1);font-variant-numeric:tabular-nums}
+.sr h4{font-size:var(--fs-label);font-weight:560}
+.sr-dim{font-style:normal;font-size:var(--fs-label)}
+.sr-sum .ag-diff{font-size:var(--fs-2)}
+.cv-mh{font-size:var(--fs-1);font-weight:560;letter-spacing:.02em;text-transform:none}
+.cv-mh.big{font-size:var(--fs-3)}
+.cv-ed-load{font-size:var(--fs-2)}
+.bp-chip{font-size:var(--fs-1)}
+.bp-mi{font-size:var(--fs-2)}
+.bp-nt-note{font-size:var(--fs-2);line-height:1.55}
+.bp-agent-t{font-size:var(--fs-1);line-height:1.35}
+.bp-dialog-h{font-size:var(--fs-1)}
+}
+@layer levitate.syn-over{
+.modal.sm h2{font-weight:560}
+}
+/* Cỡ icon viết thẳng trong các thành phần dùng chung (khối mã, bảng, hộp chọn repo, khung Terminal, Trình duyệt, Tệp,
+   thẻ hỏi): trang chat đổi cỡ ở đó thì ở đây vẫn giữ. data-ph là tên hình, chỉ có khi dùng bộ icon riêng. */
+@layer levitate.icon{
+.tp-x>svg.ph,.fp-row>.ag-chev>svg.ph{width:11px;height:11px}
+.cb-tools svg.ph,.md-tbl-bar svg.ph,.md-img-link>svg.ph,.tp-add>svg.ph,.tp-re>svg.ph,.bp-mi>.ck>svg.ph,
+  .bp-empty>.btn>svg.ph,.fp-row>svg.ph,.fp-search>svg.ph,.gh-grp-t>svg.ph,.gh-cur>.btn>svg.ph,.gh-ok>svg.ph,
+  .ask-f>.btn>svg.ph,.dd-search>svg.ph{width:14px;height:14px}
+.cb-tools svg[data-ph=play],.md-file>svg.ph,.md-cxlink>svg.ph,.tp-tab>button>svg.ph:not(.tp-x>*),
+  .bp-tab>button>svg.ph:not(.tp-x>*),.fp-search>.icon-btn>svg.ph,.fp-note>.btn>svg.ph,.gh-fix>svg.ph,.gh-grp-b>svg.ph,
+  .gh-cur span>svg.ph,.ask-o>svg.ph{width:13px;height:13px}
+.md-cxlink>svg[data-ph=arrow-square-out],.gh-grp-k>svg.ph,.gh-hint svg.ph{width:12px;height:12px}
+.bp-new>svg.ph,.bp-acts>.icon-btn>svg.ph,.bp-menu>.bp-mi>svg.ph,.bp-bar>.icon-btn svg.ph,.gh-search svg.ph,
+  .gh-acc>.btn>svg.ph,.viz-zoom>svg.ph,.ask-h>svg.ph,.dd-ot~.ck>svg.ph{width:15px;height:15px}
+.bp-acts>.icon-btn>svg[data-ph^=dots-three],.viz-full-x>svg.ph{width:16px;height:16px}
+.dr-btn>svg.ph{width:17px;height:17px}
+.gh-head>.icon-btn>svg.ph{width:18px;height:18px}
+.gh-head>svg.ph{width:22px;height:22px}
+}

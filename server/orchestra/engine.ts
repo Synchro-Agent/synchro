@@ -120,7 +120,7 @@ const STUDIO_PLAN = "- Đây là lượt tạo sản phẩm (thiết kế, slide
   + " cuối.";
 // Synchro Code: thành viên không có công cụ, không chạm workspace; nhánh đổi code trả bản vá để trưởng nhóm áp lần
 // lượt bằng công cụ sửa tệp của nó (qua chế độ quyền của phiên). Hai nhánh không bao giờ ghi cùng một workspace.
-const CODE_PLAN = "- Đây là Synchro Code: thành viên không sửa được tệp, nhánh đổi code sẽ trả bản vá để bạn áp."
+const CODE_PLAN = "- Đây là Levitate: thành viên không sửa được tệp, nhánh đổi code sẽ trả bản vá để bạn áp."
   + " Chia sao cho hai nhánh không sửa cùng một tệp nếu được; nhánh đọc / phân tích / viết kiểm thử riêng là nhánh"
   + " tốt.";
 const CODE_WORK = [
@@ -132,7 +132,7 @@ const CODE_WORK = [
 // Chế độ chỉ phân tích của Synchro Code (Architect/Plan, Debug): người dùng chọn chưa sửa code, hay chỉ muốn một bản
 // sửa nhỏ nhất do chính trưởng nhóm viết. Thành viên chỉ trả nhận định, không viết bản vá nào để khỏi tốn lời gọi cho
 // thứ không ai áp.
-const CODE_PLAN_READ = "- Đây là Synchro Code ở chế độ chỉ phân tích: thành viên không sửa tệp và không viết bản vá."
+const CODE_PLAN_READ = "- Đây là Levitate ở chế độ chỉ phân tích: thành viên không sửa tệp và không viết bản vá."
   + " Chia thành các nhánh đọc / phân tích / đối chiếu độc lập.";
 const CODE_READ = [
   "Bạn không có công cụ và không sửa được tệp nào. Lượt này chỉ phân tích: trả lời bằng chữ (nhận định, giả thuyết,"
@@ -690,7 +690,7 @@ export async function orchestrate(inp: Job, d: Deps): Promise<OrchOut> {
 // Synchro Code: trưởng nhóm là người duy nhất ghi workspace. Bản vá áp lần lượt theo thứ tự nhánh bằng công cụ sửa tệp
 // của nó (đi qua chế độ quyền của phiên như mọi lần sửa), bản đã báo xung đột thì gộp tay hoặc nói thật với người dùng.
 const CODE_LEAD = [
-  "Đây là Synchro Code. Thành viên không sửa tệp nào: nhánh đổi code nộp bản vá (khối ```diff). Bạn là người duy nhất",
+  "Đây là Levitate. Thành viên không sửa tệp nào: nhánh đổi code nộp bản vá (khối ```diff). Bạn là người duy nhất",
   "sửa workspace: đọc lại tệp, áp các bản vá theo đúng thứ tự nhánh bên dưới bằng công cụ sửa tệp của bạn, chạy kiểm",
   "tra nếu có. Nhánh ghi \"xung_dot\" là bản vá không áp thẳng được (đụng nhánh trước hay không khớp tệp): tự gộp phần",
   "đó cho đúng, không gộp được thì nói rõ với người dùng phần nào chưa áp.",

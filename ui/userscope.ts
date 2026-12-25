@@ -24,7 +24,7 @@ export const ls = {
 
 /**
  * Đăng xuất kèm "Xóa dữ liệu trên thiết bị này": xóa mọi khóa u:<uid>:* của tài khoản đó (đoạn chat, dự án, phiên Code, hướng dẫn, cài đặt)
- * trong localStorage và sessionStorage, cùng bản nháp ô soạn tin (sessionStorage draft:<uid>). Cài đặt của cả trình duyệt (giao diện, ngôn ngữ)
+ * trong localStorage và sessionStorage, cùng bản nháp ô soạn tin của bản trước (sessionStorage draft:<uid>). Cài đặt của cả trình duyệt (giao diện, ngôn ngữ)
  * và dữ liệu của tài khoản khác giữ nguyên. Kho đoạn chat IndexedDB của tài khoản (ui/chatidb.ts, "synchro-chats:<uid>") cũng bị xóa cả cơ sở
  * dữ liệu; kho của tài khoản khác giữ nguyên. Trả về số khóa đã xóa (không tính cơ sở dữ liệu IndexedDB).
  *

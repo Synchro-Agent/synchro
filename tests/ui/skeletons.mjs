@@ -1,7 +1,8 @@
 // Khung chờ đúng kích thước (ui/skeleton.tsx) trong Chrome ẩn trên npm run dev:mock: giữ chậm đúng yêu cầu mạng làm phần đó chờ (phiên đăng
 // nhập, danh sách đoạn chat, nội dung đoạn chat, mã của khung artifact, mã trang cài đặt) 1,5 giây, đo khung chờ, thả ra rồi đo phần thật:
 // vị trí và cỡ phải khớp (lệch tối đa vài px), và đo CLS (tổng layout-shift của trình duyệt) từ lúc mở tới lúc xong.
-// - Mở app: thanh trái, thanh bên nổi, ô tìm, dòng đoạn chat, lời chào, ô soạn tin (máy tính và 375px); mở thẳng một đoạn chat: ô soạn tin dưới đáy.
+// - Mở app: tấm thanh bên, mục điều hướng, dòng đoạn chat, tài khoản, lời chào, ô soạn tin (máy tính và 375px); mở
+// thẳng một đoạn chat: ô soạn tin dưới đáy.
 // - Thiết bị mới (trình duyệt chưa có đoạn chat): dòng chờ ở thanh bên cùng cỡ dòng thật, không nói "Chưa có đoạn chat nào" khi chưa biết.
 // - Đoạn chat đang tải từ máy chủ: bong bóng tin của người dùng và cột câu trả lời đúng chỗ.
 // - Khung artifact đang tải: cùng chỗ, cùng bề rộng, thanh tiêu đề cùng cao (khung hẹp: tiêu đề hai hàng), có sẵn tên artifact.
@@ -20,7 +21,17 @@ const clsLog = [];
 const { cookie, uid } = await login(B);
 // Một đoạn chat có tin trên máy chủ (để dựng đoạn chat "đang tải từ máy chủ"): luôn là đoạn chat ngắn của riêng bộ này (cùng đường đồng bộ
 // của app), không lấy một đoạn chat bất kỳ còn trên máy giả lập: đoạn chat dài thì mở ra cuộn xuống cuối, tin đầu nằm trên mép màn hình.
-const findSrv = async (id) => (await (await fetch(B + "/api/chats?since=0", { headers: { cookie } })).json()).items.filter((i) => i.kind === "chat" && !i.deleted && i.id === String(id)).map((i) => JSON.parse(i.data))[0];
+// Đọc theo trang như app (ui/chatsync.ts): máy giả lập chạy lâu có hơn 2.000 mục (kể cả đoạn chat
+// đã xóa), đoạn chat vừa đưa lên nằm ở trang sau, chỉ đọc trang đầu thì tưởng là chưa lưu được.
+const findSrv = async (id) => {
+  for (let since = 0, i = 0; i < 50; i++) {
+    const j = await (await fetch(`${B}/api/chats?since=${since}`, { headers: { cookie } })).json();
+    const hit = j.items.find((x) => x.kind === "chat" && !x.deleted && x.id === String(id));
+    if (hit) return JSON.parse(hit.data);
+    if (!j.more) return undefined;
+    since = j.next;
+  }
+};
 let srv = null, srvId = 0;
 {
   const id = Date.now() - 86_400_000; srvId = id;
@@ -117,19 +128,24 @@ try {
     await P("Page.navigate", { url: B + "/" });
     await until(`!!document.querySelector(".boot")`, 20000);
     await sleep(500);
-    const boot = { panel: await R(".boot-panel"), search: await R(".boot-search"), row: await R(".boot-rows .sk-chat"), rail: await R(".boot-rail"), greet: await R(".boot-greet"), box: await R(".boot-box") };
+    const boot = { panel: await R(".boot-panel"), nav: await R(".boot-nav .boot-row"),
+      row: await R(".boot-rows .sk-chat"), user: await R(".boot-user"),
+      greet: await R(".boot-greet"), box: await R(".boot-box") };
     await t.shot(`${w}-1-boot`);
     await until(`!!document.querySelector(".hero .composer")`, 30000);
     await unhold();
     await sleep(1800);
-    const real = { panel: await R(".shell-side .sidebar"), search: await R(".side-search"), row: await R(".chat-scroll .chat-list .chat-item"), rail: await R(".rail"), greet: await R(".hero .greeting"), box: await R(".hero .composer") };
+    const real = { panel: await R(".app>aside.sidebar"), nav: await R(".sidebar .nav .nav-item"),
+      row: await R(".chat-scroll .chat-list .chat-item"),
+      user: await R(".sidebar .side-bottom .user"), greet: await R(".hero .greeting"),
+        box: await R(".hero .composer") };
     await t.shot(`${w}-1-app`);
     if (!phone) {
-      same("thanh trái", boot.rail, real.rail, ["l", "w"], 1);
-      same("thanh bên nổi", boot.panel, real.panel, ["l", "t", "w", "h"], 1);
-      same("ô tìm", boot.search, real.search, ["l", "t", "w", "h"], 1);
+      same("tấm thanh bên", boot.panel, real.panel, ["l", "t", "w", "h"], 1);
+      same("mục điều hướng đầu tiên", boot.nav, real.nav, ["l", "t", "w", "h"], 1);
       same("dòng đoạn chat (cỡ, lề)", boot.row, real.row, ["l", "w", "h"], 1);
-    } else ok(!boot.panel && !boot.rail, "điện thoại: không vẽ thanh bên (thanh bên thật là ngăn kéo đang đóng)", boot);
+      same("tài khoản ở đáy thanh bên", boot.user, real.user, ["l", "t", "h"], 1);
+    } else ok(!boot.panel, "điện thoại: không vẽ thanh bên (thanh bên thật là ngăn kéo đang đóng)", boot);
     same("ô soạn tin", boot.box, real.box, ["l", "t", "w", "h"], 3);
     same("dòng lời chào (trên, trái)", boot.greet, real.greet, ["l", "t"], 3);
     same("lời chào một dòng như khung chờ (cao)", boot.greet, real.greet, ["h"], 3);
@@ -159,7 +175,8 @@ try {
       await until(`!!document.querySelector(".hero .composer")`, 30000);
       await sleep(400);
       const sk = await R(".sk-list .sk-chat");
-      const says = await ev(`document.querySelector(".shell-side")?.innerText.includes("Chưa có đoạn chat nào")`);
+      const says = await ev(`document.querySelector(".app>aside.sidebar")?.innerText
+        .includes("Chưa có đoạn chat nào")`);
       await t.shot(`${w}-2-list-wait`);
       ok(BEFORE || (!!sk && !says), "đang về: dòng chờ, không nói “Chưa có đoạn chat nào”", { sk, says });
       await until(`!!document.querySelector(".chat-scroll .chat-list .chat-item")`, 15000);

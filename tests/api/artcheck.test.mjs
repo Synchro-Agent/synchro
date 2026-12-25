@@ -1,7 +1,7 @@
 // Model tự đọc lại artifact (read_artifact) và ảnh từ URL ngoài trong artifact (/api/artimg) — npm run dev:mock.
 // Từng sót (synchro.net.nz): bộ slide lớn bị lược khỏi lịch sử gửi model, model trả lời "công cụ không cho mình đọc artifact";
 // ảnh Wikimedia trong slide "biến mất" vì khung artifact chỉ cho ảnh nhúng.
-const B = "http://localhost:3200";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 500)); };
 let cookie = process.env.SYNCHRO_ADMIN_COOKIE ?? "";

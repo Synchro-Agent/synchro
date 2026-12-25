@@ -14,6 +14,30 @@ function reloadOnce(e: unknown): never {
   throw e;
 }
 
+// Next báo tệp CSS của phần tải chậm là xong ngay khi vừa xin, nên màn vẽ ra khi chưa có kiểu rồi nhảy chỗ (Cài đặt → Bộ
+// não xô xuống 289px). Tự gắn thẻ <link> và chỉ báo xong khi nó đã tải; thẻ mang data-precedence và đứng sau thẻ "next"
+// cuối cùng, đúng chỗ React sẽ đặt, nên thứ tự ưu tiên giữa các tệp CSS không đổi và React nhận lại được thẻ này.
+const styles = new Map<string, Promise<void>>();
+function styleReady(href: string): Promise<void> {
+  const had = styles.get(href);
+  if (had) return had;
+  const p = new Promise<void>((ok, bad) => {
+    const links = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][data-precedence="next"]')];
+    const old = links.find((l) => l.getAttribute("href")?.split("?")[0] === href);
+    if (old?.sheet) return ok();
+    const l = old ?? document.createElement("link");
+    l.addEventListener("load", () => ok());
+    l.addEventListener("error", () => { styles.delete(href); l.remove(); bad(new Error(`stylesheet: ${href}`)); });
+    if (old) return;
+    l.rel = "stylesheet"; l.href = href; l.dataset.precedence = "next";
+    const last = links.at(-1);
+    if (last) last.after(l); else document.head.append(l);
+  });
+  styles.set(href, p);
+  return p;
+}
+if (typeof document !== "undefined") globalThis._N_E_STYLE_LOAD = styleReady;
+
 /** Thành phần tải chậm. fallback: hiện trong lúc tải (null: không hiện gì, dùng cho hộp thoại và phần phụ; hàm: khung chờ dựng theo props,
  *  như khung artifact đã biết tên). preload: tải trước khi rê chuột vào nút mở. */
 export function lazyView<P extends object>(load: () => Promise<ComponentType<P>>, fallback: React.ReactNode | ((p: P) => React.ReactNode) = <ViewLoading />) {

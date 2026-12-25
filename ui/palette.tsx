@@ -17,7 +17,6 @@ export type PaletteGo = {
   app: (id: string) => void;
   skillHub: (q?: string) => void;
   project: (id: number) => void;
-  code?: (id: number) => void;
   brain?: (title: string) => void;
   autopilot?: () => void;
   /** Lọc thanh bên theo thẻ. */
@@ -71,7 +70,10 @@ type Remote = {
 };
 
 const MAX_SHOWN = 500;
-export function CommandPalette({ chats, projects, codes, cmds, go, seed, onClose }: { codes?: { id: number; title: string; archived?: boolean }[]; chats: { id: number; title: string; tags?: string[]; msgs: { text: string; role?: string; files?: string[] }[] }[]; projects?: PaletteProject[]; cmds: PaletteCmd[]; go: PaletteGo; seed?: () => string; onClose: () => void }) {
+export function CommandPalette({ chats, projects, cmds, go, seed, onClose }: {
+  chats: { id: number; title: string; tags?: string[]; msgs: { text: string; role?: string; files?: string[] }[] }[];
+  projects?: PaletteProject[]; cmds: PaletteCmd[]; go: PaletteGo; seed?: () => string; onClose: () => void;
+}) {
   const [q, setQ] = useState("");
   // Ô nhập luôn nhận chữ ngay; danh sách lọc lại sau, không chặn phím gõ.
   const dq = useDeferredValue(q);
@@ -129,7 +131,6 @@ export function CommandPalette({ chats, projects, codes, cmds, go, seed, onClose
     // Một ký tự khớp gần như mọi tin: chỉ tìm trong tiêu đề.
     const deep = words.join("").length >= 2;
     const add = (r: Omit<Row, "hay"> & { hay?: string }) => out.push({ ...r, hay: fold(`${r.label} ${r.sub ?? ""} ${r.hay ?? ""}`) });
-    for (const c of codes ?? []) if (go.code) add({ key: "code:" + c.id, group: "Phiên Code", label: c.title || "Phiên code", sub: c.archived ? tr("Đã lưu trữ") : undefined, icon: <I.Code size={16} />, run: () => go.code!(c.id) });
     for (const n of notes) if (go.brain) add({ key: "note:" + n.title, group: "Bộ não", label: n.title, sub: n.snippet?.replace(/\s+/g, " ").slice(0, 80), hay: words.join(" "), icon: <I.Brain size={16} />, run: () => go.brain!(n.title) });
     for (const c of cmds) add({ key: "cmd:" + c.id, group: "Lệnh", label: c.label, icon: c.icon, keys: c.keys, hay: c.hay, run: c.run });
     const tagN = new Map<string, { tag: string; n: number }>();
@@ -151,7 +152,7 @@ export function CommandPalette({ chats, projects, codes, cmds, go, seed, onClose
     if (deep) for (const p of projects ?? []) {
       if (p.archived) continue;
       const doc = (p.ctx ?? []).find((d) => words.every((w) => `${fold(p.name)} ${fold(d.name)}`.includes(w) || ((d.text?.length ?? 0) < 400_000 && foldOf(d).includes(w))));
-      add({ key: "proj:" + p.id, group: "Dự án", label: p.name, sub: doc?.name ?? p.desc?.slice(0, 80), icon: doc ? <I.Clip size={16} /> : <I.Folder size={16} />, hay: doc ? words.join(" ") : undefined, run: () => go.project(p.id) });
+      add({ key: "proj:" + p.id, group: "Dự án", label: p.name, sub: doc?.name ?? p.desc?.slice(0, 80), icon: doc ? <I.Clip size={16} /> : <I.Layers size={16} />, hay: doc ? words.join(" ") : undefined, run: () => go.project(p.id) });
     }
     if (rem) {
       for (const a of rem.autopilot) {
@@ -160,14 +161,18 @@ export function CommandPalette({ chats, projects, codes, cmds, go, seed, onClose
           icon: <I.Autopilot size={16} />, run: () => go.autopilot?.() });
       }
       for (const a of rem.arts) add({ key: `art:${a.conv}:${a.title}`, group: "Artifact và ứng dụng", label: a.title, sub: tr("Artifact"), icon: <I.Shapes size={16} />, run: () => go.artifact(a.conv, a.title) });
-      for (const a of rem.apps) add({ key: "app:" + a.id, group: "Artifact và ứng dụng", label: a.title, sub: tr(a.visibility === "org" ? "Ứng dụng dùng chung" : "Ứng dụng"), icon: <I.GetApps size={16} />, run: () => go.app(a.id) });
+      for (const a of rem.apps) {
+        add({ key: "app:" + a.id, group: "Artifact và ứng dụng", label: a.title,
+          sub: tr(a.visibility === "org" ? "Ứng dụng dùng chung" : "Ứng dụng"), icon: <I.Download size={16} />,
+          run: () => go.app(a.id) });
+      }
       for (const s of rem.skills) add({ key: "skill:" + s.name, group: "Skill và thư viện", label: s.name, sub: s.description.slice(0, 90), icon: <I.Scroll size={16} />, run: () => go.skillHub(s.name) });
       for (const l of [...rem.libs, ...catLibs]) add({ key: "lib:" + l.name, group: "Skill và thư viện", label: l.name, sub: `${tr("Thư viện")} · ${l.skillCount} skill`, icon: <I.Plugins size={16} />, run: () => go.skillHub(l.name) });
     }
     // Chưa gõ gì: lệnh và vài đoạn chat gần đây. Đã gõ: mọi nhóm, mỗi nhóm trước tiên hiện 6 kết quả kèm dòng "Xem tất cả N kết quả", nhóm theo thứ tự cố định.
     if (!words.length) return { cuts, rows: [...out.filter((r) => r.group === "Lệnh"), ...out.filter((r) => r.group === "Đoạn chat").slice(0, PER_GROUP)] };
     const order = [
-      "Lệnh", "Thẻ", "Đoạn chat", "Phiên Code", "Dự án", "Bộ não", "Autopilot", "Artifact và ứng dụng",
+      "Lệnh", "Thẻ", "Đoạn chat", "Dự án", "Bộ não", "Autopilot", "Artifact và ứng dụng",
       "Skill và thư viện",
     ];
     const scored = out.map((r) => ({ r, s: score(r.hay, words, r.label) })).filter((x) => x.s > 0);
@@ -177,7 +182,7 @@ export function CommandPalette({ chats, projects, codes, cmds, go, seed, onClose
       return [...l.slice(0, PER_GROUP), { key: "more:" + g, group: g, label: `${tr("Xem tất cả")} ${l.length} ${tr("kết quả")}`, icon: <I.Search size={16} />, hay: "", more: true, run: () => setOpen((o) => [...o, g]) }];
     });
     return { rows, cuts };
-  }, [dq, chats, projects, codes, notes, cmds, rem, catLibs, go, open]);
+  }, [dq, chats, projects, notes, cmds, rem, catLibs, go, open]);
 
   useEffect(() => { setSel(0); setOpen([]); }, [dq]);
   useEffect(() => { list.current?.querySelector<HTMLElement>(`[data-i="${sel}"]`)?.scrollIntoView({ block: "nearest" }); }, [sel]);
@@ -208,7 +213,7 @@ export function CommandPalette({ chats, projects, codes, cmds, go, seed, onClose
                   <span className="pal-i">{r.icon}</span>
                   <span className="pal-t"><span data-notr={r.group === "Lệnh" || r.more ? undefined : true}>{r.label}</span>{r.sub && <span className="muted" data-notr> — {r.sub}</span>}</span>
                   {r.keys && <kbd className="pal-k">{r.keys}</kbd>}
-                  {i === sel && <I.Enter size={14} />}
+                  {i === sel && <I.Enter size={16} />}
                 </button>
                 {cuts[r.group] && rows[i + 1]?.group !== r.group ? <div className="pal-cut" role="presentation">{tr("Đang hiện")} {MAX_SHOWN} / {cuts[r.group]} {tr("kết quả")}. {tr("Gõ thêm để thu hẹp.")}</div> : null}
               </div>

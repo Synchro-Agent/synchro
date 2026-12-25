@@ -9,6 +9,7 @@ import { WebSocketServer } from "ws";
 import { capsReply, codeDone, revReply, studioStep } from "./mock-caps.mjs";
 import { EL, elevenHandler, scribeConnect } from "./mock-eleven.mjs";
 import { composioHandler } from "./mock-composio.mjs";
+import { zapierHandler } from "./mock-zapier.mjs";
 import { solidPng } from "./mock-png.mjs";
 import { EMBED_LOG, embedHandler } from "./mock-embed.mjs";
 import { replicateHandler } from "./mock-replicate.mjs";
@@ -362,7 +363,8 @@ function browserStep(msgs, names) {
 // Kịch bản nhiều bước của agent Synchro Code (kiểm thử chế độ quyền, tự sửa PR):
 // - "#seq=[{"tool":"write_file","args":{…}},{"tool":"bash","args":{…}}]": gọi lần lượt từng công cụ, mỗi bước một lượt, rồi tóm tắt kết quả.
 // - Lượt tự sửa PR ("[Tự sửa PR #n] …"): CI lỗi vì tệp BROKEN thì xóa tệp đó rồi commit; góp ý "thêm tệp X" thì tạo X rồi commit.
-// "#think": kèm khối suy nghĩ (thinking) như model thật bật suy nghĩ.
+// "#think": kèm khối suy nghĩ (thinking) như model thật bật suy nghĩ; "#think-en": suy nghĩ tiếng Anh hai đoạn như phần
+// lớn model viết, cho kiểm thử bản dịch suy nghĩ của Prism (tests/prism-host/ai-ch5-11-23.mjs).
 // Mảng JSON ngay sau "#seq=": đọc tới ngoặc đóng cân bằng (sau câu lệnh có thể còn ghi chú bộ não nhắc lại, cũng có dấu ]).
 function seqJson(q) {
   const i = q.indexOf("#seq=[");
@@ -389,13 +391,16 @@ function seqPlan(q) {
   if (add) steps.push({ tool: "write_file", args: { path: add, content: `# ${add}\n\nThêm theo góp ý review.\n` } }, { tool: "bash", args: { command: `git add -A && git commit -qm 'Thêm ${add} theo góp ý review'`, description: "Commit theo góp ý" } });
   return steps;
 }
+const THINK_EN = "I should re-read the request before touching any file.\n\nThe smallest change is the safest one, so I "
+  + "will make it first and then run the tests to confirm nothing else broke.";
 function seqStep(q, msgs) {
   const steps = seqPlan(q);
   if (!steps) return null;
   const i = msgs.findLastIndex((x) => x.role === "user" && (typeof x.content === "string" || (Array.isArray(x.content) && !x.content.some((c) => c.type === "tool_result"))));
   const after = msgs.slice(i + 1);
   const k = after.filter((x) => x.role === "assistant").length;
-  const think = q.includes("#think") ? `Suy nghĩ bước ${k + 1}: xem lại yêu cầu và chọn công cụ phù hợp.` : "";
+  const think = q.includes("#think-en") ? THINK_EN : q.includes("#think")
+    ? `Suy nghĩ bước ${k + 1}: xem lại yêu cầu và chọn công cụ phù hợp.` : "";
   if (k < steps.length) return { tool: { name: steps[k].tool, args: steps[k].args ?? {} }, think };
   const outs = after.filter((x) => x.role === "user" && Array.isArray(x.content)).flatMap((x) => x.content.filter((c) => c.type === "tool_result"))
     .map((c) => (typeof c.content === "string" ? c.content : (c.content ?? []).map((y) => y.text ?? "").join(" ")));
@@ -540,6 +545,36 @@ function longMd() {
   const secs = [1, 2, 3, 4, 5, 6, 7, 8].map((k) => `## Mục ${k}\n\n${para(k)} ${para(k)}\n\n${list(k)}\n\n${para(k)}${k === 3 ? `\n\n${table}` : k === 5 ? `\n\n${code1}` : k === 7 ? `\n\n${code2}` : ""}`);
   return `Đây là bản tổng hợp dài.\n\n${secs.join("\n\n")}\n\nHết bài.`;
 }
+// Câu trả lời cho "#hostmd": cùng các khối Markdown mà lượt mẫu của replica Prism (workbench/replica.js) vẽ — bảng,
+// checklist, đường kẻ, trích dẫn, hai thẻ cảnh báo kiểu GitHub và một khối code 56 dòng (Prism hiện nút gập từ 48
+// dòng) — để kiểm thử các kênh làm đẹp của Prism (tests/prism-host/enhancer-*.mjs) so được hai bên.
+function hostMd() {
+  const code = Array.from({ length: 56 }, (_, i) => {
+    const ln = String(i + 1).padStart(2, "0");
+    if (i === 0) return "// Mẫu đồng bộ tông màu chủ nhà (56 dòng, đủ để Prism hiện nút gập)";
+    if (i === 1) return "export function syncCascadeTonalBridge(root, cascadeId, palette) {";
+    if (i === 2) {
+      return "  const tonalVars = ['--ag-cs-tonal-0', '--ag-cs-tonal-1', '--ag-cs-tonal-2', '--ag-cs-tonal-3'];";
+    }
+    if (i === 54) return "  return { cascadeId, palette, synced: tonalVars.length, idleFps: 0 };";
+    if (i === 55) return "}";
+    return `  const step_${ln} = root.getAttribute('data-ag-cs-palette') || palette; // dòng ${ln}`;
+  }).join("\n");
+  return [
+    "Đã đối chiếu các khối hiển thị của câu trả lời với chủ nhà gốc.",
+    "| Phần bổ sung | Bộ chọn / biến của chủ nhà | Trạng thái |\n|---|---|---|\n"
+      + "| Biến nền mới | --nux-radius-* / --onyx-key | Đủ năm chủ đề |\n"
+      + "| Góc hội thoại | .agy-shortcut-keycap / .agy-scroll-bottom | Sáng và tối |\n"
+      + "| Khối chữ mới | .md-table-host / task-list | Không viền |",
+    "- [x] Nối biến --nux-radius-* và --onyx-key của chủ nhà\n- [ ] Đợt 2: thẻ duyệt, biểu mẫu và khung phụ",
+    "---",
+    "> Tông nền lạnh nhiều tầng, viền trên sáng nhẹ; công tắc ở thanh trên đổi giữa bản gốc và Prism.",
+    "> [!TIP]\n> Rê chuột vào dải bên trái của hội thoại để mở mục lục các câu hỏi.",
+    "> [!IMPORTANT]\n> Alt+↑ / Alt+↓ nhảy giữa các lượt hỏi, kể cả khi đang chọn trong khối code.",
+    "```js\n" + code + "\n```",
+    "Xong phần đối chiếu.",
+  ].join("\n\n");
+}
 function reply(provider, id, msgs, maxTokens, effort, sys = "") {
   const q = lastUserText(msgs).trim();
   if (q.startsWith("Đoạn chat cần đặt tên:")) return { text: mockTitle(q), q };
@@ -572,6 +607,11 @@ function reply(provider, id, msgs, maxTokens, effort, sys = "") {
   // "#longmd": câu trả lời Markdown dài (khoảng 2.000 từ: tiêu đề, danh sách, bảng, hai khối code) cho bài đo số lần vẽ lúc chữ chảy
   // (tests/ui/render-perf.mjs, blueprint B2). Tên khác #longtext của CLI giả lập (tools/mock-cli/agy) để không bắt nhầm.
   if (/#longmd\b/.test(q)) return { text: longMd(), q };
+  if (/#hostmd\b/.test(q)) return { text: hostMd(), q };
+  // Đường dẫn tệp viết trần trong câu trả lời: trang xem tệp Omni của Prism bắt lấy (tests/prism-host/omni-ch2-4.mjs).
+  if (/#omnilink\b/.test(q)) {
+    return { text: "Trang mẫu nằm ở trang/index.html, kiểu chữ ở trang/a.css và bảng số liệu ở trang/bang.csv cả.", q };
+  }
   // "#prefs": nhắc lại khối <user_preferences> (Hướng dẫn cho Synchro) có trong system prompt — kiểm thử hướng dẫn tới được model.
   if (q.includes("#prefs")) { const m = /<user_preferences>([\s\S]*?)<\/user_preferences>/.exec(`${sys}\n${JSON.stringify(msgs ?? [])}`); return { text: m ? `PREFS: ${m[1].replace(/\\n/g, "\n").trim().replace(/\s+/g, " ")}` : "PREFS: none", q }; }
   // "#pjins": nhắc lại phần dự án trong lời nhắc hệ thống, như CLI giả lập. Đường tương thích OpenAI
@@ -633,7 +673,10 @@ function memoryReply(sys, q) {
 const SIDE = /^(Việc cần tự động hóa:|Đoạn chat cần (chưng cất|đặt tên):|Hồ sơ:|Trang cần biên soạn:|Các tên trong bộ não:|Các chủ đề cần xếp bản đồ:|Những điều đã biết về người dùng:|Bản người dùng tự viết:|Skill cần phân loại:|Các skill cần thẩm định:)/;
 const capsFor = (sys, q, msgs, tools, none) => {
   if (stallNow(q, msgs)) return { text: "Mình sẽ mở trình duyệt và làm ngay." };
-  if (q.includes("#media") || q.includes("#cxlink") || /#longmd\b/.test(q) || SIDE.test(q)) return null; // lệnh thử / lời gọi của bộ não: trả lời ở reply
+  // lệnh thử / lời gọi của bộ não: trả lời ở reply
+  if (q.includes("#media") || q.includes("#cxlink") || /#(longmd|hostmd|omnilink)\b/.test(q) || SIDE.test(q)) {
+    return null;
+  }
   // "#tool=tên" ép gọi đúng công cụ đó trước mọi câu trả lời mẫu (trừ lệnh thử sửa artifact #rev).
   if (!none && q.includes("#tool=") && !/#rev\s*\d+/.test(q)) { const w = wantTool(q, tools); if (w) return { tool: w }; }
   const mem = memoryReply(sys, q);
@@ -794,6 +837,7 @@ async function handler(req, res) {
   if (p === "/favicon-hits" && req.method === "GET") return send(res, 200, Object.fromEntries(favHits));
   // Composio Connect (MCP cá nhân, đăng nhập OAuth): /composio/… và /.well-known/…/composio nằm ở mock-composio.mjs.
   if (await composioHandler(req, res, p, b)) return;
+  if (await zapierHandler(req, res, p, b)) return;
   // Embedding (tìm kiếm theo nghĩa): xử lý trước phần ghi "yêu cầu gần nhất", để lời embed chạy nền không đè lên lượt chat mà kiểm thử đọc.
   if (p === "/_debug/embeds") return send(res, 200, EMBED_LOG);
   if (req.method === "POST" && await embedHandler(p, b, auth, valid, (code, obj) => send(res, code, obj))) return;

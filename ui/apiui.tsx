@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import * as I from "./icons";
 import { Dropdown } from "./listbox";
+import { usd } from "./i18n";
 import { useApp } from "./store";
 import { call, ago } from "./adminui";
 import { refreshModels } from "./models";
@@ -74,7 +75,7 @@ function KeyForm({ p, busy, err, ws, onCancel, onSave }: { p: ApiProvider; busy:
           )}
         </>
       )}
-      {err && <div className="api-err" role="alert"><I.Alert size={14} /><span>{err}</span></div>}
+      {err && <div className="api-err" role="alert"><I.Alert size={16} /><span>{err}</span></div>}
       <div className="api-actions">
         <button type="button" className="btn" onClick={onCancel} disabled={busy}>Cancel</button>
         <button type="submit" className="btn dark" disabled={!can}>{busy
@@ -85,7 +86,6 @@ function KeyForm({ p, busy, err, ws, onCancel, onSave }: { p: ApiProvider; busy:
   );
 }
 
-const usd = (v: number) => `$${v.toFixed(2)}`;
 // Số dư API đã nạp: hãng không báo số dư cho khóa, nên quản trị viên nhập số tiền đã nạp; Synchro trừ dần theo chi phí thật.
 function CreditRow({ p, credit, onChange, owner }: { p: ApiProvider; credit: Credit | null; onChange: (s: ApiState) => void; owner: boolean }) {
   const app = useApp();
@@ -183,7 +183,7 @@ export function ProviderCard({ p, onChange, credit, bare = false }: { p: ApiProv
           )}
         </div>
       </div>
-      {p.status === "error" && p.error && !edit && <div className="api-err in"><I.Alert size={14} /><span>{p.error}</span></div>}
+      {p.status === "error" && p.error && !edit && <div className="api-err in"><I.Alert size={16} /><span>{p.error}</span></div>}
       {!owner && !p.configured && !bare && <p className="api-own"><I.Lock size={12} /><span>Only the Owner can add, change or remove API keys.</span></p>}
       {edit && <KeyForm p={p} busy={busy} err={err} ws={ws} onCancel={() => setEdit(false)} onSave={save} />}
       {!edit && p.configured && !SERVICE.has(p.id) && credit !== undefined && <CreditRow p={p} credit={credit} onChange={onChange} owner={owner} />}
@@ -212,7 +212,10 @@ export function TestBox({ catalog }: { catalog: ProviderInfo[] }) {
     try { setOut(await call<{ text: string; ms: number }>("POST", "/api/admin/apikeys/test", { model, prompt: q })); }
     catch (e) { setOut({ error: (e as Error).message }); } finally { setBusy(false); }
   };
-  if (!all.length) return <div className="api-empty"><I.SetKey size={18} /><span>Add a key above, then send a test message to any model here.</span></div>;
+  if (!all.length) {
+    return <div className="api-empty"><I.Key size={18} />
+      <span>Add a key above, then send a test message to any model here.</span></div>;
+  }
   return (
     <div className="api-test">
       <div className="api-test-row">
@@ -222,7 +225,7 @@ export function TestBox({ catalog }: { catalog: ProviderInfo[] }) {
           ? <><Spinner className="api-spin" />Sending…</> : "Send test"}</button>
       </div>
       {out && (out.error
-        ? <div className="api-err" role="alert"><I.Alert size={14} /><span>{out.error}</span></div>
+        ? <div className="api-err" role="alert"><I.Alert size={16} /><span>{out.error}</span></div>
         : <div className="api-reply"><div className="api-reply-h"><span className="api-badge ok"><i />Works</span><span className="d">{(out.ms! / 1000).toFixed(1)} s</span></div><p data-notr>{out.text}</p></div>)}
     </div>
   );
@@ -234,7 +237,7 @@ export function ApiPanel({ embedded = false }: { embedded?: boolean }) {
   const [err, setErr] = useState("");
   const load = () => call<ApiState>("GET", "/api/admin/apikeys").then((x) => { setS(x); setErr(""); }).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
-  if (err) return <div className="empty" style={{ marginTop: 80 }}><I.Alert size={28} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div>;
+  if (err) return <div className="empty" style={{ marginTop: 80 }}><I.Alert size={24} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div>;
   if (!s) return <SettingsSkeleton />;
   const chat = s.providers.filter((p) => !SERVICE.has(p.id));
   const voice = s.providers.filter((p) => p.id === "elevenlabs");
@@ -245,7 +248,7 @@ export function ApiPanel({ embedded = false }: { embedded?: boolean }) {
   return (
     <>
       {!embedded && <div className="adm-head">
-        <div className="adm-badge"><I.SetKey size={22} /></div>
+        <div className="adm-badge"><I.Key size={22} /></div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="s-title">API</div>
           <div className="d">Connect Synchro to AI providers with your own API keys. One key unlocks every model that provider offers your account.</div>
@@ -254,9 +257,9 @@ export function ApiPanel({ embedded = false }: { embedded?: boolean }) {
       <div className="api-sum">
         <div><b data-notr>{nConn}</b><span>Providers connected</span></div>
         <div><b data-notr>{nModels}</b><span>Chat models available</span></div>
-        <p><I.Lock size={13} />Keys are encrypted on the server and never sent back to the browser.</p>
+        <p><I.Lock size={14} />Keys are encrypted on the server and never sent back to the browser.</p>
       </div>
-      {!s.owner && <p className="api-own top"><I.Lock size={13} /><span>Only the Owner can add, change or remove shared API keys and prepaid balances. As an administrator you can refresh model lists and send test messages.</span></p>}
+      {!s.owner && <p className="api-own top"><I.Lock size={14} /><span>Only the Owner can add, change or remove shared API keys and prepaid balances. As an administrator you can refresh model lists and send test messages.</span></p>}
 
       <h3 className="sec">Chat models</h3>
       <div className="api-list">{chat.map((p) => <ProviderCard key={p.id} p={p} onChange={setS} credit={s.credits?.find((c) => c.provider === p.id) ?? null} />)}</div>

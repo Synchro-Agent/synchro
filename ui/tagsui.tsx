@@ -20,11 +20,11 @@ export function TagPicker({ tags, all, onChange, onBack }: { tags: string[]; all
   return (
     <div className="tag-pick">
       <div className="tag-pick-h">
-        <button type="button" className="icon-btn" onClick={onBack} aria-label={tr("Quay lại")}><I.Icon name="ChevronL" size={15} /></button>
+        <button type="button" className="icon-btn" onClick={onBack} aria-label={tr("Quay lại")}><I.Icon name="ChevronL" size={16} /></button>
         <b>{tr("Gắn thẻ")}</b>
       </div>
       {/* cm-find: mũi tên xuống từ ô tìm đi vào danh sách thẻ (ui/a11y.ts), cùng kiểu ô tìm của menu +. */}
-      <div className="cm-find"><I.Search size={14} /><input autoFocus value={q} maxLength={40} placeholder={tr("Tìm hoặc tạo thẻ…")} aria-label={tr("Tìm hoặc tạo thẻ")}
+      <div className="cm-find"><I.Search size={16} /><input autoFocus value={q} maxLength={40} placeholder={tr("Tìm hoặc tạo thẻ…")} aria-label={tr("Tìm hoặc tạo thẻ")}
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); if (t) { flip(exists ? list.find((x) => tagKey(x.tag) === tagKey(t))!.tag : t); setQ(""); } }
@@ -53,7 +53,7 @@ export function TagChips({ tags, onPick, onOpen, max = 3 }: { tags: string[]; on
   const more = tags.length - max;
   return (
     <div className="tb-tags" role="list" aria-label={tr("Thẻ")}>
-      <button type="button" role="listitem" className="tag-chip compact" onClick={onOpen} aria-label={`${tr("Thẻ")}: ${tags.join(", ")}`} title={tags.map((t) => `#${t}`).join(" ")}><I.Icon name="Tag" size={13} /><span>{tags.length}</span></button>
+      <button type="button" role="listitem" className="tag-chip compact" onClick={onOpen} aria-label={`${tr("Thẻ")}: ${tags.join(", ")}`} title={tags.map((t) => `#${t}`).join(" ")}><I.Icon name="Tag" size={14} /><span>{tags.length}</span></button>
       {tags.slice(0, max).map((t) => <button type="button" role="listitem" key={tagKey(t)} className="tag-chip full" onClick={() => onPick(t)} title={`${tr("Lọc đoạn chat có thẻ")} #${t}`}><span aria-hidden>#</span><span data-notr>{t}</span></button>)}
       {more > 0 && <span className="tag-chip full more" title={tags.slice(max).map((t) => `#${t}`).join(" ")} data-notr>+{more}</span>}
     </div>

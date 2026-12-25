@@ -1,0 +1,87 @@
+/* Khung Xcode: thanh chọn scheme và nơi chạy, danh sách lỗi, nhật ký. Màu lấy từ approval/base.css (sáng / tối). */
+.xc-tabs[hidden]{display:none}
+.xc{display:flex;flex-direction:column;height:100%;min-height:0}
+.xc-bar{flex:none;display:flex;flex-direction:column;gap:7px;padding:10px 12px;border-bottom:.5px solid var(--border)}
+.xc-bar:empty{display:none}
+.xc-line{display:flex;align-items:center;gap:7px;min-width:0}
+.xc-name{font-weight:500}
+.xc-sel{appearance:none;min-width:0;height:28px;padding:0 24px 0 10px;font:inherit;font-size:var(--fs-2);
+  color:var(--text);background:var(--card);border:.5px solid var(--border);border-radius:var(--r-2);
+  text-overflow:ellipsis;cursor:pointer;background-repeat:no-repeat;background-position:right 9px center;
+  background-size:9px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none' stroke='%23888' stroke-width='1.2'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E")}
+.xc-sel:hover:not(:disabled){border-color:var(--border-strong)}
+.xc-sel:disabled{opacity:.6;cursor:default}
+.xc-ib{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;background:none;
+  color:var(--text-2);border-radius:var(--r-2)}
+.xc-ib:hover{background:var(--hover);color:var(--text)}
+.xc .btn{flex:none;display:inline-flex;align-items:center;gap:5px;height:27px;padding:0 12px;font-size:var(--fs-2);
+  line-height:1;transition:background .15s}
+.xc .btn.dark:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 84%,var(--bg))}
+.xc-state{flex:1;min-width:0;text-align:right;color:var(--text-2);font-size:var(--fs-2);
+  font-variant-numeric:tabular-nums}
+.xc-dot{display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:var(--text-3);
+  vertical-align:1px}
+.xc-dot.ok{background:var(--ok)}
+.xc-dot.bad{background:var(--danger)}
+.xc-dot.on{background:var(--text-2);animation:xc-on 1.6s ease-in-out infinite}
+@keyframes xc-on{50%{opacity:.25}}
+.xc-body{flex:1 1 auto;min-height:0;overflow-y:auto}
+.xc-head{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 12px;font-weight:500}
+.xc-list{list-style:none;margin:0;padding:0}
+.xc-pb{border-bottom:.5px solid var(--border)}
+.xc-row{display:flex;align-items:flex-start;gap:8px;width:100%;padding:8px 12px;border:0;background:none;
+  text-align:left}
+button.xc-row:hover{background:var(--hover)}
+.xc-row svg{flex:none;margin-top:2px;color:var(--danger)}
+.warn .xc-row svg{color:var(--text-3)}
+.xc-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.xc-msg{overflow-wrap:anywhere;white-space:pre-wrap}
+.xc-at{color:var(--text-3);font-size:var(--fs-1);overflow-wrap:anywhere}
+.xc-code{margin:0 12px 8px;padding:6px 0;overflow-x:auto;border:.5px solid var(--border);border-radius:var(--r-2);
+  background:var(--card);font:var(--fs-1)/1.65 var(--font-mono)}
+.xc-code>div{width:max-content;min-width:100%;padding-right:12px;white-space:pre;tab-size:4}
+.xc-code .n{display:inline-block;width:40px;padding-right:10px;text-align:right;color:var(--text-3);
+  user-select:none}
+.xc-code .hit{background:color-mix(in srgb,var(--danger) 13%,transparent)}
+.warn .xc-code .hit{background:var(--hover)}
+.xc-do{display:flex;flex-wrap:wrap;align-items:center;gap:7px;min-height:27px;padding:0 12px 10px}
+.xc-note{padding:0 12px 8px 35px;color:var(--text-3);font-size:var(--fs-2)}
+.xc-fail{padding:10px 0 0}
+.xc-fail .xc-msg{padding:0 12px 10px;font-size:var(--fs-2)}
+.xc-warns summary,.xc-fold{display:flex;align-items:center;gap:8px;min-height:38px;padding:4px 12px;border:0;
+  background:none;text-align:left;color:var(--text-2);cursor:pointer;list-style:none}
+.xc-warns summary::-webkit-details-marker{display:none}
+.xc-warns summary::before,.xc-fold::before{content:"";flex:none;width:6px;height:6px;margin:0 3px;
+  border-right:1.2px solid var(--text-3);border-bottom:1.2px solid var(--text-3);transform:rotate(-45deg);
+  transition:transform .15s}
+.xc-warns[open] summary::before,.xc-fold[aria-expanded="true"]::before{transform:rotate(45deg)}
+.xc-warns summary:hover,.xc-fold:hover{color:var(--text)}
+.xc-logbox{flex:0 0 auto;display:flex;flex-direction:column;min-height:0;border-top:.5px solid var(--border)}
+.xc-logbox[hidden],.xc-log[hidden]{display:none}
+.xc-logh{flex:none;display:flex;align-items:center;padding-right:12px}
+.solo .xc-body{flex:none}
+.solo .xc-logbox{flex:1;border-top:0}
+.solo .xc-log{flex:1;min-height:0}
+.xc-log{height:34vh;margin:0;padding:2px 12px 12px;overflow:auto;color:var(--text-2);
+  font:var(--fs-1)/1.6 var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.xc-err,.xc-tip{display:flex;align-items:center;gap:10px;margin:10px 12px 4px;padding:9px 12px;
+  border-radius:var(--r-2);background:var(--card);border:.5px solid var(--border);font-size:var(--fs-2)}
+.xc-err{color:var(--danger);overflow-wrap:anywhere}
+.xc-link{margin:10px 12px 4px;padding:11px 13px 0;border:.5px solid var(--border);border-radius:var(--r-2);
+  background:var(--card);font-size:var(--fs-2)}
+.xc-link p{margin:0 0 8px}
+.xc-link .bad{color:var(--danger);overflow-wrap:anywhere}
+.xc-link ol{margin:0 0 10px;padding-left:18px;color:var(--text-2);line-height:1.7}
+.xc-link .xc-do{padding:0 0 11px}
+.xc-wait{padding:40px 24px;text-align:center;color:var(--text-3)}
+.xc-empty{max-width:380px;margin:0 auto;padding:56px 24px;text-align:center;color:var(--text-3)}
+.xc-empty b{display:block;margin:12px 0 4px;color:var(--text);font-weight:500}
+.xc-empty p{margin:0 0 16px;text-wrap:balance}
+.xc-empty .btn:not(.dark){color:var(--text)}
+.xc-empty .xc-do{justify-content:center;padding:0}
+button:focus-visible,summary:focus-visible,select:focus-visible,pre:focus-visible,.xc-code:focus-visible{
+  outline:2px solid var(--text-2);outline-offset:-1px}
+/* Khung kéo hẹp: trạng thái xuống dòng riêng, các nút giữ nguyên cỡ. */
+@media (max-width:400px){.xc-acts{flex-wrap:wrap}.xc-state{flex:1 0 100%;text-align:left}
+  .xc-state:empty{display:none}}
+@media (prefers-reduced-motion:reduce){.xc *{transition:none!important;animation:none!important}}

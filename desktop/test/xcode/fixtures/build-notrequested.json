@@ -1,0 +1,26 @@
+{
+  "actionTitle" : "(Transient Testing)",
+  "analyzerWarningCount" : 0,
+  "analyzerWarnings" : [
+
+  ],
+  "destination" : {
+    "architecture" : "",
+    "deviceId" : "",
+    "deviceName" : "",
+    "modelName" : "",
+    "osVersion" : "",
+    "platform" : ""
+  },
+  "endTime" : 1797959613.725,
+  "errorCount" : 0,
+  "errors" : [
+
+  ],
+  "startTime" : 1797959613.725,
+  "status" : "notRequested",
+  "warningCount" : 0,
+  "warnings" : [
+
+  ]
+}

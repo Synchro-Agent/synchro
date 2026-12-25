@@ -1,0 +1,29 @@
+{
+  "actionTitle" : "Build for Testing \"Mau\"",
+  "analyzerWarningCount" : 0,
+  "analyzerWarnings" : [
+
+  ],
+  "destination" : {
+    "architecture" : "undefined_arch",
+    "deviceId" : "dvtdevice-DVTiOSDeviceSimulatorPlaceholder-iphonesimulator:placeholder",
+    "deviceName" : "Any iOS Simulator Device",
+    "modelName" : "GenericiOS SimulatorSimulator",
+    "osVersion" : "",
+    "platform" : "iOS Simulator"
+  },
+  "endTime" : 1797959635.678,
+  "errorCount" : 0,
+  "errors" : [
+
+  ],
+  "startTime" : 1797959630.113,
+  "status" : "succeeded",
+  "warningCount" : 1,
+  "warnings" : [
+    {
+      "issueType" : "Warning",
+      "message" : "Traditional headermap style is no longer supported; please migrate to using separate headermaps and set 'ALWAYS_SEARCH_USER_PATHS' to NO."
+    }
+  ]
+}

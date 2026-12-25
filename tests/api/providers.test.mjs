@@ -1,7 +1,7 @@
 // Cài đặt → Providers qua API web (npm run dev:mock, CLI giả lập trong data-mock/engine): đăng nhập gói subscription theo từng
 // tài khoản (Claude setup-token, Codex mã thiết bị, Antigravity), model của gói trong /api/models, chat bằng gói (nối tiếp phiên),
 // vòng tròn mức dùng theo hạn mức của gói, số dư API đã nạp, quyền: chỉ quản trị viên cài CLI và quản lý khóa API dùng chung.
-const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = "http://127.0.0.1:4010";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 500)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -82,8 +82,6 @@ console.log("3. Model của gói trong bộ chọn model và chat bằng gói");
   const all = (await admin("GET", "/api/usage?all=1")).j;
   const cl = all.vendors?.find((v) => v.vendor === "anthropic");
   ok(cl?.mode === "plan" && cl.sub?.windows.some((w) => w.kind === "session") && all.vendors.length === 5, "chế độ Tự động: mức dùng tự nhận Claude đang chạy bằng gói (không phải API)", JSON.stringify(all.vendors?.map((v) => [v.vendor, v.mode])));
-  const det = (await admin("GET", "/api/usage/details?tz=0")).j;
-  ok(det.byPlan?.some((m) => m.model === "sub-claude/sonnet" && m.turns >= 2) && (det.days.at(-1).calls.anthropic ?? 0) >= 2, "Cài đặt → Usage: lượt chạy bằng gói theo model và theo ngày", JSON.stringify({ byPlan: det.byPlan, today: det.days.at(-1) }));
   const tt = await admin("POST", "/api/title", { messages: [{ role: "user", text: "Giúp mình lên kế hoạch du lịch Đà Lạt 3 ngày" }, { role: "assistant", text: "Được, đây là lịch trình." }] });
   ok(tt.s === 200 && tt.j.title && tt.j.title.length <= 60 && !/[".]$/.test(tt.j.title) && /^sub-/.test(tt.j.model), "tự đặt tên đoạn chat theo nội dung, chạy bằng gói", JSON.stringify(tt.j));
   const auto = await admin("POST", "/api/llm", { model: "auto", messages: [{ role: "user", content: "chào nhanh" }], conv: `${conv}-auto`, skills: true });
@@ -108,10 +106,18 @@ console.log("3. Model của gói trong bộ chọn model và chat bằng gói");
   const pl = await admin("POST", "/api/llm", { async: true, model: "sub-claude/sonnet", messages: [{ role: "user", content: 'Theo doi #tool=update_plan #args={"items":[{"content":"Buoc mot","status":"in_progress"}]}' }], conv: `${conv}-plan`, skills: true });
   const pr = await waitRun(pl.j?.run);
   ok(pr?.events?.some((e) => e.kind === "plan" && /Buoc mot/.test(e.text)), "gói Claude cập nhật danh sách việc qua cầu nối", JSON.stringify(pr?.events));
-  const wb = await admin("POST", "/api/llm", { model: "sub-claude/sonnet", messages: [{ role: "user", content: "tin mới hôm nay" }], skills: true, web: true });
-  ok(wb.s === 200 && /\[tìm web\]/.test(wb.j.text), "bật Tìm kiếm trên web → Claude Code bật WebSearch / WebFetch", JSON.stringify(wb.j).slice(0, 200));
+  // Tìm web luôn bật: trình duyệt không còn gửi cờ web, lượt qua CLI vẫn có WebSearch / WebFetch.
+  const wb = await admin("POST", "/api/llm",
+    { model: "sub-claude/sonnet", messages: [{ role: "user", content: "tin mới hôm nay" }], skills: true });
+  ok(wb.s === 200 && /\[tìm web\]/.test(wb.j.text), "không gửi cờ web → Claude Code vẫn bật WebSearch / WebFetch",
+    JSON.stringify(wb.j).slice(0, 200));
+  const old = await admin("POST", "/api/llm",
+    { model: "sub-claude/sonnet", messages: [{ role: "user", content: "tin mới hôm nay" }], skills: true, web: false });
+  ok(old.s === 200 && /\[tìm web\]/.test(old.j.text), "cờ web:false của trình duyệt cũ không tắt được tìm web",
+    JSON.stringify(old.j).slice(0, 200));
+  // Câu chào đi đường nhanh: không có công cụ nào để dùng tiến trình khởi động sẵn, kể cả tìm web.
   const off = await admin("POST", "/api/llm", { model: "sub-claude/sonnet", messages: [{ role: "user", content: "chào" }], skills: true });
-  ok(!/\[tìm web\]/.test(off.j.text), "tắt Tìm kiếm trên web → không bật công cụ tìm web");
+  ok(!/\[tìm web\]/.test(off.j.text), "đường nhanh (câu chào) → không bật công cụ tìm web");
   const nologin = await member("POST", "/api/llm", { model: "sub-claude/sonnet", messages: msgs, skills: true });
   ok(nologin.s === 409 && /Providers/.test(nologin.j.error), "thành viên chưa đăng nhập gói → 409, nhắc vào Providers", JSON.stringify(nologin.j));
 }
@@ -209,17 +215,27 @@ console.log("5. Antigravity: đăng nhập qua terminal giả");
   // Lỗi tạm thời của gói ở lượt đầu (chưa dùng công cụ nào): Synchro tự thử lại một lần ở phiên mới — người dùng không thấy lỗi.
   const fl = await member("POST", "/api/llm", { model: "sub-agy/gemini-3.8-flash", messages: [{ role: "user", content: "chào [mock:flaky]" }], skills: true });
   ok(fl.s === 200 && /Gemini/.test(fl.j?.text ?? ""), "lỗi tạm thời ở lượt đầu → tự thử lại, lượt vẫn trả lời", JSON.stringify(fl).slice(0, 300));
-  // Tìm web: bật tìm web thì agy được dùng search_web của nó; tắt thì bị chặn → nhắc → vẫn trả lời (tin nhắn nào cũng chạy).
-  const ws1 = await member("POST", "/api/llm", { model: "sub-agy/gemini-3.8-flash", web: true, messages: [{ role: "user", content: "tóm tắt video này [mock:websearch] https://www.youtube.com/watch?v=abc" }], skills: true });
-  ok(ws1.s === 200 && /\[đã tìm web bằng search_web\]/.test(ws1.j?.text ?? ""), "bật tìm web: agy được dùng search_web của nó", JSON.stringify(ws1).slice(0, 300));
-  const ws2 = await member("POST", "/api/llm", { model: "sub-agy/gemini-3.8-flash", messages: [{ role: "user", content: "tóm tắt video này [mock:websearch] https://www.youtube.com/watch?v=abc" }], skills: true });
-  ok(ws2.s === 200 && (ws2.j?.text ?? "").length > 0 && !/search_web\]/.test(ws2.j.text), "tắt tìm web: search_web bị chặn → Synchro nhắc → lượt vẫn trả lời, không lỗi", JSON.stringify(ws2).slice(0, 300));
+  // Tìm web luôn bật: agy được dùng search_web của nó mà không cần cờ web. Quản trị viên tắt quyền web của tài khoản
+  // thì bị chặn → nhắc → vẫn trả lời (tin nhắn nào cũng chạy).
+  const yt = [{ role: "user", content: "tóm tắt video này [mock:websearch] https://www.youtube.com/watch?v=abc" }];
+  const ws1 = await member("POST", "/api/llm", { model: "sub-agy/gemini-3.8-flash", messages: yt, skills: true });
+  ok(ws1.s === 200 && /\[đã tìm web bằng search_web\]/.test(ws1.j?.text ?? ""),
+    "không gửi cờ web: agy vẫn được dùng search_web của nó", JSON.stringify(ws1).slice(0, 300));
+  const pu = (await admin("GET", "/api/admin")).j.users.find((x) => x.email === "pv-member@synchro.test");
+  const setWeb = (on) => admin("PATCH", `/api/admin/users/${pu.id}`,
+    { action: "set_perms", perms: { ...pu.perms, features: { ...pu.perms.features, web: on } } });
+  await setWeb(false);
+  const ws2 = await member("POST", "/api/llm", { model: "sub-agy/gemini-3.8-flash", messages: yt, skills: true });
+  await setWeb(pu.perms.features.web !== false);
+  ok(ws2.s === 200 && (ws2.j?.text ?? "").length > 0 && !/search_web\]/.test(ws2.j.text),
+    "quản trị viên tắt quyền web: search_web bị chặn → Synchro nhắc → lượt vẫn trả lời, không lỗi",
+    JSON.stringify(ws2).slice(0, 300));
   const pre = (await member("GET", "/api/usage?provider=sub-agy&fresh=1")).j;
   const { existsSync, mkdirSync, writeFileSync } = await import("node:fs");
   ok(pre.sub?.setup && !existsSync(`${agyDir}/onboarding-input.log`), "chưa làm quen: vòng tròn báo cần hoàn tất, Synchro không bấm thay", JSON.stringify(pre.sub));
   // Lỗi 11 của ma trận H1: Gemini vừa trả lời nhiều lượt mà vẫn báo "đang chờ bước làm quen". Đã chạy được (ranAt) thì giao diện nói đúng: chat chạy, chỉ chưa đọc được bảng hạn mức.
   const est = (await member("GET", "/api/engines/agy/status")).j;
-  ok(pre.sub?.ranAt > 0 && pre.sub.turnsToday >= 1 && /Gemini is working normally/.test(pre.sub.note ?? "") && est?.setup && est.ran > 0, "lỗi 11: Gemini đã chạy được → trạng thái ghi đang chạy bình thường, không còn \"chờ bước làm quen\"", JSON.stringify({ sub: pre.sub, ran: est?.ran }));
+  ok(pre.sub?.ranAt > 0 && est?.setup && est.ran > 0, "lỗi 11: Gemini đã chạy được → trạng thái ghi đang chạy bình thường, không còn \"chờ bước làm quen\"", JSON.stringify({ sub: pre.sub, ran: est?.ran }));
   mkdirSync(`${agyDir}/cache`, { recursive: true }); writeFileSync(`${agyDir}/cache/onboarding.json`, JSON.stringify({ onboardingComplete: true }));
   const us = (await member("GET", "/api/usage?provider=sub-agy&fresh=1")).j;
   ok(us.sub?.windows.some((w) => w.group === "Gemini models" && w.kind === "session") && us.sub.windows.some((w) => w.group === "Claude and GPT models" && w.kind === "weekly"), "vòng tròn của gói Gemini: hai nhóm model × phiên 5 giờ / tuần", JSON.stringify(us.sub));

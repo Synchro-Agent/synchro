@@ -7,30 +7,39 @@
 
 :root{
   --gl-blur:4px;--gl-sat:1.7;--gl-bright:1.04;
-  --gl-fill:rgba(250,249,245,.42);
-  --gl-fill-small:rgba(250,249,245,.56);
+  --gl-fill:rgba(246,246,246,.72);
+  --gl-fill-small:rgba(250,250,250,.56);
   /* Menu, hộp thoại, thông báo: nền đặc hẳn (chủ dự án: không được nhìn xuyên xuống nội dung bên dưới). */
-  --gl-fill-thick:rgb(247,246,241);
-  --gl-hair:rgba(17,18,16,.10);
-  --gl-shadow:0 10px 30px rgba(17,18,16,.11),0 2px 6px rgba(17,18,16,.07);
-  --gl-shadow-small:0 3px 10px rgba(17,18,16,.08),0 1px 2px rgba(17,18,16,.07);
+  --gl-fill-thick:rgb(252,252,252);
+  --gl-hair:rgba(0,0,0,.10);
+  --gl-shadow:0 10px 30px rgba(0,0,0,.11),0 2px 6px rgba(0,0,0,.07);
+  --gl-shadow-small:0 3px 10px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.07);
   --gl-shine:.95;
   --gl-spring:cubic-bezier(.2,.9,.25,1.12);
 }
 [data-theme="dark"]{
-  --gl-fill:rgba(28,29,26,.52);
-  --gl-fill-small:rgba(238,236,229,.075);
-  --gl-fill-thick:rgb(22,23,20); /* nền đặc: menu đè lên nội dung không để lộ chữ phía dưới */
-  --gl-hair:rgba(238,236,229,.07);
+  --gl-fill:rgba(28,28,28,.62);
+  --gl-fill-small:rgba(255,255,255,.075);
+  --gl-fill-thick:rgb(24,24,24); /* nền đặc: menu đè lên nội dung không để lộ chữ phía dưới */
+  --gl-hair:rgba(255,255,255,.07);
   --gl-shadow:0 14px 38px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.4);
   --gl-shadow-small:0 4px 14px rgba(0,0,0,.4),0 1px 3px rgba(0,0,0,.3);
   --gl-shine:.4;
 }
 
-/* Ánh sáng nền cho kính có cái để khúc xạ: trung tính như bộ nhận diện (không màu nhấn) — vùng sáng Ivory ấm và bóng Graphite rất nhẹ. */
-body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:radial-gradient(40vw 40vw at 80% 10%,rgba(255,255,252,.75),transparent 70%),radial-gradient(44vw 44vw at 10% 90%,rgba(133,134,126,.16),transparent 70%),radial-gradient(30vw 30vw at 62% 82%,rgba(217,214,204,.55),transparent 70%)}
-[data-theme="dark"] body::before{background:radial-gradient(40vw 40vw at 80% 10%,rgba(238,236,229,.055),transparent 70%),radial-gradient(44vw 44vw at 10% 90%,rgba(133,134,126,.08),transparent 70%),radial-gradient(30vw 30vw at 62% 82%,rgba(238,236,229,.03),transparent 70%)}
+/* Sương ngọc trai: ánh sáng nền cho kính có cái để khúc xạ. Ba vùng sáng rất nhạt (--sy-mist-1..3): xanh ở góc dưới
+   phải, tím nhạt ở góc trên phải (sau thanh trên, không ở góc trái vì tấm thanh bên che), hồng dưới ô soạn tin; giữa
+   trang vẫn trắng / #121212, không ngả màu sau chữ. Đứng yên: thanh bên, ô soạn tin, lối tắt và nút thanh trên đều là
+   kính nằm trên lớp này, sương trôi thì chúng phải làm mờ lại mỗi khung hình. Chỉ khi vào trang chủ sương hiện dần và
+   trôi về chỗ một lần (2,4s / 2,8s) rồi thôi. Phủ rộng hơn màn hình 12% mỗi phía để chỗ trôi không lộ mép. */
+body::before,body::after{content:"";position:fixed;inset:-12%;z-index:-1;pointer-events:none}
+body::before{background:radial-gradient(38% 46% at 76% 90%,var(--sy-mist-1),transparent 70%),
+  radial-gradient(30% 40% at 84% 6%,var(--sy-mist-2),transparent 72%)}
+body::after{background:radial-gradient(28% 34% at 52% 104%,var(--sy-mist-3),transparent 70%)}
+body:has(.hero)::before{animation:sy-mist-in 2.4s var(--sy-ease-out) backwards}
+body:has(.hero)::after{animation:sy-mist-in-2 2.8s var(--sy-ease-out) .15s backwards}
+@keyframes sy-mist-in{from{opacity:0;transform:translate3d(2.5%,2%,0) scale(1.03)}}
+@keyframes sy-mist-in-2{from{opacity:0;transform:translate3d(-2%,2%,0)}}
 .app{background:transparent}
 
 /* ---- structure ---- */
@@ -52,19 +61,25 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 [data-theme="dark"] .overlay{background:rgba(0,0,0,.38)}
 
 /* ---- the glass material ---- */
-html body :is(.sidebar,.dock .composer,.hero .composer,.tk .tk-comp,.send,.scroll-down,.menu,.model-menu,.usermenu,.model-sub,.modal,.toast,.chip,.btn:not(.dark):not(.danger),.seg,.topbar .icon-btn){
+html body :is(.dock .composer,.hero .composer,.tk .tk-comp,.send,.scroll-down,.menu,.model-menu,.usermenu,.model-sub,
+  .modal,.toast,.chip,.btn:not(.dark):not(.danger),.seg,.topbar .icon-btn){
   background:transparent;border:0;
-  box-shadow:0 0 0 .5px var(--gl-hair),var(--gl-shadow-small);
-  transition:scale .5s var(--gl-spring),box-shadow .35s var(--gl-ease,ease),color .2s;
+  box-shadow:0 0 0 .5px var(--gl-hair),var(--gl-depth,var(--gl-shadow-small));
+  transition:box-shadow .16s var(--gl-ease,ease),color .16s;
 }
-html body :is(.sidebar,.dock .composer,.hero .composer,.tk .tk-comp,.menu,.model-menu,.usermenu,.model-sub,.modal,.toast){box-shadow:0 0 0 .5px var(--gl-hair),var(--gl-shadow)}
+html body :is(.dock .composer,.hero .composer,.tk .tk-comp,.menu,.model-menu,.usermenu,.model-sub,.modal,.toast){
+  box-shadow:0 0 0 .5px var(--gl-hair),var(--gl-shadow)}
+/* Menu, hộp thoại, thông báo: bóng sâu và mềm. Đi qua biến vì luật vật liệu kính đầu tiên (:is có
+   .btn:not(.dark):not(.danger)) có độ ưu tiên cao hơn luật ngay trên lẫn mọi luật riêng của khung nổi. */
+:is(.menu,.model-menu,.usermenu,.model-sub,.modal,.toast){--gl-depth:var(--gl-shadow)}
 html body :is(.chip,.btn,.seg,.topbar .icon-btn,.modal,.dock .composer,.hero .composer,.tk .tk-comp,.send):not(.menu){position:relative}
 
-html body :is(.sidebar,.dock .composer,.hero .composer,.tk .tk-comp,.send,.scroll-down,.menu,.model-menu,.usermenu,.model-sub,.modal,.toast,.chip,.btn:not(.dark):not(.danger),.seg,.topbar .icon-btn)::before{
+html body :is(.dock .composer,.hero .composer,.tk .tk-comp,.send,.scroll-down,.menu,.model-menu,.usermenu,.model-sub,
+  .modal,.toast,.chip,.btn:not(.dark):not(.danger),.seg,.topbar .icon-btn)::before{
   content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
   background:var(--gl-fill);
-  -webkit-backdrop-filter:blur(var(--gl-blur)) saturate(var(--gl-sat)) brightness(var(--gl-bright));
-  backdrop-filter:blur(var(--gl-blur)) saturate(var(--gl-sat)) brightness(var(--gl-bright));
+  -webkit-backdrop-filter:var(--gl-backdrop,blur(var(--gl-blur)) saturate(var(--gl-sat)) brightness(var(--gl-bright)));
+  backdrop-filter:var(--gl-backdrop,blur(var(--gl-blur)) saturate(var(--gl-sat)) brightness(var(--gl-bright)));
   box-shadow:inset 1px 1.5px 2px -1px rgba(255,255,255,calc(var(--gl-shine)*.55)),inset -1px -1.5px 2px -1px rgba(255,255,255,calc(var(--gl-shine)*.35)),inset 0 0 10px -2px rgba(255,255,255,calc(var(--gl-shine)*.08));
 }
 /* Làm mờ trước rồi mới khúc xạ ở viền: viền bẻ cong phần nền đã mờ nên chữ chạy qua mép không bị tách màu R/G/B, nhấp nháy ("lóa").
@@ -74,30 +89,36 @@ html[data-lens] body :is(.dock .composer,.send,.scroll-down)::before{
   backdrop-filter:blur(var(--gl-blur)) saturate(var(--gl-sat)) brightness(var(--gl-bright)) var(--lens,);
 }
 /* specular rim: bright at top-left and bottom-right like a lit edge */
-html body :is(.sidebar,.dock .composer,.hero .composer,.tk .tk-comp,.send,.scroll-down,.menu,.model-menu,.usermenu,.model-sub,.modal,.toast,.chip,.btn:not(.dark):not(.danger),.seg,.topbar .icon-btn):not([data-tip])::after{
+html body :is(.dock .composer,.hero .composer,.tk .tk-comp,.send,.scroll-down,.menu,.model-menu,.usermenu,.model-sub,
+  .modal,.toast,.chip,.btn:not(.dark):not(.danger),.seg,.topbar .icon-btn):not([data-tip])::after{
   content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:.75px;opacity:.55;transition:opacity .3s;
   background:linear-gradient(145deg,rgba(255,255,255,1),rgba(255,255,255,.2) 22%,rgba(255,255,255,.03) 45%,rgba(255,255,255,.03) 58%,rgba(255,255,255,.35) 80%,rgba(255,255,255,.9));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
 }
-[data-theme="dark"] :is(.sidebar,.dock .composer,.hero .composer,.tk .tk-comp,.send,.scroll-down,.menu,.model-menu,.usermenu,.model-sub,.modal,.toast,.chip,.btn,.seg,.topbar .icon-btn):not([data-tip])::after{
+[data-theme="dark"] :is(.dock .composer,.hero .composer,.tk .tk-comp,.send,.scroll-down,.menu,.model-menu,.usermenu,
+  .model-sub,.modal,.toast,.chip,.btn,.seg,.topbar .icon-btn):not([data-tip])::after{
   background:linear-gradient(145deg,rgba(255,255,255,.7),rgba(255,255,255,.12) 22%,rgba(255,255,255,.02) 45%,rgba(255,255,255,.02) 58%,rgba(255,255,255,.2) 80%,rgba(255,255,255,.55))}
 
 /* sizes: small controls are brighter, large panes are thicker so text stays readable */
 html body :is(.chip,.btn,.seg,.topbar .icon-btn,.send,.scroll-down){--gl-fill:var(--gl-fill-small);--gl-blur:2px}
-html body :is(.menu,.model-menu,.usermenu,.model-sub,.modal,.toast){--gl-fill:var(--gl-fill-thick);--gl-blur:22px;--gl-sat:1.9}
+/* Menu, hộp thoại, thông báo đặc hẳn nên lớp kính không làm mờ trang phía sau (vô ích, lại tốn): cả khung được mờ dần
+   lúc hiện ra mà không phải là tổ tiên của một lớp backdrop-filter. */
+html body :is(.menu,.model-menu,.usermenu,.model-sub,.modal,.toast){--gl-fill:var(--gl-fill-thick);--gl-backdrop:none}
 /* Nút nổi "cuộn xuống" / "↓ Đang tạo tiếp…" nằm đè lên chữ đang chảy: nền đặc như menu, kính mỏng từng gần như tan vào chữ phía dưới. */
 html body button.scroll-down.scroll-down{--gl-fill:var(--gl-fill-thick)}
-html body .sidebar{--gl-blur:16px;--gl-fill:color-mix(in srgb,var(--gl-fill) 80%,transparent)}
+/* Bảng bên (.sidebar): chất kính lỏng riêng, chung với thanh điều hướng (synchro-ds.css, --lg-*). */
 html body :is(.hero .composer,.tk .tk-comp){--gl-blur:14px}
+/* Ô soạn tin ở trang chủ, giao diện sáng: kính trắng hơn (trước đây trông như một hộp xám #F6F6F6 trên nền trắng). */
+:root:not([data-theme="dark"]) .hero .composer{--gl-fill:rgba(255,255,255,.82)}
 /* Ô nhập nổi trên chat đang cuộn: kính dày như ô nhập ở trang chủ (mờ 14px, phủ đậm hơn, bớt tăng bão hoà) để chữ chạy bên dưới chỉ còn
    là một sắc độ dịu; mờ 4px / phủ 42% để lộ từng dòng chữ thành vệt đậm nhạt chạy liên tục dưới kính. */
-html body .dock .composer{--gl-blur:14px;--gl-sat:1.25;--gl-fill:rgba(250,249,245,.62)}
-[data-theme="dark"] .dock .composer{--gl-fill:rgba(28,29,26,.68)}
-[data-theme="dark"] :is(.sidebar,.dock .composer,.hero .composer,.tk .tk-comp,.send,.scroll-down,.menu,.model-menu,.usermenu,.model-sub,.modal,.toast,.chip,.btn,.seg,.topbar .icon-btn){--text-2:#d2d2ce;--text-3:#a7a7a3}
+html body .dock .composer{--gl-blur:14px;--gl-sat:1.25;--gl-fill:rgba(255,255,255,.7)}
+[data-theme="dark"] .dock .composer{--gl-fill:rgba(28,28,28,.68)}
+[data-theme="dark"] :is(.sidebar,.dock .composer,.hero .composer,.tk .tk-comp,.send,.scroll-down,.menu,.model-menu,
+  .usermenu,.model-sub,.modal,.toast,.chip,.btn,.seg,.topbar .icon-btn){--text-2:#D4D4D4;--text-3:#A8A8A8}
 
-/* ---- interaction: light up on hover, grow slightly while pressed, spring back ---- */
-html body :is(.send,.scroll-down,.chip,.btn:not(.dark):not(.danger),.topbar .icon-btn)[data-press]{scale:1.07;transform:none}
-:is(.dock .composer,.hero .composer)[data-press]{scale:1.004}
+/* ---- interaction: hover / press only tint, ring or lift; controls never change size (synchro-ds.css, ngôn ngữ rê
+   chuột) ---- */
 html body :is(.chip,.btn,.topbar .icon-btn,.send,.scroll-down,.mic-wrap):is(:active,:hover){transform:none}
 html body :is(.dock .composer,.hero .composer,.tk .tk-comp):focus-within::after{opacity:1}
 /* shadow deepens when content scrolls beneath the dock */
@@ -105,8 +126,8 @@ html body .dock .composer[data-under="1"]{box-shadow:0 0 0 .5px var(--gl-hair),0
 [data-theme="dark"] .dock .composer[data-under="1"]{box-shadow:0 0 0 .5px var(--gl-hair),0 18px 48px rgba(0,0,0,.7),0 2px 8px rgba(0,0,0,.5)}
 
 /* ---- non-glass pieces that sit on glass ---- */
-.nav-item.active,.chat-item.active{background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.7),0 1px 3px rgba(17,18,16,.08)}
-[data-theme="dark"] .nav-item.active,[data-theme="dark"] .chat-item.active{background:rgba(255,255,255,.10);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.14)}
+/* Nền của hàng đang chọn là --row-active ở luật chung bên dưới cho cả hai giao diện; giao diện tối thêm viền mảnh. */
+[data-theme="dark"] :is(.nav-item,.chat-item).active{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.14)}
 .nav-item,.chat-item{border-radius:var(--r-plate)}
 .seg,.seg button{border-radius:999px}
 .chip{border-radius:var(--r-pill)}.btn{border-radius:var(--r-pill)}
@@ -119,10 +140,9 @@ html body button.send.send{--gl-fill:var(--ink-glass);color:var(--ink-glass-fg)}
 
 /* ---- accessibility (Apple: honour reduce transparency / reduce motion) ---- */
 @media (prefers-reduced-transparency:reduce){
-  html body :is(.sidebar,.dock .composer,.hero .composer,.tk .tk-comp,.send,.scroll-down,.menu,.model-menu,.usermenu,.model-sub,.modal,.toast,.chip,.btn,.seg,.topbar .icon-btn)::before{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}
-}
-@media (prefers-reduced-motion:reduce){
-  :is(.send,.scroll-down,.chip,.btn,.topbar .icon-btn,.dock .composer)[data-press]{scale:1}
+  html body :is(.dock .composer,.hero .composer,.tk .tk-comp,.send,.scroll-down,.menu,.model-menu,.usermenu,.model-sub,
+    .modal,.toast,.chip,.btn,.seg,.topbar .icon-btn)::before{background:var(--card);-webkit-backdrop-filter:none;
+    backdrop-filter:none}
 }
 
 /* .toast không nằm trong luật này: nó giữ tầng --z-toast của globals.css (luật này từng kéo nó về --z-sticky nên bảng artifact che nửa thông báo
@@ -131,32 +151,42 @@ html body :is(.menu,.model-menu,.usermenu,.model-sub,.modal,.sidebar,.dock .comp
 html body .sidebar{z-index:5}html body :is(.dock .composer,.hero .composer){z-index:6}
 .tk .tk-comp{isolation:isolate}
 
-/* ---- enter/exit: never animate opacity on an ancestor of a backdrop-filter ---- */
-@keyframes gPanelIn{from{transform:scale(.95) translateY(6px)}}
-@keyframes gPanelOut{to{transform:scale(.95) translateY(6px)}}
-@keyframes gFadeIn{from{opacity:0}}
-@keyframes gFadeOut{to{opacity:0}}
-@keyframes gHoldOut{0%,75%{opacity:1}100%{opacity:0}}
-@keyframes gOverlayIn{from{background-color:transparent}}
-@keyframes gOverlayOut{to{background-color:transparent}}
-html body :is(.menu,.modal,.toast){animation:gPanelIn .26s var(--gl-spring) backwards}
-html body :is(.menu,.modal,.toast)>*{animation:gFadeIn .2s .05s ease-out backwards}
-html body .menu.out,html body .toast.out,html body .closing .modal{animation:gPanelOut .12s ease-in both}
-.menu.out::before,html body .menu.out::after,.toast.out::before,html body .toast.out::after,.closing .modal::before,html body .closing .modal::after{animation:gHoldOut .12s linear both}
-html body .menu.out>*,html body .toast.out>*,html body .closing .modal>*{animation:gFadeOut .12s ease-in both}
-html body .overlay{animation:gOverlayIn .25s ease-out backwards}
-html body .closing .overlay{animation:gOverlayOut .16s ease-in both}
+/* ---- hiện ra / biến mất của menu, hộp thoại, thông báo ----
+   Ba khung này đặc và không làm mờ trang phía sau (--gl-backdrop:none ở trên), nên cả khung được mờ dần. Vào: nổi lên
+   từ phía nút mở (--sy-dy, dương = mở lên) và lớn dần, vọt nhẹ; các mục hiện lần lượt. Ra nhanh hơn vào. Lớp che của
+   hộp thoại làm mờ trang phía sau (synchro-ds.css), chỉ độ mờ đục của nó đổi. */
+@keyframes sy-pop{from{opacity:0;transform:translateY(var(--sy-dy,6px)) scale(.965)}}
+@keyframes sy-pop-out{to{opacity:0;transform:translateY(var(--sy-dy-out,0)) scale(var(--sy-s-out,.985))}}
+@keyframes sy-item-in{from{opacity:0;transform:translateY(3px)}}
+html body :is(.menu,.modal,.toast){animation:sy-pop var(--sy-dur-2) var(--sy-ease-soft) backwards}
+/* Mục menu hiện cách nhau 16ms từ 40ms, chậm nhất 160ms; trình duyệt chưa có sibling-index() thì hiện cùng lúc. Menu
+   con nằm ngay trong menu (menu con của model, danh sách nhà cung cấp) là một menu, không phải một mục: nó nổi lên từ
+   hàng mở nó như mọi menu, không chờ tới lượt mục cuối. */
+html body .menu>:not(.menu){animation:sy-item-in var(--sy-dur-2) var(--sy-ease-out) backwards;
+  animation-delay:var(--sy-item-0);
+  animation-delay:min(calc(var(--sy-item-0) + (sibling-index() - 1) * var(--sy-stagger)),var(--sy-stagger-max))}
+html body .toast>:not(.sy-timer){animation:sy-item-in var(--sy-dur-2) var(--sy-ease-out) var(--sy-item-0) backwards}
+/* Câu cũ đang lùi ra sau là phần tử mới gắn: chữ của nó đã đọc rồi, không hiện lại từ trong suốt. */
+html body .toast.back>*{animation:none}
+html body .menu.out,html body .toast.out,html body .closing .modal{
+  animation:sy-pop-out var(--sy-dur-out) var(--sy-ease-in) both}
+html body .overlay{animation:sy-fade var(--sy-dur-overlay) var(--sy-ease-out) backwards}
+html body .closing .overlay{animation:sy-fade-out var(--sy-dur-out) var(--sy-ease-in) both}
 html body .modal>*{animation:none}
-html body .modal{animation-duration:.3s}
+html body :is(.modal,.toast){--sy-dy:12px;animation-duration:var(--sy-dur-pop)}
+/* Menu mở xuống dưới nút: nổi từ trên xuống. */
+:is(.menu:is(.down,.dd-pop,.pub-menu,.art-dl-menu,.prod-menu,.tpk-pop),.bp-menu,
+  .pj-compose .model-menu){--sy-dy:-6px}
 
 /* ---- segmented control: sliding thumb ---- */
 .seg{position:relative;isolation:auto}
 .seg button{position:relative;z-index:1;transition:color .25s}
 .seg .thumb{position:absolute;top:2px;bottom:2px;left:0;width:var(--w,0);transform:translateX(var(--x,0));border-radius:999px;z-index:0;
-  background:rgba(255,255,255,.75);box-shadow:0 1px 4px rgba(17,18,16,.16),inset 0 0 0 .5px rgba(255,255,255,.9);pointer-events:none;opacity:0}
+  background:rgba(255,255,255,.75);box-shadow:0 1px 4px rgba(0,0,0,.16),inset 0 0 0 .5px rgba(255,255,255,.9);
+    pointer-events:none;opacity:0}
 [data-theme="dark"] .seg .thumb{background:#3b3938;box-shadow:0 1px 4px rgba(0,0,0,.45),inset 0 0 0 .5px #55524f}
-.seg .thumb[data-ready]{opacity:1;transition:transform .38s var(--gl-spring),width .38s var(--gl-spring)}
-.seg:active .thumb{scale:.97 1.04}
+.seg .thumb[data-ready]{opacity:1;
+  transition:transform var(--sy-dur-3) var(--sy-ease-out),width var(--sy-dur-3) var(--sy-ease-out)}
 .seg button.on{color:var(--text)}
 .seg button:not(.on):hover{color:var(--text)}
 
@@ -176,35 +206,33 @@ html body .modal{animation-duration:.3s}
 .mic-meter .bar i{display:block;height:100%;width:100%;transform-origin:left;background:#2f6fdc;border-radius:3px;transition:transform .06s linear}
 .mic-item{height:38px}
 .mic-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:250px}
-.mic-empty{padding:10px;font-size:var(--fs-2);color:var(--text-3)}
+.mic-empty{padding:10px;font-size:var(--fs-label);color:var(--text-3)}
 .model .icon-btn{border-radius:var(--r-pill);transition:background-color .2s,color .2s}
 .model>.icon-btn:hover{background:var(--hover)}
 
 /* ---- press feedback (visible on light glass too) ---- */
-:root{--row-hover:rgba(17,18,16,.065);--row-press:rgba(17,18,16,.13);--row-active:rgba(17,18,16,.10)}
-[data-theme="dark"]{--row-hover:rgba(255,255,255,.07);--row-press:rgba(255,255,255,.14);--row-active:rgba(255,255,255,.10)}
-html body :is(.nav-item,.chat-item,.menu-item,.icon-btn,.chev,.seg button,.chip,.btn:not(.dark):not(.danger)){transition:background-color .16s,color .16s,scale .22s var(--gl-spring),box-shadow .2s}
-html body :is(.nav-item,.chat-item,.menu-item):hover{background:var(--row-hover)}
-html body :is(.nav-item,.chat-item,.menu-item):active{background:var(--row-press);scale:.975}
+/* Rê chuột nhạt hơn mục đang chọn rõ ràng (rê .058 / chọn .088, tối .045 / .09): hai trạng thái không lẫn vào nhau.
+   Giao diện sáng đậm hơn tối một chút: cùng một độ phủ, sắc xám trên tấm thanh bên gần trắng khó thấy hơn hẳn sắc
+   sáng trên nền tối, nên rê chuột ở hai giao diện trông như nhau. */
+:root{--row-hover:rgba(0,0,0,.058);--row-press:rgba(0,0,0,.13);--row-active:rgba(0,0,0,.088)}
+[data-theme="dark"]{--row-hover:rgba(255,255,255,.045);--row-press:rgba(255,255,255,.14);
+  --row-active:rgba(255,255,255,.09)}
+/* Rê chuột chỉ là sắc trung tính: đến nhanh (--sy-hover-in), đi chậm (--sy-hover-out) nên sắc như lướt theo sau con
+   trỏ; không màu, không quầng, không dịch chuyển. */
+html body :is(.nav-item,.chat-item,.menu-item,.icon-btn,.chev,.seg button,.chip,.btn:not(.dark):not(.danger)){
+  transition:background-color var(--sy-hover-out) var(--sy-ease-out),color var(--sy-dur-1),box-shadow var(--sy-dur-1)}
+html body :is(.nav-item,.chat-item,.menu-item):hover{background:var(--row-hover);transition-duration:var(--sy-hover-in)}
+.menu{--sy-hover-in:60ms}
+html body :is(.nav-item,.chat-item,.menu-item):active{background:var(--row-press)}
 html body :is(.nav-item,.chat-item).active{background:var(--row-active);box-shadow:none}
-html body :is(.icon-btn,.chev):hover{background:var(--row-hover)}
-html body :is(.icon-btn,.chev):active{background:var(--row-press);scale:.92}
-html body .chat-wrap:hover .chat-item{background:var(--row-hover)}
+html body :is(.icon-btn,.chev):hover{background:var(--row-hover);transition-duration:var(--sy-hover-in)}
+html body :is(.icon-btn,.chev):active{background:var(--row-press)}
+/* Rê lên hàng đang chọn thì vẫn giữ nền chọn: không nhạt đi thành nền rê. */
+html body .chat-wrap:hover .chat-item:not(.active){background:var(--row-hover);transition-duration:var(--sy-hover-in)}
 html body .chat-wrap:active .chat-item{background:var(--row-press)}
-html body :is(.topbar .icon-btn,.chip,.btn:not(.dark):not(.danger)):active{scale:1.0}
-.btn.dark:active,.btn.danger:active{scale:.96;filter:brightness(.92)}
-html body .seg button:not(.on):active{color:var(--text);scale:.96}
+html body .seg button:not(.on):active{color:var(--text)}
 html body :is(.menu-item.del):hover{background:#c6422f}
 
-/* ---- collapsed sidebar toggle: a round glass bubble ---- */
-html body .topbar .icon-btn.side-toggle{width:40px;height:40px;border-radius:50%;margin-left:-4px;margin-top:2px;
-  animation:gBubbleIn .42s var(--gl-spring) backwards}
-.topbar .icon-btn.side-toggle::before{animation:gFadeIn .25s ease-out backwards}
-html body .topbar .icon-btn.side-toggle svg{transition:transform .3s var(--gl-spring)}
-html body .topbar .icon-btn.side-toggle:hover svg{transform:translateX(1px)}
-html body .topbar .icon-btn.side-toggle:active{scale:.92}
-html body .topbar .icon-btn.side-toggle[data-press]{scale:.94}
-@keyframes gBubbleIn{from{transform:scale(.4) translateX(-14px)}}
 
 .mprov .sc .dot{width:6px;height:6px;border-radius:50%;background:var(--toggle-on)}
 
@@ -221,31 +249,31 @@ html body .topbar .icon-btn.side-toggle[data-press]{scale:.94}
 /* Ô lưới không được rộng hơn khung (mặc định min-width:auto theo chữ dài nhất): tên dài hiện "…", góc bo tròn không bị cắt. */
 .fold>*{min-width:0}
 .chat-scroll .fold>*{min-height:0;overflow:hidden}
-.chat-scroll .fold.open>*{overflow:visible}
-.chat-wrap{animation:gRowIn .32s var(--gl-spring) backwards}
-@keyframes gRowIn{from{opacity:0;transform:translateY(-6px) scale(.98)}}
+/* Mở: nội dung chỉ được tràn ra (menu ⋮ của hàng con) khi khung đã trải xong; tràn ngay thì các hàng con đè lên hàng
+   dự án phía sau trong lúc khung còn đang cao dần. Đóng: cắt ngay. */
+.chat-scroll .fold.open>*{overflow:visible;transition:padding .28s,overflow 0s .28s allow-discrete}
+/* Lần đầu danh sách có hàng (.rows-in, ui/Sidebar.tsx): hàng chỉ hiện dần lần lượt (16ms một hàng, chậm nhất 160ms),
+   không dời chỗ, và nhóm của dự án mở sẵn không trải dần (dữ liệu tới thành từng đợt: trải dần thì danh sách dựng
+   lên qua nhiều bước nhảy). Đoạn chat mới thêm về sau (.row-new) nhích lên 4px và hiện dần. */
+@keyframes sy-row-in{from{opacity:0}}
+@keyframes sy-row-new{from{opacity:0;transform:translateY(4px)}}
+.rows-in .chat-wrap{animation:sy-row-in var(--sy-dur-2) var(--sy-ease-out) backwards;
+  animation-delay:min(calc(var(--i,0) * var(--sy-stagger)),var(--sy-stagger-max))}
+.chat-wrap.row-new{animation:sy-row-new var(--sy-dur-2) var(--sy-ease-out) backwards}
 .chat-scroll .fold:not(.open)>*{padding-block:0}
 .chat-scroll .fold>*{transition:padding .28s}
+.chat-scroll.rows-in .fold,.chat-scroll.rows-in .fold>*{transition:none}
 
-/* "Mới" plus bubble */
-html body .nav-item .plus{position:relative;background:transparent;isolation:isolate}
-html body .nav-item .plus::before{content:"";position:absolute;inset:0;border-radius:50%;z-index:-1;-webkit-backdrop-filter:blur(2px) saturate(1.7);backdrop-filter:blur(2px) saturate(1.7)}
-html body .nav-item .plus::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;padding:.75px;opacity:.7;background:linear-gradient(145deg,rgba(255,255,255,.95),rgba(255,255,255,.1) 30%,rgba(255,255,255,.05) 60%,rgba(255,255,255,.7));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-.nav-item:hover .plus{scale:1.08}
-.nav-item:active .plus{scale:.94}
-html body .nav-item .plus{transition:scale .35s var(--gl-spring)}
 
 /* light theme: clearer selected state in segmented control */
 :root:not([data-theme="dark"]) .seg{--gl-fill:rgba(60,60,90,.09)}
 :root:not([data-theme="dark"]) .seg .thumb{background:#fff;box-shadow:0 0 0 .5px rgba(30,30,60,.18),0 2px 6px rgba(30,30,70,.18),inset 0 1px 0 #fff}
 :root:not([data-theme="dark"]) .seg button{color:var(--text-3)}
-:root:not([data-theme="dark"]) .seg button.on{color:#111;font-weight:460}
+:root:not([data-theme="dark"]) .seg button.on{color:#111;font-weight:var(--fw-ui)}
 :root:not([data-theme="dark"]) .seg button:not(.on):hover{color:var(--text-2)}
 :root:not([data-theme="dark"]) .seg button:not(.on):active{color:var(--text-2)}
 
 /* ===== Liquid glass buttons (SVG displacement + layered inset shadows) ===== */
-:is(.chip,.btn:not(.dark):not(.danger),.seg,.topbar .icon-btn,.send,.scroll-down):not(:disabled):hover{scale:1.05}
-html body :is(.chip,.btn:not(.dark):not(.danger),.seg,.topbar .icon-btn,.send,.scroll-down){transition:scale .3s ease,box-shadow .35s,color .2s}
 
 /* Nút liquid glass: bật/tắt tức thì theo con trỏ, không có độ trễ chuyển tiếp */
 
@@ -261,25 +289,28 @@ html[data-theme="dark"] body .btn.dark::before{background:color-mix(in srgb,var(
 html body .btn.danger::before{background:rgba(214,64,48,.86)}
 html body :is(.btn.dark,.btn.danger)::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 55%);mix-blend-mode:screen}
 html[data-theme="dark"] .btn.dark::after{background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,0) 60%);mix-blend-mode:normal;opacity:.5}
-:is(.btn.dark,.btn.danger):not(:disabled):hover{scale:1.05}
-:is(.btn.dark,.btn.danger):active{scale:.97;filter:none}
 @media (prefers-reduced-transparency:reduce){html body :is(.btn.dark,.btn.danger)::before{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--btn-dark)}}
 /* Danh sách con trong thanh điều hướng (Speech) cũng thu gọn được như danh sách chat */
 .nav .fold>*{min-height:0;overflow:hidden;transition:padding .28s}
-.nav .fold.open>*{overflow:visible}
+/* Như nhóm của danh sách chat: chỉ tràn ra khi đã trải xong, không thì các công cụ đè lên Kho kỹ năng lúc đang mở. */
+.nav .fold.open>*{overflow:visible;transition:padding .28s,overflow 0s .28s allow-discrete}
 .nav .fold:not(.open)>*{padding-block:0}
+/* Gói Speech đóng cao 0 nhưng vẫn ăn một khe 2px của .nav (synchro-ds.css): bù lại để Kho kỹ năng cách Speech đúng 34px
+   như các mục khác (trước đây 36px). */
+.nav>.fold{transition:grid-template-rows .28s cubic-bezier(.3,.9,.3,1),margin-top .28s cubic-bezier(.3,.9,.3,1)}
+.nav>.fold:not(.open){margin-top:-2px}
 
 /* ===== Kính mực: nút mang màu logo (nút gửi, "+" của Mới) =====
    Giao diện sáng: khối mực đen hơi trong, sâu dần xuống dưới, vệt sáng bóng phía trên, viền phản quang và bóng đổ;
    giao diện tối: cùng cấu trúc nhưng là kính sáng màu ngà. Lớp khúc xạ (#container-glass) vẫn giữ ở ::before. */
 :root{--ink-g-top:rgba(74,74,82,.6);--ink-g-mid:rgba(18,18,22,.72);--ink-g-bot:rgba(0,0,0,.84);--ink-g-hi:rgba(255,255,255,.78);--ink-g-rim:rgba(255,255,255,.2);--ink-g-sheen:rgba(255,255,255,.46);--ink-g-glow:rgba(255,255,255,.22);--ink-g-shadow:0 8px 20px rgba(0,0,0,.24),0 1px 3px rgba(0,0,0,.28),0 0 0 .5px rgba(0,0,0,.35)}
-[data-theme="dark"]{--ink-g-top:rgba(255,255,255,.94);--ink-g-mid:rgba(238,237,232,.84);--ink-g-bot:rgba(205,204,198,.8);--ink-g-hi:rgba(255,255,255,1);--ink-g-rim:rgba(0,0,0,.22);--ink-g-sheen:rgba(255,255,255,.9);--ink-g-glow:rgba(255,255,255,.5);--ink-g-shadow:0 8px 22px rgba(0,0,0,.55),0 1px 3px rgba(0,0,0,.45),0 0 0 .5px rgba(255,255,255,.12)}
+[data-theme="dark"]{--ink-g-top:rgba(255,255,255,.94);--ink-g-mid:rgba(237,237,237,.84);--ink-g-bot:rgba(204,204,204,
+  .8);--ink-g-hi:rgba(255,255,255,1);--ink-g-rim:rgba(0,0,0,.22);--ink-g-sheen:rgba(255,255,255,.9);
+  --ink-g-glow:rgba(255,255,255,.5);--ink-g-shadow:0 8px 22px rgba(0,0,0,.55),0 1px 3px rgba(0,0,0,.45),0 0 0 .5px
+  rgba(255,255,255,.12)}
 button.send.send::after{content:"";position:absolute;inset:1.5px 3px auto;height:46%;padding:0;border-radius:inherit;pointer-events:none;opacity:.5;
   background:linear-gradient(180deg,var(--ink-g-sheen),rgba(255,255,255,0));-webkit-mask:none;mask:none}
 button.send.send:disabled::after{opacity:.3}
-html body .nav-item .plus{box-shadow:0 0 0 .5px var(--ink-g-rim),0 3px 8px var(--ink-glow)}
-html body .nav-item .plus::before{background:linear-gradient(180deg,var(--ink-g-top),var(--ink-g-mid) 50%,var(--ink-g-bot));
-  box-shadow:inset 0 1px .5px var(--ink-g-hi),inset 0 -1px 1px -.5px var(--ink-g-rim),inset 0 7px 7px -5px var(--ink-g-sheen),inset 0 -4px 5px -4px var(--ink-g-glow)}
 
 /* ===== Kính chỉ ở chỗ quan trọng (app sau khi đăng nhập; trang đăng nhập giữ nguyên) =====
    Giữ kính: khung gõ chat (thấy chữ chạy bên dưới), nút cuộn xuống nổi trên chat, thanh bên, menu / hộp thoại / thông báo nổi.
@@ -287,9 +318,11 @@ html body .nav-item .plus::before{background:linear-gradient(180deg,var(--ink-g-
    viền mảnh trên nền trong (nút phụ), không khúc xạ, không vệt bóng, không phóng to khi rê chuột. */
 /* Phần tử có gợi ý (data-tip): ::after là gợi ý khi rê chuột, không phải lớp kính. Trước đây quy tắc trên tắt luôn gợi ý của nút trên thanh trên,
    nút .btn, chip… (rê chuột vào nút Trình duyệt không thấy gợi ý). Lúc không rê chuột vẫn tắt như cũ. */
-:is(.chip,.btn,.seg,.topbar .icon-btn,.send,.nav-item .plus,.cvg-mode .ic,.cvg-logo,.cvg-steps i):not(.auth-root *)[data-tip]:not(:hover,:focus-visible)::after{content:none}
-html body :is(.chip,.btn,.seg,.topbar .icon-btn,.send,.nav-item .plus):not(.auth-root *),
-html body :is(.chip,.btn,.seg,.topbar .icon-btn,.send,.nav-item .plus):not(.auth-root *):is(:hover,:active,[data-press]){scale:none;filter:none;isolation:auto}
+:is(.chip,.btn,.seg,.topbar .icon-btn,.send,.cvg-mode .ic,.cvg-logo,
+  .cvg-steps i):not(.auth-root *)[data-tip]:not(:hover,:focus-visible)::after{content:none}
+html body :is(.chip,.btn,.seg,.topbar .icon-btn,.send):not(.auth-root *),
+html body :is(.chip,.btn,.seg,.topbar .icon-btn,.send):not(.auth-root *):is(:hover,:active,[data-press]){scale:none;
+  filter:none;isolation:auto}
 /* Nút phụ / chip: nền trong, viền mảnh; rê chuột: nền nhạt. */
 html body :is(.chip,.btn:not(.dark):not(.danger)):not(.auth-root *){background:transparent;border:0;color:var(--text)}
 :is(.chip,.btn:not(.dark):not(.danger)):not(.auth-root *):hover{background:var(--hover)}
@@ -303,15 +336,15 @@ html body .btn.danger:not(.auth-root *):hover{background:#b03a29}
 html body :is(.btn.dark,.btn.danger):not(.auth-root *):active{opacity:.9}
 /* Nút gửi, "+" của Mới: tròn / vuông mực đặc. */
 button.send.send:not(.auth-root *):disabled{opacity:.3}
-html body .nav-item .plus:not(.auth-root *){background:var(--accent);color:var(--on-accent);box-shadow:none}
 /* Nút chọn đoạn: rãnh nhạt, mục đang chọn là thẻ đặc. */
 html body .seg:not(.auth-root *){background:var(--hover)}
-html body .seg:not(.auth-root *) .thumb{background:var(--card);box-shadow:0 1px 2px rgba(17,18,16,.1),0 0 0 .5px var(--border-strong)}
-html[data-theme="dark"] body .seg:not(.auth-root *) .thumb{background:#2A2B26;box-shadow:0 1px 2px rgba(0,0,0,.4),0 0 0 .5px rgba(238,236,229,.1)}
+html body .seg:not(.auth-root *) .thumb{background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.1),0 0 0 .5px
+  var(--border-strong)}
+html[data-theme="dark"] body .seg:not(.auth-root *) .thumb{background:#2B2B2B;box-shadow:0 1px 2px rgba(0,0,0,.4),0 0 0
+  .5px rgba(255,255,255,.1)}
 /* Nút trên thanh trên (gồm nút mở thanh bên khi đã thu gọn): trong, rê chuột nền nhạt. */
 html body .topbar .icon-btn:not(.auth-root *){background:transparent}
 html body .topbar .icon-btn:not(.auth-root *):hover{background:var(--hover)}
-.topbar .icon-btn.side-toggle:not(.auth-root *){width:36px;height:36px;border-radius:var(--r-pill);margin-left:0;margin-top:0;animation:none}
 /* Mục Xóa trong menu: rê chuột là nền đỏ nhạt, chữ / icon đỏ đậm (trước đây nền đỏ đậm trùng màu chữ đỏ nên không đọc được). */
 html body .menu .menu-item.del,html body .menu-item.del{color:#c6422f}
 html body :is(.menu .menu-item.del,.menu-item.del):hover{background:color-mix(in srgb,#c6422f 12%,transparent);color:#b03a29}
@@ -329,13 +362,30 @@ html[data-theme="dark"] :is(.chip,.btn:not(.dark):not(.danger),.seg,.topbar .ico
 html body button.send.send{box-shadow:var(--ink-g-shadow)}
 button.send.send::before{background:linear-gradient(180deg,var(--ink-g-top),var(--ink-g-mid) 50%,var(--ink-g-bot));box-shadow:inset 0 1px .5px var(--ink-g-hi),inset 0 0 0 .75px var(--ink-g-rim),inset 0 -1.5px 1.5px -.5px var(--ink-g-rim),inset 0 12px 12px -9px var(--ink-g-sheen),inset 0 -7px 9px -6px var(--ink-g-glow)}
 button.send.send::after{display:block}
-:is(.chip,.btn,.seg,.topbar .icon-btn,.send,.nav-item .plus,.cvg-mode .ic,.cvg-logo,.cvg-steps i):not(.auth-root *)::before,:is(.chip,.btn,.seg,.topbar .icon-btn,.send,.nav-item .plus,.cvg-mode .ic,.cvg-logo,.cvg-steps i):not(.auth-root *):not([data-tip])::after{display:none;content:none}
-:is(.chip,.btn,.seg,.topbar .icon-btn,.send,.nav-item .plus,.cvg-mode .ic,.cvg-logo,.cvg-steps i):not(.auth-root *)[data-tip]:not(:hover,:focus-visible)::after{display:none}
-:is(.chip,.btn,.seg,.topbar .icon-btn,.send,.nav-item .plus):not(.auth-root *){transition:background-color .15s,color .15s,box-shadow .15s,opacity .15s}
+:is(.chip,.btn,.seg,.topbar .icon-btn,.send,.cvg-mode .ic,.cvg-logo,.cvg-steps i):not(.auth-root *)::before,:is(.chip,
+  .btn,.seg,.topbar .icon-btn,.send,.cvg-mode .ic,.cvg-logo,.cvg-steps i):not(.auth-root *):not([data-tip])::after{
+  display:none;content:none}
+:is(.chip,.btn,.seg,.topbar .icon-btn,.send,.cvg-mode .ic,.cvg-logo,
+  .cvg-steps i):not(.auth-root *)[data-tip]:not(:hover,:focus-visible)::after{display:none}
+:is(.chip,.btn,.seg,.topbar .icon-btn,.send):not(.auth-root *){transition:background-color .15s,color .15s,
+  box-shadow .15s,opacity .15s}
+/* Nút gửi: có chữ thì hết mờ trong 240ms; rê chuột: sắc mực đến nhanh, đi chậm như các hàng (synchro-ds.css). */
+button.send.send:not(.auth-root *){transition:background-color var(--sy-hover-out) var(--sy-ease-out),
+  opacity var(--sy-dur-2) var(--sy-ease-out)}
+button.send.send:not(.auth-root *):hover{transition-duration:var(--sy-hover-in)}
 :is(.chip,.btn:not(.dark):not(.danger)):not(.auth-root *){box-shadow:inset 0 0 0 .5px var(--border-strong)}
 html body .btn.dark:not(.auth-root *){box-shadow:none}
 html body .btn.danger:not(.auth-root *){box-shadow:none}
 html body button.send.send:not(.auth-root *){box-shadow:none}
 html body .seg:not(.auth-root *){box-shadow:inset 0 0 0 .5px var(--border)}
 html body .topbar .icon-btn:not(.auth-root *){box-shadow:none}
+/* Giảm trong suốt hay tương phản cao: lớp che của hộp thoại và ngăn kéo điện thoại không làm mờ trang phía sau, ô soạn
+   tin thành tấm đặc. Ở lớp này để thắng mọi lớp mờ khai báo ở lớp syn, kể cả lớp mờ sau này thêm cho lớp che. */
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  :is(.overlay,.side-scrim,.side-scrim-out){-webkit-backdrop-filter:none;backdrop-filter:none}
+  :is(.dock .composer,.hero .composer)::before{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+/* Máy ít bộ nhớ (html[data-perf=lite], ui/homehooks.ts): lớp mờ toàn màn hình là phần tốn nhất, bỏ đi, chỉ giữ
+   lớp tối. */
+html[data-perf="lite"] :is(.overlay,.side-scrim,.side-scrim-out){-webkit-backdrop-filter:none;backdrop-filter:none}
 }

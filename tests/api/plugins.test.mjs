@@ -1,5 +1,5 @@
 // Kiểm tra Plugins: cài bộ skill từ GitHub, giấy phép, rủi ro, phạm vi tổ chức / cá nhân, studio trong chat, cập nhật, gỡ.
-const B = "http://localhost:3200";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 500)); };
 function client(init = "") {

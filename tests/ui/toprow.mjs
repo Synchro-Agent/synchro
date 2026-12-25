@@ -26,8 +26,24 @@ const ok = (c, n, x = "") => {
 };
 
 const check = (m, tag, mode, o) => rowCheck(m, tag, mode, ok, o);
+// Nút sang không gian Code ở hàng trên: chữ hiện, có hình hay không, chữ có nằm trọn trong nút, nút có đè nút nào khác.
+const PILL = `(() => {
+  const b = document.querySelector('.main>.topbar .workbar [data-wb="code"]');
+  if (!b) return null;
+  const r = b.getBoundingClientRect(), tx = b.querySelector(".wb-tx");
+  const tr = tx ? tx.getBoundingClientRect() : null;
+  const hit = (o) => o.right > r.left + 0.5 && o.left < r.right - 0.5
+    && o.bottom > r.top + 0.5 && o.top < r.bottom - 0.5;
+  const others = [...document.querySelectorAll(".main>.topbar button, .main>.topbar .title-wrap")]
+    .filter((e) => e !== b && !b.contains(e) && !e.contains(b) && e.offsetParent);
+  return { text: tx ? tx.textContent.trim() : "", svg: !!b.querySelector("svg"),
+    fits: !!tr && tr.width > 0 && tr.left >= r.left && tr.right <= r.right + 0.5
+      && tx.scrollWidth <= tx.clientWidth + 1,
+    inView: r.left >= 0 && r.right <= innerWidth + 0.5,
+    hits: others.filter((e) => hit(e.getBoundingClientRect())).map((e) => e.className || e.tagName) };
+})()`;
 // Nút của trang trên thanh công cụ (ngoài khung của máy Mac) theo chế độ: web và app phải như nhau.
-const PAGE_ITEMS = new Set(["incognito", "products", "browser", "share"]);
+const PAGE_ITEMS = new Set(["incognito", "products", "tasks", "browser", "chat-files", "more", "share"]);
 const pageItems = {};
 
 const { cookie } = await login(B);
@@ -49,25 +65,26 @@ try {
   await t.P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: B });
   await t.size(1280, 820);
   const ready = () => t.until(`!!document.querySelector(".composer textarea")
-    && !!document.querySelector(".rail-mark")`, 120_000);
+    && !!document.querySelector(".app>aside.sidebar")`, 120_000);
   // Bộ não không còn trên thanh điều hướng: mở bằng địa chỉ #v=brain như menu tài khoản và ⌘K.
   const openView = (nav) => nav === "brain" ? `(location.hash = "#v=brain"), 1`
-    : `document.querySelector('.rail .nav-item[data-nav="${nav}"]')?.click()`;
+    : `document.querySelector('.sidebar .nav [data-nav="${nav}"]')?.click()`;
   const setSide = async (open) => {
-    const closed = await t.ev(`!!document.querySelector(".shell-side.closed")`);
-    if (closed === open) await t.ev(`document.querySelector(".rail-mark").click()`);
+    const closed = await t.ev(`!!document.querySelector(".app>aside.sidebar.closed")`);
+    const btn = JSON.stringify(open ? ".side-toggle" : ".side-mark");
+    if (closed === open) await t.ev(`document.querySelector(${btn}).click()`);
     await sleep(500);
   };
-  // Chuột rời khỏi logo: rê vào thì logo thành icon bảng (đúng thiết kế), ảnh chụp phải thấy logo.
+  // Chuột rời khỏi logo: rê vào thì logo thành icon thu thanh bên (đúng thiết kế), ảnh chụp phải thấy logo.
   const rest = () => t.hover(640, 700);
   const openChat = async () => {
     await setSide(true);
-    await t.ev(`document.querySelector(".shell-side .chat-item:not(.pj-row):not(.code-item)")?.click()`);
+    await t.ev(`document.querySelector(".app>aside.sidebar .chat-item:not(.pj-row):not(.code-item)")?.click()`);
     // Lần đầu dev-mock còn dịch màn đoạn chat nên chờ lâu hơn.
     return t.until(`!!document.querySelector(".main>.topbar .title-wrap")`, 90_000);
   };
   const goNew = async () => {
-    await t.ev(`document.querySelector(".rail-new").click()`);
+    await t.ev(`document.querySelector(".nav-new").click()`);
     await t.until(`!!document.querySelector(".hero")`, 15_000);
   };
 
@@ -75,7 +92,7 @@ try {
   // cạnh đoạn chat), phóng to khi bảng đoạn chat thu gọn, rồi cửa sổ 760px (khung phủ cả cửa sổ).
   async function artifactCases(mode) {
     await t.size(1280, 820);
-    await t.ev(`document.querySelector('.rail .nav-item[data-nav="artifacts"]')?.click()`);
+    await t.ev(`document.querySelector('.sidebar .nav [data-nav="artifacts"]')?.click()`);
     if (!(await t.until(`!!document.querySelector(".art-tile:not(.sk) .art-tile-open")`, 30_000))) {
       return ok(false, `${mode}: thư viện Artifacts có artifact để mở`);
     }
@@ -158,8 +175,8 @@ try {
     await t.P("Page.navigate", { url: `${B}/` });
     ok(await t.until(`!!document.querySelector(".verify-banner")`, 90_000), "tài khoản mới: có dải xác minh");
     // Nội dung ngay dưới dải của từng màn (dải công cụ của Speech ẩn khi danh sách công cụ nằm ở thanh bên).
-    const cases = [["Speech", "speech", ".sp-bar", ".sp-body"], ["Code", "code", ".cv-bar", ".cv-cols"],
-      ["Bộ não", "brain", ".bw-top", ".bw-left"], ["Trang chủ", "new", ".main>.topbar", ".composer"]];
+    const cases = [["Speech", "speech", ".sp-bar", ".sp-body"], ["Bộ não", "brain", ".bw-top", ".bw-left"],
+      ["Trang chủ", "new", ".main>.topbar", ".composer"]];
     for (const [name, nav, bar, target] of cases) {
       if (nav === "new") await goNew();
       else await t.ev(openView(nav));
@@ -230,8 +247,18 @@ try {
       await sleep(600);
       await rest();
       const tag = `${mode}-narrow-${w}`;
-      check(await t.ev(MEASURE), `${mode} ${label}`, mode, { narrow: w <= 760 });
+      check(await t.ev(MEASURE), `${mode} ${label}`, mode, { narrow: w <= 860 });
       await t.shot(tag);
+    }
+    // Nút sang Levitate: không gian này không có logo, nên ở mọi bề rộng (cả điện thoại) nút ghi đủ tên, chữ nằm trọn
+    // trong nút và nút không đè lên nút khác của hàng trên.
+    for (const w of [1280, 800, 600, 390]) {
+      await t.size(w, 820);
+      await sleep(500);
+      const p = await t.ev(PILL);
+      ok(p && p.text === "Levitate" && !p.svg && p.fits && !p.hits.length && p.inView,
+        `${mode} ${w}px: nút Levitate chỉ ghi tên, không logo, không tràn, không đè`, p);
+      if (w === 390) await t.shot(`${mode}-pill-390`);
     }
     await t.size(1280, 820);
     await sleep(500);
@@ -246,9 +273,10 @@ try {
     ok(await t.until(`!!document.querySelector('.workbar [data-wb="terminal"]')`, 15_000), "nút Terminal");
     const wb = await t.ev(`[...document.querySelectorAll(".main>.topbar .workbar [data-wb]")]
       .map((b) => b.dataset.wb)`);
-    ok(JSON.stringify(wb) === JSON.stringify(["incognito", "approvals", "terminal", "files", "computer"]),
+    // Nút chuyển sang Levitate là nút cuối của nhóm trang.
+    ok(JSON.stringify(wb) === JSON.stringify(["incognito", "code", "approvals", "terminal", "files", "computer"]),
       "nút của trang trước, rồi việc chờ duyệt và chỉ khung app đã có", wb);
-    ok(await t.ev(`!!document.querySelector('.workbar [data-wb="incognito"] + .wb-sep + [data-wb="approvals"]')`),
+    ok(await t.ev(`!!document.querySelector('.workbar [data-wb="code"] + .wb-sep + [data-wb="approvals"]')`),
       "vạch ngăn giữa nút của trang và khung của máy Mac");
     await t.ev(`document.querySelector('.workbar [data-wb="terminal"]').click()`);
     ok(await t.until(`document.querySelector('.workbar [data-wb="terminal"]').classList.contains("on")`, 5000),
@@ -262,10 +290,10 @@ try {
     await t.shot("desk-panel-open");
     await t.ev(`document.querySelector('.workbar [data-wb="terminal"]').click()`);
 
-    console.log("━━ Code, Speech, Bộ não: thanh trên riêng của màn nằm đúng trên hàng, thanh công cụ ở cuối");
+    // Code là trang riêng (/code, Levitate) với hàng trên của nó, không còn là một màn của trang chat.
+    console.log("━━ Speech, Bộ não: thanh trên riêng của màn nằm đúng trên hàng, thanh công cụ ở cuối");
     // Tìm mục theo khóa màn (data-nav), không theo chữ: trang đang ở ngôn ngữ của vòng cuối.
-    for (const [name, bar, nav] of [["Code", ".cv-bar", "code"], ["Speech", ".sp-bar", "speech"],
-      ["Bộ não", ".bw-top", "brain"]]) {
+    for (const [name, bar, nav] of [["Speech", ".sp-bar", "speech"], ["Bộ não", ".bw-top", "brain"]]) {
       await t.ev(openView(nav));
       ok(await t.until(`!!document.querySelector(${JSON.stringify(`${bar} .wb-btn`)})`, 30_000),
         `${name}: thanh công cụ`);
@@ -283,17 +311,6 @@ try {
         ok(!m.issues, `${tag}: không có lỗi Next lúc chạy`, m.issues);
         const arrows = m.row.filter((b) => /Quay lại|Back|Lùi|Tiến|Forward/.test(b.name));
         ok(arrows.length === 2, `${tag}: đúng một cặp mũi tên trên hàng`, arrows.map((b) => b.name));
-        if (name === "Code" && open) {
-          const pill = await t.ev(`(() => { const r = document.querySelector(".app.code-view .rail");
-            if (!r) return null; const cs = getComputedStyle(r, "::before");
-            return { top: r.getBoundingClientRect().top + parseFloat(cs.top),
-              side: document.querySelector(".shell-side:not(.closed) .sidebar")?.getBoundingClientRect().top };
-          })()`);
-          if (pill) {
-            ok(near(pill.top, pill.side) && pill.top >= ROW, "Code: khung viên thuốc bắt đầu cùng mép bảng đoạn chat",
-              pill);
-          }
-        }
         const back = m.row.find((b) => /Quay lại|Back/.test(b.name));
         const page = m.row.filter((b) => b !== back && !/Tiến tới|Forward/.test(b.name));
         ok(page.every((b) => b.x >= back.x + 2 * back.w + 6 - 0.5 || b.x + b.w <= back.x),
@@ -332,9 +349,12 @@ try {
     await sleep(500);
     await rest();
     check(await t.ev(MEASURE), "toàn màn hình", "full");
-    // Không có hàng của app, nhưng Lùi / Tới vẫn ở đầu thanh trên của trang.
-    const inl = await t.ev(`[...document.querySelectorAll(".main>.topbar .dr-inline .dr-btn")]
-      .filter((b) => b.getBoundingClientRect().width > 0).length`);
+    // Không có hàng của app, nhưng Lùi / Tới vẫn ở đầu thanh trên của trang. Hai nút nằm trong phần tải sau của trang
+    // (dev-mock biên dịch nó lần đầu khi trang vừa mở), nên chờ tới 5 giây thay vì đếm ngay.
+    const INL = `[...document.querySelectorAll(".main>.topbar .dr-inline .dr-btn")]
+      .filter((b) => b.getBoundingClientRect().width > 0).length`;
+    await t.until(`(${INL}) === 2`, 5000);
+    const inl = await t.ev(INL);
     ok(inl === 2, "toàn màn hình: Lùi / Tới ở đầu thanh trên", inl);
     await t.shot("desk-fullscreen");
     await t.ev(`window.__deskSet({ shell: { fullscreen: false } })`);

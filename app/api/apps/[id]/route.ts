@@ -1,4 +1,4 @@
-import { handle, requireUser, sameOrigin, VERIFY_FIRST, verifyLocked } from "../../../../server/authstore";
+import { bodyOf, handle, requireUser, sameOrigin, VERIFY_FIRST, verifyLocked } from "../../../../server/authstore";
 import { AppError, getApp, removeApp, updateApp } from "../../../../server/appstore";
 
 export const runtime = "nodejs";
@@ -17,7 +17,7 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
 export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   sameOrigin(req);
   const { user } = requireUser(req);
-  const b = await req.json().catch(() => ({}));
+  const b = await bodyOf(req);
   if (b?.visibility === "org" && verifyLocked(user)) return Response.json({ error: VERIFY_FIRST, verify: true }, { status: 403 });
   try { updateApp(user.id, (await ctx.params).id, b); return Response.json({ ok: true }); }
   catch (e) { return err(e) ?? (() => { throw e; })(); }

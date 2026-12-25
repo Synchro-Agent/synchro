@@ -87,12 +87,15 @@ export function FilePanel({ file, onClose, expanded, setExpanded, say, switcher 
         <div className="art-head-t"><b title={file.name} data-notr>{file.name}</b><span>{fileLabel(file)}{pages > 1 && unit ? ` · ${pages} ${tr(unit)}` : ""}</span></div>
         {switcher}
         <div className="art-acts">
-          <a className="btn fp-dl" href={url(file)} download={file.name} onClick={() => say(`${tr("Đã tải")} ${file.name}`)}><I.Download size={15} />{tr("Tải về")}</a>
-          <button className="icon-btn" onClick={() => setExpanded(!expanded)} aria-label={expanded ? "Thu nhỏ" : "Toàn màn hình"} data-tip={expanded ? "Thu nhỏ" : "Toàn màn hình"}>
-            <I.M icon={expanded ? "Collapse" : "Expand"} size={15} />
-          </button>
-          <button className="icon-btn" onClick={onClose} aria-label="Đóng" data-tip="Đóng"><I.X size={16} /></button>
+          <a className="btn fp-dl" href={url(file)} download={file.name}
+            onClick={() => say(`${tr("Đã tải")} ${file.name}`)}><I.Download size={16} /><span>{tr("Tải về")}</span></a>
         </div>
+        <button className="icon-btn art-full-b" onClick={() => setExpanded(!expanded)}
+          aria-label={expanded ? "Thu nhỏ" : "Toàn màn hình"} data-tip={expanded ? "Thu nhỏ" : "Toàn màn hình"}>
+          <I.M icon={expanded ? "Collapse" : "Expand"} size={16} />
+        </button>
+        <button className="icon-btn art-x" onClick={onClose} aria-label="Đóng" data-tip="Đóng">
+          <I.X size={16} /></button>
       </header>
       <div className={`art-body fp-body fp-${mode}`}>
         {mode === "image" ? <div className="fp-img"><img src={url(file, true)} alt={file.name} /></div>
@@ -106,7 +109,7 @@ export function FilePanel({ file, onClose, expanded, setExpanded, say, switcher 
           : mode === "office" && office ? <OfficeFrame key={file.id} f={file} kind={office} onPages={setPages} />
           : mode === "text" ? <TextView key={file.id} f={file} say={say} />
           : <div className="fp-none"><span className="out-badge" style={{ background: k.color }}>{k.label}</span><b>{tr("Chưa xem trước được loại tệp này")}</b><span>{tr("Tải về để mở bằng ứng dụng trên máy.")}</span>
-            <a className="btn" href={url(file)} download={file.name}><I.Download size={15} />{tr("Tải về")}</a></div>}
+            <a className="btn" href={url(file)} download={file.name}><I.Download size={16} />{tr("Tải về")}</a></div>}
       </div>
     </aside>
   );
@@ -126,7 +129,7 @@ export function ProductSwitcher({ items, active }: { items: Product[]; active: s
   return (
     <div className="prod-sw" ref={ref}>
       <button className="icon-btn prod-sw-b" onClick={() => setOpen(!open)} aria-label="Sản phẩm của đoạn chat" data-tip="Sản phẩm của đoạn chat" aria-expanded={open}>
-        <I.SquaresFour size={15} />
+        <I.Grid size={16} />
         <span>{items.length}</span>
       </button>
       <Menu open={open} className="prod-menu">

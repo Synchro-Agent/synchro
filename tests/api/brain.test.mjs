@@ -1,7 +1,7 @@
 // Bộ não tổng hợp (npm run dev:mock): mạng ghi chú nối bằng [[liên kết]] mà Synchro tự xây và tự chăm sóc — trung tâm, ba bán cầu,
 // nhánh đoạn chat, trang chủ đề / tên riêng có điều đã biết kèm nguồn, hồ sơ Về bạn, tự nối, tự gộp, bản đồ, mục lục, hoạt động,
 // Hướng dẫn cho Synchro tự cập nhật (có lịch sử); model nào cũng nhận trung tâm và ghi chú liên quan, tự tra / đọc / ghi bộ não.
-const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = "http://127.0.0.1:4010";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 600)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -178,7 +178,7 @@ ok(mt?.note?.kind === "note" && mt.outgoing.some((o) => o.title === "IELTS"), "m
 L = await last();
 ok((L?.tools ?? []).some((t0) => t0.name === "brain_search") && JSON.stringify(L?.system ?? "").includes("<synchro_brain>"), "mọi lượt chat (khi bật bộ não) có công cụ brain_* và hướng dẫn dùng bộ não", JSON.stringify((L?.tools ?? []).map((t0) => t0.name)));
 
-console.log("8. Tự nạp đoạn chat cũ, tắt học, ẩn danh, tải về (.zip Markdown)");
+console.log("8. Tự nạp đoạn chat cũ, ẩn danh, cờ tắt học cũ bị bỏ qua, tải về (.zip Markdown)");
 r = await me("POST", "/api/brain/import", { chats: [{ id: "old-1", title: "Lịch tập gym", msgs: [{ role: "user", text: "Lên lịch tập gym 4 buổi một tuần giúp mình" }, { role: "ai", text: "Đây là lịch tập…" }] }, { id: "old-2", msgs: [{ role: "user", text: "hi" }] }] });
 ok(r.s === 200 && r.j.queued === 1, "trình duyệt tự nạp đoạn chat cũ (bỏ đoạn quá ngắn)", JSON.stringify(r.j));
 await me("POST", "/api/brain/distill", {});
@@ -186,12 +186,13 @@ g = await graph();
 ok(g.nodes.some((n) => n.kind === "topic" && n.title === "Gym") && g.nodes.some((n) => n.kind === "chat" && /gym/i.test(n.title)), "đoạn chat cũ cũng thành nhánh có chủ đề", JSON.stringify(g.nodes.filter((n) => n.kind !== "ghost").map((n) => n.title)));
 const before = g.nodes.filter((n) => n.kind === "chat").length;
 await run("Đoạn chat bí mật về kế hoạch riêng", { incognito: true });
+ok((await graph()).nodes.filter((n) => n.kind === "chat").length === before, "không học từ đoạn chat ẩn danh");
+// Bộ nhớ luôn học (không còn nút tắt ở đâu cả): giá trị gen:false cũ còn lưu trong cài đặt bị bỏ qua.
 await me("POST", "/api/memory", { cfg: { gen: false } });
-await run("Khi tắt học thì không ghi nhận đoạn chat này");
-const off = await me("POST", "/api/brain/import", { chats: [{ id: "old-3", msgs: [{ role: "user", text: "Một đoạn chat cũ khác khá dài để nạp" }] }] });
-ok(off.j?.off === true && off.j.queued === 0, "tắt học: không nhận đoạn chat cũ (trình duyệt gửi lại khi bật học)", JSON.stringify(off.j));
+const old3 = [{ id: "old-3", msgs: [{ role: "user", text: "Một đoạn chat cũ khác khá dài để nạp" }] }];
+const on = await me("POST", "/api/brain/import", { chats: old3 });
+ok(!on.j?.off && on.j?.queued === 1, "cờ tắt học cũ bị bỏ qua: vẫn nhận đoạn chat cũ", JSON.stringify(on.j));
 await me("POST", "/api/memory", { cfg: { gen: true } });
-ok((await graph()).nodes.filter((n) => n.kind === "chat").length === before, "không học từ đoạn chat ẩn danh hay khi tắt học");
 const zr = await me("GET", "/api/brain/export", undefined, true);
 const zb = new Uint8Array(await zr.arrayBuffer());
 ok(zr.status === 200 && zr.headers.get("content-type") === "application/zip" && zb[0] === 0x50 && zb[1] === 0x4b && new TextDecoder().decode(zb).includes("Chủ đề/IELTS.md") && new TextDecoder().decode(zb).includes("Tên riêng/Python.md"), "tải bộ não về thành thư mục Markdown (.zip các tệp .md)", `${zr.status} ${zr.headers.get("content-type")}`);

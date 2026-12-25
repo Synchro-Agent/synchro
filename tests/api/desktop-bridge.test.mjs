@@ -7,7 +7,7 @@ import { macOf, mockDesktop } from "../../tools/mock-desktop.mjs";
 
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 const MOCK = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
-const WS = process.env.WS_AGENT_URL ?? "http://127.0.0.1:4012";
+const WS = process.env.MOCK_WS_URL ?? "http://127.0.0.1:4012";
 const WS_SECRET = "mock-workspace-secret-for-dev-only-0123456789";
 const MODEL = "anthropic/claude-haiku-5-5";
 let pass = 0;

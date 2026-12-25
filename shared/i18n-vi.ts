@@ -46,10 +46,16 @@ export const EN2VI: Record<string, string> = {
   "Continue with email": "Tiếp tục với email",
   "Submit password": "Gửi mật khẩu",
   "Finish sign-up": "Hoàn tất đăng ký",
-  "Settings": "Cài đặt", "General": "Chung", "Account": "Tài khoản", "Privacy": "Quyền riêng tư", "Billing": "Thanh toán", "Capabilities": "Khả năng", "Memory": "Bộ nhớ", "Reflect": "Nhìn lại", "Time and focus": "Thời gian và tập trung", "Synchro Code": "Synchro Code", "Customize": "Tùy chỉnh",
+  "Settings": "Cài đặt", "General": "Chung", "Account": "Tài khoản", "Privacy": "Quyền riêng tư", "Billing": "Thanh toán", "Capabilities": "Khả năng", "Memory": "Bộ nhớ", "Reflect": "Nhìn lại", "Time and focus": "Thời gian và tập trung", "Levitate": "Levitate", "Customize": "Tùy chỉnh",
   "Skills": "Skill", "Search": "Tìm kiếm",
   "Appearance": "Giao diện", "Theme": "Chủ đề", "Light": "Sáng", "Dark": "Tối", "System": "Hệ thống", "Chat font": "Phông chữ trò chuyện", "Serif": "Serif",
   "Transcript text size": "Cỡ chữ trò chuyện", "Size of the conversation transcript text.": "Kích thước chữ của đoạn hội thoại.", "Small": "Nhỏ", "Large": "Lớn",
+  "Backdrop": "Phông nền", "Pearl silk (default)": "Lụa ngọc trai (mặc định)", "Dot horizon": "Chân trời chấm",
+  "Letter field": "Trường ký tự", "Mist mesh": "Sương lưới",
+  "Moves gently behind the interface. Pauses when you leave the window; shows a still image when motion is reduced.":
+    "Lớp nền chuyển động nhẹ phía sau giao diện. Tự dừng khi bạn rời cửa sổ; chỉ hiện ảnh tĩnh khi giảm chuyển động.",
+  "This device shows Mist mesh instead: its graphics are too slow or unsupported.":
+    "Máy này đang hiện Sương lưới thay thế, vì đồ họa của máy chậm hoặc không hỗ trợ.",
   "Motion": "Chuyển động", "Reduce animation in streaming responses and other interface elements.": "Giảm hoạt ảnh trong phản hồi dạng streaming và các thành phần giao diện khác.", "Reduced": "Giảm",
   "Voice": "Giọng nói", "Language": "Ngôn ngữ", "Style": "Phong cách", "Speed": "Tốc độ", "Normal": "Bình thường", "Slow": "Chậm", "Fast": "Nhanh",
   "Buttery": "Mượt mà", "Airy": "Nhẹ nhàng", "Mellow": "Êm dịu", "Glassy": "Trong trẻo", "Rounded": "Tròn trịa",
@@ -82,10 +88,10 @@ export const EN2VI: Record<string, string> = {
   "Build apps and interactive documents that use Synchro inside the artifact.": "Tạo ứng dụng và tài liệu tương tác dùng Synchro ngay bên trong artifact.",
   "Save": "Lưu", "Budget": "Ngân sách", "Delete skill": "Xóa skill", "More": "Thêm", "Toggle password visibility": "Hiện / ẩn mật khẩu", "No memories yet": "Chưa có ghi nhớ nào",
   "Synchro keeps these in mind in every chat.": "Synchro ghi nhớ những điều này và áp dụng trong mọi đoạn chat.",
-  "Introduce yourself and tell Synchro how you like to work. Synchro takes this in as what it already knows about you, together with your name above and what it remembers from your chats, in every chat, in Synchro Code and in voice conversations, with every model, on any device.": "Giới thiệu về bạn và dặn Synchro cách làm việc với bạn. Synchro coi đây là những gì nó vốn đã biết về bạn, cùng với tên gọi ở trên và những điều nó nhớ từ các cuộc trò chuyện, trong mọi đoạn chat, trong Synchro Code và khi trò chuyện bằng giọng nói, với mọi model, trên mọi thiết bị.",
+  "Introduce yourself and tell Synchro how you like to work. Synchro takes this in as what it already knows about you, together with your name above and what it remembers from your chats, in every chat, in Levitate and in voice conversations, with every model, on any device.": "Giới thiệu về bạn và dặn Synchro cách làm việc với bạn. Synchro coi đây là những gì nó vốn đã biết về bạn, cùng với tên gọi ở trên và những điều nó nhớ từ các cuộc trò chuyện, trong mọi đoạn chat, trong Levitate và khi trò chuyện bằng giọng nói, với mọi model, trên mọi thiết bị.",
   "e.g. I'm a high school student preparing for my exams and IELTS. Always answer in Vietnamese. Explain step by step, keep answers short and get to the point.": "Ví dụ: Mình là học sinh lớp 12 đang ôn thi THPT và IELTS. Luôn trả lời bằng tiếng Việt, giải thích từng bước, ngắn gọn và đi thẳng vào ý chính.",
   "> Fix the auth bug in signup flow": "> Sửa lỗi đăng nhập ở bước đăng ký",
-  "Synchro runs on its owner’s own server. Your chats and projects are kept in this browser and synced to your account on that server (incognito chats are not synced, but still pass through the server to reach the model, and are removed from it about 10 minutes after each reply). The server also keeps what it needs to answer and run your tools: recent replies (7 days), the sessions of the AI plans you signed in to, memory and brain notes, uploaded files, skills, connectors, apps and your Synchro Code workspace. What you send to a model goes to that provider (Anthropic, OpenAI, Google or xAI), normally through the plan you signed in with.": "Synchro chạy trên máy chủ riêng của chủ sở hữu. Đoạn chat và dự án của bạn lưu trong trình duyệt này và đồng bộ vào tài khoản của bạn trên máy chủ đó (đoạn chat ẩn danh không đồng bộ, nhưng vẫn đi qua máy chủ để tới model và bị xóa khỏi máy chủ khoảng 10 phút sau mỗi câu trả lời). Máy chủ cũng giữ những gì cần để trả lời và chạy công cụ: các lượt trả lời gần đây (7 ngày), phiên của các gói AI bạn đã đăng nhập, bộ nhớ và ghi chú bộ não, tệp tải lên, skill, connector, ứng dụng và workspace Synchro Code. Nội dung gửi cho model đi tới nhà cung cấp đó (Anthropic, OpenAI, Google hoặc xAI), thường qua gói bạn đã đăng nhập.",
+  "Synchro runs on its owner’s own server. Your chats and projects are kept in this browser and synced to your account on that server (incognito chats are not synced, but still pass through the server to reach the model, and are removed from it about 10 minutes after each reply). The server also keeps what it needs to answer and run your tools: recent replies (7 days), the sessions of the AI plans you signed in to, memory and brain notes, uploaded files, skills, connectors, apps and your Levitate workspace. What you send to a model goes to that provider (Anthropic, OpenAI, Google or xAI), normally through the plan you signed in with.": "Synchro chạy trên máy chủ riêng của chủ sở hữu. Đoạn chat và dự án của bạn lưu trong trình duyệt này và đồng bộ vào tài khoản của bạn trên máy chủ đó (đoạn chat ẩn danh không đồng bộ, nhưng vẫn đi qua máy chủ để tới model và bị xóa khỏi máy chủ khoảng 10 phút sau mỗi câu trả lời). Máy chủ cũng giữ những gì cần để trả lời và chạy công cụ: các lượt trả lời gần đây (7 ngày), phiên của các gói AI bạn đã đăng nhập, bộ nhớ và ghi chú bộ não, tệp tải lên, skill, connector, ứng dụng và workspace Levitate. Nội dung gửi cho model đi tới nhà cung cấp đó (Anthropic, OpenAI, Google hoặc xAI), thường qua gói bạn đã đăng nhập.",
   "Rate limit reported by the provider for your API key. When it runs out, replies wait until it resets.": "Hạn mức do nhà cung cấp báo cho khóa API của bạn. Hết hạn mức thì câu trả lời chờ tới khi được đặt lại.",
   "Optional spending caps for yourself. Leave empty for no limit. When a cap is reached, chats pause until it resets.": "Giới hạn chi tiêu tự đặt (không bắt buộc). Để trống là không giới hạn. Chạm giới hạn thì chat tạm dừng tới khi được đặt lại.",
   "Starts with your first message.": "Bắt đầu từ tin nhắn đầu tiên.",
@@ -121,7 +127,7 @@ export const EN2VI: Record<string, string> = {
   "Pull requests": "Pull request", "Branch prefix": "Tiền tố nhánh", "Prefix added to branch names for both local and cloud sessions.": "Tiền tố được thêm vào tên nhánh cho cả phiên cục bộ và phiên đám mây.",
   "Create pull requests automatically": "Tự động tạo pull request", "When Synchro pushes changes to a branch, it automatically opens a pull request without asking first. Applies to cloud sessions only.": "Khi Synchro đẩy thay đổi lên một nhánh, nó tự động mở pull request mà không hỏi trước. Chỉ áp dụng cho phiên đám mây.",
   "Auto-fix pull requests": "Tự động sửa pull request", "When you create a pull request, Synchro automatically monitors it for CI failures and review comments, then responds proactively.": "Khi bạn tạo pull request, Synchro tự động theo dõi lỗi CI và bình luận đánh giá, rồi chủ động phản hồi.",
-  "Authorization tokens": "Token ủy quyền", "Created when you sign in to Synchro Code. Revoke a token to sign out from that device.": "Được tạo khi bạn đăng nhập Synchro Code. Thu hồi token để đăng xuất khỏi thiết bị đó.", "Application": "Ứng dụng", "Scopes": "Phạm vi", "No connected Synchro Code instances": "Chưa có phiên bản Synchro Code nào được kết nối", "When you sign in to Synchro Code, your authorization tokens will appear here.": "Khi bạn đăng nhập Synchro Code, token ủy quyền của bạn sẽ hiện ở đây.",
+  "Authorization tokens": "Token ủy quyền", "Created when you sign in to Levitate. Revoke a token to sign out from that device.": "Được tạo khi bạn đăng nhập Levitate. Thu hồi token để đăng xuất khỏi thiết bị đó.", "Application": "Ứng dụng", "Scopes": "Phạm vi", "No connected Levitate instances": "Chưa có phiên bản Levitate nào được kết nối", "When you sign in to Levitate, your authorization tokens will appear here.": "Khi bạn đăng nhập Levitate, token ủy quyền của bạn sẽ hiện ở đây.",
   "Top connectors": "Connector hàng đầu", "New plugins": "Plugin mới", "Yours": "Của bạn", "Discover": "Khám phá", "+ Add": "+ Thêm", "Add": "Thêm", "Add your first skills": "Thêm skill đầu tiên của bạn",
   "Skills teach Synchro how you work. Add them from Discover, or create your own.": "Skill dạy Synchro cách bạn làm việc. Thêm từ Khám phá, hoặc tự tạo.", "Discover skills": "Khám phá skill", "From Anthropic & Partners": "Từ Anthropic & đối tác", "from Anthropic": "từ Anthropic", "From Anthropic": "Từ Anthropic",
   "Default order": "Thứ tự mặc định", "Sort": "Sắp xếp", "Try": "Thử", "Install": "Cài đặt", "Installed from Discover": "Đã cài từ Khám phá", "Uploaded": "Đã tải lên", "Remove": "Gỡ bỏ", "Clear": "Xóa", "Continue": "Tiếp tục", "Discard": "Bỏ", "Create": "Tạo", "Cancel": "Hủy", "Copy": "Sao chép", "Delete": "Xóa", "Enter": "Nhập", "Save changes": "Lưu thay đổi",
@@ -135,10 +141,10 @@ export const EN2VI: Record<string, string> = {
   "Start a few conversations and come back for a reflection. ": "Hãy bắt đầu vài cuộc trò chuyện rồi quay lại để xem nhìn lại.",
   "hr": "giờ",
   "Write, debug and run code with Synchro. Pick a mode, attach files with @, and preview results right in the browser.": "Viết, gỡ lỗi và chạy code cùng Synchro. Chọn chế độ, đính kèm tệp bằng @ và xem kết quả ngay trên trình duyệt.",
-  "Open Synchro Code": "Mở Synchro Code",
+  "Open Levitate": "Mở Levitate",
   "Defaults": "Mặc định",
   "Default mode": "Chế độ mặc định",
-  "Mode used when you open Synchro Code. Plan only outlines steps, Code writes full files, Debug traces errors to the root cause.": "Chế độ dùng khi bạn mở Synchro Code. Kế hoạch chỉ phác các bước, Code viết tệp hoàn chỉnh, Gỡ lỗi truy tới nguyên nhân gốc.",
+  "Mode used when you open Levitate. Plan only outlines steps, Code writes full files, Debug traces errors to the root cause.": "Chế độ dùng khi bạn mở Levitate. Kế hoạch chỉ phác các bước, Code viết tệp hoàn chỉnh, Gỡ lỗi truy tới nguyên nhân gốc.",
   "Tech stack rules": "Luật công nghệ",
   "Added to every Code request so answers follow your stack.": "Được thêm vào mọi yêu cầu Code để câu trả lời đúng công nghệ của bạn.",
   "Custom rules": "Luật tùy chỉnh",
@@ -171,7 +177,7 @@ export const EN2VI: Record<string, string> = {
   "Code sessions": "Phiên Code",
   "Clear all": "Xóa tất cả",
   "Clear all Code sessions?": "Xóa tất cả phiên Code?",
-  "Every Synchro Code conversation saved in this browser will be deleted. This can't be undone.": "Mọi cuộc trò chuyện Synchro Code lưu trên trình duyệt này sẽ bị xóa. Không thể hoàn tác.",
+  "Every Levitate conversation saved in this browser will be deleted. This can't be undone.": "Mọi cuộc trò chuyện Levitate lưu trên trình duyệt này sẽ bị xóa. Không thể hoàn tác.",
   "Code sessions cleared": "Đã xóa các phiên Code",
   "e.g. JetBrains Mono": "VD: JetBrains Mono",
   "Add a skill": "Thêm skill",
@@ -591,17 +597,12 @@ Object.assign(EN2VI, {
 // Mức dùng API (Cài đặt → Usage, Quản trị viên → Usage limits).
 Object.assign(EN2VI, {
   "Usage": "Mức dùng", "Usage limits": "Giới hạn sử dụng",
-  "Synchro uses AI models through their APIs, so usage is measured in real API cost: the tokens each model reads and writes, at that model's price.": "Synchro dùng model AI qua API, nên mức dùng được tính bằng chi phí API thật: số token mỗi model đọc và viết, nhân với giá của model đó.",
   "Current session": "Phiên hiện tại", "Weekly · all models": "Hằng tuần · mọi model",
-  "Starts with your first message and lasts 5 hours.": "Bắt đầu từ tin nhắn đầu tiên và kéo dài 5 giờ.", "Resets at the same time every week.": "Đặt lại vào cùng giờ mỗi tuần.",
-  "No limit": "Không giới hạn", "Rate limit reported by the provider for the whole Synchro server. When it runs out, replies wait until it resets.": "Hạn mức do nhà cung cấp báo cho cả máy chủ Synchro. Khi hết, câu trả lời phải chờ tới lúc hạn mức được đặt lại.",
-  "Last 30 days": "30 ngày qua", "API cost": "Chi phí API", "Input tokens": "Token đầu vào", "Output tokens": "Token đầu ra", "Read from cache": "Đọc từ cache",
-  "Daily cost": "Chi phí theo ngày", "Hover a day for details": "Rê chuột vào một ngày để xem chi tiết", "30 days ago": "30 ngày trước", "Today": "Hôm nay",
-  "By model": "Theo model", "By feature": "Theo tính năng", "No usage yet. Start a chat and it shows up here.": "Chưa có mức dùng nào. Bắt đầu một cuộc trò chuyện và số liệu sẽ hiện ở đây.",
-  "AI-powered artifacts": "Artifact dùng AI", "Memory and titles": "Bộ nhớ và tiêu đề", "API key tests": "Thử khóa API",
-  "Cost is estimated from each provider's list price, including cache reads and writes. Your provider's invoice is the final amount.": "Chi phí được ước tính theo giá niêm yết của từng nhà cung cấp, gồm cả đọc và ghi cache. Hóa đơn của nhà cung cấp là số tiền cuối cùng.",
-  "Administrators can change limits and prices in": "Quản trị viên đổi hạn mức và bảng giá ở", "Administrator → Usage limits": "Quản trị viên → Giới hạn sử dụng",
-  "Synchro uses models through their APIs. Usage is the real API cost of each call, so you can cap how much each person spends.": "Synchro dùng model qua API. Mức dùng là chi phí API thật của mỗi lần gọi, nên bạn đặt được hạn mức chi tiêu cho từng người.",
+  "Resets at the same time every week.": "Đặt lại vào cùng giờ mỗi tuần.",
+  "No limit": "Không giới hạn",
+  "API cost": "Chi phí API",
+  "Today": "Hôm nay",
+  "AI-powered artifacts": "Artifact dùng AI",
   "Default limits": "Hạn mức mặc định", "API cost each person can use. Leave empty for no limit. When a limit is reached, chats pause until it resets.": "Chi phí API mỗi người được dùng. Để trống là không giới hạn. Khi chạm hạn mức, chat tạm dừng tới khi được đặt lại.",
   "Per session (5 hours)": "Mỗi phiên (5 giờ)", "Starts with a person's first message.": "Bắt đầu từ tin nhắn đầu tiên của người đó.", "Per week": "Mỗi tuần",
   "Apply to administrators": "Áp dụng cho quản trị viên", "Off: administrators have no limit unless you set one for them below.": "Tắt: quản trị viên không bị giới hạn, trừ khi bạn đặt riêng bên dưới.",
@@ -882,14 +883,14 @@ Object.assign(EN2VI, {
   "Browser": "Trình duyệt", "Browser control": "Điều khiển trình duyệt",
   "Synchro can open websites in its own browser and click, type, fill in forms, and finish tasks on the web for you, with any model. You watch it live next to the chat and can take over or stop it at any time. Sign-ins you make there are kept for next time.":
     "Synchro mở trang web trong trình duyệt của mình rồi tự bấm, gõ, điền biểu mẫu và làm xong việc trên web cho bạn, với mọi model. Bạn xem trực tiếp cạnh khung chat và giành lại quyền điều khiển hay dừng bất cứ lúc nào. Các lần đăng nhập ở đó được giữ cho lần sau.",
-  "Your administrator has not enabled Synchro Code and Cloud sandbox for your account.": "Quản trị viên chưa bật Synchro Code và Cloud sandbox cho tài khoản của bạn.",
+  "Your administrator has not enabled Levitate and Cloud sandbox for your account.": "Quản trị viên chưa bật Levitate và Cloud sandbox cho tài khoản của bạn.",
   "This server has no workspace service yet, so there is no browser.": "Máy chủ chưa bật dịch vụ workspace nên chưa có trình duyệt.",
 });
 Object.assign(EN2VI, {
   "Synchro can open websites and click, type, fill in forms, and finish tasks on the web for you, with any model: in its own browser, which you watch live next to the chat, or in your own Chrome through the Synchro extension. You can take over or stop it at any time. Sign-ins are kept for next time.":
     "Synchro mở trang web rồi tự bấm, gõ, điền biểu mẫu và làm xong việc trên web cho bạn, với mọi model: trong trình duyệt của nó (bạn xem trực tiếp cạnh khung chat), hoặc ngay trên Chrome của bạn qua tiện ích Synchro. Bạn giành lại quyền điều khiển hay dừng bất cứ lúc nào. Các lần đăng nhập được giữ cho lần sau.",
-  "Your administrator has not enabled Synchro Code and Cloud sandbox for your account, so Synchro's own browser is off. Your own Chrome still works through the extension.":
-    "Quản trị viên chưa bật Synchro Code và Cloud sandbox cho tài khoản của bạn nên trình duyệt của Synchro đang tắt. Chrome của bạn vẫn dùng được qua tiện ích.",
+  "Your administrator has not enabled Levitate and Cloud sandbox for your account, so Synchro's own browser is off. Your own Chrome still works through the extension.":
+    "Quản trị viên chưa bật Levitate và Cloud sandbox cho tài khoản của bạn nên trình duyệt của Synchro đang tắt. Chrome của bạn vẫn dùng được qua tiện ích.",
   "Your browser": "Trình duyệt của bạn",
   ["Install the Synchro extension in Chrome, Edge or Brave and pair it with your account. Synchro then works "
     + "right in your browser, with the sites you are already signed in to. By default it only uses tabs it opens "
@@ -925,7 +926,7 @@ addNew(EN2VI, DESK_EN2VI);
 addNew(EN2VI, AUTH_EN2VI);
 addNew(EN2VI, {
   "Narrow": "Hẹp", "Wide": "Rộng",
-  "Maximum width of the conversation and the message box, in chat and in Synchro Code.": "Độ rộng tối đa của đoạn hội thoại và ô soạn tin, ở khung chat và Synchro Code.",
+  "Maximum width of the conversation and the message box, in chat and in Levitate.": "Độ rộng tối đa của đoạn hội thoại và ô soạn tin, ở khung chat và Levitate.",
   "Sessions": "Phiên làm việc",
   "After every turn, a fast model marks the session in the sidebar as needs you, ready for review, or done. Counts toward your usage.": "Sau mỗi lượt, một model nhanh đánh dấu phiên ở thanh bên là cần bạn, chờ xem lại hay đã xong. Tính vào mức dùng của bạn.",
   "Sync sessions across devices": "Đồng bộ phiên giữa các thiết bị",
@@ -999,7 +1000,7 @@ Object.assign(EN2VI, {
   "Your Chrome": "Chrome của người dùng",
   "Let Synchro work in the person's own Chrome, Edge or Brave through the Synchro extension, with the sites they are signed in to.": "Cho Synchro làm việc trên Chrome, Edge hoặc Brave của chính người đó qua tiện ích Synchro, với các trang họ đã đăng nhập.",
   "Your administrator has not allowed your account to use your own Chrome with Synchro.": "Quản trị viên chưa cho phép tài khoản của bạn dùng Chrome của bạn với Synchro.",
-  "Your administrator has not enabled a browser for your account: Synchro's own browser needs Synchro Code and Cloud sandbox, and your own Chrome needs Your Chrome.": "Quản trị viên chưa bật trình duyệt nào cho tài khoản của bạn: trình duyệt của Synchro cần Synchro Code và Sandbox đám mây, còn Chrome của bạn cần quyền Chrome của người dùng.",
+  "Your administrator has not enabled a browser for your account: Synchro's own browser needs Levitate and Cloud sandbox, and your own Chrome needs Your Chrome.": "Quản trị viên chưa bật trình duyệt nào cho tài khoản của bạn: trình duyệt của Synchro cần Levitate và Sandbox đám mây, còn Chrome của bạn cần quyền Chrome của người dùng.",
 });
 Object.assign(EN2VI, { "Paste a git repository link (GitHub, GitLab…)": "Dán link repo git (GitHub, GitLab…)", "Paste a git repository link": "Dán link repo git" });
 
@@ -1122,6 +1123,29 @@ for (const [k, v] of Object.entries({
   "Active": "Hoạt động",
 })) if (!Object.prototype.hasOwnProperty.call(EN2VI, k)) EN2VI[k] = v;
 RULES_VI.push([/^Active · (\d+) apps connected$/, (m) => `Đang hoạt động · đã kết nối ${m[1]} ứng dụng`]);
+// Zapier: cổng kết nối thứ hai (Cài đặt → Connectors, Quản trị viên).
+for (const [k, v] of Object.entries({
+  "Link Zapier": "Liên kết Zapier", "Linked Zapier": "Đã liên kết Zapier", "Unlinked Zapier": "Đã ngắt liên kết Zapier",
+  "Unlink Zapier?": "Ngắt liên kết Zapier?", "Turn off Zapier": "Tắt Zapier", "Turn on Zapier": "Bật Zapier",
+  "Sign in to Zapier again": "Đăng nhập lại Zapier", "Save token": "Lưu token",
+  "Synchro will forget your Zapier sign-in. Your apps stay on Zapier, and you can link again any time.":
+    "Synchro sẽ quên phần đăng nhập Zapier của bạn. Các ứng dụng vẫn còn trên Zapier và bạn có thể liên kết lại "
+    + "bất cứ lúc nào.",
+  "A second way to reach your apps. Link it when an app you need isn't on Composio, or when your actions already live on Zapier.":
+    "Đường thứ hai tới các ứng dụng của bạn. Liên kết khi ứng dụng bạn cần không có trên Composio, hoặc khi bạn "
+    + "đã có sẵn thao tác trên Zapier.",
+  "Open Zapier to choose apps": "Mở Zapier để chọn ứng dụng",
+  "Use a Zapier token instead of signing in": "Dùng token Zapier thay cho đăng nhập",
+  "Create it on Zapier's MCP page. Synchro checks the token with Zapier, then stores it encrypted.":
+    "Tạo ở trang MCP của Zapier. Synchro thử token với Zapier rồi lưu dạng mã hóa.",
+  "Find actions, check their settings and run actions that only read.":
+    "Tìm thao tác, xem tham số và chạy các thao tác chỉ đọc.",
+  "Change data, or change which apps Zapier may use. They ask every time, or you can block them.":
+    "Thay đổi dữ liệu, hoặc đổi những ứng dụng Zapier được dùng. Luôn hỏi trước mỗi lần, "
+    + "hoặc bạn có thể chặn.",
+  "Each person links their own Zapier account as a second way to reach their apps.":
+    "Mỗi người liên kết tài khoản Zapier của mình làm đường thứ hai tới các ứng dụng.",
+})) if (!Object.prototype.hasOwnProperty.call(EN2VI, k)) EN2VI[k] = v;
 // Composio: quyền thao tác thay đổi dữ liệu theo từng ứng dụng (Cài đặt → Connectors).
 for (const [k, v] of Object.entries({
   "Changes in each app": "Thay đổi trong từng ứng dụng",

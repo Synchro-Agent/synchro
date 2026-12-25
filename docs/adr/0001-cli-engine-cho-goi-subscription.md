@@ -81,10 +81,10 @@ Chính sách của các hãng (kiểm tra ngày 26/10/2026):
 
     | Hãng · phương thức | Quy tắc của hãng | Vòng tròn hiện |
     |---|---|---|
-    | Claude · gói | Phiên 5 giờ tính từ tin nhắn đầu tiên. Tuần đặt lại vào một mốc cố định riêng của tài khoản. Max có thêm giới hạn tuần theo model ([Claude Help](https://support.claude.com/en/articles/12429409-manage-usage-credits-for-paid-claude-plans)) | Phiên hiện tại, Hằng tuần · mọi model, giới hạn theo model (nếu có) |
-    | ChatGPT · gói | Plus: phiên 5 giờ cuốn chiếu và hạn mức tuần. Pro: chỉ hạn mức tuần | Từ `codex app-server`, kèm tên gói và credits |
+    | Claude · gói | Phiên 5 giờ tính từ tin nhắn đầu tiên. Tuần đặt lại vào một mốc cố định riêng của tài khoản. Max có thêm giới hạn tuần theo model ([Claude Help](https://support.claude.com/en/articles/12429409-manage-usage-credits-for-paid-claude-plans)) | Phiên 5 giờ, hằng tuần, hằng tuần của riêng một model (nếu hãng báo) |
+    | ChatGPT · gói | Plus: phiên 5 giờ cuốn chiếu và hạn mức tuần. Pro: chỉ hạn mức tuần | Từ `codex app-server`, kèm tên gói; model có hạn mức riêng (`rateLimitsByLimitId`) thành nhóm riêng |
     | Gemini · gói | Pro, Ultra: hồi mỗi 5 giờ cho tới khi chạm hạn mức tuần; gói khác chỉ có hạn mức tuần. Hai nhóm quota: Gemini, và Claude/GPT ([Antigravity plans](https://antigravity.google/docs/plans), [Models](https://antigravity.google/docs/models)) | Bốn thanh: 2 nhóm × (5 giờ, tuần) |
-    | Mọi hãng · API | Hạn mức chi phí của Synchro (phiên 5 giờ, tuần), hạn mức gọi do hãng báo, số dư đã nạp | Số dư = số tiền quản trị viên nhập trừ chi phí thật kể từ lúc nhập. Báo khi còn 20%, 5% và khi hết |
+    | Mọi hãng · API | Không có phiên. Hạn mức chi phí của Synchro (phiên 5 giờ, tuần, ngày), số dư đã nạp | Chi phí tháng này, hạn mức chi tiêu nếu có. Số dư = số tiền quản trị viên nhập trừ chi phí thật kể từ lúc nhập. Báo khi còn 20%, 5% và khi hết |
 
 12. **Mô phỏng:** `npm run dev:mock` chép CLI giả (`tools/mock-cli`) vào `data-mock/engine`. Bản giả lập đủ đăng nhập, chạy lượt, resume, hạn mức theo đúng định dạng thật, và trang đăng nhập giả ở máy chủ mock. Bộ kiểm thử:
     - `tests/api/engine.test.mjs`: tự chạy, không cần máy chủ.

@@ -5,7 +5,7 @@ import { sendMail } from "../mailer";
 import { emailChangeMail, emailChangeNoticeMail, changedMail, resetMail, signupTakenMail, verifyMail, type MailLang } from "../mailtpl";
 import { db } from "../db/db";
 import { audit, signupOpen } from "../db/settings";
-import { limit } from "../ratelimit";
+import { limitKept } from "../ratelimit";
 import { DAY, MIN, PW_MAX, reservedEmail } from "./config";
 import { AuthError } from "./errors";
 import { checkPassword, hashPassword, normEmail, verifyPassword } from "./passwords";
@@ -17,7 +17,7 @@ import { cleanProfile, createUser, findByEmail, getUser, hasPasskeys, isAdmin, m
 // ---- đăng ký / đăng nhập bằng email ----
 /** Tab mở từ bản cũ còn gọi bước kiểm tra email: không còn cho biết email có tài khoản hay không, bản cũ đi tiếp sang ô mật khẩu. */
 export function lookup(req: Request, email: string) {
-  limit("check:" + clientIp(req), 30, 10 * MIN);
+  limitKept("check:" + clientIp(req), 30, 10 * MIN);
   normEmail(email);
   return { exists: true, hasPassword: true, methods: [] as string[], reserved: false };
 }
@@ -27,10 +27,10 @@ const BAD_LOGIN = "Email hoặc mật khẩu không đúng. Nếu bạn vừa đ
 export async function login(req: Request, email0: unknown, pw: unknown) {
   const ip = clientIp(req);
   const email = normEmail(email0);
-  limit("login-ip:" + ip, 30, 15 * MIN);
+  limitKept("login-ip:" + ip, 30, 15 * MIN);
   // Theo email + IP: người lạ thử sai liên tục không khóa được chủ tài khoản (ở IP khác); mức theo email lớn hơn nhiều để chặn dò từ nhiều IP.
-  limit(`login-em:${email}:${ip}`, 10, 15 * MIN);
-  limit("login-em:" + email, 100, 15 * MIN);
+  limitKept(`login-em:${email}:${ip}`, 10, 15 * MIN);
+  limitKept("login-em:" + email, 100, 15 * MIN);
   const u = findByEmail(email);
   const ok = typeof pw === "string" && pw.length <= PW_MAX && (await verifyPassword(pw, u?.password_hash ?? null));
   // Blueprint F2.4: tài khoản vừa đăng ký bằng email, chưa xác minh, chưa từng đăng nhập thì mật khẩu đúng cũng trả lời y như sai mật khẩu.
@@ -56,7 +56,7 @@ export async function login(req: Request, email0: unknown, pw: unknown) {
  *  (verifyGateOn), tài khoản mới đăng nhập ngay được và cách dò "đăng ký rồi đăng nhập" dùng lại được: đó là cái giá của việc tắt. */
 export async function signup(req: Request, email0: unknown, pw0: unknown, profile: ProfileIn = {}, lang?: unknown): Promise<{ pending: true }> {
   const ip = clientIp(req);
-  limit("signup:" + ip, 10, 60 * MIN);
+  limitKept("signup:" + ip, 10, 60 * MIN);
   const email = normEmail(email0);
   const pw = checkPassword(pw0, email);
   if (!signupOpen()) throw new AuthError("Synchro hiện tạm ngừng nhận đăng ký mới.", 403);
@@ -67,7 +67,7 @@ export async function signup(req: Request, email0: unknown, pw0: unknown, profil
   const taken = () => {
     // Không có giới hạn riêng cho đường này: lỗi 429 chỉ ở đây sẽ thành dấu hiệu để dò. Giới hạn chung signup:<ip> ở trên áp cho cả hai đường.
     audit("signup_email_taken", { targetEmail: email, ip });
-    try { limit("signup-taken-mail:" + email, 3, 60 * MIN); sendMail(email, signupTakenMail({ base: appUrl(req), url: `${appUrl(req)}/reset`, lang: mailLang(req, lang) }), "signup_taken"); } catch { /* đủ thư rồi */ }
+    try { limitKept("signup-taken-mail:" + email, 3, 60 * MIN); sendMail(email, signupTakenMail({ base: appUrl(req), url: `${appUrl(req)}/reset`, lang: mailLang(req, lang) }), "signup_taken"); } catch { /* đủ thư rồi */ }
     return { pending: true as const };
   };
   if (reservedEmail(email) || findByEmail(email)) return taken();
@@ -102,7 +102,7 @@ function issueVerify(req: Request, u: UserRow, lang?: unknown) {
 }
 export function resendVerify(req: Request, u: UserRow, lang?: unknown) {
   if (u.email_verified) return;
-  limit("verify-mail:" + u.id, 5, 60 * MIN);
+  limitKept("verify-mail:" + u.id, 5, 60 * MIN);
   issueVerify(req, u, lang);
 }
 // Không bảo "đăng nhập rồi gửi lại": tài khoản chưa xác minh không đăng nhập được (login()), còn nói riêng cho họ
@@ -110,7 +110,7 @@ export function resendVerify(req: Request, u: UserRow, lang?: unknown) {
 const BAD_VERIFY =
   "Đường dẫn xác minh không hợp lệ hoặc đã hết hạn. Đặt lại mật khẩu thì email cũng được xác minh.";
 function verifyRow(req: Request, token: unknown) {
-  limit("verify:" + clientIp(req), 30, 15 * MIN);
+  limitKept("verify:" + clientIp(req), 30, 15 * MIN);
   const r = typeof token === "string" && token.length <= 100 ? db().prepare("SELECT * FROM email_verifications WHERE token_hash = ?").get(sha256(token)) as { user_id: string; email: string; expires_at: number } | undefined : undefined;
   const u = r && r.expires_at > Date.now() ? getUser(r.user_id) : undefined;
   if (!u || u.email !== r!.email || u.status !== "active") throw new AuthError(BAD_VERIFY, 400);
@@ -202,7 +202,7 @@ export function disconnectIdentity(req: Request, u: UserRow, provider: unknown) 
 export async function changePassword(
   req: Request, u: UserRow, cur: unknown, next: unknown, keepSession: string, lang?: unknown,
 ) {
-  limit("pw:" + u.id, 10, 15 * MIN);
+  limitKept("pw:" + u.id, 10, 15 * MIN);
   if (u.password_hash && !(typeof cur === "string" && (await verifyPassword(cur, u.password_hash)))) throw new AuthError("Mật khẩu hiện tại không đúng.", 401);
   const pw = checkPassword(next, u.email);
   db().prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(await hashPassword(pw), u.id);
@@ -221,13 +221,13 @@ const mailLang = (req: Request, lang?: unknown): MailLang => (lang === "vi" || l
 /** Không ném lỗi và không báo gì khác nhau khi email không có tài khoản: chỉ giới hạn theo IP là báo thật (ai cũng có thể chạm). */
 export function requestPasswordReset(req: Request, email0: unknown, lang?: unknown) {
   const ip = clientIp(req);
-  limit("forgot:" + ip, 10, 15 * MIN);
+  limitKept("forgot:" + ip, 10, 15 * MIN);
   let email = "";
   try { email = normEmail(email0); } catch { return; }
   const u = findByEmail(email);
   if (!u || u.status !== "active") return;
   // Mỗi tài khoản tối đa 3 thư mỗi giờ: không để biến Synchro thành công cụ gửi thư rác tới hộp thư của người khác.
-  try { limit("forgot-mail:" + u.id, 3, 60 * MIN); } catch { return "limited" as const; }
+  try { limitKept("forgot-mail:" + u.id, 3, 60 * MIN); } catch { return "limited" as const; }
   const token = crypto.randomBytes(32).toString("base64url");
   db().prepare("DELETE FROM password_resets WHERE user_id = ?").run(u.id);
   db().prepare("INSERT INTO password_resets (token_hash, user_id, expires_at, created_by) VALUES (?, ?, ?, ?)").run(sha256(token), u.id, Date.now() + RESET_MIN * MIN, u.id);
@@ -254,7 +254,7 @@ function dropSquatter(uid: string) {
 }
 /** Xin đổi email: cần mật khẩu, gửi đường dẫn xác nhận tới địa chỉ mới và báo cho địa chỉ cũ. Email đã có người dùng thì trả lời như thường, chỉ không gửi gì (không lộ email nào đã đăng ký). */
 export async function requestEmailChange(req: Request, u: UserRow, password: unknown, email0: unknown, lang?: unknown) {
-  limit("email-change:" + u.id, 5, 60 * MIN);
+  limitKept("email-change:" + u.id, 5, 60 * MIN);
   // Quản trị viên được nhận diện bằng email: đổi là mất quyền, phải đổi ở cấu hình máy chủ.
   if (reservedEmail(u.email)) throw new AuthError("Email của quản trị viên được đặt trong cấu hình máy chủ.", 403);
   // Email chưa xác minh có thể là của người khác: người đăng ký trước không được giữ sẵn đường chuyển tài khoản sang hộp thư của họ.
@@ -273,7 +273,7 @@ export async function requestEmailChange(req: Request, u: UserRow, password: unk
   sendMail(u.email, emailChangeNoticeMail({ base, name: u.name, to: email, lang: l }), "verify");
 }
 function emailChangeRow(req: Request, token: unknown) {
-  limit("verify:" + clientIp(req), 30, 15 * MIN);
+  limitKept("verify:" + clientIp(req), 30, 15 * MIN);
   const r = typeof token === "string" && token.length <= 100 ? emailChanges().prepare("SELECT * FROM email_changes WHERE token_hash = ?").get(sha256(token)) as { user_id: string; new_email: string; expires_at: number } | undefined : undefined;
   const u = r && r.expires_at > Date.now() ? getUser(r.user_id) : undefined;
   // needsVerify: dòng tạo từ trước khi có cổng ở requestEmailChange.
@@ -304,7 +304,7 @@ export const hasSecondFactors = (uid: string) => hasPasskeys(uid) || mfaOn(uid);
 /** Đường dẫn còn dùng được không: trang đặt lại báo hết hạn ngay, trước khi người dùng gõ mật khẩu. Trả về có cách đăng nhập cũ (khóa / 2FA) để hỏi có gỡ không. */
 export function checkResetLink(req: Request, token: unknown) {
   // Khóa riêng với lần đổi mật khẩu thật: nhiều người chung IP mở thư không làm hỏng lần đặt mật khẩu của nhau.
-  limit("reset-check:" + clientIp(req), 60, 15 * MIN);
+  limitKept("reset-check:" + clientIp(req), 60, 15 * MIN);
   const r = typeof token === "string" && token.length <= 100 ? db().prepare("SELECT * FROM password_resets WHERE token_hash = ?").get(sha256(token)) as { user_id: string; expires_at: number; used_at: number | null } | undefined : undefined;
   if (!r || r.used_at || r.expires_at <= Date.now() || getUser(r.user_id)?.status !== "active") throw new AuthError(BAD_RESET, 400);
   return { factors: hasSecondFactors(r.user_id) };
@@ -319,7 +319,7 @@ export function createResetLink(req: Request, admin: UserRow, t: UserRow) {
 }
 export async function redeemResetLink(req: Request, token: unknown, next: unknown, lang?: unknown, dropFactors = false) {
   const ip = clientIp(req);
-  limit("reset:" + ip, 10, 15 * MIN);
+  limitKept("reset:" + ip, 10, 15 * MIN);
   const bad = () => new AuthError(BAD_RESET, 400);
   if (typeof token !== "string" || token.length > 100) throw bad();
   const r = db().prepare("SELECT * FROM password_resets WHERE token_hash = ?").get(sha256(token)) as { user_id: string; expires_at: number; used_at: number | null; created_by: string | null } | undefined;
@@ -353,7 +353,7 @@ export async function redeemResetLink(req: Request, token: unknown, next: unknow
 
 export async function deleteOwnAccount(req: Request, u: UserRow, pw: unknown) {
   if (isAdmin(u)) throw new AuthError("Không thể tự xóa tài khoản quản trị viên.", 403);
-  limit("del:" + u.id, 5, 15 * MIN);
+  limitKept("del:" + u.id, 5, 15 * MIN);
   if (u.password_hash && !(typeof pw === "string" && (await verifyPassword(pw, u.password_hash)))) throw new AuthError("Mật khẩu không đúng.", 401);
   db().prepare("DELETE FROM users WHERE id = ?").run(u.id);
   accountGone(u.id);

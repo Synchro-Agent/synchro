@@ -2,7 +2,8 @@
 // duyệt bằng lời thường, nguyên văn lệnh / script / danh sách tệp, lý do model đưa ra, dòng cảnh báo khi model vừa đọc
 // nội dung ngoài. Nút chính "Cho phép trong phiên này"; Esc = Từ chối; từ chối có ô nhắn lại cho Synchro.
 import type { CardView } from "../../src/agent/approvals";
-import { applyTheme, fail, h, icon, invoke, on, t } from "./local";
+import { whyEn } from "../../src/i18n/cmdwhy";
+import { applyTheme, fail, h, icon, invoke, lang, on, t } from "./local";
 
 // Biểu tượng theo lớp rủi ro: bộ Phosphor của web (ui/phosphor-data.ts), cùng ngôn ngữ hình với giao diện Synchro.
 const ICON: Record<string, string> = {
@@ -13,7 +14,7 @@ const ICON: Record<string, string> = {
   "fs-delete": "Trash",
   "exec-read": "Terminal",
   exec: "Terminal",
-  "exec-danger": "WarningCircle",
+  "exec-danger": "Alert",
   elevated: "Shield",
   "app-launch": "Monitor",
   "app-control": "Monitor",
@@ -22,8 +23,8 @@ const ICON: Record<string, string> = {
   "clipboard-read": "Clip",
   "clipboard-write": "Clip",
   notify: "Bell",
-  "mcp-read": "Plug",
-  "mcp-write": "Plug",
+  "mcp-read": "Connectors",
+  "mcp-write": "Connectors",
   simulator: "Monitor",
   code: "Code",
   send: "ArrowUpRight",
@@ -94,15 +95,18 @@ function render() {
   const danger = c.items.some((i) => DANGER.has(i.cls));
   const canSession = c.items.every((i) => i.session);
   const canAlways = c.items.every((i) => i.always);
-  const title = n > 1 ? t("{n} việc cần duyệt", { n }) : t(c.items[0].title);
-  const left = Math.max(0, Math.round((c.expires - Date.now()) / 60_000));
+  // Một lệnh có nhiều lý do phải hỏi thì tiêu đề là nhiều câu nối bằng " · ": dịch từng câu.
+  const titled = (s: string) => t(s) !== s ? t(s) : s.split(" · ").map((x) => t(x)).join(" · ");
+  const title = n > 1 ? t("{n} việc cần duyệt", { n }) : titled(c.items[0].title);
+  // Thẻ không kèm giờ hết hạn (bản app và trang duyệt lệch nhau): bỏ dòng đếm ngược, không hiện "còn NaN phút".
+  const left = Number.isFinite(c.expires) ? Math.max(0, Math.round((c.expires - Date.now()) / 60_000)) : null;
   const items = c.items.map((i) =>
     h(
       "section",
       { class: "ap-item" },
-      n > 1 ? h("div", { class: "ell" }, t(i.title)) : null,
+      n > 1 ? h("div", { class: "ell" }, titled(i.title)) : null,
       i.target ? h("div", { class: "muted ell", title: i.target }, i.target) : null,
-      i.detail ? h("pre", { class: "ap-detail mono" }, i.detail) : null,
+      i.detail ? h("pre", { class: "ap-detail mono" }, lang() === "en" ? whyEn(i.detail) : i.detail) : null,
       i.why ? h("div", { class: "ap-why" }, `${t("Synchro giải thích")}: ${i.why}`) : null,
     ),
   );
@@ -149,7 +153,7 @@ function render() {
         h("span", { class: `ap-ico${danger ? " danger" : ""}` }, icon(ICON[c.items[0].cls] ?? "Shield", 18)),
         h("span", { class: "ap-title grow" }, title),
         cards.length > 1 ? h("span", { class: "badge" }, t("còn {n} thẻ", { n: cards.length - 1 })) : null,
-        h("span", { class: "ap-time" }, t("còn {m} phút", { m: left })),
+        left === null ? null : h("span", { class: "ap-time" }, t("còn {m} phút", { m: left })),
       ),
       testHost
         ? h("div", { class: "ap-test", role: "note" }, `${t("Máy chủ thử nghiệm")}: ${testHost}`)

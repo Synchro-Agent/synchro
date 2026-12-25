@@ -21,7 +21,7 @@ export function PermLine({ p }: { p: PermPart }) {
       : tf("Synchro chưa được macOS cho điều khiển {app} trên {device}.", { app: p.app || "?", device });
   return (
     <div className="wl-perm" role="status" data-perm={p.perm}>
-      <I.Lock size={13} /><span data-notr>{text}</span>
+      <I.Lock size={14} /><span data-notr>{text}</span>
       {d && <button className="btn wl-perm-btn" onClick={() => d.openPrivacy(p.perm)}>{tr("Mở Cài đặt")}</button>}
     </div>
   );

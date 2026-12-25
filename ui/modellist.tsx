@@ -33,7 +33,7 @@ export function ProviderModels({ pv, lu, model, ok, pick, all }: Props) {
         ? <span className="mtag" title={resetClock(m.blockedUntil, getLang())}>{tr("Hết hạn mức")}</span> : null}
       {m.key === model
         ? <span className="ck"><I.Check /></span>
-        : !ok(m.key) && <span className="sc"><I.Lock size={14} /></span>}
+        : !ok(m.key) && <span className="sc"><I.Lock size={16} /></span>}
     </button>
   );
   return (
@@ -129,7 +129,7 @@ export function ProviderSub({ pv, on, place, opts, all, onAll, ...rest }: Omit<P
  * Ghi chú ở Synchro Code khi nhóm của hãng không chạy trong agent viết code của hãng: vì sao, và đây là model thường.
  * hasCode: đội hình có model riêng cho code của khóa API (khi đó không gọi là model thường).
  */
-function codeNote(pv: ProviderInfo, hasCode: boolean): string | null {
+export function codeNote(pv: ProviderInfo, hasCode: boolean): string | null {
   // plan: tên gói như hãng gọi (Claude, ChatGPT…), không phải tên nhóm khóa API quản trị viên đặt.
   const c = pv.code, vars = { plan: c?.plan ?? pv.name, agent: c?.agent ?? "" };
   if (c?.why === "upgrade") return tf("Gói {plan} của bạn chưa có {agent} nên Code dùng model thường.", vars);

@@ -88,6 +88,8 @@ type CodeTeamIn = {
   user: UserRow; d: string; model: string; q: RouteInput; messages: Msg[]; rules: string; task?: string;
   emit: (e: AgentEvent) => void; signal: AbortSignal; mode?: string; web?: boolean; plansOnly?: boolean;
   sid?: string | number;
+  /** Người dùng chọn Orchestra ở bộ chọn model: việc có từ một bước nối trở lên thì chia như việc nền (Autopilot). */
+  team?: boolean;
   /**
    * model do người dùng chọn: dẫn nhóm dù yếu hơn thành viên. Không thì model chỉ là lựa chọn rẻ của Tự động, nhóm lấy
    * trưởng nhóm đủ sức cho việc và nơi gọi chạy lượt bằng model đó (team.boss).
@@ -101,7 +103,7 @@ export const readOnlyMode = (mode?: string) => mode === "plan" || mode === "debu
  * Có nhóm thì trả tin nhắn đã đính khối kết quả (bản vá, ghi chú xung đột) và bản chụp của nhóm.
  */
 export async function codeTeam(o: CodeTeamIn): Promise<{ messages: Msg[]; team: OrchTurn } | "cancelled" | null> {
-  if (!shouldSplit(o.q, { pool: 2, autopilot: !!o.task }).split) return null;
+  if (!shouldSplit(o.q, { pool: 2, autopilot: !!o.task || !!o.team }).split) return null;
   // Tên model như bộ chọn của Code hiện, và đội hình của nhóm (agent / model viết code) đọc một lần ở đây.
   const code = await codeModels(o.user).catch((e: Error) => {
     console.warn("[orchestra] chưa đọc được danh sách model của Code:", e.message);
@@ -116,7 +118,8 @@ export async function codeTeam(o: CodeTeamIn): Promise<{ messages: Msg[]; team: 
     src: () => codeContext(o.user.id, o.d, o.q.text), patches, web: o.web, plansOnly: o.plansOnly,
     rules: o.rules, task: o.task, signal: o.signal, where: o.sid !== undefined ? `code:${o.sid}` : undefined,
     emit: (s) => o.emit({ t: "orch", state: s }),
-    // Dòng trạng thái của Code đọc giai đoạn từ chính bản chụp (ui/codeview.tsx), không thêm bước vào nhật ký agent.
+    // Dòng trạng thái của Code đọc giai đoạn từ chính bản chụp (ui/codespace/thread.tsx), không thêm bước vào
+    // nhật ký agent.
     status: () => undefined,
     readFiles: patches ? (paths) => readPlanFiles(o.user.id, o.d, paths) : undefined,
     checkPatches: patches ? (items) => checkPatches(items, async (patch) => {

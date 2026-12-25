@@ -113,12 +113,12 @@ export function ContextMixer({ chat, studio, recentSkills, busy, onChange, say }
   return (
     <div className="cx-w" ref={ref}>
       <button className={`cx-pill ${hot ? "hot" : ""}`} onClick={() => setOpen(!open)} aria-expanded={open} aria-label={tr("Bàn trộn ngữ cảnh")} data-tip={open ? undefined : tr("Ngữ cảnh gửi cho model")}>
-        <I.Gauge size={15} /><span data-notr>{est ? kTok(total) : "…"}</span>
+        <I.Gauge size={16} /><span data-notr>{est ? kTok(total) : "…"}</span>
       </button>
       {open && (
         <div className="cx-pop" role="dialog" aria-label={tr("Bàn trộn ngữ cảnh")}>
           <div className="cx-h"><b>{tr("Ngữ cảnh của lượt tiếp theo")}</b><span>{tr("Ước tính")} ≈ <b data-notr>{total.toLocaleString(locale())}</b> token</span></div>
-          {hot && <div className="cx-hot"><I.Alert size={14} /><span>{tr("Ngữ cảnh đã lớn: trả lời chậm hơn và tốn hơn. Nén lịch sử để gọn lại.")}</span></div>}
+          {hot && <div className="cx-hot"><I.Alert size={16} /><span>{tr("Ngữ cảnh đã lớn: trả lời chậm hơn và tốn hơn. Nén lịch sử để gọn lại.")}</span></div>}
           {!est ? <div className="cx-load"><Spinner className="art-spin sm" /></div>
             : TIER.map(([tier, name, hint]) => (
             <div key={tier} className="cx-tier">
@@ -143,7 +143,7 @@ export function ContextMixer({ chat, studio, recentSkills, busy, onChange, say }
                   <button className={`btn ${hot ? "dark" : ""}`} disabled={!!work
                     || histCount <= KEEP} onClick={compact} title={tr("Tóm tắt các lượt cũ (giữ 4 tin gần nhất)")}>
                     {work === "compact" ? <Spinner className="art-spin sm" />
-                    : <I.Sparkle size={13} />}{tr("Nén lịch sử")}</button>
+                    : <I.Sparkle size={14} />}{tr("Nén lịch sử")}</button>
                 </div>
               )}
             </div>

@@ -80,7 +80,34 @@ ok((await S.speakAI("Câu ngắn.")) === null, "hết credit: lần này giọng
 reset();
 ok(!!(await S.speakAI("Câu ngắn.")), "hết credit: lần sau thử lại giọng AI");
 
-console.log("5. Giọng đã lưu không còn dùng được");
+console.log("5. Âm thanh phát dần bị đứt giữa chừng");
+for (const cut of [false, true]) {
+  const { speak: Sm } = await load();
+  reset();
+  const f0 = globalThis.fetch;
+  globalThis.MediaSource = class extends EventTarget {
+    static isTypeSupported() { return true; }
+    readyState = "open";
+    constructor() { super(); setTimeout(() => this.dispatchEvent(new Event("sourceopen")), 0); }
+    addSourceBuffer() { return { updating: false, appendBuffer() {} }; }
+    endOfStream() { this.readyState = "ended"; }
+  };
+  globalThis.fetch = async (_, init) => {
+    sent.push(JSON.parse(init.body).text);
+    const body = new ReadableStream({
+      start(c) { c.enqueue(new Uint8Array([1])); if (!cut) c.close(); },
+      pull(c) { if (cut) c.error(new Error("đứt")); },
+    });
+    return new Response(body, { headers: { "content-type": "audio/mpeg" } });
+  };
+  const sp = await Sm.speakAI("Một câu ngắn."), end = await sp.done;
+  if (cut) ok(end === false && sp.rest() === "Một câu ngắn.", "đứt: báo chưa đọc hết, còn phần để đọc lại", end);
+  else ok(end === true, "không đứt: báo đã đọc hết", end);
+  globalThis.fetch = f0;
+  delete globalThis.MediaSource;
+}
+
+console.log("6. Giọng đã lưu không còn dùng được");
 {
   reset();
   const { speak: Sv } = await load();
@@ -98,7 +125,7 @@ console.log("5. Giọng đã lưu không còn dùng được");
   ok(!Sv.aiVoiceOff(), "không tắt giọng AI cả phiên");
   globalThis.fetch = f0;
 }
-console.log("6. Mất mạng đúng lúc bấm Đọc to");
+console.log("7. Mất mạng đúng lúc bấm Đọc to");
 {
   reset();
   const { speak: Sn } = await load();

@@ -111,7 +111,9 @@ await sleep(800);
 if (process.env.SNAP_ALL) {
   const VIEWS = [{ w: 1440, h: 900, mobile: false }, { w: 768, h: 1024, mobile: false }, { w: 390, h: 844, mobile: true }];
   const both = async (n) => { for (const t of ["light", "dark"]) { await ev(`document.documentElement.setAttribute("data-theme", "${t}"); 1`); await sleep(300); await shot(`${n}-${t}`); } await ev(`document.documentElement.setAttribute("data-theme", "light"); 1`); };
-  const openSide = async (v) => { if (v.mobile && !(await ev(`!!document.querySelector(".shell-side:not(.closed)")`).catch(() => false))) { await click(`document.querySelector(".side-toggle")`, "drawer"); await sleep(600); } };
+  const openSide = async (v) => { if (v.mobile
+    && !(await ev(`!!document.querySelector(".app>aside.sidebar:not(.closed)")`).catch(() => false))) {
+      await click(`document.querySelector(".side-toggle")`, "drawer"); await sleep(600); } };
   process.on("exit", () => { try { chrome.kill(); } catch {} });
   let sent = false;
   for (const v of VIEWS) {
@@ -128,16 +130,16 @@ if (process.env.SNAP_ALL) {
     } else { await openSide(v); await click(`document.querySelector(".chat-item")`, "chat"); await sleep(2500); }
     await both(`${v.w}-chat`);
     if (v.mobile) { await openSide(v); await both(`${v.w}-drawer`); }
-    const navs = [["Artifacts", "artifacts"], ["Skill", "hub"], ["Dự án", "projects"], ["Code", "code"],
+    const navs = [["Artifacts", "artifacts"], ["Kho kỹ năng", "hub"], ["Dự án", "projects"], ["Code", "code"],
       ["Speech", "speech"]];
     for (const [nav, n] of navs) {
       await openSide(v); await click(byText(".nav-item", nav), n); await sleep(2500); await both(`${v.w}-${n}`);
     }
     // Bộ não mở từ menu tài khoản (không còn trên thanh điều hướng).
-    await openSide(v); await click(`document.querySelector(".rail-user .user")`, "user menu"); await sleep(500);
+    await openSide(v); await click(`document.querySelector(".side-user .user")`, "user menu"); await sleep(500);
     await click(`document.querySelector('[data-nav="brain"]')`, "brain"); await sleep(2500); await both(`${v.w}-brain`);
     await openSide(v);
-    // Nút tài khoản: tên đầy đủ ở thanh bên rộng, chữ viết tắt "DT" ở thanh rail.
+    // Nút tài khoản ở đáy thanh bên: ảnh đại diện và tên.
     try {
       await click(`[...document.querySelectorAll("aside button, nav button, button")].find((e) => [e.textContent, e.getAttribute("aria-label"), e.title].join(" ").includes("Download Tester") || e.textContent.trim() === "DT")`, "user"); await sleep(600);
       await both(`${v.w}-usermenu`);
@@ -155,7 +157,7 @@ await until(`document.querySelectorAll(".art-card:not(.busy)").length > 0 && !do
 await sleep(3500);
 await shot("chat");
 await click(byText(".nav-item", "Artifacts"), "artifacts"); await sleep(2500); await shot("artifacts");
-await click(byText(".nav-item", "Skill"), "hub"); await sleep(2000); await shot("hub");
+await click(byText(".nav-item", "Kho kỹ năng"), "hub"); await sleep(2000); await shot("hub");
 await click(`[...document.querySelectorAll("aside button")].find((e) => e.textContent.includes("Download Tester"))`, "user"); await sleep(500);
 await shot("usermenu");
 await click(byText(".menu-item", "Cài đặt"), "settings"); await sleep(1500); await shot("settings");

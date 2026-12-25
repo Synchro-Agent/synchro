@@ -10,7 +10,7 @@ import { tr, useLangReady } from "./i18n";
 import { localizeNote } from "../shared/agentfold";
 import { ConnLogo } from "./connlogo";
 import { ASK_GONE } from "./codesync";
-import { ArgsEditor, readArgs } from "./argsedit";
+import { ArgsEditor, useArgs } from "./argsedit";
 import { CxDetails, cxHead } from "./cxcard";
 import type { CxCard } from "../shared/cxactions";
 import { useCodeUi, type GitState, type PlanItem } from "./wsclient";
@@ -23,7 +23,9 @@ const RepoModal = lazyView(() => import("./ghrepomodal").then((m) => m.RepoModal
 export type ToolStep = { k: "tool"; id: string; name: string; input: Record<string, unknown>; done?: boolean; ok?: boolean; summary?: string; output?: string; diff?: { path: string; add: number; del: number }; image?: string };
 // Câu hỏi duyệt (chế độ quyền, trang web chưa được phép): wait = đang chờ bạn; ok / no = đã trả lời; always = luôn cho phép.
 // connector: công cụ connector (conn: hiện logo; about: mô tả công cụ; destructive: cảnh báo xóa dữ liệu); chat = cho phép trong đoạn chat này.
-export type AskStep = { k: "ask"; id: string; kind: "edit" | "bash" | "site" | "connector"; title: string; detail: string; host?: string; conn?: { name: string; logo?: string; color?: string; icon?: string; site?: string }; about?: string; until?: number; destructive?: boolean; schema?: unknown; edited?: boolean; cx?: CxCard; state: "wait" | "ok" | "always" | "chat" | "no" | "gone" | "typed" };
+export type AskStep = { k: "ask"; id: string; kind: "edit" | "bash" | "site" | "connector"; title: string; detail: string; host?: string; conn?: { name: string; logo?: string; color?: string; icon?: string; site?: string }; about?: string; until?: number; destructive?: boolean; schema?: unknown; edited?: boolean; cx?: CxCard;
+  /** Chỉ cho phép được một lần: thẻ không có Luôn cho phép. */
+  once?: boolean; state: "wait" | "ok" | "always" | "chat" | "no" | "gone" | "typed" };
 // steer: tin người dùng nhắn thêm khi agent đang làm (hiện ngay tại chỗ agent nhận được); think: suy nghĩ của model.
 export type AStep = { k: "text"; text: string } | { k: "steer"; text: string } | { k: "think"; text: string } | AskStep | ToolStep;
 /** Kiểu xem lượt của agent: bình thường (gọn), kèm suy nghĩ, chi tiết (mọi công cụ mở sẵn, kèm đầu vào / đầu ra). */
@@ -51,7 +53,7 @@ const DOING: Record<string, string> = {
 };
 const desc = (t: ToolStep) => (typeof t.input.description === "string" && t.input.description.trim() ? t.input.description.trim() : "");
 const RUNNING: Record<string, string> = { bash: "Đang chạy lệnh…", write_file: "Đang ghi file…", edit_file: "Đang sửa file…", browser_navigate: "Đang mở trang…", browser_screenshot: "Đang chụp màn hình…" };
-const iconOf = (n: string) => (n === "bash" ? <I.Terminal size={14} /> : n.startsWith("browser_") ? <I.Globe size={14} /> : n.endsWith("_file") || n === "list_files" ? <I.File size={14} /> : n === "grep" ? <I.Search size={14} /> : n.includes("skill") ? <I.M icon="Scroll" size={14} /> : <I.M icon="ChevronR" size={14} />);
+const iconOf = (n: string) => (n === "bash" ? <I.Terminal size={16} /> : n.startsWith("browser_") ? <I.Globe size={16} /> : n.endsWith("_file") || n === "list_files" ? <I.File size={16} /> : n === "grep" ? <I.Search size={16} /> : n.includes("skill") ? <I.M icon="Scroll" size={16} /> : <I.M icon="ChevronR" size={16} />);
 
 function Diff({ d }: { d?: { add: number; del: number } }) {
   if (!d) return null;
@@ -98,7 +100,7 @@ function ToolRow({ t, onFile, verbose }: { t: ToolStep; onFile: (p: string) => v
       {open && (
         <div className="ag-out">
           {verbose && Object.keys(t.input).length > 0 && <pre className="ag-in" data-notr>{JSON.stringify(t.input, null, 2).slice(0, 4000)}</pre>}
-          {path && <button className="ag-link" onClick={() => onFile(path)}><I.File size={13} />Mở {base(path)}</button>}
+          {path && <button className="ag-link" onClick={() => onFile(path)}><I.File size={14} />Mở {base(path)}</button>}
           {t.image && <img className="ag-shot" src={`data:image/jpeg;base64,${t.image}`} alt="Ảnh chụp màn hình" />}
           {t.output && <pre data-notr>{t.output}</pre>}
         </div>
@@ -130,7 +132,7 @@ function Think({ text, open: init }: { text: string; open: boolean }) {
   const [open, setOpen] = useState(init);
   return (
     <div className={`ag-think ${open ? "on" : ""}`}>
-      <button className="ag-think-h" onClick={() => setOpen(!open)}><I.Bulb size={13} /><span>Suy nghĩ</span><span className={`ag-chev ${open ? "on" : ""}`}><I.ChevronR size={12} /></span></button>
+      <button className="ag-think-h" onClick={() => setOpen(!open)}><I.Bulb size={14} /><span>Suy nghĩ</span><span className={`ag-chev ${open ? "on" : ""}`}><I.ChevronR size={12} /></span></button>
       {open ? <div className="ag-think-b" data-notr>{text}</div> : <div className="ag-think-1" data-notr>{text.split("\n")[0].slice(0, 160)}</div>}
     </div>
   );
@@ -145,7 +147,7 @@ export function AskCard({ a, onAnswer }: { a: Omit<AskStep, "k">; onAnswer?: OnA
   // Sửa tham số trước khi cho phép (công cụ connector, tham số hiện đủ): chữ JSON đang sửa; null là không sửa.
   const [edit, setEdit] = useState<string | null>(null);
   const editable = a.kind === "connector" && !!onAnswer && (() => { try { const v = JSON.parse(a.detail || "{}"); return !!v && typeof v === "object" && !Array.isArray(v); } catch { return false; } })();
-  const es = edit !== null ? readArgs(edit, a.detail, a.schema) : null;
+  const es = useArgs(edit, a.detail, a.schema);
   const blocked = !!es && (es.errors.length > 0 || !es.value);
   const go = (ok: boolean, o?: { always?: boolean; chat?: boolean; note?: string; input?: Record<string, unknown> }) => {
     if (!onAnswer || sending) return;
@@ -161,7 +163,7 @@ export function AskCard({ a, onAnswer }: { a: Omit<AskStep, "k">; onAnswer?: OnA
   };
   const conn = a.kind === "connector" ? a.conn : undefined;
   // Composio: tên theo thao tác thật ("Google Docs · Tạo tài liệu 'Synchro test'"); strict thì chỉ cho phép từng lần.
-  const cx = conn ? a.cx : undefined;
+  const cx = conn ? a.cx : undefined, once = a.once || cx?.strict;
   const head = cx ? cxHead(cx) : conn ? `${conn.name} · ${a.title}` : a.title;
   const state = gone ? "gone" : a.state;
   // Thẻ nằm trong .ai-msg (bộ dịch tự động bỏ qua nội dung câu trả lời) nên chữ giao diện dịch bằng tr().
@@ -174,13 +176,13 @@ export function AskCard({ a, onAnswer }: { a: Omit<AskStep, "k">; onAnswer?: OnA
   const always = a.kind === "site" ? `${tr("Luôn cho phép")} ${a.host ?? tr("trang này")}` : tr(a.kind === "connector" ? "Luôn cho phép" : a.kind === "edit" ? "Cho phép mọi lần sửa tệp" : "Luôn cho phép lệnh này");
   return (
     <div className="ag-ask" role="alertdialog" aria-label={a.title}>
-      <div className="ag-ask-h">{conn ? <ConnLogo logo={conn.logo} color={conn.color} icon={conn.icon} site={conn.site} name={conn.name} size={28} /> : <span className="ag-ask-ic">{a.kind === "site" ? <I.Globe size={15} /> : a.kind === "edit" ? <I.M icon="Pencil" size={15} /> : <I.M icon="Terminal" size={15} />}</span>}
+      <div className="ag-ask-h">{conn ? <ConnLogo logo={conn.logo} color={conn.color} icon={conn.icon} site={conn.site} name={conn.name} size={28} /> : <span className="ag-ask-ic">{a.kind === "site" ? <I.Globe size={16} /> : a.kind === "edit" ? <I.M icon="Pencil" size={16} /> : <I.M icon="Terminal" size={16} />}</span>}
         <div><b>{tr(a.kind === "connector" ? "Cho Synchro dùng công cụ này?" : a.kind === "site" ? "Cho Synchro dùng trình duyệt trên trang này?" : a.kind === "edit" ? "Cho Synchro sửa tệp này?" : "Cho Synchro chạy lệnh này?")}</b><span data-notr>{head}</span></div></div>
       {cx ? <CxDetails cx={cx} /> : a.about && <p className="ag-ask-about" data-notr>{a.about}</p>}
-      {a.destructive && <div className="ap-warn"><I.Alert size={14} /><span>{tr("Công cụ này có thể tạo, sửa hoặc xóa dữ liệu trong ứng dụng của bạn.")}</span></div>}
+      {a.destructive && <div className="ap-warn"><I.Alert size={16} /><span>{tr("Công cụ này có thể tạo, sửa hoặc xóa dữ liệu trong ứng dụng của bạn.")}</span></div>}
       {edit !== null && es ? <ArgsEditor text={edit} onText={setEdit} state={es} disabled={sending} /> : a.detail && <pre className="ag-ask-d" data-notr>{a.detail}</pre>}
       {conn && a.until ? <p className="ag-ask-about">{tr(`Chờ bạn trả lời tới ${new Date(a.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }).replace(/\s/g, "\u00a0")}. Quá giờ công cụ không chạy. Nhắn trong khung chat cũng được: công cụ không chạy và Synchro đọc tin nhắn.`)}</p> : null}
-      {err && <div className="api-err" role="alert"><I.Alert size={14} /><span>{tr(err)}</span></div>}
+      {err && <div className="api-err" role="alert"><I.Alert size={16} /><span>{tr(err)}</span></div>}
       {note !== null ? (
         <div className="ag-ask-note">
           <input autoFocus value={note} placeholder={tr("Bảo Synchro nên làm thế nào thay vào đó…")} onChange={(e) => setNote(e.target.value)}
@@ -190,10 +192,10 @@ export function AskCard({ a, onAnswer }: { a: Omit<AskStep, "k">; onAnswer?: OnA
       ) : (
         <div className="ag-ask-a">
           <button className="btn dark" disabled={sending || !onAnswer || blocked} onClick={() => go(true)}>{tr(a.kind === "connector" ? (es?.changed ? "Cho phép với tham số đã sửa" : "Cho phép một lần") : "Cho phép")}</button>
-          {a.kind === "connector" && !cx?.strict && <button className="btn" disabled={sending || !onAnswer || blocked} onClick={() => go(true, { chat: true })}>{tr("Cho phép trong đoạn chat này")}</button>}
-          {!cx?.strict && <button className="btn" disabled={sending || !onAnswer || blocked} onClick={() => go(true, { always: true })} data-notr={a.kind === "site" ? true : undefined}>{always}</button>}
+          {a.kind === "connector" && !once && <button className="btn" disabled={sending || !onAnswer || blocked} onClick={() => go(true, { chat: true })}>{tr("Cho phép trong đoạn chat này")}</button>}
+          {!once && <button className="btn" disabled={sending || !onAnswer || blocked} onClick={() => go(true, { always: true })} data-notr={a.kind === "site" ? true : undefined}>{always}</button>}
           {editable && (edit === null
-            ? <button className="btn" disabled={sending} onClick={() => setEdit(a.detail || "{}")} aria-label={tr("Sửa tham số trước khi cho phép")}><I.Icon name="BracesCode" size={14} />{tr("Sửa")}</button>
+            ? <button className="btn" disabled={sending} onClick={() => setEdit(a.detail || "{}")} aria-label={tr("Sửa tham số trước khi cho phép")}><I.Icon name="BracesCode" size={16} />{tr("Sửa")}</button>
             : <button className="btn" disabled={sending} onClick={() => setEdit(null)}>{tr("Hủy sửa")}</button>)}
           <button className="btn" disabled={sending || !onAnswer} onClick={() => go(false)}>{tr("Từ chối")}</button>
           <button className="ag-ask-other" disabled={sending || !onAnswer} onClick={() => setNote("")}>{tr("Bảo làm khác…")}</button>
@@ -309,7 +311,7 @@ export function GitHubButton({ git, available, reason, ensureSid, say, onCloned 
         onFocus={RepoModal.preload}
         onClick={() => (available ? setOpen(true) : say(reason ?? "Workspace chưa sẵn sàng"))}
         title={available ? "Kết nối repo GitHub vào phiên này" : reason}>
-        <I.GitHub size={15} /><span className="cv-ell" data-notr={git?.git && git.repo ? "" : undefined}>{label}</span>
+        <I.GitHub size={16} /><span className="cv-ell" data-notr={git?.git && git.repo ? "" : undefined}>{label}</span>
         {git?.git && <span className="cv-gh-b" data-notr><I.Branch size={12} />{git.branch}</span>}
       </button>
       {open && typeof document !== "undefined" && createPortal(<RepoModal git={git} ensureSid={ensureSid} say={say} onClose={() => setOpen(false)} onCloned={(g) => { setOpen(false); onCloned(g); }} />, document.body)}

@@ -44,8 +44,10 @@ const v0 = () => { const d = new Database(":memory:"); d.exec(FIXTURE); return d
 // phải có sau khi migrate.
 const ADDED = list.filter((m) => m.n > 2);
 const colsOf = (m) => JSON.parse(fs.readFileSync(m.file, "utf8"));
-// Cột mà các tệp sau 002 thêm vào bảng có sẵn.
-const newCols = ADDED.filter((m) => m.kind !== "sql").flatMap(colsOf);
+const madeBy = (m) => sqlTargets(fs.readFileSync(m.file, "utf8")).create.map((k) => k.split(":")[1]);
+const newNames = new Set(ADDED.filter((m) => m.kind === "sql").flatMap(madeBy));
+// Cột mà các tệp sau 002 thêm vào bảng có sẵn (cột thêm vào bảng cũng do các tệp đó tạo thì thuộc bảng mới).
+const newCols = ADDED.filter((m) => m.kind !== "sql").flatMap(colsOf).filter((c) => !newNames.has(c.table));
 const full = () => {
   const d = v0();
   for (const m of ADDED) {
@@ -135,8 +137,6 @@ try {
     ok(r.to === LATEST && r.applied.length === list.length && old.every((a) => a.changed === 0),
       "mọi tệp của mã đã phát hành có sẵn: chỉ ghi số phiên bản", r);
     ok(ADDED.every((m) => r.applied.find((a) => a.name === m.name)?.changed > 0), "tệp mới tạo bảng của nó", r);
-    const targets = (m) => sqlTargets(fs.readFileSync(m.file, "utf8")).create.map((k) => k.split(":")[1]);
-    const newNames = new Set(ADDED.flatMap((m) => (m.kind === "sql" ? targets(m) : [])));
     const tableOf = (name) => name.replace(/^sqlite_autoindex_(\w+)_\d+$/, "$1");
     // Bảng được thêm cột thì câu CREATE dài thêm đúng các cột đó: so phần trước cột mới.
     const wider = new Set(newCols.map((c) => c.table));
@@ -206,6 +206,30 @@ try {
     ok(!dd.length, "lược đồ giống hệt cơ sở dữ liệu tạo mới", dd.join("\n"));
     const after = snapshot(d, had);
     ok(Object.keys(before).every((k) => after[k] === before[k]), "dữ liệu có sẵn y nguyên");
+    d.close();
+  }
+
+  console.log("4c. Bản đang phát hành (đã chạy tới 008): các bảng thêm sau phải có thật, không bị bỏ qua vì trùng số");
+  {
+    // Tên tệp ghi cứng: số đã phát hành mà đổi sang việc khác thì máy chủ đang chạy không bao giờ có bảng đó.
+    const released = ["001_baseline.sql", "002_reconcile.columns.json", "003_design.sql", "004_desktop.sql",
+      "005_desk_taint.sql", "006_bug_reports.sql", "007_ext_surface.columns.json", "008_browser_surface.sql"];
+    ok(JSON.stringify(list.slice(0, 8).map((m) => m.name)) === JSON.stringify(released),
+      "tám số đầu đúng các tệp đã phát hành", list.slice(0, 8).map((m) => m.name));
+    const relDir = fs.mkdtempSync(path.join(tmp, "released-"));
+    for (const m of list.filter((x) => released.includes(x.name))) fs.copyFileSync(m.file, path.join(relDir, m.name));
+    const d = new Database(path.join(tmp, "released.db"));
+    migrate(d, { dir: relDir, log: () => {} });
+    d.pragma("user_version = 8");
+    const cols = (t) => d.prepare(`PRAGMA table_info("${t}")`).all().map((c) => c.name);
+    const r = migrate(d, quiet);
+    ok(r.from === 8 && ["ms", "ttft"].every((c) => cols("code_usage").includes(c))
+      && ["rate_limits", "chat_folders"].every((t) => cols(t).length > 0),
+    "từ 008 đi lên: có code_usage (kèm thời gian), rate_limits và chat_folders", { r, code: cols("code_usage") });
+    ok(cols("browser_surface").length > 0 && cols("browser_devices").includes("surface"),
+      "bảng và cột của 007, 008 còn nguyên");
+    const dd = diff(shape(d), want);
+    ok(!dd.length, "lược đồ giống hệt cơ sở dữ liệu tạo mới", dd.join("\n"));
     d.close();
   }
 

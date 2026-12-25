@@ -33,6 +33,14 @@ export const UX_VI2EN: Record<string, string> = {
   "Đang dùng khóa API dùng chung thay gói tới {at}.": "Using the shared API key instead of your plan until {at}.",
   "Gói đã hết hạn mức, hồi lại {at}.": "Your plan hit its limit. It resets {at}.",
   "Đã thử: {list}": "Tried: {list}", "Thử lại bằng Tự động": "Try again with Auto", "Dùng model khác: {name}": "Use another model: {name}",
+  "Synchro vừa cập nhật nên việc này phải dừng giữa chừng. Bạn không bị trừ hạn mức, hãy thử lại.":
+    "Synchro just updated, so this job had to stop midway. It didn't use any of your allowance. Please try again.",
+  "Chưa tải lên xong nên không giữ lại được: {list}. Hãy đính kèm lại.":
+    "These files hadn't finished uploading, so they weren't kept: {list}. Please attach them again.",
+  "{name} mạnh hơn nhưng dùng hết hạn mức của gói nhanh hơn.":
+    "{name} is more capable, but uses up your plan's limits faster.",
+  "{name} mạnh hơn nhưng mỗi lượt tốn nhiều tiền API hơn.":
+    "{name} is more capable, but each turn costs more on the API key.",
   "Tự động chọn {model} cho việc trò chuyện": "Auto picked {model} for chat", "Tự động chọn {model} cho việc hỏi đáp": "Auto picked {model} for questions",
   "Tự động chọn {model} cho việc tra cứu": "Auto picked {model} for web lookup", "Tự động chọn {model} cho việc học ngôn ngữ": "Auto picked {model} for language learning",
   "Tự động chọn {model} cho việc dịch": "Auto picked {model} for translation", "Tự động chọn {model} cho việc tóm tắt": "Auto picked {model} for summarizing",
@@ -260,7 +268,7 @@ export const UX_EN2VI: Record<string, string> = {
   "Code runs on the Synchro server.": "Code chạy trên máy chủ Synchro.",
   "Attached files and conversation history count toward the limit of the model you pick. Large files are trimmed to the most relevant parts.": "Tệp đính kèm và lịch sử hội thoại tính vào giới hạn của model bạn chọn. Tệp lớn được rút gọn còn phần liên quan nhất.",
   "Downloads the chats, projects and profile stored in this browser. Brain notes download from Settings → Brain; artifacts and Code sessions download where you use them.": "Tải về đoạn chat, dự án và hồ sơ lưu trong trình duyệt này. Ghi chú của bộ não tải ở Cài đặt → Bộ não; artifact và phiên Code tải ngay nơi bạn dùng chúng.",
-  "Every Synchro Code conversation will be deleted from this browser and from the Synchro server, including on your other devices. This can't be undone.": "Mọi cuộc trò chuyện Synchro Code sẽ bị xóa khỏi trình duyệt này và máy chủ Synchro, kể cả trên các thiết bị khác của bạn. Không hoàn tác được.",
+  "Every Levitate conversation will be deleted from this browser and from the Synchro server, including on your other devices. This can't be undone.": "Mọi cuộc trò chuyện Levitate sẽ bị xóa khỏi trình duyệt này và máy chủ Synchro, kể cả trên các thiết bị khác của bạn. Không hoàn tác được.",
   "Turned on": "Đang bật", "Custom connectors": "Connector tùy chỉnh", "Tools that delete data": "Công cụ xóa dữ liệu", "All directory connectors": "Mọi connector trong danh mục", "New sign-ups": "Đăng ký mới", "Apply to administrators": "Áp dụng cho quản trị viên",
   "Edited tool inputs before approving": "Sửa tham số công cụ trước khi duyệt",
 };

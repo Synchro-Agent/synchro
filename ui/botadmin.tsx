@@ -21,7 +21,7 @@ export function BotProtection({ s, act, call, Toggle, owner }: { s: TurnstileSta
     <div className="adm-card bot-card">
       <div className="adm-card-h"><b>Bot protection (Cloudflare Turnstile)</b><span className={`s-badge ${s.on ? "ok" : ""}`}>{s.on ? "On" : "Off"}</span></div>
       <p className="d" style={{ margin: "0 0 10px" }}>Free from Cloudflare. Asks for a quick human check when someone signs up, requests a password reset, or keeps entering the wrong password. Most people see nothing. In the Cloudflare dashboard, open Turnstile, add a widget for this domain in Managed or Invisible mode, then paste both keys here. Until both are saved, nothing changes.</p>
-      {!owner && <p className="api-own top"><I.Lock size={13} /><span>Only the Owner can change bot protection keys and disposable email blocking.</span></p>}
+      {!owner && <p className="api-own top"><I.Lock size={14} /><span>Only the Owner can change bot protection keys and disposable email blocking.</span></p>}
       <label className="bot-l" htmlFor="ts-site">Site key</label>
       <input id="ts-site" className="field" disabled={!owner} autoComplete="off" spellCheck={false} placeholder="0x4AAAAAAA…" value={site} onChange={(e) => setSite(e.target.value)} data-notr />
       <label className="bot-l" htmlFor="ts-secret">Secret key</label>

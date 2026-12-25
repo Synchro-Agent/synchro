@@ -1,0 +1,9 @@
+node_modules/
+dist/
+/vendor/obsidian-prism/.bundle-cache/
+/vendor/obsidian-prism/.bundle-cache.json
+/vendor/obsidian-prism/config.json
+/vendor/obsidian-prism/repo-meta.json
+/vendor/obsidian-prism/.daemon.pid
+/vendor/obsidian-prism/.watch.pid
+/vendor/obsidian-prism/*.log

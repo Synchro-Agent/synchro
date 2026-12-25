@@ -11,13 +11,75 @@ const put = (e: Element, a: Record<string, string | number>) => {
   for (const [k, v] of Object.entries(a)) e.setAttribute(k, String(v));
 };
 
-/** Vẽ Mermaid. plain: nhãn là chữ SVG thường thay cho HTML lồng trong hình; hình nhúng vào tệp khác (Word, ảnh PNG ở
- *  Safari) cần bản này. */
-export async function drawMermaid(code: string, o: { dark?: boolean; plain?: boolean } = {}): Promise<string> {
-  const mm = (await import("mermaid")).default;
-  mm.initialize({ startOnLoad: false, securityLevel: "strict", theme: o.dark ? "dark" : "default",
+// Màu của sơ đồ: mặt thẻ, viền và chữ của giao diện thay cho tím và vàng mặc định của Mermaid. Ghi số chứ không đọc
+// biến CSS: tệp xuất ra luôn vẽ bản sáng dù app đang tối, và Mermaid phải tính sáng / tối từ màu thật.
+// page: mặt thẻ chứa sơ đồ; node: ô; soft, deep: nền ghi chú và nhánh; data: bảng màu của biểu đồ.
+const PAINTS = {
+  light: { page: "#f7f7f7", node: "#ffffff", soft: "#ebebeb", deep: "#dedede", border: "#cfcfcf", ink: "#111111",
+    muted: "#5f5f5f", data: ["#2a78d6", "#eb6834", "#1baf7a", "#b87700", "#d0608c", "#008300", "#6250d6", "#e34948"] },
+  dark: { page: "#1c1c1c", node: "#262626", soft: "#303030", deep: "#3a3a3a", border: "#484848", ink: "#ededed",
+    muted: "#9d9d9d", data: ["#3987e5", "#d95926", "#199e70", "#a87000", "#d55181", "#008300", "#7a6ee0", "#d95555"] },
+};
+function mermaidColors(dark: boolean, page: string) {
+  const p = PAINTS[dark ? "dark" : "light"];
+  const v: Record<string, unknown> = {
+    darkMode: dark, background: page, fontSize: "14px", useGradient: false, dropShadow: "none",
+    primaryColor: p.node, primaryTextColor: p.ink, primaryBorderColor: p.border,
+    secondaryColor: p.soft, secondaryTextColor: p.ink, secondaryBorderColor: p.border,
+    tertiaryColor: page, tertiaryTextColor: p.ink, tertiaryBorderColor: p.border,
+    lineColor: p.muted, arrowheadColor: p.muted, textColor: p.ink, titleColor: p.ink, edgeLabelBackground: page,
+    clusterBkg: "transparent", clusterBorder: p.border,
+    noteBkgColor: p.soft, noteTextColor: p.ink, noteBorderColor: p.border,
+    signalColor: p.muted, actorLineColor: p.border, activationBkgColor: p.soft, activationBorderColor: p.border,
+    sequenceNumberColor: page, sectionBkgColor: page, altSectionBkgColor: page, sectionBkgColor2: page,
+    excludeBkgColor: p.soft, gridColor: p.border, taskBkgColor: p.node, taskBorderColor: p.border,
+    activeTaskBkgColor: p.deep, activeTaskBorderColor: p.muted, doneTaskBkgColor: p.soft,
+    doneTaskBorderColor: p.border, critBkgColor: p.node, critBorderColor: p.data[7], todayLineColor: p.data[7],
+    vertLineColor: p.muted, taskTextColor: p.ink, taskTextOutsideColor: p.ink, taskTextDarkColor: p.ink,
+    taskTextLightColor: p.ink, taskTextClickableColor: p.ink, rowOdd: p.node, rowEven: p.soft,
+    pieTitleTextSize: "16px", pieSectionTextSize: "13px", pieLegendTextSize: "13px", pieSectionTextColor: "#ffffff",
+    pieStrokeColor: page, pieOuterStrokeWidth: "0px", pieOpacity: "1",
+    archEdgeColor: p.muted, archEdgeArrowColor: p.muted, archGroupBorderColor: p.border,
+    commitLabelColor: p.ink, commitLabelBackground: page, xyChart: { plotColorPalette: p.data.join(",") },
+  };
+  // Phần tròn, nhánh git: phải phân biệt được nên dùng bảng màu của biểu đồ. Sơ đồ tư duy, dòng thời gian: trung tính.
+  for (let i = 0; i < 12; i++) {
+    v[`pie${i + 1}`] = p.data[i % 8];
+    v[`cScale${i}`] = i % 2 ? p.deep : p.soft;
+    v[`cScalePeer${i}`] = v[`cScaleInv${i}`] = p.border;
+    v[`cScaleLabel${i}`] = p.ink;
+    // Nhánh chính (cũng là ô gốc của sơ đồ tư duy) màu mực, các nhánh sau lấy màu biểu đồ.
+    if (i < 8) Object.assign(v, { [`git${i}`]: i ? p.data[i - 1] : p.ink, [`gitInv${i}`]: page,
+      [`gitBranchLabel${i}`]: i ? "#ffffff" : page, [`fillType${i}`]: i % 2 ? p.deep : p.soft });
+  }
+  return v;
+}
+
+// Phông trong tệp: hình mở ngoài trang không có phông của Synchro. Vẽ bằng phông của trang thì khung chữ đo theo phông
+// này mà hiện bằng phông khác, chữ bị cắt.
+const filePage = (dark: boolean) => (dark ? PAINTS.dark.page : "#ffffff"); // giấy in, Word: nền trắng
+const FILE_FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+
+/** Vẽ Mermaid. file: hình đem ra khỏi trang (tải về, Word). plain: thêm nữa, nhãn là chữ SVG thường thay cho HTML lồng
+ *  trong hình; Word và ảnh PNG ở Safari cần bản này. */
+export async function drawMermaid(
+  code: string, o: { dark?: boolean; file?: boolean; plain?: boolean } = {},
+): Promise<string> {
+  const mm = (await import("mermaid")).default, file = o.file || o.plain, dark = !!o.dark;
+  const fontFamily = file ? FILE_FONT : getComputedStyle(document.body).fontFamily;
+  mm.initialize({ startOnLoad: false, securityLevel: "strict", theme: "base", fontFamily,
+    themeVariables: { ...mermaidColors(dark, file ? filePage(dark) : PAINTS[dark ? "dark" : "light"].page),
+      fontFamily },
+    // Cột ngày của gantt lấy theo bề rộng cửa sổ rồi bị thu nhỏ theo cột chữ, chữ còn 6px: vẽ đúng bề rộng cột.
+    gantt: { useWidth: 720 },
     ...(o.plain ? { htmlLabels: false, flowchart: { htmlLabels: false } } : {}) });
-  return (await mm.render("mm" + Math.random().toString(36).slice(2), code)).svg;
+  const id = "mm" + Math.random().toString(36).slice(2);
+  if (!file) return (await mm.render(id, code)).svg;
+  // Đo chữ ngoài CSS của trang (giãn chữ, độ đậm): tệp mở ra không có CSS đó.
+  const box = document.createElement("div");
+  box.style.cssText = "all:initial;position:absolute;left:0;top:0;visibility:hidden";
+  document.body.append(box);
+  try { return (await mm.render(id, code, box)).svg; } finally { box.remove(); }
 }
 
 /** Cỡ tự nhiên của hình SVG (px). width="100%" của Mermaid không phải một cỡ: lấy theo viewBox. */
@@ -69,12 +131,20 @@ export async function svgToPng(svg: string, bg = ""): Promise<{ blob: Blob; w: n
   return { blob, w: size.w };
 }
 
-/** PNG của một sơ đồ Mermaid đang hiện: giống hệt khung xem; trình duyệt không cho đọc lại nhãn HTML thì vẽ lại bằng
- *  nhãn chữ thường. */
-export async function mermaidPng(el: Element, code: string, bg: string): Promise<Blob> {
-  try { return (await svgToPng(svgText(el), bg)).blob; } catch (e) {
+/** SVG đứng riêng của một sơ đồ Mermaid (XML hợp lệ, có nền), màu theo giao diện đang dùng. */
+export async function mermaidFile(code: string, plain = false): Promise<string> {
+  const dark = darkNow(), html = await drawMermaid(code, { dark, file: true, plain });
+  const svg = new DOMParser().parseFromString(html, "text/html").querySelector("svg");
+  if (!svg) throw new Error(tr("Không vẽ được sơ đồ"));
+  svg.style.background = filePage(dark);
+  return svgText(svg);
+}
+
+/** PNG của một sơ đồ Mermaid; trình duyệt không cho đọc lại nhãn HTML thì vẽ lại bằng nhãn chữ thường. */
+export async function mermaidPng(code: string): Promise<Blob> {
+  try { return (await svgToPng(await mermaidFile(code))).blob; } catch (e) {
     console.warn("[docexport] vẽ lại sơ đồ bằng nhãn chữ thường", e);
-    return (await svgToPng(await drawMermaid(code, { dark: darkNow(), plain: true }), bg)).blob;
+    return (await svgToPng(await mermaidFile(code, true))).blob;
   }
 }
 

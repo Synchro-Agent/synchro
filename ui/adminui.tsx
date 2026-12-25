@@ -107,7 +107,7 @@ function ModelChips({ catalog, value, onChange, allLabel, allHint, Toggle }: { c
         <div><div className="t">{allLabel}</div><div className="d">{allHint}</div></div>
         <Toggle on={all} label={allLabel} set={(v) => onChange(v ? [ALL] : [...keys])} />
       </div>
-      {keys.length > 12 && <div className="s-search adm-msearch"><I.Search size={14} /><input placeholder="Search models" value={q} onChange={(e) => setQ(e.target.value)} /></div>}
+      {keys.length > 12 && <div className="s-search adm-msearch"><I.Search size={16} /><input placeholder="Search models" value={q} onChange={(e) => setQ(e.target.value)} /></div>}
       {catalog.map((pv) => {
         const ms = pv.models.filter((m) => !ql || m.name.toLowerCase().includes(ql) || m.id.toLowerCase().includes(ql));
         if (!ms.length) return null;
@@ -159,13 +159,22 @@ function EffortLimits({ catalog, models, value, onChange }: { catalog: ProviderI
 // allowed giữ cả mã connector danh mục cũ người dùng đã thêm trước đây: tắt Composio khi đang "tất cả" thì vẫn cho các connector cũ đó như trước.
 function ConnPolicyEditor({ value, onChange, Toggle }: { value: ConnPolicy; onChange: (v: ConnPolicy) => void; Toggle: ToggleT }) {
   const all = value.allowed.includes(ALL);
-  const cx = all || value.allowed.includes(COMPOSIO);
+  const cx = all || value.allowed.includes(COMPOSIO), zap = all || value.allowed.includes("zapier");
   const setCx = (v: boolean) => onChange({ ...value, allowed: v ? [...value.allowed.filter((x) => x !== COMPOSIO), COMPOSIO] : all ? DIRECTORY.map((d) => d.id) : value.allowed.filter((x) => x !== COMPOSIO) });
+  const setZap = (v: boolean) => {
+    const rest = (all ? [COMPOSIO, ...DIRECTORY.map((d) => d.id)] : value.allowed).filter((x) => x !== "zapier");
+    onChange({ ...value, allowed: v ? [...rest, "zapier"] : rest });
+  };
   return (
     <>
       <div className="adm-perm-row" style={{ borderTop: 0, paddingTop: 0 }}>
         <div><div className="t">Composio</div><div className="d">Each person links their own Composio account to use Gmail, Slack, GitHub, Notion and 1000+ other apps in chat.</div></div>
         <Toggle on={cx} label="Composio" set={setCx} />
+      </div>
+      <div className="adm-perm-row">
+        <div><div className="t" data-notr>Zapier</div>
+          <div className="d">Each person links their own Zapier account as a second way to reach their apps.</div></div>
+        <Toggle on={zap} label="Zapier" set={setZap} />
       </div>
       <div className="adm-perm-row">
         <div><div className="t">Custom connectors</div><div className="d">Add any remote MCP server by URL.</div></div>
@@ -306,20 +315,20 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
   // Chủ sở hữu (Owner): thêm / bỏ quản trị viên, xóa vĩnh viễn tài khoản. Quản trị viên thấy nút bị khóa kèm lời giải thích (máy chủ cũng tự chặn).
   const owner = (d?.role ?? app.me?.role) === "owner";
   const userActs: BulkAct<U>[] = [
-    { id: "suspend", label: "Tạm khóa", icon: <I.Lock size={14} />, when: (l) => l.some((u) => free(u) && u.status === "active"),
+    { id: "suspend", label: "Tạm khóa", icon: <I.Lock size={16} />, when: (l) => l.some((u) => free(u) && u.status === "active"),
       confirm: (l) => ({ title: `Tạm khóa ${l.filter((u) => free(u) && u.status === "active").length} tài khoản?`, text: "Họ bị đăng xuất mọi nơi và không đăng nhập được cho tới khi bạn mở khóa.", ok: "Tạm khóa" }),
       run: (l) => act(() => each(l.filter((u) => free(u) && u.status === "active"), (u) => call("PATCH", `/api/admin/users/${u.id}`, { action: "suspend" })), "Đã tạm khóa các tài khoản đã chọn") },
-    { id: "restore", label: "Mở khóa", icon: <I.Restore size={14} />, when: (l) => l.some((u) => free(u) && u.status === "suspended"),
+    { id: "restore", label: "Mở khóa", icon: <I.Restore size={16} />, when: (l) => l.some((u) => free(u) && u.status === "suspended"),
       run: (l) => act(() => each(l.filter((u) => free(u) && u.status === "suspended"), (u) => call("PATCH", `/api/admin/users/${u.id}`, { action: "restore" })), "Đã mở khóa các tài khoản đã chọn") },
-    { id: "signout", label: "Đăng xuất mọi nơi", icon: <I.Out size={14} />, when: (l) => l.some((u) => free(u) && u.sessions > 0),
+    { id: "signout", label: "Đăng xuất mọi nơi", icon: <I.Out size={16} />, when: (l) => l.some((u) => free(u) && u.sessions > 0),
       confirm: (l) => ({ title: `Đăng xuất ${l.filter((u) => free(u) && u.sessions > 0).length} người dùng mọi nơi?`, text: "Mọi phiên đăng nhập của các tài khoản này kết thúc ngay.", ok: "Đăng xuất" }),
       run: (l) => act(() => each(l.filter((u) => free(u) && u.sessions > 0), (u) => call("PATCH", `/api/admin/users/${u.id}`, { action: "signout" })), "Đã đăng xuất các người dùng đã chọn") },
-    { id: "del", label: "Xóa tài khoản", icon: <I.Trash size={14} />, danger: true, when: (l) => owner && l.some(free),
+    { id: "del", label: "Xóa tài khoản", icon: <I.Trash size={16} />, danger: true, when: (l) => owner && l.some(free),
       confirm: (l) => { const m = l.filter(free); return { title: `Xóa vĩnh viễn ${m.length} tài khoản?`, text: `Tài khoản và toàn bộ dữ liệu của họ bị xóa, không hoàn tác được.${m.length < l.length ? ` ${l.length - m.length} tài khoản chủ / của bạn được giữ nguyên.` : ""}`, ok: "Xóa vĩnh viễn" }; },
       run: (l) => { setOpen(null); return act(() => each(l.filter(free), (u) => call("DELETE", `/api/admin/users/${u.id}`, { confirm: u.email })), "Đã xóa các tài khoản đã chọn"); } },
   ];
 
-  if (err) return <div className="empty" style={{ marginTop: 80 }}><I.Alert size={28} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div>;
+  if (err) return <div className="empty" style={{ marginTop: 80 }}><I.Alert size={24} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div>;
   if (!d) return <SettingsSkeleton />;
 
   const s = d.stats;
@@ -337,7 +346,7 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
   return (
     <>
       <div className="adm-head">
-        <div className="adm-badge"><I.SetAdmin size={22} /></div>
+        <div className="adm-badge"><I.Users size={22} /></div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="s-title">Administrator</div>
           <div className="d">Manage accounts, sessions and sign-in for Synchro. Every action here is recorded in the audit log.</div>
@@ -357,7 +366,7 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
       <div className="row">
         <div><div className="t">Require a verified email</div><div className="d">
           New accounts that sign up with a password must confirm their email before using uploads, connectors,
-          Autopilot, voice and Synchro Code. Chat always works. Turn this off if email is failing. Accounts from before
+          voice and Levitate. Chat always works. Turn this off if email is failing. Accounts from before
           this setting aren&apos;t affected.
         </div></div>
         <Toggle on={d.settings.verifyGate !== false} label="Require a verified email" set={(v) => act(() => call("PATCH", "/api/admin/settings", { verifyGate: v }), "Saved")} />
@@ -372,7 +381,7 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
       ))}
 
       <h3 className="sec">Model picker</h3>
-      <p className="d adm-privacy"><I.Sparkle size={14} />Choose which models appear in the model picker on the main screen, and which model new chats start with.</p>
+      <p className="d adm-privacy"><I.Sparkle size={16} />Choose which models appear in the model picker on the main screen, and which model new chats start with.</p>
       <div className="adm-card">
         <div className="adm-card-h"><b>Models on the main screen</b><span className="d">Hidden models can&apos;t be picked by anyone. Per-person access below still applies.</span></div>
         {!api ? <div className="muted" style={{ fontSize: "var(--fs-1)" }}>Loading…</div> : (
@@ -401,7 +410,7 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
       {d.settings.speechBudget && (
         <div className="adm-card">
           <div className="adm-card-h"><b>AI voice credit per day</b><span className="d">The ElevenLabs key is shared, so these caps stop one account from using all of it. Past a cap, people get the browser&apos;s voice until the next day (UTC). Used today: <span data-notr>{(d.settings.speechToday ?? 0).toLocaleString(locale())}</span>.</span></div>
-          {!owner && <p className="api-own top"><I.Lock size={13} /><span>Only the Owner can change these caps, since the credit is paid by the Owner.</span></p>}
+          {!owner && <p className="api-own top"><I.Lock size={14} /><span>Only the Owner can change these caps, since the credit is paid by the Owner.</span></p>}
           {([["user", "Verified account", "Credit each account with a verified email can use."], ["unverified", "Unverified account", "Credit each account without a verified email can use."], ["global", "Whole server", "Leave empty to use one fifth of the plan's credit."]] as const).map(([k, t, hint]) => {
             const cur = d.settings.speechBudget![k];
             return <div key={k} className="adm-perm-row"><div><div className="t">{t}</div><div className="d">{hint}</div></div><input key={String(cur)} className="field adm-num" inputMode="numeric" aria-label={t} disabled={!owner} defaultValue={cur ?? ""} onBlur={(e) => { const raw = e.target.value.trim(), n = raw === "" ? null : Number(raw); if ((n === null && k === "global") || (n !== null && Number.isFinite(n) && n >= 0)) { if (n !== cur) act(() => call("PATCH", "/api/admin/settings", { speechBudget: { [k]: n } }), "AI voice credit saved"); } else e.target.value = String(cur ?? ""); }} /></div>;
@@ -414,7 +423,7 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
           <div className="adm-card-h"><b>Replicate images per day</b><span className="d">{d.settings.replicateKey
             ? <>Images made with the shared Replicate key are billed to its account, about $0.06 each. Past a cap, people make images with their own plan until the next day (UTC). Made today: <span data-notr>{`${(d.settings.replicateToday?.images ?? 0).toLocaleString(locale())} (≈ $${(d.settings.replicateToday?.usd ?? 0).toFixed(2)})`}</span>.</>
             : <>Waiting for a Replicate key in Providers. Until then images use each person&apos;s own plan and these caps have no effect.</>}</span></div>
-          {!owner && <p className="api-own top"><I.Lock size={13} /><span>Only the Owner can change these caps, since the images are paid by the Owner.</span></p>}
+          {!owner && <p className="api-own top"><I.Lock size={14} /><span>Only the Owner can change these caps, since the images are paid by the Owner.</span></p>}
           {([["user", "Verified account", "Images each account with a verified email can make per day."], ["unverified", "Unverified account", "Images each account without a verified email can make per day."], ["global", "Whole server", "Images all accounts together can make per day. Administrators count toward this cap only."]] as const).map(([k, t, hint]) => {
             const cur = d.settings.replicateBudget![k];
             return <div key={k} className="adm-perm-row"><div><div className="t">{t}</div><div className="d">{hint}</div></div><input key={String(cur)} className="field adm-num" inputMode="numeric" aria-label={`${t} · Replicate`} disabled={!owner} defaultValue={cur} onBlur={(e) => { const n = Number(e.target.value.trim()); if (e.target.value.trim() !== "" && Number.isFinite(n) && n >= 0) { if (n !== cur) act(() => call("PATCH", "/api/admin/settings", { replicateBudget: { [k]: Math.floor(n) } }), "Image limits saved"); } else e.target.value = String(cur); }} /></div>;
@@ -423,7 +432,7 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
       )}
 
       <h3 className="sec">Access</h3>
-      <p className="d adm-privacy"><I.Lock size={14} />Choose which models and features people can use. Administrators always have full access. This page has no view of anyone&apos;s conversations or files, though chat data needed to answer, uploads and memory are stored on this server.</p>
+      <p className="d adm-privacy"><I.Lock size={16} />Choose which models and features people can use. Administrators always have full access. This page has no view of anyone&apos;s conversations or files, though chat data needed to answer, uploads and memory are stored on this server.</p>
       <div className="adm-card">
         <div className="adm-card-h"><b>Default for everyone</b><span className="d">Applies to every account without custom access.</span></div>
         <PermsEditor catalog={api?.catalog ?? []} Toggle={Toggle} value={d.settings.defaultPerms} onChange={(p) => { setD({ ...d, settings: { ...d.settings, defaultPerms: p } }); act(() => call("PATCH", "/api/admin/settings", { defaultPerms: p }), "Default access saved"); }} />
@@ -431,7 +440,7 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
 
       <h3 className="sec">Users</h3>
       <div className="adm-bar">
-        <div className="s-search"><I.Search size={14} /><input placeholder="Search by name or email" value={q} onChange={(e) => { setQ(e.target.value); setUPage(1); }} /></div>
+        <div className="s-search"><I.Search size={16} /><input placeholder="Search by name or email" value={q} onChange={(e) => { setQ(e.target.value); setUPage(1); }} /></div>
         <Seg value={filter} onChange={(v) => { setFilter(v); setUPage(1); }} options={["All", "Active", "Suspended"]} label={(s) => tr(s)} />
         <button className="icon-btn" aria-label="Refresh" title="Refresh" onClick={load}><I.Retry size={16} /></button>
         <BulkButton b={bk} compact />
@@ -528,7 +537,7 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
 
       <h3 className="sec">Audit log</h3>
       <div className="adm-bar">
-        <div className="s-search"><I.Search size={14} /><input placeholder="Search by email or IP" value={lq} onChange={(e) => { setLq(e.target.value); setLPage(1); }} /></div>
+        <div className="s-search"><I.Search size={16} /><input placeholder="Search by email or IP" value={lq} onChange={(e) => { setLq(e.target.value); setLPage(1); }} /></div>
         <Seg value={logF} onChange={(v) => { setLogF(v); setLPage(1); }} options={["All", "Sign-ins", "Email", "Admin actions"]} />
       </div>
       {pageLogs.map((l) => {
@@ -537,7 +546,13 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
         return (
           <div key={l.id} className="adm-log">
             <span className="tm" data-notr>{fmtDate(l.at)}</span>
-            <span><span className={kind === "bad" ? "bad" : kind === "adm" ? "adm" : ""}>{label}</span>{l.detail && (METHOD[l.detail] ? <span className="adm-chip" style={{ marginLeft: 6 }}>{METHOD[l.detail]}</span> : <span className="adm-chip" style={{ marginLeft: 6 }} data-notr>{l.detail}</span>)}<br /><span className="muted" data-notr>{who}</span></span>
+            <span>
+              <span className={kind === "bad" ? "bad" : kind === "adm" ? "adm" : ""}
+                style={{ marginRight: 6 }}>{label}</span>
+              {l.detail && (METHOD[l.detail] ? <span className="adm-chip">{METHOD[l.detail]}</span>
+                : <span className="adm-chip" data-notr>{l.detail}</span>)}
+              <br /><span className="muted" data-notr>{who}</span>
+            </span>
             <span className="ip" data-notr>{l.ip ?? ""}</span>
           </div>
         );

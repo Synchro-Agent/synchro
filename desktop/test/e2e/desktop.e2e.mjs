@@ -308,7 +308,7 @@ test("Thêm thư mục: đọc, ghi đè, lệnh shell chạy ngay (chế độ 
   async () => {
     await web.locator(".composer button[aria-label='Thêm']").first().click();
     await web.locator(".plus-menu .menu-item", { hasText: "Thêm thư mục" }).click();
-    const chip = web.locator(".desk-folder").first();
+    const chip = web.locator(".fbar .fchip").first();
     await chip.waitFor();
     assert.equal(await chip.getAttribute("title"), proj);
     await windowShot("chip-thu-muc");
@@ -321,7 +321,7 @@ test("Thêm thư mục: đọc, ghi đè, lệnh shell chạy ngay (chế độ 
     const seen1 = await evidence();
     assert.ok(seen1.includes("ghi-chu.txt") && seen1.includes("package.json"), "fs_list trả danh sách tệp thật");
     assert.ok(seen1.includes("E2E-READ-OK"), "fs_read trả nội dung tệp thật");
-    assert.equal(await web.locator(".desk-folder").count(), 1);
+    assert.equal(await web.locator(".fbar .fchip").count(), 1);
 
     const t2 = await turn([{ tool: "fs_write", args: { path: join(proj, "ghi-chu.txt"), content: "E2E-WRITE-OK\n" } }]);
     assert.match(t2, /Mọi bước đều được làm/, t2);

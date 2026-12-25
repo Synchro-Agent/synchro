@@ -1,7 +1,7 @@
 "use client";
 // Dải nhắc xác minh email cho tài khoản mới: không chặn chat. Gửi lại thư ngay tại đây; xác minh ở tab khác thì quay lại trang này là tự biến mất và mở đủ tính năng.
 import { useEffect, useState } from "react";
-import { getLang } from "./i18n";
+import { resendVerify } from "./verify";
 import type { AuthUser } from "./auth";
 import * as I from "./icons";
 import { Spinner } from "./spinner";
@@ -21,18 +21,15 @@ export function VerifyBanner({ me, onChange }: { me: AuthUser | null; onChange: 
   if (!pending || hidden) return null;
   const resend = async () => {
     setState("busy");
-    try {
-      const r = await fetch("/api/auth/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ resend: true, lang: getLang() }) });
-      setState(r.ok ? "sent" : "limit");
-    } catch { setState("limit"); }
+    setState(await resendVerify() ? "sent" : "limit");
   };
   return (
     <div className="verify-banner" role="status" ref={toastBelow}>
-      <span style={{ flex: "none", display: "grid" }}><I.Alert size={15} /></span>
+      <span style={{ flex: "none", display: "grid" }}><I.Alert size={16} /></span>
       <span style={{ flex: "1 1 240px", minWidth: 0 }}>
         {/* Chỉ kể tính năng bị khóa khi chúng thật sự bị khóa (quản trị viên có thể tắt yêu cầu xác minh). */}
         <span>{me?.verifyLocked
-          ? "Confirm your email to use file attachments, connectors, Autopilot, voice and Synchro Code."
+          ? "Confirm your email to use file attachments, connectors, voice and Levitate."
           : "Please confirm your email."}</span>{" "}
         <span data-notr style={{ overflowWrap: "anywhere" }}>{me?.email}</span>
         {state === "sent" && <> · <span>Sent. Check your inbox and Spam.</span></>}

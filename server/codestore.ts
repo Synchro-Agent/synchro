@@ -114,7 +114,9 @@ export function putSession(uid: string, id: number, o: { title?: string; data?: 
     try { old = cur.data ? JSON.parse(cur.data) : null; } catch {}
     if (old) { data = mergeData(old, data, true); merged = true; }
   }
-  const title = (o.title ?? cur?.title ?? "Phiên code").replace(/\s+/g, " ").trim().slice(0, 120) || "Phiên code";
+  // Thiết bị gửi kèm tên theo câu đầu mỗi lần lưu phiên: phiên đã có tên (người dùng đổi tên qua PATCH) thì giữ tên đó.
+  const kept = cur?.title && cur.title !== "Phiên code" ? cur.title : o.title;
+  const title = (kept ?? "").replace(/\s+/g, " ").trim().slice(0, 120) || "Phiên code";
   const touched = o.touch === false ? cur?.touched_at ?? now : now;
   d.prepare(`INSERT INTO code_sessions (user_id, id, title, data, pinned, archived, created_at, updated_at, touched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(user_id, id) DO UPDATE SET title = excluded.title, data = COALESCE(excluded.data, code_sessions.data), pinned = excluded.pinned,
@@ -143,6 +145,8 @@ export function patchSession(uid: string, id: number, p: Partial<{ state: string
 export function deleteSession(uid: string, id: number) {
   init().prepare("UPDATE code_sessions SET deleted = 1, data = NULL, updated_at = ? WHERE user_id = ? AND id = ?").run(Date.now(), uid, id);
   init().prepare("DELETE FROM code_prs WHERE user_id = ? AND sid = ?").run(uid, id);
+  // Dòng kết nối thư mục trên máy Mac (server/desktop/folders.ts); tệp trên máy không bị đụng tới.
+  init().prepare("DELETE FROM chat_folders WHERE user_id = ? AND conv = ?").run(uid, `code-${id}`);
 }
 /** Lưu trữ các phiên không hoạt động quá ngưỡng của người dùng (không đụng phiên đang chạy hay đã ghim). */
 export function archiveIdle(uid: string) {

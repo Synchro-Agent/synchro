@@ -24,15 +24,21 @@ export function ThreadSkeleton() {
   return <>{user(0, 14)}{ai(1, [96, 88, 58])}{user(2, 9)}{ai(3, [94, 70])}</>;
 }
 
-/** Khung artifact / tệp đang tải phần mã của nó: cùng vị trí, bề rộng, thanh tiêu đề như khung thật (tên đã biết thì hiện luôn). */
+/** Khung artifact / tệp đang tải phần mã của nó: cùng vị trí, bề rộng, thanh tiêu đề như khung thật (tên đã biết thì
+ *  hiện luôn). acts: số nút kể cả Toàn màn hình và Đóng (nằm ngoài nhóm); dưới 4 là khung tệp, nhóm chỉ có
+ *  Tải về. */
 export function ArtPanelSkeleton({ title, sub, tabs, expanded, acts = 4 }: { title?: string; sub?: string; tabs?: boolean; expanded?: boolean; acts?: number }) {
   return (
-    <aside className={`sk-art${expanded ? " full" : ""}`} role="status" aria-busy aria-label={title ?? tr("Đang mở")}>
+    <aside className={`sk-art${expanded ? " full" : ""}${acts < 4 ? " fp" : ""}`} role="status" aria-busy
+      aria-label={title ?? tr("Đang mở")}>
       <header className="sk-art-head">
         <span className="sk-blk sk-ic" />
         <div className="art-head-t">{title ? <b data-notr>{title}</b> : <b><SkText w={9} /></b>}<span>{sub ?? <SkText w={5} />}</span></div>
         {tabs && <div className="art-tabs" aria-hidden><span className="sk-tab"><SkText w={4} /></span><span className="sk-tab"><SkText w={2} /></span></div>}
-        <div className="art-acts" aria-hidden>{Array.from({ length: acts }, (_, i) => <span key={i} className="sk-blk sk-act" />)}</div>
+        <div className="art-acts" aria-hidden>
+          {Array.from({ length: acts - 2 }, (_, i) => <span key={i} className="sk-blk sk-act" />)}</div>
+        <span className="sk-blk sk-act art-full-b" />
+        <span className="sk-blk sk-act art-x" />
       </header>
       <div className="art-body sk-art-body"><div className="sk-sheen" /></div>
     </aside>
@@ -64,18 +70,28 @@ export function SettingsSkeleton({ rows = 4, groups = 2 }: { rows?: number; grou
   );
 }
 
-/** Màn hình chờ lúc mở app (chưa biết phiên đăng nhập): thanh trái, thanh bên có ô tìm và các dòng đoạn chat, lời chào và ô soạn tin, đúng
- *  vị trí của app thật đo ở máy tính lẫn điện thoại (tests/ui/skeletons.mjs so từng khung). Mở thẳng một đoạn chat (#c=…) thì vùng chính là tin nhắn. */
+/** Màn hình chờ lúc mở app (chưa biết phiên đăng nhập): tấm thanh bên (logo, mục điều hướng, các dòng đoạn chat,
+ *  tài khoản), lời chào và ô soạn tin, đúng vị trí của app thật đo ở máy tính lẫn điện thoại (tests/ui/skeletons.mjs
+ *  so từng khung). Mở thẳng một đoạn chat (#c=…) thì vùng chính là tin nhắn. */
+const NAV_W = [3, 5, 8, 8, 4, 6, 10];
 export function BootSkeleton({ chat }: { chat?: boolean }) {
   return (
     <>
-      <div className="boot-rail"><span className="sk-blk boot-mark" />{Array.from({ length: 7 }, (_, i) => <span key={i} className="boot-nav"><span className="sk-blk" /><span className="sk-blk" /></span>)}<span className="sk-blk boot-me" /></div>
       <div className="boot-side">
         <div className="boot-panel">
-          <span className="sk-blk boot-logo" />
-          <span className="sk-blk boot-search" />
-          <div className="boot-sec"><SkText w={8} /></div>
-          <div className="boot-rows">{Array.from({ length: 12 }, (_, i) => <div key={i} className="sk-chat"><SkText w={ROW_W[i % ROW_W.length]} /></div>)}</div>
+          <div className="boot-head"><span className="sk-blk boot-mark" /><span className="sk-blk boot-logo" /></div>
+          <div className="boot-nav">
+            {NAV_W.map((w, i) => <span key={i} className="boot-row"><span className="sk-blk" /><SkText w={w} /></span>)}
+          </div>
+          <div className="boot-sec"><SkText w={14} /></div>
+          <div className="boot-rows">
+            {Array.from({ length: 12 }, (_, i) => (
+              <div key={i} className="sk-chat"><SkText w={ROW_W[i % ROW_W.length]} /></div>
+            ))}
+          </div>
+          <div className="boot-foot">
+            <span className="boot-user"><span className="sk-blk boot-me" /><SkText w={6} /></span>
+          </div>
         </div>
       </div>
       <div className="boot-main">

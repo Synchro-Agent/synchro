@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { audit, DATA_DIR, db, getSetting, getUser, isAdmin, setSetting, type UserRow } from "./authstore";
+import { onCut } from "./drain";
 import { elevenMissing, serviceKey } from "./providers";
 import { speechLimitMsg, type SpeechUse } from "./limitmsg";
 
@@ -492,6 +493,11 @@ export function addSpend(uid: string, n: number) {
   const d = budgetDb(), today = day(), st = d.prepare("INSERT INTO speech_budget (day, user_id, credits) VALUES (?, ?, ?) ON CONFLICT(day, user_id) DO UPDATE SET credits = credits + excluded.credits");
   st.run(today, uid, Math.ceil(n));
   st.run(today, ALL_USERS, Math.ceil(n));
+  // Trừ ngay khi hãng nhận việc; đổi bản cắt việc trước khi có sản phẩm thì hoàn lại.
+  onCut(() => {
+    const back = db().prepare("UPDATE speech_budget SET credits = MAX(0, credits - ?) WHERE day = ? AND user_id = ?");
+    for (const who of [uid, ALL_USERS]) back.run(Math.ceil(n), today, who);
+  });
   // Báo một lần mỗi ngày trong nhật ký quản trị khi mức chung sắp hết.
   const lim = globalLimit(), now = spentToday();
   if (lim > 0 && now >= lim * ALERT_AT && alerted !== today) {

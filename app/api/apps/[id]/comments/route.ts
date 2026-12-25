@@ -1,5 +1,5 @@
 import { AppError } from "../../../../../server/appstore";
-import { handle, limit, requireUser, sameOrigin } from "../../../../../server/authstore";
+import { bodyOf, handle, limit, requireUser, sameOrigin } from "../../../../../server/authstore";
 import { addComment, listComments } from "../../../../../server/collab";
 
 export const runtime = "nodejs";
@@ -16,6 +16,6 @@ export const POST = handle(async (req: Request, ctx: { params: Promise<{ id: str
   sameOrigin(req);
   const { user } = requireUser(req);
   limit("cmt:" + user.id, 60, 10 * 60_000);
-  const b = await req.json().catch(() => ({}));
+  const b = await bodyOf(req);
   try { return Response.json({ comment: addComment(user, (await ctx.params).id, b.body, b.mentions) }); } catch (e) { return err(e); }
 });

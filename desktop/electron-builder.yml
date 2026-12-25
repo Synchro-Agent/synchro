@@ -1,5 +1,5 @@
 # Đóng gói Synchro Desktop cho macOS: hai bản dmg (+ zip cho cập nhật tự động) arm64 và x64, hardened runtime.
-# Ký và công chứng do scripts/build-dmg.sh quyết theo biến môi trường; không có chứng chỉ thì ký ad-hoc
+# Ký và công chứng do scripts/build-dmg.sh quyết theo cờ --sign / --notarize; không có cờ thì ký ad-hoc
 # (scripts/after-sign.cjs).
 appId: nz.net.synchro.desktop
 productName: Synchro
@@ -40,6 +40,8 @@ mac:
       to: vi.lproj
     - from: build/lproj/en.lproj
       to: en.lproj
+    - from: build/app-update.yml
+      to: app-update.yml
   # Trình trợ giúp Swift (computer use) (desktop/native/helper), dựng theo từng kiến trúc bằng native/helper/build.sh.
   extraFiles:
     - from: native/helper/build/${arch}
@@ -58,6 +60,8 @@ mac:
 dmg:
   artifactName: Synchro-${version}-${arch}.${ext}
   title: Synchro ${version}
+  # latest-mac.yml do scripts/release-files.mjs viết từ zip làm sau công chứng, không lấy của electron-builder.
+  writeUpdateInfo: false
 # Fuse của Electron (tắt RunAsNode, NODE_OPTIONS, --inspect; mã hóa cookie; kiểm toàn vẹn asar) lật trước khi ký.
 afterPack: scripts/fuses.cjs
 afterSign: scripts/after-sign.cjs

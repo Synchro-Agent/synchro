@@ -72,6 +72,9 @@ const open = (box: string) => {
 // Dùng chung để mã hóa khóa và token của connector.
 export const sealSecret = seal;
 export const openSecret = open;
+/** Khóa 32 byte riêng cho một việc của một tài khoản, dẫn xuất từ khóa gốc: nơi nhận không suy ngược được khóa gốc. */
+export const accountKey = (uid: string, purpose: string) =>
+  Buffer.from(crypto.hkdfSync("sha256", master(), uid, `synchro-account:${purpose}`, 32));
 const hint = (k: string) => (k.length > 12 ? `${k.slice(0, 6)}…${k.slice(-4)}` : "••••");
 
 // ---- danh sách model của từng hãng ----

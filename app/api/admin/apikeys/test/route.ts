@@ -1,4 +1,4 @@
-import { handle, requireAdmin, sameOrigin } from "../../../../../server/authstore";
+import { bodyOf, handle, requireAdmin, sameOrigin } from "../../../../../server/authstore";
 import { chatOnce, HttpErr } from "../../../../../server/llmcall";
 import { resolveModel } from "../../../../../server/providers";
 import { withUsage } from "../../../../../server/usage";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const POST = handle(async (req) => {
   sameOrigin(req);
   const { user } = requireAdmin(req);
-  const { model, prompt } = await req.json();
+  const { model, prompt } = await bodyOf(req);
   // Quản trị viên gửi thử được cả model sổ model chưa thử đạt.
   const t = typeof model === "string" ? await resolveModel(model, { untested: true }) : null;
   if (!t) return Response.json({ error: "Không tìm thấy model này. Hãy làm mới danh sách model." }, { status: 400 });

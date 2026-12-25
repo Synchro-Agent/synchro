@@ -48,7 +48,7 @@ export function PasskeyRows({ Row, onChange }: { Row: RowT; onChange?: () => voi
   return <>
     <Row t="Passkeys" d={ok ? "Sign in with your fingerprint, face or device PIN instead of a password. Passkeys can't be phished or reused on another site." : "This browser can't create passkeys. Try a recent version of Chrome, Safari, Edge or Firefox."}>
       <button className="btn" disabled={!ok || busy || keys === null} onClick={() => void add()}>{busy && !edit
-        ? <Spinner className="api-spin" /> : <><I.Plus size={14} />Add passkey</>}</button>
+        ? <Spinner className="api-spin" /> : <><I.Plus size={16} />Add passkey</>}</button>
     </Row>
     {keys && keys.length > 0 && <div className="pk-list" role="list" aria-label="Passkeys">
       {keys.map((k) => (

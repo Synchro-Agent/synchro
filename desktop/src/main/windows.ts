@@ -5,6 +5,7 @@
 import { BaseWindow, nativeTheme, screen, type WebContentsView } from "electron";
 import { LIGHTS } from "../../../shared/desktop/toprow";
 import type { PanelId } from "../../../shared/desktop/webapi";
+import { pageOf } from "../chatkeys";
 import type { Ipc } from "./ipc";
 import { computeLayout, type Rect } from "./layout";
 import type { PanelRegistry } from "./panels";
@@ -13,7 +14,7 @@ import { makeLocalView, makeWebView } from "./views";
 
 export type Step = "welcome" | null;
 export type Overlay = "offline" | Exclude<Step, null> | null;
-const BG = { light: "#EEECE5", dark: "#111210" };
+const BG = { light: "#FFFFFF", dark: "#121212" };
 
 export class MainWindow {
   win: BaseWindow | null = null;
@@ -26,6 +27,8 @@ export class MainWindow {
   private offline = false;
   private step: Step = null;
   private panelViews = new Map<PanelId, WebContentsView>();
+  // View của nhóm đặt trên trang của khung (trang web đang xem trước), rect tính trong khung.
+  private guests = new Map<PanelId, { view: WebContentsView; rect: Rect }>();
   private openPanel: PanelId | null = null;
   private approvalOpen = false;
   private approvalH = 300;
@@ -115,6 +118,7 @@ export class MainWindow {
       this.web = this.dock = this.approval = this.overlayView = null;
       this.full = false;
       this.panelViews.clear();
+      this.guests.clear();
     });
     nativeTheme.on("updated", () => {
       if (!win.isDestroyed()) win.setBackgroundColor(nativeTheme.shouldUseDarkColors ? BG.dark : BG.light);
@@ -168,10 +172,10 @@ export class MainWindow {
     this.web.webContents.loadURL(this.origin + "/").catch((e: unknown) => console.warn("[window] tải lại lỗi:", e));
   }
 
-  /** Mở một đoạn chat trong view web (liên kết sâu, bấm thông báo). id đã được kiểm ở nơi gọi. */
+  /** Mở một đoạn chat hay phiên Levitate trong view web (liên kết sâu, thông báo). id đã được kiểm ở nơi gọi. */
   openChat(id: string): void {
     this.show();
-    const url = `${this.origin}/#c=${encodeURIComponent(id)}`;
+    const url = this.origin + pageOf(id);
     this.web?.webContents.loadURL(url).catch((e: unknown) => console.warn("[window] mở đoạn chat lỗi:", e));
   }
 
@@ -246,6 +250,7 @@ export class MainWindow {
     const win = this.create();
     if (!spec) return false;
     let v = this.panelViews.get(id);
+    const fresh = !v;
     if (!v) {
       // Nội dung khung sống suốt phiên (terminal, phiên đang chạy không mất khi đóng khay).
       const page = spec.url.replace(/^app:\/\/local\//, "");
@@ -256,7 +261,12 @@ export class MainWindow {
     for (const [k, pv] of this.panelViews) pv.setVisible(k === id);
     this.openPanel = id;
     this.dock?.setVisible(true);
-    if (arg !== undefined) v.webContents.send("panel:arg", arg);
+    if (arg !== undefined) {
+      const wc = v.webContents;
+      // Khung vừa tạo chưa nghe được: gửi khi trang của nó tải xong.
+      if (fresh) wc.once("did-finish-load", () => wc.send("panel:arg", arg));
+      else wc.send("panel:arg", arg);
+    }
     this.raiseFloating();
     this.relayout();
     this.changed();
@@ -270,6 +280,30 @@ export class MainWindow {
     this.dock?.setVisible(false);
     this.relayout();
     this.changed();
+  }
+
+  guest(id: PanelId, view: WebContentsView | null, rect: Rect | null, gone = false): void {
+    const win = this.create();
+    const old = this.guests.get(id);
+    if (gone && view) {
+      if (old?.view === view) this.guests.delete(id);
+      win.contentView.removeChildView(view);
+      return;
+    }
+    if (view && !win.contentView.children.includes(view)) {
+      win.contentView.addChildView(view);
+      view.setVisible(false);
+    }
+    // Chỉ gắn vào cửa sổ, chưa hiện: trang phải nằm trong một cửa sổ mới được vẽ.
+    if (view && !rect) return;
+    if (old && old.view !== view) old.view.setVisible(false);
+    if (!view || !rect) {
+      this.guests.delete(id);
+      return;
+    }
+    this.guests.set(id, { view, rect });
+    if (old?.view !== view) this.raiseFloating();
+    this.relayout();
   }
 
   resizePanel(width: number): void {
@@ -309,10 +343,12 @@ export class MainWindow {
     return this.approvalOpen;
   }
 
-  /** Thứ tự chồng: tấm duyệt luôn trên cùng. */
+  /** Thứ tự chồng: trang web đang xem nằm trên khung của nó, tấm duyệt luôn trên cùng. */
   private raiseFloating(): void {
     const win = this.win;
     if (!win) return;
+    const g = this.openPanel && this.guests.get(this.openPanel);
+    if (g) win.contentView.addChildView(g.view);
     if (this.approval && this.approvalOpen) win.contentView.addChildView(this.approval);
   }
 
@@ -333,6 +369,11 @@ export class MainWindow {
     put(this.overlayView, L.overlay);
     put(this.dock, L.dock);
     if (this.openPanel) put(this.panelViews.get(this.openPanel) ?? null, L.panel);
+    for (const [id, g] of this.guests) {
+      const on = id === this.openPanel && !!L.panel;
+      g.view.setVisible(on);
+      if (on) g.view.setBounds({ ...g.rect, x: L.panel!.x + g.rect.x, y: L.panel!.y + g.rect.y });
+    }
     put(this.approval, L.approval);
   }
 

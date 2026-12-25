@@ -5,16 +5,24 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { noteFirstToken } from "../tracing";
 import { appliedDelta } from "../../shared/turnctx";
 import { StoreView } from "./registry";
-import type { Delta, PublicRun, RunEvent } from "./types";
+import type { SteerMeta } from "../../shared/steer";
+import type { Added, Delta, PublicRun, RunEvent } from "./types";
 
 // Người đang theo dõi từng lượt (các kết nối SSE); toàn cục để sống qua lần nạp lại module khi phát triển.
-type Msg = { event?: RunEvent; done?: PublicRun; delta?: Delta };
+type Msg = { event?: RunEvent; done?: PublicRun; delta?: Delta; moved?: true };
 export type Live = { store: "sqlite"; at?: number; s: number; text: string; ctl: AbortController; conv: string | null; uid: string; inbox: string[]; onMsg?: Set<() => void>; step?: AbortController;
   // Tin nhắn thêm đã đưa cho model trong lượt (takenInbox).
   taken?: string[];
+  // Hộp thư chỉ giữ chữ model đọc. Tin kèm tệp / skill thì chữ đó dài hơn chữ người dùng gõ: tra lại ở đây lúc ghi
+  // nhật ký và lúc trả tin chưa đọc về trình duyệt.
+  added?: Added[]; onAdded?: (ask: string, text: string) => void;
+  // Lượt này mở được skill nào (offerSkills); model đang chạy có đọc được tin giữa lượt không (lateInbox).
+  skills?: ReadonlySet<string>; late?: boolean;
   tools?: number; toolsTaken?: number; toolWaiters?: (() => void)[];
   // Lần ghi gần nhất của chữ đang viết xuống đĩa (keepPartials).
   kept?: { at: number; s: number; n: number };
+  // Đã nhường cho bản mới (handOver): tiến trình này không ghi gì về lượt nữa.
+  moved?: boolean;
   // Lọc dòng ghi chú "Đã áp dụng …" kiểu cũ ngay trên luồng trực tiếp của lượt chat: raw = chữ thô model đã viết ở bước này; applied = đã gặp từ khóa
   // ("áp dụng" / "applied") nên bắt đầu lọc; text giữ bản đã lọc (đúng cái liveNow/liveText trả về). kind = loại lượt (chỉ chat mới lọc).
   kind?: string; raw?: string; applied?: boolean };
@@ -123,8 +131,9 @@ export function deltaStep() {
 
 // ---- nhắn thêm khi lượt đang chạy ----
 /** Xếp tin nhắn thêm vào hộp thư của lượt đang chạy ở tiến trình này (pushInbox, applyRemote). */
-export function pushLocal(l: Live, text: string): boolean {
-  l.inbox.push(text.slice(0, 20_000));
+export function pushLocal(l: Live, msg: string | Added): boolean {
+  if (typeof msg === "string") l.inbox.push(msg);
+  else { l.inbox.push(msg.ask); (l.added ??= []).push(msg); }
   // Thẻ duyệt đang chờ: người dùng trả lời bằng lời thì thẻ phải thôi chờ, không thì tin nhắn nằm im tới khi có người bấm.
   for (const f of l.onMsg ?? []) f();
   // Model đang viết: dừng bước đó để đọc tin mới ngay (vòng lặp ghép tin rồi gọi lại model); đang chạy công cụ thì ghép sau công cụ.
@@ -137,6 +146,28 @@ export function onInbox(f: () => void): () => void {
   if (!l) return () => {};
   (l.onMsg ??= new Set()).add(f);
   return () => { l.onMsg?.delete(f); };
+}
+/** Tin model đọc là ask: chữ người dùng gõ và phần đi kèm. Lấy ra khỏi sổ, vì mỗi tin chỉ được báo một lần. */
+export function takeAdded(l: Live | undefined, ask: string): { text: string; meta?: SteerMeta } {
+  const k = l?.added?.findIndex((a) => a.ask === ask) ?? -1;
+  if (k < 0) return { text: ask };
+  const [a] = l!.added!.splice(k, 1);
+  return { text: a.text, meta: a.meta };
+}
+/** Gọi f khi một tin kèm tệp vừa tới model: công cụ của lượt phải thấy tệp đó như tệp có từ đầu. */
+export function onAdded(f: (ask: string, text: string) => void) {
+  const s = scope.getStore(), l = s && live.get(s.id);
+  if (l) l.onAdded = f;
+}
+/** Skill lượt hiện tại mở được. Chưa gọi (đường nhanh không công cụ): tin kèm skill phải chờ lượt sau. */
+export function offerSkills(names: Iterable<string>) {
+  const s = scope.getStore(), l = s && live.get(s.id);
+  if (l) l.skills = new Set(names);
+}
+/** Model đang chạy lượt này chỉ đọc tin nhắn thêm khi xong bước (Grok): khung chat nói rõ là tin phải chờ. */
+export function lateInbox(on: boolean) {
+  const s = scope.getStore(), l = s && live.get(s.id);
+  if (l) l.late = on;
 }
 /** Lượt hiện tại còn tin nhắn thêm chưa đọc. */
 export function inboxWaiting(): boolean {

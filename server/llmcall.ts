@@ -4,7 +4,7 @@
 import "server-only";
 import type { Target } from "./providers";
 import type { Effort } from "../shared/catalog";
-import { noteResponse } from "./usage";
+import { noteResponse, type CallTime } from "./usage";
 import { noteProviderResponse } from "./tracing";
 import { learnFromRetry, modelParams } from "./modelreg";
 import { visionUnsupported } from "../shared/modelrules";
@@ -166,6 +166,13 @@ export function vendorSay(e: HttpErr): string {
 // onDelta nhận từng đoạn chữ model vừa viết. Mỗi hàm gọi dưới đây ghép lại đúng đối tượng như khi không truyền luồng,
 // nên phần xử lý phía sau (công cụ, suy luận, chữ ký suy nghĩ của Gemini) không phải đổi gì.
 export type OnDelta = (text: string) => void;
+// Thời gian của một lời gọi cho bản ghi theo phiên (server/usage.ts CallTime): lúc gửi, và lúc đoạn chữ đầu tiên về khi
+// lời gọi chạy dạng luồng.
+const callTime = (): CallTime => ({ start: Date.now() });
+const firstChunk = (time: CallTime, onDelta: OnDelta): OnDelta => (text) => {
+  time.first ??= Date.now();
+  onDelta(text);
+};
 type Sse = { event: string; data: string };
 async function* sse(r: Response, signal?: AbortSignal): AsyncGenerator<Sse> {
   const reader = r.body!.getReader();
@@ -328,6 +335,7 @@ export async function anthropicCall(
     body: JSON.stringify({ model: t.model, ...cleanMessages(b), ...(onDelta ? { stream: true } : {}) }),
   }));
   return steady(`anthropic ${t.model}`, signal, onDelta, async (say) => {
+    const time = callTime();
     let req = body, bs = betas, keep: (() => void) | undefined;
     let r = await send(await fitClaudeImages(req), bs);
     // Mỗi cách sửa dùng một lần rồi gửi lại, nên nhiều nhất bốn lần gửi. Xét lại lỗi sau mỗi lần: sửa ảnh làm lịch sử
@@ -362,8 +370,8 @@ export async function anthropicCall(
     }
     if (r.ok) keep?.();
     if (!r.ok) await fail(r, t.model);
-    const j = say ? await anthropicStream(r, say, signal, onBlock) : await r.json();
-    noteResponse(t.provider ?? "unknown", t.model, j, r.headers);
+    const j = say ? await anthropicStream(r, firstChunk(time, say), signal, onBlock) : await r.json();
+    noteResponse(t.provider ?? "unknown", t.model, j, time);
     return j;
   });
 }
@@ -514,14 +522,15 @@ async function responsesStream(r: Response, onDelta: OnDelta, signal?: AbortSign
 }
 export async function responsesCall(t: { base: string; key: string; model: string; provider?: string }, body: Record<string, unknown>, signal?: AbortSignal, onDelta?: OnDelta, onItem?: (it: Item) => void) {
   return steady(`${t.provider ?? "openai"} ${t.model}`, signal, onDelta, async (say) => {
+    const time = callTime();
     const r = await timed(t.provider ?? "openai", () => fetch(`${t.base}/responses`, {
       method: "POST", signal,
       headers: { Authorization: `Bearer ${t.key}`, "content-type": "application/json" },
       body: JSON.stringify({ model: t.model, ...body, ...(onDelta ? { stream: true } : {}) }),
     }));
     if (!r.ok) await fail(r, t.model);
-    const j = say ? await responsesStream(r, say, signal, onItem) : await r.json();
-    noteResponse(t.provider ?? "unknown", t.model, j, r.headers);
+    const j = say ? await responsesStream(r, firstChunk(time, say), signal, onItem) : await r.json();
+    noteResponse(t.provider ?? "unknown", t.model, j, time);
     return j;
   });
 }
@@ -569,6 +578,7 @@ async function chatStream(r: Response, onDelta: OnDelta, signal?: AbortSignal) {
 }
 export async function openaiCall(t: Target, body: Record<string, unknown>, signal?: AbortSignal, onDelta?: OnDelta) {
   const send = (b: Record<string, unknown>) => steady(`${t.kind} ${t.model}`, signal, onDelta, async (say) => {
+    const time = callTime();
     const r = await timed(t.kind, () => fetch(`${t.base}/chat/completions`, {
       method: "POST", signal,
       headers: { Authorization: `Bearer ${t.key}`, "content-type": "application/json" },
@@ -576,8 +586,8 @@ export async function openaiCall(t: Target, body: Record<string, unknown>, signa
       body: JSON.stringify({ model: t.model, ...b, ...(onDelta ? { stream: true, ...(t.kind === "google" ? {} : { stream_options: { include_usage: true } }) } : {}) }),
     }));
     if (!r.ok) await fail(r, t.model);
-    const j = say ? await chatStream(r, say, signal) : await r.json();
-    noteResponse(t.provider ?? "unknown", t.model, j, r.headers);
+    const j = say ? await chatStream(r, firstChunk(time, say), signal) : await r.json();
+    noteResponse(t.provider ?? "unknown", t.model, j, time);
     return j;
   });
   const b = await compatImages(t, compatBody(t, body));

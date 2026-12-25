@@ -72,8 +72,10 @@ const check = (name, ok, extra = "") => { console.log(`${ok ? "✓" : "✗"} ${n
 const shot = async (name) => { const { data } = await P("Page.captureScreenshot", { format: "png" }); writeFileSync(`${SCR}${String(++shots).padStart(2, "0")}-${name}.png`, Buffer.from(data, "base64")); };
 const setView = (w, h, mobile) => P("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile });
 const openHub = async () => {
-  if (await ev(`!!document.querySelector(".sidebar.closed, .shell-side.closed")`)) { await click(`document.querySelector("[aria-label='Mở thanh bên']")`, "burger").catch(() => {}); await sleep(300); }
-  await click(byText(".nav-item", "Skill"), "hub"); await until(`!!document.querySelector(".pl-top")`, 20000, "Kho kỹ năng");
+  if (await ev(`!!document.querySelector(".sidebar.closed")`)) {
+    await click(`document.querySelector("[aria-label='Mở thanh bên']")`, "burger").catch(() => {}); await sleep(300); }
+  await click(byText(".nav-item", "Kho kỹ năng"), "hub"); await until(`!!document.querySelector(".pl-top")`, 20000,
+    "Kho kỹ năng");
   await sleep(500);
 };
 // Ô Studio là ô chọn của app (ui/listbox.tsx): bấm nút rồi bấm mục; giá trị đang chọn ở data-value của nút.

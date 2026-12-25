@@ -14,7 +14,7 @@ html body .sy-proj .pj-in{max-width:1080px;width:calc(100% - 64px);padding:0}
 .sy-proj .ds-acts .ds-search{width:240px;flex:0 1 240px;min-width:120px}
 html body .sy-proj .ds-bar>.ds-seg{flex:none}
 html body .ds-sort{padding:0 12px 0 13px;gap:7px;color:var(--ds-ink-2)}
-html body .ds-sort span{font-weight:460}
+html body .ds-sort span{font-weight:var(--fw-ui)}
 /* Hàng thẻ và công cụ trên một dòng (> 760px) mà trang hẹp hơn bề rộng tự nhiên của hàng: số dự án hai, ba chữ số
    trên thẻ, cửa sổ 761–900px, hay bảng đoạn chat đang mở. Đo theo bề rộng trang chứ không theo cửa sổ: nút sắp xếp
    chỉ còn biểu tượng như trên điện thoại (vẫn có tên "Sắp xếp" cho trình đọc màn hình), hẹp nữa thì công cụ xuống
@@ -161,19 +161,21 @@ html body .pj-desk .pj-gname span:not(.pj-pin){font-size:var(--fs-1);line-height
 .pj-slot{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;color:var(--ds-muted)}
 .pj-slot-f{position:relative;display:grid;place-items:center;width:132px;height:106px;margin-top:21px;border-radius:var(--r-card);border:1.5px dashed var(--ds-line-2);color:var(--ds-muted);
   transition:border-color var(--ds-fast),color var(--ds-fast),background-color var(--ds-fast),transform var(--ds-mid) var(--ds-ease)}
-.pj-slot:hover .pj-slot-f{border-color:var(--ds-ink);color:var(--ds-ink);background:color-mix(in srgb,var(--ds-plate) 80%,transparent);transform:translateY(-2px)}
+.pj-slot:hover .pj-slot-f{border-color:var(--ds-ink);color:var(--ds-ink);background:color-mix(in srgb,
+  var(--ds-plate) 80%,transparent)}
 .pj-slot:hover .pj-slot-f i{border-color:var(--ds-ink)}
 .pj-slot:focus-visible{outline:0}
 .pj-slot:focus-visible .pj-slot-f{border-color:var(--ds-ink);box-shadow:var(--ds-ring)}
 html body .pj-desk .pj-empty{padding:48px 0 36px;border:0;background:transparent}
 @media (max-width:760px){.pj-desk{padding:22px 8px 24px}}
 @media (max-width:760px){.pj-desk .pj-gridf{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.sy-projpage .pj-crumb{display:flex;align-items:center;gap:6px;height:24px;margin:0 0 14px;font-size:var(--fs-2);color:var(--ds-muted);opacity:1}
+.sy-projpage .pj-crumb{display:flex;align-items:center;gap:6px;height:24px;margin:0 0 14px;font-size:var(--fs-label);color:var(--ds-muted);opacity:1}
 html body .sy-projpage .pj-crumb button:hover{color:var(--ds-ink);background:var(--ds-hover)}
 .pj-hero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:20px;margin:0 0 22px}
 .pj-hero-f{width:88px;height:85px;display:grid;place-items:end center}
 .pj-hero-t{min-width:0}
-html body .pj-hero h1{margin:0;font:400 var(--fs-6)/30px var(--font-display);letter-spacing:-.045em;color:var(--ds-ink);overflow-wrap:anywhere}
+html body .pj-hero h1{margin:0;font:var(--fw-display) var(--fs-6)/30px var(--font-display);
+  letter-spacing:-.045em;color:var(--ds-ink);overflow-wrap:anywhere}
 .pj-facts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:10px;font-size:var(--fs-label);line-height:16px;color:var(--ds-muted)}
 .pj-facts span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .pj-hero .ds-acts{align-self:start;margin-top:2px}
@@ -209,23 +211,33 @@ html body .pj-panel .pj-file{border-radius:var(--r-card);border:0;box-shadow:ins
 html body .pj-panel .pj-file.is-sel{box-shadow:inset 0 0 0 1.5px var(--ds-ink)}
 .pj-panel .pj-usage{margin:0}
 html body .pj-panel .pj-fsearch{height:var(--ds-h);border-radius:999px;border:1px solid var(--ds-ink);padding:0 14px;margin:0}
-@media (max-width:760px){.pj-hero{grid-template-columns:auto minmax(0,1fr);gap:14px}}
-@media (max-width:760px){.pj-hero .ds-acts{grid-column:1 / -1;grid-row:1;justify-self:end;margin:0}}
+/* Điện thoại: hàng đầu là ảnh bìa dự án bên trái, Ghim / ⋮ bên phải; tên và thông tin xuống hàng dưới, chiếm
+   trọn bề ngang và canh trái theo lề trang (trước đây nút đứng một hàng riêng, tên thụt vào sau ảnh, ảnh tụt xuống
+   dưới tên). */
+@media (max-width:760px){
+  .pj-hero{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"f a" "t t";gap:12px 14px}
+}
+@media (max-width:760px){.pj-hero-f{grid-area:f}.pj-hero-t{grid-area:t}}
+@media (max-width:760px){.pj-hero .ds-acts{grid-area:a;align-self:center;justify-self:end;margin:0}}
 @media (max-width:760px){.pj-hero-f{width:64px;height:62px}}
 @media (max-width:760px){html body .pj-hero h1{font-size:22px;line-height:28px}}
 @media (max-width:760px){html body .pj-tabbar{flex-direction:column;align-items:stretch}}
 @media (max-width:760px){.pj-tabbar .ds-acts{justify-content:flex-end}}
-html body .modal.pj-modal h2{font:600 var(--fs-4)/22px var(--font-sans)!important;letter-spacing:-.01em}
+html body .modal.pj-modal h2{font:var(--fw-title) var(--fs-4)/22px var(--font-sans)!important;letter-spacing:-.01em}
 .modal.pj-modal .pj-hint{font-size:var(--fs-chat);line-height:20px;color:var(--ds-muted);opacity:1}
-html body .modal.pj-modal label{font-size:var(--fs-2);font-weight:560;margin:14px 0 6px}
-@media (max-width:760px){.pj-hero-f>*{transform:scale(.727);transform-origin:left bottom}}
-html body .pj-compose .plus-menu{bottom:auto!important;transform-origin:top left}
-.pj-compose .plus-menu .menu.cm-fly{top:0;bottom:auto}
+html body .modal.pj-modal label{font-size:var(--fs-2);font-weight:var(--fw-strong);margin:14px 0 6px}
+/* Thư mục vẽ ở cỡ 88×85 rồi thu .727 từ góc dưới. Hàng lưới tự co theo nội dung thì cao 85px, thư mục đứng
+   đầu ô 62px và tràn xuống 23px, đè lên tên dự án ở hàng dưới; hàng cố định đúng cao ô thì đáy thư mục khớp đáy ô. */
+@media (max-width:760px){
+  .pj-hero-f{grid-template-rows:minmax(0,1fr)}
+  .pj-hero-f>*{transform:scale(.727);transform-origin:left bottom}
+}
 html body .pj-compose .composer{position:relative}
 .pj-compose .composer .at-menu{top:calc(100% + 8px);bottom:auto}
 .pj-gcard[data-bk]{border-radius:var(--r-card);padding:8px 6px 6px}
 .pj-mem li[data-bk]{display:flex;gap:10px;align-items:flex-start}
 .pj-file .pj-file-warn{color:var(--danger,#b4442c);font-size:var(--fs-1);line-height:1.3}
+.pj-c3 b{position:absolute;left:5px;bottom:5px;width:13px;height:13px;border-radius:4px;border:1px solid currentColor;display:grid;place-items:center;opacity:.55}
 }
 @layer syn-over{
 /* Chuyển từ synchro-ds.css (B5 bước 10, tools/css-move.mjs): luật chỉ trúng phần tử của màn này, giữ thứ tự cũ (đứng trước luật riêng của tệp). */
@@ -253,6 +265,6 @@ html body .modal.pj-modal h2{margin:0 0 6px}
 @media (max-width:760px){
 .pj-hero-f{overflow:visible}
 }
-.pj-compose .plus-menu{top:calc(100% + 8px)}
 .pj-compose .model-sub:not(.msub-models){top:0;bottom:auto!important}
 }
+@keyframes pjin{from{opacity:0;transform:translateY(6px) scale(.96)}to{opacity:1;transform:none}}

@@ -29,13 +29,17 @@ const SLIDE_SIZE = new RegExp("\\.slide(?![\\w-])[^{}]*\\{[^}]*(?:\\b1280px|\\b7
   + "|aspect-ratio\\s*:\\s*16\\s*\\/\\s*9"
   + "|width\\s*:\\s*100vw[^}]*height\\s*:\\s*100vh|height\\s*:\\s*100vh[^}]*width\\s*:\\s*100vw)", "i");
 const deckHint = (html: string) => DECK_TAG.test(html) || SLIDE_SIZE.test(html);
+/** Trang HTML là bộ slide, kể cả khi đang viết dở. */
+export const artIsDeck = (a: { type: ArtType; content: string; complete?: boolean }) =>
+  isDeck(a) || (a.complete === false && a.type === "html" && deckHint(a.content));
 /**
  * Tên loại hiện trên khung / thẻ artifact (chữ gốc tiếng Việt, dịch khi hiện): bộ slide là "Bản trình bày", kể cả khi
- * đang viết.
+ * đang viết. live: câu trả lời chứa nó còn chạy; đã dừng mà artifact chưa đóng thì nói chưa viết xong, như ở thẻ.
  */
-export function artKindLabel(a: { type: ArtType; content: string; complete?: boolean }): string {
+export function artKindLabel(a: { type: ArtType; content: string; complete?: boolean }, live = true): string {
+  if (a.complete === false && !live) return "Chưa viết xong";
   const building = a.complete === false && a.type === "html";
-  if (isDeck(a) || (building && deckHint(a.content))) return "Bản trình bày";
+  if (artIsDeck(a)) return "Bản trình bày";
   // Mới có phần đầu tệp, chưa tới <body>: chưa biết là trang web hay bộ slide, không đoán.
   if (building && !/<body\b/i.test(a.content)) return "Đang tạo…";
   return ART_LABEL[a.type];
@@ -57,6 +61,9 @@ const unfence = (s: string) => {
   const m = /^```[\w+#.-]*\n([\s\S]*?)\n?```$/.exec(t.trim());
   return m ? m[1] : t;
 };
+
+/** Bỏ thẻ mở artifact đang gõ dở ("<", "<arti…") ở cuối chữ đang chảy, cho khỏi nháy ra trước khi thẻ hiện. */
+export const dropOpenTag = (text: string) => text.replace(/<(a(r(t(i(f(a(c(t[^>]*)?)?)?)?)?)?)?)?$/i, "");
 
 // Tách câu trả lời thành đoạn chữ và artifact. Artifact chưa có thẻ đóng (đang được viết) có complete = false.
 export function splitArtifacts(text: string): Seg[] {
@@ -80,9 +87,8 @@ export function splitArtifacts(text: string): Seg[] {
     re.lastIndex = pos;
   }
   if (pos < text.length) out.push({ kind: "text", text: text.slice(pos) });
-  // Đang gõ dở thẻ mở ("<arti…") ở cuối: ẩn đi cho khỏi nháy chữ.
   const last = out[out.length - 1];
-  if (last?.kind === "text") last.text = last.text.replace(/<a(r(t(i(f(a(c(t[^>]*)?)?)?)?)?)?)?$/i, "");
+  if (last?.kind === "text") last.text = dropOpenTag(last.text);
   return out.filter((s) => s.kind === "art" || s.text);
 }
 

@@ -1,4 +1,5 @@
-// Hộp thoại Repo GitHub trên giao diện thật (dev:mock, GitHub giả lập): repo nhóm theo chủ (cá nhân / tổ chức),
+// Hộp thoại Repo GitHub (nút GitHub ở đầu khung Levitate /code) trên giao diện thật (dev:mock, GitHub giả lập): repo
+// nhóm theo chủ (cá nhân / tổ chức),
 // tìm trên toàn bộ danh sách, "Xem thêm" tải trang sau, tổ chức chặn Synchro có nút Cấp quyền đúng trang GitHub,
 // clone repo của tổ chức bị chặn báo một câu kèm nút, kết nối cũ thiếu quyền được mời kết nối lại, token bị thu hồi
 // thì danh sách báo lỗi kèm nút Kết nối lại, trả lời tìm kiếm về muộn không đè kết quả, ứng dụng máy tính kết nối qua
@@ -128,6 +129,7 @@ const shot = async (n) => {
   writeFileSync(`${SCR}gh-repos-${n}.png`, Buffer.from(data, "base64"));
 };
 const M = `document.querySelector(".gh-modal")`;
+const GHB = `document.querySelector('[data-testid="project-header"]')`;
 const HINT = `document.querySelector(".gh-list > .gh-hint")`;
 // Dòng gợi ý cấp quyền: chữ, liên kết, câu giải thích, có phải phần tử cuối của danh sách, chữ có nhỏ hơn tên repo.
 const hintInfo = `(() => { const h = ${HINT}; if (!h) return null; const a = h.querySelector("a");
@@ -155,7 +157,8 @@ const fits = `(() => { const m = ${M}.getBoundingClientRect();
   over: document.documentElement.scrollWidth > innerWidth }; })()`;
 const openDialog = async (ready = `!!document.querySelector(".gh-grp")`) => {
   // Ngay sau khi tải trang, nút GitHub chưa biết workspace đã sẵn sàng (bấm chỉ hiện lời nhắc): bấm lại tới khi mở.
-  const btn = `[...document.querySelectorAll(".cv-gh")].find((e) => e.getBoundingClientRect().width)`;
+  const btn = `[...document.querySelectorAll('[data-testid="project-header"]')]
+    .find((e) => e.getBoundingClientRect().width)`;
   for (let i = 0; i < 15 && !(await ev(`!!${M}`)); i++) {
     await click(btn, "GitHub button");
     // Chưa mở sau 2 giây: vòng lặp bấm lại.
@@ -167,11 +170,9 @@ const closeDialog = () => click(`${M}.querySelector(".gh-head .icon-btn")`, "clo
 const theme = (t) => ev(`(document.documentElement.dataset.theme = ${JSON.stringify(t)}, 1)`);
 
 try {
-  await P("Page.navigate", { url: B + "/" });
-  const nav = `[...document.querySelectorAll(".nav-item")].find((e) => e.textContent.trim().startsWith("Code"))`;
-  await until(`!!${nav}`, 30000, "app");
-  await click(nav, "Code nav");
-  await until(`!!document.querySelector(".cv-gh")`, 30000, "GitHub button");
+  // Repo GitHub nằm ở đầu khung của không gian Levitate (/code).
+  await P("Page.navigate", { url: B + "/code" });
+  await until(`!!${GHB}`, 60000, "GitHub button");
   await until(`fetch("/api/ws").then((r) => r.json()).then((j) => j.available)`, 15000, "workspace mock");
 
   console.log("1. Nhóm theo chủ, tổ chức bị chặn có nút Cấp quyền");
@@ -260,7 +261,7 @@ try {
     q: ${M}.querySelector(".gh-search input").value })`);
   ok(late.n === 1 && late.q === "site", "trả lời cũ về muộn không đè kết quả tìm đang hiện", late);
   await P("Page.reload");
-  await until(`!!document.querySelector(".cv-gh")`, 30000, "GitHub button after reload");
+  await until(`!!${GHB}`, 30000, "GitHub button after reload");
   await until(`fetch("/api/ws").then((r) => r.json()).then((j) => j.available)`, 15000, "workspace after reload");
   await openDialog();
 
@@ -284,11 +285,11 @@ try {
   await sleep(400);
   // Thu từ máy tính xuống điện thoại thì thanh bên đang mở thành ngăn kéo phủ lên nút GitHub:
   // bấm vào lớp phủ tối để đóng, như người dùng điện thoại.
-  if (await ev(`!!document.querySelector(".side-scrim")`)) {
+  if (await ev(`!!document.querySelector(".cs-split[data-drawer] .cs-scrim")`)) {
     for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
       await P("Input.dispatchMouseEvent", { type, x: 382, y: 724, button: "left", clickCount: 1 });
     }
-    await until(`!document.querySelector(".side-scrim")`, 5000, "drawer closed");
+    await until(`!document.querySelector(".cs-split[data-drawer]")`, 5000, "drawer closed");
     await sleep(700);
   }
   await openDialog();
@@ -328,7 +329,7 @@ try {
   console.log("6. Tiếng Anh");
   await ev(`localStorage.setItem("p:uilang", '"en"'), 1`);
   await P("Page.reload");
-  await until(`!!document.querySelector(".cv-gh")`, 30000, "GitHub button en");
+  await until(`!!${GHB}`, 30000, "GitHub button en");
   await openDialog();
   await until(`/Reconnect GitHub once/.test(${M}.innerText)`, 10000, "english banner");
   const en = await ev(`${M}.innerText`);
@@ -350,7 +351,7 @@ try {
   await connectGh();
   await gh("/_mock/revoke", { on: true });
   await P("Page.reload");
-  await until(`!!document.querySelector(".cv-gh")`, 30000, "GitHub button");
+  await until(`!!${GHB}`, 30000, "GitHub button");
   await until(`fetch("/api/ws").then((r) => r.json()).then((j) => j.available)`, 15000, "workspace");
   await openDialog(`!!${M}.querySelector(".gh-list .gh-err")`);
   const ex = await ev(`({ t: ${M}.querySelector(".gh-list .gh-err").innerText,
@@ -373,7 +374,7 @@ try {
   const { identifier } = await P("Page.addScriptToEvaluateOnNewDocument", { source: `window.synchroDesktop = {};
     window.__opened = []; window.open = (u) => { window.__opened.push(String(u)); return null; };` });
   await P("Page.reload");
-  await until(`!!document.querySelector(".cv-gh")`, 30000, "GitHub button");
+  await until(`!!${GHB}`, 30000, "GitHub button");
   await until(`fetch("/api/ws").then((r) => r.json()).then((j) => j.available)`, 15000, "workspace");
   const connectBtn = `[...${M}.querySelectorAll(".gh-acc .btn")].find((b) => /Kết nối GitHub/.test(b.textContent))`;
   await openDialog(`!!${connectBtn}`);
@@ -394,7 +395,7 @@ try {
   await closeDialog();
   await P("Page.removeScriptToEvaluateOnNewDocument", { identifier });
   await P("Page.reload");
-  await until(`!!document.querySelector(".cv-gh")`, 30000, "GitHub button");
+  await until(`!!${GHB}`, 30000, "GitHub button");
 
   console.log("9. Thêm từ GitHub trong Dự án: cùng danh sách");
   pjName = `GH picker ${tag}`;

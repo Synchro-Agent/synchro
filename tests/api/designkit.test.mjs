@@ -1,5 +1,5 @@
 // Bộ quy tắc thiết kế theo lượt (server/designkit.ts), phong cách (designpresets.ts), bộ CSS trong khung artifact (artkit.ts), quy tắc bảng tính và phông của sandbox.
-// Phần 1-6 không cần máy chủ. Phần 7 chạy trên npm run dev:mock (đổi địa chỉ bằng SYNCHRO_URL, MOCK_LLM_URL): khối đi cạnh tin nhắn, phần đầu prompt giữ nguyên, trò chuyện thường không đổi.
+// Phần 1-6 không cần máy chủ. Phần 7 chạy trên npm run dev:mock (đổi địa chỉ bằng SYNCHRO_URL, MOCK_URL): khối đi cạnh tin nhắn, phần đầu prompt giữ nguyên, trò chuyện thường không đổi.
 // Trình duyệt thật (phông, chuyển động, phép đo, xuất PowerPoint): tests/ui/design-kit.mjs.
 import { readFileSync } from "node:fs";
 import { loadTs } from "../lib/ts.mjs";
@@ -392,7 +392,7 @@ console.log("6b. Mẫu tham chiếu, bộ phông, hình chủ đạo");
 }
 
 console.log("7. Lượt chat thật trên máy chủ giả lập");
-const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", LLM = process.env.MOCK_LLM_URL ?? "http://127.0.0.1:4010";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", LLM = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 const up = await fetch(`${B}/api/models`, { signal: AbortSignal.timeout(4000) }).then((r) => r.status < 500, () => false);
 if (!up) console.log("  (bỏ qua: máy chủ giả lập không chạy)");
 else {
@@ -410,7 +410,10 @@ else {
   const M = "anthropic/claude-sonnet-5-5";
   const send = async (content, extra = {}) => {
     const r = await api("POST", "/api/llm", { system: "", max_tokens: 800, skills: true, model: M, noFast: true, messages: [{ role: "user", content }], ...extra });
-    const last = (await fetch(`${LLM}/_debug/last`).then((x) => x.json())).anthropic;
+    // Lời gọi của chính lượt này: việc nền sau lượt trước (bộ não, trí nhớ) có thể tới sau và đè lên "gần nhất".
+    const hist = (await fetch(`${LLM}/_debug/hist`).then((x) => x.json())).anthropic ?? [];
+    const mine = (b) => `anthropic/${b.model}` === M && JSON.stringify(b.messages?.[0] ?? "").includes(content);
+    const last = hist.findLast(mine);
     return { s: r.s, sys: JSON.stringify(last?.system ?? ""), msgs: JSON.stringify(last?.messages ?? "") };
   };
   const chat = await send("Hôm nay trời đẹp nhỉ");

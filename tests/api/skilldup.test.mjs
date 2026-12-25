@@ -4,7 +4,7 @@
 // skill / thư viện của chính mình và Thư viện cho mọi người (skill riêng của quản trị viên không tính). Skill thêm trước khi Synchro lưu link:
 // nội dung SKILL.md giống hệt thì cũng là trùng. Cả hai cửa thêm từ link (skill lẻ và cài thư viện) đều chặn.
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
-const GH = process.env.MOCK_GH ?? "http://127.0.0.1:4013";
+const GH = process.env.GH_URL ?? "http://127.0.0.1:4013";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(typeof x === "string" ? x : JSON.stringify(x)).slice(0, 600)); };
 function client(init = "") {

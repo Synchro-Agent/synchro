@@ -1,4 +1,4 @@
-import { limit, sameOrigin } from "../../../../server/authstore";
+import { bodyOf, limit, sameOrigin } from "../../../../server/authstore";
 import { composioInfo, linkComposio, unlinkComposio } from "../../../../server/connectors";
 import { connectorUser, policyOf, route } from "../../../../server/routes/connectors";
 
@@ -16,7 +16,7 @@ export const POST = route(async (req) => {
   sameOrigin(req);
   const user = connectorUser(req);
   limit("cx:" + user.id, 30, 10 * 60_000);
-  const body = await req.json().catch(() => ({}));
+  const body = await bodyOf(req);
   const policy = policyOf(user);
   const r = await linkComposio(req, user.id, policy, { key: (body as { key?: unknown })?.key });
   return Response.json({ authorizeUrl: r.authorizeUrl, connector: r.connector, composio: composioInfo(user.id, policy) });

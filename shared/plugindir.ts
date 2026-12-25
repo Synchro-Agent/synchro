@@ -4,17 +4,22 @@ import type { PluginDef } from "./types/plugins";
 
 // Mục ngành nghề của Khám phá: cùng cách chia với thư mục skill của Claude (Customize → Skills → Categories), bỏ hai mục riêng của Claude
 // (Claude history, Claude settings). Thư viện có một mục chính (category) và có thể nằm thêm ở mục khác (cats), như nhãn "+3" của Claude.
-// Mục chưa có thư viện nào thì không hiện. icon: tên biểu tượng trong icons.tsx.
-export const PLUGIN_CATS: { key: string; label: string; icon: string }[] = [
+// Mục chưa có thư viện nào thì không hiện. icon: tên biểu tượng trong
+// icons.tsx. Tên giữ nguyên kiểu chữ (as const) và claudedirui.tsx tra thẳng vào icons.tsx, nên gỡ một icon còn dùng
+// ở đây là lỗi biên dịch mà tệp dùng chung này không phải nhập mã giao diện.
+const CATS = [
   { key: "studio", label: "Studios", icon: "Sparkles" }, { key: "engineering", label: "Engineering", icon: "Code" }, { key: "code", label: "Code", icon: "Terminal" },
   { key: "docs", label: "Files & documents", icon: "FileDoc" }, { key: "media", label: "Designs & media", icon: "Image" }, { key: "tasks", label: "Tickets & tasks", icon: "ListChecks" },
-  { key: "pipelines", label: "Pipelines & jobs", icon: "Flow" }, { key: "apis", label: "APIs", icon: "Plug" }, { key: "notes", label: "Notes & memory", icon: "Article" },
+  { key: "pipelines", label: "Pipelines & jobs", icon: "Flow" }, { key: "apis", label: "APIs", icon: "BracesCode" },
+  { key: "notes", label: "Notes & memory", icon: "Article" },
   { key: "reference", label: "Reference docs", icon: "Book" }, { key: "ai", label: "AI models & agents", icon: "Sparkle" }, { key: "websites", label: "Websites", icon: "AppWindow" },
   { key: "databases", label: "Databases", icon: "Layers" }, { key: "leads", label: "Contacts & leads", icon: "Users" }, { key: "cloud", label: "Servers & cloud", icon: "Monitor" },
   { key: "finance", label: "Finance", icon: "Bars" }, { key: "logs", label: "Logs & errors", icon: "Alert" }, { key: "marketing", label: "Marketing", icon: "Rocket" },
   { key: "messages", label: "Email & messages", icon: "Inbox" }, { key: "prs", label: "Pull requests", icon: "Branch" }, { key: "sales", label: "Sales", icon: "Gauge" },
-  { key: "operations", label: "Operations", icon: "Cog" }, { key: "product", label: "Product", icon: "Bulb" }, { key: "research", label: "Research", icon: "Search" },
-  { key: "finserv", label: "Financial services", icon: "Card" }, { key: "packages", label: "Dependencies & packages", icon: "SquaresFour" }, { key: "data", label: "Data", icon: "Bars" },
+  { key: "operations", label: "Operations", icon: "Gear" }, { key: "product", label: "Product", icon: "Bulb" },
+  { key: "research", label: "Research", icon: "Search" },
+  { key: "finserv", label: "Financial services", icon: "Card" },
+  { key: "packages", label: "Dependencies & packages", icon: "Grid" }, { key: "data", label: "Data", icon: "Bars" },
   { key: "learning", label: "Learning & study", icon: "Grad" }, { key: "design", label: "Design", icon: "PenNib" }, { key: "legal", label: "Legal", icon: "Shield" },
   { key: "career", label: "Jobs & career", icon: "Brief" }, { key: "security", label: "IT & security", icon: "ShieldCheck" }, { key: "ecommerce", label: "Retail & e-commerce", icon: "AppsPlus" },
   { key: "hr", label: "HR", icon: "User" }, { key: "music", label: "Music", icon: "Mic" }, { key: "personal-finance", label: "Personal finance", icon: "Key" },
@@ -25,7 +30,9 @@ export const PLUGIN_CATS: { key: string; label: string; icon: string }[] = [
   { key: "education", label: "Education", icon: "Grad" }, { key: "food", label: "Food", icon: "Coffee" }, { key: "sports", label: "Sports", icon: "Clock" },
   { key: "faith", label: "Faith", icon: "Sparkle" }, { key: "home", label: "Home & living", icon: "Folder" }, { key: "hospitality", label: "Travel & hospitality", icon: "Globe" },
   { key: "books", label: "Books", icon: "Book" }, { key: "nonprofit", label: "Nonprofit", icon: "Heart" },
-];
+] as const satisfies readonly { key: string; label: string; icon: string }[];
+export type CatIcon = (typeof CATS)[number]["icon"];
+export const PLUGIN_CATS: readonly { key: string; label: string; icon: CatIcon }[] = CATS;
 export type DirPlugin = PluginDef & { catalogId: string; category: string; cats?: string[]; tagline: string; skillCount: number; license: string };
 /** Mọi mục của một thư viện (mục chính trước). */
 export const catsOf = (p: Pick<DirPlugin, "category" | "cats">) => [p.category, ...(p.cats ?? []).filter((c) => c !== p.category)];
@@ -75,7 +82,7 @@ export const PLUGIN_DIR: DirPlugin[] = [
   {
     catalogId: "web-dev-qa", slug: "web-dev-qa", name: "Web Dev & QA", category: "code", cats: ["websites", "engineering"], color: "#0f766e", license: "MIT · Apache-2.0", skillCount: 7,
     tagline: "Kiểm thử giao diện bằng trình duyệt thật, xây máy chủ MCP, tối ưu React.",
-    description: "playwright-cli của Microsoft, webapp-testing, mcp-builder và skill-creator của Anthropic, react-best-practices và composition-patterns của Vercel. Hợp với Synchro Code.",
+    description: "playwright-cli của Microsoft, webapp-testing, mcp-builder và skill-creator của Anthropic, react-best-practices và composition-patterns của Vercel. Hợp với Levitate.",
     author: "Microsoft, Anthropic, Vercel", homepage: "https://github.com/microsoft/playwright-cli",
     sources: [
       { repo: "microsoft/playwright-cli", path: "skills" },

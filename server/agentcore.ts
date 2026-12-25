@@ -53,10 +53,17 @@ export const AGENT_TOOLS = [
 ];
 
 // ------------------------------------------------------------------ chạy công cụ
-type Out = { content: string; is_error: boolean; summary: string; output?: string; image?: string; diff?: { path: string; add: number; del: number }; url?: string };
+type Out = { content: string; is_error: boolean; summary: string; output?: string; image?: string; mime?: string;
+  diff?: { path: string; add: number; del: number }; url?: string };
 // extra: công cụ thêm của nơi gọi (vd. autopilot_propose của việc tự động chạy nền), chạy sau chốt chặn như công cụ
 // thường.
-export type ExtraTool = { name: string; run: (input: Record<string, unknown>) => Promise<{ content: string; is_error: boolean; summary?: string }> };
+// Trùng tên công cụ của workspace thì bản này chạy thay (lượt trên thư mục máy Mac, server/desktop/codeturn.ts).
+// label: tên việc bằng lời, hiện ngay lúc đang chạy.
+export type ExtraTool = {
+  name: string;
+  label?: (input: Record<string, unknown>) => string;
+  run: (input: Record<string, unknown>) => Promise<Omit<Out, "summary" | "url"> & { summary?: string }>;
+};
 type Ctx = { u: string; d: string; emit: Emit; skills: Skill[]; scripts: boolean; usedSkills: string[]; opened: Set<Pane>; bctx?: BrowserCtx; extra?: ExtraTool[] };
 
 const clip = (s: string, max = 30_000) => (s.length <= max ? s : `${s.slice(0, 5000)}\n…[đã cắt ${s.length - max} ký tự]…\n${s.slice(-(max - 5000))}`);
@@ -185,6 +192,13 @@ async function gatedRun(c: Ctx, gate: Gate | undefined, name: string, input: Rec
   return out;
 }
 
+/** Sự kiện bắt đầu một công cụ. Nội dung tệp sắp ghi không gửi kèm. */
+const started = (c: Ctx, id: string, name: string, input: Record<string, unknown>): AgentEvent => {
+  const label = c.extra?.find((t) => t.name === name)?.label?.(input ?? {});
+  return { t: "tool", id, name, input: name === "write_file" ? { path: input.path } : input,
+    ...(label ? { label } : {}) };
+};
+
 // ------------------------------------------------------------------ bộ chuyển đổi nhà cung cấp model
 type Call = { id: string; name: string; input: Record<string, unknown> };
 // cut: lời gọi công cụ cuối bị cắt giữa chừng vì chạm giới hạn đầu ra. Tham số của nó thiếu, chạy là ghi hỏng tệp.
@@ -262,6 +276,7 @@ export function anthropicAgent(o: AnthropicIn): Adapter {
 export function responsesAgent(o: { provider?: string; key: string; base: string; model: string; system: string; maxTokens: number; tools: { name: string; description: string; input_schema: unknown }[]; signal: AbortSignal; effort?: Effort }): Adapter {
   return {
     step: async (msgs, last) => {
+      const start = Date.now();
       const r = await fetch(`${o.base}/responses`, {
         method: "POST", signal: o.signal,
         headers: { Authorization: `Bearer ${o.key}`, "content-type": "application/json" },
@@ -269,7 +284,7 @@ export function responsesAgent(o: { provider?: string; key: string; base: string
       });
       if (!r.ok) throw new ModelError(r.status, await r.text());
       const j = await r.json();
-      noteResponse(o.provider ?? "openai", o.model, j, r.headers);
+      noteResponse(o.provider ?? "openai", o.model, j, { start });
       const p = respParse(j);
       // Tóm tắt suy nghĩ (mục reasoning) nếu model trả về.
       const think = (p.items as { type?: string; summary?: { text?: string }[] }[]).filter((x) => x.type === "reasoning").flatMap((x) => (x.summary ?? []).map((y) => y.text ?? "")).filter(Boolean).join("\n\n");
@@ -282,7 +297,7 @@ export function responsesAgent(o: { provider?: string; key: string; base: string
     results: (calls, res) => {
       const out: unknown[] = calls.map((c, i) => ({ type: "function_call_output", call_id: c.id, output: res[i].content }));
       const imgs = res.filter((x) => x.image);
-      if (imgs.length) out.push({ role: "user", content: imgs.map((x) => ({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${x.image}` } })) });
+      if (imgs.length) out.push({ role: "user", content: imgs.map((x) => ({ type: "image_url", image_url: { url: `data:${x.mime ?? "image/jpeg"};base64,${x.image}` } })) });
       return out;
     },
   };
@@ -295,11 +310,13 @@ export function openaiAgent(o: { provider?: string; key: string; base: string; m
   const max = t.kind === "xai" || t.kind === "deepseek" ? Math.max(o.maxTokens, 16000) : o.maxTokens;
   return {
     step: async (msgs, last) => {
-      const send = (body: Record<string, unknown>) => fetch(`${o.base}/chat/completions`, {
+      // Mốc gửi của lần gửi cuối cùng (lần thử lại sau lỗi 400 là lời gọi được trả lời).
+      let start = Date.now();
+      const send = (body: Record<string, unknown>) => (start = Date.now(), fetch(`${o.base}/chat/completions`, {
         method: "POST", signal: o.signal,
         headers: { Authorization: `Bearer ${o.key}`, "content-type": "application/json" },
         body: JSON.stringify({ model: o.model, ...body }),
-      });
+      }));
       const body = await compatImages(t, compatBody(t, { max_tokens: max, ...effortParams(t, o.effort), messages: [{ role: "system", content: o.system }, ...msgs], tools: o.tools.map((x) => ({ type: "function", function: { name: x.name, description: x.description, parameters: x.input_schema } })), ...(last ? { tool_choice: "none" } : {}) }));
       let r = await send(body);
       if (r.status === 400) {
@@ -310,7 +327,7 @@ export function openaiAgent(o: { provider?: string; key: string; base: string; m
       }
       if (!r.ok) throw new ModelError(r.status, await r.text());
       const j = await r.json();
-      noteResponse(o.provider ?? "compatible", o.model, j, r.headers);
+      noteResponse(o.provider ?? "compatible", o.model, j, { start });
       const m = j.choices?.[0]?.message ?? {};
       const calls: Call[] = (m.tool_calls ?? []).map((c: { id: string; function: { name: string; arguments: string } }) => {
         let input: Record<string, unknown> = {};
@@ -327,7 +344,7 @@ export function openaiAgent(o: { provider?: string; key: string; base: string; m
     results: (calls, res) => {
       const out: unknown[] = calls.map((c, i) => ({ role: "tool", tool_call_id: c.id, content: res[i].content }));
       const imgs = res.filter((x) => x.image);
-      if (imgs.length) out.push({ role: "user", content: imgs.map((x) => ({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${x.image}` } })) });
+      if (imgs.length) out.push({ role: "user", content: imgs.map((x) => ({ type: "image_url", image_url: { url: `data:${x.mime ?? "image/jpeg"};base64,${x.image}` } })) });
       return out;
     },
   };
@@ -389,7 +406,7 @@ export function mockAgent(): Adapter {
 // ------------------------------------------------------------------ vòng lặp
 export function agentSystem(o: { d: string; repo: string | null; branch: string | null; extra: string; skills: string }) {
   return [
-    "Bạn là Synchro Code, một agent lập trình làm việc trực tiếp trong workspace của người dùng.",
+    "Bạn là Levitate, một agent lập trình làm việc trực tiếp trong workspace của người dùng.",
     `Môi trường: container Linux riêng (Debian 12) có Node 22, npm, Python 3, pip, git, ripgrep, Chromium. Không có quyền root: cài gói bằng npm/pip ở mức người dùng. Có internet nhưng không vào được mạng nội bộ.
 Thư mục làm việc: ${WORK}/${o.d}${o.repo ? ` (repo GitHub ${o.repo}${o.branch ? `, nhánh ${o.branch}` : ""})` : ""}.`,
     `Cách làm việc:
@@ -472,7 +489,7 @@ export async function runAgent(o: { adapter: Adapter; messages: unknown[]; u: st
     const res: Out[] = [];
     for (const call of r.calls) {
       if (o.signal.aborted) break;
-      o.emit({ t: "tool", id: call.id, name: call.name, input: call.name === "write_file" ? { path: call.input.path } : call.input });
+      o.emit(started(c, call.id, call.name, call.input));
       const out: Out = r.cut && call.id === r.cut
         ? { content: CUT_CALL, is_error: true, summary: String(call.input.path ?? call.name) }
         : await gatedRun(c, o.gate, call.name, call.input);
@@ -540,14 +557,14 @@ export async function runPlanAgent(o: {
       if (o.signal.aborted) return { content: "Người dùng đã dừng.", is_error: true };
       flush();
       const id = `plan_${++n}_${Date.now().toString(36)}`;
-      o.emit({ t: "tool", id, name, input: name === "write_file" ? { path: input.path } : input });
+      o.emit(started(c, id, name, input));
       const out = await gatedRun(c, o.gate, name, input);
       o.emit({ t: "result", id, ok: !out.is_error, summary: out.summary, output: (out.output ?? out.content).slice(0, 20_000), image: out.image, diff: out.diff });
       // Người dùng nhắn thêm khi đang làm: ghép vào kết quả công cụ này để model đọc ngay ở bước kế tiếp, không ngắt việc.
       const more = o.inbox?.() ?? [];
       for (const t of more) o.emit({ t: "steer", text: t });
       const note = more.length ? `\n\n<user_followup>\n${more.join("\n\n")}\n</user_followup>` : "";
-      return { content: out.content + note, is_error: out.is_error, image: out.image };
+      return { content: out.content + note, is_error: out.is_error, image: out.image, mime: out.mime };
     },
   });
   // Tin nhắn thêm khi CLI đang làm (như chat, clisteer.ts): Codex nhận tin qua kênh giữa lượt, CLI khác cắt bước đang

@@ -9,6 +9,7 @@ import type { ContentBlock } from "../shared/fileproc/types";
 import type { Effort } from "../shared/catalog";
 import type { TraceItem } from "../shared/types/trace";
 import type { CxCard } from "../shared/cxactions";
+import type { SteerMeta, SteerReply } from "../shared/steer";
 import { noteServerNow } from "./clock";
 import { postTurn } from "./turnretry";
 import { PROJECT_INS_HEAD, projectBrief } from "../shared/turnctx";
@@ -57,6 +58,8 @@ export type ApprovalCall = {
   editable?: boolean; schema?: unknown;
   // cx: lời gọi Composio nói bằng thao tác thật (ứng dụng, tài khoản, thao tác, tham số chính); strict: chỉ cho phép một lần.
   cx?: CxCard;
+  // once: chỉ cho phép được một lần (công cụ ghi vào nhiều ứng dụng).
+  once?: boolean;
 };
 export type Decision = "allow" | "chat" | "always" | "deny";
 /** Câu trả lời của thẻ duyệt: quyết định theo id lời gọi, và tham số người dùng đã sửa (chỉ lời gọi được cho phép). */
@@ -93,7 +96,7 @@ export const cancelRun = (id: string) => fetch(`/api/runs/${encodeURIComponent(i
 export type RunEv = { seq: number; at: number; kind: string; text: string };
 // Kết quả phụ của một lượt (skill, tệp, dấu vết…) ghi thẳng vào meta của lượt đó: nhiều đoạn chat chạy cùng lúc không lẫn kết quả của nhau
 // (các hàm take…() đọc biến dùng chung, chỉ an toàn khi mỗi lúc một lượt).
-export type RunMeta = { skills: SkillUse[]; libs: LibUse[]; files: OutFile[]; trace: TraceItem[]; steer: string[]; cancelled: boolean; route: string | null; routeTask?: string; sources: KbSource[]; webs: { title: string; url: string }[]; switched?: string; keyNote?: string; gap?: Gap };
+export type RunMeta = { skills: SkillUse[]; libs: LibUse[]; files: OutFile[]; trace: TraceItem[]; steer: string[]; steerMeta?: (SteerMeta | null)[]; cancelled: boolean; route: string | null; routeTask?: string; sources: KbSource[]; webs: { title: string; url: string }[]; switched?: string; keyNote?: string; gap?: Gap };
 type RunCb = {
   onProgress?: (text: string) => void; onDelta?: (text: string) => void; onRun?: (id: string) => void;
   onEvent?: (e: RunEv) => void; conv?: number | string; meta?: Partial<RunMeta>; extra?: Record<string, unknown>;
@@ -101,9 +104,16 @@ type RunCb = {
 // Tin nhắn thêm tới lúc model đã ở bước trả lời cuối (chưa ghép được): trả về để gửi thành lượt tiếp theo (đọc một lần).
 let lastSteer: string[] = [];
 export const takeSteer = () => { const s = lastSteer; lastSteer = []; return s; };
-/** Nhắn thêm vào lượt đang chạy; queued = false nghĩa là lượt đã xong, hãy gửi thành tin mới. */
-export const steerRun = (id: string, text: string) => fetch(`/api/runs/${encodeURIComponent(id)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) })
-  .then((r) => r.json()).then((j) => !!j.queued, () => false);
+/** Nhắn thêm vào lượt đang chạy; queued = false nghĩa là lượt không nhận (đã xong, hoặc why): gửi thành tin mới. */
+export async function steerRun(id: string, text: string, meta: SteerMeta = {}): Promise<SteerReply> {
+  try {
+    const r = await fetch(`/api/runs/${encodeURIComponent(id)}`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, ...meta }),
+    });
+    const j = await r.json() as SteerReply;
+    return { ...j, queued: r.ok && !!j.queued };
+  } catch (e) { console.warn("[chat] chưa gửi được tin nhắn thêm", e); return { queued: false }; }
+}
 
 // Model đang chọn trong giao diện; máy chủ kiểm tra tài khoản có được phép dùng model này không.
 let activeModel = "";
@@ -216,11 +226,15 @@ async function absorb(j: Record<string, any>, cb: RunCb = {}): Promise<string> {
   lastFiles = Array.isArray(j.files) ? j.files : [];
   lastRoute = j.auto && typeof j.model === "string" ? j.model : null;
   lastSources = Array.isArray(j.sources) ? j.sources : [];
-  if (cb.meta) Object.assign(cb.meta, { gap: parseGap(j.gap), switched: typeof j.switched === "string" ? j.switched : undefined, keyNote: typeof j.keyNote === "string" ? j.keyNote : undefined, skills: lastSkills, libs: lastLibs, files: lastFiles, trace: lastTrace, steer: lastSteer, cancelled: lastCancelled, route: lastRoute, routeTask: lastRoute && typeof j.auto?.task === "string" ? j.auto.task : undefined, sources: lastSources, webs: Array.isArray(j.webSources) ? j.webSources : [] });
+  if (cb.meta) Object.assign(cb.meta, { gap: parseGap(j.gap), switched: typeof j.switched === "string" ? j.switched : undefined, keyNote: typeof j.keyNote === "string" ? j.keyNote : undefined, skills: lastSkills, libs: lastLibs, files: lastFiles, trace: lastTrace, steer: lastSteer, steerMeta: Array.isArray(j.steerMeta) ? j.steerMeta : undefined, cancelled: lastCancelled, route: lastRoute, routeTask: lastRoute && typeof j.auto?.task === "string" ? j.auto.task : undefined, sources: lastSources, webs: Array.isArray(j.webSources) ? j.webSources : [] });
   // Vòng tròn mức dùng cập nhật ngay sau mỗi lượt gọi model; lời nhắn của máy chủ (notice) hiện thành thông báo.
+  // Nơi gọi nhận meta tự đặt câu đó dưới câu trả lời: không báo cùng một câu lần nữa.
+  const shown = !!cb.meta && (j.notice === j.switched || j.notice === j.keyNote);
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event("synchro:usage"));
-    if (typeof j.notice === "string" && j.notice) window.dispatchEvent(new CustomEvent("synchro:notice", { detail: j.notice }));
+    if (typeof j.notice === "string" && j.notice && !shown) {
+      window.dispatchEvent(new CustomEvent("synchro:notice", { detail: j.notice }));
+    }
   }
   return String(j.text ?? j.reply ?? "");
 }
@@ -296,7 +310,7 @@ export async function artifactComplete(prompt: unknown): Promise<string> {
 export async function serverExtract(file: File): Promise<string> {
   try {
     const fd = new FormData(); fd.append("file", file);
-    const r = await fetch("/api/markitdown", { method: "POST", body: fd });
+    const r = await postTurn("/api/markitdown", { method: "POST", body: fd });
     if (!r.ok) return "";
     return String((await r.json()).markdown ?? "");
   } catch { return ""; }
@@ -438,7 +452,8 @@ export async function extractMemory(p: Project, recent: LLMMsg[]): Promise<strin
   const existing = (p.mem ?? []).map((m) => m.content);
   try {
     if (!hasLLM) return heuristicMemory(recent, existing);
-    // Máy chủ chạy bằng model rẻ nhất (không phải model đang chọn) và tự kiểm tra "Tạo bộ nhớ từ đoạn chat". Không hỏi được thì cũng thôi, lần sau làm tiếp.
+    // Máy chủ chạy bằng model rẻ nhất (không phải model đang chọn); học từ đoạn chat luôn bật nên không có cờ nào để
+    // kiểm. Không hỏi được thì cũng thôi, lần sau làm tiếp.
     const r = await fetch("/api/memory/project", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ existing, messages: recent.slice(-8).map((m) => ({ role: m.role, text: textOf(m.content) })) }) });
     const arr = r.ok ? (await r.json()).items : [];
     return (Array.isArray(arr) ? arr : []).filter((x): x is string => typeof x === "string" && !!x.trim() && !existing.includes(x));

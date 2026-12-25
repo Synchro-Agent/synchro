@@ -52,8 +52,8 @@ function sharedCss() {
   const tokens = readFileSync(join(shell, "tokens.css"), "utf8");
   const globals = readFileSync(join(shell, "globals.css"), "utf8");
   const ds = readFileSync(join(shell, "synchro-ds.css"), "utf8");
-  const gLight = extractBlock(globals, ':root, [data-theme="light"]');
-  const gDark = extractBlock(globals, '[data-theme="dark"] {');
+  const gLight = extractBlock(globals, ':root, :where(:root)[data-theme="light"] {');
+  const gDark = extractBlock(globals, ':where(:root)[data-theme="dark"] {');
   const dsLight = extractBlock(ds, ":root{\n  --ds-bg");
   const dsDark = extractBlock(ds, '[data-theme="dark"]{\n  --ds-plate');
   const colors = [
@@ -67,7 +67,8 @@ function sharedCss() {
   writeFileSync(join(out, "tokens.css"), tokens);
   const fonts = join(WEB, "public", "fonts");
   for (const f of readdirSync(fonts)) {
-    if (f.endsWith(".woff2")) cpSync(join(fonts, f), join(out, "fonts", f));
+    // Giấy phép OFL phải đi cùng tệp phông.
+    if (f.endsWith(".woff2") || /^OFL-.*\.txt$/.test(f)) cpSync(join(fonts, f), join(out, "fonts", f));
   }
   cpSync(join(WEB, "public", "brand", "synchro-mark-adaptive.svg"), join(out, "mark.svg"));
 }
@@ -116,10 +117,14 @@ async function main() {
       format: "esm",
       target: "chrome140",
       loader: { ".woff2": "file", ".svg": "text" },
+      minify: prod,
     });
   }
   copyStatic(ui, join(DIST, "ui"), (f) => f.endsWith(".ts"));
   sharedCss();
+  // Ô sửa mã (Monaco, MIT) gộp vào khung Tệp nên giấy phép phải đi cùng app.
+  for (const f of ["LICENSE", "ThirdPartyNotices.txt"])
+    cpSync(join(WEB, "node_modules", "monaco-editor", f), join(DIST, "licenses", "monaco-editor", f));
   mkdirSync(join(DIST, "assets"), { recursive: true });
   for (const f of ["trayTemplate.png", "trayTemplate@2x.png"]) {
     const p = join(ROOT, "build", f);

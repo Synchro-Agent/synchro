@@ -2,25 +2,29 @@
 
 import { FluidDots } from "./fluiddots";
 import { Component, useEffect, useRef, useState } from "react";
-import { armDraft } from "./draft";
 import { labelMenu, registerMenu } from "./a11y";
 import { tr } from "./i18n";
 import { reportError } from "./errorreport";
 
 // role: menu thật (mặc định); bảng thông tin dùng chung khung này thì đặt "dialog".
-export function Menu({ open, className = "", style, children, role = "menu" }: { open: boolean; className?: string; style?: React.CSSProperties; children: React.ReactNode; role?: string }) {
+/** opener: nút mở, khi menu gắn vào <body> nên không đứng cạnh nút đó trong DOM. */
+export function Menu({ open, className = "", style, children, role = "menu", opener }: {
+  open: boolean; className?: string; style?: React.CSSProperties; children: React.ReactNode; role?: string;
+  opener?: React.RefObject<HTMLElement | null>;
+}) {
   const [mounted, setMounted] = useState(open);
   const [out, setOut] = useState(false);
   const last = useRef(children);
   if (open) last.current = children;
   const el = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (open && el.current) return registerMenu(el.current); }, [open]);
+  useEffect(() => { if (open && el.current) return registerMenu(el.current, opener?.current); }, [open, opener]);
   useEffect(() => { if (open && el.current && role === "menu") labelMenu(el.current); });
   useEffect(() => {
     if (open) { setMounted(true); setOut(false); return; }
     if (!mounted) return;
     setOut(true);
-    const t = setTimeout(() => { setMounted(false); setOut(false); }, 120);
+    // Giữ menu lại đủ lâu cho hoạt ảnh ra (--sy-dur-out 130ms, glass.css) chạy hết.
+    const t = setTimeout(() => { setMounted(false); setOut(false); }, 140);
     return () => clearTimeout(t);
   }, [open, mounted]);
   if (!mounted && !open) return null;
@@ -68,7 +72,7 @@ export class Boundary extends Component<{ children: React.ReactNode; resetKey?: 
       <div className={`err-box${this.props.compact ? " sm" : ""}`} role="alert">
         <b>{tr("Phần này gặp lỗi khi hiển thị")}</b>
         <span>{tr("Các phần khác của Synchro vẫn dùng được bình thường.")}</span>
-        <button className="btn" onClick={() => { armDraft(); this.setState({ err: false }); }}>{tr("Thử lại")}</button>
+        <button className="btn" onClick={() => this.setState({ err: false })}>{tr("Thử lại")}</button>
       </div>
     );
   }

@@ -81,7 +81,13 @@ for (const v of VIEWS) {
   await ev(FREEZE);
 
   // Trang dự án.
-  const nav = async () => { if (v.mobile) { await click(`document.querySelector(".side-toggle")`); await sleep(500); } return click(`[...document.querySelectorAll(".nav-item")].find((e) => e.textContent.trim().startsWith("Dự án"))`); };
+  // Dưới 860px (máy tính bảng, điện thoại) thanh bên một tấm đóng sẵn: mở nó trước khi bấm mục điều hướng.
+  const nav = async () => {
+    if (await ev(`!!document.querySelector(".app>aside.sidebar.closed")`)) {
+      await click(`document.querySelector(".side-toggle")`); await sleep(500);
+    }
+    return click(`[...document.querySelectorAll(".nav-item")].find((e) => e.textContent.trim().startsWith("Dự án"))`);
+  };
   await nav(); await sleep(1200);
   if (!(await ev(`!!document.querySelector(".pj-gcard")`)) && (await ev(`!!document.querySelector(".pj-slot, .pj-new")`))) {
     await click(`document.querySelector(".pj-slot, .pj-new")`); await sleep(600);
@@ -100,7 +106,13 @@ for (const v of VIEWS) {
   };
   // Menu +.
   await click(`document.querySelector(".pj-compose [aria-label='Thêm']")`); await sleep(500);
-  check("menu +", await ev(box(".pj-compose .plus-menu")));
+  if (v.mobile) {
+    // Điện thoại: menu + là tấm phủ ở đáy màn hình, không neo vào ô soạn tin.
+    const sheet = await ev(`(() => { const b = document.querySelector(".plus-sheet")?.getBoundingClientRect();
+      return b && { h: b.height, l: b.left, r: innerWidth - b.right, b: innerHeight - b.bottom }; })()`);
+    ok(sheet && sheet.h > 200 && [sheet.l, sheet.r, sheet.b].every((x) => x >= 0 && x <= 12),
+      "menu +: tấm phủ sát đáy màn hình", JSON.stringify(sheet));
+  } else check("menu +", await ev(box(".pj-compose .plus-menu")));
   await esc(); await sleep(300);
   // Menu model → Mức độ nỗ lực.
   await click(`document.querySelector(".pj-compose .model-btn")`); await sleep(600);
@@ -143,7 +155,7 @@ for (const v of VIEWS) {
     ok(m.h3.length > 0 && m.h3.every((x) => (x.mt === 28 || x.mt === 0) && x.mb === 10), `Cài đặt ${tab}: h3 margin 28 (hoặc 0 khi đứng đầu) / 10`, JSON.stringify(m.h3));
     if (v.w <= 860) {
       ok(m.fields.every((x) => Math.abs(x.w - x.row) <= 1), `Cài đặt ${tab}: ô trong hàng rộng 100% (≤860px)`, JSON.stringify(m.fields));
-      if (tab === "General") ok(m.seg.length > 0 && m.seg.every((x) => x === "8px 8px"), "Cài đặt General: nút chủ đề đệm 8px (≤860px)", JSON.stringify(m.seg));
+      if (tab === "General") ok(m.seg.length > 0 && m.seg.every((x) => x === (v.w <= 640 ? "6px 6px" : "8px 8px")), "Cài đặt General: nút chủ đề đệm 8px (≤860px), 6px trên điện thoại", JSON.stringify(m.seg));
     } else if (tab === "Account") ok(m.fields.length > 0 && m.fields.every((x) => x.w === 280), "Cài đặt Account: ô hồ sơ rộng 280px ở màn rộng (style nội dòng)", JSON.stringify(m.fields));
   }
   await esc(); await sleep(300);

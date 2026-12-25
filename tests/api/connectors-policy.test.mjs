@@ -1,5 +1,5 @@
 // Kiểm tra: tự nhận diện logo connector và các quyền chi tiết (theo cuộc trò chuyện, cài đặt connector, quyền quản trị viên).
-const B = "http://localhost:3200", MCP = "http://127.0.0.1:4011";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", MCP = process.env.MCP_URL ?? "http://127.0.0.1:4011";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 400)); };
 // Kiểm tra gọi dịch vụ thật trên Internet (DeepWiki, Context7): lỗi mạng không chặn deploy, chỉ cảnh báo.

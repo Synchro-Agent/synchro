@@ -1,9 +1,11 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import type { Feature } from "../shared/catalog";
 import type { AuthUser } from "./auth";
 import type { TraceItem } from "../shared/types/trace";
-import { ls } from "./userscope";
+import { ls, userScope } from "./userscope";
+import { nameInitials } from "../shared/names";
 
 // trace: dấu vết công cụ (chuẩn Synchro) gửi lại ở lượt sau; stopped: người dùng đã bấm Dừng giữa chừng.
 import type { CriticEntry } from "../shared/critic";
@@ -17,7 +19,7 @@ export type Msg = { role: "user" | "ai"; text: string; pick?: { id: string; labe
   orch?: import("../shared/orchestra").OrchState;
   // notice: lượt lỗi: text là lời báo khi còn giữ được phần đã viết (partial); failed: nội dung tin chính là lời báo, không gửi lại cho model ở lượt sau;
   // at: mốc hạn mức hồi lại; switchTo: model khác dùng được để đổi bằng một lần bấm; work: đã làm việc không chạy lại được; tried: các model đã thử.
-  notice?: { text?: string; partial?: boolean; failed?: boolean; at?: number; switchTo?: { model: string; name: string }; work?: boolean; tried?: string[];
+  notice?: { text?: string; partial?: boolean; failed?: boolean; at?: number; switchTo?: { model: string; name: string; heavy?: boolean }; work?: boolean; tried?: string[];
     // gap: câu trả lời xong nhưng thiếu thứ nó nói tới (tệp không có, artifact viết dở, bị cắt vì quá dài).
     gap?: import("../shared/gap").Gap };
   // webs: nguồn web của câu trả lời (CLI tìm web).
@@ -48,14 +50,28 @@ const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 
+// Cài đặt đã bỏ: "Tìm kiếm trên web" và "Bộ nhớ" ở menu + giờ luôn bật, nên giá trị "tắt" cũ không được sống sót ở đâu.
+// Xóa một lần cho mỗi tài khoản đang dùng trình duyệt này (khóa nằm trong vùng của từng tài khoản).
+const RETIRED = ["webSearch", "chatMemory"];
+let swept = "";
+function sweepRetired() {
+  const sc = userScope();
+  if (swept === sc) return;
+  swept = sc;
+  for (const k of RETIRED) ls.remove("p:" + k);
+}
+
 function read(k: string): unknown {
+  sweepRetired();
   if (cache.has(k)) return cache.get(k);
   let v = defs.get(k);
   try {
     const s = ls.get("p:" + k);
     if (s !== null) v = JSON.parse(s);
   } catch {}
-  cache.set(k, v);
+  // Chưa có mặc định (readPref chạy trước usePref đầu tiên, vd. warmping.ts): không nhớ "chưa có gì", nếu không
+  // usePref sau đó đọc ra undefined thay cho mặc định và mục Bộ nhớ trong menu + mất dấu tích.
+  if (v !== undefined) cache.set(k, v);
   return v;
 }
 
@@ -98,13 +114,15 @@ export type AppApi = {
   exportData: () => void;
   wipe: (what: "all" | "chats") => void;
   close: () => void;
+  /** Được dùng tính năng này không; không thì nói lý do (mời xác minh email, hoặc quản trị viên đã tắt). */
+  allow: (f: Feature) => boolean;
   me: AuthUser | null;
   setMe: (u: AuthUser | null) => void;
   logout: () => void;
 };
 export const AppCtx = createContext<AppApi>({
   say: () => {}, ask: () => {}, upgrade: () => {}, goCode: () => {}, confirm: () => {}, exportData: () => {}, wipe: () => {}, close: () => {},
-  me: null, setMe: () => {}, logout: () => {},
+  allow: () => true, me: null, setMe: () => {}, logout: () => {},
 });
 export const useApp = () => useContext(AppCtx);
 
@@ -124,7 +142,8 @@ export const VOICE_LANG: Record<string, string> = {
   French: "fr-FR", "French (Canada)": "fr-CA", German: "de-DE", Vietnamese: "vi-VN",
 };
 export const VOICE_RATE: Record<string, number> = { Slow: 0.8, Normal: 1, Fast: 1.3 };
-export const initials = (n: string) => (n.trim().split(/\s+/).map((w) => w[0]).join("").slice(-2) || "?").toUpperCase();
+// Cùng thứ tự tên với tên rút gọn ở thanh bên: "Lan Kiểm Tra" là "Lan" và "LT", không phải "Lan" cạnh "KT".
+export const initials = nameInitials;
 
 /** Phông chữ của đoạn chat (Cài đặt → Chung): "System", "Serif", còn lại (kể cả giá trị cũ đã lưu từ phông trước) là "Default" —
  *  phông chữ thường của app (globals.css chọn phông theo html[data-chat-font]). */

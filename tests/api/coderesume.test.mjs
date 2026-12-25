@@ -21,13 +21,14 @@ const attach = (sid, after = 0) => fetch(`${B}/api/agent?sid=${sid}&after=${afte
 const info = async (sid) => (await api("GET", `/api/agent?sid=${sid}&json=1`));
 const until = async (f, ms = 30000) => { const t = Date.now(); for (;;) { const v = await f(); if (v || Date.now() - t > ms) return v; await sleep(250); } };
 const SLOW = seq([{ tool: "bash", args: { command: "sleep 4 && echo xong-cham > cham.txt", description: "Chờ rồi ghi" } }]);
+const SLOW_ASK = "Căn lại nút lưu trên trang cài đặt khi cửa sổ hẹp";
 // Chế độ dev biên dịch route lần đầu mất vài giây: làm nóng trước để không đo nhầm thời gian biên dịch.
 await info("0"); await api("DELETE", "/api/agent?sid=0"); await api("GET", "/api/code/sessions?id=1");
 
 console.log("1. Ngắt kết nối không dừng lượt");
 {
   const sid = newSid(), nodeId = Date.now();
-  const node = { id: nodeId, parent: 0, user: "việc chậm", atts: [], mode: "auto", time: nodeId };
+  const node = { id: nodeId, parent: 0, user: SLOW_ASK, atts: [], mode: "auto", time: nodeId };
   const ac = new AbortController();
   const r = await post(sid, SLOW, node, ac.signal);
   ok(r.ok, "bắt đầu lượt", r.status);
@@ -46,7 +47,10 @@ console.log("1. Ngắt kết nối không dừng lượt");
   ok(later.filter((e) => e.t !== "run" && e.t !== "end").length === 1, "after: chỉ gửi phần chưa nhận", later.map((e) => e.t).join());
   ok((await info(sid)).j?.running === false, "lượt xong thì báo đã xong");
   const saved = await until(async () => { const s = await api("GET", `/api/code/sessions?id=${sid}`); const n = s.j?.data?.nodes?.find((x) => x.id === nodeId); return n?.done ? n : null; });
-  ok(saved?.done && saved.user === "việc chậm" && saved.steps?.some((x) => x.k === "tool" && x.done), "máy chủ tự lưu lượt vào phiên khi không còn ai xem", JSON.stringify(saved)?.slice(0, 300));
+  ok(saved?.done && saved.user === SLOW_ASK && saved.steps?.some((x) => x.k === "tool" && x.done), "máy chủ tự lưu lượt vào phiên khi không còn ai xem", JSON.stringify(saved)?.slice(0, 300));
+  // Tên phiên cắt ở ranh giới từ như tên đoạn chat, không cắt giữa chữ.
+  const name = (await api("GET", `/api/code/sessions?id=${sid}`)).j?.title ?? "", kept = name.replace(/…$/, "");
+  ok(name && (SLOW_ASK === kept || SLOW_ASK.startsWith(`${kept} `)), "tên phiên không cắt giữa chữ", name);
   await api("DELETE", `/api/code/sessions?id=${sid}`);
 }
 

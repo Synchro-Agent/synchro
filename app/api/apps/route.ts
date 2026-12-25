@@ -1,4 +1,6 @@
-import { handle, limit, needDisk, requireUser, sameOrigin, VERIFY_FIRST, verifyLocked } from "../../../server/authstore";
+import {
+  bodyOf, handle, limit, needDisk, requireUser, sameOrigin, VERIFY_FIRST, verifyLocked,
+} from "../../../server/authstore";
 import { AppError, listApps, publishApp } from "../../../server/appstore";
 
 export const runtime = "nodejs";
@@ -13,7 +15,7 @@ export const POST = handle(async (req: Request) => {
   const { user } = requireUser(req);
   limit("app-pub:" + user.id, 60, 10 * 60_000);
   needDisk();
-  const b = await req.json().catch(() => ({}));
+  const b = await bodyOf(req);
   // Ứng dụng cho cả tổ chức: mọi tài khoản mở được, nên tài khoản ảo chưa xác minh không được đăng. Ứng dụng riêng thì vẫn được.
   if (b?.visibility === "org" && verifyLocked(user)) return Response.json({ error: VERIFY_FIRST, verify: true }, { status: 403 });
   try { return Response.json(publishApp(user.id, b)); }

@@ -1,0 +1,163 @@
+Obsidian Prism (黑曜棱镜) — Optical UI, Motion & Thought Suite for Antigravity
+Copyright (C) 2026 RMvdesi (https://github.com/RMvdesi/obsidian-prism)
+
+================================================================================
+1. PRIMARY LICENSE & DOWNSTREAM DERIVATIVE OBLIGATIONS (GPL-3.0 + Section 7)
+================================================================================
+
+Obsidian Prism as a unified work and all original modules authored for this
+project are licensed under the GNU General Public License v3.0 (GPL-3.0-only).
+See the `LICENSE` file in the root directory for the full license text.
+
+Pursuant to Sections 4, 5, and 7 of the GNU General Public License v3.0, any
+person or entity distributing copies, modified versions, ports, repackaged
+installers, or derivative works based on Obsidian Prism MUST comply with all of
+the following conditions:
+
+  (a) Copyleft / Open-Source Reciprocity (Sections 5 & 6):
+      Any modified or derivative work distributed in source, bundled script, or
+      binary installer form MUST be licensed as a whole at no charge under the
+      GNU General Public License v3.0, with complete corresponding source code
+      made publicly accessible. Closed-source repackaging or proprietary
+      redistribution is strictly prohibited.
+
+  (b) Preservation of Legal & Attribution Notices (Section 7(b)):
+      You MUST retain all copyright notices, this `NOTICE` file, the
+      `THIRD_PARTY_NOTICES.md` file, and visible attribution crediting the
+      original project and author:
+        - Project: Obsidian Prism
+        - Author:  RMvdesi
+        - Source:  https://github.com/RMvdesi/obsidian-prism
+      If the derivative work includes an interactive settings or "About" UI
+      where legal notices or credits are displayed, equivalent attribution to
+      Obsidian Prism (RMvdesi) and its upstream contributors MUST be preserved.
+
+  (c) Prominent Modification Marking & Non-Endorsement (Sections 5(a), 7(c)-(e)):
+      Modified files and derivative distributions MUST carry prominent notices
+      stating that you changed the files and the date of modification. You may
+      NOT use the name "Obsidian Prism" or the author handle "RMvdesi" to
+      endorse or promote derived products or misrepresent modified versions as
+      official releases without prior written permission.
+
+================================================================================
+2. ABSORBED UPSTREAM OPEN-SOURCE COMPONENTS (MIT LICENSE — GPL-3.0 COMPATIBLE)
+================================================================================
+
+Obsidian Prism incorporates and adapts components from the following permissively
+licensed (MIT) open-source projects, whose original copyright and permission
+notices are preserved in full in `THIRD_PARTY_NOTICES.md`:
+
+  - 0DNANCY/agy-claude-style (https://github.com/0DNANCY/agy-claude-style)
+    Copyright (c) 2026 0DNANCY — MIT License (compatible with GPL-3.0-only)
+  - ATtacK030130/antigrative-dashboard v0.9.1 (https://github.com/ATtacK030130/antigrative-dashboard)
+    Copyright (c) 2026 AG Pulse contributors — MIT License (compatible with GPL-3.0-only),
+    absorbed and adapted in `vendor/pulse-dashboard/`
+  - LLYSH-HANNARI/antigravity-Codex-Claude-effort-slider (https://github.com/LLYSH-HANNARI/antigravity-Codex-Claude-effort-slider)
+    Copyright (c) 2026 月上寒 / LLYSH-HANNARI — MIT License (compatible with GPL-3.0-only),
+    absorbed and adapted in `vendor/effort-slider/`
+  - yiheng8023/antigravity-chinese v3.3.63 (https://github.com/yiheng8023/antigravity-chinese)
+    Copyright (c) 2026 Antigravity Chinese Localization Contributors — MIT License (compatible with GPL-3.0-only),
+    dictionary & DOM translation reference re-architected into pure CDP Channel 4 in `vendor/host-i18n/`
+
+Design & interaction inspiration is also gratefully credited to:
+  - Nwflower/dsh-claude-style
+  - Microqian2th/dsh-codex-effort-slider
+  - mobius/dsh-performance-slider
+  - claudenoshujin/claude-web (Mascot Pile & Micro-Ecology Interaction Inspiration)
+  - wp3171216237/dsh-TUI (Deepy DeepSeek pixel whale design & water-spout inspiration, MIT License)
+
+================================================================================
+3. NON-AFFILIATION DISCLAIMER
+================================================================================
+
+Obsidian Prism is an independent open-source project and is not affiliated with
+or endorsed by Google LLC. "Antigravity" and "Google" are trademarks or product
+names of Google LLC, referenced solely to describe compatibility.
+
+================================================================================
+4. MODIFICATIONS IN THIS COPY (Synchro, GPL-3.0 Section 5(a))
+================================================================================
+
+On 2026-12-12 Synchro added Vietnamese (vi) as a tenth interface language. The
+change only inserts Vietnamese translations and the lines that register the
+"vi" locale next to the existing ones; no upstream text, layout, default or
+behaviour was removed or rewritten. Each modified source file begins with a
+line saying so (JSON files cannot carry comments and are listed here only).
+
+Modified files:
+  - context-menu-btw.js
+  - home-studio-panel.js
+  - host-workbench-enhancer.js
+  - i18n-core.js
+  - i18n-locales.js
+  - pulse-vial-bridge.js
+  - settings-panel.js
+  - sidecars/daemon/archive-workbench-i18n.mjs
+  - sidecars/daemon/brain-archive.mjs
+  - sidecars/daemon/storage-guard-ui.mjs
+  - src/channels/builders-addons.cjs
+  - src/channels/builders-core.cjs
+  - src/channels/builders-studio.cjs
+  - src/channels/channel-spec.cjs
+  - src/channels/channel-specs.cjs
+  - src/channels/channel-teardowns.cjs
+  - src/compat/host-settings-bridge.cjs
+  - src/compiler/ch1-templates.cjs
+  - src/config/schema.cjs
+  - src/daemon/dock-archive-errors.mjs
+  - src/daemon/dock-human-errors.mjs
+  - src/daemon/storage-guard-coordinator.mjs
+  - src/dlc/dlc-errors.mjs
+  - src/runtime/home-studio-expand.js
+  - src/runtime/i18n-ext-beta4.js
+  - src/runtime/mascot-bond-i18n.js
+  - src/runtime/theme-toggle.js
+  - src/utils/install-summary-i18n.cjs
+  - src/utils/service-locale.cjs
+  - src/utils/service-messages-archive-cli.cjs
+  - src/utils/service-messages-core.cjs
+  - src/utils/service-messages-storage.cjs
+  - ui-runtime.js
+  - usage-core.js
+  - vendor/context-guard/context-guard-i18n.js
+  - vendor/custom-assets/custom-assets-i18n.js
+  - vendor/effort-slider/effort-i18n.js
+  - vendor/effort-slider/upstream-client.js
+  - vendor/inline-diff/inline-diff-client.js
+  - vendor/omni-viewer/omni-client.js
+  - vendor/omni-viewer/omni-server.mjs
+  - vendor/omni-viewer/workbench-page.mjs
+  - vendor/periodic-picker/periodic-2d-view.js
+  - vendor/periodic-picker/periodic-picker.js
+  - vendor/prism-dock/dock-bridges.js
+  - vendor/prism-dock/dock-host-trigger.js
+  - vendor/prism-dock/dock-i18n-latin.js
+  - vendor/prism-dock/dock-i18n-v2-latin.js
+  - vendor/prism-dock/dock-tab-system.js
+  - vendor/prism-dock/dock-we-props-parser.js
+  - vendor/prism-dock/dock-wp-gallery.js
+  - vendor/project-partitions/partitions-ui.js
+  - vendor/prompt-enhancer/prompt-enhancer-i18n.js
+  - vendor/prompt-suggester/suggester-client.js
+  - vendor/prompt-suggester/suggester-service.mjs
+  - vendor/prompt-suggester/suggester-settings-ui.js
+  - vendor/pulse-dashboard/capsule-skin.js
+  - vendor/pulse-dashboard/telemetry-popover-layout.js
+  - vendor/pulse-dashboard/telemetry-speed-card.js
+  - vendor/side-panel-vtabs/vtabs-constants.js
+  - vendor/sidebar-studio/sidebar-client.js
+  - vendor/sidebar-studio/sidebar-i18n.json
+  - vendor/sidebar-studio/state-machine.mjs
+  - vendor/thought-translator/machine-translate-client.mjs
+  - vendor/thought-translator/thought-client.js
+  - vendor/thought-translator/thought-settings-ui.js
+  - vendor/thought-translator/tool-step-verbs.js
+  - vendor/thought-translator/translator-service.mjs
+  - vendor/wallpaper/home-plaque.js
+  - vendor/wallpaper/hud-i18n.js
+  - vendor/wallpaper/settings-ui-i18n.js
+
+Added files (Vietnamese tables laid out like the matching Turkish ones):
+  - src/runtime/i18n-vi-locale.js
+  - vendor/omni-viewer/workbench-i18n-vi.mjs
+  - vendor/sidebar-studio/greetings-vi.mjs

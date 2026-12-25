@@ -46,6 +46,8 @@ export function publicUser(u: UserRow) {
     verifyPending: needsVerify(u), verifyLocked: verifyLocked(u),
     profile: { fullName: u.full_name, nickname: u.nickname, birthDate: u.birth_date, occupation: u.occupation, instructions: u.instructions ?? "" },
     needsProfile: !u.full_name || !u.birth_date,
+    // Phần chỉ chờ xác minh email: giao diện để mục đó ở trạng thái khóa kèm cách mở, thay vì giấu đi.
+    verifyGated: VERIFY_GATED.filter((f) => waitsVerify(u, f)),
     perms: permsOf(u),
   };
 }
@@ -71,6 +73,12 @@ export function permsOf(u: UserRow): Perms {
   return { ...p, features };
 }
 export const can = (u: UserRow, f: Feature) => permsOf(u).features[f];
+/** Đang khóa chỉ vì chưa xác minh email: xác minh xong là dùng được (phần quản trị viên đã tắt thì không). */
+const waitsVerify = (u: UserRow, f: Feature) => verifyLocked(u) && basePerms(u).features[f];
+/** Lời từ chối khi can() trả false: chỉ bảo xác minh email khi xác minh xong thì dùng được; phần quản trị viên đã tắt
+ *  thì nói đúng là quản trị viên, để người dùng không xác minh xong vẫn bị chặn. */
+export const deniedMsg = (u: UserRow, features: Feature[], byAdmin: string) =>
+  features.every((f) => waitsVerify(u, f)) ? VERIFY_FIRST : byAdmin;
 // Quyền dùng một model đi theo bản thay thế của nó (sổ model, server/modelreg.ts: model đã cũ hoặc bị hãng gỡ nhường chỗ cho bản mới nhất cùng dòng),
 // để người chỉ được dùng một model vẫn chat được khi hãng ra bản mới. Sổ model tự đăng ký hàm này khi nạp (không nhập vòng hai module).
 const viaReplacement = (allowed: string[], model: string) => ((globalThis as { __synchroModelAllow?: (a: string[], k: string) => boolean }).__synchroModelAllow?.(allowed, model) ?? false);

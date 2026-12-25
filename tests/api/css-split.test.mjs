@@ -16,7 +16,8 @@ const first = reach(["app/page.tsx", "app/layout.tsx"]);
 
 const SHEETS = [
   { css: "ui/styles/speech.css", entries: ["ui/speech/view.tsx", "ui/voicemode.tsx"], prefix: /^(sp|vm)(-|$)/ },
-  { css: "ui/styles/codeview.css", entries: ["ui/codeview.tsx", "ui/browserhub.tsx"], prefix: /^(cvg?|bp|ctxp|ext)(-|$)/ },
+  { css: "ui/styles/codeview.css", entries: ["ui/browserhub.tsx", "ui/codespace/panes.tsx"],
+    prefix: /^(cvg?|bp|ctxp|ext)(-|$)/ },
   { css: "ui/styles/brainview.css", entries: ["ui/brainui.tsx"], prefix: /^(bw|bn)(-|$)/ },
   { css: "ui/styles/download.css", entries: ["ui/download/view.tsx"], prefix: /^dl(-|$)/ },
   // B3.4: Dự án, Cài đặt (Quản trị, Providers, Khả năng, Connectors, trang Mức dùng), Kho kỹ năng. Lớp cùng tiền tố mà trang chat vẫn dùng

@@ -38,6 +38,26 @@ try {
     C.putSession(u.id, 100, { title: "t", data: { nodes: [] }, base: Infinity });
     ok(C.getSession(u.id, 100).archived === false, "trình duyệt lưu phiên (người dùng nhắn tiếp) vẫn bỏ lưu trữ như trước");
   }
+  console.log("1b. Tên người dùng đặt cho phiên");
+  {
+    const save = (title) => { C.putSession(u.id, 300, { title, data: { nodes: [] } });
+      return C.getSession(u.id, 300).title; };
+    ok(save("") === "Phiên code" && save("Sửa nút lưu") === "Sửa nút lưu", "chưa có tên thì lấy theo câu đầu");
+    C.patchSession(u.id, 300, { title: "Trang bán hàng" });
+    const again = save("Sửa nút lưu");
+    ok(again === "Trang bán hàng", "nhắn tiếp không đổi lại tên đã đặt", again);
+  }
+  console.log("1c. Bản máy chủ về trang đang mở: lựa chọn của người dùng ở trang đó thắng");
+  {
+    const cur = { nodes: [node(1)], sel: { 0: 1 }, perm: { mode: "ask", allow: [] }, style: "ngắn" };
+    const far = { nodes: [node(1), node(2)], sel: { 0: 2, 5: 6 }, perm: { mode: "auto", allow: [] }, style: "dài" };
+    const m = M.mergeOpen(cur, far, new Set(["perm"]));
+    ok(m.perm.mode === "ask", "quyền vừa chọn không bị đổi lại", m.perm);
+    ok(m.style === "dài", "mục không ai chạm ở trang này thì theo máy chủ", m.style);
+    ok(m.nodes.length === 2 && m.sel[0] === 1 && m.sel[5] === 6, "có lượt mới, giữ nhánh đang xem", m);
+    ok(M.mergeOpen(null, far).perm.mode === "auto" && M.mergeOpen(cur, null, ["perm"]).perm.mode === "ask",
+      "thiếu một bên thì lấy bên còn lại");
+  }
   console.log("2. Trần dung lượng");
   {
     const small = { nodes: [node(1)] };

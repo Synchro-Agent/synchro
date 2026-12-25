@@ -1,4 +1,4 @@
-import { getUser, handle, requireUser, sameOrigin } from "../../../../server/authstore";
+import { bodyOf, getUser, handle, requireUser, sameOrigin } from "../../../../server/authstore";
 import { instructionsInfo, restoreInstructions } from "../../../../server/brain";
 import { setMemCfg } from "../../../../server/memory";
 
@@ -13,14 +13,14 @@ export const GET = handle(async (req) => {
 export const PUT = handle(async (req) => {
   sameOrigin(req);
   const { user } = requireUser(req);
-  const b = await req.json().catch(() => ({}));
+  const b = await bodyOf(req);
   if (typeof b.auto === "boolean") setMemCfg(user.id, { autoIns: b.auto });
   return Response.json(instructionsInfo(user.id));
 });
 export const POST = handle(async (req) => {
   sameOrigin(req);
   const { user } = requireUser(req);
-  const b = await req.json().catch(() => ({}));
+  const b = await bodyOf(req);
   try { return Response.json({ ...restoreInstructions(user, String(b.restore ?? "")), instructions: getUser(user.id)?.instructions ?? "" }); }
   catch (e) { return Response.json({ error: (e as Error).message }, { status: 404 }); }
 });

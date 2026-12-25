@@ -57,7 +57,7 @@ const partial = await F.fontEmbedCss(`<style>@font-face{font-family:A;src:url(ht
 ok(/font-family:B/.test(partial) && !/font-family:A/.test(partial), "một font lỗi không làm mất các font khác", partial);
 
 console.log("3. API");
-const B = "http://localhost:3200";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 const up = process.env.SYNCHRO_SKIP_API ? null : await fetch(B + "/api/auth/login", { method: "POST", headers: { "content-type": "application/json", origin: B }, body: JSON.stringify({ email: "admin@synchro.test", password: "synchro-mock-123" }) }).catch(() => null);
 const cookie = process.env.SYNCHRO_SKIP_API ? null : process.env.SYNCHRO_ADMIN_COOKIE ?? (up?.headers.getSetCookie?.() ?? []).find((c) => c.startsWith("synchro_session="))?.split(";")[0];
 if (cookie) {

@@ -379,18 +379,20 @@ export async function runBrowserTool(u: string, name: string, input: R, ctx?: Br
   // Cả hai trình duyệt đều không dùng được thì nói một lần, đừng chỉ model sang trình duyệt cũng đang tắt.
   const viaUser = target === "user" || noSyn, stopped = viaUser && ctx?.user !== false ? off() : null;
   if (stopped) return stopped;
+  // Hai lý do như nhau với model: nó phải nói cả hai, để người chưa xác minh email không đi hỏi quản trị viên.
+  const why = "(quản trị viên chưa cho phép, hoặc tài khoản chưa xác minh email)";
   if (viaUser && ctx?.user === false) {
     const next = noSyn
-      ? "Trình duyệt của Synchro cũng chưa dùng được: báo người dùng không thao tác trình duyệt được và nhờ quản "
-        + "trị viên."
+      ? "Trình duyệt của Synchro cũng chưa dùng được: báo người dùng không thao tác trình duyệt được, hãy xác minh "
+        + "email nếu chưa, hoặc nhờ quản trị viên."
       : "Dùng trình duyệt của Synchro: browser=\"synchro\".";
     return { is_error: true, summary: "Chrome của bạn bị khóa",
-      content: `Quản trị viên chưa cho phép tài khoản này dùng Chrome của người dùng với Synchro. ${next}` };
+      content: `Tài khoản này chưa dùng được Chrome của người dùng với Synchro ${why}. ${next}` };
   }
   if (target === "synchro" && noSyn) {
     return { is_error: true, summary: "Trình duyệt của Synchro bị khóa",
-      content: "Trình duyệt của Synchro chưa dùng được với tài khoản này (quản trị viên chưa bật Synchro Code và Cloud "
-        + "sandbox). Dùng Chrome của người dùng: browser=\"user\"." };
+      content: `Trình duyệt của Synchro chưa dùng được với tài khoản này ${why}. `
+        + `Dùng Chrome của người dùng: browser="user".` };
   }
   // Trình duyệt của Synchro (trên máy chủ, giữ cookie) không mở trang đăng nhập của bên thứ ba: chặn trước khi mở (signinguard.ts).
   if (target === "synchro") {

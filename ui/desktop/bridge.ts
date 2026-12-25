@@ -98,6 +98,27 @@ export async function deskTurn(chat: string): Promise<{ device: string } | null>
   }
 }
 
+/**
+ * Trước mỗi lượt: quét lại thư mục đã kết nối với đoạn chat và gửi bản quét lên máy chủ (ui/desktop/folderlive.ts,
+ * tải chậm). Lỗi không chặn lượt: model vẫn tự xem thư mục bằng công cụ của máy.
+ */
+export async function deskSync(chat: string, incognito = false): Promise<void> {
+  if (!desk()?.scanFolders) return;
+  try {
+    await (await import("./folderlive")).syncBeforeTurn(chat, incognito);
+  } catch (e) {
+    console.warn("[desk] quét thư mục trước lượt:", e);
+  }
+}
+
+/** Lượt vừa xong: hàng thư mục đọc lại máy chủ (dòng "tệp mới" tắt khi model đã được báo). Chạy nền, không chờ. */
+export function deskAfterTurn(chat: string): void {
+  if (!desk()?.scanFolders) return;
+  import("./folderlive")
+    .then((m) => m.afterTurn(chat))
+    .catch((e: unknown) => console.warn("[desk] đồng bộ thư mục sau lượt:", e));
+}
+
 export function deskRebind(from: string, to: string): void {
   desk()?.rebindChat(from, to).catch((e: unknown) => console.warn("[desk] rebindChat:", e));
 }

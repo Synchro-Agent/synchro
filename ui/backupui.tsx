@@ -54,12 +54,12 @@ export function ContinuousBackup({ Toggle }: { Toggle: ToggleT }) {
   const openErrs = s.errors.filter((e) => !e.resolved), oldErrs = s.errors.filter((e) => e.resolved);
   const state = !s.enabled ? "Off" : !s.binary ? "Not installed" : s.running ? (openErrs.length && openErrs[0].at > Date.now() - 10 * 60_000 ? "Running with errors" : "Running") : "Stopped";
   return <>
-    <p className="d adm-privacy"><I.Retry size={14} />Streams every change to the database to your Cloudflare R2 bucket within seconds, so a lost server loses at most a few seconds of data. Nightly backups keep running as before. Setup steps are in docs/backup-r2.md.</p>
+    <p className="d adm-privacy"><I.Retry size={16} />Streams every change to the database to your Cloudflare R2 bucket within seconds, so a lost server loses at most a few seconds of data. Nightly backups keep running as before. Setup steps are in docs/backup-r2.md.</p>
     <div className="adm-card bk-card">
       <div className="adm-card-h"><b>Continuous backup to Cloudflare R2</b><span className={`s-badge ${state === "Running" ? "ok" : ""}`}>{state}</span></div>
       {!s.binary && <p className="d bk-warn" role="status">This server doesn&apos;t have litestream yet. Run workspace/setup.sh on the server (every deploy runs it) and it installs a pinned, checksum-verified copy.</p>}
       {s.testReplica && <p className="d bk-warn">Test mode: replicating to a local folder instead of R2.</p>}
-      {!own && <p className="api-own top"><I.Lock size={13} /><span>Only the Owner can change the R2 settings or turn continuous backup on or off. You can still check its status and test a restore.</span></p>}
+      {!own && <p className="api-own top"><I.Lock size={14} /><span>Only the Owner can change the R2 settings or turn continuous backup on or off. You can still check its status and test a restore.</span></p>}
       <div className="bk-grid">
         <label><span>Account ID</span><input className="field" spellCheck={false} autoComplete="off" disabled={!own} value={f.accountId} onChange={(e) => setF({ ...f, accountId: e.target.value.trim() })} data-notr /></label>
         <label><span>Bucket</span><input className="field" spellCheck={false} autoComplete="off" placeholder="synchro-backup" disabled={!own} value={f.bucket} onChange={(e) => setF({ ...f, bucket: e.target.value.trim() })} data-notr /></label>
@@ -87,7 +87,7 @@ export function ContinuousBackup({ Toggle }: { Toggle: ToggleT }) {
       </>}
       {s.hint && <p className="d bk-warn" role="status">{s.hint}</p>}
       {openErrs.length > 0 && <div className="bk-errs">{openErrs.slice(0, 5).map((e, i) => <div key={i} className="adm-log"><span className="tm" data-notr>{fmtDate(e.at)}</span><span style={{ minWidth: 0, overflowWrap: "anywhere" }} data-notr><span className="adm-chip">{e.level}</span> {e.msg}</span></div>)}</div>}
-      {oldErrs.length > 0 && <details className="bk-errs bk-old"><summary className="d"><span>Earlier errors (fixed by a later successful sync)</span> · <span data-notr>{oldErrs.length}</span></summary>{oldErrs.slice(0, 5).map((e, i) => <div key={i} className="adm-log"><span className="tm" data-notr>{fmtDate(e.at)}</span><span style={{ minWidth: 0, overflowWrap: "anywhere", opacity: 0.7 }}><span className="adm-chip">Fixed</span> <span data-notr>{e.msg}</span></span></div>)}</details>}
+      {oldErrs.length > 0 && <details className="bk-errs bk-old"><summary className="d"><I.ChevronR size={12} /><span>Earlier errors (fixed by a later successful sync)</span> · <span data-notr>{oldErrs.length}</span></summary>{oldErrs.slice(0, 5).map((e, i) => <div key={i} className="adm-log"><span className="tm" data-notr>{fmtDate(e.at)}</span><span style={{ minWidth: 0, overflowWrap: "anywhere", opacity: 0.7 }}><span className="adm-chip">Fixed</span> <span data-notr>{e.msg}</span></span></div>)}</details>}
       <div className="adm-perm-row">
         <div><div className="t">Test restore</div><div className="d">Restores the newest copy from R2 into a temporary file, checks it with PRAGMA integrity_check, counts rows in the main tables, then deletes it. The live database isn&apos;t touched.</div></div>
         <button className="btn" disabled={!ready || !s.binary

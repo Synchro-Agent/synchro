@@ -1,4 +1,4 @@
-import { handle, limit, requireUser, sameOrigin } from "../../../../server/authstore";
+import { bodyOf, handle, limit, requireUser, sameOrigin } from "../../../../server/authstore";
 import { splitArtifacts } from "../../../../shared/artifacts";
 import { OneShotErr, quickCall } from "../../../../server/ai/anymodel";
 
@@ -19,7 +19,7 @@ export const POST = handle(async (req: Request) => {
   sameOrigin(req);
   const { user } = requireUser(req);
   limit("brief:" + user.id, 60, 10 * 60_000);
-  const b = await req.json().catch(() => ({}));
+  const b = await bodyOf(req);
   const question = typeof b.question === "string" ? b.question.trim().slice(0, 2000) : "";
   const answer = typeof b.answer === "string" ? b.answer : "";
   if (!answer.trim()) return Response.json({ error: "Chưa có câu trả lời để tóm tắt." }, { status: 400 });

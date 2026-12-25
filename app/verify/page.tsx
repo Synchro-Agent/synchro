@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Lockup } from "../../ui/brand";
 import { tr } from "../../ui/i18n";
 import { LangSwitch } from "../../ui/langswitch";
-import { AlertCircle, Check, Mail } from "lucide-react";
+import * as I from "../../ui/icons";
 import { Spinner } from "../../ui/spinner";
 
 // Chỉ 400 mới nghĩa là đường dẫn hỏng. Mất mạng, 5xx, quá giới hạn thì đường dẫn vẫn tốt: không được báo hết hạn, không được bỏ mã khỏi địa chỉ.
@@ -59,7 +59,7 @@ export default function VerifyEmail() {
           && <div className="rp-wait" role="status" aria-label={tr("Đang tải")}><Spinner className="art-spin sm" />
           </div>}
         {stage === "ask" && <>
-          <div className="rp-ico"><Mail size={20} /></div>
+          <div className="rp-ico"><I.Mail size={20} /></div>
           <h1>Xác minh email của bạn</h1>
           <p className="rp-lead">Có người vừa tạo tài khoản Synchro bằng địa chỉ email này. Nếu là bạn, hãy xác minh để dùng đủ tính năng.</p>
           {err && <p className="auth-field-err rp-err" role="alert">{tr(err)}</p>}
@@ -73,7 +73,7 @@ export default function VerifyEmail() {
             </>}
         </>}
         {stage === "change" && <>
-          <div className="rp-ico"><Mail size={20} /></div>
+          <div className="rp-ico"><I.Mail size={20} /></div>
           <h1>Xác nhận email mới</h1>
           <p className="rp-lead">Tài khoản của bạn sẽ dùng <b data-notr>{newEmail}</b> để đăng nhập và nhận thư. Mọi thiết bị sẽ được đăng xuất.</p>
           {err && <p className="auth-field-err rp-err" role="alert">{tr(err)}</p>}
@@ -81,25 +81,25 @@ export default function VerifyEmail() {
             ? <Spinner className="api-spin" /> : "Đổi sang email này"}</button>
         </>}
         {stage === "changed" && <>
-          <div className="rp-ico ok"><Check size={20} /></div>
+          <div className="rp-ico ok"><I.Check size={20} /></div>
           <h1>Đã đổi email</h1>
           <p className="rp-lead">Hãy đăng nhập lại bằng email mới.</p>
           <Link className="btn dark rp-go" href="/">Đăng nhập</Link>
         </>}
         {stage === "retry" && <>
-          <div className="rp-ico"><AlertCircle size={20} /></div>
+          <div className="rp-ico"><I.Alert size={20} /></div>
           <h1>Chưa kiểm tra được đường dẫn</h1>
           <p className="rp-lead">Đường dẫn của bạn vẫn còn nguyên. {tr(err)}</p>
           <button className="btn dark rp-go" onClick={() => check(token)}>Thử lại</button>
         </>}
         {stage === "already" && <>
-          <div className="rp-ico ok"><Check size={20} /></div>
+          <div className="rp-ico ok"><I.Check size={20} /></div>
           <h1>Email này đã được xác minh</h1>
           <p className="rp-lead">Bạn không cần làm gì thêm. Tài khoản của bạn đã dùng được đủ tính năng.</p>
           <Link className="btn dark rp-go" href="/">Mở Synchro</Link>
         </>}
         {stage === "bad" && <>
-          <div className="rp-ico"><AlertCircle size={20} /></div>
+          <div className="rp-ico"><I.Alert size={20} /></div>
           <h1>Đường dẫn đã hết hiệu lực</h1>
           {/* Chưa xác minh thì chưa đăng nhập được: chỉ sang đặt lại mật khẩu (cũng xác minh email). */}
           {change ? <>
@@ -113,13 +113,13 @@ export default function VerifyEmail() {
           </>}
         </>}
         {stage === "done" && <>
-          <div className="rp-ico ok"><Check size={20} /></div>
+          <div className="rp-ico ok"><I.Check size={20} /></div>
           <h1>Đã xác minh email</h1>
           <p className="rp-lead">Tài khoản của bạn đã dùng được đủ tính năng.</p>
           <Link className="btn dark rp-go" href="/">Mở Synchro</Link>
         </>}
         {stage === "denied" && <>
-          <div className="rp-ico ok"><Check size={20} /></div>
+          <div className="rp-ico ok"><I.Check size={20} /></div>
           <h1>Đã xóa tài khoản đó</h1>
           <p className="rp-lead">Tài khoản lập bằng email của bạn đã bị xóa. Bạn không cần làm gì thêm.</p>
           <Link className="btn dark rp-go" href="/">Về trang chủ</Link>

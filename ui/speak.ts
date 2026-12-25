@@ -5,6 +5,7 @@
 // rest() trả về phần chưa đọc để nơi gọi đọc nốt bằng giọng của trình duyệt, không dừng giữa câu như đã xong.
 import type { LevelRef } from "./voicefx";
 import { splitSpeech } from "./voiceflow";
+import { postTurn } from "./turnretry";
 
 export type Speaking = { stop: () => void; done: Promise<boolean>; rest: () => string };
 let off = false, offWhy = "", note = "";
@@ -20,7 +21,11 @@ export const elSpeed = (rate: number) => Math.min(1.2, Math.max(0.7, 1 + (rate -
 type Opts = { voice?: string; speed?: number; level?: LevelRef; onStart?: () => void };
 
 async function openPart(text: string, o: Opts, signal: AbortSignal): Promise<Response | null> {
-  const r = await fetch("/api/speech/speak", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, voice: o.voice || undefined, speed: o.speed }), signal }).catch(() => null);
+  // 503 bên dưới tắt giọng AI cả phiên: máy chủ đang đổi bản thì phải gửi lại (postTurn), không tính là bị từ chối.
+  const r = await postTurn("/api/speech/speak", {
+    method: "POST", headers: { "content-type": "application/json" }, signal,
+    body: JSON.stringify({ text, voice: o.voice || undefined, speed: o.speed }),
+  }).catch(() => null);
   if (r?.ok && r.body) return r;
   const j = (await r?.json().catch(() => ({}))) as { error?: string; code?: string } | undefined;
   // Giọng đã lưu không còn dùng được: đọc bằng giọng mặc định thay vì tắt giọng AI cả phiên.
@@ -49,7 +54,7 @@ export async function speakAI(text: string, o: Opts = {}): Promise<Speaking | nu
   // Phát một phần; loaded: đã tải xong âm thanh của phần này, lúc đó mới xin phần sau (không tốn credit cho phần chưa chắc đọc tới).
   const play = async (r: Response) => {
     const ct = (r.headers.get("content-type") ?? "").split(";")[0];
-    let loadedFn: () => void = () => {};
+    let loadedFn: () => void = () => {}, broken = false;
     const loaded = new Promise<void>((res) => { loadedFn = res; });
     release();
     // Phát dần qua MediaSource khi trình duyệt hỗ trợ MP3; không thì tải hết rồi phát (vẫn nhanh với câu ngắn).
@@ -70,8 +75,12 @@ export async function speakAI(text: string, o: Opts = {}): Promise<Speaking | nu
           }
           await wait();
           if (ms.readyState === "open") ms.endOfStream();
-        } catch { if (ms.readyState === "open") try { ms.endOfStream(); } catch {} }
-        loadedFn();
+        } catch {
+          // Đứt giữa chừng (mất mạng, máy chủ dừng việc để đổi bản): phát nốt đoạn đã có rồi báo chưa đọc hết.
+          broken = true;
+          if (ms.readyState === "open") try { ms.endOfStream(); } catch {}
+        }
+        if (!broken) loadedFn();
       }, { once: true });
     } else {
       url = URL.createObjectURL(await r.blob());
@@ -79,7 +88,7 @@ export async function speakAI(text: string, o: Opts = {}): Promise<Speaking | nu
       loadedFn();
     }
     const done = new Promise<boolean>((res) => {
-      audio.onended = () => res(true);
+      audio.onended = () => res(!broken);
       audio.onerror = () => res(false);
     });
     audio.onplaying = () => { if (!started) { started = true; o.onStart?.(); } };

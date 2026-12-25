@@ -1,5 +1,6 @@
 // Kiểm thử app thật với trang Synchro thật (máy chủ giả lập npm run dev:mock): ô soạn tin trong Synchro Desktop có
-// menu + của máy, chip thư mục, lệnh gạch chéo, Plugin trên máy (chỉ khi đã cài), lượt chat gửi kèm thiết bị;
+// menu + của máy, hàng thư mục dưới ô soạn tin, lệnh gạch chéo, Plugin trên máy (chỉ khi đã cài), lượt chat gửi kèm
+// thiết bị;
 // Cài đặt → This Mac (chỉ có trong app), Connectors → Nâng cao → Trên máy này (thu gọn sẵn, mở thẳng từ menu Plugin
 // trên máy), dòng "Mở Cài đặt" khi macOS từ chối quyền (lượt thật
 // tới máy Mac giả lập tools/mock-desktop.mjs). Phía cầu nối / mcpcu là bản giả nhỏ trong bài thử (thay handler kênh
@@ -112,6 +113,11 @@ function installFixtures() {
       return chip;
     });
     repl("desk:folders", ({ chat }) => g.folders.get(chat) ?? []);
+    // Bản quét của thư mục giả: hai tệp, để hàng thư mục có số tệp như máy thật.
+    repl("desk:folders.scan", ({ chat }) => (g.folders.get(chat) ?? []).map((c) => ({ ...c, at: Date.now(),
+      truncated: false, skipped: 0, entries: [{ p: "tóm tắt.md", s: 1200, m: 1 }, { p: "bảng.csv", s: 640, m: 1 }] })));
+    repl("desk:folders.reveal", () => undefined);
+    repl("desk:folders.secrets", () => false);
     repl("desk:removeFolder", ({ chat, id }) => {
       g.folders.set(chat, (g.folders.get(chat) ?? []).filter((f) => f.id !== id));
       toWeb(chat);
@@ -300,17 +306,23 @@ test("chưa cài máy chủ MCP cục bộ nào: menu + và lệnh gạch chéo 
   }
 });
 
-test("Thêm thư mục: chip trong ô soạn tin, rê thấy đường dẫn, × gỡ được", { skip }, async () => {
+// Ngắt kết nối thư mục qua menu của chip (hàng thư mục dưới ô soạn tin).
+async function disconnect(chip) {
+  await chip.first().click();
+  await web.locator(".fbar .fb-menu .menu-item.del").click();
+}
+
+test("Thêm thư mục: chip dưới ô soạn tin, rê thấy đường dẫn, ngắt kết nối được", { skip }, async () => {
   await plus().click();
   await web.locator(".plus-menu .menu-item", { hasText: "Thêm thư mục" }).click();
-  const chip = web.locator(".desk-folder");
+  const chip = web.locator(".fbar .fchip");
   await chip.first().waitFor();
   assert.match(await chip.first().innerText(), /Báo cáo quý 3/);
   assert.equal(await chip.first().getAttribute("title"), "/Users/demo/Documents/Báo cáo quý 3");
   const [add] = await calls("desk:addFolder");
   assert.match(add.chat, /^new:/, "đoạn chat chưa có id: quyền theo khóa nháp");
   await shot("web-03-folder-chip-vi-light");
-  await chip.first().locator("button").click();
+  await disconnect(chip);
   await waitFor(async () => (await chip.count()) === 0, "gỡ chip");
 });
 
@@ -336,7 +348,7 @@ test("gõ / mở danh sách lệnh của máy; /ter + Enter mở khung Terminal"
 test("gửi tin đầu: thư mục theo sang đoạn chat mới, lượt chat kèm thiết bị", { skip }, async () => {
   await plus().click();
   await web.locator(".plus-menu .menu-item", { hasText: "Thêm thư mục" }).click();
-  await web.locator(".desk-folder").first().waitFor();
+  await web.locator(".fbar .fchip").first().waitFor();
   const ta = web.locator(".composer textarea").first();
   await ta.fill("Liệt kê các tệp trong thư mục vừa thêm");
   await ta.press("Enter");
@@ -345,7 +357,7 @@ test("gửi tin đầu: thư mục theo sang đoạn chat mới, lượt chat k�
   assert.match(rb.from, /^new:/);
   assert.match(rb.to, /^\d+$/);
   await waitFor(() => posts.some((p) => p.includes('"desktop":{"device":"dev-1"}')), "thân yêu cầu có desktop");
-  await web.locator(".desk-folder").first().waitFor();
+  await web.locator(".fbar .fchip").first().waitFor();
   await shot("web-05-chat-folder-vi-light");
 });
 
@@ -493,12 +505,12 @@ test("composer: menu + và chip thư mục ở bốn biến thể", { skip }, as
     await sleep(300);
     await shot(`composer-plus-${lang}-${theme}`);
     await menu.locator(".menu-item", { hasText: T(lang, "Thêm thư mục", "Add folder") }).click();
-    const chip = web.locator(".desk-folder");
+    const chip = web.locator(".fbar .fchip");
     await chip.first().waitFor();
     await chip.first().hover();
     await sleep(300);
     await shot(`folder-chip-${lang}-${theme}`);
-    await chip.first().locator("button").click();
+    await disconnect(chip);
     await waitFor(async () => (await chip.count()) === 0, "gỡ chip");
   }
 });
@@ -573,8 +585,8 @@ test("hàng trên cùng với đèn giao thông thật: mọi nút cùng tâm, k
       await web.waitForSelector(".deskrow .dr-btn");
       await web.waitForSelector(".workbar .wb-btn");
       for (const open of [true, false]) {
-        const closed = await web.evaluate(() => !!document.querySelector(".shell-side.closed"));
-        if (closed === open) await web.click(".rail-mark");
+        const closed = await web.evaluate(() => !!document.querySelector(".app>aside.sidebar.closed"));
+        if (closed === open) await web.click(open ? ".side-toggle" : ".side-mark");
         // Chuột rời logo: rê vào thì logo thành icon bảng đoạn chat (đúng thiết kế), ảnh phải thấy logo.
         await web.mouse.move(640, 700);
         await sleep(500);

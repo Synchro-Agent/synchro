@@ -16,6 +16,29 @@ const cspTrial = (extra = "") => `${SCRIPT_SRC}${extra}; object-src 'none'; base
 const SCRIPT_SRC_ENFORCED = "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com";
 const cspEnforced = (extra = "") => `${SCRIPT_SRC_ENFORCED}${extra}; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; report-uri /api/csp-report`;
 const CSP_ENFORCE = process.env.SYNCHRO_CSP_ENFORCE === "1";
+// Các tính năng của chính Synchro trong /code vẫn cần vài nguồn ngoài, mở đúng đường dẫn chứ không mở cả máy chủ:
+// Monaco (trình soạn mã, @monaco-editor/loader tải từ jsDelivr), Pyodide (chạy Python trong trình duyệt, ui/heavy.ts)
+// và WebContainer (chạy Node, khung của stackblitz.com, máy xem trước *.webcontainer-api.io). Workspace: terminal và
+// màn hình trình duyệt nối WebSocket tới WS_PUBLIC_URL khi nó khác nguồn gốc trang (máy thử cục bộ; máy chủ thật đi
+// qua /ws-agent cùng nguồn gốc nên 'self' đã đủ). 'wasm-unsafe-eval': Pyodide và web-tree-sitter dịch WebAssembly.
+const MONACO_SRC = "https://cdn.jsdelivr.net/npm/monaco-editor@0.55.1/";
+const PYODIDE_SRC = "https://cdn.jsdelivr.net/pyodide/v0.26.4/";
+const wsOrigin = (() => {
+  try { return process.env.WS_PUBLIC_URL ? new URL(process.env.WS_PUBLIC_URL).origin : ""; }
+  catch (e) {
+    console.warn("WS_PUBLIC_URL không phải địa chỉ hợp lệ, CSP của /code không thêm nguồn workspace:", e);
+    return "";
+  }
+})();
+const CODE_CSP = [
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: ${MONACO_SRC} ${PYODIDE_SRC}` +
+    (process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"),
+  "default-src 'self'", `style-src 'self' 'unsafe-inline' ${MONACO_SRC}`, "img-src 'self' data: blob:",
+  `font-src 'self' data: ${MONACO_SRC}`,
+  `connect-src 'self' ${MONACO_SRC} ${PYODIDE_SRC}${wsOrigin ? " " + wsOrigin : ""}`,
+  "worker-src 'self' blob:", "frame-src 'self' blob: https://stackblitz.com https://*.webcontainer-api.io",
+  "object-src 'none'", "base-uri 'self'", "frame-ancestors 'self'", "report-uri /api/csp-report",
+].join("; ");
 // Trả về cặp header CSP cho một trang: mặc định frame-ancestors chặn thật + script-src report-only (như hôm nay);
 // khi SYNCHRO_CSP_ENFORCE=1 thì phục vụ chính sách chặn thật (gồm cả frame-ancestors) qua header Content-Security-Policy.
 const cspHeaders = (extra = "") => CSP_ENFORCE
@@ -36,6 +59,15 @@ const nextConfig: NextConfig = {
   // Dữ liệu lúc chạy (skill đã cài, tệp người dùng, Python cục bộ…) không phải mã nguồn: không cho bước dò tệp của bản build quét vào.
   // Từ khi cài sẵn cả danh mục skill của Claude, data/skills có hàng trăm nghìn tệp (1GB+) và bản build hết bộ nhớ khi dò qua chúng.
   outputFileTracingExcludes: { "*": ["data/**", "data-mock/**", "workspace/**", ".mkvenv/**", "tests/**", ".next-mock/**", ".next-mockfast/**", ".cache/**", ".next-blue/**", ".next-green/**", ".next-ci/**", ".git/**"] },
+  // Bước dò tệp của webpack không nhận danh sách loại trừ ở trên. Gặp đường dẫn dựng từ thư mục gốc và một giá trị chỉ biết
+  // lúc chạy (thư mục dữ liệu, tên CLI) nó đoán bằng cách quét cả cây, gồm node_modules, và hết bộ nhớ. Bỏ các lượt đoán
+  // đó; tệp được import vẫn được dò. Synchro chạy từ chính thư mục mã nguồn nên không dùng danh sách tệp này.
+  webpack(config) {
+    for (const plugin of config.plugins ?? []) {
+      if (plugin?.constructor?.name === "TraceEntryPointsPlugin") plugin.traceIgnores = ["\\*\\*/**"];
+    }
+    return config;
+  },
   // WebContainers cần trang cô lập (SharedArrayBuffer). credentialless vẫn cho phép tải CDN (Monaco, Pyodide).
   async headers() {
     return [{
@@ -59,6 +91,10 @@ const nextConfig: NextConfig = {
       // /reset mở được cả khi đang đăng nhập (quên mật khẩu từ trang khác).
       source: "/reset",
       headers: cspOverride(" https://challenges.cloudflare.com"),
+    }, {
+      // Không gian Code (/code) nạp mã của Prism từ /code-space/: chặn thật mọi nguồn ngoài Synchro (script, kết nối,
+      // phông, ảnh), để lớp áo không tải hay gửi gì ra ngoài. Next dev cần eval cho tải lại nóng.
+      source: "/code", headers: [{ key: "Content-Security-Policy", value: CODE_CSP }],
     }, { source: "/:path*", headers: [
       { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
       { key: "Cross-Origin-Embedder-Policy", value: "credentialless" },

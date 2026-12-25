@@ -124,7 +124,8 @@ const NAMES: Record<string, string> = {
   onedrive: "OneDrive", outlook: "Outlook", sharepoint: "SharePoint", whatsapp: "WhatsApp", paypal: "PayPal", quickbooks: "QuickBooks", zoho: "Zoho", posthog: "PostHog",
   microsoftteams: "Microsoft Teams", one_drive: "OneDrive", share_point: "SharePoint",
 };
-export const appName = (slug: string) => NAMES[slug] ?? slug.split(/[_-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+export const appName = (slug: string) => NAMES[slug] ?? NAMES[slug.replace(/[_-]+/g, "")]
+  ?? slug.split(/[_-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
 
 // ---- nhãn bằng lời thường ----
 // [từ trong tên thao tác, tiếng Việt, tiếng Anh]. Cùng một chữ tiếng Việt thì cùng một bản tiếng Anh.
@@ -186,17 +187,31 @@ const META: Record<string, [string, string]> = {
   COMPOSIO_MULTI_EXECUTE_TOOL: ["Chạy thao tác", "Run actions"], COMPOSIO_PROXY_EXECUTE: ["Gọi API", "Call API"],
 };
 export const metaWords = (tool: string): string | undefined => META[tool]?.[0];
+// Công cụ chung của Zapier, theo phần đầu của tên (máy chủ có thể thêm công cụ cùng họ).
+const ZAP_META: [RegExp, string, string][] = [
+  [/^execute_zapier_(read|write)_action$/, "Chạy thao tác", "Run actions"],
+  [/^(list|discover)_/, "Tìm thao tác", "Find actions"], [/^inspect_/, "Xem cách dùng thao tác", "View action details"],
+  [/^get_/, "Xem thông tin", "View info"], [/^enable_/, "Bật thao tác", "Turn on an action"],
+  [/^disable_/, "Tắt thao tác", "Turn off an action"], [/^(manage|auto_provision)_/, "Chỉnh thao tác", "Change actions"],
+  [/^write_code_action$/, "Viết đoạn code", "Write code"],
+];
+export const zapWords = (tool: string): string | undefined => ZAP_META.find(([re]) => re.test(tool))?.[1];
 
 /** Thẻ duyệt / dòng công cụ của một lời gọi Composio: ứng dụng, thao tác bằng lời thường, tham số chính.
  *  strict: luôn hỏi mỗi lần (bash, workbench, gọi API không phải GET), thẻ không có "Luôn cho phép" / "Cho phép trong cuộc trò chuyện này".
  *  apps: ứng dụng có thao tác ghi trong lời gọi (quyền ghi theo từng ứng dụng).
  *  writes: khi lời gọi có nhiều thao tác ghi, liệt kê từng thao tác (ứng dụng · thao tác · tham số chính · tài khoản). */
 export type CxWrite = { name: string; act: string; main?: string; account?: string };
-export type CxCard = { app: string; name: string; act: string; main?: string; account?: string; params?: [string, string][]; more?: number; strict?: boolean; apps?: string[]; writes?: CxWrite[] };
+/** via: cổng kết nối khác Composio mà lời gọi đi qua ("Zapier"), hiện trước tên ứng dụng. */
+export type CxCard = {
+  app: string; name: string; via?: string; act: string; main?: string; account?: string; params?: [string, string][];
+  more?: number; strict?: boolean; apps?: string[]; writes?: CxWrite[]
+};
 
 // ---- bản tiếng Anh cho từ điển giao diện ----
 /** Chữ tiếng Việt → tiếng Anh của mọi động từ và công cụ meta (gộp vào VI2EN). Động từ + danh từ dịch bằng CX_RULE_EN. */
-export const CX_VI2EN: Record<string, string> = Object.fromEntries([...VERBS.map(([, vi, en]) => [vi, en] as const), ...Object.values(META)]);
+export const CX_VI2EN: Record<string, string> = Object.fromEntries([...VERBS.map(([, vi, en]) => [vi, en] as const), ...Object.values(META),
+  ...ZAP_META.map(([, vi, en]) => [vi, en] as const)]);
 const VERB_EN = new Map(VERBS.map(([, vi, en]) => [vi, en] as const));
 const NOUN_EN = new Map(NOUNS.map(([, vi, en]) => [vi, en] as const));
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

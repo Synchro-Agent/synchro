@@ -38,7 +38,9 @@ export function screenOf(raw: string): string[] {
     if (cmd === "K" && k === 0) line().length = Math.min(line().length, x);
     if (cmd === "K" && k > 0) fill(line(), 0, k === 2 ? line().length : x + 1);
     if (cmd === "J") {
-      if (k >= 2) clear();
+      if (k === 2) clear();
+      // 3 chỉ xóa phần đã cuộn khỏi màn hình (CLI làm vậy khi đổi cỡ cửa sổ), chữ đang hiện giữ nguyên.
+      else if (k === 3) return;
       else if (k === 1) { for (let i = 0; i < y; i++) rows[i] = []; fill(line(), 0, x + 1); }
       else { line().length = Math.min(line().length, x); rows.length = y + 1; }
     }

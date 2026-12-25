@@ -11,6 +11,7 @@ import { CommentsPanel, Presence, useLive } from "./collabui";
 import { Menu } from "./ui";
 import { PUBLISHABLE } from "../shared/artifacts";
 import { Spinner } from "./spinner";
+import { useCascade } from "./cascade";
 
 export type AppInfo = { id: string; title: string; type: "html" | "react" | "svg"; visibility: "private" | "org"; conv: string; ident: string; created_at: number; updated_at: number; opens: number; mine: boolean; ownerName: string };
 const api = async <T,>(method: string, url: string, body?: unknown): Promise<T> => {
@@ -56,20 +57,20 @@ export function PublishButton({ conv, art, say }: { conv: string; art: ArtVersio
   };
   return (
     <div className="pub-w" ref={ref}>
-      <button className={`icon-btn ${cur ? "pub-on" : ""}`} onClick={() => setOpen(!open)} aria-label="Xuất bản thành ứng dụng" data-tip="Xuất bản thành ứng dụng" aria-expanded={open}><I.Rocket size={15} /></button>
+      <button className={`icon-btn ${cur ? "pub-on" : ""}`} onClick={() => setOpen(!open)} aria-label="Xuất bản thành ứng dụng" data-tip="Xuất bản thành ứng dụng" aria-expanded={open}><I.Rocket size={16} /></button>
       <Menu open={open} className="pub-menu">
         <div className="pub-h"><b>{cur ? tr("Ứng dụng đã xuất bản") : tr("Xuất bản thành ứng dụng")}</b><span>{tr("Một địa chỉ riêng để dùng thật: dữ liệu được lưu lại, cả nhóm cùng dùng được.")}</span></div>
         {cur === undefined ? <div className="pub-load"><Spinner className="art-spin sm" /></div> : (
           <>
             <label className="pub-l">{tr("Tên ứng dụng")}<input className="field" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} /></label>
             <div className="pub-vis" role="radiogroup">
-              <button role="radio" aria-checked={vis === "org"} className={vis === "org" ? "on" : ""} onClick={() => setVis("org")}><I.Users size={15} /><span><b>{tr("Ai có đường dẫn")}</b><em>{tr("Mọi người có tài khoản Synchro và có đường dẫn đều mở được")}</em></span></button>
-              <button role="radio" aria-checked={vis === "private"} className={vis === "private" ? "on" : ""} onClick={() => setVis("private")}><I.Lock size={15} /><span><b>{tr("Chỉ mình tôi")}</b><em>{tr("Chỉ bạn mở được")}</em></span></button>
+              <button role="radio" aria-checked={vis === "org"} className={vis === "org" ? "on" : ""} onClick={() => setVis("org")}><I.Users size={16} /><span><b>{tr("Ai có đường dẫn")}</b><em>{tr("Mọi người có tài khoản Synchro và có đường dẫn đều mở được")}</em></span></button>
+              <button role="radio" aria-checked={vis === "private"} className={vis === "private" ? "on" : ""} onClick={() => setVis("private")}><I.Lock size={16} /><span><b>{tr("Chỉ mình tôi")}</b><em>{tr("Chỉ bạn mở được")}</em></span></button>
             </div>
             {cur && (
               <div className="pub-link">
                 <a href={`/apps/${cur.id}`} target="_blank" rel="noreferrer" data-notr>{appUrl(cur.id).replace(/^https?:\/\//, "")}</a>
-                <button className="icon-btn" aria-label="Chép đường dẫn" data-tip="Chép đường dẫn" onClick={() => { navigator.clipboard?.writeText(appUrl(cur.id)); say(tr("Đã chép đường dẫn")); }}><I.Copy size={14} /></button>
+                <button className="icon-btn" aria-label="Chép đường dẫn" data-tip="Chép đường dẫn" onClick={() => { navigator.clipboard?.writeText(appUrl(cur.id)); say(tr("Đã chép đường dẫn")); }}><I.Copy size={16} /></button>
               </div>
             )}
             <div className="pub-acts">
@@ -91,6 +92,7 @@ export function AppsGallery({ q, say }: { q: string; say: (m: string) => void })
   const [err, setErr] = useState("");
   const load = () => api<{ apps: AppInfo[] }>("GET", "/api/apps").then((r) => setList(r.apps), (e) => setErr(e.message));
   useEffect(() => { load(); }, []);
+  const casc = useCascade(!!list?.length);
   if (err) return <div className="empty"><span>{err}</span></div>;
   if (!list) return <div className="art-grid">{[0, 1, 2].map((i) => <div key={i} className="art-tile sk" />)}</div>;
   const shown = list.filter((a) => (a.title + " " + a.ownerName).toLowerCase().includes(q.toLowerCase()));
@@ -99,7 +101,7 @@ export function AppsGallery({ q, say }: { q: string; say: (m: string) => void })
     try { await api("DELETE", `/api/apps/${a.id}`); setList((l) => l?.filter((x) => x.id !== a.id) ?? null); say(tr("Đã gỡ ứng dụng")); } catch (e) { say((e as Error).message); }
   };
   return (
-    <div className="apps-list">
+    <div className={`apps-list${casc}`}>
       {shown.map((a) => (
         <div key={a.id} className="apps-row">
           <span className="pl-mark" style={{ width: 40, height: 40 }}><I.Rocket size={18} /></span>
@@ -111,8 +113,8 @@ export function AppsGallery({ q, say }: { q: string; say: (m: string) => void })
               new Date(a.updated_at).toLocaleDateString(locale())].filter(Boolean).join("\u00a0· ")}</span>
           </div>
           <a className="btn" href={`/apps/${a.id}`} target="_blank" rel="noreferrer">{tr("Mở")}</a>
-          <button className="icon-btn" aria-label="Chép đường dẫn" data-tip="Chép đường dẫn" onClick={() => { navigator.clipboard?.writeText(appUrl(a.id)); say(tr("Đã chép đường dẫn")); }}><I.Copy size={15} /></button>
-          {a.mine && <button className="icon-btn" aria-label="Gỡ ứng dụng" data-tip="Gỡ ứng dụng" onClick={() => remove(a)}><I.Trash size={15} /></button>}
+          <button className="icon-btn" aria-label="Chép đường dẫn" data-tip="Chép đường dẫn" onClick={() => { navigator.clipboard?.writeText(appUrl(a.id)); say(tr("Đã chép đường dẫn")); }}><I.Copy size={16} /></button>
+          {a.mine && <button className="icon-btn" aria-label="Gỡ ứng dụng" data-tip="Gỡ ứng dụng" onClick={() => remove(a)}><I.Trash size={16} /></button>}
         </div>
       ))}
       {!shown.length && <div className="empty"><span>{tr("Không có ứng dụng nào khớp.")}</span></div>}
@@ -147,7 +149,7 @@ export function AppRunner({ id }: { id: string }) {
   }, [id]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 2600); return () => clearTimeout(t); }, [toast]);
   // eslint-disable-next-line @next/next/no-html-link-for-pages -- rời trang ứng dụng độc lập về app chính: tải toàn trang có chủ đích
-  if (err) return <div className="app-run"><div className="app-miss"><I.Rocket size={26} /><b>{tr("Không mở được ứng dụng")}</b><span>{err}</span><a className="btn" href="/">{tr("Về Synchro")}</a></div></div>;
+  if (err) return <div className="app-run"><div className="app-miss"><I.Rocket size={24} /><b>{tr("Không mở được ứng dụng")}</b><span>{err}</span><a className="btn" href="/">{tr("Về Synchro")}</a></div></div>;
   if (!app) return <div className="app-run"><div className="app-miss"><Spinner className="art-spin" /></div></div>;
   const n = (live.comments ?? []).filter((c) => !c.resolved).length;
   return (
@@ -160,7 +162,7 @@ export function AppRunner({ id }: { id: string }) {
         <span className="app-meta">{app.visibility === "org" ? tr("Ai có đường dẫn") : tr("Chỉ mình tôi")}{app.mine ? "" : ` · ${tr("của")} ${app.ownerName}`}</span>
         <span style={{ flex: 1 }} />
         <Presence people={live.people} me={me} />
-        <button className={`btn app-cmt ${panel ? "on" : ""}`} onClick={() => setPanel(!panel)} aria-pressed={panel}><I.Chat2 size={15} />{tr("Bình luận")}{n > 0 && <span className="cl-n">{n}</span>}</button>
+        <button className={`btn app-cmt ${panel ? "on" : ""}`} onClick={() => setPanel(!panel)} aria-pressed={panel}><I.Chat2 size={16} />{tr("Bình luận")}{n > 0 && <span className="cl-n">{n}</span>}</button>
       </header>
       <div className="app-body">
         <ArtifactFrame type={app.type} content={app.content} ai={ai} title={app.title} className="app-frame" store={{ app: app.id, client }} ctl={(send) => { frame.current = send; }} />

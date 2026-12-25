@@ -14,7 +14,7 @@
 // Giao diện sáng chạy bằng tiếng Việt, tối bằng tiếng Anh (nhãn tiếng Anh thường dài hơn: hai ngôn ngữ đều được đo mà không gấp đôi thời gian).
 // Lỗi được phép bỏ qua chỉ khi nằm trong ALLOW kèm lý do viết rõ. Ảnh chụp từng trạng thái ở <tmp>/synchro-ui/polish/.
 import { settle, waitFor } from "../lib/wait.mjs";
-import { spawn } from "node:child_process";
+import { ownChrome } from "../lib/cdp.mjs";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
@@ -23,8 +23,6 @@ const B = process.env.BASE ?? "http://localhost:3200";
 const M = process.env.MOCK_PROVIDER ?? "http://127.0.0.1:4010";
 const OUT = process.env.POLISH_OUT ?? os.tmpdir() + "/synchro-ui/polish/";
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
-const PROF = os.tmpdir() + "/synchro-ui/chrome-prof-polish";
-const PORT = 9396;
 const argv = process.argv.slice(2);
 const THEMES = argv[0] && /^(light|dark)$/.test(argv[0]) ? [argv[0]] : ["light", "dark"];
 const SIZES = argv[1] && /^(desktop|tablet|mobile)$/.test(argv[1]) ? [argv[1]] : ["desktop", "tablet", "mobile"];
@@ -38,6 +36,9 @@ const ALLOW = [
     why: "khối Tạo mới ở Artifacts tự chuyển Tài liệu → Trang trình bày → Thiết kế (có thanh tiến độ dưới thẻ đang chọn, dừng khi rê chuột); nút cuối khối đổi nhãn theo thẻ (Tạo tài liệu / Tạo trang trình bày) nên nút canh phải dịch ngang; dòng số skill bên trái (Tài liệu “6 skill, gồm 1 skill Synchro tự nhận diện”, Thiết kế “33 skill…”) cũng đổi chữ theo thẻ nên rộng / hẹp theo (đo 140px ở 390px). Chiều cao trang không đổi (đo 6232px suốt 12 giây ở 390px), không phải bố cục rung" },
   { re: /: khung cuộn dọc chỉ tràn \d+px mà còn thanh cuộn .*: div\.(page\.ds-page|sp-body) /,
     why: "đây là khung cuộn của cả trang, phần tràn là đúng lề dưới 72px của trang ở tab Ứng dụng còn trống, cửa sổ cao đúng 900px (đo: nội dung kết thúc ở 834px, tràn 7px không đổi trong 14 giây). Trang nào cũng dài hơn cửa sổ vài px ở một chiều cao cửa sổ nào đó; không phải lỗi bố cục như khung con tràn lẻ px ở mọi cỡ. Cùng lý do cho khung cuộn cả trang của mọi trang (div.page.ds-page) và của công cụ Speech (div.sp-body): đo trên w10-integ, Skill Hub tiếng Anh ở 1440×900 và Lọc tạp âm có một bản đã lọc ở 768×1024 dài hơn cửa sổ 10px, tùy độ dài chữ và số mục trong lịch sử" },
+  { re: /mobile\/(chat-artifact|muc-dung): khung cuộn dọc chỉ tràn \d+px mà còn thanh cuộn .*: div\.thread /,
+    why: "khung cuộn của cả đoạn chat trên điện thoại cao 844px: tin nhắn 530px + lề trên 16px + chỗ chừa cho khung nhập "
+      + "248px = 794px, cửa sổ 792px. Tin dài hay ngắn hơn một dòng là hết, không phải khung con tràn lẻ px ở mọi cỡ" },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -231,11 +232,8 @@ let states = 0;
 for (const theme of THEMES) for (const size of SIZES) {
   const tag = `${theme}-${size}`, mobile = size === "mobile", tablet = size === "tablet", en = LANG[theme] === "en";
   console.log(`\n━━ ${tag} (${en ? "tiếng Anh" : "tiếng Việt"})`);
-  rmSync(PROF, { recursive: true, force: true });
-  const chrome = spawn(process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
-  let ver; for (let i = 0; i < 60 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${PORT}/json/version`).then((r) => r.json()).catch(() => null); }
-  const ws = new WebSocket(ver.webSocketDebuggerUrl);
+  const chrome = await ownChrome("polish");
+  const ws = new WebSocket(chrome.url);
   await new Promise((r) => ws.addEventListener("open", r));
   let seq = 0, fakeProfile = false; const waits = new Map(), inflight = new Map(), errs = [];
   const send = (method, params = {}, sessionId) => new Promise((ok, no) => { const id = ++seq; const tm = setTimeout(() => { waits.delete(id); no(new Error("Chrome không trả lời: " + method)); }, 90_000); waits.set(id, [(v) => { clearTimeout(tm); ok(v); }, (e) => { clearTimeout(tm); no(e); }]); ws.send(JSON.stringify({ id, method, params, sessionId })); });
@@ -307,16 +305,21 @@ for (const theme of THEMES) for (const size of SIZES) {
   const step0 = async (name, fn) => { if (!want(name)) return; try { await fn(); } catch (e) { note(`${tag}/${name}`, "không chạy được bước: " + e.message.split("\n")[0]); await check(name + "-fail").catch(() => {}); } };
   const side = async () => {
     if (mobile && (await ev(`!!document.querySelector(".art-panel")`))) { await click(`document.querySelector(".art-panel [aria-label='Đóng'], .art-panel [aria-label='Close']")`, "close art").catch(() => {}); await sleep(400); }
-    if (tablet) return;
-    if (await ev(`!!document.querySelector(".sidebar.closed, .shell-side.closed")`)) { await click(`document.querySelector("[aria-label='Mở thanh bên'], [aria-label='Open sidebar']")`, "burger").catch(() => {}); await sleep(500); }
+    // Máy tính bảng và điện thoại: thanh bên là ngăn kéo đóng sẵn; chọn một mục thì nó tự đóng.
+    if (await ev(`!!document.querySelector(".app>aside.sidebar.closed")`)) {
+      await click(`document.querySelector("[aria-label='Mở thanh bên'], [aria-label='Open sidebar']")`,
+      "burger").catch(() => {}); await sleep(500); }
   };
+  // Nút tài khoản ở đáy thanh bên (bản đang hiện, nếu trang có nhiều bản).
+  const USER = `[...document.querySelectorAll(".sidebar .user")].find((e) => e.checkVisibility())`
+    + ` ?? document.querySelector(".sidebar .user")`;
   // Nút điều hướng đang hiện (ở 768px thanh bên đóng vẫn còn bản ẩn của cùng nút: bấm vào bản ẩn là bấm nhầm chỗ khác trên trang).
   const nav = (v) => `[...document.querySelectorAll('[data-nav="${v}"]')].find((e) => e.checkVisibility()) ?? document.querySelector('[data-nav="${v}"]')`;
   const go = async (v) => {
     if (!(await ev(`!!document.querySelector("[data-nav]")`))) await home();
     await esc(); await side();
     // Bộ não không còn trên thanh điều hướng: mục của nó nằm trong menu tài khoản.
-    if (v === "brain") { await click(`document.querySelector(".rail-user .user")`, "user menu"); await ready(); }
+    if (v === "brain") { await click(`document.querySelector(".side-user .user")`, "user menu"); await ready(); }
     await click(nav(v), v); await ready();
   };
   // Các tab của trang đang mở (không phải thanh bên): bấm lần lượt, đo từng tab.
@@ -358,7 +361,9 @@ for (const theme of THEMES) for (const size of SIZES) {
   await step0("trang-chu", async () => { await home(); await check("trang-chu"); });
   await step0("menu-model", async () => { await click(`document.querySelector(".model-btn")`, "model"); await ready(); await check("menu-model"); await esc(); });
   await step0("bang-lenh", async () => { await key("k", "KeyK", 75, 4); await ready(); await check("bang-lenh"); await esc(); });
-  await step0("menu-nguoi-dung", async () => { await side(); await click(`[...document.querySelectorAll(".rail .user")].find((e) => e.checkVisibility()) ?? document.querySelector(".rail .user")`, "user"); await ready(); await check("menu-nguoi-dung"); await esc(); });
+  await step0("menu-nguoi-dung", async () => {
+    await side(); await click(USER, "user"); await ready(); await check("menu-nguoi-dung"); await esc();
+  });
   await step0("chat-artifact", async () => {
     if (!(await ev(`location.origin === ${JSON.stringify(B)}`))) await home();
     await ev(`(async () => { const me = await (await fetch("/api/auth/me")).json(), m = await (await fetch("/api/models")).json(), k = m.providers.flatMap((p) => p.models).find((x) => !x.key.startsWith("sub-"))?.key; if (k) localStorage.setItem("u:" + me.user.id + ":model", k); })()`);
@@ -397,17 +402,14 @@ for (const theme of THEMES) for (const size of SIZES) {
       await esc();
     }
   });
-  await step0("code", async () => {
-    await go("code"); await check("code");
-    if (await ev(`!!document.querySelector(".cv-tb")`)) {
-      await click(`[...document.querySelectorAll(".cv-tb")].pop()`, "more"); await ready(); await check("code-menu");
-      await click(byText(".menu .menu-item", /Luật dự án|Project rules/), "rules").catch(() => {}); await ready(); await check("code-luat-du-an"); await esc(); await esc();
-    }
-  });
+  // Code không còn là màn của trang chat: trang riêng Levitate (/code) có bộ kiểm riêng.
   // Ô chọn đang hiện (ô ẩn trong ngăn trượt đang đóng ở 768px thì bấm vào là bấm vào khoảng trống, danh sách không bao giờ mở).
   const VISDD = `[...document.querySelectorAll(".main .dd, main .dd")].find((e) => e.checkVisibility())`;
   await step0("speech", async () => {
     await go("speech"); await check("speech");
+    // Công cụ Speech nằm trong nhóm gập dưới mục Speech, chỉ dựng nút khi nhóm mở: mở nhóm (cả khi ngăn kéo đang
+    // đóng, nên bấm bằng mã) rồi mới liệt kê, không thì vòng dưới không đo công cụ nào.
+    await ev(`document.querySelector(".nav-chev:not(.open)")?.click()`); await sleep(450);
     // Tên từng công cụ lấy từ nút ở thanh bên (có cả khi thanh bên đang ẩn), dùng để bấm đúng nút của dải .sp-tabs và đối chiếu tiêu đề trang.
     const tools = await ev(`[...new Map([...document.querySelectorAll('[data-nav^="sp-"]')].filter((b) => b.dataset.nav !== "sp-home").map((b) => [b.dataset.nav, b.textContent.trim()])).entries()]`);
     for (const [t, label] of tools) {
@@ -438,13 +440,20 @@ for (const theme of THEMES) for (const size of SIZES) {
     await go("customize"); await until(`!!document.querySelector(".pl-row2, .pl-dcard, .hub-yours")`, 15000, "hub").catch(() => {}); await ready(); await check("skill");
     await tabs("skill-loc", ".hub-seg button");
     await tabs("skill", ".main [role=tablist] [role=tab], main [role=tablist] [role=tab]");
-    await go("customize");
-    if (await ev(`!!document.querySelector(".hub-yours .pl-row2")`)) { await click(`document.querySelector(".hub-yours .pl-row2")`, "library"); await ready(); await check("skill-thu-vien"); await esc(); }
-    if (await ev(`!!document.querySelector(".pl-scan")`)) { await click(`document.querySelector(".pl-scan")`, "scan"); await until(`!!document.querySelector(".scan-modal .modal-foot")`, 15000, "scan").catch(() => {}); await ready(); await check("skill-quet"); await esc(); }
+    // Vòng qua các thẻ dừng ở thẻ cuối (Kết nối), nơi không có thư viện hay nút quét: mở lại trang để về thẻ Skill.
+    // Thiếu một trong hai thì step0 báo lỗi, không lặng lẽ bỏ qua.
+    await home(); await go("customize");
+    await until(`!!document.querySelector(".hub-yours .pl-row2")`, 15000, "thư viện");
+    await click(`document.querySelector(".hub-yours .pl-row2")`, "library"); await ready();
+    await check("skill-thu-vien"); await esc();
+    await click(`document.querySelector(".pl-scan")`, "scan");
+    await until(`!!document.querySelector(".scan-modal .modal-foot")`, 15000, "bảng quét"); await ready();
+    await check("skill-quet"); await esc();
   });
   await step0("cai-dat", async () => {
     if (!(await ev(`!!document.querySelector("[data-nav]")`))) await home();
-    await esc(); await side(); await click(`[...document.querySelectorAll(".rail .user")].find((e) => e.checkVisibility()) ?? document.querySelector(".rail .user")`, "user"); await ready();
+    await esc(); await side();
+      await click(USER, "user"); await ready();
     await click(byText(".menu-item", /^(Cài đặt|Settings)/), "settings"); await until(`!!document.querySelector(".modal.settings .s-item")`, 15000, "settings"); await ready();
     const n = await ev(`document.querySelectorAll(".modal.settings .s-item").length`);
     for (let i = 0; i < n; i++) {
@@ -461,13 +470,12 @@ for (const theme of THEMES) for (const size of SIZES) {
   });
   if (mobile || tablet) await step0("thanh-ben", async () => {
     await home();
-    if (mobile) await side(); else if (await ev(`!!document.querySelector(".shell-side.closed")`)) { await click(`document.querySelector(".rail-mark")`, "panel"); }
+    await side();
     await ready(); await check("thanh-ben"); await esc();
   });
 
   ws.close();
-  await new Promise((ok) => { if (chrome.exitCode !== null) return ok(); chrome.once("exit", ok); chrome.kill(); setTimeout(() => { chrome.kill("SIGKILL"); ok(); }, 5000); });
-  for (let i = 0; i < 25 && (await fetch(`http://127.0.0.1:${PORT}/json/version`).then(() => true).catch(() => false)); i++) await sleep(200);
+  await chrome.quit();
 }
 
 // Cùng một lỗi ở nhiều cỡ / giao diện: gộp lại, ghi các nơi gặp.

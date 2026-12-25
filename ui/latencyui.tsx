@@ -5,6 +5,7 @@ import "./styles/settings.css";
 import { useState } from "react";
 import { fmtDate } from "./adminui";
 import { locale, tf, tr, trc } from "./i18n";
+import * as I from "./icons";
 import { Dropdown } from "./listbox";
 
 type Row = { stage: string; provider: string; n: number; p50: number | null; p95: number | null };
@@ -46,7 +47,7 @@ export function LatencyTable({ data }: { data: Latency }) {
         ); })}</tbody>
       </table></div>
     )}
-    {data.last.length > 0 && <details className="lat-last"><summary>Latest replies</summary>
+    {data.last.length > 0 && <details className="lat-last"><summary><I.ChevronR size={12} />Latest replies</summary>
       {data.last.map((t, i) => <div key={i} className="adm-log"><span className="tm" data-notr>{fmtDate(t.at)}</span><span style={{ minWidth: 0, overflowWrap: "anywhere" }} data-notr>{`${t.model ?? "—"} · ${ms(t.totalMs)}${t.slowest ? ` · ${slowest(t.slowest[0])} ${ms(t.slowest[1])}` : ""}${t.status && t.status >= 400 ? ` · ${t.status}` : ""}`}</span><span /></div>)}
     </details>}
   </>;

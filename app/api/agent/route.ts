@@ -1,11 +1,13 @@
-import { current, getUser, limit, sameOrigin } from "../../../server/authstore";
+import { bodyOf, current, getUser, handle, limit, sameOrigin } from "../../../server/authstore";
 import { agentInbox, inboxWake, ModelError, type AgentEvent } from "../../../server/agentcore";
+import { livePerms, tightenPerm } from "../../../server/approvals";
 import { effectivePerm, pickAgentModel, runAgentTurn, sessionMeta } from "../../../server/agentturn";
 import { getPrefs, patchSession, type TurnNode } from "../../../server/codestore";
 import { liveCount, MAX_LIVE_RUNS } from "../../../server/runs/store-memory";
 import { RunService } from "../../../server/runs/service";
 import { turnsTotal, WAIT_NOTE } from "../../../server/runs/limits";
-import { sdir, wsAllowed } from "../../../server/workspace";
+import { sdir, wsAllowed, wsDenied } from "../../../server/workspace";
+import { macTarget } from "../../../server/desktop/codeturn";
 import { acquire, withSlot } from "../../../server/turngate";
 import { withUsage } from "../../../server/usage";
 import { MAX_FILES_PER_MESSAGE } from "../../../shared/fileproc/types";
@@ -13,6 +15,7 @@ import type { Upload } from "../../../server/uploads";
 import { timed } from "../../../server/servertiming";
 import { drainingResponse } from "../../../server/drain";
 import { surfaceOf } from "../../../server/surface";
+import { topicTitle } from "../../../shared/names";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,18 +25,17 @@ export const maxDuration = 900;
 // (SSE, server/runs/stream.ts) khi trình duyệt xin text/event-stream; thẻ mở trước bản phát hành này nhận NDJSON kiểu cũ (mỗi dòng một JSON).
 // Gói subscription và khóa API dùng được như nhau: gói chạy CLI chính chủ với cùng bộ công cụ qua cầu nối MCP (runPlanAgent).
 // files: tệp gửi kèm tin nhắn mới nhất. perm: chế độ quyền của phiên ({ mode: "ask" | "edits" | "auto", allow: khóa "luôn cho phép" }); lượt dừng chờ người dùng duyệt qua /api/approve.
-export const POST = timed(async (req: Request) => {
+export const POST = handle(async (req: Request) => {
   const off = drainingResponse(); if (off) return off;
   const c = current(req);
   if (!c) return Response.json({ error: "Bạn cần đăng nhập." }, { status: 401 });
   try { sameOrigin(req); } catch { return Response.json({ error: "Yêu cầu không hợp lệ." }, { status: 403 }); }
-  if (!wsAllowed(c.user)) return Response.json({ error: "Quản trị viên chưa cho phép tài khoản của bạn dùng workspace (Cloud sandbox)." }, { status: 403 });
   try { limit("agent:" + c.user.id, 30, 10 * 60_000); } catch { return Response.json({ error: "Bạn gửi quá nhiều yêu cầu. Hãy thử lại sau ít phút." }, { status: 429 }); }
 
   const {
     sid: rawSid, system = "", messages = [], model: picked, project, skills: wantSkills, effort: wanted, perm, files,
-    node: rawNode, mode: rawMode,
-  } = await req.json();
+    node: rawNode, mode: rawMode, team: rawTeam, desktop,
+  } = await bodyOf(req);
   // Chế độ làm việc khung Code chọn (auto / plan / code / debug): nhóm Orchestra theo đúng chế độ đó.
   const mode = typeof rawMode === "string" && /^(auto|plan|code|debug)$/.test(rawMode) ? rawMode : undefined;
   const sid = String(rawSid ?? "");
@@ -41,6 +43,13 @@ export const POST = timed(async (req: Request) => {
   const ups: Upload[] = (Array.isArray(files) ? files : []).filter((f) => f && typeof f.id === "string" && typeof f.name === "string").slice(0, MAX_FILES_PER_MESSAGE)
     .map((f) => ({ id: f.id, name: String(f.name).slice(0, 200), folder: f.folder === true }));
   try { sdir(sid); } catch { return Response.json({ error: "Phiên không hợp lệ." }, { status: 400 }); }
+  // Phiên mở thư mục trên máy Mac chạy ở máy đó, không cần workspace đám mây; máy vắng mặt thì báo lỗi, không chạy nhầm
+  // sang workspace. Nguồn của lượt theo phiên đăng nhập: chỉ phiên của Synchro Desktop là "từ chính máy này".
+  const mac = await macTarget(c.user, sid, desktop, c.session?.method === "desktop" ? "desktop" : "remote");
+  if (mac && "error" in mac) return Response.json({ error: mac.error }, { status: 503 });
+  if (!mac && !wsAllowed(c.user)) {
+    return Response.json({ error: wsDenied(c.user) }, { status: 403 });
+  }
   const msgs = (Array.isArray(messages) ? messages : []).slice(-30).map((m: { role: string; content: unknown }) => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content ?? "").slice(0, 100_000) }));
   const pick = await pickAgentModel(c.user, picked, msgs, wanted, ups.length, { code: true });
   if ("error" in pick) return Response.json({ error: pick.error, ...(pick.usageLimit ? { usageLimit: true } : {}) }, { status: pick.status });
@@ -51,7 +60,7 @@ export const POST = timed(async (req: Request) => {
   if (liveCount(c.user.id) >= MAX_LIVE_RUNS) return Response.json({ error: `Bạn đang có ${MAX_LIVE_RUNS} phiên Code chạy cùng lúc. Hãy chờ một phiên xong hoặc bấm Dừng.` }, { status: 429 });
   const node = cleanNode(rawNode);
 
-  const run = RunService.startCode({ uid: c.user.id, sid, node, title: String(node?.user ?? "").replace(/\s+/g, " ").trim().slice(0, 40) || undefined }, (emit0, signal) =>
+  const run = RunService.startCode({ uid: c.user.id, sid, node, title: topicTitle(String(node?.user ?? "")) || undefined }, (emit0, signal) =>
     // Mọi lời gọi model của lượt này được tính vào mức dùng của tài khoản (Synchro Code).
     withUsage(c.user.id, "code", async () => {
       // Tệp agent đã sửa trong lượt (để đánh giá phiên cuối lượt, kể cả thư mục chưa phải repo git).
@@ -61,14 +70,19 @@ export const POST = timed(async (req: Request) => {
       const ibox = `${c.user.id}:${sid}`;
       const box: string[] = [];
       agentInbox.set(ibox, box);
+      livePerms.set(ibox, p);
       const ask = String(msgs.filter((m) => m.role === "user").at(-1)?.content ?? "");
       let text = "", d: string | undefined, error = "";
       // Số phiên Code của một tài khoản đã có chặn ở trên (MAX_LIVE_RUNS); ở đây tính chung với lượt chat của tài khoản, và để cả máy không quá tải.
       const slot = await acquire({ uid: c.user.id, lane: "code", limit: MAX_LIVE_RUNS, total: turnsTotal(c.user), signal, onWait: (w) => emit({ t: "think", text: WAIT_NOTE[w] }) });
-      if (typeof slot === "string") { agentInbox.delete(ibox); return; }
+      if (typeof slot === "string") {
+        agentInbox.delete(ibox);
+        if (livePerms.get(ibox) === p) livePerms.delete(ibox);
+        return;
+      }
       try {
         const out = await withSlot(slot, () => runAgentTurn({ user: c.user, sid, pick, system: String(system), messages: msgs, project, skills: !!wantSkills, emit, signal,
-          inbox: () => box.splice(0), wake: inboxWake(box), perm: p, files: ups, mode,
+          inbox: () => box.splice(0), wake: inboxWake(box), perm: p, files: ups, mode, team: rawTeam === true, mac,
           surface: surfaceOf(req, c.session), onStop: () => { RunService.stopCode(c.user.id, sid); } }));
         text = out.text; d = out.d;
         const left = box.splice(0);
@@ -79,18 +93,20 @@ export const POST = timed(async (req: Request) => {
       } finally {
         // Lượt mới của phiên có thể đã mở hộp thư riêng (bấm Dừng rồi gửi tiếp): chỉ xóa hộp của lượt này.
         if (agentInbox.get(ibox) === box) agentInbox.delete(ibox);
+        if (livePerms.get(ibox) === p) livePerms.delete(ibox);
       }
       // Tài khoản vừa xóa khi lượt đang chạy: không gọi model để đánh giá phiên nữa.
       if (!getUser(c.user.id)) return;
       // Xếp phiên (cần bạn / chờ xem lại / xong) và gợi ý câu nhắn tiếp: người dùng thấy ngay ở danh sách phiên và khung soạn tin.
       try {
-        const m = await sessionMeta(c.user, { d: d ?? sdir(sid), ask, reply: text, stopped: signal.aborted, error, edited: [...edited] });
+        const m = await sessionMeta(c.user, { d: mac ? undefined : d ?? sdir(sid), ask, reply: text, stopped: signal.aborted, error, edited: [...edited] });
         if (m) {
           if (getPrefs(c.user.id).sync) patchSession(c.user.id, Number(sid), { state: m.state, reason: m.reason, suggest: m.suggest });
           emit({ t: "meta", state: m.state, reason: m.reason, suggest: m.suggest });
         }
       } catch (e) { console.warn("[agent] đánh giá phiên", (e as Error).message); }
-    }));
+    // Token của lượt cũng ghi theo phiên (Home Studio của Prism đọc theo phiên).
+    }, { sid: Number(sid) }));
   return RunService.streamCode(run, req, 0);
 });
 
@@ -108,6 +124,16 @@ export const GET = timed(async (req: Request) => {
   if (!run) return new Response(null, { status: 204 });
   if (u.searchParams.get("json")) return Response.json({ running: !run.ended, node: run.node?.id ?? null, ended: run.ended || null });
   return RunService.streamCode(run, req);
+});
+
+// Đổi chế độ quyền khi lượt đang chạy: { sid, perm }. Chỉ siết lại lượt đó; applied = false thì lượt không chạy ở đây.
+export const PATCH = handle(async (req: Request) => {
+  const c = current(req);
+  if (!c) return Response.json({ error: "Bạn cần đăng nhập." }, { status: 401 });
+  try { sameOrigin(req); } catch { return Response.json({ error: "Yêu cầu không hợp lệ." }, { status: 403 }); }
+  const b = (await bodyOf(req)) as { sid?: unknown; perm?: unknown };
+  const applied = tightenPerm(`${c.user.id}:${String(b.sid ?? "")}`, effectivePerm(c.user.id, b.perm));
+  return Response.json({ applied });
 });
 
 // Nút Dừng: cách duy nhất dừng lượt đang chạy.

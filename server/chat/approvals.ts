@@ -6,6 +6,7 @@ import { audit, getUser } from "../authstore";
 import type { ChatTool } from "../connectors";
 import { cxCard, cxHints, cxLabel } from "../composio";
 import { appLogo, composioAppOf } from "../connlogos";
+import { zapAppOf, zapCard, zapLabel } from "../zapier";
 import { currentRun, inboxWaiting, onInbox, progress, runSignal } from "../runs";
 import { resolveRefs, validateArgs } from "../../shared/connschema";
 import { BRIDGE_CALL_MAX, destructiveLike } from "../mcp";
@@ -44,25 +45,31 @@ export const REFUSED = "Người dùng đã từ chối cho dùng công cụ nà
 // Logo cho thẻ duyệt / dòng công cụ: logo của connector; công cụ Composio chạy thao tác trong một ứng dụng (GMAIL_SEND_EMAIL…) thì logo của ứng dụng đó.
 // uid: người dùng của phiên — logo, nhãn, thẻ duyệt và khóa quyền tách ứng dụng theo cùng toolkit Composio đã báo cho người này.
 export function callLogo(ct: ChatTool, input: unknown, uid: string | undefined): { logo?: string; color?: string; icon?: string; site?: string } {
-  const app = ct.composio ? composioAppOf(input, cxHints(uid)) : "";
+  const app = ct.composio ? composioAppOf(input, cxHints(uid)) : ct.zapier ? zapAppOf(ct.tool.name, input) : "";
   // Ứng dụng không có logo nào (không tệp sẵn, không có trang chủ trong bảng): giữ logo Composio thay vì chữ cái đầu.
   const own: { logo?: string; icon?: string } = app ? appLogo(app) : {};
   if (own.logo || own.icon) return own;
   return { logo: ct.logo, color: ct.color, ...(ct.icon ? { icon: ct.icon } : {}), ...(ct.site ? { site: ct.site } : {}) };
 }
-// Tên công cụ trong chat. Composio theo thao tác thật bên trong, bằng lời thường ("Google Docs · Tạo tài liệu", "Composio · Tìm công cụ"),
+// Tên công cụ trong chat. Composio và Zapier theo thao tác thật bên trong, bằng lời thường ("Google Docs · Tạo tài liệu", "Composio · Tìm công cụ"),
 // không phải tên công cụ bọc ngoài ("Composio: Multi Execute Composio Tools"); connector khác: "<connector>: <công cụ>".
 export const toolTitle = (ct: ChatTool) => ct.tool.title || ct.tool.annotations?.title || ct.tool.name;
-export const cxOf = (ct: ChatTool, input: unknown, uid: string | undefined) => (ct.composio ? cxLabel(ct.tool.name, input, uid) : null);
+export const cxOf = (ct: ChatTool, input: unknown, uid: string | undefined) =>
+  (ct.composio ? cxLabel(ct.tool.name, input, uid) : ct.zapier ? zapLabel(ct.tool.name, input) : null);
 export const usedName = (ct: ChatTool, input: unknown, uid: string | undefined) => { const l = cxOf(ct, input, uid); return l ? `${l.app} · ${l.act}` : `${ct.cname}: ${toolTitle(ct)}`; };
+/** Thẻ nói bằng thao tác thật bên trong lời gọi, cho công cụ bọc ngoài của Composio và Zapier; null: thẻ chung. */
+export const cardOf = (ct: ChatTool, input: unknown, uid: string | undefined) =>
+  (ct.composio ? cxCard(ct.tool.name, input, uid) : ct.zapier ? zapCard(ct.tool.name, input) : null);
 const askOf = (x: Exec, c: Call, id: string): Ask => {
   const ct = x.sess!.get(c.name)!;
-  // Composio: thẻ nói ứng dụng (logo), tài khoản nếu biết, thao tác bằng lời thường và tham số chính; strict thì thẻ chỉ có "Cho phép một lần".
-  const cx = ct.composio ? cxCard(ct.tool.name, c.input, x.sess!.uid) : null;
+  // Composio, Zapier: thẻ nói ứng dụng (logo), tài khoản nếu biết, thao tác bằng lời thường
+  // và tham số chính; strict thì thẻ chỉ có "Cho phép một lần".
+  const cx = cardOf(ct, c.input, x.sess!.uid);
   const a: Ask = {
     id, kind: "connector", tool: ct.tool.name, key: `conn:${ct.fq}`, title: cx?.act ?? toolTitle(ct), detail: "",
     conn: (() => { const lg = callLogo(ct, c.input, x.sess!.uid); return { name: cx?.name ?? ct.cname, ...lg, ...(lg.icon && lg.icon.length >= 1500 ? { icon: undefined } : {}) }; })(),
     about: (ct.tool.description ?? "").slice(0, 300), destructive: destructiveLike(ct.tool), ...(cx ? { cx } : {}),
+    ...(x.sess!.onceOnly(c.name, c.input) ? { once: true } : {}),
   };
   // Sự kiện của lượt giữ tối đa 6000 ký tự: cắt ngang JSON thì thẻ không hiện được và lượt treo tới hết giờ.
   // Tham số hiện đủ (không bị cắt) thì thẻ cho sửa; schema kèm theo khi còn chỗ để thẻ kiểm tra ngay lúc gõ (máy chủ luôn kiểm tra lại).

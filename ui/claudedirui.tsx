@@ -8,7 +8,7 @@ import * as I from "./icons";
 import { useApp } from "./store";
 import { locale, tr } from "./i18n";
 import { apiFetch, statusText } from "./apierr";
-import { PLUGIN_CATS } from "../shared/plugindir";
+import { PLUGIN_CATS, type CatIcon } from "../shared/plugindir";
 import { Pager } from "./pager";
 import { Spinner } from "./spinner";
 
@@ -20,7 +20,10 @@ type Data = { totals: { plugins: number; skills: number; installed: number; clos
 
 const PER = 24;
 const n = (x: number) => x.toLocaleString(locale());
-const Icon = ({ name, size = 15 }: { name: string; size?: number }) => { const C = (I as unknown as Record<string, (p: { size?: number }) => React.ReactElement>)[name] ?? I.Plugins; return <C size={size} />; };
+const Icon = ({ name, size = 16 }: { name: CatIcon | "Plugins"; size?: number }) => {
+  const C = I[name] as (p: { size?: number }) => React.ReactElement;
+  return <C size={size} />;
+};
 const CAT = new Map(PLUGIN_CATS.map((c) => [c.key, c]));
 
 export function ClaudeDirectory({ q, onOpen, onChanged }: { q: string; onOpen: (pluginId: string) => void; onChanged: () => void }) {
@@ -113,7 +116,7 @@ export function ClaudeDirectory({ q, onOpen, onChanged }: { q: string; onOpen: (
   return (
     <section className="cd">
       <div className="pl-sec">Claude skill directory <i>{n(d.totals.plugins)}</i><span className="pl-sec-d"><span>{n(d.totals.skills)} skill ·</span> <span>{n(d.totals.installed)} {tr("installed")}</span></span>
-        {d.admin && (missingAll > 0 || d.totals.failed > 0) && <span className="pl-sec-r">{d.totals.failed > 0 && <button className="btn sm" disabled={running} onClick={() => job("install-all", null, true)}><I.Retry size={14} />{tr("Retry failed libraries")} ({n(d.totals.failed)})</button>}{missingAll > 0 && <button className="btn dark sm" disabled={running} onClick={() => askAll(null)}><I.Download size={14} />Install all</button>}</span>}
+        {d.admin && (missingAll > 0 || d.totals.failed > 0) && <span className="pl-sec-r">{d.totals.failed > 0 && <button className="btn sm" disabled={running} onClick={() => job("install-all", null, true)}><I.Retry size={16} />{tr("Retry failed libraries")} ({n(d.totals.failed)})</button>}{missingAll > 0 && <button className="btn dark sm" disabled={running} onClick={() => askAll(null)}><I.Download size={16} />Install all</button>}</span>}
       </div>
       <p className="d cd-lead">Every library with skills from Claude&apos;s public directory, sorted into the same categories as Claude. Each library is pinned to the commit Anthropic reviewed.</p>
       <p className="d cd-lead">Synchro reads each library&apos;s license when installing. A closed license is not installed, and open libraries are offered instead. A library that states no license is installed and marked as unknown on its page, so check it before commercial use.</p>
@@ -138,19 +141,21 @@ export function ClaudeDirectory({ q, onOpen, onChanged }: { q: string; onOpen: (
         </div>
       )}
       <div className="cd-cats" role="listbox" aria-label="Categories">
-        <button role="option" aria-selected={!cat} className={`cd-cat${!cat ? " on" : ""}`} onClick={() => setCat(null)}><I.SquaresFour size={15} /><span>All</span><em data-notr>{n(d.totals.plugins)}</em></button>
+        <button role="option" aria-selected={!cat} className={`cd-cat${!cat ? " on" : ""}`}
+          onClick={() => setCat(null)}>
+          <I.Grid size={16} /><span>All</span><em data-notr>{n(d.totals.plugins)}</em></button>
         {cats.map((c) => { const v = d.cats[c.key]; return (
           <button key={c.key} role="option" aria-selected={cat === c.key} className={`cd-cat${cat === c.key ? " on" : ""}`} onClick={() => setCat(cat === c.key ? null : c.key)} title={`${n(v.skills)} skill`}>
             <Icon name={c.icon} /><span>{c.label}</span><em data-notr>{v.installed ? `${n(v.installed)}/` : ""}{n(v.plugins)}</em>
           </button>
         ); })}
-        {all.length > FEW && <button className="cd-cat more" aria-expanded={allCats} onClick={() => setAllCats(!allCats)}>{allCats ? <><I.Minus size={15} /><span>Fewer categories</span></> : <><I.Plus size={15} /><span>More categories</span><em data-notr>{all.length - FEW}</em></>}</button>}
+        {all.length > FEW && <button className="cd-cat more" aria-expanded={allCats} onClick={() => setAllCats(!allCats)}>{allCats ? <><I.Minus size={16} /><span>Fewer categories</span></> : <><I.Plus size={16} /><span>More categories</span><em data-notr>{all.length - FEW}</em></>}</button>}
       </div>
       <div className="cd-tools">
         <div className="pl-seg" role="tablist"><button role="tab" aria-selected={!only} className={!only ? "on" : ""} onClick={() => setOnly("")}>All</button><button role="tab" aria-selected={only === "missing"} className={only === "missing" ? "on" : ""} onClick={() => setOnly("missing")}>Not installed</button>{d.totals.closed + d.totals.failed > 0 && <button role="tab" aria-selected={only === "unavailable"} className={only === "unavailable" ? "on" : ""} onClick={() => setOnly("unavailable")}>Unavailable</button>}<button role="tab" aria-selected={only === "installed"} className={only === "installed" ? "on" : ""} onClick={() => setOnly("installed")}>Installed</button></div>
         <span className="cd-count" data-notr>{n(d.total)}</span>
         <span style={{ flex: 1 }} />
-        {d.admin && cat && missing(cat) > 0 && <button className="btn sm" disabled={running} onClick={() => askAll(cat)}><I.Download size={14} /><span>{tr("Install all in")} {tr(CAT.get(cat)?.label ?? cat)}</span></button>}
+        {d.admin && cat && missing(cat) > 0 && <button className="btn sm" disabled={running} onClick={() => askAll(cat)}><I.Download size={16} /><span>{tr("Install all in")} {tr(CAT.get(cat)?.label ?? cat)}</span></button>}
       </div>
       {d.items.length ? (
         <div className="pl-dgrid">
@@ -164,18 +169,21 @@ export function ClaudeDirectory({ q, onOpen, onChanged }: { q: string; onOpen: (
                 {x.closed && <div className="cd-alt" title={x.closedWhy ?? undefined}><I.Lock size={12} /><span>{tr("Closed license, not installed.")}{x.alt.length ? <> {x.altAuto ? tr("Similar open libraries:") : tr("Open alternatives:")} {altNames(x)}</> : <> {tr("No open alternative yet.")}{browse(x)}</>}</span></div>}
                 {x.github && x.altFor.length > 0 && <div className="cd-alt"><I.GitHub size={12} /><span>{tr("Open alternative to")} <span data-notr>{x.altFor.join(", ")}</span></span></div>}
                 {/* Thư mục của Claude không ghi giấy phép cho mọi thư viện (vd. của Anthropic): khi đó không đoán, giấy phép thật được đọc từ repo lúc cài. */}
-                <em><span><span data-notr>{x.author}</span> ·</span> <span>{x.github ? "GitHub" : `${x.skillCount} skill`}</span>{x.license ? <> <span>· <span data-notr>{x.license}</span></span></> : !x.github ? <> <span>· <span>No license stated</span></span></> : null}{x.verified === "anthropic" ? <> <span>· Anthropic</span></> : x.verified === "partner" ? <> <span>· {tr("Partner")}</span></> : null}</em>
+                <em><span data-notr>{x.author}</span><span>{x.github ? "GitHub" : `${x.skillCount} skill`}</span>
+                  {x.license ? <span data-notr>{x.license}</span> : !x.github && <span>No license stated</span>}
+                  {x.verified === "anthropic" ? <span>Anthropic</span>
+                    : x.verified === "partner" && <span>{tr("Partner")}</span>}</em>
               </div>
-              {x.closed ? <span className="pl-plus done" aria-label="Closed license" data-tip="Closed license"><I.Lock size={14} /></span>
+              {x.closed ? <span className="pl-plus done" aria-label="Closed license" data-tip="Closed license"><I.Lock size={16} /></span>
                 : x.installed ? <button className="pl-plus done" aria-label="Installed" data-tip="Installed" onClick={() => onOpen(x.installed!)}><I.Check size={15} /></button>
                 : x.failed ? (d.admin ? <button className="pl-plus" aria-label={`${tr("Retry")} ${x.name}`}
                   data-tip="Retry" disabled={!!busy || running} onClick={() => install(x)}>{busy === x.id ? <Spinner
-                  className="art-spin sm" /> : <I.Retry size={15} />}</button> : <span className="pl-plus done"
-                  aria-label="Could not install" data-tip="Could not install"><I.Alert size={14} /></span>)
+                  className="art-spin sm" /> : <I.Retry size={16} />}</button> : <span className="pl-plus done"
+                  aria-label="Could not install" data-tip="Could not install"><I.Alert size={16} /></span>)
                 : d.canInstall
                   ? <button className="pl-plus" aria-label={`Install ${x.name}`} data-tip="Install" disabled={!!busy
                   || running} onClick={() => install(x)}>{busy === x.id ? <Spinner className="art-spin sm" />
-                  : <I.Plus size={15} />}</button> : null}
+                  : <I.Plus size={16} />}</button> : null}
             </div>
           ))}
         </div>

@@ -6,10 +6,9 @@ html[data-desktop] .get-apps{display:none}
 
 /* Cửa sổ app tràn viền, không có thanh tiêu đề. Trên cùng là một hàng cao --top-row trải hết bề ngang: đèn giao thông
    của macOS (desktop/src/main/windows.ts, số đo ở shared/desktop/toprow.ts), Lùi / Tới (ui/desktop/deskrow.tsx), thanh
-   trên của trang và thanh công cụ khung, tất cả cùng đường tâm 26px. Thanh điều hướng và bảng đoạn chat bắt đầu ngay
-   dưới hàng; cột thanh điều hướng rộng 92px để tâm của nó trùng tâm nhóm đèn (x = 46). Lùi bắt đầu đúng mép trái bảng
-   đoạn chat. Toàn màn hình (html[data-fullscreen]) không có đèn: mọi số trở lại như web, dải ẩn đi. Số đo của hàng
-   (--top-row, --rail-w…): toprow.css. */
+   trên của trang và thanh công cụ khung, tất cả cùng đường tâm 26px. Tấm thanh bên (cùng khung với web) bắt đầu ngay
+   dưới hàng; Lùi bắt đầu ở --nav-x = 92px (mép phải nhóm đèn 76 + 16). Toàn màn hình (html[data-fullscreen]) không có
+   đèn: mọi số trở lại như web, dải ẩn đi. Số đo của hàng (--top-row, --nav-x…): toprow.css. */
 .deskrow{display:none}
 html[data-desktop]:not([data-fullscreen]) .deskrow{display:block;position:fixed;top:0;left:0;right:0;
   height:var(--top-row);z-index:calc(var(--z-drawer) + 6);pointer-events:none;-webkit-app-region:drag}
@@ -19,41 +18,18 @@ html[data-desktop]:not([data-fullscreen]) .deskrow{display:block;position:fixed;
 .deskrow .dr-btn.icon-btn:hover{background:var(--ds-hover);color:var(--ds-ink)}
 .deskrow .dr-btn.icon-btn:disabled{opacity:.38;cursor:default;background:transparent;color:var(--ds-muted)}
 
-/* Thanh trên của trang (cả thanh trên của Code, Speech, Bộ não) ở ngay cạnh đèn (bảng đoạn chat thu gọn; cửa sổ
-   761–860px bảng nổi đè lên chat nên luôn vậy): chừa chỗ cho đèn và Lùi / Tới, nút đầu tiên của trang cách nút Tới
-   đúng 6px như giữa các nút khác. */
+/* Thanh bên đóng (hay cửa sổ ≤ 860px, thanh bên là ngăn kéo): phần chính bắt đầu ở mép trái cửa sổ, nên thanh trên của
+   trang (cả thanh trên của Code, Speech, Bộ não) và đầu khung artifact / trình duyệt phóng to chừa chỗ cho đèn và Lùi /
+   Tới; nút đầu tiên của trang cách nút Tới đúng 6px như giữa các nút khác. Thanh bên mở: phần chính bắt đầu sau tấm,
+   cách xa đèn, không cần chừa. */
 @media (min-width:861px){
-  html[data-desktop]:not([data-fullscreen]) .app:has(>.shell-side.closed) :is(.main>.topbar,.cv-bar,.sp-bar,.bw-top){
-    padding-left:calc(var(--nav-end) + 6px - var(--rail-w))}
+  html[data-desktop]:not([data-fullscreen]) .app:has(>aside.sidebar.closed) :is(.main>.topbar,.cv-bar,.sp-bar,.bw-top),
+  html[data-desktop]:not([data-fullscreen]) .app:has(>aside.sidebar.closed) .main.art-full
+    :is(.art-head,.sk-art-head,.brw-panel .bh-h){padding-left:calc(var(--nav-end) + 6px)}
 }
-@media (min-width:761px) and (max-width:860px){
-  html[data-desktop]:not([data-fullscreen]) :is(.main>.topbar,.cv-bar,.sp-bar,.bw-top){
-    padding-left:calc(var(--nav-end) + 6px - var(--rail-w))}
-}
-/* Cửa sổ hẹp (≤ 760px): thanh điều hướng nằm trong ngăn kéo, thanh trên của trang bắt đầu từ mép trái cửa sổ. */
-@media (max-width:760px){
-  html[data-desktop]:not([data-fullscreen]) :is(.main>.topbar,.cv-bar,.sp-bar,.bw-top){
-    padding-left:calc(var(--nav-end) + 6px)}
-}
-/* Khung viên thuốc sau thanh điều hướng ở màn Code bắt đầu đúng mép trên của bảng đoạn chat (ngay dưới hàng, không lấn
-   lên cạnh Lùi / Tới); logo lùi vào trong khung 10px như trên web. */
-html[data-desktop]:not([data-fullscreen]) .app.code-view .rail{padding-top:calc(var(--side-y) + 10px)}
-html[data-desktop]:not([data-fullscreen]) .app.code-view .rail::before,
-html[data-desktop]:not([data-fullscreen]) .app.code-view .rail::after{top:var(--side-y)}
-
-/* Khung artifact, tệp, trình duyệt bắt đầu ở mép trái cửa sổ (≤ 760px) hay ngay sau thanh điều hướng (phóng to khi bảng
-   đoạn chat thu gọn, hay cửa sổ 761–860px): đầu khung chừa chỗ cho đèn và Lùi / Tới như thanh trên của trang. */
-@media (min-width:861px){
-  html[data-desktop]:not([data-fullscreen]) .app:has(>.shell-side.closed) .main.art-full
-    :is(.art-head,.sk-art-head,.brw-panel .bh-h){padding-left:calc(var(--nav-end) + 6px - var(--rail-w))}
-}
-@media (min-width:761px) and (max-width:860px){
-  html[data-desktop]:not([data-fullscreen]) .main.art-full :is(.art-head,.sk-art-head,.brw-panel .bh-h){
-    padding-left:calc(var(--nav-end) + 6px - var(--rail-w))}
-}
-@media (max-width:760px){
-  html[data-desktop]:not([data-fullscreen]) :is(.art-head,.sk-art-head,.brw-panel .bh-h){
-    padding-left:calc(var(--nav-end) + 6px)}
+@media (max-width:860px){
+  html[data-desktop]:not([data-fullscreen]) :is(.main>.topbar,.cv-bar,.sp-bar,.bw-top,.art-head,.sk-art-head,
+    .brw-panel .bh-h){padding-left:calc(var(--nav-end) + 6px)}
 }
 
 /* Hộp thoại (Cài đặt, artifact phóng to, mọi lớp phủ giữa màn hình) không lên tới hàng trên cùng: cửa sổ thấp hay hẹp
@@ -101,5 +77,5 @@ html[data-desktop] :is(.modal,.toast){-webkit-app-region:no-drag}
    là chấm số như số chưa đọc của Autopilot trên thanh điều hướng. */
 .wb-sep{flex:none;width:1px;height:18px;margin:0 1px;background:var(--ds-line)}
 .wb-n{position:absolute;top:-1px;right:-2px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;display:grid;
-  place-items:center;font-size:var(--fs-1);font-weight:600;line-height:1;background:var(--ds-ink);
+  place-items:center;font-size:var(--fs-1);font-weight:var(--fw-title);line-height:1;background:var(--ds-ink);
   color:var(--ds-inv-fg);box-shadow:0 0 0 2px var(--bg)}

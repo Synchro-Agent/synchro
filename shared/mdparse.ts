@@ -338,6 +338,18 @@ export function keepWhole(cell: string): boolean {
   const t = (/[*_`~<[&\\$!]/.test(cell) ? inlineText(parseInline(cell)) : cell).trim();
   return t.length > 0 && t.length < 24 && !/\s/.test(t);
 }
+// Số tiền viết cách đơn vị ("650.000 đ", "1,5 triệu đồng", "20 USD"): ngắt dòng ở dấu cách thì ký hiệu tiền đứng lẻ ở
+// dòng sau. Số lần lặp có trần để chuỗi chữ số rất dài không làm chậm việc dò; chỉ nhận dấu cách, không nhận
+// xuống dòng.
+const MONEY = String.raw`\d(?:[\d.,]|[ \u00a0]\d{3}\b){0,24}[ \u00a0](?:(?:nghìn|ngàn|triệu|t[ỷỉ])[ \u00a0])?`
+  + String.raw`(?:đồng|đ|₫|VN[DĐ]|USD|EUR|€|\$)(?![\p{L}\d])`;
+const MONEY_SPLIT = new RegExp(`(${MONEY})`, "u");
+const LIVE_WORDS = new RegExp(String.raw`[^\s\d]*${MONEY}\S*|\s+|\S+`, "gu");
+/** Tách một đoạn chữ theo số tiền: phần ở vị trí lẻ là số tiền kèm đơn vị; ghép lại đúng bằng chữ gốc. */
+export const splitMoney = (s: string): string[] => s.split(MONEY_SPLIT);
+/** Từng chữ và khoảng trắng của câu đang viết. Số tiền là một chữ, và giữ nguyên thứ tự trong dãy khi đơn vị về sau con
+ *  số, nên con số đã hiện không bị dựng lại. */
+export const liveWords = (s: string): string[] => s.match(LIVE_WORDS) ?? [];
 export function imageKind(src: string): "inline" | "link" | "text" {
   if (/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(src)) return "inline";
   if (/^\/api\/(outputs|files|artimg)\b/.test(src)) return "inline";

@@ -32,9 +32,9 @@ st.setChats([chat(6, L), chat(5, "Đang mở: " + L), chat(4, "Đang chạy: " +
   chat(2, "Ngắn"), chat(1, "Trong dự án: " + L, { project: 90 })]);
 st.setBusy(4, true);
 const hx = { current: new Proxy({}, { get: () => () => {} }) };
-createRoot(document.getElementById("app")).render(<div className="app"><div className="shell-side">
-  <Sidebar view="chat" cur={5} curProj={null} codeCur={null} codeList={[]} approvalChat={3} speech={false} hx={hx} />
-</div></div>);
+createRoot(document.getElementById("app")).render(<div className="app"><aside className="sidebar">
+  <Sidebar view="chat" cur={5} curProj={null} approvalChat={3} hx={hx} />
+</aside></div>);
 window.ready = true;
 `);
 const CSS = ["app/_shell/tokens.css", "app/_shell/globals.css", "app/_shell/glass.css", "app/_shell/synchro-ds.css",
@@ -73,7 +73,7 @@ const check = (rows, what) => {
   ok(long.length === 5 && long.every((r) => r.cut && r.dots === "ellipsis" && r.right <= r.limit),
     `${what}: tên dài có "…" trên chữ, không chạm thứ đứng sau`, long);
   ok(short && !short.cut, `${what}: tên ngắn hiện đủ`, short);
-  ok(rows.every((r) => r.h === 32 && r.off <= 1), `${what}: hàng cao 32px, chữ ở giữa`, rows.map((r) => [r.h, r.off]));
+  ok(rows.every((r) => r.h === 30 && r.off <= 1), `${what}: hàng cao 30px, chữ ở giữa`, rows.map((r) => [r.h, r.off]));
 };
 try {
   await t.size(1280, 800, false);
@@ -83,9 +83,10 @@ try {
       throw new Error("thanh bên không dựng được: " + t.logs.join(" | "));
     await t.theme(theme);
     await sleep(700);
-    const all = await t.ev(ROWS), icon = await t.ev(`document.querySelector(".pj-ic svg").getBoundingClientRect().width`);
+    // Khung của biểu tượng cắt phần thừa: khung co lại thì hình bị xén dù svg vẫn đủ cỡ, nên đo khung.
+    const all = await t.ev(ROWS), icon = await t.ev(`document.querySelector(".pj-ic").getBoundingClientRect().width`);
     check(all, theme);
-    ok(all[0].left >= 20 && icon === 15, `${theme}: trong dự án, chấm đầu hàng không đè chữ, biểu tượng dự án đủ cỡ`,
+    ok(all[0].left >= 20 && icon === 16, `${theme}: trong dự án, chấm đầu hàng không đè chữ, biểu tượng dự án đủ cỡ`,
       [all[0].left, icon]);
     await t.shot(`side-${theme}`);
     for (const [i, name] of [[0, "hàng trong dự án"], [1, "hàng thường"], [3, "hàng đang chạy"], [4, "hàng chờ duyệt"]]) {

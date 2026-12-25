@@ -1,6 +1,6 @@
 // Cộng tác trên ứng dụng nội bộ: bình luận, @nhắc tên (thông báo vào Autopilot), quyền, kênh trực tiếp (ai đang xem, dữ
 // liệu chung vừa đổi, bình luận mới).
-const B = "http://localhost:3200";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 400)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

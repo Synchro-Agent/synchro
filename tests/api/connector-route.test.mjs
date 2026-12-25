@@ -3,7 +3,7 @@
 // Gói Claude giả lập trả lời bằng ghi chú "[công cụ Synchro: N]" khi lượt có cầu nối công cụ; đường nhanh thì không.
 // Cần npm run dev:mock. Chạy tay:
 // BASE=http://localhost:3500 MOCK=http://127.0.0.1:4310 node tests/api/connector-route.test.mjs
-const B = process.env.BASE ?? "http://localhost:3200", M = process.env.MOCK ?? "http://127.0.0.1:4010";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => {
   c ? pass++ : fail++;

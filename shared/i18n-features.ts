@@ -1,12 +1,33 @@
 // Bản dịch cho Dự án, Autopilot, Giọng nói, Kho kỹ năng, Cài đặt và Synchro Code (bổ sung vào i18n-dict.ts).
 export const FX_VI2EN: Record<string, string> = {
+  // Thanh công cụ của đoạn chat: khung Danh sách việc, khung Tệp, menu Tùy chọn.
+  "Tệp trong đoạn chat": "Files in this chat", "Tùy chọn đoạn chat": "Chat options",
+  "Chưa có việc nào": "No tasks yet",
+  "Khi Synchro chia một yêu cầu thành nhiều bước, tiến độ của từng bước hiện ở đây.":
+    "When Synchro splits a request into steps, the progress of each step shows here.",
+  "Đoạn chat này": "This chat", "Đang chạy nơi khác": "Running elsewhere", "Vừa xong ‹việc›": "Just finished",
+  "Đoạn chat ‹nơi chạy›": "Chat", "Đoạn chat chưa có tệp": "No files in this chat",
+  "Tệp bạn gửi và tệp Synchro tạo trong đoạn chat này sẽ hiện ở đây.":
+    "Files you send and files Synchro creates in this chat show here.",
+  "Synchro đã tạo": "Made by Synchro", "Bạn đã gửi": "Sent by you",
+  "Đoạn chat này không còn nữa": "This chat no longer exists",
   "Tin này chưa được gửi vì trang đóng khi tệp còn đang tải lên. Hãy đính kèm lại tệp rồi gửi.":
     "This message was not sent because the page closed while a file was still uploading. " +
     "Attach the file again and send.",
   "Trang đóng trước khi câu trả lời kịp bắt đầu. Bấm Thử lại để gửi lại.":
     "The page closed before the reply could start. Press Retry to send it again.",
-  "Câu trả lời này xong thì Synchro gửi tin của bạn kèm tệp và lựa chọn đã thêm.":
-    "Synchro will send your message with its files and selections when this reply finishes.",
+  "Xác minh email để dùng": "Verify your email to use this",
+  "Xác minh email để dùng {name}": "Verify your email to use {name}",
+  "Mở thư Synchro đã gửi tới email của bạn rồi bấm nút xác minh. Chưa thấy thư thì gửi lại.":
+    "Open the email Synchro sent you and press the verify button. If you can't find it, resend it.",
+  "Tin có ảnh sẽ được gửi ngay khi câu trả lời này xong":
+    "Your message has an image, so it will be sent as soon as this reply finishes",
+  "Tin dài sẽ được gửi ngay khi câu trả lời này xong":
+    "Your message is long, so it will be sent as soon as this reply finishes",
+  "Skill bạn chọn cần một lượt riêng: tin được gửi ngay khi câu trả lời này xong":
+    "The skill you picked needs its own turn: your message will be sent as soon as this reply finishes",
+  "Chưa ghép được tệp vào việc đang làm: tin được gửi ngay khi câu trả lời này xong":
+    "The file couldn't be added to the current work: your message will be sent as soon as this reply finishes",
   "Model chưa đọc được": "Not readable by models",
   "Không trích được chữ từ tệp này nên model không đọc được": "No text could be extracted from this file, so models can't read it",
   "Chưa đọc được danh sách file.": "Couldn't read the file list.",
@@ -185,8 +206,8 @@ export const FX_VI2EN: Record<string, string> = {
   "Xóa ghi chú": "Delete note",
   "Tên khác (cách nhau bằng dấu phẩy)": "Aliases (comma-separated)",
   "ví dụ: An ninh mạng, ATTT": "e.g. Infosec, Security",
-  "Synchro đặt quy tắc này lên đầu lời nhắc của mọi model, ở mọi nơi bạn trò chuyện: chat, Synchro Code, Autopilot và giọng nói. Quy tắc luôn được ghim và không bị xóa, kể cả khi xóa bộ não.":
-    "Synchro puts this rule at the very top of every model's prompt, everywhere you talk to it: chat, Synchro Code, Autopilot automations and voice. It stays pinned and is never deleted, even when you clear the brain.",
+  "Synchro đặt quy tắc này lên đầu lời nhắc của mọi model, ở mọi nơi bạn trò chuyện: chat, Levitate, Autopilot và giọng nói. Quy tắc luôn được ghim và không bị xóa, kể cả khi xóa bộ não.":
+    "Synchro puts this rule at the very top of every model's prompt, everywhere you talk to it: chat, Levitate, Autopilot automations and voice. It stays pinned and is never deleted, even when you clear the brain.",
   "Ghi chú này chưa có: các ghi chú khác đang trỏ tới nó. Synchro sẽ viết trang này khi biết thêm về nó, hoặc bạn tự tạo.": "This note doesn't exist yet, but other notes link to it. Synchro writes it once it learns more, or you can create it.",
   "Tên ghi chú": "Note title",
   "Viết bằng Markdown. Gõ [[Tên ghi chú]] để nối tới ghi chú khác, #thẻ để gắn thẻ.": "Write in Markdown. Type [[Note name]] to link another note, #tag to tag it.",
@@ -227,7 +248,6 @@ export const FX_VI2EN: Record<string, string> = {
   "Khám phá bộ não": "Explore the brain",
   "Ghi chú mới": "New note",
   "Bộ não tự lớn lên sau mỗi đoạn chat: chủ đề, tên riêng và chân dung của bạn sẽ hiện ở đây.": "The brain grows after every chat: your topics, entities and portrait show up here.",
-  "Đang tắt học từ đoạn chat (Cài đặt → Bộ não), nên bộ não không lớn thêm.": "Learning from chats is off (Settings → Brain), so the brain isn't growing.",
   "Synchro sẽ tự cập nhật hướng dẫn từ các đoạn chat": "Synchro will update your instructions from your chats",
   "Đã tắt tự cập nhật hướng dẫn": "Automatic instruction updates are off",
   "Xóa toàn bộ bộ não?": "Delete the whole brain?",
@@ -355,14 +375,14 @@ Object.assign(FX_VI2EN, {
   "Bạn chỉ xóa được giọng do chính mình tạo.": "You can only delete voices you created.",
   "Mỗi tài khoản giữ tối đa 3 giọng riêng. Hãy xóa bớt một giọng rồi tạo lại.": "Each account can keep up to 3 private voices. Delete one, then try again.",
 });
+// Khóa và bản dịch phải là chuỗi nguyên (tests/api/i18n-keys.test.mjs đọc từ điển bằng cây cú pháp, bỏ qua chuỗi
+// ghép bằng +), nên câu dài nằm trên một dòng.
 Object.assign(FX_VI2EN, {
-  "Synchro tự ghi nhớ thông tin bền vững từ các đoạn chat trong dự án này. Bạn có thể xóa bất kỳ mục nào. Tắt bằng mục Tạo bộ nhớ từ đoạn chat trong Cài đặt.": "Synchro remembers lasting details from chats in this project. You can delete any item. Turn it off with Generate memory from chats in Settings.",
-  "Bộ nhớ dự án sẽ hiển thị ở đây sau vài đoạn chat. Tắt bằng mục Tạo bộ nhớ từ đoạn chat trong Cài đặt.": "Project memory appears here after a few chats. Turn it off with Generate memory from chats in Settings.",
+  "Synchro tự ghi nhớ thông tin bền vững từ các đoạn chat trong dự án này. Bạn có thể xóa bất kỳ mục nào; đoạn chat ẩn danh không được ghi nhớ.":
+    "Synchro remembers lasting details from chats in this project. You can delete any item; incognito chats are never remembered.",
 });
 Object.assign(FX_VI2EN, {
   "Phiên Code": "Code sessions", "Đã lưu trữ": "Archived", "Sắp ra mắt": "Coming soon", "Sắp có trên": "Coming to",
-  "macOS: sắp có": "macOS: coming soon", "Windows: sắp có": "Windows: coming soon",
-  "Chưa có bản tải về; hiện bạn dùng Synchro ngay trên trình duyệt. Khi ra mắt, ứng dụng luôn sẵn sàng khi bạn cần: mở Synchro bằng một phím tắt từ bất kỳ đâu, kéo tệp trên máy vào cuộc trò chuyện, không phải chuyển qua lại giữa các tab.": "There's nothing to download yet; use Synchro in your browser for now. Once it's out, the app is always ready: open Synchro with a shortcut from anywhere, drag files from your computer into a chat, and skip the tab switching.",
 });
 Object.assign(FX_VI2EN, { "Chưa tải được danh sách.": "Couldn't load the list." });
 Object.assign(FX_VI2EN, {
@@ -486,5 +506,7 @@ Object.assign(FX_VI2EN, {
     + " the Synchro app.",
   "Tài khoản Synchro này không còn dùng được.": "This Synchro account can no longer be used.",
   "Máy chủ chưa bật đăng nhập GitHub.": "This server hasn't turned on GitHub sign-in.",
+  "Công cụ này thay đổi dữ liệu ở mọi ứng dụng trên Zapier nên luôn hỏi trước mỗi lần, không đặt được Luôn cho phép.":
+    "This tool changes data in every app on Zapier, so it always asks first and can't be set to Always allow.",
   "GitHub chưa kết nối được. Thử lại.": "Couldn't connect GitHub. Try again.",
 });

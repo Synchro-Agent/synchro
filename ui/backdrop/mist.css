@@ -1,0 +1,62 @@
+@layer properties, theme, base, components, utilities, syn, syn-over;
+@layer syn {
+/* Phông "Sương lưới" (ui/backdrop/mist.ts): bốn vùng màu mềm trôi chậm, lưới chấm mảnh ở mép, lớp hạt tĩnh. Không có
+   WebGL; cũng là phông dự phòng khi WebGL thiếu hay chậm. Bước trôi do mã đặt ở nhịp thấp (một hoạt ảnh CSS chạy mãi
+   buộc trình duyệt vẽ lại mọi khung hình của màn hình). Khung bắt đầu bên phải tấm thanh bên như canvas của các phông
+   WebGL; dưới tấm kính là một dải chuyển màu đứng yên. */
+.sy-bd-d,.sy-bd-dplate{position:fixed;top:0;bottom:0;z-index:-1;pointer-events:none;contain:strict;overflow:hidden}
+.sy-bd-d{left:var(--bd-left,0px);right:0;opacity:0;transition:opacity .6s var(--sy-ease-out)}
+.sy-bd-d.on{opacity:1}
+:is(.sy-bd-d,.sy-bd-dplate).out{opacity:0;transition:opacity .4s var(--sy-ease-in)}
+.sy-bd-d.feather{-webkit-mask:linear-gradient(90deg,transparent,#000 48px);
+  mask:linear-gradient(90deg,transparent,#000 48px)}
+.sy-bd-dplate{left:0;width:calc(var(--bd-left,0px) + 48px);
+  -webkit-mask:linear-gradient(90deg,#000 calc(100% - 60px),transparent);
+  mask:linear-gradient(90deg,#000 calc(100% - 60px),transparent);
+  background:radial-gradient(70% 34% at 100% 100%,color-mix(in oklab,var(--bd-4) 13%,transparent),transparent 72%),
+    radial-gradient(60% 30% at 100% 0,color-mix(in oklab,var(--bd-1) 6%,transparent),transparent 72%)}
+.sy-bd-d .lift{position:absolute;inset:0;transition:opacity .4s var(--sy-ease-out)}
+.sy-bd-d .cl{position:absolute;inset:0;transition:opacity .6s var(--sy-ease-out),filter .6s;
+  -webkit-mask:radial-gradient(64% 44% at 50% 44%,rgba(0,0,0,.2) 62%,#000 100%);
+  mask:radial-gradient(64% 44% at 50% 44%,rgba(0,0,0,.2) 62%,#000 100%)}
+/* Đoạn chat: cột chữ giữ yên, màu ở hai lề và dưới ô soạn tin. */
+html[data-bd-scene="chat"] .sy-bd-d :is(.cl,.grain){
+  -webkit-mask:linear-gradient(90deg,#000 6%,rgba(0,0,0,.16) 20% 80%,#000 94%),
+    linear-gradient(transparent 78%,#000 94%);
+  mask:linear-gradient(90deg,#000 6%,rgba(0,0,0,.16) 20% 80%,#000 94%) add,linear-gradient(transparent 78%,#000 94%)}
+.sy-bd-d .bl{position:absolute;border-radius:50%;will-change:transform;opacity:.86;
+  transition:opacity .4s var(--sy-ease-out)}
+html[data-bd-stream] .sy-bd-d .b4{transition-duration:.12s}
+.sy-bd-d .b1{left:-22vw;bottom:-34vh;width:max(62vw,460px);height:max(62vw,460px);
+  background:radial-gradient(closest-side,color-mix(in oklab,var(--bd-4) var(--bd-a1),transparent),transparent)}
+.sy-bd-d .b2{right:-20vw;bottom:-36vh;width:max(66vw,480px);height:max(66vw,480px);
+  background:radial-gradient(closest-side,color-mix(in oklab,var(--bd-2) var(--bd-a1),transparent),transparent)}
+.sy-bd-d .b3{right:-18vw;top:-30vh;width:max(52vw,400px);height:max(52vw,400px);
+  background:radial-gradient(closest-side,color-mix(in oklab,var(--bd-1) var(--bd-a2),transparent),transparent)}
+.sy-bd-d .b4{left:22%;bottom:-42vh;width:max(50vw,380px);height:max(42vw,320px);
+  background:radial-gradient(closest-side,color-mix(in oklab,var(--bd-1) var(--bd-a1),transparent),
+    color-mix(in oklab,var(--bd-3) 3%,transparent) 60%,transparent)}
+.sy-bd-d .grey{position:absolute;left:10%;right:10%;bottom:-30vh;height:70vh;border-radius:50%;opacity:0;
+  background:radial-gradient(closest-side,color-mix(in oklab,var(--text-3) 16%,transparent),transparent);
+  transition:opacity .5s var(--sy-ease-out)}
+.sy-bd-d .grid{position:absolute;inset:0;
+  background:radial-gradient(circle,var(--bd-dot) .75px,transparent 1.1px) 0 0/18px 18px;
+  -webkit-mask:radial-gradient(64% 58% at 50% 40%,transparent 45%,#000 100%);
+  mask:radial-gradient(64% 58% at 50% 40%,transparent 45%,#000 100%)}
+.sy-bd-d .grain{position:absolute;inset:0;background-size:160px 160px;opacity:var(--bd-grain);
+  -webkit-mask:radial-gradient(64% 44% at 50% 44%,transparent 62%,#000 100%);
+  mask:radial-gradient(64% 44% at 50% 44%,transparent 62%,#000 100%)}
+:root{--bd-a1:28%;--bd-a2:18%;--bd-dot:rgba(84,92,112,.07);--bd-grain:.035}
+[data-theme="dark"]{--bd-a1:18%;--bd-a2:13%;--bd-dot:rgba(190,198,215,.08);--bd-grain:.045}
+/* Phản ứng (cờ do mist.ts đặt lên <html>). */
+html[data-bd-ev~="typing"] .sy-bd-d :is(.b1,.b2,.b4){opacity:1}
+html[data-bd-ev~="send"] .sy-bd-d .lift{animation:sy-bd-lift 1.2s var(--sy-ease-out) 1}
+@keyframes sy-bd-lift{30%{transform:translateY(-2vh)}to{transform:none}}
+html[data-bd-ev~="done"] .sy-bd-d .lift{animation:sy-bd-bright 1.1s var(--sy-ease-out) 1}
+@keyframes sy-bd-bright{35%{opacity:1;filter:brightness(1.12) saturate(1.15)}}
+html[data-bd-ev~="error"] .sy-bd-d .cl{opacity:.5;filter:saturate(.2)}
+html[data-bd-ev~="error"] .sy-bd-d .grey{opacity:1}
+/* Giảm chuyển động, máy yếu: không có hoạt ảnh nào. */
+html:is([data-motion="reduced"],[data-perf="lite"]) .sy-bd-d *{animation:none}
+@media (prefers-reduced-motion:reduce){.sy-bd-d *{animation:none}}
+}

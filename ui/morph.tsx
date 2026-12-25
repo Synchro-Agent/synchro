@@ -1,51 +1,39 @@
 "use client";
 // Chuyển động khi icon đổi — nhẹ nhàng, không chói mắt. Lúc đứng yên luôn vẽ icon Phosphor gốc (ui/phicon.tsx, sắc nét).
-// - Cặp icon cùng dáng (CLEAN: khay → khay có thư rơi vào, phát ↔ tạm dừng, sáng ↔ tối, ghim ↔ bỏ ghim…): biến hình bằng morphicons (MIT),
-//   lò xo tắt dần không vọt quá (SPRING). morphicons đọc icon qua svgToIcon và biến hình dạng hình tô.
+// - Cặp icon cùng dáng (CLEAN: phát ↔ tạm dừng, sáng ↔ tối, ghim ↔ bỏ ghim…): biến hình bằng morphicons (MIT),
+//   lò xo tắt dần không vọt quá (ui/morphfly.tsx).
 // - Cặp khác dáng: nếu biến hình, phần lòng hình bị tô kín thành mảng đen giữa chừng (đã soi từng khung — chói mắt), nên đổi kiểu mềm trên
 //   chính thẻ <svg>: icon cũ thu nhỏ một chút, nhoè và mờ đi (OUT), rồi icon mới nở ra rõ dần (IN). Không thêm phần tử nào nên bố cục không đổi.
 // Morph: đổi tên là chuyển. HoverMorph: chuyển sang icon b khi rê chuột vào mục chứa nó (.nav-item, nút, liên kết) và dừng ở đó một chút
 // (rê lướt qua thanh bên thì không chạy hàng loạt), rời chuột thì về a. Giảm chuyển động: đổi ngay.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { MorphIcon, type MorphHandle } from "morphicons/react";
-import { svgToIcon } from "morphicons/adapters";
-import { PH } from "./phosphor-data";
+import { whenIdle } from "./idle";
+import type { Flight as FlightView } from "./morphfly";
 import { PhIcon } from "./phicon";
 
-type Data = ReturnType<typeof svgToIcon>;
-const cache = new Map<string, Data>();
-const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
-/** Icon Phosphor (tên Phosphor) ở dạng dữ liệu của morphicons, đọc một lần. */
-export function iconData(ph: string): Data {
-  let d = cache.get(ph);
-  if (!d) {
-    const body = (PH[ph] ?? []).map(([tag, attrs]) => `<${tag} ${Object.entries(attrs).map(([k, v]) => `${k}="${esc(v)}"`).join(" ")} />`).join("");
-    d = svgToIcon(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor">${body}</svg>`);
-    cache.set(ph, d);
-  }
-  return d;
+// Phần biến hình (thư viện morphicons) tải lúc trang rảnh, ngoài gói JS tải đầu. Đổi icon trước khi tệp về, hay tệp
+// không tải được: đổi kiểu mềm.
+let Flight: typeof FlightView | null = null;
+let asked = false;
+function warm() {
+  if (asked) return;
+  asked = true;
+  whenIdle(() => import("./morphfly").then((m) => { Flight = m.Flight; })
+    .catch((e) => { asked = false; console.warn("morph", e); }));
 }
 const reduced = () => typeof document !== "undefined" && (document.documentElement.dataset.motion === "reduced" || matchMedia("(prefers-reduced-motion: reduce)").matches);
 
 // Cặp biến hình sạch (tên Phosphor, hai chiều) — giữ nét viền suốt quá trình.
 const CLEAN = new Set([
-  "tray|tray-arrow-down", "play|pause", "sun|moon", "push-pin|push-pin-slash", "arrows-out-simple|arrows-in-simple", "caret-right|caret-down",
-  "arrow-clockwise|check", "file|folder-simple", "terminal-window|pencil-simple", "rocket-launch|pencil-simple", "arrow-up|arrow-elbow-down-left",
-  "text-aa|speaker-high", "user-sound|users", "users-three|user-sound", "squares-four|house-simple", "speaker-simple-high|sparkle",
+  "play|pause", "sun|moon", "push-pin|push-pin-slash", "arrows-out-simple|arrows-in-simple", "caret-right|caret-down",
+  "arrow-clockwise|check", "file|folder-simple", "terminal-window|pencil-simple", "arrow-up|arrow-elbow-down-left",
+  "text-aa|speaker-high", "user-sound|users", "squares-four|house-simple", "speaker-simple-high|sparkle",
 ]);
 const clean = (a: string, b: string) => CLEAN.has(`${a}|${b}`) || CLEAN.has(`${b}|${a}`);
-const SPRING = { stiffness: 240, damping: 31 }; // ζ ≈ 1: tắt dần, không vọt quá; lặng sau ~0,55 giây
 const SETTLE_MS = 600;
 // Đổi kiểu mềm: icon cũ ra nhanh (120ms), icon mới vào chậm và êm (260ms).
 const SOFT: Keyframe = { opacity: 0, transform: "scale(.78)", filter: "blur(1px)" };
 const OUT_MS = 120, IN_MS = 260;
-
-// Một lần biến hình from → to: gắn với from rồi morphTo(to) ngay sau khi vẽ.
-function Flight({ from, to, size }: { from: string; to: string; size: number }) {
-  const ref = useRef<MorphHandle>(null);
-  useLayoutEffect(() => { ref.current?.morphTo(iconData(to), SPRING); }, [to]);
-  return <MorphIcon ref={ref} icon={iconData(from)} size={size} reducedMotion="user" className="ph mph" />;
-}
 
 export function Morph({ name, size = 18 }: { name: string; size?: number }) {
   const prev = useRef(name);
@@ -84,13 +72,14 @@ export function Morph({ name, size = 18 }: { name: string; size?: number }) {
     };
   };
   useLayoutEffect(() => { if (phase.current === "out") fadeIn(); }, [shown]);
+  useEffect(warm, []);
 
   useEffect(() => {
     if (prev.current === name) return;
     const from = prev.current;
     prev.current = name;
     if (reduced()) { phase.current = ""; if (svg.current) settle(svg.current, false); setFly(null); setShown(name); return; }
-    if (!phase.current && clean(from, name)) {
+    if (Flight && !phase.current && clean(from, name)) {
       setShown(name);
       setFly({ from, to: name, k: Date.now() });
       const t = setTimeout(() => setFly(null), SETTLE_MS);
@@ -100,7 +89,8 @@ export function Morph({ name, size = 18 }: { name: string; size?: number }) {
     if (phase.current !== "out") fadeOut(); // đang mờ đi thì cứ để xong, lúc đó sẽ vẽ tên mới nhất
   }, [name]);
 
-  return fly ? <Flight key={fly.k} from={fly.from} to={fly.to} size={size} /> : <PhIcon ph={shown} size={size} svgRef={svg} />;
+  return fly && Flight ? <Flight key={fly.k} from={fly.from} to={fly.to} size={size} />
+    : <PhIcon ph={shown} size={size} svgRef={svg} />;
 }
 
 const HOVER_DELAY = 90; // rê lướt qua nhanh hơn thế thì icon đứng yên

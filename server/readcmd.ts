@@ -264,25 +264,28 @@ export function readOnlyCmd(cmd: string): boolean {
   return cd < 0 || parts.slice(cd + 1).every((p) => p[0].s !== "git" && !p.some((x) => UP.test(x.s)));
 }
 
-// Chương trình mà cờ và tham số không đổi hẳn việc nó làm.
-const SHARED = new Set(list(`
-  echo mkdir touch cp mv node python python3 tsc eslint prettier jest vitest pytest ruff mypy`));
+// Chương trình mà cờ và tham số không đổi hẳn việc nó làm. node và python thì có (-e chạy mã bất kỳ), cp và mv thì
+// tham số chính là thứ bị ghi đè.
+const SHARED = new Set(list("mkdir touch tsc eslint prettier jest vitest pytest ruff mypy"));
 const SHARED_SUB: Record<string, Set<string>> = {
   git: new Set(["add", "commit"]), go: new Set(list("test build vet fmt")),
   cargo: new Set(list("test build check fmt clippy")),
   ...Object.fromEntries(["npm", "pnpm", "yarn", "bun"].map((x) => [x, new Set(list("test t install i ci add"))])),
 };
-// Cờ chọn chương trình hay thư mục khác cho trình quản lý gói.
-const REROUTE = /^(--(script-shell|shell|node-options|prefix|cwd|dir|userconfig|globalconfig|location|global)|-[cCg])/;
+// Cờ chọn chương trình hay thư mục khác cho trình quản lý gói, và cờ của go, cargo chỉ định chương trình để chạy.
+const REROUTE = new RegExp("^(--(script-shell|shell|node-options|prefix|cwd|dir|userconfig|globalconfig|location"
+  + "|global|config)|-[cCg]|--?(exec|toolexec|vettool)\\b)");
 /** Khóa "luôn cho phép trong phiên này". Chỉ các chương trình ở trên dùng chung một khóa (vd. mọi lệnh npm test);
- *  còn lại, và mọi lệnh kéo theo lệnh khác, thì chỉ đúng lệnh đó: đã cho phép "npm test" không có nghĩa là cho phép
- *  "npm test; rm -rf src", "npm run deploy" hay "tar --to-command". */
+ *  còn lại, và mọi lệnh kéo theo lệnh khác, ghi ra tệp bằng > hay có chỗ không đọc chắc được, thì chỉ đúng lệnh đó:
+ *  đã cho phép "npm test" không có nghĩa là cho phép "npm test; rm -rf src", "npm test > a.ts" hay "npm run deploy". */
 export function cmdKey(cmd: string): string {
   const c = trim(cmd), words = c.split(/[ \t]+/), exact = `bash:=${c}`, [name, sub = "", script = ""] = words;
-  if (parseCmd(c).chained || words.some((x) => REROUTE.test(x.replace(/["'\\]/g, "")) && name !== "git")) return exact;
+  const p = parseCmd(c);
+  const reroute = name !== "git" && words.some((x) => REROUTE.test(x.replace(/["'\\]/g, "")));
+  if (!p.parts || p.chained || reroute) return exact;
   if (SHARED.has(name)) return `bash:${name}`;
   if (Object.hasOwn(SHARED_SUB, name) && SHARED_SUB[name].has(sub)) return `bash:${name} ${sub}`;
-  if (name === "npx" && /^\w[\w@/.-]*$/.test(sub)) return `bash:npx ${sub}`;
+  if (name === "npx" && SHARED.has(sub)) return `bash:npx ${sub}`;
   const run = /^(npm|pnpm|yarn|bun)$/.test(name) && sub === "run" && /^\w[\w:.-]*$/.test(script);
   return run ? `bash:${name} run ${script}` : exact;
 }

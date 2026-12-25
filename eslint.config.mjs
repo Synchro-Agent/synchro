@@ -20,6 +20,10 @@ export default [
       "**/.*/**","tools/vendor-3d/**", "extension/dist/**", "next-env.d.ts",
       // Synchro Desktop có node_modules và bản dựng riêng; mã nguồn desktop/src, desktop/ui vẫn được lint.
       "desktop/node_modules/**", "desktop/dist/**", "desktop/dist-test/**", "desktop/out/**",
+      // Mã Obsidian Prism chép nguyên văn (GPL-3.0, không được sửa): không phải mã của Synchro, luật lint không áp vào.
+      "vendor/obsidian-prism/**",
+      // Test của upstream chuyển sang có tiếng Việt: giữ nguyên mã upstream, không sửa theo luật lint của Synchro.
+      "tests/prism-vendor/ported/**",
     ],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),

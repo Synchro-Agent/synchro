@@ -40,7 +40,7 @@ const HIT = `(() => {
   const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
   for (const s of [".verify-banner", ".sync-warn",
     ".us-ring", ".dock .composer", ".topbar button", ".topbar a", ".art-head", ".art-head button",
-    ".rail", ".shell-side:not(.closed) .side-search"])
+    ".sidebar:not(.closed) .side-mark", ".sidebar:not(.closed) .side-search"])
     for (const e of document.querySelectorAll(s)) {
       const b = box(e);
       if (!seen(e) || b[2] <= b[0] || b[2] <= 0) continue;
@@ -87,10 +87,10 @@ try {
       await sleep(500);
       if ((await shown(".art-panel")) !== art) throw new Error(`${w}px: bảng artifact không ở trạng thái cần đo`);
       for (const side of w === 390 ? [false] : [true, false]) {
-        if ((await shown(".shell-side:not(.closed)")) !== side && w !== 390) {
-          await click(`document.querySelector(".rail-mark")`, "nút thu / mở thanh bên");
+        if ((await shown(".app>aside.sidebar:not(.closed)")) !== side && w !== 390) {
+          await click(`document.querySelector("${side ? ".side-toggle" : ".side-mark"}")`, "nút thu / mở thanh bên");
           await sleep(700);
-          if ((await shown(".shell-side:not(.closed)")) !== side) throw new Error(`${w}px: thanh bên không đổi`);
+          if ((await shown(".app>aside.sidebar:not(.closed)")) !== side) throw new Error(`${w}px: thanh bên không đổi`);
         }
         for (const theme of ["light", "dark"]) {
           await t.theme(theme);
@@ -119,12 +119,28 @@ try {
   }
   await t.ev(`document.querySelector("#act").remove()`);
 
+  // Menu mở đúng chỗ của thông báo (menu Tải về của bảng artifact ở máy tính bảng): thông báo đợi menu đóng mới hiện.
+  await t.size(768, 1024);
+  await sleep(500);
+  await must(`!document.querySelector(".toast")`, 12000, "thông báo trước tắt");
+  await t.ev(`(() => { const m = document.createElement("div"); m.className = "menu"; m.id = "mn";
+    m.style.cssText = "position:fixed;left:380px;top:70px;width:240px;height:200px"; document.body.append(m);
+    [...document.querySelectorAll('.main [aria-label="Sao chép"]')].at(-1).click(); })()`);
+  await must(`!!document.querySelector(".toast")`, 3000, "thông báo");
+  const vis = () => t.ev(`(() => { const e = document.querySelector(".toast:not(.out)");
+    return !!e && e.checkVisibility({ visibilityProperty: true }); })()`);
+  await sleep(3500);
+  ok(!(await vis()), "menu đang mở ngay chỗ đó: thông báo không phủ lên menu");
+  await t.ev(`document.querySelector("#mn").remove()`);
+  await sleep(300);
+  ok(await vis(), "menu đóng: thông báo hiện ra, còn nguyên thời gian đọc");
+
   // Trang Tải ứng dụng: không có khối soạn tin, thông báo ở đáy như cũ.
   await t.size(1280, 900);
   await t.P("Page.navigate", { url: B + "/download" });
   await must(`!!document.querySelector(".dl-top")`, 60000, "trang Tải ứng dụng");
   await t.ev(`(() => { const e = document.createElement("div"); e.className = "toast dl-toast";
-    e.innerHTML = "<span>Đang tải</span>"; document.querySelector(".dl-top").parentElement.append(e); })()`);
+    e.innerHTML = "<span>Đang tải</span>"; document.body.append(e); })()`);
   await sleep(500);
   const d = await t.ev(`(() => { const b = document.querySelector(".dl-toast").getBoundingClientRect();
     return { gap: innerHeight - b.bottom, mid: (b.left + b.right) / 2, h: b.height }; })()`);

@@ -22,7 +22,8 @@ export const SHEETS = [
   // Quả cầu ngọc trai (ui/pearlorb.tsx, chỉ màn Speech dùng): tệp CSS riêng nạp cùng thành phần.
   { css: "ui/styles/pearlorb.css", entries: ["ui/pearlorb.tsx"], prefix: /^pearl-/, min: 3 },
   { css: "ui/styles/speech.css", entries: ["ui/speech/view.tsx", "ui/voicemode.tsx"], prefix: /^(sp|vm)(-|$)/ },
-  { css: "ui/styles/codeview.css", entries: ["ui/codeview.tsx", "ui/browserhub.tsx"], prefix: /^(cvg?|bp|ctxp|ext)(-|$)/ },
+  { css: "ui/styles/codeview.css", entries: ["ui/browserhub.tsx", "ui/codespace/panes.tsx"],
+    prefix: /^(cvg?|bp|ctxp|ext)(-|$)/ },
   { css: "ui/styles/brainview.css", entries: ["ui/brainui.tsx"], prefix: /^(bw|bn)(-|$)/ },
   { css: "ui/styles/download.css", entries: ["ui/download/view.tsx"], prefix: /^dl(-|$)/ },
   { css: "ui/styles/projects.css", entries: ["ui/projects.tsx"], prefix: /^pj-(?!(row|tg|ic|kids)$)/ },

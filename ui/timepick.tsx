@@ -97,7 +97,7 @@ export function TimePick({ value, onChange }: { value: string; onChange: (v: str
           else if (e.key === "Escape") { if (open) stopEsc(e); setDraft(value); setOpen(false); }
           else if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); focusSel(); }
         }} />
-      <button type="button" className="tpk-ic" tabIndex={-1} aria-label={tr("Chọn giờ")} onMouseDown={(e) => e.preventDefault()} onClick={() => { if (open) setOpen(false); else { inp.current?.focus(); setOpen(true); } }}><I.Clock size={15} /></button>
+      <button type="button" className="tpk-ic" tabIndex={-1} aria-label={tr("Chọn giờ")} onMouseDown={(e) => e.preventDefault()} onClick={() => { if (open) setOpen(false); else { inp.current?.focus(); setOpen(true); } }}><I.Clock size={16} /></button>
       {open && pos && createPortal(
         <div ref={pop} className="menu tpk-pop" data-floating style={pos} role="dialog" aria-label={tr("Chọn giờ")} onMouseDown={(e) => { if ((e.target as HTMLElement).tagName !== "BUTTON") e.preventDefault(); }}>
           <div className="tpk-cols">

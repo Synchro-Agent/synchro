@@ -5,7 +5,7 @@
 import { loadTs } from "../lib/ts.mjs";
 
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
-const GH = process.env.MOCK_GH ?? "http://127.0.0.1:4013";
+const GH = process.env.GH_URL ?? "http://127.0.0.1:4013";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(typeof x === "string" ? x : JSON.stringify(x)).slice(0, 600)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

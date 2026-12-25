@@ -1,11 +1,11 @@
-// Tạo ảnh qua lượt chat thật trên Synchro giả lập (npm run dev:mock; đổi địa chỉ bằng SYNCHRO_URL, SYNCHRO_MOCK_URL): mọi model gọi được generate_image qua cầu nối MCP hoặc vòng lặp
+// Tạo ảnh qua lượt chat thật trên Synchro giả lập (npm run dev:mock; đổi địa chỉ bằng SYNCHRO_URL, MOCK_URL): mọi model gọi được generate_image qua cầu nối MCP hoặc vòng lặp
 // công cụ của khóa API, ảnh thành tệp của đúng tài khoản, nhật ký làm việc, Dừng, hạn mức dung lượng, ảnh Antigravity tự tạo, đường nhanh. Phần lõi: tests/api/imagegen.test.mjs.
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 
-const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.SYNCHRO_MOCK_URL ?? "http://127.0.0.1:4010";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 const DATA = path.resolve(process.env.DATA_DIR_MOCK ?? "data-mock"), HOME = path.join(DATA, "engine");
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(typeof x === "string" ? x : JSON.stringify(x)).slice(0, 900)); };

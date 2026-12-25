@@ -138,9 +138,9 @@ ok(/^TOPRULE: none/.test(r.j?.text ?? ""), "lời gọi nội bộ qua gói khô
 console.log("5. Synchro Code: quy tắc đứng đầu, có git_push / create_pull_request");
 const S = newSid();
 r = await turn(seq([{ tool: "write_file", args: { path: `a-${TAG}.txt`, content: "x\n" } }]), S, { perm: { mode: "auto", allow: [] } });
-q = [...((await hist()).anthropic ?? [])].reverse().find((x) => JSON.stringify(x.messages ?? "").includes(`a-${TAG}.txt`) && /Synchro Code/.test(sysText(x)));
+q = [...((await hist()).anthropic ?? [])].reverse().find((x) => JSON.stringify(x.messages ?? "").includes(`a-${TAG}.txt`) && /Bạn là Levitate/.test(sysText(x)));
 sys = sysText(q);
-ok(sys.startsWith("<top_rule>") && sys.includes(MY) && sys.indexOf("<top_rule>") < sys.indexOf("Bạn là Synchro Code"), "lời nhắc của agent mở đầu bằng quy tắc", sys.slice(0, 300));
+ok(sys.startsWith("<top_rule>") && sys.includes(MY) && sys.indexOf("<top_rule>") < sys.indexOf("Bạn là Levitate"), "lời nhắc của agent mở đầu bằng quy tắc", sys.slice(0, 300));
 const tn = (q?.tools ?? []).map((t) => t.name);
 ok(tn.includes("git_push") && tn.includes("create_pull_request") && /git_push/.test(sys) && !/nhắc người dùng bấm nút Push/.test(sys), "agent có công cụ đẩy code và mở PR, không còn bảo người dùng tự bấm Push", tn);
 

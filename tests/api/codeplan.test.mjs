@@ -1,7 +1,7 @@
 // Synchro Code chạy bằng gói subscription như bằng khóa API (npm run dev:mock, workspace giả lập, CLI giả lập):
 // Claude Code, Codex, Antigravity làm việc trong workspace bằng đúng bộ công cụ của Synchro Code qua cầu nối MCP
 // (sửa tệp, chạy lệnh, danh sách việc), sự kiện cho giao diện giống vòng lặp khóa API, tin nhắn thêm ghép vào giữa chừng.
-const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = "http://127.0.0.1:4010";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 600)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

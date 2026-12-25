@@ -9,21 +9,26 @@ export async function registerNode() {
   ops.captureConsole();
   // Độ trễ vòng lặp sự kiện: dòng [timing] loop mỗi 60 giây, số mới nhất ở Cài đặt → Sức khỏe hệ thống (server/loopdelay.ts).
   (await import("./server/loopdelay")).startLoopMonitor(Number(process.env.SYNCHRO_LOOP_LOG_MS) || 60_000);
-  // Tắt êm (NEXT_MANUAL_SIG_HANDLE, ecosystem.config.cjs): SIGTERM → lượt mới nhận 503 + Retry-After, chờ tối đa 25 giây cho lượt đang chạy, dừng litestream, thoát.
-  const { installShutdown, onDrain } = await import("./server/drain");
-  const { releasePrimary, startRole } = await import("./server/role");
+  // Tắt êm (NEXT_MANUAL_SIG_HANDLE, ecosystem.config.cjs): SIGTERM → lượt mới nhận 503 + Retry-After, chờ tối đa 25
+  // giây cho lượt đang chạy, dừng litestream, nhường vai cho bản mới, chờ nốt yêu cầu dài, thoát.
+  const { installShutdown, longJobs, onDrain } = await import("./server/drain");
+  const { releasePrimary, startRole, takenOver } = await import("./server/role");
   // Lượt chat và lượt Code đang chạy (RunService, server/runs/): một bản đồ lượt sống dùng chung qua globalThis giữa các gói route.
-  let busy = () => 0, describe = () => "0 lượt", partials = () => 0;
+  let busy = () => 0, describe = () => "0 lượt", handOver = async () => {};
   void import("./server/runs/service").then(({ RunService: rs }) => {
     busy = rs.busy;
-    partials = rs.persistPartials;
+    handOver = () => rs.handOver();
     describe = rs.describe;
   }).catch((e) => console.error("[deploy]", e));
   installShutdown({
     busy: () => busy(),
-    describe: () => describe(),
+    describe: () => describe() + (longJobs() ? `, ${longJobs()} yêu cầu dài` : ""),
     timeoutMs: Number(process.env.SYNCHRO_DRAIN_MS) || undefined,
-    stop: async () => { partials(); await (await import("./server/litestream")).stopLitestream(); releasePrimary(); },
+    takenOver,
+    stop: async () => {
+      const { stopLitestream } = await import("./server/litestream");
+      try { await Promise.all([handOver(), stopLitestream()]); } finally { releasePrimary(); }
+    },
   });
   // Ở mọi tiến trình (kể cả secondary): bảng chat sẵn sàng cho yêu cầu đầu tiên.
   setTimeout(async () => {

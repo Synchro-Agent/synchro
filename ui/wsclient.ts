@@ -4,6 +4,7 @@ import { create } from "zustand";
 import type { AgentEvent, PlanItem } from "../shared/types/agent";
 import { readCodeStream } from "../shared/runstream";
 import { postTurn } from "./turnretry";
+import { desk, deskAfterTurn, deskSync, deskTurn } from "./desktop/bridge";
 
 export type { AgentEvent, PlanItem };
 export type WsStatus = { available: boolean; reason?: string; running?: boolean; idleMin?: number };
@@ -49,7 +50,19 @@ export async function json<T>(r: Response): Promise<T> {
   }
   return j as T;
 }
-export const wsStatus = () => fetch("/api/ws", { cache: "no-store" }).then((r) => json<WsStatus>(r));
+/** Phiên làm trên thư mục của máy Mac này (chỉ trong Synchro Desktop): khóa quyền thư mục, hoặc null. */
+async function macKey(sid: unknown): Promise<string | null> {
+  const chat = `code-${String(sid)}`;
+  const list = await desk()?.folders(chat).catch((e: unknown) => {
+    console.warn("[desk] thư mục của phiên:", e);
+    return [];
+  });
+  return list?.length ? chat : null;
+}
+/** sid: phiên trên thư mục của máy thì chạy được cả khi workspace đám mây đang tắt. */
+export const wsStatus = async (sid?: number): Promise<WsStatus> =>
+  (sid !== undefined && (await macKey(sid)) ? { available: true }
+    : json<WsStatus>(await fetch("/api/ws", { cache: "no-store" })));
 export const wsOp = <T = Record<string, unknown>>(op: string, sid: number | null, body: Record<string, unknown> = {}) =>
   fetch("/api/ws", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op, sid: sid === null ? undefined : String(sid), ...body }) }).then((r) => json<T>(r));
 export const gitOp = (sid: number, action: string, body: Record<string, unknown> = {}) => wsOp<GitState>("git", sid, { action, ...body });
@@ -63,12 +76,13 @@ const readLines = (r: Response, on: (e: AgentLine) => void) => readCodeStream(r,
 const sleep = (ms: number, signal: AbortSignal) => new Promise<void>((ok) => { const t = setTimeout(ok, ms); signal.addEventListener("abort", () => { clearTimeout(t); ok(); }, { once: true }); });
 // Nối lại lượt đang chạy ở máy chủ, tự thử lại khi mất mạng. false: máy chủ không còn lượt này (vừa khởi động lại) hoặc nối không được quá lâu.
 async function follow(sid: string, on: (e: AgentLine) => void, signal: AbortSignal, st: { seq: number; ended: boolean }) {
-  // 202: lượt đang chạy nốt ở bản cũ trong lúc deploy (tối đa ~30 giây): chờ rồi hỏi lại, tối đa ~90 giây, không tính là lỗi.
+  // 202: lượt đang chạy nốt ở bản cũ trong lúc deploy (thường ~30 giây, tối đa
+  // ~5 phút khi bản cũ còn chờ việc Speech dài): chờ rồi hỏi lại, không tính là lỗi.
   let elsewhere = 0;
   for (let fails = 0; fails < 60 && !signal.aborted; ) {
     try {
       const r = await fetch(`/api/agent?sid=${encodeURIComponent(sid)}&after=${st.seq}`, { signal, cache: "no-store", headers: STREAM });
-      if (r.status === 202) { if (++elsewhere > 45) return false; await sleep(2000, signal); continue; }
+      if (r.status === 202) { if (++elsewhere > 160) return false; await sleep(2000, signal); continue; }
       if (r.status === 204 || r.status === 401) return false;
       if (r.ok && r.body) { fails = 0; await readLines(r, on); if (st.ended) return true; } else fails++;
     } catch { if (signal.aborted) return true; fails++; }
@@ -79,9 +93,18 @@ async function follow(sid: string, on: (e: AgentLine) => void, signal: AbortSign
 export const GONE = "Máy chủ vừa khởi động lại hoặc mất kết nối quá lâu nên không theo dõi tiếp được lượt này. Phần đã làm vẫn còn trong workspace.";
 
 // Chạy agent: đọc luồng của lượt từ /api/agent. Lượt chạy ở máy chủ độc lập với kết nối: signal chỉ ngừng nghe, muốn dừng lượt thì gọi stopAgent.
+const MAC_AWAY = "Synchro Desktop chưa nối được với máy chủ. Đợi vài giây rồi gửi lại.";
 export async function streamAgent(body: Record<string, unknown>, on: (e: AgentLine) => void, signal: AbortSignal) {
   const st = { seq: 0, ended: false, started: false };
   const seen = (e: AgentLine) => { if (e.s) st.seq = e.s; if (e.t === "run") st.started = true; if (e.t === "end") st.ended = true; on(e); };
+  // Phiên trên thư mục của máy: quét lại thư mục rồi gửi kèm máy nào, để máy chủ chạy lượt ở đúng máy đó.
+  const mac = await macKey(body.sid);
+  if (mac) {
+    await deskSync(mac);
+    const desktop = await deskTurn(mac);
+    if (!desktop) throw new WsError(MAC_AWAY, 503);
+    body = { ...body, desktop };
+  }
   try {
     const r = await postTurn("/api/agent", { method: "POST", headers: { "content-type": "application/json", ...STREAM }, body: JSON.stringify(body), signal });
     if (!r.ok || !r.body) { const j = await r.json().catch(() => ({})); throw new WsError((j as { error?: string }).error || `Lỗi ${r.status}`, r.status); }
@@ -90,6 +113,7 @@ export async function streamAgent(body: Record<string, unknown>, on: (e: AgentLi
     if (signal.aborted || e instanceof WsError || !st.started) throw e;
   }
   if (!st.ended && !signal.aborted && !(await follow(String(body.sid), seen, signal, st))) on({ t: "error", error: GONE });
+  if (mac) deskAfterTurn(mac);
 }
 /** Mở lại phiên: lượt của phiên còn ở máy chủ không. gone: máy chủ trả lời chắc chắn là không có lượt nào; null: chưa biết (mất mạng, hết phiên đăng nhập). */
 // 202: lượt đang chạy nốt ở bản cũ trong lúc deploy: coi là đang chạy (hiện bận, nút Dừng), nối vào thì follow() chờ tới khi xong.
@@ -120,9 +144,14 @@ type CodeUi = {
   status: WsStatus | null;
   setStatus: (s: WsStatus | null) => void;
   git: Record<number, GitState | undefined>;
+  // Số lần git của phiên đã được ghi: lần đọc trạng thái (readGit) bắt đầu trước một lần ghi thì kết quả của nó đã cũ.
+  gitRev: Record<number, number>;
   setGit: (sid: number, g: GitState | undefined) => void;
   openFile: { path: string; diff?: boolean; n: number } | null;
   showFile: (path: string, diff?: boolean) => void;
+  /** Đưa một tệp / thư mục ra trước trong cây thư mục (không mở nội dung). */
+  treeAt: { sid: number; path: string; n: number } | null;
+  showInTree: (sid: number, path: string) => void;
   termTab: { tab: "log" | "term"; n: number } | null;
   showTerm: (tab: "log" | "term") => void;
 };
@@ -130,12 +159,28 @@ export const useCodeUi = create<CodeUi>((set) => ({
   status: null,
   setStatus: (status) => set({ status }),
   git: {},
-  setGit: (sid, g) => set((s) => ({ git: { ...s.git, [sid]: g } })),
+  gitRev: {},
+  setGit: (sid, g) => set((s) => ({
+    git: { ...s.git, [sid]: g }, gitRev: { ...s.gitRev, [sid]: (s.gitRev[sid] ?? 0) + 1 },
+  })),
   openFile: null,
+  treeAt: null,
+  showInTree: (sid, path) => set((s) => ({ treeAt: { sid, path, n: (s.treeAt?.n ?? 0) + 1 } })),
   showFile: (path, diff) => set((s) => ({ openFile: { path, diff, n: (s.openFile?.n ?? 0) + 1 } })),
   termTab: null,
   showTerm: (tab) => set((s) => ({ termTab: { tab, n: (s.termTab?.n ?? 0) + 1 } })),
 }));
+
+/**
+ * Đọc trạng thái git của phiên vào kho chung. Trong lúc chờ mà thao tác khác đã ghi kết quả mới hơn (clone vừa xong
+ * trong khi lần đọc chạy trên máy lúc thư mục còn trống) thì bỏ kết quả cũ, không đè lên.
+ */
+export async function readGit(sid: number): Promise<void> {
+  const rev = useCodeUi.getState().gitRev[sid] ?? 0;
+  const g = await gitOp(sid, "status");
+  const s = useCodeUi.getState();
+  if ((s.gitRev[sid] ?? 0) === rev) s.setGit(sid, g);
+}
 
 export const isLocalUrl = (u: string) => /^(https?:\/\/)?(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(u) || /^(about|chrome-error):/i.test(u);
 export const planDone = (p?: PlanItem[]) => !!p?.length && p.every((x) => x.status === "completed");

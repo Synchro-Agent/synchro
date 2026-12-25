@@ -4,20 +4,23 @@ import "server-only";
 import crypto from "node:crypto";
 import http from "node:http";
 import https from "node:https";
-import { appUrl, AuthError, can, type UserRow } from "./authstore";
+import { appUrl, AuthError, can, deniedMsg, type UserRow } from "./authstore";
+import { WORK } from "../shared/workroot";
 import type { Surface } from "../shared/surface";
 
 const AGENT = (process.env.WS_AGENT_URL ?? "").replace(/\/$/, "");
 const SECRET = process.env.WS_AGENT_SECRET ?? "";
-export const WORK = "/home/user/work";
+export { WORK };
 
 export const wsConfigured = () => !!AGENT && SECRET.length >= 32;
 /** Dịch vụ workspace còn trả lời không (cho /api/health). */
 export const agentAlive = () => fetch(`${AGENT}/health`, { signal: AbortSignal.timeout(3000) }).then((r) => r.ok, () => false);
 export const wsAllowed = (u: UserRow) => wsConfigured() && can(u, "code") && can(u, "sandbox");
+export const wsDenied = (u: UserRow) => deniedMsg(u, ["code", "sandbox"],
+  "Quản trị viên chưa cho phép tài khoản của bạn dùng workspace (Cloud sandbox).");
 export function requireWs(u: UserRow) {
   if (!wsConfigured()) throw new AuthError("Máy chủ chưa bật workspace.", 501);
-  if (!can(u, "code") || !can(u, "sandbox")) throw new AuthError("Quản trị viên chưa cho phép tài khoản của bạn dùng workspace (Cloud sandbox).", 403);
+  if (!can(u, "code") || !can(u, "sandbox")) throw new AuthError(wsDenied(u), 403);
 }
 
 // Id phiên code (Date.now() ở trình duyệt) -> tên thư mục.

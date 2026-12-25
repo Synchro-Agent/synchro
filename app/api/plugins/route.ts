@@ -1,4 +1,4 @@
-import { AuthError, can, handle, isAdmin, limit, requireUser, sameOrigin } from "../../../server/authstore";
+import { AuthError, bodyOf, can, handle, isAdmin, limit, requireUser, sameOrigin } from "../../../server/authstore";
 import { catalogInstalled, findLinkDup, installPlugin, linkDupMessage, listPlugins, listPluginsLite, parseRepo, PluginError, previewPlugin, studioOf, studioPage, studioSummary, type PluginDef } from "../../../server/plugins";
 import { PLUGIN_DIR } from "../../../shared/plugindir";
 import { closedReason, dirDef, dirEntry } from "../../../server/claudedir";
@@ -35,7 +35,7 @@ export const POST = handle(async (req: Request) => {
   sameOrigin(req);
   const { user } = requireUser(req);
   if (!can(user, "skills")) throw new AuthError("Quản trị viên chưa cho phép tài khoản của bạn dùng Skills và Plugins.", 403);
-  const b = await req.json().catch(() => ({}));
+  const b = await bodyOf(req);
   const scope = b.scope === "org" ? "org" : "personal";
   if (scope === "org" && !isAdmin(user)) throw new AuthError("Chỉ quản trị viên mới cài được plugin cho cả tổ chức.", 403);
   let def: PluginDef | undefined;

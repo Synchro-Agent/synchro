@@ -1,4 +1,4 @@
-// Cài đặt Synchro Code của từng người (server/codestore.ts lưu, ui/codesync.ts và ui/codeview.tsx đọc).
+// Cài đặt Synchro Code của từng người (server/codestore.ts lưu, ui/codesync.ts và ui/codespace/ đọc).
 // Chỉ có kiểu (xóa khi biên dịch): mô-đun gốc xuất lại các kiểu này nên mã đang nhập từ đó không đổi.
 import type { CodeStyle } from "../codestyle";
 

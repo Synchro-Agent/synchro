@@ -2,7 +2,7 @@
 // Synchro thấy khi dò → tự thử (chữ, công cụ, ảnh) → cho dùng, nhãn "Mới", chế độ Tự động chọn bản mới nhất của dòng → báo quản trị viên.
 // Model thử không đạt thì ở "đang thử", chat không dùng; hãng từ chối tham số thì Synchro học và gửi đúng; hãng gỡ model thì người đang
 // chọn nó được chuyển sang bản mới nhất cùng dòng. Quản trị viên: tắt tự nhận theo hãng, dùng ngay, ghim, ẩn.
-const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.SYNCHRO_MOCK_URL ?? "http://127.0.0.1:4010";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 600)); };
 const client = (cookie = "") => async (method, p, body) => {

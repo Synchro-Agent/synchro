@@ -120,6 +120,14 @@ export const VI2EN: Record<string, string> = {
     "Synchro will connect to {s} instead of the official server. Only agree if you set this address yourself.",
   "Dùng máy chủ chính thức": "Use the official server",
   "Mở máy chủ thử nghiệm": "Open the test server",
+  "Chuyển Synchro vào Applications?": "Move Synchro to Applications?",
+  "Synchro đang chạy từ tệp tải về. Ở trong Applications, app mới tự cập nhật được.":
+    "Synchro is running from the downloaded file. It can only update itself from the Applications folder.",
+  "Chuyển vào Applications": "Move to Applications",
+  "Để sau": "Not now",
+  "Chưa chuyển được Synchro": "Couldn't move Synchro",
+  "Hãy kéo Synchro vào thư mục Applications trong Finder rồi mở lại.":
+    "Drag Synchro to the Applications folder in Finder, then open it again.",
   "Máy chủ thử nghiệm": "Test server",
   "Máy chủ thử nghiệm: {s}": "Test server: {s}",
   "Hủy": "Cancel",

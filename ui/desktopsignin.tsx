@@ -4,7 +4,7 @@
 // cũng không sao.
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Check, Laptop } from "lucide-react";
+import * as I from "./icons";
 import { Lockup } from "./brand";
 import { tr } from "./i18n";
 import { LangSwitch } from "./langswitch";
@@ -75,7 +75,7 @@ export function DesktopSignin() {
         {stage === "ask" && info?.user && (
           <>
             <div className="rp-ico">
-              <Laptop size={20} />
+              <I.Laptop size={20} />
             </div>
             <h1>Đăng nhập Synchro Desktop?</h1>
             <p className="rp-lead">Synchro Desktop muốn đăng nhập bằng tài khoản của bạn.</p>
@@ -105,7 +105,7 @@ export function DesktopSignin() {
         {stage === "login" && (
           <>
             <div className="rp-ico">
-              <Laptop size={20} />
+              <I.Laptop size={20} />
             </div>
             <h1>Đăng nhập Synchro Desktop</h1>
             <p className="rp-lead">
@@ -119,7 +119,7 @@ export function DesktopSignin() {
         {stage === "done" && (
           <>
             <div className="rp-ico">
-              <Check size={20} />
+              <I.Check size={20} />
             </div>
             <h1>Xong, quay lại Synchro Desktop</h1>
             <p className="rp-lead">Trình duyệt sẽ mở lại Synchro Desktop. Nếu không thấy, bấm nút bên dưới.</p>
@@ -131,7 +131,7 @@ export function DesktopSignin() {
         {stage === "bad" && (
           <>
             <div className="rp-ico">
-              <Laptop size={20} />
+              <I.Laptop size={20} />
             </div>
             <h1>Lượt đăng nhập đã hết hạn</h1>
             <p className="rp-lead">

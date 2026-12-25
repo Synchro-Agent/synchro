@@ -8,9 +8,11 @@ import { AUTH_VI2EN } from "./i18n-auth";
 import { FX_VI2EN } from "./i18n-features";
 import { ORCH_RULES_EN, ORCH_VI2EN } from "./i18n-orchestra";
 import { BUG_RULES_EN, BUG_VI2EN } from "./i18n-bugreport";
+import { CODESPACE_RULES_EN, CODESPACE_SAME, CODESPACE_VI2EN } from "./i18n-codespace";
 import { ERR_RULES_EN, ERR_VI2EN } from "./i18n-chaterr";
 import { PLANLOGIN_RULES_EN, PLANLOGIN_VI2EN } from "./i18n-planlogin";
 import { CX_VI2EN, cxActEn } from "./cxactions";
+export { cxActEn };
 import { DESK_VI2EN } from "./i18n-desktop";
 import { DESKB_RULES_EN, DESKB_VI2EN } from "./i18n-desktop-bridge";
 /** Thời gian chờ "2 giờ 5 phút" / "45 phút" / "3 ngày" (limitmsg.ts waitVi) sang tiếng Anh. */
@@ -57,6 +59,8 @@ export const VI2EN: Record<string, string> = {
   "Đang mở đoạn chat…": "Opening this chat…",
   "Đang mở đoạn chat, hãy thử lại sau giây lát": "This chat is still opening. Try again in a moment.",
   "Đoạn chat sẽ bị xóa khỏi mọi thiết bị, cùng với lịch sử phiên của model, ghi chú trong Bộ não, liên kết chia sẻ, và tệp chỉ đoạn chat này dùng. Bản đã có trong sao lưu của máy chủ mất đi theo vòng xoay, tối đa khoảng 5 tuần. Không hoàn tác được.": "The chat will be deleted from every device, along with the model's session history, its Brain notes, its share link and files only this chat uses. Copies already in server backups disappear as they rotate, within about 5 weeks. This can't be undone.",
+  "Sẽ bị xóa khỏi mọi thiết bị, cùng với ghi chú trong Bộ não và liên kết chia sẻ. Không hoàn tác được.":
+    "They will be deleted from all your devices, along with their Brain notes and share links. This can't be undone.",
   "Các đoạn chat đã chọn sẽ bị xóa khỏi mọi thiết bị, cùng với ghi chú trong Bộ não và liên kết chia sẻ. Không hoàn tác được.": "The selected chats will be deleted from all your devices, along with their notes in the Brain and any share links. This can't be undone.",
   "Bạn đang chia sẻ quá nhiều đoạn chat. Hãy dừng bớt trong Cài đặt → Quyền riêng tư.": "You are sharing too many chats. Stop some in Settings → Privacy.",
   "Liên kết chia sẻ": "Share link",
@@ -117,8 +121,6 @@ export const VI2EN: Record<string, string> = {
   "Đang bật workspace…": "Starting workspace…",
   "Đang bật trình duyệt của workspace…": "Starting the workspace browser…",
   "Đã ngắt kết nối trình duyệt.": "Browser disconnected.",
-  "File đang mở sẽ hiện ở đây": "Open files appear here",
-  "Chọn một file trong cây thư mục, hoặc bấm vào tên file trong cuộc trò chuyện.": "Pick a file in the tree, or click a file name in the conversation.",
   "File nhị phân": "Binary file",
   "Không hiển thị được dạng văn bản.": "Cannot be shown as text.",
   "Lọc file": "Filter files",
@@ -206,7 +208,7 @@ export const VI2EN: Record<string, string> = {
   "Không chuyển được tệp": "Could not convert the file",
   "Hỗ trợ PDF, Word, Excel, PowerPoint, HTML, CSV, JSON, ảnh, âm thanh, EPUB, ZIP… (MarkItDown)": "Supports PDF, Word, Excel, PowerPoint, HTML, CSV, JSON, images, audio, EPUB, ZIP… (MarkItDown)",
   "Không lấy được nội dung tệp": "Could not get the file content",
-  "Hướng dẫn sử dụng Synchro Code": "Synchro Code user guide",
+  "Hướng dẫn sử dụng Levitate": "Levitate user guide",
   "Bắt đầu nhanh": "Quick start",
   "Chế độ làm việc": "Work modes",
   "Bôi chọn văn bản": "Text selection",
@@ -264,7 +266,8 @@ export const VI2EN: Record<string, string> = {
   "Dữ liệu của tài khoản này vẫn được giữ trên thiết bị cho lần đăng nhập sau.": "This account's data is kept on this device for the next time you sign in.",
   "Xóa dữ liệu trên thiết bị này": "Clear data on this device",
   "Đoạn chat, dự án và bản nháp của tài khoản này được xóa khỏi trình duyệt. Đăng nhập lại thì tải về từ máy chủ.": "This account's chats, projects and drafts are removed from this browser. Sign in again to download them from the server.",
-  "Phiên Code chỉ lưu trên thiết bị này (chưa bật Đồng bộ phiên ở Cài đặt → Synchro Code) cũng sẽ bị xóa.": "Code sessions saved only on this device (session sync is off in Settings → Synchro Code) will be deleted too.",
+  "Phiên Code chỉ lưu trên thiết bị này (chưa bật Đồng bộ phiên ở Cài đặt của Levitate) cũng sẽ bị xóa.":
+    "Code sessions saved only on this device (session sync is off in Levitate Settings) will be deleted too.",
   "Một số đoạn chat hoặc phiên Code chưa lên được máy chủ (mất mạng hoặc máy chủ lỗi). Xóa bây giờ sẽ mất phần đó. Bỏ chọn ô trên để giữ lại trên thiết bị này.": "Some chats or Code sessions haven't reached the server yet (no connection or a server error). Clearing now will lose them. Uncheck the box above to keep them on this device.",
   "Đang lưu lên máy chủ…": "Saving to the server…",
   "Vẫn xóa và đăng xuất": "Clear anyway and log out",
@@ -272,7 +275,7 @@ export const VI2EN: Record<string, string> = {
   "Phím tắt": "Keyboard shortcuts", "Mở cài đặt": "Open settings", "Mở/đóng thanh bên": "Toggle sidebar", "Tìm kiếm đoạn chat ": "Search chats",
   "Xuống dòng trong tin nhắn": "New line in message", "Đóng hộp thoại / menu": "Close dialog / menu",
   "Chọn gói phù hợp với bạn": "Choose the plan that fits you", "Gói hiện tại": "Current plan", "Nâng cấp lên Max": "Upgrade to Max", "Nâng cấp lên Pro": "Upgrade to Pro",
-  "Gấp 5–20 lần Pro, truy cập sớm tính năng mới": "5–20× more than Pro, early access to new features", "Nhiều lượt dùng hơn, Synchro Code, Projects, nghiên cứu": "More usage, Synchro Code, Projects, research",
+  "Gấp 5–20 lần Pro, truy cập sớm tính năng mới": "5–20× more than Pro, early access to new features", "Nhiều lượt dùng hơn, Levitate, Projects, nghiên cứu": "More usage, Levitate, Projects, research",
   "Mạnh nhất cho việc phức tạp": "Most capable for complex work", "Cân bằng tốc độ và chất lượng": "Balances speed and quality", "Nhanh nhất cho việc đơn giản": "Fastest for simple tasks",
   "Đã bật bộ nhớ": "Memory on", "Đã tắt bộ nhớ": "Memory off", "Đã bật tìm kiếm web": "Web search on", "Đã tắt tìm kiếm web": "Web search off",
   "Đã tạo dự án": "Project created", "Đã xóa dự án": "Project deleted", "Đã xóa đoạn chat": "Chat deleted", "Đã đăng xuất": "Logged out", "Đã ghim": "Pinned", "Đã xuất dữ liệu": "Data exported", "Đã xuất dữ liệu, nhưng tệp thiếu nội dung của {n} đoạn chat (chưa đọc được trên thiết bị này). Tải lại trang rồi xuất lại.": "Data exported, but the file is missing the content of {n} chat(s) that couldn't be read on this device. Reload the page and export again.",
@@ -423,7 +426,7 @@ export const VI2EN: Record<string, string> = {
   "Hãy điền họ tên và ngày sinh.": "Please fill in your full name and date of birth.",
   // Quyền truy cập
   "Quản trị viên chưa cho phép tài khoản của bạn dùng tính năng này.": "The administrator hasn't allowed your account to use this feature.",
-  "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Code.": "The administrator hasn't allowed your account to use Synchro Code.",
+  "Quản trị viên chưa cho phép tài khoản của bạn dùng Levitate.": "The administrator hasn't allowed your account to use Levitate.",
   "Quản trị viên chưa cho phép tài khoản của bạn dùng model này": "The administrator hasn't allowed your account to use this model",
   "Ảnh đại diện không hợp lệ hoặc quá lớn.": "The profile photo is invalid or too large.",
   "Mã dự án không hợp lệ": "Invalid project id",
@@ -941,7 +944,7 @@ Object.assign(VI2EN, {
   "Không chụp được màn hình": "Couldn't capture the screen", "Trình duyệt này không hỗ trợ chụp màn hình": "This browser can't capture the screen", "Đã đính kèm ảnh chụp màn hình": "Screenshot attached",
   "Đoạn chat mới không thuộc dự án nào": "The new chat won't belong to a project", "Tạo dự án để thêm vào": "Create a project to add to",
   "Thêm từ GitHub": "Add from GitHub", "Đang kiểm tra kết nối GitHub…": "Checking the GitHub connection…", "Máy chủ chưa cấu hình đăng nhập GitHub (GITHUB_CLIENT_ID).": "The server isn't set up for GitHub sign-in (GITHUB_CLIENT_ID).",
-  "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Code (cần cho GitHub).": "An admin hasn't allowed your account to use Synchro Code (needed for GitHub).",
+  "Quản trị viên chưa cho phép tài khoản của bạn dùng Levitate (cần cho GitHub).": "An admin hasn't allowed your account to use Levitate (needed for GitHub).",
   "Kết nối tài khoản GitHub để chọn repo. Synchro chỉ đọc các tệp bạn chọn.": "Connect your GitHub account to pick a repo. Synchro only reads the files you choose.", "Kết nối GitHub": "Connect GitHub",
   "Đang chờ GitHub…": "Waiting for GitHub…", "Tìm repo…": "Search repos…", "Đang tải repo…": "Loading repos…", "Không có repo khớp.": "No matching repos.", "Repo khác": "Other repo", "Lọc tệp…": "Filter files…",
   "Đang đọc cây thư mục…": "Reading the file tree…", "Không đọc được trạng thái GitHub.": "Couldn't read the GitHub status.", "Không lấy được tệp nào.": "Couldn't fetch any files.", "Đang lấy tệp…": "Fetching files…", "Riêng tư": "Private",
@@ -1051,14 +1054,11 @@ Object.assign(VI2EN, {
   "Tệp này không còn trong phiên làm việc. Hãy đính kèm lại rồi ghim.": "This file is no longer in the session. Attach it again and pin it.", "Tài liệu ghim đã gần đầy (tối đa khoảng 200.000 ký tự). Hãy bỏ ghim bớt.": "Pinned documents are almost full (about 200,000 characters max). Unpin some.",
   "Đã ghim tài liệu vào ngữ cảnh của đoạn chat": "Pinned the document to the chat's context",
   // Mức dùng
-  "Phiên hiện tại": "Current session", "Hằng tuần · Opus": "Weekly · Opus", "Hằng tuần · Sonnet": "Weekly · Sonnet", "Hằng tuần · giới hạn theo model": "Weekly · model limit", "Tín dụng sử dụng": "Usage credits", "model Claude và GPT": "Claude and GPT models", "Hằng tuần": "Weekly",
-  "Phiên 5 giờ bắt đầu từ tin nhắn đầu tiên. Hạn mức tuần đặt lại vào một giờ cố định mỗi tuần.": "The 5-hour session starts with your first message. Weekly limits reset at a fixed time each week.",
-  "Hạn mức tùy gói của tài khoản ChatGPT: gói Plus có phiên 5 giờ cuốn chiếu và hạn mức tuần, gói Pro chỉ có hạn mức tuần.": "Limits depend on your ChatGPT plan. Plus has a rolling 5-hour window and a weekly limit; Pro only has a weekly limit.",
-  "Hạn mức tùy gói của tài khoản Google và hồi theo chu kỳ. Model Gemini và model Claude/GPT tính riêng.": "Limits depend on your Google account's plan and refresh over time. Gemini and Claude/GPT models are counted separately.",
-  "Đã chạm giới hạn ·": "Limit reached ·", "Mức dùng": "Usage", "Giới hạn gói": "Plan limits", "Hạn mức gói": "Plan limit", "Giới hạn sử dụng": "Usage limits",
-  "Antigravity đang chờ bạn hoàn tất bước làm quen lần đầu (bảng màu, điều khoản, chia sẻ dữ liệu). Xem Cài đặt → Providers → Gemini.": "Antigravity is waiting for you to finish its first-run setup (color scheme, terms and data sharing). See Settings → Providers → Gemini.",
-  "Synchro chưa đọc được hạn mức của gói.": "Synchro could not read the plan's quota yet.", "Gửi một tin nhắn bằng gói này để xem hạn mức.": "Send a message with this plan to see its limits.", "Xem chi tiết mức dùng": "View usage details",
-  "(giá ước tính)": "(estimated price)", "Bắt đầu khi bạn gửi tin nhắn": "Starts when you send a message", "Giới hạn phiên": "Session limit", "Hằng tuần · mọi model": "Weekly · all models", "Không giới hạn": "Unlimited",
+  "Hằng tuần · giới hạn theo model": "Weekly · model limit",
+  "Tín dụng sử dụng": "Usage credits", "model Claude và GPT": "Claude and GPT models", "Hằng tuần": "Weekly",
+  "Mức dùng": "Usage", "Hạn mức gói": "Plan limit",
+  "Xem chi tiết mức dùng": "View usage details",
+  "Bắt đầu khi bạn gửi tin nhắn": "Starts when you send a message", "Không giới hạn": "Unlimited",
   // Trình duyệt, terminal, git của workspace
   "Tự co giãn": "Responsive", "Máy tính · 1280×800": "Desktop · 1280×800", "Máy tính bảng · 768×1024": "Tablet · 768×1024", "Điện thoại · 390×844": "Phone · 390×844", "Đã xóa dữ liệu duyệt web": "Browsing data cleared",
   "Chưa có hình để lưu": "Nothing to save yet", "Tab mới": "New tab", "Đóng tab": "Close tab", "Tùy chọn trình duyệt": "Browser options", "Đóng trình duyệt": "Close browser", "Mở trong trình duyệt của bạn": "Open in your browser",
@@ -1073,7 +1073,7 @@ Object.assign(VI2EN, {
   "Xem lại": "Review", "Viết tin nhắn… gõ @ để chọn tệp, hàm hoặc tài liệu": "Write a message… type @ to pick files, functions or docs", "Tải cả thư mục": "Upload a folder", "Tải tệp .zip": "Upload a .zip",
   "Tải lên mọi loại tệp, không tự lọc. Có thể kéo thả vào khung chat.": "Upload any file type, nothing is filtered. You can drag and drop into the chat.", "Dừng và giữ lại": "Stop and keep", "Dừng & giữ lại": "Stop & keep",
   "Thả tệp, thư mục hoặc .zip để thêm vào ngữ cảnh": "Drop files, folders or a .zip to add them to the context", "Ngữ cảnh phiên chat ·": "Session context ·", "Giải thích đoạn này": "Explain this", "Bạn muốn sửa đoạn này thế nào?": "How do you want to change this?",
-  "Mọi thứ bạn cần để làm việc hiệu quả với trợ lý lập trình": "Everything you need to work well with the coding assistant", "Bắt đầu chỉ với 3 bước": "Get started in 3 steps", "Mô tả việc cần làm — Synchro Code lo phần còn lại.": "Describe the task — Synchro Code handles the rest.",
+  "Mọi thứ bạn cần để làm việc hiệu quả với trợ lý lập trình": "Everything you need to work well with the coding assistant", "Bắt đầu chỉ với 3 bước": "Get started in 3 steps", "Mô tả việc cần làm — Levitate lo phần còn lại.": "Describe the task — Levitate handles the rest.",
   "Mô tả yêu cầu": "Describe the request", "Gõ vào khung chat, nhấn": "Type in the chat box, press", "để gửi,": "to send,", "để xuống dòng.": "for a new line.", "Đính kèm ngữ cảnh": "Attach context", "Nút": "The",
   "để thêm tệp, thư mục hoặc .zip. Có thể kéo thả thẳng vào khung chat.": "button adds files, folders or a .zip. You can also drag them straight into the chat.", "Xem & chạy kết quả": "See & run the result",
   "Code hiện trong khung xem trước, chạy thử ngay và tự sửa lỗi nếu có.": "Code shows in the preview, runs right away and fixes its own errors.", "tạo phiên code mới. Mọi phiên được lưu ở thanh bên theo thứ tự": "starts a new code session. Sessions are kept in the sidebar in the order",
@@ -1172,7 +1172,7 @@ RULES_EN.push(
 // Chuỗi chỉ gồm các từ này (cùng số, chữ viết tắt, phím tắt) không cần bản dịch; bộ kiểm thử i18n dựa vào đây.
 export const SAME_WORDS = new Set([
   "Synchro", "Claude", "ChatGPT", "Gemini", "Opus", "Sonnet", "Haiku", "Fable", "GPT", "Codex", "Antigravity", "OSS", "Flash", "Pro", "Mini", "Nano", "Lite", "Turbo",
-  "Anthropic", "OpenAI", "Google", "GitHub", "GitLab", "Apple", "Microsoft", "ElevenLabs", "Eleven", "Multilingual", "Scribe", "Notion", "Linear", "Jira", "Confluence",
+  "Anthropic", "OpenAI", "Google", "GitHub", "GitLab", "Apple", "Xcode", "Intel", "Microsoft", "ElevenLabs", "Eleven", "Multilingual", "Scribe", "Notion", "Linear", "Jira", "Confluence",
   "Figma", "Canva", "Miro", "Sentry", "Vercel", "Supabase", "Hugging", "Face", "Cloudflare", "Stripe", "Shopify", "Intercom", "Slack", "Gmail", "Drive", "Asana", "Airtable",
   "Todoist", "Monday", "Fireflies", "Context7", "DeepWiki", "PayPal", "Square", "Zapier", "Obsidian", "Docs", "Sheets", "Word", "Excel", "PowerPoint", "Markdown",
   "Next", "js", "React", "Vite", "TypeScript", "JavaScript", "Python", "FastAPI", "Node", "Express", "Go", "Tailwind", "Vue", "Svelte", "Monaco", "WebContainer", "E2B",
@@ -1353,8 +1353,8 @@ Object.assign(VI2EN, {
     "For the Presentation button: UI/UX Pro Max's slides (HTML with Chart.js, slide-writing formulas) and design-system, Anthropic's theme-factory and frontend-design, Vercel's writing-guidelines. .pptx files are made by running code (python-pptx).",
   "Cho nút Tài liệu: internal-comms, doc-coauthoring (cùng viết tài liệu, đề xuất, đặc tả theo quy trình) và theme-factory của Anthropic, writing-guidelines của Vercel, brand (giọng văn thương hiệu) của UI/UX Pro Max. Tệp .docx / .pdf được tạo bằng chạy code (python-docx, reportlab).":
     "For the Document button: Anthropic's internal-comms, doc-coauthoring (co-writing docs, proposals and specs step by step) and theme-factory, Vercel's writing-guidelines, UI/UX Pro Max's brand (brand voice). .docx / .pdf files are made by running code (python-docx, reportlab).",
-  "playwright-cli của Microsoft, webapp-testing, mcp-builder và skill-creator của Anthropic, react-best-practices và composition-patterns của Vercel. Hợp với Synchro Code.":
-    "Microsoft's playwright-cli, Anthropic's webapp-testing, mcp-builder and skill-creator, Vercel's react-best-practices and composition-patterns. A good fit for Synchro Code.",
+  "playwright-cli của Microsoft, webapp-testing, mcp-builder và skill-creator của Anthropic, react-best-practices và composition-patterns của Vercel. Hợp với Levitate.":
+    "Microsoft's playwright-cli, Anthropic's webapp-testing, mcp-builder and skill-creator, Vercel's react-best-practices and composition-patterns. A good fit for Levitate.",
   "Gồm cả skill Office (docx, pdf, pptx, xlsx), nay Anthropic cũng cấp theo Apache-2.0. Synchro đọc LICENSE.txt của từng skill lúc cài.": "Includes the Office skills (docx, pdf, pptx, xlsx), which Anthropic now also licenses under Apache-2.0. Synchro reads each skill's LICENSE.txt when installing.",
   "Nhiều tác giả": "Various authors", "15 skill về animation, độ mượt, cảm giác native, rà soát chuyển động.": "15 skills on animation, smoothness, native feel and motion review.",
   "Gồm ui-ux-pro-max, design, design-system, ui-styling, brand, banner-design, slides.": "Includes ui-ux-pro-max, design, design-system, ui-styling, brand, banner-design, slides.",
@@ -1396,7 +1396,7 @@ Object.assign(VI2EN, {
   "Trình duyệt của Synchro": "Synchro's browser", "Trình duyệt": "Browser", "Đang bật trình duyệt…": "Starting the browser…", "Dừng": "Stop",
   "Gõ địa chỉ hoặc từ khóa ở thanh trên (từ khóa sẽ tìm trên Google). Hoặc nhờ Synchro trong khung chat, ví dụ “mở trang … rồi điền biểu mẫu giúp mình”: Synchro tự thao tác ngay tại đây, bạn xem và giành lại quyền điều khiển bất cứ lúc nào.":
     "Type an address or keywords in the bar above (keywords search Google). Or ask Synchro in the chat, for example “open … and fill in the form for me”: Synchro works right here while you watch, and you can take over at any time.",
-  "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Code và Cloud sandbox, nên chưa dùng được trình duyệt.": "Your administrator hasn't enabled Synchro Code and Cloud sandbox for your account, so the browser isn't available.",
+  "Quản trị viên chưa cho phép tài khoản của bạn dùng Levitate và Cloud sandbox, nên chưa dùng được trình duyệt.": "Your administrator hasn't enabled Levitate and Cloud sandbox for your account, so the browser isn't available.",
   "Máy chủ chưa bật dịch vụ workspace nên chưa có trình duyệt.": "This server has no workspace service yet, so there is no browser.", "Đang kiểm tra…": "Checking…",
   "Đang đọc trang": "Reading the page", "Đang đọc chữ trên trang": "Reading the page text", "Đang cuộn trang": "Scrolling the page",
   "Đang kéo thả trên trang": "Dragging on the page", "Đang mở tab mới": "Opening a new tab", "Đang chuyển tab": "Switching tabs", "Đang đóng tab": "Closing a tab", "Đang xem các tab": "Listing tabs", "Đang xem các tệp đã tải về": "Listing downloaded files", "Đang đọc tệp vừa tải về": "Reading the downloaded file",
@@ -1507,6 +1507,10 @@ SAME.add("≈{k} token");
 RULES_EN.push(...ORCH_RULES_EN);
 // Báo lỗi (Cài đặt → Báo lỗi / Hộp thư báo lỗi).
 addNew(VI2EN, BUG_VI2EN);
+// Không gian Code riêng (/code).
+addNew(VI2EN, CODESPACE_VI2EN);
+for (const w of CODESPACE_SAME) SAME.add(w);
+RULES_EN.push(...CODESPACE_RULES_EN);
 RULES_EN.push(...BUG_RULES_EN);
 // Lỗi của lượt chat và dòng báo đổi model.
 addNew(VI2EN, ERR_VI2EN);
@@ -1555,7 +1559,8 @@ addNew(VI2EN, {
   "Không hỏi gì: Synchro tự sửa tệp và chạy lệnh để làm xong việc.": "Never asks: Synchro edits files and runs commands on its own to finish the job.",
   "Kiểu xem": "Transcript view", "Kiểu trả lời": "Output style", "Gợi ý: bấm Tab để dùng": "Suggestion: press Tab to use it",
   "Chế độ quyền": "Permission mode", "Quyền của Synchro trong phiên này": "Synchro's permissions in this session",
-  "Đang tắt ở Cài đặt → Synchro Code (Cho phép chế độ Tự động).": "Turned off in Settings → Synchro Code (Allow auto mode).",
+  "Đang tắt ở Cài đặt → Quyền và an toàn (Cho phép chế độ Tự động).":
+    "Turned off in Settings → Permissions and safety (Allow auto mode).",
   "Đã bỏ các quyền \"luôn cho phép\" của phiên": "Cleared this session's \"always allow\" permissions", "quyền \"luôn cho phép\"": "\"always allow\" permissions",
   "Đang chạy": "Running", "Cần bạn": "Needs you", "Chờ xem lại": "Ready for review", "Xong": "Done",
   "Đã khôi phục phiên code": "Code session restored", "Đã lưu trữ phiên code": "Code session archived", "Khôi phục": "Restore", "Code đã lưu trữ ·": "Archived code ·",
@@ -1647,10 +1652,10 @@ addNew(VI2EN, {
   "Mỗi giờ chạy tối đa một lần.": "Runs at most once an hour.",
   "múi giờ của máy này": "this device's time zone",
   "Ngày": "Date",
-  "Synchro Code dùng trình duyệt của Synchro trên máy chủ khi cần mở web.":
-    "Synchro Code uses Synchro's browser on the server when it needs the web.",
-  "Lệnh cần duyệt (khi tắt chế độ Tự động trong Cài đặt → Synchro Code) thành đề xuất ở mục Cần duyệt.":
-    "Commands that need approval (when Auto mode is off in Settings → Synchro Code) become proposals under To approve.",
+  "Levitate dùng trình duyệt của Synchro trên máy chủ khi cần mở web.":
+    "Levitate uses Synchro's browser on the server when it needs the web.",
+  "Lệnh cần duyệt (khi tắt chế độ Tự động trong Cài đặt của Levitate) thành đề xuất ở mục Cần duyệt.":
+    "Commands that need approval (when Auto mode is off in Levitate settings) become proposals under To approve.",
   "Viết như khi nhắn cho Synchro.": "Write it like a message to Synchro.",
   "Mọi thứ chat làm được đều dùng được ở đây: connector, skill, web, chạy code, artifact, ảnh, tệp.":
     "Everything chat can do works here: connectors, skills, web, running code, artifacts, images, files.",
@@ -1706,6 +1711,8 @@ addNew(VI2EN, {
   "Nhớ kết quả các lần trước": "Remember previous results", "So sánh với lần trước, không báo hay đề xuất lại điều đã có.": "Compares with the last run and doesn't repeat what was already reported or proposed.",
   "Tạo và chạy thử ngay": "Create and test now", "Tạo việc tự động": "Create automation",
   "Giao việc cho Synchro, ví dụ: mỗi sáng 8h tra giá cổ phiếu FPT, phân tích và gợi ý giao dịch": "Give Synchro a job, e.g. every morning at 8 check the FPT stock price, analyse it and suggest a trade",
+  "Ví dụ: 8h sáng tra giá cổ phiếu FPT": "For example: check the FPT stock price at 8 am",
+  "Thu nhỏ hình": "Zoom out", "Phóng to hình": "Zoom in",
   "Giao việc cho Synchro": "Give Synchro a job", "Tự đặt": "Set up manually", "Đang lên kế hoạch…": "Planning…", "Lên kế hoạch": "Plan it",
   "Đã bỏ qua đề xuất": "Proposal dismissed", "Đã tạo skill": "Skill created",
   "Synchro đang làm việc đã duyệt, kết quả vào Autopilot":
@@ -1768,9 +1775,9 @@ addNew(VI2EN, {
   "Cách làm": "How it runs", "Tra cứu & xử lý": "Research & process",
   "Tìm web, trình duyệt, Chrome của bạn, connector, skill, chạy code. Hợp với báo cáo, phân tích, theo dõi, soạn nội dung.": "Web search, browser, your Chrome, connectors, skills, code runs. Good for reports, analysis, monitoring and writing.",
   "Làm trong workspace riêng, giữ lại giữa các lần chạy: sửa tệp, chạy lệnh, git, mở pull request trên repo của bạn.": "Works in its own workspace that persists between runs: edits files, runs commands, uses git and opens pull requests on your repos.",
-  "Synchro Code dùng trình duyệt của Synchro trên máy chủ khi cần mở web. Lệnh cần duyệt (khi chế độ Tự động đang tắt trong Cài đặt → Synchro Code) sẽ thành đề xuất trong Autopilot.":
-    "Synchro Code uses Synchro's browser on the server when it needs the web. Commands that need approval (when Auto mode is off in Settings → Synchro Code) become proposals in Autopilot.",
-  "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Code, nên việc này chưa chạy bằng Synchro Code được.": "Your administrator hasn't enabled Synchro Code for your account, so this automation can't run with Synchro Code yet.",
+  "Levitate dùng trình duyệt của Synchro trên máy chủ khi cần mở web. Lệnh cần duyệt (khi chế độ Tự động đang tắt trong Cài đặt của Levitate) sẽ thành đề xuất trong Autopilot.":
+    "Levitate uses Synchro's browser on the server when it needs the web. Commands that need approval (when Auto mode is off in Levitate settings) become proposals in Autopilot.",
+  "Quản trị viên chưa cho phép tài khoản của bạn dùng Levitate, nên việc này chưa chạy bằng Levitate được.": "Your administrator hasn't enabled Levitate for your account, so this automation can't run with Levitate yet.",
   "Thiếu thông tin việc tự động.": "Missing automation details.",
 });
 addNew(VI2EN, { "Việc tự động không dùng được những khả năng đang tắt. Bấm để mở Cài đặt → Khả năng.": "Automations can't use capabilities that are turned off. Click to open Settings → Capabilities." });
@@ -1782,7 +1789,7 @@ Object.assign(VI2EN, {
   "Dữ liệu lưu trên máy chủ của Synchro": "Data stored on Synchro's server",
   "email, tên, ảnh đại diện, hồ sơ bạn điền (họ tên, ngày sinh, nghề nghiệp), hướng dẫn tùy chỉnh. Mật khẩu chỉ được lưu dưới dạng băm (scrypt), không ai đọc được mật khẩu gốc. Giữ tới khi bạn xóa tài khoản.": "email, name, avatar, the profile you fill in (full name, date of birth, occupation) and custom instructions. Passwords are stored only as a hash (scrypt), so nobody can read the original. Kept until you delete your account.",
   "Đăng nhập bằng Google, GitHub hoặc Apple:": "Sign in with Google, GitHub or Apple:",
-  "chúng tôi chỉ nhận email đã xác minh, tên và ảnh đại diện công khai. Không truy cập Gmail, Drive hay dữ liệu nào khác, trừ khi bạn tự kết nối GitHub cho Synchro Code.": "we only receive your verified email, name and public avatar. We don't access Gmail, Drive or anything else, unless you connect GitHub for Synchro Code yourself.",
+  "chúng tôi chỉ nhận email đã xác minh, tên và ảnh đại diện công khai. Không truy cập Gmail, Drive hay dữ liệu nào khác, trừ khi bạn tự kết nối GitHub cho Levitate.": "we only receive your verified email, name and public avatar. We don't access Gmail, Drive or anything else, unless you connect GitHub for Levitate yourself.",
   "thời điểm đăng nhập, địa chỉ IP và loại trình duyệt, để bạn xem và đăng xuất các thiết bị trong Cài đặt → Tài khoản. Hết hạn sau 30 ngày không dùng.": "sign-in time, IP address and browser type, so you can review and sign out devices in Settings → Account. They expire after 30 days without use.",
   "Lượt trả lời đang chạy và vừa xong:": "Running and recent replies:",
   "tin nhắn, câu trả lời, các bước công cụ, để câu trả lời vẫn chạy khi bạn đóng trang. Tự xóa sau 7 ngày; lượt của đoạn chat ẩn danh xóa khoảng 10 phút sau khi xong.": "messages, replies and tool steps, so a reply keeps running when you close the page. Deleted automatically after 7 days; replies in incognito chats are deleted about 10 minutes after finishing.",
@@ -1796,7 +1803,7 @@ Object.assign(VI2EN, {
   "tệp do model tạo (giữ 30 ngày hoặc tới khi xóa đoạn chat; mỗi tài khoản tối đa 5 GB, đầy thì tệp mới không được lưu cho tới khi bạn xóa bớt hoặc tệp cũ hết hạn), giọng nói đã tạo, artifact, ứng dụng đã xuất bản và dữ liệu của chúng, kết quả công cụ (giữ 30 ngày hoặc tới khi xóa đoạn chat).": "files made by models (kept 30 days or until the chat is deleted; up to 5 GB per account, and when that is full new files are not saved until you delete some or old ones expire), generated speech, artifacts, published apps and their data, and tool results (kept 30 days or until the chat is deleted).",
   "Skill, plugin, connector, Autopilot và thông báo:": "Skills, plugins, connectors, Autopilot and notices:",
   "của riêng tài khoản bạn. Token kết nối được mã hóa trước khi lưu.": "belonging to your account. Connection tokens are encrypted before they are stored.",
-  "Synchro Code:": "Synchro Code:",
+  "Levitate:": "Levitate:",
   "phiên làm việc khi bật đồng bộ và tệp trong workspace (container riêng của bạn). Workspace không nằm trong bản sao lưu của máy chủ: hãy đẩy phần quan trọng lên GitHub hoặc tải về. Thư mục làm việc của code chạy trong chat tự xóa sau 24 giờ không dùng.": "sessions while syncing is on and the files in your workspace (your own container). Workspaces are not in the server's backups, so push anything important to GitHub or download it. Folders used by code run in chat are deleted after 24 hours without use.",
   "Mức dùng:": "Usage:", "số token, model, thời điểm từng lượt, để tính hạn mức.": "tokens, model and time of each turn, used to calculate limits.",
   "đăng ký, đăng nhập, thao tác quản trị, kèm email và IP, để phát hiện truy cập trái phép. Giữ 50.000 sự kiện gần nhất.": "sign-ups, sign-ins and admin actions with email and IP, used to detect unauthorized access. The latest 50,000 events are kept.",
@@ -1851,13 +1858,17 @@ RULES_EN.push(
   [/^Workspace đã vượt xa hạn mức (\d+) MB nên không bật được\. Hãy liên hệ quản trị viên để dọn bớt\.$/, (m) => `This workspace is far over its ${m[1]} MB limit and cannot start. Ask an administrator to clear some space.`],
 );
 Object.assign(VI2EN, {
-  "Điều hướng": "Navigation", "Tìm đoạn chat, tệp, lệnh…": "Search chats, files, commands…", "Trang chủ Speech": "Speech home",
+  "Điều hướng": "Navigation", "Tìm đoạn chat, tệp, lệnh…": "Search or run a command", "Trang chủ Speech": "Speech home",
   "Tài liệu, trang trình bày, thiết kế và ứng dụng bạn làm cùng Synchro.": "Documents, slides, designs and apps you make with Synchro.",
   "Mỗi dự án giữ hướng dẫn, tệp và bộ nhớ riêng cho mọi đoạn chat bên trong.": "Each project keeps its own instructions, files and memory for every chat inside it.",
   "đoạn chat": "chats", "tệp ngữ cảnh": "context files", "mục ghi nhớ": "memories",
   "Tạo tài liệu": "Create a document", "Tạo trang trình bày": "Create slides", "Tạo thiết kế": "Create a design",
 });
 Object.assign(VI2EN, { "Đóng bảng đoạn chat": "Close chats panel", "Mở bảng đoạn chat": "Open chats panel" });
+// Thanh bên một tấm: nhãn vùng và danh sách riêng của không gian Code.
+Object.assign(VI2EN, {
+  "Điều hướng và đoạn chat": "Navigation and chats", "Chưa có phiên code nào": "No code sessions yet",
+});
 
 // Chọn hàng loạt (ui/bulk.tsx và các danh sách): nhãn, thao tác, câu xác nhận / thông báo có số lượng.
 {
@@ -1893,6 +1904,8 @@ Object.assign(VI2EN, { "Đóng bảng đoạn chat": "Close chats panel", "Mở 
     "Đã đăng xuất các người dùng đã chọn": "Selected users signed out", "Đã xóa các tài khoản đã chọn": "Selected accounts deleted",
     "Các bản đã chọn và tệp của chúng sẽ bị xóa, không hoàn tác được.": "The selected items and their files will be deleted. This can't be undone.",
     "Không hoàn tác được.": "This can't be undone.", "Không làm được": "Couldn't do that",
+    // Menu + → một mục cho kỹ năng và connector, hai tab ở đầu menu con.
+    "Skill & Connectors": "Skills & Connectors",
     "Connectors": "Connectors", "Chưa có skill nào đang bật": "No skills are turned on", "Quản lý skill": "Manage skills", "Duyệt skill": "Browse skills",
     "Thêm connector": "Add connector", "Quản lý connectors": "Manage connectors", "Chưa kết nối connector nào": "No connectors yet", "Quyền dùng công cụ": "Tool access",
     "Duyệt mọi connector": "Browse all connectors", "Công cụ chỉ đọc": "Read-only tools", "Công cụ thay đổi dữ liệu": "Tools that change data", "Tự dùng": "Use automatically",
@@ -2099,6 +2112,9 @@ RULES_EN.unshift(
   [/^Tài khoản đã dùng hết hạn mức (\d+) ảnh AI mỗi giờ\. Hạn mức hồi lại sau khoảng (\d+) phút\. (.+)$/, (m) => `This account has used its limit of ${m[1]} AI images per hour. It resets in about ${m[2]} min. ${VI2EN[m[3]] ?? m[3]}`],
   [/^Bạn đã dùng hết giới hạn của phiên này \(phiên 5 giờ\)\. Phiên mới bắt đầu sau (.+?)\. (Trong lúc chờ.+)$/, (m) => `You've used this session's limit (5-hour session). A new session starts in ${limitDurEn(m[1])}. ${VI2EN[m[2]] ?? m[2]}`],
   [/^Bạn đã dùng hết giới hạn hằng tuần\. Giới hạn được đặt lại sau (.+?)\. (Trong lúc chờ.+)$/, (m) => `You've used your weekly limit. It resets in ${limitDurEn(m[1])}. ${VI2EN[m[2]] ?? m[2]}`],
+  [/^Khóa API chung của Synchro đã hết hạn mức hôm nay cho mọi tài khoản\. Hạn mức hồi lại sau (.+?) \(0 giờ UTC\)\. (.+)$/,
+    (m) => `Synchro's shared API key has reached today's limit for all accounts. It resets in ${limitDurEn(m[1])} (00:00 UTC). `
+      + (VI2EN[m[2]] ?? m[2])],
   [/^Bạn đã dùng hết giới hạn chi phí API của hôm nay\. Giới hạn hồi lại sau (.+?) \(0 giờ UTC\)\. (Trong lúc chờ.+)$/, (m) => `You've used today's API cost limit. It resets in ${limitDurEn(m[1])} (00:00 UTC). ${VI2EN[m[2]] ?? m[2]}`],
   [/^(?:Giọng AI đã hết hạn mức chung của cả máy chủ hôm nay|Bạn đã dùng hết hạn mức giọng AI của hôm nay \((\d+) credit\))\. Hạn mức hồi lại sau (.+?) \(0 giờ UTC\)\. (.+)$/,
     (m) => `${m[1] ? `You've used today's AI voice limit (${m[1]} credits).` : "The AI voice has reached the server's shared limit for today."} It resets in ${limitDurEn(m[2])} (00:00 UTC). ${VI2EN[m[3]] ?? m[3]}`],
@@ -2164,6 +2180,7 @@ for (const [k, v] of Object.entries({
   "Việc này chạy lệnh hoặc gọi API tùy ý nên Synchro luôn hỏi trước mỗi lần.": "This runs a command or an arbitrary API call, so Synchro always asks first, every time.",
   "Quyền bạn chọn chỉ áp dụng cho thao tác thay đổi dữ liệu trong": "The permission you choose only applies to actions that change data in",
   "Cho phép Synchro làm việc này qua Composio của bạn?": "Allow Synchro to do this through your Composio?",
+  "Cho phép Synchro làm việc này qua Zapier của bạn?": "Allow Synchro to do this through your Zapier?",
   "Công cụ này chạy lệnh hoặc gọi API tùy ý nên luôn hỏi trước mỗi lần, không đặt được Luôn cho phép.": "This tool runs commands or arbitrary API calls, so it always asks first and can't be set to Always allow.",
   "Quyền theo ứng dụng chỉ có ở Composio.": "Per-app permissions are only available for Composio.",
 })) if (!Object.prototype.hasOwnProperty.call(VI2EN, k)) VI2EN[k] = v;

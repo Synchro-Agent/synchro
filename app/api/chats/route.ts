@@ -2,6 +2,7 @@ import { forgetConv } from "../../../server/brain";
 import { AuthError, handle, limit, requireUser, sameOrigin, verifyLocked } from "../../../server/authstore";
 import { changesSince, chatRefs, itemMentions, itemsByKey, pushItems, SYNC_LIMITS, wipeItems, type ChatRefs, type PushItem } from "../../../server/chatstore";
 import { removeConvSessions } from "../../../server/ai/subs";
+import { removeConvFolders } from "../../../server/desktop/folders";
 import { releaseFile } from "../../../server/fileproc/owners";
 import { removeOutput } from "../../../server/outputs";
 import { removeConvRefs } from "../../../server/refs";
@@ -29,6 +30,8 @@ function purgeChat(uid: string, conv: string) {
   deleteConvRuns(uid, conv);
   revokeConvShare(uid, conv);
   removeConvRefs(uid, conv);
+  // Thư mục máy Mac đã kết nối: bản quét tên tệp đi theo đoạn chat, xóa cùng đoạn chat.
+  removeConvFolders(uid, conv);
   const go = () => void removeConvSessions(uid, conv).catch((e) => console.error("[chats] phiên CLI", e));
   if (running) setTimeout(go, 20_000).unref?.(); else go();
 }

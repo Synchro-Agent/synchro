@@ -18,13 +18,14 @@ function el() {
   return tip;
 }
 
-/** Đặt khung gợi ý cạnh phần tử: trên (mặc định) / dưới / phải (thanh điều hướng), canh giữa rồi kẹp trong màn hình. Trả về vị trí đã chọn. */
+/** Đặt khung gợi ý cạnh phần tử: trên (mặc định) / dưới / phải (logo đầu thanh bên: phía trên là mép cửa sổ), canh giữa
+ *  rồi kẹp trong màn hình. Trả về vị trí đã chọn. */
 export function placeFloat(t: HTMLElement, target: Element): "top" | "bottom" | "right" {
   const r = target.getBoundingClientRect(), w = t.offsetWidth, h = t.offsetHeight;
   const W = innerWidth, H = innerHeight;
   const clampX = (x: number) => Math.min(Math.max(EDGE, x), W - EDGE - w);
   const clampY = (y: number) => Math.min(Math.max(EDGE, y), H - EDGE - h);
-  if (target.closest(".rail") && r.right + 10 + w <= W - EDGE) {
+  if (target.closest(".side-mark") && r.right + 10 + w <= W - EDGE) {
     t.style.left = `${r.right + 10}px`; t.style.top = `${clampY(r.top + r.height / 2 - h / 2)}px`;
     return "right";
   }
@@ -82,12 +83,15 @@ export function installTips() {
     cur = target; show(target);
   };
   const off = () => hide();
+  // Chỉ vùng cuộn chứa phần tử đang rê mới làm nó chạy khỏi gợi ý: cột chat tự cuộn thì gợi ý của thanh công cụ artifact
+  // ở cột bên vẫn đúng chỗ, ẩn đi là mất hẳn vì con trỏ không rời nút.
+  const scrolled = (e: Event) => { if (cur && (!cur.isConnected || (e.target as Node).contains(cur))) hide(); };
   document.addEventListener("pointerover", over, true);
   document.addEventListener("focusin", focus, true);
   document.addEventListener("focusout", off, true);
   document.addEventListener("pointerdown", off, true);
   document.addEventListener("keydown", off, true);
-  addEventListener("scroll", off, true);
+  addEventListener("scroll", scrolled, true);
   addEventListener("blur", off);
   return () => {
     delete document.documentElement.dataset.tips;
@@ -96,7 +100,7 @@ export function installTips() {
     document.removeEventListener("focusout", off, true);
     document.removeEventListener("pointerdown", off, true);
     document.removeEventListener("keydown", off, true);
-    removeEventListener("scroll", off, true);
+    removeEventListener("scroll", scrolled, true);
     removeEventListener("blur", off);
     hide(); tip?.remove(); tip = null;
   };

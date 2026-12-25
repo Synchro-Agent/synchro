@@ -1,0 +1,70 @@
+@layer properties, theme, base, components, utilities, syn, syn-over;
+@layer syn {
+/* Phông nền (ui/backdrop/boot.ts): nạp cùng phần mã của phông, sau mọi CSS tải đầu, nên không làm nặng lần mở trang
+   đầu. Trước khi tệp này về, sương tĩnh của glass.css (body::before / ::after) là ảnh đứng tạm.
+   Bảng màu riêng của phông: sắc ngọc trai của giao diện, đậm hơn một chút (cùng sắc), mực trung tính lạnh cho lớp vân.
+   Hồng luôn ít nhất để nền trắng không ngả ấm. */
+:root{--bd-1:#6285F5;--bd-2:#977AEC;--bd-3:#E58AB0;--bd-4:#56BAEA;--bd-ink:#7E8596;--bd-face:var(--bg)}
+[data-theme="dark"]{--bd-1:#799BFF;--bd-2:#AD91FF;--bd-3:#F399BD;--bd-4:#69D0F8;--bd-ink:#A3A9B6;--bd-face:var(--card)}
+
+/* Các lớp: cố định, sau mọi thứ của trang (z -1, cùng tầng với sương tĩnh, chèn sau nó nên nằm trên nó); không bao
+   giờ là tổ tiên của một lớp kính nên được mờ dần lúc hiện mà không làm lớp kính nào nháy. */
+.sy-bd,.sy-bd-plate{position:fixed;top:0;left:0;z-index:-1;pointer-events:none;contain:strict;display:block}
+.sy-bd,.sy-bd-plate{opacity:0;transition:opacity .6s var(--sy-ease-out)}
+:is(.sy-bd,.sy-bd-plate).on{opacity:1}
+/* Mép trái của lớp sống mờ dần trên bản tĩnh dưới thanh bên: không thấy đường nối. Dải của "Chân trời chấm" (không
+   phủ từ mép trên) mờ dần ở mép trên; bản tĩnh cũng chỉ hiện từ mép trên của dải (--bd-top, boot.ts). */
+.sy-bd.feather{-webkit-mask:linear-gradient(90deg,transparent,#000 var(--bd-feather,48px));
+  mask:linear-gradient(90deg,transparent,#000 var(--bd-feather,48px))}
+.sy-bd.band{-webkit-mask:linear-gradient(transparent,#000 36px);mask:linear-gradient(transparent,#000 36px)}
+.sy-bd-plate.band{-webkit-mask:linear-gradient(transparent var(--bd-top),#000 calc(var(--bd-top) + 36px));
+  mask:linear-gradient(transparent var(--bd-top),#000 calc(var(--bd-top) + 36px))}
+.sy-bd.feather.band{-webkit-mask:linear-gradient(90deg,transparent,#000 var(--bd-feather,48px)),
+  linear-gradient(transparent,#000 36px);-webkit-mask-composite:source-in;
+  mask:linear-gradient(90deg,transparent,#000 var(--bd-feather,48px)) intersect,linear-gradient(transparent,#000 36px)}
+/* Mất ngữ cảnh WebGL: ẩn ngay (ảnh tĩnh bên dưới hiện) tới khung hình tốt đầu tiên sau khi dựng lại. Đổi phông: lớp cũ
+   mờ dần trên lớp mới. */
+.sy-bd.lost,.sy-bd.lost.on{opacity:0;transition:none}
+:is(.sy-bd,.sy-bd-plate).out{opacity:0;transition:opacity .4s var(--sy-ease-in)}
+
+/* Ảnh tĩnh của từng phông: dáng khung hình đầu, hiện trong lúc phần mã của phông đang tải và khi mất ngữ cảnh WebGL.
+   Thay sương tĩnh của glass.css (body::before); body::after của sương nằm trên canvas nên tắt. */
+html[data-bg]:not([data-bg="off"]) body::after{content:none}
+html[data-bg]:not([data-bg="off"]) body::before{inset:0;animation:none}
+html[data-bg="silk"] body::before{background:
+  radial-gradient(50% 50% at 100% 0,color-mix(in oklab,var(--bd-4) 10%,transparent),transparent 70%),
+  radial-gradient(60% 50% at 100% 100%,color-mix(in oklab,var(--bd-2) 12%,transparent),transparent 70%),
+  radial-gradient(50% 40% at 30% 100%,color-mix(in oklab,var(--bd-1) 9%,transparent),transparent 70%)}
+html[data-bg="glyph"] body::before{background:
+  radial-gradient(60% 40% at 72% 104%,color-mix(in oklab,var(--bd-1) 16%,transparent),transparent 70%),
+  radial-gradient(40% 36% at 28% 104%,color-mix(in oklab,var(--bd-4) 13%,transparent),transparent 70%),
+  radial-gradient(30% 30% at 96% 100%,color-mix(in oklab,var(--bd-3) 7%,transparent),transparent 70%)}
+html[data-bg="horizon"] body::before{background:
+  radial-gradient(50% 30% at 62% 66%,color-mix(in oklab,var(--bd-1) 7%,transparent),transparent 72%),
+  linear-gradient(transparent 52%,color-mix(in oklab,var(--bd-2) 4%,transparent) 64%,
+    color-mix(in oklab,var(--bd-1) 16%,transparent))}
+html[data-bg="horizon"][data-bd-scene="chat"] body::before{
+  background:linear-gradient(transparent 70%,color-mix(in oklab,var(--bd-1) 14%,transparent))}
+html[data-bg="mist"] body::before{background:
+  radial-gradient(40% 40% at 18% 96%,color-mix(in oklab,var(--bd-4) 14%,transparent),transparent 70%),
+  radial-gradient(44% 44% at 86% 92%,color-mix(in oklab,var(--bd-2) 15%,transparent),transparent 70%),
+  radial-gradient(36% 36% at 92% 6%,color-mix(in oklab,var(--bd-1) 12%,transparent),transparent 70%)}
+
+/* Có phông nền thì ô soạn tin và lối tắt không còn là kính: tấm trung tính đặc, không làm mờ lại phông đang động mỗi
+   khung hình. Màu chỉ nằm ở phông. Nút cuộn xuống: cuối tệp, ở lớp syn-over như luật kính của nó trong glass.css. */
+html[data-bg]:not([data-bg="off"]) body :is(.hero .composer,.dock .composer)::before{
+  background:var(--bd-face);-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-bg]:not([data-bg="off"]) .hero-chip:not(:hover,:active){background:var(--bd-face)}
+/* Khối soạn tin: bỏ lớp mờ phía sau (phông đã phản ứng theo câu trả lời); chữ của đoạn chat mờ hẳn đúng chỗ khối
+   soạn tin bắt đầu (chiều cao đo ở ui/Thread.tsx, --dock-h), nên dòng mới nhất không bao giờ bị làm nhạt. */
+html[data-bg]:not([data-bg="off"]) .main>.dock::before{content:none}
+html[data-bg]:not([data-bg="off"]) .main>.thread{
+  -webkit-mask-image:linear-gradient(transparent,#000 14px,#000 calc(100% - var(--dock-h,124px) - 8px),
+    transparent calc(100% - var(--dock-h,124px) + 22px));
+  mask-image:linear-gradient(transparent,#000 14px,#000 calc(100% - var(--dock-h,124px) - 8px),
+    transparent calc(100% - var(--dock-h,124px) + 22px))}
+}
+@layer syn-over{
+html[data-bg]:not([data-bg="off"]) body .scroll-down::before{
+  background:var(--bd-face);-webkit-backdrop-filter:none;backdrop-filter:none}
+}

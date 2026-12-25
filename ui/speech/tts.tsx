@@ -178,18 +178,18 @@ export function TTS({ say, sub, setSub, go, draft, auto, voice: shared, setVoice
       <div className="sp-bottom-r">
         {tags && (
           <div className="sp-tagwrap">
-            <button className="btn" aria-expanded={tagOpen} onClick={() => setTagOpen(!tagOpen)}><I.Sparkle size={14} />Thẻ cảm xúc</button>
+            <button className="btn" aria-expanded={tagOpen} onClick={() => setTagOpen(!tagOpen)}><I.Sparkle size={16} />Thẻ cảm xúc</button>
             {tagOpen && <TagPicker onPick={insertTag} onClose={() => setTagOpen(false)} />}
           </div>
         )}
-        <button className="btn dark sp-go" disabled={!chars || busy || (mode === "single" && !voice) || chars > max} onClick={generate}>{busy ? <Spin /> : <I.Play size={13} />}{busy ? "Đang tạo…" : results.length ? "Tạo lại" : "Tạo giọng nói"}</button>
+        <button className="btn dark sp-go" disabled={!chars || busy || (mode === "single" && !voice) || chars > max} onClick={generate}>{busy ? <Spin /> : <I.Play size={14} />}{busy ? "Đang tạo…" : results.length ? "Tạo lại" : "Tạo giọng nói"}</button>
       </div>
     </>
   );
 
   return (
     <Split head={<Head tool="tts" />} tab={panel} setTab={setPanel}
-      tabs={[{ k: "set", label: "Cài đặt", icon: <I.Sliders size={14} /> }, { k: "hist", label: "Lịch sử", icon: <I.History size={14} /> }]}
+      tabs={[{ k: "set", label: "Cài đặt", icon: <I.Sliders size={16} /> }, { k: "hist", label: "Lịch sử", icon: <I.History size={16} /> }]}
       side={panel === "set" ? (
         <>
           {mode === "single"
@@ -235,7 +235,7 @@ export function TTS({ say, sub, setSub, go, draft, auto, voice: shared, setVoice
               <Player src={h.url} dl={h.url} label={h.title} />
               {!bkH.on && <div className="sp-hrow-a"><button className="sp-link"
                 onClick={() => void reuse(h)}>Dùng lại văn bản và giọng</button><button
-                className="icon-btn" aria-label="Xóa" onClick={() => remove(h)}><I.Trash size={14} /></button></div>}
+                className="icon-btn" aria-label="Xóa" onClick={() => remove(h)}><I.Trash size={16} /></button></div>}
             </div>
           ))}
           <PageBar pg={pgH} compact />
@@ -247,7 +247,7 @@ export function TTS({ say, sub, setSub, go, draft, auto, voice: shared, setVoice
           {mode === "single" ? (
             <>
               <VoiceChip v={voice} onClick={() => setPick("main")} />
-              {dlgOk && <button className="sp-add" onClick={toDialogue}><I.Plus size={14} />Thêm người nói</button>}
+              {dlgOk && <button className="sp-add" onClick={toDialogue}><I.Plus size={16} />Thêm người nói</button>}
             </>
           ) : (
             <>
@@ -257,7 +257,7 @@ export function TTS({ say, sub, setSub, go, draft, auto, voice: shared, setVoice
                   {speakers.length > 2 && <button className="icon-btn" aria-label={`Bỏ người ${i + 1}`} onClick={() => { setSpeakers((s) => s.filter((_, j) => j !== i)); setLines((ls) => ls.map((l) => ({ ...l, sp: l.sp === i ? 0 : l.sp > i ? l.sp - 1 : l.sp }))); }}><I.X size={13} /></button>}
                 </span>
               ))}
-              {speakers.length < 10 && <button className="sp-add" onClick={() => setSpeakers((s) => [...s, mine?.[s.length % Math.max(1, mine.length)] ?? null])}><I.Plus size={14} />Thêm người nói</button>}
+              {speakers.length < 10 && <button className="sp-add" onClick={() => setSpeakers((s) => [...s, mine?.[s.length % Math.max(1, mine.length)] ?? null])}><I.Plus size={16} />Thêm người nói</button>}
               <button className="sp-link sp-ed-back" onClick={toSingle}>Về một giọng</button>
             </>
           )}
@@ -273,10 +273,10 @@ export function TTS({ say, sub, setSub, go, draft, auto, voice: shared, setVoice
                   options={speakers.map((v, i) => ({ value: i, label: v?.name ?? `Người ${i + 1}`, notr: !!v }))} />
                 <VoiceAvatar v={speakers[l.sp] ?? null} size={20} />
                 <textarea rows={1} value={l.text} aria-label="Lời thoại" onFocus={() => { focusLine.current = l.id; }} onChange={(e) => setLines((ls) => ls.map((x) => (x.id === l.id ? { ...x, text: e.target.value } : x)))} placeholder="Lời thoại…" />
-                <button className="icon-btn" aria-label="Xóa dòng" onClick={() => setLines((ls) => ls.filter((x) => x.id !== l.id))}><I.Trash size={15} /></button>
+                <button className="icon-btn" aria-label="Xóa dòng" onClick={() => setLines((ls) => ls.filter((x) => x.id !== l.id))}><I.Trash size={16} /></button>
               </div>
             ))}
-            <button className="sp-add" onClick={() => setLines((ls) => [...ls, { id: Date.now(), sp: ls.length ? (ls[ls.length - 1].sp + 1) % Math.max(1, speakers.length) : 0, text: "" }])}><I.Plus size={14} />Thêm lời thoại</button>
+            <button className="sp-add" onClick={() => setLines((ls) => [...ls, { id: Date.now(), sp: ls.length ? (ls[ls.length - 1].sp + 1) % Math.max(1, speakers.length) : 0, text: "" }])}><I.Plus size={16} />Thêm lời thoại</button>
           </div>
         )}
         {empty && (
@@ -295,7 +295,7 @@ export function TTS({ say, sub, setSub, go, draft, auto, voice: shared, setVoice
             <VoiceAvatar v={{ id: String(r.meta.voice ?? r.id) }} size={22} />
             <b data-notr>{r.kind === "dialogue" ? `Hội thoại · ${(r.meta.speakers as string[] | undefined)?.length ?? 2} người nói` : String(r.meta.voiceName || voice?.name || "")}</b>
             <span className="sp-muted">{String(r.meta.modelName ?? "")} · {fmtNum(Number(r.meta.cost) || Number(r.meta.chars) || 0)} credit · {ago(r.createdAt)}</span>
-            <button className="icon-btn" style={{ marginLeft: "auto" }} aria-label="Xóa" title="Xóa" onClick={() => remove(r)}><I.Trash size={14} /></button>
+            <button className="icon-btn" style={{ marginLeft: "auto" }} aria-label="Xóa" title="Xóa" onClick={() => remove(r)}><I.Trash size={16} /></button>
           </div>
           <p data-notr>{r.title}</p>
           <Player src={r.url} dl={r.url} label={r.title} />
@@ -320,7 +320,7 @@ function TagPicker({ onPick, onClose }: { onPick: (t: string) => void; onClose: 
   const w = q.trim().toLowerCase();
   return (
     <div className="sp-tagpop" ref={box} role="dialog" aria-label="Thẻ cảm xúc">
-      <label className="sp-search sm"><I.Search size={14} /><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm thẻ: cười, thì thầm…" aria-label="Tìm thẻ" /></label>
+      <label className="sp-search sm"><I.Search size={16} /><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm thẻ: cười, thì thầm…" aria-label="Tìm thẻ" /></label>
       <div className="sp-tagpop-in">
         {TAG_GROUPS.map((g) => {
           const list = g.tags.filter(([t, vi]) => !w || t.includes(w) || vi.includes(w));
@@ -350,7 +350,7 @@ function EffectsBox({ fx, setFx, fmt }: { fx: Fx; setFx: React.Dispatch<React.Se
   return (
     <Group title="Hiệu ứng âm thanh" hint="Không bắt buộc" right={left.length > 0 && (
       <div className="sp-fxadd">
-        <button className="sp-add" aria-expanded={menu} onClick={() => setMenu(!menu)}><I.Plus size={13} />Thêm</button>
+        <button className="sp-add" aria-expanded={menu} onClick={() => setMenu(!menu)}><I.Plus size={14} />Thêm</button>
         {menu && <div className="sp-mmenu right" role="menu">{left.map((k) => <button key={k.k} role="menuitem" onClick={() => { setShown((l) => [...l, k.k]); setMenu(false); }}><span><b>{k.label}</b><small>{k.hint}</small></span></button>)}</div>}
       </div>
     )}>

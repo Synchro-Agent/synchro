@@ -1,7 +1,33 @@
-/* Chip thư mục và menu Plugins trong ô soạn tin của Synchro Desktop. Tải cùng thành phần (folderchips.tsx,
-   pluginmenu.tsx), nên trình duyệt thường không tải. Màu, bán kính là token chung. */
-.desk-folders{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
-.desk-folder{background:color-mix(in srgb,var(--ds-ok) 10%,var(--ds-sunken))}
-.desk-folder>svg{color:var(--ds-ok)}
-.desk-ro{font-size:11px;color:var(--ds-muted);white-space:nowrap}
+/* Hàng thư mục dưới ô soạn tin và menu Plugins của Synchro Desktop. Tải cùng thành phần (folderbar.tsx,
+   pluginmenu.tsx), nên trình duyệt thường không tải. Màu, bán kính, cỡ chữ là token chung (sáng / tối tự đổi). */
+.fbar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;width:min(768px,calc(100% - 48px));margin:6px auto 0;
+  padding:0 4px;min-width:0;font-size:var(--fs-1);color:var(--ds-muted);pointer-events:auto}
+.dock .fbar{width:min(var(--thread-w,768px),100%)}
+.fb-wrap{position:relative;display:flex;min-width:0;max-width:100%}
+.fb-loc,.fchip,.fb-add,.fb-more{display:inline-flex;align-items:center;gap:5px;height:26px;min-width:0;max-width:100%;
+  padding:0 8px;border-radius:var(--r-pill);font-size:var(--fs-1);color:var(--ds-ink-2);white-space:nowrap;
+  transition:background .15s var(--ease),color .15s var(--ease)}
+.fb-loc:hover,.fchip:hover,.fb-add:hover,.fb-more:hover,.fb-loc[aria-expanded="true"],.fchip[aria-expanded="true"]{
+  background:var(--hover);color:var(--ds-ink)}
+.fb-loc>svg,.fb-add>svg{flex:none;color:var(--ds-muted)}
+.fchip{max-width:min(240px,42vw);background:var(--ds-sunken)}
+.fchip>svg{flex:none}
+.fchip>svg:first-child{color:var(--ds-ok)}
+.fchip.bad>svg:first-child{color:var(--ds-warn)}
+.fchip-n{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.fb-ro{flex:none;font-size:var(--fs-1);color:var(--ds-muted)}
+.fb-add{color:var(--ds-muted)}
+.fb-more{background:var(--ds-sunken);font-variant-numeric:tabular-nums}
+.fb-note{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ds-ok);
+  animation:fbIn .25s var(--ease) backwards}
+@keyframes fbIn{from{opacity:0;transform:translateY(2px)}}
+.fb-menu{bottom:calc(100% + 6px);left:0;min-width:260px;max-width:min(340px,calc(100vw - 32px))}
+.fb-head{display:flex;flex-direction:column;gap:2px;padding:6px 10px 4px;min-width:0}
+.fb-head b{font-size:var(--fs-ui);font-weight:var(--fw-strong);color:var(--ds-ink)}
+.fb-path{font-size:var(--fs-1);color:var(--ds-muted);overflow-wrap:anywhere}
+.fb-meta{font-size:var(--fs-1);color:var(--ds-muted);font-weight:400}
+.fb-dis{cursor:default}
+.fb-dis:hover{background:none}
+.fb-dev{margin-left:auto;white-space:nowrap}
 .desk-plugin .cm-cnt{margin-left:auto}
+@media (prefers-reduced-motion:reduce){.fb-note{animation:none}}

@@ -286,7 +286,7 @@ await a("PATCH", "/api/code/prefs", { allowBypass: true });
 const rowB = (await admin("GET", "/api/admin")).j.users.find((x) => x.email === "auto-b@synchro.test");
 await admin("PATCH", `/api/admin/users/${rowB.id}`, { action: "set_perms", perms: { models: ["*"], features: { ...rowB.perms.features, code: false } } });
 r = await b("POST", "/api/tasks", { title: "Không có quyền", prompt: "x", schedule: { kind: "daily", time: "08:00", tz: TZ }, engine: "code" });
-ok(r.s === 403 && /Synchro Code/.test(r.j?.error ?? ""), "tài khoản không được dùng Synchro Code → không tạo được việc chạy bằng Synchro Code", JSON.stringify(r.j));
+ok(r.s === 403 && /Levitate/.test(r.j?.error ?? ""), "tài khoản không được dùng Synchro Code → không tạo được việc chạy bằng Synchro Code", JSON.stringify(r.j));
 
 for (const t of (await a("GET", "/api/tasks")).j.tasks) await a("DELETE", `/api/tasks/${t.id}`);
 await a("DELETE", `/api/skills/${SK}`);

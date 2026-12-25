@@ -49,7 +49,7 @@ function CliRow({ r, early, owner, busy, back }: RowProps) {
           {r.prev && <span>Previous <span className="mono-s" data-notr>{r.prev}</span></span>}
           {r.probation && <span>First chats on this version: <span data-notr>{`${r.probation.ok} ✓ · ${r.probation.fail} ✗`}</span></span>}
         </div>
-        {r.last && r.last.outcome !== "same" && r.last.detail && <div className={r.last.outcome === "failed" || r.last.outcome === "smoke_failed" ? "api-err in mr-err" : "d cu-detail"}>{r.last.outcome === "failed" || r.last.outcome === "smoke_failed" ? <><I.Alert size={14} /><span>{r.last.detail}</span></> : <span>{r.last.detail}</span>}</div>}
+        {r.last && r.last.outcome !== "same" && r.last.detail && <div className={r.last.outcome === "failed" || r.last.outcome === "smoke_failed" ? "api-err in mr-err" : "d cu-detail"}>{r.last.outcome === "failed" || r.last.outcome === "smoke_failed" ? <><I.Alert size={16} /><span>{r.last.detail}</span></> : <span>{r.last.detail}</span>}</div>}
         {early && <div className="d cu-detail" data-notr>{earlyText(early)}</div>}
       </div>
       {r.canRollback && owner && <div className="mr-acts"><button className="btn" disabled={busy} onClick={() => back(r.cli)}>Roll back</button></div>}
@@ -88,7 +88,7 @@ export function CliUpdates() {
   ].map((x) => tr(x)).join(" ");
   const back = (cli: string) => app.confirm("Roll back to the previous version?", backWhy, "Roll back",
     () => void post({ action: "rollback", cli }), { safe: true });
-  if (err) return <div className="api-err" role="alert"><I.Alert size={14} /><span>{err}</span></div>;
+  if (err) return <div className="api-err" role="alert"><I.Alert size={16} /><span>{err}</span></div>;
   if (!v) return <p className="pv-note">Loading…</p>;
   const lock = !v.owner || v.envOff;
   return (
@@ -105,7 +105,7 @@ export function CliUpdates() {
           <span className="d">{v.running ? "Installing and checking new versions…" : <>{v.lastRun ? <>Last run <span data-notr>{ago(v.lastRun)}</span>. </> : "Not run yet. "}{v.nextAt ? <>Next run <span data-notr>{fmtDate(v.nextAt)}</span>.</> : null}</>}</span>
           <button className="btn dark" disabled={busy || lock
             || v.running} onClick={() => void post({ action: "run" })}>{v.running
-            ? <><Spinner className="api-spin" />Updating…</> : <><I.Retry size={14} />Update now</>}</button>
+            ? <><Spinner className="api-spin" />Updating…</> : <><I.Retry size={16} />Update now</>}</button>
         </div>
         {v.envOff && <p className="api-own"><I.Lock size={12} /><span>Turned off on this server (SYNCHRO_CLI_AUTOUPDATE=0).</span></p>}
         {!v.owner && !v.envOff && <p className="api-own"><I.Lock size={12} /><span>Only the Owner can turn weekly updates on or off, update now or roll back, since this installs software on the server for everyone.</span></p>}

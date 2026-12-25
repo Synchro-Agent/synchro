@@ -124,7 +124,7 @@ function mockOrchestra(prompt) {
     const task = (id, title, role, needs, size, deps) => ({ id, title, role, needs, size, do: `${title} cho yêu cầu.`,
       out: "Các ý chính, có nguồn", deps });
     // Synchro Code: nhánh đọc mã, sửa, viết kiểm thử (thành viên nộp bản vá, engine.ts CODE_PLAN).
-    if (prompt.includes("Đây là Synchro Code")) {
+    if (prompt.includes("Đây là Levitate")) {
       return "```json\n" + JSON.stringify({ split: true, title: "Thêm kiểm tra đầu vào", tasks: [
         task("t1", "Đọc cấu trúc mã", "intern", ["code"], "s", []),
         task("t2", "Viết hàm kiểm tra", "staff", ["code"], "m", []),

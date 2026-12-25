@@ -19,7 +19,9 @@ export type Step = { seq: number; data: Record<string, unknown> };
 export type Head = { id: string; kind: string; status: string; running: boolean; count: number; node?: unknown };
 /** Dữ liệu khung done; NDJSON kiểu cũ chỉ dùng s và stopped. */
 export type End = Record<string, unknown> & { s?: number; stopped?: boolean };
-export type Sink = { step: (s: Step) => void; delta: (d: Delta) => void; done: (e: End) => void };
+export type Sink = { step: (s: Step) => void; delta: (d: Delta) => void; done: (e: End) => void;
+  /** Lượt chuyển sang tiến trình khác: đóng luồng để trình duyệt nối lại, tới bản mới. */
+  close: () => void };
 /** Một lượt nhìn từ luồng. Luồng đăng ký trước rồi mới đọc lại (head → replay → snapshot → ended), nên không lỡ bước nào ở giữa. */
 export type RunSource = {
   subscribe: (sink: Sink) => () => void;
@@ -68,7 +70,7 @@ export function runResponse(src: RunSource, o: { after: number; signal: AbortSig
       const clock = () => { flushDeltas(); send(sse ? `event: clock\ndata: {"now":${Date.now()}}\n\n` : "\n"); };
       const ping = setInterval(clock, PING_MS);
       // Đăng ký trước rồi mới đọc lại trạng thái, để không lỡ bước nào xảy ra ở giữa.
-      unsub = src.subscribe({ step, delta, done });
+      unsub = src.subscribe({ step, delta, done, close: end });
       stop = end;
       const head = src.head();
       if (sse) { send("retry: 2000\n\n"); send(sseFrame("run", head)); clock(); }

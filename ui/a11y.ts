@@ -2,7 +2,8 @@
 // - Menu (ui.tsx): Esc đóng menu rồi trả tiêu điểm về nút mở (không đóng luôn hộp thoại bên dưới); mũi tên, Home, End đi giữa các mục; phải / trái vào, ra menu con.
 // - Hộp thoại (.overlay): vai trò dialog, tiêu điểm đầu tiên, Tab chỉ đi trong hộp, đóng thì trả tiêu điểm về chỗ cũ.
 import { watch } from "./domwatch";
-type Entry = { el: HTMLElement; opener: HTMLElement | null };
+// key: menu mở bằng bàn phím (không thì bằng chuột / chạm).
+type Entry = { el: HTMLElement; opener: HTMLElement | null; key: boolean };
 const menus: Entry[] = [];
 // Người dùng đang thao tác bằng bàn phím hay chuột: menu mở bằng chuột không tự chuyển tiêu điểm vào trong.
 let viaKey = false;
@@ -35,10 +36,10 @@ export const rowKeys = (act: () => void) => (e: { key: string; target: EventTarg
 };
 
 /** Menu vừa mở: nhớ nút mở, báo trạng thái cho trình đọc màn hình; mở bằng bàn phím thì đưa tiêu điểm vào mục đang chọn hoặc mục đầu. Trả về hàm dọn khi menu đóng. */
-export function registerMenu(el: HTMLElement) {
+export function registerMenu(el: HTMLElement, by?: HTMLElement | null) {
   const nested = !!el.parentElement?.closest(".menu");
-  const opener = nested ? null : openerOf(el);
-  const entry: Entry = { el, opener };
+  const opener = nested ? null : by ?? openerOf(el);
+  const entry: Entry = { el, opener, key: viaKey };
   menus.push(entry);
   if (opener) { opener.setAttribute("aria-haspopup", el.getAttribute("role") === "menu" ? "menu" : "true"); opener.setAttribute("aria-expanded", "true"); }
   if (nested && !parentItem.has(el)) { const a = active(); if (a?.closest(".menu")) parentItem.set(el, a); }
@@ -89,10 +90,20 @@ function menuKey(e: KeyboardEvent) {
   if (e.key === "Escape") {
     e.preventDefault(); e.stopImmediatePropagation();
     const back = box.querySelector<HTMLElement>(":scope > .cm-back");
-    if (back) { const up = box.parentElement?.closest<HTMLElement>(".menu"); back.click(); if (up) raf2(() => (itemsOf(up).find((x) => x.classList.contains("on")) ?? itemsOf(up)[0])?.focus()); return true; }
-    const root = menus.find((m) => m.el.contains(box)) ?? top, op = menus.find((m) => m.opener)?.opener ?? root.opener;
+    if (back) {
+      const up = box.parentElement?.closest<HTMLElement>(".menu"); back.click();
+      // Menu tự đưa tiêu điểm về đúng mục đã mở menu con thì giữ nguyên.
+      if (up) raf2(() => {
+        const l = itemsOf(up);
+        if (!up.contains(active())) (l.find((x) => x.classList.contains("on")) ?? l[0])?.focus();
+      });
+      return true;
+    }
+    const root = menus.find((m) => m.el.contains(box)) ?? top, owner = menus.find((m) => m.opener) ?? root;
     closeMenus();
-    op?.focus({ preventScroll: true });
+    // Menu mở bằng chuột: tiêu điểm vẫn về nút mở nhưng không vẽ vòng tiêu điểm (Esc là phím nên trình duyệt sẽ vẽ),
+    // không thì vòng đó nằm lại quanh nút như một trạng thái thừa.
+    owner.opener?.focus({ preventScroll: true, ...(owner.key ? {} : { focusVisible: false }) } as FocusOptions);
     return true;
   }
   // Bảng thông tin dùng chung khung menu (Mức dùng): chỉ có Esc, mũi tên vẫn cuộn như thường.
@@ -127,7 +138,12 @@ function menuKey(e: KeyboardEvent) {
     return true;
   }
   // Tab rời menu chỉ có các mục (không có ô nhập): đóng menu, tiêu điểm đi tiếp như thường.
-  if (e.key === "Tab" && known && !top.el.querySelector("input,textarea,select")) { closeMenus(); return false; }
+  // Có ô nhập (tìm skill) thì Tab đi giữa các mục, tới mép mới là rời menu.
+  if (e.key === "Tab" && known) {
+    const l = top.el.querySelector("input,textarea,select") ? focusables(top.el) : [];
+    if (!l.length || a === (e.shiftKey ? l[0] : l[l.length - 1])) closeMenus();
+    return false;
+  }
   return false;
 }
 

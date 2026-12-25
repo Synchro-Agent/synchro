@@ -222,50 +222,53 @@ try {
     await t.shot(`orchestra-done-open-en-1280-${theme}`);
   }
 
-  console.log("━━ Synchro Code");
+  console.log("━━ Levitate (/code)");
   await api("PATCH", "/api/code/prefs", { allowBypass: true, permMode: "auto" });
-  // Nhóm ở Code lấy thành viên trong đội hình code của tài khoản (agent viết code của gói trước, server/codemodels.ts),
-  // không phải đội hình chat: đăng nhập gói Claude giả lập (Claude Code, nhiều model) như người dùng có gói. Bộ API
-  // trước đó có thể đã đăng xuất mọi gói; xong phần này thì trả lại đúng trạng thái cũ.
+  // Nhóm ở Levitate lấy thành viên trong đội hình code của tài khoản (agent viết code của gói trước,
+  // server/codemodels.ts), không phải đội hình chat: đăng nhập gói Claude giả lập (Claude Code, nhiều model) như người
+  // dùng có gói. Bộ API trước đó có thể đã đăng xuất mọi gói; xong phần này thì trả lại đúng trạng thái cũ.
   const MOCK = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
   const hadClaude = (await api("GET", "/api/engines/claude/status"))?.loggedIn === true;
   if (!hadClaude) {
     await api("POST", "/api/engines/claude/login/start", {});
     const code = /id="code"[^>]*>([^<]+)</.exec(await fetch(`${MOCK}/mock-login/claude`).then((r) => r.text()))?.[1];
     const done = (await api("POST", "/api/engines/claude/login/code", { code }))?.state === "done";
-    ok(done, "đăng nhập gói Claude cho Code");
+    ok(done, "đăng nhập gói Claude cho Levitate");
   }
   // Lỗi giữa chừng cũng phải trả gói Claude về như cũ, không thì các bộ sau chạy với tài khoản đã có gói.
   try {
-    for (const [w, h, theme] of [[1280, 860, "light"], [390, 780, "dark"]]) {
+    const team = `[...document.querySelectorAll('[data-testid="agent-response"]')].at(-1)
+      ?.querySelector('[data-testid="cs-team"]')`;
+    for (const [w, h] of [[1280, 860], [390, 780]]) {
       await t.size(w, h, w < 500);
-      await open(theme);
-      await ev(`[...document.querySelectorAll(".nav-item")]
-        .find((e) => e.textContent.trim().startsWith("Code"))?.click()`);
-      ok(await until(`!!document.querySelector(".cv-dock textarea")`, 30000), "mở Synchro Code");
+      await P("Page.navigate", { url: B + "/code" });
+      ok(await until(`!!document.querySelector('[data-testid="cs-editor"]')`, 60000), "mở Levitate");
       await until(`fetch("/api/ws").then((r) => r.json()).then((j) => j.available)`, 15000);
-      await ev(`document.querySelector(".cv-dock textarea").focus()`);
+      await ev(`document.querySelector('[data-testid="new-conversation-button"]')?.click()`);
+      await sleep(600);
+      // Bấm thật vào ô soạn: Prism chặn focus() bằng mã vào ô soạn khi chưa có cú bấm của người dùng, và phần tiếng
+      // Anh ngay trước đó làm ô soạn không tự nhận tiêu điểm lúc mở trang.
+      const ed = await ev(`(() => { const b = document.querySelector('[data-testid="cs-editor"]')
+        .getBoundingClientRect(); return [b.x + 40, b.y + b.height / 2]; })()`);
+      await t.click(ed[0], ed[1]);
       await t.type("Viết API backend kiểm tra đầu vào cho form đăng ký, rồi thêm giao diện frontend hiện lỗi,"
-        + ` sau đó viết unit tests và cập nhật README cho nhiều file. #slow ${R}${w}`);
+        + ` sau đó viết unit tests và cập nhật README cho nhiều file. #slow ${R}r${w}`);
       await sleep(200);
-      await ev(`document.querySelector(".cv-dock .send")?.click()`);
-      const ccard = `[...document.querySelectorAll(".cv-turn")].at(-1)?.querySelector(".orc")`;
-      ok(await until(`!!${ccard}`, 120000), "Synchro Code: thẻ Workflow trong lượt agent");
-      ok(await until(`${ccard}?.querySelectorAll(".orc-c").length === 5`, 60000), "giao việc xong ở Code");
-      const c = await read(ccard);
-      ok(c?.title === "Thêm kiểm tra đầu vào" && c.cells.length === 5 && c.spin === 0,
-        "cùng thẻ: tên việc, 4 nhánh + trưởng nhóm, không vòng xoay", c);
-      await ev(`${ccard}.querySelector(".orc-h").click()`);
-      await view(ccard);
-      await t.shot(`orchestra-code-${w}-${theme}`);
-      ok(await until(`!${ccard}.classList.contains("live")`, 180000), "lượt Code xong: thẻ thôi chạy");
-      const cchart = await chartFits(ccard);
-      ok(cchart.length && cchart.every((m) => m.inside && m.whole), "Code: thành viên nằm trọn, tên không bị cắt",
-        cchart);
-      const box = await fits(w, ccard);
-      ok(box && box.l >= 0 && box.r <= w + 0.5, "thẻ ở Code nằm trọn chiều ngang", box);
-      await view(ccard);
-      await t.shot(`orchestra-code-done-${w}-${theme}`);
+      await t.key("Enter", "Enter", 13);
+      ok(await until(`!!${team}`, 120000), "Levitate: thẻ nhóm trong lượt agent");
+      ok(await until(`/Thêm kiểm tra đầu vào/.test(${team}?.innerText ?? "")`, 60000), "thẻ mang tên việc của nhóm",
+        await ev(`${team}?.innerText`));
+      await ev(`${team}.querySelector('[data-testid="coordinator-section-header"]').click()`);
+      ok(await until(`${team}.querySelectorAll('[data-testid="subagent-node"]').length >= 2`, 60000),
+        "mở thẻ: mỗi thành viên một dòng subagent-node");
+      await ev(`${team}.querySelector('[data-testid="subagent-node"]').click()`);
+      ok(await until(`!!${team}.querySelector('[data-testid="cs-sub-pop"]')`, 5000), "bấm thành viên: kể các nhánh");
+      await ev(`${team}.scrollIntoView({ block: "center" })`);
+      await t.shot(`orchestra-levitate-${w}`);
+      ok(await until(`!document.querySelector('[data-testid="input-cancel-button"]')`, 180000), "lượt Levitate xong");
+      const box = await fits(w, team);
+      ok(box && box.l >= 0 && box.r <= w + 0.5, "thẻ ở Levitate nằm trọn chiều ngang", box);
+      await t.shot(`orchestra-levitate-done-${w}`);
     }
   } finally {
     if (!hadClaude) await api("POST", "/api/engines/claude/logout");

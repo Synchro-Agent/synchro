@@ -1,6 +1,7 @@
-// Bộ nhớ thật và tìm web (npm run dev:mock): bộ nhớ lưu ở máy chủ theo từng người, tự rút từ cuộc trò chuyện, đưa vào lượt chat khi bật,
-// không dùng / không học khi tắt hoặc ẩn danh; "Tìm kiếm trên web" bật công cụ tìm web phía máy chủ của hãng.
-const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = "http://127.0.0.1:4010";
+// Bộ nhớ thật và tìm web (npm run dev:mock): bộ nhớ lưu ở máy chủ theo từng người, tự rút từ cuộc trò chuyện, luôn
+// đưa vào lượt chat (không còn nút tắt), không dùng / không học khi ẩn danh; tìm web luôn bật công cụ tìm web phía
+// máy chủ của hãng.
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 500)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -41,10 +42,15 @@ console.log("2. Dùng bộ nhớ trong lượt chat");
 await run("Viết một câu chào");
 let L = await last();
 let sys = JSON.stringify(L?.system ?? "");
-ok(sys.includes("<user_memory>") && sys.includes("Thích câu trả lời ngắn gọn"), "bật Bộ nhớ → lượt chat có khối user_memory", sys.slice(0, 300));
-await run("Viết một câu chào nữa", { memory: false });
+ok(sys.includes("<user_memory>") && sys.includes("Thích câu trả lời ngắn gọn"), "lượt chat có khối user_memory",
+  sys.slice(0, 300));
+// Trình duyệt cũ còn lưu "tắt": cờ cũ không còn tác dụng, bộ nhớ vẫn dùng.
+await run("Viết một câu chào nữa", { memory: false, web: false });
 L = await last();
-ok(!JSON.stringify(L?.system ?? "").includes("<user_memory>"), "tắt Bộ nhớ ở khung soạn → không gửi bộ nhớ");
+ok(JSON.stringify(L?.system ?? "").includes("<user_memory>"), "cờ memory:false cũ → vẫn gửi bộ nhớ (luôn bật)");
+await run("Viết một câu chào ẩn danh", { incognito: true });
+L = await last();
+ok(!JSON.stringify(L?.system ?? "").includes("<user_memory>"), "đoạn chat ẩn danh → không gửi bộ nhớ");
 
 console.log("3. Tự rút bộ nhớ từ cuộc trò chuyện");
 await run("Tên mình là Lâm Tùng, mình thích nhạc lo-fi khi làm việc");
@@ -55,26 +61,26 @@ const n = items.length;
 await run("Tên mình là Người Ẩn, mình thích bí mật", { incognito: true });
 await sleep(1500);
 ok((await me("GET", "/api/memory")).j.items.length === n, "chế độ ẩn danh → không học, không lưu");
-await me("POST", "/api/memory", { cfg: { gen: false } });
-await run("Tên mình là Người Khác, mình thích đi bộ");
-await sleep(1500);
-r = await me("GET", "/api/memory");
-ok(r.j.cfg.gen === false && r.j.items.length === n, "tắt \"Tự rút bộ nhớ\" → không thêm mục mới", JSON.stringify(r.j.items.map((x) => x.content)));
-await me("POST", "/api/memory", { cfg: { gen: true } });
+// Không còn nút tắt học từ đoạn chat: lời gọi cũ gửi gen:false không đổi gì.
+r = await me("POST", "/api/memory", { cfg: { gen: false } });
+ok(r.j.cfg.gen === true, "gửi gen:false cũ → học từ đoạn chat vẫn bật", JSON.stringify(r.j.cfg));
 
 console.log("4. Tìm kiếm trên web (khóa API)");
-const wr = await run("Tin mới hôm nay về AI #web", { web: true });
+const wr = await run("Tin mới hôm nay về AI #web");
 L = await last();
 const wt = (L?.tools ?? []).find((t) => /^web_search_/.test(t.type ?? ""));
-ok(!!wt && wt.name === "web_search" && wt.max_uses === 5, `bật Tìm kiếm trên web → gửi công cụ ${wt?.type} của Anthropic`, JSON.stringify(L?.tools?.map((t) => t.type ?? t.name)));
+ok(!!wt && wt.name === "web_search" && wt.max_uses === 5, `tìm web luôn bật → gửi công cụ ${wt?.type} của Anthropic`,
+  JSON.stringify(L?.tools?.map((t) => t.type ?? t.name)));
 ok(wr?.events?.some((e) => e.kind === "tool" && /Đang tìm trên web: Tin mới/.test(e.text)) && /kết quả tìm web/.test(wr?.result?.text ?? ""), "lượt tìm web hiện trong nhật ký và có câu trả lời", JSON.stringify({ ev: wr?.events, t: wr?.result?.text }));
-const ow = await run("Tin mới hôm nay về AI #web", { web: true, model: "openai/gpt-6-luna" });
+const ow = await run("Tin mới hôm nay về AI #web", { model: "openai/gpt-6-luna" });
 const oreq = [...((await (await fetch(`${M}/_debug/hist`)).json()).openai ?? [])].reverse().find((b) => !/trích xuất bộ nhớ|<brain_(distill|core|compile|merge|maps|profile|instructions)>/.test(JSON.stringify(b.instructions ?? b.messages ?? "")));
 ok((oreq?.tools ?? []).some((t) => t.type === "web_search") && ow?.events?.some((e) => e.kind === "tool" && /Đang tìm trên web: Tin mới/.test(e.text)) && /web_search của OpenAI/.test(ow?.result?.text ?? ""), "OpenAI: gửi công cụ web_search, hiện dòng tìm web và có câu trả lời", JSON.stringify({ tools: oreq?.tools?.map((t) => t.type ?? t.name), ev: ow?.events, t: ow?.result?.text }));
 ok(/\n\nTheo kết quả/.test(wr?.result?.text ?? ""), "chữ trước và sau khi tìm web tách thành hai đoạn", JSON.stringify(wr?.result?.text));
-await run("Chào bạn", { web: false });
+await run("Chào bạn", { web: false, memory: false });
 L = await last();
-ok(!(L?.tools ?? []).some((t) => /^web_search_/.test(t.type ?? "")), "tắt Tìm kiếm trên web → không gửi công cụ tìm web");
+ok((L?.tools ?? []).some((t) => /^web_search_/.test(t.type ?? "")),
+  "cờ web:false cũ → vẫn gửi công cụ tìm web (luôn bật)",
+  JSON.stringify(L?.tools?.map((t) => t.type ?? t.name)));
 
 console.log("N. Hướng dẫn cho Synchro (Cài đặt → Tài khoản) tới được model");
 {

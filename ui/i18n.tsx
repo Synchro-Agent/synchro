@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { usePref } from "./store";
 import { watch } from "./domwatch";
-import { cxActEn } from "../shared/cxactions";
+import type { cxActEn } from "../shared/cxactions";
 import { type Dict, type Lang, type Vars, tfWith, trcWith, trWith } from "../shared/i18n-core";
 
 export type { Lang } from "../shared/i18n-core";
@@ -19,6 +19,8 @@ export const isEn = () => cur === "en";
 // Mỗi trình duyệt chỉ tải từ điển của ngôn ngữ đang dùng (từng chiếm một phần ba JS tải đầu). Từ điển về sau khung trang: trang chính giữ khung chờ tới lúc đó (useLangReady),
 // các trang khác dịch ngay khi từ điển về. Hỏng mạng thì vẫn mở được bằng chữ gốc, không kẹt ở khung chờ.
 const dicts: Partial<Record<Lang, Dict>> = {};
+// Luật dịch nhãn thao tác Composio, Zapier đi cùng từ điển tiếng Anh: bản tiếng Việt không cần tới.
+let cxEn: typeof cxActEn | undefined;
 const loads: Partial<Record<Lang, Promise<void>>> = {};
 const settled: Partial<Record<Lang, boolean>> = {};
 const subs = new Set<() => void>();
@@ -26,7 +28,10 @@ let langVer = 0;
 const ping = () => { langVer++; subs.forEach((f) => f()); };
 export function loadDict(l: Lang): Promise<void> {
   return (loads[l] ??= (l === "en"
-    ? import("../shared/i18n-dict").then((m): Dict => ({ map: m.VI2EN, rules: m.RULES_EN }))
+    ? import("../shared/i18n-dict").then((m): Dict => {
+      cxEn = m.cxActEn;
+      return { map: m.VI2EN, rules: m.RULES_EN };
+    })
     : import("../shared/i18n-vi").then((m): Dict => ({ map: m.EN2VI, rules: m.RULES_VI })))
     .then((d) => { dicts[l] = d; })
     // Tab mở từ bản cũ: tệp đã bị thay. Ném lại để ChunkGuard tải lại trang một lần; lần đổi ngôn ngữ sau tải lại từ đầu.
@@ -41,11 +46,16 @@ export const useLangReady = () => useLangVer() > 0;
 export const useLangVer = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => (settled[cur] ? langVer + 1 : 0), () => 0);
 /** Định dạng ngày giờ, con số theo ngôn ngữ giao diện (không theo ngôn ngữ của trình duyệt). */
 export const locale = () => (cur === "en" ? "en-US" : "vi-VN");
+/** Số tiền đô la theo cách viết số của ngôn ngữ đang dùng: $1,23 (tiếng Việt), $1.23 (tiếng Anh). */
+export const usd = (v: number, digits = 2) =>
+  `$${v.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 export const LANG_NAMES: Record<Lang, string> = { vi: "Tiếng Việt", en: "English" };
 
 export function tr(s: string, lang: Lang = cur): string {
   return trWith(dicts[lang], s, lang);
 }
+/** Đoạn nhiều câu: mỗi câu là một khóa riêng (khóa ngắn, dòng mã gọn), dịch từng câu rồi nối bằng dấu cách. */
+export const trs = (...s: string[]): string => s.map((x) => tr(x)).join(" ");
 /** Chữ máy chủ lưu sẵn (tiêu đề / lời thông báo trong Autopilot): dịch khi đúng là một khóa của từ điển, còn lại giữ
  *  nguyên — chữ có tên người, tiêu đề người dùng đặt không bị luật dịch viết lại một phần. */
 export const trKey = (s: string) => (Object.hasOwn(dicts[cur]?.map ?? {}, s.trim()) ? tr(s) : s);
@@ -64,12 +74,20 @@ export function tf(key: string, vars: Vars, lang: Lang = cur): string {
  *  Gọi riêng ở các chỗ hiện nhãn (cxHead, toolChip, worklog); KHÔNG đưa luật "động từ + ASCII" vào RULES_EN chung,
  *  vì bộ dịch DOM sẽ áp cho mọi nút chữ và viết lại nhầm chữ tiếng Việt thường. */
 export function trCx(s: string, lang: Lang = cur): string {
-  return lang === "en" ? cxActEn(s, (x) => tr(x, "en")) : tr(s, lang);
+  return lang === "en" && cxEn ? cxEn(s, (x) => tr(x, "en")) : tr(s, lang);
 }
 /** Chuỗi không có bản dịch ở cả hai chiều: nội dung (tên người, mô tả từ nhà cung cấp…), đánh dấu data-notr để không lẫn với chữ giao diện. */
 export const untranslated = (s: string) => !!s.trim() && tr(s, "en") === s && tr(s, "vi") === s;
 
-const SKIP = "script,style,textarea,input,code,pre,[data-notr],.ai-msg,.user-msg,.mdx,.title-edit";
+// Phần của Obsidian Prism trên /code: Prism tự dịch theo ngôn ngữ của nó. Bộ dịch trang mà đụng vào thì cùng một chữ
+// thành hai kiểu ("Max" / "Tối đa"). Mốc là chính các dấu Prism đặt lên phần nó vẽ (PRISM_OWNED_* trong
+// vendor/obsidian-prism/vendor/host-i18n/host-i18n-runtime.js).
+const PRISM_OWN = ["#ag-cs-settings-sec", "#ag-prism-pulse-bar", "#ag-prism-periodic-picker-root",
+  "#ag-prism-overlay-portal", "[data-ag-prism-ui]", "[data-ag-cs-ui]", "[data-ag-no-i18n]", "[data-ag-owned]",
+  "[data-ces-part]", "[data-ag-prism-pulse-bar]", "[data-ag-prism-overlay]", "[data-ag-prism-omni-owned]",
+  ".ces-root", ".ces-set", ".ces-inline", ...["ag-cs-", "ag-v2-", "ag-omni-", "ag-ss-", "ag-pp-", "ag-pe-"]
+    .map((p) => `[class^="${p}"],[class*=" ${p}"]`)].join(",");
+const SKIP = `script,style,textarea,input,code,pre,[data-notr],.ai-msg,.user-msg,.mdx,.title-edit,${PRISM_OWN}`;
 const ATTRS = ["placeholder", "title", "aria-label", "data-tip"];
 type Rec = { o: string; t: string };
 const texts = new WeakMap<Text, Rec>();
@@ -117,9 +135,21 @@ function walk(root: Node, lang: Lang) {
   el.querySelectorAll("[placeholder],[title],[aria-label],[data-tip]").forEach((x) => doAttrs(x, lang));
 }
 
+// Trang có phần giao diện chọn ngôn ngữ riêng (/code theo ngôn ngữ của Prism) hiện một ngôn ngữ khác trong lúc nó mở;
+// lựa chọn đã lưu của người dùng (uilang) giữ nguyên.
+let pageLang: Lang | null = null;
+const pageSubs = new Set<() => void>();
+export function setPageLang(l: Lang | null) {
+  if (l === pageLang) return;
+  pageLang = l;
+  pageSubs.forEach((f) => f());
+}
+const onPageLang = (f: () => void) => { pageSubs.add(f); return () => { pageSubs.delete(f); }; };
+
 let titleSrc: string | null = null, titleTr = "";
 export function I18n() {
-  const [lang] = usePref<Lang>("uilang", "vi");
+  const [pref] = usePref<Lang>("uilang", "vi");
+  const lang = useSyncExternalStore(onPageLang, () => pageLang, () => null) ?? pref;
   useEffect(() => {
     const html = document.documentElement;
     html.lang = lang;

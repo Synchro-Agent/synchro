@@ -1,7 +1,7 @@
 // Bàn trộn ngữ cảnh (Giai đoạn 2): ước tính token từng khối của lượt tiếp theo, tắt khối tầng động, chỉ gửi N tin gần nhất,
 // tài liệu ghim ở tầng cố định, phần đầu prompt giữ nguyên giữa các lượt (đọc từ bộ đệm), nén lịch sử thành tóm tắt.
 // Chạy trên npm run dev:mock (web 3200, LLM giả 4010).
-const B = "http://localhost:3200", LLM = "http://127.0.0.1:4010";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", LLM = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 400)); };
 let cookie = process.env.SYNCHRO_ADMIN_COOKIE ?? "";

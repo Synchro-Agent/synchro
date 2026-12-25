@@ -1,4 +1,4 @@
-// Tạo ảnh bằng khóa Replicate của chủ máy chủ (server/ai/replicate.ts) trên Synchro giả lập (npm run dev:mock; SYNCHRO_URL, SYNCHRO_MOCK_URL). Chỉ gọi Replicate GIẢ LẬP
+// Tạo ảnh bằng khóa Replicate của chủ máy chủ (server/ai/replicate.ts) trên Synchro giả lập (npm run dev:mock; SYNCHRO_URL, MOCK_URL). Chỉ gọi Replicate GIẢ LẬP
 // (tools/mock-replicate.mjs), không bao giờ gọi API thật, không tốn tiền. Bài thử tự nối khóa giả rồi gỡ ra khi xong (kể cả khi lỗi), để các bộ khác vẫn thấy máy chủ chưa có khóa.
 // Kiểm: chưa có khóa thì không đổi gì; kiểm tra khóa; FLUX 1.1 Pro Ultra (model chính thức, Prefer: wait, Cancel-After); hậu tố nhiếp ảnh chỉ cho ảnh sản phẩm;
 // IC-Light theo version với tên tham số đọc từ lược đồ (đổi bản thì đổi tên); chạy lâu thì hỏi lại; lỗi thì về gói của người dùng; Dừng thì hủy lượt trên Replicate;
@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 
-const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.SYNCHRO_MOCK_URL ?? process.env.MOCK_URL ?? "http://127.0.0.1:4010";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 const DATA = path.resolve(process.env.DATA_DIR_MOCK ?? "data-mock"), HOME = path.join(DATA, "engine");
 const SUFFIX = "editorial commercial photography, shot on Hasselblad H6D-100c, 85mm f/1.4 lens, soft volumetric studio key lighting, subtle rim light, clean minimalist podium background, natural shadows, ultra-detailed texture, 8k resolution, color graded in Capture One";
 let pass = 0, fail = 0;

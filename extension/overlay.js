@@ -6,7 +6,7 @@
 // Synchro thao tác như một người vô hình: không vẽ con trỏ, vòng gợn hay dấu nào ở chỗ bấm / gõ.
 // Thiết kế: viên nổi ở mép trên bằng kính màu Carbon (mờ nền trang phía sau), chữ Ivory, đĩa chứa mark Synchro xoay theo nhịp đồng bộ (loader của
 // bộ nhận diện), hai dòng: "Synchro đang điều khiển tab này" và việc đang làm (đổi nhẹ khi việc đổi); nút Tạm dừng (viền mảnh) và Dừng (Ivory đặc).
-// Cùng một màu trên trang sáng lẫn tối; viền trang hai lớp Carbon + Ivory mảnh, quầng tối bên trong thở chậm. Chữ Be Vietnam Pro của app (tiện ích
+// Cùng một màu trên trang sáng lẫn tối; viền trang hai lớp Carbon + Ivory mảnh, quầng tối bên trong thở chậm. Chữ Google Sans Flex của app (tiện ích
 // gửi kèm phông dạng dữ liệu, nạp bằng FontFace nên không bị CSP của trang chặn; không nạp được thì dùng phông hệ thống).
 // Mọi phần tử dựng bằng DOM (không innerHTML), mark và icon là SVG dựng bằng createElementNS (không tải ảnh) để chạy được cả trên trang bật
 // Trusted Types hay CSP chặt (Gmail, ngân hàng…).
@@ -15,24 +15,32 @@ import { PH } from "./phosphor.js";
 
 // lane: "web" | "desktop" | "task": dải nói rõ nơi nào đang điều khiển, vì hai nơi có thể cùng làm trên hai tab khác
 // nhau.
-export function overlayScript(s, font = "", lane = "") {
+export function overlayScript(s, fonts = [], lane = "") {
   const T = JSON.stringify({ lane, title: s.barLane?.[lane] ?? s.barTitle, paused: s.barPaused,
     pausedHelp: s.pausedHelp, stop: s.barStop, pause: s.barPause, resume: s.barResume, mark: MARK_SMALL,
-    ic: { pause: PH.pause, play: PH.play, stop: PH.stop }, font });
+    ic: { pause: PH.pause, play: PH.play, stop: PH.stop }, fonts });
   return `(() => {
   if (window.top !== window) return;
   const T = ${T};
   // Dải còn trên trang từ lần trước: cùng nơi thì hiện lại, nơi khác thì dựng lại cho đúng tên.
   if (window.__synOverlay && window.__synOverlay.lane === T.lane) { window.__synOverlay.show(); return; }
   if (window.__synOverlay) window.__synOverlay.remove();
-  // Phông chữ của app (Be Vietnam Pro Medium): nạp từ dữ liệu (không tải URL) một lần cho mỗi trang, tên riêng để không đụng phông của trang.
-  if (T.font && !window.__synFont) {
+  // Phông chữ của app (tệp latin, tệp tiếng Việt): nạp từ dữ liệu (không tải URL) một lần cho mỗi trang, tên riêng để không đụng
+  // phông của trang. Mỗi tệp một tên: chữ nào tệp đầu không có thì trình duyệt tự lấy ở tệp sau.
+  if (T.fonts.length && !window.__synFont) {
     window.__synFont = 1;
-    try { const b = atob(T.font), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); document.fonts.add(new FontFace("Synchro Overlay Sans", u.buffer, { weight: "300 800" })); } catch {}
+    try {
+      T.fonts.forEach((data, n) => {
+        const b = atob(data), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+        document.fonts.add(new FontFace("Synchro Overlay Sans " + n, u.buffer,
+          { weight: "1 1000", ascentOverride: "99%", descentOverride: "27%" }));
+      });
+    } catch (e) { console.warn("[synchro] không nạp được phông của dải điều khiển:", e); }
   }
   const CSS = \`
     :host { all: initial; --carbon: #111210; --ivory: #EEECE5; --glide: cubic-bezier(.65,0,.35,1); --out: cubic-bezier(.22,.8,.24,1);
-      --sans: "Synchro Overlay Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+      --icon-line: clamp(1.1px, .093em, 1.6px);
+      --sans: "Synchro Overlay Sans 0", "Synchro Overlay Sans 1", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
     .edge { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 2px rgba(17,18,16,.92), inset 0 0 0 3px rgba(238,236,229,.9); transition: opacity .35s; }
     .glow { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 56px 4px rgba(17,18,16,.17); animation: breathe 4s ease-in-out infinite; transition: opacity .35s; }
     @keyframes breathe { 0%, 100% { opacity: .5; } 50% { opacity: 1; } }
@@ -40,7 +48,7 @@ export function overlayScript(s, font = "", lane = "") {
     .pill { position: fixed; left: 0; right: 0; top: 12px; margin: 0 auto; width: max-content; display: flex; align-items: center; gap: 10px; height: 46px; box-sizing: border-box;
       max-width: min(720px, calc(100vw - 24px)); padding: 0 6px; border-radius: 23px; color: var(--ivory);
       background: rgba(17,18,16,.92); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
-      font: 500 13px/1.25 var(--sans); letter-spacing: -.005em; -webkit-font-smoothing: antialiased;
+      font: 416 14px/1.25 var(--sans); -webkit-font-smoothing: antialiased;
       box-shadow: inset 0 0 0 1px rgba(238,236,229,.13), inset 0 1px 0 rgba(255,255,255,.07), 0 16px 40px -14px rgba(0,0,0,.55), 0 3px 10px rgba(0,0,0,.2);
       pointer-events: auto; transition: opacity .2s; animation: drop .55s var(--out) both; }
     @keyframes drop { from { opacity: 0; transform: translateY(-12px) scale(.96); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
@@ -55,21 +63,23 @@ export function overlayScript(s, font = "", lane = "") {
     @keyframes mkLb { 0% { transform: none; animation-timing-function: cubic-bezier(.37,0,.63,1); } 37.5% { transform: translateY(-175px); animation-timing-function: cubic-bezier(.37,0,.63,1); } 75%, 100% { transform: none; } }
     .txt { display: grid; min-width: 0; padding-right: 2px; }
     .head, .lab { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-    .head { font-weight: 600; font-size: 13px; line-height: 17px; }
-    .lab { font-size: 12px; line-height: 16px; color: rgba(238,236,229,.62); font-weight: 450; }
+    .head { font-weight: 478; font-size: 14px; line-height: 17px; }
+    .lab { font-size: 12px; line-height: 16px; color: rgba(238,236,229,.62); font-weight: 396; }
     .lab:empty { display: none; }
     .lab.swap { animation: swap .38s var(--out); }
     @keyframes swap { from { opacity: 0; transform: translateY(4px); } }
     .sep { flex: none; width: 1px; height: 22px; background: rgba(238,236,229,.14); }
     .acts { display: flex; gap: 6px; flex: none; }
     button { all: unset; cursor: pointer; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 14px 0 12px;
-      border-radius: 17px; flex: none; color: var(--ivory); font: 600 12.5px/1 var(--sans); background: rgba(238,236,229,.08);
+      border-radius: 17px; flex: none; color: var(--ivory); font: 446 14px/1 var(--sans); background: rgba(238,236,229,.08);
       box-shadow: inset 0 0 0 1px rgba(238,236,229,.18); transition: background-color .16s, color .16s, box-shadow .16s; }
     button:hover { background: rgba(238,236,229,.16); }
     button:focus-visible { outline: 2px solid rgba(238,236,229,.75); outline-offset: 2px; }
     button.solid { background: var(--ivory); color: var(--carbon); box-shadow: none; }
     button.solid:hover { background: #fff; }
-    svg.ic { display: block; flex: none; width: 14px; height: 14px; fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+    svg.ic { display: block; flex: none; width: 16px; height: 16px;
+      fill: currentColor; stroke: currentColor; stroke-linejoin: round;
+      stroke-width: clamp(0px, var(--icon-line) * 256 / 16 - 16px, 10px); }
     /* Tạm dừng: mark đứng yên (chữ S), viền và quầng nhạt đi — Synchro không thao tác cho tới khi bấm Tiếp tục. */
     .paused .mk-r, .paused .mk-a, .paused .mk-b, .paused .glow { animation: none; }
     .paused .edge { opacity: .4; }

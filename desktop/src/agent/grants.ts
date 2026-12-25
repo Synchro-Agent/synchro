@@ -11,10 +11,14 @@ import type { GrantStore, GrantView, PickedPath } from "../contracts";
 import { rebindRefusal } from "../chatkeys";
 import { isPicked } from "./brands";
 import { inside } from "./fs/pathguard";
+import type { Tree } from "../code/worktree";
 
-type Grant = GrantView & { chat: string; at: number };
+// secrets: người dùng đã đồng ý (hộp gốc) cho bản quét của thư mục có cả tệp bí mật; đọc từng tệp vẫn hỏi như cũ.
+// tree: root đang trỏ tới bản làm việc riêng của phiên; thư mục người dùng đã chọn là tree.repo.
+type Grant = GrantView & { chat: string; at: number; secrets?: boolean; tree?: Tree };
 // protect: thư mục dữ liệu của chính app (kho bí mật, nhật ký, quyền, nháp): không bao giờ cấp được.
-export type GrantsOpts = { key(): string; protect: string[] };
+// trees: nơi app tự đặt bản làm việc riêng; quyền chỉ chuyển được sang một thư mục nằm trong đó.
+export type GrantsOpts = { key(): string; protect: string[]; trees: string; removed?(chat: string, tree: Tree): void };
 
 // Cấp cả ổ đĩa hay thư mục hệ thống thì "chỉ trong thư mục đã cấp" mất ý nghĩa: từ chối, gợi ý chọn thư mục con.
 const SYSTEM = [
@@ -85,9 +89,17 @@ export class Grants implements GrantStore {
     if (!path.isAbsolute(g.root) || g.root.includes("\0") || path.resolve(g.root) !== g.root) return false;
     if (g.mode !== "ro" && g.mode !== "rw") return false;
     if (g.scope !== "chat" && g.scope !== "all") return false;
-    const why = refuseRoot(g.root, this.o.protect);
+    if (g.secrets !== undefined && typeof g.secrets !== "boolean") return false;
+    if (g.tree && !this.saneTree(g.root, g.tree)) return false;
+    const why = refuseRoot(g.tree?.repo ?? g.root, this.o.protect);
     if (why) console.error("[grants] bỏ quyền không hợp lệ:", g.root, why);
     return !why;
+  }
+  private saneTree(root: string, t: Tree) {
+    const all = [t.repo, t.top, t.dir, t.branch, t.base];
+    if (all.some((x) => typeof x !== "string" || !x || x.includes("\0"))) return false;
+    if (![t.repo, t.top, t.dir].every((p) => path.isAbsolute(p) && path.resolve(p) === p)) return false;
+    return inside(t.dir, this.o.trees, true) && inside(root, t.dir, true) && !t.branch.startsWith("-");
   }
   private save() {
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
@@ -109,7 +121,7 @@ export class Grants implements GrantStore {
     if (!st.isDirectory()) throw new Error(`${root} không phải thư mục.`);
     const why = refuseRoot(root, this.o.protect);
     if (why) throw new Error(why);
-    const dup = this.all.find((g) => g.root === root && (g.chat === chat || g.scope === "all"));
+    const dup = this.all.find((g) => (g.tree?.repo ?? g.root) === root && (g.chat === chat || g.scope === "all"));
     if (dup) {
       if (mode === "rw" && dup.mode !== "rw") {
         dup.mode = "rw";
@@ -138,11 +150,48 @@ export class Grants implements GrantStore {
     return this.all.filter((g) => g.chat === chat || g.scope === "all").map(chip);
   }
   remove(chat: string, id: string) {
-    const before = this.all.length;
-    this.all = this.all.filter((g) => !(g.id === id && (g.chat === chat || g.scope === "all")));
-    if (this.all.length === before) return;
+    const g = this.find(chat, id);
+    if (!g) return;
+    this.all = this.all.filter((x) => x !== g);
+    this.save();
+    if (g.tree) this.o.removed?.(chat, g.tree);
+    this.emit(chat);
+  }
+  /** Quyền của đoạn chat theo id (kèm cờ tệp bí mật), hoặc null. */
+  find(chat: string, id: string): Grant | null {
+    return this.all.find((g) => g.id === id && (g.chat === chat || g.scope === "all")) ?? null;
+  }
+  /**
+   * Chuyển quyền của phiên sang bản làm việc riêng mà app vừa tách từ chính thư mục đó (tree), hay trả về thư mục gốc
+   * (null). Chỉ quyền đọc ghi của riêng phiên: quyền dùng chung mà đổi chỗ thì các đoạn chat khác đổi theo.
+   */
+  setTree(chat: string, id: string, v: { root: string; tree: Tree } | null): boolean {
+    const g = this.find(chat, id);
+    if (!g || g.scope !== "chat" || g.mode !== "rw") return false;
+    if (v) {
+      if (g.tree || v.tree.repo !== g.root || !this.saneTree(v.root, v.tree))
+        throw new Error("Bản làm việc riêng không hợp lệ.");
+      g.root = v.root;
+      g.tree = v.tree;
+    } else {
+      if (!g.tree) return false;
+      g.root = g.tree.repo;
+      delete g.tree;
+    }
     this.save();
     this.emit(chat);
+    return true;
+  }
+  /** Cờ "cho thấy tệp bí mật" của một thư mục; nơi gọi đã hỏi người dùng bằng hộp gốc trước khi bật. */
+  setSecrets(chat: string, id: string, on: boolean): boolean {
+    const g = this.find(chat, id);
+    if (!g) return false;
+    if (!!g.secrets === on) return true;
+    if (on) g.secrets = true;
+    else delete g.secrets;
+    this.save();
+    this.emit(chat);
+    return true;
   }
   /**
    * Đoạn chat nháp ("new:…") vừa có id thật: chuyển chip sang id đó. Luật chung ở chatkeys.ts (trang web gọi được kênh
@@ -167,4 +216,7 @@ export class Grants implements GrantStore {
   }
 }
 
-const chip = (g: Grant): FolderChip => ({ id: g.id, name: g.name, path: g.root, mode: g.mode });
+const chip = (g: Grant): FolderChip => ({
+  id: g.id, name: g.name, path: g.root, mode: g.mode, ...(g.secrets ? { secrets: true } : {}),
+  ...(g.tree ? { tree: { branch: g.tree.branch, from: g.tree.repo } } : {}),
+});

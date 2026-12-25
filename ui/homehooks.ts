@@ -35,11 +35,79 @@ export function usePageSetup(boot: BootData | null | undefined) {
     // Mặc định bằng cột chat của Claude (48rem = 768px); Vừa / Rộng cho màn hình lớn.
     r.style.setProperty("--thread-w", { Narrow: "768px", Medium: "880px", Wide: "1040px" }[width] ?? "768px");
   }, [motion, font, uiFont, size, width]);
+  useEffect(() => {
+    const r = document.documentElement;
+    // Máy ít bộ nhớ (trình duyệt chỉ báo tới 8 GB, Safari / Firefox không báo): bỏ các lớp mờ và hiệu ứng tốn kém.
+    const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+    if (mem !== undefined && mem <= 4) r.dataset.perf = "lite";
+    // Vòng lặp trang trí dừng khi không ai nhìn (globals.css, html[data-away]). Tiêu điểm vào iframe cùng trang (xem
+    // trước artifact, Levitate) không phải đi vắng: người dùng vẫn làm việc ngay đây. Lúc blur, activeElement có thể
+    // chưa chuyển sang iframe, nên đợi một nhịp rồi mới đọc.
+    let poll: ReturnType<typeof setInterval> | undefined;
+    const set = (away: boolean) => {
+      clearInterval(poll);
+      if (!away) { delete r.dataset.away; return; }
+      r.dataset.away = "";
+      // Quay lại bằng cú bấm thẳng vào iframe thì cửa sổ này không nhận sự kiện focus: hỏi lại mỗi giây lúc vắng.
+      poll = setInterval(() => { if (!document.hidden && document.hasFocus()) set(false); }, 1000);
+    };
+    const blur = () => setTimeout(() => set(!document.hasFocus() && document.activeElement?.tagName !== "IFRAME"), 0);
+    const focus = () => set(false);
+    const vis = () => set(document.hidden);
+    set(document.hidden);
+    window.addEventListener("blur", blur);
+    window.addEventListener("focus", focus);
+    document.addEventListener("visibilitychange", vis);
+    return () => {
+      clearInterval(poll);
+      window.removeEventListener("blur", blur);
+      window.removeEventListener("focus", focus);
+      document.removeEventListener("visibilitychange", vis);
+    };
+  }, []);
   // Gợi ý khi rê chuột tự lật xuống dưới / canh theo mép khi sát mép màn hình hay mép khung (tips.ts).
   useEffect(() => installTips(), []);
   useEffect(() => installFloatFit(), []);
   useEffect(() => installA11y(), []);
+  // Chuyển động trang trí (motion.ts: vệt chọn trượt, ánh sáng trên viền ô soạn tin): tải lúc rảnh, ngoài gói JS tải
+  // đầu. Safari chưa có requestIdleCallback.
+  useEffect(() => {
+    let off: (() => void) | undefined, dead = false;
+    const go = () => import("./motion").then((m) => { if (!dead) off = m.installMotion(); })
+      .catch((e) => console.warn("motion", e));
+    const idle = typeof requestIdleCallback === "function";
+    const id = idle ? requestIdleCallback(go, { timeout: 4000 }) : setTimeout(go, 1500);
+    return () => {
+      dead = true; off?.();
+      if (idle) cancelIdleCallback(id as number); else clearTimeout(id as ReturnType<typeof setTimeout>);
+    };
+  }, []);
 }
+
+/** Phông nền sau khung app (Cài đặt → Chung → Giao diện → Phông nền; mặc định Lụa ngọc trai). Chỉ khi khung app đã
+ *  hiện (không sau màn hình đăng nhập) và trang không nằm trong khung của trang khác. Phần mã tải lúc rảnh, ngoài gói
+ *  JS tải đầu; đổi lựa chọn là áp ngay, phông cũ mờ dần trên phông mới. */
+export function useBackdrop(shell: boolean) {
+  const [bg] = usePref<BgKind>("bg", "silk");
+  useEffect(() => {
+    if (!shell || window.self !== window.top) return;
+    const r = document.documentElement, kind = BG_KINDS.includes(bg) ? bg : "silk";
+    r.dataset.bg = kind;
+    if (kind === "off") return () => { delete r.dataset.bg; };
+    let stop: (() => void) | undefined, dead = false;
+    const go = () => import("./backdrop/boot").then((m) => { if (!dead) stop = m.mount(kind); })
+      .catch((e) => console.warn("backdrop", e));
+    const idle = typeof requestIdleCallback === "function";
+    const id = idle ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 300);
+    return () => {
+      dead = true; stop?.();
+      if (idle) cancelIdleCallback(id as number); else clearTimeout(id as ReturnType<typeof setTimeout>);
+      delete r.dataset.bg;
+    };
+  }, [shell, bg]);
+}
+export type BgKind = "silk" | "horizon" | "glyph" | "mist" | "off";
+const BG_KINDS: BgKind[] = ["silk", "horizon", "glyph", "mist", "off"];
 
 /** Mở app: gói dựng sẵn ở máy chủ (app/page.tsx, blueprint A3) dùng một lần, không có thì hỏi /api/auth/me. Không hỏi được máy chủ (mất mạng,
  *  máy chủ đang khởi động lại) không có nghĩa là đã đăng xuất: người đã đăng nhập thấy "không kết nối được" (bootErr) kèm tự thử lại sau 5 giây
@@ -120,7 +188,10 @@ export function useShortcuts(o: {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       // Trình duyệt tự điền ô nhập có khi phát keydown không kèm tên phím: không phải phím người dùng bấm.
-      if (!e.key || document.querySelector(".app[inert]")) return;
+      if (!e.key) return;
+      // Hộp thoại gắn vào <body> khóa cả trang bên dưới: phím tắt của trang nghỉ, riêng Esc vẫn đóng hộp trên cùng.
+      const locked = !!document.querySelector(".app[inert]");
+      if (locked && e.key !== "Escape") return;
       const x = live.current;
       const mod = e.metaKey || e.ctrlKey;
       const k = e.key.toLowerCase();
@@ -136,14 +207,17 @@ export function useShortcuts(o: {
         const ov = [...document.querySelectorAll(".overlay")].filter((o) => !o.closest(".closing"));
         const z = (o: Element) => Number(getComputedStyle(o).zIndex) || 0;
         if (ov.length) ov.reduce((a, o) => (z(o) >= z(a) ? o : a)).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-        if (ov.length > 1) return;
+        if (ov.length > 1 || locked) return;
         // Màn hẹp (≤ 860px): bảng đoạn chat nổi / ngăn kéo điện thoại nằm trên lớp phủ tối như một hộp thoại, Esc đóng nó khi không còn lớp nào
         // trên nó (menu đã tự đóng ở a11y.ts, hộp thoại ở trên). Đang gõ trong bảng (đổi tên, tìm) thì Esc là của ô đó. Tiêu điểm về nút đã mở bảng.
         const tgt = e.target as HTMLElement | null;
-        if (!ov.length && x.isOpen() && x.narrow() && !tgt?.closest?.(".shell-side :is(input,textarea,select,[contenteditable=true])")) {
-          const inSide = !!document.activeElement?.closest(".shell-side") || document.activeElement === document.body;
+        const typing = tgt?.closest?.(".app>aside.sidebar :is(input,textarea,select,[contenteditable=true])");
+        if (!ov.length && x.isOpen() && x.narrow() && !typing) {
+          const act = document.activeElement;
+          const inSide = !!act?.closest(".app>aside.sidebar") || act === document.body;
           x.setOpen(false);
-          if (inSide) requestAnimationFrame(() => document.querySelector<HTMLElement>(window.matchMedia("(max-width: 760px)").matches ? ".side-toggle" : ".rail-mark")?.focus({ preventScroll: true }));
+          const back = () => document.querySelector<HTMLElement>(".side-toggle")?.focus({ preventScroll: true });
+          if (inSide) requestAnimationFrame(back);
         }
         x.escape(); useSideUi.getState().closeMenus(); }
       else if (mod && k === "k") { e.preventDefault(); palBuf.current = ""; palArmed.current = true; x.openSearch(); }
@@ -175,6 +249,7 @@ export function useDragDrop(
       const fl = Array.from(e.dataTransfer?.files ?? []);
       if (!fl.length) return;
       const r = attachFiles(live.current.files, fl, say);
+      if (!r.keys.length) return;
       live.current.setFiles((o) => addKeys(o, r.keys, say));
       live.current.closeUpload();
       say(r.note ?? `Đã thêm ${fl.length} tệp`);

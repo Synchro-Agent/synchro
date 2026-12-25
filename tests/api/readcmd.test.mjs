@@ -92,7 +92,8 @@ const allowed = (first, then) => !needAsk({ mode: "ask", allow: [cmdKey(first)] 
 ok(allowed("npm test", "npm test -- --watch=false"), "cùng chương trình: không hỏi lại");
 ok(allowed("npm run lint", "npm run lint -- --fix"), "cùng script npm: không hỏi lại");
 ok(allowed("git commit -m a", "git commit -m b"), "git commit: không hỏi lại");
-ok(allowed("echo 1 > a", "echo 2 > b"), "ghi bằng cùng chương trình: không hỏi lại");
+ok(allowed("npx tsc", "npx tsc --noEmit") && allowed("mkdir a", "mkdir -p b/c"), "npx tsc, mkdir: không hỏi lại");
+ok(allowed("node --test", "node --test") && allowed("echo 1 > a", "echo 1 > a"), "đúng lệnh đó: không hỏi lại");
 ok(allowed("cd a && npm test", "cd a && npm test"), "đúng lệnh nhiều bước đã cho phép: không hỏi lại");
 for (const [a, b] of [
   ["npm test", "npm test; rm -rf src"], ["npm test", "npm test\nrm -rf src"], ["npm test", "npm run deploy"],
@@ -113,10 +114,33 @@ for (const [a, b] of [
   ["tar tf a.tar", "tar xf a.tar --to-command=./x"], ["go test", "go run ./x"], ["cargo test", "cargo run"],
   ["make test", "make deploy"], ["pip list", "pip install x"], ["gh pr view", "gh auth token"], ["rm a", "rm -rf src"],
   ["git checkout main", "git checkout -- ."],
+  // Tham số quyết định lệnh làm gì, hay ghi đè tệp nào.
+  ["node --test", "node -e \"require('fs').rmSync('build',{recursive:true})\""], ["python3 a.py", "python3 b.py"],
+  ["echo 1 > a", "echo 2 > b"], ["mv a b", "mv build /tmp/x"], ["cp a b", "cp /dev/null src/app.ts"],
+  ["npm test", "npm test > src/app.ts"], ["touch a", "touch a > b"], ["npm test", "npm test -- $X"],
+  ["npx rimraf tmp", "npx rimraf src"], ["npx tsx a.ts", "npx tsx b.ts"],
+  ["go test ./...", "go test -exec 'rm -rf build' ./..."], ["go build", "go build -toolexec=./x"],
+  ["go vet", "go vet -vettool=./x"], ["cargo test", "cargo test --config target.x.runner='rm'"],
 ]) ok(!allowed(a, b), `cho phép ${JSON.stringify(a)} rồi vẫn hỏi ${JSON.stringify(b)}`);
 ok(needAsk({ mode: "edits", allow: [] }, "bash", { command: "ls\nrm -rf src" })?.detail === "ls\nrm -rf src",
   "Tự sửa tệp: hỏi và hiện đủ lệnh");
 ok(needAsk({ mode: "auto", allow: [] }, "bash", { command: "rm x" }) === null, "Tự động: không hỏi");
+
+// Script của skill: mỗi script một khóa.
+const script = (allow, name, path) => needAsk({ mode: "ask", allow }, "run_skill_script", { name, path });
+const one = script([], "a", "x.py").key;
+ok(!script([one], "a", "x.py") && script([one], "a", "y.py") && script([one], "b", "x.py"),
+  "luôn cho phép một script không mở đường cho script khác");
+
+// Cấu hình của git chỉ định được chương trình để chạy: "được sửa tệp" không bao gồm nó.
+const write = (path, mode = "edits", allow = ["edit"]) => needAsk({ mode, allow }, "write_file", { path, content: "" });
+for (const p of [".git/config", "./.git/config", "a/../.git/config", ".git/hooks/pre-commit", "sub/.git", ".GIT/config",
+  "HEAD", "sub/HEAD"]) {
+  ok(write(p)?.once && write(p, "ask")?.once && !write(p, "auto"), `ghi ${p}: luôn hỏi, trừ Tự động`);
+}
+for (const p of [".gitignore", ".github/workflows/a.yml", "src/HEADER.md", "a.git.ts"]) {
+  ok(!write(p) && write(p, "ask", []), `ghi ${p}: như tệp thường`);
+}
 
 console.log(`${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);

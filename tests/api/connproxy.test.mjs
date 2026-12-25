@@ -1,7 +1,9 @@
 // Connector có hàng trăm công cụ (Vercel, Higgsfield…): model không nhận đủ định nghĩa mỗi lượt (trên máy chủ thật 530 công cụ ≈ 465.000
 // token, câu đầu của đoạn chat mới chờ ~18 giây) mà nhận danh mục tên + connector_tools / connector_call; gọi qua connector_call chạy đúng
 // công cụ thật. Connector ít công cụ vẫn gửi trực tiếp như cũ.
-const B = "http://localhost:3200", LLM = "http://127.0.0.1:4010", MCP = "http://127.0.0.1:4011";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
+const LLM = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
+const MCP = process.env.MCP_URL ?? "http://127.0.0.1:4011";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 500)); };
 let cookie = process.env.SYNCHRO_ADMIN_COOKIE ?? "";
@@ -44,7 +46,12 @@ try {
     const has = T.some((t) => t.name === "run_code");
     // Hai tham số product_shot / product_relight của generate_image chỉ có khi máy chủ có khóa Replicate (không có khóa thì không gửi):
     // ngân sách 21.000 tính cho phần chung, cộng đúng phần hai tham số đó khi chúng có mặt.
-    const img = T.find((t) => t.name === "generate_image"), extra = img?.input_schema?.properties?.product_shot ? JSON.stringify({ a: img.input_schema.properties.product_shot, b: img.input_schema.properties.product_relight }).length + 40 : 0;
+    const img = T.find((t) => t.name === "generate_image"), ip = img?.input_schema?.properties;
+    const shotExtra = ip?.product_shot ? JSON.stringify({ a: ip.product_shot, b: ip.product_relight }).length + 40 : 0;
+    // Công cụ brain_* của Bộ não: bộ nhớ luôn học nên chúng có mặt ở mọi lượt (trước đây tests/run-all.mjs tắt
+    // học trong lúc chạy nên ngân sách đo khi không có chúng); tính riêng như hai tham số ảnh ở trên.
+    const brain = T.filter((t) => t.name.startsWith("brain_"));
+    const extra = shotExtra + (brain.length ? JSON.stringify(brain).length + brain.length : 0);
     ok(has === code && JSON.stringify(T).length < 21_000 + extra, `định nghĩa công cụ gọn (chạy code ${code ? "bật" : "tắt"})`, `${JSON.stringify(T).length} ký tự, run_code ${has}`);
   }
 

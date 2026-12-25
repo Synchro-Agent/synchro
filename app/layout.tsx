@@ -3,7 +3,7 @@ import { I18n } from "./_shell/i18n";
 import { ChunkGuard } from "./_shell/chunkguard";
 import { langScript } from "../server/langdetect";
 import type { Metadata, Viewport } from "next";
-// Unbounded của bộ nhận diện (tự lưu trên máy chủ, đủ dấu tiếng Việt): chỉ cho logo và tiêu đề; chữ thường là Be Vietnam Pro (globals.css).
+// Unbounded của bộ nhận diện (tự lưu trên máy chủ, đủ dấu tiếng Việt): chỉ cho logo và tiêu đề; chữ thường là Google Sans Flex (globals.css).
 import "@fontsource-variable/unbounded/wght.css";
 // Hai bộ chữ của lời chào (Latin, tiếng Việt) lấy từ /fonts để tải trước được: tên tệp trong gói bị băm khi dựng. Khai báo sau nên thắng bản của gói cho đúng các chữ đó.
 import "./_shell/unbounded-preload.css";
@@ -28,6 +28,17 @@ import "./_shell/glass.css";
 import "./_shell/synchro-ds.css";
 import "./_shell/features.css";
 
+// Tab /code tải lại: nạp đồng bộ một script riêng theo id của tab (sessionStorage), trước mọi script khác của trang.
+// Script đó là của phần Levitate (GPL-3.0, repo công khai riêng); ở đây chỉ có địa chỉ, không có mã của nó
+// (tests/api/levitate-boundary.test.mjs). sessionStorage bị chặn (chế độ riêng tư chặt) thì chỉ ghi cảnh báo: trang vẫn
+// mở, Levitate tự đặt lại khi tab nối.
+const SPACE_NEW_DOCUMENT = `try{if(/^\\/code(?:\\/|$)/.test(location.pathname)){`
+  + `var t=sessionStorage.getItem("synPrismTab");`
+  + `if(t&&/^[A-Za-z0-9_-]{8,40}$/.test(t)){var d=Array.from(crypto.getRandomValues(new Uint8Array(12)),`
+  + `function(b){return(b+256).toString(16).slice(1)}).join("");`
+  + `document.write('<script src="/api/code/prism/nd/'+t+'?d='+d+'"><\\/script>')}}}`
+  + `catch(e){console.warn("[code-space]",e)}`;
+
 const DESC = "Synchro: chat với mọi model AI, viết code, giọng nói và tự động hoá công việc, tất cả đồng bộ một nhịp.";
 
 export const metadata: Metadata = {
@@ -42,16 +53,19 @@ export const metadata: Metadata = {
 
 // Màu thanh trình duyệt / thanh trạng thái: Ivory ở giao diện sáng, Carbon ở giao diện tối (page.tsx đổi theo giao diện người dùng chọn).
 export const viewport: Viewport = {
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#EEECE5" }, { media: "(prefers-color-scheme: dark)", color: "#111210" }],
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FFFFFF" },
+    { media: "(prefers-color-scheme: dark)", color: "#121212" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="vi" data-theme="light" suppressHydrationWarning>
       <head>
-        {/* Phông chữ thường của toàn bộ giao diện (Be Vietnam Pro, hai độ đậm dùng nhiều nhất: chữ thường và chữ vừa): tải sớm để chữ không nhảy khi phông về. */}
-        <link rel="preload" href="/fonts/BeVietnamPro-Regular.woff2" as="font" type="font/woff2" crossOrigin="" />
-        <link rel="preload" href="/fonts/BeVietnamPro-Medium.woff2" as="font" type="font/woff2" crossOrigin="" />
+        {/* Phông chữ thường của toàn bộ giao diện (Google Sans Flex, một tệp cho mọi độ đậm; bộ latin và bộ dấu tiếng Việt): tải sớm để chữ không nhảy khi phông về. */}
+        <link rel="preload" href="/fonts/google-sans-flex-latin-wght-normal.woff2" as="font" type="font/woff2" crossOrigin="" />
+        <link rel="preload" href="/fonts/google-sans-flex-vietnamese-wght-normal.woff2" as="font" type="font/woff2" crossOrigin="" />
         <link rel="preload" href="/fonts/unbounded-latin-wght-normal.woff2" as="font" type="font/woff2" crossOrigin="" />
         <link rel="preload" href="/fonts/unbounded-vietnamese-wght-normal.woff2" as="font" type="font/woff2" crossOrigin="" />
         <script
@@ -61,6 +75,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
         {/* Mở thẳng một đoạn chat (#c=…): màn chờ trong HTML dựng ở máy chủ hiện dạng tin nhắn ngay, trước khi trang chạy mã (globals.css, BootSkeleton). */}
         <script dangerouslySetInnerHTML={{ __html: `try{if(/^#c=/.test(location.hash))document.documentElement.setAttribute("data-boot-chat","")}catch(e){}` }} />
+        {/* Không gian lập trình (/code) tải lại: xem SPACE_NEW_DOCUMENT. */}
+        <script dangerouslySetInnerHTML={{ __html: SPACE_NEW_DOCUMENT }} />
       </head>
       <body>{children}<GlassFX /><I18n /><ChunkGuard /></body>
     </html>

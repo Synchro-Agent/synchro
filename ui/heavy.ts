@@ -171,11 +171,11 @@ export async function runServer(lang: string, code: string): Promise<RunResult> 
 // ------------------------------------------------------------ DOCS
 export async function scrapeDoc(url: string): Promise<string> {
   const u = /^https?:/.test(url) ? url : "https://" + url;
-  try {
-    const r = await fetch("/api/scrape", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: u }) });
-    if (r.ok) { const j = await r.json(); if (j.text) return String(j.text); }
-  } catch { /* thử trực tiếp */ }
-  const r = await fetch("https://r.jina.ai/" + u, { headers: { Accept: "text/plain" } });
-  if (!r.ok) throw new Error("scrape " + r.status);
-  return (await r.text()).slice(0, 40000);
+  // Máy chủ đã tự thử mọi dịch vụ đọc trang. Trình duyệt không gọi thẳng được: chính sách nội dung của /code chặn.
+  const r = await fetch("/api/scrape", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: u }),
+  });
+  const j = (await r.json().catch(() => null)) as { text?: string; error?: string } | null;
+  if (!r.ok || !j?.text) throw new Error(j?.error ?? `scrape ${r.status}`);
+  return j.text;
 }

@@ -16,6 +16,7 @@ import { tr, type Lang } from "./i18n";
 import { createPortal } from "react-dom";
 import { Boundary } from "./ui";
 import { Spinner } from "./spinner";
+import { postTurn } from "./turnretry";
 
 // Hộp xác nhận (Đăng xuất?, Xóa…?): tên và mô tả gắn thẳng vào hộp (alertdialog + aria-labelledby / describedby), trình đọc màn hình đọc
 // "Đăng xuất?" cùng câu hỏi ngay khi hộp mở, không phụ thuộc lúc cơ chế hộp thoại chung (a11y.ts) kịp gắn tên.
@@ -31,7 +32,7 @@ export function Confirm({ title, text, ok, onCancel, onOk, children, busy, safe 
   return (
     <div className="overlay cf-top" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onCancel(); }}>
       <div className="modal sm" style={{ width: 420, maxWidth: "calc(100vw - 32px)" }} role="alertdialog" aria-modal="true" aria-labelledby={`${id}-t`} aria-describedby={`${id}-d`}>
-        <h2 id={`${id}-t`} style={{ fontSize: 15, margin: "0 0 6px" }}>{title}</h2>
+        <h2 id={`${id}-t`} style={{ fontSize: "var(--fs-4)", margin: "0 0 6px" }}>{title}</h2>
         <p id={`${id}-d`} style={{ margin: "0 0 20px", fontSize: "var(--fs-3)" }}>{text}</p>
         {children}
         <div className="modal-foot">
@@ -78,7 +79,8 @@ export function LogoutConfirm({ localOnly, flush, onCancel, onOk }: { localOnly:
       </label>
       {!clear && <p style={note}>Dữ liệu của tài khoản này vẫn được giữ trên thiết bị cho lần đăng nhập sau.</p>}
       {clear && <p style={note}>Đoạn chat, dự án và bản nháp của tài khoản này được xóa khỏi trình duyệt. Đăng nhập lại thì tải về từ máy chủ.</p>}
-      {clear && localOnly > 0 && <p style={note}>Phiên Code chỉ lưu trên thiết bị này (chưa bật Đồng bộ phiên ở Cài đặt → Synchro Code) cũng sẽ bị xóa.</p>}
+      {clear && localOnly > 0 && <p style={note}>
+        Phiên Code chỉ lưu trên thiết bị này (chưa bật Đồng bộ phiên ở Cài đặt của Levitate) cũng sẽ bị xóa.</p>}
       {clear && left > 0 && <p role="alert" style={{ ...note, color: "var(--danger,#c4453c)" }}>Một số đoạn chat hoặc phiên Code chưa lên được máy chủ (mất mạng hoặc máy chủ lỗi). Xóa bây giờ sẽ mất phần đó. Bỏ chọn ô trên để giữ lại trên thiết bị này.</p>}
     </Confirm>
   );
@@ -91,7 +93,7 @@ export function AskText({ title, init = "", ok, need, onCancel, onOk }: { title:
   return createPortal(
     <div className="overlay cf-top" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
       <form className="modal sm" style={{ width: 420 }} onSubmit={(e) => { e.preventDefault(); go(); }}>
-        <h2 style={{ fontSize: 15, margin: "0 0 12px" }}>{title}</h2>
+        <h2 style={{ fontSize: "var(--fs-4)", margin: "0 0 12px" }}>{title}</h2>
         <input className="field" autoFocus value={v} aria-label={title} onChange={(e) => setV(e.target.value)} onFocus={(e) => e.target.select()}
           onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); onCancel(); } }} />
         <div className="modal-foot" style={{ marginTop: 20 }}><button type="button" className="btn" onClick={onCancel}>Hủy</button><button className="btn dark" disabled={need && !v.trim()}>{ok}</button></div>
@@ -115,7 +117,7 @@ export function LangModal({ onClose }: { onClose: () => void }) {
           <button className="icon-btn sy-x" onClick={onClose} aria-label="Đóng"><I.X size={15} /></button>
         </div>
         <div className="sy-mb">
-          <label className="sy-search"><I.Search size={15} /><input autoFocus placeholder="Tìm ngôn ngữ" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+          <label className="sy-search"><I.Search size={16} /><input autoFocus placeholder="Tìm ngôn ngữ" value={q} onChange={(e) => setQ(e.target.value)} /></label>
           <div className="sy-langs" data-notr>
             {LANGS.filter(([, n, e]) => (n + e).toLowerCase().includes(q.toLowerCase())).map(([k, n, e, g, code]) => (
               <button key={k} className={lang === k ? "on" : ""} aria-pressed={lang === k} onClick={() => { setLang(k); setVlang(k === "en" ? "English" : "Vietnamese"); onClose(); }}>
@@ -174,14 +176,14 @@ export function ProjectModal({ onClose, onCreate, init, title = "Tạo dự án"
 export function UpgradeModal({ onClose, say }: { onClose: () => void; say: (m: string) => void }) {
   const plans = [
     ["Free", "$0", "Trò chuyện trên web, iOS, Android và máy tính", "Gói hiện tại"],
-    ["Pro", "$17", "Nhiều lượt dùng hơn, Synchro Code, Projects, nghiên cứu", "Nâng cấp lên Pro"],
+    ["Pro", "$17", "Nhiều lượt dùng hơn, Levitate, Projects, nghiên cứu", "Nâng cấp lên Pro"],
     ["Max", "$100", "Gấp 5–20 lần Pro, truy cập sớm tính năng mới", "Nâng cấp lên Max"],
   ];
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal sm" style={{ width: 760 }}>
         <button className="icon-btn" aria-label={tr("Đóng")} onClick={onClose} style={{ position: "absolute", top: 14, right: 14 }}><I.X size={16} /></button>
-        <h2 style={{ fontSize: 18 }}>Chọn gói phù hợp với bạn</h2>
+        <h2 style={{ fontSize: "var(--fs-5)" }}>Chọn gói phù hợp với bạn</h2>
         <div className="plans">
           {plans.map(([n, p, d, b], i) => (
             <div key={n} className={`plan ${i === 1 ? "hl" : ""}`}>
@@ -212,7 +214,7 @@ export function UploadModal({ onClose, onFiles, onConverted }: { onClose: () => 
     setErr(""); setBusy(f.name);
     try {
       const fd = new FormData(); fd.append("file", f);
-      const r = await fetch("/api/markitdown", { method: "POST", body: fd });
+      const r = await postTurn("/api/markitdown", { method: "POST", body: fd });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || "Không chuyển được tệp");
       const md = String(j.markdown || "");
@@ -265,7 +267,7 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
   const setTab = (t: string) => { setTabState(t); onTab?.(t); };
   useEffect(() => { setTabState(initial); }, [initial]);
   const [q, setQ] = useState("");
-  const me = useApp().me;
+  const { me, allow } = useApp();
   // Đọc thẳng (không qua hook có effect): hộp Cài đặt chỉ dựng ở trình duyệt, và mục "This Mac" phải có ngay ở lần vẽ
   // đầu, nếu không #s=This%20Mac bị coi là mục lạ và đổi về General.
   const onDesk = !!desk();
@@ -274,27 +276,29 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
   const feat = me?.perms.features;
   type It = [string, React.ReactNode];
   const items: It[] = [
-    ["General", <I.SetGeneral key="g" />],
-    ...(admin ? [["Administrator", <I.SetAdmin key="ad" />] as It,
+    ["General", <I.Gear key="g" />],
+    ...(admin ? [["Administrator", <I.Users key="ad" />] as It,
       ["Health", <I.Alert key="hl" size={18} />] as It] : []),
     ...(owner ? [["Bug reports", <BugNav key="br" owner />] as It] : []),
     ["Account", <I.SetAccount key="a" />], ["Privacy", <I.SetPrivacy key="p" />],
     ["Capabilities", <I.SetCapabilities key="c" />], ["Usage", <UsageIcon key="u" size={18} />], ["Brain", <I.Brain key="m" size={18} />],
-    ...(feat?.code !== false ? [["Synchro Code", <I.Code key="cc" />] as [string, React.ReactNode]] : []),
-    ["Providers", <I.SetChip key="pv" />],
+    ["Providers", <I.Sparkle key="pv" />],
     // Báo lỗi: người dùng gửi ở đây; chủ sở hữu không thấy mẫu gửi mà nhận ở Hộp thư báo lỗi (sau Sức khỏe).
     ...(me && !owner ? [["Report a bug", <BugNav key="br" owner={false} />] as It] : []),
     // Chỉ khi trang chạy trong Synchro Desktop: trạng thái máy, Hỏi trước khi thao tác, thư mục, hoạt động, cập nhật.
     ...(onDesk ? [["This Mac", <I.Monitor key="mac" size={18} />] as [string, React.ReactNode]] : []),
   ];
+  // Tài khoản chưa xác minh email: mục vẫn còn đó kèm ổ khóa như ở thanh bên và menu +, bấm thì mời xác minh.
+  const waits = !!me?.verifyGated?.includes("connectors");
   const custom: [string, React.ReactNode][] = [
     ...(feat?.skills !== false ? [["Skill Hub", <I.Plugins key="pl" />] as [string, React.ReactNode]] : []),
-    ...(feat?.connectors !== false ? [["Connectors", <I.Connectors key="cn" />] as [string, React.ReactNode]] : []),
+    ...(feat?.connectors !== false || waits
+      ? [["Connectors", <I.Connectors key="cn" />] as [string, React.ReactNode]] : []),
   ];
   // Tìm theo tên mục và từng dòng cài đặt (settingsindex.ts), cả chữ gốc lẫn chữ đang hiện. Dòng khớp hiện ngay dưới mục, bấm là tới đúng chỗ.
   const names = [...items, ...custom].map(([n]) => n);
   // R6: mục lạ (#s=Foo) hoặc không được phép (#s=Administrator khi không phải quản trị, tính năng bị tắt) thì về General, cả địa chỉ.
-  const known = !me || names.includes(tab);
+  const known = !me || (names.includes(tab) && !(waits && tab === "Connectors"));
   useEffect(() => { if (!known) setTab("General"); }, [known]); // eslint-disable-line react-hooks/exhaustive-deps
   const found = searchSettings(q, names, (s) => tr(s));
   const f = (l: [string, React.ReactNode][]) => l.filter(([n]) => found.some((x) => x.tab === n));
@@ -310,15 +314,23 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
     }, 120);
     return () => clearInterval(t);
   }, [goRow]);
-  const item = (n: string, ic: React.ReactNode) => <Fragment key={n}><button className={`s-item ${tab === n ? "on" : ""}`} aria-current={tab === n ? "page" : undefined} onClick={() => setTab(n)} title={n}>{ic}<span className="s-lbl">{n}</span></button>
-    {found.find((x) => x.tab === n)?.rows.slice(0, 6).map((r) => <button key={r} className="s-found" onClick={() => { setTab(n); setGoRow({ row: r, n: Date.now() }); }}>{r}</button>)}</Fragment>;
+  const item = (n: string, ic: React.ReactNode) => {
+    const locked = waits && n === "Connectors";
+    return <Fragment key={n}>
+    <button className={`s-item ${tab === n ? "on" : ""}`} aria-current={tab === n ? "page" : undefined}
+      onClick={() => { if (!locked || allow("connectors")) setTab(n); }}
+      title={locked ? "Xác minh email để dùng" : n}>{ic}<span className="s-lbl">{n}</span>
+      {locked && <span className="s-lock"><I.Lock size={14} /></span>}</button>
+    {found.find((x) => x.tab === n)?.rows.slice(0, 6).map((r) => <button key={r} className="s-found"
+      onClick={() => { setTab(n); setGoRow({ row: r, n: Date.now() }); }}>{r}</button>)}</Fragment>;
+  };
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       {/* Tên cố định: phần thân vẽ lại khi đổi mục nên tiêu đề bên trong không dùng làm tên hộp thoại được. */}
       <div className="modal settings sy-settings" aria-label="Settings">
         <div className="s-nav">
           <div className="sy-snav-h"><b>Settings</b></div>
-          <div className="s-search"><I.Search size={15} /><input placeholder="Search" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <div className="s-search"><I.Search size={16} /><input placeholder="Search" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} /></div>
           <div className="s-group">Settings</div>
           {f(items).map(([n, ic]) => item(n, ic))}
           <div className="s-group">Customize</div>

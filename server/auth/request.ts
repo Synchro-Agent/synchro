@@ -7,7 +7,12 @@ import { timed } from "../servertiming";
 
 // ---- request ----
 export const sha256 = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
-export const clientIp = (req: Request) => ((req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? "").trim() || "local").slice(0, 64);
+// Địa chỉ của người gọi, khóa của mọi giới hạn chống dò mật khẩu. X-Real-IP do nginx của máy chủ đặt. Thiếu nó thì lấy
+// mục CUỐI của X-Forwarded-For: mục đó nginx tự nối vào, các mục đứng trước do người gọi gửi lên và khai gì cũng được.
+export const clientIp = (req: Request) => {
+  const ip = req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",").pop() ?? "";
+  return (ip.trim() || "local").slice(0, 64);
+};
 const host = (req: Request) => req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? new URL(req.url).host;
 const isHttps = (req: Request) => (req.headers.get("x-forwarded-proto") ?? new URL(req.url).protocol.replace(":", "")) === "https";
 
@@ -104,4 +109,18 @@ export function handle<A extends unknown[]>(fn: (req: Request, ...a: A) => Promi
     }
   });
 }
+/**
+ * Thân JSON của yêu cầu ghi: phải là một đối tượng. null, mảng, chữ trơn hay JSON hỏng trả 400 có lời giải thích;
+ * để handler tự đọc thì chúng nổ ở chỗ lấy trường đầu tiên và thành lỗi 500 của máy chủ. Không có thân thì coi như {}
+ * (nhiều nút gửi POST không kèm gì).
+ */
+export async function bodyOf(req: Request): ReturnType<Request["json"]> {
+  const text = await req.text();
+  if (!text.trim()) return {};
+  let v: unknown;
+  try { v = JSON.parse(text); } catch { throw new AuthError(BAD_BODY, 400); }
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new AuthError(BAD_BODY, 400);
+  return v;
+}
+const BAD_BODY = "Dữ liệu gửi lên không đúng định dạng.";
 export const withCookies = (res: Response, ...cookies: string[]) => { cookies.forEach((c) => res.headers.append("Set-Cookie", c)); return res; };

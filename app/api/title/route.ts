@@ -1,4 +1,4 @@
-import { handle, limit, requireUser, sameOrigin } from "../../../server/authstore";
+import { bodyOf, handle, limit, requireUser, sameOrigin } from "../../../server/authstore";
 import { splitArtifacts } from "../../../shared/artifacts";
 import { NO_CHEAP, OneShotErr, quickCall } from "../../../server/ai/anymodel";
 import { cleanTitle as clean, stripRole, topicTitle } from "../../../shared/names";
@@ -34,7 +34,7 @@ export const POST = handle(async (req: Request) => {
   sameOrigin(req);
   const { user } = requireUser(req);
   limit("title:" + user.id, 120, 60 * 60_000);
-  const b = await req.json().catch(() => ({}));
+  const b = await bodyOf(req);
   type Msg = { role: string; text: string };
   const rows: Msg[] = (Array.isArray(b.messages) ? b.messages : []).slice(0, 6)
     .filter((m: unknown): m is Msg => !!m && typeof (m as { text?: unknown }).text === "string");

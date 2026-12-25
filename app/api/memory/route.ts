@@ -1,4 +1,4 @@
-import { handle, requireUser, sameOrigin } from "../../../server/authstore";
+import { bodyOf, handle, requireUser, sameOrigin } from "../../../server/authstore";
 import { addMemory, clearMemory, deleteMemory, listMemory, memCfg, setMemCfg } from "../../../server/memory";
 
 export const runtime = "nodejs";
@@ -12,8 +12,15 @@ export const GET = handle(async (req) => {
 export const POST = handle(async (req) => {
   sameOrigin(req);
   const { user } = requireUser(req);
-  const b = (await req.json().catch(() => ({}))) as { items?: unknown; text?: unknown; cfg?: { gen?: unknown; sens?: unknown; autoIns?: unknown } };
-  if (b.cfg) setMemCfg(user.id, { ...(typeof b.cfg.gen === "boolean" ? { gen: b.cfg.gen } : {}), ...(typeof b.cfg.sens === "boolean" ? { sens: b.cfg.sens } : {}), ...(typeof b.cfg.autoIns === "boolean" ? { autoIns: b.cfg.autoIns } : {}) });
+  type Body = { items?: unknown; text?: unknown; cfg?: { sens?: unknown; autoIns?: unknown } };
+  const b = (await bodyOf(req)) as Body;
+  // gen (học từ đoạn chat) không còn đổi được: luôn bật.
+  if (b.cfg) {
+    setMemCfg(user.id, {
+      ...(typeof b.cfg.sens === "boolean" ? { sens: b.cfg.sens } : {}),
+      ...(typeof b.cfg.autoIns === "boolean" ? { autoIns: b.cfg.autoIns } : {}),
+    });
+  }
   // Nhập: mỗi dòng là một mục, bỏ dấu danh sách ở đầu dòng. Dấu phải có khoảng trắng theo sau: "18 tuổi",
   // "2007 là…", "3.5 triệu" là nội dung, cắt số đi thì điều được nhớ thành sai. Dòng không có chữ hay số nào
   // ("---") thì bỏ. Mục tự thêm (items) giữ như đã gõ.

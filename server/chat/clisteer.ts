@@ -21,6 +21,8 @@ import {
 
 const SETTLE_MS = 2000;
 const CUT_OK = new Set(["claude", "codex"]), CUT_KNOWN = new Set(["agy"]);
+/** CLI đọc được tin nhắn thêm giữa lượt (kênh riêng, hay cắt rồi làm tiếp). Không thì tin chờ CLI xong bước. */
+export const midTurn = (cli: string) => CUT_OK.has(cli) || CUT_KNOWN.has(cli);
 export const followupBlock = (more: string[]) => `<user_followup>\n${more.join("\n\n")}\n</user_followup>`;
 const REPLAY_HEAD = "<interrupted_request>";
 /** Chữ của một tin người dùng (chuỗi hoặc khối nội dung); tệp đính kèm chỉ được nhắc tên, đã gửi ở lượt bị cắt. */

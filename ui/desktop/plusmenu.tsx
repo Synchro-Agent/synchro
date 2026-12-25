@@ -48,12 +48,12 @@ export function DeskPlusItems(p: {
         <I.Camera />{tr("Chụp ảnh màn hình")}
       </button>
       <button className="menu-item" onClick={() => { p.close(); p.onSlash(); }}>
-        <I.Icon name="TextIn" />{tr("Lệnh gạch chéo")}<span className="sc">/</span>
+        <I.Slash />{tr("Lệnh gạch chéo")}<span className="sc">/</span>
       </button>
       {p.hasPlugins && (
         <button className={`menu-item${p.plugins ? " on" : ""}`} aria-haspopup="menu" aria-expanded={p.plugins}
           onClick={p.onPlugins}>
-          <I.Plug />{tr("Plugin trên máy")}<span className="sc"><I.ChevronR size={16} /></span>
+          <I.Package />{tr("Plugin trên máy")}<span className="sc"><I.ChevronR size={16} /></span>
         </button>
       )}
     </>

@@ -3,7 +3,7 @@
 // Chạy trên npm run dev:mock. Dữ liệu mẫu ghi thẳng vào data-mock (cài thật ~1.500 skill từ GitHub giả lập quá lâu) rồi gọi API để máy chủ xếp mục.
 import { createRequire } from "node:module";
 import path from "node:path";
-const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", LLM = process.env.SYNCHRO_LLM_URL ?? "http://127.0.0.1:4010";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", LLM = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 500)); };
 function client(init = "") {

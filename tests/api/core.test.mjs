@@ -3,7 +3,8 @@
 // kết quả công cụ lớn lưu theo tham chiếu (read_ref), bản sửa artifact SEARCH/REPLACE và bước gửi lại khối hỏng
 // khi SEARCH không khớp.
 // Chạy trên npm run dev:mock (web 3200, LLM giả 4010, MCP giả 4011).
-const B = "http://localhost:3200", LLM = "http://127.0.0.1:4010", MCP = "http://127.0.0.1:4011";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", LLM = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
+const MCP = process.env.MCP_URL ?? "http://127.0.0.1:4011";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 500)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

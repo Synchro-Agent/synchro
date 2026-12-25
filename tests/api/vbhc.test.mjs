@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import os from "node:os";
 const R = createRequire(process.cwd() + "/package.json");
 const JSZip = R("jszip");
-const B = "http://localhost:3200";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 400)); };
 let cookie = "";

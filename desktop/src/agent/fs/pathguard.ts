@@ -150,11 +150,19 @@ export async function readNoFollow(p: string, max: number): Promise<Buffer> {
     await fh.close();
   }
 }
-/** Ghi vào tệp tạm cùng thư mục (tạo mới, không theo symlink) rồi đổi tên: không bao giờ để lại tệp ghi dở. */
+/**
+ * Ghi vào tệp tạm cùng thư mục (tạo mới, không theo symlink) rồi đổi tên: không bao giờ để lại tệp ghi dở. Giữ quyền
+ * của tệp cũ, để script đang chạy được vẫn chạy được.
+ */
 export async function writeAtomic(p: string, data: Buffer | string) {
   const tmp = path.join(path.dirname(p), `.${path.basename(p)}.synchro-${process.pid}-${Date.now()}.tmp`);
+  const old = await fs.promises.stat(p).catch((e: NodeJS.ErrnoException) => {
+    if (e.code === "ENOENT") return null;
+    throw e;
+  });
   const fh = await openNoFollow(tmp, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL);
   try {
+    if (old) await fh.chmod(old.mode & 0o7777);
     await fh.writeFile(data);
   } finally {
     await fh.close();

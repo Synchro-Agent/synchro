@@ -16,6 +16,7 @@ import { ghOutside } from "./ghclient";
 import { BulkBar, BulkButton, BulkCheck, bulkRow, useBulk, type BulkAct } from "./bulk";
 import { PageBar, usePage } from "./pager";
 import { Spinner } from "./spinner";
+import { useCascade } from "./cascade";
 
 type Say = (t: string) => void;
 
@@ -80,7 +81,7 @@ const Github = ({ size = 18 }: { size?: number }) => <I.GitHub size={size} />;
 const TextIn = ({ size = 18 }: { size?: number }) => <I.TextIn size={size} />;
 const Clipx = ({ size = 18 }: { size?: number }) => <I.Clip size={size} />;
 const Bubble = ({ size = 22 }: { size?: number }) => <I.Chat2 size={size} />;
-const Lock = ({ size = 14 }: { size?: number }) => <I.Lock size={size} />;
+const Lock = ({ size = 16 }: { size?: number }) => <I.Lock size={size} />;
 
 export function EmptyArt() {
   return (
@@ -127,15 +128,16 @@ export function ProjectsPage({ projects, chats, onNew, onOpen, patch, onEdit, on
     .filter((x) => !!x.archived === arch && (!q || x.name.toLowerCase().includes(q.toLowerCase())))
     .sort((a, b) => (sort === "alpha" ? a.name.localeCompare(b.name) : sort === "created" ? b.id - a.id : projUpd(b, chats) - projUpd(a, chats)));
   const archCount = projects.filter((x) => x.archived).length;
+  const casc = useCascade(list.length > 0);
   // Chọn hàng loạt: ghim, lưu trữ / bỏ lưu trữ, xóa nhiều dự án cùng lúc.
   const bk = useBulk(list, (x) => x.id);
   const pg = usePage(list, 24, `${arch}|${q}|${sort}|${group}`);
   const acts: BulkAct<Project>[] = [
-    { id: "pin", label: "Ghim", icon: <I.Pin size={14} />, when: (l) => l.some((x) => !x.pinned), run: (l) => { l.forEach((x) => !x.pinned && patch(x.id, { pinned: true })); say(`Đã ghim ${l.length} dự án`); } },
-    { id: "unpin", label: "Bỏ ghim", icon: <I.PinOff size={14} />, when: (l) => l.some((x) => x.pinned), run: (l) => { l.forEach((x) => x.pinned && patch(x.id, { pinned: false })); say(`Đã bỏ ghim ${l.length} dự án`); } },
+    { id: "pin", label: "Ghim", icon: <I.Pin size={16} />, when: (l) => l.some((x) => !x.pinned), run: (l) => { l.forEach((x) => !x.pinned && patch(x.id, { pinned: true })); say(`Đã ghim ${l.length} dự án`); } },
+    { id: "unpin", label: "Bỏ ghim", icon: <I.PinOff size={16} />, when: (l) => l.some((x) => x.pinned), run: (l) => { l.forEach((x) => x.pinned && patch(x.id, { pinned: false })); say(`Đã bỏ ghim ${l.length} dự án`); } },
     { id: "arch", label: "Lưu trữ", icon: <Archive />, when: (l) => l.some((x) => !x.archived), run: (l) => { l.forEach((x) => patch(x.id, { archived: true })); say(`Đã lưu trữ ${l.length} dự án`); } },
-    { id: "unarch", label: "Bỏ lưu trữ", icon: <I.Restore size={14} />, when: (l) => l.some((x) => x.archived), run: (l) => { l.forEach((x) => patch(x.id, { archived: false })); say(`Đã bỏ lưu trữ ${l.length} dự án`); } },
-    { id: "del", label: "Xóa", icon: <I.Trash size={14} />, danger: true, confirm: (l) => ({ title: `Xóa ${l.length} dự án?`, text: "Các dự án sẽ bị xóa. Các đoạn chat bên trong vẫn được giữ lại.", ok: "Xóa" }), run: (l) => { onDeleteMany(l.map((x) => x.id)); say(`Đã xóa ${l.length} dự án`); } },
+    { id: "unarch", label: "Bỏ lưu trữ", icon: <I.Restore size={16} />, when: (l) => l.some((x) => x.archived), run: (l) => { l.forEach((x) => patch(x.id, { archived: false })); say(`Đã bỏ lưu trữ ${l.length} dự án`); } },
+    { id: "del", label: "Xóa", icon: <I.Trash size={16} />, danger: true, confirm: (l) => ({ title: `Xóa ${l.length} dự án?`, text: "Các dự án sẽ bị xóa. Các đoạn chat bên trong vẫn được giữ lại.", ok: "Xóa" }), run: (l) => { onDeleteMany(l.map((x) => x.id)); say(`Đã xóa ${l.length} dự án`); } },
   ];
   const [ctxPos, setCtxPos] = useState<{ x: number; y: number } | null>(null);
   const PRESETS = ["aurora", "ember", "dusk", "glacier", "verdant"] as const;
@@ -187,7 +189,7 @@ export function ProjectsPage({ projects, chats, onNew, onOpen, patch, onEdit, on
           <BulkButton b={bk} />
           <label className="ds-search"><I.Search size={16} /><input placeholder="Tìm dự án" value={q ?? ""} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQ(null)} />{q && <button className="ds-clear" aria-label="Xóa" onClick={() => setQ(null)}><I.X size={14} /></button>}</label>
           <div ref={sRef} style={{ position: "relative" }}>
-            <button className="btn ds-sort" aria-label="Sắp xếp" onClick={() => setSMenu(!sMenu)}><I.Sort size={15} /><span>{sorts.find(([k]) => k === sort)![1]}</span><I.Chevron size={14} /></button>
+            <button className="btn ds-sort" aria-label="Sắp xếp" onClick={() => setSMenu(!sMenu)}><I.Sort size={16} /><span>{sorts.find(([k]) => k === sort)![1]}</span><I.Chevron size={14} /></button>
             <Menu open={sMenu} className="down" style={{ top: 42, right: 0, width: 220 }}>
               {sorts.map(([k, l]) => <button key={k} className="menu-item" onClick={() => { setSort(k); setSMenu(false); }}>{l}{sort === k && <span className="ck"><I.Check size={16} /></span>}</button>)}
               <hr />
@@ -211,10 +213,13 @@ export function ProjectsPage({ projects, chats, onNew, onOpen, patch, onEdit, on
           </div>
         ) : group ? (
           [["Đã ghim", list.filter((x) => x.pinned)], ["Dự án của bạn", list.filter((x) => !x.pinned)]].map(([t, l], gi) => ((l as Project[]).length > 0 || gi === 1) && (
-            <section key={t as string} className="pj-group"><div className="ds-sec"><h2>{t as string}</h2><i>{(l as Project[]).length}</i></div><div className="pj-grid pj-gridf">{(l as Project[]).map(card)}{gi === 1 && slot}</div></section>
+            <section key={t as string} className="pj-group">
+              <div className="ds-sec"><h2>{t as string}</h2><i>{(l as Project[]).length}</i></div>
+              <div className={`pj-grid pj-gridf${casc}`}>{(l as Project[]).map(card)}{gi === 1 && slot}</div>
+            </section>
           ))
         ) : (
-          <div className="pj-grid pj-gridf">{pg.items.map(card)}{pg.page === pg.pages && slot}</div>
+          <div className={`pj-grid pj-gridf${casc}`}>{pg.items.map(card)}{pg.page === pg.pages && slot}</div>
         )}
       </div>
       {!group && <PageBar pg={pg} />}
@@ -266,9 +271,10 @@ export function MemModal({ mem, onClose, onDelete }: { mem: { id: number; conten
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal pj-modal">
         <h2>Bộ nhớ dự án</h2>
-        <p className="pj-hint">Synchro tự ghi nhớ thông tin bền vững từ các đoạn chat trong dự án này. Bạn có thể xóa bất kỳ mục nào. Tắt bằng mục Tạo bộ nhớ từ đoạn chat trong Cài đặt.</p>
+        <p className="pj-hint">Synchro tự ghi nhớ thông tin bền vững từ các đoạn chat trong dự án này.
+          Bạn có thể xóa bất kỳ mục nào; đoạn chat ẩn danh không được ghi nhớ.</p>
         {mem.length === 0 ? <p className="muted" style={{ margin: "18px 0" }}>Bộ nhớ dự án sẽ hiển thị ở đây sau vài đoạn chat.</p> : (
-          <div className="pj-memlist">{mem.map((m) => <div key={m.id} className="pj-memitem"><span>{m.content}</span><button className="icon-btn" aria-label="Xóa" onClick={() => onDelete(m.id)}><I.Trash size={15} /></button></div>)}</div>
+          <div className="pj-memlist">{mem.map((m) => <div key={m.id} className="pj-memitem"><span>{m.content}</span><button className="icon-btn" aria-label="Xóa" onClick={() => onDelete(m.id)}><I.Trash size={16} /></button></div>)}</div>
         )}
         <div className="modal-foot"><button className="btn dark" onClick={onClose}>Xong</button></div>
       </div>
@@ -298,11 +304,11 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
   const bkM = useBulk(mem, (m) => m.id);
   const pgC = usePage(mine, 10), pgMem = usePage(mem, 10);
   const chatActs: BulkAct<Chat>[] = [
-    { id: "unlink", label: "Gỡ khỏi dự án", icon: <I.Layers size={14} />, run: (l) => { onChats(l.map((c) => c.id), "unlink"); say(`Đã gỡ ${l.length} đoạn chat khỏi dự án`); } },
-    { id: "del", label: "Xóa", icon: <I.Trash size={14} />, danger: true, confirm: (l) => ({ title: `Xóa ${l.length} đoạn chat?`, text: "Các đoạn chat đã chọn sẽ bị xóa khỏi mọi thiết bị, cùng với ghi chú trong Bộ não và liên kết chia sẻ. Không hoàn tác được.", ok: "Xóa" }), run: (l) => { onChats(l.map((c) => c.id), "delete"); say(`Đã xóa ${l.length} đoạn chat`); } },
+    { id: "unlink", label: "Gỡ khỏi dự án", icon: <I.Layers size={16} />, run: (l) => { onChats(l.map((c) => c.id), "unlink"); say(`Đã gỡ ${l.length} đoạn chat khỏi dự án`); } },
+    { id: "del", label: "Xóa", icon: <I.Trash size={16} />, danger: true, confirm: (l) => ({ title: `Xóa ${l.length} đoạn chat?`, text: "Các đoạn chat đã chọn sẽ bị xóa khỏi mọi thiết bị, cùng với ghi chú trong Bộ não và liên kết chia sẻ. Không hoàn tác được.", ok: "Xóa" }), run: (l) => { onChats(l.map((c) => c.id), "delete"); say(`Đã xóa ${l.length} đoạn chat`); } },
   ];
   const memActs: BulkAct<{ id: number; content: string }>[] = [
-    { id: "del", label: "Xóa", icon: <I.Trash size={14} />, danger: true, confirm: (l) => ({ title: `Xóa ${l.length} mục bộ nhớ?`, text: "Synchro sẽ không dùng các mục này trong dự án nữa.", ok: "Xóa" }), run: (l) => { const ids = new Set(l.map((m) => m.id)); patch(proj.id, { mem: mem.filter((m) => !ids.has(m.id)) }); say(`Đã xóa ${l.length} mục bộ nhớ`); } },
+    { id: "del", label: "Xóa", icon: <I.Trash size={16} />, danger: true, confirm: (l) => ({ title: `Xóa ${l.length} mục bộ nhớ?`, text: "Synchro sẽ không dùng các mục này trong dự án nữa.", ok: "Xóa" }), run: (l) => { const ids = new Set(l.map((m) => m.id)); patch(proj.id, { mem: mem.filter((m) => !ids.has(m.id)) }); say(`Đã xóa ${l.length} mục bộ nhớ`); } },
   ];
   const [busyCtx, setBusyCtx] = useState(false);
   const [sq, setSq] = useState<string | null>(null);
@@ -357,7 +363,7 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
         <div className="pj-hero-t">
           <h1 data-notr>{proj.name}</h1>
           {proj.desc && <p data-notr>{proj.desc}</p>}
-          <div className="pj-facts"><span><I.Clock size={13} />{`Cập nhật ${ago(projUpd(proj, chats))}`}</span><span>{mine.length} đoạn chat</span><span>{ctx.length} tệp ngữ cảnh</span><span>{mem.length} mục ghi nhớ</span></div>
+          <div className="pj-facts"><span><I.Clock size={14} />{`Cập nhật ${ago(projUpd(proj, chats))}`}</span><span>{mine.length} đoạn chat</span><span>{ctx.length} tệp ngữ cảnh</span><span>{mem.length} mục ghi nhớ</span></div>
         </div>
         <div className="ds-acts pj-tools">
           <button className={`icon-btn pj-pinbtn ${proj.pinned ? "on" : ""}`} data-tip={proj.pinned ? "Bỏ ghim dự án" : "Ghim dự án"} aria-label={proj.pinned ? "Bỏ ghim dự án" : "Ghim dự án"} onClick={() => { patch(proj.id, { pinned: !proj.pinned }); say(proj.pinned ? "Đã bỏ ghim dự án" : "Đã ghim dự án"); }}>{proj.pinned ? <I.M icon="PinOff" /> : <I.M icon="Pin" />}</button>
@@ -376,13 +382,13 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
           {tabs.map(([k, l, n]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}{n !== null && <i>{n}</i>}</button>)}
         </div>
         <div className="ds-acts">
-          {tab === "ins" && <button className="btn" onClick={() => setIns(true)}>{proj.ins ? <I.M icon="Pencil" size={15} /> : <I.M icon="Plus" size={15} />}{proj.ins ? "Chỉnh sửa hướng dẫn" : "Đặt hướng dẫn"}</button>}
+          {tab === "ins" && <button className="btn" onClick={() => setIns(true)}>{proj.ins ? <I.M icon="Pencil" size={16} /> : <I.M icon="Plus" size={16} />}{proj.ins ? "Chỉnh sửa hướng dẫn" : "Đặt hướng dẫn"}</button>}
           {tab === "mem" && <button className="btn pj-memlink" onClick={() => setMemOpen(true)}>Xem bộ nhớ</button>}
           {tab === "ctx" && (busyCtx ? <Spinner className="pj-spin" label="Đang tải" /> : (
             <>
               {ctx.length > 0 && <button className={`icon-btn ${sq !== null ? "on" : ""}`} data-tip="Tìm kiếm tệp" aria-label="Tìm kiếm tệp" onClick={() => setSq(sq === null ? "" : null)}><I.Search size={16} /></button>}
               <div ref={aRef} style={{ position: "relative" }}>
-                <button className="btn dark" aria-label="Thêm ngữ cảnh" onClick={() => setAdd(!add)}><I.Plus size={15} />Thêm ngữ cảnh</button>
+                <button className="btn dark" aria-label="Thêm ngữ cảnh" onClick={() => setAdd(!add)}><I.Plus size={16} />Thêm ngữ cảnh</button>
                 <Menu open={add} className="down" style={{ top: 42, right: 0, width: 230 }}>
                   <button className="menu-item" onClick={() => { setAdd(false); setUpl(true); }}><Clipx />Tải lên từ thiết bị</button>
                   <button className="menu-item" onClick={() => { setAdd(false); setTxt(true); }}><TextIn />Thêm nội dung văn bản</button>
@@ -404,7 +410,15 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
           <BulkBar b={bkC} acts={chatActs} noun="đoạn chat" /></>
         ))}
         {tab === "ins" && <div className="pj-note"><p className={`pj-ins ${proj.ins ? "" : "muted"}`}>{proj.ins || "Thêm hướng dẫn để điều chỉnh câu trả lời của Synchro"}</p></div>}
-        {tab === "mem" && (mem.length === 0 ? <div className="pj-note"><p className="muted">Bộ nhớ dự án sẽ hiển thị ở đây sau vài đoạn chat. Tắt bằng mục Tạo bộ nhớ từ đoạn chat trong Cài đặt.</p></div> : <><div className="bk-head"><span className="bk-head-n">{mem.length} mục</span><BulkButton b={bkM} compact /></div><ul className="pj-mem pj-list">{pgMem.items.map((m) => <li key={m.id} {...bulkRow(bkM, m)}>{bkM.on && <BulkCheck on={bkM.has(m)} />}{m.content}</li>)}</ul><PageBar pg={pgMem} /><BulkBar b={bkM} acts={memActs} noun="mục" /></>)}
+        {tab === "mem" && (mem.length === 0
+          ? <div className="pj-note"><p className="muted">Bộ nhớ dự án sẽ hiển thị ở đây sau vài đoạn chat.</p></div>
+          : <>
+            <div className="bk-head">
+              <span className="bk-head-n">{mem.length} mục</span><BulkButton b={bkM} compact /></div>
+            <ul className="pj-mem pj-list">{pgMem.items.map((m) => <li key={m.id} {...bulkRow(bkM, m)}>
+              {bkM.on && <BulkCheck on={bkM.has(m)} />}{m.content}</li>)}</ul>
+            <PageBar pg={pgMem} /><BulkBar b={bkM} acts={memActs} noun="mục" />
+          </>)}
         {tab === "skills" && canSkills && <ProjectSkills pid={proj.id} say={say} />}
         {tab === "ctx" && (
           <section className="pj-ctx">
@@ -430,7 +444,7 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
             {ctx.length === 0 && !busyCtx ? (
               <div className={`pj-ctx-empty ${drag ? "drag" : ""}`} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); const fs = Array.from(e.dataTransfer.files); if (fs.length) addFiles(fs); }}>
                 <div className="pj-art" aria-hidden>
-                  <span className="pj-c1"><i /><i /><i /></span><span className="pj-c2"><i /><i /><i /></span><span className="pj-c4" /><span className="pj-c3"><i /><i /><i /><b>+</b></span>
+                  <span className="pj-c1"><i /><i /><i /></span><span className="pj-c2"><i /><i /><i /></span><span className="pj-c4" /><span className="pj-c3"><i /><i /><i /><b><I.Plus size={9} /></b></span>
                 </div>
                 <p>Thêm tệp PDF, tài liệu hoặc văn bản khác để tham khảo trong dự án này.</p>
               </div>
@@ -445,7 +459,7 @@ export function ProjectPage({ proj, chats, composer, patch, onBack, onOpenChat, 
                       <span>{fmtSize(c.size ?? c.chars ?? 0)}</span>
                       {/* Tệp không trích được chữ (ảnh, PDF scan hỏng): vẫn giữ tệp, nhưng nói rõ để không tưởng model đã đọc. */}
                       {c.chars === 0 && !c.chunks?.length && <span className="pj-file-warn" data-tip="Không trích được chữ từ tệp này nên model không đọc được">Model chưa đọc được</span>}
-                      <div className="pj-file-f"><em>{ext}</em><button className="pj-file-more" aria-label="Thêm" title="Thêm" onClick={(e) => { e.stopPropagation(); fm.open(e, c.name, c.text); }}><I.Dots size={14} /></button><button className={`pj-cb ${sel.has(c.id) ? "on" : ""}`} aria-label="Chọn" onClick={(e) => { e.stopPropagation(); toggle(c.id); }}>{sel.has(c.id) && <I.Check size={12} />}</button></div>
+                      <div className="pj-file-f"><em>{ext}</em><button className="pj-file-more" aria-label="Thêm" title="Thêm" onClick={(e) => { e.stopPropagation(); fm.open(e, c.name, c.text); }}><I.Dots size={16} /></button><button className={`pj-cb ${sel.has(c.id) ? "on" : ""}`} aria-label="Chọn" onClick={(e) => { e.stopPropagation(); toggle(c.id); }}>{sel.has(c.id) && <I.Check size={12} />}</button></div>
                     </div>
                   );
                 })}
@@ -517,7 +531,7 @@ function GitHubImport({ onClose, onFiles, say }: { onClose: () => void; onFiles:
       <div className="modal gh-imp" role="dialog" aria-modal="true" aria-label="Thêm từ GitHub">
         <button className="icon-btn" style={{ position: "absolute", top: 12, right: 12 }} onClick={onClose} aria-label="Đóng"><I.X size={16} /></button>
         <h2 style={{ fontSize: "var(--fs-4)" }}>{repo ? repo.full : "Thêm từ GitHub"}</h2>
-        {!st ? <p className="d">Đang kiểm tra kết nối GitHub…</p> : !st.configured ? <p className="d">Máy chủ chưa cấu hình đăng nhập GitHub (GITHUB_CLIENT_ID).</p> : !st.allowed ? <p className="d">Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Code (cần cho GitHub).</p> : !st.linked ? (
+        {!st ? <p className="d">Đang kiểm tra kết nối GitHub…</p> : !st.configured ? <p className="d">Máy chủ chưa cấu hình đăng nhập GitHub (GITHUB_CLIENT_ID).</p> : !st.allowed ? <p className="d">Quản trị viên chưa cho phép tài khoản của bạn dùng Levitate (cần cho GitHub).</p> : !st.linked ? (
           <>
             <p className="d">Kết nối tài khoản GitHub để chọn repo. Synchro chỉ đọc các tệp bạn chọn.</p>
             {gh.waiting && ghOutside() && <OutsideWait cancel={gh.cancel} />}
@@ -534,7 +548,7 @@ function GitHubImport({ onClose, onFiles, say }: { onClose: () => void; onFiles:
           </>
         ) : (
           <>
-            <div style={{ display: "flex", gap: 8 }}><button className="btn" onClick={() => { setRepo(null); setFiles(null); }}><I.Back size={14} />Repo khác</button><input className="field" style={{ flex: 1 }} placeholder="Lọc tệp…" value={fq} onChange={(e) => setFq(e.target.value)} /></div>
+            <div style={{ display: "flex", gap: 8 }}><button className="btn" onClick={() => { setRepo(null); setFiles(null); }}><I.Back size={16} />Repo khác</button><input className="field" style={{ flex: 1 }} placeholder="Lọc tệp…" value={fq} onChange={(e) => setFq(e.target.value)} /></div>
             <div className="gh-list">
               {files === null && !err && <p className="d">Đang đọc cây thư mục…</p>}
               {shown.map((f) => (
@@ -544,7 +558,7 @@ function GitHubImport({ onClose, onFiles, say }: { onClose: () => void; onFiles:
             <div className="modal-foot"><span className="d" style={{ marginRight: "auto" }}>{sel.size} tệp · {kb(total)} {sel.size > 80 || total > 2_000_000 ? "· tối đa 80 tệp, 2 MB" : ""}</span><button className="btn dark" disabled={!sel.size || sel.size > 80 || !!busy} onClick={add}>{busy === "add" ? "Đang lấy tệp…" : `Thêm ${sel.size} tệp`}</button></div>
           </>
         )}
-        {err && <div className="api-err" role="alert"><I.Alert size={14} /><span>{err}</span></div>}
+        {err && <div className="api-err" role="alert"><I.Alert size={16} /><span>{err}</span></div>}
       </div>
     </div>
   );

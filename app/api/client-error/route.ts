@@ -1,4 +1,4 @@
-import { clientIp, current, handle, limit, sameOrigin } from "../../../server/authstore";
+import { bodyOf, clientIp, current, handle, limit, sameOrigin } from "../../../server/authstore";
 import { recordOps } from "../../../server/ops";
 
 export const runtime = "nodejs";
@@ -11,7 +11,7 @@ export const POST = handle(async (req: Request) => {
   const c = current(req);
   if (c) limit("client-error:" + c.user.id, 20, 10 * 60_000);
   else { limit("client-error:" + clientIp(req), 5, 10 * 60_000); limit("client-error:anon", 60, 60 * 60_000); }
-  const b = await req.json().catch(() => ({}));
+  const b = await bodyOf(req);
   const msg = [b.where, b.message, b.stack].filter((x) => typeof x === "string" && x).map((x: string) => x.slice(0, 600)).join(" | ");
   if (msg) recordOps("browser", msg);
   return Response.json({ ok: true });

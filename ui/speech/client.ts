@@ -1,59 +1,22 @@
 "use client";
 // Phía trình duyệt của Speech: gọi /api/speech, giữ gói ElevenLabs (credit, tính năng) dùng chung cho mọi công cụ và thanh bên.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { NO_SERVER } from "../apierr";
 import { locale, tf } from "../i18n";
-import { fmtClockOf, fmtDurOf, itemTitleKey, langLabelOf, micErrorOf } from "../../shared/speech/fmt";
+import { fmtDurOf, itemTitleKey, langLabelOf, micErrorOf } from "../../shared/speech/fmt";
 
 // Kiểu dùng chung với phía bên kia: shared/types/speech.ts.
-import type { Feat, ModelOut, Plan } from "../../shared/types/speech";
 export type { Feat, ModelOut, Plan } from "../../shared/types/speech";
+import { api } from "./plan";
+export * from "./plan";
 export type Voice = {
   lib?: boolean;
   id: string; name: string; desc: string; lang: string; langCode: string; accent: string; gender: string; age: string; use: string; category: string;
   preview: string | null; mine: boolean; owner?: string; canDelete?: boolean; holder?: string; free?: boolean; uses?: number; notice?: number | null; added?: boolean;
 };
 export type Item = { id: string; kind: string; title: string; meta: Record<string, unknown>; mime: string | null; size: number; createdAt: number; url: string | null };
-export type Credits = Plan["credits"];
 export type Dict = { id: string; name: string; desc: string; version: string; count: number; createdAt?: number; rules?: Rule[] };
 export type Rule = { word: string; type: "alias" | "phoneme"; say: string; alphabet?: string; cs?: boolean };
 export type Effects = { filters: { id: string; name: string }[]; spaces: { id: string; name: string }[]; noises: { id: string; name: string }[] };
-
-export class SpeechError extends Error { constructor(msg: string, public code?: string, public status = 0) { super(msg); } }
-
-export async function api<T = Record<string, unknown>>(path: string, init: RequestInit = {}): Promise<T> {
-  const r = await fetch(`/api/speech/${path}`, init).catch(() => { throw new SpeechError(NO_SERVER); });
-  const j = (await r.json().catch(() => ({}))) as T & { error?: string; code?: string; credits?: Credits };
-  if (!r.ok) {
-    // budget: vừa chạm hạn mức (của riêng mình hoặc chung của máy chủ): đọc lại để số credit ở đầu trang về đúng, không còn hiện số cũ.
-    if (j.code === "plan" || j.code === "budget") void refreshPlan(false);
-    throw new SpeechError(j.error ?? (r.status === 413 ? "Tệp quá lớn để tải lên (tối đa 40 MB). Dán liên kết thay vì tải lên." : `Lỗi ${r.status}`), j.code, r.status);
-  }
-  if (j.credits) setCredits(j.credits);
-  return j;
-}
-export const post = <T = Record<string, unknown>>(op: string, body: unknown) => api<T>(op, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-export const postForm = <T = Record<string, unknown>>(op: string, fd: FormData) => api<T>(op, { method: "POST", body: fd });
-export const del = (op: string, id: string) => api(`${op}?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-
-// ---- gói dùng chung (một lần quét cho cả trang) ----
-let plan: Plan | null = null, loading: Promise<void> | null = null, planFailed = false;
-const subs = new Set<() => void>();
-const emit = () => subs.forEach((f) => f());
-export async function refreshPlan(fresh = false) {
-  if (loading && !fresh) return loading;
-  // Không đọc được gói (mất mạng, máy chủ lỗi): báo để trang hiện nút thử lại, không quay mãi.
-  loading = fetch(`/api/speech/plan${fresh ? "?fresh=1" : ""}`).then(async (r) => { if (!r.ok) throw new Error(String(r.status)); plan = (await r.json()) as Plan; planFailed = false; emit(); }).catch(() => { planFailed = true; emit(); }).finally(() => { loading = null; });
-  return loading;
-}
-export function setCredits(c: Credits) { if (plan) { plan = { ...plan, credits: c }; emit(); } }
-export function usePlan(enabled = true) {
-  const p = useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => plan, () => null);
-  useEffect(() => { if (enabled && !plan) void refreshPlan(); }, [enabled]);
-  return p;
-}
-export const usePlanFailed = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => planFailed, () => false);
-export const on = (p: Plan | null, f: Feat) => !!p?.connected && !!p.features[f];
 
 // ---- giọng của tài khoản (dùng chung) ----
 let mine: Voice[] | null = null, mineLoading: Promise<void> | null = null;
@@ -127,7 +90,6 @@ export function useDicts(enabled: boolean) {
 export const fmtNum = (n: number) => Math.round(n).toLocaleString(locale());
 export const fmtDur = fmtDurOf;
 /** Đồng hồ của trình phát (shared/speech/fmt.ts): bản dưới 10 giây có một chữ số thập phân, không còn “0:00 / 0:00”. */
-export const fmtClock = (t: number, total: number) => fmtClockOf(t, total, locale());
 /** Tên ngôn ngữ theo ngôn ngữ giao diện từ mã ISO (vi, en, vie…). */
 export const langLabel = (code: unknown, fallback = "") => langLabelOf(code, locale(), fallback);
 /** Tiêu đề hiển thị của một sản phẩm: tiêu đề do Synchro đặt dựng lại theo ngôn ngữ giao diện; tiêu đề từ nội dung người dùng giữ nguyên. */

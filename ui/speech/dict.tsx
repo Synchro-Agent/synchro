@@ -86,10 +86,10 @@ export function DictTool({ say, voice }: ToolProps) {
 
   return (
     <Wide>
-      <Head tool="dict"><button className="btn dark sp-go" onClick={() => { setEdit({ id: null, name: "", desc: "", rows: [row(), row()] }); setTest(null); setErr(""); }}><I.Plus size={14} />Tạo từ điển</button></Head>
+      <Head tool="dict"><button className="btn dark sp-go" onClick={() => { setEdit({ id: null, name: "", desc: "", rows: [row(), row()] }); setTest(null); setErr(""); }}><I.Plus size={16} />Tạo từ điển</button></Head>
       <div className="sp-two dict">
         <div className="sp-card">
-          <div className="sp-card-h">Từ điển của bạn<button className="icon-btn" aria-label="Tải lại" title="Tải lại" onClick={() => void reloadDicts()}><I.Retry size={14} /></button></div>
+          <div className="sp-card-h">Từ điển của bạn<button className="icon-btn" aria-label="Tải lại" title="Tải lại" onClick={() => void reloadDicts()}><I.Retry size={16} /></button></div>
           {list === null && <div className="sp-empty"><Spin /></div>}
           {list?.length === 0 && <div className="sp-empty">Chưa có từ điển nào. Tạo từ điển đầu tiên ở bên cạnh.</div>}
           {!!list?.length && <p className="sp-dict-hint">Bật công tắc để Đọc văn bản dùng từ điển (tối đa 3).</p>}
@@ -100,7 +100,7 @@ export function DictTool({ say, voice }: ToolProps) {
                 <button className="sp-dict-t" aria-current={cur || undefined} title={d.name} onClick={() => open(d)}><I.Book size={16} /><span className="sp-dict-n"><b data-notr>{d.name}</b><small>{tf("{n} quy tắc", { n: d.count })}{d.desc ? <> · <span data-notr>{d.desc}</span></> : null}</small></span>{busy === d.id && <Spin />}</button>
                 <div className="sp-dict-a">
                   <button role="switch" aria-checked={onIt} aria-label={`${tr("Dùng khi đọc")}: ${d.name}`} data-tip="Dùng khi đọc" className={`sp-tg ${onIt ? "on" : ""}`} onClick={() => flip(d)} />
-                  <button className="icon-btn" aria-label={`Lưu trữ ${d.name}`} title="Lưu trữ" onClick={() => archive(d)}><I.Trash size={14} /></button>
+                  <button className="icon-btn" aria-label={`Lưu trữ ${d.name}`} title="Lưu trữ" onClick={() => archive(d)}><I.Trash size={16} /></button>
                 </div>
               </div>
             );
@@ -125,12 +125,12 @@ export function DictTool({ say, voice }: ToolProps) {
                   <button className="icon-btn" aria-label="Xóa quy tắc" onClick={() => setEdit({ ...edit, rows: edit.rows.filter((x) => x.key !== r.key) })}><I.X size={14} /></button>
                 </div>
               ))}
-              <button className="sp-add" onClick={() => setEdit({ ...edit, rows: [...edit.rows, row()] })}><I.Plus size={14} />Thêm quy tắc</button>
+              <button className="sp-add" onClick={() => setEdit({ ...edit, rows: [...edit.rows, row()] })}><I.Plus size={16} />Thêm quy tắc</button>
             </div>
             <div className="sp-chips"><span className="sp-chips-l">Ví dụ</span>{EXAMPLES.map(([w, s]) => <button key={w} className="sp-tag" data-notr onClick={() => setEdit({ ...edit, rows: [...edit.rows.filter((x) => x.word.trim() || x.say.trim()), row({ word: w, say: s }), row()] })}>{w} → {s}</button>)}</div>
             <p className="sp-hint">“Đọc thay bằng” chạy với mọi model. Phiên âm IPA chính xác hơn nhưng chỉ một số model tiếng Anh (Flash v2, Turbo v2, English v1) hỗ trợ.</p>
             <div className="sp-gen">
-              {edit.id && <button className="btn" disabled={!!busy || !rules().length || !voice} onClick={listen}>{busy === "test" ? <Spin /> : <I.Speaker size={14} />}Nghe thử</button>}
+              {edit.id && <button className="btn" disabled={!!busy || !rules().length || !voice} onClick={listen}>{busy === "test" ? <Spin /> : <I.Speaker size={16} />}Nghe thử</button>}
               <button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!!busy || !rules().length || (!edit.id && !edit.name.trim())} onClick={save}>{busy === "save" ? <Spin /> : <I.Check size={14} />}{edit.id ? "Lưu quy tắc" : "Tạo từ điển"}</button>
             </div>
             <ErrBox msg={err} />

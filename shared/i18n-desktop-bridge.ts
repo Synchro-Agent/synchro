@@ -2,6 +2,8 @@
 // → Synchro Desktop, lỗi của máy chủ, bước công cụ trên máy Mac trong chat.
 // Chuỗi gốc tiếng Việt → tiếng Anh (DESKB_VI2EN, nạp vào i18n-dict.ts) và chuỗi gốc tiếng Anh → tiếng Việt
 // (DESKB_EN2VI, nạp vào i18n-vi.ts) cho trang Cài đặt vốn viết bằng tiếng Anh.
+import { DESK_STEP_RULE } from "./desktop/steps";
+
 export const DESKB_VI2EN: Record<string, string> = {
   // Lỗi của máy chủ (server/desktop/*), hiện ở Synchro Desktop và trang đăng nhập.
   "Không tìm thấy máy này.": "This Mac wasn't found.",
@@ -18,12 +20,32 @@ export const DESKB_VI2EN: Record<string, string> = {
   "Máy này chưa nối với tài khoản đang đăng nhập.": "This Mac isn't linked to the account that's signed in.",
   "Yêu cầu này đã được dùng.": "This request was already used.",
   "Hãy đặt tên cho máy.": "Give this Mac a name.",
+  // Phiên Levitate trên thư mục của máy (server/desktop/codeturn.ts, server/agentturn.ts).
+  "Quản trị viên chưa cho phép tài khoản của bạn dùng Levitate.":
+    "Your admin hasn't allowed your account to use Levitate.",
+  "Synchro Desktop chưa nối được với máy chủ. Đợi vài giây rồi gửi lại.":
+    "Synchro Desktop isn't connected to the server yet. Wait a few seconds, then send again.",
+  "Phiên trên máy Mac do một model làm, chưa chia cho nhóm được.":
+    "Sessions on a Mac run with one model; they can't be split across a team yet.",
   "Mã đăng nhập không đúng hoặc đã hết hạn. Bấm Đăng nhập lại trong Synchro Desktop.":
     "The sign-in code is wrong or has expired. Click Sign in again in Synchro Desktop.",
+  "{name} làm việc trong {folder} trên máy Mac này: đọc, sửa tệp và chạy lệnh.":
+    "{name} works in {folder} on this Mac: reading and editing files, running commands.",
+  "Sau khi sửa ‹ảnh›": "After",
+  "Lúc đầu ‹ảnh›": "Before",
   "Quản trị viên chưa cho phép tài khoản của bạn dùng Synchro Desktop.":
     "Your administrator hasn't allowed your account to use Synchro Desktop.",
   "Tài khoản không còn dùng được.": "This account can no longer be used.",
   "Thao tác không hợp lệ.": "That action isn't valid.",
+  // Thư mục kết nối với đoạn chat (server/desktop/folders.ts, app/api/chats/folders).
+  "Bản quét thư mục quá lớn.": "The folder scan is too large.",
+  "Máy Mac này chưa kết nối với tài khoản của bạn.": "This Mac isn't connected to your account.",
+  "Thư mục này không còn kết nối với đoạn chat.": "This folder is no longer connected to the chat.",
+  "Thư mục không hợp lệ.": "That folder isn't valid.",
+  "Một đoạn chat kết nối được tối đa 8 thư mục.": "A chat can connect up to 8 folders.",
+  "Đoạn chat chưa lưu trên máy chủ.": "This chat isn't saved on the server yet.",
+  "Tài khoản đã kết nối quá nhiều thư mục. Hãy ngắt kết nối thư mục ở đoạn chat cũ rồi thử lại.":
+    "Your account has connected too many folders. Disconnect folders in older chats and try again.",
   // Cài đặt → Khả năng → Synchro Desktop (ui/desktopdevices.tsx).
   "Ngoại tuyến": "Offline",
   "Máy đang khóa": "Mac is locked",
@@ -65,34 +87,23 @@ export const DESKB_EN2VI: Record<string, string> = {
     "Cho Synchro làm việc trên máy Mac của chính người đó qua ứng dụng Synchro Desktop.",
 };
 
-// Bước công cụ trên máy Mac trong chat: "Đang <nhãn> · <tên máy>" (server/chat/tools.ts → describe) và dòng chờ duyệt.
-// Nhãn lấy từ manifest của máy (desktop/src/agent/{fs,shell}/*tools.ts); phần sau nhãn là đường dẫn, lệnh: giữ nguyên.
-const STEP_EN: Record<string, string> = {
-  "xem thư mục": "Viewing folder",
-  "đọc tệp": "Reading file",
-  "tìm tệp": "Searching files",
-  "ghi tệp": "Writing file",
-  "sửa tệp": "Editing file",
-  "đổi định dạng": "Converting",
-  "chạy lệnh": "Running command",
-  "đọc Terminal": "Reading the Terminal",
-  "gửi phím vào Terminal": "Sending keys to the Terminal",
-  "xem các tab Terminal": "Listing Terminal tabs",
-  "dừng chương trình trong Terminal": "Stopping the program in the Terminal",
-  "đổi tên, di chuyển tệp": "Renaming, moving files",
-  "chuyển vào Thùng rác": "Moving to the Trash",
-};
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const STEP_RE = new RegExp(`^Đang (${Object.keys(STEP_EN).map(esc).join("|")})(.*) · ([^·]+)$`);
-
 export const DESKB_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Đang chờ bạn duyệt trên (.+?): (.+)$/, (m) => `Waiting for your approval on ${m[1]}: ${m[2]}`],
   [/^Đã dừng mọi việc trên (.+)$/, (m) => `Stopped everything on ${m[1]}`],
+  [
+    /^Phiên này ở (.+?)\. Mở Synchro Desktop trên máy đó, bật "Cho phép từ thiết bị khác" rồi gửi lại\.$/,
+    (m) => `This session is on ${m[1]}. Open Synchro Desktop on that Mac, turn on "Allow from your other devices", `
+      + "then send again.",
+  ],
+  [/^Synchro Desktop trên (.+) đang tạm dừng hoặc máy đang khóa\. Bấm Tiếp tục rồi gửi lại\.$/,
+    (m) => `Synchro Desktop on ${m[1]} is paused or the Mac is locked. Click Resume, then send again.`],
+  [/^(.+) không còn quyền với thư mục của phiên này\. Chọn lại thư mục rồi gửi lại\.$/,
+    (m) => `${m[1]} no longer has access to this session's folder. Pick the folder again, then resend.`],
   [/^Đã gỡ máy (.+)$/, (m) => `Removed ${m[1]}`],
   [
     /^Mỗi tài khoản nối tối đa (\d+) máy\. Gỡ bớt máy cũ ở Cài đặt → Khả năng → Synchro Desktop\.$/,
     (m) =>
       `Each account can connect up to ${m[1]} Macs. Remove an old one in Settings → Capabilities → Synchro Desktop.`,
   ],
-  [STEP_RE, (m) => `${STEP_EN[m[1]] ?? m[1]}${m[2]} · ${m[3]}`],
+  DESK_STEP_RULE,
 ];

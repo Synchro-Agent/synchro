@@ -19,7 +19,7 @@ type Sub = "mine" | "library" | "create" | "ivc" | "pvc" | "design" | "remix";
 type Prev = { id: string; audio: string; dur: number };
 
 function Back({ onClick, label }: { onClick: () => void; label: string }) {
-  return <button className="sp-back" onClick={onClick}><I.Back size={15} />{label}</button>;
+  return <button className="sp-back" onClick={onClick}><I.Back size={16} />{label}</button>;
 }
 
 function Previews({ list, onSave, busy }: { list: Prev[]; onSave: (p: Prev, i: number) => void; busy: string }) {
@@ -57,7 +57,10 @@ export function VoicesTool({ say, sub, setSub, go, voice, setVoice, admin, area 
     el.current?.pause();
     if (!v.preview) return;
     const a = new Audio(v.preview); el.current = a; a.onended = () => setPlaying(null);
-    void a.play().then(() => setPlaying(v.id)).catch(() => setPlaying(null));
+    void a.play().then(() => setPlaying(v.id)).catch((e: Error) => {
+      setPlaying(null);
+      if (e.name !== "AbortError") say("Không phát được bản này");
+    });
   };
   const slots = plan?.voices;
   const own = (mine ?? []).filter((v) => v.category !== "premade");
@@ -97,7 +100,7 @@ export function VoicesTool({ say, sub, setSub, go, voice, setVoice, admin, area 
   const bkV = useBulk(shown.filter(delOk), (v) => v.id);
   const pgV = usePage(shown, 12, `${q}|${kind}|${gender}`);
   const voiceActs: BulkAct<Voice>[] = [
-    { id: "del", label: "Xóa giọng", icon: <I.Trash size={14} />, danger: true, confirm: (l) => ({ title: `Xóa ${l.length} giọng khỏi tài khoản ElevenLabs?`, text: "Không hoàn tác được.", ok: "Xóa" }),
+    { id: "del", label: "Xóa giọng", icon: <I.Trash size={16} />, danger: true, confirm: (l) => ({ title: `Xóa ${l.length} giọng khỏi tài khoản ElevenLabs?`, text: "Không hoàn tác được.", ok: "Xóa" }),
       run: async (l) => { await each(l, (v) => del("voices", v.id)); await reloadVoices(true); say(`Đã xóa ${l.length} giọng`); } },
   ];
   const sub2 = { ivc: "Nhân bản nhanh", pvc: "Nhân bản chuyên sâu", design: "Thiết kế giọng", remix: "Remix giọng" } as Record<string, string>;
@@ -123,7 +126,7 @@ export function VoicesTool({ say, sub, setSub, go, voice, setVoice, admin, area 
                 <button className="btn dark" onClick={() => { setVoice(v); go("tts", "single"); }}>Dùng giọng</button>
                 {can.remix && v.category !== "premade" && <button className="btn" onClick={() => { setVoice(v); go("create", "remix"); }}>Remix</button>}
                 {admin && v.holder && v.holder !== "purge" && <button className="btn" title={v.holder.includes("@") ? v.holder : undefined} aria-label="Chủ giọng" onClick={() => assign(v)}>{v.holder === "none" ? "Chưa có chủ" : v.holder === "shared" ? "Dùng chung" : v.holder === "orphan" ? "Không còn chủ" : "Gán chủ"}</button>}
-                {delOk(v) && <button className="icon-btn" aria-label={`Xóa ${v.name}`} onClick={() => remove(v)}><I.Trash size={15} /></button>}
+                {delOk(v) && <button className="icon-btn" aria-label={`Xóa ${v.name}`} onClick={() => remove(v)}><I.Trash size={16} /></button>}
               </div>
             )))}
             {(creatable.length > 0 || can.remix) && !bkV.on && <button className="sp-vcard sp-vnew" onClick={() => go("create")}><I.Plus size={20} /><b>Tạo giọng mới</b><span>Nhân bản giọng của bạn hoặc thiết kế từ mô tả</span></button>}
@@ -230,7 +233,7 @@ function LibraryGrid({ say, card, onUse }: { say: (m: string) => void; card: (v:
             <div className="sp-vcard-a">
               {v.added ? <span className="sp-muted">Đã có trong Giọng của tôi</span> : (
                 <>
-                  <button className="btn dark" disabled={!!busy || full} title={full ? "Đã dùng hết chỗ lưu giọng của gói" : undefined} onClick={async () => { const id = await add(v); if (id) onUse({ ...v, id, mine: true }); }}>{busy === v.id ? <Spin /> : <I.Plus size={14} />}Thêm và dùng</button>
+                  <button className="btn dark" disabled={!!busy || full} title={full ? "Đã dùng hết chỗ lưu giọng của gói" : undefined} onClick={async () => { const id = await add(v); if (id) onUse({ ...v, id, mine: true }); }}>{busy === v.id ? <Spin /> : <I.Plus size={16} />}Thêm và dùng</button>
                   <button className="btn" disabled={!!busy || full} onClick={() => add(v)}>Chỉ thêm</button>
                 </>
               )}
@@ -278,7 +281,7 @@ function Design({ say, done }: { say: (m: string) => void; done: () => void }) {
         <Range id="vd-guide" label="Bám sát mô tả" value={guide} onChange={setGuide} left="Sáng tạo" right="Bám sát" show={`${guide}%`} />
         <Toggle checked={enhance} onChange={setEnhance} label="Để AI viết mô tả chi tiết hơn" hint="Hợp với mô tả ngắn" />
         <Field label="Tên giọng khi lưu" htmlFor="vd-name"><input id="vd-name" className="sp-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="vd. Cô gái miền Tây" /></Field>
-        <div className="sp-gen"><span className="sp-muted">Eleven v3 · 3 bản để chọn · tốn credit theo câu nghe thử</span><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={desc.trim().length < 20 || (!auto && text.trim().length < 100) || !!busy} onClick={gen}>{busy === "gen" ? <Spin /> : <I.Sparkle size={14} />}Tạo giọng</button></div>
+        <div className="sp-gen"><span className="sp-muted">Eleven v3 · 3 bản để chọn · tốn credit theo câu nghe thử</span><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={desc.trim().length < 20 || (!auto && text.trim().length < 100) || !!busy} onClick={gen}>{busy === "gen" ? <Spin /> : <I.Sparkle size={16} />}Tạo giọng</button></div>
         <ErrBox msg={err} />
       </div>
       <div className="sp-card">
@@ -315,7 +318,7 @@ function Remix({ say, own, src, setSrc, done }: { say: (m: string) => void; own:
         <Field label="Muốn đổi thế nào?" htmlFor="rx-p"><textarea id="rx-p" className="sp-input ta" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="vd. Trầm hơn, thêm chút khàn, nói chậm và thì thầm hơn" /></Field>
         <div className="sp-exs">{REMIX_IDEAS.map((x) => <button key={x} className="sp-tag" onClick={() => setDesc((p) => (p ? p + ", " : "") + tr(x).toLowerCase())}>{x}</button>)}</div>
         <Range id="rx-s" label="Mức thay đổi" value={strength} onChange={setStrength} left="Nhẹ" right="Mạnh" show={`${strength}%`} />
-        <div className="sp-gen"><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!src || desc.trim().length < 5 || !!busy} onClick={gen}>{busy === "gen" ? <Spin /> : <I.Swap size={14} />}Remix</button></div>
+        <div className="sp-gen"><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!src || desc.trim().length < 5 || !!busy} onClick={gen}>{busy === "gen" ? <Spin /> : <I.Swap size={16} />}Remix</button></div>
         <ErrBox msg={err} />
       </div>
       <div className="sp-card">
@@ -360,7 +363,7 @@ function ScriptRecorder({ say, onDone, max = 180 }: { say: (m: string) => void; 
   return (
     <div className="sp-script">
       <div className="sp-script-h">
-        <b><I.Mic size={14} />Đọc to đoạn này khi ghi âm</b>
+        <b><I.Mic size={16} />Đọc to đoạn này khi ghi âm</b>
         <Seg small label="Ngôn ngữ đoạn văn" value={lang} onChange={setLang} items={[{ k: "vi", label: "Tiếng Việt" }, { k: "en", label: "Tiếng Anh" }]} />
         <button className="sp-link" disabled={busy} onClick={() => void load(s?.text ?? "")}><I.Retry size={12} />Đoạn khác</button>
       </div>
@@ -414,7 +417,7 @@ function Ivc({ say, done }: { say: (m: string) => void; done: () => void }) {
           <Toggle checked={denoise} onChange={setDenoise} label="Lọc tạp âm nền trong mẫu" hint="Nên bật nếu thu ở nơi ồn" />
         </div>
         <label className="sp-consent"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /><span>{CONSENT}</span></label>
-        <div className="sp-gen"><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!samples.length || !name.trim() || !consent || busy} onClick={create}>{busy ? <Spin /> : <I.VoicePlus size={14} />}Tạo giọng</button></div>
+        <div className="sp-gen"><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!samples.length || !name.trim() || !consent || busy} onClick={create}>{busy ? <Spin /> : <I.VoicePlus size={16} />}Tạo giọng</button></div>
         <ErrBox msg={err} />
       </div>
     </>
@@ -473,8 +476,8 @@ function Pvc({ say, done }: { say: (m: string) => void; done: () => void }) {
         {step === 1 && captcha && <div className="sp-verify">{captcha.image ? <img src={captcha.image} alt="Câu xác minh" /> : <p data-notr>“{captcha.text}”</p>}<Recorder say={say} label="Ghi âm câu xác minh" max={60} onDone={(f) => void verify(f)} /></div>}
         {step === 0 && <label className="sp-consent"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /><span>{CONSENT}</span></label>}
         <div className="sp-gen">
-          {step === 0 && <button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!samples.length || !name.trim() || !consent || busy} onClick={upload}>{busy ? <Spin /> : <I.Upload size={14} />}Tải mẫu và tiếp tục</button>}
-          {step === 2 && <button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={busy} onClick={train}>{busy ? <Spin /> : <I.Sparkle size={14} />}Bắt đầu huấn luyện</button>}
+          {step === 0 && <button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!samples.length || !name.trim() || !consent || busy} onClick={upload}>{busy ? <Spin /> : <I.Upload size={16} />}Tải mẫu và tiếp tục</button>}
+          {step === 2 && <button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={busy} onClick={train}>{busy ? <Spin /> : <I.Sparkle size={16} />}Bắt đầu huấn luyện</button>}
         </div>
         <ErrBox msg={err} />
       </div>

@@ -9,7 +9,9 @@ import * as I from "./icons";
 import { locale } from "./i18n";
 import { fmtClockOf } from "../shared/speech/fmt";
 
-const clock = (t: number, total: number) => fmtClockOf(t, total, locale());
+/** Đồng hồ vị trí / tổng. Chưa biết tổng thì hiện gạch, không hiện 0:00 như thể bản dài không giây. */
+export const clockPair = (t: number, total: number) =>
+  `${fmtClockOf(t, total, locale())} / ${total > 0 ? fmtClockOf(total, total, locale()) : "--:--"}`;
 const PROBE_AT = 1e101;
 
 // ---- thời lượng ----
@@ -208,7 +210,7 @@ function Wave({ peaks, n, dur, t, onSeek, playedRef }: WaveProps) {
   return (
     <span className="aud-wave" role="slider" tabIndex={dur ? 0 : -1} aria-label="Tua" aria-disabled={!dur}
       aria-valuemin={0} aria-valuemax={Math.round(dur * 10) / 10} aria-valuenow={Math.round(Math.min(t, dur) * 10) / 10}
-      aria-valuetext={`${clock(t, dur)} / ${clock(dur, dur)}`} style={{ cursor: dur ? "pointer" : undefined }}
+      aria-valuetext={clockPair(t, dur)} style={{ cursor: dur ? "pointer" : undefined }}
       onKeyDown={key} onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
       <span className="aud-wave-row">{bars}</span>
       <span ref={playedRef} className="aud-wave-row on" aria-hidden="true">{bars}</span>
@@ -242,6 +244,8 @@ export function AudioPlayer({ src, title, dl, name, seekTo, onTime, noWave, onPl
   const [t, setT] = useState(0);
   const [dur, setDur] = useState(0);
   const [peaks, setPeaks] = useState<number[] | null>(null);
+  // Tệp không tải được hay trình duyệt không đọc được: nói rõ thay vì để nút Phát bấm không có gì xảy ra.
+  const [bad, setBad] = useState(false);
   // Hàm gọi lại mới nhất cho các sự kiện của thẻ <audio> (gắn một lần mỗi src), không phải gắn lại khi cha dựng lại.
   const cb = useRef({ onTime, onPlay, onGone });
   const durRef = useRef(0);
@@ -253,7 +257,7 @@ export function AudioPlayer({ src, title, dl, name, seekTo, onTime, noWave, onPl
   }
 
   useEffect(() => {
-    setT(0); setDur(0); setPlay(false); setPeaks(null);
+    setT(0); setDur(0); setPlay(false); setPeaks(null); setBad(false);
     durRef.current = 0; paint(0);
     if (!src) return;
     const a = new Audio();
@@ -320,13 +324,19 @@ export function AudioPlayer({ src, title, dl, name, seekTo, onTime, noWave, onPl
       setPlay(false); cancelAnimationFrame(raf);
       a.currentTime = 0; setT(0); paint(0);
     };
+    a.onerror = () => {
+      console.warn("[audio] không phát được:", a.error?.code, a.error?.message);
+      cancelAnimationFrame(raf);
+      setPlay(false);
+      setBad(true);
+    };
     a.src = src;
     return () => {
       dead = true;
       clearTimeout(waveWait);
       cancelAnimationFrame(raf);
       a.removeEventListener(DURATION_EVENT, learned);
-      a.onloadedmetadata = a.ondurationchange = a.ontimeupdate = a.onplay = a.onpause = a.onended = null;
+      a.onloadedmetadata = a.ondurationchange = a.ontimeupdate = a.onplay = a.onpause = a.onended = a.onerror = null;
       a.pause();
       a.removeAttribute("src");
       a.load();
@@ -361,17 +371,18 @@ export function AudioPlayer({ src, title, dl, name, seekTo, onTime, noWave, onPl
   };
   return (
     <div className="aud-player">
-      <button className="aud-btn" aria-label={play ? "Tạm dừng" : "Phát"} onClick={toggle} disabled={!src}>
-        {play ? <I.M icon="Pause" size={14} /> : <I.M icon="Play" size={14} />}
+      <button className="aud-btn" aria-label={play ? "Tạm dừng" : "Phát"} onClick={toggle} disabled={!src || bad}>
+        {play ? <I.M icon="Pause" size={16} /> : <I.M icon="Play" size={16} />}
       </button>
       <div className="aud-main">
         {title && <span className="aud-title">{title}</span>}
-        <Wave peaks={peaks} n={BARS} dur={dur} t={t} onSeek={seek} playedRef={playedRef} />
+        {bad ? <span className="aud-bad" role="status">Không phát được bản này</span>
+          : <Wave peaks={peaks} n={BARS} dur={dur} t={t} onSeek={seek} playedRef={playedRef} />}
       </div>
-      <span className="aud-time">{clock(t, dur)} / {clock(dur, dur)}</span>
+      {!bad && <span className="aud-time">{clockPair(t, dur)}</span>}
       {dl && (
         <button className="icon-btn" aria-label="Tải xuống" title="Tải xuống" onClick={() => saveAudioUrl(dl, name)}>
-          <I.Download size={17} />
+          <I.Download size={18} />
         </button>
       )}
     </div>

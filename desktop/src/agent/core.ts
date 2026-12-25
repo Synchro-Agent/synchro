@@ -17,14 +17,15 @@ import type {
   DeskState,
 } from "../../../shared/desktop/protocol";
 import { DESK_LIMITS, DESKTOP_PROTO } from "../../../shared/desktop/protocol";
-import type { DeskIssue, DeskPhase, DeskStatus } from "../../../shared/desktop/webapi";
+import type { DeskIssue, DeskPhase, DeskStatus, FolderScan } from "../../../shared/desktop/webapi";
 import type { AgentSnapshot, PermSpec, ToolCtx } from "../contracts";
 import { Approvals, type CardView } from "./approvals";
 import { Audit } from "./audit";
 import { Channel, type ConnectInfo, type Http, type WsLike } from "./channel";
 import { Backups } from "./fs/backup";
 import { folderTree, fsTools } from "./fs/fstools";
-import { guard, type Root } from "./fs/pathguard";
+import { guard, inside, realish, type Root } from "./fs/pathguard";
+import { FolderScanner } from "./fs/scan";
 import { Grants } from "./grants";
 import { loginEnv } from "./loginenv";
 import { DeviceKeys, type DeviceMeta, type PairResult } from "./pairing";
@@ -36,6 +37,7 @@ import { PtyClient, type Transport } from "./shell/ptyclient";
 import { shellTools } from "./shell/shelltools";
 import { Signin } from "./signin";
 import { bridgeEn } from "../i18n/bridge";
+import { CodeSessions } from "../code/sessions";
 
 export type CoreOpts = {
   dataDir: string;
@@ -51,6 +53,8 @@ export type CoreOpts = {
   meta: DeviceMeta;
   env?(): Promise<Record<string, string>>;
   rg?(): Promise<string | null>;
+  /** Thư mục nhà chứa .synchro/worktrees (kiểm thử dùng thư mục tạm). */
+  home?: string;
   /** Ngôn ngữ của app (theo web hay theo macOS): tiêu đề thẻ gửi về chat theo ngôn ngữ này. */
   lang?(): "vi" | "en";
   /** Xóa dấu thời gian của sudo (sudo -K) trước mỗi lệnh model gửi vào Terminal. */
@@ -66,6 +70,7 @@ export class Core {
   readonly approvals: Approvals;
   readonly registry: Registry;
   readonly backups: Backups;
+  readonly code: CodeSessions;
   readonly keys: DeviceKeys;
   readonly signin = new Signin();
   readonly channel: Channel;
@@ -73,6 +78,7 @@ export class Core {
   // Vùng công cụ không bao giờ đụng tới dù nằm trong thư mục đã cấp: dữ liệu của chính app (kho bí mật, quyền, nhật ký,
   // bản sao) và ~/Library (thư, tin nhắn, cookie) khi người dùng cấp cả thư mục nhà.
   readonly deny: string[];
+  private scanner = new FolderScanner();
   private who: { id: string; email: string } | null = null;
   private net: "connecting" | "online" | "offline" = "offline";
   // Tự ghép nối: đăng nhập Synchro trong app là máy tự nối với tài khoản, không nút, không mã. pairing: lần đang chạy;
@@ -96,7 +102,19 @@ export class Core {
     this.vault = new Vault(path.join(d, "vault.bin"), o.cipher);
     this.audit = new Audit(path.join(d, "audit"), (s) => this.vault.redact(s));
     this.policy = new Policy(path.join(d, "policy.json"), () => this.policyKey());
-    this.grants = new Grants(path.join(d, "grants.json"), { key: () => this.policyKey(), protect: [d] });
+    this.grants = new Grants(path.join(d, "grants.json"), {
+      key: () => this.policyKey(),
+      protect: [d],
+      trees: path.join(realish(o.home ?? os.homedir()), ".synchro", "worktrees"),
+      removed: (chat, tree) => this.code.detached(chat, tree),
+    });
+    this.code = new CodeSessions({
+      dir: path.join(d, "code"),
+      trees: path.join(realish(o.home ?? os.homedir()), ".synchro", "worktrees"),
+      grants: this.grants,
+      env: () => this.env(),
+      trash: o.trash,
+    });
     this.backups = new Backups(path.join(d, "backups"));
     this.keys = new DeviceKeys(this.vault);
     this.approvals = new Approvals({
@@ -124,6 +142,7 @@ export class Core {
       confirmElevated: (s) => o.confirmElevated(s),
       halt: () => this.pause.signal(),
       tr: (s) => (o.lang?.() === "en" ? bridgeEn(s) : s),
+      before: (env) => this.code.before(env.conv, env.turn),
     });
     this.channel = new Channel({
       http: o.http,
@@ -157,6 +176,7 @@ export class Core {
     this.pause.onHalt((why) => void this.haltShell(why));
     this.audit.prune();
     this.backups.prune();
+    void this.code.prune();
   }
 
   // R3: tạm dừng, khóa máy hay "Dừng mọi việc" cũng dừng lệnh model đã chạy mà còn chạy sau thời gian chờ của
@@ -277,6 +297,27 @@ export class Core {
     ];
     return crypto.createHash("sha256").update(parts.join("|")).digest("base64url").slice(0, 16);
   }
+  /**
+   * Quét lại mọi thư mục của đoạn chat (trang gọi trước mỗi lượt và khi bấm Làm mới). Vùng cấm chỉ áp cho thư mục
+   * nằm ngoài nó, như pathguard: người dùng tự chọn đúng một thư mục con của ~/Library thì quét được thư mục đó.
+   */
+  async scanFolders(chat: string): Promise<FolderScan[]> {
+    const out: FolderScan[] = [];
+    for (const g of this.grants.list(chat)) {
+      const deny = this.deny.filter((d) => !inside(g.path, d, true));
+      const base = { ...g, at: Date.now() };
+      try {
+        out.push({ ...base, ...(await this.scanner.scan(g.path, { secrets: !!g.secrets, deny })) });
+      } catch (e) {
+        // Thư mục bị xóa, đổi tên hay ổ ngoài đã rút: trang báo cho người dùng chọn lại.
+        console.warn("[core] không quét được thư mục", g.path, (e as Error).message);
+        const error = (e as NodeJS.ErrnoException).code ?? "EIO";
+        out.push({ ...base, entries: [], truncated: false, skipped: 0, error });
+      }
+    }
+    return out;
+  }
+
   async manifest(conv0: string | null, _origin: CallOrigin): Promise<DeskManifest> {
     // Mã đoạn chat lạ: khai như lượt không gắn đoạn chat; lời gọi mang mã đó cũng bị cổng từ chối.
     const conv = validConv(conv0) ? conv0 : null;

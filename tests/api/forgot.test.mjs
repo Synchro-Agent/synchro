@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadTs } from "../lib/ts.mjs";
-const B = "http://localhost:3200", MAIL = path.resolve("data-mock/mail");
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", MAIL = path.resolve("data-mock/mail");
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 500)); };
 function client() {

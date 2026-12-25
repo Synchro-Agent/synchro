@@ -1,0 +1,81 @@
+# Levitate: Synchro's coding space on Obsidian Prism
+
+SPDX-License-Identifier: GPL-3.0-only
+
+Everything in this folder (`ui/codespace/`), together with `public/code-space/adapter/` and `app/code/page.tsx`, is
+the adapter that renders Synchro's coding space (Levitate, route `/code`) into the page structure that Obsidian Prism
+decorates. Because it is written to drive Prism's GPL-3.0 user interface, this adapter is published under
+GPL-3.0-only (see `public/code-space/prism/LICENSE`).
+
+Obsidian Prism itself lives in `vendor/obsidian-prism/` (by RMvdesi, https://github.com/RMvdesi/obsidian-prism, commit
+f7568cea57672d0d51dcee96d4f2e52b4a87601e, GPL-3.0-only with the terms in `NOTICE`), unmodified except for the inserted
+Vietnamese translations listed in that `NOTICE`. It runs on the server as Prism's own daemon and reaches the page
+through the transport below; `public/code-space/prism/` only holds the two wallpaper images the page fetches by URL.
+`vendor/PRISM.sha256` with `tests/api/code-prism-vendor.test.mjs`, and `public/code-space/PRISM.sha256` with
+`tests/api/code-space.test.mjs`, check that every vendored file stays byte-identical. Synchro is not Obsidian Prism and
+is not endorsed by its author.
+
+Files:
+- `brand.ts`, `name.ts`: the space name, set by the host (`shared/spacename.ts`, `ui/spacename.ts`).
+  Levitate has no logo: the top-right switch, the sidebar header and the tab title show the name in text only.
+- `prismhost.ts`: the page end of the transport that replaces CDP: the Prism daemon (running on the server) delivers
+  Prism's own payload into the tab, and the page forwards Prism's bindings back to it. Prism's surfaces are left as
+  Prism draws them: when it calls something that needs the user's own computer (Sidebar Studio's chat, wallpapers from
+  a local path or a game library), Prism's own error reply shows and the host says why in its own toast. Two things
+  touch what Prism puts on the page: the `src` of the Dock's wallpaper previews is pointed at the same-origin copy of
+  the same file, and clicks Prism makes from script (a download link, the settings button) pass the open Dock's
+  outside-click guard.
+- `hosttheme.ts`, `hostthemeboot.ts`, `hoststore.tsx`: the host's light / dark classes and the store shapes Prism reads,
+  including the conversation service (getUserStatus, getAllCascadeTrajectories, getCascadeTrajectory,
+  retrieveUserQuotaSummary) on a React Provider, where Prism's Home Studio reads usage.
+- Usage records behind that service: `server/prismls.ts` and `app/api/code/prism/ls/route.ts` serve the account's
+  Levitate sessions as conversations, each model call (table `code_usage`, written by `server/usage.ts` for turns,
+  Orchestra members and plan CLIs) as one step with its token usage and, when measured, its timing (time to the first
+  streamed text and generation time, which Prism's pulse bar turns into tok/s) and the model's context size from the
+  model registry, Orchestra members as subagent conversations, and the plan / Synchro API limits as quota groups. A
+  forced quota refresh from the pulse bar re-reads plan limits at most once a minute per account
+  (`server/quotaforce.ts`, the same cooldown as Prism's daemon). `shared/prismid.ts` maps session ids to the GUIDs
+  Prism accepts.
+  `shared/prismusage.ts` keeps Prism's in-browser usage cache to one account per browser.
+- `webtabs.ts`: the side-panel web tabs Prism's Omni file viewer opens, backed by the same-origin route
+  `app/api/code/prism/omni/` in front of Prism's own `omni-server.mjs`.
+- `hostlang.ts`: the language `/code` shows follows the language picked in Prism (Vietnamese, or English for every
+  language Synchro does not have) without touching Synchro's own saved choice or Prism's settings; Prism on "auto"
+  leaves Synchro's choice in charge.
+- `hostpage.ts`: marks the document as already translated (`data-translated`), the signal Prism's host translation
+  reads to leave a host with its own translation alone.
+- `hostlocale.ts`: the host language Prism reads (`navigator.language` in the `/code` tab follows Synchro's interface
+  language), so Prism's "auto" language is Vietnamese when Synchro is in Vietnamese.
+- `public/code-space/adapter/type.css`: Levitate's own type (family, size, weight, spacing) for the components it shares
+  with the chat page. It undoes the chat page's type and sets Levitate's back, so a new look of the chat page does not
+  reach this route. The icons do the same through `ui/levitateicons.ts` (Synchro's file, handed down by `space.tsx`).
+  `tests/ui/levitate-look.mjs` and `desktop/test/levitate/look.test.ts` compare every kind of element with a baseline.
+- `space.tsx`, `session.ts`, `turn.tsx`, `composer.tsx`: sessions list (rename / delete menu), conversation, composer;
+  data and runs come from Synchro Code's existing APIs.
+- `thread.tsx`: the conversation thread (sent files, edit into a new branch and the branch pager, copy / retry, code
+  selection actions, Inline Edit, older turns on demand).
+- `team.tsx`: an Orchestra team inside a turn, drawn with Prism's subagent rows (data shared with the chat page through
+  `ui/orchtext.ts`).
+- `compose.ts`, `menus.tsx`, `attach.tsx`: the pure composer helpers, the composer menus and palette, attachments and
+  dialogs.
+- `modelmenu.tsx`, `modelicon.ts`, `teampref.ts`: the composer's model picker in the host's 2.38 shape (brand icon on
+  the trigger and every row, a per-row effort label Prism colours, a per-row effort submenu Prism replaces with its
+  slider, the Orchestra row with its leader submenu, View usage and the plan row with Upgrade); the brand icons as
+  host `data-icon` images; the Orchestra choice sent with the next turn (`team: true`).
+- `panes.tsx`, `work.ts`: the right pane (Terminal, Browser, Files of the workspace and the code block editor / runner
+  with Auto-Fix), its resize and maximize; `work.ts` holds the pure parts.
+- `review.tsx`: the session overview (workspace status and stop, git status, commit, pull, push, new branch, pull
+  request, open pull requests, context files).
+- `repo.tsx`: the GitHub repo button and branch chip in the header, and the one-line question dialog.
+- `settingsdialog.tsx`: the host's native Settings dialog. Prism mounts its own settings card under Appearance; the
+  rest of the dialog (frame, tabs, the thinking switch) is the host's.
+- `sourcerow.tsx`: the licence row in that dialog, with the link to this source.
+- `settings.tsx`: Synchro's own setting tabs in that dialog (sessions, permissions, browser, GitHub, editor, running
+  code). Cards, choice groups and fields carry the host classes Prism's style.css skins inside the dialog
+  (`.agy-card.divide-y`, `[data-slot=toggle-group]`, `.agy-field`). The switch and the row layout (`cs-setdlg-*` in
+  `structure.css`) are written by hand to the look of Prism's settings card, because Prism scopes its own rules for
+  them to the id of its card (`#ag-cs-settings-sec`), which the host must not reuse. No editor font rows (Prism's
+  font-customizer owns `.monaco-editor .view-lines`) and no next-message suggestion (Prism's Prompt Suggester).
+- `viewpref.ts`: the default view of a session, as two separate choices: tool steps folded or open, and model thinking
+  shown or hidden (the host switch Prism Dock also reads and presses).
+- `guide.tsx`: the guide (start, modes, commands and @, shortcuts, running code, context, security).

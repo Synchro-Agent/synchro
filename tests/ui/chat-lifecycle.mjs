@@ -28,7 +28,7 @@ const part = async (n, title, f) => {
   if (only.length && !only.includes(n)) return;
   console.log(`${n}. ${title}`);
   from = S.runs.length;
-  Object.assign(S, { holdUploads: false, contextError: "" });
+  Object.assign(S, { holdUploads: false, contextError: "", steerNo: null });
   const d = await H.device();
   try {
     await f(d, await d.tab());
@@ -181,27 +181,160 @@ await part("5", "Đính kèm tệp khi câu trả lời đang chạy", async (d,
   const r = await run(0);
   r.step("say", "Đang xem");
   await t.sees("Đang xem");
+  S.holdUploads = true;
   await t.attach("so-lieu.txt", "số liệu");
-  await t.until(`document.body.innerText.includes("so-lieu")`);
-  await sleep(300);
+  await poll(() => S.uploads.length === 1);
   await t.send("Xem thêm tệp này");
-  await sleep(400);
-  ok(!r.steers.length, "không ghép chữ rời khỏi tệp", r.steers);
-  ok(await t.ev(`!document.querySelector(".attach, .att-strip")`), "ô soạn đã trống");
-  ok(await t.sees("so-lieu.txt"), "chip tin chờ nói có tệp nào", await last(t));
-  await t.shot("5-cho-gui");
+  await sleep(300);
+  ok(!r.steers.length, "tệp còn đang tải lên: chưa ghép chữ rời khỏi tệp", r.steers);
+  ok(await t.ev(`!document.querySelector(".composer .attach, .att-strip")`), "ô soạn đã trống");
+  ok(await t.sees("so-lieu.txt"), "tin đang chờ nói có tệp nào", await last(t));
+  await t.shot("5-cho-ghep");
+  S.holdUploads = false;
+  S.uploads.shift().go();
+  ok(await poll(() => r.steers.length === 1), "tải xong thì ghép vào việc đang làm, không đợi câu trả lời xong");
+  ok(r.metas[0].files?.join() === "so-lieu.txt" && r.metas[0].fids["so-lieu.txt"], "kèm mã tệp", r.metas[0]);
+  r.read(0);
+  r.write("Đã xem cả số liệu");
+  ok(await t.until(`document.querySelectorAll(".steer-pending").length === 0`), "model đọc rồi: hết trạng thái chờ");
+  ok(await t.ev(`!!document.querySelector(".user-wrap:not(.steer-pending) .attach.sent")`),
+    "tin trong đoạn chat có thẻ tệp");
+  await t.shot("5-da-ghep");
+  r.done();
+  await t.busy(false);
+  await sleep(600);
+  ok(S.runs.length === from + 1, "không gửi lại thành lượt mới", S.runs.length - from);
+  await t.send("Câu tiếp");
+  const r2 = await run(1);
+  const refs = JSON.stringify(r2?.body.messages ?? "");
+  ok(refs.includes('"file_ref"') && refs.includes("so-lieu.txt"), "lượt sau vẫn gửi kèm tệp đó", refs);
+  ok(asked(r2) === "Câu tiếp", "tin sau không mang tệp cũ", asked(r2));
+});
+
+await part("5b", "Tin kèm tệp không ghép được, và bấm Dừng khi tin còn chờ", async (d, t) => {
+  await t.load();
+  await t.send("Câu một");
+  const r = await run(0);
+  r.step("say", "Đang xem");
+  await t.sees("Đang xem");
+  S.steerNo = (j) => (j.files ? "image" : null);
+  await t.attach("anh.txt", "ảnh");
+  await t.until(`document.body.innerText.includes("anh.txt")`);
+  await sleep(300);
+  await t.send("Làm giống ảnh này");
+  ok(await t.until(`document.body.innerText.includes("Tin có ảnh sẽ được gửi ngay khi câu trả lời này xong")`),
+    "nói rõ vì sao tin phải chờ");
+  await t.shot("5b-anh-cho");
   await t.reload();
   r.write("Xong câu một");
   r.done();
   const r2 = await run(1);
-  ok(asked(r2).startsWith("Xem thêm tệp này"), "gửi thành lượt riêng", asked(r2));
-  ok(/file_ref:f\d+|so-lieu\.txt/.test(asked(r2)), "kèm đúng tệp, kể cả sau khi tải lại trang", asked(r2));
-  r2?.write("Đã xem");
-  r2?.done();
+  ok(asked(r2).startsWith("Làm giống ảnh này"), "gửi thành lượt riêng", asked(r2));
+  ok(/file_ref:f\d+|anh\.txt/.test(asked(r2)), "kèm đúng tệp, kể cả sau khi tải lại trang", asked(r2));
+  S.steerNo = null;
+  r2.step("say", "Đang làm");
+  await t.sees("Đang làm");
+  await t.attach("ghi-chu.txt", "ghi chú");
+  await t.until(`document.body.innerText.includes("ghi-chu.txt")`);
+  await sleep(300);
+  await t.send("Thêm ghi chú này");
+  ok(await poll(() => r2.steers.length === 1), "tin kèm tệp tới lượt đang chạy", r2.steers);
+  ok(await t.stop(), "bấm Dừng khi model chưa đọc");
+  ok(await t.until(`document.querySelector("textarea").value === "Thêm ghi chú này"`), "chữ quay về ô soạn");
+  ok(await t.until(`!!document.querySelector(".composer .attach, .att-strip")
+    && document.querySelector(".dock").innerText.includes("ghi-chu.txt")`), "tệp quay về cùng", await last(t));
+  await t.shot("5b-dung");
+  await sleep(600);
+  ok(S.runs.length === from + 2, "đã Dừng thì không tự gửi", S.runs.length - from);
+});
+
+await part("5c", "Hai tin chỉ có tệp: tin tải xong trước tới trước", async (d, t) => {
+  await t.load();
+  await t.send("Câu một");
+  const r = await run(0);
+  r.step("say", "Đang xem");
+  await t.sees("Đang xem");
+  S.holdUploads = true;
+  for (const n of ["a.txt", "b.txt"]) {
+    await t.attach(n, n);
+    await poll(() => S.uploads.some((u) => u.name === n));
+    await t.ev(`document.querySelector("textarea").focus()`);
+    await t.key("Enter", 13);
+    await sleep(150);
+  }
+  S.uploads.pop().go();
+  await poll(() => r.steers.length === 1);
+  ok(r.metas[0]?.files.join() === "b.txt", "tin thứ hai tới trước", r.metas[0]);
+  r.read(0);
+  await sleep(300);
+  ok(await t.ev(`[...document.querySelectorAll(".steer-pending")].map((e) => e.innerText).join().includes("a.txt")`),
+    "tin đầu vẫn chờ, đúng tệp của nó");
+  S.uploads.shift().go();
+  ok(await poll(() => r.steers.length === 2) && r.metas[1].files.join() === "a.txt", "tin đầu tới sau", r.metas[1]);
+  r.read(1);
+  await sleep(200);
+  r.done();
   await t.busy(false);
-  await t.send("Câu không liên quan");
-  const r3 = await run(2);
-  ok(asked(r3) === "Câu không liên quan", "tin sau không mang tệp cũ", asked(r3));
+  await sleep(600);
+  ok(S.runs.length === from + 1, "không tin nào bị gửi lần nữa", S.runs.length - from);
+});
+
+await part("5d", "Nói phải chờ khi đúng model đang chạy chỉ đọc tin lúc xong bước", async (d, t) => {
+  await t.load();
+  await t.send("Câu một");
+  const r = await run(0);
+  r.step("say", "Đang xem");
+  await t.sees("Đang xem");
+  await t.send("Tin thường");
+  ok(await poll(() => r.steers.length === 1) && await t.sees("Sẽ thêm vào việc đang làm"), "model đọc ngay: không nói phải chờ");
+  S.steerLate = true;
+  await t.send("Tin phải chờ");
+  ok(await t.sees("Sẽ đọc khi xong bước này"), "model đọc muộn: nói rõ", await last(t));
+  await t.shot("5d-doc-muon");
+  S.steerLate = false;
+});
+
+await part("5e", "Bấm Dừng khi có tin bị từ chối ghép", async (d, t) => {
+  await t.load();
+  await t.send("Câu một");
+  const r = await run(0);
+  r.step("say", "Đang xem");
+  await t.sees("Đang xem");
+  await t.send("Tin một");
+  ok(await poll(() => r.steers.length === 1), "tin một chờ ghép vào lượt", r.steers);
+  S.steerNo = () => "long";
+  await t.send("Tin hai rất dài");
+  ok(await t.until(`document.body.innerText.includes("Tin dài sẽ được gửi ngay khi câu trả lời này xong")`),
+    "tin hai không ghép được: chờ thành lượt riêng");
+  S.steerNo = null;
+  await t.send("Tự hẹn gửi sau", true);
+  await sleep(300);
+  await t.stop();
+  ok(await t.until(`document.querySelector("textarea").value === "Tin một\\n\\nTin hai rất dài"`),
+    "bấm Dừng: cả hai tin về ô soạn, đúng thứ tự", await t.ev(`document.querySelector("textarea").value`));
+  const r2 = await run(1);
+  ok(asked(r2) === "Tự hẹn gửi sau", "tin người dùng tự hẹn gửi sau thì vẫn gửi", asked(r2));
+  await sleep(700);
+  ok(S.runs.length === from + 2, "tin bị từ chối không tự gửi", S.runs.length - from);
+  r2.write("Xong");
+  r2.done();
+  await t.busy(false);
+});
+
+await part("5f", "Bấm Dừng khi lượt chưa kịp bắt đầu mà đã nhắn thêm", async (d, t) => {
+  await t.load();
+  S.holdUploads = true;
+  await t.attach("lon.txt", "tệp lớn");
+  await t.until(`document.body.innerText.includes("lon.txt")`);
+  await t.send("Đọc tệp này");
+  ok(await t.busy(), "đang tải tệp, chưa có lượt nào ở máy chủ");
+  await t.send("Nhắn thêm sớm");
+  await sleep(300);
+  await t.stop();
+  ok(await t.until(`document.querySelector("textarea").value === "Nhắn thêm sớm"`), "tin nhắn thêm về ô soạn",
+    await t.ev(`document.querySelector("textarea").value`));
+  await sleep(900);
+  ok(S.runs.length === from, "không tự gửi thành lượt mới", S.runs.length - from);
 });
 
 await part("6", "Thiết bị thứ hai mở đoạn chat giữa lượt", async (d, t) => {
@@ -417,6 +550,105 @@ await part("12", "Hai nơi cùng xem, tin nhắn thêm của nơi đã đóng: c
   for (const x of S.runs) x.done();
   await sleep(1500);
   await d3.close();
+});
+
+await part("13", "Thẻ mở artifact đang gõ dở không nháy ra thành chữ", async (d, t) => {
+  await t.load();
+  await t.send("Viết giúp tài liệu");
+  const r = await run(0);
+  r.write("Đây là tài liệu, 3 < 5. ");
+  await t.sees("3 < 5.");
+  const said = () => t.ev(`document.querySelector(".ai-msg.ai-streaming")?.innerText ?? ""`);
+  for (const bit of ["<", "arti", `fact identifier="ghi-chu" ty`]) {
+    r.write(bit);
+    await sleep(500);
+    const s = await said();
+    ok(s.includes("3 < 5.") && !/<$|<a|arti/.test(s.trim()), `sau "${bit}": không thấy thẻ`, s);
+  }
+  r.write(`pe="text/markdown" title="Ghi chú"># Xong</artifact>`);
+  await sleep(300);
+  r.done();
+  await t.busy(false);
+  ok(await t.until(`!!document.querySelector(".art-card")`), "thẻ tài liệu hiện");
+  await t.send("Câu hai");
+  const q = await run(1);
+  q.write("So sánh a <");
+  q.done();
+  await t.busy(false);
+  ok((await t.text()).includes("So sánh a <"), "câu trả lời xong giữ nguyên chữ", await last(t));
+});
+
+const wide = (t, w, h = 844) =>
+  t.P("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 800 });
+
+await part("14", "Ô soạn tin trống cao đúng một hàng sau khi gửi, mọi cỡ màn hình", async (d, t) => {
+  const box = () => t.ev(`document.querySelector(".dock textarea")?.offsetHeight ?? 0`);
+  const long = Array(6).fill("Một dòng khá dài để ô soạn tin phải cao lên nhiều hàng").join("\n");
+  let n = 0;
+  for (const [w, first] of [[390, "Chào"], [390, long], [768, "Chào"], [1440, long]]) {
+    const name = `${w}px, ${first === long ? "tin nhiều dòng" : "tin ngắn"}`;
+    await wide(t, w);
+    await t.load();
+    await t.send(first);
+    const r = await run(n++);
+    r.write("Đang viết");
+    await t.sees("Đang viết");
+    ok(await poll(async () => (await box()) <= 26, 2000) && await box() > 0, `${name}: đang trả lời`, await box());
+    r.done();
+    await t.busy(false);
+    await sleep(300);
+    ok(await box() <= 26, `${name}: trả lời xong`, await box());
+    await t.type(long);
+    const tall = await box();
+    await t.type("");
+    ok(tall > 100 && await box() <= 26, `${name}: cao lên theo chữ rồi về một hàng`, [tall, await box()]);
+  }
+  // Xoay máy, kéo cửa sổ: chữ đang soạn xuống dòng khác đi thì ô cao theo, không cắt mất dòng cuối.
+  await t.type(long);
+  await wide(t, 390);
+  const cut = `(() => { const e = document.querySelector(".dock textarea");
+    return e.offsetHeight < 240 && e.scrollHeight > e.offsetHeight + 1; })()`;
+  await sleep(400);
+  ok(!(await t.ev(cut)), "thu hẹp khi đang soạn: ô cao theo chữ");
+});
+
+await part("15", "Điện thoại: số lỗi của các bước nằm trên một dòng", async (d, t) => {
+  await wide(t, 390);
+  await t.load();
+  await t.send("Đọc tệp chi phí");
+  const r = await run(0);
+  r.step("tool", "Đang dùng công cụ read_ref");
+  r.step("res", JSON.stringify({ ref: 1, ok: false,
+    sum: "Không tìm thấy dữ liệu chi-phi.txt (mã sai hoặc đã quá 30 ngày)." }));
+  r.write("Không đọc được tệp.");
+  r.done();
+  await t.busy(false);
+  await t.click(`document.querySelector(".ai-msg button[aria-expanded=false]")`);
+  await t.until(`!!document.querySelector(".wl-tools-h em")`);
+  await sleep(500);
+  await t.shot("buoc-loi-390");
+  const m = await t.ev(`(() => { const e = document.querySelector(".wl-tools-h em"), g = document.createRange();
+    g.selectNodeContents(e); const h = e.closest(".wl-tools-h").getBoundingClientRect();
+    return { chữ: e.textContent, dòng: new Set([...g.getClientRects()].map((x) => Math.round(x.top))).size,
+      phải: h.right, lýDo: document.querySelector(".wl-fail")?.getBoundingClientRect().width ?? 0 }; })()`);
+  ok(m.chữ === "1 lỗi" && m.dòng === 1, "“1 lỗi” trên một dòng", m);
+  ok(m.phải <= 390 && m.lýDo > 40, "hàng không tràn khỏi màn, lý do lỗi vẫn thấy", m);
+});
+
+await part("16", "Bấm Dừng khi artifact đang viết: thẻ và khung bên nói giống nhau", async (d, t) => {
+  await t.load();
+  await t.send("Làm trang web");
+  const r = await run(0);
+  r.write(`Đây ạ. <artifact identifier="quan" type="text/html" title="Quán"><!doctype html>\n<html><head>`);
+  const kind = `document.querySelector(".art-head-t span")?.textContent`;
+  ok(await t.until(`${kind} === "Đang tạo…" && !!document.querySelector(".art-caret")`),
+    "đang viết: khung bên nói Đang tạo…", await t.ev(kind));
+  await t.stop();
+  await t.busy(false);
+  ok(await t.until(`${kind} === "Chưa viết xong" && !document.querySelector(".art-caret")`, 4000),
+    "đã dừng: khung bên nói Chưa viết xong, hết dấu đang gõ", await t.ev(kind));
+  ok(await t.ev(`document.querySelector(".art-card-txt > span").textContent.trim()`) === "Chưa viết xong",
+    "thẻ trong tin nhắn cũng vậy");
 });
 
 if (H.errors.length) console.log("Lỗi script trên trang:", [...new Set(H.errors)].slice(0, 5));

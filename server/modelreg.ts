@@ -600,7 +600,7 @@ export const plansReadBy = (uid: string) => adminIds().includes(uid);
 const stepText = (s: TestStep) => `${s.name === "text" ? "chữ" : s.name === "tool" ? "công cụ" : "ảnh"} ${s.ok ? "✓" : "✗"}`;
 // Bản tiếng Anh của ba câu này ở shared/i18n-models.ts.
 const ONLY_MEMBER = "chỉ có ở gói của thành viên khác, gói của bạn chưa có";
-const ONLY_CODE = "chỉ hiện ở Synchro Code";
+const ONLY_CODE = "chỉ hiện ở Levitate";
 const NOT_MAIN = "chưa hiện: màn hình chính đang giới hạn model (Cài đặt → Providers)";
 async function notifyAdmins() {
   const list = [...rows().values()].filter((r) => !r.notified && !r.baseline && (r.status === "active" || (r.status === "testing" && r.attempts > 0)));

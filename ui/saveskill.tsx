@@ -69,7 +69,7 @@ export function SaveSkillChip({ chat, all, say }: { chat: ChatLike; all: ChatLik
   return (
     <>
       <div className="ss-chip">
-        <I.Sparkle size={14} />
+        <I.Sparkle size={16} />
         <span>{sug.repeated > 1 ? tr(`Bạn đã dặn điều này ${sug.repeated} lần.`) : tr("Đây là một lời dặn lâu dài.")}</span>
         <button className="lnk" onClick={() => setOpen(true)}>{tr("Lưu thành skill")}</button>
         <button className="icon-btn" style={{ width: 22, height: 22 }} onClick={close} aria-label="Bỏ qua gợi ý"><I.X size={13} /></button>
@@ -118,7 +118,7 @@ export function SaveSkillModal({ rules, onClose, onDone }: { rules: string[]; on
   return (
     <div className="overlay sk-mask" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
       <div className="sk-modal ss-modal" role="dialog" aria-label={tr("Lưu cách làm thành skill")}>
-        <div className="sk-mh"><b>{tr("Lưu cách làm thành skill")}</b><span style={{ flex: 1 }} /><button className="icon-btn" style={{ width: 24, height: 24 }} disabled={busy} onClick={onClose} aria-label={tr("Đóng")}>×</button></div>
+        <div className="sk-mh"><b>{tr("Lưu cách làm thành skill")}</b><span style={{ flex: 1 }} /><button className="icon-btn" style={{ width: 24, height: 24 }} disabled={busy} onClick={onClose} aria-label={tr("Đóng")}><I.X size={16} /></button></div>
         <p className="d" style={{ margin: "0 0 12px" }}>{tr("Synchro sẽ tự đọc skill này khi yêu cầu có liên quan, ở mọi đoạn chat. Bạn tắt hoặc sửa nó trong Kho kỹ năng.")}</p>
         {rules.length > 1 && (
           <div className="ss-rules">

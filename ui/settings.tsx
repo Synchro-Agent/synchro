@@ -1,20 +1,19 @@
 "use client";
 import "./styles/settings.css";
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { isAway } from "./clickaway";
 import { apiFetch, statusText } from "./apierr";
 import { rowKeys } from "./a11y";
 import { createPortal } from "react-dom";
 import { Fade, Menu } from "./ui";
 import { Dropdown } from "./listbox";
-import { AvatarButton } from "./avatar";
+import { AvatarButton } from "./avataredit";
 import { chatFont, usePref, useApp, initials, resetPrefs } from "./store";
 import { useChats } from "./chatstore.client";
 import * as I from "./icons";
 import { PageBar, usePage } from "./pager";
 import { Mark } from "./brand";
-import { MODES, PRESETS } from "./codeconst";
 import { ProvidersPanel } from "./providersui";
 import { lazyView } from "./lazy";
 import { SettingsSkeleton } from "./skeleton";
@@ -22,8 +21,8 @@ import { AdminPanel, call as api, fmtDate, METHOD } from "./adminui";
 import { MfaRow } from "./mfaui";
 import { PasskeyRows } from "./passkeyui";
 import type { AuthUser } from "./auth";
+import type { BgKind } from "./homehooks";
 import { OCCUPATIONS, shortName } from "../shared/names";
-import { ls } from "./userscope";
 import { useTextDraft } from "./formdraft";
 import { setCaps, useCaps } from "./capsclient";
 import { UsageSettings } from "./usageui";
@@ -46,7 +45,7 @@ import { getLang, locale, tr } from "./i18n";
 import { fmtSize } from "./fileicon";
 import { SharedChats } from "./shareui";
 import { UploadedFiles } from "./filesui";
-import { deleteServerSession, listServerSessions, saveCodePrefs, useCodePrefs, type CodePrefs } from "./codesync";
+import { saveCodePrefs, useCodePrefs, type CodePrefs } from "./codesync";
 import { Spinner } from "./spinner";
 const voiceLabel = (v: Voice | undefined) => (v ? `${v.name}${v.lang ? ` · ${v.lang}` : ""}` : "Auto");
 
@@ -90,12 +89,27 @@ function Row({ t, d, children }: { t: React.ReactNode; d?: React.ReactNode; chil
 }
 const H = ({ children, first }: { children: React.ReactNode; first?: boolean }) => <h3 className={first ? "" : "sec"}>{children}</h3>;
 const TW_LABEL = { narrow: "Narrow", medium: "Medium", wide: "Wide" };
-// Nhãn cài đặt Synchro Code (giá trị lưu ở máy chủ ↔ chữ hiện trên giao diện).
-const PERM_L: Record<CodePrefs["permMode"], string> = { ask: "Ask first", edits: "Edit files", auto: "Auto" };
-const ARCH_L: Record<number, string> = { 0: "Never", 1: "After 1 day", 3: "After 3 days", 7: "After 7 days", 30: "After 30 days" };
-const STYLE_L: Record<CodePrefs["style"], string> = { default: "Default", explain: "Explanatory", learn: "Learning" };
+// Phông nền sau khung app (ui/backdrop/): giá trị lưu → nhãn gốc (dịch qua bảng i18n như các nhãn khác của Cài đặt).
+const BG_LABEL: Record<BgKind, string> = { silk: "Pearl silk (default)", horizon: "Dot horizon", glyph: "Letter field",
+  mist: "Mist mesh", off: "Off" };
+const BG_NOTE =
+  "Moves gently behind the interface. Pauses when you leave the window; shows a still image when motion is reduced.";
+// Phông đang hiện thật (html[data-bg], ui/backdrop/boot.ts): máy không có WebGL2, máy yếu hay vẽ chậm thì là "mist"
+// dù lựa chọn là phông khác. Cài đặt nói rõ điều đó thay vì để người dùng tưởng lựa chọn không có tác dụng.
+const bgNow = (cb: () => void) => {
+  const mo = new MutationObserver(cb);
+  mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-bg"] });
+  return () => mo.disconnect();
+};
+const BG_SWAPPED = "This device shows Mist mesh instead: its graphics are too slow or unsupported.";
+function BgNote({ pick }: { pick: BgKind }) {
+  const shown = useSyncExternalStore(bgNow, () => document.documentElement.dataset.bg ?? "", () => "");
+  const swapped = pick !== "mist" && pick !== "off" && shown === "mist";
+  return <>{tr(BG_NOTE)}{swapped && <> {tr(BG_SWAPPED)}</>}</>;
+}
+// Nhãn cài đặt trình duyệt của Synchro (giá trị lưu ở máy chủ ↔ chữ hiện trên giao diện). Các cài đặt khác của
+// Synchro Code ở Cài đặt của không gian Levitate (/code#settings, ui/codespace/settings.tsx).
 const COOKIE_L: Record<CodePrefs["cookies"], string> = { keep: "Always", "until-stop": "Until the browser stops", session: "Per session" };
-const VIEW_L = { normal: "Normal", thinking: "Thinking", verbose: "Verbose" };
 const keyOf = <K extends string | number>(m: Record<K, string>, l: string) => (Object.keys(m) as string[]).find((k) => m[k as K] === l);
 
 // Danh sách trang được phép / bị chặn cho công cụ trình duyệt.
@@ -116,11 +130,45 @@ function SitesEditor({ cp, save }: { cp: CodePrefs; save: (p: Partial<CodePrefs>
   );
   return <div className="sites-box">{list("sites", a, setA, "example.com")}{list("blocked", b, setB, "ads.example.com")}</div>;
 }
+// Cookie, dữ liệu duyệt web và danh sách trang của trình duyệt Synchro: dùng cho cả chat và Levitate nên có ở đây (Khả
+// năng → Trình duyệt) và ở Cài đặt của Levitate, cùng một chỗ lưu (/api/code/prefs).
+function BrowserData() {
+  const app = useApp();
+  const cp = useCodePrefs();
+  const [sitesOpen, setSitesOpen] = useState(false);
+  const [wiping, setWiping] = useState(false);
+  const save = async (p: Partial<CodePrefs>) => { const e = await saveCodePrefs(p); if (e) app.say(e); };
+  const wipe = async () => {
+    setWiping(true);
+    const r = await fetch("/api/browser", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "wipe" }),
+    }).catch((e: unknown) => { console.warn("[settings] xóa dữ liệu duyệt web lỗi", e); return null; });
+    setWiping(false);
+    const j = r?.ok ? null : (await r?.json().catch(() => null)) as { error?: string } | null;
+    app.say(r?.ok ? "Browsing data cleared" : j?.error ?? "Couldn't clear browsing data");
+  };
+  if (!cp) return null;
+  return <>
+    <Row t="Keep cookies" d={<>How Synchro&apos;s browser keeps cookies and sign-ins. Always: until you clear them.
+      Until the browser stops: cleared each time it starts again (it stops after a while without use). Per session:
+      each chat or Code session starts signed out, so sessions never see each other&apos;s sign-ins.</>} top>
+      <Select width={230} value={COOKIE_L[cp.cookies]} options={Object.values(COOKIE_L)}
+        onChange={(l) => save({ cookies: keyOf(COOKIE_L, l) as CodePrefs["cookies"] })} /></Row>
+    <Row t="Clear browsing data" d="Sign Synchro's browser out of every site and clear its cookies and site data now.">
+      <button className="btn" disabled={wiping} onClick={wipe}>{wiping ? "Clearing…" : "Clear now"}</button></Row>
+    <Row t="Ask before using new sites" d={<>In chat and in Code, Synchro asks before using its browser on a site that
+      isn&apos;t in your allowed sites. Blocked sites are always refused, even when this is off. Your workspace&apos;s
+      local servers never ask.</>}><Toggle on={cp.siteAsk} set={(v) => save({ siteAsk: v })} /></Row>
+    <Row t="Allowed and blocked sites" d={`${cp.sites.length} allowed · ${cp.blocked.length} blocked`}>
+      <button className="btn" onClick={() => setSitesOpen(!sitesOpen)}>{sitesOpen ? "Done" : "Manage"}</button></Row>
+    {sitesOpen && <SitesEditor cp={cp} save={save} />}
+  </>;
+}
 const A = ({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) => <a className="lnk" role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} onClick={onClick} onKeyDown={onClick && rowKeys(onClick)}>{children}</a>;
 
 // Gắn vào cuối <body>: hộp con mở trong Cài đặt (Duyệt connector…) từng che mất thông báo lỗi.
 function Toasts({ msg }: { msg: string }) {
-  return msg && typeof document !== "undefined" ? createPortal(<div className="toast" role="status"><I.Clock size={14} />{msg}</div>, document.body) : null;
+  return msg && typeof document !== "undefined" ? createPortal(<div className="toast" role="status"><I.Clock size={16} />{msg}</div>, document.body) : null;
 }
 
 function General({ theme, setTheme }: { theme: string; setTheme: (t: string) => void }) {
@@ -128,6 +176,7 @@ function General({ theme, setTheme }: { theme: string; setTheme: (t: string) => 
   const [font, setFont] = usePref("font", "Default");
   const [size, setSize] = usePref("size", "Medium");
   const [motion, setMotion] = usePref("motion", "System");
+  const [bg, setBg] = usePref<BgKind>("bg", "silk");
   const [lang, setLang] = usePref("vlang", "Vietnamese");
   const [voice, setVoice] = usePref("vvoice", "");
   const [speed, setSpeed] = usePref("vspeed", "Normal");
@@ -155,10 +204,13 @@ function General({ theme, setTheme }: { theme: string; setTheme: (t: string) => 
       <Row t="Theme" top>
         <div className="group" role="group" aria-label="Theme">{themes.map(([k, ic, n]) => <button key={k} title={n} aria-label={n} aria-pressed={theme === k} className={theme === k ? "on" : ""} onClick={() => setTheme(k)} style={{ padding: "0 9px" }}>{ic}</button>)}</div>
       </Row>
+      <Row t="Backdrop" d={<BgNote pick={bg} />}>
+        <Select value={BG_LABEL[bg] ?? BG_LABEL.silk} options={Object.values(BG_LABEL)}
+          onChange={(l) => setBg((Object.keys(BG_LABEL) as BgKind[]).find((k) => BG_LABEL[k] === l) ?? "silk")} /></Row>
       <Row t="Chat font"><Select value={chatFont(font)} onChange={(v) => setFont(chatFont(v))} options={["Default", "System", "Serif"]} /></Row>
       <Row t="Transcript text size" d="Size of the conversation transcript text."><Seg value={size} onChange={setSize} options={["Small", "Medium", "Large"]} /></Row>
       <Row t="Motion" d="Reduce animation in streaming responses and other interface elements."><Seg value={motion} onChange={setMotion} options={["System", "Reduced"]} /></Row>
-      <Row t="Transcript width" d="Maximum width of the conversation and the message box, in chat and in Synchro Code."><Seg value={TW_LABEL[tw]} onChange={(l) => setTw((Object.keys(TW_LABEL) as (keyof typeof TW_LABEL)[]).find((k) => TW_LABEL[k] === l) ?? "medium")} options={Object.values(TW_LABEL)} /></Row>
+      <Row t="Transcript width" d="Maximum width of the conversation and the message box, in chat and in Levitate."><Seg value={TW_LABEL[tw]} onChange={(l) => setTw((Object.keys(TW_LABEL) as (keyof typeof TW_LABEL)[]).find((k) => TW_LABEL[k] === l) ?? "medium")} options={Object.values(TW_LABEL)} /></Row>
       <H>Voice</H>
       <Row t="Language" top><Select value={lang} onChange={setLang} options={["English", "Vietnamese"]} /></Row>
       {plan?.connected && voices && (
@@ -279,7 +331,7 @@ function Account() {
       <Row t="Date of birth"><input className="field" aria-label="Date of birth" style={{ width: 280, margin: 0 }} inputMode="numeric" placeholder="DD/MM/YYYY" value={dob} onChange={(e) => { const d = e.target.value.replace(/\D/g, "").slice(0, 8); setDob([d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join("/")); }} onBlur={saveDob} /></Row>
       <Row t="What best describes your work?"><Select width={200} value={work || "Choose"} onChange={(v) => { setWork(v); saveProfile({ occupation: v }); }} options={OCCUPATIONS} /></Row>
       <h3>Instructions for Synchro</h3>
-      <p className="d" style={{ margin: "0 0 10px" }}>Introduce yourself and tell Synchro how you like to work. Synchro takes this in as what it already knows about you, together with your name above and what it remembers from your chats, in every chat, in Synchro Code and in voice conversations, with every model, on any device.</p>
+      <p className="d" style={{ margin: "0 0 10px" }}>Introduce yourself and tell Synchro how you like to work. Synchro takes this in as what it already knows about you, together with your name above and what it remembers from your chats, in every chat, in Levitate and in voice conversations, with every model, on any device.</p>
       <textarea className="textarea" aria-label="Instructions for Synchro" value={ins} onChange={(e) => setIns(e.target.value)} placeholder="e.g. I'm a high school student preparing for my exams and IELTS. Always answer in Vietnamese. Explain step by step, keep answers short and get to the point." />
       <div className={`ins-f ${ins.length > 20000 ? "over" : ""}`}><span>{ins.length > 20000 ? `${(ins.length - 20000).toLocaleString(locale())} characters over the limit · ` : ""}{ins.length.toLocaleString(locale())} / {(20000).toLocaleString(locale())}</span></div>
       {ins.trim() !== server.trim() && (
@@ -290,9 +342,9 @@ function Account() {
       )}
       {ia && (
         <div className="ins-auto">
-          <span className="ins-auto-t"><I.Brain size={14} />{ia.auto ? (ia.lastAuto ? `Synchro updated this from your chats on ${fmtDate(ia.lastAuto)}` : "Synchro keeps this up to date from what it learns in your chats") : "Automatic updates from your chats are off"}</span>
-          <button role="switch" aria-checked={ia.auto} aria-label="Update automatically from my chats" className={`bg-sw ${ia.auto ? "on" : ""}`} onClick={() => void setAuto(!ia.auto)}><i /></button>
-          {ia.history.length > 0 && <button className="btn sm" onClick={() => setHist(!hist)}><I.History size={13} />{hist ? "Hide history" : "History"}</button>}
+          <span className="ins-auto-t"><I.Brain size={16} />{ia.auto ? (ia.lastAuto ? `Synchro updated this from your chats on ${fmtDate(ia.lastAuto)}` : "Synchro keeps this up to date from what it learns in your chats") : "Automatic updates from your chats are off"}</span>
+          <button role="switch" aria-checked={ia.auto} aria-label="Update automatically from my chats" className={`toggle ${ia.auto ? "on" : ""}`} onClick={() => void setAuto(!ia.auto)} />
+          {ia.history.length > 0 && <button className="btn sm" onClick={() => setHist(!hist)}><I.History size={14} />{hist ? "Hide history" : "History"}</button>}
         </div>
       )}
       {ia && hist && (
@@ -391,16 +443,16 @@ function Privacy({ go }: { go: (t: string) => void }) {
   const title = { shared: "Shared chats", artifacts: "Shared artifacts", files: "Uploaded files", feedback: "Your feedback", "": "" }[panel];
   return (
     <>
-      <p className="d" style={{ margin: "0 0 12px" }}>Synchro runs on its owner’s own server. Your chats and projects are kept in this browser and synced to your account on that server (incognito chats are not synced, but still pass through the server to reach the model, and are removed from it about 10 minutes after each reply). The server also keeps what it needs to answer and run your tools: recent replies (7 days), the sessions of the AI plans you signed in to, memory and brain notes, uploaded files, skills, connectors, apps and your Synchro Code workspace. What you send to a model goes to that provider (Anthropic, OpenAI, Google or xAI), normally through the plan you signed in with. <a href="/privacy" target="_blank" rel="noopener" style={{ textDecoration: "underline" }}>Privacy policy</a></p>
+      <p className="d" style={{ margin: "0 0 12px" }}>Synchro runs on its owner’s own server. Your chats and projects are kept in this browser and synced to your account on that server (incognito chats are not synced, but still pass through the server to reach the model, and are removed from it about 10 minutes after each reply). The server also keeps what it needs to answer and run your tools: recent replies (7 days), the sessions of the AI plans you signed in to, memory and brain notes, uploaded files, skills, connectors, apps and your Levitate workspace. What you send to a model goes to that provider (Anthropic, OpenAI, Google or xAI), normally through the plan you signed in with. <a href="/privacy" target="_blank" rel="noopener" style={{ textDecoration: "underline" }}>Privacy policy</a></p>
       <H>Your data</H>
       <Row t="Export data" d="Downloads the chats, projects and profile stored in this browser. Brain notes download from Settings → Brain; artifacts and Code sessions download where you use them." top><button className="btn" onClick={app.exportData}>Export data</button></Row>
       <Row t="Download everything on the server" d="A JSON file with your profile, chats, projects, artifacts, brain notes, tasks and the list of your files, from any device. No passwords or tokens." top><a className="btn" href="/api/auth/account/export" download>Download</a></Row>
       <Row t="Shared chats"><button className="btn" onClick={() => setPanel("shared")}>Manage</button></Row>
       <Row t="Uploaded files" d="Files attached to your chats. They are deleted with your account."><button className="btn" onClick={() => setPanel("files")}>View</button></Row>
       <Row t="Your feedback" d="Replies you rated. Press the thumb again on a reply to take the rating back."><button className="btn" onClick={() => setPanel("feedback")}>View</button></Row>
-      <Row t="Memory preferences"><button className="btn" onClick={() => go("Brain")}>Manage ↗</button></Row>
-      <Row t="Privacy policy"><a className="btn" href="/privacy" target="_blank" rel="noopener noreferrer">Open ↗</a></Row>
-      <Row t="Terms of Service"><a className="btn" href="/terms" target="_blank" rel="noopener noreferrer">Open ↗</a></Row>
+      <Row t="Memory preferences"><button className="btn" onClick={() => go("Brain")}>Manage<I.ArrowUpRight size={14} /></button></Row>
+      <Row t="Privacy policy"><a className="btn" href="/privacy" target="_blank" rel="noopener noreferrer">Open<I.ArrowUpRight size={14} /></a></Row>
+      <Row t="Terms of Service"><a className="btn" href="/terms" target="_blank" rel="noopener noreferrer">Open<I.ArrowUpRight size={14} /></a></Row>
       <Fade show={!!panel}>
         <div className="overlay" style={{ zIndex: "var(--z-drawer)" }} onMouseDown={(e) => e.target === e.currentTarget && setPanel("")}>
           <div className="modal sm" style={{ width: 460, maxHeight: "70vh", overflow: "auto" }}>
@@ -422,7 +474,7 @@ function Billing() {
   return (
     <>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-        <div style={{ display: "flex", gap: 12 }}><Mark size={28} /><div><div style={{ fontWeight: 560 }}>Free plan</div><div className="d">Try Synchro</div></div></div>
+        <div style={{ display: "flex", gap: 12 }}><Mark size={28} /><div><div style={{ fontWeight: "var(--fw-strong)" }}>Free plan</div><div className="d">Try Synchro</div></div></div>
         <button className="btn dark" onClick={app.upgrade}>Upgrade plan</button>
       </div>
       <ul className="perks">{perks.map((p) => <li key={p}><I.Check size={14} />{p}</li>)}</ul>
@@ -458,8 +510,8 @@ function Capabilities({ go }: { go: (t: string) => void }) {
       <Row t="Critic council" d={<>After Synchro writes code, a web page, or an app, one or two models from other providers review it in the background and point out bugs by line, with a fix you can apply.{!v.art && <span className="cap-note">Turn on Artifacts first.</span>}</>}>{t("crit", !v.art)}</Row>
       <H>Browser</H>
       <Row t="Browser control" d={<>Synchro can open websites and click, type, fill in forms, and finish tasks on the web for you, with any model: in its own browser, which you watch live next to the chat, or in your own Chrome through the Synchro extension. You can take over or stop it at any time. Sign-ins are kept for next time.
-        {locks.browse === "admin" && locks.mine === "admin" ? <span className="cap-note warn">Your administrator has not enabled a browser for your account: Synchro&apos;s own browser needs Synchro Code and Cloud sandbox, and your own Chrome needs Your Chrome.</span>
-          : locks.browse === "admin" ? <span className="cap-note warn">Your administrator has not enabled Synchro Code and Cloud sandbox for your account, so Synchro&apos;s own browser is off. Your own Chrome still works through the extension.</span> : locks.browse === "server" ? <span className="cap-note warn">This server has no workspace service yet, so there is no browser.</span> : null}</>} top>
+        {locks.browse === "admin" && locks.mine === "admin" ? <span className="cap-note warn">Your administrator has not enabled a browser for your account: Synchro&apos;s own browser needs Levitate and Cloud sandbox, and your own Chrome needs Your Chrome.</span>
+          : locks.browse === "admin" ? <span className="cap-note warn">Your administrator has not enabled Levitate and Cloud sandbox for your account, so Synchro&apos;s own browser is off. Your own Chrome still works through the extension.</span> : locks.browse === "server" ? <span className="cap-note warn">This server has no workspace service yet, so there is no browser.</span> : null}</>} top>
         <Toggle on={v.browse} set={(x) => set("browse", x)} disabled={locks.browse === "server" || (!!locks.browse && !v.browse && !v.mine)} /></Row>
       {locks.mine !== "server" && <>
         <Row t="Your browser" d={<>
@@ -474,6 +526,7 @@ function Capabilities({ go }: { go: (t: string) => void }) {
           <Toggle on={v.mine} set={(x) => set("mine", x)} disabled={locks.mine === "admin" || !v.browse || (!v.mine && !st.paired)} /></Row>
         {locks.mine !== "admin" && <ExtSettings say={app.say} />}
       </>}
+      {locks.browse !== "server" && <BrowserData />}
       <H>Synchro Desktop</H>
       <Row
         t="Your Mac"
@@ -516,11 +569,12 @@ function Capabilities({ go }: { go: (t: string) => void }) {
   );
 }
 
-// Bộ nhớ lưu ở máy chủ (server/memory.ts): Synchro tự rút từ các cuộc trò chuyện và đưa vào mỗi lượt chat khi nút "Bộ nhớ" bật.
+// Bộ nhớ lưu ở máy chủ (server/memory.ts): Synchro tự rút từ các cuộc trò chuyện và đưa vào mỗi lượt chat (luôn
+// bật, trừ đoạn chat ẩn danh).
 type MemItem = { id: string; content: string; createdAt: number; source: string };
 function Memory() {
   const app = useApp();
-  const [st, setSt] = useState<{ items: MemItem[]; cfg: { gen: boolean; sens: boolean } } | null>(null);
+  const [st, setSt] = useState<{ items: MemItem[]; cfg: { sens: boolean } } | null>(null);
   const [imp, setImp] = useState(false);
   const [txt, setTxt, dropTxt] = useTextDraft("memory-import", "");
   const call = async (method: string, body?: unknown, q = "") => {
@@ -538,20 +592,22 @@ function Memory() {
     if (old.length) setOld([]);
     void call("GET");
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const cfg = st?.cfg ?? { gen: true, sens: false };
+  const cfg = st?.cfg ?? { sens: false };
   const mems = st?.items ?? [];
   const PROMPT = "Export all of my stored memories and any context you've learned about me from past conversations. Preserve my words verbatim, especially for instructions and preferences.";
   return (
     <>
       <H first>Long-term memory</H>
       <p className="d" style={{ margin: "-4px 0 10px" }}>Lasting facts Synchro remembers about you (name, work, preferences). They feed the brain’s “About you” note and every chat.</p>
-      <Row t="Generate memory from chats" d={<>Allow Synchro to remember lasting details from your chats (name, work, preferences) and use them in later chats.</>} top><Toggle on={cfg.gen} set={(v) => void call("POST", { cfg: { gen: v } })} /></Row>
-      <Row t="Include sensitive topics in memory" d={<>Allow Synchro to save details about sensitive topics like health conditions or religious beliefs to memory.</>}><Toggle on={cfg.sens} set={(v) => void call("POST", { cfg: { sens: v } })} /></Row>
+      <Row t="Include sensitive topics in memory"
+        d={<>Allow Synchro to save details about sensitive topics like health conditions or religious beliefs to
+          memory.</>} top>
+        <Toggle on={cfg.sens} set={(v) => void call("POST", { cfg: { sens: v } })} /></Row>
       <Row t="Import memory from other AI providers" d={<>Bring relevant context and data from another AI provider to Synchro. We&apos;ll provide a prompt you can use to fetch the memory from your other account.</>}><button className="btn" onClick={() => setImp(true)}>Start import</button></Row>
       {st === null ? <SettingsSkeleton groups={1} rows={5} /> : mems.length === 0 ? <div className="empty" style={{ marginTop: 100 }}>No memories yet</div> : (
         <>
-          <H>Stored memories <span className="muted" style={{ fontWeight: 360 }}>({mems.length})</span></H>
-          {mems.map((m) => <div key={m.id} className="item-row"><span style={{ flex: 1 }} data-notr>{m.content}</span><button className="icon-btn" style={{ width: 24, height: 24 }} aria-label="Delete memory" onClick={() => void call("DELETE", undefined, `?id=${encodeURIComponent(m.id)}`)}><I.Trash size={14} /></button></div>)}
+          <H>Stored memories <span className="muted" style={{ fontWeight: "var(--fw-body)" }}>({mems.length})</span></H>
+          {mems.map((m) => <div key={m.id} className="item-row"><span style={{ flex: 1 }} data-notr>{m.content}</span><button className="icon-btn" style={{ width: 24, height: 24 }} aria-label="Delete memory" onClick={() => void call("DELETE", undefined, `?id=${encodeURIComponent(m.id)}`)}><I.Trash size={16} /></button></div>)}
           <button className="btn danger" style={{ marginTop: 12 }} onClick={() => app.confirm("Delete all memory?", "Synchro will forget everything it has stored about you.", "Delete", () => { void call("DELETE").then(() => app.say("Memory cleared")); })}>Delete all</button>
         </>
       )}
@@ -600,7 +656,7 @@ function Reflect() {
         <div style={{ display: "flex", gap: 4 }}><Select width={160} value={r} onChange={setR} options={["Past month", "Past 3 months", "Past 6 months", "Past year"]} label={(o) => tr(o)} /><button className="icon-btn" aria-label={tr("Refresh")} onClick={run} disabled={loading}><span className={loading ? "s-twirl" : undefined} style={{ display: "inline-flex" }}><I.Retry size={16} /></span></button></div>
       </div>
       {loading || !gen ? (
-        <div className="empty" style={{ marginTop: 90 }}><I.Layers size={72} /><span style={{ marginTop: 8 }}>{loading ? "Surfacing themes and patterns." : "No reflection yet."}</span>{loading ? <span className="muted" style={{ fontSize: "var(--fs-1)" }}>This should only take a minute or so.</span> : <button className="btn dark" style={{ marginTop: 8 }} onClick={run}>Generate</button>}</div>
+        <div className="empty" style={{ marginTop: 90 }}><I.Layers size={24} /><span style={{ marginTop: 8 }}>{loading ? "Surfacing themes and patterns." : "No reflection yet."}</span>{loading ? <span className="muted" style={{ fontSize: "var(--fs-1)" }}>This should only take a minute or so.</span> : <button className="btn dark" style={{ marginTop: 8 }} onClick={run}>Generate</button>}</div>
       ) : chats.length === 0 ? (
         <div className="empty" style={{ marginTop: 90 }}>Start a few conversations and come back for a reflection.</div>
       ) : (
@@ -661,96 +717,6 @@ function Focus() {
   );
 }
 
-function CodeTab() {
-  const app = useApp();
-  const cp = useCodePrefs();
-  const { runner } = useCaps();
-  const save = async (p: Partial<CodePrefs>) => { const e = await saveCodePrefs(p); if (e) app.say(e); };
-  const [tview, setTview] = usePref<keyof typeof VIEW_L>("codeView", "normal");
-  const [sitesOpen, setSitesOpen] = useState(false);
-  const [wiping, setWiping] = useState(false);
-  const wipe = async () => {
-    setWiping(true);
-    const r = await fetch("/api/browser", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "wipe" }) }).catch(() => null);
-    setWiping(false);
-    app.say(r?.ok ? "Browsing data cleared" : ((await r?.json().catch(() => null)) as { error?: string } | null)?.error ?? "Couldn't clear browsing data");
-  };
-  const [mode, setMode] = usePref("codeMode", "code");
-  const [rules, setRules] = usePref("codeRules", { preset: "next", custom: "" });
-  const [edTheme, setEdTheme] = usePref("codeEdTheme", "Auto");
-  const [cf, setCf] = usePref("codeFont", "");
-  const [size, setSize] = usePref("codeSize", "13");
-  const [list, setList] = usePref<{ id: number }[]>("codeList", []);
-  const [iso, setIso] = useState(true);
-  useEffect(() => setIso(!!window.crossOriginIsolated), []);
-  const modeLabel = (k: string) => MODES.find((m) => m.k === k)?.short ?? "Code";
-  const presetLabel = (k: string) => (k === "custom" ? "Custom rules" : k === "none" ? "No rules" : PRESETS.find((p) => p.k === k)?.label ?? "");
-  const presetKey = (l: string) => (l === "Custom rules" ? "custom" : l === "No rules" ? "none" : PRESETS.find((p) => p.label === l)?.k ?? "none");
-  const sample = ["1  function greet(name: string) {", "2    return `Hello, ${name}`", "3  }"];
-  const ff = { fontFamily: cf ? `${cf}, var(--font-mono)` : undefined, fontSize: Number(size) };
-  const Badge = ({ ok, children }: { ok?: boolean; children: React.ReactNode }) => <span className={`s-badge ${ok ? "ok" : ""}`}>{children}</span>;
-  return (
-    <>
-      <div className="promo">
-        <div><div style={{ fontWeight: 560, fontSize: 15, marginBottom: 6 }}>Synchro Code</div><p className="d" style={{ margin: "0 0 14px" }}>Write, debug and run code with Synchro. Pick a mode, attach files with @, and preview results right in the browser.</p><button className="btn dark" onClick={app.goCode}>Open Synchro Code</button></div>
-        <div className="term"><span style={{ color: "#e5604f" }}>●</span> <span style={{ color: "#e8b84a" }}>●</span> <span style={{ color: "#5fb36b" }}>●</span><div style={{ marginTop: 10 }}>&gt; Fix the auth bug in signup flow</div></div>
-      </div>
-      <H>Defaults</H>
-      <Row t="Default mode" d="Mode used when you open Synchro Code. Plan only outlines steps, Code writes full files, Debug traces errors to the root cause." top><Seg value={modeLabel(mode)} onChange={(l) => setMode(MODES.find((m) => m.short === l)?.k ?? "code")} options={MODES.map((m) => m.short)} /></Row>
-      <Row t="Tech stack rules" d="Added to every Code request so answers follow your stack."><Select value={presetLabel(rules.preset)} width={260} onChange={(l) => setRules({ ...rules, preset: presetKey(l) })} options={[...PRESETS.map((p) => p.label), "Custom rules", "No rules"]} /></Row>
-      {rules.preset === "custom" && <textarea className="textarea" aria-label="Tech stack rules" style={{ marginTop: 4 }} placeholder="e.g. Use Go 1.22, no global state, return errors explicitly" value={rules.custom} onChange={(e) => setRules({ ...rules, custom: e.target.value })} />}
-      <H>Sessions</H>
-      {cp ? <>
-        <Row t="Classify session states" d="After every turn, a fast model marks the session in the sidebar as needs you, ready for review, or done. Counts toward your usage." top><Toggle on={cp.classify} set={(v) => save({ classify: v })} /></Row>
-        <Row t="Sync sessions across devices" d="Keep Code sessions on this Synchro server so you can continue them on another computer or your phone. Work Synchro does in the background, like fixing a pull request, also shows up in the session."><Toggle on={cp.sync} set={(v) => save({ sync: v })} /></Row>
-        <Row t="Allow auto mode" d="Let sessions run in Auto mode, where Synchro edits files and runs commands without asking. Needed for auto-fixing pull requests, which run while you're away."><Toggle on={cp.allowBypass} set={(v) => save({ allowBypass: v })} /></Row>
-        <Row t="Default permission mode" d="Ask first: Synchro asks before every file edit and every command that can change something. Edit files: edits freely, asks before such commands. Auto: never asks. Change it for one session from the message box."><Seg value={PERM_L[cp.permMode]} onChange={(l) => save({ permMode: keyOf(PERM_L, l) as CodePrefs["permMode"] })} options={Object.entries(PERM_L).filter(([k]) => k !== "auto" || cp.allowBypass).map(([, l]) => l)} /></Row>
-        <Row t="Prompt suggestions" d="After Synchro replies, show a suggested next message in the message box. Press Tab to use it. Adds a little to your usage."><Toggle on={cp.suggest} set={(v) => save({ suggest: v })} /></Row>
-        <Row t="Archive inactive sessions" d="Move Code sessions with no activity for this long to Archived in the sidebar. Running and pinned sessions are never archived. Opening an archived session brings it back."><Select value={ARCH_L[cp.archiveAfter] ?? "Never"} onChange={(l) => save({ archiveAfter: Number(keyOf(ARCH_L, l) ?? 0) })} options={Object.values(ARCH_L)} /></Row>
-        <Row t="Output style" d="How Synchro writes its responses in new Code sessions. Explanatory adds short notes on why the code is written that way. Learning leaves small, meaningful parts for you to write and reviews them. The session menu can change it for one session."><Select value={STYLE_L[cp.style]} onChange={(l) => save({ style: keyOf(STYLE_L, l) as CodePrefs["style"] })} options={Object.values(STYLE_L)} /></Row>
-        <Row t="Default transcript view" d="Normal keeps tool steps folded. Thinking also shows the model's reasoning when the model returns it. Verbose opens every step with its input and output. The session menu can change it for one session."><Seg value={VIEW_L[tview]} onChange={(l) => setTview((keyOf(VIEW_L, l) ?? "normal") as keyof typeof VIEW_L)} options={Object.values(VIEW_L)} /></Row>
-        <H>Browser</H>
-        <Row t="Keep cookies" d="How Synchro's browser keeps cookies and sign-ins. Always: until you clear them. Until the browser stops: cleared each time it starts again (it stops after a while without use). Per session: each chat or Code session starts signed out, so sessions never see each other's sign-ins." top><Select width={230} value={COOKIE_L[cp.cookies]} onChange={(l) => save({ cookies: keyOf(COOKIE_L, l) as CodePrefs["cookies"] })} options={Object.values(COOKIE_L)} /></Row>
-        <Row t="Clear browsing data" d="Sign Synchro's browser out of every site and clear its cookies and site data now."><button className="btn" disabled={wiping} onClick={wipe}>{wiping ? "Clearing…" : "Clear now"}</button></Row>
-        <Row t="Ask before using new sites" d="In chat and in Code, Synchro asks before using its browser on a site that isn't in your allowed sites. Blocked sites are always refused, even when this is off. Your workspace's local servers never ask."><Toggle on={cp.siteAsk} set={(v) => save({ siteAsk: v })} /></Row>
-        <Row t="Allowed and blocked sites" d={<>{`${cp.sites.length} allowed · ${cp.blocked.length} blocked`}</>}><button className="btn" onClick={() => setSitesOpen(!sitesOpen)}>{sitesOpen ? "Done" : "Manage"}</button></Row>
-        {sitesOpen && <SitesEditor cp={cp} save={save} />}
-        <H>Pull requests</H>
-        <Row t="Branch prefix" d="Added to the branches Synchro creates, for example synchro/fix-login." top><input className="field" aria-label="Branch prefix" style={{ width: 180, margin: 0 }} defaultValue={cp.branchPrefix} key={cp.branchPrefix} placeholder="synchro" onBlur={(e) => e.target.value !== cp.branchPrefix && save({ branchPrefix: e.target.value })} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} /></Row>
-        <Row t="Create pull requests automatically" d="When you push from a Code session, Synchro opens a pull request without asking. Pushing from the default branch first moves the work to a new branch with your prefix."><Toggle on={cp.autoPr} set={(v) => save({ autoPr: v })} /></Row>
-        <Row t="Auto-fix pull requests" d={<>Synchro watches the pull requests it opened. When CI fails or someone leaves a comment, it works on the fix in the same session, pushes to the branch, and replies on the pull request.{!cp.allowBypass && <span className="cap-note warn">Turn on Allow auto mode above: fixes run while you&apos;re away, with nobody to approve them.</span>}</>}><Toggle on={cp.autoFix} set={(v) => save({ autoFix: v })} /></Row>
-        <Row t="Archive after merge or close" d="When a pull request is merged or closed, archive its session. After a merge Synchro also deletes the branch on GitHub and the session's workspace folder, unless something there isn't pushed yet."><Toggle on={cp.autoArchivePr} set={(v) => save({ autoArchivePr: v })} /></Row>
-      </> : <Row t="Loading…" top />}
-      <H>Safety and context</H>
-      <Row t="Secret redaction" d="API keys, tokens and passwords are masked before anything is sent, then restored in the code you get back." top><Badge ok>Always on</Badge></Row>
-      <Row t="Context window" d="Attached files and conversation history count toward the limit of the model you pick. Large files are trimmed to the most relevant parts." />
-      <H>Code appearance</H>
-      <div style={{ display: "flex", gap: 12 }}>
-        {[["Light", "#fff", "#222"], ["Dark", "#1b1b1b", "#ddd"]].map(([n, bg, fg]) => (
-          <button key={n} className={`codebox cb-theme ${edTheme === n ? "on" : ""}`} style={{ flex: 1, background: bg, color: fg, textAlign: "left", ...ff }} onClick={() => setEdTheme(n)}>
-            <div className="dd-lbl" style={{ marginBottom: 6, opacity: 0.6, fontFamily: "var(--font-sans)", fontSize: "var(--fs-1)" }}>Synchro {n}</div>
-            {sample.map((l) => <div key={l} style={{ whiteSpace: "pre" }}>{l}</div>)}
-          </button>
-        ))}
-      </div>
-      <Row t="Editor theme" d="Theme for the code editor panel. Auto follows the interface theme."><Seg value={edTheme} onChange={setEdTheme} options={["Auto", "Light", "Dark"]} /></Row>
-      <Row t="Code font" d="Monospace font for code blocks and the editor. Must be installed on your device."><input className="field" aria-label="Code font" style={{ width: 200, margin: 0 }} placeholder="e.g. JetBrains Mono" value={cf} onChange={(e) => setCf(e.target.value)} /></Row>
-      <Row t="Code font size" d="Applies to code blocks and the editor."><Seg value={size} onChange={setSize} options={["12", "13", "14", "16"]} /></Row>
-      <H>Run code</H>
-      <Row t="HTML and JavaScript" d="Runs in a sandboxed preview frame next to the chat." top><Badge ok>Ready</Badge></Row>
-      <Row t="Python" d="Runs in your browser with Pyodide. No server needed."><Badge ok>Ready</Badge></Row>
-      <Row t="Node.js" d="Runs in a WebContainer in your browser. Needs HTTPS."><Badge ok={iso}>{iso ? "Ready" : "Needs HTTPS"}</Badge></Row>
-      {runner && <Row t="Server runtime" d={RUNNER[runner] ?? "Code runs on the Synchro server."}><Badge ok>Ready</Badge></Row>}
-      <H>Data</H>
-      <Row t="Code sessions" d={cp?.sync ? `${list.length} session${list.length === 1 ? "" : "s"} in this browser, kept in sync with the Synchro server.` : `${list.length} session${list.length === 1 ? "" : "s"} stored in this browser.`} top><button className="btn" disabled={!list.length} style={!list.length ? { opacity: 0.4 } : undefined} onClick={() => app.confirm("Clear all Code sessions?", cp?.sync ? "Every Synchro Code conversation will be deleted from this browser and from the Synchro server, including on your other devices. This can't be undone." : "Every Synchro Code conversation saved in this browser will be deleted. This can't be undone.", "Clear all", async () => {
-        // Đồng bộ đang bật: xóa cả bản trên máy chủ, kể cả phiên chỉ có ở thiết bị khác; chỉ xóa ở trình duyệt thì lần đồng bộ sau chúng quay lại.
-        if (cp?.sync) { const j = await listServerSessions(0); await Promise.all([...new Set([...list.map((x) => x.id), ...(j?.sessions ?? []).filter((x) => !x.deleted).map((x) => x.id)])].map((id) => deleteServerSession(id))); }
-        ls.keys().filter((k) => k.startsWith("codeS:")).forEach((k) => ls.remove(k)); setList([]); app.goCode(); app.say("Code sessions cleared");
-      })}>Clear all</button></Row>
-    </>
-  );
-}
-
 function DeskTab() {
   const app = useApp();
   return <DeskSettingsPanel kit={{ Row, H, Toggle }} say={app.say} />;
@@ -772,7 +738,6 @@ export function SettingsBody({ tab, theme, setTheme, go }: { tab: string; theme:
     case "Brain": case "Memory": return <BrainSettings memory={<Memory />} />;
     case "Reflect": return <Reflect />;
     case "Time and focus": return <Focus />;
-    case "Synchro Code": return <CodeTab />;
     case "Report a bug": return <ReportBug Toggle={Toggle} />;
     case "Bug reports": return <BugInbox />;
     case "This Mac": return <DeskTab />;

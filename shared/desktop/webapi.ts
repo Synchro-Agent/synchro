@@ -3,6 +3,7 @@
 // "Máy Mac này" trong Cài đặt, "Nâng cao → Trên máy này" trong Connectors) cũng đi qua đây; việc nào nới quyền (tắt
 // "Hỏi trước khi thao tác", cho phép từ thiết bị khác, thêm máy chủ MCP chạy lệnh trên máy) luôn qua hộp xác nhận gốc
 // của macOS mà trang không bấm thay được.
+import type { ScanEntry } from "./folderscan";
 import type { DeskPlugin } from "./protocol";
 
 export type DeskPhase = "signed-out" | "unpaired" | "connecting" | "online" | "offline" | "paused" | "locked";
@@ -22,7 +23,29 @@ export type DeskStatus = {
   issue?: DeskIssue | null;
   shell?: DeskShell;
 };
-export type FolderChip = { id: string; name: string; path: string; mode: "ro" | "rw" };
+// secrets: người dùng đã cho Synchro thấy tệp bí mật (.env, khóa) trong thư mục (mặc định không).
+// tree: phiên đang làm trong bản làm việc riêng (git worktree) tách từ thư mục from, trên nhánh branch.
+export type FolderChip = {
+  id: string; name: string; path: string; mode: "ro" | "rw"; secrets?: boolean;
+  tree?: { branch: string; from: string };
+};
+// Phiên Levitate trên thư mục của máy: số tệp và số dòng khác với bản người dùng đã đồng ý. Nội dung không bao giờ đi
+// qua trang: xem từng dòng, giữ hay bỏ chỉ ở khung Thay đổi của app. git: thư mục là repo git (tách bản riêng được).
+// error: chưa theo dõi được (thư mục quá lớn, máy chưa có git…).
+export type DeskCode = {
+  folder: FolderChip | null; git: boolean; branch: string; files: number; add: number; del: number; error?: string;
+};
+export type DeskTreeResult = { done: boolean; left?: number; files?: number; clash?: string[]; kept?: string | null };
+// Bản quét một thư mục đã kết nối (trang gửi lên máy chủ trước mỗi lượt): tên tệp, cỡ, mốc sửa, không có nội dung.
+// skipped: số mục bỏ qua (liên kết tượng trưng, tệp bí mật chưa cho phép, không đọc được). error: thư mục không còn
+// (bị xóa, đổi tên, ổ ngoài đã rút).
+export type FolderScan = FolderChip & {
+  entries: ScanEntry[];
+  truncated: boolean;
+  skipped: number;
+  at: number;
+  error?: string;
+};
 // bytes: tệp ≤ 30 MB (đưa vào luồng đính kèm sẵn có). ref: tệp lớn hơn, model đọc dần qua fs_read (cấp quyền chỉ đọc).
 export type PickedFile = { name: string; mime: string; size: number; bytes?: ArrayBuffer; ref?: string };
 // chat: khóa đoạn chat (hay khóa nháp "new:…") mà thư mục trong folder đã được cấp theo; đoạn chat mới tạo xong thì web
@@ -155,6 +178,21 @@ export interface SynchroDesktopWebApi {
   removeFolder(chat: string, id: string): Promise<void>;
   rebindChat(from: string, to: string): Promise<void>;
   onFolders(cb: (chat: string, list: FolderChip[]) => void): () => void;
+  // Ba hàm dưới chỉ có từ bản app có thư mục kết nối bền theo đoạn chat; bản cũ hơn không có (trang kiểm trước
+  // khi gọi).
+  /** Quét lại mọi thư mục của đoạn chat (chỉ trong thư mục đã cấp, không đi theo liên kết tượng trưng). */
+  scanFolders?(chat: string): Promise<FolderScan[]>;
+  /** Mở thư mục đã cấp của đoạn chat trong Finder. */
+  revealFolder?(chat: string, id: string): Promise<void>;
+  /** Cho thấy tệp bí mật trong thư mục: bật cần người dùng bấm trong hộp gốc (false khi họ bấm Hủy); tắt thì ngay. */
+  setFolderSecrets?(chat: string, id: string, on: boolean): Promise<boolean>;
+  /** Phiên Levitate (khóa code-<mã>) làm trên thư mục của máy. Bản app cũ hơn không có. */
+  code?: {
+    status(chat: string): Promise<DeskCode>;
+    onChange(cb: (chat: string, s: DeskCode) => void): () => void;
+    /** on: tách bản làm việc riêng. merge, drop: nhập về, bỏ; hỏi bằng hộp gốc trước (done false khi bấm Hủy). */
+    tree(chat: string, op: "on" | "merge" | "drop"): Promise<DeskTreeResult>;
+  };
   plugins(chat: string): Promise<DeskPlugin[]>;
   setPlugin(chat: string, id: string, on: boolean): Promise<void>;
   /** Chụp vùng màn hình do người dùng tự chọn (screencapture -i), trả về như một tệp đính kèm. */

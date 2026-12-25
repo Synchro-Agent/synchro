@@ -99,7 +99,17 @@ const openTool = async (t) => {
   await sleep(600);
   const nav = `document.querySelector('[data-nav="sp-${t}"]')`;
   if (!(await ev(`!!${nav}`))) await click(`document.querySelector('[data-nav="speech"]')`, "speech");
-  await until(`!!${nav}`, 20000, "nav sp-" + t);
+  // Công cụ Speech nằm trong nhóm gập dưới mục Speech của thanh bên, chỉ dựng nút khi mở bằng mũi tên: mở nhóm và
+  // chờ nó trượt xong (.28s) rồi mới lấy tọa độ nút.
+  if (!(await ev(`!!${nav}`)) && (await ev(`!!document.querySelector(".nav-chev:not(.open)")`))) {
+    await click(`document.querySelector(".nav-chev")`, "mở nhóm Speech"); await sleep(450);
+  }
+  // Nhóm chỉ trải ra khi đã biết gói Speech (công cụ nào bật): hàng có trong trang sớm hơn mà nhóm còn gập, bấm vào
+  // tọa độ của hàng lúc đó trúng khoảng trống. Chờ tới khi điểm giữa hàng là chính hàng, rồi chờ nhóm trượt xong.
+  await until(`(() => { const el = ${nav}; if (!el) return false; const b = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+    return !!hit && el.contains(hit); })()`, 20000, "nav sp-" + t);
+  await sleep(350);
   await click(nav, "sp-" + t);
   await until(`${nav}.classList.contains("active") && !!document.querySelector(".sp-body") && !document.querySelector(".sp-tab-wait")`, 30000, "speech " + t);
   await sleep(900);

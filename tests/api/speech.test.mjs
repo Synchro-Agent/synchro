@@ -1,7 +1,7 @@
 // Speech dùng thật (ElevenLabs giả lập trong npm run dev:mock): quét gói, ẩn / hiện tính năng theo gói, nhớ tính năng bị gói từ chối,
 // đọc văn bản / hội thoại / chép lời / tiếng động / nhạc / lọc tạp âm / đổi giọng / căn phụ đề, giọng (thư viện, thiết kế, nhân bản),
 // lồng tiếng chạy nền, Studio chỉ khi được duyệt, hết credit, khóa tạm cho chép lời trực tiếp và Voice Agent, đọc to trong chat, quyền.
-const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = "http://127.0.0.1:4010";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 500)); };
 const client = (cookie = "") => {
@@ -163,7 +163,8 @@ await el({ used: 0 });
 
 console.log("10. Trò chuyện, chép lời trực tiếp, đọc to trong chat");
 r = await admin("POST", "/api/speech/live/token", {});
-ok(r.s === 200 && r.j.token && r.j.url === "ws://127.0.0.1:4010/elevenlabs/v1/speech-to-text/realtime", "khóa dùng một lần cho Scribe Realtime", JSON.stringify(r.j));
+const scribe = `${M.replace(/^http/, "ws")}/elevenlabs/v1/speech-to-text/realtime`;
+ok(r.s === 200 && r.j.token && r.j.url === scribe, "khóa dùng một lần cho Scribe Realtime", JSON.stringify(r.j));
 await fetch(`${M}/_debug/rt`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tools: true }) });
 r = await admin("POST", "/api/speech/agent/session", { model: "eleven_realtime_v1_mini", voice: ngan.id, prompt: "Bạn là trợ lý đặt lịch.", lang: "vi", eagerness: "high" });
 let dbg = await fetch(`${M}/_debug/rt`).then((x) => x.json());

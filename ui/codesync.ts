@@ -2,7 +2,7 @@
 // Synchro Code ở trình duyệt: cài đặt (lưu ở máy chủ), đồng bộ phiên giữa các thiết bị, trả lời câu hỏi duyệt của lượt đang chạy.
 import { useSyncExternalStore } from "react";
 import type { CodePrefs } from "../shared/types/code";
-import { mergeData } from "../shared/codemerge";
+import { mergeData, mergeOpen, newestPerm } from "../shared/codemerge";
 import { TIMED_OUT, withDeadline } from "./chatsynccore";
 import { userScope } from "./userscope";
 
@@ -27,7 +27,7 @@ export function loadCodePrefs(force = false) {
   return loading;
 }
 /** Cài đặt Synchro Code của tài khoản (null khi chưa tải xong). load = false: chỉ đọc bản đã tải, không tự hỏi máy chủ — trang chủ hoãn
- *  /api/code/prefs tới khi mở Code (blueprint A3.5); màn Code, Cài đặt → Synchro Code tự tải khi mở. */
+ *  /api/code/prefs tới khi mở Code (blueprint A3.5); màn Code, Cài đặt của không gian Code tự tải khi mở. */
 export function useCodePrefs(load = true): CodePrefs | null {
   return useSyncExternalStore((f) => { subs.add(f); if (load && !prefs && userScope() !== "anon") loadCodePrefs(); return () => subs.delete(f); }, () => prefs, () => null);
 }
@@ -67,6 +67,8 @@ type Pending = { title: string; data: Record<string, unknown>; pinned?: boolean;
 const pending = new Map<number, Pending>();
 const bases = new Map<number, number>();
 export const sessionBase = (id: number) => bases.get(id) ?? 0;
+/** Còn bản lưu của phiên này chưa gửi lên máy chủ: bản máy chủ lúc này cũ hơn trang, để lần gửi đó tự gộp. */
+export const pushWaiting = (id: number) => pending.has(id);
 export const setSessionBase = (id: number, t: number) => { bases.set(id, Math.max(bases.get(id) ?? 0, t)); };
 export function pushSession(id: number, title: string, data: Record<string, unknown>, onMerged?: Pending["onMerged"], pinned?: boolean) {
   const p = pending.get(id);
@@ -87,7 +89,12 @@ export async function flushSession(id: number): Promise<boolean> {
   const j = (await r.json().catch(() => null)) as { updated: number; merged: boolean; data?: Record<string, unknown> } | null;
   if (!j) return false;
   bases.set(id, j.updated);
-  if (j.merged && j.data) p.onMerged?.(j.data, j.updated);
+  if (j.merged && j.data) {
+    // Trong lúc gửi, người dùng lại đổi tiếp: bản đang chờ chưa có lượt của nơi khác mà máy chủ vừa gộp vào.
+    const next = pending.get(id);
+    if (next) next.data = mergeData(next.data, j.data, false)!;
+    p.onMerged?.(j.data, j.updated);
+  }
   return true;
 }
 /** Gửi ngay mọi phiên đang chờ (đóng tab, đổi phiên). */
@@ -115,10 +122,19 @@ export async function flushAllNow(localIds: number[] = [], ms = 10_000): Promise
 }
 if (typeof window !== "undefined") window.addEventListener("pagehide", flushAll);
 
-/** Gộp bản trên máy chủ vào bản trên thiết bị này. */
-export const mergeSession = (local: Record<string, unknown> | null, remote: Record<string, unknown> | null) => mergeData(local, remote, true);
+/** Gộp bản trên máy chủ vào bản đang mở trên trang này; mine: các mục người dùng đã chọn ở đây. */
+export const mergeSession = mergeOpen;
+export { newestPerm };
 
 // ------------------------------------------------------------------ duyệt
+/** Siết quyền của lượt đang chạy theo lựa chọn vừa đổi. false: máy chủ không thấy lượt nào, hay không gọi được. */
+export async function tightenRun(sid: number, perm: { mode: string; allow: string[] }): Promise<boolean> {
+  try {
+    const r = await fetch("/api/agent", { method: "PATCH", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ sid: String(sid), perm }) });
+    return r.ok && ((await r.json()) as { applied?: boolean }).applied === true;
+  } catch (e) { console.warn("[code] chưa đổi được quyền của lượt đang chạy", e); return false; }
+}
 export const ASK_GONE = "Câu hỏi này không còn chờ trả lời.";
 export async function answerAsk(id: string, ok: boolean, o: { always?: boolean; chat?: boolean; note?: string; input?: Record<string, unknown> } = {}): Promise<string | null> {
   const r = await fetch("/api/approve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, ok, always: !!o.always, chat: !!o.chat, note: o.note ?? "", ...(o.input ? { input: o.input } : {}) }) }).catch(() => null);

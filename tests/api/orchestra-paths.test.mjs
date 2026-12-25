@@ -221,7 +221,7 @@ ok(work.every((c) => c.prompt.includes("<ma_nguon>") && c.prompt.includes("dòng
   "thành viên nhận mã nguồn chỉ đọc");
 ok(work.every((c) => c.system.includes("không đổi tên tệp")) && log[0].system.includes("không đổi tên tệp"),
   "luật dự án tới cả trưởng nhóm lúc chia việc lẫn từng thành viên");
-ok(log[0].prompt.includes("Synchro Code") && /không sửa được tệp/.test(log[0].prompt),
+ok(log[0].prompt.includes("Levitate") && /không sửa được tệp/.test(log[0].prompt),
   "trưởng nhóm được dặn chia sao cho thành viên chỉ nộp bản vá");
 ok(J(seen) === J([["t1", "t2", "t3"]]), "kiểm đúng các nhánh có bản vá, theo thứ tự kế hoạch", seen);
 const last = states.at(-1);

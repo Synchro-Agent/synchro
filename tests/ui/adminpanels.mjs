@@ -84,9 +84,14 @@ for (const { who, theme, size } of runs) {
   const section = async (tab, heading, name) => {
     await P("Page.navigate", { url: B + "/" });
     await until(`!!document.querySelector("textarea")`, 30000, "app"); await sleep(800);
-    if (await ev(`!!document.querySelector(".sidebar.closed, .shell-side.closed")`)) { await click(`document.querySelector("[aria-label='Mở thanh bên']")`, "sidebar").catch(() => {}); await sleep(600); }
-    await click(`document.querySelector(".rail .user")`, "user"); await sleep(500);
-    await click(`[...document.querySelectorAll(".menu-item")].find((e) => e.textContent.trim().startsWith("Cài đặt"))`, "settings"); await sleep(900);
+    if (await ev(`!!document.querySelector(".sidebar.closed")`)) {
+      await click(`document.querySelector("[aria-label='Mở thanh bên']")`, "sidebar").catch(() => {}); await sleep(600);
+      }
+    await click(`document.querySelector(".sidebar .user")`, "user"); await sleep(500);
+    await click(`[...document.querySelectorAll(".menu-item")].find((e) => e.textContent.trim().startsWith("Cài đặt"))`,
+      "settings");
+    // Hộp Cài đặt tải phần riêng của nó lúc mở lần đầu: chờ các mục hiện ra, không đoán bằng một khoảng nghỉ cố định.
+    await until(`document.querySelectorAll(".modal.settings .s-item").length > 0`, 20000, "Cài đặt"); await sleep(300);
     await click(`[...document.querySelectorAll(".modal.settings .s-item")].find((e) => ${JSON.stringify([tab].flat())}.some((t) => e.getAttribute("title") === t || e.textContent.trim() === t))`, String(tab));
     await until(`[...document.querySelectorAll(".modal.settings h3.sec, .modal.settings .adm-card-h b")].some((e) => e.textContent.trim() === ${JSON.stringify(heading)})`, 20000, heading);
     // Hộp dưới tiêu đề hỏi máy chủ riêng (Cập nhật CLI, Model mới…) và ghi "Đang tải…" tới khi có dữ liệu: chờ hộp tải xong rồi mới đo / đọc.

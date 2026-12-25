@@ -2,11 +2,9 @@
 // mỗi lần gọi, đọc số token nhà cung cấp trả về (input, output, cache) rồi nhân với giá của model đó.
 // Giới hạn giống Claude: "phiên" 5 giờ tính từ tin nhắn đầu tiên, và "hằng tuần" đặt lại vào cùng giờ mỗi tuần.
 // Quản trị viên đặt hạn mức (USD) cho mọi người, từng người, và sửa bảng giá nếu nhà cung cấp đổi giá.
-// Ngoài ra ghi lại hạn mức gọi API mà nhà cung cấp báo trong header (Anthropic, OpenAI) để biết API còn bao nhiêu.
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { adminRole, db, getSetting, isAdmin, setSetting, type UserRow } from "./authstore";
-import { vendorOf } from "./router";
+import { adminRole, db, getSetting, getUser, isAdmin, setSetting, type UserRow } from "./authstore";
 import { familyKey, parseId, versionCmp } from "../shared/modelrules";
 import { providerPriceOf } from "./modelreg";
 import { nextUtcDay, usageLimitMsg, type UsageAlt } from "./limitmsg";
@@ -74,8 +72,18 @@ const DEFAULT_PRICES: [RegExp, Omit<Price, "src">, Price["src"], string?][] = [
 // ---------------------------------------------------------------- cấu hình của quản trị viên
 // session / weekly / daily: hạn mức USD mặc định cho mọi người (null = không giới hạn; daily: theo ngày UTC). admins: có áp hạn mức cho quản trị viên không.
 // sharedKey / sharedTop: tài khoản thường có được dùng khóa API chung không, và tới hạng model nào (auth/sharedkey.ts; mặc định tới hạng cân bằng, không Opus).
-export type UsageConfig = { session: number | null; weekly: number | null; daily: number | null; admins: boolean; sharedKey: boolean; sharedTop: Tier; prices: Record<string, { in: number; out: number; cache: number }> };
-const DEFAULT_CONFIG: UsageConfig = { session: 2, weekly: 20, daily: null, admins: false, sharedKey: DEFAULT_SHARED.shared, sharedTop: DEFAULT_SHARED.top, prices: {} };
+// daily để trống sẵn: mỗi người chỉ có hạn mức phiên và tuần, quản trị viên đặt thì mới thêm dòng "Hôm nay".
+// total: trần USD mỗi ngày (UTC) của khóa API chung, cộng mọi tài khoản mà hạn mức áp vào. Đăng ký đang mở nên hạn mức
+// từng người không chặn được nhiều tài khoản cùng tiêu.
+type PriceMap = Record<string, { in: number; out: number; cache: number }>;
+export type UsageConfig = {
+  session: number | null; weekly: number | null; daily: number | null; total: number | null;
+  admins: boolean; sharedKey: boolean; sharedTop: Tier; prices: PriceMap;
+};
+const DEFAULT_CONFIG: UsageConfig = {
+  session: 2, weekly: 20, daily: null, total: 25, admins: false,
+  sharedKey: DEFAULT_SHARED.shared, sharedTop: DEFAULT_SHARED.top, prices: {},
+};
 type Override = { session?: number | null; weekly?: number | null; daily?: number | null; shared?: boolean; top?: Tier };
 const isTier = (v: unknown): v is Tier => typeof v === "string" && (TIERS as string[]).includes(v);
 
@@ -103,6 +111,7 @@ export function setConfig(patch: Partial<UsageConfig>): UsageConfig {
   if ("session" in patch) c.session = patch.session === null ? null : num(patch.session) ?? c.session;
   if ("weekly" in patch) c.weekly = patch.weekly === null ? null : num(patch.weekly) ?? c.weekly;
   if ("daily" in patch) c.daily = patch.daily === null ? null : num(patch.daily) ?? c.daily;
+  if ("total" in patch) c.total = patch.total === null ? null : num(patch.total) ?? c.total;
   if (typeof patch.admins === "boolean") c.admins = patch.admins;
   if (typeof patch.sharedKey === "boolean") c.sharedKey = patch.sharedKey;
   if (isTier(patch.sharedTop)) c.sharedTop = patch.sharedTop;
@@ -141,9 +150,14 @@ export function priceOf(model: string, cfg = getConfig()): Price {
 // Mọi lời gọi model trong một yêu cầu (chat, artifact, Synchro Code…) được tính cho tài khoản đang gọi.
 // tap: nơi gọi muốn biết token và tiền của chính các lời gọi trong phạm vi này (Orchestra hiện số token của từng
 // thành viên, giữ trần chi phí của một việc theo số thật thay vì ước lượng).
-type UsageCtx = { uid: string; feature: string; tap?: (tokens: number, usd: number) => void };
+// sid / sub: lời gọi thuộc một phiên Levitate (và agent con của phiên, vd. một thành viên Orchestra): ghi thêm vào
+// code_usage cho Home Studio của Prism (server/prismls.ts). turn: mốc bắt đầu lượt, để mỗi lần nhóm chạy là một agent
+// con riêng như mỗi lần gọi agent con của chủ nhà gốc là một cuộc hội thoại riêng.
+type UsageCtx = { uid: string; feature: string; tap?: (tokens: number, usd: number) => void; sid?: number; sub?: string;
+  turn?: number };
 export const usageScope = new AsyncLocalStorage<UsageCtx>();
-export const withUsage = <T,>(uid: string, feature: string, fn: () => T) => usageScope.run({ uid, feature }, fn);
+export const withUsage = <T,>(uid: string, feature: string, fn: () => T, link?: { sid: number }) =>
+  usageScope.run({ uid, feature, ...(link ? { sid: link.sid, turn: Date.now() } : {}) }, fn);
 
 type Tok = { input: number; output: number; cacheRead: number; cacheWrite: number };
 // Số token theo định dạng của từng API: Anthropic Messages, OpenAI Responses, Chat Completions (OpenAI / Gemini).
@@ -184,10 +198,22 @@ function windows(uid: string, now: number) {
   return { sessionStart, anchor, weekStart, override: ov, exists: !!r };
 }
 
-export function recordUsage(model: string, usage: unknown) {
+/**
+ * Thời gian của một lời gọi model: start là lúc gửi yêu cầu, first là lúc chữ đầu tiên về khi lời gọi chạy dạng luồng
+ * (không có với lời gọi trả một lần). Mốc kết thúc là lúc ghi bản ghi (đã có đủ câu trả lời và số token).
+ */
+export type CallTime = { start: number; first?: number };
+
+export function recordUsage(model: string, usage: unknown, time?: CallTime) {
   const s = usageScope.getStore();
   const t = readTokens(usage as Record<string, unknown>);
-  if (!s || !t || (!t.input && !t.output && !t.cacheRead && !t.cacheWrite)) return;
+  if (!t || (!t.input && !t.output && !t.cacheRead && !t.cacheWrite)) return;
+  if (!s) {
+    // Lời gọi ngoài withUsage tốn tiền thật mà không hạn mức nào thấy: phải lộ ra ở nhật ký để sửa nơi gọi.
+    console.error(`[usage] lời gọi ${model} không gắn với tài khoản nào nên không được tính`,
+      { input: t.input, output: t.output, stack: new Error().stack?.split("\n").slice(2, 6).join("\n") });
+    return;
+  }
   const now = Date.now();
   const d = init();
   const w = windows(s.uid, now);
@@ -198,37 +224,61 @@ export function recordUsage(model: string, usage: unknown) {
   const cost = costOf(t, priceOf(model));
   d.prepare("INSERT INTO usage_events (user_id, at, model, feature, input, output, cache_read, cache_write, cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
     .run(s.uid, now, model, s.feature, t.input, t.output, t.cacheRead, t.cacheWrite, cost);
+  recordCodeTokens(s, now, model, t, thinkTokens(usage as Record<string, unknown>), false, time);
   s.tap?.(t.input + t.output + t.cacheRead + t.cacheWrite, cost);
+}
+
+/** Token suy nghĩ khi API báo riêng (đã nằm trong phần đầu ra readTokens tính). */
+function thinkTokens(u: Record<string, unknown> | null | undefined): number {
+  if (!u || typeof u !== "object") return 0;
+  const n = (v: unknown) => (typeof v === "number" && isFinite(v) && v > 0 ? v : 0);
+  const det = (k: string) => (u[k] && typeof u[k] === "object" ? u[k] as Record<string, unknown> : null);
+  const r = n(det("output_tokens_details")?.reasoning_tokens) || n(det("completion_tokens_details")?.reasoning_tokens);
+  if (r) return r;
+  // Grok: phần suy nghĩ chỉ có trong total_tokens (xem readTokens).
+  return "prompt_tokens" in u ? Math.max(0, n(u.total_tokens) - n(u.prompt_tokens) - n(u.completion_tokens)) : 0;
+}
+
+/**
+ * Ghi lời gọi vào code_usage khi nó thuộc một phiên Levitate (bảng: db/migrations/009_code_usage.sql, thời gian:
+ * 010_code_usage_timing.columns.json). Không đo được thời gian thì để NULL, không đoán.
+ */
+function recordCodeTokens(s: UsageCtx, at: number, model: string, t: Tok, think: number, plan: boolean,
+  time?: CallTime) {
+  if (!s.sid) return;
+  const ms = time && time.start <= at ? at - time.start : null;
+  const first = time?.first;
+  const ttft = time && first !== undefined && first >= time.start && first <= at ? first - time.start : null;
+  try {
+    db().prepare(`INSERT INTO code_usage (user_id, sid, sub, at, model, input, output, cache_read, cache_write, think,
+      plan, ms, ttft) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(s.uid, s.sid, s.sub ?? "", at, model, t.input, t.output, t.cacheRead, t.cacheWrite, think, plan ? 1 : 0,
+        ms, ttft);
+  } catch (e) {
+    // Bản ghi theo phiên chỉ phục vụ thống kê: lỗi ghi không được làm hỏng lượt đang chạy.
+    console.error("[usage] không ghi được token của phiên", e);
+  }
+}
+
+/**
+ * Token của một lượt chạy bằng gói đăng nhập (CLI của hãng báo usage cuối lượt). Gói không tính tiền API nên không vào
+ * usage_events / hạn mức chi phí; chỉ ghi theo phiên khi lượt thuộc một phiên Levitate.
+ */
+type PlanUsage = { input: number; output: number; cacheRead?: number; cacheWrite?: number };
+export function recordPlanTokens(model: string, u: PlanUsage) {
+  const s = usageScope.getStore();
+  if (!s?.sid || !(u.input || u.output || u.cacheRead || u.cacheWrite)) return;
+  const t = { input: u.input || 0, output: u.output || 0, cacheRead: u.cacheRead || 0, cacheWrite: u.cacheWrite || 0 };
+  recordCodeTokens(s, Date.now(), model, t, 0, true);
 }
 
 /** Tổng chi phí (USD) một tính năng đã dùng của một người từ mốc since (hạn mức riêng cho việc nền như embedding). */
 export const featureCost = (uid: string, feature: string, since: number) =>
   (init().prepare("SELECT COALESCE(SUM(cost), 0) AS c FROM usage_events WHERE user_id = ? AND feature = ? AND at >= ?").get(uid, feature, since) as { c: number }).c;
 
-// ---------------------------------------------------------------- hạn mức gọi API của nhà cung cấp (từ header)
-export type RateInfo = { provider: string; limit: number; remaining: number; resetAt: number; at: number };
-const g = globalThis as { __synchroRate?: Map<string, RateInfo> };
-const rates = (g.__synchroRate ??= new Map());
-// "6m0s", "1.5s", "120ms" (OpenAI) hoặc thời điểm RFC 3339 (Anthropic) → mốc thời gian.
-function resetTime(v: string | null, now: number) {
-  if (!v) return now + 60_000;
-  const t = Date.parse(v);
-  if (!isNaN(t) && /\d{4}-\d\d-\d\d/.test(v)) return t;
-  let ms = 0;
-  for (const [, n, u] of v.matchAll(/([\d.]+)(ms|h|m|s)/g)) ms += Number(n) * (u === "ms" ? 1 : u === "s" ? 1000 : u === "m" ? 60_000 : 3_600_000);
-  return now + (ms || 60_000);
-}
-export function recordRate(provider: string, h: Headers) {
-  const now = Date.now();
-  const pick = (...k: string[]) => k.map((x) => h.get(x)).find((x) => x !== null) ?? null;
-  const limit = Number(pick("anthropic-ratelimit-tokens-limit", "anthropic-ratelimit-input-tokens-limit", "x-ratelimit-limit-tokens"));
-  const remaining = Number(pick("anthropic-ratelimit-tokens-remaining", "anthropic-ratelimit-input-tokens-remaining", "x-ratelimit-remaining-tokens"));
-  if (!limit || !isFinite(limit) || !isFinite(remaining)) return;
-  rates.set(provider, { provider, limit, remaining, resetAt: resetTime(pick("anthropic-ratelimit-tokens-reset", "anthropic-ratelimit-input-tokens-reset", "x-ratelimit-reset-tokens"), now), at: now });
-}
-// Gọi sau mỗi phản hồi thành công của nhà cung cấp.
-export function noteResponse(provider: string, model: string, body: { usage?: unknown } | null, headers: Headers) {
-  try { recordRate(provider, headers); recordUsage(`${provider}/${model}`, body?.usage); } catch (e) { console.error("[usage]", e); }
+// Gọi sau mỗi phản hồi thành công của nhà cung cấp. time: lúc gửi (và lúc có chữ đầu tiên) của lời gọi, khi nơi gọi đo.
+export function noteResponse(provider: string, model: string, body: { usage?: unknown } | null, time?: CallTime) {
+  try { recordUsage(`${provider}/${model}`, body?.usage, time); } catch (e) { console.error("[usage]", e); }
 }
 
 // ---------------------------------------------------------------- số dư API đã nạp (quản trị viên nhập)
@@ -263,7 +313,7 @@ export function setCredit(provider: string, o: { amount?: number | null; add?: n
 /** turn: phần chi phí của chính lượt người dùng (chat, code, artifact…) trong cửa sổ này, không gồm việc nền (BACKGROUND_FEATURES): vòng trong
  *  "khóa API chung" chỉ hiện khi có lượt người dùng thật sự chạy bằng khóa API, không phải khi chỉ có rút bộ nhớ / embedding chạy nền. */
 export type Limit = { key: "session" | "weekly" | "daily"; used: number; turn: number; limit: number | null; pct: number; resetAt: number | null; active: boolean };
-export type UsageState = { limits: Limit[]; rate: (RateInfo & { pct: number }) | null; admin: boolean; plan: string; credit: Credit | null };
+export type UsageState = { limits: Limit[]; admin: boolean; credit: Credit | null };
 
 function limitsFor(u: UserRow, cfg: UsageConfig, ov: Override) {
   const exempt = isAdmin(u) && !cfg.admins;
@@ -290,13 +340,44 @@ export function usageState(u: UserRow, provider?: string): UsageState {
   const r4 = (v: number) => Math.round(v * 10000) / 10000;
   const mk = (key: Limit["key"], used: number, since: number | null, limit: number | null, resetAt: number | null, active: boolean): Limit =>
     ({ key, used: r4(used), turn: since !== null && used > 0 ? r4(turnSince(u.id, since)) : 0, limit, pct: limit ? Math.min(100, (used / limit) * 100) : 0, resetAt, active });
-  const r = provider ? rates.get(provider) : undefined;
-  const rate = r && now - r.at < 10 * 60_000 && r.resetAt > now ? { ...r, pct: Math.min(100, Math.max(0, (1 - r.remaining / r.limit) * 100)) } : null;
   return {
     limits: [mk("session", sUsed, w.sessionStart || null, lim.session, w.sessionStart ? w.sessionStart + SESSION_MS : null, !!w.sessionStart), mk("weekly", wUsed, w.weekStart, lim.weekly, w.weekStart !== null ? w.weekStart + WEEK_MS : null, w.weekStart !== null),
       ...(lim.daily !== null ? [mk("daily", dUsed, utcDay(now), lim.daily, nextUtcDay(now), true)] : [])],
-    rate, admin: isAdmin(u), plan: "API", credit: provider ? creditOf(provider) : null,
+    admin: isAdmin(u), credit: provider ? creditOf(provider) : null,
   };
+}
+
+// ---- trần chung mỗi ngày của khóa API ----
+// Phần đã tiêu hôm nay của các tài khoản vừa bị xóa: xóa tài khoản dọn sạch usage_events của họ, không giữ lại con số này
+// thì xóa rồi đăng ký lại là trần chung về 0.
+const GONE_KEY = "usage_day_gone";
+function goneSpend(day: number): number {
+  try {
+    const v = JSON.parse(getSetting(GONE_KEY, "{}")) as { day?: number; usd?: number };
+    return v.day === day && typeof v.usd === "number" ? v.usd : 0;
+  } catch (e) { console.error("[usage] không đọc được phần đã tiêu của tài khoản đã xóa", e); return 0; }
+}
+/** Gọi trước khi xóa dữ liệu một tài khoản (purge.ts). Chỉ giữ một con số cho cả ngày, không giữ của ai. */
+export function keepDaySpend(uid: string) {
+  const u = getUser(uid), day = utcDay(Date.now());
+  if (u && isAdmin(u) && !getConfig().admins) return;
+  const usd = sumSince(uid, day);
+  if (usd > 0) setSetting(GONE_KEY, JSON.stringify({ day, usd: goneSpend(day) + usd }));
+}
+/** Tiền khóa API chung đã tiêu hôm nay (UTC), không gồm quản trị viên khi hạn mức không áp cho họ. */
+function totalSpent(cfg: UsageConfig, now: number): number {
+  const day = utcDay(now);
+  const rows = init().prepare("SELECT user_id AS id, SUM(cost) AS c FROM usage_events WHERE at >= ? GROUP BY user_id")
+    .all(day) as { id: string; c: number }[];
+  const free = (id: string) => { const u = cfg.admins ? undefined : getUser(id); return !!u && isAdmin(u); };
+  return rows.reduce((sum, r) => (free(r.id) ? sum : sum + r.c), goneSpend(day));
+}
+export type TotalState = { used: number; limit: number | null; pct: number; resetAt: number };
+/** Trần chung hôm nay, cho trang Quản trị. */
+export function totalState(): TotalState {
+  const cfg = getConfig(), now = Date.now(), used = totalSpent(cfg, now);
+  const pct = cfg.total === null ? 0 : cfg.total ? Math.min(100, (used / cfg.total) * 100) : 100;
+  return { used: cents(used), limit: cfg.total, pct, resetAt: nextUtcDay(now) };
 }
 
 // Thông báo khi đã dùng hết hạn mức, hoặc null nếu còn dùng được: nói hạn mức nào, bao giờ hồi, và cách dùng tiếp (limitmsg.ts, H1.2).
@@ -305,7 +386,10 @@ export function overLimit(u: UserRow, alt: UsageAlt = "pick"): string | null {
   for (const l of usageState(u).limits) {
     if (l.limit !== null && l.used >= l.limit && l.resetAt) return usageLimitMsg(l.key, l.resetAt, Date.now(), alt);
   }
-  return null;
+  // Hạn mức riêng của một người không gỡ được trần chung: trần này giữ hóa đơn của cả máy chủ.
+  const cfg = getConfig(), now = Date.now();
+  if (cfg.total === null || (isAdmin(u) && !cfg.admins)) return null;
+  return totalSpent(cfg, now) >= cfg.total ? usageLimitMsg("total", nextUtcDay(now), now, alt) : null;
 }
 
 // ---------------------------------------------------------------- dành cho quản trị viên
@@ -329,33 +413,19 @@ export function adminUsage(users: UserRow[]) {
     return { id: u.id, email: u.email, name: u.name, admin: adminRole(u), override: w.override, limits: st.limits, month: { cost: tot.c, input: tot.i, output: tot.o }, effective: limitsFor(u, cfg, w.override), shared: adminRole(u) ? null : sharedRule(u.id) };
   });
 }
-export function removeUserUsage(uid: string) {
-  const d = init();
-  d.prepare("DELETE FROM usage_events WHERE user_id = ?").run(uid);
-  d.prepare("DELETE FROM usage_users WHERE user_id = ?").run(uid);
-}
 // Bảng giá đang áp dụng cho các model đang bật.
 export const priceTable = (models: string[]) => { const cfg = getConfig(); return models.map((m) => ({ model: m, ...priceOf(m, cfg) })); };
 
-// Chi tiết 30 ngày cho trang Cài đặt → Usage: theo model, theo tính năng, theo ngày (múi giờ của người xem do client gửi).
-export function usageDetails(uid: string, tzOffsetMin = 0) {
-  const d = init();
-  const since = Date.now() - 30 * 86_400_000;
-  const byModel = d.prepare(`SELECT model, COUNT(*) AS calls, SUM(input) AS input, SUM(output) AS output, SUM(cache_read) AS cacheRead, SUM(cache_write) AS cacheWrite, SUM(cost) AS cost
-    FROM usage_events WHERE user_id = ? AND at >= ? GROUP BY model ORDER BY cost DESC`).all(uid, since) as { model: string; calls: number; input: number; output: number; cacheRead: number; cacheWrite: number; cost: number }[];
-  const byFeature = d.prepare("SELECT feature, COUNT(*) AS calls, SUM(cost) AS cost FROM usage_events WHERE user_id = ? AND at >= ? GROUP BY feature ORDER BY cost DESC").all(uid, since) as { feature: string; calls: number; cost: number }[];
-  const off = Math.max(-840, Math.min(840, Math.round(tzOffsetMin))) * 60_000;
-  const rows = d.prepare("SELECT at, model, feature, cost, input + cache_read + cache_write AS i, output AS o FROM usage_events WHERE user_id = ? AND at >= ?").all(uid, since) as { at: number; model: string; feature: string; cost: number; i: number; o: number }[];
-  const day = (t: number) => Math.floor((t - off) / 86_400_000);
-  const today = day(Date.now());
-  // calls: lượt gọi model theo hãng (không tính lời gọi nội bộ như đặt tên đoạn chat, rút bộ nhớ, thử khóa).
-  const days = Array.from({ length: 30 }, (_, k) => ({ day: (today - 29 + k) * 86_400_000 + off, cost: 0, input: 0, output: 0, calls: {} as Record<string, number> }));
-  for (const r of rows) {
-    const k = day(r.at) - (today - 29);
-    if (k < 0 || k >= 30) continue;
-    days[k].cost += r.cost; days[k].input += r.i; days[k].output += r.o;
-    if (r.feature !== "internal" && r.feature !== "test") { const v = vendorOf(r.model); days[k].calls[v] = (days[k].calls[v] ?? 0) + 1; }
-  }
-  const cfg = getConfig();
-  return { byModel: byModel.map((m) => ({ ...m, price: priceOf(m.model, cfg) })), byFeature, days, dayOf: (t: number) => day(t) - (today - 29) };
+/** 0 giờ ngày đầu tháng này theo đồng hồ của người xem. tzOffsetMin: Date.getTimezoneOffset() của trình duyệt. */
+export function monthStart(now: number, tzOffsetMin = 0): number {
+  const off = Math.max(-840, Math.min(840, Math.round(tzOffsetMin) || 0)) * 60_000;
+  const d = new Date(now - off);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) + off;
+}
+/** Chi phí tháng này của một người (USD) theo từng khóa API: trang Mức dùng và bảng nhỏ của vòng tròn. */
+export function monthCosts(uid: string, tzOffsetMin = 0): Record<string, number> {
+  const rows = init().prepare(`SELECT substr(model, 1, instr(model, '/') - 1) AS provider, SUM(cost) AS cost
+    FROM usage_events WHERE user_id = ? AND at >= ? GROUP BY provider`)
+    .all(uid, monthStart(Date.now(), tzOffsetMin)) as { provider: string; cost: number }[];
+  return Object.fromEntries(rows.map((r) => [r.provider, r.cost]));
 }

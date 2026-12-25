@@ -1,4 +1,4 @@
-import { limit } from "../../../../../../server/authstore";
+import { bodyOf, limit } from "../../../../../../server/authstore";
 import { cancelLogin, type Method, startLogin } from "../../../../../../server/ai/cli_auth";
 import { engineRoute, noStore } from "../../../../../../server/routes/engines";
 
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 // Claude nhận { method: "token" (setup-token, mặc định) | "oauth" (auth login) }.
 export const POST = engineRoute(async (req, user, cli) => {
   limit(`engine-login:${user.id}`, 10, 10 * 60_000);
-  const b = (await req.json().catch(() => ({}))) as { method?: string };
+  const b = (await bodyOf(req)) as { method?: string };
   const method: Method = cli === "claude" && b.method === "oauth" ? "oauth" : null;
   return Response.json(await startLogin(cli, user.id, method), noStore);
 });

@@ -16,10 +16,10 @@ const SHOTS = process.env.SHOTS || "";
 
 // Trang Synchro giả: ghi lại API desktop thấy được và nội dung nhập nhanh gửi vào.
 const PAGE = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Synchro</title>
-<style>body{margin:0;font:14px system-ui;background:#EEECE5;color:#111210}main{padding:24px}
+<style>body{margin:0;font:14px system-ui;background:#EDEDED;color:#111111}main{padding:24px}
 .composer{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);width:min(720px,90%);height:96px;
 border-radius:24px;
-background:#F6F5F0;border:1px solid #DCD9CF}</style></head>
+background:#F7F7F7;border:1px solid #E3E3E3}</style></head>
 <body><main><h1>Synchro giả</h1><p id="api"></p></main><div class="composer"></div>
 <script>
 window.__composed = [];
@@ -360,7 +360,8 @@ test("trang biết khung nào có, khung nào mở, toàn màn hình; chỉ xin 
   assert.equal((await shell()).panel, "terminal", "trang không đóng khung người dùng tự mở");
   await menuClick("Terminal");
   await waitFor(async () => (await shell()).panel === null, "menu Xem đóng Terminal");
-  // id lạ hay khung chưa đăng ký (Simulator chưa có ở bản này): tiến trình chính bỏ qua.
+  // id lạ hay khung đang ẩn (Xcode khi đoạn chat không có thư mục dự án): tiến trình chính bỏ qua.
+  assert.ok(!s0.panels.includes("simulator") && s0.panels.includes("preview"), s0.panels.join(","));
   await web.evaluate(() => {
     window.synchroDesktop.togglePanel("không-có");
     window.synchroDesktop.openPanel("simulator");

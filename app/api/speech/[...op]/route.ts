@@ -1,5 +1,8 @@
 import fs from "node:fs";
-import { audit, can, current, findByEmail, getUser, isAdmin, isOwner, limit, sameOrigin, VERIFY_FIRST, verifyLocked, type UserRow } from "../../../../server/authstore";
+import {
+  audit, AuthError, bodyOf, can, current, deniedMsg, findByEmail, getUser, isAdmin, isOwner, limit, sameOrigin,
+  type UserRow,
+} from "../../../../server/authstore";
 import {
   SpeechErr, addSpend, audioOf, checkBudget, deleteItem, effectsCatalog, el, elJson, getItem, itemFile, jsonBody, langName, library, listItems, mintRealtime, myVoices, need, plan, saveItem,
   audioSecOf, scribeToken, servedBy, sideRead, sideWrite, speechBudget, spender, spent, spentMeasured, spentToday, speechSharedOut, usageNow, updateItem, voiceOut, backfillVoiceOwners, defaultVoice, forgetVoiceOwner, isPrivateVoice, MAX_OWN_VOICES, ownedVoices, setVoiceOwner, voiceGen, voiceOpenTo, voiceOwner, VOICE_ORPHAN, VOICE_PURGE, VOICE_SHARED, type Feat, type Plan,
@@ -12,6 +15,7 @@ const mp3Sec = (bytes: number) => (bytes * 8) / 128_000;
 // Độ tăng credit của gói quanh lần gọi được nhận tới cap × ước lượng (spentMeasured): Nhạc đã đo trên bản thật (12,5 credit/giây) nên chỉ chừa 50%;
 // Tách stem mới có giá tạm nên chừa rộng hơn; Nhạc cho video chưa có giá nào đo được nên không chặn.
 const MEASURE_CAP = { music: 1.5, stems: 4, video: Infinity };
+import { longJob } from "../../../../server/drain";
 import { quickCall } from "../../../../server/ai/anymodel";
 import { timed } from "../../../../server/servertiming";
 
@@ -774,11 +778,11 @@ async function POSTrun(req: Request, u: UserRow, op: string[]) {
     try { limit("speech-names:" + u.id, 300, 10 * 60_000); } catch {
       throw new SpeechErr("Bạn sửa quá nhiều lần trong thời gian ngắn. Thử lại sau ít phút.", 429);
     }
-    return saveNames(u, (await req.json().catch(() => ({}))) as Record<string, unknown>);
+    return saveNames(u, (await bodyOf(req)) as Record<string, unknown>);
   }
   const isForm = (req.headers.get("content-type") ?? "").includes("multipart/form-data");
   const form = isForm ? await req.formData().catch(() => { throw new SpeechErr("Không đọc được tệp tải lên (tệp quá lớn hoặc bị ngắt giữa chừng)."); }) : null;
-  const b = isForm ? {} : ((await req.json().catch(() => ({}))) as Record<string, unknown>);
+  const b = isForm ? {} : ((await bodyOf(req)) as Record<string, unknown>);
   await gateVoices(u, voiceIds(b, form));
   if (/^(ivc|voices\/save|pvc\/create)$/.test(key) && !isAdmin(u) && ownedVoices(u.id) >= MAX_OWN_VOICES) throw new SpeechErr(`Mỗi tài khoản giữ tối đa ${MAX_OWN_VOICES} giọng riêng. Hãy xóa bớt một giọng rồi tạo lại.`, 403);
   if (key !== "speak" && key !== "live/token") { try { limit("speech:" + u.id, 120, 10 * 60_000); } catch { throw new SpeechErr("Bạn tạo quá nhiều trong thời gian ngắn. Thử lại sau ít phút.", 429); } }
@@ -831,7 +835,10 @@ async function run(req: Request, ctx: Ctx, method: "GET" | "POST" | "DELETE") {
   const c = current(req);
   if (!c) return Response.json({ error: "Bạn cần đăng nhập." }, { status: 401 });
   if (method !== "GET") { try { sameOrigin(req); } catch { return Response.json({ error: "Yêu cầu không hợp lệ." }, { status: 403 }); } }
-  if (!can(c.user, "speech")) return Response.json({ error: verifyLocked(c.user) ? VERIFY_FIRST : "Quản trị viên chưa cho phép tài khoản của bạn dùng Speech." }, { status: 403 });
+  if (!can(c.user, "speech")) {
+    const error = deniedMsg(c.user, ["speech"], "Quản trị viên chưa cho phép tài khoản của bạn dùng Speech.");
+    return Response.json({ error }, { status: 403 });
+  }
   const { op } = await ctx.params;
   // Chạy mọi phương thức trong spender (giữ id người gọi) để ok()/credits luôn hiện hạn mức riêng của đúng người xem, kể cả GET và DELETE.
   try {
@@ -853,10 +860,11 @@ async function run(req: Request, ctx: Ctx, method: "GET" | "POST" | "DELETE") {
     });
   } catch (e) {
     if (e instanceof SpeechErr) return Response.json({ error: e.message, code: e.code }, { status: e.status });
+    if (e instanceof AuthError) return Response.json({ error: e.message }, { status: e.status });
     console.error("[speech]", op.join("/"), e);
     return Response.json({ error: "Lỗi máy chủ khi xử lý âm thanh. Thử lại sau." }, { status: 500 });
   }
 }
 export const GET = timed((req: Request, ctx: Ctx) => run(req, ctx, "GET"));
-export const POST = timed((req: Request, ctx: Ctx) => run(req, ctx, "POST"));
+export const POST = timed((req: Request, ctx: Ctx) => longJob(() => run(req, ctx, "POST")));
 export const DELETE = timed((req: Request, ctx: Ctx) => run(req, ctx, "DELETE"));

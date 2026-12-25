@@ -98,7 +98,7 @@ export function applyEvent(w: Work, ev: RunEv): Work {
   } else if (ev.kind === "plan") {
     try { plan = JSON.parse(ev.text) as PlanItem[]; } catch {}
   } else if (ev.kind === "ask") {
-    try { const a = JSON.parse(ev.text) as Omit<AskStep, "k" | "state">; parts.push({ k: "ask", id: a.id, kind: a.kind, title: a.title, detail: a.detail, host: a.host, conn: a.conn, about: a.about, destructive: a.destructive, ...(a.schema !== undefined ? { schema: a.schema } : {}), ...(a.cx ? { cx: a.cx } : {}), state: "wait" }); } catch {}
+    try { const a = JSON.parse(ev.text) as Omit<AskStep, "k" | "state">; parts.push({ k: "ask", id: a.id, kind: a.kind, title: a.title, detail: a.detail, host: a.host, conn: a.conn, about: a.about, destructive: a.destructive, ...(a.schema !== undefined ? { schema: a.schema } : {}), ...(a.cx ? { cx: a.cx } : {}), ...(a.once ? { once: true } : {}), state: "wait" }); } catch {}
   } else if (ev.kind === "asked") {
     try {
       const a = JSON.parse(ev.text) as { id: string; ok: boolean; always?: boolean; chat?: boolean; gone?: boolean; typed?: boolean; edited?: boolean };
@@ -146,8 +146,37 @@ function useNow(on: boolean) {
   useEffect(() => { if (!on) return; setNow(serverNow()); const t = setInterval(() => setNow(serverNow()), 1000); return () => clearInterval(t); }, [on]);
   return now;
 }
-function ToolGroup({ items, all, live, failed, stopped }: { items: ToolItem[]; all: ToolItem[]; live: boolean; failed?: boolean; stopped?: boolean }) {
+// Người dùng chọn giảm chuyển động. Có thể được gọi lúc dựng trên máy chủ (giá trị đầu của useState): ở đó chưa có
+// document, coi như không giảm.
+const reduced = () => typeof document !== "undefined" && (document.documentElement.dataset.motion === "reduced"
+  || matchMedia("(prefers-reduced-motion: reduce)").matches);
+// Dấu tích tự vẽ nét (synchro-ds.css, .sy-tick): pathLength 1 để một độ dài nét dùng cho mọi cỡ.
+export const Tick = () => (
+  <svg className="sy-tick" viewBox="0 0 16 16" aria-hidden="true">
+    <path pathLength={1} d="m4 8.4 2.6 2.6L12 5.6" />
+  </svg>
+);
+/**
+ * Phần thân gập / mở (.sy-fold ở synchro-ds.css): mở thì gắn ngay và trải ra; đóng thì giữ lại tới khi hoạt ảnh gập
+ * xong mới gỡ, nên phần thân co lại chứ không biến mất. late: gập lại sau một nhịp chờ (thẻ vừa xong việc). Giảm
+ * chuyển động: đóng là gỡ ngay, không chờ (hoạt ảnh bị tắt thì animationend không bao giờ tới, phần thân ẩn sẽ nằm
+ * lại trong trang mãi).
+ */
+function useFold(late = false) {
   const [open, setOpen] = useState(false);
+  const [shut, setShut] = useState<boolean | "late">(() => (late && !reduced() ? "late" : false));
+  return {
+    open, body: open || !!shut,
+    cls: `sy-fold${shut ? " shut" : ""}${shut === "late" ? " late" : ""}`,
+    toggle: () => { setShut(open && !reduced()); setOpen(!open); },
+    // Chỉ hoạt ảnh của chính khung gập; hoạt ảnh của hàng hay dấu tích bên trong cũng nổi bọt lên đây.
+    end: (e: React.AnimationEvent) => { if (e.target === e.currentTarget) setShut(false); },
+  };
+}
+function ToolGroup({ items, all, live, failed, stopped }: {
+  items: ToolItem[]; all: ToolItem[]; live: boolean; failed?: boolean; stopped?: boolean;
+}) {
+  const { open, body, cls, toggle, end } = useFold();
   const running = live && items.some((x) => x.ok === undefined);
   const now = useNow(running);
   // Công cụ chạy lâu nhất trong nhóm đang chạy: đồng hồ giây ở dòng tiêu đề, kèm lời nhắn khi quá 8 giây.
@@ -161,9 +190,9 @@ function ToolGroup({ items, all, live, failed, stopped }: { items: ToolItem[]; a
   const heads = [...new Map(items.filter((x) => x.c).map((x) => [x.c!.name, x.c!])).values()].slice(0, 3);
   return (
     <div className={`wl-tools ${open ? "open" : ""}`}>
-      <button className="wl-tools-h" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button className="wl-tools-h" aria-expanded={open} onClick={toggle}>
         {running ? <Spinner className="wl-spin" /> : note ? (note.tone === "soft" && !live && !stopped
-          ? <I.Retry size={13} /> : <I.Alert size={13} />) : null}
+          ? <I.Retry size={14} /> : <I.Alert size={14} />) : null}
         {heads.length > 0 && <span className="wl-clogos">{heads.map((c) => <ConnLogo key={c.name} logo={c.logo} color={c.color} icon={c.icon} site={c.site} name={c.name} size={16} />)}</span>}
         <span data-notr={items.length === 1 ? true : undefined}>{label}</span>
         {note && <em className={note.tone === "soft" ? "soft" : undefined}>{tr(note.text)}</em>}
@@ -172,16 +201,17 @@ function ToolGroup({ items, all, live, failed, stopped }: { items: ToolItem[]; a
         <I.ChevronR size={13} />
       </button>
       {cur && runMs >= SLOW_MS ? <div className="wl-slow" role="status">{tr("Công cụ đang xử lý lượng dữ liệu lớn, vui lòng đợi thêm…")}</div> : null}
-      {open && (
-        <div className="wl-tools-b">
-          {items.map((x) => (
-            <div key={x.seq} className={`wl-tool ${x.ok === false && !x.perm ? "bad" : ""}`}>
+      {body && (
+        <div className={cls} onAnimationEnd={end}><div><div className="wl-tools-b">
+          {items.map((x, k) => (
+            <div key={x.seq} className={`wl-tool ${x.ok === false && !x.perm ? "bad" : ""}`}
+              style={{ "--i": k } as React.CSSProperties}>
               <span className="wl-ic">{x.ok === undefined ? <Spinner className="wl-spin" />
-                : x.ok ? <I.Check size={12} /> : x.perm ? <I.Lock size={12} /> : <I.X size={12} />}</span>
+                : x.ok ? <Tick /> : x.perm ? <I.Lock size={12} /> : <I.X size={12} />}</span>
               <div><b data-notr>{x.c && <ConnLogo logo={x.c.logo} color={x.c.color} icon={x.c.icon} site={x.c.site} name={x.c.name} size={14} />}{toolLabel(x.label)}</b>{x.at && ((x.end && x.end - x.at >= 1000) || (live && x.ok === undefined)) ? <span className="wl-tsec" data-notr>{secs((x.end ?? now) - x.at)}</span> : null}{x.args && <small data-notr>{tr("Đã gửi")}: {x.args}</small>}{x.sum && <small data-notr>{tr(x.sum)}</small>}</div>
             </div>
           ))}
-        </div>
+        </div></div></div>
       )}
     </div>
   );
@@ -195,7 +225,7 @@ export function PlanCard({ plan, live }: { plan: PlanItem[]; live: boolean }) {
       <div className="wl-plan-h">{tr("Danh sách việc")} <span>{done}/{plan.length}</span></div>
       {plan.map((x, i) => (
         <div key={i} className={`wl-pi ${x.status}`}>
-          <span className="wl-pic">{x.status === "completed" ? <I.Check size={11} /> : x.status === "in_progress"
+          <span className="wl-pic">{x.status === "completed" ? <Tick /> : x.status === "in_progress"
             && live ? <Spinner className="wl-spin" /> : null}</span>
           <span data-notr>{x.content}</span>
         </div>
@@ -212,7 +242,7 @@ function PlansCard({ why, tried }: { why: string; tried: string[] }) {
   if (!models.loaded || models.providers.some((p) => p.plan && IMAGE_PLANS.has(p.plan.cli) && !p.plan.relogin && !tried.includes(p.plan.cli))) return null;
   return (
     <div className="wl-plans" role="status">
-      <I.Alert size={14} /><span>{tr(why === "noplan" ? "Đăng nhập gói tạo được ảnh ở Providers" : why === "auth" ? "Đăng nhập lại gói ở Providers để tạo ảnh" : "Các gói đã đăng nhập chưa tạo được ảnh lúc này. Có thể đăng nhập thêm gói khác ở Providers")}</span>
+      <I.Alert size={16} /><span>{tr(why === "noplan" ? "Đăng nhập gói tạo được ảnh ở Providers" : why === "auth" ? "Đăng nhập lại gói ở Providers để tạo ảnh" : "Các gói đã đăng nhập chưa tạo được ảnh lúc này. Có thể đăng nhập thêm gói khác ở Providers")}</span>
       <button className="btn" onClick={() => window.dispatchEvent(new Event("synchro:providers"))}>{tr("Mở Providers")}</button>
     </div>
   );
@@ -222,7 +252,10 @@ function LinkCard({ l }: { l: LinkPart }) {
   const [opened, setOpened] = useState(false);
   return (
     <div className="wl-plans wl-link" role="group" aria-label={l.name}>
-      {l.logo || l.icon || /^[a-z0-9_-]{1,60}$/.test(l.app) ? <ConnLogo logo={l.logo} icon={l.icon} name={l.name} size={20} /> : <I.SetPlug size={14} />}<span>{tr(opened ? "Đăng nhập xong thì nhắn lại yêu cầu để Synchro làm tiếp." : `Kết nối ${l.name} qua Composio để Synchro dùng được ứng dụng này.`)}</span>
+      {l.logo || l.icon || /^[a-z0-9_-]{1,60}$/.test(l.app)
+        ? <ConnLogo logo={l.logo} icon={l.icon} name={l.name} size={20} /> : <I.Connectors size={16} />}
+      <span>{tr(opened ? "Đăng nhập xong thì nhắn lại yêu cầu để Synchro làm tiếp."
+        : `Kết nối ${l.name} qua Composio để Synchro dùng được ứng dụng này.`)}</span>
       <a className="btn dark" href={l.url} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)}>{tr(opened ? "Mở lại trang kết nối" : `Kết nối ${l.name}`)}<I.External size={12} /></a>
     </div>
   );
@@ -232,7 +265,7 @@ function RateCard({ r }: { r: RatePart }) {
   const now = useNow(true), left = r.until - now;
   return (
     <div className="wl-plans wl-rate" role="status">
-      <I.Clock size={14} />
+      <I.Clock size={16} />
       <span data-notr>{left > 0 ? tf("{name} đang giới hạn tốc độ. Thử lại được sau {wait}.", { name: r.name, wait: secs(left) }) : tf("{name} đã dùng lại được.", { name: r.name })}</span>
       {left <= 0 && <button className="btn" onClick={() => window.dispatchEvent(new Event("synchro:retry"))}>{tr("Thử lại ngay")}</button>}
     </div>
@@ -293,9 +326,14 @@ export function ConnCards({ parts, text }: { parts?: Part[]; text?: string }) {
 /**
  * Câu trả lời đã xong: danh sách việc và nhật ký làm việc chỉ hiện lúc đang chạy; xong thì gom thành một dòng tổng kết (số việc đã xong,
  * số bước, thời gian), bấm vào để xem lại chi tiết. Câu trả lời cuối của model là phần tổng kết bằng lời.
+ * fresh: câu trả lời vừa xong ngay trước mắt (không phải mở lại đoạn chat cũ): các bước còn mở thêm một nhịp, dấu tích
+ * tự vẽ, rồi thẻ gập về dòng tổng kết, thay vì nhật ký biến mất cùng lúc.
  */
-export function WorkSummary({ parts, plan, ms, stopped, failed, render }: { parts?: Part[]; plan?: PlanItem[]; ms?: number; stopped?: boolean; failed?: boolean; render: (text: string) => React.ReactNode }) {
-  const [open, setOpen] = useState(false);
+export function WorkSummary({ parts, plan, ms, stopped, failed, fresh, render }: {
+  parts?: Part[]; plan?: PlanItem[]; ms?: number; stopped?: boolean; failed?: boolean; fresh?: boolean;
+  render: (text: string) => React.ReactNode;
+}) {
+  const { open, body, cls, toggle, end } = useFold(fresh);
   const steps = stepsOf(parts);
   const total = plan?.length ?? 0, ok = plan?.filter((x) => x.status === "completed").length ?? 0;
   const allTools = (parts ?? []).flatMap((p) => (p.k === "tools" ? p.items : []));
@@ -308,19 +346,20 @@ export function WorkSummary({ parts, plan, ms, stopped, failed, render }: { part
     ms && ms >= 1000 ? dur(ms) : "",
   ].filter(Boolean);
   return (
-    <div className={`wl-sum ${open ? "open" : ""}`}>
-      <button className="wl-sum-h" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className={`wl-sum-ic ${stopped || (total && ok < total) ? "part" : ""}`}>{stopped ? <I.Stop size={10} /> : <I.Check size={11} />}</span>
+    <div className={`wl-sum ${open ? "open" : ""}${fresh ? " fresh" : ""}`}>
+      <button className="wl-sum-h" aria-expanded={open} onClick={toggle}>
+        <span className={`wl-sum-ic ${stopped || (total && ok < total) ? "part" : ""}`}>
+          {stopped ? <I.Stop size={10} /> : <Tick />}</span>
         <span>{bits.join(" · ")}</span>
         {note && <em className={note.tone === "soft" ? "soft" : undefined}>{tr(note.text)}</em>}
         <span className="wl-sum-more">{tr(open ? "Ẩn các bước" : "Xem các bước")}</span>
         <I.ChevronR size={13} />
       </button>
-      {open && (
-        <div className="wl-sum-b">
+      {body && (
+        <div className={cls} onAnimationEnd={end}><div><div className="wl-sum-b">
           {plan?.length ? <PlanCard plan={plan} live={false} /> : null}
           {parts?.length ? <WorkParts parts={parts} live={false} failed={failed} stopped={stopped} render={render} /> : null}
-        </div>
+        </div></div></div>
       )}
     </div>
   );
@@ -346,8 +385,12 @@ export function WorkStatus({ label, since, steps }: { label?: string; since: num
   );
 }
 
-/** Tin nhắn đang chờ: ghép vào việc đang chạy (steer) hoặc gửi sau khi xong (later). */
-export type Queued = { id: number; chat: number; text: string; mode: "steer" | "later" };
+/** Tin nhắn đang chờ: ghép vào việc đang chạy (steer) hoặc gửi sau khi xong (later). late: model đang chạy chỉ đọc
+ * tin khi xong bước đang làm. meant: người dùng tự chọn gửi sau khi xong, không phải tin muốn ghép mà không ghép
+ * được. */
+export type Queued = {
+  id: number; chat: number; text: string; mode: "steer" | "later"; late?: boolean; meant?: boolean;
+};
 export function QueueChips({ items, onCancel }: { items: Queued[]; onCancel: (id: number) => void }) {
   if (!items.length) return null;
   return (

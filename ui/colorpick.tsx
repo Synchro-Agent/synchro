@@ -85,7 +85,7 @@ export function ColorField({ value, onChange, label, presets = PRESETS, size = "
                 onBlur={() => { const n = normHex(hex); if (n) set(n); else setHex(cur); }}
                 onKeyDown={(e) => { if (e.key === "Enter") { const n = normHex(hex); if (n) { set(n); close(); } } }} />
             </label>
-            <button type="button" className="btn cp-more" onClick={() => native.current?.click()}><I.Palette size={14} />{trc("Màu khác…", "ô chọn màu")}</button>
+            <button type="button" className="btn cp-more" onClick={() => native.current?.click()}><I.Palette size={16} />{trc("Màu khác…", "ô chọn màu")}</button>
             <input ref={native} type="color" className="cp-native" tabIndex={-1} aria-hidden value={/^#[0-9a-f]{6}$/i.test(cur) ? cur : "#000000"} onChange={(e) => set(e.target.value)} />
           </div>
         </div>,

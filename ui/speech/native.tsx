@@ -57,7 +57,7 @@ export function NativeTool({ say, voice: shared }: ToolProps) {
               <span>{title ? <b data-notr>{title}</b> : <b>Nghe bài viết này</b>}<small>{v?.name ? `Giọng ${v.name}` : "Giọng AI"} · ElevenLabs</small></span>
             </div>
           </Field>
-          <div className="sp-gen"><span className="sp-muted">≈ {fmtNum(text.length)} credit</span><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!text.trim() || busy} onClick={go}>{busy ? <Spin /> : <I.Sparkle size={14} />}{busy ? "Đang gửi…" : "Tạo trình phát"}</button></div>
+          <div className="sp-gen"><span className="sp-muted">≈ {fmtNum(text.length)} credit</span><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!text.trim() || busy} onClick={go}>{busy ? <Spin /> : <I.Sparkle size={16} />}{busy ? "Đang gửi…" : "Tạo trình phát"}</button></div>
           <ErrBox msg={err} />
         </div>
         <div className="sp-card">
@@ -70,12 +70,12 @@ export function NativeTool({ say, voice: shared }: ToolProps) {
               <div key={it.id} className="sp-proj">
                 <div className="sp-proj-t"><I.Globe size={16} /><b data-notr>{it.title}</b>
                   <span className={`sp-pill ${m.status === "ready" ? "ok" : m.status === "failed" ? "bad" : ""}`}>{m.status === "ready" ? "Sẵn sàng" : m.status === "failed" ? "Lỗi" : "Đang chuyển giọng…"}</span>
-                  <span className="sp-muted">{ago(it.createdAt)}</span><button className="icon-btn" aria-label="Xóa" onClick={() => remove(it)}><I.Trash size={14} /></button></div>
+                  <span className="sp-muted">{ago(it.createdAt)}</span><button className="icon-btn" aria-label="Xóa" onClick={() => remove(it)}><I.Trash size={16} /></button></div>
                 {m.audioUrl && <Player src={m.audioUrl} label={it.title} />}
                 {m.snippet && (
                   <div className="sp-code">
                     <pre data-notr>{m.snippet}</pre>
-                    <button className="btn" onClick={() => copy(m.snippet!)}><I.Copy size={14} />Sao chép mã nhúng</button>
+                    <button className="btn" onClick={() => copy(m.snippet!)}><I.Copy size={16} />Sao chép mã nhúng</button>
                   </div>
                 )}
               </div>

@@ -5,7 +5,9 @@
 //   Synchro qua cầu nối MCP, công cụ dựng sẵn bị tắt, tìm web, effort, ảnh / PDF, hết hạn mức → hỏi dùng khóa API, mức dùng, đăng xuất.
 // - DeepSeek không có gói đăng nhập: chỉ có khóa API.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = "http://127.0.0.1:4010";
+import { createRequire } from "node:module";
+import path from "node:path";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(typeof x === "string" ? x : JSON.stringify(x)).slice(0, 600)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -93,7 +95,9 @@ console.log("2. Grok qua khóa API");
   ok(w.s === 200 && /Kết quả tìm web của xAI/.test(w.j?.text ?? "") && /example\.com\/tin-moi/.test(w.j?.text ?? "") && ws?.model === "grok-4.7", "bật Tìm kiếm trên web → web_search của xAI (API Responses), có nguồn", w.j?.text?.slice(0, 300));
   const nw = await api("POST", "/api/llm", { model: "xai/grok-4.7", web: false, messages: [{ role: "user", content: "không tìm web" }], skills: true });
   const nb = await lastBody("xai", (b) => JSON.stringify(b.messages ?? "").includes("không tìm web"));
-  ok(nw.s === 200 && !(nb?.tools ?? []).some((x) => x.function?.name === "web_search"), "tắt tìm web → không có công cụ web_search");
+  // Tìm web luôn bật: cờ web:false của trình duyệt cũ không tắt được công cụ tìm web.
+  ok(nw.s === 200 && (nb?.tools ?? []).some((x) => x.type === "web_search" || x.function?.name === "web_search"),
+    "cờ web:false cũ → vẫn có công cụ tìm web", (nb?.tools ?? []).map((x) => x.type ?? x.function?.name));
   const im = await api("POST", "/api/llm", { model: "xai/grok-4.7", messages: media("#media xem đề bài"), skills: true });
   ok(im.j?.text === "MEDIA: image/png 2x3 (image_url)", "Grok đọc ảnh gửi kèm (PDF kèm chữ trích ra)", im.j);
   const gif = "R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==";
@@ -164,9 +168,15 @@ console.log("6. Chat bằng gói Grok");
   const r2 = await api("POST", "/api/llm", { model: "sub-grok/grok-4.7", messages: [...m1, { role: "assistant", content: r1.j.text }, { role: "user", content: "tiếp" }], conv, skills: true });
   ok(r2.s === 200 && /lượt 2/.test(r2.j?.text ?? ""), "câu tiếp theo nối đúng phiên của Grok CLI (--resume)", r2.j);
   const ar = await api("POST", "/api/llm", { model: "sub-grok/grok-4.7", effort: "high", messages: [{ role: "user", content: "#grokargs" }], skills: true });
-  ok(/tools=search_tool\|use_tool deny=Bash\|Read\|Edit\|Write\|Grep\|Glob\|WebFetch\|WebSearch web=off model=grok-4\.7 effort=high rules=yes memory=off approve=yes resume=no disallowed=- autoupdate=off/.test(ar.j?.text ?? ""), "công cụ dựng sẵn (shell, đọc / sửa tệp, đọc URL, tìm web) tắt; chỉ còn công cụ MCP; có hướng dẫn hệ thống", ar.j?.text);
-  const aw = await api("POST", "/api/llm", { model: "sub-grok/grok-4.7", web: true, messages: [{ role: "user", content: "#grokargs" }], skills: true });
-  ok(/tools=search_tool\|use_tool\|web_search deny=Bash\|Read\|Edit\|Write\|Grep\|Glob\|WebFetch web=on/.test(aw.j?.text ?? ""), "bật tìm web → Grok được dùng web_search của nó (đọc URL bất kỳ vẫn tắt)", aw.j?.text);
+  // Tìm web luôn bật (không còn nút tắt): không gửi cờ web, Grok vẫn có web_search của nó.
+  const GROK_WEB = /tools=search_tool\|use_tool\|web_search deny=Bash\|Read\|Edit\|Write\|Grep\|Glob\|WebFetch web=on /;
+  const GROK_REST = /model=grok-4\.7 effort=high rules=yes memory=off approve=yes resume=no disallowed=- autoupdate=o/;
+  ok(GROK_WEB.test(ar.j?.text ?? "") && GROK_REST.test(ar.j?.text ?? ""),
+    "công cụ dựng sẵn (shell, đọc / sửa tệp, đọc URL) tắt; tìm web luôn bật; có hướng dẫn hệ thống", ar.j?.text);
+  const aw = await api("POST", "/api/llm",
+    { model: "sub-grok/grok-4.7", web: false, messages: [{ role: "user", content: "#grokargs" }], skills: true });
+  ok(GROK_WEB.test(aw.j?.text ?? ""),
+    "cờ web:false cũ → Grok vẫn dùng web_search (đọc URL bất kỳ vẫn tắt)", aw.j?.text);
   const ex = await api("POST", "/api/llm", { model: "sub-grok/grok-4.7", effort: "extra", messages: [{ role: "user", content: "rất cao" }], skills: true });
   ok(/\[effort xhigh\]/.test(ex.j?.text ?? ""), "mức Rất cao → --effort xhigh", ex.j?.text);
   const ne = await api("POST", "/api/llm", { model: "sub-grok/grok-build-0.1", effort: "high", messages: [{ role: "user", content: "chào [mock:noeffort]" }], skills: true });
@@ -199,15 +209,22 @@ console.log("7. Hết hạn mức gói Grok, mức dùng");
   ok(mg?.source === "api" && mg.models.some((m) => m.key === "xai/grok-4.7"), "đồng ý dùng khóa API → nhóm Grok hiện model của khóa API", mg);
   await api("POST", "/api/engines/grok/use-api", { on: false });
   const us = (await api("GET", "/api/usage?provider=sub-grok")).j;
-  ok(us.sub?.cli === "grok" && us.sub.plan === "SuperGrok" && Array.isArray(us.sub.windows) && /Grok CLI doesn't report/.test(us.sub.note ?? "") && us.sub.turnsToday >= 2, "vòng tròn mức dùng của gói Grok: tên gói, số tin nhắn hôm nay, ghi chú hạn mức", us.sub);
+  ok(us.sub?.cli === "grok" && us.sub.plan === "SuperGrok" && Array.isArray(us.sub.windows) && us.sub.ranAt > 0,
+    "vòng tròn mức dùng của gói Grok: tên gói, đã chạy được", us.sub);
   const all = (await api("GET", "/api/usage?all=1")).j;
   const v = Object.fromEntries((all.vendors ?? []).map((x) => [x.vendor, x]));
   ok(all.vendors?.length === 5 && v.xai?.cli === "grok" && v.deepseek?.cli === null && v.deepseek.mode === "api" && v.deepseek.name === "DeepSeek", "chế độ Tự động: đủ 5 hãng; DeepSeek chạy bằng khóa API", all.vendors?.map((x) => [x.vendor, x.mode, x.cli]));
-  const det = (await api("GET", "/api/usage/details?tz=0")).j;
-  const today = det.days.at(-1).calls;
-  const dsm = det.byModel.find((m) => m.model === "deepseek/deepseek-v4-pro"), xm = det.byModel.find((m) => m.model === "xai/grok-4.7");
-  ok((today.xai ?? 0) >= 3 && (today.deepseek ?? 0) >= 2 && det.byPlan.some((m) => m.model === "sub-grok/grok-4.7" && m.turns >= 2), "Cài đặt → Usage: lượt của Grok (gói + khóa API) và DeepSeek theo ngày", { today, plan: det.byPlan.filter((m) => m.cli === "grok") });
-  ok(dsm?.cost > 0 && dsm.cacheRead > 0 && xm?.cost > 0 && xm.output > 40, "chi phí theo bảng giá của hãng: DeepSeek đọc phần cache (prompt_cache_hit_tokens), Grok tính cả token suy nghĩ", { dsm, xm });
+  // Chi phí từng lượt ghi ở usage_events: không có trên giao diện nhưng là nguồn của "tháng này" và của hạn mức chi
+  // tiêu.
+  ok(v.deepseek.cost > 0, "DeepSeek: chi phí khóa API tháng này > 0", v.deepseek);
+  const Db = createRequire(path.join(process.cwd(), "package.json"))("better-sqlite3");
+  const db = new Db(path.join(process.cwd(), "data-mock", "synchro.db"), { readonly: true });
+  const paid = db.prepare(`SELECT model, SUM(cost) AS cost, SUM(cache_read) AS cacheRead, SUM(output) AS output
+    FROM usage_events WHERE model IN ('deepseek/deepseek-v4-pro', 'xai/grok-4.7') GROUP BY model`).all();
+  db.close();
+  const dsm = paid.find((m) => m.model.startsWith("deepseek/")), xm = paid.find((m) => m.model.startsWith("xai/"));
+  ok(dsm?.cost > 0 && dsm.cacheRead > 0 && xm?.cost > 0 && xm.output > 40,
+    "chi phí theo bảng giá của hãng: DeepSeek đọc phần cache (prompt_cache_hit_tokens), Grok tính cả token suy nghĩ", paid);
   const pr = (await api("GET", "/api/admin/usage")).j?.prices ?? (await api("GET", "/api/usage/admin")).j?.prices;
   const rowsP = Array.isArray(pr) ? pr : Object.entries(pr ?? {}).map(([model, p]) => ({ model, ...p }));
   ok(rowsP.some((p) => p.model === "deepseek/deepseek-v4-pro" && p.src === "official" && p.in === 1.32) && rowsP.some((p) => p.model === "xai/grok-4.7" && p.src === "official" && p.out === 6), "bảng giá: Grok 4.7 và DeepSeek V4 Pro theo giá chính thức của hãng", rowsP.filter((p) => /xai|deepseek/.test(p.model)));

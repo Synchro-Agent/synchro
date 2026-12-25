@@ -1,9 +1,10 @@
 // Bộ thành phần cục bộ của Synchro Desktop: DOM thuần (không React) cho các view nhỏ, cùng tên biến màu, bán kính, cỡ
 // chữ và bộ icon Phosphor với web (ui/phosphor-data.ts). Mọi chuỗi đi qua tr() để có tiếng Việt và tiếng Anh.
-import { NAMES, PH, type IconName } from "../../../ui/phosphor-data";
+import type { IconName } from "../../../ui/phosphor-data";
 import { setLang, t, type Lang } from "../../src/i18n";
 import type { SynchroLocal } from "../../src/preload/localapi";
 import type { ShellState } from "../../src/shellstate";
+import { drawGlyph } from "./space";
 
 export type { IconName };
 
@@ -63,14 +64,10 @@ export function icon(name: IconName, size = 16): SVGSVGElement {
   s.setAttribute("viewBox", "0 0 256 256");
   s.setAttribute("width", String(size));
   s.setAttribute("height", String(size));
-  s.setAttribute("fill", "currentColor");
+  s.style.setProperty("--ic", String(size));
   s.setAttribute("aria-hidden", "true");
-  s.classList.add("k-ic");
-  for (const [tag, attrs] of PH[NAMES[name]] ?? []) {
-    const e = document.createElementNS(SVG, tag);
-    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-    s.append(e);
-  }
+  s.classList.add("ph");
+  drawGlyph(s, name);
   return s;
 }
 

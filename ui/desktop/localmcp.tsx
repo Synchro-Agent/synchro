@@ -73,7 +73,7 @@ function Offer({ d, o, say, done }: { d: SynchroDesktopWebApi; o: DeskMcpOffer; 
             <span className="lm-pick">
               <button type="button" className="btn" onClick={() => d.mcp.pickPath(o.token, f.key).then((p) => {
                 if (p) put(f.key, f.multiple ? [...((values[f.key] as string[]) ?? []), p] : p);
-              }, fail(say, "pickPath"))}><I.Folder size={14} />{trc("Chọn…", "tệp")}</button>
+              }, fail(say, "pickPath"))}><I.Folder size={16} />{trc("Chọn…", "tệp")}</button>
               <span className="lm-sub" data-notr>{[values[f.key]].flat().filter(Boolean).join(", ")}</span>
             </span>
           ) : f.type === "boolean" ? (
@@ -138,9 +138,9 @@ function Server({ d, s, say, reload }: { d: SynchroDesktopWebApi; s: DeskMcpServ
         <button className="btn" onClick={() => (log === null ? d.mcp.log(s.id).then(setLog, fail(say, "log"))
           : setLog(null))}>{tr("Nhật ký")}</button>
         <button className="btn" onClick={() => d.mcp.restart(s.id).then(reload, fail(say, "restart"))}>
-          <I.Retry size={14} />{tr("Khởi động lại")}</button>
+          <I.Retry size={16} />{tr("Khởi động lại")}</button>
         <button className="btn" onClick={() => d.mcp.remove(s.id).then((ok) => { if (ok) reload(); },
-          fail(say, "remove"))}><I.Trash size={14} />{tr("Gỡ")}</button>
+          fail(say, "remove"))}><I.Trash size={16} />{tr("Gỡ")}</button>
       </div>
       {log !== null && <pre className="lm-log" data-notr>{log || tr("Chưa có nhật ký.")}</pre>}
     </div>
@@ -150,9 +150,11 @@ function Server({ d, s, say, reload }: { d: SynchroDesktopWebApi; s: DeskMcpServ
 /** Mục thu gọn "Nâng cao" cuối trang Connectors, chỉ hiện khi trang chạy trong Synchro Desktop. */
 export function LocalMcp({ say }: { say: Say }) {
   const d = useDesk();
-  // Mở từ menu Plugin trên máy (askLocalMcp): trải sẵn và cuộn tới mục này.
-  const [open, setOpen] = useState(takeLocalMcp);
-  const [jump, setJump] = useState(open);
+  // Mở từ menu Plugin trên máy (askLocalMcp): trải sẵn và cuộn tới mục này. Cờ dùng một lần được lấy trong effect,
+  // không trong hàm khởi tạo của useState: lần dựng bị bỏ đi (Suspense khi tải trang Cài đặt, StrictMode) sẽ lấy
+  // mất cờ mà trạng thái "mở" không còn, nên mục Nâng cao không trải ra.
+  const [open, setOpen] = useState(false);
+  const [jump, setJump] = useState(false);
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const on = () => {
@@ -160,6 +162,7 @@ export function LocalMcp({ say }: { say: Say }) {
       setOpen(true);
       setJump(true);
     };
+    on();
     window.addEventListener(LOCAL_MCP_EVENT, on);
     return () => window.removeEventListener(LOCAL_MCP_EVENT, on);
   }, []);
@@ -213,9 +216,9 @@ export function LocalMcp({ say }: { say: Say }) {
           <p className="d cpo-sec-d">{LOCAL_D.map((x) => tr(x)).join(" ")}</p>
           <div className="lm-bar">
             <button className="btn" onClick={() => void doImport()}>
-              <I.FileUp size={14} />{tr("Nhập cấu hình MCP")}</button>
+              <I.FileUp size={16} />{tr("Nhập cấu hình MCP")}</button>
             <button className="btn" onClick={() => d.mcp.pickBundle().then((o) => o && setOffer(o),
-              fail(say, "pickBundle"))}><I.Plus size={14} />{tr("Cài tiện ích .mcpb")}</button>
+              fail(say, "pickBundle"))}><I.Plus size={16} />{tr("Cài tiện ích .mcpb")}</button>
           </div>
           {offer && <Offer d={d} o={offer} say={say} done={() => { setOffer(null); reload(); }} />}
           {list === null ? <div className="dk-empty"><span className="art-spin sm" /></div>

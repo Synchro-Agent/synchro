@@ -1,4 +1,5 @@
 // Chạy mọi bộ kiểm thử API trên Synchro giả lập (npm run dev:mock phải đang chạy ở http://localhost:3200).
+// Máy chủ thử ở cổng khác: đặt SYNCHRO_URL, MOCK_URL, MCP_URL, GH_URL, MOCK_WS_URL, mọi bộ đọc cùng năm biến này.
 // Dùng: node tests/run-all.mjs [tên bộ…]   — ví dụ: node tests/run-all.mjs runs plugins
 // CI (GitHub Actions) chạy tệp này trước mỗi lần deploy; bộ nào lỗi thì không deploy.
 import { spawn } from "node:child_process";
@@ -46,9 +47,26 @@ for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => process.exit(130)
 
 // Đăng nhập quản trị một lần, chia phiên cho các bộ kiểm thử.
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
-const lg = await fetch(`${B}/api/auth/login`, { method: "POST", headers: { "content-type": "application/json", origin: B }, body: JSON.stringify({ email: "admin@synchro.test", password: "synchro-mock-123" }) });
-const adminCookie = (lg.headers.getSetCookie?.() ?? []).find((c) => c.startsWith("synchro_session="))?.split(";")[0];
-if (!adminCookie) { console.error(`Không đăng nhập được tài khoản quản trị thử nghiệm (${lg.status}): ${(await lg.text()).slice(0, 200)}`); process.exit(1); }
+const ADMIN = JSON.stringify({ email: "admin@synchro.test", password: "synchro-mock-123" });
+let adminCookie = "";
+/** Phiên quản trị còn dùng được. Mỗi tài khoản chỉ giữ 20 phiên gần nhất, mà cả lượt có hơn 50 lần đăng nhập quản trị
+ *  (nhiều bộ tự đăng nhập): phiên chia chung bị đẩy ra giữa chừng thì mọi bộ sau đó hỏng với 401. */
+async function adminSession() {
+  if (adminCookie) {
+    const me = await fetch(`${B}/api/auth/me`, { headers: { cookie: adminCookie } })
+      .then((r) => r.json()).catch(() => null);
+    if (me?.user) return adminCookie;
+  }
+  const headers = { "content-type": "application/json", origin: B };
+  const lg = await fetch(`${B}/api/auth/login`, { method: "POST", headers, body: ADMIN });
+  const got = (lg.headers.getSetCookie?.() ?? []).find((c) => c.startsWith("synchro_session="))?.split(";")[0];
+  if (!got) throw new Error(`(${lg.status}) ${(await lg.text()).slice(0, 200)}`);
+  return (adminCookie = got);
+}
+try { await adminSession(); } catch (e) {
+  console.error(`Không đăng nhập được tài khoản quản trị thử nghiệm: ${e.message}`);
+  process.exit(1);
+}
 
 const SUITE_MS = 15 * 60_000;
 /** Vì sao bộ kiểm dừng: hết giờ / bị giết / mã thoát, kèm dòng lỗi đầu tiên của stderr
@@ -80,13 +98,18 @@ const exec = (f) => new Promise((done) => {
 });
 
 async function run(f, note = "") {
+  // Máy chủ giả lập không trả lời: vẫn chạy bộ này với phiên cũ để chính nó báo lỗi, không làm sập cả lượt.
+  if (shared(f)) await adminSession().catch(() => {});
   const t = Date.now(), r = await exec(f);
   console.log(`\n━━ ${f}${note}`);
   process.stdout.write(r.out); process.stderr.write(r.err);
   // Dòng tổng kết: "N đạt, M lỗi|hỏng", "N/T đạt", hoặc "N passed, M failed" (vài bộ Speech in tiếng Anh).
   const SUM = /(\d+) (?:đạt|passed), (\d+) (?:lỗi|hỏng|failed)|(\d+)\/(\d+) đạt/;
   const m = SUM.exec(r.out.split("\n").reverse().join("\n"));
-  const pass = m ? Number(m[1] ?? m[3]) : 0, fail = m ? Number(m[2] ?? Number(m[4]) - Number(m[3])) : 1;
+  // Bộ viết bằng node:test (TAP) in tổng kết riêng: "# pass N" rồi "# fail M" ở cuối.
+  const tap = m ? null : /^# pass (\d+)\n# fail (\d+)$/m.exec(r.out);
+  const pass = m ? Number(m[1] ?? m[3]) : tap ? Number(tap[1]) : 0;
+  const fail = m ? Number(m[2] ?? Number(m[4]) - Number(m[3])) : tap ? Number(tap[2]) : 1;
   // Bộ hỏng mà không có dòng ✗ nào giải thích (sập giữa chừng, hết giờ, bị giết): in lý do trên MỘT dòng ✗, vì ci.txt
   // của CI chỉ giữ các dòng ✗ và đuôi nhật ký, vết ngăn xếp nằm giữa nhật ký sẽ mất.
   if (r.status !== 0 && (!m || !fail)) console.log(`  ✗ ${f} dừng không có tổng kết: ${why(r)}`);
@@ -103,12 +126,27 @@ const shared = (f) => {
   const libs = [...src.matchAll(/["'](?:\.\.?\/)*lib\/([\w.-]+\.mjs)["']/g)].map((m) => path.join(dir, "../lib", m[1]));
   return SHARED.test(src) || libs.some((l) => fs.existsSync(l) && SHARED.test(read(l)));
 };
-const lane = async (list) => { const out = []; for (const f of list) out.push(await run(f)); return out; };
+let busy = 0;
+/** Mỗi kết quả ghi thêm: lúc bộ đó chạy, hàng kia có đang chạy cùng không. */
+const lane = async (list) => {
+  const out = [];
+  busy++;
+  for (const f of list) {
+    const before = busy > 1;
+    const r = await run(f);
+    out.push({ ...r, crowded: before || busy > 1 });
+  }
+  busy--;
+  return out;
+};
 const own = suites.filter((f) => !shared(f));
 const [first, alone] = await Promise.all([lane(suites.filter(shared)), lane(own)]);
-// Bộ tự dựng mà lỗi có thể chỉ vì máy bận do chạy song song: chạy lại một mình, kết quả đó mới tính, và tổng kết ghi rõ.
-for (const [i, r] of alone.entries()) {
-  if (r.fail) alone[i] = { ...await run(r.f, " (chạy lại một mình)"), again: r.fail };
+// Bộ hỏng trong lúc hàng kia cũng chạy có thể chỉ vì máy bận (bài đo khung hình của trình duyệt đã hỏng như vậy trên CI):
+// chạy lại một mình, kết quả đó mới tính, và tổng kết ghi rõ. Hỏng khi đang chạy một mình thì là hỏng.
+for (const list of [first, alone]) {
+  for (const [i, r] of list.entries()) {
+    if (r.fail && r.crowded) list[i] = { ...await run(r.f, " (chạy lại một mình)"), again: r.fail };
+  }
 }
 const rows = [...first, ...alone].sort((a, b) => suites.indexOf(a.f) - suites.indexOf(b.f));
 console.log("\n━━ Tổng kết");

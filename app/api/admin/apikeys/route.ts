@@ -1,4 +1,6 @@
-import { audit, clientIp, handle, isOwner, ownerOnly, requireAdmin, requireOwner, sameOrigin, type UserRow } from "../../../../server/authstore";
+import {
+  audit, bodyOf, clientIp, handle, isOwner, ownerOnly, requireAdmin, requireOwner, sameOrigin, type UserRow,
+} from "../../../../server/authstore";
 import { adminList, catalog, defaultModel, mainModels, pickDefault, refreshProvider, removeProvider, saveProvider, setDefaultModel, setMainModels, WorkspaceNeeded } from "../../../../server/providers";
 import { credits, setCredit } from "../../../../server/usage";
 
@@ -22,7 +24,7 @@ export const GET = handle(async (req) => { const { user } = requireAdmin(req); r
 export const POST = handle(async (req) => {
   sameOrigin(req);
   const { user } = requireAdmin(req);
-  const b = await req.json();
+  const b = await bodyOf(req);
   if (!["refresh", "main", "default"].includes(b.action)) ownerOnly(user);
   try {
     if (b.action === "refresh") {

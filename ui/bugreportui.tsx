@@ -243,7 +243,7 @@ function BugForm({ Toggle, left, build, images, say, onSent }: { Toggle: ToggleT
       {drag && createPortal(
         <div className="br-dropov" style={drag} aria-hidden>
           <div className="br-dropov-in">
-            <I.Image size={26} />
+            <I.Image size={24} />
             <b>{!images ? tr(IMAGES_VERIFY) : picks.length >= BUG_LIMITS.maxImages ? tr("Tối đa 6 ảnh mỗi báo lỗi.")
               : tr("Thả ảnh để đính kèm")}</b>
             {images && <span>{tf("{n}/{max} ảnh", { n: picks.length, max: BUG_LIMITS.maxImages })}</span>}
@@ -291,7 +291,7 @@ function BugForm({ Toggle, left, build, images, say, onSent }: { Toggle: ToggleT
             {tf("PNG, JPG, WebP hoặc HEIC, mỗi ảnh tới {mb} MB.", { mb: BUG_LIMITS.maxImageBytes / MB })}{" "}
             {tr("Máy chủ xóa thông tin vị trí và thiết bị trong ảnh trước khi lưu.")}
             {picks.length > 0 && ` ${tr("Rời mục này thì phần chữ được giữ, ảnh phải đính kèm lại.")}`}</p>
-        </> : <p className="br-hint br-noimg"><I.InfoCircle size={14} />{tr(IMAGES_VERIFY)}</p>}
+        </> : <p className="br-hint br-noimg"><I.InfoCircle size={16} />{tr(IMAGES_VERIFY)}</p>}
         {note && <p className="br-note" role="status">{note}</p>}
       </div>
 

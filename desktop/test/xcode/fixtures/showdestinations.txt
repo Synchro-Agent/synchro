@@ -1,0 +1,35 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -showdestinations -project Mau/Mau.xcodeproj -scheme Mau
+
+
+
+	Destinations compatible with the "Mau" scheme:
+		{ platform:macOS, arch:arm64, variant:Designed for [iPad,iPhone], id:00000000-000000000000002C, name:My Mac }
+		{ platform:iOS, id:dvtdevice-DVTiPhonePlaceholder-iphoneos:placeholder, name:Any iOS Device }
+		{ platform:iOS Simulator, id:dvtdevice-DVTiOSDeviceSimulatorPlaceholder-iphonesimulator:placeholder, name:Any iOS Simulator Device }
+		{ platform:iOS Simulator, arch:arm64, id:5C6ABF95-0410-4D27-822D-EE402E5DB0F7, OS:27.0, name:iPad (A16) }
+		{ platform:iOS Simulator, arch:arm64, id:8B24E520-DA32-489E-8F92-2B531423936A, OS:27.3, name:iPad (A16) }
+		{ platform:iOS Simulator, arch:arm64, id:343BCDC3-4D0E-464B-922B-22D1E1EDE6EC, OS:27.0, name:iPad Air 11-inch (M4) }
+		{ platform:iOS Simulator, arch:arm64, id:8D5FB920-963C-4970-8B25-8058183FBD74, OS:27.3, name:iPad Air 11-inch (M4) }
+		{ platform:iOS Simulator, arch:arm64, id:B4FB7A2D-8FFC-49D2-B7E6-94ED711B8F3E, OS:27.0, name:iPad Air 13-inch (M4) }
+		{ platform:iOS Simulator, arch:arm64, id:F4576A10-5B46-4C4F-AE8A-042FC7CAFB53, OS:27.3, name:iPad Air 13-inch (M4) }
+		{ platform:iOS Simulator, arch:arm64, id:8DA7AAF7-CE98-439E-B840-8BCC840BC6D1, OS:27.0, name:iPad Pro 11-inch (M5) }
+		{ platform:iOS Simulator, arch:arm64, id:ADA3B4D3-5B96-444D-A3A8-5FDFDE6D5F12, OS:27.3, name:iPad Pro 11-inch (M5) }
+		{ platform:iOS Simulator, arch:arm64, id:7CB6A031-B448-4F82-83AC-C64B5CA4CB61, OS:27.0, name:iPad Pro 13-inch (M5) }
+		{ platform:iOS Simulator, arch:arm64, id:D06D4516-48BD-4FEE-B131-D589AFA079A8, OS:27.3, name:iPad Pro 13-inch (M5) }
+		{ platform:iOS Simulator, arch:arm64, id:E600F545-4033-45B0-9940-19C3B4D7927C, OS:27.0, name:iPad mini (A17 Pro) }
+		{ platform:iOS Simulator, arch:arm64, id:5B903991-5050-4C53-82BD-1A6C6E94966B, OS:27.3, name:iPad mini (A20 Pro) }
+		{ platform:iOS Simulator, arch:arm64, id:AF57DC6D-8ACA-435A-87FA-7E59340D5F9C, OS:27.3, name:iPhone 13 Pro }
+		{ platform:iOS Simulator, arch:arm64, id:8D0EC5A8-6D72-4108-BC71-A74DB0F3CD5E, OS:27.3, name:iPhone 17 }
+		{ platform:iOS Simulator, arch:arm64, id:368F02AC-FB64-4BCE-8612-973F1BE645CD, OS:27.0, name:iPhone 17e }
+		{ platform:iOS Simulator, arch:arm64, id:02CDEDE0-024B-4FF4-BA21-B67E4614586B, OS:27.3, name:iPhone 17e }
+		{ platform:iOS Simulator, arch:arm64, id:31C01942-5E44-4B9E-BB6D-40DFBF4BDA96, OS:27.3, name:iPhone 18 Pro }
+		{ platform:iOS Simulator, arch:arm64, id:1D58C814-B6C4-4BA2-9109-DB1B18C8D521, OS:27.0, name:iPhone 18 Pro Max }
+		{ platform:iOS Simulator, arch:arm64, id:8E17D6E3-0F5D-4ED0-AD2E-4EA31A4D1014, OS:27.3, name:iPhone 18 Pro Max }
+		{ platform:iOS Simulator, arch:arm64, id:CCA11D5C-E60A-47C9-AF6E-C6A4AE3B2F62, OS:27.0, name:iPhone Air }
+		{ platform:iOS Simulator, arch:arm64, id:DDD87443-C631-4E6A-9B86-1D0CD88D56F2, OS:27.3, name:iPhone Air }
+		{ platform:iOS Simulator, arch:arm64, id:46EE77C6-319A-4811-BE6E-E6956A9A834C, OS:27.3, name:iPhone Duo }
+		{ platform:iOS Simulator, arch:arm64, id:C8355CD0-732E-4FF4-9C7B-71E60A455CE6, OS:27.3, name:iPhone Duo }
+
+	Destinations incompatible with the "Mau" scheme:
+		{ platform:macOS, arch:arm64e, id:00000000-000000000000002C, name:My Mac, error:My Mac’s macOS platform doesn’t match Mau.app’s supported platforms. You can change Mau.app’s Base SDK or Supported Platforms to support My Mac. }

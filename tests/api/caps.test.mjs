@@ -1,5 +1,5 @@
 // Kiểm tra Cài đặt → Khả năng: lưu theo tài khoản, Artifacts, artifact dùng AI, hình minh họa, chạy code + tạo tệp, mạng, quyền quản trị viên.
-const B = "http://localhost:3200";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 500)); };
 function client(init = "") {

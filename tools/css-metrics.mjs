@@ -35,7 +35,13 @@ const postcss = createRequire(import.meta.url)("postcss");
 // zIndex: v + 1 (tính từ biến).
 // darkHex 96 → 43 (B5 bước 9): màu trạng thái của giao diện tối → --ds-ok / --ds-warn / --ds-bad / --ds-plan / --ds-ask, bảng màu biểu đồ → --viz-0…7.
 // Còn lại: nền xám cũ (#222, #252525, #2d2d2d…), #fff / #000 / mặt nạ, vài màu riêng (#ec82b2, #6aa8f0, #ffa497…): cần chọn token bề mặt.
-export const CEIL = { important: 18, htmlBody: 560, fontSize: 115, zIndex: 0, mediaWidth: 88, darkHex: 43, inlineFontSize: 20, inlineZIndex: 1 };
+// fontSize 115 → 41, inlineFontSize 20 → 16 (2026-12-23, đổi sang Google Sans Flex): cỡ chữ lệch thang của phông thường về token gần nhất;
+// còn lại là tiêu đề Unbounded và khung minh họa thu nhỏ ở trang tải ứng dụng.
+// 2026-12-24: gộp với khung /code và giao diện một thanh bên. fontSize 43 = 39 ở trang chat + 4 trong ui/codespace:
+// cỡ chữ của Levitate cố ý ghi số để không đổi theo thang chung (tests/ui/levitate-look.mjs giữ). Các chỉ số khác
+// hạ theo số đo.
+export const CEIL = { important: 14, htmlBody: 516, fontSize: 43, zIndex: 0, mediaWidth: 76, darkHex: 38,
+  inlineFontSize: 14, inlineZIndex: 1 };
 // Mục tiêu có hạn: chỉ số phải về tới max trong bước ghi ở by (đặt ngày set). In ra cùng kết quả; bước đó hạ CEIL theo.
 // Đích cuối của B5 (acceptance 1 của kế hoạch): in kèm số còn thừa, không làm hỏng bộ kiểm; mỗi bước sau hạ CEIL dần về đây.
 // important < 30 và zIndex / inlineZIndex 0 (trừ một chỗ tính từ biến) đã đạt.

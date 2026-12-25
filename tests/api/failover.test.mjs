@@ -1,7 +1,7 @@
 // Một hãng sập (máy chủ giả trả 529 rồi 503 cho mọi lời gọi tới Anthropic): chế độ Tự động chuyển sang hãng khác đã kết nối ngay trong lượt,
 // người dùng thấy lời báo (dòng tiến trình, lời báo dưới câu trả lời và trên thanh thông báo); chọn tay model của Anthropic thì không tự đổi
-// sau lưng: thẻ lỗi kèm gợi ý "Dùng model khác". Chạy trên npm run dev:mock (đổi địa chỉ bằng SYNCHRO_URL, SYNCHRO_MOCK_URL).
-const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.SYNCHRO_MOCK_URL ?? "http://127.0.0.1:4010";
+// sau lưng: thẻ lỗi kèm gợi ý "Dùng model khác". Chạy trên npm run dev:mock (đổi địa chỉ bằng SYNCHRO_URL, MOCK_URL).
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", M = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(typeof x === "string" ? x : JSON.stringify(x)).slice(0, 700)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

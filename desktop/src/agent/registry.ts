@@ -26,6 +26,8 @@ export type InvokeDeps = {
   halt(): AbortSignal;
   /** Dịch tiêu đề thẻ sang ngôn ngữ của app trước khi gửi về chat ("Đang chờ bạn duyệt trên …: <tiêu đề>"). */
   tr(s: string): string;
+  /** Chạy ngay trước một công cụ có thể đổi tệp (đã được phép); không được ném lỗi. */
+  before?(env: CallEnvelope): Promise<void>;
 };
 
 // Công cụ của mcpcu (MCP cục bộ) bật / tắt theo đoạn chat; công cụ khác luôn có.
@@ -188,6 +190,8 @@ export class Registry implements ToolRegistry {
         log(code === "locked" ? "locked" : "paused", false, cls, target, "", g2?.message ?? "đã hủy");
         return fail(code, g2?.message ?? "Việc này đã bị hủy trên máy Mac.");
       }
+      // Trước việc có thể đổi tệp: chụp lại thư mục của phiên một lần mỗi lượt để người dùng quay lại được.
+      if (!tool.def.readOnly) await this.d.before?.(env);
       let r;
       try {
         r = await tool.run(env.input, ctx);

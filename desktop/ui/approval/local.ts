@@ -2,7 +2,7 @@
 // ra, chỉ có ở app://local/), dịch chuỗi tiếng Việt sang tiếng Anh theo ngôn ngữ của app, theo giao diện sáng/tối.
 import { bridgeEn } from "../../src/i18n/bridge";
 import type { SynchroLocal } from "../../src/preload/localapi";
-import { NAMES, PH } from "../../../ui/phosphor-data";
+import { drawGlyph } from "../kit/space";
 
 type LocalApi = SynchroLocal;
 
@@ -21,12 +21,19 @@ export function t(s: string, vars: Record<string, string | number> = {}) {
   return base.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 }
 
-let themeWatched = false;
-/** Đặt giao diện sáng / tối theo hệ thống, và đổi theo khi người dùng đổi (khung sống suốt phiên, không tải lại). */
+let watched = false;
+/**
+ * Đặt giao diện sáng / tối theo hệ thống, và đổi theo khi người dùng đổi (khung sống suốt phiên, không tải lại). Đổi
+ * ngôn ngữ thì trang tải lại: nhiều chữ chỉ dịch một lần lúc mở. Ngôn ngữ mới đi kèm địa chỉ để preload đọc ngay.
+ */
 export function applyTheme() {
-  if (!themeWatched) {
-    themeWatched = true;
+  if (!watched) {
+    watched = true;
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+    const born = lang();
+    window.synchroLocal?.on("shell:look", (l) => {
+      if ((l === "vi" || l === "en") && l !== born) location.search = `?lang=${l}`;
+    });
   }
   const th = window.synchroLocal?.theme?.() ?? "system";
   if (th === "system") document.documentElement.removeAttribute("data-theme");
@@ -52,10 +59,15 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   return el;
 }
 
-export function fail(e: unknown) {
+/** Lời của lỗi cho người dùng: Electron bọc lỗi của tiến trình chính trong một câu tiếng Anh, chỉ giữ phần của mình. */
+export const said = (e: unknown) => {
   console.error("[view]", e);
+  return t(((e as Error)?.message ?? String(e)).replace(/^Error invoking remote method '[^']+': (?:\w*Error: )?/, ""));
+};
+export function fail(e: unknown) {
+  const text = said(e);
   const box = document.getElementById("err");
-  if (box) box.textContent = (e as Error)?.message ?? String(e);
+  if (box) box.textContent = text;
 }
 
 /** Thay toàn bộ nội dung của el; bỏ qua mục rỗng (phần chỉ hiện khi có điều kiện). */
@@ -64,19 +76,15 @@ export function mount(el: HTMLElement, ...kids: (Node | string | null | undefine
 }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-/** Biểu tượng Phosphor của web (cùng bộ với giao diện Synchro), tô bằng currentColor. */
+/** Biểu tượng Phosphor của web (cùng bộ với giao diện Synchro), tô bằng currentColor, nét theo chữ bên cạnh (font.css). */
 export function icon(name: string, size = 16): SVGSVGElement {
   const s = document.createElementNS(SVG_NS, "svg");
   s.setAttribute("viewBox", "0 0 256 256");
   s.setAttribute("width", String(size));
   s.setAttribute("height", String(size));
-  s.setAttribute("fill", "currentColor");
+  s.classList.add("ph");
+  s.style.setProperty("--ic", String(size));
   s.setAttribute("aria-hidden", "true");
-  const key = (NAMES as Record<string, string>)[name];
-  for (const [tag, attrs] of (key && PH[key]) || []) {
-    const e = document.createElementNS(SVG_NS, tag);
-    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-    s.append(e);
-  }
+  drawGlyph(s, name);
   return s;
 }

@@ -1,4 +1,7 @@
-import { audit, clientIp, defaultPerms, handle, ownerOnly, requireAdmin, sameOrigin, setSetting, setVerifyGate, signupOpen, verifyGateOn } from "../../../../server/authstore";
+import {
+  audit, bodyOf, clientIp, defaultPerms, handle, ownerOnly, requireAdmin, sameOrigin, setSetting, setVerifyGate,
+  signupOpen, verifyGateOn,
+} from "../../../../server/authstore";
 import { normPerms } from "../../../../shared/catalog";
 import { setSpeechBudget, speechBudget, spentToday } from "../../../../server/speechapi";
 import { saveTurnstile, setBlockDisposable, turnstileAdmin } from "../../../../server/turnstile";
@@ -14,7 +17,7 @@ export const runtime = "nodejs";
 export const PATCH = handle(async (req) => {
   sameOrigin(req);
   const { user } = requireAdmin(req);
-  const { signupOpen: open, defaultPerms: dp, verifyGate, speechBudget: sb, turnstile: ts, blockDisposable, replicateBudget: rb } = await req.json();
+  const { signupOpen: open, defaultPerms: dp, verifyGate, speechBudget: sb, turnstile: ts, blockDisposable, replicateBudget: rb } = await bodyOf(req);
   // Khóa Turnstile, chặn email dùng một lần và hạn mức tiền thật (giọng ElevenLabs, ảnh Replicate): chỉ chủ sở hữu. Xét trước mọi thay đổi
   // để yêu cầu gộp nhiều mục của quản trị viên không lưu nửa chừng.
   if ((ts && typeof ts === "object") || typeof blockDisposable === "boolean" || (rb && typeof rb === "object") || (sb && typeof sb === "object")) ownerOnly(user);

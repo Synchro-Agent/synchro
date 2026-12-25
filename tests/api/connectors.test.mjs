@@ -1,5 +1,5 @@
 // Kiểm tra end-to-end Connectors của Synchro trên bản giả lập (npm run dev:mock: web 3200, LLM giả 4010, MCP giả 4011).
-const B = "http://localhost:3200", MCP = "http://127.0.0.1:4011";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", MCP = process.env.MCP_URL ?? "http://127.0.0.1:4011";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 500)); };
 function client(init = "") {

@@ -87,6 +87,14 @@ try {
       `${label}: nút "Gửi phần còn lại" là nút chính thường, không đỏ`, dlg);
     await t.shot(`send-rest-${w}`);
     await t.ev(`[...document.querySelectorAll(".cf-top .modal-foot .btn")][0]?.click()`);
+    // Thẻ hỏng được giữ trong bản nháp qua lần tải lại: bỏ thẻ và chữ để phần sau bắt đầu từ ô trống.
+    await sleep(400);
+    await t.ev(`document.querySelector(".ft.ft-err .ft-x")?.click()`);
+    ok(await t.until(`!document.querySelector(".ft.ft-err")`, 5000), `${label}: bỏ được thẻ tệp hỏng`);
+    await t.click(tb2[0], tb2[1]);
+    await t.ev(`document.querySelector("textarea").select()`);
+    await t.key("Backspace", "Backspace", 8);
+    await sleep(1200);
   }
   console.log("━━ máy tính: khung artifact ghi đúng loại khi bộ slide đang dựng");
   await t.size(1280, 860, false);

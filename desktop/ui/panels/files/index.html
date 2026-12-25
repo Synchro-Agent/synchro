@@ -4,14 +4,15 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'"
     />
     <title>Tệp</title>
     <link rel="stylesheet" href="/_shared/tokens.css" />
     <link rel="stylesheet" href="/approval/base.css" />
+    <link rel="stylesheet" href="./main.css" />
   </head>
   <body>
-    <main id="root" class="page"></main>
-    <script src="./main.js"></script>
+    <main id="root" class="fp"></main>
+    <script type="module" src="./main.js"></script>
   </body>
 </html>

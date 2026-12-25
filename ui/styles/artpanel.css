@@ -1,0 +1,46 @@
+@layer properties, theme, base, components, utilities, syn, syn-over;
+@layer syn {
+/* Khung artifact: phần chỉ cần khi khung đã mở (ui/artifactui.tsx), tách khỏi globals.css để trang chat không phải
+   tải trước. Bố cục thanh tiêu đề vẫn ở globals.css vì khung chờ (ui/skeleton.tsx) dùng chung. */
+/* Hội đồng phản biện: vạch màu theo mức độ ở các dòng có vấn đề, ghi chú ngay dưới dòng cuối của đoạn đó. */
+.art-code>div.cr{--cr:var(--accent);box-shadow:inset 3px 0 0 var(--cr);background:color-mix(in srgb,var(--cr) 7%,transparent)}
+.art-code>div.cr-high{--cr:#e5484d}.art-code>div.cr-medium{--cr:#e8930c}
+.art-code>.cr-note{--cr:var(--accent);margin:6px 16px 10px 56px;padding:10px 12px;border-radius:var(--r-plate);background:var(--card);box-shadow:inset 3px 0 0 var(--cr),0 0 0 .5px var(--border-strong);white-space:normal;font-family:var(--font-sans);font-size:var(--fs-2);line-height:1.5;color:var(--text)}
+.art-code>.cr-note.high{--cr:#e5484d}.art-code>.cr-note.medium{--cr:#e8930c}
+.cr-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.cr-h em{flex:none;font-style:normal;font-size:var(--fs-1);font-weight:var(--font-weight-medium);padding:1px 7px;border-radius:99px;color:var(--cr);background:color-mix(in srgb,var(--cr) 13%,transparent)}
+.cr-h b{font-weight:var(--font-weight-semibold);min-width:0}
+.cr-by{margin-left:auto;font-size:var(--fs-1);color:var(--text-3)}
+.cr-note p{margin:4px 0 0;color:var(--text-2)}
+.cr-fix{margin:8px 0 0;padding:8px 10px;border-radius:var(--r-plate);background:color-mix(in srgb,#30a46c 9%,var(--bg));font:var(--fs-1)/1.55 var(--font-mono);white-space:pre-wrap;word-break:break-word;color:var(--text)}
+.cr-pill{flex:none;display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;margin-right:2px;border-radius:99px;border:0;font-family:inherit;font-size:var(--fs-1);color:var(--text-2);background:var(--hover);white-space:nowrap}
+.cr-pill.run .art-spin{width:11px;height:11px}
+.cr-pill.ok{color:#1c7a4a;background:color-mix(in srgb,#30a46c 11%,transparent)}
+[data-theme="dark"] .cr-pill.ok{color:var(--ds-ok)}
+.cr-pill.err{color:var(--text-2);cursor:pointer}
+.cr-pill.has{cursor:pointer;--cr:var(--accent);color:var(--cr);background:color-mix(in srgb,var(--cr) 12%,transparent)}
+.cr-pill.has.high{--cr:#e5484d}.cr-pill.has.medium{--cr:#c57a06}
+.cr-pill.has:hover{background:color-mix(in srgb,var(--cr) 18%,transparent)}
+/* Khung hẹp (điện thoại, hay cột cạnh đoạn chat trên máy tính bảng): viên phản biện chỉ còn icon và số, đủ chỗ cho mọi
+   nút 44px trên một hàng. Chữ vẫn có cho trình đọc màn hình. */
+@container (max-width:480px){
+  .cr-w{position:absolute;font-size:0}
+  .art-acts>.cr-pill{margin-right:auto;padding:0 7px}
+}
+/* Cửa sổ rộng hơn điện thoại thì khung hẹp còn có Toàn màn hình (điện thoại vốn đã đầy màn), khung có thể chỉ 340px:
+   dòng dưới tên đã nói loại tệp nên bỏ nhãn; nút 44px thì Tải về chỉ còn icon, Xem trước / Mã nhường hàng tên khi có
+   thêm nút chọn sản phẩm. */
+@media (min-width:761px){
+  @container (max-width:480px){
+    .fp>header>.out-badge{display:none}
+  }
+}
+@media (min-width:761px) and (pointer:coarse){
+  @container (max-width:480px){
+    .art-acts{gap:0}
+    .fp-dl{width:44px;padding:0;justify-content:center}
+    .fp-dl>span{position:absolute;font-size:0}
+    .art-head:has(.prod-sw) .art-tabs{order:5;margin-right:auto}
+  }
+}
+}

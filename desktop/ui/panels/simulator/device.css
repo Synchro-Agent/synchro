@@ -1,0 +1,34 @@
+/* Thẻ "Thiết bị": màn hình máy giả lập, hàng nút, chế độ vẽ. Màu và nút dùng chung với xcode.css. */
+.xc-tabs{flex:none;display:flex;gap:2px;padding:8px 12px 0}
+.xc-tabs button{height:28px;padding:0 12px;border:0;background:none;color:var(--text-2);border-radius:var(--r-2);
+  font:inherit;font-size:var(--fs-2)}
+.xc-tabs button:hover{background:var(--hover)}
+.xc-tabs button[aria-selected="true"]{background:var(--hover);color:var(--text)}
+.xc-page{flex:1;display:flex;flex-direction:column;min-height:0}
+.xc-page[hidden],.dv-foot[hidden]{display:none}
+.xc-ib:disabled{opacity:.35;cursor:default}
+.xc-ib:disabled:hover{background:none;color:var(--text-2)}
+.xc-ib[aria-pressed="true"]{background:var(--hover);color:var(--text)}
+.dv-tools{gap:3px}
+.dv-tools .xc-state{margin-left:6px}
+.dv-more{flex-wrap:wrap;gap:8px 14px}
+.dv-more label{display:inline-flex;align-items:center;gap:7px;color:var(--text-2);font-size:var(--fs-2)}
+.dv-more input{margin:0;accent-color:var(--text)}
+.dv-stage{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
+.dv-fit{flex:1;min-height:0;display:grid;place-items:center;padding:14px;container-type:size}
+/* Vừa cả hai chiều của chỗ trống, giữ đúng tỉ lệ máy. */
+.dv-screen{display:block;width:min(100cqw,100cqh * var(--ratio,.46));height:auto;border-radius:18px;cursor:default;
+  touch-action:none;box-shadow:0 0 0 .5px var(--border-strong)}
+.dv-foot{flex:none;display:flex;flex-direction:column;gap:7px;padding:9px 12px;border-top:.5px solid var(--border)}
+.dv-in{min-width:0;height:28px;padding:0 10px;font:inherit;font-size:var(--fs-2);color:var(--text);
+  background:var(--card);border:.5px solid var(--border);border-radius:var(--r-2);outline:0}
+textarea.dv-in{height:auto;padding:7px 10px;resize:none;line-height:1.5}
+.dv-in:focus{border-color:var(--text-2)}
+.dv-in::placeholder{color:var(--text-3)}
+.dv-note{align-items:stretch}
+.dv-col{display:flex;flex-direction:column;gap:6px}
+.dv-col .btn{justify-content:center}
+.dv-done{color:var(--text-2);font-size:var(--fs-2)}
+.dv-phone{max-width:380px;margin:-40px auto 0;padding:0 24px 16px;text-align:center;color:var(--text-2)}
+.dv-mid{justify-content:center}
+@media (max-width:400px){.dv-tools{flex-wrap:wrap}.dv-tools .xc-state{margin-left:0}}

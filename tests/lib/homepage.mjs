@@ -11,13 +11,15 @@ import { loadTs } from "./ts.mjs";
 import { sleep } from "./wait.mjs";
 
 const s = JSON.stringify;
-export const CSS = ["tokens", "globals", "glass", "synchro-ds", "features"]
+export const CSS = ["tokens", "unbounded-preload", "globals", "glass", "synchro-ds", "features"]
   .map((f) => fs.readFileSync(`app/_shell/${f}.css`, "utf8").replace(/^@import .*$/gm, ""))
-  .concat(fs.readFileSync("ui/styles/toprow.css", "utf8"))
+  // CSS nạp cùng thành phần (khung nền, thanh công cụ, các khung bên): thiếu thì bố cục và ảnh chụp không như thật.
+  .concat(["ui/backdrop/backdrop.css", ...["toprow", "workbar", "orchestra", "projects", "sessionpanel"]
+    .map((f) => `ui/styles/${f}.css`)].filter((f) => fs.existsSync(f)).map((f) => fs.readFileSync(f, "utf8")))
   .join("\n");
 
 /** Máy chủ đóng vai. runs: các lượt theo thứ tự gửi; uploads: các lần tải tệp đang chờ bài kiểm cho xong. */
-async function fakeServer(dir) {
+async function fakeServer(dir, css) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-home-"));
   process.env.DATA_DIR = path.join(tmp, "data");
   process.env.DATA_KEY = "k";
@@ -27,7 +29,10 @@ async function fakeServer(dir) {
   const user = A.createUser({ email: "an@x.test", name: "An", verified: true });
   const own = A.publicUser(A.getUser(user.id));
   const me = { ...own, needsProfile: false, profile: { ...own.profile, fullName: "An", instructions: "" } };
-  const S = { runs: [], uploads: [], asks: [], files: new Map(), holdUploads: false, contextError: "", lang: "vi" };
+  // me: tài khoản trả cho trang; bài kiểm sửa quyền của nó trước khi mở trang.
+  const S = { me, runs: [], uploads: [], asks: [], files: new Map(), holdUploads: false, contextError: "", lang: "vi",
+    // Nhóm Orchestra của tài khoản (/api/orchestra) và trình duyệt của Synchro (/api/browser).
+    flows: [], browser: { available: false } };
   const frame = (event, data, id) => `${id !== undefined ? `id: ${id}\n` : ""}event: ${event}\ndata: ${s(data)}\n\n`;
   const startRun = (body) => {
     const r = {
@@ -38,6 +43,7 @@ async function fakeServer(dir) {
       end: null,
       subs: new Set(),
       steers: [],
+      metas: [],
       cancelled: false,
     };
     const emit = (f) => r.subs.forEach((w) => w.write(f));
@@ -47,6 +53,12 @@ async function fakeServer(dir) {
       r.events.push(ev);
       if (kind === "say" || kind === "steer") r.text = "";
       emit(frame("step", ev, ev.seq));
+    };
+    /** Model đọc tin nhắn thêm thứ n: tin rồi tới phần đi kèm, như máy chủ thật. */
+    r.read = (n) => {
+      const { text, ...meta } = r.metas[n];
+      r.step("steer", text);
+      if (meta.files || meta.pick) r.step("added", s({ ref: r.events.length, ...meta }));
     };
     r.write = (t) => {
       r.text += t;
@@ -62,8 +74,8 @@ async function fakeServer(dir) {
     return r;
   };
   const approvals = new Set();
-  /** Kết thúc lượt bằng một thẻ duyệt công cụ. */
-  S.askApproval = (r) => {
+  /** Kết thúc lượt bằng một thẻ duyệt công cụ; over: thông tin khác của lời gọi. */
+  S.askApproval = (r, over = {}) => {
     const id = `ap_${r.id}`;
     approvals.add(id);
     const call = {
@@ -71,6 +83,7 @@ async function fakeServer(dir) {
       connector: { id: "x", name: "Sổ việc" },
       tool: { name: "write", title: "Ghi việc", description: "", destructive: false },
       input: { a: 1 },
+      ...over,
     };
     r.done({ approval: { id, calls: [call] } });
   };
@@ -80,6 +93,8 @@ async function fakeServer(dir) {
     if (/json/.test(q.headers["content-type"] ?? "") && raw.length) j = JSON.parse(raw.toString("utf8"));
     if (p === "/api/auth/me") return { user: me, providers: {}, signupOpen: true, speechReady: false };
     if (p === "/api/models") return S.models;
+    if (p === "/api/orchestra") return { flows: S.flows };
+    if (p === "/api/browser") return S.browser;
     if (p === "/api/caps") return { caps: { art: true, crit: false, ai: true }, admin: false };
     if (p === "/api/chats" && m === "GET") {
       const keys = u.searchParams.get("keys");
@@ -118,8 +133,11 @@ async function fakeServer(dir) {
         return { claimed: true };
       }
       if (r.end) return { queued: false };
+      const no = S.steerNo?.(j);
+      if (no) return { queued: false, why: no };
       r.steers.push(j.text);
-      return { queued: true };
+      r.metas.push(j);
+      return { queued: true, ...(S.steerLate ? { late: true } : {}) };
     }
     if (p === "/api/files/context") {
       if (S.contextError) return { status: 500, error: S.contextError };
@@ -150,13 +168,19 @@ async function fakeServer(dir) {
       return send(
         200,
         "text/html; charset=utf-8",
-        `<!doctype html><html lang="vi" data-theme="light"><head><style>${CSS}</style></head>` +
+        `<!doctype html><html lang="vi" data-theme="light"><head>` +
+          `<meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head>` +
           `<body><div id="app"></div><script src="/b/main.js"></script></body></html>`,
       );
     }
     if (u.pathname.startsWith("/b/")) {
       const f = path.join(dir, path.basename(u.pathname));
       return fs.existsSync(f) ? send(200, "text/javascript", fs.readFileSync(f)) : send(404, "text/plain", "");
+    }
+    // Phông và logo thật: chữ có đúng bề rộng, ảnh chụp giống ứng dụng.
+    if (/^\/(fonts|connectors)\/[\w.-]+$/.test(u.pathname) && fs.existsSync(`public${u.pathname}`)) {
+      const type = u.pathname.endsWith(".svg") ? "image/svg+xml" : "font/woff2";
+      return send(200, type, fs.readFileSync(`public${u.pathname}`));
     }
     if (!u.pathname.startsWith("/api/")) return send(404, "text/plain", "");
     const r = q.method === "GET" && S.runs.find((x) => u.pathname === `/api/runs/${x.id}`);
@@ -179,6 +203,8 @@ async function fakeServer(dir) {
       return send(200, /\.svg$/.test(f.name) ? "image/svg+xml" : "image/png", f.data);
     }
     try {
+      // Bài kiểm nối vài đường dẫn vào route thật (S.extra trả true: đã trả lời).
+      if (S.extra && await S.extra(q, w, u, Buffer.concat(parts))) return;
       const { status = 200, ...j } = await api(q.method, u, Buffer.concat(parts), q);
       send(status, "application/json", s(j));
     } catch (e) {
@@ -205,6 +231,7 @@ async function fakeServer(dir) {
     (await CS.changesSince(user.id, 0)).items
       .filter((x) => x.kind === "chat" && x.data)
       .map((x) => JSON.parse(x.data));
+  S.user = user;
   S.base = `http://127.0.0.1:${server.address().port}`;
   S.close = () => {
     server.closeAllConnections();
@@ -214,11 +241,14 @@ async function fakeServer(dir) {
   return S;
 }
 
-export async function openHome({ name = "home", shots = process.env.SHOTS } = {}) {
+/** css: thêm tệp ở ui/styles cho màn hình riêng (Cài đặt, Connectors…). */
+export async function openHome({ name = "home", shots = process.env.SHOTS, css = [] } = {}) {
   const bundle = await bundleUi(`import { createRoot } from "react-dom/client";
 import Home from "./ui/home";
-createRoot(document.getElementById("app")).render(<Home boot={null} />);`);
-  const S = await fakeServer(bundle.dir);
+import { I18n } from "./ui/i18n";
+createRoot(document.getElementById("app")).render(<><Home boot={null} /><I18n /></>);`);
+  const S = await fakeServer(bundle.dir,
+    [CSS, ...css.map((f) => fs.readFileSync(`ui/styles/${f}.css`, "utf8"))].join("\n"));
   const port = Number(process.env.CDP_PORT ?? 9300 + (process.pid % 500));
   const prof = `${os.tmpdir()}/synchro-ui/chrome-prof-${name}-${process.pid}`;
   fs.mkdirSync(prof, { recursive: true });
@@ -287,7 +317,8 @@ createRoot(document.getElementById("app")).render(<Home boot={null} />);`);
     };
     t.load = async (hash = "") => {
       await P("Page.navigate", { url: `${S.base}/?${Math.random()}${hash}` });
-      if (!(await t.until(`!!document.querySelector(".composer textarea, textarea")`, 20_000))) {
+      // Mở thẳng Kho kỹ năng (#v=skills) thì trang không có khối soạn tin: chờ chính trang đó.
+      if (!(await t.until(`!!document.querySelector("textarea, .cz-page [role=tab]")`, 20_000))) {
         await t.shot("khong-mo-duoc");
         const seen = await t.ev("document.body.innerText").catch(() => "");
         throw new Error(`trang chat không mở được: ${errors.join(" | ")} ${seen}`.slice(0, 2000));

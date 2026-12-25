@@ -2,6 +2,7 @@ import { finishAuth } from "../../../../../server/connectors";
 import { randomToken } from "../../../../../server/mcpauth";
 import { trOn } from "../../../../../server/i18n-server";
 import { timed } from "../../../../../server/servertiming";
+import { PAGE_CSS } from "../../../../../shared/pagefont";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,8 +21,10 @@ export const GET = timed(async (req: Request) => {
   const back = `/?settings=Connectors&connector=${r.ok ? "ok" : "error"}&msg=${encodeURIComponent(r.message)}`;
   const title = r.ok ? "Đã kết nối" : "Chưa kết nối được", hint = "Bạn có thể đóng cửa sổ này.";
   const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Synchro</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:15px/1.5 system-ui,-apple-system,sans-serif;background:#EEECE5;color:#111210}
-div{text-align:center;padding:24px;max-width:360px}b{display:block;font-size:17px;margin-bottom:6px}span{color:#64655E}p{margin:10px 0 0;font-size:13px;color:#64655E}@media(prefers-color-scheme:dark){body{background:#111210;color:#EEECE5}span,p{color:#8F9088}}</style></head>
+<style>${PAGE_CSS}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#FFFFFF;color:#111111}
+div{text-align:center;padding:24px;max-width:360px}b{display:block;font-size:20px;font-weight:492;margin-bottom:6px}
+span{color:#6B6B6B}p{margin:10px 0 0;font-size:14px;color:#6B6B6B}
+@media(prefers-color-scheme:dark){body{background:#121212;color:#EDEDED}span,p{color:#8F8F8F}}</style></head>
 <body><div><b id="t">${title}</b><span id="m">${esc(r.message)}</span><p id="h" hidden>${hint}</p></div>
 <script>(function(){var d=${js(data)},acked=false,ch=null;
 try{if(JSON.parse(localStorage.getItem("p:uilang")||'""')==="en"){var E=${js({ t: en(title), m: en(r.message), h: en(hint) })};["t","m","h"].forEach(function(k){document.getElementById(k).textContent=E[k]});document.documentElement.lang="en"}}catch(e){}

@@ -5,7 +5,8 @@
 # - Xanh/lam (production sau khi chạy ops/bluegreen-migrate.sh; BLUEGREEN=1 bắt buộc; BLUEGREEN=0 bị từ chối nếu thiếu app pm2 một tiến trình): bản mới chạy ở màu đang nghỉ
 #   (blue 3000 / green 3002) bên cạnh bản cũ, đạt kiểm tra sức khỏe mới chuyển nginx, rồi bản cũ nhận SIGTERM, chạy nốt lượt đang dở
 #   (tối đa 25 giây) và thoát. Không có lúc nào nginx trỏ vào cổng chưa sẵn sàng (không 502); lượt chat chưa xong sau 25 giây được bản mới
-#   chạy lại, lượt Code (chỉ ở trong bộ nhớ) chưa xong sau 25 giây thì dừng hẳn. Xem docs/van-hanh.md.
+#   chạy lại, lượt Code (chỉ ở trong bộ nhớ) chưa xong sau 25 giây thì dừng hẳn. Còn yêu cầu dài đang chạy
+#   (Speech, đổi tệp sang chữ) thì bản cũ sống thêm tới khi nó xong, tối đa 5 phút. Xem docs/van-hanh.md.
 # - Một tiến trình (staging, production chưa chuyển): tráo .next rồi pm2 restart như trước.
 # Chung cho cả hai:
 # - Dựng ở thư mục riêng không có data/ (dữ liệu lúc chạy: ~3.000 thư viện skill, hàng trăm nghìn tệp): build ngay trong thư mục app thì
@@ -94,6 +95,13 @@ sync_code() { # mã mới từ $SRC sang thư mục app (chỉ khi deploy từ t
   rsync -a --delete "${EXCL[@]}" "$SRC/" "$APP/"
   harden
 }
+# Khóa trong .env.production phải có trước khi build (bản build chép .env*) và trước khi bản mới khởi động: Next chỉ đọc
+# tệp này lúc bật. Bản của $SRC: thư mục app có thể còn mã cũ chưa có script này.
+# Staging không được nối vào dịch vụ workspace: đó là dịch vụ của production, workspace đặt theo mã tài khoản, nên một
+# bản sao dữ liệu ở staging có thể mở hay xóa workspace của người dùng thật.
+WSENV=/etc/synchro-ws.env
+[ "$PM2" != synchro-staging ] || WSENV=""
+bash "$SRC/ops/app-secrets.sh" "$APP/.env.production" "$WSENV"
 harden
 # Blueprint G3.3: 4 GB swap cho máy chủ (container có --memory-swap lớn hơn --memory chỉ tràn sang swap được khi máy có swap). Chạy lại không đổi gì
 # khi đã có; đĩa thiếu hay lỗi thì bỏ qua, không chặn deploy. Chạy bản trong thư mục app (ops/ thuộc root sau harden), không giữ khóa deploy (9>&-).
@@ -235,7 +243,7 @@ if [ "$BG" = 1 ]; then
   # Từ đây người dùng đã ở bản mới. Ghi màu sống trước khi dừng bản cũ: bản mới nhận vai primary ngay khi bản cũ thoát (server/role.ts).
   bg_write_live "$NEW" "$NEWPORT" "$APP"
   SHARED=""
-  echo "Dừng bản cũ $OLDPM2 (chạy nốt lượt đang dở, tối đa 25 giây)…"
+  echo "Dừng bản cũ $OLDPM2 (chạy nốt lượt đang dở, tối đa 25 giây; có việc Speech dài thì tối đa 5 phút)…"
   bg_stop "$LIVE" || echo "CẢNH BÁO: không dừng bản cũ $OLDPM2 (nginx vẫn trỏ vào nó?)." >&2
   bg_pm2 save >/dev/null 2>&1 || echo "CẢNH BÁO: pm2 save lỗi: sau khi khởi động lại máy, pm2 có thể bật sai màu." >&2
   # $APP/node_modules (cho script chạy từ thư mục app: ops/*.mjs, scripts/extract-worker.mjs, worker đọc tệp) chỉ đổi khi bản cũ đã thoát.

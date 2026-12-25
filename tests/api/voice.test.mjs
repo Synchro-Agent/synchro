@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { findSrc } from "../lib/srcroots.mjs";
-const B = "http://localhost:3200", LLM = "http://127.0.0.1:4010";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200", LLM = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 400)); };
 const ts = createRequire(path.join(process.cwd(), "package.json"))("typescript");
@@ -72,6 +72,8 @@ const api = async (method, p, body) => {
   return { s: r.status, j };
 };
 if (!cookie) await api("POST", "/api/auth/login", { email: "admin@synchro.test", password: "synchro-mock-123" });
+// Gói CLI còn đăng nhập từ bộ kiểm trước thì lời tóm tắt đi qua CLI giả lập, không tới máy chủ model giả ở dưới.
+for (const cli of ["claude", "codex", "agy"]) await api("POST", `/api/engines/${cli}/logout`);
 const ANS = `Mình đã làm trang giới thiệu quán cà phê Lumen với ba phần: giới thiệu, điểm nổi bật và đặt bàn.\n\n<artifact identifier="lumen" type="text/html" title="Trang Lumen">\n<!doctype html><h1>Lumen</h1>${"<p>nội dung dài</p>".repeat(300)}\n</artifact>\n\n\`\`\`css\nh1{color:red}\n\`\`\``;
 let r = await api("POST", "/api/voice/brief", { question: "Làm trang web cho quán cà phê", answer: ANS });
 ok(r.s === 200 && /khung chat/.test(r.j?.brief ?? "") && r.j.brief.length < 300 && !/[<#*`]/.test(r.j.brief), `tóm tắt ngắn, không ký hiệu, nhắc xem chi tiết: “${r.j?.brief}”`, JSON.stringify(r.j));
@@ -98,7 +100,9 @@ ok(r.s === 200, "nhập khóa ElevenLabs (giả lập)", JSON.stringify(r.j).sli
 await fetch(`${LLM}/_debug/rt`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tools: true }) });
 r = await api("POST", "/api/voice/session");
 let dbg = await fetch(`${LLM}/_debug/rt`).then((x) => x.json());
-ok(r.s === 200 && /^ek_mock_/.test(r.j?.value ?? "") && r.j.tools === true && r.j.url === "ws://127.0.0.1:4010/elevenlabs/v1/convai/realtime", "cấp khóa tạm, phiên có công cụ, địa chỉ WebSocket theo địa chỉ API", JSON.stringify(r.j));
+const convai = `${LLM.replace(/^http/, "ws")}/elevenlabs/v1/convai/realtime`;
+ok(r.s === 200 && /^ek_mock_/.test(r.j?.value ?? "") && r.j.tools === true && r.j.url === convai,
+  "cấp khóa tạm, phiên có công cụ, địa chỉ WebSocket theo địa chỉ API", JSON.stringify(r.j));
 ok(dbg.sessions.at(-1)?.tools && /giao_viec/.test(dbg.sessions.at(-1).instructions) && !JSON.stringify(r.j).includes("sk_mock_eleven"), "hướng dẫn dặn xác nhận ngay rồi giao_viec; khóa thật không gửi về trình duyệt");
 await fetch(`${LLM}/_debug/rt`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tools: false }) });
 r = await api("POST", "/api/voice/session");

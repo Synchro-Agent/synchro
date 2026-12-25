@@ -1,18 +1,23 @@
-// Icon của Synchro: Phosphor Regular (MIT) — outline, lưới 256, vẽ bằng currentColor, viền thêm 2 đơn vị (STROKE) để nét dày bằng bộ icon
-// cũ (~1,27px ở cỡ 18). Dữ liệu sinh từ @phosphor-icons/core bằng
-// tools/phosphor-icons.mjs (ui/phosphor-data.ts); tên trong app giữ như cũ (I.Search, I.Plus…) nên mọi chỗ dùng không đổi.
+// Icon của Synchro: Phosphor Regular (MIT) — outline, lưới 256, vẽ bằng currentColor, viền thêm theo cỡ để nét luôn dày bằng 1,1 lần thân
+// chữ đứng cạnh (ui/phicon.tsx). Cỡ: điều hướng 20, menu 18, trong dòng 16. Dữ liệu sinh từ @phosphor-icons/core bằng tools/phosphor-icons.mjs (ui/phosphor-data.ts); tên trong app giữ như cũ (I.Search, I.Plus…) nên mọi chỗ dùng không đổi.
 // Chuyển động (ui/morph.tsx): icon đổi theo trạng thái dùng <I.M icon="…"> — cặp cùng dáng biến hình bằng morphicons, cặp khác dáng đổi
 // êm (icon cũ thu nhỏ, mờ đi; icon mới nở ra); icon ở thanh bên đổi khi rê chuột bằng <I.Hover icon={["…", "…"]}>.
 import React from "react";
 import { NAMES, type IconName } from "./phosphor-data";
 import { HoverMorph, Morph } from "./morph";
 import { PhIcon } from "./phicon";
+import { useIconSet } from "./iconset";
 
 type P = { size?: number };
 
 /** Icon tĩnh theo tên trong app. */
 export function Icon({ name, size = 18 }: P & { name: IconName }) {
-  return <PhIcon ph={NAMES[name]} size={size} />;
+  return <PhIcon ph={usePh()(name)} size={size} />;
+}
+/** Tên trong app → tên hình, theo bộ icon của không gian đang vẽ (ui/iconset.ts). */
+function usePh() {
+  const set = useIconSet();
+  return (name: IconName) => set?.names[name] ?? NAMES[name];
 }
 const mk = (name: IconName) => {
   const C = (p: P) => <Icon name={name} {...p} />;
@@ -24,9 +29,12 @@ const A = Object.fromEntries((Object.keys(NAMES) as IconName[]).map((k) => [k, m
 
 /** Icon chuyển êm khi đổi tên (vd. <I.M icon={copied ? "Check" : "Copy"} />): hai nhánh của phép chọn cùng là I.M nên React cập nhật
  *  thay vì dựng lại, icon cũ chuyển sang icon mới (xem ui/morph.tsx). */
-export const M = ({ icon, size = 18 }: P & { icon: IconName }) => <Morph name={NAMES[icon]} size={size} />;
+export const M = ({ icon, size = 18 }: P & { icon: IconName }) => <Morph name={usePh()(icon)} size={size} />;
 /** Icon biến hình khi rê chuột vào mục chứa nó (.nav-item, nút…): icon={[lúc thường, khi rê chuột]}. */
-export const Hover = ({ icon, size = 18 }: P & { icon: [IconName, IconName] }) => <HoverMorph a={NAMES[icon[0]]} b={NAMES[icon[1]]} size={size} />;
+export function Hover({ icon, size = 18 }: P & { icon: [IconName, IconName] }) {
+  const ph = usePh();
+  return <HoverMorph a={ph(icon[0])} b={ph(icon[1])} size={size} />;
+}
 
 export const Plus = A.Plus;
 export const Minus = A.Minus;
@@ -42,7 +50,6 @@ export const Code = A.Code;
 export const Brief = A.Brief;
 export const Pencil = A.Pencil;
 export const Grad = A.Grad;
-export const Coffee = A.Coffee;
 export const Bulb = A.Bulb;
 export const Mic = A.Mic;
 export const Wave = A.Wave;
@@ -60,14 +67,15 @@ export const Camera = A.Camera;
 export const Globe = A.Globe;
 export const History = A.History;
 export const Palette = A.Palette;
-export const Plug = A.Plug;
+export const Package = A.Package;
+export const Wrench = A.Wrench;
 export const Gear = A.Gear;
 export const User = A.User;
 export const Shield = A.Shield;
 export const Lock = A.Lock;
+export const Share = A.Share;
+export const BracesCode = A.BracesCode;
 export const Admin = A.Admin;
-export const Card = A.Card;
-export const Bell = A.Bell;
 export const Moon = A.Moon;
 export const Sun = A.Sun;
 export const Monitor = A.Monitor;
@@ -88,21 +96,24 @@ export const Folder = A.Folder;
 export const Trash = A.Trash;
 export const Help = A.Help;
 export const Out = A.Out;
-export const Cog = A.Cog;
-export const UpCircle = A.UpCircle;
 export const AppsPlus = A.AppsPlus;
 export const InfoCircle = A.InfoCircle;
 export const Alert = A.Alert;
 export const Enter = A.Enter;
 export const Image = A.Image;
 export const Eye = A.Eye;
+export const EyeOff = A.EyeOff;
+export const Mail = A.Mail;
+export const Smile = A.Smile;
+export const Laptop = A.Laptop;
 export const Download = A.Download;
 export const Terminal = A.Terminal;
-const PR = A.PanelR;
+const PR = A.Panel;
 export const PanelR = (p: P) => <span className="ph-flip"><PR {...p} /></span>;
 export const Dots = A.Dots;
 export const Branch = A.Branch;
 export const External = A.External;
+export const ArrowUpRight = A.ArrowUpRight;
 export const Back = A.Back;
 export const File = A.File;
 export const GitHub = A.GitHub;
@@ -134,35 +145,29 @@ export const Book = A.Book;
 export const VoicePlus = A.VoicePlus;
 export const Film = A.Film;
 export const ShieldCheck = A.ShieldCheck;
-export const SetGeneral = A.SetGeneral;
-export const SetAdmin = A.SetAdmin;
 export const SetAccount = A.SetAccount;
 export const SetPrivacy = A.SetPrivacy;
 export const SetCapabilities = A.SetCapabilities;
-export const SetMemory = A.SetMemory;
-export const SetKey = A.SetKey;
-export const SetChip = A.SetChip;
-export const GetApps = A.GetApps;
 export const Keyboard = A.Keyboard;
-export const SetPlug = A.SetPlug;
 export const Archive = A.Archive;
 export const TextIn = A.TextIn;
+export const Home = A.Home;
+export const Slash = A.Slash;
 export const FileText = A.FileText;
 export const Flow = A.Flow;
 export const FileDoc = A.FileDoc;
 export const CheckCircle = A.CheckCircle;
 export const CircleDashed = A.CircleDashed;
-export const AppWindow = A.Browser;
-export const SquaresFour = A.SquaresFour;
+export const AppWindow = A.AppWindow;
 // Giao diện "Instrument": lối tắt ở trang chủ, sân khấu Artifacts, tab của trang dự án.
 export const Slides = A.Slides;
 export const PenNib = A.PenNib;
 export const Article = A.Article;
-export const ArrowUpRight = A.ArrowUpRight;
-export const ChatsCircle = A.ChatsCircle;
 export const ArrowRight = A.ArrowRight;
 export const ChevronL = A.ChevronL;
 export const ListChecks = A.ListChecks;
 export const Power = A.Power;
 export const Restore = A.Restore;
 export const FolderPlus = A.FolderPlus;
+export const Card = A.Card;
+export const Coffee = A.Coffee;

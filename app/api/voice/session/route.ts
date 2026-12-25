@@ -1,9 +1,8 @@
-import { can, current, limit, sameOrigin } from "../../../../server/authstore";
+import { bodyOf, can, current, handle, limit, sameOrigin } from "../../../../server/authstore";
 import { serviceKey } from "../../../../server/providers";
 import { SpeechErr, addSpend, checkBudget, mintRealtime, plan } from "../../../../server/speechapi";
 import { userContext } from "../../../../server/memory";
 import { topRule } from "../../../../server/brain";
-import { timed } from "../../../../server/servertiming";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +30,7 @@ const TOOLS = [{
 // Cấp một khoá tạm (client secret) cho trình duyệt nối thẳng tới ElevenLabs Realtime. Khoá API thật không rời máy chủ.
 // Không mở được Realtime (thiếu quyền, hết phút của gói…) nhưng vẫn có khóa: trình duyệt chuyển sang chế độ nối tiếp
 // (Scribe nghe → model chat trả lời → giọng ElevenLabs đọc), vẫn là giọng AI thật chứ không phải giọng của trình duyệt.
-export const POST = timed(async (req: Request) => {
+export const POST = handle(async (req: Request) => {
   const c = current(req);
   if (!c) return Response.json({ error: "Bạn cần đăng nhập." }, { status: 401 });
   try { sameOrigin(req); } catch { return Response.json({ error: "Yêu cầu không hợp lệ." }, { status: 403 }); }
@@ -40,7 +39,7 @@ export const POST = timed(async (req: Request) => {
   // Hết hạn mức giọng AI trong ngày: trò chuyện vẫn chạy bằng nhận dạng và giọng của trình duyệt.
   try { checkBudget(c.user); } catch (e) { return Response.json({ fallback: true, error: (e as Error).message }); }
   try { limit("voice:" + c.user.id, 20, 60 * 60_000); } catch { return Response.json({ error: "Bạn đã mở quá nhiều phiên giọng nói. Hãy thử lại sau." }, { status: 429 }); }
-  const b = (await req.json().catch(() => ({}))) as { voice?: string };
+  const b = (await bodyOf(req)) as { voice?: string };
   const voice = typeof b.voice === "string" && /^[\w-]{3,40}$/.test(b.voice) ? b.voice : VOICE;
   // Khóa chưa có quyền Realtime (convai_write): dùng ngay chế độ nối tiếp (Scribe tự nhận ngôn ngữ → model chat → giọng ElevenLabs),
   // không báo lỗi vì người dùng vẫn trò chuyện bằng giọng AI thật như thường.

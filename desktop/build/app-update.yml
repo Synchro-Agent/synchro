@@ -1,0 +1,5 @@
+# electron-updater đọc tên thư mục đệm ở đây khi tải bản mới; địa chỉ nguồn do src/main/updater.ts đặt lúc chạy.
+# electron-builder chỉ tự sinh tệp này khi chính nó làm dmg hay zip, mà build-dmg.sh làm hai tệp đó sau công chứng.
+provider: generic
+url: https://synchro.net.nz/desktop/releases/stable/
+updaterCacheDirName: synchro-desktop-updater

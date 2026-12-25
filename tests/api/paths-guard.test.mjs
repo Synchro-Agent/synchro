@@ -43,6 +43,14 @@ const ALLOW = [
   [/^tests\/api\/synchro-video\.test\.mjs$/, /^tools\/make\.py$/],          // tệp bên trong dự án video thử
   // Dòng đầu của workspace/charts/synchro-charts.js do script này sinh ra: tệp đó nằm trong mã băm image sandbox (ops/setup.sh), sửa chữ
   // ở đây thì phải sinh lại và dựng lại image. Giữ nguyên cho tới lần sửa chú thích workspace/ (cùng lúc với các chú thích cũ khác trong workspace/).
+  // Kiểm thử của Levitate chạy hay đối chiếu mã trong repo upstream của Obsidian Prism (bản sao ngoài repo này):
+  // đường dẫn tính từ gốc repo đó.
+  [/^tests\/(api\/code-prism-[\w-]+\.test\.mjs|prism-[\w-]+\/.+\.mjs)$/,
+    /^(tools\/install-plugin\.cjs|scripts\/(build-[\w-]+|profile-live-perf)\.mjs)$/],
+  // Tệp giả bài thử đặt vào bản xuất, và lệnh chạy trong repo công khai (gốc của repo đó là tools/levitate/public).
+  [/^tests\/api\/levitate-boundary\.test\.mjs$/,
+    /^(ui|ui\/codespace|server|app\/code|app\/_shell)\/(prism)?thu\.(tsx?|css|json)$/],
+  [/^tools\/levitate\/public\/scripts\//, /^scripts\/build-payload\.mjs$/],
   [/^tools\/gen-chart-presets\.mjs$/, /^(app\/design-engine\/charts\/echarts-presets\.ts|scripts\/gen-chart-presets\.mjs)$/],
 ];
 const missing = [];
@@ -112,7 +120,8 @@ ok([...LAYOUT_SHELL, ...FIRST_CSS].every((f) => fs.existsSync(f)), "ranh giới 
   [...LAYOUT_SHELL, ...FIRST_CSS].filter((f) => !fs.existsSync(f)).join(", "));
 const layout = fs.readFileSync("app/layout.tsx", "utf8");
 const layoutImports = [...layout.matchAll(/^import\s+(?:[^"';]*?\s+from\s+)?["']([^"']+)["'];/gm)].map((m) => m[1]);
-const WANT_IMPORTS = ["./_shell/glass", "./_shell/i18n", "./_shell/chunkguard", "../server/langdetect", "next", "@fontsource-variable/unbounded/wght.css",
+const WANT_IMPORTS = ["./_shell/glass", "./_shell/i18n", "./_shell/chunkguard", "../server/langdetect",
+  "next", "@fontsource-variable/unbounded/wght.css",
   "./_shell/unbounded-preload.css", "./_shell/globals.css", "./_shell/glass.css", "./_shell/synchro-ds.css", "./_shell/features.css"];
 ok(JSON.stringify(layoutImports) === JSON.stringify(WANT_IMPORTS), "app/layout.tsx nhập đúng các tệp đó theo đúng thứ tự (thứ tự nạp CSS ở next dev)", layoutImports.join("\n"));
 const thin = LAYOUT_SHELL.filter((f) => {
@@ -268,6 +277,9 @@ console.log("7. Tệp bản trước đọc theo đường dẫn lúc chạy cò
     "scripts/ocr.py", "scripts/pdf_extract.py",           // app/fileproc/extractors.ts, app/api/markitdown/route.ts
     "scripts/extract-worker.mjs", "scripts/zipguard.mjs", // app/fileproc/sandbox.ts (worker nhập ./zipguard.mjs)
     "extension/build.mjs", "workspace/browser-act.mjs",   // app/api/browser/ext/download/route.ts (extensionFiles đọc extension/, workspace/)
+    // Chữ thường của bản trước (app/_shell/globals.css, app/layout.tsx): trả lại bản đó bằng tay không trả public/ về,
+    // thiếu các tệp này thì trang chạy bằng phông của máy. Không chỗ nào của bản này tải chúng.
+    ...["Bold", "Italic", "Light", "Medium", "Regular", "SemiBold"].map((w) => `public/fonts/BeVietnamPro-${w}.woff2`),
   ];
   const lost = PREV_READS.filter((f) => !fs.existsSync(f));
   ok(!lost.length, `${PREV_READS.length} tệp bản trước đọc lúc chạy đều còn`, lost.join(", "));

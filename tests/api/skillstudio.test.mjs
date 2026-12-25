@@ -1,6 +1,6 @@
 // Kiểm tra Synchro tự nhận diện skill thuộc Tài liệu / Trình bày / Thiết kế (ba mục tạo mới ở trang Artifacts) và tự thêm vào thư viện
 // của mục đó: skill của người dùng (Kho kỹ năng) và skill của plugin không gắn studio; model xếp lại ở nền; người dùng tự chọn mục.
-const B = "http://localhost:3200";
+const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { c ? pass++ : fail++; console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 500)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

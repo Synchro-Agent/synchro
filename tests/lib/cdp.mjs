@@ -1,7 +1,7 @@
 // Chrome ẩn điều khiển qua CDP cho các bài kiểm thử giao diện mới: đăng nhập tài khoản thử nghiệm của npm run dev:mock, mở một tab, tiện ích chờ / chụp.
 // Dùng: const t = await openChrome({ base, port }); await t.P("Page.navigate", { url }); … await t.close();
 import { spawn } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
 export { sleep, waitFor, settle } from "./wait.mjs";
@@ -13,6 +13,39 @@ export async function login(base, email = "admin@synchro.test", password = "sync
   if (!cookie) throw new Error("login failed");
   const uid = (await (await fetch(base + "/api/auth/me", { headers: { cookie } })).json()).user.id;
   return { cookie, uid };
+}
+
+/** Chrome ẩn riêng cho một lượt đo dài: cổng do Chrome tự chọn, hồ sơ riêng theo tiến trình, tắt theo bài kiểm.
+ *  Cổng cố định thì một Chrome sót lại từ lần chạy hỏng trước vẫn giữ cổng: bài sau gắn nhầm vào nó, mang theo phiên
+ *  đăng nhập cũ và hỏng giữa chừng. */
+export async function ownChrome(name, args = []) {
+  const prof = `${tmpdir()}/synchro-ui/chrome-prof-${name}-${process.pid}`;
+  // Tiến trình phụ của Chrome còn ghi hồ sơ một lúc sau khi Chrome chính thoát: thử lại thay vì báo ENOTEMPTY.
+  const wipe = () => rmSync(prof, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  wipe();
+  const chrome = spawn(process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${prof}`, "--window-size=1440,900",
+      "--no-first-run", "--no-default-browser-check", ...args, "about:blank"], { stdio: "ignore" });
+  const kill = () => chrome.kill("SIGKILL");
+  process.once("exit", kill);
+  // Chrome ghi cổng và đường dẫn WebSocket vào tệp này khi đã sẵn sàng; máy bận thì có thể mất hơn 10 giây.
+  let url = "";
+  for (let i = 0; i < 300 && !url && chrome.exitCode === null; i++) {
+    await sleep(200);
+    try {
+      const [port, ws] = readFileSync(`${prof}/DevToolsActivePort`, "utf8").split("\n");
+      if (ws) url = `ws://127.0.0.1:${port}${ws}`;
+    } catch { /* chưa có tệp: Chrome còn đang mở */ }
+  }
+  if (!url) { kill(); throw new Error("Chrome không mở được sau 60 giây"); }
+  return { url, async quit() {
+    if (chrome.exitCode === null) {
+      const gone = new Promise((y) => chrome.once("exit", y)), late = setTimeout(kill, 5000);
+      chrome.kill(); await gone; clearTimeout(late);
+    }
+    process.off("exit", kill);
+    wipe();
+  } };
 }
 
 // args: cờ thêm cho Chrome (vd. giả làm máy đang để giao diện tối). prefs: cài đặt sẵn trong hồ sơ của Chrome (vd. mức
@@ -41,6 +74,10 @@ export async function openChrome({ base, port = 9360, name = "r9", shots, args =
     for (const f of hooks.get(m.method) ?? []) f(m.params);
   });
   const send = (method, params = {}, sessionId) => new Promise((y, n) => { const id = ++seq; waits.set(id, [y, n]); ws.send(JSON.stringify({ id, method, params, sessionId })); });
+  // Nút tải trong trang lưu tệp thật: để vào hồ sơ thử, không bao giờ vào Downloads của người chạy bài thử.
+  const downloads = `${PROF}/downloads`;
+  mkdirSync(downloads, { recursive: true });
+  await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
   const { targetId } = await send("Target.createTarget", { url: "about:blank" });
   const { sessionId: S } = await send("Target.attachToTarget", { targetId, flatten: true });
   const P = (m, p) => send(m, p, S);
@@ -61,5 +98,5 @@ export async function openChrome({ base, port = 9360, name = "r9", shots, args =
   const close = () => { try { ws.close(); } catch {} chrome.kill(); };
   // Sự kiện CDP của tab (Fetch.requestPaused…): on("Fetch.requestPaused", (p) => …).
   const on = (method, f) => { if (!hooks.has(method)) hooks.set(method, []); hooks.get(method).push(f); };
-  return { P, ev, until, size, theme, shot, click, hover, key, type, close, on, reqs, logs };
+  return { P, ev, until, size, theme, shot, click, hover, key, type, close, on, reqs, logs, downloads };
 }

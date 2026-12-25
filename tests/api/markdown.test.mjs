@@ -308,5 +308,25 @@ console.log("Ô đầu của bảng không ngắt giữa từ (U9)");
   ok(!M.keepWhole("bao-cao-doanh-thu-quy-3-2026.xlsx") && !M.keepWhole(""), "từ dài từ 24 ký tự, ô trống: không ép một dòng");
 }
 
+console.log("Số tiền không rời đơn vị khi xuống dòng");
+{
+  const money = (s) => M.splitMoney(s).filter((_, k) => k % 2);
+  const TEXTS = ["Phí 650.000 đ mỗi tháng, gói lớn 1,5 triệu đồng.", "Từ 20 USD tới 1 250 000 VND/năm", "(99.000 ₫)",
+    "2 đồng nghiệp, 3 đội, 650.000đ, 5 đ", "650.000\nđ", "Không có số nào", ""];
+  eq(money(TEXTS[0]), ["650.000 đ", "1,5 triệu đồng"], "đ, triệu đồng");
+  eq(money(TEXTS[1]), ["20 USD", "1 250 000 VND"], "USD, VND, nhóm nghìn cách bằng dấu cách");
+  eq(money(TEXTS[2]), ["99.000 ₫"], "trong ngoặc");
+  eq(money("2 đội, 3 đêm, 12 km"), [], "chữ khác bắt đầu bằng đ, đơn vị khác: ngắt dòng bình thường");
+  eq(money(TEXTS[4]), [], "người viết tự xuống dòng thì giữ chỗ xuống dòng");
+  ok(TEXTS.every((s) => M.splitMoney(s).join("") === s && M.liveWords(s).join("") === s), "ghép lại đúng chữ gốc");
+  eq(M.liveWords("Phí (650.000 đ), nhé"), ["Phí", " ", "(650.000 đ),", " ", "nhé"],
+    "câu đang viết: số tiền là một chữ");
+  ok(M.liveWords("Phí 650.000").indexOf("650.000") === M.liveWords("Phí 650.000 đ").indexOf("650.000 đ"),
+    "đơn vị về sau: con số giữ nguyên vị trí trong dãy");
+  const t0 = performance.now();
+  M.splitMoney("9".repeat(200_000)); M.liveWords("9".repeat(200_000));
+  ok(performance.now() - t0 < 1000, "chuỗi chữ số rất dài không làm chậm", performance.now() - t0);
+}
+
 console.log(`\n${pass} đạt, ${fail} lỗi`);
 if (fail) process.exit(1);
