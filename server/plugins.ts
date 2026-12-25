@@ -629,14 +629,12 @@ export function setPref(uid: string, id: string, p: { enabled?: boolean; everywh
 // Trùng tên giữa các thư viện: thư viện cài trước (studio trước hết) giữ tên gốc, thư viện sau gọi theo kiểu Claude "thư-viện:skill",
 // nên mọi skill đều gọi được bằng một tên duy nhất.
 type CRow = { id: string; plugin_id: string; name: string; description: string; storage_path: string; use_count: number; enabled: number; report: string; last_used_at: number | null };
-type Cache = { rev: number; tags: number; at: number; rows: Row[]; meta: Map<string, { risk: Risk; licenses: string[] }>; lite: Map<string, PluginSummary["skills"]>;
+type Cache = { seq: number; rev: number; tags: number; at: number; rows: Row[]; meta: Map<string, { risk: Risk; licenses: string[] }>; lite: Map<string, PluginSummary["skills"]>;
   skills: Map<string, Skill[]>; tagged: Record<Studio, Map<string, Skill[]>> };
-const CG = globalThis as unknown as { __plRev?: number; __plCache?: Cache | null; __plBulk?: boolean };
+const CG = globalThis as unknown as { __plSeq?: number; __plRev?: number; __plCache?: Cache | null; __plBulk?: boolean };
 // Cài hàng loạt (plugjob.ts) đặt __plBulk: hàng nghìn thư viện được thêm liên tục trong vài giờ, dựng lại bộ đệm sau mỗi thư viện thì lượt chat
 // nào cũng phải chờ dựng lại cả kho. Khi đó giữ bộ đệm cũ tối đa 60 giây (thư viện mới vào chat chậm tối đa một phút), chat vẫn mượt.
 const touch = () => { CG.__plRev = (CG.__plRev ?? 0) + 1; if (!CG.__plBulk) CG.__plCache = null; };
-/** Thế hệ bộ đệm plugin: tăng mỗi khi thư viện / skill đổi (touch). D4 dùng làm một phần khóa nhớ đệm tập ứng viên định tuyến. */
-export const pluginCacheGen = () => CG.__plRev ?? 0;
 // D4: đăng ký nguồn embed kho skill một lần. enumerate đọc bộ đệm skill hiện tại; payer là chủ sở hữu (chịu chi phí embed).
 const SV = globalThis as unknown as { __skillVecReg?: boolean };
 function ensureSkillVec() {
@@ -701,7 +699,7 @@ function snap(): Cache {
   }
   // Dựng sẵn chỉ mục của bộ định tuyến skill ở nền, không để lượt chat kế tiếp phải chờ.
   void warmSkillIndex([...skills.values()].flat()).catch(() => {});
-  const cache = (CG.__plCache = { rev: CG.__plRev ?? 0, tags: t, at: Date.now(), rows, meta, lite, skills, tagged });
+  const cache = (CG.__plCache = { seq: (CG.__plSeq = (CG.__plSeq ?? 0) + 1), rev: CG.__plRev ?? 0, tags: t, at: Date.now(), rows, meta, lite, skills, tagged });
   // D4: embed kho skill cho bộ chọn theo nghĩa. Mặc định TẮT (SYNCHRO_SKILL_EMBED != "1") để không thêm tải / chi phí lên VPS đang chạy;
   // chỉ chạy ở nền khi quản trị viên bật và đã nhập khóa embedding. embedPending bỏ qua skill đã embed và không đổi nội dung.
   if (process.env.SYNCHRO_SKILL_EMBED === "1") { ensureSkillVec(); queueSkillEmbed(); }
@@ -768,6 +766,17 @@ const userSkillsSig = (uid: string) => {
   const r = init().prepare("SELECT COUNT(*) AS n, COALESCE(SUM(enabled), 0) AS e, COALESCE(MAX(updated_at), 0) AS u FROM skills WHERE user_id = ?").get(uid) as { n: number; e: number; u: number };
   return `${r.n}:${r.e}:${r.u}`;
 };
+/** Dấu của mọi thứ quyết định bộ skill một người thấy trong chat: kho đã dựng, thư viện tự bật / tắt, skill thêm bớt ở
+ *  từng mục, skill tự viết và skill bật riêng cho dự án. Đọc từ cơ sở dữ liệu, không từ bộ đếm trong tiến trình: lúc
+ *  đổi bản hai máy chủ cùng chạy, người dùng đổi ở máy chủ này thì máy chủ kia cũng thấy. */
+export function skillsStamp(uid: string, project: string | null): string {
+  const d = init();
+  const over = d.prepare("SELECT studio, name, added FROM skill_studio_user WHERE user_id = ? ORDER BY studio, name");
+  const mine = d.prepare(`SELECT skill_id FROM skill_enablement WHERE scope = 'project' AND scope_id = ?
+    AND skill_id IN (SELECT id FROM skills WHERE user_id = ?) ORDER BY skill_id`);
+  return JSON.stringify([snap().seq, userSkillsSig(uid), [...prefsOf(uid).values()], over.all(uid), project,
+    project ? mine.all(project, uid) : []]);
+}
 function computeSummary(uid: string): StudioSummary {
   const act = active(uid);
   return Object.fromEntries(STUDIOS.map((s) => { const r = studioSkills(uid, s, act); return [s, { name: r.plugins.slice(0, 6).join(", "), skills: r.skills.length, autoTotal: r.autoTotal, catalogLibs: r.catalogLibs, auto: r.auto }]; })
