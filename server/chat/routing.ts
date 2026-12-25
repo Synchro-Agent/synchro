@@ -694,8 +694,9 @@ function browserCtx(
  * mang nội dung không đáng tin (kết quả Orchestra có chữ trang web) nên bắt đầu ở trạng thái hạ quyền ghi.
  */
 type TurnOpts = { auto?: boolean; untrusted?: boolean };
-// Tài khoản đang bận lượt khác mà Tự động còn model sẵn sàng: chờ ngắn thôi (lượt kia có khi vừa xong) rồi chuyển.
-const AUTO_LOCK_MS = 3000;
+// Tài khoản đang bận lượt khác mà Tự động còn model sẵn sàng: chờ chừng này rồi mới chuyển. Rút ngắn thì nhanh hơn vài
+// giây nhưng câu trả lời đến từ model xếp sau, nên giữ nguyên.
+const AUTO_LOCK_MS = 10_000;
 // Đường nhanh chạy chừng này mới dựng sẵn phần của lượt đầy đủ: lúc đầu máy đang bận khởi động CLI.
 const SPARE_MS = 700;
 async function chatTurn(
