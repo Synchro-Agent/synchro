@@ -107,6 +107,23 @@ const FOOT = `(() => {
   return { out, cut };
 })()`;
 
+// Màn phiên mới khi ô soạn cao lên: mép dưới thẻ Home Studio còn cách ô soạn đủ cho linh vật (49px trên mép ô; 16px khi
+// tắt linh vật), lời chào không bị mép trên cắt ngang, lớp cực quang của Prism vẫn phủ tới đáy khung.
+const GROWN = `(() => {
+  const home = document.querySelector(".cs-home").getBoundingClientRect();
+  const card = document.querySelector(".ag-cs-home-panel-seat").getBoundingClientRect();
+  const box = document.querySelector(".cs-home .cs-composer").getBoundingClientRect();
+  const words = document.createRange(); words.selectNode(document.querySelector(".cs-greet").lastChild);
+  const mark = document.querySelector(".home-greeting-mark").getBoundingClientRect();
+  const text = words.getBoundingClientRect();
+  const cut = [mark, text].some((r) => home.top > r.top + 6 && home.top < r.bottom - 1);
+  const aura = document.querySelector(".cs-home>.ag-cs-ripple-host")?.getBoundingClientRect();
+  const crab = document.documentElement.getAttribute("data-ag-cs-has-crab") === "1";
+  return { gap: Math.round(box.top - card.bottom), need: crab ? 49 : 16, crab,
+    over: Math.round(box.bottom - home.bottom), cut,
+    bare: aura ? Math.round(home.bottom - aura.bottom) : 0 };
+})()`;
+
 const demo = Date.now();
 try {
   await P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: B });
@@ -184,6 +201,28 @@ try {
         `${tag}: thanh dưới có cụm số đo vẫn trọn, tên model không cắt dở`, f2);
       await shot(`session-${k}-${w}`);
     }
+  }
+  // Cấu hình ghi đè lên bản đã lưu của tài khoản, nên linh vật phải nói rõ bật hay tắt.
+  const pets = { ...THEMES.obsidian, mascot: "quad-minis", features: { mascot: true } };
+  const bare = { ...THEMES.alabaster, mascot: "off" };
+  for (const [w, h, cfg] of [[1440, 900, pets], [1280, 720, pets], [1024, 768, pets], [390, 844, pets],
+    [1280, 720, bare], [390, 844, bare]]) {
+    await t.size(w, h, w < 500);
+    await ev(`localStorage.setItem("u:${uid}:codePrism", ${JSON.stringify(JSON.stringify(cfg))})`);
+    await P("Page.navigate", { url: "about:blank" });
+    await P("Page.navigate", { url: B + "/code" });
+    await until(`/Chỉ đếm/.test(document.querySelector(".ag-cs-home-panel-seat")?.textContent ?? "")`, 60000,
+      "thẻ Home Studio");
+    await sleep(1200);
+    const fits = (g) => g.crab === (cfg === pets) && g.gap >= g.need && g.over <= 0 && !g.cut && g.bare <= 0;
+    const at = `${w}x${h}${cfg === bare ? " tắt linh vật" : ""}`, rest = await ev(GROWN);
+    ok(fits(rest), `${at}: ô soạn trống không phủ thẻ Home Studio, còn chỗ trên mép ô`, rest);
+    await ev(`document.querySelector('[data-testid="cs-editor"]').focus()`);
+    await t.type("Viết hàm đọc tệp cấu hình.\n" + "Mỗi môi trường một tệp riêng, ".repeat(9));
+    await sleep(900);
+    const grown = await ev(GROWN);
+    ok(fits(grown), `${at}: gõ nhiều dòng thì trang cuộn theo, thẻ vẫn đứng trên ô soạn`, grown);
+    await shot(`grown-${w}${cfg === bare ? "-khong-linh-vat" : ""}`);
   }
   ok(!(t.logs ?? []).length, "không có lỗi trong trang", t.logs);
 } catch (e) {

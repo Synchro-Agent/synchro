@@ -436,8 +436,13 @@ function Foot({ model, kind, cur, sub }: {
   const plan = auto || !cur ? tr("Gói hay khóa API của từng hãng")
     : st?.sub ? `${st.sub.name}${st.sub.plan ? ` ${st.sub.plan}` : ""}`
     : tf("{name} · khóa API", { name: cur.code?.plan ?? cur.name });
-  const note = (auto || !cur ? tr("Dùng gói đã đăng nhập của từng hãng, hãng chưa có gói thì dùng khóa API")
-    : codeNote(cur, cur.models.some((x) => codeOnly(x.key)))) || tr("Khóa API của bạn");
+  // Lý do đầy đủ (codeNote) đã nằm ở đầu nhóm của hãng ngay trong bảng; chân bảng chỉ nhắc ngắn cho vừa chỗ cạnh nút.
+  const agent = cur?.code?.agent ?? "";
+  const why = cur?.code?.why;
+  const note = auto || !cur ? tr("Có gói thì dùng gói, không thì khóa API")
+    : why === "upgrade" ? tf("Gói này chưa có {agent}", { agent })
+    : why === "login" ? tf("Chưa đăng nhập gói có {agent}", { agent })
+    : tr("Khóa API của bạn");
   const go = (href: string) => { location.href = href; };
   const live = st?.vendors?.filter((v) => v.mode !== "none") ?? [];
   return (
@@ -487,7 +492,7 @@ function Foot({ model, kind, cur, sub }: {
               <span className="flex flex-1 min-w-0 flex-col gap-0.5 text-left">
                 <span data-testid="model-selector-plan-name" className="truncate cs-mplan-n" data-notr>
                   {plan}</span>
-                {note && <span data-testid="model-selector-plan-subtitle" className="truncate cs-mplan-s">{note}</span>}
+                {note && <span data-testid="model-selector-plan-subtitle" className="cs-mplan-s">{note}</span>}
               </span>
               <span className="cs-mplan-b">{tr("Nâng cấp")}</span>
             </div>

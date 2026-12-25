@@ -90,8 +90,10 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
 .cs-row-b>svg{flex:none}
 .cs-row-age{flex:none;font-size:11px;line-height:20px;font-variant-numeric:tabular-nums;color:var(--muted-foreground)}
 /* Dấu đang chạy / cần bạn đứng ở lề trái của hàng, tên phiên luôn thẳng một cột. */
-.cs-row>:is(.cs-spin,.cs-dot){position:absolute;left:4px;top:16px;translate:0 -50%}
-.cs-row>.cs-dot{left:7px}
+/* Không đặt top: phần tử tuyệt đối khi đó bắt đầu ngang đầu dòng tên, dù Prism đổi lề trong của hàng; lề 10px đưa nó
+   tới giữa dòng cao 20px. Chấm cao số lẻ nên lùi nửa điểm cho nét. */
+.cs-row>:is(.cs-spin,.cs-dot){position:absolute;left:4px;margin-top:10px;translate:0 -50%}
+.cs-row>.cs-dot{left:7px;translate:0 calc(-50% - .5px)}
 /* Prism đặt vòng quay ở position:relative cho mọi nơi; trong hàng phiên nó phải rời dòng chữ để tên không thụt vào. */
 html:has(.cs-root) .cs-row>.cs-spin{left:3px;position:absolute!important}
 .cs-row-acts{display:none;gap:2px;margin:-2px 0}
@@ -307,17 +309,21 @@ html[data-ag-cs-has-crab="1"] .cs-col{padding-bottom:48px}
 .cs-dock .cs-composer{max-width:728px;margin:0 auto}
 /* Trang phiên mới theo khung trang chủ của replica: một cột giữa rộng 48rem; lời chào (dấu, tiêu đề, thẻ Home Studio
    Prism chèn vào) canh giữa, ô soạn và gợi ý rộng bằng cột nên mép trái thẳng hàng. */
-/* Canh giữa dọc bằng lề tự động của cột, không dùng justify-content:center: nội dung cao hơn khung (bảng thống kê mở
-   rộng) mà canh kiểu đó thì phần tràn lên trên không cuộn tới được, tiêu đề bị cắt. */
-.cs-home{container:cs-home / inline-size;flex:1;display:flex;flex-direction:column;align-items:center;
-  padding:0 24px 12px;overflow-y:auto}
-.cs-home-col{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;max-width:728px;min-height:0;
-  margin:auto 0}
+/* Cột tự cuộn, .cs-home đứng yên: Prism trải lớp cực quang kín .agy-home, khung đó mà cuộn thì lớp nền trôi theo và lòi
+   ra một dải trống ở đáy. */
+.cs-home{container:cs-home / inline-size;flex:1;min-height:0;display:flex;flex-direction:column}
+.cs-home-col{display:flex;flex-direction:column;align-items:center;gap:12px;flex:1;min-height:0;box-sizing:border-box;
+  width:100%;padding:0 24px 12px;overflow-y:auto}
+/* Canh giữa dọc bằng hai lò xo ở hai đầu, không dùng justify-content:center: nội dung cao hơn khung (bảng thống kê mở
+   rộng) mà canh kiểu đó thì phần tràn lên trên không cuộn tới được, tiêu đề bị cắt. Lề âm bù lại khe 12px của cột. */
+.cs-home-col::before,.cs-home-col::after{content:"";flex:1 0 0}
+.cs-home-col::before{margin-bottom:-12px}
+.cs-home-col::after{margin-top:-12px}
 /* Không phần nào co lại: thẻ Home Studio của Prism luôn hiện trọn như trên ứng dụng gốc. Khung thấp hơn nội dung thì cả
    trang cuộn, ô soạn dính ở đáy nên lúc nào cũng gõ được. */
-.cs-home-col>*{flex:none}
+.cs-home-col>*{flex:none;max-width:min(728px,100%)}
 /* Không đặt chiều rộng: nhóm ôm theo thẻ Home Studio (thẻ canh đầu trong khung của nó) nên thẻ nằm giữa cột. */
-.cs-hello{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:100%;text-align:center}
+.cs-hello{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
 /* Dấu trên lời chào nằm giữa dòng riêng của nó; cỡ và màu là luật .home-greeting-mark của Prism. */
 .cs-greet>.home-greeting-mark{display:block;margin:0 auto 12px}
 /* Cách thẻ Home Studio (hay lời chào) khoảng 50px như trang chủ của chủ nhà gốc. Dưới ô soạn cách gợi ý 16px: vầng
@@ -528,7 +534,7 @@ body:has([data-testid="ag-prism-dock-host"][data-dock-open="1"]) .cs-toast{z-ind
   .cs-scrim{display:block;position:absolute;inset:0;z-index:29;background:#0006}
   .cs-head{padding:0 10px}
   .cs-dock{padding-bottom:12px}
-  .cs-home{padding:0 14px 8px}
+  .cs-home-col{padding:0 14px 8px}
 }
 @media (prefers-reduced-motion:reduce){.cs-split .cs-side{transition:none}}
 
@@ -665,7 +671,9 @@ button.cs-mi,a.cs-mi{width:100%;border:0;background:none;color:inherit;font:inhe
 :where(.divide-y>:not(:last-child)){border-bottom:1px solid var(--border)}
 .cs-setdlg-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;
   padding:12px 15px}
-.cs-setdlg-row-t{display:flex;flex-direction:column;gap:2px;flex:1 1 160px;min-width:160px}
+/* Chữ được ít nhất 280px (chừng 45 ký tự một dòng); nhóm nút không còn chỗ thì xuống dòng dưới thay vì ép chữ thành
+   cột hẹp. */
+.cs-setdlg-row-t{display:flex;flex-direction:column;gap:2px;flex:1 1 280px;min-width:min(280px,100%)}
 .cs-setdlg-row-t [data-k="t"]{font-size:13.5px;font-weight:400;color:var(--foreground)}
 .cs-setdlg-row-t [data-k="d"]{font-size:12px;line-height:1.4;color:var(--muted-foreground)}
 .cs-setdlg-row[data-stacked] .cs-setdlg-row-t{flex-basis:100%}
@@ -753,13 +761,24 @@ html[data-ag-cs-theme="light"] .cs-setdlg-switch .ag-cs-switch-thumb{background:
 .cs-drop-zone .cs-row-btns{justify-content:center}
 .cs-drop-zone .cs-chip:not([data-primary]){border:1px solid var(--border)}
 .cs-drop-zone[data-over]{border-color:var(--muted-foreground);background:var(--secondary)}
-.cs-pal{width:min(560px,100%);display:flex;flex-direction:column;border-radius:14px;overflow:hidden}
-.cs-pal-in{padding:14px 16px;text-overflow:ellipsis;border:0;border-bottom:1px solid var(--border);background:none;
-  color:inherit;  font:inherit;font-size:15px;outline:none}
-.cs-pal-list{max-height:50vh;overflow-y:auto;padding:6px}
+/* Khung như agy-fastpick của chủ nhà gốc: hộp đệm 10px, ô gõ là một ô có viền. Prism ấn định đệm ngang 10px cho ô gõ,
+   bằng đệm của hàng lệnh; danh sách lùi 1px cho viền ô, nên chữ gợi ý và tên lệnh thẳng một cột. */
+.cs-pal{width:min(560px,100%);box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:10px;
+  border-radius:14px;overflow:hidden}
+.cs-pal-in{flex:none;box-sizing:border-box;width:100%;height:40px;padding:0 10px;text-overflow:ellipsis;
+  border:1px solid var(--border);border-radius:8px;background:var(--background);color:inherit;font:inherit;
+  font-size:14px;outline:none}
+/* Còn lệnh bên dưới thì hàng cuối mờ dần, không để lại một mẩu dấu chữ ở mép; phần đệm giữ cho hàng cuối cùng rõ. */
+.cs-pal-list{max-height:50vh;overflow-y:auto;padding:0 1px 12px;margin-bottom:-10px;
+  mask-image:linear-gradient(#000 calc(100% - 20px),transparent)}
 
-/* Hộp Repo GitHub: tâm nút đóng ngang dòng tiêu đề (cao 24px), nút Clone cao bằng ô nhập bên cạnh. */
-.cs-dialog .gh-head .icon-btn{margin-block:-4px}
+/* Hộp Repo GitHub: tâm nút đóng ngang dòng tiêu đề (cao 24px), nút Clone cao bằng ô nhập bên cạnh. Đoạn mô tả có hàng
+   riêng dưới tiêu đề, dài tới mép phải của nội dung chứ không dừng trước nút đóng. */
+.cs-dialog .gh-head{display:grid;grid-template-columns:auto 1fr auto;gap:0 12px;align-items:start}
+.cs-dialog .gh-head>div{display:contents}
+.cs-dialog .gh-head p{grid-column:2/-1;grid-row:2}
+/* Lề phải âm: dấu đóng, không phải ô bấm trong suốt quanh nó, thẳng mép phải của nội dung. */
+.cs-dialog .gh-head .icon-btn{margin:-4px -7px -4px 0}
 html .cs-dialog .gh-url .btn{height:36px}
 
 /* Bảng ngữ cảnh / mức dùng: tiêu đề, thanh phần trăm theo nhóm (độ mờ khác nhau), từng dòng số liệu. */
@@ -806,12 +825,14 @@ body:has(> #ag-prism-wp-hud:not([hidden])) .cs-tips{visibility:hidden}
    của gợi ý nhường chỗ để ô soạn và gợi ý nằm trọn trong khung, không phải cuộn. */
 @media (max-height:940px){
   .cs-hint,.cs-tip .cs-muted{display:none}
-  .cs-home{padding-bottom:8px}
+  .cs-home-col{padding-bottom:8px}
   .cs-tip{padding:8px 14px}
   /* Prism chừa 68px trống trên lời chào; lấy lại phần đó để cả thẻ Home Studio, ô soạn và gợi ý cùng nằm trọn trong
      khung. */
   .cs-home .cs-hello{margin-top:-60px}
-  .cs-home .cs-composer{margin-top:-28px}
+  /* Có linh vật thì Prism đệm sẵn dưới thẻ, nên lùi lại một phần; tắt linh vật thì không có phần đệm đó. */
+  .cs-home .cs-composer{margin-top:8px}
+  html[data-ag-cs-has-crab="1"] .cs-home .cs-composer{margin-top:-28px}
 }
 /* Cột hẹp: gợi ý còn mỗi tên, tối đa hai dòng. */
 @container cs-home (max-width:560px){
@@ -960,6 +981,10 @@ body:has(> #ag-prism-wp-hud:not([hidden])) .cs-tips{visibility:hidden}
   border-radius:5px;background:none;color:var(--muted-foreground);cursor:pointer}
 .cs-tab-x:hover{background:var(--secondary);color:var(--foreground)}
 .cs-pane-b{flex:1;min-height:0;position:relative}
+/* Thẻ con, hàng tệp, hàng repo là của Synchro: màu chọn / rê của chúng pha từ màu chữ của Prism, nên cùng
+   tông với dải thẻ bên trên và thấy được trên mọi nền khung. */
+.cs-pane-b,.cs-dialog{--hover:color-mix(in srgb,var(--foreground) 8%,transparent)}
+.cs-pane-b .tp-tab,.cs-pane-b .tp-tab>button{border-radius:6px}
 .cs-root .cs-pane-b .tp-xterm{background:none}
 .cs-pane-in{position:absolute;inset:0;display:flex;flex-direction:column;min-height:0}
 .cs-pane-in[hidden]{display:none}
@@ -979,8 +1004,11 @@ body:has(> #ag-prism-wp-hud:not([hidden])) .cs-tips{visibility:hidden}
 /* Nút bàn phím nổi của Monaco đè lên code trên màn chạm; chạm vào chữ đã mở bàn phím rồi. */
 .cs-pane-b .monaco-editor .iPadShowKeyboard{display:none!important}
 .cs-art-f{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;font-size:11.5px;flex:none}
-.cs-fix{display:flex;align-items:center;gap:8px;margin:6px 8px 8px;padding:6px 8px;font-size:12.5px;flex:none}
-.cs-fix>span{flex:1}
+.cs-fix{display:flex;align-items:center;gap:8px;margin:6px 8px 8px;padding:8px;font-size:12.5px;flex:none}
+/* Lỗi là thứ cần đọc nhất ở dải này: xuống dòng, tối đa ba dòng rồi mới "…". */
+.cs-fix-t{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;
+  overflow-wrap:anywhere;line-height:18px}
+.cs-fix>button{flex:none}
 .cs-frame{width:100%;height:100%;border:0;display:block}
 .cs-run{display:flex;flex-direction:column;min-height:0}
 .cs-run-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;font-size:12.5px}
@@ -1053,7 +1081,7 @@ body:has(> #ag-prism-wp-hud:not([hidden])) .cs-tips{visibility:hidden}
   /* Bảng tổng quan nổi trên cột hẹp: phủ hết bề ngang, không chừa một dải chữ bị cắt bên cạnh. */
   & .cs-work[data-ov="float"]>.cs-ovw{left:0}
   & .cs-ov{width:auto}
-  & .cs-home{padding-inline:14px}
+  & .cs-home-col{padding-inline:14px}
   /* Lời chú một dòng riêng, hai nút đứng cạnh nhau ở dòng dưới. */
   & .cs-edit-r .cs-muted{flex:1 0 100%}
 }
@@ -1103,7 +1131,7 @@ body:has(> #ag-prism-wp-hud:not([hidden])) .cs-tips{visibility:hidden}
   .cs-row{align-items:center}
   .cs-row-m{justify-content:center;min-height:32px}
   .cs-row-age{line-height:32px}
-  .cs-row>:is(.cs-spin,.cs-dot){top:50%}
+  .cs-row>:is(.cs-spin,.cs-dot){top:50%;margin-top:0}
   .cs-row:has(.cs-row-b)>:is(.cs-spin,.cs-dot){top:18px}
   .cs-chip{height:40px;border-radius:999px}
   .cs-row-btns,.cs-edit-r{gap:8px}
@@ -1168,12 +1196,15 @@ body:has(> #ag-prism-wp-hud:not([hidden])) .cs-tips{visibility:hidden}
   .cs-aux{min-width:44px;justify-content:center}
   .cs-art-h{gap:14px}
   .cs-dialog .btn,.cs-dialog .gh-url input,.cs-dialog .gh-search input,.cs-dialog .gh-repo{min-height:40px}
-  .cs-dialog .gh-head .icon-btn{width:40px;height:40px;margin-block:-8px}
+  /* Luật chung của Synchro cho nút này tối thiểu 44px trên màn chạm. */
+  .cs-dialog .gh-head .icon-btn{width:44px;height:44px;margin:-10px -13px -10px 0}
   .cs-pane-b :is(.icon-btn,.tp-x)::after{content:"";position:absolute;left:50%;top:50%;width:40px;height:40px;
     translate:-50% -50%}
   /* Cài đặt. */
   .cs-mrow:not(.cs-mrow-auto){height:40px}
-  .cs-mrow.cs-mplan{height:44px}
+  /* Prism ấn định đệm và chiều cao tối thiểu của hàng: nới bằng phần chữ, để câu dài xuống dòng thì hàng cao thêm. */
+  .cs-mrow.cs-mplan{height:auto}
+  .cs-mplan>span:first-child{min-height:36px;justify-content:center}
   .cs-setdlg-tab{white-space:nowrap;width:auto}
   .cs-setdlg-find input{height:40px}
   .cs-setdlg-find>svg{top:13px}

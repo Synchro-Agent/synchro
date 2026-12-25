@@ -75,3 +75,59 @@ export function useWholeOnly(row: RefObject<HTMLElement | null>, on: boolean) {
     return () => io.disconnect();
   }, [row, on]);
 }
+
+/** Màn phiên mới: ô soạn dính đáy khung nên khi nó cao lên (gõ nhiều dòng, dán log) hay khung thấp, nó phủ lên cuối thẻ
+ *  Home Studio, cùng dải linh vật đứng trên mép ô. Trang cuộn theo đúng phần thiếu để ô soạn đứng ở chỗ tự nhiên của
+ *  nó, dưới thẻ. Người dùng tự cuộn thì thôi, tới khi ô soạn cao thêm. */
+export function useHomeClear(home: RefObject<HTMLElement | null>, on: boolean) {
+  useLayoutEffect(() => {
+    const h = home.current;
+    const box = h?.querySelector<HTMLElement>(".cs-composer"), hello = h?.querySelector<HTMLElement>(".cs-hello");
+    const next = box?.nextElementSibling;
+    if (!on || !h || !box || !hello || !next) return;
+    const words = document.createRange();
+    const title = hello.querySelector("h1")?.lastChild, mark = hello.querySelector(".home-greeting-mark");
+    if (title) words.selectNode(title);
+    const greet = [mark, title && words].filter((x) => !!x);
+    let last = h.scrollTop, tall = box.offsetHeight, held = false;
+    // Chỗ tự nhiên của ô soạn suy từ phần đứng ngay sau nó: phần đó không dính nên luôn nằm đúng dòng chảy của trang.
+    const need = () => {
+      const b = getComputedStyle(box), c = getComputedStyle(h);
+      const gap = parseFloat(b.marginBottom) + (parseFloat(c.rowGap) || 0);
+      const end = next.getBoundingClientRect().top - gap - h.getBoundingClientRect().top + h.scrollTop;
+      const floor = h.clientHeight - parseFloat(c.paddingBottom) - (parseFloat(b.bottom) || 0);
+      const to = Math.max(0, Math.ceil(end - floor));
+      // Mép trên không cắt ngang dấu hay chữ lời chào: chạm vào phần nào thì cuộn qua hết phần đó.
+      const zero = h.getBoundingClientRect().top - h.scrollTop;
+      for (const b of greet) {
+        const r = b.getBoundingClientRect(), top = r.top - zero, bottom = r.bottom - zero;
+        if (to > top + 5 && to < bottom) return Math.ceil(bottom);
+      }
+      return to;
+    };
+    const fit = (grew: boolean) => {
+      const to = need();
+      if (Math.abs(h.scrollTop - last) > 1 && !(grew && to > h.scrollTop)) return;
+      h.scrollTop = to;
+      last = h.scrollTop;
+    };
+    const frame = new ResizeObserver(() => {
+      const now = box.offsetHeight, grew = now > tall;
+      tall = now;
+      fit(grew);
+    });
+    frame.observe(box);
+    frame.observe(h);
+    // Thẻ Home Studio do Prism chèn vào sau. Người dùng tự mở rộng thẻ hay đổi thẻ con thì trang đứng yên: nút vừa bấm
+    // không được chạy khỏi con trỏ.
+    const card = new ResizeObserver(() => { if (!held) fit(false); });
+    card.observe(hello);
+    const hold = () => { held = true; };
+    hello.addEventListener("pointerdown", hold);
+    hello.addEventListener("keydown", hold);
+    return () => {
+      frame.disconnect(); card.disconnect();
+      hello.removeEventListener("pointerdown", hold); hello.removeEventListener("keydown", hold);
+    };
+  }, [home, on]);
+}

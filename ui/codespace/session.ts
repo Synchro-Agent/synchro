@@ -16,6 +16,7 @@ import { isStyle, type CodeStyle } from "../../shared/codestyle";
 import type { PermMode } from "../../shared/types/code";
 import type { OrchState } from "../../shared/orchestra";
 import { closeFolded, foldAgentEvent, interruptFolded } from "../../shared/agentfold";
+import { sessionTitle } from "../../shared/sessiontitle";
 import {
   agentRunInfo, alreadyRunning, attachAgent, GONE, stopAgent, streamAgent, wsStatus, type AgentLine, type PlanItem,
 } from "../wsclient";
@@ -258,7 +259,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
       if (!nodes.length) return;
       id = nodes[0].id;
       loadedSid.current = id;
-      onCreate(id, nodes[0].user.replace(/\s+/g, " ").trim().slice(0, 40) || tr("Phiên code"));
+      onCreate(id, sessionTitle(nodes[0].user) || tr("Phiên code"));
     }
     const lean = nodes.map((n) => (n.steps ? {
       ...n, steps: n.steps.map((x) => (x.k === "tool" && x.image ? { ...x, image: undefined } : x)),
@@ -273,7 +274,7 @@ export function useCodeSession({ sid, model, say, onCreate, onMeta, onUi }: Opts
     if (!codePrefsNow()?.sync || json === pushed.current) return;
     pushed.current = json;
     const at = id;
-    pushSession(id, nodes[0]?.user.slice(0, 40) || tr("Phiên code"), data, (merged) => {
+    pushSession(id, sessionTitle(nodes[0]?.user ?? "") || tr("Phiên code"), data, (merged) => {
       if (loadedSid.current === at && !busyRef.current) apply(merged);
     });
   }, [nodes, sel, ctx, perm, style, view, suggest, loaded]); // eslint-disable-line react-hooks/exhaustive-deps

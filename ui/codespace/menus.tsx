@@ -327,8 +327,8 @@ export function Palette({ items, onClose }: { items: PalItem[]; onClose: () => v
   return createPortal(
     <div className="cs-veil cs-veil-top" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="agy-fastpick cs-pal" role="dialog" aria-label={tr("Bảng lệnh")} {...{ [FLOATING]: "" }}>
-        <input autoFocus type="text" value={q} aria-label={tr("Bảng lệnh")} className="cs-pal-in"
-          placeholder={tr("Gõ lệnh: đổi chế độ, đổi luật, tìm lịch sử, xuất .md…")}
+        <input autoFocus type="text" value={q} aria-label={tr("Bảng lệnh")} className="agy-field cs-pal-in"
+          placeholder={tr("Gõ lệnh: đổi chế độ, đổi luật, tìm lịch sử…")}
           onChange={(e) => { setQ(e.target.value); setI(0); }}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") { e.preventDefault(); setI((i + 1) % Math.max(1, shown.length)); }

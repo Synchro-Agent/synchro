@@ -360,7 +360,7 @@ export function CodePanel({ panel, setPanel, say, onFix }: {
       </div>
       {panel.tab === "preview" && err && (
         <div className="agy-callout cs-fix" role="alert" data-testid="cs-autofix">
-          <span className="cs-ell" title={err}>✖ {err.slice(0, 120)}</span>
+          <span className="cs-fix-t">✖ {err}</span>
           <button type="button" className="cs-chip" data-primary onClick={() => onFix(err, code, panel.name)}>
             <I.Wrench size={13} />{tr("Auto-Fix")}</button>
         </div>

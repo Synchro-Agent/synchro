@@ -9,6 +9,7 @@ import { sdir, wsAllowed } from "../../../server/workspace";
 import { acquire, withSlot } from "../../../server/turngate";
 import { withUsage } from "../../../server/usage";
 import { MAX_FILES_PER_MESSAGE } from "../../../shared/fileproc/types";
+import { sessionTitle } from "../../../shared/sessiontitle";
 import type { Upload } from "../../../server/uploads";
 import { timed } from "../../../server/servertiming";
 import { drainingResponse } from "../../../server/drain";
@@ -50,7 +51,8 @@ export const POST = timed(async (req: Request) => {
   if (liveCount(c.user.id) >= MAX_LIVE_RUNS) return Response.json({ error: `Bạn đang có ${MAX_LIVE_RUNS} phiên Code chạy cùng lúc. Hãy chờ một phiên xong hoặc bấm Dừng.` }, { status: 429 });
   const node = cleanNode(rawNode);
 
-  const run = RunService.startCode({ uid: c.user.id, sid, node, title: String(node?.user ?? "").replace(/\s+/g, " ").trim().slice(0, 40) || undefined }, (emit0, signal) =>
+  const title = sessionTitle(String(node?.user ?? "")) || undefined;
+  const run = RunService.startCode({ uid: c.user.id, sid, node, title }, (emit0, signal) =>
     // Mọi lời gọi model của lượt này được tính vào mức dùng của tài khoản (Synchro Code).
     withUsage(c.user.id, "code", async () => {
       // Tệp agent đã sửa trong lượt (để đánh giá phiên cuối lượt, kể cả thư mục chưa phải repo git).

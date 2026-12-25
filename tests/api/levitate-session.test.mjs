@@ -5,8 +5,8 @@
 // Chạy không cần máy chủ: node tests/api/levitate-session.test.mjs
 import { loadTs } from "../lib/ts.mjs";
 
-const { "ui/codespace/compose": C, "ui/codespace/work": W } =
-  await loadTs(["ui/codespace/compose", "ui/codespace/work"]);
+const { "ui/codespace/compose": C, "ui/codespace/work": W, "shared/sessiontitle": S } =
+  await loadTs(["ui/codespace/compose", "ui/codespace/work", "shared/sessiontitle"]);
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => {
   c ? pass++ : fail++;
@@ -193,6 +193,20 @@ console.log("— khung soạn / chạy thử và workspace");
   ok(W.okBranch("feat/login-2") && !W.okBranch("a..b") && !W.okBranch("-x") && !W.okBranch("có dấu") && !W.okBranch(""),
     "tên nhánh hợp lệ theo đúng điều kiện của máy chủ");
   ok(W.repoShort("acme/web") === "web" && W.repoShort("solo") === "solo", "đầu khung ghi tên repo gọn");
+}
+
+console.log("— tên phiên");
+{
+  const long = "Sửa lỗi phiên đăng nhập hết hạn sớm khi đồng hồ máy bị lệch so với máy chủ rồi viết thêm bài thử";
+  const cut = S.sessionTitle(long);
+  ok(S.sessionTitle("  Sửa   lỗi\nđăng nhập ") === "Sửa lỗi đăng nhập", "câu ngắn giữ nguyên, gộp khoảng trắng");
+  ok(cut.length <= 80 && cut.endsWith("…") && long.startsWith(cut.slice(0, -1) + " "),
+    "câu dài dừng ở cuối một từ và có dấu …", cut);
+  ok(S.sessionTitle("một hai, ba bốn năm", 9) === "một hai…", "không để dấu câu đứng trước dấu …",
+    S.sessionTitle("một hai, ba bốn năm", 9));
+  const url = S.sessionTitle("https://example.test/" + "a".repeat(200));
+  ok(url.length <= 80 && url.endsWith("…"), "một từ dài hơn cả tên thì cắt trong từ đó", url);
+  ok(S.sessionTitle("   ") === "", "câu trống cho tên trống");
 }
 
 console.log(`\n${pass} đạt, ${fail} lỗi`);
