@@ -102,11 +102,13 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
   color:color-mix(in srgb,var(--muted-foreground) 80%,transparent)}
 .cs-row-b>svg{flex:none}
 .cs-row-age{flex:none;font-size:11px;line-height:20px;font-variant-numeric:tabular-nums;color:var(--muted-foreground)}
-/* Dấu đang chạy / cần bạn đứng ở lề trái của hàng, tên phiên luôn thẳng một cột. */
+/* Dấu đang chạy / cần bạn đứng ở lề trái của hàng, tên phiên luôn thẳng một cột. Vạch chọn của Prism nằm đúng chỗ đó
+   nên nhường cho dấu; hàng đang chọn vẫn nhận ra bằng nền. */
 .cs-row>:is(.cs-spin,.cs-dot){position:absolute;left:4px;top:16px;translate:0 -50%}
 .cs-row>.cs-dot{left:7px}
 /* Prism đặt vòng quay ở position:relative cho mọi nơi; trong hàng phiên nó phải rời dòng chữ để tên không thụt vào. */
 html[data-code-space] .cs-row>.cs-spin{left:3px;position:absolute!important}
+html[data-code-space] .cs-row:has(>:is(.cs-spin,.cs-dot))::before{display:none!important}
 .cs-row-acts{display:none;gap:2px;margin:-2px 0}
 .cs-row:is(:hover,:focus-within,:has(>[data-open]))>.cs-row-age{display:none}
 .cs-row:hover .cs-row-acts,.cs-row:focus-within .cs-row-acts,.cs-row-acts[data-open]{display:flex}
@@ -242,8 +244,10 @@ html[data-ag-cs-has-crab] .cs-conv>.cs-scroll::after{content:"";display:block;he
    thắng. */
 :where(.cs-md blockquote,.cs-md li)>:where(*+p,*+pre,*+blockquote){margin-top:10px}
 .cs-tool{border-radius:10px;font-size:13px}
-/* Dòng công cụ theo số đo của chủ nhà gốc: cao 26px, bo 6px, nền và viền mờ, chữ 12px. */
-.cs-tool-h{display:flex;align-items:center;gap:8px;min-height:26px;padding-right:10px;border-radius:6px;min-width:0;
+/* Dòng công cụ theo số đo của chủ nhà gốc: cao 26px, nền và viền mờ, chữ 12px; bo hơn nút bên trong đúng bề dày
+   viền. */
+.cs-tool-h{display:flex;align-items:center;gap:8px;min-height:26px;padding-right:10px;min-width:0;
+  border-radius:calc(var(--ag-cs-r-sm,5px) + 1px);
   background:color-mix(in srgb,var(--muted) 60%,transparent);font-size:12px;line-height:16px;
   border:1px solid color-mix(in srgb,var(--border) 50%,transparent);color:var(--secondary-foreground)}
 .cs-tool-b{display:flex;align-items:center;gap:8px;flex:1;min-width:0;padding:4px 0 4px 10px;border:0;
@@ -340,7 +344,9 @@ html[data-ag-cs-has-crab] .cs-conv>.cs-scroll::after{content:"";display:block;he
 .cs-greet{margin:0;font-size:24px;line-height:32px;font-weight:400}
 .cs-hint{margin:0;font-size:13px;color:var(--muted-foreground);text-align:center}
 /* Khung và thẻ ô soạn của chủ nhà gốc (.surface-composer, .surface-composer-card ở native.css): khung ngoài 1px với
-   vành 4px, thẻ bên trong nổi bằng bóng thay viền. Bảng màu của Prism tô đè hai lớp này khi nó có màu riêng. */
+   vành 4px, thẻ bên trong nổi bằng bóng thay viền. Bảng màu của Prism tô đè hai lớp này khi nó có màu riêng. Prism đổi
+   bo của thẻ theo kiểu góc người dùng chọn, nên bo của khung tính từ chính biến đó cộng khe 1px: hai đường cong đồng
+   tâm, vành dày đều quanh góc. */
 html[data-code-space]{--cs-frame:#0d0d11;--cs-raised:#15151a;--cs-line:rgb(255 255 255/.065);
   --cs-frame-sh:0 18px 40px -12px rgb(0 0 0/.36),0 2px 8px -2px rgb(0 0 0/.25),inset 0 1px 2px rgb(0 0 0/.275);
   --cs-card-sh:inset 0 1px 0 rgb(255 255 255/.08),0 0 0 1px rgb(255 255 255/.075),0 3px 10px -2px rgb(0 0 0/.275),
@@ -354,11 +360,12 @@ html:is([data-ag-cs-theme="light"],[data-theme="light"]:not([data-ag-cs-theme]))
     0 1px 2px rgb(10 10 12/.02);
   --cs-card-fo:inset 0 1px 0 #fff,0 0 0 1px rgb(10 10 12/.09),0 2px 6px -1px rgb(10 10 12/.03),
     0 1px 2px rgb(10 10 12/.02)}
-.cs-composer .surface-composer{padding:1px;border-radius:21px;background:var(--onyx-frame,var(--cs-frame));
+.cs-composer .surface-composer{padding:1px;border-radius:calc(var(--ag-cs-r-lg,14px) + 1px);
+  background:var(--onyx-frame,var(--cs-frame));
   box-shadow:0 0 0 4px var(--onyx-frame,var(--cs-frame)),0 0 0 5px var(--cs-line),var(--cs-frame-sh);
   transition:box-shadow .2s cubic-bezier(.22,1,.36,1)}
 .cs-composer .surface-composer-card{position:relative;display:flex;flex-direction:column;gap:2px;padding:4px;
-  border-radius:20px;background:var(--onyx-raised,var(--cs-raised));box-shadow:var(--cs-card-sh)}
+  border-radius:var(--ag-cs-r-lg,14px);background:var(--onyx-raised,var(--cs-raised));box-shadow:var(--cs-card-sh)}
 .cs-composer .surface-composer:focus-within>.surface-composer-card{box-shadow:var(--cs-card-fo)}
 /* Lề ngang 6px bằng lề Prism đặt cho chữ mờ, để con trỏ và chữ mờ cùng một mép trái. */
 .cs-editor{min-height:44px;max-height:240px;overflow-y:auto;padding:8px 6px 4px;outline:none;font-size:15px;
@@ -616,7 +623,7 @@ button.cs-mi,a.cs-mi{width:100%;border:0;background:none;color:inherit;font:inhe
   cursor:pointer;padding:0;min-width:0}
 /* Thẻ tệp trong câu hỏi đã gửi: cả thẻ là một nút, không có nút xóa, nên hai lề bằng nhau. */
 .cs-att.cs-att-open{padding:0 10px}
-.cs-att-x{display:grid;place-items:center;width:22px;height:22px;flex:none;border-radius:6px;
+.cs-att-x{display:grid;place-items:center;width:22px;height:22px;flex:none;border-radius:var(--ag-cs-r-sm,6px);
   color:var(--muted-foreground)}
 .cs-att-x:hover{background:var(--secondary);color:var(--foreground)}
 .cs-pills{display:flex;flex-wrap:wrap;gap:4px}
@@ -789,8 +796,8 @@ html .cs-setdlg .cs-setdlg-body #ag-cs-settings-sec{margin-top:12px}
 .cs-drop-zone .cs-row-btns{justify-content:center}
 .cs-drop-zone[data-over]{border-color:var(--muted-foreground);background:var(--secondary)}
 .cs-pal{width:min(560px,100%);display:flex;flex-direction:column;border-radius:14px;overflow:hidden}
-.cs-pal-in{padding:14px 16px;text-overflow:ellipsis;border:0;border-bottom:1px solid var(--border);background:none;
-  color:inherit;font:inherit;font-size:15px;outline:none}
+.cs-pal-in{margin:6px 6px 0;padding:14px 16px;text-overflow:ellipsis;border:0;border-bottom:1px solid var(--border);
+  background:none;color:inherit;font:inherit;font-size:15px;outline:none}
 .cs-pal-list{max-height:50vh;overflow-y:auto;padding:6px}
 
 /* Bảng ngữ cảnh / mức dùng: tiêu đề, thanh phần trăm theo nhóm (độ mờ khác nhau), từng dòng số liệu. */
@@ -806,6 +813,28 @@ html .cs-setdlg .cs-setdlg-body #ag-cs-settings-sec{margin-top:12px}
 .cs-ctx-row .cs-att-n{flex:1}
 .cs-ctx-row[data-off] .cs-att-n{opacity:.5}
 .cs-ctx-row .cs-icon{width:24px;height:24px}
+
+/* Góc bo lồng nhau: bo của phần tử trong = bo của khung Prism trừ khe giữa hai đường cong (--cs-in, tính cả viền), để
+   hai đường cong đồng tâm ở cả ba kiểu góc. Prism ghim 8px bằng !important cho hàng menu nên phải thắng bằng #id giả,
+   cách style.css của Prism cũng dùng. */
+.cs-overlay,.cs-inline{--cs-in:5px}
+.cs-menu-slash,.cs-pal,.cs-menu[role="dialog"]{--cs-in:7px}
+html[data-code-space]:not(#_) :is(.cs-mi,.cs-mrow,.cs-perm-row,.cs-pal-in,.cs-inline>input){
+  border-radius:calc(var(--nux-radius-lg,13px) - var(--cs-in,6px))!important}
+/* Bảng lệnh, bảng ngữ cảnh và mức dùng là hộp thoại nên Prism ghim 16px; cho theo kiểu góc như các khung nổi khác. */
+html[data-code-space]:not(#_) :is(.cs-pal,.cs-menu[role="dialog"]){border-radius:var(--nux-radius-lg,13px)!important}
+/* Canvas viền sáng của thẻ Home Studio, danh sách việc và bảng tổng quan: Prism vẽ theo cỡ và bo tính tới mép ngoài của
+   viền nhưng đặt nó vào trong viền 1px, nên ở góc hở một vệt sáng. Phủ tới mép ngoài như canvas của ô soạn; thẻ Home
+   Studio cắt tràn ở mép trong của viền nên phải dời chỗ cắt ra mép ngoài, trình duyệt không dời được thì giữ như Prism
+   đặt. */
+@supports (overflow-clip-margin:border-box){
+  html[data-code-space]:not(#_) .ag-cs-home-panel{overflow:clip;overflow-clip-margin:border-box}
+  html[data-code-space]:not(#_) :is(.ag-cs-home-panel,.cs-plan,.cs-ovw)>.ag-cs-prism-rim-cv{inset:-1px!important;
+    width:calc(100% + 2px)!important;height:calc(100% + 2px)!important}
+}
+/* Vạch màu của thẻ gợi ý và lời báo: Prism dán nó vào cạnh trái, hai đầu cụt ngay chỗ thẻ bắt đầu cong. Lùi vào giữa
+   lề, cách đều cạnh thẻ và chữ như vạch chọn trong menu. */
+html[data-code-space]:not(#_) :is(.agy-tip-card,.agy-callout)::before{left:5px;top:10px;bottom:10px}
 
 /* Tin chờ gửi ngay trên ô soạn. */
 .cs-queue{display:flex;flex-direction:column;gap:2px;margin:0 12px 6px;padding:8px 10px;border-radius:12px;
