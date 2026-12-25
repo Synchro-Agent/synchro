@@ -212,7 +212,6 @@ html body .st .st-go{height:var(--ds-h);padding:0 13px 0 15px;gap:8px}
   .st-layer{inset:12px 12px 60px}
 }
 html body .ds-art .apps-row{border-radius:var(--r-card);background:var(--ds-plate);box-shadow:inset 0 0 0 1px var(--ds-line);border:0}
-html body .tk-page>.page-in{max-width:1080px;width:calc(100% - 64px)}
 html body .tk-page .tk-comp{padding:16px 14px 12px 18px;border-radius:var(--r-panel);margin:0 0 14px}
 html body .tk-page .tk-comp textarea{font-size:var(--fs-4);line-height:22px;padding:0;min-height:44px;color:var(--ds-ink)}
 html body .tk-page .tk-comp-bar{gap:8px}
@@ -246,7 +245,7 @@ html body .tk-page .apps-empty{border-radius:var(--r-card);border:1px dashed var
 .ds-tabs>button.on{color:var(--ds-ink);font-weight:var(--fw-strong)}
 .ds-tabs>button::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:var(--ds-ink);transform:scaleX(0);transition:transform var(--ds-mid) var(--ds-ease)}
 .ds-tabs>button.on::after{transform:none}
-.cz-page>.page-in.cz{display:block;max-width:1080px;width:calc(100% - 64px)}
+.cz-page>.page-in.cz{display:block}
 
 
 /* ---------------------------------------------------------------- Kho kỹ năng: thanh công cụ một hàng, cùng chiều cao 36px, canh hết bề ngang */

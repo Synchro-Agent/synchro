@@ -40,7 +40,7 @@ const postcss = createRequire(import.meta.url)("postcss");
 // 2026-12-24: gộp với khung /code và giao diện một thanh bên. fontSize 43 = 39 ở trang chat + 4 trong ui/codespace:
 // cỡ chữ của Levitate cố ý ghi số để không đổi theo thang chung (tests/ui/levitate-look.mjs giữ). Các chỉ số khác
 // hạ theo số đo.
-export const CEIL = { important: 14, htmlBody: 518, fontSize: 43, zIndex: 0, mediaWidth: 76, darkHex: 38,
+export const CEIL = { important: 14, htmlBody: 516, fontSize: 43, zIndex: 0, mediaWidth: 76, darkHex: 38,
   inlineFontSize: 14, inlineZIndex: 1 };
 // Mục tiêu có hạn: chỉ số phải về tới max trong bước ghi ở by (đặt ngày set). In ra cùng kết quả; bước đó hạ CEIL theo.
 // Đích cuối của B5 (acceptance 1 của kế hoạch): in kèm số còn thừa, không làm hỏng bộ kiểm; mỗi bước sau hạ CEIL dần về đây.
