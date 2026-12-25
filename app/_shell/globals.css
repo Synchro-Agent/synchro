@@ -302,10 +302,11 @@ input,textarea{font:inherit;color:inherit;outline:0}
 @keyframes wIn{from{opacity:0}to{opacity:1}}
 .actions{display:flex;align-items:center;color:var(--text-3);font-family:var(--font-sans);font-size:var(--fs-1)}
 .disclaimer{display:flex;justify-content:space-between;font-size:var(--fs-1);color:var(--text-3);padding:8px 8px 0}
+/* Lề hai bên của khối này bằng lề của .thread, nên các ô bên trong rộng 100%: mép ô soạn thẳng với mép chữ. */
 .dock{padding:0 24px 16px;display:flex;flex-direction:column;align-items:center}
 .dock .composer{animation:none;display:flex;align-items:center;gap:8px}
 .dock .composer textarea{margin:0;flex:1;min-height:24px}
-.dock-note{width:min(var(--thread-w,768px),calc(100% - 48px))}
+.dock-note{width:min(var(--thread-w,768px),100%)}
 /* Dòng lưu ý dưới ô soạn tin: chữ lưu ý chiếm phần trống, nút chọn model nằm sát vòng Mức dùng bên phải. space-between với ba phần tử
    từng đẩy nút model ra giữa dòng khi tên ngắn ("Tự động"). */
 .dock-note{align-items:center;gap:4px}
@@ -486,7 +487,7 @@ input,textarea{font:inherit;color:inherit;outline:0}
 input:focus-visible,textarea:focus-visible{outline:none}
 .scroll-down{position:absolute;left:calc(50% - 17px);bottom:150px;width:34px;height:34px;border-radius:50%;background:var(--card);box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;animation:pop .2s var(--ease) backwards;z-index:5}
 .chip-s{padding:4px 10px;border-radius:999px;background:var(--hover);font-size:var(--fs-2)}
-.dock .composer{width:min(var(--thread-w,768px),calc(100% - 48px))}
+.dock .composer{width:min(var(--thread-w,768px),100%)}
 html[data-chat-font="System"] .ai-msg,html[data-chat-font="System"] .user-msg,html[data-chat-font="System"] .sk-ai,html[data-chat-font="System"] .sk-user{font-family:system-ui,-apple-system,sans-serif}
 html[data-chat-font="Serif"] .ai-msg,html[data-chat-font="Serif"] .user-msg,html[data-chat-font="Serif"] .sk-ai,html[data-chat-font="Serif"] .sk-user{font-family:Georgia,"Times New Roman",serif}
 html[data-chat-font="Default"] .user-msg,html[data-chat-font="Default"] .sk-user{font-family:var(--font-sans)}
@@ -605,7 +606,7 @@ html[data-chat-font="System"] .ai-msg,html[data-chat-font="System"] .sk-ai{font-
 .starter span{font-size:var(--fs-label);color:var(--text-3);line-height:1.4}
 .starter:hover{background:color-mix(in srgb,var(--mc) 8%,var(--card));border-color:color-mix(in srgb,var(--mc) 40%,transparent)}
 
-.dock-mode{display:flex;width:min(var(--thread-w,768px),calc(100% - 48px));margin-bottom:6px}
+.dock-mode{display:flex;width:min(var(--thread-w,768px),100%);margin-bottom:6px}
 /* Chip thư viện dưới câu trả lời. */
 .lib-chip{cursor:pointer;font:inherit;font-size:var(--fs-1)}
 .lib-chip:hover{color:var(--text);background:var(--active,var(--hover))}
@@ -3151,9 +3152,6 @@ button.tk-pill:hover{color:var(--text)}
   .topbar .left{right:120px}
   .topbar .title-wrap{min-width:0}
   .topbar .title-wrap .sel{max-width:100%;min-width:0}
-  .dock{padding:0 12px 12px}
-  /* Thẻ chế độ và tin chờ gửi thẳng mép với ô soạn tin (trước đây hẹp hơn 48px nên lệch vào 24px). */
-  .dock .composer,.dock-note,.dock-mode,.wl-queue{width:100%}
   .dock-note>span:first-child{display:none}
   .dock-note{justify-content:flex-end}
 }
@@ -3221,7 +3219,7 @@ button.tk-pill:hover{color:var(--text)}
 .wl-st-t{color:var(--text-2);animation:rise .25s var(--ease) backwards}
 /* Màn hẹp, tên việc dài hai dòng: thời gian đứng nguyên một dòng, không gãy giữa số và "s". */
 .main .wl-st-m{flex:none;white-space:nowrap}
-.wl-queue{display:flex;flex-direction:column;gap:4px;margin:0 auto 6px;width:min(var(--thread-w,768px),calc(100% - 48px))}
+.wl-queue{display:flex;flex-direction:column;gap:4px;margin:0 auto 6px;width:min(var(--thread-w,768px),100%)}
 .wl-q{display:flex;align-items:center;gap:8px;font-size:var(--fs-label);padding:6px 10px;border-radius:var(--r-pill);background:var(--hover);color:var(--text-2)}
 .wl-q-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
 .wl-q em{font-style:normal;color:var(--text-3);white-space:nowrap}
@@ -3895,7 +3893,6 @@ body{text-wrap-style:pretty}
 .dock[data-tight] .composer textarea{flex:1 0 100%!important;order:-1;min-width:0}
 /* Khung hẹp (đang mở trình duyệt / artifact): ô chữ lên hàng riêng, cụm nút (ngữ cảnh, micro, Gửi / Dừng) vẫn dồn về mép phải như khi khung rộng. */
 .dock[data-tight] .composer>textarea+*{margin-left:auto}
-.main.has-art .dock .composer,.main.has-art .dock>.dock-mode,.main.has-art .dock>.wl-queue,.main.has-art .dock>.dock-note{width:min(var(--thread-w,768px),100%)}
 /* Sửa, sao chép tin đã gửi */
 .u-actions{display:flex;gap:0;height:26px;margin:-2px 0 -14px;color:var(--text-3);opacity:0;transition:opacity .15s}
 .user-wrap:hover .u-actions,.u-actions:focus-within{opacity:1}
@@ -3943,7 +3940,8 @@ html[data-sess] .boot>*{visibility:visible}
 .boot-box{align-self:stretch;height:96px;border-radius:var(--r-panel,24px);background:var(--input);box-shadow:var(--shadow-input);margin-bottom:44px}
 .boot-thread{flex:1;overflow:hidden;padding:16px 24px 24px}
 .boot-thread .sk-thread-in{max-width:var(--thread-w,768px);margin:0 auto;display:flex;flex-direction:column;gap:28px}
-/* Lề ngang và đáy theo .main>.dock thật: 24px và 16px + dòng ghi chú 40px ở máy tính, 12px và 12px + 40px ở màn ≤760px. */
+/* Lề ngang và đáy theo .main>.dock thật: 24px và 16px + dòng ghi chú 40px ở máy tính, 16px và 12px + 40px ở
+   màn ≤760px. */
 .boot-dock{position:absolute;left:0;right:0;bottom:0;padding:0 24px 56px;display:flex;justify-content:center}
 .boot-dock .boot-box{width:min(var(--thread-w,768px),100%);height:46px;margin:0}
 /* Màn chờ có cả dạng lời chào và dạng tin nhắn (skeleton.tsx BootSkeleton): mặc định lời chào; mở thẳng đoạn chat (#c=…) thì lệnh trong <head>
@@ -3952,7 +3950,8 @@ html:not([data-boot-chat]) .boot .boot-v-chat:not(.on){display:none}
 html[data-boot-chat] .boot .boot-v-home{display:none}
 /* Màn chờ khớp app thật: ≤ 860px (NARROW) thanh bên là ngăn kéo đóng sẵn nên ẩn tấm. */
 @media (max-width:860px){.boot-side{display:none}}
-@media (max-width:760px){.boot-hero{padding:0 16px 10vh}.boot-greet{font-size:26px}.boot-dock{padding:0 12px 52px}.boot-dock .boot-box{height:76px}}
+@media (max-width:760px){.boot-hero{padding:0 16px 10vh}.boot-greet{font-size:26px}
+  .boot-thread{padding-inline:16px}.boot-dock{padding:0 16px 52px}.boot-dock .boot-box{height:76px}}
 /* Không hỏi được máy chủ lúc mở trang (người đã đăng nhập): báo rõ, không đưa về màn hình đăng ký. */
 .boot>.boot-err{visibility:visible;position:absolute;inset:0;margin:auto;width:min(400px,calc(100% - 32px));height:fit-content;display:flex;flex-direction:column;align-items:center;gap:10px;padding:24px;border-radius:var(--r-panel);background:var(--card);box-shadow:var(--shadow-input);text-align:center}
 .boot-err b{font-size:var(--fs-4)}
