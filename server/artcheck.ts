@@ -3,18 +3,17 @@
 //   chỉ giữ vài artifact gần nhất và tối đa 60 KB (<current_artifacts>): bộ slide lớn bị lược, model từng trả lời "không đọc được artifact".
 // - check_artifact: dựng artifact trong Chromium (container chạy code, image workspace) đúng như khung xem trước (cùng trang, cùng CSP),
 //   chụp từng slide / trang ở máy tính và điện thoại, đo lỗi hiển thị (chữ đè chữ, tràn khung, chữ bị cắt, ảnh không tải được, chữ quá nhỏ,
-//   trang tràn ngang, lỗi script) rồi trả ảnh ghép + danh sách lỗi để model tự sửa trước khi báo xong.
+//   trang tràn ngang, lỗi script) rồi trả ảnh ghép + danh sách lỗi để model tự sửa trước khi báo xong. Script đo ở
+//   rendercheck.ts; dựng một lần cho mỗi bản, dùng chung với các bước tự soát, ở rendercache.ts.
 import "server-only";
-import { buildDocCore, isDeck } from "../shared/artdoc";
-import { DESIGN_FACTS, DESIGN_PROBE } from "./artprobe";
-import { TOKEN_PROBE } from "../shared/designextract";
+import { isDeck } from "../shared/artdoc";
 import type { Probe } from "../shared/designrefs";
 import { getArtifactByIdent } from "./artifactstore";
-import { inlineImages } from "./artimg";
 import { splitArtifacts, type ArtType } from "../shared/artifacts";
-import { execRun, runner } from "./coderun";
+import { runner } from "./coderun";
+import { type Doc, renderedOf, renderOf, type Render, type Shot } from "./rendercache";
 import { artState, cleanBase, type ArtVersion } from "../shared/vfs";
-import { fitSummary, overflowing, TITLE_FLOOR, TYPE_JS, TYPE_RATIO } from "../shared/deckfit";
+import { fitSummary, overflowing, TITLE_FLOOR, TYPE_RATIO } from "../shared/deckfit";
 import { typeNote, viNum, weakType } from "../shared/deckfit";
 import type { SlideFit } from "../shared/deckfit";
 import { numberingIssues, type NumIssue } from "../shared/decknum";
@@ -37,6 +36,9 @@ export const READ_ARTIFACT_TOOL = {
   },
 };
 
+/** Số slide xem to mỗi lần gọi, và số lần xem to mỗi lượt (đủ xem hết một bộ 24 slide rồi còn dư). */
+export const LOOK_SLIDES = 6;
+const LOOKS = 6;
 export const CHECK_ARTIFACT_TOOL = {
   name: "check_artifact",
   description: "Kiểm tra hiển thị thật của artifact (trang web, bản trình bày, ứng dụng React, SVG): Synchro dựng artifact trong Chromium đúng như khung xem trước, chụp từng slide / trang (máy tính và điện thoại) và đo lỗi: chữ đè chữ, phần tử tràn khỏi slide, thẻ hoặc màn hình, chữ bị cắt, ảnh không tải được, chữ quá nhỏ, tiêu đề rớt một chữ, tương phản thấp (WCAG), trang tràn ngang, lỗi JavaScript; với bản trình bày còn đo khung từng slide ở 1280×720 (slide nào cao / rộng hơn khung, thừa bao nhiêu px) và đánh số slide không nhất quán. Trả về ảnh ghép các slide / trang và danh sách lỗi theo vị trí. Gọi sau khi viết xong hoặc sửa artifact, sửa hết lỗi rồi kiểm tra lại trước khi báo xong.",
@@ -44,10 +46,11 @@ export const CHECK_ARTIFACT_TOOL = {
     type: "object",
     properties: {
       identifier: { type: "string", description: "identifier của artifact (bỏ trống: artifact mới nhất)" },
-      slide: {
-        type: "number",
-        description: "Chỉ chụp to một slide (đánh số từ 1) để xem kỹ một chỗ cụ thể; bỏ trống: kiểm tra mọi slide, trả"
-          + " ảnh ghép. Ảnh ghép đã có mọi slide: đừng chụp to lần lượt từng slide (tự kiểm tối đa 2 phút mỗi lượt).",
+      slides: {
+        type: "array", items: { type: "number" },
+        description: `Xem to các slide này (đánh số từ 1, tối đa ${LOOK_SLIDES} slide mỗi lần) ở 1280×720. Bản đã kiểm`
+          + " rồi thì có ngay, không dựng lại, không tính vòng. Bỏ trống: kiểm tra mọi slide, trả ảnh ghép. Ảnh ghép đã"
+          + " có mọi slide: chỉ xem to slide nào còn nghi ngờ.",
       },
     },
   },
@@ -55,7 +58,7 @@ export const CHECK_ARTIFACT_TOOL = {
 
 export const ARTCHECK_RULES = (check: boolean) => `<self_check>
 Bạn chịu trách nhiệm về chất lượng sản phẩm mình giao, như một người làm nghề cẩn thận:
-${check ? "- Sau khi viết hoặc sửa artifact dạng trang web, bản trình bày (slide), ứng dụng React hay SVG: gọi check_artifact, xem ảnh chụp và danh sách lỗi, sửa hết (chữ đè chữ, tràn khung, slide nào báo TRÀN trong dòng “Đo khung từng slide”, phần tử tràn khỏi slide, chữ bị cắt, ảnh hỏng, chữ quá nhỏ, tiêu đề rớt chữ, tương phản thấp, đánh số slide lệch nhau, lỗi script) rồi kiểm tra lại, tới khi sạch lỗi (tối đa 2 vòng kiểm tra - sửa) mới báo xong. Tự nhìn ảnh chụp: bố cục, căn lề, khoảng cách, độ tương phản phải chỉn chu như sản phẩm thật."
+${check ? "- Sau khi viết hoặc sửa artifact dạng trang web, bản trình bày (slide), ứng dụng React hay SVG: gọi check_artifact, xem ảnh chụp và danh sách lỗi, sửa hết (chữ đè chữ, tràn khung, slide nào báo TRÀN trong dòng “Đo khung từng slide”, phần tử tràn khỏi slide, chữ bị cắt, ảnh hỏng, chữ quá nhỏ, tiêu đề rớt chữ, tương phản thấp, đánh số slide lệch nhau, lỗi script) rồi kiểm tra lại, tới khi sạch lỗi (tối đa 2 vòng kiểm tra - sửa) mới báo xong. Tự nhìn ảnh chụp: bố cục, căn lề, khoảng cách, độ tương phản phải chỉn chu như sản phẩm thật. check_artifact đã đo và chụp mọi slide; cần xem to thì gọi lại với slides. Không tự viết script mở trình duyệt để kiểm artifact."
     : "- Sau khi viết hoặc sửa artifact: đọc lại bằng read_artifact và tự rà bố cục (chữ đè chữ, tràn khung, chữ bị cắt, ảnh hỏng, đánh số slide báo trong <deck_numbering>) trước khi báo xong."}
 - Bản sửa (mode="patch") thêm, bớt hay đổi chỗ slide: đánh số lại MỌI nhãn số (số mục "01 ·", chân trang "02 / 06", mục lục) cho cùng một dãy, không chỉ vài chỗ.
 - Bố cục bền: dùng flex / grid và khoảng cách đều, không đặt chữ bằng position:absolute chồng lên nhau; slide 16:9 chừa lề, chữ dài thì giảm chữ hoặc chia slide thay vì để tràn; ảnh có kích thước và object-fit rõ ràng.
@@ -105,207 +108,6 @@ export function readArtifact(a: ArtVersion | null, input: Record<string, unknown
   // Thẻ artifact_source (không phải <artifact>): model trích lại kết quả này thì không bị hiểu nhầm thành artifact mới.
   return { content: `<artifact_source identifier="${a.ident}" type="${a.type}" title="${a.title}" version="${a.v}" lines="${lines.length}"${a.complete ? "" : ' complete="false"'}>\n${out}</artifact_source>${more}${numTag}`, is_error: false };
 }
-
-// Cầu nối thay thế ở máy kiểm tra: không có khung cha, window.synchro / storage trả về rỗng để artifact vẫn dựng được.
-const CHECK_BRIDGE = `<script>(function(){var none=function(){return Promise.resolve(null)};var storage={get:none,set:none,"delete":none,list:function(){return Promise.resolve([])},onChange:function(){return function(){}}};
-var api={complete:function(){return Promise.resolve("")},storage:storage};window.synchro=api;window.claude=api;try{window.storage=storage}catch(e){}})();</script>`;
-
-// Đo lỗi hiển thị trong một vùng (slide đang hiện, hoặc cả trang). Chạy trong Chromium.
-const PROBE = String.raw`(root, deck) => {
-  // Đo ở trạng thái cuối: chữ đang hiện dần (stagger chưa tới lượt) không phải lỗi tương phản, và vẫn phải đo chồng lấn. Lặp vô hạn thì về trạng thái gốc.
-  for (const a of document.getAnimations()) { try { a.finish(); } catch { a.cancel(); } }
-  const out = [], seen = new Set();
-  const add = (kind, detail) => { const k = kind + detail; if (!seen.has(k) && out.length < 30) { seen.add(k); out.push({ kind, detail }); } };
-  const vis = (el) => { const cs = getComputedStyle(el); return cs.display !== "none" && cs.visibility !== "hidden" && +cs.opacity > 0.05; };
-  const say = (el) => (el.innerText || el.textContent || el.getAttribute("alt") || el.tagName).replace(/\s+/g, " ").trim().slice(0, 60);
-  const R = root.getBoundingClientRect();
-  const clipped = (el, r) => { for (let p = el.parentElement; p && p !== root.parentElement; p = p.parentElement) { const cs = getComputedStyle(p); if (/(hidden|clip)/.test(cs.overflowX + cs.overflowY) && p !== root) { const b = p.getBoundingClientRect(); if (r.bottom <= b.top + 1 || r.top >= b.bottom - 1 || r.right <= b.left + 1 || r.left >= b.right - 1) return true; } } return false; };
-  // Khối chữ: mỗi nút chữ một hộp (theo từng dòng).
-  const boxes = [];
-  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  for (let t; (t = tw.nextNode());) {
-    const el = t.parentElement; if (!t.nodeValue.trim() || !el || !vis(el) || el.closest("script,style,noscript,[aria-hidden=true]")) continue;
-    const rg = document.createRange(); rg.selectNodeContents(t);
-    for (const r of rg.getClientRects()) if (r.width > 2 && r.height > 2) boxes.push({ el, r });
-    if (boxes.length > 600) break;
-  }
-  // Chữ đè chữ: hai dòng chữ của hai phần tử khác nhau chồng lên nhau quá 25% dòng nhỏ hơn.
-  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
-    const a = boxes[i], b = boxes[j]; if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue;
-    const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
-    if (w > 4 && h > 4 && w * h > 0.25 * Math.min(a.r.width * a.r.height, b.r.width * b.r.height)) add("chữ đè chữ", "“" + say(a.el) + "” chồng lên “" + say(b.el) + "”");
-  }
-  // Khung của một slide là cửa sổ 1280×720: slide cao theo nội dung (min-height:100vh rồi dài ra 869px, H1 T8) vẫn có scrollHeight = clientHeight
-  // và mọi chữ vẫn nằm trong hộp của slide, nhưng người xem chỉ thấy 720px đầu. Đo theo khung đó, không theo hộp của slide.
-  const F = { left: R.left, top: R.top, right: Math.min(R.right, R.left + innerWidth), bottom: Math.min(R.bottom, R.top + innerHeight) };
-  // Chữ / ảnh ra ngoài vùng (slide hoặc chiều ngang màn hình): bị cắt hoặc phải cuộn ngang.
-  const W = deck ? F : { left: 0, right: innerWidth, top: -1e9, bottom: 1e9 };
-  // Slide cao hơn khung: phần dưới báo một lần ở mục "phần tử tràn khỏi slide" bên dưới, không liệt kê từng dòng chữ.
-  const tallSlide = deck && R.height > innerHeight + 4;
-  for (const { el, r } of boxes) if (r.right > W.right + 3 || r.left < W.left - 3 || (deck && !tallSlide && (r.bottom > W.bottom + 3 || r.top < W.top - 3))) { if (!clipped(el, r)) add(deck ? "chữ tràn ra ngoài slide" : "chữ tràn ra ngoài màn hình", "“" + say(el) + "”"); }
-  // Khung cắt mất chữ (overflow hidden mà nội dung dài hơn), trừ cắt có chủ ý bằng dấu … hay line-clamp.
-  for (const el of root.querySelectorAll("*")) {
-    if (!vis(el)) continue; const cs = getComputedStyle(el);
-    if (!/(hidden|clip)/.test(cs.overflowX + cs.overflowY) || cs.textOverflow === "ellipsis" || cs.webkitLineClamp !== "none" && cs.webkitLineClamp) continue;
-    if ((el.scrollHeight > el.clientHeight + 4 || el.scrollWidth > el.clientWidth + 4) && el.innerText && el.innerText.trim() && el.clientHeight > 0) add("chữ bị khung cắt mất", "“" + say(el) + "”");
-  }
-  for (const img of root.querySelectorAll("img")) if (vis(img) && img.complete && !img.naturalWidth) add("ảnh không tải được", (img.getAttribute("src") || "").slice(0, 120) + " (khung artifact chỉ hiện ảnh nhúng sẵn hoặc ảnh từ URL https công khai)");
-  // Slide, poster, ảnh chia sẻ của bộ thiết kế là hình co theo khung: đo ở cỡ thật (rộng 1280, 1080, 1200), ở khung điện thoại chữ co theo là đúng.
-  for (const { el, r } of boxes) {
-    const fs = parseFloat(getComputedStyle(el).fontSize), art = el.closest(".sx-poster,.sx-og,.sx-slide");
-    if (art) { const full = art.matches(".sx-poster") ? 1080 : art.matches(".sx-og") ? 1200 : 1280, px = fs * full / art.getBoundingClientRect().width; if (px < 12 * (full === 1080 ? 4 / 3 : 1) && r.width > 8) add("chữ quá nhỏ", Math.round(px) + "px ở cỡ thật rộng " + full + ": “" + say(el) + "”"); continue; }
-    if (fs < (deck ? 12 : 10) && r.width > 8) add("chữ quá nhỏ", Math.round(fs) + "px: “" + say(el) + "”");
-  }
-  // Slide tràn nội dung: so chiều cao / rộng thật của slide với khung (scrollHeight vs clientHeight). Bắt được cả khi khung slide cắt mất (overflow hidden)
-  // mà vẫn còn phần tử thò ra — khó thấy bằng mắt trên ảnh chụp. Trả về các phần tử ngoài cùng tràn ra để model biết chỗ nào phải thu gọn hoặc chia slide.
-  // Một hệ tọa độ: slide thu nhỏ bằng transform (khung 1920×1080 co về 1280×720) có scrollHeight theo cỡ chưa co, nhân với tỉ lệ co để so với khung.
-  const sx = root.offsetWidth ? R.width / root.offsetWidth : 1, sy = root.offsetHeight ? R.height / root.offsetHeight : 1;
-  const tallH = Math.max(root.scrollHeight * sy, R.height), tallW = Math.max(root.scrollWidth * sx, R.width);
-  if (deck && (root.scrollHeight > root.clientHeight + 4 || root.scrollWidth > root.clientWidth + 4 || R.height > innerHeight + 4 || R.width > innerWidth + 4)) {
-    const over = [];
-    for (const el of root.querySelectorAll("*")) {
-      if (!vis(el) || el.closest("script,style,noscript,[aria-hidden=true]")) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width > 4 && r.height > 4 && (r.bottom > F.bottom + 2 || r.right > F.right + 2 || r.top < F.top - 2 || r.left < F.left - 2) && !clipped(el, r)) over.push({ el, r });
-    }
-    const outer = over.filter(({ el }) => !over.some((o) => o.el !== el && o.el.contains(el)));
-    const frameH = Math.round(Math.min(root.clientHeight * sy, innerHeight)), frameW = Math.round(Math.min(root.clientWidth * sx, innerWidth));
-    const extent = "slide " + Math.round(tallH) + "×" + Math.round(tallW) + "px > khung " + frameH + "×" + frameW + "px";
-    // Không thấy phần tử nào thò ra mà slide tự cắt (overflow hidden / clip): phần cuộn thừa chỉ là hình trang trí (aria-hidden) hay phần đã bị cắt có chủ ý,
-    // người xem không mất gì (review W10: hình tròn trang trí thò mép phải từng bị báo "slide tràn nội dung" ở mọi slide).
-    const rcs = getComputedStyle(root);
-    if (outer.length) for (const { el } of outer.slice(0, 6)) add("phần tử tràn khỏi slide", "“" + say(el) + "” (" + extent + ")");
-    else if (!/(hidden|clip)/.test(rcs.overflowX + rcs.overflowY)) add("slide tràn nội dung", "nội dung vượt khung (" + extent + "); thu gọn chữ hoặc chia slide");
-  }
-  if (deck && !boxes.length && !root.querySelector("img,svg,canvas,video")) add("slide trống", "không có chữ hay hình");
-  if (!deck && document.documentElement.scrollWidth > innerWidth + 2) add("trang tràn ngang", "rộng " + document.documentElement.scrollWidth + "px trên màn " + innerWidth + "px");
-  (${DESIGN_PROBE})(root, deck, boxes, add, say);
-  return out;
-}`;
-
-// Số đo khung của một slide (chạy trong Chromium): cao / rộng thật so với cửa sổ 1280×720, kể cả khi slide tự dài ra theo nội dung (H1 T8).
-// Một hệ tọa độ (review W10): hộp đã co theo transform (getBoundingClientRect) và scrollHeight / scrollWidth chưa co nhân với tỉ lệ co, không lấy
-// max của hai cỡ khác hệ (khung 1920×1080 co về 1280×720 từng bị báo "TRÀN 1080px" ở mọi slide). Slide tự cắt (overflow hidden / clip, vd. hình
-// trang trí thò ra mép) thì người xem chỉ thấy đúng hộp của slide: lấy hộp, không lấy phần cuộn bị cắt.
-const FIT = String.raw`(el) => {
-  const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
-  const sx = el.offsetWidth ? r.width / el.offsetWidth : 1, sy = el.offsetHeight ? r.height / el.offsetHeight : 1;
-  const clipX = /hidden|clip/.test(cs.overflowX), clipY = /hidden|clip/.test(cs.overflowY);
-  const over = !!(el.matches("[data-sx-fitover]") || el.querySelector("[data-sx-fitover]"));
-  const h = Math.round(clipY ? r.height : Math.max(r.height, el.scrollHeight * sy));
-  const w = Math.round(clipX ? r.width : Math.max(r.width, el.scrollWidth * sx));
-  return { h, w, vh: innerHeight, vw: innerWidth, over };
-}`;
-
-// Script chạy trong container: dựng trang, đi từng slide / từng cỡ màn hình, đo lỗi, chụp ảnh, ghép ảnh.
-const CHECK_JS = String.raw`const fs = require("fs"), puppeteer = require("puppeteer-core");
-const cfg = JSON.parse(fs.readFileSync("check.json", "utf8")), html = fs.readFileSync("page.html", "utf8");
-const PROBE = ${PROBE};
-const FIT = ${FIT};
-const TYPE = ${TYPE_JS};
-const FACTS = ${DESIGN_FACTS};
-const TOKEN = ${TOKEN_PROBE};
-(async () => {
-  const px = process.env.HTTPS_PROXY ? new URL(process.env.HTTPS_PROXY) : null;
-  const browser = await puppeteer.launch({ executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || "/usr/bin/chromium", headless: true,
-    // Trang có nền shader / cảnh 3D: Chromium không còn tự rơi về WebGL phần mềm (từ khoảng bản 137), phải bật SwiftShader thì mới đo, chụp được canvas WebGL.
-    // Chỉ cho trang của chính người dùng, chạy trong container sandbox.
-    args: ["--no-sandbox", "--disable-dev-shm-usage", "--font-render-hinting=none", "--hide-scrollbars", ...(/synchro-3d|data-sx-shader/.test(html) ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] : []), ...(px ? ["--proxy-server=" + px.protocol + "//" + px.host] : [])] });
-  const report = { slides: 0, views: [], issues: [], errors: [], fit: [], design: null };
-  const shots = [];
-  // Khung nhìn đầu (bìa, màn đầu) và khung sau đó: vòng so với mẫu đặt hai ảnh này cạnh ảnh mẫu tham chiếu.
-  const views = [];
-  // Số đo thiết kế của khung đầu (designcritic.ts): phông đã tải, hình chủ đạo, phần có nội dung, token đo được.
-  const facts = async (page, pick) => {
-    const one = async (src) => page.evaluate((s, p) => {
-      const el = p ? (window.__sxCur && window.__sxCur()) : document.body;
-      return el ? (0, eval)("(" + s + ")")(el) : null;
-    }, src, pick).catch((e) => {
-      report.errors.push("Không đo được số đo thiết kế: " + String(e).slice(0, 160));
-      return null;
-    });
-    report.design = { facts: await one(FACTS.toString()), probe: await one(TOKEN.toString()) };
-  };
-  const open = async (w, h, mobile) => {
-    const page = await browser.newPage();
-    if (px && px.username) await page.authenticate({ username: decodeURIComponent(px.username), password: decodeURIComponent(px.password) });
-    page.on("pageerror", (e) => report.errors.push(String(e.message || e).slice(0, 300)));
-    page.on("console", (m) => { if (m.type() === "error") report.errors.push(m.text().slice(0, 300)); });
-    await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, isMobile: !!mobile, hasTouch: !!mobile });
-    await page.setContent(html, { waitUntil: "networkidle0", timeout: 45000 }).catch((e) => report.errors.push("Trang tải quá lâu: " + e.message));
-    await page.evaluate(() => document.fonts && document.fonts.ready).catch(() => {});
-    await new Promise((r) => setTimeout(r, 700));
-    return page;
-  };
-  // puppeteer-core 23 trả Uint8Array: đổi sang Buffer để mã hóa base64 đúng.
-  const shot = async (page, label, full) => shots.push({ label, buf: Buffer.from(await page.screenshot({ type: "jpeg", quality: 80, fullPage: !!full })) });
-  if (cfg.deck) {
-    const page = await open(1280, 720);
-    const n = await page.evaluate(() => (window.__sxAll ? window.__sxAll().length : 0));
-    report.slides = n;
-    const only = cfg.slide ? [cfg.slide - 1] : [...Array(Math.min(n, 30)).keys()];
-    for (const i of only) {
-      if (i < 0 || i >= n) continue;
-      await page.evaluate((k) => window.__sxGo(k), i);
-      await new Promise((r) => setTimeout(r, 650));
-      const found = await page.evaluate((src) => { const el = window.__sxCur && window.__sxCur(); return el ? (0, eval)("(" + src + ")")(el, true) : []; }, PROBE.toString());
-      for (const f of found) report.issues.push({ where: "Slide " + (i + 1), ...f });
-      // Số đo khung của từng slide (FIT) để báo từng slide vừa hay tràn.
-      const fit = await page.evaluate((src) => { const el = window.__sxCur && window.__sxCur(); return el ? (0, eval)("(" + src + ")")(el) : null; }, FIT.toString()).catch(() => null);
-      // Cỡ tiêu đề và chữ thân sau bộ tự co, cho mục kiểm thứ bậc cỡ chữ.
-      const type = await page.evaluate((src) => {
-        const el = window.__sxCur && window.__sxCur();
-        return el ? (0, eval)("(" + src + ")")(el) : null;
-      }, TYPE.toString()).catch((e) => {
-        // Trang lỗi hay chuyển slide giữa chừng: slide này không có số đo cỡ chữ, mục thứ bậc bỏ qua nó (weakType
-        // cần cả tiêu đề lẫn chữ thân); số đo khung vẫn ghi, ảnh chụp vẫn chụp.
-        console.error("type probe:", String(e).slice(0, 200));
-        return null;
-      });
-      if (fit) report.fit.push({ slide: i + 1, ...fit, ...type });
-      if (i === 0) await facts(page, true);
-      await shot(page, "Slide " + (i + 1));
-      if (views.length < 2) views.push(shots[shots.length - 1].buf);
-    }
-    report.views.push("1280×720");
-  } else {
-    for (const v of [{ w: 1366, h: 768, name: "Máy tính 1366×768" }, { w: 390, h: 844, name: "Điện thoại 390×844", m: true }]) {
-      const page = await open(v.w, v.h, v.m);
-      const found = await page.evaluate((src) => (0, eval)("(" + src + ")")(document.body, false), PROBE.toString());
-      for (const f of found) report.issues.push({ where: v.name, ...f });
-      const tall = await page.evaluate(() => document.documentElement.scrollHeight);
-      if (!v.m) {
-        await facts(page, false);
-        views.push(Buffer.from(await page.screenshot({ type: "jpeg", quality: 80 })));
-        if (tall > v.h * 1.2) {
-          await page.evaluate((y) => scrollTo(0, y), v.h);
-          await new Promise((r) => setTimeout(r, 400));
-          views.push(Buffer.from(await page.screenshot({ type: "jpeg", quality: 80 })));
-          await page.evaluate(() => scrollTo(0, 0));
-        }
-      }
-      if (tall > v.h * 3) await page.setViewport({ width: v.w, height: Math.min(tall, v.h * 3) });
-      await shot(page, v.name + (tall > v.h * 3 ? " (3 màn đầu)" : ""), tall <= v.h * 3);
-      report.views.push(v.name);
-      await page.close();
-    }
-  }
-  // Ảnh ghép: mọi slide / màn hình trong một ảnh, có nhãn, để model xem một lần.
-  const one = shots.length === 1;
-  const cols = one ? 1 : cfg.deck ? (shots.length > 9 ? 4 : 3) : 2;
-  const cw = one ? 1280 : cfg.deck ? 420 : 520;
-  const grid = await browser.newPage();
-  await grid.setViewport({ width: cols * (cw + 12) + 12, height: 400, deviceScaleFactor: 1 });
-  await grid.setContent('<body style="margin:0;padding:12px;background:#d9d9d9;font:600 14px sans-serif;display:grid;grid-template-columns:repeat(' + cols + ',' + cw + 'px);gap:12px;align-items:start">' +
-    shots.map((s) => '<figure style="margin:0"><figcaption style="margin:0 0 4px">' + s.label + '</figcaption><img style="width:' + cw + 'px;display:block;border:1px solid #999;background:#fff" src="data:image/jpeg;base64,' + s.buf.toString("base64") + '"></figure>').join("") + "</body>", { waitUntil: "load" });
-  fs.mkdirSync("outputs", { recursive: true });
-  fs.writeFileSync("outputs/sheet.jpg", Buffer.from(await grid.screenshot({ type: "jpeg", quality: 78, fullPage: true })));
-  views.forEach((b, i) => fs.writeFileSync("outputs/view" + (i + 1) + ".jpg", b));
-  report.errors = [...new Set(report.errors)].slice(0, 12);
-  fs.writeFileSync("outputs/report.json", JSON.stringify(report));
-  await browser.close();
-})().catch((e) => { console.error(String(e && e.stack || e)); process.exit(1); });
-`;
 
 // W23-17 (Blueprint G4.5): "Kiểm tra hiển thị, sửa lỗi" tối đa 2 vòng cho mỗi artifact trong một lượt — đếm thật, không chỉ nhắc trong prompt.
 // Một vòng = kiểm tra một bản mới của artifact; gọi lại trên cùng bản (vd. chụp to một slide) không tính thêm vòng.
@@ -420,48 +222,96 @@ export type DesignFacts = {
 };
 export type CheckResult = {
   content: string; is_error: boolean; image?: string;
+  /** Slide xem to đi kèm (JPEG base64), sau ảnh chính. */
+  more?: { data: string; mime: string }[];
   /** Ảnh khung đầu và khung sau đó (JPEG base64) cho bảng so với mẫu. */
   views?: string[];
   design?: { facts: DesignFacts | null; probe: Probe | null };
   issues?: { where: string; kind: string; detail: string }[];
 };
+const KINDS: ArtType[] = ["html", "react", "svg"];
+/** Artifact dựng được trong Chromium và đã viết xong. */
+export const canRender = (a: ArtVersion): a is ArtVersion & Doc => a.complete && KINDS.includes(a.type);
+
+/** Slide model xin xem to: slides: [3, 7], hay slide: 3 như bản trước. */
+export function slidesAsked(input: Record<string, unknown>): number[] {
+  const xs = Array.isArray(input.slides) ? input.slides : [input.slide];
+  const ns = xs.map((x) => Math.floor(Number(x))).filter((n) => n > 0);
+  return [...new Set(ns)].slice(0, LOOK_SLIDES);
+}
+const large = (s: Shot) => ({ data: s.jpeg.toString("base64"), mime: "image/jpeg" });
+const looks = new WeakMap<object, number>();
+/** Xem to vài slide của bản đã dựng: lấy ngay từ bộ nhớ, không chạy gì, không tính vòng hay thời gian tự kiểm. null:
+ *  bản này chưa dựng, phải kiểm như thường. */
+export function lookAt(turn: object, uid: string, a: ArtVersion | null, ns: number[]): CheckResult | null {
+  const r = ns.length && a && canRender(a) && isDeck(a) ? renderedOf(uid, a) : null;
+  if (!r || !a) return null;
+  const n = (looks.get(turn) ?? 0) + 1;
+  looks.set(turn, n);
+  if (n > LOOKS) {
+    return { is_error: false, content: `Đã xem to ${LOOKS} lần trong lượt này. Ảnh ghép và danh sách lỗi của lần kiểm`
+      + " trước vẫn đúng với bản này: sửa theo đó rồi báo xong." };
+  }
+  const shots = r.shots.filter((s) => ns.includes(s.slide)), names = shots.map((s) => s.slide).join(", ");
+  if (!shots.length) return { is_error: true, content: `Bộ slide có ${r.slides} slide, không có slide ${ns.join(", ")}.` };
+  const rows = shots.flatMap((s) => s.issues).map(issueRow);
+  const fit = shots.flatMap((s) => s.fit ?? []);
+  const content = `Slide ${names} của "${a.title}" (phiên bản ${a.v}) ở cỡ 1280×720, lấy từ lần kiểm trước.`
+    + (fit.length ? `\n${fitSummary(fit)}` : "")
+    + (rows.length ? `\nLỗi đã đo ở các slide này:\n${rows.join("\n")}` : "\nKhông đo thấy lỗi ở các slide này.");
+  const [one, ...more] = shots.map(large);
+  return { content, is_error: false, image: one.data, ...(more.length ? { more } : {}) };
+}
+const issueRow = (x: { where: string; kind: string; detail: string }) => `- ${x.where}: ${x.kind} — ${x.detail}`;
+
+/** Dòng đầu của kết quả kiểm: đạt hay còn phải sửa mấy chỗ, ở slide nào. */
+function verdict(n: number, slides: number[]): string {
+  if (!n) return "ĐẠT: không đo thấy lỗi hiển thị.";
+  const at = [...new Set(slides)].sort((x, y) => x - y);
+  return `CẦN SỬA ${n} chỗ${at.length ? ` ở slide ${at.join(", ")}` : ""}.`;
+}
 export async function checkArtifact(
   uid: string, a: ArtVersion | null, input: Record<string, unknown>, origin: string, signal?: AbortSignal,
 ): Promise<CheckResult> {
   if (!a) return notFound(typeof input.identifier === "string" ? input.identifier : undefined);
-  const kinds: ArtType[] = ["html", "react", "svg"];
-  if (!kinds.includes(a.type)) return { content: `Artifact "${a.ident}" là ${a.type}: check_artifact kiểm tra hiển thị trang web, bản trình bày, ứng dụng React và SVG. Với loại này, đọc lại bằng read_artifact.`, is_error: true };
+  if (!KINDS.includes(a.type)) return { content: `Artifact "${a.ident}" là ${a.type}: check_artifact kiểm tra hiển thị trang web, bản trình bày, ứng dụng React và SVG. Với loại này, đọc lại bằng read_artifact.`, is_error: true };
   if (runner() !== "workspace") return { content: "Máy chủ này chưa có Chromium để kiểm tra hiển thị (cần dịch vụ workspace). Tự rà lại bằng read_artifact.", is_error: true };
-  if (!a.complete) return { content: `Artifact "${a.ident}" chưa viết xong (thiếu thẻ đóng </artifact>): viết xong rồi kiểm tra.`, is_error: true };
-  const deck = isDeck(a);
-  const slide = Number(input.slide) > 0 ? Math.floor(Number(input.slide)) : 0;
-  // Ảnh từ URL ngoài được nhúng như ở khung xem trước, để kết quả kiểm tra khớp với điều người dùng thấy.
-  const doc = buildDocCore(a.type, await inlineImages(a.content, uid), origin, "check", false, CHECK_BRIDGE, deck ? { fixed: null } : undefined, a.title);
-  let r;
+  if (!canRender(a)) return { content: `Artifact "${a.ident}" chưa viết xong (thiếu thẻ đóng </artifact>): viết xong rồi kiểm tra.`, is_error: true };
+  let r: Render;
   try {
-    r = await execRun({ uid, net: true, web: true, timeout: 150, signal, argv: ["node", "check.js"], files: [
-      { path: "page.html", data: Buffer.from(doc) }, { path: "check.js", data: Buffer.from(CHECK_JS) }, { path: "check.json", data: Buffer.from(JSON.stringify({ deck, slide })) },
-    ] });
+    r = await renderOf(uid, a, { origin, signal });
   } catch (e) {
     return { content: `Chưa kiểm tra được hiển thị: ${(e as Error).message}`, is_error: true };
   }
-  const rep = r.files.find((f) => f.path === "report.json"), sheet = r.files.find((f) => f.path === "sheet.jpg");
-  if (!rep) return { content: `Chưa kiểm tra được hiển thị (trình kiểm tra lỗi): ${(r.stderr || r.stdout).slice(-600)}`, is_error: true };
-  const j = JSON.parse(rep.data.toString("utf8")) as { slides: number; views: string[]; issues: { where: string; kind: string; detail: string }[]; errors: string[]; fit?: SlideFit[] };
-  const fit = Array.isArray(j.fit) ? j.fit : [];
-  // Cả bộ (không chỉ chụp to một slide): lưu số đo cho hội đồng phản biện của đúng bản này.
-  if (deck && !slide) rememberLayout(a.content, { fit, issues: j.issues });
-  const nums = deck ? numberingNote(numberingIssues(a.content)) : [];
-  const head = deck ? `Bản trình bày "${a.title}" (phiên bản ${a.v}): ${j.slides} slide, dựng ở 1280×720${slide ? `, chụp to slide ${slide}` : ""}.${fit.length ? `\n${fitSummary(fit)}` : ""}` : `"${a.title}" (phiên bản ${a.v}) dựng ở ${j.views.join(" và ")}.`;
-  const all = [...j.issues.map((x) => `- ${x.where}: ${x.kind} — ${x.detail}`), ...nums];
-  if (deck) all.push(...typeNote(fit));
-  const issues = all.length ? `\nLỗi hiển thị cần sửa (${all.length}):\n${all.join("\n")}` : "\nKhông đo thấy lỗi (chữ đè, tràn, cắt, ảnh hỏng, chữ quá nhỏ, tiêu đề rớt chữ, tương phản, đánh số slide).";
-  const errs = j.errors.length ? `\nLỗi khi chạy trang:\n${j.errors.map((e) => `- ${e}`).join("\n")}` : "";
-  const tail = "\nẢnh ghép đi kèm: tự xem thêm bố cục, căn lề, khoảng cách, độ tương phản và chỗ nào trông chưa chỉn chu.";
-  const views = ["view1.jpg", "view2.jpg"]
-    .flatMap((n) => r.files.filter((f) => f.path === n).map((f) => f.data.toString("base64")));
-  const design = (j as { design?: CheckResult["design"] }).design ?? undefined;
-  const image = sheet ? { image: sheet.data.toString("base64") } : {};
-  const content = head + issues + errs + tail;
-  return { content, is_error: false, ...image, views, ...(design ? { design } : {}), issues: j.issues };
+  return { ...report(a, r, await sheetB64(r)), ...bigShots(r, slidesAsked(input)) };
+}
+const sheetB64 = async (r: Render) => (await r.sheet())?.toString("base64");
+const bigShots = (r: Render, ns: number[]) => {
+  const more = r.shots.filter((s) => ns.includes(s.slide)).map(large);
+  return more.length ? { more } : {};
+};
+/** Kết quả kiểm dạng chữ cho model, kèm ảnh ghép. */
+function report(a: ArtVersion, r: Render, image: string | undefined): CheckResult {
+  const deck = isDeck(a), issues = r.shots.flatMap((s) => s.issues), fit = r.shots.flatMap((s) => s.fit ?? []);
+  // Lưu số đo cho hội đồng phản biện của đúng bản này.
+  if (deck) rememberLayout(a.content, { fit, issues });
+  const nums = deck ? numberingIssues(a.content) : [], weak = deck ? weakType(fit) : [];
+  const errors = [...new Set([...r.errors, ...r.shots.flatMap((s) => s.errors)])].slice(0, 12);
+  const at = (x: { where: string }) => Number(/^Slide (\d+)/.exec(x.where)?.[1] ?? 0);
+  // Slide tràn mà không đo được phần tử nào thò ra (bộ tự co báo không vừa) vẫn là một chỗ phải sửa.
+  const over = overflowing(fit).map((f) => f.slide).filter((n) => !issues.some((x) => at(x) === n));
+  const where = [...issues.map(at), ...over, ...nums.flatMap((x) => x.slides), ...weak.map((f) => f.slide)];
+  const count = issues.length + over.length + nums.length + weak.length + errors.length;
+  const head = deck ? `Bản trình bày "${a.title}" (phiên bản ${a.v}): ${r.slides} slide, dựng ở 1280×720.${fit.length ? `\n${fitSummary(fit)}` : ""}` : `"${a.title}" (phiên bản ${a.v}) dựng ở ${r.views.join(" và ")}.`;
+  const all = [...issues.map(issueRow), ...numberingNote(nums), ...(deck ? typeNote(fit) : [])];
+  const list = all.length ? `\nLỗi hiển thị cần sửa (${all.length}):\n${all.join("\n")}` : "\nKhông đo thấy lỗi (chữ đè, tràn, cắt, ảnh hỏng, chữ quá nhỏ, tiêu đề rớt chữ, tương phản, đánh số slide).";
+  const errs = errors.length ? `\nLỗi khi chạy trang:\n${errors.map((e) => `- ${e}`).join("\n")}` : "";
+  const late = r.missing.length ? "\nChưa tải kịp lúc kiểm (mạng chậm hoặc địa chỉ hỏng), xem lại địa chỉ:\n"
+    + r.missing.slice(0, 8).map((x) => `- ${x.slice(0, 160)}`).join("\n") : "";
+  const tail = "\nẢnh ghép đi kèm: tự xem thêm bố cục, căn lề, khoảng cách, độ tương phản và chỗ nào trông chưa chỉn chu."
+    + (deck ? " Cần xem to thì gọi lại với slides, không tự viết script mở trình duyệt." : "");
+  return {
+    content: `${verdict(count, where.filter(Boolean))}\n${head}${list}${errs}${late}${tail}`, is_error: false, issues,
+    ...(image ? { image } : {}), views: r.first.map((b) => b.toString("base64")), ...(r.design ? { design: r.design } : {}),
+  };
 }

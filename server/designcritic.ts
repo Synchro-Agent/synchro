@@ -32,6 +32,9 @@ export type Critique = { brief: Diff[]; quality: Diff[]; impact: Diff[]; keep: s
 export const GATE_MS = 240_000;
 export const CRITIC_MS = 90_000;
 export const MAX_ROUNDS = 2;
+/** Trần của một lần soát sau khi câu trả lời đã xong mà không có gì phải sửa: người dùng đã có câu trả lời trên màn hình,
+ *  lượt không được treo thêm vì bước soát. */
+export const READY_MS = 45_000;
 
 const em = (n: number) => `${Math.round(n * 1000) / 1000}em`;
 const px = (n: number) => `${Math.round(n)}px`;
@@ -196,7 +199,7 @@ export type SheetImg = { data: string; mime: string };
  * để model kiểm từng trang; bảng so với mẫu chỉ có hai khung đầu nên đi kèm làm ảnh thứ hai. Kết quả không có ảnh thì
  * bảng so với mẫu là ảnh duy nhất.
  */
-export function withSheet<T extends { content: string; image?: string }>(
+export function withSheet<T extends { content: string; image?: string; more?: SheetImg[] }>(
   r: T, sheet: Buffer | null, diffs: Diff[],
 ): T & { more?: SheetImg[] } {
   const rows = diffs.map((f) => `- ${f.where} · ${f.property}: ${f.measured} → ${f.target}. ${f.fix}`);
@@ -206,7 +209,8 @@ export function withSheet<T extends { content: string; image?: string }>(
   const which = r.image ? "Ảnh thứ hai" : "Ảnh đi kèm";
   const what = `\n${which} là bảng so với mẫu: trái là bản dựng, phải là mẫu tham chiếu (chỉ để so nguyên tắc).`;
   const content = `${r.content}${note}${what}`;
-  return r.image ? { ...r, content, more: [{ data, mime: "image/jpeg" }] } : { ...r, content, image: data };
+  return r.image ? { ...r, content, more: [{ data, mime: "image/jpeg" }, ...(r.more ?? [])] }
+    : { ...r, content, image: data };
 }
 
 // ---------------------------------------------------------------- người chấm
