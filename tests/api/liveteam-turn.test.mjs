@@ -1,6 +1,7 @@
 // Lượt làm slide có nhóm chuẩn bị chất liệu, chạy thật từ chatPost tới CLI giả và kho ảnh giả (không cần máy chủ Next):
 // - Trưởng nhóm bắt đầu khi các nhánh còn chạy, và lấy được dữ kiện, ảnh bằng team_results.
-// - Thẻ của nhóm có mặt trước chữ đầu tiên của câu trả lời và kết thúc không còn nhánh nào "đang chạy": xong, lỗi, dừng.
+// - Thẻ của nhóm có mặt trước chữ đầu tiên của câu trả lời và kết thúc không còn nhánh nào "đang chạy":
+//   xong, lỗi, dừng.
 // - Câu hỏi thường và bản sửa vẫn chạy một model.
 import fs from "node:fs";
 import http from "node:http";
@@ -54,7 +55,11 @@ module.exports = async ({ prompt, sys, delta, mcpUrl, C, out, result, sid }) => 
     const lead = () => fs.readFileSync(${JSON.stringify(LOG)}, "utf8").includes('"lead"');
     for (let i = 0; i < 900 && !lead(); i++) await C.sleep(50);
     await C.sleep(/#slowfacts/.test(prompt) ? 60000 : 400);
-    if (/#badfacts/.test(prompt)) { note(who, "end"); result({ subtype: "success", is_error: true, result: "API Error: 500" }); process.exit(1); }
+    if (/#badfacts/.test(prompt)) {
+      note(who, "end");
+      result({ subtype: "success", is_error: true, result: "API Error: 500" });
+      process.exit(1);
+    }
     await say("- Sinh ngày 7/11/1867 tại Warszawa (nguồn: https://vi.wikipedia.org/wiki/Marie_Curie)\\n"
       + "- Nobel Vật lý năm 1903 (nguồn: https://www.nobelprize.org/prizes/physics/1903)");
   } else if (who === "pics") {
@@ -72,6 +77,11 @@ module.exports = async ({ prompt, sys, delta, mcpUrl, C, out, result, sid }) => 
     }
     note(who, "write");
     await say(${JSON.stringify(DECK)});
+    // Còn gọi công cụ sau khi viết xong bộ slide (như lúc tự kiểm tra): bộ slide phải ở lại trên màn hình.
+    out({ type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", id: "toolu_more",
+      name: "mcp__synchro__update_plan", input: {} }] }, session_id: sid });
+    await C.mcp(mcpUrl, { name: "update_plan", args: { items: [{ content: "Soát lại", status: "done" }] } });
+    await C.sleep(300);
     text = ${JSON.stringify(DECK)} + "\\n\\nBộ slide đã xong.";
     await say("\\n\\nBộ slide đã xong.");
     note(who, "end");
@@ -85,8 +95,8 @@ module.exports = async ({ prompt, sys, delta, mcpUrl, C, out, result, sid }) => 
 `);
 const cli = path.join(BIN, "claude"), code = fs.readFileSync(cli, "utf8"), HOOK = "    const ask = C.toolAsk(prompt)";
 if (code.split(HOOK).length !== 2) throw new Error("CLI giả đã đổi: không thấy chỗ chèn vai của nhóm");
-fs.writeFileSync(cli, code.replace(HOOK, `    if (await require("./team.cjs")({ prompt, sys: SYS ?? "", delta, mcpUrl, C,
-      out: C.out, result, sid })) return;\n${HOOK}`));
+fs.writeFileSync(cli, code.replace(HOOK, `    if (await require("./team.cjs")({ prompt, sys: SYS ?? "", delta, mcpUrl,
+      C, out: C.out, result, sid })) return;\n${HOOK}`));
 
 const names = Array.from({ length: 6 }, (_, i) => `Curie ${i + 1}.jpg`);
 const P = await startPicMock({
@@ -95,7 +105,8 @@ const P = await startPicMock({
 // Kho ảnh thật không được gọi tới: mọi địa chỉ của chúng đi về kho giả.
 const net = globalThis.fetch, PICS = /\.(?:wikipedia|wikimedia)\.org$|^api\.openverse\.org$|\.staticflickr\.com$/;
 const fake = P.fetcher(() => { throw new Error("địa chỉ lạ"); });
-globalThis.fetch = (u, init) => (PICS.test(new URL(String(u?.url ?? u)).hostname) ? fake(String(u), init ?? {}) : net(u, init));
+globalThis.fetch = (u, init) =>
+  (PICS.test(new URL(String(u?.url ?? u)).hostname) ? fake(String(u), init ?? {}) : net(u, init));
 
 const M = await loadTs(["chatengine", "authstore", "runs", "ai/cli_auth", "mcpbridge", "shared/artifacts"]);
 const { authstore: AU, runs: RN, "ai/cli_auth": A, mcpbridge: MB, "shared/artifacts": AR } = M;
@@ -126,7 +137,16 @@ async function run(text, o = {}, during) {
     skills: true, art: true, messages: [{ role: "user", content: text }], model: "sub-claude/opus", ...o,
   };
   const t0 = Date.now(), id = RN.startRun(user, "chat", body, `c-team-${++n}`), seen = [];
+  // Chữ trên màn hình, ghép như trình duyệt; lost: số lần bộ slide đã hiện đủ rồi lại biến mất.
+  let s = 0, view = "", had = false, lost = 0;
   const off = RN.watch(id, (m) => {
+    if (m.delta) {
+      if (m.delta.reset || m.delta.s !== s) view = "";
+      s = m.delta.s; view += m.delta.t ?? "";
+      const has = view.includes("</artifact>");
+      if (had && !has) lost++;
+      had ||= has;
+    }
     if (m.delta?.t) seen.push({ k: "text", at: Date.now() - t0, t: m.delta.t });
     if (m.event?.kind === "orch") seen.push({ k: "orch", at: Date.now() - t0, s: JSON.parse(m.event.text) });
   });
@@ -137,7 +157,8 @@ async function run(text, o = {}, during) {
   const cards = r.events.filter((e) => e.kind === "orch").map((e) => JSON.parse(e.text));
   const log = fs.readFileSync(LOG, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
   const at = (who, what) => log.find((l) => l.who === who && l.what === what)?.at;
-  return { status: r.status, j: r.result ?? {}, cards, last: r.result?.orchestra ?? cards.at(-1), log, at, seen,
+  return { status: r.status, j: r.result ?? {}, cards,
+    last: r.result?.orchestra ?? cards.at(-1), log, at, seen, had, lost,
     ms: Date.now() - t0, notes: r.events.filter((e) => e.kind === "note").map((e) => e.text) };
 }
 const open = (s) => (s?.tasks ?? []).filter((t) => t.status === "run" || t.status === "wait").length;
@@ -151,6 +172,8 @@ try {
     const r = await run(ASK, { model });
     ok(r.status === "done" && AR.splitArtifacts(r.j.text ?? "").filter((g) => g.kind === "art").length === 1,
       "lượt xong, đúng một bộ slide", { r: r.j, n: r.notes });
+    ok(r.had && !r.lost, "bộ slide viết xong ở lại trên màn hình khi model còn gọi công cụ",
+      { had: r.had, lost: r.lost });
     ok(r.at("lead", "start") < r.at("facts", "end") && r.at("facts", "start") < r.at("lead", "got"),
       "trưởng nhóm bắt đầu khi nhánh dữ kiện còn chạy", r.log);
     const got = r.log.find((l) => l.what === "got")?.x ?? "";
@@ -159,11 +182,12 @@ try {
     ok(card >= 0 && card < word, "thẻ có trước chữ đầu tiên", r.seen.slice(0, 3));
     ok(r.seen[card]?.s.kind === "material" && open(r.seen[card].s) === 2, "thẻ đầu tiên: hai nhánh đang chạy",
       r.seen[card]);
-    ok(r.last && !open(r.last) && status(r.last).f1 === "done" && status(r.last).p1 === "done", "xong: không nhánh treo",
-      r.last);
+    ok(r.last && !open(r.last) && status(r.last).f1 === "done" && status(r.last).p1 === "done",
+      "xong: không nhánh treo", r.last);
     const t = r.last?.tasks ?? [];
     ok(t[0]?.got?.facts === 2 && t[0].got.sources === 2 && t[1]?.got?.images === 6, "thẻ ghi số thật", t);
-    ok(r.notes.some((x) => /^Orchestra · \d model · trưởng nhóm .+ thiết kế và viết$/.test(x)), "dòng ghi chú", r.notes);
+    ok(r.notes.some((x) => /^Orchestra · \d model · trưởng nhóm .+ thiết kế và viết$/.test(x)), "dòng ghi chú",
+      r.notes);
     console.log(`  thẻ hiện sau ${r.seen[card]?.at} ms, cả lượt ${r.ms} ms`);
   }
 
