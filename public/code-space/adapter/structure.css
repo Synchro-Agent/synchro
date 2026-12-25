@@ -108,7 +108,9 @@ html[data-desktop]:not([data-fullscreen]) .cs-root{padding-top:var(--top-row)}
 .cs-row>.cs-dot{left:7px}
 /* Prism đặt vòng quay ở position:relative cho mọi nơi; trong hàng phiên nó phải rời dòng chữ để tên không thụt vào. */
 html[data-code-space] .cs-row>.cs-spin{left:3px;position:absolute!important}
-html[data-code-space] .cs-row:has(>:is(.cs-spin,.cs-dot))::before{display:none!important}
+html[data-code-space]:not(#_) .cs-row:has(>:is(.cs-spin,.cs-dot))::before{display:none!important}
+/* Prism tự vẽ vòng quay của hàng phiên: bỏ viền của chủ nhà để không thành hai vòng lồng nhau lệch cỡ. */
+html[data-ag-cs-style] .cs-row>.cs-spin{border:0}
 .cs-row-acts{display:none;gap:2px;margin:-2px 0}
 .cs-row:is(:hover,:focus-within,:has(>[data-open]))>.cs-row-age{display:none}
 .cs-row:hover .cs-row-acts,.cs-row:focus-within .cs-row-acts,.cs-row-acts[data-open]{display:flex}
