@@ -4,6 +4,7 @@ import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { noteFirstToken } from "../tracing";
 import { appliedDelta } from "../../shared/turnctx";
+import { dropSeen } from "../../shared/patchheal";
 import { StoreView } from "./registry";
 import type { SteerMeta } from "../../shared/steer";
 import type { Added, Delta, PublicRun, RunEvent } from "./types";
@@ -21,6 +22,9 @@ export type Live = { store: "sqlite"; at?: number; s: number; text: string; ctl:
   tools?: number; toolsTaken?: number; toolWaiters?: (() => void)[];
   // Lần ghi gần nhất của chữ đang viết xuống đĩa (keepPartials).
   kept?: { at: number; s: number; n: number };
+  // Phần đã xong của lượt luôn hiện trước chữ của bước đang viết (pinLive); việc chạy khi một artifact đóng thẻ.
+  // skip: số chữ đầu của bước đang viết đã nằm trọn trong phần ghim.
+  pin?: string; skip?: number; onArt?: (text: string) => void;
   // Đã nhường cho bản mới (handOver): tiến trình này không ghi gì về lượt nữa.
   moved?: boolean;
   // Lọc dòng ghi chú "Đã áp dụng …" kiểu cũ ngay trên luồng trực tiếp của lượt chat: raw = chữ thô model đã viết ở bước này; applied = đã gặp từ khóa
@@ -48,7 +52,43 @@ export const inRun = <T>(id: string | null, f: () => T): T => (id ? scope.run({ 
 /** Lượt hiện tại đã chạy bao lâu kể từ lúc được tạo (null: không ở trong lượt bền, ví dụ việc phụ). */
 export const runAge = (): number | null => { const s = scope.getStore(), at = s && live.get(s.id)?.at; return at ? Date.now() - at : null; };
 /** Chữ đang viết của lượt (null nếu lượt không chạy trong tiến trình này). */
-export const liveText = (id: string) => { const l = live.get(id); return l ? { s: l.s, text: l.text } : null; };
+export const liveText = (id: string) => { const l = live.get(id); return l ? { s: l.s, text: shownOf(l) } : null; };
+const lead = (l: Live) => (l.pin ? `${l.pin}\n\n` : "");
+/** Chữ người theo dõi thấy: phần đã ghim rồi tới bước đang viết. Bước đang viết còn chứa chính khối vừa ghim (chưa sang
+ *  bước mới) thì khối đó chỉ hiện một lần. */
+export function shownOf(l: Pick<Live, "pin" | "skip" | "text">): string {
+  if (!l.pin) return l.text;
+  return `${l.pin}\n\n${dropSeen(blocksOf(l.pin), l.text.slice(l.skip ?? 0))}`;
+}
+const blocksOf = (t: string) => t.match(/<artifact\b[^>]*>[\s\S]*?<\/artifact>/gi) ?? [];
+/**
+ * Giữ phần đã làm xong trên màn hình suốt lượt: artifact viết giữa lượt, câu trả lời đang chờ soát. Không có nó thì
+ * lời gọi công cụ kế tiếp xóa cả bộ slide vừa viết xong khỏi khung chat cho tới cuối lượt. Mỗi lần gọi thay bản ghim
+ * trước; chữ rỗng thì bỏ ghim. Có hiệu lực từ bước mới (deltaStep) và cho người mở lại trang. liveNow không gồm phần
+ * ghim: nơi khác đọc nó như chữ của riêng bước đang viết.
+ */
+export function pinLive(text: string) {
+  const s = scope.getStore(), l = s && live.get(s.id);
+  if (!l) return;
+  l.pin = text.trim() || undefined;
+  const now = l.text.trim();
+  l.skip = now && l.pin?.includes(now) ? l.text.length : 0;
+}
+/** Gọi f mỗi khi model viết xong một artifact (thẻ đóng vừa tới), với chữ của bước tới hết thẻ đó. */
+export function onArtDone(f: (text: string) => void) {
+  const s = scope.getStore(), l = s && live.get(s.id);
+  if (l) l.onArt = f;
+}
+const ART_END = "</artifact>";
+/** Thẻ đóng artifact nằm trong mẩu chữ vừa thêm (hay vắt qua mép mẩu trước). */
+function artEnds(l: Live, before: number) {
+  if (!l.onArt) return;
+  for (let i = l.text.indexOf(ART_END, Math.max(0, before - ART_END.length + 1)); i >= 0;
+    i = l.text.indexOf(ART_END, i + 1)) {
+    try { l.onArt(l.text.slice(0, i + ART_END.length)); }
+    catch (e) { console.warn("[runs] việc chạy khi artifact xong bị lỗi:", (e as Error).message); }
+  }
+}
 /** Lượt đang chạy của một đoạn chat (để người xem chung nhận chữ đang viết). */
 export const liveRunOf = (uid: string, conv: string) => { for (const [id, l] of live) if (l.uid === uid && l.conv === conv) return id; return null; };
 /** Chữ đã viết ở bước hiện tại của lượt đang chạy (dùng khi người dùng bấm Dừng giữa chừng). */
@@ -81,6 +121,7 @@ export function delta(t: string) {
   const s = scope.getStore(), l = s && live.get(s.id);
   if (!l || !t) return;
   noteFirstToken();
+  const before = l.text.length;
   // Lượt chat: dòng "Đã áp dụng hướng dẫn của bạn: “…”" model đôi khi bắt chước (thấy trong lịch sử cũ) từng lộ hướng dẫn cá nhân trên luồng trực tiếp
   // trước khi bản cuối được làm sạch. Lọc ngay ở đây để không ai thấy nó, kể cả trong giây truyền chữ. Các loại lượt khác giữ nguyên (nhanh, không lọc).
   if (l.kind === "chat") {
@@ -89,16 +130,19 @@ export function delta(t: string) {
     if (l.applied) {
       const d = appliedDelta(l.text, l.raw);
       l.text = d.text;
-      if (d.reset) notify(s!.id, { delta: { s: l.s, t: d.t, reset: true } });
+      if (d.reset) notify(s!.id, { delta: { s: l.s, t: lead(l) + d.t, reset: true } });
       else if (d.t) notify(s!.id, { delta: { s: l.s, t: d.t } });
+      artEnds(l, Math.min(before, l.text.length));
       return;
     }
     l.text = l.raw;
     notify(s!.id, { delta: { s: l.s, t } });
+    artEnds(l, before);
     return;
   }
   l.text += t;
   notify(s!.id, { delta: { s: l.s, t } });
+  artEnds(l, before);
 }
 // Claude Code: chữ model viết đi qua luồng đầu ra của CLI, còn lời gọi công cụ đi qua cầu nối MCP (HTTP) — hai đường riêng. Đoạn chữ ngắn
 // ngay trước lời gọi (vd. bản sửa mode="patch" rồi check_artifact) có thể chưa đọc xong khi cầu nối nhận lời gọi: công cụ kiểm tra từng
@@ -121,12 +165,13 @@ export async function awaitToolUse(ms = 2500) {
     (l.toolWaiters ??= []).push(check);
   });
 }
-/** Bắt đầu bước mới của vòng lặp công cụ: chữ của bước trước (thường là câu dẫn trước khi gọi công cụ) được thay. */
+/** Bắt đầu bước mới của vòng lặp công cụ: chữ của bước trước (thường là câu dẫn trước khi gọi công cụ) được thay, phần
+ *  đã ghim (pinLive) ở lại. */
 export function deltaStep() {
   const s = scope.getStore(), l = s && live.get(s.id);
   if (!l) return;
-  l.s++; l.text = ""; l.raw = ""; l.applied = false;
-  notify(s!.id, { delta: { s: l.s, reset: true } });
+  l.s++; l.text = ""; l.raw = ""; l.applied = false; l.skip = 0;
+  notify(s!.id, { delta: { s: l.s, reset: true, ...(l.pin ? { t: lead(l) } : {}) } });
 }
 
 // ---- nhắn thêm khi lượt đang chạy ----
