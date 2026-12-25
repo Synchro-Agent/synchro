@@ -7,6 +7,9 @@
 // - Cho phép một công cụ mà công cụ báo lỗi: dòng thông báo nói lỗi, không nói "Đã cho phép" trống không.
 // - Không model nào lên được kế hoạch: form báo để người dùng kiểm tra lịch.
 // - Đăng nhập Composio bị từ chối: thẻ Composio còn ghi lý do sau khi tải lại trang.
+// - Ô lọc "Mọi việc" đọc được ở mọi bề rộng từ 320px, kể cả khi còn kết quả chưa đọc.
+// - Kết quả có trang web hiện thẻ artifact như trong đoạn chat, không đổ mã HTML ra; bấm thẻ mở khung xem.
+// - Dòng đang mở: nền rê chuột nằm trong góc bo của thẻ, phần mở ra thẳng cột với tên việc.
 // Những trạng thái máy chủ khó dựng (chờ Chrome, hành động đã duyệt, công cụ lỗi, lý do từ chối) do trang giả đóng vai
 // câu trả lời của API; form, dừng và xóa chạy trên máy chủ thật của bản giả lập. Việc của bài này bị xóa khi xong.
 import os from "node:os";
@@ -231,6 +234,75 @@ async function faked() {
   await off();
 }
 
+const HTML = ["<!doctype html><html><body>", "<h1>Lumen Coffee</h1>", "</body></html>"].join("\n");
+const WEB = { run: "gia2", task: "gia", title: "Trang quán cà phê (giả)", at: NOW - 9000, read: false, status: "done",
+  text: `Trang đây.\n\n<artifact identifier="quan" type="text/html" title="Trang Lumen">\n${HTML}\n</artifact>\n\nXong.` };
+const OTHER = { ...TASK, id: "gia-b", title: "Tin công nghệ buổi sáng (giả)", browser: "auto", wait_since: null };
+const openResults = async (tag) => {
+  await openPage(tag);
+  if (!(await until(`!!document.querySelector(".tk-item")`, 60000))) throw new Error("danh sách kết quả không về");
+};
+const resultFakes = () => fakes(`{
+  "GET /api/tasks": (j) => ({ ...j, tasks: ${JSON.stringify([TASK, OTHER])} }),
+  "GET /api/autopilot": (j) => ({ ...j, more: false,
+    items: ${JSON.stringify([WEB, { ...WEB, run: "gia3", title: "Tin công nghệ (giả)", text: "Ba tin." }])} }),
+  "POST /api/autopilot": () => ({ ok: true }),
+}`);
+async function filterWidth() {
+  console.log("Ô lọc kết quả ở mọi bề rộng");
+  const off = await resultFakes();
+  await openResults("loc");
+  for (const w of [320, 360, 390, 430, 600, 768, 1024, 1440]) {
+    await t.size(w, 844, w < 700);
+    await sleep(400);
+    const r = await ev(`(() => { const f = document.querySelector(".tk-filter"), v = f.querySelector(".dd-v");
+      const all = [...document.querySelectorAll(".tk-tabs > *")].map((e) => e.getBoundingClientRect());
+      const box = document.querySelector(".tk-tabs").getBoundingClientRect();
+      return { w: Math.round(f.getBoundingClientRect().width), cut: v.scrollWidth - v.clientWidth,
+        out: all.filter((b) => b.right > box.right + 1 || b.left < box.left - 1).length }; })()`);
+    ok(r.w >= 100 && r.cut <= 0 && !r.out, `${w}px: "Mọi việc" hiện đủ chữ, không gì tràn hàng`, r);
+  }
+  await shot("11-loc");
+  await t.size(1440, 900, false);
+  await off();
+}
+
+async function resultCard() {
+  console.log("Kết quả có trang web");
+  const off = await resultFakes();
+  await openResults("the");
+  await click(`${byText(".tk-item", WEB.title)}?.querySelector("button")`, "dòng kết quả");
+  ok(await until(`!!document.querySelector(".tk-body .art-card")`, 5000), "hiện thẻ artifact");
+  const text = await ev(`document.querySelector(".tk-body .mdx")?.innerText ?? ""`);
+  ok(!/doctype|<body>/i.test(text) && /Trang Lumen/.test(text) && /Xong\./.test(text),
+    "không có mã HTML, chữ trước và sau thẻ còn nguyên", text);
+  await shot("12-the-artifact");
+  await click(`document.querySelector(".tk-body .art-card")`, "thẻ artifact");
+  ok(await until(`/Trang Lumen/.test(document.querySelector(".art-panel .art-head")?.textContent ?? "")`, 8000),
+    "bấm thẻ: mở đoạn chat kèm khung xem artifact");
+  await off();
+}
+
+async function openRow() {
+  console.log("Dòng kết quả đang mở");
+  const off = await resultFakes();
+  await openResults("dong-mo");
+  await click(`document.querySelector(".tk-item .tk-row")`, "dòng đầu");
+  await until(`!!document.querySelector(".tk-item.open .tk-body")`, 5000);
+  await sleep(400);
+  const r = await ev(`(() => { const it = document.querySelector(".tk-item.open");
+    const at = (e) => e.getBoundingClientRect().left;
+    const lit = [...it.querySelectorAll(".tk-line, .tk-row")]
+      .filter((e) => !["rgba(0, 0, 0, 0)", "transparent"].includes(getComputedStyle(e).backgroundColor));
+    return { title: at(it.querySelector(".tk-t b")), body: at(it.querySelector(".tk-body .mdx")), lit: lit.length,
+      card: getComputedStyle(it.parentElement).borderTopLeftRadius,
+      corner: lit.map((e) => getComputedStyle(e).borderTopLeftRadius) }; })()`);
+  ok(Math.abs(r.title - r.body) < 1, "phần mở ra thẳng cột với tên việc", r);
+  ok(r.lit === 1 && r.corner[0] === r.card, "nền rê chuột bo góc như thẻ", r);
+  await shot("13-dong-mo");
+  await off();
+}
+
 async function composio() {
   console.log("Thẻ Composio sau khi từ chối cấp quyền rồi tải lại trang");
   const why = "Bạn đã từ chối cấp quyền cho Synchro.";
@@ -250,7 +322,7 @@ try {
   await P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: B });
   await t.size(1440, 900, false);
   await t.theme("light");
-  for (const part of [emptyDate, stopRunning, faked, composio]) {
+  for (const part of [emptyDate, stopRunning, faked, filterWidth, resultCard, openRow, composio]) {
     try { await part(); } catch (e) {
       fail++;
       console.log("  ✗", e.message);

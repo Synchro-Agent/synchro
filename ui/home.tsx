@@ -2936,21 +2936,26 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // Mở kết quả của Autopilot để hỏi tiếp. chat: đoạn chat máy chủ đã tạo cho kết quả; máy này chưa đồng bộ về thì xin
   // máy chủ đúng đoạn đó và chờ tối đa 8 giây. Kết quả cũ (trước khi có đoạn chat kết quả) hay chờ không được thì dựng
   // đoạn chat mới từ chữ của kết quả.
-  const openAsChat = (title: string, text: string, chat?: number) => {
+  // art: mở luôn khung xem artifact này (bấm thẻ artifact trong kết quả).
+  const openAsChat = (title: string, text: string, chat?: number, art?: string) => {
     const has = (id: number) => chatsRef.current.some((c) => c.id === id);
+    const show = (id: number) => {
+      setCur(id); setView("chat");
+      if (art) { setFileSel(null); setArtSel({ chat: id, ident: art, v: 0, follow: true }); }
+    };
     const local = () => {
       if (!text) return say("Đoạn chat kết quả chưa về máy này, hãy thử lại sau giây lát");
       const id = Date.now();
       const msgs: Msg[] = [{ role: "user", text: title, time: id }, { role: "ai", text, done: true, time: id }];
       setChats((cs) => [{ id, title: title.slice(0, 40), msgs }, ...cs]);
-      setCur(id); setView("chat");
+      show(id);
     };
     if (chat === undefined) return local();
-    if (has(chat)) { setCur(chat); setView("chat"); return; }
+    if (has(chat)) return show(chat);
     needChats([chat]);
     const t0 = Date.now();
     const wait = setInterval(() => {
-      if (has(chat)) { clearInterval(wait); setCur(chat); setView("chat"); }
+      if (has(chat)) { clearInterval(wait); show(chat); }
       else if (Date.now() - t0 > 8000) { clearInterval(wait); local(); }
     }, 250);
   };
