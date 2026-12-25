@@ -9,6 +9,9 @@
 import "server-only";
 export type Attachment = { n: number; kind: "image" | "pdf"; mime: string; data: string; name: string; path?: string; pages?: { mime: string; path?: string; data: string }[] };
 
+/** Địa chỉ sống của cuộc trò chuyện. reserve: để dành một địa chỉ cho đoạn chat mới kế tiếp; adopt: nhận địa chỉ đó. */
+export type LiveAddr = { url: string; key: string; reserve?: () => { url: string; key: string } | null;
+  adopt?: (url: string) => boolean };
 export type TurnRequest = {
   prompt: string;
   /** Ảnh, PDF của tin nhắn (và của lịch sử khi mở phiên mới), theo đúng thứ tự nhắc tới trong prompt. */
@@ -32,7 +35,7 @@ export type TurnRequest = {
   /** Cầu nối MCP của Synchro cho lượt này (công cụ skill, plugin, connector…); CLI gọi tới địa chỉ nội bộ này. */
   /** live: địa chỉ cầu nối sống theo cuộc trò chuyện (mcpbridge.openBridge với conv, G2.2): tiến trình dựng sẵn / thread đã nạp dùng lại được qua nhiều lượt;
    *  key: mã bộ công cụ của lượt (đổi bộ công cụ thì không dùng lại). */
-  mcp?: { url: string; onPark?: (f: () => void) => void; live?: { url: string; key: string } };
+  mcp?: { url: string; onPark?: (f: () => void) => void; live?: LiveAddr };
   /** Lúc gần nhất lượt còn hoạt động ngoài đầu ra của CLI (đang / vừa chạy công cụ qua cầu nối MCP): CLI in kết quả một lần lúc xong
    *  (Antigravity) không bị coi là treo khi đang làm việc bằng công cụ. */
   alive?: () => number;
@@ -41,6 +44,13 @@ export type TurnRequest = {
    * lần lúc xong (Antigravity) thì dòng "vẫn đang viết" kèm thêm phần này thay vì chỉ đếm giây. Rỗng khi chưa biết gì.
    */
   pulse?: () => string;
+  /** Việc chuẩn bị chạy song song với phần còn lại (chụp danh sách phiên đang có): xong thì CLI của lượt mới khởi động. */
+  ready?: Promise<unknown>;
+  /** Kết thúc lượt ngay khi CLI báo kết quả, không đợi nó thoát. Chỉ cho lượt giữ phiên lại: lượt xóa phiên ngay sau đó
+   *  (ẩn danh, việc phụ) phải đợi CLI ghi xong rồi thoát thì mới xóa sạch được. */
+  early?: boolean;
+  /** Việc nền không ai đứng chờ: CLI chạy ở mức ưu tiên CPU thấp. */
+  low?: boolean;
   /** Bật công cụ tìm web dựng sẵn của CLI: luôn bật trừ đường nhanh hoặc khi quản trị viên tắt quyền web. */
   web?: boolean;
   /** Chờ lượt khác của cùng tài khoản (Antigravity, Grok chạy lần lượt) tối đa bao lâu; chế độ Tự động chờ ngắn rồi chuyển model. */

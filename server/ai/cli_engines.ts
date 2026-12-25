@@ -5,10 +5,13 @@ import "server-only";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { type Attachment, cliPlan, type Engine, type ErrorCode, type Event, type RateWindow, type TurnRequest, type Usage, type WebSource } from "./engine";
-import { type Cli, cliRunning, CODEX_TURN_PREFIX, engineHome, find, IDLE_MS, makeDir, MAX_TURN_MS, type Proc, sessionSeen, spawnCli, stripAnsi, turnHomeBase, writeEngineFile, type Exit } from "./cli_runtime";
+import { type Attachment, cliPlan, type Engine, type ErrorCode, type Event, type LiveAddr, type RateWindow, type TurnRequest, type Usage, type WebSource } from "./engine";
+import { type Cli, cliRunning, CODEX_TURN_PREFIX, engineHome, find, IDLE_MS, leaveSession, makeDir, MAX_TURN_MS, type Proc, sessionLeft, sessionSeen, spawnCli, stripAnsi, turnHomeBase, writeEngineFile, type Exit } from "./cli_runtime";
 import { classify, redact } from "./errors";
-import { forgetSession, poolStrike, prestart, takeProcess, type PoolSpec } from "./cli_pool";
+import {
+  claimSpare, forgetSession, keepSpare, poolStrike, prestart, readySpec, takeProcess, type PoolSpec,
+} from "./cli_pool";
+import { keepSlot } from "../turngate";
 import { scrubServerPaths } from "./imagefiles";
 import { openTurnHome, turnHomeOn, type TurnHome } from "./turnhome";
 import { hasArtifacts } from "../../shared/artifacts";
@@ -16,13 +19,23 @@ import { CodexServerUnavailable, codexServerOn, codexServerTurn, codexThreadLeav
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
+/** Thư mục đăng nhập mà phiên của lượt nằm trong đó. */
+const loginDir = (cli: Cli, req: Pick<TurnRequest, "env">) => (cli === "claude" ? req.env?.CLAUDE_CONFIG_DIR ?? ""
+  : turnHomeBase(req.env?.HOME ?? ""));
+/** CLI đã báo kết quả: lượt xong ngay. Chỗ của lượt giữ tới khi CLI thoát; câu kế tiếp nối phiên này đợi nó (start). */
+function leave(cli: Cli, req: TurnRequest, p: Proc, session: string) {
+  // Thôi đọc dòng (readline) là dừng luôn luồng: không đọc tiếp cho hết thì tiến trình không bao giờ được tính là đóng.
+  p.child.stdout?.resume();
+  keepSlot(p.done);
+  leaveSession(loginDir(cli, req), session, p);
+}
 async function start(cli: Cli, args: string[], req: TurnRequest, stdin: string, timeoutMs?: number): Promise<Proc | null> {
   const bin = find(cli);
   if (!bin) return null;
   // Không có workdir riêng thì chạy trong <home>/work (CLI chỉ ghi trong thư mục làm việc).
   const cwd = req.workdir ?? path.join(engineHome(), "work");
-  await makeDir(cwd);
-  const p = spawnCli(bin, args, { env: req.env, cwd, stdin, signal: req.signal, idleMs: IDLE_MS, alive: req.alive, ...(timeoutMs ? { timeoutMs } : {}) });
+  await Promise.all([makeDir(cwd), req.ready, req.sessionId ? sessionLeft(loginDir(cli, req), req.sessionId) : null]);
+  const p = spawnCli(bin, args, { env: req.env, cwd, stdin, signal: req.signal, idleMs: IDLE_MS, alive: req.alive, low: req.low, ...(timeoutMs ? { timeoutMs } : {}) });
   // Hai CLI chỉ báo mã phiên cuối lượt: lượt tạo ảnh cần biết lượt nào còn chạy trước khi dọn phiên của nó (watchSessions).
   // HOME riêng của lượt (turnhome.ts) là thư mục con của thư mục đăng nhập: theo dõi theo thư mục đăng nhập, như lượt tạo ảnh.
   if ((cli === "agy" || cli === "grok") && req.env?.HOME) cliRunning(turnHomeBase(req.env.HOME), p);
@@ -69,6 +82,10 @@ function fileList(atts: Attachment[], how: string) {
   return lines.length ? `\n\n<attachments>\nNgười dùng gửi kèm các tệp dưới đây, đã lưu nguyên dạng trong thư mục làm việc. ${how}\n${lines.join("\n")}\n</attachments>` : "";
 }
 
+/** Đọc tới kết quả của lượt rồi thôi; phần CLI in sau đó không ai cần. */
+async function* untilResult(p: Proc): AsyncIterable<Json> {
+  for await (const o of objects(p)) { yield o; if (o.type === "result") return; }
+}
 async function* objects(p: Proc): AsyncIterable<Json> {
   for await (const l of p.lines) {
     const t = l.trim();
@@ -77,6 +94,7 @@ async function* objects(p: Proc): AsyncIterable<Json> {
   }
 }
 
+const short = (e: unknown) => redact((e as Error).message).slice(0, 200);
 const err = (message: string, code: ErrorCode): Event => ({ kind: "error", message: redact(message), code });
 
 // ---------------------------------------------------------------- tìm web dựng sẵn của CLI
@@ -192,15 +210,31 @@ export function claudeLimits(info: unknown): RateWindow[] {
 // Lượt có công cụ (G2.2): cầu nối là địa chỉ sống của cuộc trò chuyện, ghi trong tệp cấu hình 0600 có tên theo địa chỉ + bộ công cụ (đổi bộ công cụ là khóa khác,
 // không dùng nhầm tiến trình đã liệt kê bộ cũ).
 const liveMcpFile = (cwd: string, live: { url: string; key: string }) => path.join(cwd, `.synchro-live-${crypto.createHash("sha256").update(`${live.url}\n${live.key}`).digest("hex").slice(0, 24)}.json`);
-function poolSpec(req: Pick<TurnRequest, "system" | "model" | "effort" | "env" | "workdir" | "mcp">, bin: string, tools: string): PoolSpec {
+// Bộ công cụ, quyền và hướng dẫn phải đúng từng chữ như lượt chạy tiến trình riêng (runTurn): model nhận cùng yêu cầu.
+type SpecReq = Pick<TurnRequest, "system" | "model" | "effort" | "env" | "workdir" | "web">
+  & { mcp?: { live?: LiveAddr } };
+function poolSpec(req: SpecReq, bin: string, own: string): PoolSpec {
   const cwd = req.workdir ?? path.join(engineHome(), "work"), live = req.mcp?.live;
+  const tools = req.web ? "WebSearch,WebFetch" : own, files: PoolSpec["files"] = [];
+  const allow = [...(live ? ["mcp__synchro"] : []), ...(req.web ? ["WebSearch", "WebFetch"] : [])];
   const args = ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--tools", tools, "--input-format", "stream-json"];
-  if (live) args.push("--mcp-config", liveMcpFile(cwd, live), "--strict-mcp-config", "--allowedTools", "mcp__synchro");
-  if (req.system) args.push("--system-prompt", req.system);
+  if (live) {
+    const file = liveMcpFile(cwd, live);
+    files.push({ path: file, text: JSON.stringify({ mcpServers: { synchro: { type: "http", url: live.url } } }) });
+    args.push("--mcp-config", file, "--strict-mcp-config");
+  }
+  if (allow.length) args.push("--allowedTools", allow.join(","));
+  if (req.system && tooLong(req.system)) {
+    // Tên theo nội dung: hướng dẫn đổi là tệp khác, tức khóa khác.
+    const mark = crypto.createHash("sha256").update(req.system).digest("hex").slice(0, 24);
+    const file = path.join(cwd, `.synchro-sys-${mark}.txt`);
+    files.push({ path: file, text: req.system });
+    args.push("--system-prompt-file", file);
+  } else if (req.system) args.push("--system-prompt", req.system);
   if (req.model) args.push("--model", req.model);
   const ce = cliEffort(req.effort);
   if (ce) args.push("--effort", ce);
-  return { bin, args, env: live ? { ...req.env, MCP_TOOL_TIMEOUT: "1800000" } : req.env ?? {}, cwd, account: req.env?.CLAUDE_CONFIG_DIR ?? "", ...(live ? { tool: true } : {}) };
+  return { bin, args, files, env: live ? { ...req.env, MCP_TOOL_TIMEOUT: "1800000" } : req.env ?? {}, cwd, account: req.env?.CLAUDE_CONFIG_DIR ?? "", ...(live ? { tool: true } : {}) };
 }
 /** spoke: đã có chữ tới người dùng. acted: model đã định dùng công cụ (khối tool_use): lượt có thể đã làm gì đó, không được chạy lại từ đầu. */
 type ClaudeEnd = { done: boolean; failed: boolean; session: string | null; spoke: boolean; acted: boolean };
@@ -216,23 +250,26 @@ export class ClaudeCodeEngine implements Engine {
   /** Khởi động sẵn tiến trình cho lượt không công cụ kế tiếp của tài khoản này (không tốn lượt nào của gói). */
   async prestart(req: Pick<TurnRequest, "system" | "model" | "effort" | "env" | "workdir">): Promise<void> {
     const bin = find("claude");
-    if (!bin || tooLong(req.system)) return;
+    if (!bin) return;
     const spec = poolSpec(req, bin, this.o.tools ?? "");
-    await makeDir(spec.cwd);
+    await readySpec(spec);
     prestart(spec);
   }
   /** true: lượt đã chạy xong bằng hồ (kể cả báo lỗi). false: chưa có gì tới người dùng, chạy lại bằng tiến trình mới. */
   private async *pooled(req: TurnRequest): AsyncGenerator<Event, boolean, unknown> {
     const bin = find("claude");
-    if (!bin || tooLong(req.system)) return false;
-    const spec = poolSpec(req, bin, this.o.tools ?? "");
-    await makeDir(spec.cwd);
-    const live = req.mcp?.live;
-    if (live) {
-      const f = liveMcpFile(spec.cwd, live);
-      // Có user riêng của engine thì Synchro không thấy tệp (thư mục 0700 của user đó): ghi lại, nội dung không đổi.
-      try { if (!fs.existsSync(f)) await writeEngineFile(f, Buffer.from(JSON.stringify({ mcpServers: { synchro: { type: "http", url: live.url } } }))); }
-      catch { return false; }
+    if (!bin) return false;
+    const live = req.mcp?.live, tools = this.o.tools ?? "", account = req.env?.CLAUDE_CONFIG_DIR ?? "";
+    const make = (l?: { url: string; key: string }) => poolSpec({ ...req, mcp: l && { live: l } }, bin, tools);
+    let spec = make(live);
+    // Câu đầu của đoạn chat mới: có bản đợi sẵn đúng cấu hình thì nhận nó cùng địa chỉ của nó.
+    if (live?.adopt && !req.sessionId) spec = claimSpare(account, { key: live.key, make }, live.adopt) ?? spec;
+    try {
+      if (req.sessionId) await sessionLeft(account, req.sessionId);
+      await readySpec(spec, req.sessionId);
+    } catch (e) {
+      console.warn("[cli-pool] không ghi được tệp cấu hình của tiến trình:", short(e));
+      return false;
     }
     const lease = takeProcess(spec, req.sessionId);
     if (!lease) return false;
@@ -243,7 +280,8 @@ export class ClaudeCodeEngine implements Engine {
     try {
       lease.send(claudeInput(req.prompt, req.attachments ?? []));
       // Có tiến trình sẵn thì dòng đầu tới ngay khi CLI nhận tin; vừa khởi động thì còn phải chờ khởi động xong. SYNCHRO_CLAUDE_POOL_FIRST_SEC: rút ngắn khi kiểm thử.
-      const firstMs = Number(process.env.SYNCHRO_CLAUDE_POOL_FIRST_SEC) * 1000 || (lease.hit ? 12_000 : 20_000);
+      const firstMs = Number(process.env.SYNCHRO_CLAUDE_POOL_FIRST_SEC) * 1000
+        || (lease.hit ? 12_000 : live ? 30_000 : 20_000);
       r = yield* this.events(lease.events(req.signal, firstMs), () => lease.discard());
       const end = lease.ended();
       if (end === "aborted") { lease.discard(); closed = true; yield err("Đã dừng.", "aborted"); return true; }
@@ -251,7 +289,13 @@ export class ClaudeCodeEngine implements Engine {
         // Lượt báo lỗi (hết hạn mức, đăng nhập…): không biết tiến trình còn dùng được không.
         if (r.failed) lease.discard();
         // Tiến trình của lượt có công cụ gắn với cuộc trò chuyện này (địa chỉ sống): giữ cho câu sau của nó, không khởi động sẵn bản cho đoạn chat mới.
-        else { lease.release(r.session); if (!req.mcp) await this.prestart(req); }
+        else {
+          lease.release(r.session);
+          // Chạy nền: câu trả lời đã xong, không ai phải đợi tiến trình cho đoạn chat sau khởi động.
+          const next = !live ? this.prestart(req)
+            : live.reserve ? keepSpare(account, { key: live.key, make, reserve: live.reserve }) : null;
+          void next?.catch((e) => console.warn("[cli-pool] khởi động sẵn lỗi:", short(e)));
+        }
         closed = true;
         return true;
       }
@@ -393,7 +437,7 @@ export class ClaudeCodeEngine implements Engine {
     return { done, failed, session, spoke: !!text, acted };
   }
   async *runTurn(req: TurnRequest): AsyncIterable<Event> {
-    if (req.pool && (!req.mcp || req.mcp.live) && !req.web && !req.fork && (yield* this.pooled(req))) return;
+    if (req.pool && (!req.mcp || req.mcp.live) && !req.fork && (yield* this.pooled(req))) return;
     // Lượt này nối tiếp một phiên bằng tiến trình riêng: tiến trình đang đợi sẵn với phiên đó không còn biết hết hội thoại.
     if (req.sessionId) forgetSession(req.env?.CLAUDE_CONFIG_DIR ?? "", req.sessionId);
     // Công cụ dựng sẵn: chỉ tìm / đọc web khi lượt được phép (req.web); công cụ của Synchro đi qua cầu nối MCP.

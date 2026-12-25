@@ -45,7 +45,8 @@ function within(done: Promise<Reply>, ms: number, stop: AbortSignal[]): Promise<
 // trước đây lượt có công cụ vì thế luôn khởi động lạnh. Mỗi (người dùng, cuộc trò chuyện) có một địa chỉ sống với mã bí mật riêng; lượt nào đang chạy thì địa chỉ đó
 // trỏ vào cầu nối của lượt (cùng công cụ, cùng nhật ký làm việc); giữa hai lượt chỉ trả danh sách công cụ của lượt gần nhất, mọi lời gọi công cụ bị từ chối.
 // Hết hạn sau LIVE_IDLE_MS không dùng (dài hơn tuổi thọ của tiến trình dựng sẵn).
-type Live = { uid: string; key: string; target: string | null; tools: BridgeTool[]; hold?: number; used: number };
+type Live = { uid: string; key: string; target: string | null; tools: BridgeTool[]; hold?: number; used: number;
+  spare?: boolean };
 const g2 = globalThis as unknown as { __synchroLiveBridges?: { byToken: Map<string, Live>; byConv: Map<string, string> } };
 const lives = (g2.__synchroLiveBridges ??= { byToken: new Map(), byConv: new Map() });
 const LIVE_IDLE_MS = 90 * 60_000;
@@ -60,6 +61,22 @@ function liveToken(uid: string, conv: string): string {
     lives.byToken.set(t, { uid, key, target: null, tools: [], used: now });
   }
   return t;
+}
+// Địa chỉ để dành (cli_pool.keepSpare): của một người dùng, chưa thuộc cuộc trò chuyện nào. Tiến trình đợi sẵn chỉ hỏi
+// được danh sách công cụ, mọi lời gọi bị từ chối (idleBridge). Mỗi người dùng tối đa một địa chỉ, nhận đúng một lần.
+function reserveLive(uid: string, tools: BridgeTool[], hold?: number) {
+  for (const [t, l] of lives.byToken) if (l.spare && l.uid === uid) lives.byToken.delete(t);
+  const t = `live-${crypto.randomBytes(24).toString("base64url")}`;
+  lives.byToken.set(t, { uid, key: "", target: null, tools, hold, used: Date.now(), spare: true });
+  return { url: liveUrl(t), key: liveKey(tools, hold) };
+}
+/** Cuộc trò chuyện mang địa chỉ `cur` nhận địa chỉ để dành: cả hai trỏ vào cùng cầu nối, các lượt sau dùng cái mới. */
+function adoptLive(uid: string, url: string, cur: string): boolean {
+  const t = url.slice(url.lastIndexOf("/") + 1), s = lives.byToken.get(t), l = lives.byToken.get(cur);
+  if (!s?.spare || s.uid !== uid || !l || l.uid !== uid) return false;
+  lives.byToken.set(t, l);
+  lives.byConv.set(l.key, t);
+  return true;
 }
 /** Người dùng xóa cuộc trò chuyện (subs.removeConvSessions), đăng xuất khỏi thiết bị cuối cùng (api/auth/logout), tài khoản bị xóa (authstore):
  *  bỏ địa chỉ sống (tiến trình còn giữ địa chỉ cũ chỉ nhận lỗi). */
@@ -82,6 +99,7 @@ const liveKey = (tools: BridgeTool[], hold?: number) => crypto.createHash("sha25
 
 /** Địa chỉ nội bộ của Synchro mà CLI (cùng máy) gọi tới. */
 export const internalUrl = () => (process.env.SYNCHRO_INTERNAL_URL ?? `http://127.0.0.1:${process.env.PORT || 3000}`).replace(/\/+$/, "");
+const liveUrl = (t: string) => `${internalUrl()}/api/mcp/bridge/${t}`;
 
 /** Mở cầu nối cho lượt hiện tại; close() khi lượt xong (tự hết hạn sau 35 phút nếu quên). */
 /** park / onPark: lượt đang chờ người dùng duyệt (xem khóa lượt của Antigravity, Grok ở cli_engines.ts): CLI đã kết nối xong với cầu nối này nên không cần giữ chỗ trong cấu hình chung nữa. */
@@ -109,7 +127,10 @@ export function openBridge(o: { uid: string; tools: BridgeTool[]; call: Bridge["
     // Lượt xong mà còn việc chưa ai lấy kết quả: không còn ai nhận, thôi chạy.
     // Lời gọi đang chờ duyệt cũng thôi: lượt đã xong thì bấm Cho phép muộn (tab cũ) không được chạy công cụ nữa.
     close: () => { bridges.delete(token); if (l?.target === token) { l.target = null; l.used = Date.now(); } for (const j of b.jobs.values()) j.ctl.abort(); b.jobs.clear(); for (const c of b.live.values()) c.abort(); },
-    live: lt ? { url: `${internalUrl()}/api/mcp/bridge/${lt}`, key: liveKey(o.tools, o.hold) } : undefined,
+    live: lt ? {
+      url: liveUrl(lt), key: liveKey(o.tools, o.hold),
+      reserve: () => reserveLive(o.uid, o.tools, o.hold), adopt: (url: string) => adoptLive(o.uid, url, lt!),
+    } : undefined,
     /** Việc đã nhận job_id mà model chưa lấy kết quả: model kết thúc lượt sớm thì nhắc nó quay lại. */
     pendingJobs: () => [...b.jobs].map(([id, j]) => ({ id, name: j.name })),
     alive: () => (b.busy ? Date.now() : b.last),
