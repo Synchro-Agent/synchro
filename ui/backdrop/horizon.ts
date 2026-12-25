@@ -46,10 +46,8 @@ float heroQuiet(vec2 p, float lo){
   return mix(lo, 1.0, smoothstep(0.85, 1.45, length(q)));
 }
 
-void main(){
-  vec2 p = winPos();
+vec3 paint(vec2 p, float tl){
   float pxCss = uBox.z / uRes.x;
-  float tl = localT(p.x);
   float s = p.y - uHz;
   float u = clamp((p.x - uArea.x) / uArea.z, 0.0, 1.0);
   float near = clamp(s / uBelow, 0.0, 1.0);
@@ -137,6 +135,14 @@ void main(){
     float da = uDots * vis * dot1 * fc * (1.0 + 0.1 * listen + 0.25 * uLift) * roseCut;
     col = uDark > 0.5 ? col + lab2srgb(dotLab) * da : mix(col, lab2srgb(dotLab), clamp(da, 0.0, 0.9));
   }
+  return col;
+}
+
+void main(){
+  vec2 p = winPos();
+  float k = freezeK(p.x);
+  vec3 col = k > 0.0 ? paint(p, uT) : vec3(0.0);
+  if (k < 1.0) col = mix(paint(p, uPlateT), col, k);
   outColor = vec4(col + dither(), 1.0);
 }`;
 

@@ -13,6 +13,7 @@
 // 6. Tắt: không còn lớp nào, không để lại --bd-left. Điện thoại 390px: phông chạy, ngăn kéo mở thì dừng.
 //    Không có phông ở không gian Code (/code).
 // Chạy: node tests/ui/backdrop.mjs   (CDP_PORT mặc định 9440)
+import sharp from "sharp";
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -251,6 +252,38 @@ try {
   await until(`s.kind === "silk" && s.live`);
   ok((await st()).degrade === 2 && await framesOver(1500) > 0, "đã lâu: thử lên lại một bậc", await st());
   await t.ev(`localStorage.removeItem("sy:bd-pace")`);
+
+  console.log("━━ 5b. Để yên một giờ: dải cạnh thanh bên vẫn là hình mềm");
+  // Tua nhanh đồng hồ của phông (uniform uT) thay vì chờ. Nét ngang = chênh sáng giữa hai điểm cách nhau 2px, tính trên
+  // 200px sát thanh bên: sọc dọc và đốm sáng làm số này tăng gấp nhiều lần, vải mềm thì không.
+  await t.P("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+    const G = WebGL2RenderingContext.prototype, loc = G.getUniformLocation, u1 = G.uniform1f, names = new WeakMap();
+    window.__later = 0;
+    G.getUniformLocation = function (p, n) { const l = loc.call(this, p, n); if (l) names.set(l, n); return l; };
+    G.uniform1f = function (l, v) { return u1.call(this, l, l && names.get(l) === "uT" ? v + window.__later : v); };
+  })();` });
+  const detail = async (later) => {
+    await t.ev(`window.__later = ${later}`); await sleep(900);
+    const x = Math.round(await t.ev(`document.querySelector(".app>aside.sidebar").getBoundingClientRect().right`)) + 8;
+    const clip = { x, y: 80, width: 200, height: 380, scale: 1 };
+    const { data } = await t.P("Page.captureScreenshot", { format: "png", clip });
+    const { data: px, info } = await sharp(Buffer.from(data, "base64")).greyscale().raw()
+      .toBuffer({ resolveWithObject: true });
+    let sum = 0, n = 0;
+    for (let y = 0; y < info.height; y++) for (let i = 2; i < info.width; i++, n++) {
+      sum += Math.abs(px[(y * info.width + i) * info.channels] - px[(y * info.width + i - 2) * info.channels]);
+    }
+    return sum / n;
+  };
+  for (const kind of ["silk", "horizon"]) {
+    await setBg(kind);
+    await open();
+    await until(`s.kind === "${kind}" && s.live`);
+    const now = await detail(0), hour = Math.max(await detail(3600), await detail(5400));
+    ok(hour < Math.max(now * 2.5, 1.2), `${kind}: sau một giờ không có sọc cạnh thanh bên`,
+      { now: +now.toFixed(2), hour: +hour.toFixed(2) });
+  }
+  await setBg("silk");
 
   console.log("━━ 6. Tắt, điện thoại, /code");
   await setBg("off");

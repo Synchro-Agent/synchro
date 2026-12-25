@@ -61,23 +61,30 @@ float bayer4(ivec2 b){
   return (M[i] + 0.5) / 16.0;
 }
 
+// mây mật độ, độ lệch sắc và độ loang tại tâm ô ở thời điểm t: value noise trong một khung xoay rất chậm, uốn một lần
+// bởi nhiễu thứ hai
+vec3 clouds(vec2 cc, vec2 mid, float t){
+  float ang = t * 0.0025;
+  mat2 R = mat2(cos(ang), sin(ang), -sin(ang), cos(ang));
+  vec2 q = (R * (cc - mid)) / 210.0 + vec2(t * 0.004, -t * 0.0025);
+  vec2 w = vec2(vnoise(q * 0.55 + vec2(3.1, t * 0.0045)), vnoise(q * 0.55 + vec2(-7.7, 2.3 - t * 0.005)));
+  return vec3(fbm3(q + (w - 0.5) * 1.7), vnoise(cc / 520.0 + vec2(t * 0.006, 1.7)),
+    vnoise(cc / 400.0 + vec2(t * 0.008, 0.0)));
+}
+
 void main(){
   vec2 cell = uC0 + floor(gl_FragCoord.xy);
   vec2 cc = (cell + 0.5) * uCell;
   float z = calm(cc);
-  float uT = localT(cc.x);
+  float k = freezeK(cc.x);
 
-  // mật độ: mây value noise trong một khung xoay rất chậm, uốn một lần bởi nhiễu thứ hai
   vec2 mid = vec2(uArea.x + uArea.z * 0.5, uView.y * 0.5);
-  float ang = uT * 0.0025;
-  mat2 R = mat2(cos(ang), sin(ang), -sin(ang), cos(ang));
-  vec2 q = (R * (cc - mid)) / 210.0 + vec2(uT * 0.004, -uT * 0.0025);
-  vec2 w = vec2(vnoise(q * 0.55 + vec2(3.1, uT * 0.0045)), vnoise(q * 0.55 + vec2(-7.7, 2.3 - uT * 0.005)));
-  float n = fbm3(q + (w - 0.5) * 1.7);
+  vec3 cl = k > 0.0 ? clouds(cc, mid, uT) : vec3(0.0);
+  if (k < 1.0) cl = mix(clouds(cc, mid, uPlateT), cl, k);
   float yN = cc.y / uView.y;
   float edge = smoothstep(0.2, 0.5, abs(cc.x - mid.x) / uArea.z);
   float tide = 0.5 + 0.32 * smoothstep(0.25, 1.0, yN) + 0.18 * edge;
-  float d = smoothstep(0.34, 0.8, n) * tide * uDensK * (1.0 + uMargin * smoothstep(0.6, 1.0, z));
+  float d = smoothstep(0.34, 0.8, cl.x) * tide * uDensK * (1.0 + uMargin * smoothstep(0.6, 1.0, z));
   vec2 dk = cc - uInkPt.xy;
   float ink = uInkPt.z * exp(-dot(dk, dk) / (uInkPt.w * uInkPt.w));
   d += ink * 1.7;
@@ -92,13 +99,13 @@ void main(){
 
   // nền loang ngọc trai, đậm ở đáy và lề ngoài, gần như không có nơi người dùng đọc
   float hx = 0.15 + 1.75 * clamp((cc.x - uArea.x) / uArea.z, 0.0, 1.0)
-    + 0.9 * (vnoise(cc / 520.0 + vec2(uT * 0.006, 1.7)) - 0.5) + uLean * freezeK(cc.x);
+    + 0.9 * (cl.y - 0.5) + uLean * k;
   vec2 br = (cc - vec2(uArea.x + uArea.z, uView.y)) / vec2(uArea.z * 0.32, uView.y * 0.3);
   float rose = exp(-dot(br, br));
   hx = mix(clamp(hx, 0.0, 2.0), 2.75, rose * 0.55);
   float bottom = pow(smoothstep(0.52, 1.0, yN), 1.25);
   float side = smoothstep(0.32, 0.5, abs(cc.x - mid.x) / uArea.z) * smoothstep(0.1, 0.9, yN) * 0.45;
-  float wash = uWash * max(bottom, side) * (0.72 + 0.56 * vnoise(cc / 400.0 + vec2(uT * 0.008, 0.0)))
+  float wash = uWash * max(bottom, side) * (0.72 + 0.56 * cl.z)
     * mix(0.55, 1.0, z);
   oWash = vec4(lab2srgb(rampLab(hx)), wash);
 
@@ -108,7 +115,7 @@ void main(){
   float sweep = uSweep.y * exp(-ds * ds);
   vec3 inkLab = mix(uInk, rampLab(hx), 0.55 + 0.25 * bottom);
   inkLab.yz *= uSat;
-  float breath = mix(uBreathPlate, uBreath, freezeK(cc.x));
+  float breath = mix(uBreathPlate, uBreath, k);
   float a = uAlpha * breath * present * z * (0.75 + 0.25 * min(d, 1.0)) * (1.0 - 0.25 * bottom) * (1.0 + 1.5 * sweep)
     * (1.0 + 1.6 * ink) * (1.0 + 0.6 * uMargin * smoothstep(0.6, 1.0, z));
   oInk = vec4(lab2srgb(inkLab), clamp(a, 0.0, 1.0));
