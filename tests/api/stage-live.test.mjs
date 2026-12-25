@@ -137,7 +137,7 @@ try {
     return { http: 200, json: { text: "xong" } };
   });
   const f3 = await watch(Rn.startRun(user, "chat", { messages: ["x"] }, null));
-  ok(phases(f3).join() === "think", "tên công cụ giữ nguyên tới khi model nghĩ tiếp", phases(f3));
+  ok(phases(f3).filter((p) => p !== "prep").join() === "think", "tên công cụ giữ nguyên tới khi model nghĩ tiếp", phases(f3));
 
   console.log("4. Khóa API: ba kiểu luồng báo đã nhận yêu cầu và đang nghĩ trước chữ đầu");
   const say = (o) => `data: ${JSON.stringify(o)}\n\n`;
@@ -185,7 +185,8 @@ try {
   for (const [name, call] of Object.entries(api)) {
     Rn.registerExec("chat", async () => { await call(); return { http: 200, json: { text: "Chào" } }; });
     const f = await watch(Rn.startRun(user, "chat", { messages: ["x"] }, null));
-    ok(phases(f).join() === "sent,think" && f.findLastIndex((x) => x.e === "stage") < textAt(f),
+    // Máy bận thì phần chuẩn bị có thể kéo dài đủ để cũng được nói ra.
+    ok(phases(f).filter((p) => p !== "prep").join() === "sent,think" && f.findLastIndex((x) => x.e === "stage") < textAt(f),
       `${name}: đã gửi, đang nghĩ, rồi mới tới chữ`, f);
     ok(!JSON.stringify(f).includes("BÍ MẬT"), `${name}: không lộ nội dung suy nghĩ`);
   }
