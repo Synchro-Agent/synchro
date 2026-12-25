@@ -29,7 +29,11 @@ type Pane = PaneKind | "web";
 type UiEvent = Extract<AgentEvent, { t: "ui" }>;
 
 /** Trạng thái workspace của trang: dùng được không, git của phiên, khung nào đang mở, độ rộng, phóng to. */
-export function useWorkspace({ sid, ensureSid, say }: { sid: number | null; ensureSid: () => number; say: Say }) {
+export function useWorkspace({ sid, ensureSid, say, fills }: {
+  sid: number | null; ensureSid: () => number; say: Say;
+  /** Khung bên phải mở ra là phủ kín hội thoại (điện thoại, cột chính hẹp). */
+  fills: boolean;
+}) {
   const status = useCodeUi((s) => s.status);
   const setStatus = useCodeUi((s) => s.setStatus);
   const gitMap = useCodeUi((s) => s.git);
@@ -114,10 +118,12 @@ export function useWorkspace({ sid, ensureSid, say }: { sid: number | null; ensu
   useEffect(() => {
     if (panel) open("block"); else setPane((p) => (p === "block" ? null : p));
   }, [panel]); // eslint-disable-line react-hooks/exhaustive-deps
-  /** Agent mở khung (terminal khi chạy lệnh, trình duyệt khi duyệt web, tệp vừa sửa). */
+  const fillsRef = useRef(fills); fillsRef.current = fills;
+  /** Agent mở khung (terminal khi chạy lệnh, trình duyệt khi duyệt web, tệp vừa sửa). Khung phủ kín hội thoại thì không
+   *  tự mở vì sẽ che câu trả lời đang viết; người dùng bấm nút của khung là thấy đúng thẻ, đúng tệp đó. */
   const onUi = useCallback((e: UiEvent) => {
     if (e.open === "browser" && !autoRef.current) return;
-    open(e.open);
+    if (!fillsRef.current) open(e.open);
     if (e.open === "terminal") showTerm(e.tab ?? "log");
     if (e.open === "files" && e.path) showFile(e.path);
   }, [open, showTerm, showFile]);

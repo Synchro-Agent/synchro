@@ -378,8 +378,10 @@ function Space({ me }: { me: BootData["user"] }) {
     onCreate(id, tr("Phiên code"));
     return id;
   }, [onCreate]);
-  const { w, folder: macFolder, review } = useMacPanes(useWorkspace({ sid, ensureSid, say }), sid);
   const work = useWorkWidth();
+  // Không đủ chỗ cạnh hội thoại thì khung phủ cả vùng làm việc.
+  const fills = narrow || work.width < OV_PANE;
+  const { w, folder: macFolder, review } = useMacPanes(useWorkspace({ sid, ensureSid, say, fills }), sid);
   const tight = work.width < OV_ALL;
   // Khung và bảng không đủ chỗ cùng lúc: khung đang mở thì bảng nhường, đóng khung là bảng trở lại.
   const railOn = w.rail && !(w.pane && tight);
@@ -638,7 +640,7 @@ function Space({ me }: { me: BootData["user"] }) {
             </div>
           )}
           <div className="cs-work" ref={work.ref} data-max={(w.pane && w.max) || undefined}
-            data-over={narrow || work.width < OV_PANE || undefined}
+            data-over={fills || undefined}
             data-ov={!railOn ? undefined : work.width < OV_BESIDE ? "float" : "side"}>
           <div data-testid="overview-panel-host" className="cs-stage">
             {s.path.length ? (
