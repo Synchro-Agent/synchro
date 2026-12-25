@@ -203,7 +203,6 @@ export const VI2EN: Record<string, string> = {
   "Tân thô mộc": "Neo-brutalist", "Kính cực quang": "Aurora glass", "Bảng số": "Data terminal",
   "Xem trước": "Preview", "Tải về": "Download", "Sao chép nội dung": "Copy content", "Lỗi": "Error",
   "Tệp này không có nội dung văn bản để sao chép": "This file has no text content to copy", "Đã sao chép nội dung": "Content copied",
-  "Không có bản xem trước cho loại tệp này. Dùng “Tải về” để mở tệp gốc, hoặc “Tải lên và chuyển thành markdown” để đọc nội dung.": "No preview for this file type. Use “Download” to open the original, or “Upload and convert to markdown” to read it.",
   "Hãy xem các tệp đính kèm.": "Please look at the attached files.",
   "Không chuyển được tệp": "Could not convert the file",
   "Hỗ trợ PDF, Word, Excel, PowerPoint, HTML, CSV, JSON, ảnh, âm thanh, EPUB, ZIP… (MarkItDown)": "Supports PDF, Word, Excel, PowerPoint, HTML, CSV, JSON, images, audio, EPUB, ZIP… (MarkItDown)",

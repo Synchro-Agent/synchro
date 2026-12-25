@@ -18,6 +18,7 @@ import type { ToolProps } from "./view";
 import { BulkBar, BulkButton, BulkCheck, bulkRow, useBulk } from "../bulk";
 import { itemActs } from "./audio";
 import { PageBar, usePage } from "../pager";
+import { copySay } from "../copytext";
 
 type W = { t: string; s: number; e: number; k: number; sp: string };
 type Ent = { text: string; entity_type?: string; type?: string };
@@ -245,7 +246,7 @@ function Transcript({ item, data, say, onClose, onDelete }: { item: Item; data: 
       {data.edited && showEdit ? (
         <div className="sp-edited">
           <p data-notr>{data.edited}</p>
-          <button className="btn" onClick={() => navigator.clipboard?.writeText(data.edited ?? "").then(() => say("Đã sao chép"))}><I.Copy size={16} />Sao chép</button>
+          <button className="btn" onClick={() => void copySay(data.edited ?? "", say, "Đã sao chép")}><I.Copy size={16} />Sao chép</button>
         </div>
       ) : <div className="sp-lines">
         {segs.filter((x) => !find || x.text.toLowerCase().includes(find.toLowerCase())).map((x, i) => (
@@ -339,7 +340,7 @@ function Live({ say, lang, keyterms, onSaved }: { say: (m: string) => void; lang
       </div>
       {st === "off" && lines.length > 0 && (
         <div className="sp-gen">
-          <button className="btn" onClick={() => navigator.clipboard?.writeText(lines.join(" ")).then(() => say("Đã sao chép"))}><I.Copy size={16} />Sao chép</button>
+          <button className="btn" onClick={() => void copySay(lines.join(" "), say, "Đã sao chép")}><I.Copy size={16} />Sao chép</button>
           <button className="btn" onClick={clear}><I.Trash size={16} />Xóa</button>
           {!d.saved && <button className="btn dark" onClick={save}><I.Download size={16} />Lưu vào lịch sử</button>}
         </div>

@@ -1,5 +1,14 @@
 // Bản dịch cho các trạng thái lỗi, tải, trống và trợ năng (trang lỗi, thẻ lỗi của lượt chat, phiên hết hạn, làm quen tài khoản mới…).
 export const UX_VI2EN: Record<string, string> = {
+  "Không có bản xem trước cho loại tệp này. Dùng “Tải về” để mở tệp gốc.":
+    "No preview for this file type. Use “Download” to open the original.",
+  "Tệp này không còn trên máy chủ.": "This file is no longer on the server.",
+  "Chưa đọc được nội dung tệp. Kiểm tra kết nối mạng rồi mở lại.":
+    "Couldn't read the file. Check your connection and open it again.",
+  "Chưa đọc được nội dung tệp. Hãy mở lại.": "Couldn't read the file. Open it again.",
+  "Đã xuất bản ứng dụng": "App published",
+  "Đoạn chat ẩn danh này mất ngay khi xóa, không có bản nào khác.":
+    "This incognito chat is gone as soon as you delete it. There is no other copy.",
   "Model nói đã có {list} nhưng Synchro không nhận được tệp đó. Nhắn “tạo lại tệp” hoặc đổi model.":
     "The model says {list} is ready, but Synchro received no such file. Reply “create the file again” or switch "
     + "models.",

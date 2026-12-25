@@ -38,6 +38,7 @@ import { PRESETS, presetOf } from "../shared/designpresets";
 import { SaveStyleItem } from "./designstyleui";
 import { Spinner } from "./spinner";
 import { useCascade } from "./cascade";
+import { copySay } from "./copytext";
 export { deckExport, H2I, isDeck, libUrls };
 
 // Cầu nối trong artifact: window.synchro.complete (và window.claude.complete cho artifact viết theo Claude),
@@ -612,7 +613,10 @@ export function ArtifactPanel({
     const k = (e: KeyboardEvent) => { if (e.key === "Escape" && expanded) setExpanded(false); };
     addEventListener("keydown", k); return () => removeEventListener("keydown", k);
   }, [expanded, setExpanded]);
-  const copy = () => { navigator.clipboard?.writeText(art.content); setCopied(true); say(tr("Đã sao chép nội dung artifact")); setTimeout(() => setCopied(false), 1500); };
+  const copy = () => { 
+    void copySay(art.content, say, tr("Đã sao chép nội dung artifact"))
+      .then((v) => { setCopied(v); setTimeout(() => setCopied(false), 1500); });
+  };
   const name = baseName(art);
   const done = (n: string) => say(`${tr("Đã tải")} ${n}`);
   const source = async () => {

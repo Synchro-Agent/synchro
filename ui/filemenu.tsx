@@ -7,15 +7,28 @@ import { Markdown } from "./md";
 import { docText, getBlob, getStatus, hasBlob } from "./filestate";
 import { sameFile } from "./fileicon";
 import { locale } from "./i18n";
+import { copySay } from "./copytext";
+import { lazyView, ViewLoading } from "./lazy";
 export { saveBlob, saveDoc, fileContext } from "./filestate";
 
 function NoText({ name, b }: { name: string; b?: Blob }) {
   const [url, setUrl] = useState("");
   useEffect(() => { if (b && b.type.startsWith("image/")) { const u = URL.createObjectURL(b); setUrl(u); return () => URL.revokeObjectURL(u); } }, [b]);
   if (url) return <img src={url} alt={name} style={{ maxWidth: "100%", borderRadius: "var(--r-plate)" }} />;
-  return <p className="muted" style={{ margin: 0 }}>Không có bản xem trước cho loại tệp này. Dùng “Tải về” để mở tệp gốc, hoặc “Tải lên và chuyển thành markdown” để đọc nội dung.</p>;
+  return <p className="muted" style={{ margin: 0 }}>Không có bản xem trước cho loại tệp này. Dùng “Tải về” để mở tệp gốc.</p>;
 }
 
+const SentFile = lazyView(() => import("./filepreview").then((m) => m.SentFile));
+// Các loại dựng được nguyên trang từ tệp gốc (officeview.ts); danh sách ở đây để không tải phần dựng khi chưa mở tệp.
+const PAGED = /\.(pdf|docx|xlsx|xlsm|csv|tsv|pptx)$/i;
+/** Phần chữ của tệp trên máy chủ; ném lỗi kèm lý do để hiện cho người dùng. */
+async function textOf(fid: string): Promise<string> {
+  const r = await fetch(`/api/files/mine?text=${encodeURIComponent(fid)}`)
+    .catch(() => { throw new Error("Chưa đọc được nội dung tệp. Kiểm tra kết nối mạng rồi mở lại."); });
+  const j = await r.json().catch(() => null) as { text?: string; error?: string } | null;
+  if (!r.ok || typeof j?.text !== "string") throw new Error(j?.error ?? "Chưa đọc được nội dung tệp. Hãy mở lại.");
+  return j.text;
+}
 // fid: mã tệp trên máy chủ (tin đã gửi): sau khi tải lại trang máy không còn tệp gốc, xem và tải về theo mã này.
 type Target = { name: string; text: string; fid?: string; x: number; y: number } | null;
 
@@ -23,6 +36,17 @@ export function useFileMenu(say: (m: string) => void) {
   const [t, setT] = useState<Target>(null);
   const [view, setView] = useState<{ name: string; text: string; fid?: string } | null>(null);
   const [raw, setRaw] = useState(false);
+  // Chữ của tệp chỉ còn trong bộ nhớ tới khi tải lại trang; sau đó lấy lại từ máy chủ theo mã tệp.
+  const [far, setFar] = useState<{ fid: string; text?: string; err?: string } | null>(null);
+  const want = view && !view.text ? view.fid : undefined;
+  useEffect(() => {
+    if (!want) return;
+    let live = true;
+    setFar({ fid: want });
+    textOf(want).then((text) => { if (live) setFar({ fid: want, text }); },
+      (e: Error) => { if (live) setFar({ fid: want, err: e.message }); });
+    return () => { live = false; };
+  }, [want]);
   const [img, setImg] = useState<string | null>(null);
   useEffect(() => {
     if (!t) return;
@@ -62,6 +86,13 @@ export function useFileMenu(say: (m: string) => void) {
     const u = URL.createObjectURL(b ?? new Blob([tx], { type: "text/plain" }));
     a.href = u; a.click(); URL.revokeObjectURL(u);
   };
+  const copyFar = async (fid?: string) => {
+    let tx = "";
+    try { if (fid) tx = await textOf(fid); } catch (e) { return say((e as Error).message); }
+    if (!tx.trim()) return say("Tệp này không có nội dung văn bản để sao chép");
+    void copySay(tx, say, "Đã sao chép nội dung");
+  };
+  const got = far && far.fid === want ? far : null, text = view ? view.text || got?.text || "" : "";
   const viewBlob = view && sameFile(view.name, view.fid) ? getBlob(view.name) : undefined;
   const node = typeof document === "undefined" ? null : createPortal(
     <>
@@ -72,7 +103,7 @@ export function useFileMenu(say: (m: string) => void) {
           }}><I.Eye />Xem trước</button>
           <button className="menu-item" onClick={() => { download(t.name, t.text, t.fid); setT(null); }}>
             <I.Download />Tải về</button>
-          <button className="menu-item" onClick={() => { if (!t.text) { say("Tệp này không có nội dung văn bản để sao chép"); setT(null); return; } navigator.clipboard?.writeText(t.text); say("Đã sao chép nội dung"); setT(null); }}><I.Copy />Sao chép nội dung</button>
+          <button className="menu-item" onClick={() => { if (!t.text) { void copyFar(t.fid); setT(null); return; } void copySay(t.text, say, "Đã sao chép nội dung"); setT(null); }}><I.Copy />Sao chép nội dung</button>
         </div>
       )}
       {img && (
@@ -92,16 +123,22 @@ export function useFileMenu(say: (m: string) => void) {
               <div className="upl-bar">
                 <div className="seg"><button className={!raw ? "on" : ""} onClick={() => setRaw(false)}>Xem</button><button className={raw ? "on" : ""} onClick={() => setRaw(true)}>Mã nguồn</button></div>
                 <span className="upl-meta">
-                  {view.text ? <>{view.text.length.toLocaleString(locale())} ký tự</> : null}
+                  {text ? <>{text.length.toLocaleString(locale())} ký tự</> : null}
                 </span>
-                {(view.text || view.fid || viewBlob) && (
+                {(text || view.fid || viewBlob) && (
                   <button className="icon-btn" aria-label="Tải về" data-tip="Tải về"
-                    onClick={() => download(view.name, view.text, view.fid)}><I.Download size={16} /></button>
+                    onClick={() => download(view.name, text, view.fid)}><I.Download size={16} /></button>
                 )}
               </div>
-              <div className="upl-doc">{!view.text ? <NoText name={view.name} b={viewBlob} />
-                : raw || !/\.(md|markdown)$/i.test(view.name) ? <pre>{view.text}</pre>
-                  : <Markdown text={view.text} say={say} />}</div>
+              {!raw && PAGED.test(view.name) && (viewBlob || view.fid)
+                ? <div className="upl-doc" style={{ padding: 0 }}>
+                  <SentFile key={view.fid ?? view.name} name={view.name} blob={viewBlob} fid={view.fid} /></div>
+                : <div className="upl-doc">{text
+                  ? raw || !/\.(md|markdown)$/i.test(view.name) ? <pre data-notr>{text}</pre>
+                    : <Markdown text={text} say={say} />
+                  : want && !got?.err && got?.text === undefined ? <ViewLoading />
+                    : got?.err ? <p className="muted" role="alert" style={{ margin: 0 }}>{got.err}</p>
+                      : <NoText name={view.name} b={viewBlob} />}</div>}
             </div>
           </div>
         </div>

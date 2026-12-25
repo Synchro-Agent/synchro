@@ -109,6 +109,15 @@ export async function storedFile(id: string, uid: string): Promise<{ rec: Stored
   try { return { rec: JSON.parse(await readFile(path.join(DIR, id + ".json"), "utf8")), buf: await readFile(path.join(DIR, id + ".bin")) }; } catch { return null; }
 }
 
+/** Phần chữ đã đọc được của một tệp, để người gửi xem lại sau khi tải lại trang. Tệp chỉ có hình thì chữ rỗng. */
+export async function fileText(id: string, uid: string): Promise<{ text: string; cut: boolean } | null> {
+  const s = await storedFile(id, uid);
+  if (!s) return null;
+  const all = s.rec.raw ? "" : textOf(s.rec);
+  return { text: all.slice(0, VIEW_CHARS), cut: all.length > VIEW_CHARS };
+}
+const VIEW_CHARS = 400_000;
+
 // Tài liệu lớn: các đoạn được embed ở nền (lần đầu tệp được hỏi tới), các lần sau chọn đoạn bằng BM25 + nghĩa (RRF). Tệp lưu theo nội dung
 // (id = sha1) nên vector dùng chung cho mọi người có tệp (không gắn với người trả tiền: xóa tài khoản một người không mất vector của người khác).
 // Người hỏi gần nhất (còn giữ tệp) chịu chi phí phần embed tiếp theo, trong hạn mức embed mỗi ngày của họ: người hỏi trước hết hạn mức, đã bỏ tệp

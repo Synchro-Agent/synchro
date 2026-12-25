@@ -11,6 +11,7 @@ import { ExtLinks, hereOf, isPaired, liveHere, type ExtState } from "./extlinks"
 import { Spinner } from "./spinner";
 import { toastBelow } from "./toastplace";
 import type { Lane, Surface } from "../shared/surface";
+import { copySay } from "./copytext";
 
 type Say = (m: string) => void;
 export type { ExtDevice, ExtState } from "./extlinks";
@@ -62,7 +63,7 @@ export function ExtSetup({ st, reload, say, pairOnly }: { st: ExtState | null; r
     catch (e) { say((e as Error).message); }
     finally { setBusy(false); }
   };
-  const copy = (t: string, m: string) => { navigator.clipboard?.writeText(t).then(() => say(m), () => {}); };
+  const copy = (t: string, m: string) => { void copySay(t, say, m); };
   const pairStep = (
     <div className="ext-step">
       <span className="ext-n">{pairOnly ? <I.Connect size={14} /> : "3"}</span>

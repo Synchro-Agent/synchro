@@ -7,6 +7,7 @@ import { Avatar } from "./avatar";
 import { getLang, locale, tf, tr, trc, trKey, useLangReady, useLangVer } from "./i18n";
 import { resetClock } from "./resetfmt";
 import { FileCard } from "./fileicon";
+import { copySay } from "./copytext";
 import { useFileMenu, saveDoc, fileContext } from "./filemenu";
 import { addKeys, attachFiles, getStatus, abortFile, readyFiles, setAttachGate } from "./filestate";
 import { resendVerify } from "./verify";
@@ -1554,6 +1555,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // Rời Speech sang mục khác thì tự thu gọn danh sách công cụ.
   useEffect(() => { if (view !== "speech") setSpOpen(false); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   const [delId, setDelId] = useState<number | null>(null);
+  const delInc = useChatState((st) => delId !== null && !!st.chats.find((c) => c.id === delId)?.inc);
   const [delArts, setDelArts] = useState(false);
   const [delProj, setDelProj] = useState<number | null>(null);
   const [theme, setThemeS] = useState("light");
@@ -2751,9 +2753,11 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     retry();
   };
   const copy = (key: string, text: string) => {
-    navigator.clipboard?.writeText(text);
-    setCopied(key); say("Đã sao chép");
-    setTimeout(() => setCopied(null), 1500);
+    void copySay(text, say, "Đã sao chép").then((ok) => {
+      if (!ok) return;
+      setCopied(key);
+      setTimeout(() => setCopied(null), 1500);
+    });
   };
   // Đọc to câu trả lời bằng giọng ElevenLabs (giọng chọn ở Cài đặt → Giọng nói); chưa có ElevenLabs thì dùng giọng của trình duyệt.
   const aiSpeak = useRef<Speaking | null>(null);
@@ -2809,8 +2813,13 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     // Đoạn chat ẩn danh đóng là hết, cả phần đang soạn dở.
     dropQueued(chatsRef.current.filter((c) => c.inc).map((c) => c.id));
     setChats((cs) => cs.filter((c) => !c.inc));
+    // Mỗi lần bật chỉ cho một đoạn chat: để nguyên thì các đoạn chat sau mất hết mà không ai được báo.
+    setIncog(false);
     setView("new"); setCur(null); setTplMode(null); setPrefill({ t: "", n: 0 });
   };
+  // Mở một đoạn chat đã lưu cũng là rời chế độ ẩn danh.
+  const inSaved = view === "chat" && !!meta && !meta.inc;
+  useEffect(() => { if (inSaved) setIncog(false); }, [inSaved]);
   // Xóa đoạn chat thì tin đang chờ gửi và tin đang soạn dở của nó cũng bỏ.
   const dropQueued = (ids: number[]) => {
     dropChatDrafts(ids);
@@ -3058,11 +3067,12 @@ export default function Home({ boot }: { boot?: BootData | null }) {
               <I.Folder />{tr("Tệp trong đoạn chat")}</button>
             {prodN > 0 && <button className="menu-item wb-over wb-over-prod" onClick={go(openLastProduct)}>
               <I.Eye />{tr("Sản phẩm")}<span className="sc">{prodN}</span></button>}
-            <button className="menu-item wb-over wb-over-share" onClick={go(() => setModal("share"))}>
-              <I.Icon name="Connect" />{tr("Chia sẻ")}</button>
+            {!c.inc && <button className="menu-item wb-over wb-over-share" onClick={go(() => setModal("share"))}>
+              <I.Icon name="Connect" />{tr("Chia sẻ")}</button>}
             <hr className="wb-over wb-over-share" />
           </>}
-          <button className="menu-item" onClick={go(() => togglePin(c.id))}>
+          {/* Đoạn chat ẩn danh không nằm trong danh sách và không được lưu: ghim, đổi tên, gắn thẻ không có chỗ hiện. */}
+          {!c.inc && <><button className="menu-item" onClick={go(() => togglePin(c.id))}>
             <I.M icon={c.pinned ? "PinOff" : "Pin"} />{tr(c.pinned ? "Bỏ ghim" : "Ghim")}</button>
           <button className="menu-item" onClick={go(() => { setRenaming(c.id); setOpen(true); })}>
             <I.Pencil />{tr("Đổi tên")}</button>
@@ -3072,7 +3082,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
             : <span className="sc"><I.ChevronR size={16} /></span>}</button>
           <button className="menu-item" onClick={go(() => autoTitle(c.id, true))}>
             <I.Sparkle />{tr("Đặt tên tự động")}</button>
-          <hr />
+          <hr /></>}
           <button className="menu-item del" onClick={go(() => setDelId(c.id))}><I.Trash />{tr("Xóa")}</button>
         </>}
       </Menu>
@@ -3094,7 +3104,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       toggle: () => togglePanel(meta.id, "files") } : undefined,
     more: view === "chat" && meta ? { open: titleMenu === "more", toggle: () => toggleChatMenu("more"),
       menu: chatMenuOf("more", meta) } : undefined,
-    share: view === "chat" ? () => setModal("share") : undefined,
+    share: view === "chat" && !meta?.inc ? () => setModal("share") : undefined,
     code: me && (me.perms.features.code !== false || gated("code")) ? () => { if (allow("code")) toCode(); }
       : undefined,
     codeLocked: gated("code"),
@@ -3143,7 +3153,10 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const now = Date.now();
     const msgs: Msg[] = [{ role: "user", text: u || "(Câu hỏi bằng giọng nói)", time: now }, { role: "ai", text: a, time: now, done: true }];
     if (view === "chat" && cur !== null) patch(cur, (m) => [...m, ...msgs]);
-    else { setChats((cs) => [{ id: now, title: (u || a).slice(0, 40), msgs }, ...cs]); setCur(now); setView("chat"); }
+    else {
+      setChats((cs) => [{ id: now, title: (u || a).slice(0, 40), msgs, inc: incog || undefined }, ...cs]);
+      setCur(now); setView("chat");
+    }
   };
   const pill = false && (
     <div className="plan-pill">Gói Free · <a onClick={() => setModal("upgrade")}>Nâng cấp</a>{view === "chat" && <button aria-label={tr("Đóng")} onClick={() => setBanner(false)} style={{ display: "grid", marginLeft: 2 }}><I.X size={14} /></button>}</div>
@@ -3394,6 +3407,9 @@ export default function Home({ boot }: { boot?: BootData | null }) {
                 {chatMenuOf("title", meta)}
               </div>
             )}
+            {view === "chat" && meta?.inc && <span className="tag-chip more" style={{ gap: 5 }}
+              data-tip={tr("Đoạn chat ẩn danh sẽ không được lưu vào lịch sử")}>
+              <I.Ghost size={14} />{tr("Ẩn danh")}</span>}
             {view === "chat" && meta ? <TagChips tags={cleanTags(meta.tags)} onPick={filterTag}
               onOpen={() => { setChatMenu(null); setTitleMenu("title"); setPickTag(true); }} /> : null}
           </div>
@@ -3541,7 +3557,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
           return a + await flushAllNow(codeIds.filter((n) => Number.isFinite(n)));
         }}
         onCancel={() => setModal(null)} onOk={(clear) => { setModal(null); logout(clear); }} /></Fade>
-      <Fade show={!!(delId !== null)}><Confirm title="Xóa đoạn chat?" text="Đoạn chat sẽ bị xóa khỏi mọi thiết bị, cùng với lịch sử phiên của model, ghi chú trong Bộ não, liên kết chia sẻ, và tệp chỉ đoạn chat này dùng. Bản đã có trong sao lưu của máy chủ mất đi theo vòng xoay, tối đa khoảng 5 tuần. Không hoàn tác được." ok="Xóa" onCancel={() => { setDelId(null); setDelArts(false); }} onOk={() => { if (delId !== null) { if (delArts) void fetch(`/api/artifacts?conv=${delId}`, { method: "DELETE" }).catch(() => {}); removeChat(delId); } setDelId(null); setDelArts(false); say("Đã xóa đoạn chat"); }}><label style={{ display: "flex", gap: 8, alignItems: "center", margin: "0 0 16px", fontSize: 14 }}><input type="checkbox" checked={delArts} onChange={(e) => setDelArts(e.target.checked)} />Xóa cả artifact của đoạn chat này (nếu không, chúng vẫn ở trang Artifacts)</label></Confirm></Fade>
+      <Fade show={!!(delId !== null)}><Confirm title="Xóa đoạn chat?" text={delInc ? "Đoạn chat ẩn danh này mất ngay khi xóa, không có bản nào khác." : "Đoạn chat sẽ bị xóa khỏi mọi thiết bị, cùng với lịch sử phiên của model, ghi chú trong Bộ não, liên kết chia sẻ, và tệp chỉ đoạn chat này dùng. Bản đã có trong sao lưu của máy chủ mất đi theo vòng xoay, tối đa khoảng 5 tuần. Không hoàn tác được."} ok="Xóa" onCancel={() => { setDelId(null); setDelArts(false); }} onOk={() => { if (delId !== null) { if (delArts) void fetch(`/api/artifacts?conv=${delId}`, { method: "DELETE" }).catch(() => {}); removeChat(delId); } setDelId(null); setDelArts(false); say("Đã xóa đoạn chat"); }}>{!delInc && <label style={{ display: "flex", gap: 8, alignItems: "center", margin: "0 0 16px", fontSize: 14 }}><input type="checkbox" checked={delArts} onChange={(e) => setDelArts(e.target.checked)} />Xóa cả artifact của đoạn chat này (nếu không, chúng vẫn ở trang Artifacts)</label>}</Confirm></Fade>
       <Fade show={!!(delProj !== null)}><Confirm title="Xóa dự án?" text="Dự án sẽ bị xóa. Các đoạn chat bên trong vẫn được giữ lại." ok="Xóa" onCancel={() => setDelProj(null)} onOk={() => { setProjects((ps) => ps.filter((x) => x.id !== delProj)); if (delProj !== null) chatSync.forget("project", [delProj]); setChats((cs) => cs.map((c) => (c.project === delProj ? { ...c, project: undefined } : c))); setDelProj(null); say("Đã xóa dự án"); }} /></Fade>
       <Fade show={!!(modal === "proj")}><ProjectModal onClose={() => setModal(null)} onCreate={(n, d) => { const id = Date.now(); setProjects([{ id, name: n, desc: d, upd: id, pinned: true }, ...projects]); setModal(null); setCurProj(id); setView("project"); say("Đã tạo dự án"); }} /></Fade>
       <Fade show={editProj !== null}><ProjectModal title="Chỉnh sửa dự án" ok="Lưu" init={projects.find((x) => x.id === editProj)} onClose={() => setEditProj(null)} onCreate={(n, d) => { if (editProj !== null) patchProj(editProj, { name: n, desc: d }); setEditProj(null); say("Đã cập nhật dự án"); }} /></Fade>

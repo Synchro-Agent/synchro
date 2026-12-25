@@ -22,6 +22,7 @@ import { BulkBar, BulkButton, BulkCheck, bulkRow, each, useBulk, type BulkAct } 
 import { Pager } from "./pager";
 import { BotProtection, type TurnstileState } from "./botadmin";
 import { SettingsSkeleton } from "./skeleton";
+import { copySay } from "./copytext";
 
 type U = AuthUser & { status: "active" | "suspended"; verified: boolean; lastLogin: number | null; lastSeen: number | null; sessions: number; protected: boolean; customPerms: boolean; role: "owner" | "admin" | "member"; roleFixed?: boolean };
 type Log = { id: number; at: number; action: string; actor_email: string | null; target_email: string | null; ip: string | null; detail: string | null };
@@ -587,7 +588,7 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
             <input className="field mono" readOnly aria-label="Password reset link" value={resetFor?.url ?? ""} onFocus={(e) => e.target.select()} data-notr />
             <div className="modal-foot">
               <button className="btn" onClick={() => setResetFor(null)}>Close</button>
-              <button className="btn dark" onClick={() => { navigator.clipboard?.writeText(resetFor?.url ?? "").then(() => app.say("Link copied"), () => app.say("Couldn't copy the link")); }}>Copy link</button>
+              <button className="btn dark" onClick={() => void copySay(resetFor?.url ?? "", app.say, "Link copied")}>Copy link</button>
             </div>
           </div>
         </div>

@@ -26,30 +26,51 @@ const modeOf = (f: OutFile): Mode =>
     : officeKind(f.name) ? "office" : TEXT.test(f.name) && f.size <= 2_000_000 ? "text" : "none";
 export const canPreview = (f: OutFile) => modeOf(f) !== "none";
 
-// Word / Excel / PowerPoint: khung cô lập nhận nội dung tệp qua postMessage.
-function OfficeFrame({ f, kind, onPages }: { f: OutFile; kind: OfficeKind; onPages: (n: number) => void }) {
+const GONE = "Tệp không còn nữa (tệp được giữ 30 ngày).";
+const loadUrl = (src: string, gone: string) => () => fetch(src).then((r) => {
+  if (!r.ok) throw new Error(tr(gone));
+  return r.arrayBuffer();
+});
+// Word / Excel / PowerPoint: khung cô lập nhận nội dung tệp qua postMessage. Gắn key theo tệp: load chỉ chạy một lần.
+function OfficeFrame({ name, kind, load, onPages }: {
+  name: string; kind: OfficeKind; load: () => Promise<ArrayBuffer>; onPages?: (n: number) => void;
+}) {
   const ref = useRef<HTMLIFrameElement>(null);
-  const ch = useMemo(() => Math.random().toString(36).slice(2), [f.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const doc = useMemo(() => officeDoc(kind, f.name, location.origin, ch, (s) => tr(s), locale()), [kind, f.name, ch]);
+  const ch = useMemo(() => Math.random().toString(36).slice(2), []);
+  const doc = useMemo(() => officeDoc(kind, name, location.origin, ch, (s) => tr(s), locale()), [kind, name, ch]);
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(true);
   const buf = useRef<Promise<ArrayBuffer> | null>(null);
-  useEffect(() => { buf.current = fetch(url(f)).then((r) => { if (!r.ok) throw new Error(tr("Tệp không còn nữa (tệp được giữ 30 ngày).")); return r.arrayBuffer(); }); buf.current.catch((e) => setErr(e.message)); }, [f.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    buf.current = load();
+    buf.current.catch((e: Error) => setErr(e.message));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const h = (e: MessageEvent) => {
       const w = ref.current?.contentWindow;
       if (!w || e.source !== w || e.data?.__synchro !== ch) return;
       if (e.data.t === "ready") buf.current?.then((b) => { const c = b.slice(0); w.postMessage({ __synchro: ch, t: "file", buf: c }, "*", [c]); }).catch(() => {});
-      else if (e.data.t === "done") { setLoading(false); if (typeof e.data.pages === "number") onPages(e.data.pages); }
+      else if (e.data.t === "done") { setLoading(false); if (typeof e.data.pages === "number") onPages?.(e.data.pages); }
       else if (e.data.t === "error") setLoading(false);
     };
     addEventListener("message", h); return () => removeEventListener("message", h);
   }, [ch]); // eslint-disable-line react-hooks/exhaustive-deps
   if (err) return <div className="fp-none"><b>{err}</b></div>;
   return <>
-    <iframe ref={ref} className="fp-frame" title={f.name} srcDoc={doc} sandbox="allow-scripts" referrerPolicy="no-referrer" />
+    <iframe ref={ref} className="fp-frame" title={name} srcDoc={doc} sandbox="allow-scripts" referrerPolicy="no-referrer" />
     {loading && <div className="fp-loading"><Spinner className="art-spin" /><em>{tr("Đang mở tệp…")}</em></div>}
   </>;
+}
+
+/** Tệp người dùng đã gửi (thẻ tệp trong tin nhắn): dựng từ tệp gốc còn trong máy, không thì từ bản trên máy chủ. */
+export function SentFile({ name, blob, fid }: { name: string; blob?: Blob; fid?: string }) {
+  const src = `/api/files/mine?download=${encodeURIComponent(fid ?? "")}`;
+  return (
+    <div style={{ position: "relative", height: "100%", display: "flex" }}>
+      <OfficeFrame name={name} kind={officeKind(name)!}
+        load={() => (blob ? blob.arrayBuffer() : loadUrl(src, "Tệp này không còn trên máy chủ.")())} />
+    </div>
+  );
 }
 
 function TextView({ f, say }: { f: OutFile; say: (m: string) => void }) {
@@ -106,7 +127,8 @@ export function FilePanel({ file, onClose, expanded, setExpanded, say, switcher 
             </div>
           )
           : mode === "video" ? <div className="fp-media"><video controls src={url(file, true)} /></div>
-          : mode === "office" && office ? <OfficeFrame key={file.id} f={file} kind={office} onPages={setPages} />
+          : mode === "office" && office ? <OfficeFrame key={file.id} name={file.name} kind={office}
+            load={loadUrl(url(file), GONE)} onPages={setPages} />
           : mode === "text" ? <TextView key={file.id} f={file} say={say} />
           : <div className="fp-none"><span className="out-badge" style={{ background: k.color }}>{k.label}</span><b>{tr("Chưa xem trước được loại tệp này")}</b><span>{tr("Tải về để mở bằng ứng dụng trên máy.")}</span>
             <a className="btn" href={url(file)} download={file.name}><I.Download size={16} />{tr("Tải về")}</a></div>}

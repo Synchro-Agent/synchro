@@ -16,6 +16,7 @@ import { TokLine, useHighlight } from "./highlight";
 import { connectName, isConnectUrl, tidyConnectLinks } from "../shared/cxlink";
 import { ConnLogo } from "./connlogo";
 import { Spinner } from "./spinner";
+import { copySay } from "./copytext";
 // Trang đang chạy bản giả lập ở máy cục bộ: nhận cả Connect Link của Composio giả lập.
 // Logo ứng dụng của nút Kết nối (Gmail, Google Drive → googledrive): biểu tượng trang chủ qua /api/favicon?app=…, không có thì chữ cái đầu.
 const cxSlug = (name: string) => { const s = name.toLowerCase().replace(/[^a-z0-9]/g, ""); return s.length >= 2 && s.length <= 40 ? s : ""; };
@@ -176,11 +177,10 @@ function Code({ lang, code, say, dev, idx, closed = true }: { lang: string; code
                 <I.AppWindow size={16} />{tr("Mở")}</button>
             )}
             <button title={tr("Tải về")} aria-label={tr("Tải về")} onClick={download}><I.Download size={16} /></button>
-            <button title={tr("Sao chép đường dẫn")} aria-label={tr("Sao chép đường dẫn")} onClick={() => { navigator.clipboard?.writeText(name); say(tr("Đã sao chép đường dẫn:") + " " + name); }}><I.Connect size={16} /></button>
+            <button title={tr("Sao chép đường dẫn")} aria-label={tr("Sao chép đường dẫn")} onClick={() => { void copySay(name, say, tr("Đã sao chép đường dẫn:") + " " + name); }}><I.Connect size={16} /></button>
           </>}
           <button title={tr(ok ? "Đã chép" : "Sao chép")} onClick={() => {
-            navigator.clipboard?.writeText(code); setOk(true); say(tr("Đã sao chép mã"));
-            setTimeout(() => setOk(false), 1500);
+            void copySay(code, say, tr("Đã sao chép mã")).then((v) => { setOk(v); setTimeout(() => setOk(false), 1500); });
           }}><I.M icon={ok ? "Check" : "Copy"} size={16} />{tr(ok ? "Đã chép" : "Sao chép")}</button>
         </div>
       </div>

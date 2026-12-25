@@ -11,6 +11,7 @@ import { getLang, tf, tr, trCx, useLangReady, locale } from "./i18n";
 import { resetAt } from "./resetfmt";
 import { FileCard } from "./fileicon";
 import type { useFileMenu } from "./filemenu";
+import { answerText } from "./copytext";
 import { stripAppliedNotes } from "../shared/turnctx";
 import { Boundary } from "./ui";
 import { chatError, isForeign } from "../shared/chaterror";
@@ -378,7 +379,8 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
         ) : null}
         {m.done && !m.failed && (
           <div className="actions in">
-            <button className="icon-btn" onClick={() => cx.current!.copy(key, m.text)} aria-label="Sao chép">
+            <button className="icon-btn" onClick={() => cx.current!.copy(key,
+              answerText(m.text, (id) => arts.map.get(id)?.findLast((v) => v.title)?.title))} aria-label="Sao chép">
               <CopyGlyph on={copied} size={16} /></button>
             <button className={`icon-btn ${speaking ? "like-on" : ""}`} onClick={() => cx.current!.speak(key, m.text)} aria-label="Đọc to"><I.Speaker size={16} /></button>
             <button className={`icon-btn ${m.like === 1 ? "like-on" : ""}`} onClick={() => cx.current!.like(i, 1)} aria-label="Hữu ích" aria-pressed={m.like === 1}><I.ThumbUp size={16} /></button>

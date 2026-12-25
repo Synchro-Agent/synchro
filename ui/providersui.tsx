@@ -17,6 +17,7 @@ import { CliUpdates } from "./cliupdateui";
 import { getLang } from "./i18n";
 import { resetClock } from "./resetfmt";
 import { Spinner } from "./spinner";
+import { copyText, NO_COPY } from "./copytext";
 
 type Cli = "claude" | "codex" | "agy" | "grok";
 type Login = { state: "starting" | "open_url" | "verifying" | "done" | "error"; method: string | null; url?: string; userCode?: string; needsCode: boolean; message?: string; startedAt: number };
@@ -197,7 +198,11 @@ function PlanPane({ v, admin, plan }: { v: PlanVendor; admin: boolean; plan: Ret
     try { await call("POST", `${base}/use-api`, { on }); await load(true); await refreshModels(); app.say(on ? `${v.name} now uses the shared API key until your plan resets` : `${v.name} is back on your plan`); }
     catch (e) { app.say((e as Error).message); } finally { setBusy(""); }
   };
-  const copy = (t: string) => { navigator.clipboard?.writeText(t).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {}); };
+  const copy = (t: string) => void copyText(t).then((ok) => {
+    if (!ok) return app.say(NO_COPY);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  });
 
   const mine = models.providers.find((x) => x.plan?.cli === v.cli)?.plan?.models ?? [];
   const hasApi = !!st?.apiModel;

@@ -47,6 +47,7 @@ import { SharedChats } from "./shareui";
 import { UploadedFiles } from "./filesui";
 import { saveCodePrefs, useCodePrefs, type CodePrefs } from "./codesync";
 import { Spinner } from "./spinner";
+import { copySay } from "./copytext";
 const voiceLabel = (v: Voice | undefined) => (v ? `${v.name}${v.lang ? ` · ${v.lang}` : ""}` : "Auto");
 
 function useAway(close: () => void) {
@@ -617,7 +618,7 @@ function Memory() {
             <button className="icon-btn" aria-label={tr("Đóng")} style={{ position: "absolute", top: 12, right: 12 }} onClick={() => setImp(false)}><I.X size={16} /></button>
             <h2 style={{ fontSize: "var(--fs-4)" }}>Import memory to Synchro</h2>
             <p className="d" style={{ margin: "0 0 8px" }}>1&nbsp; Copy this prompt into a chat with your other AI provider</p>
-            <div className="codebox cb-copy">{PROMPT}<button className="btn cb-btn" onClick={() => { navigator.clipboard?.writeText(PROMPT); app.say("Prompt copied"); }}>Copy</button></div>
+            <div className="codebox cb-copy">{PROMPT}<button className="btn cb-btn" onClick={() => void copySay(PROMPT, app.say, "Prompt copied")}>Copy</button></div>
             <p className="d" style={{ margin: "14px 0 8px" }}>2&nbsp; Paste results below to add to Synchro&apos;s memory</p>
             <textarea className="textarea" value={txt} onChange={(e) => setTxt(e.target.value)} placeholder="Paste your memory details here" />
             <div className="modal-foot"><button className="btn" onClick={() => setImp(false)}>Cancel</button><button

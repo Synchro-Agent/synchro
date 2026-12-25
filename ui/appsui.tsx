@@ -12,6 +12,7 @@ import { Menu } from "./ui";
 import { PUBLISHABLE } from "../shared/artifacts";
 import { Spinner } from "./spinner";
 import { useCascade } from "./cascade";
+import { copySay, copyText } from "./copytext";
 
 export type AppInfo = { id: string; title: string; type: "html" | "react" | "svg"; visibility: "private" | "org"; conv: string; ident: string; created_at: number; updated_at: number; opens: number; mine: boolean; ownerName: string };
 const api = async <T,>(method: string, url: string, body?: unknown): Promise<T> => {
@@ -50,8 +51,9 @@ export function PublishButton({ conv, art, say }: { conv: string; art: ArtVersio
     try {
       const r = await api<{ id: string; created: boolean }>("POST", "/api/apps", { conv, ident: art.ident, title, type: art.type, content: art.content, visibility: vis });
       setCur({ ...(cur ?? {} as AppInfo), id: r.id, title, visibility: vis, conv, ident: art.ident });
-      navigator.clipboard?.writeText(appUrl(r.id)).catch(() => {});
-      say(r.created ? tr("Đã xuất bản ứng dụng, đã chép đường dẫn") : tr("Đã cập nhật ứng dụng lên phiên bản đang xem"));
+      const ok = await copyText(appUrl(r.id));
+      say(r.created ? tr(ok ? "Đã xuất bản ứng dụng, đã chép đường dẫn" : "Đã xuất bản ứng dụng")
+        : tr("Đã cập nhật ứng dụng lên phiên bản đang xem"));
     } catch (e) { say((e as Error).message); }
     setBusy(false);
   };
@@ -70,7 +72,7 @@ export function PublishButton({ conv, art, say }: { conv: string; art: ArtVersio
             {cur && (
               <div className="pub-link">
                 <a href={`/apps/${cur.id}`} target="_blank" rel="noreferrer" data-notr>{appUrl(cur.id).replace(/^https?:\/\//, "")}</a>
-                <button className="icon-btn" aria-label="Chép đường dẫn" data-tip="Chép đường dẫn" onClick={() => { navigator.clipboard?.writeText(appUrl(cur.id)); say(tr("Đã chép đường dẫn")); }}><I.Copy size={16} /></button>
+                <button className="icon-btn" aria-label="Chép đường dẫn" data-tip="Chép đường dẫn" onClick={() => void copySay(appUrl(cur.id), say, tr("Đã chép đường dẫn"))}><I.Copy size={16} /></button>
               </div>
             )}
             <div className="pub-acts">
@@ -113,7 +115,7 @@ export function AppsGallery({ q, say }: { q: string; say: (m: string) => void })
               new Date(a.updated_at).toLocaleDateString(locale())].filter(Boolean).join("\u00a0· ")}</span>
           </div>
           <a className="btn" href={`/apps/${a.id}`} target="_blank" rel="noreferrer">{tr("Mở")}</a>
-          <button className="icon-btn" aria-label="Chép đường dẫn" data-tip="Chép đường dẫn" onClick={() => { navigator.clipboard?.writeText(appUrl(a.id)); say(tr("Đã chép đường dẫn")); }}><I.Copy size={16} /></button>
+          <button className="icon-btn" aria-label="Chép đường dẫn" data-tip="Chép đường dẫn" onClick={() => void copySay(appUrl(a.id), say, tr("Đã chép đường dẫn"))}><I.Copy size={16} /></button>
           {a.mine && <button className="icon-btn" aria-label="Gỡ ứng dụng" data-tip="Gỡ ứng dụng" onClick={() => remove(a)}><I.Trash size={16} /></button>}
         </div>
       ))}

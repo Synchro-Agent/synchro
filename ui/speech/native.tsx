@@ -9,6 +9,7 @@ import { ago, del, fmtNum, post, useItems, usePoll, usePlan, type Item, type Voi
 import { ErrBox, Field, Player, Select, Spin, VoiceAvatar, VoicePicker } from "./parts";
 import { Head, Wide } from "./shell";
 import type { ToolProps } from "./view";
+import { copySay } from "../copytext";
 
 export function NativeTool({ say, voice: shared }: ToolProps) {
   const plan = usePlan();
@@ -34,7 +35,7 @@ export function NativeTool({ say, voice: shared }: ToolProps) {
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   const remove = (it: Item) => { del("items", it.id).then(() => setItems((l) => l?.filter((x) => x.id !== it.id) ?? null)).catch((e: Error) => say(e.message)); };
-  const copy = (s: string) => navigator.clipboard?.writeText(s).then(() => say("Đã sao chép mã nhúng"));
+  const copy = (s: string) => void copySay(s, say, "Đã sao chép mã nhúng");
   return (
     <Wide>
       <Head tool="native" />
