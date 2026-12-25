@@ -1705,10 +1705,8 @@ b,strong,th{font-weight:var(--fw-strong)}
 /* Độ đậm theo vai trò, giống claude.ai */
 .sel,.btn,.chip,.tab,.sec-btn{font-weight:var(--fw-ui)}
 .btn.dark{font-weight:var(--fw-ui)}
-/* Lời chào là chữ to nhất trang và mang nét rộng: 400 trông như chữ đậm, 300 mới mảnh như phần còn lại. Màn chờ cùng
-   độ đậm để chữ không đổi nét khi trang thật thay chỗ. */
-.greeting,.boot-greet{font-weight:300}
-.page h1,.dir-title,.sp-head h1,.sp-hero{font-weight:400}
+/* Lời chào và tiêu đề trang cùng một độ đậm. Màn chờ cũng vậy, để chữ không đổi nét khi trang thật thay chỗ. */
+.greeting,.boot-greet,.page h1,.dir-title,.sp-head h1,.sp-hero{font-weight:var(--fw-display)}
 .greeting,.page h1,.dir-title,.sp-head h1,.sp-hero{line-height:1.2}
 
 /* ===== Trò chuyện bằng giọng nói (Siri Wave) ===== */

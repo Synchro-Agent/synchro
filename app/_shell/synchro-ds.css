@@ -589,7 +589,8 @@ html body .page.ds-page{padding:4px 0 72px}
 html body .ds-page>.page-in{max-width:1080px;width:calc(100% - 64px)}
 .ds-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin:0 0 24px}
 .ds-head-t{min-width:0}
-html body .ds-head h1{margin:0;font:400 var(--fs-6)/30px var(--font-display);letter-spacing:-.045em;color:var(--ds-ink)}
+html body .ds-head h1{margin:0;font:var(--fw-display) var(--fs-6)/30px var(--font-display);
+  letter-spacing:-.045em;color:var(--ds-ink)}
 .ds-head p{margin:6px 0 0;font-size:var(--fs-chat);line-height:20px;color:var(--ds-muted);max-width:62ch}
 .ds-acts{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0}
 .ds-search{display:flex;align-items:center;gap:8px;height:var(--ds-h);width:240px;flex:none;padding:0 6px 0 13px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--ds-plate) 60%,transparent);
