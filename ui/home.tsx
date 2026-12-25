@@ -596,6 +596,12 @@ type Dictation = { ac: AbortController; free: () => void; x?: Scribe; sr?: Rec }
 // Lỗi nhận dạng của trình duyệt → một câu cho người dùng. Không có tiếng (no-speech) và bị dừng (aborted) không phải lỗi.
 const REC_ERR: Record<string, string> = { "not-allowed": "Không mở được micro: hãy cho phép Synchro dùng micro", "service-not-allowed": "Trình duyệt đang chặn nhận dạng giọng nói", "audio-capture": "Không tìm thấy micro trên máy này", network: "Nhận dạng giọng nói của trình duyệt cần kết nối mạng", "language-not-supported": "Trình duyệt chưa nhận dạng được ngôn ngữ này" };
 
+/** Ô nhập cao theo chữ trong nó, tới 240px thì cuộn. */
+const growBox = (el: HTMLTextAreaElement) => {
+  el.style.height = "auto";
+  el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
+};
+
 // Ô soạn tin: memo, mọi prop là giá trị đơn hoặc hàm ổn định (useEvent ở Home), nên không vẽ lại theo từng mẩu chữ đang chảy (blueprint B2).
 const Composer = memo(function Composer(p: {
   onSend: (t: string, f: string[], pick?: { id: string; label: string }[]) => void; busy: boolean; onStop: () => void; dock?: boolean; say: Say;
@@ -840,11 +846,25 @@ const Composer = memo(function Composer(p: {
     e.preventDefault();
     ta.current?.focus();
   };
+  // Chữ gợi ý cũng chiếm chỗ khi ô trống (trình duyệt tính nó vào scrollHeight).
+  const ph = busy && p.onSteer ? steerPh : foc && !dock && p.focusPlaceholder ? p.focusPlaceholder
+    : p.placeholder ?? (dock ? "Viết tin nhắn..." : "Hôm nay tôi có thể giúp gì cho bạn?");
+  useEffect(() => { if (ta.current) growBox(ta.current); }, [v, ph]);
+  // Bề rộng đổi thì chữ xuống dòng khác đi, phải đo lại. Ở điện thoại ô vừa gắn vào đoạn chat còn nằm chung hàng với
+  // các nút, chữ gợi ý vỡ ba dòng; một nhịp sau ô được cả hàng riêng (data-tight, ui/Thread.tsx) mà chiều cao đo lúc
+  // hẹp ở lại: ô trống cao 84px tới khi tải lại trang.
   useEffect(() => {
-    if (!ta.current) return;
-    ta.current.style.height = "auto";
-    ta.current.style.height = Math.min(ta.current.scrollHeight, 240) + "px";
-  }, [v]);
+    const el = ta.current;
+    if (!el) return;
+    let w = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth === w) return;
+      w = el.clientWidth;
+      growBox(el);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   useEffect(() => {
     // Trong Synchro Desktop ⌘U mở hộp chọn tệp gốc của macOS (tệp trên máy, không qua hộp tải lên của trang).
     const h = (e: KeyboardEvent) => {
@@ -1228,7 +1248,9 @@ const Composer = memo(function Composer(p: {
         {deskWatch}
         {atMenu}
         {plus}
-        <textarea ref={ta} rows={1} aria-label="Tin nhắn cho Synchro" value={v} onChange={(e) => typed(e.target.value, e.target.selectionStart ?? e.target.value.length)} onKeyDown={keys} onPaste={paste} onBlur={() => setAt(null)} placeholder={busy && p.onSteer ? steerPh : p.placeholder ?? "Viết tin nhắn..."} style={{ flex: 1 }} />
+        <textarea ref={ta} rows={1} aria-label="Tin nhắn cho Synchro" value={v} placeholder={ph}
+          onChange={(e) => typed(e.target.value, e.target.selectionStart ?? e.target.value.length)}
+          onKeyDown={keys} onPaste={paste} onBlur={() => setAt(null)} style={{ flex: 1 }} />
         {p.extra}
         {micBtn}
         {!canSend && !busy && p.onVoice ? <button className="icon-btn vm-open" data-tip="Trò chuyện bằng giọng nói" onClick={p.onVoice} aria-label="Trò chuyện bằng giọng nói"><I.Wave /></button> : sendBtn}
@@ -1242,7 +1264,10 @@ const Composer = memo(function Composer(p: {
       {slashMenu}
       {deskWatch}
       {atMenu}
-      <textarea ref={ta} rows={1} aria-label="Tin nhắn cho Synchro" value={v} onChange={(e) => typed(e.target.value, e.target.selectionStart ?? e.target.value.length)} onKeyDown={keys} onPaste={paste} placeholder={busy && p.onSteer ? steerPh : foc && p.focusPlaceholder ? p.focusPlaceholder : p.placeholder ?? "Hôm nay tôi có thể giúp gì cho bạn?"} onFocus={() => setFoc(true)} onBlur={() => { setFoc(false); setAt(null); }} autoFocus={!p.focusPlaceholder} />
+      <textarea ref={ta} rows={1} aria-label="Tin nhắn cho Synchro" value={v} placeholder={ph}
+        onChange={(e) => typed(e.target.value, e.target.selectionStart ?? e.target.value.length)}
+        onKeyDown={keys} onPaste={paste} onFocus={() => setFoc(true)}
+        onBlur={() => { setFoc(false); setAt(null); }} autoFocus={!p.focusPlaceholder} />
       <div className="comp-row">
         {plus}
         <div className="model">
