@@ -88,7 +88,10 @@ export function OrchestraCard({ s: raw, live }: { s: OrchState; live: boolean })
     const el = logRef.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
   }, [log.length, open]);
-  if (s.off) return null;
+  if (s.off) {
+    return s.why === "noplan" ? <p className="pv-note" style={{ margin: "0 0 10px" }}>
+      {tr("Orchestra chưa chia được việc lần này nên một model làm trọn câu trả lời.")}</p> : null;
+  }
   const total = s.tasks.length, done = s.tasks.filter((t) => t.status === "done").length;
   const lead = leadCell(s, live);
   const ending = live && (s.phase === "done" || s.phase === "failed");

@@ -4,7 +4,7 @@
 // chat.
 import { tf, tr, trc } from "./i18n";
 import {
-  ORCH_PLAN_REFUSED, type OrchLog, type OrchMember, type OrchRole, type OrchState, type OrchTaskView,
+  ORCH_LEAD_BUSY, ORCH_PLAN_REFUSED, type OrchLog, type OrchMember, type OrchRole, type OrchState, type OrchTaskView,
 } from "../shared/orchestra";
 
 export const tok = (n: number) =>
@@ -77,7 +77,8 @@ export function logLine(l: OrchLog, title: (id?: string) => string): string {
     case "start": return tf("{m} bắt đầu {t}", { t, m });
     case "done": return tf("{m} đã xong {t}", { t, m });
     // Chỉ lời từ chối của gói có câu riêng; lý do của các lần đổi khác là chữ lỗi thô, đã hiện ở ghi chú của nhánh.
-    case "alt": return l.note === ORCH_PLAN_REFUSED ? tf("{t} chuyển sang {m}: gói chưa có agent / model này", { t, m })
+    case "alt": if (l.note === ORCH_LEAD_BUSY) return tf("{m} lên làm trưởng nhóm: người trước chưa chạy được", { m });
+      return l.note === ORCH_PLAN_REFUSED ? tf("{t} chuyển sang {m}: gói chưa có agent / model này", { t, m })
       : tf("{t} chuyển sang {m}", { t, m });
     case "redo": return tf("Quản lý trả lại {t}: {why}", { t, why });
     case "fail": return tf("{t} lỗi: {why}", { t, why });
