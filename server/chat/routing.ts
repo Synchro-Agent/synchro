@@ -52,6 +52,7 @@ import { clearStall, noteStall, stalledModels, usableModels } from "../ai/anymod
 import { knownGone, MOVED_WHY, movedModel, MOVES, rereadModels, type Moved } from "../ai/modelnow";
 import { adoptNow, pendingKeys, regName, type Refused } from "../modelreg";
 import { learnFromTurn } from "../memory";
+import { saveReplyArts } from "../artsave";
 import { afterTurn, BRAIN_RULES, BRAIN_TOOLS, brainRecallHybrid, topRule, warmRecall } from "../brain";
 import { agyOwnTool, deniedError, deniedNudge, EMPTY_ERR, EMPTY_NUDGE, MAX_NUDGE, NUDGE, stalled } from "../stall";
 import { CONT_JOB } from "../ai/helperquota";
@@ -86,7 +87,8 @@ import {
   CONN_CALL, live, keepImages, sayOut, deckGate, holdAnswer, settleGate, withTurnArts, usedLibs, GEMINI_WEB_TOOL,
   closeClaim, gapAsk, gapOf, hadBefore,
   WEB_DESC, mockAdapter, anthropicAdapter, citeOf, responsesAdapter, openaiAdapter, healPatch, isAbort, patchHealAsk,
-  patchHealMerge, priorArts, taintDesk, hasAttachedFiles, designGate, designState,
+  assistantTexts, patchHealMerge, priorArts, taintDesk, hasAttachedFiles, designGate, designState,
+  type Hist,
 } from "./tools";
 
 // Gợi ý định tuyến cho lượt này: skill hợp nhất với yêu cầu (tìm trong toàn bộ kho, cả skill bên trong thư viện)
@@ -1423,6 +1425,13 @@ function failedTurn(e: unknown, x: Exec | null, used: ToolRun["used"][]): Respon
   }, { status });
 }
 
+// Lượt không gắn với đoạn chat nào (Chat ẩn danh, AI trong artifact, phiên code) không có gì cho trang Artifacts.
+function keepArts(body: Parameters<RunExec>[0], user: UserRow, text: string) {
+  if (body.incognito === true || (body.feature && body.feature !== "chat")) return;
+  if (typeof body.conv !== "string" || !/^[\w-]{1,64}$/.test(body.conv)) return;
+  saveReplyArts(user, body.conv, text, assistantTexts(body.messages as Hist), body.artBase);
+}
+
 /** Chạy chat ở nền (lượt chạy bền): kiểm tra hạn mức như /api/llm rồi dùng chung chatPost. runs.ts lấy thẳng hàm này từ bản mô-đun
  *  của chính gói đang chạy lượt (chatExec); đăng ký vào bảng toàn cục chỉ còn cho gói không nạp được chatengine. */
 export const chatExec: RunExec = async (body, user) => {
@@ -1435,6 +1444,9 @@ export const chatExec: RunExec = async (body, user) => {
   const json = await res.json();
   // Việc tự động chạy theo lịch không phải đoạn chat: không rút bộ nhớ hay chưng cất vào bộ não (kết quả các lần trước đã đi cùng lần chạy sau).
   if (taskOf(body)) return { http: res.status, json };
+  if (res.status === 200 && typeof json?.text === "string") try { keepArts(body, user, json.text); } catch (e) {
+    console.error("[artifact] không lưu được artifact của câu trả lời", e);
+  }
   // Rút bộ nhớ từ lượt vừa xong ở nền (không làm chậm câu trả lời).
   if (res.status === 200 && useMemory(body, user) && typeof json?.text === "string") void learnFromTurn(user, lastUserText(body.messages), json.text).then((n) => (n ? rewarmAfterMemory(user) : undefined)).catch(() => {});
   // Bộ não tổng hợp: ghi nhận đoạn chat để chưng cất thành một nhánh (chạy nền, không làm chậm câu trả lời).

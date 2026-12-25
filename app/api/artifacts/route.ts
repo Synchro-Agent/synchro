@@ -1,5 +1,6 @@
 import { handle, limit, requireUser, sameOrigin, verifyLocked } from "../../../server/authstore";
 import { ART_LIMITS, artifactTitles, listArtifacts, removeConvArtifacts, saveArtifact, validArt } from "../../../server/artifactstore";
+import { fillChatArts } from "../../../server/artsave";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,12 +11,14 @@ export const GET = handle(async (req: Request) => {
 });
 
 // Lưu artifact của một câu trả lời: { conv, items: [{ ident, title, type, lang?, content }] } → { ids }.
+// { conv, opened: true }: đoạn chat vừa mở có artifact; thêm những cái trang Artifacts chưa có → { added }.
 export const POST = handle(async (req: Request) => {
   sameOrigin(req);
   const { user } = requireUser(req);
   limit("art:" + user.id, 300, 10 * 60_000);
   const body = await req.json().catch(() => ({}));
   const conv = typeof body.conv === "string" && /^[\w-]{1,64}$/.test(body.conv) ? body.conv : null;
+  if (conv && body.opened === true) return Response.json({ added: fillChatArts(user, conv) });
   if (!conv || !Array.isArray(body.items)) return Response.json({ error: "Dữ liệu không hợp lệ." }, { status: 400 });
   const ids = (body.items as unknown[]).slice(0, 10).map(validArt).map((a) => (a ? saveArtifact(user.id, conv, a, verifyLocked(user) ? { maxBytes: ART_LIMITS.lockedBytes } : undefined) : null));
   return Response.json({ ids });

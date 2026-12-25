@@ -8,6 +8,7 @@
 // Lỗi ở đây chỉ ghi nhật ký: kết quả vẫn nằm trong danh sách Kết quả của Autopilot và vẫn có thông báo trong app.
 import "server-only";
 import { parseGap } from "../shared/gap";
+import { saveReplyArts } from "./artsave";
 import { db, getUser, limit } from "./authstore";
 import { pushItems, SYNC_LIMITS } from "./chatstore";
 import { sendMail } from "./mailer";
@@ -93,6 +94,10 @@ function writeChat(o: Delivery): number | null {
   if (!r[0]?.ok) {
     console.error(`[autopilot] kho đoạn chat từ chối kết quả ${o.run}: ${r[0]?.error ?? "?"}`);
     return null;
+  }
+  // Trước khi người dùng mở đoạn chat: trang Artifacts có ngay sản phẩm của lần chạy.
+  try { saveReplyArts(user, String(id), chat.msgs[1].text); } catch (e) {
+    console.error(`[autopilot] không lưu được artifact của kết quả ${o.run}`, e);
   }
   return id;
 }

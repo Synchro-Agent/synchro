@@ -32,7 +32,7 @@ import { ArtPanelSkeleton, ThreadSkeleton } from "./skeleton";
 import { resolveArt, type ArtVersion } from "../shared/vfs";
 import { gapSay } from "../shared/gap";
 import { criticKey, type Finding } from "../shared/critic";
-import { ArtifactCard, OutputFiles } from "./artifactcard";
+import { ArtifactCard, fillArtifacts, OutputFiles } from "./artifactcard";
 import type { Product } from "./filepreview";
 import { rowHeight } from "./rowsize";
 import { selectCurChat, useChatState, useChatStore, usePanelUi, type ArtSel } from "./chatstore.client";
@@ -465,6 +465,8 @@ export const ChatThread = memo(function ChatThread({ busy, copied, speaking, mod
   const arts = useMemo(() => artsOf(chat?.msgs, !!caps.art), [chat?.msgs, caps.art]);
   // Đoạn chat có artifact: tải sẵn khung xem để bấm thẻ là mở ngay.
   useEffect(() => { if (arts.map.size) ArtifactPanel.preload(); }, [arts.map.size]);
+  const toFill = chat && !chat.inc && !busy && arts.map.size ? chat.id : null;
+  useEffect(() => { if (toFill !== null) fillArtifacts(toFill); }, [toFill]);
   const artVersions = artSel && chat && artSel.chat === chat.id ? arts.map.get(artSel.ident) ?? null : null;
   const artIndex = artVersions ? (artSel!.follow ? artVersions.length - 1 : Math.min(artSel!.v, artVersions.length - 1)) : 0;
   // Tin nhắn thêm chưa ghép của đoạn chat này. Câu trả lời đang chạy là tin cuối: tin chờ nằm trong nó (sau phần đã

@@ -178,6 +178,21 @@ try {
     const bad = await turn([[{ text }], err, err]);
     ok(bad.status === 200 && bad.calls > 1 && bad.text === text, "lần sửa hỏng: vẫn giao câu trả lời gốc", bad);
   }
+  console.log("10. Trang Artifacts có sản phẩm dù không trình duyệt nào nhận câu trả lời");
+  {
+    const { artifactstore: ST } = await loadTs(["artifactstore"]);
+    const text = `${OPEN}${PAGE}</artifact>`;
+    const run = async (conv, more = {}) => {
+      fs.writeFileSync(path.join(BIN, "plan.json"), JSON.stringify([[{ text }]]));
+      return CH.chatExec({ skills: true, feature: "chat", model: "sub-claude/sonnet", noFast: true, conv,
+        messages: [{ role: "user", content: "Viết kế hoạch giúp mình" }], ...more }, u);
+    };
+    const r = await run("901");
+    ok(r.http === 200 && ST.getArtifactByIdent(u.id, "901", "ke-hoach")?.versions[0].content === PAGE,
+      "lượt chạy ở nền xong: artifact đã lưu", r);
+    await run("902", { incognito: true });
+    ok(!ST.getArtifactByIdent(u.id, "902", "ke-hoach"), "Chat ẩn danh: không lưu gì");
+  }
 } catch (e) {
   fail++;
   console.log("  ✗", e.stack ?? e.message);

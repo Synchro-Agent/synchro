@@ -56,6 +56,7 @@ export function validArt(x: unknown): ArtInput | null {
   return { ident: o.ident, title: o.title.trim(), type: o.type as ArtType, lang, content: o.content };
 }
 
+const FULL = "Artifact của bạn đã dùng hết dung lượng. Hãy xóa bớt ở trang Artifacts rồi thử lại.";
 // Đọc tổng dung lượng phải giải nén cả cột: chỉ đo lại mỗi phút, giữa các lần cộng dồn phần vừa ghi (ghi đè bản cũ thì đếm dư một chút, không sao).
 const usedCache = new Map<string, { b: number; at: number }>();
 function artBytes(uid: string): { b: number; at: number } {
@@ -66,13 +67,18 @@ function artBytes(uid: string): { b: number; at: number } {
   usedCache.set(uid, n);
   return n;
 }
-// Thêm phiên bản mới (bỏ qua nếu giống hệt phiên bản cuối). Trả về id artifact.
+// Thêm phiên bản mới. Giống hệt bản cuối thì không ghi gì: máy chủ lưu lúc câu trả lời xong, trình duyệt đang mở cũng
+// gửi lên cùng bản đó. Trả về id artifact.
 export function saveArtifact(uid: string, conv: string, a: ArtInput, opts?: { maxBytes?: number }): string {
   const d = init();
   const now = Date.now();
+  const same = d.prepare(`SELECT id FROM artifacts WHERE user_id = ? AND conv = ? AND ident = ? AND title = ?
+    AND type = ? AND json_extract(versions, '$[#-1].content') = ?`)
+    .get(uid, conv, a.ident, a.title, a.type, a.content) as { id: string } | undefined;
+  if (same) return same.id;
   needDisk();
   const used = artBytes(uid);
-  if (used.b + a.content.length > (opts?.maxBytes ?? ART_LIMITS.totalBytes)) throw new AuthError("Artifact của bạn đã dùng hết dung lượng. Hãy xóa bớt ở trang Artifacts rồi thử lại.", 413);
+  if (used.b + a.content.length > (opts?.maxBytes ?? ART_LIMITS.totalBytes)) throw new AuthError(FULL, 413);
   used.b += a.content.length;
   const r = d.prepare("SELECT * FROM artifacts WHERE user_id = ? AND conv = ? AND ident = ?").get(uid, conv, a.ident) as Raw | undefined;
   if (r) {
@@ -82,19 +88,62 @@ export function saveArtifact(uid: string, conv: string, a: ArtInput, opts?: { ma
     d.prepare("UPDATE artifacts SET title = ?, type = ?, lang = ?, versions = ?, updated_at = ? WHERE id = ?").run(a.title, a.type, a.lang ?? null, JSON.stringify(versions), now, cur.id);
     return cur.id;
   }
+  // Model viết lại một artifact người dùng đã xóa: đó là sản phẩm mới, mở đoạn chat không bỏ qua nó nữa.
+  d.prepare("DELETE FROM artifacts_gone WHERE user_id = ? AND conv = ? AND ident = ?").run(uid, conv, a.ident);
+  return addArtifact(uid, conv, a, [{ content: a.content, at: now }]);
+}
+function addArtifact(uid: string, conv: string, a: ArtInput, versions: ArtVersion[]): string {
+  const d = init();
   const n = (d.prepare("SELECT COUNT(*) AS n FROM artifacts WHERE user_id = ?").get(uid) as { n: number }).n;
   if (n >= ART_LIMITS.perUser) {
     const old = d.prepare("SELECT id FROM artifacts WHERE user_id = ? ORDER BY updated_at ASC LIMIT 1").get(uid) as { id: string } | undefined;
     if (old) d.prepare("DELETE FROM artifacts WHERE id = ?").run(old.id);
   }
   const id = randomToken(12);
-  d.prepare("INSERT INTO artifacts (id, user_id, conv, ident, title, type, lang, versions, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-    .run(id, uid, conv, a.ident, a.title, a.type, a.lang ?? null, JSON.stringify([{ content: a.content, at: now }]), now, now);
+  d.prepare(`INSERT INTO artifacts (id, user_id, conv, ident, title, type, lang, versions, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(id, uid, conv, a.ident, a.title, a.type, a.lang ?? null, JSON.stringify(versions), versions[0].at,
+      versions[versions.length - 1].at);
   return id;
 }
 
+/** Artifact có trong đoạn chat mà trang Artifacts chưa có (câu trả lời xong lúc không ai mở trình duyệt, ở bản chưa lưu
+ *  từ máy chủ): thêm với đúng giờ của tin nhắn. Người dùng đã xóa nó, hoặc đoạn chat này là bản tách từ đoạn khác đã có
+ *  nó, thì thôi. Trả về true khi có ghi. */
+export function fillArtifact(uid: string, conv: string, a: ArtInput, versions: ArtVersion[],
+  opts?: { maxBytes?: number }): boolean {
+  const d = init(), last = versions[versions.length - 1];
+  const cur = d.prepare(`SELECT id, updated_at, versions FROM artifacts WHERE user_id = ? AND conv = ? AND ident = ?`)
+    .get(uid, conv, a.ident) as Pick<Raw, "id" | "updated_at" | "versions"> | undefined;
+  const have = cur ? JSON.parse(cur.versions) as ArtVersion[] : [];
+  // Đã có: chỉ thêm bản cuối khi nó mới hơn lần lưu gần nhất.
+  if (cur && (last.at <= cur.updated_at || have.some((v) => v.content === last.content))) return false;
+  if (!cur && (d.prepare("SELECT 1 FROM artifacts_gone WHERE user_id = ? AND conv = ? AND ident = ?")
+    .get(uid, conv, a.ident) || d.prepare(`SELECT 1 FROM artifacts WHERE user_id = ? AND ident = ?
+      AND json_extract(versions, '$[#-1].content') = ? LIMIT 1`).get(uid, a.ident, last.content))) return false;
+  const put = (cur ? [last] : versions).slice(-ART_LIMITS.versions);
+  const size = put.reduce((n, v) => n + v.content.length, 0), used = artBytes(uid);
+  needDisk();
+  if (used.b + size > (opts?.maxBytes ?? ART_LIMITS.totalBytes)) throw new AuthError(FULL, 413);
+  used.b += size;
+  if (!cur) addArtifact(uid, conv, a, put);
+  else d.prepare("UPDATE artifacts SET title = ?, type = ?, lang = ?, versions = ?, updated_at = ? WHERE id = ?")
+    .run(a.title, a.type, a.lang ?? null, JSON.stringify([...have, last].slice(-ART_LIMITS.versions)), last.at, cur.id);
+  return true;
+}
+
 export function deleteArtifact(uid: string, id: string) {
-  return init().prepare("DELETE FROM artifacts WHERE id = ? AND user_id = ?").run(id, uid).changes > 0;
+  const d = init();
+  const r = d.prepare("SELECT conv, ident FROM artifacts WHERE id = ? AND user_id = ?").get(id, uid) as
+    { conv: string; ident: string } | undefined;
+  if (!r) return false;
+  d.transaction(() => {
+    d.prepare("DELETE FROM artifacts WHERE id = ? AND user_id = ?").run(id, uid);
+    // Đoạn chat vẫn còn artifact này: nhớ là người dùng đã xóa, để mở đoạn chat không đưa nó trở lại.
+    d.prepare("INSERT OR REPLACE INTO artifacts_gone (user_id, conv, ident, at) VALUES (?, ?, ?, ?)")
+      .run(uid, r.conv, r.ident, Date.now());
+  })();
+  return true;
 }
 export function removeUserArtifacts(uid: string) {
   init().prepare("DELETE FROM artifacts WHERE user_id = ?").run(uid);

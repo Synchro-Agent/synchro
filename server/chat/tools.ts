@@ -1623,8 +1623,8 @@ export function reply(c: { user: { id: string } }, model: string, out: Out, x: E
 // nhắc đúng một lần, nêu từng khối hỏng và chỗ gần giống nhất, chỉ xin gửi lại các khối đó rồi ghép vào bản sửa gốc
 // (shared/patchheal.ts). Gửi lại vẫn không khớp thì giữ câu trả lời; trình duyệt hiện bản sửa lỗi kèm nút yêu cầu viết
 // lại toàn bộ.
-type Hist = { role: string; content: unknown }[];
-const assistantTexts = (history: Hist) => history
+export type Hist = { role: string; content: unknown }[];
+export const assistantTexts = (history: Hist) => history
   .filter((h) => h.role === "assistant" || h.role === "ai")
   .map((h) => (typeof h.content === "string" ? h.content : ""));
 /** Trạng thái artifact trước lượt này: lịch sử đoạn chat cùng phần đã nén trình duyệt gửi kèm. */
