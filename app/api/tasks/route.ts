@@ -1,7 +1,7 @@
 import {
   AuthError, bodyOf, handle, limit, requireUser, sameOrigin, VERIFY_FIRST, verifyLocked,
 } from "../../../server/authstore";
-import { createTask, listTasks, TaskError } from "../../../server/tasks";
+import { checkModel, createTask, listTasks, TaskError } from "../../../server/tasks";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,6 +13,10 @@ export const POST = handle(async (req: Request) => {
   const { user } = requireUser(req);
   if (verifyLocked(user)) throw new AuthError(VERIFY_FIRST, 403);
   limit("task-new:" + user.id, 60, 10 * 60_000);
-  try { return Response.json({ task: createTask(user.id, await bodyOf(req)) }); }
+  try {
+    const b = await bodyOf(req);
+    await checkModel(user.id, b.model);
+    return Response.json({ task: createTask(user.id, b) });
+  }
   catch (e) { if (e instanceof TaskError) return Response.json({ error: e.message }, { status: e.status }); throw e; }
 });

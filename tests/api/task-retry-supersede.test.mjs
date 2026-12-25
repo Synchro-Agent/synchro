@@ -51,7 +51,7 @@ console.log("2. Chạy lại bằng tay đánh dấu các lần lỗi trước c
   const u = A.createUser({ email: "now@synchro.test", name: "Now", verified: true });
   const t = T.createTask(u.id, { title: "Bản tin", prompt: "x", schedule: { kind: "once" } });
   row("f8", t.id, now - 30 * MIN);
-  const id = await T.runNow(u.id, t.id);
+  const { run: id } = await T.runNow(u.id, t.id);
   ok(id && retried("f8") === 2 && retried(id) === 0, "chạy ngay: lần lỗi trước không tự chạy lại nữa",
     JSON.stringify([id, retried("f8")]));
 }

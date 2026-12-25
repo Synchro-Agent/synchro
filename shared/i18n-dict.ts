@@ -11,6 +11,7 @@ import { BUG_RULES_EN, BUG_VI2EN } from "./i18n-bugreport";
 import { CODESPACE_RULES_EN, CODESPACE_SAME, CODESPACE_VI2EN } from "./i18n-codespace";
 import { ERR_RULES_EN, ERR_VI2EN } from "./i18n-chaterr";
 import { PLANLOGIN_RULES_EN, PLANLOGIN_VI2EN } from "./i18n-planlogin";
+import { WORK_RULES_EN, WORK_VI2EN } from "./i18n-work";
 import { CX_VI2EN, cxActEn } from "./cxactions";
 export { cxActEn };
 import { DESK_VI2EN } from "./i18n-desktop";
@@ -1517,6 +1518,8 @@ RULES_EN.push(...ERR_RULES_EN);
 // Đăng nhập một gói không xong.
 addNew(VI2EN, PLANLOGIN_VI2EN);
 RULES_EN.push(...PLANLOGIN_RULES_EN);
+addNew(VI2EN, WORK_VI2EN);
+RULES_EN.push(...WORK_RULES_EN);
 // Tên tính năng nhiều model cùng làm một việc: giữ nguyên ở cả hai ngôn ngữ. Thẻ của nhóm ghi "Workflow · 3 agent"
 // như chủ sản phẩm chọn (thuật ngữ giữ nguyên); mục VI2EN của "{n} agent" chỉ để tiếng Anh có số nhiều.
 SAME_WORDS.add("Orchestra");
@@ -1659,8 +1662,6 @@ addNew(VI2EN, {
   "Mọi thứ chat làm được đều dùng được ở đây: connector, skill, web, chạy code, artifact, ảnh, tệp.":
     "Everything chat can do works here: connectors, skills, web, running code, artifacts, images, files.",
   "Gửi email khi xong": "Email me when done",
-  "Ngoài thông báo trong Synchro, gửi tóm tắt kết quả tới email của bạn (email đã xác minh).":
-    "Besides the notification in Synchro, send a summary of the result to your email (verified email only).",
   "Lên lịch": "Schedule",
   "Synchro đang làm việc đã duyệt, xong sẽ có thông báo":
     "Synchro is doing the approved task. You'll get a notification when it's done",
@@ -1766,7 +1767,9 @@ const durEn = (s: string) => s.replace(/(\d+) phút/, (_, n) => `${n} minute${n 
 RULES_EN.push(
   [/^Đã chờ Chrome của người dùng kết nối lại (.+) rồi mới chạy\.$/, (m) => `Waited ${durEn(m[1])} for your Chrome to reconnect before running.`],
   [/^Chrome của người dùng không kết nối suốt (.+): làm bằng trình duyệt của Synchro, phần cần tài khoản của người dùng thì ghi rõ chưa làm được\.$/, (m) => `Your Chrome stayed disconnected for ${durEn(m[1])}, so Synchro's browser was used; anything that needs your accounts is marked as not done.`],
-  [/^Thử lại lần (\d+)\/(\d+) vì lần trước lỗi: ([\s\S]*)$/, (m) => `Retry ${m[1]}/${m[2]} because the previous run failed: ${m[3]}`],
+  [/^Thử lại lần (\d+)\/(\d+) vì lần trước lỗi: ([\s\S]*)$/,
+    (m) => `Retry ${m[1]}/${m[2]} because the previous run failed: ${enDeep(m[3])}`],
+  [/^Chưa học được một đoạn chat: ([\s\S]*)$/, (m) => `Couldn't learn from a chat: ${enDeep(m[1])}`],
   [/^Mỗi tài khoản có tối đa (\d+) việc tự động\.$/, (m) => `Each account can have up to ${m[1]} automations.`],
   [/^Mỗi lần chạy gửi tối đa (\d+) đề xuất\.$/, (m) => `Each run can send up to ${m[1]} proposals.`],
 );

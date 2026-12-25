@@ -1,5 +1,5 @@
 import { bodyOf, handle, requireUser, sameOrigin } from "../../../../server/authstore";
-import { deleteTask, TaskError, updateTask } from "../../../../server/tasks";
+import { checkModel, deleteTask, TaskError, updateTask } from "../../../../server/tasks";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,7 +9,11 @@ type Ctx = { params: Promise<{ id: string }> };
 export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   sameOrigin(req);
   const { user } = requireUser(req);
-  try { return Response.json({ task: updateTask(user.id, (await ctx.params).id, await bodyOf(req)) }); }
+  try {
+    const b = await bodyOf(req), { id } = await ctx.params;
+    await checkModel(user.id, b.model, id);
+    return Response.json({ task: updateTask(user.id, id, b) });
+  }
   catch (e) { if (e instanceof TaskError) return Response.json({ error: e.message }, { status: e.status }); throw e; }
 });
 export const DELETE = handle(async (req: Request, ctx: Ctx) => {

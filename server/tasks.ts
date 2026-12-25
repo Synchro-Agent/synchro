@@ -16,7 +16,10 @@ import { parseOrch, type OrchState } from "../shared/orchestra";
 import crypto from "node:crypto";
 import { can, db, deniedMsg, getSetting, getUser, setSetting } from "./authstore";
 import { cancelRun, getRun, runEffects, startRun, type PublicRun } from "./runs";
-import { movedModel } from "./ai/modelnow";
+import { knownModel, movedModel } from "./ai/modelnow";
+import { loginTime } from "./ai/cli_auth";
+import { CLIS, type Cli } from "./ai/cli_runtime";
+import { SUB } from "./ai/subs";
 import { extLive } from "./browserext";
 import { TOO_OLD } from "../shared/taskerr";
 import { gapText, parseGap } from "../shared/gap";
@@ -33,16 +36,22 @@ export type Engine = "chat" | "code";
 export type TaskRow = {
   id: string; owner: string; title: string; prompt: string; schedule: string; model: string | null; enabled: number;
   next_run_at: number | null; last_run_at: number | null; created_at: number; browser: BrowserPref; memory: number;
-  wait_since: number | null; retries: number; engine: Engine;
+  wait_since: number | null; retries: number; engine: Engine; hold: string | null;
 };
+/** Hãng từ chối phiên đăng nhập của gói mà việc ghim. login: lần đăng nhập lúc bị từ chối (khác đi là người dùng đã đăng
+ *  nhập lại); n: số lần liên tiếp; off: việc đã tự tạm dừng vì thế, đăng nhập lại là tự chạy tiếp. */
+type Hold = { cli: Cli; login: number; n: number; off?: boolean };
+const holdOf = (r: Pick<TaskRow, "hold">): Hold | null => (r.hold ? JSON.parse(r.hold) as Hold : null);
 const scheduleOf = (r: Pick<TaskRow, "schedule">): Schedule => {
   const { notify: _n, lang: _l, ...s } = storedOf(r);
   return s;
 };
 export type LastRun = { run: string; status: string; at: number; chat?: number } | null;
-export type PublicTask = Omit<TaskRow, "schedule" | "enabled" | "owner" | "memory"> & {
+export type PublicTask = Omit<TaskRow, "schedule" | "enabled" | "owner" | "memory" | "hold"> & {
   schedule: Schedule; enabled: boolean; memory: boolean; email: boolean; runs: number; last: LastRun; pending: number;
   sid: string | null;
+  /** Tên gói phải đăng nhập lại thì việc này mới chạy tiếp (nó đã tự tạm dừng). */
+  relogin: string | null;
 };
 export const TASK_LIMITS = { perUser: 30, prompt: 8000, title: 120, minHourlyGapMs: 55 * 60_000 };
 export const MAX_RETRY = 2;
@@ -100,11 +109,12 @@ function lastOf(d: ReturnType<typeof init>, taskId: string, uid: string): LastRu
   return { run: r.run_id, at: r.at, status, ...(k?.chat ? { chat: k.chat } : {}) };
 }
 const pub = (d: ReturnType<typeof init>, r: TaskRow, runs = 0, pending = 0): PublicTask => {
-  const { schedule: _s, enabled, owner, memory, ...rest } = r;
+  const { schedule: _s, enabled, owner, memory, hold: _h, ...rest } = r, hold = holdOf(r);
   return {
     ...rest, schedule: scheduleOf(r), enabled: !!enabled, memory: !!memory, email: storedOf(r).notify === "email", runs,
     pending,
     last: lastOf(d, r.id, owner), sid: r.engine === "code" ? taskSid(r.id) : null,
+    relogin: hold?.off ? SUB[hold.cli].name : null,
   };
 };
 const one = (d: ReturnType<typeof init>, id: string) => pub(d, d.prepare("SELECT * FROM tasks WHERE id = ?").get(id) as TaskRow);
@@ -129,10 +139,33 @@ const stored = (s: Schedule, email: boolean, lang?: "vi" | "en"): string =>
 function checkUser(s: Schedule) {
   try { checkSchedule(s); } catch (e) { if (e instanceof ScheduleError) fail(e.message); throw e; }
 }
-/** Lịch người dùng gửi lên, đã chuẩn hóa. Có gửi giờ hẹn mà giờ đó không đọc được (ô ngày bỏ trống) thì báo lỗi: "một
+/** Tên và yêu cầu người dùng gửi lên. */
+const sentTitle = (x: unknown): string => (typeof x === "string" && x.trim()
+  ? x.trim().slice(0, TASK_LIMITS.title) : fail("Việc tự động cần có tên."));
+const sentPrompt = (x: unknown): string => (typeof x === "string" && x.trim() && x.length <= TASK_LIMITS.prompt
+  ? x.trim() : fail("Yêu cầu của việc tự động trống hoặc quá dài (tối đa 8.000 ký tự)."));
+/** Model gửi lên có thật không (cần hỏi danh sách model nên các route gọi trước khi tạo / sửa việc). Lựa chọn đang lưu
+ *  được gửi lại thì không xét: hãng gỡ model đó rồi thì modelNow tìm bản thay, người dùng vẫn sửa được việc. */
+export async function checkModel(uid: string, model: unknown, id?: string) {
+  const user = getUser(uid), cur = id ? getTask(uid, id)?.model : undefined;
+  if (model === undefined || model === null || model === "" || model === AUTO_MODEL || model === cur || !user) return;
+  if (typeof model !== "string" || !await knownModel(user, model)) {
+    fail("Synchro không có model này. Hãy chọn lại model cho việc.");
+  }
+}
+/** Bật email mà tài khoản chưa xác minh email: thư sẽ không bao giờ được gửi, nên nói ngay lúc bật. */
+function checkEmail(uid: string, email: unknown, was = false) {
+  if (email === true && !was && !getUser(uid)?.email_verified) {
+    fail("Hãy xác minh email của tài khoản trước, rồi mới bật được gửi email khi xong.");
+  }
+}
+/** Lịch người dùng gửi lên, đã chuẩn hóa. Loại lịch hay múi giờ không có thật thì báo lỗi: cleanSchedule đổi chúng thành
+ *  "chạy ngay" và giờ Việt Nam, việc chạy lúc người dùng không hề đặt. Có gửi giờ hẹn mà giờ đó không đọc được (ô ngày bỏ trống) thì báo lỗi: "một
  *  lần" không có giờ hẹn nghĩa là chạy ngay, nên bỏ qua giờ hỏng là làm ngay một việc người dùng muốn làm sau. */
 function sentSchedule(x: unknown): Schedule {
-  const s = cleanSchedule(x);
+  const s = cleanSchedule(x), raw = (x ?? {}) as { kind?: unknown; tz?: unknown };
+  if (raw.kind !== s.kind) fail("Lịch chạy không hợp lệ. Hãy chọn lại lịch.");
+  if ((raw.tz ?? s.tz) !== s.tz) fail("Múi giờ không hợp lệ. Hãy chọn lại múi giờ.");
   if (s.kind === "once" && !s.at && typeof (x as Partial<Schedule> | null)?.at === "string") {
     fail("Hãy chọn ngày và giờ chạy.");
   }
@@ -148,13 +181,13 @@ function userSchedule(x: unknown): Schedule {
 const schedKey = (s: Schedule) => JSON.stringify(Object.entries(s).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 
 export function createTask(uid: string, x: TaskIn) {
-  const title = typeof x.title === "string" && x.title.trim() ? x.title.trim().slice(0, TASK_LIMITS.title) : fail("Việc tự động cần có tên.");
-  const prompt = typeof x.prompt === "string" && x.prompt.trim() && x.prompt.length <= TASK_LIMITS.prompt ? x.prompt.trim() : fail("Yêu cầu của việc tự động trống hoặc quá dài (tối đa 8.000 ký tự).");
+  const title = sentTitle(x.title), prompt = sentPrompt(x.prompt);
   const d = init();
   if ((d.prepare("SELECT COUNT(*) AS n FROM tasks WHERE owner = ?").get(uid) as { n: number }).n >= TASK_LIMITS.perUser) fail(`Mỗi tài khoản có tối đa ${TASK_LIMITS.perUser} việc tự động.`);
   const s = userSchedule(x.schedule);
   const engine = cleanEngine(x.engine);
   codeOk(uid, engine);
+  checkEmail(uid, x.email);
   const now = Date.now();
   const id = "task_" + crypto.randomBytes(8).toString("base64url");
   d.prepare("INSERT INTO tasks (id, owner, title, prompt, schedule, model, enabled, next_run_at, created_at, browser, memory, engine) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)")
@@ -167,9 +200,8 @@ export function updateTask(uid: string, id: string, x: TaskIn) {
   const d = init();
   const r = getTask(uid, id);
   if (!r) return fail("Không tìm thấy việc tự động.", 404);
-  const title = typeof x.title === "string" && x.title.trim() ? x.title.trim().slice(0, TASK_LIMITS.title) : r.title;
-  const prompt = typeof x.prompt === "string" && x.prompt.trim() && x.prompt.length <= TASK_LIMITS.prompt
-    ? x.prompt.trim() : r.prompt;
+  const title = x.title === undefined ? r.title : sentTitle(x.title);
+  const prompt = x.prompt === undefined ? r.prompt : sentPrompt(x.prompt);
   const cur = scheduleOf(r);
   const s = x.schedule !== undefined ? sentSchedule(x.schedule) : cur;
   // Form sửa việc luôn gửi lại lịch, kể cả khi người dùng chỉ đổi tên hay tắt email: chỉ kiểm tra lịch và tính lại lần
@@ -187,24 +219,29 @@ export function updateTask(uid: string, id: string, x: TaskIn) {
   // Việc một lần đã đến hạn và đang chờ Chrome thì không còn lần hẹn nào khác: bật lại (nút trên thẻ, chọn hàng loạt)
   // phải giữ lần chờ đó, nếu không việc mất mà không ai biết.
   const due = !!r.wait_since && !r.enabled && !moved && s.kind === "once";
-  const enabled = due && x.enabled === true ? false : typeof x.enabled === "boolean" ? x.enabled : rearm || !!r.enabled;
+  const was = storedOf(r), hold = holdOf(r);
+  const model = x.model !== undefined ? cleanModel(x.model) ?? r.model : r.model;
+  // Việc tự tạm dừng vì gói phải đăng nhập lại, người dùng chọn model khác: hết lý do dừng, chạy tiếp theo lịch.
+  const freed = !!hold && model !== r.model;
+  const enabled = due && x.enabled === true ? false : typeof x.enabled === "boolean" ? x.enabled
+    : rearm || !!r.enabled || (freed && !!hold.off);
   // Tạm dừng, bật lại hay hẹn lại thì thôi chờ Chrome (không thì chạy hai lần); sửa gì khác thì lần đó vẫn chờ tiếp.
   const wait = (x.enabled === false || rearm || (enabled && !r.enabled)) ? null : r.wait_since;
   // Bật lại việc một lần đã hẹn giờ mà chưa chạy, giờ hẹn đã qua trong lúc tạm dừng: báo giờ đã qua để người dùng chọn
   // lại, không chạy ngay một việc có thể có tác dụng phụ mà người dùng tưởng đã hết hạn.
   if (enabled && !r.enabled && !moved && !ran && !resumes && s.kind === "once" && s.at) checkUser(s);
-  const was = storedOf(r);
-  const model = x.model !== undefined ? cleanModel(x.model) ?? r.model : r.model;
   // Đổi lịch hoặc bật lại thì tính lại lần chạy kế tiếp từ bây giờ.
   const next = !enabled ? r.next_run_at
     : moved || !r.enabled ? nextRun(s, Date.now(), s.kind === "once" && ran && !moved) : r.next_run_at;
   const engine = cleanEngine(x.engine, r.engine);
   if (engine !== r.engine) codeOk(uid, engine);
+  checkEmail(uid, x.email, was.notify === "email");
   const plan = stored(s, typeof x.email === "boolean" ? x.email : was.notify === "email", cleanLang(x.lang, was.lang));
   d.prepare("UPDATE tasks SET title = ?, prompt = ?, schedule = ?, enabled = ?, model = ?, next_run_at = ?,"
-    + " browser = ?, memory = ?, wait_since = ?, engine = ? WHERE id = ?")
+    + " browser = ?, memory = ?, wait_since = ?, engine = ?, hold = ? WHERE id = ?")
     .run(title, prompt, plan, enabled ? 1 : 0, model, next, cleanBrowser(x.browser, r.browser),
-      typeof x.memory === "boolean" ? (x.memory ? 1 : 0) : r.memory, wait, engine, id);
+      typeof x.memory === "boolean" ? (x.memory ? 1 : 0) : r.memory, wait, engine,
+      freed || typeof x.enabled === "boolean" ? null : r.hold, id);
   return one(d, id);
 }
 
@@ -318,10 +355,28 @@ async function modelNow(r: TaskRow): Promise<{ r: TaskRow; note?: string }> {
 /** go: bộ hẹn giờ hỏi lại việc còn được chạy không sau bước chờ modelNow (đọc sổ model, hỏi CLI có khi mất vài giây):
  *  người dùng xóa hay tạm dừng việc trong lúc đó thì deleteTask chưa thấy lượt nào để dừng, lượt vẫn gửi thư. */
 async function launch(r0: TaskRow, o0: LaunchOpts, go?: () => boolean) {
-  const { r, note } = await modelNow(r0);
-  if (go && !go()) return null;
-  return launchWith(r, { ...o0, note: [note, o0.note].filter(Boolean).join("\n") || undefined });
+  const begin = async () => {
+    const { r, note } = await modelNow(r0);
+    if (go && !go()) return null;
+    return launchWith(r, { ...o0, note: [note, o0.note].filter(Boolean).join("\n") || undefined });
+  };
+  if (o0.action) return begin();
+  // Hai lần bấm Chạy ngay, hay bấm đúng lúc lịch tới giờ: lần sau nhận chính lượt đang bắt đầu, không mở lượt thứ hai.
+  const had = starting.get(r0.id);
+  if (had) return had;
+  const p = begin().finally(() => { starting.delete(r0.id); });
+  starting.set(r0.id, p);
+  return p;
 }
+// Lượt đang được chuẩn bị của mỗi việc. Toàn cục vì route Chạy ngay và bộ hẹn giờ được đóng gói riêng.
+const starting: Map<string, Promise<string | null>> =
+  ((globalThis as { __synchroStarting?: Map<string, Promise<string | null>> }).__synchroStarting ??= new Map());
+/** Lượt đang chạy của việc (không tính hành động người dùng đã duyệt). */
+const runningNow = (id: string) => (init().prepare(`SELECT t.run_id FROM task_runs t JOIN runs r ON r.id = t.run_id
+  WHERE t.task_id = ? AND t.kind = 'run' AND r.status = 'running' ORDER BY t.at DESC LIMIT 1`).get(id) as
+  { run_id: string } | undefined)?.run_id;
+/** Lượt đang chuẩn bị hay đang chạy của việc. Không có thì trả lời ngay, không nhường nhịp cho lời gọi khác chen vào. */
+const current = (id: string) => starting.get(id) ?? runningNow(id);
 function launchWith(r: TaskRow, o: LaunchOpts): string | null {
   const user = getUser(r.owner);
   if (!user || user.status !== "active") return null;
@@ -346,23 +401,41 @@ const chromeOn = async (uid: string) => !chromeLocked(uid) && (await extLive(uid
 export function supersede(taskId: string, newRun: string) {
   return init().prepare("UPDATE task_runs SET retried = 2 WHERE task_id = ? AND kind = 'run' AND retried = 0 AND run_id != ?").run(taskId, newRun).changes;
 }
-/** Chạy ngay (nút "Chạy ngay"), không đổi lịch. Việc đặt dùng Chrome của người dùng thì Chrome phải đang kết nối. */
-export async function runNow(uid: string, id: string) {
+/** Chạy ngay (nút "Chạy ngay"), không đổi lịch. Việc đặt dùng Chrome của người dùng thì Chrome phải đang kết nối. Đang
+ *  có lượt chạy (bấm đúp, bấm ở hai thiết bị) thì trả về chính lượt đó (already): chạy lần hai là gửi thư, đăng bài hai
+ *  lần. */
+export async function runNow(uid: string, id: string): Promise<{ run: string; already?: true }> {
   const r = getTask(uid, id);
   if (!r) return fail("Không tìm thấy việc tự động.", 404);
+  getRun("", uid); // tạo bảng runs nếu máy chủ vừa khởi động
+  const same = async () => { const run = await current(id); return run ? { run, already: true as const } : null; };
+  const going = current(id) && await same();
+  if (going) return going;
   const chrome = await chromeOn(uid);
   if (r.browser === "user" && !chrome && chromeLocked(uid)) fail(deniedMsg(getUser(uid)!, ["chrome"], NO_CHROME), 403);
   if (r.browser === "user" && !chrome) fail("Việc này đặt chạy bằng Chrome của bạn nhưng Chrome chưa kết nối với Synchro. Mở Chrome có cài tiện ích Synchro rồi thử lại, hoặc đổi trình duyệt của việc thành Tự chọn.", 409);
-  const run = await launch(r, { chrome });
+  // Hỏi lại sau bước chờ hỏi Chrome: lần bấm kia có thể đã bắt đầu lượt trong lúc đó.
+  const late = current(id) && await same();
+  if (late) return late;
+  // Việc "một lần, chạy ngay" vừa tạo mà nhịp hẹn giờ chưa kịp chạy: lần này chính là lần đó, không để nó chạy thêm.
+  const s = scheduleOf(r), first = r.enabled && s.kind === "once" && !s.at && r.next_run_at !== null;
+  const took = first && init().prepare(`UPDATE tasks SET enabled = 0, next_run_at = NULL WHERE id = ?
+    AND next_run_at = ?`).run(id, r.next_run_at).changes === 1;
+  const run = await launch(r, { chrome }).catch((e) => {
+    if (took) {
+      init().prepare("UPDATE tasks SET enabled = 1, next_run_at = ? WHERE id = ?").run(r.next_run_at, id);
+    }
+    throw e;
+  });
   if (!run) return fail("Tài khoản không còn hoạt động.", 403);
   init().prepare("UPDATE tasks SET last_run_at = ?, wait_since = NULL WHERE id = ?").run(Date.now(), id);
   supersede(r.id, run);
-  return run;
+  return { run };
 }
 /** Chạy việc người dùng vừa duyệt (đề xuất kind "action"): một lượt riêng của việc, kết quả vào Autopilot. */
 export async function runApproved(uid: string, taskId: string | null, title: string, instructions: string, allow: string[] = []) {
   const r = taskId ? getTask(uid, taskId) : null;
-  const base: TaskRow = r ?? { id: taskId ?? "manual", owner: uid, title, prompt: instructions, schedule: JSON.stringify(cleanSchedule({})), model: null, enabled: 0, next_run_at: null, last_run_at: null, created_at: Date.now(), browser: "auto", memory: 0, wait_since: null, retries: 0, engine: "chat" };
+  const base: TaskRow = r ?? { id: taskId ?? "manual", owner: uid, title, prompt: instructions, schedule: JSON.stringify(cleanSchedule({})), model: null, enabled: 0, next_run_at: null, last_run_at: null, created_at: Date.now(), browser: "auto", memory: 0, wait_since: null, retries: 0, engine: "chat", hold: null };
   const run = await launch(base, { chrome: await chromeOn(uid), action: { title, instructions }, allow });
   if (!run) return fail("Tài khoản không còn hoạt động.", 403);
   return run;
@@ -411,18 +484,59 @@ async function runWaiting(d: ReturnType<typeof init>, r: TaskRow, now: number) {
 }
 /**
  * Lần lỗi được tự chạy lại (tick và retryAhead cùng dùng, để Autopilot không báo "sẽ thử lại" cho lần sẽ không thử):
- * không phải hết hạn mức, còn lượt thử, người dùng chưa tạm dừng việc (việc một lần thì bộ hẹn giờ tự tắt sau khi chạy,
+ * không phải hết hạn mức hay hãng từ chối đăng nhập (gọi lại bao nhiêu lần cũng hỏng), còn lượt thử, người dùng chưa tạm dừng việc (việc một lần thì bộ hẹn giờ tự tắt sau khi chạy,
  * không tính), và chưa làm gì có tác động ra ngoài.
  */
-const canRetry = (r: TaskRow, runId: string, err: { usageLimit?: boolean } | null) => {
+type RunErr = { error?: string; usageLimit?: boolean; relogin?: unknown };
+const canRetry = (r: TaskRow, runId: string, err: RunErr | null) => {
   const paused = !r.enabled && scheduleOf(r).kind !== "once";
-  return !!err && !err.usageLimit && r.retries < MAX_RETRY && !paused && !runEffects(runId).length;
+  return !!err && !err.usageLimit && !err.relogin && r.retries < MAX_RETRY && !paused && !runEffects(runId).length;
 };
+// Cả câu cho từng gói: thông báo lưu sẵn chỉ dịch được khi đúng là một khóa từ điển.
+const RELOGIN_TITLE: Record<Cli, string> = {
+  claude: "Autopilot cần bạn đăng nhập lại gói Claude", codex: "Autopilot cần bạn đăng nhập lại gói ChatGPT",
+  agy: "Autopilot cần bạn đăng nhập lại gói Gemini", grok: "Autopilot cần bạn đăng nhập lại gói Grok",
+};
+const RELOGIN_TEXT = "Hãng đã từ chối phiên đăng nhập của gói này hai lần liền, nên các việc tự động dùng gói tạm dừng. "
+  + "Đăng nhập lại là chúng tự chạy tiếp theo lịch. Hoặc sửa việc và chọn model Tự động để Synchro dùng gói khác.";
+/**
+ * Lượt của việc vừa xong: hãng từ chối đăng nhập gói thì đếm, hai lần liền thì tạm dừng việc và báo một lần cho cả gói
+ * (việc khác dùng chung gói cũng dừng nhưng không báo thêm). Chạy được một lượt thì hết đếm.
+ */
+function noteLogin(d: ReturnType<typeof init>, t: TaskRow, at: number, ok: boolean, cli: unknown) {
+  if (ok) {
+    if (t.hold) d.prepare("UPDATE tasks SET hold = NULL WHERE id = ?").run(t.id);
+    return;
+  }
+  const c = CLIS.find((x) => x === cli), old = holdOf(t);
+  if (!c || old?.off) return;
+  const login = loginTime(c, t.owner);
+  // Đăng nhập lại trong lúc lượt đang chạy: lần từ chối là của phiên cũ.
+  if (login > at) return;
+  const n = old?.cli === c && old.login === login ? old.n + 1 : 1;
+  const off = n > 1 && !!t.enabled && scheduleOf(t).kind !== "once";
+  const others = off ? d.prepare("SELECT hold FROM tasks WHERE owner = ? AND id != ? AND hold IS NOT NULL")
+    .all(t.owner, t.id) as { hold: string }[] : [];
+  const told = others.map(holdOf).some((h) => h?.off && h.cli === c && h.login === login);
+  d.prepare("UPDATE tasks SET hold = ?, enabled = ? WHERE id = ?")
+    .run(JSON.stringify({ cli: c, login, n, ...(off ? { off } : {}) } satisfies Hold), off ? 0 : t.enabled, t.id);
+  if (off && !told) addNotice(t.owner, RELOGIN_TITLE[c], RELOGIN_TEXT, "settings:Providers");
+}
+/** Việc đã tạm dừng vì gói phải đăng nhập lại: người dùng đăng nhập xong thì bật lại, hẹn lần kế tiếp theo lịch. */
+function resumeSignedIn(d: ReturnType<typeof init>, now: number) {
+  for (const r of d.prepare("SELECT * FROM tasks WHERE hold IS NOT NULL").all() as TaskRow[]) {
+    const h = holdOf(r);
+    if (!h?.off || loginTime(h.cli, r.owner) <= h.login) continue;
+    d.prepare("UPDATE tasks SET enabled = 1, next_run_at = ?, hold = NULL WHERE id = ? AND hold = ?")
+      .run(nextRun(scheduleOf(r), now), r.id, r.hold);
+  }
+}
 /** Một nhịp của bộ hẹn giờ: chạy các việc đến hạn, việc đang chờ Chrome, và chạy lại lần lỗi. Mỗi việc được "giành" trước khi chạy để không bao giờ chạy hai lần. */
 export async function tick(now = Date.now()) {
   const d = init();
   let n = 0;
   recoverProposals(now);
+  resumeSignedIn(d, now);
   // Một việc hỏng không được chặn các việc sau nó. Việc đã giành mà lượt chưa bắt đầu được thì hẹn lại sau RETRY_MS:
   // việc chạy một lần đã bị tắt lúc giành, không hẹn lại là mất hẳn.
   const failed = (r: TaskRow, e: unknown) => {
@@ -449,7 +563,7 @@ export async function tick(now = Date.now()) {
     const run = getRun(x.run_id, x.owner);
     if (run?.status === "running") continue;
     const r = getTask(x.owner, x.task_id);
-    const err = run?.status === "error" ? (run.result as { error?: string; usageLimit?: boolean } | null) : null;
+    const err = run?.status === "error" ? (run.result as RunErr | null) : null;
     if (!run || !r || run.status === "done" || !canRetry(r, x.run_id, err)) {
       d.prepare("UPDATE task_runs SET retried = 2 WHERE run_id = ?").run(x.run_id);
       continue;
@@ -575,8 +689,11 @@ export function settleProposal(uid: string, id: string, status: ProposalStatus, 
 /** chat: mã đoạn chat chứa kết quả (đã tạo ở máy chủ, đồng bộ về mọi thiết bị) để mở và hỏi tiếp. */
 export type InboxItem = {
   run: string; task: string; title: string; at: number; read: boolean; status: string; text: string; error?: string;
-  kind?: "task" | "notice" | "action"; link?: string; note?: string; model?: string; proposals?: number; chat?: number;
-  orch?: OrchState;
+  kind?: "task" | "notice" | "action"; link?: string; note?: string; model?: string; proposals?: number;
+  /** Trong số đó còn chừng này đề xuất chờ người dùng duyệt. */
+  waiting?: number; chat?: number; orch?: OrchState;
+  /** Lỗi vì hãng từ chối đăng nhập gói: cần đăng nhập lại, chạy lại không giúp gì. */
+  relogin?: boolean;
 };
 type RunRow = {
   run_id: string; task_id: string; title: string; at: number; read: number; kind: string; note: string | null;
@@ -586,6 +703,7 @@ type RunRow = {
 // làm việc của nhóm.
 type Kept = {
   status: string; text?: string; error?: string; note?: string; model?: string; chat?: number; orch?: OrchState;
+  relogin?: boolean;
 };
 const parseKept = (s: string): Kept | null => {
   try { return JSON.parse(s) as Kept; } catch (e) { console.error("[autopilot] dòng kết quả hỏng", e); return null; }
@@ -598,7 +716,7 @@ const EXPIRED = JSON.stringify({ status: "expired", error: TOO_OLD });
 function retryAhead(d: ReturnType<typeof init>, uid: string, row: RunRow, run: { status: string; result: unknown }) {
   if (row.kind !== "run" || run.status !== "error" || row.retried !== 0) return false;
   const t = getTask(uid, row.task_id);
-  if (!t || !canRetry(t, row.run_id, run.result as { usageLimit?: boolean } | null)) return false;
+  if (!t || !canRetry(t, row.run_id, run.result as RunErr | null)) return false;
   const newer = "SELECT 1 FROM task_runs WHERE task_id = ? AND kind = 'run' AND at > ? AND run_id != ? LIMIT 1";
   return !d.prepare(newer).get(row.task_id, row.at, row.run_id);
 }
@@ -612,7 +730,7 @@ function retryAhead(d: ReturnType<typeof init>, uid: string, row: RunRow, run: {
 function keepResult(uid: string, r: Pick<RunRow, "run_id">): Kept | null {
   const run = getRun(r.run_id, uid);
   if (run?.status === "running") return null;
-  const res = (run?.result ?? {}) as { text?: string; error?: string; model?: string; orchestra?: unknown };
+  const res = (run?.result ?? {}) as RunErr & { text?: string; model?: string; orchestra?: unknown };
   const orch = res.orchestra ? parseOrch(JSON.stringify(res.orchestra)) : null;
   const d = init();
   const row = d.prepare("SELECT * FROM task_runs WHERE run_id = ?").get(r.run_id) as RunRow | undefined;
@@ -629,7 +747,7 @@ function keepResult(uid: string, r: Pick<RunRow, "run_id">): Kept | null {
     ? {
       ...(gap ? { note: gapText(gap) } : {}),
       status: runStatus(run)!, text: String(res.text ?? "").slice(0, 60_000),
-      ...(res.error ? { error: String(res.error) } : {}),
+      ...(res.error ? { error: String(res.error) } : {}), ...(res.relogin ? { relogin: true } : {}),
       ...(did ? { note: `Lần này đã bắt đầu: ${did}. Synchro không tự chạy lại để tránh làm hai lần.` } : {}),
       ...(typeof res.model === "string" ? { model: res.model } : {}), ...(orch ? { orch } : {}),
     }
@@ -641,6 +759,8 @@ function keepResult(uid: string, r: Pick<RunRow, "run_id">): Kept | null {
       .get(r.run_id, uid) as { result: string | null } | undefined;
     return cur?.result ? parseKept(cur.result) : k;
   }
+  const task = row?.kind === "run" ? getTask(uid, row.task_id) : null;
+  if (task && run) noteLogin(d, task, row!.at, k.status === "done", res.relogin);
   const held = !!run && !!row && retryAhead(d, uid, row, run);
   // Lượt người dùng vừa tự dừng cũng không báo gì: họ đã biết.
   if (held || k.status === "stopped") d.prepare("UPDATE task_runs SET read = 1 WHERE run_id = ?").run(r.run_id);
@@ -720,7 +840,9 @@ export function inbox(uid: string, o: { limit?: number; before?: number } = {}):
   const d = init(), limit = Math.min(Math.max(o.limit ?? 50, 1), 100), before = o.before && o.before > 0 ? o.before : Number.MAX_SAFE_INTEGER;
   keepFinished(uid);
   const rows = d.prepare("SELECT * FROM task_runs WHERE owner = ? AND at < ? ORDER BY at DESC LIMIT ?").all(uid, before, limit + 1) as RunRow[];
-  const props = new Map((d.prepare("SELECT run_id, COUNT(*) AS n FROM proposals WHERE owner = ? AND run_id IS NOT NULL GROUP BY run_id").all(uid) as { run_id: string; n: number }[]).map((x) => [x.run_id, x.n]));
+  const sums = d.prepare(`SELECT run_id, COUNT(*) AS n, SUM(status = 'pending') AS waiting FROM proposals
+    WHERE owner = ? AND run_id IS NOT NULL GROUP BY run_id`).all(uid);
+  const props = new Map((sums as { run_id: string; n: number; waiting: number }[]).map((x) => [x.run_id, x]));
   const items = rows.map((r): InboxItem => {
     const k = (r.result ? parseKept(r.result) : null) ?? keepResult(uid, r);
     return {
@@ -729,7 +851,8 @@ export function inbox(uid: string, o: { limit?: number; before?: number } = {}):
       // dòng): ghi chú kết quả không được che mất lý do của lần chạy.
       ...(k?.note || r.note ? { note: [r.note, k?.note].filter(Boolean).join("\n") } : {}),
       ...(k?.model ? { model: k.model } : {}),
-      ...(props.get(r.run_id) ? { proposals: props.get(r.run_id) } : {}), ...(k?.error ? { error: k.error } : {}),
+      ...(props.get(r.run_id) ? { proposals: props.get(r.run_id)!.n, waiting: props.get(r.run_id)!.waiting } : {}),
+      ...(k?.relogin ? { relogin: true } : {}), ...(k?.error ? { error: k.error } : {}),
       ...(k?.chat ? { chat: k.chat } : {}), ...(k?.orch ? { orch: k.orch } : {}),
     };
   });
