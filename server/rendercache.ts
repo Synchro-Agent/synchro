@@ -75,7 +75,13 @@ export async function renderOf(uid: string, a: Doc, o: RenderOpts): Promise<Rend
   if (!j) {
     const ctl = new AbortController();
     const job: Job = { ctl, waiting: 0, quiet: !!o.quiet, p: Promise.resolve(null as never) };
-    job.p = build(uid, a, o.origin, ctl.signal, () => { if (job.quiet) ctl.abort(); }).then((r) => {
+    const busy = () => {
+      if (!job.quiet) return;
+      // Gỡ khỏi sổ ngay: người thật sự cần đến đúng lúc này phải mở lần dựng mới, không nhận lần vừa bị hủy.
+      if (jobs.get(k) === job) jobs.delete(k);
+      ctl.abort();
+    };
+    job.p = build(uid, a, o.origin, ctl.signal, busy).then((r) => {
       kept.set(k, { r, uid, at: Date.now() });
       trim();
       return r;

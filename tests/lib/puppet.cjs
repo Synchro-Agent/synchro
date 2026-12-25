@@ -109,6 +109,11 @@ async function newPage(send, hooks) {
       const { width, height, deviceScaleFactor = 1, isMobile: mobile = false } = v;
       await S("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor, mobile });
     },
+    goto: async (url) => {
+      const n = loads, end = Date.now() + 30_000;
+      await S("Page.navigate", { url });
+      while (loads === n && Date.now() < end) await wait(20);
+    },
     setContent: async (html, { waitUntil = "load", timeout = 30_000 } = {}) => {
       const n = loads, end = Date.now() + timeout;
       quietAt = Date.now();

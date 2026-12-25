@@ -2236,3 +2236,4 @@ RULES_EN.push(
 );
 // Câu trả lời có artifact đã xong, Synchro còn soát hiển thị (worklog.tsx, sự kiện ready).
 Object.assign(VI2EN, { "Đã xong · đang soát thêm": "Done · still checking" });
+RULES_EN.push([/^trình kiểm tra lỗi: ([\s\S]*)$/, (m) => `the checker failed: ${m[1]}`]);
