@@ -1,6 +1,7 @@
 // Ported by Synchro on 2026-12-12 from upstream test/i18n-9locale-completeness.test.mjs (Obsidian Prism, GPL-3.0-only): Vietnamese (vi)
 // added as the tenth language, the same way the Turkish checks are written; the Ch12 budget raised by the 1,324 B the
-// vi strings add to the homeStudio payload (74,167 B here vs 72,843 B on upstream f7568ce, language auto; 2026-12-20)
+// vi strings add to the homeStudio payload (74,167 B here vs 72,843 B on upstream f7568ce, language auto; 2026-12-20),
+// the Ch8 3D budget by the 3,040 B they add to the 3D picker payload (838,945 B vs 835,905 B, en; 2026-12-25)
 // (GPL-3.0 section 5a).
 // 前端 UI 9 语种全量完备性与非 CJK 零汉字泄漏回归测试
 import test from 'node:test';
@@ -647,7 +648,7 @@ test('P1-5: periodic-2d-view & 3D periodic-picker support all 9 locales, accents
       }
       const ch8 = cdp.buildPeriodicPickerExpression({ language: lang, periodicModelPicker: 'keyboard3d' }, { noDiskCache: true, dlcDir });
       assert.ok(ch8.includes('createKeyboard3DRenderer'), `Ch8 3D (${lang}) must compile full 3D when DLC is installed`);
-      assert.ok(Buffer.byteLength(ch8, 'utf8') <= 839680, `Ch8 3D (${lang}) exceeded 839,680 B: ${Buffer.byteLength(ch8, 'utf8')}`);
+      assert.ok(Buffer.byteLength(ch8, 'utf8') <= 842720, `Ch8 3D (${lang}) exceeded 842,720 B: ${Buffer.byteLength(ch8, 'utf8')}`);
     }
   } finally {
     fs.rmSync(dlcTmp, { recursive: true, force: true });

@@ -73,8 +73,8 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "↵ ghép vào việc đang làm · ⌘↵ gửi sau khi xong": "↵ add to the running task · ⌘↵ send after it finishes",
   "Gửi · ⌘↵ chỉ trả về code": "Send · ⌘↵ code only",
   "Thêm tệp và ngữ cảnh": "Add files and context",
-  "Gõ lệnh: đổi chế độ, đổi luật, tìm lịch sử, xuất .md…":
-    "Type a command: switch mode, change rules, search history, export .md…",
+  "Gõ lệnh: đổi chế độ, đổi luật, tìm lịch sử…": "Type a command: mode, rules, search history…",
+  "Nên làm thế nào?": "What should it do instead?",
   "Không có lệnh nào khớp": "No matching commands",
   "Ngữ cảnh: {pct}% đã dùng": "Context: {pct}% used",
   "{pct}% đã dùng": "{pct}% used",
@@ -415,8 +415,9 @@ export const CODESPACE_VI2EN: Record<string, string> = {
   "Xem chi tiết mức dùng": "See usage details",
   "Gói hay khóa API của từng hãng": "Each provider's plan or API key",
   "{name} · khóa API": "{name} · API key",
-  "Dùng gói đã đăng nhập của từng hãng, hãng chưa có gói thì dùng khóa API":
-    "Uses each provider's signed-in plan, or an API key where there is no plan",
+  "Có gói thì dùng gói, không thì khóa API": "Your plan first, otherwise an API key",
+  "Gói này chưa có {agent}": "This plan has no {agent}",
+  "Chưa đăng nhập gói có {agent}": "No plan with {agent} signed in",
   "Khóa API của bạn": "Your API key",
   "Ghi chú ‹mdAlert›": "Note", "Mẹo ‹mdAlert›": "Tip", "Quan trọng ‹mdAlert›": "Important",
   "Cảnh báo ‹mdAlert›": "Warning", "Thận trọng ‹mdAlert›": "Caution",

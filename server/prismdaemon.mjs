@@ -174,10 +174,15 @@ const HELD_WHEN = new Map([
 
 // Việc của ảnh nền không bị giữ nhưng chỉ chạy được trên máy của chính người dùng: hộp chọn tệp, tìm thư viện Steam.
 const LOCAL_ONLY = new Set(["pick-media", "detect-steam"]);
+// Nhập gói từ đường dẫn .zip gõ tay trong Dock: tệp đó cũng nằm trên máy của người dùng, không phải máy của daemon.
+const ZIP_IMPORT = "dlc-import-zip";
 /** Lần gọi này là một việc không áp dụng trên web: tên việc để chủ nhà nói lý do, hay "". */
-const notHere = (route, payload, held) => (route?.key === "SIDEBAR_BINDING" ? "chat"
-  : route?.key === "WALLPAPER_BINDING" && (held || LOCAL_ONLY.has(bindingAction(bindingRequest(payload)))) ? "wallpaper"
-    : "");
+const notHere = (route, payload, held) => {
+  if (route?.key === "SIDEBAR_BINDING") return "chat";
+  const action = bindingAction(bindingRequest(payload));
+  if (route?.key === "PRISM_DOCK_BINDING" && action === ZIP_IMPORT) return "wallpaper";
+  return route?.key === "WALLPAPER_BINDING" && (held || LOCAL_ONLY.has(action)) ? "wallpaper" : "";
+};
 
 let daemon = null;
 let routes = new Map();
@@ -237,17 +242,21 @@ function isHeld(route, payload) {
   return !req || route.when.test(req);
 }
 
-/** Nút Xuất cấu hình của Dock: trên PC daemon ghi tệp vào thư mục Tải xuống của người dùng. Thư mục nhà ở đây nằm trên
- *  máy chủ, người dùng không mở được, nên xin upstream trả nội dung thay vì ghi tệp (writeFile: false của chính
- *  config-export); Dock nhận câu trả lời đó thì tự tải tệp xuống trong trình duyệt. */
-function exportToPage(routeKey, m) {
+/** Hai hành động của Dock dùng đĩa của máy chạy daemon; ở đây đó là máy chủ, nên đổi tham số trước khi giao upstream:
+ *  - Xuất cấu hình: trên PC ghi tệp vào thư mục Tải xuống. Xin upstream trả nội dung thay vì ghi tệp (writeFile: false
+ *    của chính config-export); Dock nhận câu trả lời đó thì tự tải tệp xuống trong trình duyệt.
+ *  - Nhập gói .zip theo đường dẫn: bỏ trống đường dẫn, upstream trả lỗi invalid_zip_path của chính nó. Để nguyên thì
+ *    câu lỗi cho biết một tệp trên máy chủ có hay không. */
+const DOCK_ARGS = { "config-export": { writeFile: false }, [ZIP_IMPORT]: { zipPath: "", path: "" } };
+function dockOnServer(routeKey, m) {
   if (routeKey !== "PRISM_DOCK_BINDING") return null;
   const req = bindingRequest(m?.params?.payload);
-  if (bindingAction(req) !== "config-export") return null;
+  const args = Object.hasOwn(DOCK_ARGS, bindingAction(req)) ? DOCK_ARGS[bindingAction(req)] : null;
+  if (!args) return null;
   // Tham số của hành động nằm trong payload, input hay ngay mức ngoài (handlePrismDockBinding đọc theo thứ tự đó).
   const inner = Object.fromEntries(["payload", "input"].filter((k) => req[k] && typeof req[k] === "object")
-    .map((k) => [k, { ...req[k], writeFile: false }]));
-  const payload = JSON.stringify({ ...req, writeFile: false, ...inner });
+    .map((k) => [k, { ...req[k], ...args }]));
+  const payload = JSON.stringify({ ...req, ...args, ...inner });
   return JSON.stringify({ ...m, params: { ...m.params, payload } });
 }
 
@@ -268,7 +277,7 @@ function deliver(sid, data) {
     if (!route || held) return;
     // Bộ xử lý của upstream chạy trong ngữ cảnh này (cả phần bất đồng bộ), nên mô-đun cầu biết tab nào gọi.
     callerOf.run({ wsUrl: s.wsUrl, net: mayUseNet(route, m?.params?.payload) },
-      () => s.fire("message", { data: exportToPage(route.key, m) ?? data }));
+      () => s.fire("message", { data: dockOnServer(route.key, m) ?? data }));
     return;
   }
   s.fire("message", { data });

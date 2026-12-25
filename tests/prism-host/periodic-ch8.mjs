@@ -6,9 +6,7 @@
 // Phần `same` chỉ chứa cấu trúc và kết quả đúng / sai (replica chạy tiếng Anh với danh mục model riêng, /code tiếng
 // Việt).
 //
-// Không chuyển được trên web (ghi trong kết quả, không giả lập): w5-periodic-picker-perf và phần 3D của periodic-picker
-// cần gói DLC bàn phím 3D đã ký trên máy (builders-studio.cjs readVerifiedPeriodic3d); không có gói thì Prism tự chạy
-// bản 2D. Phím F (bật / tắt sân khấu) và R (đặt lại góc nhìn) chỉ có trong bản 3D (periodic-picker.js), không có Ctrl.
+// Bàn phím 3D (gói DLC, gồm phím F và R) ở periodic-3d.mjs.
 import { sleep } from "../prism-ref/lib.mjs";
 import { HOST, J, OPEN, NATIVE_OPEN, PANEL, PICKER, ROOT, TRIG, centerOf, clickOn, closeAll, hostMark, hostSince,
   longPress, openNative, pressTrigger, ringDuringHold } from "./periodic-lib.mjs";
@@ -30,13 +28,13 @@ async function shot(tab, name) {
   await sleep(1200);
 }
 const inRoot = (sel) => `${ROOT}?.querySelector(${J(sel)})`;
-const COMPOSER = `document.querySelector('[data-testid="agent-input-box"]')`;
+export const COMPOSER = `document.querySelector('[data-testid="agent-input-box"]')`;
 const RUNNING = `!!document.querySelector('[data-testid="input-cancel-button"]')`;
 const MEM = `(() => { try { return JSON.parse(localStorage.getItem('ag.prism.effortMemory.v1')); }
   catch (e) { return { error: String(e) }; } })()`;
 /** Model thử ở mỗi bên, có thanh mức (replica: danh mục của replica.js, /code: danh mục giả lập). */
 const OPUS = { replica: "Claude Opus 4.6 (High)", code: "anthropic/claude-opus-5-5" };
-const TUNABLE = { replica: "Gemini 4 Carbon (High)", code: "anthropic/claude-sonnet-5-5" };
+export const TUNABLE = { replica: "Gemini 4 Carbon (High)", code: "anthropic/claude-sonnet-5-5" };
 
 /** Chủ nhà có nhận lựa chọn khớp điều kiện không (replica: lần gọi ghi lại; /code: khóa lưu của bảng chọn Levitate). */
 function hostGot(side, since, want) {
@@ -54,7 +52,7 @@ async function sim(tab, action) {
 }
 
 /** Đưa mỗi bên vào khung hội thoại đang chạy một lượt (replica: mô phỏng phát chữ; /code: một lượt thật chảy chậm). */
-async function startRun(tab) {
+export async function startRun(tab) {
   if (tab.side === "replica") {
     await sim(tab, "go-conv");
     if (!(await tab.ev(RUNNING))) await sim(tab, "toggle-streaming");
@@ -66,7 +64,7 @@ async function startRun(tab) {
   await tab.key("Enter", "Enter", 13);
   return Boolean(await tab.until(RUNNING, 30000));
 }
-async function stopRun(tab) {
+export async function stopRun(tab) {
   if (!(await tab.ev(RUNNING))) return true;
   await clickOn(tab, `document.querySelector('[data-testid="input-cancel-button"]')`, "nút dừng");
   return Boolean(await tab.until(`!${RUNNING}`, 20000));
@@ -334,10 +332,6 @@ export const PERIODIC_CHECKS = [
 
 /** Không chuyển được trên web, kèm lý do (run.mjs in ra như mục bỏ qua). */
 export const PERIODIC_NA = [
-  { upstream: "w5-periodic-picker-perf",
-    why: "đo bản bàn phím 3D (WebGL) cần gói DLC đã ký trên máy; web không tải" },
   { upstream: "v107-beta3-slider-slash (3, 4)",
     why: "đếm lần đọc khung / đi fiber bên trong mã Prism khi kéo; trang thật chỉ thấy được một lần ghi khi nhả" },
-  { upstream: "periodic-picker (3D, phím F / R)",
-    why: "phím F và R chỉ có trong bản 3D, không có Ctrl; bản 2D chỉ có Esc" },
 ];

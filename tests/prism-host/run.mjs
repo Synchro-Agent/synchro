@@ -22,6 +22,7 @@ import { SETTINGS_CHECKS } from "./settings-ch9.mjs";
 import { DOCK_CHECKS } from "./dock-ch20.mjs";
 import { DIFF_CHECKS } from "./inline-diff-ch6.mjs";
 import { PERIODIC_CHECKS, PERIODIC_NA } from "./periodic-ch8.mjs";
+import { PERIODIC_3D_CHECKS } from "./periodic-3d.mjs";
 import { ENHANCER_CH15_CHECKS } from "./enhancer-ch15.mjs";
 import { ENHANCER_REST_CHECKS } from "./enhancer-ch16-26.mjs";
 import { MASCOT_CHECKS } from "./mascot-ch10.mjs";
@@ -43,7 +44,7 @@ const VI = process.env.PRISM_LANG === "vi";
 const ONLY = (process.env.PRISM_CHECKS ?? "").split(",").filter(Boolean);
 // PRISM_SUITE=settings: chỉ các mục của thẻ Cài đặt (settings-ch9.mjs); =dock: chỉ Prism Dock (dock-ch20.mjs);
 // =diff: chỉ diff trong lượt (inline-diff-ch6.mjs, tạo một phiên Levitate có lượt sửa tệp); =core: chỉ checks.mjs;
-// =periodic: bảng chọn model với thanh mức và bảng tuần hoàn (periodic-ch8.mjs); =enhancer: lớp làm đẹp chủ nhà
+// =periodic: bảng chọn model với thanh mức và bảng tuần hoàn (periodic-ch8.mjs), rồi bàn phím 3D (periodic-3d.mjs); =enhancer: lớp làm đẹp chủ nhà
 // (enhancer-ch15.mjs, enhancer-ch16-26.mjs: gập code, dải chấm lượt, Alt+↑/↓, menu chuột phải và lệnh /, bóng câu hỏi,
 // hostPerf, quầng chờ quyết định; tạo phiên Levitate nhiều lượt); =mascot: linh vật, tàng thư, quán rượu
 // (mascot-ch10.mjs); =wallpaper: ảnh nền dựng sẵn, HUD, chế độ ngắm (wallpaper-ch7.mjs, /code chặn cổng loopback của
@@ -55,7 +56,7 @@ const ONLY = (process.env.PRISM_CHECKS ?? "").split(",").filter(Boolean);
 // =perf: nhịp khung hình, việc dài, bộ nhớ theo máy đo của upstream (perf.mjs; chạy trên bản build production);
 // mặc định: settings, dock và core.
 const SUITE = process.env.PRISM_SUITE ?? "";
-const SUITES = { settings: SETTINGS_CHECKS, dock: DOCK_CHECKS, diff: DIFF_CHECKS, periodic: PERIODIC_CHECKS,
+const SUITES = { settings: SETTINGS_CHECKS, dock: DOCK_CHECKS, diff: DIFF_CHECKS, periodic: [...PERIODIC_CHECKS, ...PERIODIC_3D_CHECKS],
   core: CHECKS, enhancer: [...ENHANCER_CH15_CHECKS, ...ENHANCER_REST_CHECKS], mascot: MASCOT_CHECKS,
   wallpaper: WALLPAPER_CHECKS, panels: PANELS_CHECKS, omni: OMNI_CHECKS, ai: AI_CHECKS,
   perf: PERF_CHECKS };
@@ -135,6 +136,8 @@ try {
   for (const d of [RUN, HOME, LOGS]) mkdirSync(d, { recursive: true });
   cpSync(TREE, COPY, { recursive: true,
     filter: (src) => !/^[/\\](\.bundle-cache(\.json)?|config\.json|daemon\.log)$/.test(src.slice(TREE.length)) });
+  // Gói bàn phím 3D ở cùng chỗ như thư mục cài của Levitate (server/codeprism.ts, ensurePacks).
+  cpSync(`${TREE}-dlc`, path.join(COPY, "dist/dlc"), { recursive: true });
   const { createFreshInstallConfig } = createRequire(path.join(COPY, "cdp.js"))("./src/config/schema.cjs");
   // Cùng các hiệu ứng mở sẵn như tài khoản mới của Levitate, để hai bên so cùng một cấu hình.
   writeFileSync(path.join(COPY, "config.json"), JSON.stringify(createFreshInstallConfig(START_LOOK), null, 2) + "\n");

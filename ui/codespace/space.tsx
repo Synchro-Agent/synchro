@@ -35,6 +35,7 @@ import { PaneHost, PaneToggles, useWorkspace } from "./panes";
 import { useMacPanes } from "./desk/macpanes";
 import { Overview } from "./review";
 import { AskLine, ProjectHeader, type ProjectApi } from "./repo";
+import { useHomeClear, useWholeOnly } from "./fit";
 import { HeadMenu, OV_ALL, OV_BESIDE, OV_PANE, SLIM, useWorkWidth } from "./workfit";
 import { SettingsDialog } from "./settingsdialog";
 import { useHostTheme } from "./hosttheme";
@@ -503,16 +504,32 @@ function Space({ me }: { me: BootData["user"] }) {
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const hasPath = s.path.length > 0;
+  const tips = useRef<HTMLDivElement>(null);
+  useWholeOnly(tips, !hasPath);
+  const home = useRef<HTMLDivElement>(null);
+  useHomeClear(home, !hasPath);
   useEffect(() => {
     const el = scroller.current;
     const col = el?.firstElementChild;
     if (!el || !col) return;
     stick.current = true;
     el.scrollTop = el.scrollHeight;
-    const onScroll = () => { stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; };
-    const ro = new ResizeObserver(() => { if (stick.current) el.scrollTop = el.scrollHeight; });
+    // Sự kiện cuộn tới trước ResizeObserver trong cùng khung hình: nội dung vừa cao thêm thì đáy đã xa dù không ai
+    // cuộn. Chỉ thôi bám khi chỗ đang đọc thật sự đi lên.
+    let top = el.scrollTop;
+    const onScroll = () => {
+      if (el.scrollHeight - el.scrollTop - el.clientHeight < 80) stick.current = true;
+      else if (el.scrollTop < top - 1) stick.current = false;
+      top = el.scrollTop;
+    };
+    const ro = new ResizeObserver(() => {
+      if (stick.current) el.scrollTop = el.scrollHeight;
+      top = el.scrollTop;
+    });
     el.addEventListener("scroll", onScroll, { passive: true });
     ro.observe(col);
+    // Khung thấp đi khi thẻ tin chờ hay ô soạn cao lên: dòng cuối cũng phải theo lên, không nằm khuất dưới chúng.
+    ro.observe(el);
     return () => { el.removeEventListener("scroll", onScroll); ro.disconnect(); };
   }, [sid, hasPath]);
   // Gửi lượt mới thì luôn về đáy để thấy câu vừa gửi. Cuộn ngay ở đây: chỉ bật cờ thì sự kiện cuộn do ô soạn co lại tới
@@ -660,7 +677,7 @@ function Space({ me }: { me: BootData["user"] }) {
                     thẻ ngay sau home-greeting. Dấu nằm trong home-greeting với lớp home-greeting-mark để cỡ và màu
                     (Logo trong cài đặt của Prism) do style.css của Prism quyết. Chữ đặt thẳng trong h1 như replica: lớp
                     home-greeting-title đổi tiêu đề sang phông có chân, trái với phông của Levitate. */}
-                <div className="cs-home-col">
+                <div className="cs-home-col" ref={home}>
                   <div className="cs-hello">
                     <h1 data-testid="home-greeting" className="cs-greet">
                       <svg className="home-greeting-mark" width="18" height="18" viewBox="0 0 24 24" aria-hidden>
@@ -668,7 +685,7 @@ function Space({ me }: { me: BootData["user"] }) {
                       {tr("Hôm nay bạn muốn xây gì?")}</h1>
                   </div>
                   {composer(true)}
-                  <div className="cs-tips">
+                  <div className="cs-tips" ref={tips}>
                     {SUGGEST.map((x) => (
                       <button key={x.t} type="button" className="agy-tip-card cs-tip" data-testid="cs-suggest-card"
                         onClick={() => setSeed({ text: tr(x.q), n: Date.now() })}>
@@ -706,7 +723,8 @@ function Space({ me }: { me: BootData["user"] }) {
         <SettingsDialog onClose={closeOverlay} say={say} nSessions={list.length} onClearAll={clearAll} />
       )}
       {overlay === "guide" && <Guide onClose={closeOverlay} />}
-      {/* Gắn vào body: cs-root là một lớp xếp chồng riêng, thông báo nằm trong đó không nổi lên trên Prism Dock được. */}
+      {/* Gắn vào body: cs-root là một lớp xếp chồng riêng, thông báo nằm trong đó không nổi lên trên Prism Dock
+          được. */}
       {prismErr && createPortal(
         <div className="agy-toast cs-toast" role="alert">
           {prismErr}
