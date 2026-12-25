@@ -9,7 +9,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { db, type UserRow } from "../authstore";
 import { quickLimit, runAge, turnsTotal } from "../runs";
-import { acquire, holdsSlot, noteRefused, queuedOf, queueLimit, withSlot } from "../turngate";
+import { acquire, firstWord, holdsSlot, noteRefused, queuedOf, queueLimit, withSlot } from "../turngate";
 import { ALL, equivalentModel, splitKey, vendorOf, type ProviderInfo } from "../../shared/catalog";
 import { canModel } from "../authstore";
 import { catalog, shownModels } from "../providers";
@@ -28,16 +28,17 @@ import {
 } from "./planstore";
 import { prettyGrok } from "../providers";
 import {
-  CLIS, type Cli, engineHome, find, listEngineDir, makeDir, removeDir, removeSessionFiles, spawnCli, watchSessions,
-  writeEngineFile,
+  CLIS, type Cli, engineHome, find, listEngineDir, makeDir, removeDir, removeSessionFiles, sessionLeft, spawnCli,
+  watchSessionsNow, writeEngineFile,
 } from "./cli_runtime";
-import type { Attachment, PlanStep, RateWindow, TurnRequest, WebSource } from "./engine";
+import type { Attachment, LiveAddr, PlanStep, RateWindow, TurnRequest, WebSource } from "./engine";
 import { friendlyError, needsNewerCli, noteOddRefusal, redact, retryAfterMs } from "./errors";
 import { agyNativeImages, nativeStamp, removeFile, type ImgFile } from "./imagefiles";
 import { stalled as leadIn } from "../stall";
 import { stallOf, waitText, watchLimits, type WatchState } from "./watchdog";
 import { CONT_JOB, helperVerdict, JOB_VIA, THROTTLED_JOBS } from "./helperquota";
 import { codexServerRpc, prestartCodexServer } from "./codex_server";
+import { touchTools } from "./cli_pool";
 import { dropLiveBridge } from "../mcpbridge";
 import { CODE_AGENT, refusedScope } from "../../shared/codemodels";
 import { parseId } from "../../shared/modelrules";
@@ -698,7 +699,11 @@ export async function removeConvSessions(uid: string, conv: string) {
   const rows = d.prepare("SELECT cli, session_id FROM engine_sessions WHERE user_id = ? AND conv = ? UNION SELECT cli, session_id FROM engine_session_log WHERE user_id = ? AND conv = ?").all(uid, conv, uid, conv) as { cli: Cli; session_id: string }[];
   d.prepare("DELETE FROM engine_sessions WHERE user_id = ? AND conv = ?").run(uid, conv);
   d.prepare("DELETE FROM engine_session_log WHERE user_id = ? AND conv = ?").run(uid, conv);
-  for (const r of rows) await removeSessionFiles(scopeDir(r.cli, uid), r.session_id);
+  for (const r of rows) {
+    // CLI của lượt vừa xong có thể còn đang ghi phiên: xóa trước lúc nó thoát thì tệp hiện lại.
+    await sessionLeft(scopeDir(r.cli, uid), r.session_id);
+    await removeSessionFiles(scopeDir(r.cli, uid), r.session_id);
+  }
   dropLiveBridge(uid, conv);
   await removeConvAttachments(uid, conv);
 }
@@ -719,13 +724,31 @@ export function prewarmClaude(o: { user: UserRow; model: string; system: string;
   if (subCli(o.model) !== "claude") return;
   const run = resolvePlanModel("claude", o.user.id, splitKey(o.model).id, o.effort);
   const eng = engineFor("claude") as unknown as { prestart?: (r: Pick<TurnRequest, "system" | "model" | "effort" | "env" | "workdir">) => Promise<void> };
-  void engineEnvReady("claude", o.user.id).then((env) => eng.prestart?.({ system: o.system || undefined, model: run.model, effort: run.effort, env, workdir: path.join(engineHome(), "work", safeScope(o.user.id)) })).catch(() => {});
+  void engineEnvReady("claude", o.user.id).then(async (env) => {
+    await touchTools(env.CLAUDE_CONFIG_DIR ?? "");
+    return env;
+  }).then((env) => eng.prestart?.({ system: o.system || undefined, model: run.model, effort: run.effort, env, workdir: path.join(engineHome(), "work", safeScope(o.user.id)) })).catch(() => {});
 }
 // Codex, Antigravity chỉ nhận hướng dẫn hệ thống ở lượt mở phiên. Lượt nối tiếp gửi thêm các đoạn phiên chưa có (đoạn tài liệu dự án mới tìm được, hướng dẫn vừa sửa, danh mục connector mới, lượt có công cụ sau lượt đường nhanh);
 // nhớ dấu của từng đoạn để không gửi lại cả hướng dẫn mỗi khi bộ nhớ thêm một dòng.
 const RESEND = new Set<Cli>(["codex", "agy"]);
 const sysSections = (s: string) => [...new Set(s.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean))];
 const sysMark = (s: string) => crypto.createHash("sha1").update(s).digest("hex").slice(0, 10);
+// Hướng dẫn hệ thống đổi giữa hai lượt của một đoạn chat thì hãng phải đọc lại từ chỗ đổi, tiến trình đợi sẵn cũng bỏ.
+// Ghi vào [timing] số đoạn mới và vị trí đoạn đầu tiên khác lượt trước (KB); chỉ có số, không có nội dung.
+const sysSeen: Map<string, string[]> = ((globalThis as { __synchroSysSeen?: Map<string, string[]> })
+  .__synchroSysSeen ??= new Map());
+function sysShift(key: string, system: string): string {
+  const parts = system.split(/\n\s*\n/), now = parts.map(sysMark), was = sysSeen.get(key);
+  sysSeen.delete(key);
+  sysSeen.set(key, now);
+  if (sysSeen.size > 200) sysSeen.delete(sysSeen.keys().next().value!);
+  if (!was) return "";
+  const i = now.findIndex((m, k) => m !== was[k]);
+  if (i < 0 && was.length === now.length) return " sysNew=0";
+  const had = new Set(was), at = Buffer.byteLength(parts.slice(0, i < 0 ? now.length : i).join("\n\n"));
+  return ` sysNew=${now.filter((m) => !had.has(m)).length} sysAt=${Math.round(at / 1024)}`;
+}
 export function removeUserSubs(uid: string) {
   const d = sessDb();
   d.prepare("DELETE FROM engine_sessions WHERE user_id = ?").run(uid);
@@ -786,14 +809,24 @@ const attTag = (conv?: string) => (conv ? `${crypto.createHash("sha1").update(co
 async function saveAttachments(work: string, atts: Attachment[], conv?: string) {
   const root = path.join(work, "att"), day = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   const dir = path.join(root, day, attTag(conv) + crypto.randomBytes(6).toString("hex"));
-  for (const a of atts) {
+  const files = atts.flatMap((a) => {
     a.path = path.join(dir, a.name);
-    await writeEngineFile(a.path, Buffer.from(a.data, "base64"));
-    for (const [i, p] of (a.pages ?? []).entries()) { p.path = path.join(dir, `${a.name.replace(/\.pdf$/i, "")}-trang-${i + 1}.jpg`); await writeEngineFile(p.path, Buffer.from(p.data, "base64")); }
-  }
-  const old = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10).replace(/-/g, "");
-  for (const d of await listEngineDir(root)) if (/^\d{8}$/.test(d) && d < old) { try { await removeDir(path.join(root, d)); } catch {} }
+    return [{ path: a.path, data: a.data }, ...(a.pages ?? []).map((p, i) => ({
+      path: p.path = path.join(dir, `${a.name.replace(/\.pdf$/i, "")}-trang-${i + 1}.jpg`), data: p.data }))];
+  });
+  // Bốn tệp một lúc: PDF scan nhiều trang từng ghi lần lượt, mỗi trang một lần sudo.
+  let k = 0;
+  const put = async () => {
+    for (let f = files[k++]; f; f = files[k++]) await writeEngineFile(f.path, Buffer.from(f.data, "base64"));
+  };
+  await Promise.all([put(), put(), put(), put()]);
+  void dropOldAttachments(root)
+    .catch((e) => console.warn("[subs] dọn tệp đính kèm cũ:", redact((e as Error).message).slice(0, 200)));
   return dir;
+}
+async function dropOldAttachments(root: string) {
+  const old = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10).replace(/-/g, "");
+  for (const d of await listEngineDir(root)) if (/^\d{8}$/.test(d) && d < old) await removeDir(path.join(root, d));
 }
 async function removeConvAttachments(uid: string, conv: string) {
   const root = path.join(engineHome(), "work", safeScope(uid), "att"), tag = attTag(conv);
@@ -818,7 +851,11 @@ export type SubTurn = {
   /** Trích ngắn các tin cũ mà trình duyệt không gửi nguyên văn. */
   older?: string; awaitingUser?: () => boolean; signal?: AbortSignal; onDelta?: (t: string) => void;
   onToolUse?: () => void;
-  mcp?: { url: string; alive?: () => number; onPark?: (f: () => void) => void; live?: { url: string; key: string } };
+  mcp?: { url: string; alive?: () => number; onPark?: (f: () => void) => void; live?: LiveAddr };
+  /** Phải xong trước khi CLI của lượt khởi động (TurnRequest.ready). */
+  ready?: Promise<unknown>;
+  /** CLI chạy ở mức ưu tiên thấp (TurnRequest.low). */
+  low?: boolean;
   web?: boolean; fresh?: boolean; total?: number; lockMs?: number; onStatus?: (t: string) => void;
   onSearch?: (q: { query?: string; url?: string }) => void; onSources?: (s: WebSource[]) => void;
   /** Danh sách việc model cập nhật bằng công cụ dựng sẵn của CLI. */
@@ -907,7 +944,7 @@ export async function subTurn(o: SubTurn): Promise<SubResult> {
   const slot = await acquire({ uid, lane: "quick", bg: o.bg, limit: o.bg ? Math.min(BG_MAX, quickLimit(o.user)) : quickLimit(o.user), total: turnsTotal(o.user), signal: o.signal, maxWaitMs: o.bg ? o.maxWaitMs ?? BG_WAIT_MS : SIDE_WAIT_MS });
   if (slot === "cancelled") return { status: 200, json: { model: o.model, text: "", cancelled: true } };
   if (slot === "timeout") return { status: 503, json: { error: BUSY } };
-  return withSlot(slot, () => subTurnWatched(o));
+  return withSlot(slot, () => subTurnWatched(o.bg ? { ...o, low: true } : o));
 }
 async function subTurnWatched(o: SubTurn): Promise<SubResult> {
   // Antigravity, Grok chỉ báo mã phiên khi xong lượt: bấm Dừng, quá giờ hay CLI chết thì câu lệnh nằm lại trong thư mục đăng nhập mà xóa đoạn chat cũng không tìm thấy.
@@ -915,8 +952,9 @@ async function subTurnWatched(o: SubTurn): Promise<SubResult> {
   const c0 = subCli(o.model);
   const r = await (async () => {
     if (c0 !== "agy" && c0 !== "grok") return subTurnInner(o);
-    const watch = await watchSessions(await ensureScopeDir(c0, o.user.id));
-    try { return await subTurnInner(o); } finally { void watch.sweep(); }
+    // Chụp danh sách phiên chạy cùng lúc với phần chuẩn bị của lượt; CLI đợi nó xong mới khởi động (ready).
+    const watch = watchSessionsNow(await ensureScopeDir(c0, o.user.id));
+    try { return await subTurnInner({ ...o, ready: watch.ready }); } finally { void watch.sweep(); }
   })();
   // Vừa đổi sang bản CLI mới (cập nhật hằng tuần): các lượt thật đầu tiên lỗi thì tự trả về bản trước (server/ai/cliupdate.ts).
   if (c0) {
@@ -1043,7 +1081,7 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
   if (older > 0) o.onStatus?.(`Đoạn chat dài: ${SUB[cli].name} đọc nguyên văn ${msgs.length} tin gần nhất, ${older} tin cũ hơn chỉ có phần trích ngắn hoặc không có. Điều quan trọng ở đó nên nhắc lại`);
   const run = resolvePlanModel(cli, o.user.id, splitKey(o.model).id, o.effort);
   const work = path.join(engineHome(), "work", safeScope(o.user.id));
-  await makeDir(work);
+  const [env] = await Promise.all([engineEnvReady(cli, o.user.id), makeDir(work)]);
   if (col.atts.length && cli !== "claude") {
     try { const dir = await saveAttachments(work, col.atts, o.conv); o.onAttDir?.(dir); }
     catch (e) { return { status: 500, json: { error: `Không chuyển được tệp đính kèm cho ${SUB[cli].name}: ${redact((e as Error).message).slice(0, 200)}` } }; }
@@ -1082,18 +1120,24 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
     // Lượt có công cụ cũng dùng tiến trình dựng sẵn khi cầu nối có địa chỉ sống theo cuộc trò chuyện (G2.2).
     pool: cli === "claude" && (!!o.fast || !!o.mcp?.live),
     sysUpdate: sysNew.length ? `<system_update>\nHướng dẫn của Synchro có phần mới cho lượt này. Áp dụng cùng với hướng dẫn đã nhận:\n\n${sysNew.join("\n\n")}\n</system_update>` : undefined,
-    prompt, attachments: col.atts.length ? col.atts : undefined, system: o.system || undefined, model: run.model, effort: run.effort, sessionId: resume ?? fork, fork: !!fork, workdir: work, env: await engineEnvReady(cli, o.user.id), signal: o.signal ? AbortSignal.any([o.signal, wd.signal]) : wd.signal, mcp: o.mcp && { url: o.mcp.url, onPark: o.mcp.onPark, live: o.mcp.live }, alive: o.mcp?.alive, web: o.web, lockMs: o.lockMs, awaitingUser: o.awaitingUser,
+    prompt, attachments: col.atts.length ? col.atts : undefined, system: o.system || undefined, model: run.model, effort: run.effort, sessionId: resume ?? fork, fork: !!fork, workdir: work, env, signal: o.signal ? AbortSignal.any([o.signal, wd.signal]) : wd.signal, mcp: o.mcp && { url: o.mcp.url, onPark: o.mcp.onPark, live: o.mcp.live }, alive: o.mcp?.alive, web: o.web, lockMs: o.lockMs, awaitingUser: o.awaitingUser,
     history: msgs.slice(0, -1).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: textOf(m.content) })),
-    pulse: o.pulse, onInject: o.onInject,
+    pulse: o.pulse, onInject: o.onInject, early: !!conv, low: o.low,
   };
-  const natStamp = cli === "agy" && o.onNativeImages ? await nativeStamp(work) : null;
+  const stamp = cli === "agy" && o.onNativeImages ? nativeStamp(work) : null;
+  if (stamp || o.ready) {
+    const ready = req.ready = Promise.all([stamp, o.ready]).then(() => { tm.scan = Date.now() - T0; });
+    // Lỗi được báo ở chỗ đợi (cli_engines.start); lượt kết thúc trước chỗ đó thì không ai cần kết quả này nữa.
+    ready.catch(() => {});
+  }
   // Không tự chuyển sang khóa API khi gói hết hạn mức: trả về để trình duyệt hỏi người dùng (xem planLimit bên dưới).
   const eng = engineFor(cli);
   let text = "", final: string | null = null, via: string | null = null, session: string | null = null, err: { message: string; code?: string } | null = null, denied: string[] = [];
   tm.prep = Date.now() - T0;
   let searched = false, rejected = false, short = false, poolState = "";
   // tail: chữ viết sau công cụ gần nhất (Claude báo tooluse; CLI khác thì theo lần gần nhất cầu nối chạy công cụ).
-  let tail = "", tailAt = 0;
+  let tail = "", tailAt = 0, lockAt = 0;
+  const tok = { in: 0, read: 0, write: 0 };
   const toolSince = () => tailAt > 0 && (o.mcp?.alive?.() ?? 0) > tailAt;
   const seenSrc = new Set<string>();
   const addSources = (items: WebSource[]) => { const fresh = items.filter((x) => !seenSrc.has(x.url)); for (const x of fresh) seenSrc.add(x.url); if (fresh.length) o.onSources?.(fresh); };
@@ -1107,6 +1151,7 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
     if ((e.kind === "text" || e.kind === "activity") && tm.active === undefined && tm.text === undefined) {
       o.onPhase?.("working");
     }
+    if (e.kind === "text" || e.kind === "tooluse" || e.kind === "search") firstWord();
     if (e.kind === "text") {
       tm.text ??= Date.now() - T0; chunks++; text += e.text;
       if (toolSince()) tail = "";
@@ -1117,6 +1162,8 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
     else if (e.kind === "stage") o.onStage?.({ p: e.p, who: SUB[cli].name, n: e.n });
     else if (e.kind === "native") { ws.last = Date.now(); o.onPhase?.(e.busy ? "native" : "working"); }
     else if (e.kind === "status") {
+      if (e.wait) lockAt ||= Date.now();
+      else if (e.wait === false && lockAt) { tm.lock = (tm.lock ?? 0) + Date.now() - lockAt; lockAt = 0; }
       if (e.wait !== undefined) ws.waiting = e.wait;
       // Hết chờ lượt khác, hoặc CLI báo đang thử lại: tính lại từ lúc này.
       if (!e.wait && !e.tick) ws.start = Date.now();
@@ -1143,6 +1190,7 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
     else if (e.kind === "usage") {
       // Token của lượt ghi theo phiên Levitate khi lượt thuộc một phiên (server/usage.ts); hạn mức của gói như trước.
       recordPlanTokens(o.model, e.usage);
+      tok.in += e.usage.input; tok.read += e.usage.cacheRead ?? 0; tok.write += e.usage.cacheWrite ?? 0;
       if (e.usage.limits?.length) {
         saveLimits(cli, o.user.id, e.usage.limits, { login });
         if (e.usage.limits.some((w) => w.status === "rejected")) rejected = true;
@@ -1152,6 +1200,7 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
   }
   } finally { clearInterval(watch); }
   tm.end = Date.now() - T0;
+  const natStamp = await stamp;
   if (toolSince()) tail = "";
   // Đọc trước khi trả về: đoạn chat ẩn danh xóa tệp phiên (cả thư mục hội thoại của agy) ngay sau lượt.
   if (natStamp) {
@@ -1183,7 +1232,9 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
     const back = resumable ? { resumable: true, tail } : {};
     return { status: 503, json: { error, stalled: true, noRetry: true, ...back, ...partial } };
   }
-  console.log(`[timing] ${cli} ${run.model ?? "?"} ${run.effort ?? "-"} resume=${resume ? 1 : fork ? "fork" : 0}${o.fast ? " fast=1" : ""}${poolState ? ` pool=${poolState}` : ""}${o.job ? ` job=${o.job}` : ""}${wait === null ? "" : ` wait=${wait}`} chunks=${chunks} sysKB=${Math.round(Buffer.byteLength(o.system ?? "") / 1024)} promptKB=${Math.round(Buffer.byteLength(prompt) / 1024)} ${Object.entries(tm).map(([k, v]) => `${k}=${v}`).join(" ")}`);
+  const extra = ` tokIn=${tok.in} tokRead=${tok.read} tokWrite=${tok.write}`
+    + (conv ? sysShift(`${o.user.id}|${conv}`, o.system ?? "") : "");
+  console.log(`[timing] ${cli} ${run.model ?? "?"} ${run.effort ?? "-"} resume=${resume ? 1 : fork ? "fork" : 0}${o.fast ? " fast=1" : ""}${poolState ? ` pool=${poolState}` : ""}${o.job ? ` job=${o.job}` : ""}${wait === null ? "" : ` wait=${wait}`} chunks=${chunks} sysKB=${Math.round(Buffer.byteLength(o.system ?? "") / 1024)} promptKB=${Math.round(Buffer.byteLength(prompt) / 1024)} ${Object.entries(tm).map(([k, v]) => `${k}=${v}`).join(" ")}${extra}`);
   // Phiên ấm hỏng (bị xóa, hết hạn phía CLI): bỏ đi rồi chạy lại một lần bằng phiên mới.
   if (fork && wk && err && final === null && !text && err.code !== "aborted" && !o.signal?.aborted) { warm.delete(wk); return runTurn(o); }
   if (err && final === null) {
