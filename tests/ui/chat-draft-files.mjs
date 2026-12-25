@@ -107,6 +107,20 @@ try {
   ok(await cards("lai.txt") && await loaded() && !(await seen()).báo.length,
     "thử lại được rồi tải lại trang: thẻ còn, không báo mất", { ...await seen(), store: await store() });
   await t.click("document.querySelector('.ft-x')");
+  const card = () => t.ev(`document.querySelector(".composer .ft")?.textContent ?? ""`);
+  await drop("hai.txt");
+  await cards("hai.txt");
+  await loaded();
+  await t.until(`/1 dòng/.test(document.querySelector(".composer .ft")?.textContent)`);
+  const was = await card();
+  await t.reload();
+  ok(await cards("hai.txt") && await loaded() && await card() === was, "tải lại trang: thẻ còn đủ số dòng",
+    { was, now: await card() });
+  await drop("hai.txt");
+  await sleep(500);
+  ok(await cards("hai.txt") && !(await seen()).báo.some((e) => e.includes("khác nội dung")),
+    "kéo lại đúng tệp đó: vẫn một thẻ, không báo khác nội dung", await seen());
+  await t.click("document.querySelector('.ft-x')");
   no = { status: 415, error: "Chưa hỗ trợ loại tệp này" };
   await t.attach("la.xyz", "??");
   await t.until("!!document.querySelector('.ft-err-msg')");

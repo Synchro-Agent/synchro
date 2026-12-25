@@ -147,9 +147,21 @@ export function ingestFile(f: File, onError?: (m: string) => void, o: { raw?: bo
 
 export const saveBlob = (n: string, b: Blob, onError?: (m: string) => void) => { if (b instanceof File) ingestFile(b, onError); else blobs.set(n, b); };
 
-/** Thẻ của một bản nháp sau khi tải lại trang: tệp đã ở máy chủ thì ở đây chỉ còn mã, tệp lỗi thì còn lý do. */
-export const keptFile = (n: string, id: string, error?: string) => {
-  if (!status.has(n)) set(n, id ? { state: "ready", pct: 100, id } : { state: "error", pct: 0, error });
+/** Phần của một thẻ tệp mà bản nháp ghi lại: mã ở máy chủ, lý do lỗi, chữ ký nội dung, số dòng. */
+export type KeptFile = [name: string, id: string, error: string, sig?: string, lines?: number];
+export const toKeep = (n: string): KeptFile => {
+  const st = status.get(n);
+  return [n, st?.id ?? "", st?.error ?? "", sigs.get(n), st?.lines];
+};
+/**
+ * Thẻ của một bản nháp sau khi tải lại trang: tệp đã ở máy chủ thì ở đây chỉ còn mã, tệp lỗi thì còn lý do. Chữ ký để
+ * kéo lại đúng tệp đó vẫn nhận ra là một tệp, không thành thẻ "x (2)" kèm lời báo khác nội dung.
+ */
+export const keptFile = ([n, id, error, sig, lines]: KeptFile) => {
+  if (status.has(n)) return;
+  if (sig) sigs.set(n, sig);
+  if (lines) meta.set(n, { lines });
+  set(n, id ? { state: "ready", pct: 100, id } : { state: "error", pct: 0, error });
 };
 // Thẻ đang chờ ở những tin soạn dở khác (draft.ts).
 let held = (): string[] => [];

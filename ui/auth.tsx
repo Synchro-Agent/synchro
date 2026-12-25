@@ -550,9 +550,7 @@ export const AuthComponent = ({ logo, brandName = "Synchro", providers, mode = "
               0 0 0.05em 0.1em inset oklch(from var(--background) l c h / 50%),
               0 0 0 0 oklch(from var(--background) l c h); } .glass-button-text {
               color: oklch(from var(--foreground) l c h / 90%);
-              text-shadow: 0em 0.25em 0.05em oklch(from var(--foreground) l c h / 10%);
-              transition: all var(--anim-time) var(--anim-ease); } .glass-button:hover .glass-button-text {
-              text-shadow: 0.025em 0.025em 0.025em oklch(from var(--foreground) l c h / 12%); }
+              transition: all var(--anim-time) var(--anim-ease); }
               .glass-button-text::after { content: ""; display: block; position: absolute;
               width: calc(100% - var(--border-width)); height: calc(100% - var(--border-width));
               top: calc(0% + var(--border-width) / 2); left: calc(0% + var(--border-width) / 2); box-sizing: border-box;
@@ -582,8 +580,6 @@ export const AuthComponent = ({ logo, brandName = "Synchro", providers, mode = "
               .glass-button-wrap:has(.glass-button:active) .glass-button-shadow { filter: blur(clamp(2px, 0.125em,
               12px)); } .glass-button-wrap:has(.glass-button:active) .glass-button-shadow::after {
               top: calc(var(--shadow-cutoff-fix) - 0.5em); opacity: 0.75; }
-              .glass-button-wrap:has(.glass-button:active) .glass-button-text {
-              text-shadow: 0.025em 0.25em 0.05em oklch(from var(--foreground) l c h / 12%); }
               .glass-button-wrap:has(.glass-button:active) .glass-button {
               box-shadow: inset 0 0.125em 0.125em oklch(from var(--foreground) l c h / 5%),
               inset 0 -0.125em 0.125em oklch(from var(--background) l c h / 50%),

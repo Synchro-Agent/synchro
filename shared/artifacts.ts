@@ -34,9 +34,10 @@ export const artIsDeck = (a: { type: ArtType; content: string; complete?: boolea
   isDeck(a) || (a.complete === false && a.type === "html" && deckHint(a.content));
 /**
  * Tên loại hiện trên khung / thẻ artifact (chữ gốc tiếng Việt, dịch khi hiện): bộ slide là "Bản trình bày", kể cả khi
- * đang viết.
+ * đang viết. live: câu trả lời chứa nó còn chạy; đã dừng mà artifact chưa đóng thì nói chưa viết xong, như ở thẻ.
  */
-export function artKindLabel(a: { type: ArtType; content: string; complete?: boolean }): string {
+export function artKindLabel(a: { type: ArtType; content: string; complete?: boolean }, live = true): string {
+  if (a.complete === false && !live) return "Chưa viết xong";
   const building = a.complete === false && a.type === "html";
   if (artIsDeck(a)) return "Bản trình bày";
   // Mới có phần đầu tệp, chưa tới <body>: chưa biết là trang web hay bộ slide, không đoán.

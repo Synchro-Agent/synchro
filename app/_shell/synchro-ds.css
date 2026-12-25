@@ -578,18 +578,19 @@ html body .topbar .btn{height:var(--ds-h)}
 html body .page.ds-page{padding:4px 0 72px}
 /* Dải nhắc xác minh email: thẻ bo góc thẳng hàng với nút ở thanh trên (lề 16px), không chạm mép tấm thanh bên;
    tiêu đề trang bên dưới cách dải 24px (trước đây 4px, dính sát dải). */
-.main>.verify-banner{margin:0 16px;border:0;border-radius:12px;padding:6px 8px 6px 14px}
+:is(.main,.sp)>.verify-banner{margin:0 16px;border:0;border-radius:12px;padding:6px 8px 6px 14px}
 /* Bảng artifact mở: dải chừa chỗ cho bảng mà vẫn giữ lề 16px bên phải như bên trái (điện thoại: bảng phủ toàn
    màn hình, lề 16px). */
 .main.has-art>.verify-banner{margin-right:calc(var(--art-w) + 16px)}
 @media (max-width:760px){.main.has-art>.verify-banner{margin-right:16px}}
 .main>.verify-banner+.page.ds-page{padding-top:24px}
 /* Điện thoại: câu nhắc chiếm hết hàng đầu, hai nút xuống hàng dưới nằm bên phải (không trôi về mép trái). */
-.main>.verify-banner>.btn{margin-left:auto}
+:is(.main,.sp)>.verify-banner>.btn{margin-left:auto}
 html body .ds-page>.page-in{max-width:1080px;width:calc(100% - 64px)}
 .ds-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin:0 0 24px}
 .ds-head-t{min-width:0}
-html body .ds-head h1{margin:0;font:400 var(--fs-6)/30px var(--font-display);letter-spacing:-.045em;color:var(--ds-ink)}
+html body .ds-head h1{margin:0;font:var(--fw-display) var(--fs-6)/30px var(--font-display);
+  letter-spacing:-.045em;color:var(--ds-ink)}
 .ds-head p{margin:6px 0 0;font-size:var(--fs-chat);line-height:20px;color:var(--ds-muted);max-width:62ch}
 .ds-acts{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0}
 .ds-search{display:flex;align-items:center;gap:8px;height:var(--ds-h);width:240px;flex:none;padding:0 6px 0 13px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--ds-plate) 60%,transparent);
@@ -1112,10 +1113,9 @@ html body .adm-pager.compact .icon-btn{width:28px;height:28px}
    thì mờ hẳn. Trước đây vùng chuyển nằm ngay chỗ thẻ chế độ nên chữ phía sau vẫn sắc nét, trông như thẻ đè lên danh sách việc.
    Đệm cuối đoạn chat và nút cuộn xuống theo chiều cao thật của khối (--dock-h, đo trong page.tsx). */
 html body .main>.dock{padding-top:28px}
-/* Điện thoại: ô soạn tin cách mép trái / phải / đáy 12px như khung chờ lúc mở thẳng đoạn chat. Luật 12px của
-   globals.css thua .dock 24px của glass.css khi chạy dev nhưng thắng ở bản build (thứ tự tệp khác): ô soạn tin nhảy.
-   .main>.dock thắng cả hai bất kể thứ tự tệp. */
-@media (max-width:760px){.main>.dock{padding:28px 12px 12px}}
+/* Điện thoại: chữ và ô soạn tin cùng cách mép 16px, như trang chủ và các trang khác (trước đây chữ 24px, ô 12px).
+   .main>.dock thắng .dock của globals.css và glass.css bất kể thứ tự tệp (bản dev và bản build xếp khác nhau). */
+@media (max-width:760px){.main>.thread{padding-inline:16px}.main>.dock{padding:28px 16px 12px}}
 html body .main>.dock::before{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 28px);mask-image:linear-gradient(to bottom,transparent 0,#000 28px);
   background:linear-gradient(to bottom,transparent 0,color-mix(in srgb,var(--bg) 84%,transparent) 34px)}
 /* Khối soạn tin đang mở một bảng nổi (chọn model và menu con, Mức dùng, bàn trộn ngữ cảnh, micro, +): nằm trên khung xem artifact (z 25)
@@ -1381,7 +1381,7 @@ html body .sy-settings .s-item{height:34px;padding:0 10px;color:var(--ds-ink-2);
 html body .sy-settings .s-item:hover{background:var(--ds-hover);color:var(--ds-ink);
   transition-duration:var(--sy-hover-in)}
 html body .sy-settings .s-item.on{background:var(--ds-inv);color:var(--ds-inv-fg)}
-.sy-settings .s-body{padding:0 32px 40px}
+.sy-settings .s-body{padding:0 32px 32px}
 .sy-sbody-h{padding:0 16px 0 32px;border-bottom:1px solid var(--ds-line)}
 .sy-sbody-h h2{margin:0;font:var(--fw-title) var(--fs-5)/24px var(--font-sans)}
 .sy-sbody-h .close{position:static}

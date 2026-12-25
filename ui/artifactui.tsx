@@ -564,10 +564,15 @@ function CompareView({ a, b, ai, na, nb }: { a: ArtVersion; b: ArtVersion; ai: b
 // onRestyle: giữ phong cách vừa xem thử thành phiên bản mới (không gọi model); không có thì chỉ xem thử được.
 // onAsk có hay không quyết định khung có đánh dấu dòng mã (loc), nên không được đổi theo busy: đổi là khung nạp lại,
 // ứng dụng đang dùng dở mất hết những gì vừa nhập mỗi lần gửi tin, và có lúc bản nạp lại mất luôn dấu dòng mã.
-export function ArtifactPanel({ versions, index, setIndex, ai, onClose, onFix, onAsk, busy, expanded, setExpanded, say, footer, switcher, conv, extra, criticOf, onCritic, onApplyFix, onRestyle }: {
+export function ArtifactPanel({
+  versions, index, setIndex, ai, onClose, onFix, onAsk, busy, expanded, setExpanded, say, footer, switcher, conv, extra,
+  criticOf, onCritic, onApplyFix, onRestyle, live,
+}: {
   versions: ArtVersion[]; index: number; setIndex: (i: number) => void; ai: boolean; onClose: () => void; onFix?: (a: ArtVersion, err: string) => void; onAsk?: (text: string) => void; busy?: boolean;
   expanded: boolean; setExpanded: (v: boolean) => void; say: (m: string) => void; footer?: React.ReactNode; switcher?: React.ReactNode; conv?: string; extra?: (a: ArtVersion) => React.ReactNode;
   criticOf?: (a: ArtVersion) => CriticEntry | undefined; onCritic?: (a: ArtVersion) => void; onApplyFix?: (a: ArtVersion, f: Finding) => void; onRestyle?: (a: ArtVersion, preset: string) => void;
+  /** Phiên bản đang xem còn đang được viết. */
+  live?: boolean;
 }) {
   const art = versions[Math.min(index, versions.length - 1)];
   const [tab, setTab] = useState<"preview" | "code">("preview");
@@ -740,7 +745,7 @@ Yêu cầu: ${req.trim()}`);
         <span className="art-head-ic"><ArtIcon type={art.type} deck={artIsDeck(art)} /></span>
         <div className="art-head-t">
           <b title={art.title} data-notr>{art.title}</b>
-          <span>{tr(artKindLabel(art))}{art.type === "code" && art.lang ? ` · ${art.lang}` : ""}</span>
+          <span>{tr(artKindLabel(art, !!live))}{art.type === "code" && art.lang ? ` · ${art.lang}` : ""}</span>
         </div>
         {switcher}
         {versions.length > 1 && (
@@ -791,7 +796,7 @@ Yêu cầu: ${req.trim()}`);
             const cls = [hlLoc && n >= hlLoc.start && n <= hlLoc.end ? "hl" : "", on.length ? `cr cr-${on[0].severity}` : ""].filter(Boolean).join(" ");
             return <Fragment key={i}><div className={cls || undefined}><span>{n}</span>{toks?.[i] ? (toks[i].length ? <code className="art-tl"><TokLine toks={toks[i]} /></code> : " ") : l || " "}</div>{end.map((f, k) => <CriticNote key={`${f.title}:${f.line_start}:${k}`} f={f} canFix={!!onApplyFix && !!fixPatch(art.content, f)}
               onFix={() => onApplyFix?.(art, f)} onSkip={() => setSkip((x) => new Set(x).add(`${ver}:${f.line_start}:${f.title}`))} />)}</Fragment>;
-          })}{!art.complete && <div className="art-caret"><span />▍</div>}</pre>
+          })}{!art.complete && live && <div className="art-caret"><span />▍</div>}</pre>
         ) : deck ? (
           <DeckView key={reload} art={art} ai={ai} onError={setErr} onMsg={onMsg} ctl={(s) => { send.current = s; }} store={conv ? { art: { conv, ident: art.ident } } : undefined} loc={!!onAsk} />
         ) : art.type === "markdown" ? (

@@ -59,7 +59,7 @@ const OrchestraCard = lazyView(() => import("./orchestra").then((m) => m.Orchest
 const FilePanel = lazyView(() => import("./filepreview").then((m) => m.FilePanel), (p) => <ArtPanelSkeleton title={p.file.name} expanded={p.expanded} acts={3} />);
 const ArtifactPanel = lazyView(() => import("./artifactui").then((m) => m.ArtifactPanel), (p) => {
   const a = p.versions[p.index] ?? p.versions.at(-1);
-  const sub = a ? tr(artKindLabel(a)) : undefined;
+  const sub = a ? tr(artKindLabel(a, !!p.live)) : undefined;
   return <ArtPanelSkeleton title={a?.title} sub={sub} tabs={!!a && a.type !== "code"} expanded={p.expanded} acts={6} />;
 });
 const SessionPanel = lazyView(() => import("./sessionpanel").then((m) => m.SessionPanel),
@@ -632,6 +632,7 @@ export const ChatThread = memo(function ChatThread({ busy, copied, speaking, mod
       <Boundary resetKey={`${artSel?.ident}-${fileSel?.file.id}-${brwFor}-${list}`}>
       {artOpen && artVersions && (
         <ArtifactPanel versions={artVersions} index={artIndex} setIndex={(v) => setArtSel({ chat: chat.id, ident: artSel!.ident, v, follow: false })} ai={caps.ai} onClose={closeArt}
+          live={liveArt?.ident === artSel?.ident && liveArt?.v === artIndex}
           expanded={artFull} setExpanded={setArtFull} say={say} switcher={<ProductSwitcher items={products} active={activeProduct} />}
           conv={chat.inc ? undefined : String(chat.id)} extra={(a) => (!chat.inc && PUBLISHABLE.has(a.type) ? <PublishButton conv={String(chat.id)} art={a} say={say} /> : null)}
           onAsk={(text) => x().send(text)} busy={busy}

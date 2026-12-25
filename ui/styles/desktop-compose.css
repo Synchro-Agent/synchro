@@ -2,7 +2,7 @@
    pluginmenu.tsx), nên trình duyệt thường không tải. Màu, bán kính, cỡ chữ là token chung (sáng / tối tự đổi). */
 .fbar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;width:min(768px,calc(100% - 48px));margin:6px auto 0;
   padding:0 4px;min-width:0;font-size:var(--fs-1);color:var(--ds-muted);pointer-events:auto}
-.dock .fbar{width:min(var(--thread-w,768px),calc(100% - 48px))}
+.dock .fbar{width:min(var(--thread-w,768px),100%)}
 .fb-wrap{position:relative;display:flex;min-width:0;max-width:100%}
 .fb-loc,.fchip,.fb-add,.fb-more{display:inline-flex;align-items:center;gap:5px;height:26px;min-width:0;max-width:100%;
   padding:0 8px;border-radius:var(--r-pill);font-size:var(--fs-1);color:var(--ds-ink-2);white-space:nowrap;

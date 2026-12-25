@@ -14,6 +14,7 @@
      · nút, mục thanh bên 0,089 · nhãn nhỏ, mục đang chọn 0,096 · tên và tiêu đề nhỏ 0,104 · tiêu đề đậm nhất 0,107.
      Không dùng số đậm hơn. */
   --fw-body:396;--fw-ui:416;--fw-label:446;--fw-strong:478;--fw-title:492;
+  --fw-display:300;   /* lời chào và tiêu đề trang (Unbounded): mặt chữ rộng, 400 đã trông như chữ đậm */
 
   /* Bề dày nét icon theo cỡ chữ đứng cạnh (em của khối chứa icon): 1,1 lần thân chữ, nên mọi icon trong một hàng dày
      như nhau dù vẽ ở cỡ nào: 1,3px cạnh chữ 14px, 1,12px cạnh chữ 12px. Chặn hai đầu để icon cạnh chữ rất nhỏ / tiêu

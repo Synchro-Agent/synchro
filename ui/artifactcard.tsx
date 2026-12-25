@@ -36,7 +36,7 @@ export function ArtifactCard({ art, version, total, active, onOpen, fix, onRedo,
           && <Spinner className="art-spin sm" />}</span>
         <span className="art-card-txt">
           <b>{art.title}</b>
-          <span>{tr(art.complete ? artKindLabel(art) : !live ? "Chưa viết xong" : fix ? "Đang sửa…" : "Đang tạo…")}
+          <span>{tr(art.complete || !live ? artKindLabel(art, live) : fix ? "Đang sửa…" : "Đang tạo…")}
             {total > 1 && <> · {tr("Phiên bản")} {version}</>}
             {fix && art.complete && !bad && <> · {tr("Đã sửa")} {fix.applied} {tr("chỗ")}</>}
             {art.complete && !bad && <> · <em>{tr(active ? "Đang mở" : "Nhấn để mở")}</em></>}
