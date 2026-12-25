@@ -4,6 +4,7 @@
 // và tác giả luôn đọc từ dữ liệu của kho ảnh. Tấm xem trước dựng từ bản 500px của chính tệp đó (tệp có thật, giải mã
 // được); bản lớn để nhúng tải ngay sau đó ở nền vào bộ đệm của artimg.ts, tới lúc model viết xong thì đã có sẵn.
 import "server-only";
+import { setMaxListeners } from "node:events";
 import { cachedImage, IMG_HEADERS, loadImage, readImg, wikiSizes, type Img } from "./artimg";
 import { ask, Busy, OutOfTime, Refused, type Fetcher } from "./netqueue";
 import { registerMemStat } from "./memstat";
@@ -328,6 +329,8 @@ export async function findImages(input: Record<string, unknown>, o: PicOpts = {}
   const t0 = Date.now(), most = p.queries.reduce((n, q) => n + q.count, 0);
   const end = t0 + (o.ms ?? PIC_MS) - SHEET_MS(most), notes: string[] = [];
   const c: Ctx = { end, signal: o.signal, fetcher: o.fetcher, notes };
+  // Vài chục ảnh cùng chờ một nút Dừng là bình thường, không phải rò rỉ: không để Node ghi cảnh báo mỗi lượt.
+  if (o.signal) setMaxListeners(0, o.signal);
   const qs: State[] = p.queries.map((q) => ({ ...q, hits: new Map(), pool: [], got: [], blind: [], order: [] }));
   // Hỏi danh sách không được ăn hết giờ: nửa sau dành cho tải ảnh.
   await gather(qs, { ...c, end: t0 + (end - t0) * 0.55 });
@@ -344,7 +347,7 @@ export async function findImages(input: Record<string, unknown>, o: PicOpts = {}
   })));
   const items = groups.flat(), all = qs.flatMap((s) => s.got.map((x) => x.cell));
   const image = await sheet(all.flatMap((d, i) => (d ? [{ d, n: i + 1 }] : [])));
-  prime(items.map((i) => i.url), o.fetcher);
+  prime(items.map((i) => i.url), o);
   console.log(`[pictures] ${qs.length} truy vấn, ${items.length} ảnh, ${notes.length} ghi chú, ${Date.now() - t0} ms`);
   return {
     content: report(qs, groups, notes), image, mime: image ? "image/jpeg" : undefined, is_error: !items.length, items,
@@ -534,10 +537,10 @@ const cellOf = (url: string, c: Ctx) => once(url, async () => {
     .catch(() => { throw new Broken("Tệp ảnh bị hỏng"); });
 }, cells);
 /** Tải trước bản lớn vào bộ đệm ảnh ở nền, nhường mọi lời gọi khác. exact: không để bản nhỏ hơn chiếm chỗ bản lớn. */
-function prime(urls: string[], fetcher?: Fetcher) {
+function prime(urls: string[], { fetcher, signal }: PicOpts) {
   const end = Date.now() + 120_000;
   for (const u of urls.slice(0, PRIME)) {
-    void cachedImage(u, () => loadImage(u, { end, fetcher, low: true, exact: true }));
+    void cachedImage(u, () => loadImage(u, { end, fetcher, signal, low: true, exact: true }));
   }
 }
 

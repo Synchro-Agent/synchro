@@ -220,6 +220,14 @@ try {
     m.world.delay = 0;
     const r = await find(m, { queries: [{ q: "cat" }] });
     ok(r.items.length === 6, "lượt sau tìm lại được bình thường", r.items.length);
+    const m2 = await kho({ files: names(20).map((n) => file(n)), search: { dog: names(20) } }), c2 = new AbortController();
+    const big = () => m2.calls.filter((x) => x.url.includes("/1280px-")).length;
+    m2.world.hook = (kind, u) => (u.pathname.includes("/1280px-") ? { delay: 150 } : null);
+    await find(m2, { queries: [{ q: "dog", count: 12 }] }, { signal: c2.signal });
+    c2.abort();
+    const had = big();
+    await new Promise((ok2) => setTimeout(ok2, 900));
+    ok(big() - had <= 1, "dừng lượt: thôi tải trước bản lớn ở nền", [had, big()]);
   }
 
   console.log("8. Ảnh nhúng: đổi cỡ Commons không phục vụ sang cỡ chuẩn, tệp gốc bị giới hạn thì dùng bản thu nhỏ");
