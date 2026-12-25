@@ -14,8 +14,8 @@ import { Menu } from "../ui";
 import { desk, useDeskStatus, type FolderChip } from "./bridge";
 import { FOLDER_LIMITS } from "../../shared/desktop/folderscan";
 import {
-  disconnectFolder, folderState, onFolderState, setLocalOnly, setSecrets, syncFolders, undrop, type FolderRow,
-  type FolderState,
+  disconnectFolder, folderState, onFolderState, setLocalOnly, setSecrets, syncFolders, syncWhileTyping, undrop,
+  type FolderRow, type FolderState,
 } from "./folderlive";
 
 type Say = (m: string) => void;
@@ -88,9 +88,15 @@ export function FolderBar(
       last = Date.now();
       void syncFolders(chat).catch(warn("focus sync"));
     };
+    // Bắt đầu gõ trong ô soạn: đồng bộ sẵn, lúc gửi khỏi chờ cả lần quét lẫn hai lượt đi về máy chủ.
+    const typing = (e: Event) => {
+      if (e.target instanceof Element && e.target.closest(".composer")) syncWhileTyping(chat);
+    };
     window.addEventListener("focus", back);
     document.addEventListener("visibilitychange", back);
+    document.addEventListener("input", typing);
     return () => {
+      document.removeEventListener("input", typing);
       window.removeEventListener("focus", back);
       document.removeEventListener("visibilitychange", back);
     };
