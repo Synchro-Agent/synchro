@@ -439,6 +439,13 @@ function Space({ me }: { me: BootData["user"] }) {
     const p = last?.done ? fixedPanel(blocksOf(unredact(last.ai)), n) : null;
     if (p) w.setPanel(p);
   }, [s.busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Lượt xong mà có gọi công cụ thì git của phiên có thể đã khác: bảng tổng quan và nhánh ở đầu khung đọc lại.
+  const ran = useRef<number | null>(null);
+  useEffect(() => {
+    const was = ran.current;
+    ran.current = s.busy ? sid : null;
+    if (!s.busy && was !== null && was === sid && s.path.at(-1)?.steps?.length) void w.afterTurn(was);
+  }, [s.busy, sid]); // eslint-disable-line react-hooks/exhaustive-deps
   const clearAll = async () => {
     if (cp?.sync) {
       try {

@@ -67,15 +67,20 @@ export function useWorkspace({ sid, ensureSid, say, fills }: {
     wsStatus().then(setStatus, (e: unknown) => console.warn("[code-space] chưa hỏi được workspace", e));
   }, [setStatus]);
   const git = sid !== null ? gitMap[sid] : undefined;
-  const refreshGit = useCallback(async (id: number | null) => {
-    if (id === null || !useCodeUi.getState().status?.available) return;
-    try { await readGit(id); }
-    catch (e) { console.warn("[code-space] chưa đọc được git", e); }
-  }, [setGit]);
-  // Workspace đang chạy thì đọc git của phiên (không bật máy chỉ để xem trạng thái).
+  // Workspace đang chạy thì đọc git của phiên (không bật máy chỉ để xem trạng thái). Phiên đã có số cũ cũng đọc lại:
+  // lúc đang ở phiên khác, lượt chạy nền của nó có thể đã đổi tệp.
   useEffect(() => {
-    if (sid !== null && status?.available && status.running && !gitMap[sid]) void refreshGit(sid);
-  }, [sid, status?.available, status?.running]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (sid === null || !status?.available || !status.running) return;
+    readGit(sid).catch((e: unknown) => console.warn("[code-space] chưa đọc được git", e));
+  }, [sid, status?.available, status?.running]);
+  /** Lượt vừa xong có gọi công cụ: tệp có thể đã đổi, và workspace có thể vừa được bật để làm việc đó. */
+  const afterTurn = useCallback(async (id: number) => {
+    try {
+      const st = await wsStatus();
+      setStatus(st);
+      if (st.available && st.running) await readGit(id);
+    } catch (e) { console.warn("[code-space] chưa đọc lại được git sau lượt", e); }
+  }, [setStatus]);
   // Đổi phiên: khung soạn code block là của phiên cũ nên đóng; khung workspace đang mở thì mở lại cho phiên mới.
   const first = useRef(true);
   useEffect(() => {
@@ -138,7 +143,7 @@ export function useWorkspace({ sid, ensureSid, say, fills }: {
     showInTree(sid, path); open("files");
   };
   return {
-    reveal, status, git, setGit: (g: Parameters<typeof setGit>[1]) => { if (sid !== null) setGit(sid, g); }, refreshGit,
+    reveal, status, git, setGit: (g: Parameters<typeof setGit>[1]) => { if (sid !== null) setGit(sid, g); }, afterTurn,
     // Ghi git theo mã phiên của chính thao tác: clone / đổi nhánh xong sau khi phiên mới được tạo, lúc trang còn giữ
     // mã phiên cũ (null) trong hàm setGit ở trên.
     setGitOf: setGit,

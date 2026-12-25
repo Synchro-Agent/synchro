@@ -11,7 +11,7 @@ import "./styles/vendor/xterm.css";
 import * as I from "./icons";
 import { Mark } from "./brand";
 import { AskText } from "./modals";
-import { gitOp, isLocalUrl, useCodeUi, wsOp, type GitState, type PrInfo, type WsStatus } from "./wsclient";
+import { gitOp, isLocalUrl, readGit, useCodeUi, wsOp, type GitState, type PrInfo, type WsStatus } from "./wsclient";
 import { Spinner } from "./spinner";
 import { toastBelow } from "./toastplace";
 import { createScreenView, type ScreenState, type ScreenView } from "./screenview";
@@ -95,6 +95,18 @@ function Term({ sid, kind, visible }: { sid: number; kind: "log" | "term"; visib
       t.loadAddon(fit);
       t.open(host.current);
       xtermList().add(t);
+      // bash báo sẵn khi nào một lệnh chạy: dấu nhắc bật chế độ dán có ngoặc (CSI ? 2004 h), Enter tắt nó rồi lệnh mới
+      // chạy. Tắt rồi bật lại là lệnh vừa xong, tệp hay nhánh của phiên có thể đã khác: đọc lại git.
+      let ran = false;
+      const paste = (final: "h" | "l") => t.parser.registerCsiHandler({ prefix: "?", final }, (p) => {
+        if (!p.includes(2004)) return false;
+        if (final === "h" && ran) {
+          readGit(sid).catch((e: unknown) => console.warn("[terminal] chưa đọc lại được git", e));
+        }
+        ran = final === "l";
+        return false;
+      });
+      if (kind === "term") { paste("h"); paste("l"); }
       const refit = () => { try { if (host.current?.offsetWidth) fit.fit(); } catch {} if (ws?.readyState === 1) ws.send(JSON.stringify({ r: [t.cols, t.rows] })); };
       let retries = 0, timer: ReturnType<typeof setTimeout> | null = null;
       stopRetry = () => { if (timer) clearTimeout(timer); };
