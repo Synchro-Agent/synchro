@@ -136,6 +136,13 @@ async function states(snap, { narrow, desk }) {
     if (!(await t.until(wait, 15000))) await click(open, label);
     await until(wait, 45000, label); await sleep(400);
     await snap(label); };
+  // Màn hẹp: nút ở đầu khung nằm trong menu •••.
+  const head = async (btn, item, label) => {
+    if (await ev(`!!${tid(btn)}?.offsetWidth`)) return click(tid(btn), label);
+    await click(tid("cs-head-more"), "menu •••");
+    await until(`!!${tid(item)}`, 15000, "mục trong menu •••"); await snap("menu •••");
+    await click(tid(item), label);
+  };
   await go();
   await snap("phiên mới");
   if (desk) {
@@ -174,8 +181,15 @@ async function states(snap, { narrow, desk }) {
     await t.hover(r[0], r[1]); await sleep(700); await snap("bảng model: " + n);
   }
   await esc(); await esc();
-  await menu("bảng ngữ cảnh", tid("cs-ctx-button")); await esc();
-  await menu("bảng mức dùng", tid("cs-usage-button")); await sleep(600); await snap("bảng mức dùng"); await esc();
+  // Có cụm số đo của Prism hay thanh hẹp thì hai vòng nằm trong menu ⋮.
+  const ring = async (label, id) => {
+    if (await ev(`!!${tid(`cs-${id}-button`)}?.offsetWidth`)) return menu(label, tid(`cs-${id}-button`));
+    await click(tid("cs-more-button"), "menu thêm");
+    await until(`!!${tid(`cs-${id}-item`)}`, 15000, "mục trong menu ⋮");
+    await menu(label, tid(`cs-${id}-item`), `!!${tid(id === "ctx" ? "agy-context-popup" : "agy-stats-popup")}`);
+  };
+  await ring("bảng ngữ cảnh", "ctx"); await esc();
+  await ring("bảng mức dùng", "usage"); await sleep(600); await snap("bảng mức dùng"); await esc();
   await menu("menu thêm", tid("cs-more-button"));
   await click(tid("cs-rules-item"), "luật dự án"); await snap("luật dự án"); await esc();
   await click(tid("cs-editor"), "ô soạn"); await t.type("/"); await sleep(500); await snap("menu lệnh");
@@ -183,7 +197,8 @@ async function states(snap, { narrow, desk }) {
   await t.key("Backspace", "Backspace", 8); await sleep(200);
   await t.key("k", "KeyK", 75, 4); await until(`!!${q(".agy-fastpick")}`, 45000, "bảng lệnh"); await sleep(300);
   await snap("bảng lệnh"); await esc();
-  await menu("hộp repo", tid("project-header"), `!!${q(".gh-modal")}`); await sleep(1200); await snap("hộp repo");
+  await head("project-header", "cs-head-github", "hộp repo"); await until(`!!${q(".gh-modal")}`, 45000, "hộp repo");
+  await sleep(1200); await snap("hộp repo");
   await esc(); await ev(`${q(".gh-head .icon-btn")}?.click()`); await sleep(300);
 
   await side(true);
@@ -224,8 +239,9 @@ async function states(snap, { narrow, desk }) {
   await esc();
   await click(`document.querySelector('[data-testid="user-message-document-chip"][data-kind="error"]')`, "xem log");
   await snap("xem đính kèm"); await esc();
-  await click(tid("toggle-overview-panel"), "tổng quan"); await until(`!!${tid("overview-panel")}`, 45000, "tổng quan");
-  await sleep(1500); await snap("tổng quan"); await click(tid("toggle-overview-panel"), "đóng tổng quan");
+  const rail = (label) => head("toggle-overview-panel", "cs-head-overview", label);
+  await rail("tổng quan"); await until(`!!${tid("overview-panel")}`, 45000, "tổng quan");
+  await sleep(1500); await snap("tổng quan"); await rail("đóng tổng quan");
   // Linh vật của Prism đứng trên mép ô soạn và nhận bấm: đưa nút ra giữa màn trước khi bấm.
   const run = `document.querySelector('.cs-turn [data-cb] button[title="Chạy thử"]')`;
   await ev(`${run}.scrollIntoView({ block: "center" })`); await sleep(500);
@@ -233,20 +249,15 @@ async function states(snap, { narrow, desk }) {
   await until(`!!${tid("cs-art-code")}`, 45000, "khung chạy thử"); await sleep(800); await snap("khung chạy thử");
   await click(tid("cs-art-code"), "thẻ mã"); await sleep(2500); await snap("khung soạn mã");
   await closePane();
-  for (const [n, k, ok] of [["khung Terminal", "toggle-aux-sidebar", "bottom-terminal-panel"],
-    ["khung Tệp", "cs-pane-files", "cs-files"], ["khung Trình duyệt", "cs-pane-browser", "sidecar-iframe-slot"]]) {
-    // Điện thoại: Terminal và Tệp mở từ bảng Tổng quan, đầu khung nhường chỗ cho tên phiên.
-    if (narrow && k !== "cs-pane-browser") {
-      if (!(await ev(`!!${tid("overview-panel")}`))) await click(tid("toggle-overview-panel"), "tổng quan");
-      await until(`!!${tid("overview-panel-row-files")}`, 45000, "hàng Tệp ở Tổng quan");
-      await click(tid(k === "cs-pane-files" ? "overview-panel-row-files" : "overview-panel-row-terminal"), n);
-    } else await click(tid(k), n);
+  for (const [n, k, item, ok] of [["khung Terminal", "toggle-aux-sidebar", "cs-head-terminal", "bottom-terminal-panel"],
+    ["khung Tệp", "cs-pane-files", "cs-head-files", "cs-files"],
+    ["khung Trình duyệt", "cs-pane-browser", "cs-head-browser", "sidecar-iframe-slot"]]) {
+    await head(k, item, n);
     await until(`!!${tid(ok)}`, 45000, n);
     if (k === "cs-pane-browser") await until(`!!${q(".bp-nt-in")}`, 45000, "thẻ mới của trình duyệt");
     await sleep(3000); await snap(n);
     if (narrow) await closePane();
   }
-  if (narrow && await ev(`!!${tid("overview-panel")}`)) await click(tid("toggle-overview-panel"), "đóng tổng quan");
   if (!narrow) await closePane();
 
   // Bôi chọn trong khối mã: nút nổi, rồi ô viết lại.
