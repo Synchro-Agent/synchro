@@ -2,6 +2,8 @@
 // (ui/motion.ts) đóng gói bằng webpack trong Chrome ẩn, bấm bằng chuột thật, đọc nền của từng hàng ở mỗi khung hình.
 // - Chọn đoạn chat khác: hàng mới có đúng nền chọn ngay khung hình đầu, hàng cũ hết nền chọn ngay; các hàng ở giữa
 //   không đổi nền; không có tấm nào được thêm vào danh sách để trượt.
+// - Mục điều hướng (Dự án, Artifacts…) đổi trang bằng View Transitions: hàng vừa bấm không tắt nền một nhịp nào giữa
+//   lúc bấm và lúc trang mới hiện, kể cả khi trang mới vẽ chậm.
 // - Nhấn giữ một hàng: nền không đậm hơn nền của hàng đang chọn (không chớp đậm rồi nhạt).
 // - Đưa chuột qua các hàng: chỉ hàng dưới con trỏ có nền, không có vệt ở hàng vừa đi qua.
 // - Nút chọn đoạn (.ds-seg, .group) và mục của Cài đặt (.s-item): cùng quy tắc.
@@ -18,7 +20,8 @@ const ok = (c, n, x = "") => {
   console.log(c ? "  ✓" : "  ✗", n, c ? "" : JSON.stringify(x ?? null).slice(0, 600));
 };
 const bundle = await bundleUi(`
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
+import { motionHook } from "./ui/motionhook";
 import { createRoot } from "react-dom/client";
 import { Sidebar } from "./ui/Sidebar";
 import { installMotion } from "./ui/motion";
@@ -31,9 +34,18 @@ useChatStore.getState().setCur(6);
 const Pick = ({ box, item, n }) => { const [on, set] = useState(0);
   return <div className={box}>{Array.from({ length: n }, (_, i) =>
     <button key={i} className={item + (i === on ? " on" : "")} onClick={() => set(i)}>Mục {i}</button>)}</div>; };
-const hx = { current: new Proxy({}, { get: () => () => {} }) };
-const App = () => { const cur = useChatStore((s) => s.cur);
-  return <div className="app"><aside className="sidebar"><Sidebar view="chat" cur={cur} curProj={null}
+let go = () => {};
+const hx = { current: new Proxy({}, { get: (_, k) => (k === "setView" ? (v) => go(v) : () => {}) }) };
+const App = () => { const cur = useChatStore((s) => s.cur), [view, setView] = useState("chat"), [slow, late] = useState(0);
+  // như Home: đổi trang qua cảnh chuyển, báo khi trang đã vẽ; trang mới vẽ xong sau 90ms
+  go = (v) => { if (v === view) return;
+    if (motionHook.swap) motionHook.swap("space", () => { setView(v); setTimeout(() => late((n) => n + 1), 90); });
+    else setView(v); };
+  useLayoutEffect(() => { if (slow) motionHook.ready?.(); }, [slow]);
+  return <div className="app"><aside className="sidebar"><div className="nav">
+    {[["projects", "Dự án"], ["artifacts", "Artifacts"]].map(([v, l]) => <button key={v} onClick={() => go(v)}
+      className={"nav-item " + (view === v ? "active" : "")}><span className="nav-l">{l}</span></button>)}</div>
+    <Sidebar view={view} cur={cur} curProj={null}
     approvalChat={null} hx={hx} /></aside>
     <main className="main" style={{ padding: 40 }}><Pick box="ds-seg" item="" n={4} /><br /><br />
       <Pick box="group" item="" n={4} />
@@ -106,6 +118,20 @@ try {
       ok(r.seen[to].every((c) => alpha(c) <= alpha(picked) + 0.001), `${tag}: lúc nhấn không đậm hơn nền chọn`,
         r.seen[to]);
     }
+    // Mục điều hướng: đo riêng vì nền của hàng chỉ được đổi đúng một lần, từ nền rê sang nền chọn.
+    const NAV = ".sidebar .nav-item", names = await t.ev(`[...document.querySelectorAll("${NAV}")].map((r) => r.textContent)`);
+    const i = names.findIndex((n) => /Dự án|Projects/.test(n)), j = names.findIndex((n) => /Artifacts/.test(n));
+    await t.click(...await at(NAV, i)); await sleep(1200);
+    const lit0 = await t.ev(`getComputedStyle(document.querySelectorAll("${NAV}")[${i}]).backgroundColor`);
+    await t.hover(...await at(NAV, j)); await sleep(300);
+    await t.ev(WATCH(NAV)); await sleep(60);
+    await t.click(...await at(NAV, j)); await sleep(1200);
+    const n = await t.ev("window.__stop()");
+    ok(n.sel[j] && !n.sel[i], `đổi trang (${theme}): bấm là chọn`, { names, sel: n.sel });
+    ok(n.seen[j].length === 2 && n.seen[j][1] === lit0, `đổi trang (${theme}): hàng vừa bấm không tắt nền nhịp nào`,
+      { lit0, seen: n.seen[j] });
+    ok(n.seen[i].length === 2 && n.seen[i][1] === CLEAR, `đổi trang (${theme}): hàng cũ hết nền một lần`, n.seen[i]);
+    await t.click(...await at(".chat-item", 4)); await sleep(1200);
     const p = await at(".chat-item", 2), q = await at(".chat-item", 5);
     await t.hover(...p); await sleep(300);
     await t.hover(...q);

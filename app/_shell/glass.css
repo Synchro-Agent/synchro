@@ -228,6 +228,9 @@ html body :is(.nav-item,.chat-item,.menu-item):hover{background:var(--row-hover)
 html body .menu-item:active{background:var(--row-press)}
 html body :is(.nav-item,.chat-item):active,html body :is(.nav-item,.chat-item).active{
   background:var(--row-active);box-shadow:none}
+/* Hàng vừa bấm, trong lúc chờ trang mới (ui/motion.ts): nền chọn chuyển sang nó ngay, hàng cũ thôi được chọn. */
+html body .sidebar[data-picking] :is(.nav-item,.chat-item).active:not([data-picked]){background:transparent}
+html body .sidebar[data-picking] [data-picked]{background:var(--row-active)}
 html body :is(.icon-btn,.chev):hover{background:var(--row-hover);transition-duration:var(--sy-hover-in)}
 html body :is(.icon-btn,.chev):active{background:var(--row-press)}
 /* Rê lên hàng đang chọn thì vẫn giữ nền chọn: không nhạt đi thành nền rê. */
