@@ -248,15 +248,15 @@ export async function status(cli: Cli, scope: string, o: { fresh?: boolean; stal
 /**
  * Kiểm tra sẵn trạng thái đăng nhập CLI của mọi tài khoản từng đăng nhập, ngay khi máy chủ khởi động. Lần kiểm tra đầu chạy CLI
  * (`auth status`, `models`…) mất tới 20–30 giây khi máy vừa build xong; không làm sẵn thì bộ chọn model của người mở trang đầu tiên sau
- * deploy chờ trống chừng ấy. Chạy lần lượt từng cái để không dồn tải.
+ * deploy chờ trống chừng ấy. Chạy lần lượt từng cái để không dồn tải. first: người dùng làm trước, theo thứ tự.
  */
-export async function warmStatuses() {
+export async function warmStatuses(first: string[] = []) {
   let names: string[] = [];
   try { names = fs.readdirSync(path.join(DATA_DIR, "engine-tokens")); } catch { return; }
-  for (const n of names) {
-    const m = /^(claude|codex|agy|grok)-([A-Za-z0-9_-]+)\.login$/.exec(n);
-    if (m) await status(m[1] as Cli, m[2]).catch(() => null);
-  }
+  const rank = new Map(first.map((u, i) => [safeScope(u), i]));
+  const all = names.map((n) => /^(claude|codex|agy|grok)-([A-Za-z0-9_-]+)\.login$/.exec(n)).filter((m) => m !== null)
+    .sort((a, b) => (rank.get(a[2]) ?? Infinity) - (rank.get(b[2]) ?? Infinity) || a[0].localeCompare(b[0]));
+  for (const m of all) await status(m[1] as Cli, m[2]).catch(() => null);
 }
 
 // ---------------------------------------------------------------- đăng nhập

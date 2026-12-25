@@ -323,7 +323,8 @@ function dropEphemeral(id: string, uid: string, conv: string | null) {
 // Chờ quá lâu nghĩa là các lượt trước đang kẹt: báo để người dùng quyết, không treo mãi.
 const QUEUE_WAIT_MS = 30 * 60_000;
 
-function launch(id: string, kind: string, body: Record<string, unknown>, user: UserRow, conv: string | null, seed?: { at: number; authMs: number }) {
+function launch(id: string, kind: string, body: Record<string, unknown>, user: UserRow, conv: string | null,
+  seed?: { at: number; authMs: number }, before?: Promise<void>) {
   const ctl = new AbortController();
   live.set(id, { store: "sqlite", at: Date.now(), s: 0, text: "", ctl, conv, uid: user.id, inbox: [], kind });
   remotePoll();
@@ -335,6 +336,8 @@ function launch(id: string, kind: string, body: Record<string, unknown>, user: U
   scope.run({ id }, () => go(() => {
     (async () => {
       const q0 = Date.now();
+      // Dừng trong lúc còn chờ: acquire bên dưới thấy tín hiệu và kết thúc lượt là đã dừng.
+      if (before) await Promise.race([before, aborted(ctl.signal)]);
       const slot = await acquire({ uid: user.id, lane: "run", limit: turnsLimit(user), total: turnsTotal(user), signal: ctl.signal, maxWaitMs: QUEUE_WAIT_MS, onWait: (w) => progress("note", WAIT_NOTE[w]) });
       addSpan("queue", "queue", q0);
       if (slot === "cancelled") return { http: 200, json: { text: "", cancelled: true } };
@@ -373,6 +376,9 @@ function launch(id: string, kind: string, body: Record<string, unknown>, user: U
   }));
 }
 
+const aborted = (s: AbortSignal) => new Promise<void>((ok) => {
+  if (s.aborted) ok(); else s.addEventListener("abort", () => ok(), { once: true });
+});
 /** Tạo lượt mới và chạy ngay ở nền; trả về id để trình duyệt theo dõi. */
 /** seed: lúc yêu cầu tới và thời gian kiểm tra phiên (route /api/llm), để đo độ trễ từ đầu. */
 export function startRun(user: UserRow, kind: string, body: Record<string, unknown>, conv?: string | null, seed?: { at: number; authMs: number }): string {
@@ -420,8 +426,11 @@ function workDone(d: ReturnType<typeof init>, r: Row) {
 
 /** Gọi một lần lúc máy chủ khởi động: lượt đang chạy dở khi máy chủ tắt được chạy lại (tối đa MAX_ATTEMPTS lần). */
 // Deploy xanh/lam: tiến trình này phục vụ yêu cầu (là secondary) từ trước khi nhận vai primary, nên lượt nó đang chạy không phải lượt dở dang.
-export function resumeInterrupted() {
+// ready: máy chủ đã nóng (bootready.ts). Các lượt chạy lại bắt đầu từng cặp cách nhau gapMs: cả loạt cùng lúc thì mỗi
+// lượt một CLI, tranh nhau hai nhân với chính lượt mới của người dùng.
+export function resumeInterrupted(ready: Promise<void> = Promise.resolve(), gapMs = 2500) {
   const d = init();
+  let n = 0;
   const rows = (d.prepare("SELECT * FROM runs WHERE status = 'running'").all() as Row[]).filter((r) => !live.has(r.id));
   for (const r of rows) {
     // Người dùng đã bấm Dừng trong lúc tiến trình cũ chạy nốt lượt này: kết thúc là đã dừng, không chạy lại.
@@ -439,7 +448,9 @@ export function resumeInterrupted() {
     if (done.length) { finish(r.id, 503, { error: `Máy chủ khởi động lại khi lượt này đang chạy. Lượt đã bắt đầu: ${done.slice(0, 3).join("; ")}. Synchro không tự chạy lại để tránh làm hai lần. Hãy kiểm tra kết quả rồi nhắn tiếp nếu cần.`, partialWork: true, ...kept }); continue; }
     d.prepare("UPDATE runs SET attempts = attempts + 1, updated_at = ? WHERE id = ?").run(Date.now(), r.id);
     scope.run({ id: r.id }, () => progress("note", "Máy chủ vừa khởi động lại, Synchro đang chạy lại lượt này"));
-    launch(r.id, r.kind, JSON.parse(r.req), user, r.conv);
+    const wait = Math.floor(n++ / 2) * gapMs;
+    launch(r.id, r.kind, JSON.parse(r.req), user, r.conv, undefined,
+      ready.then(() => (wait ? new Promise<void>((ok) => { setTimeout(ok, wait); }) : undefined)));
   }
   return rows.length;
 }

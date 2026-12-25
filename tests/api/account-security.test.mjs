@@ -92,7 +92,7 @@ console.log("6. /api/health");
 const h = await fetch(`${B}/api/health`);
 const hj = await h.json();
 ok((h.status === 200 || h.status === 503) && typeof hj.ok === "boolean" && hj.db === true && hj.build, "trả trạng thái, không cần đăng nhập", JSON.stringify(hj));
-const flagKeys = ["ok", "build", "db", "disk", "agent", "backup", "media", "desktop"];
+const flagKeys = ["ok", "build", "db", "disk", "agent", "backup", "media", "desktop", "ready"];
 ok(Object.keys(hj).every((k) => flagKeys.includes(k)), "chỉ có cờ trạng thái, không số liệu hay đường dẫn", JSON.stringify(hj));
 // media (đọc HEIC / Office cũ / OCR) là null trước lần đo đầu, sau đó chỉ gồm cờ đúng / sai.
 const media = hj.media ?? {};
