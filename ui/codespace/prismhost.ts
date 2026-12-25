@@ -170,7 +170,8 @@ async function migrateLegacy(tab: string, doc: string) {
 }
 
 /** Việc của chủ nhà mà menu tệp của Prism xin: đưa tệp ra trước trong cây thư mục, hoặc tải tệp về máy người dùng;
- *  "na": Prism vừa gọi một việc không áp dụng trên web (ảnh nền từ ổ đĩa, chế độ Trò chuyện của thanh bên). */
+ *  "na": Prism vừa gọi một việc không áp dụng trên web (ảnh nền hay gói .zip từ ổ đĩa, chế độ Trò chuyện của thanh
+ *  bên). */
 export type HostAsk = { op: "reveal"; path: string } | { op: "download"; path: string; url: string }
   | { op: "na"; what: "wallpaper" | "chat" };
 

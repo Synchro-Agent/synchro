@@ -13,7 +13,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { ADDED, NOTE, buildAll } from "../../tools/prism-vi/build.mjs";
+import { ADDED, PACK, buildAll, noteOf } from "../../tools/prism-vi/build.mjs";
 
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => {
@@ -32,12 +32,6 @@ const EXCLUDED = {
   "plugin.json": "khai báo plugin cho bộ cài của chủ nhà",
   "README.md": "tài liệu", "README.en.md": "tài liệu", "CHANGELOG.md": "tài liệu", "config.example.json": "tài liệu",
   "workbench/app.js": "trang workbench cho nhà phát triển",
-  "vendor/periodic-picker/pbr-grain-assets.js": "chỉ DLC bàn phím 3D",
-  "vendor/periodic-picker/audio-fx.js": "chỉ DLC bàn phím 3D",
-  "vendor/periodic-picker/oled-cyber-screen.js": "chỉ DLC bàn phím 3D",
-  "vendor/periodic-picker/keyboard-3d-gl.js": "chỉ DLC bàn phím 3D",
-  "vendor/periodic-picker/bento-ui.js": "chỉ DLC bàn phím 3D",
-  "vendor/periodic-picker/periodic-i18n-9loc.js": "chỉ DLC bàn phím 3D",
 };
 
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true })
@@ -69,7 +63,7 @@ ok(!missing.length, "danh sách mã băm không nhắc tệp đã mất", missin
 for (const f of ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]) ok(files.includes(f), `có tệp pháp lý ${f}`);
 ok(fs.readFileSync("vendor/README.md", "utf8").includes(COMMIT), "vendor/README.md ghi đúng commit gốc của Prism");
 const notExcluded = Object.keys(EXCLUDED).filter((f) => files.includes(f));
-ok(!notExcluded.length, "không chép bộ tiêm, bộ cài, tài liệu hay tệp chỉ của DLC 3D", notExcluded);
+ok(!notExcluded.length, "không chép bộ tiêm, bộ cài hay tài liệu", notExcluded);
 
 // 2. Ảnh master của hình nền: phía trang (tải bằng URL) cùng byte với cây máy chủ.
 for (const m of ["daylight-blinds.avif", "daylight-blinds-depth.png"]) {
@@ -96,7 +90,7 @@ if (fs.existsSync(path.join(UP, "cdp.js"))) {
     && !isSubseq(fs.readFileSync(path.join(UP, f), "utf8"), fs.readFileSync(path.join(TREE, f), "utf8")));
   ok(!notOnlyAdded.length, "tệp có tiếng Việt giữ nguyên mọi byte upstream (chỉ chèn thêm)", notOnlyAdded);
   const noNote = [...vi.keys()].filter((f) => /\.(c|m)?js$/.test(f)
-    && !fs.readFileSync(path.join(TREE, f), "utf8").replace(/^#!.*\n/, "").startsWith(`// ${NOTE}\n`));
+    && !fs.readFileSync(path.join(TREE, f), "utf8").replace(/^#!.*\n/, "").startsWith(`// ${noteOf(f)}\n`));
   ok(!noNote.length, "mỗi tệp mã có chèn tiếng Việt mở đầu bằng dòng ghi chú thay đổi", noNote);
   const notice = fs.readFileSync(path.join(TREE, "NOTICE"), "utf8");
   const unlistedVi = [...vi.keys(), ...ADDED].filter((f) => f !== "NOTICE" && !notice.includes(`  - ${f}\n`));
@@ -121,6 +115,18 @@ if (fs.existsSync(path.join(UP, "cdp.js"))) {
   ok(!extra.length, "không có tệp ngoài danh sách cài của upstream", extra);
   const stale = Object.keys(EXCLUDED).filter((f) => !install.has(f));
   ok(!stale.length, "mỗi tệp bị loại đúng là tệp upstream cài", stale);
+  // Gói bàn phím 3D: đúng bằng gói script của upstream đóng từ cây này, để người cài nhận đúng mã đang có trong kho.
+  const { buildPeriodic3dZip } = await import(path.join(UP, "scripts/build-dlc-pack.mjs"));
+  const outDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "prism-3d-")));
+  const built = buildPeriodic3dZip({ rootDir: TREE, outDir });
+  ok(fs.readFileSync(built.zipPath).equals(fs.readFileSync(path.join(`${TREE}-dlc`, PACK))),
+    "gói bàn phím 3D trùng từng byte với gói upstream đóng từ cây này", built.sha256);
+  const trust = createRequire(path.join(TREE, "cdp.js"))("./src/config/dlc-trust-roots.cjs");
+  const roots = Object.values(trust).find((v) => v?.["bento-ui.js"]) ?? {};
+  const unpinned = Object.entries(built.fileHashes).filter(([f, h]) => !roots[f]?.includes(h)
+    || !roots[f].includes(sha(path.join(UP, "vendor/periodic-picker", f)))).map(([f]) => f);
+  ok(!unpinned.length, "Prism nhận cả tệp 3D có tiếng Việt lẫn tệp gốc của upstream", unpinned);
+  fs.rmSync(outDir, { recursive: true, force: true });
 } else {
   console.log("  - bỏ qua so với upstream: không có bản clone ở", UP);
 }
