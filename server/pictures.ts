@@ -116,13 +116,13 @@ type Ctx = { end: number; signal?: AbortSignal | null; fetcher?: Fetcher; notes:
 async function readJson(r: Response): Promise<Record<string, unknown>> {
   const t = await r.text();
   let j: Record<string, unknown>;
-  try { j = JSON.parse(t); } catch { throw new Busy("trả về chữ không đọc được"); }
+  try { j = JSON.parse(t); } catch { throw new Busy("Kho ảnh trả về chữ không đọc được"); }
   const e = j?.error as { code?: string } | string | undefined;
   if (e || j?.errorKey) {
     const code = typeof e === "object" ? String(e?.code ?? "") : String(j.errorKey ?? e);
     // Sai tham số thì hỏi lại cũng vậy.
     if (/invalid|bad|missing|nosuch/i.test(code)) throw new Refused(400);
-    throw new Busy(code || "đang bận");
+    throw new Busy(code || "Kho ảnh đang bận");
   }
   return j;
 }
@@ -177,7 +177,7 @@ const category = (name: string, c: Ctx) => once(`cat:${name}`, async () => {
 });
 // Tìm kiếm qua API REST: cùng lúc Action API liên tục báo quá tải thì đường này vẫn trả lời (đo 25/12/2026).
 const search = (q: string, c: Ctx) => once(`find:${q}`, async () => {
-  if (Date.now() < busy.until) throw new Busy("đang bận");
+  if (Date.now() < busy.until) throw new Busy("Kho ảnh đang bận");
   try {
     const text = encodeURIComponent(`${q} filetype:bitmap`);
     const j = await api(`${COMMONS}/rest.php/v1/search/page?limit=40&q=${text}`, c);
@@ -248,7 +248,7 @@ async function openverse(q: string, c: Ctx): Promise<Meta[]> {
   return once(`ov:${q}`, async () => {
     const day = new Date().toISOString().slice(0, 10);
     if (ov.day !== day) { ov.day = day; ov.n = 0; }
-    if (ov.n >= OV_DAY) throw new Busy("hết lượt tìm trong ngày");
+    if (ov.n >= OV_DAY) throw new Busy("Kho ảnh hết lượt tìm trong ngày");
     ov.n++;
     const read = async (r: Response) => {
       const left = r.headers.get("x-ratelimit-available-anon_search");
@@ -518,11 +518,11 @@ const cellOf = (url: string, c: Ctx) => once(url, async () => {
       end: c.end, timeout: 8000, tries: 2, signal: c.signal, fetcher: c.fetcher, headers: IMG_HEADERS,
     })
     : await cachedImage(url, () => fetchOne(url, c));
-  if (!img || !/^image\/(?:jpeg|png|webp)$/.test(img.mime)) throw new Broken("không phải ảnh");
+  if (!img || !/^image\/(?:jpeg|png|webp)$/.test(img.mime)) throw new Broken("Tệp này không phải ảnh");
   const { default: sharp } = await import("sharp");
   return sharp(img.data).rotate().resize({ width: CELL_W, height: CELL_H, fit: "inside", withoutEnlargement: true })
     .flatten({ background: "#ffffff" }).jpeg({ quality: 85 }).toBuffer()
-    .catch(() => { throw new Broken("tệp ảnh hỏng"); });
+    .catch(() => { throw new Broken("Tệp ảnh bị hỏng"); });
 }, cells);
 /** Tải trước bản lớn vào bộ đệm ảnh ở nền, nhường mọi lời gọi khác. exact: không để bản nhỏ hơn chiếm chỗ bản lớn. */
 function prime(urls: string[], fetcher?: Fetcher) {

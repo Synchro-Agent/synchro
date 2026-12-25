@@ -2067,6 +2067,20 @@ Object.assign(VI2EN, {
   "Câu trả lời cũ đã được thay bằng lượt mới.": "The earlier reply was replaced by this new turn.", "Khôi phục bản cũ": "Restore the earlier version",
 });
 Object.assign(VI2EN, { "CLI chưa được cài": "The CLI isn't installed", "Codex định chạy lệnh trên máy chủ nên đã bị dừng": "Codex tried to run a command on the server, so it was stopped", "Đã dừng tạo ảnh.": "Stopped creating the image.", "Tạo ảnh chụp, tranh, logo, poster bằng gói đã đăng nhập": "Create photos, paintings, logos and posters with your signed-in plan", "Tạo ảnh": "Create image", "Chưa tạo được ảnh": "The image wasn't created", "Đăng nhập gói tạo được ảnh ở Providers": "Sign in to a plan that can create images in Providers", "Đăng nhập lại gói ở Providers để tạo ảnh": "Sign in to your plan again in Providers to create images", "Các gói đã đăng nhập chưa tạo được ảnh lúc này. Có thể đăng nhập thêm gói khác ở Providers": "Your signed-in plans can't create images right now. You can sign in to another plan in Providers", "Thiếu mô tả ảnh (prompt).": "The image description is missing.", "Mô tả ảnh quá dài (tối đa 4.000 ký tự).": "The image description is too long (4,000 characters at most).", "Ảnh gốc phải là PNG, JPEG hoặc WebP.": "The source image must be PNG, JPEG or WebP.", "Đang hiện": "Showing", "Gõ thêm để thu hẹp.": "Type more to narrow it down.", "Kết quả": "Results", "Dự án": "Projects" });
+// Tìm ảnh có giấy phép và lấy chất liệu của nhóm (chat/buildtools.ts, pictures.ts): nhãn và kết quả trong nhật ký làm việc.
+Object.assign(VI2EN, {
+  "Đang tìm ảnh": "Looking for pictures",
+  "Đang lấy chất liệu của nhóm": "Collecting the team's material",
+  "Kho ảnh đang bận": "The picture library is busy",
+  "Kho ảnh trả về chữ không đọc được": "The picture library sent an unreadable reply",
+  "Kho ảnh hết lượt tìm trong ngày": "The picture library's daily search limit is used up",
+  "Tệp này không phải ảnh": "This file is not a picture", "Tệp ảnh bị hỏng": "The picture file is damaged",
+});
+RULES_EN.push(
+  [/^Đang tìm ảnh: (.*)$/, (m) => `Looking for pictures: ${m[1]}`],
+  [/^(\d+) ảnh có giấy phép mở$/, (m) => `${m[1]} openly licensed ${m[1] === "1" ? "picture" : "pictures"}`],
+  [/^Chưa tìm được ảnh có giấy phép mở$/, () => "No openly licensed pictures found"],
+);
 // Nhãn công cụ trong nhật ký làm việc (chatengine.ts: describe, browsertools.ts: describeBrowser), hiện ở worklog.tsx.
 Object.assign(VI2EN, {
   "Đang": "Running", "ghi chú": "notes",

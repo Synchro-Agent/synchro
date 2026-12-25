@@ -61,6 +61,10 @@ import { claudeToolResults } from "../ai/claudeimages";
 import { subCli } from "../ai/subs";
 import { turnImages } from "../designrefs";
 import type { DesignOut } from "./prompt";
+import {
+  buildLabel, FIND_IMAGES, isBuildTool, pictureRunCap, PIC_RUN_NOTE, runBuildTool, type BuildTurn,
+} from "./buildtools";
+import { TEAM_TOOL } from "../orchestra/material";
 import { PROJECT_DOC_TOOL, readProjectFile } from "../projectdocs";
 import { stripAppliedNotes } from "../../shared/turnctx";
 import { ASPECTS, generateImages, HOUR_MAX as IMAGE_HOUR_MAX, IMAGE_TOOL_NAME, imageBudget, imageName, IMG_NAME, requestSlug, type ImgErr, type ImgOk } from "../ai/imagegen";
@@ -299,6 +303,8 @@ export type Exec = {
   steerHold?: boolean;
   /** Lượt làm sản phẩm thiết kế mới: mẫu tham chiếu và số vòng so với mẫu (designGate). */
   design?: DesignState;
+  /** Công cụ tìm ảnh và nhóm chuẩn bị chất liệu của lượt (buildtools.ts); không có là lượt không bật. */
+  build?: BuildTurn;
   /** Lời gọi công cụ bị cắt giữa chừng vì chạm trần đầu ra: không chạy, trả lời model cách chia nhỏ. */
   cut?: Set<string>;
   /** Kiểm việc giao hàng (delivery.ts): đã nhắc model một lần; câu trả lời đang chờ model tạo nốt tệp nó nói là đã có;
@@ -382,7 +388,10 @@ async function runCode(x: Exec, input: Record<string, unknown>): Promise<Run> {
   try {
     // Thư mục làm việc giữ nguyên giữa các lần chạy trong cùng đoạn chat: bước sau dùng lại tệp bước trước đã tải / tạo.
     const keep = x.conv ? x.conv.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 80) : undefined;
-    const timeout = typeof input.timeout === "number" ? input.timeout : undefined;
+    const asked = typeof input.timeout === "number" ? input.timeout : undefined;
+    // Script chỉ đi tìm và tải ảnh: từng chạy 4–7 phút mỗi lần vì chờ giới hạn tốc độ, trong khi find_images có sẵn.
+    const cap = pictureRunCap(code, x.build);
+    const timeout = cap === null ? asked : Math.min(asked ?? cap, cap);
     // Tệp người dùng gửi và ảnh đã tạo nằm ở inputs/. Chỉ máy giữ thư mục giữa các lần chạy mới không phải chép lại trong lượt này (E2B mỗi lần một máy mới).
     const inp = await runInputs(x.uid, x.msgs, x.madeImgs ?? [], keep && runner() !== "e2b" ? (x.inputsSent ??= new Set()) : undefined);
     // Phải xếp hàng (máy chủ bận, thiếu RAM, đang dựng video khác): người dùng thấy vị trí trong hàng ở dòng tiến trình NGAY TRONG LÚC chờ (dịch vụ
@@ -408,7 +417,7 @@ async function runCode(x: Exec, input: Record<string, unknown>): Promise<Run> {
     if (r.exit === 0 && !r.timedOut) noteSkipped(x, over);
     const skip = over.length ? `\n<not_delivered>\nCác tệp này KHÔNG tới người dùng và không có thẻ tải về: ${over.join("; ")}. Giới hạn ${RUN_LIMITS.fileSize / 1048576} MB mỗi tệp, ${RUN_LIMITS.total / 1048576} MB mỗi lần chạy. Nén lại (video: -crf cao hơn, hạ bitrate âm thanh) hoặc chia nhỏ rồi chạy lại; không làm được thì phải nói rõ với người dùng là tệp chưa giao được (thẻ tệp hiện "chưa giao được").\n</not_delivered>` : "";
     // Thẻ trạng thái đứng trước log: log dài cỡ nào model vẫn thấy đã giao tệp gì, ô Excel nào lỗi, đã xem ảnh nào.
-    return { ...runBlocks({ open: `<run_result language="${lang}" exit_code="${r.exit}">`, close: "</run_result>", tags: `${inputsNote(inp)}${files}${hold}${blank}${skip}${recalcNote(r.recalc)}${totals}${docx}${motion}${previewNote(pv)}`, stdout: r.stdout, stderr: r.stderr }), is_error: r.exit !== 0, used, ...(pv ? { image: pv.image } : {}) };
+    return { ...runBlocks({ open: `<run_result language="${lang}" exit_code="${r.exit}">`, close: "</run_result>", tags: `${inputsNote(inp)}${cap !== null && r.timedOut ? PIC_RUN_NOTE : ""}${files}${hold}${blank}${skip}${recalcNote(r.recalc)}${totals}${docx}${motion}${previewNote(pv)}`, stdout: r.stdout, stderr: r.stderr }), is_error: r.exit !== 0, used, ...(pv ? { image: pv.image } : {}) };
   } catch (e) {
     return { content: `Không chạy được code: ${(e as Error).message}`, is_error: true, used };
   }
@@ -1076,6 +1085,12 @@ async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
   if (x.cut?.has(c.id)) return { content: CUT_NOTE, is_error: true, used: { kind: "search", name: c.name } };
   const dk = deskOfCall(x, c);
   if (dk) return runDesk(x, c, dk);
+  if (isBuildTool(c.name, x.build) && !x.sess?.get(c.name)) {
+    const stops = [runSignal(), x.calls?.get(c.id)?.cancel].filter((v): v is AbortSignal => !!v);
+    const r = await runBuildTool(x.build!, x.uid, c, stops.length > 1 ? AbortSignal.any(stops) : stops[0]);
+    if (r.image) (x.heavy ??= []).push(c.id);
+    return { ...r, used: { kind: "search", name: c.name } };
+  }
   if (c.name === "update_plan") {
     const items = (Array.isArray(c.input?.items) ? c.input.items : []).map((i: { content?: unknown; status?: unknown }) => ({ content: String(i.content ?? "").slice(0, 120), status: ["pending", "in_progress", "completed"].includes(String(i.status)) ? String(i.status) : "pending" })).slice(0, 12);
     const shown = notePlan(x, "synchro", items);
@@ -1212,6 +1227,7 @@ function describe(x: Exec, c: Call) {
     const l = deskLabel(dk, c.name, c.input ?? {});
     return `Đang ${l.charAt(0).toLowerCase()}${l.slice(1)} · ${dk.name}`;
   }
+  if (isBuildTool(c.name, x.build) && !x.sess?.get(c.name)) return buildLabel(c);
   if (c.name === "load_skill") return n.startsWith("studio-") || n.startsWith("lib-") ? `Đang mở thư viện ${x.libs?.[n]?.[0]?.label ?? n}` : `Đang đọc skill ${n}`;
   if (c.name === "read_skill_file") return `Đang đọc tài liệu của skill ${n}`;
   if (c.name === "read_artifact") return "Đang đọc lại artifact";
@@ -1256,13 +1272,15 @@ const SECRET_KEY = /token|secret|password|passwd|api[_-]?key|authorization|cooki
 const argLine = (input: unknown) => { try { return JSON.stringify(input ?? {}, (k, v) => (k && SECRET_KEY.test(k) ? "***" : v)).slice(0, 200); } catch { return ""; } };
 // Công cụ chỉ đọc, chạy lại lượt không gây hại gì. Còn lại (connector ghi, chạy code, thao tác trình duyệt, ghi bộ não) có thể đã làm thay đổi
 // gì đó: lỗi giữa chừng thì không tự chạy lại lượt, kể cả bằng model khác. connector_call ở đây là lời gọi không tìm ra công cụ hay tham số hỏng (gọi được thì đã đổi thành tên công cụ thật): chưa chạy gì.
-const READ_TOOLS = new Set(["update_plan", "load_skill", "read_skill_file", "search_skills", "read_ref", "read_artifact", "check_artifact", "brain_search", "brain_read", "web_search", "connector_tools", "connector_reconnect", "connector_call", "browser_navigate", "browser_read", "browser_text", "browser_find", "browser_screenshot", "browser_scroll", "browser_wait", "browser_tabs", "browser_console", "browser_downloads"]);
+const READ_TOOLS = new Set([FIND_IMAGES, TEAM_TOOL.name, "update_plan", "load_skill", "read_skill_file", "search_skills", "read_ref", "read_artifact", "check_artifact", "brain_search", "brain_read", "web_search", "connector_tools", "connector_reconnect", "connector_call", "browser_navigate", "browser_read", "browser_text", "browser_find", "browser_screenshot", "browser_scroll", "browser_wait", "browser_tabs", "browser_console", "browser_downloads"]);
 // Đọc nội dung bên ngoài trong lượt: từ đó máy Mac hỏi lại cả việc đã cho phép trong phiên (prompt injection). Mọi
 // công cụ trình duyệt đều trả về chữ hay ảnh của trang (tiêu đề tab, nhật ký console, ảnh chụp); connector trả dữ liệu
 // của dịch vụ ngoài; chạy code có mạng có thể tải trang về. Tệp của dự án, artifact (có thể chép từ trang web) và bộ
 // nhớ (chưng cất từ những đoạn chat từng đọc web) cũng là chữ không do người dùng gõ trong lượt này.
 const TAINT_TOOLS = new Set([
   "web_search", "read_ref", "read_project_file", "read_artifact", "brain_search", "brain_read",
+  // Tên, mô tả ảnh và dữ kiện nhóm tìm được đều do người ngoài viết.
+  FIND_IMAGES, TEAM_TOOL.name,
 ]);
 /**
  * Tin nhắn có tệp đính kèm (tài liệu, tệp người dùng thả vào, thường là tệp nhận qua thư): nội dung không do người
