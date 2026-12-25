@@ -4,9 +4,14 @@
 // Tự chạy được, không cần dev:mock.
 import fs from "node:fs";
 import os from "node:os";
+import path from "node:path";
+import v8 from "node:v8";
+import vm from "node:vm";
 import { loadTs } from "../lib/ts.mjs";
 import { counter, engineHome, run, serveBridge, until } from "../lib/fastcli.mjs";
 
+v8.setFlagsFromString("--expose-gc");
+const gc = vm.runInNewContext("gc");
 const { n, ok } = counter();
 const H = engineHome("warmweb", { SYNCHRO_CLAUDE_POOL_MAX: "8" });
 const START = 1200;
@@ -96,7 +101,36 @@ try {
     "địa chỉ để dành: người khác không nhận được, chủ nhận đúng một lần", kept);
   mine.close(); theirs.close();
 
-  console.log("5. Trần bộ nhớ theo RAM trống");
+  console.log("5. Không để lại gì sau lượt");
+  {
+    CP.dropAll();
+    await until(() => false, 300);
+    const work = path.join(H.HOME, "work", "u1"), left = () => fs.readdirSync(work).filter((f) => f.startsWith(".synchro-live-"));
+    const long = `${SYS}\n\n${"Ghi chú riêng của người dùng. ".repeat(7000)}`;
+    await turn(A, "u1", "old", { system: long });
+    await until(() => CP.poolSpare(A.env.CLAUDE_CONFIG_DIR));
+    const old = new Date(Date.now() - 6 * 60_000);
+    for (const f of left()) fs.utimesSync(path.join(work, f), old, old);
+    const had = left().length;
+    fs.writeFileSync(path.join(work, ".synchro-live-moi.json"), "{}");
+    fs.writeFileSync(path.join(work, "cua-nguoi-dung.txt"), "x");
+    CP.dropAll();
+    ok(had >= 2 && await until(() => left().length === 1), "tiến trình thoát: hướng dẫn và địa chỉ cũ bị xóa khỏi đĩa", left());
+    ok(left()[0] === ".synchro-live-moi.json" && fs.existsSync(path.join(work, "cua-nguoi-dung.txt")),
+      "tệp vừa ghi (tiến trình khác đang mở) và tệp khác còn nguyên", fs.readdirSync(work));
+    // Bản đợi sẵn sống hàng giờ: phần nó giữ không được kéo theo tin nhắn, lịch sử hay tệp đính kèm của lượt.
+    let gone = 0;
+    const reg = new FinalizationRegistry(() => { gone++; });
+    await (async () => {
+      const att = { n: 1, kind: "image", mime: "image/png", name: "a.png", data: Buffer.alloc(3000, 7).toString("base64") };
+      reg.register(att, 1);
+      await turn(A, "u1", "big", { attachments: [att] });
+    })();
+    await until(() => CP.poolSpare(A.env.CLAUDE_CONFIG_DIR));
+    ok(await until(() => { gc(); return gone === 1; }), "bản đợi sẵn không giữ tệp đính kèm", gone);
+  }
+
+  console.log("6. Trần bộ nhớ theo RAM trống");
   {
     CP.dropAll();
     delete process.env.SYNCHRO_CLAUDE_POOL_MAX;

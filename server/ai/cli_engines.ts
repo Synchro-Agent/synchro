@@ -9,7 +9,7 @@ import { type Attachment, cliPlan, type Engine, type ErrorCode, type Event, type
 import { type Cli, cliRunning, CODEX_TURN_PREFIX, engineHome, find, IDLE_MS, leaveSession, makeDir, MAX_TURN_MS, type Proc, sessionLeft, sessionSeen, spawnCli, stripAnsi, turnHomeBase, writeEngineFile, type Exit } from "./cli_runtime";
 import { classify, redact } from "./errors";
 import {
-  claimSpare, forgetSession, keepSpare, poolStrike, prestart, readySpec, takeProcess, type PoolSpec,
+  claimSpare, forgetSession, keepSpare, POOL_FILE, poolStrike, prestart, readySpec, takeProcess, type PoolSpec,
 } from "./cli_pool";
 import { keepSlot } from "../turngate";
 import { scrubServerPaths } from "./imagefiles";
@@ -209,7 +209,7 @@ export function claudeLimits(info: unknown): RateWindow[] {
 // Lượt dùng tiến trình khởi động sẵn: đúng các cờ của lượt thường, thêm stream-json để gửi tin qua stdin. Các cờ này chỉ đọc lúc khởi động nên nằm trong khóa của hồ.
 // Lượt có công cụ (G2.2): cầu nối là địa chỉ sống của cuộc trò chuyện, ghi trong tệp cấu hình 0600 có tên theo địa chỉ + bộ công cụ (đổi bộ công cụ là khóa khác,
 // không dùng nhầm tiến trình đã liệt kê bộ cũ).
-const liveMcpFile = (cwd: string, live: { url: string; key: string }) => path.join(cwd, `.synchro-live-${crypto.createHash("sha256").update(`${live.url}\n${live.key}`).digest("hex").slice(0, 24)}.json`);
+const liveMcpFile = (cwd: string, live: { url: string; key: string }) => path.join(cwd, `${POOL_FILE}${crypto.createHash("sha256").update(`${live.url}\n${live.key}`).digest("hex").slice(0, 24)}.json`);
 // Bộ công cụ, quyền và hướng dẫn phải đúng từng chữ như lượt chạy tiến trình riêng (runTurn): model nhận cùng yêu cầu.
 type SpecReq = Pick<TurnRequest, "system" | "model" | "effort" | "env" | "workdir" | "web">
   & { mcp?: { live?: LiveAddr } };
@@ -227,7 +227,7 @@ function poolSpec(req: SpecReq, bin: string, own: string): PoolSpec {
   if (req.system && tooLong(req.system)) {
     // Tên theo nội dung: hướng dẫn đổi là tệp khác, tức khóa khác.
     const mark = crypto.createHash("sha256").update(req.system).digest("hex").slice(0, 24);
-    const file = path.join(cwd, `.synchro-sys-${mark}.txt`);
+    const file = path.join(cwd, `${POOL_FILE}${mark}.txt`);
     files.push({ path: file, text: req.system });
     args.push("--system-prompt-file", file);
   } else if (req.system) args.push("--system-prompt", req.system);
@@ -235,6 +235,12 @@ function poolSpec(req: SpecReq, bin: string, own: string): PoolSpec {
   const ce = cliEffort(req.effort);
   if (ce) args.push("--effort", ce);
   return { bin, args, files, env: live ? { ...req.env, MCP_TOOL_TIMEOUT: "1800000" } : req.env ?? {}, cwd, account: req.env?.CLAUDE_CONFIG_DIR ?? "", ...(live ? { tool: true } : {}) };
+}
+/** Cấu hình của lượt với một địa chỉ sống bất kỳ. Bản đợi sẵn giữ hàm này hàng giờ sau lượt nên chỉ chép phần cấu hình:
+ *  giữ cả yêu cầu là giữ theo tin nhắn, lịch sử và tệp đính kèm trong bộ nhớ. */
+function specMaker({ system, model, effort, env, workdir, web }: SpecReq, bin: string, own: string) {
+  return (live?: { url: string; key: string }) =>
+    poolSpec({ system, model, effort, env, workdir, web, mcp: live && { live } }, bin, own);
 }
 /** spoke: đã có chữ tới người dùng. acted: model đã định dùng công cụ (khối tool_use): lượt có thể đã làm gì đó, không được chạy lại từ đầu. */
 type ClaudeEnd = { done: boolean; failed: boolean; session: string | null; spoke: boolean; acted: boolean };
@@ -260,7 +266,7 @@ export class ClaudeCodeEngine implements Engine {
     const bin = find("claude");
     if (!bin) return false;
     const live = req.mcp?.live, tools = this.o.tools ?? "", account = req.env?.CLAUDE_CONFIG_DIR ?? "";
-    const make = (l?: { url: string; key: string }) => poolSpec({ ...req, mcp: l && { live: l } }, bin, tools);
+    const make = specMaker(req, bin, tools);
     let spec = make(live);
     // Câu đầu của đoạn chat mới: có bản đợi sẵn đúng cấu hình thì nhận nó cùng địa chỉ của nó.
     if (live?.adopt && !req.sessionId) spec = claimSpare(account, { key: live.key, make }, live.adopt) ?? spec;

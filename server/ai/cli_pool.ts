@@ -10,7 +10,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import { registerIdle, warmRoom } from "../turngate";
-import { makeDir, MAX_TURN_MS, spawnCli, writeEngineFile, type Exit, type Proc } from "./cli_runtime";
+import { redact } from "./errors";
+import { dropOldFiles, makeDir, MAX_TURN_MS, spawnCli, writeEngineFile, type Exit, type Proc } from "./cli_runtime";
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 /** tool: tiến trình của lượt có công cụ (cầu nối sống của một cuộc trò chuyện, G2.2): chỉ cuộc trò chuyện đó dùng lại được, nên giữ rảnh ít hơn (xem trimTools). */
@@ -91,6 +92,16 @@ export function poolStrike(why: string) {
   console.warn(`[pool] claude: tạm tắt hồ tiến trình ${PAUSE_MS / 60_000} phút`);
 }
 
+/** Tệp của hồ trong thư mục làm việc: địa chỉ cầu nối, hướng dẫn hệ thống (có hồ sơ, bộ nhớ, tài liệu dự án). */
+export const POOL_FILE = ".synchro-live-";
+// CLI đọc tệp một lần lúc khởi động, và mở lại tiến trình thì readySpec ghi lại tệp. Nên khi một tiến trình thoát, mọi tệp
+// đã qua chừng này phút đều hết việc: xóa, không để hướng dẫn cũ (kể cả ghi chú người dùng đã xóa) nằm lại trên đĩa.
+const FILE_OLD_MIN = 5;
+function cleanFiles(spec: PoolSpec) {
+  if (!spec.files?.length) return;
+  void dropOldFiles(spec.cwd, POOL_FILE, FILE_OLD_MIN)
+    .catch((e) => console.warn("[cli-pool] dọn tệp cấu hình cũ:", redact((e as Error).message)));
+}
 function launch(spec: PoolSpec, resume?: string): Entry {
   const proc = spawnCli(spec.bin, [...spec.args, ...(resume ? ["--resume", resume] : [])], { env: spec.env,
     cwd: spec.cwd, timeoutMs: LIFE_MS + MAX_TURN_MS });
@@ -106,6 +117,7 @@ function launch(spec: PoolSpec, resume?: string): Entry {
   })().catch(() => {});
   void proc.done.then((x) => {
     e.gone = true; g.entries.delete(e); e.wake?.();
+    cleanFiles(spec);
     // Chết khi chưa ai dùng mà không phải do Synchro tắt: thường là cờ không còn được CLI nhận.
     if (!e.dropped && !e.everUsed && x.code) poolStrike(`tiến trình đợi sẵn thoát với mã ${x.code}`);
   });

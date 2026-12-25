@@ -139,6 +139,21 @@ export async function listEngineDir(dir: string): Promise<string[]> {
   const r = await runCmd("sudo", sudoArgs(u, "ls", ["-1", dir]));
   return r.ok ? r.stdout.split("\n").filter(Boolean) : [];
 }
+/** Xóa các tệp tên bắt đầu bằng prefix, đã quá minutes phút, nằm ngay trong một thư mục của nhà engine. */
+export async function dropOldFiles(dir: string, prefix: string, minutes: number): Promise<void> {
+  const home = path.resolve(engineHome()), u = engineUser();
+  if (!path.resolve(dir).startsWith(home + path.sep)) throw new Error("Đường dẫn nằm ngoài thư mục engine.");
+  if (u) {
+    const old = [dir, "-maxdepth", "1", "-type", "f", "-name", `${prefix}*`, "-mmin", `+${minutes}`, "-delete"];
+    const r = await runCmd("sudo", sudoArgs(u, "find", old));
+    if (!r.ok) throw new Error(r.err.trim().slice(0, 200));
+    return;
+  }
+  for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+    const at = path.join(dir, f);
+    if (f.startsWith(prefix) && Date.now() - fs.statSync(at).mtimeMs > minutes * 60_000) fs.rmSync(at, { force: true });
+  }
+}
 /** Xóa hẳn một thư mục trong nhà engine (chỉ nhận đường dẫn nằm trong nhà engine). */
 export async function removeDir(dir: string): Promise<void> {
   const home = path.resolve(engineHome());

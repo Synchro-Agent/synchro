@@ -70,6 +70,8 @@ function reserveLive(uid: string, tools: BridgeTool[], hold?: number) {
   lives.byToken.set(t, { uid, key: "", target: null, tools, hold, used: Date.now(), spare: true });
   return { url: liveUrl(t), key: liveKey(tools, hold) };
 }
+/** Tách khỏi openBridge: hàm này được giữ hàng giờ sau lượt (cli_pool.keepSpare), không được giữ theo cả lượt chat. */
+const reserver = (uid: string, tools: BridgeTool[], hold?: number) => () => reserveLive(uid, tools, hold);
 /** Cuộc trò chuyện mang địa chỉ `cur` nhận địa chỉ để dành: cả hai trỏ vào cùng cầu nối, các lượt sau dùng cái mới. */
 function adoptLive(uid: string, url: string, cur: string): boolean {
   const t = url.slice(url.lastIndexOf("/") + 1), s = lives.byToken.get(t), l = lives.byToken.get(cur);
@@ -129,7 +131,7 @@ export function openBridge(o: { uid: string; tools: BridgeTool[]; call: Bridge["
     close: () => { bridges.delete(token); if (l?.target === token) { l.target = null; l.used = Date.now(); } for (const j of b.jobs.values()) j.ctl.abort(); b.jobs.clear(); for (const c of b.live.values()) c.abort(); },
     live: lt ? {
       url: liveUrl(lt), key: liveKey(o.tools, o.hold),
-      reserve: () => reserveLive(o.uid, o.tools, o.hold), adopt: (url: string) => adoptLive(o.uid, url, lt!),
+      reserve: reserver(o.uid, o.tools, o.hold), adopt: (url: string) => adoptLive(o.uid, url, lt!),
     } : undefined,
     /** Việc đã nhận job_id mà model chưa lấy kết quả: model kết thúc lượt sớm thì nhắc nó quay lại. */
     pendingJobs: () => [...b.jobs].map(([id, j]) => ({ id, name: j.name })),
