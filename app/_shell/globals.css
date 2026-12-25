@@ -1546,6 +1546,8 @@ b,strong,th{font-weight:var(--fw-strong)}
 .sp-hero em{font-style:italic;color:var(--accent)}
 .sp-compose textarea{width:100%;border:0;outline:none;resize:none;background:transparent;color:var(--text);font:inherit;font-size:var(--fs-4);line-height:1.55;min-height:72px}
 .sp-compose-f{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+/* Gợi ý phím tắt đẩy nút Tạo sang phải; nơi gợi ý bị ẩn (điện thoại, màn cảm ứng) thì nút tự giữ chỗ đó. */
+@media (max-width:640px),(hover:none) and (pointer:coarse){.sp-compose-f>.kbd-hint+.sp-go{margin-left:auto}}
 /* auto-fit: nhóm ít thẻ vẫn lấp đủ hàng, không để khoảng trống bên phải. */
 .sp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:8px}
 .sp-tcard{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;border-radius:var(--r-card);
@@ -4149,6 +4151,7 @@ html body .sk-user .sk-txt{background:color-mix(in srgb,var(--ds-inv-fg,#fff) 22
 /* Màn cảm ứng không có bàn phím (điện thoại, máy tính bảng): bỏ gợi ý phím tắt (⌘U, ⇧⌘,, ⌘ Enter…) và mục Phím tắt.
    Ở lớp này vì mục menu có display riêng với độ ưu tiên cao hơn. */
 @media (hover:none) and (pointer:coarse){.kbd-hint,.kbd-only,.pal-k,.pal-foot,.sy-kbd{display:none}}
+@media (max-width:640px){.kbd-hint{display:none}}
 /* B5: khai báo trước đây mang !important chỉ để thắng thứ tự. Lớp syn-over đứng sau syn nên các luật này thắng mọi luật thường của syn bất kể specificity; giữa chúng với nhau vẫn theo specificity rồi thứ tự. Sửa một luật ở trên thì tìm cùng selector ở đây. */
 @media (prefers-reduced-motion:reduce){
 .mk *,.lk *{animation:none;transition:none}
