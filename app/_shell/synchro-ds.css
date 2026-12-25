@@ -1381,7 +1381,7 @@ html body .sy-settings .s-item{height:34px;padding:0 10px;color:var(--ds-ink-2);
 html body .sy-settings .s-item:hover{background:var(--ds-hover);color:var(--ds-ink);
   transition-duration:var(--sy-hover-in)}
 html body .sy-settings .s-item.on{background:var(--ds-inv);color:var(--ds-inv-fg)}
-.sy-settings .s-body{padding:0 32px 40px}
+.sy-settings .s-body{padding:0 32px 32px}
 .sy-sbody-h{padding:0 16px 0 32px;border-bottom:1px solid var(--ds-line)}
 .sy-sbody-h h2{margin:0;font:var(--fw-title) var(--fs-5)/24px var(--font-sans)}
 .sy-sbody-h .close{position:static}
