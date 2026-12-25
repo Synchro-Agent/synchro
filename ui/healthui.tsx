@@ -5,7 +5,7 @@ import "./styles/settings.css";
 import { useCallback, useEffect, useState } from "react";
 import { call, ago, fmtDate } from "./adminui";
 import { useApp } from "./store";
-import { getLang, locale, tf, tr, trc } from "./i18n";
+import { getLang, locale, tf, tr, trc, trs } from "./i18n";
 import * as I from "./icons";
 import type { MemSample } from "../shared/types/health";
 import type { LoopSample } from "../shared/types/health";
@@ -25,6 +25,7 @@ type Health = {
   mail: { sent24: number; sent7: number; failed24: number; failed7: number; lastOkAt: number | null; lastFailAt: number | null; smtp: boolean; failures: { at: number; source: string; detail: string; n: number }[] };
   dns: { domain: string; spf: boolean; dkim: boolean; dmarc: boolean } | null;
   media?: MediaCaps | null;
+  skillPick?: { meaning: boolean; n: number };
   cli: { source: string; users24: number; users7: number; n24: number; n7: number; last: number }[]; cliRecent: { at: number; source: string; n: number; email: string | null }[];
   csp: { at: number; source: string; detail: string; n: number }[];
   backup: BackupStatus | null; watchdog: WatchdogState | null; wdEvents: { at: number; event: string; detail?: string }[];
@@ -124,6 +125,23 @@ function MediaRow({ t, d, cap }: { t: string; d: string; cap: MediaCap }) {
   );
 }
 
+// Không có khóa embedding thì việc tự chọn skill lùi về bảng từ khóa: trước đây chỉ có một dòng trong nhật ký máy chủ.
+function SkillPick({ s }: { s: { meaning: boolean; n: number } }) {
+  return (
+    <div className="row" data-notr>
+      <div>
+        <div className="t">{tr("Tự chọn skill")}</div>
+        <div className="d">{s.meaning
+          ? tf("Synchro so nghĩa của yêu cầu với {n} skill đã lập chỉ mục.", { n: s.n.toLocaleString(locale()) })
+          : trs("Chưa có khóa embedding nên Synchro chọn skill theo bảng từ khóa, dễ sót cách diễn đạt lạ.",
+            "Thêm khóa OpenAI hoặc Gemini ở Cài đặt → Providers để chọn theo nghĩa.")}</div>
+      </div>
+      <span className={`s-badge ${s.meaning ? "ok" : ""}`}>
+        {s.meaning ? trc("Theo nghĩa", "chọn skill") : trc("Theo từ khóa", "chọn skill")}</span>
+    </div>
+  );
+}
+
 function Kv({ k, v, bad, wrap }: { k: string; v: React.ReactNode; bad?: boolean; wrap?: boolean }) {
   return <div className={`adm-kv${wrap ? " wrap" : ""}`}><span>{k}</span><b data-notr style={bad ? { color: "#c6422f" } : undefined}>{v}</b></div>;
 }
@@ -205,6 +223,8 @@ export function HealthPanel({ Toggle }: { Toggle: (p: { on: boolean; set: (v: bo
         </p>
         {mediaRows().map((r) => <MediaRow key={r.k} t={r.t} d={r.d} cap={h.media![r.k]} />)}
       </>}
+
+      {h.skillPick && <SkillPick s={h.skillPick} />}
 
       {h.mem && (() => {
         const m = h.mem, first = m.history[0], hours = first ? (m.now.at - first.at) / 3_600_000 : 0, grew = first ? m.now.heapUsed - first.heapUsed : 0;

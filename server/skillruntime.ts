@@ -5,7 +5,7 @@ import { findFile, LIMITS, readSkillFile, readSkillRaw, SkillError, type Skill }
 import { execRun } from "./coderun";
 import { clipOut, runBlocks } from "../shared/runtext";
 import { activePatch, hashText, isMutating, looksLikeBug, markUsed, MAX_RETRIES, savePatch } from "./skillheal";
-import { rank } from "./skillroute";
+import { HAS_VI, looksVi, rank } from "./skillroute";
 
 // Một lượt chat có công cụ: việc nặng (tra nhiều nguồn web, dựng báo cáo / PDF qua nhiều lần chạy code) cần vài chục
 // bước; 10 bước từng buộc model trả lời dở dang khi còn đang thu thập dữ liệu.
@@ -192,7 +192,15 @@ export async function runSkillTool(list: Skill[], tool: string, input: Record<st
       const lib = typeof input?.library === "string" ? input.library : "", libs = ctx.libs;
       // Thư viện không có thật (model gõ sai tên) thì tìm cả kho, không trả về rỗng.
       const hits = search(list, q, lib && libs?.[lib] ? (s) => !!libs[s.name]?.some((l) => l.key === lib) : undefined);
-      return { content: hits.length ? `<search_results>\n${hits.map((s) => `  <skill><name>${esc(s.name)}</name><description>${esc(s.description)}</description></skill>`).join("\n")}\n</search_results>` : `Không có skill nào khớp "${q}". Hãy thử từ khóa khác hoặc trả lời bình thường.`, is_error: false, used: { kind: "search", name: q } };
+      // Tên và mô tả skill phần lớn bằng tiếng Anh, bảng khái niệm không thể đủ mọi việc: chưa thấy thì tìm lại.
+      const again = HAS_VI.test(q) || looksVi(q) ? " Tên và mô tả skill phần lớn bằng tiếng Anh: gọi lại"
+        + " search_skills một lần với từ khóa tiếng Anh của việc này." : "";
+      const rows = hits.map((s) => `  <skill><name>${esc(s.name)}</name><description>${esc(s.description)}`
+        + "</description></skill>").join("\n");
+      const content = hits.length
+        ? `<search_results>\n${rows}\n</search_results>${again && `\nKhông skill nào ở trên đúng việc?${again}`}`
+        : `Không có skill nào khớp "${q}".${again || " Hãy thử từ khóa khác."} Vẫn không có thì trả lời bình thường.`;
+      return { content, is_error: false, used: { kind: "search", name: q } };
     }
     if (tool === "run_skill_script" && !scripts) return { content: "Máy chủ chưa bật chạy script của skill. Hãy làm theo hướng dẫn mà không chạy script.", is_error: true, used };
     if (tool !== "load_skill" && tool !== "read_skill_file" && tool !== "run_skill_script") return { content: `Không có tool "${tool}"`, is_error: true, used };

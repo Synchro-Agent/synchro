@@ -12,6 +12,7 @@ import { CODESPACE_RULES_EN, CODESPACE_SAME, CODESPACE_VI2EN } from "./i18n-code
 import { ERR_RULES_EN, ERR_VI2EN } from "./i18n-chaterr";
 import { PLANLOGIN_RULES_EN, PLANLOGIN_VI2EN } from "./i18n-planlogin";
 import { WORK_RULES_EN, WORK_VI2EN } from "./i18n-work";
+import { CONN_RULES_EN, CONN_VI2EN } from "./i18n-connect";
 import { CX_VI2EN, cxActEn } from "./cxactions";
 export { cxActEn };
 import { DESK_VI2EN } from "./i18n-desktop";
@@ -1520,6 +1521,8 @@ addNew(VI2EN, PLANLOGIN_VI2EN);
 RULES_EN.push(...PLANLOGIN_RULES_EN);
 addNew(VI2EN, WORK_VI2EN);
 RULES_EN.push(...WORK_RULES_EN);
+addNew(VI2EN, CONN_VI2EN);
+RULES_EN.push(...CONN_RULES_EN);
 // Tên tính năng nhiều model cùng làm một việc: giữ nguyên ở cả hai ngôn ngữ. Thẻ của nhóm ghi "Workflow · 3 agent"
 // như chủ sản phẩm chọn (thuật ngữ giữ nguyên); mục VI2EN của "{n} agent" chỉ để tiếng Anh có số nhiều.
 SAME_WORDS.add("Orchestra");
