@@ -83,9 +83,13 @@ export function buildLabel(c: { name: string; input?: Record<string, unknown> })
 }
 
 // ---------------------------------------------------------------- run_code tự đi tìm ảnh
-const PIC_HOST = /\b(?:wikimedia|wikipedia|openverse|unsplash|pexels|pixabay|flickr)\b/i;
-// Script vừa lấy ảnh vừa dựng video hay tài liệu: phần lớn thời gian là dựng, giữ nguyên giới hạn cũ.
-const HEAVY = /\b(?:ffmpeg|moviepy|soffice|libreoffice|synchro-video|synchro-doc|puppeteer|playwright|chromium)\b/i;
+// Chỉ tính khi script gọi tới địa chỉ của kho ảnh: chữ "Wikimedia Commons" trong dòng ghi nguồn không phải đi tìm ảnh.
+const PIC_HOST = new RegExp("\\b(?:commons\\.wikimedia|(?:upload|thumb)\\.wikimedia|api\\.openverse|(?:images\\.|api\\.|www\\.)?"
+  + "unsplash|(?:images\\.|api\\.|www\\.)?pexels|pixabay|(?:www\\.|api\\.|live\\.static)?flickr)\\.(?:org|com)\\b", "i");
+// Script vừa lấy ảnh vừa dựng video, tài liệu hay phân tích dữ liệu: phần lớn thời gian là việc đó, giữ giới hạn cũ.
+const HEAVY = new RegExp("\\b(?:ffmpeg|moviepy|soffice|libreoffice|synchro-video|synchro-doc|synchro-chart|puppeteer|playwright"
+  + "|chromium|pptx|docx|openpyxl|xlsxwriter|reportlab|weasyprint|typst|pandoc|fitz|pypdf|pdfplumber|cv2|sklearn|pandas"
+  + "|matplotlib|whisper|tesseract|pip3? install|npm install)\\b", "i");
 export const PIC_RUN_SEC = 60;
 /** Trần giây cho một script chỉ đi tìm, tải ảnh; null: không phải loại đó. */
 export const pictureRunCap = (code: string, o?: BuildTurn | null) =>

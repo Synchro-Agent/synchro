@@ -173,6 +173,11 @@ try {
   ok(c.t === 60 && /use_find_images/.test(c.back), "dừng sau 60 giây, kết quả chỉ sang find_images", c);
   c = await code(`${GET}\nimport subprocess\nsubprocess.run(['ffmpeg', '-i', 'a.jpg', 'b.mp4'])`, { timeout: 600 });
   ok(c.t === 600 && !/use_find_images/.test(c.back), "script dựng video giữ nguyên 600 giây", c);
+  const cite = "# Ảnh: Wikimedia Commons, https://en.wikipedia.org/wiki/Hue\nprint('tạo tệp')";
+  c = await code(cite, { timeout: 300 });
+  ok(c.t === 300 && !/use_find_images/.test(c.back), "script chỉ ghi nguồn ảnh: không bị coi là đi tìm ảnh", c);
+  c = await code(`${GET}\nfrom pptx import Presentation\nPresentation().save('a.pptx')`, { timeout: 300 });
+  ok(c.t === 300, "script dựng tệp PowerPoint giữ nguyên giới hạn", c);
   c = await code("print(1)", {});
   ok(c.t === 120 && !/use_find_images/.test(c.back), "script khác giữ mặc định 120 giây", c);
 } catch (e) {
