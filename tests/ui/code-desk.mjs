@@ -100,7 +100,7 @@ const srv = http.createServer(async (req, res) => {
       deviceName: "MacBook Air", files: 0, at: 1, fresh: { added: 0, changed: 0, removed: 0 } } }));
   }
   res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-  res.end(`<!doctype html><html lang="vi" data-theme="light"><meta charset="utf-8"><style>${CSS}</style>
+  res.end(`<!doctype html><html lang="vi" data-theme="light" data-code-space><meta charset="utf-8"><style>${CSS}</style>
     <body><div id="app"></div><script src="/b/main.js"></script></body></html>`);
 });
 await new Promise((r) => srv.listen(0, "127.0.0.1", r));

@@ -29,6 +29,7 @@ import { blocksOf, type Att } from "./compose";
 import { movePermDraft, useCodeSession, type Meta } from "./session";
 import { type HostAsk, letScriptClicks, setPrismSession, startPrismHost } from "./prismhost";
 import { usePrismLang } from "./hostlang";
+import { watchPrismLayers } from "./hostlayers";
 import { Popper, type PalItem } from "./menus";
 import { Dialog } from "./attach";
 import { PaneHost, PaneToggles, useWorkspace } from "./panes";
@@ -339,6 +340,7 @@ function Space({ me }: { me: BootData["user"] }) {
   // Đường truyền để daemon Prism (chạy ở máy chủ) giao Prism vào tab này, như vào một cửa sổ Antigravity.
   const ask = useRef<(a: HostAsk) => void>(() => {});
   useEffect(() => { startPrismHost(setPrismErr, (a) => ask.current(a)); }, []);
+  useEffect(() => watchPrismLayers(), []);
   usePrismLang();
   // Đổi ngôn ngữ thì vẽ lại: câu có biến ("Thoát Levitate", "4 giờ") dựng lúc vẽ, bộ dịch trang không đổi được.
   useLangVer();
@@ -708,10 +710,11 @@ function Space({ me }: { me: BootData["user"] }) {
       {overlay === "guide" && <Guide onClose={closeOverlay} />}
       {/* Gắn vào body: cs-root là một lớp xếp chồng riêng, thông báo nằm trong đó không nổi lên trên Prism Dock được. */}
       {prismErr && createPortal(
-        <div className="agy-toast cs-toast" role="alert">
+        <div className="agy-toast cs-toast" role="alert" data-cs-desk={desk ? "" : undefined}>
           {prismErr}
         </div>, document.body)}
-      {msg && createPortal(<div className="agy-toast cs-toast" role="status">{msg}</div>, document.body)}
+      {msg && createPortal(<div className="agy-toast cs-toast" role="status" data-cs-desk={desk ? "" : undefined}>
+        {msg}</div>, document.body)}
       {cover !== "gone" && (
         <div className="cs-cover" data-testid="cs-cover" data-off={cover === "off" || undefined} aria-hidden>
           <span>{tf("Đang mở {name}…", { name: codeSpaceName() })}</span></div>
