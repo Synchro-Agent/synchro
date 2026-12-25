@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as I from "../icons";
 import { usePref } from "../store";
 import { startRealtime, type RtHandlers, type RtPhase } from "../realtime";
+import { endHold } from "../livehold";
 import { startCascade } from "../voicecall";
 import { PearlOrb, PearlWave } from "../pearlorb";
 import { tr, locale } from "../i18n";
@@ -110,8 +111,8 @@ export function AgentTool({ say, sub, setSub, voice: shared }: ToolProps) {
     if (signal.aborted) return;
     if (bad) { setMicErr(bad); fail(bad); return; }
     try {
-      const s = await post<{ value?: string; url: string; model: string; voice: string; cascade?: boolean }>("agent/session", { model: c.model, voice: voiceId, prompt: c.prompt, lang: c.lang, eagerness: c.eager < 34 ? "low" : c.eager < 67 ? "medium" : "high", interrupt: c.interrupt, maxMin: c.maxMin });
-      if (signal.aborted) return;
+      const s = await post<{ value?: string; url: string; model: string; voice: string; cascade?: boolean; hold?: string }>("agent/session", { model: c.model, voice: voiceId, prompt: c.prompt, lang: c.lang, eagerness: c.eager < 34 ? "low" : c.eager < 67 ? "medium" : "high", interrupt: c.interrupt, maxMin: c.maxMin });
+      if (signal.aborted) { endHold(s.hold, 0); return; }
       const handlers: RtHandlers = {
         onPhase: setPhase,
         onCaption: (t) => { capRef.current = t; setCaption(t); },
@@ -135,7 +136,7 @@ export function AgentTool({ say, sub, setSub, voice: shared }: ToolProps) {
         x = await startCascade({ ...common, system: c.prompt, voice, maxSeconds: c.maxMin * 60 }, handlers);
       } else {
         if (voiceId && !s.voice) say("Giọng đã chọn chưa dùng được cho Realtime, agent dùng giọng mặc định");
-        x = await startRealtime({ ...common, url: s.url, model: s.model, secret: s.value }, handlers);
+        x = await startRealtime({ ...common, url: s.url, model: s.model, secret: s.value, hold: s.hold }, handlers);
       }
       if (signal.aborted) x.close(); else conn.current = x;
     } catch (e) {

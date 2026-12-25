@@ -4,11 +4,17 @@ import {
   type UserRow,
 } from "../../../../server/authstore";
 import {
-  SpeechErr, addSpend, audioOf, checkBudget, deleteItem, effectsCatalog, el, elJson, getItem, itemFile, jsonBody, langName, library, listItems, mintRealtime, myVoices, need, plan, saveItem,
-  audioSecOf, scribeToken, servedBy, sideRead, sideWrite, speechBudget, spender, spent, spentMeasured, spentToday, speechSharedOut, usageNow, updateItem, voiceOut, backfillVoiceOwners, defaultVoice, forgetVoiceOwner, isPrivateVoice, MAX_OWN_VOICES, ownedVoices, setVoiceOwner, voiceGen, voiceOpenTo, voiceOwner, VOICE_ORPHAN, VOICE_PURGE, VOICE_SHARED, type Feat, type Plan,
+  SpeechErr, audioOf, checkBudget, deleteItem, effectsCatalog, el, elJson, getItem, itemFile, jsonBody, langName, library, listItems, mintRealtime, myVoices, need, plan, saveItem,
+  audioSecOf, scribeToken, servedBy, sideRead, sideWrite, addSpend, speechBudget, spendDay, adjustSpend, spender, spent, spentMeasured, spentToday, speechSharedOut, usageNow, updateItem, voiceOut, backfillVoiceOwners, defaultVoice, forgetVoiceOwner, isPrivateVoice, voiceHidden, MAX_OWN_VOICES, ownedVoices, setVoiceOwner, voiceGen, voiceOwner, VOICE_ORPHAN, VOICE_PURGE, VOICE_SHARED, type Feat, type Plan,
 } from "../../../../server/speechapi";
+import type { SpeechUse } from "../../../../server/limitmsg";
 import { fileStream } from "../../../../server/filestream";
-import { estCredits, estMusicCredits, estStemCredits } from "../../../../shared/speech/data";
+import { claimDict, archiveDict, dictOpenTo } from "../../../../server/speechdict";
+import { closeHold, openHold } from "../../../../server/speechhold";
+import {
+  DUB_CREDIT_PER_MIN, PROJECT_HOLD, STT_CREDIT_PER_MIN, VOICE_CREDIT_PER_MIN, estCredits, estMinCredits, estMusicCredits,
+  estSfxCredits, estStemCredits,
+} from "../../../../shared/speech/data";
 
 // Thời lượng (giây) của MP3 128 kbps theo số byte: ước lượng chi phí nhạc khi người dùng để AI tự chọn độ dài.
 const mp3Sec = (bytes: number) => (bytes * 8) / 128_000;
@@ -97,9 +103,10 @@ async function effectsOf(b: Record<string, unknown>) {
   return Object.keys(out).length ? out : undefined;
 }
 // Từ điển phát âm áp vào lúc đọc: [{ id, version }] → pronunciation_dictionary_locators (tối đa 3 từ điển, như ElevenLabs).
-function dictsOf(b: Record<string, unknown>) {
+function dictsOf(u: UserRow, b: Record<string, unknown>) {
   const list = (Array.isArray(b.dicts) ? b.dicts : []).map((d: { id?: unknown; version?: unknown }) => ({ pronunciation_dictionary_id: str(d.id, 60), version_id: str(d.version, 60) }))
-    .filter((d) => d.pronunciation_dictionary_id && d.version_id).slice(0, 3);
+    // Từ điển không còn của người này (của người khác, đã lưu trữ) thì đọc bình thường, không chặn cả lần đọc.
+    .filter((d) => d.version_id && dictOpenTo(d.pronunciation_dictionary_id, u)).slice(0, 3);
   return list.length ? list : undefined;
 }
 // Định dạng có vang / lệch kênh cần âm thanh stereo: PCM / μ-law không dùng được với hiệu ứng đó.
@@ -112,7 +119,7 @@ async function gateVoices(u: UserRow, ids: string[]) {
   const list = await voices().catch(() => []);
   for (const id of ids) {
     const v = list.find((x) => x.id === id);
-    if (v && isPrivateVoice(v) && !voiceOpenTo(id, u.id)) throw new SpeechErr("Giọng này chưa được gán cho tài khoản của bạn. Hãy chọn giọng khác, hoặc nhờ quản trị viên gán lại nếu đây là giọng bạn đã tạo.", 403, "voice");
+    if (v && voiceHidden(v, u.id)) throw new SpeechErr("Giọng này chưa được gán cho tài khoản của bạn. Hãy chọn giọng khác, hoặc nhờ quản trị viên gán lại nếu đây là giọng bạn đã tạo.", 403, "voice");
   }
 }
 const voiceIds = (b: Record<string, unknown>, form: FormData | null) => {
@@ -154,8 +161,8 @@ async function GETop(req: Request, u: UserRow, op: string) {
     const p = await plan();
     // Gói Free: giọng lấy từ Thư viện không dùng được qua API nên không hiện.
     const admin = isAdmin(u);
-    const list = (await voices(q.get("fresh") === "1")).filter((v) => (p.library || !v.lib) && (admin || !isPrivateVoice(v) || voiceOpenTo(v.id, u.id)))
-      .map((v) => ({ ...v, canDelete: admin || voiceOwner(v.id) === u.id, ...(admin && isPrivateVoice(v) ? { holder: voiceHolder(v.id) } : {}) }));
+    const list = (await voices(q.get("fresh") === "1")).filter((v) => (p.library || !v.lib) && (admin || !voiceHidden(v, u.id)))
+      .map((v) => ({ ...v, canDelete: admin || voiceOwner(v.id) === u.id, ...(admin && (isPrivateVoice(v) || (v.lib && voiceOwner(v.id))) ? { holder: voiceHolder(v.id) } : {}) }));
     const s = str(q.get("q"), 80).toLowerCase();
     return Response.json({ voices: s ? list.filter((v) => `${v.name} ${v.desc} ${v.lang} ${v.accent} ${v.use}`.toLowerCase().includes(s)) : list });
   }
@@ -169,11 +176,12 @@ async function GETop(req: Request, u: UserRow, op: string) {
   if (op === "dicts") {
     await need("dict");
     if (q.get("id")) {
+      gateDict(u, q.get("id")!);
       const d = await elJson<{ id: string; name: string; description?: string | null; latest_version_id: string; latest_version_rules_num: number; rules?: Rule[] }>(`/v1/pronunciation-dictionaries/${encodeURIComponent(q.get("id")!)}`, { feat: "dict" });
       return Response.json({ dict: { id: d.id, name: d.name, desc: d.description ?? "", version: d.latest_version_id, count: d.latest_version_rules_num, rules: (d.rules ?? []).map(ruleOut) } });
     }
     const j = await elJson<{ pronunciation_dictionaries: { id: string; name: string; description?: string | null; latest_version_id: string; latest_version_rules_num: number; creation_time_unix: number }[] }>("/v1/pronunciation-dictionaries?page_size=50&sort=creation_time_unix&sort_direction=DESCENDING", { feat: "dict" });
-    return Response.json({ dicts: j.pronunciation_dictionaries.map((d) => ({ id: d.id, name: d.name, desc: d.description ?? "", version: d.latest_version_id, count: d.latest_version_rules_num, createdAt: d.creation_time_unix * 1000 })) });
+    return Response.json({ dicts: j.pronunciation_dictionaries.filter((d) => dictOpenTo(d.id, u)).map((d) => ({ id: d.id, name: d.name, desc: d.description ?? "", version: d.latest_version_id, count: d.latest_version_rules_num, createdAt: d.creation_time_unix * 1000 })) });
   }
   if (op === "native") return nativeStatus(u, q.get("id") ?? "");
   if (op === "dub") return dubStatus(u, q.get("id") ?? "");
@@ -238,7 +246,7 @@ async function tts(u: UserRow, b: Record<string, unknown>) {
   const lang = str(b.lang, 8);
   if (lang) body.language_code = lang;
   if (b.seed !== undefined && b.seed !== "" && Number.isFinite(Number(b.seed))) body.seed = Math.floor(Number(b.seed)) % 4294967295;
-  const fx = await effectsOf(b), dicts = dictsOf(b);
+  const fx = await effectsOf(b), dicts = dictsOf(u, b);
   if (fx && !stereoOk(fmt, fx)) throw new SpeechErr("Hiệu ứng vang và lệch kênh cần định dạng MP3, Opus hoặc WAV. Đổi định dạng rồi thử lại.");
   if (fx) body.audio_effects = fx;
   if (dicts) body.pronunciation_dictionary_locators = dicts;
@@ -263,7 +271,7 @@ async function dialogue(u: UserRow, b: Record<string, unknown>) {
   const model = p.tts.find((m) => m.id === b.model && /v3|v4/.test(m.id)) ?? p.tts.find((m) => m.id === "eleven_v3") ?? p.tts.find((m) => /v3|v4/.test(m.id));
   if (!model) throw new SpeechErr("Hội thoại nhiều giọng cần model Eleven v3 hoặc v4, khóa này chưa có.");
   const fmt = await fmtFor(b.format);
-  const fx = await effectsOf(b), dicts = dictsOf(b);
+  const fx = await effectsOf(b), dicts = dictsOf(u, b);
   if (fx && !stereoOk(fmt, fx)) throw new SpeechErr("Hiệu ứng vang và lệch kênh cần định dạng MP3, Opus hoặc WAV. Đổi định dạng rồi thử lại.");
   const r = await el(`/v1/text-to-dialogue?output_format=${fmt}`, { ...jsonBody({ inputs: lines.map(({ text, voice_id }) => ({ text, voice_id })), model_id: model.id, ...(str(b.lang, 8) ? { language_code: str(b.lang, 8) } : {}), ...(fx ? { audio_effects: fx } : {}), ...(dicts ? { pronunciation_dictionary_locators: dicts } : {}) }), feat: "dialogue", timeout: 240_000 });
   const cost = spent(r, lines.reduce((n, l) => n + estCredits(model, l.text), 0));
@@ -315,16 +323,19 @@ async function stt(u: UserRow, form: FormData) {
   if (bool(form.get("redact"))) { fd.set("entity_redaction", "all"); fd.set("entity_redaction_mode", "entity_type"); }
   try { for (const k of (JSON.parse(String(form.get("keyterms") ?? "[]")) as string[]).slice(0, 100)) if (typeof k === "string" && k.trim()) fd.append("keyterms", k.trim().slice(0, 49)); } catch {}
   const r = await el("/v1/speech-to-text", { method: "POST", body: fd, feat: "stt", timeout: 290_000 });
-  const j = (await r.json()) as { language_code?: string; language_probability?: number; text: string; words?: { text: string; start?: number; end?: number; type: string; speaker_id?: string }[]; entities?: unknown[];
+  const j = (await r.json()) as { language_code?: string; language_probability?: number; text: string; audio_duration_secs?: number; words?: { text: string; start?: number; end?: number; type: string; speaker_id?: string }[]; entities?: unknown[];
     edited_transcript?: string | { text?: string; edited_text?: string; error?: string } | null };
   // Bản đã chỉnh theo câu lệnh của người dùng (transcript_edit), nếu có.
   const et = j.edited_transcript;
   const edited = typeof et === "string" ? et : et?.text ?? et?.edited_text ?? "";
   const words = (j.words ?? []).map((w) => ({ t: w.text, s: w.start ?? 0, e: w.end ?? 0, k: w.type === "spacing" ? 0 : w.type === "audio_event" ? 2 : 1, sp: w.speaker_id ?? "" }));
   const dur = words.length ? words[words.length - 1].e : 0;
+  // Hãng tính theo độ dài tệp. Bản trả lời có độ dài thì dùng; không thì tới từ cuối; tệp không có lời nào thì đo từ tệp.
+  const heard = j.audio_duration_secs || dur || (f ? audioSecOf(Buffer.from(await f.arrayBuffer())) : 0);
+  const cost = spent(r, estMinCredits(heard, STT_CREDIT_PER_MIN)) || estMinCredits(heard, STT_CREDIT_PER_MIN);
   const speakers = [...new Set(words.map((w) => w.sp).filter(Boolean))];
   const name = f?.name ?? url.replace(/^https?:\/\//, "").slice(0, 80);
-  const item = saveItem(u, "stt", name, { lang: j.language_code ?? "", langName: langName(j.language_code ?? ""), prob: j.language_probability ?? 0, dur, speakers, words: words.length, preview: j.text.slice(0, 300), source: f ? "file" : "url", url: f ? null : url, model, edited: !!edited, provider: servedBy(r) },
+  const item = saveItem(u, "stt", name, { lang: j.language_code ?? "", langName: langName(j.language_code ?? ""), prob: j.language_probability ?? 0, dur, speakers, words: words.length, preview: j.text.slice(0, 300), source: f ? "file" : "url", url: f ? null : url, model, edited: !!edited, cost, provider: servedBy(r) },
     f && f.size <= MAX_UP ? { buf: Buffer.from(await f.arrayBuffer()), mime: f.type || "audio/mpeg", ext: (f.name.split(".").pop() || "mp3").toLowerCase().slice(0, 5) } : undefined);
   sideWrite(u, item.id, { text: j.text, words, entities: j.entities ?? [], edited });
   return ok({ item, data: { text: j.text, words, entities: j.entities ?? [], edited } });
@@ -337,7 +348,8 @@ async function sfx(u: UserRow, b: Record<string, unknown>) {
   const body: Record<string, unknown> = { text, loop: bool(b.loop), prompt_influence: num(b.influence, 0, 1, 0.3), model_id: b.model === "eleven_text_to_sound_v2" ? "eleven_text_to_sound_v2" : "eleven_text_to_sound_v3" };
   if (b.duration) body.duration_seconds = num(b.duration, 0.5, 30, 5);
   const r = await el("/v1/sound-generation?output_format=mp3_44100_128", { ...jsonBody(body), feat: "sfx" });
-  const cost = spent(r);
+  const est = estSfxCredits(b.duration ? Number(body.duration_seconds) : null);
+  const cost = spent(r, est) || est;
   const item = saveItem(u, "sfx", titleOf(text), { text, loop: body.loop, duration: body.duration_seconds ?? null, influence: body.prompt_influence, model: body.model_id, cost }, await audioOf(r));
   return ok({ item });
 }
@@ -401,14 +413,20 @@ async function stems(u: UserRow, form: FormData) {
   const item = saveItem(u, "stems", `${six ? "6" : "2"} stem · ${f.name}`.slice(0, 120), { source: f.name, stems: six ? 6 : 2, cost }, { buf, mime: zip ? "application/zip" : ct, ext: zip ? "zip" : "mp3" });
   return ok({ item });
 }
+// Hãng không báo credit thì tính theo độ dài bản trả về: bằng bản gửi đi, mà luôn là âm thanh nên đo được cả khi gửi video.
+const voiceCost = (r: Response, out: Buffer) => {
+  const est = estMinCredits(audioSecOf(out), VOICE_CREDIT_PER_MIN);
+  return spent(r, est) || est;
+};
 async function isolate(u: UserRow, form: FormData) {
   await need("isolate");
   const f = await file(form, "file");
   if (!f) throw new SpeechErr("Chọn tệp âm thanh hoặc video cần lọc.");
   const fd = new FormData(); fd.set("audio", f, f.name);
   const r = await el("/v1/audio-isolation", { method: "POST", body: fd, feat: "isolate", timeout: 290_000 });
-  const cost = spent(r);
-  const item = saveItem(u, "isolate", f.name, { source: f.name, size: f.size, cost }, await audioOf(r));
+  const a = await audioOf(r);
+  const cost = voiceCost(r, a.buf);
+  const item = saveItem(u, "isolate", f.name, { source: f.name, size: f.size, cost }, a);
   return ok({ item });
 }
 async function changer(u: UserRow, form: FormData) {
@@ -424,8 +442,9 @@ async function changer(u: UserRow, form: FormData) {
   fd.set("remove_background_noise", String(bool(form.get("denoise"))));
   const fmt = await fmtFor(form.get("format"));
   const r = await el(`/v1/voice-changer/${encodeURIComponent(voice)}?output_format=${fmt}`, { method: "POST", body: fd, feat: "changer", timeout: 290_000 });
-  const cost = spent(r);
-  const item = saveItem(u, "changer", f.name, { source: f.name, voice, voiceName: str(form.get("voiceName"), 80), model: model?.id, cost }, await audioOf(r, fmt));
+  const a = await audioOf(r, fmt);
+  const cost = voiceCost(r, a.buf);
+  const item = saveItem(u, "changer", f.name, { source: f.name, voice, voiceName: str(form.get("voiceName"), 80), model: model?.id, cost }, a);
   return ok({ item });
 }
 async function align(u: UserRow, form: FormData) {
@@ -434,8 +453,11 @@ async function align(u: UserRow, form: FormData) {
   const text = str(form.get("text"), 100_000);
   if (!f || !text) throw new SpeechErr("Cần cả tệp âm thanh và văn bản để căn.");
   const fd = new FormData(); fd.set("file", f, f.name); fd.set("text", text);
-  const j = await elJson<{ words: { text: string; start: number; end: number }[]; characters?: unknown[]; loss?: number }>("/v1/forced-alignment", { method: "POST", body: fd, feat: "align", timeout: 290_000 });
-  const item = saveItem(u, "align", f.name, { words: j.words.length, loss: j.loss ?? null, preview: text.slice(0, 200) });
+  const r = await el("/v1/forced-alignment", { method: "POST", body: fd, feat: "align", timeout: 290_000 });
+  const j = await r.json() as { words: { text: string; start: number; end: number }[]; loss?: number };
+  const est = estMinCredits(j.words.at(-1)?.end ?? 0, STT_CREDIT_PER_MIN);
+  const cost = spent(r, est) || est;
+  const item = saveItem(u, "align", f.name, { words: j.words.length, cost, loss: j.loss ?? null, preview: text.slice(0, 200) });
   const words = j.words.map((w) => ({ t: w.text, s: w.start, e: w.end }));
   sideWrite(u, item.id, { words, text });
   return ok({ item, data: { words, text } });
@@ -444,28 +466,34 @@ async function align(u: UserRow, form: FormData) {
 // ---- giọng ----
 type Preview = { audio_base_64: string; generated_voice_id: string; media_type?: string; duration_secs?: number };
 const previews = (j: { previews: Preview[]; text: string }) => ({ text: j.text, previews: j.previews.map((x) => ({ id: x.generated_voice_id, audio: `data:${x.media_type || "audio/mpeg"};base64,${x.audio_base_64}`, dur: x.duration_secs ?? 0 })) });
+/** Các bản nghe thử của giọng thiết kế: hãng tính theo số ký tự của câu đọc thử, một lần cho cả loạt. */
+async function heardPreviews(r: Response) {
+  const j = await r.json() as { previews: Preview[]; text: string };
+  spent(r, j.text?.length ?? 0);
+  return ok(previews(j));
+}
 async function design(b: Record<string, unknown>) {
   await need("design");
   const desc = str(b.desc, 1000);
   if (desc.length < 20) throw new SpeechErr("Mô tả giọng cần ít nhất 20 ký tự.");
   const text = str(b.text, 1000);
   if (text && (text.length < 100)) throw new SpeechErr("Câu nghe thử cần 100–1000 ký tự, hoặc bật “Tự viết câu nghe thử”.");
-  const j = await elJson<{ previews: Preview[]; text: string }>("/v1/text-to-voice/design?output_format=mp3_44100_128", {
+  const r = await el("/v1/text-to-voice/design?output_format=mp3_44100_128", {
     ...jsonBody({ voice_description: desc, model_id: b.model === "eleven_multilingual_ttv_v2" ? b.model : "eleven_ttv_v3", ...(text ? { text } : { auto_generate_text: true }), guidance_scale: num(b.guidance, 0, 100, 5), should_enhance: bool(b.enhance) }),
     feat: "design", timeout: 180_000,
   });
-  return ok(previews(j));
+  return heardPreviews(r);
 }
 async function remix(b: Record<string, unknown>) {
   await need("remix");
   const voice = str(b.voice, 40), desc = str(b.desc, 1000);
   if (!voice || desc.length < 5) throw new SpeechErr("Chọn giọng gốc và mô tả cách đổi.");
   const text = str(b.text, 1000);
-  const j = await elJson<{ previews: Preview[]; text: string }>(`/v1/text-to-voice/${encodeURIComponent(voice)}/remix?output_format=mp3_44100_128`, {
+  const r = await el(`/v1/text-to-voice/${encodeURIComponent(voice)}/remix?output_format=mp3_44100_128`, {
     ...jsonBody({ voice_description: desc, ...(text.length >= 100 ? { text } : { auto_generate_text: true }), guidance_scale: num(b.guidance, 0, 100, 5), prompt_strength: num(b.strength, 0, 1, 0.5) }),
     feat: "remix", timeout: 180_000,
   });
-  return ok(previews(j));
+  return heardPreviews(r);
 }
 async function saveDesigned(b: Record<string, unknown>) {
   const id = str(b.id, 80), name = str(b.name, 60) || "Giọng mới", desc = str(b.desc, 1000) || name;
@@ -525,12 +553,15 @@ async function pvc(b: Record<string, unknown> | FormData, action: string) {
   }
   throw new SpeechErr("Không có thao tác này.", 404);
 }
-async function addLibrary(b: Record<string, unknown>) {
+async function addLibrary(u: UserRow, b: Record<string, unknown>) {
   await need("tts");
   const owner = str(b.owner, 80), id = str(b.id, 40), name = str(b.name, 60) || "Giọng thư viện";
   if (!owner || !id) throw new SpeechErr("Thiếu thông tin giọng.");
   const j = await elJson<{ voice_id: string }>(`/v1/voices/add/${encodeURIComponent(owner)}/${encodeURIComponent(id)}`, { ...jsonBody({ new_name: name }), feat: "tts" });
   forgetVoices();
+  // Quản trị viên thêm là thêm cho mọi người như trước; thành viên thêm thì là giọng của họ: họ xóa được, tính vào số
+  // giọng riêng và người khác không thấy.
+  if (isAdmin(u)) setVoiceOwner(j.voice_id, VOICE_SHARED); else claimVoice(j.voice_id);
   return ok({ voiceId: j.voice_id });
 }
 
@@ -549,7 +580,8 @@ async function dub(u: UserRow, form: FormData) {
   const ns = Number(form.get("speakers"));
   fd.set("num_speakers", String(ns >= 1 && ns <= 32 ? Math.floor(ns) : 0));
   // Gói chưa có lồng tiếng không watermark thì luôn gắn watermark (ElevenLabs bắt buộc).
-  fd.set("watermark", String(!p.features.dubClean || bool(form.get("watermark"), true)));
+  const marked = !p.features.dubClean || bool(form.get("watermark"), true);
+  fd.set("watermark", String(marked));
   fd.set("drop_background_audio", String(!bool(form.get("keepBackground"), true)));
   // Tùy chọn nâng cao: độ phân giải cao nhất, dùng giọng thư viện thay vì nhân bản giọng gốc, cắt đoạn (giây).
   if (bool(form.get("hd"))) fd.set("highest_resolution", "true");
@@ -560,8 +592,22 @@ async function dub(u: UserRow, form: FormData) {
   const name = f?.name ?? url.replace(/^https?:\/\//, "").slice(0, 80);
   fd.set("name", name.slice(0, 100));
   const j = await elJson<{ dubbing_id: string; expected_duration_sec?: number }>("/v1/dubbing", { method: "POST", body: fd, feat: "dub", timeout: 290_000 });
-  const item = saveItem(u, "dub", name, { dubbingId: j.dubbing_id, target, targetName: langName(target), status: "dubbing", expected: j.expected_duration_sec ?? null, video: !!f?.type.startsWith("video") || /youtu|tiktok|vimeo|\.mp4/i.test(url) });
+  // Trừ ngay theo độ dài hãng dự tính (hoặc đoạn người dùng cắt); lồng xong thì tính lại theo độ dài thật.
+  const perMin = marked ? DUB_CREDIT_PER_MIN.marked : DUB_CREDIT_PER_MIN.clean;
+  const cost = estMinCredits(j.expected_duration_sec || (en > st ? en - st : 0), perMin) || PROJECT_HOLD;
+  addSpend(u.id, cost);
+  const item = saveItem(u, "dub", name, { cost, perMin, dubbingId: j.dubbing_id, target, targetName: langName(target), status: "dubbing", expected: j.expected_duration_sec ?? null, video: !!f?.type.startsWith("video") || /youtu|tiktok|vimeo|\.mp4/i.test(url) });
   return ok({ item });
+}
+/** Việc chạy lâu đã xong (hoặc hỏng): sửa khoản đã trừ lúc gửi theo chi phí thật, đúng một lần cho mỗi mục. Mục có từ
+ *  trước khi ghi khoản trừ thì để nguyên. Đọc lại mục ngay trước khi sửa vì hai lần hỏi trạng thái có thể chạy chồng. */
+function settle(u: UserRow, id: string, real: number | null): Record<string, unknown> {
+  const it = getItem(u, id), m = it?.meta;
+  if (!it || !m || typeof m.cost !== "number" || m.settled) return {};
+  const cost = real ?? m.cost;
+  adjustSpend(u.id, cost - m.cost, spendDay(it.createdAt));
+  updateItem(u, id, { meta: { settled: true, cost } });
+  return { settled: true, cost };
 }
 async function dubStatus(u: UserRow, id: string) {
   const it = getItem(u, id);
@@ -572,8 +618,11 @@ async function dubStatus(u: UserRow, id: string) {
   if (j.status === "dubbed") {
     const r = await el(`/v1/dubbing/${encodeURIComponent(m.dubbingId)}/audio/${encodeURIComponent(m.target)}`, { feat: "dub", timeout: 290_000 });
     const a = await audioOf(r);
-    return Response.json({ item: updateItem(u, id, { meta: { status: "dubbed", duration: j.media_metadata?.duration ?? null }, file: a }) });
+    const sec = j.media_metadata?.duration ?? 0, perMin = Number(it.meta.perMin) || 0;
+    settle(u, id, sec > 0 && perMin ? estMinCredits(sec, perMin) : null);
+    return ok({ item: updateItem(u, id, { meta: { status: "dubbed", duration: sec || null }, file: a }) });
   }
+  if (j.status === "failed") settle(u, id, 0);
   return Response.json({ item: updateItem(u, id, { meta: { status: j.status === "failed" ? "failed" : "dubbing", error: j.error ?? null } }) });
 }
 async function podcast(u: UserRow, b: Record<string, unknown>) {
@@ -589,7 +638,8 @@ async function podcast(u: UserRow, b: Record<string, unknown>) {
     ...jsonBody({ model_id: model?.id, mode, source, duration_scale: ["short", "long"].includes(String(b.length)) ? b.length : "default", ...(str(b.lang, 8) ? { language: str(b.lang, 8) } : {}), ...(str(b.focus, 1000) ? { instructions_prompt: str(b.focus, 1000) } : {}) }),
     feat: "podcast", timeout: 120_000,
   });
-  const item = saveItem(u, "podcast", j.project.name || titleOf("url" in source ? String(source.url) : String(source.text)), { projectId: j.project.project_id, status: "converting" });
+  const item = saveItem(u, "podcast", j.project.name || titleOf("url" in source ? String(source.url) : String(source.text)), { projectId: j.project.project_id, status: "converting", model: model?.id, cost: PROJECT_HOLD });
+  addSpend(u.id, PROJECT_HOLD);
   return ok({ item });
 }
 async function book(u: UserRow, form: FormData) {
@@ -607,7 +657,8 @@ async function book(u: UserRow, form: FormData) {
   fd.set("auto_convert", "true");
   fd.set("quality_preset", ["standard", "high", "ultra", "ultra_lossless"].includes(String(form.get("quality"))) ? String(form.get("quality")) : "high");
   const j = await elJson<{ project: { project_id: string; name?: string } }>("/v1/studio/projects", { method: "POST", body: fd, feat: "book", timeout: 290_000 });
-  const item = saveItem(u, "book", j.project.name || f.name, { projectId: j.project.project_id, status: "converting", voice });
+  const item = saveItem(u, "book", j.project.name || f.name, { projectId: j.project.project_id, status: "converting", voice, model: model?.id, cost: PROJECT_HOLD });
+  addSpend(u.id, PROJECT_HOLD);
   return ok({ item });
 }
 async function projectStatus(u: UserRow, id: string) {
@@ -617,13 +668,18 @@ async function projectStatus(u: UserRow, id: string) {
   if (m.status === "done" && it.url) return Response.json({ item: it });
   const feat: Feat = it.kind === "book" ? "book" : "podcast";
   const pid = encodeURIComponent(m.projectId);
-  const j = await elJson<{ state?: string; can_be_downloaded?: boolean; chapters?: { name: string; state?: string }[] }>(`/v1/studio/projects/${pid}`, { feat });
+  const j = await elJson<{ state?: string; can_be_downloaded?: boolean; chapters?: { name: string; state?: string; statistics?: { characters_converted?: number } | null }[] }>(`/v1/studio/projects/${pid}`, { feat });
   const snaps = await elJson<{ snapshots: { project_snapshot_id: string }[] }>(`/v1/studio/projects/${pid}/snapshots`, { feat }).catch(() => ({ snapshots: [] }));
   const chapters = (j.chapters ?? []).map((c) => ({ name: c.name, state: c.state ?? "" }));
   if (snaps.snapshots.length && j.state !== "converting") {
     const r = await el(`/v1/studio/projects/${pid}/snapshots/${encodeURIComponent(snaps.snapshots[0].project_snapshot_id)}/stream`, { ...jsonBody({ convert_to_mpeg: true }), feat, timeout: 290_000 });
-    return Response.json({ item: updateItem(u, id, { meta: { status: "done", chapters }, file: await audioOf(r) }) });
+    const file = await audioOf(r);
+    // Hãng báo số ký tự đã đọc của từng chương: tính theo đó. Không báo thì giữ khoản đã trừ.
+    const read = (j.chapters ?? []).reduce((n, c) => n + (c.statistics?.characters_converted ?? 0), 0);
+    settle(u, id, read ? estCredits({ id: String(it.meta.model ?? "") }, "x".repeat(read)) : null);
+    return ok({ item: updateItem(u, id, { meta: { status: "done", chapters }, file }) });
   }
+  if (j.state === "failed") settle(u, id, 0);
   return Response.json({ item: updateItem(u, id, { meta: { status: j.state === "failed" ? "failed" : "converting", chapters } }) });
 }
 
@@ -642,26 +698,33 @@ function rulesIn(v: unknown): Rule[] {
   return out;
 }
 type DictRes = { id: string; name?: string; version_id: string; version_rules_num: number };
-async function dictCreate(b: Record<string, unknown>) {
+/** Từ điển của người khác trả lời y như không có, để không lộ là nó tồn tại. */
+function gateDict(u: UserRow, id: string) {
+  if (!dictOpenTo(id, u)) throw new SpeechErr("Không tìm thấy từ điển này. Có thể nó đã được lưu trữ.", 404, "missing");
+}
+async function dictCreate(u: UserRow, b: Record<string, unknown>) {
   await need("dict");
   const name = str(b.name, 100), rules = rulesIn(b.rules);
   if (!name) throw new SpeechErr("Đặt tên cho từ điển.");
   if (!rules.length) throw new SpeechErr("Thêm ít nhất một quy tắc: từ cần đọc và cách đọc.");
   const j = await elJson<DictRes>("/v1/pronunciation-dictionaries/add-from-rules", { ...jsonBody({ name, description: str(b.desc, 500) || null, rules }), feat: "dict" });
+  claimDict(j.id, u.id);
   return Response.json({ dict: { id: j.id, name, desc: str(b.desc, 500), version: j.version_id, count: j.version_rules_num, rules: rules.map(ruleOut) } });
 }
-async function dictRules(b: Record<string, unknown>) {
+async function dictRules(u: UserRow, b: Record<string, unknown>) {
   await need("dict");
   const id = str(b.id, 60), rules = rulesIn(b.rules);
   if (!id) throw new SpeechErr("Thiếu từ điển.");
+  gateDict(u, id);
   const j = await elJson<DictRes>(`/v1/pronunciation-dictionaries/${encodeURIComponent(id)}/set-rules`, { ...jsonBody({ rules }), feat: "dict" });
   return Response.json({ dict: { id, version: j.version_id, count: j.version_rules_num, rules: rules.map(ruleOut) } });
 }
-async function dictArchive(b: Record<string, unknown>) {
+async function dictArchive(u: UserRow, b: Record<string, unknown>) {
   await need("dict");
   const id = str(b.id, 60);
   if (!id) throw new SpeechErr("Thiếu từ điển.");
-  await el(`/v1/pronunciation-dictionaries/${encodeURIComponent(id)}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ archived: true }), feat: "dict" });
+  gateDict(u, id);
+  await archiveDict(id);
   return Response.json({ ok: true });
 }
 
@@ -686,7 +749,9 @@ async function native(u: UserRow, b: Record<string, unknown>) {
   fd.set("auto_convert", "true");
   fd.set("file", new Blob([html], { type: "text/html" }), "article.html");
   const j = await elJson<{ project_id: string; converting: boolean; html_snippet: string }>("/v1/audio-native", { method: "POST", body: fd, feat: "native", timeout: 120_000 });
-  const item = saveItem(u, "native", title || titleOf(text), { projectId: j.project_id, snippet: j.html_snippet, status: j.converting ? "converting" : "ready", voice, voiceName: str(b.voiceName, 80), chars: text.length, preview: text.slice(0, 300) });
+  const cost = estCredits({ id: model || "eleven_multilingual_v2" }, text);
+  addSpend(u.id, cost);
+  const item = saveItem(u, "native", title || titleOf(text), { cost, projectId: j.project_id, snippet: j.html_snippet, status: j.converting ? "converting" : "ready", voice, voiceName: str(b.voiceName, 80), chars: text.length, preview: text.slice(0, 300) });
   return ok({ item });
 }
 async function nativeStatus(u: UserRow, id: string) {
@@ -751,7 +816,8 @@ async function agentSession(u: UserRow, b: Record<string, unknown>) {
   try {
     const s = await mintRealtime({ model: str(b.model, 40), voice: str(b.voice, 40), instructions, language: str(b.lang, 8) || undefined,
       eagerness: (["low", "medium", "high"] as const).find((x) => x === b.eagerness) ?? "medium", interrupt: bool(b.interrupt, true), maxSeconds: num(b.maxMin, 1, 60, 10) * 60 });
-    return Response.json(s);
+    // Chỉ giữ credit khi phiên Realtime thật sự mở được: gọi nối tiếp trả theo từng lần nghe và đọc của nó.
+    return Response.json({ ...s, hold: openHold(u.id, "call") });
   } catch (e) {
     const err = e as SpeechErr;
     if (err.code === "key" || err.code === "net" || err.code === "no_key") throw e;
@@ -759,17 +825,19 @@ async function agentSession(u: UserRow, b: Record<string, unknown>) {
   }
 }
 
-// Thao tác tốn credit của ElevenLabs. Số là ước lượng credit cho thao tác hãng không báo chi phí trong header (spent() tính phần còn lại theo số thật).
-const BUDGET_EST: Record<string, number> = { tts: 0, dialogue: 0, speak: 0, sfx: 0, music: 0, "music/video": 0, "music/stems": 0, isolate: 0, changer: 0, align: 0, stt: 300, "live/token": 300, "agent/session": 1000, dub: 3000, podcast: 3000, book: 3000, native: 1000, design: 300, remix: 300 };
+// Thao tác tốn credit của ElevenLabs: hết hạn mức thì chặn trước khi gọi. Mỗi thao tác tự ghi credit nó dùng, theo số
+// hãng báo hoặc theo độ dài thật. Giá trị là cách thay thế gợi ý trong lời báo hết hạn mức: đọc / trò chuyện → giọng
+// trình duyệt; chép lời → micro của trình duyệt; còn lại → chờ hồi.
+const PAID: Record<string, SpeechUse> = {
+  tts: "voice", dialogue: "voice", speak: "voice", "agent/session": "voice", stt: "stt", "live/token": "stt",
+  sfx: "other", music: "other", "music/video": "other", "music/stems": "other", isolate: "other", changer: "other",
+  align: "other", dub: "other", podcast: "other", book: "other", native: "other", design: "other", remix: "other",
+};
 
 async function POSTop(req: Request, u: UserRow, op: string[]) {
-  const key = op.join("/");
-  const est = BUDGET_EST[key];
-  // Lời báo hết hạn mức gợi ý cách thay thế theo việc: đọc / trò chuyện → giọng trình duyệt; chép lời → micro của trình duyệt; còn lại → chờ hồi.
-  if (est !== undefined) checkBudget(u, key === "stt" || key === "live/token" ? "stt" : key === "tts" || key === "dialogue" || key === "speak" || key === "agent/session" ? "voice" : "other");
-  const res = await POSTrun(req, u, op);
-  if (est && res.ok) addSpend(u.id, est);
-  return res;
+  const use = PAID[op.join("/")];
+  if (use) checkBudget(u, use);
+  return POSTrun(req, u, op);
 }
 async function POSTrun(req: Request, u: UserRow, op: string[]) {
   const key = op.join("/");
@@ -780,11 +848,37 @@ async function POSTrun(req: Request, u: UserRow, op: string[]) {
     }
     return saveNames(u, (await bodyOf(req)) as Record<string, unknown>);
   }
+  // Đóng phiên nói: tính lại credit theo thời lượng. Không ăn vào số lượt tạo âm thanh, kẻo hết lượt thì không hoàn được.
+  if (key === "live/end") {
+    const b = (await bodyOf(req)) as Record<string, unknown>;
+    const sec = typeof b.seconds === "number" && Number.isFinite(b.seconds) ? b.seconds : undefined;
+    return ok({ cost: closeHold(u.id, str(b.hold, 40), sec) });
+  }
   const isForm = (req.headers.get("content-type") ?? "").includes("multipart/form-data");
   const form = isForm ? await req.formData().catch(() => { throw new SpeechErr("Không đọc được tệp tải lên (tệp quá lớn hoặc bị ngắt giữa chừng)."); }) : null;
   const b = isForm ? {} : ((await bodyOf(req)) as Record<string, unknown>);
   await gateVoices(u, voiceIds(b, form));
-  if (/^(ivc|voices\/save|pvc\/create)$/.test(key) && !isAdmin(u) && ownedVoices(u.id) >= MAX_OWN_VOICES) throw new SpeechErr(`Mỗi tài khoản giữ tối đa ${MAX_OWN_VOICES} giọng riêng. Hãy xóa bớt một giọng rồi tạo lại.`, 403);
+  if (/^(ivc|voices\/save|voices\/add|pvc\/create)$/.test(key) && !isAdmin(u)) {
+    return withVoiceSlot(u, () => dispatch(u, key, op, b, form));
+  }
+  return dispatch(u, key, op, b, form);
+}
+// Lượt đang chờ hãng trả lời cũng giữ một chỗ: bấm thêm nhiều giọng cùng lúc không vượt được mức.
+const adding = new Map<string, number>();
+async function withVoiceSlot(u: UserRow, run: () => Promise<Response>) {
+  const busy = adding.get(u.id) ?? 0;
+  if (ownedVoices(u.id) + busy >= MAX_OWN_VOICES) {
+    throw new SpeechErr(`Mỗi tài khoản giữ tối đa ${MAX_OWN_VOICES} giọng riêng. Hãy xóa bớt một giọng rồi tạo lại.`, 403);
+  }
+  adding.set(u.id, busy + 1);
+  try { return await run(); } finally {
+    const left = (adding.get(u.id) ?? 1) - 1;
+    if (left > 0) adding.set(u.id, left); else adding.delete(u.id);
+  }
+}
+async function dispatch(
+  u: UserRow, key: string, op: string[], b: Record<string, unknown>, form: FormData | null,
+): Promise<Response> {
   if (key !== "speak" && key !== "live/token") { try { limit("speech:" + u.id, 120, 10 * 60_000); } catch { throw new SpeechErr("Bạn tạo quá nhiều trong thời gian ngắn. Thử lại sau ít phút.", 429); } }
   else { try { limit("speak:" + u.id, 400, 10 * 60_000); } catch { throw new SpeechErr("Đọc to quá nhiều lần trong thời gian ngắn.", 429); } }
   switch (key) {
@@ -800,7 +894,7 @@ async function POSTrun(req: Request, u: UserRow, op: string[]) {
     case "design": return design(b);
     case "remix": return remix(b);
     case "voices/save": return saveDesigned(b);
-    case "voices/add": return addLibrary(b);
+    case "voices/add": return addLibrary(u, b);
     case "voices/owner": return assignVoice(u, b);
     case "ivc": return ivc(form ?? new FormData());
     case "pvc/create": return pvc(b, "create");
@@ -808,7 +902,11 @@ async function POSTrun(req: Request, u: UserRow, op: string[]) {
     case "dub": return dub(u, form ?? new FormData());
     case "podcast": return podcast(u, b);
     case "book": return book(u, form ?? new FormData());
-    case "live/token": await need("live"); return Response.json(await scribeToken());
+    case "live/token": {
+      await need("live");
+      const t = await scribeToken();
+      return Response.json({ ...t, hold: openHold(u.id, "live") });
+    }
     case "live/save": {
       // Lưu bản chép lời trực tiếp hoặc lời thoại của cuộc gọi thử Voice Agent vào lịch sử.
       const kind = b.kind === "call" ? "call" : "live";
@@ -822,9 +920,9 @@ async function POSTrun(req: Request, u: UserRow, op: string[]) {
     case "agent/session": return agentSession(u, b);
     case "music/video": return videoMusic(u, form ?? new FormData());
     case "music/stems": return stems(u, form ?? new FormData());
-    case "dicts": return dictCreate(b);
-    case "dicts/rules": return dictRules(b);
-    case "dicts/archive": return dictArchive(b);
+    case "dicts": return dictCreate(u, b);
+    case "dicts/rules": return dictRules(u, b);
+    case "dicts/archive": return dictArchive(u, b);
     case "native": return native(u, b);
     case "script": return script(u, b);
   }

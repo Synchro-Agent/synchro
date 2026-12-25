@@ -1,6 +1,7 @@
 import { bodyOf, can, current, handle, limit, sameOrigin } from "../../../../server/authstore";
 import { serviceKey } from "../../../../server/providers";
-import { SpeechErr, addSpend, checkBudget, mintRealtime, plan } from "../../../../server/speechapi";
+import { SpeechErr, checkBudget, mintRealtime, plan } from "../../../../server/speechapi";
+import { openHold } from "../../../../server/speechhold";
 import { userContext } from "../../../../server/memory";
 import { topRule } from "../../../../server/brain";
 
@@ -48,8 +49,8 @@ export const POST = handle(async (req: Request) => {
   try {
     // Không đặt ngôn ngữ: Eleven Realtime tự nhận ngôn ngữ người nói và trả lời đúng ngôn ngữ đó.
     const s = await mintRealtime({ model: MODEL, voice, instructions: [topRule(c.user.id), INSTRUCTIONS + DELEGATE, userContext(c.user, { memory: true })].filter(Boolean).join("\n\n"), eagerness: "medium", maxSeconds: 900, tools: TOOLS });
-    addSpend(c.user.id, 1000);
-    return Response.json({ value: s.value, expiresAt: s.expiresAt, model: s.model, url: s.url, tools: s.tools });
+    const hold = openHold(c.user.id, "call");
+    return Response.json({ value: s.value, expiresAt: s.expiresAt, model: s.model, url: s.url, tools: s.tools, hold });
   } catch (e) {
     const err = e as SpeechErr;
     const cascade = err.code !== "key" && err.code !== "net" && err.code !== "no_key";

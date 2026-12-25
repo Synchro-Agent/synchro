@@ -442,7 +442,7 @@ function findChunk(buf: Buffer, want: string): number | null {
 // ---- hạn mức credit trong ngày ----
 // Khóa ElevenLabs là một khóa dùng chung của chủ máy chủ, trong khi đăng ký đang mở: không có hạn mức thì vài tài khoản rác có thể tiêu hết credit, giọng nói hỏng với mọi người.
 // Mỗi tài khoản có hạn mức theo ngày (tài khoản chưa xác minh email thấp hơn), cả máy chủ có hạn mức chung; quản trị viên không bị chặn nhưng vẫn được tính vào mức chung.
-// Hết hạn mức thì đọc to và trò chuyện giọng nói chuyển sang giọng của trình duyệt, không có đường cụt. Cuối mỗi ngày (UTC) đặt lại. Số đo theo header của hãng; thao tác hãng không báo dùng ước lượng BUDGET_EST.
+// Hết hạn mức thì đọc to và trò chuyện giọng nói chuyển sang giọng của trình duyệt, không có đường cụt. Cuối mỗi ngày (UTC) đặt lại. Số đo theo header của hãng; thao tác hãng không báo thì tính theo độ dài thật (bảng giá ở shared/speech/data.ts).
 export type Budget = { user: number; unverified: number; global: number | null };
 const BUDGET_KEY = "speech_budget";
 // Mặc định thấp: tài khoản ElevenLabs là của chủ máy chủ, đăng ký mở nên vài người không được tiêu hết credit của cả tháng trong một ngày. Quản trị viên nâng được ở Cài đặt.
@@ -458,7 +458,7 @@ export function setSpeechBudget(b: Partial<Budget>) {
   setSetting(BUDGET_KEY, JSON.stringify({ user: num0(b.user, cur.user), unverified: num0(b.unverified, cur.unverified), global: b.global === undefined ? cur.global : b.global === null ? null : num0(b.global, cur.global ?? 0) }));
 }
 /** Mức chung của máy chủ mỗi ngày: quản trị viên đặt, không thì 1/10 credit của gói nhưng không quá 1/3 số còn lại (hết tháng vẫn còn giọng cho mọi người). Gói chưa đọc được thì 5.000. */
-const globalLimit = () => {
+export const speechShared = () => {
   const set = speechBudget().global;
   if (set !== null) return set;
   const c = G().plan?.credits;
@@ -486,6 +486,14 @@ export const spentToday = (uid = ALL_USERS) => {
   const rows = d.prepare("SELECT user_id, credits FROM speech_budget WHERE day = ? AND user_id != ?").all(day(), ALL_USERS) as { user_id: string; credits: number }[];
   return rows.reduce((n, r) => { const u = getUser(r.user_id); return u && isAdmin(u) ? n : n + r.credits; }, 0);
 };
+/** Sửa số đã trừ khi biết chi phí thật (đóng phiên nói, lồng tiếng xong): âm là hoàn lại, tính vào đúng ngày đã trừ. */
+export function adjustSpend(uid: string, delta: number, on = day()) {
+  if (!delta) return;
+  const st = budgetDb().prepare(`INSERT INTO speech_budget (day, user_id, credits) VALUES (?, ?, MAX(0, ?))
+    ON CONFLICT(day, user_id) DO UPDATE SET credits = MAX(0, credits + ?)`);
+  for (const who of [uid, ALL_USERS]) st.run(on, who, Math.ceil(delta), Math.ceil(delta));
+}
+export const spendDay = (at = Date.now()) => new Date(at).toISOString().slice(0, 10);
 const ALERT_AT = 0.8;
 let alerted = "";
 export function addSpend(uid: string, n: number) {
@@ -499,7 +507,7 @@ export function addSpend(uid: string, n: number) {
     for (const who of [uid, ALL_USERS]) back.run(Math.ceil(n), today, who);
   });
   // Báo một lần mỗi ngày trong nhật ký quản trị khi mức chung sắp hết.
-  const lim = globalLimit(), now = spentToday();
+  const lim = speechShared(), now = spentToday();
   if (lim > 0 && now >= lim * ALERT_AT && alerted !== today) {
     alerted = today;
     audit("speech_budget_alert", { detail: `${now} / ${lim}` });
@@ -507,13 +515,13 @@ export function addSpend(uid: string, n: number) {
   }
 }
 /** Hạn mức giọng AI chung của cả máy chủ hôm nay đã hết (checkBudget sẽ chặn mọi tài khoản không phải quản trị viên). */
-export const speechSharedOut = () => spentToday() >= globalLimit();
+export const speechSharedOut = () => spentToday() >= speechShared();
 /** Trước một thao tác tốn credit: báo lỗi có mã budget khi đã hết hạn mức (nơi gọi chuyển sang giọng của trình duyệt).
  * use: lời báo gợi ý cách thay thế đúng với việc đang làm (đọc / trò chuyện → giọng trình duyệt; chép lời tệp → micro của trình duyệt; còn lại → chờ hồi). */
 export function checkBudget(u: UserRow, use: SpeechUse = "voice") {
   if (isAdmin(u)) return;
   const b = speechBudget(), mine = u.email_verified ? b.user : b.unverified;
-  if (spentToday() >= globalLimit()) throw new SpeechErr(speechLimitMsg("all", globalLimit(), use), 429, "budget");
+  if (spentToday() >= speechShared()) throw new SpeechErr(speechLimitMsg("all", speechShared(), use), 429, "budget");
   if (spentToday(u.id) >= mine) throw new SpeechErr(speechLimitMsg("me", mine, use), 429, "budget");
 }
 /** Ai đang gọi: spent() tính credit vào đúng tài khoản mà không phải truyền qua từng công cụ. */
@@ -542,6 +550,12 @@ export const isPrivateVoice = (v: { category: string; lib?: boolean }) => !v.lib
  *  chỉ chủ của nó và quản trị viên thấy. Trước đây chưa rõ chủ thì mở cho mọi người; đổi để giọng nhân bản mang tên chủ sở hữu
  *  (tài khoản của chủ là quản trị viên nên backfill không gán chủ, owner vẫn null) không lộ ra và không thành giọng mặc định của người khác. */
 export const voiceOpenTo = (voice: string, uid: string) => { const o = voiceOwner(voice); return o === VOICE_SHARED || o === uid; };
+/** Giọng này phải ẩn với thành viên: giọng riêng của người khác, hoặc giọng Thư viện do người khác thêm bằng chỗ của họ.
+ *  Giọng Thư viện chưa ghi ai thêm (có từ trước, hay chủ thêm trên web ElevenLabs) vẫn mở cho mọi người như cũ. */
+export const voiceHidden = (v: { id: string; category: string; lib?: boolean }, uid: string) => {
+  if (isPrivateVoice(v)) return !voiceOpenTo(v.id, uid);
+  return !!v.lib && voiceOwner(v.id) !== null && !voiceOpenTo(v.id, uid);
+};
 
 // Ngôn ngữ của văn bản theo chữ viết (đủ để chọn giọng; model đa ngôn ngữ tự đọc đúng mọi ngôn ngữ nó hỗ trợ).
 function textLang(t: string) {
@@ -558,7 +572,7 @@ const PREFER = ["Sarah", "Jessica", "Alice", "Matilda", "Laura", "George", "Bria
 /** Không chọn giọng: giọng riêng cùng ngôn ngữ với văn bản, rồi giọng có sẵn ưu tiên. Danh sách là của cả tài khoản ElevenLabs dùng chung, nên giọng riêng chỉ tính giọng của chính người này
  *  (kể cả quản trị viên): đọc to không được phát ra bằng giọng nhân bản của người khác, và lượt đọc đã lưu không được ghi mã giọng đó. */
 export function defaultVoice(all: VoiceOut[], text: string, uid: string) {
-  const list = all.filter((v) => { if (!isPrivateVoice(v)) return true; const o = voiceOwner(v.id); return o === uid || o === VOICE_SHARED; });
+  const list = all.filter((v) => !voiceHidden(v, uid));
   const lang = textLang(text);
   const byName = (n: string) => list.find((v) => v.category === "premade" && v.name.toLowerCase() === n.toLowerCase());
   return list.find((v) => v.langCode.toLowerCase().startsWith(lang) && v.category !== "premade")?.id

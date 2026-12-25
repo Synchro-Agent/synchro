@@ -164,6 +164,20 @@ export const estMusicCredits = (seconds: number): number => Math.max(0, Math.rou
 export const STEM_CREDIT_PER_SEC = 1000 / 60;
 /** Ước tính credit cho một lần tách stem theo thời lượng bài (giây); có tệp thì ít nhất 1. */
 export const estStemCredits = (seconds: number): number => (seconds > 0 ? Math.max(1, Math.round(seconds * STEM_CREDIT_PER_SEC)) : 0);
+// Công cụ tính theo thời lượng: bảng giá công khai của ElevenLabs (credit mỗi phút âm thanh). Chép lời và Căn phụ đề 330;
+// Đổi giọng, Lọc tạp âm 1.000; Lồng tiếng tự động 2.000 có watermark, 3.000 không watermark (mỗi ngôn ngữ đích).
+export const STT_CREDIT_PER_MIN = 330;
+export const VOICE_CREDIT_PER_MIN = 1000;
+export const DUB_CREDIT_PER_MIN = { marked: 2000, clean: 3000 };
+// Cuộc gọi Eleven Realtime: hãng chỉ công bố giá đô la, quy đổi theo cùng tỉ lệ với Đổi giọng. CHƯA đo trên bản thật.
+export const AGENT_CREDIT_PER_MIN = 800;
+/** Credit của một đoạn âm thanh theo số giây; có âm thanh thì ít nhất 1. */
+export const estMinCredits = (seconds: number, perMin: number): number =>
+  (seconds > 0 ? Math.max(1, Math.round((seconds * perMin) / 60)) : 0);
+/** Tiếng động: 200 credit mỗi lần khi AI tự chọn độ dài, 40 credit mỗi giây khi đặt sẵn. */
+export const estSfxCredits = (seconds: number | null): number => (seconds ? Math.max(1, Math.round(seconds * 40)) : 200);
+// Podcast và sách nói: chưa biết số ký tự lúc gửi, giữ trước chừng này rồi tính lại khi làm xong.
+export const PROJECT_HOLD = 3000;
 /** Mẫu “Bắt đầu với”: điền sẵn văn bản (có thẻ cảm xúc) để người mới bấm là nghe được ngay. */
 export const STARTERS: { label: string; text?: string; lines?: [number, string][] }[] = [
   { label: "Kể một câu chuyện", text: "[softly] Ngày xửa ngày xưa, ở một ngôi làng nhỏ ven sông, có một cô bé tên là Mây. [pause] Sáng nào cô cũng ra bờ sông ngắm những cánh buồm nâu trôi chầm chậm… [excited] Cho đến một hôm, cô nhìn thấy một chiếc thuyền rất lạ!" },
