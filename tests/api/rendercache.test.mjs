@@ -195,14 +195,16 @@ const turn = (lines, { during, design, step } = {}) => asRun(async (id) => {
   "nhắn thêm trong lúc soát: thôi soát, làm luôn tin mới, bộ slide không mất", { ms: heard - sent, t: typed.out.text });
   ok(typed.runs === 1, "câu trả lời sau đó vẫn được soát, dùng tiếp lần dựng đang chạy", typed.runs);
   box.delay = 0;
-  // Hạn 45 giây của bước soát rút còn nửa giây cho bài này; lần dựng thì mất 20 giây.
+  // Hạn 45 giây của bước soát rút còn nửa giây; máy bận nên lần dựng mất 2 giây. Bộ slide vẫn phải được đo.
   const timeout = AbortSignal.timeout;
   AbortSignal.timeout = (ms) => timeout.call(AbortSignal, ms === M.designcritic.READY_MS ? 500 : ms);
-  box.delay = 20_000;
-  const late = await turn([says(deck())]);
+  box.delay = 2000;
+  tall.push(4);
+  const late = await turn([says(deck()), "<keep/>"]);
   AbortSignal.timeout = timeout;
-  ok(/^Bộ slide đây/.test(late.out.text) && late.wait >= 400 && late.wait < 8000 && M.designcritic.READY_MS === 45_000,
-    "bước soát quá hạn: giao luôn câu trả lời đã xong", late.wait);
+  tall.length = 0;
+  ok(late.m.some((v) => /^<auto_check>[^]*slide 4 TRÀN/.test(String(v.content))) && M.designcritic.READY_MS === 45_000,
+    "máy bận, dựng lâu hơn hạn soát: slide tràn vẫn bị bắt, không giao bộ slide chưa đo", late.wait);
   box.delay = 0;
   const plain = await turn(["Không có artifact nào."]);
   ok(!plain.events.includes("ready") && plain.runs === 0, "câu trả lời thường: không có bước soát nào", plain.events);

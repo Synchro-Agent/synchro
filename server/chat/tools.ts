@@ -637,7 +637,8 @@ function untilAbort<T>(p: Promise<T>, signal: AbortSignal, late: T): Promise<T> 
  * Model đã viết xong câu trả lời có artifact: đưa nó cho người dùng trước (ghim trên màn hình, sự kiện "ready": mở, trình
  * chiếu, tải được ngay), rồi mới soát: tự kiểm bộ slide, so với mẫu tham chiếu. Trước đây hai bước này giữ câu trả lời
  * đã xong thêm một, hai phút mà màn hình chỉ thấy đang chạy. Trả lời nhắc cho model khi có chỗ phải sửa; null: giao luôn.
- * Không có gì phải sửa thì cả lượt soát tối đa READY_MS. Bấm Dừng hay nhắn thêm: thôi soát, giao câu trả lời ngay.
+ * Không có gì phải sửa thì lượt soát tối đa READY_MS, riêng lần đo bộ slide tối đa AUTO_CHECK_MS.
+ * Bấm Dừng hay nhắn thêm: thôi soát, giao câu trả lời ngay.
  */
 export async function checkAnswer(x: Exec, text: string): Promise<{ text: string; blocks?: UserBlock[] } | null> {
   const run = runSignal(), live = turnLive(x, text);
@@ -647,9 +648,11 @@ export async function checkAnswer(x: Exec, text: string): Promise<{ text: string
   pinLive(live);
   progress("ready", READY);
   const t0 = Date.now(), typed = new AbortController(), off = onInbox(() => typed.abort());
-  const signal = AbortSignal.any([AbortSignal.timeout(READY_MS), typed.signal, ...(run ? [run] : [])]);
+  // Lần đo tràn khung có hạn riêng (AUTO_CHECK_MS): máy bận thì vẫn đo cho xong, không giao bộ slide chưa ai đo.
+  const stops = AbortSignal.any([typed.signal, ...(run ? [run] : [])]);
+  const signal = AbortSignal.any([AbortSignal.timeout(READY_MS), stops]);
   try {
-    const fix = await deckGate(x, text, signal), out = fix ? { text: fix } : await designGate(x, text, signal);
+    const fix = await deckGate(x, text, stops), out = fix ? { text: fix } : await designGate(x, text, signal);
     if (!run?.aborted && !typed.signal.aborted) return out;
     // Người dùng nhắn thêm: câu trả lời kế tiếp trong lượt vẫn phải được kiểm.
     x.deckGated = false;
