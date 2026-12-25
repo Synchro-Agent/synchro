@@ -185,7 +185,7 @@ export async function create(gl: WebGL2RenderingContext): Promise<Variant> {
     plate: true,
     scale: () => 1,                 // px CSS: chữ mềm trên màn Retina là chủ ý
     maxPx: [1600, 1000],
-    fps: { burst: 30, stream: 20, typing: 20, idle: 10, rest: 4 },
+    fps: { burst: 60, stream: 30, typing: 30, idle: 30, rest: 15 },
     box: (G) => ({ x: G.left, y: 0, w: G.W - G.left, h: G.H }),
     calmK: (G) => (G.scene === "chat" ? 0.2 : G.scene === "home" ? (G.W < 600 ? 0.45 : 0.3) : 0.5),
     flow: (S) => 1 + 0.5 * S.stream,

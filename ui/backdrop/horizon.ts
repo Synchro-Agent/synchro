@@ -164,7 +164,7 @@ export async function create(gl: WebGL2RenderingContext): Promise<Variant> {
     plate: true,
     feather: 140,
     scale: (dpr) => (dpr >= 1.5 ? 1.0 : 0.75),
-    fps: { burst: 30, stream: 24, typing: 12, idle: 8, rest: 3 },
+    fps: { burst: 60, stream: 60, typing: 60, idle: 60, rest: 30 },
     box(G) {
       last = G;
       if (hz === null) hz = target(G);

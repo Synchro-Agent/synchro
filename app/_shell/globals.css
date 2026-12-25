@@ -360,7 +360,7 @@ input,textarea{font:inherit;color:inherit;outline:0}
 .group button.on{background:var(--active);color:var(--text);box-shadow:0 0 0 .5px var(--border-strong)}
 [data-theme="light"] .group button.on{background:#fff}
 .toggle{width:36px;height:20px;border-radius:var(--r-pill);background:var(--border-strong);position:relative;transition:background .2s;flex:none}
-/* Núm công tắc trượt với độ vọt nhẹ (--sy-ease-soft), cùng nhịp với vệt chọn trượt của nút chọn đoạn. */
+/* Núm công tắc trượt với độ vọt nhẹ (--sy-ease-soft). */
 .toggle::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;
   transition:transform var(--sy-dur-3) var(--sy-ease-soft)}
 .toggle.on{background:var(--toggle-on)}

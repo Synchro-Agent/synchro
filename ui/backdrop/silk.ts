@@ -160,7 +160,7 @@ export async function create(gl: WebGL2RenderingContext): Promise<Variant> {
   return {
     plate: true,
     scale: () => 1 / 3,
-    fps: { burst: 30, stream: 16, typing: 10, idle: 5, rest: 3 },
+    fps: { burst: 60, stream: 60, typing: 60, idle: 60, rest: 30 },
     box: (G) => ({ x: G.left, y: 0, w: G.W - G.left, h: G.H }),
     calmK: (G) => (G.scene === "chat" ? 0.25 : G.scene === "home" ? 0.22 : 0.45),
     flow: (S) => 1 + 0.4 * S.stream,

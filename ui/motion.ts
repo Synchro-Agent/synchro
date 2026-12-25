@@ -1,7 +1,6 @@
-// Chuyển động trang trí của khung app, tải lười lúc rảnh (ui/homehooks.ts), không vào gói JS tải đầu: vệt chọn
-// trượt (glide.ts), thu / mở thanh bên kiểu FLIP, chuyển cảnh khi đổi không gian và đổi giao diện (View
-// Transitions), khung bên phải trượt ra khi đóng. Thiếu tệp này app vẫn chạy đủ, chỉ bớt hiệu ứng.
-import { onGlide, still } from "./glide";
+// Chuyển động trang trí của khung app, tải lười lúc rảnh (ui/homehooks.ts), không vào gói JS tải đầu: thu / mở
+// thanh bên kiểu FLIP, chuyển cảnh khi đổi không gian và đổi giao diện (View Transitions), khung bên phải trượt ra khi
+// đóng. Mục đang chọn (thanh bên, Cài đặt, nút chọn đoạn) đổi nền tại chỗ, không có tấm nào trượt giữa các hàng. Thiếu tệp này app vẫn chạy đủ, chỉ bớt hiệu ứng.
 import { motionHook } from "./motionhook";
 
 // Thanh bên, phần chính và các khung bên phải của đoạn chat (con trực tiếp của phần chính).
@@ -27,6 +26,9 @@ const ms = (name: string, fallback: number) => {
   const v = css(name), n = parseFloat(v);
   return Number.isFinite(n) ? (v.endsWith("ms") ? n : n * 1000) : fallback;
 };
+/** Người dùng đã chọn giảm chuyển động (Cài đặt → Chung, hay của hệ điều hành). */
+const still = () => document.documentElement.dataset.motion === "reduced"
+  || matchMedia("(prefers-reduced-motion: reduce)").matches;
 const hasClass = (v: string | null, c: string) => !!v && v.split(/\s+/).includes(c);
 
 // Thu / mở thanh bên ở máy tính (FLIP): bố cục đổi ngay một lần (synchro-ds.css bỏ chuyển dần lề khi có
@@ -266,8 +268,8 @@ function installVeil(): () => void {
 export function installMotion(): () => void {
   const root = document.documentElement;
   const collapse = makeCollapse(), panels = makePanels();
-  // Một bộ nghe thuộc tính class cho cả trang: vệt chọn trượt, thu / mở thanh bên.
-  const mo = new MutationObserver((list, obs) => { onGlide(list); collapse.onMut(list, obs); panels.attach(); });
+  // Một bộ nghe thuộc tính class cho cả trang: thu / mở thanh bên, khung bên phải.
+  const mo = new MutationObserver((list, obs) => { collapse.onMut(list, obs); panels.attach(); });
   mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });
   root.dataset.flip = "";
   const stops = [installSpaces(), installVeil()];
