@@ -24,6 +24,8 @@ const YES = [
   "Tạo slide giới thiệu Vịnh Hạ Long",
   "Tạo 10 slide về xu hướng xe điện năm 2026",
   "Làm slide thuyết trình về Leonardo da Vinci, có ảnh các tác phẩm",
+  "Mình muốn có slide về lịch sử Huế",
+  "Cho mình bộ slide về Võ Nguyên Giáp",
   // Không dấu.
   "lam slide ve cuoc doi marie curie",
   "tao bai thuyet trinh ve lich su viet nam",
@@ -38,6 +40,7 @@ const YES = [
   "Viết báo cáo chuyên sâu về ngành bán dẫn toàn cầu",
   // Tiếng Anh.
   "Make a deck about Marie Curie",
+  "I'd like a presentation about the history of coffee",
   "Create a 15-slide presentation on the history of the Silk Road",
   "Build a website about Kyoto",
   "Design slides on climate change in the Arctic",

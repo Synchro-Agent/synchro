@@ -403,6 +403,16 @@ const LIST_ITEM = /^\s*(?:[-*•]|\d+[.)])\s+\S/gm;
 // Danh từ đứng đầu câu, không có động từ: "Slide giới thiệu công ty", "App quản lý chi tiêu", "Lập ngân sách đám cưới". Từng thành hỏi đáp, đường nhanh, không skill.
 const NOUN_BUILD = W("^(?:một |1 |cái |bộ |mẫu )?(?:slides?|bài thuyết trình|bài trình bày|powerpoint|pptx?|app|ứng dụng|web ?app|website|trang web|landing page|dashboard|portfolio|chatbot)");
 const NOUN_BUILD_FOLD = W("^(?:mot |1 |cai |bo |mau )?(?:slides?|bai thuyet trinh|bai trinh bay|powerpoint|pptx?|app|ung dung|web ?app|website|trang web|landing page|dashboard|portfolio|chatbot)");
+// Xin bộ slide bằng lời muốn / cần / cho, hay động từ ngoài danh sách của SIG.build: "Mình muốn có slide về Huế", "Soạn bài
+// trình bày về…", "Generate a presentation about…". Từng thành hỏi đáp, model yếu nhất, đường nhanh không công cụ. Chỉ
+// nhận khi tên sản phẩm đứng ngay sau, không trỏ vào bộ đã có ("cần slide này ngắn hơn", "muốn slide 3 đổi màu").
+const DECK_ASK = new RegExp(
+  "^(?:(?:hãy|giúp|giùm|hộ|mình|tôi|tớ|em|anh|chị|bạn|làm ơn|đang|có thể|please|can you|could you|would you|help me"
+  + "|i|we|i'd|we'd)[\\s,]+)*(?:(?:cho|muốn|cần|có|xin|nhờ|làm|soạn|lập|lên|viết|chuẩn bị|want|need|would like|(?<='d )like|generate"
+  + "|prepare|produce|draft|put together|write|give me|get me|make|create)[\\s,]+)+"
+  + "(?:(?:mình|tôi|tớ|em|anh|chị|to have|me|us|một|1|cái|bộ|bài|bản|file|tệp|a|an|the|some|short|new|nice|\\d+)\\s+){0,5}"
+  + "(?:(?:slide|pitch) decks?|slides?|thuyết trình|trình bày|powerpoint|pptx?|presentations?|decks?)"
+  + "(?![\\p{L}\\p{N}])(?!\\s+(?:này|đó|kia|trên|của|số|thứ|(?:\\p{L}+ ){0,2}hơn|of cards|\\d+(?!\\d|\\s*(?:trang|slides?|pages?))))", "iu");
 const NOUN_PLAN = W("^(?:(?:lập|làm|lên|xây dựng|soạn|tạo)(?: (?:giúp|hộ|cho|mình|tôi|em|một|1))* )?(?:kế hoạch|quy trình|ngân sách|thực đơn|lịch trình|đề án|chiến dịch|plan for|budget for|itinerary)");
 const NOUN_PLAN_FOLD = W("^(?:(?:lap|lam|len|xay dung|soan|tao)(?: (?:giup|ho|cho|minh|toi|em|mot|1))* )?(?:ke hoach|quy trinh|ngan sach|thuc don|lich trinh|de an|chien dich)");
 const NOUN_DOC = W("^(?:(?:lập|làm|soạn|viết|tạo)(?: (?:giúp|hộ|cho|mình|tôi|em|một|1))* )?(?:thông cáo(?: báo chí)?|bản mô tả|mô tả công việc|nội dung (?:fanpage|facebook|tiktok|website|marketing|quảng cáo)|bản đề xuất|press release|job description)");
@@ -433,6 +443,7 @@ const FOLDED: [Task, RegExp, number][] = [
   ["chat", W("xin chao|chao ban|cam on|tam biet"), 3],
 ];
 const HOWTO_FOLD = W("lam sao|lam the nao|the nao|cach|la gi|co nen|tai sao|vi sao");
+const DECK_ASK_FOLD = new RegExp(fold(DECK_ASK.source), "iu");
 const STAKES_FOLD = W("(?:dau|nhuc|sung|ngua|chong mat|buon non|tieu chay|phat ban)(?: \\p{L}+){0,5} (?:co sao khong|co sao ko|co nguy hiem khong|phai lam sao|uong gi)|dau dau(?: \\p{L}+){0,2} (?:lien tuc|keo dai|may ngay|ca tuan|nhieu ngay)|cong an|canh sat|khoi to|truy to|tam giam|toa an|luat su|(?:duoi|tong)(?: \\p{L}+){0,2} khoi nha|khong con ly do(?: gi)? de song|ly do de song|song (?:de )?lam gi|het muon song|khong thiet song|muon bien mat|ket thuc cuoc doi|cham dut cuoc doi|cuoc (?:song|doi)(?: \\p{L}+){0,3} (?:vo nghia|be tac)|(?:khong|chang)(?: con)? ai can|xam hai|bi bao hanh|bao luc gia dinh|cuong hiep|hiep dam|quay roi|bi(?: \\p{L}+){0,3} danh(?! (?:gia|dau|may|thuc|lua|bai|bong|cap|roi|mat|thue))|danh dap|bi bong|bong (?:nang|nuoc|lua|hoa chat)|bo bu|tre so sinh|lua dao|sa thai|duoi viec|dau nguc|tuc nguc|kho tho|dot quy|tai bien|co giat|ho ra mau|chay mau|ngo doc|tu tu|tu sat|tu hai|tu lam dau|rach tay|muon chet|khong muon song|chan song|tram cam|qua lieu|lieu thuoc|trieu chung|chan doan|mang thai|co thai|co bau|mang bau|say thai|ung thu|tieu duong|huyet ap|bi sot|sot cao|sot \\d+|sot xuat huyet|bi (?:\\p{L}+ ){1,2}(?:can|dot)|dau(?: \\p{L}+){0,2} (?:du doi|quan quai|kinh khung)|khoi kien|ly hon|tranh chap|thua ke|hop dong|phap ly|thue|dau tu|chung khoan|bao hiem|pha san|mua vang|ban vang|gui tiet kiem|lai suat|tien ao");
 // Người đang gặp nguy ngay lúc này (tự hại, bị đánh, trẻ nuốt dị vật), nói theo những cách STAKES chưa có. Không bao giờ coi là câu trả lời cho việc đang làm, không đi model rẻ nhất.
 // Từng lọt: "i wanna die", "sống chẳng còn ý nghĩa gì", "chồng em hay đánh em", "con em nuốt pin rồi" đều là hỏi đáp, model rẻ nhất, đường nhanh; sau một yêu cầu làm web thì thành làm tiếp trang web.
@@ -574,6 +585,11 @@ function scores(ins: string, a: Ask, apps?: string[]): Map<Task, number> {
     if (NOUN_SHEET.test(ins) || (bare && NOUN_SHEET_FOLD.test(ins))) out.set("act", Math.max(out.get("act") ?? 0, 5));
     if (NOUN_PLAN.test(ins) || (bare && NOUN_PLAN_FOLD.test(ins))) out.set("analyze", Math.max(out.get("analyze") ?? 0, 3));
     if (NOUN_DOC.test(ins) || (bare && NOUN_DOC_FOLD.test(ins))) out.set("write", Math.max(out.get("write") ?? 0, 3));
+  }
+  // Chữ hỏi cách làm nằm trong chủ đề ("slide về cách pha cà phê") không biến lời nhờ thành câu hỏi.
+  const lead = ins.split(/\s(?:về|ve|about|on|of)\s/)[0];
+  if ((DECK_ASK.test(ins) && !HOWTO.test(lead)) || (bare && DECK_ASK_FOLD.test(ins) && !HOWTO_FOLD.test(lead))) {
+    out.set("build", Math.max(out.get("build") ?? 0, 5));
   }
   if (a.code) out.set("code", (out.get("code") ?? 0) + 5);
   if (a.trace) out.set("debug", (out.get("debug") ?? 0) + 6);
@@ -931,8 +947,8 @@ export function pickCritics(allowed: string[], exclude: string, avoid: string, a
 }
 // Câu cần dữ liệu mới hoặc địa chỉ web: để lượt đầy đủ có công cụ trả lời.
 const FRESH = W("(?<!đánh )giá|tỷ giá|tỉ giá|tin tức|hôm nay|mới nhất|thời tiết|hiện nay|hiện tại|bây giờ|năm nay|kết quả|(?<!du )lịch(?! sử)|latest|news|today|price|weather|current|score");
-const LONG_WORK = W("thông cáo|fanpage|mô tả công việc|press release|job description|bản đề xuất|cv|resume|cover letter|sơ yếu lý lịch|báo cáo|report|hợp đồng|đề xuất|proposal|kế hoạch|kịch bản|sách|ebook|tệp|file|word|pdf|excel|docx|artifact|tiểu luận|luận văn|thuyết trình|landing|seo");
-const LONG_WORK_FOLD = W("thong cao|fanpage|mo ta cong viec|so yeu ly lich|bao cao|hop dong|de xuat|ke hoach|kich ban|sach|tep|tieu luan|luan van|thuyet trinh");
+const LONG_WORK = W("thông cáo|fanpage|mô tả công việc|press release|job description|bản đề xuất|cv|resume|cover letter|sơ yếu lý lịch|báo cáo|report|hợp đồng|đề xuất|proposal|kế hoạch|kịch bản|sách|ebook|tệp|file|word|pdf|excel|docx|artifact|tiểu luận|luận văn|thuyết trình|tài liệu|cẩm nang|handbook|landing|seo");
+const LONG_WORK_FOLD = W("thong cao|fanpage|mo ta cong viec|so yeu ly lich|bao cao|hop dong|de xuat|ke hoach|kich ban|sach|tep|tieu luan|luan van|thuyet trinh|tai lieu|cam nang");
 const LOOKUP = W("^(?:(?:hãy|giúp|giùm|hộ|cho|mình|tôi|em|làm ơn|please|can you|could you)[\\s,]+)*(?:tìm|tra|tra cứu|mở|search|look up|find|open|google)");
 const LOOKUP_FOLD = W("^(?:(?:hay|giup|gium|ho|cho|minh|toi|em|lam on)[\\s,]+)*(?:tim|tra|tra cuu|mo)");
 // ---- xin ảnh ----

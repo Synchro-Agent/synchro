@@ -55,7 +55,7 @@ const DOCUMENT = "bao cao|tai lieu|cam nang|reports?|documents?|white ?papers?|h
 const SITE = "trang web|website|web ?page|web ?site|trang gioi thieu|landing page|trang thong tin";
 const PRODUCT = `(?:${DECK}|${DOCUMENT}|${SITE})`;
 const MAKE = "lam|tao|viet|soan|thiet ke|dung|xay dung|chuan bi|lap|len|can|muon|make|create|build|write|design|prepare"
-  + "|draft|generate|put together|produce|need|want|give me";
+  + "|draft|generate|put together|produce|need|want|would like|d like|give me|get me|cho (?:minh|toi|em|anh|chi)";
 const WORD = "(?![\\p{L}\\p{N}])", START = "(?<![\\p{L}\\p{N}])";
 // Động từ rồi tới sản phẩm trong cùng một câu, hoặc sản phẩm đứng ngay đầu câu ("slide về…", "10 slide về…").
 const MAKES = new RegExp(`${START}(?:${MAKE})${WORD}[^.?!\\n]{0,60}?${START}${PRODUCT}${WORD}`
@@ -92,9 +92,11 @@ const ASIDE = new RegExp("^\\W*(?:cach|lam (?:sao|the nao)|huong dan|how|what|wh
   + `${WORD}|${START}(?:nen lam|(?:chu de|de tai) (?:gi|nao))${WORD}`, "iu");
 // Sửa, dịch, tóm tắt, nhận xét thứ đã có: không phải việc làm mới.
 const REWORK = new RegExp("^\\W*(?:(?:hay|giup|gium|ho|cho|minh|toi|em|ban|lam on|nho|vui long|please|can you|could you"
-  + "|help me)[\\s,]+)*(?:sua|chinh|doi|them|xoa|bo|thay|cap nhat|rut gon|dich|tom tat|kiem tra|nhan xet|gop y|cham"
+  + "|help me)[\\s,]+)*(?:sua|chinh|doi|them|xoa|bo(?! (?:\\d+ )?(?:slide|bai|power))|thay|cap nhat|rut gon|dich|tom tat|kiem tra|nhan xet|gop y|cham"
   + "|danh gia|chuyen|noi dung|translate|edit|fix|change|update|shorten|summari[sz]e|review|proofread|convert|remove"
   + `|add|replace|improve|polish|rewrite|restyle|explain|giai thich)${WORD}`, "iu");
+// "Bộ slide" và "bỏ slide" chỉ khác nhau ở dấu.
+const DROP = /^.{0,24}(?<!\p{L})bỏ (?:\d+ )?(?:slide|bài)/iu;
 const POINTS = new RegExp([
   `${START}${PRODUCT}\\s+(?:nay|do|tren|vua roi|cu|truoc|so \\d+)${WORD}`,
   `${START}(?:this|that|these|those|my|our)\\s+(?:existing\\s+|current\\s+)?${PRODUCT}${WORD}`,
@@ -156,7 +158,8 @@ export function subjectOf(q: RouteInput): string {
   if (a.content >= GIVEN_MAX || a.code || a.trace || a.ins.length > BRIEF_MAX) return "";
   const ins = fold(a.ins).toLowerCase();
   if (difficulty(q).score < 3 || !MAKES.test(ins)) return "";
-  if ([ASIDE, REWORK, POINTS, GIVEN, OWN, MADE_UP].some((re) => re.test(ins)) || MADE_UP_VI.test(a.ins)) return "";
+  if ([ASIDE, REWORK, POINTS, GIVEN, OWN, MADE_UP].some((re) => re.test(ins)) || MADE_UP_VI.test(a.ins)
+    || DROP.test(a.ins)) return "";
   if (SITE_RE.test(ins) && APPLIKE.test(ins)) return "";
   const about = ABOUT.exec(ins), subject = (about ?? BARE.exec(ins))?.[1].replace(LEAD_IN, "").replace(PAGES, "");
   if (!subject) return "";
