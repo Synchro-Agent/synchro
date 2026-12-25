@@ -19,6 +19,11 @@ while IFS= read -r -d '' f; do
   if file -b "$f" | grep -q 'executable'; then
     grep -Eq '^CodeDirectory .*flags=.*runtime' <<<"$info" || miss="$miss hardened-runtime"
   fi
+  # Đường sống tới máy giả lập không được mang quyền nào của app: thừa quyền là nạp được thư viện lạ.
+  if [ "$(basename "$f")" = synchro-sim ] &&
+    codesign -d --entitlements - --xml "$f" 2>/dev/null | grep -q 'com\.apple\.security'; then
+    miss="$miss danh-sách-quyền-rỗng"
+  fi
   if [ -n "$miss" ]; then
     bad=$((bad + 1))
     echo "✗ ${f#"$APP"/}: thiếu$miss" >&2

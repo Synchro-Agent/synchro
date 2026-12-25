@@ -26,6 +26,11 @@ export type RunResult =
   | { done: true; output: string; code: number; cwd: string; tab: string }
   | { done: false; output: string; tab: string; cwd: string };
 
+// Mã thoát của lệnh bị Ctrl-C, như shell vẫn trả.
+const STOPPED = 130;
+const AGAIN_MS = 250;
+// Lệnh mới gửi chưa lâu hơn chừng này thì chưa chắc đã thật sự nhận được Ctrl-C đầu.
+const FRESH_MS = 1000;
 const KEEP = 2_000_000;
 const NEED_PROMPT_MS = 5_000;
 
@@ -39,7 +44,7 @@ export class Tab {
   private phase: "start" | "prompt" | "run" = "start";
   private dirty = false;
   private cwd0: string;
-  private run: { start: number | null; done: (code: number) => void } | null = null;
+  private run: { at: number; start: number | null; cut: boolean; done: (code: number) => void } | null = null;
   private marker: string;
   alive = true;
   cols = 120;
@@ -105,6 +110,9 @@ export class Tab {
     if (m.k === "B") {
       this.phase = "prompt";
       this.dirty = false;
+      // Ctrl-C đúng lúc shell đang đọc hay sắp chạy dòng lệnh: dòng ấy bị bỏ, chỉ có dấu nhắc mới, không có mã thoát.
+      // Có mã thoát (D) trước đó thì lệnh đã xong từ dấu ấy, lời gọi này không đổi gì.
+      if (this.run && (this.run.cut || this.run.start !== null)) this.run.done(STOPPED);
     } else if (m.k === "C") {
       this.phase = "run";
       if (this.run) this.run.start = this.pos();
@@ -154,7 +162,7 @@ export class Tab {
   async exec(command: string, waitMs: number, signal: AbortSignal): Promise<RunResult> {
     const startAt = this.pos();
     const done = new Promise<number>((ok) => {
-      this.run = { start: null, done: ok };
+      this.run = { at: Date.now(), start: null, cut: false, done: ok };
     });
     // Nhiều dòng hay có Tab: dán theo chế độ dán (bracketed paste) để zsh nhận đúng nguyên văn, Tab không thành
     // tự hoàn thành tên tệp (sẽ đổi lệnh sau khi đã được phân loại).
@@ -208,7 +216,15 @@ export class Tab {
     this.pty.write(s);
   }
   interrupt() {
+    const r = this.run;
+    if (r) r.cut = true;
     this.pty.write("\x03");
+    if (!r || Date.now() - r.at > FRESH_MS) return;
+    // Lệnh vừa gửi: Ctrl-C ấy có thể chỉ xóa mất phím Enter shell chưa đọc, hoặc rơi vào chính shell ngay trước khi
+    // lệnh mở. Nhấn thêm một lần để dòng lệnh không nằm lại ở dấu nhắc hay chạy tiếp như chưa có gì.
+    setTimeout(() => {
+      if (this.alive && this.run === r) this.pty.write("\x03");
+    }, AGAIN_MS);
   }
   /** Tạm dừng / khóa máy / Dừng mọi việc: dừng lệnh model đã chạy mà còn đang chạy (R3). */
   async halt(): Promise<string | null> {
@@ -219,7 +235,12 @@ export class Tab {
   async kill() {
     this.interrupt();
     await new Promise((r) => setTimeout(r, 2000));
-    if (this.info().program === path.basename(this.l.file)) return "Đã dừng bằng Ctrl-C.";
+    if (this.info().program === path.basename(this.l.file)) {
+      // Tiền cảnh là chính shell mà vẫn chưa có mã thoát: shell đã bỏ dòng lệnh giữa chừng (bash cũ, shell không có dấu
+      // lệnh). Coi như đã dừng, nếu không nơi gọi chờ mãi.
+      this.run?.done(STOPPED);
+      return "Đã dừng bằng Ctrl-C.";
+    }
     const pgid = await foreground(this.pty.pid);
     if (pgid && pgid !== this.pty.pid) {
       try {

@@ -307,12 +307,17 @@ export class MainWindow {
   }
 
   resizePanel(width: number): void {
-    this.prefs.set({ panelWidth: width });
+    const id = this.openPanel;
+    if (id && this.panels.get(id)?.width)
+      this.prefs.set({ panelWidths: { ...this.prefs.get().panelWidths, [id]: width } });
+    else this.prefs.set({ panelWidth: width });
     this.relayout();
   }
 
   panelWidth(): number {
-    return this.prefs.get().panelWidth;
+    const { panelWidth, panelWidths } = this.prefs.get();
+    const own = this.openPanel && this.panels.get(this.openPanel)?.width;
+    return own ? panelWidths[this.openPanel!] ?? Math.max(own, panelWidth) : panelWidth;
   }
 
   /** Tấm duyệt trong cửa sổ chính; trang của cầu nối (desktop/ui/approval), nền trong suốt để thẻ nổi trên web. */
@@ -359,7 +364,7 @@ export class MainWindow {
     const L = computeLayout({
       width,
       height,
-      panel: { open: !!this.openPanel, width: this.prefs.get().panelWidth },
+      panel: { open: !!this.openPanel, width: this.panelWidth() },
       approval: { open: this.approvalOpen, height: this.approvalH },
     });
     const put = (v: WebContentsView | null, r: Rect | null) => {

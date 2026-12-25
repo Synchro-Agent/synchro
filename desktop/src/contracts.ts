@@ -1,6 +1,6 @@
 // Giao diện giữa ba phần của tiến trình chính: shell (cửa sổ, khung, cài đặt, liên kết sâu), agent (cầu nối, quyền,
 // tệp, shell) và mcpcu (MCP cục bộ, computer use, ứng dụng). Đổi tệp này phải qua đề xuất hợp đồng.
-import type { BaseWindow, Rectangle, WebContents, WebContentsView } from "electron";
+import type { BaseWindow, MessagePortMain, Rectangle, WebContents, WebContentsView } from "electron";
 import type { CallEnvelope, DeskImage, DeskPerm, DeskPlugin, DeskToolDef } from "../../shared/desktop/protocol";
 import type { ComposeRequest, DeskStatus, FolderChip, PanelId, PickedFile } from "../../shared/desktop/webapi";
 
@@ -16,6 +16,7 @@ export type PermTarget = { kind: "path" | "command" | "app" | "server" | "url" |
 // session / always: thẻ có được đưa hai lựa chọn này không. blocked: lý do từ chối ngay, không hỏi.
 // irreversible: xóa vĩnh viễn, không qua Thùng rác (rm ngoài thư mục đã cấp, xóa ổ đĩa, dọn Thùng rác): không chế độ
 // nào cho chạy mà không hỏi, vì lời hứa "xóa luôn vào Thùng rác" không còn đúng với việc này.
+// Tắt máy giả lập đang có việc dở của người dùng cũng vậy: mất là không lấy lại được.
 // guard: việc không đọc trước được hậu quả (gõ vào tab của người dùng, vào chương trình không phải shell): như lớp
 // nguy hiểm, hỏi mỗi lần khi đoạn chat vừa đọc nội dung lạ hay lượt không đến từ chính máy này.
 export type PermSpec = {
@@ -102,7 +103,9 @@ export interface McpcuHandle {
   shutdown(): Promise<void>;
 }
 // when: khung chỉ có mặt (nút trên thanh công cụ, menu) khi trả true; nơi đăng ký tự báo trạng thái đổi.
-export type PanelSpec = { id: PanelId; title: string; icon: string; url: string; order: number; when?(): boolean };
+export type PanelSpec = { id: PanelId; title: string; icon: string; url: string; order: number; when?(): boolean;
+  // Khung cần bề ngang riêng (màn hình điện thoại): lần đầu mở ít nhất chừng này, sau đó nhớ bề ngang riêng của nó.
+  width?: number };
 export interface PanelHost {
   register(p: PanelSpec): void;
   open(id: PanelId, arg?: unknown): void;
@@ -121,6 +124,8 @@ export interface SettingsHost {
 export interface LocalIpc {
   handle(channel: string, views: string[], fn: (payload: unknown) => unknown | Promise<unknown>): void;
   send(view: string, channel: string, payload: unknown): void;
+  // Luồng liên tục: trang mở một cổng riêng, gửi nhận hai chiều tới khi một bên đóng.
+  onPort(channel: string, views: string[], fn: (port: MessagePortMain, payload: unknown) => void): void;
 }
 export interface DeepLinks {
   on(route: "signin" | "chat" | "new" | "mcpb" | "settings", fn: (u: URL) => void | Promise<void>): void;

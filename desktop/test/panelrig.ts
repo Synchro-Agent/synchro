@@ -6,7 +6,9 @@ import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
+import type { MessagePortMain } from "electron";
 import type { Browser, Page } from "playwright-core";
+import { WebSocketServer } from "ws";
 import type { ShellHooks } from "../src/contracts";
 import { tmpDir } from "./agent/helpers";
 
@@ -22,6 +24,8 @@ export class PanelRig {
   /** Trang nhận sự kiện của tiến trình chính (push). */
   readonly pages: Page[] = [];
   private srv: http.Server | null = null;
+  private wss: WebSocketServer | null = null;
+  private ports = new Map<string, (port: MessagePortMain, p: unknown) => void>();
   /** name: tên khung trong ui/panels, hay đường dẫn từ ui ("/dock"). */
   constructor(private name: string, chat: string) {
     this.handlers.set("panel:view", () => ({ chat }));
@@ -33,7 +37,8 @@ export class PanelRig {
   /** Phần ipc của ShellHooks: giữ hàm đã đăng ký, sự kiện đẩy tới mọi trang đang mở. */
   ipc(): ShellHooks["ipc"] {
     return { handle: (c, _v, f) => void this.handlers.set(c, f),
-      send: (_v, c, p) => void this.push(c, p).catch((e: unknown) => console.warn(String(e))) };
+      send: (_v, c, p) => void this.push(c, p).catch((e: unknown) => console.warn(String(e))),
+      onPort: (c, _v, f) => void this.ports.set(c, f) };
   }
   push(channel: string, p: unknown) {
     return Promise.all(this.pages.map((x) => x.evaluate(([c, v]) =>
@@ -67,10 +72,24 @@ export class PanelRig {
       if (!fs.existsSync(f)) return void res.writeHead(404).end();
       res.writeHead(200, { "content-type": TYPES[path.extname(f)] ?? "text/plain" }).end(fs.readFileSync(f));
     });
+    // MessagePort của Electron qua WebSocket: tin JSON là đối tượng, tin nhị phân là Uint8Array, đứt thì hai đầu đóng.
+    this.wss = new WebSocketServer({ server: this.srv });
+    this.wss.on("connection", (ws) => ws.once("message", (first) => {
+      const { channel, payload } = JSON.parse(String(first)) as { channel: string; payload: unknown };
+      const port = { start: () => {}, close: () => ws.close(),
+        postMessage: (m: unknown) => ws.send(m instanceof Uint8Array ? m : JSON.stringify(m)),
+        on(ev: string, f: (e?: unknown) => void) {
+          if (ev === "close") ws.on("close", () => f());
+          else ws.on("message", (m) => f({ data: JSON.parse(String(m)) }));
+        } };
+      this.ports.get(channel)!(port as unknown as MessagePortMain, payload);
+    }));
     await new Promise<void>((r) => this.srv!.listen(0, "127.0.0.1", r));
   }
-  async open(chrome: Browser, lang: "vi" | "en", theme: "light" | "dark", width: number): Promise<Page> {
-    const ctx = await chrome.newContext({ viewport: { width, height: 760 }, colorScheme: theme });
+  async open(chrome: Browser, lang: "vi" | "en", theme: "light" | "dark", width: number,
+    height = 760, scale = 1): Promise<Page> {
+    const ctx = await chrome.newContext({ viewport: { width, height }, colorScheme: theme,
+      deviceScaleFactor: scale });
     const page = await ctx.newPage();
     page.on("pageerror", (e) => assert.fail(`trang lỗi: ${e.message}`));
     await page.addInitScript(({ lang: l, theme: th }) => {
@@ -82,7 +101,28 @@ export class PanelRig {
         if (c === "shell:look") now = String(p);
         subs.get(c)?.forEach((f) => f(p));
       };
-      w.synchroLocal = { platform: "darwin", lang: () => now, theme: () => th, openPort: () => "",
+      w.synchroLocal = { platform: "darwin", lang: () => now, theme: () => th,
+        openPort: (channel: string, payload: unknown) => {
+          const token = `${channel}:${Math.random()}`;
+          const { port1, port2 } = new MessageChannel();
+          // Electron báo "close" ở đầu kia khi cổng đứt; Chrome thường thì chưa, nên báo thay trên đúng cổng đã trao.
+          let given: MessagePort | undefined;
+          window.addEventListener("message", (e) => { given = e.ports[0]; }, { once: true });
+          const ws = new WebSocket(`ws://${location.host}`);
+          ws.binaryType = "arraybuffer";
+          ws.onopen = () => {
+            ws.send(JSON.stringify({ channel, payload }));
+            port2.onmessage = (e) => ws.send(JSON.stringify(e.data));
+          };
+          ws.onmessage = (e: MessageEvent<string | ArrayBuffer>) =>
+            port2.postMessage(typeof e.data === "string" ? JSON.parse(e.data) : new Uint8Array(e.data));
+          ws.onclose = () => {
+            port2.close();
+            given?.dispatchEvent(new Event("close"));
+          };
+          window.postMessage({ synchroPort: token }, location.origin, [port1]);
+          return token;
+        },
         invoke: async (channel: string, payload: unknown) => {
           const r = await fetch("/ipc", { method: "POST", body: JSON.stringify({ channel, payload }) });
           const j = await r.json() as { v: unknown; e?: string };
@@ -98,7 +138,11 @@ export class PanelRig {
     await page.goto(`http://127.0.0.1:${(this.srv!.address() as AddressInfo).port}${this.base}/index.html`);
     return page;
   }
+  /** Cắt mọi cổng đang mở, như lúc tiến trình chính nạp lại. */
+  cut() { this.wss?.clients.forEach((c) => c.terminate()); }
   close() {
+    this.cut();
+    this.wss?.close();
     this.srv?.close();
   }
 }

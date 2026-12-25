@@ -200,8 +200,11 @@ export class Registry implements ToolRegistry {
         const aborted = signal.aborted;
         log(decision, false, cls, target, "", m);
         if (aborted) return fail("paused", "Việc này đã bị dừng trên máy Mac.");
-        const perm = (e as { perm?: unknown }).perm;
-        return { ok: true, content: m, isError: true, ...(isDeskPerm(perm) ? { perm } : {}) };
+        const { perm, taint } = e as { perm?: unknown; taint?: unknown };
+        // Câu báo lỗi có thể trích nội dung lạ (chữ trên màn hình của app khác): đánh dấu như kết quả bình thường.
+        if (taint === true) this.d.policy.noteTaint(env.conv);
+        return { ok: true, content: m, isError: true, ...(taint === true ? { taint } : {}),
+          ...(isDeskPerm(perm) ? { perm } : {}) };
       }
       const content = clip(this.d.redact(String(r.content ?? "")));
       const images = keepImages(r.images);

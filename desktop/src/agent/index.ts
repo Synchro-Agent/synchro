@@ -188,6 +188,8 @@ export function createAgent(h: ShellHooks): AgentExtra {
   // Máy không đặt khóa màn hình thì thức dậy không có unlock-screen: hỏi macOS màn hình còn khóa không.
   powerMonitor.on("resume", () => {
     if (powerMonitor.getSystemIdleState(1) !== "locked") core.pause.unlock();
+    // Ngủ xong, khung đang xem máy giả lập có thể lỡ mất vài hình: gửi lại từ một hình trọn vẹn.
+    xcode.live.refresh();
   });
 
   // Tài khoản đang đăng nhập trong view web (R1): đọc lại mỗi khi cookie phiên đổi.

@@ -11,6 +11,8 @@ export type Prefs = {
   hideDock: boolean;
   hotkeys: { quick: string; pause: string };
   panelWidth: number;
+  // Bề ngang riêng của khung nào có khai (PanelSpec.width), theo mã khung.
+  panelWidths: Record<string, number>;
   // Máy chủ tự chọn (dev, thử nghiệm). null: máy chủ mặc định.
   server: string | null;
   // Dấu xác nhận máy chủ tự chọn: origin mã hóa bằng khóa Keychain của chính app (safeStorage). Bản đóng gói chỉ dùng
@@ -35,6 +37,7 @@ export const DEFAULT_PREFS: Prefs = {
   hideDock: false,
   hotkeys: { quick: "Alt+Space", pause: "Alt+Command+P" },
   panelWidth: 440,
+  panelWidths: {},
   server: null,
   serverSeal: null,
   channel: "stable",
@@ -69,6 +72,11 @@ export function parsePrefs(raw: unknown): Prefs {
       pause: validHotkey(hk.pause) ? hk.pause : d.hotkeys.pause,
     },
     panelWidth: num(raw.panelWidth, PANEL_MIN, PANEL_MAX) ?? d.panelWidth,
+    panelWidths: Object.fromEntries(Object.entries(isObj(raw.panelWidths) ? raw.panelWidths : {}).slice(0, 20)
+      .flatMap(([k, v]) => {
+        const w = num(v, PANEL_MIN, PANEL_MAX);
+        return w ? [[k, w]] : [];
+      })),
     server: typeof raw.server === "string" && raw.server.length <= 200 ? raw.server : null,
     serverSeal: typeof raw.serverSeal === "string" && /^[A-Za-z0-9+/=]{1,1024}$/.test(raw.serverSeal)
       ? raw.serverSeal : null,

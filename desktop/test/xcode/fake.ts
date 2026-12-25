@@ -53,10 +53,11 @@ case "$1" in
   openurl) [ "$3" = "hong://x" ] && echo "An error was encountered: no app" >&2 && exit 1; exit 0;;
   listapps) cat "$S/apps";;
   get_app_container) echo "/Users/a/Mau.app";;
-  spawn) printf 'dòng 1\\ndòng 2\\ndòng 3\\n';;
-  bootstatus) sleep 0.2; rm -f "$S/off"; exit "$(cat "$S/boot")";;
+  spawn) [ -s "$S/sig" ] && cat "$S/sig" && exit 0; printf 'dòng 1\\ndòng 2\\ndòng 3\\n';;
+  bootstatus) printf 'Status=0, x\\n\\tBooting\\nStatus=1, x\\n'; sleep 0.8; echo "Status=4, x"
+    rm -f "$S/off"; exit "$(cat "$S/boot")";;
   install) exit 0;;
-  launch) trap 'exit 0' INT; echo "Số đếm: 1"; for i in $(seq 100); do sleep 0.2; done;;
+  launch) trap 'exit 0' INT; echo "Số đếm: 1"; [ -s "$S/sig" ] && exit 0; for i in $(seq 100); do sleep 0.2; done;;
 esac`;
 const DEVICECTL = `${HEAD}
 case "$*" in

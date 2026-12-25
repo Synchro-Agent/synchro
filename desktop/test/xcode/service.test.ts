@@ -7,6 +7,7 @@ import test from "node:test";
 import { findXcode } from "../../src/xcode/env";
 import { run, type Runner } from "../../src/xcode/run";
 import { type Job, Xcode, type XcodeDeps } from "../../src/xcode/service";
+import { Show } from "../../src/xcode/show";
 import { fixText, report } from "../../src/xcode/text";
 import { xcodeTools } from "../../src/xcode/tools";
 import { answer, env, grant, noop, SCRIPTS, type TestCore, testCore } from "../agent/helpers";
@@ -14,7 +15,7 @@ import { type FakeXcode, fakeXcode, fixture, sampleProject } from "./fake";
 
 const CHAT = "code-1733300000009";
 const IPHONE = "platform=iOS Simulator,id=31C01942-5E44-4B9E-BB6D-40DFBF4BDA96";
-type Rig = { t: TestCore; f: FakeXcode; x: Xcode; dir: string; freed: string[] };
+type Rig = { t: TestCore; f: FakeXcode; x: Xcode; dir: string; freed: string[]; shown: string[] };
 
 async function rig(o: { mode?: "ask" | "auto"; f?: FakeXcode; over?: Partial<XcodeDeps> } = {}): Promise<Rig> {
   const t = testCore({ mode: o.mode ?? "auto" });
@@ -27,8 +28,10 @@ async function rig(o: { mode?: "ask" | "auto"; f?: FakeXcode; over?: Partial<Xco
     roots: (c) => t.core.grants.views(c).map((g) => ({ root: g.root, mode: g.mode })), deny: t.core.deny,
     memo: path.join(t.dir, "xcode.json"), cache: path.join(t.dir, "cache"), halt: () => t.core.pause.signal(),
     xcode: { places: [f.dev], select: f.select }, releaseSim: (id) => void freed.push(id), ...o.over });
-  for (const q of xcodeTools(x, (c) => t.core.grants.list(c).length > 0)) t.core.registry.register(q);
-  return { t, f, x, dir, freed };
+  const shown: string[] = [];
+  const show = new Show({ viewed: () => CHAT, open: (u) => void shown.push(u), choose: () => {} });
+  for (const q of xcodeTools(x, (c) => t.core.grants.list(c).length > 0, show)) t.core.registry.register(q);
+  return { t, f, x, dir, freed, shown };
 }
 const until = async (f: () => boolean, what: string, ms = 15_000) => {
   const end = Date.now() + ms;
@@ -158,22 +161,41 @@ test("kiểm thử: số đạt, số hỏng và chỗ hỏng", async () => {
   }
 });
 
+/** Scheme dựng ra một app iPhone. */
+const phoneApp = (f: FakeXcode) => f.set("settings", JSON.stringify([{ target: "Mau", buildSettings: {
+  TARGET_BUILD_DIR: "/dd/Debug-iphonesimulator", WRAPPER_NAME: "Mau.app", PRODUCT_BUNDLE_IDENTIFIER: "vn.mau.app",
+  EXECUTABLE_PATH: "Mau.app/Mau", PRODUCT_TYPE: "com.apple.product-type.application" } }], null, 1));
+
 test("chạy trên máy giả lập: bật, cài, mở; nhật ký của app; dừng được; chạy lại thay bản cũ", async () => {
   const r = await rig();
   try {
-    r.f.set("settings", JSON.stringify([{ target: "Mau", buildSettings: { TARGET_BUILD_DIR: "/dd/Debug-iphonesimulator",
-      WRAPPER_NAME: "Mau.app", PRODUCT_BUNDLE_IDENTIFIER: "vn.mau.app", EXECUTABLE_PATH: "Mau.app/Mau",
-      PRODUCT_TYPE: "com.apple.product-type.application" } }], null, 1));
+    phoneApp(r.f);
     const { job } = await r.x.start(CHAT, "run", { dest: "iPhone 18 Pro" }, "user");
     const now = () => r.x.job(job.project)!;
     await until(() => now().state === "running" && r.x.log(job.project).includes("Số đếm: 1"), "app chạy");
     const sim = r.f.calls().filter((c) => c.startsWith("simctl") && !c.includes("list")).map((c) => c.split(" ")[1]);
-    assert.deepEqual(sim, ["bootstatus", "install", "launch"]);
+    // Bật ngay lúc bắt đầu dựng, rồi hỏi lại trước khi cài: người dùng có thể đã tắt máy trong lúc dựng.
+    assert.deepEqual(sim, ["bootstatus", "bootstatus", "install", "launch"]);
     assert.ok(r.f.calls().some((c) => c.endsWith("31C01942-5E44-4B9E-BB6D-40DFBF4BDA96 vn.mau.app")));
     assert.deepEqual(r.freed, [], "chạy app không động tới trình điều khiển đang xem máy");
     const again = await r.x.start(CHAT, "build", {}, "model");
     await again.done;
     assert.equal(r.x.job(job.project)!.state, "ok");
+    // simctl trả mã 0 cả khi app hỏng: lý do nằm trong nhật ký của máy, đúng app, dòng sau cùng.
+    const died = (app: string, why: string) =>
+      `launchd_sim[1:2] [user/501/UIKitApplication:${app}[1f][rb-legacy] [77]:] `
+        + `exited due to ${why}, ran for 9ms\n`;
+    for (const [log, state, crashed] of [
+      [died("vn.mau.app", "SIGKILL | sent by a[1]") + died("vn.mau.app", "SIGTRAP | sent by exc handler[77]"),
+        "failed", true],
+      [died("vn.mau.app", "SIGTERM | sent by a[1]") + died("vn.khac", "SIGSEGV | sent by a[1]"), "ok", undefined],
+      [died("vn.mau.app", "exit(0)"), "ok", undefined],
+    ] as const) {
+      r.f.set("sig", log);
+      const end = await finish(r, "run", { dest: "iPhone 18 Pro" });
+      assert.deepEqual([end.state, end.crashed], [state, crashed], log);
+    }
+    r.f.set("sig", "");
     r.f.set("boot", "1");
     const bad = await finish(r, "run", { dest: "iPhone 18 Pro" });
     assert.match(bad.note ?? "", /Không bật được máy giả lập/);
@@ -256,6 +278,49 @@ test("công cụ cho model: quyền như chạy lệnh, lỗi trả về theo t�
     await r.t.close();
   }
 });
+
+test("model chạy app iOS: khung hiện một lần, cài app là một bước trên máy, Dừng lúc đang đọc dự án thì không dựng",
+  async () => {
+    const steps: string[] = [];
+    const r = await rig({ over: { asStep: (udid, chat, _s, f) => {
+      steps.push(`${udid} ${chat}`);
+      return f();
+    } } });
+    const said: string[] = [];
+    const call = (tool: string, input = {}, signal = new AbortController().signal, turn = "t1") =>
+      r.t.core.invoke(env({ tool, conv: CHAT, input, turn }), signal,
+        (m) => { if (m.t === "progress") said.push(m.text); });
+    try {
+      await r.x.env();
+      const early = new AbortController();
+      const cut = call("xcode_run", { destination: IPHONE }, early.signal);
+      early.abort();
+      await cut.catch(() => undefined);
+      await new Promise((ok) => setTimeout(ok, 300));
+      assert.ok(!r.f.calls().some((c) => / build$| build /.test(c)), "không có lần dựng nào");
+      assert.deepEqual(r.shown, []);
+      phoneApp(r.f);
+      const a = await call("xcode_run", { destination: IPHONE });
+      assert.ok(a.ok && !a.isError && /sim_screenshot/.test(a.content), JSON.stringify(a));
+      assert.deepEqual(steps, ["31C01942-5E44-4B9E-BB6D-40DFBF4BDA96 " + CHAT]);
+      assert.ok(said.some((s) => /Chạy Mau/.test(s)), said.join("|"));
+      // Nhật ký của app là nội dung lạ: lần chạy sau hỏi một lần, đúng luật cũ.
+      const again = call("xcode_run", { destination: IPHONE });
+      await answer(r.t, "session");
+      assert.ok((await again).ok);
+      assert.deepEqual(r.shown, ["31C01942-5E44-4B9E-BB6D-40DFBF4BDA96"], "cùng lượt: không bật lại");
+      await call("xcode_build", { destination: "platform=macOS" }, undefined, "t2");
+      assert.equal(r.shown.length, 1, "app máy Mac không cần khung iPhone");
+      await r.x.halt(CHAT);
+      const n = steps.length;
+      const mine = await r.x.start(CHAT, "run", { dest: IPHONE }, "user");
+      await until(() => r.x.job(mine.job.project)!.state === "running", "app chạy");
+      assert.equal(steps.length, n, "chính người dùng bấm Chạy thì không phải bước của model");
+      await r.x.halt(CHAT);
+    } finally {
+      await r.t.close();
+    }
+  });
 
 test("chế độ hỏi trước: dựng hỏi một lần cho cả dự án, xem thông tin không hỏi", async () => {
   const r = await rig({ mode: "ask" });

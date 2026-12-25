@@ -44,7 +44,7 @@ test("nối với Xcode: chỉ khi Xcode đang mở, theo đoạn chat, ngắt t
     } });
   const on = new Map<string, (p: unknown) => unknown>();
   const ipc = { handle: (c: string, _v: string[], fn: (p: unknown) => unknown) => void on.set(c, fn),
-    send: () => {} } as LocalIpc;
+    send: () => {}, onPort: () => {} } as LocalIpc;
   registerXcodeBridge({ ipc, store, mgr, run, env: async () => ({}), places: [f.dev], select: f.select });
   const ask = async (c: string, chat = "code-1") => (await on.get(c)!({ chat })) as XcodeBridge;
   const runs = () => (fs.existsSync(`${bin}.runs`) ? fs.readFileSync(`${bin}.runs`, "utf8").length : 0);

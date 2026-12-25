@@ -4,12 +4,20 @@
 import path from "node:path";
 import type { DeskToolDef } from "../../../shared/desktop/protocol";
 import type { LocalTool, PermSpec, ToolCtx, ToolResult } from "../contracts";
-import { type Action, type Ask, isLive, type Xcode } from "./service";
+import type { Dest } from "./dest";
+import { type Action, type Ask, isLive, type JobState, type Xcode } from "./service";
+import type { Show } from "./show";
 import { about, report } from "./text";
 
 const str = (v: unknown, n = 1000) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : undefined);
 const def = (d: Omit<DeskToolDef, "family">): DeskToolDef => ({ ...d, family: "sim" });
 const TITLE: Record<Action, string> = { build: "Dựng", run: "Chạy", test: "Kiểm thử" };
+/** Bước đang làm, báo cho người dùng ở đoạn chat trong lúc chờ. */
+const DOING: Partial<Record<JobState, string>> = { booting: "Đang bật máy…", installing: "Đang cài app…" };
+// Dựng được chưa phải là chạy đúng: model thử luôn trên chính chiếc máy người dùng đang nhìn.
+const NEXT = "App đang mở trên máy giả lập ở cạnh đoạn chat. Kiểm tra ngay trên máy đó: sim_screenshot với "
+  + "elements=true để thấy màn hình và nhãn, rồi sim_tap theo label, sim_type.";
+const onSim = (d: Dest) => d.kind === "sim" || (d.kind === "any" && d.platform.endsWith("Simulator"));
 const COMMON = {
   scheme: { type: "string", description: "Scheme (từ xcode_info); bỏ trống thì dùng scheme đang chọn" },
   project: { type: "string", description: "Đường dẫn dự án, khi thư mục có nhiều dự án" },
@@ -21,7 +29,10 @@ const COMMON = {
   wait_ms: { type: "number", description: "Chờ tối đa bao lâu (mặc định và tối đa 600000)" },
 };
 
-export function xcodeTools(x: Xcode, folders: (chat: string) => boolean): LocalTool[] {
+/** Mã máy giả lập; mã của máy thật và máy Mac có dạng khác. */
+const SIM_ID = /^[\dA-F]{8}(?:-[\dA-F]{4}){3}-[\dA-F]{12}$/i;
+
+export function xcodeTools(x: Xcode, folders: (chat: string) => boolean, show: Show): LocalTool[] {
   const chatOf = (ctx: ToolCtx) => {
     if (!ctx.env.conv) throw new Error("Lượt này không gắn đoạn chat nào nên không có thư mục dự án.");
     return ctx.env.conv;
@@ -45,23 +56,36 @@ export function xcodeTools(x: Xcode, folders: (chat: string) => boolean): LocalT
   const go = (a: Action) => async (i: Record<string, unknown>, ctx: ToolCtx): Promise<ToolResult> => {
     const chat = chatOf(ctx);
     const wait = Math.max(1000, Math.min(Number(i.wait_ms) || 600_000, 600_000));
-    const { job, done } = await x.start(chat, a, { ...askOf(i), project: agreed.get(ctx) }, "model");
+    // Xcode đọc dự án lần đầu có khi mất cả phút: đã biết máy nào thì cho người dùng thấy máy ngay.
+    ctx.progress("Đang đọc dự án…");
+    const named = str(i.destination);
+    if (named && SIM_ID.test(named)) show.step(chat, ctx.env.turn, named.toUpperCase());
+    const { job, done } = await x.start(chat, a, { ...askOf(i), project: agreed.get(ctx) }, "model",
+      ctx.signal);
     ctx.progress(`${TITLE[a]} ${job.scheme} · ${job.dest.name}`);
+    if (onSim(job.dest)) show.step(chat, ctx.env.turn, job.dest.udid ?? "");
     const stop = () => void x.stop(job.project).catch((e: Error) => console.error("[xcode] dừng:", e.message));
     ctx.signal.addEventListener("abort", stop, { once: true });
+    if (ctx.signal.aborted) stop();
     try {
       const end = Date.now() + wait;
       const now = () => x.job(job.project)!;
       let settled = false;
       const over = done.then(() => { settled = true; });
       // App đã mở thì trả lời ngay sau vài giây nhật ký đầu, không chờ người dùng đóng app.
-      while (!settled && now().state !== "running" && Date.now() < end)
+      let said: JobState = "building";
+      while (!settled && now().state !== "running" && Date.now() < end) {
+        const s = now().state;
+        if (s !== said && DOING[s]) ctx.progress(DOING[s]);
+        said = s;
         await Promise.race([over, new Promise((r) => setTimeout(r, 300))]);
+      }
       if (now().state === "running") await Promise.race([over, new Promise((r) => setTimeout(r, 4000))]);
       const j = now();
       const tail = a === "run" && (j.state === "running" || j.app)
         ? x.log(j.project).split("\n").slice(-40).join("\n") : "";
-      const more = isLive(j) && j.state !== "running" ? "\nCòn đang chạy: gọi xcode_info để xem kết quả." : "";
+      const more = isLive(j) && j.state !== "running" ? "\nCòn đang chạy: gọi xcode_info để xem kết quả."
+        : j.state === "running" && j.dest.kind === "sim" ? `\n${NEXT}` : "";
       // Nhật ký của app là chữ do app in ra, có thể lấy từ mạng: coi như nội dung bên ngoài.
       return { content: report(j, tail) + more, isError: j.state === "failed", ...(tail ? { taint: true } : {}) };
     } finally {
@@ -88,7 +112,8 @@ export function xcodeTools(x: Xcode, folders: (chat: string) => boolean): LocalT
     {
       def: def({ name: "xcode_build", label: "Dựng bằng Xcode", readOnly: false,
         description: "Dựng dự án bằng Xcode. Trả về lỗi và cảnh báo theo tệp:dòng:cột. Dùng thay cho gọi xcodebuild "
-          + "trong Terminal; sau khi sửa mã thì gọi lại cho tới khi không còn lỗi.",
+          + "trong Terminal; sau khi sửa mã thì gọi lại cho tới khi không còn lỗi. Muốn thấy app iOS chạy thì gọi "
+          + "xcode_run.",
         input_schema: { type: "object", properties: { ...COMMON,
           clean: { type: "boolean", description: "Dựng lại từ đầu, chỉ khi bản dựng cũ gây lỗi lạ" } } } }),
       available: when, classify: classify("build"), run: go("build"),
@@ -97,7 +122,9 @@ export function xcodeTools(x: Xcode, folders: (chat: string) => boolean): LocalT
       def: def({ name: "xcode_run", label: "Chạy bằng Xcode", readOnly: false,
         description: "Dựng rồi mở app: trên máy giả lập (tự bật, cài, mở) hoặc trên máy Mac. "
           + "Trả về khi app đã chạy, kèm "
-          + "nhật ký đầu tiên của app. App chạy tiếp cho tới khi dừng bằng shell_kill hoặc chạy lại.",
+          + "nhật ký đầu tiên của app. App chạy tiếp cho tới khi dừng bằng shell_kill hoặc chạy lại. Người dùng thấy "
+          + "chiếc iPhone sống ngay cạnh đoạn chat; app iOS đã chạy thì thử tiếp trên chính máy đó bằng "
+          + "sim_screenshot, sim_tap, sim_type.",
         input_schema: { type: "object", properties: COMMON } }),
       available: when, classify: classify("run"), run: go("run"),
     },

@@ -809,8 +809,8 @@ html .cs-setdlg .cs-setdlg-body #ag-cs-settings-sec{margin-top:12px}
 .cs-drop-zone .cs-row-btns{justify-content:center}
 .cs-drop-zone .cs-chip:not([data-primary]){border:1px solid var(--border)}
 .cs-drop-zone[data-over]{border-color:var(--muted-foreground);background:var(--secondary)}
-/* Khung như agy-fastpick của chủ nhà gốc, đệm 6px để bo của ô gõ và hàng lệnh đồng tâm với hộp; ô gõ là ô có viền. Prism ấn định đệm ngang 10px cho ô gõ,
-   bằng đệm của hàng lệnh; danh sách lùi 1px cho viền ô, nên chữ gợi ý và tên lệnh thẳng một cột. */
+/* Khung như agy-fastpick của chủ nhà gốc, đệm 6px để bo của ô gõ và hàng lệnh đồng tâm với hộp; ô gõ là ô có viền.
+   Prism ấn định đệm ngang 10px cho ô gõ, bằng đệm của hàng lệnh; danh sách lùi 1px cho viền ô, nên chữ gợi ý và tên lệnh thẳng một cột. */
 .cs-pal{width:min(560px,100%);box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:6px;
   border-radius:14px;overflow:hidden}
 .cs-pal-in{flex:none;box-sizing:border-box;width:100%;height:40px;padding:0 10px;text-overflow:ellipsis;

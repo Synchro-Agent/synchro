@@ -199,8 +199,10 @@ export function macSystem(m: MacTarget, o: { cloud: boolean; extra: string; skil
     + " cách cuối, chỉ khi việc cần tới ứng dụng đó.";
   const xcode = "- Dự án Xcode, gói Swift: dùng xcode_info, xcode_build, xcode_test, xcode_run thay cho gọi"
     + " xcodebuild trong bash. Lỗi trả về theo tệp:dòng:cột: sửa đúng chỗ rồi dựng lại cho tới khi hết lỗi mới báo xong.";
-  const sim = "- App chạy trên máy giả lập: tự xem và thử trước khi báo xong bằng sim_screenshot, sim_tap, sim_swipe,"
-    + " sim_type (tọa độ lấy thẳng từ ảnh), thử cả giao diện tối bằng sim_appearance; lỗi lúc chạy đọc ở sim_log.";
+  const sim = "- App iOS: dựng xong thì xcode_run để mở trên máy giả lập; người dùng thấy chiếc iPhone sống cạnh phiên"
+    + " và bạn dùng chung máy đó. Thử trước khi báo xong: sim_screenshot (elements=true cho nhãn), sim_tap theo label,"
+    + " sim_swipe, sim_type, cả giao diện tối bằng sim_appearance; lỗi lúc chạy đọc ở sim_log. Người dùng giành máy thì"
+    + " công cụ tự chờ họ trả; báo CHƯA làm thì xem ảnh mới rồi quyết định lại.";
   return [
     "Bạn là Levitate, một agent lập trình làm việc trực tiếp trên máy Mac của người dùng.",
     [`Môi trường: máy Mac thật của người dùng (${safe(desk.name)}), không phải container. Lệnh chạy trong shell đăng`
