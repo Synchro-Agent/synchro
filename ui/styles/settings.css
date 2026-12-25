@@ -194,7 +194,6 @@
 .cn-connect{display:inline-flex;align-items:center;gap:6px}
 .cn-switch{width:36px;height:22px;border-radius:var(--r-pill);background:var(--border-strong);position:relative;transition:background .2s;flex:none}
 .cn-more{position:relative}
-.cn-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:5;min-width:200px;padding:4px;border-radius:var(--r-menu);background:var(--card);box-shadow:var(--shadow);animation:pop .15s var(--ease) backwards}
 .cn-body{padding:2px 14px 14px;border-top:.5px solid var(--border);animation:fadeIn .2s both}
 .cn-search{height:32px}
 .cn-group{margin-top:12px}
@@ -378,3 +377,8 @@ html body .sy-settings :is(.api-card:not(.bare),.inset,.promo,.dcard,.adm-stat,.
 @media (max-width:640px){.tbl-ses :is(th,td):nth-child(3){display:none}.tbl-ses td{overflow-wrap:anywhere}.tbl-ses td:last-child{padding-right:0}.tbl-ses .btn{padding-inline:10px}}
 @keyframes adm-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @keyframes twirl{to{transform:rotate(360deg)}}
+/* Mục bộ nhớ: chữ chiếm phần còn lại, ô sửa cao vừa hai dòng. */
+.mem-row{gap:6px}
+.mem-row>:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.mem-row>.icon-btn{width:28px;height:28px}
+.mem-row>textarea.field{min-height:0;resize:vertical}
