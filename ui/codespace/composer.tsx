@@ -380,11 +380,13 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
             <AttachRow a={a} say={say}
               onPill={(label, prompt) => { if (s.send(label, { ...a.take(), hid: prompt })) clearAll(); }} />
             {/* Khung của ô soạn và chữ gợi ý như bản gốc (div.relative.w-full p.pointer-events-none): Prism đổi chữ gợi
-                ý theo cài đặt của nó, và ẩn chữ đó khi vẽ câu gợi ý nhắn tiếp vào khung này. */}
+                ý theo cài đặt của nó, và ẩn chữ đó khi vẽ câu gợi ý nhắn tiếp vào khung này.
+                data-notr: chữ người dùng gõ không đi qua bộ dịch trang (mỗi phím dò cả từ điển trên toàn bản nháp, và
+                giao diện tiếng Anh sẽ dịch luôn bản nháp trùng một câu giao diện). */}
             <div className="relative w-full">
               <div ref={box} role="combobox" aria-expanded={!!slash.length || !!mention} aria-label={hint}
                 aria-controls="cs-cmd" contentEditable suppressContentEditableWarning spellCheck={false}
-                className="cs-editor" data-testid="cs-editor" onInput={read}
+                className="cs-editor" data-testid="cs-editor" data-notr onInput={read}
                 onKeyUp={(e) => { if (/^Arrow(Left|Right)$/.test(e.key)) read(); }}
                 onClick={read} onKeyDown={onKey} onPaste={onPaste} />
               {!text && <p className="pointer-events-none absolute" aria-hidden="true">{hint}</p>}

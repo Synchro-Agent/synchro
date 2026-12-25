@@ -39,6 +39,7 @@ import { AskLine, ProjectHeader, type ProjectApi } from "./repo";
 import { HeadMenu, OV_ALL, OV_BESIDE, OV_PANE, SLIM, useWorkWidth } from "./workfit";
 import { SettingsDialog } from "./settingsdialog";
 import { useHostTheme } from "./hosttheme";
+import { watchSmooth } from "./smooth";
 import { HostStore, hostState, useHostStore } from "./hoststore";
 import { cascadeOf } from "../../shared/prismid";
 import { WORK } from "../../shared/workroot";
@@ -341,6 +342,7 @@ function Space({ me }: { me: BootData["user"] }) {
   const ask = useRef<(a: HostAsk) => void>(() => {});
   useEffect(() => { startPrismHost(setPrismErr, (a) => ask.current(a)); }, []);
   useEffect(() => watchPrismLayers(), []);
+  useEffect(() => watchSmooth(), []);
   usePrismLang();
   // Đổi ngôn ngữ thì vẽ lại: câu có biến ("Thoát Levitate", "4 giờ") dựng lúc vẽ, bộ dịch trang không đổi được.
   useLangVer();
