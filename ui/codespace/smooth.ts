@@ -99,6 +99,8 @@ const SPAN = 1200, GAP = 3000;
 const WARM = 8000, SETTLE = 3000;
 /** Một khoảng trống dài thế này là việc khác (máy ngủ, hộp thoại của hệ điều hành), không phải hiệu ứng. */
 const HOLE = 500;
+/** Đổi nấc thì Prism dò lại cả trang (phiên dài ở máy yếu: gần một giây), nên chờ người dùng ngừng tay chừng này. */
+const REST = 700;
 
 function load(): Smooth | null {
   try {
@@ -156,6 +158,17 @@ export function watchSmooth(): () => void {
     on = 0;
   };
 
+  let resting = 0;
+  const rest = () => {
+    clearTimeout(resting);
+    resting = window.setTimeout(() => {
+      resting = 0;
+      if (off || !st || st.lv <= on) return; // vừa rời trang, hoặc người dùng vừa tự chọn mức
+      on = st.lv;
+      push(patchOf(on, fileCfg()));
+    }, REST);
+  };
+
   const measure = () => {
     measuring = true;
     const frames: number[] = [], works: number[] = [];
@@ -182,11 +195,12 @@ export function watchSmooth(): () => void {
       seen = [];
       // Lên nấc thì để lần mở trang sau: bật lại gợn sóng giữa chừng, Prism vẽ nó trên luồng chính chứ không trong
       // worker nữa.
-      if (n.lv > on) { on = n.lv; push(patchOf(on, fileCfg())); }
+      if (n.lv > on) rest();
     };
     requestAnimationFrame(tick);
   };
   const onUse = () => {
+    if (resting) { rest(); return; }
     const now = performance.now();
     if (measuring || now < quietTo || now - lastEnd < GAP || document.hidden || !w.__agPrism) return;
     if (chosen() || on > (st?.lv ?? 0)) return; // người dùng đã quyết, hoặc đang chờ lần mở sau để lên nấc
@@ -200,7 +214,7 @@ export function watchSmooth(): () => void {
   mo.observe(html, { attributes: true, attributeFilter: ["data-ag-cs-perf-mode"] });
   apply();
   return () => {
-    off = true; onPick = null; mo.disconnect();
+    off = true; onPick = null; mo.disconnect(); clearTimeout(resting);
     for (const k of USE) window.removeEventListener(k, onUse, { capture: true });
     document.removeEventListener("visibilitychange", onShow);
   };

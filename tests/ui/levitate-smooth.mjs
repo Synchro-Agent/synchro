@@ -113,6 +113,8 @@ try {
   const before = await cfg(), look = await icons();
   ok(before === "balanced true", `máy khỏe: đủ hiệu ứng (${before})`);
   ok(await useSlow(34, async () => (await kept())?.lv === 1, 60000), "trễ kéo dài: xuống nấc 1");
+  ok(await cfg() === "balanced true", "còn đang rê chuột: chưa đổi, vì đổi nấc bắt Prism dò lại cả trang");
+  await t.until(`__agPrism.getState().cfg.performanceMode === "performance"`, 5000);
   ok(await cfg() === "performance true", `nấc 1: chế độ tiết kiệm, còn gợn sóng (${await cfg()})`);
   ok(await icons() === look, "nấc 1: icon giữ nguyên");
   const file = await ev(`JSON.parse(localStorage.getItem("ag-prism:lastFileConfig") ?? "{}").performanceMode`);
