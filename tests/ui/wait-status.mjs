@@ -1,6 +1,6 @@
-// Dòng trạng thái cạnh vòng chờ (ui/worklog.tsx WorkStatus) với các giai đoạn chờ của lượt (shared/stage.ts): đủ chữ hai
-// ngôn ngữ, không tràn màn hẹp, số token của hãng đổi mà vòng chờ và dòng chữ không vẽ lại từ đầu. Thành phần thật đóng
-// gói bằng webpack trong Chrome ẩn. Chạy tay: node tests/ui/wait-status.mjs   SHOTS=<thư mục>: giữ ảnh.
+// Dòng trạng thái cạnh vòng chờ (ui/worklog.tsx WorkStatus) với các giai đoạn chờ của lượt (shared/stage.ts): đủ chữ
+// hai ngôn ngữ, không tràn màn hẹp, số token của hãng đổi mà vòng chờ và dòng chữ không vẽ lại từ đầu. Thành phần
+// thật đóng gói bằng webpack trong Chrome ẩn. Chạy tay: node tests/ui/wait-status.mjs   SHOTS=<thư mục>: giữ ảnh.
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";

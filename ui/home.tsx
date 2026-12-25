@@ -2537,7 +2537,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       const tl = [...new Set(used.filter((u) => u.kind === "tool").map((u) => u.name))];
       const via = meta.route ?? null;
       const some = <T,>(l?: T[]) => (l?.length ? l : undefined);
-      set((m) => ({ ...m, text, done: true, prog: undefined, tok: undefined, run: undefined, time: Date.now(), dur: Date.now() - t0,
+      set((m) => ({ ...m, text, done: true, prog: undefined, tok: undefined, run: undefined,
+        time: Date.now(), dur: Date.now() - t0,
         skills: some(sk), libs: some(libs), tools: some(tl), outs: some(outs), trace: some(trace),
         webs: some(meta.webs), notice: metaNotice(meta),
         via: via ?? undefined, viaTask: via ? meta.routeTask : undefined, stopped: stopped || undefined }));

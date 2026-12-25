@@ -24,7 +24,8 @@ export function addSteer(ms: Msg[], ev: { seq: number; text: string }, now = Dat
   const blank = !last.text.trim() && !last.parts?.length && !last.plan?.length && !last.outs?.length
     && !last.tools?.length && !last.skills?.length && !last.libs?.length;
   if (blank) return [...ms.slice(0, -1), said, { ...last, seq: ev.seq }];
-  return [...ms.slice(0, -1), { ...last, done: true, prog: undefined, tok: undefined, run: undefined, seq: ev.seq }, said,
+  return [...ms.slice(0, -1),
+    { ...last, done: true, prog: undefined, tok: undefined, run: undefined, seq: ev.seq }, said,
     { role: "ai", text: "", time: now, run: last.run, seq: ev.seq }];
 }
 /** Bước "added", tới ngay sau tin vừa ghép: tệp và skill của tin đó (ref: số bước của tin). null: bước hỏng. */

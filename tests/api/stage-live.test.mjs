@@ -1,6 +1,7 @@
-// Lúc model chưa viết chữ nào, người dùng phải thấy ngay lượt đang ở đâu: chuẩn bị, khởi động CLI, hãng đã nhận yêu cầu,
-// model đang nghĩ (kèm số token hãng báo). Bản cũ im lặng tới giây thứ 8. Chạy lượt thật qua RunService và luồng SSE với
-// Claude giả lập, và ba kiểu API với máy chủ hãng giả chờ thật; chỉ so thứ tự, không so mili giây. Tự chạy được.
+// Lúc model chưa viết chữ nào, người dùng phải thấy ngay lượt đang ở đâu: chuẩn bị, khởi động CLI, hãng đã nhận yêu
+// cầu, model đang nghĩ (kèm số token hãng báo). Bản cũ im lặng tới giây thứ 8. Chạy lượt thật qua RunService và luồng
+// SSE với Claude giả lập, và ba kiểu API với máy chủ hãng giả chờ thật; chỉ so thứ tự, không so mili giây. Tự chạy
+// được.
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -20,15 +21,20 @@ Object.assign(process.env, { DATA_DIR: path.join(tmp, "data"), SYNCHRO_ENGINE_HO
 delete process.env.SYNCHRO_ENGINE_USER;
 fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
 fs.mkdirSync(BIN, { recursive: true });
-for (const f of ["claude", "mock-cli-common.cjs"]) {
+for (const f of ["claude", "codex", "mock-cli-common.cjs"]) {
   fs.copyFileSync(path.join(process.cwd(), "tools", "mock-cli", f), path.join(BIN, f));
 }
-fs.chmodSync(path.join(BIN, "claude"), 0o755);
-fs.writeFileSync(path.join(BIN, "mock-cli.json"), JSON.stringify({ base: "http://127.0.0.1:9", startMs: 900 }));
+for (const f of ["claude", "codex"]) fs.chmodSync(path.join(BIN, f), 0o755);
+// Trang đăng nhập của Codex giả lập: mã nào cũng đã được duyệt.
+const gate = http.createServer((_q, s) => { s.setHeader("content-type", "application/json"); s.end('{"approved":true}'); });
+await new Promise((y) => gate.listen(0, "127.0.0.1", y));
+fs.writeFileSync(path.join(BIN, "mock-cli.json"),
+  JSON.stringify({ base: `http://127.0.0.1:${gate.address().port}`, startMs: 900 }));
 
 const { runs: Rn, "runs/service": SV, authstore: AU, "ai/subs": SUBS, "ai/cli_auth": A, "ai/cli_pool": PO,
-  llmcall: L } = await loadTs(
-  ["runs", "runs/service", "authstore", "ai/subs", "ai/cli_auth", "ai/cli_pool", "llmcall"]);
+  llmcall: L, "app/api/runs/[id]/route": RT } = await loadTs(
+  ["runs", "runs/service", "authstore", "ai/subs", "ai/cli_auth", "ai/cli_pool", "llmcall",
+    "app/api/runs/[id]/route"]);
 const user = AU.createUser({ email: "stage@synchro.test", name: "S", verified: true });
 
 /** Đọc luồng của lượt như trình duyệt: mọi khung, theo đúng thứ tự tới. */
@@ -76,7 +82,8 @@ try {
   const t0 = Date.now(), fr = await watch(id);
   const st = fr.filter((f) => f.e === "stage"), tx = textAt(fr);
   ok(phases(fr).join() === "prep,start,sent,think", "chuẩn bị, khởi động, đã nhận yêu cầu, đang nghĩ", phases(fr));
-  ok(st.length > 0 && st.every((f) => fr.indexOf(f) < tx), "mọi giai đoạn tới trước chữ đầu, không tới sau", fr.map((f) => f.e));
+  ok(st.length > 0 && st.every((f) => fr.indexOf(f) < tx), "mọi giai đoạn tới trước chữ đầu, không tới sau",
+    fr.map((f) => f.e));
   ok(tx > 0 && fr[tx].at - st[0]?.at > 1000, "người dùng biết lượt đang chạy từ lâu trước khi có chữ",
     { first: st[0]?.at - t0, text: fr[tx]?.at - t0 });
   const ns = st.filter((f) => f.d.p === "think").map((f) => f.d.n ?? 0);
@@ -89,6 +96,18 @@ try {
   ok(Math.abs(tok - (wrote - t0)) < 300, "mốc chữ đầu tiên vẫn là lúc có chữ thật, không phải lúc báo giai đoạn",
     { tok, wrote: wrote - t0 });
   ok(res.status === 200, "lượt xong bình thường", res);
+
+  console.log("1b. Gói ChatGPT: app-server báo lượt đã bắt đầu thì đổi dòng trạng thái");
+  await A.startLogin("codex", user.id);
+  for (let i = 0; i < 40 && !(await A.status("codex", user.id, { fresh: true })).loggedIn; i++) await sleep(200);
+  Rn.registerExec("chat", async () => {
+    const r = await SUBS.subTurn({ user, model: "sub-codex/gpt-6-luna", system: "x", effort: "low", onStage: Rn.stage,
+      messages: [{ role: "user", content: "chào" }], onDelta: Rn.delta });
+    return { http: r.status, json: { text: r.text ?? "" } };
+  });
+  const fx = await watch(Rn.startRun(user, "chat", { messages: ["x"] }, null));
+  ok(phases(fx).includes("sent") && fx.some((f) => f.d?.who === "ChatGPT") && fx.at(-1).d.http === 200,
+    "ChatGPT đã nhận yêu cầu", fx);
 
   console.log("2. Mở lại trang giữa lúc chờ: thấy ngay giai đoạn hiện tại; đã có chữ thì không");
   Rn.registerExec("chat", async () => {
@@ -171,6 +190,37 @@ try {
     ok(!JSON.stringify(f).includes("BÍ MẬT"), `${name}: không lộ nội dung suy nghĩ`);
   }
   srv.close();
+
+  console.log("5. Route: chỉ gửi bước mới, nhận số đo của trình duyệt đúng chủ lượt");
+  const ck = (u) => AU.createSession(u, new Request("http://x/"), "test").split(";")[0];
+  const mine = ck(user), other = ck(AU.createUser({ email: "o@synchro.test", name: "O", verified: true }));
+  const hit = (id, cookie, q = "", body) => RT[body ? "POST" : "GET"](new Request(`http://x/api/runs/${id}${q}`, {
+    method: body ? "POST" : "GET",
+    headers: { cookie, origin: "http://x", host: "x", "content-type": "application/json" },
+    ...(body ? { body: JSON.stringify(body) } : {}) }), { params: Promise.resolve({ id }) });
+  Rn.registerExec("chat", async () => {
+    for (const t of ["a", "b", "c"]) Rn.progress("tool", t);
+    Rn.stage({ p: "think", who: "Claude" });
+    await sleep(400);
+    return { http: 200, json: { text: "xong" } };
+  });
+  const id5 = Rn.startRun(user, "chat", { messages: ["x"] }, null);
+  await sleep(100);
+  const all = await (await hit(id5, mine, "?json=1")).json();
+  const some = await (await hit(id5, mine, "?json=1&after=2")).json();
+  ok(all.run.events.length === 3 && some.run.events.map((e) => e.text).join() === "c", "after: chỉ bước chưa có",
+    [all.run.events.length, some.run.events]);
+  ok(some.live?.stage?.p === "think", "hỏi định kỳ kèm giai đoạn", some.live);
+  const seen = { post: 12, paint: 900, note: "BÍ MẬT", text: "BÍ MẬT" };
+  const r5 = await hit(id5, mine, "", { seen }), no = await hit(id5, other, "", { seen });
+  const scr = lines.filter((l) => l.startsWith("[timing] screen"));
+  ok(r5.status === 204 && no.status === 404 && scr.length === 1, "chủ lượt gửi được, người khác thì không",
+    [r5.status, no.status, scr]);
+  ok(/^\[timing\] screen turn=\S+ post=12 paint=900$/.test(scr[0] ?? ""), "một dòng, chỉ có mốc đã biết và số", scr);
+  await watch(id5);
+  await sleep(50);
+  const turn = /turn=\S+/.exec(scr[0] ?? "")?.[0];
+  ok(lines.some((l) => l.startsWith("[timing] chat") && l.includes(turn)), "ghép được với dòng của máy chủ", turn);
 
   console.log(`\n${pass} đạt, ${fail} lỗi`);
 } finally {

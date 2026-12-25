@@ -137,8 +137,8 @@ export class LLMError extends Error { constructor(m: string, public status: numb
 // onProgress nhận các bước đang làm ("Đang đọc skill …"); kết quả cuối giống hệt /api/llm trả về.
 // onDelta nhận toàn bộ chữ model đã viết ở bước hiện tại mỗi khi có thêm chữ (truyền theo thời gian thực).
 // HTTP/1.1: trình duyệt chỉ mở 6 kết nối tới một máy chủ và mỗi EventSource giữ một, nên chỉ giữ 3 luồng; đoạn chat
-// chạy thêm thì hỏi trạng thái định kỳ, có chỗ thì chuyển lại luồng. HTTP/2 trở lên dồn mọi luồng vào một kết nối (nginx cho
-// 128 luồng): không phải nhường chỗ, đoạn chat thứ tư cũng hiện chữ ngay khi có.
+// chạy thêm thì hỏi trạng thái định kỳ, có chỗ thì chuyển lại luồng. HTTP/2 trở lên dồn mọi luồng vào một kết nối
+// (nginx cho 128 luồng): không phải nhường chỗ, đoạn chat thứ tư cũng hiện chữ ngay khi có.
 const MAX_SSE_H1 = 3, MAX_SSE_H2 = 24;
 let sseCap = 0;
 function maxSse(): number {

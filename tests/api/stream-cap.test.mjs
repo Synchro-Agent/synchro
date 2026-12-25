@@ -1,6 +1,7 @@
-// Nhiều đoạn chat trả lời cùng lúc trong một thẻ (ui/llm.ts): HTTP/2 thì đoạn thứ tư cũng có luồng riêng, chữ tới ngay;
-// HTTP/1.1 vẫn chỉ 3 luồng (trình duyệt có 6 kết nối), đoạn đang nhìn được hỏi dày và chỉ hỏi các bước mới. Kèm số đo của
-// trình duyệt (ui/turnmarks.ts): đúng thứ tự, chỉ có con số. Máy chủ giả viết chữ theo thời gian thật; tự chạy được.
+// Nhiều đoạn chat trả lời cùng lúc trong một thẻ (ui/llm.ts): HTTP/2 thì đoạn thứ tư cũng có luồng riêng, chữ tới
+// ngay; HTTP/1.1 vẫn chỉ 3 luồng (trình duyệt có 6 kết nối), đoạn đang nhìn được hỏi dày và chỉ hỏi các bước mới. Kèm
+// số đo của trình duyệt (ui/turnmarks.ts): đúng thứ tự, chỉ có con số. Máy chủ giả viết chữ theo thời gian thật; tự
+// chạy được.
 import { loadTs } from "../lib/ts.mjs";
 
 let pass = 0, fail = 0;
@@ -20,7 +21,11 @@ const start = (id) => {
   const r = { id, text: "", events: [], status: "running", subs: new Set(), born: 0 };
   runs.set(id, r);
   const tell = (e, d) => r.subs.forEach((s) => s(e, d));
-  const step = (t) => { const ev = { seq: r.events.length + 1, at: 1, kind: "tool", text: t }; r.events.push(ev); tell("step", ev); };
+  const step = (t) => {
+    const ev = { seq: r.events.length + 1, at: 1, kind: "tool", text: t };
+    r.events.push(ev);
+    tell("step", ev);
+  };
   step("Đang đọc tệp");
   setTimeout(() => { r.text = "Xin"; r.born = Date.now(); tell("delta", { s: 1, t: "Xin" }); }, 300);
   setTimeout(() => step("Đang tìm trên web"), 700);
@@ -48,11 +53,15 @@ globalThis.EventSource = class {
 };
 globalThis.fetch = async (url, o) => {
   const u = new URL(url, "http://x"), id = u.pathname.split("/").pop();
-  if (o?.method === "POST") { posts.push({ url, body: JSON.parse(o.body) }); return new Response(null, { status: 204 }); }
+  if (o?.method === "POST") {
+    posts.push({ url, body: JSON.parse(o.body) });
+    return new Response(null, { status: 204 });
+  }
   const r = runs.get(id), after = Number(u.searchParams.get("after"));
   polls.push({ id, at: Date.now(), after });
   return Response.json({ now: Date.now(), live: r.text ? { text: r.text } : { stage: { p: "think", who: "Claude" } },
-    run: { status: r.status, http: 200, result: { text: "Xin chào" }, events: r.events.filter((e) => e.seq > (after || 0)) } });
+    run: { status: r.status, http: 200, result: { text: "Xin chào" },
+      events: r.events.filter((e) => e.seq > (after || 0)) } });
 };
 
 async function five(front) {
@@ -77,7 +86,8 @@ console.log("1. HTTP/2: năm đoạn chat cùng có luồng riêng");
   const { all, most } = await five(4);
   ok(most === 5 && !polls.length, "không đoạn nào phải hỏi định kỳ", { most, polls: polls.length });
   ok(all.every((x) => x.late !== null && x.late < 150), "chữ đầu của cả năm hiện ngay khi có", all.map((x) => x.late));
-  ok(all[4].seen.includes("Claude đang suy nghĩ, chưa viết chữ nào 7"), "giai đoạn và số token tới dòng trạng thái", all[4].seen);
+  ok(all[4].seen.includes("Claude đang suy nghĩ, chưa viết chữ nào 7"), "giai đoạn và số token tới dòng trạng thái",
+    all[4].seen);
 }
 
 console.log("2. HTTP/1.1: vẫn 3 luồng; đoạn đang nhìn được hỏi dày hơn đoạn chạy ngầm");

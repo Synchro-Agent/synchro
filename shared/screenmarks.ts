@@ -1,7 +1,7 @@
-// Các mốc trình duyệt đo cho một lượt chat (ui/turnmarks.ts gửi, máy chủ in một dòng [timing] screen): ms từ lúc bấm Gửi.
-// files: tệp đính kèm sẵn sàng; desk: xong phần của Synchro Desktop (quét thư mục); post: gửi yêu cầu; run: máy chủ nhận
-// lượt; open: luồng có khung đầu; stage: dòng trạng thái đầu; text: chữ đầu tới; paint: chữ đầu lên màn hình;
-// done: nhận kết quả; shown: câu trả lời xong đã hiện, ô soạn gửi tiếp được.
+// Các mốc trình duyệt đo cho một lượt chat (ui/turnmarks.ts gửi, máy chủ in một dòng [timing] screen): ms từ lúc bấm
+// Gửi. files: tệp đính kèm sẵn sàng; desk: xong phần của Synchro Desktop (quét thư mục); post: gửi yêu cầu; run: máy
+// chủ nhận lượt; open: luồng có khung đầu; stage: dòng trạng thái đầu; text: chữ đầu tới; paint: chữ đầu lên màn
+// hình; done: nhận kết quả; shown: câu trả lời xong đã hiện, ô soạn gửi tiếp được.
 export const SCREEN_MARKS = [
   "files", "desk", "post", "run", "open", "stage", "text", "paint", "done", "shown",
 ] as const;

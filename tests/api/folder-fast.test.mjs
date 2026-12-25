@@ -1,6 +1,6 @@
-// Lúc gửi tin trong Synchro Desktop có thư mục (ui/desktop/folderlive.ts): phần đồng bộ chạy từ lúc gõ, lúc gửi chỉ quét
-// lại trên máy; không tệp nào đổi thì không chờ máy chủ. Có đổi, hay lần trước chưa trọn, thì vẫn gửi đủ như cũ. Máy chủ
-// giả trả lời chậm thật (300 ms mỗi lượt đi về), máy quét mất 150 ms.
+// Lúc gửi tin trong Synchro Desktop có thư mục (ui/desktop/folderlive.ts): phần đồng bộ chạy từ lúc gõ, lúc gửi chỉ
+// quét lại trên máy; không tệp nào đổi thì không chờ máy chủ. Có đổi, hay lần trước chưa trọn, thì vẫn gửi đủ như cũ.
+// Máy chủ giả trả lời chậm thật (300 ms mỗi lượt đi về), máy quét mất 150 ms.
 import { loadTs } from "../lib/ts.mjs";
 
 let pass = 0, fail = 0;
@@ -11,7 +11,9 @@ const ok = (c, n, x = "") => {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let files = [{ p: "a", s: 1, m: 1 }], calls = [], scans = 0, refuse = false, saved = null, down = false;
 const chip = { id: "g1", name: "g1", path: "/x/g1", mode: "rw" };
-globalThis.window = { synchroDesktop: { api: 1, status: async () => ({ device: { id: "d1" } }), folders: async () => [chip],
+globalThis.window = { synchroDesktop: { api: 1,
+  status: async () => ({ device: { id: "d1" } }),
+  folders: async () => [chip],
   scanFolders: async () => {
     scans++;
     const entries = structuredClone(files);
