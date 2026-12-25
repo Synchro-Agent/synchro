@@ -435,7 +435,7 @@ html body .sidebar .user[aria-expanded="true"]{background:var(--row-active)}
 .sidebar .user>svg{flex:none;color:var(--text-3)}
 html body .sidebar .side-search{flex:none;width:32px;height:32px;color:var(--text-2)}
 .um-head{display:flex;align-items:center;gap:10px;padding:8px 12px 6px}
-.um-head>span{display:flex;flex-direction:column;min-width:0}
+.um-head>span:not(.avatar){display:flex;flex-direction:column;min-width:0}
 .um-head b{font-size:var(--fs-chat);font-weight:var(--fw-strong);color:var(--ds-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .um-head em{font-style:normal;font-size:var(--fs-1);color:var(--ds-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Nút mở lại thanh bên ở đầu thanh trên của trang (thanh bên đang đóng): chính logo, cùng vòng tròn 36px như trong

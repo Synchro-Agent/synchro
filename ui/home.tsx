@@ -3410,8 +3410,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
             <div className="hero-date" data-notr>{new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })}</div>
             <h1 className="greeting">{incog && <I.Ghost size={26} />}<FitLine className="greet-t">{incog
               ? <Words text={tr("Đoạn chat ẩn danh")} />
-              : <><Words text={tr(greet[0])} />{greet[1]
-                && <>, <Words text={greet[1]} from={greet[0].split(" ").length} /></>}</>}</FitLine></h1>
+              : <><Words text={tr(greet[0]) + (greet[1] ? "," : "")} />{greet[1]
+                && <>{" "}<Words text={greet[1]} from={greet[0].split(" ").length} /></>}</>}</FitLine></h1>
             {models.loaded && !models.providers.length && (!model || modelsSettled()) && (
               <section className="ob-card" aria-labelledby="ob-t">
                 <b id="ob-t">Kết nối gói AI của bạn để bắt đầu</b>
