@@ -144,6 +144,8 @@ function patchPart(a: Record<string, Attr>): string {
   const before = first !== undefined ? ` patch_failed_first=${first}` : "";
   return ` ${counts} patch_rewrite=${a["synchro.patch.rewrites"]}${before}${heal}`;
 }
+/** Mã ngắn của lượt trên dòng [timing]: ghép dòng của máy chủ với dòng "screen" của trình duyệt. */
+export const turnTag = (run: string) => run.replace(/^run_/, "").replace(/[^\w-]/g, "").slice(0, 8);
 export function endTrace(t: Trace, status: number) {
   if (t.end) return;
   t.end = Date.now(); t.status = status;
@@ -153,7 +155,8 @@ export function endTrace(t: Trace, status: number) {
   const parts = new Map<string, number>();
   for (const [s, ms] of stageDurations(t)) parts.set(s, (parts.get(s) ?? 0) + ms);
   const stages = [...parts].map(([k, v]) => `${k}=${v}ms`).join(" ");
-  console.log(`[timing] ${t.kind} ${t.provider ?? "-"} ${status} ${stages}${patchPart(t.attrs)}`);
+  const tag = t.attrs["synchro.turn"] ? ` turn=${t.attrs["synchro.turn"]}` : "";
+  console.log(`[timing] ${t.kind} ${t.provider ?? "-"} ${status} ${stages}${patchPart(t.attrs)}${tag}`);
   if (process.env.SYNCHRO_OTEL_LOG !== "0") console.log(`[otel] ${JSON.stringify(toOtlp(t))}`);
 }
 

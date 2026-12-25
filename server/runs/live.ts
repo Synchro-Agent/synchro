@@ -6,10 +6,11 @@ import { noteFirstToken } from "../tracing";
 import { appliedDelta } from "../../shared/turnctx";
 import { StoreView } from "./registry";
 import type { SteerMeta } from "../../shared/steer";
+import { stageText, type Stage } from "../../shared/stage";
 import type { Added, Delta, PublicRun, RunEvent } from "./types";
 
 // Người đang theo dõi từng lượt (các kết nối SSE); toàn cục để sống qua lần nạp lại module khi phát triển.
-type Msg = { event?: RunEvent; done?: PublicRun; delta?: Delta; moved?: true };
+type Msg = { event?: RunEvent; done?: PublicRun; delta?: Delta; moved?: true; stage?: Stage };
 export type Live = { store: "sqlite"; at?: number; s: number; text: string; ctl: AbortController; conv: string | null; uid: string; inbox: string[]; onMsg?: Set<() => void>; step?: AbortController;
   // Tin nhắn thêm đã đưa cho model trong lượt (takenInbox).
   taken?: string[];
@@ -19,6 +20,9 @@ export type Live = { store: "sqlite"; at?: number; s: number; text: string; ctl:
   // Lượt này mở được skill nào (offerSkills); model đang chạy có đọc được tin giữa lượt không (lateInbox).
   skills?: ReadonlySet<string>; late?: boolean;
   tools?: number; toolsTaken?: number; toolWaiters?: (() => void)[];
+  // Giai đoạn chờ (stage): bản mới nhất, từ lúc nào; bản và lúc đã phát; hẹn phát. toolRan: lượt đã dùng công cụ.
+  stage?: Stage; stageAt?: number; staged?: Stage; stagedAt?: number; stageT?: ReturnType<typeof setTimeout>;
+  toolRan?: boolean;
   // Lần ghi gần nhất của chữ đang viết xuống đĩa (keepPartials).
   kept?: { at: number; s: number; n: number };
   // Đã nhường cho bản mới (handOver): tiến trình này không ghi gì về lượt nữa.
@@ -81,6 +85,7 @@ export function delta(t: string) {
   const s = scope.getStore(), l = s && live.get(s.id);
   if (!l || !t) return;
   noteFirstToken();
+  if (l.stage) dropStage(l);
   // Lượt chat: dòng "Đã áp dụng hướng dẫn của bạn: “…”" model đôi khi bắt chước (thấy trong lịch sử cũ) từng lộ hướng dẫn cá nhân trên luồng trực tiếp
   // trước khi bản cuối được làm sạch. Lọc ngay ở đây để không ai thấy nó, kể cả trong giây truyền chữ. Các loại lượt khác giữ nguyên (nhanh, không lọc).
   if (l.kind === "chat") {
@@ -100,6 +105,44 @@ export function delta(t: string) {
   l.text += t;
   notify(s!.id, { delta: { s: l.s, t } });
 }
+// ---- giai đoạn chờ ----
+// Chuẩn bị và khởi động thường xong trong chớp mắt: chỉ nói ra khi chúng kéo dài, để dòng trạng thái không nhấp nháy.
+const STAGE_HOLD: Record<Stage["p"], number> = { prep: 600, start: 250, sent: 0, think: 0 };
+// Số token suy nghĩ tới dồn dập: phát thưa để không dội khung vào mọi trình duyệt đang xem.
+const STAGE_GAP = 500;
+/** Lượt đang chờ ở đâu, phát cho người đang xem ngay khi biết. Chỉ khi bước này chưa có chữ nào; không ghi vào nhật ký
+ *  lượt và không tính là chữ đầu tiên (noteFirstToken). */
+export function stage(st: Stage) {
+  const s = scope.getStore(), l = s && live.get(s.id);
+  if (!l || l.moved || l.text) return;
+  // Đã dùng công cụ: tên công cụ nói rõ hơn "đang khởi động", "đã nhận yêu cầu"; chỉ lúc model nghĩ tiếp mới đổi dòng.
+  if (l.toolRan && st.p !== "think") return;
+  const now = Date.now(), was = l.stage;
+  if (was?.p !== st.p || was.who !== st.who) l.stageAt = now;
+  l.stage = st;
+  clearTimeout(l.stageT);
+  const say = () => {
+    if (live.get(s!.id) !== l || l.moved || !l.stage) return;
+    const { p, who, n } = l.stage, o = l.staged;
+    if (o && o.p === p && o.who === who && o.n === n) return;
+    l.staged = l.stage; l.stagedAt = Date.now();
+    notify(s!.id, { stage: l.stage });
+  };
+  const wait = Math.max(l.stageAt! + STAGE_HOLD[st.p], (l.stagedAt ?? 0) + STAGE_GAP) - now;
+  if (wait <= 0) { say(); return; }
+  l.stageT = setTimeout(say, wait);
+  l.stageT.unref?.();
+}
+function dropStage(l: Live) { clearTimeout(l.stageT); l.stage = l.staged = undefined; }
+/** Bước vừa ghi vào nhật ký (công cụ, ghi chú) mới hơn giai đoạn đang chờ phát: bỏ giai đoạn đó. */
+export function stepOverStage(id: string, kind: RunEvent["kind"], text: string) {
+  const l = live.get(id);
+  if (!l) return;
+  if (kind === "tool") l.toolRan = true;
+  if (/^(step|tool|note|ask)$/.test(kind) && l.stage && stageText(l.stage) !== text) dropStage(l);
+}
+/** Giai đoạn đã phát gần nhất, cho người vừa mở (lại) kết nối. */
+export const liveStage = (id: string): Stage | undefined => live.get(id)?.staged;
 // Claude Code: chữ model viết đi qua luồng đầu ra của CLI, còn lời gọi công cụ đi qua cầu nối MCP (HTTP) — hai đường riêng. Đoạn chữ ngắn
 // ngay trước lời gọi (vd. bản sửa mode="patch" rồi check_artifact) có thể chưa đọc xong khi cầu nối nhận lời gọi: công cụ kiểm tra từng
 // thấy bản cũ, model phải viết lại cả tệp. Engine báo mỗi khi luồng đầu ra tới khối tool_use (toolUseSeen); cầu nối chờ tới đó rồi mới chạy.

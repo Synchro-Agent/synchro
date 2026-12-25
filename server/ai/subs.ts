@@ -41,6 +41,7 @@ import { codexServerRpc, prestartCodexServer } from "./codex_server";
 import { dropLiveBridge } from "../mcpbridge";
 import { CODE_AGENT, refusedScope } from "../../shared/codemodels";
 import { parseId } from "../../shared/modelrules";
+import type { Stage } from "../../shared/stage";
 import { recordPlanTokens } from "../usage";
 import { AGY_GROUPS } from "../../shared/usagenext";
 
@@ -832,6 +833,8 @@ export type SubTurn = {
   onPhase?: (p: "working" | "native") => void;
   /** Tiến độ đã biết của lượt (TurnRequest.pulse). */
   pulse?: () => string;
+  /** Lượt đang chờ ở đâu khi chưa có chữ: báo ngay khi biết, không lưu (runs/live.ts stage). */
+  onStage?: (s: Stage) => void;
 };
 export type SubResult = { status: number; json: Json };
 
@@ -1095,6 +1098,8 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
   const seenSrc = new Set<string>();
   const addSources = (items: WebSource[]) => { const fresh = items.filter((x) => !seenSrc.has(x.url)); for (const x of fresh) seenSrc.add(x.url); if (fresh.length) o.onSources?.(fresh); };
   try {
+  // Antigravity tự nói ngay lúc bắt đầu là chữ hiện một lần khi xong.
+  if (cli !== "agy") o.onStage?.({ p: "start", who: SUB[cli].name });
   for await (const e of eng.runTurn(req)) {
     // event: dòng đầu CLI thật sự in ra. Dấu hiệu của chính Synchro (pool, status) không tính: lượt trong hồ từng ghi event=1 dù CLI còn đang khởi động.
     if (e.kind !== "pool" && e.kind !== "status") tm.event ??= Date.now() - T0;
@@ -1109,6 +1114,7 @@ async function runTurn(o: SubTurn): Promise<SubResult> {
       o.onDelta?.(e.text);
     }
     else if (e.kind === "activity") { tm.active ??= Date.now() - T0; ws.last = Date.now(); }
+    else if (e.kind === "stage") o.onStage?.({ p: e.p, who: SUB[cli].name, n: e.n });
     else if (e.kind === "native") { ws.last = Date.now(); o.onPhase?.(e.busy ? "native" : "working"); }
     else if (e.kind === "status") {
       if (e.wait !== undefined) ws.waiting = e.wait;

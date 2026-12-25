@@ -87,6 +87,9 @@ export type Event =
   /** Model đang làm việc (đang nghĩ, gọi công cụ…) dù chưa có chữ. Sự kiện khởi động của CLI (init, thread.started) không phát cái này:
    *  bộ canh lượt treo chỉ tính hoạt động thật. */
   | { kind: "activity" }
+  /** Giai đoạn chờ để nói cho người dùng, theo đúng điều CLI báo: hãng đã nhận yêu cầu; model đang nghĩ (n: số token
+   *  suy nghĩ do hãng báo). Không phải dấu hiệu cho bộ canh lượt treo, việc đó là của "activity". */
+  | { kind: "stage"; p: "sent" | "think"; n?: number }
   /** Lượt dùng hồ tiến trình: có sẵn tiến trình đang chờ (hit) hay phải khởi động (cold). Chỉ để đo thời gian. */
   | { kind: "pool"; state: "hit" | "cold" }
   /** Dòng trạng thái cho người dùng (CLI đang thử lại, chờ lượt khác). wait: đang chờ khóa của tài khoản, bộ canh tạm dừng; false: hết chờ. */

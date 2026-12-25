@@ -15,8 +15,8 @@ import { browserDefault, capsState, skillsOn } from "../caps";
 import { overLimit, usageScope } from "../usage";
 import { addSpan, currentTrace, markPrompt, markProviderCall, noteModel, span, spanOn, spanSync } from "../tracing";
 import {
-  type Exec as RunExec, deltaStep, lateInbox, liveNow, offerSkills, onAdded, progress, registerExec, takeInbox,
-  takenInbox, toolUseSeen, turnSignal,
+  type Exec as RunExec, deltaStep, lateInbox, liveNow, offerSkills, onAdded, progress, registerExec, stage,
+  takeInbox, takenInbox, toolUseSeen, turnSignal,
 } from "../runs";
 import { prepareHistory } from "../transpile";
 import { expandFileRefs } from "../fileproc";
@@ -1033,7 +1033,7 @@ async function chatTurn(
         // Đường nhanh không có công cụ nào (kể cả tìm web) để dùng tiến trình khởi động sẵn.
         web: !fast && can(c.user, "web"), fresh,
         total: Array.isArray(msgs) ? msgs.length + cut : undefined, lockMs: o.auto ? 10_000 : undefined,
-        onStatus: am ? undefined : (t) => { progress("step", t); },
+        onStatus: am ? undefined : (t) => { progress("step", t); }, onStage: am ? undefined : stage,
         onNativeImages: am ? undefined : (files) => { keepImages(c.user.id, files, x?.outs ?? natOuts); },
         // Tìm web bằng công cụ dựng sẵn của CLI: hiện trong nhật ký làm việc như công cụ khác, nguồn gửi kèm kết quả.
         // Trang web CLI vừa đọc là nội dung bên ngoài: máy Mac hỏi lại việc đã cho phép trong phiên (taint).

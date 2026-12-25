@@ -287,6 +287,13 @@ export class ClaudeCodeEngine implements Engine {
       // Model đã phản hồi: có sự kiện của API (kể cả đang nghĩ) hoặc tin của model. init và rate_limit_event không tính: CLI tự in khi khởi động.
       // CLI đang tự rút gọn hội thoại dài cũng là đang làm việc: báo status / compact_boundary, chưa có sự kiện API nào; bộ canh 90 giây từng cắt nhầm lượt khỏe.
       if (o.type === "stream_event" || o.type === "assistant" || o.type === "user" || (o.type === "system" && (o.subtype === "status" || o.subtype === "compact_boundary"))) yield { kind: "activity" };
+      // requesting: yêu cầu vừa đi tới hãng. thinking_tokens: hãng báo dần số token của khối đang nghĩ, không có chữ.
+      if (o.type === "system" && (o.subtype === "init" || (o.subtype === "status" && o.status === "requesting"))) {
+        yield { kind: "stage", p: "sent" };
+      } else if (o.type === "system" && o.subtype === "thinking_tokens") {
+        yield { kind: "stage", p: "think", n: num(o.estimated_tokens) };
+      } else if (o.type === "stream_event" && o.event?.type === "content_block_start"
+        && /^(redacted_)?thinking$/.test(String(o.event.content_block?.type))) yield { kind: "stage", p: "think" };
       // Công cụ dựng sẵn xong khi CLI gửi kết quả về model (tin "user"), model mở tin mới, hoặc (tìm web phía máy chủ
       // của hãng) khối kế tiếp không còn là lời gọi công cụ.
       const cb = o.type === "stream_event" && o.event?.type === "content_block_start"
@@ -549,6 +556,8 @@ export class CodexEngine implements Engine {
       }
       // Mục đầu tiên của lượt là lúc model thật sự làm việc; thread.started, turn.started chỉ là CLI khởi động.
       if (/^item\./.test(String(o.type))) yield { kind: "activity" };
+      if (o.type === "turn.started") yield { kind: "stage", p: "sent" };
+      else if (/^item\./.test(String(o.type)) && o.item?.type === "reasoning") yield { kind: "stage", p: "think" };
       if (/^item\.(started|completed)$/.test(String(o.type)) && o.item?.type === "web_search") {
         const q = typeof o.item.query === "string" && o.item.query ? o.item.query : typeof o.item.action?.query === "string" ? o.item.action.query : undefined;
         const url = typeof o.item.action?.url === "string" ? o.item.action.url : undefined;
@@ -1028,6 +1037,7 @@ export class GrokEngine implements Engine {
       // lượt mở đầu bằng công cụ hay nghĩ lâu bị coi là treo ở giây thứ 60.
       // Trừ available_commands: CLI in ra lúc khởi động rồi có thể thử lại mãi khi hãng trả 429 (gói free), lượt im lặng hàng phút mà Tự động không chuyển model.
       if (o.type !== "error" && o.type !== "available_commands") yield { kind: "activity" };
+      if (o.type === "thought") yield { kind: "stage", p: "think" };
       // Có chữ mới sau lỗi: CLI đã tự vượt qua lỗi đó, không tính nữa.
       if (o.type === "text" && typeof o.data === "string") { lastErr = ""; all += o.data; seg += o.data; yield { kind: "text", text: o.data }; }
       else if (o.type === "tool_call") {
