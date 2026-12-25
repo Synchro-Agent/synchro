@@ -48,7 +48,14 @@ export function TerminalPane({ sid, visible }: { sid: number; visible: boolean }
 }
 
 const THEMES = {
-  light: { background: "#fcfcfa", foreground: "#1f1e1d", cursor: "#1f1e1d", selectionBackground: "#c9d9f7", black: "#1f1e1d", brightBlack: "#87867f", blue: "#2f6fd6", cyan: "#0f8a9a", green: "#2f8a3e", yellow: "#a26a00", red: "#c63c2f", magenta: "#9a3fb5", white: "#ebeae6" },
+  light: {
+    background: "#fcfcfa", foreground: "#1f1e1d", cursor: "#1f1e1d", selectionBackground: "#c9d9f7",
+    black: "#1f1e1d", brightBlack: "#87867f", blue: "#2f6fd6", cyan: "#0f8a9a", green: "#2f8a3e", yellow: "#a26a00",
+    red: "#c63c2f", magenta: "#9a3fb5", white: "#ebeae6",
+    // Màu "sáng" của terminal (dòng "$ lệnh" của agent in bằng xanh lơ sáng): bộ mặc định của xterm dành cho nền tối,
+    // trên nền sáng gần như không đọc được.
+    brightBlue: "#1f5fc4", brightCyan: "#0b7280", brightGreen: "#237a33", brightYellow: "#8a5a00",
+    brightRed: "#b3261e", brightMagenta: "#8431a0", brightWhite: "#4b4a46" },
   dark: { background: "#141414", foreground: "#ecebe6", cursor: "#ecebe6", selectionBackground: "#35507a", black: "#141414", brightBlack: "#87867f", blue: "#6aa6ff", cyan: "#4cc7d6", green: "#6ccf7a", yellow: "#e6c45c", red: "#ff7a6b", magenta: "#d38cf0", white: "#ecebe6" },
 };
 // Nền trong suốt: terminal nằm trên nền của khung (bảng màu hay ảnh nền của Prism). Chữ dưới con trỏ vẫn cần màu đặc.
@@ -655,8 +662,10 @@ export function FilesPane({ sid, visible, say, files }: { sid: number; visible: 
       {!tree ? (
         // Khung xem một tệp mang lớp, địa chỉ và cỡ tệp như khung xem tệp của chủ nhà gốc: Omni của Prism đặt thanh
         // đổi "Xem trước / Mã nguồn" và trang xem của nó lên đúng khung này. Bản so sánh không phải một tệp.
-        // Khóa riêng: về cây tệp thì phần tử này phải rời trang, không thì Omni coi tệp còn mở, trang xem che cây tệp.
-        <div key="file-view" className="fp-main relative h-full w-full" data-omni-file-size={files.cur?.size}
+        // Khóa riêng: về cây tệp hay sang bản so sánh thì phần tử này phải rời trang, không thì Omni coi tệp còn mở,
+        // trang xem và thanh của nó che cây tệp, che bản so sánh.
+        <div key={files.cur?.diff === undefined ? "file-view" : "diff-view"} className="fp-main relative h-full w-full"
+          data-omni-file-size={files.cur?.size}
           data-active-file-uri={files.cur && files.cur.diff === undefined ? fileUri(sid, files.cur.path) : undefined}>
           <FileDocView files={files} /></div>
       ) : (

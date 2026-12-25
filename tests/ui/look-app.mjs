@@ -277,7 +277,9 @@ async function levitate() {
     const seen = [...b.children].filter((e) => e.getBoundingClientRect().width > 4 && e.checkVisibility()
       && getComputedStyle(e).opacity !== "0");
       return seen.map((e) => e.tagName + "." + (e.getAttribute("class") ?? "")); })()`);
-  ok(pill.length >= 2, "1024px mở khung bên: nút model có tên hoặc biểu tượng, không chỉ mũi tên", pill);
+  // Mũi tên là svg nằm trực tiếp trong nút; tên và biểu tượng thì không.
+  ok(pill.some((x) => !x.startsWith("svg.")),
+    "1024px mở khung bên: nút model có tên hoặc biểu tượng, không chỉ mũi tên", pill);
   await t.key("P", "KeyP", 80, 1 | 8);
   await need("!!window.__agPrismDock?.getState().open", "Prism Dock mở"); await sleep(1200);
   await t.shot("code-1024-dock");

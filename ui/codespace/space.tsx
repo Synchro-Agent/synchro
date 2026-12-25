@@ -34,7 +34,8 @@ import { Dialog } from "./attach";
 import { PaneHost, PaneToggles, useWorkspace } from "./panes";
 import { useMacPanes } from "./desk/macpanes";
 import { Overview } from "./review";
-import { AskLine, ProjectHeader } from "./repo";
+import { AskLine, ProjectHeader, type ProjectApi } from "./repo";
+import { HeadMenu, OV_ALL, OV_BESIDE, OV_PANE, SLIM, useWorkWidth } from "./workfit";
 import { SettingsDialog } from "./settingsdialog";
 import { useHostTheme } from "./hosttheme";
 import { HostStore, hostState, useHostStore } from "./hoststore";
@@ -207,7 +208,7 @@ function Row({ c, cur, open, patch, remove }: {
       </span>
       {menu && (
         <Popper anchor={btn} right>
-          <div data-testid="context-menu-popup" role="menu" className="cs-menu" data-cs-rowmenu=""
+          <div data-testid="context-menu-popup" role="menu" className="cs-menu cs-menu-fit" data-cs-rowmenu=""
             onClick={(e) => e.stopPropagation()}>
             <button type="button" role="menuitem" className="agy-overlay-item cs-mi" data-testid="cs-row-rename"
               onClick={pick(() => setAsk("rename"))}><span className="cs-mi-l"><I.Pencil size={15} />
@@ -377,7 +378,19 @@ function Space({ me }: { me: BootData["user"] }) {
     onCreate(id, tr("Phiên code"));
     return id;
   }, [onCreate]);
-  const { w, folder: macFolder, review } = useMacPanes(useWorkspace({ sid, ensureSid, say }), sid);
+  const work = useWorkWidth();
+  // Không đủ chỗ cạnh hội thoại thì khung phủ cả vùng làm việc.
+  const fills = narrow || work.width < OV_PANE;
+  const { w, folder: macFolder, review } = useMacPanes(useWorkspace({ sid, ensureSid, say, fills }), sid);
+  const tight = work.width < OV_ALL;
+  // Khung và bảng không đủ chỗ cùng lúc: khung đang mở thì bảng nhường, đóng khung là bảng trở lại.
+  const railOn = w.rail && !(w.pane && tight);
+  const toggleRail = () => {
+    if (railOn) { w.setRail(false); return; }
+    if (w.pane && tight) w.close();
+    w.setRail(true);
+  };
+  const proj = useRef<ProjectApi>(null);
   // Nhánh git của phiên ghi vào hàng của nó ở thanh bên khi workspace báo, để phiên khác đang mở vẫn thấy.
   const branch = w.git?.git ? w.git.branch : "";
   useEffect(() => {
@@ -452,7 +465,7 @@ function Space({ me }: { me: BootData["user"] }) {
     { t: tr("Mở Terminal"), d: tr("Terminal của workspace"), f: () => w.toggle("terminal") },
     { t: tr("Mở Trình duyệt"), d: tr("Trình duyệt của workspace"), f: () => w.toggle("browser") },
     { t: trc("Mở Tệp", "codeSpace"), d: tr("Cây thư mục của workspace"), f: () => w.toggle("files") },
-    { t: tr("Tổng quan phiên"), d: tr("Workspace, git, pull request"), f: () => w.setRail(!w.rail) },
+    { t: tr("Tổng quan phiên"), d: tr("Workspace, git, pull request"), f: toggleRail },
   ];
   const patch = (id: number, p: Partial<CodeItem>) => {
     setList((l) => l.map((x) => (x.id === id ? { ...x, ...p } : x)));
@@ -538,7 +551,7 @@ function Space({ me }: { me: BootData["user"] }) {
             <span className="cs-flex" />
             <button type="button" data-testid="sidebar-search-button" className="cs-icon"
               aria-label={trc("Tìm phiên", "codeSpace")} title={trc("Tìm phiên", "codeSpace")}
-              onClick={() => setQ(q === null ? "" : null)}><I.Search size={16} /></button>
+              aria-pressed={q !== null} onClick={() => setQ(q === null ? "" : null)}><I.Search size={16} /></button>
             <button type="button" data-testid="sidebar-toggle" className="cs-icon" aria-label={tr("Thu gọn thanh bên")}
               title={tr("Thu gọn thanh bên")} onClick={hideSide}><I.Panel size={16} /></button>
           </div>
@@ -579,7 +592,8 @@ function Space({ me }: { me: BootData["user"] }) {
         <div data-testid="aux-pane-split" className="cs-main">
           {/* Thân khung chính của chủ nhà (main-content-body): thanh đầu khung, hội thoại, tổng quan và khung
               workspace. */}
-          <main data-testid="main-content-body" className="cs-mainbody">
+          <main data-testid="main-content-body" className="cs-mainbody"
+            data-slim={work.width <= SLIM || undefined}>
           <header className="cs-head">
             {/* Nhóm trái như đầu khung của chủ nhà gốc (div > nút mở thanh bên, tên phiên, dự án), nhóm công cụ đứng
                 cuối: Prism dời đúng hai nhóm này cùng cột chữ khi thu thanh bên. */}
@@ -591,7 +605,7 @@ function Space({ me }: { me: BootData["user"] }) {
               <span data-testid="breadcrumb-segment" className="cs-crumb" data-notr={!!title || undefined}>
                 {title ?? trc("Phiên mới", "codeSpace")}</span>
               <ProjectHeader git={w.git} available={w.status?.available !== false} reason={w.status?.reason}
-                ensureSid={ensureSid} say={say} onCloned={(g, id) => { w.setGitOf(id, g); w.open("files"); }}
+                api={proj} ensureSid={ensureSid} say={say} onCloned={(g, id) => { w.setGitOf(id, g); w.open("files"); }}
                 onBranch={(b) => {
                   const id = ensureSid();
                   gitOp(id, "branch", { name: b }).then((g) => {
@@ -601,9 +615,10 @@ function Space({ me }: { me: BootData["user"] }) {
                 }} />
             </div>
             <div data-testid="pane-titlebar-toolbar" className="agy-layout-vars cs-tools">
+              <HeadMenu w={w} rail={railOn} onRail={toggleRail} git={w.git} proj={proj} />
               <PaneToggles w={w} />
-              <button type="button" className="cs-icon" data-testid="toggle-overview-panel" aria-pressed={w.rail}
-                aria-label={tr("Tổng quan phiên")} title={tr("Tổng quan phiên")} onClick={() => w.setRail(!w.rail)}>
+              <button type="button" className="cs-icon" data-testid="toggle-overview-panel" aria-pressed={railOn}
+                aria-label={tr("Tổng quan phiên")} title={tr("Tổng quan phiên")} onClick={toggleRail}>
                 <I.PanelR size={16} /></button>
               {/* Tải hẳn trang chat: Prism đã đổi thuộc tính và kiểu của cả tài liệu, trang chat cần một tài liệu
                   sạch. */}
@@ -624,7 +639,9 @@ function Space({ me }: { me: BootData["user"] }) {
                 onClick={() => setWsNote(true)}><I.X size={14} /></button>
             </div>
           )}
-          <div className="cs-work" data-max={(w.pane && w.max) || undefined}>
+          <div className="cs-work" ref={work.ref} data-max={(w.pane && w.max) || undefined}
+            data-over={fills || undefined}
+            data-ov={!railOn ? undefined : work.width < OV_BESIDE ? "float" : "side"}>
           <div data-testid="overview-panel-host" className="cs-stage">
             {s.path.length ? (
               <div data-testid="conversation-view" data-cascade-id={sid !== null ? cascadeOf(sid) : undefined}
@@ -672,12 +689,12 @@ function Space({ me }: { me: BootData["user"] }) {
           </div>
           {/* Prism biến khối div cha trực tiếp của overview-panel thành thẻ nổi của bảng tổng quan (nền, viền, cao
               theo nội dung): bọc riêng một lớp để Prism trang trí lớp này, không trang trí cả hàng chứa hội thoại. */}
-          {w.rail && (
+          {railOn && (
             <div className="cs-ovw" data-testid="overview-panel-host-sibling">
               <Overview sid={sid} status={w.status} git={w.git} onGit={w.setGit} say={say} ctx={s.ctx}
                 setCtx={s.setCtx} onFile={w.viewFile} onStatus={w.refreshStatus} onPane={w.open} /></div>
           )}
-          <PaneHost w={w} sid={sid} say={say} onFix={autoFix} />
+          <PaneHost w={w} sid={sid} say={say} onFix={autoFix} rail={railOn} />
           </div>
           </main>
         </div>

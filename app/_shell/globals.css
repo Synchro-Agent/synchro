@@ -1343,6 +1343,7 @@ html body .btn.dark{color:var(--btn-dark-text)}
 .gh-note{font-size:var(--fs-label);color:var(--text-3);line-height:1.45}
 .gh-url{display:flex;gap:8px}
 .gh-url input,.gh-search input{flex:1;min-width:0;height:36px;border-radius:var(--r-pill);border:.5px solid var(--border-strong);background:var(--card);padding:0 12px;font-size:var(--fs-chat);outline:0}
+.gh-url input,.gh-search input{text-overflow:ellipsis}
 .gh-url input:focus{border-color:var(--accent)}
 .gh-url .btn{height:36px}
 .gh-search{display:flex;align-items:center;gap:8px;color:var(--text-3)}
@@ -3185,7 +3186,8 @@ button.tk-pill:hover{color:var(--text)}
 .wl-say{margin:0 0 6px}
 .wl-say>*:last-child{margin-bottom:0}
 .wl-tools{margin:2px 0 10px}
-.wl-tools-h{text-align:left;display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-chat);color:var(--text-3);padding:2px 0;border-radius:var(--r-pill);transition:color .15s}
+.wl-tools-h{text-align:left;display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-chat);
+  color:var(--text-3);padding:2px 0;border-radius:var(--r-pill);transition:color .15s}
 .wl-tools-h:hover{color:var(--text-2)}
 .wl-tools-h svg:last-child{transition:transform var(--sy-dur-3) var(--sy-ease-soft)}
 .wl-tools.open .wl-tools-h svg:last-child{transform:rotate(90deg)}
