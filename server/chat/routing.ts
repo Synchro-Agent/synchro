@@ -64,6 +64,7 @@ import { fastNeedsTools, holdNeedTools } from "./needtools";
 import { seesImages } from "../visioncaps";
 import { codeModels } from "../codemodels";
 import { pickable } from "../orchestra/lineup";
+import type { LiveTeam } from "../orchestra/material";
 import {
   finishState, orchOk, orchestraTurn, pauseState, projectRules, resumeState, shouldSplit, stopState, withTeam,
   type OrchTurn,
@@ -871,9 +872,10 @@ function browserCtx(
 }
 /**
  * o.auto: chế độ Tự động còn model khác để chuyển: không chờ lâu khi tài khoản đang bận lượt khác. o.untrusted: lượt
- * mang nội dung không đáng tin (kết quả Orchestra có chữ trang web) nên bắt đầu ở trạng thái hạ quyền ghi.
+ * mang nội dung không đáng tin (kết quả Orchestra có chữ trang web) nên bắt đầu ở trạng thái hạ quyền ghi. o.team:
+ * nhóm đang chuẩn bị chất liệu song song với lượt này (orchestra/material.ts).
  */
-type TurnOpts = { auto?: boolean; untrusted?: boolean };
+type TurnOpts = { auto?: boolean; untrusted?: boolean; team?: LiveTeam };
 async function chatTurn(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   body: Record<string, any>, c: Who, scope: { feature: string }, o: TurnOpts = {},
