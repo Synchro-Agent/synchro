@@ -42,6 +42,7 @@ import { touchTools } from "./cli_pool";
 import { dropLiveBridge } from "../mcpbridge";
 import { CODE_AGENT, refusedScope } from "../../shared/codemodels";
 import { parseId } from "../../shared/modelrules";
+import { holdLater, runLater } from "./later";
 import type { Stage } from "../../shared/stage";
 import { recordPlanTokens } from "../usage";
 import { AGY_GROUPS } from "../../shared/usagenext";
@@ -254,8 +255,15 @@ async function planModels(cli: Cli, u: UserRow, note = false, asRead = false) {
   // agy, grok: trạng thái (`… models`, đọc lại mỗi phút) cho biết danh sách hiện tại — hãng đổi danh sách (vd. gói chuyển từ dùng thử
   // sang trả phí) thì cập nhật ngay.
   const src = cli === "agy" || cli === "grok" ? (s.models ?? []).join("\n") : undefined;
-  const fresh = hit && Date.now() - hit.at < MODELS_TTL && hit.at > loginTime(cli, u.id) && (src === undefined || hit.src === src);
-  const read = fresh ? hit.v : await detectModels(cli, u.id, s.models);
+  const same = hit && hit.at > loginTime(cli, u.id) && (src === undefined || hit.src === src) ? hit : undefined;
+  const fresh = same && Date.now() - same.at < MODELS_TTL;
+  // Danh sách của đúng lần đăng nhập này chỉ quá hạn: dùng ngay, đọc lại ở nền. Đọc lại phải hỏi CLI vài giây, từng bắt
+  // câu hỏi đầu tiên sau mỗi 10 phút nghỉ phải chờ. Quá một ngày thì đọc rồi mới trả lời.
+  if (same && !fresh && !asRead && readable(same.v) && Date.now() - same.at < 24 * 3600_000) {
+    runLater(`models:${k}`, () => planModels(cli, u, note, true));
+    return list(same.v);
+  }
+  const read = fresh ? same.v : await detectModels(cli, u.id, s.models);
   // CLI không trả danh sách (treo, lỗi mạng): giữ danh sách đọc được gần nhất của đúng lần đăng nhập này rồi đọc lại
   // sau một phút. Thay nó bằng mục "mặc định" thì lựa chọn tay của người dùng bị chuyển đi vĩnh viễn vì một lần đọc hụt.
   const prev = hit && hit.at > loginTime(cli, u.id) ? hit : undefined, blank = !fresh && !readable(read);
@@ -309,11 +317,18 @@ export const planModelsFor = (cli: Cli, u: UserRow) => planModels(cli, u, false,
 export async function mergedProviders(u: UserRow, api: ProviderInfo[]): Promise<ProviderInfo[]> {
   const out: ProviderInfo[] = [];
   const used = new Set<string>();
+  const clis = VENDORS.map((v) => VENDOR_CLI[v]).filter(Boolean);
+  // Hỏi các gói cùng lúc, tối đa hai CLI một lần (máy 2 nhân); thứ tự nhóm vẫn theo VENDORS.
+  const plans = new Map<Cli, Awaited<ReturnType<typeof planModels>>>(), left = [...clis];
+  const worker = async () => {
+    for (let cli = left.shift(); cli; cli = left.shift()) plans.set(cli, await planModels(cli, u, true));
+  };
+  await Promise.all([worker(), worker()]);
   for (const vendor of VENDORS) {
     const cli = VENDOR_CLI[vendor];
     const ap = api.find((p) => p.id === vendor) ?? api.find((p) => p.kind === vendor && !used.has(p.id));
     if (ap) used.add(ap.id);
-    const models = cli ? await planModels(cli, u, true) : null;
+    const models = plans.get(cli) ?? null;
     if (!models?.length) { if (ap) out.push({ ...ap, source: "api" }); continue; }
     const plan = {
       cli, models, blockedUntil: planBlock(cli, u.id), usingApiUntil: apiOptIn(u.id, cli),
@@ -1044,6 +1059,11 @@ function saveSession(d: ReturnType<typeof sessDb>, uid: string, conv: string, cl
     .run(uid, conv, cli, session, turns, Date.now(), tooled ? 1 : 0, parts);
 }
 async function runTurn(o: SubTurn): Promise<SubResult> {
+  // Việc nền cần CLI nhường tới khi lượt này có chữ đầu tiên, hoặc kết thúc vì bất cứ lý do gì.
+  const free = holdLater();
+  try { return await runTurnOnce({ ...o, onDelta: (t) => { free(); o.onDelta?.(t); } }); } finally { free(); }
+}
+async function runTurnOnce(o: SubTurn): Promise<SubResult> {
   const cli = subCli(o.model)!;
   // Đo thời gian từng chặng của lượt (ghi vào nhật ký máy chủ, không ghi nội dung): kiểm tra đăng nhập → khởi động CLI → sự kiện đầu → chữ đầu → xong.
   // wait: từ lúc lượt được tạo tới đây (xếp hàng, chọn model, skill, gọi lại bộ não, cả lần thử đường nhanh trước đó): cộng với text là thời gian người dùng thật sự chờ phía máy chủ.

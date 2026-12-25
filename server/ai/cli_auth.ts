@@ -19,6 +19,7 @@ import { type Cli, engineHome, find, makeDir, removeDir, runCli, spawnCli, strip
 import { dropAccount } from "./cli_pool";
 import { dropCodexServer } from "./codex_server";
 import { redact } from "./errors";
+import { runLater } from "./later";
 import { asksUser, linkText, loginStep, screenOf, vendorSentence } from "./cli_screen";
 
 export type Method = "token" | "oauth" | "chatgpt" | "apikey" | "google" | "grok" | null;
@@ -223,7 +224,10 @@ export async function status(cli: Cli, scope: string, o: { fresh?: boolean; stal
   const full = (s: Status): Status => ({ ...s, login: loginState(cli, scope), relogin: needsRelogin(cli, scope),
     refused: loginRefused(cli, scope) });
   if (!o.fresh && hit && Date.now() - hit.checkedAt < STATUS_TTL_MS) return full(hit);
-  if (o.stale && hit && !o.fresh) { void status(cli, scope, { fresh: true }).catch(() => null); return full(hit); }
+  if (o.stale && hit && !o.fresh) {
+    runLater(`status:${k}`, () => status(cli, scope, { fresh: true }));
+    return full(hit);
+  }
   // Nhiều lời gọi cùng lúc (bộ chọn model của mọi thẻ đang mở, lượt chat) dùng chung một lần chạy CLI.
   let run = g.probing.get(k);
   if (!run) {
