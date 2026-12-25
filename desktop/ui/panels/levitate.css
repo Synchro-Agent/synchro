@@ -58,8 +58,9 @@
   .xc-empty b{font-weight:500}
   .xc-tabs button{font:inherit;font-size:var(--fs-2)}
   .dv-more label{font-size:var(--fs-2)}
-  .dv-in{font:inherit;font-size:var(--fs-2)}
+  .dv-in,.pv-in,.dv-pick{font:inherit;font-size:var(--fs-2)}
   textarea.dv-in{line-height:1.5}
+  .dv-face b{font-weight:500}
   .dv-done{font-size:var(--fs-2)}
   .pv-run button{font-size:var(--fs-2)}
   .pv-bad{font-size:var(--fs-2)}

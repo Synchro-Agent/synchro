@@ -75,15 +75,15 @@ const PANELS: Panel[] = [
     "preview:servers": () => [{ url: "http://localhost:3000", name: "node", dir: "ung-dung" }],
     "preview:stage": () => null,
   } },
-  { name: "simulator", ready: ".xc-pb", on: {
+  { name: "simulator", ready: "#tab-device", on: {
     "xcode:view": () => xcode, "xcode:log": () => "** TEST FAILED **\n",
     "xcode:bridge": () => ({ phase: "off", tools: 0 }),
     "xcode:code": () => ({ from: 11, lines: ["let a = 1", "print(x)", "}"] }),
     "sim:frame": () => null,
     "sim:view": () => ({ list: [{ udid: "U1", name: "iPhone 17", os: "26.0", booted: true, family: "iPhone" }],
       phones: [], udid: "U1", driver: { phase: "ready" }, rec: null, look: null, lock: true }),
-  }, steps: [["xem một lỗi", click(".xc-row[aria-expanded]")], ["cảnh báo", click(".xc-warns summary")],
-    ["nhật ký", click("button[aria-expanded]:has-text('Nhật ký')")], ["thẻ Thiết bị", click("#tab-device")]] },
+  }, steps: [["thẻ Dự án", click("#tab-build")], ["xem một lỗi", click(".xc-row[aria-expanded]")], ["cảnh báo", click(".xc-warns summary")],
+    ["nhật ký", click("button[aria-expanded]:has-text('Nhật ký')")]] },
   { name: "computer", ready: ".k-title", on: {
     "mcpcu:cu.state": () => ({ state: { active: false, stopped: "panel" },
       perms: { screen: false, ax: true, asked: ["screen"] } }),
@@ -105,6 +105,8 @@ test("khung Mac cạnh Levitate: chữ và icon giữ nguyên", { skip: noChrome
     for (const x of PANELS) {
       const rig = new PanelRig(x.name, CHAT);
       for (const [c, f] of Object.entries(x.on)) rig.handlers.set(c, f);
+      // Luồng hình của iPhone sống: cổng mở mà chưa có khung nào, khung vẽ phần vỏ và nút của nó.
+      rig.ipc().onPort("sim:live", [], () => {});
       await rig.serve();
       try {
         for (const theme of ["light", "dark"] as const) {
