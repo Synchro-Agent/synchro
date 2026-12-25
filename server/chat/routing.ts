@@ -1014,6 +1014,7 @@ async function chatTurn(
           if (hasAttachedFiles(messages)) taintDesk(xx);
         }
         x = xx;
+        onArtDone((text) => renderEarly(xx, text));
         followFiles(xx);
         offerSkills(skillNames(ss));
         announceOffline(xx, messages);
@@ -1050,7 +1051,6 @@ async function chatTurn(
       const recalled = withRecall(withRecall(messages, await recallOf(body, c.user, convId)), dyn);
       const turnMsgs = am ?? withDesignImages(recalled, dz?.images ?? []);
       // cont: lượt làm tiếp trong cùng tin nhắn (nhắc làm tiếp, chờ kết quả công cụ): ghi "job:cont", không đếm thành tin nhắn mới (helperquota.ts CONT_JOB).
-        onArtDone((text) => renderEarly(xx, text));
       let cont = false;
       // Tin nhắn thêm khi CLI đang làm: tới model ở bước kế tiếp (clisteer.ts), không đợi CLI xong cả lượt.
       steer = am ? null : cliSteer(cli, () => !!bridge?.busy(), (t) => sayOut(x, t));
@@ -1213,6 +1213,8 @@ async function chatTurn(
           if (!x.held) holdAnswer(x, said);
           next = fix.blocks ?? fix.text;
         }
+        // Người dùng nhắn thêm trong lúc soát: vòng sau đưa câu trả lời vào khung chat rồi đọc tin.
+        else if (x && inboxWaiting()) { gates++; continue; }
         else break;
         if (more.length) asks++; else gates++;
         if (!more.length && healing === null && joining === null && x?.claim?.text !== said && x?.held?.text !== said) {
@@ -1249,8 +1251,6 @@ async function chatTurn(
           // ghi chú lỗi của bước người dùng không thấy; trình duyệt hiện bản sửa hỏng kèm nút viết lại toàn bộ.
           const text = healed ? patchHealMerge(prior, x, healing, String(j.text ?? "")) : healing;
           const back = { ...(good.json as Record<string, unknown>), ...(j.cancelled ? { cancelled: true } : {}), text };
-        // Người dùng nhắn thêm trong lúc soát: vòng sau đưa câu trả lời vào khung chat rồi đọc tin.
-        else if (x && inboxWaiting()) { gates++; continue; }
           r = healed ? { ...r, json: { ...(r.json as Record<string, unknown>), text } } : { status: 200, json: back };
           healing = null;
           if (!healed) break;

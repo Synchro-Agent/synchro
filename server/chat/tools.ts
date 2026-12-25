@@ -303,14 +303,14 @@ export type Exec = {
   steerHold?: boolean;
   /** Lượt làm sản phẩm thiết kế mới: mẫu tham chiếu và số vòng so với mẫu (designGate). */
   design?: DesignState;
+  /** Bản artifact đang được dựng sẵn cho bước kiểm (renderEarly). */
+  early?: { of: string; ctl: AbortController };
   /** Công cụ tìm ảnh và nhóm chuẩn bị chất liệu của lượt (buildtools.ts); không có là lượt không bật. */
   build?: BuildTurn;
   /** Lời gọi công cụ bị cắt giữa chừng vì chạm trần đầu ra: không chạy, trả lời model cách chia nhỏ. */
   cut?: Set<string>;
   /** Kiểm việc giao hàng (delivery.ts): đã nhắc model một lần; câu trả lời đang chờ model tạo nốt tệp nó nói là đã có;
    *  model xác nhận câu đó không báo giao tệp; câu trả lời cuối vẫn bị cắt vì quá dài. */
-  /** Bản artifact đang được dựng sẵn cho bước kiểm (renderEarly). */
-  early?: { of: string; ctl: AbortController };
   gapAsked?: boolean;
   claim?: Claim & { outs: number };
   claimOk?: boolean;
@@ -447,21 +447,12 @@ export function sayOut(x: Exec | null | undefined, text: string) {
       return "";
     });
     t = t.replace(/\n{3,}/g, "\n\n").trim();
-  }
-  if (t) progress("say", t);
-}
-/** Model định trả lời xong mà câu trả lời có bộ slide: tự kiểm bản cuối (artcheck.ts autoDeckCheck), thấy lỗi thì trả lời nhắc <auto_check>
- *  để model sửa trước khi giao. Một lần mỗi lượt (không lặp vô hạn, không tốn thêm hạn mức của gói khi bộ slide đã sạch lỗi). */
-export async function deckGate(x: Exec, text: string, signal = runSignal()): Promise<string | null> {
-  // Cả artifact viết giữa lượt (lời dẫn trước khi gọi công cụ, giữ ở turnArts): câu trả lời cuối có thể chỉ còn lời tóm tắt.
-  const live = [...(x.turnArts ?? []), unseen(x, text)].join("\n\n");
-  if (!x.art || x.deckGated || runSignal()?.aborted || !hasArtifacts(live)) return null;
     // Artifact vừa viết ở lại màn hình trong lúc công cụ chạy, và được dựng sẵn cho bước kiểm.
     pinLive(turnLive(x, ""));
     renderEarly(x, "");
-  const idents = [...new Set(splitArtifacts(live).flatMap((g) => (g.kind === "art" ? [g.art.ident] : [])))].slice(-2);
-  if (!idents.length) return null;
-  x.deckGated = true;
+  }
+  if (t) progress("say", t);
+}
 const siteUrl = () => process.env.APP_URL || "https://synchro.net.nz";
 /**
  * Dựng sẵn bản artifact vừa viết xong (rendercache.ts), chạy nền: check_artifact và các bước soát dùng lại bản dựng đó,
@@ -481,6 +472,15 @@ export function renderEarly(x: Exec, text: string) {
     if (e.name !== "AbortError") console.warn(`[artcheck] không dựng sẵn được "${a.ident}": ${e.message}`);
   });
 }
+/** Model định trả lời xong mà câu trả lời có bộ slide: tự kiểm bản cuối (artcheck.ts autoDeckCheck), thấy lỗi thì trả lời nhắc <auto_check>
+ *  để model sửa trước khi giao. Một lần mỗi lượt (không lặp vô hạn, không tốn thêm hạn mức của gói khi bộ slide đã sạch lỗi). */
+export async function deckGate(x: Exec, text: string, signal = runSignal()): Promise<string | null> {
+  // Cả artifact viết giữa lượt (lời dẫn trước khi gọi công cụ, giữ ở turnArts): câu trả lời cuối có thể chỉ còn lời tóm tắt.
+  const live = [...(x.turnArts ?? []), unseen(x, text)].join("\n\n");
+  if (!x.art || x.deckGated || runSignal()?.aborted || !hasArtifacts(live)) return null;
+  const idents = [...new Set(splitArtifacts(live).flatMap((g) => (g.kind === "art" ? [g.art.ident] : [])))].slice(-2);
+  if (!idents.length) return null;
+  x.deckGated = true;
   const rows: string[] = [];
   for (const id of idents) {
     const a = findArtifact({ uid: x.uid, conv: x.conv, messages: x.art.messages, base: x.art.base, live }, id);
@@ -513,6 +513,7 @@ export function turnLive(x: Exec, tail: string): string {
 /** Cuối lượt có câu trả lời đang giữ: câu trả lời người dùng nhận là câu gốc, bản sửa của model gộp vào artifact trong đó (shared/turnfold.ts).
  *  stop: dừng giữa chừng / lỗi khi đang sửa → giao câu gốc, bỏ phần sửa dở. */
 export function settleGate(x: Exec | null | undefined, text: string, stop = false): string {
+  x?.early?.ctl.abort();
   const out = settleHeld(x, text, stop);
   if (!x || x.claim === undefined) return out;
   // Bấm Dừng hay lỗi giữa lời nhắc ẩn: câu trả lời đã viết xong vẫn là câu người dùng nhận, không phải nửa câu đáp.
@@ -522,7 +523,6 @@ export function settleGate(x: Exec | null | undefined, text: string, stop = fals
   return r.text;
 }
 function settleHeld(x: Exec | null | undefined, text: string, stop: boolean): string {
-  x?.early?.ctl.abort();
   const h = x?.held;
   if (!x || !h) return text;
   x.held = undefined;
@@ -622,15 +622,6 @@ export async function designGate(
   const img = sheet ?? views[0];
   return { text: review, blocks: [{ type: "text", text: review }, ...(img ? [b64(img)] : [])] };
 }
-/** check_artifact trong lượt có mẫu tham chiếu: thêm bảng so với mẫu và chênh lệch Synchro đo được. */
-async function withCompare(x: Exec, r: CheckResult, deck: boolean): Promise<CheckResult & Pick<Run, "more">> {
-  const d = x.design;
-  if (!d?.turn || !r.views?.length || r.is_error) return r;
-  const sheet = await compareSheet(r.views.map((v) => Buffer.from(v, "base64")), await refShots(d));
-  const diffs = measuredDiffs(r.design?.probe ?? null, r.design?.facts ?? null, d.turn.mix, { hero: !!d.hero, deck });
-  return withSheet(r, sheet, diffs);
-}
-// Câu trả lời cuối đã viết lại trọn một artifact thì bỏ các bản cùng identifier viết giữa lượt (bản sửa mode="patch" thì vẫn cần bản gốc).
 /** Kết quả của p, hay late khi tín hiệu hủy tới trước. */
 function untilAbort<T>(p: Promise<T>, signal: AbortSignal, late: T): Promise<T> {
   if (signal.aborted) { p.catch(() => {}); return Promise.resolve(late); }
@@ -673,6 +664,15 @@ export async function checkAnswer(x: Exec, text: string): Promise<{ text: string
   }
 }
 const READY = "Đã xong · đang soát thêm";
+/** check_artifact trong lượt có mẫu tham chiếu: thêm bảng so với mẫu và chênh lệch Synchro đo được. */
+async function withCompare(x: Exec, r: CheckResult, deck: boolean): Promise<CheckResult & Pick<Run, "more">> {
+  const d = x.design;
+  if (!d?.turn || !r.views?.length || r.is_error) return r;
+  const sheet = await compareSheet(r.views.map((v) => Buffer.from(v, "base64")), await refShots(d));
+  const diffs = measuredDiffs(r.design?.probe ?? null, r.design?.facts ?? null, d.turn.mix, { hero: !!d.hero, deck });
+  return withSheet(r, sheet, diffs);
+}
+// Câu trả lời cuối đã viết lại trọn một artifact thì bỏ các bản cùng identifier viết giữa lượt (bản sửa mode="patch" thì vẫn cần bản gốc).
 export const withTurnArts = (x: Exec | null | undefined, text0: string) => {
   notePatches(x, text0);
   // Bản sửa ở câu trả lời cuối cho bộ slide viết giữa lượt: gộp thành một thẻ (H1 lỗi 9).
@@ -1112,6 +1112,9 @@ async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
     const fail = a ? patchReport(a) : "";
     const note = <T extends { content: string }>(r: T): T => (fail ? { ...r, content: `${r.content}\n${fail}` } : r);
     if (c.name === "read_artifact") return { ...note(readArtifact(a, c.input ?? {})), used };
+    // Xem to vài slide của bản đã dựng: có sẵn trong bộ nhớ, không tính vòng kiểm hay thời gian tự kiểm.
+    const look = lookAt(x, x.uid, a, slidesAsked(c.input ?? {}));
+    if (look) { if (look.image) (x.heavy ??= []).push(c.id); return { ...note(look), used }; }
     const spent = { content: note({ content: SELF_CHECK_SPENT }).content, is_error: false, used };
     // Hết giờ tự kiểm thì từ chối trước khi đếm vòng: lần bị từ chối không phải một vòng model đã thấy kết quả.
     if (checkSpent(x) >= SELF_CHECK_MS) return spent;
@@ -1126,9 +1129,6 @@ async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
     }
     const shown = await withCompare(x, r, !!a && a.type === "html" && isDeck(a));
     if (shown.image) (x.heavy ??= []).push(c.id);
-    // Xem to vài slide của bản đã dựng: có sẵn trong bộ nhớ, không tính vòng kiểm hay thời gian tự kiểm.
-    const look = lookAt(x, x.uid, a, slidesAsked(c.input ?? {}));
-    if (look) { if (look.image) (x.heavy ??= []).push(c.id); return { ...note(look), used }; }
     return { ...note(shown), used };
   }
   if (x.browse && isBrowserTool(c.name) && !x.sess?.get(c.name)) {
@@ -1384,6 +1384,7 @@ export async function execute(ad: Adapter, m: unknown[], x: Exec, calls: Call[],
 }
 
 export async function toolLoop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][], uid: string, model: string, start = 0): Promise<Out> {
+  onArtDone((text) => renderEarly(x, text));
   try { return await loop(ad, m, x, used, uid, model, start); }
   catch (e) {
     if (!isAbort(e)) throw e;
@@ -1402,7 +1403,6 @@ function overNow(uid: string): string | null {
   const u = getUser(uid);
   return u ? overLimit(u) : null;
 }
-  onArtDone((text) => renderEarly(x, text));
 // Chạm trần đầu ra: chỉ suy nghĩ mà chưa ra chữ thì nhắc hai lần; đang viết dở thì cho viết tiếp nhiều hơn (model có
 // trần 8k token cần vài lần mới xong một trang web hay bộ slide dài).
 const MAX_CAPPED = 2, MAX_PARTS = 5;
