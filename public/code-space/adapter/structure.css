@@ -327,9 +327,11 @@ html[data-ag-cs-has-crab] .cs-conv>.cs-scroll::after{content:"";display:block;he
 /* Trang phiên mới theo khung trang chủ của replica: một cột giữa rộng 48rem; lời chào (dấu, tiêu đề, thẻ Home Studio
    Prism chèn vào) canh giữa, ô soạn và gợi ý rộng bằng cột nên mép trái thẳng hàng. */
 /* Canh giữa dọc bằng lề tự động của cột, không dùng justify-content:center: nội dung cao hơn khung (bảng thống kê mở
-   rộng) mà canh kiểu đó thì phần tràn lên trên không cuộn tới được, tiêu đề bị cắt. */
+   rộng) mà canh kiểu đó thì phần tràn lên trên không cuộn tới được, tiêu đề bị cắt.
+   Không cuộn ngang: khung vừa hẹp lại (ghim Dock) thì đôi khi Chrome còn giữ vùng cuộn theo bề rộng cũ, vuốt ngang là
+   cả trang trượt đi 300px. */
 .cs-home{container:cs-home / inline-size;flex:1;display:flex;flex-direction:column;align-items:center;
-  padding:0 24px 12px;overflow-y:auto}
+  padding:0 24px 12px;overflow:hidden auto}
 .cs-home-col{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;max-width:728px;min-height:0;
   margin:auto 0}
 /* Không phần nào co lại: thẻ Home Studio của Prism luôn hiện trọn như trên ứng dụng gốc. Khung thấp hơn nội dung thì cả
