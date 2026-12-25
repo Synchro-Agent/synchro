@@ -135,7 +135,7 @@ async function exportNow(uid: string, a: DeckInput, origin: string, caps: { net:
   }
   const deckJs = await deckBrowserJs().catch((e) => { throw new Error(`Không biên dịch được deckpptx: ${(e as Error).message}`); });
   // Nhúng ảnh ngoài thành data: như khung xem, để ảnh nền chụp ra khớp điều người dùng thấy.
-  const doc = buildDocCore(a.type, await inlineImages(a.content, uid), origin, "pptx", false, EXPORT_BRIDGE, { fixed: null }, a.title);
+  const doc = buildDocCore(a.type, await inlineImages(a.content, uid, 40_000), origin, "pptx", false, EXPORT_BRIDGE, { fixed: null }, a.title);
   let r;
   try {
     r = await execRun({ uid, net: caps.net, web: caps.net && caps.web, timeout: 300, argv: ["node", "pptx.js"], files: [
