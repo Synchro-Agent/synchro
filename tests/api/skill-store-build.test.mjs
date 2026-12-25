@@ -42,7 +42,8 @@ try {
 
   console.log("1. Kho dựng từng lát, nhiều lượt chờ chung một lần dựng");
   const cold = await during(() => Promise.all([ask(a), ask(b), ask(a)]));
-  ok(cold.n >= 10, "việc khác chạy xen được trong lúc dựng", cold.n);
+  // Dựng một mạch thì là 0. Lát chia theo thời gian nên máy càng nhanh càng ít lát, không đòi con số lớn.
+  ok(cold.n >= 3, "việc khác chạy xen được trong lúc dựng", cold.n);
   ok(builds.length === 1, "ba lượt cùng lúc chỉ dựng một lần", builds);
   const [ra, rb] = cold.r;
   ok(ra.known.has("brand-voice") && !rb.known.has("brand-voice"), "thư viện riêng chỉ chủ của nó thấy");
