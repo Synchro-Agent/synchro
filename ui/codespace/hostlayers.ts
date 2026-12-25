@@ -16,7 +16,8 @@ export function watchPrismLayers() {
   };
   const onAttr = new MutationObserver(paint);
   const find = () => {
-    const d = document.querySelector(DOCK), h = document.getElementById(HUD);
+    // Dock nằm cuối trang: đã có thì khỏi dò lại cả trang mỗi lần Prism chèn một nút.
+    const d = dock?.isConnected ? dock : document.querySelector(DOCK), h = document.getElementById(HUD);
     if (d === dock && h === hud) return;
     dock = d; hud = h;
     onAttr.disconnect();

@@ -97,8 +97,9 @@ const KEY = "levitateSmooth", FILE_CFG = "ag-prism:lastFileConfig";
 const SPAN = 1200, GAP = 3000;
 /** Trang vừa mở (nạp mã, vẽ lần đầu), tab vừa hiện lại hay vừa đổi nấc: khung hình lúc đó không nói gì về máy. */
 const WARM = 8000, SETTLE = 3000;
-/** Một khoảng trống dài thế này là việc khác (máy ngủ, hộp thoại của hệ điều hành), không phải hiệu ứng. */
-const HOLE = 500;
+/** Một khoảng trống dài thế này là việc khác (máy ngủ, hộp thoại của hệ điều hành), không phải hiệu ứng. Ngắn hơn thì
+ *  vẫn tính: máy không có chip đồ họa có thể vẽ một khung hình mất hơn nửa giây, đó chính là máy cần hạ nhất. */
+const HOLE = 2000;
 /** Đổi nấc thì Prism dò lại cả trang (phiên dài ở máy yếu: gần một giây), nên chờ người dùng ngừng tay chừng này. */
 const REST = 700;
 
@@ -203,7 +204,11 @@ export function watchSmooth(): () => void {
     if (resting) { rest(); return; }
     const now = performance.now();
     if (measuring || now < quietTo || now - lastEnd < GAP || document.hidden || !w.__agPrism) return;
-    if (chosen() || on > (st?.lv ?? 0)) return; // người dùng đã quyết, hoặc đang chờ lần mở sau để lên nấc
+    // Tab khác có thể vừa ghi: người dùng tự chọn mức ở đó thì tab này không được đo rồi ghi đè.
+    st = load() ?? st;
+    // Người dùng đã quyết, hoặc đang chờ lần mở sau để lên nấc: GAP sau mới xem lại, vì mỗi lần xem phải đọc cấu hình
+    // trong localStorage mà rê chuột gọi vào đây ở mọi khung hình.
+    if (chosen() || on > (st?.lv ?? 0)) { lastEnd = now; return; }
     measure();
   };
   const onShow = () => { quietTo = Math.max(quietTo, performance.now() + SETTLE); };

@@ -135,6 +135,19 @@ try {
   await useSlow(60, async () => false, 20000);
   ok(await cfg() === "balanced true", "đã tự chọn thì trễ cũng không hạ");
 
+  // Tab này còn nhớ mức cũ, người dùng tự chọn mức ở tab khác (cùng kho nhớ của trình duyệt): không được ghi đè.
+  const KEY = J(`u:${u.uid}:levitateSmooth`);
+  await ev(`localStorage.setItem(${KEY}, ${J(J({ lv: 0, at: 0, next: 0, fails: 0 }))}); 0`);
+  await open();
+  await ev(`localStorage.setItem(${KEY}, ${J(J({ lv: 0, at: 0, next: 0, fails: 0, own: true }))}); 0`);
+  await useSlow(60, async () => false, 20000);
+  ok((await kept())?.own === true && await cfg() === "balanced true", "tự chọn mức ở tab khác: tab này giữ lựa chọn đó");
+
+  // Máy không có chip đồ họa: mỗi khung hình hơn nửa giây vẫn phải được tính là chậm.
+  await ev(`localStorage.setItem(${KEY}, ${J(J({ lv: 0, at: 0, next: 0, fails: 0 }))}); 0`);
+  await open();
+  ok(await useSlow(650, async () => (await kept())?.lv === 1, 90000), "khung hình 650 ms: vẫn xuống nấc 1");
+
   // ---- 4. bản nháp trùng một câu giao diện không bị dịch
   await ev(`localStorage.setItem("p:uilang", '"en"'); 0`);
   await open();
