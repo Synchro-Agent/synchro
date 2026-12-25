@@ -245,7 +245,14 @@ html body .tk-page .tk-item{border-radius:0;border-top:1px solid var(--ds-line)}
 html body .tk-page .tk-item:first-child{border-top:0}
 html body .tk-page .tk-item.open{background:color-mix(in srgb,var(--ds-sunken) 55%,transparent)}
 html body .tk-page .tk-row{min-height:56px;padding:10px 16px;border-radius:0;gap:12px}
-html body .tk-page .tk-row:hover{background:var(--ds-hover)}
+/* Nền rê chuột nằm trên cả dòng (gồm nút Chạy lại) và bo theo góc thẻ: nền vuông của riêng nút dòng lòi ra ngoài góc bo
+   ở dòng đầu và dòng cuối. Đang mở thì cạnh dưới của dòng nằm giữa thẻ nên để vuông. */
+.tk-page .tk-line{border-radius:inherit}
+.tk-page .tk-item.open>.tk-line{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.tk-page .tk-line:hover{background:var(--ds-hover)}
+html body .tk-page .tk-row:hover{background:transparent}
+/* 36px = lề dòng 16 + dấu trạng thái 8 + khe 12: phần mở ra thẳng cột với tên việc. */
+.tk-page .tk-body{padding-left:36px}
 .tk-page .tk-item.unread .tk-dot{background:var(--ds-ink)}
 html body .tk-page .tk-t em{color:var(--ds-muted)}
 html body .tk-page .tk-when{color:var(--ds-faint)}
