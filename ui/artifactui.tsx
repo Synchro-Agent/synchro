@@ -6,7 +6,7 @@ import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutE
   useSyncExternalStore } from "react";
 import { isAway } from "./clickaway";
 import * as I from "./icons";
-import { isEn, locale, tr } from "./i18n";
+import { isEn, locale, tf, tr } from "./i18n";
 import { Markdown } from "./md";
 import { artifactComplete, type OutFile } from "./llm";
 import { parseVbhc, vbhcHtml } from "../shared/vbhc";
@@ -35,6 +35,7 @@ import {
 } from "../shared/artdoc";
 import { kitFontUrl, presetIn, withKitFontLink } from "../shared/artkit";
 import { PRESETS, presetOf } from "../shared/designpresets";
+import { partialDeck, type PartialDeck } from "../shared/deckpartial";
 import { SaveStyleItem } from "./designstyleui";
 import { Spinner } from "./spinner";
 import { useCascade } from "./cascade";
@@ -420,7 +421,10 @@ function DeckFitFrame({ art, ai, slide = 0 }: { art: DeckArt; ai: boolean; slide
   const style = useDeckFit(box);
   return <div className="deck-fit" ref={box}><ArtifactFrame type="html" content={art.content} ai={ai} title={art.title} className="deck-frame" deck={{ fixed: slide }} style={style} /></div>;
 }
-function DeckView({ art, ai, onError, onMsg, ctl, store, loc }: { art: ArtVersion; ai: boolean; onError: (m: string) => void; onMsg: (d: FrameMsg) => void; ctl: (s: FrameSend) => void; store?: StoreRef; loc?: boolean }) {
+function DeckView({ art, ai, onError, onMsg, ctl, store, loc, start }: { art: ArtVersion; ai: boolean; onError: (m: string) => void; onMsg: (d: FrameMsg) => void; ctl: (s: FrameSend) => void; store?: StoreRef; loc?: boolean;
+  /** Slide người dùng đang xem lúc bộ slide còn đang viết: mở đúng slide đó. */
+  start?: React.RefObject<number>;
+}) {
   const [st, setSt] = useState({ n: 0, cur: 0 });
   const [full, setFull] = useState(false);
   const send = useRef<FrameSend | null>(null);
@@ -433,6 +437,13 @@ function DeckView({ art, ai, onError, onMsg, ctl, store, loc }: { art: ArtVersio
   const go = (i: number) => { const t = Math.max(0, Math.min(i, st.n - 1)); want.current = { i: t, at: Date.now() }; send.current?.({ t: "go", i: t }); };
   const step = (d: number) => go((want.current && Date.now() - want.current.at < 1500 ? want.current.i : st.cur) + d);
   const fit = useDeckFit(stage);
+  // Bộ slide vừa viết xong: về đúng slide đang xem dở, một lần.
+  useEffect(() => {
+    if (!start?.current || start.current >= st.n) return;
+    const i = start.current;
+    start.current = 0;
+    go(i);
+  }, [st.n]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const f = () => { const on = document.fullscreenElement === stage.current; setFull(on); send.current?.({ t: "present", on }); if (on) setTimeout(() => frame.current?.focus(), 50); };
     document.addEventListener("fullscreenchange", f); return () => document.removeEventListener("fullscreenchange", f);
@@ -472,6 +483,74 @@ function DeckView({ art, ai, onError, onMsg, ctl, store, loc }: { art: ArtVersio
           ))}
         </div>
       </>}
+    </div>
+  );
+}
+
+/**
+ * Bộ slide đang viết: hiện các slide đã xong, thêm dần. Bản mới nạp ở khung ẩn, đứng đúng slide đang xem rồi mới thay
+ * bản cũ, nên màn hình không nháy trắng. Mỗi bản cách nhau ít nhất DECK_EVERY: chữ chảy về hai mươi lần mỗi giây.
+ */
+const DECK_EVERY = 2000;
+// Khung không báo gì (mã trong slide lỗi): vẫn thay sau chừng này để không đứng mãi ở bản cũ.
+const DECK_WAIT = 9000;
+function LiveDeck({ deck, live, title, at }: {
+  deck: PartialDeck; live: boolean; title: string; at: React.RefObject<number>;
+}) {
+  const [shown, setShown] = useState<PartialDeck | null>(null);
+  const [next, setNext] = useState<PartialDeck | null>(deck);
+  const [cur, setCur] = useState(at.current);
+  const last = useRef(0), sends = useRef(new Map<number, FrameSend>()), asked = useRef(0);
+  const stage = useRef<HTMLDivElement>(null);
+  const fit = useDeckFit(stage);
+  useEffect(() => {
+    // Bản ẩn chưa nạp xong thì chờ nó: thay liên tục thì slide viết nhanh hơn lúc nạp ảnh sẽ không bao giờ hiện.
+    if (next || deck.n === shown?.n) return;
+    const t = setTimeout(() => setNext(deck), Math.max(0, last.current + DECK_EVERY - Date.now()));
+    return () => clearTimeout(t);
+  }, [deck.n, next, shown]); // eslint-disable-line react-hooks/exhaustive-deps
+  const swap = (d: PartialDeck) => {
+    last.current = Date.now(); asked.current = 0;
+    setShown(d); setNext(null);
+  };
+  useEffect(() => {
+    if (!next) return;
+    const t = setTimeout(() => swap(next), DECK_WAIT);
+    return () => clearTimeout(t);
+  }, [next]);
+  const go = (i: number) => {
+    const to = Math.max(0, Math.min(i, (shown?.n ?? 1) - 1));
+    at.current = to; setCur(to);
+    sends.current.get(shown?.n ?? 0)?.({ t: "go", i: to });
+  };
+  const onMsg = (d: PartialDeck, m: FrameMsg) => {
+    if (d === shown) {
+      if (m.t === "slides") { at.current = Number(m.cur) || 0; setCur(at.current); }
+    } else if (m.t === "ready") {
+      asked.current = d.n;
+      sends.current.get(d.n)?.({ t: "go", i: at.current });
+    } else if (m.t === "slides" && asked.current === d.n) swap(d);
+  };
+  return (
+    <div className="deck">
+      <div className="deck-stage" ref={stage} aria-busy={live || undefined}>
+        {!shown && <div className="art-loading"><Spinner className="art-spin" /></div>}
+        {/* Khóa theo số slide: bản ẩn lên thay thì khung của nó giữ nguyên, không nạp lại. */}
+        {[shown, next].map((d) => d && <ArtifactFrame key={d.n} type="html" content={d.html} ai={false} title={title}
+          className="deck-frame" deck={{ fixed: null }} onMsg={(m) => onMsg(d, m)}
+          ctl={(s) => { sends.current.set(d.n, s); }}
+          style={d === shown ? fit : { ...fit, visibility: "hidden" }} />)}
+      </div>
+      <div className="deck-bar">
+        <button type="button" className="icon-btn" disabled={cur <= 0} onClick={() => go(cur - 1)}
+          aria-label="Slide trước"><span className="flip"><I.ChevronR size={16} /></span></button>
+        <span className="deck-count">{tr("Slide")} {cur + 1} / {shown?.n ?? deck.n}</span>
+        <button type="button" className="icon-btn" disabled={cur >= (shown?.n ?? 1) - 1} onClick={() => go(cur + 1)}
+          aria-label="Slide sau"><I.ChevronR size={16} /></button>
+        <span style={{ flex: 1 }} />
+        <span className="deck-count" role="status" data-notr>{tf(live ? "Đã có {n} slide · đang viết tiếp"
+          : "Đã có {n} slide · chưa viết xong", { n: deck.n })}</span>
+      </div>
     </div>
   );
 }
@@ -596,14 +675,18 @@ export function ArtifactPanel({
   const ver = hashOf(art.content);
   const findings = (crit?.status === "done" ? crit.findings : []).filter((f) => !skip.has(`${ver}:${f.line_start}:${f.title}`));
   const runnable = art.type !== "code";
-  const showCode = tab === "code" || !runnable || !art.complete;
+  // Bộ slide đang viết: xem được ngay các slide đã xong. Chỉ đọc lại khi có thêm một slide vừa đóng thẻ.
+  const closed = art.complete || art.type !== "html" ? -1 : art.content.lastIndexOf("</section>");
+  const partial = useMemo(() => (closed < 0 ? null : partialDeck(art.content)), [closed, art.ident]); // eslint-disable-line react-hooks/exhaustive-deps
+  const slideAt = useRef(0);
+  const showCode = tab === "code" || !runnable || (!art.complete && !partial);
   const deck = art.complete && isDeck(art);
   // Tab Mã: tô màu cú pháp (Shiki, tải chậm) khi artifact đã viết xong; đang viết thì chữ đơn sắc như cũ.
   const toks = useHighlight(art.content, art.type === "code" ? art.lang ?? "" : art.type === "react" ? "tsx" : art.type === "svg" ? "xml" : art.type === "html" ? "html" : "", art.complete && showCode && !compare);
   useEffect(() => { setErr(""); }, [art.content, reload]);
   // Chữ đang gõ dở thì giữ: câu trả lời vừa đổi artifact, chỉ lại phần cần sửa là gửi được, không phải gõ lại.
   useEffect(() => { setPicking(false); setPicked(null); }, [art.content]);
-  useEffect(() => { setReq(""); }, [art.ident]);
+  useEffect(() => { setReq(""); slideAt.current = 0; }, [art.ident]);
   // Câu trả lời bắt đầu chạy: chưa sửa được nên thôi chế độ chọn.
   useEffect(() => { if (busy) { setPicking(false); send.current?.({ t: "pick", on: false }); } }, [busy]);
   useEffect(() => { if (index <= 0) setCompare(false); }, [index]);
@@ -756,7 +839,7 @@ Yêu cầu: ${req.trim()}`);
             {art.complete && index > 0 && <button className={`icon-btn ${compare ? "on" : ""}`} onClick={() => setCompare(!compare)} aria-label="So sánh với bản trước" data-tip="So sánh với bản trước" aria-pressed={compare}><I.Compare size={16} /></button>}
           </div>
         )}
-        {runnable && <div className="art-tabs"><button className={!showCode ? "on" : ""} disabled={!art.complete} onClick={() => setTab("preview")}>{tr("Xem trước")}</button><button className={showCode ? "on" : ""} onClick={() => setTab("code")}>{tr("Mã")}</button></div>}
+        {runnable && <div className="art-tabs"><button className={!showCode ? "on" : ""} disabled={!art.complete && !partial} onClick={() => setTab("preview")}>{tr("Xem trước")}</button><button className={showCode ? "on" : ""} onClick={() => setTab("code")}>{tr("Mã")}</button></div>}
         <div className="art-acts">
           {/* Viên phản biện đổi rộng / hẹp khi chạy xong: đặt đầu nhóm (nhóm canh phải) để nó co giãn không đẩy các nút khác nhảy chỗ
               (trước đây nút Chỉ và sửa nhảy ngang 61px ngay dưới con trỏ). */}
@@ -768,7 +851,7 @@ Yêu cầu: ${req.trim()}`);
           {canPick && <button className={`icon-btn ${picking ? "on" : ""}`} onClick={togglePick} disabled={busy}
             data-tip={busy ? "Chờ trả lời xong rồi sửa" : "Chỉ vào phần muốn sửa (hoặc giữ Alt rồi bấm)"}
             aria-label="Chỉ và sửa" aria-pressed={picking}><I.Pointer size={16} /></button>}
-          {runnable && art.type !== "markdown" && art.type !== "mermaid" && art.type !== "d2" && !showCode && <button className="icon-btn" onClick={() => setReload((x) => x + 1)} aria-label="Chạy lại" data-tip="Chạy lại"><I.Retry size={16} /></button>}
+          {runnable && !partial && art.type !== "markdown" && art.type !== "mermaid" && art.type !== "d2" && !showCode && <button className="icon-btn" onClick={() => setReload((x) => x + 1)} aria-label="Chạy lại" data-tip="Chạy lại"><I.Retry size={16} /></button>}
           <button className="icon-btn" onClick={copy} aria-label="Sao chép" data-tip="Sao chép">{copied ? <I.M icon="Check" size={16} /> : <I.M icon="Copy" size={16} />}</button>
           {/* Nút xuất bản / Tải về chỉ dùng được khi artifact viết xong, nhưng giữ sẵn chỗ (ẩn, không bấm được) từ đầu: trước đây chúng hiện ra
               bên phải Chỉ và sửa / Chạy lại / Sao chép lúc artifact xong nên ba nút này nhảy ngang 32px ngay dưới con trỏ (nhóm canh phải). */}
@@ -787,7 +870,7 @@ Yêu cầu: ${req.trim()}`);
       {err && !showCode && (
         <div className="art-err"><span><b>{tr("Artifact gặp lỗi")}</b>{err}</span>{onFix && <button className="btn" onClick={() => onFix(art, err)}>{tr("Nhờ Synchro sửa")}</button>}</div>
       )}
-      <div className={`art-body ${deck && !showCode && !compare ? "is-deck" : ""}`} ref={body}>
+      <div className={`art-body ${(deck || partial) && !showCode && !compare ? "is-deck" : ""}`} ref={body}>
         {compare && index > 0 ? (
           <CompareView a={versions[index - 1]} b={art} ai={ai} na={index} nb={index + 1} />
         ) : showCode ? (
@@ -797,8 +880,10 @@ Yêu cầu: ${req.trim()}`);
             return <Fragment key={i}><div className={cls || undefined}><span>{n}</span>{toks?.[i] ? (toks[i].length ? <code className="art-tl"><TokLine toks={toks[i]} /></code> : " ") : l || " "}</div>{end.map((f, k) => <CriticNote key={`${f.title}:${f.line_start}:${k}`} f={f} canFix={!!onApplyFix && !!fixPatch(art.content, f)}
               onFix={() => onApplyFix?.(art, f)} onSkip={() => setSkip((x) => new Set(x).add(`${ver}:${f.line_start}:${f.title}`))} />)}</Fragment>;
           })}{!art.complete && live && <div className="art-caret"><span />▍</div>}</pre>
+        ) : partial ? (
+          <LiveDeck key={art.ident} deck={partial} live={!!live} title={art.title} at={slideAt} />
         ) : deck ? (
-          <DeckView key={reload} art={art} ai={ai} onError={setErr} onMsg={onMsg} ctl={(s) => { send.current = s; }} store={conv ? { art: { conv, ident: art.ident } } : undefined} loc={!!onAsk} />
+          <DeckView key={reload} start={slideAt} art={art} ai={ai} onError={setErr} onMsg={onMsg} ctl={(s) => { send.current = s; }} store={conv ? { art: { conv, ident: art.ident } } : undefined} loc={!!onAsk} />
         ) : art.type === "markdown" ? (
           <div className={`art-md mdx${art.complete ? "" : " ai-streaming"}`}>
             <Markdown text={art.content} say={say} viz streaming={!art.complete} /></div>
