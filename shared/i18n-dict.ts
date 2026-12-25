@@ -2055,7 +2055,7 @@ RULES_EN.unshift(
 Object.assign(VI2EN, {
   // Giai đoạn chờ của lượt chat (shared/stage.ts); số token suy nghĩ do hãng báo dần (worklog.tsx).
   "Đang chuẩn bị câu trả lời": "Preparing the answer", "Đang chờ model phản hồi": "Waiting for the model to respond",
-  "đã nghĩ ≈ {n} token": "≈ {n} tokens of thinking",
+  "đã nghĩ ≈ {n} token": "≈ {n} tokens",
   "Đoạn chat quá dài cho Antigravity: model chỉ đọc phần gần nhất của lịch sử": "This chat is too long for Antigravity: the model only reads the most recent part of the history",
   "Các gói đã kết nối đều đã hết hạn mức.": "All your connected plans have hit their limits.",
   "Codex báo lỗi.": "Codex reported an error.",

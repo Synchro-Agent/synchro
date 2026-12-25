@@ -127,7 +127,8 @@ function Tasks({ chat, openWhere }: Props) {
       <Section title={tr("Đoạn chat này")}>
         {turn.orch && <OrchestraCard s={turn.orch} live={!!busy} />}
         {turn.plan?.length ? <PlanCard plan={turn.plan} live={!!busy} /> : null}
-        {busy && <WorkStatus label={turn.prog} since={turn.time} steps={stepsOf(turn.parts)} />}
+        {busy && <WorkStatus label={turn.prog} since={turn.time} steps={stepsOf(turn.parts)}
+          tokens={turn.tok} />}
       </Section>
     )}
     {active.length + others.length > 0 && (

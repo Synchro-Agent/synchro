@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import * as I from "./icons";
 import { FluidDots } from "./fluiddots";
-import { tf, tr, trc, trCx } from "./i18n";
+import { locale, tf, tr, trc, trCx } from "./i18n";
 import { AskCard, type AskStep, type OnAnswer } from "./agentui";
 import { lazyView } from "./lazy";
 import { IMAGE_PLANS } from "../shared/catalog";
@@ -371,7 +371,10 @@ export const stepsOf = (parts?: Part[]) => (parts ?? []).reduce((n, p) => n + (p
 /** Dòng trạng thái khi đang chạy: việc đang làm, thời gian đã chạy, số token ước lượng đã viết. */
 // Trước đây hiện "≈ N token" ước từ chữ hiện trên màn hình: không tính phần model viết vào công cụ (cả bộ slide, trang web…) nên sau 20 phút
 // vẫn chỉ "≈ 138 token", trông như model đứng yên. Nay hiện số bước đã làm.
-export function WorkStatus({ label, since, steps }: { label?: string; since: number; steps: number }) {
+// tokens: số token suy nghĩ hãng báo dần khi chưa có chữ: thấy model đang chạy mà không lộ nội dung nó nghĩ.
+export function WorkStatus(
+  { label, since, steps, tokens }: { label?: string; since: number; steps: number; tokens?: number },
+) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   return (
@@ -380,7 +383,9 @@ export function WorkStatus({ label, since, steps }: { label?: string; since: num
       <span className="sr-only" role="status" aria-live="polite">{tr(label || "Đang suy nghĩ…")}</span>
       <FluidDots size={14} />
       <span className="wl-st-t" key={label} aria-hidden="true">{tr(label || "Đang suy nghĩ…")}</span>
-      <span className="wl-st-m" aria-hidden="true">{dur(now - since)}{steps > 0 ? ` · ${tf("{n} bước", { n: steps })}` : ""}</span>
+      <span className="wl-st-m" aria-hidden="true">{dur(now - since)}
+        {steps > 0 ? ` · ${tf("{n} bước", { n: steps })}` : ""}
+        {tokens ? ` · ${tf("đã nghĩ ≈ {n} token", { n: tokens.toLocaleString(locale()) })}` : ""}</span>
     </div>
   );
 }
