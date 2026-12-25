@@ -273,7 +273,7 @@ const qcache: Map<string, { v: Float32Array; at: number }> = (g.__vecQ ??= new M
 /** Câu hỏi đang được embed: lượt chat chỉ chờ trong ngân sách, còn lệnh gọi chạy tiếp tới khi xong (hãng vẫn tính tiền phần đã gửi),
  *  nên chi phí được ghi vào Mức dùng và vector vào bộ đệm cho lượt sau; câu hỏi lặp lại trong lúc đó không gửi lần nữa. */
 const qfly: Map<string, Promise<Float32Array | null>> = (g.__vecQFly ??= new Map());
-const QUERY_MAX_MS = 15_000;
+const QUERY_MAX_MS = 15_000, LAG_GRACE_MS = 40;
 /** Ngưỡng cosine tối thiểu để coi là liên quan: mỗi họ model phân bố điểm khác nhau (Gemini cao hơn hẳn OpenAI). */
 export const minCos = (model: string) => env("SYNCHRO_VEC_MIN_COS", /gemini/i.test(model) ? 0.6 : 0.3);
 /** Ngưỡng cao hơn cho mục chỉ khớp theo nghĩa khi câu hỏi ngắn / mơ hồ ("tóm tắt giúp tôi"): vector của câu như vậy gần với rất nhiều thứ ở mức
@@ -306,7 +306,15 @@ export async function vecQuery(scope: string, owner: string, uid: string, query:
     }
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = Symbol();
-    const got = await Promise.race([p, new Promise<typeof late>((ok) => { timer = setTimeout(() => ok(late), Math.max(50, budgetMs)); })]);
+    const got = await Promise.race([p, new Promise<typeof late>((ok) => {
+      // Đồng hồ kêu trễ: việc chạy cùng lúc (dựng bộ skill) vừa giữ máy chủ, vector có khi đã tới mà chưa kịp đọc. Cho
+      // thêm một nhịp, không thì câu trả lời mất ghi chú chỉ vì máy bận.
+      const wait = (ms: number) => {
+        const due = Date.now() + ms;
+        timer = setTimeout(() => { if (Date.now() - due > 20) wait(LAG_GRACE_MS); else ok(late); }, ms);
+      };
+      wait(Math.max(50, budgetMs));
+    })]);
     clearTimeout(timer);
     if (got === late) { stats.queryTimeouts++; return null; }
     if (!got) return null;

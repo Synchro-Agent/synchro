@@ -1178,14 +1178,19 @@ export const vagueQuery = (q: string) => words(q).filter((w) => !FILLER.has(w)).
  * Gọi lại cho lượt chat: kết hợp từ khóa và nghĩa. budgetMs là tổng thời gian cho phép (mặc định 600 ms, SYNCHRO_RECALL_BUDGET_MS):
  * embed câu hỏi dùng tối đa 2/3, phần còn lại cho bước xếp lại bằng model khi câu hỏi mơ hồ.
  */
-export async function brainRecallHybrid(user: UserRow, query: string, conv?: string, o: { budgetMs?: number; trace?: (t: RecallTrace) => void } = {}): Promise<string> {
+/** overlapMs: thời gian cộng thêm cho bước embed câu hỏi khi việc này chạy cùng lúc với bước khác của lượt. */
+export async function brainRecallHybrid(
+  user: UserRow, query: string, conv?: string,
+  o: { budgetMs?: number; overlapMs?: number; trace?: (t: RecallTrace) => void } = {},
+): Promise<string> {
   const uid = user.id;
   if (!query.trim() || !learning(uid)) return "";
   queueEmbed("brain", uid);
   const t0 = Date.now(), budget = o.budgetMs ?? envMs("SYNCHRO_RECALL_BUDGET_MS", 600);
   const bm = recallScored(uid, query, 20, 0.8, conv);
   if (bm === null) return "";
-  const vq = await vecQuery("brain", uid, uid, query, 20, Math.round(budget * 2 / 3)).catch(() => null);
+  const embedMs = Math.round(budget * 2 / 3) + (o.overlapMs ?? 0);
+  const vq = await vecQuery("brain", uid, uid, query, 20, embedMs).catch(() => null);
   const strong = bm.filter((x) => x.s >= 1.6);
   if (!vq) {
     const hits = notesById(uid, strong.slice(0, 4).map((x) => x.id));
@@ -1212,7 +1217,7 @@ export async function brainRecallHybrid(user: UserRow, query: string, conv?: str
   const ambiguous = ranked.length > 4 && (words(query).length <= 2 || (ranked[1].score >= ranked[0].score * 0.97));
   if (ambiguous) {
     const top = ranked.slice(0, 20);
-    const re = await llmRerank(user, query, top, budget - (Date.now() - t0));
+    const re = await llmRerank(user, query, top, budget + (o.overlapMs ?? 0) - (Date.now() - t0));
     if (re) { ranked = re; how = "llm"; }
   }
   const hits = ranked.slice(0, 4).map((c) => c.n);

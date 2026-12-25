@@ -104,7 +104,17 @@ const MAX_SAMPLES = 1000;
 /** Thời lượng (ms) của từng chặng trong một lượt: chặng lặp lại (tool) cộng dồn mỗi lần là một mẫu riêng. */
 export function stageDurations(t: Trace): [Stage, number][] {
   const out: [Stage, number][] = [];
-  for (const s of t.spans) if (s.stage) out.push([s.stage, Math.max(0, s.end - s.start)]);
+  // Tìm skill, nhớ lại… chạy cùng lúc: tính thời gian người dùng thật sự chờ, không cộng dồn các đoạn chồng nhau.
+  let from = 0, to = 0;
+  const flush = () => { if (to) out.push(["retrieval", to - from]); };
+  for (const s of [...t.spans].sort((a, b) => a.start - b.start)) {
+    if (!s.stage) continue;
+    const end = Math.max(s.start, s.end);
+    if (s.stage !== "retrieval") out.push([s.stage, end - s.start]);
+    else if (to && s.start < to) to = Math.max(to, end);
+    else { flush(); from = s.start; to = end; }
+  }
+  flush();
   return out;
 }
 let lastPrune = 0;
