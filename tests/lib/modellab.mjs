@@ -91,10 +91,14 @@ export const runTask = async (model) => {
 export const keysOf = (md) => md.providers.flatMap((p) => p.models.map((m) => m.key));
 /** Đăng nhập gói của quản trị viên ở CLI giả lập. */
 export async function signIn(cli) {
+  const from = Date.now() - 1000;
   const x = await A.startLogin(cli, user.id, ...(cli === "claude" ? ["oauth"] : []));
   if (cli === "claude") await A.submitCode("claude", user.id, "MOCK-CLAUDE-OK");
   else await fetch(`${V}/mock-login/${cli}/approve?code=${x.userCode}`);
-  for (let i = 0; i < 100 && !(await A.status(cli, user.id, { fresh: true })).loggedIn; i++) await sleep(300);
+  // Tệp đăng nhập có trước, giờ đăng nhập chỉ ghi khi CLI thoát. Đọc danh sách model giữa hai lúc đó thì nó bị coi là
+  // của lần đăng nhập trước và bị bỏ: máy chậm mới gặp. Phải chờ cả hai.
+  const done = async () => (await A.status(cli, user.id, { fresh: true })).loggedIn && A.loginTime(cli, user.id) >= from;
+  for (let i = 0; i < 100 && !(await done()); i++) await sleep(300);
 }
 /** Dọn thư mục tạm, in kết quả rồi thoát. */
 export async function finish() {
