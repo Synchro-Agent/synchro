@@ -10,8 +10,9 @@
    về đúng giá trị Prism được đo cùng; thẻ cài đặt, Dock, Home Studio, menu đều ăn theo. Độ ưu tiên của các luật cho thẻ
    chữ để ở mức thấp: Prism và khung của Levitate đặt lại chỗ nào thì chỗ đó thắng.
    Nhận trang bằng cờ html[data-code-space] (ui/codespace/hostthemeboot.ts). Trong tệp này :has() không neo ở html/body,
-   và phần đứng sau một :has() luôn có tên lớp (không phải :where(*), :not(…), :has(…) trần): thiếu một trong hai thì
-   mỗi nút Prism chèn vào trang bắt trình duyệt tính lại kiểu của mọi phần tử (tests/ui/levitate-smooth.mjs canh). */
+   và phần đứng sau một :has() luôn có tên lớp (không phải :where(*), :not(…), :has(…) trần, svg): thiếu một trong hai
+   thì mỗi nút Prism chèn vào trang bắt trình duyệt tính lại kiểu của mọi phần tử (tests/ui/levitate-smooth.mjs
+   canh). */
 html[data-code-space]{letter-spacing:normal;scrollbar-width:none;
   --font-sans:"Google Sans Flex","Google Sans",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,
     "Helvetica Neue",Arial,sans-serif}
@@ -180,7 +181,7 @@ html[data-code-space] .cs-row>.cs-spin{left:3px;position:absolute!important}
 .cs-turn .markdown-alert>.markdown-alert-title{margin-bottom:4px;font-size:.92em;letter-spacing:.01em}
 .cs-scroll{flex:1;min-height:0;overflow-y:auto}
 /* Linh vật của Prism đứng trên mép ô soạn: cuối hội thoại chừa chỗ, không thì chúng che nút của câu trả lời cuối. */
-.cs-conv:has(.ag-cs-dual-stage)>.cs-scroll::after{content:"";display:block;height:36px}
+html[data-ag-cs-has-crab] .cs-conv>.cs-scroll::after{content:"";display:block;height:36px}
 /* Lề 28px: nút mục lục Prism đặt ở mép trái khung rộng tới 24px, chữ phải đứng ngoài nó. */
 .cs-col{max-width:784px;margin:0 auto;padding:8px 28px 32px;display:flex;flex-direction:column;gap:14px}
 .cs-turn{display:flex;flex-direction:column;gap:14px}
@@ -388,9 +389,9 @@ html:is([data-ag-cs-theme="light"],[data-theme="light"]:not([data-ag-cs-theme]))
    model quá dài mới cắt bằng dấu ba chấm. Có cụm số đo thì nút chế độ còn biểu tượng (tên đầy đủ ở aria-label và menu),
    nút quyền giữ tên, bỏ mũi tên để tên model đủ chỗ; thanh hẹp (điện thoại) thì cả hai còn biểu tượng. */
 .agy-composer-footer{container:cs-foot / inline-size}
-.agy-composer-footer:has(>#ag-prism-pulse-bar) .cs-foot-r .cs-chip:has(>.cs-chip-t){padding:0 8px}
-.agy-composer-footer:has(>#ag-prism-pulse-bar) .cs-foot-r .cs-chip>.cs-chip-t+svg,
-.agy-composer-footer:has(>#ag-prism-pulse-bar) .cs-chip[data-testid="cs-mode-trigger"]>.cs-chip-t{display:none}
+.agy-composer-footer>#ag-prism-pulse-bar~.cs-foot-r .cs-chip:has(>.cs-chip-t){padding:0 8px}
+.agy-composer-footer>#ag-prism-pulse-bar~.cs-foot-r .cs-chip>.cs-chip-t+svg,
+.agy-composer-footer>#ag-prism-pulse-bar~.cs-foot-r .cs-chip[data-testid="cs-mode-trigger"]>.cs-chip-t{display:none}
 @container cs-foot (min-width:541px){
   /* Prism ấn định khoảng cách 6px bằng !important: kéo các nút (đã có đệm riêng) lại gần để tên model đủ chỗ. */
   .agy-composer-footer>#ag-prism-pulse-bar~.cs-foot-r>*+*{margin-left:-4px}
@@ -431,10 +432,10 @@ html:is([data-ag-cs-theme="light"],[data-theme="light"]:not([data-ag-cs-theme]))
 .agy-composer-footer:has([data-testid="prism-prompt-enhancer-restore"]:not([hidden])) .cs-foot-r>
   .cs-pop-anchor:has(>:is([data-testid="cs-ctx-button"],[data-testid="cs-usage-button"],
   [data-testid="cs-more-button"])){display:none}
-/* Nút Cải thiện đứng cùng cụm số đo: nút quyền còn biểu tượng. Lúc có thêm nút Khôi phục và dòng trạng thái thì chế độ
-   và quyền nhường nốt. */
+/* Nút Cải thiện đứng cùng cụm số đo: nút quyền còn biểu tượng (mũi tên đã ẩn ở luật trên). Lúc có thêm nút Khôi phục
+   và dòng trạng thái thì chế độ và quyền nhường nốt. */
 .agy-composer-footer:has(>#ag-prism-pulse-bar):has([data-testid="prism-prompt-enhancer-btn"]) .cs-foot-r
-  .cs-chip>:is(.cs-chip-t,.cs-chip-t+svg){display:none}
+  .cs-chip>.cs-chip-t{display:none}
 .agy-composer-footer:has(>#ag-prism-pulse-bar):has([data-testid="prism-prompt-enhancer-restore"]:not([hidden]))
   .cs-foot-r>.cs-pop-anchor:has(.cs-chip){display:none}
 @media (max-width:600px){
