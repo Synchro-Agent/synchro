@@ -20,6 +20,8 @@ export type Msg = { role: "user" | "ai"; text: string; pick?: { id: string; labe
   // notice: lượt lỗi: text là lời báo khi còn giữ được phần đã viết (partial); failed: nội dung tin chính là lời báo, không gửi lại cho model ở lượt sau;
   // at: mốc hạn mức hồi lại; switchTo: model khác dùng được để đổi bằng một lần bấm; work: đã làm việc không chạy lại được; tried: các model đã thử.
   notice?: { text?: string; partial?: boolean; failed?: boolean; at?: number; switchTo?: { model: string; name: string; heavy?: boolean }; work?: boolean; tried?: string[];
+    // why: chữ gốc của hãng khi lượt lỗi, chỉ giữ cho quản trị viên (phần chi tiết của thẻ lỗi).
+    why?: string;
     // gap: câu trả lời xong nhưng thiếu thứ nó nói tới (tệp không có, artifact viết dở, bị cắt vì quá dài).
     gap?: import("../shared/gap").Gap };
   // webs: nguồn web của câu trả lời (CLI tìm web).

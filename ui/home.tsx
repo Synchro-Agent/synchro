@@ -545,7 +545,8 @@ function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m:
 // đang dùng khóa API thay gói (quay lại gói), hay cần đăng nhập lại.
 
 // Lượt lỗi → thông báo kèm tin nhắn. text: lời báo khi còn giữ được phần đã viết; không thì lời báo chính là nội dung tin (failed).
-const noticeOf = (d: Record<string, unknown>, text: string): Msg["notice"] => ({
+const noticeOf = (d: Record<string, unknown>, text: string, admin?: boolean): Msg["notice"] => ({
+  ...(admin && typeof d.detail === "string" && d.detail ? { why: d.detail } : {}),
   ...(text ? { text, partial: true } : { failed: true }),
   ...(typeof d.resetsAt === "number" ? { at: d.resetsAt } : {}),
   ...(d.switchTo && typeof (d.switchTo as { model?: unknown }).model === "string" ? { switchTo: d.switchTo as NonNullable<Msg["notice"]>["switchTo"] } : {}),
@@ -2300,7 +2301,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       const d = e instanceof LLMError ? e.data : {};
       const kept = typeof d.text === "string" && d.text.trim() ? d.text : "";
       reply = kept || said;
-      notice = noticeOf(d, kept ? said : "");
+      notice = noticeOf(d, kept ? said : "", me?.isAdmin);
       if (Array.isArray(d.files)) outs = d.files as Msg["outs"];
       if (Array.isArray(d.trace)) trace = d.trace as Msg["trace"];
       if (Array.isArray(d.webSources)) webs = d.webSources as Msg["webs"];
@@ -2536,7 +2537,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       // requestAnimationFrame không chạy).
       const pend = sink.pending();
       set((m) => ({ ...m, done: true, prog: undefined, run: undefined, failed: true, err: said,
-        text: kept || pend || m.text, notice: noticeOf(d, kept ? said : ""),
+        text: kept || pend || m.text, notice: noticeOf(d, kept ? said : "", me?.isAdmin),
         ...(Array.isArray(d.files) && d.files.length ? { outs: d.files as Msg["outs"] } : {}),
         ...(Array.isArray(d.trace) && d.trace.length ? { trace: d.trace as Msg["trace"] } : {}) }));
       stop(false, c.id);

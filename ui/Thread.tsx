@@ -218,17 +218,17 @@ const HEAVY = {
   plan: "{name} mạnh hơn nhưng dùng hết hạn mức của gói nhanh hơn.",
   api: "{name} mạnh hơn nhưng mỗi lượt tốn nhiều tiền API hơn.",
 };
-function ErrCard({ raw, sw, onRetry, onProviders }: {
-  raw?: string; sw?: ErrSwitch; onRetry?: () => void; onProviders: () => void;
+function ErrCard({ raw, why, sw, onRetry, onProviders }: {
+  raw?: string; why?: string; sw?: ErrSwitch; onRetry?: () => void; onProviders: () => void;
 }) {
   // Thẻ nằm trong .ai-msg (bộ dịch trang bỏ qua) và trong dòng tin đã memo: tự vẽ lại khi từ điển về / đổi ngôn ngữ, không kẹt chữ tiếng Việt.
   useLangReady();
-  const e = chatError(raw, (s) => isForeign(s, tr(s), getLang()));
+  const e = chatError(raw, (s) => isForeign(s, tr(s), getLang())), detail = e.detail ?? why;
   return (
     <div className="msg-err" role="alert">
       <div className="msg-err-h"><I.M icon="Alert" size={16} /><b>{tr("Câu trả lời chưa hoàn thành")}</b></div>
       <p>{tr(e.text)}</p>
-      {e.detail && <details><summary>{tr("Chi tiết kỹ thuật")}</summary><code data-notr>{e.detail}</code></details>}
+      {detail && <details><summary>{tr("Chi tiết kỹ thuật")}</summary><code data-notr>{detail}</code></details>}
       {(onRetry || sw || e.act) && (
         <div className="msg-err-a">
           {sw && (
@@ -346,7 +346,8 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
         })()) : <Markdown text={hasArtifacts(m.text) ? artifactsAsCode(m.text)
           : m.done ? m.text : dropOpenTag(m.text)} say={say} viz={inl}
           live={m.done && last && !busy} streaming={!m.done} />) : null}
-        {m.failed ? <ErrCard raw={m.err} sw={swap} onRetry={last && !busy ? () => cx.current!.retry() : undefined}
+        {m.failed ? <ErrCard raw={m.err} why={m.notice?.why} sw={swap}
+          onRetry={last && !busy ? () => cx.current!.retry() : undefined}
           onProviders={() => cx.current!.openProviders()} /> : null}
         {m.done && last ? <ConnCards parts={m.parts} text={m.text} /> : null}
         {!m.done && pending?.length ? <PendingSteer items={pending} fm={cx.current!.fm} /> : null}

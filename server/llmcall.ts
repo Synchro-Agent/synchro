@@ -123,6 +123,16 @@ const HEAD: Record<number, string> = {
   404: "Không tìm thấy model hoặc địa chỉ API (404): ",
   429: "Nhà cung cấp đang giới hạn lượt gọi hoặc hết hạn mức (429): ",
 };
+/** Câu cho người dùng của các mã trên. Chữ của hãng đi sau HEAD là tiếng Anh, có khi kèm mã tổ chức của khóa: chỉ quản
+ *  trị viên thấy, ở phần chi tiết của thẻ lỗi. */
+const KEY_BAD = "Khóa API của hãng này bị từ chối. Quản trị viên cần kiểm tra khóa ở Cài đặt → Providers. "
+  + "Trong lúc chờ, hãy chọn model khác.";
+const SAY: Record<number, string> = {
+  401: KEY_BAD, 403: KEY_BAD,
+  402: "Khóa API của hãng này đã hết số dư, quản trị viên cần nạp thêm. Trong lúc chờ, hãy chọn model khác.",
+  404: "Không tìm thấy model này ở địa chỉ API của hãng. Hãy chọn model khác.",
+  429: "Hãng của model này đang giới hạn lượt gọi hoặc đã hết hạn mức. Hãy thử lại sau ít phút hoặc chọn model khác.",
+};
 // Đọc lỗi của nhà cung cấp thành một câu ngắn dễ hiểu.
 async function fail(r: Response, model: string): Promise<never> {
   const text = await r.text(), detail = text.slice(0, 500);
@@ -151,15 +161,15 @@ async function fail(r: Response, model: string): Promise<never> {
  */
 export function vendorSay(e: HttpErr): string {
   const s = e.status, m = e.message;
-  if (e.info.kind !== "vendor" || HEAD[s] || m === MID_CUT) return m;
+  if (e.info.kind !== "vendor" || m === MID_CUT) return m;
+  if (SAY[s]) return SAY[s];
   if (s === 413 || /prompt is too long|context[ _-]?length|maximum context|too many tokens|input is too long/i.test(m))
     return "Đoạn chat đã quá dài với model này. Hãy nén đoạn chat, mở đoạn chat mới hoặc chọn model có ngữ cảnh lớn "
       + "hơn.";
   if (s === 529 || classify(m) === "rate")
     return "Hãng của model này đang quá tải. Hãy thử lại sau ít phút hoặc chọn model khác.";
   if (s >= 500) return "Hãng của model này đang gặp sự cố. Hãy thử lại sau ít phút hoặc chọn model khác.";
-  return `Hãng không nhận yêu cầu này (mã ${s}). Hãy chọn model khác hoặc mở đoạn chat mới; `
-    + "nội dung lỗi nằm ở phần chi tiết.";
+  return `Hãng không nhận yêu cầu này (mã ${s}). Hãy chọn model khác hoặc mở đoạn chat mới.`;
 }
 
 // ---- Truyền chữ theo thời gian thực (SSE) ----
