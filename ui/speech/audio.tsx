@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import * as I from "../icons";
 import { useStripActive } from "../strip";
 import { tf, tr } from "../i18n";
-import { MODEL_NOTE, MUSIC_CHIPS, MUSIC_DEFAULT_SEC, MUSIC_EX, MUSIC_MODELS, SFX_CATS, SFX_MODELS, estMusicCredits } from "../../shared/speech/data";
+import { MODEL_NOTE, MUSIC_CHIPS, MUSIC_DEFAULT_SEC, MUSIC_EX, MUSIC_MODELS, SFX_CATS, SFX_MODELS, STEM_CREDIT_PER_SEC, VOICE_CREDIT_PER_MIN, estMinCredits, estMusicCredits, estSfxCredits, estStemCredits } from "../../shared/speech/data";
 import { ago, del, download, fmtNum, itemTitle, on, post, postForm, useItems, usePlan, type Item, type Voice } from "./client";
-import { Drop, ErrBox, Field, ModelPick, Player, Range, Recorder, Seg, Select, Spin, Tabs, Toggle, VoiceAvatar, VoicePicker } from "./parts";
+import { Cost, Drop, ErrBox, Field, ModelPick, Player, Range, Recorder, Seg, Select, Spin, Tabs, Toggle, VoiceAvatar, VoicePicker, useFileSec, useReveal, bareVoice } from "./parts";
 import { Chips, Head, Split, Wide } from "./shell";
 import type { ToolProps } from "./view";
 import { BulkBar, BulkButton, BulkCheck, bulkRow, each, useBulk, type BulkAct } from "../bulk";
@@ -31,8 +31,9 @@ export function Results({ items, kinds, say, setItems, empty, title = "Đã tạ
   const remove = (it: Item) => { del("items", it.id).then(() => setItems((l) => l?.filter((x) => x.id !== it.id) ?? null)).catch((e: Error) => say(e.message)); };
   const bk = useBulk(list, (x) => x.id);
   const pg = usePage(list, 10);
+  const top = useReveal<HTMLDivElement>(items === null ? undefined : list[0] ?? null);
   return (
-    <div className="sp-card">
+    <div className="sp-card" ref={top}>
       <div className="sp-card-h">{title}{list.length > 0 && <span className="sp-muted">{tf("{n} bản", { n: list.length })}</span>}{list.length > 1 && <span className="sp-card-r"><BulkButton b={bk} compact /></span>}</div>
       {items === null && <div className="sp-empty"><Spin /></div>}
       {items && !list.length && <div className="sp-empty">{empty}</div>}
@@ -73,6 +74,8 @@ export function ChangerTool({ say, voice: shared }: ToolProps) {
   useEffect(() => { keep([orig, last?.orig]); }, [keep, orig, last]);
   useEffect(() => () => keep([]), [keep]);
   const sts = plan?.sts ?? [];
+  const sec = useFileSec(file);
+  const shown = useReveal<HTMLDivElement>(last?.item ?? null);
   const v = voice ?? shared;
   const mid = model || sts.find((x) => /multilingual/.test(x.id))?.id || sts[0]?.id || "";
   const take = async (f: File) => {
@@ -97,7 +100,8 @@ export function ChangerTool({ say, voice: shared }: ToolProps) {
   return (
     <Split head={<Head tool="changer" />} tab={panel} setTab={setPanel}
       tabs={[{ k: "set", label: "Cài đặt", icon: <I.Sliders size={16} /> }, { k: "hist", label: "Lịch sử", icon: <I.History size={16} /> }]}
-      bar={<><span className="sp-muted">{file ? `Sẵn sàng đổi “${file.name}” sang giọng ${v?.name ?? "…"}` : "Thả tệp hoặc ghi âm ở trên"}</span><button className="btn dark sp-go" disabled={!file || !v || busy} onClick={go}>{busy ? <Spin /> : <I.Swap size={16} />}{busy ? "Đang đổi…" : "Đổi giọng"}</button></>}
+      bar={<><span className="sp-bottom-l"><span className="sp-muted">{file ? `Sẵn sàng đổi “${file.name}” sang giọng ${bareVoice(v?.name ?? "…")}` : "Thả tệp hoặc ghi âm ở trên"}</span>
+        <Cost n={estMinCredits(sec, VOICE_CREDIT_PER_MIN)} perMin={VOICE_CREDIT_PER_MIN} /></span><button className="btn dark sp-go" disabled={!file || !v || busy} onClick={go}>{busy ? <Spin /> : <I.Swap size={16} />}{busy ? "Đang đổi…" : "Đổi giọng"}</button></>}
       side={panel === "set" ? (
         <>
           <Field label="Đổi sang giọng"><button className="sp-vbig" onClick={() => setPick(true)}><VoiceAvatar v={v} size={30} /><span><b data-notr>{v?.name ?? "Chọn giọng"}</b><small>{v ? [v.desc, v.lang].filter(Boolean).join(" · ") : "Giọng trong tài khoản ElevenLabs"}</small></span><I.Chevron size={14} /></button></Field>
@@ -115,10 +119,10 @@ export function ChangerTool({ say, voice: shared }: ToolProps) {
       <div className="sp-center"><Recorder say={say} label="Ghi âm trực tiếp" max={300} onDone={take} /></div>
       <ErrBox msg={err} />
       {last && (
-        <div className="sp-gcard">
+        <div className="sp-gcard" ref={shown}>
           <div className="sp-gcard-h"><b>Kết quả</b><span className="sp-muted">{String(last.item.meta.voiceName ?? "")}{last.item.meta.cost ? ` · ${fmtNum(Number(last.item.meta.cost))} credit` : ""}</span></div>
           {last.orig && <Player title="Bản gốc" label="Bản gốc" src={last.orig} />}
-          <Player title={`Giọng ${String(last.item.meta.voiceName ?? "")}`} label={last.item.title} src={last.item.url} dl={last.item.url} />
+          <Player title={`Giọng ${bareVoice(String(last.item.meta.voiceName ?? ""))}`} label={last.item.title} src={last.item.url} dl={last.item.url} />
         </div>
       )}
       {pick && <VoicePicker value={v?.id} onPick={setVoice} onClose={() => setPick(false)} say={say} />}
@@ -157,7 +161,7 @@ export function SfxTool({ say }: ToolProps) {
           {!auto && <Range id="sfx-d" label="Độ dài" value={dur} min={0.5} max={30} step={0.5} onChange={setDur} show={`${String(dur).replace(".", ",")} giây`} left="0,5 giây" right="30 giây" />}
           <Range id="sfx-i" label="Bám sát mô tả" value={infl} onChange={setInfl} left="Sáng tạo" right="Bám sát" show={`${infl}%`} />
           <Toggle checked={loop} onChange={setLoop} label="Lặp liền mạch" hint="Nối đầu và cuối để phát lặp làm âm nền" />
-          <div className="sp-gen"><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!p.trim() || busy} onClick={go}>{busy ? <Spin /> : <I.Wave size={16} />}{busy ? "Đang tạo…" : "Tạo tiếng động"}</button></div>
+          <div className="sp-gen"><Cost n={estSfxCredits(auto ? null : dur)} /><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!p.trim() || busy} onClick={go}>{busy ? <Spin /> : <I.Wave size={16} />}{busy ? "Đang tạo…" : "Tạo tiếng động"}</button></div>
           <ErrBox msg={err} />
         </div>
         <Results items={items} kinds={["sfx"]} say={say} setItems={setItems} title="Tiếng động đã tạo" empty="Mỗi lần tạo ra một bản. Bấm lại để có biến thể khác." />
@@ -185,6 +189,7 @@ export function MusicTool({ say, sub, setSub }: ToolProps) {
   );
 }
 
+const MUSIC_MIN = estMusicCredits(60), STEM_MIN = Math.round(STEM_CREDIT_PER_SEC * 60);
 function MusicGen({ onDone }: { onDone: (it: Item) => void }) {
   const [p, setP] = useState("");
   const [model, setModel] = useState(MUSIC_MODELS[0].id);
@@ -211,7 +216,7 @@ function MusicGen({ onDone }: { onDone: (it: Item) => void }) {
       <Field label="Model"><ModelPick value={model} onChange={setModel} models={MUSIC_MODELS} /></Field>
       <Toggle checked={auto} onChange={setAuto} label="Tự chọn độ dài" />
       {!auto && <Range id="mu-d" label="Độ dài" value={sec} min={10} max={300} step={5} onChange={setSec} show={sec >= 60 ? `${Math.floor(sec / 60)} phút ${sec % 60 ? `${sec % 60} giây` : ""}` : `${sec} giây`} left="10 giây" right="5 phút" />}
-      <div className="sp-gen"><span className="sp-muted">{auto ? "Độ dài tự chọn · có thể mất vài phút" : tf("≈ {n} credit · ước tính theo thời lượng", { n: fmtNum(estMusicCredits(sec)) })}</span><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!p.trim() || (lyr === "mine" && !lyrics.trim()) || busy} onClick={go}>{busy ? <Spin /> : <I.Bars size={16} />}{busy ? "Đang sáng tác…" : "Tạo nhạc"}</button></div>
+      <div className="sp-gen">{auto && <span className="sp-muted">Độ dài tự chọn · có thể mất vài phút</span>}<Cost n={auto ? 0 : estMusicCredits(sec)} perMin={MUSIC_MIN} /><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!p.trim() || (lyr === "mine" && !lyrics.trim()) || busy} onClick={go}>{busy ? <Spin /> : <I.Bars size={16} />}{busy ? "Đang sáng tác…" : "Tạo nhạc"}</button></div>
       <ErrBox msg={err} />
     </div>
   );
@@ -224,6 +229,7 @@ function VideoMusic({ say, onDone }: { say: (m: string) => void; onDone: (it: It
   const [sfx, setSfx] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const sec = useFileSec(file);
   const go = async () => {
     if (!file) return;
     setBusy(true); setErr("");
@@ -237,7 +243,7 @@ function VideoMusic({ say, onDone }: { say: (m: string) => void; onDone: (it: It
       <Field label="Mô tả thêm" hint="Không bắt buộc" htmlFor="vm-p"><textarea id="vm-p" className="sp-input ta" rows={3} value={p} onChange={(e) => setP(e.target.value)} placeholder="Ví dụ: nhạc tươi vui, cao trào ở cuối video" /></Field>
       <Field label="Phong cách" hint="Cách nhau bằng dấu phẩy" htmlFor="vm-t"><input id="vm-t" className="sp-input" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="cinematic, piano, upbeat" /></Field>
       <Toggle checked={sfx} onChange={setSfx} label="Thêm tiếng động theo cảnh" hint="AI thêm hiệu ứng âm thanh khớp hành động trong video" />
-      <div className="sp-gen"><span className="sp-muted">AI xem video rồi sáng tác nhạc khớp nhịp cảnh</span><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!file || busy} onClick={go}>{busy ? <Spin /> : <I.Film size={16} />}{busy ? "Đang làm nhạc…" : "Làm nhạc cho video"}</button></div>
+      <div className="sp-gen"><span className="sp-muted">AI xem video rồi sáng tác nhạc khớp nhịp cảnh</span><Cost n={estMusicCredits(sec)} perMin={MUSIC_MIN} /><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!file || busy} onClick={go}>{busy ? <Spin /> : <I.Film size={16} />}{busy ? "Đang làm nhạc…" : "Làm nhạc cho video"}</button></div>
       <ErrBox msg={err} />
     </div>
   );
@@ -246,6 +252,7 @@ function VideoMusic({ say, onDone }: { say: (m: string) => void; onDone: (it: It
 function Stems({ say, onDone }: { say: (m: string) => void; onDone: (it: Item) => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [n, setN] = useState<"2" | "6">("2");
+  const sec = useFileSec(file);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const go = async () => {
@@ -259,7 +266,7 @@ function Stems({ say, onDone }: { say: (m: string) => void; onDone: (it: Item) =
     <div className="sp-card">
       <Drop title="Thả bài hát cần tách" sub="MP3, WAV, M4A · tối đa 40 MB" accept="audio/*" file={file} onFile={(f) => setFile(f[0])} say={say} />
       <Field label="Tách thành"><Seg label="Số stem" value={n} onChange={setN} items={[{ k: "2", label: "2 phần: giọng hát + nhạc" }, { k: "6", label: "6 phần: giọng, trống, bass, guitar, piano, khác" }]} /></Field>
-      <div className="sp-gen"><span className="sp-muted">Kết quả là tệp ZIP gồm từng phần riêng</span><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!file || busy} onClick={go}>{busy ? <Spin /> : <I.Layers size={16} />}{busy ? "Đang tách…" : "Tách stem"}</button></div>
+      <div className="sp-gen"><span className="sp-muted">Kết quả là tệp ZIP gồm từng phần riêng</span><Cost n={estStemCredits(sec)} perMin={STEM_MIN} /><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!file || busy} onClick={go}>{busy ? <Spin /> : <I.Layers size={16} />}{busy ? "Đang tách…" : "Tách stem"}</button></div>
       <ErrBox msg={err} />
     </div>
   );
@@ -275,6 +282,7 @@ export function IsolateTool({ say }: ToolProps) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [items, setItems] = useItems(["isolate"]);
+  const sec = useFileSec(file);
   const pick = (f: File) => { setFile(f); setRes(null); if (src) URL.revokeObjectURL(src); setSrc(URL.createObjectURL(f)); };
   const go = async () => {
     if (!file) return;
@@ -288,7 +296,7 @@ export function IsolateTool({ say }: ToolProps) {
       <Head tool="isolate" />
       <div className="sp-card sp-isolate">
         <Drop title="Thả tệp âm thanh hoặc video vào đây" sub="Tối đa 40 MB · giữ lại giọng nói, bỏ nhạc nền và tiếng ồn" accept="audio/*,video/*" file={file} onFile={(f) => pick(f[0])} say={say} />
-        <div className="sp-gen"><Recorder say={say} label="Ghi âm" onDone={pick} />{on(plan, "music") && <span className="sp-muted">Muốn tách nhạc thành từng nhạc cụ? Dùng Nhạc → Tách stem.</span>}<button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!file || busy} onClick={go}>{busy ? <Spin /> : <I.ShieldCheck size={16} />}{busy ? "Đang lọc…" : "Lọc tạp âm"}</button></div>
+        <div className="sp-gen"><Recorder say={say} label="Ghi âm" onDone={pick} />{on(plan, "music") && <span className="sp-muted">Muốn tách nhạc thành từng nhạc cụ? Dùng Nhạc → Tách stem.</span>}<Cost n={estMinCredits(sec, VOICE_CREDIT_PER_MIN)} perMin={VOICE_CREDIT_PER_MIN} /><button className="btn dark sp-go" style={{ marginLeft: "auto" }} disabled={!file || busy} onClick={go}>{busy ? <Spin /> : <I.ShieldCheck size={16} />}{busy ? "Đang lọc…" : "Lọc tạp âm"}</button></div>
         <ErrBox msg={err} />
         {res && (
           <div className="sp-result">

@@ -87,9 +87,11 @@ const libRaw = ([id, owner, name, gender, age, accent, use, lang, desc, free, us
   preview_url: `http://127.0.0.1:4010/elevenlabs/_preview/${id}.wav`, usage_character_count_1y: uses * 40, usage_character_count_7d: uses, cloned_by_count: uses, rate: 1, free_users_allowed: free,
   live_moderation_enabled: false, featured: uses > 20_000, notice_period: 30, is_added_by_user: EL.custom.some((v) => v.sharing?.original_voice_id === id),
 });
+// Như bản thật: /v1/models báo hệ số 1 cho Eleven v4 nhưng gói chỉ bị trừ 0,4 credit mỗi ký tự (đo: 71 ký tự → 28).
+const realRate = (id) => (id === "eleven_v4" ? 0.4 : MODELS.find((m) => m[0] === id)?.[4] ?? 1);
 // Hết credit như thật: yêu cầu vượt hạn mức còn lại bị từ chối với quota_exceeded.
 function charge(res, chars, rate = 1) {
-  const cost = Math.ceil(chars * rate);
+  const cost = Math.round(chars * rate);
   if (EL.used + cost > t().chars) { err(res, 401, "quota_exceeded", `This request exceeds your quota of ${t().chars}. You have ${Math.max(0, t().chars - EL.used)} credits remaining, while ${cost} credits are required for this request.`); return -1; }
   EL.used += cost;
   return cost;
@@ -223,7 +225,7 @@ export async function elevenHandler(req, res, p, b, raw, valid, elevenNo) {
     if (badEffects(res, b.audio_effects, fmt)) return true;
     for (const d of b.pronunciation_dictionary_locators ?? []) if (!EL.dicts.has(d.pronunciation_dictionary_id)) return err(res, 404, "not_found", "pronunciation dictionary not found");
     EL.last.tts = { model_id: b.model_id, audio_effects: b.audio_effects ?? null, dicts: b.pronunciation_dictionary_locators ?? null };
-    const cost = charge(res, text.length, model[4]);
+    const cost = charge(res, text.length, realRate(model[0]));
     if (cost < 0) return true;
     return audio(res, text.length / 14, text.length, cost);
   }
@@ -233,7 +235,7 @@ export async function elevenHandler(req, res, p, b, raw, valid, elevenNo) {
     const inputs = Array.isArray(b.inputs) ? b.inputs : [];
     if (!inputs.length) return err(res, 422, "invalid", "inputs: field required");
     for (const x of inputs) if (!findVoice(x.voice_id)) return err(res, 404, "voice_not_found", `Voice ${x.voice_id} not found.`);
-    const chars = inputs.reduce((n, x) => n + String(x.text ?? "").length, 0), cost = charge(res, chars);
+    const chars = inputs.reduce((n, x) => n + String(x.text ?? "").length, 0), cost = charge(res, chars, realRate(b.model_id));
     if (cost < 0) return true;
     return audio(res, chars / 14, chars, cost);
   }

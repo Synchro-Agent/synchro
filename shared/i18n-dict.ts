@@ -1504,7 +1504,7 @@ addNew(VI2EN, DESK_VI2EN);
 addNew(VI2EN, DESKB_VI2EN);
 addNew(VI2EN, ORCH_VI2EN);
 // Số token của Orchestra: chữ "token" giống nhau ở hai ngôn ngữ; mục VI2EN chỉ để tiếng Anh có số nhiều.
-SAME.add("≈{k} token");
+SAME.add("≈{k} token"); SAME.add("≈ {n} credit");
 RULES_EN.push(...ORCH_RULES_EN);
 // Báo lỗi (Cài đặt → Báo lỗi / Hộp thư báo lỗi).
 addNew(VI2EN, BUG_VI2EN);
@@ -2121,8 +2121,8 @@ RULES_EN.unshift(
     (m) => `Synchro's shared API key has reached today's limit for all accounts. It resets in ${limitDurEn(m[1])} (00:00 UTC). `
       + (VI2EN[m[2]] ?? m[2])],
   [/^Bạn đã dùng hết giới hạn chi phí API của hôm nay\. Giới hạn hồi lại sau (.+?) \(0 giờ UTC\)\. (Trong lúc chờ.+)$/, (m) => `You've used today's API cost limit. It resets in ${limitDurEn(m[1])} (00:00 UTC). ${VI2EN[m[2]] ?? m[2]}`],
-  [/^(?:Giọng AI đã hết hạn mức chung của cả máy chủ hôm nay|Bạn đã dùng hết hạn mức giọng AI của hôm nay \((\d+) credit\))\. Hạn mức hồi lại sau (.+?) \(0 giờ UTC\)\. (.+)$/,
-    (m) => `${m[1] ? `You've used today's AI voice limit (${m[1]} credits).` : "The AI voice has reached the server's shared limit for today."} It resets in ${limitDurEn(m[2])} (00:00 UTC). ${VI2EN[m[3]] ?? m[3]}`],
+  [/^(?:Giọng AI đã hết hạn mức chung của cả máy chủ hôm nay|Bạn đã dùng hết hạn mức giọng AI của hôm nay \(([\d.]+) credit\))\. Hạn mức hồi lại sau (.+?) \(0 giờ UTC\)\. (.+)$/,
+    (m) => `${m[1] ? `You've used today's AI voice limit (${m[1].replace(/\./g, ",")} credits).` : "The AI voice has reached the server's shared limit for today."} It resets in ${limitDurEn(m[2])} (00:00 UTC). ${VI2EN[m[3]] ?? m[3]}`],
 );
 // Tình trạng hệ thống, cảnh báo cho quản trị viên (ops.ts), trang quyền riêng tư.
 Object.assign(VI2EN, {

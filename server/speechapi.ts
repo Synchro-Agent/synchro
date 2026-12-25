@@ -380,7 +380,7 @@ export async function plan(o: { fresh?: boolean } = {}): Promise<Plan> {
     .finally(() => { st.busy = null; });
   return st.busy;
 }
-/** Sau mỗi lần tạo: cộng credit đã dùng (ElevenLabs báo trong header) để thanh credit đúng ngay, không phải quét lại; tính vào hạn mức trong ngày của người đang gọi. est: ước lượng khi hãng không báo. */
+/** Sau mỗi lần tạo: cộng credit đã dùng (ElevenLabs báo trong header) để thanh credit đúng ngay, không phải quét lại; tính vào hạn mức trong ngày của người đang gọi. est: ước lượng khi hãng không báo. Trả về số đã trừ, để mục trong lịch sử ghi đúng số đó. */
 const headerCost = (r: Response) => Number(r.headers.get("character-cost") ?? r.headers.get("x-character-count") ?? 0) || 0;
 // Thanh credit là của gói ElevenLabs: lượt do nhà cung cấp dự phòng phục vụ không trừ vào đó (hạn mức trong ngày của người gọi vẫn tính).
 const fromMain = (r: Response) => { const by = servedBy(r); return !by || by === speechProviderList()[0]?.id; };
@@ -390,7 +390,7 @@ export function spent(r: Response, est = 0) {
   if (p && n > 0 && fromMain(r)) p.credits.used += n;
   const uid = spender.getStore();
   if (uid) addSpend(uid, n > 0 ? n : est);
-  return n;
+  return n || est;
 }
 /** Số credit gói đã dùng ngay lúc này (đọc /v1/user/subscription); null nếu không đọc được (khóa thiếu quyền User, mạng…). */
 export async function usageNow(): Promise<number | null> {

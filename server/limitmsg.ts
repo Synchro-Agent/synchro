@@ -46,7 +46,7 @@ export const nextUtcDay = (now = Date.now()) => { const d = new Date(now); retur
 export type SpeechUse = "voice" | "stt" | "other";
 /** Hết credit giọng AI của hôm nay: scope "all" = trần chung cả máy chủ, "me" = trần của tài khoản (credits = mức mỗi ngày). */
 export function speechLimitMsg(scope: "all" | "me", credits: number, use: SpeechUse = "voice", now = Date.now()): string {
-  const head = scope === "all" ? "Giọng AI đã hết hạn mức chung của cả máy chủ hôm nay." : `Bạn đã dùng hết hạn mức giọng AI của hôm nay (${credits} credit).`;
+  const head = scope === "all" ? "Giọng AI đã hết hạn mức chung của cả máy chủ hôm nay." : `Bạn đã dùng hết hạn mức giọng AI của hôm nay (${credits.toLocaleString("vi-VN")} credit).`;
   const alt = use === "stt" ? SPEECH_ALT_STT : use === "other" ? SPEECH_ALT_OTHER : SPEECH_ALT_VOICE;
   return `${head} Hạn mức hồi lại sau ${waitVi(nextUtcDay(now) - now)} (0 giờ UTC). ${alt}`;
 }

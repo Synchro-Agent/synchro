@@ -7,7 +7,7 @@ import { apiFetch, statusText } from "./apierr";
 import { Avatar } from "./avatar";
 import { Fade } from "./ui";
 import { useApp } from "./store";
-import { getLang, tr, locale } from "./i18n";
+import { getLang, tf, tr, locale } from "./i18n";
 import * as I from "./icons";
 import { Dropdown } from "./listbox";
 import { UsageAdmin, UsageIcon } from "./usageui";
@@ -29,7 +29,7 @@ type Log = { id: number; at: number; action: string; actor_email: string | null;
 type Data = {
   providerFailures?: Partial<Record<keyof Providers, { at: number; detail: string }>>;
   stats: { users: number; active7: number; new7: number; suspended: number; sessions: number; failed24: number; runs24?: number; runsFailed24?: number };
-  users: U[]; audit: Log[]; settings: { signupOpen: boolean; defaultPerms: Perms; verifyGate?: boolean; speechBudget?: { user: number; unverified: number; global: number | null }; speechToday?: number; turnstile?: TurnstileState;
+  users: U[]; audit: Log[]; settings: { signupOpen: boolean; defaultPerms: Perms; verifyGate?: boolean; speechBudget?: { user: number; unverified: number; global: number | null }; speechToday?: number; speechShared?: number; turnstile?: TurnstileState;
     replicateBudget?: { user: number; unverified: number; global: number }; replicateToday?: { images: number; usd: number }; replicateKey?: boolean }; providers: Providers; admins: string[]; role?: "owner" | "admin" | "member"; owners?: string[];
 };
 type Sess = { id: string; device: string; ip: string | null; method: string; createdAt: number; lastSeen: number };
@@ -342,6 +342,8 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
   const lPages = Math.max(1, Math.ceil(logs.length / L_PER)), lp = Math.min(lPage, lPages);
   const pageUsers = users.slice((up - 1) * U_PER, up * U_PER), pageLogs = logs.slice((lp - 1) * L_PER, lp * L_PER);
   const loadMore = () => call<{ audit: Log[] }>("GET", `/api/admin?before=${d.audit[d.audit.length - 1].id}`).then((x) => { setD({ ...d, audit: [...d.audit, ...x.audit] }); setMore(x.audit.length >= 100); if (x.audit.length) setLPage(lp + 1); }).catch((e) => app.say(e.message));
+  const sharedHint = tf("Leave empty to use one tenth of the plan's credit, never more than a third of what is left. Limit today: {n}.",
+    { n: (d.settings.speechShared ?? 0).toLocaleString(locale()) });
   const stats: [string, number, boolean?][] = [["Users", s.users], ["Active in last 7 days", s.active7], ["New in last 7 days", s.new7], ["Active sessions", s.sessions], ["Suspended", s.suspended, s.suspended > 0], ["Failed sign-ins (24h)", s.failed24, s.failed24 > 20], ["Replies started (24h)", s.runs24 ?? 0], ["Replies failed (24h)", s.runsFailed24 ?? 0, (s.runsFailed24 ?? 0) * 5 > (s.runs24 ?? 0)]];
 
   return (
@@ -351,7 +353,7 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="s-title">Administrator</div>
           <div className="d">Manage accounts, sessions and sign-in for Synchro. Every action here is recorded in the audit log.</div>
-          <div className="adm-owner"><i /><span>Owner</span><span className="em" data-notr>{app.me?.email}</span></div>
+          <div className="adm-owner"><i /><span>{owner ? "Owner" : "Administrator"}</span><span className="em" data-notr>{app.me?.email}</span></div>
         </div>
       </div>
 
@@ -412,7 +414,7 @@ export function AdminPanel({ Toggle }: { Toggle: ToggleT }) {
         <div className="adm-card">
           <div className="adm-card-h"><b>AI voice credit per day</b><span className="d">The ElevenLabs key is shared, so these caps stop one account from using all of it. Past a cap, people get the browser&apos;s voice until the next day (UTC). Used today: <span data-notr>{(d.settings.speechToday ?? 0).toLocaleString(locale())}</span>.</span></div>
           {!owner && <p className="api-own top"><I.Lock size={14} /><span>Only the Owner can change these caps, since the credit is paid by the Owner.</span></p>}
-          {([["user", "Verified account", "Credit each account with a verified email can use."], ["unverified", "Unverified account", "Credit each account without a verified email can use."], ["global", "Whole server", "Leave empty to use one fifth of the plan's credit."]] as const).map(([k, t, hint]) => {
+          {([["user", "Verified account", "Credit each account with a verified email can use."], ["unverified", "Unverified account", "Credit each account without a verified email can use."], ["global", "Whole server", sharedHint]] as const).map(([k, t, hint]) => {
             const cur = d.settings.speechBudget![k];
             return <div key={k} className="adm-perm-row"><div><div className="t">{t}</div><div className="d">{hint}</div></div><input key={String(cur)} className="field adm-num" inputMode="numeric" aria-label={t} disabled={!owner} defaultValue={cur ?? ""} onBlur={(e) => { const raw = e.target.value.trim(), n = raw === "" ? null : Number(raw); if ((n === null && k === "global") || (n !== null && Number.isFinite(n) && n >= 0)) { if (n !== cur) act(() => call("PATCH", "/api/admin/settings", { speechBudget: { [k]: n } }), "AI voice credit saved"); } else e.target.value = String(cur ?? ""); }} /></div>;
           })}

@@ -8,6 +8,7 @@ import * as I from "../icons";
 import { LiquidOrb } from "../liquidorb";
 import { Dropdown } from "../listbox";
 import { useStripActive } from "../strip";
+import { fileDuration } from "../audioplayer";
 import { readBrowser, stopBrowserRead } from "../browserspeak";
 import { openMic, takeMic } from "../mic";
 import { dropRec, keepRec, useKeptRec } from "./keep";
@@ -288,6 +289,8 @@ export function VoiceAvatar({ v, size = 22, playing }: { v: { id: string } | nul
   return <span className={`sp-av ${playing ? "on" : ""}`} style={{ width: size, height: size }}><LiquidOrb hue={v ? hueOf(v.id) : 210} activity={playing ? talking : 0} /></span>;
 }
 // Tên giọng là tên riêng (giữ nguyên); mô tả, ngôn ngữ, giọng vùng dịch theo giao diện.
+/** Tên đứng sau chữ “giọng” trong câu: giọng tên “Giọng thiết kế 1” thành “giọng thiết kế 1”, không lặp chữ. */
+export const bareVoice = (name: string) => name.replace(/^giọng\s+/i, "");
 export const voiceLine = (v: Voice) => [v.desc, v.lang, v.accent].filter(Boolean).map((x) => tr(x as string)).join(" · ");
 export function VoiceChip({ v, onClick, small }: { v: Voice | null; onClick: () => void; small?: boolean }) {
   return <button type="button" className={`sp-vchip ${small ? "sm" : ""}`} onClick={onClick}><VoiceAvatar v={v} size={small ? 18 : 22} /><span>{v ? <><span data-notr>{v.name}</span>{v.desc ? ` · ${tr(v.desc)}` : ""}</> : "Chọn giọng"}</span><I.Chevron size={12} /></button>;
@@ -314,7 +317,54 @@ export function OrbStage({ hue, active, progress, min, best, size = 168, onPlay,
 
 /** Nút đang làm việc / thông báo lỗi dùng chung. */
 export const Spin = () => <Spinner className="sp-spin" />;
-export function ErrBox({ msg }: { msg: string }) { return msg ? <div className="api-err" role="alert"><I.Alert size={16} /><span>{msg}</span></div> : null; }
+/** Đưa một khối vào tầm nhìn, cách mép dưới đúng chiều cao thanh tạo dính ở đáy (.sp-bottom): không bị thanh che. */
+function reveal(el: HTMLElement | null) {
+  if (!el) return;
+  const bar = el.closest(".sp-main")?.querySelector<HTMLElement>(":scope > .sp-bottom");
+  el.style.scrollMarginBlock = `12px ${(bar?.offsetHeight ?? 0) + 12}px`;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+}
+/** Gắn vào thẻ của bản mới nhất: làm xong thì trang cuộn tới đó, tài khoản mới không phải tự tìm trình phát ở dưới.
+ *  newest = undefined là danh sách còn đang tải; bản có sẵn từ trước không kéo trang đi. */
+export function useReveal<T extends HTMLElement>(newest: { createdAt: number } | null | undefined) {
+  const ref = useRef<T>(null), last = useRef<number | null>(null);
+  const at = newest === undefined ? null : newest?.createdAt ?? 0;
+  useEffect(() => {
+    if (at === null) return;
+    if (last.current !== null && at > last.current) reveal(ref.current);
+    last.current = Math.max(at, last.current ?? 0);
+  }, [at]);
+  return ref;
+}
+/** Độ dài (giây) của tệp vừa chọn để ước tính credit; 0 khi chưa có tệp hoặc chưa đọc được. */
+export function useFileSec(file: File | null) {
+  const [got, setGot] = useState<{ file: File; sec: number } | null>(null);
+  useEffect(() => {
+    if (!file) return;
+    let live = true;
+    void fileDuration(file).then((sec) => { if (live) setGot({ file, sec }); });
+    return () => { live = false; };
+  }, [file]);
+  return got && got.file === file ? got.sec : 0;
+}
+/** Credit ước tính cạnh nút chạy, một cách ghi cho mọi công cụ. Chưa biết độ dài thì ghi giá mỗi phút (perMin). */
+export function Cost({ n, perMin, children }: { n: number; perMin?: number; children?: React.ReactNode }) {
+  const c = usePlan()?.credits;
+  const left = !c ? Infinity : c.shared ? 0 : Math.max(0, c.limit - c.used);
+  if (!n) return perMin ? <span className="sp-cost">{tf("{n} credit mỗi phút", { n: fmtNum(perMin) })}</span> : null;
+  const over = n > left;
+  return (
+    <span className={`sp-cost ${over ? "bad" : ""}`}>
+      {tf("≈ {n} credit", { n: fmtNum(n) })}{children}{over && <>{" "}<span>· vượt số credit còn lại</span></>}
+    </span>
+  );
+}
+export function ErrBox({ msg }: { msg: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (msg) reveal(ref.current); }, [msg]);
+  return msg ? <div ref={ref} className="api-err" role="alert"><I.Alert size={16} /><span>{msg}</span></div> : null;
+}
 
 function Sec({ title, open, onToggle, children }: { title: string; open: boolean; onToggle: () => void; children: React.ReactNode }) {
   return (

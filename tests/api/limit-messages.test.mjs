@@ -66,7 +66,7 @@ S.addSpend(v.id, b.user);
 const err = (use) => { try { S.checkBudget(v, use); return null; } catch (e) { return e; } };
 for (const [use, label, want] of [["voice", "Đọc văn bản", /giọng của trình duyệt/], ["stt", "Chép lời", /nút micro/], ["other", "Lồng tiếng / nhạc", /dùng lại được khi hạn mức hồi/]]) {
   const e = err(use);
-  ok(e?.code === "budget" && e.status === 429 && new RegExp(`\\(${b.user} credit\\)`).test(e.message) && want.test(e.message), `${label}: mã budget, nói mức ${b.user} credit và cách thay thế đúng việc`, e?.message);
+  ok(e?.code === "budget" && e.status === 429 && e.message.includes(`(${b.user.toLocaleString("vi-VN")} credit)`) && want.test(e.message), `${label}: mã budget, nói mức ${b.user} credit và cách thay thế đúng việc`, e?.message);
   if (e) full(e.message, label);
 }
 ok(/sau \d+ (giờ|phút)/.test(err("voice")?.message ?? "") && /0 giờ UTC/.test(err("voice")?.message ?? ""), "nói giờ hồi (0 giờ UTC) thay vì chỉ “ngày mai”", err("voice")?.message);

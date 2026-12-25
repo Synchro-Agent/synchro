@@ -60,7 +60,7 @@ console.log("3. Đọc văn bản và lịch sử");
 const viIds = ((await admin("GET", "/api/speech/voices")).j?.voices ?? []).filter((v) => v.langCode === "vi").map((v) => v.id);
 r = await admin("POST", "/api/speech/tts", { text: "Xin chào, đây là bản đọc thử.", model: "eleven_v4", settings: { stability: 0.4, speed: 1.1 } });
 const item = r.j?.item;
-ok(r.s === 200 && item?.url && viIds.includes(item.meta.voice) && item.meta.cost === 29 && r.j.credits.used >= 29, "tạo được âm thanh, tự chọn giọng tiếng Việt, trừ đúng credit", JSON.stringify(r.j).slice(0, 300));
+ok(r.s === 200 && item?.url && viIds.includes(item.meta.voice) && item.meta.cost === 12 && r.j.credits.used >= 12, "tạo được âm thanh, tự chọn giọng tiếng Việt, trừ đúng credit", JSON.stringify(r.j).slice(0, 300));
 const f = await admin("GET", item.url, undefined, { raw: true });
 const buf = Buffer.from(await f.arrayBuffer());
 ok(f.status === 200 && /audio/.test(f.headers.get("content-type")) && buf.subarray(0, 4).toString() === "RIFF", "tải được tệp âm thanh");

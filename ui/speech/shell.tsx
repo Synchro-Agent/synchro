@@ -12,7 +12,8 @@ import { on, usePlan } from "./client";
 import { Tabs } from "./parts";
 import { TOOL_ICON } from "./toolicons";
 
-// Thu gọn thì kéo nút thao tác chính (.sp-go) vào tầm nhìn: khung 660px thấp, hướng dẫn chiếm nửa trên nên nút tạo nằm dưới mép màn.
+// Người dùng tự thu gọn hướng dẫn thì kéo nút thao tác chính (.sp-go) vào tầm nhìn: khung 660px thấp, hướng dẫn chiếm nửa trên nên nút tạo nằm dưới mép màn.
+// Chỉ khi bấm thu gọn: mở công cụ thì luôn đứng ở đầu trang, thấy tiêu đề và ô nhập.
 function scrollPrimaryIntoView() {
   if (typeof document === "undefined") return;
   requestAnimationFrame(() => {
@@ -32,7 +33,6 @@ export function Head({ tool, title, desc, children }: { tool: Exclude<SpeechTool
   const show = (v: boolean) => { setOpen(v); setHidden({ ...hidden, [tool]: !v }); if (!v) scrollPrimaryIntoView(); };
   useEffect(() => {
     if (!seen[tool]) setSeen({ ...seen, [tool]: true });
-    if (!open) scrollPrimaryIntoView();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>

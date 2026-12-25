@@ -332,7 +332,7 @@ async function stt(u: UserRow, form: FormData) {
   const dur = words.length ? words[words.length - 1].e : 0;
   // Hãng tính theo độ dài tệp. Bản trả lời có độ dài thì dùng; không thì tới từ cuối; tệp không có lời nào thì đo từ tệp.
   const heard = j.audio_duration_secs || dur || (f ? audioSecOf(Buffer.from(await f.arrayBuffer())) : 0);
-  const cost = spent(r, estMinCredits(heard, STT_CREDIT_PER_MIN)) || estMinCredits(heard, STT_CREDIT_PER_MIN);
+  const cost = spent(r, estMinCredits(heard, STT_CREDIT_PER_MIN));
   const speakers = [...new Set(words.map((w) => w.sp).filter(Boolean))];
   const name = f?.name ?? url.replace(/^https?:\/\//, "").slice(0, 80);
   const item = saveItem(u, "stt", name, { lang: j.language_code ?? "", langName: langName(j.language_code ?? ""), prob: j.language_probability ?? 0, dur, speakers, words: words.length, preview: j.text.slice(0, 300), source: f ? "file" : "url", url: f ? null : url, model, edited: !!edited, cost, provider: servedBy(r) },
@@ -349,7 +349,7 @@ async function sfx(u: UserRow, b: Record<string, unknown>) {
   if (b.duration) body.duration_seconds = num(b.duration, 0.5, 30, 5);
   const r = await el("/v1/sound-generation?output_format=mp3_44100_128", { ...jsonBody(body), feat: "sfx" });
   const est = estSfxCredits(b.duration ? Number(body.duration_seconds) : null);
-  const cost = spent(r, est) || est;
+  const cost = spent(r, est);
   const item = saveItem(u, "sfx", titleOf(text), { text, loop: body.loop, duration: body.duration_seconds ?? null, influence: body.prompt_influence, model: body.model_id, cost }, await audioOf(r));
   return ok({ item });
 }
@@ -415,8 +415,7 @@ async function stems(u: UserRow, form: FormData) {
 }
 // Hãng không báo credit thì tính theo độ dài bản trả về: bằng bản gửi đi, mà luôn là âm thanh nên đo được cả khi gửi video.
 const voiceCost = (r: Response, out: Buffer) => {
-  const est = estMinCredits(audioSecOf(out), VOICE_CREDIT_PER_MIN);
-  return spent(r, est) || est;
+  return spent(r, estMinCredits(audioSecOf(out), VOICE_CREDIT_PER_MIN));
 };
 async function isolate(u: UserRow, form: FormData) {
   await need("isolate");
@@ -456,7 +455,7 @@ async function align(u: UserRow, form: FormData) {
   const r = await el("/v1/forced-alignment", { method: "POST", body: fd, feat: "align", timeout: 290_000 });
   const j = await r.json() as { words: { text: string; start: number; end: number }[]; loss?: number };
   const est = estMinCredits(j.words.at(-1)?.end ?? 0, STT_CREDIT_PER_MIN);
-  const cost = spent(r, est) || est;
+  const cost = spent(r, est);
   const item = saveItem(u, "align", f.name, { words: j.words.length, cost, loss: j.loss ?? null, preview: text.slice(0, 200) });
   const words = j.words.map((w) => ({ t: w.text, s: w.start, e: w.end }));
   sideWrite(u, item.id, { words, text });

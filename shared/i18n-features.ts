@@ -295,7 +295,8 @@ export const FX_EN2VI: Record<string, string> = {
   "Unverified account": "Tài khoản chưa xác minh",
   "Credit each account without a verified email can use.": "Credit mỗi tài khoản chưa xác minh email được dùng.",
   "Whole server": "Toàn máy chủ",
-  "Leave empty to use one fifth of the plan's credit.": "Để trống thì dùng một phần năm credit của gói.",
+  "Leave empty to use one tenth of the plan's credit, never more than a third of what is left. Limit today: {n}.":
+    "Để trống thì dùng một phần mười credit của gói, không quá một phần ba số còn lại. Mức hôm nay: {n}.",
   "AI voice credit saved": "Đã lưu credit giọng AI",
   "AI voice credit is close to today's limit": "Credit giọng AI sắp hết mức của hôm nay",
   "Changed AI voice credit limits": "Đổi hạn mức credit giọng AI",
