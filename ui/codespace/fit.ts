@@ -1,0 +1,77 @@
+"use client";
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
+// Đo chỗ thật của những hàng không biết trước nội dung dài bao nhiêu: thanh dưới ô soạn, nhóm nút phân đoạn xuống dòng,
+// hàng gợi ý ở màn phiên mới. CSS theo bậc cỡ không đủ: tên model, số đo của Prism và ngôn ngữ đều đổi độ dài.
+import { useEffect, useLayoutEffect, type RefObject } from "react";
+
+// Thứ tự nhường chỗ của thanh dưới ô soạn, bậc sau gồm cả bậc trước: 1 hai vòng số đo, 2 tên chế độ, 3 tên quyền; vẫn
+// thiếu thì 4: cả tên model, còn biểu tượng hãng, đúng cách Prism thu khi thanh hẹp.
+const LAST = 4;
+
+/** Thanh dưới ô soạn: chọn bậc nhường nhỏ nhất mà tên và mức của model hiện trọn. Không bậc nào đủ cho cả mức thì lấy
+ *  bậc nhỏ nhất đủ cho riêng tên và bỏ mức (data-name-only). Bậc ghi ở data-yield của ô phải, structure.css ẩn theo đó.
+ *  Prism tự thu tên model khi thanh hẹp hơn 440px; lúc đó chỉ cần nút model không bị ép. */
+export function useFootFit(foot: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const f = foot.current;
+    const left = f?.querySelector<HTMLElement>(".cs-foot-l"), right = f?.querySelector<HTMLElement>(".cs-foot-r");
+    if (!f || !left || !right) return;
+    const set = (n: number, nameOnly: boolean) => {
+      right.dataset.yield = String(n);
+      right.toggleAttribute("data-name-only", nameOnly);
+      const trig = left.querySelector(".cs-mtrig");
+      // Còn khoảng trống sau nút model nghĩa là không gì bị ép: chữ trong nút đang ở đúng độ dài của nó.
+      return !trig || left.getBoundingClientRect().right - trig.getBoundingClientRect().right > 0.5;
+    };
+    const fit = () => {
+      if (!f.clientWidth) return;
+      for (const nameOnly of [false, true]) for (let n = 0; n < LAST; n++) if (set(n, nameOnly)) return;
+      set(LAST, false);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(f);
+    // Cụm số đo do Prism chèn vào sau: theo dõi cỡ của nó từ lúc nó có mặt.
+    const watch = () => { for (const x of f.children) if (x !== left && x !== right) ro.observe(x); };
+    watch();
+    const mo = new MutationObserver(() => { watch(); fit(); });
+    mo.observe(f, { childList: true, subtree: true, characterData: true, attributes: true,
+      attributeFilter: ["data-t", "hidden"] });
+    let live = true;
+    void document.fonts?.ready.then(() => { if (live) fit(); });
+    return () => { live = false; ro.disconnect(); mo.disconnect(); };
+  }, [foot]);
+}
+
+/** Nhóm nút phân đoạn xuống dòng: đánh dấu nút đứng đầu mỗi dòng sau. Prism vẽ vạch ngăn trước mọi nút trừ nút đầu
+ *  nhóm, nên ở đầu dòng vạch đó không ngăn gì cả. */
+export function useRowStarts(group: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const g = group.current;
+    if (!g) return;
+    const mark = () => {
+      let top = NaN;
+      for (const b of g.children as HTMLCollectionOf<HTMLElement>) {
+        b.toggleAttribute("data-row-start", !Number.isNaN(top) && b.offsetTop > top + 4);
+        top = b.offsetTop;
+      }
+    };
+    mark();
+    const ro = new ResizeObserver(mark);
+    ro.observe(g);
+    return () => ro.disconnect();
+  }, [group]);
+}
+
+/** Hàng gợi ý chỉ hiện khi nằm trọn trong khung: màn thấp thì ô soạn dính đáy, một mẩu gợi ý ló ra dưới nó trông như bị
+ *  cắt. Cuộn tới, hay đi tới bằng phím Tab, thì hàng hiện ra. */
+export function useWholeOnly(row: RefObject<HTMLElement | null>, on: boolean) {
+  useEffect(() => {
+    const el = row.current;
+    if (!on || !el) return;
+    const io = new IntersectionObserver(([e]) => el.toggleAttribute("data-cut", e.intersectionRatio < 0.98),
+      { threshold: [0, 0.5, 0.98] });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [row, on]);
+}

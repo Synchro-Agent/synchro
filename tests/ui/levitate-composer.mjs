@@ -225,6 +225,9 @@ try {
     return { op: +getComputedStyle(r).opacity, pe: getComputedStyle(r).pointerEvents, hit: !!hit && x.contains(hit) };
   })()`);
   ok(row && row.op > 0.9 && row.pe !== "none" && row.hit, "tin chờ hiện rõ, nút bỏ tin bấm được", row);
+  const end = await ev(`(() => { const s = document.querySelector('[data-testid="autoscroll-viewport"]');
+    return s ? s.scrollHeight - s.clientHeight - s.scrollTop : null; })()`);
+  ok(end !== null && end < 2, "thẻ chờ đẩy khung thấp đi thì hội thoại vẫn đứng ở cuối", end);
   await shot("queued-card");
   // Tin ghép chưa kịp vào lượt cũng thành tin gửi sau (đi trước); tin README phải thành một lượt mới.
   const readme = () => sentReqs.some((r) => r.m === "POST" && r.u === "/api/agent"

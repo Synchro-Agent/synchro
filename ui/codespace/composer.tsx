@@ -20,6 +20,7 @@ import {
 } from "./compose";
 import type { CodeSession } from "./session";
 import { AttachRow, ErrorBox, UploadDialog, useAttach } from "./attach";
+import { useFootFit } from "./fit";
 import { ModelMenu } from "./modelmenu";
 import {
   CtxRing, MentionMenu, ModeMenu, MoreMenu, Palette, PlusMenu, Popper, QueueCard, SlashMenu, UsageRing, useMenu,
@@ -151,6 +152,8 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
 }) {
   const box = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
+  const foot = useRef<HTMLDivElement>(null);
+  useFootFit(foot);
   const ctxRing = useRef<RingApi>(null), usageRing = useRef<RingApi>(null);
   const [text, setText] = useState("");
   const [caret, setCaret] = useState(0);
@@ -387,9 +390,9 @@ export function Composer({ s, model, setModel, bypass, say, home, onNew, seed, o
                 onClick={read} onKeyDown={onKey} onPaste={onPaste} />
               {!text && <p className="pointer-events-none absolute" aria-hidden="true">{hint}</p>}
             </div>
-            {/* Hai ô như thanh dưới của bản gốc: ô trái (nút +, model trong hai lớp div.flex, chế độ, quyền) giãn và
-                co được, ô phải (ngữ cảnh, mức dùng, ⋮, gửi / dừng) giữ nguyên cỡ. */}
-            <div className="agy-composer-footer" data-testid="input-box-bottom-toolbar">
+            {/* Hai ô như thanh dưới của bản gốc: ô trái (nút +, model trong hai lớp div.flex) giãn và co được, ô phải
+                (chế độ, quyền, ngữ cảnh, mức dùng, ⋮, gửi / dừng) nhường chữ của nó trước, xem useFootFit. */}
+            <div ref={foot} className="agy-composer-footer" data-testid="input-box-bottom-toolbar">
               <div className="cs-foot-l">
                 <PlusMenu onFiles={(f, dir) => void a.onFiles(f, dir)} onUpload={() => setUpload(true)}
                   onErr={() => setErrOpen(true)} />

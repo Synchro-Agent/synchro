@@ -101,7 +101,10 @@ const FOOT = `(() => {
   const out = [...bar.querySelectorAll("button")].filter((b) => b.getBoundingClientRect().width > 0)
     .filter((b) => { const r = b.getBoundingClientRect(); return r.left < c.left - 0.5 || r.right > c.right + 0.5; })
     .map((b) => b.getAttribute("aria-label") || b.className);
-  return { out };
+  // Tên model là thứ nhường chỗ sau cùng: hoặc hiện trọn, hoặc thu hẳn về biểu tượng, không cắt dở.
+  const n = bar.querySelector(".cs-mtrig-n");
+  const cut = n.clientWidth > 0 && n.scrollWidth > n.clientWidth ? n.textContent : null;
+  return { out, cut };
 })()`;
 
 const demo = Date.now();
@@ -147,10 +150,13 @@ try {
       ok(head.crumbW >= 60, `${tag}: tên phiên ở đầu khung còn đọc được`, head);
       const foot = await ev(FOOT);
       ok(!foot.missing && !foot.out.length, `${tag}: thanh dưới ô soạn nằm trọn trong ô`, foot);
+      ok(!foot.cut, `${tag}: tên model không bị cắt dở`, foot);
       const touch = await ev(TOUCH);
       ok(!touch.length, `${tag}: chữ không chạm viền, không tràn (màn đầu)`, touch);
       await shot(`home-${k}-${w}`);
       if (phone) {
+        ok(await ev(`getComputedStyle(document.querySelector(".cs-side")).boxShadow === "none"`),
+          `${tag}: ngăn kéo đóng không để lại bóng ở mép trang`);
         await ev(`document.querySelector('[data-testid="cs-open-side"]').click()`);
         await sleep(700);
         const d = await ev(`(() => { const s = document.querySelector(".cs-side").getBoundingClientRect();
@@ -173,6 +179,9 @@ try {
       ok(!tt.length, `${tag}: chữ không chạm viền, không tràn, nút không gãy dòng (phiên có lượt)`, tt);
       const h2 = await ev(HEAD);
       ok(!h2.hits.length && !h2.out.length && !h2.wrap.length, `${tag}: đầu khung của phiên không đè`, h2);
+      const f2 = await ev(FOOT);
+      ok(!f2.missing && !f2.out.length && !f2.cut,
+        `${tag}: thanh dưới có cụm số đo vẫn trọn, tên model không cắt dở`, f2);
       await shot(`session-${k}-${w}`);
     }
   }
