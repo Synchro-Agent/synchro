@@ -136,6 +136,16 @@ try {
     }
     ok(looks > 5 && mascots > 0 && !hit, `${w}px: linh vật không đè thẻ danh sách việc`, { looks, mascots, hit });
     await idle(); await sleep(600);
+    // Cụm số đo đứng giữa: tên model có logo và chữ của nút quyền (thử nhãn dài hơn) vẫn đọc trọn nếu thanh đủ rộng.
+    const f = await ev(`(async () => {
+      const bar = document.querySelector(".agy-composer-footer"), n = bar.querySelector(".cs-mtrig-n");
+      const p = ${tid("permissions-selector-trigger")}.querySelector(".cs-chip-t"), k = p.firstChild, was = k.data;
+      k.data = "Hỏi trước"; await new Promise((r) => setTimeout(r, 400));
+      const cut = (e) => e.offsetWidth ? e.scrollWidth - e.clientWidth : "ẩn";
+      const r = { w: bar.clientWidth, meters: !!document.querySelector("#ag-prism-pulse-bar")?.offsetWidth,
+        name: cut(n), perm: cut(p) };
+      k.data = was; return r; })()`);
+    if (f.w > 540) ok(f.meters && f.name <= 0 && f.perm <= 0, `${w}px: tên model và chữ của nút quyền đọc trọn`, f);
     if (!fills) {
       ok(await seen("bottom-terminal-panel"), `${w}px: còn chỗ cạnh hội thoại thì Terminal tự mở`);
       return;

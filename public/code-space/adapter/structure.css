@@ -388,6 +388,11 @@ html:is([data-ag-cs-theme="light"],[data-theme="light"]:not([data-ag-cs-theme]))
 .agy-composer-footer:has(>#ag-prism-pulse-bar) .cs-foot-r .cs-chip:has(>.cs-chip-t){padding:0 8px}
 .agy-composer-footer:has(>#ag-prism-pulse-bar) .cs-foot-r .cs-chip>.cs-chip-t+svg,
 .agy-composer-footer:has(>#ag-prism-pulse-bar) .cs-chip[data-testid="cs-mode-trigger"]>.cs-chip-t{display:none}
+@container cs-foot (min-width:541px){
+  .agy-composer-footer>#ag-prism-pulse-bar~.cs-foot-r{gap:4px}
+  .agy-composer-footer:has(>#ag-prism-pulse-bar) .cs-foot-r .cs-chip[data-testid="permissions-selector-trigger"]{
+    padding:0 6px}
+}
 @container cs-foot (max-width:420px){
   /* Hãng có biểu tượng thì nút model chỉ còn biểu tượng và phím tắt, như Prism tự thu khi thanh hẹp: phần chữ còn lại
      không đủ một từ. */
