@@ -34,6 +34,7 @@ import { addedOf, addSteer, deadWaits, dropWaits, failBare, holdLater, holdWait,
   readQueue,
   runToJoin, steered, steersLater, strayTexts, unreadMeta, unreadSteers, withAdded, type ChatQueued } from "./runlife";
 import type { SteerMeta, SteerWhy } from "../shared/steer";
+import { authErrorText } from "../shared/autherrors";
 import type { Scribe } from "./scribe";
 import { openMic, releaseMics, takeMic } from "./mic";
 import { dictate } from "./dictate";
@@ -1693,10 +1694,23 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     if (!tab) return;
     setSettingsTab(tab);
     setModal("settings");
-    const msg = q.get("msg");
-    if (msg) say(msg);
+    // Lý do cụ thể (đã hủy, tài khoản đó gắn với người khác…) nói rõ hơn câu chung trong msg.
+    const err = q.get("auth_error"), msg = q.get("msg");
+    if (err) say(authErrorText(err));
+    else if (msg) say(msg);
     history.replaceState(null, "", location.pathname);
   }, [say]);
+  // Thêm Google, GitHub, Apple bị hỏng sau khi trình duyệt đã quên lượt đó là lượt nào: máy chủ trả về như một lần đăng
+  // nhập lỗi. Chưa đăng nhập thì màn đăng nhập tự đọc mã này; đã đăng nhập thì nói ở đây và mở lại mục Tài khoản.
+  useEffect(() => {
+    const u = new URL(location.href), err = u.searchParams.get("auth_error");
+    if (!me || !err) return;
+    u.searchParams.delete("auth_error");
+    history.replaceState(null, "", u.pathname + u.search + u.hash);
+    setSettingsTab("Account");
+    setModal("settings");
+    say(authErrorText(err));
+  }, [me, say]);
 
   // Mở trang chưa biết tài khoản (khách, chưa có gói khởi động): dữ liệu của vùng "anon". Đã vào tài khoản (enterAccount chạy trước, trong
   // useBoot) thì đoạn chat đang được đọc từ kho, loaded bật khi xong.
