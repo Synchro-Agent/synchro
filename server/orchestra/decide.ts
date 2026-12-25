@@ -47,10 +47,105 @@ const STRONG = new Set(["research+produce", "code-parts"]);
 // "So sánh A, B và C": từ ba đối tượng trở lên.
 const COMPARE = /(?<![\p{L}\p{N}])(?:so sanh|compare)(?![\p{L}\p{N}])([^.?!\n]{0,160})/iu;
 
+// Sản phẩm về một chủ đề có thật ("làm slide về cuộc đời Marie Curie"): câu ngắn, một động từ, nhưng việc thật có ba
+// phần chạy được cùng lúc: dữ kiện có nguồn, ảnh có giấy phép, và thiết kế + viết. Luật dưới đây chỉ nhận khi đủ cả ba
+// dấu hiệu: xin làm sản phẩm, có chủ đề, chủ đề là thứ ngoài đời. Không chắc thì không chia.
+const DECK = "slides?|bai thuyet trinh|bai trinh bay|powerpoint|pptx?|presentations?|(?:pitch |slide )?decks?";
+const DOCUMENT = "bao cao|tai lieu|cam nang|reports?|documents?|white ?papers?|handbooks?";
+const SITE = "trang web|website|web ?page|web ?site|trang gioi thieu|landing page|trang thong tin";
+const PRODUCT = `(?:${DECK}|${DOCUMENT}|${SITE})`;
+const MAKE = "lam|tao|viet|soan|thiet ke|dung|xay dung|chuan bi|lap|len|can|muon|make|create|build|write|design|prepare"
+  + "|draft|generate|put together|produce|need|want|give me";
+const WORD = "(?![\\p{L}\\p{N}])", START = "(?<![\\p{L}\\p{N}])";
+// Động từ rồi tới sản phẩm trong cùng một câu, hoặc sản phẩm đứng ngay đầu câu ("slide về…", "10 slide về…").
+const MAKES = new RegExp(`${START}(?:${MAKE})${WORD}[^.?!\\n]{0,60}?${START}${PRODUCT}${WORD}`
+  + `|^\\W*(?:(?:mot|bo|cai|a|an|the|\\d+)\\s+){0,3}${PRODUCT}${WORD}`, "iu");
+// Chủ đề đứng sau sản phẩm: "… về X", "… giới thiệu X", "… on X".
+const ABOUT = new RegExp(`${START}${PRODUCT}${WORD}[^.?!\\n]{0,60}?${START}(?:ve|gioi thieu|noi ve|trinh bay|phan tich`
+  + `|about|on|covering|introducing|exploring|explaining|of)\\s+(\\S[^\\n]{2,})`, "iu");
+const TOPIC = F([
+  "cuoc doi|tieu su|su nghiep|lich su|nguon goc|trieu dai|chien tranh|chien dich|cach mang|khang chien|di san|van hoa",
+  "am thuc|le hoi|kien truc|hoi hoa|van hoc|am nhac|ton giao|du lich|danh lam|thang canh|pho co|vuon quoc gia",
+  "bien doi khi hau|moi truong|nang luong|dien mat troi|dien gio|o nhiem|he sinh thai|dai duong|dong vat|loai vat",
+  "vu tru|he mat troi|hanh tinh|mat trang|thien van|sinh hoc|vat ly|hoa hoc|y hoc|vac ?xin|vaccine|dich benh|benh",
+  "thi truong|kinh te|nganh|cong nghiep|xuat khau|nhap khau|lam phat|dan so|do thi hoa|giao thong|nong nghiep|giao duc",
+  "tri tue nhan tao|chuyen doi so|ban dan|xe dien|xu huong|thuc trang|tinh hinh|tac dong|anh huong|nguyen nhan",
+  "life|biography|history|origins?|dynasty|war|revolution|heritage|culture|cuisine|architecture|art|literature|music",
+  "religion|tourism|climate|environment|energy|solar|pollution|ecosystems?|oceans?|animals?|species|wildlife|space",
+  "planets?|astronomy|biology|physics|chemistry|medicine|vaccines?|diseases?|market|economy|industry|trade|inflation",
+  "population|agriculture|education|artificial intelligence|semiconductors?|electric vehicles?|trends?|impact|causes?",
+].join("|"));
+// Sửa, dịch, tóm tắt, nhận xét thứ đã có: không phải việc làm mới.
+const REWORK = new RegExp("^\\W*(?:(?:hay|giup|gium|ho|cho|minh|toi|em|ban|lam on|nho|vui long|please|can you|could you"
+  + "|help me)[\\s,]+)*(?:sua|chinh|doi|them|xoa|bo|thay|cap nhat|rut gon|dich|tom tat|kiem tra|nhan xet|gop y|cham"
+  + "|danh gia|chuyen|noi dung|translate|edit|fix|change|update|shorten|summari[sz]e|review|proofread|convert|remove|add"
+  + `|replace|improve|polish|rewrite|restyle|explain|giai thich)${WORD}`, "iu");
+const POINTS = new RegExp([
+  `${START}${PRODUCT}\\s+(?:nay|do|tren|vua roi|cu|truoc|so \\d+)${WORD}`,
+  `${START}(?:this|that|these|those|my|our)\\s+(?:existing\\s+|current\\s+)?${PRODUCT}${WORD}`,
+  `${START}(?:slide|trang|page)\\s+\\d+${WORD}`,
+].join("|"), "iu");
+// Người dùng đưa sẵn nội dung: model chỉ trình bày lại, không cần ai đi tìm.
+const GIVEN = F([
+  "duoi day|sau day|noi dung (?:sau|nay|tren|kem)|dan y (?:sau|nay|kem)|so lieu (?:sau|nay|kem)|du lieu (?:sau|nay|kem)",
+  "van ban (?:sau|nay)|bai (?:sau|nay)|tep (?:nay|kem|dinh kem)|file (?:nay|kem|dinh kem)|dinh kem",
+  "the following|below|attached|this (?:text|content|outline|data|file|article|document|pdf)|from my notes",
+].join("|"));
+// Chuyện của riêng người dùng, hay chủ đề bịa: không có gì để tra trên web.
+const OWN = F([
+  "(?:cong ty|cua hang|quan|tiem|shop|startup|nhom|doi|du an|san pham|phong ban|team|lop|truong|gia dinh)"
+    + " (?:cua )?(?:toi|minh|em|chung toi|chung minh|chung em|tui|nha)",
+  "cua (?:toi|minh|em|chung toi|chung minh|chung em|tui)|ban than|(?:cong viec|tien do|tong ket|ket qua) (?:tuan|thang"
+    + "|quy|nam|ngay)|bao cao (?:tuan|thang|ngay|cong viec|tien do|thuc tap)|portfolio|ca nhan|dam cuoi|sinh nhat",
+  "(?:my|our) (?:own )?(?:company|startup|business|shop|store|team|products?|projects?|restaurant|cafe|app|brand|class"
+    + "|school|family|wedding|work|progress|week|month|quarter|self|services?|bakery|studio|agency)",
+  "about (?:me|myself|us)|weekly report|monthly report|status report",
+  "ke hoach|chien luoc|de xuat|y tuong|quy trinh|noi quy|dao tao noi bo|onboarding|roadmap|strategy|plans?|proposal",
+].join("|"));
+const MADE_UP = F([
+  "hu cau|tuong tuong|gia tuong|gia lap|bia ra|tu bia|khong co that|du lieu mau|noi dung mau|vi du minh hoa|lorem",
+  "bao cao mau|slide mau|website mau|trang web mau|mau (?:bao cao|slide|website|trang web|tai lieu)|demo",
+  "fictional|fictitious|imaginary|made[- ]up|invented|fake|dummy|placeholder|sample|template|hypothetical",
+].join("|"));
+// Bỏ dấu thì trùng chữ thường gặp ("giả định" / "gia đình"): chỉ xét khi người dùng gõ có dấu.
+const MADE_UP_VI = /giả định|(?<!\p{L})mẫu(?!\p{L})/iu;
+// Trang web có chức năng là việc lập trình, không phải trang giới thiệu một chủ đề.
+const APPLIKE = F([
+  "ung dung|app|web ?app|dashboard|game|tro choi|may tinh|calculator|to-?do|cong cu|tool|script|api|backend|frontend",
+  "component|react|vue|next|dang nhap|login|gio hang|ban hang|thanh toan|dat (?:ban|phong|lich|hang)|quan ly|chatbot",
+  "extension|checkout|cart|e-?commerce|booking|crud|database|tracker|quiz",
+].join("|"));
+const SITE_RE = F(SITE);
+/** Tên riêng trong phần chủ đề ("Marie Curie", "Hội An"), hoặc năm. */
+const PROPER = /(?:^|\s)["“]?\p{Lu}[\p{L}\p{N}]+/u;
+const YEAR = /(?<!\d)(?:1\d{3}|20\d{2})(?!\d)/;
+// Dàn ý, ghi chú dài người dùng tự viết: phần nội dung đã có, thứ còn thiếu (nếu có) thì model tự tìm.
+const GIVEN_MAX = 300, BRIEF_MAX = 1500;
+
+/**
+ * Bộ slide, báo cáo, trang web, tài liệu về một chủ đề có thật, cần dữ kiện hay ảnh từ bên ngoài. Chủ đề có thật nhận
+ * qua tên riêng, năm, hay loại chủ đề (lịch sử, thị trường, khí hậu…), so trên chữ đã bỏ dấu nên gõ không dấu cũng nhận.
+ */
+export function needsMaterial(q: RouteInput): boolean {
+  if (q.docChars || q.files || q.images || q.attachments) return false;
+  const a = splitAsk(q.text);
+  if (a.content >= GIVEN_MAX || a.code || a.trace || a.ins.length > BRIEF_MAX) return false;
+  const ins = fold(a.ins).toLowerCase();
+  if (difficulty(q).score < 3 || !MAKES.test(ins)) return false;
+  if ([REWORK, POINTS, GIVEN, OWN, MADE_UP].some((re) => re.test(ins)) || MADE_UP_VI.test(a.ins)) return false;
+  if (SITE_RE.test(ins) && APPLIKE.test(ins)) return false;
+  const subject = ABOUT.exec(ins)?.[1];
+  if (!subject) return false;
+  if (TOPIC.test(subject) || YEAR.test(subject)) return true;
+  // Bỏ dấu không đổi số ký tự của chữ dựng sẵn (NFC): cắt đúng phần chủ đề ở bản còn chữ hoa.
+  return PROPER.test(a.ins.normalize("NFC").slice(-subject.length));
+}
+
 /** Loại việc tự nó chỉ có một nhánh (trả lời một lần là xong). */
 const ONE_SHOT = new Set(["chat", "qa", "language", "translate", "vision", "lookup", "summarize"]);
 
-export type Split = { split: boolean; branches: string[] };
+/** material: chia theo kế hoạch cố định của Synchro (material.ts), trưởng nhóm bắt đầu ngay, không chờ lập kế hoạch. */
+export type Split = { split: boolean; branches: string[]; material?: boolean };
 const NO: Split = { split: false, branches: [] };
 
 /**
@@ -59,10 +154,15 @@ const NO: Split = { split: false, branches: [] };
  * thành viên chỉ chuẩn bị chất liệu, trưởng nhóm tạo sản phẩm (engine.ts STUDIO_PLAN). Lượt có ảnh chia như mọi
  * lượt khi chữ của yêu cầu tự có nhiều nhánh: chỉ trưởng nhóm thấy ảnh (nó phải đọc được ảnh, assign.ts pickTeam) và
  * làm phần cần ảnh lúc viết câu trả lời cuối; thành viên chỉ nhận các nhánh không cần ảnh (engine.ts IMAGE_PLAN).
+ * material: nơi chạy cho phép nhóm chuẩn bị chất liệu chạy song song (khung chat có người chờ, được tìm web).
  */
-export function shouldSplit(q: RouteInput, o: { pool: number; autopilot?: boolean }): Split {
+export function shouldSplit(
+  q: RouteInput, o: { pool: number; autopilot?: boolean; material?: boolean },
+): Split {
   if (o.pool < 2 || q.answeredAsk) return NO;
   if (needsNoTools(q) || isFollowUp(q) || isCrisis(q.text) || wantsImage(q.text)) return NO;
+  // Xét trước mốc độ dài: "Làm slide về cuộc đời Marie Curie" chỉ 34 ký tự mà là việc dài nhất người dùng hay nhờ.
+  if (o.material && !o.autopilot && needsMaterial(q)) return { split: true, branches: ["material"], material: true };
   const a = splitAsk(q.text);
   const ins = fold(a.ins).toLowerCase();
   if (ins.length < 40) return NO;
