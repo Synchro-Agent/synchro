@@ -500,13 +500,15 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
   const r = team
     ? { ...route, model: team.boss, alt: [route.model, ...route.alt].filter((k) => k !== team.boss) }
     : route;
-  const turnBody = team ? { ...body, messages: teamAdds(withTeam(body.messages, team.block)) } : body;
+  const live = team?.live;
+  if (live) onArtOpen(live.stop);
+  const turnBody = team ? { ...body, messages: teamAdds(live ? body.messages : withTeam(body.messages, team.block)) }
+    : body;
   // Nỗ lực: người dùng để "Tự động" (hoặc chưa chọn) thì theo độ khó của việc; chọn tay thì giữ lựa chọn đó.
   // Trưởng nhóm hợp nhất kết quả của cả nhóm nên không dưới mức "cao".
   const autoE = team && (r.effort === "low" || r.effort === "medium") ? "high" : r.effort;
   const effort = body.effort === "auto" || !isEffort(body.effort) ? autoE : body.effort;
-  progress("note", team
-    ? `Orchestra · ${team.models} model · trưởng nhóm ${shown(r.model)} viết câu trả lời`
+  progress("note", team ? teamNote(team, shown(r.model) ?? r.model)
     : `Tự động chọn ${shown(r.model)} · việc ${taskLabel(r.task)} · nỗ lực ${effortLabel(effort)}`);
   const fromSub = !!subCli(r.model);
   // Còn model của CLI khác để chuyển thì không chờ lâu khi tài khoản đang chạy lượt Antigravity / Grok khác; không còn thì chờ như chọn tay.
@@ -516,7 +518,8 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
   const untrusted = !!team?.untrusted;
   // Tin nhắn thêm đọc trước lúc này (teamAdds) đã nằm trong turnBody.
   const asked0 = takenInbox().length;
-  let res = await chatTurn({ ...turnBody, model: r.model, effort }, c, scope, { auto, untrusted });
+  let res = await orClose(team, chatTurn({ ...turnBody, model: r.model, effort }, c, scope,
+    { auto, untrusted, team: live }));
   let used = r.model;
   const tried = [r.model];
   // Model lỗi / quá tải / hết hạn mức / cần đăng nhập lại / treo / từ chối nội dung / trả lời rỗng: thử lần lượt các
@@ -577,10 +580,13 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
       const cli = subCli(used);
       if ((j0.quota || j0.planLimit) && cli && Number(j0.resetsAt) > Date.now()) resetNote = planResetMsg(j0.quota === "model" ? "model" : "plan", j0.quota === "model" ? shown(used) ?? used : SUB[cli].name, Number(j0.resetsAt));
     }
+    // Model sau chưa thấy gì nhóm đã giao cho model trước; trên màn hình chỉ giữ phần nó làm tiếp.
+    live?.again();
+    pinLive(carry?.text ?? "");
     deltaStep();
     used = next; tried.push(next);
-    const o = { auto: true, untrusted: untrusted || !!carry };
-    res = await chatTurn({ ...turnBody, messages: msgs, model: next, effort }, c, scope, o);
+    const o = { auto: true, untrusted: untrusted || !!carry, team: live };
+    res = await orClose(team, chatTurn({ ...turnBody, messages: msgs, model: next, effort }, c, scope, o));
   }
   if (res.status === 200 && subCli(used)) clearStall(c.user.id, subCli(used)!);
   const j0 = await (await withSwitch(res, body, c.user, tried)).json().catch(() => ({}));
@@ -639,6 +645,8 @@ export function teamOpts(body: Record<string, any>, user: UserRow) {
   const rules = !own ? "" : code ? projectRules(String(body.system)) : String(body.system);
   const task = taskOf(body)?.id;
   return {
+    // Nhóm chạy song song với trưởng nhóm: chỉ ở đoạn chat có luồng sự kiện để hiện thẻ ngay và đang có người chờ.
+    live: !task && !code && typeof body.orchTag !== "string",
     user, rules, studio: !!studioOf(body.studio), lineup: code ? "code" as const : "chat" as const,
     // Tìm web luôn bật như model trả lời (không còn nút tắt ở khung soạn); quản trị viên vẫn chặn bằng quyền web.
     web: can(user, "web"),
@@ -652,7 +660,12 @@ export function teamOpts(body: Record<string, any>, user: UserRow) {
  * Bản chụp cuối của nhóm sau khi trưởng nhóm viết xong (hoặc không viết được): báo lên khung chat và để trong câu trả
  * lời (Autopilot hiện lại từ kết quả của lần chạy). Lượt dừng chờ duyệt công cụ thì chưa xong: giữ bản đang viết.
  */
-function teamDone(team: OrchTurn, status: number, j: Record<string, unknown>, writer: { key: string; name: string }) {
+function teamDone(
+  open: OrchTurn, status: number, j: Record<string, unknown>, writer: { key: string; name: string },
+) {
+  // Nhóm còn chạy song song: lượt xong, lỗi hay dừng thì không nhánh nào được ở lại "đang chạy".
+  open.live?.end();
+  const team = open.live ? { ...open, live: undefined } : open;
   const text = typeof j.text === "string" ? j.text : "";
   const approval = (j.approval as { id?: unknown } | undefined)?.id;
   const s = j.cancelled ? stopState(team.state)
@@ -662,6 +675,20 @@ function teamDone(team: OrchTurn, status: number, j: Record<string, unknown>, wr
   team.report(s);
   j.orchestra = s;
 }
+
+/** Lượt của trưởng nhóm ném lỗi giữa chừng: đóng nhóm đang chạy song song rồi mới để lỗi đi tiếp. */
+const orClose = <T>(team: OrchTurn | null, p: Promise<T>): Promise<T> => p.catch((e: unknown) => {
+  if (team?.live) {
+    team.live.end();
+    team.report(finishState(team.live.state, false, ""));
+  }
+  throw e;
+});
+
+/** Dòng ghi chú của lượt có nhóm: ai dẫn, mấy model. */
+const teamNote = (team: OrchTurn, lead: string) => (team.live
+  ? `Orchestra · ${team.models} model · trưởng nhóm ${lead} thiết kế và viết`
+  : `Orchestra · ${team.models} model · trưởng nhóm ${lead} viết câu trả lời`);
 
 /**
  * Tin người dùng nhắn thêm trong lúc nhóm Orchestra làm các nhánh (có khi vài phút): đưa ngay vào tin của trưởng nhóm.
@@ -747,9 +774,10 @@ async function pinnedTurn(
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function pickedTurn(body: Record<string, any>, c: Who, scope: { feature: string }): Promise<Response> {
-  const q = routeInput(body, c.user), task = taskOf(body)?.id;
+  const q = routeInput(body, c.user), task = taskOf(body)?.id, opts = teamOpts(body, c.user);
   // Luật chia chạy trước (không gọi gì): câu đơn giản đi thẳng như trước, không đọc thêm danh sách model.
-  if (!orchOk(body) || !shouldSplit(q, { pool: 2, autopilot: !!task }).split) return pinnedTurn(body, c, scope);
+  const rule = { pool: 2, autopilot: !!task, material: opts.live && opts.web };
+  if (!orchOk(body) || !shouldSplit(q, rule).split) return pinnedTurn(body, c, scope);
   const model = (typeof body.model === "string" && body.model ? legacyModel(body.model) : null)
     || pickDefault(await catalog(), shownModels());
   const all = await usableModels(c.user);
@@ -770,14 +798,16 @@ async function pickedTurn(body: Record<string, any>, c: Who, scope: { feature: s
   // Người dùng chọn model của gói: lượt này trước đây không bao giờ tốn khóa API chung, nên nhóm cũng chỉ gồm model
   // của gói (không đủ gói thì không chia). Chọn model khóa API thì nhóm lấy như chế độ Tự động.
   const team = await orchestraTurn({
-    ...teamOpts(body, c.user), q, messages: body.messages, pool, name: shown, routed: model, lock: true, task,
+    ...opts, q, messages: body.messages, pool, name: shown, routed: model, lock: true, task,
     plansOnly: !!subCli(model), ...(code ? { code } : {}),
   });
   if (team === "cancelled") return Response.json({ model, text: "", cancelled: true });
   if (!team) return pinnedTurn(body, c, scope);
-  progress("note", `Orchestra · ${team.models} model · trưởng nhóm ${shown(model)} viết câu trả lời`);
-  const res = await pinnedTurn({ ...body, model, messages: teamAdds(withTeam(body.messages, team.block)) }, c, scope,
-    { untrusted: team.untrusted });
+  progress("note", teamNote(team, shown(model)));
+  if (team.live) onArtOpen(team.live.stop);
+  const messages = teamAdds(team.live ? body.messages : withTeam(body.messages, team.block));
+  const res = await orClose(team, pinnedTurn({ ...body, model, messages }, c, scope,
+    { untrusted: team.untrusted, team: team.live }));
   const j = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   const wrote = typeof j.model === "string" ? j.model : model;
   teamDone(team, res.status, j, { key: wrote, name: shown(wrote) });
