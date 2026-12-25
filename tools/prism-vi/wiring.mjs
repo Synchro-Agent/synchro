@@ -161,6 +161,8 @@ export function wiring(UP) {
     ["vendor/inline-diff/inline-diff-client.js", "if(/^tr|^(turkish|türkçe|turkce)$/.test(s))return'tr';"],
     ["vendor/periodic-picker/periodic-2d-view.js", "if (/^tr(?:$|-)/.test(s) || s === 'turkish') return 'tr';"],
     ["vendor/periodic-picker/periodic-picker.js", "return PP_I18N.tr;"],
+    ["vendor/periodic-picker/bento-ui.js", "if (/^tr(?:$|-)/.test(s) || s === 'turkish'"],
+    ["vendor/periodic-picker/oled-cyber-screen.js", "if (/^tr(?:$|-)/.test(s) || s === 'turkish'"],
     ["vendor/project-partitions/partitions-ui.js", "if (s === 'turkish') return 'tr';"],
     ["vendor/prompt-enhancer/prompt-enhancer-i18n.js", "if (/^tr(?:\\b|-)/.test(s)"],
     ["vendor/prompt-suggester/suggester-client.js", "if (/^tr(?:\\b|-)/.test(s)"],
@@ -185,6 +187,10 @@ export function wiring(UP) {
     + "|Hiện tại"
     + "|Đang hoạt động|Lịch sử|Chỉ trên máy|Chỉ đếm các phiên lưu trên máy (không gồm đám mây)"
     + "|Gồm cả mức dùng của các phiên đã xóa và đã lưu trữ để tổng số liền mạch"));
+  // Màn hình trên phím của bản 3D: hàng en dùng hằng số chứ không phải chữ, nên hàng vi viết riêng như hàng tr.
+  add("vendor/periodic-picker/oled-cyber-screen.js", after("standbyAux:'STANDBY · AYRILMIŞ YUVA',synced:'EŞİTLENDİ'},",
+    "\n      vi:{nonPlanner:'NON-PLANNER · KHÓA KHI BẬT ORCH',"
+      + "standbyAux:'STANDBY · Ô DÀNH RIÊNG',synced:'ĐÃ ĐỒNG BỘ'},"));
   add("vendor/context-guard/context-guard-i18n.js", after("    de: 7,\n    tr: 8,\n", "    vi: 9,\n"));
 
   // Danh sách ngôn ngữ.

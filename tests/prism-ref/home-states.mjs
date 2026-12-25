@@ -58,7 +58,8 @@ async function press(tab, sel, what) {
 }
 
 /** Cuộn trang chủ /code về đầu thì tiêu đề có nằm trọn trong khung không (null ở replica, chỉ /code có khung này). */
-const TITLE_REACHABLE = `(() => { const box = document.querySelector('.cs-home'), h = box?.querySelector('.cs-greet');
+const TITLE_REACHABLE = `(() => {
+  const box = document.querySelector('.cs-home-col'), h = box?.querySelector('.cs-greet');
   if (!h) return null;
   box.scrollTop = 0;
   return h.getBoundingClientRect().top >= box.getBoundingClientRect().top; })()`;

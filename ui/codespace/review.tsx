@@ -43,11 +43,12 @@ export function Overview({ sid, status, git, onGit, say, ctx, setCtx, onFile, on
   const [ask, setAsk] = useState<"pr" | "branch" | null>(null);
   const [closed, setClosed] = useState<string[]>([]);
   const toggle = (id: string) => setClosed((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
-  // Phiên chưa đọc được git mà workspace đang chạy: tự hỏi một lần; đang tắt thì nói rõ, không bật máy chỉ để xem.
+  // Mở bảng là đọc lại git (tệp có thể đã đổi từ ngoài Synchro), số cũ vẫn hiện trong lúc đợi; workspace đang tắt thì
+  // nói rõ, không bật máy chỉ để xem.
   const [gitBad, setGitBad] = useState(false);
-  const noGit = sid !== null && !!status?.available && !!status.running && !git;
+  const canGit = !!status?.available && !!status.running;
   useEffect(() => {
-    if (!noGit || sid === null) return;
+    if (!canGit || sid === null) return;
     let dead = false;
     setGitBad(false);
     readGit(sid).catch((e: unknown) => {
@@ -55,7 +56,7 @@ export function Overview({ sid, status, git, onGit, say, ctx, setCtx, onFile, on
       if (!dead) setGitBad(true);
     });
     return () => { dead = true; };
-  }, [noGit, sid]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [canGit, sid]);
   // Pull request của phiên: trạng thái và việc Synchro tự sửa (đọc lại mỗi 15 giây khi bảng đang mở).
   const [prs, setPrs] = useState<PrInfo[]>([]);
   const loadPrs = useCallback(() => {

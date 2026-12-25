@@ -290,7 +290,9 @@ function measure(opts) {
     const s = css(e), cv = document.createElement("canvas").getContext("2d");
     cv.font = s.font;
     const need = cv.measureText(e.placeholder).width, room = e.clientWidth - px(s.paddingLeft) - px(s.paddingRight);
-    if (e.matches("input") && need > room + 2 && s.textOverflow !== "ellipsis") {
+    // Ô đang có con trỏ thì trình duyệt bỏ dấu … dù có text-overflow.
+    const dots = s.textOverflow === "ellipsis" && e.getRootNode().activeElement !== e;
+    if (e.matches("input") && need > room + 2 && !dots) {
       add("clip", e, box(e), "chữ mờ của ô nhập bị cắt không có dấu …", e.placeholder);
     }
   }

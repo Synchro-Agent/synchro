@@ -13,7 +13,9 @@ clone is present, compares every file with it.
 Since 2026-12-12 Vietnamese (vi) is added as a tenth interface language, the way upstream
 added Turkish. `tools/prism-vi/build.mjs` rebuilds every affected file from the upstream clone: upstream bytes plus
 inserted Vietnamese translations (`tools/prism-vi/data/`) and the lines that register "vi" next to "tr"
-(`tools/prism-vi/wiring.mjs`), plus one change-note line at the top of each source file (GPL-3.0 section 5a). Nothing
+(`tools/prism-vi/wiring.mjs`), the SHA-256 of the Vietnamese 3D picker files next to upstream's in
+`src/config/dlc-trust-roots.cjs` (added 2026-12-25), plus one change-note line at the top of each source file (GPL-3.0
+section 5a). Nothing
 upstream is removed or rewritten, and no text, layout, default or behaviour changes for the other nine languages.
 Three new tables mirror the Turkish ones: `src/runtime/i18n-vi-locale.js`, `vendor/omni-viewer/workbench-i18n-vi.mjs`,
 `vendor/sidebar-studio/greetings-vi.mjs`. `obsidian-prism/NOTICE` ends with the list of modified and added files. The
@@ -39,10 +41,15 @@ The file set is the one upstream installs next to the host: `SYNC_SUBDIRS` (`ass
   updates with each deploy.
 - `README.md`, `README.en.md`, `CHANGELOG.md`, `config.example.json`: documentation; no module reads them.
 - `workbench/app.js`: developer workbench page; no module reads it.
-- `vendor/periodic-picker/` `pbr-grain-assets.js`, `audio-fx.js`, `oled-cyber-screen.js`, `keyboard-3d-gl.js`,
-  `bento-ui.js`, `periodic-i18n-9loc.js`: used only by the 3D periodic keyboard DLC. The Ch8 builder reads the 3D
-  modules from the verified DLC folder, never from `vendor/` (`src/channels/builders-studio.cjs`), and the 9-locale
-  table only in 3D mode; the `vendor/` copies feed `scripts/build-dlc-pack.mjs`, which is not shipped either.
+
+## 3D periodic keyboard (`obsidian-prism-dlc/`)
+
+The 3D picker is an add-on pack (GPL-3.0-only, same author and repository) that upstream downloads on demand. The daemon
+here makes no outgoing requests, and when the catalogue cannot be reached upstream's own `installPack`
+(`src/dlc/dlc-manager.mjs`) uses `dist/dlc/<pack>.zip` in the install folder. `tools/prism-vi/build.mjs --write` builds
+that archive from this tree with upstream's `scripts/build-dlc-pack.mjs`, and `server/codeprism.ts` puts a copy in each
+account's install folder. Users still install it from the Dock, and Prism still verifies every file against the SHA-256
+pinned in `src/config/dlc-trust-roots.cjs`. The Wallpaper Engine scene pack is a Windows program and is not included.
 
 Kept although they serve PC-only features (they are imported or bundled by code that runs here, so removing them would
 change what Prism builds or break its imports; the features themselves are reported as not applicable on the web):
