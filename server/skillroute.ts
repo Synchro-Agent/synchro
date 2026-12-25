@@ -159,7 +159,8 @@ export const looksVi = (q: string) => {
   return ws.length >= 2 && ws.filter((w) => VI_BARE.has(w)).length / ws.length >= 0.5;
 };
 // Chữ không thể là một âm tiết tiếng Việt ("tarot", "dcf"): trong câu tiếng Việt nó là tên gọi người dùng cố ý viết.
-const VI_SYLLABLE = /^(?:ngh|ng|nh|gh|gi|kh|ph|th|tr|ch|qu|[bcdghklmnprstvx])?[aeiouy]{1,3}(?:ng|nh|ch|[cmnpt])?$/;
+export const VI_SYLLABLE =
+  /^(?:ngh|ng|nh|gh|gi|kh|ph|th|tr|ch|qu|[bcdghklmnprstvx])?[aeiouy]{1,3}(?:ng|nh|ch|[cmnpt])?$/;
 const VI_STOP = new Set("toi minh ban lam giup cho cua cac nhung mot nay khong duoc voi nao roi nhe hay can muon tao viet dang khi neu vao len sau truoc trong ngoai nhieu rat thi cung nhu".split(" "));
 /** Động từ mở đầu câu nhờ tiếng Anh, hoặc rỗng khi câu không phải một lời nhờ. */
 const englishVerb = (q: string) => {
@@ -237,6 +238,19 @@ export function expand(q: string): { terms: Set<string>; weak: Set<string>; conc
   }
   return { terms, weak, concepts, literal, groups, named };
 }
+
+/** Các khái niệm có trong câu, để tìm trong danh mục skill (claudedir.ts): cụm người dùng viết (đã bỏ dấu) và từ khóa
+ *  tiếng Anh của nó. Câu đã nói rõ lĩnh vực thì bỏ khái niệm chỉ về hình thức ("viết", "báo cáo"). */
+export function conceptsIn(q: string): { said: string[]; words: string[] }[] {
+  const t = fold(q), vi = HAS_VI.test(q);
+  const hit = CONCEPTS.map(([trig, words, generic]) => ({
+    said: trig.filter((p) => triggered(q, t, vi, p)), words, generic,
+  })).filter((c) => c.said.length);
+  const special = hit.filter((c) => !c.generic);
+  return special.length ? special : hit;
+}
+/** Từ đệm tiếng Việt ("giúp", "cho", "của"), đã bỏ dấu: không nói lên việc cần tìm. */
+export const isFiller = (w: string) => VI_STOP.has(w);
 
 // Chấm điểm theo IDF: từ hiếm trong cả kho (như "animation") nặng hơn từ phổ biến (như "design"); khớp tên skill nhân ba.
 // Từ của tên và mô tả mỗi skill được tách một lần rồi giữ theo chính đối tượng skill (thư viện chung có ~18.000 skill, nằm sẵn trong bộ đệm
