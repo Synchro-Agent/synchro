@@ -42,7 +42,9 @@ export function AskCard({ code, closed, live }: { code: string; closed: boolean;
   const choose = (i: number, o: string) => {
     if (off) return;
     // Một câu hỏi chọn một: bấm là gửi luôn.
-    if (one && !other[0]?.trim()) return fire(o);
+    if (one) return fire(o);
+    // Câu chỉ chọn một: chọn sẵn hay tự gõ, cái sau thay cái trước.
+    if (!qs[i].multi) setOther((p) => { const n = [...p]; n[i] = ""; return n; });
     setPick((p) => { const n = [...p]; const cur = n[i] ?? []; n[i] = qs[i].multi ? (cur.includes(o) ? cur.filter((x) => x !== o) : [...cur, o]) : cur[0] === o ? [] : [o]; return n; });
   };
   return (
@@ -58,7 +60,11 @@ export function AskCard({ code, closed, live }: { code: string; closed: boolean;
               </button>
             ))}
           </div>
-          {!off && <input className="ask-other" placeholder={tr("Ý khác…")} value={other[i] ?? ""} onChange={(e) => setOther((p) => { const n = [...p]; n[i] = e.target.value; return n; })}
+          {!off && <input className="ask-other" placeholder={tr("Ý khác…")} value={other[i] ?? ""} onChange={(e) => {
+            const v = e.target.value;
+            setOther((p) => { const n = [...p]; n[i] = v; return n; });
+            if (!q.multi && v.trim()) setPick((p) => { const n = [...p]; n[i] = []; return n; });
+          }}
             onKeyDown={(e) => { if (e.key === "Enter" && ready) { e.preventDefault(); fire(askAnswer(qs, qs.map((_, k) => answer(k)))); } }} />}
         </div>
       ))}

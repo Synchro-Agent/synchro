@@ -49,6 +49,15 @@ console.log("1. Tin nhắn thêm giữa lượt");
   const b = R.addSteer([u(1), a(2, { done: false, run: "r", text: "" })], { seq: 1, text: "thêm" }, 50);
   ok(line(b) === "u1 thêm " && b.length === 3, "chưa viết gì: không để lại câu trả lời rỗng", b);
   ok(R.addSteer([u(1)], { seq: 1, text: "x" }).length === 1, "không có câu trả lời nào thì thôi");
+  const said = (text) => [u(1), a(2, { done: false, run: "r", text: "", parts: [{ k: "say", text }] })];
+  const few = R.addSteer(said("Mình sẽ"), { seq: 3, text: "thêm" }, 50);
+  ok(few.length === 3 && few[1].steer && few[2].parts?.length === 1, "mới vài chữ: chuyển xuống dưới, chữ còn", few);
+  const told = R.addSteer(said("Đây là câu trả lời đầu tiên đã trọn."), { seq: 3, text: "thêm" }, 50);
+  ok(told.length === 4 && told[1].text.startsWith("Đây là") && !told[1].parts,
+    "đã nói trọn câu: phần đóng lại có chữ, không chỉ có hàng nút", told);
+  const ran = [u(1), a(2, { done: false, run: "r", text: "",
+    parts: [{ k: "say", text: "Để xem." }, { k: "tools", items: [{ seq: 1, label: "x" }] }] })];
+  ok(R.addSteer(ran, { seq: 3, text: "t" }, 50)[1].parts.length === 2, "đã dùng công cụ: nhật ký giữ nguyên");
 }
 
 console.log("2. Hàng chờ");

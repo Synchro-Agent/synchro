@@ -187,12 +187,20 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
       } },
   ];
 
+  const openProjs = projects.filter((p) => !p.archived);
   const row = (c: SideChat) => (
     <div key={c.id} className={rowCls(c.id)} style={rowStyle()} {...bulkRow(sb, { k: "chat" as const, c })}>
       {renaming === c.id ? (
         <input className="field" autoFocus aria-label="Đổi tên" defaultValue={c.title} style={{ margin: 0, height: 32 }}
           onBlur={(e) => { const v = e.target.value.trim(); setChats((cs) => cs.map((y) => (y.id === c.id && v && v !== y.title ? { ...y, title: v, named: true } : y))); setRenaming(null); }}
-          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key !== "Escape") return;
+            // Bỏ sửa: trả lại tên cũ trước khi ô mất tiêu điểm, vì rời ô là lưu.
+            e.stopPropagation();
+            e.currentTarget.value = c.title;
+            e.currentTarget.blur();
+          }} />
       ) : (
         <button className={`chat-item ${view === "chat" && cur === c.id ? "active" : ""}`}
           aria-current={view === "chat" && cur === c.id ? "page" : undefined}
@@ -219,13 +227,13 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
               <button className="menu-item" onClick={() => { togglePin(c.id); setChatMenu(null); }}>{c.pinned ? <I.M icon="PinOff" /> : <I.M icon="Pin" />}{c.pinned ? "Bỏ ghim" : "Ghim"}</button>
               <button className="menu-item" onClick={() => { setRenaming(c.id); setChatMenu(null); }}><I.Pencil />Đổi tên</button>
               <button className="menu-item" onClick={() => setPickTag(true)}><I.Icon name="Tag" />Gắn thẻ{c.tags?.length ? <span className="sc tag-n">{c.tags.length}</span> : <span className="sc"><I.ChevronR size={16} /></span>}</button>
-              <button className="menu-item" onClick={() => (projects.length ? setPickProj(true) : (x().say("Hãy tạo dự án trước ở mục Dự án"), setChatMenu(null)))}><I.Layers />Thêm vào dự án<span className="sc"><I.ChevronR size={16} /></span></button>
+              <button className="menu-item" onClick={() => (openProjs.length ? setPickProj(true) : (x().say("Hãy tạo dự án trước ở mục Dự án"), setChatMenu(null)))}><I.Layers />Thêm vào dự án<span className="sc"><I.ChevronR size={16} /></span></button>
               {c.project !== undefined && <button className="menu-item" onClick={() => { setChats((cs) => cs.map((y) => (y.id === c.id ? { ...y, project: undefined } : y))); setChatMenu(null); x().say("Đã gỡ khỏi dự án"); }}><I.Layers />Gỡ khỏi dự án</button>}
               <hr />
               <button className="menu-item del" onClick={() => { x().setDelId(c.id); setChatMenu(null); }}><I.Trash />Xóa</button>
             </>
           ) : (
-            projects.map((pr) => (
+            openProjs.map((pr) => (
               <button key={pr.id} className="menu-item" onClick={() => { setChats((cs) => cs.map((y) => (y.id === c.id ? { ...y, project: pr.id } : y))); x().say(`Đã thêm vào "${pr.name}"`); setChatMenu(null); setPickProj(false); }}><I.Layers />{pr.name}{c.project === pr.id && <span className="ck"><I.Check /></span>}</button>
             ))
           )}

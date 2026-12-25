@@ -1,5 +1,7 @@
 // Bản dịch cho các trạng thái lỗi, tải, trống và trợ năng (trang lỗi, thẻ lỗi của lượt chat, phiên hết hạn, làm quen tài khoản mới…).
 export const UX_VI2EN: Record<string, string> = {
+  "Sửa tin chờ gửi": "Edit the waiting message",
+  "Nhắn thêm, gửi sau khi xong…": "Add a message, sent when this is done…",
   "Không có bản xem trước cho loại tệp này. Dùng “Tải về” để mở tệp gốc.":
     "No preview for this file type. Use “Download” to open the original.",
   "Tệp này không còn trên máy chủ.": "This file is no longer on the server.",

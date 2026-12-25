@@ -57,3 +57,21 @@ export const plainSnippet = (t: string) => plainSummary(String(t ?? "")
   .replace(/```[\s\S]*?(?:```|$)/g, " "))
   .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
   .replace(/[*_`#>|]+/g, "").replace(/\s+/g, " ").trim();
+
+/** Lượt được nhắc làm tiếp vài lần rồi vẫn hỏng: model lặp y nguyên câu mở đầu, dính liền nhau. Cả đoạn chỉ là một câu
+ * lặp lại thì giữ một lần. Có bất cứ chữ nào khác thì trả nguyên. */
+export function onceSaid(t: string): string {
+  const s = t.trim(), bare = s.replace(/\s+/g, ""), n = bare.length;
+  // Chu kỳ ngắn nhất của chuỗi (bảng tiền tố KMP). Cụm quá ngắn ("ha ha ha", "---") là chữ thật, không phải câu lặp.
+  const pi = new Int32Array(n);
+  for (let i = 1, k = 0; i < n; i++) {
+    while (k && bare[i] !== bare[k]) k = pi[k - 1];
+    if (bare[i] === bare[k]) k++;
+    pi[i] = k;
+  }
+  const p = n ? n - pi[n - 1] : 0;
+  if (p < 12 || p === n || n % p) return t;
+  let i = 0;
+  for (let seen = 0; seen < p; i++) if (/\S/.test(s[i])) seen++;
+  return s.slice(0, i);
+}

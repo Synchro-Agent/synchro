@@ -17,6 +17,7 @@ import { Boundary } from "./ui";
 import { chatError, isForeign } from "../shared/chaterror";
 import { ModelLogo } from "./brands";
 import { lazyView } from "./lazy";
+import { growBox } from "./growbox";
 import { answerAsk } from "./codesync";
 import { ConnCards, PlanCard, stepsOf, Tick, WorkParts, WorkStatus, WorkSummary } from "./worklog";
 import { CiteCtx, SourceChips } from "./cites";
@@ -263,6 +264,7 @@ function SentPicks({ pick }: { pick: Msg["pick"] }) {
   </span>)}</div>;
 }
 // Một tin của đoạn chat. memo: mỗi khung hình chữ đang chảy chỉ vẽ lại tin cuối; đoạn chat dài không phải dựng lại toàn bộ tin nhắn.
+const growRef = (el: HTMLTextAreaElement | null) => { if (el) growBox(el); };
 const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fileActive, copied, speaking, chatId, cx,
   pending }: {
   // lang: đổi ngôn ngữ thì dòng tin đã memo cũng dịch lại các nút và lời báo.
@@ -301,7 +303,8 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
         <SentPicks pick={m.pick} />
         {ed === null ? <div className="user-msg"><UserText text={m.text} /></div> : (
           <div className="u-edit">
-            <textarea autoFocus rows={Math.min(10, ed.split("\n").length + 1)} value={ed} aria-label={tr("Sửa tin nhắn")} onChange={(e) => setEd(e.target.value)} onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)}
+            <textarea autoFocus rows={1} ref={growRef} value={ed} aria-label={tr("Sửa tin nhắn")}
+              onChange={(e) => { setEd(e.target.value); growBox(e.target); }} onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)}
               onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); setEd(null); } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); saveEd(); } }} />
             {!last && <div className="u-edit-n">{tr("Các tin phía sau sẽ được thay bằng câu trả lời mới.")}</div>}
             <div className="u-edit-a"><button className="btn" onClick={() => setEd(null)}>{tr("Hủy")}</button><button className="btn dark" disabled={!ed.trim() || busy} onClick={saveEd}>{tr("Gửi lại")}</button></div>

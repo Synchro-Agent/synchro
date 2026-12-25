@@ -56,6 +56,7 @@ import { saveReplyArts } from "../artsave";
 import { afterTurn, BRAIN_RULES, BRAIN_TOOLS, brainRecallHybrid, topRule, warmRecall } from "../brain";
 import { agyOwnTool, deniedError, deniedNudge, EMPTY_ERR, EMPTY_NUDGE, MAX_NUDGE, NUDGE, stalled } from "../stall";
 import { CONT_JOB } from "../ai/helperquota";
+import { onceSaid } from "../../shared/runtext";
 import { TASK_TOOL, taskBrowser, taskOf, taskRules } from "../tasktools";
 import { resolveTool } from "../connproxy";
 import { getPrefs as codePrefs } from "../codestore";
@@ -1257,7 +1258,7 @@ async function chatTurn(
       if (x && r.status === 200) recordUse(c.user.id, names);
       // Lỗi giữa chừng (hết hạn mức, treo…): phần đã viết, tệp đã tạo, dấu vết công cụ không bị bỏ; partialWork: đã làm việc không chạy lại được.
       if (r.status !== 200) {
-        const partial = am ? "" : scrubServerPaths(x?.held || x?.claim !== undefined ? settleGate(x, "", true) : liveNow() || String((r.json as J).text ?? ""));
+        const partial = am ? "" : onceSaid(scrubServerPaths(x?.held || x?.claim !== undefined ? settleGate(x, "", true) : liveNow() || String((r.json as J).text ?? "")));
         return Response.json({ ...(r.json as Record<string, unknown>), ...sources, ...(partial.trim() ? { text: withTurnArts(x, partial) } : { text: undefined }), ...(x?.outs.length || natOuts.length ? { files: x?.outs ?? natOuts } : {}), ...(x?.trace.length ? { trace: x.trace } : {}), ...(usedAll.length ? { skills: usedAll, libs: usedLibs(x!, names) } : {}), ...(x?.effects?.length ? { partialWork: true } : {}) }, { status: r.status });
       }
       const cancelled = !!(r.json as J).cancelled;

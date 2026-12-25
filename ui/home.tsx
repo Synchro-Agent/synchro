@@ -28,6 +28,7 @@ import { toSpeech, VI } from "./voiceflow";
 import { ConnLoginWatcher } from "./connwatch";
 import { readBrowser, stopBrowserRead } from "./browserspeak";
 import { deltaSink } from "./deltasink";
+import { growBox } from "./growbox";
 import { applyEvent, QueueChips, type RunEv } from "./worklog";
 import { addedOf, addSteer, deadWaits, dropWaits, failBare, holdLater, holdWait, keepQueue, movedOn, nextQueued,
   readQueue,
@@ -598,12 +599,6 @@ type Dictation = { ac: AbortController; free: () => void; x?: Scribe; sr?: Rec }
 // Lỗi nhận dạng của trình duyệt → một câu cho người dùng. Không có tiếng (no-speech) và bị dừng (aborted) không phải lỗi.
 const REC_ERR: Record<string, string> = { "not-allowed": "Không mở được micro: hãy cho phép Synchro dùng micro", "service-not-allowed": "Trình duyệt đang chặn nhận dạng giọng nói", "audio-capture": "Không tìm thấy micro trên máy này", network: "Nhận dạng giọng nói của trình duyệt cần kết nối mạng", "language-not-supported": "Trình duyệt chưa nhận dạng được ngôn ngữ này" };
 
-/** Ô nhập cao theo chữ trong nó, tới 240px thì cuộn. */
-const growBox = (el: HTMLTextAreaElement) => {
-  el.style.height = "auto";
-  el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
-};
-
 // Ô soạn tin: memo, mọi prop là giá trị đơn hoặc hàm ổn định (useEvent ở Home), nên không vẽ lại theo từng mẩu chữ đang chảy (blueprint B2).
 const Composer = memo(function Composer(p: {
   onSend: (t: string, f: string[], pick?: { id: string; label: string }[]) => void; busy: boolean; onStop: () => void; dock?: boolean; say: Say;
@@ -622,6 +617,8 @@ const Composer = memo(function Composer(p: {
   /** Đoạn chat (hay đoạn chat sắp tạo) ẩn danh: thư mục chỉ ở trên máy. */
   deskInc?: boolean;
   onNewChat?: () => void;
+  /** Lượt đang chờ người dùng duyệt: máy chủ không nhận tin ghép, tin gửi lúc này chờ tới khi xong. */
+  waiting?: boolean;
   /** Đoạn chat đang soạn ("new" khi chưa tạo): chip "Kiểu: …" gắn theo đoạn chat này. */
   chatKey?: string;
 }) {
@@ -831,7 +828,7 @@ const Composer = memo(function Composer(p: {
     if (!n || filled === p.prefill) return;
     filled = p.prefill;
     hush();
-    setV((o) => (add && o.trim() ? `${o.trimEnd()}\n\n${t}` : t));
+    setV((o) => (add && o.trim() ? (t ? `${o.trimEnd()}\n\n${t}` : o) : t));
     if (pick) setPicks((o) => [...(add ? o.filter((x) => !pick.some((k) => k.id === x.id)) : []), ...pick]);
     ta.current?.focus();
   }, [p.prefill, hush]);
@@ -849,7 +846,8 @@ const Composer = memo(function Composer(p: {
     ta.current?.focus();
   };
   // Chữ gợi ý cũng chiếm chỗ khi ô trống (trình duyệt tính nó vào scrollHeight).
-  const ph = busy && p.onSteer ? steerPh : foc && !dock && p.focusPlaceholder ? p.focusPlaceholder
+  const ph = busy && p.onSteer ? (p.waiting ? "Nhắn thêm, gửi sau khi xong…" : steerPh)
+    : foc && !dock && p.focusPlaceholder ? p.focusPlaceholder
     : p.placeholder ?? (dock ? "Viết tin nhắn..." : "Hôm nay tôi có thể giúp gì cho bạn?");
   useEffect(() => { if (ta.current) growBox(ta.current); }, [v, ph]);
   // Bề rộng đổi thì chữ xuống dòng khác đi, phải đo lại. Ở điện thoại ô vừa gắn vào đoạn chat còn nằm chung hàng với
@@ -949,7 +947,10 @@ const Composer = memo(function Composer(p: {
           <button key={c.id} type="button" role="option" aria-selected={i === atSel} className={`menu-item${i === atSel ? " on" : ""}`} onMouseEnter={() => setAtSel(i)} onClick={() => pickAt(c.name)}>
             <ConnLogo logo={c.logo} color={c.color} icon={c.icon} site={c.site} name={c.name} size={18} /><span className="cv-ell" data-notr>{c.name}</span>
           </button>))
-        : <button type="button" className="menu-item" onClick={() => { setAt(null); (p.goConnectors ?? p.goCustom)(); }}><I.Connectors />{tr(at.q ? "Không có connector nào khớp · Quản lý connectors" : "Chưa kết nối connector nào · Quản lý connectors")}</button>}
+        : <button type="button" className="menu-item"
+          onClick={() => { setAt(null); (p.goConnectors ?? p.goCustom)(); }}><I.Connectors />
+          <span className="at-wrap">{tr(at.q ? "Không có connector nào khớp · Quản lý connectors"
+            : "Chưa kết nối connector nào · Quản lý connectors")}</span></button>}
     </div>
   );
   const [vlang] = usePref("vlang", "Vietnamese");
@@ -1527,9 +1528,17 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     return () => clearTimeout(t);
   }, []);
   useEffect(() => {
-    setApprover((calls, conv) => new Promise((resolve) => setApproval({ chat: conv !== undefined && Number.isFinite(Number(conv)) ? Number(conv) : curRef.current, calls, resolve })));
+    setApprover((calls, conv) => new Promise((resolve) => {
+      const chat = conv !== undefined && Number.isFinite(Number(conv)) ? Number(conv) : curRef.current;
+      setApproval({ chat, calls, resolve });
+      // Dòng đang làm nói đúng việc đang chờ; lượt chạy tiếp thì máy chủ báo việc mới và dòng tự đổi.
+      if (chat !== null) {
+        patch(chat, (ms) => ms.map((m, i) => (i === ms.length - 1 && m.role === "ai" && !m.done
+          ? { ...m, prog: "Đang chờ bạn duyệt" } : m)));
+      }
+    }));
     return () => setApprover(null);
-  }, []);
+  }, [patch]);
   const [curProj, setCurProj] = useState<number | null>(null);
   // Dự án chọn từ khung soạn trước khi gửi tin đầu tiên của đoạn chat mới.
   const [nextProj, setNextProj] = useState<number | undefined>(undefined);
@@ -2800,7 +2809,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     // Điểm cho các skill và thư viện câu trả lời đã dùng; Kho kỹ năng cộng điểm để chỉ ra skill hay bị chê.
     const used = [...(m?.skills ?? []), ...(m?.libs ?? []).flatMap((l) => l.skills)];
     if (m && used.length) fetch("/api/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ msg: `${chat.id}:${m.time}`, skills: used, value: next ?? 0 }) }).catch(() => {});
-    say("Cảm ơn phản hồi của bạn");
+    if (next) say("Cảm ơn phản hồi của bạn");
   };
 
   const [focusN, setFocusN] = useState(0);
@@ -3019,13 +3028,14 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const deskInc = view === "chat" && cur !== null ? !!meta?.inc : incog;
   // Cùng điều kiện với send(): ngoài màn đoạn chat, lượt gửi luôn tạo đoạn chat mới, nên chip thuộc khóa "new".
   const chatKey = view !== "chat" || cur === null ? "new" : String(cur);
+  const waiting = !!approval && approval.chat === cur;
   const composerProps = useMemo(() => ({
     draftKey, focusKey, onSend, busy, onSteer: onSteerE, onStop, say, prefill, files, setFiles, model, setModel,
     goCustom: goCustomE, goConnectors, openUpload, onVoice, projects: projPick, project, onProject, chatKey, deskChat,
-    deskInc, onNewChat: goNewE,
+    deskInc, onNewChat: goNewE, waiting,
     // Các hàm là useEvent (ổn định), không cần nằm trong danh sách phụ thuộc.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [draftKey, focusKey, busy, prefill, files, model, projPick, project, chatKey, deskChat, deskInc]);
+  }), [draftKey, focusKey, busy, prefill, files, model, projPick, project, chatKey, deskChat, deskInc, waiting]);
   useEffect(() => {
     if (!me) return;
     const { by, lost } = keptFiles();
@@ -3244,7 +3254,11 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const threadHx = useRef<ThreadActs>(null!);
   threadHx.current = {
     say, fm, openPlugins, openProviders: () => { setSettingsTab("Providers"); setModal("settings"); }, send: (t) => send(t), copy, speak, like, retry, switchModel, fork, resend,
-    stop: () => stop(), undoLost, approvalDone: (a) => { approvalRef.current?.resolve(a); setApproval(null); }, runCritic, applyFix, restyle,
+    stop: () => stop(), undoLost, approvalDone: (a) => {
+      const chat = approvalRef.current?.chat;
+      approvalRef.current?.resolve(a); setApproval(null);
+      if (chat) patch(chat, (ms) => ms.map((m, i) => (i === ms.length - 1 && !m.done ? { ...m, prog: undefined } : m)));
+    }, runCritic, applyFix, restyle,
     openWhere,
   };
   const altModels = models.providers.flatMap((p) => p.models).filter((x) => allowsModel(models.allowed, x.key)).length > 1;
@@ -3253,11 +3267,21 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const studio = meta?.studio;
   const queuedLater = useMemo(() => queued.filter((q) => q.chat === chatId && q.mode === "later")
     .map((q) => (q.files?.length ? { ...q, text: `${q.text} · ${q.files.join(", ")}` } : q)), [queued, chatId]);
+  // Sửa tin chờ gửi: tin rời hàng chờ và về ô soạn cùng tệp, skill đã chọn; chữ đang gõ dở trong ô vẫn còn.
+  const editQueued = useEvent((qid: number) => {
+    const q = useChatStore.getState().queued.find((x) => x.id === qid);
+    if (!q) return;
+    setQueued((l) => l.filter((x) => x.id !== qid));
+    const back = (q.files ?? []).filter((n) => getStatus(n));
+    if (back.length) setFiles((f) => [...new Set([...f, ...back])], String(q.chat));
+    setPrefill((p) => ({ t: q.text === FILES_ONLY ? "" : q.text, n: p.n + 1, pick: q.pick ?? [], add: true }));
+  });
   const dock = useMemo(() => (chatId === undefined ? null : <>
     {studio && (() => { const k = (Object.keys(STUDIO_OF) as TplKey[]).find((x) => STUDIO_OF[x] === studio)!; return (
       <div className="dock-mode"><span className={`mode-tag sm mt-${k}`}>{TPLS.find((x) => x.k === k)!.label}<button className="mode-x" aria-label="Bỏ chế độ" data-tip="Bỏ chế độ, để Synchro tự chọn"
         onClick={() => { setChats((cs) => cs.map((c) => (c.id === chatId ? { ...c, studio: undefined } : c))); say("Đã bỏ chế độ. Synchro sẽ tự chọn thư viện skill phù hợp."); }}><I.X size={12} /></button></span></div>); })()}
-    <QueueChips items={queuedLater} onCancel={(qid) => setQueued((q) => q.filter((x) => x.id !== qid))} />
+    <QueueChips items={queuedLater} onCancel={(qid) => setQueued((q) => q.filter((x) => x.id !== qid))}
+      onEdit={editQueued} />
     <Composer key={draftKey} {...composerProps} dock extra={dockMixer} />
     <div className="disclaimer dock-note"><span>Synchro là AI và có thể mắc lỗi. Vui lòng kiểm tra kỹ các câu trả lời.</span><ModelPicker model={model} setModel={setModel} /><UsageRing model={model} onDetails={() => { setSettingsTab("Usage"); setModal("settings"); }} /></div>
   </>), [chatId, studio, queuedLater, composerProps, dockMixer, model, langVer]); // eslint-disable-line react-hooks/exhaustive-deps

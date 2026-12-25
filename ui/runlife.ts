@@ -12,18 +12,26 @@ export type ChatQueued = Queued & Omit<SteerMeta, "id">;
 
 // ---- Tin nhắn thêm ("steer") ----
 
+/** Lượt mới chỉ nói, chưa dùng công cụ nào: lời đó chính là câu trả lời, không phải nhật ký. Để trong nhật ký thì phần
+ * đóng lại chỉ còn dòng "Đã xong" và hàng nút, không có chữ. */
+const asAnswer = (m: Msg): Msg => (!m.text.trim() && m.parts?.length && m.parts.every((p) => p.k === "say")
+  ? { ...m, text: m.parts.map((p) => (p.k === "say" ? p.text : "")).join("\n\n"), parts: undefined } : m);
+/** Mới vài chữ, chưa trọn câu nào. */
+const unsaid = (t: string) => t.trim().length < 40 && !/[.!?…:。？！]\s*$/.test(t.trim());
+
 /** Model đã nhận tin nhắn thêm: đóng phần trả lời trước, hiện tin của người dùng, phần tiếp theo của lượt nằm ở câu
  * trả lời mới bên dưới. Lượt nối lại phát lại mọi bước từ đầu: bước cũ hơn seq đã thấy thì bỏ qua. Tin giữ số bước
  * (seq) để hai thiết bị cùng xem một lượt nhận ra đó là một tin, không phải hai (shared/chatmerge.ts userKey). */
 export function addSteer(ms: Msg[], ev: { seq: number; text: string }, now = Date.now()): Msg[] {
-  const last = ms[ms.length - 1];
+  const was = ms[ms.length - 1], last = was && asAnswer(was);
   if (!last || last.role !== "ai" || (last.seq ?? 0) >= ev.seq) return ms;
   const said: Msg = { role: "user", text: ev.text, time: now, steer: true, seq: ev.seq };
   // Tin tới trước khi model kịp viết hay làm gì (lượt CLI bị cắt ngay): đóng câu trả lời đó sẽ để lại một tin rỗng
   // chỉ có hàng nút. Chuyển nguyên câu trả lời đang chạy xuống dưới tin nhắn thêm.
-  const blank = !last.text.trim() && !last.parts?.length && !last.plan?.length && !last.outs?.length
+  const blank = (last === was ? !last.text.trim() : unsaid(last.text))
+    && !last.parts?.length && !last.plan?.length && !last.outs?.length
     && !last.tools?.length && !last.skills?.length && !last.libs?.length;
-  if (blank) return [...ms.slice(0, -1), said, { ...last, seq: ev.seq }];
+  if (blank) return [...ms.slice(0, -1), said, { ...was, seq: ev.seq }];
   return [...ms.slice(0, -1), { ...last, done: true, prog: undefined, run: undefined, seq: ev.seq }, said,
     { role: "ai", text: "", time: now, run: last.run, seq: ev.seq }];
 }
