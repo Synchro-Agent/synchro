@@ -57,6 +57,7 @@ import {
   type Diff, withSheet,
 } from "../designcritic";
 import { claudeToolResults } from "../ai/claudeimages";
+import { awaitsSearch } from "../ai/claudehistory";
 import { subCli } from "../ai/subs";
 import { turnImages } from "../designrefs";
 import type { DesignOut } from "./prompt";
@@ -1284,8 +1285,9 @@ export async function execute(ad: Adapter, m: unknown[], x: Exec, calls: Call[],
     }));
   });
   m.push(...ad.results(calls, res));
-  // Người dùng nhắn thêm trong lúc công cụ chạy: ghép vào ngay bước kế tiếp, không ngắt việc.
-  const more = x.steerHold ? [] : takeInbox();
+  // Người dùng nhắn thêm trong lúc công cụ chạy: ghép vào ngay bước kế tiếp, không ngắt việc. Lần tìm web của Claude
+  // còn chờ kết quả thì hãng không nhận chữ nào ở đây: tin nằm lại hộp thư tới bước sau.
+  const more = x.steerHold || awaitsSearch(m) ? [] : takeInbox();
   if (more.length) { for (const t of more) progress("steer", t); addFollowup(m, more.join("\n\n")); }
 }
 

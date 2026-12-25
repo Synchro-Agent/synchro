@@ -10,6 +10,7 @@ import { learnFromRetry, modelParams } from "./modelreg";
 import { visionUnsupported } from "../shared/modelrules";
 import { classify, noteOddRefusal } from "./ai/errors";
 import { fitClaudeImages, repairClaudeImages } from "./ai/claudeimages";
+import { SHAPE_ERR, tidyHistory } from "./ai/claudehistory";
 
 // Đo thời gian tới byte đầu tiên của hãng cho từng lượt chat (tracing.ts): từ lúc gửi tới lúc có header phản hồi.
 async function timed(kind: string, f: () => Promise<Response>): Promise<Response> {
@@ -346,11 +347,12 @@ export async function anthropicCall(
   }));
   return steady(`anthropic ${t.model}`, signal, onDelta, async (say) => {
     const time = callTime();
-    let req = body, bs = betas, keep: (() => void) | undefined;
+    // Chỉnh trước khi gửi: vị trí ảnh hãng nêu trong lỗi (messages.N) phải khớp đúng bản đã gửi.
+    let req = tidyHistory(body), bs = betas, keep: (() => void) | undefined;
     let r = await send(await fitClaudeImages(req), bs);
-    // Mỗi cách sửa dùng một lần rồi gửi lại, nên nhiều nhất bốn lần gửi. Xét lại lỗi sau mỗi lần: sửa ảnh làm lịch sử
+    // Mỗi cách sửa dùng một lần rồi gửi lại, nên nhiều nhất năm lần gửi. Xét lại lỗi sau mỗi lần: sửa ảnh làm lịch sử
     // khác đi, và hãng có thể báo tiếp chữ ký khối suy nghĩ không còn khớp.
-    const left = new Set(["drop", "bare", "images"]);
+    const left = new Set(["drop", "bare", "shape", "images"]);
     const once = (k: string) => left.delete(k);
     while (r.status === 400 && left.size) {
       const said = await r.clone().text().catch((e: Error) => {
@@ -361,6 +363,13 @@ export async function anthropicCall(
       // Hãng vẫn từ chối lịch sử: gửi lại không kèm khối suy nghĩ nào (chữ và kết quả công cụ giữ nguyên).
       const bare = !again && HISTORY_ERR.test(said) && once("bare")
         ? withoutThinking({ ...req, thinking: body.thinking }) : null;
+      const shaped = !again && !bare && SHAPE_ERR.test(said) && once("shape") ? tidyHistory(req, true) : null;
+      if (shaped && shaped !== req) {
+        console.warn(`[anthropic] ${t.model}: lịch sử còn lần tìm web dở dang, gửi lại không kèm lần đó`);
+        req = shaped;
+        r = await send(await fitClaudeImages(req), bs);
+        continue;
+      }
       const fixed = !again && !bare && /invalid_request_error/.test(said) && once("images")
         ? await repairClaudeImages(req, said) : null;
       if (again) {
