@@ -740,7 +740,6 @@ export function AutopilotPage({ say, onOpenChat }: { say: (m: string) => void; m
           <button role="tab" aria-selected={tab === "approve"} className={tab === "approve" ? "on" : ""} onClick={() => setTab("approve")}>{tr("Cần duyệt")}{pending.length > 0 && <i className="tk-badge warn">{pending.length}</i>}</button>
           <button role="tab" aria-selected={tab === "jobs"} className={tab === "jobs" ? "on" : ""} onClick={() => setTab("jobs")}>{tr("Việc tự động")}{(tasks?.length ?? 0) > 0 && <i className="tk-count">{tasks!.length}</i>}</button>
         </div>
-        <span style={{ flex: 1 }} />
         {tab === "results" && (tasks?.length ?? 0) > 1 && <Dropdown className="tk-filter" label="Lọc theo việc" align="end" minWidth={220} value={filter} onChange={setFilter} options={[{ value: "", label: "Mọi việc" }, ...tasks!.map((t) => ({ value: t.id, label: t.title, notr: true }))]} />}
         {tab === "results" && unread > 0 && !bkR.on && <button className="btn" onClick={() => read("all")}>{tr("Đánh dấu đã đọc hết")}</button>}
         {tab === "results" && <BulkButton b={bkR} />}
