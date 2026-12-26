@@ -391,6 +391,17 @@ try {
     const AG = SUBS.agyModels(["Fetching available models...", "gemini-3.8-flash-high\tGemini 3.8 Flash (High)", "gemini-3.8-flash-low\tGemini 3.8 Flash (Low)", "claude-sonnet-4-6\tClaude Sonnet 4.6 (Thinking)", "gpt-oss-120b-medium\tGPT-OSS 120B (Medium)"]);
     ok(AG.length === 3 && AG[0].name === "Gemini 3.8 Flash" && AG[0].variants.high === "gemini-3.8-flash-high" && AG[1].name === "Claude Sonnet 4.6 (Antigravity)" && AG[1].variants.default === "claude-sonnet-4-6"
       && AG[2].id === "gpt-oss-120b" && AG[2].name === "GPT-OSS 120B (Antigravity)" && AG[2].variants.medium === "gpt-oss-120b-medium", "agyModels: hiện đủ mọi model agy trả về (Gemini trước, Claude / GPT qua Antigravity sau), gộp biến thể effort", JSON.stringify(AG));
+    // Mức nỗ lực chọn được của từng model gói: đúng mức CLI có, model không có mức nào thì gửi danh sách rỗng.
+    const lv = (cli, id) => SUBS.planEfforts(cli, AG.find((m) => m.id === id)).join(" ");
+    ok(lv("agy", "gemini-3.8-flash") === "low high" && lv("agy", "gpt-oss-120b") === "" && lv("agy", "claude-sonnet-4-6") === ""
+      && SUBS.planEfforts("codex", { id: "gpt-5.5", efforts: ["low", "medium", "high", "xhigh", "ultra"] }).join(" ") === "low medium high extra"
+      && SUBS.planEfforts("claude", { id: "haiku", real: "claude-haiku-4-5" }).length === 0
+      && SUBS.planEfforts("claude", { id: "opus" }).length === 5,
+    "mức nỗ lực của model gói: theo biến thể của agy, danh sách của Codex, model thật của tên gọi tắt Claude", AG);
+    const wire = (id) => subs.flatMap((p) => p.models).find((m) => m.key === id)?.efforts;
+    ok(wire("sub-codex/gpt-5.5")?.join(" ") === "low medium high extra" && wire("sub-codex/gpt-6.1-sol") === undefined
+      && wire("sub-agy/claude-sonnet-4-6")?.length === 0, "bộ chọn nhận mức riêng của model, trùng bộ mức của hãng thì không gửi",
+    [wire("sub-codex/gpt-5.5"), wire("sub-codex/gpt-6.1-sol"), wire("sub-agy/claude-sonnet-4-6")]);
     ok(codexModels.includes("gpt-6.1-sol") && !codexModels.includes("codex-internal"), "Codex: danh sách model thật từ app-server (bỏ model ẩn)", codexModels.join());
     // Lượt chat qua gói: lượt đầu mở phiên, lượt sau nối tiếp (resume), sửa lịch sử thì mở phiên mới kèm lịch sử.
     const conv = "conv-sub-1";

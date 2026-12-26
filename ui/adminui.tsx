@@ -12,7 +12,7 @@ import * as I from "./icons";
 import { Dropdown } from "./listbox";
 import { UsageAdmin, UsageIcon } from "./usageui";
 import type { AuthUser, Providers } from "./auth";
-import { ALL, allowsModel, effortsFor, FEATURES, FULL_CONN, type ConnPolicy, type Effort, type Perms, type ProviderInfo } from "../shared/catalog";
+import { ALL, allowsModel, clampEffort, FEATURES, FULL_CONN, modelEfforts, type ConnPolicy, type Effort, type Perms, type ProviderInfo } from "../shared/catalog";
 import { DIRECTORY } from "../shared/connectordir";
 const COMPOSIO = "composio";
 import { ModelLogo } from "./brands";
@@ -124,7 +124,7 @@ function ModelChips({ catalog, value, onChange, allLabel, allHint, Toggle }: { c
   );
 }
 
-const LEVEL: Record<Effort, string> = { max: "Max (no limit)", extra: "Extra high", high: "High", medium: "Medium", low: "Low" };
+const LEVEL: Record<Effort, string> = { max: "Max (no limit)", extra: "Extra high", high: "High", medium: "Medium", low: "Low", minimal: "Minimal" };
 
 // Giới hạn mức nỗ lực cao nhất: một mức chung cho mọi model, và mức riêng cho từng model (mặc định theo mức chung).
 function EffortLimits({ catalog, models, value, onChange }: { catalog: ProviderInfo[]; models: string[]; value: Record<string, Effort> | undefined; onChange: (v: Record<string, Effort>) => void }) {
@@ -143,11 +143,12 @@ function EffortLimits({ catalog, models, value, onChange }: { catalog: ProviderI
         <Dropdown<Effort> label="Effort limit for all models" className="adm-effsel" align="end" minWidth={220} value={all} onChange={(v) => set(ALL, v)} options={(["max", "extra", "high", "medium", "low"] as Effort[]).map((k) => [k, LEVEL[k]] as const)} />
       </div>
       {shown.map((p) => p.models.map((m) => {
-        const levels = effortsFor(p.kind).slice().reverse();
+        const levels = modelEfforts(p.kind, m).slice().reverse(), own = cur[m.key];
+        if (!levels.length) return null; // model không có mức nào để giới hạn
         return (
           <div key={m.key} className="adm-perm-row adm-eff-row">
             <div className="adm-eff-name"><ModelLogo k={m.key} name={m.name} size={15} /><span data-notr>{m.name}</span></div>
-            <Dropdown<Effort | ""> label={`Effort limit for ${m.name}`} className="adm-effsel" align="end" minWidth={220} value={cur[m.key] ?? ""} onChange={(v) => set(m.key, v)}
+            <Dropdown<Effort | ""> label={`Effort limit for ${m.name}`} className="adm-effsel" align="end" minWidth={220} value={own ? clampEffort(own, "max", levels) : ""} onChange={(v) => set(m.key, v)}
               options={[["", `Same as all models (${LEVEL[all].replace(/ \(.+\)$/, "")})`] as const, ...levels.map((k) => [k, k === levels[0] && k !== "max" ? `${LEVEL[k]} (model max)` : LEVEL[k]] as const)]} />
           </div>
         );

@@ -5,7 +5,7 @@ import { enabledSkills, recordUse, type Skill } from "../skillstore";
 import { skillsPrompt, skillTools, type ToolRun } from "../skillruntime";
 import { can, canModel, deniedMsg, limit, modelDeniedMsg, permsOf, type UserRow } from "../authstore";
 import {
-  clampEffort, connPolicy, effortCap, isEffort, legacyModel, type CapsState,
+  clampEffort, connPolicy, effortCap, EFFORTS, isEffort, legacyModel, type CapsState,
 } from "../../shared/catalog";
 import { asSurface } from "../../shared/surface";
 import { catalog, shownModels, pickDefault, resolveModel } from "../providers";
@@ -37,7 +37,7 @@ import { convUntrusted, deskTainted, markDeskTaint } from "../convtrust";
 import { CODE_RULES, runCodeTool, runner } from "../coderun";
 import type { OutFile } from "../outputs";
 import { anthropicWebSearch, isFrontier } from "../../shared/modelrules";
-import { untested } from "../modelreg";
+import { effortsOf, untested } from "../modelreg";
 import { chatOnce, HttpErr, vendorSay, toAnthropic, toOpenAI, toResponses, withPages } from "../llmcall";
 import { apiAgreed, prewarmClaude, sessionPlain, SUB, subCli, subTurn } from "../ai/subs";
 import { planResetMsg, sharedKeyMsg } from "../limitmsg";
@@ -851,6 +851,9 @@ async function deskOf(
     return null;
   }
 }
+/** Mức nỗ lực cho model của gói: giới hạn quản trị viên đặt cũng áp cho gói; hạ theo model là việc của subs.ts. */
+const planEffort = (e: unknown, user: UserRow, model: string) =>
+  (isEffort(e) ? clampEffort(e, effortCap(permsOf(user).effort, model), [...EFFORTS]) : undefined);
 // Lượt này có nên làm trên Chrome của người dùng qua tiện ích không. Chỉ hỏi khi lượt có công cụ của máy Mac: hỏi phải
 // qua dịch vụ workspace, lượt chat thường không cần chờ thêm.
 const chromeHere = (uid: string, body: Record<string, unknown>, browse: boolean, st: CapsState | null) => async () =>
@@ -1022,7 +1025,7 @@ async function chatTurn(
         job: cont ? CONT_JOB : undefined,
         user: c.user, model, system: am ? ARTIFACT_SYSTEM : [system || (planSys || toolSys ? "Bạn là một trợ lý AI hữu ích." : ""), planSys, toolSys, contextOf(body, c.user), pinnedBlock(body.pinned)].filter(Boolean).join("\n\n"),
         ephemeral: body.incognito === true, messages: msgs, conv: am ? undefined : convId,
-        effort: isEffort(wanted) ? wanted : wanted === "auto" ? autoEffort(routeInput(body, c.user)) : undefined,
+        effort: planEffort(wanted === "auto" ? autoEffort(routeInput(body, c.user)) : wanted, c.user, model),
         signal: steer ? steer.arm() : turnSignal(), onInject: steer?.onInject, cut: steer?.cut, onPhase: steer?.onPhase,
         onSession: steer?.onSession,
         onDelta: say, onToolUse: am ? undefined : toolUseSeen,
@@ -1276,7 +1279,8 @@ async function chatTurn(
   // Mức nỗ lực người dùng chọn, hạ xuống giới hạn quản trị viên đặt cho model này (quản trị viên không bị giới hạn).
   // "auto": mức nỗ lực theo độ khó của yêu cầu (việc dễ trả lời nhanh, việc khó suy nghĩ kỹ).
   const want = wanted === "auto" ? autoEffort(routeInput(body, c.user)) : wanted;
-  const effort = isEffort(want) ? clampEffort(want, effortCap(permsOf(c.user).effort, model), t.kind) : undefined;
+  const effort = isEffort(want) ? clampEffort(want, effortCap(permsOf(c.user).effort, model),
+    effortsOf(t.kind, t.provider, t.model)) : undefined;
   if (feature === "artifact") {
     if (!capsState(c.user).caps.ai) return Response.json({ error: "Artifact dùng AI đang tắt. Bật trong Cài đặt → Khả năng." }, { status: 403 });
     limit("artai:" + c.user.id, 120, 10 * 60_000);

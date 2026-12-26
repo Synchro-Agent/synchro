@@ -6,11 +6,12 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { DATA_DIR, db, getSetting, setSetting } from "./authstore";
-import { ALL, codeViewOnly, modelKey, splitKey, type ModelInfo, type ProviderInfo, type ProviderKind }
-  from "../shared/catalog";
+import {
+  ALL, codeViewOnly, effortsFor, modelKey, splitKey, type ModelInfo, type ProviderInfo, type ProviderKind,
+} from "../shared/catalog";
 import { datedDuplicate, nonChat, providerPrice } from "../shared/modelrules";
 import {
-  absentRows, refusedNow, regLate, regMark, regPinned, regShows, replacementOf, syncListed, untested,
+  absentRows, effortsOf, refusedNow, regLate, regMark, regPinned, regShows, replacementOf, syncListed, untested,
   withReplacements,
 } from "./modelreg";
 import type { Listed, ModelCaps } from "./modelreg";
@@ -295,7 +296,11 @@ const parse = (s: string) => { try { return JSON.parse(s) as { id: string; name:
 // Danh sách đã lưu cũng lọc lại, để model vừa thành đời cũ biến mất mà không cần làm mới khóa. Sổ model quyết định thêm: model mới chưa thử đạt,
 // model quản trị viên ẩn, model đã cũ thì không hiện; model quản trị viên ghim thì hiện cả khi là đời cũ.
 const stored = (r: Row) => parse(r.models).filter((m) => listed(r.kind, r.id, m.id));
-const info = (key: string, id: string, name: string): ModelInfo => ({ key, id, name, ...regMark(key) });
+const info = (p: { id: string; kind: ProviderKind }, m: { id: string; name: string }): ModelInfo => {
+  const key = modelKey(p.id, m.id), efforts = effortsOf(p.kind, p.id, m.id);
+  return { key, id: m.id, name: m.name, ...regMark(key),
+    ...(efforts.join() === effortsFor(p.kind).join() ? {} : { efforts }) };
+};
 
 // Logo của nhà cung cấp tương thích OpenAI theo địa chỉ API: hãng đã biết (api.groq.com → groq), tên miền công khai khác → "site" (biểu tượng trang
 // tải hộ qua /api/favicon?p=<id>), địa chỉ nội bộ / máy riêng → không có (giao diện lấy logo theo dòng model hoặc chữ cái đầu).
@@ -324,11 +329,11 @@ export async function catalog(): Promise<ProviderInfo[]> {
     have.add(r.id);
     if (isService(r.kind)) continue;
     const logo = r.kind === "compatible" ? logoHint(r.base_url ?? "") : undefined;
-    out.push({ id: r.id, name: r.name, kind: r.kind, models: stored(r).map((m) => info(modelKey(r.id, m.id), m.id, m.name)), ...(logo ? { logo } : {}) });
+    out.push({ id: r.id, name: r.name, kind: r.kind, models: stored(r).map((m) => info(r, m)), ...(logo ? { logo } : {}) });
   }
   const v = envProvider();
   const vlogo = v?.kind === "compatible" ? logoHint(v.base) : undefined;
-  if (v && !have.has(v.id)) out.unshift({ id: v.id, name: v.name, kind: v.kind, models: (await envModels(v)).map((m) => info(modelKey(v.id, m.id), m.id, m.name)), ...(vlogo ? { logo: vlogo } : {}) });
+  if (v && !have.has(v.id)) out.unshift({ id: v.id, name: v.name, kind: v.kind, models: (await envModels(v)).map((m) => info(v, m)), ...(vlogo ? { logo: vlogo } : {}) });
   return out.filter((p) => p.models.length);
 }
 

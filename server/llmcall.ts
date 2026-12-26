@@ -3,10 +3,10 @@
 // Gemini và các nhà cung cấp tương thích OpenAI dùng /chat/completions.
 import "server-only";
 import type { Target } from "./providers";
-import type { Effort } from "../shared/catalog";
+import { clampEffort, type Effort } from "../shared/catalog";
 import { noteResponse, type CallTime } from "./usage";
 import { noteProviderResponse } from "./tracing";
-import { learnFromRetry, modelParams } from "./modelreg";
+import { effortsOf, learnFromRetry, modelParams } from "./modelreg";
 import { visionUnsupported } from "../shared/modelrules";
 import { classify, noteOddRefusal } from "./ai/errors";
 import { fitClaudeImages, repairClaudeImages } from "./ai/claudeimages";
@@ -394,29 +394,22 @@ export async function anthropicCall(
     return j;
   });
 }
-// Mức nỗ lực → tham số của từng hãng ("extra" là xhigh). Gemini chỉ tới high (đã hạ sẵn ở clampEffort). Không chọn thì để model dùng mặc định.
-// Grok: reasoning_effort low / medium / high / xhigh, chỉ từ Grok 4.5 trở lên (và bản nhiều agent); DeepSeek: low / high / max.
-// Sổ model (server/modelreg.ts): model hãng báo không có mức nỗ lực thì không gửi; chỉ có một số mức thì hạ xuống mức gần nhất nó nhận;
-// model dùng chế độ suy nghĩ thích ứng (Claude đời mới) thì gửi thinking: { type: "adaptive" } cùng mức nỗ lực.
-const LEVELS = ["low", "medium", "high", "xhigh", "max"];
-const fitLevel = (v: string, ok?: string[] | null) => (!ok?.length || ok.includes(v) ? v : [...ok].sort((a, b) => LEVELS.indexOf(a) - LEVELS.indexOf(b)).filter((x) => LEVELS.indexOf(x) <= LEVELS.indexOf(v)).pop() ?? ok[0]);
+// Mức nỗ lực → tham số của từng hãng ("extra" là xhigh). Không chọn thì để model dùng mặc định. Model không có mức nào
+// thì không gửi, chỉ có một số mức thì gửi mức gần nhất nó nhận (sổ model và shared/effortlevels.ts); model dùng chế độ
+// suy nghĩ thích ứng (Claude đời mới) thì gửi thinking: { type: "adaptive" } cùng mức nỗ lực.
 export function effortParams(t: Pick<Target, "kind"> & { model?: string; provider?: string }, e?: Effort): Record<string, unknown> {
   if (!e) return {};
-  const v0 = e === "extra" ? "xhigh" : e;
-  const p = paramsOf(t);
-  if (p?.effort && !p.effort.length) return t.kind === "anthropic" && p.thinking === "adaptive" ? { thinking: { type: "adaptive" } } : {};
-  const v = t.kind === "anthropic" ? fitLevel(v0, p?.effort) : v0;
-  if (t.kind === "anthropic") return { ...(p?.thinking === "adaptive" ? { thinking: { type: "adaptive" } } : {}), output_config: { effort: v } };
+  const ok = effortsOf(t.kind, t.provider, t.model);
+  const think = t.kind === "anthropic" && paramsOf(t)?.thinking === "adaptive" ? { thinking: { type: "adaptive" } } : {};
+  if (!ok.length) return think;
+  const fit = clampEffort(e, "max", ok), v = fit === "extra" ? "xhigh" : fit;
+  if (t.kind === "anthropic") return { ...think, output_config: { effort: v } };
   if (t.kind === "openai") return { reasoning: { effort: v } };
-  if (t.kind === "google") return { reasoning_effort: v === "xhigh" || v === "max" ? "high" : v };
-  if (t.kind === "xai") return t.model && !grokEffort(t.model) ? {} : { reasoning_effort: v === "max" ? "xhigh" : v };
-  if (t.kind === "deepseek") return { reasoning_effort: v === "max" ? "max" : v === "low" ? "low" : "high" };
+  if (t.kind === "google" || t.kind === "xai" || t.kind === "deepseek") return { reasoning_effort: v };
   return {};
 }
 
 // ---- Grok (xAI) và DeepSeek qua /chat/completions ----
-/** Grok nhận reasoning_effort từ 4.5 trở lên (và bản nhiều agent); model cũ hơn không có tham số này. */
-const grokEffort = (model: string) => /^grok-(4\.[5-9]|[5-9])|multi-agent/i.test(model);
 /** DeepSeek Flash đọc được ảnh; V4 Pro chỉ nhận chữ. */
 export const deepseekVision = (model: string) => /flash|vision/i.test(model);
 const NO_IMAGE = "[Ảnh đính kèm: model này chỉ đọc chữ nên không xem được ảnh. Nói với người dùng chọn DeepSeek Flash hoặc model khác nếu cần đọc ảnh.]";
