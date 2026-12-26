@@ -508,7 +508,9 @@ html[data-ui-font="Serif"] body{font-family:Georgia,serif}
 .usermenu .menu-item{height:36px;gap:14px;font-size:var(--fs-3)}
 [data-theme="dark"] .menu{background:#222}
 [data-theme="dark"] .menu-item:hover{background:#2d2d2d}
-.model-menu{width:420px;overflow:visible}
+.model-menu{width:420px;overflow:visible;display:flex;flex-direction:column}
+.model-menu>*{flex:none}
+.mm-list{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
 .mtag{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-1);line-height:18px;padding:0 6px;border-radius:var(--r-pill);background:var(--hover);color:var(--text-2)}
 .mtag.warn{background:rgba(217,160,40,.14);color:#e0a43a}
 .mtag.mnew{background:rgba(52,140,90,.14);color:#2f7d4f;font-weight:var(--fw-title)}
@@ -2114,9 +2116,6 @@ b,strong,th{font-weight:var(--fw-strong)}
 @media (max-width:480px){.dl-dock span{width:32px;height:32px}
 }
 
-/* Bộ chọn model: ghi chú khi quản trị viên giới hạn mức nỗ lực */
-.msub-cap{display:flex;align-items:center;gap:6px;margin:4px 0 0;padding-top:8px;border-top:.5px solid var(--border)}
-.msub-cap svg{flex:none}
 .menu-item.locked[aria-disabled="true"]{cursor:default}
 .adm-eff-name span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
@@ -2187,7 +2186,7 @@ b,strong,th{font-weight:var(--fw-strong)}
 
 
 /* Composio: connector chính ở đầu trang Connectors. */
-.cpo-card{margin-bottom:6px}.zap-card{margin-top:12px}
+.cpo-card{margin:16px 0 6px}.zap-card{margin-top:12px}
 .cpo-main{cursor:default}
 .cpo-what{margin:0 16px 12px;font-size:var(--fs-label);line-height:1.55;color:var(--text-2)}
 .cpo-note{margin:0 16px 14px;padding:9px 12px;border-radius:10px;background:var(--bg-2,rgba(127,127,127,.08));font-size:var(--fs-label);line-height:1.5;color:var(--text-2)}
@@ -2239,7 +2238,7 @@ b,strong,th{font-weight:var(--fw-strong)}
 .cn-warn svg{flex:none;margin-top:2px;color:#d99a1b}
 @media (max-width:640px){
   
-  .dd.cn-perm{min-width:0;max-width:150px}
+  .dd.cn-perm{min-width:0;max-width:185px}
   
   
   
@@ -2740,6 +2739,8 @@ html body .menu.art-style-menu{--gl-fill:var(--card);background:var(--card);min-
 
 .hub-empty{display:flex;gap:10px;align-items:flex-start;padding:14px 16px;border:1px dashed var(--border-strong);border-radius:var(--r-card);font-size:var(--fs-label);line-height:1.5;color:var(--text-3)}
 .hub-empty svg{flex:none;margin-top:1px}
+/* Có nút: chữ đứng ngang giữa nút, nút sát mép phải. */
+.hub-empty:has(.btn){align-items:center;margin-top:12px}.hub-empty:has(.btn)>span{flex:1;min-width:0}
 .hub-drop{position:absolute;inset:-6px;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:2px dashed var(--accent);border-radius:var(--r-card);background:var(--card);color:var(--text-2);pointer-events:none;backdrop-filter:blur(2px)}
 .hub-drop b{font-weight:var(--fw-strong);color:var(--text)}
 .hub-drop span{font-size:var(--fs-label);color:var(--text-3)}

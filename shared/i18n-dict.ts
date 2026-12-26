@@ -231,7 +231,7 @@ export const VI2EN: Record<string, string> = {
   "Bung đoạn code bị ẩn": "Expand hidden code",
   "Đọc văn bản": "Text to Speech", "Chép lời": "Speech to Text", "Giọng nói": "Voices", "Âm thanh": "Audio", "Lồng tiếng & Studio": "Dubbing & Studio",
   "Mới": "New", "Dự án": "Projects", "Tùy chỉnh": "Customize", "Đoạn chat và tác vụ": "Chats and tasks", "Chưa có đoạn chat nào": "No chats yet",
-  "Gói Free ·": "Free plan ·", "Nâng cấp": "Upgrade", "Đoạn chat": "Chat", "Trung bình": "Medium", "Thấp": "Low", "Cao": "High", "Cao hơn": "Higher", "Tối đa": "Max",
+  "Gói Free ·": "Free plan ·", "Nâng cấp": "Upgrade", "Đoạn chat": "Chat", "Trung bình": "Medium", "Thấp": "Low", "Cao": "High", "Cao hơn": "Extra high", "Tối đa": "Max",
   "Viết": "Write", "Học tập": "Learn", "Lập trình": "Code", "Cuộc sống": "Life stuff", "Lựa chọn của Synchro": "Synchro's choice",
   "Đóng thanh bên": "Close sidebar", "Mở thanh bên": "Open sidebar", "Dự án mới": "New project", "Tìm kiếm": "Search", "Ẩn danh": "Incognito",
   "Hôm nay tôi có thể giúp gì cho bạn?": "How can I help you today?", "Thêm": "Add", "Nhập bằng giọng nói": "Dictate", "Chọn micro": "Choose microphone", "Chế độ giọng nói": "Voice mode",
@@ -247,8 +247,6 @@ export const VI2EN: Record<string, string> = {
   "Nâng cấp lên Max hoặc Pro ↗": "Upgrade to Max or Pro ↗",
   "Tải lên hoặc thêm tệp": "Upload or add files", "Chụp ảnh màn hình": "Take a screenshot", "Thêm vào dự án": "Add to project",
   "Hệ thống thiết kế": "Design system", "Thêm plugin": "Add plugins", "Tìm kiếm trên web": "Web search", "Bộ nhớ": "Memory", "Mức độ nỗ lực": "Effort",
-  "Mức nỗ lực cao hơn đồng nghĩa với phản hồi kỹ lưỡng hơn, nhưng mất nhiều thời gian hơn và dùng hết giới hạn của bạn nhanh hơn.": "Higher effort means more thorough responses, but takes longer and uses up your limits faster.",
-  "Mức Tối đa dùng giới hạn nhanh hơn từ 5 lần": "Max uses your limits at least 5× faster",
   "Cài đặt": "Settings", "Ngôn ngữ": "Language", "Trợ giúp": "Help", "Nâng cấp gói": "Upgrade plan", "Tải ứng dụng và tiện ích mở rộng": "Get apps and extensions", "Tìm hiểu thêm": "Learn more", "Đăng xuất": "Log out",
   "Chọn ngôn ngữ của bạn": "Choose your language", "Tìm ngôn ngữ": "Search languages",
   "Đóng": "Close", "Xóa": "Delete", "Hủy": "Cancel", "Lưu": "Save", "Gửi": "Send", "Sao chép": "Copy", "Chia sẻ": "Share", "Đổi tên": "Rename", "Thử lại": "Retry",
@@ -704,8 +702,6 @@ Object.assign(VI2EN, {
 RULES_EN.push(
   [/^Tải cho (.+)$/, (m) => `Download for ${m[1]}`],
   [/^Ứng dụng cho (.+) đang được phát triển, sẽ sớm ra mắt\.$/, (m) => `The ${m[1]} app is in development and coming soon.`],
-  [/^Quản trị viên giới hạn model này tối đa ở mức (.+)\.$/, (m) => `Your administrator limits this model to ${VI2EN[m[1]] ?? m[1]} effort at most.`],
-  [/^Quản trị viên giới hạn (.+) tối đa ở mức (.+)$/, (m) => `Your administrator limits ${m[1]} to ${VI2EN[m[2]] ?? m[2]} effort at most`],
 );
 Object.assign(VI2EN, {
   "Đã dùng": "Used", "Cho phép dùng công cụ": "Allow tool use", "Công cụ này có thể tạo, sửa hoặc xóa dữ liệu trong ứng dụng của bạn.": "This tool can create, change or delete data in your app.",

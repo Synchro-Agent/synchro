@@ -1,7 +1,7 @@
 // Kiểm thử giao diện bằng Chrome ẩn (hồ sơ riêng) trên npm run dev:mock. Chạy tay: node tests/ui/inline-over.mjs [tệp.json]
 // B5 bước 4: chỗ style nội dòng từng thua khai báo !important (gỡ !important thì style nội dòng thắng, vòng rà B5 tìm ra), ở 1440 / 768 / 390px:
-// - ô soạn tin trang dự án: menu +, menu model, menu con Mức độ nỗ lực và menu micro có chiều cao (không sập vì top + bottom cùng đặt), mở
-//   xuống dưới ô soạn tin, menu con Mức độ nỗ lực cao đúng theo nội dung (không bị kéo dãn bằng menu model);
+// - ô soạn tin trang dự án: menu +, menu model (kèm thanh mức nỗ lực) và menu micro có chiều cao (không sập vì top + bottom cùng đặt), mở
+//   xuống dưới ô soạn tin, thanh mức nỗ lực nằm trọn trong menu;
 // - Cài đặt (General, Account, Administrator): hàng đầu mỗi tấm có viền trên 1px, h3 margin 28/10 (0 khi đứng đầu trang), ô
 //   trong hàng rộng 100% và nút chủ đề đệm 8px khi ≤860px.
 // Ghi số đo ra tệp JSON (nếu có) để so hai phiên bản (vd. trước / sau một lần đổi CSS): node -e so hai tệp, hoặc diff.
@@ -51,7 +51,6 @@ const click = async (expr) => {
   for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await P("Input.dispatchMouseEvent", { type, x: r[0], y: r[1], button: "left", clickCount: 1 });
   return true;
 };
-const hover = async (expr) => { const r = await ev(`(() => { const el = ${expr}; if (!el) return null; const b = el.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`); if (r) await P("Input.dispatchMouseEvent", { type: "mouseMoved", x: r[0], y: r[1] }); return !!r; };
 const esc = async () => { for (const type of ["keyDown", "keyUp"]) await P("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); };
 // Tắt chuyển động (lớp khai báo đầu tiên, như cascade.mjs): đo khung menu khi đã đứng yên.
 const FREEZE = `(() => { let first = null;
@@ -114,14 +113,14 @@ for (const v of VIEWS) {
       "menu +: tấm phủ sát đáy màn hình", JSON.stringify(sheet));
   } else check("menu +", await ev(box(".pj-compose .plus-menu")));
   await esc(); await sleep(300);
-  // Menu model → Mức độ nỗ lực.
+  // Menu model và thanh mức nỗ lực ở cuối.
   await click(`document.querySelector(".pj-compose .model-btn")`); await sleep(600);
   check("menu model", await ev(box(".pj-compose .model-menu")));
-  const eff = `[...document.querySelectorAll(".pj-compose .model-menu .menu-item")].find((e) => e.textContent.trim().startsWith("Mức độ nỗ lực"))`;
-  await hover(eff); await click(eff); await sleep(600);
-  const r = await ev(box(".pj-compose .model-sub:not(.msub-models)"));
-  check("menu con Mức độ nỗ lực", r);
-  ok(r && Math.abs(r.h - r.content) <= 2, "menu con Mức độ nỗ lực: cao đúng theo nội dung (không bị kéo dãn)", JSON.stringify(r));
+  // Mức nỗ lực chỉnh ngay trong menu (tests/ui/effort-slider.mjs thử kỹ), ở đây chỉ canh nó không bị cắt khi menu mở xuống.
+  const eff = await ev(`(() => { const e = document.querySelector(".pj-compose .model-menu .eff")?.getBoundingClientRect(),
+    m = document.querySelector(".pj-compose .model-menu").getBoundingClientRect();
+    return e && { b: e.bottom, m: m.bottom, h: e.height, view: innerHeight }; })()`);
+  ok(eff && eff.h > 40 && eff.b <= eff.m && eff.m <= eff.view, "thanh mức nỗ lực thấy trọn trong menu", JSON.stringify(eff));
   await esc(); await sleep(200); await esc(); await sleep(300);
   // Menu micro.
   if (await click(`document.querySelector(".pj-compose .mic-wrap .chev")`)) {
