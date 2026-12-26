@@ -135,7 +135,7 @@ type CxData = { connectors: Conn[]; composio?: ComposioInfo; err?: boolean };
 import { wantsIntro } from "./introflag";
 import { startWarmPing, warmChoice } from "./warmping";
 import {
-  decodeSettingsTab, hashStep, readViewHash, settingsHash, settingsRedirect, viewHash,
+  decodeSettingsTab, hashStep, readViewHash, settingsHash, settingsRedirect, settingsTab as asSettingsTab, viewHash,
 } from "./hashnav";
 import { Spinner } from "./spinner";
 import { toastBelow, useUnderMenu } from "./toastplace";
@@ -1445,7 +1445,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const q = new URLSearchParams(location.search);
     const tab = q.get("settings");
     if (!tab) return;
-    setSettingsTab(tab);
+    setSettingsTab(asSettingsTab(tab));
     setModal("settings");
     // Lý do cụ thể (đã hủy, tài khoản đó gắn với người khác…) nói rõ hơn câu chung trong msg.
     const err = q.get("auth_error"), msg = q.get("msg");
@@ -2708,6 +2708,9 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       hay: "autopilot hop thu inbox tac vu nen lich hen cron ket qua tu dong" },
     { id: "hub", label: "Kho kỹ năng", icon: <I.Plugins size={16} />, hay: "skill hub plugin thu vien", run: goCustom },
     { id: "connectors", label: "Connectors", icon: <I.Connectors size={16} />, hay: "connectors mcp ket noi", run: goConnectors },
+    { id: "extension", label: "Extension", icon: <I.M icon="AppWindow" size={16} />,
+      hay: "extension tien ich chrome trinh duyet ghep noi browser",
+      run: () => { setSettingsTab("Extension"); setModal("settings"); } },
     ...(caps.art !== false ? [{ id: "artifacts", label: "Artifacts", icon: <I.Shapes size={16} />, hay: "ung dung apps", run: () => setView("artifacts") }] : []),
     // Mục quản trị viên đã tắt thì không có lệnh; chỉ khóa vì chưa xác minh email thì bấm vào được mời xác minh.
     ...(viewAllowed("speech") || gated("speech") ? [{ id: "speech", label: "Speech", icon: <I.Speech size={16} />,

@@ -3,6 +3,7 @@ import { DIRECTORY } from "./connectordir";
 import { UX_EN2VI, UX_RULES_VI } from "./i18n-ux";
 import { OPS_EN2VI, OPS_RULES_VI } from "./i18n-ops";
 import { MODELS_EN2VI } from "./i18n-models";
+import { EXT_EN2VI } from "./i18n-ext";
 import { AUTH_EN2VI } from "./i18n-auth";
 import { FX_EN2VI } from "./i18n-features";
 import { BUG_EN2VI } from "./i18n-bugreport";
@@ -886,23 +887,8 @@ Object.assign(EN2VI, {
   "This server has no workspace service yet, so there is no browser.": "Máy chủ chưa bật dịch vụ workspace nên chưa có trình duyệt.",
 });
 Object.assign(EN2VI, {
-  "Synchro can open websites and click, type, fill in forms, and finish tasks on the web for you, with any model: in its own browser, which you watch live next to the chat, or in your own Chrome through the Synchro extension. You can take over or stop it at any time. Sign-ins are kept for next time.":
-    "Synchro mở trang web rồi tự bấm, gõ, điền biểu mẫu và làm xong việc trên web cho bạn, với mọi model: trong trình duyệt của nó (bạn xem trực tiếp cạnh khung chat), hoặc ngay trên Chrome của bạn qua tiện ích Synchro. Bạn giành lại quyền điều khiển hay dừng bất cứ lúc nào. Các lần đăng nhập được giữ cho lần sau.",
   "Your administrator has not enabled Levitate and Cloud sandbox for your account, so Synchro's own browser is off. Your own Chrome still works through the extension.":
     "Quản trị viên chưa bật Levitate và Cloud sandbox cho tài khoản của bạn nên trình duyệt của Synchro đang tắt. Chrome của bạn vẫn dùng được qua tiện ích.",
-  "Your browser": "Trình duyệt của bạn",
-  ["Install the Synchro extension in Chrome, Edge or Brave and pair it with your account. Synchro then works "
-    + "right in your browser, with the sites you are already signed in to. By default it only uses tabs it opens "
-    + "and tabs you share; you can allow every tab in the extension. Web and Desktop connect separately and work "
-    + "side by side. Each Synchro account pairs its own browsers, on any computer."]:
-    "Cài tiện ích Synchro vào Chrome, Edge hoặc Brave rồi ghép nối với tài khoản của bạn. Từ đó Synchro làm việc ngay "
-    + "trên trình duyệt của bạn, với các trang bạn đã đăng nhập sẵn. Mặc định Synchro chỉ dùng tab nó tự mở và tab bạn "
-    + "chia sẻ; muốn nó dùng mọi tab thì chọn trong cửa sổ tiện ích. Web và Desktop kết nối riêng, dùng song song "
-    + "được. Mỗi tài khoản Synchro ghép nối trình duyệt của mình, trên bất kỳ máy nào.",
-  ["When this is on, Synchro works in your browser unless you ask for its own browser. Web and Desktop each keep "
-    + "their own choice. You can also just say “on my Chrome” in a message."]:
-    "Khi bật, Synchro làm trên trình duyệt của bạn trừ khi bạn nhờ dùng trình duyệt của Synchro. Web và Desktop mỗi "
-    + "nơi nhớ lựa chọn riêng. Bạn cũng có thể chỉ cần nói “trên Chrome của tôi” trong tin nhắn.",
 });
 // Nhật ký quản trị: ghép nối trình duyệt qua tiện ích Synchro.
 EN2VI["Paired a browser (Synchro extension)"] = "Ghép nối trình duyệt (tiện ích Synchro)";
@@ -913,6 +899,7 @@ EN2VI["Signed in inside Synchro Desktop"] = "Đăng nhập ngay trong Synchro De
 // Synchro Code: chế độ quyền, thẻ duyệt, kiểu xem / kiểu trả lời, trạng thái phiên, đồng bộ, trang được phép, cookie, tự sửa / tự lưu trữ PR.
 // Chỉ thêm mục chưa có (không ghi đè bản dịch sẵn có của cùng chữ ở chỗ khác).
 const addNew = (d: Record<string, string>, o: Record<string, string>) => { for (const [k, v] of Object.entries(o)) if (!Object.prototype.hasOwnProperty.call(d, k)) d[k] = v; };
+addNew(EN2VI, EXT_EN2VI);
 addNew(EN2VI, UX_EN2VI);
 RULES_VI.push(...UX_RULES_VI);
 addNew(EN2VI, OPS_EN2VI);

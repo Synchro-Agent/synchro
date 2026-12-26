@@ -800,6 +800,8 @@ export function AutopilotPage({ say, onOpenChat }: { say: (m: string) => void; m
   const needsChrome = (tasks ?? []).some((t) => t.enabled && t.browser === "user");
   // Khả năng đang tắt trong Cài đặt → Khả năng (người dùng tự tắt, không phải quản trị viên khóa): việc tự động cũng không dùng được.
   const off = caps ? CAPS.filter(([k]) => !caps.caps[k] && !caps.locks[k] && (k !== "net" || caps.caps.code)).map(([, label]) => tr(label)) : [];
+  // Chỉ mỗi điều khiển trình duyệt đang tắt: công tắc đó ở mục Extension.
+  const offAt = off.length === 1 && !caps?.caps.browse ? "Extension" : "Capabilities";
   return (
     <div className="page ds-page tk-page"><div className="page-in tk">
       <header className="ds-head tk-top">
@@ -814,8 +816,9 @@ export function AutopilotPage({ say, onOpenChat }: { say: (m: string) => void; m
       <Composer say={say} onPlan={(plan) => setEdit({ plan })} onManual={() => setEdit("new")} />
       <div className="tk-status">
         <span className="tk-pill ok"><i />{active ? `${active} ${tr("việc đang chạy theo lịch trên máy chủ")}` : tr("Máy chủ Synchro sẵn sàng chạy việc của bạn")}</span>
-        {off.length > 0 && <button type="button" className="tk-pill warn" onClick={() => openSettings?.("Capabilities")} data-tip="Việc tự động không dùng được những khả năng đang tắt. Bấm để mở Cài đặt → Khả năng."><i />{tr("Đang tắt")}: {off.join(", ")}</button>}
-        {chrome?.allowed && <button type="button" className={`tk-pill ${chrome.connected ? "ok" : needsChrome ? "warn" : ""}`} onClick={() => openSettings?.("Capabilities")} data-tip={chrome.connected ? "Việc cần tài khoản của bạn chạy được trên Chrome của bạn" : "Mở Chrome có cài tiện ích Synchro để việc cần tài khoản của bạn chạy được"}>
+        {off.length > 0 && <button type="button" className="tk-pill warn" onClick={() => openSettings?.(offAt)}
+          data-tip="Việc tự động không dùng được những khả năng đang tắt. Bấm để mở Cài đặt."><i />{tr("Đang tắt")}: {off.join(", ")}</button>}
+        {chrome?.allowed && <button type="button" className={`tk-pill ${chrome.connected ? "ok" : needsChrome ? "warn" : ""}`} onClick={() => openSettings?.("Extension")} data-tip={chrome.connected ? "Việc cần tài khoản của bạn chạy được trên Chrome của bạn" : "Mở Chrome có cài tiện ích Synchro để việc cần tài khoản của bạn chạy được"}>
           <i />{chrome.connected ? tr("Chrome của bạn đang kết nối") : chrome.devices.length ? tr("Chrome của bạn chưa kết nối") : tr("Chưa cài tiện ích Synchro cho Chrome")}
         </button>}
       </div>

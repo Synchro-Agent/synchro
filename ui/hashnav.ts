@@ -2,7 +2,15 @@
 
 /** Tên mục trong #s=… — chuỗi mã hóa hỏng (#s=%, #s=%E0) thì về General thay vì ném URIError làm sập cả trang. */
 export function decodeSettingsTab(raw: string): string {
-  try { return decodeURIComponent(raw).trim() || "General"; } catch { return "General"; }
+  try { return settingsTab(decodeURIComponent(raw)); } catch { return "General"; }
+}
+
+// Tên khác người dùng hay gõ, hoặc liên kết cũ ghi, cho mục của tiện ích Chrome.
+const EXTENSION = /^(extensions?|chrome|browser|your browser|trình duyệt( của bạn)?|tiện ích)$/i;
+/** Tên mục trong địa chỉ → tên mục thật của Cài đặt. */
+export function settingsTab(name: string): string {
+  const t = name.trim();
+  return EXTENSION.test(t) ? "Extension" : t || "General";
 }
 
 /** Mục Cài đặt "Synchro Code" của trang chat đã chuyển sang Cài đặt của không gian Code: địa chỉ cũ (dấu trang, liên

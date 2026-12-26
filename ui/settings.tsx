@@ -34,7 +34,7 @@ const ConnectorsPanel = lazyView(() => import("./connectorsui").then((m) => m.Co
 // Mục "This Mac" chỉ có trong Synchro Desktop: web thường không tải.
 const DeskSettingsPanel = lazyView(() => import("./desktop/desksettings").then((m) => m.DeskSettingsPanel),
   <SettingsSkeleton />);
-const ExtSettings = lazyView(() => import("./browserhub").then((m) => m.ExtSettings), null);
+const ExtTab = lazyView(() => import("./exttab").then((m) => m.ExtTab), <SettingsSkeleton />);
 const BrainSettings = lazyView(() => import("./brainui").then((m) => m.BrainSettings), <SettingsSkeleton />);
 const SkillHub = lazyView(() => import("./pluginsui").then((m) => m.SkillHub), <SettingsSkeleton />);
 const ReportBug = lazyView(() => import("./bugreportui").then((m) => m.ReportBug), <SettingsSkeleton />);
@@ -131,8 +131,8 @@ function SitesEditor({ cp, save }: { cp: CodePrefs; save: (p: Partial<CodePrefs>
   );
   return <div className="sites-box">{list("sites", a, setA, "example.com")}{list("blocked", b, setB, "ads.example.com")}</div>;
 }
-// Cookie, dữ liệu duyệt web và danh sách trang của trình duyệt Synchro: dùng cho cả chat và Levitate nên có ở đây (Khả
-// năng → Trình duyệt) và ở Cài đặt của Levitate, cùng một chỗ lưu (/api/code/prefs).
+// Cookie, dữ liệu duyệt web và danh sách trang của trình duyệt Synchro: dùng cho cả chat và Levitate nên có ở đây
+// (mục Extension) và ở Cài đặt của Levitate, cùng một chỗ lưu (/api/code/prefs).
 function BrowserData() {
   const app = useApp();
   const cp = useCodePrefs();
@@ -495,6 +495,15 @@ const RUNNER: Record<string, string> = {
   local: "Local simulation: code runs on this computer inside the macOS sandbox (no access to your files).",
 };
 
+function Extension() {
+  const app = useApp(), st = useCaps();
+  const set = async (k: keyof Caps, x: boolean) => {
+    const err = await setCaps({ [k]: x });
+    if (err) app.say(err);
+  };
+  return <ExtTab kit={{ Row, H, Toggle }} say={app.say} st={st} set={set} confirm={app.confirm} data={<BrowserData />} />;
+}
+
 function Capabilities({ go }: { go: (t: string) => void }) {
   const app = useApp();
   const st = useCaps();
@@ -514,24 +523,8 @@ function Capabilities({ go }: { go: (t: string) => void }) {
       <Row t="Inline visualizations" d="Allow Synchro to create interactive visuals, charts, and diagrams within the conversation.">{t("inl")}</Row>
       <Row t="Critic council" d={<>After Synchro writes code, a web page, or an app, one or two models from other providers review it in the background and point out bugs by line, with a fix you can apply.{!v.art && <span className="cap-note">Turn on Artifacts first.</span>}</>}>{t("crit", !v.art)}</Row>
       <H>Browser</H>
-      <Row t="Browser control" d={<>Synchro can open websites and click, type, fill in forms, and finish tasks on the web for you, with any model: in its own browser, which you watch live next to the chat, or in your own Chrome through the Synchro extension. You can take over or stop it at any time. Sign-ins are kept for next time.
-        {locks.browse === "admin" && locks.mine === "admin" ? <span className="cap-note warn">Your administrator has not enabled a browser for your account: Synchro&apos;s own browser needs Levitate and Cloud sandbox, and your own Chrome needs Your Chrome.</span>
-          : locks.browse === "admin" ? <span className="cap-note warn">Your administrator has not enabled Levitate and Cloud sandbox for your account, so Synchro&apos;s own browser is off. Your own Chrome still works through the extension.</span> : locks.browse === "server" ? <span className="cap-note warn">This server has no workspace service yet, so there is no browser.</span> : null}</>} top>
-        <Toggle on={v.browse} set={(x) => set("browse", x)} disabled={locks.browse === "server" || (!!locks.browse && !v.browse && !v.mine)} /></Row>
-      {locks.mine !== "server" && <>
-        <Row t="Your browser" d={<>
-          Install the Synchro extension in Chrome, Edge or Brave and pair it with your account. Synchro then works right
-          in your browser, with the sites you are already signed in to. By default it only uses tabs it opens and tabs
-          you share; you can allow every tab in the extension. Web and Desktop connect separately and work side by side.
-          Each Synchro account pairs its own browsers, on any computer.
-          {locks.mine === "admin" ? <span className="cap-note warn">Your administrator has not allowed your account to use your own Chrome with Synchro.</span>
-            : <span className="cap-note">When this is on, Synchro works in your browser unless you ask for its own
-              browser. Web and Desktop each keep their own choice. You can also just say “on my Chrome” in a
-              message.</span>}</>}>
-          <Toggle on={v.mine} set={(x) => set("mine", x)} disabled={locks.mine === "admin" || !v.browse || (!v.mine && !st.paired)} /></Row>
-        {locks.mine !== "admin" && <ExtSettings say={app.say} />}
-      </>}
-      {locks.browse !== "server" && <BrowserData />}
+      <Row t="Browser control" d="Your Chrome, Synchro's own browser and the extension have their own page.">
+        <button className="btn" onClick={() => go("Extension")}>Open</button></Row>
       <H>Synchro Desktop</H>
       <Row
         t="Your Mac"
@@ -779,6 +772,7 @@ export function SettingsBody({ tab, theme, setTheme, go }: { tab: string; theme:
     case "Account": return <Account />;
     case "Privacy": return <Privacy go={go} />;
     case "Billing": return <Billing />;
+    case "Extension": return <Extension />;
     case "Capabilities": return <Capabilities go={go} />;
     case "Usage": return <UsageSettings go={go} />;
     case "Brain": case "Memory": return <BrainSettings memory={<Memory />} />;

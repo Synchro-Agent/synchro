@@ -1,7 +1,8 @@
 "use client";
 // Trình duyệt cạnh khung chat và trang Trình duyệt: chọn nơi Synchro làm việc khi bạn nhờ — trình duyệt của Synchro (BrowserPane, xem
 // trực tiếp ngay đây) hoặc Chrome / Edge / Brave của bạn qua tiện ích Synchro (extension/): cài và ghép nối, trạng thái kết nối,
-// Synchro đang làm gì trên Chrome của bạn, nút Dừng. Phần cài đặt + ghép nối (ExtSetup) dùng chung với Cài đặt → Khả năng.
+// Synchro đang làm gì trên Chrome của bạn, nút Dừng. Phần cài đặt + ghép nối (ExtSetup) dùng chung với Cài đặt → Extension
+// (ui/exttab.tsx).
 import "./styles/codeview.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as I from "./icons";
@@ -54,7 +55,7 @@ export function ExtSetup({ st, reload, say, pairOnly }: { st: ExtState | null; r
     const i = setInterval(() => { setNow(Date.now()); reload(); }, 1500);
     return () => clearInterval(i);
   }, [code, fresh, reload]);
-  // Trình duyệt vừa ghép nối xong: nạp lại Cài đặt → Khả năng (trình duyệt đầu tiên thành nơi Synchro làm mặc định).
+  // Trình duyệt vừa ghép nối xong: nạp lại lựa chọn của tài khoản (trình duyệt đầu tiên thành nơi Synchro làm mặc định).
   useEffect(() => { if (fresh) loadCaps(true); }, [fresh?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const left = code ? Math.max(0, code.expiresAt - now) : 0;
   const getCode = async () => {
@@ -111,7 +112,7 @@ export function ExtSetup({ st, reload, say, pairOnly }: { st: ExtState | null; r
 }
 
 /** Việc làm được với hai kết nối. onStop: dừng luôn lượt chat đang chạy ở đây (khung trình duyệt cạnh chat). */
-function useLinkOps(ext: ReturnType<typeof useExt>, say: Say, pair: () => void, onStop?: () => void) {
+export function useLinkOps(ext: ReturnType<typeof useExt>, say: Say, pair: () => void, onStop?: () => void) {
   const { st, reload, setSt } = ext;
   const run = async (body: Record<string, unknown>, done?: string) => {
     try {
@@ -125,6 +126,7 @@ function useLinkOps(ext: ReturnType<typeof useExt>, say: Say, pair: () => void, 
     pair,
     stop: (s: Lane) => { if (s === hereOf(st)) onStop?.(); run({ op: "stop", surface: s }); },
     off: (s: Surface, off: boolean) => { run({ op: "off", surface: s, off }); },
+    rename: (id: string, name: string) => { void run({ op: "rename", id, name }); },
     remove: (id: string, name: string) => { run({ op: "remove", id }, `Đã gỡ ${name}`).then(() => loadCaps(true)); },
   };
 }
@@ -140,7 +142,7 @@ function AddBrowser({ ext, say, add, setAdd }: {
     {add && <ExtSetup st={ext.st} reload={ext.reload} say={say} pairOnly={add === "pair"} />}
   </>;
 }
-type Add = "" | "pair" | "all";
+export type Add = "" | "pair" | "all";
 
 /** Chrome của bạn trong khung trình duyệt: hai kết nối, đang làm gì, Dừng; chưa có trình duyệt nào thì hướng dẫn cài. */
 function ChromePanel({ ext, say, busy, onStop }: {
@@ -148,7 +150,8 @@ function ChromePanel({ ext, say, busy, onStop }: {
 }) {
   const { st, reload } = ext;
   const [add, setAdd] = useState<Add>("");
-  const ops = useLinkOps(ext, say, () => setAdd("pair"), onStop);
+  // Đổi tên chỉ có ở Cài đặt → Extension: khung cạnh chat hẹp, giữ một nút cho mỗi trình duyệt.
+  const ops = { ...useLinkOps(ext, say, () => setAdd("pair"), onStop), rename: undefined };
   if (!st) return <div className="bp-empty"><Spinner className="ag-spin" />Đang kiểm tra…</div>;
   if (!st.allowed) return <div className="brw-off"><I.Globe size={24} /><b>Chrome của bạn</b><span>Máy chủ chưa bật dịch vụ workspace nên chưa nối được trình duyệt của bạn.</span></div>;
   if (!st.devices.length) return (
@@ -221,23 +224,6 @@ export function BrowserHub({ ticket, synchro, prefer, visible, say, onClose, onE
         ? <BrowserPane ticket={ticket} visible={visible} say={say} autoOpen={autoOpen} setAutoOpen={setAutoOpen} onStop={onStop} />
         : view === "synchro" ? <div className="brw-off"><I.Globe size={24} /><b>Trình duyệt của Synchro</b><span>{synchro.reason ?? "Đang kiểm tra…"}</span></div>
         : <ChromePanel ext={ext} say={say} busy={busy} onStop={onStop} />}
-    </div>
-  );
-}
-
-/** Cài đặt → Khả năng → Trình duyệt của bạn: hai kết nối (bật / tắt, gỡ trình duyệt), tải tiện ích, ghép nối thêm. */
-export function ExtSettings({ say }: { say: Say }) {
-  const ext = useExt(true, 5000);
-  const { st, reload } = ext;
-  const [add, setAdd] = useState<Add>("");
-  const ops = useLinkOps(ext, say, () => setAdd("pair"));
-  if (!st?.allowed) return null;
-  return (
-    <div className="cap-ext cap-links">
-      {st.devices.length ? <>
-        <ExtLinks st={st} ops={ops} />
-        <AddBrowser ext={ext} say={say} add={add} setAdd={setAdd} />
-      </> : <ExtSetup st={st} reload={reload} say={say} />}
     </div>
   );
 }

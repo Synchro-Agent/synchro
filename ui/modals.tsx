@@ -295,6 +295,7 @@ export function Settings({ onClose, theme, setTheme, initial = "General", onTab 
     ...(feat?.skills !== false ? [["Skill Hub", <I.Plugins key="pl" />] as [string, React.ReactNode]] : []),
     ...(feat?.connectors !== false || waits
       ? [["Connectors", <I.Connectors key="cn" />] as [string, React.ReactNode]] : []),
+    ["Extension", <I.AppWindow key="ex" />],
   ];
   // Tìm theo tên mục và từng dòng cài đặt (settingsindex.ts), cả chữ gốc lẫn chữ đang hiện. Dòng khớp hiện ngay dưới mục, bấm là tới đúng chỗ.
   const names = [...items, ...custom].map(([n]) => n);

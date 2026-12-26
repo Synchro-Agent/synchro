@@ -4,6 +4,7 @@ import { UX_RULES_EN, UX_VI2EN } from "./i18n-ux";
 import { OPS_RULES_EN, OPS_VI2EN } from "./i18n-ops";
 import { DESIGN_VI2EN } from "./i18n-design";
 import { MODELS_RULES_EN, MODELS_VI2EN } from "./i18n-models";
+import { EXT_VI2EN } from "./i18n-ext";
 import { AUTH_VI2EN } from "./i18n-auth";
 import { FX_VI2EN } from "./i18n-features";
 import { ORCH_RULES_EN, ORCH_VI2EN } from "./i18n-orchestra";
@@ -1427,7 +1428,7 @@ RULES_EN.push(
   [/^Nhấn (.+)$/, (m) => `Pressing ${m[1]}`], [/^Bấm (.+)$/, (m) => `Clicking ${m[1]}`], [/^Rê chuột (.+)$/, (m) => `Hovering ${m[1]}`], [/^Kéo thả (.+)$/, (m) => `Dragging ${m[1]}`], [/^Tải tệp (.+)$/, (m) => `Uploading ${m[1]}`],
   [/^(.+) cho biết$/, (m) => `${m[1]} says`],
 );
-// Chrome của bạn (tiện ích Synchro): khung trình duyệt, cài tiện ích + ghép nối, Cài đặt → Khả năng, lỗi ghép nối, nhật ký thao tác.
+// Chrome của bạn (tiện ích Synchro): khung trình duyệt, cài tiện ích + ghép nối, lỗi ghép nối, nhật ký thao tác.
 Object.assign(VI2EN, {
   "Chrome của bạn": "Your Chrome", "Ghép nối với tài khoản của bạn": "Pair with your account",
   "Từ giờ cứ nhờ Synchro trong khung chat, ví dụ “mở Gmail trên Chrome của tôi”.": "From now on just ask Synchro in the chat, for example “open Gmail in my Chrome”.",
@@ -1541,6 +1542,7 @@ RULES_EN.push([/^(\d+) ảnh không đưa được vào bản chia sẻ nên ng�
 addNew(VI2EN, OPS_VI2EN);
 RULES_EN.push(...OPS_RULES_EN);
 addNew(VI2EN, MODELS_VI2EN);
+addNew(VI2EN, EXT_VI2EN);
 RULES_EN.push(...MODELS_RULES_EN);
 // Dịch một mảnh chèn trong chuỗi ghép (qua từ điển rồi luật dịch).
 const enDeep = (s: string): string => { if (Object.prototype.hasOwnProperty.call(VI2EN, s)) return VI2EN[s]; for (const [re, f] of RULES_EN) { const m = s.match(re); if (m) return f(m); } return s; };
@@ -1781,7 +1783,7 @@ addNew(VI2EN, {
   "Quản trị viên chưa cho phép tài khoản của bạn dùng Levitate, nên việc này chưa chạy bằng Levitate được.": "Your administrator hasn't enabled Levitate for your account, so this automation can't run with Levitate yet.",
   "Thiếu thông tin việc tự động.": "Missing automation details.",
 });
-addNew(VI2EN, { "Việc tự động không dùng được những khả năng đang tắt. Bấm để mở Cài đặt → Khả năng.": "Automations can't use capabilities that are turned off. Click to open Settings → Capabilities." });
+addNew(VI2EN, { "Việc tự động không dùng được những khả năng đang tắt. Bấm để mở Cài đặt.": "Automations can't use capabilities that are turned off. Click to open Settings." });
 
 // Xuất skill / thư viện thành .zip (server/skillexport.ts).
 Object.assign(VI2EN, { "Đã xuất": "Exported", "Không xuất được skill này.": "Could not export this skill.", "Không có skill này.": "This skill does not exist.", "Không tìm thấy thư viện.": "Library not found." });

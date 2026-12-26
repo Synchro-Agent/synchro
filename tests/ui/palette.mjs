@@ -150,6 +150,11 @@ try {
     ok(rows.some((r) => r.startsWith("Connectors")), `gõ "${q}" → có lệnh Connectors`, rows.join(" | "));
     await key("Escape", "Escape", 27); await sleep(400);
   }
+  for (const q of ["tien ich", "chrome", "extension"]) {
+    rows = await palette(q);
+    ok(rows.some((r) => r.startsWith("Extension")), `gõ "${q}" → có lệnh Extension`, rows.join(" | "));
+    await key("Escape", "Escape", 27); await sleep(400);
+  }
   // Speech và Levitate là hai không gian riêng: gõ tên hay việc của chúng đều ra lệnh mở.
   for (const [q, want] of [["speech", "Speech"], ["giong noi", "Speech"], ["levitate", "Levitate"],
     ["lap trinh", "Levitate"]]) {
