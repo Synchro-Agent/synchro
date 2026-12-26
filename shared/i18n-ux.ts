@@ -137,10 +137,20 @@ export const UX_VI2EN: Record<string, string> = {
   // Sơ đồ D2 (vẽ trong sandbox), poster dựng ở máy chủ
   "Đăng nhập để vẽ sơ đồ này.": "Sign in to draw this diagram.", "Sơ đồ trống.": "The diagram is empty.",
   "Bố cục TALA là phần mềm thương mại, Synchro dùng elk hoặc dagre.": "The TALA layout is commercial software. Synchro uses elk or dagre.",
-  "Máy chủ chưa có nơi chạy code nên chưa vẽ được sơ đồ D2.": "The server has nowhere to run code yet, so it can't draw D2 diagrams.",
-  "Vẽ sơ đồ quá 20 giây.": "Drawing the diagram took longer than 20 seconds.", "Sandbox chưa có D2 (cần image workspace mới).": "The sandbox doesn't have D2 yet (it needs the new workspace image).",
+  "Máy chủ này chưa vẽ được sơ đồ D2.": "This server can't draw D2 diagrams yet.",
+  "Chưa vẽ được sơ đồ này lúc này. Mã của sơ đồ:": "This diagram can't be drawn right now. Its source:",
+  "Vẽ sơ đồ quá 20 giây.": "Drawing the diagram took longer than 20 seconds.",
   "Không vẽ được sơ đồ D2.": "Couldn't draw the D2 diagram.", "Sơ đồ quá lớn.": "The diagram is too large.", "Kết quả không phải SVG.": "The result isn't an SVG.",
   "Đang dựng poster 3600×1890": "Rendering the poster at 3600×1890",
+  // Trang Artifacts, ứng dụng đã xuất bản, trình chiếu
+  "{names} dài hơn {n} ký tự nên không vào trang Artifacts, chỉ còn trong đoạn chat":
+    "{names} is longer than {n} characters, so it stays in the chat only, not on the Artifacts page",
+  "Chưa tải được danh sách ứng dụng": "Couldn't load your apps",
+  "Đường dẫn sẽ không mở được nữa. Dữ liệu và bình luận mọi người đã lưu trong ứng dụng này bị xóa, không hoàn tác được.":
+    "The link will stop working. Data and comments people saved in this app are deleted. This can't be undone.",
+  "Đường dẫn sẽ không mở được nữa. Dữ liệu đã lưu trong ứng dụng này bị xóa, không hoàn tác được.":
+    "The link will stop working. Data saved in this app is deleted. This can't be undone.",
+  "Thoát trình chiếu": "Exit slideshow",
   // Tạo ảnh bằng khóa Replicate của máy chủ
   "hạn mức ảnh Replicate hôm nay": "today's Replicate image limit", "Replicate trả về dữ liệu không đọc được.": "Replicate returned data Synchro couldn't read.",
   "quá thời gian chờ mà Replicate chưa xong": "Replicate didn't finish in time", "Replicate đã hủy lượt chạy.": "Replicate canceled the run.",
@@ -242,6 +252,8 @@ export const UX_VI2EN: Record<string, string> = {
   "Lịch sử hội thoại": "Conversation",
 };
 export const UX_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^Trang Artifacts đã đủ (\d+) mục nên sản phẩm mới chỉ còn trong đoạn chat\. Hãy xóa bớt để lưu tiếp\.$/,
+    (m) => `Your Artifacts page is full (${m[1]} items), so new work stays in the chat only. Delete some to save more.`],
   [/^Khóa Replicate không hợp lệ hoặc không có quyền \((\d+)\)\.$/, (m) => `The Replicate key is invalid or lacks permission (${m[1]}).`],
   [/^"(.+)" mang đuôi ảnh nhưng nội dung không phải ảnh\. Hãy kiểm tra lại tệp\.$/,
     (m) => `"${m[1]}" is named like a picture but holds something else. Check the file.`],

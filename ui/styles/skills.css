@@ -340,7 +340,11 @@ html body .scan-modal .btn.scan-danger{color:var(--ds-bad);background:transparen
 .pub-w{position:relative}
 .sk-scope-l{grid-column:1/-1;font-size:var(--fs-1);color:var(--text-3)}
 .app-home{font-family:var(--font-sans);font-size:var(--fs-5);color:var(--ink-strong);text-decoration:none}
-.app-meta{font-size:var(--fs-label);color:var(--text-3)}.cl-pres .cl-av+.cl-av{margin-left:-6px}
+/* Một dòng: tên người chia sẻ dài từng xuống ba dòng và bị thanh 44px cắt. Màn hẹp giữ tên ứng dụng, bỏ dòng này. */
+.app-meta{font-size:var(--fs-label);color:var(--text-3);min-width:0;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+@media (max-width:640px){.app-meta{display:none}}
+.cl-pres .cl-av+.cl-av{margin-left:-6px}
 .app-miss .btn{text-decoration:none}
 .tk-item.unread .tk-dot{background:var(--accent)}
 .tk-dot.running{animation:pulse 1.2s ease-in-out infinite}

@@ -3560,11 +3560,11 @@ export default function Home({ boot }: { boot?: BootData | null }) {
             <Studio items={TPLS.map((t) => ({ k: t.k, name: t.name, desc: t.desc, lib: studios[STUDIO_OF[t.k]] ?? null }))} onCreate={(k) => { setTplMode(k); setView("new"); }} />
             <div className="ds-bar">
               <div className="ds-seg" role="tablist">
-                {["Tất cả", "Của bạn", "Ứng dụng"].map((t, i) => <button key={t} role="tab" aria-selected={tab === i}
+                {["Tất cả", "Ứng dụng"].map((t, i) => <button key={t} role="tab" aria-selected={tab === i}
                   className={tab === i ? "on" : ""} onClick={() => setTab(i)}>{t}</button>)}
               </div>
             </div>
-            {tab === 2 ? <AppsGallery q={artQ} say={say} /> : <ArtifactsGallery tab={tab} q={artQ} ai={caps.ai}
+            {tab === 1 ? <AppsGallery q={artQ} say={say} /> : <ArtifactsGallery q={artQ} ai={caps.ai}
               say={say} refreshKey={artRefresh}
               onOpenChat={(conv) => { const c = chatsRef.current.find((x) => String(x.id) === conv); if (!c) return false; setCur(c.id); setView("chat"); return true; }} />}
           </div></div>
