@@ -65,5 +65,15 @@ const c = await sse(r.j.run, 0, 1500);
 ok(!c.done, "lượt chậm chưa xong sau 1,5 giây (đang chạy ở nền, không giữ kết nối)");
 const c2 = await sse(r.j.run, 0, 60000);
 ok(c2.done?.status === "done", "mở lại sau đó thì nhận được kết quả");
+console.log("5. Gửi lại đúng tin đó sau khi rớt mạng");
+const once = `send-${Date.now()}-abcdef`;
+const again = (text, more) => call("POST", "/api/llm", { async: true, skills: true, system: "", model: MODEL,
+  messages: [{ role: "user", content: text }], conv: "runtest", ...more });
+const s1 = await again("Chào bạn", { once }), s2 = await again("Chào bạn", { once });
+ok(/^run_/.test(s1.j?.run ?? "") && s1.j.run === s2.j?.run, "cùng mã lần gửi: vẫn đúng một lượt", JSON.stringify([s1, s2]));
+await sse(s1.j.run);
+ok((await again("Chào bạn", { once })).j?.run === s1.j.run, "lượt đã xong rồi mới gửi lại: vẫn lượt đó");
+ok((await again("Chào bạn", { once: `${once}2` })).j?.run !== s1.j.run, "lần bấm gửi khác: lượt mới");
+ok((await again("Chào bạn", { once: "../x" })).j?.run !== s1.j.run, "mã hỏng: coi như không có");
 console.log(`${pass}/${pass + fail} đạt`);
 process.exit(fail ? 1 : 0);

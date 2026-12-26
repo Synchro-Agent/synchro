@@ -308,6 +308,10 @@ type CallOpts = Watch & {
   live?: () => boolean;
 };
 
+/** Mã của một lần bấm gửi. */
+const sendCode = () => Array.from(crypto.getRandomValues(new Uint8Array(12)),
+  (b) => b.toString(16).padStart(2, "0")).join("");
+
 export async function callLLM(system: string, messages: LLMMsg[], maxTokens = 1500,
   route?: { task?: string; tokens?: number }, skills = false, opts: CallOpts = {}): Promise<string> {
   lastSkills = []; lastFiles = []; lastLibs = []; lastTrace = []; lastCancelled = false;
@@ -317,7 +321,9 @@ export async function callLLM(system: string, messages: LLMMsg[], maxTokens = 15
   const r = await postTurn(LLM_ENDPOINT, {
     method: "POST", signal: opts.signal,
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ system, messages, max_tokens: maxTokens, route, skills, model: activeModel || undefined, effort: activeEffort, feature: opts.feature ?? "chat", project: opts.project, conv: opts.conv === undefined ? undefined : String(opts.conv), studio: opts.studio, recentSkills: opts.recentSkills, pickedSkills: opts.pickedSkills, ...(opts.extra ?? {}), async: opts.onRun ? true : undefined }),
+    body: JSON.stringify({ system, messages, max_tokens: maxTokens, route, skills, model: activeModel || undefined, effort: activeEffort, feature: opts.feature ?? "chat", project: opts.project, conv: opts.conv === undefined ? undefined : String(opts.conv), studio: opts.studio, recentSkills: opts.recentSkills, pickedSkills: opts.pickedSkills, ...(opts.extra ?? {}), async: opts.onRun ? true : undefined,
+      // Gửi lại sau khi rớt mạng mang cùng mã: máy chủ nhận ra và không chạy lượt thứ hai.
+      once: opts.live && opts.onRun ? sendCode() : undefined }),
   }, undefined, opts.live && {
     live: opts.live, onWait: () => opts.onProgress?.("Mất mạng, chờ có mạng để gửi"),
   });

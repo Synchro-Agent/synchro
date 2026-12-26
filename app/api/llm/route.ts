@@ -1,8 +1,9 @@
+import crypto from "node:crypto";
 import { bodyOf, limit, verifyLocked } from "../../../server/authstore";
 import { route } from "../../../server/route";
 import { overLimit, usageScope } from "../../../server/usage";
 import { chatPost } from "../../../server/chatengine";
-import { quickLimit, queueFull, startRun, turnsTotal, withStop } from "../../../server/runs";
+import { getRun, quickLimit, queueFull, startRun, turnsTotal, withStop } from "../../../server/runs";
 import { acquire, noteRefused, runningOf, withSlot } from "../../../server/turngate";
 import { subCli } from "../../../server/ai/subs";
 import { AUTO } from "../../../server/router";
@@ -41,10 +42,16 @@ export const POST = route({ auth: "user", json: true }, async ({ req, user, sess
   if (over && body?.model === AUTO) body.plansOnly = overLimit(c.user, "plans") ?? over;
   else if (over) return Response.json({ error: over, usageLimit: true }, { status: 429 });
   if (body.async === true) {
-    const { async: _, ...rest } = body;
+    const { async: _, once, ...rest } = body;
+    // Mã của lần bấm gửi. Mạng rớt sau khi yêu cầu đã tới đây thì trình duyệt không biết và gửi lại khi có mạng: trả về
+    // đúng lượt đã mở, không chạy việc đó hai lần. Mã lượt tính từ tài khoản và mã lần gửi nên còn đúng qua lần phát hành.
+    const id = typeof once === "string" && /^[\w-]{16,64}$/.test(once)
+      ? `run_${crypto.createHash("sha256").update(`${c.user.id}:${once}`).digest("base64url").slice(0, 24)}` : undefined;
+    if (id && getRun(id, c.user.id)) return Response.json({ run: id });
     // Lượt tiếp sau khi duyệt công cụ thuộc lượt đã nhận: từ chối ở đây là mất lượt giữa chừng, nên chỉ xếp hàng.
     if (!body.resume && queueFull(c.user.id)) return Response.json({ error: TOO_MANY, turnQueue: true }, { status: 429 });
-    return Response.json({ run: startRun(c.user, "chat", rest, typeof body.conv === "string" ? body.conv.slice(0, 64) : null, { at, authMs }) });
+    const conv = typeof body.conv === "string" ? body.conv.slice(0, 64) : null;
+    return Response.json({ run: startRun(c.user, "chat", rest, conv, { at, authMs, id }) });
   }
   // Lời gọi chờ kết quả là việc phụ ngắn (đặt tên, gợi ý…).
   const quick = quickLimit(c.user);

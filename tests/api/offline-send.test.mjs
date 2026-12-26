@@ -55,5 +55,21 @@ globalThis.fetch = async () => new Response("", { status: 502 });
 ok(!(await O.reachable()), "máy chủ đang khởi động lại (502): chưa tải lại trang");
 globalThis.fetch = async () => new Response("", { status: 200 });
 ok(await O.reachable(), "máy chủ trả lời: tới được");
+
+// Yêu cầu đã tới máy chủ rồi mạng mới rớt: lần gửi lại mang đúng mã cũ để máy chủ không chạy hai lượt.
+const { "ui/llm": L } = await loadTs(["ui/llm"]);
+const codes = [];
+let first = true;
+globalThis.fetch = async (_u, o) => {
+  codes.push(JSON.parse(o.body).once);
+  if (first) { first = false; line(false); setTimeout(() => line(true), 20); throw new TypeError("Failed to fetch"); }
+  return Response.json({ error: "đủ rồi" }, { status: 400 });
+};
+const send = () => L.callLLM("", [{ role: "user", content: "a" }], 10, undefined, true,
+  { live: () => true, onRun: () => {} }).catch((e) => e.message);
+const why = await send();
+await send();
+ok(codes.length === 3 && /^[\w-]{16,64}$/.test(codes[0]) && codes[0] === codes[1] && codes[2] !== codes[0],
+  "gửi lại sau khi rớt mạng giữ mã của lần bấm gửi, lần gửi khác có mã khác", { codes, why });
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
