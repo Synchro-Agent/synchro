@@ -618,8 +618,8 @@ function GitHubImport({ onClose, onFiles, say }: { onClose: () => void; onFiles:
             <div className="modal-foot"><span className="d" style={{ marginRight: "auto" }}>{sel.size} tệp · {kb(total)} {sel.size > 80 || total > 2_000_000 ? "· tối đa 80 tệp, 2 MB" : ""}</span><button className="btn dark" disabled={!sel.size || sel.size > 80 || !!busy} onClick={add}>{busy === "add" ? "Đang lấy tệp…" : `Thêm ${sel.size} tệp`}</button></div>
           </>
         )}
-        {err && <div className="api-err" role="alert"><I.Alert size={16} /><span>{err}</span>
-          {(!st || (repo && !files)) && <button className="btn sm" style={{ marginLeft: "auto" }}
+        {err && <div className="api-err" role="alert" style={{ alignItems: "center" }}><I.Alert size={16} />
+          <span>{err}</span>{(!st || (repo && !files)) && <button className="btn sm" style={{ marginLeft: "auto" }}
             onClick={() => void (repo ? open(repo) : load())}>{tr("Thử lại")}</button>}</div>}
       </div>
     </div>
