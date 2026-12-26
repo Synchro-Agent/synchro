@@ -786,6 +786,8 @@ function NoteSide({ d, graph, exists, onOpen }: { d: NoteData; graph: Graph; exi
   );
   const none = (t: string) => <p className="bw-none">{t}</p>;
   const heads = outline(d.note.body);
+  // Đề mục từ "Ghi chú của bạn" trở xuống là chữ của người dùng: không dịch.
+  const own = d.note.generated ? heads.findIndex((h) => `## ${h.text}` === OWN_PART) : -2;
   return (
     <>
       {sec("lg", tr("Đồ thị cục bộ"), undefined, (
@@ -805,7 +807,7 @@ function NoteSide({ d, graph, exists, onOpen }: { d: NoteData; graph: Graph; exi
         {d.unlinked.map((b) => row(b.title, b.kind, <span data-notr>{b.context}</span>))}
       </>)}
       {heads.length > 0 && sec("out", trc("Đề mục", "ghi chú"), heads.length, (
-        <div className="bw-outline">{heads.map((h, i) => <button key={i} style={{ paddingLeft: (h.level - 1) * 14 + 10 }} onClick={() => onOpen(d.note.title, h.text)} data-notr>{d.note.generated ? frame(`# ${h.text}`).slice(2) : h.text}</button>)}</div>
+        <div className="bw-outline">{heads.map((h, i) => <button key={i} style={{ paddingLeft: (h.level - 1) * 14 + 10 }} onClick={() => onOpen(d.note.title, h.text)} data-notr>{own === -1 || i <= own ? frame(`# ${h.text}`).slice(2) : h.text}</button>)}</div>
       ))}
       {d.similar.length > 0 && sec("sim", trc("Gần nghĩa", "ghi chú"), d.similar.length, d.similar.map((x) => row(x.title, x.kind)))}
     </>

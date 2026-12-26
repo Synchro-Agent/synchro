@@ -27,6 +27,7 @@ export const WORK_VI2EN: Record<string, string> = {
   "Chưa gửi được thư xác minh. Thử lại sau.": "Couldn't send the verification email. Try again later.",
   "Đã mở lại phần bạn đang gõ dở.": "Restored what you were typing.",
   "Bỏ phần này": "Discard",
+  "lần chạy ‹một lần›": "run",
   "Việc này đang chạy rồi": "This automation is already running",
   "Việc này chưa có kết quả nào ở đây": "No results from this automation here yet",
   "Xem mọi việc": "Show all",

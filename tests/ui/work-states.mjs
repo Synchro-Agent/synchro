@@ -177,7 +177,8 @@ const tab = (name) => click(by(".tk-tabs [role=tab]", name), "thẻ " + name);
 const MODAL = `document.querySelector(".tk-modal")`, PJ = `document.querySelector(".pj-modal")`;
 const outside = async (box) => {
   await t.click(6, 6);
-  if (!(await t.until(`!(${box})`, 4000))) throw new Error("bấm ra ngoài mà hộp chưa đóng");
+  if (!(await t.until(`!(${box})`, 4000))) throw new Error("bấm ra ngoài mà hộp chưa đóng: "
+    + await t.ev(`document.elementFromPoint(6, 6)?.outerHTML.slice(0, 200) + " " + scrollY + " " + innerWidth`));
 };
 const runs = () => S.sent.filter((x) => x.p.endsWith("/run")).length;
 const parts = [];
@@ -348,6 +349,8 @@ part("9. Giao diện tiếng Anh", async () => {
   ok(/Start here/.test(note) && /your portrait and habits/.test(note) && /#brain/.test(note) && /#rieng-toi/.test(note),
     "khung và thẻ dịch, thẻ riêng giữ nguyên", note);
   ok(/Your notes/.test(note) && /Liên kết\s+Chữ của tôi/.test(note), "chữ người dùng viết không bị dịch", note);
+  const heads = await t.ev(`[...document.querySelectorAll(".bw-outline button")].map((e) => e.textContent)`);
+  ok(s(heads) === s(["Start here", "Your notes", "Liên kết"]), "mục lục trang: đề mục của người dùng giữ nguyên", heads);
   await click(by("button", "Activity"), "Activity");
   ok(await see(by(".bw-act-t", "Learned from")), "dòng hoạt động", await t.ev("document.body.innerText.slice(0, 400)"));
 });

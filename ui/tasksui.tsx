@@ -511,7 +511,7 @@ const failReason = (raw?: string) => failLine(tr(failInfo(raw, foreign).text));
 /** Gói bị hãng từ chối đăng nhập: mở đúng chỗ đăng nhập lại. */
 function SignIn({ dark, sm }: { dark?: boolean; sm?: boolean }) {
   const { openSettings } = useApp();
-  return <button type="button" className={`btn${dark ? " dark" : ""}${sm ? " sm" : ""}`}
+  return <button type="button" className={`btn${dark ? " dark" : ""}${sm ? " sm tk-signin" : ""}`}
     onClick={() => openSettings?.("Providers")}>{tr("Đăng nhập lại")}</button>;
 }
 type BodyProps = {
@@ -907,7 +907,7 @@ export function AutopilotPage({ say, onOpenChat }: { say: (m: string) => void; m
             <div className="tk-job-m">
               {t.engine === "code" ? <span className="tk-chip"><I.Code size={12} />Levitate</span> : <span className="tk-chip"><I.Globe size={12} />{tr(BROWSERS.find((b) => b.id === t.browser)?.label ?? "Tự chọn")}</span>}
               <span className="tk-chip" data-notr>{!t.model || t.model === AUTO ? tr(modelName(AUTO)) : modelName(t.model)}</span>
-              <span className="tk-chip">{t.runs} {tr("lần chạy")}</span>
+              <span className="tk-chip">{t.runs} {t.runs === 1 ? trc("lần chạy", "một lần") : tr("lần chạy")}</span>
               {t.last && <span className={`tk-chip ${t.last.status === "error" ? "bad" : ""}`}>{t.last.status === "running" ? tr("Đang chạy") : t.last.status === "error" ? tr("Lần gần nhất lỗi") : `${tr("Lần gần nhất")} ${when(t.last.at)}`}</span>}
               {t.pending > 0 && <button type="button" className="tk-chip warn" onClick={() => setTab("approve")}>{t.pending} {tr("chờ duyệt")}</button>}
             </div>
