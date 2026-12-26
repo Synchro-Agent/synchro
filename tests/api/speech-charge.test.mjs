@@ -43,7 +43,9 @@ globalThis.fetch = async (url, init = {}) => {
   if (p === "/v1/single-use-token/realtime_scribe") return json({ token: "sut" });
   if (p.startsWith("/v1/voices/add/")) {
     await new Promise((r) => setTimeout(r, 20));
-    const id = `lib${++EL.seq}`;
+    // Bản thật trả về đúng mã giọng trong Thư viện: hai người thêm cùng một giọng thì cùng một mã.
+    const id = p.endsWith("/x") ? `lib${++EL.seq}` : p.split("/").at(-1);
+    if (EL.voices.some((v) => v.voice_id === id)) return json({ voice_id: id });
     EL.voices.push({ voice_id: id, name: body.new_name, category: "professional", is_owner: false, labels: {} });
     return json({ voice_id: id });
   }
@@ -57,7 +59,10 @@ globalThis.fetch = async (url, init = {}) => {
     return json({ id, version_id: "v1", version_rules_num: 1 });
   }
   if (p === "/v1/pronunciation-dictionaries") {
-    return json({ pronunciation_dictionaries: [...EL.dicts.values()].filter((d) => !d.archived) });
+    const q = new URL(String(url)).searchParams, at = Number(q.get("cursor") ?? 0), n = Number(q.get("page_size"));
+    const all = [...EL.dicts.values()].filter((d) => !d.archived).reverse(), more = all.length > at + n;
+    return json({ pronunciation_dictionaries: all.slice(at, at + n), has_more: more,
+      next_cursor: more ? String(at + n) : null });
   }
   const dict = EL.dicts.get(p.split("/")[3]);
   if (p.startsWith("/v1/pronunciation-dictionaries/") && dict) {
@@ -141,9 +146,16 @@ later(120);
 [n] = await cost(B, () => call(B, "POST", "live/end", { hold: r.j.hold, seconds: 9999 }));
 ok(Math.abs(n - 360) <= 1, "nói 2 phút: 660 credit; số giây báo dư không vượt thời gian đã trôi qua", n);
 const g = mk("g");
-let last = 0;
-for (let i = 0; i <= H.HOLD_REFUNDS; i++) last = H.closeHold(g.id, H.openHold(g.id, "live"), 0);
-ok(last === 300, "báo 0 giây mãi: quá số phiên được hoàn trong ngày thì giữ nguyên khoản trừ", last);
+const zero = (kind, times) => {
+  let last = 0;
+  for (let i = 0; i < times; i++) last = H.closeHold(g.id, H.openHold(g.id, kind), 0);
+  return last;
+};
+const { live, call: talk } = H.HOLD;
+let last = [zero("live", live.refunds), zero("live", 1)];
+ok(last.join() === "10,300", "báo 0 giây mãi: quá số phiên được hoàn trong ngày thì giữ nguyên khoản trừ", last);
+last = [zero("call", talk.refunds), zero("call", 1)];
+ok(last.join() === "10,1000" && talk.refunds < 10, "cuộc gọi đếm riêng, được hoàn ít lần hơn hẳn", last);
 
 console.log("3. Tệp: theo độ dài thật");
 const C = mk("c");
@@ -177,6 +189,8 @@ EL.dicts.set("old", { id: "old", name: "có từ trước", latest_version_id: "
 const ids = async (u) => (await call(u, "GET", "dicts")).j.dicts.map((d) => d.id).join();
 ok(await ids(A) === da && await ids(B) === db2, "mỗi người chỉ thấy từ điển của mình", [await ids(A), await ids(B)]);
 ok((await ids(admin)).split(",").length === 3, "quản trị viên thấy cả từ điển chưa rõ chủ", await ids(admin));
+for (let i = 0; i < 130; i++) EL.dicts.set(`x${i}`, { ...EL.dicts.get("old"), id: `x${i}` });
+ok(await ids(A) === da, "từ điển của mình nằm sau hơn 100 cái của người khác vẫn thấy", await ids(A));
 const tries = await Promise.all([
   call(A, "GET", `dicts?id=${db2}`), call(A, "POST", "dicts/rules", { id: db2, rules }),
   call(A, "POST", "dicts/archive", { id: db2 }),
@@ -201,6 +215,15 @@ ok((await call(B, "POST", "tts", { text: "chào", voice: mine[0].id })).s === 40
 ok((await call(A, "DELETE", `voices?id=${mine[0].id}`)).s === 200 && (await add(A)).s === 200, "xóa một thì thêm lại được");
 await add(admin);
 ok((await lib(B)).length === 1, "quản trị viên thêm thì mọi người dùng được như trước", await lib(B));
+EL.voices.push({ voice_id: "cu", name: "Có sẵn", category: "professional", is_owner: false, labels: {} });
+const D = mk("d"), take = (u, id) => call(u, "POST", "voices/add", { owner: "o", id, name: "Giọng" });
+const sees = async (u, id) => (await lib(u)).some((v) => v.id === id);
+await take(B, "cu");
+ok(await sees(D, "cu"), "thêm lại giọng vốn mở cho mọi người: người khác vẫn thấy");
+await take(B, "moi");
+ok(await sees(B, "moi") && !await sees(D, "moi"), "giọng B vừa thêm chỉ B thấy");
+await take(D, "moi");
+ok(await sees(B, "moi") && await sees(D, "moi"), "người thứ hai thêm cùng giọng: không giành mất của người trước");
 
 console.log("6. Xóa tài khoản");
 await P.purgeUser(A.id);

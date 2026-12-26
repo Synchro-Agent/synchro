@@ -7,12 +7,13 @@ import { addSpend, adjustSpend, spendDay } from "./speechapi";
 import { AGENT_CREDIT_PER_MIN, STT_CREDIT_PER_MIN } from "../shared/speech/data";
 
 export const HOLD = {
-  live: { credits: 300, perMin: STT_CREDIT_PER_MIN },
-  call: { credits: 1000, perMin: AGENT_CREDIT_PER_MIN },
+  live: { credits: 300, perMin: STT_CREDIT_PER_MIN, refunds: 40 },
+  call: { credits: 1000, perMin: AGENT_CREDIT_PER_MIN, refunds: 6 },
 } as const;
 // Thời lượng do trình duyệt báo nên phải có giới hạn: mỗi phiên tính ít nhất chừng này, và mỗi người mỗi ngày chỉ được
-// hoàn chừng này phiên. Quá số đó thì khoản giữ trước giữ nguyên, kẻo ai đó báo 0 giây mãi để dùng hết credit chung.
-export const HOLD_MIN = 10, HOLD_REFUNDS = 40;
+// hoàn số phiên ghi ở refunds. Quá số đó thì khoản giữ trước giữ nguyên, kẻo ai đó báo 0 giây mãi để dùng hết credit
+// chung. Cuộc gọi dài tới 60 phút và đắt hơn nên được ít lần hơn hẳn một lần chạm micro.
+export const HOLD_MIN = 10;
 
 export function openHold(uid: string, kind: keyof typeof HOLD): string {
   const id = crypto.randomBytes(12).toString("base64url"), { credits, perMin } = HOLD[kind];
@@ -33,9 +34,10 @@ export function closeHold(uid: string, id: string, seconds?: number): number | n
   const passed = Math.max(0, (Date.now() - r.at) / 1000);
   const sec = seconds === undefined ? passed : Math.min(passed, Math.max(0, seconds));
   const real = Math.max(HOLD_MIN, Math.ceil((sec * r.per_min) / 60));
-  const { n } = d.prepare("SELECT COUNT(*) AS n FROM speech_holds WHERE user_id = ? AND day = ? AND done = 1")
-    .get(uid, r.day) as { n: number };
-  const cost = n >= HOLD_REFUNDS ? Math.max(real, r.credits) : real;
+  const { n } = d.prepare(`SELECT COUNT(*) AS n FROM speech_holds WHERE user_id = ? AND day = ? AND done = 1
+    AND credits = ?`).get(uid, r.day, r.credits) as { n: number };
+  const { refunds } = r.credits === HOLD.call.credits ? HOLD.call : HOLD.live;
+  const cost = n >= refunds ? Math.max(real, r.credits) : real;
   d.prepare("UPDATE speech_holds SET done = 1 WHERE id = ?").run(id);
   adjustSpend(uid, cost - r.credits, r.day);
   return cost;

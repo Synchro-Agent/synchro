@@ -145,6 +145,26 @@ function assignVoice(u: UserRow, b: Record<string, unknown>) {
 }
 const claimVoice = (voice: string) => { const uid = spender.getStore(); if (uid) setVoiceOwner(voice, uid); };
 
+type DictRow = {
+  id: string; name: string; description?: string | null; latest_version_id: string; latest_version_rules_num: number;
+  creation_time_unix: number;
+};
+/** Mọi từ điển trong tài khoản dùng chung. Đọc hết các trang rồi mới lọc theo chủ: từ điển của một người có thể nằm sau
+ *  hàng trăm cái của người khác. */
+async function allDicts(): Promise<DictRow[]> {
+  const out: DictRow[] = [];
+  let cursor = "";
+  for (let page = 0; page < 20; page++) {
+    const q = new URLSearchParams({ page_size: "100", sort: "creation_time_unix", sort_direction: "DESCENDING" });
+    if (cursor) q.set("cursor", cursor);
+    const j = await elJson<{ pronunciation_dictionaries: DictRow[]; has_more?: boolean; next_cursor?: string | null }>(
+      `/v1/pronunciation-dictionaries?${q}`, { feat: "dict" });
+    out.push(...j.pronunciation_dictionaries);
+    if (!j.has_more || !j.next_cursor) break;
+    cursor = j.next_cursor;
+  }
+  return out;
+}
 async function GETop(req: Request, u: UserRow, op: string) {
   const q = new URL(req.url).searchParams;
   if (op === "plan") { const p = await plan({ fresh: q.get("fresh") === "1" }); return Response.json({ ...p, owner: isOwner(u), credits: userCredits(u, p) }); }
@@ -180,8 +200,8 @@ async function GETop(req: Request, u: UserRow, op: string) {
       const d = await elJson<{ id: string; name: string; description?: string | null; latest_version_id: string; latest_version_rules_num: number; rules?: Rule[] }>(`/v1/pronunciation-dictionaries/${encodeURIComponent(q.get("id")!)}`, { feat: "dict" });
       return Response.json({ dict: { id: d.id, name: d.name, desc: d.description ?? "", version: d.latest_version_id, count: d.latest_version_rules_num, rules: (d.rules ?? []).map(ruleOut) } });
     }
-    const j = await elJson<{ pronunciation_dictionaries: { id: string; name: string; description?: string | null; latest_version_id: string; latest_version_rules_num: number; creation_time_unix: number }[] }>("/v1/pronunciation-dictionaries?page_size=50&sort=creation_time_unix&sort_direction=DESCENDING", { feat: "dict" });
-    return Response.json({ dicts: j.pronunciation_dictionaries.filter((d) => dictOpenTo(d.id, u)).map((d) => ({ id: d.id, name: d.name, desc: d.description ?? "", version: d.latest_version_id, count: d.latest_version_rules_num, createdAt: d.creation_time_unix * 1000 })) });
+    const mine = (await allDicts()).filter((d) => dictOpenTo(d.id, u));
+    return Response.json({ dicts: mine.map((d) => ({ id: d.id, name: d.name, desc: d.description ?? "", version: d.latest_version_id, count: d.latest_version_rules_num, createdAt: d.creation_time_unix * 1000 })) });
   }
   if (op === "native") return nativeStatus(u, q.get("id") ?? "");
   if (op === "dub") return dubStatus(u, q.get("id") ?? "");
@@ -556,11 +576,16 @@ async function addLibrary(u: UserRow, b: Record<string, unknown>) {
   await need("tts");
   const owner = str(b.owner, 80), id = str(b.id, 40), name = str(b.name, 60) || "Giọng thư viện";
   if (!owner || !id) throw new SpeechErr("Thiếu thông tin giọng.");
+  const before = await voices(true);
   const j = await elJson<{ voice_id: string }>(`/v1/voices/add/${encodeURIComponent(owner)}/${encodeURIComponent(id)}`, { ...jsonBody({ new_name: name }), feat: "tts" });
   forgetVoices();
   // Quản trị viên thêm là thêm cho mọi người như trước; thành viên thêm thì là giọng của họ: họ xóa được, tính vào số
-  // giọng riêng và người khác không thấy.
-  if (isAdmin(u)) setVoiceOwner(j.voice_id, VOICE_SHARED); else claimVoice(j.voice_id);
+  // giọng riêng và người khác không thấy. Giọng đã có sẵn (cùng một mã): không giành của ai. Của người khác thì mở cho
+  // cả hai, vốn đang mở cho mọi người thì giữ nguyên.
+  const got = j.voice_id, had = before.some((v) => v.id === got), holder = had ? voiceOwner(got) : null;
+  const other = holder !== null && ![u.id, VOICE_ORPHAN, VOICE_PURGE].includes(holder);
+  if (isAdmin(u) || other) setVoiceOwner(got, VOICE_SHARED);
+  else if (!had || holder !== null) claimVoice(got);
   return ok({ voiceId: j.voice_id });
 }
 
