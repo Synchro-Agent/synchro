@@ -18,7 +18,7 @@ export const LEGACY_KEEP = 7 * 86_400_000;
  */
 export type IdxRow = {
   id: number; title: string; upd: number; pinned?: boolean; project?: number; tags?: string[]; studio?: Chat["studio"];
-  named?: boolean; run?: string; srv?: boolean;
+  named?: boolean; archived?: boolean; run?: string; srv?: boolean;
   /** Dấu của lần ghi thân gần nhất (ngẫu nhiên): khác dấu trang này biết nghĩa là thẻ khác của trình duyệt đã ghi đè
    * từ lúc đó. */
   ver?: string;
@@ -115,6 +115,7 @@ export function idxOf(c: Chat): IdxRow {
   if (Array.isArray(c.tags) && c.tags.length) r.tags = [...c.tags];
   if (c.studio) r.studio = c.studio;
   if (c.named) r.named = true;
+  if (c.archived) r.archived = true;
   const last = c.msgs?.[c.msgs.length - 1];
   if (last && last.role === "ai" && last.run) r.run = last.run;
   if (c.stub && !c.local) r.srv = true;
@@ -131,6 +132,7 @@ export function stubOfRow(r: IdxRow): Chat {
   if (r.tags?.length) c.tags = [...r.tags];
   if (r.studio) c.studio = r.studio;
   if (r.named) c.named = true;
+  if (r.archived) c.archived = true;
   return c;
 }
 
@@ -140,7 +142,7 @@ export function stubOfRow(r: IdxRow): Chat {
  */
 export function withIdx(body: Chat, stub: Chat): Chat {
   const out: Chat = { ...body, title: stub.title };
-  for (const k of ["pinned", "project", "tags", "studio", "named"] as const) {
+  for (const k of ["pinned", "project", "tags", "studio", "named", "archived"] as const) {
     if (stub[k] === undefined) delete out[k];
     else (out as Record<string, unknown>)[k] = stub[k];
   }

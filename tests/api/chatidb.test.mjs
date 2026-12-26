@@ -51,6 +51,17 @@ console.log("1. Dòng chỉ mục và bản rút gọn");
   ok(K.idxOf(srv).srv === true && K.idxOf(s).srv === undefined, "bản rút gọn của máy chủ giữ srv khi ghi lại chỉ mục, bản local thì không");
 }
 
+{
+  const c = chat(150, { archived: true }), r = K.idxOf(c), s = K.stubOfRow(r);
+  ok(r.archived === true && s.archived === true, "đoạn đã lưu trữ: dấu ở chỉ mục và bản rút gọn", [r, s]);
+  ok(!("archived" in K.idxOf(chat(151))) && !("archived" in K.stubOfRow(K.idxOf(chat(151)))),
+    "đoạn thường không có dấu, dấu nội dung của nó không đổi");
+  const back = K.withIdx(c, { ...s, archived: undefined });
+  ok(!("archived" in back) && back.msgs.length === c.msgs.length, "bỏ lưu trữ trên bản rút gọn: áp lên thân", back);
+  ok(K.withIdx(chat(152), { ...K.stubOfRow(K.idxOf(chat(152))), archived: true }).archived === true,
+    "lưu trữ trên bản rút gọn: áp lên thân");
+}
+
 console.log("2. Thân đoạn chat không bao giờ mang trường của chỉ mục");
 {
   const body = chat(300, { pinned: true, tags: ["a"] });

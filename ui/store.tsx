@@ -43,6 +43,8 @@ export type Chat = { id: number; title: string; named?: boolean; titled?: number
   // local: bản rút gọn mà nội dung đang nằm trong IndexedDB của máy này (đọc khi mở), không phải chỉ có ở máy chủ (ui/chatidbcore.ts).
   // upd: mốc sửa lấy từ dòng chỉ mục, CHỈ có trên bản rút gọn local; không bao giờ chép sang đoạn chat đầy đủ (serialChat trải ...c,
   // thêm trường là đổi dấu nội dung, đoạn chat bị coi là đã sửa).
+  // archived: người dùng cất khỏi danh sách ở thanh bên (vẫn tìm thấy, gửi tin tiếp là về lại danh sách).
+  archived?: boolean;
   browser?: boolean; stub?: boolean; tags?: string[]; local?: boolean; upd?: number };
 export type Project = { id: number; name: string; desc: string; ins?: string; pinned?: boolean; archived?: boolean; upd?: number; mem?: { id: number; content: string }[]; ctx?: { id: number; name: string; kind: "file" | "text"; text?: string; chars?: number; size?: number; chunks?: string[] }[]; stub?: boolean };
 

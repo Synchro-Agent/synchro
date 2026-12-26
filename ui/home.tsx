@@ -2683,6 +2683,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       const eid = id;
       pid = chatsRef.current.find((c) => c.id === eid)?.project;
       patch(id, (m) => [...m, ...msgs]);
+      // Nhắn tiếp vào đoạn đã lưu trữ: nó lại là việc đang làm, về danh sách.
+      useChatStore.getState().archiveChats([eid], false);
     }
     // Chỉ các tệp vừa gửi: tin gửi từ nút gợi ý hay ứng dụng máy tính không động tới thẻ đang chờ trong ô soạn.
     setFiles((o) => o.filter((n) => !f.includes(n)));
@@ -2872,7 +2874,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // Đoạn chat đang mở vừa bị xóa ở thiết bị khác.
   const curGone = useChatState((st) => st.cur !== null && !st.chats.some((c) => c.id === st.cur));
   useEffect(() => { if (curGone && loaded && view === "chat" && cur !== null) { setCur(null); setView("new"); } }, [curGone]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { togglePin, setChatTags } = useChatStore.getState();
+  const { togglePin, setChatTags, archiveChats } = useChatStore.getState();
   const filterTag = (t: string | null) => { useSideUi.getState().setTagFilter(t); if (t) setOpen(true); };
 
   // Phím tắt toàn trang, bấm ra ngoài thì đóng menu (homehooks.ts useShortcuts).
@@ -3124,6 +3126,10 @@ export default function Home({ boot }: { boot?: BootData | null }) {
             : <span className="sc"><I.ChevronR size={16} /></span>}</button>
           <button className="menu-item" onClick={go(() => autoTitle(c.id, true))}>
             <I.Sparkle />{tr("Đặt tên tự động")}</button>
+          <button className="menu-item" onClick={go(() => {
+            archiveChats([c.id], !c.archived);
+            say(c.archived ? tr("Đã đưa đoạn chat về danh sách") : tr("Đã lưu trữ đoạn chat"));
+          })}><I.Archive />{tr(c.archived ? "Bỏ lưu trữ" : "Lưu trữ")}</button>
           <hr /></>}
           <button className="menu-item del" onClick={go(() => setDelId(c.id))}><I.Trash />{tr("Xóa")}</button>
         </>}

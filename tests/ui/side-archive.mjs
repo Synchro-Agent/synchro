@@ -1,0 +1,110 @@
+// Lưu trữ đoạn chat ở thanh bên, không cần máy chủ Synchro: thanh bên THẬT đóng gói bằng webpack trong Chrome ẩn.
+// Cất từ menu của hàng và từ chọn hàng loạt; nhóm "Đã lưu trữ" chỉ có khi có đoạn đã cất và gập sẵn; bỏ lưu trữ thì
+// đoạn về lại danh sách; đang mở đúng đoạn vừa cất thì về trang chat mới.
+// Chạy tay: node tests/ui/side-archive.mjs   SHOTS=<thư mục>: giữ ảnh.
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { openChrome, sleep } from "../lib/cdp.mjs";
+import { bundleUi } from "../lib/uibundle.mjs";
+
+let pass = 0, fail = 0;
+const ok = (c, n, x = "") => {
+  c ? pass++ : fail++;
+  console.log(c ? "  ✓" : "  ✗", n, c ? "" : JSON.stringify(x ?? null).slice(0, 500));
+};
+const bundle = await bundleUi(`
+import { useState, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import { Sidebar } from "./ui/Sidebar";
+import { useChatStore } from "./ui/chatstore.client";
+import { I18n, useLangReady } from "./ui/i18n";
+import { setUserScope } from "./ui/userscope";
+setUserScope("U1");
+window.said = []; window.news = 0;
+const at = (id, title, more) => ({ id, title, msgs: [{ role: "user", text: title, time: id }], ...more });
+useChatStore.getState().setChats([at(3, "Kế hoạch tháng 12"), at(2, "Bài thuyết trình"), at(1, "Công thức phở", { pinned: true })]);
+useChatStore.getState().setCur(3);
+window.titles = () => useChatStore.getState().chats.filter((c) => c.archived).map((c) => c.id);
+const App = () => {
+  const ready = useLangReady(), [cur] = useState(3);
+  const hx = useRef({ goNew: () => { window.news++; }, setView() {}, say: (m) => window.said.push(m), setCurProj() {}, patchProj() {},
+    setDelId() {}, setDelProj() {}, setEditProj() {}, confirm() {}, stop() {}, forget() {}, openSearch() {} });
+  return ready ? <><I18n /><aside className="sidebar" style={{ width: 280, height: "96vh", display: "flex", flexDirection: "column" }}>
+    <Sidebar view="chat" cur={cur} curProj={null} approvalChat={null} hx={hx} /></aside></> : null;
+};
+createRoot(document.getElementById("app")).render(<App />);
+`);
+const CSS = ["app/_shell/tokens.css", "app/_shell/globals.css", "app/_shell/synchro-ds.css", "app/_shell/features.css",
+  "app/_shell/glass.css"].map((f) => fs.readFileSync(f, "utf8").replace(/^@import .*$/gm, "")).join("\n");
+const srv = http.createServer((req, res) => {
+  const p = new URL(req.url, "http://x").pathname;
+  if (p.startsWith("/b/")) {
+    res.writeHead(200, { "content-type": "text/javascript" });
+    return res.end(fs.readFileSync(path.join(bundle.dir, p.slice(3))));
+  }
+  res.writeHead(p === "/" ? 200 : 404, { "content-type": "text/html; charset=utf-8" });
+  res.end(p === "/" ? `<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><script>
+      localStorage.clear(); const q = new URLSearchParams(location.search);
+      localStorage.setItem("p:uilang", JSON.stringify(q.get("lang"))); document.documentElement.dataset.theme = q.get("th");
+    </script><style>${CSS}</style><body><div id="app"></div><script src="/b/main.js"></script></body></html>` : "");
+});
+await new Promise((y) => srv.listen(0, "127.0.0.1", y));
+const base = `http://127.0.0.1:${srv.address().port}`;
+const c = await openChrome({ base, port: Number(process.env.CDP_PORT ?? 9687), name: "side-archive",
+  shots: process.env.SHOTS });
+await c.size(1000, 700);
+const EN = { "Lưu trữ": "Archive", "Bỏ lưu trữ": "Unarchive", "Đã lưu trữ": "Archived", "Tùy chọn": "Options",
+  "Chọn hàng loạt": "Select multiple" };
+
+/** Hàng đang thấy được (không tính hàng nằm trong nhóm gập). */
+const SEEN = `[...document.querySelectorAll(".chat-item .ct-t")].filter((e) => {
+  const f = e.closest(".fold"); return !f || f.classList.contains("open"); }).map((e) => e.textContent)`;
+const HEAD = (t) => `[...document.querySelectorAll(".sec-btn")].find((b) => b.innerText.trim() === ${JSON.stringify(t)})`;
+const menuOf = (title) => `[...document.querySelectorAll(".chat-wrap")].find((r) => r.innerText.includes(${JSON.stringify(title)}))
+  .querySelector(".dots").click()`;
+const pick = (t) => `[...document.querySelectorAll(".chat-wrap .menu-item")].find((b) => b.innerText.trim() === ${JSON.stringify(t)}
+  && b.offsetParent)?.click()`;
+
+try {
+  for (const [lang, th] of [["vi", "light"], ["en", "dark"]]) {
+    const L = (s) => (lang === "en" ? EN[s] ?? s : s);
+    console.log(`── ${lang} ${th}`);
+    await c.P("Page.navigate", { url: `${base}/?lang=${lang}&th=${th}` });
+    await c.until(`document.querySelectorAll(".chat-item").length === 3`, 15000);
+    ok(!(await c.ev(`!!${HEAD(L("Đã lưu trữ"))}`)), "chưa cất gì: không có nhóm Đã lưu trữ");
+    await c.ev(menuOf("Bài thuyết trình"));
+    await sleep(300);
+    await c.ev(pick(L("Lưu trữ")));
+    await sleep(300);
+    ok(!(await c.ev(SEEN)).includes("Bài thuyết trình") && await c.ev(`!!${HEAD(L("Đã lưu trữ"))}`),
+      "cất từ menu của hàng: rời danh sách, nhóm Đã lưu trữ hiện và gập sẵn", await c.ev(SEEN));
+    ok(await c.ev(`window.news`) === 0, "cất đoạn không mở: đoạn đang mở giữ nguyên");
+    await c.ev(`${HEAD(L("Đã lưu trữ"))}.click()`);
+    await sleep(400);
+    ok((await c.ev(SEEN)).includes("Bài thuyết trình"), "mở nhóm: thấy đoạn đã cất", await c.ev(SEEN));
+    await c.shot(`side-archive-${lang}-${th}`);
+    await c.ev(menuOf("Bài thuyết trình"));
+    await sleep(300);
+    await c.ev(pick(L("Bỏ lưu trữ")));
+    await sleep(300);
+    ok((await c.ev(`window.titles()`)).length === 0 && !(await c.ev(`!!${HEAD(L("Đã lưu trữ"))}`))
+      && (await c.ev(SEEN)).length === 3, "bỏ lưu trữ: về danh sách, nhóm biến mất", await c.ev(SEEN));
+    await c.ev(`document.querySelector(".bk-side").click()`);
+    await sleep(200);
+    await c.ev(`[...document.querySelectorAll(".chat-item")].forEach((b) => b.click())`);
+    await sleep(300);
+    await c.ev(`[...document.querySelectorAll("button")].find((b) => b.offsetParent
+      && [b.innerText.trim(), b.getAttribute("aria-label")].includes(${JSON.stringify(L("Lưu trữ"))}))?.click()`);
+    await sleep(400);
+    ok((await c.ev(`window.titles()`)).length === 3, "chọn hàng loạt rồi cất", await c.ev(`window.titles()`));
+    ok(await c.ev(`window.news`) === 1, "đoạn đang mở cũng bị cất: về trang chat mới", await c.ev(`window.news`));
+  }
+  ok(!c.logs.length, "không có ngoại lệ JS", c.logs);
+} finally {
+  c.close();
+  srv.close();
+  bundle.remove();
+}
+console.log(`\n${pass} đạt, ${fail} lỗi`);
+process.exit(fail ? 1 : 0);

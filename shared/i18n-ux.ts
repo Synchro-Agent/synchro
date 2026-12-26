@@ -1,5 +1,7 @@
 // Bản dịch cho các trạng thái lỗi, tải, trống và trợ năng (trang lỗi, thẻ lỗi của lượt chat, phiên hết hạn, làm quen tài khoản mới…).
 export const UX_VI2EN: Record<string, string> = {
+  "Đã lưu trữ đoạn chat": "Chat archived",
+  "Đã đưa đoạn chat về danh sách": "Chat back in your list",
   "{m} lên làm trưởng nhóm: người trước chưa chạy được": "{m} now leads the team: the previous lead could not run",
   "Orchestra chưa chia được việc lần này nên một model làm trọn câu trả lời.":
     "Orchestra could not split the work this time, so one model wrote the whole answer.",

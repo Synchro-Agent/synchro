@@ -136,7 +136,8 @@ export class LsStore implements ChatStore {
       // Chỉ đổi trường của chỉ mục, giữ nguyên các trường khác của mục đang lưu. Mục đang lưu đủ thân thì vẫn đủ thân (không bao giờ thành rút gọn ở đây).
       const full = !!e && !e.stub;
       const base = e ? this.chat(e) : ({ id: r.id, title: r.title, msgs: [] } as Chat);
-      const obj: Chat = { ...base, title: r.title, pinned: r.pinned, project: r.project, tags: r.tags, studio: r.studio, named: r.named, ...(full ? {} : { stub: true }) };
+      const obj: Chat = { ...base, title: r.title, pinned: r.pinned, project: r.project, tags: r.tags, studio: r.studio, named: r.named,
+        archived: r.archived, ...(full ? {} : { stub: true }) };
       delete obj.local; delete obj.upd;
       // Mốc sửa của bản rút gọn không bao giờ lùi (bản rút gọn không có tin, mốc tính lại rơi về id).
       rows.set(r.id, { s: null, obj, idx: full ? idxOf(obj) : { ...r, srv: true, upd: Math.max(r.upd, e?.idx.upd ?? 0) }, stub: !full });
