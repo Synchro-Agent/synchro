@@ -109,7 +109,7 @@ async function ask(text) {
 
 async function download(label, { expectFile = true, ms = 40000 } = {}) {
   const n0 = downloads.length, l0 = logs.length;
-  await click(`document.querySelector(".art-panel .art-dl > .icon-btn")`, "download button");
+  await click(`document.querySelector(".art-panel .art-dl:not(.art-style) > .icon-btn")`, "download button");
   await until(`!!${byText(".art-dl-menu .menu-item", label)}`, 5000, "menu item " + label);
   await sleep(+(process.env.MENU_WAIT ?? 600));
   await click(byText(".art-dl-menu .menu-item", label), label);

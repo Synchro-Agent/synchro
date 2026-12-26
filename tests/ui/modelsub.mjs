@@ -75,7 +75,8 @@ try {
     await sleep(300);
     const names = await ev(`(async () => (await (await fetch("/api/models")).json()).providers.map((p) => p.name))()`);
     for (let i = 0; i < 3; i++) {
-      const pt = await ev(`(() => { const e = [...document.querySelectorAll(".model-menu .menu-item")].filter((x) => !x.closest(".model-sub")).find((x) => x.textContent.trim().startsWith(${JSON.stringify(names[i])})); if (!e) return null; const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
+      // Màn thấp thì menu tự cuộn: cuộn tới dòng cần chỉ như người dùng làm, điểm bị khuất không nhận chuột.
+      const pt = await ev(`(() => { const e = [...document.querySelectorAll(".model-menu .menu-item")].filter((x) => !x.closest(".model-sub")).find((x) => x.textContent.trim().startsWith(${JSON.stringify(names[i])})); if (!e) return null; e.scrollIntoView({ block: "nearest" }); const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
       if (!pt) { ok(false, `${h}px: không thấy dòng ${names[i]}`); continue; }
       await P("Input.dispatchMouseEvent", { type: "mouseMoved", x: pt[0], y: pt[1] });
       await sleep(450);

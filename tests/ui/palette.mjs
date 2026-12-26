@@ -218,7 +218,7 @@ try {
   await until(`!!document.querySelector(".ss-modal")`, 8000, "save modal 2");
   ok(await ev(`document.querySelectorAll(".ss-rule").length`) === 2, "hộp lưu liệt kê cả hai lời dặn để chọn");
   await click(`document.querySelector(".ss-modal .btn:not(.dark)")`, "cancel"); await sleep(300);
-  await click(`document.querySelector(".ss-chip .icon-btn")`, "dismiss"); await sleep(300);
+  await click(`document.querySelector(".ss-chip .icon-btn")`, "dismiss"); await until(`!document.querySelector(".ss-chip")`, 8000, "chip gone").catch(() => {});
   ok(!(await ev(`!!document.querySelector(".ss-chip")`)), "bấm × bỏ qua gợi ý");
 
   console.log("3. Điểm skill trong Kho kỹ năng");
