@@ -1,0 +1,61 @@
+// Thao tác tệp của khung Tệp trong Levitate (server/codefiles.ts): tạo, đổi tên, tìm cả cây, tải lên, tải về.
+import { loadTs } from "../lib/ts.mjs";
+import { checks, wsLab } from "../lib/wslab.mjs";
+
+const lab = await wsLab("files");
+const { U } = lab;
+const F = (await loadTs(["server/codefiles"]))["server/codefiles"];
+const { ok, end } = checks();
+const fails = (p) => p.then(() => null, (e) => e);
+const s = lab.session(301), D = "s301";
+
+console.log("1. Tạo, đổi tên, không đè lên thứ đang có");
+await F.newPath(U, D, "a/b/mới.txt", false);
+await F.newPath(U, D, "thư mục", true);
+ok(s.get("a/b/mới.txt") === "" && s.sh("ls").includes("thư mục"), "tệp ở thư mục chưa có, thư mục trống");
+s.put("a/giữ.txt", "quan trọng");
+ok((await fails(F.newPath(U, D, "a/giữ.txt", false)))?.message === "Tên này đã có", "tạo trùng tên: từ chối");
+ok((await fails(F.movePath(U, D, "a/b/mới.txt", "a/giữ.txt")))?.message === "Tên này đã có", "đổi tên trùng bị từ chối");
+ok(s.get("a/giữ.txt") === "quan trọng", "tệp cũ còn nguyên");
+await F.movePath(U, D, "a/b/mới.txt", "c/đổi tên.txt");
+ok(s.get("c/đổi tên.txt") === "" && s.get("a/b/mới.txt") === null, "chuyển sang thư mục mới");
+await F.movePath(U, D, "c/đổi tên.txt", "c/Đổi Tên.txt");
+ok(s.sh("ls c").trim() === "Đổi Tên.txt", "chỉ đổi hoa thường", s.sh("ls c"));
+ok((await fails(F.movePath(U, D, "a", "a/b/trong")))?.status === 400, "không chuyển thư mục vào chính nó");
+ok((await fails(F.movePath(U, D, "không-có", "x")))?.message === "Không tìm thấy tệp", "tệp không có thì nói rõ");
+ok((await fails(F.newPath(U, D, "../../x", false)))?.status === 400, "không ra ngoài thư mục phiên");
+
+console.log("2. Tìm trong cả cây");
+s.put("x/y/z/Tìm Tôi.txt", "1");
+s.put("tim-toi/khac.txt", "1");
+s.put("node_modules/tim-toi.js", "1");
+let r = await F.findFiles(U, D, "tim toi");
+ok(r.files[0] === "x/y/z/Tìm Tôi.txt" && r.files.includes("tim-toi/khac.txt"), "không dấu, thư mục đang đóng", r);
+ok(!r.files.some((f) => f.includes("node_modules")), "bỏ thư mục nặng");
+s.sh("git init -q && echo 'an.txt' > .gitignore");
+s.put("an.txt", "1");
+s.put("con/trong-repo-con.txt", "1");
+s.sh("cd con && git init -q");
+ok(!(await F.findFiles(U, D, "an.txt")).files.length, "repo: theo .gitignore");
+ok((await F.findFiles(U, D, "trong repo con")).files.length === 1, "repo lồng trong repo");
+s.sh("git add -A . 2>/dev/null; rm 'tim-toi/khac.txt'");
+ok(!(await F.findFiles(U, D, "khac.txt")).files.length, "tệp đã xóa không hiện dù còn trong chỉ mục git");
+for (let i = 0; i < 320; i++) s.put(`nhiều/${i}.md`, "");
+r = await F.findFiles(U, D, ".md");
+ok(r.files.length === 300 && r.more, "nhiều quá thì cắt và nói còn nữa", r.files.length);
+
+console.log("3. Tải lên, tải về");
+const buf = Buffer.alloc(3_500_000, 7);
+buf[5] = 0;
+ok((await F.uploadFile(U, D, "lên", "ảnh.png", buf)) === "lên/ảnh.png", "tải lên vào thư mục đang mở");
+ok((await F.uploadFile(U, D, "lên", "ảnh.png", Buffer.from("2"))) === "lên/ảnh (2).png", "trùng tên thì thêm số");
+ok((await F.uploadFile(U, D, ".", "bộ/con/a.txt", Buffer.from("3"))) === "bộ/con/a.txt", "kéo cả thư mục vào");
+const d = await F.downloadFile(U, D, "lên/ảnh.png");
+const got = Buffer.from(await new Response(d.body).arrayBuffer());
+ok(d.name === "ảnh.png" && d.size === buf.length && got.equals(buf), "tải về đúng từng byte", got.length);
+s.put("rỗng.txt", "");
+const e = await F.downloadFile(U, D, "rỗng.txt");
+ok((await new Response(e.body).arrayBuffer()).byteLength === 0, "tệp rỗng");
+ok((await fails(F.downloadFile(U, D, "a")))?.message === "Chỉ tải được tệp", "thư mục không tải trực tiếp");
+lab.close();
+end();
