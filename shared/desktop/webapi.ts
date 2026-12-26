@@ -57,7 +57,8 @@ export type ComposeRequest = {
   send: boolean;
   chat?: string;
 };
-export type PanelId = "terminal" | "files" | "computer" | "simulator" | "preview" | "diff" | "scan";
+export type PanelId = "terminal" | "files" | "computer" | "simulator" | "preview" | "diff" | "scan"
+  | "data";
 
 // Cài đặt của máy. ask: "Hỏi trước khi thao tác" (mặc định tắt: chế độ Tự động). rules: số quyền "Luôn cho phép" đã
 // nhớ. tampered: tệp quyền bị sửa ngoài app nên đã chuyển sang Hỏi.

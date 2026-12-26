@@ -46,6 +46,12 @@ import { cascadeOf } from "../../shared/prismid";
 import { WORK } from "../../shared/workroot";
 import { Guide } from "./guide";
 import { fixedPanel, fixPrompt } from "./work";
+import { commandItems } from "./frame/commands";
+import type { SpaceCtx } from "./frame/spacectx";
+import type { PaneKey } from "./frame/panes";
+import { LiveBar } from "./machine/livebar";
+import { PlaceHost, Places } from "./powers/places";
+import { ShipHost } from "./ship/shiphost";
 import { gitOp } from "../wsclient";
 import { redact, unredact } from "../devtools";
 // Dấu trên lời chào: cùng ngôi sao Prism vẽ vào ô biểu tượng đầu thanh bên (style.css,
@@ -478,6 +484,7 @@ function Space({ me }: { me: BootData["user"] }) {
     { t: tr("Mở Trình duyệt"), d: tr("Trình duyệt của workspace"), f: () => w.toggle("browser") },
     { t: trc("Mở Tệp", "codeSpace"), d: tr("Cây thư mục của workspace"), f: () => w.toggle("files") },
     { t: tr("Tổng quan phiên"), d: tr("Workspace, git, pull request"), f: toggleRail },
+    ...commandItems(),
   ];
   const patch = (id: number, p: Partial<CodeItem>) => {
     setList((l) => l.map((x) => (x.id === id ? { ...x, ...p } : x)));
@@ -510,6 +517,12 @@ function Space({ me }: { me: BootData["user"] }) {
       onNew={() => { go(null); say(tr("Đã tạo phiên mới")); }} onGuide={() => setOverlay("guide")}
       onSettings={() => openSettings()} pal={pal} agentScripts={agentScripts} />
   );
+  // Gói truyền cho từng mảng của Levitate (frame/spacectx.ts).
+  const ctx: SpaceCtx = {
+    sid, ensureSid, busy: s.busy, desk: !!desk, folder: macFolder, narrow, say, send: s.sendOrLater, stop: s.stop, go,
+    seed: (text, atts) => setSeed({ text, atts, n: Date.now() }), openSettings,
+    openPane: (k: PaneKey) => { if (k === "terminal" || k === "browser" || k === "files") w.open(k); },
+  };
   // Bám đáy: đo "đang ở đáy" lúc người dùng cuộn (không phải sau khi nội dung mới đã làm khung cao thêm, lúc đó thẻ
   // duyệt hay đầu ra dài đã đẩy đáy đi xa), rồi mỗi lần cột hội thoại đổi chiều cao thì kéo xuống nếu vẫn đang bám.
   const scroller = useRef<HTMLDivElement>(null);
@@ -586,6 +599,7 @@ function Space({ me }: { me: BootData["user"] }) {
           <nav data-testid="sidebar-navigation-items" className="cs-nav">
             <button type="button" data-testid="new-conversation-button" className="cs-new" onClick={() => go(null)}>
               <I.Plus size={15} />{trc("Phiên mới", "codeSpace")}</button>
+            <Places c={ctx} />
           </nav>
           {q !== null && (
             <input className="cs-search agy-fastpick" autoFocus value={q} placeholder={trc("Tìm phiên…", "codeSpace")}
@@ -680,7 +694,8 @@ function Space({ me }: { me: BootData["user"] }) {
                     onQuote={(text, att) => setSeed({ text, atts: [att], n: Date.now() })} />
                 </div>
                 {/* Ô soạn phải là con đầu của dock: Prism dời đúng con đầu đó cùng cột chữ khi thu thanh bên. */}
-                <div className="cs-dock">{composer(false)}<ScrollBottom scroller={scroller} /></div>
+                <div className="cs-dock">{composer(false)}<LiveBar c={ctx} />
+                  <ScrollBottom scroller={scroller} /></div>
               </div>
             ) : (
               <div className="agy-home cs-home">
@@ -696,6 +711,7 @@ function Space({ me }: { me: BootData["user"] }) {
                       {tr("Hôm nay bạn muốn xây gì?")}</h1>
                   </div>
                   {composer(true)}
+                  <LiveBar c={ctx} />
                   <div className="cs-tips" ref={tips}>
                     {SUGGEST.map((x) => (
                       <button key={x.t} type="button" className="agy-tip-card cs-tip" data-testid="cs-suggest-card"
@@ -724,12 +740,14 @@ function Space({ me }: { me: BootData["user"] }) {
           )}
           <PaneHost w={w} sid={sid} say={say} onFix={autoFix} rail={railOn} />
           </div>
+          <PlaceHost c={ctx} />
           </main>
         </div>
         {/* Nền mờ của ngăn kéo đứng cuối khung chia: Prism vẽ con đầu của sidebar-split thành thanh bên và con thứ hai
             thành vạch 1px, nên thanh bên và vạch phải giữ đúng hai chỗ đó. */}
         {narrow && drawer && <div className="cs-scrim" aria-hidden onClick={() => setDrawer(false)} />}
       </div>
+      <ShipHost c={ctx} />
       {overlay === "settings" && (
         <SettingsDialog onClose={closeOverlay} say={say} nSessions={list.length} onClearAll={clearAll} />
       )}

@@ -40,6 +40,9 @@ export default async function Page() {
     <link rel="stylesheet" href="/code-space/adapter/type.css" precedence="default" />
     {/* Bố cục khung (của Synchro) nạp trước style.css của Prism, để màu và chữ của Prism thắng ở chỗ trùng. */}
     <link rel="stylesheet" href="/code-space/adapter/structure.css" precedence="default" />
+    {/* Mỗi mảng của Levitate một tệp, sau khung và trước Prism. */}
+    {["frame", "powers", "machine", "studio", "solid", "ship"].map((f) => <link key={f} rel="stylesheet"
+      href={`/code-space/adapter/${f}.css`} precedence="default" />)}
     {/* Phông chữ là phần chủ nhà cấp cho Prism: style.css của Prism chỉ gọi tên họ phông, nên thiếu tệp thì thẻ Cài
         đặt, Dock… rơi về phông hệ thống. Bản tự lưu trữ, không gọi máy chủ phông ngoài. */}
     <link rel="stylesheet" href="/code-space/fonts/fonts.css" precedence="default" />

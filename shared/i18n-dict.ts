@@ -9,6 +9,12 @@ import { FX_VI2EN } from "./i18n-features";
 import { ORCH_RULES_EN, ORCH_VI2EN } from "./i18n-orchestra";
 import { BUG_RULES_EN, BUG_VI2EN } from "./i18n-bugreport";
 import { CODESPACE_RULES_EN, CODESPACE_SAME, CODESPACE_VI2EN } from "./i18n-codespace";
+import { LEV_FRAME_VI2EN } from "./i18n-lev-frame";
+import { LEV_POWERS_VI2EN } from "./i18n-lev-powers";
+import { LEV_MACHINE_VI2EN } from "./i18n-lev-machine";
+import { LEV_STUDIO_VI2EN } from "./i18n-lev-studio";
+import { LEV_SOLID_VI2EN } from "./i18n-lev-solid";
+import { LEV_SHIP_VI2EN } from "./i18n-lev-ship";
 import { ERR_RULES_EN, ERR_VI2EN } from "./i18n-chaterr";
 import { PLANLOGIN_RULES_EN, PLANLOGIN_VI2EN } from "./i18n-planlogin";
 import { CX_VI2EN, cxActEn } from "./cxactions";
@@ -1509,6 +1515,10 @@ RULES_EN.push(...ORCH_RULES_EN);
 addNew(VI2EN, BUG_VI2EN);
 // Không gian Code riêng (/code).
 addNew(VI2EN, CODESPACE_VI2EN);
+for (const d of [LEV_FRAME_VI2EN, LEV_POWERS_VI2EN, LEV_MACHINE_VI2EN, LEV_STUDIO_VI2EN, LEV_SOLID_VI2EN,
+  LEV_SHIP_VI2EN]) {
+  addNew(VI2EN, d);
+}
 for (const w of CODESPACE_SAME) SAME.add(w);
 RULES_EN.push(...CODESPACE_RULES_EN);
 RULES_EN.push(...BUG_RULES_EN);

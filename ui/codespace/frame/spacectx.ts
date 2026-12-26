@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: GPL-3.0-only (phần nối của Levitate với Obsidian Prism, xem ui/codespace/README.md)
+// Những gì các mảng của Levitate (kỹ năng, máy, xem trước, thay đổi, đưa lên web) cần từ trang: một gói truyền thẳng vào
+// từng điểm gắn, để thêm mảng mới không phải sửa space.tsx.
+import type { Att } from "../compose";
+import type { PaneKey } from "./panes";
+
+export type SpaceCtx = {
+  sid: number | null;
+  /** Mã phiên đang mở; màn phiên mới thì tạo phiên trống rồi trả mã của nó. */
+  ensureSid: () => number;
+  busy: boolean;
+  /** Trang đang chạy trong Synchro Desktop. */
+  desk: boolean;
+  /** Tên thư mục trên máy Mac mà phiên đang làm việc trong đó, null khi chạy trên đám mây. */
+  folder: string | null;
+  narrow: boolean;
+  say: (m: string) => void;
+  /** Gửi một tin (đang chạy thì xếp hàng). */
+  send: (text: string) => void;
+  /** Điền sẵn vào ô soạn, chưa gửi. */
+  seed: (text: string, atts?: Att[]) => void;
+  /** Dừng lượt đang chạy. */
+  stop: () => void;
+  /** Mở phiên khác, null là phiên mới. */
+  go: (sid: number | null) => void;
+  openPane: (k: PaneKey, arg?: unknown) => void;
+  openSettings: (tab?: string) => void;
+};
