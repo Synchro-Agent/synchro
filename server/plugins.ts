@@ -6,6 +6,7 @@
 // - Không làm phình prompt: skill của plugin chỉ vào cuộc trò chuyện khi studio đang bật, hoặc khi plugin được bật "dùng mọi nơi".
 import "server-only";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import JSZip from "jszip";
@@ -15,8 +16,11 @@ import { queueSkillEmbed, registerSkillVecSource } from "./vecstore";
 import { download, enabledSkillsByIds, isAllowed, isText, lenientSkillMd, parseEntries, parseSkillMd, ROOT, type Entry, type Skill } from "./skillstore";
 import { GH_API } from "./github";
 import { registerMemStat } from "./memstat";
-import { fold, warmSkillIndex } from "./skillroute";
-import { bumpTags, classify, classifyCatalog, dropAutoTags, dropPluginTags, dropTag, holdTags, keepPluginTags, pluginDetected, pluginKey, pluginTagRows, refine, tagRev, userStudioIds } from "./skillstudio";
+import { fold, indexAside, useIndex, warmSkillIndex } from "./skillroute";
+import {
+  bumpTags, classify, classifyCatalog, dropAutoTags, dropPluginTags, dropTag, holdTags, keepPluginTags, onTags,
+  pluginDetected, pluginKey, pluginTagRows, refine, tagRev, userStudioIds,
+} from "./skillstudio";
 import { dirStudios } from "./claudedir"; // D4: nhãn mục Artifacts xếp sẵn lúc đồng bộ (claudedir chỉ import type của plugins nên không vòng lặp lúc chạy).
 
 // Kiểu dùng chung với phía bên kia: shared/types/plugins.ts.
@@ -646,14 +650,15 @@ export function setPref(uid: string, id: string, p: { enabled?: boolean; everywh
 // Trùng tên giữa các thư viện: thư viện cài trước (studio trước hết) giữ tên gốc, thư viện sau gọi theo kiểu Claude "thư-viện:skill",
 // nên mọi skill đều gọi được bằng một tên duy nhất.
 type CRow = { id: string; plugin_id: string; name: string; description: string; storage_path: string; use_count: number; enabled: number; report: string; last_used_at: number | null };
-type Cache = { rev: number; tags: number; at: number; rows: Row[]; meta: Map<string, { risk: Risk; licenses: string[] }>; lite: Map<string, PluginSummary["skills"]>;
-  skills: Map<string, Skill[]>; tagged: Record<Studio, Map<string, Skill[]>> };
-const CG = globalThis as unknown as { __plRev?: number; __plCache?: Cache | null; __plBulk?: boolean };
+type Cache = { seq: number; rev: number; tags: number; at: number; rows: Row[]; meta: Map<string, { risk: Risk; licenses: string[] }>; lite: Map<string, PluginSummary["skills"]>;
+  skills: Map<string, Skill[]>; tagged: Record<Studio, Map<string, Skill[]>>;
+  // Thứ khác tính từ đúng bản này (bộ skill của từng người, chat/skillset.ts): bản này bị thay là bỏ theo.
+  memo: Map<string, unknown> };
+const CG = globalThis as unknown as { __plSeq?: number; __plRev?: number; __plCache?: Cache | null; __plBulk?: boolean;
+  __plBuild?: Promise<void> | null; __plSoon?: ReturnType<typeof setTimeout>; __plUsed?: boolean };
 // Cài hàng loạt (plugjob.ts) đặt __plBulk: hàng nghìn thư viện được thêm liên tục trong vài giờ, dựng lại bộ đệm sau mỗi thư viện thì lượt chat
 // nào cũng phải chờ dựng lại cả kho. Khi đó giữ bộ đệm cũ tối đa 60 giây (thư viện mới vào chat chậm tối đa một phút), chat vẫn mượt.
-const touch = () => { CG.__plRev = (CG.__plRev ?? 0) + 1; if (!CG.__plBulk) CG.__plCache = null; };
-/** Thế hệ bộ đệm plugin: tăng mỗi khi thư viện / skill đổi (touch). D4 dùng làm một phần khóa nhớ đệm tập ứng viên định tuyến. */
-export const pluginCacheGen = () => CG.__plRev ?? 0;
+const touch = () => { CG.__plRev = (CG.__plRev ?? 0) + 1; if (!CG.__plBulk) { CG.__plCache = null; rebuildSoon(); } };
 // D4: đăng ký nguồn embed kho skill một lần. enumerate đọc bộ đệm skill hiện tại; payer là chủ sở hữu (chịu chi phí embed).
 const SV = globalThis as unknown as { __skillVecReg?: boolean };
 function ensureSkillVec() {
@@ -664,7 +669,13 @@ function ensureSkillVec() {
     () => { for (const e of OWNER_EMAILS) { const u = findByEmail(e); if (u) return u.id; } return null; },
   );
 }
-export const setBulk = (on: boolean) => { CG.__plBulk = on; if (!on) { CG.__plCache = null; zipCache.clear(); trimZips(); } };
+export const setBulk = (on: boolean) => {
+  CG.__plBulk = on;
+  if (on) return;
+  // Cài xong mà không có gì mới (mọi thư viện đã có sẵn): bản đang giữ vẫn đúng.
+  if (CG.__plCache && !sameData(CG.__plCache)) { CG.__plCache = null; rebuildSoon(); }
+  zipCache.clear(); trimZips();
+};
 // Hàm đọc nội dung chỉ giữ id của skill, không giữ cả hàng cơ sở dữ liệu (hàng có report JSON của bản kiểm tra): ~18.000 closure giữ cả hàng là vài chục MB chết.
 function lazySkill(r: Pick<CRow, "id" | "plugin_id" | "description" | "storage_path" | "use_count">, name: string, untrusted = false): Skill {
   const id = r.id;
@@ -681,24 +692,52 @@ function lazySkill(r: Pick<CRow, "id" | "plugin_id" | "description" | "storage_p
     get body() { return load().body; }, get files() { return load().files; },
   };
 }
+const SNAP_MS = 6 * 3600_000;
+const sameData = (c: Cache) => c.rev === (CG.__plRev ?? 0) && c.tags === tagRev();
+/** Bản đang giữ dùng được ngay không. Cài hàng loạt thì chấp nhận bản cũ tối đa 60 giây. */
+const usable = (c: Cache) => (sameData(c) && Date.now() - c.at < SNAP_MS)
+  || (!!CG.__plBulk && Date.now() - c.at < 60_000);
+// Dựng ở nền thì có lúc hai bản của kho cùng nằm trong bộ nhớ (~100 MB mỗi bản). Máy sắp hết RAM: để lượt cần tới tự
+// dựng như trước, bản cũ đã bỏ rồi mới dựng bản mới. freemem trên macOS không tính bộ đệm tệp nên chỉ xét Linux.
+export const roomForSkills = () => process.platform !== "linux" || os.freemem() > 800 * 1048576;
+/** Bản cả kho cho chỗ gọi đồng bộ. Lượt chat gọi skillsReady() trước nên hiếm khi phải dựng ở đây. */
 function snap(): Cache {
-  const t = tagRev(), c = CG.__plCache;
-  // touch() và tagRev() đã báo mọi thay đổi trong tiến trình này; hạn 6 giờ chỉ để phòng thay đổi từ script chạy ngoài. Hạn 10 phút cũ khiến cứ 10 phút một lượt chat phải chờ dựng lại.
-  if (c && c.rev === (CG.__plRev ?? 0) && c.tags === t && Date.now() - c.at < 6 * 3600_000) return c;
-  if (c && CG.__plBulk && Date.now() - c.at < 60_000) return c;
-  const d = init();
+  const c = CG.__plCache;
+  if (c && usable(c)) return c;
+  // touch() và tagRev() đã báo mọi thay đổi trong tiến trình này; hạn 6 giờ chỉ để phòng thay đổi từ script chạy ngoài,
+  // nên hết hạn thì vẫn dùng bản đang có, bản mới dựng ở nền.
+  if (c && sameData(c) && roomForSkills()) { void rebuild(); return c; }
+  const it = build();
+  let step = it.next();
+  while (!step.done) step = it.next();
+  const cache = install(step.value);
+  // Dựng sẵn chỉ mục của bộ định tuyến skill ở nền, không để lượt chat kế tiếp phải chờ.
+  void warmSkillIndex([...cache.skills.values()].flat()).catch(() => {});
+  return cache;
+}
+function install(cache: Cache): Cache {
+  CG.__plCache = cache;
+  CG.__plUsed = true;
+  // D4: embed kho skill cho bộ chọn theo nghĩa. Mặc định TẮT (SYNCHRO_SKILL_EMBED != "1") để không thêm tải / chi phí
+  // lên VPS đang chạy; chỉ chạy ở nền khi quản trị viên bật và đã nhập khóa embedding. embedPending bỏ qua skill đã
+  // embed và không đổi nội dung.
+  if (process.env.SYNCHRO_SKILL_EMBED === "1") { ensureSkillVec(); queueSkillEmbed(); }
+  return cache;
+}
+/** Đọc và dựng cả kho, nhường ở mỗi thư viện: chạy một mạch (snap) hay từng lát ở nền (rebuild) đều ra cùng kết quả. */
+function* build(): Generator<undefined, Cache> {
+  const d = init(), rev = CG.__plRev ?? 0, t = tagRev();
   const rows = d.prepare("SELECT * FROM plugins ORDER BY owner = 'org' DESC, name").all() as Row[];
   // Giữ tên gốc: studio trước, rồi thư viện chọn lọc / người dùng tự cài, sau cùng thư viện của danh mục Claude ("cd:…").
   const isCat = (r: Row) => (r.catalog_id?.startsWith("cd:") ? 1 : 0);
   const order = [...rows].sort((a, b) => (a.studio ? 0 : 1) - (b.studio ? 0 : 1) || isCat(a) - isCat(b) || a.created_at - b.created_at);
-  const bySkill = new Map<string, CRow[]>();
-  for (const s of d.prepare("SELECT id, plugin_id, name, description, storage_path, use_count, enabled, report, last_used_at FROM plugin_skills ORDER BY name").iterate() as Iterable<CRow>) {
-    let l = bySkill.get(s.plugin_id); if (!l) bySkill.set(s.plugin_id, (l = [])); l.push(s);
-  }
+  // Đọc theo từng thư viện, không mở một con trỏ trên cả bảng: con trỏ còn mở thì không ai khác dùng được kết nối.
+  const ofPlugin = d.prepare(`SELECT id, plugin_id, name, description, storage_path, use_count, enabled, report,
+    last_used_at FROM plugin_skills WHERE plugin_id = ? ORDER BY name`);
   const meta = new Map<string, { risk: Risk; licenses: string[] }>(), lite = new Map<string, PluginSummary["skills"]>(), skills = new Map<string, Skill[]>();
   const taken = new Set<string>();
   for (const p of order) {
-    const ss = bySkill.get(p.id) ?? [];
+    const ss = ofPlugin.all(p.id) as CRow[];
     let risk: Risk = "none"; const lic = new Set<string>();
     for (const s of ss) { const rep = JSON.parse(s.report) as SkillReport; if (RANK[rep.risk] > RANK[risk]) risk = rep.risk; lic.add(rep.license); }
     meta.set(p.id, { risk, licenses: [...lic] });
@@ -706,28 +745,81 @@ function snap(): Cache {
     // Chỉ thư viện của danh mục được đổi tên khi trùng; trùng tên giữa thư viện chọn lọc / người dùng tự cài giữ như cũ (một tên, nhiều thư viện).
     const cat = isCat(p) === 1;
     skills.set(p.id, ss.filter((s) => s.enabled).map((s) => { const name = cat && taken.has(s.name) ? `${p.slug}:${s.name}` : s.name; taken.add(name); return lazySkill(s, name, cat); }));
+    yield;
   }
   // Skill đã xếp mục của từng thư viện, tính sẵn một lần: studioSkills chạy 3–4 lần mỗi lượt chat, không tra lại nhãn của từng skill trong ~18.000 skill.
   const tags = new Map(pluginTagRows().map((r) => [r.key, r]));
   const tagged: Cache["tagged"] = { design: new Map(), slides: new Map(), docs: new Map() };
-  for (const p of rows) for (const k of skills.get(p.id) ?? []) {
-    const row = tags.get(pluginKey(p.id, rawName(k, p.slug)));
-    // Plugin ở Không xếp mục: nhãn model còn lưu nhưng không dùng, chỉ giữ mục người dùng tự chọn.
-    if (!row || (!p.auto_tag && row.src !== "manual")) continue;
-    for (const st of JSON.parse(row.studios) as Studio[]) { const m = tagged[st]; if (!m) continue; const l = m.get(p.id); if (l) l.push(k); else m.set(p.id, [k]); }
+  for (const p of rows) {
+    for (const k of skills.get(p.id) ?? []) {
+      const row = tags.get(pluginKey(p.id, rawName(k, p.slug)));
+      // Plugin ở Không xếp mục: nhãn model còn lưu nhưng không dùng, chỉ giữ mục người dùng tự chọn.
+      if (!row || (!p.auto_tag && row.src !== "manual")) continue;
+      for (const st of JSON.parse(row.studios) as Studio[]) { const m = tagged[st]; if (!m) continue; const l = m.get(p.id); if (l) l.push(k); else m.set(p.id, [k]); }
+    }
+    yield;
   }
-  // Dựng sẵn chỉ mục của bộ định tuyến skill ở nền, không để lượt chat kế tiếp phải chờ.
-  void warmSkillIndex([...skills.values()].flat()).catch(() => {});
-  const cache = (CG.__plCache = { rev: CG.__plRev ?? 0, tags: t, at: Date.now(), rows, meta, lite, skills, tagged });
-  // D4: embed kho skill cho bộ chọn theo nghĩa. Mặc định TẮT (SYNCHRO_SKILL_EMBED != "1") để không thêm tải / chi phí lên VPS đang chạy;
-  // chỉ chạy ở nền khi quản trị viên bật và đã nhập khóa embedding. embedPending bỏ qua skill đã embed và không đổi nội dung.
-  if (process.env.SYNCHRO_SKILL_EMBED === "1") { ensureSkillVec(); queueSkillEmbed(); }
-  return cache;
+  const seq = (CG.__plSeq = (CG.__plSeq ?? 0) + 1);
+  return { seq, rev, tags: t, at: Date.now(), rows, meta, lite, skills, tagged, memo: new Map() };
 }
+// Mỗi lát ngắn hơn một khung hình: chữ đang chạy của người khác không khựng khi kho được dựng lại.
+const SLICE_MS = 8, TRIES = 5;
+/** Dựng lại kho ở nền rồi thay cả bản lẫn chỉ mục tìm skill trong một lần. Nhiều nơi cùng cần thì chờ chung một lần
+ *  dựng. Kho đổi giữa chừng thì làm lại từ đầu; đổi liên tục (đang cài hàng loạt) thì nhận bản vừa đọc. */
+function rebuild(): Promise<void> {
+  const run = async () => {
+    const t0 = Date.now();
+    for (let n = 1; ; n++) {
+      const rev = CG.__plRev ?? 0, tags = tagRev(), it = build();
+      const moved = () => n < TRIES && !CG.__plBulk && (rev !== (CG.__plRev ?? 0) || tags !== tagRev());
+      let step = it.next(), at = performance.now();
+      while (!step.done && !moved()) {
+        if (performance.now() - at > SLICE_MS) { await new Promise((ok) => setImmediate(ok)); at = performance.now(); }
+        step = it.next();
+      }
+      if (!step.done) continue;
+      const cache = step.value, all = [...cache.skills.values()].flat();
+      const ix = await indexAside(all, SLICE_MS, moved);
+      if (!ix) continue;
+      // Chỗ gọi đồng bộ đã tự dựng đúng bản này trong lúc chờ: giữ bản đó, bộ skill của từng người đang gắn vào nó.
+      const now = CG.__plCache;
+      if (now && now.at >= t0 && sameData(now)) return;
+      install(cache);
+      useIndex(ix);
+      console.log(`[timing] skills rebuild=${Date.now() - t0}ms skills=${all.length} tries=${n}`);
+      return;
+    }
+  };
+  return (CG.__plBuild ??= run()
+    // Lỗi đọc cơ sở dữ liệu: chỗ cần kho sẽ tự dựng bằng snap() và báo lỗi thật của nó.
+    .catch((e: Error) => { console.error("[plugins] dựng kho skill ở nền:", e.message); })
+    .finally(() => { CG.__plBuild = null; }));
+}
+/** Kho vừa đổi: dựng lại ngay ở nền để lượt chat kế tiếp có sẵn. Đổi dồn dập thì gộp làm một. Chưa ai dùng kho trong
+ *  tiến trình này thì thôi. */
+function rebuildSoon() {
+  if (!CG.__plUsed || CG.__plBulk) return;
+  clearTimeout(CG.__plSoon);
+  CG.__plSoon = setTimeout(() => {
+    if (roomForSkills() && !(CG.__plCache && usable(CG.__plCache))) void rebuild();
+  }, 150);
+  CG.__plSoon.unref?.();
+}
+onTags(rebuildSoon);
+/** Lượt chat gọi trước khi đọc kho skill: chờ bản đang dựng thay vì dựng chặn cả máy. Bản chỉ hết hạn 6 giờ thì dùng
+ *  luôn; thư viện hay nhãn mục vừa đổi thì chờ bản mới. */
+export async function skillsReady(): Promise<void> {
+  const c = CG.__plCache;
+  if (c && (usable(c) || sameData(c))) return;
+  if (roomForSkills()) await rebuild();
+}
+/** Chỗ nhớ thứ tính từ kho hiện tại; kho đổi là có chỗ mới, trống. */
+export const skillMemo = () => snap().memo;
 // Tên gốc của skill (bỏ tiền tố "thư-viện:" khi trùng tên) để tra nhãn mục.
 const rawName = (k: Skill, slug: string) => (k.name.startsWith(slug + ":") ? k.name.slice(slug.length + 1) : k.name);
 type Active = { id: string; slug: string; name: string; description: string; studio: Studio | null; everywhere: boolean; cat: boolean };
-function active(uid: string): Active[] {
+/** Thư viện đang bật của một người: một lượt chat tính một lần rồi đưa cho các hàm bên dưới. */
+export function active(uid: string): Active[] {
   const prefs = prefsOf(uid);
   return snap().rows.filter((r) => (r.owner === "org" || r.owner === uid) && r.enabled && mineOf(r, prefs.get(r.id)).enabled)
     .map((r) => ({ id: r.id, slug: r.slug, name: r.name, description: r.description, studio: (r.studio as Studio) ?? null, everywhere: mineOf(r, prefs.get(r.id)).everywhere, cat: isCatRow(r) }));
@@ -785,6 +877,17 @@ const userSkillsSig = (uid: string) => {
   const r = init().prepare("SELECT COUNT(*) AS n, COALESCE(SUM(enabled), 0) AS e, COALESCE(MAX(updated_at), 0) AS u FROM skills WHERE user_id = ?").get(uid) as { n: number; e: number; u: number };
   return `${r.n}:${r.e}:${r.u}`;
 };
+/** Dấu của mọi thứ quyết định bộ skill một người thấy trong chat: kho đã dựng, thư viện tự bật / tắt, skill thêm bớt ở
+ *  từng mục, skill tự viết và skill bật riêng cho dự án. Đọc từ cơ sở dữ liệu, không từ bộ đếm trong tiến trình: lúc
+ *  đổi bản hai máy chủ cùng chạy, người dùng đổi ở máy chủ này thì máy chủ kia cũng thấy. */
+export function skillsStamp(uid: string, project: string | null): string {
+  const d = init();
+  const over = d.prepare("SELECT studio, name, added FROM skill_studio_user WHERE user_id = ? ORDER BY studio, name");
+  const mine = d.prepare(`SELECT skill_id FROM skill_enablement WHERE scope = 'project' AND scope_id = ?
+    AND skill_id IN (SELECT id FROM skills WHERE user_id = ?) ORDER BY skill_id`);
+  return JSON.stringify([snap().seq, userSkillsSig(uid), [...prefsOf(uid).values()], over.all(uid), project,
+    project ? mine.all(project, uid) : []]);
+}
 function computeSummary(uid: string): StudioSummary {
   const act = active(uid);
   return Object.fromEntries(STUDIOS.map((s) => { const r = studioSkills(uid, s, act); return [s, { name: r.plugins.slice(0, 6).join(", "), skills: r.skills.length, autoTotal: r.autoTotal, catalogLibs: r.catalogLibs, auto: r.auto }]; })
@@ -829,14 +932,18 @@ export function studioPage(uid: string, studio: Studio, q = "", offset = 0) {
   return { total: all.length, matched: hit.length, offset, skills: hit.slice(offset, offset + PAGE).map((k) => ({ name: k.name, description: k.description.slice(0, 240) })), more };
 }
 // Skill của plugin bật "dùng trong mọi cuộc trò chuyện".
-export function everywhereSkills(uid: string): Skill[] {
-  return active(uid).filter((p) => p.everywhere).flatMap((p) => skillsOfPlugin(p.id));
+export function everywhereSkills(uid: string, act?: Active[]): Skill[] {
+  // Đường nhanh hỏi trước mỗi câu: phần lớn không có thư viện nào như vậy, trả lời ngay, không cần kho đã dựng.
+  if (!act && !init().prepare(`SELECT 1 FROM plugins p LEFT JOIN plugin_prefs f ON f.plugin_id = p.id AND f.user_id = ?
+    WHERE p.owner IN ('org', ?) AND p.enabled AND COALESCE(f.enabled, 1) AND COALESCE(f.everywhere, p.everywhere)
+    LIMIT 1`).get(uid, uid)) return [];
+  return (act ?? active(uid)).filter((p) => p.everywhere).flatMap((p) => skillsOfPlugin(p.id));
 }
 // Plugin không gắn studio và chưa bật "mọi cuộc trò chuyện": vào chat thường dưới dạng một thư viện riêng, model tự mở khi cần.
 // catalogId: thư viện cài từ danh mục của Claude ("cd:…") được gom theo mục ngành nghề (chatengine.ts).
-export function libraryPlugins(uid: string): { slug: string; name: string; description: string; catalogId: string | null; skills: Skill[] }[] {
+export function libraryPlugins(uid: string, act = active(uid)): { slug: string; name: string; description: string; catalogId: string | null; skills: Skill[] }[] {
   const cat = new Map(snap().rows.map((r) => [r.id, r.catalog_id]));
-  return active(uid).filter((p) => !p.studio && !p.everywhere)
+  return act.filter((p) => !p.studio && !p.everywhere)
     .map((p) => ({ slug: p.slug, name: p.name, description: p.description, catalogId: cat.get(p.id) ?? null, skills: skillsOfPlugin(p.id) }))
     .filter((l) => l.skills.length);
 }

@@ -4,7 +4,8 @@
 // chat.
 import { tf, tr, trc } from "./i18n";
 import {
-  ORCH_LEAD_BUSY, ORCH_PLAN_REFUSED, type OrchLog, type OrchMember, type OrchRole, type OrchState, type OrchTaskView,
+  ORCH_LEAD_BUSY, ORCH_PLAN_REFUSED, PHASE_LABEL,
+  type OrchLog, type OrchMember, type OrchRole, type OrchState, type OrchTaskView,
 } from "../shared/orchestra";
 
 export const tok = (n: number) =>
@@ -37,8 +38,22 @@ export const leadCell = (s: OrchState, live: boolean): Cell => {
   if (s.phase === "stopped") return "stop";
   if (s.phase === "approval") return "hold";
   if (s.phase === "done" || (!live && (s.phase === "final" || s.phase === "review"))) return "done";
+  // Nhóm chuẩn bị chất liệu: trưởng nhóm thiết kế ngay từ đầu, không chờ nhánh nào.
+  if (s.kind === "material") return "run";
   return s.phase === "final" || s.phase === "review" || s.phase === "plan" ? "run" : "wait";
 };
+/** Giai đoạn của nhóm, bằng chữ. Nhóm chuẩn bị chất liệu chạy song song nên nói việc trưởng nhóm đang làm. */
+export const phaseText = (s: OrchState) => (s.kind === "material" && s.phase === "work" ? tr("Đang thiết kế")
+  : s.kind === "material" && s.phase === "final" ? tr("Đang viết sản phẩm") : tr(PHASE_LABEL[s.phase]));
+/** Số thật các nhánh đã mang về: "14 dữ kiện · 9 nguồn", "31 ảnh". Nhiều nhánh thì cộng lại. */
+export function gotText(list: OrchTaskView[]): string {
+  const sum = (k: "facts" | "sources" | "images") => list.reduce((n, t) => n + (t.got?.[k] ?? 0), 0);
+  const facts = sum("facts"), sources = sum("sources"), images = sum("images");
+  return [
+    facts ? tf("{n} dữ kiện", { n: facts }) : "", sources ? tf("{n} nguồn", { n: sources }) : "",
+    images ? tf("{n} ảnh", { n: images }) : "",
+  ].filter(Boolean).join(" · ");
+}
 /**
  * Bản chụp của lượt đã kết thúc mà nhóm còn ghi "đang làm" (bản lưu trước khi máy chủ gửi bản chụp lúc dừng, hay lượt
  * đứt giữa chừng): vẽ như đã dừng, không để ô xanh "đang chạy" trên một lượt không còn chạy.

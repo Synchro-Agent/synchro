@@ -35,6 +35,8 @@ function load() {
 export const CD = "cd:";
 export const dirEntries = () => load()?.data.plugins ?? [];
 export const dirEntry = (catalogId: string) => (catalogId.startsWith(CD) ? load()?.byId.get(catalogId.slice(CD.length)) ?? null : null);
+/** Đổi khi tệp danh mục đổi: bên nhớ đệm thứ tính từ danh mục ghép vào khóa. */
+export const dirStamp = () => load()?.at ?? 0;
 export const dirSynced = () => load()?.data.synced ?? null;
 export const dirById = (id: string) => load()?.byId.get(id) ?? null;
 /** Lý do không cài thư viện giấy phép đóng, kèm thư viện mở thay thế. */

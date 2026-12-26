@@ -12,6 +12,8 @@ import type { CxCard } from "../shared/cxactions";
 import type { SteerMeta, SteerReply } from "../shared/steer";
 import { noteServerNow } from "./clock";
 import { postTurn } from "./turnretry";
+import { stageText, type Stage } from "../shared/stage";
+import type { TurnMarks } from "./turnmarks";
 import { PROJECT_INS_HEAD, projectBrief } from "../shared/turnctx";
 
 export const CHUNK_SIZE = 1500;
@@ -97,8 +99,11 @@ export type RunEv = { seq: number; at: number; kind: string; text: string };
 // Kết quả phụ của một lượt (skill, tệp, dấu vết…) ghi thẳng vào meta của lượt đó: nhiều đoạn chat chạy cùng lúc không lẫn kết quả của nhau
 // (các hàm take…() đọc biến dùng chung, chỉ an toàn khi mỗi lúc một lượt).
 export type RunMeta = { skills: SkillUse[]; libs: LibUse[]; files: OutFile[]; trace: TraceItem[]; steer: string[]; steerMeta?: (SteerMeta | null)[]; cancelled: boolean; route: string | null; routeTask?: string; sources: KbSource[]; webs: { title: string; url: string }[]; switched?: string; keyNote?: string; gap?: Gap };
-type RunCb = {
-  onProgress?: (text: string) => void; onDelta?: (text: string) => void; onRun?: (id: string) => void;
+type OnProgress = (text: string, tokens?: number) => void;
+// marks: đo phần chờ ở trình duyệt. front: người dùng đang nhìn đoạn chat này (chỉ dùng khi phải hỏi định kỳ).
+type Watch = { marks?: TurnMarks; front?: () => boolean };
+type RunCb = Watch & {
+  onProgress?: OnProgress; onDelta?: (text: string) => void; onRun?: (id: string) => void;
   onEvent?: (e: RunEv) => void; conv?: number | string; meta?: Partial<RunMeta>; extra?: Record<string, unknown>;
 };
 // Tin nhắn thêm tới lúc model đã ở bước trả lời cuối (chưa ghép được): trả về để gửi thành lượt tiếp theo (đọc một lần).
@@ -131,16 +136,31 @@ export class LLMError extends Error { constructor(m: string, public status: numb
 // Lượt chạy bền: máy chủ chạy câu trả lời ở nền, trình duyệt theo dõi qua SSE (tự nối lại khi rớt mạng).
 // onProgress nhận các bước đang làm ("Đang đọc skill …"); kết quả cuối giống hệt /api/llm trả về.
 // onDelta nhận toàn bộ chữ model đã viết ở bước hiện tại mỗi khi có thêm chữ (truyền theo thời gian thực).
-// Trình duyệt chỉ mở 6 kết nối HTTP/1.1 tới một máy chủ, và mỗi EventSource giữ một kết nối: nhiều đoạn chat chạy cùng lúc thì mọi yêu cầu khác của
-// trang bị treo. Trong một thẻ chỉ giữ tối đa 3 luồng; đoạn chat chạy thêm thì hỏi trạng thái định kỳ (vẫn đủ bước và chữ, chậm hơn chút), có chỗ thì chuyển lại luồng.
-const MAX_SSE = 3;
+// HTTP/1.1: trình duyệt chỉ mở 6 kết nối tới một máy chủ và mỗi EventSource giữ một, nên chỉ giữ 3 luồng; đoạn chat
+// chạy thêm thì hỏi trạng thái định kỳ, có chỗ thì chuyển lại luồng. HTTP/2 trở lên dồn mọi luồng vào một kết nối
+// (nginx cho 128 luồng): không phải nhường chỗ, đoạn chat thứ tư cũng hiện chữ ngay khi có.
+const MAX_SSE_H1 = 3, MAX_SSE_H2 = 24;
+let sseCap = 0;
+function maxSse(): number {
+  if (sseCap) return sseCap;
+  const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  return (sseCap = /^h[23]/.test(nav?.nextHopProtocol ?? "") ? MAX_SSE_H2 : MAX_SSE_H1);
+}
 let sseOpen = 0;
+// Nhịp hỏi định kỳ: đoạn chat đang nhìn phải mượt, đoạn chạy ngầm thì thưa.
+const POLL_MS = 2000, POLL_FRONT_MS = 400;
+const nap = (ms: number) => new Promise<void>((ok) => { setTimeout(ok, ms); });
 // Mất mạng / máy chủ đang khởi động lại (deploy) lâu hơn chừng này thì mới báo lỗi; lượt vẫn chạy ở máy chủ, tải lại trang là nhận tiếp.
 const OFFLINE_GIVE_UP_MS = 10 * 60_000;
-async function pollRun(id: string, onProgress?: (text: string) => void, onDelta?: (text: string) => void, onEvent?: (e: RunEv) => void): Promise<{ http: number; result: Record<string, unknown> }> {
-  let seen = 0, downSince = 0;
+type RunEnd = { http: number; result: Record<string, unknown> };
+type OnEvent = (e: RunEv) => void;
+async function pollRun(
+  id: string, onProgress?: OnProgress, onDelta?: (text: string) => void, onEvent?: OnEvent, w: Watch = {},
+): Promise<RunEnd> {
+  let seen = 0, downSince = 0, stage = "", text = "";
   for (;;) {
-    const r = await fetch(`/api/runs/${encodeURIComponent(id)}?json=1`).catch(() => null);
+    // after: chỉ lấy bước mới, không tải lại cả nhật ký (tới 400 bước) ở mỗi nhịp.
+    const r = await fetch(`/api/runs/${encodeURIComponent(id)}?json=1&after=${seen}`).catch(() => null);
     // Không có trả lời dùng được (mất mạng, 5xx, trang lỗi của nginx): đếm thời gian, chờ rồi hỏi lại.
     if (!r || r.status >= 500) {
       downSince ||= Date.now();
@@ -151,18 +171,30 @@ async function pollRun(id: string, onProgress?: (text: string) => void, onDelta?
       if (!r.ok && r.status < 500) throw new LLMError(j?.error || `Run ${r.status}`, r.status, j ?? {});
       noteServerNow(j?.now);
       if (j?.run) {
+        w.marks?.hit("open");
         for (const ev of j.run.events as RunEv[]) if (ev.seq > seen) { seen = ev.seq; onEvent?.(ev); if (ev.kind === "step" || ev.kind === "tool" || ev.kind === "note") onProgress?.(ev.text); }
-        if (j.live?.text) onDelta?.(j.live.text);
-        if (j.run.status !== "running") return { http: j.run.http ?? 502, result: j.run.result ?? {} };
+        if (j.live?.text && j.live.text !== text) { text = j.live.text; w.marks?.hit("text"); onDelta?.(text); }
+        // Đang có chữ vẫn có thể có giai đoạn: phần đã ghim của lượt (bộ slide viết xong) ở lại khi model nghĩ tiếp.
+        const st = j.live?.stage as Stage | undefined, key = st ? JSON.stringify(st) : "";
+        if (st && key !== stage) { w.marks?.hit("stage"); onProgress?.(stageText(st), st.n); }
+        stage = key;
+        if (j.run.status !== "running") {
+          w.marks?.hit("done");
+          return { http: j.run.http ?? 502, result: j.run.result ?? {} };
+        }
       }
     }
     // Có lại kết nối và còn chỗ cho luồng: chuyển về luồng thời gian thực. Đang mất kết nối thì chờ rồi hỏi lại (không mở luồng liên tục).
-    if (sseOpen < MAX_SSE && !downSince) return waitRun(id, onProgress, onDelta, onEvent);
-    await new Promise((ok) => setTimeout(ok, 2000));
+    if (sseOpen < maxSse() && !downSince) return waitRun(id, onProgress, onDelta, onEvent, w);
+    // Vừa mở đoạn chat này lên xem thì hỏi ngay, không chờ hết nhịp thưa.
+    const from = Date.now();
+    do await nap(POLL_FRONT_MS); while (Date.now() - from < POLL_MS && (downSince || !w.front?.()));
   }
 }
-export function waitRun(id: string, onProgress?: (text: string) => void, onDelta?: (text: string) => void, onEvent?: (e: RunEv) => void): Promise<{ http: number; result: Record<string, unknown> }> {
-  if (sseOpen >= MAX_SSE) return pollRun(id, onProgress, onDelta, onEvent);
+export function waitRun(
+  id: string, onProgress?: OnProgress, onDelta?: (text: string) => void, onEvent?: OnEvent, w: Watch = {},
+): Promise<RunEnd> {
+  if (sseOpen >= maxSse()) return pollRun(id, onProgress, onDelta, onEvent, w);
   return new Promise((ok, no) => {
     let settled = false;
     sseOpen++;
@@ -179,18 +211,36 @@ export function waitRun(id: string, onProgress?: (text: string) => void, onDelta
     const take = (d: { s: number; t?: string; text?: string; reset?: boolean }) => {
       if (d.s !== step || d.reset) { step = d.s; text = ""; }
       text += d.text ?? d.t ?? "";
+      if (text) w.marks?.hit("text");
       onDelta?.(text);
     };
-    es.addEventListener("clock", (e) => { try { noteServerNow(JSON.parse((e as MessageEvent).data).now); } catch {} });
+    es.addEventListener("clock", (e) => {
+      w.marks?.hit("open");
+      try { noteServerNow(JSON.parse((e as MessageEvent).data).now); }
+      catch (x) { console.warn("[chat] khung giờ hỏng", x); }
+    });
+    es.addEventListener("stage", (e) => {
+      try {
+        const st = JSON.parse((e as MessageEvent).data) as Stage;
+        w.marks?.hit("stage");
+        onProgress?.(stageText(st), st.n);
+      } catch (x) { console.warn("[chat] khung trạng thái hỏng", x); }
+    });
     es.addEventListener("snapshot", (e) => { try { const d = JSON.parse((e as MessageEvent).data); step = -1; take(d); } catch {} });
     es.addEventListener("delta", (e) => { try { take(JSON.parse((e as MessageEvent).data)); } catch {} });
-    es.addEventListener("done", (e) => { try { const d = JSON.parse((e as MessageEvent).data); end(() => ok({ http: d.http ?? 502, result: d.result ?? {} })); } catch (x) { end(() => no(x)); } });
+    es.addEventListener("done", (e) => {
+      w.marks?.hit("done");
+      try {
+        const d = JSON.parse((e as MessageEvent).data);
+        end(() => ok({ http: d.http ?? 502, result: d.result ?? {} }));
+      } catch (x) { end(() => no(x)); }
+    });
     // Rớt kết nối: EventSource tự nối lại (gửi Last-Event-ID). Khi luồng đóng hẳn (máy chủ trả 502 lúc deploy, mạng rớt rồi trình duyệt bỏ):
     // hỏi trạng thái định kỳ tới khi có lại mạng thay vì báo lỗi ngay — câu trả lời vẫn chạy ở máy chủ, không được mất trên màn hình.
     // Máy chủ từ chối thật (4xx: hết phiên đăng nhập, lượt không còn) thì pollRun báo lỗi đó.
     es.onerror = () => {
       if (es.readyState !== EventSource.CLOSED) return;
-      end(() => ok(pollRun(id, onProgress, onDelta, onEvent) as never));
+      end(() => ok(pollRun(id, onProgress, onDelta, onEvent, w)));
     };
   });
 }
@@ -213,7 +263,7 @@ async function absorb(j: Record<string, any>, cb: RunCb = {}): Promise<string> {
     j = await r2.json();
     if (typeof j.run === "string") {
       cb.onRun?.(j.run);
-      const { http, result } = await waitRun(j.run, cb.onProgress, cb.onDelta, cb.onEvent);
+      const { http, result } = await waitRun(j.run, cb.onProgress, cb.onDelta, cb.onEvent, cb);
       if (http < 200 || http >= 300) throw new LLMError(String(result.error || `LLM ${http}`), http, result);
       j = result;
     }
@@ -242,14 +292,14 @@ async function absorb(j: Record<string, any>, cb: RunCb = {}): Promise<string> {
 /** Mở lại một lượt đang chạy (sau khi tải lại trang): chờ kết quả rồi trả lời như callLLM. */
 export async function attachRun(id: string, cb: RunCb = {}): Promise<string> {
   lastSkills = []; lastFiles = []; lastLibs = [];
-  const { http, result } = await waitRun(id, cb.onProgress, cb.onDelta, cb.onEvent);
+  const { http, result } = await waitRun(id, cb.onProgress, cb.onDelta, cb.onEvent, cb);
   if (http < 200 || http >= 300) throw new LLMError(String(result.error || `LLM ${http}`), http, result);
   return absorb(result, cb);
 }
 
-type CallOpts = {
+type CallOpts = Watch & {
   feature?: "chat" | "code"; project?: number | string; conv?: number | string; studio?: string;
-  recentSkills?: string[]; pickedSkills?: string[]; onRun?: (id: string) => void; onProgress?: (text: string) => void;
+  recentSkills?: string[]; pickedSkills?: string[]; onRun?: (id: string) => void; onProgress?: OnProgress;
   onDelta?: (text: string) => void; onEvent?: (e: RunEv) => void; extra?: Record<string, unknown>;
   meta?: Partial<RunMeta>;
   // Lời gọi chờ kết quả (không onRun): hủy signal là ngắt kết nối, máy chủ dừng lượt theo kết nối (withStop).
@@ -263,6 +313,7 @@ export async function callLLM(system: string, messages: LLMMsg[], maxTokens = 15
   lastSkills = []; lastFiles = []; lastLibs = []; lastTrace = []; lastCancelled = false;
   // Không bịa câu trả lời khi chưa có model: báo rõ để người dùng kết nối gói hoặc khóa API.
   if (!hasLLM) throw new LLMError("Synchro chưa được kết nối với model nào. Đăng nhập gói Claude, ChatGPT, Gemini hoặc Grok ở Cài đặt → Providers, hoặc nhập khóa API.", 503);
+  opts.marks?.hit("post");
   const r = await postTurn(LLM_ENDPOINT, {
     method: "POST", signal: opts.signal,
     headers: { "content-type": "application/json" },
@@ -273,8 +324,9 @@ export async function callLLM(system: string, messages: LLMMsg[], maxTokens = 15
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw new LLMError(j.error || `LLM ${r.status}`, r.status, j); }
   const j = await r.json();
   if (typeof j.run === "string") {
+    opts.marks?.hit("run");
     opts.onRun?.(j.run);
-    const { http, result } = await waitRun(j.run, opts.onProgress, opts.onDelta, opts.onEvent);
+    const { http, result } = await waitRun(j.run, opts.onProgress, opts.onDelta, opts.onEvent, opts);
     if (http < 200 || http >= 300) throw new LLMError(String(result.error || `LLM ${http}`), http, result);
     return absorb(result, opts);
   }

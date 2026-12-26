@@ -246,6 +246,65 @@ try {
   ok(cloned.repo.includes(ghRepo.split("/")[1]) && cloned.branch === "main",
     "clone xong: đầu khung giữ tên repo và nhánh, không bị lần đọc cũ đè", cloned);
 
+  console.log("— thay đổi git tự hiện, không cần bấm Làm mới");
+  // Đủ rộng để khung bên phải tự mở mà bảng tổng quan vẫn đứng cạnh.
+  await t.size(1800, 900); await sleep(400);
+  if (await ev(`!!${PANE_CLOSE}`)) await click(PANE_CLOSE, "đóng khung Tệp sau khi clone");
+  await click(tid("cs-mode-trigger"), "chế độ"); await click(tid("cs-mode-code"), "chế độ Code");
+  // Kịch bản công cụ của máy giả lập chỉ chạy với model gọi thẳng API Anthropic giả lập; xong thì trả lại model cũ.
+  const modelKey = `u:${uid}:p:codeModel`, model0 = await ev(`localStorage.getItem(${JSON.stringify(modelKey)})`);
+  await click(tid("model-selector-trigger"), "bộ chọn model");
+  const claude = '[data-testid="model-selector-effort-group-row"][data-key^="anthropic/"]:not([aria-disabled="true"])';
+  await until(`!!${q(claude)}`, 45000, "model Claude");
+  await click(q(claude), "model Claude");
+  for (let i = 0; i < 2; i++) { await esc(); await sleep(200); }
+  await click(tid("toggle-overview-panel"), "mở Tổng quan của repo");
+  const sum = `(document.querySelector('[data-testid="overview-panel-row-review"] .cs-ov-sum')?.textContent ?? "")`;
+  await until(`${sum}.includes("Không có thay đổi")`, 20000, "repo vừa clone chưa có thay đổi");
+  await sleep(1500);
+  const statuses = () => sent.filter((r) => r.u === "/api/ws" && r.body?.op === "git" && r.body.action === "status");
+  // Bảng đổi dần từng nhịp thì người đọc thấy nháy: ghi lại mọi chữ mà dòng tổng từng hiện.
+  await ev(`(() => { const seen = window.__sums = []; const f = () => { const x = ${sum};
+    if (seen.at(-1) !== x) seen.push(x); }; f(); window.__sumT = setInterval(f, 16); return 1; })()`);
+  const n0 = statuses().length;
+  await click(tid("cs-editor"), "ô soạn");
+  await t.type(`Làm theo các bước #seq=${JSON.stringify([{ tool: "write_file",
+    args: { path: "loi-chao.txt", content: "xin chào\nhẹn gặp lại\n" } }])}`);
+  await enter();
+  await until(`!!${tid("input-cancel-button")}`, 30000, "lượt đang chạy");
+  await until(`!${tid("input-cancel-button")}`, 90000, "lượt xong");
+  await until(`!!${tid("cs-commit-msg")}`, 8000, "ô lời commit hiện sau lượt đổi tệp");
+  ok((await ev(sum)).includes("+2"), "agent đổi tệp xong: bảng tổng quan tự hiện +2 và ô commit", await ev(sum));
+  await sleep(1500);
+  const n1 = statuses().length, sums = await ev(`(clearInterval(window.__sumT), window.__sums)`);
+  ok(n1 - n0 >= 1 && n1 - n0 <= 2, "một lượt chỉ đọc git một hai lần", n1 - n0);
+  ok(sums.length === 2, "số cũ đứng yên tới khi có số mới, không nháy", sums);
+  await shot("changes-after-turn");
+  if (await ev(`!!${PANE_CLOSE}`)) await click(PANE_CLOSE, "đóng khung tự mở");
+  await click(tid("toggle-aux-sidebar"), "Terminal của repo");
+  await until(`${termText}.includes("user@workspace") && !${term}?.querySelector(".tp-wait")`, 30000,
+    "dấu nhắc của shell trong repo");
+  await sleep(1000);
+  await click(`${term}?.querySelector(".xterm-screen")`, "màn hình terminal");
+  await t.type("echo mot-dong > tu-terminal.txt");
+  await enter();
+  await until(`${sum}.includes("+3")`, 10000, "lệnh terminal đổi tệp").catch(() => undefined);
+  ok((await ev(sum)).includes("+3"), "lệnh trong Terminal chạy xong: bảng tự hiện +3", await ev(sum));
+  const n2 = statuses().length;
+  await sleep(4000);
+  ok(statuses().length === n2, "ngồi yên thì không hỏi git đều đều", statuses().length - n2);
+  await click(PANE_CLOSE, "đóng Terminal");
+  await click(tid("toggle-overview-panel"), "đóng Tổng quan"); await sleep(300);
+  const n3 = statuses().length;
+  await click(tid("toggle-overview-panel"), "mở lại Tổng quan");
+  ok(await ev(`${sum}.includes("+3")`), "mở lại: số cũ hiện ngay, không qua Đang tải", await ev(sum));
+  await sleep(1500);
+  ok(statuses().length === n3 + 1, "mở bảng thì đọc lại git đúng một lần", statuses().length - n3);
+  await click(tid("toggle-overview-panel"), "đóng Tổng quan của repo");
+  await ev(`(${JSON.stringify(model0)} === null ? localStorage.removeItem(${JSON.stringify(modelKey)})
+    : localStorage.setItem(${JSON.stringify(modelKey)}, ${JSON.stringify(model0)}), 1)`);
+  await t.size(1440, 900); await sleep(400);
+
   console.log("— khung soạn / chạy thử code block, Auto-Fix");
   // Phiên có sẵn một câu trả lời chứa khối HTML lỗi (máy giả lập không viết HTML theo yêu cầu).
   const sid = Date.now();

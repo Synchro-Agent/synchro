@@ -68,7 +68,7 @@ console.log("4. CLI mồ côi: chỉ tiến trình có chủ đã chết");
   ok(got.join() === "101,103", "tiến trình của máy chủ còn sống không bị đụng tới (lúc triển khai có thể có hai máy chủ)", got);
 }
 
-console.log("5. Antigravity: câu dài hiện từng phần, Dừng được, không lộ đường dẫn máy chủ");
+console.log("5. Antigravity: câu dài hiện ngay một lần, Dừng được, không lộ đường dẫn máy chủ");
 {
   const tok = path.join(HOME, "logins", "agy", U, ".gemini/antigravity-cli/antigravity-oauth-token");
   fs.mkdirSync(path.dirname(tok), { recursive: true, mode: 0o700 }); fs.writeFileSync(tok, "{}"); fs.writeFileSync(path.join(DATA, "engine-tokens", `agy-${U}.login`), "1");
@@ -78,15 +78,18 @@ console.log("5. Antigravity: câu dài hiện từng phần, Dừng được, kh
   const parts = [], t0 = Date.now();
   let final = "";
   for await (const e of new E.AntigravityEngine().runTurn({ prompt: longAsk, env: envA, workdir: work })) { if (e.kind === "text") parts.push(e.text); else if (e.kind === "final") final = e.text; }
-  ok(parts.length > 5 && parts.join("").startsWith(final.slice(0, 200)) && parts.join("").endsWith(final.slice(-200)), `chữ về nhiều đoạn, ghép lại đủ cả câu: ${parts.length} đoạn`, parts.length);
+  ok(parts.length === 1 && parts[0].startsWith(final.slice(0, 200)) && parts[0].endsWith(final.slice(-200)),
+    "chữ tới một lần, đủ cả câu, không nhả dần", parts.length);
   ok(Date.now() - t0 < 6000, "hiện xong trong vài giây");
-  ok(!parts.join("").includes(HOME) && parts.join("").includes("anh.png"), "đường dẫn máy chủ dù nằm ngang chỗ cắt vẫn được che", parts.join("").slice(0, 200));
+  ok(!parts.join("").includes(HOME) && parts.join("").includes("anh.png"), "đường dẫn máy chủ được che", parts.join("").slice(0, 200));
   const ctl = new AbortController(), seen = [];
   let errCode = null, finalA = null;
   for await (const e of new E.AntigravityEngine().runTurn({ prompt: longAsk, env: envA, workdir: work, signal: ctl.signal })) {
-    if (e.kind === "text") { seen.push(e.text); ctl.abort(); } else if (e.kind === "final") finalA = e.text; else if (e.kind === "error") errCode = e.code;
+    // Dòng "đang viết" tới ngay khi CLI vừa mở, trước mọi chữ.
+    if (e.kind === "status") ctl.abort();
+    if (e.kind === "text") seen.push(e.text); else if (e.kind === "final") finalA = e.text; else if (e.kind === "error") errCode = e.code;
   }
-  ok(seen.length === 1 && errCode === "aborted" && finalA === null, "Dừng giữa lúc hiện: dừng ngay, không đổ nốt phần còn lại", JSON.stringify({ n: seen.length, errCode }));
+  ok(seen.length === 0 && errCode === "aborted" && finalA === null, "Dừng khi chưa có chữ: dừng ngay, không hiện gì thêm", JSON.stringify({ n: seen.length, errCode }));
   const short = [];
   for await (const e of new E.AntigravityEngine().runTurn({ prompt: "chào", env: envA, workdir: work })) if (e.kind === "text") short.push(e.text);
   ok(short.length === 1, "câu ngắn: hiện một lần như cũ", short.length);

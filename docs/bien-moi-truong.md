@@ -114,6 +114,7 @@ Khóa API nên nhập ở Cài đặt → Providers (được mã hóa). Các bi
 | `SYNCHRO_HELPER_STOP_PCT` | 70 | Ngừng việc phụ khi gói đã dùng tới mức này (%). |
 | `SYNCHRO_HELPER_BASE`, `SYNCHRO_HELPER_PER_TURN`, `SYNCHRO_HELPER_DAY_MAX` | 4, 2, 30 | Số việc phụ mỗi ngày: gốc, thêm theo mỗi tin nhắn, tối đa. |
 | `SYNCHRO_BG_STRONG_PER_HOUR` | 6 | Việc nền mỗi giờ của tài khoản chỉ có model mạnh. |
+| `SYNCHRO_BG_YIELD_MS` | 60000 | Việc nền nhường lượt đang chờ chữ đầu tiên, tối đa ngần này mili giây. |
 | `SYNCHRO_ORCH_MAX_USD`, `SYNCHRO_ORCH_MAX_CALLS`, `SYNCHRO_ORCH_PARALLEL` | 0.4, 16, 3 | Trần chi, số lời gọi và số nhánh song song của một nhóm Orchestra. |
 | `SYNCHRO_ORCH_DEADLINE_MS`, `SYNCHRO_ORCH_TASK_DAY` | 8 phút (Autopilot 15), 2 | Hạn giờ của nhóm; số lần chia nhóm mỗi ngày cho một việc Autopilot. |
 | `SYNCHRO_PRISM_HEAP_MB`, `SYNCHRO_PRISM_LOCAL_PORTS` | 384, trống | Bộ nhớ của tiến trình Levitate; cổng model chạy tại chỗ được phép gọi. |

@@ -34,10 +34,16 @@ if (old) {
       RN.progress("tool", "Đang gửi thư");
       RN.markEffect("Gmail: Gửi thư");
     }
-    RN.delta(HALF);
+    // Bộ slide đã viết xong và ghim lại, model đang gọi công cụ: bước mới chưa có chữ nào.
+    if (body.pin) {
+      RN.pinLive(HALF);
+      RN.markEffect("Gmail: Gửi thư");
+      RN.deltaStep();
+    } else RN.delta(HALF);
     await new Promise(() => setInterval(() => {}, 1000));
   });
-  for (const b of [{ name: "plain" }, { name: "mail", mail: true }, { name: "secret", incognito: true }]) {
+  for (const b of [{ name: "plain" }, { name: "mail", mail: true }, { name: "secret", incognito: true },
+    { name: "deck", pin: true }]) {
     RN.startRun(u, "longjob", b, `c-${b.name}`);
   }
   await sleep(250);
@@ -50,7 +56,7 @@ if (old) {
 try {
   const u = AU.createUser({ email: `rp${Date.now()}@synchro.test`, name: "R", verified: true });
   const r = spawnSync(process.execPath, [process.argv[1], "old-process", u.id], { encoding: "utf8", env: process.env });
-  ok(r.status === 0, "bản cũ đã chạy ba lượt rồi tắt giữa chừng", r.stderr);
+  ok(r.status === 0, "bản cũ đã chạy bốn lượt rồi tắt giữa chừng", r.stderr);
   RN.registerExec("longjob", async (body) => {
     fs.appendFileSync(ranFile, `${body.name}\n`);
     return { http: 200, json: { text: "Báo cáo đủ hai phần." } };
@@ -67,6 +73,7 @@ try {
   ok(mail.result.text === HALF, "phần đã viết của lượt đó vẫn tới người dùng", mail.result);
   ok(ran("secret") === 1 && secret.status === "error" && secret.result.text === HALF,
     "đoạn chat ẩn danh không lưu yêu cầu nên không chạy lại được: giữ phần đã viết, báo gửi lại", secret);
+  ok(byConv("c-deck").result.text?.trim() === HALF, "bộ slide đã ghim giữa lượt còn nguyên", byConv("c-deck").result);
   const res = mail.result, [f] = res.files ?? [];
   ok(res.files?.length === 1 && f.name === "bao-cao.csv" && f.size > 0 && !!OUT.outputFile(u.id, f.id),
     "tệp lượt đó đã giao vẫn có thẻ tải về", res);
@@ -81,6 +88,7 @@ try {
   await sleep(200);
   const dead = byConv("c-mail").result, anon = byConv("c-secret").result;
   ok(dead.text === HALF && dead.files?.length === 1, "chết đột ngột: phần đã viết và tệp vẫn còn", dead);
+  ok(byConv("c-deck").result.text?.trim() === HALF, "chết đột ngột: bộ slide đã ghim còn nguyên", byConv("c-deck"));
   ok(!anon.text, "đoạn chat ẩn danh: chữ không bị ghi xuống đĩa giữa chừng", anon);
 } finally { fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true }); }
 console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`);

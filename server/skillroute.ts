@@ -315,6 +315,27 @@ export async function warmSkillIndex(skills: Skill[]) {
   G.__skillIx = ix;
   G.__skillNext = null;
 }
+/** Dựng chỉ mục cho một bản kho chưa đưa vào dùng, từng lát sliceMs: lượt chat trong lúc đó vẫn chấm trên chỉ mục đang
+ *  dùng. moved() báo kho lại đổi: bỏ, trả null. Dấu băm mô tả tính luôn ở đây (prepareCandidates cần cho cả kho). */
+export async function indexAside(skills: Skill[], sliceMs: number, moved: () => boolean): Promise<Ix | null> {
+  const ix = freshIx();
+  ix.peak = skills.length;
+  let at = performance.now();
+  for (const k of skills) {
+    addToIx(ix, k); hashOf(k);
+    if (performance.now() - at <= sliceMs) continue;
+    await new Promise((ok) => setImmediate(ok));
+    if (moved()) return null;
+    at = performance.now();
+  }
+  return ix;
+}
+/** Thay chỉ mục đang dùng; lần dựng nào của warmSkillIndex còn dở thì bỏ. */
+export function useIndex(ix: Ix) {
+  G.__skillGen = (G.__skillGen ?? 0) + 1;
+  G.__skillIx = ix;
+  G.__skillNext = null;
+}
 const LITERAL = 3, NAMED = 3;
 export function rank(q: string, cands: Candidate[], limit = 10): Hit[] {
   if (!q.trim() || !cands.length) return [];
@@ -407,39 +428,35 @@ export function suggest(q: string, cands: Candidate[], max = 4): Hit[] {
   return hits.filter((h) => h.score >= top * 0.45).slice(0, max);
 }
 
-// ---------------------------------------------------------------- D4: chọn skill theo nghĩa, chi phí cố định mỗi lượt
-// Dựng lại Map ứng viên và nạp cả kho (~18.000 skill) vào chỉ mục mỗi lượt là tốn; giữ tập ứng viên đã chuẩn bị theo
-// (người dùng, thế hệ bộ đệm plugin). Thế hệ chỉ đổi khi bộ đệm plugin dựng lại — đúng lúc các đối tượng Skill đổi — nên
-// bộ nhớ đệm không bao giờ trỏ tới đối tượng cũ. Khóa gộp cả uid vì mỗi người có bộ skill riêng (studio, thư viện đã cài).
-export const candidateKey = (uid: string, gen: number | string) => `${uid}\u0000${gen}`;
+// ---------------------------------------------------------------- chọn skill theo nghĩa, chi phí cố định mỗi lượt
 export type PreparedCands = { byName: Map<string, Candidate>; names: string[] };
-const GC = globalThis as unknown as { __skillCandCache?: Map<string, PreparedCands> };
-const candCache = (GC.__skillCandCache ??= new Map<string, PreparedCands>());
+// Băm mô tả của ~18.000 skill mất vài chục ms mà mô tả của một đối tượng skill không đổi: băm một lần, dùng cho mọi
+// người.
+const hashes = new WeakMap<Skill, string>();
+function hashOf(k: Skill): string {
+  let h = hashes.get(k);
+  if (h === undefined) hashes.set(k, (h = descHash(k.description?.trim() ?? "")));
+  return h;
+}
 /**
- * Chuẩn bị (và nhớ đệm theo khóa) tập ứng viên: chỉ dựng Map một lần cho tới khi bộ đệm plugin dựng lại (khóa đổi).
- * Gộp skill trùng mô tả (cùng SHA-1 của mô tả): danh mục có cùng một skill ở nhiều thư viện — giữ bản đầu (theo thứ tự
- * người gọi: skill riêng của người dùng trước, rồi danh mục) để không chấm và liệt kê nhiều bản y hệt. Mô tả rỗng thì không gộp.
- * hash: hàm băm mô tả (mặc định SHA-1 như skillscan); tách ra để kiểm thử và để máy chủ truyền bản dùng chung.
+ * Tập ứng viên của một người. Gộp skill trùng mô tả (cùng SHA-1 của mô tả): danh mục có cùng một skill ở nhiều thư viện
+ * — giữ bản đầu (theo thứ tự người gọi: skill riêng của người dùng trước, rồi danh mục) để không chấm và liệt kê nhiều
+ * bản y hệt. Mô tả rỗng thì không gộp. Kết quả giữ cùng bộ skill của người đó (chat/skillset.ts).
  */
-export function prepareCandidates(key: string, cands: Candidate[], hash: (s: string) => string = descHash): PreparedCands {
-  const p = candCache.get(key);
-  if (p) return p;
+export function prepareCandidates(cands: Candidate[]): PreparedCands {
   const byName = new Map<string, Candidate>();
-  const byDesc = new Map<string, string>(); // SHA-1 mô tả → tên bản đại diện đã giữ
+  const seen = new Set<string>();
   for (const c of cands) {
     if (byName.has(c.skill.name)) continue;
-    const desc = c.skill.description?.trim() ?? "";
-    if (desc) { const h = hash(desc); if (byDesc.has(h)) continue; byDesc.set(h, c.skill.name); }
+    if (c.skill.description?.trim()) {
+      const h = hashOf(c.skill);
+      if (seen.has(h)) continue;
+      seen.add(h);
+    }
     byName.set(c.skill.name, c);
   }
-  const prepared: PreparedCands = { byName, names: [...byName.keys()] };
-  // Giữ gọn: mỗi người dùng × thế hệ một mục, bỏ mục cũ nhất khi quá nhiều (nhiều người dùng đồng thời).
-  if (candCache.size >= 128) candCache.delete(candCache.keys().next().value!);
-  candCache.set(key, prepared);
-  return prepared;
+  return { byName, names: [...byName.keys()] };
 }
-/** Bỏ mục đã nhớ (bộ đệm plugin dựng lại, hoặc kiểm thử). Không có khóa: xóa hết. */
-export const dropCandidateCache = (key?: string) => { if (key) candCache.delete(key); else candCache.clear(); };
 
 // Hàm tìm skill gần nhất theo nghĩa (embedding). Trả null nghĩa là không có provider embedding / chưa có vector / quá hạn thời gian:
 // khi đó lùi về bộ chấm từ khóa. Tách khỏi vecstore (DB) để skillroute vẫn nạp được trong kiểm thử không cần máy chủ.

@@ -18,12 +18,37 @@ const SECTION_OPEN = /<section\b[^>]*>/gi;
 const lineAt = (s: string, i: number) => { let n = 1; for (let k = s.indexOf("\n"); k >= 0 && k < i; k = s.indexOf("\n", k + 1)) n++; return n; };
 const decode = (s: string) => s.replace(/&nbsp;|&#160;/g, " ").replace(/&middot;|&#183;/g, "·").replace(/&ndash;/g, "–").replace(/&mdash;/g, "—").replace(/&amp;/g, "&").replace(/&#x2F;|&#47;/g, "/");
 
-/** Các slide của bộ (như find() của deckRuntime: section.slide / [data-slide], không đủ 2 thì mọi <section>), mỗi slide là các mẩu chữ theo thứ tự. */
-export function deckSlides(html: string): DeckSlide[] {
-  const body = html.replace(/<!--[\s\S]*?-->/g, (m) => " ".repeat(m.length));
+const blank = (html: string) => html.replace(/<!--[\s\S]*?-->/g, (m) => " ".repeat(m.length));
+/** Vị trí thẻ mở của từng slide (body đã bỏ chú thích, giữ nguyên độ dài). */
+function slideStarts(body: string): number[] {
   let starts = [...body.matchAll(SLIDE_OPEN)].map((m) => m.index ?? 0);
   if (starts.length < 2) starts = [...body.matchAll(SECTION_OPEN)].map((m) => m.index ?? 0);
-  if (starts.length < 2) return [];
+  return starts.length < 2 ? [] : starts;
+}
+/** Tách bộ slide thành phần của riêng từng slide và phần chung (frame): đầu và cuối trang, thẻ mở của mọi slide, mọi
+ *  <style> / <script>. Phần chung đổi thì mọi slide có thể đổi theo. */
+export function deckParts(html: string): { frame: string; slides: string[] } {
+  const starts = slideStarts(blank(html)), frame = [html.slice(0, starts[0] ?? html.length)];
+  const slides = starts.map((at, k) => {
+    let end = starts[k + 1] ?? html.length;
+    // Sau slide cuối là phần đuôi của trang. Slide không phải <section> thì không biết chắc nó đóng ở đâu: để cả khúc
+    // trong phần chung.
+    if (k === starts.length - 1) {
+      const close = html.slice(at, at + 8).toLowerCase() === "<section" ? html.toLowerCase().lastIndexOf("</section>") : -1;
+      if (close < at) { frame.push(html.slice(at)); return html.slice(at); }
+      end = close;
+      frame.push(html.slice(end));
+    }
+    const part = html.slice(at, end);
+    frame.push(part.slice(0, part.indexOf(">") + 1), ...(part.match(/<(style|script)\b[\s\S]*?<\/\1>/gi) ?? []));
+    return part;
+  });
+  return { frame: frame.join("\n"), slides };
+}
+
+/** Các slide của bộ (như find() của deckRuntime: section.slide / [data-slide], không đủ 2 thì mọi <section>), mỗi slide là các mẩu chữ theo thứ tự. */
+export function deckSlides(html: string): DeckSlide[] {
+  const body = blank(html), starts = slideStarts(body);
   return starts.map((at, k) => {
     const end = k + 1 < starts.length ? starts[k + 1] : body.length;
     const chunk = body.slice(at, end).replace(/<(script|style|template)\b[\s\S]*?<\/\1>/gi, " ");

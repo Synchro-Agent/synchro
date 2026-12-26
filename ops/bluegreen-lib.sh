@@ -66,6 +66,16 @@ bg_healthy() { # bg_healthy <cổng> <mã bản>
   done
   return 1
 }
+# Đợi bản mới làm nóng xong (kho skill, đăng nhập) rồi mới đưa người dùng sang, tối đa khoảng 12 giây. Chỉ để câu hỏi đầu
+# tiên sau deploy không phải chờ: quá giờ, hay bản cũ chưa có cờ này, thì vẫn chuyển.
+bg_ready() { # bg_ready <cổng>
+  local h
+  for _ in $(seq 1 12); do
+    h=$(curl -sS --max-time 5 "http://127.0.0.1:$1/api/health" 2>/dev/null || true)
+    case "$h" in *"\"ready\":false"*) sleep 1 ;; *) return 0 ;; esac
+  done
+  echo "Bản mới chưa làm nóng xong, chuyển luôn."
+}
 # Qua chính nginx của máy (đúng tên miền, --resolve về 127.0.0.1): người dùng đã tới bản $1 chưa. -k: nối tới chính máy này nên không cần
 # xác thực chứng chỉ (chứng chỉ gốc của Cloudflare chẳng hạn không được curl tin); nginx chỉ nghe http thì thử thêm http với Host.
 bg_via_nginx() { # bg_via_nginx <mã bản>

@@ -1,7 +1,7 @@
 // Bộ CSS trong khung artifact (shared/artkit.ts) kiểm bằng Chrome ẩn thật, không cần máy chủ Synchro, không gọi mạng: mọi yêu cầu đều do bài thử trả lời
 // (trang dựng đúng bằng buildDocCore nên CSP là CSP thật; Google Fonts được đóng vai bằng tệp phông cục bộ), yêu cầu lạ bị chặn và tính là lỗi.
 // Kiểm: phông có đủ dấu tiếng Việt (bảng cmap của tệp phông và phông Chrome thật sự dùng, dấu chồng không chạm dòng trên), khung slide và poster co theo cửa sổ, luật in của phong cách tối, mạng treo khi tải phông, chụp PNG lúc đang có stagger, chuyển động tôn trọng prefers-reduced-motion, không để chữ vô hình khi
-// animation hỏng / lúc in / lúc chụp PowerPoint, các phép đo mới của check_artifact (chạy đúng mã PROBE trong artcheck.ts), lý do không tự thu nhỏ chữ.
+// animation hỏng / lúc in / lúc chụp PowerPoint, các phép đo mới của check_artifact (chạy đúng mã PROBE trong rendercheck.ts), lý do không tự thu nhỏ chữ.
 // Chạy: node tests/ui/design-kit.mjs
 //   SYNCHRO_FONT_DIR=<thư mục .ttf>: thư mục phông (tải theo commit ghim trong workspace/Dockerfile); không có thì bỏ phần phông, ghi rõ đã bỏ.
 //   SAMPLES=<thư mục>: dựng mọi .html trong đó, chụp ảnh sáng / tối vào cùng thư mục, in PDF cho trang A4 và đo lỗi; có lỗi đo được thì bài thử không đạt.
@@ -24,11 +24,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let fails = 0;
 const check = (name, ok, extra = "") => { console.log(`${ok ? "✓" : "✗"} ${name}${extra ? " — " + extra : ""}`); if (!ok) fails++; };
 
-// Mã PROBE thật của check_artifact: đọc từ artcheck.ts (tệp đó phụ thuộc cơ sở dữ liệu nên không nạp được ở đây).
+// Mã PROBE thật của check_artifact: đọc từ rendercheck.ts.
 const PROBE = (() => {
-  const src = readFileSync("server/artcheck.ts", "utf8");
+  const src = readFileSync("server/rendercheck.ts", "utf8");
   const m = /const PROBE = String\.raw`([\s\S]*?)`;\n/.exec(src);
-  if (!m) throw new Error("không thấy PROBE trong artcheck.ts");
+  if (!m) throw new Error("không thấy PROBE trong rendercheck.ts");
   return m[1].replace("${DESIGN_PROBE}", artprobe.DESIGN_PROBE);
 })();
 

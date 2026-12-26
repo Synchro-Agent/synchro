@@ -142,6 +142,17 @@ const loginFile = path.join(dir, ".mock-login");
       C.out({ type: "stream_event", event: start, session_id: sid });
       await C.sleep(3000);
     }
+    // [mock:think]: nghĩ khoảng 2 giây trước khi viết. Như CLI thật: khối thinking mở ra rồi chỉ có số token tăng dần.
+    if (prompt.includes("[mock:think]")) {
+      const ev = (event) => C.out({ type: "stream_event", event, session_id: sid });
+      ev({ type: "message_start", message: { role: "assistant" } });
+      ev({ type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "" } });
+      for (const n of [40, 90, 180, 260, 310]) {
+        await C.sleep(400);
+        C.out({ type: "system", subtype: "thinking_tokens", estimated_tokens: n, estimated_tokens_delta: 40,
+          session_id: sid });
+      }
+    }
     // Mỗi tin của model mở đầu bằng message_start rồi mới tới chữ, như Claude Code thật với --include-partial-messages.
     const delta = async (t) => { C.out({ type: "stream_event", event: { type: "message_start", message: { role: "assistant" } }, session_id: sid }); for (const ch of C.chunks(t)) { C.out({ type: "stream_event", event: { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: ch } }, session_id: sid }); await C.sleep(15); } };
     if (prompt.includes("[mock:midquota]")) { await delta("Phần đã viết trước khi hết hạn mức."); result({ subtype: "success", is_error: true, result: "You've hit your usage limit" }); process.exit(1); }

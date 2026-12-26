@@ -6,12 +6,14 @@ import "server-only";
 import crypto from "node:crypto";
 import { db, getSetting, getUser, setSetting, type UserRow } from "../authstore";
 import { noteRun, recordOps } from "../ops";
-import { addSpan, beginTrace, endTrace, withTrace } from "../tracing";
+import { addSpan, beginTrace, endTrace, turnTag, withTrace } from "../tracing";
 import { acquire, withSlot } from "../turngate";
 import { isStopping, markStopping } from "../drain";
 import { outputFile, type OutFile } from "../outputs";
 import { turnsLimit, turnsTotal, WAIT_NOTE } from "./limits";
-import { live, liveRunOf, liveText, notify, pushLocal, scope, takeAdded, watch } from "./live";
+import {
+  live, liveRunOf, liveStage, liveText, notify, pushLocal, scope, shownOf, stage, stepOverStage, takeAdded, watch,
+} from "./live";
 import { onRemote, remotePoll } from "./remote";
 import type { RunSource, Step } from "./stream";
 import { STEER_MAX, type SteerMeta } from "../../shared/steer";
@@ -65,15 +67,17 @@ export const sweepRuns = () => { init().prepare("DELETE FROM runs WHERE updated_
 const pub = (r: Row, events: RunEvent[]): PublicRun => ({ id: r.id, status: r.status, conv: r.conv, kind: r.kind, events, result: r.result ? JSON.parse(r.result) : null, http: r.http, createdAt: r.created_at, updatedAt: r.updated_at });
 // Các bước của một lượt, theo đúng thứ tự seq tăng dần, tối đa 400 bước gần nhất (như bản cũ cắt list.slice(-400)): lấy 400 seq lớn nhất
 // rồi đảo lại. Lượt cũ chưa chuyển sang bảng mới (run_events chưa có dòng) thì đọc cột runs.events như trước để quay lui được.
-function eventsOf(d: ReturnType<typeof db>, id: string, oldCol: string | null): RunEvent[] {
-  const rows = d.prepare("SELECT seq, at, kind, text FROM run_events WHERE run_id = ? ORDER BY seq DESC LIMIT 400").all(id) as RunEvent[];
+// after: chỉ các bước sau mốc đó (trang hỏi định kỳ đã có phần trước).
+function eventsOf(d: ReturnType<typeof db>, id: string, oldCol: string | null, after = 0): RunEvent[] {
+  const rows = d.prepare(`SELECT seq, at, kind, text FROM run_events WHERE run_id = ? AND seq > ?
+    ORDER BY seq DESC LIMIT 400`).all(id, after) as RunEvent[];
   if (rows.length) return rows.reverse();
-  return oldCol ? (JSON.parse(oldCol) as RunEvent[]) : [];
+  return oldCol && !after ? (JSON.parse(oldCol) as RunEvent[]) : [];
 }
-export function getRun(id: string, uid?: string): PublicRun | null {
+export function getRun(id: string, uid?: string, after = 0): PublicRun | null {
   const d = init();
   const r = d.prepare("SELECT * FROM runs WHERE id = ?").get(id) as Row | undefined;
-  return r && (!uid || r.user_id === uid) ? pub(r, eventsOf(d, r.id, r.events)) : null;
+  return r && (!uid || r.user_id === uid) ? pub(r, eventsOf(d, r.id, r.events, after)) : null;
 }
 export const listRuns = (uid: string, limit = 50) => { const d = init(); return (d.prepare("SELECT * FROM runs WHERE user_id = ? ORDER BY created_at DESC LIMIT ?").all(uid, limit) as Row[]).map((r) => pub(r, eventsOf(d, r.id, r.events))); };
 
@@ -134,6 +138,7 @@ export function progress(kind: RunEvent["kind"], text: string): number {
     return ev;
   }).immediate();
   const { seq } = ev;
+  stepOverStage(s.id, kind, text);
   notify(s.id, { event: ev });
   if (own?.meta) {
     progress("added", JSON.stringify({ ref: seq, ...own.meta }));
@@ -205,7 +210,7 @@ export function persistPartials(): number {
   gs.__synchroLegacyFlush?.();
   try {
     const st = init().prepare("UPDATE runs SET partial = ? WHERE id = ? AND status = 'running'");
-    for (const [id, l] of live) if (l.text) n += st.run(l.text.slice(0, 200_000), id).changes;
+    for (const [id, l] of live) if (l.text || l.pin) n += st.run(shownOf(l).slice(0, 200_000), id).changes;
   } catch (e) { console.error("[runs]", e); }
   return n;
 }
@@ -223,11 +228,12 @@ const PARTIAL_MS = Number(process.env.SYNCHRO_PARTIAL_MS) || 15_000;
 function keepPartials(d: ReturnType<typeof init>) {
   const now = Date.now();
   for (const [id, l] of live) {
-    const k = l.kept;
-    if (l.moved || !l.text || (k && (now - k.at < PARTIAL_MS || (k.s === l.s && k.n === l.text.length)))) continue;
-    l.kept = { at: now, s: l.s, n: l.text.length };
+    // Gồm cả phần đã ghim (bộ slide viết xong giữa lượt), không thì khởi động lại là mất đúng phần quý nhất.
+    const k = l.kept, size = l.text.length + (l.pin?.length ?? 0);
+    if (l.moved || !size || (k && (now - k.at < PARTIAL_MS || (k.s === l.s && k.n === size)))) continue;
+    l.kept = { at: now, s: l.s, n: size };
     d.prepare("UPDATE runs SET partial = ? WHERE id = ? AND status = 'running' AND ephemeral IS NULL")
-      .run(l.text.slice(0, 200_000), id);
+      .run(shownOf(l).slice(0, 200_000), id);
   }
 }
 /** Số lượt đang chạy trong tiến trình này (tắt êm chờ số này về 0). */
@@ -318,21 +324,26 @@ function dropEphemeral(id: string, uid: string, conv: string | null) {
 // Chờ quá lâu nghĩa là các lượt trước đang kẹt: báo để người dùng quyết, không treo mãi.
 const QUEUE_WAIT_MS = 30 * 60_000;
 
-function launch(id: string, kind: string, body: Record<string, unknown>, user: UserRow, conv: string | null, seed?: { at: number; authMs: number }) {
+function launch(id: string, kind: string, body: Record<string, unknown>, user: UserRow, conv: string | null,
+  seed?: { at: number; authMs: number }, before?: Promise<void>) {
   const ctl = new AbortController();
   live.set(id, { store: "sqlite", at: Date.now(), s: 0, text: "", ctl, conv, uid: user.id, inbox: [], kind });
   remotePoll();
   // Lượt chat: đo từng chặng (tracing.ts). Lượt chạy lại sau khi máy chủ khởi động không có seed (không đo được phần kiểm tra phiên).
   const tr = kind === "chat" ? beginTrace("chat", seed) : null;
+  if (tr) tr.attrs["synchro.turn"] = turnTag(id);
   const go = (f: () => void) => (tr ? withTrace(tr, f) : f());
-  const halted = () => ({ http: 200, json: { text: live.get(id)?.text ?? "", cancelled: true } });
+  const halted = () => ({ http: 200, json: { text: liveText(id)?.text ?? "", cancelled: true } });
   scope.run({ id }, () => go(() => {
     (async () => {
       const q0 = Date.now();
+      // Dừng trong lúc còn chờ: acquire bên dưới thấy tín hiệu và kết thúc lượt là đã dừng.
+      if (before) await Promise.race([before, aborted(ctl.signal)]);
       const slot = await acquire({ uid: user.id, lane: "run", limit: turnsLimit(user), total: turnsTotal(user), signal: ctl.signal, maxWaitMs: QUEUE_WAIT_MS, onWait: (w) => progress("note", WAIT_NOTE[w]) });
       addSpan("queue", "queue", q0);
       if (slot === "cancelled") return { http: 200, json: { text: "", cancelled: true } };
       if (slot === "timeout") return { http: 503, json: { error: "Lượt này đã xếp hàng quá lâu nên Synchro dừng lại. Hãy dừng bớt lượt đang chạy rồi gửi lại." } };
+      if (kind === "chat") stage({ p: "prep" });
       return await withSlot(slot, async () => {
       // Lượt chat: luôn dùng chatengine của chính gói này (import có bộ nhớ đệm; gói chưa nạp như route "Chạy ngay" của tác vụ nền thì nạp lúc này),
       // không dùng hàm ghi sau cùng vào bảng toàn cục. Bản dev (turbopack) biên dịch route mới là dựng thêm một bộ mô-đun riêng; hàm chat của bộ đó
@@ -366,6 +377,9 @@ function launch(id: string, kind: string, body: Record<string, unknown>, user: U
   }));
 }
 
+const aborted = (s: AbortSignal) => new Promise<void>((ok) => {
+  if (s.aborted) ok(); else s.addEventListener("abort", () => ok(), { once: true });
+});
 /** Tạo lượt mới và chạy ngay ở nền; trả về id để trình duyệt theo dõi. */
 /** seed: lúc yêu cầu tới và thời gian kiểm tra phiên (route /api/llm), để đo độ trễ từ đầu. */
 export function startRun(user: UserRow, kind: string, body: Record<string, unknown>, conv?: string | null, seed?: { at: number; authMs: number }): string {
@@ -413,8 +427,11 @@ function workDone(d: ReturnType<typeof init>, r: Row) {
 
 /** Gọi một lần lúc máy chủ khởi động: lượt đang chạy dở khi máy chủ tắt được chạy lại (tối đa MAX_ATTEMPTS lần). */
 // Deploy xanh/lam: tiến trình này phục vụ yêu cầu (là secondary) từ trước khi nhận vai primary, nên lượt nó đang chạy không phải lượt dở dang.
-export function resumeInterrupted() {
+// ready: máy chủ đã nóng (bootready.ts). Các lượt chạy lại bắt đầu từng cặp cách nhau gapMs: cả loạt cùng lúc thì mỗi
+// lượt một CLI, tranh nhau hai nhân với chính lượt mới của người dùng.
+export function resumeInterrupted(ready: Promise<void> = Promise.resolve(), gapMs = 2500) {
   const d = init();
+  let n = 0;
   const rows = (d.prepare("SELECT * FROM runs WHERE status = 'running'").all() as Row[]).filter((r) => !live.has(r.id));
   for (const r of rows) {
     // Người dùng đã bấm Dừng trong lúc tiến trình cũ chạy nốt lượt này: kết thúc là đã dừng, không chạy lại.
@@ -432,7 +449,9 @@ export function resumeInterrupted() {
     if (done.length) { finish(r.id, 503, { error: `Máy chủ khởi động lại khi lượt này đang chạy. Lượt đã bắt đầu: ${done.slice(0, 3).join("; ")}. Synchro không tự chạy lại để tránh làm hai lần. Hãy kiểm tra kết quả rồi nhắn tiếp nếu cần.`, partialWork: true, ...kept }); continue; }
     d.prepare("UPDATE runs SET attempts = attempts + 1, updated_at = ? WHERE id = ?").run(Date.now(), r.id);
     scope.run({ id: r.id }, () => progress("note", "Máy chủ vừa khởi động lại, Synchro đang chạy lại lượt này"));
-    launch(r.id, r.kind, JSON.parse(r.req), user, r.conv);
+    const wait = Math.floor(n++ / 2) * gapMs;
+    launch(r.id, r.kind, JSON.parse(r.req), user, r.conv, undefined,
+      ready.then(() => (wait ? new Promise<void>((ok) => { setTimeout(ok, wait); }) : undefined)));
   }
   return rows.length;
 }
@@ -448,12 +467,14 @@ export function chatSource(id: string): RunSource {
     subscribe: (k) => watch(id, (m) => {
       if (m.event) k.step({ seq: m.event.seq, data: m.event });
       if (m.delta) k.delta(m.delta);
+      if (m.stage) k.stage?.(m.stage);
       if (m.done) k.done(fin(m.done));
       if (m.moved) k.close();
     }),
     head: () => { const r = read(); return { id, kind: r?.kind ?? "chat", status: r?.status ?? "error", running: r?.status === "running", count: r?.events.at(-1)?.seq ?? 0 }; },
     replay: () => (read() ? steps(read()!) : []),
     snapshot: () => liveText(id),
+    stage: () => liveStage(id),
     ended: () => { const r = read(); return r ? end(r) : { status: "error", http: 404, result: null }; },
     poll: () => { const r = getRun(id); return r ? { steps: steps(r), ended: end(r) } : null; },
   };

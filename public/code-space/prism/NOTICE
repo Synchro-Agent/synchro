@@ -81,7 +81,9 @@ names of Google LLC, referenced solely to describe compatibility.
 On 2026-12-12 Synchro added Vietnamese (vi) as a tenth interface language. The
 change only inserts Vietnamese translations and the lines that register the
 "vi" locale next to the existing ones; no upstream text, layout, default or
-behaviour was removed or rewritten. Each modified source file begins with a
+behaviour was removed or rewritten. On 2026-12-25 the same was done for the 3D
+periodic keyboard pack; src/config/dlc-trust-roots.cjs lists the SHA-256 of its
+Vietnamese files next to the upstream ones, which are still accepted. Each modified source file begins with a
 line saying so (JSON files cannot carry comments and are listed here only).
 
 Modified files:
@@ -127,7 +129,10 @@ Modified files:
   - vendor/omni-viewer/omni-client.js
   - vendor/omni-viewer/omni-server.mjs
   - vendor/omni-viewer/workbench-page.mjs
+  - vendor/periodic-picker/bento-ui.js
+  - vendor/periodic-picker/oled-cyber-screen.js
   - vendor/periodic-picker/periodic-2d-view.js
+  - vendor/periodic-picker/periodic-i18n-9loc.js
   - vendor/periodic-picker/periodic-picker.js
   - vendor/prism-dock/dock-bridges.js
   - vendor/prism-dock/dock-host-trigger.js
@@ -156,6 +161,7 @@ Modified files:
   - vendor/wallpaper/home-plaque.js
   - vendor/wallpaper/hud-i18n.js
   - vendor/wallpaper/settings-ui-i18n.js
+  - src/config/dlc-trust-roots.cjs
 
 Added files (Vietnamese tables laid out like the matching Turkish ones):
   - src/runtime/i18n-vi-locale.js

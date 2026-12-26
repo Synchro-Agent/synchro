@@ -121,6 +121,14 @@ const fromView = (v: FolderView, kind: FolderRow["kind"]): FolderRow => ({
   deviceName: v.deviceName, files: v.files, truncated: v.truncated, at: v.at, fresh: v.fresh,
 });
 
+// Lần đồng bộ trọn vẹn gần nhất của mỗi đoạn chat: dấu của bản quét đã nằm trên máy chủ, và lúc xong. Lúc gửi tin chỉ
+// quét lại trên máy rồi so dấu; khác một tệp là gửi lại như thường.
+const synced = new Map<string, { mark: string; at: number }>();
+// Quá chừng này thì hỏi lại máy chủ dù dấu không đổi: thư mục có thể vừa bị ngắt từ máy khác.
+const SYNCED_MS = 60_000;
+const markOf = (local: FolderChip[], scans: FolderScan[]) =>
+  JSON.stringify([local, scans.map((s) => [s.id, s.error, s.truncated, s.entries])]);
+
 async function run(chat: string): Promise<FolderState> {
   const d = desk();
   if (!d) return { rows: [], device: null, busy: false, at: Date.now() };
@@ -130,9 +138,15 @@ async function run(chat: string): Promise<FolderState> {
   const scans = d.scanFolders ? await d.scanFolders(chat) : [];
   const byId = new Map(scans.map((s) => [s.id, s]));
   const rows: FolderRow[] = local.map((c) => fromScan(c, byId.get(c.id), dev ?? ""));
+  synced.delete(chat);
   if (!isChat(chat) || !dev || localOnly.has(chat)) return { rows, device: dev, busy: false, at: Date.now() };
   try {
-    return { rows: await withServer(chat, dev, local, byId, rows), device: dev, busy: false, at: Date.now() };
+    const { rows: full, whole } = await withServer(chat, dev, local, byId, rows);
+    if (whole) {
+      if (synced.size > 50) synced.clear();
+      synced.set(chat, { mark: markOf(local, scans), at: Date.now() });
+    }
+    return { rows: full, device: dev, busy: false, at: Date.now() };
   } catch (e) {
     // Máy chủ không trả lời (mạng chập chờn): hàng thư mục vẫn có số tệp của lần quét trên máy.
     console.warn("[folders] máy chủ:", e);
@@ -143,7 +157,7 @@ async function run(chat: string): Promise<FolderState> {
 /** Kết nối thư mục chưa có trên máy chủ, gửi bản quét, ghép trạng thái máy chủ (tệp mới, máy khác, cần chọn lại). */
 async function withServer(
   chat: string, dev: string, local: FolderChip[], byId: Map<string, FolderScan>, base: FolderRow[],
-): Promise<FolderRow[]> {
+): Promise<{ rows: FolderRow[]; whole: boolean }> {
   const { folders } = await api<{ folders: FolderView[] }>("GET", `?conv=${chat}`);
   const known = new Map(folders.filter((v) => v.device === dev).map((v) => [v.id, v]));
   const refused = new Map<string, FolderRow["refused"]>();
@@ -207,7 +221,8 @@ async function withServer(
     if (v.device === dev && !mine.has(v.id)) rows.push(fromView(v, "stale"));
     else if (v.device !== dev) rows.push(fromView(v, "other"));
   }
-  return rows;
+  // whole: mọi thư mục trên máy đều đã có bản quét mới trên máy chủ.
+  return { rows, whole: !early && sent.every((v, i) => !!v && !base[i].error) };
 }
 
 function retryLater(chat: string) {
@@ -261,8 +276,28 @@ export async function syncBeforeTurn(chat: string, incognito = false): Promise<v
   const d = desk();
   setLocalOnly(chat, incognito);
   if (!d?.scanFolders || !(await d.folders(chat)).length) return;
-  const done = syncFolders(chat).then(() => true, () => false);
+  const done = freshen(chat).then(() => true, () => false);
   await Promise.race([done, new Promise<boolean>((r) => setTimeout(() => r(false), 4000))]);
+}
+/** Chờ nốt lần đồng bộ đang chạy (bắt đầu từ lúc gõ), quét lại trên máy; không tệp nào đổi thì máy chủ đã có đúng bản
+ *  này, khỏi gửi lại. Có đổi, hay lần trước chưa trọn, thì đồng bộ như thường. */
+async function freshen(chat: string): Promise<unknown> {
+  await running.get(chat)?.catch(() => undefined);
+  const d = desk(), was = synced.get(chat);
+  if (d?.scanFolders && was && Date.now() - was.at < SYNCED_MS) {
+    const [local, scans] = await Promise.all([d.folders(chat), d.scanFolders(chat)]);
+    if (synced.get(chat) === was && markOf(local, scans) === was.mark) return;
+  }
+  return syncFolders(chat);
+}
+// Lần gõ gần nhất đã mở đồng bộ: mất mạng thì mỗi phím không mở thêm một lần quét.
+let typed = { chat: "", at: 0 };
+/** Người dùng bắt đầu gõ: đồng bộ sẵn để lúc gửi chỉ còn phần đổi sau đó. Không lặp lại khi bản gần nhất còn mới. */
+export function syncWhileTyping(chat: string) {
+  const last = Math.max(synced.get(chat)?.at ?? 0, typed.chat === chat ? typed.at : 0);
+  if (running.has(chat) || Date.now() - last < SYNCED_MS / 2) return;
+  typed = { chat, at: Date.now() };
+  void syncFolders(chat).catch(() => undefined);
 }
 
 /**

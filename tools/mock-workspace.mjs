@@ -185,7 +185,11 @@ export function startMockWs(port, root, secret) {
     const cwd = dirOf(t.u, t.d), home = dirOf(t.u);
     fs.mkdirSync(path.join(home, ".synchro"), { recursive: true });
     const rc = path.join(home, ".synchro", "bashrc");
-    fs.writeFileSync(rc, "PS1='\\[\\e[32m\\]user@workspace\\[\\e[0m\\]:\\[\\e[34m\\]\\w\\[\\e[0m\\]\\$ '\n");
+    // bash của container (5.x) bật chế độ dán có ngoặc ở dấu nhắc và tắt khi chạy lệnh; bash 3.2 của macOS không có nên
+    // in thay đúng hai mã đó.
+    fs.writeFileSync(rc, [String.raw`PS1='\[\e[32m\]user@workspace\[\e[0m\]:\[\e[34m\]\w\[\e[0m\]\$ '`,
+      String.raw`PROMPT_COMMAND="printf '\e[?2004h'"`,
+      String.raw`trap '[ "$BASH_COMMAND" = "$PROMPT_COMMAND" ] || printf "\e[?2004l"' DEBUG`, ""].join("\n"));
     const size = (n, lo, hi, d) => Math.max(lo, Math.min(Number(n) || d, hi)) | 0;
     const stty = `stty cols ${size(q.get("cols"), 2, 500, 100)} rows ${size(q.get("rows"), 2, 300, 30)} 2>/dev/null`;
     const sh = t.k === "log"

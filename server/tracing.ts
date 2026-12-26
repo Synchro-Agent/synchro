@@ -104,7 +104,17 @@ const MAX_SAMPLES = 1000;
 /** Thời lượng (ms) của từng chặng trong một lượt: chặng lặp lại (tool) cộng dồn mỗi lần là một mẫu riêng. */
 export function stageDurations(t: Trace): [Stage, number][] {
   const out: [Stage, number][] = [];
-  for (const s of t.spans) if (s.stage) out.push([s.stage, Math.max(0, s.end - s.start)]);
+  // Tìm skill, nhớ lại… chạy cùng lúc: tính thời gian người dùng thật sự chờ, không cộng dồn các đoạn chồng nhau.
+  let from = 0, to = 0;
+  const flush = () => { if (to) out.push(["retrieval", to - from]); };
+  for (const s of [...t.spans].sort((a, b) => a.start - b.start)) {
+    if (!s.stage) continue;
+    const end = Math.max(s.start, s.end);
+    if (s.stage !== "retrieval") out.push([s.stage, end - s.start]);
+    else if (to && s.start < to) to = Math.max(to, end);
+    else { flush(); from = s.start; to = end; }
+  }
+  flush();
   return out;
 }
 let lastPrune = 0;
@@ -144,6 +154,8 @@ function patchPart(a: Record<string, Attr>): string {
   const before = first !== undefined ? ` patch_failed_first=${first}` : "";
   return ` ${counts} patch_rewrite=${a["synchro.patch.rewrites"]}${before}${heal}`;
 }
+/** Mã ngắn của lượt trên dòng [timing]: ghép dòng của máy chủ với dòng "screen" của trình duyệt. */
+export const turnTag = (run: string) => run.replace(/^run_/, "").replace(/[^\w-]/g, "").slice(0, 8);
 export function endTrace(t: Trace, status: number) {
   if (t.end) return;
   t.end = Date.now(); t.status = status;
@@ -153,7 +165,8 @@ export function endTrace(t: Trace, status: number) {
   const parts = new Map<string, number>();
   for (const [s, ms] of stageDurations(t)) parts.set(s, (parts.get(s) ?? 0) + ms);
   const stages = [...parts].map(([k, v]) => `${k}=${v}ms`).join(" ");
-  console.log(`[timing] ${t.kind} ${t.provider ?? "-"} ${status} ${stages}${patchPart(t.attrs)}`);
+  const tag = t.attrs["synchro.turn"] ? ` turn=${t.attrs["synchro.turn"]}` : "";
+  console.log(`[timing] ${t.kind} ${t.provider ?? "-"} ${status} ${stages}${patchPart(t.attrs)}${tag}`);
   if (process.env.SYNCHRO_OTEL_LOG !== "0") console.log(`[otel] ${JSON.stringify(toOtlp(t))}`);
 }
 

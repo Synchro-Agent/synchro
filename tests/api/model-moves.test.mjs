@@ -16,6 +16,11 @@ const add = async (provider, ...ids) => { for (const id of ids) await dbg("add-m
 const real = Date.now;
 let ahead = 0;
 const later = (min) => { ahead += min * 60_000; Date.now = () => real() + ahead; };
+// Danh sách quá hạn được dùng ngay và đọc lại ở nền (server/ai/later.ts): chờ lần đọc đó xong.
+const reread = async () => {
+  const q = () => globalThis.__synchroLater;
+  while (q()?.jobs.size || q()?.busy) await new Promise((ok) => setTimeout(ok, 100));
+};
 const anthropic = async () => (await dbg("models")).anthropic;
 
 try {
@@ -130,7 +135,7 @@ try {
   SUBS.forgetAllSubModels("codex");
   await picker();
   lists(CUT);
-  for (const min of [11, 2, 30]) { later(min); await picker(); }
+  for (const min of [11, 2, 30]) { later(min); await picker(); await reread(); }
   ok(UM.fitModel(PIN, await picker()) === "sub-codex/gpt-6-luna", "vắng suốt nửa giờ: tin danh sách mới");
   lists({ codex: ["gpt-6-luna"] });
   SUBS.forgetAllSubModels("codex");

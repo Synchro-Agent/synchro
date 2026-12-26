@@ -172,14 +172,32 @@ export const useCodeUi = create<CodeUi>((set) => ({
 }));
 
 /**
- * Đọc trạng thái git của phiên vào kho chung. Trong lúc chờ mà thao tác khác đã ghi kết quả mới hơn (clone vừa xong
- * trong khi lần đọc chạy trên máy lúc thư mục còn trống) thì bỏ kết quả cũ, không đè lên.
+ * Một lần đọc trạng thái git của phiên vào kho chung. Trong lúc chờ mà thao tác khác đã ghi kết quả mới hơn (clone vừa
+ * xong trong khi lần đọc chạy trên máy lúc thư mục còn trống) thì bỏ kết quả cũ, không đè lên.
  */
-export async function readGit(sid: number): Promise<void> {
+async function gitOnce(sid: number): Promise<void> {
   const rev = useCodeUi.getState().gitRev[sid] ?? 0;
   const g = await gitOp(sid, "status");
   const s = useCodeUi.getState();
   if ((s.gitRev[sid] ?? 0) === rev) s.setGit(sid, g);
+}
+/**
+ * Đọc lại git của phiên. Mỗi phiên có nhiều nhất một lần đang chạy và một lần đang đợi: lượt xong, lệnh terminal xong
+ * và bảng vừa mở tới gần như cùng lúc chỉ tốn một yêu cầu. Đang đọc mà có người gọi thì đọc thêm một lần sau đó, vì lần
+ * đang chạy có thể đã đi qua tệp vừa đổi. Số đang hiện giữ nguyên tới khi có số mới, đọc lỗi cũng không mất.
+ */
+const gitLast = new Map<number, Promise<void>>(), gitWaiting = new Map<number, Promise<void>>();
+export function readGit(sid: number): Promise<void> {
+  const waiting = gitWaiting.get(sid);
+  if (waiting) return waiting;
+  const p = (gitLast.get(sid) ?? Promise.resolve()).catch(() => undefined).then(async () => {
+    await new Promise((r) => setTimeout(r, 60));
+    gitWaiting.delete(sid);
+    await gitOnce(sid);
+  });
+  gitWaiting.set(sid, p);
+  gitLast.set(sid, p);
+  return p;
 }
 
 export const isLocalUrl = (u: string) => /^(https?:\/\/)?(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(u) || /^(about|chrome-error):/i.test(u);

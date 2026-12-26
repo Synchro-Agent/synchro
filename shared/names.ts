@@ -126,10 +126,10 @@ function productTitle(flat: string): string {
 }
 /**
  * Tên đoạn chat đoán từ tin đầu, không gọi model. Tin mở bằng câu đóng vai hoặc brief dài: theo sản phẩm
- * (productTitle). Còn lại, và khi không tìm được tên sản phẩm đủ nghĩa: câu đầu (bỏ lời mời "Hãy …"), tối đa 48
+ * (productTitle). Còn lại, và khi không tìm được tên sản phẩm đủ nghĩa: câu đầu (bỏ lời mời "Hãy …"), tối đa `max`
  * ký tự. Rỗng khi không còn chữ nào.
  */
-export function topicTitle(text: string): string {
+export function topicTitle(text: string, max = 48): string {
   const plain = text.replace(/#(?:tool|args)=\S+/g, " ").replace(/[*_`#>~|]+/g, " ").replace(/\s+/g, " ").trim();
   const body = stripRole(plain);
   const flat = body.replace(/\([^)]{0,200}\)/g, " ").replace(/\s+/g, " ");
@@ -137,6 +137,6 @@ export function topicTitle(text: string): string {
   const named = brief ? productTitle(flat) : "";
   if (named) return named;
   const first = (/^(.{8,60}?)[.!?…](\s|$)/u.exec(body)?.[1] ?? body).replace(POLITE, "").replace(/[.?!:;,]+$/, "");
-  const cut = first.length > 48 ? `${first.slice(0, 48).replace(/\s+\S*$/, "")}…` : first;
+  const cut = first.length > max ? `${first.slice(0, max).replace(/\s+\S*$/, "")}…` : first;
   return capFirst(cut);
 }

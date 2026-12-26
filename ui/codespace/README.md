@@ -50,6 +50,11 @@ Files:
   with the chat page. It undoes the chat page's type and sets Levitate's back, so a new look of the chat page does not
   reach this route. The icons do the same through `ui/levitateicons.ts` (Synchro's file, handed down by `space.tsx`).
   `tests/ui/levitate-look.mjs` and `desktop/test/levitate/look.test.ts` compare every kind of element with a baseline.
+- `hostlayers.ts`: flags on `<html>` for the two Prism layers the host makes room for (the open Dock, the wallpaper bar),
+  so the adapter's CSS needs no `:has()` anchored at the page, which would restyle the whole page on every key.
+- `smooth.ts`: Prism's effects follow what each device can draw: it measures real frame times while the user works and,
+  when frames stay late, moves this browser (never the account's settings) to Prism's performance mode, then stops the
+  ripple. A mode the user picks in Prism always wins.
 - `space.tsx`, `session.ts`, `turn.tsx`, `composer.tsx`: sessions list (rename / delete menu), conversation, composer;
   data and runs come from Synchro Code's existing APIs.
 - `thread.tsx`: the conversation thread (sent files, edit into a new branch and the branch pager, copy / retry, code

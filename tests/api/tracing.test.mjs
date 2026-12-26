@@ -37,6 +37,15 @@ try {
   ok(["auth", "history", "routing", "prompt", "provider_ttfb", "first_token", "total"].every((s) => s in st), "có đủ các chặng", T.stageDurations(t));
   ok(st.auth === 4 && st.prompt >= 7 && st.provider_ttfb >= 19 && st.first_token >= st.provider_ttfb && st.total >= st.first_token, "thời lượng hợp lý: kiểm tra phiên, dựng lời nhắc, TTFB, chữ đầu, tổng", st);
   ok(T.stageDurations(t).filter(([s]) => s === "tool").length === 2 && T.stageDurations(t).filter(([s]) => s === "retrieval").length === 2, "mỗi lần chạy công cụ, mỗi lần tra cứu là một mẫu riêng");
+  {
+    // Tìm skill và nhớ lại chạy cùng lúc: thời gian tra cứu là phần người dùng thật sự chờ, không cộng đôi.
+    const x = T.beginTrace("chat", { at: 0, authMs: 0 });
+    x.spans.push({ name: "skills", stage: "retrieval", start: 100, end: 300 },
+      { name: "brain recall", stage: "retrieval", start: 100, end: 600 },
+      { name: "nearest", stage: "retrieval", start: 700, end: 750 });
+    const got = T.stageDurations(x).filter(([s]) => s === "retrieval").map(([, ms]) => ms).join();
+    ok(got === "500,50", "hai bước tra cứu chồng nhau chỉ tính một lần", got);
+  }
   ok(T.stageDurations(t).filter(([s]) => s === "provider_ttfb").length === 1 && t.spans.filter((s) => s.name.startsWith("provider.call")).length === 2, "TTFB chỉ tính lần gọi đầu; lần gọi nào cũng có span con");
   ok(t.provider === "anthropic" && t.model === "anthropic/claude-sonnet-5-5", "ghi hãng và model");
   ok(T.currentTrace() === undefined, "ngoài lượt: không có ngữ cảnh đo");

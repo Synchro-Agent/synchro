@@ -23,9 +23,11 @@ function init() {
 /** Máy chủ mới chưa xếp skill nào thì chưa có bảng: bên đọc thẳng bảng (plugins.ts) gọi trước, không thì lượt chat đầu lỗi "no such table". */
 export const tagsTable = () => init();
 // Số lần nhãn mục đổi (plugins.ts dựng lại bộ đệm skill của chat khi số này đổi). Đặt trên globalThis: mọi route dùng chung.
-const G = globalThis as unknown as { __tagRev?: number };
+const G = globalThis as unknown as { __tagRev?: number; __onTags?: () => void };
 export const tagRev = () => G.__tagRev ?? 0;
-export const bumpTags = () => { G.__tagRev = tagRev() + 1; };
+export const bumpTags = () => { G.__tagRev = tagRev() + 1; G.__onTags?.(); };
+/** Bên giữ bộ đệm skill đăng ký để dựng lại ngay khi nhãn đổi (plugins.ts nhập tệp này, không nhập ngược được). */
+export const onTags = (f: () => void) => { G.__onTags = f; };
 // Mỗi lần báo là bộ đệm skill của chat phải dựng lại: xếp cả nghìn skill thì gộp lại, chỉ báo một lần sau cùng. fn chạy đồng bộ.
 let held = 0, dirty = false;
 const bump = () => { if (held) dirty = true; else bumpTags(); };

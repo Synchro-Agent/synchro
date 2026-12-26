@@ -27,7 +27,8 @@ try {
     insP.run(`p${i}`, `lib-${i}`, i < 4 ? null : `cd:lib-${i}`, `Library ${i}`, i, i);
     for (let j = 0; j < 3; j++) { insS.run(`p${i}-${j}`, `p${i}`, `s-${i}-${j}`, "d", report); insT.run(`p:p${i}:s-${i}-${j}`, JSON.stringify([["design"], ["slides"], ["docs"]][j])); }
   }
-  P.setBulk(false);
+  // Ghi thẳng vào cơ sở dữ liệu thì phải tự báo kho đã đổi: setBulk(false) giữ bản đang có khi không ai báo gì.
+  ST.bumpTags();
   const count = (s) => Object.values(s).reduce((a, v) => a + v.skills, 0);
 
   console.log("1. Gọi lại: cùng kết quả, không tính lại");

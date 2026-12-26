@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import * as I from "./icons";
 import { FluidDots } from "./fluiddots";
-import { tf, tr, trc, trCx } from "./i18n";
+import { locale, tf, tr, trc, trCx } from "./i18n";
 import { AskCard, type AskStep, type OnAnswer } from "./agentui";
 import { lazyView } from "./lazy";
 import { IMAGE_PLANS } from "../shared/catalog";
@@ -50,7 +50,8 @@ export type Part = { k: "say"; text: string } | { k: "tools"; items: ToolItem[] 
   | LinkPart | RatePart | PermPart;
 export type PlanItem = { content: string; status: "pending" | "in_progress" | "completed" };
 // orch: sơ đồ tổ chức của Orchestra khi lượt này chia việc cho nhiều model (bản chụp mới nhất).
-export type Work = { parts?: Part[]; plan?: PlanItem[]; orch?: OrchState; seq?: number };
+// ready: câu trả lời đã viết xong và dùng được, phần còn lại của lượt chỉ là bước soát.
+export type Work = { parts?: Part[]; plan?: PlanItem[]; orch?: OrchState; ready?: boolean; seq?: number };
 export type RunEv = { seq: number; at: number; kind: string; text: string };
 
 /** Áp một bước của lượt chạy vào nhật ký (bỏ qua bước đã áp — mở lại trang thì máy chủ gửi lại từ đầu). */
@@ -124,8 +125,10 @@ export function applyEvent(w: Work, ev: RunEv): Work {
     try { const a = JSON.parse(ev.text) as { name?: string; until?: number }; if (typeof a.until === "number") { const name = String(a.name ?? ""), k = parts.findIndex((p) => p.k === "rate" && p.name === name); const r: RatePart = { k: "rate", name, until: a.until }; if (k >= 0) parts[k] = r; else parts.push(r); } } catch {}
   } else if (ev.kind === "conn") {
     try { const c = JSON.parse(ev.text) as Omit<ConnPart, "k">; if (!parts.some((p) => p.k === "conn" && p.id === c.id)) parts.push({ ...c, k: "conn" }); } catch {}
-  } else return { ...w, seq: ev.seq };
-  return { parts, plan, orch, seq: ev.seq };
+  } else if (ev.kind === "ready") return { ...w, ready: true, seq: ev.seq };
+  // Người dùng nhắn thêm: lượt lại đang làm việc mới, không còn là bước soát.
+  else return { ...w, ...(ev.kind === "steer" ? { ready: undefined } : {}), seq: ev.seq };
+  return { parts, plan, orch, ...(w.ready ? { ready: true } : {}), seq: ev.seq };
 }
 
 // Nhãn công cụ máy chủ ghi bằng tiếng Việt, đã bỏ chữ "Đang" (nhật ký lưu trong đoạn chat cũ cũng vậy): dịch khi hiện theo ngôn ngữ giao diện, chữ đầu viết hoa.
@@ -373,10 +376,15 @@ export function WorkSummary({ parts, plan, ms, stopped, failed, fresh, render }:
 const dur = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`; };
 /** Số bước (lần dùng công cụ) đã làm trong câu trả lời đang chạy: tiến độ thật của việc nhiều bước. */
 export const stepsOf = (parts?: Part[]) => (parts ?? []).reduce((n, p) => n + (p.k === "tools" ? p.items.length : 0), 0);
+/** Dòng đang làm của một lượt: câu trả lời đã xong thì nói rõ là xong, dù bước soát còn chạy. */
+export const doing = (m: Work & { prog?: string }) => (m.ready ? "Đã xong · đang soát thêm" : m.prog);
 /** Dòng trạng thái khi đang chạy: việc đang làm, thời gian đã chạy, số token ước lượng đã viết. */
 // Trước đây hiện "≈ N token" ước từ chữ hiện trên màn hình: không tính phần model viết vào công cụ (cả bộ slide, trang web…) nên sau 20 phút
 // vẫn chỉ "≈ 138 token", trông như model đứng yên. Nay hiện số bước đã làm.
-export function WorkStatus({ label, since, steps }: { label?: string; since: number; steps: number }) {
+// tokens: số token suy nghĩ hãng báo dần khi chưa có chữ: thấy model đang chạy mà không lộ nội dung nó nghĩ.
+export function WorkStatus(
+  { label, since, steps, tokens }: { label?: string; since: number; steps: number; tokens?: number },
+) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   return (
@@ -385,7 +393,9 @@ export function WorkStatus({ label, since, steps }: { label?: string; since: num
       <span className="sr-only" role="status" aria-live="polite">{tr(label || "Đang suy nghĩ…")}</span>
       <FluidDots size={14} />
       <span className="wl-st-t" key={label} aria-hidden="true">{tr(label || "Đang suy nghĩ…")}</span>
-      <span className="wl-st-m" aria-hidden="true">{dur(now - since)}{steps > 0 ? ` · ${tf("{n} bước", { n: steps })}` : ""}</span>
+      <span className="wl-st-m" aria-hidden="true">{dur(now - since)}
+        {steps > 0 ? ` · ${tf("{n} bước", { n: steps })}` : ""}
+        {tokens ? ` · ${tf("đã nghĩ ≈ {n} token", { n: tokens.toLocaleString(locale()) })}` : ""}</span>
     </div>
   );
 }

@@ -286,7 +286,7 @@ function Ask({ a, onAnswer }: { a: AskStep; onAnswer?: OnAnswer }) {
         <div className="cs-ask-note">
           <input autoFocus data-testid="ask-question-writein" className="agy-field" value={note}
             aria-label={tr("Bảo Synchro nên làm thế nào thay vào đó…")}
-            placeholder={tr("Bảo Synchro nên làm thế nào thay vào đó…")} onChange={(e) => setNote(e.target.value)}
+            placeholder={tr("Nên làm thế nào?")} onChange={(e) => setNote(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") go(false, { note }); if (e.key === "Escape") setNote(null); }} />
           <button type="button" className="cs-chip" data-primary disabled={off} onClick={() => go(false, { note })}>
             {tr("Gửi")}</button>

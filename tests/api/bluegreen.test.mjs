@@ -360,6 +360,16 @@ const calls = () => { const s = fs.existsSync(log) ? fs.readFileSync(log, "utf8"
   r = sh('bg_healthy 3002 B2 && echo ok || echo no', { FAKE_HEALTH: '{"ok":false,"build":"B2","db":false}' });
   ok(r.out === "no", "không ghi được cơ sở dữ liệu: không đạt", r);
   calls();
+  const asks = (health) => {
+    const x = sh("sleep() { :; }; bg_ready 3002 && echo ok", { FAKE_HEALTH: health });
+    return { ...x, n: calls().split("api/health").length - 1 };
+  };
+  r = asks('{"ok":true,"build":"B2","db":true,"ready":true}');
+  ok(r.n === 1 && r.out === "ok", "bản mới đã nóng: chuyển ngay", r);
+  r = asks('{"ok":true,"build":"B2","db":true}');
+  ok(r.n === 1 && r.out === "ok", "bản chưa có cờ sẵn sàng: chuyển ngay", r);
+  r = asks('{"ok":true,"build":"B2","db":true,"ready":false}');
+  ok(r.n === 12 && /ok$/.test(r.out), "chưa nóng: hỏi 12 lần rồi vẫn chuyển, không làm hỏng deploy", r);
   r = sh('bg_via_nginx B2 && echo ok || echo no', { FAKE_HEALTH: '{"build":"B2","db":true}' });
   ok(r.out === "ok" && /-ksS --max-time 5 --resolve synchro\.net\.nz:443:127\.0\.0\.1 https:\/\/synchro\.net\.nz\/api\/health/.test(calls()), "kiểm tra qua nginx của máy (tên miền thật, --resolve 127.0.0.1)");
   sh("bg_start /var/www/synchro green; bg_stop blue");

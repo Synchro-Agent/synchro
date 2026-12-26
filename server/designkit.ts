@@ -455,7 +455,10 @@ export function heroPrompt(mix: StyleMix, subject = "<subject from the brief>"):
   return parts.filter(Boolean).join(" ");
 }
 
-export type HeroCaps = { image: boolean; forbid: boolean; domain: HeroDomain | null; mix: StyleMix | null };
+// find: lượt có công cụ find_images.
+export type HeroCaps = {
+  image: boolean; forbid: boolean; domain: HeroDomain | null; mix: StyleMix | null; find?: boolean;
+};
 /** Luật hình chủ đạo cho lượt làm web, slide, poster (rỗng với định dạng khác). */
 export function heroRule(h: HeroCaps): string {
   if (!h.domain) return "";
@@ -469,7 +472,9 @@ export function heroRule(h: HeroCaps): string {
     ? ` Tạo bằng generate_image (aspect_ratio ${heroAspect(h.domain)}) rồi đặt đúng địa chỉ công cụ trả về.${prompt}`
       + " Công cụ báo lỗi hay hết lượt thì theo thứ tự:"
     : " Đề bài không dùng ảnh AI (hoặc không có công cụ ảnh), theo thứ tự:";
-  const other = " ảnh https thật từ images.unsplash.com hoặc upload.wikimedia.org (ghi nguồn);"
+  const real = h.find ? " ảnh thật lấy bằng find_images (ghi tác giả, giấy phép);"
+    : " ảnh https thật từ images.unsplash.com hoặc upload.wikimedia.org (ghi nguồn);";
+  const other = real
     + ` nền 3D của bộ (<div class="sx-shader" data-sx-shader="silk">); minh họa SVG dựng có chủ đích.`;
   return `${head}${how}${other}`;
 }

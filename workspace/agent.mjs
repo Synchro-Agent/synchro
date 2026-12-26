@@ -640,9 +640,10 @@ async function runOnce(u, { files = [], argv, stdin = null, net: wantNet = false
       else if (!m.ok) { clearInterval(watcher); watcher = null; throw new E(503, `Máy chủ đang thiếu bộ nhớ nên chưa bật được lần chạy (đã chờ ${Math.round(memWaitMs / 1000)} giây, đang ở vị trí ${m.pos} trong hàng chờ bộ nhớ). Hãy thử lại sau ít phút. / Server is low on memory (number ${m.pos} in the queue), please try again shortly.`); }
     }
     r ??= await inBox(name, boxArgs(name, ["--network", wantNet ? RUN_NET : "none", ...(ip ? ["--ip", ip] : [])], sec, argv), { input: stdin ?? "", timeout: (sec + 30) * 1000, clip: true });
-    log("lần chạy", u, pooled ? "kho" : "lạnh", `${Date.now() - t0} ms`, `mã ${r.code}`);
+    log("lần chạy", u, pooled ? "kho" : "lạnh", `${Date.now() - t0} ms`, signal?.aborted ? "đã bị dừng" : `mã ${r.code}`);
     clearInterval(watcher); watcher = null;
-    // Đã dừng: không ai chờ kết quả; tệp dở nằm lại ở .last_outputs/ (khối finally).
+    // Đã dừng: không ai chờ kết quả; tệp dở nằm lại ở .last_outputs/ (khối finally). Mã 137 của container vừa bị xóa là
+    // do lệnh dừng này, không phải hết bộ nhớ.
     if (signal?.aborted) return { code: 130, out: r.out, err: r.err, timedOut: false, files: [] };
     // Chỉ đọc outputs/ khi chắc chắn không còn tiến trình nào của container (client docker có thể đã bị kill trong khi container còn chạy):
     // nếu còn, nó đổi được đường dẫn giữa lúc kiểm tra và lúc đọc.
@@ -665,7 +666,7 @@ async function runOnce(u, { files = [], argv, stdin = null, net: wantNet = false
     const timedOut = r.code === 124;
     const waitedAll = waited + Math.round(memWaitMs / 1000);
     const queue = waitedAll >= 2 || q.first ? { pos: q.first, waitedSec: waitedAll } : null;
-    const note = (queue ? `\n[Đã chờ ${waitedAll} giây trong hàng chờ${q.first ? ` (vào hàng ở vị trí ${q.first})` : ""} vì máy chủ đang bận]` : "") + (timedOut ? `\n[Đã dừng: chạy quá ${sec} giây]` : r.code === 137 ? `\n[Hệ thống đã dừng tiến trình (mã 137), thường do vượt giới hạn bộ nhớ ${RUN_MEMORY}. Hãy giảm độ phân giải, xử lý từng phần, hoặc dùng ít tiến trình song song hơn]` : "") + overDisk + (got.skipped.length ? `\n[Không gửi được: ${got.skipped.join("; ")}]` : "");
+    const note = (queue ? `\n[Đã chờ ${waitedAll} giây trong hàng chờ${q.first ? ` (vào hàng ở vị trí ${q.first})` : ""} vì máy chủ đang bận]` : "") + (timedOut ? `\n[Đã dừng: chạy quá ${sec} giây]` : r.code === 137 && !overDisk ? `\n[Hệ thống đã dừng tiến trình (mã 137), thường do vượt giới hạn bộ nhớ ${RUN_MEMORY}. Hãy giảm độ phân giải, xử lý từng phần, hoặc dùng ít tiến trình song song hơn]` : "") + overDisk + (got.skipped.length ? `\n[Không gửi được: ${got.skipped.join("; ")}]` : "");
     return { code: r.code, out: r.out, err: r.err + note, timedOut, files: got.files, ...(book ? { recalc: book } : {}), ...(got.skipped.length ? { skipped: got.skipped } : {}), ...(queue ? { queue } : {}) };
   } finally {
     if (watcher) clearInterval(watcher);

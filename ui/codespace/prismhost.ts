@@ -22,6 +22,7 @@ import { watch } from "../domwatch";
 import { ls, userScope } from "../userscope";
 import { installHostLocale } from "./hostlocale";
 import { installHostPage } from "./hostpage";
+import { sawPrismCall } from "./smooth";
 
 type PrismHostState = {
   tab: string; doc: string; q: [string, string][]; send: ((n: string, p: string) => void) | null;
@@ -175,7 +176,8 @@ async function migrateLegacy(tab: string, doc: string) {
 }
 
 /** Việc của chủ nhà mà menu tệp của Prism xin: đưa tệp ra trước trong cây thư mục, hoặc tải tệp về máy người dùng;
- *  "na": Prism vừa gọi một việc không áp dụng trên web (ảnh nền từ ổ đĩa, chế độ Trò chuyện của thanh bên). */
+ *  "na": Prism vừa gọi một việc không áp dụng trên web (ảnh nền hay gói .zip từ ổ đĩa, chế độ Trò chuyện của thanh
+ *  bên). */
 export type HostAsk = { op: "reveal"; path: string } | { op: "download"; path: string; url: string }
   | { op: "na"; what: "wallpaper" | "chat" };
 
@@ -225,6 +227,7 @@ export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a:
   // Các lần gọi binding đi lên đúng thứ tự trang gọi.
   let chain: Promise<unknown> = Promise.resolve();
   const sendBinding = (name: string, payload: string) => {
+    sawPrismCall(name, payload);
     const body = { k: "bind", tab: H.tab, doc: H.doc, name, payload };
     chain = chain.then(() => post(body, payload.length < 60_000)).catch(logPost);
   };

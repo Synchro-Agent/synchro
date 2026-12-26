@@ -2084,13 +2084,18 @@ RULES_EN.unshift(
   [/^Một đoạn chat (.+) khác đang chờ bạn duyệt\. Hãy trả lời ở đoạn chat đó, lượt này sẽ chạy ngay sau đó$/, (m) => `Another ${m[1]} chat is waiting for your approval. Answer it there and this reply will start right after`],
   [/^Một lượt (.+) khác của tài khoản này đang chạy lâu nên lượt này chưa bắt đầu được\. Hãy thử lại sau khi lượt đó xong hoặc chọn model khác\.$/, (m) => `Another ${m[1]} reply on this account is taking a long time, so this one couldn't start. Try again when it finishes or pick another model.`],
   [/^Đang khởi động (.+)$/, (m) => `Starting ${m[1]}`],
-  [/^(Claude|Grok) đang suy nghĩ, chưa viết chữ nào$/, (m) => `${m[1]} is thinking and has not written anything yet`],
-  [/^(Claude|Grok) đã nhận yêu cầu, đang chờ model phản hồi$/, (m) => `${m[1]} has the request and is waiting for the model to respond`],
+  [/^(Claude|ChatGPT|Grok) đang suy nghĩ, chưa viết chữ nào$/,
+    (m) => `${m[1]} is thinking and has not written anything yet`],
+  [/^(Claude|ChatGPT|Grok) đã nhận yêu cầu, đang chờ model phản hồi$/,
+    (m) => `${m[1]} has the request and is waiting for the model to respond`],
   [/^(.+) phản hồi chậm hơn bình thường, Synchro vẫn đang chờ$/, (m) => `${m[1]} is responding slower than usual. Synchro is still waiting`],
   [/^Không chuyển được hướng dẫn cho Claude Code: (.+)$/, (m) => `Couldn't pass the instructions to Claude Code: ${m[1]}`],
   [/^Không chuyển được tệp đính kèm cho (.+?): (.+)$/, (m) => `Couldn't pass the attachment to ${m[1]}: ${m[2]}`],
 );
 Object.assign(VI2EN, {
+  // Giai đoạn chờ của lượt chat (shared/stage.ts); số token suy nghĩ do hãng báo dần (worklog.tsx).
+  "Đang chuẩn bị câu trả lời": "Preparing the answer", "Đang chờ model phản hồi": "Waiting for the model to respond",
+  "đã nghĩ ≈ {n} token": "≈ {n} tokens",
   "Đoạn chat quá dài cho Antigravity: model chỉ đọc phần gần nhất của lịch sử": "This chat is too long for Antigravity: the model only reads the most recent part of the history",
   "Các gói đã kết nối đều đã hết hạn mức.": "All your connected plans have hit their limits.",
   "Codex báo lỗi.": "Codex reported an error.",
@@ -2107,6 +2112,20 @@ Object.assign(VI2EN, {
   "Câu trả lời cũ đã được thay bằng lượt mới.": "The earlier reply was replaced by this new turn.", "Khôi phục bản cũ": "Restore the earlier version",
 });
 Object.assign(VI2EN, { "CLI chưa được cài": "The CLI isn't installed", "Codex định chạy lệnh trên máy chủ nên đã bị dừng": "Codex tried to run a command on the server, so it was stopped", "Đã dừng tạo ảnh.": "Stopped creating the image.", "Tạo ảnh chụp, tranh, logo, poster bằng gói đã đăng nhập": "Create photos, paintings, logos and posters with your signed-in plan", "Tạo ảnh": "Create image", "Chưa tạo được ảnh": "The image wasn't created", "Đăng nhập gói tạo được ảnh ở Providers": "Sign in to a plan that can create images in Providers", "Đăng nhập lại gói ở Providers để tạo ảnh": "Sign in to your plan again in Providers to create images", "Các gói đã đăng nhập chưa tạo được ảnh lúc này. Có thể đăng nhập thêm gói khác ở Providers": "Your signed-in plans can't create images right now. You can sign in to another plan in Providers", "Thiếu mô tả ảnh (prompt).": "The image description is missing.", "Mô tả ảnh quá dài (tối đa 4.000 ký tự).": "The image description is too long (4,000 characters at most).", "Ảnh gốc phải là PNG, JPEG hoặc WebP.": "The source image must be PNG, JPEG or WebP.", "Đang hiện": "Showing", "Gõ thêm để thu hẹp.": "Type more to narrow it down.", "Kết quả": "Results", "Dự án": "Projects" });
+// Tìm ảnh có giấy phép và lấy chất liệu của nhóm (chat/buildtools.ts, pictures.ts): nhãn và kết quả trong nhật ký làm việc.
+Object.assign(VI2EN, {
+  "Đang tìm ảnh": "Looking for pictures",
+  "Đang lấy chất liệu của nhóm": "Collecting the team's material",
+  "Kho ảnh đang bận": "The picture library is busy",
+  "Kho ảnh trả về chữ không đọc được": "The picture library sent an unreadable reply",
+  "Kho ảnh hết lượt tìm trong ngày": "The picture library's daily search limit is used up",
+  "Tệp này không phải ảnh": "This file is not a picture", "Tệp ảnh bị hỏng": "The picture file is damaged",
+});
+RULES_EN.push(
+  [/^Đang tìm ảnh: (.*)$/, (m) => `Looking for pictures: ${m[1]}`],
+  [/^(\d+) ảnh có giấy phép mở$/, (m) => `${m[1]} openly licensed ${m[1] === "1" ? "picture" : "pictures"}`],
+  [/^Chưa tìm được ảnh có giấy phép mở$/, () => "No openly licensed pictures found"],
+);
 // Nhãn công cụ trong nhật ký làm việc (chatengine.ts: describe, browsertools.ts: describeBrowser), hiện ở worklog.tsx.
 Object.assign(VI2EN, {
   "Đang": "Running", "ghi chú": "notes",
@@ -2260,3 +2279,6 @@ RULES_EN.push(
   [/^Chưa xuất được PowerPoint \(trình dựng lỗi\): ([\s\S]+)$/, (m) => `Couldn't export PowerPoint (renderer error): ${m[1]}`],
   [/^Chưa xuất được PowerPoint: ([\s\S]+)$/, (m) => `Couldn't export PowerPoint: ${m[1]}`],
 );
+// Câu trả lời có artifact đã xong, Synchro còn soát hiển thị (worklog.tsx, sự kiện ready).
+Object.assign(VI2EN, { "Đã xong · đang soát thêm": "Done · still checking" });
+RULES_EN.push([/^trình kiểm tra lỗi: ([\s\S]*)$/, (m) => `the checker failed: ${m[1]}`]);

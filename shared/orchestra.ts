@@ -50,6 +50,8 @@ export type OrchTaskView = {
    * sót hay sửa khác đi); lý do ở note.
    */
   unapplied?: boolean;
+  /** Số thật của phần đã nộp (nhóm chuẩn bị chất liệu): dữ kiện có nguồn, số trang nguồn, số ảnh có giấy phép. */
+  got?: { facts?: number; sources?: number; images?: number };
 };
 /**
  * Một dòng nhật ký của nhóm, dạng có cấu trúc để giao diện tự viết câu theo ngôn ngữ của người xem (vi / en):
@@ -83,6 +85,11 @@ export type OrchState = {
   v: 1; phase: OrchPhase; members: OrchMember[]; tasks: OrchTaskView[];
   tokens: number; usd: number; started: number; ended?: number; title?: string; log?: OrchLog[];
   surface?: OrchSurface;
+  /**
+   * material: nhóm chuẩn bị chất liệu chạy song song với trưởng nhóm (server/orchestra/material.ts). Trưởng nhóm làm
+   * việc từ đầu tới cuối, và tên các nhánh do Synchro đặt nên giao diện dịch được.
+   */
+  kind?: "material";
   /** Mã của nhóm (máy chủ đặt): danh sách việc trên mọi thiết bị nhận ra cùng một nhóm. */
   id?: string;
   /** Trưởng nhóm thấy việc không có nhánh độc lập (hay không lập được kế hoạch): lượt chạy một model, thẻ ẩn đi. */

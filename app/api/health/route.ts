@@ -8,6 +8,7 @@ import { agentAlive, wsConfigured } from "../../../server/workspace";
 import { timed } from "../../../server/servertiming";
 import { mediaCapsNow } from "../../../server/fileproc/mediacaps";
 import { desktopConfigured } from "../../../server/desktop/devices";
+import { bootDone } from "../../../server/bootready";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,5 +40,6 @@ async function check() {
 
 export const GET = timed(async () => {
   if (!last || Date.now() - last.at > 5000) last = { at: Date.now(), body: await check() };
-  return Response.json(last.body, { status: last.body.ok ? 200 : 503, headers: { "Cache-Control": "no-store" } });
+  // ready: kho skill và đăng nhập đã nóng (server/bootready.ts). Chưa nóng vẫn phục vụ được nên không tính vào ok.
+  return Response.json({ ...last.body, ready: bootDone() }, { status: last.body.ok ? 200 : 503, headers: { "Cache-Control": "no-store" } });
 });
