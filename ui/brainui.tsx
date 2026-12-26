@@ -1228,6 +1228,7 @@ export function BrainSettings({ memory }: { memory: React.ReactNode }) {
       {(g || wait) && <label className="bn-auto">
         <span><b>{tr("Tự cập nhật Hướng dẫn cho Synchro")}</b><small>{tr("Từ những gì bộ não biết về bạn (thói quen, chuyên ngành, cách bạn muốn được trả lời), Synchro tự viết lại phần hướng dẫn ở Cài đặt → Tài khoản. Bản bạn tự viết luôn được giữ ý; các bản cũ nằm trong lịch sử để quay lại.")}</small></span>
         <button role="switch" aria-checked={!!g?.cfg.autoIns} className={`toggle ${g?.cfg.autoIns ? "on" : ""}`}
+          aria-label={tr("Tự cập nhật Hướng dẫn cho Synchro")}
           style={wait ? { visibility: "hidden" } : undefined} disabled={wait}
           onClick={() => g && setAuto(!g.cfg.autoIns)} />
       </label>}

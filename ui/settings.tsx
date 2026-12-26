@@ -40,7 +40,7 @@ const SkillHub = lazyView(() => import("./pluginsui").then((m) => m.SkillHub), <
 const ReportBug = lazyView(() => import("./bugreportui").then((m) => m.ReportBug), <SettingsSkeleton />);
 const BugInbox = lazyView(() => import("./buginbox").then((m) => m.BugInbox), <SettingsSkeleton />);
 import { PKG_DOMAINS, type Caps } from "../shared/catalog";
-import { usePlan as useSpeechPlan, useMyVoices, type Voice } from "./speech/client";
+import { usePlan as useSpeechPlan, usePlanFailed, useMyVoices, type Voice } from "./speech/client";
 import { getLang, locale, tr } from "./i18n";
 import { fmtSize } from "./fileicon";
 import { SharedChats } from "./shareui";
@@ -183,7 +183,7 @@ function General({ theme, setTheme }: { theme: string; setTheme: (t: string) => 
   const [speed, setSpeed] = usePref("vspeed", "Normal");
   // Giọng đọc thật từ tài khoản ElevenLabs (chỉ khi tài khoản được dùng Speech và đã gắn khóa).
   const speechOk = app.me?.perms.features.speech !== false;
-  const plan = useSpeechPlan(speechOk);
+  const plan = useSpeechPlan(speechOk), noPlan = usePlanFailed();
   const voices = useMyVoices(speechOk && !!plan?.connected);
   const [tg, setTg] = usePref("notif", [false, true, true, true]);
   const set = (i: number) => (v: boolean) => {
@@ -214,6 +214,10 @@ function General({ theme, setTheme }: { theme: string; setTheme: (t: string) => 
       <Row t="Transcript width" d="Maximum width of the conversation and the message box, in chat and in Levitate."><Seg value={TW_LABEL[tw]} onChange={(l) => setTw((Object.keys(TW_LABEL) as (keyof typeof TW_LABEL)[]).find((k) => TW_LABEL[k] === l) ?? "medium")} options={Object.values(TW_LABEL)} /></Row>
       <H>Voice</H>
       <Row t="Language" top><Select value={lang} onChange={setLang} options={["English", "Vietnamese"]} /></Row>
+      {/* Giữ chỗ trong lúc hỏi gói giọng, để dòng này không hiện muộn rồi đẩy các dòng dưới xuống. */}
+      {speechOk && !noPlan && (!plan || (plan.connected && !voices)) && (
+        <Row t="Voice" d="ElevenLabs voice for reading answers aloud and voice conversation. Auto picks a voice in the answer's language.">
+          <span className="sk-blk" style={{ width: 100, height: 34, borderRadius: 999 }} aria-hidden /></Row>)}
       {plan?.connected && voices && (
         <Row t="Voice" d="ElevenLabs voice for reading answers aloud and voice conversation. Auto picks a voice in the answer's language.">
           <Select search width={260} value={voiceLabel(voices.find((x) => x.id === voice))} options={[voiceLabel(undefined), ...voices.map((x) => voiceLabel(x))]} onChange={(l) => setVoice(voices.find((x) => voiceLabel(x) === l)?.id ?? "")} />

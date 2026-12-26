@@ -2,6 +2,7 @@
 // - Xác minh hai bước: mã QR đọc được bằng máy quét, khóa chia nhóm, nút chép chép đúng khóa.
 // - Nhà cung cấp: gói đã đăng nhập mở ra thấy ngay model và nút đăng xuất; quản trị viên chưa đăng nhập thì được chọn cách.
 // - Thông báo của trình duyệt theo ngôn ngữ giao diện. Bảng phím tắt có phím tải tệp.
+// - Lời dẫn và các thẻ cách nhau, thẻ không dính vào hàng phía trên.
 // Chạy tay: node tests/ui/settings-parts.mjs   SHOTS=<thư mục>: giữ ảnh.
 import fs from "node:fs";
 import http from "node:http";
@@ -20,6 +21,7 @@ import { MfaRow } from "./ui/mfaui";
 import { ProvidersPanel } from "./ui/providersui";
 import { SettingsBody } from "./ui/settings";
 import { ShortcutsModal } from "./ui/modals";
+import { BotProtection } from "./ui/botadmin";
 import { AppCtx } from "./ui/store";
 import { I18n, useLangReady } from "./ui/i18n";
 import { setUserScope } from "./ui/userscope";
@@ -36,10 +38,14 @@ const app = { say, me, setMe() {}, confirm() {}, ask() {}, upgrade() {}, goCode(
   logout() {}, allow: () => true };
 const Row = ({ t, d, children }) => <div className="row"><div><div className="t">{t}</div><div className="d">{d}</div></div>
   {children}</div>;
-const V = { mfa: () => <MfaRow Row={Row} say={say} />, pv: () => <ProvidersPanel />, keys: () => <ShortcutsModal onClose={() => {}} />,
+const bot = { on: false, siteKey: "", hasSecret: false, loginAfter: 5, blockDisposable: true };
+const V = { bot: () => <><Row t="Xác minh email" d="Hàng phía trên"><button className="btn">Bật</button></Row>
+    <BotProtection s={bot} act={async () => {}} call={async () => {}} Toggle={() => <button className="btn">Bật</button>} owner /></>,
+   mfa: () => <MfaRow Row={Row} say={say} />, pv: () => <ProvidersPanel />, keys: () => <ShortcutsModal onClose={() => {}} />,
   gen: () => <SettingsBody tab="General" theme="light" setTheme={() => {}} go={() => {}} /> }[q.get("v")];
 const App = () => (useLangReady() ? <AppCtx.Provider value={app}><I18n />
-  <div className="modal settings" style={{ width: "min(760px, 100vw)", padding: 24, height: "auto" }}><V /></div>
+  <div className="modal settings sy-settings" style={{ display: "block", width: "min(760px, 100vw)", padding: 16, height: "auto" }}>
+    <div className="s-body"><V /></div></div>
   </AppCtx.Provider> : null);
 createRoot(document.getElementById("app")).render(<App />);
 `);
@@ -61,6 +67,12 @@ const srv = http.createServer((req, res) => {
   if (p.startsWith("/b/")) {
     res.writeHead(200, { "content-type": "text/javascript" });
     return res.end(fs.readFileSync(path.join(bundle.dir, p.slice(3))));
+  }
+  // Gói giọng AI trả lời chậm: đo xem dòng Giọng nói có hiện muộn rồi đẩy các dòng dưới xuống không.
+  if (/^\/api\/speech\/(plan|voices)$/.test(p)) {
+    res.writeHead(200, { "content-type": "application/json" });
+    return void setTimeout(() => res.end(JSON.stringify(p.endsWith("plan") ? { connected: true, features: {} }
+      : { voices: [{ id: "v1", name: "Lan", desc: "", langCode: "vi", mine: true }] })), 900);
   }
   if (p.startsWith("/api/")) {
     res.writeHead(p.startsWith("/api/admin") ? 503 : 200, { "content-type": "application/json" });
@@ -122,6 +134,9 @@ try {
   ok(/Đăng xuất/.test(await body()) && /GPT-6 Sol/.test(await body()), "gói đã đăng nhập: thấy model và Đăng xuất",
     await body());
   await t.shot("provider-in-member");
+  const gapY = (a, b) => t.ev(`Math.round(document.querySelector("${b}").getBoundingClientRect().top
+    - document.querySelector("${a}").getBoundingClientRect().bottom)`);
+  ok((await gapY(".adm-head .d", ".api-list")) >= 12, "Nhà cung cấp: lời dẫn cách thẻ đầu", await gapY(".adm-head .d", ".api-list"));
   await openCard({ admin: 1, lang: "en", th: "dark", w: 390 });
   ok(/Sign out/.test(await body()), "quản trị viên, tiếng Anh, 390px: cũng vậy", await body());
   await t.shot("provider-in-admin-390");
@@ -143,6 +158,18 @@ try {
       .find((x) => /completion|hoàn tất/i.test(x.textContent)); r.querySelector("[role=switch], button, input").click(); })()`);
     await sleep(200);
     ok((await t.ev(`window.notes.join()`)) === want, `thông báo của trình duyệt: ${lang}`, await t.ev(`window.notes`));
+  }
+  await open("bot");
+  ok((await gapY(".row", ".bot-card")) >= 12, "Quản trị viên: thẻ Chống bot không dính hàng phía trên", await gapY(".row", ".bot-card"));
+  await t.shot("bot-card");
+  const speed = `(() => { const r = [...document.querySelectorAll(".settings .row")]
+    .find((x) => /^(Tốc độ|Speed)/.test(x.textContent)); return Math.round(r.getBoundingClientRect().top + scrollY); })()`;
+  for (const w of [1440, 390]) {
+    await open("gen", { w });
+    const before = await t.ev(speed);
+    ok(await t.until(`!document.querySelector(".settings .row .sk-blk")`, 8000), `${w}: danh sách giọng đã tải`);
+    const after = await t.ev(speed);
+    ok(Math.abs(after - before) <= 1, `${w}: dòng Giọng nói không đẩy dòng dưới`, [before, after]);
   }
   await open("keys", { lang: "en" });
   const keys = await t.ev(`document.querySelector(".sy-keys").innerText`);
