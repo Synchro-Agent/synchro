@@ -15,6 +15,9 @@ export const CONN_VI2EN: Record<string, string> = {
   "Đang thêm {n} skill…": "Adding {n} skills…",
   "Không có skill hay thư viện nào của bạn khớp “{q}”.": "None of your skills or libraries match “{q}”.",
   "Tìm ở Khám phá": "Search Discover",
+  // Bước công cụ không chạy vì chưa được phép (server/chat/approvals.ts)
+  "Bạn đã từ chối": "You declined", "Công cụ chưa chạy": "The tool did not run",
+  "Bạn chưa cho phép": "You haven't allowed this", "Đã gửi vào mục Cần duyệt": "Sent for your approval",
   // Gói skill (server/skillstore.ts)
   "SKILL.md phải bắt đầu bằng phần frontmatter YAML (--- ... ---) chứa name và description":
     "SKILL.md must start with YAML frontmatter (--- ... ---) that has a name and a description",

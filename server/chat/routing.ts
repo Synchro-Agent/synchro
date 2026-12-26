@@ -77,7 +77,7 @@ import {
   QUALITY_RULES, BRIDGE_CLIS, brainOn, CLI_TOOLS_NOTE, NARRATE_RULES, withRecall, designOf, nowBlock, crisisBlock,
   ARTIFACT_SYSTEM, useMemory, withDesignImages,
 } from "./prompt";
-import { sweep, pending, unparkApproval, type Decision, needsAsk, applyEdit } from "./approvals";
+import { sweep, pending, unparkApproval, type Decision, needsAsk, applyEdit, NOT_RUN } from "./approvals";
 import { notePlan } from "./planmerge";
 import { desktopTurn, type DeskTurn } from "../desktop/turn";
 import type { CallOrigin } from "../../shared/desktop/protocol";
@@ -902,7 +902,7 @@ async function chatTurn(
       if (d[call.id] !== "deny" && e !== undefined) {
         const ct = p.x.sess!.get(call.name)!;
         const bad = !e || typeof e !== "object" || Array.isArray(e) || JSON.stringify(e).length > 100_000 ? ["Tham số phải là một đối tượng JSON."] : validateArgs(ct.tool.inputSchema ?? {}, e);
-        if (bad.length) { d[call.id] = "deny"; (p.x.denied ??= new Map()).set(call.id, `Tham số người dùng sửa không hợp lệ nên công cụ chưa chạy (${bad.slice(0, 3).join("; ")}). Báo người dùng.`); continue; }
+        if (bad.length) { d[call.id] = "deny"; (p.x.denied ??= new Map()).set(call.id, { why: `Tham số người dùng sửa không hợp lệ nên công cụ chưa chạy (${bad.slice(0, 3).join("; ")}). Báo người dùng.`, sum: NOT_RUN }); continue; }
         applyEdit(p.x, call, e as Record<string, unknown>);
       }
       if (v === "always") p.x.sess!.allowAlways(call.name, call.input);

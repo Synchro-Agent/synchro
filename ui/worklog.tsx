@@ -25,7 +25,8 @@ const PermLine = lazyView(() => import("./desktop/permline").then((m) => m.PermL
 // at / end: lúc bắt đầu, lúc có kết quả (giờ máy chủ) — đồng hồ giây của công cụ đang chạy và thời gian đã chạy khi xong.
 // c: connector của công cụ (logo cạnh tên công cụ), từ sự kiện "tconn" ngay sau sự kiện "tool".
 export type ToolConn = { name: string; logo?: string; color?: string; icon?: string; site?: string };
-// perm: công cụ của máy Mac không chạy được vì macOS chưa cho quyền (có dòng "Mở Cài đặt"): không tính là lỗi đỏ.
+// perm: công cụ không chạy vì chưa được phép: người dùng từ chối trên thẻ duyệt, hay macOS chưa cho quyền (có dòng
+// "Mở Cài đặt"). Không tính là lỗi đỏ.
 export type ToolItem = {
   seq: number; label: string; name?: string; ok?: boolean; perm?: boolean; sum?: string; args?: string; at?: number;
   end?: number; c?: ToolConn;
@@ -197,6 +198,7 @@ function ToolGroup({ items, all, live, failed, stopped }: {
         <span data-notr={items.length === 1 ? true : undefined}>{label}</span>
         {note && <em className={note.tone === "soft" ? "soft" : undefined}>{tr(note.text)}</em>}
         {bad === 1 && items.length === 1 && items[0].sum ? <small className="wl-fail" data-notr title={tr(items[0].sum)}>{tr(items[0].sum)}</small> : null}
+        {items.length === 1 && items[0].perm && items[0].sum ? <em className="soft">{tr(items[0].sum)}</em> : null}
         {cur ? <span className="wl-tsec" aria-hidden="true">{secs(runMs)}</span> : null}
         <I.ChevronR size={13} />
       </button>

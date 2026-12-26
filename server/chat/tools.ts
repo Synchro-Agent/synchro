@@ -87,7 +87,7 @@ import { INPUTS_MAX, runInputs } from "../runinputs";
 import { browserTargetOf, chatFiles, describeBrowser, isBrowserTool, releaseBrowser, runBrowserTool, type BrowserCtx } from "../browsertools";
 import { deskLabel, runDesktopTool, type DeskTurn } from "../desktop/turn";
 import { withCacheMark, lastUserText } from "./prompt";
-import { type Decision, needsAsk, askConnector, usedName, cxOf, untrustedConnWrite, toolTitle, REFUSED, TOOL_MIN,
+import { type Decision, needsAsk, askConnector, usedName, cxOf, untrustedConnWrite, toolTitle, REFUSED, DECLINED, TOOL_MIN,
   callLogo, cardOf, sweep, parkApproval } from "./approvals";
 
 // ---------------------------------------------------------------- vòng lặp tool cho skill
@@ -103,8 +103,8 @@ type Step = {
 // image: ảnh JPEG (base64) đi kèm kết quả công cụ, ví dụ ảnh chụp trình duyệt; mỗi hãng nhận theo cách riêng.
 // mime: loại ảnh khi không phải JPEG (ảnh do connector trả về). more: các ảnh sau ảnh đầu của cùng kết quả.
 // sum: dòng tóm tắt cố định cho bước công cụ trong khung chat (thay cho đoạn đầu kết quả), ví dụ "Đã chặn trang đăng nhập".
-// perm: lỗi vì quyền macOS người dùng đã từ chối (Synchro Desktop): dòng công cụ không tính là lỗi đỏ, câu trả lời có
-// dòng "Mở Cài đặt" riêng.
+// perm: công cụ không chạy vì chưa được phép (người dùng từ chối trên thẻ duyệt, còn chờ duyệt, hay quyền macOS ở
+// Synchro Desktop, có dòng "Mở Cài đặt" riêng): không tính là lỗi đỏ.
 type Run = ToolRun & {
   image?: string; mime?: string; more?: { data: string; mime: string }[]; sum?: string; perm?: true;
 };
@@ -285,7 +285,7 @@ export type Exec = {
   outPaths?: Map<string, string>; libs?: Record<string, Lib[]>; studio?: Lib; prefer?: Record<string, string>;
   trace: TraceItem[]; conv?: string; heal?: Target; search?: Target; browse?: boolean; bctx?: BrowserCtx;
   shown?: string; heavy?: string[]; gate?: Gate; task?: TaskCtx | null; asking?: Promise<void>; awaiting?: number;
-  denied?: Map<string, string>; connCards?: Set<string>; calls?: Map<string, { at: number; cancel?: AbortSignal }>;
+  denied?: Map<string, { why: string; sum: string }>; connCards?: Set<string>; calls?: Map<string, { at: number; cancel?: AbortSignal }>;
   park?: () => void; inputsSent?: Set<string>; madeImgs?: string[]; webs?: Map<string, { title: string; url: string }>;
   edited?: Set<string>; rendered?: Set<string>; roundBrowser?: boolean; untrusted?: boolean; plan?: PlanState;
   deckGated?: boolean; held?: { text: string; at: number }; patchHeal?: "ok" | "fail"; patchFailedFirst?: number;
@@ -1069,7 +1069,9 @@ async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
         title: "Dùng Chrome của bạn khi lượt này có nội dung chưa kiểm chứng",
       } : null) });
     const no = await x.gate.check(c.name, c.input ?? {});
-    if (no) return { content: no, is_error: true, used: { kind: "search", name: c.name } };
+    if (no) {
+      return { content: no, is_error: true, perm: true, sum: "Bạn chưa cho phép", used: { kind: "search", name: c.name } };
+    }
     // Trình duyệt của Synchro: chạy trong hàng đợi của đoạn chat (cùng hàng với lần máy chủ tự mở trang), không xen với thao tác khác.
     // Chrome của người dùng không xếp hàng ở đây (tiện ích tự xử lý theo lượt; thao tác có thể chờ người dùng bỏ Tạm dừng tới 15 phút).
     const browserStep = async () => {
@@ -1114,8 +1116,11 @@ async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
   }
   const used = { kind: "tool" as const, name: usedName(ct, c.input, x.sess!.uid) };
   const lbl = cxOf(ct, c.input, x.sess!.uid);
-  if (x.task && (x.sess!.perm(c.name, c.input) === "ask" || untrustedConnWrite(x, c))) return { content: queueTool(x.uid, x.task, c, lbl ? { connector: lbl.app, title: lbl.act } : { connector: ct.cname, title: toolTitle(ct) }), is_error: true, used };
-  if (d === "deny") return { content: x.denied?.get(c.id) ?? REFUSED, is_error: true, used };
+  if (x.task && (x.sess!.perm(c.name, c.input) === "ask" || untrustedConnWrite(x, c))) return { content: queueTool(x.uid, x.task, c, lbl ? { connector: lbl.app, title: lbl.act } : { connector: ct.cname, title: toolTitle(ct) }), is_error: true, perm: true, sum: "Đã gửi vào mục Cần duyệt", used };
+  if (d === "deny") {
+    const no = x.denied?.get(c.id) ?? { why: REFUSED, sum: DECLINED };
+    return { content: no.why, is_error: true, perm: true, sum: no.sum, used };
+  }
   const meta = x.calls?.get(c.id), run = runSignal();
   const stops = [run, meta?.cancel].filter((v): v is AbortSignal => !!v);
   // Qua cầu nối: công cụ chỉ được chạy trong phần còn lại của hạn CLI (đã trừ lúc chờ duyệt).

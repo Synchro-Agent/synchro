@@ -42,6 +42,8 @@ const TYPED = "Người dùng vừa nhắn thêm thay vì trả lời thẻ duy�
 export const TOOL_MIN = 60_000;
 const CALL_CANCELLED = "CLI đã hủy lời gọi này nên công cụ chưa chạy.";
 export const REFUSED = "Người dùng đã từ chối cho dùng công cụ này ở lượt này. Đừng thử lại bằng cách khác; hãy cho họ biết bạn cần quyền này để làm tiếp.";
+// Chữ người dùng thấy ở bước công cụ khi thẻ duyệt không cho chạy: câu dặn model ở trên không dành cho họ.
+export const DECLINED = "Bạn đã từ chối", NOT_RUN = "Công cụ chưa chạy";
 // Logo cho thẻ duyệt / dòng công cụ: logo của connector; công cụ Composio chạy thao tác trong một ứng dụng (GMAIL_SEND_EMAIL…) thì logo của ứng dụng đó.
 // uid: người dùng của phiên — logo, nhãn, thẻ duyệt và khóa quyền tách ứng dụng theo cùng toolkit Composio đã báo cho người này.
 export function callLogo(ct: ChatTool, input: unknown, uid: string | undefined): { logo?: string; color?: string; icon?: string; site?: string } {
@@ -101,7 +103,10 @@ export async function askConnector(x: Exec, c: Call): Promise<Decision> {
   let release = () => {};
   x.asking = new Promise<void>((ok) => { release = ok; });
   await prev;
-  const deny = (why: string): Decision => { (x.denied ??= new Map()).set(c.id, why); return "deny"; };
+  const deny = (why: string, sum = NOT_RUN): Decision => {
+    (x.denied ??= new Map()).set(c.id, { why, sum });
+    return "deny";
+  };
   try {
     const meta = x.calls?.get(c.id);
     if (meta?.cancel?.aborted) return deny(CALL_CANCELLED);
@@ -134,7 +139,7 @@ export async function askConnector(x: Exec, c: Call): Promise<Decision> {
     if (dropped) return deny(CALL_CANCELLED);
     if (typed) return deny(TYPED);
     if (timedOut) return deny("Người dùng chưa trả lời yêu cầu duyệt sau 10 phút nên công cụ chưa chạy. Hãy báo họ biết; nếu vẫn cần thì nhắc lại yêu cầu để Synchro hỏi lại.");
-    if (!a.ok) return deny(a.note && a.note !== "Người dùng đã dừng." ? `Người dùng từ chối công cụ này. Lời nhắn của họ: ${a.note}. Làm theo lời nhắn nếu được; đừng tìm cách khác để lách.` : REFUSED);
+    if (!a.ok) return deny(a.note && a.note !== "Người dùng đã dừng." ? `Người dùng từ chối công cụ này. Lời nhắn của họ: ${a.note}. Làm theo lời nhắn nếu được; đừng tìm cách khác để lách.` : REFUSED, DECLINED);
     // Máy chủ đã kiểm tra tham số khi nhận câu trả lời (editCheck); kiểm tra lại ngay trước khi dùng.
     if (a.input) { if (validateArgs(x.sess!.get(c.name)!.tool.inputSchema ?? {}, a.input).length) return deny("Tham số người dùng sửa không hợp lệ nên công cụ chưa chạy."); applyEdit(x, c, a.input); }
     if (a.always) { x.sess!.allowAlways(c.name, c.input); return "always"; }
