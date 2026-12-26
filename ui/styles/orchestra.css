@@ -45,6 +45,8 @@
 .orc-b{padding:0 16px 14px;display:flex;flex-direction:column;gap:14px;border-top:.5px solid var(--ds-line);
   animation:rise .2s var(--ds-ease) backwards}
 .orc-ph{margin-top:12px;margin-bottom:0;font-size:var(--fs-2);color:var(--ds-ink-2)}
+/* Nhóm không lập được: một dòng nhạt trên câu trả lời. */
+.orc-off{margin:0 0 10px;font-size:var(--fs-label);line-height:1.45;color:var(--ds-muted)}
 .orc-ph>span+span{color:var(--ds-faint)}
 .orc-sec{font-size:var(--fs-1);color:var(--ds-faint);margin-bottom:2px}
 
