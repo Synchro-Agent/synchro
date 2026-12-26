@@ -257,6 +257,17 @@ console.log("3. Nhánh chậm, lỗi, bị dừng");
   t.live.end();
 }
 {
+  // Đồng hồ chạy nhanh gấp 50: tìm ảnh hết 32 giây vì máy bận lúc ghép tấm xem trước, sau 25 giây tải ảnh.
+  const real = globalThis.setTimeout;
+  globalThis.setTimeout = (f, ms, ...x) => real(f, ms / 50, ...x);
+  const t = team({ findMs: 32_000 });
+  const got = await t.live.ready(45_000);
+  globalThis.setTimeout = real;
+  ok(got.image && status(t.live.state).p1 === "done", "máy bận, ghép tấm ảnh lâu hơn mức tải: không bỏ ảnh đã tìm",
+    status(t.live.state));
+  t.live.end();
+}
+{
   const t = team({ factMs: 5000 });
   await sleep(120);
   t.live.stop();
