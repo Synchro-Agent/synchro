@@ -6,7 +6,7 @@
 //    bản tóm tắt gửi về cho model giọng nói đọc; lượt giao việc không bị ghi trùng vào khung chat.
 import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { freshUsage, pinModel } from "../lib/cdp.mjs";
 
 const B = process.env.BASE ?? process.env.SYNCHRO_URL ?? "http://localhost:3200";
 const CDP = Number(process.env.CDP_PORT ?? 9335);
@@ -26,9 +26,8 @@ const api = async (method, p, body) => {
 };
 await api("POST", "/api/auth/login", { email, password });
 if (!cookie) throw new Error("login failed");
-{ const R = createRequire(process.cwd() + "/package.json");
-  const db = new (R("better-sqlite3"))(process.cwd() + "/data-mock/synchro.db"); db.pragma("busy_timeout = 5000");
-  db.prepare("DELETE FROM usage_events WHERE user_id = (SELECT id FROM users WHERE email = ?)").run(email); db.close(); }
+const uid = (await api("GET", "/api/auth/me")).j.user.id;
+freshUsage(uid);
 const had = !!(await api("GET", "/api/admin/apikeys")).j?.providers?.find((p) => p.id === "elevenlabs")?.configured;
 if (had) await api("DELETE", "/api/admin/apikeys?id=elevenlabs");
 const rtCfg = (c) => fetch(`${LLM}/_debug/rt`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(c) }).then((r) => r.json());
@@ -53,6 +52,7 @@ await P("Runtime.enable"); await P("Page.enable");
 await P("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 await P("Network.enable");
 await P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: B });
+await P("Page.addScriptToEvaluateOnNewDocument", { source: pinModel(uid) });
 // Bản giả trong trang: micro là tiếng ồn trắng điều chỉnh được (__mic(0) im lặng, __mic(1) đang nói), nhận dạng giọng nói
 // trả về một câu một lần, đọc giọng ghi lại câu đã đọc (mỗi câu 0,6 giây, câu dài 4 giây) và lúc bị hủy.
 await P("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
