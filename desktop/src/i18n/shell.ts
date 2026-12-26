@@ -131,6 +131,17 @@ export const VI2EN: Record<string, string> = {
   "Máy chủ thử nghiệm": "Test server",
   "Máy chủ thử nghiệm: {s}": "Test server: {s}",
   "Hủy": "Cancel",
+  // Thẻ Toàn quyền của Levitate
+  "Bật toàn quyền cho Levitate": "Turn on full control for Levitate",
+  ["Levitate tự làm mọi việc trên máy này gần như không hỏi; một trang web có nội dung xấu có thể lừa nó "
+    + "làm điều bạn không muốn."]:
+    "Levitate does everything on this Mac almost without asking; a web page with harmful content could trick it "
+    + "into doing something you don't want.",
+  "Bật thì mục Hỏi trước khi thao tác của máy này sẽ tắt.":
+    "Turning it on switches off Ask before acting on this Mac.",
+  "Bật toàn quyền": "Turn on full control",
+  "Đưa phiên này về Toàn quyền?": "Return this session to full control?",
+  "Giữ như cũ": "Keep as is",
   // Cài đặt
   "Chung": "General",
   "Cập nhật": "Updates",

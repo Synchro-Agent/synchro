@@ -12,7 +12,7 @@ import type { PanelRegistry } from "./panels";
 import type { PrefStore } from "./prefs";
 import { makeLocalView, makeWebView } from "./views";
 
-export type Step = "welcome" | null;
+export type Step = "welcome" | "fullaccess" | null;
 export type Overlay = "offline" | Exclude<Step, null> | null;
 const BG = { light: "#FFFFFF", dark: "#121212" };
 
@@ -185,7 +185,7 @@ export class MainWindow {
    */
   openSettings(hash: string): void {
     this.show();
-    if (this.step) this.setStep(null);
+    if (this.step === "welcome") this.setStep(null);
     const wc = this.web?.webContents;
     if (!wc) return;
     let base = `${this.origin}/`;
@@ -219,13 +219,20 @@ export class MainWindow {
     }
     this.overlayKind = kind;
     if (kind && win) {
-      this.overlayView = makeLocalView(this.ipc, kind, `${kind}/index.html`);
+      // Thẻ Toàn quyền nổi trên trang đang mở; hai lớp kia phủ kín.
+      const card = kind === "fullaccess";
+      this.overlayView = makeLocalView(this.ipc, kind, `${kind}/index.html`, card);
       win.contentView.addChildView(this.overlayView);
+      if (card) this.overlayView.webContents.focus();
       // Tấm duyệt luôn ở trên lớp phủ (việc chờ duyệt vẫn trả lời được khi mất mạng).
       this.raiseFloating();
     }
     this.relayout();
     this.changed();
+  }
+
+  currentStep(): Step {
+    return this.step;
   }
 
   overlay(): Overlay {

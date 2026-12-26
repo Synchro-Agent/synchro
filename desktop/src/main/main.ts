@@ -12,6 +12,7 @@ import type { ShellState } from "../shellstate";
 import { ApprovalHost } from "./approvalhost";
 import { openedAtLogin, setOpenAtLogin } from "./autolaunch";
 import { LINK_SCHEME, LinkRouter, linkFromArgv } from "./deeplink";
+import { FullAccess } from "./fullaccess";
 import { isGesture, mintGesture } from "./gesture";
 import { Hotkeys, type HotkeyResult } from "./hotkeys";
 import { Ipc } from "./ipc";
@@ -37,6 +38,8 @@ app.setName("Synchro");
 
 const CHAT_KEY = /^[\w:-]{1,64}$/;
 // Khung theo đoạn chat đang mở (sự kiện và kênh panel:view).
+// View của shell nhận trạng thái chung (ngôn ngữ, sáng tối, máy đang nối hay không).
+const SHELL_VIEWS = ["dock", "welcome", "offline", "quickentry", "approval", "fullaccess"];
 const PANEL_VIEWS = ["terminal", "files", "diff", "simulator", "preview"];
 // Đầu khay và mọi khung giữ chữ, icon của Levitate khi nằm cạnh nó (ui/kit/space.ts).
 const SPACE_VIEWS = [...PANEL_VIEWS, "computer", "dock"];
@@ -102,6 +105,7 @@ class Shell {
   agent!: AgentExtra;
   mcpcu!: McpcuExtra;
   private view: { chat: string | null } = { chat: null };
+  private fullCard: FullAccess | null = null;
   private space: "chat" | "levitate" = "chat";
   private composeQueue: ComposeRequest[] = [];
   private hk: HotkeyResult = { quick: true, pause: true };
@@ -186,7 +190,7 @@ class Shell {
   /** Báo trạng thái mới cho mọi view của shell, menu, khay và trang web. */
   broadcast(): void {
     const st = this.state();
-    for (const v of ["dock", "welcome", "offline", "quickentry", "approval"]) this.ipc.send(v, "shell:state", st);
+    for (const v of SHELL_VIEWS) this.ipc.send(v, "shell:state", st);
     this.ipc.send("web", "desk:onStatus", this.status());
     this.ipc.sendLocal("shell:look", lang());
     this.refreshMenus();
@@ -361,7 +365,6 @@ class Shell {
 
   registerChannels(): void {
     const ipc = this.ipc;
-    const SHELL_VIEWS = ["dock", "welcome", "offline", "quickentry", "approval"];
     ipc.handle("shell:state", SHELL_VIEWS, () => this.state());
     ipc.handle("shell:panel", ["dock"], (p) => {
       const id = isObj(p) ? p.id : null;
@@ -515,6 +518,7 @@ class Shell {
         this.space = space;
         for (const v of SPACE_VIEWS) ipc.send(v, "panel:space", space);
       }
+      this.fullCard?.sync();
       if ((p.lang === "vi" || p.lang === "en") && !this.prefs.get().lang) setLang(p.lang);
       // Giao diện có một chủ: Cài đặt → Chung khi người dùng chọn Sáng / Tối ở đó, còn lại theo trang web.
       if (p.theme === "light" || p.theme === "dark" || p.theme === "system") {
@@ -614,6 +618,22 @@ class Shell {
       this.approvals.setPending(s.pending);
       this.broadcast();
     });
+    this.fullCard = new FullAccess({
+      ipc: this.ipc,
+      policy: agent.full,
+      path: () => this.webPath(),
+      phase: () => agent.snapshot().phase,
+      visible: () => this.main.isShowingChat(),
+      front: () => !!this.main.win?.isFocused(),
+      showing: () => this.main.currentStep() === "fullaccess",
+      overlay: (on) => {
+        if (on && this.main.currentStep()) return false;
+        this.main.setStep(on ? "fullaccess" : null);
+        return true;
+      },
+    });
+    agent.full.asking(() => !!this.fullCard?.asking());
+    this.agent.onState(() => this.fullCard?.sync());
     this.panels.onChange(() => this.broadcast());
     this.main.onChange(() => {
       this.webPanels.changed(this.main.panelOpen());
