@@ -58,3 +58,26 @@ export function scale(value: string, k: number): string {
   const m = /^(-?[\d.]+)([a-z]+)$/i.exec(value.trim());
   return m ? `${Math.round(Number(m[1]) * k * 1000) / 1000}${m[2]}` : value;
 }
+
+const GENERIC = new RegExp("^(?:inherit|initial|unset|serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-[a-z-]+"
+  + "|-apple-system|)$", "i");
+/** Phông mà dự án đang nạp hay đang dùng: chỉ gợi ý phông chắc chắn hiện được trên trang. */
+export function fonts(pr: Project): string[] {
+  const out = new Map<string, string>();
+  const put = (v: string) => {
+    const name = v.split(",")[0].trim().replace(/^["']|["']$/g, "");
+    if (!GENERIC.test(name) && !/[(){}<>]/.test(name) && !out.has(name.toLowerCase())) out.set(name.toLowerCase(),
+      v.trim());
+  };
+  for (const f of pr.files) {
+    for (const { from, to } of treeOf(f).css) for (const r of rules(f.text, from, to)) for (const d of r.decls)
+      if (d.prop === "font-family" || kind(d.prop, f.text.slice(d.from, d.to)) === "font") put(f.text.slice(d.from,
+        d.to));
+    for (const m of f.text.matchAll(/@font-face\s*\{[^}]*font-family\s*:\s*([^;}]+)/g)) put(m[1]);
+    // Google Fonts: ...css2?family=Inter:wght@400;600&family=Lora
+    for (const m of f.text.matchAll(/fonts\.googleapis\.com\/css2?\?([^"')\s]+)/g))
+      for (const q of m[1].matchAll(/family=([^&:]+)/g)) put(`"${decodeURIComponent(q[1].replace(/\+/g,
+        " "))}", sans-serif`);
+  }
+  return [...out.values()].slice(0, 24);
+}

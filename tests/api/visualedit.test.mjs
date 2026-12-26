@@ -57,7 +57,11 @@ console.log("— mọi tệp HTML và SVG có trong repo: đổi chữ và kiể
       const r = run([f], p, { k: "style", prop: "letter-spacing", value: "1.5px" }, f.path);
       // Chỉ thêm, hoặc thay đúng giá trị letter-spacing đang có: không mất byte nào khác của bản cũ.
       const [, old, now] = r.out ? diff(f.text, r.out[f.path]) : [];
-      if (!r.out || (old && now !== "1.5px") || !/letter-spacing: ?1\.5px/.test(r.out[f.path])) {
+      // Trang dùng Tailwind thì đúng giá trị đó nằm trong một từ của class.
+      const good = r.via?.how === "word" || /tracking-\[/.test(r.out?.[f.path] ?? "")
+        ? /(?:^|[\s"-])(?:tracking-)?\[1\.5px\]$/.test(now ?? "")
+        : /letter-spacing: ?1\.5px/.test(r.out?.[f.path] ?? "") && (!old || now === "1.5px");
+      if (!good) {
         bad++;
         if (bad < 4) console.log("   ", f.path, e.name, r.ask, r.out && diff(f.text, r.out[f.path]));
       }

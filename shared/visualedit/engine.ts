@@ -2,7 +2,7 @@
 // vào cách đọc và ghi (workspace trên mây, thư mục trên máy, một artifact).
 import { plan, shared } from "./edit";
 import { splice } from "./text";
-import { setVars, vars, type Var } from "./theme";
+import { fonts, setVars, vars, type Var } from "./theme";
 import type { Edit, Op, Pick, Project, Src, Via, Why } from "./types";
 
 /** hash: dấu của nội dung lúc đọc. Ghi mà tệp đã khác dấu đó thì nơi giữ tệp trả "moved", không ghi. */
@@ -12,6 +12,8 @@ export type Store = {
   read(path: string): Promise<{ text: string; hash: string } | null>;
   write(path: string, text: string, base: string): Promise<{ hash: string } | "moved">;
 };
+export type Look = { vars: Var[]; fonts: string[] };
+export type Back = { ok: true; path: string } | { ok: false; error: "none" | "moved" | "missing" };
 export type Done = { ok: true; via: Via; edits: Edit[] } | { ok: false; ask: Why } | { ok: false; error: string };
 type Step = { path: string; edits: { from: number; was: string; now: string; pre: string; post: string }[]; sum: string;
   label: string };
@@ -78,7 +80,9 @@ export class Engine {
   /** Thử tính trước, không ghi: khung nói trước là tự sửa được hay phải nhờ. */
   check(p: Pick, op: Op) { return this.turn(async () => { const pr = await this.project(p);
     return plan(pr, this.at(pr, p), op); }); }
-  vars(): Promise<Var[]> { return this.turn(async () => vars(await this.project(null))); }
+  look(): Promise<Look> {
+    return this.turn(async () => { const pr = await this.project(null); return { vars: vars(pr), fonts: fonts(pr) }; });
+  }
 
   apply(p: Pick, op: Op, label = op.k as string): Promise<Done> {
     return this.turn(() => this.commit(label, async (fresh) => {
@@ -140,8 +144,7 @@ export class Engine {
   redo() { return this.turn(() => this.back(this.redos, this.undos)); }
   /** Lấy lại bước gần nhất. Tệp đã bị sửa ở nơi khác thì chỉ lấy lại khi đoạn đó còn nguyên và chỉ có một chỗ như
    *  vậy. */
-  private async back(from: Step[], to: Step[]): Promise<{ ok: true; path: string } | { ok: false;
-    error: "none" | "moved" | "missing" }> {
+  private async back(from: Step[], to: Step[]): Promise<Back> {
     const s = from.at(-1);
     if (!s) return { ok: false, error: "none" };
     for (let i = 0; i < TRIES; i++) {

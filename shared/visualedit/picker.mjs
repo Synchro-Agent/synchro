@@ -8,6 +8,8 @@
 /** @param {(m: object) => void} post  @param {{ props: string[] }} opt */
 export function pagePicker(post, opt) {
   const D = document, root = D.documentElement;
+  // Lấy sẵn hàm gốc: mã của trang có thể thay addEventListener để cướp hàm nghe rồi giả làm thao tác của người dùng.
+  const add = addEventListener.bind(window);
   const css = (e) => getComputedStyle(e);
   const MARK = "data-sx-at", MAX = 400;
   let on = false, sel = null, hov = null, typing = null, drag = null, raf = 0, styled = null, bye = [];
@@ -213,12 +215,9 @@ export function pagePicker(post, opt) {
   // ---- Sự kiện
   const eat = (ev) => { ev.preventDefault(); ev.stopImmediatePropagation(); };
   const inside = (ev) => typing && typing.e.contains(ev.target);
-  const listen = (n, f, o) => {
-    const g = (ev) => { if (on && ev.isTrusted) f(ev); };
-    addEventListener(n, g, { capture: true, ...o });
-    bye.push(() => removeEventListener(n, g, { capture: true }));
-  };
-  const events = () => {
+  // Nghe từ lúc nạp, trước mọi mã của trang: trang (bộ slide, trò chơi…) chặn sự kiện thì ở đây vẫn nhận được trước.
+  const listen = (n, f, o) => add(n, (ev) => { if (on && ev.isTrusted) f(ev); }, { capture: true, ...o });
+  {
     listen("pointermove", (ev) => {
       if (inside(ev)) return;
       ev.stopImmediatePropagation();
@@ -294,14 +293,13 @@ export function pagePicker(post, opt) {
       }
     });
     listen("scroll", soon, { passive: true });
-    addEventListener("resize", soon);
-    bye.push(() => removeEventListener("resize", soon));
-  };
+    listen("resize", soon);
+  }
   const power = (v) => {
     if (v === on) return;
     on = v;
     host.style.display = on ? "block" : "none";
-    if (on) { root.append(host); events(); soon(); return; }
+    if (on) { root.append(host); soon(); return; }
     if (typing) finish(false);
     undo();
     for (const f of bye.splice(0)) f();
@@ -352,24 +350,33 @@ export function pagePicker(post, opt) {
 /** Khung xem trước do Synchro dựng: nối với trang ngoài qua một cổng riêng mà mã của trang không thấy,
   báo lỗi của trang,
  *  và chuyển cú bấm vào liên kết trong dự án ra ngoài để mở đúng tệp.
- *  @param {typeof pagePicker} picker  @param {{ ch: string, rev: string, props: string[], base: string }} o */
+ *  @param {typeof pagePicker} picker  @param {{ ch: string, rev: string, props: string[] }} o */
 export function frameBoot(picker, o) {
   document.currentScript?.remove();
+  // Hàm gốc, lấy trước mọi mã của trang: trang thay chúng thì cũng không chạm được vào cổng.
+  const apply = Reflect.apply, getter = (P, k) => {
+    const g = Object.getOwnPropertyDescriptor(P, k).get;
+    return (x) => apply(g, x, []);
+  };
+  const dataOf = getter(MessageEvent.prototype, "data"), portsOf = getter(MessageEvent.prototype, "ports");
+  const from = getter(MessageEvent.prototype, "source"), stop = Event.prototype.stopImmediatePropagation;
+  const send = MessagePort.prototype.postMessage, top = parent;
+  const hear = Object.getOwnPropertyDescriptor(MessagePort.prototype, "onmessage").set;
   let port = null;
   const early = [];
-  const post = (m) => { if (port) port.postMessage(m); else if (early.length < 50) early.push(m); };
+  const post = (m) => { if (port) apply(send, port, [m]); else if (early.length < 50) early.push(m); };
   const run = picker(post, o);
   const first = (ev) => {
-    if (ev.source !== parent || ev.data?.sx !== o.ch) return;
-    // Nghe trước mọi mã của trang và chặn lại ở đây: trang không bao giờ cầm được cổng.
-    ev.stopImmediatePropagation();
-    if (port || !ev.ports[0]) return;
-    port = ev.ports[0];
-    port.onmessage = (e) => {
-      if (e.data?.t === "slide") window.__sxGo?.(Number(e.data.to) || 0);
-      else run(e.data);
-    };
-    for (const m of early.splice(0)) port.postMessage(m);
+    if (from(ev) !== top || dataOf(ev)?.sx !== o.ch) return;
+    apply(stop, ev, []);
+    const p = portsOf(ev)[0];
+    if (port || !p) return;
+    port = p;
+    apply(hear, port, [(e) => {
+      const m = dataOf(e);
+      if (m?.t === "slide") window.__sxGo?.(Number(m.to) || 0); else run(m);
+    }]);
+    for (const m of early.splice(0)) post(m);
   };
   addEventListener("message", first, true);
   const bad = (m) => post({ t: "err", m: String(m).slice(0, 400) });
@@ -390,7 +397,6 @@ export function frameBoot(picker, o) {
     if (last) return;
     last = setTimeout(() => { last = 0; post({ t: "at", x: scrollX, y: scrollY }); }, 120);
   }, { passive: true });
-  // Bộ slide báo số trang qua parent.postMessage của chính nó (shared/artdoc.ts).
   const said = () => post({ t: "ready", rev: o.rev });
   if (document.readyState === "complete") said(); else addEventListener("load", said);
   parent.postMessage({ sx: o.ch, t: "hi" }, "*");
