@@ -285,6 +285,15 @@ try {
       .map((b) => Math.round(b.getBoundingClientRect().top))).filter((x) => new Set(x).size !== 1);
     return [...line, ...out, ...bin]; })()`);
   ok(!tight.length, "điện thoại: trạng thái một dòng, hai nút của mỗi trình duyệt cùng hàng, không gì tràn thẻ", tight);
+  await t.ev(`document.querySelector("[aria-label=Web] .ext-lnk-h .btn").click()`);
+  await t.until(`document.querySelector(".xt-pair .btn")`, 8000);
+  await t.ev(`document.querySelector(".xt-pair .btn").click()`);
+  await t.until(`document.querySelector(".xt-pair .ext-code code")`, 8000);
+  const code = await t.ev(`(() => { const c = document.querySelector(".xt-pair .ext-code code"), r = document.createRange();
+    r.selectNodeContents(c); return { lines: r.getClientRects().length, right: c.getBoundingClientRect().right,
+      card: document.querySelector(".xt-links").getBoundingClientRect().right }; })()`);
+  ok(code.lines === 1 && code.right < code.card, "điện thoại: mã ghép nối nằm trọn một dòng", code);
+  await t.ev(`document.querySelector(".xt-pair > .icon-btn").click()`);
   await t.size(1280, 900);
   if (process.env.SHOTS) {
     for (const l of ["vi", "en"]) {
