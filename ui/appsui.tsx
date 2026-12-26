@@ -13,7 +13,7 @@ import { PUBLISHABLE } from "../shared/artifacts";
 import { Spinner } from "./spinner";
 import { useCascade } from "./cascade";
 
-export type AppInfo = { id: string; title: string; type: "html" | "react" | "svg"; visibility: "private" | "org"; conv: string; ident: string; created_at: number; updated_at: number; opens: number; mine: boolean; ownerName: string };
+export type AppInfo = { id: string; title: string; type: "html" | "react" | "svg"; visibility: "private" | "org" | "link"; conv: string; ident: string; created_at: number; updated_at: number; opens: number; mine: boolean; ownerName: string };
 const api = async <T,>(method: string, url: string, body?: unknown): Promise<T> => {
   const r = await apiFetch(url, { method, headers: body === undefined ? undefined : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
@@ -42,7 +42,7 @@ export function PublishButton({ conv, art, say }: { conv: string; art: ArtVersio
     setCur(undefined);
     api<{ apps: AppInfo[] }>("GET", "/api/apps").then((r) => {
       const a = r.apps.find((x) => x.mine && x.conv === conv && x.ident === art.ident) ?? null;
-      setCur(a); if (a) { setTitle(a.title); setVis(a.visibility); } else setTitle(art.title);
+      setCur(a); if (a) { setTitle(a.title); setVis(a.visibility === "org" ? "org" : "private"); } else setTitle(art.title);
     }).catch(() => setCur(null));
   }, [open, conv, art.ident, art.title]);
   const publish = async () => {
@@ -109,7 +109,7 @@ export function AppsGallery({ q, say }: { q: string; say: (m: string) => void })
             <b data-notr>{a.title}</b>
             {/* Dấu "·" dính vào chữ đứng trước (khoảng trắng không ngắt) và "2 lượt mở", "của Lan Anh" không bị tách: màn hẹp từng đẩy
                 "· 2/11/2026" xuống đầu dòng, bẻ tên "apps- / a", "Download / Tester". Gạch nối trong tên là gạch không ngắt. */}
-            <span>{[a.visibility === "org" ? tr("Ai có đường dẫn") : tr("Chỉ mình tôi"), a.mine ? "" : `${tr("của")} ${a.ownerName}`.replace(/ /g, "\u00a0").replace(/-/g, "\u2011"), `${a.opens} ${tr("lượt mở")}`.replace(/ /g, "\u00a0"),
+            <span>{[a.visibility !== "private" ? tr("Ai có đường dẫn") : tr("Chỉ mình tôi"), a.mine ? "" : `${tr("của")} ${a.ownerName}`.replace(/ /g, "\u00a0").replace(/-/g, "\u2011"), `${a.opens} ${tr("lượt mở")}`.replace(/ /g, "\u00a0"),
               new Date(a.updated_at).toLocaleDateString(locale())].filter(Boolean).join("\u00a0· ")}</span>
           </div>
           <a className="btn" href={`/apps/${a.id}`} target="_blank" rel="noreferrer">{tr("Mở")}</a>

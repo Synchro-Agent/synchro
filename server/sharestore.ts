@@ -2,6 +2,7 @@
 // Mã trong đường dẫn là ngẫu nhiên 192 bit (không đoán được, không suy ra từ đoạn chat). Dừng chia sẻ là xóa hẳn bản chụp, nên liên kết cũ hết hiệu lực ngay.
 import "server-only";
 import crypto from "node:crypto";
+import { blockSite, siteById } from "./appfiles";
 import { ALERT_EMAILS, AuthError, db } from "./authstore";
 import { shareImageData } from "./artimg";
 import { sendMail } from "./mailer";
@@ -89,20 +90,37 @@ export const revokeShare = (uid: string, token: string) => t().prepare("DELETE F
 export const revokeConvShare = (uid: string, conv: string) => t().prepare("DELETE FROM shares WHERE user_id = ? AND conv = ?").run(uid, conv).changes > 0;
 export const revokeAllShares = (uid: string) => t().prepare("DELETE FROM shares WHERE user_id = ?").run(uid).changes;
 
-// Báo cáo nội dung xấu (giả mạo, lừa đảo): người xem không đăng nhập vẫn báo được, quản trị viên nhận thư và gỡ bằng /api/share/report.
-export function reportShare(token: string, reason: string, ip: string): boolean {
-  if (!/^[\w-]{20,64}$/.test(token)) return false;
-  const r = t().prepare("SELECT title, user_id FROM shares WHERE token = ?").get(token) as { title: string; user_id: string } | undefined;
-  if (!r) return false;
+// Báo cáo nội dung xấu (giả mạo, lừa đảo): người xem không đăng nhập vẫn báo được, quản trị viên nhận thư và gỡ bằng
+// /api/share/report. kind trống là bản chia sẻ, "app" là trang đưa lên web (token giữ mã của trang).
+function report(x: { token: string; title: string; owner: string; kind: "app" | null }, reason: string, ip: string) {
   const why = reason.replace(/[\u0000-\u001f]+/g, " ").trim().slice(0, 1000) || "(không ghi lý do)";
-  t().prepare("INSERT INTO share_reports (token, title, owner, reason, ip, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(token, r.title, r.user_id, why, ip, Date.now());
-  const link = `${process.env.APP_URL || "https://synchro.net.nz"}/share/${token}`;
-  const text = `Liên kết: ${link}\nTiêu đề: ${r.title}\nLý do: ${why}\n\nGỡ bản chia sẻ: Cài đặt → Quản trị viên → Reported shared links.`;
+  t().prepare(`INSERT INTO share_reports (token, title, owner, reason, ip, created_at, kind) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+    .run(x.token, x.title, x.owner, why, ip, Date.now(), x.kind);
+  const link = `${process.env.APP_URL || "https://synchro.net.nz"}/${x.kind ? "apps" : "share"}/${x.token}`;
+  const text = `Liên kết: ${link}\nTiêu đề: ${x.title}\nLý do: ${why}\n\nGỡ xuống: Cài đặt → Quản trị viên → Reported shared links.`;
   const safe = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  for (const to of ALERT_EMAILS) sendMail(to, { subject: "Synchro: có báo cáo về một bản chia sẻ", text, html: `<pre style="white-space:pre-wrap;font:14px sans-serif">${safe}</pre>` });
+  const subject = x.kind ? "Synchro: có báo cáo về một trang đưa lên web" : "Synchro: có báo cáo về một bản chia sẻ";
+  const html = `<pre style="white-space:pre-wrap;font:14px sans-serif">${safe}</pre>`;
+  for (const to of ALERT_EMAILS) sendMail(to, { subject, text, html });
   return true;
 }
-// live: bản chia sẻ còn đó không (đã gỡ hay chủ đã dừng). email: chủ bản chia sẻ, người báo cáo không lộ.
-export const shareReports = () => t().prepare("SELECT r.id, r.token, r.title, u.email, r.reason, r.created_at AS at, EXISTS(SELECT 1 FROM shares s WHERE s.token = r.token) AS live FROM share_reports r LEFT JOIN users u ON u.id = r.owner ORDER BY r.id DESC LIMIT 200").all();
-/** Quản trị viên gỡ bản chia sẻ vi phạm; báo cáo giữ lại làm nhật ký. */
-export const takeDownShare = (token: string) => t().prepare("DELETE FROM shares WHERE token = ?").run(token).changes > 0;
+export function reportShare(token: string, reason: string, ip: string): boolean {
+  if (!/^[\w-]{20,64}$/.test(token)) return false;
+  const r = t().prepare("SELECT title, user_id FROM shares WHERE token = ?").get(token) as
+    { title: string; user_id: string } | undefined;
+  return !!r && report({ token, title: r.title, owner: r.user_id, kind: null }, reason, ip);
+}
+/** Chỉ báo cáo được trang đang mở cho người khác: mã của trang riêng tư hay đã gỡ không cho biết gì. */
+export function reportSite(id: string, reason: string, ip: string): boolean {
+  const r = /^[\w-]{6,40}$/.test(id) ? siteById(id) : undefined;
+  if (!r?.entry || r.blocked_at || r.visibility === "private") return false;
+  return report({ token: id, title: r.title, owner: r.owner, kind: "app" }, reason, ip);
+}
+// live: còn mở được không (đã gỡ hay chủ đã dừng). email: chủ của nội dung, người báo cáo không lộ.
+export const shareReports = () => t().prepare(`SELECT r.id, r.token, r.title, u.email, r.reason, r.created_at AS at, r.kind,
+  CASE WHEN r.kind = 'app' THEN EXISTS(SELECT 1 FROM apps a WHERE a.id = r.token AND a.entry IS NOT NULL)
+    ELSE EXISTS(SELECT 1 FROM shares s WHERE s.token = r.token) END AS live
+  FROM share_reports r LEFT JOIN users u ON u.id = r.owner ORDER BY r.id DESC LIMIT 200`).all();
+/** Quản trị viên gỡ bản chia sẻ hay trang vi phạm; báo cáo giữ lại làm nhật ký. */
+export const takeDownShare = (token: string) =>
+  t().prepare("DELETE FROM shares WHERE token = ?").run(token).changes > 0 || blockSite(token);

@@ -92,6 +92,7 @@ function primaryDuties(noteBoot: (detail?: string) => void, onDrain: (f: () => v
         if (now - sweptAt < 86_400_000) return;
         sweptAt = now;
         void Promise.all([import("./server/outputs"), import("./server/runs"), import("./server/refs")]).then(([o, r, f]) => { o.sweepOutputs(); r.sweepRuns(); f.sweepRefs(); }).catch((e) => console.error("[sweep]", e));
+        void import("./server/appfiles").then((m) => m.sweepSites()).catch((e) => console.error("[sweep]", e));
         // Dọn phiên đã hết hạn còn đọng lại (phiên trượt phần lớn tự hết, nhưng phiên bỏ không thì không).
         void import("./server/authstore").then((a) => { const n = a.sweepSessions(); if (n) console.log(`[sweep] đã xóa ${n} phiên hết hạn`); }).catch((e) => console.error("[sweep]", e));
       });

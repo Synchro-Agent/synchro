@@ -1,4 +1,6 @@
 import { AuthError, handle, requireUser, sameOrigin } from "../../../../server/authstore";
+import { shipConv, takeOffline } from "../../../../server/appfiles";
+import { revokeConvShare } from "../../../../server/sharestore";
 import { stopAgentRun } from "../../../../server/agentruns";
 import { stopPrFix } from "../../../../server/prwork";
 import { archiveIdle, deleteSession, getPrefs, getSession, listSessions, patchSession, putSession, SESSION_MAX } from "../../../../server/codestore";
@@ -68,4 +70,7 @@ function drop(uid: string, id: number) {
   stopAgentRun(uid, String(id));
   stopPrFix(uid, id);
   deleteSession(uid, id);
+  // Đường dẫn chia sẻ và trang trên web đi theo phiên; muốn giữ trang thì hộp thoại xóa đã tách nó ra trước.
+  takeOffline(uid, id);
+  revokeConvShare(uid, shipConv(id));
 }
