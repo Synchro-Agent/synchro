@@ -1,2 +1,113 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Câu hỏi của model, nhóm Orchestra, các mục Kỹ năng, Brain, Dự án và bảng chọn model của Levitate. */
+
+/* Mức suy luận trong bảng chọn model: hàng tên với công tắc Tự động đứng trên thanh kéo (của Prism hay thanh thường). Prism
+   chèn thanh của nó ngay sau danh sách, nên thứ tự nhìn thấy đặt bằng order. */
+.cs-mpanel>.cs-eff{order:1}
+.cs-mpanel>.ces-ag-section{order:2;flex:none}
+.cs-mpanel>.cs-mfoot{order:3}
+.cs-eff{flex:none;border-top:1px solid var(--border);margin:0 -4px;padding:6px 12px 4px}
+.cs-eff-h{display:flex;align-items:center;gap:8px;min-height:28px}
+.cs-eff-t{font-size:12px;color:var(--muted-foreground)}
+.cs-eff-v{font-size:12px;color:var(--foreground);flex:1;min-width:0;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+.cs-eff-n{margin:0 0 4px;font-size:12px;line-height:1.4;color:var(--muted-foreground)}
+.cs-eff-sw{position:relative;flex:none;width:30px;height:18px;padding:0;border:1px solid var(--border);
+  border-radius:999px;background:var(--secondary);cursor:pointer;transition:background-color .15s,border-color .15s}
+.cs-eff-sw::after{content:"";position:absolute;inset:-13px -8px}
+.cs-eff-sw i{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--foreground);
+  opacity:.7;transition:transform .15s cubic-bezier(.2,.7,.3,1)}
+.cs-eff-sw[aria-checked="true"]{background:var(--primary);border-color:var(--primary)}
+.cs-eff-sw[aria-checked="true"] i{transform:translateX(12px);background:var(--primary-foreground);opacity:1}
+.cs-eff-sw:disabled{cursor:default;opacity:.6}
+.cs-eff-sw:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+/* Tên và mức của thanh Prism đã có ở hàng trên; đường kẻ của nó cũng thừa. */
+.cs-mpanel>.ces-ag-section .ces-ag-effort-head,.cs-mpanel>.ces-ag-section>[role="separator"]{display:none}
+.cs-mpanel>.ces-ag-section{touch-action:none;padding:0 8px 6px}
+.cs-eff[data-auto]~.ces-ag-section,.cs-mpanel>.ces-ag-section:has(~.cs-eff[data-auto]){opacity:.5}
+.cs-mpanel>.ces-ag-section:has(~.cs-eff[data-noslide]){display:none}
+.cs-eff-own{position:relative;height:44px;display:flex;align-items:center}
+.cs-eff[data-auto] .cs-eff-own{opacity:.5}
+.cs-eff-own input{appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:0;background:none;cursor:grab;
+  touch-action:none}
+.cs-eff-own input:active{cursor:grabbing}
+.cs-eff-own input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,
+  var(--primary) var(--at),var(--border) var(--at))}
+.cs-eff-own input::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,
+  var(--primary) var(--at),var(--border) var(--at))}
+.cs-eff-own input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;border-radius:50%;
+  background:var(--foreground);border:3px solid var(--background,var(--content));box-shadow:0 0 0 1px var(--border)}
+.cs-eff-own input::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--foreground);
+  border:3px solid var(--background,var(--content));box-shadow:0 0 0 1px var(--border)}
+.cs-eff-own input:focus-visible{outline:none}
+.cs-eff-own input:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 55%,transparent)}
+.cs-eff-dots{position:absolute;left:7px;right:7px;bottom:7px;display:flex;justify-content:space-between;
+  pointer-events:none}
+.cs-eff-dots i{width:3px;height:3px;border-radius:50%;background:var(--muted-foreground);opacity:.6}
+
+/* Câu hỏi của model: cùng khung với thẻ duyệt, mỗi lựa chọn một hàng. */
+.cs-q{outline:none}
+.cs-q .cs-ask-in{gap:10px}
+.cs-q-h{display:flex;align-items:baseline;gap:12px}
+.cs-q-t{flex:1;min-width:0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.cs-q-n{flex:none;font-size:12px;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.cs-q-w{margin:-6px 0 0;font-size:12.5px;line-height:1.45;color:var(--muted-foreground)}
+.cs-q-l{display:flex;flex-direction:column;gap:2px;margin:0 -6px}
+.cs-q-o{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:start;gap:10px;width:100%;
+  box-sizing:border-box;padding:8px 6px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;
+  font-size:13px;line-height:1.45;text-align:left;cursor:pointer;transition:background-color .12s}
+.cs-q-o:hover,.cs-q-o:focus-visible{background:var(--secondary)}
+.cs-q-o:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.cs-q-o:disabled{cursor:default;opacity:.6}
+.cs-q-o b{display:block;font-weight:400;color:var(--foreground);overflow-wrap:anywhere}
+.cs-q-o em{display:block;font-style:normal;font-size:12px;color:var(--muted-foreground);overflow-wrap:anywhere}
+.cs-q-m{display:grid;place-items:center;width:14px;height:14px;margin-top:2px;border:1px solid var(--muted-foreground);
+  border-radius:50%;box-sizing:border-box}
+.cs-q-m[data-multi]{border-radius:4px}
+.cs-q-o[aria-checked="true"] .cs-q-m{border-color:var(--primary);background:var(--primary);color:var(--primary-foreground)}
+.cs-q-o[aria-checked="true"] .cs-q-m:not([data-multi])::after{content:"";width:6px;height:6px;border-radius:50%;
+  background:var(--primary-foreground)}
+.cs-q-o kbd{font:inherit;font-size:11px;line-height:18px;min-width:18px;text-align:center;border-radius:5px;
+  color:var(--muted-foreground);opacity:.8}
+@media (pointer:coarse){.cs-q-o kbd{display:none}}
+.cs-q-other{align-items:center;cursor:text}
+.cs-q-other:hover{background:none}
+.cs-q-other:focus-within{background:var(--secondary)}
+.cs-q-other svg{color:var(--muted-foreground)}
+.cs-q-other input{grid-column:2/4;width:100%;min-width:0;padding:0;border:0;outline:none;background:none;color:inherit;
+  font:inherit;font-size:13px}
+.cs-q-other input::placeholder{color:var(--muted-foreground)}
+.cs-q-f{display:flex;align-items:center;gap:6px}
+.cs-q-sp{flex:1}
+.cs-q-b{height:28px;padding:0 12px;border:1px solid var(--border);border-radius:999px;background:none;color:inherit;
+  font:inherit;font-size:13px;line-height:1;cursor:pointer}
+.cs-q-b[data-primary]{background:var(--primary);color:var(--primary-foreground);border-color:transparent}
+.cs-q-b:disabled{opacity:.5;cursor:default}
+.cs-q-b:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.cs-q-done{align-self:flex-start;max-width:100%;font-size:13px;color:var(--muted-foreground)}
+.cs-q-done>button{display:flex;align-items:center;gap:6px;max-width:100%;padding:4px 0;border:0;background:none;
+  color:inherit;font:inherit;text-align:left;cursor:pointer}
+.cs-q-done>button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-q-done b{font-weight:400;color:var(--foreground)}
+.cs-q-done>button svg{flex:none;transition:transform .15s}
+.cs-q-done>button[aria-expanded="true"] svg{transform:rotate(90deg)}
+.cs-q-done dl{margin:2px 0 4px;padding-left:12px;border-left:1px solid var(--border);display:flex;flex-direction:column;
+  gap:8px}
+.cs-q-done dt{font-size:12.5px}
+.cs-q-done dd{margin:2px 0 0;color:var(--foreground);overflow-wrap:anywhere}
+.cs-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (max-width:640px){
+  .cs-q-o{padding:11px 6px}
+  .cs-q-other input{font-size:16px}
+  .cs-q-b{height:40px;padding-inline:16px}
+}
+
+/* Thẻ connector dùng chung với khung chat, đặt trong khung và nút của Levitate. */
+.cs-app:empty{display:none}
+.cs-app>*{margin:0;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--card);
+  box-shadow:none;font-size:13px;color:var(--foreground)}
+.cs-app :is(.btn,.btn.dark){height:28px;padding:0 12px;border:1px solid var(--border);border-radius:999px;background:none;
+  color:inherit;font-size:13px;box-shadow:none}
+.cs-app .btn.dark{background:var(--primary);color:var(--primary-foreground);border-color:transparent}
+.cs-app b{font-weight:500}
+.cs-app .ag-ask-h span{color:var(--muted-foreground);font-size:12.5px}

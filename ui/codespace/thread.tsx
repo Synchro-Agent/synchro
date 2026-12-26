@@ -17,6 +17,7 @@ import { AgentTurn } from "./turn";
 import { Dialog, TextViewer } from "./attach";
 import { blocksOf, inlineEdit, PAGE_TURNS, quoteAtt, QUOTE_ASK, type Att, type Sent } from "./compose";
 import type { CNode, CodeSession } from "./session";
+import type { AcceptOpts } from "./solid/accept";
 
 type Say = (m: string) => void;
 const IMG = /\.(png|jpe?g|gif|webp|avif)$/i;
@@ -280,7 +281,8 @@ export function Thread({ s, sid, say, kRef, onQuote, onPanel, onReview }: {
   // Công cụ của code block. Hàm đọc phiên mới nhất qua ref để đối tượng dev không đổi mỗi lần vẽ (Markdown chỉ vẽ lại
   // khi dev đổi), trừ khi danh sách tệp ngữ cảnh đổi.
   const sRef = useRef(s); sRef.current = s;
-  const onAccept = useCallback((name: string, code: string) => sRef.current.acceptFile(name, code), []);
+  const onAccept = useCallback((name: string, code: string, o: AcceptOpts) =>
+    sRef.current.acceptFile(name, code, o), []);
   const onExpand = useCallback((name: string, code: string) => { sRef.current.expandHidden(name, code); }, []);
   const files = useMemo(() => s.ctx.filter((c) => !c.off).map((c) => ({ name: c.name, text: c.text })), [s.ctx]);
   const blocks = useMemo(() => path.map((n) => blocksOf(n.ai)), [path]);
@@ -344,6 +346,7 @@ export function Thread({ s, sid, say, kRef, onQuote, onPanel, onReview }: {
           <div key={n.id} className="cs-turn" id={"cs-n" + n.id}>
             <UserStep n={n} s={s} say={say} onView={setView} />
             <AgentTurn n={n} live={s.busy} onAnswer={s.answer} say={say} view={s.view}
+              onAsk={last && !s.busy ? (t) => { s.send(t); } : undefined}
               thinking={s.thinking} dev={devs[i]} sid={sid} onReview={onReview}
               ws={last && !s.busy ? { retry: () => s.wsRetry(n), skip: () => s.wsSkip(n) } : undefined} />
             {n.done && !!n.ai && (
