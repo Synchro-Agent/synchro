@@ -1,7 +1,8 @@
 // Chrome ẩn điều khiển qua CDP cho các bài kiểm thử giao diện mới: đăng nhập tài khoản thử nghiệm của npm run dev:mock, mở một tab, tiện ích chờ / chụp.
 // Dùng: const t = await openChrome({ base, port }); await t.P("Page.navigate", { url }); … await t.close();
 import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 
 export { sleep, waitFor, settle } from "./wait.mjs";
@@ -13,6 +14,22 @@ export async function login(base, email = "admin@synchro.test", password = "sync
   if (!cookie) throw new Error("login failed");
   const uid = (await (await fetch(base + "/api/auth/me", { headers: { cookie } })).json()).user.id;
   return { cookie, uid };
+}
+
+/** Model bằng khóa API của máy giả lập: trả lời có artifact, câu trả lời đoán trước được. Ở chế độ Tự động, máy chủ chọn
+ *  theo gói mà bộ kiểm trước để lại trên tài khoản quản trị (CLI giả lập chỉ nhắc lại câu hỏi). */
+export const API_MODEL = "anthropic/claude-sonnet-5-5";
+/** Lệnh chạy trước mỗi trang: tài khoản uid dùng model này. Dùng với Page.addScriptToEvaluateOnNewDocument. */
+export const pinModel = (uid, key = API_MODEL) =>
+  `try { localStorage.setItem(${JSON.stringify(`u:${uid}:model`)}, ${JSON.stringify(key)}); } catch {}`;
+/** Mức dùng của tài khoản về 0 (chỉ data-mock của máy này): bộ kiểm chạy trước dùng hết hạn mức thì lượt nào cũng bị chặn. */
+export function freshUsage(uid) {
+  const file = process.env.MOCK_DB ?? "data-mock/synchro.db";
+  if (!existsSync(file)) return;
+  const db = new (createRequire(`${process.cwd()}/package.json`)("better-sqlite3"))(file);
+  db.pragma("busy_timeout = 5000");
+  db.prepare("DELETE FROM usage_events WHERE user_id = ?").run(uid);
+  db.close();
 }
 
 /** Chrome ẩn riêng cho một lượt đo dài: cổng do Chrome tự chọn, hồ sơ riêng theo tiến trình, tắt theo bài kiểm.

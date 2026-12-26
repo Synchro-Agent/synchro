@@ -6,7 +6,7 @@
 // - Trang Kỹ năng: nút Thêm cùng hàng với bộ chọn.
 // - Khung chi tiết thư viện: cuộn bên trong, tên và hàng nút đứng yên (cả ở máy tính).
 // Cần server giả lập (npm run dev:mock). Chạy tay: BASE=http://localhost:3600 node tests/ui/look-narrow.mjs
-import { login, openChrome, sleep } from "../lib/cdp.mjs";
+import { freshUsage, login, openChrome, pinModel, sleep } from "../lib/cdp.mjs";
 
 const BASE = process.env.BASE || "http://localhost:3200";
 let pass = 0, fail = 0;
@@ -16,7 +16,7 @@ const ok = (c, n, x = "") => {
   console.log(c ? "  ✓" : "  ✗", n, c ? "" : JSON.stringify(x ?? null).slice(0, 700));
 };
 const { cookie, uid } = await login(BASE);
-const t = await openChrome({ base: BASE, port: 9764, name: "looknarrow", shots: process.env.SHOTS });
+const t = await openChrome({ base: BASE, port: Number(process.env.CDP_PORT ?? 9764), name: "looknarrow", shots: process.env.SHOTS });
 // Khung của từng phần tử đang thấy: tên, trái, trên, phải, dưới.
 const boxes = (sel) => t.ev(`[...document.querySelectorAll(${JSON.stringify(sel)})].map((e) => {
   const r = e.getBoundingClientRect(), n = e.getAttribute("aria-label") || e.textContent.trim() || e.className;
@@ -37,20 +37,17 @@ try {
   await t.P("Network.setCookie", { name: "synchro_session", value: cookie.split("=")[1], url: BASE });
   await t.size(390, 844, true);
   await t.P("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  freshUsage(uid);
+  await t.P("Page.addScriptToEvaluateOnNewDocument", { source: pinModel(uid) });
   await t.P("Page.navigate", { url: BASE });
   await t.until(`!!document.querySelector(".composer textarea")`, 60000);
-  await t.ev(`(async () => {
-    const m = await (await fetch("/api/models")).json();
-    const k = m.providers.flatMap((p) => p.models).find((x) => !x.key.startsWith("sub-"))?.key;
-    localStorage.setItem("u:${uid}:model", k);
-  })()`);
-  await t.P("Page.reload"); await sleep(1000);
-  await t.until(`!!document.querySelector(".composer textarea")`, 60000); await sleep(1500);
+  await sleep(1500);
 
   console.log("Thanh trên artifact");
   await t.ev(`document.querySelector(".composer textarea").focus()`);
   await t.type("Làm trang web cho quán cà phê"); await t.key("Enter", "Enter", 13);
-  await t.until(`!!document.querySelector(".art-card:not(.busy)")`, 60000); await sleep(2000);
+  ok(await t.until(`!!document.querySelector(".art-card:not(.busy)")`, 60000), "model làm ra một artifact");
+  await sleep(2000);
   if (!await t.ev(`!!document.querySelector(".art-panel")`)) await t.ev(`document.querySelector(".art-card").click()`);
   await t.until(`!!document.querySelector(".art-head .art-x")`, 15000); await sleep(1500);
   for (const w of [390, 360]) {

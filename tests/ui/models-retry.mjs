@@ -7,7 +7,8 @@
 import { spawn } from "node:child_process";
 import { rmSync } from "node:fs";
 
-const B = "http://localhost:3200", CDP = Number(process.env.CDP_PORT ?? 9382);
+const B = process.env.BASE ?? process.env.SYNCHRO_URL ?? "http://localhost:3200";
+const CDP = Number(process.env.CDP_PORT ?? 9382);
 const PROF = (await import("node:os")).tmpdir() + "/synchro-ui/chrome-prof-models-retry";
 rmSync(PROF, { recursive: true, force: true });
 
