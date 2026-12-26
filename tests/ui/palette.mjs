@@ -187,7 +187,8 @@ try {
   await until(`!!document.querySelector(".ss-chip")`, 8000, "chip");
   ok(/lời dặn lâu dài|standing instruction/.test(await ev(`document.querySelector(".ss-chip").textContent`)), "lời dặn \"từ giờ luôn…\" → hiện gợi ý dưới câu trả lời");
   await shot("3-chip");
-  await click(`document.querySelector(".ss-chip .lnk")`, "save chip"); await sleep(500);
+  await click(`document.querySelector(".ss-chip .lnk")`, "save chip");
+  await until(`!!document.querySelector(".ss-modal")`, 8000, "save modal");
   const name = await ev(`document.querySelector(".ss-modal input.field").value`);
   ok(/^[a-z0-9-]+$/.test(name) && /ngan-gon/.test(name), "tên skill tự đặt từ lời dặn (bỏ dấu): " + name);
   ok(/Từ giờ luôn trả lời ngắn gọn/.test(await ev(`document.querySelector(".ss-modal textarea.mono").value`)), "nội dung SKILL.md có đúng lời dặn");
@@ -208,7 +209,8 @@ try {
   await ask("Khi so sánh các gói sản phẩm hãy dùng bảng");
   await until(`!!document.querySelector(".ss-chip")`, 8000, "repeat chip");
   ok(/2 lần|2 times/.test(await ev(`document.querySelector(".ss-chip").textContent`)), "dặn lại ở đoạn chat khác → gợi ý \"đã dặn 2 lần\"");
-  await click(`document.querySelector(".ss-chip .lnk")`, "save chip 2"); await sleep(500);
+  await click(`document.querySelector(".ss-chip .lnk")`, "save chip 2");
+  await until(`!!document.querySelector(".ss-modal")`, 8000, "save modal 2");
   ok(await ev(`document.querySelectorAll(".ss-rule").length`) === 2, "hộp lưu liệt kê cả hai lời dặn để chọn");
   await click(`document.querySelector(".ss-modal .btn:not(.dark)")`, "cancel"); await sleep(300);
   await click(`document.querySelector(".ss-chip .icon-btn")`, "dismiss"); await sleep(300);

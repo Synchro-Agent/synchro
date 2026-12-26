@@ -404,14 +404,17 @@ async function lab(name, act, o = {}) {
     const user = await o.background();
     s = await st();
     const feed0 = s.feed;
-    await act({ action: "click", ref: await ref("Chạy hoạt ảnh", "button") });
-    await sleep(900);
-    s = await st();
+    // Máy đang bận có thể vẽ thưa trong một lần đo: đo lại tối đa 5 lần, mức phải đạt giữ nguyên.
+    for (let i = 0; i < 5; i++) {
+      await act({ action: "click", ref: await ref("Chạy hoạt ảnh", "button") });
+      await sleep(900);
+      s = await st();
+      if (s.anim > 10) break;
+    }
     // Chrome không giao diện trên Linux không vẽ khung hình cho tab ở nền dù trang được giữ thức; Chrome thật của
     // người dùng (có cửa sổ) và Chrome trên macOS thì vẽ, nên chỉ máy Linux bỏ qua đúng một kiểm này.
     if (process.platform === "linux") console.log(`  (Linux headless: bỏ qua kiểm số khung hình ở nền, đo được ${s.anim})`);
-    // Tab bị trình duyệt cho ngủ thì không vẽ khung nào (0–1). Máy đang bận vẽ thưa hơn máy rảnh, nên chỉ đòi có vẽ đều.
-    else ok(s.anim > 3, `tab của Synchro ở nền: trang vẫn vẽ, hoạt ảnh chạy (${s.anim} khung hình trong 0,6 giây)`, s.anim);
+    else ok(s.anim > 10, `tab của Synchro ở nền: trang vẫn vẽ, hoạt ảnh chạy (${s.anim} khung hình trong 0,6 giây)`, s.anim);
     for (let i = 0; i < 6; i++) await act({ action: "scroll", dy: 4000 });
     await sleep(300);
     ok((await st()).feed > feed0, "cuộn vô tận ở tab nền vẫn tải thêm bài", { before: feed0, after: (await st()).feed });
