@@ -15,8 +15,7 @@ const FIND_TOOL = {
   name: FIND_IMAGES,
   description: "Tìm ảnh thật có giấy phép mở (Wikipedia, Wikimedia Commons, Openverse), trả về trong tối đa 25 giây:"
     + " một tấm ghép đánh số, kèm địa chỉ nhúng, tác giả, giấy phép, trang nguồn của từng ảnh. Mỗi lần gọi tối đa 8"
-    + " truy vấn, 40 ảnh. Người, địa điểm, sự kiện, loài vật, món ăn có thật: luôn ghi article, kết quả đúng và nhiều"
-    + " hơn từ khóa.",
+    + " truy vấn, 40 ảnh. Có bài Wikipedia thì luôn ghi article: đúng và nhiều hơn từ khóa.",
   input_schema: {
     type: "object",
     properties: {
@@ -47,14 +46,12 @@ const FIND_TOOL = {
 const PICTURE_RULES = `<real_pictures>
 Cần ảnh có thật (người, nơi chốn, sự kiện, đồ vật, món ăn, loài vật): gọi find_images, dồn mọi truy vấn vào một lần gọi.
 Không viết script hay mở trình duyệt để tìm ảnh, không tự nhớ hay đoán địa chỉ ảnh.
-- Xem tấm ghép rồi chọn ảnh đúng nội dung, nét, hợp bố cục. Ảnh ghi CHƯA XEM ĐƯỢC chỉ dùng khi tên và mô tả nói rõ là
-  đúng.
-- Đặt nguyên địa chỉ ở dòng "nhúng" vào src hoặc url(...): đổi số px trong địa chỉ là ảnh không tải được.
+- Xem tấm ghép, chọn ảnh đúng nội dung, nét, hợp bố cục. Ảnh CHƯA XEM ĐƯỢC chỉ dùng khi tên và mô tả nói rõ là đúng.
+- Đặt nguyên địa chỉ ở dòng "nhúng" vào src hoặc url(...): đổi số px là ảnh không tải được.
 - Ghi nguồn mọi ảnh đã dùng, kể cả ảnh phạm vi công cộng: tác giả, giấy phép, link trang nguồn (chú thích nhỏ dưới
   ảnh, hoặc một trang nguồn ảnh ở cuối).
 - Còn thiếu: gọi thêm một lần với tên bài hoặc từ khóa khác, rồi làm tiếp với ảnh đang có.
-- Cần tệp ảnh trong hộp cát (PowerPoint, Word, PDF, video): run_code tải đúng các địa chỉ nhúng đã chọn, mỗi lúc tối đa
-  2 ảnh.
+- Cần tệp ảnh (PowerPoint, Word, PDF, video): run_code tải đúng các địa chỉ nhúng đã chọn, mỗi lúc tối đa 2 ảnh.
 </real_pictures>`;
 
 export const buildTools = (o: BuildTurn) => [...(picturesOn(o) ? [FIND_TOOL] : []), ...(o.team ? [TEAM_TOOL] : [])];
