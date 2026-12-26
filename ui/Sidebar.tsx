@@ -168,7 +168,21 @@ export const Sidebar = memo(function Sidebar({ view, cur, curProj, approvalChat,
   // Thanh bên: danh sách dài chia trang gọn (20 đoạn chat / trang), không phải cuộn mãi.
   const pinPj = new Set(projects.filter((p) => p.pinned && !p.archived).map((p) => p.id));
   const pgArch = usePage(archived, 20);
-  const pgRest = usePage(visible.filter((c) => !c.pinned && !(c.project !== undefined && pinPj.has(c.project))), 20);
+  const rest = visible.filter((c) => !c.pinned && !(c.project !== undefined && pinPj.has(c.project)));
+  const pgRest = usePage(rest, 20);
+  // Đổi tên gọi từ thanh trên: ô sửa nằm ở hàng của đoạn chat, mà hàng đó có khi ở nhóm đang gập, trang khác hay bị lọc
+  // thẻ che. Mở đúng chỗ, không thì bấm Đổi tên mà không thấy gì.
+  useEffect(() => {
+    const c = renaming === null ? undefined : all.find((y) => y.id === renaming);
+    if (!c) return;
+    if (tagFilter && (c.archived || !hasTag(c.tags, tagFilter))) setTagFilter(null);
+    const at = (l: SideChat[]) => Math.floor(Math.max(0, l.findIndex((y) => y.id === c.id)) / 20) + 1;
+    if (c.archived) { sb.exit(); setArchOpen(true); pgArch.setPage(at(archived)); }
+    else if (c.project !== undefined && pinPj.has(c.project)) {
+      setPinOpen(true); setPjClosed({ ...pjClosed, [c.project]: false });
+    } else if (c.pinned) setPinOpen(true);
+    else { setRecentOpen(true); pgRest.setPage(at(rest)); }
+  }, [renaming]); // eslint-disable-line react-hooks/exhaustive-deps
   const sidePager = (pg: { page: number; pages: number; from: number; to: number; total: number; setPage: (n: number) => void }) => <Pager compact page={pg.page} pages={pg.pages} from={pg.from} to={pg.to} total={pg.total} onPage={pg.setPage} />;
   const chatsOf = (l: SideItem[]) => l.map((it) => it.c);
   const sideActs: BulkAct<SideItem>[] = [

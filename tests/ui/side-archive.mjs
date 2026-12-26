@@ -17,7 +17,7 @@ const bundle = await bundleUi(`
 import { useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { Sidebar } from "./ui/Sidebar";
-import { useChatStore } from "./ui/chatstore.client";
+import { useChatStore, useSideUi } from "./ui/chatstore.client";
 import { I18n, useLangReady } from "./ui/i18n";
 import { setUserScope } from "./ui/userscope";
 setUserScope("U1");
@@ -25,6 +25,10 @@ window.said = []; window.news = 0;
 const at = (id, title, more) => ({ id, title, msgs: [{ role: "user", text: title, time: id }], ...more });
 useChatStore.getState().setChats([at(3, "Kế hoạch tháng 12"), at(2, "Bài thuyết trình"), at(1, "Công thức phở", { pinned: true })]);
 useChatStore.getState().setCur(3);
+window.rename = (id) => useSideUi.getState().setRenaming(id);
+window.keep = (id) => useChatStore.getState().archiveChats([id], true);
+window.many = () => useChatStore.getState().setChats((l) => [...Array.from({ length: 30 },
+  (_, i) => at(100 + i, "Đoạn " + i)), ...l]);
 window.titles = () => useChatStore.getState().chats.filter((c) => c.archived).map((c) => c.id);
 const App = () => {
   const ready = useLangReady(), [cur] = useState(3);
@@ -100,6 +104,23 @@ try {
     ok((await c.ev(`window.titles()`)).length === 3, "chọn hàng loạt rồi cất", await c.ev(`window.titles()`));
     ok(await c.ev(`window.news`) === 1, "đoạn đang mở cũng bị cất: về trang chat mới", await c.ev(`window.news`));
   }
+  console.log("── đổi tên từ thanh trên");
+  await c.P("Page.navigate", { url: `${base}/?lang=vi&th=light` });
+  await c.until(`document.querySelectorAll(".chat-item").length === 3`, 15000);
+  // Ô sửa thấy được và đang có con trỏ: gõ là vào ngay.
+  const EDIT = `(() => { const e = document.activeElement, r = e.getBoundingClientRect(), f = e.closest(".fold");
+    return e.tagName === "INPUT" && r.height > 20 && (!f || f.classList.contains("open")) ? e.value : ""; })()`;
+  const rename = async (id) => { await c.ev(`window.rename(${id})`); await sleep(500); return c.ev(EDIT); };
+  await c.ev(`window.keep(2)`);
+  await sleep(200);
+  ok(await rename(2) === "Bài thuyết trình", "đoạn đã lưu trữ, nhóm đang gập: nhóm mở ra với ô sửa", await c.ev(EDIT));
+  await c.ev(`window.rename(null)`);
+  await c.ev(`${HEAD("Đã ghim")}.click()`);
+  await sleep(400);
+  ok(await rename(1) === "Công thức phở", "đoạn đã ghim, nhóm đang gập", await c.ev(EDIT));
+  await c.ev(`window.rename(null); window.many()`);
+  await sleep(300);
+  ok(await rename(3) === "Kế hoạch tháng 12", "đoạn ở trang sau của danh sách", await c.ev(EDIT));
   ok(!c.logs.length, "không có ngoại lệ JS", c.logs);
 } finally {
   c.close();
