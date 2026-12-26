@@ -1,6 +1,6 @@
 "use client";
-// Nút và menu chọn model của ô soạn tin: Tự động, các hãng đã kết nối (mỗi hãng một menu con), và thanh trượt mức nỗ lực
-// ở cuối (ui/efforttrack.tsx) - chỗ duy nhất chọn mức nỗ lực trên web.
+// Nút và menu chọn model của ô soạn tin: Tự động, các hãng đã kết nối (mỗi hãng một menu con), và thanh trượt mức nỗ
+// lực ở cuối (ui/efforttrack.tsx) - chỗ duy nhất chọn mức nỗ lực trên web.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   allowsModel, AUTO_EFFORTS, clampEffort, codeGroups, codeViewOnly, effortCap, isEffort, modelEfforts, type Effort,
@@ -30,8 +30,8 @@ export const EFFORT_NAMES: Record<Effort, string> = {
 const ModelsLoading = () => <div className="mload" role="status"><Spinner className="art-spin sm" />
   <span>Đang tải danh sách model…</span></div>;
 const ProviderSub = lazyView(() => import("./modellist").then((m) => m.ProviderSub), <ModelsLoading />);
-// Mạng chậm: giữ sẵn chỗ cao bằng thanh (104px, efforttrack.css), không thì thanh về làm menu cao thêm, các hãng trượt đi
-// dưới con trỏ và menu con đang mở đổi sang hãng khác.
+// Mạng chậm: giữ sẵn chỗ cao bằng thanh (104px, efforttrack.css), không thì thanh về làm menu cao thêm, các hãng
+// trượt đi dưới con trỏ và menu con đang mở đổi sang hãng khác.
 const EffortTrack = lazyView(() => import("./efforttrack").then((m) => m.EffortTrack),
   <div style={{ height: 104 }} aria-hidden />);
 
@@ -60,7 +60,8 @@ function flashModel(from: HTMLElement | null) {
   setTimeout(() => { delete box.dataset.fiber; }, 900);
 }
 
-export function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m: string) => void; prefix?: string }) {
+export function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m: string) => void;
+  prefix?: string }) {
   const [mm, setMm] = useState(false);
   // Lệnh /model trong ô soạn tin mở menu này.
   useEffect(() => {
@@ -97,9 +98,9 @@ export function ModelPicker({ model, setModel, prefix }: { model: string; setMod
   // Đổi model giữ mức gần nhất model mới có; lựa chọn gốc vẫn còn, quay lại model cũ thì mức cũ trở lại.
   const eff = clampEffort(isEffort(effort) ? effort : "medium", cap, levels);
   useEffect(() => { setActiveEffort(autoEff ? "auto" : eff); }, [eff, autoEff]);
-  // Danh sách model mở ngang hàng với tên hãng; không đủ chỗ phía dưới thì neo vào đáy menu và mọc lên trên, dài quá thì cuộn.
-  // Đo chiều cao thật của khung lúc nó gắn vào trang (MsubBody): ước lượng theo số dòng từng bỏ sót ghi chú gói, nên danh sách Gemini
-  // bị đặt ngang hàng rồi phải cuộn trong một khung thấp dù phía trên còn nhiều chỗ.
+  // Danh sách model mở ngang hàng với tên hãng; không đủ chỗ phía dưới thì neo vào đáy menu và mọc lên trên, dài quá
+  // thì cuộn. Đo chiều cao thật của khung lúc nó gắn vào trang (MsubBody): ước lượng theo số dòng từng bỏ sót ghi chú
+  // gói, nên danh sách Gemini bị đặt ngang hàng rồi phải cuộn trong một khung thấp dù phía trên còn nhiều chỗ.
   const subAnchor = useRef({ off: 0, below: 0, menuBottom: 0 });
   // Cửa sổ hẹp: danh sách model nằm đè lên menu, rê chuột mà mở thì nó hiện ngay dưới con trỏ và cú bấm vào tên hãng
   // rơi trúng một model. Không đủ chỗ hai bên thì chỉ mở khi bấm.
@@ -114,7 +115,8 @@ export function ModelPicker({ model, setModel, prefix }: { model: string; setMod
     const off = el.offsetTop - (el.closest(".mm-list")?.scrollTop ?? 0);
     subAnchor.current = { off, below, menuBottom: menu.bottom };
     if (id === sub) return;
-    // Chỗ tạm ngang hàng với tên hãng cho lúc danh sách chưa về; danh sách về thì placeSub đo và đặt lại theo chiều cao thật.
+    // Chỗ tạm ngang hàng với tên hãng cho lúc danh sách chưa về; danh sách về thì placeSub đo và đặt lại theo chiều
+    // cao thật.
     setSubPos(below >= 140 ? { top: off - 6 } : { bottom: 0 });
     setSub(id);
   };
@@ -131,20 +133,23 @@ export function ModelPicker({ model, setModel, prefix }: { model: string; setMod
   };
   const mref = useClickAway(() => { setMm(false); setSub(null); });
   const close = () => { setMm(false); setSub(null); };
-  // Đo trước khi vẽ: mở bằng bàn phím, menu con từng hiện ở chỗ cũ rồi mới nhảy, phần dời vào màn hình tính theo chỗ cũ nên cách menu chính 80-200px.
+  // Đo trước khi vẽ: mở bằng bàn phím, menu con từng hiện ở chỗ cũ rồi mới nhảy, phần dời vào màn hình tính theo chỗ
+  // cũ nên cách menu chính 80-200px.
   useLayoutEffect(() => {
     if (!sub) return;
     const m = mref.current?.querySelector(".model-menu") as HTMLElement | null;
     if (!m) return;
     const r = m.getBoundingClientRect();
     const w = 260, vw = window.innerWidth;
-    // Ưu tiên bên phải menu, rồi bên trái; màn hình hẹp quá thì đặt sát mép phải màn hình (đè lên menu) để không bị cắt.
+    // Ưu tiên bên phải menu, rồi bên trái; màn hình hẹp quá thì đặt sát mép phải màn hình (đè lên menu) để không bị
+    // cắt.
     let x = r.right + 8;
     if (x + w > vw - 8) { x = r.left - 8 - w; if (x < 8) x = Math.max(8, vw - 8 - w); }
     setSubLeft(x - r.left);
   }, [sub, mm]); // eslint-disable-line react-hooks/exhaustive-deps
   // Đổi chỗ mà không đổi cỡ thì bộ theo dõi kích thước không báo: tính lại phần dời ngay.
-  useLayoutEffect(() => { mref.current?.querySelectorAll<HTMLElement>(".model-sub").forEach(fitFloat); }, [sub, subLeft, subPos]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { mref.current?.querySelectorAll<HTMLElement>(".model-sub").forEach(fitFloat); }, [sub,
+    subLeft, subPos]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (mm) { refreshModels(); ProviderSub.preload(); EffortTrack.preload(); } }, [mm]);
   // Mỗi lần mở menu, các hãng trở về đội hình ngắn (không giữ "Xem tất cả model" của lần trước).
   useEffect(() => { if (mm) setAllFor(new Set()); }, [mm]);
@@ -154,7 +159,8 @@ export function ModelPicker({ model, setModel, prefix }: { model: string; setMod
     if (!mm) { setShift(0); return; }
     // Menu canh mép phải theo nút; đo sau khi menu đã gắn (bỏ qua hiệu ứng phóng to lúc mở).
     const raf = requestAnimationFrame(() => {
-      const m = mref.current?.querySelector(".model-menu") as HTMLElement | null, w = mref.current?.getBoundingClientRect();
+      const m = mref.current?.querySelector(".model-menu") as HTMLElement | null,
+        w = mref.current?.getBoundingClientRect();
       if (!m || !w) return;
       const left = w.right - m.offsetWidth, vw = window.innerWidth;
       setShift(left < 12 ? 12 - left : w.right > vw - 12 ? vw - 12 - w.right : 0);
@@ -195,7 +201,8 @@ export function ModelPicker({ model, setModel, prefix }: { model: string; setMod
   const showEff = !!eLabel && !(model === AUTO && autoEff);
   const none = loaded && !providers.length;
   return (
-    <div ref={mref} style={{ position: "relative" }} onKeyDown={(e) => { if (e.key === "ArrowLeft" && sub && (e.target as HTMLElement).closest(".model-sub")) setSub(null); }}>
+    <div ref={mref} style={{ position: "relative" }} onKeyDown={(e) => { if (e.key === "ArrowLeft" && sub
+      && (e.target as HTMLElement).closest(".model-sub")) setSub(null); }}>
       <button className="model-btn" data-tip="Chọn model"
         aria-label={prefix
           ? `${prefix}: ${none ? tr("Chưa có model") : model ? tr(modelName(model)) : tr("Chọn model")}` : undefined}
@@ -204,19 +211,26 @@ export function ModelPicker({ model, setModel, prefix }: { model: string; setMod
         onClick={() => { setMm(!mm); setSub(null); }}>{!none && model ? (
           model === AUTO ? <span className="vlogo" style={LOGO16} aria-hidden><I.Sparkle size={16} /></span>
             : <ModelLogo k={model} />) : null}{prefix ? (
-        // Trong Synchro Code: thêm tiền tố "Model:" để phân biệt với hai nút "Chế độ"/"Quyền" bên cạnh; dưới 1100px CSS ẩn nhãn, chỉ còn icon.
-        <span className="mp-lbl"><span className="mp-k">{prefix}</span>: {none ? "Chưa có model" : model ? modelName(model) : "Chọn model"}{showEff && <> <span className="muted">{eLabel}</span></>}</span>
-      ) : (<>{none ? "Chưa có model" : model ? modelName(model) : "Chọn model"}{showEff && <> <span className="muted">{eLabel}</span></>}</>)}<I.Chevron size={14} /></button>
-      <Menu open={mm} className="model-menu" style={{ position: "absolute", maxHeight: room, ...(shift ? { translate: `${shift}px 0` } : {}) }}>
+        // Trong Synchro Code: thêm tiền tố "Model:" để phân biệt với hai nút "Chế độ"/"Quyền" bên cạnh; dưới 1100px
+        // CSS ẩn nhãn, chỉ còn icon.
+        <span className="mp-lbl"><span className="mp-k">{prefix}</span>: {none ? "Chưa có model" : model
+          ? modelName(model) : "Chọn model"}{showEff && <> <span className="muted">{eLabel}</span></>}</span>
+      ) : (<>{none ? "Chưa có model" : model ? modelName(model) : "Chọn model"}{showEff
+        && <> <span className="muted">{eLabel}</span></>}</>)}<I.Chevron size={14} /></button>
+      <Menu open={mm} className="model-menu" style={{ position: "absolute", maxHeight: room, ...(shift
+        ? { translate: `${shift}px 0` } : {}) }}>
         {none && (
           <div className="mempty">
             <b>Chưa kết nối model nào</b>
-            <span>{me?.isAdmin ? "Đăng nhập gói Claude, ChatGPT, Gemini hoặc Grok của bạn, hoặc nhập khóa API dùng chung." : "Đăng nhập gói Claude, ChatGPT, Gemini hoặc Grok của bạn để bắt đầu."}</span>
-            <button className="btn dark" onClick={() => { close(); openSettings?.("Providers"); }}>Mở Cài đặt → Providers</button>
+            <span>{me?.isAdmin
+              ? "Đăng nhập gói Claude, ChatGPT, Gemini hoặc Grok của bạn, hoặc nhập khóa API dùng chung."
+              : "Đăng nhập gói Claude, ChatGPT, Gemini hoặc Grok của bạn để bắt đầu."}</span>
+            <button className="btn dark" onClick={() => { close(); openSettings?.("Providers");
+              }}>Mở Cài đặt → Providers</button>
           </div>
         )}
-        {/* Khung kính không tự cuộn (nền và viền của nó sẽ trôi theo): phần cuộn là danh sách hãng. Cuộn thì menu con mất
-            chỗ neo nên đóng lại. */}
+        {/* Khung kính không tự cuộn (nền và viền của nó sẽ trôi theo): phần cuộn là danh sách hãng. Cuộn thì menu con
+            mất chỗ neo nên đóng lại. */}
         <div className="mm-list" onScroll={() => setSub(null)}>
         {!none && (
           <button className="menu-item mline mauto" onClick={() => pick(AUTO)} onMouseEnter={() => setSub(null)}>
@@ -230,7 +244,10 @@ export function ModelPicker({ model, setModel, prefix }: { model: string; setMod
         {/* Danh sách chưa về (máy chủ vừa khởi động lại còn kiểm tra đăng nhập gói): báo đang tải thay vì để trống. */}
         {!loaded && <ModelsLoading />}
         {providers.map((pv) => (
-          <button key={pv.id} aria-haspopup="menu" aria-expanded={sub === pv.id} className={`menu-item mline mprov ${sub === pv.id ? "is-sel" : ""}`} onClick={(e) => hoverProv(pv.id, e.currentTarget)} onMouseEnter={(e) => { if (beside()) hoverProv(pv.id, e.currentTarget); }}>
+          <button key={pv.id} aria-haspopup="menu" aria-expanded={sub === pv.id}
+            className={`menu-item mline mprov ${sub === pv.id ? "is-sel" : ""}`}
+            onClick={(e) => hoverProv(pv.id, e.currentTarget)}
+            onMouseEnter={(e) => { if (beside()) hoverProv(pv.id, e.currentTarget); }}>
             <ProviderLogo p={pv} /><span className="mname-t" data-notr>{gname(pv)}</span>
             <span className="sc">
               {pv.models.some((m) => m.key === model) && <i className="dot" />}<I.ChevronR size={16} /></span>
@@ -241,7 +258,8 @@ export function ModelPicker({ model, setModel, prefix }: { model: string; setMod
         {!none && loaded && <EffortTrack levels={levels} vendor={model === AUTO ? AUTO : kind} cap={cap}
           value={autoEff ? AUTO : eff} onPick={setEffort} onEnter={() => setSub(null)} />}
         {providers.map((pv) => (
-          <Menu key={pv.id} open={sub === pv.id} className="model-sub msub-models" style={{ ...subX, ...subPos, width: 260 }}>
+          <Menu key={pv.id} open={sub === pv.id} className="model-sub msub-models" style={{ ...subX, ...subPos,
+            width: 260 }}>
             {pv.plan && <PlanNote pv={pv} />}
             <ProviderSub pv={pv} on={sub === pv.id} place={placeSub} model={model} ok={ok} pick={pick}
               opts={{ selected: model, code: !!prefix, agent: !!pv.code?.on, ownPlans, kind: pv.kind, ok: can }}
@@ -253,13 +271,15 @@ export function ModelPicker({ model, setModel, prefix }: { model: string; setMod
   );
 }
 
-// Ghi chú gói subscription trong menu con của hãng: gói hết hạn mức (đề nghị dùng khóa API, chỉ chuyển khi người dùng bấm),
-// đang dùng khóa API thay gói (quay lại gói), hay cần đăng nhập lại.
+// Ghi chú gói subscription trong menu con của hãng: gói hết hạn mức (đề nghị dùng khóa API, chỉ chuyển khi người dùng
+// bấm), đang dùng khóa API thay gói (quay lại gói), hay cần đăng nhập lại.
 
 function PlanNote({ pv }: { pv: ProviderInfo }) {
   const p = pv.plan!;
   const at = (t: number) => resetClock(t, getLang());
-  const set = (on: boolean) => fetch(`/api/engines/${p.cli}/use-api`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ on }) }).then(() => refreshModels()).catch(() => {});
+  const set = (on: boolean) => fetch(`/api/engines/${p.cli}/use-api`, { method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ on }) }).then(() => refreshModels()).catch(() => {});
   if (pv.source === "api" && p.usingApiUntil) return (
     <div className="msub-note msub-plan">
       <span>{tf("Đang dùng khóa API dùng chung thay gói tới {at}.", { at: at(p.usingApiUntil) })}</span>

@@ -41,7 +41,7 @@ const VENDOR: Record<string, Partial<Record<EffortPick, string>>> = {
 const GIVE = 0.18;
 // Sai số khi ngón tay chạm rồi thả tại chỗ: dưới mức này là bấm, không phải kéo.
 const SLOP = 4;
-/** Hút nhẹ về nấc gần nhất: gần nấc thì núm đi chậm lại, giữa hai nấc thì đi nhanh; lệch con trỏ nhiều nhất ~5% một nấc. */
+/** Hút nhẹ về nấc gần nhất: gần nấc núm đi chậm lại, giữa hai nấc đi nhanh; lệch con trỏ nhiều nhất ~5% một nấc. */
 const magnet = (x: number) => {
   const n = Math.round(x), d = x - n, a = Math.abs(d) * 2;
   return n + Math.sign(d) * (0.45 * a + 0.55 * a ** 1.6) / 2;

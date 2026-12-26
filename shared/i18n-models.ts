@@ -17,7 +17,7 @@ export const MODELS_EN2VI: Record<string, string> = {
 };
 export const MODELS_VI2EN: Record<string, string> = {
   // Thanh trượt mức nỗ lực (ui/efforttrack.tsx).
-  "Tối thiểu": "Minimal",
+  "Tối thiểu": "Min",
   "Gần như không suy nghĩ, trả lời nhanh nhất": "Almost no thinking, fastest replies",
   "Nhanh, ít tốn hạn mức, hợp câu hỏi đơn giản": "Fast and light on your limits, for simple questions",
   "Cân bằng chất lượng, tốc độ và hạn mức": "Balances quality, speed and usage",

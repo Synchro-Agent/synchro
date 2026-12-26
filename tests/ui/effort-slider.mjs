@@ -27,7 +27,8 @@ import { I18n, loadDict, setPageLang } from "./ui/i18n";
 import { usePref } from "./ui/store";
 import { setUserScope } from "./ui/userscope";
 setUserScope("U1"); installA11y();
-window.active = getActiveEffort; window.lang = (l) => loadDict(l).then(() => { document.documentElement.lang = l; setPageLang(l); });
+window.active = getActiveEffort; window.lang = (l) => loadDict(l).then(() => { document.documentElement.lang = l;
+  setPageLang(l); });
 // Đếm số lần lưu: bộ nhớ của trình duyệt chỉ được ghi một lần cho mỗi lần thả tay.
 window.writes = [];
 const set = Storage.prototype.setItem;
@@ -55,11 +56,14 @@ const PROVIDERS = [
   { id: "anthropic", name: "Claude", kind: "anthropic", source: "plan", plan: plan("claude"),
     models: [m("sub-claude/opus", "Claude Opus 5.6"), m("sub-claude/haiku", "Claude Haiku 4.5", [])] },
   { id: "openai", name: "ChatGPT", kind: "openai", source: "plan", plan: plan("codex"),
-    models: [m("sub-codex/gpt-6.1-sol", "GPT-6.1 Sol"), m("sub-codex/gpt-5.5", "GPT-5.5", ["low", "medium", "high", "extra"])] },
-  { id: "google", name: "Gemini", kind: "google", source: "api", models: [m("google/gemini-4-carbon", "Gemini 4 Carbon"),
+    models: [m("sub-codex/gpt-6.1-sol", "GPT-6.1 Sol"), m("sub-codex/gpt-5.5", "GPT-5.5",
+      ["low", "medium", "high", "extra"])] },
+  { id: "google", name: "Gemini", kind: "google", source: "api",
+    models: [m("google/gemini-4-carbon", "Gemini 4 Carbon"),
     m("google/gemini-helium", "Gemini Helium", ["minimal", "low", "medium", "high", "extra"])] },
   { id: "xai", name: "Grok", kind: "xai", source: "api", models: [m("xai/grok-4.7", "Grok 4.7")] },
-  { id: "deepseek", name: "DeepSeek", kind: "deepseek", source: "api", models: [m("deepseek/deepseek-flash", "DeepSeek Flash")] },
+  { id: "deepseek", name: "DeepSeek", kind: "deepseek", source: "api",
+    models: [m("deepseek/deepseek-flash", "DeepSeek Flash")] },
 ];
 let models = { providers: PROVIDERS, sharedApi: true, default: null, allowed: ["*"], effort: {}, replaced: {} };
 const TYPES = { ".js": "text/javascript", ".woff2": "font/woff2", ".svg": "image/svg+xml" };
@@ -82,23 +86,29 @@ const srv = http.createServer((req, res) => {
 });
 await new Promise((r) => srv.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${srv.address().port}`;
-const t = await openChrome({ base, port: Number(process.env.CDP_PORT ?? 9680), name: "effort", shots: process.env.SHOTS });
+const t = await openChrome({ base, port: Number(process.env.CDP_PORT ?? 9680), name: "effort",
+  shots: process.env.SHOTS });
 
 const mouse = (type, x, y) => t.P("Input.dispatchMouseEvent",
   { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
 const read = () => t.ev(`(() => {
-  const q = (s) => document.querySelector(".model-menu:not(.out) " + s), box = (e) => { const r = e.getBoundingClientRect();
+  const q = (s) => document.querySelector(".model-menu:not(.out) " + s),
+    box = (e) => { const r = e.getBoundingClientRect();
     return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; };
   const et = q(".et"), menu = document.querySelector(".model-menu:not(.out)");
   if (!et) return { none: true, open: !!menu, note: q(".eff-n")?.textContent ?? "" };
   const k = box(q(".et-knob"));
-  return { open: true, val: q(".eff-v").textContent, names: [...menu.querySelectorAll(".et-names span")].map((e) => e.textContent),
+  return { open: true, val: q(".eff-v").textContent,
+    names: [...menu.querySelectorAll(".et-names span")].map((e) => e.textContent),
     rail: box(q(".et-rail")), knob: k.x + k.w / 2, et: box(et), menu: box(menu), note: q(".eff-n").textContent,
-    cap: q(".eff-cap")?.textContent ?? "", hit: !!q(".eff-cap.hit"), locked: menu.querySelectorAll(".et-names .locked").length,
-    now: et.getAttribute("aria-valuenow"), max: et.getAttribute("aria-valuemax"), text: et.getAttribute("aria-valuetext"),
+    cap: q(".eff-cap")?.textContent ?? "", hit: !!q(".eff-cap.hit"),
+      locked: menu.querySelectorAll(".et-names .locked").length,
+    now: et.getAttribute("aria-valuenow"), max: et.getAttribute("aria-valuemax"),
+      text: et.getAttribute("aria-valuetext"),
     role: et.getAttribute("role"), btn: document.querySelector(".model-btn").textContent, writes: window.writes,
     clash: (() => { const b = [...menu.querySelectorAll(".et-names span")].map(box);
-      return b.some((x, i) => i && x.x < b[i - 1].r + 2) || b[0].x < box(menu).x + 8 || b.at(-1).r > box(menu).r - 8; })() };
+      return b.some((x, i) => i && x.x < b[i - 1].r + 2) || b[0].x < box(menu).x + 8
+        || b.at(-1).r > box(menu).r - 8; })() };
 })()`);
 const open = async (model, o = {}) => {
   models = { ...models, effort: o.caps ?? {} };
@@ -145,10 +155,12 @@ try {
     "thả ngoài menu: menu còn mở, núm về đúng nấc, lưu một lần", n);
   ok(/Cao hơn/.test(n.btn) && await t.ev(`window.active()`) === "extra", "nút model và lượt gửi dùng mức mới", n.btn);
   // Kéo đi rồi về đúng chỗ cũ: không lưu lại, núm không kẹt giữa chừng.
-  await mouse("mousePressed", at(n, 4), y); await mouse("mouseMoved", at(n, 2) + 9, y); await mouse("mouseMoved", at(n, 4) - 12, y);
+  await mouse("mousePressed", at(n, 4), y); await mouse("mouseMoved", at(n, 2) + 9, y); await mouse("mouseMoved",
+    at(n, 4) - 12, y);
   await mouse("mouseReleased", at(n, 4) - 12, y); await sleep(500);
   n = await read();
-  ok(n.writes.length === 1 && Math.abs(n.knob - at(n, 4)) < 1.5, "kéo rồi trả về chỗ cũ: không lưu lại, núm về đúng nấc", n);
+  ok(n.writes.length === 1 && Math.abs(n.knob - at(n,
+    4)) < 1.5, "kéo rồi trả về chỗ cũ: không lưu lại, núm về đúng nấc", n);
 
   console.log("2. Bấm và bàn phím");
   await t.click(at(n, 2) + 6, y); await sleep(350); n = await read();
@@ -156,7 +168,8 @@ try {
   const nm = await t.ev(`(() => { const r = [...document.querySelectorAll(".et-names span")].at(-1).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
   await t.click(...nm); await sleep(350); n = await read();
   ok(n.val === "Tối đa", "bấm lên tên mức", n);
-  await t.key("ArrowLeft"); n = await read(); ok(n.val === "Cao hơn" && /^Cao hơn\. /.test(n.text), "mũi tên trái, đọc tên mức", n);
+  await t.key("ArrowLeft"); n = await read(); ok(n.val === "Cao hơn"
+    && /^Cao hơn\. /.test(n.text), "mũi tên trái, đọc tên mức", n);
   await t.key("Home"); n = await read(); ok(n.val === "Tự động" && n.now === "0", "Home về Tự động", n);
   await t.key("End"); n = await read(); ok(n.val === "Tối đa" && n.open, "End tới mức cao nhất", n);
   await t.key("ArrowUp"); await sleep(60);
@@ -167,13 +180,16 @@ try {
   await shut();
 
   console.log("3. Mức theo hãng và model");
-  for (const [k, want] of [["sub-codex/gpt-5.5", "Tự động,Thấp,Trung bình,Cao,Cao hơn"], ["google/gemini-4-carbon", "Tự động,Thấp,Trung bình,Cao"],
-    ["google/gemini-helium", "Tự động,Tối thiểu,Thấp,Trung bình,Cao,Cao hơn"], ["xai/grok-4.7", "Tự động,Thấp,Trung bình,Cao,Cao hơn"],
+  for (const [k, want] of [["sub-codex/gpt-5.5", "Tự động,Thấp,Trung bình,Cao,Cao hơn"],
+    ["google/gemini-4-carbon", "Tự động,Thấp,Trung bình,Cao"],
+    ["google/gemini-helium", "Tự động,Tối thiểu,Thấp,Trung bình,Cao,Cao hơn"],
+      ["xai/grok-4.7", "Tự động,Thấp,Trung bình,Cao,Cao hơn"],
     ["deepseek/deepseek-flash", "Tự động,Thấp,Cao,Tối đa"], ["auto", "Tự động,Thấp,Trung bình,Cao,Tối đa"]]) {
     s = await open(k); ok(s.names?.join() === want, `${k}: ${want}`, s); await shut();
   }
   s = await open("sub-claude/haiku");
-  ok(s.none && s.open && s.note === "Model này không có mức nỗ lực để chọn." && !/Tự động/.test(await t.ev(`document.querySelector(".model-btn").textContent`)),
+  ok(s.none && s.open && s.note === "Model này không có mức nỗ lực để chọn."
+    && !/Tự động/.test(await t.ev(`document.querySelector(".model-btn").textContent`)),
     "model không có mức: một dòng, nút không ghi mức", s);
   await shut();
   s = await open("google/gemini-4-carbon", { pref: "max" });
@@ -187,7 +203,8 @@ try {
   ok(s.locked === 2 && /tối đa ở mức Cao/.test(s.cap) && s.max === "3", "hai mức trên bị khóa, có một dòng lý do", s);
   await t.click(at(s, 5), mid(s)); await sleep(400); n = await read();
   ok(n.val === "Thấp" && n.writes.length === 0 && n.hit, "bấm mức bị khóa: giữ nguyên, dòng lý do nổi lên", n);
-  await mouse("mousePressed", at(s, 1), mid(s)); await mouse("mouseMoved", at(s, 3), mid(s)); await mouse("mouseMoved", at(s, 5), mid(s));
+  await mouse("mousePressed", at(s, 1), mid(s)); await mouse("mouseMoved", at(s, 3), mid(s));
+    await mouse("mouseMoved", at(s, 5), mid(s));
   n = await read(); ok(n.knob < at(s, 3) + 20, "kéo quá mức được phép: núm dừng lại", n);
   await mouse("mouseReleased", at(s, 5), mid(s)); await sleep(450); n = await read();
   ok(n.val === "Cao" && n.writes.length === 1, "thả: ở mức cao nhất được phép", n);
@@ -197,13 +214,15 @@ try {
   await t.size(390, 844, true); await t.P("Emulation.setTouchEmulationEnabled", { enabled: true });
   s = await open("sub-claude/opus");
   ok(s.et.h >= 44 && s.menu.x >= 8 && s.menu.r <= 382, "vùng chạm cao ít nhất 44px, menu nằm trong màn hình", s);
-  const touch = (type, x, yy) => t.P("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y: yy }] });
+  const touch = (type, x, yy) => t.P("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? []
+    : [{ x, y: yy }] });
   const top0 = await t.ev(`scrollY + document.querySelector(".mm-list").scrollTop`);
   await touch("touchStart", at(s, 0), mid(s));
   for (let i = 1; i <= 20; i++) await touch("touchMove", at(s, 0) + (s.rail.w * 0.61 * i) / 20, mid(s) - i * 8);
   n = await read(); ok(n.val === "Cao" && n.writes.length === 0, "kéo bằng ngón tay, tay trượt lên vẫn kéo", n);
   await touch("touchEnd"); await sleep(450); n = await read();
-  ok(n.val === "Cao" && n.writes.length === 1 && n.open && await t.ev(`scrollY + document.querySelector(".mm-list").scrollTop`) === top0,
+  ok(n.val === "Cao" && n.writes.length === 1 && n.open
+    && await t.ev(`scrollY + document.querySelector(".mm-list").scrollTop`) === top0,
     "thả: lưu một lần, menu không đóng, không cuộn", n);
   await shut();
   await t.P("Emulation.setTouchEmulationEnabled", { enabled: false });
@@ -213,13 +232,15 @@ try {
     await t.ev(`window.lang(${JSON.stringify(lang)})`);
     for (const [w, h] of [[1440, 900], [1024, 768], [390, 844], [1440, 380], [844, 390]]) {
       await t.size(w, h, w < 500);
-      for (const [k, o] of [["google/gemini-helium", { pref: "extra" }], ["sub-claude/opus", { caps: { "*": "high" }, pref: "high" }],
+      for (const [k, o] of [["google/gemini-helium", { pref: "extra" }], ["sub-claude/opus",
+        { caps: { "*": "high" }, pref: "high" }],
         ["auto", { view: { down: true } }]]) {
         s = await open(k, o);
         ok(!s.none && !s.clash && s.et.y >= 0 && s.menu.y >= 4 && s.menu.b <= h - 4 && s.et.b <= s.menu.b,
           `${lang} ${w}x${h} ${k}: thanh thấy trọn, tên mức không đè nhau`, s);
         if (process.env.SHOTS) {
-          for (const th of ["light", "dark"]) { await t.theme(th); await sleep(150); await t.shot(`${lang}-${w}x${h}-${k.split("/").pop()}-${th}`); }
+          for (const th of ["light", "dark"]) { await t.theme(th); await sleep(150);
+            await t.shot(`${lang}-${w}x${h}-${k.split("/").pop()}-${th}`); }
           await t.theme("light");
         }
         await shut();
