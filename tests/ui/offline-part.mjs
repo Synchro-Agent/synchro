@@ -72,4 +72,4 @@ try {
 } catch (e) { ok(false, "chạy hết bài", e.message); }
 finally { t.close(); srv.close(); bundle.remove(); }
 console.log(`\n${pass} passed, ${fail} failed`);
-process.exitCode = fail ? 1 : 0;
+process.exit(fail ? 1 : 0);

@@ -95,4 +95,4 @@ try {
   chrome.kill();
 }
 console.log(fail ? `\n${fail} lỗi` : "\nTất cả đạt");
-process.exitCode = fail ? 1 : 0;
+process.exit(fail ? 1 : 0);

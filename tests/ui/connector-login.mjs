@@ -240,4 +240,4 @@ try {
   chrome.kill();
 }
 console.log(fails ? `\n${fails} lỗi` : "\nTất cả đạt");
-process.exitCode = fails ? 1 : 0;
+process.exit(fails ? 1 : 0);

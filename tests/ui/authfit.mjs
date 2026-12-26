@@ -147,4 +147,4 @@ try {
 }
 console.log(fails ? `\n${fails} lỗi` : "\nTất cả đạt");
 console.log("Ảnh chụp: " + SCR);
-process.exitCode = fails ? 1 : 0;
+process.exit(fails ? 1 : 0);
