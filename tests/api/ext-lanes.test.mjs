@@ -266,6 +266,20 @@ try {
       "tạm dừng Web: Desktop vẫn chạy, Web chờ");
     C.pause(false, "web");
     ok((await p).value === "2", "Tiếp tục thì chạy nốt");
+    // Tạm dừng bằng nút ở Synchro.
+    C.pauseFar(true, "web", "web");
+    ok(C.status().lanes.web.paused && !C.status().lanes.desktop.paused, "Synchro tạm dừng Web: chỉ làn Web dừng");
+    const last = () => C.sent.filter((m) => m.t === "status" && m.s === "web").at(-1);
+    await sleep(20);
+    ok(last()?.paused && last().far === true, "báo rõ tạm dừng từ Synchro", last());
+    C.pauseFar(false, "web", "web");
+    ok(!C.status().lanes.web.paused, "Synchro tạm dừng thì Synchro cho chạy tiếp được");
+    C.pause(true, "web");
+    C.pauseFar(true, "web", "web"); C.pauseFar(false, "web", "web");
+    await sleep(20);
+    ok(C.status().lanes.web.paused && last().far === false,
+      "người dùng tạm dừng trên Chrome: lệnh từ Synchro không mở được", last());
+    C.pause(false, "web");
     const s = tabOf(C, "desktop");
     W.chrome.debugger.onEvent.fire({ tabId: s }, "Runtime.bindingCalled", { name: "__synchroStop", payload: "stop" });
     await sleep(20);

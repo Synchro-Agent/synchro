@@ -143,7 +143,7 @@ export function createRelay({ log = () => {}, stickyWait = STICKY_WAIT_MS, silen
           name: String(j.name ?? "").slice(0, 80), browser: String(j.browser ?? "").slice(0, 40),
           version: String(j.version ?? "").slice(0, 40), ext: String(j.ext ?? "").slice(0, 20),
         };
-        c.lanes = Number(j.lanes) >= 1; c.oneTurn = Number(j.lanes) >= 2;
+        c.lanes = Number(j.lanes) >= 1; c.oneTurn = Number(j.lanes) >= 2; c.holds = Number(j.lanes) >= 3;
         c.status = { ...c.status, scope: j.scope === "group" ? "group" : "all" };
         break;
       case "status": {
@@ -201,7 +201,7 @@ export function createRelay({ log = () => {}, stickyWait = STICKY_WAIT_MS, silen
     }
     if (j.tabs !== undefined) o.tabs = Math.max(0, Number(j.tabs) || 0);
     if (j.acting !== undefined) o.acting = !!j.acting;
-    if (j.paused !== undefined) o.paused = !!j.paused;
+    if (j.paused !== undefined) { o.paused = !!j.paused; o.far = o.paused && !!j.far; }
     return o;
   };
 
@@ -255,7 +255,7 @@ export function createRelay({ log = () => {}, stickyWait = STICKY_WAIT_MS, silen
       log: logs.get(u) ?? [],
       devices: conns(u).map((c) => ({
         id: c.d, ...c.hello, ...c.status, since: c.at, seen: c.seen, last: c.last, active: c === cur, surface: c.s,
-        lanes: !!c.lanes, lane: c.lane,
+        lanes: !!c.lanes, holds: !!c.holds, lane: c.lane,
       })),
     };
   };
@@ -295,6 +295,13 @@ export function createRelay({ log = () => {}, stickyWait = STICKY_WAIT_MS, silen
     // Lượt đã hết trong lúc thao tác của nó còn đợi Chrome nối lại: nối lại rồi cũng không được chạy.
     for (const w of [...(waiting.get(u) ?? [])]) if (turn && w.turn === turn && (!s || w.s === s)) w.stop(byEnd());
   }
+  // Nút Tạm dừng / Tiếp tục ở Synchro. Kết nối đang mất thì không ghi lại để gửi sau: nối lại rồi mới đứng yên thì người
+  // dùng không hiểu vì sao. Trả lời có tiện ích nào nhận không (bản trước 1.2.2 không biết lệnh này).
+  function pause(u, s, on) {
+    const to = conns(u).filter((c) => c.holds);
+    for (const c of to) send(c, { t: on ? "pause" : "resume", ...(s ? { s } : {}) });
+    return to.length > 0;
+  }
   // Gỡ thiết bị: đóng kết nối của thiết bị đó (vé cũ hết hạn sau một phút, tiện ích không lấy được vé mới).
   const kick = (u, d) => {
     logs.set(u, (logs.get(u) ?? []).filter((x) => x.d !== d));
@@ -315,9 +322,10 @@ export function createRelay({ log = () => {}, stickyWait = STICKY_WAIT_MS, silen
       case "status": return info(u);
       case "stop": stop(u, s, turn); return { ok: true };
       case "release": release(u, s, turn); return { ok: true };
+      case "pause": case "resume": return { ok: pause(u, s, b.op === "pause") };
       case "kick": kick(u, String(b.d ?? "")); return { ok: true };
       default: throw new BrowserError(400, "Thao tác không hợp lệ.");
     }
   }
-  return { attach, call, info, notify, stop, release, kick, http };
+  return { attach, call, info, notify, stop, release, pause, kick, http };
 }
