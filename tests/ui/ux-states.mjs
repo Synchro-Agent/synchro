@@ -9,7 +9,7 @@ const B = process.env.BASE ?? "http://localhost:3200";
 const CDP = Number(process.env.CDP_PORT ?? 9347);
 const SCR = os.tmpdir() + "/synchro-ui/ux/";
 mkdirSync(SCR, { recursive: true });
-const PROF = SCR + "chrome-prof";
+const PROF = SCR + `chrome-prof-${CDP}`;
 rmSync(PROF, { recursive: true, force: true });
 const results = [];
 const ok = (c, n, x = "") => { results.push([!!c, n]); console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(x).slice(0, 300)); };

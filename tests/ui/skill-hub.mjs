@@ -12,7 +12,7 @@ const SCR = (await import("node:os")).tmpdir() + "/synchro-ui/";
 // Skill mẫu để thử kéo thả tệp vào Kho kỹ năng.
 mkdirSync(SCR + "hubfix", { recursive: true });
 writeFileSync(SCR + "hubfix/SKILL.md", "---\nname: meeting-notes\ndescription: Turn rough meeting notes into a clean summary with decisions, owners and deadlines.\n---\n# Meeting notes\nWrite a short summary, then a table of decisions with owner and deadline.\n");
-const DL = SCR + "dl", PROF = SCR + "chrome-prof";
+const DL = SCR + `dl-${CDP}`, PROF = SCR + `chrome-prof-${CDP}`;
 rmSync(DL, { recursive: true, force: true }); mkdirSync(DL, { recursive: true });
 rmSync(PROF, { recursive: true, force: true });
 const ONLY = process.argv[2] ?? "";

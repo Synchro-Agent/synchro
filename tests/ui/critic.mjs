@@ -10,7 +10,7 @@ const B = process.env.BASE ?? process.env.SYNCHRO_URL ?? "http://localhost:3200"
 const CDP = Number(process.env.CDP_PORT ?? 9337);
 const SCR = (await import("node:os")).tmpdir() + "/synchro-ui/";
 mkdirSync(SCR, { recursive: true });
-const PROF = SCR + "chrome-prof-critic";
+const PROF = SCR + `chrome-prof-critic-${CDP}`;
 rmSync(PROF, { recursive: true, force: true });
 
 const email = "admin@synchro.test", password = "synchro-mock-123";

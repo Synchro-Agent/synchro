@@ -10,7 +10,7 @@ const B = process.env.BASE ?? process.env.SYNCHRO_URL ?? "http://localhost:3200"
 const CDP = Number(process.env.CDP_PORT ?? 9337);
 const SCR = (await import("node:os")).tmpdir() + "/synchro-ui/";
 mkdirSync(SCR, { recursive: true });
-const DL = SCR + "dl-collab", PROF = SCR + "chrome-prof-collab";
+const DL = SCR + `dl-collab-${CDP}`, PROF = SCR + `chrome-prof-collab-${CDP}`;
 rmSync(DL, { recursive: true, force: true }); mkdirSync(DL, { recursive: true });
 rmSync(PROF, { recursive: true, force: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

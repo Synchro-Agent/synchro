@@ -9,7 +9,7 @@ const B = process.env.BASE ?? "http://localhost:3200", M = process.env.MOCK_URL 
 const CDP = process.env.CDP_PORT ?? 9334;
 const SCR = (await import("node:os")).tmpdir() + "/synchro-ui/";
 (await import("node:fs")).mkdirSync(SCR, { recursive: true });
-const DL = SCR + "dl", PROF = SCR + "chrome-prof";
+const DL = SCR + `dl-${CDP}`, PROF = SCR + `chrome-prof-${CDP}`;
 rmSync(DL, { recursive: true, force: true }); mkdirSync(DL, { recursive: true });
 rmSync(PROF, { recursive: true, force: true });
 const ONLY = process.argv[2] ?? "";

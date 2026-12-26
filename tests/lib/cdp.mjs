@@ -68,7 +68,8 @@ export async function ownChrome(name, args = []) {
 // args: cờ thêm cho Chrome (vd. giả làm máy đang để giao diện tối). prefs: cài đặt sẵn trong hồ sơ của Chrome (vd. mức
 // phóng trang mặc định, thứ không có cờ hay lệnh CDP nào đặt được).
 export async function openChrome({ base, port = 9360, name = "r9", shots, args = [], prefs }) {
-  const PROF = `${tmpdir()}/synchro-ui/chrome-prof-${name}`;
+  // Kèm cổng: hai lượt cùng một bài chạy cạnh nhau mà chung hồ sơ thì lượt sau xóa mất hồ sơ Chrome của lượt trước.
+  const PROF = `${tmpdir()}/synchro-ui/chrome-prof-${name}-${port}`;
   rmSync(PROF, { recursive: true, force: true });
   if (shots) mkdirSync(shots, { recursive: true });
   if (prefs) {

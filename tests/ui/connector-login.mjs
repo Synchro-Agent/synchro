@@ -9,7 +9,7 @@ const B = process.env.BASE ?? process.env.SYNCHRO_URL ?? "http://localhost:3200"
 const CDP = Number(process.env.CDP_PORT ?? 9353);
 const MCP = process.env.MCP_URL ?? "http://127.0.0.1:4011";
 const LLM = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
-const PROF = (await import("node:os")).tmpdir() + "/synchro-ui/chrome-prof-conn-login";
+const PROF = (await import("node:os")).tmpdir() + `/synchro-ui/chrome-prof-conn-login-${CDP}`;
 rmSync(PROF, { recursive: true, force: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let fails = 0;
