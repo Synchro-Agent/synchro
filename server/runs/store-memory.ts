@@ -23,6 +23,9 @@ const keyOf = (uid: string, sid: string) => `agent:${uid}:${sid}`;
 // Lượt đã lưu trọn vào phiên (bật đồng bộ) chỉ giữ thêm SAVED_KEEP_MS cho trình duyệt đang nối lại giữa chừng: sau đó trình duyệt mở phiên thấy máy chủ
 // không còn lượt (gone) thì lấy kết quả đã lưu, không cần cả bộ đệm sự kiện (tới 16 MB mỗi lượt) nằm trong bộ nhớ thêm một giờ.
 const KEEP_MS = Number(process.env.SYNCHRO_AGENT_KEEP_MS) || 3_600_000, SAVED_KEEP_MS = Number(process.env.SYNCHRO_AGENT_SAVED_KEEP_MS) || 5 * 60_000, MAX_RUN_MS = 2 * 3_600_000, ASK_WAIT_MS = Number(process.env.SYNCHRO_ASK_WAIT_MS) || 30 * 60_000, SAVE_MS = 10_000;
+/** Lý do phiên "Cần bạn" ở danh sách phiên. */
+const waitReason = (e: Extract<AgentEvent, { t: "ask" | "question" }>) =>
+  (e.t === "ask" ? `Chờ bạn duyệt: ${e.title}` : `Hỏi bạn: ${e.qs[0]?.q ?? ""}`).slice(0, 120);
 /** Lần lưu tiếp cách lần trước bao lâu. Mỗi lần lưu đọc và ghi cả phiên, chặn tiến trình duy nhất của mọi người: giữ dưới khoảng 1% thời gian, phiên lớn thì lưu thưa đi (kết quả cuối lượt vẫn luôn được lưu). */
 export const saveGap = (costMs: number) => Math.min(300_000, costMs * 100);
 // Bộ đệm nhiều tối đa ~16 MB mỗi lượt (đếm đúng số byte đã giữ): quá thì bỏ phần output chi tiết của công cụ, vẫn giữ tóm tắt.
@@ -155,11 +158,14 @@ export function startAgentRun(o: { uid: string; sid: string; node?: TurnNode | n
     run.bytes += size;
     run.lines.push({ s, e: kept });
     for (const l of run.listeners) l.line({ s, e });
-    if (e.t === "ask") {
-      if (sync()) try { patchSession(o.uid, numSid, { state: "blocked", reason: `Chờ bạn duyệt: ${e.title}` }); } catch {}
+    if (e.t === "ask" || e.t === "question") {
+      if (sync()) {
+        try { patchSession(o.uid, numSid, { state: "blocked", reason: waitReason(e) }); }
+        catch (x) { console.warn("[agent] ghi trạng thái chờ", (x as Error).message); }
+      }
       openAsks.add(e.id);
       armAsk();
-    } else if (e.t === "asked") {
+    } else if (e.t === "asked" || e.t === "answered") {
       openAsks.delete(e.id);
       if (openAsks.size) armAsk();
       else {

@@ -26,6 +26,8 @@ export function makeGate(o: {
   probe?: () => Promise<string | undefined>;
   /** D6: điều kiện hỏi thêm tùy lượt cho công cụ trình duyệt (vd. đang mở skill chưa kiểm chứng + Chrome của người dùng). Trả về Ask (chưa có id)
    *  thì hỏi một lần cho mỗi khóa trong lượt; null thì bỏ qua. Đọc trạng thái lượt lúc gọi nên bật được giữa chừng lượt. */
+  /** Phiên đã đọc nội dung bên ngoài: đẩy code và mở pull request hỏi lại dù đang ở Tự động hay đã cho phép trước đó. */
+  outside?: () => boolean;
   gateExtra?: (name: string, input: Record<string, unknown>) => Omit<Ask, "id"> | null;
 }): Gate {
   const site = { current: null as string | null, once: new Set<string>(), probed: false };
@@ -80,7 +82,9 @@ export function makeGate(o: {
         return null;
       }
       if (!o.perm) return null;
-      const q = needAsk(o.perm, name, input);
+      const push = name === "git_push" || name === "create_pull_request";
+      const again = push && o.outside?.() ? needAsk({ mode: "ask", allow: [] }, name, input) : null;
+      const q = again ? { ...again, once: true } : needAsk(o.perm, name, input);
       if (!q) return null;
       const r = await askUser(q);
       if (!r.ok && r.note === QUEUED) {

@@ -9,8 +9,10 @@ import { healScript } from "../skillheal";
 import type { Effort } from "../../shared/catalog";
 import type { Target } from "../providers";
 import { ConnectorSession, RECONNECT_TOOL, type ChatTool, type OfflineConn } from "../connectors";
-import { connectLinks } from "../composio";
-import { appLogo } from "../connlogos";
+import {
+  callConn, CONN_FIND, connMeta, editedNote, fold, showReconnect as reconnectCard, unwrapConn, type ConnShow,
+} from "../conntools";
+import { type SearchRun, searchWeb } from "../websearch";
 import { randomToken } from "../mcpauth";
 import { currentTrace, span } from "../tracing";
 import {
@@ -19,7 +21,7 @@ import {
 } from "../runs";
 import type { TraceItem } from "../transpile";
 import { maybeRef, readRef } from "../refs";
-import { normalizeSchema, resolveRefs } from "../../shared/connschema";
+import { resolveRefs } from "../../shared/connschema";
 import { BRIDGE_CALL_MAX, destructiveLike, TOOL_BUDGET } from "../mcp";
 import {
   AUTO_CHECK, autoDeckCheck, canRender, checkArtifact, checkedInTurn, checkRoundGate, findArtifact, forgetCheck, lookAt,
@@ -73,7 +75,7 @@ import { IMG_BUDGET_MS, placeholderNote, settleBackground } from "../ai/imgbudge
 import { POSTER_TEMPLATES, posterProps, type PosterTemplate } from "../design-engine/posters/props";
 import { genImageUrl, isDeck } from "../../shared/artdoc";
 import { IMAGE_MAX_MB, imageKind, type ImgFile, scrubServerPaths } from "../ai/imagefiles";
-import { escalateText, searchNeedsEscalation, withBrowserLock } from "../ai/webescalate";
+import { escalateText, withBrowserLock } from "../ai/webescalate";
 import { checkUrl } from "../safefetch";
 import { runBrainTool } from "../brain";
 import {
@@ -86,7 +88,6 @@ import { makeGate, NO_UI, QUEUED, type Gate } from "../agentgate";
 import { queueSite, queueTool, runPropose, TASK_TOOL } from "../tasktools";
 import type { TaskCtx } from "../tasks";
 import { answer as answerAsk, siteOf, siteRule } from "../approvals";
-import { callArgs, compactSchema, rankTools, resolveTool } from "../connproxy";
 import { INPUTS_MAX, runInputs } from "../runinputs";
 import { browserTargetOf, chatFiles, describeBrowser, isBrowserTool, releaseBrowser, runBrowserTool, type BrowserCtx } from "../browsertools";
 import { deskLabel, runDesktopTool, type DeskTurn } from "../desktop/turn";
@@ -705,7 +706,7 @@ export async function bridgeCall(x: Exec, name: string, input: Record<string, un
   if (x.toolSync) await awaitToolUse();
   sayOut(x, liveNow());
   deltaStep();
-  const c = unwrapConn(x, { id: `mcp_${randomToken(8)}`, name, input });
+  const c = unwrapConn(x.sess, { id: `mcp_${randomToken(8)}`, name, input });
   // Thông tin riêng của lời gọi qua cầu nối: lúc bắt đầu (cả lúc chờ duyệt lẫn lúc chạy phải nằm gọn trong hạn của CLI), tín hiệu CLI hủy lời gọi.
   (x.calls ??= new Map()).set(c.id, { at: Date.now(), cancel });
   // Công cụ connector cần hỏi: lời gọi của CLI chờ ở đây (thẻ duyệt trong khung chat), rồi trả kết quả cho model như mọi công cụ khác.
@@ -719,21 +720,8 @@ export async function bridgeCall(x: Exec, name: string, input: Record<string, un
   return { content: String(r.content) + (typeof follow === "string" ? `\n\n${follow}` : ""), is_error: r.is_error, ...((r as Run).image ? { image: (r as Run).image, mime: (r as Run).mime, more: (r as Run).more } : {}) };
 }
 // Nút "Kết nối lại" trong khung chat: mỗi connector hiện một lần trong lượt.
-function showReconnect(x: Exec, c: OfflineConn) {
-  const seen = (x.connCards ??= new Set());
-  if (seen.has(c.id)) return;
-  seen.add(c.id);
-  progress("conn", JSON.stringify({ id: c.id, name: c.name, logo: c.logo, color: c.color, ...(c.site ? { site: c.site } : {}), auth: c.auth, ...(c.refused ? { refused: true } : {}), ...(c.why === "link" ? { link: true } : {}) }));
-}
-// Connect Link Composio vừa trả về: nút "Kết nối <ứng dụng>" ngay trong khung chat (mỗi đường link một lần trong lượt).
-function showLinks(x: Exec, content: string) {
-  const seen = (x.connCards ??= new Set());
-  for (const l of connectLinks(content)) {
-    if (seen.has(l.url)) continue;
-    seen.add(l.url);
-    progress("link", JSON.stringify({ ...l, ...appLogo(l.app) }));
-  }
-}
+const showReconnect = (x: Exec, c: OfflineConn) => reconnectCard(c, (x.connCards ??= new Set()), showConn);
+const showConn: ConnShow = (kind, data) => progress(kind, JSON.stringify(data));
 // Ảnh do connector trả về: lưu thành tệp cho người dùng tải; model nhận kèm kết quả nếu là loại ảnh các hãng đọc được và không quá lớn.
 const MODEL_IMG = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 const IMG_ONE = 6_500_000, IMG_TOTAL = 16_000_000;
@@ -955,57 +943,6 @@ function takeFollowups(m: unknown[]): boolean {
   addFollowup(m, more.join("\n\n"));
   return true;
 }
-// Tìm web cho Gemini qua khóa API: lớp tương thích OpenAI của Gemini chưa có Google Search, nên Synchro gọi API gốc của Gemini
-// (cùng khóa, cùng model) với công cụ google_search và trả về câu trả lời có dẫn nguồn như một công cụ thường.
-// Dặn thêm cho công cụ tìm web (blueprint D2): số liệu trong ngày thì ưu tiên nguồn chính thức; chưa có con số thì thử thêm một nguồn nữa
-// trước khi nói "không chắc"; nếu một trang trả về quá ít chữ hoặc còn "đang cập nhật" / "enable JavaScript" / "loading" thì mở trang đó
-// trong trình duyệt (browser_navigate → browser_wait → browser_text) để đọc DOM đã dựng.
-const WEB_GUIDE = " Với số liệu thay đổi trong ngày (tỷ giá, giá vàng, giá cổ phiếu, thời tiết, kết quả), ưu tiên nguồn chính thức; nếu kết quả chưa có con số, thử thêm một nguồn nữa trước khi trả lời \"không chắc\". Nếu một trang trả về quá ít chữ hoặc còn \"đang cập nhật\" / cần bật JavaScript, mở trang đó trong trình duyệt (browser_navigate → browser_wait → browser_text) để đọc nội dung đã dựng.";
-export const GEMINI_WEB_TOOL = {
-  name: "web_search",
-  description: "Tìm thông tin mới trên web bằng Google Search. Dùng khi câu hỏi cần dữ kiện mới (tin tức, giá, tỷ giá, lịch, phiên bản phần mềm…) hoặc điều bạn không chắc. Trả về tóm tắt kèm nguồn." + WEB_GUIDE,
-  input_schema: { type: "object", properties: { query: { type: "string", description: "Câu tìm kiếm ngắn, cùng ngôn ngữ người dùng" } }, required: ["query"] },
-};
-export const WEB_DESC = "Tìm thông tin mới trên web. Dùng khi câu hỏi cần dữ kiện mới (tin tức, giá, tỷ giá, lịch, phiên bản phần mềm…) hoặc điều bạn không chắc. Trả về tóm tắt kèm nguồn." + WEB_GUIDE;
-// Kết quả tìm web kèm danh sách nguồn và cờ "kẹt" (trống / không nguồn / màn chưa dựng) để máy chủ tự mở trang nguồn (D2.1).
-type SearchRun = ToolRun & { sources?: { url: string; title: string }[]; stalled?: boolean };
-async function geminiSearch(t: Target, query: string, cite: Citer): Promise<SearchRun> {
-  const used = { kind: "search" as const, name: "web_search" };
-  if (!query.trim()) return { content: "Thiếu câu tìm kiếm.", is_error: true, used };
-  const base = t.base.replace(/\/openai\/?$/, "");
-  const r = await fetch(`${base}/models/${encodeURIComponent(t.model)}:generateContent`, {
-    method: "POST", headers: { "x-goog-api-key": t.key, "content-type": "application/json" }, signal: runSignal() ?? AbortSignal.timeout(90_000),
-    body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: query.slice(0, 500) }] }], tools: [{ google_search: {} }] }),
-  }).catch(() => null);
-  if (!r?.ok) return { content: `Chưa tìm được trên web (${r?.status ?? "mất kết nối"}).`, is_error: true, used };
-  const j = (await r.json().catch(() => ({}))) as { candidates?: { content?: { parts?: { text?: string }[] }; groundingMetadata?: { groundingChunks?: { web?: { uri?: string; title?: string } }[] } }[] };
-  const c = j.candidates?.[0];
-  const text = (c?.content?.parts ?? []).map((p) => p.text ?? "").join("").trim();
-  const sources = (c?.groundingMetadata?.groundingChunks ?? []).map((g) => g.web).filter((w): w is { uri: string; title?: string } => !!w?.uri && /^https?:\/\//.test(w.uri)).map((w) => ({ url: w.uri, title: w.title ?? "" }));
-  const src = srcList(sources, cite);
-  // Tóm tắt tìm web vốn ngắn gọn: chỉ nâng cấp khi trống / không nguồn / dính màn chưa dựng, không chỉ vì ít chữ (escalateSearch xử lý).
-  return { content: `${text || "(không có kết quả)"}\n\nNguồn:\n${src}`, is_error: false, used, sources, stalled: searchNeedsEscalation(text, sources.length > 0) };
-}
-// Tìm web cho Grok / DeepSeek qua khóa API: /chat/completions của hai hãng không có công cụ tìm web phía máy chủ, nên Synchro gọi
-// API Responses của chính hãng đó (cùng khóa, cùng model) với công cụ web_search và trả câu trả lời kèm nguồn như một công cụ thường.
-async function responsesSearch(t: Target, query: string, cite: Citer): Promise<SearchRun> {
-  const used = { kind: "search" as const, name: "web_search" };
-  if (!query.trim()) return { content: "Thiếu câu tìm kiếm.", is_error: true, used };
-  try {
-    const j = await responsesCall(t, { input: [{ role: "user", content: `Tìm trên web rồi tóm tắt ngắn gọn, ghi rõ nguồn: ${query.slice(0, 500)}` }], tools: [{ type: "web_search" }], max_output_tokens: 4000 }, runSignal() ?? AbortSignal.timeout(90_000)) as { output?: { type: string; content?: { type: string; text?: string; annotations?: { type?: string; url?: string; title?: string }[] }[] }[]; citations?: unknown[] };
-    const parts = (j.output ?? []).filter((o) => o.type === "message").flatMap((o) => o.content ?? []).filter((c) => c.type === "output_text");
-    const text = parts.map((c) => c.text ?? "").join("").trim();
-    const urls = [...parts.flatMap((c) => (c.annotations ?? []).filter((a) => a.url).map((a) => ({ url: a.url!, title: a.title ?? "" }))), ...(Array.isArray(j.citations) ? j.citations : []).filter((u): u is string => typeof u === "string").map((url) => ({ url, title: "" }))];
-    const sources = [...new Map(urls.filter((u) => /^https?:\/\//.test(u.url)).map((u) => [u.url, u])).values()];
-    const src = srcList(sources, cite);
-    return { content: `${text || "(không có kết quả)"}\n\nNguồn:\n${src}`, is_error: false, used, sources, stalled: searchNeedsEscalation(text, sources.length > 0) };
-  } catch (e) {
-    if (isAbort(e)) throw e;
-    return { content: `Chưa tìm được trên web (${e instanceof HttpErr ? e.status : "mất kết nối"}): ${String((e as Error).message).slice(0, 200)}`, is_error: true, used };
-  }
-}
-const searchWeb = (t: Target, query: string, cite: Citer) => (t.kind === "google" ? geminiSearch(t, query, cite) : responsesSearch(t, query, cite));
-
 // D2.1 (W23-6 / SEC-8): kết quả lấy web mỏng hoặc kẹt thì MÁY CHỦ tự mở trang nguồn trong trình duyệt của workspace (đúng đường công cụ
 // trình duyệt: browser_navigate → browser_wait → browser_text) và gắn chữ của DOM đã dựng vào kết quả, không chỉ nhắc model.
 // Giới hạn: mỗi địa chỉ một lần mỗi lượt (x.rendered), tối đa 2 trang, mỗi trang 40 giây; chỉ địa chỉ https công khai (checkUrl: chặn
@@ -1046,11 +983,6 @@ async function escalateSearch(x: Exec, r: SearchRun): Promise<ToolRun> {
   // Cùng vòng model đang tự dùng trình duyệt (x.roundBrowser): không tự mở trang, chỉ nhắc — tránh giành trình duyệt với model.
   return { ...run, content: await escalateText(run.content, { stalled, urls: sources.map((s) => s.url), browse: !!(x.browse && x.bctx), render: !x.roundBrowser, done: (x.rendered ??= new Set()), read: (url, signal) => renderPage(x, url, signal), allow: (url) => renderAllowed(x, url), signal: runSignal() }) };
 }
-// Danh sách nguồn trong kết quả công cụ: số [n] là số của nguồn trong cả lượt (khớp chip nguồn dưới câu trả lời), kèm lời dặn trích dẫn.
-const srcList = (list: { url: string; title: string }[], cite: Citer) => {
-  const rows = list.slice(0, 8).map((u) => ({ ...u, n: cite(u.url, u.title) })).filter((u) => u.n > 0);
-  return rows.length ? `${rows.map((u) => `[${u.n}] ${u.title} — ${u.url}`).join("\n")}\n\nKhi dùng thông tin từ nguồn nào, ghi số của nguồn đó dạng [n] ngay sau câu (ví dụ: … tăng 5%[2].), đúng số ở trên.` : "(không có)";
-};
 // Công cụ của máy Mac trong lượt này (trùng tên với công cụ connector thì connector thắng).
 const deskOfCall = (x: Exec, c: Call) => (x.desk?.names.has(c.name) && !x.sess?.get(c.name) ? x.desk : undefined);
 const isDesk = (x: Exec, c: Call) => !!deskOfCall(x, c);
@@ -1186,17 +1118,8 @@ async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
     // Bước công cụ trong khung chat ghi rõ "Đã chặn trang đăng nhập" (nhãn bước vẫn là "Đang mở accounts.google.com" lúc bắt đầu).
     return { content: r.content, is_error: r.is_error, ...(r.image ? { image: r.image } : {}), ...(r.signin ? { sum: r.summary } : {}), used: { kind: "search", name: c.name } };
   }
-  if (c.name === CONN_FIND && x.sess && !x.sess.get(c.name)) return { content: findConnTools(x.sess, String(c.input?.query ?? ""), String(c.input?.connector ?? ""), String(c.input?.tool ?? ""), Math.max(0, Number(c.input?.offset) || 0)), is_error: false, used: { kind: "search", name: c.name } };
-  if (c.name === CONN_CALL && x.sess && !x.sess.get(c.name)) {
-    const bad = resolveTool(x.sess.tools, String(c.input?.tool ?? "")) ? callArgs(c.input) : null;
-    return { content: bad && "error" in bad ? bad.error : `Không có công cụ connector "${String(c.input?.tool ?? "")}". Tìm đúng tên bằng ${CONN_FIND} rồi gọi lại.`, is_error: true, used: { kind: "search", name: c.name } };
-  }
-  if (c.name === RECONNECT_TOOL.name && x.sess && !x.sess.get(c.name)) {
-    const name = fold(String(c.input?.connector ?? "")).trim();
-    const hit = x.sess.offline.find((o) => o.why !== "vendor" && (fold(o.name) === name || fold(o.name).includes(name))) ?? (x.sess.offline.length === 1 && x.sess.offline[0].why !== "vendor" ? x.sess.offline[0] : null);
-    if (hit) showReconnect(x, hit);
-    return { content: hit ? `Đã hiện nút "${hit.why === "link" ? "Liên kết Composio" : "Kết nối lại"}" cho ${hit.name} trong khung chat. Hãy nói một câu ngắn để người dùng bấm nút rồi nhắc lại yêu cầu (không chép link).` : `Không có connector "${String(c.input?.connector ?? "")}" đang chờ kết nối lại.`, is_error: !hit, used: { kind: "search", name: c.name } };
-  }
+  const meta0 = x.sess && connMeta(x.sess, c.name, c.input, (x.connCards ??= new Set()), showConn);
+  if (meta0) return { ...meta0, used: { kind: "search", name: c.name } };
   const ct = x.sess?.get(c.name);
   if (!ct) {
     const r = await runSkillTool(x.list, c.name, c.input, x.scripts, { uid: x.uid, net: x.net, libs: x.libs, heal: x.heal ? (input) => healScript(x.heal!, input) : undefined });
@@ -1212,13 +1135,12 @@ async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
   const meta = x.calls?.get(c.id), run = runSignal();
   const stops = [run, meta?.cancel].filter((v): v is AbortSignal => !!v);
   // Qua cầu nối: công cụ chỉ được chạy trong phần còn lại của hạn CLI (đã trừ lúc chờ duyệt).
-  const r = await x.sess!.call(c.name, c.input, stops.length > 1 ? AbortSignal.any(stops) : stops[0], meta ? Math.min(TOOL_BUDGET, Math.max(TOOL_MIN, BRIDGE_CALL_MAX - (Date.now() - meta.at))) : undefined);
-  if (r.reconnect) showReconnect(x, r.reconnect);
-  if (r.rateUntil) progress("rate", JSON.stringify({ name: ct.cname, until: r.rateUntil }));
-  if (ct.composio) showLinks(x, r.content);
+  const r = await callConn(x.sess!, c, { signal: stops.length > 1 ? AbortSignal.any(stops) : stops[0],
+    timeout: meta ? Math.min(TOOL_BUDGET, Math.max(TOOL_MIN, BRIDGE_CALL_MAX - (Date.now() - meta.at))) : undefined,
+    seen: (x.connCards ??= new Set()), show: showConn });
   const out = connectorImage(x, ct, c, r);
   // Người dùng sửa tham số trước khi duyệt: model biết công cụ đã chạy với tham số nào (không phải tham số nó đề xuất).
-  if (x.edited?.has(c.id)) out.content = `[Người dùng đã sửa tham số trước khi cho phép. Công cụ đã chạy với tham số: ${JSON.stringify(c.input).slice(0, 1500)}]\n${out.content}`;
+  if (x.edited?.has(c.id)) out.content = editedNote(c.input) + out.content;
   return { is_error: r.is_error, ...out, used };
 }
 
@@ -1580,7 +1502,7 @@ async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][],
     }
     acted = true;
     if (r.text.trim()) told = r.text.trim();
-    r.calls = r.calls.map((c) => unwrapConn(x, c));
+    r.calls = r.calls.map((c) => unwrapConn(x.sess, c));
     const ask = x.task ? [] : r.calls.filter((c) => !x.cut?.has(c.id) && needsAsk(x, c));
     // Lời dẫn trước khi dùng công cụ: giữ lại trong khung chat (bước sau không xóa mất). Câu trả lời dài bị cắt rồi
     // viết tiếp bằng công cụ không phải lời dẫn: nối vào chữ của bước sau, không thì người dùng chỉ nhận phần kết.
@@ -1616,73 +1538,11 @@ async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][],
   return { text: stopNote(told.length >= REJOIN_MIN ? told : "", STEPS_OVER), used };
 }
 
-// Schema công cụ MCP → schema gửi cho model (connschema.ts). Công cụ không chuẩn hóa được thì bỏ qua và ghi log: một schema sai có thể làm hỏng cả lượt của tài khoản.
-function connectorToolDefs(sess: ConnectorSession, gemini: boolean) {
-  return sess.tools.flatMap((ct) => {
-    const input_schema = normalizeSchema(ct.tool.inputSchema ?? {}, gemini ? "gemini" : "other");
-    if (!input_schema) { console.warn(`[connector] bỏ công cụ ${ct.fq}: schema không phải object`); return []; }
-    return [{
-      name: ct.fq,
-      description: `[${ct.cname}] ${ct.tool.title || ct.tool.annotations?.title || ct.tool.name}${ct.tool.description ? `: ${ct.tool.description}` : ""}`.slice(0, 1024),
-      input_schema,
-    }];
-  });
-}
-// Connector có hàng trăm công cụ (Vercel ~240, Higgsfield ~190): gửi đủ định nghĩa mỗi lượt là hàng trăm nghìn token (đo trên máy chủ:
-// 530 công cụ ≈ 465.000 token), câu đầu của đoạn chat mới chờ ~18 giây và tốn hạn mức gói. Quá ngưỡng thì model chỉ nhận danh mục tên
-// công cụ trong hướng dẫn cùng hai công cụ: connector_tools (tìm, trả định nghĩa đầy đủ) và connector_call (gọi). Lời gọi qua
-// connector_call được đổi thành lời gọi công cụ thật trước mọi bước kiểm tra (quyền, hỏi duyệt, dấu vết), như gọi trực tiếp.
-const CONN_DIRECT_MAX = 40_000;
-export const CONN_FIND = "connector_tools", CONN_CALL = "connector_call";
-const proxyOf = new WeakMap<ConnectorSession, boolean>();
-export function connProxy(s: ConnectorSession) {
-  let p = proxyOf.get(s);
-  if (p === undefined) { p = JSON.stringify(connectorToolDefs(s, false)).length > CONN_DIRECT_MAX; proxyOf.set(s, p); }
-  return p;
-}
-// gemini: Gemini từ chối tham số kiểu object không khai báo thuộc tính, nên nhận tham số dạng chuỗi JSON.
-const connProxyTools = (gemini: boolean) => [
-  { name: CONN_FIND, description: "Tìm công cụ của các connector người dùng đã kết nối (danh mục tên ở phần connector trong hướng dẫn). Trả về tên đầy đủ, mô tả và tham số của các công cụ khớp nhất. Gọi trước connector_call khi chưa có định nghĩa của công cụ cần dùng. Cần query, hoặc tool để xem đủ định nghĩa một công cụ.",
-    input_schema: { type: "object", properties: { query: { type: "string", description: "Việc cần làm hoặc tên công cụ, tiếng Anh cho khớp tên (vd. \"list deployments\", \"create page\")" }, connector: { type: "string", description: "Tên connector để chỉ tìm trong đó (vd. Vercel, Notion); bỏ trống để tìm tất cả" }, tool: { type: "string", description: "Tên đầy đủ của một công cụ để xem đủ định nghĩa (khi kết quả tìm báo là bản gọn)" }, offset: { type: "integer", description: "Xem tiếp danh sách khi query là * (kết quả có ghi offset cần dùng)" } } } },
-  { name: CONN_CALL, description: "Gọi một công cụ connector bằng tên đầy đủ (dạng connector__tên, lấy từ connector_tools) với tham số đúng định nghĩa của nó.",
-    input_schema: { type: "object", properties: { tool: { type: "string", description: "Tên đầy đủ của công cụ, vd. vercel__list_deployments" },
-      ...(gemini ? { input_json: { type: "string", description: "Tham số của công cụ, dạng một đối tượng JSON" } } : { input: { type: "object", description: "Tham số của công cụ theo định nghĩa connector_tools trả về", additionalProperties: true } }) }, required: ["tool"] } },
-];
-export const connTools = (s: ConnectorSession, gemini: boolean) => [...(connProxy(s) ? connProxyTools(gemini) : connectorToolDefs(s, gemini)), ...(s.offline.some((o) => o.why !== "vendor") ? [RECONNECT_TOOL] : [])];
 // Người dùng nhắc tới một connector đang mất kết nối: hiện nút kết nối lại ngay từ đầu lượt.
 export function announceOffline(x: Exec, messages: unknown) {
   const text = fold(lastUserText(messages));
   if (!text || !x.sess) return;
   for (const o of x.sess.offline) if (o.why !== "vendor" && text.includes(fold(o.base ?? o.name))) showReconnect(x, o);
-}
-function unwrapConn(x: Exec, c: Call): Call {
-  if (c.name !== CONN_CALL || !x.sess) return c;
-  const ct = resolveTool(x.sess.tools, String(c.input?.tool ?? ""));
-  if (!ct) return c;
-  // Tham số hỏng thì giữ nguyên lời gọi connector_call: runCall báo lỗi cho model, không chạy công cụ với tham số rỗng.
-  const a = callArgs(c.input, ct.tool.inputSchema);
-  return "error" in a ? c : { id: c.id, name: ct.fq, input: a.args };
-}
-export const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase();
-function findConnTools(s: ConnectorSession, query: string, connector: string, one = "", offset = 0) {
-  const defs = connectorToolDefs(s, false);
-  const by = new Map(defs.map((d) => [d.name, d]));
-  // Xem đủ định nghĩa của đúng một công cụ (khi bản gọn đã bỏ bớt chi tiết).
-  if (one) {
-    const ct = resolveTool(s.tools, one);
-    const d = ct && by.get(ct.fq);
-    if (!d) return `Không có công cụ "${one}". Tìm đúng tên bằng ${CONN_FIND} với query.`;
-    const full = JSON.stringify(d.input_schema);
-    return `## ${d.name}\n${d.description}\nTham số: ${full.length <= 40_000 ? full : JSON.stringify(compactSchema(d.input_schema, 40_000).schema)}\n\nGọi bằng ${CONN_CALL} với tool là tên sau dấu ##.`;
-  }
-  if (!query.trim()) return `Hãy cho biết việc cần làm (query), hoặc tên công cụ (tool) để xem đủ định nghĩa.`;
-  const { hits, note, more } = rankTools(s.tools.filter((t) => by.has(t.fq)), query, connector, 8, offset);
-  if (!hits.length) return `${note}Không có công cụ connector nào khớp "${query}"${connector ? ` trong ${connector}` : ""}. Thử từ khóa khác (tiếng Anh, theo tên công cụ trong danh mục).`;
-  return note + hits.map((ct) => {
-    const d = by.get(ct.fq)!;
-    const { schema, trimmed } = compactSchema(d.input_schema);
-    return `## ${d.name}\n${d.description}\nTham số: ${JSON.stringify(schema)}${trimmed ? `\n(Bản gọn. Xem đủ: ${CONN_FIND} với tool="${d.name}".)` : ""}`;
-  }).join("\n\n") + `\n\nGọi bằng ${CONN_CALL} với tool là tên sau dấu ##.${more ? ` Còn ${more} công cụ khác: gọi lại ${CONN_FIND} với offset=${offset + hits.length} để xem tiếp.` : ""}`;
 }
 // Thư viện đã dùng trong lượt: chế độ studio đang bật (nếu có), rồi các thư viện model tự mở, kèm skill đã đọc trong từng thư viện.
 export function usedLibs(x: Exec, used: string[]) {

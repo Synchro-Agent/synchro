@@ -24,8 +24,9 @@ const ROUTES = { "/api/agent": "app/api/agent/route", "/api/code/sessions": "app
   "/api/code/prefs": "app/api/code/prefs/route", "/api/approve": "app/api/approve/route",
   "/api/ws": "app/api/ws/route" };
 
-/** Máy chủ. ran: các lệnh workspace đã nhận; call: một yêu cầu tới route thật, từ thiết bị bất kỳ của tài khoản. */
-export async function openServer() {
+/** Máy chủ. ran: các lệnh workspace đã nhận; call: một yêu cầu tới route thật, từ thiết bị bất kỳ của tài khoản. more: các
+ *  mô-đun máy chủ khác mà bài thử cần, nạp cùng bản với route. */
+export async function openServer({ more = [] } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-codelab-")), ran = [];
   process.once("exit", () => fs.rmSync(tmp, { recursive: true, force: true }));
   const ws = http.createServer(async (q, s) => {
@@ -47,7 +48,7 @@ export async function openServer() {
   fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
   const { startMock, MOCK_KEYS } = await import("../../tools/mock-providers.mjs");
   const mock = await startMock(0);
-  const names = ["authstore", "server/codestore", "server/providers", ...Object.values(ROUTES)];
+  const names = ["authstore", "server/codestore", "server/providers", ...more, ...Object.values(ROUTES)];
   const m = await loadTs(names, { lazy: true });
   await m["server/providers"].saveProvider({ id: "anthropic", key: MOCK_KEYS.anthropic,
     baseUrl: `http://127.0.0.1:${mock.address().port}/anthropic` });
@@ -62,7 +63,7 @@ export async function openServer() {
       headers: { host: "localhost", origin: "http://localhost", cookie, "content-type": "application/json",
         accept: "text/event-stream" } }), { params: Promise.resolve({}) });
   };
-  return { m, user, call, ran, prefs: (p) => m["server/codestore"].setPrefs(user.id, p) };
+  return { m, user, call, ran, tmp, mock, prefs: (p) => m["server/codestore"].setPrefs(user.id, p) };
 }
 
 /** Trình duyệt: localStorage bền qua các lần mở trang. net.offline: mất mạng; net.full: bộ nhớ đầy; net.delay: trễ. */

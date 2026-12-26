@@ -83,15 +83,15 @@ import { skillSet, STUDIO_RULES, warmSkillSet } from "./skillset";
 import { once, others, prepLine, redo } from "./turnprep";
 import { cliSteer, followupBlock, followupFor, midTurn } from "./clisteer";
 import {
-  askedMore, execute, reply, toolLoop, type Exec, connTools, PLAN_TOOL, announceOffline, bridgeCall,
-  connProxy,
-  CONN_CALL, live, keepImages, sayOut, checkAnswer, renderEarly, holdAnswer, settleGate, withTurnArts, usedLibs,
-  GEMINI_WEB_TOOL,
+  askedMore, execute, reply, toolLoop, type Exec, PLAN_TOOL, announceOffline, bridgeCall,
+  live, keepImages, sayOut, checkAnswer, renderEarly, holdAnswer, settleGate, withTurnArts, usedLibs,
   closeClaim, gapAsk, gapOf, hadBefore,
-  WEB_DESC, mockAdapter, anthropicAdapter, citeOf, responsesAdapter, openaiAdapter, healPatch, isAbort, patchHealAsk,
+  mockAdapter, anthropicAdapter, citeOf, responsesAdapter, openaiAdapter, healPatch, isAbort, patchHealAsk,
   assistantTexts, patchHealMerge, priorArts, taintDesk, hasAttachedFiles, designState,
   type Hist,
 } from "./tools";
+import { CONN_CALL, connProxy, connTools } from "../conntools";
+import { GEMINI_WEB_TOOL, WEB_DESC } from "../websearch";
 
 /** Tệp gửi thêm giữa lượt: run_code, browser_upload thấy như tệp có từ đầu; nội dung ngoài nên máy Mac hỏi lại. */
 function followFiles(x: Exec) {
@@ -794,7 +794,7 @@ async function chatTurn(
     // Hướng dẫn thuần văn bản theo Cài đặt → Khả năng (hỏi lại, artifact, hình minh họa trong chat).
     const pc = skills ? capsState(c.user).caps : null;
     const fast = !!pc && !am && await fastTurn(body, c.user, subCli(model)!, typeof conv === "string" && conv.length <= 64 ? conv : undefined);
-    const planSys = fast ? FAST_RULES : pc ? [QUALITY_RULES, feature !== "code" ? ASK_RULES : "", pc.art ? ARTIFACT_RULES(pc.ai) : "", pc.inl ? VIZ_RULES : ""].filter(Boolean).join("\n\n") : "";
+    const planSys = fast ? FAST_RULES : pc ? [QUALITY_RULES, ASK_RULES, pc.art ? ARTIFACT_RULES(pc.ai) : "", pc.inl ? VIZ_RULES : ""].filter(Boolean).join("\n\n") : "";
     // Công cụ của Synchro cho gói (Claude Code, Codex, Antigravity): skill, thư viện plugin, connector, chạy code, dữ liệu đã lưu, danh sách việc —
     // CLI gọi qua cầu nối MCP nội bộ, mở riêng cho lượt này và đóng khi xong.
     const cli = subCli(model)!;
@@ -1204,7 +1204,7 @@ async function chatTurn(
   try {
     const ss = await skillsStep(body, c.user, scope);
     const { list, visible, libs, all, known, prefer, route, ownSuggested } = ss;
-    const capSys = cs ? [QUALITY_RULES, feature !== "code" ? ASK_RULES : "", cs.caps.art ? ARTIFACT_RULES(cs.caps.ai) : "", cs.caps.inl ? VIZ_RULES : "", cs.caps.code ? CODE_RULES(cs.caps.net, cs.caps.web, picturesOn(build)) : "", image ? IMAGE_RULES : "", pdocs ? PROJECT_DOC_RULES : "", studio ? STUDIO_RULES(studio, ss.st!.plugins, ss.st!.skills.length) : ""].filter(Boolean).join("\n\n") : "";
+    const capSys = cs ? [QUALITY_RULES, ASK_RULES, cs.caps.art ? ARTIFACT_RULES(cs.caps.ai) : "", cs.caps.inl ? VIZ_RULES : "", cs.caps.code ? CODE_RULES(cs.caps.net, cs.caps.web, picturesOn(build)) : "", image ? IMAGE_RULES : "", pdocs ? PROJECT_DOC_RULES : "", studio ? STUDIO_RULES(studio, ss.st!.plugins, ss.st!.skills.length) : ""].filter(Boolean).join("\n\n") : "";
     // Lịch sử theo chuẩn Synchro → tin nhắn sẵn sàng cho mọi hãng. Gợi ý skill theo câu hỏi mới nhất đổi mỗi lượt nên ở tầng động
     // (cuối prompt), không ở phần đầu: phần đầu (hướng dẫn, danh mục skill, tài liệu ghim) giữ nguyên để đọc từ bộ đệm.
     const dz = await design;

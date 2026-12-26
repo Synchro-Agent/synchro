@@ -6,24 +6,30 @@ import { allowSite, getPrefs, siteHost, siteIn, type PermMode } from "./codestor
 import { cmdKey, readOnlyCmd } from "./readcmd";
 
 // Kiểu dùng chung với phía bên kia: shared/types/agent.ts.
-import type { AskKind, Ask } from "../shared/types/agent";
+import type { AskKind, Ask, AskA } from "../shared/types/agent";
 export type { AskKind, Ask } from "../shared/types/agent";
 // chat: "Cho phép trong đoạn chat này" (công cụ connector). input: tham số người dùng đã sửa trên thẻ duyệt (chỉ dùng cho đúng lời gọi đang chờ).
-export type Answer = { ok: boolean; always?: boolean; chat?: boolean; note?: string; input?: Record<string, unknown> };
+// answers, sid: trả lời câu hỏi chọn phương án (server/agentask.ts) và phiên đang mở thẻ đó.
+export type Answer = {
+  ok: boolean; always?: boolean; chat?: boolean; note?: string; input?: Record<string, unknown>; answers?: AskA[];
+  sid?: string;
+};
 
 // check: kiểm tra câu trả lời trước khi nhận (tham số đã sửa sai schema): trả câu lỗi thì câu hỏi vẫn chờ, người dùng sửa lại.
-type Wait = { uid: string; done: (a: Answer) => void; check?: (a: Answer) => string | null };
+// sid: câu hỏi chọn phương án của phiên đó. Trả lời gửi từ phiên khác không được nhận.
+type Wait = { uid: string; done: (a: Answer) => void; check?: (a: Answer) => string | null; sid?: string };
 const g = globalThis as unknown as { __synchroAsks?: Map<string, Wait> };
 const waits = (g.__synchroAsks ??= new Map());
 
 /** Chờ người dùng trả lời câu hỏi id (hoặc tới khi lượt bị dừng: coi như từ chối). */
-export function waitAnswer(uid: string, id: string, signal?: AbortSignal, check?: (a: Answer) => string | null): Promise<Answer> {
+export function waitAnswer(uid: string, id: string, signal?: AbortSignal, check?: (a: Answer) => string | null,
+  sid?: string): Promise<Answer> {
   return new Promise((ok) => {
     const done = (a: Answer) => { waits.delete(id); signal?.removeEventListener("abort", stop); ok(a); };
     const stop = () => done({ ok: false, note: "Người dùng đã dừng." });
     if (signal?.aborted) return stop();
     signal?.addEventListener("abort", stop);
-    waits.set(id, { uid, done, check });
+    waits.set(id, { uid, done, check, sid });
   });
 }
 // Tham số sửa tay: đối tượng JSON, tối đa 100 KB.
@@ -32,7 +38,8 @@ const MAX_INPUT = 100_000;
  *  Chuỗi: câu trả lời không nhận được (tham số đã sửa không hợp lệ), câu hỏi vẫn chờ. */
 export function answer(uid: string, id: string, a: Answer): boolean | string {
   const w = waits.get(id);
-  if (!w || w.uid !== uid) return false;
+  if (!w || w.uid !== uid || (w.sid !== undefined && w.sid !== a.sid)) return false;
+  if (a.answers !== undefined && w.sid === undefined) return "Câu hỏi này chỉ nhận cho phép hoặc từ chối.";
   let input: Record<string, unknown> | undefined;
   if (a.ok && a.input !== undefined) {
     if (!a.input || typeof a.input !== "object" || Array.isArray(a.input)) return "Tham số phải là một đối tượng JSON ({ … }).";
@@ -40,8 +47,9 @@ export function answer(uid: string, id: string, a: Answer): boolean | string {
     if (!w.check) return "Câu hỏi này không cho sửa tham số.";
     input = a.input;
   }
-  const ans: Answer = { ok: !!a.ok, always: !!a.always, chat: !!a.chat, note: String(a.note ?? "").slice(0, 2000), ...(input ? { input } : {}) };
-  const bad = input ? w.check!(ans) : null;
+  const ans: Answer = { ok: !!a.ok, always: !!a.always, chat: !!a.chat, note: String(a.note ?? "").slice(0, 2000), ...(input ? { input } : {}),
+    ...(a.ok && a.answers ? { answers: a.answers } : {}) };
+  const bad = input || (w.sid !== undefined && a.ok) ? w.check!(ans) : null;
   if (bad) return bad;
   w.done(ans);
   return true;
@@ -94,6 +102,10 @@ export function needAsk(perm: Perm, name: string, input: Record<string, unknown>
 
 // ------------------------------------------------------------------ trang web được phép (công cụ trình duyệt)
 const LOCAL = /^(localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\])$/;
+/** Trang chạy ngay trong workspace hay trên máy (server dev): không phải nội dung bên ngoài. */
+export const localPage = (url: string) => {
+  try { const u = new URL(url); return !/^https?:$/.test(u.protocol) || LOCAL.test(u.hostname); } catch { return true; }
+};
 /** Trang của lời gọi công cụ trình duyệt: url khi mở trang mới, không thì trang đang mở. */
 export function siteOf(name: string, input: Record<string, unknown>, current: string | null) {
   const url = name === "browser_navigate" ? String(input.url ?? "")

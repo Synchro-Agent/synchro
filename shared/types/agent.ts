@@ -13,6 +13,12 @@ export type Ask = { id: string; kind: AskKind; tool: string; title: string; deta
   /** Chỉ cho phép được một lần: thẻ không có Luôn cho phép. */
   once?: boolean };
 
+// Câu hỏi của model ngay giữa lượt (server/agentask.ts): mỗi câu có vài lựa chọn, người dùng luôn gõ được ý khác.
+export type AskOption = { label: string; note?: string };
+export type AskQ = { q: string; note?: string; options: AskOption[]; multi?: boolean };
+/** Trả lời một câu: các nhãn đã chọn và ý gõ tay. */
+export type AskA = { pick: string[]; other?: string };
+
 // Từ server/agentcore.ts.
 export type PlanItem = { content: string; status: "pending" | "in_progress" | "completed" };
 export type Pane = "terminal" | "browser" | "files";
@@ -30,7 +36,13 @@ export type AgentEvent =
   // perm: khóa "luôn cho phép trong phiên này" vừa thêm; meta: trạng thái phiên và gợi ý câu nhắn tiếp sau khi lượt xong.
   | { t: "think"; text: string }
   | ({ t: "ask" } & Ask)
-  | { t: "asked"; id: string; ok: boolean; always?: boolean }
+  // chat: cho phép trong phiên này (connector); gone: thẻ hết hạn hay lời gọi bị hủy, không phải người dùng từ chối.
+  | { t: "asked"; id: string; ok: boolean; always?: boolean; chat?: boolean; gone?: boolean }
+  // app: việc người dùng cần bấm để connector dùng được (kết nối lại, liên kết ứng dụng) hay chờ hãng hết giới hạn.
+  | { t: "app"; kind: "conn" | "link" | "rate"; d: Record<string, unknown> }
+  // question: model hỏi để quyết định một điểm làm đổi kết quả; answered: người dùng đã chọn, bỏ qua, hay chờ quá lâu.
+  | { t: "question"; id: string; qs: AskQ[] }
+  | { t: "answered"; id: string; a?: AskA[]; skipped?: true }
   | { t: "perm"; allow: string[] }
   | { t: "meta"; state: string | null; reason: string | null; suggest: string | null }
   // swap: gói của tài khoản chưa có agent viết code (hay model) đã chọn, lượt chạy bằng model thường của hãng.

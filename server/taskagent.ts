@@ -13,7 +13,7 @@ import { getPrefs, type PermMode } from "./codestore";
 import {
   currentRun, inboxWaiting, inRun, markEffect, onInbox, progress, registerExec, runSignal, takeInbox,
 } from "./runs";
-import { outsideWork, queueAsk, runPropose, TASK_TOOL, taskOf } from "./tasktools";
+import { outsideWork, queueAsk, queueTool, runPropose, TASK_TOOL, taskOf } from "./tasktools";
 import { swapNote } from "../shared/codemodels";
 
 // Bước đang làm, hiện ở Autopilot khi việc đang chạy và trong nhật ký.
@@ -60,6 +60,7 @@ registerExec("agent", async (body, user) => {
       signal: runSignal() ?? new AbortController().signal, inbox, wake, perm,
       quiet: true, maxSteps: 120, task: task.id,
       extra: [{ def: TASK_TOOL, run: (input) => runPropose(user.id, task, input) }],
+      queueConn: (c, meta) => queueTool(user.id, task, c, meta),
       onAsk: (a) => { queueAsk(user.id, task, a); answer(user.id, a.id, { ok: false, note: QUEUED }); },
       emit: (e) => {
         if (e.t === "text") said = e.text;

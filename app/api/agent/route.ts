@@ -2,6 +2,7 @@ import { bodyOf, current, getUser, handle, limit, sameOrigin } from "../../../se
 import { agentInbox, inboxWake, ModelError, type AgentEvent } from "../../../server/agentcore";
 import { livePerms, tightenPerm } from "../../../server/approvals";
 import { effectivePerm, pickAgentModel, runAgentTurn, sessionMeta } from "../../../server/agentturn";
+import { cleanPicks } from "../../../server/agentpowers";
 import { getPrefs, patchSession, type TurnNode } from "../../../server/codestore";
 import { liveCount, MAX_LIVE_RUNS } from "../../../server/runs/store-memory";
 import { RunService } from "../../../server/runs/service";
@@ -34,7 +35,7 @@ export const POST = handle(async (req: Request) => {
 
   const {
     sid: rawSid, system = "", messages = [], model: picked, project, skills: wantSkills, effort: wanted, perm, files,
-    node: rawNode, mode: rawMode, team: rawTeam, desktop,
+    node: rawNode, mode: rawMode, team: rawTeam, desktop, picks,
   } = await bodyOf(req);
   // Chế độ làm việc khung Code chọn (auto / plan / code / debug): nhóm Orchestra theo đúng chế độ đó.
   const mode = typeof rawMode === "string" && /^(auto|plan|code|debug)$/.test(rawMode) ? rawMode : undefined;
@@ -84,7 +85,7 @@ export const POST = handle(async (req: Request) => {
       try {
         const out = await withSlot(slot, () => runAgentTurn({ user: c.user, sid, pick, system: String(system), messages: msgs, project, skills: !!wantSkills, emit, signal,
           inbox: () => box.splice(0), wake: inboxWake(box), perm: p, files: ups, mode, team: rawTeam === true, mac,
-          surface: surfaceOf(req, c.session), node: node?.id,
+          picks: cleanPicks(picks), surface: surfaceOf(req, c.session), node: node?.id,
           onStop: () => { RunService.stopCode(c.user.id, sid); } }));
         text = out.text; d = out.d;
         const left = box.splice(0);
