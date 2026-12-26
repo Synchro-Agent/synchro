@@ -18,7 +18,6 @@ import { AGY_WAIT_NOTE, BRIDGE_HOLD, openBridge } from "./mcpbridge";
 import { subCli, subTurn } from "./ai/subs";
 import { BROWSER_TOOLS, isBrowserTool, runBrowserTool, type BrowserCtx } from "./browsertools";
 import type { Gate } from "./agentgate";
-import type { Ask } from "./approvals";
 import { deniedError, deniedNudge, MAX_NUDGE, NUDGE, stalled } from "./stall";
 import { CONT_JOB } from "./ai/helperquota";
 import { cliSteer, followupFor } from "./chat/clisteer";
