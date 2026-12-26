@@ -236,15 +236,16 @@ export function parseEntries(entries: Entry[], warnings: string[], maxFiles = LI
 
 const frontName = (raw: string) => { try { const p = parseSkillMd(raw); return { name: p.name, description: p.description }; } catch (e) { return { name: "", description: "", error: (e as Error).message }; } };
 
-// `pick`: thư mục của skill cần lấy khi gói (vd. zip cả repo GitHub) chứa nhiều skill.
-export async function parseUpload(filename: string, buf: Buffer, opts: { pick?: string; maxZip?: number; uid?: string } = {}): Promise<Parsed> {
-  const warnings: string[] = [];
+type ZipFile = { f: JSZip.JSZipObject; p: string };
+/** Gói đã mở một lần: các tệp và thư mục của từng skill bên trong. single: tệp SKILL.md rời, không phải .zip. */
+type Pack = { single?: Buffer; all: ZipFile[]; roots: { f: JSZip.JSZipObject; dir: string }[] };
+async function openPack(filename: string, buf: Buffer, opts: { maxZip?: number } = {}): Promise<Pack> {
   const maxZip = opts.maxZip ?? LIMITS.zip;
   const isZip = /\.zip$/i.test(filename) || (buf[0] === 0x50 && buf[1] === 0x4b);
   if (!isZip) {
     if (!/\.(md|markdown)$/i.test(filename)) fail("Chỉ nhận file .zip (thư mục skill) hoặc một file SKILL.md");
     if (buf.length > 1048576) fail("SKILL.md quá lớn (tối đa 1MB)");
-    return parseEntries([{ path: "SKILL.md", data: buf }], warnings);
+    return { single: buf, all: [], roots: [] };
   }
   if (buf.length > maxZip) fail(`File zip quá lớn (${(buf.length / 1048576).toFixed(1)}MB, tối đa ${maxZip / 1048576}MB)`);
   let zip: JSZip;
@@ -270,6 +271,17 @@ export async function parseUpload(filename: string, buf: Buffer, opts: { pick?: 
   let roots = all.filter(({ p }) => path.posix.basename(p) === "SKILL.md").map(({ f, p }) => ({ f, dir: dirOf(p) }));
   roots = roots.filter((r) => !roots.some((o) => o !== r && o.dir !== r.dir && (o.dir === "" || r.dir.startsWith(o.dir + "/"))));
   if (roots.length === 0) throw new NoSkillError("Không tìm thấy SKILL.md trong file nén");
+  return { all, roots };
+}
+
+// `pick`: thư mục của skill cần lấy khi gói (vd. zip cả repo GitHub) chứa nhiều skill.
+type ParseOpts = { pick?: string; maxZip?: number; uid?: string };
+export async function parseUpload(filename: string, buf: Buffer, opts: ParseOpts = {}): Promise<Parsed> {
+  return parsePack(await openPack(filename, buf, opts), opts);
+}
+async function parsePack({ single, all, roots }: Pack, opts: { pick?: string; uid?: string }): Promise<Parsed> {
+  const warnings: string[] = [];
+  if (single) return parseEntries([{ path: "SKILL.md", data: single }], warnings);
   let root = roots[0];
   if (opts.pick !== undefined) {
     const want = opts.pick.replace(/^\/+|\/+$/g, "");
@@ -347,6 +359,30 @@ export function saveSkill(uid: string, filename: string, buf: Buffer, opts: UpOp
   rate(uid);
   return locked(uid, async () => storeParsed(uid, await parseUpload(filename, buf, { ...opts, uid }), opts.enabled ?? true, opts.source));
 }
+export type BulkSaved = { name: string; version: number; created: boolean };
+/**
+ * "Thêm tất cả" của gói nhiều skill: một lần gửi, mở gói một lần và tính là một lượt tải lên. Trước đây mỗi skill một
+ * lượt, nên gói trên 60 skill hết hạn mức giữa chừng. Skill hỏng không chặn skill khác: trả về cùng lý do.
+ */
+export function saveSkills(uid: string, filename: string, buf: Buffer, picks: string[]) {
+  if (!picks.length || picks.length > LIMITS.skills) fail("Danh sách skill cần thêm không hợp lệ");
+  rate(uid);
+  return locked(uid, async () => {
+    const pack = await openPack(filename, buf);
+    const saved: BulkSaved[] = [], failed: { name: string; error: string }[] = [];
+    const used = { bytes: await usedBytes(uid) };
+    for (const pick of new Set(picks)) {
+      try {
+        const { skill, created } = await storeParsed(uid, await parsePack(pack, { pick, uid }), true, null, used);
+        saved.push({ name: skill.name, version: skill.version, created });
+      } catch (e) {
+        if (!(e instanceof SkillError)) throw e;
+        failed.push({ name: pick.split("/").pop() || pick, error: e.message });
+      }
+    }
+    return { saved, failed };
+  });
+}
 /** Xem trước / lưu skill đã tách thành danh sách tệp (có SKILL.md ở gốc) — skill Synchro tự viết từ repo không có SKILL.md. */
 export async function previewParsed(uid: string, p: Parsed): Promise<Preview> {
   const cur = await getSkill(uid, p.name);
@@ -356,12 +392,16 @@ export function saveParsed(uid: string, p: Parsed, enabled = true, source?: stri
   rate(uid);
   return locked(uid, () => storeParsed(uid, p, enabled, source));
 }
-async function storeParsed(uid: string, p: Parsed, enabled: boolean, source?: string | null): Promise<{ skill: Skill; created: boolean }> {
+/** used: dung lượng đã đếm sẵn khi lưu nhiều skill liền nhau (đếm lại cả thư mục cho từng skill thì rất chậm). */
+async function storeParsed(
+  uid: string, p: Parsed, enabled: boolean, source?: string | null, used?: { bytes: number },
+): Promise<{ skill: Skill; created: boolean }> {
   const cur = await getSkill(uid, p.name);
   const count = (db().prepare("SELECT COUNT(*) n FROM skills WHERE user_id = ?").get(uid) as { n: number }).n;
   if (!cur && count >= LIMITS.skills) fail(`Đã đạt giới hạn ${LIMITS.skills} skill cho mỗi tài khoản`);
   const size = p.entries.reduce((a, e) => a + e.data.length, 0);
-  if ((await usedBytes(uid)) + size > LIMITS.userBytes) fail(`Đã hết dung lượng skill của tài khoản (${LIMITS.userBytes / 1048576}MB). Hãy xóa bớt skill cũ`);
+  const total = used?.bytes ?? await usedBytes(uid);
+  if (total + size > LIMITS.userBytes) fail(`Đã hết dung lượng skill của tài khoản (${LIMITS.userBytes / 1048576}MB). Hãy xóa bớt skill cũ`);
   const id = cur?.id ?? crypto.randomUUID();
   const version = (cur ? Math.max(...cur.versions) : 0) + 1;
   const rel = path.posix.join(uid, id, `v${version}`);
@@ -388,6 +428,7 @@ async function storeParsed(uid: string, p: Parsed, enabled: boolean, source?: st
     const ins = db().prepare("INSERT INTO skill_files (skill_id, path, size, mime_type, kind) VALUES (?, ?, ?, ?, ?)");
     for (const f of p.files) ins.run(id, f.path, f.size, f.mime_type, f.kind);
   })();
+  if (used) used.bytes += size;
   tagStudios(uid, { id, name: p.name, description: p.description, body: p.body });
   return { skill: (await getSkill(uid, p.name))!, created: !cur };
 }

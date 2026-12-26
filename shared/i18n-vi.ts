@@ -434,7 +434,6 @@ Object.assign(EN2VI, {
 export const RULES_VI: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Used (\d+) times$/, (m) => `Đã dùng ${m[1]} lần`],
   [/^Restore v(\d+)\?$/, (m) => `Khôi phục v${m[1]}?`],
-  [/^Adding (\d+)\/(\d+)…$/, (m) => `Đang thêm ${m[1]}/${m[2]}…`],
   [/^Add all \((\d+)\)$/, (m) => `Thêm tất cả (${m[1]})`],
   [/^(\d+) found$/, (m) => `Tìm thấy ${m[1]}`],
   [/^This account signs in with (.+)\. Use that button above\.$/, (m) => `Tài khoản này đăng nhập bằng ${m[1]}. Hãy dùng nút đó ở phía trên.`],

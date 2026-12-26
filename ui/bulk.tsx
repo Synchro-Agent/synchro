@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { isAway } from "./clickaway";
 import * as I from "./icons";
 import { useApp } from "./store";
+import { Menu } from "./ui";
 import { Spinner } from "./spinner";
 
 export type BulkAct<T> = {
@@ -142,10 +143,11 @@ export function BulkBar<T>({ b, acts, noun = "mục", compact }: { b: Bulk<T>; a
             <button className={`bk-act${a.danger ? " danger" : ""}${pick === a.id ? " open" : ""}`} disabled={!b.count || !!busy} onClick={() => run(a)} aria-label={a.label} data-tip={compact ? a.label : undefined}>
               {busy === a.id ? <Spinner className="art-spin sm" /> : a.icon}{!compact && <span>{a.label}</span>}
             </button>
-            {pick === a.id && a.choices && (
-              <div className="menu bk-menu" role="menu">
-                {a.choices().map((c) => <button key={c.id} className="menu-item" role="menuitem" onClick={() => run(a, c.id)}><span className="cv-ell">{c.label}</span></button>)}
-              </div>
+            {a.choices && (
+              <Menu open={pick === a.id} className="bk-menu">
+                {pick === a.id && a.choices().map((c) => <button key={c.id} className="menu-item"
+                  onClick={() => run(a, c.id)}><span className="cv-ell">{c.label}</span></button>)}
+              </Menu>
             )}
           </span>
         ))}

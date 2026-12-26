@@ -1,3 +1,4 @@
+import "server-only";
 // Bảng khái niệm thứ hai của việc tự chọn skill: việc thường ngày ở văn phòng, cửa hàng, trường học, ở nhà và khi viết
 // mã. skillroute.ts dùng để gợi ý skill cho lượt chat, claudedir.ts dùng để tìm trong danh mục, nên hai nơi hiểu cùng
 // một câu như nhau. Dạng mỗi dòng: [cụm người dùng hay viết, đã bỏ dấu] → [từ khóa trong tên và mô tả skill, từ đầu là

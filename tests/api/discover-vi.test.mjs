@@ -14,7 +14,8 @@ ok(!has("luathi", "legal"), "không khớp giữa từ");
 const WANT = [
   ["làm slide", /slide|deck|presentation/i], ["lam slide", /slide|deck|presentation/i], ["dựng video", /video/i],
   ["viết CV xin việc", /\bcv\b|resume|career/i], ["skill tạo ảnh", /image/i], ["thời tiết", /weather/i],
-  ["tính lương", /payroll|payslip|salary|compensation/i], ["tạo mã QR", /qr|barcode/i], ["học tiếng Nhật", /japan|jp-/i],
+  ["tính lương", /payroll|payslip|salary|compensation/i], ["tạo mã QR", /qr|barcode/i],
+  ["học tiếng Nhật", /japan|jp-/i],
 ];
 for (const [q, re] of WANT) {
   const r = C.dirPage({ q }), top = r.items.slice(0, 3);
@@ -23,7 +24,8 @@ for (const [q, re] of WANT) {
 }
 ok(/slide/i.test(C.dirPage({ q: "làm slide" }).items[0].name), "thư viện có đúng việc trong tên đứng đầu");
 const noUi = C.searchTerms("giao diện ui").some((g) => g.includes("ui")) && C.dirPage({ q: "giao diện ui" }).items[0];
-ok(noUi && /design|ui|interface|figma/i.test(`${noUi.name} ${noUi.summary}`), "từ ngắn khớp cả chữ, không khớp giữa chữ",
+ok(noUi && /design|ui|interface|figma/i.test(`${noUi.name} ${noUi.summary}`),
+  "từ ngắn khớp cả chữ, không khớp giữa chữ",
   noUi?.name);
 ok(C.dirPage({ q: "zzzzqq" }).total === 0, "chữ không có trong danh mục thì không bịa kết quả");
 ok(C.dirPage({}).total === C.dirEntries().length, "không gõ gì thì đủ danh mục");
