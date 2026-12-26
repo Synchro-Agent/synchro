@@ -1815,8 +1815,45 @@ Object.assign(VI2EN, {
   "Dữ liệu lưu trong trình duyệt của bạn": "Data stored in your browser",
   "Danh sách đoạn chat, dự án và tùy chọn giao diện nằm trong trình duyệt này. Xóa dữ liệu trang web là mất chúng, trừ phần đã có trên máy chủ nêu ở trên.": "Your chat list, projects and interface preferences live in this browser. Clearing site data removes them, except the parts on the server listed above.",
   "Dữ liệu được gửi cho ai": "Who data is sent to",
-  "Nhà cung cấp mô hình AI bạn chọn": "The AI model provider you choose",
-  "(Anthropic, OpenAI, Google, xAI): tin nhắn, tệp đính kèm, kết quả công cụ của lượt đó, thường qua gói đăng ký bạn đã đăng nhập. Cách họ dùng dữ liệu theo chính sách của họ và gói của bạn.": "(Anthropic, OpenAI, Google, xAI): the messages, attachments and tool results of that turn, normally through the plan you signed in with. How they use the data depends on their policy and your plan.",
+  "Nhà cung cấp mô hình AI": "AI model providers",
+  "(Anthropic, OpenAI, Google, xAI, DeepSeek và dịch vụ AI khác mà quản trị viên thêm vào): tin nhắn, tệp đính kèm, phần bộ nhớ và ghi chú Bộ não liên quan, kết quả công cụ của lượt đó, qua gói đăng ký bạn đã đăng nhập hoặc qua khóa API. Khi Synchro tự chọn model hoặc dùng Orchestra, một câu hỏi có thể đi tới nhiều hãng. Cách họ dùng dữ liệu theo chính sách của họ và gói của bạn.":
+    "(Anthropic, OpenAI, Google, xAI, DeepSeek and any other AI service an administrator adds): the messages, attachments, related memory and Brain notes, and tool results of that turn, through the plan you signed in with or an API key. When Synchro picks the model or runs Orchestra, one question can go to several providers. How they use the data depends on their policy and your plan.",
+  "OpenAI hoặc Google (tìm theo nghĩa):": "OpenAI or Google (search by meaning):",
+  "ghi chú Bộ não, các đoạn của tài liệu dài và câu hỏi dùng để tìm trong đó, khi máy chủ có khóa API cho việc này. Không có khóa thì việc tìm chạy ngay trên máy chủ.":
+    "Brain notes, passages of long documents and the question used to search them, when the server has an API key for this. Without a key, the search runs on the server itself.",
+  "Replicate:": "Replicate:",
+  "mô tả ảnh và ảnh gốc khi tạo hoặc sửa ảnh, nếu quản trị viên đã đặt khóa Replicate.":
+    "the image prompt and source picture when you create or edit an image, if an administrator has set a Replicate key.",
+  "Hãng làm trình duyệt của bạn:": "The maker of your browser:",
+  "tiếng nói, khi bạn đọc chính tả hoặc trò chuyện bằng bộ nhận giọng nói có sẵn của trình duyệt.":
+    "your speech, when you dictate or talk using the browser's built-in speech recognition.",
+  "Composio, Zapier:": "Composio, Zapier:",
+  "khi bạn nối ứng dụng qua hai dịch vụ này, họ giữ đăng nhập của ứng dụng đó, và yêu cầu cùng kết quả của mỗi thao tác đi qua máy chủ của họ.":
+    "when you connect an app through either service, they hold that app's sign-in, and each action's request and result pass through their servers.",
+  "Jina hoặc Firecrawl:": "Jina or Firecrawl:",
+  "địa chỉ trang web bạn thêm vào dự án, để đọc nội dung trang đó.":
+    "the address of a web page you add to a project, so its content can be read.",
+  "Cloudflare:": "Cloudflare:",
+  "địa chỉ IP và thông tin trình duyệt ở bước kiểm tra chống robot khi đăng ký, đăng nhập, đặt lại mật khẩu, nếu đã bật. Khi bật sao lưu ngoài máy chủ, kho lưu trữ của Cloudflare giữ một bản cơ sở dữ liệu và bản tệp của người dùng đã mã hóa trước khi gửi.":
+    "your IP address and browser details at the bot check for sign-up, sign-in and password reset, if it is on. When off-site backup is on, Cloudflare's storage keeps a copy of the database, and of user files encrypted before they are sent.",
+  "Kho thư viện và phông chữ công khai": "Public library and font hosts",
+  "(jsDelivr, cdnjs, unpkg, SheetJS, Google Fonts): địa chỉ IP của người xem, khi một artifact hoặc khung xem tệp tải thư viện hay phông từ đó.":
+    "(jsDelivr, cdnjs, unpkg, SheetJS, Google Fonts): the IP address of the viewer, when an artifact or file viewer loads a library or font from them.",
+  "DuckDuckGo:": "DuckDuckGo:",
+  "tên miền của connector, để lấy biểu tượng; không kèm thông tin của bạn.":
+    "a connector's domain name, to fetch its icon; nothing about you is included.",
+  "Dịch vụ gửi thư:": "Email service:",
+  "địa chỉ email và nội dung thư xác minh, đặt lại mật khẩu và thông báo, nếu máy chủ gửi thư qua một dịch vụ bên ngoài.":
+    "your email address and the content of verification, password reset and notification emails, if the server sends mail through an outside service.",
+  "Khóa đăng nhập (passkey):": "Passkeys:",
+  "khóa công khai, tên và lần dùng gần nhất. Khóa riêng nằm trên thiết bị của bạn. Xóa khi bạn gỡ khóa hoặc xóa tài khoản.":
+    "the public key, its name and when it was last used. The private key stays on your device. Deleted when you remove the passkey or delete your account.",
+  "Thiết bị đã ghép nối:": "Paired devices:",
+  "máy dùng Synchro Desktop và trình duyệt cài tiện ích Synchro: tên máy hoặc trình duyệt, phiên bản, lần kết nối gần nhất. Ngắt kết nối thì trình duyệt bị xóa khỏi máy chủ, máy tính không vào được nữa và chỉ còn dòng ghi nhận tới khi bạn xóa tài khoản.":
+    "computers with Synchro Desktop and browsers with the Synchro extension: device or browser name, version and last connection. Disconnecting removes a browser from the server; a computer loses access and only its record stays until you delete your account.",
+  "Báo lỗi bạn gửi:": "Bug reports you send:",
+  "nội dung, thông tin kỹ thuật và ảnh đính kèm (đã bỏ vị trí chụp). Chủ sở hữu máy chủ đọc và trả lời. Xóa khi bạn xóa tài khoản.":
+    "the text, technical details and attached pictures (location data removed). The server's owner reads and answers them. Deleted when you delete your account.",
   "Microsoft, Google (giọng đọc video):": "Microsoft, Google (video voice-over):", "lời đọc, khi bạn nhờ làm video có giọng và đã bật truy cập mạng cho code.": "the narration text, when you ask for a video with a voice and have network egress on for code.",
   "ElevenLabs:": "ElevenLabs:", "văn bản và âm thanh khi bạn dùng tính năng giọng nói.": "text and audio when you use voice features.",
   "Connector, GitHub, trang web:": "Connectors, GitHub, websites:",
