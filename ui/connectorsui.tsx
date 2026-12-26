@@ -770,7 +770,7 @@ export function ConnectorsPanel() {
     if (seekAt < 0) return;
     const page = Math.floor(seekAt / 10) + 1;
     if (page !== pageNow) { setPage(page); return; }
-    document.querySelector(`[data-conn="${CSS.escape(seek!)}"]`)?.scrollIntoView({ block: "nearest" });
+    document.querySelector(`[data-conn="${CSS.escape(seek!)}"]`)?.scrollIntoView({ block: "start" });
     setSeek(null);
   }, [seek, seekAt, pageNow, setPage]);
   const ok = (c: Conn) => c.status === "ok" && !c.adminBlocked;

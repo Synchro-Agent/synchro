@@ -171,6 +171,8 @@
 @media (max-width:640px){.adm-eff-row .adm-effsel{min-width:0;max-width:170px}}
 .cn-bar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
 .cn-list{display:flex;flex-direction:column;gap:8px}
+/* Cuộn tới thẻ thì chừa phần tiêu đề dính ở đầu hộp Cài đặt. */
+.cn-card{scroll-margin-top:84px}
 .cn-card{border:.5px solid var(--border);border-radius:var(--r-card);background:var(--card);transition:box-shadow .2s,border-color .2s}
 .cn-card.open{border-color:var(--border-strong);box-shadow:0 4px 18px rgba(0,0,0,.06)}
 .cn-card .api-err{flex-wrap:wrap}
