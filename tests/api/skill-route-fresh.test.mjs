@@ -51,7 +51,8 @@ console.log("3. Nhờ làm phần mềm: chủ đề của ứng dụng không k
     ok(!SR.suggest(q, small).length, `“${q}”: một chữ lạc trong mô tả không đủ để gợi ý`,
       SR.suggest(q, small)[0]?.skill.name);
   }
-  ok(SR.suggest("Viết báo cáo tuần", small)[0]?.skill.name === "doc-coauthoring", "báo cáo vẫn ra skill tài liệu");
+  ok(SR.suggest("Soạn đề xuất hợp tác", small)[0]?.skill.name === "doc-coauthoring",
+    "soạn đề xuất vẫn ra skill tài liệu");
   ok(top3("quản lý chi tiêu tháng này").some((n) => /expens|budget/.test(n)),
     "việc chi tiêu thật vẫn ra skill chi tiêu",
     top3("quản lý chi tiêu tháng này"));
