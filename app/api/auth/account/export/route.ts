@@ -96,5 +96,8 @@ export const GET = handle(async (req) => {
     },
     cancel() { void it.return(undefined); },
   });
-  return new Response(body, { headers: { "content-type": "application/json; charset=utf-8", "content-disposition": `attachment; filename="synchro-du-lieu-${new Date().toISOString().slice(0, 10)}.json"`, "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+  // Ngày trong tên tệp theo máy người tải (giờ máy chủ là UTC, sáng sớm ở Việt Nam còn ghi hôm trước).
+  const day = new URL(req.url).searchParams.get("day") ?? "";
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : new Date().toISOString().slice(0, 10);
+  return new Response(body, { headers: { "content-type": "application/json; charset=utf-8", "content-disposition": `attachment; filename="synchro-data-${date}.json"`, "cache-control": "no-store", "x-content-type-options": "nosniff" } });
 });
