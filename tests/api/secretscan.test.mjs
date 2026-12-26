@@ -25,7 +25,8 @@ for (const [k, v] of Object.entries(KEYS)) {
   ok(h.length === 1 && h[0].level === "block" && h[0].what === k && h[0].line === 3 && !v.slice(6).includes(h[0].mask)
     && !h[0].mask.includes(v.slice(5)), `${k}: chặn, đúng dòng 3, che giá trị`, h);
 }
-ok(level("-----BEGIN RSA PRIVATE KEY-----\nMIIB\n-----END RSA PRIVATE KEY-----").includes("block:pem"), "khóa riêng PEM");
+ok(level("-----BEGIN RSA PRIVATE KEY-----\nMIIB\n-----END RSA PRIVATE KEY-----").includes("block:pem"),
+  "khóa riêng PEM");
 ok(level("-----BEGIN PRIVATE KEY-----\nMIIB… bị cắt").includes("block:pem"), "khóa riêng bị cắt cụt vẫn bắt");
 ok(level(`url="postgres://app:S3cr3t-pw@db.shop.vn:5432/shop"`).includes("block:db"), "chuỗi kết nối có mật khẩu");
 ok(!level("postgres://user:password@localhost:5432/db").length || !level("postgres://user:password@localhost:5432/db")
@@ -41,11 +42,14 @@ ok(level(`m("AIza${R(35)}")`, pubEnv).join() === "tick:env:VITE_MAP_KEY", "giá 
 
 console.log("3. Tệp .env và mọi dạng của giá trị");
 const env = S.envValues([
-  "# chú thích", "export DB_PASSWORD='mật khẩu có dấu 9'", 'ADMIN_TOKEN="t0ken/with+odd=chars&9"', "EMPTY=", "DEBUG=true",
-  "SHOP_NAME=Cửa hàng hoa tươi Hà Nội", "PORT=3000 # cổng", 'PEM_KEY="-----BEGIN KEY-----\\nabc123\\n-----END KEY-----"',
+  "# chú thích", "export DB_PASSWORD='mật khẩu có dấu 9'", 'ADMIN_TOKEN="t0ken/with+odd=chars&9"', "EMPTY=",
+    "DEBUG=true",
+  "SHOP_NAME=Cửa hàng hoa tươi Hà Nội", "PORT=3000 # cổng",
+    'PEM_KEY="-----BEGIN KEY-----\\nabc123\\n-----END KEY-----"',
   "RANDOM=q8Zk2Lw9Xc4Vb7Nm1Pr5",
 ].join("\n"));
-ok(env.find((e) => e.name === "PORT")?.value === "3000" && !env.some((e) => e.name === "EMPTY"), "bỏ chú thích, bỏ dòng trống", env);
+ok(env.find((e) => e.name === "PORT")?.value === "3000" && !env.some((e) => e.name === "EMPTY"),
+  "bỏ chú thích, bỏ dòng trống", env);
 const tok = "t0ken/with+odd=chars&9";
 for (const [n, t] of [["nguyên văn", `x="${tok}"`], ["trong địa chỉ", `?k=${encodeURIComponent(tok)}`],
   ["base64", `atob("${Buffer.from(tok).toString("base64")}")`]]) {
@@ -72,16 +76,20 @@ ok(level("viết cho lan@shop.vn hay gọi 0912 345 678, thử http://localhost:
 ok(!level('<img src="icon@2x.png"> npm i a@1.2.3').length, "tên ảnh @2x và phiên bản gói không phải thư");
 
 console.log("5. Bản chia sẻ: không còn bí mật nào");
-const dirty = Object.values(KEYS).join("\n") + `\nBearer ${R(30)}\nDB_PASSWORD=${"zx81-pass"}\nmysql://root:hunter22@10.0.0.4/a\n${tok}\n${jwt("anon")}`;
+const dirty = Object.values(KEYS).join("\n") + `\nBearer ${R(30)}\nDB_PASSWORD=${"zx81-pass"}`
+  + `\nmysql://root:hunter22@10.0.0.4/a\n${tok}\n${jwt("anon")}`;
 const c = S.dropSecrets(dirty, env);
-const left = [...Object.values(KEYS), R(30), "zx81-pass", "hunter22", tok, jwt("anon")].filter((v) => c.text.includes(v));
+const left = [...Object.values(KEYS), R(30), "zx81-pass", "hunter22", tok,
+  jwt("anon")].filter((v) => c.text.includes(v));
 ok(!left.length && c.count >= 15, "mọi khóa đã che, đếm đủ", { left, n: c.count, t: c.text });
-ok(c.text.includes("mysql://root:••••@10.0.0.4/a") && c.text.includes("DB_PASSWORD=••••"), "phần không bí mật còn đọc được", c.text);
+ok(c.text.includes("mysql://root:••••@10.0.0.4/a") && c.text.includes("DB_PASSWORD=••••"),
+  "phần không bí mật còn đọc được", c.text);
 ok(S.dropSecrets("chữ thường, const a = 1").count === 0, "chữ thường giữ nguyên");
 ok(S.dropSecrets(c.text, env).count === 0, "chạy lần hai không che thêm gì", S.dropSecrets(c.text, env));
 
 console.log("6. Ô soạn Code che như trước");
 const red = D.redact(`A_KEY=abcd1234\nsk-${R(20)} ghp_${R(20)} postgres://a:b@c/d`);
-ok(red.count === 4 && D.unredact(red.text).includes("abcd1234") && !red.text.includes("abcd1234"), "che và trả lại đúng", red);
+ok(red.count === 4 && D.unredact(red.text).includes("abcd1234") && !red.text.includes("abcd1234"),
+  "che và trả lại đúng", red);
 console.log(`\n${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);
