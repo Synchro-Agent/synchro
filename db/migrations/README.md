@@ -45,3 +45,7 @@ Một tệp mà mọi thứ nó khai đã có sẵn thì bộ chạy chỉ ghi `
   theo người dùng và hãng, để khởi động lại không mất số và không thử lại gói đang bị chặn.
 - `014_artifacts_gone.sql`: artifact người dùng đã xóa ở trang Artifacts trong khi đoạn chat vẫn còn (`artifacts_gone`),
   để mở đoạn chat không đưa nó trở lại.
+- `015_app_files.sql`: tệp của trang đưa lên web từ Levitate (`app_files`), mỗi lần cập nhật một bản.
+- `016_ship.columns.json`: trang nhiều tệp trong `apps` (`kind`, `rev`, `rev_at`, `entry`, `source`, `draft`: bản đang
+  xem trước chưa công khai, `blocked_at`: quản trị viên đã gỡ), hạn và số lượt xem của liên kết chia sẻ (`shares`), loại
+  của báo cáo (`share_reports.kind`, trống là phiên chia sẻ).
