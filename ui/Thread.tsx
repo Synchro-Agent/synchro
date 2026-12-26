@@ -601,8 +601,13 @@ export const ChatThread = memo(function ChatThread({ busy, copied, speaking, mod
   useEffect(() => {
     const el = threadRef.current, inner = el?.firstElementChild;
     if (!el || !inner) return;
-    const ro = new ResizeObserver(() => follow(el));
+    const ro = new ResizeObserver(() => {
+      follow(el);
+      // Khung cao lên hay nội dung co lại mà không sinh sự kiện cuộn: đã thấy hết thì nút "cuộn xuống" không còn việc.
+      if (el.scrollHeight - el.scrollTop - el.clientHeight <= 6) { stick.current = true; setShowDown(false); }
+    });
     ro.observe(inner);
+    ro.observe(el);
     return () => ro.disconnect();
   }, [chat?.id]);
 

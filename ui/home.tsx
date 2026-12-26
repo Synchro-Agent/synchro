@@ -2289,13 +2289,13 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       await deskSync(String(id), !!chatsRef.current.find((c) => c.id === id)?.inc);
       const deskT = await deskTurn(String(id));
       reply = await callLLM(system, history, 1500, undefined, true, { project: pid, conv: id, studio: studio ?? chatsRef.current.find((c) => c.id === id)?.studio, recentSkills, pickedSkills: picked,
+        live: mine,
         onRun: (run) => { if (newRun(id, run, gen)) { started?.(); lastMsg((m) => withRun(m, run)); } },
         onProgress: (prog) => { if (mine()) lastMsg((m) => ({ ...m, prog })); }, onDelta, onEvent, meta,
         // Model của câu trả lời trước: người dùng chê ("làm lại", "sai rồi") thì chế độ Tự động đổi sang model khác.
         extra: { ...mixExtra(chatsRef.current.find((c) => c.id === id)),
           incognito: !!chatsRef.current.find((c) => c.id === id)?.inc,
           prevModel: [...(chatsRef.current.find((c) => c.id === id)?.msgs ?? [])].reverse()
-        live: mine,
             .find((m) => m.role === "ai" && m.done && m.via)?.via,
           // histTotal: số tin thật trước khi cắt còn HISTORY_LIMIT (để nối tiếp phiên CLI); tz: múi giờ của người dùng cho dòng giờ hiện tại.
           histTotal: hist?.length ?? 1, ...(hist && hist.length > HISTORY_LIMIT ? { olderDigest: olderDigest(hist.slice(0, -HISTORY_LIMIT)) } : {}), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(avoid ? { avoidModel: avoid } : {}), ...(rejected?.length ? { rejected } : {}),
@@ -2957,6 +2957,12 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     { id: "hub", label: "Kho kỹ năng", icon: <I.Plugins size={16} />, hay: "skill hub plugin thu vien", run: goCustom },
     { id: "connectors", label: "Connectors", icon: <I.Connectors size={16} />, hay: "connectors mcp ket noi", run: goConnectors },
     ...(caps.art !== false ? [{ id: "artifacts", label: "Artifacts", icon: <I.Shapes size={16} />, hay: "ung dung apps", run: () => setView("artifacts") }] : []),
+    // Mục quản trị viên đã tắt thì không có lệnh; chỉ khóa vì chưa xác minh email thì bấm vào được mời xác minh.
+    ...(viewAllowed("speech") || gated("speech") ? [{ id: "speech", label: "Speech", icon: <I.Speech size={16} />,
+      hay: "speech giong noi doc van ban thanh tieng am thanh tts voice long tieng",
+      run: () => { if (allow("speech")) { setSpTool("home"); setView("speech"); } } }] : []),
+    ...(viewAllowed("code") || gated("code") ? [{ id: "code", label: codeSpaceName(), icon: <I.Code size={16} />,
+      hay: "levitate code lap trinh viet ma repo", run: () => { if (allow("code")) toCode(); } }] : []),
     // Cùng icon với mục Dự án ở thanh bên và menu "+".
     { id: "projects", label: "Dự án", icon: <I.Layers size={16} />, hay: "projects",
       run: () => { setCurProj(null); setView("projects"); } },
@@ -3151,6 +3157,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const lead = inDesk ? <DeskNavInline /> : null;
   // Dải nhắc: dưới thanh trên của màn, đẩy nội dung xuống (Code, Speech, Bộ não tự đặt dưới thanh trên của chúng).
   const notice = <>
+    <OfflineBar />
     <VerifyBanner me={me ?? null} onChange={setMe} />
     <SyncWarn onExport={() => void exportData()} />
   </>;
@@ -3162,7 +3169,6 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     if (r && !r.keys.length) { if (c.text) setPrefill((p) => ({ t: c.text, n: p.n + 1 })); return; }
     if (!c.send) {
       if (r) setFiles((o) => addKeys(o, r.keys, say));
-    <OfflineBar />
       if (c.folder) say(tf("Synchro làm việc được trong thư mục {name}", { name: c.folder }));
       return;
     }

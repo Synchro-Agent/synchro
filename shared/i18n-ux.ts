@@ -10,6 +10,13 @@ export const UX_VI2EN: Record<string, string> = {
   "Mất mạng, chờ có mạng để gửi": "Offline, waiting for a connection to send",
   "Giao diện và giọng đọc bạn đã chọn được giữ lại.": "Your look and voice choices are kept.",
   "Sửa tin chờ gửi": "Edit the waiting message",
+  "Mã QR cho ứng dụng tạo mã": "QR code for your authenticator app",
+  "Quét mã này bằng ứng dụng tạo mã (Google Authenticator, Authy, 1Password…) rồi nhập mã ứng dụng hiện ra.":
+    "Scan this with your authenticator app (Google Authenticator, Authy, 1Password…), then enter the code it shows.",
+  "Không quét được? Nhập tay khóa này:": "Can't scan it? Type this key:",
+  "Chép khóa": "Copy key",
+  "Mở ứng dụng tạo mã": "Open authenticator app",
+  "Tải tệp lên": "Upload files",
   "Nhắn thêm, gửi sau khi xong…": "Add a message, sent when this is done…",
   "Không có bản xem trước cho loại tệp này. Dùng “Tải về” để mở tệp gốc.":
     "No preview for this file type. Use “Download” to open the original.",
@@ -19,13 +26,6 @@ export const UX_VI2EN: Record<string, string> = {
   "Chưa đọc được nội dung tệp. Hãy mở lại.": "Couldn't read the file. Open it again.",
   "Đã xuất bản ứng dụng": "App published",
   "Đoạn chat ẩn danh này mất ngay khi xóa, không có bản nào khác.":
-  "Mã QR cho ứng dụng tạo mã": "QR code for your authenticator app",
-  "Quét mã này bằng ứng dụng tạo mã (Google Authenticator, Authy, 1Password…) rồi nhập mã ứng dụng hiện ra.":
-    "Scan this with your authenticator app (Google Authenticator, Authy, 1Password…), then enter the code it shows.",
-  "Không quét được? Nhập tay khóa này:": "Can't scan it? Type this key:",
-  "Chép khóa": "Copy key",
-  "Mở ứng dụng tạo mã": "Open authenticator app",
-  "Tải tệp lên": "Upload files",
     "This incognito chat is gone as soon as you delete it. There is no other copy.",
   "Model nói đã có {list} nhưng Synchro không nhận được tệp đó. Nhắn “tạo lại tệp” hoặc đổi model.":
     "The model says {list} is ready, but Synchro received no such file. Reply “create the file again” or switch "
@@ -241,6 +241,8 @@ export const UX_VI2EN: Record<string, string> = {
 };
 export const UX_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Khóa Replicate không hợp lệ hoặc không có quyền \((\d+)\)\.$/, (m) => `The Replicate key is invalid or lacks permission (${m[1]}).`],
+  [/^"(.+)" mang đuôi ảnh nhưng nội dung không phải ảnh\. Hãy kiểm tra lại tệp\.$/,
+    (m) => `"${m[1]}" is named like a picture but holds something else. Check the file.`],
   [/^Tài khoản Replicate đã hết số dư \(402\): (.*)$/, (m) => `The Replicate account is out of credit (402): ${m[1]}`],
   [/^Replicate đang giới hạn lượt gọi \(429\): (.*)$/, (m) => `Replicate is rate limiting calls (429): ${m[1]}`],
   [/^Replicate báo lỗi (\d+): (.*)$/, (m) => `Replicate reported error ${m[1]}: ${m[2]}`],
@@ -260,8 +262,6 @@ export const UX_RULES_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
 // Chữ tiếng Anh của Cài đặt (phần gốc viết bằng tiếng Anh, giao diện tiếng Việt dịch sang).
 export const UX_EN2VI: Record<string, string> = {
   "Each person links their own Composio account to use Gmail, Slack, GitHub, Notion and 1000+ other apps in chat.": "Mỗi người tự liên kết tài khoản Composio của mình để dùng Gmail, Slack, GitHub, Notion và hơn 1000 ứng dụng khác trong chat.",
-  [/^"(.+)" mang đuôi ảnh nhưng nội dung không phải ảnh\. Hãy kiểm tra lại tệp\.$/,
-    (m) => `"${m[1]}" is named like a picture but holds something else. Check the file.`],
   "Linked Composio": "Đã liên kết Composio",
   "Unlink Composio?": "Ngắt liên kết Composio?",
   "Synchro will forget your Composio sign-in. Your apps stay linked on Composio, and you can link again any time.": "Synchro sẽ quên đăng nhập Composio của bạn. Các ứng dụng vẫn được liên kết trên Composio, bạn có thể liên kết lại bất cứ lúc nào.",
