@@ -2,7 +2,7 @@
 // không được gợi ý gì ("tạo mã QR", "summarize this PDF"). Không cần máy chủ.
 import fs from "node:fs";
 import { loadTs } from "../lib/ts.mjs";
-import { DRAWN, DRAWN2, FRESH, PLAIN } from "../lib/skillfresh.mjs";
+import { BUILD, DRAWN, DRAWN2, FRESH, PLAIN } from "../lib/skillfresh.mjs";
 
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => {
@@ -30,7 +30,29 @@ ok(PLAIN.length >= 15, `${PLAIN.length} câu trò chuyện đều không có g�
 ok(!SR.suggest("mục đích sống là gì", kho).length, "“sống” không phải “song” (bài hát), “mục đích” không phải “dịch”");
 ok(!top3("Chiến dịch Điện Biên Phủ diễn ra khi nào").some((n) => /transl/.test(n)), "“chiến dịch” không phải dịch chữ");
 
-console.log("3. Model tìm lại bằng tiếng Anh khi câu tiếng Việt không ra");
+console.log("3. Nhờ làm phần mềm: chủ đề của ứng dụng không kéo theo skill của việc khác");
+{
+  // Ba thư viện có sẵn cho người mới: ít skill nên một chữ trùng trong mô tả cũng đủ đứng đầu.
+  const small = [
+    ["doc-coauthoring", "Guide users through co-authoring documentation, proposals, specs and similar writing tasks."],
+    ["app-store-screenshots", "Design App Store and Google Play marketing screenshots."],
+    ["frontend-design", "Create distinctive frontend interfaces, web pages and components."],
+    ["taste-copywriting", "Write and teach better product copy, content and voice."],
+  ].map(([name, description]) => ({ skill: { name, description, user_id: "u" } }));
+  const bad = BUILD.filter(([q, no]) => [...top3(q), ...SR.suggest(q, small).map((h) => h.skill.name)]
+    .some((n) => no.test(n)));
+  ok(!bad.length, `${BUILD.length} câu nhờ làm ứng dụng không ra skill về chủ đề của nó`,
+    bad.map(([q]) => `${q} → ${top3(q)}`).join(" | "));
+  ok(SR.suggest("Làm trang web bán hàng", small)[0]?.skill.name === "frontend-design",
+    "làm trang web vẫn ra skill giao diện");
+  ok(top3("quản lý chi tiêu tháng này").some((n) => /expens|budget/.test(n)),
+    "việc chi tiêu thật vẫn ra skill chi tiêu",
+    top3("quản lý chi tiêu tháng này"));
+  ok(SR.suggest("write a blog post for my app", kho).length > 0,
+    "viết bài cho ứng dụng là viết bài, không phải làm app");
+}
+
+console.log("4. Model tìm lại bằng tiếng Anh khi câu tiếng Việt không ra");
 {
   const list = [{ name: "payroll-prep", description: "Prepare payroll", user_id: "u", files: [] }];
   const find = async (query) => (await RT.runSkillTool(list, "search_skills", { query })).content;

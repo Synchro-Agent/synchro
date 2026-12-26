@@ -5,7 +5,9 @@ import "server-only";
 import crypto from "node:crypto";
 import { registerMemStat } from "./memstat";
 import type { Skill } from "./skillstore";
-import { EN_POLITE, EN_VERB, EN_WEAK, EVERYDAY, type Concept } from "./skillwords";
+import {
+  EN_POLITE, EN_VERB, EN_WEAK, EVERYDAY, isCraft, makesSoftware, SOFTWARE_NOUN, type Concept,
+} from "./skillwords";
 
 // Mã băm mô tả (SHA-1 của mô tả đã chuẩn hóa) — cùng cách tính với skillscan.ts; để riêng ở đây nên skillroute không phải kéo theo DB.
 // Bộ định tuyến và chatengine dùng bản này (skillscan kéo theo từ điển dịch ở máy chủ, không nhập vào đường chat).
@@ -223,7 +225,18 @@ export function expand(q: string): { terms: Set<string>; weak: Set<string>; conc
   if (verb && [...literal].some((w) => w !== verb && !weak.has(w))) weak.add(verb);
   for (const w of literal) if (!vi && !bareVi && !weak.has(w)) terms.add(otherForm(w));
   let concepts = 0;
-  const hit = CONCEPTS.filter(([trig]) => trig.some((p) => triggered(q, t, vi, p)));
+  let hit = CONCEPTS.filter(([trig]) => trig.some((p) => triggered(q, t, vi, p)));
+  if (makesSoftware(t)) {
+    const topic = hit.filter((c) => !isCraft(c));
+    hit = hit.filter(isCraft);
+    // Chữ chỉ chủ đề ("recipe", "todo") cũng không được tự khớp tên skill.
+    const about = new Set(topic.flatMap(([trig, kw]) => [...trig, ...kw]));
+    for (const w of literal) {
+      if (!SOFTWARE_NOUN.has(w) && !about.has(w) && !about.has(otherForm(w))) continue;
+      for (const s of [terms, weak, literal]) s.delete(w);
+      terms.delete(otherForm(w));
+    }
+  }
   const special = hit.some(([, , generic]) => !generic);
   const groups: string[][] = [];
   // Câu tiếng Việt gọi đúng tên khái niệm ("bảo mật", "hóa đơn"): từ khóa đầu của nó chính là chữ người dùng viết, chỉ khác tiếng; tính gần bằng từ viết trực tiếp, không thì chữ "website" trần thắng "security".

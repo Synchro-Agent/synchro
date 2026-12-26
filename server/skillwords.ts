@@ -226,6 +226,24 @@ const CODE: Concept[] = [
 
 export const EVERYDAY: Concept[] = [...OFFICE, ...BUSINESS, ...LIFE, ...STUDY, ...MEDIA, ...CODE];
 
+// Nhờ làm phần mềm ("làm app quản lý chi tiêu", "build a todo app"): việc là làm phần mềm, còn "chi tiêu", "todo" chỉ
+// là chủ đề của nó. Chỉ giữ các khái niệm về cách làm phần mềm; giữ cả khái niệm chủ đề thì ra skill soát chi tiêu,
+// viết tài liệu. Tiếng Anh: giữa động từ và "app" không được có giới từ ("write a post for my app" là viết bài).
+const MAKE_VI = new RegExp("(?:^|[^a-z0-9])(?:lam|tao|viet|xay dung|xay|lap trinh|code|phat trien|dung|thiet ke)"
+  + "(?: (?:cho|giup|toi|minh|em|anh|chi|mot|1|cai|con))* (?:app|ung dung|phan mem|website|trang web|web|game|tro choi"
+  + "|cong cu|bot)(?![a-z0-9])");
+const MAKE_EN = new RegExp("\\b(?:build|make|create|write|code|develop|design) (?:me |us )?(?:an?|the|my|our) "
+  + "(?:(?!(?:for|about|of|to|from|on|with|that|in|and) )[\\w-]+ ){0,4}"
+  + "(?:app|application|website|webapp|site|tool|game|bot)\\b");
+/** Câu đã bỏ dấu, chữ thường, có nhờ làm một phần mềm không. */
+export const makesSoftware = (t: string) => MAKE_VI.test(t) || MAKE_EN.test(t);
+const CRAFT = new Set("design aesthetic color brand animation react performance test deploy app system mcp game"
+  .split(" "));
+/** Khái niệm nói về cách làm phần mềm (giao diện, kiểm thử, di động), không phải chủ đề của phần mềm. */
+export const isCraft = (c: Concept) => CODE.includes(c) || CRAFT.has(c[1][0]);
+/** Tên gọi chung của phần mềm: skill có chữ "app" trong tên chưa chắc là skill làm ứng dụng. */
+export const SOFTWARE_NOUN = new Set("app application tool bot".split(" "));
+
 // Câu nhờ bằng tiếng Anh mở đầu bằng động từ ("proofread my essay"): đúng là một việc, dù chữ không có trong bảng. Động từ
 // và từ chung ở mọi việc (EN_WEAK) khớp tên skill nào cũng được nên chỉ tính nhẹ.
 export const EN_POLITE = new RegExp("^(?:(?:please|hey|hi|hello|can you|could you|would you|will you|help me(?: to)?"

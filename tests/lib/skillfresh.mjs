@@ -192,3 +192,18 @@ export const PLAIN = [
   "mình mệt quá", "12 nhân 8 bằng bao nhiêu", "ai là tổng thống Mỹ", "chao ban", "ok cam on", "good morning",
   "thanks a lot", "what do you mean", "who are you", "how old is the universe", "tell me more",
 ];
+
+/** Nhờ làm phần mềm: chủ đề của ứng dụng ("chi tiêu", "todo") không phải việc cần skill chi tiêu, việc cần làm.
+ *  Mỗi câu kèm tên skill KHÔNG được gợi ý. */
+export const BUILD = [
+  ["Làm ứng dụng todo", /todo|task|coauthor/], ["Tạo app quản lý chi tiêu", /expens|budget|financ|account/],
+  ["Viết ứng dụng ghi chú", /note/], ["Làm trang web bán hàng", /crm|pipeline|sales/],
+  ["Tạo game đố vui về lịch sử", /histor|research/], ["Làm app nhắc uống nước", /health|habit|remind/],
+  ["Viết phần mềm quản lý kho", /inventor|supply/], ["Tạo ứng dụng học từ vựng", /vocab|flashcard|teach/],
+  ["Làm web tính lương", /payroll/], ["Tạo ứng dụng đặt bàn nhà hàng", /restaurant|menu|recipe/],
+  ["Lập trình app theo dõi thói quen", /habit|productiv/], ["Làm một công cụ chia hóa đơn", /invoice/],
+  ["build a todo app", /todo|task|screenshot/], ["make a budget tracker app", /budget|expens/],
+  ["create a habit tracker website", /habit/], ["write a recipe app", /recipe/],
+  ["build me an invoice generator tool", /invoice/], ["code a flashcard game", /flashcard|teach/],
+  ["create a workout app", /workout|fitness/], ["develop a travel planner web app", /travel|trip|itinerar/],
+];
