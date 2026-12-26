@@ -13,13 +13,19 @@ const str = (v: unknown, max = 500) => (typeof v === "string" ? v.slice(0, max) 
 type GitFile = { path: string; status: string; add: number; del: number };
 // Tên nhánh đọc bằng symbolic-ref: repo mới chưa có commit (workspace trống) vẫn ra đúng tên thay vì "HEAD";
 // HEAD tách rời thì lấy mã commit ngắn.
+// Danh sách tệp đọc bằng -z: không có -z thì git viết tên có dấu thành mã \\341\\273… trong ngoặc kép. l đổi dấu ngăn
+// thành xuống dòng (xuống dòng thật trong tên tệp thành ký tự 1) để vẫn cắt và gắn nhãn theo dòng được.
 const STATUS_SH = `if [ ! -d .git ]; then echo "##NOGIT"; exit 0; fi
+l() { tr '\\n\\000' '\\001\\n' | head -"$1"; }
 echo "##B $(git symbolic-ref --short -q HEAD 2>/dev/null || git rev-parse --short HEAD 2>/dev/null)"
 echo "##R $(git remote get-url origin 2>/dev/null | sed -E 's#https://[^@/]*@#https://#')"
 echo "##A $(git rev-list --count @{u}..HEAD 2>/dev/null || echo -)"
-git status --porcelain=v1 -uall 2>/dev/null | head -500 | sed 's/^/##S /'
-(git diff HEAD --numstat 2>/dev/null || git diff --cached --numstat) | head -500 | sed 's/^/##N /'
-git ls-files --others --exclude-standard | head -300 | while IFS= read -r f; do echo "##U $(wc -l < "$f" 2>/dev/null || echo 0)	$f"; done`;
+git status -z --porcelain=v1 -uall 2>/dev/null | l 500 | sed 's/^/##S /'
+if git rev-parse -q --verify HEAD >/dev/null; then git diff -z HEAD --numstat; else git diff -z --cached --numstat; fi |
+  l 1500 | sed 's/^/##N /'
+git ls-files -z --others --exclude-standard | l 300 | while IFS= read -r f; do
+  echo "##U $(wc -l < "$f" 2>/dev/null || echo 0)	$f"; done`;
+const named = (s: string) => s.replaceAll("\u0001", "\n");
 
 async function status(u: string, d: string) {
   const r = await exec(u, d, { cmd: STATUS_SH, timeout: 30 });
@@ -27,15 +33,25 @@ async function status(u: string, d: string) {
   if (lines.includes("##NOGIT")) return { git: false as const };
   const val = (k: string) => lines.find((l) => l.startsWith(`##${k} `))?.slice(k.length + 3).trim() ?? "";
   const files = new Map<string, GitFile>();
-  for (const l of lines) {
+  const count = (p: string, add: string, del: string) => {
+    const f = files.get(named(p));
+    if (f) { f.add = Number(add) || 0; f.del = Number(del) || 0; }
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
     if (l.startsWith("##S ")) {
-      const code = l.slice(4, 6), p = l.slice(7).replace(/^.* -> /, "").replace(/^"|"$/g, "");
+      const code = l.slice(4, 6), p = named(l.slice(7));
       files.set(p, { path: p, status: code === "??" ? "A" : code.trim().slice(0, 1) || "M", add: 0, del: 0 });
-    } else if (l.startsWith("##N ") || l.startsWith("##U ")) {
-      const [a, b2, ...rest] = l.slice(4).split("\t");
-      const p = (l.startsWith("##U ") ? [b2, ...rest] : rest).join("\t");
-      const f = files.get(p);
-      if (f) { f.add = Number(a) || 0; f.del = l.startsWith("##U ") ? 0 : Number(b2) || 0; }
+      // Tệp đổi tên: dòng kế là tên cũ.
+      if (/[RC]/.test(code)) i++;
+    } else if (l.startsWith("##N ")) {
+      const [a, del, ...rest] = l.slice(4).split("\t"), p = rest.join("\t");
+      // Tệp đổi tên: tên để trống ở dòng này, hai dòng kế là tên cũ rồi tên mới.
+      if (p) count(p, a, del);
+      else { count((lines[i + 2] ?? "").slice(4), a, del); i += 2; }
+    } else if (l.startsWith("##U ")) {
+      const [n, ...rest] = l.slice(4).split("\t");
+      count(rest.join("\t"), n, "0");
     }
   }
   const remote = val("R");
@@ -45,8 +61,8 @@ async function status(u: string, d: string) {
 const sidOf = (b: Record<string, unknown>) => Number(String(b.sid ?? "").replace(/\D/g, "")) || 0;
 // Tên nhánh mới: tiền tố + nội dung commit gần nhất (bỏ dấu tiếng Việt), kèm đuôi ngắn để không trùng.
 const slug = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
-async function newBranch(u: string, d: string, prefix: string) {
-  const subj = (await exec(u, d, { cmd: "git log -1 --format=%s 2>/dev/null", timeout: 15 })).out.trim();
+async function newBranch(u: string, d: string, prefix: string, about = "") {
+  const subj = about || (await exec(u, d, { cmd: "git log -1 --format=%s 2>/dev/null", timeout: 15 })).out.trim();
   const name = `${prefix ? prefix + "/" : ""}${slug(subj) || "thay-doi"}-${Date.now().toString(36).slice(-4)}`;
   fail(await exec(u, d, { cmd: 'git checkout -q -b "$BR"', env: { BR: name }, timeout: 30 }), "Tạo nhánh");
   return status(u, d);
@@ -84,13 +100,24 @@ const fail = (r: { code: number; out: string; err: string }, what: string) => {
   if (r.code) throw new AuthError(`${what}: ${(r.err || r.out).trim().split("\n").slice(-4).join(" ").slice(0, 400) || "lỗi " + r.code}`, 400);
 };
 
+async function commitAll(u: string, d: string, message: string) {
+  if (!message) throw new AuthError("Hãy nhập nội dung commit.", 400);
+  const r = await exec(u, d, { cmd: 'git add -A && git commit -q -m "$MSG"', env: { MSG: message }, timeout: 60 });
+  fail(r, "Commit");
+}
+
 export async function gitOp(user: UserRow, d: string, b: Record<string, unknown>) {
   const u = user.id;
   const sub = str(b.action, 20);
   if (sub === "status") return status(u, d);
   if (sub === "diff") {
     const p = str(b.path, 1000);
-    const r = await exec(u, d, { cmd: `if git ls-files --error-unmatch -- "$P" >/dev/null 2>&1; then git diff HEAD -- "$P" 2>/dev/null || git diff --cached -- "$P"; else git diff --no-index -- /dev/null "$P"; fi; true`, env: { P: p }, timeout: 30 });
+    // Tệp đã xóa và đã đưa vào chỉ mục thì ls-files không còn thấy: hỏi cả bản commit gần nhất.
+    const known = 'git ls-files --error-unmatch -- "$P" >/dev/null 2>&1 || git cat-file -e "HEAD:$P" 2>/dev/null';
+    const r = await exec(u, d, {
+      cmd: `g="git -c core.quotePath=false"; if ${known}; then $g diff HEAD -- "$P" 2>/dev/null || \
+$g diff --cached -- "$P"; else $g diff --no-index -- /dev/null "$P"; fi; true`,
+      env: { P: p, GIT_LITERAL_PATHSPECS: "1" }, timeout: 30 });
     return { diff: r.out.slice(0, 400_000) };
   }
   if (sub === "clone") {
@@ -124,10 +151,7 @@ export async function gitOp(user: UserRow, d: string, b: Record<string, unknown>
     return status(u, d);
   }
   if (sub === "commit") {
-    const msg = str(b.message, 2000).trim();
-    if (!msg) throw new AuthError("Hãy nhập nội dung commit.", 400);
-    const r = await exec(u, d, { cmd: 'git add -A && git commit -q -m "$MSG"', env: { MSG: msg }, timeout: 60 });
-    fail(r, "Commit");
+    await commitAll(u, d, str(b.message, 2000).trim());
     return status(u, d);
   }
   if (sub === "branch") {
@@ -160,13 +184,29 @@ export async function gitOp(user: UserRow, d: string, b: Record<string, unknown>
     const pr = base && s.git && s.repo && s.branch !== base ? await ensurePr(user, d, sidOf(b), s.repo, s.branch, base, l.token) : null;
     return { ...(await status(u, d)), output: r.out.slice(-2000), ...(pr ? { pr } : {}) };
   }
-  // Mở pull request. Đang ở nhánh chính thì tạo nhánh mới theo tiền tố và đẩy lên trước.
+  // Mở pull request. Đang ở nhánh chính thì tạo nhánh mới theo tiền tố và đẩy lên trước. commit: nội dung commit cho
+  // phần chưa commit; leave: chỉ gửi phần đã commit.
   if (sub === "pr") {
     const l = tokenOf(user, true)!;
     let s = await status(u, d);
     if (!s.git || !s.repo) throw new AuthError("Phiên này chưa gắn với repo GitHub.", 400);
     const repo = await gh<{ default_branch: string }>(l.token, `/repos/${s.repo}`);
     const base = str(b.base, 100) || repo.default_branch;
+    if (s.files.length && b.leave !== true) {
+      const message = str(b.commit, 2000).trim(), n = s.files.length;
+      if (!message)
+        throw new AuthError(`Còn ${n} tệp chưa commit. Commit trước rồi tạo pull request.`, 409, { dirty: n });
+      // Rẽ nhánh trước rồi mới commit: commit trên nhánh chính thì nhánh chính của phiên lệch hẳn khỏi GitHub.
+      if (s.branch === base) await newBranch(u, d, getPrefs(u).branchPrefix, message.split("\n")[0]);
+      await commitAll(u, d, message);
+      s = await status(u, d);
+      if (!s.git) throw new AuthError("Phiên này chưa gắn với repo GitHub.", 400);
+    }
+    // Không có commit nào khác nhánh đích thì GitHub từ chối, mà nhánh rỗng đã bị đẩy lên: dừng trước khi làm gì.
+    const diff = await exec(u, d, { cmd: 'git rev-list --count "origin/$B..HEAD" 2>/dev/null || echo -',
+      env: { B: base }, timeout: 20 });
+    if (diff.out.trim() === "0")
+      throw new AuthError(`Chưa có gì để tạo pull request: chưa có commit nào khác nhánh ${base}.`, 400);
     if (s.branch === base) {
       s = await newBranch(u, d, getPrefs(u).branchPrefix);
       if (!s.git) throw new AuthError("Không tạo được nhánh mới.", 400);
