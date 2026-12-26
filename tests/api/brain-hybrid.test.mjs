@@ -142,6 +142,40 @@ ok(tg?.model === "text-embedding-3-small" && tg.provider === "openai", "có khó
   const slow = await recall(u, "#embedslow automobile", { budgetMs: 300 });
   ok(Date.now() - t0 < 1500 && slow.tr.mode === "bm25", `embed câu hỏi quá hạn: trả BM25 sau ${Date.now() - t0} ms`, JSON.stringify(slow.tr));
   ok(V.vecStats().queryTimeouts >= 1, "quá hạn được đếm trong số liệu", JSON.stringify(V.vecStats()));
+  // Máy chủ bận việc khác đúng lúc vector về tới (dựng bộ skill của lượt chạy cùng lúc): vẫn dùng vector đó.
+  {
+    const fetch0 = globalThis.fetch;
+    globalThis.fetch = async (_u, o) => {
+      const b = JSON.parse(o.body), data = b.input.map((t, index) => ({ index, embedding: fakeEmbed(t, 64) }));
+      await new Promise((r) => setTimeout(r, 150));
+      await new Promise((r) => setImmediate(r));
+      return Response.json({ data, usage: { prompt_tokens: 3, total_tokens: 3 } });
+    };
+    const job = recall(u, "automobile lag", { budgetMs: 600 });
+    await new Promise((r) => setTimeout(r, 20));
+    for (const end = Date.now() + 700; Date.now() < end;);
+    const r = await job;
+    globalThis.fetch = fetch0;
+    ok(r.tr.mode === "hybrid", "vòng lặp bị giữ quá hạn mà vector đã về: không bỏ", JSON.stringify(r.tr));
+  }
+  // Quá hạn mà lượt vẫn đang chờ việc khác: chờ cùng, không bỏ vector; việc đó xong mà vector chưa về thì thôi.
+  {
+    const fetch0 = globalThis.fetch;
+    globalThis.fetch = async (_u, o) => {
+      const b = JSON.parse(o.body), data = b.input.map((t, index) => ({ index, embedding: fakeEmbed(t, 64) }));
+      await new Promise((r) => setTimeout(r, 700));
+      return Response.json({ data, usage: { prompt_tokens: 3, total_tokens: 3 } });
+    };
+    const other = (ms) => { const p = new Promise((r) => setTimeout(r, ms)); return () => p; };
+    const kept = await recall(u, "automobile cùng chờ", { budgetMs: 300, others: other(2500) });
+    ok(kept.tr.mode === "hybrid" && kept.tr.ms < 2400, "việc khác còn chạy: dùng vector về trễ, không chờ hết việc đó",
+      JSON.stringify(kept.tr));
+    let left = 1;
+    const once = other(300), o = { budgetMs: 300, others: () => (left-- > 0 ? once() : null) };
+    const gone = await recall(u, "automobile thôi chờ", o);
+    ok(gone.tr.mode === "bm25", "việc khác xong mà vector chưa về: trả lời ngay bằng từ khóa", JSON.stringify(gone.tr));
+    globalThis.fetch = fetch0;
+  }
   // Hãng vẫn tính tiền lệnh gọi quá hạn: nó chạy xong ở nền, chi phí vào Mức dùng, vector vào bộ đệm; lượt sau không gửi lại.
   const cost0 = US.featureCost(u.id, "embed", 0), calls0 = EMBED_LOG.calls;
   const again = await recall(u, "#embedslow automobile", { budgetMs: 300 });
@@ -261,6 +295,14 @@ ok(tg?.model === "text-embedding-3-small" && tg.provider === "openai", "có khó
   const ms2 = Date.now() - t1;
   process.env.SYNCHRO_LLM_RERANK = "0";
   ok(fast.tr.ids.length === 4 && ms2 < 150, `model xếp lại chậm hơn ngân sách: bỏ qua, không chờ (${ms2} ms)`, JSON.stringify(fast.tr));
+  // Thời gian cộng thêm cho bước embed (chạy cùng lúc với bước khác) không nới ngân sách của bước xếp lại.
+  for (const lat of globalThis.__rerankLat.values()) Object.assign(lat, { ms: 400, probeAt: Date.now() });
+  process.env.SYNCHRO_LLM_RERANK = "1";
+  const t2 = Date.now();
+  await recall(ux, "ô tô", { budgetMs: 320, overlapMs: 120 });
+  const ms3 = Date.now() - t2;
+  process.env.SYNCHRO_LLM_RERANK = "0";
+  ok(ms3 < 150, `cộng thêm thời gian cho embed: model xếp lại quá chậm vẫn bị bỏ qua (${ms3} ms)`);
 }
 
 // ---- 5. Bộ nhớ: vector nạp theo người khi cần, trần dung lượng, bỏ khi rảnh, báo cho memstat.

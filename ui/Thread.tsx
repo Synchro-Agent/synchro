@@ -354,7 +354,7 @@ const MsgRow = memo(function MsgRow({ m: raw, i, last, busy, mark, art, inl, fil
         {!m.done && m.plan?.length ? <PlanCard plan={m.plan} live /> : null}
         {!m.done ? <WorkStatus
           label={m.parts?.some((p) => p.k === "ask" && p.state === "wait") ? tr("Đang chờ bạn duyệt") : m.prog}
-          since={m.time} steps={stepsOf(m.parts)} /> : null}
+          since={m.time} steps={stepsOf(m.parts)} tokens={m.tok} /> : null}
         {m.outs?.length ? <OutputFiles files={m.outs} onOpen={(f) => cx.current!.openFile(f)} active={fileActive} />
           : null}</div></OutsCtx.Provider></CiteCtx.Provider>
         {m.done && m.stopped && <div className="msg-stopped"><I.Stop size={12} />{tr("Đã dừng · giữ lại phần đã viết")}</div>}

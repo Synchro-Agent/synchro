@@ -1,8 +1,10 @@
-import { AuthError, bodyOf, current, handle, sameOrigin } from "../../../../server/authstore";
+import { AuthError, bodyOf, current, handle, limit, sameOrigin } from "../../../../server/authstore";
 import { addMessage } from "../../../../server/runs/addmsg";
 import { RunService } from "../../../../server/runs/service";
-import { liveText } from "../../../../server/runs/live";
+import { liveStage, liveText } from "../../../../server/runs/live";
 import { timed } from "../../../../server/servertiming";
+import { turnTag } from "../../../../server/tracing";
+import { screenLine } from "../../../../shared/screenmarks";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,12 +16,16 @@ export const GET = timed(async (req: Request, ctx: { params: Promise<{ id: strin
   const c = current(req);
   if (!c) return Response.json({ error: "Bạn cần đăng nhập." }, { status: 401 });
   const { id } = await ctx.params;
-  const run = RunService.get(id, c.user.id);
+  const url = new URL(req.url), json = !!url.searchParams.get("json");
+  // Hỏi định kỳ kèm after: chỉ đọc và gửi các bước sau mốc đó.
+  const run = RunService.get(id, c.user.id, json ? Number(url.searchParams.get("after")) || 0 : 0);
   if (!run) return Response.json({ error: "Không tìm thấy lượt trả lời này." }, { status: 404 });
-  const url = new URL(req.url);
   // live: chữ đang viết, cho đoạn chat theo dõi bằng cách hỏi định kỳ (quá nhiều kết nối SSE cùng lúc, xem llm.ts).
   // now: giờ máy chủ, để trình duyệt tính đồng hồ công cụ / đếm ngược theo giờ máy chủ dù đồng hồ máy người dùng lệch (ui/clock.ts).
-  if (url.searchParams.get("json")) return Response.json({ run, live: liveText(id), now: Date.now() });
+  if (json) {
+    const now = liveText(id);
+    return Response.json({ run, live: now && { ...now, stage: liveStage(id) }, now: Date.now() });
+  }
   return RunService.stream(id, req, url);
 });
 
@@ -44,7 +50,14 @@ export const POST = handle(async (req: Request, ctx: { params: Promise<{ id: str
   const { id } = await ctx.params;
   const run = RunService.get(id, c.user.id);
   if (!run) return Response.json({ error: "Không tìm thấy lượt trả lời này." }, { status: 404 });
-  const b = (await bodyOf(req)) as { text?: unknown; claim?: unknown };
+  const b = (await bodyOf(req)) as { text?: unknown; claim?: unknown; seen?: unknown };
+  // Số đo của trình duyệt cho lượt vừa xong (ui/turnmarks.ts): một dòng log, không lưu và không ai chờ.
+  if (b.seen) {
+    limit("seen:" + c.user.id, 240, 10 * 60_000);
+    const line = screenLine(b.seen);
+    if (line) console.log(`[timing] screen turn=${turnTag(id)} ${line}`);
+    return new Response(null, { status: 204 });
+  }
   // Gửi thay tin nhắn thêm chưa đọc của lượt đã xong: chỉ một nơi được nhận (claimed: true).
   if (typeof b.claim === "string") return Response.json({ claimed: RunService.claimSteer(id, c.user.id, b.claim) });
   const text = typeof b.text === "string" ? b.text.trim() : "";

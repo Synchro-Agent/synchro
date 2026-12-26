@@ -9,7 +9,8 @@ import { devFlag } from "./devflags";
 export type Lane = "run" | "quick" | "code";
 export type WaitWhy = "account" | "server";
 export type Slot = () => void;
-type Waiter = { uid: string; lane: Lane; limit: number; total: number; bg?: boolean; go: (s: Slot) => void };
+type Waiter = { uid: string; lane: Lane; limit: number; total: number; bg?: boolean;
+  yieldMs: number; at: number; go: (s: Slot) => void };
 type State = { busy: Map<string, number>; total: number; waiting: Waiter[]; timer: ReturnType<typeof setTimeout> | null; peak: number; waited: number; refused: number };
 
 // Dev-mock chạy nhiều bộ kiểm thử song song trên cùng tài khoản: nới như limit() ở authstore.
@@ -53,7 +54,10 @@ const QUICK_EXTRA = 2;
 const memOk = () => process.platform !== "linux" || os.freemem() / 1048576 >= num("SYNCHRO_MIN_FREE_RAM_MB", 300);
 
 type Idle = { count: () => number; evict: () => boolean };
-const g = globalThis as unknown as { __synchroTurnGate?: State; __synchroTurnHeld?: AsyncLocalStorage<{ open: boolean }>; __synchroTurnIdles?: Map<string, Idle> };
+/** tail: việc dọn còn lại sau khi lượt đã xong với người dùng (CLI đang thoát); chỗ chỉ được trả khi chúng xong. */
+type Held = { open: boolean; slot?: Slot; tail: Promise<unknown>[] };
+const g = globalThis as unknown as { __synchroTurnGate?: State; __synchroTurnHeld?: AsyncLocalStorage<Held>; __synchroTurnIdles?: Map<string, Idle>;
+  __synchroTurnFront?: Set<Slot> };
 const st: State = (g.__synchroTurnGate ??= { busy: new Map(), total: 0, waiting: [], timer: null, peak: 0, waited: 0, refused: 0 });
 const held = (g.__synchroTurnHeld ??= new AsyncLocalStorage());
 const key = (lane: Lane, uid: string) => `${lane}:${uid}`;
@@ -73,20 +77,42 @@ function yieldIdle() {
   while (idleCount() > 0 && ((st.total < globalLimit() && st.total + idleCount() >= globalLimit()) || (st.total > 0 && !memOk()))) if (!evictIdle()) return;
 }
 
+// Lượt có người đang chờ chữ đầu tiên (làn chat, Code). Việc nền (rút bộ nhớ, chưng cất, đặt tên) khởi động thêm CLI
+// đúng lúc đó thì giành CPU của máy ít nhân, nên đứng đợi tới khi có chữ; không đợi quá BG_YIELD_MS để ghi chú vẫn được
+// ghi khi máy bận liên tục. Việc nền do chính một lượt đang chạy gọi và chờ kết quả (thành viên Orchestra) thì không
+// đợi: lượt đó sẽ đợi ngược lại nó. Việc chỉ chịu chờ ngắn (chưng cất) thì nhường tối đa nửa thời gian đó, còn lại để xin
+// chỗ như thường: nhường mà quá hạn là mất luôn việc.
+const front = (g.__synchroTurnFront ??= new Set());
+const BG_YIELD_MS = num("SYNCHRO_BG_YIELD_MS", 60_000);
+const bgHeld = (w: Pick<Waiter, "yieldMs" | "at">) => front.size > 0 && Date.now() - w.at < w.yieldMs;
+/** Chữ đầu tiên của lượt đang giữ chỗ đã tới người dùng: việc nền được chạy tiếp. */
+export function firstWord() {
+  const s = held.getStore()?.slot;
+  if (s && front.delete(s)) pump();
+}
+/** Giữ chỗ của lượt tới khi p xong, dù lượt đã trả lời xong: CLI đang thoát vẫn chiếm RAM. */
+export function keepSlot(p: Promise<unknown>) {
+  const h = held.getStore();
+  if (h?.open) h.tail.push(p);
+}
+
 function take(w: Pick<Waiter, "uid" | "lane">): Slot {
   const k = key(w.lane, w.uid);
   st.busy.set(k, count(k) + 1);
   st.total++;
   st.peak = Math.max(st.peak, st.total);
   let open = true;
-  return () => {
+  const slot = () => {
     if (!open) return;
     open = false;
+    front.delete(slot);
     const n = count(k) - 1;
     if (n > 0) st.busy.set(k, n); else st.busy.delete(k);
     st.total--;
     pump();
   };
+  if (w.lane !== "quick") front.add(slot);
+  return slot;
 }
 // Ai được chạy tiếp: tài khoản đang giữ ít lượt nhất, cùng số lượt thì ai chờ lâu hơn.
 function pump() {
@@ -97,6 +123,7 @@ function pump() {
     if (st.total >= globalLimit() || (st.total > 0 && !memOk())) break;
     let best: Waiter | null = null;
     for (const w of st.waiting) {
+      if (bgHeld(w)) continue;
       if (count(key(w.lane, w.uid)) >= w.limit || userTotal(w.uid) >= w.total) continue;
       // Cùng tài khoản: việc có người đang nhìn đi trước việc nền, dù việc nền chờ lâu hơn.
       if (!best || userTotal(w.uid) < userTotal(best.uid) || (best.uid === w.uid && best.bg && !w.bg)) best = w;
@@ -121,8 +148,12 @@ export const gateStats = () => ({ running: st.total, waiting: st.waiting.length,
 export const holdsSlot = () => !!held.getStore()?.open;
 /** Chạy fn trong chỗ đã xin rồi trả chỗ. Việc nền tách ra từ fn mà chạy sau khi lượt xong (rút bộ nhớ, đánh giá phiên) không còn được tính là đang giữ. */
 export function withSlot<T>(slot: Slot, fn: () => Promise<T>): Promise<T> {
-  const mark = { open: true };
-  return held.run(mark, fn).finally(() => { mark.open = false; slot(); });
+  const mark: Held = { open: true, slot, tail: [] };
+  return held.run(mark, fn).finally(() => {
+    mark.open = false;
+    front.delete(slot);
+    if (mark.tail.length) void Promise.allSettled(mark.tail).then(slot); else slot();
+  });
 }
 
 /** Xin chỗ chạy. Trả về hàm trả chỗ; "cancelled" khi người dùng dừng lúc đang chờ; "timeout" khi chờ quá maxWaitMs. total: mức chung mọi làn của tài khoản. */
@@ -134,15 +165,19 @@ export function acquire(o: { uid: string; lane: Lane; limit?: number; total?: nu
   // Có người đang chờ cùng tài khoản thì không chen lên trước; hàng của tài khoản khác không làm chậm tài khoản này khi cả máy còn chỗ.
   // Việc nền đang chờ (giới hạn riêng, chặt hơn) không bắt việc có người nhìn phải xếp sau.
   const ahead = st.waiting.some((w) => w.uid === o.uid && w.lane === o.lane && (o.bg || !w.bg));
-  if (!ahead && count(key(o.lane, o.uid)) < limit && userTotal(o.uid) < total && st.total < globalLimit() && (st.total === 0 || memOk())) return Promise.resolve(take(o));
+  const at = Date.now();
+  const yieldMs = o.bg && !holdsSlot() ? Math.min(BG_YIELD_MS, (o.maxWaitMs ?? Infinity) / 2) : 0;
+  if (!ahead && !bgHeld({ yieldMs, at }) && count(key(o.lane, o.uid)) < limit && userTotal(o.uid) < total && st.total < globalLimit() && (st.total === 0 || memOk())) return Promise.resolve(take(o));
   st.waited++;
   return new Promise((done) => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const leave = () => { const i = st.waiting.indexOf(w); if (i >= 0) st.waiting.splice(i, 1); if (timer) clearTimeout(timer); o.signal?.removeEventListener("abort", onAbort); };
     const onAbort = () => { leave(); done("cancelled"); };
-    const w: Waiter = { uid: o.uid, lane: o.lane, limit, total, bg: o.bg, go: (s) => { leave(); done(s); } };
+    const w: Waiter = { uid: o.uid, lane: o.lane, limit, total, bg: o.bg, yieldMs, at, go: (s) => { leave(); done(s); } };
     st.waiting.push(w);
     o.signal?.addEventListener("abort", onAbort, { once: true });
+    // Hết lượt nhường mà không có chỗ nào vừa được trả: phải tự xem lại hàng.
+    if (yieldMs) setTimeout(pump, yieldMs + 5).unref?.();
     if (o.maxWaitMs) { timer = setTimeout(() => { leave(); done("timeout"); }, o.maxWaitMs); timer.unref?.(); }
     pump();
     if (st.waiting.includes(w)) o.onWait?.(count(key(o.lane, o.uid)) >= limit || userTotal(o.uid) >= total ? "account" : "server");
