@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fakeRender, openCheckbox } from "../lib/checkbox.mjs";
 import { loadTs } from "../lib/ts.mjs";
 
 let pass = 0, fail = 0;
@@ -12,6 +13,9 @@ const ok = (c, n, x = "") => {
   console.log(c ? "  ✓" : "  ✗", n, c ? "" : String(typeof x === "string" ? x : JSON.stringify(x)).slice(0, 700));
 };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "synchro-dlcli-"));
+// Máy dựng artifact giả: chỉ mục 11 bật nó (CODE_RUN).
+const tall = [], box = await openCheckbox({ fake: await fakeRender(tall) });
+Object.assign(process.env, { WS_AGENT_URL: box.url, WS_AGENT_SECRET: "x".repeat(40), APP_URL: box.url });
 const HOME = path.join(tmp, "engine"), BIN = path.join(HOME, ".local", "bin");
 Object.assign(process.env, {
   DATA_DIR: path.join(tmp, "data"), SYNCHRO_ENGINE_HOME: HOME, DATA_KEY: "dlcli", SYNCHRO_MOCK_OFFLINE: "1",
@@ -58,8 +62,8 @@ if (process.argv.includes("--input-format")) {
 }
 `);
 for (const f of ["claude", "login.cjs"]) fs.chmodSync(path.join(BIN, f), 0o755);
-const mods = ["chatengine", "authstore", "ai/cli_auth", "caps", "artifacts"];
-const { chatengine: CH, authstore: AU, "ai/cli_auth": A, caps: CP, artifacts: AR } = await loadTs(mods);
+const mods = ["chatengine", "authstore", "ai/cli_auth", "caps", "artifacts", "runs", "server/runs/addmsg"];
+const { chatengine: CH, authstore: AU, "ai/cli_auth": A, caps: CP, artifacts: AR, runs: RN, ...M } = await loadTs(mods);
 
 const asked = path.join(BIN, "asked.log");
 const PAGE = `<!doctype html><html><body><h1 class="tieu-de">Kế hoạch</h1><p>${"Bước tiếp theo. ".repeat(30)}</p>`
@@ -193,9 +197,59 @@ try {
     await run("902", { incognito: true });
     ok(!ST.getArtifactByIdent(u.id, "902", "ke-hoach"), "Chat ẩn danh: không lưu gì");
   }
+
+  console.log("11. Câu trả lời có bộ slide: tới người dùng trước, soát sau (như đường khóa API, rendercache.test.mjs)");
+  {
+    process.env.CODE_RUN = "workspace";
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const slides = (k) => Array.from({ length: 4 }, (_, i) => `<section class="slide"><h2>${k} ${i}</h2></section>`).join("");
+    const deck = (k) => `Bộ slide đây.\n\n<artifact identifier="pitch" type="text/html" title="Pitch"><!doctype html>`
+      + `<html><body>${slides(k)}</body></html></artifact>\n\nXong.`;
+    /** Một lượt thật (sổ lượt, nhật ký). during: việc làm ngay khi có báo đã xong. */
+    const live = async (plan, during) => {
+      const kind = `dl${Math.random()}`, at = { runs: box.runs };
+      let id = null, out, end;
+      const over = new Promise((r) => { end = r; });
+      RN.registerExec(kind, async () => {
+        while (!id) await sleep(5);
+        try { out = await turn(plan); } finally { end(); }
+        return { http: 200, json: { text: "xong" } };
+      });
+      id = RN.startRun(u, kind, {}, `c-${kind}`);
+      const off = RN.watch(id, (m) => {
+        if (m.event?.kind !== "ready" || at.ready) return;
+        at.ready = Date.now();
+        at.shown = RN.liveText(id).text;
+        const type = (t) => M["server/runs/addmsg"].addMessage(id, u, t);
+        during?.({ stop: () => RN.cancelRun(id, u.id), type });
+      });
+      await over;
+      off();
+      return { ...out, runs: box.runs - at.runs, shown: at.shown, wait: Date.now() - (at.ready ?? Date.now()) };
+    };
+    const good = await live([[{ text: deck("Tốt") }]]);
+    ok(good.text === deck("Tốt") && good.runs === 1 && /<\/artifact>/.test(good.shown ?? "") && good.calls === 1,
+      "bộ slide tốt: báo đã xong rồi mới soát, dựng một lần", { ...good, text: good.text?.slice(0, 80) });
+    tall.push(2);
+    const fix = await live([[{ text: deck("Tràn") }], [{ text: "<keep/>" }]]);
+    ok(fix.calls === 2 && fix.text === deck("Tràn") && /slide 2 TRÀN/.test(fs.readFileSync(asked, "utf8")),
+      "có slide tràn: vẫn nhắc CLI sửa", { ...fix, text: fix.text?.slice(0, 80) });
+    tall.length = 0;
+    box.delay = 20_000;
+    const stop = await live([[{ text: deck("Dừng") }]], (c) => setTimeout(c.stop, 100));
+    ok(stop.text === deck("Dừng") && !stop.cancelled && stop.wait < 8000,
+      "bấm Dừng trong lúc soát: nhận ngay câu trả lời đã xong", { w: stop.wait, c: stop.cancelled });
+    box.delay = 3000;
+    const more = await live([[{ text: deck("Thêm") }], [{ text: "Đã đổi màu." }]],
+      (c) => setTimeout(() => c.type("đổi màu nền"), 100));
+    ok(more.calls === 2 && /đổi màu nền/.test(fs.readFileSync(asked, "utf8")) && /Đã đổi màu\.$/.test(more.text)
+      && more.text.includes("Thêm 3"), "nhắn thêm trong lúc soát: làm luôn tin mới, bộ slide không mất",
+    { calls: more.calls, text: more.text?.slice(-200) });
+    delete process.env.CODE_RUN;
+  }
 } catch (e) {
   fail++;
   console.log("  ✗", e.stack ?? e.message);
-} finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+} finally { box.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
 console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);

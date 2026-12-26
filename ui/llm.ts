@@ -174,7 +174,8 @@ async function pollRun(
         w.marks?.hit("open");
         for (const ev of j.run.events as RunEv[]) if (ev.seq > seen) { seen = ev.seq; onEvent?.(ev); if (ev.kind === "step" || ev.kind === "tool" || ev.kind === "note") onProgress?.(ev.text); }
         if (j.live?.text && j.live.text !== text) { text = j.live.text; w.marks?.hit("text"); onDelta?.(text); }
-        const st = j.live?.text ? undefined : j.live?.stage as Stage | undefined, key = st ? JSON.stringify(st) : "";
+        // Đang có chữ vẫn có thể có giai đoạn: phần đã ghim của lượt (bộ slide viết xong) ở lại khi model nghĩ tiếp.
+        const st = j.live?.stage as Stage | undefined, key = st ? JSON.stringify(st) : "";
         if (st && key !== stage) { w.marks?.hit("stage"); onProgress?.(stageText(st), st.n); }
         stage = key;
         if (j.run.status !== "running") {

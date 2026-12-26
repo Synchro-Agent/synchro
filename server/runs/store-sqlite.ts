@@ -12,7 +12,7 @@ import { isStopping, markStopping } from "../drain";
 import { outputFile, type OutFile } from "../outputs";
 import { turnsLimit, turnsTotal, WAIT_NOTE } from "./limits";
 import {
-  live, liveRunOf, liveStage, liveText, notify, pushLocal, scope, stage, stepOverStage, takeAdded, watch,
+  live, liveRunOf, liveStage, liveText, notify, pushLocal, scope, shownOf, stage, stepOverStage, takeAdded, watch,
 } from "./live";
 import { onRemote, remotePoll } from "./remote";
 import type { RunSource, Step } from "./stream";
@@ -210,7 +210,7 @@ export function persistPartials(): number {
   gs.__synchroLegacyFlush?.();
   try {
     const st = init().prepare("UPDATE runs SET partial = ? WHERE id = ? AND status = 'running'");
-    for (const [id, l] of live) if (l.text) n += st.run(l.text.slice(0, 200_000), id).changes;
+    for (const [id, l] of live) if (l.text || l.pin) n += st.run(shownOf(l).slice(0, 200_000), id).changes;
   } catch (e) { console.error("[runs]", e); }
   return n;
 }
@@ -228,11 +228,12 @@ const PARTIAL_MS = Number(process.env.SYNCHRO_PARTIAL_MS) || 15_000;
 function keepPartials(d: ReturnType<typeof init>) {
   const now = Date.now();
   for (const [id, l] of live) {
-    const k = l.kept;
-    if (l.moved || !l.text || (k && (now - k.at < PARTIAL_MS || (k.s === l.s && k.n === l.text.length)))) continue;
-    l.kept = { at: now, s: l.s, n: l.text.length };
+    // Gồm cả phần đã ghim (bộ slide viết xong giữa lượt), không thì khởi động lại là mất đúng phần quý nhất.
+    const k = l.kept, size = l.text.length + (l.pin?.length ?? 0);
+    if (l.moved || !size || (k && (now - k.at < PARTIAL_MS || (k.s === l.s && k.n === size)))) continue;
+    l.kept = { at: now, s: l.s, n: size };
     d.prepare("UPDATE runs SET partial = ? WHERE id = ? AND status = 'running' AND ephemeral IS NULL")
-      .run(l.text.slice(0, 200_000), id);
+      .run(shownOf(l).slice(0, 200_000), id);
   }
 }
 /** Số lượt đang chạy trong tiến trình này (tắt êm chờ số này về 0). */
@@ -332,7 +333,7 @@ function launch(id: string, kind: string, body: Record<string, unknown>, user: U
   const tr = kind === "chat" ? beginTrace("chat", seed) : null;
   if (tr) tr.attrs["synchro.turn"] = turnTag(id);
   const go = (f: () => void) => (tr ? withTrace(tr, f) : f());
-  const halted = () => ({ http: 200, json: { text: live.get(id)?.text ?? "", cancelled: true } });
+  const halted = () => ({ http: 200, json: { text: liveText(id)?.text ?? "", cancelled: true } });
   scope.run({ id }, () => go(() => {
     (async () => {
       const q0 = Date.now();

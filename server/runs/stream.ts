@@ -84,7 +84,8 @@ export function runResponse(src: RunSource, o: { after: number; signal: AbortSig
       for (const st of src.replay()) step(st);
       const snap = src.snapshot?.() ?? null;
       if (snap?.text && sse) send(sseFrame("snapshot", snap));
-      const at = snap?.text ? undefined : src.stage?.();
+      // Bước đã có chữ thì giai đoạn đã bị bỏ (live.ts delta): còn giai đoạn là model đang nghĩ, dù chữ đã ghim vẫn hiện.
+      const at = src.stage?.();
       if (at) stage(at);
       const fin = src.ended();
       if (fin) done(fin);

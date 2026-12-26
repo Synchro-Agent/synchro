@@ -126,6 +126,22 @@ try {
   ok(!(await watch(id2)).some((f) => f.e === "stage"), "đã có chữ: không quay lại nói đang nghĩ");
   ok(Rn.liveStage(id2) === undefined, "lượt xong thì thôi");
 
+  // Bộ slide đã viết xong được ghim trên màn hình suốt lượt: vẫn phải thấy model đang nghĩ tiếp.
+  Rn.registerExec("chat", async () => {
+    Rn.delta("Bộ slide");
+    Rn.pinLive("Bộ slide");
+    Rn.deltaStep();
+    Rn.stage({ p: "think", who: "Claude", n: 40 });
+    await sleep(800);
+    return { http: 200, json: { text: "Bộ slide" } };
+  });
+  const id2b = Rn.startRun(user, "chat", { messages: ["x"] }, null);
+  await sleep(300);
+  const pinned = await watch(id2b, [], "stage");
+  ok(pinned.some((f) => f.e === "snapshot" && f.d.text.includes("Bộ slide")) && pinned.at(-1)?.d?.n === 40,
+    "phần đã ghim còn trên màn hình: mở lại trang vẫn thấy đang nghĩ", pinned);
+  await watch(id2b);
+
   console.log("3. Công cụ đang chạy: không bị giai đoạn cũ đè lên");
   Rn.registerExec("chat", async () => {
     Rn.stage({ p: "start", who: "Claude" });

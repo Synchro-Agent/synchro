@@ -15,8 +15,8 @@ import { browserDefault, capsState, skillsOn } from "../caps";
 import { overLimit, usageScope } from "../usage";
 import { addSpan, currentTrace, markPrompt, markProviderCall, noteModel, span, spanOn, spanSync } from "../tracing";
 import {
-  type Exec as RunExec, deltaStep, lateInbox, liveNow, offerSkills, onAdded, progress, registerExec, stage,
-  takeInbox, takenInbox, toolUseSeen, turnSignal,
+  type Exec as RunExec, deltaStep, inboxWaiting, lateInbox, liveNow, offerSkills, onAdded, onArtDone, onArtOpen,
+  pinLive, progress, registerExec, stage, takeInbox, takenInbox, toolUseSeen, turnSignal,
 } from "../runs";
 import { prepareHistory } from "../transpile";
 import { expandFileRefs } from "../fileproc";
@@ -30,6 +30,7 @@ import { everywhereSkills, studioOf } from "../plugins";
 import { ownSkillFits } from "../skillroute";
 import { convUntrusted, deskTainted, markDeskTaint } from "../convtrust";
 import { CODE_RULES, runCodeTool, runner } from "../coderun";
+import { buildNote, buildRules, buildTools, picturesOn, type BuildTurn } from "./buildtools";
 import type { OutFile } from "../outputs";
 import { anthropicWebSearch, isFrontier } from "../../shared/modelrules";
 import { untested } from "../modelreg";
@@ -62,6 +63,7 @@ import { fastNeedsTools, holdNeedTools } from "./needtools";
 import { seesImages } from "../visioncaps";
 import { codeModels } from "../codemodels";
 import { pickable } from "../orchestra/lineup";
+import type { LiveTeam } from "../orchestra/material";
 import {
   finishState, orchOk, orchestraTurn, pauseState, projectRules, resumeState, shouldSplit, stopState, withTeam,
   type OrchTurn,
@@ -83,10 +85,11 @@ import { cliSteer, followupBlock, followupFor, midTurn } from "./clisteer";
 import {
   askedMore, execute, reply, toolLoop, type Exec, connTools, PLAN_TOOL, announceOffline, bridgeCall,
   connProxy,
-  CONN_CALL, live, keepImages, sayOut, deckGate, holdAnswer, settleGate, withTurnArts, usedLibs, GEMINI_WEB_TOOL,
+  CONN_CALL, live, keepImages, sayOut, checkAnswer, renderEarly, holdAnswer, settleGate, withTurnArts, usedLibs,
+  GEMINI_WEB_TOOL,
   closeClaim, gapAsk, gapOf, hadBefore,
   WEB_DESC, mockAdapter, anthropicAdapter, citeOf, responsesAdapter, openaiAdapter, healPatch, isAbort, patchHealAsk,
-  assistantTexts, patchHealMerge, priorArts, taintDesk, hasAttachedFiles, designGate, designState,
+  assistantTexts, patchHealMerge, priorArts, taintDesk, hasAttachedFiles, designState,
   type Hist,
 } from "./tools";
 
@@ -316,18 +319,21 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
     })
     : null;
   if (team === "cancelled") return Response.json({ model: route.model, text: "", cancelled: true });
-  // Cả nhóm vừa làm xong một việc dài: thư mục trên máy Mac và bộ nhớ có thể đã khác lúc lượt bắt đầu.
-  if (team) redo(scope, "desk", "recall");
+  // Cả nhóm vừa làm xong một việc dài: thư mục trên máy Mac và bộ nhớ có thể đã khác lúc lượt bắt đầu. Nhóm chạy song
+  // song (live) thì chưa có gì trôi qua: dùng luôn phần đã chuẩn bị.
+  if (team && !team.live) redo(scope, "desk", "recall");
   const r = team
     ? { ...route, model: team.boss, alt: [route.model, ...route.alt].filter((k) => k !== team.boss) }
     : route;
-  const turnBody = team ? { ...body, messages: teamAdds(withTeam(body.messages, team.block)) } : body;
+  const live = team?.live;
+  if (live) onArtOpen(live.stop);
+  const turnBody = team ? { ...body, messages: teamAdds(live ? body.messages : withTeam(body.messages, team.block)) }
+    : body;
   // Nỗ lực: người dùng để "Tự động" (hoặc chưa chọn) thì theo độ khó của việc; chọn tay thì giữ lựa chọn đó.
   // Trưởng nhóm hợp nhất kết quả của cả nhóm nên không dưới mức "cao".
   const autoE = team && (r.effort === "low" || r.effort === "medium") ? "high" : r.effort;
   const effort = body.effort === "auto" || !isEffort(body.effort) ? autoE : body.effort;
-  progress("note", team
-    ? `Orchestra · ${team.models} model · trưởng nhóm ${shown(r.model)} viết câu trả lời`
+  progress("note", team ? teamNote(team, shown(r.model) ?? r.model)
     : `Tự động chọn ${shown(r.model)} · việc ${taskLabel(r.task)} · nỗ lực ${effortLabel(effort)}`);
   const fromSub = !!subCli(r.model);
   // Còn model của CLI khác để chuyển thì không chờ lâu khi tài khoản đang chạy lượt Antigravity / Grok khác; không còn thì chờ như chọn tay.
@@ -337,7 +343,8 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
   const untrusted = !!team?.untrusted;
   // Tin nhắn thêm đọc trước lúc này (teamAdds) đã nằm trong turnBody.
   const asked0 = takenInbox().length;
-  let res = await chatTurn({ ...turnBody, model: r.model, effort }, c, scope, { auto, untrusted });
+  let res = await orClose(team, chatTurn({ ...turnBody, model: r.model, effort }, c, scope,
+    { auto, untrusted, team: live }));
   let used = r.model;
   const tried = [r.model];
   // Model lỗi / quá tải / hết hạn mức / cần đăng nhập lại / treo / từ chối nội dung / trả lời rỗng: thử lần lượt các
@@ -400,10 +407,13 @@ async function chatPostTurn(body: Parameters<typeof chatPost>[0], c: Who, scope:
       const cli = subCli(used);
       if ((j0.quota || j0.planLimit) && cli && Number(j0.resetsAt) > Date.now()) resetNote = planResetMsg(j0.quota === "model" ? "model" : "plan", j0.quota === "model" ? shown(used) ?? used : SUB[cli].name, Number(j0.resetsAt));
     }
+    // Model sau chưa thấy gì nhóm đã giao cho model trước; trên màn hình chỉ giữ phần nó làm tiếp.
+    live?.again();
+    pinLive(carry?.text ?? "");
     deltaStep();
     used = next; tried.push(next);
-    const o = { auto: true, untrusted: untrusted || !!carry };
-    res = await chatTurn({ ...turnBody, messages: msgs, model: next, effort }, c, scope, o);
+    const o = { auto: true, untrusted: untrusted || !!carry, team: live };
+    res = await orClose(team, chatTurn({ ...turnBody, messages: msgs, model: next, effort }, c, scope, o));
   }
   if (res.status === 200 && subCli(used)) clearStall(c.user.id, subCli(used)!);
   const j0 = await (await withSwitch(res, body, c.user, tried)).json().catch(() => ({}));
@@ -462,6 +472,8 @@ export function teamOpts(body: Record<string, any>, user: UserRow) {
   const rules = !own ? "" : code ? projectRules(String(body.system)) : String(body.system);
   const task = taskOf(body)?.id;
   return {
+    // Nhóm chạy song song với trưởng nhóm: chỉ ở đoạn chat có luồng sự kiện để hiện thẻ ngay và đang có người chờ.
+    live: !task && !code && typeof body.orchTag !== "string",
     user, rules, studio: !!studioOf(body.studio), lineup: code ? "code" as const : "chat" as const,
     // Tìm web luôn bật như model trả lời (không còn nút tắt ở khung soạn); quản trị viên vẫn chặn bằng quyền web.
     web: can(user, "web"),
@@ -475,7 +487,12 @@ export function teamOpts(body: Record<string, any>, user: UserRow) {
  * Bản chụp cuối của nhóm sau khi trưởng nhóm viết xong (hoặc không viết được): báo lên khung chat và để trong câu trả
  * lời (Autopilot hiện lại từ kết quả của lần chạy). Lượt dừng chờ duyệt công cụ thì chưa xong: giữ bản đang viết.
  */
-function teamDone(team: OrchTurn, status: number, j: Record<string, unknown>, writer: { key: string; name: string }) {
+function teamDone(
+  open: OrchTurn, status: number, j: Record<string, unknown>, writer: { key: string; name: string },
+) {
+  // Nhóm còn chạy song song: lượt xong, lỗi hay dừng thì không nhánh nào được ở lại "đang chạy".
+  open.live?.end();
+  const team = open.live ? { ...open, live: undefined } : open;
   const text = typeof j.text === "string" ? j.text : "";
   const approval = (j.approval as { id?: unknown } | undefined)?.id;
   const s = j.cancelled ? stopState(team.state)
@@ -485,6 +502,20 @@ function teamDone(team: OrchTurn, status: number, j: Record<string, unknown>, wr
   team.report(s);
   j.orchestra = s;
 }
+
+/** Lượt của trưởng nhóm ném lỗi giữa chừng: đóng nhóm đang chạy song song rồi mới để lỗi đi tiếp. */
+const orClose = <T>(team: OrchTurn | null, p: Promise<T>): Promise<T> => p.catch((e: unknown) => {
+  if (team?.live) {
+    team.live.end();
+    team.report(finishState(team.live.state, false, ""));
+  }
+  throw e;
+});
+
+/** Dòng ghi chú của lượt có nhóm: ai dẫn, mấy model. */
+const teamNote = (team: OrchTurn, lead: string) => (team.live
+  ? `Orchestra · ${team.models} model · trưởng nhóm ${lead} thiết kế và viết`
+  : `Orchestra · ${team.models} model · trưởng nhóm ${lead} viết câu trả lời`);
 
 /**
  * Tin người dùng nhắn thêm trong lúc nhóm Orchestra làm các nhánh (có khi vài phút): đưa ngay vào tin của trưởng nhóm.
@@ -570,9 +601,10 @@ async function pinnedTurn(
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function pickedTurn(body: Record<string, any>, c: Who, scope: { feature: string }): Promise<Response> {
-  const q = routeInput(body, c.user), task = taskOf(body)?.id;
+  const q = routeInput(body, c.user), task = taskOf(body)?.id, opts = teamOpts(body, c.user);
   // Luật chia chạy trước (không gọi gì): câu đơn giản đi thẳng như trước, không đọc thêm danh sách model.
-  if (!orchOk(body) || !shouldSplit(q, { pool: 2, autopilot: !!task }).split) return pinnedTurn(body, c, scope);
+  const rule = { pool: 2, autopilot: !!task, material: opts.live && opts.web };
+  if (!orchOk(body) || !shouldSplit(q, rule).split) return pinnedTurn(body, c, scope);
   const model = (typeof body.model === "string" && body.model ? legacyModel(body.model) : null)
     || pickDefault(await catalog(), shownModels());
   const all = await usableModels(c.user);
@@ -593,14 +625,17 @@ async function pickedTurn(body: Record<string, any>, c: Who, scope: { feature: s
   // Người dùng chọn model của gói: lượt này trước đây không bao giờ tốn khóa API chung, nên nhóm cũng chỉ gồm model
   // của gói (không đủ gói thì không chia). Chọn model khóa API thì nhóm lấy như chế độ Tự động.
   const team = await orchestraTurn({
-    ...teamOpts(body, c.user), q, messages: body.messages, pool, name: shown, routed: model, lock: true, task,
+    ...opts, q, messages: body.messages, pool, name: shown, routed: model, lock: true, task,
     plansOnly: !!subCli(model), ...(code ? { code } : {}),
   });
   if (team === "cancelled") return Response.json({ model, text: "", cancelled: true });
   if (!team) return pinnedTurn(body, c, scope);
-  progress("note", `Orchestra · ${team.models} model · trưởng nhóm ${shown(model)} viết câu trả lời`);
-  const res = await pinnedTurn({ ...body, model, messages: teamAdds(withTeam(body.messages, team.block)) }, c, scope,
-    { untrusted: team.untrusted });
+  progress("note", teamNote(team, shown(model)));
+  if (team.live) onArtOpen(team.live.stop);
+  else redo(scope, "desk", "recall");
+  const messages = teamAdds(team.live ? body.messages : withTeam(body.messages, team.block));
+  const res = await orClose(team, pinnedTurn({ ...body, model, messages }, c, scope,
+    { untrusted: team.untrusted, team: team.live }));
   const j = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   const wrote = typeof j.model === "string" ? j.model : model;
   teamDone(team, res.status, j, { key: wrote, name: shown(wrote) });
@@ -693,9 +728,10 @@ function browserCtx(
 }
 /**
  * o.auto: chế độ Tự động còn model khác để chuyển: không chờ lâu khi tài khoản đang bận lượt khác. o.untrusted: lượt
- * mang nội dung không đáng tin (kết quả Orchestra có chữ trang web) nên bắt đầu ở trạng thái hạ quyền ghi.
+ * mang nội dung không đáng tin (kết quả Orchestra có chữ trang web) nên bắt đầu ở trạng thái hạ quyền ghi. o.team:
+ * nhóm đang chuẩn bị chất liệu song song với lượt này (orchestra/material.ts).
  */
-type TurnOpts = { auto?: boolean; untrusted?: boolean };
+type TurnOpts = { auto?: boolean; untrusted?: boolean; team?: LiveTeam };
 // Tài khoản đang bận lượt khác mà Tự động còn model sẵn sàng: chờ chừng này rồi mới chuyển. Rút ngắn thì nhanh hơn vài
 // giây nhưng câu trả lời đến từ model xếp sau, nên giữ nguyên.
 const AUTO_LOCK_MS = 10_000;
@@ -774,10 +810,14 @@ async function chatTurn(
     const natOuts: OutFile[] = [];
     // Trình duyệt chỉ gửi 60 tin gần nhất: số tin đã cắt bớt, để so nối tiếp phiên CLI với số tin thật.
     const cut = typeof body.histTotal === "number" && Array.isArray(messages) && body.histTotal > messages.length ? body.histTotal - messages.length : 0;
-    // Thiết kế: khối quy tắc và mẫu tham chiếu đi cạnh tin nhắn mới nhất; ảnh mẫu chỉ nối vào bản gửi của lượt này.
-    const dcaps = pc ? { art: !!pc.art, code: !!pc.code, image: BRIDGE_CLIS.has(cli) && feature !== "code" } : null;
-    const dctx = { uid: c.user.id, sees: seesImages(model), agy: cli === "agy", signal: turnSignal() };
     const full = !!pc && !am && !fast;
+    const build: BuildTurn | null = full && BRIDGE_CLIS.has(cli)
+      ? { web: can(c.user, "web"), art: !!pc!.art, code: pc!.code, feature, team: o.team } : null;
+    // Thiết kế: khối quy tắc và mẫu tham chiếu đi cạnh tin nhắn mới nhất; ảnh mẫu chỉ nối vào bản gửi của lượt này.
+    const dcaps = pc ? {
+      art: !!pc.art, code: !!pc.code, image: BRIDGE_CLIS.has(cli) && feature !== "code", find: picturesOn(build),
+    } : null;
+    const dctx = { uid: c.user.id, sees: seesImages(model), agy: cli === "agy", signal: turnSignal() };
     // Mọi bước dưới đây không cần nhau: chạy cùng lúc, mỗi bước đợi ở chỗ dùng nên lời nhắc vẫn ghép theo thứ tự cũ.
     const design = full ? designStep(body, c.user, scope, dcaps, dctx) : null;
     const recall = recallStep(body, c.user, scope);
@@ -787,7 +827,7 @@ async function chatTurn(
       warmSkillSet(c.user).catch((e: Error) => { console.warn("[chat] dựng sẵn bộ skill:", e.message); });
     }, SPARE_MS) : undefined;
     try {
-      if (full && BRIDGE_CLIS.has(cli)) {
+      if (full && build) {
         const studio = studioFor(body, c.user);
         const ss = await skillsStep(body, c.user, scope);
         route = ss.route;
@@ -808,6 +848,8 @@ async function chatTurn(
         if (desk) deskSeen.set(scope, desk.seen);
         const tools = [...(pdocs ? [PROJECT_DOC_TOOL] : []), ...(task ? [TASK_TOOL] : []), ...(code ? [runCodeTool(pc.net, !!pc.web)] : []), ...(arts ? [READ_ARTIFACT_TOOL] : []), ...(check ? [CHECK_ARTIFACT_TOOL] : []), ...(ss.visible.length ? skillTools(ss.visible.length, code) : []), ...(sess ? connTools(sess, cli === "agy") : []), ...(refs ? [READ_REF_TOOL] : []), ...(brainOn(body, c.user) ? BRAIN_TOOLS : []), ...(browse ? BROWSER_TOOLS : []), ...(image ? [imageTool()] : []), PLAN_TOOL];
         const xx: Exec = { project: pdocs ? project : undefined, image, msgs: messages, toolSync: subCli(model) === "claude", list: ss.all, scripts: code, sess, uid: c.user.id, code, net: pc.net, web: !!pc.web, art: arts ? { messages, base: body.artBase } : undefined, outs: [], libs: ss.libs, studio: studio ? ss.libs[`studio-${studio}`][0] : undefined, prefer: ss.prefer, trace: [], conv: convId, untrusted: !!o.untrusted || convUntrusted(c.user.id, convId), browse, task, bctx: browse ? browserCtx(c.user.id, body, bst, convId, chatFiles(messages, c.user.id, () => xx.outs)) : undefined };
+        tools.push(...buildTools(build));
+        xx.build = build;
         if (desk) {
           tools.unshift(...desk.tools);
           xx.desk = desk;
@@ -816,6 +858,7 @@ async function chatTurn(
           if (hasAttachedFiles(messages)) taintDesk(xx);
         }
         x = xx;
+        onArtDone((text) => renderEarly(xx, text));
         followFiles(xx);
         offerSkills(ss.known);
         announceOffline(xx, messages);
@@ -825,10 +868,11 @@ async function chatTurn(
         xx.park = bridge.park;
         // Tìm web luôn bật như đường API (không còn nút tắt ở khung soạn); quản trị viên vẫn chặn được bằng quyền web.
         toolSys = [
-          studio ? STUDIO_RULES(studio, ss.st!.plugins, ss.st!.skills.length) : "", code ? CODE_RULES(pc.net, !!pc.web) : "",
+          studio ? STUDIO_RULES(studio, ss.st!.plugins, ss.st!.skills.length) : "",
+          code ? CODE_RULES(pc.net, !!pc.web, picturesOn(build)) : "",
           image ? IMAGE_RULES : "", pdocs ? PROJECT_DOC_RULES : "", arts ? ARTCHECK_RULES(check) : "",
           skillsPrompt(ss.visible, code, ss.ownSuggested), sess ? connectorsPrompt(sess, connProxy(sess)) : "",
-          CLI_TOOLS_NOTE(cli, can(c.user, "web"), image), NARRATE_RULES, brainOn(body, c.user) ? BRAIN_RULES : "",
+          buildRules(build), CLI_TOOLS_NOTE(cli, can(c.user, "web"), image, picturesOn(build)), NARRATE_RULES, brainOn(body, c.user) ? BRAIN_RULES : "",
           browse ? BROWSER_RULES : "", task ? taskRules(task, browse) : "",
         ].filter(Boolean).join("\n\n");
         if (desk) toolSys = `${desk.rules}\n\n${toolSys}`;
@@ -842,7 +886,8 @@ async function chatTurn(
       const say = say0 && cli === "agy" ? (t: string) => say0(scrubServerPaths(t)) : say0;
       const dz = await design;
       if (x && dz?.gate) x.design = designState(c.user, model, dz, convId);
-      const dyn = [route, dz?.text ?? "", nowBlock(body), crisisBlock(body)].filter(Boolean).join("\n\n");
+      const dyn = [route, buildNote(x?.build), dz?.text ?? "", nowBlock(body), crisisBlock(body)]
+        .filter(Boolean).join("\n\n");
       const recalled = withRecall(withRecall(messages, await recall), dyn);
       const line = prepLine(scope);
       if (line) console.log(`${line} path=${fast ? "fast" : "full"} cli=${cli}`);
@@ -965,7 +1010,7 @@ async function chatTurn(
       let good: typeof r | null = null;
       // Lượt của CLI xong mà còn tin nhắn thêm chưa đọc: làm tiếp ngay trong cùng phiên của CLI (không chờ lượt sau). Gói mới báo
       // "Mình sẽ…" mà chưa gọi công cụ nào của Synchro: nhắc làm tiếp (stall.ts). agy tự chặn công cụ: nhắc dùng công cụ được phép.
-      let gate: string | null = null, review: Awaited<ReturnType<typeof designGate>> = null;
+      let gate: string | null = null, fix: Awaited<ReturnType<typeof checkAnswer>> = null;
       // Bản sửa artifact còn khối không khớp khi CLI định trả lời xong: nhắc gửi lại đúng các khối đó (một lần), rồi
       // ghép vào câu trả lời. healing: câu trả lời đang chờ ghép; câu đó vẫn là câu người dùng nhận.
       let priorSt: ArtState | undefined;
@@ -1003,20 +1048,20 @@ async function chatTurn(
           if (miss.open) joining = said;
           next = miss.note;
         }
-        // Bộ slide trong câu trả lời: Synchro tự kiểm bản cuối (tràn khung 1280×720, đánh số lệch), có lỗi thì CLI sửa trước khi giao (một lần mỗi lượt).
-        // Câu trả lời đã viết được giữ cho người dùng (không đưa vào nhật ký); cuối lượt gộp phần sửa vào đó (settleGate).
         else if (x && prior && !x.held && !healAsked && (gate = patchHealAsk(prior, x, said))) {
           healAsked = true;
           healing = said;
           next = gate;
         }
-        else if (x && !x.deckGated && (gate = await deckGate(x, said))) { holdAnswer(x, said); next = gate; }
-        // Sản phẩm thiết kế: so với mẫu tham chiếu, lời nhắc kèm bảng so sánh (ảnh). Câu đầu được giữ cho người dùng;
-        // lần sửa sau (đã có câu giữ) đi qua sayOut bên dưới nên artifact của nó vào turnArts.
-        else if (x?.design && (review = await designGate(x, said))) {
+        // Câu trả lời đã xong và đã hiện: tự kiểm bộ slide, so với mẫu tham chiếu (checkAnswer), có lỗi thì CLI sửa.
+        // Câu đầu được giữ cho người dùng (không đưa vào nhật ký), cuối lượt gộp phần sửa vào đó (settleGate); lần sửa
+        // sau, đã có câu giữ, đi qua sayOut bên dưới nên artifact của nó vào turnArts.
+        else if (x && (fix = await checkAnswer(x, said))) {
           if (!x.held) holdAnswer(x, said);
-          next = review.blocks;
+          next = fix.blocks ?? fix.text;
         }
+        // Người dùng nhắn thêm trong lúc soát: vòng sau đưa câu trả lời vào khung chat rồi đọc tin.
+        else if (x && inboxWaiting()) { gates++; continue; }
         else break;
         if (more.length) asks++; else gates++;
         if (!more.length && healing === null && joining === null && x?.claim?.text !== said && x?.held?.text !== said) {
@@ -1140,6 +1185,8 @@ async function chatTurn(
   const studio = studioFor(body, c.user);
   const image = !!skills && t.kind !== "mock" && feature !== "code";
   const pdocs = !!skills && t.kind !== "mock" && feature !== "code" && !!project && projectDocsLong(c.user.id, project);
+  const build: BuildTurn | null = cs && t.kind !== "mock"
+    ? { web: can(c.user, "web"), art: cs.caps.art, code: cs.caps.code, feature, team: o.team } : null;
   // Bàn trộn ngữ cảnh (trình duyệt gửi): tắt khối tầng động, chỉ gửi N tin gần nhất, tóm tắt các lượt cũ đã nén.
   const mixer = (body.mixer && typeof body.mixer === "object" ? body.mixer : {}) as { artifacts?: unknown; tools?: unknown; recent?: unknown };
   const base = cleanBase(body.artBase);
@@ -1150,18 +1197,18 @@ async function chatTurn(
   let sess: ConnectorSession | null = null, xe: Exec | null = null;
   const usedRuns: ToolRun["used"][] = [];
   const dctx = { uid: c.user.id, sees: seesImages(model ?? ""), agy: false, signal: turnSignal() };
-  const dcaps = cs ? { art: !!cs.caps.art, code: !!cs.caps.code, image } : null;
+  const dcaps = cs ? { art: !!cs.caps.art, code: !!cs.caps.code, image, find: picturesOn(build) } : null;
   const design = dcaps ? designStep(body, c.user, scope, dcaps, dctx) : null;
   const recall = recallStep(body, c.user, scope);
   if (skills && t.kind !== "mock") void deskStep(body, c.user, scope);
   try {
     const ss = await skillsStep(body, c.user, scope);
     const { list, visible, libs, all, known, prefer, route, ownSuggested } = ss;
-    const capSys = cs ? [QUALITY_RULES, feature !== "code" ? ASK_RULES : "", cs.caps.art ? ARTIFACT_RULES(cs.caps.ai) : "", cs.caps.inl ? VIZ_RULES : "", cs.caps.code ? CODE_RULES(cs.caps.net, cs.caps.web) : "", image ? IMAGE_RULES : "", pdocs ? PROJECT_DOC_RULES : "", studio ? STUDIO_RULES(studio, ss.st!.plugins, ss.st!.skills.length) : ""].filter(Boolean).join("\n\n") : "";
+    const capSys = cs ? [QUALITY_RULES, feature !== "code" ? ASK_RULES : "", cs.caps.art ? ARTIFACT_RULES(cs.caps.ai) : "", cs.caps.inl ? VIZ_RULES : "", cs.caps.code ? CODE_RULES(cs.caps.net, cs.caps.web, picturesOn(build)) : "", image ? IMAGE_RULES : "", pdocs ? PROJECT_DOC_RULES : "", studio ? STUDIO_RULES(studio, ss.st!.plugins, ss.st!.skills.length) : ""].filter(Boolean).join("\n\n") : "";
     // Lịch sử theo chuẩn Synchro → tin nhắn sẵn sàng cho mọi hãng. Gợi ý skill theo câu hỏi mới nhất đổi mỗi lượt nên ở tầng động
     // (cuối prompt), không ở phần đầu: phần đầu (hướng dẫn, danh mục skill, tài liệu ghim) giữ nguyên để đọc từ bộ đệm.
     const dz = await design;
-    const dyn = [route, dz?.text ?? "", await recall, nowBlock(body), crisisBlock(body)];
+    const dyn = [route, buildNote(build), dz?.text ?? "", await recall, nowBlock(body), crisisBlock(body)];
     const prep = spanSync("history", "history", () => prepareHistory(messages, dyn, mix));
     // Ảnh mẫu tham chiếu: nối sau khi dựng lịch sử, vào đúng tin nhắn mới nhất của bản gửi (lịch sử đã lưu không có).
     if (dz?.images.length) prep.messages = withDesignImages(prep.messages, dz.images) as typeof prep.messages;
@@ -1193,9 +1240,10 @@ async function chatTurn(
       const sk = [
         capSys, desk ? desk.rules : "", arts ? ARTCHECK_RULES(check) : "", skillsPrompt(visible, scripts, ownSuggested),
         sess ? connectorsPrompt(sess, connProxy(sess)) : "", skills ? NARRATE_RULES : "", brain ? BRAIN_RULES : "",
-        browse ? BROWSER_RULES : "", task ? taskRules(task, browse) : "", pinned,
+        browse ? BROWSER_RULES : "", task ? taskRules(task, browse) : "", build ? buildRules(build) : "", pinned,
       ].filter(Boolean).join("\n\n");
       const tools = [...(pdocs ? [PROJECT_DOC_TOOL] : []), ...(code ? [runCodeTool(!!cs?.caps.net, !!cs?.caps.web)] : []), ...(arts ? [READ_ARTIFACT_TOOL] : []), ...(check ? [CHECK_ARTIFACT_TOOL] : []), ...(visible.length ? skillTools(visible.length, scripts) : []), ...(sess ? connTools(sess, t.kind === "google") : []), ...(refs ? [READ_REF_TOOL] : []), ...(brain ? BRAIN_TOOLS : []), ...(browse ? BROWSER_TOOLS : []), ...(task ? [TASK_TOOL] : []), ...(image ? [imageTool()] : []), ...(skills ? [PLAN_TOOL] : []), ...(web && synWeb ? [{ ...GEMINI_WEB_TOOL, description: t.kind === "google" ? GEMINI_WEB_TOOL.description : WEB_DESC }] : [])];
+      if (build) tools.push(...buildTools(build));
       if (desk) tools.unshift(...desk.tools);
       // Phiên bản công cụ tìm web theo model (bản có lọc động cho dòng mới; model cũ dùng bản cơ bản).
       const webTool = { type: anthropicWebSearch(t.model), name: "web_search", max_uses: 5 };
@@ -1206,6 +1254,7 @@ async function chatTurn(
         x.deskTaint = deskTainted(c.user.id, convId);
         if (hasAttachedFiles(messages)) taintDesk(x);
       }
+      if (build) x.build = build;
       followFiles(x);
       lateInbox(false);
       if (visible.length) offerSkills(known);

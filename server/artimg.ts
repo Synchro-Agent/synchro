@@ -4,7 +4,7 @@ import "server-only";
 import { externalImageUrls, genImageId, swapUrls } from "../shared/artdoc";
 import { readOutput } from "./outputs";
 import { registerMemStat } from "./memstat";
-import { safeFetch } from "./safefetch";
+import { ask, Busy, Refused, type AskOpts } from "./netqueue";
 
 export type Img = { mime: string; data: Buffer };
 const MAX = 6 * 1024 * 1024;
@@ -34,7 +34,7 @@ function trim(now = Date.now()) {
 export const artImgStats = () => { let bytes = 0; for (const e of cache.values()) bytes += e.size; return { n: cache.size, bytes }; };
 registerMemStat("artImages", () => { const s = artImgStats(); return { n: s.n, MB: Math.round(s.bytes / 1048576) }; });
 /** Nhớ tạm kết quả tải theo URL; loader thay được trong kiểm thử. */
-export function cachedImage(url: string, loader: (url: string) => Promise<Img | null> = load): Promise<Img | null> {
+export function cachedImage(url: string, loader: (url: string) => Promise<Img | null> = loadImage): Promise<Img | null> {
   const now = Date.now();
   let e = cache.get(url);
   if (e && now - e.at >= CACHE_TTL) { cache.delete(url); e = undefined; }
@@ -51,12 +51,13 @@ export function cachedImage(url: string, loader: (url: string) => Promise<Img | 
   return p;
 }
 
-async function load(url: string): Promise<Img | null> {
-  const r = await safeFetch(url, { timeout: 15_000, headers: { "user-agent": UA, accept: "image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8" } });
-  if (!r.ok) return null;
+export const IMG_HEADERS = { "user-agent": UA, accept: "image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8" };
+/** Đọc thân phản hồi thành ảnh; null khi không phải tệp ảnh hoặc quá 6 MB. */
+export async function readImg(r: Response): Promise<Img | null> {
+  const no = async () => { await r.body?.cancel().catch(() => {}); return null; };
   const mime = (r.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
-  if (!/^image\/(png|jpeg|gif|webp|avif|svg\+xml|bmp|x-icon|vnd\.microsoft\.icon)$/.test(mime)) return null;
-  if (Number(r.headers.get("content-length") ?? 0) > MAX) return null;
+  if (!/^image\/(png|jpeg|gif|webp|avif|svg\+xml|bmp|x-icon|vnd\.microsoft\.icon)$/.test(mime)) return no();
+  if (Number(r.headers.get("content-length") ?? 0) > MAX) return no();
   const reader = r.body?.getReader();
   if (!reader) return null;
   const parts: Uint8Array[] = [];
@@ -69,6 +70,39 @@ async function load(url: string): Promise<Img | null> {
     parts.push(value);
   }
   return { mime, data: Buffer.concat(parts) };
+}
+
+// Kho ảnh Wikimedia chỉ phục vụ bản thu nhỏ ở các bề rộng này: cỡ khác (800px, 1024px model hay viết theo thói quen) trả
+// 400, tệp gốc thì tải vài lần đã bị khóa 10 phút (đo 25/12/2026). Đổi sang cỡ chuẩn gần nhất thì ảnh hiện được.
+const WIKI_W = [330, 500, 960, 1280, 1920, 3840];
+const WIKI = /^https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/([\w-]+)\/(thumb\/)?([\da-f]\/[\da-f]{2})\/([^/?#]+)(?:\/([^/?#]*?)(\d+)px-([^/?#]+))?(?:[?#].*)?$/;
+/** Các địa chỉ của cùng một ảnh Wikimedia, thử lần lượt tới khi tải được; trang khác thì chỉ có chính nó. */
+export function wikiSizes(url: string): string[] {
+  const m = WIKI.exec(url);
+  if (!m || !!m[2] !== !!m[6]) return [url];
+  const [, repo, , dir, name, pre = "", w, tail] = m;
+  const base = `https://upload.wikimedia.org/wikipedia/${repo}`, orig = `${base}/${dir}/${name}`;
+  const at = (n: number) => `${base}/thumb/${dir}/${name}/${pre}${n}px-${tail ?? name}`;
+  // SVG và GIF: bản thu nhỏ mất nét, mất chuyển động nên tệp gốc đứng trước.
+  if (!w && /\.(?:svg|gif)$/i.test(name)) return [orig, /svg$/i.test(name) ? `${at(1280)}.png` : at(960)];
+  const top = w ? WIKI_W.find((x) => x >= Number(w)) ?? 3840 : 1920;
+  return [at(top), orig, ...WIKI_W.filter((x) => x < top && x > 330).reverse().map(at)];
+}
+
+/** Tải một ảnh ngoài qua hàng chung của từng trang (netqueue.ts). end: hạn chót tính cả lúc xếp hàng; exact: chỉ đúng
+ *  địa chỉ này, không thử cỡ khác. */
+export async function loadImage(url: string, o: Partial<AskOpts> & { exact?: boolean } = {}): Promise<Img | null> {
+  const end = o.end ?? Date.now() + 45_000;
+  for (const u of o.exact ? [url] : wikiSizes(url)) {
+    try {
+      const img = await ask(u, readImg, { timeout: 15_000, ...o, end, headers: IMG_HEADERS });
+      if (img) return img;
+    } catch (e) {
+      // 404: tệp không có ở cỡ nào cả. Lỗi khác của một cỡ (quá cỡ gốc, tệp gốc bị giới hạn) thì thử cỡ kế tiếp.
+      if (!(e instanceof Refused || e instanceof Busy) || (e as Refused).status === 404) return null;
+    }
+  }
+  return null;
 }
 
 // Ảnh đã tạo của đúng tài khoản, không qua bộ nhớ tạm chung. Ảnh AI gốc vài MB thu về cỡ màn hình: dữ liệu này nhúng vào khung xem trước.
@@ -89,13 +123,23 @@ export function fetchImage(url: string, uid?: string): Promise<Img | null> {
   return cachedImage(url);
 }
 
-/** Nhúng mọi ảnh từ URL ngoài trong nội dung artifact thành data: (ảnh tải không được thì giữ nguyên URL). */
-export async function inlineImages(content: string, uid?: string): Promise<string> {
+/**
+ * Nhúng mọi ảnh từ URL ngoài trong nội dung artifact thành data:. Cả lượt chờ tối đa ms; ảnh chưa về kịp hay tải không
+ * được thì giữ nguyên URL và nằm trong failed (việc tải vẫn chạy tiếp, lần sau có sẵn trong bộ đệm).
+ */
+export async function inlineAll(content: string, uid?: string, ms = 12_000): Promise<{ content: string; failed: string[] }> {
   const urls = externalImageUrls(content);
-  if (!urls.length) return content;
-  const got = await Promise.all(urls.map(async (u) => [u, await fetchImage(u, uid)] as const));
-  return swapUrls(content, new Map(got.filter((g): g is readonly [string, Img] => !!g[1]).map(([u, i]) => [u, `data:${i.mime};base64,${i.data.toString("base64")}`])));
+  if (!urls.length) return { content, failed: [] };
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((ok) => { t = setTimeout(() => ok(null), ms); });
+  const got = new Map<string, string>();
+  await Promise.all(urls.map(async (u) => {
+    const i = await Promise.race([fetchImage(u, uid), late]);
+    if (i) got.set(u, `data:${i.mime};base64,${i.data.toString("base64")}`);
+  })).finally(() => clearTimeout(t));
+  return { content: swapUrls(content, got), failed: urls.filter((u) => !got.has(u)) };
 }
+export const inlineImages = async (content: string, uid?: string, ms?: number) => (await inlineAll(content, uid, ms)).content;
 
 /** Ảnh cho bản chụp chia sẻ: dạng data: đã thu nhỏ (bản chụp có giới hạn dung lượng, ảnh Wikimedia gốc đã vài MB). SVG, GIF giữ nguyên để không mất nét, mất chuyển động. */
 export async function shareImageData(url: string, uid?: string): Promise<string | null> {

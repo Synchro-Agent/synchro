@@ -14,17 +14,18 @@ import { appLogo } from "../connlogos";
 import { randomToken } from "../mcpauth";
 import { currentTrace, span } from "../tracing";
 import {
-  awaitToolUse, currentRun, delta, deltaStep, inboxWaiting, inRun, liveNow, liveText, markEffect, onInbox, progress,
-  runSignal, steered, stepSignal, takeInbox,
+  awaitToolUse, currentRun, delta, deltaStep, inboxWaiting, inRun, liveNow, liveText, markEffect, onArtDone, onInbox,
+  pinLive, progress, runSignal, steered, stepSignal, takeInbox,
 } from "../runs";
 import type { TraceItem } from "../transpile";
 import { maybeRef, readRef } from "../refs";
 import { normalizeSchema, resolveRefs } from "../../shared/connschema";
 import { BRIDGE_CALL_MAX, destructiveLike, TOOL_BUDGET } from "../mcp";
 import {
-  AUTO_CHECK, autoDeckCheck, checkArtifact, checkedInTurn, checkRoundGate, findArtifact, forgetCheck, readArtifact,
-  type CheckResult,
+  AUTO_CHECK, autoDeckCheck, canRender, checkArtifact, checkedInTurn, checkRoundGate, findArtifact, forgetCheck, lookAt,
+  readArtifact, slidesAsked, type CheckResult,
 } from "../artcheck";
+import { renderOf } from "../rendercache";
 import { hashOf } from "../../shared/critic";
 import { checkSpent, SELF_CHECK_MS, SELF_CHECK_SPENT, withinCheckBudget } from "../checkbudget";
 import { artState, cleanBase, type ArtState, type ArtVersion } from "../../shared/vfs";
@@ -54,12 +55,16 @@ import { overLimit } from "../usage";
 import type { StyleTurn } from "../../shared/designrefs";
 import {
   compareSheet, critiqueDesign, DESIGN_REVIEW, GATE_MS, hardOnly, MAX_ROUNDS, measuredDiffs, needsFix, pickDesignCritic,
-  type Diff, withSheet,
+  READY_MS, type Diff, withSheet,
 } from "../designcritic";
 import { claudeToolResults } from "../ai/claudeimages";
 import { subCli } from "../ai/subs";
 import { turnImages } from "../designrefs";
 import type { DesignOut } from "./prompt";
+import {
+  buildLabel, FIND_IMAGES, isBuildTool, pictureRunCap, PIC_RUN_NOTE, runBuildTool, type BuildTurn,
+} from "./buildtools";
+import { TEAM_TOOL } from "../orchestra/material";
 import { PROJECT_DOC_TOOL, readProjectFile } from "../projectdocs";
 import { stripAppliedNotes } from "../../shared/turnctx";
 import { ASPECTS, generateImages, HOUR_MAX as IMAGE_HOUR_MAX, IMAGE_TOOL_NAME, imageBudget, imageName, IMG_NAME, requestSlug, type ImgErr, type ImgOk } from "../ai/imagegen";
@@ -298,6 +303,10 @@ export type Exec = {
   steerHold?: boolean;
   /** Lượt làm sản phẩm thiết kế mới: mẫu tham chiếu và số vòng so với mẫu (designGate). */
   design?: DesignState;
+  /** Bản artifact đang được dựng sẵn cho bước kiểm (renderEarly). */
+  early?: { of: string; ctl: AbortController };
+  /** Công cụ tìm ảnh và nhóm chuẩn bị chất liệu của lượt (buildtools.ts); không có là lượt không bật. */
+  build?: BuildTurn;
   /** Lời gọi công cụ bị cắt giữa chừng vì chạm trần đầu ra: không chạy, trả lời model cách chia nhỏ. */
   cut?: Set<string>;
   /** Kiểm việc giao hàng (delivery.ts): đã nhắc model một lần; câu trả lời đang chờ model tạo nốt tệp nó nói là đã có;
@@ -379,7 +388,10 @@ async function runCode(x: Exec, input: Record<string, unknown>): Promise<Run> {
   try {
     // Thư mục làm việc giữ nguyên giữa các lần chạy trong cùng đoạn chat: bước sau dùng lại tệp bước trước đã tải / tạo.
     const keep = x.conv ? x.conv.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 80) : undefined;
-    const timeout = typeof input.timeout === "number" ? input.timeout : undefined;
+    const asked = typeof input.timeout === "number" ? input.timeout : undefined;
+    // Script chỉ đi tìm và tải ảnh: từng chạy 4–7 phút mỗi lần vì chờ giới hạn tốc độ, trong khi find_images có sẵn.
+    const cap = pictureRunCap(code, x.build);
+    const timeout = cap === null ? asked : Math.min(asked ?? cap, cap);
     // Tệp người dùng gửi và ảnh đã tạo nằm ở inputs/. Chỉ máy giữ thư mục giữa các lần chạy mới không phải chép lại trong lượt này (E2B mỗi lần một máy mới).
     const inp = await runInputs(x.uid, x.msgs, x.madeImgs ?? [], keep && runner() !== "e2b" ? (x.inputsSent ??= new Set()) : undefined);
     // Phải xếp hàng (máy chủ bận, thiếu RAM, đang dựng video khác): người dùng thấy vị trí trong hàng ở dòng tiến trình NGAY TRONG LÚC chờ (dịch vụ
@@ -405,7 +417,7 @@ async function runCode(x: Exec, input: Record<string, unknown>): Promise<Run> {
     if (r.exit === 0 && !r.timedOut) noteSkipped(x, over);
     const skip = over.length ? `\n<not_delivered>\nCác tệp này KHÔNG tới người dùng và không có thẻ tải về: ${over.join("; ")}. Giới hạn ${RUN_LIMITS.fileSize / 1048576} MB mỗi tệp, ${RUN_LIMITS.total / 1048576} MB mỗi lần chạy. Nén lại (video: -crf cao hơn, hạ bitrate âm thanh) hoặc chia nhỏ rồi chạy lại; không làm được thì phải nói rõ với người dùng là tệp chưa giao được (thẻ tệp hiện "chưa giao được").\n</not_delivered>` : "";
     // Thẻ trạng thái đứng trước log: log dài cỡ nào model vẫn thấy đã giao tệp gì, ô Excel nào lỗi, đã xem ảnh nào.
-    return { ...runBlocks({ open: `<run_result language="${lang}" exit_code="${r.exit}">`, close: "</run_result>", tags: `${inputsNote(inp)}${files}${hold}${blank}${skip}${recalcNote(r.recalc)}${totals}${docx}${motion}${previewNote(pv)}`, stdout: r.stdout, stderr: r.stderr }), is_error: r.exit !== 0, used, ...(pv ? { image: pv.image } : {}) };
+    return { ...runBlocks({ open: `<run_result language="${lang}" exit_code="${r.exit}">`, close: "</run_result>", tags: `${inputsNote(inp)}${cap !== null && r.timedOut ? PIC_RUN_NOTE : ""}${files}${hold}${blank}${skip}${recalcNote(r.recalc)}${totals}${docx}${motion}${previewNote(pv)}`, stdout: r.stdout, stderr: r.stderr }), is_error: r.exit !== 0, used, ...(pv ? { image: pv.image } : {}) };
   } catch (e) {
     return { content: `Không chạy được code: ${(e as Error).message}`, is_error: true, used };
   }
@@ -435,12 +447,34 @@ export function sayOut(x: Exec | null | undefined, text: string) {
       return "";
     });
     t = t.replace(/\n{3,}/g, "\n\n").trim();
+    // Artifact vừa viết ở lại màn hình trong lúc công cụ chạy, và được dựng sẵn cho bước kiểm.
+    pinLive(turnLive(x, ""));
+    renderEarly(x, "");
   }
   if (t) progress("say", t);
 }
+const siteUrl = () => process.env.APP_URL || "https://synchro.net.nz";
+/**
+ * Dựng sẵn bản artifact vừa viết xong (rendercache.ts), chạy nền: check_artifact và các bước soát dùng lại bản dựng đó,
+ * không ai phải chờ từ đầu. Chỉ với thứ chắc chắn sẽ được kiểm (bộ slide, sản phẩm thiết kế). Mỗi lượt một bản, bản mới
+ * thay bản cũ; máy chạy code đang bận thì thôi.
+ */
+export function renderEarly(x: Exec, text: string) {
+  if (!x.art || runner() !== "workspace" || runSignal()?.aborted) return;
+  const live = turnLive(x, text), last = splitArtifacts(live).flatMap((g) => (g.kind === "art" ? [g.art.ident] : [])).pop();
+  const a = last && findArtifact({ uid: x.uid, conv: x.conv, messages: x.art.messages, base: x.art.base, live }, last);
+  if (!a || !canRender(a) || !(isDeck(a) || x.design) || x.early?.of === a.content) return;
+  x.early?.ctl.abort();
+  const ctl = new AbortController(), run = runSignal();
+  x.early = { of: a.content, ctl };
+  const signal = run ? AbortSignal.any([run, ctl.signal]) : ctl.signal;
+  renderOf(x.uid, a, { origin: siteUrl(), signal, quiet: true }).catch((e: Error) => {
+    if (e.name !== "AbortError") console.warn(`[artcheck] không dựng sẵn được "${a.ident}": ${e.message}`);
+  });
+}
 /** Model định trả lời xong mà câu trả lời có bộ slide: tự kiểm bản cuối (artcheck.ts autoDeckCheck), thấy lỗi thì trả lời nhắc <auto_check>
  *  để model sửa trước khi giao. Một lần mỗi lượt (không lặp vô hạn, không tốn thêm hạn mức của gói khi bộ slide đã sạch lỗi). */
-export async function deckGate(x: Exec, text: string): Promise<string | null> {
+export async function deckGate(x: Exec, text: string, signal = runSignal()): Promise<string | null> {
   // Cả artifact viết giữa lượt (lời dẫn trước khi gọi công cụ, giữ ở turnArts): câu trả lời cuối có thể chỉ còn lời tóm tắt.
   const live = [...(x.turnArts ?? []), unseen(x, text)].join("\n\n");
   if (!x.art || x.deckGated || runSignal()?.aborted || !hasArtifacts(live)) return null;
@@ -452,7 +486,10 @@ export async function deckGate(x: Exec, text: string): Promise<string | null> {
     const a = findArtifact({ uid: x.uid, conv: x.conv, messages: x.art.messages, base: x.art.base, live }, id);
     if (!a || a.type !== "html" || !isDeck(a)) continue;
     progress("step", "Đang kiểm tra hiển thị artifact");
-    const row = await autoDeckCheck(x.uid, x, a, process.env.APP_URL || "https://synchro.net.nz", runSignal()).catch(() => null);
+    const row = await autoDeckCheck(x.uid, x, a, siteUrl(), signal).catch((e) => {
+      console.warn(`[artcheck] không tự kiểm được "${id}": ${(e as Error).message}`);
+      return null;
+    });
     if (row) rows.push(row);
   }
   return rows.length ? AUTO_CHECK(rows) : null;
@@ -476,6 +513,7 @@ export function turnLive(x: Exec, tail: string): string {
 /** Cuối lượt có câu trả lời đang giữ: câu trả lời người dùng nhận là câu gốc, bản sửa của model gộp vào artifact trong đó (shared/turnfold.ts).
  *  stop: dừng giữa chừng / lỗi khi đang sửa → giao câu gốc, bỏ phần sửa dở. */
 export function settleGate(x: Exec | null | undefined, text: string, stop = false): string {
+  x?.early?.ctl.abort();
   const out = settleHeld(x, text, stop);
   if (!x || x.claim === undefined) return out;
   // Bấm Dừng hay lỗi giữa lời nhắc ẩn: câu trả lời đã viết xong vẫn là câu người dùng nhận, không phải nửa câu đáp.
@@ -521,9 +559,11 @@ async function refShots(d: DesignState): Promise<{ label: string; jpeg: Buffer }
  * đa MAX_ROUNDS vòng mỗi artifact (khóa dùng chung: 1 vòng, chỉ lỗi cứng), cả vòng trong GATE_MS. null: giao như hiện
  * tại.
  */
-export async function designGate(x: Exec, text: string): Promise<{ text: string; blocks: UserBlock[] } | null> {
+export async function designGate(
+  x: Exec, text: string, sig = runSignal(),
+): Promise<{ text: string; blocks: UserBlock[] } | null> {
   const d = x.design;
-  if (!d || !x.art || runSignal()?.aborted || runner() !== "workspace") return null;
+  if (!d || !x.art || sig?.aborted || runner() !== "workspace") return null;
   const now = Date.now();
   d.started ??= now;
   const left = GATE_MS - (now - d.started);
@@ -539,10 +579,8 @@ export async function designGate(x: Exec, text: string): Promise<{ text: string;
   if (n >= max || d.last === fp) return null;
   d.last = fp;
   progress("step", `So với mẫu tham chiếu (vòng ${n + 1}/${max})`);
-  const sig = runSignal();
   const signal = AbortSignal.any([AbortSignal.timeout(left), ...(sig ? [sig] : [])]);
-  const origin = process.env.APP_URL || "https://synchro.net.nz";
-  const r = await checkArtifact(x.uid, a, {}, origin, signal).catch((e) => {
+  const r = await checkArtifact(x.uid, a, {}, siteUrl(), signal).catch((e) => {
     console.warn(`[designgate] không dựng được "${a.ident}" để so với mẫu: ${(e as Error).message}`);
     return null;
   });
@@ -554,17 +592,20 @@ export async function designGate(x: Exec, text: string): Promise<{ text: string;
   const measured = measuredDiffs(probe, facts, d.turn?.mix ?? null, { hero: !!d.hero, deck });
   let diffs: Diff[] = d.shared ? hardOnly(measured) : measured;
   const views = (r.views ?? []).map((v) => Buffer.from(v, "base64"));
-  const refs = d.shared ? [] : await refShots(d);
+  // Hết giờ soát giữa lúc lấy ảnh mẫu hay chờ người chấm: dùng phần Synchro tự đo được, không chờ thêm.
+  const inTime = <T>(p: Promise<T>, late: T) => untilAbort(p, signal, late);
+  const refs = d.shared ? [] : await inTime(refShots(d), []);
   const sheet = views.length ? await compareSheet(views, refs) : null;
   let keep: string[] = [], self = true;
   if (!d.shared && d.turn && sheet && !signal.aborted) {
-    const critic = await pickDesignCritic(d.user, d.model).catch((e) => {
+    const critic = await inTime(pickDesignCritic(d.user, d.model).catch((e) => {
       console.warn(`[designgate] không chọn được người chấm: ${(e as Error).message}`);
       return null;
-    });
+    }), null);
     if (critic) {
       progress("step", `Người chấm thiết kế · ${critic.split("/").pop()}`);
-      const c = await critiqueDesign(d.user, critic, { brief: d.typed, sheet, diffs, refs: d.turn.refs, signal });
+      const ask = critiqueDesign(d.user, critic, { brief: d.typed, sheet, diffs, refs: d.turn.refs, signal });
+      const c = await inTime(ask, null);
       if (c) {
         diffs = [...c.brief, ...diffs, ...c.quality, ...c.impact];
         keep = c.keep;
@@ -581,6 +622,51 @@ export async function designGate(x: Exec, text: string): Promise<{ text: string;
   const img = sheet ?? views[0];
   return { text: review, blocks: [{ type: "text", text: review }, ...(img ? [b64(img)] : [])] };
 }
+/** Kết quả của p, hay late khi tín hiệu hủy tới trước. */
+function untilAbort<T>(p: Promise<T>, signal: AbortSignal, late: T): Promise<T> {
+  if (signal.aborted) { p.catch(() => {}); return Promise.resolve(late); }
+  let off = () => {};
+  const cut = new Promise<T>((ok) => {
+    const f = () => ok(late);
+    signal.addEventListener("abort", f, { once: true });
+    off = () => signal.removeEventListener("abort", f);
+  });
+  return Promise.race([p, cut]).finally(off);
+}
+/**
+ * Model đã viết xong câu trả lời có artifact: đưa nó cho người dùng trước (ghim trên màn hình, sự kiện "ready": mở, trình
+ * chiếu, tải được ngay), rồi mới soát: tự kiểm bộ slide, so với mẫu tham chiếu. Trước đây hai bước này giữ câu trả lời
+ * đã xong thêm một, hai phút mà màn hình chỉ thấy đang chạy. Trả lời nhắc cho model khi có chỗ phải sửa; null: giao luôn.
+ * Không có gì phải sửa thì lượt soát tối đa READY_MS, riêng lần đo bộ slide tối đa AUTO_CHECK_MS.
+ * Bấm Dừng hay nhắn thêm: thôi soát, giao câu trả lời ngay.
+ */
+export async function checkAnswer(x: Exec, text: string): Promise<{ text: string; blocks?: UserBlock[] } | null> {
+  const run = runSignal(), live = turnLive(x, text);
+  if (!x.art || run?.aborted || !hasArtifacts(live)) return null;
+  const deck = !x.deckGated && splitArtifacts(live).some((g) => g.kind === "art" && g.art.type === "html");
+  if (!deck && !(x.design && runner() === "workspace")) return null;
+  pinLive(live);
+  progress("ready", READY);
+  const t0 = Date.now(), typed = new AbortController(), off = onInbox(() => typed.abort());
+  // Lần đo tràn khung có hạn riêng (AUTO_CHECK_MS): máy bận thì vẫn đo cho xong, không giao bộ slide chưa ai đo.
+  const stops = AbortSignal.any([typed.signal, ...(run ? [run] : [])]);
+  const signal = AbortSignal.any([AbortSignal.timeout(READY_MS), stops]);
+  try {
+    const fix = await deckGate(x, text, stops), out = fix ? { text: fix } : await designGate(x, text, signal);
+    if (!run?.aborted && !typed.signal.aborted) return out;
+    // Người dùng nhắn thêm: câu trả lời kế tiếp trong lượt vẫn phải được kiểm.
+    x.deckGated = false;
+    return null;
+  } catch (e) {
+    // Câu trả lời đã xong và đã hiện: bước soát hỏng không được làm mất nó.
+    console.warn(`[artcheck] bước soát câu trả lời lỗi, giao luôn: ${(e as Error).message}`);
+    return null;
+  } finally {
+    off();
+    console.log(`[artcheck] soát sau khi xong: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  }
+}
+const READY = "Đã xong · đang soát thêm";
 /** check_artifact trong lượt có mẫu tham chiếu: thêm bảng so với mẫu và chênh lệch Synchro đo được. */
 async function withCompare(x: Exec, r: CheckResult, deck: boolean): Promise<CheckResult & Pick<Run, "more">> {
   const d = x.design;
@@ -1002,6 +1088,12 @@ async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
   if (x.cut?.has(c.id)) return { content: CUT_NOTE, is_error: true, used: { kind: "search", name: c.name } };
   const dk = deskOfCall(x, c);
   if (dk) return runDesk(x, c, dk);
+  if (isBuildTool(c.name, x.build) && !x.sess?.get(c.name)) {
+    const stops = [runSignal(), x.calls?.get(c.id)?.cancel].filter((v): v is AbortSignal => !!v);
+    const r = await runBuildTool(x.build!, x.uid, c, stops.length > 1 ? AbortSignal.any(stops) : stops[0]);
+    if (r.image) (x.heavy ??= []).push(c.id);
+    return { ...r, used: { kind: "search", name: c.name } };
+  }
   if (c.name === "update_plan") {
     const items = (Array.isArray(c.input?.items) ? c.input.items : []).map((i: { content?: unknown; status?: unknown }) => ({ content: String(i.content ?? "").slice(0, 120), status: ["pending", "in_progress", "completed"].includes(String(i.status)) ? String(i.status) : "pending" })).slice(0, 12);
     const shown = notePlan(x, "synchro", items);
@@ -1023,14 +1115,16 @@ async function runCall(x: Exec, c: Call, d?: Decision): Promise<Run> {
     const fail = a ? patchReport(a) : "";
     const note = <T extends { content: string }>(r: T): T => (fail ? { ...r, content: `${r.content}\n${fail}` } : r);
     if (c.name === "read_artifact") return { ...note(readArtifact(a, c.input ?? {})), used };
+    // Xem to vài slide của bản đã dựng: có sẵn trong bộ nhớ, không tính vòng kiểm hay thời gian tự kiểm.
+    const look = lookAt(x, x.uid, a, slidesAsked(c.input ?? {}));
+    if (look) { if (look.image) (x.heavy ??= []).push(c.id); return { ...note(look), used }; }
     const spent = { content: note({ content: SELF_CHECK_SPENT }).content, is_error: false, used };
     // Hết giờ tự kiểm thì từ chối trước khi đếm vòng: lần bị từ chối không phải một vòng model đã thấy kết quả.
     if (checkSpent(x) >= SELF_CHECK_MS) return spent;
     const seen = !!a && checkedInTurn(x, a);
     const enough = a ? checkRoundGate(x, a) : null;
     if (enough) return { content: enough, is_error: false, used };
-    const origin = process.env.APP_URL || "https://synchro.net.nz";
-    const r = await withinCheckBudget(x, runSignal(), (s) => checkArtifact(x.uid, a, c.input ?? {}, origin, s));
+    const r = await withinCheckBudget(x, runSignal(), (s) => checkArtifact(x.uid, a, c.input ?? {}, siteUrl(), s));
     if (!r) {
       // Lần này vừa mở một vòng mới cho bản này mà bị cắt: trả vòng đó lại (autoDeckCheck vẫn đo bản này).
       if (a && !seen) forgetCheck(x, a);
@@ -1136,6 +1230,7 @@ function describe(x: Exec, c: Call) {
     const l = deskLabel(dk, c.name, c.input ?? {});
     return `Đang ${l.charAt(0).toLowerCase()}${l.slice(1)} · ${dk.name}`;
   }
+  if (isBuildTool(c.name, x.build) && !x.sess?.get(c.name)) return buildLabel(c);
   if (c.name === "load_skill") return n.startsWith("studio-") || n.startsWith("lib-") ? `Đang mở thư viện ${x.libs?.[n]?.[0]?.label ?? n}` : `Đang đọc skill ${n}`;
   if (c.name === "read_skill_file") return `Đang đọc tài liệu của skill ${n}`;
   if (c.name === "read_artifact") return "Đang đọc lại artifact";
@@ -1180,13 +1275,15 @@ const SECRET_KEY = /token|secret|password|passwd|api[_-]?key|authorization|cooki
 const argLine = (input: unknown) => { try { return JSON.stringify(input ?? {}, (k, v) => (k && SECRET_KEY.test(k) ? "***" : v)).slice(0, 200); } catch { return ""; } };
 // Công cụ chỉ đọc, chạy lại lượt không gây hại gì. Còn lại (connector ghi, chạy code, thao tác trình duyệt, ghi bộ não) có thể đã làm thay đổi
 // gì đó: lỗi giữa chừng thì không tự chạy lại lượt, kể cả bằng model khác. connector_call ở đây là lời gọi không tìm ra công cụ hay tham số hỏng (gọi được thì đã đổi thành tên công cụ thật): chưa chạy gì.
-const READ_TOOLS = new Set(["update_plan", "load_skill", "read_skill_file", "search_skills", "read_ref", "read_artifact", "check_artifact", "brain_search", "brain_read", "web_search", "connector_tools", "connector_reconnect", "connector_call", "browser_navigate", "browser_read", "browser_text", "browser_find", "browser_screenshot", "browser_scroll", "browser_wait", "browser_tabs", "browser_console", "browser_downloads"]);
+const READ_TOOLS = new Set([FIND_IMAGES, TEAM_TOOL.name, "update_plan", "load_skill", "read_skill_file", "search_skills", "read_ref", "read_artifact", "check_artifact", "brain_search", "brain_read", "web_search", "connector_tools", "connector_reconnect", "connector_call", "browser_navigate", "browser_read", "browser_text", "browser_find", "browser_screenshot", "browser_scroll", "browser_wait", "browser_tabs", "browser_console", "browser_downloads"]);
 // Đọc nội dung bên ngoài trong lượt: từ đó máy Mac hỏi lại cả việc đã cho phép trong phiên (prompt injection). Mọi
 // công cụ trình duyệt đều trả về chữ hay ảnh của trang (tiêu đề tab, nhật ký console, ảnh chụp); connector trả dữ liệu
 // của dịch vụ ngoài; chạy code có mạng có thể tải trang về. Tệp của dự án, artifact (có thể chép từ trang web) và bộ
 // nhớ (chưng cất từ những đoạn chat từng đọc web) cũng là chữ không do người dùng gõ trong lượt này.
 const TAINT_TOOLS = new Set([
   "web_search", "read_ref", "read_project_file", "read_artifact", "brain_search", "brain_read",
+  // Tên, mô tả ảnh và dữ kiện nhóm tìm được đều do người ngoài viết.
+  FIND_IMAGES, TEAM_TOOL.name,
 ]);
 /**
  * Tin nhắn có tệp đính kèm (tài liệu, tệp người dùng thả vào, thường là tệp nhận qua thư): nội dung không do người
@@ -1290,6 +1387,7 @@ export async function execute(ad: Adapter, m: unknown[], x: Exec, calls: Call[],
 }
 
 export async function toolLoop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][], uid: string, model: string, start = 0): Promise<Out> {
+  onArtDone((text) => renderEarly(x, text));
   try { return await loop(ad, m, x, used, uid, model, start); }
   catch (e) {
     if (!isAbort(e)) throw e;
@@ -1455,20 +1553,16 @@ async function loop(ad: Adapter, m: unknown[], x: Exec, used: ToolRun["used"][],
       // Sản phẩm thiết kế: tự kiểm bộ slide trước (một lần), rồi so với mẫu tham chiếu. Câu trả lời đầu tiên được giữ
       // cho người dùng; lần sửa sau đó (đã có câu giữ) chỉ đóng góp artifact, nên tách artifact vào turnArts để bản
       // sửa không mất khi gộp (settleGate).
-      if (i < steps - 1 && x.design && x.art) {
-        const g = x.deckGated ? null : await deckGate(x, r.text);
-        const dg = g ? null : await designGate(x, r.text);
-        if (g || dg) {
+      if (i < steps - 1) {
+        const g = await checkAnswer(x, r.text);
+        if (g) {
           if (x.held) sayOut(x, r.text);
           else holdAnswer(x, r.text);
-          const review = dg && ad.user ? ad.user(dg.blocks) : { role: "user", content: dg?.text ?? "" };
-          m.push(g ? { role: "user", content: g } : review);
+          m.push(g.blocks && ad.user ? ad.user(g.blocks) : { role: "user", content: g.text });
           continue;
         }
-      }
-      if (i < steps - 1 && x.art && !x.deckGated) {
-        const g = await deckGate(x, r.text);
-        if (g) { holdAnswer(x, r.text); m.push({ role: "user", content: g }); continue; }
+        // Người dùng nhắn thêm trong lúc soát: câu trả lời vào khung chat ngay, rồi làm tiếp với tin mới.
+        if (inboxWaiting()) { sayOut(x, closeClaim(x, r.text)); takeFollowups(m); continue; }
       }
       // Không chữ, không tệp: không phải "xong". Nhắc viết câu trả lời một lần; vẫn rỗng thì dùng lời model đã nói ở
       // bước trước nếu đó là một câu trả lời thật, không thì báo lỗi (Tự động chuyển model, chọn tay có nút đổi).

@@ -241,8 +241,6 @@ console.log("4. Phản biện theo ngôn ngữ giao diện, kèm số đo của 
   ok(/measureDeck\(/.test(route) && /deckFacts\(known, nums\)/.test(route) && /deckFindings\(content, lay, nums, lang\)/.test(route), "bộ slide: số đo khung + đánh số vào phản biện");
   // Review W10: dựng Chromium để đo chỉ khi người dùng bấm, gắn req.signal và có giới hạn thời gian.
   ok(/deck && !known && !auto \? measureDeck\(/.test(route) && /AbortSignal\.any\(\[req\.signal, AbortSignal\.timeout\(MEASURE_MS\)\]\)/.test(route), "phản biện tự chạy không dựng Chromium; bấm tay thì đo gắn req.signal, tối đa MEASURE_MS", route.match(/const measuring[^\n]*/)?.[0]);
-  const ac = fs.readFileSync("server/artcheck.ts", "utf8");
-  ok(/origin, signal\)\.catch/.test(ac) && /timeout: 150, signal, argv/.test(ac), "measureDeck → checkArtifact → execRun nhận signal (rời hàng chờ khi hủy)");
   // Mọi khóa tfOn / trOn của phản biện có bản dịch tiếng Anh.
   const dc = fs.readFileSync("server/deckcritic.ts", "utf8");
   const keys = [...dc.matchAll(/(?:tfOn|trOn)\("([^"]+)"/g)].map((m) => m[1]);
@@ -333,7 +331,7 @@ const CHROME = process.env.CHROME_PATH ?? (process.platform === "darwin" ? "/App
 if (!fs.existsSync(CHROME)) console.log("  (bỏ qua: máy không có Chrome)");
 else {
   const probeOf = (src) => { const m = /const PROBE = String\.raw`([\s\S]*?)`;\n/.exec(src); if (!m) throw new Error("không thấy PROBE"); return m[1].replace("${DESIGN_PROBE}", artprobe.DESIGN_PROBE); };
-  const SRC = fs.readFileSync("server/artcheck.ts", "utf8");
+  const SRC = fs.readFileSync("server/rendercheck.ts", "utf8");
   const PROBE = probeOf(SRC);
   const FIT = /const FIT = String\.raw`([\s\S]*?)`;\n/.exec(SRC)?.[1];
   ok(!!FIT && /\$\{FIT\}/.test(SRC) && /FIT\.toString\(\)/.test(SRC), "check_artifact đo khung bằng đúng hàm FIT (kiểm thử chạy cùng mã)");

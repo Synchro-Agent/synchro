@@ -87,6 +87,11 @@ for (let i = 0; i < 60 && fs.readdirSync(state).some((f) => f.startsWith("srun-"
 ok(!fs.readdirSync(state).some((f) => f.startsWith("srun-")), "ngắt kết nối thì lệnh trong container dừng ngay", fs.readdirSync(state).join());
 ok(fs.readFileSync(path.join(state, "killed"), "utf8").includes(pid), "container bị xóa bằng docker rm -f");
 ok(Date.now() - t0 < 15000, "không phải chờ hết giờ", Date.now() - t0);
+// Container bị xóa thì tiến trình trả mã 137, trùng mã của "hết bộ nhớ": nhật ký phải ghi là bị dừng, không để người
+// đọc đi tìm lỗi bộ nhớ không có.
+for (let i = 0; i < 30 && !/đã bị dừng/.test(log); i++) await sleep(100);
+ok(/lần chạy .*đã bị dừng/.test(log) && !/mã 137|giới hạn bộ nhớ/.test(log), "nhật ký ghi lần chạy đã bị dừng, không ghi mã 137",
+  log.slice(-300));
 const t1 = Date.now();
 r = await call(bash("cat .last_outputs/video.mp4"));
 ok(r.j.code === 0 && /do-dang/.test(r.j.out) && Date.now() - t1 < 8000, "lần chạy sau trong cùng đoạn chat không bị kẹt, tệp dở còn đọc được", JSON.stringify(r.j).slice(0, 200));

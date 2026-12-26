@@ -10,11 +10,11 @@ import type { SteerMeta } from "../../shared/steer";
 // ask / asked: lượt đang chờ người dùng duyệt (JSON câu hỏi), và câu trả lời (JSON { id, ok, always }).
 // orch: bản chụp sơ đồ tổ chức của Orchestra (JSON OrchState ở shared/orchestra.ts), mỗi lần một thành viên đổi
 // trạng thái. deskperm: quyền macOS người dùng đã từ chối trên máy Mac (Synchro Desktop): câu trả lời có dòng
-// "Mở Cài đặt".
+// "Mở Cài đặt". ready: câu trả lời đã viết xong và dùng được, Synchro đang soát thêm (tools.ts checkAnswer).
 export type RunEvent = {
   seq: number; at: number; text: string;
   kind: "step" | "tool" | "note" | "say" | "res" | "plan" | "steer" | "ui" | "ask" | "asked" | "conn" | "link" | "plans"
-    | "rate" | "tconn" | "orch" | "deskperm" | "added";
+    | "rate" | "tconn" | "orch" | "deskperm" | "added" | "ready";
 };
 /** Tin nhắn thêm có tệp / skill đi kèm. ask: chữ model đọc (có nội dung tệp); text: chữ người dùng gõ. */
 export type Added = { ask: string; text: string; meta: SteerMeta };

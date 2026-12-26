@@ -2273,7 +2273,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       marks.hit("desk");
       reply = await callLLM(system, history, 1500, undefined, true, { project: pid, conv: id, studio: studio ?? chatsRef.current.find((c) => c.id === id)?.studio, recentSkills, pickedSkills: picked,
         onRun: (run) => { if (newRun(id, run, gen)) { started?.(); lastMsg((m) => withRun(m, run)); } },
-        onProgress: (prog, tok) => { if (mine()) lastMsg((m) => withProg(m, prog, tok)); }, onDelta, onEvent, meta,
+        onProgress: (prog, tok) => { if (mine()) { sink.now(); lastMsg((m) => withProg(m, prog, tok)); } },
+        onDelta, onEvent, meta,
         marks, front: () => inView(id),
         // Model của câu trả lời trước: người dùng chê ("làm lại", "sai rồi") thì chế độ Tự động đổi sang model khác.
         extra: { ...mixExtra(chatsRef.current.find((c) => c.id === id)),
@@ -2517,7 +2518,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const onRun = (run: string) => { if (newRun(c.id, run, gen)) { set((m) => withRun(m, run)); rid = run; } };
     attachRun(rid, { conv: c.id, meta, onRun, onEvent, onDelta: (text) => { if (mine()) sink.push(text); },
       front: () => inView(c.id),
-      onProgress: (prog, tok) => { if (mine()) set((m) => withProg(m, prog, tok)); } }).then((text) => {
+      onProgress: (prog, tok) => { if (mine()) { sink.now(); set((m) => withProg(m, prog, tok)); } },
+    }).then((text) => {
       sink.cancel();
       const used = meta.skills ?? [], libs = meta.libs ?? [], outs = meta.files ?? [], trace = meta.trace ?? [];
       const stopped = !!meta.cancelled;
