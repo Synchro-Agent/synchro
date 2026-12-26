@@ -222,15 +222,15 @@ html body :is(.menu-item,.icon-btn,.chev,.seg button,.chip,.btn:not(.dark):not(.
   transition:background-color var(--sy-hover-out) var(--sy-ease-out),color var(--sy-dur-1),box-shadow var(--sy-dur-1)}
 /* Hàng của thanh bên đổi nền ngay, không mờ dần: hàng cũ còn đang nhạt đi trong khi hàng mới đậm lên thì mắt thấy một
    vùng tối chạy dọc danh sách. Bấm giữ dùng đúng nền của hàng đang chọn, nên bấm rồi chọn không chớp đậm rồi nhạt. */
-html body :is(.nav-item,.chat-item){transition:color var(--sy-dur-1)}
+:root :is(.nav-item,.chat-item){transition:color var(--sy-dur-1)}
 html body :is(.nav-item,.chat-item,.menu-item):hover{background:var(--row-hover);transition-duration:var(--sy-hover-in)}
 .menu{--sy-hover-in:60ms}
 html body .menu-item:active{background:var(--row-press)}
-html body :is(.nav-item,.chat-item):active,html body :is(.nav-item,.chat-item).active{
+html body :is(.nav-item,.chat-item):is(:active,.active){
   background:var(--row-active);box-shadow:none}
 /* Hàng vừa bấm, trong lúc chờ trang mới (ui/motion.ts): nền chọn chuyển sang nó ngay, hàng cũ thôi được chọn. */
-html body .sidebar[data-picking] :is(.nav-item,.chat-item).active:not([data-picked]){background:transparent}
-html body .sidebar[data-picking] [data-picked]{background:var(--row-active)}
+.sidebar[data-picking] :is(.nav-item,.chat-item).active:not([data-picked]){background:transparent}
+.sidebar[data-picking] :is(.nav-item,.chat-item)[data-picked]{background:var(--row-active)}
 html body :is(.icon-btn,.chev):hover{background:var(--row-hover);transition-duration:var(--sy-hover-in)}
 html body :is(.icon-btn,.chev):active{background:var(--row-press)}
 /* Rê lên hàng đang chọn thì vẫn giữ nền chọn: không nhạt đi thành nền rê. */

@@ -3299,9 +3299,8 @@ button.tk-pill:hover{color:var(--text)}
 .sp-anprev b{font-size:var(--fs-chat);font-weight:var(--fw-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-anprev small{font-size:var(--fs-1);opacity:.7}
 .sp-code pre{margin:0;width:100%;max-height:calc(10.5em + 20px);overflow:auto;padding:10px;border-radius:var(--r-plate);background:var(--sp-soft);font-size:var(--fs-1);line-height:1.5;white-space:pre-wrap;word-break:break-all;font-family:var(--font-mono,ui-monospace,monospace)}
 @media(max-width:768px){
-  .sp-bottom-r .sp-go{flex:1;justify-content:center;height:40px}
+  :is(.sp-bottom-r,.sp-ed-bar) .sp-go{flex:1;justify-content:center;height:40px}
 }
-@media(max-width:768px){.sp-ed-bar .sp-go{flex:1;justify-content:center;height:40px}}
 @media(max-width:480px){.sp-credit b{display:none}}
 /* đoạn văn đọc to khi ghi âm mẫu nhân bản giọng */
 .sp-script-h b{display:flex;align-items:center;gap:6px;font-size:var(--fs-2);font-weight:var(--fw-strong);margin-right:auto}
@@ -4155,7 +4154,7 @@ html body .sk-user .sk-txt{background:color-mix(in srgb,var(--ds-inv-fg,#fff) 22
 /* Safari trên iPhone tự phóng to trang khi bấm vào ô có chữ dưới 16px rồi không thu lại. Ở lớp này để thắng cỡ chữ
    riêng của từng màn, trên điện thoại cả dọc lẫn ngang. */
 @media (hover:none) and (pointer:coarse) and (max-width:640px),(hover:none) and (pointer:coarse) and (max-height:500px){
-  :is(input,textarea,select,[contenteditable]:not([contenteditable="false"])){font-size:16px}
+  :is(input,textarea,select,[contenteditable]:not([contenteditable="false"])){font-size:max(16px,1em)}
 }
 @media (hover:none) and (pointer:coarse){.kbd-hint,.kbd-only,.pal-k,.pal-foot,.sy-kbd{display:none}}
 @media (max-width:640px){.kbd-hint{display:none}}
