@@ -22,6 +22,7 @@ import { watch } from "../domwatch";
 import { ls, userScope } from "../userscope";
 import { installHostLocale } from "./hostlocale";
 import { installHostPage } from "./hostpage";
+import { sawPrismCall } from "./smooth";
 
 type PrismHostState = {
   tab: string; doc: string; q: [string, string][]; send: ((n: string, p: string) => void) | null;
@@ -225,6 +226,7 @@ export function startPrismHost(onRefused?: (reason: string) => void, onAsk?: (a:
   // Các lần gọi binding đi lên đúng thứ tự trang gọi.
   let chain: Promise<unknown> = Promise.resolve();
   const sendBinding = (name: string, payload: string) => {
+    sawPrismCall(name, payload);
     const body = { k: "bind", tab: H.tab, doc: H.doc, name, payload };
     chain = chain.then(() => post(body, payload.length < 60_000)).catch(logPost);
   };

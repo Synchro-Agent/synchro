@@ -38,7 +38,7 @@ const srv = http.createServer((req, res) => {
     return res.end(fs.readFileSync(f));
   }
   res.writeHead(p === "/" ? 200 : 404, { "content-type": "text/html; charset=utf-8" });
-  res.end(p === "/" ? `<!doctype html><html data-theme="light"><meta charset="utf-8">
+  res.end(p === "/" ? `<!doctype html><html data-theme="light" data-code-space><meta charset="utf-8">
     <script>localStorage.setItem("p:uilang", JSON.stringify(new URLSearchParams(location.search).get("lang")))</script>
     <style>${CSS}</style>
     <link rel="stylesheet" href="/code-space/fonts/fonts.css">
