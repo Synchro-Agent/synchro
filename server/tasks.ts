@@ -648,7 +648,7 @@ export function propose(owner: string, o: { task: string | null; run: string | n
 export function listProposals(uid: string, o: { all?: boolean; run?: string; limit?: number } = {}): Proposal[] {
   const d = init();
   if (o.run) return (d.prepare(`${PSEL} WHERE p.owner = ? AND p.run_id = ? ORDER BY p.at`).all(uid, o.run) as PRow[]).map(ppub);
-  return (d.prepare(`${PSEL} WHERE p.owner = ? ${o.all ? "" : "AND p.status = 'pending'"} ORDER BY p.status = 'pending' DESC, COALESCE(p.decided_at, p.at) DESC LIMIT ?`).all(uid, o.limit ?? 100) as PRow[]).map(ppub);
+  return (d.prepare(`${PSEL} WHERE p.owner = ? ${o.all ? "" : "AND p.status = 'pending'"} ORDER BY p.status = 'pending' DESC, COALESCE(p.decided_at, p.at) DESC LIMIT ?`).all(uid, o.limit ?? PROPOSAL_LIMITS.pending + (o.all ? 100 : 0)) as PRow[]).map(ppub);
 }
 export const getProposal = (uid: string, id: string) => { const r = init().prepare(`${PSEL} WHERE p.id = ? AND p.owner = ?`).get(id, uid) as PRow | undefined; return r ? ppub(r) : null; };
 /** Chốt đề xuất: chỉ đổi được khi còn "pending" (hai thiết bị cùng bấm duyệt thì chỉ một lần có hiệu lực). */
@@ -839,7 +839,14 @@ export function inboxCount(uid: string): { unread: number; pending: number; fres
 export function inbox(uid: string, o: { limit?: number; before?: number } = {}): { items: InboxItem[]; unread: number; pending: number; more: boolean } {
   const d = init(), limit = Math.min(Math.max(o.limit ?? 50, 1), 100), before = o.before && o.before > 0 ? o.before : Number.MAX_SAFE_INTEGER;
   keepFinished(uid);
-  const rows = d.prepare("SELECT * FROM task_runs WHERE owner = ? AND at < ? ORDER BY at DESC LIMIT ?").all(uid, before, limit + 1) as RunRow[];
+  // Trang sau hỏi "trước lúc at của dòng cuối", nên trang này lấy trọn các dòng cùng mili giây với dòng cuối: cắt giữa
+  // chừng thì phần còn lại không bao giờ hiện.
+  const ats = `SELECT at FROM (SELECT at FROM task_runs WHERE owner = @uid UNION ALL SELECT at FROM notices WHERE owner = @uid)
+    WHERE at < @before ORDER BY at DESC LIMIT 1`;
+  const cut = (d.prepare(`${ats} OFFSET @skip`).get({ uid, before, skip: limit - 1 }) as { at: number } | undefined)?.at ?? 0;
+  const more = !!d.prepare(ats).get({ uid, before: cut });
+  const rows = d.prepare("SELECT * FROM task_runs WHERE owner = ? AND at < ? AND at >= ?")
+    .all(uid, before, cut) as RunRow[];
   const sums = d.prepare(`SELECT run_id, COUNT(*) AS n, SUM(status = 'pending') AS waiting FROM proposals
     WHERE owner = ? AND run_id IS NOT NULL GROUP BY run_id`).all(uid);
   const props = new Map((sums as { run_id: string; n: number; waiting: number }[]).map((x) => [x.run_id, x]));
@@ -856,14 +863,13 @@ export function inbox(uid: string, o: { limit?: number; before?: number } = {}):
       ...(k?.chat ? { chat: k.chat } : {}), ...(k?.orch ? { orch: k.orch } : {}),
     };
   });
-  const notes = (d.prepare("SELECT * FROM notices WHERE owner = ? AND at < ? ORDER BY at DESC LIMIT ?").all(uid, before, limit + 1) as { id: string; title: string; text: string; link: string | null; at: number; read: number }[])
+  const notes = (d.prepare("SELECT * FROM notices WHERE owner = ? AND at < ? AND at >= ?").all(uid, before, cut) as { id: string; title: string; text: string; link: string | null; at: number; read: number }[])
     .map((n): InboxItem => ({ run: n.id, task: "", title: n.title, at: n.at, read: !!n.read, status: "done", text: n.text, kind: "notice", ...(n.link ? { link: n.link } : {}) }));
   // Việc đang chờ Chrome của người dùng kết nối lại: hiện như một dòng "đang chờ" ở đầu Autopilot (chỉ ở trang đầu).
   const waits = o.before ? [] : (d.prepare("SELECT id, title, wait_since FROM tasks WHERE owner = ? AND wait_since IS NOT NULL").all(uid) as { id: string; title: string; wait_since: number }[])
     .map((t): InboxItem => ({ run: `wait_${t.id}`, task: t.id, title: t.title, at: t.wait_since, read: true, status: "waiting", text: "", kind: "task" }));
-  const merged = [...items, ...notes].sort((a, b) => b.at - a.at);
-  const all = [...waits, ...merged.slice(0, limit)].sort((a, b) => b.at - a.at);
-  return { items: all, unread: unreadCount(uid), pending: pendingCount(uid), more: merged.length > limit };
+  const all = [...waits, ...items, ...notes].sort((a, b) => b.at - a.at);
+  return { items: all, unread: unreadCount(uid), pending: pendingCount(uid), more };
 }
 export function markRead(uid: string, runs: string[] | "all") {
   const d = init();

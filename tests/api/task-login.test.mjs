@@ -136,8 +136,8 @@ try {
   console.log("5. Đề xuất đã quyết hết thì không còn đếm là chờ duyệt");
   const run = d.prepare("SELECT run_id FROM task_runs WHERE owner = ? LIMIT 1").get(g.id).run_id;
   const cols = d.prepare("PRAGMA table_info(proposals)").all();
-  const add = (id, status) => {
-    const set = { id, owner: g.id, run_id: run, status, at: Date.now() };
+  const add = (id, status, owner = g.id) => {
+    const set = { id, owner, run_id: owner === g.id ? run : null, status, at: Date.now(), payload: "{}" };
     for (const c of cols) if (c.notnull && c.dflt_value === null && !(c.name in set)) set[c.name] = c.type === "TEXT" ? "x" : 0;
     const k = Object.keys(set);
     d.prepare(`INSERT INTO proposals (${k}) VALUES (${k.map(() => "?")})`).run(...Object.values(set));
@@ -149,7 +149,18 @@ try {
   d.prepare("UPDATE proposals SET status = 'dismissed' WHERE id = 'pa'").run();
   ok(it().proposals === 2 && it().waiting === 0, "không còn cái nào chờ", it());
 
-  console.log("6. Lời thử lại dịch cả lý do bên trong");
+  console.log("6. Danh sách dài không mất mục");
+  const li = mk("long");
+  for (let i = 0; i < 6; i++) {
+    d.prepare(`INSERT INTO notices (id, owner, title, text, at) VALUES (?, ?, ?, '', ?)`).run(`n${i}`, li.id, `Tin ${i}`, 1000 + Math.floor(i / 3));
+  }
+  const p1 = T.inbox(li.id, { limit: 2 }), p2 = T.inbox(li.id, { limit: 2, before: p1.items.at(-1).at });
+  ok(new Set([...p1.items, ...p2.items].map((i) => i.run)).size === 6 && p1.more && !p2.more,
+    "sang trang: các dòng cùng một mili giây không bị bỏ sót", [p1, p2]);
+  for (let i = 0; i < 150; i++) add(`lp${i}`, "pending", li.id);
+  ok(T.listProposals(li.id).length === 150, "150 đề xuất đang chờ: hiện đủ", T.listProposals(li.id).length);
+
+  console.log("7. Lời thử lại dịch cả lý do bên trong");
   const why = "Hãng của model này đang quá tải. Hãy thử lại sau ít phút hoặc chọn model khác.";
   const say = en(`Thử lại lần 1/2 vì lần trước lỗi: ${why}`);
   ok(say.endsWith(D.VI2EN[why]), "lý do cũng là tiếng Anh", say);

@@ -28,6 +28,7 @@ export const WORK_VI2EN: Record<string, string> = {
   "Đã mở lại phần bạn đang gõ dở.": "Restored what you were typing.",
   "Bỏ phần này": "Discard",
   "lần chạy ‹một lần›": "run",
+  "Làm được {ok}/{all} mục. Phần còn lại: {why}": "Done for {ok} of {all}. The rest: {why}",
   "Việc này đang chạy rồi": "This automation is already running",
   "Việc này chưa có kết quả nào ở đây": "No results from this automation here yet",
   "Xem mọi việc": "Show all",

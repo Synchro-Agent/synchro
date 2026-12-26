@@ -775,23 +775,23 @@ export function AutopilotPage({ say, onOpenChat }: { say: (m: string) => void; m
   ];
   const jobActs: BulkAct<Task>[] = [
     { id: "run", label: tr("Chạy ngay"), icon: <I.Play size={14} />, run: async (l) => {
-      await each(l, (t) => api("POST", `/api/tasks/${t.id}/run`));
-      say(tr("Đang chạy trên máy chủ, xong sẽ có thông báo")); setTab("results"); load();
+      await each(l, (t) => api("POST", `/api/tasks/${t.id}/run`), load);
+      say(tr("Đang chạy trên máy chủ, xong sẽ có thông báo")); setTab("results");
     } },
     { id: "on", label: tr("Chạy tiếp theo lịch"), icon: <I.Power size={16} />, when: (l) => l.some((t) => !isOn(t)),
       run: async (l) => {
-        await each(l.filter((t) => !isOn(t)), (t) => api("PATCH", `/api/tasks/${t.id}`, { enabled: true })); load();
+        await each(l.filter((t) => !isOn(t)), (t) => api("PATCH", `/api/tasks/${t.id}`, { enabled: true }), load);
       } },
     { id: "off", label: tr("Tạm dừng"), icon: <I.Pause size={14} />, when: (l) => l.some(isOn),
       run: async (l) => {
-        await each(l.filter(isOn), (t) => api("PATCH", `/api/tasks/${t.id}`, { enabled: false })); load();
+        await each(l.filter(isOn), (t) => api("PATCH", `/api/tasks/${t.id}`, { enabled: false }), load);
       } },
     { id: "del", label: tr("Xóa"), icon: <I.Trash size={16} />, danger: true,
       confirm: (l) => ({
         title: `${tr("Xóa")} ${l.length} ${tr("việc tự động?")}`, ok: tr("Xóa"),
         text: tr("Kết quả cũ của các việc này trong Autopilot cũng bị xóa. Đoạn chat kết quả vẫn giữ."),
       }),
-      run: async (l) => { await each(l, (t) => api("DELETE", `/api/tasks/${t.id}`)); say(tr("Đã xóa việc tự động")); load(); } },
+      run: async (l) => { await each(l, (t) => api("DELETE", `/api/tasks/${t.id}`), load); say(tr("Đã xóa việc tự động")); } },
   ];
   const pgR = usePage(shown, 15, filter);
   const pgJ = usePage(tasks ?? [], 10);

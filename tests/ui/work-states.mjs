@@ -97,6 +97,7 @@ const route = async (m, u, body) => {
   if (p === "/api/tasks") return { tasks: S.tasks };
   if (p.endsWith("/run")) { await sleep(400); return { run: "r9", ...(S.already ? { already: true } : {}) }; }
   if (p.startsWith("/api/tasks/") && m === "DELETE") {
+    if (p.endsWith(`/${S.stuck}`)) return { status: 503, error: "Máy chủ bận." };
     S.tasks = S.tasks.filter((t) => t.id !== p.split("/")[3]);
     return { ok: true };
   }
@@ -217,6 +218,17 @@ part("2. Chạy ngay bấm hai lần", async () => {
   S.already = true;
   await tab("Việc tự động"); await click(btn, "Chạy ngay");
   ok(await said(/đang chạy rồi/), "máy chủ có lượt đang chạy: báo đúng vậy", await t.ev("window.__say"));
+});
+
+part("2b. Chọn hàng loạt, một việc hỏng", async () => {
+  await load("ap"); await tab("Việc tự động");
+  await click(by("button", "Chọn hàng loạt"), "Chọn hàng loạt");
+  await click(`document.querySelector(".bk-all")`, "chọn hết");
+  S.stuck = "t1";
+  await click(by(".bk-act", "Xóa"), "Xóa");
+  ok(await said(/Làm được 2\/3 mục\. Phần còn lại: Máy chủ bận/), "việc đầu hỏng: vẫn làm các việc sau, báo đúng số",
+    await t.ev("window.__say"));
+  ok(await t.until(`document.querySelectorAll(".tk-job").length === 1`, 5000), "danh sách đọc lại, còn việc chưa xóa được");
 });
 
 part("3. Gói cần đăng nhập lại, nhãn đề xuất", async () => {

@@ -975,11 +975,11 @@ export function BrainWorkspace({ initial, onInitial, sideOpen = true, onSide, wo
   // Mỗi nhóm ở cột trái chia trang gọn 15 mục (thay cho cắt ở 60 mục "tìm để mở").
   const [gpg, setGpg] = useState<Record<string, number>>({});
   const noteActs: BulkAct<GNode>[] = [
-    { id: "pin", label: tr("Ghim"), icon: <I.M icon="Pin" size={16} />, when: (l) => l.some((n) => !n.pinned), run: async (l) => { await each(l.filter((n) => !n.pinned), (n) => api("PUT", "/api/brain/note", { title: n.title, pinned: true })); await load(); } },
-    { id: "unpin", label: tr("Bỏ ghim"), icon: <I.M icon="PinOff" size={16} />, when: (l) => l.some((n) => n.pinned), run: async (l) => { await each(l.filter((n) => n.pinned), (n) => api("PUT", "/api/brain/note", { title: n.title, pinned: false })); await load(); } },
+    { id: "pin", label: tr("Ghim"), icon: <I.M icon="Pin" size={16} />, when: (l) => l.some((n) => !n.pinned), run: async (l) => { await each(l.filter((n) => !n.pinned), (n) => api("PUT", "/api/brain/note", { title: n.title, pinned: true }), load); } },
+    { id: "unpin", label: tr("Bỏ ghim"), icon: <I.M icon="PinOff" size={16} />, when: (l) => l.some((n) => n.pinned), run: async (l) => { await each(l.filter((n) => n.pinned), (n) => api("PUT", "/api/brain/note", { title: n.title, pinned: false }), load); } },
     { id: "del", label: tr("Xóa"), icon: <I.Trash size={16} />, danger: true,
       confirm: (l) => ({ title: tf("Xóa {n} ghi chú?", { n: l.length }), text: tr("Các liên kết tới chúng sẽ thành ghi chú chưa có. Synchro có thể viết lại các trang này khi học thêm."), ok: tr("Xóa") }),
-      run: async (l) => { await each(l, (n) => api("DELETE", `/api/brain/note?title=${encodeURIComponent(n.title)}`)); if (at && l.some((n) => n.title === at.title)) setTab("graph"); await load(); app.say(tf("Đã xóa {n} ghi chú", { n: l.length })); } },
+      run: async (l) => { await each(l, (n) => api("DELETE", `/api/brain/note?title=${encodeURIComponent(n.title)}`), load); if (at && l.some((n) => n.title === at.title)) setTab("graph"); app.say(tf("Đã xóa {n} ghi chú", { n: l.length })); } },
   ];
   useEffect(() => { void load(); fetch("/api/brain?tags=1", { cache: "no-store" }).then((r) => r.json()).then((j) => setTags(j.tags ?? [])).catch(() => {}); }, [load]);
   // Bộ não tự học ở nền: đọc lại định kỳ (dày hơn khi còn đoạn chat chờ học) để thấy nó lớn dần.

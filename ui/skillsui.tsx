@@ -306,7 +306,7 @@ export function SkillsPanel({ q, Toggle, libs, onDiscover }: {
     { id: "export", label: "Xuất .zip", icon: <I.Download size={16} />, stay: true, run: (l) => each(l, (x) => exportZip(x.name)) },
     { id: "del", label: "Xóa", icon: <I.Trash size={16} />, danger: true,
       confirm: (l) => ({ title: `${tr("Xóa")} ${l.length} skill?`, text: tr("Mọi phiên bản và tệp của các skill này sẽ bị xóa, không hoàn tác được."), ok: "Xóa" }),
-      run: async (l) => { await each(l, (x) => api(`/api/skills/${x.name}`, { method: "DELETE" })); app.say(`${tr("Đã xóa")} ${l.length} skill`); setDetail(null); await load(); window.dispatchEvent(new Event(SKILLS_CHANGED)); } },
+      run: async (l) => { await each(l, (x) => api(`/api/skills/${x.name}`, { method: "DELETE" }), async () => { setDetail(null); await load(); window.dispatchEvent(new Event(SKILLS_CHANGED)); }); app.say(`${tr("Đã xóa")} ${l.length} skill`); } },
   ];
 
   return (
