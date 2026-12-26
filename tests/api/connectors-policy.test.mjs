@@ -59,7 +59,7 @@ ok(r.j.connector?.dir === "notion" && r.j.connector.logo === "notion" && r.j.con
 r = await admin("POST", "/api/connectors", { name: "Lạ", url: "https://example.com/mcp" });
 ok(r.s === 502, "trang không phải MCP vẫn báo lỗi bình thường", JSON.stringify(r.j));
 
-console.log("2. Hỏi một lần mỗi cuộc trò chuyện");
+console.log("2. Hỏi một lần mỗi chat");
 r = await admin("PATCH", `/api/connectors/${notesId}`, { perms: { create_note: "chat" } });
 ok(r.j.connector.tools.find((t) => t.name === "create_note").perm === "chat", "đặt quyền 'hỏi một lần mỗi cuộc trò chuyện'");
 r = await chat(admin, C, `#tool=create_note #args={"title":"A"}`, { conv: "conv-1" });

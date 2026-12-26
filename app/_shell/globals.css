@@ -2165,9 +2165,6 @@ b,strong,th{font-weight:var(--fw-strong)}
 
 .cn-more .icon-btn{width:30px;height:30px}
 
-.cn-menu button{display:flex;align-items:center;gap:9px;width:100%;height:32px;padding:0 10px;border-radius:var(--r-pill);font-size:var(--fs-2);text-align:left}
-.cn-menu button:hover{background:var(--hover)}
-.cn-menu .danger{color:#b23a29}[data-theme="dark"] .cn-menu .danger{color:var(--ds-bad)}
 
 
 

@@ -124,7 +124,7 @@ const askOnlyOf = (r: Pick<Row, "dir">, name: string) => (
   r.dir === COMPOSIO ? askOnlyTool(name) : r.dir === ZAPIER && zapAskOnly(name));
 const dirUrl = (x: DirEntry) => (x.id === ZAPIER ? ZAPIER_URL : x.url);
 /** Quyền đang có của một công cụ. Công cụ chỉ được hỏi (askOnlyOf) không bao giờ là "Luôn cho phép" hay
- *  "Hỏi một lần mỗi cuộc trò chuyện". */
+ *  "Hỏi một lần mỗi chat". */
 function permOf(r: Pick<Row, "dir">, perms: Record<string, Perm>, t: McpTool): Perm {
   const p = perms[t.name] ?? defaultPerm(t);
   return askOnlyOf(r, t.name) && (p === "allow" || p === "chat") ? "ask" : p;

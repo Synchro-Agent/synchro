@@ -560,9 +560,9 @@ RULES_VI.push(
 
 // Connectors: quyền chi tiết (giao diện tiếng Việt / tiếng Anh).
 Object.assign(EN2VI, {
-  "Ask once per chat": "Hỏi một lần mỗi cuộc trò chuyện", "Ask every time": "Hỏi mỗi lần", "Use in": "Dùng trong", "Where Synchro may use this connector.": "Nơi Synchro được dùng connector này.",
-  "Chats": "Cuộc trò chuyện", "New tools": "Công cụ mới", "Permission for tools the server adds later.": "Quyền cho công cụ máy chủ thêm sau này.", "Permission for new tools": "Quyền cho công cụ mới",
-  "Automatic (read-only: allow, others: ask)": "Tự động (chỉ đọc: cho phép, còn lại: hỏi)", "Tools that delete data": "Công cụ xóa dữ liệu",
+  "Once per chat": "Hỏi một lần mỗi chat", "Ask every time": "Hỏi mỗi lần", "Use in": "Dùng trong", "Where Synchro may use this connector.": "Nơi Synchro được dùng connector này.",
+  "Chats": "Cuộc trò chuyện", "New tools": "Công cụ mới", "Permission for tools the server adds later. Automatic allows tools that only read and asks before the others.": "Quyền cho công cụ máy chủ thêm sau này. Tự động: công cụ chỉ đọc thì cho phép, còn lại thì hỏi.", "Permission for new tools": "Quyền cho công cụ mới",
+  "Tools that delete data": "Công cụ xóa dữ liệu",
   "Let Synchro use tools the server marks as able to delete data.": "Cho Synchro dùng công cụ được máy chủ đánh dấu là có thể xóa dữ liệu.",
   "Calls per message": "Số lần gọi mỗi tin nhắn", "Most times Synchro may call this connector while answering one message.": "Số lần nhiều nhất Synchro được gọi connector này khi trả lời một tin nhắn.",
   "No limit": "Không giới hạn", "Turned off by this connector's setting for tools that delete data.": "Đang tắt theo cài đặt công cụ xóa dữ liệu của connector này.",

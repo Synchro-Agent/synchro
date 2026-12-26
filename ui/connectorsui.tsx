@@ -10,6 +10,8 @@ import { apiFetch, NO_SERVER } from "./apierr";
 import * as I from "./icons";
 import { Dropdown } from "./listbox";
 import { useApp } from "./store";
+import { Menu } from "./ui";
+import { useBack } from "./useback";
 import { ConnLogo } from "./connlogo";
 import { ArgsEditor, useArgs } from "./argsedit";
 import { CxDetails, cxHead } from "./cxcard";
@@ -56,7 +58,7 @@ async function api<T = Res>(method: string, url: string, body?: unknown): Promis
   return j as T;
 }
 
-const PERM_LABEL: Record<Perm, string> = { allow: "Always allow", chat: "Ask once per chat", ask: "Ask every time", block: "Blocked" };
+const PERM_LABEL: Record<Perm, string> = { allow: "Always allow", chat: "Once per chat", ask: "Ask every time", block: "Blocked" };
 
 
 // ---- đăng nhập trong cửa sổ bật lên ----
@@ -261,9 +263,9 @@ function ConnSettings({ c, policy, onSettings }: { c: Conn; policy: Policy; onSe
         </div>
       </div>
       <div className="cn-set-row">
-        <div><b>New tools</b><div className="d">Permission for tools the server adds later.</div></div>
-        <Dropdown<Settings["newTools"]> size="sm" label="Permission for new tools" className="cn-perm" align="end" minWidth={250} value={st.newTools} onChange={(newTools) => onSettings({ newTools })}
-          options={[["auto", "Automatic (read-only: allow, others: ask)"], ["ask", "Ask every time"], ["block", "Blocked"]]} />
+        <div><b>New tools</b><div className="d">Permission for tools the server adds later. Automatic allows tools that only read and asks before the others.</div></div>
+        <Dropdown<Settings["newTools"]> size="sm" label="Permission for new tools" className="cn-perm" align="end" minWidth={170} value={st.newTools} onChange={(newTools) => onSettings({ newTools })}
+          options={[["auto", "Automatic"], ["ask", "Ask every time"], ["block", "Blocked"]]} />
       </div>
       <div className="cn-set-row">
         <div><b>Tools that delete data</b><div className="d">{policy.destructive ? "Let Synchro use tools the server marks as able to delete data." : LOCK_NOTE.admin}</div></div>
@@ -337,7 +339,7 @@ function ConnectorCard({ c, policy, open, busy, waiting, stale, onDismissScope, 
   const toolCount = c.toolsTotal ? `${c.tools.length} of ${c.toolsTotal} tools` : `${c.tools.length} ${c.tools.length === 1 ? "tool" : "tools"}`;
   const status = c.adminBlocked ? "Turned off by your administrator" : c.status === "ok" ? (c.enabled ? toolCount : "Turned off") : c.vendorBlocked ? "Needs vendor approval" : waiting ? (stale ? "Sign-in not finished" : "Waiting for you to sign in…") : c.status === "forbidden" ? "Access refused" : c.auth === "token" && c.status === "needs_auth" ? "Token rejected" : c.status === "needs_auth" ? "Needs to be connected" : "Connection problem";
   return (
-    <div className={`cn-card ${open && !bk.on ? "open" : ""} ${c.status !== "ok" || c.adminBlocked ? "attn" : ""}`} {...bulkRow(bk, c)}>
+    <div className={`cn-card ${open && !bk.on ? "open" : ""} ${c.status !== "ok" || c.adminBlocked ? "attn" : ""}`} data-conn={c.id} {...bulkRow(bk, c)}>
       <div className="cn-card-h">
         <button className="cn-card-main" onClick={c.status === "ok" ? onToggleOpen : undefined} aria-expanded={c.status === "ok" ? open : undefined} disabled={c.status !== "ok" && !bk.on}>
           {bk.on && <BulkCheck on={bk.has(c)} />}
@@ -363,15 +365,14 @@ function ConnectorCard({ c, policy, open, busy, waiting, stale, onDismissScope, 
             <button className="icon-btn" aria-label="More options" aria-expanded={menu} onClick={() => setMenu(!menu)}
               disabled={busy}>{busy && c.status === "ok" ? <Spinner className="api-spin" /> : <I.Dots
               size={16} />}</button>
-            {menu && (
-              <div className="cn-menu" role="menu">
-                {c.status === "ok" && <button role="menuitem" onClick={() => { setMenu(false); onRefresh(); }}><I.Retry size={16} />Refresh tools</button>}
-                {c.auth === "oauth" && c.status === "ok" && <button role="menuitem" onClick={() => { setMenu(false); onReauth(); }}><I.Key size={16} />Reconnect account</button>}
-                {c.auth === "token" && <button role="menuitem" onClick={() => { setMenu(false); onCreds("token"); }}><I.Key size={16} />Update token</button>}
-                {c.ownClient && <button role="menuitem" onClick={() => { setMenu(false); onCreds("client"); }}><I.Key size={16} />Update OAuth client</button>}
-                <button role="menuitem" className="danger" onClick={() => { setMenu(false); onRemove(); }}><I.Trash size={16} />Disconnect</button>
-              </div>
-            )}
+            {/* Menu dùng chung: Esc đóng menu rồi trả tiêu điểm về nút, không đóng luôn hộp Cài đặt bên dưới. */}
+            <Menu open={menu} className="pl-menu">
+                {c.status === "ok" && <button className="menu-item" onClick={() => { setMenu(false); onRefresh(); }}><I.Retry size={16} />Refresh tools</button>}
+                {c.auth === "oauth" && c.status === "ok" && <button className="menu-item" onClick={() => { setMenu(false); onReauth(); }}><I.Key size={16} />Reconnect account</button>}
+                {c.auth === "token" && <button className="menu-item" onClick={() => { setMenu(false); onCreds("token"); }}><I.Key size={16} />Update token</button>}
+                {c.ownClient && <button className="menu-item" onClick={() => { setMenu(false); onCreds("client"); }}><I.Key size={16} />Update OAuth client</button>}
+                <button className="menu-item del" onClick={() => { setMenu(false); onRemove(); }}><I.Trash size={16} />Disconnect</button>
+            </Menu>
           </div>
         </div>}
       </div>
@@ -711,19 +712,20 @@ export function ConnectorsPanel() {
 
   const load = useCallback(() => api<Data>("GET", "/api/connectors").then((d) => { setData(d); setErr(""); }).catch((e) => setErr(e.message)), []);
   useEffect(() => { load(); }, [load]);
+  useBack(load);
   const apply = (r: Res) => setData((d) => (d ? { ...d, connectors: r.connectors } : d));
   const setCx = (composio: ComposioInfo) => setData((d) => (d ? { ...d, composio } : d));
 
   // Kết quả đăng nhập: báo từ cửa sổ đăng nhập, hoặc tự thấy khi hỏi lại máy chủ (xem useLoginFlow).
   const login = useLoginFlow((m) => {
     app.say(m.message);
-    load().then(() => { if (m.ok && m.id) setOpen(m.id); });
+    load().then(() => { if (!m.id) return; if (m.ok) setOpen(m.id); setSeek(m.id); });
   }, { any: true, onList: (d) => setData(d) });
-  const finished = (r: Res) => { apply(r); if (r.connector?.status === "ok") { app.say(`Connected ${r.connector.name}`); setOpen(r.connector.id); } };
+  const finished = (r: Res) => { apply(r); setSeek(r.connector?.id ?? null); if (r.connector?.status === "ok") { app.say(`Connected ${r.connector.name}`); setOpen(r.connector.id); } };
 
   const addCustom = async (init: CustomInit, v: CustomValues, done: (err?: string) => void) => {
     // Connector đã có (thẻ Canva chờ kết nối…): dùng thông tin mới cho chính nó, giữ quyền đã đặt.
-    try { const r = init.id ? await api("POST", `/api/connectors/${init.id}/connect`, { token: v.token, header: v.header, clientId: v.clientId, clientSecret: v.clientSecret }) : await api("POST", "/api/connectors", v); done(); setCustom(null); apply(r); if (!login.follow(r)) finished(r); }
+    try { const r = init.id ? await api("POST", `/api/connectors/${init.id}/connect`, { token: v.token, header: v.header, clientId: v.clientId, clientSecret: v.clientSecret }) : await api("POST", "/api/connectors", v); done(); setCustom(null); apply(r); setSeek(r.connector?.id ?? null); if (!login.follow(r)) finished(r); }
     catch (x) { done((x as Error).message); load(); }
   };
   const reconnect = async (c: Conn, force = false) => {
@@ -743,7 +745,11 @@ export function ConnectorsPanel() {
   const patch = async (c: Conn, body: Record<string, unknown>, optimistic: (c: Conn) => Conn) => {
     setData((d) => (d ? { ...d, connectors: d.connectors.map((x) => (x.id === c.id ? optimistic(x) : x)) } : d));
     try { apply(await api("PATCH", `/api/connectors/${c.id}`, body)); }
-    catch (x) { app.say((x as Error).message); load(); }
+    catch (x) {
+      // Mất mạng thì đọc lại cũng hỏng: trả thẻ về trạng thái trước khi bấm, danh sách vẫn ở đó.
+      setData((d) => (d ? { ...d, connectors: d.connectors.map((y) => (y.id === c.id ? c : y)) } : d));
+      app.say((x as Error).message); load();
+    }
   };
   const remove = (c: Conn) => app.confirm(`Disconnect ${c.name}?`, "Synchro will stop using this connector and forget its sign-in. You can connect it again later.", "Disconnect", async () => {
     try { apply(await api("DELETE", `/api/connectors/${c.id}`)); app.say(`Disconnected ${c.name}`); } catch (x) { app.say((x as Error).message); }
@@ -756,6 +762,17 @@ export function ConnectorsPanel() {
   // Chọn hàng loạt: bật / tắt, làm mới công cụ, ngắt kết nối nhiều connector cùng lúc.
   const bk = useBulk(conns, (c) => c.id);
   const pgC = usePage(conns, 10);
+  // Thẻ vừa thêm hay vừa đăng nhập xong thường nằm dưới phần đang thấy (hoặc ở trang khác): đưa nó vào tầm nhìn.
+  const [seek, setSeek] = useState<string | null>(null);
+  const seekAt = seek === null ? -1 : conns.findIndex((c) => c.id === seek);
+  const { page: pageNow, setPage } = pgC;
+  useEffect(() => {
+    if (seekAt < 0) return;
+    const page = Math.floor(seekAt / 10) + 1;
+    if (page !== pageNow) { setPage(page); return; }
+    document.querySelector(`[data-conn="${CSS.escape(seek!)}"]`)?.scrollIntoView({ block: "nearest" });
+    setSeek(null);
+  }, [seek, seekAt, pageNow, setPage]);
   const ok = (c: Conn) => c.status === "ok" && !c.adminBlocked;
   const acts: BulkAct<Conn>[] = [
     { id: "on", label: "Bật", icon: <I.Power size={16} />, when: (l) => l.some((c) => ok(c) && !c.enabled), run: (l) => each(l.filter((c) => ok(c) && !c.enabled), (c) => patch(c, { enabled: true }, (x) => ({ ...x, enabled: true }))) },
@@ -774,7 +791,7 @@ export function ConnectorsPanel() {
       </div>
     </div>
   );
-  if (err) return <>{head}<div className="empty" style={{ marginTop: 40 }}><I.Alert size={24} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div></>;
+  if (err && !data) return <>{head}<div className="empty" style={{ marginTop: 40 }}><I.Alert size={24} /><span>{err}</span><button className="btn" onClick={load}>Try again</button></div></>;
   if (!data) return <>{head}<SettingsSkeleton /></>;
   return (
     <>

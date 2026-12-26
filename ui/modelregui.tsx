@@ -92,7 +92,7 @@ export function ModelRegistry() {
   };
   const act = (action: string, key: string, on?: boolean) => { void post({ action, key, on }); };
   const providers = useMemo(() => [...new Set((r?.models ?? []).filter((m) => !m.plan).map((m) => m.provider))], [r]);
-  if (err) return <div className="api-err" role="alert"><I.Alert size={16} /><span>{err}</span></div>;
+  if (err && !r) return <div className="api-err" role="alert"><I.Alert size={16} /><span>{err}</span></div>;
   if (!r) return <p className="pv-note">Loading…</p>;
   const recent = r.models.filter((m) => !m.baseline || m.status === "new" || m.status === "testing" || m.pinned || m.hidden || m.status === "retired");
   const list = all ? r.models : recent;
