@@ -5,12 +5,16 @@
 // Chạy tay: SYNCHRO_URL=http://localhost:3300 CDP_PORT=9476 node tests/ui/levitate-cover.mjs (mặc định cổng 3200).
 import os from "node:os";
 import path from "node:path";
-import { login, openChrome, sleep } from "../lib/cdp.mjs";
+import { openChrome, sleep } from "../lib/cdp.mjs";
+import { tempUser } from "../lib/tempuser.mjs";
 
 const B = process.env.SYNCHRO_URL ?? "http://localhost:3200";
 const SHOTS = path.resolve(process.env.LEVITATE_SHOTS ?? `${os.tmpdir()}/synchro-ui/levitate-cover`);
 const SIZES = [[1440, 900], [1024, 768], [768, 1024], [390, 844]];
-const { cookie, uid } = await login(B);
+// Người dùng tạm chưa đăng nhập gói nào: danh sách model có các dòng Claude của API mà kịch bản công cụ cần. Tài khoản
+// quản trị dùng chung có thể đang đăng nhập gói giả lập, khi đó các dòng ấy thuộc gói.
+const me = await tempUser(B, "levitate-cover", { verified: true });
+const { cookie, uid } = me;
 const api = (method, p, body) => fetch(B + p, { method,
   headers: { "content-type": "application/json", origin: B, cookie },
   body: body === undefined ? undefined : JSON.stringify(body) });
@@ -180,6 +184,7 @@ try {
   await api("PATCH", "/api/code/prefs",
     { allowBypass: prefs?.allowBypass ?? false, permMode: prefs?.permMode ?? "auto" });
   t.close();
+  await me.remove();
 }
 console.log(`\n${pass} đạt, ${fail} hỏng. Ảnh: ${SHOTS}`);
 process.exit(fail ? 1 : 0);
