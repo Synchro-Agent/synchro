@@ -168,6 +168,10 @@ try {
     ok(c?.ok, "tiếng động: bản mới nằm trong màn", c);
   }
 
+  await open("changer");
+  const wide = await t.ev(`(() => { const b = document.querySelector(".sp-bottom"), g = b.querySelector(".sp-go");
+    return g.getBoundingClientRect().width / b.getBoundingClientRect().width; })()`);
+  ok(wide > 0.85, "điện thoại: nút tạo xuống dòng riêng thì chiếm trọn hàng", wide);
   console.log("3. Dải công cụ ở điện thoại");
   const cut = [];
   for (const k of TOOLS) {
@@ -204,6 +208,10 @@ try {
     ["agent", "800 credit mỗi phút"], ["music", "≈ 375 credit"]]) {
     await open(k);
     ok((await cost())?.startsWith(want), `${k}: ${want}`, await cost());
+    const off = await t.ev(`(() => { const e = document.querySelector(".sp-body .sp-cost"), r = document.createRange();
+      r.selectNodeContents(e); const a = r.getBoundingClientRect(), b = e.getBoundingClientRect();
+      return Math.abs(a.top + a.bottom - b.top - b.bottom) / 2; })()`);
+    ok(off < 2, `${k}: chữ giá nằm giữa viền của nó`, off);
   }
   lang = "en";
   await open("dub");
