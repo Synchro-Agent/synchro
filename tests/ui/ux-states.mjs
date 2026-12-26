@@ -6,6 +6,7 @@ import { mkdirSync, rmSync } from "node:fs";
 import os from "node:os";
 
 const B = process.env.BASE ?? "http://localhost:3200";
+const CDP = Number(process.env.CDP_PORT ?? 9347);
 const SCR = os.tmpdir() + "/synchro-ui/ux/";
 mkdirSync(SCR, { recursive: true });
 const PROF = SCR + "chrome-prof";
@@ -31,9 +32,9 @@ if (!cookie) throw new Error("login failed");
 const uid = (await (await fetch(B + "/api/auth/me", { headers: { cookie } })).json()).user.id;
 
 const chrome = spawn(process.env.CHROME_PATH ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome"),
-  ["--headless=new", "--remote-debugging-port=9347", `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check"], { stdio: "ignore" });
+  ["--headless=new", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch("http://127.0.0.1:9347/json/version").then((r) => r.json()).catch(() => null); }
+let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
 const ws = new WebSocket(ver.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener("open", r));
 let seq = 0; const waits = new Map();

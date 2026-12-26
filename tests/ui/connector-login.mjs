@@ -5,7 +5,10 @@ import { waitFor } from "../lib/wait.mjs";
 import { spawn } from "node:child_process";
 import { rmSync } from "node:fs";
 
-const B = "http://localhost:3200", MCP = "http://127.0.0.1:4011";
+const B = process.env.BASE ?? process.env.SYNCHRO_URL ?? "http://localhost:3200";
+const CDP = Number(process.env.CDP_PORT ?? 9353);
+const MCP = process.env.MCP_URL ?? "http://127.0.0.1:4011";
+const LLM = process.env.MOCK_URL ?? "http://127.0.0.1:4010";
 const PROF = (await import("node:os")).tmpdir() + "/synchro-ui/chrome-prof-conn-login";
 rmSync(PROF, { recursive: true, force: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -23,9 +26,9 @@ const wipe = async () => { for (const x of (await api("GET", "/api/connectors"))
 await wipe();
 
 const chrome = spawn(process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  ["--headless=new", "--remote-debugging-port=9353", `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
+  ["--headless=new", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROF}`, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "about:blank"], { stdio: "ignore" });
 try {
-  let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch("http://127.0.0.1:9353/json/version").then((r) => r.json()).catch(() => null); }
+  let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${CDP}/json/version`).then((r) => r.json()).catch(() => null); }
   const ws = new WebSocket(ver.webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener("open", r));
   let seq = 0; const waits = new Map(), popups = new Map();
@@ -214,7 +217,7 @@ try {
   console.log("━━ thẻ duyệt: gửi câu trả lời hỏng thì nút mở lại, cột bên có dấu chờ duyệt");
   const uid = (await api("GET", "/api/auth/me")).user.id;
   await api("POST", "/api/engines/claude/login/start", {});
-  await api("POST", "/api/engines/claude/login/code", { code: /id="code"[^>]*>([^<]+)</.exec(await fetch("http://127.0.0.1:4010/mock-login/claude").then((x) => x.text()))?.[1] });
+  await api("POST", "/api/engines/claude/login/code", { code: /id="code"[^>]*>([^<]+)</.exec(await fetch(`${LLM}/mock-login/claude`).then((x) => x.text()))?.[1] });
   const pageA = await open(`${B}/`, `try { localStorage.setItem("u:${uid}:model", "sub-claude/sonnet"); } catch {}
     window.__fail = true; { const f = window.fetch; window.fetch = (u, i) => String(u).includes("/api/approve") && window.__fail ? Promise.resolve(new Response(JSON.stringify({ error: "Không gửi được câu trả lời." }), { status: 500, headers: { "content-type": "application/json" } })) : f(u, i); }`);
   await pageA.until(`!!document.querySelector("textarea")`, 30000);
