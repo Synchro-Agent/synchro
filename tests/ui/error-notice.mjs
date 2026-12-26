@@ -81,4 +81,5 @@ try {
   chrome.kill();
 }
 console.log(fails ? `\n${fails} lỗi` : "\nTất cả đạt");
-process.exitCode = fails ? 1 : 0;
+// Ổ cắm tới Chrome vừa tắt có thể chưa đóng và giữ tiến trình sống mãi: thoát hẳn.
+process.exit(fails ? 1 : 0);
