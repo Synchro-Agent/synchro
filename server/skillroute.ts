@@ -209,7 +209,10 @@ export type Hit = Candidate & { score: number };
 // Từ khóa mở rộng của yêu cầu: chính các từ người dùng viết, cộng từ khóa tiếng Anh của mọi khái niệm khớp.
 // weak: từ chỉ tính nhẹ: âm tiết tiếng Việt của câu hỏi (mô tả skill phần lớn bằng tiếng Anh, khớp được là do trùng chữ; chỉ có ích khi mô tả cũng
 // bằng tiếng Việt) và từ khóa của khái niệm về hình thức khi câu đã nói rõ lĩnh vực. literal: từ người dùng thật sự viết; groups: từ khóa của từng khái niệm.
-export function expand(q: string): { terms: Set<string>; weak: Set<string>; concepts: number; literal: Set<string>; groups: string[][]; named: Set<string> } {
+export function expand(q: string): {
+  terms: Set<string>; weak: Set<string>; concepts: number; literal: Set<string>; groups: string[][];
+  named: Set<string>; everyday: Set<string[]>;
+} {
   const t = fold(q);
   const terms = new Set<string>(), weak = new Set<string>(), literal = new Set<string>();
   const vi = HAS_VI.test(q), bareVi = !vi && looksVi(q);
@@ -249,7 +252,8 @@ export function expand(q: string): { terms: Set<string>; weak: Set<string>; conc
     groups.push(kw);
     for (const k of kw) { if (generic && special && !terms.has(k)) weak.add(k); else weak.delete(k); terms.add(k); }
   }
-  return { terms, weak, concepts, literal, groups, named };
+  const everyday = new Set(hit.filter((c) => EVERYDAY.includes(c)).map(([, kw]) => kw));
+  return { terms, weak, concepts, literal, groups, named, everyday };
 }
 
 /** Các khái niệm có trong câu, để tìm trong danh mục skill (claudedir.ts): cụm người dùng viết (đã bỏ dấu) và từ khóa
@@ -382,8 +386,19 @@ function wordFit(q: string, best: Skill): boolean {
 // Gợi ý cho lượt chat: chỉ khi yêu cầu có dấu hiệu là một việc cần chuyên môn (khớp khái niệm hoặc gọi đúng tên skill),
 // và chỉ giữ những skill có điểm đủ gần skill tốt nhất. Câu chào hỏi, câu hỏi ngắn thì không gợi ý gì.
 export function suggest(q: string, cands: Candidate[], max = 4): Hit[] {
-  const { concepts } = expand(q);
-  const hits = rank(q, cands, 12);
+  const { concepts, groups, everyday, literal, weak } = expand(q);
+  // Người mới chỉ có vài chục skill nên một chữ lạc trong mô tả cũng đủ đứng đầu: "So sánh các model" từng ra skill viết
+  // tài liệu vì mô tả của nó có chữ "decision". Phải có một từ trong tên skill, hoặc hai từ khác nhau trong mô tả; khái
+  // niệm chuyên môn (thiết kế, báo cáo) thì một từ là đủ.
+  const said = [...literal].filter((w) => !weak.has(w));
+  const sure = ({ skill }: Hit) => {
+    const { name, body, folded } = docOf(skill);
+    if (hasPhrase(fold(q), folded)) return true;
+    if (groups.some((g) => !everyday.has(g) && g.some((w) => name.has(w) || body.has(w)))) return true;
+    const words = [...said.flatMap((w) => [w, otherForm(w)]), ...groups.flat()];
+    return words.some((w) => name.has(w)) || new Set(words.filter((w) => body.has(w))).size > 1;
+  };
+  const hits = rank(q, cands, 12).filter(sure);
   if (!hits.length) return [];
   const named = hits.some((h) => hasPhrase(fold(q), fold(h.skill.name)));
   if (!concepts && !named && !wordFit(q, hits[0].skill)) return [];

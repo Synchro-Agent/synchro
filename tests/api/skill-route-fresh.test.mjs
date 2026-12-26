@@ -34,10 +34,12 @@ console.log("3. Nhờ làm phần mềm: chủ đề của ứng dụng không k
 {
   // Ba thư viện có sẵn cho người mới: ít skill nên một chữ trùng trong mô tả cũng đủ đứng đầu.
   const small = [
-    ["doc-coauthoring", "Guide users through co-authoring documentation, proposals, specs and similar writing tasks."],
+    ["doc-coauthoring", "Guide users through co-authoring documents: proposals, reports, decision docs."],
     ["app-store-screenshots", "Design App Store and Google Play marketing screenshots."],
     ["frontend-design", "Create distinctive frontend interfaces, web pages and components."],
     ["taste-copywriting", "Write and teach better product copy, content and voice."],
+    // Cho đủ 44 skill như thật: danh sách ngắn thì điểm không qua ngưỡng và lỗi không lộ ra.
+    ...Array.from({ length: 40 }, (_, i) => [`motion-${i}`, "Easing curves for hover states."]),
   ].map(([name, description]) => ({ skill: { name, description, user_id: "u" } }));
   const bad = BUILD.filter(([q, no]) => [...top3(q), ...SR.suggest(q, small).map((h) => h.skill.name)]
     .some((n) => no.test(n)));
@@ -45,6 +47,11 @@ console.log("3. Nhờ làm phần mềm: chủ đề của ứng dụng không k
     bad.map(([q]) => `${q} → ${top3(q)}`).join(" | "));
   ok(SR.suggest("Làm trang web bán hàng", small)[0]?.skill.name === "frontend-design",
     "làm trang web vẫn ra skill giao diện");
+  for (const q of ["So sánh các model", "so sánh các gói"]) {
+    ok(!SR.suggest(q, small).length, `“${q}”: một chữ lạc trong mô tả không đủ để gợi ý`,
+      SR.suggest(q, small)[0]?.skill.name);
+  }
+  ok(SR.suggest("Viết báo cáo tuần", small)[0]?.skill.name === "doc-coauthoring", "báo cáo vẫn ra skill tài liệu");
   ok(top3("quản lý chi tiêu tháng này").some((n) => /expens|budget/.test(n)),
     "việc chi tiêu thật vẫn ra skill chi tiêu",
     top3("quản lý chi tiêu tháng này"));
