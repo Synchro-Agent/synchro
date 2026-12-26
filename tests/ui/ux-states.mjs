@@ -190,6 +190,12 @@ try {
     await sleep(500);
     const tw = await ev(`document.querySelector(".dock ${COMPOSER}").getBoundingClientRect().width`);
     ok(tw >= 200, `${w}px: ô nhập rộng ${Math.round(tw)}px khi mở khung xem`, tw);
+    // Cột chat hẹp hơn cửa sổ nhiều: ô sửa tin theo cột chat, không tràn sang thanh bên.
+    await ev(`document.querySelector(".u-actions [aria-label='Sửa tin nhắn'], .u-actions [aria-label='Edit message']").click()`);
+    await until(`!!document.querySelector(".u-edit textarea")`, 3000);
+    const over = await ev(`(() => { const r = (x) => document.querySelector(x).getBoundingClientRect();
+      return Math.round(r(".thread-in").left - r(".u-edit").left); })()`);
+    ok(over <= 0, `${w}px: ô sửa tin nằm trong cột chat`, over);
   }
   await P("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 
@@ -257,7 +263,8 @@ try {
   ok(String(await ev(`document.querySelector(${JSON.stringify(COMPOSER)})?.value`)).includes("nháp đang gõ dở"), "phần đang gõ vẫn còn dưới màn hình đăng nhập");
 
   console.log("Đổi ngôn ngữ ở màn hình đăng nhập");
-  await click(`document.querySelector('.auth-lang button[lang="en"]')`); await sleep(400);
+  await click(`document.querySelector('.auth-lang button[lang="en"]')`);
+  await until(`/expired/i.test(document.querySelector(".auth-notice").textContent)`, 8000);
   ok((await ev(`document.documentElement.lang`)) === "en", "bấm English: giao diện tiếng Anh");
   ok(await ev(`/expired/i.test(document.querySelector(".auth-notice").textContent)`), "câu báo phiên hết hạn đã dịch");
   await click(`document.querySelector('.auth-lang button[lang="vi"]')`); await sleep(300);
