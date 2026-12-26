@@ -108,7 +108,10 @@ try {
     await t.shot(`xem-lai-${w}-truoc`);
     // Khung phủ kín hội thoại thì đóng khung mới bấm được thẻ tệp đã đổi, như người dùng làm.
     if (await ev(`!!document.querySelector(".cs-work[data-over]")`)) await click(tid("cs-pane-close"), "đóng khung");
-    await click(`${LAST}.querySelector(".cs-changed-v")`, "Xem lại"); await sleep(1500);
+    await click(`${LAST}.querySelector(".cs-changed-v")`, "Xem lại");
+    // Chờ bản so sánh ra rồi mới đo vị trí; không ra trong 10 giây thì phép đo bên dưới báo hỏng.
+    for (let i = 0; i < 40 && !(await diff()).diff; i++) await sleep(250);
+    await sleep(500);
     const d = await diff();
     ok(d.diff && d.top && !d.over && d.first.startsWith("diff --git"), `${w}px: Xem lại ra ngay bản so sánh`, d);
     await both(`xem-lai-${w}`);
