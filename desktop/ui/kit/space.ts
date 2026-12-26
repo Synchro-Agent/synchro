@@ -35,6 +35,19 @@ export function followSpace(css: string): void {
     if (was !== inLevitate())
       for (const s of document.querySelectorAll<SVGSVGElement>("svg[data-icon]")) drawGlyph(s, s.dataset.icon ?? "");
   };
+  // Màu của Levitate lúc này (người dùng đổi được bảng màu): có bảng màu là khung nằm trong trang, nên theo cả phông.
+  const paint = (v: unknown) => {
+    const root = document.documentElement, p = v as Record<string, string> | null;
+    for (const k of ["bg", "card", "text", "border", "accent"]) {
+      if (p?.[k]) root.style.setProperty(`--lv-${k}`, p[k]);
+      else root.style.removeProperty(`--lv-${k}`);
+    }
+    root.toggleAttribute("data-inpage", !!p);
+    // Khung vẽ bằng canvas (terminal) không đọc biến CSS: báo để nó lấy lại màu.
+    dispatchEvent(new Event("synchro-palette"));
+  };
+  local.on("panel:palette", paint);
+  local.invoke("panel:palette").then(paint, (e: unknown) => console.warn("[khung] chưa có bảng màu:", e));
   local.on("panel:space", set);
   local.invoke("panel:space").then(set, (e: unknown) => console.warn("[khung] không rõ đang ở không gian nào:", e));
 }

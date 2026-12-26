@@ -12,8 +12,15 @@ export type DeskPhase = "signed-out" | "unpaired" | "connecting" | "online" | "o
 export type DeskIssue = { text: string; signin: boolean };
 // Phần của cửa sổ app (cửa sổ tràn viền, không có thanh tiêu đề riêng): khung nào đã có trên máy và khung nào đang mở
 // (thanh công cụ khung của trang), toàn màn hình (trang bỏ khoảng chừa cho đèn giao thông), máy chủ không phải máy chủ
-// chính thức (dòng "Máy chủ thử nghiệm" trong Cài đặt → Máy Mac này).
-export type DeskShell = { panels: PanelId[]; panel: PanelId | null; fullscreen: boolean; testServer: boolean };
+// chính thức (dòng "Máy chủ thử nghiệm" trong Cài đặt → Máy Mac này). slot: app đặt được khung vào chỗ trang chỉ ra
+// (bản app cũ không có: khung mở ở cột riêng của app).
+export type DeskShell = {
+  panels: PanelId[]; panel: PanelId | null; fullscreen: boolean; testServer: boolean; slot?: boolean;
+};
+/** Màu của Levitate cho các khung của app nằm trong trang: mã #rrggbb, app kiểm lại từng màu. */
+export type DeskPalette = { bg: string; card: string; text: string; border: string; accent: string };
+/** Chỗ của một khung trong trang, tính theo điểm ảnh CSS của cửa sổ trang. */
+export type DeskSlot = { panel: PanelId; x: number; y: number; width: number; height: number };
 export type DeskStatus = {
   phase: DeskPhase;
   device: { id: string; name: string } | null;
@@ -185,7 +192,16 @@ export interface SynchroDesktopWebApi {
   status(): Promise<DeskStatus>;
   onStatus(cb: (s: DeskStatus) => void): () => void;
   /** Đoạn chat đang mở, ngôn ngữ, giao diện: để app đặt tấm duyệt đúng chỗ, dịch menu gốc, đổi theme. */
-  setView(v: { chat: string | null; lang: "vi" | "en"; theme: "light" | "dark" | "system" }): void;
+  setView(v: {
+    chat: string | null; lang: "vi" | "en"; theme: "light" | "dark" | "system"; palette?: DeskPalette;
+  }): void;
+  /** Đặt khung của app vào một chỗ trong trang Levitate (null: cất đi). Chỉ nhận khi đoạn đang mở là phiên Levitate;
+   *  trang không đọc được nội dung khung. Bản app cũ không có. */
+  slot?: {
+    set(s: DeskSlot | null): void;
+    /** App (agent mở trang xem trước, menu của app) xin trang mở một khung. */
+    onOpen(cb: (panel: PanelId) => void): () => void;
+  };
   pickFiles(o?: { images?: boolean }): Promise<PickedFile[]>;
   /** chat: id đoạn chat, hoặc khóa nháp "new:<ngẫu nhiên>" khi đoạn chat chưa có id. */
   addFolder(chat: string): Promise<FolderChip | null>;

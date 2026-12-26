@@ -7,13 +7,15 @@ import { LIGHTS } from "../../../shared/desktop/toprow";
 import type { PanelId } from "../../../shared/desktop/webapi";
 import { pageOf } from "../chatkeys";
 import type { Ipc } from "./ipc";
-import { computeLayout, type Rect } from "./layout";
+import { computeLayout, type Rect, slotRect } from "./layout";
 import type { PanelRegistry } from "./panels";
 import type { PrefStore } from "./prefs";
 import { makeLocalView, makeWebView } from "./views";
 
 export type Step = "welcome" | "fullaccess" | null;
 export type Overlay = "offline" | Exclude<Step, null> | null;
+/** Chờ trang Levitate đặt khung chừng này rồi mới mở nó ở cột riêng. */
+const SLOT_WAIT_MS = 1500;
 const BG = { light: "#FFFFFF", dark: "#121212" };
 
 export class MainWindow {
@@ -30,6 +32,11 @@ export class MainWindow {
   // View của nhóm đặt trên trang của khung (trang web đang xem trước), rect tính trong khung.
   private guests = new Map<PanelId, { view: WebContentsView; rect: Rect }>();
   private openPanel: PanelId | null = null;
+  // Khung nằm trong trang Levitate, ở chỗ trang chỉ ra (want: điểm ảnh của view web). Trang nhận khung kiểu này thì khung
+  // app xin mở cũng đi qua trang (slotPage), không bật cột riêng.
+  private slot: { panel: PanelId; want: unknown } | null = null;
+  private slotPage = false;
+  private slotArgs = new Map<PanelId, unknown>();
   private approvalOpen = false;
   private approvalH = 300;
   private webLoaded = false;
@@ -119,6 +126,8 @@ export class MainWindow {
       this.full = false;
       this.panelViews.clear();
       this.guests.clear();
+      this.slot = null;
+      this.slotPage = false;
     });
     nativeTheme.on("updated", () => {
       if (!win.isDestroyed()) win.setBackgroundColor(nativeTheme.shouldUseDarkColors ? BG.dark : BG.light);
@@ -136,6 +145,8 @@ export class MainWindow {
     let failed = false;
     wc.on("did-start-navigation", (d) => {
       if (d.isMainFrame && !d.isSameDocument && !d.url.startsWith("chrome-error:")) failed = false;
+      // Trang khác, hay tải lại: chỗ đặt khung của trang cũ không còn.
+      if (d.isMainFrame && !d.isSameDocument) this.setSlotPage(false);
     });
     wc.on("did-fail-load", (_e, code, desc, url, isMain) => {
       // -3 (ABORTED): điều hướng bị chính app hủy (liên kết ngoài, chuyển trang), không phải mất mạng.
@@ -152,6 +163,7 @@ export class MainWindow {
     });
     wc.on("render-process-gone", (_e, d) => {
       console.error("[window] trang web dừng:", d.reason);
+      this.setSlotPage(false);
       if (d.reason !== "clean-exit") this.setOffline(true);
     });
   }
@@ -247,42 +259,98 @@ export class MainWindow {
     return this.openPanel;
   }
 
+  /** Khung người dùng đang thấy: ở cột riêng, hay nằm trong trang Levitate. */
+  panelShown(): PanelId | null {
+    return this.openPanel ?? this.slot?.panel ?? null;
+  }
+
   /** Cửa sổ đang toàn màn hình (không có đèn giao thông): trang không cần chừa chỗ ở góc trái trên. */
   fullscreen(): boolean {
     return this.full;
   }
 
-  showPanel(id: PanelId, arg?: unknown): boolean {
+  /** View của một khung, tạo ở lần mở đầu; nội dung khung sống suốt phiên (terminal, phiên đang chạy không mất khi đóng
+   *  khung). arg: việc giao cho khung, gửi khi trang của nó đã nghe được. */
+  private panelView(id: PanelId, arg?: unknown): WebContentsView | null {
     const spec = this.panels.get(id);
     const win = this.create();
-    if (!spec) return false;
+    if (!spec) return null;
     let v = this.panelViews.get(id);
     const fresh = !v;
     if (!v) {
-      // Nội dung khung sống suốt phiên (terminal, phiên đang chạy không mất khi đóng khay).
       const page = spec.url.replace(/^app:\/\/local\//, "");
       v = makeLocalView(this.ipc, page.replace(/\/[^/]*\.html$/, "").replace(/\/$/, ""), page);
       this.panelViews.set(id, v);
+      v.setVisible(false);
       win.contentView.addChildView(v);
     }
-    for (const [k, pv] of this.panelViews) pv.setVisible(k === id);
-    this.openPanel = id;
-    this.dock?.setVisible(true);
     if (arg !== undefined) {
       const wc = v.webContents;
-      // Khung vừa tạo chưa nghe được: gửi khi trang của nó tải xong.
       if (fresh) wc.once("did-finish-load", () => wc.send("panel:arg", arg));
       else wc.send("panel:arg", arg);
     }
+    return v;
+  }
+
+  /** Mở một khung ở cột riêng. Đang ở Levitate thì nhờ trang mở nó trong khung bên phải của trang; trang không làm trong
+   *  giây lát (bị treo) thì vẫn mở ở cột riêng, người dùng không bấm vào khoảng không. */
+  showPanel(id: PanelId, arg?: unknown): boolean {
+    if (!this.panels.get(id)) return false;
+    if (this.slotPage && this.openPanel !== id) {
+      this.create();
+      if (this.slot?.panel === id) {
+        this.panelView(id, arg);
+        return true;
+      }
+      this.slotArgs.set(id, arg);
+      this.ipc.send("web", "desk:onSlotOpen", id);
+      setTimeout(() => {
+        if (this.slotPage && this.slot?.panel !== id && this.slotArgs.delete(id)) this.dockPanel(id, arg);
+      }, SLOT_WAIT_MS);
+      return true;
+    }
+    return this.dockPanel(id, arg);
+  }
+
+  private dockPanel(id: PanelId, arg?: unknown): boolean {
+    if (!this.panelView(id, arg)) return false;
+    this.openPanel = id;
+    this.dock?.setVisible(true);
     this.raiseFloating();
     this.relayout();
     this.changed();
     return true;
   }
 
+  /** Trang Levitate đang mở nhận được khung nằm trong nó hay không. Thôi nhận thì khung trong trang cất đi. */
+  setSlotPage(on: boolean): void {
+    if (on === this.slotPage) return;
+    this.slotPage = on;
+    this.slotArgs.clear();
+    if (!on) this.setSlot(null);
+  }
+
+  /** Đặt khung của app vào chỗ trang chỉ ra; null thì cất. Trang chỉ đưa hình chữ nhật, không nhận lại gì. */
+  setSlot(s: { panel: PanelId; want: unknown } | null): void {
+    if (!s) {
+      if (!this.slot) return;
+      this.slot = null;
+      this.relayout();
+      this.changed();
+      return;
+    }
+    if (!this.slotPage) return;
+    const same = this.slot?.panel === s.panel;
+    if (!same && !this.panelView(s.panel, this.slotArgs.get(s.panel))) return;
+    this.slotArgs.delete(s.panel);
+    this.slot = s;
+    if (!same) this.raiseFloating();
+    this.relayout();
+    if (!same) this.changed();
+  }
+
   hidePanel(id?: PanelId): void {
     if (id && this.openPanel !== id) return;
-    for (const pv of this.panelViews.values()) pv.setVisible(false);
     this.openPanel = null;
     this.dock?.setVisible(false);
     this.relayout();
@@ -359,8 +427,14 @@ export class MainWindow {
   private raiseFloating(): void {
     const win = this.win;
     if (!win) return;
-    const g = this.openPanel && this.guests.get(this.openPanel);
-    if (g) win.contentView.addChildView(g.view);
+    // Khung trong trang nằm trên trang; lớp phủ (ngoại tuyến, chào mừng, thẻ Toàn quyền) nằm trên cả hai.
+    const inPage = this.slot && this.panelViews.get(this.slot.panel);
+    if (inPage) win.contentView.addChildView(inPage);
+    for (const id of [this.slot?.panel, this.openPanel]) {
+      const g = id && this.guests.get(id);
+      if (g) win.contentView.addChildView(g.view);
+    }
+    if (this.overlayView) win.contentView.addChildView(this.overlayView);
     if (this.approval && this.approvalOpen) win.contentView.addChildView(this.approval);
   }
 
@@ -368,23 +442,28 @@ export class MainWindow {
     const win = this.win;
     if (!win || win.isDestroyed()) return;
     const [width, height] = win.getContentSize();
-    const L = computeLayout({
-      width,
-      height,
-      panel: { open: !!this.openPanel, width: this.panelWidth() },
-      approval: { open: this.approvalOpen, height: this.approvalH },
-    });
+    const size = { width, height, panel: { open: !!this.openPanel, width: this.panelWidth() },
+      approval: { open: this.approvalOpen, height: this.approvalH } };
+    // Khung đang ở cột riêng thì không đồng thời nằm trong trang.
+    const own = this.slot && this.slot.panel !== this.openPanel ? this.slot : null;
+    const slot = own && slotRect(own.want, computeLayout(size).web);
+    const L = computeLayout({ ...size, slot });
     const put = (v: WebContentsView | null, r: Rect | null) => {
       if (v && r) v.setBounds(r);
     };
     put(this.web, L.web);
     put(this.overlayView, L.overlay);
     put(this.dock, L.dock);
-    if (this.openPanel) put(this.panelViews.get(this.openPanel) ?? null, L.panel);
+    const rectOf = (id: PanelId) => (id === this.openPanel ? L.panel : id === own?.panel ? slot : null);
+    for (const [id, v] of this.panelViews) {
+      const r = rectOf(id);
+      if (r) v.setBounds(r);
+      v.setVisible(!!r);
+    }
     for (const [id, g] of this.guests) {
-      const on = id === this.openPanel && !!L.panel;
-      g.view.setVisible(on);
-      if (on) g.view.setBounds({ ...g.rect, x: L.panel!.x + g.rect.x, y: L.panel!.y + g.rect.y });
+      const r = rectOf(id);
+      if (r) g.view.setBounds({ ...g.rect, x: r.x + g.rect.x, y: r.y + g.rect.y });
+      g.view.setVisible(!!r);
     }
     put(this.approval, L.approval);
   }

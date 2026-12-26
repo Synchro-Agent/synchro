@@ -2,6 +2,7 @@
 // bắt đầu từ mép trên (đèn giao thông của macOS nổi trên trang web, trang tự chừa chỗ), tấm duyệt nổi phía trên ô soạn
 // tin, lớp phủ (ngoại tuyến, màn hình chào) đè lên vùng web. Hàm thuần, để kiểm thử mọi cỡ cửa sổ mà không cần
 // Electron.
+import type { DeskPalette } from "../../../shared/desktop/webapi";
 import { TOP_ROW } from "../../../shared/desktop/toprow";
 import { PANEL_MAX, PANEL_MIN } from "./prefs";
 
@@ -11,6 +12,8 @@ export type LayoutIn = {
   height: number;
   panel: { open: boolean; width: number };
   approval: { open: boolean; height: number };
+  /** Khung đang nằm trong trang Levitate (đã qua slotRect). */
+  slot?: Rect | null;
 };
 export type LayoutOut = {
   web: Rect;
@@ -38,6 +41,31 @@ export function fitPanel(want: number, winWidth: number): number {
   return Math.round(clamp(Math.min(want, room), Math.min(PANEL_MIN, Math.max(0, room)), PANEL_MAX));
 }
 
+/** Khung nhỏ hơn cỡ này thì không dùng được: cất đi. */
+export const SLOT_MIN = { width: 280, height: 160 };
+
+/** Chỗ trang xin đặt khung (điểm ảnh của view web) thành chỗ thật trong cửa sổ: làm tròn, cắt cho nằm gọn trong view
+ *  web. null khi số hỏng hay chỗ còn lại quá nhỏ. */
+export function slotRect(want: unknown, web: Rect): Rect | null {
+  const w = want as Partial<Rect> | null;
+  const n = [w?.x, w?.y, w?.width, w?.height];
+  if (!n.every((v): v is number => typeof v === "number" && Number.isFinite(v))) return null;
+  const left = clamp(Math.round(n[0]), 0, web.width);
+  const top = clamp(Math.round(n[1]), 0, web.height);
+  const right = clamp(Math.round(n[0] + n[2]), 0, web.width);
+  const bottom = clamp(Math.round(n[1] + n[3]), 0, web.height);
+  if (right - left < SLOT_MIN.width || bottom - top < SLOT_MIN.height) return null;
+  return { x: web.x + left, y: web.y + top, width: right - left, height: bottom - top };
+}
+
+/** Bảng màu trang Levitate gửi cho khung: đủ năm màu, đúng dạng #rrggbb, không thì bỏ cả bảng. */
+export function cleanPalette(v: unknown): DeskPalette | null {
+  const p = v as Record<string, unknown> | null;
+  const get = (k: string) => (typeof p?.[k] === "string" && /^#[0-9a-f]{6}$/i.test(p[k]) ? p[k] : null);
+  const [bg, card, text, border, accent] = ["bg", "card", "text", "border", "accent"].map(get);
+  return bg && card && text && border && accent ? { bg, card, text, border, accent } : null;
+}
+
 export function computeLayout(i: LayoutIn): LayoutOut {
   const w = Math.max(0, Math.round(i.width));
   const h = Math.max(0, Math.round(i.height));
@@ -54,10 +82,12 @@ export function computeLayout(i: LayoutIn): LayoutOut {
     : null;
   let approval: Rect | null = null;
   if (i.approval.open && web.width > 0) {
-    const aw = Math.min(APPROVAL_MAX_W, Math.max(0, web.width - 32));
+    // Khung nằm trong trang: tấm duyệt đứng giữa phần bên trái nó, nơi có hội thoại và ô soạn.
+    const room = i.slot && i.slot.x - web.x >= WEB_MIN ? i.slot.x - web.x : web.width;
+    const aw = Math.min(APPROVAL_MAX_W, Math.max(0, room - 32));
     const ah = clamp(Math.round(i.approval.height), 0, Math.max(0, web.height - COMPOSER_GAP - 16));
     approval = {
-      x: web.x + Math.round((web.width - aw) / 2),
+      x: web.x + Math.round((room - aw) / 2),
       y: Math.max(web.y + 8, web.y + web.height - COMPOSER_GAP - ah),
       width: aw,
       height: ah,

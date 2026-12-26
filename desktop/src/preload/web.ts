@@ -55,6 +55,12 @@ const api: SynchroDesktopWebApi = {
   setView: (v) => {
     call("desk:setView", v).catch((e: unknown) => console.warn("[synchroDesktop] setView:", e));
   },
+  slot: {
+    set: (s) => {
+      call("desk:slot", s).catch((e: unknown) => console.warn("[synchroDesktop] slot:", e));
+    },
+    onOpen: (cb) => listen<[PanelId]>("desk:onSlotOpen", cb),
+  },
   pickFiles: (o) => call("desk:pickFiles", o ?? {}),
   addFolder: (chat) => call<FolderChip | null>("desk:addFolder", { chat }),
   folders: (chat) => call<FolderChip[]>("desk:folders", { chat }),

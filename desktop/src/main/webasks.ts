@@ -52,6 +52,16 @@ export class Throttle {
   }
 }
 
+/** Trang xin đặt một khung của app vào trong nó: chỉ khi phiên Levitate (chat code-…) đang mở trên trang /code, và chỉ
+ *  khung app đang có. null: từ chối. */
+export function slotAsk(p: unknown, at: { chat: string | null; path: string; panels: PanelId[] },
+): { panel: PanelId; want: object } | null {
+  if (typeof p !== "object" || p === null || !at.chat?.startsWith("code-") || !/^\/code(\/|$)/.test(at.path)) return null;
+  const id = (p as { panel?: unknown }).panel;
+  const panel = at.panels.find((x) => x === id);
+  return panel ? { panel, want: p } : null;
+}
+
 /**
  * Trang xin mở / đóng một khung. Mở thì luôn được (người dùng thấy thêm, không mất gì). Đóng chỉ khi chính trang đã mở
  * khung đó và người dùng chưa mở lại nó bằng đường của app (menu, phím tắt, khay khung): trang không giấu được khung
