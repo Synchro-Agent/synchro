@@ -50,13 +50,15 @@ export class WsError extends Error {
   constructor(m: string, public status: number, public extra: WsExtra = {}) { super(m); }
 }
 /** Máy chủ từ chối lượt mới vì phiên đã có lượt đang chạy: nối vào lượt đó, không phải lỗi. */
-export const alreadyRunning = (e: unknown) => e instanceof WsError && e.status === 409 && !e.extra.conflict && !e.extra.dirty;
+export const alreadyRunning = (e: unknown) =>
+  e instanceof WsError && e.status === 409 && !e.extra.conflict && !e.extra.dirty;
 /** Đọc JSON của API workspace / GitHub; lỗi thành WsError (kèm cách sửa nếu máy chủ gửi). */
 export async function json<T>(r: Response): Promise<T> {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     const { error, conflict, ...e } = j as { error?: string; conflict?: true } & FileNow & Omit<WsExtra, "conflict">;
-    throw new WsError(error || `Lỗi ${r.status}`, r.status, { fix: e.fix, reconnect: e.reconnect, snap: e.snap, dirty: e.dirty,
+    throw new WsError(error || `Lỗi ${r.status}`, r.status, { fix: e.fix, reconnect: e.reconnect, snap: e.snap,
+      dirty: e.dirty,
       ...(conflict ? { conflict: e } : {}) });
   }
   return j as T;
