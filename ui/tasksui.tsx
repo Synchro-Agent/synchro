@@ -15,7 +15,9 @@ import { canRerun, canRunAgain, failInfo, failLine, isExpired, TOO_OLD } from ".
 import { INBOX_CHANGED, useInboxCount } from "./inboxcount";
 export { INBOX_CHANGED, useInboxCount };
 import { Markdown } from "./md";
-import { artifactsAsCode, hasArtifacts, splitArtifacts } from "../shared/artifacts";
+import { splitArtifacts } from "../shared/artifacts";
+import { artState } from "../shared/vfs";
+import { ArtifactCard } from "./artifactcard";
 import { isDeck } from "../shared/artdoc";
 import { AUTO, modelName, useModels } from "./models";
 import { allowsModel, codeViewOnly } from "../shared/catalog";
@@ -55,7 +57,7 @@ type Item = {
 };
 /** Mở kết quả thành đoạn chat: chat = đoạn chat máy chủ đã tạo; chưa có (kết quả cũ) thì dựng đoạn chat mới từ chữ
  *  của kết quả. */
-export type OpenChat = (title: string, text: string, chat?: number) => void;
+export type OpenChat = (title: string, text: string, chat?: number, art?: string) => void;
 type Proposal = { id: string; task: string | null; taskTitle: string | null; run: string | null; kind: "skill" | "action" | "site" | "tool"; title: string; summary: string; payload: Record<string, unknown>; status: "pending" | "running" | "done" | "failed" | "rejected"; result: string | null; at: number; decidedAt: number | null };
 type Plan = { title: string; prompt: string; schedule: Schedule; browser: BrowserPref; engine: Engine; approvals: string[]; needs: string[] };
 type RunEv = { seq: number; at: number; kind: string; text: string };
@@ -93,10 +95,27 @@ const ZONES = [
   DEFAULT_TZ, "Asia/Bangkok", "Asia/Singapore", "Asia/Tokyo", "Asia/Seoul", "Australia/Sydney",
   "Europe/London", "Europe/Paris", "America/New_York", "America/Los_Angeles", "UTC",
 ];
-// Kết quả có artifact: tài liệu Markdown hiện thẳng như văn bản, loại khác hiện thành khối mã.
 // Thông báo của máy chủ lưu chữ tiếng Việt cố định: hiện theo ngôn ngữ giao diện khi chữ đó có trong từ điển.
 const noticeText = (x: { kind?: string }, s: string) => (x.kind === "notice" ? trKey(s) : s);
-const readable = (text: string) => (hasArtifacts(text) ? splitArtifacts(text).map((sg) => (sg.kind === "text" ? sg.text : sg.art.type === "markdown" ? `\n${sg.art.content}\n` : artifactsAsCode(`<artifact identifier="${sg.art.ident}" type="${sg.art.type}" title="${sg.art.title}">\n${sg.art.content}\n</artifact>`))).join("") : text);
+/** Máy chủ giữ tối đa chừng này chữ của một kết quả (server/tasks.ts keepResult): dài hơn thì artifact cuối bị cắt. */
+const KEPT_TEXT = 60_000;
+/** Chữ kết quả như trong đoạn chat: mỗi artifact một thẻ, bấm là mở đoạn chat kết quả cùng khung xem artifact đó. Riêng
+ *  tài liệu Markdown hiện thẳng như văn bản để đọc ngay tại đây. */
+function ResultText({ text, say, onArt }: { text: string; say: (m: string) => void; onArt: (ident: string) => void }) {
+  const segs = useMemo(() => splitArtifacts(text), [text]);
+  const arts = useMemo(() => artState([text]), [text]);
+  const cut = text.length >= KEPT_TEXT;
+  return <div className="mdx">{segs.map((sg, i) => {
+    if (sg.kind === "text") return <Markdown key={i} text={sg.text} say={say} />;
+    const id = sg.art.ident, first = segs.findIndex((g) => g.kind === "art" && g.art.ident === id) === i;
+    const art = arts.get(id);
+    if (!first || !art) return null;
+    if (art.type === "markdown") return <Markdown key={i} text={art.content} say={say} />;
+    // Bản lưu bị cắt không có nghĩa là model viết dở: đoạn chat kết quả vẫn giữ bản đầy đủ.
+    return <ArtifactCard key={i} art={cut ? { ...art, complete: true } : art} version={art.v} total={art.v}
+      active={false} live={false} fix={art.fix} onOpen={() => onArt(id)} />;
+  })}</div>;
+}
 const z = (n: number) => String(n).padStart(2, "0");
 // "14:05" trong hôm nay, "14:05 · 26/10" các ngày khác.
 const when = (t: number) => { const d = new Date(t), hm = `${z(d.getHours())}:${z(d.getMinutes())}`; return d.toDateString() === new Date().toDateString() ? hm : `${hm} · ${z(d.getDate())}/${z(d.getMonth() + 1)}`; };
@@ -507,7 +526,8 @@ function ResultBody({ x, task, say, onOpenChat, onRetry, reload, onStop }: BodyP
         : <>
           {x.status === "stopped"
             && <p className="tk-note"><I.Stop size={14} /><span>{tr("Bạn đã dừng việc này.")}</span></p>}
-          {x.text && <div className="mdx"><Markdown text={readable(noticeText(x, x.text))} say={say} /></div>}
+          {x.text && <ResultText text={noticeText(x, x.text)} say={say}
+            onArt={(ident) => onOpenChat(x.title, x.text, x.chat, ident)} />}
         </>}
       {real && x.status === "running" && <RunSteer run={x.run} say={say} onSent={() => setLog(true)} />}
       {props.length > 0 && <div className="tk-props-in"><b>{tr("Đề xuất của lần chạy này")}</b>{props.map((p) => (
@@ -740,7 +760,6 @@ export function AutopilotPage({ say, onOpenChat }: { say: (m: string) => void; m
           <button role="tab" aria-selected={tab === "approve"} className={tab === "approve" ? "on" : ""} onClick={() => setTab("approve")}>{tr("Cần duyệt")}{pending.length > 0 && <i className="tk-badge warn">{pending.length}</i>}</button>
           <button role="tab" aria-selected={tab === "jobs"} className={tab === "jobs" ? "on" : ""} onClick={() => setTab("jobs")}>{tr("Việc tự động")}{(tasks?.length ?? 0) > 0 && <i className="tk-count">{tasks!.length}</i>}</button>
         </div>
-        <span style={{ flex: 1 }} />
         {tab === "results" && (tasks?.length ?? 0) > 1 && <Dropdown className="tk-filter" label="Lọc theo việc" align="end" minWidth={220} value={filter} onChange={setFilter} options={[{ value: "", label: "Mọi việc" }, ...tasks!.map((t) => ({ value: t.id, label: t.title, notr: true }))]} />}
         {tab === "results" && unread > 0 && !bkR.on && <button className="btn" onClick={() => read("all")}>{tr("Đánh dấu đã đọc hết")}</button>}
         {tab === "results" && <BulkButton b={bkR} />}

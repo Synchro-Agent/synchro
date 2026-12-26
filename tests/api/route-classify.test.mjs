@@ -385,6 +385,17 @@ console.log("11. Hội thoại nhiều lượt: trả lời câu hỏi lại, l�
   for (const [t, want] of [["Slide giới thiệu công ty", "build"], ["App quản lý chi tiêu", "build"], ["Lập ngân sách đám cưới 200 triệu", "analyze"], ["Lập thực đơn giảm cân 7 ngày", "analyze"], ["Quy trình tuyển dụng nhân viên bán hàng", "analyze"], ["Nội dung fanpage 1 tháng cho shop quần áo", "write"], ["kế hoạch marketing quý 4", "analyze"], ["Thông cáo báo chí ra mắt sản phẩm", "write"], ["tìm giúp mình khách sạn Đà Nẵng dưới 1 triệu", "act"], ["mở youtube tìm nhạc lofi", "act"]]) {
     ok(R.taskOf(q(t)) === want && !R.needsNoTools(q(t)), `việc không có động từ “${t}” → ${want}, không đi đường nhanh`, R.taskOf(q(t)));
   }
+  for (const t of ["Mình muốn có slide về lịch sử Huế", "Cho mình bộ slide về Hội An", "Tôi muốn một bài thuyết trình về hệ mặt trời",
+    "Soạn bài trình bày về cuộc đời Marie Curie", "Lập bộ slide về chiến dịch Điện Biên Phủ", "minh can 1 bo slide 20 trang ve sao tho",
+    "Mình muốn slide về cách pha cà phê", "I want a slide deck about Marie Curie", "I'd like a slide deck on coffee history",
+    "Generate a presentation about the history of coffee", "Put together a deck on black holes"]) {
+    ok(R.taskOf(q(t)) === "build" && !R.needsNoTools(q(t)) && R.difficulty(q(t)).score >= 3, `xin bộ slide “${t}” là làm sản phẩm`,
+      JSON.stringify([R.taskOf(q(t)), R.difficulty(q(t)).score]));
+  }
+  for (const t of ["Mình muốn slide này ngắn hơn", "mình cần slide 3 đổi màu", "Mình cần bộ slide thì làm sao", "I like presentations",
+    "I need a deck of cards", "mình muốn thuyết trình tự tin hơn", "I need a title for my presentation about whales"]) {
+    ok(R.taskOf(q(t)) !== "build", `“${t}” không phải xin bộ slide mới`, R.taskOf(q(t)));
+  }
   for (const t of ["App là gì?", "quy trình tuyển dụng là gì"]) ok(R.taskOf(q(t)) === "qa", `hỏi về danh từ “${t}” vẫn là hỏi đáp`, R.taskOf(q(t)));
   for (const t of ["web bị lỗi 500", "app của mình bị crash khi mở", "sửa lỗi này: TypeError undefined", "lỗi này là sao: Cannot read properties of undefined"]) {
     ok(R.taskOf(q(t)) === "debug" && !R.needsNoTools(q(t)), `báo lỗi ngắn “${t}” là gỡ lỗi`, R.taskOf(q(t)));

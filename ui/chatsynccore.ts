@@ -56,7 +56,8 @@ type ChatLike = { id: number; msgs?: MsgLike[]; upd?: number };
 export const lastTime = (c: ChatLike) => (c.msgs ?? []).reduce((a, m) => Math.max(a, m.time ?? 0), c.upd ?? c.id ?? 0);
 
 /** Bản lưu của đoạn chat: như bản lưu trong trình duyệt từ trước tới nay (mọi tin coi như xong, bỏ dòng tiến độ). */
-export const serialChat = (c: { msgs: object[] }) => JSON.stringify({ ...c, msgs: c.msgs.map((m) => ({ ...m, done: true, prog: undefined })) });
+export const serialChat = (c: { msgs: object[] }) =>
+  JSON.stringify({ ...c, msgs: c.msgs.map((m) => ({ ...m, done: true, prog: undefined, tok: undefined })) });
 
 /** Bản lưu của dự án: không lưu hai lần chữ của tài liệu (đoạn nhỏ tính lại từ chữ khi cần, llm.ts). */
 export const serialProject = (p: { ctx?: { text?: string; chunks?: string[] }[] }) => JSON.stringify(p.ctx?.some((c) => c.chunks && c.text !== undefined) ? { ...p, ctx: p.ctx.map((c) => { if (c.text === undefined) return c; const { chunks: _c, ...rest } = c; return rest; }) } : p);

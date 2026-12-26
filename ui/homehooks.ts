@@ -69,7 +69,7 @@ export function usePageSetup(boot: BootData | null | undefined) {
   useEffect(() => installTips(), []);
   useEffect(() => installFloatFit(), []);
   useEffect(() => installA11y(), []);
-  // Chuyển động trang trí (motion.ts: vệt chọn trượt, ánh sáng trên viền ô soạn tin): tải lúc rảnh, ngoài gói JS tải
+  // Chuyển động trang trí (motion.ts: thu / mở thanh bên, chuyển cảnh, khung bên phải): tải lúc rảnh, ngoài gói JS tải
   // đầu. Safari chưa có requestIdleCallback.
   useEffect(() => {
     let off: (() => void) | undefined, dead = false;
@@ -98,7 +98,7 @@ export function useBackdrop(shell: boolean) {
     const go = () => import("./backdrop/boot").then((m) => { if (!dead) stop = m.mount(kind); })
       .catch((e) => console.warn("backdrop", e));
     const idle = typeof requestIdleCallback === "function";
-    const id = idle ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 300);
+    const id = idle ? requestIdleCallback(go, { timeout: 800 }) : setTimeout(go, 300);
     return () => {
       dead = true; stop?.();
       if (idle) cancelIdleCallback(id as number); else clearTimeout(id as ReturnType<typeof setTimeout>);

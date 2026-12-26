@@ -102,11 +102,27 @@ export async function cliRss(): Promise<CliRss> {
 }
 registerMemProbe("cli", cliRss);
 
+// Thư mục đã tạo trong đời tiến trình này. Có user riêng của engine thì Synchro không nhìn được vào thư mục 0700 của
+// user đó: existsSync luôn báo "chưa có", nên mỗi lượt từng chạy lại vài lần sudo mkdir cho đúng những thư mục cũ trước
+// khi mở CLI. removeDir xóa thư mục thì quên theo; thư mục bị xóa từ bên ngoài thì spawnCli thấy lỗi vào thư mục và quên hết.
+const madeDirs: Map<string, Promise<void>> = ((globalThis as { __synchroMadeDirs?: Map<string, Promise<void>> })
+  .__synchroMadeDirs ??= new Map());
 /** Tạo thư mục (quyền 0700) trong nhà engine. */
 export async function makeDir(dir: string): Promise<void> {
   if (!engineUser()) { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); fs.chmodSync(dir, 0o700); return; }
-  if (!fs.existsSync(dir)) await asEngine("mkdir", ["-p", "-m", "700", dir]);
+  const had = madeDirs.get(dir);
+  if (had) return had;
+  if (fs.existsSync(dir)) return;
+  const p = asEngine("mkdir", ["-p", "-m", "700", dir]);
+  if (madeDirs.size > 5000) madeDirs.clear();
+  madeDirs.set(dir, p);
+  try { await p; } catch (e) { madeDirs.delete(dir); throw e; }
 }
+const forgetDir = (dir: string) => {
+  for (const d of madeDirs.keys()) if (d === dir || d.startsWith(dir + path.sep)) madeDirs.delete(d);
+};
+// env -C, bwrap --chdir / --bind: thư mục làm việc hay thư mục đăng nhập không còn.
+const NO_DIR = /cannot change directory|can't chdir|can't find source path/i;
 /** Ghi một tệp (quyền 0600) trong nhà engine bằng user của engine, tạo thư mục cha nếu chưa có (tệp đính kèm cho CLI đọc). */
 export async function writeEngineFile(file: string, data: Buffer): Promise<void> {
   const home = path.resolve(engineHome());
@@ -123,12 +139,29 @@ export async function listEngineDir(dir: string): Promise<string[]> {
   const r = await runCmd("sudo", sudoArgs(u, "ls", ["-1", dir]));
   return r.ok ? r.stdout.split("\n").filter(Boolean) : [];
 }
+/** Xóa các tệp tên bắt đầu bằng prefix, đã quá minutes phút, nằm ngay trong một thư mục của nhà engine. */
+export async function dropOldFiles(dir: string, prefix: string, minutes: number): Promise<void> {
+  const home = path.resolve(engineHome()), u = engineUser();
+  if (!path.resolve(dir).startsWith(home + path.sep)) throw new Error("Đường dẫn nằm ngoài thư mục engine.");
+  if (u) {
+    const old = [dir, "-maxdepth", "1", "-type", "f", "-name", `${prefix}*`, "-mmin", `+${minutes}`, "-delete"];
+    const r = await runCmd("sudo", sudoArgs(u, "find", old));
+    if (!r.ok) throw new Error(r.err.trim().slice(0, 200));
+    return;
+  }
+  for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+    const at = path.join(dir, f);
+    if (f.startsWith(prefix) && Date.now() - fs.statSync(at).mtimeMs > minutes * 60_000) fs.rmSync(at, { force: true });
+  }
+}
 /** Xóa hẳn một thư mục trong nhà engine (chỉ nhận đường dẫn nằm trong nhà engine). */
 export async function removeDir(dir: string): Promise<void> {
   const home = path.resolve(engineHome());
   if (!path.resolve(dir).startsWith(home + path.sep)) throw new Error("Đường dẫn nằm ngoài thư mục engine.");
   if (!engineUser()) { fs.rmSync(dir, { recursive: true, force: true }); return; }
-  await asEngine("rm", ["-rf", "--", dir]);
+  // Quên cả sau khi xóa: lượt khác có thể vừa tạo lại trong lúc rm đang chạy.
+  forgetDir(dir);
+  await asEngine("rm", ["-rf", "--", dir]).finally(() => forgetDir(dir));
 }
 
 /** Xóa tệp và thư mục có tên chứa mã phiên trong thư mục đăng nhập của một CLI: lịch sử phiên chứa nguyên văn đoạn chat. Tìm theo tên thay vì đoán cấu trúc của từng hãng
@@ -177,6 +210,13 @@ function sessionIds(dir: string): Promise<{ ids: Set<string>; ok: boolean }> {
 }
 /** Chụp mã phiên trước lượt; sweep(): xóa các mã mới, ngay nếu không còn lượt nào chạy, không thì khi lượt cuối xong (chạy nền, không bắt người dùng chờ). */
 export async function watchSessions(dir: string) {
+  const w = watchSessionsNow(dir);
+  await w.ready;
+  return w;
+}
+/** Như watchSessions nhưng không đợi chụp xong: phần chuẩn bị khác của lượt chạy cùng lúc. CLI chỉ được khởi động sau
+ *  ready (TurnRequest.ready), không thì phiên của chính lượt này lẫn vào danh sách "đã có từ trước". */
+export function watchSessionsNow(dir: string) {
   const w = watchOf(dir);
   w.watching++; w.busy++;
   // Lưới an toàn: lượt nào quên gọi sweep (lỗi giữa chừng) cũng chỉ giữ busy tới trần thời gian của một lượt, việc dọn của các lượt khác không bị treo mãi.
@@ -184,14 +224,16 @@ export async function watchSessions(dir: string) {
   const unhold = () => { if (held) { held = false; w.busy--; } };
   const timer = setTimeout(() => { unhold(); flush(w); }, MAX_TURN_MS + 60_000);
   timer.unref?.();
-  const before = await sessionIds(dir);
+  const snap = sessionIds(dir);
   const close = () => { if (--w.watching <= 0) w.seen.clear(); };
   let swept = false;
   return {
+    ready: snap.then(() => {}),
     sweep: async () => {
       if (swept) return;
       swept = true;
       clearTimeout(timer); unhold();
+      const before = await snap;
       // Không chụp được danh sách trước lượt thì không biết mã nào là mới: để sót còn hơn xóa nhầm phiên của đoạn chat.
       if (!before.ok) { close(); flush(w); return; }
       const run = async (): Promise<void> => {
@@ -307,6 +349,8 @@ export type RunOpts = {
   signal?: AbortSignal;
   /** Chạy trong pseudo-terminal (qua lệnh `script`) cho CLI cần terminal khi đăng nhập. */
   pty?: boolean;
+  /** Việc nền không ai đứng chờ: chạy ở mức ưu tiên CPU thấp, nhường lượt của người dùng trên máy ít nhân. */
+  low?: boolean;
 };
 export type Exit = { code: number | null; signal: string | null; timedOut: boolean; aborted: boolean; idle?: boolean };
 export type Proc = {
@@ -316,6 +360,8 @@ export type Proc = {
   stderr: () => string;
   write: (s: string) => void;
   kill: () => void;
+  /** Tiến trình chính đã thoát, đầu ra đã đọc hết. done tới sau: còn đọc cây tiến trình và dọn con cháu. */
+  exited: Promise<Exit>;
   done: Promise<Exit>;
 };
 
@@ -402,7 +448,9 @@ export function spawnCli(bin: string, args: string[], o: RunOpts = {}): Proc {
   ensureNoBrowser();
   const env = { ...cleanEnv(o.env), [CLI_OWNER]: String(process.pid), ...(o.pty ? { TERM: "xterm-256color" } : {}) };
   const c = command(bin, args, env, !!o.pty, o.cwd ?? engineHome());
-  const child = spawn(c.file, c.argv, { cwd: c.cwd, env: c.env as NodeJS.ProcessEnv, detached: true, stdio: ["pipe", "pipe", "pipe"] });
+  // nice đứng ngoài cùng: sudo, bwrap và mọi tiến trình con thừa hưởng mức ưu tiên.
+  const [file, argv] = o.low ? ["/usr/bin/nice", ["-n", "10", c.file, ...c.argv]] : [c.file, c.argv];
+  const child = spawn(file, argv, { cwd: c.cwd, env: c.env as NodeJS.ProcessEnv, detached: true, stdio: ["pipe", "pipe", "pipe"] });
   let err = "", timedOut = false, aborted = false, idle = false, killer: NodeJS.Timeout | null = null, lastOut = Date.now();
   child.stderr!.on("data", (d) => { lastOut = Date.now(); err = (err + d.toString()).slice(-20_000); });
   child.stdout!.on("data", () => { lastOut = Date.now(); });
@@ -431,11 +479,15 @@ export function spawnCli(bin: string, args: string[], o: RunOpts = {}): Proc {
   const idler = idleMs ? setInterval(() => { if (Date.now() - Math.max(lastOut, o.alive?.() ?? 0) > idleMs) { timedOut = idle = true; kill(); } }, Math.min(15_000, idleMs / 4)) : null;
   const onAbort = () => { aborted = true; kill(); };
   if (o.signal) { if (o.signal.aborted) onAbort(); else o.signal.addEventListener("abort", onAbort, { once: true }); }
+  let left: (e: Exit) => void = () => {};
+  const exited = new Promise<Exit>((ok) => { left = ok; });
   const done = new Promise<Exit>((ok) => child.on("close", (code, signal) => {
     clearTimeout(timer); if (idler) clearInterval(idler); if (killer) clearTimeout(killer); o.signal?.removeEventListener("abort", onAbort);
     if (pid) liveClis.delete(pid);
     // Tiến trình chính đã thoát nhưng con cháu có thể còn: dọn cả nhóm rồi mới báo xong (như khi còn gọi đồng bộ).
     const exit: Exit = { code, signal, timedOut, aborted, ...(idle ? { idle } : {}) };
+    if (code && NO_DIR.test(err)) madeDirs.clear();
+    left(exit);
     void killGroup("SIGKILL").catch(() => {}).then(() => ok(exit));
   }));
   child.on("error", (e) => { err += String(e.message); });
@@ -444,8 +496,26 @@ export function spawnCli(bin: string, args: string[], o: RunOpts = {}): Proc {
   if (o.stdin !== undefined) { child.stdin!.end(o.stdin); }
   const rl = readline.createInterface({ input: child.stdout! });
   const lines = (async function* () { for await (const l of rl) yield o.pty ? stripAnsi(l) : l; })();
-  return { child, lines, stderr: () => (o.pty ? stripAnsi(err) : err), write: (s) => { try { child.stdin!.write(s); } catch {} }, kill, done };
+  return { child, lines, stderr: () => (o.pty ? stripAnsi(err) : err), write: (s) => { try { child.stdin!.write(s); } catch {} }, kill, exited, done };
 }
+
+// ---------------------------------------------------------------- phiên đang được CLI cũ nhả ra
+// Câu trả lời đã xong mà CLI còn vài trăm mili giây nữa mới thoát: lượt kết thúc ngay, nhưng câu kế tiếp nối đúng phiên
+// đó phải đợi CLI cũ ghi xong phiên rồi thoát hẳn, không thì mở phải bản thiếu lượt vừa rồi.
+const leaving: Map<string, Promise<unknown>> = ((globalThis as { __synchroLeaving?: Map<string, Promise<unknown>> })
+  .__synchroLeaving ??= new Map());
+const LEAVE_MS = 10_000;
+/** CLI của lượt đã xong còn đang thoát (dir: thư mục đăng nhập). Không tự thoát thì bị tắt. */
+export function leaveSession(dir: string, session: string, p: Pick<Proc, "done" | "kill">) {
+  const key = `${dir}\0${session}`, t = setTimeout(p.kill, LEAVE_MS);
+  t.unref?.();
+  leaving.set(key, p.done);
+  void p.done.finally(() => { clearTimeout(t); if (leaving.get(key) === p.done) leaving.delete(key); });
+}
+/** Chờ CLI cũ của phiên này thoát hẳn (không có thì xong ngay). */
+export const sessionLeft = async (dir: string, session: string): Promise<void> => {
+  await leaving.get(`${dir}\0${session}`);
+};
 
 /** Chạy tới khi xong, trả toàn bộ đầu ra (lệnh ngắn: --version, auth status…). */
 export async function runCli(bin: string, args: string[], o: RunOpts = {}) {

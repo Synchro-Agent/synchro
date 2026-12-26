@@ -6,6 +6,7 @@ import type { Target } from "./providers";
 import type { Effort } from "../shared/catalog";
 import { noteResponse, type CallTime } from "./usage";
 import { noteProviderResponse } from "./tracing";
+import { stage } from "./runs/live";
 import { learnFromRetry, modelParams } from "./modelreg";
 import { visionUnsupported } from "../shared/modelrules";
 import { classify, noteOddRefusal } from "./ai/errors";
@@ -123,6 +124,16 @@ const HEAD: Record<number, string> = {
   404: "Không tìm thấy model hoặc địa chỉ API (404): ",
   429: "Nhà cung cấp đang giới hạn lượt gọi hoặc hết hạn mức (429): ",
 };
+/** Câu cho người dùng của các mã trên. Chữ của hãng đi sau HEAD là tiếng Anh, có khi kèm mã tổ chức của khóa: chỉ quản
+ *  trị viên thấy, ở phần chi tiết của thẻ lỗi. */
+const KEY_BAD = "Khóa API của hãng này bị từ chối. Quản trị viên cần kiểm tra khóa ở Cài đặt → Providers. "
+  + "Trong lúc chờ, hãy chọn model khác.";
+const SAY: Record<number, string> = {
+  401: KEY_BAD, 403: KEY_BAD,
+  402: "Khóa API của hãng này đã hết số dư, quản trị viên cần nạp thêm. Trong lúc chờ, hãy chọn model khác.",
+  404: "Không tìm thấy model này ở địa chỉ API của hãng. Hãy chọn model khác.",
+  429: "Hãng của model này đang giới hạn lượt gọi hoặc đã hết hạn mức. Hãy thử lại sau ít phút hoặc chọn model khác.",
+};
 // Đọc lỗi của nhà cung cấp thành một câu ngắn dễ hiểu.
 async function fail(r: Response, model: string): Promise<never> {
   const text = await r.text(), detail = text.slice(0, 500);
@@ -151,15 +162,15 @@ async function fail(r: Response, model: string): Promise<never> {
  */
 export function vendorSay(e: HttpErr): string {
   const s = e.status, m = e.message;
-  if (e.info.kind !== "vendor" || HEAD[s] || m === MID_CUT) return m;
+  if (e.info.kind !== "vendor" || m === MID_CUT) return m;
+  if (SAY[s]) return SAY[s];
   if (s === 413 || /prompt is too long|context[ _-]?length|maximum context|too many tokens|input is too long/i.test(m))
     return "Đoạn chat đã quá dài với model này. Hãy nén đoạn chat, mở đoạn chat mới hoặc chọn model có ngữ cảnh lớn "
       + "hơn.";
   if (s === 529 || classify(m) === "rate")
     return "Hãng của model này đang quá tải. Hãy thử lại sau ít phút hoặc chọn model khác.";
   if (s >= 500) return "Hãng của model này đang gặp sự cố. Hãy thử lại sau ít phút hoặc chọn model khác.";
-  return `Hãng không nhận yêu cầu này (mã ${s}). Hãy chọn model khác hoặc mở đoạn chat mới; `
-    + "nội dung lỗi nằm ở phần chi tiết.";
+  return `Hãng không nhận yêu cầu này (mã ${s}). Hãy chọn model khác hoặc mở đoạn chat mới.`;
 }
 
 // ---- Truyền chữ theo thời gian thực (SSE) ----
@@ -236,6 +247,7 @@ export function searchResults(blocks: ABlock[], cite: Citer) {
 async function anthropicStream(r: Response, onDelta: OnDelta, signal?: AbortSignal, onBlock?: (b: ABlock) => void) {
   let msg: Record<string, unknown> & { content: ABlock[]; usage?: Record<string, number> } = { content: [] };
   let prev = "", wrote = false, ended = false;
+  stage({ p: "sent" });
   for await (const ev of sse(r, signal)) {
     const d = parse(ev.data);
     if (!d) continue;
@@ -245,6 +257,7 @@ async function anthropicStream(r: Response, onDelta: OnDelta, signal?: AbortSign
       msg.content[d.index] = { ...d.content_block, ...(t === "tool_use" || t === "server_tool_use" ? { _json: "" } : {}) };
       if (t === "text" && wrote && prev !== "text") onDelta("\n\n");
       if (t !== "thinking" && t !== "redacted_thinking") prev = t;
+      else stage({ p: "think" });
     } else if (d.type === "content_block_delta") {
       const b = msg.content[d.index], x = d.delta ?? {};
       if (!b) continue;
@@ -508,10 +521,12 @@ export const respTools = (tools: { name: string; description: string; input_sche
 // Responses: chữ đến qua response.output_text.delta, đối tượng hoàn chỉnh nằm trong response.completed.
 async function responsesStream(r: Response, onDelta: OnDelta, signal?: AbortSignal, onItem?: (it: Item) => void) {
   let done: Record<string, unknown> | null = null;
+  stage({ p: "sent" });
   for await (const ev of sse(r, signal)) {
     const d = parse(ev.data);
     if (!d) continue;
     if (d.type === "response.output_text.delta" && typeof d.delta === "string") onDelta(d.delta);
+    else if (d.type === "response.output_item.added" && d.item?.type === "reasoning") stage({ p: "think" });
     else if (d.type === "response.output_item.done" && d.item) onItem?.(d.item);
     else if (d.type === "response.completed" || d.type === "response.incomplete") done = d.response;
     else if (d.type === "response.failed") throw midErr(d.response?.error);
@@ -548,6 +563,7 @@ async function chatStream(r: Response, onDelta: OnDelta, signal?: AbortSignal) {
   let content = "", finish: string | null = null, usage: unknown = undefined, id = "", ended = false;
   const calls: TCall[] = [];
   const extra: Record<string, unknown> = {};
+  stage({ p: "sent" });
   for await (const ev of sse(r, signal)) {
     if (ev.data === "[DONE]") { ended = true; break; }
     const d = parse(ev.data);
@@ -560,6 +576,7 @@ async function chatStream(r: Response, onDelta: OnDelta, signal?: AbortSignal) {
     if (ch.finish_reason) finish = ch.finish_reason;
     const x = ch.delta ?? {};
     if (typeof x.content === "string" && x.content) { content += x.content; onDelta(x.content); }
+    else if (x.reasoning_content || x.reasoning) stage({ p: "think" });
     for (const tc of (x.tool_calls ?? []) as TCall[]) {
       const i = tc.index ?? calls.length;
       const cur = (calls[i] ??= { id: "", type: "function", function: { name: "", arguments: "" } });

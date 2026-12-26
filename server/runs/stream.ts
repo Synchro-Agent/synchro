@@ -4,6 +4,7 @@
 //   event: clock     {now}                                        lúc mở và mỗi 15 giây (giờ máy chủ, thay cho dòng ping trống)
 //   id: <seq>        event: step  <dữ liệu bước>                  RunEvent của lượt chat / tác vụ, AgentEvent của lượt Code
 //   event: delta     {s, t?, reset?}                              chữ đang viết (chỉ lượt chat / tác vụ; gom lại khi trình duyệt nhận chậm)
+//   event: stage     {p, who?, n?}                                đang chờ ở đâu khi chưa có chữ (shared/stage.ts)
 //   event: snapshot  {s, text}                                    phần chữ đã viết, một lần khi (nối lại) giữa chừng
 //   event: done      {status, …}                                  kết thúc; luồng đóng sau khung này
 // Nối lại bằng Last-Event-ID hoặc ?after=<seq>: chỉ gửi bước sau mốc đó. Lượt chat đọc bằng EventSource (ui/llm.ts), lượt Code đọc bằng
@@ -13,6 +14,7 @@
 import "server-only";
 import { deltaGate } from "../ssedeltas";
 import type { Delta } from "./types";
+import type { Stage } from "../../shared/stage";
 
 export type Wire = "sse" | "ndjson";
 export type Step = { seq: number; data: Record<string, unknown> };
@@ -20,6 +22,7 @@ export type Head = { id: string; kind: string; status: string; running: boolean;
 /** Dữ liệu khung done; NDJSON kiểu cũ chỉ dùng s và stopped. */
 export type End = Record<string, unknown> & { s?: number; stopped?: boolean };
 export type Sink = { step: (s: Step) => void; delta: (d: Delta) => void; done: (e: End) => void;
+  stage?: (s: Stage) => void;
   /** Lượt chuyển sang tiến trình khác: đóng luồng để trình duyệt nối lại, tới bản mới. */
   close: () => void };
 /** Một lượt nhìn từ luồng. Luồng đăng ký trước rồi mới đọc lại (head → replay → snapshot → ended), nên không lỡ bước nào ở giữa. */
@@ -29,6 +32,8 @@ export type RunSource = {
   replay: () => Iterable<Step>;
   /** Chữ đang viết; null khi lượt không chạy trong tiến trình này (khi đó luồng hỏi poll nếu có). */
   snapshot?: () => { s: number; text: string } | null;
+  /** Giai đoạn chờ đã phát gần nhất: người vừa mở kết nối thấy ngay, không chờ lần đổi sau. */
+  stage?: () => Stage | undefined;
   ended: () => End | null;
   /** Lượt chạy ở tiến trình khác: đọc lại kho dùng chung mỗi pollMs (bước, kết quả cuối). null: lượt không còn. */
   poll?: () => { steps: Iterable<Step>; ended: End | null } | null;
@@ -65,12 +70,13 @@ export function runResponse(src: RunSource, o: { after: number; signal: AbortSig
       // sent: bước đã gửi (theo seq) — sự kiện trực tiếp, lần đọc lại và vòng hỏi cơ sở dữ liệu (lượt ở tiến trình khác) không gửi trùng.
       const step = (st: Step) => { if (st.seq <= sent) return; sent = st.seq; flushDeltas(); if (sse) send(sseFrame("step", st.data, st.seq)); else line({ ...st.data, s: st.seq }); };
       const delta = (d: Delta) => { if (sse) gate.push(d); };
+      const stage = (s: Stage) => { flushDeltas(); if (sse) send(sseFrame("stage", s)); };
       const done = (e: End) => { flushDeltas(); if (sse) send(sseFrame("done", e)); else line({ t: "end", s: e.s, stopped: e.stopped }); end(); };
       // Giờ máy chủ lúc mở luồng và mỗi 15 giây: đồng hồ trong khung chat theo giờ máy chủ (ui/clock.ts). NDJSON kiểu cũ: dòng trống giữ kết nối.
       const clock = () => { flushDeltas(); send(sse ? `event: clock\ndata: {"now":${Date.now()}}\n\n` : "\n"); };
       const ping = setInterval(clock, PING_MS);
       // Đăng ký trước rồi mới đọc lại trạng thái, để không lỡ bước nào xảy ra ở giữa.
-      unsub = src.subscribe({ step, delta, done, close: end });
+      unsub = src.subscribe({ step, delta, stage, done, close: end });
       stop = end;
       const head = src.head();
       if (sse) { send("retry: 2000\n\n"); send(sseFrame("run", head)); clock(); }
@@ -78,6 +84,9 @@ export function runResponse(src: RunSource, o: { after: number; signal: AbortSig
       for (const st of src.replay()) step(st);
       const snap = src.snapshot?.() ?? null;
       if (snap?.text && sse) send(sseFrame("snapshot", snap));
+      // Bước đã có chữ thì giai đoạn đã bị bỏ (live.ts delta): còn giai đoạn là model đang nghĩ, dù chữ đã ghim vẫn hiện.
+      const at = src.stage?.();
+      if (at) stage(at);
       const fin = src.ended();
       if (fin) done(fin);
       if (ended) return;

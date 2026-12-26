@@ -12,6 +12,16 @@ export const ERR_VI2EN: Record<string, string> = {
     + "policy. Your connection is fine. Pick another model or reword the request.",
   "Hãng của model này đang quá tải. Hãy thử lại sau ít phút hoặc chọn model khác.":
     "This model's provider is overloaded. Try again in a few minutes or pick another model.",
+  "Hãng của model này đang giới hạn lượt gọi hoặc đã hết hạn mức. Hãy thử lại sau ít phút hoặc chọn model khác.":
+    "This model's provider is rate limiting calls or its quota has run out. Try again in a few minutes or pick another "
+    + "model.",
+  ["Khóa API của hãng này bị từ chối. Quản trị viên cần kiểm tra khóa ở Cài đặt → Providers. "
+    + "Trong lúc chờ, hãy chọn model khác."]: "This provider rejected the API key. An admin needs to check the key in "
+    + "Settings → Providers. Meanwhile, pick another model.",
+  "Khóa API của hãng này đã hết số dư, quản trị viên cần nạp thêm. Trong lúc chờ, hãy chọn model khác.":
+    "This provider's API key is out of credit, and an admin needs to top it up. Meanwhile, pick another model.",
+  "Không tìm thấy model này ở địa chỉ API của hãng. Hãy chọn model khác.":
+    "This model wasn't found at the provider's API address. Pick another model.",
   "Hãng không còn cung cấp model này. Hãy chọn model khác.":
     "The provider no longer offers this model. Pick another model.",
   "Hãng trả về danh sách model trống nên Synchro giữ danh sách cũ.":
@@ -36,6 +46,9 @@ const WHY: Record<string, string> = {
 const why = `(${Object.keys(WHY).join("|")})`;
 type Rule = [RegExp, (m: RegExpMatchArray) => string];
 export const ERR_RULES_EN: Rule[] = [
+  [/^Hãng không nhận yêu cầu này \(mã (\d+)\)\. Hãy chọn model khác hoặc mở đoạn chat mới\.$/,
+    (m) => `The provider didn't accept this request (code ${m[1]}). Pick another model or start a new chat.`],
+  // Câu của bản trước, còn trong các đoạn chat đã lưu.
   [/^Hãng không nhận yêu cầu này \(mã (\d+)\)\. Hãy chọn model khác hoặc mở đoạn chat mới; nội dung lỗi nằm ở phần /,
     (m) => `The provider didn't accept this request (code ${m[1]}). Pick another model or start a new chat. `
       + "The error is in the details."],

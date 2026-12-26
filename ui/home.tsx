@@ -27,6 +27,7 @@ import { toSpeech, VI } from "./voiceflow";
 import { ConnLoginWatcher } from "./connwatch";
 import { readBrowser, stopBrowserRead } from "./browserspeak";
 import { deltaSink } from "./deltasink";
+import { turnMarks } from "./turnmarks";
 import { applyEvent, QueueChips, type RunEv } from "./worklog";
 import { addedOf, addSteer, deadWaits, dropWaits, failBare, holdLater, holdWait, keepQueue, movedOn, nextQueued,
   readQueue,
@@ -545,7 +546,8 @@ function ModelPicker({ model, setModel, prefix }: { model: string; setModel: (m:
 // đang dùng khóa API thay gói (quay lại gói), hay cần đăng nhập lại.
 
 // Lượt lỗi → thông báo kèm tin nhắn. text: lời báo khi còn giữ được phần đã viết; không thì lời báo chính là nội dung tin (failed).
-const noticeOf = (d: Record<string, unknown>, text: string): Msg["notice"] => ({
+const noticeOf = (d: Record<string, unknown>, text: string, admin?: boolean): Msg["notice"] => ({
+  ...(admin && typeof d.detail === "string" && d.detail ? { why: d.detail } : {}),
   ...(text ? { text, partial: true } : { failed: true }),
   ...(typeof d.resetsAt === "number" ? { at: d.resetsAt } : {}),
   ...(d.switchTo && typeof (d.switchTo as { model?: unknown }).model === "string" ? { switchTo: d.switchTo as NonNullable<Msg["notice"]>["switchTo"] } : {}),
@@ -2185,7 +2187,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       if (run) cancelRun(run); else toDraft(id, []);
     }
     runs.current.delete(id);
-    patch(id, (ms) => ms.map((m) => (m.done ? m : { ...m, done: true, prog: undefined, ...(user !== false && m.role === "ai" ? { stopped: true, run: undefined, dur: Date.now() - m.time } : {}) })));
+    patch(id, (ms) => ms.map((m) => (m.done ? m : { ...m, done: true, prog: undefined, tok: undefined, ...(user !== false && m.role === "ai" ? { stopped: true, run: undefined, dur: Date.now() - m.time } : {}) })));
   };
   const capsRef = useRef(caps);
   capsRef.current = caps;
@@ -2207,6 +2209,12 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   };
   // Lượt tiếp theo của cùng câu trả lời (chạy tiếp sau khi duyệt công cụ) đếm bước lại từ đầu: bỏ số bước đã thấy của
   // lượt trước, không thì các bước đầu và tin nhắn thêm của lượt mới bị coi là đã có.
+  // Dòng nhật ký trùng chữ với giai đoạn đang hiện thì giữ số token, không để con số nhấp nháy.
+  const withProg = (m: Msg, prog: string, tok?: number): Msg =>
+    ({ ...m, prog, tok: tok ?? (m.prog === prog ? m.tok : undefined) });
+  const inView = (id: number) => viewRef.current === "chat" && curRef.current === id && !document.hidden;
+  // Lúc bấm Gửi của lượt đang chuẩn bị (performance.now), để đo cả phần chờ tệp trước khi lượt đi.
+  const sentAt = useRef(new Map<number, number>());
   const withRun = (m: Msg, run: string): Msg => ({ ...m, run, ...(m.run && m.run !== run ? { seq: undefined } : {}) });
   const workOf = (x?: Msg) => (x?.role === "ai" ? { parts: x.parts, plan: x.plan, orch: x.orch, seq: x.seq } : {});
   // avoid: "Chạy lại bằng model khác" dưới câu trả lời của chế độ Tự động — lượt này vẫn Tự động nhưng tránh model đó. Truyền theo lượt, không qua biến dùng chung:
@@ -2231,7 +2239,16 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     let usedSk: string[] = [], usedTl: string[] = [], libs: LibUse[] = [], via: string | null = null, viaTask: string | undefined;
     let outs: Msg["outs"] = [], trace: Msg["trace"] = [], cancelled = false, failed = false, said = "", notice: Msg["notice"], webs: Msg["webs"] = [];
     // Chữ đến theo thời gian thực, gộp lại vẽ khoảng 20 lần mỗi giây (deltaSink).
-    const sink = deltaSink(mine, (t) => patch(id, (ms) => (ms.length && ms[ms.length - 1].role === "ai" ? [...ms.slice(0, -1), { ...ms[ms.length - 1], text: t, prog: undefined }] : ms)));
+    const marks = turnMarks(sentAt.current.get(id));
+    sentAt.current.delete(id);
+    marks.hit("files");
+    const sink = deltaSink(mine, (t) => {
+      patch(id, (ms) => {
+        const m = ms[ms.length - 1];
+        return m?.role === "ai" ? [...ms.slice(0, -1), { ...m, text: t, prog: undefined, tok: undefined }] : ms;
+      });
+      marks.painted("paint");
+    });
     const onDelta = sink.push;
     // Bước của lượt: lời dẫn (chuyển từ chữ đang viết sang nhật ký), công cụ, kết quả, danh sách việc; tin nhắn thêm đã ghép
     // thì đóng phần trả lời trước, hiện tin người dùng, phần tiếp theo của lượt nằm ở câu trả lời mới bên dưới.
@@ -2250,12 +2267,15 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       const lastMsg = (f: (m: Msg) => Msg) => patch(id, (ms) => (ms.length && ms[ms.length - 1].role === "ai" ? [...ms.slice(0, -1), f(ms[ms.length - 1])] : ms));
       // Synchro Desktop đã kết nối: máy chủ đưa công cụ của máy (tệp, terminal, ứng dụng) vào lượt này. Thư mục đã
       // kết nối được quét lại trước, để model biết tệp nào mới, đã sửa, đã xóa từ lượt trước. Đoạn chat ẩn danh: thư
-      // mục chỉ quét trên máy, không gửi gì lên máy chủ.
-      await deskSync(String(id), !!chatsRef.current.find((c) => c.id === id)?.inc);
-      const deskT = await deskTurn(String(id));
+      // mục chỉ quét trên máy, không gửi gì lên máy chủ. Hai việc không cần kết quả của nhau nên chạy cùng lúc.
+      const [deskT] = await Promise.all([deskTurn(String(id)),
+        deskSync(String(id), !!chatsRef.current.find((c) => c.id === id)?.inc)]);
+      marks.hit("desk");
       reply = await callLLM(system, history, 1500, undefined, true, { project: pid, conv: id, studio: studio ?? chatsRef.current.find((c) => c.id === id)?.studio, recentSkills, pickedSkills: picked,
         onRun: (run) => { if (newRun(id, run, gen)) { started?.(); lastMsg((m) => withRun(m, run)); } },
-        onProgress: (prog) => { if (mine()) lastMsg((m) => ({ ...m, prog })); }, onDelta, onEvent, meta,
+        onProgress: (prog, tok) => { if (mine()) { sink.now(); lastMsg((m) => withProg(m, prog, tok)); } },
+        onDelta, onEvent, meta,
+        marks, front: () => inView(id),
         // Model của câu trả lời trước: người dùng chê ("làm lại", "sai rồi") thì chế độ Tự động đổi sang model khác.
         extra: { ...mixExtra(chatsRef.current.find((c) => c.id === id)),
           incognito: !!chatsRef.current.find((c) => c.id === id)?.inc,
@@ -2300,7 +2320,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       const d = e instanceof LLMError ? e.data : {};
       const kept = typeof d.text === "string" && d.text.trim() ? d.text : "";
       reply = kept || said;
-      notice = noticeOf(d, kept ? said : "");
+      notice = noticeOf(d, kept ? said : "", me?.isAdmin);
       if (Array.isArray(d.files)) outs = d.files as Msg["outs"];
       if (Array.isArray(d.trace)) trace = d.trace as Msg["trace"];
       if (Array.isArray(d.webSources)) webs = d.webSources as Msg["webs"];
@@ -2332,7 +2352,9 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const pjApplied = !cancelled && !!pr && !!(projectBrief(pr) || pr.mem?.[0] || getRelevantContext(pr, text).length);
     // Câu trả lời đã đầy đủ thì hiện ngay (trước đây câu không truyền theo thời gian thực phải chờ 1,6 giây rồi mới gõ dần từng chữ).
     patch(id, (m) => [...m.slice(0, -1), { ...workOf(m[m.length - 1]), role: "ai", text: reply, done: true, ...(insApplied ? { insApplied } : {}), ...(pjApplied ? { pjApplied } : {}), time: Date.now(), dur: Date.now() - t0, skills: usedSk.length ? usedSk : undefined, libs: libs.length ? libs : undefined, tools: usedTl.length ? usedTl : undefined, outs: outs?.length ? outs : undefined, ...(notice ? { notice } : {}), via: via ?? undefined, viaTask: via ? viaTask : undefined, webs: webs?.length ? webs : undefined, trace: trace?.length ? trace : undefined, stopped: cancelled || undefined }]);
+    const ran = runs.current.get(id);
     finishReply(id, reply, pr, history, via, notice?.text);
+    marks.painted("shown", () => marks.report(ran));
   };
   // Hỏi Có / Không trước khi dùng khóa API dùng chung thay cho gói đã hết hạn mức. Đồng ý: nhóm model của hãng đó chuyển sang model API
   // (tới khi gói hồi lại), chọn model tương đương và gửi lại lượt vừa lỗi. Không đồng ý: giữ nguyên gói.
@@ -2483,7 +2505,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const mine = () => gens.current.get(c.id) === gen;
     const meta: Partial<RunMeta> = {};
     // Chữ của lượt nối lại cũng gộp như lượt đang gửi (trước đây mỗi mẩu chữ dựng lại cả trang).
-    const sink = deltaSink(mine, (text) => set((m) => ({ ...m, text, prog: undefined })));
+    const sink = deltaSink(mine, (text) => set((m) => ({ ...m, text, prog: undefined, tok: undefined })));
     const onEvent = (ev: RunEv) => {
       if (!mine()) return;
       openBrowser(ev, c.id);
@@ -2495,7 +2517,9 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     // trang lần nữa vẫn nối được.
     const onRun = (run: string) => { if (newRun(c.id, run, gen)) { set((m) => withRun(m, run)); rid = run; } };
     attachRun(rid, { conv: c.id, meta, onRun, onEvent, onDelta: (text) => { if (mine()) sink.push(text); },
-      onProgress: (prog) => { if (mine()) set((m) => ({ ...m, prog })); } }).then((text) => {
+      front: () => inView(c.id),
+      onProgress: (prog, tok) => { if (mine()) { sink.now(); set((m) => withProg(m, prog, tok)); } },
+    }).then((text) => {
       sink.cancel();
       const used = meta.skills ?? [], libs = meta.libs ?? [], outs = meta.files ?? [], trace = meta.trace ?? [];
       const stopped = !!meta.cancelled;
@@ -2516,7 +2540,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       const tl = [...new Set(used.filter((u) => u.kind === "tool").map((u) => u.name))];
       const via = meta.route ?? null;
       const some = <T,>(l?: T[]) => (l?.length ? l : undefined);
-      set((m) => ({ ...m, text, done: true, prog: undefined, run: undefined, time: Date.now(), dur: Date.now() - t0,
+      set((m) => ({ ...m, text, done: true, prog: undefined, tok: undefined, run: undefined,
+        time: Date.now(), dur: Date.now() - t0,
         skills: some(sk), libs: some(libs), tools: some(tl), outs: some(outs), trace: some(trace),
         webs: some(meta.webs), notice: metaNotice(meta),
         via: via ?? undefined, viaTask: via ? meta.routeTask : undefined, stopped: stopped || undefined }));
@@ -2535,8 +2560,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
       // Lỗi mạng / lỗi không kèm chữ: giữ mẩu chữ chưa kịp vẽ (mới hơn m.text; ở tab nền có khi là cả câu vì
       // requestAnimationFrame không chạy).
       const pend = sink.pending();
-      set((m) => ({ ...m, done: true, prog: undefined, run: undefined, failed: true, err: said,
-        text: kept || pend || m.text, notice: noticeOf(d, kept ? said : ""),
+      set((m) => ({ ...m, done: true, prog: undefined, tok: undefined, run: undefined, failed: true, err: said,
+        text: kept || pend || m.text, notice: noticeOf(d, kept ? said : "", me?.isAdmin),
         ...(Array.isArray(d.files) && d.files.length ? { outs: d.files as Msg["outs"] } : {}),
         ...(Array.isArray(d.trace) && d.trace.length ? { trace: d.trace as Msg["trace"] } : {}) }));
       stop(false, c.id);
@@ -2660,6 +2685,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   const runTurn = (id: number, t: string, f: string[], hist: LLMMsg[], pid?: number, studio?: Chat["studio"], picked?: string[], avoid?: string) => {
     // Từ lúc này đoạn chat đã bận (nút Dừng hiện, tin gửi thêm xếp hàng), không đợi tải và đọc tệp xong. Trước đây
     // trong lúc đó gửi thêm một tin là mở lượt thứ hai song song, hai câu trả lời ghi lẫn vào nhau.
+    sentAt.current.set(id, performance.now());
     const gen = ++genSeq.current;
     let at = gen; // thế hệ hiện tại của lượt này (streamReply nhận thế hệ mới)
     gens.current.set(id, gen);
@@ -2717,7 +2743,7 @@ export default function Home({ boot }: { boot?: BootData | null }) {
     const c = curChat();
     if (!c || c.inc || c.stub) return;
     const id = Date.now();
-    const msgs = c.msgs.slice(0, i + 1).map((m) => ({ ...m, run: undefined, prog: undefined, done: true }));
+    const msgs = c.msgs.slice(0, i + 1).map((m) => ({ ...m, run: undefined, prog: undefined, tok: undefined, done: true }));
     const title = tf("{title} · nhánh", { title: c.title });
     setChats((cs) => [{ id, title, named: true, msgs, project: c.project, studio: c.studio, mixer: c.mixer, pins: c.pins }, ...cs]);
     setUndoTurn(null);
@@ -2936,21 +2962,26 @@ export default function Home({ boot }: { boot?: BootData | null }) {
   // Mở kết quả của Autopilot để hỏi tiếp. chat: đoạn chat máy chủ đã tạo cho kết quả; máy này chưa đồng bộ về thì xin
   // máy chủ đúng đoạn đó và chờ tối đa 8 giây. Kết quả cũ (trước khi có đoạn chat kết quả) hay chờ không được thì dựng
   // đoạn chat mới từ chữ của kết quả.
-  const openAsChat = (title: string, text: string, chat?: number) => {
+  // art: mở luôn khung xem artifact này (bấm thẻ artifact trong kết quả).
+  const openAsChat = (title: string, text: string, chat?: number, art?: string) => {
     const has = (id: number) => chatsRef.current.some((c) => c.id === id);
+    const show = (id: number) => {
+      setCur(id); setView("chat");
+      if (art) { setFileSel(null); setArtSel({ chat: id, ident: art, v: 0, follow: true }); }
+    };
     const local = () => {
       if (!text) return say("Đoạn chat kết quả chưa về máy này, hãy thử lại sau giây lát");
       const id = Date.now();
       const msgs: Msg[] = [{ role: "user", text: title, time: id }, { role: "ai", text, done: true, time: id }];
       setChats((cs) => [{ id, title: title.slice(0, 40), msgs }, ...cs]);
-      setCur(id); setView("chat");
+      show(id);
     };
     if (chat === undefined) return local();
-    if (has(chat)) { setCur(chat); setView("chat"); return; }
+    if (has(chat)) return show(chat);
     needChats([chat]);
     const t0 = Date.now();
     const wait = setInterval(() => {
-      if (has(chat)) { clearInterval(wait); setCur(chat); setView("chat"); }
+      if (has(chat)) { clearInterval(wait); show(chat); }
       else if (Date.now() - t0 > 8000) { clearInterval(wait); local(); }
     }, 250);
   };
@@ -3404,8 +3435,8 @@ export default function Home({ boot }: { boot?: BootData | null }) {
             <div className="hero-date" data-notr>{new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })}</div>
             <h1 className="greeting">{incog && <I.Ghost size={26} />}<FitLine className="greet-t">{incog
               ? <Words text={tr("Đoạn chat ẩn danh")} />
-              : <><Words text={tr(greet[0])} />{greet[1]
-                && <>, <Words text={greet[1]} from={greet[0].split(" ").length} /></>}</>}</FitLine></h1>
+              : <><Words text={tr(greet[0]) + (greet[1] ? "," : "")} />{greet[1]
+                && <>{" "}<Words text={greet[1]} from={greet[0].split(" ").length} /></>}</>}</FitLine></h1>
             {models.loaded && !models.providers.length && (!model || modelsSettled()) && (
               <section className="ob-card" aria-labelledby="ob-t">
                 <b id="ob-t">Kết nối gói AI của bạn để bắt đầu</b>

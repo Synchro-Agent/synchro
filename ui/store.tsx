@@ -9,7 +9,7 @@ import { nameInitials } from "../shared/names";
 
 // trace: dấu vết công cụ (chuẩn Synchro) gửi lại ở lượt sau; stopped: người dùng đã bấm Dừng giữa chừng.
 import type { CriticEntry } from "../shared/critic";
-export type Msg = { role: "user" | "ai"; text: string; pick?: { id: string; label: string }[]; done?: boolean; trace?: TraceItem[]; stopped?: boolean; files?: string[]; fids?: Record<string, string>; like?: 1 | -1; time: number; searched?: boolean; sys?: string; skills?: string[]; libs?: { key: string; label: string; forced?: boolean; skills: string[] }[]; tools?: string[]; outs?: { id: string; name: string; size: number; mime: string; skipped?: boolean }[]; run?: string; prog?: string; via?: string;
+export type Msg = { role: "user" | "ai"; text: string; pick?: { id: string; label: string }[]; done?: boolean; trace?: TraceItem[]; stopped?: boolean; files?: string[]; fids?: Record<string, string>; like?: 1 | -1; time: number; searched?: boolean; sys?: string; skills?: string[]; libs?: { key: string; label: string; forced?: boolean; skills: string[] }[]; tools?: string[]; outs?: { id: string; name: string; size: number; mime: string; skipped?: boolean }[]; run?: string; prog?: string; tok?: number; via?: string;
   // viaTask: loại việc chế độ Tự động nhận ra khi chọn model (router.ts Task: "code", "write"…), hiện cạnh tên model dưới câu trả lời.
   viaTask?: string;
   // Nhật ký làm việc của lượt (lời dẫn, công cụ, danh sách việc); steer: tin nhắn thêm đã ghép vào lượt đang chạy.
@@ -20,6 +20,8 @@ export type Msg = { role: "user" | "ai"; text: string; pick?: { id: string; labe
   // notice: lượt lỗi: text là lời báo khi còn giữ được phần đã viết (partial); failed: nội dung tin chính là lời báo, không gửi lại cho model ở lượt sau;
   // at: mốc hạn mức hồi lại; switchTo: model khác dùng được để đổi bằng một lần bấm; work: đã làm việc không chạy lại được; tried: các model đã thử.
   notice?: { text?: string; partial?: boolean; failed?: boolean; at?: number; switchTo?: { model: string; name: string; heavy?: boolean }; work?: boolean; tried?: string[];
+    // why: chữ gốc của hãng khi lượt lỗi, chỉ giữ cho quản trị viên (phần chi tiết của thẻ lỗi).
+    why?: string;
     // gap: câu trả lời xong nhưng thiếu thứ nó nói tới (tệp không có, artifact viết dở, bị cắt vì quá dài).
     gap?: import("../shared/gap").Gap };
   // webs: nguồn web của câu trả lời (CLI tìm web).

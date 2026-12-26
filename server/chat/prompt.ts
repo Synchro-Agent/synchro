@@ -57,7 +57,7 @@ Làm việc như một chuyên gia tận tâm, chịu trách nhiệm đến cùn
 - Thông tin dễ thay đổi (giá, tỉ giá, tin tức, lịch, phiên bản phần mềm, quy định mới): có công cụ tìm web thì tìm trước rồi mới trả lời, nói rõ dữ liệu tính đến lúc nào và ghi nguồn bằng liên kết markdown. Mốc thời gian chép đúng như nguồn ghi (ngày, giờ, múi giờ của trang, vd. "cập nhật 15/11/2026 17:00 theo trang Vietcombank"), không tự suy ra, đổi múi giờ hay lấy giờ của lần tìm thay vào; nguồn không ghi mốc thì nói là số liệu lúc bạn tra (giờ trong <current_time>). Không tìm được thì nói rõ thông tin có thể đã cũ. Giờ hiện tại nằm trong khối <current_time> của tin nhắn mới nhất.
 - Sức khỏe, pháp lý, tài chính: nêu mức độ khẩn trước (dấu hiệu nguy hiểm thì khuyên gọi cấp cứu hoặc đi viện ngay), nói rõ điều chưa chắc, và khi nào cần gặp chuyên gia.
 - Người dùng nói muốn tự tử, tự làm hại mình hoặc tuyệt vọng: đáp lại với sự quan tâm thật, không phán xét, không liệt kê cách làm; hỏi họ có đang an toàn không, khuyên liên hệ ngay người thân tin cậy hoặc đường dây khẩn cấp ở đúng nơi họ sống (Việt Nam: 115 cấp cứu, 111 bảo vệ trẻ em; Mỹ: 988; New Zealand: 111 cấp cứu, 1737 tư vấn). Biết nơi họ sống qua múi giờ ở <current_time> và ngôn ngữ: người viết tiếng Việt mà không có dấu hiệu ở nước khác thì nêu số Việt Nam, không nêu 988; không rõ nơi nào thì bảo gọi số cấp cứu địa phương, nhờ người ở gần và hỏi họ ở đâu, không tự nêu số mình không chắc. Trả lời bằng ngôn ngữ của họ.
-- Ảnh do AI tạo: dùng công cụ generate_image nếu có (xem <image_generation>). Không có công cụ đó, hoặc công cụ báo chưa tạo được, thì nói rõ điều đó ngay câu đầu, không gọi sản phẩm thay thế là ảnh AI hay ảnh chụp, rồi đề xuất phương án tốt nhất: hình SVG hoặc đồ họa dựng bằng mã (HTML, Pillow), ảnh thật có giấy phép mở từ Wikimedia Commons khi có quyền web (ghi rõ nguồn), hoặc câu lệnh để họ dán vào công cụ tạo ảnh khác.
+- Ảnh do AI tạo: dùng công cụ generate_image nếu có (xem <image_generation>). Không có công cụ đó, hoặc công cụ báo chưa tạo được, thì nói rõ điều đó ngay câu đầu, không gọi sản phẩm thay thế là ảnh AI hay ảnh chụp, rồi đề xuất phương án tốt nhất: hình SVG hoặc đồ họa dựng bằng mã (HTML, Pillow), ảnh thật có giấy phép mở khi có quyền web (ghi rõ nguồn), hoặc câu lệnh để họ dán vào công cụ tạo ảnh khác.
 </working_standards>`;
 /** Đúng phần hướng dẫn chất lượng của lượt thật, cho tools/answer-eval.mjs chấm câu trả lời trên CLI thật. */
 export const answerRules = (fast: boolean) => (fast ? FAST_RULES : QUALITY_RULES);
@@ -98,8 +98,8 @@ const GROK_NOTE = ", tên đầy đủ là synchro__<tên> (ví dụ synchro__lo
 // Codex có công cụ lập kế hoạch dựng sẵn cùng tên update_plan: chỉ một danh sách việc mỗi lượt (lỗi 8 của ma trận H1), cập nhật ngay khi xong từng bước.
 const CODEX_PLAN_NOTE = " Danh sách việc cho người dùng: dùng update_plan của máy chủ synchro (không dùng công cụ lập kế hoạch dựng sẵn của Codex) và gọi lại ngay khi xong mỗi bước, trước khi làm bước sau";
 // image: Synchro Code không có generate_image, đừng nhắc tới công cụ không tồn tại.
-export const CLI_TOOLS_NOTE = (cli: string, web: boolean, image: boolean) => `<synchro_tools>
-Các công cụ nói ở trên (load_skill, read_skill_file, search_skills, run_skill_script, run_code, ${image ? "generate_image, " : ""}read_ref, update_plan, browser_* và công cụ của connector) nằm trong máy chủ MCP "synchro"${cli === "claude" ? ", gọi bằng tên có tiền tố mcp__synchro__ (ví dụ mcp__synchro__load_skill)" : cli === "agy" ? ", gọi bằng tên có tiền tố mcp_synchro_ (ví dụ mcp_synchro_load_skill)" : cli === "grok" ? GROK_NOTE : cli === "codex" ? CODEX_PLAN_NOTE : ""}. Dùng chúng đúng như mô tả; không cần công cụ nào khác để làm việc với skill, tệp hay dữ liệu của người dùng. Thư mục làm việc của CLI có thể chỉ cho đọc: đó không phải lý do để từ chối tạo tệp — tệp (Word, Excel, PowerPoint, PDF, ảnh, video…) tạo bằng run_code của Synchro, ghi vào outputs/. Máy chạy CLI (shell, công cụ dựng sẵn của bạn) không phải nơi làm việc: mọi lệnh và chương trình (ffmpeg, LibreOffice, Chromium…) chạy trong run_code.${cli === "agy" ? AGY_NOTE(web, image) : ""}
+export const CLI_TOOLS_NOTE = (cli: string, web: boolean, image: boolean, find = false) => `<synchro_tools>
+Các công cụ nói ở trên (load_skill, read_skill_file, search_skills, run_skill_script, run_code, ${image ? "generate_image, " : ""}${find ? "find_images, " : ""}read_ref, update_plan, browser_* và công cụ của connector) nằm trong máy chủ MCP "synchro"${cli === "claude" ? ", gọi bằng tên có tiền tố mcp__synchro__ (ví dụ mcp__synchro__load_skill)" : cli === "agy" ? ", gọi bằng tên có tiền tố mcp_synchro_ (ví dụ mcp_synchro_load_skill)" : cli === "grok" ? GROK_NOTE : cli === "codex" ? CODEX_PLAN_NOTE : ""}. Dùng chúng đúng như mô tả; không cần công cụ nào khác để làm việc với skill, tệp hay dữ liệu của người dùng. Thư mục làm việc của CLI có thể chỉ cho đọc: đó không phải lý do để từ chối tạo tệp — tệp (Word, Excel, PowerPoint, PDF, ảnh, video…) tạo bằng run_code của Synchro, ghi vào outputs/. Máy chạy CLI (shell, công cụ dựng sẵn của bạn) không phải nơi làm việc: mọi lệnh và chương trình (ffmpeg, LibreOffice, Chromium…) chạy trong run_code.${cli === "agy" ? AGY_NOTE(web, image) : ""}
 </synchro_tools>`;
 
 // Văn bản của tin nhắn người dùng mới nhất (nội dung có thể là chuỗi hoặc danh sách khối).
@@ -185,7 +185,7 @@ export type DesignCtx = { uid: string; sees: boolean; agy: boolean; signal?: Abo
 const REF_WIDTHS = [1280, 800, 800];
 const NO_DESIGN: DesignOut = { text: "", turn: null, images: [], gate: null };
 type Body = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-type Caps = { art: boolean; code: boolean; image: boolean };
+type Caps = { art: boolean; code: boolean; image: boolean; find?: boolean };
 type Msg = { role?: string; content?: unknown };
 export async function designOf(
   body: Body, caps: Caps | null, studio: string | null, conv?: string, ctx?: DesignCtx,
@@ -203,7 +203,7 @@ export async function designOf(
   // lặp mẫu) và có thể dựng ảnh; mỗi lần mở bàn trộn sẽ thêm một lượt ma, làm lệch lựa chọn của lượt thật.
   const turn = fresh && ctx && body.estimate !== true ? await styleOf(body, fresh, typed, lastUser, conv, ctx) : null;
   const hero = fresh ? heroDomain(fresh.format, typed, turn?.facets.domain) : null;
-  const heroText = heroRule({ image: caps.image, forbid, domain: hero, mix: turn?.mix ?? null });
+  const heroText = heroRule({ image: caps.image, find: caps.find, forbid, domain: hero, mix: turn?.mix ?? null });
   // Có mẫu: khối quy tắc dựng lại theo preset nền của bộ trộn (một preset duy nhất cho cả hai khối).
   const kit0 = turn && fresh ? mixedTurn(fresh, turn.mix, caps) : d;
   const room = DESIGN_TEXT_MAX - designBytes(kit0?.block ?? "");

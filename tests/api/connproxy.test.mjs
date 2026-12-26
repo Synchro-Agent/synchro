@@ -51,7 +51,10 @@ try {
     // Công cụ brain_* của Bộ não: bộ nhớ luôn học nên chúng có mặt ở mọi lượt (trước đây tests/run-all.mjs tắt
     // học trong lúc chạy nên ngân sách đo khi không có chúng); tính riêng như hai tham số ảnh ở trên.
     const brain = T.filter((t) => t.name.startsWith("brain_"));
-    const extra = shotExtra + (brain.length ? JSON.stringify(brain).length + brain.length : 0);
+    // find_images có mặt ở mọi lượt được dùng web và làm sản phẩm: tính riêng, có trần riêng để không phình dần.
+    const find = JSON.stringify(T.find((t) => t.name === "find_images") ?? "").length;
+    ok(find < 1400, "định nghĩa find_images gọn", `${find} ký tự`);
+    const extra = shotExtra + find + (brain.length ? JSON.stringify(brain).length + brain.length : 0);
     ok(has === code && JSON.stringify(T).length < 21_000 + extra, `định nghĩa công cụ gọn (chạy code ${code ? "bật" : "tắt"})`, `${JSON.stringify(T).length} ký tự, run_code ${has}`);
   }
 

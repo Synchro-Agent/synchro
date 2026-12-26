@@ -1,4 +1,5 @@
-// Danh sách artifact đọc phiên bản mới nhất ngay trong SQL; bảng lệnh chỉ lấy tên. Hàm thuần, không cần máy chủ.
+// Danh sách artifact đọc phiên bản mới nhất ngay trong SQL; bảng lệnh chỉ lấy tên. Câu trả lời xong
+// thì máy chủ tự lưu artifact. Hàm thuần, không cần máy chủ.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -21,6 +22,69 @@ ok(A.getArtifact("u1", a.id).versions.length === 2, "bản đầy đủ vẫn c�
 const t = A.artifactTitles("u1");
 ok(t.length === 2 && t.every((x) => x.conv === "conv1" && /^Tên/.test(x.title) && x.type && !("preview" in x)), "bảng lệnh: chỉ tên, không có nội dung", t);
 ok(!A.listArtifacts("u2").length && !A.artifactTitles("u2").length, "người khác không thấy");
+
+console.log("Lưu ở máy chủ khi câu trả lời xong, và thêm artifact còn thiếu khi mở đoạn chat");
+{
+  const { artsave: S, authstore: U, chatstore: C, autopilot: AP } =
+    await loadTs(["artsave", "authstore", "chatstore", "autopilot"]);
+  const [me, other] = ["me", "other"].map((n) => U.createUser({ email: `${n}@synchro.test`, name: n, verified: true }));
+  const page = (x) => `<!doctype html><html><body><h1>${x}</h1></body></html>`;
+  const web = (id, x) => `Đây.\n\n<artifact identifier="${id}" type="text/html" title="Trang ${id}">\n`
+    + `${page(x)}\n</artifact>`;
+  const edit = (id, from, to) => `<artifact identifier="${id}" mode="patch">\n<<<<<<< SEARCH\n${from}\n=======\n${to}\n`
+    + ">>>>>>> REPLACE\n</artifact>";
+  const mine = (u = me) => A.listArtifacts(u.id), of = (conv, u = me) => mine(u).filter((x) => x.conv === conv);
+  const full = (x, u = me) => A.getArtifact(u.id, x.id);
+
+  S.saveReplyArts(me, "10", web("quan", "Một"));
+  const first = of("10")[0];
+  ok(of("10").length === 1 && full(first).versions[0].content.includes("<h1>Một</h1>"), "câu trả lời xong: đã lưu");
+  await new Promise((r) => setTimeout(r, 5));
+  A.saveArtifact(me.id, "10", { ident: "quan", title: "Trang quan", type: "html",
+    content: full(first).versions[0].content });
+  ok(of("10").length === 1 && of("10")[0].count === 1 && of("10")[0].updated_at === first.updated_at,
+    "trình duyệt gửi lên cùng bản: không thêm phiên bản, không đổi giờ", of("10"));
+  S.saveReplyArts(me, "10", edit("quan", "<h1>Một</h1>", "<h1>Hai</h1>"), [web("quan", "Một")]);
+  ok(of("10")[0].count === 2 && of("10")[0].preview.includes("<h1>Hai</h1>"),
+    "bản sửa: lưu trang đầy đủ đã sửa", of("10"));
+  S.saveReplyArts(me, "10", edit("quan", "<h1>Hai</h1>", "<h1>Ba</h1>"));
+  ok(of("10")[0].preview.includes("<h1>Ba</h1>"), "lịch sử không có bản trước: sửa trên bản đã lưu", of("10"));
+  S.saveReplyArts(me, "10", edit("quan", "<h1>Không có</h1>", "<h1>Bốn</h1>"));
+  S.saveReplyArts(me, "10", web("do", "Dở").replace("</artifact>", ""));
+  ok(of("10").length === 1 && of("10")[0].count === 3, "bản sửa không khớp và bản viết dở: không lưu", of("10"));
+
+  const T0 = Date.UTC(2026, 10, 1);
+  const chat = (u, id, texts) => {
+    const msgs = texts.flatMap((text, i) => [{ role: "user", text: "Làm", time: T0 + i * 1000 },
+      { role: "ai", text, done: true, time: T0 + i * 1000 + 500 }]);
+    const data = JSON.stringify({ id, title: "Cũ", msgs });
+    C.pushItems(u.id, [{ kind: "chat", id: String(id), upd: Date.now(), data }]);
+  };
+  chat(me, 20, [web("menu", "Cũ một"), edit("menu", "Cũ một", "Cũ hai"), web("the", "Thẻ")]);
+  ok(S.fillChatArts(other, "20") === 0 && !mine(other).length, "người khác mở mã đoạn chat đó: không có gì");
+  ok(S.fillChatArts(me, "20") === 2, "mở đoạn chat cũ: thêm hai artifact còn thiếu", of("20"));
+  const menu = of("20").find((x) => x.ident === "menu");
+  ok(menu.count === 2 && menu.created_at === T0 + 500 && menu.updated_at === T0 + 1500
+    && menu.preview.includes("Cũ hai"), "đủ phiên bản, đúng giờ của tin nhắn", menu);
+  ok(S.fillChatArts(me, "20") === 0 && of("20").length === 2, "mở lại: không thêm trùng");
+  A.deleteArtifact(other.id, menu.id);
+  ok(of("20").length === 2, "người khác không xóa được");
+  A.deleteArtifact(me.id, menu.id);
+  ok(S.fillChatArts(me, "20") === 0 && of("20").length === 1,
+    "người dùng đã xóa: mở đoạn chat không đưa trở lại", of("20"));
+  S.saveReplyArts(me, "20", web("menu", "Viết lại"));
+  ok(of("20").length === 2, "model viết lại artifact đã xóa: có lại");
+  chat(me, 21, [web("the", "Thẻ")]);
+  ok(S.fillChatArts(me, "21") === 0, "đoạn chat tách ra với cùng artifact: không thêm bản trùng", of("21"));
+  C.pushItems(me.id, [{ kind: "chat", id: "20", upd: Date.now() + 5, deleted: true }]);
+  S.saveReplyArts(me, "20", web("moi", "Mới"));
+  ok(!of("20").some((x) => x.ident === "moi"), "đoạn chat đã xóa giữa lúc chạy: không lưu");
+
+  const run = AP.deliverResult({ uid: me.id, run: "r1", title: "Trang mới", at: Date.now() - 1000, kind: "run",
+    task: null, status: "done", result: { text: web("autopilot", "Autopilot") } });
+  ok(!!run && of(String(run))[0]?.ident === "autopilot",
+    "kết quả Autopilot: có ngay ở trang Artifacts", { run, l: mine() });
+}
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);
