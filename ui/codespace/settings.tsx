@@ -10,7 +10,7 @@
 // lưu của trình duyệt cho cài đặt ở máy.
 // Không có dòng phông / cỡ chữ của trình soạn (font-customizer của Prism trang trí đúng .monaco-editor .view-lines)
 // và không có dòng gợi ý tin nhắn kế tiếp (trùng Prompt Suggester của Prism): hai việc đó để Prism làm.
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import * as I from "../icons";
 import { tf, tr, trc, trs } from "../i18n";
 import { usePref } from "../store";
@@ -20,6 +20,7 @@ import { MODES, PRESETS } from "../codeconst";
 import { STYLE_LABEL, type CodeStyle } from "../../shared/codestyle";
 import { TVIEW_LABEL } from "../agentui";
 import { fold } from "../listbox";
+import { useRowStarts } from "./fit";
 import { useViewPref, type StepsView } from "./viewpref";
 import type { Rules } from "./compose";
 
@@ -93,8 +94,10 @@ function Toggle({ on, set, label }: { on: boolean; set: (v: boolean) => void; la
 function Choice<K extends string>({ value, set, options, label }: {
   value: K; set: (k: K) => void; options: [K, string][]; label: string;
 }) {
+  const group = useRef<HTMLDivElement>(null);
+  useRowStarts(group);
   return (
-    <div className="cs-setdlg-seg" data-slot="toggle-group" role="radiogroup" aria-label={label}>
+    <div ref={group} className="cs-setdlg-seg" data-slot="toggle-group" role="radiogroup" aria-label={label}>
       {options.map(([k, l]) => (
         <button key={k} type="button" role="radio" aria-checked={value === k} data-value={k}
           data-pressed={value === k ? "" : undefined} onClick={() => value !== k && set(k)}>{l}</button>
