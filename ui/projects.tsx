@@ -542,13 +542,21 @@ function GitHubImport({ onClose, onFiles, say }: { onClose: () => void; onFiles:
   const [fq, setFq] = useState("");
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
-  const load = () => fetch("/api/github", { cache: "no-store" }).then((r) => r.json()).then(setSt).catch(() => setErr("Không đọc được trạng thái GitHub."));
+  const load = async () => {
+    setErr("");
+    try {
+      const r = await fetch("/api/github", { cache: "no-store" });
+      const j = await r.json();
+      // Máy chủ báo lỗi mà coi như trạng thái thì hộp ghi "chưa cấu hình", sai nguyên nhân.
+      if (!r.ok) throw new Error(j.error || statusText(r.status));
+      setSt(j);
+    } catch (e) { console.warn("github status", e); setErr("Không đọc được trạng thái GitHub."); }
+  };
   useEffect(() => { void load(); }, []);
   const [reloadKey, setReloadKey] = useState(0);
   const gh = useGhConnect((e) => {
-    if (e && e !== "timeout") setErr(e);
     if (st?.linked) setReloadKey((k) => k + 1);
-    void load();
+    void load().then(() => { if (e && e !== "timeout") setErr(e); });
   });
   const connect = () => { setErr(""); void gh.start(); };
   const open = async (r: { full: string; branch: string }) => {
@@ -583,7 +591,7 @@ function GitHubImport({ onClose, onFiles, say }: { onClose: () => void; onFiles:
       <div className="modal gh-imp" role="dialog" aria-modal="true" aria-label="Thêm từ GitHub">
         <button className="icon-btn" style={{ position: "absolute", top: 12, right: 12 }} onClick={onClose} aria-label="Đóng"><I.X size={16} /></button>
         <h2 style={{ fontSize: "var(--fs-4)" }}>{repo ? repo.full : "Thêm từ GitHub"}</h2>
-        {!st ? <p className="d">Đang kiểm tra kết nối GitHub…</p> : !st.configured ? <p className="d">Máy chủ chưa cấu hình đăng nhập GitHub (GITHUB_CLIENT_ID).</p> : !st.allowed ? <p className="d">Quản trị viên chưa cho phép tài khoản của bạn dùng Levitate (cần cho GitHub).</p> : !st.linked ? (
+        {!st ? !err && <p className="d">Đang kiểm tra kết nối GitHub…</p> : !st.configured ? <p className="d">Máy chủ chưa cấu hình đăng nhập GitHub (GITHUB_CLIENT_ID).</p> : !st.allowed ? <p className="d">Quản trị viên chưa cho phép tài khoản của bạn dùng Levitate (cần cho GitHub).</p> : !st.linked ? (
           <>
             <p className="d">Kết nối tài khoản GitHub để chọn repo. Synchro chỉ đọc các tệp bạn chọn.</p>
             {gh.waiting && ghOutside() && <OutsideWait cancel={gh.cancel} />}
@@ -610,7 +618,9 @@ function GitHubImport({ onClose, onFiles, say }: { onClose: () => void; onFiles:
             <div className="modal-foot"><span className="d" style={{ marginRight: "auto" }}>{sel.size} tệp · {kb(total)} {sel.size > 80 || total > 2_000_000 ? "· tối đa 80 tệp, 2 MB" : ""}</span><button className="btn dark" disabled={!sel.size || sel.size > 80 || !!busy} onClick={add}>{busy === "add" ? "Đang lấy tệp…" : `Thêm ${sel.size} tệp`}</button></div>
           </>
         )}
-        {err && <div className="api-err" role="alert"><I.Alert size={16} /><span>{err}</span></div>}
+        {err && <div className="api-err" role="alert"><I.Alert size={16} /><span>{err}</span>
+          {(!st || (repo && !files)) && <button className="btn sm" style={{ marginLeft: "auto" }}
+            onClick={() => void (repo ? open(repo) : load())}>{tr("Thử lại")}</button>}</div>}
       </div>
     </div>
   );
