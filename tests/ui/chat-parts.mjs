@@ -2,6 +2,7 @@
 // - Dòng tổng kết của lượt lỗi nói "Chưa xong", không có dấu tích.
 // - Tin chờ gửi có nút sửa và nút bỏ.
 // - Câu hỏi chọn một: lựa chọn và chữ tự gõ thay nhau, chỉ một thứ được gửi.
+// - Khung sản phẩm của câu trả lời bị dừng: nút Sao chép nằm sát các nút của khung, không đứng lẻ.
 // Chạy tay: node tests/ui/chat-parts.mjs   SHOTS=<thư mục>: giữ ảnh.
 import fs from "node:fs";
 import http from "node:http";
@@ -18,6 +19,7 @@ const bundle = await bundleUi(`
 import { createRoot } from "react-dom/client";
 import { QueueChips, WorkSummary } from "./ui/worklog";
 import { AskCard } from "./ui/askcard";
+import { ArtifactPanel } from "./ui/artifactui";
 import { I18n, useLangReady } from "./ui/i18n";
 window.sent = []; window.acts = [];
 window.addEventListener("synchro:ask", (e) => window.sent.push(e.detail));
@@ -26,12 +28,17 @@ const sum = (id, o) => <div id={id}><WorkSummary parts={parts} ms={7000} render=
 const one = JSON.stringify({ q: "Tông nào?", options: ["Xanh", "Đỏ"] });
 const two = JSON.stringify({ questions: [{ q: "Tông nào?", options: ["Xanh", "Đỏ"] },
   { q: "Cỡ nào?", options: ["To", "Nhỏ"] }] });
+const art = (complete, live) => <div id={live ? "wr" : complete ? "fin" : "cut"} className="main has-art"
+  style={{ "--art-w": "100%", position: "relative", height: 160, minWidth: 0, overflow: "hidden" }}>
+  <ArtifactPanel versions={[{ ident: "a", title: "Bảng", type: "code", lang: "js", content: "let a = 1", complete }]} index={0}
+    setIndex={() => {}} ai={false} onClose={() => {}} expanded={false} setExpanded={() => {}} say={() => {}} live={live} /></div>;
 const App = () => (useLangReady() ? <><I18n />
   {sum("done", {})}{sum("bad", { failed: true })}{sum("stop", { stopped: true, failed: true })}
   {sum("plan", { failed: true, plan: [{ content: "a", status: "completed" }, { content: "b", status: "pending" }] })}
   <QueueChips items={[{ id: 7, chat: 1, text: "Thêm bảng giá", mode: "later", meant: true }]}
     onCancel={(n) => window.acts.push("x" + n)} onEdit={(n) => window.acts.push("e" + n)} />
   <div id="one"><AskCard code={one} closed live /></div><div id="two"><AskCard code={two} closed live /></div>
+  {art(true, false)}{art(false, true)}{art(false, false)}
   </> : null);
 createRoot(document.getElementById("app")).render(<App />);
 `);
@@ -74,6 +81,13 @@ try {
   ok(plan.t.includes("1/2") && !plan.tick, "danh sách việc chưa đủ: không dấu tích", plan);
   await t.ev(`document.querySelectorAll(".wl-q .icon-btn").forEach((b) => b.click())`);
   ok((await t.ev(`window.acts.join()`)) === "e7,x7", "tin chờ gửi: sửa rồi bỏ", await t.ev(`window.acts`));
+
+  // Khoảng từ mép phải nút Sao chép tới mép phải nhóm nút của nó.
+  const gap = (id) => t.ev(`(() => { const p = document.querySelector("#${id} .art-head"), r = (e) => e.getBoundingClientRect();
+    return Math.round(r(p.querySelector(".art-acts")).right - r(p.querySelector(".art-acts [aria-label='Sao chép']")).right); })()`);
+  const fin = await gap("fin"), wr = await gap("wr"), cut = await gap("cut");
+  ok(wr === fin && fin > 30, "đang viết: giữ chỗ nút Tải về nên nút Sao chép không nhảy lúc xong", { fin, wr });
+  ok(cut >= 0 && cut < 8, "bị dừng: nút Sao chép ra sát mép, không chừa chỗ trống", cut);
 
   await type("#one .ask-other", "tông tím");
   await press("#one", "Xanh");
