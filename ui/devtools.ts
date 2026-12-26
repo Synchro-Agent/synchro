@@ -1,20 +1,15 @@
 // Logic thuần (không React) cho Synchro Code: Secret Vault, phân tích paste, lệnh /, gói npm, cron, meta độ phức tạp.
 
+import { SECRET_ENV_LINE, SECRET_PATTERNS } from "../shared/secretscan";
+
 // ---------------------------------------------------------------- SECRET VAULT
 const vault = new Map<string, string>();
 const rev = new Map<string, string>();
 let seq = 0;
 
-const SECRET_RES: RegExp[] = [
-  /\b(?:postgres(?:ql)?|mongodb(?:\+srv)?|redis|mysql|amqp):\/\/[^\s'"`<>]+/g,
-  /\bsk-[A-Za-z0-9_-]{16,}/g,
-  /\bgh[pousr]_[A-Za-z0-9]{20,}/g,
-  /\bAIza[0-9A-Za-z_-]{30,}/g,
-  /\bAKIA[0-9A-Z]{16}\b/g,
-  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
-  /\bxox[baprs]-[A-Za-z0-9-]{10,}/g,
-];
-const ENV_RE = /^(\s*(?:export\s+)?[A-Z][A-Z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|PWD)[A-Z0-9_]*\s*=\s*)(["']?)([^\s"'#]{4,})\2/gm;
+// Bảng mẫu chung với máy Mac và bộ quét trang công khai (shared/secretscan.ts).
+const P = SECRET_PATTERNS;
+const SECRET_RES: RegExp[] = [P.db, P.sk, P.github, P.google, P.aws, P.jwt, P.slack];
 
 function tag(secret: string): string {
   const old = rev.get(secret);
@@ -28,7 +23,7 @@ export function redact(text: string): { text: string; count: number } {
   let count = 0;
   let out = text;
   const sub = (s: string) => { count++; return tag(s); };
-  out = out.replace(ENV_RE, (_m, pre: string, q: string, val: string) => (val.startsWith("<REDACTED") ? _m : pre + q + sub(val) + q));
+  out = out.replace(SECRET_ENV_LINE, (_m, pre: string, q: string, val: string) => (val.startsWith("<REDACTED") ? _m : pre + q + sub(val) + q));
   for (const re of SECRET_RES) out = out.replace(re, (m) => sub(m));
   return { text: out, count };
 }
