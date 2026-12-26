@@ -16,7 +16,7 @@ export const UX_VI2EN: Record<string, string> = {
   "Quét mã này bằng ứng dụng tạo mã (Google Authenticator, Authy, 1Password…) rồi nhập mã ứng dụng hiện ra.":
     "Scan this with your authenticator app (Google Authenticator, Authy, 1Password…), then enter the code it shows.",
   "Không quét được? Nhập tay khóa này:": "Can't scan it? Type this key:",
-  "Chép khóa": "Copy key",
+  "Chép khóa này": "Copy key",
   "Mở ứng dụng tạo mã": "Open authenticator app",
   "Tải tệp lên": "Upload files",
   "Nhắn thêm, gửi sau khi xong…": "Add a message, sent when this is done…",

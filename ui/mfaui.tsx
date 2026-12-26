@@ -53,7 +53,7 @@ export function MfaRow({ Row, say }: { Row: (p: { t: React.ReactNode; d?: React.
               <p className="d">{tr("Không quét được? Nhập tay khóa này:")}</p>
               <p className="mono mfa-key" data-notr>{st.secret.match(/.{1,4}/g)?.map((g, i) => <span key={i}>{g}</span>)}</p>
               <button className="btn sm" onClick={() => void copySay(st.secret, say, "Copied")}>
-                <I.Copy size={14} />{tr("Chép khóa")}</button>
+                <I.Copy size={14} />{tr("Chép khóa này")}</button>
               <a className="btn sm" href={st.uri}>{tr("Mở ứng dụng tạo mã")}</a>
             </div>
           </div>
