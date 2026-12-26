@@ -10,6 +10,7 @@ test("trang cũ của app → mục Cài đặt của trang Synchro", () => {
     assert.equal(tabFor(p), "This Mac", String(p));
   }
   assert.equal(tabFor("extensions"), "Connectors");
+  assert.equal(tabFor("extension"), "Extension");
   assert.equal(settingsHash("updates"), "#s=This%20Mac");
   assert.equal(settingsHash("extensions"), "#s=Connectors");
 });
