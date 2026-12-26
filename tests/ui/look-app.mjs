@@ -238,6 +238,8 @@ async function levitate() {
     ok(Math.abs(r.quote) <= 3, `${w}px: trích dẫn có khoảng trên và dưới bằng nhau`, r.quote);
     ok(r.over <= 0, `${w}px: không cuộn ngang`, r.over);
     if (w < 700) ok(r.crumb >= 110, `${w}px: tên phiên còn đọc được`, r.crumb);
+    // Lượt đã xong gói lại một dòng: mở ra mới thấy danh sách việc.
+    await ev(`(document.querySelector('[data-testid="cs-fold-line"][aria-expanded="false"]')?.click(), 1)`); await sleep(200);
     const plan = await ev(`(() => { const row = [...document.querySelectorAll('[data-testid="step-plan-item"]')][1];
       row.insertAdjacentHTML("afterbegin", '<span class="cs-spin"></span>');
       const s = row.firstElementChild.getBoundingClientRect(), g = document.createRange();

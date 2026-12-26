@@ -5,7 +5,7 @@
 // diff, câu hỏi duyệt, danh sách việc, thẻ tệp đã đổi, dòng trạng thái lúc đang làm và "Đã làm trong …" khi xong.
 // Kiểu xem của phiên quyết định phần nào hiện: Bình thường ẩn suy nghĩ, Suy nghĩ hiện suy nghĩ, Chi tiết mở sẵn mọi
 // công cụ kèm đầu vào / đầu ra. Prism tự trang trí những gì xuất hiện; ở đây chỉ có dữ liệu của Synchro.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import * as I from "../icons";
 import type { AskStep, AStep, OnAnswer, ToolStep, TView } from "../agentui";
 import { stripPhases } from "../agentui";
@@ -20,6 +20,9 @@ import { tf, tr, trCx, useLangVer } from "../i18n";
 import { unredact } from "../devtools";
 import { fmtDur, phasesOf } from "./compose";
 import type { CNode } from "./session";
+import { foldOf } from "./frame/fold";
+import { Steady, useFolded } from "./frame/steady";
+import { LiveFiles, LivePlan, teamPart, TurnLine } from "./frame/turnline";
 import { TeamCard, teamStatus } from "./team";
 import { macLabel, macName, MacShots, macText } from "./desk/macsteps";
 import { workFileUri } from "../../shared/workroot";
@@ -133,7 +136,7 @@ function Tools({ ts, live, verbose, sid }: { ts: ToolStep[]; live: boolean; verb
   return (
     // Như khung hội thoại gốc: tool-group-collapsible là nút mở, phần thân là khối ngay sau nó (Prism trang trí
     // cặp đó).
-    <div className="cs-tools-g">
+    <div className="cs-tools-g" data-cs-folds="">
       <button type="button" data-testid="tool-group-collapsible" data-state={open ? "open" : "closed"}
         className="cs-tool-h cs-group-h" aria-expanded={open} onClick={() => setOpen(!open)}>
         {run && <span data-testid="status-loading-spinner" className="cs-spin" aria-hidden />}
@@ -155,7 +158,7 @@ function Think({ text, open: init }: { text: string; open: boolean }) {
   const [open, setOpen] = useState(init);
   useEffect(() => { setOpen(init); }, [init]);
   return (
-    <div className="cs-think" data-testid="cs-think">
+    <div className="cs-think" data-testid="cs-think" data-cs-folds="">
       <button type="button" data-testid="thinking-collapsible-trigger" aria-expanded={open}
         onClick={() => setOpen(!open)}>
         {tr("Suy nghĩ")}
@@ -398,51 +401,6 @@ function Phases({ n }: { n: CNode }) {
   );
 }
 
-/** Tệp agent đã sửa trong lượt: gộp theo đường dẫn, mỗi tệp một dòng có số dòng thêm / bớt. Bấm đầu thẻ để gấp danh
- *  sách; nút Xem lại và từng dòng tệp mở khung Tệp ở chế độ so sánh. */
-function Changed({ steps, onReview }: { steps: AStep[]; onReview?: (path: string) => void }) {
-  const [open, setOpen] = useState(true);
-  const files = new Map<string, { add: number; del: number }>();
-  for (const s of steps) if (s.k === "tool" && s.diff) {
-    const f = files.get(s.diff.path) ?? { add: 0, del: 0 };
-    files.set(s.diff.path, { add: f.add + s.diff.add, del: f.del + s.diff.del });
-  }
-  if (!files.size) return null;
-  const sum = [...files.values()].reduce((a, f) => ({ add: a.add + f.add, del: a.del + f.del }), { add: 0, del: 0 });
-  return (
-    <div data-testid="changed-files-card" className="cs-changed">
-      <div data-testid="changed-files-card-header" className="cs-changed-h">
-        <button type="button" className="cs-changed-f" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {tf("{n} tệp đã đổi", { n: files.size })}
-          <span className="cs-add">+{sum.add}</span> <span className="cs-del">−{sum.del}</span>
-          <span className="cs-chev"><I.ChevronR size={13} /></span>
-        </button>
-        {onReview && (
-          <button type="button" data-testid="changed-files-card-review" className="cs-changed-v review-button"
-            onClick={() => onReview([...files.keys()][0])}>{tr("Xem lại")}</button>
-        )}
-      </div>
-      {open && [...files].map(([p, f]) => (
-        <button key={p} type="button" className="cs-changed-row" data-notr disabled={!onReview}
-          onClick={() => onReview?.(p)}><span>{p}</span>
-          <span className="cs-add">+{f.add}</span> <span className="cs-del">−{f.del}</span></button>
-      ))}
-    </div>
-  );
-}
-
-/** Dấu của một việc trong danh sách; việc đang làm mang vòng quay để Prism biết danh sách còn chạy. */
-function planMark(status: string, running: boolean) {
-  if (status === "completed") return <I.Check size={12} />;
-  if (status === "in_progress" && running) {
-    return (
-      <svg data-testid="status-loading-spinner" width="16" height="16" viewBox="0 0 16 16" className="cs-plan-spin">
-        <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="26 12" /></svg>
-    );
-  }
-  return <I.CircleDashed size={14} />;
-}
-
 /** Phần trả lời của agent cho một lượt. ws: chỉ lượt cuối, khi workspace chưa dùng được (thử lại / trả lời không cần
  *  workspace). dev: công cụ của code block (Diff với lượt trước, chấp nhận vào tệp ngữ cảnh, bung đoạn bị ẩn…). */
 export function AgentTurn({ n, live, onAnswer, say, ws, view, thinking, dev, sid, onReview }: {
@@ -460,11 +418,23 @@ export function AgentTurn({ n, live, onAnswer, say, ws, view, thinking, dev, sid
   const [pick, setPick] = useState<boolean | null>(null);
   useEffect(() => { setPick(null); }, [view]);
   const shut = pick ?? view === "normal";
+  // Lượt xong thì gói phần tệp, việc, nhóm vào một dòng (frame/turnline.tsx). Thứ người dùng tự mở lúc đang chạy thì ở
+  // lại mở: họ đang xem nó.
+  const box = useRef<HTMLDivElement>(null);
+  const folded = useFolded(!running, box);
+  const team = useMemo(() => (folded ? teamPart(n.orch) : null), [folded, n.orch]);
+  const fold = useMemo(() => foldOf({ steps, plan: n.plan, team }), [steps, n.plan, team]);
+  const [open, setOpen] = useState(false);
+  const mine = (what: "line" | "steps") => (e: MouseEvent) => {
+    const b = (e.target as Element).closest("[aria-expanded]");
+    if (folded || b?.getAttribute("aria-expanded") !== "false") return;
+    if (what === "line") setOpen(true); else setPick(false);
+  };
   const nSteps = steps.filter((x) => x.k === "tool" && x.name !== "update_plan").length;
-  const worked = !running && n.done && nSteps > 0;
+  const worked = folded && n.done && nSteps > 0;
   const shutNow = worked && shut;
   const body = (
-    <div className="cs-steps">
+    <div className="cs-steps" onClickCapture={mine("steps")}>
       {blocks.map((b, i) => {
         const last = running && i === blocks.length - 1;
         // "Đã làm trong …" đang thu lại: ẩn công cụ và suy nghĩ, giữ chữ trả lời và câu hỏi duyệt.
@@ -488,9 +458,11 @@ export function AgentTurn({ n, live, onAnswer, say, ws, view, thinking, dev, sid
     </div>
   );
   return (
-    <div data-testid="agent-response" className="cs-agent" aria-busy={running}>
+    <Steady box={box} mark={`${running} ${folded} ${open} ${shutNow}`}>
+    <div data-testid="agent-response" className="cs-agent" aria-busy={running} ref={box}>
       <Phases n={n} />
-      {n.orch && <TeamCard s={n.orch} live={running} />}
+      {n.orch && !folded && <div data-cs-folds="" onClickCapture={mine("line")}>
+        <TeamCard s={n.orch} live={running} /></div>}
       {worked && (
         <button type="button" data-testid="worked-for-collapsible" className="cs-worked" aria-expanded={!shut}
           onClick={() => setPick(!shut)}>
@@ -500,19 +472,14 @@ export function AgentTurn({ n, live, onAnswer, say, ws, view, thinking, dev, sid
         </button>
       )}
       {steps.length ? body : n.ai ? <Text text={n.ai} live={running} say={say} dev={dev} /> : null}
-      {!!n.plan?.length && (
-        <div data-testid="step-plan" className="cs-plan" id={"cs-plan" + n.id}>
-          {n.plan.map((p, i) => (
-            <div key={i} data-testid="step-plan-item" className="cs-plan-i" data-notr
-              data-status={p.status === "completed" ? "done" : p.status}>
-              {/* Mỗi việc là một ô dấu 16px rồi tới chữ, như danh sách việc của chủ nhà gốc: Prism vẽ dấu xong / đang
-                  làm / chờ vào đúng ô đầu và tô chữ ở phần tử cuối, nên cột chữ thẳng hàng ở mọi trạng thái. */}
-              <span className="cs-plan-m" aria-hidden>{planMark(p.status, running)}</span>
-              <span>{p.content}</span></div>
-          ))}
-        </div>
-      )}
-      <Changed steps={steps} onReview={onReview} />
+      {folded ? (
+        <TurnLine n={n} fold={fold} team={team} open={open} setOpen={setOpen} onReview={onReview} sid={sid}
+          tool={(t) => <Tool t={t} live={false} verbose={false} sid={sid} />}
+          teamCard={n.orch && <TeamCard s={n.orch} live={false} />} />
+      ) : <>
+        <LivePlan n={n} open={open} setOpen={setOpen} />
+        <LiveFiles steps={steps} />
+      </>}
       {!running && <MacShots steps={steps} />}
       {running && (steps.length > 0 || !!n.orch) && (
         <Status steps={steps} start={n.time} tokens={n.usage ? n.usage.input + n.usage.output : 0}
@@ -550,5 +517,6 @@ export function AgentTurn({ n, live, onAnswer, say, ws, view, thinking, dev, sid
           <I.Stop size={11} />{tr("Đã dừng · giữ lại phần đã viết")}</div>
       )}
     </div>
+    </Steady>
   );
 }

@@ -1,2 +1,48 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Khung của Levitate: ba cột tràn tới mép cửa sổ, thanh ngữ cảnh dưới ô soạn, dòng gọn của lượt đã xong, khung bên phải. */
+
+/* Lượt đã xong: một dòng chữ lặng thay cho các thẻ đứng hết cỡ (ui/codespace/frame/turnline.tsx). Chữ thẳng cột với câu trả
+   lời, nền lúc rê thò ra 6px như "Đã làm trong…". */
+.cs-fold{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:13px;line-height:20px;
+  color:var(--muted-foreground)}
+.cs-fold-live{display:block}
+.cs-fold-h{display:flex;align-items:center;gap:2px;min-width:0;height:28px;margin-left:-6px}
+.cs-fold-t{flex:0 1 auto;display:flex;align-items:center;gap:6px;min-width:0;height:28px;padding:0 6px;border:0;
+  border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.cs-fold-l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-fold-t>svg{flex:none;opacity:.7;transition:transform .12s}
+.cs-fold-t[aria-expanded="true"]>svg{transform:rotate(90deg)}
+.cs-fold[data-bad] .cs-fold-l>span:first-child{color:var(--foreground)}
+.cs-turn .cs-fold-a{font-weight:400!important;color:var(--muted-foreground)!important}
+.cs-turn .cs-fold-a:hover{color:var(--foreground)!important}
+.cs-fold-a{flex:none;height:26px;padding:0 8px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;
+  font-size:12.5px;cursor:pointer}
+:is(.cs-fold-t,.cs-fold-a,.cs-changed-more):hover{background:color-mix(in srgb,var(--foreground) 6%,transparent);
+  color:var(--foreground)}
+.cs-fold-rest{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0;padding:2px 0 4px}
+.cs-fold-b{display:flex;flex-direction:column;gap:8px;min-width:0}
+.cs-fold-b .cs-plan{margin:0!important}
+.cs-plan-h{display:flex;align-items:center;gap:6px;align-self:flex-start;min-height:20px;padding:0;border:0;
+  background:none;color:var(--muted-foreground);font:inherit;font-size:12.5px;cursor:pointer}
+.cs-plan-h:disabled{cursor:default}
+.cs-plan-h>svg{transition:transform .12s}
+.cs-plan-h[aria-expanded="true"]>svg{transform:rotate(90deg)}
+/* Danh sách tệp khi mở: một khung mảnh, đường dẫn dài thì cắt ở giữa thư mục, số dòng thẳng cột bên phải. */
+.cs-changed{min-width:0;font-size:13px;color:var(--secondary-foreground)}
+.cs-turn .cs-changed-h{display:flex;align-items:center;gap:6px;min-height:28px;padding:0!important;font-weight:400!important;
+  font-size:12.5px;color:var(--muted-foreground)}
+.cs-turn .cs-changed-h>span{font-weight:400!important}
+.cs-changed-l{display:flex;flex-direction:column;overflow:hidden;border-radius:10px;border:1px solid var(--border)}
+.cs-changed-row,.cs-changed-more{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;padding:4px 12px;
+  border:0;background:none;color:inherit;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
+.cs-changed-row{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.cs-changed-row:hover:not(:disabled){background:color-mix(in srgb,var(--foreground) 5%,transparent)}
+.cs-changed-row>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-changed-more{color:var(--muted-foreground)}
+.cs-fold-rest>.cs-changed-more{width:auto;align-self:flex-start;margin-left:-8px;padding:4px 8px;border-radius:8px}
+@media (max-width:600px),(pointer:coarse){
+  .cs-fold-h,.cs-fold-t,.cs-fold-a{height:40px}
+  .cs-fold-a{min-width:44px}
+  .cs-plan-h,.cs-changed-more{min-height:40px}
+  .cs-plan-h{margin-block:-8px}
+}

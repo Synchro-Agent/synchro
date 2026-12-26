@@ -195,7 +195,6 @@ html[data-ag-cs-has-crab="1"] .cs-col{padding-bottom:48px}
 .cs-turn>[data-testid="agent-response"]{padding-top:8px}
 /* Mọi phần của câu trả lời dùng chung hai mép với ô soạn: chữ, code, bảng, thẻ, nhãn chế độ. Nút chữ có nền lúc rê
    (Đã làm trong…, nhóm công cụ) thò ra 6px để chữ của nó vẫn thẳng cột. */
-.cs-turn .cs-changed{margin-inline:-4px}
 /* Prism đệm trái 2px cho khối ngay sau dòng "Đã làm trong…" và ấn định lề của khối đó: các phần bên trong lùi lại
    đúng 2px. */
 .cs-turn .cs-worked+.cs-steps>*{margin-left:-2px}
@@ -300,20 +299,6 @@ html[data-ag-cs-has-crab="1"] .cs-col{padding-bottom:48px}
 .cs-plan-m{display:grid;place-items:center;flex:none;width:16px;height:16px;margin-top:2px}
 .cs-plan-spin{animation:cs-spin 1s linear infinite}
 .cs-plan [data-status="done"]>:last-child{text-decoration:line-through;color:var(--muted-foreground)}
-.cs-changed{border-radius:12px;border:1px solid var(--card-border);background:var(--card);overflow:hidden;
-  font-size:13px}
-.cs-changed-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 8px 12px}
-.cs-changed-h:hover{background:var(--muted)}
-.cs-changed :is(.cs-changed-f,.cs-changed-row){border:0;background:none;color:inherit;text-align:left;cursor:pointer}
-.cs-changed-f{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:0;font:inherit}
-.cs-changed-f>.cs-chev{opacity:.55}
-.cs-changed-f[aria-expanded="true"]>.cs-chev{transform:rotate(90deg)}
-.cs-changed-v{flex:none;padding:2px 8px;border:1px solid var(--border);border-radius:6px;background:var(--muted);
-  color:var(--secondary-foreground);font:inherit;font-size:12px;line-height:16px;cursor:pointer}
-.cs-changed-v:hover{background:var(--secondary);color:var(--foreground)}
-.cs-changed-row{display:flex;gap:8px;width:100%;padding:6px 12px;font-family:var(--font-mono);font-size:12.5px}
-.cs-changed-row:hover{background:var(--muted)}
-.cs-changed-row span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .cs-wait{display:flex;align-items:center;gap:8px;color:var(--muted-foreground);font-size:13.5px}
 .cs-spin{width:12px;height:12px;flex:none;border-radius:50%;border:2px solid var(--muted-foreground);
   border-top-color:transparent;animation:cs-spin .8s linear infinite}
@@ -1175,10 +1160,10 @@ html[data-code-space][data-cs-hud] .cs-tips{visibility:hidden}
 @media (max-width:600px),(pointer:coarse){
   .cs-strip{flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
   .cs-strip>*{flex:none}
-  .cs-icon,.cs-brand,.cs-exit,.cs-send,.cs-att-x,.cs-tab-x,.cs-diffn[role="button"],.cs-changed-v,
+  .cs-icon,.cs-brand,.cs-exit,.cs-send,.cs-att-x,.cs-tab-x,.cs-diffn[role="button"],
   .cs-setdlg-seg>button,.cs-setdlg-switch,.cs-setdlg-btn,.cs-setdlg-chip button,.cs-turn .md-th,
   .cs-turn .cb-tools button{position:relative}
-  :is(.cs-icon,.cs-brand,.cs-exit,.cs-att-x,.cs-tab-x,.cs-diffn[role="button"],.cs-changed-v,
+  :is(.cs-icon,.cs-brand,.cs-exit,.cs-att-x,.cs-tab-x,.cs-diffn[role="button"],
     .cs-setdlg-seg>button,.cs-setdlg-switch,.cs-setdlg-btn,.cs-setdlg-chip button,.cs-turn .md-th,
     .cs-turn .cb-tools button)::after{content:"";display:block!important;position:absolute;left:50%;top:50%;
     width:max(100%,40px);height:40px;translate:-50% -50%;background:none;opacity:1}
@@ -1242,9 +1227,6 @@ html[data-code-space][data-cs-hud] .cs-tips{visibility:hidden}
   .cs-tool-b{position:relative}
   .cs-tool-b::after{content:"";position:absolute;inset:-10px 0}
   .cs-group-b,.cs-tools-g{gap:6px}
-  .cs-changed-h{padding-block:0;min-height:44px}
-  .cs-changed-f{min-height:40px}
-  .cs-changed-row{align-items:center}
   .cs-turn .cb-head{min-height:44px;padding-block:0}
   .cs-turn .cb-tools{gap:14px}
   .cs-turn .md-table-el th{height:40px}
